@@ -55,8 +55,19 @@ unsafe def main (args : List String) : IO UInt32 := do
   IO.println s!"closure: {r.decls} IR bodies; {r.apSites} closure applications: {r.byType} decided by type, {r.byFlow} by flow, {r.byLiveness} by liveness, {r.unresolved.size} unresolved"
   for u in r.unresolved do
     failures := failures.push s!"unresolved closure application in {u.decl} (x_{u.var}): {u.reason}"
+  IO.println s!"alias summary: {r.aliasPositions} of {r.aliasOf} parameter positions may be returned as an alias, {r.aliasDecided} decided by the bodies and the externs' signatures ({r.externsDecided} externs), {r.aliasPositions - r.aliasDecided} only where a result is taken to alias every argument (a closure's, or one of {r.externsUndecided} externs whose signature does not line up)"
   let found := tally r.holds
+  let details := r.holds.foldl (fun (m : Std.HashMap String Nat) h => m.insert h.detail (m.getD h.detail 0 + 1)) {}
+  let byKind := (details.toList.toArray.qsort (fun a b => a.1 < b.1)).toList.map fun (k, n) => k ++ " " ++ toString n
+  IO.println s!"holds by kind: {byKind}"
   IO.println s!"holds: {r.holds.size} in {found.size} (kind, caller, callee) entries; pinned: {SeLe4n.Testing.StateHoldPins.pinnedHolds.size} entries"
+  -- `--explain NAME`: the positions the analysis derived for one IR declaration
+  if let some n := (args.dropWhile (· != "--explain")).drop 1 |>.head? then
+    let nm := n.toName
+    IO.println s!"EXPLAIN {n}: state {r.pd.getD nm #[]} any {r.pdAny.getD nm #[]} alias {r.ra.getD nm #[]}"
+    if let some d := decls.find? (·.name == nm) then IO.println (toString (format d))
+    for h in r.holds do
+      if h.f == nm then IO.println s!"SITE x_{h.site} {h.kind} -> {h.g}: x_{h.arg} shares with live x_{h.rel}"
   if args.contains "--print" then
     for p in found do IO.println s!"HOLD\t{p.kind}\t{p.caller}\t{p.callee}\t{p.count}"
   failures := failures ++ reconcile found SeLe4n.Testing.StateHoldPins.pinnedHolds

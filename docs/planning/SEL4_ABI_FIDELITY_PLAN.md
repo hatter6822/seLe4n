@@ -1490,7 +1490,11 @@ A different answer changes only the rows that cite it.
   libraries are roots too, but kernel code reached only from them is pinned,
   each entry citing why it is kept. The harness and the suites may call a
   specification directly, and the sweep points them at the fast form where
-  they do.
+  they do. *Added by the owner (2026-11-28):* SX40's gate also checks the
+  linked kernel image (the `--gc-sections` link of the RPi5 and QEMU images)
+  and fails if any IR declaration outside the kernel-image roots' call graph,
+  the standalone copies of `@[inline]` and `@[macro_inline]` definitions
+  included, survives as a symbol in it.
 
 ## 4. Rows
 
@@ -2338,7 +2342,7 @@ the entry's refusal tuple (`replyRecvRefusedOnEntry?`), the routed decode
 |---|---|---|---|
 | SX40.1 | Every specification, `@[csimp]`-replaced or not, that no compiled root reaches becomes `noncomputable`, in one sweep. The trace harness and the suites may call a specification directly; where they do, the sweep points them at the fast form. | none (the specifications and their theorems are unchanged) | the build; Tier 2 |
 | SX40.2 | The definitions nothing names (no code, proof, test executable, Tier 1 census or Tier 3 anchor, and no plan or `docs/REGISTERED_DEBT.md` row making them live) are deleted under the retired-code rule, each listed in the PR. | none | censuses and anchors swept |
-| SX40.3 | A Tier 2 gate on SX39's IR call graph that fails on any compiled IR declaration no root reaches. Two root classes, each derived from the code rather than listed: (1) the kernel image's exports (every `@[export]` it links: the committing exports, both platforms' boot entries, the secondary entry, the per-core timer tick and reschedule, the interrupt and fault entries, the cross-core endpoint call), which decide liveness; (2) `Main`, the `lean_exe` suites and the probe libraries, which are roots too, but kernel code reached only from them is on a pinned list whose every entry cites why it is kept (a `docs/REGISTERED_DEBT.md` row, a plan row, or test-only by design). The standalone copies of `@[inline]` and `@[macro_inline]` definitions are the only exempt class, derived from the attribute. | none | the gate, break-tested by compiling one specification back in and by an unpinned suite-only declaration |
+| SX40.3 | A Tier 2 gate on SX39's IR call graph that fails on any compiled IR declaration no root reaches. Two root classes, each derived from the code rather than listed: (1) the kernel image's exports (every `@[export]` it links: the committing exports, both platforms' boot entries, the secondary entry, the per-core timer tick and reschedule, the interrupt and fault entries, the cross-core endpoint call), which decide liveness; (2) `Main`, the `lean_exe` suites and the probe libraries, which are roots too, but kernel code reached only from them is on a pinned list whose every entry cites why it is kept (a `docs/REGISTERED_DEBT.md` row, a plan row, or test-only by design). The standalone copies of `@[inline]` and `@[macro_inline]` definitions are the only exempt class, derived from the attribute. The gate also reads the symbols of the linked kernel image (the `--gc-sections` link of the RPi5 and QEMU images) and fails if any IR declaration outside the kernel-image roots' call graph, those standalone copies included, survives as a symbol in it (D69). | none | the gate, break-tested by compiling one specification back in, by an unpinned suite-only declaration, and by a declaration outside the kernel-image call graph kept as a symbol of the linked image |
 
 **Acceptance:**
 - no compiled IR declaration outside both root classes and the inline copies;

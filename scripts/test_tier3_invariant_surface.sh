@@ -25243,4 +25243,8 @@ run_check "INVARIANT" rg -n '^    \| \.noMono => for \(r, _, _\) in info\.aps do
 run_check "INVARIANT" rg -U -n '^    let kind := match e with \| \.pap \.\. => "capture" \| _ => "state"\n    let acc := \(destrArgs sig pd apm fn r e\)\.foldl \(fun acc \(c, x\) =>\n      let acc := if liveIn jb x k \|\| kind == "capture" then' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^def irClosure \(env : Environment\) \(roots : Array Name\) : Array Decl := Id\.run do$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_negative_check "INVARIANT" rg -n 'compiledClosure|compiledReplacement' SeLe4n/Testing/StateHoldAnalysis.lean tests/StateHoldGate.lean
+run_check "INVARIANT" rg -U -n '^  let ra := aliasSummaries fdecls sig infos apm ssTargets true externRA\n' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    if let \.fdecl n _ _ b _ := d then edges := edges\.insert n \(bodyEdges sig ra apm n true \(infos\.getD n \{\}\) b\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^      all := relHits sig apm pd pdAny n \(upMap \(edges\.getD n #\[\]\)\) \(incsOf b \{\}\) borrowed$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^      \| \.call \| \.held _ => work := \(w, true, true\) :: work$' SeLe4n/Testing/StateHoldAnalysis.lean
 finalize_report

@@ -14,7 +14,11 @@ Synthetic IR declarations, with the mono bodies the compiler would record for
 them, run through the same `analyseDecls` the gate runs over the kernel.  Each
 plants one thing the gate must see: a hold, a closure built over the state, a
 closure application nothing decides, one with no mono body, and one its types
-decide.  The gate fails unless every witness is reported as planted.
+decide; a callee's returned alias written while the original stays live (the
+argument itself, and a projection of it); a field written while its parent
+stays live, of a type other than the state; and a field its unique parent gave
+up to be written back, which is no hold.  The gate fails unless every witness
+is reported as planted.
 -/
 
 namespace SeLe4n.Testing.StateHoldWitnesses
@@ -38,6 +42,54 @@ def holder : Decl :=
     (.vdecl (v 2) .object (.fap `stateHoldWitness.consume #[.var (v 1)]) <|
      .vdecl (v 3) .object (.ctor pairCtor #[.var (v 1), .var (v 2)]) <|
      .ret (.var (v 3))) {}
+
+/-- `consumeCell x₁` updates a pair in place: its parameter is destructive of its
+own value, not of the state. -/
+def consumeCell : Decl :=
+  .fdecl `stateHoldWitness.consumeCell #[p 1] .object
+    (.vdecl (v 2) .object (.reset 2 (v 1)) <|
+     .vdecl (v 3) .object (.reuse (v 2) pairCtor false #[.var (v 1), .var (v 1)]) <|
+     .ret (.var (v 3))) {}
+
+/-- `identity x₁` returns its argument. -/
+def identity : Decl :=
+  .fdecl `stateHoldWitness.identity #[p 1] .object (.ret (.var (v 1))) {}
+
+/-- `projector x₁` returns its argument's first field. -/
+def projector : Decl :=
+  .fdecl `stateHoldWitness.projector #[p 1] .object
+    (.vdecl (v 2) .object (.proj 0 (v 1)) <|
+     .inc (v 2) 1 true false <|
+     .ret (.var (v 2))) {}
+
+/-- `aliasHolder x₁` writes what `callee` returned of the state while it keeps
+the state live: one alias hold. -/
+def aliasHolder (n callee : Name) : Decl :=
+  .fdecl n #[p 1] .object
+    (.inc (v 1) 1 true false <|
+     .vdecl (v 2) .object (.fap callee #[.var (v 1)]) <|
+     .vdecl (v 3) .object (.fap `stateHoldWitness.consume #[.var (v 2)]) <|
+     .vdecl (v 4) .object (.ctor pairCtor #[.var (v 1), .var (v 3)]) <|
+     .ret (.var (v 4))) {}
+
+/-- `fieldHolder x₁` writes a field of its argument, counted up so the argument
+keeps it, while the argument stays live: one field hold, of a pair's field. -/
+def fieldHolder : Decl :=
+  .fdecl `stateHoldWitness.fieldHolder #[p 1] .object
+    (.vdecl (v 2) .object (.proj 0 (v 1)) <|
+     .inc (v 2) 1 true false <|
+     .vdecl (v 3) .object (.fap `stateHoldWitness.consumeCell #[.var (v 2)]) <|
+     .vdecl (v 4) .object (.ctor pairCtor #[.var (v 1), .var (v 3)]) <|
+     .ret (.var (v 4))) {}
+
+/-- `fieldTaker x₁` reads a field out of its unique argument without counting it
+up, writes it and stores it back: the argument gave it up, so no hold. -/
+def fieldTaker : Decl :=
+  .fdecl `stateHoldWitness.fieldTaker #[p 1] .object
+    (.vdecl (v 2) .object (.proj 0 (v 1)) <|
+     .vdecl (v 3) .object (.fap `stateHoldWitness.consumeCell #[.var (v 2)]) <|
+     .set (v 1) 0 (.var (v 3)) <|
+     .ret (.var (v 1))) {}
 
 /-- `capturer x₁` builds a closure of `consume` over the state: one capture,
 though it keeps nothing live. -/
@@ -102,6 +154,19 @@ def runWitnesses : CoreM (Array String) := do
     #[{ kind := "state", caller := "stateHoldWitness.holder", callee := "stateHoldWitness.consume", count := 1 }]).isEmpty)
   let r ← run #[consume, capturer] [w ++ `capturer]
   out := expect out "a closure built over the state" (holdKeys r == [("capture", toString (w ++ `capturer), toString (w ++ `consume), 1)])
+  let h := w ++ `identityHolder
+  let r ← run #[consume, identity, aliasHolder h (w ++ `identity)] [h]
+  out := expect out "a returned argument written while the original is live"
+    (holdKeys r == [("alias", toString h, toString (w ++ `consume), 1)])
+  let h := w ++ `projectionHolder
+  let r ← run #[consume, projector, aliasHolder h (w ++ `projector)] [h]
+  out := expect out "a returned projection written while the original is live"
+    (holdKeys r == [("alias", toString h, toString (w ++ `consume), 1)])
+  let r ← run #[consumeCell, fieldHolder] [w ++ `fieldHolder]
+  out := expect out "a field written while its parent is live"
+    (holdKeys r == [("field", toString (w ++ `fieldHolder), toString (w ++ `consumeCell), 1)])
+  let r ← run #[consumeCell, fieldTaker] [w ++ `fieldTaker]
+  out := expect out "a field its unique parent gave up is no hold" r.holds.isEmpty
   let a := w ++ `unresolvedApplier
   let r ← run #[applier a] [a] [(a, applierMono a stateTy)]
   out := expect out "an unresolved closure application" (r.unresolved.size == 1 && r.byLiveness == 0)

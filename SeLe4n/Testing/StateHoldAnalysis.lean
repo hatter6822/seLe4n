@@ -245,7 +245,8 @@ def takesType (d : Lean.Expr) : Bool :=
 /-- May a value of type `t` carry the kernel state?  `true` unless the type
 shows it cannot: a type variable, a function (it may capture one) or an opaque
 type counts as carrying it. -/
-partial def mayHoldWith (state : Bool) (t : Lean.Expr) (seen : List Name := []) : StateRefT (Std.HashMap Name Bool) CoreM Bool := do
+partial def mayHoldWith (state : Bool) (t : Lean.Expr) (seen : List Name := [])
+    (target : Name := kernelStateType) : StateRefT (Std.HashMap Name Bool) CoreM Bool := do
   let t ← unfoldHead t
   if t.hasLooseBVars || hasPlaceholder t then return true
   match t with
@@ -253,11 +254,11 @@ partial def mayHoldWith (state : Bool) (t : Lean.Expr) (seen : List Name := []) 
   | .forallE .. => return true
   | _ =>
   let .const c _ := t.getAppFn | return true
-  if state && c == kernelStateType then return true
+  if state && c == target then return true
   -- a quotient's value is its carrier's at run time (`Quot.mk` is the identity)
   if c == ``Quot then
     match t.getAppArgs[0]? with
-    | some a => return ← mayHoldWith state a seen
+    | some a => return ← mayHoldWith state a seen target
     | none => return true
   let env ← getEnv
   -- an inductive's arguments matter only where its binder takes a type: a value
@@ -274,9 +275,13 @@ partial def mayHoldWith (state : Bool) (t : Lean.Expr) (seen : List Name := []) 
     | _ => #[]
   for h : j in [0:t.getAppArgs.size] do
     if !typeArgs.getD j true then continue
-    if ← mayHoldWith state t.getAppArgs[j] seen then return true
+    if ← mayHoldWith state t.getAppArgs[j] seen target then return true
+  -- a type the runtime builds in holds only its type arguments' values (an
+  -- `Array α` its `α`s; a `Nat`, a `String`, a `UInt8` or a `ByteArray` none)
+  if Lean.Compiler.LCNF.isRuntimeBuiltinType c then return false
   if seen.contains c then return false
-  if let some b := (← get).get? c then return b
+  let key := if target == kernelStateType then c else target ++ c
+  if let some b := (← get).get? key then return b
   let r ← match (← getEnv).find? c with
     | some (.inductInfo ii) => do
       let mut r := false
@@ -297,7 +302,7 @@ partial def mayHoldWith (state : Bool) (t : Lean.Expr) (seen : List Name := []) 
                 | none => true
               | none => true
             if k ≥ ii.numParams && isObject then
-              if ← mayHoldWith state d (c :: seen) then r := true; break
+              if ← mayHoldWith state d (c :: seen) target then r := true; break
             ty := b.instantiate1 (.sort .zero)
             k := k + 1
           | _ => break
@@ -305,10 +310,77 @@ partial def mayHoldWith (state : Bool) (t : Lean.Expr) (seen : List Name := []) 
       pure r
     | some (.ctorInfo _) | some (.thmInfo _) => pure false
     | _ => pure true
-  modify (·.insert c r)
+  modify (·.insert key r)
   return r
 
 def mayHoldState (t : Lean.Expr) : StateRefT (Std.HashMap Name Bool) CoreM Bool := mayHoldWith true t
+
+/-- May a value of type `t` hold (be, or have inside it) a value of type `u`?
+`true` unless the types show it cannot: a type variable on either side counts. -/
+def mayContain (t u : Lean.Expr) : StateRefT (Std.HashMap Name Bool) CoreM Bool := do
+  let u ← unfoldHead u
+  -- the head decides it: the arguments of `u` may be unknown (a type variable)
+  let .const h _ := u.getAppFn | return true
+  mayHoldWith true t [] h
+
+/-- An extern's body is not seen, so its alias summary and its destructive
+positions are read from its Lean signature, against the result's type.  A
+parameter of a bare type variable is neither written nor looked inside (the
+extern is parametric in it): the result may be it or hold it only if the
+result's type mentions that variable.  Otherwise the result may be a part of
+the parameter where the parameter's type may hold the result's, may hold it
+where the result's type may hold the parameter's, and the parameter may be
+written in place where the result's type may hold the parameter's type (an
+in-place update returns what it wrote).  `none`: the signature does not line up
+with the IR's parameters (the caller then fails closed). -/
+def externSummary (c : Name) (ps : Array IR.Param) :
+    StateRefT (Std.HashMap Name Bool) CoreM (Option (Array (Bool × Bool × Bool) × Array Bool × Array Name)) := do
+  let some ci := (← getEnv).find? c | return none
+  let (body, bts) := peelUpTo ci.type ps.size
+  if bts.size != ps.size then return none
+  let r := monadResult body
+  -- parametricity: through a type variable the extern cannot reach a value of a
+  -- type it names, so a variable stands for a type that holds nothing
+  let closeVars (e : Lean.Expr) : Lean.Expr := e.replace fun s => (isPlaceholder? s).map fun _ => .sort .zero
+  let mut ra : Array (Bool × Bool × Bool) := #[]
+  let mut dw : Array Bool := #[]
+  let mut written : Array Name := #[]
+  for i in [0:ps.size] do
+    let p := ps[i]!
+    let pt := bts[i]!
+    if !p.ty.isPossibleRef then ra := ra.push (false, false, false); dw := dw.push false; continue
+    match isPlaceholder? pt.consumeMData with
+    | some k =>
+      let m := (r.find? fun s => isPlaceholder? s == some k).isSome
+      ra := ra.push (m, m, m); dw := dw.push false
+    | none =>
+      let part ← mayContain (closeVars pt) r
+      let holds ← mayContain (closeVars r) pt
+      ra := ra.push (part, holds, holds)
+      dw := dw.push (!p.borrow && holds)
+      if !p.borrow && holds then
+        if let .const h _ := (← unfoldHead pt).getAppFn then written := written.push h
+  return some (ra, dw, written)
+
+/-- May a value of type `t` be written in place?  A constructor cell can be (its
+`reset`); a value of a type the runtime builds in (`LCNF.builtinRuntimeTypes`:
+`Nat`, `Int`, `Array`, …) only through an extern, so only where some extern of
+the closure writes one (`written`).  A structure the compiler represents by its
+one field is that field.  Anything the type does not show counts. -/
+partial def mayBeWritten (written : Array Name) (t : Lean.Expr) (fuel : Nat := 16) : CoreM Bool := do
+  let t ← unfoldHead t
+  if fuel == 0 then return true
+  let .const c lvls := t.getAppFn | return true
+  if Lean.Compiler.LCNF.isRuntimeBuiltinType c then return written.contains c
+  let some (.inductInfo ii) := (← getEnv).find? c | return true
+  if let some triv ← Lean.Compiler.LCNF.hasTrivialStructure? c then
+    let some (.ctorInfo ci) := (← getEnv).find? triv.ctorName | return true
+    let some body := peel (ci.instantiateTypeLevelParams lvls) ((t.getAppArgs.extract 0 ii.numParams).map some) | return true
+    let some fb := peel body ((List.replicate triv.fieldIdx none).toArray) | return true
+    let .forallE _ fty _ _ := fb | return true
+    if fty.hasLooseBVars || hasPlaceholder fty then return true
+    return ← mayBeWritten written fty (fuel - 1)
+  return true
 
 /-! ## The closure query -/
 
@@ -512,14 +584,22 @@ abbrev PD := Std.HashMap Name (Array Bool)
 
 def argVar : Arg → Option Nat | .var x => some x.idx | _ => none
 
-/-- the (callee, arg) pairs this call passes at a destructive position -/
-def destrArgs (sig : Sig) (pd : PD) (apm : APM) (fn : Name) (r : VarId) (e : IR.Expr) : Array (Name × VarId) :=
+/-- The callee a value-level hold names at a closure application whose types
+alone decided it (no argument may carry the state, but any may be written). -/
+def closureCallee : Name := `«a closure»
+
+/-- the (callee, arg) pairs this call passes at a destructive position.  With
+`anyType`, an application its types decided takes every argument destructively:
+no flow resolved its callee, which may write any value it is handed. -/
+def destrArgs (sig : Sig) (pd : PD) (apm : APM) (fn : Name) (r : VarId) (e : IR.Expr)
+    (anyType : Bool := false) : Array (Name × VarId) :=
   match e with
   | .fap c ys | .pap c ys => match pd.get? c with
     | some ps => (ys.zip ps).foldl (fun a (y, d) => match y with
         | .var x => if d then a.push (c, x) else a | _ => a) #[]
     | none => #[]
   | .ap _ ys => match apm.get? (fn, r.idx) with
+    | none => if anyType then ys.foldl (fun a y => match y with | .var x => a.push (closureCallee, x) | _ => a) #[] else #[]
     | some ts => ts.foldl (fun a (c, s, k) =>
         if c == anyCallee then ys.foldl (fun a y => match y with | .var x => a.push (c, x) | _ => a) a else
         let ps := pd.getD c #[]
@@ -528,11 +608,32 @@ def destrArgs (sig : Sig) (pd : PD) (apm : APM) (fn : Name) (r : VarId) (e : IR.
           if s ≤ i && i - s + k < n && ps.getD (i - s + k) false then
             match ys[i]! with | .var x => a.push (c, x) | _ => a
           else a) a) #[]
-    | none => #[]
   | _ => #[]
 
+/-- The variables a body tests for sharing and, unshared, writes as the state in
+place, and those it resets to reuse as `SystemState.mk`. -/
+partial def stateTargets (b : FnBody) (resets : Std.HashMap Nat Nat) (acc : Std.HashSet Nat) : Std.HashSet Nat :=
+  match b with
+  | .vdecl y _ e k =>
+    let acc := match e with
+      | .isShared x => if sharedArmBuildsSS y x k then acc.insert x.idx else acc
+      | .reuse w i _ _ => if i.name == ssName then match resets.get? w.idx with
+          | some x => acc.insert x | none => acc else acc
+      | _ => acc
+    let resets := match e with | .reset _ x => resets.insert y.idx x.idx | _ => resets
+    stateTargets k resets acc
+  | .jdecl _ _ v k => stateTargets k resets (stateTargets v resets acc)
+  | .case _ _ _ cs => cs.foldl (fun a alt => stateTargets alt.body resets a) acc
+  | .ret _ | .jmp _ _ | .unreachable => acc
+  | k => stateTargets k.body resets acc
+
+/-- The destructive-position facts of a body.  With `anyType` (a value's own
+in-place write, whatever its type) every `reset` and every uniqueness test is
+a write of the value it tests; otherwise only the state's (`SystemState.mk`
+reused, or built on the shared arm of a test whose unique arm writes in place). -/
 partial def facts (sig : Sig) (apm : APM) (fn : Name) (hasSS : Bool) (pd : PD)
-    (joins : Std.HashMap Nat (Array Param)) (resets : Std.HashMap Nat Nat) (b : FnBody) (f : Facts) : Facts :=
+    (joins : Std.HashMap Nat (Array Param)) (resets : Std.HashMap Nat Nat) (b : FnBody) (f : Facts)
+    (anyType : Bool := false) : Facts :=
   match b with
   | .vdecl y _ e k =>
     let f := match e with
@@ -540,21 +641,23 @@ partial def facts (sig : Sig) (apm : APM) (fn : Name) (hasSS : Bool) (pd : PD)
       | .reuse w i _ _ =>
         if i.name == ssName then match resets.get? w.idx with
           | some x => { f with direct := f.direct.push x } | none => f else f
-      | .isShared x => if hasSS && sharedArmBuildsSS y x k then { f with direct := f.direct.push x.idx } else f
-      | _ => (destrArgs sig pd apm fn y e).foldl (fun f (_, x) => { f with direct := f.direct.push x.idx }) f
+      | .reset _ x => if anyType then { f with direct := f.direct.push x.idx } else f
+      | .isShared x =>
+        if anyType || (hasSS && sharedArmBuildsSS y x k) then { f with direct := f.direct.push x.idx } else f
+      | _ => (destrArgs sig pd apm fn y e anyType).foldl (fun f (_, x) => { f with direct := f.direct.push x.idx }) f
     let resets := match e with | .reset _ x => resets.insert y.idx x.idx | _ => resets
-    facts sig apm fn hasSS pd joins resets k f
+    facts sig apm fn hasSS pd joins resets k f anyType
   | .jdecl j xs v k =>
     let joins := joins.insert j.idx xs
-    facts sig apm fn hasSS pd joins resets k (facts sig apm fn hasSS pd joins resets v f)
-  | .case _ _ _ cs => cs.foldl (fun f alt => facts sig apm fn hasSS pd joins resets alt.body f) f
+    facts sig apm fn hasSS pd joins resets k (facts sig apm fn hasSS pd joins resets v f anyType) anyType
+  | .case _ _ _ cs => cs.foldl (fun f alt => facts sig apm fn hasSS pd joins resets alt.body f anyType) f
   | .jmp j ys =>
     match joins.get? j.idx with
     | some xs => (ys.zip xs).foldl (fun f (a, p) => match argVar a with
         | some x => { f with edges := f.edges.push (p.x.idx, x) } | none => f) f
     | none => f
   | .ret _ | .unreachable => f
-  | k => facts sig apm fn hasSS pd joins resets k.body f
+  | k => facts sig apm fn hasSS pd joins resets k.body f anyType
 
 def destrSet (fs : Facts) : Std.HashSet Nat := Id.run do
   let mut s : Std.HashSet Nat := {}
@@ -594,6 +697,11 @@ structure Hit where
   g : Name
   kind : String
   site : Nat := 0
+  /-- how the shared value is related to the one passed (reporting only) -/
+  detail : String := ""
+  /-- the value passed and the live value it shares a cell with (reporting only) -/
+  arg : Nat := 0
+  rel : Nat := 0
 
 partial def hits (sig : Sig) (apm : APM) (pd : PD) (fn : Name) (jb : Std.HashMap Nat FnBody)
     (po : Array (Nat × Nat)) (b : FnBody) (acc : Array Hit) : Array Hit :=
@@ -603,15 +711,263 @@ partial def hits (sig : Sig) (apm : APM) (pd : PD) (fn : Name) (jb : Std.HashMap
     -- caller keeps it live is a hold too: the closure's application meets it shared
     let kind := match e with | .pap .. => "capture" | _ => "state"
     let acc := (destrArgs sig pd apm fn r e).foldl (fun acc (c, x) =>
-      let acc := if liveIn jb x k || kind == "capture" then acc.push ⟨fn, c, kind, r.idx⟩ else acc
+      let acc := if liveIn jb x k || kind == "capture" then acc.push { f := fn, g := c, kind, site := r.idx, detail := kind, arg := x.idx } else acc
       po.foldl (fun acc (z, w) => if w == x.idx && liveIn jb ⟨z⟩ k
-        then acc.push ⟨fn, c, "field", r.idx⟩ else acc) acc) acc
+        then acc.push { f := fn, g := c, kind := "field", site := r.idx, detail := "field (field live)", arg := x.idx, rel := z } else acc) acc) acc
     let po := match e with | .proj _ x => po.push (r.idx, x.idx) | _ => po
     hits sig apm pd fn jb po k acc
   | .jdecl j _ v k => let jb := jb.insert j.idx v; hits sig apm pd fn jb po k (hits sig apm pd fn jb po v acc)
   | .case _ _ _ cs => cs.foldl (fun a alt => hits sig apm pd fn jb po alt.body a) acc
   | .ret _ | .jmp _ _ | .unreachable => acc
   | k => hits sig apm pd fn jb po k.body acc
+/-! ## Values that share a cell
+
+A hold is not only the passed value itself kept live: a value that *contains*
+it (its parent: the value it was projected from or a constructor holding it)
+kept live shares it just the same, and so does a value a callee returned that
+may be it (an alias).  Each relation below is `part ⊑ whole`: `part` may be
+`whole`, or a value reachable inside it. -/
+
+/-- How an edge `part ⊑ whole` arose. -/
+inductive EdgeKind where
+  /-- `part := proj[i] whole` -/
+  | proj
+  /-- `whole := ctor … part …`; `state` when the constructor is
+  `SystemState.mk`, whose fields are not themselves the state -/
+  | ctor (state : Bool)
+  /-- `set whole[i] := part`, an in-place field write -/
+  | setField
+  /-- a call's result is `part` of an argument it may return (or a part of) -/
+  | call
+  /-- a call's result holds an argument (`part`) in a field; `outside` unless
+  only inside a field of a state it builds -/
+  | held (outside : Bool)
+  /-- the same value under another name: a join point's parameter and its
+  argument, a box and its value (both ways) -/
+  | join
+  deriving BEq, Inhabited
+
+structure Edge where
+  part : Nat
+  whole : Nat
+  kind : EdgeKind
+  deriving Inhabited
+
+/-- For each declaration and parameter, how its result may alias the parameter:
+`part` (the result may be the parameter or a value inside it: it returns its
+argument, or a projection of it) and `holds` (the result may hold the parameter
+in a field: a constructor built over it), and `outside`: it may hold it other
+than only inside a field of a state (`SystemState.mk`'s fields, or a state's
+field written in place). -/
+abbrev RA := Std.HashMap Name (Array (Bool × Bool × Bool))
+
+/-- The `⊑` edges of a body.  `ra` is the alias summary of every body in the
+closure; with `failClosed`, a call whose result cannot be decided (an extern, a
+closure application) is taken both to be a part of every argument (and of the
+closure applied) and to hold each of them. -/
+partial def edgesOf (sig : Sig) (ra : RA) (apm : APM) (defs : Std.HashMap Nat Def) (fn : Name)
+    (failClosed : Bool) (joins : Std.HashMap Nat (Array Param)) (b : FnBody) (acc : Array Edge) : Array Edge :=
+  let both (acc : Array Edge) (v w : Nat) (k : EdgeKind) : Array Edge := (acc.push ⟨v, w, k⟩).push ⟨w, v, k⟩
+  let vars (ys : Array Arg) : Array Nat := ys.filterMap argVar
+  let callBoth (acc : Array Edge) (x y : Nat) : Array Edge := (acc.push ⟨x, y, .call⟩).push ⟨y, x, .held true⟩
+  let byParams (acc : Array Edge) (x : Nat) (c : Name) (ys : Array Arg) (s k : Nat) : Array Edge :=
+    (List.range ys.size).foldl (fun a i =>
+      if s ≤ i then
+        let (pt, hd, out) := (ra.getD c #[]).getD (i - s + k) (false, false, false)
+        match ys[i]! with
+        | .var y =>
+          let a := if pt then a.push ⟨x, y.idx, .call⟩ else a
+          if hd then a.push ⟨y.idx, x, .held out⟩ else a
+        | _ => a
+      else a) acc
+  match b with
+  | .vdecl x _ e k =>
+    let acc := match e with
+      | .proj i w =>
+        let acc := acc.push ⟨x.idx, w.idx, .proj⟩
+        -- a field read from a constructor built here is that constructor's argument
+        match defs.get? w.idx with
+        | some (.expr (.ctor _ ys)) | some (.expr (.reuse _ _ _ ys)) => match ys[i]? with
+          | some (.var y) => both acc x.idx y.idx .join
+          | _ => acc
+        | _ => acc
+      | .ctor ci ys | .reuse _ ci _ ys =>
+        (vars ys).foldl (fun a y => a.push ⟨y, x.idx, .ctor (ci.name == ssName)⟩) acc
+      | .box _ w | .unbox w => both acc x.idx w.idx .join
+      | .fap c ys => match sig.get? c with
+        | some (_, true) => byParams acc x.idx c ys 0 0
+        -- an extern its signature decides
+        | _ => if ra.contains c then byParams acc x.idx c ys 0 0 else if failClosed then (vars ys).foldl (fun a y => callBoth a x.idx y) acc else acc
+      | .pap _ ys => (vars ys).foldl (fun a y => a.push ⟨y, x.idx, .held true⟩) acc
+      | .ap y ys =>
+        -- the closure's result may be a value it captured
+        let acc := if failClosed then acc.push ⟨x.idx, y.idx, .call⟩ else acc
+        match apm.get? (fn, x.idx) with
+        | some ts => ts.foldl (fun a (c, s, k) =>
+            if c == anyCallee then (if failClosed then (vars ys).foldl (fun a y => callBoth a x.idx y) a else a)
+            else byParams a x.idx c ys s k) acc
+        | none => if failClosed then (vars ys).foldl (fun a y => callBoth a x.idx y) acc else acc
+      | _ => acc
+    edgesOf sig ra apm defs fn failClosed joins k acc
+  | .set x _ (.var y) k => edgesOf sig ra apm defs fn failClosed joins k (acc.push ⟨y.idx, x.idx, .setField⟩)
+  | .jdecl j xs v k =>
+    let joins := joins.insert j.idx xs
+    edgesOf sig ra apm defs fn failClosed joins k (edgesOf sig ra apm defs fn failClosed joins v acc)
+  | .case _ _ _ cs => cs.foldl (fun a alt => edgesOf sig ra apm defs fn failClosed joins alt.body a) acc
+  | .jmp j ys =>
+    match joins.get? j.idx with
+    | some xs => (xs.zip ys).foldl (fun a (p, y) => match y with
+        | .var y => both a p.x.idx y.idx .join | _ => a) acc
+    | none => acc
+  | .ret _ | .unreachable => acc
+  | k => edgesOf sig ra apm defs fn failClosed joins k.body acc
+
+/-- A body's edges, without the variables whose type is a scalar (they hold no cell). -/
+def bodyEdges (sig : Sig) (ra : RA) (apm : APM) (fn : Name) (failClosed : Bool)
+    (info : DeclInfo) (b : FnBody) : Array Edge :=
+  (edgesOf sig ra apm info.defs fn failClosed {} b #[]).filter fun e =>
+    !info.scalars.contains e.part && !info.scalars.contains e.whole
+
+/-- The variables `xs` reach by following edges from part to whole. -/
+def upward (es : Array Edge) (xs : Array Nat) : Std.HashSet Nat := Id.run do
+  let mut adj : Std.HashMap Nat (Array Nat) := {}
+  for e in es do
+    adj := adj.insert e.part ((adj.getD e.part #[]).push e.whole)
+  let mut seen : Std.HashSet Nat := {}
+  let mut work := xs.toList
+  while !work.isEmpty do
+    let x := work.head!
+    work := work.tail!
+    if seen.contains x then continue
+    seen := seen.insert x
+    work := (adj.getD x #[]).toList ++ work
+  return seen
+
+/-- The alias summary of every body, to a fixpoint: a parameter is `part`-aliased
+when a returned variable reaches it upward (the result is it or inside it), and
+`holds`-aliased when it reaches a returned variable upward (the result holds it). -/
+def aliasSummaries (fdecls : Array Decl) (sig : Sig) (infos : Std.HashMap Name DeclInfo)
+    (apm : APM) (ssTargets : Name → Std.HashSet Nat) (failClosed : Bool) (externs : RA) : RA := Id.run do
+  let mut ra : RA := externs
+  for d in fdecls do ra := ra.insert d.name (d.params.map fun _ => (false, false, false))
+  let mut changed := true
+  while changed do
+    changed := false
+    for d in fdecls do
+      if let .fdecl n ps _ b _ := d then
+        let info := infos.getD n {}
+        let es := bodyEdges sig ra apm n failClosed info b
+        let st := ssTargets n
+        let outside := es.filter fun e => match e.kind with
+          | .ctor true | .held false => false
+          | .setField | .proj => !st.contains e.whole
+          | _ => true
+        let fromRets := upward es info.rets
+        let v := ps.map fun p =>
+          if info.scalars.contains p.x.idx then (false, false, false) else
+          (fromRets.contains p.x.idx, info.rets.any (upward es #[p.x.idx]).contains,
+           info.rets.any (upward outside #[p.x.idx]).contains)
+        if v != ra.getD n #[] then ra := ra.insert n v; changed := true
+  return ra
+
+/-- The upward edges of a body, by part. -/
+def upMap (es : Array Edge) : Std.HashMap Nat (Array (Nat × EdgeKind)) :=
+  es.foldl (fun m e => m.insert e.part ((m.getD e.part #[]).push (e.whole, e.kind))) {}
+
+/-- The relatives of `a` the passed value shares a cell with: the values that
+may hold it through projections and constructors only (`field`), and those
+reached through a call's result (`alias`).  The same value under another name
+(a join point's parameter, a box) is not a relative. -/
+def relatives (up : Std.HashMap Nat (Array (Nat × EdgeKind))) (incs bound : Std.HashSet Nat) (a : Nat) :
+    Array Nat × Array Nat := Id.run do
+  -- states: (variable, crossed a proj/ctor/call edge, crossed a call edge)
+  let mut seen : Std.HashSet (Nat × Bool × Bool) := {}
+  let mut work : List (Nat × Bool × Bool) := [(a, false, false)]
+  let mut fields : Array Nat := #[]
+  let mut aliases : Array Nat := #[]
+  while !work.isEmpty do
+    let st@(x, crossed, viaCall) := work.head!
+    work := work.tail!
+    if seen.contains st then continue
+    seen := seen.insert st
+    if crossed && x != a then
+      if viaCall then aliases := aliases.push x else fields := fields.push x
+    for (w, k) in up.getD x #[] do
+      -- only what is bound before the call: a later definition (the call's own
+      -- result among them) relates values only after the call
+      if !bound.contains w then continue
+      match k with
+      | .join => work := (w, crossed, viaCall) :: work
+      | .call | .held _ => work := (w, true, true) :: work
+      | _ =>
+        -- a part its parent still references was counted up (`inc`); one read
+        -- out without it was given up by the parent (a unique parent's field,
+        -- taken to be written back), so the two no longer share it
+        if incs.contains x then work := (w, true, viaCall) :: work
+  return (fields, aliases)
+
+/-- The variables a body increments the reference count of. -/
+partial def incsOf (b : FnBody) (acc : Std.HashSet Nat) : Std.HashSet Nat :=
+  match b with
+  | .inc x _ _ _ k => incsOf k (acc.insert x.idx)
+  | .jdecl _ _ v k => incsOf k (incsOf v acc)
+  | .case _ _ _ cs => cs.foldl (fun a alt => incsOf alt.body a) acc
+  | .ret _ | .jmp _ _ | .unreachable => acc
+  | k => incsOf k.body acc
+
+/-- The variables live in `k`: free in it or in a join point it may jump to. -/
+def liveSet (jb : Std.HashMap Nat FnBody) (k : FnBody) : Std.HashSet Nat := Id.run do
+  let mut out : Std.HashSet Nat := {}
+  let mut seen : Std.HashSet Nat := {}
+  let mut work : List FnBody := [k]
+  while !work.isEmpty do
+    let c := work.head!
+    work := work.tail!
+    for x in c.freeIndices do out := out.insert x
+    for j in jmps c #[] do
+      if !seen.contains j then
+        seen := seen.insert j
+        if let some v := jb.get? j then work := v :: work
+  return out
+
+/-- The holds of a value passed at a destructive position (of its own type:
+`pdAny`) while a value that holds it stays live: its parent (`field`) or a value
+a call returned as an alias of it (`alias`).  A borrowed parameter is live
+throughout (the caller holds it).  A site already counted because the passed
+value is itself live at a destructive position of the state, or that a closure
+captures there (`capture`), is not counted again. -/
+partial def relHits (sig : Sig) (apm : APM) (pd pdAny : PD) (fn : Name)
+    (up : Std.HashMap Nat (Array (Nat × EdgeKind))) (incs : Std.HashSet Nat)
+    (borrowed : Std.HashSet Nat) (bound : Std.HashSet Nat) (jb : Std.HashMap Nat FnBody)
+    (b : FnBody) (acc : Array Hit) : Array Hit :=
+  match b with
+  | .vdecl r _ e k =>
+    let ds := destrArgs sig pdAny apm fn r e true
+    let acc := if ds.isEmpty then acc else Id.run do
+      let rels := ds.map fun (_, a) => relatives up incs bound a.idx
+      if rels.all (fun (f, al) => f.isEmpty && al.isEmpty) then return acc
+      let ls := liveSet jb k
+      -- the call's own result holds what it was handed: that is not a value kept live
+      let live (x : Nat) : Bool := x != r.idx && (borrowed.contains x || ls.contains x)
+      let counted := destrArgs sig pd apm fn r e
+      let isPap := match e with | .pap .. => true | _ => false
+      let mut acc := acc
+      for ((c, a), (fs, als)) in ds.zip rels do
+        if counted.any (fun (_, x) => x == a && (isPap || ls.contains a.idx)) then continue
+        let kind := if fs.any live then some "field" else if als.any live then some "alias" else none
+        if let some kind := kind then
+          let w := (if kind == "field" then fs else als).find? live
+          acc := acc.push { f := fn, g := c, kind, site := r.idx, detail := s!"{kind} (parent live)",
+                            arg := a.idx, rel := w.getD 0 }
+      return acc
+    relHits sig apm pd pdAny fn up incs borrowed (bound.insert r.idx) jb k acc
+  | .jdecl j xs v k =>
+    let jb := jb.insert j.idx v
+    let inner := xs.foldl (fun s p => s.insert p.x.idx) bound
+    relHits sig apm pd pdAny fn up incs borrowed bound jb k (relHits sig apm pd pdAny fn up incs borrowed inner jb v acc)
+  | .case _ _ _ cs => cs.foldl (fun a alt => relHits sig apm pd pdAny fn up incs borrowed bound jb alt.body a) acc
+  | .ret _ | .jmp _ _ | .unreachable => acc
+  | k => relHits sig apm pd pdAny fn up incs borrowed bound jb k.body acc
 end SeLe4n.Testing.StateHoldAnalysis
 
 namespace SeLe4n.Testing.StateHoldAnalysis
@@ -713,6 +1069,23 @@ structure Report where
   flowDecls : Array (Name × Nat × Nat)
   holds : Array Hit
   rounds : Nat
+  /-- the alias summary: (declaration, parameter) positions whose result may
+  alias the parameter, in all and as the bodies alone decide them (the rest are
+  there only because an extern's or a closure's result was taken to alias
+  every argument) -/
+  aliasPositions : Nat := 0
+  /-- externs whose signature does not line up with their IR parameters: each
+  call's result is taken to alias every argument -/
+  externsUndecided : Nat := 0
+  externsDecided : Nat := 0
+  aliasDecided : Nat := 0
+  /-- the parameter positions summarised -/
+  aliasOf : Nat := 0
+  /-- each declaration's destructive positions: the state's, any value's own,
+  and its alias summary (for `--explain`) -/
+  pd : PD := {}
+  pdAny : PD := {}
+  ra : RA := {}
 
 def callCount (c : Calls) : Nat := c.fold (fun a _ v => a + v.size) 0
 
@@ -817,21 +1190,96 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   -- an application neither decides is taken at its worst callee, which consumes
   -- every argument; it is decided only when that callee would make no hold there
   for u in flowUnres do apm := apm.insert (u.decl, u.var) #[(anyCallee, 0, 0)]
-  -- the destructive-position fixpoint, then the holds
+  -- the alias summaries (and, for coverage, what the bodies alone decide)
   let fdecls := decls.filter fun | .fdecl .. => true | _ => false
+  -- the variables a body writes as the state in place: their field writes
+  -- (`set`) are the state's fields, not the state
+  let mut ssT : Std.HashMap Name (Std.HashSet Nat) := {}
+  for d in fdecls do
+    if let .fdecl n _ _ b _ := d then
+      if mentionsSS b then ssT := ssT.insert n (stateTargets b {} {})
+  let ssTargets (n : Name) : Std.HashSet Nat := ssT.getD n {}
+  -- the externs' summaries, from their signatures
+  let mut externRA : RA := {}
+  let mut externDW : Std.HashMap Name (Array Bool) := {}
+  let mut externsUndecided := 0
+  let mut writtenBuiltins : Array Name := #[]
+  for d in decls do
+    if let .extern n ps _ _ := d then
+      let (r, m) ← (externSummary n ps).run memo
+      memo := m
+      match r with
+      | some (a, w, ws) =>
+        externRA := externRA.insert n a; externDW := externDW.insert n w
+        writtenBuiltins := writtenBuiltins ++ ws
+      | none => externsUndecided := externsUndecided + 1
+  let ra := aliasSummaries fdecls sig infos apm ssTargets true externRA
+  let raDecided := aliasSummaries fdecls sig infos apm ssTargets false externRA
+  let mut edges : Std.HashMap Name (Array Edge) := {}
+  for d in fdecls do
+    if let .fdecl n _ _ b _ := d then edges := edges.insert n (bodyEdges sig ra apm n true (infos.getD n {}) b)
+  -- a destructive use reaches what the value may alias: a call's result and the
+  -- argument it may return (both ways), and a constructor's fields from the value
+  -- it builds (except `SystemState.mk`'s, for the state's own positions)
+  let spread (n : Name) (anyType : Bool) : Array (Nat × Nat) :=
+    (edges.getD n #[]).foldl (fun a e => match e.kind with
+      | .call => a.push (e.part, e.whole)
+      | .held out => if anyType || out then a.push (e.whole, e.part) else a
+      | .ctor st => if anyType || !st then a.push (e.whole, e.part) else a
+      | .setField => if anyType || !(ssTargets n).contains e.whole then a.push (e.whole, e.part) else a
+      | _ => a) #[]
+  -- the destructive-position fixpoints: the state's, then any value's own
   let mut pd : PD := {}
-  for d in fdecls do pd := pd.insert d.name (d.params.map fun _ => false)
-  let mut changed := true
-  while changed do
-    changed := false
-    for d in fdecls do
-      if let .fdecl n ps _ b _ := d then
-        let s := destrSet (facts sig apm n (mentionsSS b) pd {} {} b {})
-        let v := ps.map fun p => !p.borrow && s.contains p.x.idx
-        if v != pd.getD n #[] then pd := pd.insert n v; changed := true
+  let mut pdAny : PD := {}
+  for d in decls do
+    match d with
+    | .fdecl n ps _ _ _ =>
+      pd := pd.insert n (ps.map fun _ => false); pdAny := pdAny.insert n (ps.map fun _ => false)
+    | .extern n ps _ _ =>
+      -- an extern's body is not seen: its signature decides what it may write,
+      -- and where it does not line up, each owned object it takes may be written
+      pdAny := pdAny.insert n ((externDW.get? n).getD (ps.map fun p => !p.borrow && !p.ty.isScalar))
+  -- a parameter whose mono type cannot be written in place is no destructive
+  -- position of its own value (a `Nat`, a `ThreadId`): the mono body's types,
+  -- where its parameters line up with the IR's
+  -- and one whose mono type cannot carry the state is no destructive position of
+  -- the state (a field-insensitive spread reaches every part a value holds)
+  let mut writable : Std.HashMap Name (Array Bool) := {}
+  let mut carries : Std.HashMap Name (Array Bool) := {}
+  for d in fdecls do
+    if let .fdecl n ps _ _ _ := d then
+      match ← mono (monoNameOf n) with
+        | some md =>
+          if md.params.size == ps.size then
+            writable := writable.insert n (← md.params.mapM fun p => mayBeWritten writtenBuiltins p.type)
+            let mut c : Array Bool := #[]
+            for p in md.params do
+              let (h, m) ← (mayHoldState p.type).run memo
+              memo := m
+              c := c.push h
+            carries := carries.insert n c
+        | none => pure ()
+  for anyType in [false, true] do
+    let mut changed := true
+    while changed do
+      changed := false
+      for d in fdecls do
+        if let .fdecl n ps _ b _ := d then
+          let cur := if anyType then pdAny else pd
+          let fs := facts sig apm n (mentionsSS b) cur {} {} b {} anyType
+          let s := destrSet { fs with edges := fs.edges ++ spread n anyType }
+          let w := (if anyType then writable else carries).getD n #[]
+          let v := ps.zipIdx.map fun (p, i) => !p.borrow && s.contains p.x.idx && w.getD i true
+          if v != cur.getD n #[] then
+            changed := true
+            if anyType then pdAny := pdAny.insert n v else pd := pd.insert n v
   let mut all : Array Hit := #[]
   for d in fdecls do
-    if let .fdecl n _ _ b _ := d then all := hits sig apm pd n {} #[] b all
+    if let .fdecl n ps _ b _ := d then
+      all := hits sig apm pd n {} #[] b all
+      let borrowed : Std.HashSet Nat := ps.foldl (fun s p => if p.borrow then s.insert p.x.idx else s) {}
+      all := relHits sig apm pd pdAny n (upMap (edges.getD n #[])) (incsOf b {}) borrowed
+        (ps.foldl (fun s p => s.insert p.x.idx) {}) {} b all
   let worst := all.filter (·.g == anyCallee)
   let byLiveness := flowUnres.filter fun u => !worst.any fun h => h.f == u.decl && h.site == u.var
   for u in flowUnres do
@@ -840,7 +1288,11 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   return { decls := fdecls.size, apSites, byType, byFlow := flowSites.size - flowUnres.size,
            byLiveness := byLiveness.size, unresolved,
            flowDecls := (flowSites.map (·.1)).toList.eraseDups.toArray.map fun f =>
-             (f, (flowSites.filter (·.1 == f)).size, (flowSites.filter fun x => x.1 == f && apm.contains (f, x.2.1) && !(flowUnres.any fun u => u.decl == f && u.var == x.2.1)).size), holds := all.filter (·.g != anyCallee), rounds }
+             (f, (flowSites.filter (·.1 == f)).size, (flowSites.filter fun x => x.1 == f && apm.contains (f, x.2.1) && !(flowUnres.any fun u => u.decl == f && u.var == x.2.1)).size), holds := all.filter (·.g != anyCallee), rounds,
+           aliasPositions := ra.fold (fun a _ v => a + (v.filter fun (x, y, _) => x || y).size) 0,
+           aliasDecided := raDecided.fold (fun a _ v => a + (v.filter fun (x, y, _) => x || y).size) 0,
+           aliasOf := ra.fold (fun a _ v => a + v.size) 0, pd, pdAny, ra,
+           externsUndecided, externsDecided := externRA.size }
 
 /-- The IR declarations the committing exports reach through the compiled code's
 own calls (`fap`, `pap`): the code that runs.  A `@[csimp]`-replaced
