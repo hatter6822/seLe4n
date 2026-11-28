@@ -240,9 +240,13 @@ DECLARED_TAINT_CONSUMERS = {
     # step then the reply leg's (`replyRecvAfterReplyRefusalTaint`).
     "SeLe4n.Kernel.replyRecvAfterReplyRunR",
     "SeLe4n.Kernel.replyRecvAfterReplyRefusalTaint",
+    # WS-SX SX38: the after-reply route with its reply leg in place, its taint
+    # steps on words captured before the reply, proven the compiled form's
+    # report (`replyRecvAfterReplyRoute_eq`).
+    "SeLe4n.Kernel.replyRecvAfterReplyRoute",
     # And the routed reply-receive's specification in seL4's order, which takes
     # those two steps (`replyRecvRoutedR_eq`; the routed arm runs the compiled
-    # route, `replyRecvAfterReplyRoutedOn_eq`).
+    # route, `replyRecvAfterReplyRoute_routedK`).
     "SeLe4n.Kernel.replyRecvRoutedR",
     # And the entry-resolved route's specification, whose refusal takes the
     # answered caller's and the receive leg's edges

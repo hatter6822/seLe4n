@@ -4957,7 +4957,7 @@ run_check "INVARIANT" rg -n '^theorem replyRecvEntryRefusalTaint_eq_step($|[ ({:
 # exit a jump to the one decoder with the error and the state apart, and the
 # decoder telling the refusal apart once.
 run_check "INVARIANT" rg -n -U '^        \| \.error \(e, s\) =>\n            kStep answered sourceCode awaited b0 b1 b2 b3 b4 b5 b6 b7 bc bs\n              a0 a1 a2 a3 a4 a5 a6 a7 ac as e s$' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReply.lean
-run_check "INVARIANT" rg -n -U '^    \(fun n c. w b0 b1 b2 b3 b4 b5 b6 b7 bc bs a0 a1 a2 a3 a4 a5 a6 a7 ac as e s. =>\n      replyRecvRoutedRefusal ctx executingCore tid capWord rf long length extraCaps label n c. w\n' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReply.lean
+run_check "INVARIANT" rg -n -U '^    \(fun n c. w b0 b1 b2 b3 b4 b5 b6 b7 bc bs a0 a1 a2 a3 a4 a5 a6 a7 ac as e s. =>\n      replyRecvRoutedRefusal ctx executingCore tid capWord rf root\? long length extraCaps label n c. w\n' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReply.lean
 # The refusal is told apart before the step (each payload down to its words,
 # so no exit builds an error), the step and the decoder on words in each
 # continuation, so the join point is shared by every exit.
@@ -4972,6 +4972,16 @@ run_check "INVARIANT" rg -n -U '^    replyRecvOperandCheckedKW ctx \(SeLe4n\.CPt
 run_check "INVARIANT" rg -n '^theorem replyRecvRoutedRefusal_eq($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReply.lean
 run_check "INVARIANT" rg -n '^theorem replyRecvRoutedArmK_eq($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReply.lean
 run_check "INVARIANT" rg -n '^theorem replyRecvLongRoutedArmK_eq($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReply.lean
+# The reply-receive arms hand every refusal of the receive capability that
+# writes nothing to the after-reply route on the caller's register file and
+# CSpace root, the long arm's message words its overflow's (WS-SX SX38).
+run_check "INVARIANT" rg -n -U '^      entryReportLookup entryReportLookupAtW\n      \(replyRecvAfterReplyRouted ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)$' SeLe4n/Kernel/RoutedArms/ReplyRecv.lean
+run_check "INVARIANT" rg -n -U '^                  entryReportLookup entryReportLookupAtW\n                  \(replyRecvAfterReplyRouted ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\)$' SeLe4n/Kernel/RoutedArms/ReplyRecvLong.lean
+run_check "INVARIANT" rg -n -U '^  replyRecvAfterReplyRouted ctx executingCore tid capWord rf root\? long length extraCaps label s\n    fun _ => entryReportLookup e s$' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReply.lean
+run_check "INVARIANT" rg -n '^theorem replyRecvAfterReplyRoute_eq($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReplyInPlace.lean
+run_check "INVARIANT" rg -n '^theorem replyRecvAfterReplyRoute_routedK($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReplyInPlace.lean
+run_check "INVARIANT" rg -n '^theorem replyRecvAfterReplyOr_eq($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReplyInPlace.lean
+run_check "INVARIANT" rg -n '^theorem replyRecvAnsweringReplyLegR_arm_inPlace($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReplyInPlace.lean
 run_check "INVARIANT" rg -n -U '^@\[inline\] def dispatchCheckedImplArm [^\n]*\n(    [^\n]*\n|  [^\n]*\n)*[^\n]*replyRecvAfterReplyRunR ctx gate decoded tid executingCore' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^theorem replyRecvAnsweringThenR_eq_reporting($|[ ({:\[\]])' SeLe4n/Kernel/RefusalCarryingReplyRecvAfterReply.lean
 run_check "INVARIANT" rg -n -U '^              match replyRecvTransferOnCoreR epId tid rid prevCaller mi\.label msg\n                  replyGrant executingCore st with\n              \| \.ok \(summary, st.\) =>\n                  \.ok \(\(\), Architecture\.stageDeliveredMessage st. tid summary\.capInfo\)\n              \| \.error es => \.error es\)$' SeLe4n/Kernel/RefusalCarryingReplyRecv.lean

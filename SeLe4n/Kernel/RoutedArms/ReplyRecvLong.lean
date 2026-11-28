@@ -7,7 +7,6 @@
   under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
 -/
 
-import SeLe4n.Kernel.RoutedArms.Report
 import SeLe4n.Kernel.RoutedArms.ReplyRecv
 
 /-!
@@ -46,7 +45,7 @@ apart, a result under the first. -/
         (fun _ => replyRecvRoutedArm ctx executingCore tid capWord xc 4 extraCaps label st)
         (fun _ => replyRecvOperandCheckedKW ctx (SeLe4n.CPtr.ofWord capWord) tid executingCore xc
                   (fun c s noCap => replyRecvRoutedArmK ctx executingCore tid capWord
-                    tcb.registerContext true length extraCaps label
+                    tcb.registerContext tcb.spaceCells[0] true length extraCaps label
                     (fun cap => endpointReplyRecvLongCheckedArmR ctx tcb.registerContext length
                       extraCaps label tid executingCore cap) c s noCap)
                   st entryReportGeneral (entryReportPushOk 1)
@@ -54,11 +53,8 @@ apart, a result under the first. -/
                     (entryReportPushErrorW 1)
                     (entryReportPushLookupAtW (replyRecvReplyAddr tcb.registerContext).word))
                   entryReportLookup entryReportLookupAtW
-                  (fun s => replyRecvAnswersOn ctx tid
-                    (SeLe4n.readRegWord tcb.registerContext SeLe4n.arm64DefaultLayout.replyReg)
-                    extraCaps s)
-                  (fun s => replyRecvAfterReplyRoutedArm ctx executingCore tid capWord
-                    (longReplyRegs s tid tcb.registerContext length) length extraCaps label s))
+                  (replyRecvAfterReplyRouted ctx executingCore tid capWord tcb.registerContext
+                    tcb.spaceCells[0] true length extraCaps label))
   | _ => entryReportGeneral (.error (.illegalState, st))
 
 /-- **The long reply-receive arm is the specification's routed reply-receive**
@@ -105,14 +101,24 @@ theorem replyRecvLongRoutedArm_eq (ctx : LabelingContext) (executingCore : Concu
           length extraCaps label) tid executingCore 0
         (replyRecvLongOperandArmThenTaintR ctx tcb.registerContext length extraCaps label
           tid executingCore (syscallRequiredRight .replyRecv))
-        _ st _ _ _ _ _ _ _ tcb ?hK rfl hT rfl
+        _ st _ _ _ _ _ _
+        (fun rid c b g => replyRecvAfterReplyRoute ctx executingCore tid capWord
+          tcb.registerContext tcb.spaceCells[0] true length extraCaps label rid c b g st)
+        tcb ?hK rfl hT rfl
         (fun cap hRes hG => replyRecvLongOperandArmThenTaintR_gateRefused ctx _ _ _ _ _ _ cap st
           hRes hG)
-        (replyRecvAnswersOn_eq ctx _ tid tcb st _ hT rfl)).trans ?_
+        (fun fb => replyRecvAfterReplyOr_eq ctx
+          (replyRecvRoutedDecode (SeLe4n.CPtr.ofWord capWord)
+            (longReplyRegs st tid tcb.registerContext length)
+            (SeLe4n.CPtr.ofWord
+              (SeLe4n.readRegWord tcb.registerContext SeLe4n.arm64DefaultLayout.replyReg))
+            length extraCaps label) tid tcb st
+          (SeLe4n.readRegWord tcb.registerContext SeLe4n.arm64DefaultLayout.replyReg) fb _ hT
+          rfl)).trans ?_
       case hK =>
         funext c s noCap
-        exact replyRecvLongRoutedArmK_eq ctx executingCore tid capWord tcb.registerContext length extraCaps
-          label c s noCap
+        exact replyRecvLongRoutedArmK_eq ctx executingCore tid capWord tcb.registerContext
+          tcb.spaceCells[0] length extraCaps label c s noCap
       have hIs : (st.scheduler.currentOnCore executingCore).isEqSome tid = true :=
         (threadId_isEqSome_iff _ _).2 hCur
       rw [hIs, dispatchOperandCheckedKW_reportReply]
@@ -126,14 +132,11 @@ theorem replyRecvLongRoutedArm_eq (ctx : LabelingContext) (executingCore : Concu
         rw [replyRecvRoutedK_of_none hR]
         rfl
       | some q =>
-        simp only [Option.isSome_some, ↓reduceIte]
-        unfold replyRecvAfterReplyRoutedArm
-        rw [hT]
-        dsimp only
-        rw [replyRecvAfterReplyRoutedOn_eq]
-        unfold replyRecvRoutedK
-        unfold replyRecvReplyAddr
-        rw [hR]
+        obtain ⟨gate, rid, c, b, g⟩ := q
+        dsimp only [replyRecvRefusedOnEntryThen]
+        rw [if_pos rfl]
+        exact replyRecvAfterReplyRoute_routedK ctx executingCore tid capWord tcb true length
+          extraCaps label st gate rid c b g _ hT hR hIs
     | _ => rfl
 
 end SeLe4n.Kernel
