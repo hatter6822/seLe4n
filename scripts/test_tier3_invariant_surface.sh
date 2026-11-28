@@ -19973,7 +19973,12 @@ run_negative_check "INVARIANT" rg -n 'serverDonation_implies_answeredFrameHeadCo
 # placement.
 run_check "INVARIANT" bash -lc 'rg -U -n "^def applyReplyDonationOnCore[^\n]*(\n([ \t][^\n]*)?)*\.ok \(descheduleReturnedHolder keepCurrent executingCore\n" SeLe4n/Kernel/IPC/CrossCore/EndpointReplyDispatch.lean'
 run_check "INVARIANT" rg -n -U '^@\[inline\] def descheduleReturnedHolder \(keepCurrent : Bool\) \(c : CoreId\) \(st : SystemState\)\n    \(holder : SeLe4n\.ThreadId\) : SystemState :=\n  if keepCurrent then descheduleKeepingCurrentOnCore st holder c else descheduleAtPlacement st holder$' SeLe4n/Kernel/Scheduler/ReturnedContextDrop.lean
-run_check "INVARIANT" rg -n -U '^def descheduleKeepingCurrentOnCore \(st : SystemState\) \(tid : SeLe4n\.ThreadId\) \(c : CoreId\) :\n    SystemState :=\n  if st\.scheduler\.currentOnCore c = some tid then st else descheduleAtPlacement st tid$' SeLe4n/Kernel/Scheduler/ReturnedContextDrop.lean
+run_check "INVARIANT" rg -n -U '^noncomputable def descheduleKeepingCurrentOnCore \(st : SystemState\) \(tid : SeLe4n\.ThreadId\) \(c : CoreId\) :\n    SystemState :=\n  if st\.scheduler\.currentOnCore c = some tid then st else descheduleAtPlacement st tid$' SeLe4n/Kernel/Scheduler/ReturnedContextDrop.lean
+# The compiled holder-only deschedule compares the current slot's code with the
+# holder's (no Option built), and is the specification's by an unconditional
+# csimp (WS-SX SX38).
+run_check "INVARIANT" rg -n -U '^def descheduleKeepingCurrentOnCoreImpl \(st : SystemState\) \(tid : SeLe4n\.ThreadId\)\n    \(c : CoreId\) : SystemState :=\n  if st\.scheduler\.currentCode\.get c == tid\.val \+ 1 then st else descheduleAtPlacement st tid$' SeLe4n/Kernel/Scheduler/ReturnedContextDrop.lean
+run_check "INVARIANT" rg -n -U '^@\[csimp\] theorem descheduleKeepingCurrentOnCore_eq_impl :\n    @descheduleKeepingCurrentOnCore = @descheduleKeepingCurrentOnCoreImpl := by$' SeLe4n/Kernel/Scheduler/ReturnedContextDrop.lean
 # NEGATIVE: token-preserving -- it keeps the core parameter and hands the core
 # to anything but the holder's deschedule, which is the spelling the finding
 # was reported against with the core passed rather than resolved.

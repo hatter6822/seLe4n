@@ -47,9 +47,28 @@ the slot.  The scheduling point takes the thread off the core without
 re-enqueueing it (`dropReturnedContextCaller`), so no thread
 runs without a context.  A holder that is not current on `c` is removed exactly
 as `descheduleAtPlacement` removes it. -/
-def descheduleKeepingCurrentOnCore (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
+noncomputable def descheduleKeepingCurrentOnCore (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
     SystemState :=
   if st.scheduler.currentOnCore c = some tid then st else descheduleAtPlacement st tid
+
+/-- **The holder-only deschedule, compiled** (WS-SX SX38): the core's current
+slot compared as a code with the holder's (`ThreadId.optCode`), so the test
+builds no `Option` and no equality instance (`descheduleKeepingCurrentOnCore_eq_impl`). -/
+def descheduleKeepingCurrentOnCoreImpl (st : SystemState) (tid : SeLe4n.ThreadId)
+    (c : CoreId) : SystemState :=
+  if st.scheduler.currentCode.get c == tid.val + 1 then st else descheduleAtPlacement st tid
+
+/-- The compiled holder-only deschedule is the specification's, unconditionally. -/
+@[csimp] theorem descheduleKeepingCurrentOnCore_eq_impl :
+    @descheduleKeepingCurrentOnCore = @descheduleKeepingCurrentOnCoreImpl := by
+  funext st tid c
+  unfold descheduleKeepingCurrentOnCore descheduleKeepingCurrentOnCoreImpl
+  have hIff : st.scheduler.currentOnCore c = some tid ↔
+      (st.scheduler.currentCode.get c == tid.val + 1) = true := by
+    simp only [SchedulerState.currentOnCore, SeLe4n.ThreadId.ofOptCode_eq_some_iff, beq_iff_eq]
+  by_cases h : st.scheduler.currentOnCore c = some tid
+  · rw [if_pos h, if_pos (hIff.mp h)]
+  · rw [if_neg h, if_neg (fun h' => h (hIff.mpr h'))]
 
 /-- The holder-only deschedule leaves a holder that is current on `c` current. -/
 theorem descheduleKeepingCurrentOnCore_of_current (st : SystemState) (tid : SeLe4n.ThreadId)
