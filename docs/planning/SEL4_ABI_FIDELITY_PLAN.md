@@ -2214,6 +2214,18 @@ reachable states, and the second is false as written.
 
 ### SX38 — The after-reply route allocation-free, with its QEMU scenarios (D66)
 
+**LANDED at `v0.37.67`.** All five scenarios read 0 on both lanes, at the
+first call and at steady state.  Two causes beyond the general path were found
+on the way: the entry state was still live across the route's in-place writes,
+so each write copied the object tables (20 cells, one of 1 MB, until the
+route read the entry state first), and the passive server's holder-only
+deschedule tested the current slot through `Option` equality (3 cells, until
+it compared codes).  The compile-time bound was met by putting every
+refusal decided before the arm out of line and entering the arm only with
+nothing refused, so the arm's refusal paths carry no CSpace root: the long
+arm's clang time went from 168 s back to 108 s, against SX36's 98 s, and both
+routed arms' C is smaller than SX36's.
+
 Registered at `v0.37.65` by SX36's wrap (D66). SX36 routes a refused receive
 capability after a valid reply through the general (specification) path. Its
 four after-reply scenarios, written at SX36 and not yet landed, run correctly on
@@ -2242,12 +2254,12 @@ the entry's refusal tuple (`replyRecvRefusedOnEntry?`), the routed decode
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX38.1 | The after-reply route in the composed style: the in-place reply leg (SX25–SX28's forms) in place of the checked reply step, the receive operand resolved by the continuation-style lookups, the receive endpoint's checks continuation-style, and no refusal tuple or decode record built. | The route's equality to the specification's after-reply route (`replyRecvAfterReplyRoutedArm`'s), and the routed arm's (`replyRecvRoutedArm_eq`) restated over it. | Tier 3 anchors, relation-break-tested |
-| SX38.2 | The QEMU scenarios: the four above, and a passive server's ReplyRecv with a refused receive capability after its pop. | none | QEMU: all five at 0 on both lanes, at the first call and at steady state |
+| SX38.1 | **LANDED at `v0.37.67`** (`replyRecvAfterReplyRoute` over `replyRecvAfterReplyRouteOn`, the entry state read before the first write; `descheduleKeepingCurrentOnCoreImpl` by `@[csimp]`). The after-reply route in the composed style: the in-place reply leg (SX25–SX28's forms) in place of the checked reply step, the receive operand resolved by the continuation-style lookups, the receive endpoint's checks continuation-style, and no refusal tuple or decode record built. | The route's equality to the specification's after-reply route (`replyRecvAfterReplyRoutedArm`'s), and the routed arm's (`replyRecvRoutedArm_eq`) restated over it. | Tier 3 anchors, relation-break-tested |
+| SX38.2 | **LANDED at `v0.37.67`** (in the exerciser and the heap gate's expected set). The QEMU scenarios: the four above, and a passive server's ReplyRecv with a refused receive capability after its pop. | none | QEMU: all five at 0 on both lanes, at the first call and at steady state |
 
 **Acceptance:**
-- the after-reply route allocation-free: all five scenarios at 0 on both lanes;
-- every other heap reading 0, the retypes aside.
+- the after-reply route allocation-free: all five scenarios at 0 on both lanes (**met**, first call and steady state);
+- every other heap reading 0, the retypes aside (**met** on both lanes).
 
 ### SX39 — The state-hold gate (D51)
 

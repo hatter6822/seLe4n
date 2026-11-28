@@ -1,3 +1,61 @@
+## v0.37.67 — The after-reply route allocation-free, with its QEMU scenarios (WS-SX SX38)
+
+SX38 closes the debt SX36 registered under D66: a ReplyRecv whose reply
+answers a caller and whose receive capability is then refused ran the
+general (specification) path and read 79 to 82 cells.  It now reads 0.
+
+- **The route in the composed style (SX38.1,
+  `RoutedArms/ReplyRecvAfterReplyInPlace.lean`).**  At each refusal site of
+  the routed arms (`replyRecvOperandCheckedKW`) the reply is resolved once,
+  continuation-style (`replyRecvAfterReplyOr`), and the route is handed the
+  reply, the answered caller, its badge and grant.  An unfaulted caller
+  answered by a reply of at most four words that transfers no capability,
+  on an arm whose leg guard passes, takes the arm's reply leg and pop in
+  place and its frame written into its saved registers; the receive
+  endpoint is then read continuation-style on that state
+  (`replyRecvReceiveEndpointK`), a refusal reported on words
+  (`replyRecvAfterReplyOutcomeW`).  Every other shape takes the
+  specification's path.  `replyRecvAfterReplyRoute_eq` and
+  `replyRecvAfterReplyRoute_routedK` are unconditional.
+- **The entry state read before the first write.**  The route reads the
+  operand's lookup, the reply's context head and the caller's home core on
+  the entry state first and hands them to its body
+  (`replyRecvAfterReplyRouteOn`) as words.  Before this, the entry state was
+  still live across the in-place writes, so each write copied the object
+  tables: 20 cells per scenario, one of them 1 MB.
+- **The passive server's deschedule on codes.**
+  `descheduleKeepingCurrentOnCore` tested `currentOnCore c = some tid`
+  through `Option` equality, which built a closure and an `Option` (3 cells
+  on the passive server's scenario).  The compiled form compares the
+  current slot's code (`descheduleKeepingCurrentOnCoreImpl`, by an
+  unconditional `@[csimp]`); the specification is `noncomputable`.
+- **The generated C kept in bound.**  Inlining the reply's resolution at
+  every after-site of the operand route (each of the lookup's fault exits
+  among them) took the long arm's clang compile from 98 s to 168 s.  The
+  failed-lookup, empty-slot, gate-refused and flow-denied refusals now go
+  to the after-reply route out of line (`replyRecvRoutedRefusalAtW`,
+  `replyRecvRoutedRefusalL`, `replyRecvRoutedRefusalFlow`), and the arm is
+  entered only with nothing refused before it, so its own refusal paths
+  carry no CSpace root.  The flow-denied fallback is the checked arm's own
+  report, proven (`replyRecvRoutedArmK_flowRefused` and its long form).
+  Both routed arms' C is smaller than SX36's; the long arm compiles in
+  108 s against 98 s.
+- **The QEMU scenarios (SX38.2).**  Guard mismatch, wrong kind, no receive
+  right and flow-denied after a valid reply, each with the handler's receive
+  of the capability fault, and a passive server whose reply-receive returns
+  its loaned context and finds its receive flow-denied.  All five read 0 on
+  both lanes, at the first call and at steady state, and are in the heap
+  gate's expected set.
+- **Specifications with no compiled consumer** are `noncomputable`:
+  `entryReportResolved`, `entryReportLookupAt`, `entryReportLookupFor`,
+  `descheduleKeepingCurrentOnCore`.
+- **Gates.**  Content-flow coverage declares the route's two writers; Tier 3
+  gains the route's and the deschedule's anchors (relation-break-tested).
+- **Docs.**  The plan marks SX38 landed; the debt row is closed;
+  `WORKSTREAM_CONTEXT.md` records two standing constraints (read the entry
+  state before an in-place write; compare a current slot as a code); the
+  spec and the claim index name the compiled route.
+
 ## v0.37.66 — The donation push's linked-frame refusal proven unreachable by freshness (WS-SX SX37)
 
 SX37 closes the debt SX36 registered under D65.  It changes no
