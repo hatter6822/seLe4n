@@ -1226,6 +1226,13 @@ def nonExecutedTransitionsPlain : List Name :=
   -- `replyRecvRoutedRefusal_eq`).
   , `SeLe4n.Kernel.replyRecvOperandArmThenTaintR
   , `SeLe4n.Kernel.replyRecvLongOperandArmThenTaintR
+  -- WS-SX SX38: the entry's reports of an operand arm's result and of its
+  -- lookup refusals, which the routed arms and the after-reply route push as
+  -- words (`liftReport_entryReportResolved`, `replyRecvAfterReplyOutcomeW_eq`,
+  -- `replyRecvAfterReplyRoute_routedK`).
+  , `SeLe4n.Kernel.entryReportResolved
+  , `SeLe4n.Kernel.entryReportLookupFor
+  , `SeLe4n.Kernel.entryReportLookupAt
   -- The signal's, wait's, receive's, invocation's, audited call's and
   -- five-word invocations' route specifications and their operand dispatch,
   -- which the compiled entry runs as the routed arms and the operand's

@@ -217,8 +217,9 @@ or a refusal, pushed under kind `0`. -/
   | .error (e, s) => entryReportPushError 0 e s
 
 /-- The continued entry's second continuation, an operand arm's result, as a
-report under kind `1`. -/
-@[inline] def entryReportResolved
+report under kind `1`.  A specification: the compiled arms push their reports
+as words (`liftReport_entryReportResolved`). -/
+noncomputable def entryReportResolved
     (r : Except (KernelError × SystemState) (Unit × SystemState)) : SystemState :=
   match r with
   | .ok ((), s) => entryReportPushOk 1 s
@@ -396,8 +397,9 @@ invocation's extra capability (seL4's `lookupExtraCaps`) report this way. -/
     SystemState :=
   s.pushEntryReport (entryReportError 3 (.failedLookup false .invalidRoot)) addrWord w1 w2 w3 w4
 
-/-- The failed lookup at `addrWord` with fault `lf`, as a report. -/
-@[inline] def entryReportLookupAt (addrWord : UInt64) (lf : LookupFault) (s : SystemState) :
+/-- The failed lookup at `addrWord` with fault `lf`, as a report.  A
+specification: the compiled arms push it as words (`entryReportLookupAtW`). -/
+noncomputable def entryReportLookupAt (addrWord : UInt64) (lf : LookupFault) (s : SystemState) :
     SystemState :=
   entryReportPushLookupAtW addrWord (lf.word 0) (lf.word 1) (lf.word 2) (lf.word 3) s
 
@@ -608,8 +610,9 @@ theorem noCapRefusalW_eq {β : Type} (noCap : Bool) (kOk : SystemState → β)
 /-- **The lookup failures the operand dispatch hands on, as a report**: a
 failed lookup at address `a` (the operand's, or an extra capability's) under
 kind `3` at `a` (`entryReportLookupAt`), any other refusal (a slot holding no
-capability user space may hold, at the operand) under kind `2`. -/
-@[inline] def entryReportLookupFor (a : SeLe4n.CPtr) (e : KernelError) (s : SystemState) :
+capability user space may hold, at the operand) under kind `2`.  A
+specification: the compiled arms hand their lookup refusals on as words. -/
+noncomputable def entryReportLookupFor (a : SeLe4n.CPtr) (e : KernelError) (s : SystemState) :
     SystemState :=
   match e with
   | .failedLookup false lf => entryReportLookupAt a.word lf s
