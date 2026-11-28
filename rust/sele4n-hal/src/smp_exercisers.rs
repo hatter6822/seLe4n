@@ -22308,6 +22308,280 @@ fn receive_side_faults(
     true
 }
 
+/// The id the after-reply flow scenario carves its endpoint at, past the
+/// exerciser labeling's boundary beside [`UPPER_NOTIFICATION_ID`].
+#[cfg(feature = "hw_target")]
+const UPPER_ENDPOINT_ID: u64 = 0x10_0012;
+
+/// A reply-receive's receive capability refused after its reply: the trap's
+/// name, the receive capability's address in `x0`, the address the fault
+/// names, its `LookupFailureType` and the message info the handler receives.
+#[cfg(feature = "hw_target")]
+struct AfterReplyFault {
+    name: &'static str,
+    received: &'static str,
+    x0: u64,
+    addr: u64,
+    lookup_type: u64,
+    info: u64,
+}
+
+/// **ReplyRecv in seL4's order, its receive capability refused after the
+/// reply** (WS-SX SX36, seL4's `handleRecv` after `handleInvocation`): the
+/// root task's Call is taken by the partner's receive, then the partner's
+/// reply-receive answers it and finds its receive capability missing (an
+/// address that misses the root CNode's guard), of another kind (the CNode
+/// capability) or without the receive right (an endpoint copy minted write
+/// alone).  The caller is answered first, then the partner's capability fault,
+/// `CapFault(epCPtr, true)` on the post-reply state, queues on its handler's
+/// endpoint; the root task, answered, takes it, and its reply restarts the
+/// partner.
+#[cfg(feature = "hw_target")]
+fn reply_recv_receive_cap_after_reply() -> bool {
+    let faults = [
+        AfterReplyFault {
+            name: "reply-recv-after-reply-receive-cap-guard-mismatch",
+            received: "reply-recv-after-reply-guard-mismatch-fault-received",
+            x0: EMPTY_SLOT,
+            addr: EMPTY_SLOT,
+            lookup_type: 4,
+            info: CAP_FAULT_GUARD_MISMATCH_INFO,
+        },
+        AfterReplyFault {
+            name: "reply-recv-after-reply-receive-cap-wrong-kind",
+            received: "reply-recv-after-reply-wrong-kind-fault-received",
+            x0: CNODE_CAP,
+            addr: CNODE_CAP,
+            lookup_type: 2,
+            info: CAP_FAULT_MESSAGE_INFO,
+        },
+        AfterReplyFault {
+            name: "reply-recv-after-reply-receive-cap-no-right",
+            received: "reply-recv-after-reply-no-right-fault-received",
+            x0: cap_address(RECEIVE_NO_RIGHT_SLOT),
+            addr: cap_address(RECEIVE_NO_RIGHT_SLOT),
+            lookup_type: 2,
+            info: CAP_FAULT_MESSAGE_INFO,
+        },
+    ];
+    let mint_no_right = mint(
+        "reply-recv-after-reply-mint-no-right",
+        ENDPOINT_SLOT,
+        RECEIVE_NO_RIGHT_SLOT,
+        WRITE_ONLY_RIGHTS,
+        0,
+        FRAME_VADDR,
+    );
+    let delete_no_right = invocation(
+        "reply-recv-after-reply-delete-no-right",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [RECEIVE_NO_RIGHT_SLOT, 0, 0, 0],
+    );
+    let root_calls = partner_step(
+        "reply-recv-after-reply-root-calls",
+        CALL,
+        ENDPOINT_CAP,
+        1,
+        [0x71, 0],
+        true,
+    );
+    let server_receives = with_reply(
+        partner_step(
+            "reply-recv-after-reply-server-receives",
+            RECEIVE,
+            ENDPOINT_CAP,
+            0,
+            [0, 0],
+            false,
+        ),
+        REPLY_CAP,
+    );
+    let fault_reply = partner_step(
+        "reply-recv-after-reply-fault-reply",
+        REPLY,
+        REPLY_CAP,
+        1,
+        [FAULT_REPLY_WORD, 0],
+        false,
+    );
+    for (index, fault) in faults.iter().enumerate() {
+        let no_right = index == 2;
+        let reply_recv = receive_trap(fault.name, REPLY_RECV, fault.x0, REPLY_CAP);
+        let received = RoundTrip {
+            returns: Some((
+                fault.info,
+                [None, Some(fault.addr), Some(1), Some(fault.lookup_type)],
+            )),
+            ..with_reply(
+                partner_step(fault.received, RECEIVE, ENDPOINT_CAP, 0, [0, 0], false),
+                REPLY_CAP,
+            )
+        };
+        if no_right && !unmeasured(&mint_no_right, "the write-only endpoint was not minted") {
+            return false;
+        }
+        for first in [true, false] {
+            let which = if first { " (first call)" } else { "" };
+            if !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed")
+                || !unmeasured(&root_calls, "the root task's call did not block")
+                || !unmeasured(&server_receives, "the partner did not take the call")
+                || heap_allocations_trap(&reply_recv, which) != Some(true)
+                || heap_allocations_round_trip(&received, which) != Some(true)
+            {
+                return false;
+            }
+            if fault.info == CAP_FAULT_GUARD_MISMATCH_INFO
+                && !write_buffer_words(FRAME_VADDR, OVERFLOW_BASE_WORD, &[0, 0, 0])
+            {
+                return false;
+            }
+            if !unmeasured(&fault_reply, "the handler's reply did not return") || !suspend_partner()
+            {
+                return false;
+            }
+        }
+        if no_right && !unmeasured(&delete_no_right, "the write-only endpoint was not deleted") {
+            return false;
+        }
+    }
+    // The flow gate: an endpoint carved in the upper domain, so the receive's
+    // flow from it to the boot-domain partner is refused.  The reply answers
+    // the root task first; the refused receive delivers no fault, and the
+    // root task, answered, deletes the endpoint.
+    let carve_upper = retype(
+        "untyped-retype-reply-recv-after-reply-upper-endpoint",
+        UNTYPED_CAP,
+        [
+            ENDPOINT_TYPE,
+            UPPER_ENDPOINT_ID,
+            CNODE_CAP,
+            RECEIVE_NO_RIGHT_SLOT,
+        ],
+        FRAME_VADDR,
+    );
+    let delete_upper = invocation(
+        "reply-recv-after-reply-upper-endpoint-delete",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [RECEIVE_NO_RIGHT_SLOT, 0, 0, 0],
+    );
+    let flow_denied = receive_trap(
+        "reply-recv-after-reply-receive-flow-denied",
+        REPLY_RECV,
+        cap_address(RECEIVE_NO_RIGHT_SLOT),
+        REPLY_CAP,
+    );
+    if !unmeasured(&carve_upper, "the upper endpoint was not carved") {
+        return false;
+    }
+    for first in [true, false] {
+        let which = if first { " (first call)" } else { "" };
+        if !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed")
+            || !unmeasured(&root_calls, "the root task's call did not block")
+            || !unmeasured(&server_receives, "the partner did not take the call")
+            || heap_allocations_trap(&flow_denied, which) != Some(true)
+            || !suspend_partner()
+        {
+            return false;
+        }
+    }
+    // A passive server (WS-SX SX38): the root task's receive takes the
+    // partner's call and its context on loan; its reply-receive answers the
+    // partner, hands the context back (the pop) and finds its receive refused
+    // by the flow gate, so it receives nothing and, holding no context, leaves
+    // its core at the scheduling point (WS-SX SX36.2).  The partner, running on
+    // the context, restarts the root task and suspends itself, and the root
+    // task unbinds the context.  The timer is masked across the sequence, so
+    // no tick switches the threads between steps.
+    let passive_setup = [
+        configure(
+            "reply-recv-after-reply-passive-configure",
+            FRAME_VADDR,
+            SCHED_CONTEXT_CAP,
+            SCHED_CONTEXT_BUDGET,
+            SCHED_CONTEXT_PERIOD,
+        ),
+        cap_argument(
+            "reply-recv-after-reply-passive-bind-partner",
+            SCHED_CONTEXT_BIND,
+            SCHED_CONTEXT_CAP,
+            PARTNER_TCB_CAP,
+            FRAME_VADDR,
+        ),
+        invocation(
+            "reply-recv-after-reply-passive-resume",
+            TCB_RESUME,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        ),
+        with_reply(
+            partner_step(
+                "reply-recv-after-reply-passive-root-receives",
+                RECEIVE,
+                ENDPOINT_CAP,
+                0,
+                [0, 0],
+                true,
+            ),
+            REPLY_CAP,
+        ),
+        partner_step(
+            "reply-recv-after-reply-passive-partner-calls",
+            CALL,
+            ENDPOINT_CAP,
+            1,
+            [0x72, 0],
+            true,
+        ),
+    ];
+    let passive_reply_recv = receive_trap(
+        "reply-recv-after-reply-passive-flow-denied",
+        REPLY_RECV,
+        cap_address(RECEIVE_NO_RIGHT_SLOT),
+        REPLY_CAP,
+    );
+    let passive_teardown = [
+        invocation(
+            "reply-recv-after-reply-passive-suspend-root",
+            TCB_SUSPEND,
+            ROOT_TCB_CAP,
+            [0; 4],
+        ),
+        invocation(
+            "reply-recv-after-reply-passive-resume-root",
+            TCB_RESUME,
+            ROOT_TCB_CAP,
+            [0; 4],
+        ),
+        self_suspend(invocation(
+            "reply-recv-after-reply-passive-suspend",
+            TCB_SUSPEND,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        )),
+        invocation(
+            "reply-recv-after-reply-passive-unbind",
+            SCHED_CONTEXT_UNBIND,
+            SCHED_CONTEXT_CAP,
+            [0; 4],
+        ),
+    ];
+    let ticks = crate::interrupts::disable_interrupts();
+    for first in [true, false] {
+        let which = if first { " (first call)" } else { "" };
+        if !unmeasured_all(&passive_setup, "the passive server's setup failed")
+            || heap_allocations_trap(&passive_reply_recv, which) != Some(true)
+            || !unmeasured_all(&passive_teardown, "the passive server's teardown failed")
+        {
+            crate::interrupts::restore_interrupts(ticks);
+            return false;
+        }
+    }
+    crate::interrupts::restore_interrupts(ticks);
+    unmeasured(&delete_upper, "the upper endpoint was not deleted")
+}
+
 /// The partner's send through `cptr` with one word, trapped at
 /// `FAULT_PC + 4`: its restart PC, seL4's `FaultIP`, is `FAULT_PC`, the `SVC`.
 #[cfg(feature = "hw_target")]
@@ -23641,6 +23915,9 @@ fn fault_entries() -> Option<bool> {
         }
     }
     if !receive_side_faults(&handler_waits, &handler_waits_again, &wake_handler) {
+        return Some(false);
+    }
+    if !reply_recv_receive_cap_after_reply() {
         return Some(false);
     }
     if !cancelled_ipc_restarts(&handler_waits, &handler_waits_again, &wake_handler) {
