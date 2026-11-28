@@ -242,8 +242,10 @@ DECLARED_TAINT_CONSUMERS = {
     "SeLe4n.Kernel.replyRecvAfterReplyRefusalTaint",
     # WS-SX SX38: the after-reply route with its reply leg in place, its taint
     # steps on words captured before the reply, proven the compiled form's
-    # report (`replyRecvAfterReplyRoute_eq`).
+    # report (`replyRecvAfterReplyRoute_eq`), and its body on the entry
+    # state's reads taken first (`replyRecvAfterReplyRouteOn`).
     "SeLe4n.Kernel.replyRecvAfterReplyRoute",
+    "SeLe4n.Kernel.replyRecvAfterReplyRouteOn",
     # And the routed reply-receive's specification in seL4's order, which takes
     # those two steps (`replyRecvRoutedR_eq`; the routed arm runs the compiled
     # route, `replyRecvAfterReplyRoute_routedK`).
