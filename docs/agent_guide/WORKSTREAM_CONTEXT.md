@@ -530,6 +530,22 @@ across a write (CK4). The boot's holds are out of scope. Plan:
 committing entry is checked before the first write, and a new read of the
 state goes before the write it would follow; SX39's gate refuses a new hold.
 
+### WS-FZ The frozen execute phase — PLANNED (registered v0.37.68; opens after WS-CB, the owner's decision D2, 2026-11-28)
+
+The build → freeze → execute architecture never ran its execute phase:
+`Model.freeze` has no compiled caller, `kernelStateRef` holds a `SystemState`,
+and `SeLe4n/Kernel/FrozenOps/` is a hand-written second implementation of 23
+live transitions over a representation the live state has since overtaken.
+WS-FZ makes `FrozenSystemState` the runtime type, a `SystemState` carrying
+WS-PK's invariant pack: FZ1 proves every committing export's step preserves
+the pack, FZ2 compiles `freeze`, installs its result and retires the second
+representation and implementation with each export's generated C unchanged,
+and FZ3 gates that no builder operation is reachable after boot. Plan:
+[`FROZEN_EXECUTE_PHASE_PLAN.md`](../planning/FROZEN_EXECUTE_PHASE_PLAN.md).
+**Standing constraints for new code until it lands:** no new frozen operation
+and no new frozen representation; a new kernel transition is written once,
+over `SystemState`.
+
 ### WS-CB Hierarchical constant-bandwidth servers — PLANNED (registered v0.34.49; opens after WS-CV)
 
 A `SchedContext` will be able to contain other scheduling contexts: a *server*

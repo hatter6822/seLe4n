@@ -1,3 +1,27 @@
+## v0.37.68 — The frozen execute phase planned (WS-FZ, docs only)
+
+Registers WS-FZ, the plan to finish the build → freeze → execute
+architecture's execute phase:
+[`docs/planning/FROZEN_EXECUTE_PHASE_PLAN.md`](docs/planning/FROZEN_EXECUTE_PHASE_PLAN.md).
+
+- **The measurement it rests on.** `Model.freeze` has no compiled caller,
+  `kernelStateRef` holds a `SystemState`, and the frozen operations mirror 23
+  live transitions by hand over a representation the live state has since
+  overtaken: radix CNodes and presized tables are live, and the frozen
+  scheduler is single-core.
+- **The design (D1, the owner's decision).** `FrozenSystemState` becomes the
+  runtime type, a `SystemState` carrying WS-PK's invariant pack. A compiled
+  `freeze` builds it at boot, and every kernel entry takes it and returns it.
+  The frozen operations' second representation and second implementation
+  retire. Rows: FZ1 (each committing export preserves the pack), FZ2 (the
+  switch, with each export's generated C unchanged, and the retirement), FZ3
+  (no builder operation reachable after boot, gated; closure).
+- **Placement (D2, the owner's decision).** After WS-CB (hierarchical CBS),
+  so the scheduler WS-FZ proves its preservation over is the final one.
+- **Registration.** An index row in `docs/REGISTERED_DEBT.md` and a section
+  in `docs/agent_guide/WORKSTREAM_CONTEXT.md`. The four frozen-stack debt
+  rows now name FZ2 as their closure.
+
 ## v0.37.67 — The after-reply route allocation-free, with its QEMU scenarios (WS-SX SX38)
 
 SX38 closes the debt SX36 registered under D66: a ReplyRecv whose reply
