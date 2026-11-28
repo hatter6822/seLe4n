@@ -1,4 +1,4 @@
-## v0.37.68 — The state-hold gate (WS-SX SX39)
+## v0.37.69 — The state-hold gate (WS-SX SX39)
 
 SX39 lands D51's gate: no compiled kernel path holds the state across a write
 beyond a pinned list that may only shrink.
@@ -26,9 +26,9 @@ beyond a pinned list that may only shrink.
   is given up by the parent and not counted; a parameter whose mono type
   cannot be written in place (a `Nat`) or cannot carry the state is no
   destructive position of it.
-- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  1,289 holds in 589
+- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  1,293 holds in 591
   (kind, caller, callee) entries: 416 of the state, 147 of a field (13 kept
-  live across a write, 134 written while the parent stays live), 726 of a
+  live across a write, 134 written while the parent stays live), 730 of a
   returned alias, none captured: WS-CK's remainder.  A hold not pinned, or
   more than an entry counts, fails; an entry with fewer holds behind it
   fails.  Under D51's hold alone the tree pinned 419 in 113 entries; D51's
@@ -62,6 +62,30 @@ beyond a pinned list that may only shrink.
   gate also fails if a declaration outside the kernel-image roots' call
   graph survives as a symbol of the linked kernel image.  `check_declaration_kind_askers.py`
   records the analysis's type questions.
+
+## v0.37.68 — The frozen execute phase planned (WS-FZ, docs only)
+
+Registers WS-FZ, the plan to finish the build → freeze → execute
+architecture's execute phase:
+[`docs/planning/FROZEN_EXECUTE_PHASE_PLAN.md`](docs/planning/FROZEN_EXECUTE_PHASE_PLAN.md).
+
+- **The measurement it rests on.** `Model.freeze` has no compiled caller,
+  `kernelStateRef` holds a `SystemState`, and the frozen operations mirror 23
+  live transitions by hand over a representation the live state has since
+  overtaken: radix CNodes and presized tables are live, and the frozen
+  scheduler is single-core.
+- **The design (D1, the owner's decision).** `FrozenSystemState` becomes the
+  runtime type, a `SystemState` carrying WS-PK's invariant pack. A compiled
+  `freeze` builds it at boot, and every kernel entry takes it and returns it.
+  The frozen operations' second representation and second implementation
+  retire. Rows: FZ1 (each committing export preserves the pack), FZ2 (the
+  switch, with each export's generated C unchanged, and the retirement), FZ3
+  (no builder operation reachable after boot, gated; closure).
+- **Placement (D2, the owner's decision).** After WS-CB (hierarchical CBS),
+  so the scheduler WS-FZ proves its preservation over is the final one.
+- **Registration.** An index row in `docs/REGISTERED_DEBT.md` and a section
+  in `docs/agent_guide/WORKSTREAM_CONTEXT.md`. The four frozen-stack debt
+  rows now name FZ2 as their closure.
 
 ## v0.37.67 — The after-reply route allocation-free, with its QEMU scenarios (WS-SX SX38)
 

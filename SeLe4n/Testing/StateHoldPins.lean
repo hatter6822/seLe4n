@@ -30,7 +30,7 @@ stays live), `capture` (a closure built over the state).
 namespace SeLe4n.Testing.StateHoldPins
 open SeLe4n.Testing.StateHoldAnalysis
 
-/-- 1289 holds in 589 entries. -/
+/-- 1293 holds in 591 entries. -/
 def pinnedHolds : Array PinnedHold := #[
   { kind := "alias", caller := "Array.extract.loop._redArg",
       callee := "Array.extract.loop._redArg", count := 1 }
@@ -776,6 +776,8 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Model.Capability.overwrite", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Model.CNode.ofSlots",
       callee := "SeLe4n.Model.SlotOccupancy.buildWords._redArg", count := 1 }
+  , { kind := "alias", caller := "SeLe4n.Model.CNode.remove",
+      callee := "Array.set", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Model.SystemState.consumeReply",
       callee := "SeLe4n.Kernel.Reply.consumedImpl", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Model.SystemState.runAppendOnCoreImpl",
@@ -806,6 +808,8 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Platform.Boot.rootServerVSpace", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Platform.Boot.installRootServerAt",
       callee := "SeLe4n.Platform.Boot.rootServerWrites", count := 1 }
+  , { kind := "alias", caller := "SeLe4n.Platform.Boot.rootServerWrites",
+      callee := "List.appendTR._redArg", count := 3 }
   , { kind := "alias", caller := "SeLe4n.Platform.RPi5.rpi5InitialThread",
       callee := "Array.push", count := 1 }
   , { kind := "alias", caller := "SeLe4n.rangeReadsZero",

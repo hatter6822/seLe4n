@@ -131,6 +131,87 @@ def caller : Decl :=
 
 def stateTy : Lean.Expr := .const kernelStateType []
 
+private def bp (i : Nat) : IR.Param := { x := v i, borrow := true, ty := .object }
+
+/-- `borrowHolder x₁` takes the state borrowed, counts it up and passes it to
+`consume`: its caller still holds it, so one hold, though nothing here uses it
+after the call. -/
+def borrowHolder : Decl :=
+  .fdecl `stateHoldWitness.borrowHolder #[bp 1] .object
+    (.inc (v 1) 1 true false <|
+     .vdecl (v 2) .object (.fap `stateHoldWitness.consume #[.var (v 1)]) <|
+     .ret (.var (v 2))) {}
+
+/-- `joinHolder x₁` passes the state to a join point, which writes it under the
+parameter's name while the original stays live there: one alias hold. -/
+def joinHolder : Decl :=
+  .fdecl `stateHoldWitness.joinHolder #[p 1] .object
+    (.inc (v 1) 1 true false <|
+     .jdecl ⟨9⟩ #[p 2]
+       (.vdecl (v 3) .object (.fap `stateHoldWitness.consume #[.var (v 2)]) <|
+        .vdecl (v 4) .object (.ctor pairCtor #[.var (v 1), .var (v 3)]) <|
+        .ret (.var (v 4)))
+       (.jmp ⟨9⟩ #[.var (v 1)])) {}
+
+/-- `consumeFirst x₁ x₂` updates its first argument, the state, in place. -/
+def consumeFirst : Decl :=
+  .fdecl `stateHoldWitness.consumeFirst #[p 1, p 2] .object
+    (.vdecl (v 3) .object (.reset 1 (v 1)) <|
+     .vdecl (v 4) .object (.reuse (v 3) stateCtor false #[.var (v 2)]) <|
+     .ret (.var (v 4))) {}
+
+/-- `underApplier x₁ x₂` applies a closure it is handed to the state alone and
+returns the closure that builds: the state is captured, not consumed here. -/
+def underApplier (n : Name) : Decl :=
+  .fdecl n #[p 1, p 2] .object
+    (.vdecl (v 3) .object (.ap (v 1) #[.var (v 2)]) <|
+     .ret (.var (v 3))) {}
+
+open Lean.Compiler in
+/-- The mono body of `underApplier`: a two-argument closure applied to one. -/
+def underApplierMono (n : Name) (argTy : Lean.Expr) : LCNF.Decl :=
+  let f : FVarId := ⟨`stateHoldWitness.f⟩
+  let s : FVarId := ⟨`stateHoldWitness.s⟩
+  let r : FVarId := ⟨`stateHoldWitness.r⟩
+  let fn1 := Lean.Expr.forallE `t argTy argTy .default
+  let fn2 := Lean.Expr.forallE `s argTy fn1 .default
+  { name := n, levelParams := [], type := .forallE `f fn2 (.forallE `s argTy fn1 .default) .default,
+    params := #[{ fvarId := f, binderName := `f, type := fn2, borrow := false },
+                { fvarId := s, binderName := `s, type := argTy, borrow := false }],
+    value := .code (.let { fvarId := r, binderName := `r, type := fn1, value := .fvar f #[.fvar s] }
+      (.return r)),
+    inlineAttr? := none }
+
+/-- `underCaller x₁` hands `underApplier` a closure of `consumeFirst`. -/
+def underCaller : Decl :=
+  .fdecl `stateHoldWitness.underCaller #[p 1] .object
+    (.vdecl (v 2) .object (.pap `stateHoldWitness.consumeFirst #[]) <|
+     .vdecl (v 3) .object (.fap `stateHoldWitness.underApplier #[.var (v 2), .var (v 1)]) <|
+     .ret (.var (v 3))) {}
+
+/-- The types the type-analysis witnesses ask about, declared into an
+environment without the kernel (`runTypeWitnesses`): a stand-in state type
+holding only a `Nat` (no closure, so the two query modes disagree on what holds
+it); `Wrapper`, which holds the state in a field; and `Outer`, holding an
+`Inner` and the state, with `Inner` holding an `Outer`, so `Inner` carries the
+state only through the type that encloses it when `Outer` is asked first.
+`false` when the environment already has a state type. -/
+def declareWitnessTypes : CoreM Bool := do
+  if (← getEnv).contains kernelStateType then return false
+  let w := `stateHoldWitness
+  let ty1 : Lean.Expr := .sort (.succ .zero)
+  let nat : Lean.Expr := .const ``Nat []
+  let arrow (a b : Lean.Expr) : Lean.Expr := .forallE `a a b .default
+  let wr := w ++ `Wrapper
+  let ind (n : Name) (cty : Lean.Expr) : InductiveType := ⟨n, ty1, [⟨n ++ `mk, cty⟩]⟩
+  addDecl (.inductDecl [] 0 [ind kernelStateType (arrow nat stateTy)] false)
+  addDecl (.inductDecl [] 0 [ind wr (arrow stateTy (arrow nat (.const wr [])))] false)
+  let o := w ++ `Outer
+  let i := w ++ `Inner
+  addDecl (.inductDecl [] 0 [ind o (arrow (.const i []) (arrow stateTy (.const o []))),
+    ind i (arrow (.const o []) (.const i []))] false)
+  return true
+
 def run (decls : Array Decl) (roots : List Name)
     (mono : List (Name × Lean.Compiler.LCNF.Decl) := []) : CoreM Report :=
   analyseDecls decls (roots.foldl (·.insert ·) {}) fun n => pure ((mono.lookup n))
@@ -183,5 +264,33 @@ def runWitnesses : CoreM (Array String) := do
   out := expect out "a closure application flow resolves"
     (r.byFlow == 1 && r.unresolved.isEmpty &&
      holdKeys r == [("state", toString (w ++ `caller), toString (a), 1), ("state", toString (a), toString (w ++ `consume), 1)])
+  let r ← run #[consume, borrowHolder] [w ++ `borrowHolder]
+  out := expect out "a borrowed state passed to a destructive consumer"
+    (holdKeys r == [("state", toString (w ++ `borrowHolder), toString (w ++ `consume), 1)])
+  let r ← run #[consume, joinHolder] [w ++ `joinHolder]
+  out := expect out "a state written under a join parameter's name while the original is live"
+    (holdKeys r == [("alias", toString (w ++ `joinHolder), toString (w ++ `consume), 1)])
+  let a := w ++ `underApplier
+  let r ← run #[consumeFirst, underApplier a, underCaller] [w ++ `underCaller] [(a, underApplierMono a stateTy)]
+  out := expect out "an under-applied closure application captures the state"
+    (r.byFlow == 1 && r.unresolved.isEmpty &&
+     holdKeys r == [("capture", toString a, toString (w ++ `consumeFirst), 1)])
+  return out
+
+/-- The type analysis's witnesses, run in an environment without the kernel
+(the gate passes one that imports only `Init`): one answer per question,
+whatever was asked before.  The failures. -/
+def runTypeWitnesses : CoreM (Array String) := do
+  let w := `stateHoldWitness
+  let mut out : Array String := #[]
+  unless ← declareWitnessTypes do
+    return #["witness types not declared: the environment already has a state type"]
+  let wr : Lean.Expr := .const (w ++ `Wrapper) []
+  let (b, _) ← (mayHoldState wr).run {}
+  out := expect out "a type holding the state in a field" b
+  let (b, _) ← (do let _ ← mayHoldWith false wr; mayHoldState wr).run {}
+  out := expect out "a closure-mode answer does not decide a later state query" b
+  let (b, _) ← (do let _ ← mayHoldState (.const (w ++ `Outer) []); mayHoldState (.const (w ++ `Inner) [])).run {}
+  out := expect out "an answer found under an enclosing type's cut is not kept" b
   return out
 end SeLe4n.Testing.StateHoldWitnesses

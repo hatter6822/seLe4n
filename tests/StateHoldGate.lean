@@ -43,6 +43,11 @@ unsafe def main (args : List String) : IO UInt32 := do
   let mut failures : Array String := #[]
   let (ws, _) ← SeLe4n.Testing.StateHoldWitnesses.runWitnesses.toIO coreCtx { env }
   failures := failures ++ ws
+  -- the type analysis's witnesses declare their own state type, so they run
+  -- where the kernel's is absent
+  let env0 ← importModules #[{ module := `Init }] {}
+  let (tws, _) ← SeLe4n.Testing.StateHoldWitnesses.runTypeWitnesses.toIO coreCtx { env := env0 }
+  failures := failures ++ tws
   let roots ← committingExportsOf env
   IO.println s!"committing exports: {roots.size}"
   -- a failed derivation is not an empty one

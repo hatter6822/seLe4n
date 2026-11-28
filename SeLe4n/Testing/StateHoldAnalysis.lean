@@ -280,7 +280,9 @@ partial def mayHoldWith (state : Bool) (t : Lean.Expr) (seen : List Name := [])
   -- `Array α` its `α`s; a `Nat`, a `String`, a `UInt8` or a `ByteArray` none)
   if Lean.Compiler.LCNF.isRuntimeBuiltinType c then return false
   if seen.contains c then return false
-  let key := if target == kernelStateType then c else target ++ c
+  -- one answer per question: the key is the query's mode (whether the state
+  -- itself counts), its target and the type
+  let key := (if state then `«mode:state» else `«mode:closure») ++ target ++ c
   if let some b := (← get).get? key then return b
   let r ← match (← getEnv).find? c with
     | some (.inductInfo ii) => do
@@ -310,7 +312,9 @@ partial def mayHoldWith (state : Bool) (t : Lean.Expr) (seen : List Name := [])
       pure r
     | some (.ctorInfo _) | some (.thmInfo _) => pure false
     | _ => pure true
-  modify (·.insert key r)
+  -- a `false` found under an enclosing type's cut (`seen`) answers only within
+  -- that type: the cut may have hidden a path through it, so it is not kept
+  if r || seen.isEmpty then modify (·.insert key r)
   return r
 
 def mayHoldState (t : Lean.Expr) : StateRefT (Std.HashMap Name Bool) CoreM Bool := mayHoldWith true t
@@ -610,6 +614,26 @@ def destrArgs (sig : Sig) (pd : PD) (apm : APM) (fn : Name) (r : VarId) (e : IR.
           else a) a) #[]
   | _ => #[]
 
+/-- Does this application build a closure rather than run its callee?  A `pap`
+does; a flow-resolved `ap` does where it supplies fewer arguments than a target
+it may reach still takes (its arity past the captured offset), and one its
+worst callee stands for may, where the declaration's mono body gives some
+closure application a result that may be a function (`fnResults`: the callee's
+arity is unknown, and only a function-typed result can be a closure).  The captured
+arguments then meet the callee only when the closure is applied, perhaps shared:
+the capture rule applies. -/
+def buildsClosure (sig : Sig) (apm : APM) (fnResults : Std.HashSet Name) (fn : Name) (r : VarId)
+    (e : IR.Expr) : Bool :=
+  match e with
+  | .pap .. => true
+  | .ap _ ys => match apm.get? (fn, r.idx) with
+    | some ts => ts.any fun (c, s, k) => if c == anyCallee then fnResults.contains fn else
+        match sig.get? c with
+        | some (ps, _) => ys.size - s + k < ps.size
+        | none => true
+    | none => false
+  | _ => false
+
 /-- The variables a body tests for sharing and, unshared, writes as the state in
 place, and those it resets to reuse as `SystemState.mk`. -/
 partial def stateTargets (b : FnBody) (resets : Std.HashMap Nat Nat) (acc : Std.HashSet Nat) : Std.HashSet Nat :=
@@ -703,23 +727,25 @@ structure Hit where
   arg : Nat := 0
   rel : Nat := 0
 
-partial def hits (sig : Sig) (apm : APM) (pd : PD) (fn : Name) (jb : Std.HashMap Nat FnBody)
-    (po : Array (Nat × Nat)) (b : FnBody) (acc : Array Hit) : Array Hit :=
+partial def hits (sig : Sig) (apm : APM) (fnResults : Std.HashSet Name) (pd : PD) (fn : Name) (borrowed : Std.HashSet Nat)
+    (jb : Std.HashMap Nat FnBody) (po : Array (Nat × Nat)) (b : FnBody) (acc : Array Hit) : Array Hit :=
   match b with
   | .vdecl r _ e k =>
-    -- a `pap` that captures the state at a destructive position while the
-    -- caller keeps it live is a hold too: the closure's application meets it shared
-    let kind := match e with | .pap .. => "capture" | _ => "state"
+    -- an application that builds a closure capturing the state at a destructive
+    -- position is a hold too, live or not: the closure's application meets it
+    -- shared.  A borrowed parameter is live throughout (the caller holds it).
+    let kind := if buildsClosure sig apm fnResults fn r e then "capture" else "state"
+    let live (x : Nat) : Bool := borrowed.contains x || liveIn jb ⟨x⟩ k
     let acc := (destrArgs sig pd apm fn r e).foldl (fun acc (c, x) =>
-      let acc := if liveIn jb x k || kind == "capture" then acc.push { f := fn, g := c, kind, site := r.idx, detail := kind, arg := x.idx } else acc
-      po.foldl (fun acc (z, w) => if w == x.idx && liveIn jb ⟨z⟩ k
+      let acc := if live x.idx || kind == "capture" then acc.push { f := fn, g := c, kind, site := r.idx, detail := kind, arg := x.idx } else acc
+      po.foldl (fun acc (z, w) => if w == x.idx && live z
         then acc.push { f := fn, g := c, kind := "field", site := r.idx, detail := "field (field live)", arg := x.idx, rel := z } else acc) acc) acc
     let po := match e with | .proj _ x => po.push (r.idx, x.idx) | _ => po
-    hits sig apm pd fn jb po k acc
-  | .jdecl j _ v k => let jb := jb.insert j.idx v; hits sig apm pd fn jb po k (hits sig apm pd fn jb po v acc)
-  | .case _ _ _ cs => cs.foldl (fun a alt => hits sig apm pd fn jb po alt.body a) acc
+    hits sig apm fnResults pd fn borrowed jb po k acc
+  | .jdecl j _ v k => let jb := jb.insert j.idx v; hits sig apm fnResults pd fn borrowed jb po k (hits sig apm fnResults pd fn borrowed jb po v acc)
+  | .case _ _ _ cs => cs.foldl (fun a alt => hits sig apm fnResults pd fn borrowed jb po alt.body a) acc
   | .ret _ | .jmp _ _ | .unreachable => acc
-  | k => hits sig apm pd fn jb po k.body acc
+  | k => hits sig apm fnResults pd fn borrowed jb po k.body acc
 /-! ## Values that share a cell
 
 A hold is not only the passed value itself kept live: a value that *contains*
@@ -765,7 +791,7 @@ abbrev RA := Std.HashMap Name (Array (Bool × Bool × Bool))
 closure; with `failClosed`, a call whose result cannot be decided (an extern, a
 closure application) is taken both to be a part of every argument (and of the
 closure applied) and to hold each of them. -/
-partial def edgesOf (sig : Sig) (ra : RA) (apm : APM) (defs : Std.HashMap Nat Def) (fn : Name)
+partial def edgesOf (sig : Sig) (ra : RA) (apm : APM) (fnResults : Std.HashSet Name) (defs : Std.HashMap Nat Def) (fn : Name)
     (failClosed : Bool) (joins : Std.HashMap Nat (Array Param)) (b : FnBody) (acc : Array Edge) : Array Edge :=
   let both (acc : Array Edge) (v w : Nat) (k : EdgeKind) : Array Edge := (acc.push ⟨v, w, k⟩).push ⟨w, v, k⟩
   let vars (ys : Array Arg) : Array Nat := ys.filterMap argVar
@@ -802,30 +828,32 @@ partial def edgesOf (sig : Sig) (ra : RA) (apm : APM) (defs : Std.HashMap Nat De
       | .ap y ys =>
         -- the closure's result may be a value it captured
         let acc := if failClosed then acc.push ⟨x.idx, y.idx, .call⟩ else acc
+        -- an application that builds a closure holds what it captured, as a `pap` does
+        let acc := if buildsClosure sig apm fnResults fn x e then (vars ys).foldl (fun a y => a.push ⟨y, x.idx, .held true⟩) acc else acc
         match apm.get? (fn, x.idx) with
         | some ts => ts.foldl (fun a (c, s, k) =>
             if c == anyCallee then (if failClosed then (vars ys).foldl (fun a y => callBoth a x.idx y) a else a)
             else byParams a x.idx c ys s k) acc
         | none => if failClosed then (vars ys).foldl (fun a y => callBoth a x.idx y) acc else acc
       | _ => acc
-    edgesOf sig ra apm defs fn failClosed joins k acc
-  | .set x _ (.var y) k => edgesOf sig ra apm defs fn failClosed joins k (acc.push ⟨y.idx, x.idx, .setField⟩)
+    edgesOf sig ra apm fnResults defs fn failClosed joins k acc
+  | .set x _ (.var y) k => edgesOf sig ra apm fnResults defs fn failClosed joins k (acc.push ⟨y.idx, x.idx, .setField⟩)
   | .jdecl j xs v k =>
     let joins := joins.insert j.idx xs
-    edgesOf sig ra apm defs fn failClosed joins k (edgesOf sig ra apm defs fn failClosed joins v acc)
-  | .case _ _ _ cs => cs.foldl (fun a alt => edgesOf sig ra apm defs fn failClosed joins alt.body a) acc
+    edgesOf sig ra apm fnResults defs fn failClosed joins k (edgesOf sig ra apm fnResults defs fn failClosed joins v acc)
+  | .case _ _ _ cs => cs.foldl (fun a alt => edgesOf sig ra apm fnResults defs fn failClosed joins alt.body a) acc
   | .jmp j ys =>
     match joins.get? j.idx with
     | some xs => (xs.zip ys).foldl (fun a (p, y) => match y with
         | .var y => both a p.x.idx y.idx .join | _ => a) acc
     | none => acc
   | .ret _ | .unreachable => acc
-  | k => edgesOf sig ra apm defs fn failClosed joins k.body acc
+  | k => edgesOf sig ra apm fnResults defs fn failClosed joins k.body acc
 
 /-- A body's edges, without the variables whose type is a scalar (they hold no cell). -/
-def bodyEdges (sig : Sig) (ra : RA) (apm : APM) (fn : Name) (failClosed : Bool)
+def bodyEdges (sig : Sig) (ra : RA) (apm : APM) (fnResults : Std.HashSet Name) (fn : Name) (failClosed : Bool)
     (info : DeclInfo) (b : FnBody) : Array Edge :=
-  (edgesOf sig ra apm info.defs fn failClosed {} b #[]).filter fun e =>
+  (edgesOf sig ra apm fnResults info.defs fn failClosed {} b #[]).filter fun e =>
     !info.scalars.contains e.part && !info.scalars.contains e.whole
 
 /-- The variables `xs` reach by following edges from part to whole. -/
@@ -847,7 +875,7 @@ def upward (es : Array Edge) (xs : Array Nat) : Std.HashSet Nat := Id.run do
 when a returned variable reaches it upward (the result is it or inside it), and
 `holds`-aliased when it reaches a returned variable upward (the result holds it). -/
 def aliasSummaries (fdecls : Array Decl) (sig : Sig) (infos : Std.HashMap Name DeclInfo)
-    (apm : APM) (ssTargets : Name → Std.HashSet Nat) (failClosed : Bool) (externs : RA) : RA := Id.run do
+    (apm : APM) (fnResults : Std.HashSet Name) (ssTargets : Name → Std.HashSet Nat) (failClosed : Bool) (externs : RA) : RA := Id.run do
   let mut ra : RA := externs
   for d in fdecls do ra := ra.insert d.name (d.params.map fun _ => (false, false, false))
   let mut changed := true
@@ -856,7 +884,7 @@ def aliasSummaries (fdecls : Array Decl) (sig : Sig) (infos : Std.HashMap Name D
     for d in fdecls do
       if let .fdecl n ps _ b _ := d then
         let info := infos.getD n {}
-        let es := bodyEdges sig ra apm n failClosed info b
+        let es := bodyEdges sig ra apm fnResults n failClosed info b
         let st := ssTargets n
         let outside := es.filter fun e => match e.kind with
           | .ctor true | .held false => false
@@ -877,7 +905,9 @@ def upMap (es : Array Edge) : Std.HashMap Nat (Array (Nat × EdgeKind)) :=
 /-- The relatives of `a` the passed value shares a cell with: the values that
 may hold it through projections and constructors only (`field`), and those
 reached through a call's result (`alias`).  The same value under another name
-(a join point's parameter, a box) is not a relative. -/
+(a join point's parameter and its argument, a box and its value, a field read
+from a constructor built here) is an `alias` relative: both names reference one
+cell, so the other name kept live shares it. -/
 def relatives (up : Std.HashMap Nat (Array (Nat × EdgeKind))) (incs bound : Std.HashSet Nat) (a : Nat) :
     Array Nat × Array Nat := Id.run do
   -- states: (variable, crossed a proj/ctor/call edge, crossed a call edge)
@@ -897,7 +927,7 @@ def relatives (up : Std.HashMap Nat (Array (Nat × EdgeKind))) (incs bound : Std
       -- result among them) relates values only after the call
       if !bound.contains w then continue
       match k with
-      | .join => work := (w, crossed, viaCall) :: work
+      | .join => work := (w, true, true) :: work
       | .call | .held _ => work := (w, true, true) :: work
       | _ =>
         -- a part its parent still references was counted up (`inc`); one read
@@ -936,7 +966,7 @@ a call returned as an alias of it (`alias`).  A borrowed parameter is live
 throughout (the caller holds it).  A site already counted because the passed
 value is itself live at a destructive position of the state, or that a closure
 captures there (`capture`), is not counted again. -/
-partial def relHits (sig : Sig) (apm : APM) (pd pdAny : PD) (fn : Name)
+partial def relHits (sig : Sig) (apm : APM) (fnResults : Std.HashSet Name) (pd pdAny : PD) (fn : Name)
     (up : Std.HashMap Nat (Array (Nat × EdgeKind))) (incs : Std.HashSet Nat)
     (borrowed : Std.HashSet Nat) (bound : Std.HashSet Nat) (jb : Std.HashMap Nat FnBody)
     (b : FnBody) (acc : Array Hit) : Array Hit :=
@@ -950,7 +980,7 @@ partial def relHits (sig : Sig) (apm : APM) (pd pdAny : PD) (fn : Name)
       -- the call's own result holds what it was handed: that is not a value kept live
       let live (x : Nat) : Bool := x != r.idx && (borrowed.contains x || ls.contains x)
       let counted := destrArgs sig pd apm fn r e
-      let isPap := match e with | .pap .. => true | _ => false
+      let isPap := buildsClosure sig apm fnResults fn r e
       let mut acc := acc
       for ((c, a), (fs, als)) in ds.zip rels do
         if counted.any (fun (_, x) => x == a && (isPap || ls.contains a.idx)) then continue
@@ -960,14 +990,14 @@ partial def relHits (sig : Sig) (apm : APM) (pd pdAny : PD) (fn : Name)
           acc := acc.push { f := fn, g := c, kind, site := r.idx, detail := s!"{kind} (parent live)",
                             arg := a.idx, rel := w.getD 0 }
       return acc
-    relHits sig apm pd pdAny fn up incs borrowed (bound.insert r.idx) jb k acc
+    relHits sig apm fnResults pd pdAny fn up incs borrowed (bound.insert r.idx) jb k acc
   | .jdecl j xs v k =>
     let jb := jb.insert j.idx v
     let inner := xs.foldl (fun s p => s.insert p.x.idx) bound
-    relHits sig apm pd pdAny fn up incs borrowed bound jb k (relHits sig apm pd pdAny fn up incs borrowed inner jb v acc)
-  | .case _ _ _ cs => cs.foldl (fun a alt => relHits sig apm pd pdAny fn up incs borrowed bound jb alt.body a) acc
+    relHits sig apm fnResults pd pdAny fn up incs borrowed bound jb k (relHits sig apm fnResults pd pdAny fn up incs borrowed inner jb v acc)
+  | .case _ _ _ cs => cs.foldl (fun a alt => relHits sig apm fnResults pd pdAny fn up incs borrowed bound jb alt.body a) acc
   | .ret _ | .jmp _ _ | .unreachable => acc
-  | k => relHits sig apm pd pdAny fn up incs borrowed bound jb k.body acc
+  | k => relHits sig apm fnResults pd pdAny fn up incs borrowed bound jb k.body acc
 end SeLe4n.Testing.StateHoldAnalysis
 
 namespace SeLe4n.Testing.StateHoldAnalysis
@@ -1001,6 +1031,38 @@ partial def monoClosureArgs (arity : Name → Option Nat) (c : LCNF.Code)
       | .alt _ ps k => monoClosureArgs arity k (addPs tys ps) acc
       | .default k => monoClosureArgs arity k tys acc) acc
   | _ => acc
+
+/-- The result types of each closure application in a mono-phase body (the same
+applications `monoClosureArgs` reads). -/
+partial def monoClosureResults (arity : Name → Option Nat) (c : LCNF.Code) (acc : Array Lean.Expr) :
+    Array Lean.Expr :=
+  match c with
+  | .let d k =>
+    let acc := match d.value with
+      | .fvar .. => acc.push d.type
+      | .const n _ args => match arity n with
+        | some p => if args.size > p then acc.push d.type else acc
+        | none => acc
+      | _ => acc
+    monoClosureResults arity k acc
+  | .fun d k | .jp d k => monoClosureResults arity k (monoClosureResults arity d.value acc)
+  | .cases cs => cs.alts.foldl (fun acc alt => match alt with
+      | .alt _ _ k | .default k => monoClosureResults arity k acc) acc
+  | _ => acc
+
+/-- May some closure application of this mono body return a function (and so,
+under-applied, build a closure)?  `true` unless every result's type is headed by
+a type constant: a function type, `lcAny` (a type variable) or anything else
+counts; no mono body counts. -/
+def monoClosureMayReturnFn (arity : Name → Option Nat) (d? : Option LCNF.Decl) : CoreM Bool := do
+  let some d := d? | return true
+  let .code c := d.value | return true
+  for t in monoClosureResults arity c #[] do
+    let t ← unfoldHead t
+    match t.getAppFn with
+    | .const n _ => if n == ``lcAny then return true
+    | _ => return true
+  return false
 
 /-- How a declaration's closure applications (`ap`) are decided. -/
 inductive ApClass where
@@ -1190,6 +1252,12 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   -- an application neither decides is taken at its worst callee, which consumes
   -- every argument; it is decided only when that callee would make no hold there
   for u in flowUnres do apm := apm.insert (u.decl, u.var) #[(anyCallee, 0, 0)]
+  -- the declarations whose worst-callee applications may build a closure
+  let mut fnResults : Std.HashSet Name := {}
+  for u in flowUnres do
+    if !fnResults.contains u.decl then
+      if ← monoClosureMayReturnFn arity (← mono (monoNameOf u.decl)) then
+        fnResults := fnResults.insert u.decl
   -- the alias summaries (and, for coverage, what the bodies alone decide)
   let fdecls := decls.filter fun | .fdecl .. => true | _ => false
   -- the variables a body writes as the state in place: their field writes
@@ -1213,11 +1281,11 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
         externRA := externRA.insert n a; externDW := externDW.insert n w
         writtenBuiltins := writtenBuiltins ++ ws
       | none => externsUndecided := externsUndecided + 1
-  let ra := aliasSummaries fdecls sig infos apm ssTargets true externRA
-  let raDecided := aliasSummaries fdecls sig infos apm ssTargets false externRA
+  let ra := aliasSummaries fdecls sig infos apm fnResults ssTargets true externRA
+  let raDecided := aliasSummaries fdecls sig infos apm fnResults ssTargets false externRA
   let mut edges : Std.HashMap Name (Array Edge) := {}
   for d in fdecls do
-    if let .fdecl n _ _ b _ := d then edges := edges.insert n (bodyEdges sig ra apm n true (infos.getD n {}) b)
+    if let .fdecl n _ _ b _ := d then edges := edges.insert n (bodyEdges sig ra apm fnResults n true (infos.getD n {}) b)
   -- a destructive use reaches what the value may alias: a call's result and the
   -- argument it may return (both ways), and a constructor's fields from the value
   -- it builds (except `SystemState.mk`'s, for the state's own positions)
@@ -1276,9 +1344,9 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   let mut all : Array Hit := #[]
   for d in fdecls do
     if let .fdecl n ps _ b _ := d then
-      all := hits sig apm pd n {} #[] b all
       let borrowed : Std.HashSet Nat := ps.foldl (fun s p => if p.borrow then s.insert p.x.idx else s) {}
-      all := relHits sig apm pd pdAny n (upMap (edges.getD n #[])) (incsOf b {}) borrowed
+      all := hits sig apm fnResults pd n borrowed {} #[] b all
+      all := relHits sig apm fnResults pd pdAny n (upMap (edges.getD n #[])) (incsOf b {}) borrowed
         (ps.foldl (fun s p => s.insert p.x.idx) {}) {} b all
   let worst := all.filter (·.g == anyCallee)
   let byLiveness := flowUnres.filter fun u => !worst.any fun h => h.f == u.decl && h.site == u.var
