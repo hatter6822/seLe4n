@@ -130,6 +130,18 @@ boot core is the canonical default because every supported platform
 boots on it. -/
 instance : Inhabited CoreId := ⟨bootCoreId⟩
 
+/-- The default of a `BaseIO` action: the action that returns the type's
+default.  It discharges the `Inhabited` obligation of the kernel's
+`panic!`s in `BaseIO` (`Concurrency.currentCoreId`'s out-of-range arm,
+`haltFailClosed`).  Lean core's instance for a monad
+(`instInhabitedOfMonad`) has the same default, `pure default`, but takes
+the whole `Monad` record of `BaseIO`, so the compiled kernel would carry
+that record's `map` and `seq` closures, which nothing applies.  This one
+is core's direct instance for `ST` (`fun s => .mk default s`), which
+`BaseIO` unfolds to, as core states `BaseIO`'s own `Monad` instance. -/
+instance instInhabitedBaseIO {α : Type} [Inhabited α] : Inhabited (BaseIO α) :=
+  inferInstanceAs (Inhabited (ST IO.RealWorld α))
+
 /-- WS-SM SM0.E: enumeration of every core id.
 
 The list contains exactly `numCores` distinct entries — both witnessed
