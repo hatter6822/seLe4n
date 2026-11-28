@@ -1,3 +1,48 @@
+## v0.37.68 — The state-hold gate (WS-SX SX39)
+
+SX39 lands D51's gate: no compiled kernel path holds the state across a write
+beyond a pinned list that may only shrink.
+
+- **The gate (`tests/StateHoldGate.lean`, `lake exe state_hold_gate`, Tier 2).**
+  It loads the kernel's environment from the reachability census's `.olean`
+  at run time (the executable links only Lean and the analysis), takes the
+  census's own `committingExports` as roots, and walks the IR call graph they
+  reach: 4,422 declarations, the code that runs.  Over it
+  (`SeLe4n/Testing/StateHoldAnalysis.lean`) it finds every call that passes
+  the state at a destructive position while the caller keeps it live, a
+  field of the state held across such a call, and every closure built over
+  the state at a destructive position.  A `@[csimp]`-replaced specification
+  is counted exactly where compiled code still calls it.
+- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  419 holds (406 of the
+  state, 13 of a field, none captured) in 113 (kind, caller, callee)
+  entries: WS-CK's remainder.  A hold not pinned, or more than an entry
+  counts, fails; an entry with fewer holds behind it fails.  D51's 1,548
+  (1,321 on SX38's tree) counted own-IR copies of inlined functions no
+  compiled code calls; the IR call graph has none (D68).
+- **Closure applications (D68).**  Each of the 256 is decided by the mono
+  argument types the compiler records (225: no argument can carry the
+  state, so no callee can make it a hold), by caller-side flow (17), or at
+  its worst callee, which consumes every argument, where that callee could
+  make no hold (14: the `ST` monad's bind and two `panic`
+  specialisations).  Anything else fails, as does a declaration with no
+  mono body; none is unresolved.  The type classification reads only
+  binders that take a type, only the fields the compiler lays out as
+  objects, and a quotient as its carrier, so `TCB` is no longer taken to
+  carry the state.
+- **Witnesses (`SeLe4n/Testing/StateHoldWitnesses.lean`).**  Synthetic IR
+  with its mono bodies, run through the same analysis: a hold, a captured
+  state, an unresolved application, one with no mono body, one its types
+  decide, one flow resolves, and the pin's two failure directions.  The gate
+  fails unless each is reported.
+- **Break tests.**  Restoring `replyRecvRendezvousR`'s pre-state report on
+  refusal fails the gate (`NEW HOLD state replyRecvRendezvousR ->
+  replyRecvTransferOnCoreR`); with flow and the worst-callee decision
+  disabled, 31 applications are unresolved and the gate fails.
+- **The plan.**  D68 records the gate's design; the owner's D69 adds SX40,
+  specifications never compile, and SX40–SX50 become SX41–SX51 (the
+  conformance table's row references follow).  `check_declaration_kind_askers.py`
+  records the analysis's type questions.
+
 ## v0.37.67 — The after-reply route allocation-free, with its QEMU scenarios (WS-SX SX38)
 
 SX38 closes the debt SX36 registered under D66: a ReplyRecv whose reply

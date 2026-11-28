@@ -46,7 +46,7 @@ workstream removes, which may only shrink. WS-CK takes the rest, by class
 Class (g), the boot (4 functions), runs once and is **out of scope**.
 
 The counts include the functions on the reply-receive path that SX29 to SX34 take;
-SX39's pinned list is the exact remainder when this workstream opens.
+SX39's pinned list (`SeLe4n/Testing/StateHoldPins.lean`, checked by `lake exe state_hold_gate` in Tier 2) is the exact remainder when this workstream opens.
 
 ## 3. Rules
 

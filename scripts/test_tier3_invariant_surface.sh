@@ -25226,4 +25226,21 @@ run_check "INVARIANT" rg -n '^  \| \.irqHandlerAck =>$' SeLe4n/Kernel/API.lean
 # The acknowledge's refusal-carrying arm writes the mask in place.
 run_check "INVARIANT" rg -n '^  \| \.irqHandlerAck =>$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^        RefusalCarrying\.ofChecked \(Architecture\.deviceInterruptLine st line\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+# WS-SX SX39 (D51, D68) — the state-hold gate.  It runs in Tier 2, reads the
+# census's own committing exports, fails on every closure application it cannot
+# decide and on a declaration with no mono body, counts a closure built over the
+# state, checks its witnesses and compares the holds with the pin both ways.
+run_check "INVARIANT" rg -n '^run_check_with_timeout "TRACE" lake exe state_hold_gate$' scripts/test_tier2_negative.sh
+run_check "INVARIANT" rg -U -n '^\[\[lean_exe\]\]\nname = "state_hold_gate"\nroot = "tests\.StateHoldGate"$' lakefile.toml
+run_check "INVARIANT" rg -n '^  let f ← IO\.ofExcept <\| env\.evalConst \(Environment → Array Name\) \{\} \(censusModule \+\+ `committingExports\)$' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -n '^def censusModule : Name := `SeLe4n\.Testing\.KernelTransitionReachabilityCensus$' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -U -n '^  for u in r\.unresolved do\n    failures := failures\.push s!"unresolved closure application in \{u\.decl\}' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -n '^  failures := failures \+\+ reconcile found SeLe4n\.Testing\.StateHoldPins\.pinnedHolds$' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -U -n '^  let \(ws, _\) ← SeLe4n\.Testing\.StateHoldWitnesses\.runWitnesses\.toIO coreCtx \{ env \}\n  failures := failures \+\+ ws$' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -n '^    if p\.count > n then out := out\.push s!"NEW HOLD' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    if n < p\.count then out := out\.push s!"STALE PIN' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    \| \.noMono => for \(r, _, _\) in info\.aps do unresolved := unresolved\.push ⟨f, r, "no mono body"⟩$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -U -n '^    let kind := match e with \| \.pap \.\. => "capture" \| _ => "state"\n    let acc := \(destrArgs sig pd apm fn r e\)\.foldl \(fun acc \(c, x\) =>\n      let acc := if liveIn jb x k \|\| kind == "capture" then' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^def irClosure \(env : Environment\) \(roots : Array Name\) : Array Decl := Id\.run do$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n 'compiledClosure|compiledReplacement' SeLe4n/Testing/StateHoldAnalysis.lean tests/StateHoldGate.lean
 finalize_report
