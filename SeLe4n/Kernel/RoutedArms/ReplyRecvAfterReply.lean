@@ -54,7 +54,10 @@ endpoint whose flow gate refuses the receive, tested before the arm -- is
 handed to `after` on the state it was handed, with the refusal itself as the
 continuation `after` runs where the reply answers no caller.  The route that
 commits asks nothing, and every refusal the arm returns past those is handed to
-`kArmErr` untested. -/
+`kArmErr` untested.  The two refusals whose fallback is a report, the failed
+lookup and the empty slot, go to `afterAtW` and `afterErr`, each `after` with
+that report as its fallback (`replyRecvOperandCheckedKW_eq`'s `hAtW`, `hErr`),
+so a caller can put them out of line. -/
 @[inline] def replyRecvOperandCheckedKW {β : Type} (ctx : LabelingContext)
     (capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
     (xc : Nat)
@@ -65,19 +68,21 @@ commits asks nothing, and every refusal the arm returns past those is handed to
     (kArmErr : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β)
     (onLookup : KernelError → SystemState → β)
     (onLookupAtW : SeLe4n.CPtr → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β)
-    (after : SystemState → (Unit → β) → β) : β :=
+    (after : SystemState → (Unit → β) → β)
+    (afterErr : KernelError → SystemState → β)
+    (afterAtW : SeLe4n.CPtr → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β) : β :=
   if !(st.scheduler.currentOnCore executingCore).isEqSome tid then
     kPre (.error (.illegalState, st))
   else
   match st.getObject? tid.toObjId with
   | some (.tcb tcb) =>
     lookupSlotK tcb capAddr st
-      (fun t a b c => after st fun _ => onLookupAtW capAddr t a b c st)
+      (fun t a b c => afterAtW capAddr t a b c st)
       (fun cnode slot =>
         let c := SystemState.lookupSlotCap st { cnode := cnode, slot := slot }
         extraCapsLookupK st tcb xc (fun cptr t a b c' => onLookupAtW cptr t a b c' st)
           (fun _ =>
-            if slotHeldNone c then after st fun _ => onLookup (.invalidCapability 0) st
+            if slotHeldNone c then afterErr (.invalidCapability 0) st
             else
               let refused := receiveRefusedAt .replyRecv tid st c
               let arm := fun (_ : Unit) => armK c st refused
@@ -192,6 +197,8 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
     (onLookup : KernelError → SystemState → β)
     (onLookupAtW : SeLe4n.CPtr → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β)
     (after : SystemState → (Unit → β) → β)
+    (afterErr : KernelError → SystemState → β)
+    (afterAtW : SeLe4n.CPtr → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β)
     (afterK : SeLe4n.ReplyId → SeLe4n.ThreadId → Option SeLe4n.Badge → Bool → β) (tcb : TCB)
     (hArmK : armK = fun c s noCap => noCapRefusalW noCap kArmOk kArmErr
       (fun e s => after s fun _ => onLookup e s) (arm c s))
@@ -203,16 +210,18 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
     (hAfter : ∀ fb, after st fb =
       match replyRecvAnsweringReply? ctx (replyRecvCallerGate decoded tid tcb) decoded tid st with
       | some (rid, c, b, g) => afterK rid c b g
-      | none => fb ()) :
+      | none => fb ())
+    (hErr : afterErr = fun e s => after s fun _ => onLookup e s)
+    (hAtW : afterAtW = fun p t a b c s => after s fun _ => onLookupAtW p t a b c s) :
     replyRecvOperandCheckedKW ctx decoded.capAddr tid executingCore xc armK st kPre kArmOk kArmErr
-        onLookup onLookupAtW after =
+        onLookup onLookupAtW after afterErr afterAtW =
       replyRecvRefusedOnEntryThen (replyRecvRefusedOnEntry? ctx decoded tid st)
         (fun rid c b g =>
           if (st.scheduler.currentOnCore executingCore).isEqSome tid then afterK rid c b g
           else kPre (.error (.illegalState, st)))
         (fun _ => dispatchOperandCheckedKW .replyRecv decoded.capAddr tid executingCore xc arm st
           kPre kArmOk kArmErr onLookup onLookupAtW) := by
-  subst hX hArmK
+  subst hX hArmK hErr hAtW
   have hSite : ∀ e, replyRecvReceiveEndpoint ctx (replyRecvCallerGate decoded tid tcb) tid st =
       .error e → ∀ fb, after st fb =
         replyRecvRefusedOnEntryThen (replyRecvRefusedOnEntry? ctx decoded tid st) afterK fb := by
@@ -546,6 +555,19 @@ and nothing it takes is a cell, so no exit builds a `KernelError`. -/
     (length extraCaps label : Nat) (e : KernelError)
     (s : SystemState) : SystemState :=
   replyRecvRoutedLookupRefusal ctx executingCore tid capWord rf root? long length extraCaps label e s
+
+/-- The routed reply-receive's refusal of the operand's lookup, on its fault's
+words (`lookupSlotK`'s failure continuation): the after-reply route where the
+reply answers, the entry's lookup report otherwise.  Out of line, so the
+lookup's several fault exits share one call rather than each inlining the
+reply's resolution. -/
+@[noinline] def replyRecvRoutedRefusalAtW (ctx : LabelingContext)
+    (executingCore : Concurrency.CoreId) (tid : SeLe4n.ThreadId) (capWord : UInt64)
+    (rf : SeLe4n.RegisterFile) (root? : Option Capability) (long : Bool)
+    (length extraCaps label : Nat) (p : SeLe4n.CPtr) (t a b c : UInt64)
+    (s : SystemState) : SystemState :=
+  replyRecvAfterReplyRouted ctx executingCore tid capWord rf root? long length extraCaps label s
+    fun _ => entryReportLookupAtW p t a b c s
 
 /-- **The routed reply-receive's refusal**: the refusal told apart first, each
 error with a payload down to its words (`noCapRefusalW`), so the join point a
