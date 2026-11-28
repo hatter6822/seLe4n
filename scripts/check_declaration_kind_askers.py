@@ -1488,6 +1488,15 @@ def capture(repo: str | None = None) -> dict[str, dict[str, int]]:
 #: answer "yes" -- the owner.  Every other one asks a genuinely different
 #: question of them, or reports one fail-closed.
 ASKER_REASONS: dict[str, str] = {
+    "SeLe4n/Testing/StateHoldAnalysis.lean":
+        "Type questions, not the body one: may a value of a TYPE hold the kernel "
+        "state or a closure at run time.  `.inductInfo` reads an inductive's "
+        "binders and constructors (three sites: the field walk, a field's type, a "
+        "trivial structure); `.ctorInfo` reads a constructor's field types for its "
+        "layout (five); `.defnInfo` unfolds a type alias at a type's head; "
+        "`.thmInfo` (with `.ctorInfo`) answers that a proof or a constructor "
+        "constant names no state-holding type.  None asks whether a declaration "
+        "has a body.",
     "SeLe4n/Testing/DeclarationKind.lean":
         "THE OWNER.  `bodyBearing` matches all eight with no wildcard arm, so a "
         "ninth constructor in a future toolchain is a missing-case error naming "
@@ -1718,6 +1727,9 @@ DECLARATION_KIND_ASKERS: dict[str, dict[str, int]] = {
     },
     "SeLe4n/Testing/IpcDethreadingEnvironmentCensus.lean": {"defnInfo": 1},
     "SeLe4n/Testing/StoreReadClassificationCensus.lean": {"inductInfo": 1},
+    "SeLe4n/Testing/StateHoldAnalysis.lean": {
+        "ctorInfo": 5, "defnInfo": 1, "inductInfo": 3, "thmInfo": 1,
+    },
     "scripts/check_module_axioms.py::PROBE_TEMPLATE": {
         "axiomInfo": 2, "defnInfo": 1, "thmInfo": 1, "opaqueInfo": 1,
         "quotInfo": 1, "inductInfo": 1, "ctorInfo": 1, "recInfo": 1,
