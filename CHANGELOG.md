@@ -10,15 +10,31 @@ beyond a pinned list that may only shrink.
   reach: 4,422 declarations, the code that runs.  Over it
   (`SeLe4n/Testing/StateHoldAnalysis.lean`) it finds every call that passes
   the state at a destructive position while the caller keeps it live, a
-  field of the state held across such a call, and every closure built over
-  the state at a destructive position.  A `@[csimp]`-replaced specification
-  is counted exactly where compiled code still calls it.
-- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  419 holds (406 of the
-  state, 13 of a field, none captured) in 113 (kind, caller, callee)
-  entries: WS-CK's remainder.  A hold not pinned, or more than an entry
-  counts, fails; an entry with fewer holds behind it fails.  D51's 1,548
-  (1,321 on SX38's tree) counted own-IR copies of inlined functions no
-  compiled code calls; the IR call graph has none (D68).
+  field of the state held across such a call, a field passed at a
+  destructive position of its own value while its parent stays live, a
+  value a callee returned as an alias passed there while the original stays
+  live, and every closure built over the state at a destructive position.  A
+  `@[csimp]`-replaced specification is counted exactly where compiled code
+  still calls it.
+- **The hold's two further shapes (D68).**  Each declaration's alias
+  summary (its result may be a parameter or a part of it, or may hold it) is
+  computed in the same fixpoint as the destructive positions: from its body,
+  from an extern's signature (parametric in its type variables), and failing
+  closed, every argument aliased, where neither decides (42 of 5,371 aliased
+  positions; 5,329 decided by the bodies and 88 externs' signatures).  A
+  field read out of a unique parent without a count-up, to be written back,
+  is given up by the parent and not counted; a parameter whose mono type
+  cannot be written in place (a `Nat`) or cannot carry the state is no
+  destructive position of it.
+- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  1,289 holds in 589
+  (kind, caller, callee) entries: 416 of the state, 147 of a field (13 kept
+  live across a write, 134 written while the parent stays live), 726 of a
+  returned alias, none captured: WS-CK's remainder.  A hold not pinned, or
+  more than an entry counts, fails; an entry with fewer holds behind it
+  fails.  Under D51's hold alone the tree pinned 419 in 113 entries; D51's
+  1,548 (1,321 on SX38's tree) counted own-IR copies of inlined functions no
+  compiled code calls, and the IR call graph has none (D68).  The routed
+  arms' 177 state holds go to WS-CK's CK2.
 - **Closure applications (D68).**  Each of the 256 is decided by the mono
   argument types the compiler records (225: no argument can carry the
   state, so no callee can make it a hold), by caller-side flow (17), or at
@@ -32,7 +48,9 @@ beyond a pinned list that may only shrink.
 - **Witnesses (`SeLe4n/Testing/StateHoldWitnesses.lean`).**  Synthetic IR
   with its mono bodies, run through the same analysis: a hold, a captured
   state, an unresolved application, one with no mono body, one its types
-  decide, one flow resolves, and the pin's two failure directions.  The gate
+  decide, one flow resolves, a returned argument and a returned projection
+  written while the original is live, a field of a live parent, a given-up
+  field that is no hold, and the pin's two failure directions.  The gate
   fails unless each is reported.
 - **Break tests.**  Restoring `replyRecvRendezvousR`'s pre-state report on
   refusal fails the gate (`NEW HOLD state replyRecvRendezvousR ->
@@ -40,7 +58,9 @@ beyond a pinned list that may only shrink.
   disabled, 31 applications are unresolved and the gate fails.
 - **The plan.**  D68 records the gate's design; the owner's D69 adds SX40,
   specifications never compile, and SX40–SX50 become SX41–SX51 (the
-  conformance table's row references follow).  `check_declaration_kind_askers.py`
+  conformance table's row references follow); the owner's addition: SX40's
+  gate also fails if a declaration outside the kernel-image roots' call
+  graph survives as a symbol of the linked kernel image.  `check_declaration_kind_askers.py`
   records the analysis's type questions.
 
 ## v0.37.67 — The after-reply route allocation-free, with its QEMU scenarios (WS-SX SX38)
