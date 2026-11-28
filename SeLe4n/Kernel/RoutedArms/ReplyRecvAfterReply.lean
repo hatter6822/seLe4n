@@ -70,7 +70,8 @@ so a caller can put them out of line. -/
     (onLookupAtW : SeLe4n.CPtr → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β)
     (after : SystemState → (Unit → β) → β)
     (afterErr : KernelError → SystemState → β)
-    (afterAtW : SeLe4n.CPtr → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β) : β :=
+    (afterAtW : SeLe4n.CPtr → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β)
+    (afterFlow : Capability → SystemState → β) : β :=
   if !(st.scheduler.currentOnCore executingCore).isEqSome tid then
     kPre (.error (.illegalState, st))
   else
@@ -82,12 +83,15 @@ so a caller can put them out of line. -/
         let c := SystemState.lookupSlotCap st { cnode := cnode, slot := slot }
         extraCapsLookupK st tcb xc (fun cptr t a b c' => onLookupAtW cptr t a b c' st)
           (fun _ =>
-            if slotHeldNone c then afterErr (.invalidCapability 0) st
-            else
-              let refused := receiveRefusedAt .replyRecv tid st c
-              let arm := fun (_ : Unit) => armK c st refused
-              if !refused && receiveSlotEndpointRefused ctx tid c then after st arm
-              else arm ()))
+            match c with
+            | none => afterErr (.invalidCapability 0) st
+            | some cap =>
+              if SeLe4n.Kernel.capTargetsReservedKernelObject cap then
+                afterErr (.invalidCapability 0) st
+              else
+                if receiveRefusedAt .replyRecv tid st c then afterErr (.invalidCapability 0) st
+                else if receiveSlotEndpointRefused ctx tid c then afterFlow cap st
+                else armK c st false))
   | some _ => kPre (.error (.illegalState, st))
   | none => kPre (.error (.objectNotFound, st))
 
@@ -199,6 +203,7 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
     (after : SystemState → (Unit → β) → β)
     (afterErr : KernelError → SystemState → β)
     (afterAtW : SeLe4n.CPtr → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β)
+    (afterFlow : Capability → SystemState → β)
     (afterK : SeLe4n.ReplyId → SeLe4n.ThreadId → Option SeLe4n.Badge → Bool → β) (tcb : TCB)
     (hArmK : armK = fun c s noCap => noCapRefusalW noCap kArmOk kArmErr
       (fun e s => after s fun _ => onLookup e s) (arm c s))
@@ -212,9 +217,13 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
       | some (rid, c, b, g) => afterK rid c b g
       | none => fb ())
     (hErr : afterErr = fun e s => after s fun _ => onLookup e s)
-    (hAtW : afterAtW = fun p t a b c s => after s fun _ => onLookupAtW p t a b c s) :
+    (hAtW : afterAtW = fun p t a b c s => after s fun _ => onLookupAtW p t a b c s)
+    (hFlow : ∀ cap, SeLe4n.Kernel.capTargetsReservedKernelObject cap = false →
+      receiveGateRefuses .replyRecv tid st cap = false →
+      receiveSlotEndpointRefused ctx tid (some cap) = true →
+      afterFlow cap st = after st fun _ => armK (some cap) st false) :
     replyRecvOperandCheckedKW ctx decoded.capAddr tid executingCore xc armK st kPre kArmOk kArmErr
-        onLookup onLookupAtW after afterErr afterAtW =
+        onLookup onLookupAtW after afterErr afterAtW afterFlow =
       replyRecvRefusedOnEntryThen (replyRecvRefusedOnEntry? ctx decoded tid st)
         (fun rid c b g =>
           if (st.scheduler.currentOnCore executingCore).isEqSome tid then afterK rid c b g
@@ -260,7 +269,7 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
       all_goals (rcases replyRecvRefusedOnEntry? ctx decoded tid st with _ | ⟨_, _, _, _, _⟩ <;> rfl)
     | some cap =>
       rw [hS] at hE0
-      dsimp only at hE0
+      dsimp only at hE0 ⊢
       have hHeld : slotHeldNone (some cap) = SeLe4n.Kernel.capTargetsReservedKernelObject cap := rfl
       rw [hHeld]
       cases hRes : SeLe4n.Kernel.capTargetsReservedKernelObject cap
@@ -268,7 +277,8 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
         simp only [Bool.false_eq_true, ↓reduceIte] at hE0 ⊢
         rw [receiveRefusedAt_some]
         cases hG : receiveGateRefuses .replyRecv tid st cap
-        · simp only [Bool.not_false, Bool.true_and, Bool.false_eq_true, ↓reduceIte]
+        · have hG0 := hG
+          simp only [Bool.not_false, Bool.true_and, Bool.false_eq_true, ↓reduceIte]
           unfold receiveGateRefuses at hG
           rw [receiveBoundRefuses_replyRecv] at hG
           have hAcc : syscallTargetAccepted .replyRecv st cap = true := by
@@ -315,7 +325,7 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
                 exact ⟨_, rfl⟩
               | _ => exact ⟨_, rfl⟩
             obtain ⟨e, hEr⟩ := hEr
-            rw [hSite _ hEr]
+            rw [hFlow cap hRes hG0 hF, hSite _ hEr]
             all_goals (rcases replyRecvRefusedOnEntry? ctx decoded tid st with _ | ⟨_, _, _, _, _⟩ <;> rfl)
         · simp only [Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
           rw [hArm cap hRes hG]
@@ -717,5 +727,144 @@ theorem replyRecvLongRoutedArmK_eq (ctx : LabelingContext)
     (by intros; exact replyRecvRoutedRefusal_eq ..)]
   rcases replyRecvLongOperandArmThenTaintR ctx rf length extraCaps label
     tid executingCore (syscallRequiredRight .replyRecv) c s with ⟨e, s'⟩ | ⟨⟨⟩, s'⟩ <;> rfl
+
+/-- **The routed reply-receive's flow refusal, reported** (WS-SX SX38): what a
+routed arm reports where the receive capability passes its type and right
+checks and its endpoint's flow gate refuses the receive.  The checked arm
+refuses first, with `.flowDenied` on the state it was handed, so the report is
+the refusal decoder on that error's words over the entry refusal's step on the
+captured words (`replyRecvRoutedArmK_flowRefused`). -/
+@[inline] def replyRecvFlowRefusalReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
+    (rf : SeLe4n.RegisterFile) (extraCaps : Nat) (cap : Capability) (st : SystemState) :
+    SystemState :=
+  let sourceCode := receiveTaintSourceCode st cap
+  let answered := replyRecvAnsweringCallerCode ctx tid
+    (SeLe4n.readRegWord rf SeLe4n.arm64DefaultLayout.replyReg) extraCaps st
+  let awaited := senderAwaitsReceiveOfCode st sourceCode
+  withTaintWordsAt st (threadObjOfCode sourceCode) fun a0 a1 a2 a3 a4 a5 a6 a7 ac as =>
+  withTaintWordsAt st tid.toObjId fun b0 b1 b2 b3 b4 b5 b6 b7 bc bs =>
+  replyRecvRoutedRefusalW tid rf KernelError.flowDenied.toDiscriminant
+    (KernelError.flowDenied.payloadWord 0) (KernelError.flowDenied.payloadWord 1)
+    (KernelError.flowDenied.payloadWord 2) (KernelError.flowDenied.payloadWord 3)
+    (KernelError.flowDenied.payloadWord 4)
+    (replyRecvEntryRefusalStepW answered sourceCode awaited tid
+      b0 b1 b2 b3 b4 b5 b6 b7 bc bs a0 a1 a2 a3 a4 a5 a6 a7 ac as st)
+
+/-- The routed reply-receive's refusal of a flow-denied receive endpoint: the
+after-reply route where the reply answers, the flow refusal's report otherwise.
+Out of line, so the operand route's paths to it share one call. -/
+@[noinline] def replyRecvRoutedRefusalFlow (ctx : LabelingContext)
+    (executingCore : Concurrency.CoreId) (tid : SeLe4n.ThreadId) (capWord : UInt64)
+    (rf : SeLe4n.RegisterFile) (root? : Option Capability) (long : Bool)
+    (length extraCaps label : Nat) (cap : Capability) (s : SystemState) : SystemState :=
+  replyRecvAfterReplyRouted ctx executingCore tid capWord rf root? long length extraCaps label s
+    fun _ => replyRecvFlowRefusalReport ctx tid rf extraCaps cap s
+
+/-- A capability that passes the reply-receive's gate names an object. -/
+theorem replyRecvGatePassed_object {tid : SeLe4n.ThreadId} {st : SystemState} {cap : Capability}
+    (hG : receiveGateRefuses .replyRecv tid st cap = false) : ∃ epId, cap.target = .object epId := by
+  unfold receiveGateRefuses at hG
+  rw [receiveBoundRefuses_replyRecv, Bool.or_false] at hG
+  cases hTg : cap.target with
+  | object epId => exact ⟨epId, rfl⟩
+  | _ =>
+    unfold syscallTargetAccepted at hG
+    rw [hTg] at hG
+    cases hG
+
+/-- **A flow-denied receive endpoint, in the routed arm**: where the receive capability passes the
+gate and its endpoint's flow gate refuses the receive, the routed arm reports the flow refusal
+(`replyRecvFlowRefusalReport`).  Unconditional in the arm. -/
+theorem replyRecvRoutedArmK_flowRefused (ctx : LabelingContext)
+    (executingCore : Concurrency.CoreId) (tid : SeLe4n.ThreadId) (capWord : UInt64)
+    (rf : SeLe4n.RegisterFile) (root? : Option Capability) (length extraCaps label : Nat)
+    (cap : Capability) (st : SystemState)
+    (hRes : SeLe4n.Kernel.capTargetsReservedKernelObject cap = false)
+    (hG : receiveGateRefuses .replyRecv tid st cap = false)
+    (hF : receiveSlotEndpointRefused ctx tid (some cap) = true) :
+    replyRecvRoutedArmK ctx executingCore tid capWord rf root? false length extraCaps label
+        (fun cap => endpointReplyRecvCheckedArmR ctx SeLe4n.arm64DefaultLayout rf length
+          extraCaps label tid executingCore cap) (some cap) st false =
+      replyRecvFlowRefusalReport ctx tid rf extraCaps cap st := by
+  rw [replyRecvRoutedArmK_eq]
+  obtain ⟨epId, hTg⟩ := replyRecvGatePassed_object hG
+  have hFl : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) =
+      false := by
+    unfold receiveSlotEndpointRefused at hF
+    dsimp only at hF
+    rw [hTg] at hF
+    dsimp only at hF
+    rw [Bool.not_eq_true'] at hF
+    exact hF
+  unfold receiveGateRefuses at hG
+  rw [receiveBoundRefuses_replyRecv, Bool.or_false] at hG
+  have hAcc : syscallTargetAccepted .replyRecv st cap = true := by
+    cases h : syscallTargetAccepted .replyRecv st cap
+    · rw [h] at hG; cases hG
+    · rfl
+  have hRt : cap.hasRight (syscallRequiredRight .replyRecv) = true := by
+    cases h : cap.hasRight (syscallRequiredRight .replyRecv)
+    · rw [h, hAcc] at hG; cases hG
+    · rfl
+  have hArm : endpointReplyRecvCheckedArmR ctx SeLe4n.arm64DefaultLayout rf length extraCaps label
+      tid executingCore cap st = .error (.flowDenied, st) := by
+    unfold endpointReplyRecvCheckedArmR
+    dsimp only
+    rw [hTg]
+    dsimp only
+    rw [hFl]
+    rfl
+  unfold replyRecvOperandArmThenTaintR
+  dsimp only
+  rw [hRes, hAcc, hRt]
+  simp only [Bool.false_eq_true, Bool.not_true, ↓reduceIte]
+  rw [hArm]
+  rfl
+
+/-- The long routed arm reports a flow-denied receive endpoint as the short one does. -/
+theorem replyRecvLongRoutedArmK_flowRefused (ctx : LabelingContext)
+    (executingCore : Concurrency.CoreId) (tid : SeLe4n.ThreadId) (capWord : UInt64)
+    (rf : SeLe4n.RegisterFile) (root? : Option Capability) (length extraCaps label : Nat)
+    (cap : Capability) (st : SystemState)
+    (hRes : SeLe4n.Kernel.capTargetsReservedKernelObject cap = false)
+    (hG : receiveGateRefuses .replyRecv tid st cap = false)
+    (hF : receiveSlotEndpointRefused ctx tid (some cap) = true) :
+    replyRecvRoutedArmK ctx executingCore tid capWord rf root? true length extraCaps label
+        (fun cap => endpointReplyRecvLongCheckedArmR ctx rf length extraCaps label tid
+          executingCore cap) (some cap) st false =
+      replyRecvFlowRefusalReport ctx tid rf extraCaps cap st := by
+  rw [replyRecvLongRoutedArmK_eq]
+  obtain ⟨epId, hTg⟩ := replyRecvGatePassed_object hG
+  have hFl : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) =
+      false := by
+    unfold receiveSlotEndpointRefused at hF
+    dsimp only at hF
+    rw [hTg] at hF
+    dsimp only at hF
+    rw [Bool.not_eq_true'] at hF
+    exact hF
+  unfold receiveGateRefuses at hG
+  rw [receiveBoundRefuses_replyRecv, Bool.or_false] at hG
+  have hAcc : syscallTargetAccepted .replyRecv st cap = true := by
+    cases h : syscallTargetAccepted .replyRecv st cap
+    · rw [h] at hG; cases hG
+    · rfl
+  have hRt : cap.hasRight (syscallRequiredRight .replyRecv) = true := by
+    cases h : cap.hasRight (syscallRequiredRight .replyRecv)
+    · rw [h, hAcc] at hG; cases hG
+    · rfl
+  have hArm : endpointReplyRecvLongCheckedArmR ctx rf length extraCaps label tid executingCore cap st = .error (.flowDenied, st) := by
+    unfold endpointReplyRecvLongCheckedArmR
+    dsimp only
+    rw [hTg]
+    dsimp only
+    rw [hFl]
+    rfl
+  unfold replyRecvLongOperandArmThenTaintR
+  dsimp only
+  rw [hRes, hAcc, hRt]
+  simp only [Bool.false_eq_true, Bool.not_true, ↓reduceIte]
+  rw [hArm]
+  rfl
 
 end SeLe4n.Kernel

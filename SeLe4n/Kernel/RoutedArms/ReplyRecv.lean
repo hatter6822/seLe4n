@@ -61,6 +61,8 @@ heartbeats. -/
         tcb.spaceCells[0] false length extraCaps label)
       (replyRecvRoutedRefusalAtW ctx executingCore tid capWord tcb.registerContext
         tcb.spaceCells[0] false length extraCaps label)
+      (replyRecvRoutedRefusalFlow ctx executingCore tid capWord tcb.registerContext
+        tcb.spaceCells[0] false length extraCaps label)
   | _ => entryReportGeneral (.error (.illegalState, st))
 
 /-- **The reply-receive arm is the specification's routed reply-receive**
@@ -103,7 +105,7 @@ theorem replyRecvRoutedArm_eq (ctx : LabelingContext) (executingCore : Concurren
           length extraCaps label) tid executingCore 0
         (replyRecvOperandArmThenTaintR ctx SeLe4n.arm64DefaultLayout tcb.registerContext
           length extraCaps label tid executingCore (syscallRequiredRight .replyRecv))
-        _ st _ _ _ _ _ _ _ _
+        _ st _ _ _ _ _ _ _ _ _
         (fun rid c b g => replyRecvAfterReplyRoute ctx executingCore tid capWord
           tcb.registerContext tcb.spaceCells[0] false length extraCaps label rid c b g st)
         tcb ?hK rfl hT rfl
@@ -116,7 +118,11 @@ theorem replyRecvRoutedArm_eq (ctx : LabelingContext) (executingCore : Concurren
               (SeLe4n.readRegWord tcb.registerContext SeLe4n.arm64DefaultLayout.replyReg))
             length extraCaps label) tid tcb st
           (SeLe4n.readRegWord tcb.registerContext SeLe4n.arm64DefaultLayout.replyReg) fb _ hT
-          rfl) rfl rfl).trans ?_
+          rfl) rfl rfl
+        (fun cap hRes hG hF => by
+          unfold replyRecvRoutedRefusalFlow
+          rw [replyRecvRoutedArmK_flowRefused ctx executingCore tid capWord tcb.registerContext
+            tcb.spaceCells[0] length extraCaps label cap st hRes hG hF])).trans ?_
       case hK =>
         funext c s noCap
         exact replyRecvRoutedArmK_eq ctx executingCore tid capWord tcb.registerContext

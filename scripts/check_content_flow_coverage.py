@@ -246,6 +246,10 @@ DECLARED_TAINT_CONSUMERS = {
     # state's reads taken first (`replyRecvAfterReplyRouteOn`).
     "SeLe4n.Kernel.replyRecvAfterReplyRoute",
     "SeLe4n.Kernel.replyRecvAfterReplyRouteOn",
+    # And the routed arms' flow refusal, the entry refusal's step on words
+    # captured before it, proven the arm's report
+    # (`replyRecvRoutedArmK_flowRefused`).
+    "SeLe4n.Kernel.replyRecvFlowRefusalReport",
     # And the routed reply-receive's specification in seL4's order, which takes
     # those two steps (`replyRecvRoutedR_eq`; the routed arm runs the compiled
     # route, `replyRecvAfterReplyRoute_routedK`).

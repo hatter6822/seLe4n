@@ -58,6 +58,8 @@ apart, a result under the first. -/
                   (replyRecvRoutedRefusalL ctx executingCore tid capWord tcb.registerContext
                     tcb.spaceCells[0] true length extraCaps label)
                   (replyRecvRoutedRefusalAtW ctx executingCore tid capWord tcb.registerContext
+                    tcb.spaceCells[0] true length extraCaps label)
+                  (replyRecvRoutedRefusalFlow ctx executingCore tid capWord tcb.registerContext
                     tcb.spaceCells[0] true length extraCaps label))
   | _ => entryReportGeneral (.error (.illegalState, st))
 
@@ -105,7 +107,7 @@ theorem replyRecvLongRoutedArm_eq (ctx : LabelingContext) (executingCore : Concu
           length extraCaps label) tid executingCore 0
         (replyRecvLongOperandArmThenTaintR ctx tcb.registerContext length extraCaps label
           tid executingCore (syscallRequiredRight .replyRecv))
-        _ st _ _ _ _ _ _ _ _
+        _ st _ _ _ _ _ _ _ _ _
         (fun rid c b g => replyRecvAfterReplyRoute ctx executingCore tid capWord
           tcb.registerContext tcb.spaceCells[0] true length extraCaps label rid c b g st)
         tcb ?hK rfl hT rfl
@@ -118,7 +120,11 @@ theorem replyRecvLongRoutedArm_eq (ctx : LabelingContext) (executingCore : Concu
               (SeLe4n.readRegWord tcb.registerContext SeLe4n.arm64DefaultLayout.replyReg))
             length extraCaps label) tid tcb st
           (SeLe4n.readRegWord tcb.registerContext SeLe4n.arm64DefaultLayout.replyReg) fb _ hT
-          rfl) rfl rfl).trans ?_
+          rfl) rfl rfl
+        (fun cap hRes hG hF => by
+          unfold replyRecvRoutedRefusalFlow
+          rw [replyRecvLongRoutedArmK_flowRefused ctx executingCore tid capWord tcb.registerContext
+            tcb.spaceCells[0] length extraCaps label cap st hRes hG hF])).trans ?_
       case hK =>
         funext c s noCap
         exact replyRecvLongRoutedArmK_eq ctx executingCore tid capWord tcb.registerContext
