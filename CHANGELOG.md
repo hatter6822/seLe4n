@@ -2,7 +2,7 @@
 
 SX40 lands D69's gate and wraps under D32 (D70): the kernel image's compiled
 code outside its roots' call graph is pinned shrink-only, and the rest of the
-work is a new workstream, WS-KI, after WS-FZ.
+work is a new workstream, WS-KI, right after WS-SX.
 
 - **The compiled-reach gate (`tests/CompiledReachGate.lean`,
   `scripts/check_compiled_reach.py`, Tier 2).** Over the IR of the 517
@@ -14,7 +14,7 @@ work is a new workstream, WS-KI, after WS-FZ.
   (exempt, from the attribute), 5,523 compiler-derived copies, 4,317
   declarations reached only from class (2) and 14,459 reached by nothing.
   The last two are pinned in `scripts/compiled_reach_pins.json` by the Lean
-  constant each was compiled from (2,544 unreached constants; 1,364
+  constant each was compiled from (2,542 unreached constants after the deletions below; 1,364
   class-(2)-only constants, each with its reason, the frozen stack citing
   `FROZEN_EXECUTE_PHASE_PLAN.md`), both ways: a new one and a stale one fail.
 - **The Rust side is never excluded, by derivation.** Every `extern "C"` the
@@ -27,14 +27,23 @@ work is a new workstream, WS-KI, after WS-FZ.
   replaces in compiled code and that nothing compiled reaches are
   `noncomputable` (79 files); their callers already ran the replacement.
   The image compiles 474 fewer IR declarations; the unreached pin lost the
-  184. No definition is deleted: that is WS-KI's KI1.
+  184.
+- **Dead definitions deleted (SX40.2).** The dead-definition scan finds 95
+  definitions no constant names. Against every view: 47 syntax declarations
+  (exempt), 42 Testing census helpers run at elaboration or witnesses the
+  gate reads by name, 2 of the frozen stack (kept by its debt row), 1 named
+  by proofs. Three are dead in every view and deleted with what pinned them:
+  `RunQueue.ofList` (an unreached pin entry), `cancellationVictimBindingObserver`
+  (an unreached pin entry and one survivor entry per image) and
+  `isApprovedBootApplication` (a Tier 3 anchor). The unreached pin holds
+  2,542 constants; each image's survivor pin 2,126.
 - **The linked images' survivors (`scripts/check_kernel_image_survivors.py`).**
   It reads the defined symbols of a linked image with `llvm-nm`, maps them to
   their constants through the gate's symbol map, and holds the constants
   outside the roots' call graph to `scripts/kernel_image_survivors.json` per
   board, both ways, and refuses an image that leaves a reference undefined.
   The archive lane runs it on the Raspberry Pi 5 image and the QEMU boot
-  library on each plain Lean-linked image; Tier 0 runs its self-test. 2,127
+  library on each plain Lean-linked image; Tier 0 runs its self-test. 2,126
   constants survive in each image today: each module's initializer
   initialises every constant of its module, so every compiled constant
   survives `--gc-sections`.
@@ -42,7 +51,7 @@ work is a new workstream, WS-KI, after WS-FZ.
   rows KI1–KI4): the archive compiles only modules the roots reach, no
   `Repr`/`ToString` on kernel types, no tactic syntax or `_auto` constants in
   the image's imports, initializer work only for reached constants. Each row
-  shrinks SX40's pins. Queue: WS-SX, WS-PK, WS-CK, WS-CB, WS-FZ, WS-KI.
+  shrinks SX40's pins. Queue (the owner's placement): WS-SX, WS-KI, WS-PK, WS-CK, WS-CB, WS-FZ.
 - **Sizes.** `libsele4n.a` 94,823,854 → 93,371,232 bytes; the package's
   generated C 169,968,337 → 169,115,623 bytes; the Lean-linked images
   (Raspberry Pi 5 / `virt`) 21,067,056 / 21,067,008 → 21,050,376 /

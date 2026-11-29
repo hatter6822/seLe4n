@@ -1651,10 +1651,6 @@ theorem mem_maxPriorityBucket_of_priorityOf (rq : RunQueue) (t : ThreadId) (prio
   unfold maxPriorityBucket; rw [hMP]
   exact (mem_atPriority _ _ _).mpr ⟨hMem, hTP⟩
 
-/-- V7-J: a run queue holding `entries`, built with `insert`. -/
-def ofList (entries : List (ThreadId × Priority)) : RunQueue :=
-  entries.foldl (fun rq (tid, prio) => rq.insert tid prio) empty
-
 -- ============================================================================
 -- Tables for the frozen snapshot (built once, at freeze)
 -- ============================================================================

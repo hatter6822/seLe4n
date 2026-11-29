@@ -3690,11 +3690,6 @@ theorem cancelIpcBlockingOnCore_observer_atomic
           (cancelIpcBlockingOnCore victim tcb executingCore s.kernel).1 :=
   lockSet_observer_atomic _ executingCore _ s _
 
-/-- Audit closure (F3ii): the cancellation's donation-side decisive
-observable — the victim's `schedContextBinding`. -/
-def cancellationVictimBindingObserver (victim : SeLe4n.ThreadId) :=
-  fun s : SystemState => (s.getTcb? victim).map TCB.schedContextBinding
-
 -- ============================================================================
 -- §15  SM6.E — boot-instance bridges + placement/affinity corollaries
 -- ============================================================================

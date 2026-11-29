@@ -1,8 +1,9 @@
 # WS-KI — the kernel image holds only kernel code
 
 **Status:** planned (registered at `v0.37.70`, D70 of
-[`SEL4_ABI_FIDELITY_PLAN.md`](SEL4_ABI_FIDELITY_PLAN.md)). Scheduled after
-WS-FZ: the queue is WS-SX, WS-PK, WS-CK, WS-CB, WS-FZ, then WS-KI.
+[`SEL4_ABI_FIDELITY_PLAN.md`](SEL4_ABI_FIDELITY_PLAN.md)). Scheduled right
+after WS-SX (the owner's placement, 2026-11-29): the queue is WS-SX, WS-KI,
+WS-PK, WS-CK, WS-CB, then WS-FZ.
 
 ## Why
 
@@ -21,7 +22,7 @@ them.
 
 | Row | Content | Acceptance |
 |---|---|---|
-| KI1 | The archive compiles only the modules the kernel image's roots reach: no proof, `Invariant` or test module is linked into the image. Proof modules move behind an import boundary the kernel modules do not cross, and a definition that no view names (no compiled caller, proof, anchor, census or plan) is deleted in the same cut. | The compiled-reach gate's unreached pin and the survivor pin lose every entry of a proof, invariant or test module; the archive shrinks. |
+| KI1 | The archive compiles only the modules the kernel image's roots reach: no proof, `Invariant` or test module is linked into the image. Proof modules move behind an import boundary the kernel modules do not cross. | The compiled-reach gate's unreached pin and the survivor pin lose every entry of a proof, invariant or test module; the archive shrinks. |
 | KI2 | No `deriving Repr`/`ToString` on kernel types: the instances the harness and the suites need are test-only instances in testing modules. | No `Repr`/`ToString` instance of a kernel type survives in either image; the pins shrink by those entries. |
 | KI3 | Tactic syntax, macros and `_auto` constants out of the image's imports: a module the image links imports no tactic or `autoParam` machinery it does not run. | No `_auto_N` constant and no syntax declaration survives in either image. |
 | KI4 | Initializer work only for reached constants: a module's initializer initialises only constants the kernel image's roots reach (the rest are made `noncomputable` or moved out). | Every symbol of the two images is in the roots' call graph; the survivor pin is empty. |

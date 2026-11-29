@@ -1690,8 +1690,8 @@ A different answer changes only the rows that cite it.
   `FROZEN_EXECUTE_PHASE_PLAN.md`), and the linked images' survivors pinned
   shrink-only from `llvm-nm` on both ELFs. The rest becomes a new
   workstream, **WS-KI, "the kernel image holds only kernel code"**
-  ([`KERNEL_IMAGE_PLAN.md`](KERNEL_IMAGE_PLAN.md)), scheduled after WS-FZ
-  (the queue: WS-SX, WS-PK, WS-CK, WS-CB, WS-FZ, WS-KI). Its rows: the
+  ([`KERNEL_IMAGE_PLAN.md`](KERNEL_IMAGE_PLAN.md)), scheduled right after WS-SX
+  (the queue: WS-SX, WS-KI, WS-PK, WS-CK, WS-CB, WS-FZ, the owner's placement of 2026-11-29). Its rows: the
   archive compiles only modules the image's roots reach; no `deriving
   Repr`/`ToString` on kernel types; tactic syntax and `_auto` constants out
   of the image's imports; initializer work only for reached constants. Each
@@ -1699,9 +1699,17 @@ A different answer changes only the rows that cite it.
   already prove: the 184 definitions an `@[csimp]` theorem replaces in
   compiled code and that nothing compiled reaches are `noncomputable`, so
   the image compiles 42,633 IR declarations (474 fewer) and the unreached
-  pin holds 2,544 constants (184 fewer). It deletes no definition: one dead
-  in every view (no compiled caller, proof, anchor, census or plan names it)
-  is deleted by KI1, which moves the modules that hold them.
+  pin holds 2,544 constants (184 fewer). *SX40.2 comes back into SX40* (the
+  owner's ruling, 2026-11-29): the dead-definition scan over the merged tree
+  finds 95 definitions no constant names; checked against every view
+  (compiled callers, proofs, specifications, Tier 1 censuses and by-name
+  consumers, Tier 3 anchors, plan and debt rows), 47 are syntax declarations
+  (exempt), 42 are Testing census helpers run at elaboration or witnesses
+  the gate reads by name, two are the frozen stack's (kept by its debt row)
+  and one is named by proofs; three are dead in every view and deleted, with
+  the anchor and pins that held them (`RunQueue.ofList`,
+  `cancellationVictimBindingObserver`, `isApprovedBootApplication`): the
+  unreached pin holds 2,542 constants and each image's survivor pin 2,126.
   *The Rust side is never excluded, by derivation* (the owner's ruling,
   2026-11-29): the class-(1) roots are the image's `@[export]` and `[init]`
   declarations read from their attributes; every `extern "C"` the HAL
@@ -2567,11 +2575,11 @@ the entry's refusal tuple (`replyRecvRefusedOnEntry?`), the routed decode
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
 | SX40.1 | **LANDED at `v0.37.70` for the `@[csimp]`-replaced specifications (D70)**: the 184 no compiled root reaches are `noncomputable`, and the unreached pin shrank by them; the rest of the row is WS-KI's. Every specification, `@[csimp]`-replaced or not, that no compiled root reaches becomes `noncomputable`, in one sweep. The trace harness and the suites may call a specification directly; where they do, the sweep points them at the fast form. | none (the specifications and their theorems are unchanged) | the build; Tier 2 |
-| SX40.2 | **Moved to WS-KI's KI1 (D70)**: SX40 deletes no definition. The definitions nothing names (no code, proof, test executable, Tier 1 census or Tier 3 anchor, and no plan or `docs/REGISTERED_DEBT.md` row making them live) are deleted under the retired-code rule, each listed in the PR. | none | censuses and anchors swept |
+| SX40.2 | **LANDED at `v0.37.70`** (the owner's ruling, D70: three definitions dead in every view deleted, `RunQueue.ofList`, `cancellationVictimBindingObserver`, `isApprovedBootApplication`, with the Tier 3 anchor and the pin entries that held them; the scan's other 92 names are live or exempt). The definitions nothing names (no code, proof, test executable, Tier 1 census or Tier 3 anchor, and no plan or `docs/REGISTERED_DEBT.md` row making them live) are deleted under the retired-code rule, each listed in the PR. | none | censuses and anchors swept |
 | SX40.3 | **LANDED at `v0.37.70` with pins (D70)** (`tests/CompiledReachGate.lean` run by `scripts/check_compiled_reach.py` in Tier 2, pins `scripts/compiled_reach_pins.json`; the linked images' survivors held by `scripts/check_kernel_image_survivors.py` to `scripts/kernel_image_survivors.json`). A Tier 2 gate on SX39's IR call graph that fails on any compiled IR declaration no root reaches. Two root classes, each derived from the code rather than listed: (1) the kernel image's exports (every `@[export]` it links: the committing exports, both platforms' boot entries, the secondary entry, the per-core timer tick and reschedule, the interrupt and fault entries, the cross-core endpoint call), which decide liveness; (2) `Main`, the `lean_exe` suites and the probe libraries, which are roots too, but kernel code reached only from them is on a pinned list whose every entry cites why it is kept (a `docs/REGISTERED_DEBT.md` row, a plan row, or test-only by design); the frozen stack, which only tests reach until WS-FZ's FZ2 makes it the runtime state or retires it, is pinned so, each entry citing [`FROZEN_EXECUTE_PHASE_PLAN.md`](FROZEN_EXECUTE_PHASE_PLAN.md) (its prerequisite P1), and FZ2 shrinks the list by every such entry). The standalone copies of `@[inline]` and `@[macro_inline]` definitions are the only exempt class, derived from the attribute. The gate also reads the symbols of the linked kernel image (the `--gc-sections` link of the RPi5 and QEMU images) and fails if any IR declaration outside the kernel-image roots' call graph, those standalone copies included, survives as a symbol in it (D69). | none | the gate, break-tested by compiling one specification back in, by an unpinned suite-only declaration, and by a declaration outside the kernel-image call graph kept as a symbol of the linked image |
 
 **Acceptance:**
-- no compiled IR declaration outside both root classes and the inline copies (**met with a pin**, D70: today's unreached set, 2,544 constants, pinned shrink-only; WS-KI empties it);
+- no compiled IR declaration outside both root classes and the inline copies (**met with a pin**, D70: today's unreached set, 2,542 constants after SX40.2's deletions, pinned shrink-only; WS-KI empties it);
 - every kernel declaration reached only from class (2) pinned with its reason (**met**: 1,364 constants, each with its reason).
 
 ### SX41 — The composed path's remaining QEMU scenarios (D49, D50)

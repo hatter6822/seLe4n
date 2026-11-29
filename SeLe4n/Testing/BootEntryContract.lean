@@ -250,10 +250,6 @@ def approvedBootArguments? (approvedCall : Name) (value : Expr) :
         -- The configuration arguments, closed over the entry's own parameter.
         return some ((args.extract 1 args.size).map fun a => a.abstract #[blob])
 
-/-- `approvedBootArguments?` as a verdict on the shape alone. -/
-def isApprovedBootApplication (approvedCall : Name) (value : Expr) : MetaM Bool := do
-  return (← approvedBootArguments? approvedCall value).isSome
-
 /-- **PR #904 review (`v0.36.41`): a configuration argument is data in the
 compiled program too.**  The shape check above rests on a type-theoretic fact —
 a term of type `List ObjectEntry` performs no effects — and that fact is about the

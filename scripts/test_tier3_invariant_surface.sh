@@ -13552,7 +13552,6 @@ run_check "INVARIANT" rg -nF 'const GUILLEMET: &str' rust/sele4n-hal/build.rs
 # required to *be* `bootAndInitialiseRPi5OrHalt` applied to a configuration —
 # one `isDefEq`, which zeta- and beta-reduces, so the forms rounds 18-21 each
 # taught the walk are not questions any more.
-run_check "INVARIANT" rg -n '^def isApprovedBootApplication($|[ ({:\[\]])' SeLe4n/Testing/BootEntryContract.lean
 # PR #892 review round 2: the shape is decided by a reduction DIRECTED at the
 # approved call (`whnfUntil`), then one reducible defeq on the result — never
 # by an unbounded `isDefEq` that opens the approved call itself, which hit the
@@ -17652,7 +17651,6 @@ open SeLe4n.Kernel
 #check @chooseThreadEffectiveOnCoreLockSet_contains_runQueue_read
 #check @chooseThreadEffectiveOnCoreLockSet_read_only
 
--- SM5.A support: RunQueue.ofList well-formedness (production helper).
 EOF'
 
 # WS-SM SM5.B — per-core switchToThread surface anchors.  Covers the SM5.B.4

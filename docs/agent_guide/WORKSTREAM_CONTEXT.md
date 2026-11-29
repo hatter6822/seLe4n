@@ -546,7 +546,7 @@ and FZ3 gates that no builder operation is reachable after boot. Plan:
 and no new frozen representation; a new kernel transition is written once,
 over `SystemState`.
 
-### WS-KI The kernel image holds only kernel code — PLANNED (registered v0.37.70; opens after WS-FZ, D70)
+### WS-KI The kernel image holds only kernel code — PLANNED (registered v0.37.70; opens right after WS-SX, before WS-PK, D70)
 
 SX40 measured the whole kernel image: `libsele4n.a` compiles every module the
 `SeLe4n` library imports, and each module's initializer initialises every
