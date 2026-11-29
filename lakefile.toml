@@ -651,3 +651,8 @@ root = "tests.LeanRuntimeConformanceSuite"
 name = "state_hold_gate"
 root = "tests.StateHoldGate"
 supportInterpreter = true
+
+[[lean_exe]]
+name = "compiled_reach_gate"
+root = "tests.CompiledReachGate"
+supportInterpreter = true
