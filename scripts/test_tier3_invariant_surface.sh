@@ -25240,11 +25240,30 @@ run_check "INVARIANT" rg -U -n '^  let \(ws, _\) ← SeLe4n\.Testing\.StateHoldW
 run_check "INVARIANT" rg -n '^    if p\.count > n then out := out\.push s!"NEW HOLD' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^    if n < p\.count then out := out\.push s!"STALE PIN' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^    \| \.noMono => for \(r, _, _\) in info\.aps do unresolved := unresolved\.push ⟨f, r, "no mono body"⟩$' SeLe4n/Testing/StateHoldAnalysis.lean
-run_check "INVARIANT" rg -U -n '^    let kind := match e with \| \.pap \.\. => "capture" \| _ => "state"\n    let acc := \(destrArgs sig pd apm fn r e\)\.foldl \(fun acc \(c, x\) =>\n      let acc := if liveIn jb x k \|\| kind == "capture" then' SeLe4n/Testing/StateHoldAnalysis.lean
+# One liveness and one sharing relation decide every hold: a variable is live
+# after a call when the rest of the body uses it or it is a borrowed parameter;
+# a passed value is counted once, as itself (`state`, `capture`) or through
+# another live variable that may share storage with it, found down to its parts
+# and up to every value that may hold one (`field`, `alias`).
+run_check "INVARIANT" rg -n '^      let live \(x : Nat\) : Bool := x != r\.idx && \(borrowed\.contains x \|\| ls\.contains x\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n '^(partial )?def (liveIn|relHits|relatives|hits) ' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^        if ofState\.any \(fun \(c'"'"', x\) => c'"'"' == c && x == a\) && \(closure \|\| live a\.idx\) then$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -U -n '^        let sh := \(sharers g bound a\.idx\)\.toList\.filter \(live ·\.1\)\n' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -U -n '^    if !al && !incs\.contains e\.part then continue\n    g := \{ up := push g\.up e\.part e\.whole al, down := push g\.down e\.whole e\.part al \}\n    if e\.kind == \.call then\n      g := \{ up := push g\.up e\.whole e\.part true, down := push g\.down e\.part e\.whole true \}$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^      all := siteHolds sig apm fnResults pd pdAny n \(shareGraph \(edges\.getD n #\[\]\) \(incsOf b \{\}\) \(fixedVars\.getD n \{\}\)\) borrowed$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^def irClosure \(env : Environment\) \(roots : Array Name\) : Array Decl := Id\.run do$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_negative_check "INVARIANT" rg -n 'compiledClosure|compiledReplacement' SeLe4n/Testing/StateHoldAnalysis.lean tests/StateHoldGate.lean
-run_check "INVARIANT" rg -U -n '^  let ra := aliasSummaries fdecls sig infos apm ssTargets true externRA\n' SeLe4n/Testing/StateHoldAnalysis.lean
-run_check "INVARIANT" rg -n '^    if let \.fdecl n _ _ b _ := d then edges := edges\.insert n \(bodyEdges sig ra apm n true \(infos\.getD n \{\}\) b\)$' SeLe4n/Testing/StateHoldAnalysis.lean
-run_check "INVARIANT" rg -n '^      all := relHits sig apm pd pdAny n \(upMap \(edges\.getD n #\[\]\)\) \(incsOf b \{\}\) borrowed$' SeLe4n/Testing/StateHoldAnalysis.lean
-run_check "INVARIANT" rg -n '^      \| \.call \| \.held _ => work := \(w, true, true\) :: work$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -U -n '^  let ra := aliasSummaries fdecls sig infos apm fnResults ssTargets true externRA\n' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    if let \.fdecl n _ _ b _ := d then edges := edges\.insert n \(bodyEdges sig ra apm fnResults n true \(infos\.getD n \{\}\) b\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+# The review round: a borrowed parameter is live in the direct pass, a join or
+# box edge makes an alias relative, an application that builds a closure is one
+# by its target's arity, the type cache keys the query's mode and keeps no
+# answer found under a cut, and the type witnesses run without the kernel.
+run_check "INVARIANT" rg -n '^        \| some \(ps, _\) => ys\.size - s \+ k < ps\.size$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^  let key := \(if state then \x60«mode:state» else \x60«mode:closure»\) \+\+ target \+\+ c$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^  if r \|\| seen\.isEmpty then modify \(·\.insert key r\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -U -n '^  let env0 ← importModules #\[\{ module := \x60Init \}\] \{\}\n  let \(tws, _\) ← SeLe4n\.Testing\.StateHoldWitnesses\.runTypeWitnesses\.toIO coreCtx \{ env := env0 \}\n  failures := failures \+\+ tws$' tests/StateHoldGate.lean
+# The kernel's `BaseIO` panics resolve to core's direct `ST` default, so no
+# `Monad` record of `ST` is compiled into the kernel.
+run_check "INVARIANT" rg -U -n '^instance instInhabitedBaseIO \{α : Type\} \[Inhabited α\] : Inhabited \(BaseIO α\) :=\n  inferInstanceAs \(Inhabited \(ST IO\.RealWorld α\)\)$' SeLe4n/Kernel/Concurrency/Types.lean
 finalize_report

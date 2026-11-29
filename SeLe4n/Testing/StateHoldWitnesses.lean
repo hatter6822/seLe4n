@@ -153,6 +153,27 @@ def joinHolder : Decl :=
         .ret (.var (v 4)))
        (.jmp ⟨9⟩ #[.var (v 1)])) {}
 
+/-- `pairKeeper` takes the state (borrowed or owned, by `borrow`), puts it in a
+pair that stays live, and passes it to `consume`: one hold either way (the
+pair shares it; borrowed, the caller holds it too), never two. -/
+def pairKeeper (n : Name) (borrow : Bool) : Decl :=
+  .fdecl n #[if borrow then bp 1 else p 1] .object
+    (.inc (v 1) 2 true false <|
+     .vdecl (v 4) .object (.ctor pairCtor #[.var (v 1), .var (v 1)]) <|
+     .vdecl (v 2) .object (.fap `stateHoldWitness.consume #[.var (v 1)]) <|
+     .vdecl (v 5) .object (.ctor pairCtor #[.var (v 4), .var (v 2)]) <|
+     .ret (.var (v 5))) {}
+
+/-- `returnedFieldKeeper x₁` keeps a field a callee returned of the state
+(`projector x₁`) live while it passes the state to `consume`: one hold. -/
+def returnedFieldKeeper : Decl :=
+  .fdecl `stateHoldWitness.returnedFieldKeeper #[p 1] .object
+    (.inc (v 1) 1 true false <|
+     .vdecl (v 2) .object (.fap `stateHoldWitness.projector #[.var (v 1)]) <|
+     .vdecl (v 3) .object (.fap `stateHoldWitness.consume #[.var (v 1)]) <|
+     .vdecl (v 4) .object (.ctor pairCtor #[.var (v 2), .var (v 3)]) <|
+     .ret (.var (v 4))) {}
+
 /-- `consumeFirst x₁ x₂` updates its first argument, the state, in place. -/
 def consumeFirst : Decl :=
   .fdecl `stateHoldWitness.consumeFirst #[p 1, p 2] .object
@@ -270,6 +291,15 @@ def runWitnesses : CoreM (Array String) := do
   let r ← run #[consume, joinHolder] [w ++ `joinHolder]
   out := expect out "a state written under a join parameter's name while the original is live"
     (holdKeys r == [("alias", toString (w ++ `joinHolder), toString (w ++ `consume), 1)])
+  let hb := w ++ `borrowedPairKeeper
+  let ho := w ++ `ownedPairKeeper
+  let rb ← run #[consume, pairKeeper hb true] [hb]
+  let ro ← run #[consume, pairKeeper ho false] [ho]
+  out := expect out "a borrowed state kept in a live pair is one hold, not two" (rb.holds.size == 1)
+  out := expect out "the owned and borrowed forms of one body count the same" (rb.holds.size == ro.holds.size)
+  let r ← run #[consume, projector, returnedFieldKeeper] [w ++ `returnedFieldKeeper]
+  out := expect out "a field a callee returned kept live while the state is written"
+    (holdKeys r == [("alias", toString (w ++ `returnedFieldKeeper), toString (w ++ `consume), 1)])
   let a := w ++ `underApplier
   let r ← run #[consumeFirst, underApplier a, underCaller] [w ++ `underCaller] [(a, underApplierMono a stateTy)]
   out := expect out "an under-applied closure application captures the state"
