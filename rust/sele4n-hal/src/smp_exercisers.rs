@@ -10354,6 +10354,13 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             msg: [UNHELD_CALL_TAKES, 0, 0, 0],
             ..kernel_step("unheld-call-take-shapes", TAKE_SHAPES_STEP)
         },
+        // WS-SX SX41: the unheld arm's Call takes by a server holding its own
+        // context, set up from the take above
+        // ([`reply_recv_call_takes`]).
+        RoundTrip {
+            msg: [OWN_CONTEXT_UNHELD_CALL_TAKES, 0, 0, 0],
+            ..kernel_step("own-context-unheld-call-take-shapes", TAKE_SHAPES_STEP)
+        },
         // WS-SX SX26: the take above again at the longest message, 120 words:
         // the root task's reply-receive copies its overflow words into the
         // partner's buffer and takes the queued send in place over the unheld
@@ -12791,6 +12798,13 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             CNODE_CAP,
             [CHAIN_REPLY_OBJECT_SLOT, 0, 0, 0],
         ),
+        // WS-SX SX41: the unlinked arm's Call takes by a server holding its own
+        // context, set up from the take above
+        // ([`reply_recv_call_takes`]).
+        RoundTrip {
+            msg: [OWN_CONTEXT_UNLINKED_CALL_TAKES, 0, 0, 0],
+            ..kernel_step("own-context-unlinked-call-take-shapes", TAKE_SHAPES_STEP)
+        },
         // WS-SX SX27: the unlinked arm's Call take above again, the reply at 120
         // words, its words past the fourth read from the root task's buffer: the
         // root task's reply-receive answers the partner over the unlinked arm
@@ -15655,6 +15669,13 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             CNODE_CAP,
             [CHAIN_TCB_SLOT, 0, 0, 0],
         ),
+        // WS-SX SX41: the take above again at 120 words, granting a capability,
+        // and both
+        // ([`reply_recv_call_takes`]).
+        RoundTrip {
+            msg: [OWN_CONTEXT_CALL_TAKES, 0, 0, 0],
+            ..kernel_step("own-context-call-take-shapes", TAKE_SHAPES_STEP)
+        },
         kernel_step("unmask-ticks", UNMASK_TICKS_STEP),
         // WS-SX SX27: the rendezvous arm's Call take above again, the reply at
         // 120 words, its words past the fourth read from the root task's buffer:
@@ -21973,11 +21994,11 @@ const CAP_FAULT_GUARD_MISMATCH_INFO: u64 = (1 << 12) | 7;
 static TRAP_LOADED_FP: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 
 /// The reply-receive Call takes with no scenario of their own, run where the
-/// invocation scenario reaches this step (`msg[0]` the family,
-/// [`HELD_CALL_TAKES`] or [`UNHELD_CALL_TAKES`]): each shape's set-up, the
-/// scenario's own steps found by name ([`scenario_span`]) and the steps that
-/// queue a `Call`, unmeasured; then the reply-receive, measured; then the
-/// scenario's teardown, unmeasured ([`reply_recv_call_takes`]).
+/// invocation scenario reaches this step, `msg[0]` naming the family
+/// ([`CALL_TAKE_FAMILIES`]): each shape's set-up, the scenario's own steps
+/// found by name ([`scenario_span`]) and the steps that queue a `Call`,
+/// unmeasured; then the reply-receive, measured; then the scenario's
+/// teardown, unmeasured ([`reply_recv_call_takes`]).
 #[cfg(feature = "hw_target")]
 const TAKE_SHAPES_STEP: u64 = u64::MAX - 6;
 
@@ -21988,6 +22009,21 @@ const HELD_CALL_TAKES: u64 = 0;
 /// The unheld arm's Call takes ([`TAKE_SHAPES_STEP`]).
 #[cfg(feature = "hw_target")]
 const UNHELD_CALL_TAKES: u64 = 1;
+
+/// The rendezvous arm's Call takes by a server holding its own context
+/// ([`TAKE_SHAPES_STEP`]).
+#[cfg(feature = "hw_target")]
+const OWN_CONTEXT_CALL_TAKES: u64 = 2;
+
+/// The unheld arm's Call takes by a server holding its own context
+/// ([`TAKE_SHAPES_STEP`]).
+#[cfg(feature = "hw_target")]
+const OWN_CONTEXT_UNHELD_CALL_TAKES: u64 = 3;
+
+/// The unlinked arm's Call takes by a server holding its own context
+/// ([`TAKE_SHAPES_STEP`]).
+#[cfg(feature = "hw_target")]
+const OWN_CONTEXT_UNLINKED_CALL_TAKES: u64 = 4;
 
 /// The steps of an invocation scenario from the one named `first` to the one
 /// named `last`, both included; `None`, reported, when no scenario holds them
@@ -22030,55 +22066,281 @@ fn unmeasured_steps(steps: &[RoundTrip], why: &str) -> bool {
     })
 }
 
-/// The four reply-receive shapes of one arm's Call take: transferring no
-/// capability or granting the notification capability into the answered
-/// caller's empty slot, at one word and at 120 words, each a reply-receive
-/// through `reply` named by `names` (inert, inert long, granting, granting
-/// long).
+/// The thread a Call-take family binds a carved context to before the Call
+/// is queued, and so how the context comes back after the take.
 #[cfg(feature = "hw_target")]
-fn call_take_shapes(names: [&'static str; 4], reply: u64) -> [(RoundTrip, bool); 4] {
-    let shape = |name, len, caps: bool| {
-        let trip = with_reply(
-            partner_step(name, REPLY_RECV, ENDPOINT_CAP, len, [0xdb, 0], false),
-            reply,
-        );
-        let trip = if caps {
-            with_caps_keeping_path(trip, FRAME_VADDR, [NOTIFICATION_CAP, 0, 0])
-        } else {
-            trip
-        };
-        (trip, caps)
-    };
-    [
-        shape(names[0], 1, false),
-        shape(names[1], TAIL_MESSAGE_LENGTH, false),
-        shape(names[2], ONE_EXTRA_CAP | 1, true),
-        shape(names[3], ONE_EXTRA_CAP | TAIL_MESSAGE_LENGTH, true),
-    ]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CallTakeContext {
+    /// None carved: the scenario's own binding stands.
+    Kept,
+    /// The caller's, lent to the root task by the take and returned by the
+    /// root task's reply.
+    Lent,
+    /// The root task's own, so the take lends nothing; released once the
+    /// caller is suspended.
+    Owned,
 }
 
-/// **The held and unheld arms' Call takes** (WS-SX SX41), first call and
-/// steady state each: the scenario's set-up queues a capability-free `Call`
-/// from a third thread in the chain slot while the root task waits, and the
-/// root task's reply-receive answers the partner over the arm and takes the
-/// Call in place (`performReplyRecvArmCallTakeDelivered`,
+/// One family of reply-receive Call takes ([`TAKE_SHAPES_STEP`]): the
+/// scenario spans its set-up, the caller's queueing and its teardown run
+/// from, the context it carves, the reply capability the root task answers
+/// through, and its shapes' names (inert, inert long, granting, granting
+/// long), `None` where the scenario measures the shape itself.
+#[cfg(feature = "hw_target")]
+struct CallTakeFamily {
+    family: u64,
+    setup: (&'static str, &'static str),
+    queue: Option<(&'static str, &'static str)>,
+    teardown: (&'static str, &'static str),
+    context: CallTakeContext,
+    reply: u64,
+    names: [Option<&'static str>; 4],
+}
+
+/// The reply-receive Call-take families.
+/// - The held arm (the held take's set-up): the root task keeps the context
+///   the partner lent and the caller holds none, so nothing is lent again;
+///   the held take's teardown suspends and deletes the caller.
+/// - The unheld arm (the orphan take's set-up, the caller bound to a carved
+///   context): the caller's context is lent to the root task, whose reply
+///   returns it.
+/// - A server holding its own context on the rendezvous arm (its own
+///   scenario's set-up and teardown), the unheld arm (the orphan take's) and
+///   the unlinked arm (the unlinked Call take's): the root task, bound to a
+///   carved context, takes the Call lending nothing.
+#[cfg(feature = "hw_target")]
+const CALL_TAKE_FAMILIES: [CallTakeFamily; 5] = [
+    CallTakeFamily {
+        family: HELD_CALL_TAKES,
+        setup: (
+            "held-take-reply-recv-configure",
+            "held-take-reply-recv-sender-wakes-root",
+        ),
+        queue: None,
+        teardown: (
+            "held-take-reply-recv-suspend-sender",
+            "held-take-reply-recv-partner-suspends",
+        ),
+        context: CallTakeContext::Kept,
+        reply: REPLY_CAP,
+        names: [
+            Some("held-reply-recv-takes-call"),
+            Some("held-long-reply-recv-takes-call"),
+            Some("held-reply-recv-takes-call-installs-cap"),
+            Some("held-long-reply-recv-takes-call-installs-cap"),
+        ],
+    },
+    CallTakeFamily {
+        family: UNHELD_CALL_TAKES,
+        setup: (
+            "untyped-retype-orphan-take-server",
+            "orphan-take-sender-set-priority",
+        ),
+        queue: Some(("orphan-take-resume-sender", "orphan-take-sender-wakes-root")),
+        teardown: ("orphan-take-sender-delete", "orphan-take-reply-delete"),
+        context: CallTakeContext::Lent,
+        reply: CHAIN_REPLY_CAP,
+        names: [
+            Some("unheld-reply-recv-takes-call"),
+            Some("unheld-long-reply-recv-takes-call"),
+            Some("unheld-reply-recv-takes-call-installs-cap"),
+            Some("unheld-long-reply-recv-takes-call-installs-cap"),
+        ],
+    },
+    CallTakeFamily {
+        family: OWN_CONTEXT_CALL_TAKES,
+        setup: (
+            "untyped-retype-own-context-call-take-context",
+            "own-context-call-take-caller-wakes-root",
+        ),
+        queue: None,
+        teardown: (
+            "own-context-call-take-root-replies",
+            "own-context-call-take-caller-delete",
+        ),
+        context: CallTakeContext::Kept,
+        reply: REPLY_CAP,
+        names: [
+            None,
+            Some("own-context-long-reply-recv-takes-call"),
+            Some("own-context-reply-recv-takes-call-installs-cap"),
+            Some("own-context-long-reply-recv-takes-call-installs-cap"),
+        ],
+    },
+    CallTakeFamily {
+        family: OWN_CONTEXT_UNHELD_CALL_TAKES,
+        setup: (
+            "untyped-retype-orphan-take-server",
+            "orphan-take-sender-set-priority",
+        ),
+        queue: Some(("orphan-take-resume-sender", "orphan-take-sender-wakes-root")),
+        teardown: ("orphan-take-sender-delete", "orphan-take-reply-delete"),
+        context: CallTakeContext::Owned,
+        reply: CHAIN_REPLY_CAP,
+        names: [
+            Some("own-context-unheld-reply-recv-takes-call"),
+            Some("own-context-unheld-long-reply-recv-takes-call"),
+            Some("own-context-unheld-reply-recv-takes-call-installs-cap"),
+            Some("own-context-unheld-long-reply-recv-takes-call-installs-cap"),
+        ],
+    },
+    CallTakeFamily {
+        family: OWN_CONTEXT_UNLINKED_CALL_TAKES,
+        setup: (
+            "untyped-retype-unlinked-call-take-server",
+            "unlinked-call-take-bind-caller",
+        ),
+        queue: Some((
+            "unlinked-call-take-resume-caller",
+            "unlinked-call-take-caller-wakes-root",
+        )),
+        teardown: (
+            "unlinked-call-take-unbind-caller",
+            "unlinked-call-take-reply-delete",
+        ),
+        context: CallTakeContext::Owned,
+        reply: CHAIN_REPLY_CAP,
+        names: [
+            Some("own-context-unlinked-reply-recv-takes-call"),
+            Some("own-context-unlinked-long-reply-recv-takes-call"),
+            Some("own-context-unlinked-reply-recv-takes-call-installs-cap"),
+            Some("own-context-unlinked-long-reply-recv-takes-call-installs-cap"),
+        ],
+    },
+];
+
+/// **The reply-receive Call takes of one family** (WS-SX SX41,
+/// [`CALL_TAKE_FAMILIES`]), first call and steady state each: the family's
+/// set-up queues a capability-free `Call` from a third thread in the chain
+/// slot while the root task waits, and the root task's reply-receive answers
+/// the partner over the arm and takes the Call in place
+/// (`performReplyRecvArmCallTakeDelivered`,
 /// `performReplyRecvArmCallTakeDeliveredLong`,
 /// `performReplyRecvArmCallTakeCapsDelivered`,
-/// `performReplyRecvArmCallTakeCapsDeliveredLong`).
-/// - The held arm (the held take's set-up): the root task keeps the context
-///   the partner lent, so nothing is lent again, and the caller, which holds
-///   none, is suspended and deleted by the held take's teardown.
-/// - The unheld arm (the orphan take's set-up, the caller bound to a carved
-///   context): the pop hands the orphaned context to the partner and the
-///   caller's context is lent to the root task; the partner is suspended, the
-///   root task's reply returns the context and takes the root task off its
-///   core, so the caller restarts it and suspends itself, and the carved
-///   context is deleted and the orphan's teardown deletes the caller.
-///
-/// A granting shape names the empty slot in the partner's buffer first; the
-/// installed copy is deleted and the receive path closed after.
+/// `performReplyRecvArmCallTakeCapsDeliveredLong`).  A granting shape names
+/// the empty slot in the partner's buffer first; the installed copy is
+/// deleted and the receive path closed after.  A context lent by the take
+/// comes back as the unlinked Call take's does: the partner is suspended,
+/// the root task's reply returns the context and takes the root task off its
+/// core, and the caller restarts it and suspends itself.  A context the root
+/// task owns is released by the partner, answered and so ready, while the
+/// root task waits.  The timer is masked across each shape.
 #[cfg(feature = "hw_target")]
 fn reply_recv_call_takes(family: u64, which: &str) -> bool {
+    let Some(f) = CALL_TAKE_FAMILIES.iter().find(|f| f.family == family) else {
+        crate::kprintln!(
+            "[smp-test] FAIL: heap-allocations-per-syscall: no Call-take family {family}"
+        );
+        return false;
+    };
+    let span = |s: (&str, &str)| scenario_span(s.0, s.1);
+    let (Some(setup), Some(teardown)) = (span(f.setup), span(f.teardown)) else {
+        return false;
+    };
+    let queue: &[RoundTrip] = match f.queue.map(span) {
+        Some(Some(queue)) => queue,
+        Some(None) => return false,
+        None => &[],
+    };
+    let bound = match f.context {
+        CallTakeContext::Owned => ROOT_TCB_CAP,
+        _ => CHAIN_TCB_CAP,
+    };
+    let carved = [
+        retype(
+            "untyped-retype-call-take-context",
+            UNTYPED_CAP,
+            [
+                SCHED_CONTEXT_TYPE,
+                THREAD_CHILD_IDS[2],
+                CNODE_CAP,
+                MINT_SLOT,
+            ],
+            FRAME_VADDR,
+        ),
+        configure(
+            "call-take-carved-configure",
+            FRAME_VADDR,
+            MINT_CAP,
+            SCHED_CONTEXT_BUDGET,
+            SCHED_CONTEXT_PERIOD,
+        ),
+        cap_argument(
+            "call-take-carved-bind",
+            SCHED_CONTEXT_BIND,
+            MINT_CAP,
+            bound,
+            FRAME_VADDR,
+        ),
+    ];
+    let carved_delete = || {
+        invocation(
+            "call-take-carved-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [MINT_SLOT, 0, 0, 0],
+        )
+    };
+    let lent_returned = [
+        invocation(
+            "call-take-suspend-partner",
+            TCB_SUSPEND,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        ),
+        partner_step(
+            "call-take-root-replies",
+            REPLY,
+            f.reply,
+            1,
+            [0xdd, 0],
+            false,
+        ),
+        invocation("call-take-suspend-root", TCB_SUSPEND, ROOT_TCB_CAP, [0; 4]),
+        invocation("call-take-resume-root", TCB_RESUME, ROOT_TCB_CAP, [0; 4]),
+        self_suspend(invocation(
+            "call-take-caller-suspends",
+            TCB_SUSPEND,
+            CHAIN_TCB_CAP,
+            [0; 4],
+        )),
+        carved_delete(),
+    ];
+    let owned_released = [
+        invocation(
+            "call-take-suspend-caller",
+            TCB_SUSPEND,
+            CHAIN_TCB_CAP,
+            [0; 4],
+        ),
+        partner_step(
+            "call-take-root-waits",
+            WAIT,
+            NOTIFICATION_CAP,
+            0,
+            [0, 0],
+            true,
+        ),
+        invocation(
+            "call-take-unbind-root",
+            SCHED_CONTEXT_UNBIND,
+            MINT_CAP,
+            [0; 4],
+        ),
+        carved_delete(),
+        signal("call-take-partner-wakes-root"),
+        self_suspend(invocation(
+            "call-take-partner-suspends",
+            TCB_SUSPEND,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        )),
+    ];
+    let (carve, returned): (&[RoundTrip], &[RoundTrip]) = match f.context {
+        CallTakeContext::Kept => (&[], &[]),
+        CallTakeContext::Lent => (&carved, &lent_returned),
+        CallTakeContext::Owned => (&carved, &owned_released),
+    };
     let caller_calls = partner_step(
         "call-take-caller-calls",
         CALL,
@@ -22101,130 +22363,41 @@ fn reply_recv_call_takes(family: u64, which: &str) -> bool {
         ),
         receive_path("call-take-receive-path-closed", FRAME_VADDR, [0; 3]),
     ];
-    let carved_context = [
-        retype(
-            "untyped-retype-call-take-context",
-            UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
-            FRAME_VADDR,
-        ),
-        configure(
-            "call-take-carved-configure",
-            FRAME_VADDR,
-            MINT_CAP,
-            SCHED_CONTEXT_BUDGET,
-            SCHED_CONTEXT_PERIOD,
-        ),
-        cap_argument(
-            "call-take-bind-caller",
-            SCHED_CONTEXT_BIND,
-            MINT_CAP,
-            CHAIN_TCB_CAP,
-            FRAME_VADDR,
-        ),
+    let lengths = [
+        1,
+        TAIL_MESSAGE_LENGTH,
+        ONE_EXTRA_CAP | 1,
+        ONE_EXTRA_CAP | TAIL_MESSAGE_LENGTH,
     ];
-    let lent_returned = [
-        invocation(
-            "call-take-suspend-partner",
-            TCB_SUSPEND,
-            PARTNER_TCB_CAP,
-            [0; 4],
-        ),
-        partner_step(
-            "call-take-root-replies",
-            REPLY,
-            CHAIN_REPLY_CAP,
-            1,
-            [0xdd, 0],
-            false,
-        ),
-        invocation("call-take-suspend-root", TCB_SUSPEND, ROOT_TCB_CAP, [0; 4]),
-        invocation("call-take-resume-root", TCB_RESUME, ROOT_TCB_CAP, [0; 4]),
-        self_suspend(invocation(
-            "call-take-caller-suspends",
-            TCB_SUSPEND,
-            CHAIN_TCB_CAP,
-            [0; 4],
-        )),
-        invocation(
-            "call-take-carved-delete",
-            CSPACE_DELETE,
-            CNODE_CAP,
-            [MINT_SLOT, 0, 0, 0],
-        ),
-    ];
-    let spans = match family {
-        HELD_CALL_TAKES => (
-            scenario_span(
-                "held-take-reply-recv-configure",
-                "held-take-reply-recv-sender-wakes-root",
-            ),
-            None,
-            scenario_span(
-                "held-take-reply-recv-suspend-sender",
-                "held-take-reply-recv-partner-suspends",
-            ),
-        ),
-        UNHELD_CALL_TAKES => (
-            scenario_span(
-                "untyped-retype-orphan-take-server",
-                "orphan-take-sender-set-priority",
-            ),
-            scenario_span("orphan-take-resume-sender", "orphan-take-sender-wakes-root"),
-            scenario_span("orphan-take-sender-delete", "orphan-take-reply-delete"),
-        ),
-        _ => (None, None, None),
-    };
-    let (Some(setup), queue, Some(teardown)) = spans else {
-        return false;
-    };
-    let shapes = match family {
-        HELD_CALL_TAKES => call_take_shapes(
-            [
-                "held-reply-recv-takes-call",
-                "held-long-reply-recv-takes-call",
-                "held-reply-recv-takes-call-installs-cap",
-                "held-long-reply-recv-takes-call-installs-cap",
-            ],
-            REPLY_CAP,
-        ),
-        _ => call_take_shapes(
-            [
-                "unheld-reply-recv-takes-call",
-                "unheld-long-reply-recv-takes-call",
-                "unheld-reply-recv-takes-call-installs-cap",
-                "unheld-long-reply-recv-takes-call-installs-cap",
-            ],
-            CHAIN_REPLY_CAP,
-        ),
-    };
-    let lends = family == UNHELD_CALL_TAKES;
-    shapes.iter().all(|(reply_recv, caps)| {
-        let queued = unmeasured_steps(setup, "the Call take's set-up failed")
-            && match queue {
-                Some(queue) => {
-                    unmeasured_steps(&carved_context, "the caller's context was not carved")
-                        && unmeasured_steps(queue, "the caller was not resumed")
-                }
-                None => true,
-            }
+    let saved = crate::interrupts::disable_interrupts();
+    let ok = f.names.iter().zip(lengths).all(|(name, len)| {
+        let Some(name) = *name else { return true };
+        let caps = len & ONE_EXTRA_CAP != 0;
+        let trip = with_reply(
+            partner_step(name, REPLY_RECV, ENDPOINT_CAP, len, [0xdb, 0], false),
+            f.reply,
+        );
+        let trip = if caps {
+            with_caps_keeping_path(trip, FRAME_VADDR, [NOTIFICATION_CAP, 0, 0])
+        } else {
+            trip
+        };
+        unmeasured_steps(setup, "the Call take's set-up failed")
+            && unmeasured_steps(carve, "the context was not carved")
+            && unmeasured_steps(queue, "the caller was not resumed")
             && unmeasured(&caller_calls, "the caller's call did not queue")
             && (!caps
                 || unmeasured_steps(
                     core::slice::from_ref(&open_path),
                     "the receive path was not set",
-                ));
-        queued
-            && heap_allocations_round_trip(reply_recv, which) == Some(true)
+                ))
+            && heap_allocations_round_trip(&trip, which) == Some(true)
             && (!caps || unmeasured_steps(&installed, "the installed copy was not deleted"))
-            && (!lends || unmeasured_steps(&lent_returned, "the lent context did not return"))
+            && unmeasured_steps(returned, "the carved context did not come back")
             && unmeasured_steps(teardown, "the Call take's teardown failed")
-    })
+    });
+    crate::interrupts::restore_interrupts(saved);
+    ok
 }
 
 /// The partner suspended, unmeasured, which leaves the root task current:
