@@ -38,6 +38,10 @@ def ounion : Option Val → Option Val → Option Val
 /-- Each IR declaration's parameters, and whether it has a body (`false`: an extern). -/
 abbrev Sig := Std.HashMap Name (Array Param × Bool)
 
+/-- A declaration's arity, where the code read has it: the one answer every
+site asks. -/
+def Sig.arity (sig : Sig) (c : Name) : Option Nat := (sig.get? c).map (·.1.size)
+
 /-- What binds a variable of a declaration. -/
 inductive Def where
   | param (i : Nat)
@@ -122,13 +126,12 @@ structure Ctx where
   sig : Sig
   infos : Std.HashMap Name DeclInfo
   calls : Calls
-  roots : Std.HashSet Name
   /-- Deeper field paths are not followed: the query answers "unresolved". -/
   pathLimit : Nat
-  /-- For a declaration some `pap` makes a closure of: each parameter an applier
-  outside the compiled closure (an extern, the runtime) could fill with a value
-  that holds a closure.  Such a parameter is never resolved by its known callers
-  alone. -/
+  /-- For each declaration code the gate does not see may call (`outsideFrom`:
+  a root, an export, an initializer, a closure's target): each parameter such
+  a caller may fill with a value that may hold a closure.  Such a parameter is
+  never resolved by its known callers alone. -/
   openParams : Std.HashMap Name (Array Bool)
   /-- Every store into an object field anywhere in the code read: (declaration,
   field, stored variable), from each `set` and each `reuse`'s arguments.  A cell
@@ -416,18 +419,23 @@ def externSummary (c : Name) (ps : Array IR.Param) :
 
 /-! ## The closure query -/
 
-def arity (c : Name) : QM (Option Nat) := return ((← read).sig.get? c).map (·.1.size)
+def arity (c : Name) : QM (Option Nat) := return (← read).sig.arity c
 
 def liftTypes (r : CoreM (Option (Array Lean.Expr))) (w : String) : QM (Option Val) := do
   match ← r with
   | some ts => return some { types := ts }
   | none => why w
 
+/-- The initializer that sets constant `c`, builtin or not: the one answer
+both the boundary values (`isBoundary`) and the outside entries
+(`analyseDecls`'s `outsideFrom`) read. -/
+def initializerOf (env : Environment) (c : Name) : Option Name :=
+  (getInitFnNameFor? env c).orElse fun _ => getBuiltinInitFnNameFor? env c
+
 /-- Is `c` a value that enters the compiled code from outside it: an extern, a
 constant with no IR, or one an initializer sets? -/
 def isBoundary (c : Name) : QM Bool := do
-  let env ← getEnv
-  if (getInitFnNameFor? env c).isSome || (getBuiltinInitFnNameFor? env c).isSome then return true
+  if (initializerOf (← getEnv) c).isSome then return true
   match (← read).sig.get? c with
   | some (_, true) => return false
   | _ => return true
@@ -509,8 +517,7 @@ partial def compute (f : Name) (x : Nat) (path : List Nat) : QM (Option Val) := 
   let base ← match info.defs.get? x with
     | none => why "unbound var"
     | some (.param i) =>
-      if ctx.roots.contains f then why s!"root param {f}" else
-      if ((ctx.openParams.get? f).bind (·[i]?)).getD false then why s!"closure param {f}" else
+      if ((ctx.openParams.get? f).bind (·[i]?)).getD false then why s!"param {f} an unseen caller may supply" else
       let cs := ctx.calls.getD f #[]
       if cs.isEmpty then why s!"uncalled {f}" else
       cs.foldlM (fun a (g, off, args) =>
@@ -606,7 +613,7 @@ def destrArgs (sig : Sig) (pd : PD) (apm : APM) (fn : Name) (r : VarId) (e : IR.
     | some ts => ts.foldl (fun a (c, s, k) =>
         if c == anyCallee then ys.foldl (fun a y => match y with | .var x => a.push (c, x) | _ => a) (a.push (c, f)) else
         let ps := pd.getD c #[]
-        let n := (sig.get? c |>.map (·.1.size)).getD 0
+        let n := (sig.arity c).getD 0
         -- a captured parameter the target writes: the closure that holds it
         let a := if (List.range k).any (fun j => ps.getD j true) then a.push (c, f) else a
         (List.range ys.size).foldl (fun a i =>
@@ -615,24 +622,26 @@ def destrArgs (sig : Sig) (pd : PD) (apm : APM) (fn : Name) (r : VarId) (e : IR.
           else a) a) #[]
   | _ => #[]
 
-/-- Does this application build a closure rather than run its callee?  A `pap`
-does; a flow-resolved `ap` does where it supplies fewer arguments than a target
-it may reach still takes (its arity past the captured offset), and one its
-worst callee stands for may, where the declaration's mono body gives some
+/-- Does this application build or keep a closure rather than run its callee?
+The one answer, asked before an application's callee is decided, so the
+capture rule runs on every path.  A `pap` does; a flow-resolved `ap` does where
+it supplies fewer arguments than a target it may reach still takes (its arity
+past the captured offset); one whose target is unknown (decided by its types,
+or taken at its worst callee) may, where the declaration's mono body gives some
 closure application a result that may be a function (`fnResults`: the callee's
 arity is unknown, and only a function-typed result can be a closure).  The captured
-arguments then meet the callee only when the closure is applied, perhaps shared:
-the capture rule applies. -/
+arguments, and what the applied closure itself captured, then meet the callee
+only when the closure is applied, perhaps shared: the capture rule applies. -/
 def buildsClosure (sig : Sig) (apm : APM) (fnResults : Std.HashSet Name) (fn : Name) (r : VarId)
     (e : IR.Expr) : Bool :=
   match e with
   | .pap .. => true
   | .ap _ ys => match apm.get? (fn, r.idx) with
     | some ts => ts.any fun (c, s, k) => if c == anyCallee then fnResults.contains fn else
-        match sig.get? c with
-        | some (ps, _) => ys.size - s + k < ps.size
+        match sig.arity c with
+        | some n => ys.size - s + k < n
         | none => true
-    | none => false
+    | none => fnResults.contains fn
   | _ => false
 
 
@@ -1233,7 +1242,7 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
     match d with
     | .fdecl n ps _ _ _ => sig := sig.insert n (ps, true)
     | .extern n ps _ _ => sig := sig.insert n (ps, false)
-  let arity : Name → Option Nat := fun c => (sig.get? c).map (·.1.size)
+  let arity : Name → Option Nat := sig.arity
   let mut infos : Std.HashMap Name DeclInfo := {}
   let mut calls : Calls := {}
   let mut minCap : Std.HashMap Name Nat := {}
@@ -1247,22 +1256,39 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
         | _ => pure ()
       for (c, k) in paps b #[] do
         minCap := minCap.insert c (min k (minCap.getD c k))
-  -- an applier outside the closure may fill a closure's open parameters
+  let env ← getEnv
+  -- the one answer to "may code the gate does not see call this declaration,
+  -- and from which parameter on does it supply the arguments": a root, an
+  -- export (`main` among them), an initializer the runtime runs, from the
+  -- first; a closure's target (its address escapes in the closure), from the
+  -- first parameter no `pap` of it captures.  Flow resolution, the parameter
+  -- classes, and through them the destructive positions, all ask it here.
+  let initFns : Std.HashSet Name := decls.foldl (fun a d =>
+    match initializerOf env d.name with | some f => a.insert f | none => a) {}
+  let outsideFrom (n : Name) : Option Nat :=
+    if roots.contains n || isExport env n || initFns.contains n
+      || isIOUnitInitFn env n || isIOUnitBuiltinInitFn env n then some 0
+    else minCap.get? n
+  -- a declaration's parameters' mono types, where its mono body lines up with its IR
+  let monoParamTypes (n : Name) : CoreM (Option (Array Lean.Expr)) := do
+    match ← mono (monoNameOf n) with
+    | some md => return if md.params.size == (arity n).getD 0 then some (md.params.map (·.type)) else none
+    | none => return none
+  -- an unseen caller may fill an outside entry's parameters
   let mut memo : Std.HashMap Name Bool := {}
   let mut openParams : Std.HashMap Name (Array Bool) := {}
-  for (c, k) in minCap.toList do
-    let ps := (sig.get? c).map (·.1) |>.getD #[]
-    let md ← mono (monoNameOf c)
+  for (c, _) in sig.toList do
+    let some k := outsideFrom c | continue
+    let n := (arity c).getD 0
+    let tys ← monoParamTypes c
     let mut v : Array Bool := #[]
-    for i in [0:ps.size] do
+    for i in [0:n] do
       if i < k then v := v.push false; continue
-      match md with
-      | some d =>
-        if d.params.size == ps.size then
-          let (b, m) ← (mayHoldWith false d.params[i]!.type).run memo
-          memo := m
-          v := v.push b
-        else v := v.push true
+      match tys with
+      | some ts =>
+        let (b, m) ← (mayHoldWith false ts[i]!).run memo
+        memo := m
+        v := v.push b
       | none => v := v.push true
     openParams := openParams.insert c v
   -- classify every closure application by its declaration's mono argument types
@@ -1270,11 +1296,15 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   let mut byType := 0
   let mut flowSites : Array (Name × Nat × Nat × Array Arg) := #[]
   let mut unresolved : Array Unresolved := #[]
+  -- each declaration's applications classified once: the classification here
+  -- and the state-free rule below read the same answer
+  let mut apClass : Std.HashMap Name ApClass := {}
   for (f, info) in infos.toList do
     if info.aps.isEmpty then continue
     apSites := apSites + info.aps.size
     let (cls, m) ← (classifyAps arity (← mono (monoNameOf f))).run memo
     memo := m
+    apClass := apClass.insert f cls
     match cls with
     | .byType => byType := byType + info.aps.size
     | .noMono => for (r, _, _) in info.aps do unresolved := unresolved.push ⟨f, r, "no mono body"⟩
@@ -1293,7 +1323,7 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   let mut flowUnres : Array Unresolved := #[]
   repeat
     rounds := rounds + 1
-    let ctx : Ctx := { sig, infos, calls, roots, pathLimit, openParams, fieldStores }
+    let ctx : Ctx := { sig, infos, calls, pathLimit, openParams, fieldStores }
     apm := {}
     flowUnres := #[]
     let mut next := calls0
@@ -1305,8 +1335,8 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
       -- compiled code builds: a closure from outside (known by its type alone)
       -- runs code the gate cannot see, so it is taken at the worst callee
       let ok := match res with
-        | some v => !v.labels.isEmpty && v.types.isEmpty && v.labels.all fun (c, k) => match sig.get? c with
-            | some (ps, _) => k + ys.size ≤ ps.size | none => false
+        | some v => !v.labels.isEmpty && v.types.isEmpty && v.labels.all fun (c, k) => match sig.arity c with
+            | some n => k + ys.size ≤ n | none => false
         | none => false
       if ok then
         let ls := (res.getD {}).labels
@@ -1326,12 +1356,14 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   -- an application neither decides is taken at its worst callee, which consumes
   -- every argument; it is decided only when that callee would make no hold there
   for u in flowUnres do apm := apm.insert (u.decl, u.var) #[(anyCallee, 0, 0)]
-  -- the declarations whose worst-callee applications may build a closure
+  -- the declarations some closure application of which may build a closure,
+  -- by its mono body's closure results (asked of every declaration with one,
+  -- whatever decided its applications: `buildsClosure` is the one answer)
   let mut fnResults : Std.HashSet Name := {}
-  for u in flowUnres do
-    if !fnResults.contains u.decl then
-      if ← monoClosureMayReturnFn arity (← mono (monoNameOf u.decl)) then
-        fnResults := fnResults.insert u.decl
+  for (f, info) in infos.toList do
+    if !info.aps.isEmpty then
+      if ← monoClosureMayReturnFn arity (← mono (monoNameOf f)) then
+        fnResults := fnResults.insert f
   let fdecls := decls.filter fun | .fdecl .. => true | _ => false
   -- the externs' summaries and the positions they may write, from their
   -- signatures; where a signature does not line up, every owned object
@@ -1347,19 +1379,6 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
       | none =>
         externsUndecided := externsUndecided + 1
         d := d.insert n (ps.map fun p => !p.borrow && !p.ty.isScalar)
-  -- a parameter whose mono type cannot carry the state is no destructive
-  -- position: what a callee writes through it holds no state
-  let mut carries : Std.HashMap Name (Array Bool) := {}
-  for dcl in fdecls do
-    if let .fdecl n ps _ _ _ := dcl then
-      if let some md ← mono (monoNameOf n) then
-        if md.params.size == ps.size then
-          let mut c : Array Bool := #[]
-          for p in md.params do
-            let (h, m) ← (mayHoldState p.type).run memo
-            memo := m
-            c := c.push h
-          carries := carries.insert n c
   -- the variables whose type cannot hold the state (`stateFree`), each by a
   -- rule that proves it; every other variable may hold it.  No rule makes a
   -- value built by `SystemState.mk` (a constructor, a reuse) state-free.
@@ -1367,7 +1386,7 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   let mut stateFree : Std.HashMap Name (Std.HashSet Nat) := {}
   let mut knownCtors : Std.HashMap Name (Std.HashMap Nat (Array Arg)) := {}
   for dcl in fdecls do
-    if let .fdecl n ps _ _ _ := dcl then
+    if let .fdecl n _ _ _ _ := dcl then
       let info := infos.getD n {}
       -- a cell built here whose only uses are reads: no alias of it exists, so
       -- no store here or in a callee can change what its fields hold
@@ -1379,12 +1398,11 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
       knownCtors := knownCtors.insert n known
       -- the Lean types a variable may have, where its definition shows them
       let mut tys : Std.HashMap Nat (Array Lean.Expr) := {}
-      let md? ← mono (monoNameOf n)
+      let pts? ← monoParamTypes n
       for (x, df) in info.defs.toList do
         match df with
         | .param i =>
-          if let some md := md? then
-            if md.params.size == ps.size then tys := tys.insert x #[md.params[i]!.type]
+          if let some pts := pts? then tys := tys.insert x #[pts[i]!]
         | .expr (.ctor ci _) | .expr (.reuse _ ci _ _) =>
           if let some (.ctorInfo cinfo) := (← getEnv).find? ci.name then
             if cinfo.numParams == 0 && cinfo.levelParams.isEmpty then tys := tys.insert x #[.const cinfo.induct []]
@@ -1394,7 +1412,7 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
             | none => do
               match ← mono (monoNameOf c) with
               | some md =>
-                if md.params.size == ((sig.get? c).map (·.1.size)).getD 0 && ys.size == md.params.size then
+                if md.params.size == (sig.arity c).getD 0 && ys.size == md.params.size then
                   let (body, bts) := peelUpTo md.type md.params.size
                   if bts.size == md.params.size && !body.hasLooseBVars && !hasPlaceholder body then pure (some body)
                   else pure none
@@ -1439,13 +1457,10 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
       for (x, df) in info.defs.toList do
         if let .expr (.lit _) := df then sf := sf.insert x
       -- an application its types decided passes no argument that may hold the state
-      if (infos.getD n {}).aps.size > 0 then
-        let (cls, m) ← (classifyAps arity (← mono (monoNameOf n))).run memo
-        memo := m
-        if cls == .byType then
-          for (_, _, ys) in info.aps do
-            for y in ys do
-              if let .var y := y then sf := sf.insert y.idx
+      if apClass.get? n == some .byType then
+        for (_, _, ys) in info.aps do
+          for y in ys do
+            if let .var y := y then sf := sf.insert y.idx
       -- a value that is exactly one state-free value: a box or unbox of one, a
       -- field of a constructor built here whose argument is one, a join
       -- parameter every jump passes one (a least fixpoint, so a value only a
@@ -1471,13 +1486,11 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   -- the parameter classes: a declaration called from outside the compiled code
   -- (a root, an export, a closure's target) may be passed sharing values at
   -- any of its parameters, or global ones; the others, as their callers pass
-  let env ← getEnv
   let mut pctx : Std.HashMap Name (Std.HashSet (Nat × Nat)) := {}
   let mut sums : Sums := {}
   for dcl in fdecls do
     if let .fdecl n ps _ _ _ := dcl then
-      let outside := roots.contains n || minCap.contains n || isExport env n
-      pctx := pctx.insert n (if outside then (allPairs ps.size).foldl (·.insert ·) {} else {})
+      pctx := pctx.insert n (if (outsideFrom n).isSome then (allPairs ps.size).foldl (·.insert ·) {} else {})
       d := d.insert n (ps.map fun _ => false)
       sums := sums.insert n { result := (List.range (ps.size + 1)).toArray.map fun _ => false }
   let ctxOf (sums : Sums) (d : PD) (n : Name) (info : DeclInfo) : BodyCtx :=
@@ -1500,14 +1513,18 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
         let u0 := storeClasses r free q {}
         let s := summarize ps info.rets r u0
         if s != sums.getD n {} then sums := sums.insert n s; changed := true
-        let wc : Std.HashSet Nat := q.writes.foldl (fun acc w => (classesOf r u0 w).fold (·.insert ·) acc) {}
-        let cr := carries.getD n #[]
-        let row := ps.mapIdx fun i p =>
-          !p.borrow && !info.scalars.contains p.x.idx && cr.getD i true && wc.contains (u0.find p.x.idx)
-        if row != d.getD n #[] then d := d.insert n row; changed := true
+        -- the parameters' classes as its callers, seen or not, may pass them:
+        -- a write through one parameter writes every parameter it may share with
         let u1 := ctxClasses pctx n ps u0
+        let wc : Std.HashSet Nat := q.writes.foldl (fun acc w => (classesOf r u1 w).fold (·.insert ·) acc) {}
+        -- a parameter that cannot hold the state (`stateFree`, the one answer
+        -- every site reads) is no destructive position: what a callee writes
+        -- through it holds no state
+        let row := ps.map fun p =>
+          !p.borrow && !free.contains p.x.idx && wc.contains (u1.find p.x.idx)
+        if row != d.getD n #[] then d := d.insert n row; changed := true
         for (g, ys) in q.calls do
-          let gn := ((sig.get? g).map (·.1.size)).getD 0
+          let gn := (sig.arity g).getD 0
           let cls (i : Nat) : Std.HashSet Nat :=
             if i == gn then ({} : Std.HashSet Nat).insert (u1.find atomGlobal) else
             match ys[i]? with
