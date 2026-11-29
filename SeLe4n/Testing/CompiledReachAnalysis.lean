@@ -9,6 +9,7 @@ import Lean.Compiler.IR.CompilerM
 import Lean.Compiler.LCNF.ToDecl
 import Lean.Compiler.InitAttr
 import Lean.Compiler.ModPkgExt
+import Lean.Data.Json
 import SeLe4n.Testing.StateHoldAnalysis
 open Lean IR
 
@@ -222,17 +223,33 @@ def symbolsOf (env : Environment) (u : Compiled) : Array String :=
     | _ => u.decl.name.mangle (mkPackageSymbolPrefix (env.getModulePackageByIdx? u.modIdx))
   #[stem, "_init_" ++ stem]
 
-/-- The class-(2)-only constants against the pins, both ways: an unpinned one,
-a pin no longer reached so, and a pin without a reason are each a failure. -/
-def reconcilePins (found : Array Name) (pins : Array (Name × String)) : Array String := Id.run do
-  let f : Std.HashSet Name := found.foldl (·.insert ·) {}
-  let p : Std.HashSet Name := pins.foldl (·.insert ·.1) {}
+/-- A set of constants against its pin, both ways, keyed by the constant's
+name as `Name.toString` prints it: a constant found but not pinned, and a pin
+no longer found, are each a failure, so the pin can only shrink as code
+leaves the class. -/
+def reconcile (what : String) (found : Array Name) (pinned : Array String) : Array String := Id.run do
+  let f : Std.HashSet String := found.foldl (·.insert ·.toString) {}
+  let p : Std.HashSet String := pinned.foldl (·.insert ·) {}
   let mut out := #[]
   for n in f do
-    unless p.contains n do out := out.push s!"kernel code reached only from class (2), not pinned: {n}"
-  for (n, why) in pins do
-    unless f.contains n do out := out.push s!"pinned, but not reached only from class (2): {n}"
-    if why.trimAscii.isEmpty then out := out.push s!"pinned without a reason: {n}"
+    unless p.contains n do out := out.push s!"{what}, not pinned: {n}"
+  for n in p do
+    unless f.contains n do out := out.push s!"pinned as {what}, but no longer so: {n}"
+  if p.size != pinned.size then out := out.push s!"the {what} pin names a constant twice"
   return out
+
+/-- The pin file: the constants reached by nothing, and the constants reached
+only from class (2), each with its reason.  A file that does not parse to that
+shape, or a class-(2) entry without a reason, is refused. -/
+def readPins (j : Json) : Except String (Array String × Array (String × String)) := do
+  let un ← (← j.getObjVal? "unreached").getArr?
+  let un ← un.mapM (·.getStr?)
+  let two ← (← j.getObjVal? "classTwoOnly").getArr?
+  let two ← two.mapM fun e => do
+    let c ← (← e.getObjVal? "constant").getStr?
+    let r ← (← e.getObjVal? "reason").getStr?
+    if r.trimAscii.isEmpty then throw s!"class-(2) pin without a reason: {c}"
+    return (c, r)
+  return (un, two)
 
 end SeLe4n.Testing.CompiledReachAnalysis
