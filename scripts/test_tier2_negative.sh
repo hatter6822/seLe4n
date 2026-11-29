@@ -512,4 +512,14 @@ run_check_with_timeout "TRACE" lake exe smp_information_flow_suite
 # kernel environment from the reachability census's `.olean`, built in Tier 1.
 run_check_with_timeout "TRACE" lake exe state_hold_gate
 
+# The compiled-reach gate (WS-SX SX40, D70): every compiled IR declaration of
+# the kernel image's modules is reached from the image's roots (its `@[export]`
+# and `[init]` declarations), is an `@[inline]` copy or a compiler-derived copy,
+# or is pinned in `scripts/compiled_reach_pins.json` as reached only from the
+# executables' and libraries' roots (`lakefile.toml`) or by nothing, compared
+# both ways (shrink-only), with its planted witnesses; and every symbol the
+# HAL's `extern "C"` declarations name, its own assembly's aside, is a reached
+# declaration's, an image module's initializer or a class-(2) root's.
+run_check_with_timeout "TRACE" python3 "${SCRIPT_DIR}/check_compiled_reach.py"
+
 finalize_report

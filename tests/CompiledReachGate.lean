@@ -103,10 +103,13 @@ unsafe def main (args : List String) : IO UInt32 := do
   let image := (moduleClosure env #[`SeLe4n]).filter (·.getRoot == `SeLe4n)
   let names := env.header.moduleNames
   let mut imageRoots : Array Name := #[]
+  let mut libRoots : Array (Name × Nat) := #[]
   for i in [0:names.size] do
     let m := names[i]!
     if image.contains m then imageRoots := imageRoots ++ envModuleRoots env i
-    else if m.getRoot == `SeLe4n && m != witnessModule then others := others.push ({}, envModuleRoots env i)
+    else if m.getRoot == `SeLe4n && m != witnessModule then
+      others := others.push ({}, envModuleRoots env i)
+      libRoots := libRoots ++ (envModuleRoots env i).map (·, i)
   if imageRoots.isEmpty then failures := failures.push "no kernel-image root derived"
   let decls := compiledIn env image
   let (c, _) ← (classify env decls imageRoots others).toIO coreCtx { env }
@@ -122,9 +125,32 @@ unsafe def main (args : List String) : IO UInt32 := do
     for (n, b) in c.classTwoOnly do IO.println s!"CLASS2\t{n}\t{b}"
     for (n, b) in c.unreached do IO.println s!"UNREACHED\t{n}\t{b}"
   if let some out := (argsAfter args "--symbols").head? then
-    let syms := c.outside.foldl (fun a u => a ++ (symbolsOf env u).map (· ++ "\t" ++ toString u.decl.name)) #[]
+    let cls : Std.HashMap Name String :=
+      let m := c.inlineCopies.foldl (fun (m : Std.HashMap Name String) n => m.insert n "inline") {}
+      let m := c.derived.foldl (fun m n => m.insert n "derived") m
+      let m := c.classTwoOnly.foldl (fun m (n, _) => m.insert n "class2") m
+      c.unreached.foldl (fun m (n, _) => m.insert n "unreached") m
+    let row (u : Compiled) (k : String) : Array String :=
+      (symbolsOf env u).map (· ++ s!"\t{u.decl.name}\t{baseOf env u.decl.name}\t{k}")
+    let mut syms : Array String := #[]
+    for u in decls do
+      syms := syms ++ row u (if c.imageReach.contains u.decl.name then "reached" else cls.getD u.decl.name "unreached")
+    -- each image module's initializer, which the boot path calls, and each
+    -- class-(2) library module's, which its own image's boot path calls
+    for i in [0:names.size] do
+      let m := names[i]!
+      let k := if image.contains m then some "initializer"
+        else if m.getRoot == `SeLe4n && m != witnessModule then some "classTwoRoot" else none
+      if let some k := k then
+        let f := mkModuleInitializationFunctionName m (env.getModulePackageByIdx? i)
+        syms := syms.push s!"{f}\t{m}\t{m}\t{k}"
+    -- the class-(2) libraries' and executables' own roots
+    let allD := allIRDecls env
+    for (n, i) in libRoots do
+      if let some d := allD.get? n then
+        syms := syms ++ row { decl := d, module := names[i]!, modIdx := i } "classTwoRoot"
     IO.FS.writeFile out ("\n".intercalate syms.toList ++ "\n")
-    IO.println s!"wrote {syms.size} symbols of {c.outside.size} declarations to {out}"
+    IO.println s!"wrote {syms.size} symbols of {decls.size} declarations to {out}"
   for f in failures do IO.eprintln s!"FAIL: {f}"
   if failures.isEmpty then
     IO.println "compiled-reach gate: PASS"
