@@ -30,21 +30,24 @@ beyond a pinned list that may only shrink.
   joined only as its callers pass sharing values.  The removal rules, each
   with its argument in D68 and a witness: a scalar or literal holds no
   storage, a reset token is no other value's, a field of a constructor built
-  here is its argument, a join parameter's types are its arguments', an
-  application its mono types decide passes no state, parameters every caller
-  passes disjoint are distinct, and a value whose type cannot hold the state
-  has no atoms (the scope).  No rule makes a value built by
-  `SystemState.mk` state-free.
+  here, and named by nothing but reads, is its argument, a join parameter's
+  types are its arguments', an application its mono types decide passes no
+  state, parameters every caller passes disjoint are distinct, and a value
+  whose type cannot hold the state has no atoms (the scope).  No rule makes
+  a value built by `SystemState.mk` state-free.  An unseen callee, an
+  unseen closure's code and an extern may write what a closure they are
+  handed captured, and an extern may keep what it is handed; a thunk, a
+  task, `NonScalar` and a type a constructor packs may hold anything.
 - **Every construct has a rule.**  `constructRows` names each IR construct
   (the 13 `FnBody` and 13 `Expr` constructors, `Alt`, `Arg`, externs,
   borrowed parameters, `_boxed` wrappers, specialisations) and each removal
   rule with its transfer rule and witness; the gate fails on a construct of
   the IR with no row and on a row whose witness did not run, and the tag
   functions match every constructor by name, so a new one breaks the build.
-- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  3,102 holds in 728
-  (kind, caller, callee) entries: 559 of a value kept live itself (141
-  entries), 21 of a field (12), 2,522 of a shared alias (575), none
-  captured: WS-CK's remainder.  A hold not pinned, or more than an entry
+- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  3,970 holds in 1,085
+  (kind, caller, callee) entries: 1,019 of a value kept live itself (326
+  entries), 264 of a field (82), 2,676 of a shared alias (670), 11 captured
+  (7): WS-CK's remainder.  A hold not pinned, or more than an entry
   counts, fails; an entry with fewer holds behind it fails.  Under D51's
   hold alone the first derivation pinned 419 in 113; D51's 1,548 (1,321 on
   SX38's tree) counted own-IR copies of inlined functions no compiled code
@@ -52,14 +55,24 @@ beyond a pinned list that may only shrink.
   go to WS-CK's CK2.  The list is derived in this change, and "may only
   shrink" binds from its merge on; the review rounds moved it (1,289 in 589
   at first, 2,596 in 1,223 with a unified relation, 1,381 in 587 scoped to
-  the state, then 3,102 in 728 once sharing was over-approximated by
-  construction).
+  the state, 3,102 in 728 once sharing was over-approximated by
+  construction, then 3,970 in 1,085 once an unseen callee was taken to
+  write what its closure captured).
 - **The review rounds.**  Eleven findings over four rounds had one cause:
   each was an IR shape where the analysis defaulted to "no sharing" (a
   join argument computed after the join point, a state built from
   state-free fields marked state-free, and nine before them).  The redesign
   removes the default instead of the instances; every finding is a witness
-  that fails on the earlier analyses and passes now.
+  that fails on the earlier analyses and passes now.  The fifth round's
+  three findings (a constructor's field read as its argument after a callee
+  stored into the cell; `Thunk` taken to hold only its type argument; an
+  applied closure's captures not written) led to an audit of every removal
+  rule and type shortcut against writes through an alias or a callee,
+  closure or opaque payloads, and unseen effects on captures, which found
+  six more (a captured parameter a flow-resolved target writes, an extern
+  that may run a closure it borrows, an extern that may keep an argument, a
+  task, a field packing a type, `NonScalar`); each now may share, and each
+  of the nine has a witness that fails on the earlier analysis.
 - **The kernel's `BaseIO` panics (kernel code).**  `currentCoreId`'s
   out-of-range arm and `haltFailClosed` took their `Inhabited (BaseIO _)` from
   core's `instInhabitedOfMonad`, which compiled `instMonadST`'s whole record
