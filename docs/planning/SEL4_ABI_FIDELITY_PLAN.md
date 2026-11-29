@@ -1449,12 +1449,13 @@ A different answer changes only the rows that cite it.
     committing exports: 4,398 declarations, the code that runs. A
     `@[csimp]`-replaced specification is in it exactly where compiled code
     calls it, as SX39.1 intends. The pinned baseline is what this yields:
-    1,293 holds in 591 (kind, caller, callee) entries (416 of the state, 147
-    of a field, 730 of a returned alias, none captured). Under D51's hold
-    alone (the state and a field kept live across a write) it was 419 holds
-    in 113 entries, where D51's measurement over its wider set counted 1,548
-    (1,321 on SX38's tree); that difference is the copies nothing calls. The
-    870 more are the two shapes below that D51's hold did not count.
+    2,596 holds in 1,223 (kind, caller, callee) entries (414 of the state, 294
+    of a field, 1,888 of a value sharing storage with one kept live, none
+    captured). Under D51's hold alone (the state and a field kept live across
+    a write) the first derivation had 419 holds in 113 entries, where D51's
+    measurement over its wider set counted 1,548 (1,321 on SX38's tree); that
+    difference is the copies nothing calls. The rest are the shapes below
+    that D51's hold did not count.
   - *Closure applications.* Each is decided by the mono-phase types the
     compiler records for its arguments (`LCNF.getMonoDecl?`): when no argument's
     type can carry the state, it is no hold whatever the callee (225 of 243).
@@ -1492,16 +1493,24 @@ A different answer changes only the rows that cite it.
     the same fixpoint: from its body, from an extern's signature (parametric
     in its type variables: an extern cannot reach inside a value whose type
     is a variable), and failing closed, every argument aliased, where
-    neither decides. Of the 11,186 parameter positions summarised, 5,351 may
-    be returned as an alias; 5,326 of them are decided by the bodies and 88
-    externs' signatures, 25 only by the fail-closed rule (a closure's result,
+    neither decides. Of the 11,186 parameter positions summarised, 5,150 may
+    be returned as an alias; 5,128 of them are decided by the bodies and 88
+    externs' signatures, 22 only by the fail-closed rule (a closure's result,
     or one of 34 externs whose signature does not line up with its IR
     parameters). Planted witnesses hold a returned argument, a returned
     projection, a field of a live parent, and a given-up field (no hold).
-    *Sharing over-approximated (the review round).* The same value under
-    another name (a join point's parameter and its argument, a box, a field
-    read from a constructor built here) is an alias relative; a borrowed
-    parameter is live throughout; an application that builds a closure (a
+    *Sharing over-approximated (the review round).* At each destructive
+    call every argument is classified once, under one liveness predicate (a
+    borrowed parameter is live throughout) and one may-share-storage
+    relation: down from the argument through part-of edges (a projection, a
+    constructor field, a field set), then up from each value reached, where a
+    call, a held value, a join point's parameter and its argument, and a box
+    are aliasing steps and a call edge runs both ways. A hold is the
+    argument passed while it is live (`state`, at a position of the state),
+    or while a value it may share storage with is live (`field` through
+    part-of steps only, `alias` otherwise), counted once. A value whose mono
+    type cannot be written in place (a parameter or a call's result so
+    typed, a `tagged` scalar) shares no storage. An application that builds a closure (a
     flow-resolved `ap` supplying fewer arguments than its target takes, or a
     worst-callee one whose mono result may be a function) takes the capture
     rule; and the type analysis answers each question (mode, target, type)
@@ -1511,7 +1520,7 @@ A different answer changes only the rows that cite it.
     default), so core's `instMonadST` record, whose map and seq closures
     nothing applies, is no longer compiled into the kernel.
   - *The routed arms' holds belong to WS-CK.* `replyRecvRoutedArm` (69
-    holds) and `replyRecvLongRoutedArm` (108, and 15 of a returned alias)
+    holds of the state) and `replyRecvLongRoutedArm` (108)
     still hold the state on the refusal-carrying arms they call
     (`endpointReplyCheckedArmRegsKeepingR`,
     `endpointReceiveDualWithCapsOnCoreChecked`,
@@ -2372,7 +2381,7 @@ the entry's refusal tuple (`replyRecvRefusedOnEntry?`), the routed decode
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX39.1 | **LANDED at `v0.37.69`** (`tests/StateHoldGate.lean`, `lake exe state_hold_gate`, over `SeLe4n/Testing/StateHoldAnalysis.lean`; the pin `SeLe4n/Testing/StateHoldPins.lean`, 1,293 holds in 591 entries; the witnesses `SeLe4n/Testing/StateHoldWitnesses.lean`). A gate over the IR call graph the committing exports reach (`fap`, `pap`: the code that runs) that finds each call passing the state at a destructive position while the caller keeps it live, each field passed at a destructive position of its own value while its parent stays live, each value a callee returned as an alias passed there while the original stays live (an alias summary per declaration, in the same fixpoint, failing closed where it cannot be decided), and each closure built over the state at a destructive position, against a pinned list of the holds WS-CK has still to remove. The list may only shrink: a hold not on it fails, and an entry with fewer holds behind it than it counts fails. Each closure application is decided by the mono argument types the compiler records, by caller-side flow, or at its worst callee where that callee could make no hold; otherwise it fails closed, as does a declaration with no mono body (D68). A `@[csimp]`-replaced specification is counted exactly where compiled code still calls it. | none | the gate in Tier 2 with its planted witnesses (a hold, a captured state, an unresolved application, one with no mono body, one its types decide, one flow resolves, a returned argument and a returned projection written while the original is live, a field of a live parent, a given-up field that is no hold, and the pin both ways), break-tested by restoring one ReplyRecv wrapper's pre-state hold |
+| SX39.1 | **LANDED at `v0.37.69`** (`tests/StateHoldGate.lean`, `lake exe state_hold_gate`, over `SeLe4n/Testing/StateHoldAnalysis.lean`; the pin `SeLe4n/Testing/StateHoldPins.lean`, 2,596 holds in 1,223 entries; the witnesses `SeLe4n/Testing/StateHoldWitnesses.lean`). A gate over the IR call graph the committing exports reach (`fap`, `pap`: the code that runs) that finds each call passing the state at a destructive position while the caller keeps it live, each field passed at a destructive position of its own value while its parent stays live, each value a callee returned as an alias passed there while the original stays live (an alias summary per declaration, in the same fixpoint, failing closed where it cannot be decided), and each closure built over the state at a destructive position, against a pinned list of the holds WS-CK has still to remove. The list may only shrink: a hold not on it fails, and an entry with fewer holds behind it than it counts fails. Each closure application is decided by the mono argument types the compiler records, by caller-side flow, or at its worst callee where that callee could make no hold; otherwise it fails closed, as does a declaration with no mono body (D68). A `@[csimp]`-replaced specification is counted exactly where compiled code still calls it. | none | the gate in Tier 2 with its planted witnesses (a hold, a captured state, an unresolved application, one with no mono body, one its types decide, one flow resolves, a returned argument and a returned projection written while the original is live, a field of a live parent, a given-up field that is no hold, and the pin both ways), break-tested by restoring one ReplyRecv wrapper's pre-state hold |
 
 **Acceptance:**
 - the gate runs in Tier 2 and passes on the tree, with SX29's, SX32's, SX33's and SX34's holds absent from the pinned list (**met** for the wrappers and legs those rows changed; the two routed arms keep 177 state holds of D51's class (b), on the refusal-carrying arms they call, pinned and assigned to WS-CK with the other defensive-exit and wrapper holds, D68);
