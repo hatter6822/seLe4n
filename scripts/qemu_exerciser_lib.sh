@@ -1429,6 +1429,22 @@ for driver in drivers:
             "unlinked-fault-take-root-reply-recv", "unlinked-fault-take-root-reply-recv-long",
             "unlinked-cap-fault-delivered-to-take-reply-recv",
             "unlinked-cap-fault-delivered-to-take-reply-recv-long",
+            # WS-SX SX41: the Call takes answering a fault, on the rendezvous,
+            # unlinked and held arms and on the rendezvous arm of a server
+            # holding its own context, at one word and at 120 words.
+            "rendezvous-fault-call-take-reply-recv", "rendezvous-fault-call-take-reply-recv-long",
+            "unlinked-fault-call-take-reply-recv", "unlinked-fault-call-take-reply-recv-long",
+            "own-context-fault-call-take-reply-recv",
+            "own-context-fault-call-take-reply-recv-long",
+            "held-fault-call-take-reply-recv", "held-fault-call-take-reply-recv-long",
+            # WS-SX SX41: the held and unheld arms' Call takes, at one word and
+            # at 120 words, transferring no capability and granting one.
+            "held-reply-recv-takes-call", "held-long-reply-recv-takes-call",
+            "held-reply-recv-takes-call-installs-cap",
+            "held-long-reply-recv-takes-call-installs-cap",
+            "unheld-reply-recv-takes-call", "unheld-long-reply-recv-takes-call",
+            "unheld-reply-recv-takes-call-installs-cap",
+            "unheld-long-reply-recv-takes-call-installs-cap",
             # WS-SX SX27: the rendezvous and unlinked arms' Call take at 120 words, granting a
             # capability, and both.
             "untyped-retype-unlinked-call-take-long-server",
