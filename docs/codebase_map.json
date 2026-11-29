@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "state-hold-gate",
-      "commit_sha": "fc3685a5a905f02c15502fe3c9fddabdf095f3c8",
-      "tree_sha": "84369d4ad05da9a611ca47911fc90faa0144821d",
-      "committed_at_utc": "2026-11-29T14:43:59+00:00"
+      "commit_sha": "b42fe3a5593d9aa430122fcc6171b24e8d34a697",
+      "tree_sha": "849c6caf042598746e0405a9e058d9867e242ebc",
+      "committed_at_utc": "2026-11-29T15:42:13+00:00"
     }
   },
   "source_sync": {
@@ -17,17 +17,17 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "1f41e40dc8107e205294c1c1a48dc9b0513b7b82397144b5f9e759b9ca310f7d"
+    "source_digest": "0541f3f09e9ad01d262012a9d108c8751ab232ebe9fa94ecbcb8779b9c75c49b"
   },
   "summary": {
     "module_count": 793,
-    "declaration_count": 40758
+    "declaration_count": 40765
   },
   "readme_sync": {
     "version": "0.37.69",
     "lean_toolchain": "v4.28.0",
     "production_files": 721,
-    "production_loc": 715310,
+    "production_loc": 714196,
     "test_files": 72,
     "test_loc": 92002,
     "proved_theorem_lemma_decls": 27333,
@@ -591808,7 +591808,7 @@
     {
       "module": "SeLe4n.Testing.StateHoldAnalysis",
       "path": "SeLe4n/Testing/StateHoldAnalysis.lean",
-      "declaration_count": 94,
+      "declaration_count": 93,
       "declarations": [
         {
           "kind": "abbrev",
@@ -592507,14 +592507,14 @@
           "kind": "structure",
           "name": "ShareGraph",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.ShareGraph",
-          "line": 880,
+          "line": 879,
           "called": []
         },
         {
           "kind": "def",
           "name": "shareGraph",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.shareGraph",
-          "line": 884,
+          "line": 883,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.Edge",
             "SeLe4n.Testing.StateHoldAnalysis.ShareGraph"
@@ -592524,30 +592524,23 @@
           "kind": "def",
           "name": "sharers",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.sharers",
-          "line": 903,
+          "line": 904,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.ShareGraph"
           ]
         },
         {
           "kind": "def",
-          "name": "incsOf",
-          "full_name": "SeLe4n.Testing.StateHoldAnalysis.incsOf",
-          "line": 922,
-          "called": []
-        },
-        {
-          "kind": "def",
           "name": "liveSet",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.liveSet",
-          "line": 931,
+          "line": 924,
           "called": []
         },
         {
           "kind": "def",
           "name": "siteHolds",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.siteHolds",
-          "line": 953,
+          "line": 946,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.APM",
             "SeLe4n.Testing.StateHoldAnalysis.Hit",
@@ -592564,21 +592557,21 @@
           "kind": "def",
           "name": "monoClosureArgs",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.monoClosureArgs",
-          "line": 998,
+          "line": 994,
           "called": []
         },
         {
           "kind": "def",
           "name": "monoClosureResults",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.monoClosureResults",
-          "line": 1023,
+          "line": 1019,
           "called": []
         },
         {
           "kind": "def",
           "name": "monoClosureMayReturnFn",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.monoClosureMayReturnFn",
-          "line": 1043,
+          "line": 1039,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.unfoldHead"
           ]
@@ -592587,14 +592580,14 @@
           "kind": "inductive",
           "name": "ApClass",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.ApClass",
-          "line": 1054,
+          "line": 1050,
           "called": []
         },
         {
           "kind": "def",
           "name": "classifyAps",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.classifyAps",
-          "line": 1065,
+          "line": 1061,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.ApClass",
             "SeLe4n.Testing.StateHoldAnalysis.mayHoldState",
@@ -592605,35 +592598,35 @@
           "kind": "def",
           "name": "monoNameOf",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.monoNameOf",
-          "line": 1077,
+          "line": 1073,
           "called": []
         },
         {
           "kind": "def",
           "name": "countAps",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.countAps",
-          "line": 1082,
+          "line": 1078,
           "called": []
         },
         {
           "kind": "def",
           "name": "paps",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.paps",
-          "line": 1091,
+          "line": 1087,
           "called": []
         },
         {
           "kind": "structure",
           "name": "Unresolved",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.Unresolved",
-          "line": 1102,
+          "line": 1098,
           "called": []
         },
         {
           "kind": "structure",
           "name": "Report",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.Report",
-          "line": 1107,
+          "line": 1103,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.Hit",
             "SeLe4n.Testing.StateHoldAnalysis.PD",
@@ -592645,7 +592638,7 @@
           "kind": "def",
           "name": "callCount",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.callCount",
-          "line": 1138,
+          "line": 1134,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.Calls"
           ]
@@ -592654,7 +592647,7 @@
           "kind": "def",
           "name": "analyseDecls",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.analyseDecls",
-          "line": 1143,
+          "line": 1139,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.APM",
             "SeLe4n.Testing.StateHoldAnalysis.Calls",
@@ -592677,7 +592670,7 @@
             "SeLe4n.Testing.StateHoldAnalysis.destrSet",
             "SeLe4n.Testing.StateHoldAnalysis.externSummary",
             "SeLe4n.Testing.StateHoldAnalysis.facts",
-            "SeLe4n.Testing.StateHoldAnalysis.incsOf",
+            "SeLe4n.Testing.StateHoldAnalysis.hasPlaceholder",
             "SeLe4n.Testing.StateHoldAnalysis.mayBeWritten",
             "SeLe4n.Testing.StateHoldAnalysis.mayHoldState",
             "SeLe4n.Testing.StateHoldAnalysis.mayHoldWith",
@@ -592690,14 +592683,14 @@
             "SeLe4n.Testing.StateHoldAnalysis.shareGraph",
             "SeLe4n.Testing.StateHoldAnalysis.siteHolds",
             "SeLe4n.Testing.StateHoldAnalysis.stateTargets",
-            "SeLe4n.Testing.StateHoldAnalysis.unfoldHead"
+            "SeLe4n.Testing.StateHoldAnalysis.typesAt"
           ]
         },
         {
           "kind": "def",
           "name": "irClosure",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.irClosure",
-          "line": 1385,
+          "line": 1450,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.callees"
           ]
@@ -592706,14 +592699,14 @@
           "kind": "structure",
           "name": "PinnedHold",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.PinnedHold",
-          "line": 1403,
+          "line": 1468,
           "called": []
         },
         {
           "kind": "def",
           "name": "PinnedHold.key",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.PinnedHold.key",
-          "line": 1411,
+          "line": 1476,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.PinnedHold"
           ]
@@ -592722,7 +592715,7 @@
           "kind": "def",
           "name": "tally",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.tally",
-          "line": 1414,
+          "line": 1479,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.Hit",
             "SeLe4n.Testing.StateHoldAnalysis.PinnedHold"
@@ -592732,7 +592725,7 @@
           "kind": "def",
           "name": "reconcile",
           "full_name": "SeLe4n.Testing.StateHoldAnalysis.reconcile",
-          "line": 1424,
+          "line": 1489,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.PinnedHold",
             "SeLe4n.Testing.StateHoldAnalysis.PinnedHold.key"
@@ -592759,7 +592752,7 @@
     {
       "module": "SeLe4n.Testing.StateHoldWitnesses",
       "path": "SeLe4n/Testing/StateHoldWitnesses.lean",
-      "declaration_count": 32,
+      "declaration_count": 40,
       "declarations": [
         {
           "kind": "def",
@@ -592874,9 +592867,20 @@
         },
         {
           "kind": "def",
+          "name": "retainer",
+          "full_name": "SeLe4n.Testing.StateHoldWitnesses.retainer",
+          "line": 87,
+          "called": [
+            "SeLe4n.Testing.StateHoldWitnesses.p",
+            "SeLe4n.Testing.StateHoldWitnesses.pairCtor",
+            "SeLe4n.Testing.StateHoldWitnesses.v"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "fieldTaker",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.fieldTaker",
-          "line": 87,
+          "line": 97,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.p",
             "SeLe4n.Testing.StateHoldWitnesses.v"
@@ -592884,9 +592888,42 @@
         },
         {
           "kind": "def",
+          "name": "arrayKeeper",
+          "full_name": "SeLe4n.Testing.StateHoldWitnesses.arrayKeeper",
+          "line": 107,
+          "called": [
+            "SeLe4n.Testing.StateHoldWitnesses.p",
+            "SeLe4n.Testing.StateHoldWitnesses.pairCtor",
+            "SeLe4n.Testing.StateHoldWitnesses.v"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "joinTaker",
+          "full_name": "SeLe4n.Testing.StateHoldWitnesses.joinTaker",
+          "line": 118,
+          "called": [
+            "SeLe4n.Testing.StateHoldWitnesses.p",
+            "SeLe4n.Testing.StateHoldWitnesses.pairCtor",
+            "SeLe4n.Testing.StateHoldWitnesses.v"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "boundaryFlow",
+          "full_name": "SeLe4n.Testing.StateHoldWitnesses.boundaryFlow",
+          "line": 132,
+          "called": [
+            "SeLe4n.Testing.StateHoldWitnesses.p",
+            "SeLe4n.Testing.StateHoldWitnesses.pairCtor",
+            "SeLe4n.Testing.StateHoldWitnesses.v"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "capturer",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.capturer",
-          "line": 96,
+          "line": 142,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.p",
             "SeLe4n.Testing.StateHoldWitnesses.v"
@@ -592896,7 +592933,7 @@
           "kind": "def",
           "name": "applier",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.applier",
-          "line": 103,
+          "line": 149,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.p",
             "SeLe4n.Testing.StateHoldWitnesses.pairCtor",
@@ -592907,14 +592944,14 @@
           "kind": "def",
           "name": "applierMono",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.applierMono",
-          "line": 111,
+          "line": 157,
           "called": []
         },
         {
           "kind": "def",
           "name": "caller",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.caller",
-          "line": 125,
+          "line": 171,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.p",
             "SeLe4n.Testing.StateHoldWitnesses.pairCtor",
@@ -592925,7 +592962,7 @@
           "kind": "def",
           "name": "stateTy",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.stateTy",
-          "line": 132,
+          "line": 178,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.kernelStateType"
           ]
@@ -592934,7 +592971,7 @@
           "kind": "def",
           "name": "bp",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.bp",
-          "line": 134,
+          "line": 180,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.v"
           ],
@@ -592942,9 +592979,43 @@
         },
         {
           "kind": "def",
+          "name": "statePairTy",
+          "full_name": "SeLe4n.Testing.StateHoldWitnesses.statePairTy",
+          "line": 183,
+          "called": [
+            "SeLe4n.Testing.StateHoldWitnesses.stateTy"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "stateArrayTy",
+          "full_name": "SeLe4n.Testing.StateHoldWitnesses.stateArrayTy",
+          "line": 184,
+          "called": [
+            "SeLe4n.Testing.StateHoldWitnesses.stateTy"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "typedMono",
+          "full_name": "SeLe4n.Testing.StateHoldWitnesses.typedMono",
+          "line": 189,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "boundaryFlowMono",
+          "full_name": "SeLe4n.Testing.StateHoldWitnesses.boundaryFlowMono",
+          "line": 197,
+          "called": [
+            "SeLe4n.Testing.StateHoldWitnesses.stateTy"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "borrowHolder",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.borrowHolder",
-          "line": 139,
+          "line": 212,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.bp",
             "SeLe4n.Testing.StateHoldWitnesses.v"
@@ -592954,7 +593025,7 @@
           "kind": "def",
           "name": "joinHolder",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.joinHolder",
-          "line": 147,
+          "line": 220,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.p",
             "SeLe4n.Testing.StateHoldWitnesses.pairCtor",
@@ -592965,7 +593036,7 @@
           "kind": "def",
           "name": "pairKeeper",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.pairKeeper",
-          "line": 159,
+          "line": 232,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.bp",
             "SeLe4n.Testing.StateHoldWitnesses.p",
@@ -592977,7 +593048,7 @@
           "kind": "def",
           "name": "returnedFieldKeeper",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.returnedFieldKeeper",
-          "line": 169,
+          "line": 242,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.p",
             "SeLe4n.Testing.StateHoldWitnesses.pairCtor",
@@ -592988,7 +593059,7 @@
           "kind": "def",
           "name": "consumeFirst",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.consumeFirst",
-          "line": 178,
+          "line": 251,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.p",
             "SeLe4n.Testing.StateHoldWitnesses.stateCtor",
@@ -592999,7 +593070,7 @@
           "kind": "def",
           "name": "underApplier",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.underApplier",
-          "line": 186,
+          "line": 259,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.p",
             "SeLe4n.Testing.StateHoldWitnesses.v"
@@ -593009,14 +593080,14 @@
           "kind": "def",
           "name": "underApplierMono",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.underApplierMono",
-          "line": 193,
+          "line": 266,
           "called": []
         },
         {
           "kind": "def",
           "name": "underCaller",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.underCaller",
-          "line": 207,
+          "line": 280,
           "called": [
             "SeLe4n.Testing.StateHoldWitnesses.p",
             "SeLe4n.Testing.StateHoldWitnesses.v"
@@ -593026,7 +593097,7 @@
           "kind": "def",
           "name": "declareWitnessTypes",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.declareWitnessTypes",
-          "line": 220,
+          "line": 293,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.kernelStateType",
             "SeLe4n.Testing.StateHoldWitnesses.stateTy"
@@ -593036,7 +593107,7 @@
           "kind": "def",
           "name": "run",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.run",
-          "line": 236,
+          "line": 309,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.Report",
             "SeLe4n.Testing.StateHoldAnalysis.analyseDecls"
@@ -593046,14 +593117,14 @@
           "kind": "def",
           "name": "expect",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.expect",
-          "line": 240,
+          "line": 313,
           "called": []
         },
         {
           "kind": "def",
           "name": "holdKeys",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.holdKeys",
-          "line": 243,
+          "line": 316,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.Report",
             "SeLe4n.Testing.StateHoldAnalysis.tally"
@@ -593063,14 +593134,17 @@
           "kind": "def",
           "name": "runWitnesses",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.runWitnesses",
-          "line": 247,
+          "line": 320,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.reconcile",
             "SeLe4n.Testing.StateHoldAnalysis.tally",
             "SeLe4n.Testing.StateHoldWitnesses.aliasHolder",
             "SeLe4n.Testing.StateHoldWitnesses.applier",
             "SeLe4n.Testing.StateHoldWitnesses.applierMono",
+            "SeLe4n.Testing.StateHoldWitnesses.arrayKeeper",
             "SeLe4n.Testing.StateHoldWitnesses.borrowHolder",
+            "SeLe4n.Testing.StateHoldWitnesses.boundaryFlow",
+            "SeLe4n.Testing.StateHoldWitnesses.boundaryFlowMono",
             "SeLe4n.Testing.StateHoldWitnesses.caller",
             "SeLe4n.Testing.StateHoldWitnesses.capturer",
             "SeLe4n.Testing.StateHoldWitnesses.consume",
@@ -593083,11 +593157,16 @@
             "SeLe4n.Testing.StateHoldWitnesses.holder",
             "SeLe4n.Testing.StateHoldWitnesses.identity",
             "SeLe4n.Testing.StateHoldWitnesses.joinHolder",
+            "SeLe4n.Testing.StateHoldWitnesses.joinTaker",
             "SeLe4n.Testing.StateHoldWitnesses.pairKeeper",
             "SeLe4n.Testing.StateHoldWitnesses.projector",
+            "SeLe4n.Testing.StateHoldWitnesses.retainer",
             "SeLe4n.Testing.StateHoldWitnesses.returnedFieldKeeper",
             "SeLe4n.Testing.StateHoldWitnesses.run",
+            "SeLe4n.Testing.StateHoldWitnesses.stateArrayTy",
+            "SeLe4n.Testing.StateHoldWitnesses.statePairTy",
             "SeLe4n.Testing.StateHoldWitnesses.stateTy",
+            "SeLe4n.Testing.StateHoldWitnesses.typedMono",
             "SeLe4n.Testing.StateHoldWitnesses.underApplier",
             "SeLe4n.Testing.StateHoldWitnesses.underApplierMono",
             "SeLe4n.Testing.StateHoldWitnesses.underCaller"
@@ -593097,7 +593176,7 @@
           "kind": "def",
           "name": "runTypeWitnesses",
           "full_name": "SeLe4n.Testing.StateHoldWitnesses.runTypeWitnesses",
-          "line": 313,
+          "line": 406,
           "called": [
             "SeLe4n.Testing.StateHoldAnalysis.mayHoldState",
             "SeLe4n.Testing.StateHoldAnalysis.mayHoldWith",

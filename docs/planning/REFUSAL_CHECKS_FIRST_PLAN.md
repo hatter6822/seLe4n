@@ -49,8 +49,9 @@ The counts include the functions on the reply-receive path that SX29 to SX34 tak
 SX39's pinned list (`SeLe4n/Testing/StateHoldPins.lean`, checked by `lake exe state_hold_gate` in Tier 2) is the exact remainder when this workstream opens.
 Its hold counts two shapes D51's measurement did not (WS-SX D68): a field passed
 at a destructive position while its parent stays live, and a callee's returned
-alias written while the original stays live; at `v0.37.69` the list holds 414
-state, 294 field and 1,888 alias holds. The 177 state holds the ReplyRecv routed
+alias written while the original stays live, each where the storage they share
+may contain the state; at `v0.37.69` the list holds 414
+state, 684 field and 283 alias holds. The 177 state holds the ReplyRecv routed
 arms (`replyRecvRoutedArm`, `replyRecvLongRoutedArm`) keep on the
 refusal-carrying arms they call are CK2's, with the other wrapper holds.
 

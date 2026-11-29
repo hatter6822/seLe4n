@@ -1449,9 +1449,8 @@ A different answer changes only the rows that cite it.
     committing exports: 4,398 declarations, the code that runs. A
     `@[csimp]`-replaced specification is in it exactly where compiled code
     calls it, as SX39.1 intends. The pinned baseline is what this yields:
-    2,596 holds in 1,223 (kind, caller, callee) entries (414 of the state, 294
-    of a field, 1,888 of a value sharing storage with one kept live, none
-    captured). Under D51's hold alone (the state and a field kept live across
+    1,381 holds in 587 (kind, caller, callee) entries (414 of the state, 684
+    of a field, 283 of a returned alias, none captured). Under D51's hold alone (the state and a field kept live across
     a write) the first derivation had 419 holds in 113 entries, where D51's
     measurement over its wider set counted 1,548 (1,321 on SX38's tree); that
     difference is the copies nothing calls. The rest are the shapes below
@@ -1480,15 +1479,13 @@ A different answer changes only the rows that cite it.
   - *What the hold counts.* A destructive position is a parameter that
     reaches an in-place write, through projections, join points, calls, and
     the values a call may return of its argument. Of the state (`state`):
-    the state passed there while the caller keeps it live, and (`field`) a
-    field of it kept live across the call. Of any value's own write (a
-    `reset`, a uniqueness test, an extern that may write it; a parameter
-    whose mono type cannot be written, a `Nat` or a `ThreadId`, is none):
-    a field passed there while its parent stays live (`field`, whatever the
-    field's type), and a value a callee returned as an alias of another,
-    passed there while that original stays live (`alias`). A field its
-    unique parent read out without a count-up, to be written back, is given
-    up by the parent and not counted. Each declaration's alias summary (its
+    the state passed there while the caller keeps it live. Of the state or
+    of any value's own write (a `reset`, a uniqueness test, an extern that
+    may write it; a parameter whose mono type cannot be written, a `Nat` or
+    a `ThreadId`, is none): a value passed there while another live value
+    may share storage with it that may contain the state (`field` through
+    part-of steps only, `alias` through a call, a held value or a join).
+    Each declaration's alias summary (its
     result may be a parameter or a part of it, or may hold it) is computed in
     the same fixpoint: from its body, from an extern's signature (parametric
     in its type variables: an extern cannot reach inside a value whose type
@@ -1499,22 +1496,36 @@ A different answer changes only the rows that cite it.
     or one of 34 externs whose signature does not line up with its IR
     parameters). Planted witnesses hold a returned argument, a returned
     projection, a field of a live parent, and a given-up field (no hold).
-    *Sharing over-approximated (the review round).* At each destructive
-    call every argument is classified once, under one liveness predicate (a
-    borrowed parameter is live throughout) and one may-share-storage
-    relation: down from the argument through part-of edges (a projection, a
-    constructor field, a field set), then up from each value reached, where a
-    call, a held value, a join point's parameter and its argument, and a box
-    are aliasing steps and a call edge runs both ways. A hold is the
-    argument passed while it is live (`state`, at a position of the state),
-    or while a value it may share storage with is live (`field` through
-    part-of steps only, `alias` otherwise), counted once. A value whose mono
-    type cannot be written in place (a parameter or a call's result so
-    typed, a `tagged` scalar) shares no storage. An application that builds a closure (a
-    flow-resolved `ap` supplying fewer arguments than its target takes, or a
-    worst-callee one whose mono result may be a function) takes the capture
-    rule; and the type analysis answers each question (mode, target, type)
-    once, keeping no `false` found under an enclosing type's cut. Each has a
+    *Sharing over-approximated, scoped to the state (the review rounds).*
+    At each destructive call every argument is classified once, under one
+    liveness predicate (a borrowed parameter is live throughout) and one
+    may-share-storage relation: down from the argument through part-of edges
+    (a projection, a constructor field, a field set), then up from each value
+    reached, where a call, a held value, a join point's parameter and its
+    argument, and a box are aliasing steps and a call edge runs both ways.
+    The relation is never pruned: a container whose own type cannot be
+    written keeps its edges (it may hold a value that can be), and no
+    ownership transfer is inferred from the absence of a local count-up (a
+    callee or a join point may take the reference). An application flow
+    reaches only with closures the compiled code builds is decided by flow;
+    one a closure from outside reaches (known by its type alone), or none,
+    is taken at its worst callee. Precision is the report's alone: a passed
+    value whose own mono type cannot be written in place is none, and a
+    `field` or `alias` hold is reported only where the shared storage may
+    contain the state. That storage is a part of every value on the sharing
+    path, so it may contain the state only where every one of them may
+    (`mayHoldState`, from the mono parameter and result types, parameterless
+    constructors, projections of typed parents and values built only from
+    state-free ones; a value whose type is not known counts as carrying it).
+    *Out of scope:* sharing of storage that cannot hold the state. The gate
+    exists to catch copies of the state (its tables); what a shared
+    non-state value costs when written is measured exactly by the heap gate's
+    readings on QEMU, not predicted here. An application that builds a
+    closure (a flow-resolved `ap` supplying fewer arguments than its target
+    takes, or a worst-callee one whose mono result may be a function) takes
+    the capture rule, and the type analysis answers each question (mode,
+    target, type) once, keeping no `false` found under an enclosing type's
+    cut. Each has a
     planted witness. The kernel's two `BaseIO` panics take a direct
     `Inhabited` instance (`Concurrency.instInhabitedBaseIO`, core's `ST`
     default), so core's `instMonadST` record, whose map and seq closures
@@ -2381,7 +2392,7 @@ the entry's refusal tuple (`replyRecvRefusedOnEntry?`), the routed decode
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX39.1 | **LANDED at `v0.37.69`** (`tests/StateHoldGate.lean`, `lake exe state_hold_gate`, over `SeLe4n/Testing/StateHoldAnalysis.lean`; the pin `SeLe4n/Testing/StateHoldPins.lean`, 2,596 holds in 1,223 entries; the witnesses `SeLe4n/Testing/StateHoldWitnesses.lean`). A gate over the IR call graph the committing exports reach (`fap`, `pap`: the code that runs) that finds each call passing the state at a destructive position while the caller keeps it live, each field passed at a destructive position of its own value while its parent stays live, each value a callee returned as an alias passed there while the original stays live (an alias summary per declaration, in the same fixpoint, failing closed where it cannot be decided), and each closure built over the state at a destructive position, against a pinned list of the holds WS-CK has still to remove. The list may only shrink: a hold not on it fails, and an entry with fewer holds behind it than it counts fails. Each closure application is decided by the mono argument types the compiler records, by caller-side flow, or at its worst callee where that callee could make no hold; otherwise it fails closed, as does a declaration with no mono body (D68). A `@[csimp]`-replaced specification is counted exactly where compiled code still calls it. | none | the gate in Tier 2 with its planted witnesses (a hold, a captured state, an unresolved application, one with no mono body, one its types decide, one flow resolves, a returned argument and a returned projection written while the original is live, a field of a live parent, a given-up field that is no hold, and the pin both ways), break-tested by restoring one ReplyRecv wrapper's pre-state hold |
+| SX39.1 | **LANDED at `v0.37.69`** (`tests/StateHoldGate.lean`, `lake exe state_hold_gate`, over `SeLe4n/Testing/StateHoldAnalysis.lean`; the pin `SeLe4n/Testing/StateHoldPins.lean`, 1,381 holds in 587 entries; the witnesses `SeLe4n/Testing/StateHoldWitnesses.lean`). A gate over the IR call graph the committing exports reach (`fap`, `pap`: the code that runs) that finds each call passing the state at a destructive position while the caller keeps it live, each field passed at a destructive position of its own value while its parent stays live, each value a callee returned as an alias passed there while the original stays live (an alias summary per declaration, in the same fixpoint, failing closed where it cannot be decided), and each closure built over the state at a destructive position, against a pinned list of the holds WS-CK has still to remove. The list may only shrink: a hold not on it fails, and an entry with fewer holds behind it than it counts fails. Each closure application is decided by the mono argument types the compiler records, by caller-side flow, or at its worst callee where that callee could make no hold; otherwise it fails closed, as does a declaration with no mono body (D68). A `@[csimp]`-replaced specification is counted exactly where compiled code still calls it. | none | the gate in Tier 2 with its planted witnesses (a hold, a captured state, an unresolved application, one with no mono body, one its types decide, one flow resolves, a returned argument and a returned projection written while the original is live, a field of a live parent, a given-up field that is no hold, and the pin both ways), break-tested by restoring one ReplyRecv wrapper's pre-state hold |
 
 **Acceptance:**
 - the gate runs in Tier 2 and passes on the tree, with SX29's, SX32's, SX33's and SX34's holds absent from the pinned list (**met** for the wrappers and legs those rows changed; the two routed arms keep 177 state holds of D51's class (b), on the refusal-carrying arms they call, pinned and assigned to WS-CK with the other defensive-exit and wrapper holds, D68);

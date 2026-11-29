@@ -9,11 +9,11 @@ beyond a pinned list that may only shrink.
   census's own `committingExports` as roots, and walks the IR call graph they
   reach: 4,398 declarations, the code that runs.  Over it
   (`SeLe4n/Testing/StateHoldAnalysis.lean`) it finds every call that passes
-  the state at a destructive position while the caller keeps it live, a
-  field of the state held across such a call, a field passed at a
-  destructive position of its own value while its parent stays live, a
-  value a callee returned as an alias passed there while the original stays
-  live, and every closure built over the state at a destructive position.  A
+  the state at a destructive position while the caller keeps it live, every
+  value passed at a destructive position while another live value may share
+  storage with it that may contain the state (a field of a live parent, a
+  parent of a live field, or a value a callee returned as an alias of a live
+  one), and every closure built over the state at a destructive position.  A
   `@[csimp]`-replaced specification is counted exactly where compiled code
   still calls it.
 - **The hold's two further shapes (D68).**  Each declaration's alias
@@ -22,45 +22,49 @@ beyond a pinned list that may only shrink.
   from an extern's signature (parametric in its type variables), and failing
   closed, every argument aliased, where neither decides (22 of 5,150 aliased
   positions; 5,128 decided by the bodies and 88 externs' signatures).  A
-  field read out of a unique parent without a count-up, to be written back,
-  is given up by the parent and not counted; a parameter whose mono type
-  cannot be written in place (a `Nat`) or cannot carry the state is no
-  destructive position of it.
-- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  2,596 holds in 1,223
-  (kind, caller, callee) entries: 414 of the state (109 entries), 294 of a
-  field (122), 1,888 of a value that shares storage with one kept live
-  (992), none captured: WS-CK's remainder.  A hold not pinned, or more than
-  an entry counts, fails; an entry with fewer holds behind it fails.  The
-  first derivation pinned 1,289 in 589, and under D51's hold alone 419 in
-  113; D51's 1,548 (1,321 on SX38's tree) counted own-IR copies of inlined
-  functions no compiled code calls, and the IR call graph has none (D68).
-  The routed arms' 177 state holds go to WS-CK's CK2.  The list is derived
-  in this change, and "may only shrink" binds from its merge on: the review
-  round's soundness fixes grew it (1,293 in 591 after the first four, 2,596
-  in 1,223 after the unified sharing relation), each new hold a value kept
-  live across a write that may reach its storage.
-- **Sharing over-approximated (the review round).**  Six shapes where the
-  analysis under-approximated sharing now fail closed.  The type analysis's
-  cache is keyed by the query's mode and target, and a `false` found under
-  an enclosing type's cut is not kept.  An application that builds a closure
-  (a flow-resolved `ap` supplying fewer arguments than its target takes, or
-  a worst-callee one whose mono result may be a function) takes the capture
-  rule.  The other four (a join, box or constructor-field edge not crossed; a
-  borrowed parameter not live; one site counted twice because two passes
-  read liveness differently; a field a callee returned, kept live across a
-  write of its parent, found by neither pass) had one cause, two passes each
-  with its own "live" and its own "shares storage", and are closed by
-  design: at each destructive call every argument is classified once
+  parameter whose mono type cannot be written in place (a `Nat`) or cannot
+  carry the state is no destructive position of it.
+- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  1,381 holds in 587
+  (kind, caller, callee) entries: 414 of the state (109 entries), 684 of a
+  field (347), 283 of a returned alias (131), none captured: WS-CK's
+  remainder.  A hold not pinned, or more than an entry counts, fails; an
+  entry with fewer holds behind it fails.  Under D51's hold alone the first
+  derivation pinned 419 in 113; D51's 1,548 (1,321 on SX38's tree) counted
+  own-IR copies of inlined functions no compiled code calls, and the IR call
+  graph has none (D68).  The routed arms' 177 state holds go to WS-CK's CK2.
+  The list is derived in this change, and "may only shrink" binds from its
+  merge on: the review rounds moved it (1,289 in 589 at first, 1,293 in 591,
+  2,596 in 1,223 with the unified relation, 1,381 in 587 with the relation
+  unpruned and scoped to the state), the 414 state holds unchanged since the
+  `tagged`-scalar precision.
+- **Sharing over-approximated, scoped to the state (the review rounds).**
+  Nine findings, one cause: the analysis under-approximated sharing.  The
+  type analysis's cache is keyed by the query's mode and target and keeps no
+  `false` found under an enclosing type's cut.  An application that builds a
+  closure (a flow-resolved `ap` supplying fewer arguments than its target
+  takes, or a worst-callee one whose mono result may be a function) takes the
+  capture rule.  At each destructive call every argument is classified once
   (`siteHolds`), under one liveness predicate (a borrowed parameter is live
   throughout) and one may-share-storage relation (`shareGraph`, `sharers`:
   down from the argument through part-of edges, then up from each value
-  reached, a call, held or join step an aliasing one), queried from the
-  argument towards every live variable.  A value whose mono type cannot be
-  written in place (a parameter so typed, a call's result so typed, a
-  `tagged` scalar) shares no storage.  Each finding has a planted witness
-  that fails on the analysis before its fix and passes after; the owned and
-  borrowed forms of one body give equal counts; the type analysis's run in
-  an environment without the kernel, over a stand-in state type.
+  reached; a call, held or join step is an aliasing one, a call edge runs
+  both ways).  The relation is never pruned: a container whose own type
+  cannot be written keeps its edges, and a field read out without a local
+  count-up is still shared (a callee or a join point may take it).  A
+  flow-resolved application reached by a closure from outside the compiled
+  code, or by none, is taken at its worst callee.  Precision is the
+  report's alone: a passed value whose own mono type cannot be written in
+  place meets no write, and a `field` or `alias` hold is reported only where
+  the shared storage may contain the state, the gate's subject (the copies
+  of the state's tables).  That storage is a part of every value on the
+  sharing path, so it may contain the state only where every one of them may
+  (`mayHoldState`; a value whose type is not known counts as carrying it).
+  Sharing of storage that cannot hold the state is out of the gate's scope:
+  the heap gate measures its cost exactly on QEMU.  Each finding has a
+  planted witness that fails on the analysis before its fix and passes
+  after; the owned and borrowed forms of one body give equal counts; the
+  type analysis's run in an environment without the kernel, over a
+  stand-in state type.
 - **The kernel's `BaseIO` panics (kernel code).**  `currentCoreId`'s
   out-of-range arm and `haltFailClosed` took their `Inhabited (BaseIO _)` from
   core's `instInhabitedOfMonad`, which compiled `instMonadST`'s whole record
@@ -82,10 +86,14 @@ beyond a pinned list that may only shrink.
   with its mono bodies, run through the same analysis: a hold, a captured
   state, an unresolved application, one with no mono body, one its types
   decide, one flow resolves, a returned argument and a returned projection
-  written while the original is live, a field of a live parent, a given-up
-  field that is no hold, a field a callee returned kept live across a write
-  of its parent, a pair passed owned and borrowed (equal counts), and the
-  pin's two failure directions.  The gate
+  written while the original is live, a field of a live parent, a field of
+  the state read out without a count-up and taken by a callee that counts it
+  up (a hold), the state in an array no extern writes, the state taken by a
+  join point, an outside closure in a flow-resolved declaration
+  (unresolved), a state-free field of a state-carrying parent (no hold), a
+  field a callee returned kept live across a write of its parent, a pair
+  passed owned and borrowed (equal counts), and the pin's two failure
+  directions.  The gate
   fails unless each is reported.
 - **Break tests.**  Restoring `replyRecvRendezvousR`'s pre-state report on
   refusal fails the gate (`NEW HOLD state replyRecvRendezvousR ->

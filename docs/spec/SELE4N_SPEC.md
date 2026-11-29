@@ -51,7 +51,7 @@ enforcement, and scheduling.
 |-----------|-------|
 | **Package version** | `0.37.69` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 715,310 across 721 Lean files |
+| **Production LoC** | 714,196 across 721 Lean files |
 | **Test LoC** | 92,002 across 72 Lean test suites |
 | **Proved declarations** | 27,333 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
@@ -1368,7 +1368,9 @@ internal; nothing a thread writes names one.
     shared state and copy it. Tier 2's `lake exe state_hold_gate` reads the
     compiled IR the committing exports reach and finds every such call, and
     every value passed at a destructive position of its own value while a
-    value that may share its storage stays live: a parent or a field of it,
+    value that may share its storage stays live, where that storage may
+    contain the state (the gate's subject is copies of the state; it never
+    prunes the sharing relation): a parent or a field of it,
     or a value a callee returned as an alias of it or that it was returned
     from (each declaration's alias summary computed with the destructive
     positions, failing closed where neither its body nor an extern's
