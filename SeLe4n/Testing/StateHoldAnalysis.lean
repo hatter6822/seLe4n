@@ -189,14 +189,29 @@ def monadResult (t : Lean.Expr) : Lean.Expr :=
   | _ => t
 
 /-- Peel up to `n` leading binders of `ty` with placeholders: the body and the binder types. -/
-def peelUpTo (ty : Lean.Expr) (n : Nat) : Lean.Expr × Array Lean.Expr := Id.run do
+def peelUpTo (ty : Lean.Expr) (n : Nat) (base : Nat := 0) : Lean.Expr × Array Lean.Expr := Id.run do
   let mut t := ty
   let mut bts : Array Lean.Expr := #[]
   for k in [0:n] do
     match t with
-    | .forallE _ d b _ => bts := bts.push d; t := b.instantiate1 (placeholder k)
+    | .forallE _ d b _ => bts := bts.push d; t := b.instantiate1 (placeholder (base + k))
     | _ => break
   return (t, bts)
+
+/-- Peel up to `n` leading binders of `ty` with placeholders, unfolding the head
+where it is a definition and no binder is left: an `ST`, `BaseIO`, `EIO` or
+`EStateM` action is a function of the world or state its IR declaration takes
+as a further parameter (`void` for the world token), so the action's binder
+lines up with that parameter.  The body and the binder types. -/
+partial def peelUnfolding (ty : Lean.Expr) (n : Nat) (base : Nat := 0) : CoreM (Lean.Expr × Array Lean.Expr) := do
+  let (b, bts) := peelUpTo ty n base
+  if bts.size == n then return (b, bts)
+  let b' ← unfoldHead b
+  match b' with
+  | .forallE .. =>
+    let (rb, rbts) ← peelUnfolding b' (n - bts.size) (base + bts.size)
+    return (rb, bts ++ rbts)
+  | _ => return (b, bts)
 
 /-- Peel `n` binders of `ty`, substituting `args` (`none`: a placeholder). -/
 def peel (ty : Lean.Expr) (args : Array (Option Lean.Expr)) (base : Nat := 0) : Option Lean.Expr := Id.run do
@@ -387,7 +402,7 @@ with the IR's parameters (the caller then fails closed). -/
 def externSummary (c : Name) (ps : Array IR.Param) :
     StateRefT (Std.HashMap Name Bool) CoreM (Option (Array (Bool × Bool × Bool) × Array Bool × Array Name)) := do
   let some ci := (← getEnv).find? c | return none
-  let (body, bts) := peelUpTo ci.type ps.size
+  let (body, bts) ← peelUnfolding ci.type ps.size
   if bts.size != ps.size then return none
   let r := monadResult body
   -- parametricity: through a type variable the extern cannot reach a value of a
@@ -535,7 +550,8 @@ partial def compute (f : Name) (x : Nat) (path : List Nat) : QM (Option Val) := 
           if ← ctorFieldClosureFree ci.name i p then return some {}
           let own ← match ys[i]? with
             | some (.var y) => query f y.idx p
-            | _ => pure (some {})
+            | some .erased => pure (some {})
+            | none => why s!"a field past the constructor's arguments in {f}"
           -- a cell passed to code, or named again, may have had its field
           -- stored by any store into that field the code makes
           if !info.escaping.contains x then return own
@@ -560,7 +576,8 @@ partial def compute (f : Name) (x : Nat) (path : List Nat) : QM (Option Val) := 
             let (body, bts) := peelUpTo t ys.size
             if bts.size < ys.size || body.hasLooseBVars || hasPlaceholder body then return none
             return ounion a (← liftTypes (typesAt body path) "fields of an applied closure")) a
-      | _ => pure (some {})
+      -- a scalar read, a literal, a uniqueness test: no closure
+      | .uproj .. | .sproj .. | .unbox _ | .lit _ | .isShared _ => pure (some {})
   info.sets.foldlM (fun a (z, i, y) => match path with
     | j :: p => if z == x && i == j then return ounion a (← query f y p) else return a
     | [] => return a) base
@@ -600,27 +617,28 @@ def closureCallee : Name := `«a closure»
 /-- the (callee, arg) pairs this call passes at a destructive position.  With
 `anyType`, an application its types decided takes every argument destructively:
 no flow resolved its callee, which may write any value it is handed. -/
-def destrArgs (sig : Sig) (pd : PD) (apm : APM) (fn : Name) (r : VarId) (e : IR.Expr)
+def destrArgs (pd : PD) (apm : APM) (fn : Name) (r : VarId) (e : IR.Expr)
     (anyType : Bool := false) : Array (Name × VarId) :=
+  -- a callee with no positions recorded, or a position past them, is
+  -- destructive: a failed derivation is not an empty one
+  let destr (c : Name) (j : Nat) : Bool := ((pd.get? c).bind (·[j]?)).getD true
   match e with
-  | .fap c ys | .pap c ys => match pd.get? c with
-    | some ps => (ys.zip ps).foldl (fun a (y, d) => match y with
-        | .var x => if d then a.push (c, x) else a | _ => a) #[]
-    | none => #[]
+  | .fap c ys | .pap c ys => (List.range ys.size).foldl (fun a i => match ys[i]! with
+      | .var x => if destr c i then a.push (c, x) else a
+      | .erased => a) #[]
   | .ap f ys => match apm.get? (fn, r.idx) with
     -- an unseen callee may write what the closure captured: the closure too
     | none => if anyType then ys.foldl (fun a y => match y with | .var x => a.push (closureCallee, x) | _ => a) #[(closureCallee, f)] else #[]
     | some ts => ts.foldl (fun a (c, s, k) =>
         if c == anyCallee then ys.foldl (fun a y => match y with | .var x => a.push (c, x) | _ => a) (a.push (c, f)) else
-        let ps := pd.getD c #[]
-        let n := (sig.arity c).getD 0
         -- a captured parameter the target writes: the closure that holds it
-        let a := if (List.range k).any (fun j => ps.getD j true) then a.push (c, f) else a
+        let a := if (List.range k).any (destr c) then a.push (c, f) else a
         (List.range ys.size).foldl (fun a i =>
-          if s ≤ i && i - s + k < n && ps.getD (i - s + k) false then
+          if s ≤ i && destr c (i - s + k) then
             match ys[i]! with | .var x => a.push (c, x) | _ => a
           else a) a) #[]
-  | _ => #[]
+  | .ctor .. | .reset .. | .reuse .. | .proj .. | .uproj .. | .sproj .. | .box .. | .unbox _
+  | .lit _ | .isShared _ => #[]
 
 /-- Does this application build or keep a closure rather than run its callee?
 The one answer, asked before an application's callee is decided, so the
@@ -720,6 +738,40 @@ inductive Src where
   | atom (a : Nat)
   deriving Inhabited
 
+/-! ### Partial derivations
+
+A derivation that fails or is partial is never an empty one: each site where
+one can takes the worst case (every position written, every value sharing,
+every closure capturing) or fails the gate, and records its tag.  The gate
+fails on a tag the kernel's run records that has no row, with its planted
+witness, in `StateHoldWitnesses.partialRows`. -/
+
+/-- An extern whose signature does not line up with its IR parameters: every
+object it is handed is written, and its result may share each. -/
+def partialExternUnaligned : String := "Partial.externUnaligned"
+/-- A call of a constant with no IR and no extern: an unseen callee. -/
+def partialCalleeNoIR : String := "Partial.calleeNoIR"
+/-- A call of a body with no summary: an unseen callee. -/
+def partialCalleeNoSummary : String := "Partial.calleeNoSummary"
+/-- A call whose arguments do not line up with its callee's parameters: an
+unseen callee. -/
+def partialCallArity : String := "Partial.callArity"
+/-- A callee with no destructive positions recorded: every argument written. -/
+def partialNoWriteRow : String := "Partial.noWriteRow"
+/-- An argument past its callee's recorded positions: written. -/
+def partialPastWriteRow : String := "Partial.pastWriteRow"
+/-- A flow-resolved closure target with no summary: an unseen callee. -/
+def partialApTargetNoIR : String := "Partial.apTargetNoIR"
+/-- A projection past the fields of the constructor built here: the parent's
+storage. -/
+def partialProjPastFields : String := "Partial.projPastFields"
+/-- A declaration whose mono parameters do not line up with its IR's: its
+parameters' types unknown, each may hold the state and a closure. -/
+def partialMonoParams : String := "Partial.monoParams"
+/-- A jump whose arguments do not line up with its join point's parameters:
+the gate fails. -/
+def partialJumpArity : String := "Partial.jumpArity"
+
 /-- A body's equations, read once per round. -/
 structure Eqns where
   /-- `(x, src, alias)`: `x` may reach every atom `src` reaches -/
@@ -732,11 +784,14 @@ structure Eqns where
   calls : Array (Name × Array Arg) := #[]
   /-- shapes the IR should not have (a jump to an undeclared join point): the gate fails -/
   bad : Array String := #[]
+  /-- the partial derivations taken at their worst case (`partial*`) -/
+  partials : Array String := #[]
   deriving Inhabited
 
 def Eqns.flow (q : Eqns) (x : Nat) (s : Src) (al : Bool) : Eqns := { q with flows := q.flows.push (x, s, al) }
 def Eqns.merge (q : Eqns) (a b : Src) : Eqns := { q with merges := q.merges.push (a, b) }
 def Eqns.write (q : Eqns) (x : Nat) : Eqns := { q with writes := q.writes.push x }
+def Eqns.taken (q : Eqns) (tag : String) : Eqns := { q with partials := q.partials.push tag }
 
 /-- The argument variables, in order (an erased argument is no value). -/
 def argSrcs (ys : Array Arg) : Array Src :=
@@ -768,10 +823,15 @@ structure BodyCtx where
 its parameter `k`, for the arguments from `s`; a callee with no positions
 recorded writes every argument (failing closed). -/
 def writesAt (c : BodyCtx) (f : Name) (ys : Array Arg) (s k : Nat) (q : Eqns) : Eqns :=
-  (List.range ys.size).foldl (fun q i =>
+  match c.d.get? f with
+  | none => (argSrcs ys).foldl (fun q a => match a with | .var y => q.write y | .atom _ => q) (q.taken partialNoWriteRow)
+  | some row => (List.range ys.size).foldl (fun q i =>
     if s ≤ i then
       match ys[i]! with
-      | .var y => if ((c.d.get? f).map (·.getD (i - s + k) false)).getD true then q.write y.idx else q
+      | .var y => match row[i - s + k]? with
+        | some true => q.write y.idx
+        | some false => q
+        | none => (q.taken partialPastWriteRow).write y.idx
       | .erased => q
     else q) q
 
@@ -793,6 +853,7 @@ def callEqns (c : BodyCtx) (x : Nat) (obj : Bool) (f : Name) (ys : Array Arg) (q
   | some (ps, true) =>
     -- a constant: its value is the global one its initializer stored
     if ps.isEmpty then fl (fl q (.atom x) false) (.atom atomGlobal) true
+    else if ys.size != ps.size then unseenEqns x obj ys #[] (q.taken partialCallArity)
     else match c.sums.get? f with
       | some s =>
         let q := fl q (.atom x) false
@@ -808,12 +869,13 @@ def callEqns (c : BodyCtx) (x : Nat) (obj : Bool) (f : Name) (ys : Array Arg) (q
           | some a, some b => q.merge a b
           | _, _ => q) q
         writesAt c f ys 0 0 { q with calls := q.calls.push (f, ys) }
-      | none => unseenEqns x obj ys #[] q
-  | _ =>
+      | none => unseenEqns x obj ys #[] (q.taken partialCalleeNoSummary)
+  | sg =>
     -- an extern (or a constant with no IR): its result by its signature, also
     -- the global atom; it may store any argument into any other, or into
     -- storage outside the code (a static the extern keeps)
     let q := fl (fl q (.atom x) false) (.atom atomGlobal) true
+    let q := if sg.isNone then q.taken partialCalleeNoIR else q
     let q := match c.externRA.get? f with
       | some ra => (List.range ys.size).foldl (fun q i => match ys[i]! with
           | .var y =>
@@ -854,7 +916,7 @@ def apEqns (c : BodyCtx) (x : Nat) (obj : Bool) (y : Nat) (ys : Array Arg) (q : 
         -- which holds it
         let q := if (List.range k).any (fun j => ((c.d.get? f).map (·.getD j true)).getD true) then q.write y else q
         writesAt c f ys s k q
-      | _, _ => unseenEqns x obj ys #[.var y] q) q
+      | _, _ => unseenEqns x obj ys #[.var y] (q.taken partialApTargetNoIR)) q
   -- decided by its argument types (none may hold the state): its callee is unseen
   | none => unseenEqns x obj ys #[.var y] q
 
@@ -874,7 +936,7 @@ def exprEqns (c : BodyCtx) (x : Nat) (e : IR.Expr) (q : Eqns) : Eqns :=
     | some ys => match ys[i]? with
       | some (.var z) => fl q (.var z.idx) false
       | some .erased => q
-      | none => fl q (.var y.idx) false
+      | none => fl (q.taken partialProjPastFields) (.var y.idx) false
     | none => fl q (.var y.idx) false
   | .uproj _ y => fl q (.var y.idx) false
   | .sproj _ _ y => fl q (.var y.idx) false
@@ -910,7 +972,9 @@ partial def bodyEqns (c : BodyCtx) (joins : Std.HashMap Nat (Array Param)) (b : 
       | .default b => bodyEqns c joins b q) q
   | .ret _ => q
   | .jmp j ys => match joins.get? j.idx with
-    | some xs => (xs.zip ys).foldl (fun q (p, y) => match y with
+    | some xs =>
+      let q := if xs.size != ys.size then { q with bad := q.bad.push s!"{partialJumpArity}: a jump whose arguments do not line up with its join point's parameters" } else q
+      (xs.zip ys).foldl (fun q (p, y) => match y with
         | .var y => if c.scalars.contains p.x.idx then q else q.flow p.x.idx (.var y.idx) true
         | .erased => q) q
     | none => { q with bad := q.bad.push "a jump to an undeclared join point" }
@@ -1022,7 +1086,7 @@ partial def siteHolds (c : BodyCtx) (r : Std.HashMap Nat Atoms) (u full : UF)
     (free borrowed bound : Std.HashSet Nat) (jb : Std.HashMap Nat FnBody) (b : FnBody) (acc : Array Hit) : Array Hit :=
   match b with
   | .vdecl x _ e k =>
-    let ds := destrArgs c.sig c.d c.apm c.fn x e true
+    let ds := destrArgs c.d c.apm c.fn x e true
     let acc := if ds.isEmpty then acc else Id.run do
       let ls := liveSet jb k
       -- a value live after the call exists at it: bound before it (a later
@@ -1105,8 +1169,10 @@ partial def monoClosureArgs (arity : Name → Option Nat) (c : LCNF.Code)
       | .fvar _ args => acc.push (argTys tys args)
       | .const n _ args => match arity n with
         | some p => if args.size > p then acc.push (argTys tys (args.extract p args.size)) else acc
-        | none => acc
-      | _ => acc
+        -- a callee the IR read does not have: any of its arguments may be an
+        -- over-application's, so each counts
+        | none => acc.push (argTys tys args)
+      | .lit _ | .erased | .proj .. => acc
     monoClosureArgs arity k (tys.insert d.fvarId d.type) acc
   | .fun d k | .jp d k =>
     let acc := monoClosureArgs arity d.value (addPs tys d.params) acc
@@ -1114,7 +1180,7 @@ partial def monoClosureArgs (arity : Name → Option Nat) (c : LCNF.Code)
   | .cases cs => cs.alts.foldl (fun acc alt => match alt with
       | .alt _ ps k => monoClosureArgs arity k (addPs tys ps) acc
       | .default k => monoClosureArgs arity k tys acc) acc
-  | _ => acc
+  | .jmp .. | .return _ | .unreach _ => acc
 
 /-- The result types of each closure application in a mono-phase body (the same
 applications `monoClosureArgs` reads). -/
@@ -1126,13 +1192,13 @@ partial def monoClosureResults (arity : Name → Option Nat) (c : LCNF.Code) (ac
       | .fvar .. => acc.push d.type
       | .const n _ args => match arity n with
         | some p => if args.size > p then acc.push d.type else acc
-        | none => acc
-      | _ => acc
+        | none => acc.push d.type
+      | .lit _ | .erased | .proj .. => acc
     monoClosureResults arity k acc
   | .fun d k | .jp d k => monoClosureResults arity k (monoClosureResults arity d.value acc)
   | .cases cs => cs.alts.foldl (fun acc alt => match alt with
       | .alt _ _ k | .default k => monoClosureResults arity k acc) acc
-  | _ => acc
+  | .jmp .. | .return _ | .unreach _ => acc
 
 /-- May some closure application of this mono body return a function (and so,
 under-applied, build a closure)?  `true` unless every result's type is headed by
@@ -1226,6 +1292,8 @@ structure Report where
   call's result may share every argument's storage -/
   externsUndecided : Nat := 0
   externsDecided : Nat := 0
+  /-- each partial derivation taken at its worst case: `tag\tdeclaration` -/
+  partials : Array String := #[]
   /-- each declaration's destructive positions and summary (for `--explain`) -/
   d : PD := {}
   sums : Sums := {}
@@ -1243,6 +1311,14 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
     | .fdecl n ps _ _ _ => sig := sig.insert n (ps, true)
     | .extern n ps _ _ => sig := sig.insert n (ps, false)
   let arity : Name → Option Nat := sig.arity
+  -- a mono body's callee's arity: the IR's, or a constructor's (never
+  -- over-applied, and absent from the IR); `none` for any other, whose
+  -- arguments then each count as a closure application's
+  let env0 ← getEnv
+  let monoArity : Name → Option Nat := fun n => (sig.arity n).orElse fun _ =>
+    match env0.find? n with
+    | some (.ctorInfo ci) => some (ci.numParams + ci.numFields)
+    | _ => none
   let mut infos : Std.HashMap Name DeclInfo := {}
   let mut calls : Calls := {}
   let mut minCap : Std.HashMap Name Nat := {}
@@ -1302,7 +1378,7 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   for (f, info) in infos.toList do
     if info.aps.isEmpty then continue
     apSites := apSites + info.aps.size
-    let (cls, m) ← (classifyAps arity (← mono (monoNameOf f))).run memo
+    let (cls, m) ← (classifyAps monoArity (← mono (monoNameOf f))).run memo
     memo := m
     apClass := apClass.insert f cls
     match cls with
@@ -1362,13 +1438,14 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   let mut fnResults : Std.HashSet Name := {}
   for (f, info) in infos.toList do
     if !info.aps.isEmpty then
-      if ← monoClosureMayReturnFn arity (← mono (monoNameOf f)) then
+      if ← monoClosureMayReturnFn monoArity (← mono (monoNameOf f)) then
         fnResults := fnResults.insert f
   let fdecls := decls.filter fun | .fdecl .. => true | _ => false
   -- the externs' summaries and the positions they may write, from their
   -- signatures; where a signature does not line up, every owned object
   let mut externRA : RA := {}
   let mut externsUndecided := 0
+  let mut partials : Array String := #[]
   let mut d : PD := {}
   for dcl in decls do
     if let .extern n ps _ _ := dcl then
@@ -1377,8 +1454,12 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
       match r with
       | some (a, w, _) => externRA := externRA.insert n a; d := d.insert n w
       | none =>
+        -- a failed derivation is not an empty one: every object it is handed,
+        -- borrowed or not, may be written (a borrowed closure may run), and
+        -- (no `externRA` entry) its result may share every argument
         externsUndecided := externsUndecided + 1
-        d := d.insert n (ps.map fun p => !p.borrow && !p.ty.isScalar)
+        partials := partials.push s!"{partialExternUnaligned}\t{n}"
+        d := d.insert n (ps.map fun p => p.ty.isPossibleRef)
   -- the variables whose type cannot hold the state (`stateFree`), each by a
   -- rule that proves it; every other variable may hold it.  No rule makes a
   -- value built by `SystemState.mk` (a constructor, a reuse) state-free.
@@ -1399,6 +1480,7 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
       -- the Lean types a variable may have, where its definition shows them
       let mut tys : Std.HashMap Nat (Array Lean.Expr) := {}
       let pts? ← monoParamTypes n
+      if pts?.isNone then partials := partials.push s!"{partialMonoParams}\t{n}"
       for (x, df) in info.defs.toList do
         match df with
         | .param i =>
@@ -1547,6 +1629,7 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
       let c := ctxOf sums d n info
       let q := bodyEqns c {} b {}
       for w in q.bad do unresolved := unresolved.push ⟨n, 0, w⟩
+      for t in q.partials do partials := partials.push s!"{t}\t{n}"
       let r := solveReach ps (stateFree.getD n {}) q
       let free := stateFree.getD n {}
       let u1 := ctxClasses pctx n ps (storeClasses r free q {})
@@ -1565,7 +1648,7 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
            shareRounds,
            aliasPositions := sums.fold (fun a _ s => a + (s.result.pop.filter id).size) 0,
            aliasOf := sums.fold (fun a _ s => a + s.result.size - 1) 0, d, sums,
-           externsUndecided, externsDecided := externRA.size }
+           externsUndecided, externsDecided := externRA.size, partials }
 
 /-- The IR declarations the committing exports reach through the compiled code's
 own calls (`fap`, `pap`): the code that runs.  A `@[csimp]`-replaced

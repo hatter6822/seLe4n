@@ -69,6 +69,17 @@ unsafe def main (args : List String) : IO UInt32 := do
   let act : CoreM Report :=
     analyseDecls decls (roots.foldl (·.insert ·) {}) (fun n => Lean.Compiler.LCNF.getMonoDecl? n)
   let (r, _) ← act.toIO coreCtx { env }
+  -- every partial derivation the kernel's run took has a row, and every row's witness ran
+  let partialTags := r.partials.foldl (fun (m : Std.HashMap String Nat) e =>
+    let t := (e.splitOn "\t").headD e
+    m.insert t (m.getD t 0 + 1)) {}
+  for (t, n) in partialTags.toArray.qsort (·.1 < ·.1) do
+    IO.println s!"partial derivation {t}: {n} taken at its worst case"
+    unless SeLe4n.Testing.StateHoldWitnesses.partialRows.any (·.tag == t) do
+      failures := failures.push s!"partial derivation with no row: {t}"
+  for row in SeLe4n.Testing.StateHoldWitnesses.partialRows do
+    unless ran.contains row.witness do
+      failures := failures.push s!"partial derivation {row.tag}: its witness did not run: {row.witness}"
   IO.println s!"closure: {r.decls} IR bodies; {r.apSites} closure applications: {r.byType} decided by type, {r.byFlow} by flow, {r.byLiveness} by liveness, {r.unresolved.size} unresolved"
   for u in r.unresolved do
     failures := failures.push s!"unresolved closure application in {u.decl} (x_{u.var}): {u.reason}"

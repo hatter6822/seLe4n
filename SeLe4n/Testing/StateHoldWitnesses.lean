@@ -549,6 +549,45 @@ def partialBuilderMono (n : Name) : LCNF.Decl :=
       (.return r)),
     inlineAttr? := none }
 
+/-! ### One witness per partial derivation (`partialRows`) -/
+
+/-- An extern with no Lean constant behind it (its signature cannot be read),
+taking one object borrowed. -/
+def ghostExtern : Decl := .extern (W ++ `ghostExtern) #[bp 1] .object { entries := [] }
+/-- Keeps the state live while handing it, borrowed, to `ghostExtern`: the
+unaligned extern writes every object it is handed, so one hold. -/
+def ghostExternCaller : Decl := fd `ghostExternCaller #[p 1]
+  (.inc (v 1) 1 true false <| .vdecl (v 2) .object (fap `ghostExtern #[1]) (keep 1 2))
+/-- Keeps the state live while calling a constant with no IR and no extern. -/
+def ghostCaller : Decl := fd `ghostCaller #[p 1]
+  (.inc (v 1) 1 true false <| .vdecl (v 2) .object (fap `ghostCallee #[1]) (keep 1 2))
+/-- Calls `consume` with two arguments, keeping the state live. -/
+def arityCaller : Decl := fd `arityCaller #[p 1]
+  (.inc (v 1) 2 true false <| .vdecl (v 2) .object (fap `consume #[1, 1]) (keep 1 2))
+/-- A closure of `consume` over two arguments, past its one parameter. -/
+def papOver : Decl := fd `papOver #[p 1]
+  (.inc (v 1) 1 true false <| .vdecl (v 2) .object (.pap (W ++ `consume) #[.var (v 1), .var (v 1)]) (.ret (.var (v 2))))
+/-- Applies a closure of `ghostExtern` to the state it keeps live: flow
+resolves the target, which has no summary, so it is taken as unseen. -/
+def papApplier : Decl := fd `papApplier #[p 1]
+  (.vdecl (v 2) .object (.pap (W ++ `ghostExtern) #[]) <|
+   .inc (v 1) 1 true false <|
+   .vdecl (v 3) .object (.ap (v 2) #[.var (v 1)]) (keep 1 3))
+/-- Reads field 1 of a cell built here with one argument, the state, and
+writes it while the state stays live: the field is the parent's storage. -/
+def projPast : Decl := fd `projPast #[p 1]
+  (.inc (v 1) 1 true false <|
+   .vdecl (v 2) .object (.ctor pairCtor #[.var (v 1)]) <|
+   .vdecl (v 3) .object (.proj 1 (v 2)) <|
+   .vdecl (v 4) .object (fap `consume #[3]) (keep 1 4))
+/-- A root writing its first parameter while its second stays live, with a
+mono body that does not line up with its parameters. -/
+def monoMisaligned : Decl := fd `monoMisaligned #[p 1, p 2]
+  (.vdecl (v 3) .object (fap `consume #[1]) (keep 2 3))
+/-- A jump passing two arguments to a join point of one parameter. -/
+def jumpBad : Decl := fd `jumpBad #[p 1]
+  (.jdecl ⟨9⟩ #[p 3] (.ret (.var (v 3))) (.jmp ⟨9⟩ #[.var (v 1), .var (v 1)]))
+
 /-- The types the type-analysis witnesses ask about, declared into an
 environment without the kernel (`runTypeWitnesses`): a stand-in state type
 holding only a `Nat` (no closure, so the two query modes disagree on what holds
@@ -795,6 +834,38 @@ def runWitnesses : CoreM (Array String × Array String) := do
   let r ← run #[partialBuilder] [pb] [(pb, partialBuilderMono pb)]
   out := expect out "an application its types decide that builds a closure keeps what the closure captured"
     (r.byType == 1 && holdKeys r == [("capture", k `partialBuilder, toString closureCallee, 1)])
+  -- one witness per partial derivation: each takes its worst case and records it
+  let taken (r : Report) (tag : String) : Bool := r.partials.any (·.startsWith (tag ++ "\t"))
+  let lp : Decl := .extern ``IO.lazyPure #[{ x := v 1, borrow := false, ty := .erased }, bp 2,
+    { x := v 3, borrow := false, ty := .void }] .object { entries := [] }
+  let r ← run #[lp] []
+  out := expect out "a world-taking extern's signature lines up past its action's binder"
+    ((r.d.get? ``IO.lazyPure) == some #[false, true, false] && !taken r partialExternUnaligned)
+  let r ← run #[ghostExtern, ghostExternCaller] [W ++ `ghostExternCaller]
+  out := expect out "an unaligned extern writes every object it is handed, borrowed or not"
+    (taken r partialExternUnaligned && holdKeys r == one "state" `ghostExternCaller `ghostExtern)
+  let r ← run #[ghostCaller] [W ++ `ghostCaller]
+  out := expect out "a callee with no IR is unseen and writes every argument"
+    (taken r partialCalleeNoIR && taken r partialNoWriteRow && holdKeys r == one "state" `ghostCaller `ghostCallee)
+  let r ← run #[consume, arityCaller] [W ++ `arityCaller]
+  out := expect out "a call whose arguments do not line up is an unseen callee"
+    (taken r partialCallArity && !r.holds.isEmpty)
+  let r ← run #[consume, papOver] [W ++ `papOver]
+  out := expect out "an argument past a callee's positions is written" (taken r partialPastWriteRow)
+  let pa := W ++ `papApplier
+  let r ← run #[ghostExtern, papApplier] [pa] [(pa, applierMono pa stateTy)]
+  out := expect out "a flow-resolved target with no summary is unseen"
+    (taken r partialApTargetNoIR && (holdKeys r).any fun (kd, f, _, _) => kd == "state" && f == k `papApplier)
+  let r ← run #[consume, projPast] [W ++ `projPast]
+  out := expect out "a field past a built cell's arguments is the parent's storage"
+    (taken r partialProjPastFields && (holdKeys r).any fun (_, f, g, _) => f == k `projPast && g == k `consume)
+  let mm := W ++ `monoMisaligned
+  let r ← run #[consume, monoMisaligned] [mm] [(mm, typedMono mm #[stateTy])]
+  out := expect out "a mono body that does not line up leaves every parameter's type unknown"
+    (taken r partialMonoParams && holdKeys r == one "alias" `monoMisaligned `consume)
+  let r ← run #[jumpBad] [W ++ `jumpBad]
+  out := expect out "a jump that does not line up with its join point fails the gate"
+    (r.unresolved.any fun u => u.reason.startsWith partialJumpArity)
   let sp := Name.mkStr (W ++ `holder ++ `_at_ ++ W ++ `caller) "spec_0"
   let r ← run #[consume, .fdecl sp #[p 1] .object (.vdecl (v 2) .object (fap `consume #[1]) (keep 1 2)) {}] [sp]
   out := expect out "a specialisation is read like any declaration" (holdKeys r == [("state", toString sp, k `consume, 1)])
@@ -894,6 +965,24 @@ def constructRows : Array ConstructRow := #[
   ⟨"Rule.sharedParamWrite", "a write through a parameter writes each parameter its callers, seen or not, may pass sharing it: each is a destructive position", "a write through a parameter writes every parameter it may share"⟩,
   ⟨"Rule.closureBuilt", "an application builds or keeps a closure by its targets' arity, or, its target unknown, by its declaration's mono closure results being functions, asked before its callee is decided: the capture rule runs on every path", "an application its types decide that builds a closure keeps what the closure captured"⟩,
   ⟨"Rule.typeScope", "a value whose type cannot hold the state has no atoms (the scope: storage that may contain the state)", "a field that cannot hold the state, written while its state-carrying parent is live, is no hold"⟩,
+  ⟨"Rule.externWorld", "an extern's signature is read past its action's binder (`ST`, `BaseIO`, `EIO` unfold to a function of the world token its IR takes last)", "a world-taking extern's signature lines up past its action's binder"⟩,
   ⟨"Rule.pin", "the holds found against the pinned list, both ways", "an unpinned hold fails"⟩]
+
+/-- Every partial derivation the analysis records, with its worst case and its
+witness: the gate fails on a recorded tag with no row and on a row whose
+witness did not run.  `Partial.calleeNoSummary` is recorded by construction
+never (every body has a summary from the fixpoint's start); its row states its
+worst case, and its witness is the unseen callee's. -/
+def partialRows : Array ConstructRow := #[
+  ⟨partialExternUnaligned, "worst: every object the extern is handed, borrowed or not, is written, and its result may share each", "an unaligned extern writes every object it is handed, borrowed or not"⟩,
+  ⟨partialCalleeNoIR, "worst: an unseen callee (its result any argument's or global storage, every argument written and stored into every other)", "a callee with no IR is unseen and writes every argument"⟩,
+  ⟨partialCalleeNoSummary, "worst: an unseen callee", "a callee with no IR is unseen and writes every argument"⟩,
+  ⟨partialCallArity, "worst: an unseen callee", "a call whose arguments do not line up is an unseen callee"⟩,
+  ⟨partialNoWriteRow, "worst: every argument written", "a callee with no IR is unseen and writes every argument"⟩,
+  ⟨partialPastWriteRow, "worst: the argument written", "an argument past a callee's positions is written"⟩,
+  ⟨partialApTargetNoIR, "worst: an unseen callee, the closure included", "a flow-resolved target with no summary is unseen"⟩,
+  ⟨partialProjPastFields, "worst: the parent's storage", "a field past a built cell's arguments is the parent's storage"⟩,
+  ⟨partialMonoParams, "worst: each parameter's type unknown (it may hold the state and a closure, and an unseen caller's parameter is resolved by no known caller)", "a mono body that does not line up leaves every parameter's type unknown"⟩,
+  ⟨partialJumpArity, "the gate fails, naming the declaration", "a jump that does not line up with its join point fails the gate"⟩]
 
 end SeLe4n.Testing.StateHoldWitnesses
