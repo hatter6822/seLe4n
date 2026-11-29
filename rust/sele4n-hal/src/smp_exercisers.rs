@@ -24805,6 +24805,98 @@ fn fault_entries() -> Option<bool> {
     // (`performReplyRecvArmFaultTakeDelivered`,
     // `performReplyRecvArmCallFaultTakeDelivered` and their long forms); the
     // third thread queues a send, or a Call lending a carved context.
+    // The donated arm answering a fault: the held fault's set-up with no
+    // context carved for the partner, so the root task's reply-receive hands
+    // the context the fault lent back to the partner it restarts and takes
+    // the queued send, which leaves the root task off its core (the partner,
+    // or the third thread, suspends the third thread, and the partner
+    // restarts the root task and suspends itself), or the queued Call, which
+    // lends it the caller's carved context.
+    let donated_fault_takes = [
+        (
+            fault_take_reply_recv("donated-fault-take-root-reply-recv", 1, REPLY_CAP),
+            false,
+        ),
+        (
+            fault_take_reply_recv(
+                "donated-fault-take-root-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                REPLY_CAP,
+            ),
+            false,
+        ),
+        (
+            fault_take_reply_recv("donated-fault-call-take-reply-recv", 1, REPLY_CAP),
+            true,
+        ),
+        (
+            fault_take_reply_recv(
+                "donated-fault-call-take-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                REPLY_CAP,
+            ),
+            true,
+        ),
+    ];
+    // A server holding its own context answering a fault on the unheld and
+    // unlinked arms: each fault's set-up and unlink, then the root task bound
+    // to a carved context of its own in the deleted server's slot, so the
+    // Call it takes lends nothing; the partner, answered, lets the context go
+    // while the root task waits.
+    let own_context_arm_fault_takes = [
+        (
+            fault_take_reply_recv(
+                "own-context-unheld-fault-call-take-reply-recv",
+                1,
+                CHAIN_REPLY_CAP,
+            ),
+            true,
+        ),
+        (
+            fault_take_reply_recv(
+                "own-context-unheld-fault-call-take-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                CHAIN_REPLY_CAP,
+            ),
+            true,
+        ),
+        (
+            fault_take_reply_recv(
+                "own-context-unlinked-fault-call-take-reply-recv",
+                1,
+                CHAIN_REPLY_CAP,
+            ),
+            false,
+        ),
+        (
+            fault_take_reply_recv(
+                "own-context-unlinked-fault-call-take-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                CHAIN_REPLY_CAP,
+            ),
+            false,
+        ),
+    ];
+    let donated_partner_restarts_root = [
+        invocation(
+            "donated-fault-suspend-root",
+            TCB_SUSPEND,
+            ROOT_TCB_CAP,
+            [0; 4],
+        ),
+        invocation(
+            "donated-fault-resume-root",
+            TCB_RESUME,
+            ROOT_TCB_CAP,
+            [0; 4],
+        ),
+        self_suspend(invocation(
+            "donated-fault-partner-suspends",
+            TCB_SUSPEND,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        )),
+    ];
     let unheld_fault_unlink = {
         let [wakes, waits, _unbind, delete] = unlinked_fault_unlink_of(STACK_TOP_TCB_SLOT);
         [wakes, waits, delete]
@@ -24975,6 +25067,85 @@ fn fault_entries() -> Option<bool> {
                     &unlinked_fault_teardown[1..],
                     "the unheld fault's teardown failed",
                 )
+            {
+                return Some(false);
+            }
+        }
+        for (reply_recv, call) in donated_fault_takes.iter() {
+            if !unmeasured_all(&held_fault_setup, "the donated fault's setup failed")
+                || !unmeasured(&handler_waits, "the handler did not wait on the endpoint")
+            {
+                return Some(false);
+            }
+            unmeasured_trap(&fault_trip(2, "donated-cap-fault-delivered-to-take"));
+            let queued = if *call {
+                unmeasured_all(
+                    &call_take_lends_carved,
+                    "the caller's context was not carved",
+                ) && queue_take_caller()
+            } else {
+                queue_take_sender()
+            };
+            if !queued
+                || heap_allocations_round_trip(reply_recv, which) != Some(true)
+                || !(if *call {
+                    suspend_partner()
+                        && unmeasured_all(
+                            &lent_call_returned(REPLY_CAP),
+                            "the lent context did not return",
+                        )
+                        && unmeasured(
+                            &carved_context_delete,
+                            "the caller's context was not deleted",
+                        )
+                } else {
+                    unmeasured_by_either(
+                        &take_suspend_restorer,
+                        "the third thread was not suspended",
+                    ) && unmeasured_all(
+                        &donated_partner_restarts_root,
+                        "the partner did not restart the root task",
+                    )
+                })
+                || !unmeasured(
+                    &unlinked_fault_unbind_partner,
+                    "the context was not unbound",
+                )
+            {
+                return Some(false);
+            }
+        }
+        for (reply_recv, unheld) in own_context_arm_fault_takes.iter() {
+            if !unmeasured_all(&unlinked_long_setup, "the fault's setup failed") {
+                return Some(false);
+            }
+            unmeasured_trap(&fault_trip(
+                2,
+                "own-context-cap-fault-delivered-to-arm-call-take",
+            ));
+            let unlinked = || {
+                unmeasured_all(&unlinked_long_unlink, "the unlinked fault's unlink failed")
+                    && unmeasured(&unlinked_fault_rebind, "the context was not bound again")
+            };
+            if !(if *unheld {
+                unmeasured_all(&unheld_fault_unlink, "the unheld fault's unlink failed")
+            } else {
+                unlinked()
+            }) || !unmeasured_all(
+                &call_take_root_owns,
+                "the root task's context was not bound",
+            ) || !queue_take_caller()
+                || heap_allocations_round_trip(reply_recv, which) != Some(true)
+                || !unmeasured(&take_suspend_restorer, "the third thread was not suspended")
+                || !unmeasured_all(
+                    &own_context_released,
+                    "the root task's context was not released",
+                )
+                || !unmeasured(
+                    &unlinked_fault_unbind_partner,
+                    "the context was not unbound",
+                )
+                || !unmeasured_all(&unlinked_fault_teardown[1..], "the fault's teardown failed")
             {
                 return Some(false);
             }
