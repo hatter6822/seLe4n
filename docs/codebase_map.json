@@ -4,10 +4,10 @@
     "name": "hatter6822/seLe4n",
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
-      "branch": "specs-never-compile",
-      "commit_sha": "40f92c5d682e16f7f47652e1b8b4a6171f1db8b3",
-      "tree_sha": "a31df1923e035eaf3becd30a9f2146c054c2bb7f",
-      "committed_at_utc": "2026-11-29T21:18:38+00:00"
+      "branch": "composed-path-qemu-scenarios",
+      "commit_sha": "0ddf509113df67350ca203389be7892ff9a4c481",
+      "tree_sha": "ae08673f3128bc16e37273ff972b7da832de6fbd",
+      "committed_at_utc": "2026-11-29T23:20:49+00:00"
     }
   },
   "source_sync": {
@@ -24,7 +24,7 @@
     "declaration_count": 40885
   },
   "readme_sync": {
-    "version": "0.37.70",
+    "version": "0.37.71",
     "lean_toolchain": "v4.28.0",
     "production_files": 723,
     "production_loc": 716385,

@@ -1,3 +1,40 @@
+## v0.37.71 — Every take shape of the composed path measured on QEMU (WS-SX SX41)
+
+SX41 gives the composed ReplyRecv path's remaining take shapes a QEMU
+heap-gate step each.  The shapes were derived from the code: five reply
+arms, the Send take and the Call take (the held arm's lends nothing), three
+answers (inert, granting a capability, answering a fault) and two lengths
+(one word and 120 words), plus the Call take of a server bound to its own
+context on the rendezvous, unheld and unlinked arms (the donated arm never
+meets one, D50).  Of those 78 shapes, 31 had a step and 47 had none; each of
+the 47 now reads 0 heap allocations on the rpi5 and virt lanes, at the first
+call and at steady state, so the row found no kernel allocation to fix.
+
+- **The Call-take families (`CALL_TAKE_FAMILIES`,
+  `reply_recv_call_takes`).** A marker step in an invocation scenario
+  (`TAKE_SHAPES_STEP`) re-runs that scenario's set-up and teardown, found by
+  step name, around a third thread's capability-free `Call` and one
+  measured reply-receive per shape: the held and unheld arms, inert and
+  granting at one and 120 words (eight shapes), and a server holding its own
+  context on the rendezvous arm (the three shapes beside its existing step)
+  and on the unheld and unlinked arms (eight), 19 shapes.  A lent context
+  comes back by the root task's reply, and a context the root task owns is
+  released by the answered partner while the root task waits.
+- **The donated arm's takes (`reply_recv_donated_takes`).** The partner
+  calls the waiting root task and lends it the image's context, a third
+  thread queues a send or a `Call`, and the reply-receive hands the context
+  back down the stack and takes the message in place: inert and granting,
+  one and 120 words, eight shapes.  A taken send leaves the root task off
+  its core, so the partner restarts it.
+- **The fault lane (`fault_entries`).** The Call takes answering a fault on
+  the rendezvous, unlinked, held and donated arms and on a server holding
+  its own context on the rendezvous, unheld and unlinked arms; the unheld
+  arm's fault answer (the context left lent to the deleted server, so the
+  reply object heads a context no thread holds) taking a send and a Call;
+  and the donated arm's fault answer taking a send.  Twenty shapes.
+- **The expected set.** The 47 step names join
+  `scripts/qemu_exerciser_lib.sh`'s heap-gate set; no pin grew.
+
 ## v0.37.70 — Specifications never compile, gated; the image's other code planned (WS-SX SX40, WS-KI)
 
 SX40 lands D69's gate and wraps under D32 (D70): the kernel image's compiled
