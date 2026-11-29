@@ -9,62 +9,57 @@ beyond a pinned list that may only shrink.
   census's own `committingExports` as roots, and walks the IR call graph they
   reach: 4,398 declarations, the code that runs.  Over it
   (`SeLe4n/Testing/StateHoldAnalysis.lean`) it finds every call that passes
-  the state at a destructive position while the caller keeps it live, every
-  value passed at a destructive position while another live value may share
-  storage with it that may contain the state (a field of a live parent, a
-  parent of a live field, or a value a callee returned as an alias of a live
-  one), and every closure built over the state at a destructive position.  A
-  `@[csimp]`-replaced specification is counted exactly where compiled code
-  still calls it.
-- **The hold's two further shapes (D68).**  Each declaration's alias
-  summary (its result may be a parameter or a part of it, or may hold it) is
-  computed in the same fixpoint as the destructive positions: from its body,
-  from an extern's signature (parametric in its type variables), and failing
-  closed, every argument aliased, where neither decides (22 of 5,150 aliased
-  positions; 5,128 decided by the bodies and 88 externs' signatures).  A
-  parameter whose mono type cannot be written in place (a `Nat`) or cannot
-  carry the state is no destructive position of it.
-- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  1,381 holds in 587
-  (kind, caller, callee) entries: 414 of the state (109 entries), 684 of a
-  field (347), 283 of a returned alias (131), none captured: WS-CK's
-  remainder.  A hold not pinned, or more than an entry counts, fails; an
-  entry with fewer holds behind it fails.  Under D51's hold alone the first
-  derivation pinned 419 in 113; D51's 1,548 (1,321 on SX38's tree) counted
-  own-IR copies of inlined functions no compiled code calls, and the IR call
-  graph has none (D68).  The routed arms' 177 state holds go to WS-CK's CK2.
-  The list is derived in this change, and "may only shrink" binds from its
-  merge on: the review rounds moved it (1,289 in 589 at first, 1,293 in 591,
-  2,596 in 1,223 with the unified relation, 1,381 in 587 with the relation
-  unpruned and scoped to the state), the 414 state holds unchanged since the
-  `tagged`-scalar precision.
-- **Sharing over-approximated, scoped to the state (the review rounds).**
-  Nine findings, one cause: the analysis under-approximated sharing.  The
-  type analysis's cache is keyed by the query's mode and target and keeps no
-  `false` found under an enclosing type's cut.  An application that builds a
-  closure (a flow-resolved `ap` supplying fewer arguments than its target
-  takes, or a worst-callee one whose mono result may be a function) takes the
-  capture rule.  At each destructive call every argument is classified once
-  (`siteHolds`), under one liveness predicate (a borrowed parameter is live
-  throughout) and one may-share-storage relation (`shareGraph`, `sharers`:
-  down from the argument through part-of edges, then up from each value
-  reached; a call, held or join step is an aliasing one, a call edge runs
-  both ways).  The relation is never pruned: a container whose own type
-  cannot be written keeps its edges, and a field read out without a local
-  count-up is still shared (a callee or a join point may take it).  A
-  flow-resolved application reached by a closure from outside the compiled
-  code, or by none, is taken at its worst callee.  Precision is the
-  report's alone: a passed value whose own mono type cannot be written in
-  place meets no write, and a `field` or `alias` hold is reported only where
-  the shared storage may contain the state, the gate's subject (the copies
-  of the state's tables).  That storage is a part of every value on the
-  sharing path, so it may contain the state only where every one of them may
-  (`mayHoldState`; a value whose type is not known counts as carrying it).
-  Sharing of storage that cannot hold the state is out of the gate's scope:
-  the heap gate measures its cost exactly on QEMU.  Each finding has a
-  planted witness that fails on the analysis before its fix and passes
-  after; the owned and borrowed forms of one body give equal counts; the
-  type analysis's run in an environment without the kernel, over a
-  stand-in state type.
+  a value that may hold the state at a destructive position while it stays
+  live, or while another live value may share storage with it that may
+  contain the state, and every closure built over such a value at a
+  destructive position.  A `@[csimp]`-replaced specification is counted
+  exactly where compiled code still calls it.
+- **Sharing, sound by construction (D68).**  Every value may share storage
+  with any other its type allows; a rule removes a case only where it
+  proves it.  A value's storage is traced to atoms (each parameter class,
+  each cell the body allocates, and a global atom for constants and what an
+  unseen callee returns); two values may share when their atoms meet in one
+  class, and a store (`set`, an extern, an unseen closure, a callee's own
+  stores between its parameters) joins classes, from its call on.  Each
+  declaration's summary (which parameters its result may share, which it
+  stores into one another), its destructive positions (a parameter whose
+  class some write in the body reaches, masked where its mono type cannot
+  carry the state) and its parameter classes are one least fixpoint over
+  every body.  A root's, an export's and a closure target's parameters are
+  one class with each other and the global atom; another declaration's are
+  joined only as its callers pass sharing values.  The removal rules, each
+  with its argument in D68 and a witness: a scalar or literal holds no
+  storage, a reset token is no other value's, a field of a constructor built
+  here is its argument, a join parameter's types are its arguments', an
+  application its mono types decide passes no state, parameters every caller
+  passes disjoint are distinct, and a value whose type cannot hold the state
+  has no atoms (the scope).  No rule makes a value built by
+  `SystemState.mk` state-free.
+- **Every construct has a rule.**  `constructRows` names each IR construct
+  (the 13 `FnBody` and 13 `Expr` constructors, `Alt`, `Arg`, externs,
+  borrowed parameters, `_boxed` wrappers, specialisations) and each removal
+  rule with its transfer rule and witness; the gate fails on a construct of
+  the IR with no row and on a row whose witness did not run, and the tag
+  functions match every constructor by name, so a new one breaks the build.
+- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  3,102 holds in 728
+  (kind, caller, callee) entries: 559 of a value kept live itself (141
+  entries), 21 of a field (12), 2,522 of a shared alias (575), none
+  captured: WS-CK's remainder.  A hold not pinned, or more than an entry
+  counts, fails; an entry with fewer holds behind it fails.  Under D51's
+  hold alone the first derivation pinned 419 in 113; D51's 1,548 (1,321 on
+  SX38's tree) counted own-IR copies of inlined functions no compiled code
+  calls, and the IR call graph has none (D68).  The routed arms' state holds
+  go to WS-CK's CK2.  The list is derived in this change, and "may only
+  shrink" binds from its merge on; the review rounds moved it (1,289 in 589
+  at first, 2,596 in 1,223 with a unified relation, 1,381 in 587 scoped to
+  the state, then 3,102 in 728 once sharing was over-approximated by
+  construction).
+- **The review rounds.**  Eleven findings over four rounds had one cause:
+  each was an IR shape where the analysis defaulted to "no sharing" (a
+  join argument computed after the join point, a state built from
+  state-free fields marked state-free, and nine before them).  The redesign
+  removes the default instead of the instances; every finding is a witness
+  that fails on the earlier analyses and passes now.
 - **The kernel's `BaseIO` panics (kernel code).**  `currentCoreId`'s
   out-of-range arm and `haltFailClosed` took their `Inhabited (BaseIO _)` from
   core's `instInhabitedOfMonad`, which compiled `instMonadST`'s whole record
@@ -83,23 +78,18 @@ beyond a pinned list that may only shrink.
   objects, and a quotient as its carrier, so `TCB` is no longer taken to
   carry the state.
 - **Witnesses (`SeLe4n/Testing/StateHoldWitnesses.lean`).**  Synthetic IR
-  with its mono bodies, run through the same analysis: a hold, a captured
-  state, an unresolved application, one with no mono body, one its types
-  decide, one flow resolves, a returned argument and a returned projection
-  written while the original is live, a field of a live parent, a field of
-  the state read out without a count-up and taken by a callee that counts it
-  up (a hold), the state in an array no extern writes, the state taken by a
-  join point, an outside closure in a flow-resolved declaration
-  (unresolved), a state-free field of a state-carrying parent (no hold), a
-  field a callee returned kept live across a write of its parent, a pair
-  passed owned and borrowed (equal counts), and the pin's two failure
-  directions.  The gate
-  fails unless each is reported.
-- **Break tests.**  Restoring `replyRecvRendezvousR`'s pre-state report on
-  refusal fails the gate (`NEW HOLD state replyRecvRendezvousR ->
-  replyRecvTransferOnCoreR`); with flow and the worst-callee decision
-  disabled, 18 applications are unresolved, the flow and under-application
-  witnesses go unreported, and the gate fails.
+  with its mono bodies, run through the same analysis: one per construct row
+  (a relation rule's witness is a hold only that rule finds, a removal
+  rule's a case only that rule clears), and the earlier ones (a hold, a
+  captured state, an unresolved application, one with no mono body, one its
+  types decide, one flow resolves, returned aliases, fields of live
+  parents, a borrowed and an owned pair with equal counts, the pin's two
+  failure directions).  The gate fails unless each is reported.
+- **Break tests.**  With the jump rule removed, three join witnesses fail and
+  295 pins go stale; with a constructor's state-freedom read from its
+  arguments again, the constructed-state and two store witnesses fail;
+  with the `Expr.proj` row removed, the gate fails on an IR construct with
+  no rule.
 - **The plan.**  D68 records the gate's design; the owner's D69 adds SX40,
   specifications never compile, and SX40–SX50 become SX41–SX51 (the
   conformance table's row references follow); the owner's addition: SX40's
