@@ -1437,6 +1437,10 @@ for driver in drivers:
             "own-context-fault-call-take-reply-recv",
             "own-context-fault-call-take-reply-recv-long",
             "held-fault-call-take-reply-recv", "held-fault-call-take-reply-recv-long",
+            # WS-SX SX41: the unheld arm answering a fault, its receive leg taking
+            # a queued send and a queued Call, at one word and at 120 words.
+            "unheld-fault-take-root-reply-recv", "unheld-fault-take-root-reply-recv-long",
+            "unheld-fault-call-take-reply-recv", "unheld-fault-call-take-reply-recv-long",
             # WS-SX SX41: the held and unheld arms' Call takes, at one word and
             # at 120 words, transferring no capability and granting one.
             "held-reply-recv-takes-call", "held-long-reply-recv-takes-call",

@@ -24468,6 +24468,43 @@ fn fault_entries() -> Option<bool> {
         ],
         REPLY_CAP,
     );
+    // The unheld arm answering a fault (carried from the Send takes above): the
+    // unlinked fault's set-up and unlink with the context left lent to the
+    // server when it is deleted, so the partner's reply object heads a
+    // context no thread holds and the answer returns it to the partner
+    // (`performReplyRecvArmFaultTakeDelivered`,
+    // `performReplyRecvArmCallFaultTakeDelivered` and their long forms); the
+    // third thread queues a send, or a Call lending a carved context.
+    let unheld_fault_unlink = {
+        let [wakes, waits, _unbind, delete] = unlinked_fault_unlink_of(STACK_TOP_TCB_SLOT);
+        [wakes, waits, delete]
+    };
+    let unheld_fault_takes = [
+        (
+            fault_take_reply_recv("unheld-fault-take-root-reply-recv", 1, CHAIN_REPLY_CAP),
+            false,
+        ),
+        (
+            fault_take_reply_recv(
+                "unheld-fault-take-root-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                CHAIN_REPLY_CAP,
+            ),
+            false,
+        ),
+        (
+            fault_take_reply_recv("unheld-fault-call-take-reply-recv", 1, CHAIN_REPLY_CAP),
+            true,
+        ),
+        (
+            fault_take_reply_recv(
+                "unheld-fault-call-take-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                CHAIN_REPLY_CAP,
+            ),
+            true,
+        ),
+    ];
     for first in [true, false] {
         let which = if first { " (first call)" } else { "" };
         for reply_recv in rendezvous_call_takes.iter() {
@@ -24564,6 +24601,50 @@ fn fault_entries() -> Option<bool> {
                 || !unmeasured(&take_suspend_restorer, "the third thread was not suspended")
                 || !suspend_partner()
                 || !unmeasured_all(&held_fault_teardown, "the held fault's teardown failed")
+            {
+                return Some(false);
+            }
+        }
+        for (reply_recv, call) in unheld_fault_takes.iter() {
+            if !unmeasured_all(&unlinked_long_setup, "the unheld fault's setup failed") {
+                return Some(false);
+            }
+            unmeasured_trap(&fault_trip(2, "unheld-cap-fault-delivered-to-take"));
+            let queued = || {
+                if *call {
+                    unmeasured_all(
+                        &call_take_lends_carved,
+                        "the caller's context was not carved",
+                    ) && queue_take_caller()
+                } else {
+                    queue_take_sender()
+                }
+            };
+            if !unmeasured_all(&unheld_fault_unlink, "the unheld fault's unlink failed")
+                || !queued()
+                || heap_allocations_round_trip(reply_recv, which) != Some(true)
+                || !(if *call {
+                    suspend_partner()
+                        && unmeasured_all(
+                            &lent_call_returned(CHAIN_REPLY_CAP),
+                            "the lent context did not return",
+                        )
+                        && unmeasured(
+                            &carved_context_delete,
+                            "the caller's context was not deleted",
+                        )
+                } else {
+                    unmeasured(&take_suspend_restorer, "the third thread was not suspended")
+                        && suspend_partner()
+                })
+                || !unmeasured(
+                    &unlinked_fault_unbind_partner,
+                    "the context was not unbound",
+                )
+                || !unmeasured_all(
+                    &unlinked_fault_teardown[1..],
+                    "the unheld fault's teardown failed",
+                )
             {
                 return Some(false);
             }
