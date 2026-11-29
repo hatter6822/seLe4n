@@ -7,7 +7,7 @@ beyond a pinned list that may only shrink.
   It loads the kernel's environment from the reachability census's `.olean`
   at run time (the executable links only Lean and the analysis), takes the
   census's own `committingExports` as roots, and walks the IR call graph they
-  reach: 4,422 declarations, the code that runs.  Over it
+  reach: 4,398 declarations, the code that runs.  Over it
   (`SeLe4n/Testing/StateHoldAnalysis.lean`) it finds every call that passes
   the state at a destructive position while the caller keeps it live, a
   field of the state held across such a call, a field passed at a
@@ -20,8 +20,8 @@ beyond a pinned list that may only shrink.
   summary (its result may be a parameter or a part of it, or may hold it) is
   computed in the same fixpoint as the destructive positions: from its body,
   from an extern's signature (parametric in its type variables), and failing
-  closed, every argument aliased, where neither decides (42 of 5,371 aliased
-  positions; 5,329 decided by the bodies and 88 externs' signatures).  A
+  closed, every argument aliased, where neither decides (25 of 5,351 aliased
+  positions; 5,326 decided by the bodies and 88 externs' signatures).  A
   field read out of a unique parent without a count-up, to be written back,
   is given up by the parent and not counted; a parameter whose mono type
   cannot be written in place (a `Nat`) or cannot carry the state is no
@@ -34,13 +34,33 @@ beyond a pinned list that may only shrink.
   fails.  Under D51's hold alone the tree pinned 419 in 113 entries; D51's
   1,548 (1,321 on SX38's tree) counted own-IR copies of inlined functions no
   compiled code calls, and the IR call graph has none (D68).  The routed
-  arms' 177 state holds go to WS-CK's CK2.
-- **Closure applications (D68).**  Each of the 256 is decided by the mono
+  arms' 177 state holds go to WS-CK's CK2.  The list is derived in this
+  change, and "may only shrink" binds from its merge on: the review round's
+  soundness fixes added 4 alias holds in 2 entries (from 1,289 in 589).
+- **Sharing over-approximated (the review round).**  Four shapes where the
+  analysis under-approximated sharing now fail closed: the type analysis's
+  cache is keyed by the query's mode and target, and a `false` found under an
+  enclosing type's cut is not kept; a value reached through a join, box or
+  constructor-field edge is an alias relative, so the original kept live is
+  a hold; a borrowed parameter is live throughout at a destructive call; and
+  an application that builds a closure (a flow-resolved `ap` supplying fewer
+  arguments than its target takes, or a worst-callee one whose mono result
+  may be a function) takes the capture rule.  Each has a planted witness;
+  the type analysis's run in an environment without the kernel, over a
+  stand-in state type.
+- **The kernel's `BaseIO` panics (kernel code).**  `currentCoreId`'s
+  out-of-range arm and `haltFailClosed` took their `Inhabited (BaseIO _)` from
+  core's `instInhabitedOfMonad`, which compiled `instMonadST`'s whole record
+  into the kernel; its map and seq closures, applied by nothing, left three
+  applications the stricter rule could not decide.
+  `Concurrency.instInhabitedBaseIO` is core's direct `ST` instance, the same
+  default (`fun s => .mk default s`); the panic messages and the halt path
+  are unchanged, and `instMonadST` leaves the exports' IR call graph.
+- **Closure applications (D68).**  Each of the 243 is decided by the mono
   argument types the compiler records (225: no argument can carry the
-  state, so no callee can make it a hold), by caller-side flow (17), or at
+  state, so no callee can make it a hold), by caller-side flow (16), or at
   its worst callee, which consumes every argument, where that callee could
-  make no hold (14: the `ST` monad's bind and two `panic`
-  specialisations).  Anything else fails, as does a declaration with no
+  make no hold (2: the two `panic` specialisations).  Anything else fails, as does a declaration with no
   mono body; none is unresolved.  The type classification reads only
   binders that take a type, only the fields the compiler lays out as
   objects, and a quotient as its carrier, so `TCB` is no longer taken to

@@ -1446,7 +1446,7 @@ A different answer changes only the rows that cite it.
   them by (1,295 of 1,359 applications unresolved), and that a whole-program
   closure flow does not converge on the kernel's state graph.
   - *The closure.* The gate walks the IR call graph (`fap`, `pap`) from the
-    committing exports: 4,422 declarations, the code that runs. A
+    committing exports: 4,398 declarations, the code that runs. A
     `@[csimp]`-replaced specification is in it exactly where compiled code
     calls it, as SX39.1 intends. The pinned baseline is what this yields:
     1,293 holds in 591 (kind, caller, callee) entries (416 of the state, 147
@@ -1457,13 +1457,13 @@ A different answer changes only the rows that cite it.
     870 more are the two shapes below that D51's hold did not count.
   - *Closure applications.* Each is decided by the mono-phase types the
     compiler records for its arguments (`LCNF.getMonoDecl?`): when no argument's
-    type can carry the state, it is no hold whatever the callee (225 of 256).
-    Otherwise its callee is resolved by caller-side flow (17). An application
+    type can carry the state, it is no hold whatever the callee (225 of 243).
+    Otherwise its callee is resolved by caller-side flow (16). An application
     neither decides is taken at its worst callee, which consumes every
-    argument, and is decided only when that callee could make no hold there
-    (14: the `ST` monad's bind and its instance's lambdas, and two `panic`
-    specialisations, whose arguments are the world token or a result dead after
-    the call); otherwise the gate fails. A declaration with no mono body fails
+    argument (and, where its result may be a function, may capture them), and
+    is decided only when that callee could make no hold there (2: the two
+    `panic` specialisations, whose arguments are the world token or a result
+    dead after the call); otherwise the gate fails. A declaration with no mono body fails
     closed. None is unresolved on the tree.
   - *A captured state.* A closure can carry the state in its environment, where
     no argument type shows it, so every `pap` that captures a value at a
@@ -1492,12 +1492,24 @@ A different answer changes only the rows that cite it.
     the same fixpoint: from its body, from an extern's signature (parametric
     in its type variables: an extern cannot reach inside a value whose type
     is a variable), and failing closed, every argument aliased, where
-    neither decides. Of the 11,253 parameter positions summarised, 5,371 may
-    be returned as an alias; 5,329 of them are decided by the bodies and 88
-    externs' signatures, 42 only by the fail-closed rule (a closure's result,
+    neither decides. Of the 11,186 parameter positions summarised, 5,351 may
+    be returned as an alias; 5,326 of them are decided by the bodies and 88
+    externs' signatures, 25 only by the fail-closed rule (a closure's result,
     or one of 34 externs whose signature does not line up with its IR
     parameters). Planted witnesses hold a returned argument, a returned
     projection, a field of a live parent, and a given-up field (no hold).
+    *Sharing over-approximated (the review round).* The same value under
+    another name (a join point's parameter and its argument, a box, a field
+    read from a constructor built here) is an alias relative; a borrowed
+    parameter is live throughout; an application that builds a closure (a
+    flow-resolved `ap` supplying fewer arguments than its target takes, or a
+    worst-callee one whose mono result may be a function) takes the capture
+    rule; and the type analysis answers each question (mode, target, type)
+    once, keeping no `false` found under an enclosing type's cut. Each has a
+    planted witness. The kernel's two `BaseIO` panics take a direct
+    `Inhabited` instance (`Concurrency.instInhabitedBaseIO`, core's `ST`
+    default), so core's `instMonadST` record, whose map and seq closures
+    nothing applies, is no longer compiled into the kernel.
   - *The routed arms' holds belong to WS-CK.* `replyRecvRoutedArm` (69
     holds) and `replyRecvLongRoutedArm` (108, and 15 of a returned alias)
     still hold the state on the refusal-carrying arms they call
