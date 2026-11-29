@@ -1512,9 +1512,10 @@ A different answer changes only the rows that cite it.
     is taken at its worst callee. Precision is the report's alone: a passed
     value whose own mono type cannot be written in place is none, and a
     `field` or `alias` hold is reported only where the shared storage may
-    contain the state. That storage is a part of every value on the sharing
-    path, so it may contain the state only where every one of them may
-    (`mayHoldState`, from the mono parameter and result types, parameterless
+    contain the state. The shared storage lies inside every value on the
+    containment and alias path, so if any of them cannot hold the state,
+    neither can the shared storage: a hold is reported only where every value
+    on the path may carry the state (`mayHoldState`, from the mono parameter and result types, parameterless
     constructors, projections of typed parents and values built only from
     state-free ones; a value whose type is not known counts as carrying it).
     *Out of scope:* sharing of storage that cannot hold the state. The gate
