@@ -25,9 +25,16 @@ beyond a pinned list that may only shrink.
   stores into one another), its destructive positions (a parameter whose
   class some write in the body reaches, masked where its mono type cannot
   carry the state) and its parameter classes are one least fixpoint over
-  every body.  A root's, an export's and a closure target's parameters are
-  one class with each other and the global atom; another declaration's are
-  joined only as its callers pass sharing values.  The removal rules, each
+  every body.  Whether code the gate does not see may call a declaration
+  (a root, an export, an initializer, a closure's target, from the first
+  parameter no `pap` captures) has one answer, which flow resolution and the
+  parameter classes both read: such a parameter is resolved by no known
+  caller, and its parameters are one class with each other and the global
+  atom; another declaration's are joined only as its callers pass sharing
+  values.  A write through a parameter writes every parameter it may share
+  with.  Whether an application builds or keeps a closure has one answer
+  too, asked before its callee is decided, so the capture rule runs on
+  every path.  The removal rules, each
   with its argument in D68 and a witness: a scalar or literal holds no
   storage, a reset token is no other value's, a field of a constructor built
   here, and named by nothing but reads, is its argument, a join parameter's
@@ -44,10 +51,10 @@ beyond a pinned list that may only shrink.
   rule with its transfer rule and witness; the gate fails on a construct of
   the IR with no row and on a row whose witness did not run, and the tag
   functions match every constructor by name, so a new one breaks the build.
-- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  3,970 holds in 1,085
-  (kind, caller, callee) entries: 1,019 of a value kept live itself (326
-  entries), 264 of a field (82), 2,676 of a shared alias (670), 11 captured
-  (7): WS-CK's remainder.  A hold not pinned, or more than an entry
+- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  4,035 holds in 1,097
+  (kind, caller, callee) entries: 1,078 of a value kept live itself (336
+  entries), 264 of a field (82), 2,680 of a shared alias (670), 13 captured
+  (9): WS-CK's remainder.  A hold not pinned, or more than an entry
   counts, fails; an entry with fewer holds behind it fails.  Under D51's
   hold alone the first derivation pinned 419 in 113; D51's 1,548 (1,321 on
   SX38's tree) counted own-IR copies of inlined functions no compiled code
@@ -56,8 +63,9 @@ beyond a pinned list that may only shrink.
   shrink" binds from its merge on; the review rounds moved it (1,289 in 589
   at first, 2,596 in 1,223 with a unified relation, 1,381 in 587 scoped to
   the state, 3,102 in 728 once sharing was over-approximated by
-  construction, then 3,970 in 1,085 once an unseen callee was taken to
-  write what its closure captured).
+  construction, 3,970 in 1,085 once an unseen callee was taken to write
+  what its closure captured, then 4,035 in 1,097 once a write through a
+  parameter wrote every parameter it may share with).
 - **The review rounds.**  Eleven findings over four rounds had one cause:
   each was an IR shape where the analysis defaulted to "no sharing" (a
   join argument computed after the join point, a state built from
@@ -72,7 +80,17 @@ beyond a pinned list that may only shrink.
   six more (a captured parameter a flow-resolved target writes, an extern
   that may run a closure it borrows, an extern that may keep an argument, a
   task, a field packing a type, `NonScalar`); each now may share, and each
-  of the nine has a witness that fails on the earlier analysis.
+  of the nine has a witness that fails on the earlier analysis.  The sixth
+  round's two findings (an export's closure parameter resolved from its
+  known callers, though the sharing analysis already counted an export as
+  called from outside; an application its types decide that builds a
+  closure over a handed closure, with the capture rule off) were one
+  question answered in two places each; each question now has one answer,
+  and so do four more the audit found asked twice (a declaration's arity,
+  its applications' classification, its parameters' mono types, whether a
+  value may hold the state at a destructive position).  Each finding, and
+  the destructive positions now read through the parameter classes, has a
+  witness that fails on the earlier analysis.
 - **The kernel's `BaseIO` panics (kernel code).**  `currentCoreId`'s
   out-of-range arm and `haltFailClosed` took their `Inhabited (BaseIO _)` from
   core's `instInhabitedOfMonad`, which compiled `instMonadST`'s whole record

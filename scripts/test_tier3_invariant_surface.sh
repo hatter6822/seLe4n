@@ -25257,11 +25257,21 @@ run_negative_check "INVARIANT" rg -n '\.expr \(\.(ctor|reuse|reset) [^)]*\) .*=>
 run_check "INVARIANT" rg -U -n '^def unseenEqns \(x : Nat\) \(obj : Bool\) \(ys : Array Arg\) \(extra : Array Src\) \(q : Eqns\) : Eqns :=\n  let ss := extra \+\+ argSrcs ys\n' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^  let q := mergeAll q \(ss\.push \(\.atom atomGlobal\)\)$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^    let u := storeClasses r free \(exprEqns c x\.idx e \{\}\) u$' SeLe4n/Testing/StateHoldAnalysis.lean
-run_check "INVARIANT" rg -n '^      let outside := roots\.contains n \|\| minCap\.contains n \|\| isExport env n$' SeLe4n/Testing/StateHoldAnalysis.lean
+# The sixth review round: "may code the gate does not see call this, and from
+# which parameter on" has one answer (`outsideFrom`), read by flow resolution
+# (`openParams`) and the parameter classes, and through them the destructive
+# positions; "does this application build a closure" has one answer
+# (`buildsClosure`), whose unknown-target branch reads the mono closure results.
+run_check "INVARIANT" rg -n '^    if roots\.contains n \|\| isExport env n \|\| initFns\.contains n$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n 'ctx\.roots|minCap\.contains' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    let some k := outsideFrom c \| continue$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^      pctx := pctx\.insert n \(if \(outsideFrom n\)\.isSome then' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^          !p\.borrow && !free\.contains p\.x\.idx && wc\.contains \(u1\.find p\.x\.idx\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    \| none => fnResults\.contains fn$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^      let live \(y : Nat\) : Bool := y != x\.idx && bound\.contains y && \(borrowed\.contains y \|\| ls\.contains y\)$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_negative_check "INVARIANT" rg -n '^(partial )?def (shareGraph|sharers|edgesOf|bodyEdges|aliasSummaries|facts|destrSet|stateTargets|mayBeWritten|liveIn|relHits|relatives|hits|incsOf) ' SeLe4n/Testing/StateHoldAnalysis.lean
-run_check "INVARIANT" rg -n '^        \| some v => !v\.labels\.isEmpty && v\.types\.isEmpty && v\.labels\.all fun \(c, k\) => match sig\.get\? c with$' SeLe4n/Testing/StateHoldAnalysis.lean
-run_check "INVARIANT" rg -n '^        \| some \(ps, _\) => ys\.size - s \+ k < ps\.size$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^        \| some v => !v\.labels\.isEmpty && v\.types\.isEmpty && v\.labels\.all fun \(c, k\) => match sig\.arity c with$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^        \| some n => ys\.size - s \+ k < n$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^  let key := \(if state then \x60«mode:state» else \x60«mode:closure»\) \+\+ target \+\+ c$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^  if r \|\| seen\.isEmpty then modify \(·\.insert key r\)$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -U -n '^  let env0 ← importModules #\[\{ module := \x60Init \}\] \{\}\n  let \(\(tws, tran\), _\) ← SeLe4n\.Testing\.StateHoldWitnesses\.runTypeWitnesses\.toIO coreCtx \{ env := env0 \}\n  failures := failures \+\+ tws$' tests/StateHoldGate.lean

@@ -51,7 +51,7 @@ enforcement, and scheduling.
 |-----------|-------|
 | **Package version** | `0.37.69` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 715,795 across 721 Lean files |
+| **Production LoC** | 715,894 across 721 Lean files |
 | **Test LoC** | 92,028 across 72 Lean test suites |
 | **Proved declarations** | 27,333 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
@@ -1373,8 +1373,12 @@ internal; nothing a thread writes names one.
     allows, each IR construct has a transfer rule with a planted witness (the
     gate fails on a construct with no rule), and only proved rules remove a
     case; an unseen callee, an unseen closure's code and an extern may write
-    what a closure they are handed captured. Every closure built over such a
-    value at a destructive position counts too. Each must be
+    what a closure they are handed captured. A declaration code the gate
+    does not see may call (a root, an export, an initializer, a closure's
+    target) has parameters no known caller resolves and that may share
+    anything, and a write through a parameter writes every parameter it may
+    share with. Every closure built or kept over such a value at a
+    destructive position counts too, however the application was decided. Each must be
     on the pinned list (`SeLe4n/Testing/StateHoldPins.lean`), which may only
     shrink, and each pinned entry must still have its holds behind it. A
     closure application is decided by the argument types the compiler records,

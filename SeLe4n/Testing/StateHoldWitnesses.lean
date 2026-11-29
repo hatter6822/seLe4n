@@ -513,6 +513,42 @@ and shares nothing with the state, though a root's parameters may share. -/
 def joinTyped : Decl := fd `joinTyped #[p 1, p 2]
   (.jdecl ⟨9⟩ #[p 3] (.vdecl (v 4) .object (fap `consume #[1]) (keep 3 4)) (.jmp ⟨9⟩ #[.var (v 2)]))
 
+/-- `exportedCaller s` hands `exportedApplier` (an `applier`, exported but no
+root) a closure of `identity`: code the gate does not see may call an export
+with any closure, so its application is not decided by its one known caller;
+its worst callee writes the state the pair keeps live, so it fails closed. -/
+def exportedCaller : Decl := fd `exportedCaller #[p 1]
+  (.vdecl (v 2) .object (.pap (W ++ `identity) #[]) <|
+   .vdecl (v 3) .object (fap `exportedApplier #[2, 1]) (.ret (.var (v 3))))
+
+/-- `sharedWriter a b`, a root, writes its second parameter: a caller the gate
+does not see may pass one cell at both, so the first is written too, a
+destructive position. -/
+def sharedWriter : Decl := fd `sharedWriter #[p 1, p 2] (.vdecl (v 3) .object (fap `consume #[2]) (.ret (.var (v 3))))
+
+/-- `partialBuilder f n` applies a closure it is handed
+(`Nat → Nat → SystemState`) to one number and returns what that builds: its
+types decide the application (no argument may hold the state), and the
+result is a closure that keeps what `f` captured, which may be the state:
+one capture hold on `f`. -/
+def partialBuilder : Decl := fd `partialBuilder #[p 1, p 2] (.vdecl (v 3) .object (.ap (v 1) #[.var (v 2)]) (.ret (.var (v 3))))
+
+open Lean.Compiler in
+/-- The mono body of `partialBuilder`. -/
+def partialBuilderMono (n : Name) : LCNF.Decl :=
+  let f : FVarId := ⟨`stateHoldWitness.f⟩
+  let x : FVarId := ⟨`stateHoldWitness.n⟩
+  let r : FVarId := ⟨`stateHoldWitness.r⟩
+  let nat : Lean.Expr := .const ``Nat []
+  let fn1 := Lean.Expr.forallE `m nat stateTy .default
+  let fn2 := Lean.Expr.forallE `n nat fn1 .default
+  { name := n, levelParams := [], type := .forallE `f fn2 (.forallE `n nat fn1 .default) .default,
+    params := #[{ fvarId := f, binderName := `f, type := fn2, borrow := false },
+                { fvarId := x, binderName := `n, type := nat, borrow := false }],
+    value := .code (.let { fvarId := r, binderName := `r, type := fn1, value := .fvar f #[.fvar x] }
+      (.return r)),
+    inlineAttr? := none }
+
 /-- The types the type-analysis witnesses ask about, declared into an
 environment without the kernel (`runTypeWitnesses`): a stand-in state type
 holding only a `Nat` (no closure, so the two query modes disagree on what holds
@@ -740,6 +776,25 @@ def runWitnesses : CoreM (Array String × Array String) := do
   let bx := W ++ `boxedApplier ++ `_boxed
   let r ← run #[applier bx] [bx] [(W ++ `boxedApplier, applierMono (W ++ `boxedApplier) (.const ``Nat []))]
   out := expect out "a boxed wrapper is decided by its base's mono body" (r.byType == 1 && r.unresolved.isEmpty)
+  -- an export is called by code the gate does not see, root or not
+  let ea := W ++ `exportedApplier
+  let env0 ← getEnv
+  match exportAttr.setParam env0 ea `stateHoldWitnessExportedApplier with
+  | .ok env1 =>
+    setEnv env1
+    let r ← run #[identity, applier ea, exportedCaller] [W ++ `exportedCaller] [(ea, applierMono ea stateTy)]
+    setEnv env0
+    out := expect out "an export's closure parameter is not decided by its known callers"
+      (r.byFlow == 0 && r.unresolved.size == 1)
+  | .error _ => out := expect out "an export's closure parameter is not decided by its known callers" false
+  let sw := W ++ `sharedWriter
+  let r ← run #[consume, sharedWriter] [sw]
+  out := expect out "a write through a parameter writes every parameter it may share"
+    ((r.d.get? sw).any fun row => row.getD 0 false && row.getD 1 false)
+  let pb := W ++ `partialBuilder
+  let r ← run #[partialBuilder] [pb] [(pb, partialBuilderMono pb)]
+  out := expect out "an application its types decide that builds a closure keeps what the closure captured"
+    (r.byType == 1 && holdKeys r == [("capture", k `partialBuilder, toString closureCallee, 1)])
   let sp := Name.mkStr (W ++ `holder ++ `_at_ ++ W ++ `caller) "spec_0"
   let r ← run #[consume, .fdecl sp #[p 1] .object (.vdecl (v 2) .object (fap `consume #[1]) (keep 1 2)) {}] [sp]
   out := expect out "a specialisation is read like any declaration" (holdKeys r == [("state", toString sp, k `consume, 1)])
@@ -835,6 +890,9 @@ def constructRows : Array ConstructRow := #[
   ⟨"Rule.runtimeClosureTypes", "a thunk and a task hold a closure at run time, whatever their fields: they may hold the state", "a thunk or a task may hold the state"⟩,
   ⟨"Rule.castTarget", "`NonScalar` and `PNonScalar`, what unsafe code casts any object to, may hold the state", "a type unsafe code casts any object to may hold the state"⟩,
   ⟨"Rule.packedType", "a field whose type is a type another field packs may hold the state", "a field of a packed type may hold the state"⟩,
+  ⟨"Rule.outsideEntry", "a root, an export, an initializer and a closure's target are called by code the gate does not see: their parameters from the first such a caller supplies are resolved by no known caller, and may share any storage", "an export's closure parameter is not decided by its known callers"⟩,
+  ⟨"Rule.sharedParamWrite", "a write through a parameter writes each parameter its callers, seen or not, may pass sharing it: each is a destructive position", "a write through a parameter writes every parameter it may share"⟩,
+  ⟨"Rule.closureBuilt", "an application builds or keeps a closure by its targets' arity, or, its target unknown, by its declaration's mono closure results being functions, asked before its callee is decided: the capture rule runs on every path", "an application its types decide that builds a closure keeps what the closure captured"⟩,
   ⟨"Rule.typeScope", "a value whose type cannot hold the state has no atoms (the scope: storage that may contain the state)", "a field that cannot hold the state, written while its state-carrying parent is live, is no hold"⟩,
   ⟨"Rule.pin", "the holds found against the pinned list, both ways", "an unpinned hold fails"⟩]
 
