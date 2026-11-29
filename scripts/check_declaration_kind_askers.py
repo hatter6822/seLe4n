@@ -1494,7 +1494,8 @@ ASKER_REASONS: dict[str, str] = {
         "time.  `.inductInfo` reads an inductive's binders and constructors (four "
         "sites: the field walk, a field's type, a trivial structure, and a trivial "
         "structure's field read for whether it may be written); `.ctorInfo` reads a "
-        "constructor's field types for its layout (six); `.defnInfo` unfolds a type alias at a type's head; "
+        "constructor's field types for its layout (six) and a constructor's inductive "
+        "and parameter count to type the value it builds (one); `.defnInfo` unfolds a type alias at a type's head; "
         "`.thmInfo` (with `.ctorInfo`) answers that a proof or a constructor "
         "constant names no state-holding type.  None asks whether a declaration "
         "has a body.",
@@ -1729,7 +1730,7 @@ DECLARATION_KIND_ASKERS: dict[str, dict[str, int]] = {
     "SeLe4n/Testing/IpcDethreadingEnvironmentCensus.lean": {"defnInfo": 1},
     "SeLe4n/Testing/StoreReadClassificationCensus.lean": {"inductInfo": 1},
     "SeLe4n/Testing/StateHoldAnalysis.lean": {
-        "ctorInfo": 6, "defnInfo": 1, "inductInfo": 4, "thmInfo": 1,
+        "ctorInfo": 7, "defnInfo": 1, "inductInfo": 4, "thmInfo": 1,
     },
     "scripts/check_module_axioms.py::PROBE_TEMPLATE": {
         "axiomInfo": 2, "defnInfo": 1, "thmInfo": 1, "opaqueInfo": 1,
