@@ -51,8 +51,8 @@ enforcement, and scheduling.
 |-----------|-------|
 | **Package version** | `0.37.69` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 714,196 across 721 Lean files |
-| **Test LoC** | 92,002 across 72 Lean test suites |
+| **Production LoC** | 714,897 across 721 Lean files |
+| **Test LoC** | 92,028 across 72 Lean test suites |
 | **Proved declarations** | 27,333 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
@@ -1367,16 +1367,13 @@ internal; nothing a thread writes names one.
     position while its caller keeps the state live makes the callee meet a
     shared state and copy it. Tier 2's `lake exe state_hold_gate` reads the
     compiled IR the committing exports reach and finds every such call, and
-    every value passed at a destructive position of its own value while a
-    value that may share its storage stays live, where that storage may
-    contain the state (the gate's subject is copies of the state; it never
-    prunes the sharing relation): a parent or a field of it,
-    or a value a callee returned as an alias of it or that it was returned
-    from (each declaration's alias summary computed with the destructive
-    positions, failing closed where neither its body nor an extern's
-    signature decides it; a borrowed parameter is live throughout, and each
-    argument is counted once), and every closure built over
-    the state at a destructive position; each must be
+    every value that may hold the state passed at a destructive position
+    while another live value may share its storage. Sharing is
+    over-approximated by construction: every value may share what its type
+    allows, each IR construct has a transfer rule with a planted witness (the
+    gate fails on a construct with no rule), and only proved rules remove a
+    case. Every closure built over such a value at a destructive position
+    counts too. Each must be
     on the pinned list (`SeLe4n/Testing/StateHoldPins.lean`), which may only
     shrink, and each pinned entry must still have its holds behind it. A
     closure application is decided by the argument types the compiler records,

@@ -506,8 +506,9 @@ run_check_with_timeout "TRACE" lake exe smp_information_flow_suite
 # destructive position while the caller keeps it live, compared both ways with
 # the pinned list `SeLe4n/Testing/StateHoldPins.lean` (a new hold fails, a
 # stale entry fails), every closure application decided by its mono argument
-# types, by flow or by liveness or the gate fails, and its planted witnesses
-# (`SeLe4n/Testing/StateHoldWitnesses.lean`) each reported.  It reads the
+# types, by flow or by liveness or the gate fails, every IR construct with a
+# rule, and its planted witnesses (`SeLe4n/Testing/StateHoldWitnesses.lean`),
+# one per rule, each reported.  It reads the
 # kernel environment from the reachability census's `.olean`, built in Tier 1.
 run_check_with_timeout "TRACE" lake exe state_hold_gate
 
