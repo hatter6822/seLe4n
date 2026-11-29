@@ -5,7 +5,7 @@
 # under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
 
 name = "seLe4n"
-version = "0.37.68"
+version = "0.37.69"
 defaultTargets = ["sele4n"]
 
 [[lean_lib]]
@@ -646,3 +646,8 @@ root = "tests.FaultHandlingSuite"
 [[lean_exe]]
 name = "lean_runtime_conformance_suite"
 root = "tests.LeanRuntimeConformanceSuite"
+
+[[lean_exe]]
+name = "state_hold_gate"
+root = "tests.StateHoldGate"
+supportInterpreter = true

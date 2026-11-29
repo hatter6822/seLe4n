@@ -501,4 +501,15 @@ run_check_with_timeout "TRACE" lake exe vspace_capability_binding_suite
 # core), and the cross-core invisibility of a purely high remote reshuffle.
 run_check_with_timeout "TRACE" lake exe smp_information_flow_suite
 
+# The state-hold gate (WS-SX SX39, D51, D68): over the compiled IR of the
+# committing exports' call graph, every call that passes the state at a
+# destructive position while the caller keeps it live, compared both ways with
+# the pinned list `SeLe4n/Testing/StateHoldPins.lean` (a new hold fails, a
+# stale entry fails), every closure application decided by its mono argument
+# types, by flow or by liveness or the gate fails, every IR construct with a
+# rule, and its planted witnesses (`SeLe4n/Testing/StateHoldWitnesses.lean`),
+# one per rule, each reported.  It reads the
+# kernel environment from the reachability census's `.olean`, built in Tier 1.
+run_check_with_timeout "TRACE" lake exe state_hold_gate
+
 finalize_report

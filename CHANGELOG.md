@@ -1,3 +1,144 @@
+## v0.37.69 — The state-hold gate (WS-SX SX39)
+
+SX39 lands D51's gate: no compiled kernel path holds the state across a write
+beyond a pinned list that may only shrink.
+
+- **The gate (`tests/StateHoldGate.lean`, `lake exe state_hold_gate`, Tier 2).**
+  It loads the kernel's environment from the reachability census's `.olean`
+  at run time (the executable links only Lean and the analysis), takes the
+  census's own `committingExports` as roots, and walks the IR call graph they
+  reach: 4,398 declarations, the code that runs.  Over it
+  (`SeLe4n/Testing/StateHoldAnalysis.lean`) it finds every call that passes
+  a value that may hold the state at a destructive position while it stays
+  live, or while another live value may share storage with it that may
+  contain the state, and every closure built over such a value at a
+  destructive position.  A `@[csimp]`-replaced specification is counted
+  exactly where compiled code still calls it.
+- **Sharing, sound by construction (D68).**  Every value may share storage
+  with any other its type allows; a rule removes a case only where it
+  proves it.  A value's storage is traced to atoms (each parameter class,
+  each cell the body allocates, and a global atom for constants and what an
+  unseen callee returns); two values may share when their atoms meet in one
+  class, and a store (`set`, an extern, an unseen closure, a callee's own
+  stores between its parameters) joins classes, from its call on.  Each
+  declaration's summary (which parameters its result may share, which it
+  stores into one another), its destructive positions (a parameter whose
+  class some write in the body reaches, masked where its mono type cannot
+  carry the state) and its parameter classes are one least fixpoint over
+  every body.  Whether code the gate does not see may call a declaration
+  (a root, an export, an initializer, a closure's target, from the first
+  parameter no `pap` captures) has one answer, which flow resolution and the
+  parameter classes both read: such a parameter is resolved by no known
+  caller, and its parameters are one class with each other and the global
+  atom; another declaration's are joined only as its callers pass sharing
+  values.  A write through a parameter writes every parameter it may share
+  with.  Whether an application builds or keeps a closure has one answer
+  too, asked before its callee is decided, so the capture rule runs on
+  every path.  The removal rules, each
+  with its argument in D68 and a witness: a scalar or literal holds no
+  storage, a reset token is no other value's, a field of a constructor built
+  here, and named by nothing but reads, is its argument, a join parameter's
+  types are its arguments', an application its mono types decide passes no
+  state, parameters every caller passes disjoint are distinct, and a value
+  whose type cannot hold the state has no atoms (the scope).  No rule makes
+  a value built by `SystemState.mk` state-free.  An unseen callee, an
+  unseen closure's code and an extern may write what a closure they are
+  handed captured, and an extern may keep what it is handed; a thunk, a
+  task, `NonScalar` and a type a constructor packs may hold anything.
+- **Every construct has a rule.**  `constructRows` names each IR construct
+  (the 13 `FnBody` and 13 `Expr` constructors, `Alt`, `Arg`, externs,
+  borrowed parameters, `_boxed` wrappers, specialisations) and each removal
+  rule with its transfer rule and witness; the gate fails on a construct of
+  the IR with no row and on a row whose witness did not run, and the tag
+  functions match every constructor by name, so a new one breaks the build.
+- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  4,047 holds in 1,108
+  (kind, caller, callee) entries: 1,103 of a value kept live itself (358
+  entries), 264 of a field (82), 2,667 of a shared alias (659), 13 captured
+  (9): WS-CK's remainder.  A hold not pinned, or more than an entry
+  counts, fails; an entry with fewer holds behind it fails.  Under D51's
+  hold alone the first derivation pinned 419 in 113; D51's 1,548 (1,321 on
+  SX38's tree) counted own-IR copies of inlined functions no compiled code
+  calls, and the IR call graph has none (D68).  The routed arms' state holds
+  go to WS-CK's CK2.  The list is derived in this change, and "may only
+  shrink" binds from its merge on; the review rounds moved it (1,289 in 589
+  at first, 2,596 in 1,223 with a unified relation, 1,381 in 587 scoped to
+  the state, 3,102 in 728 once sharing was over-approximated by
+  construction, 3,970 in 1,085 once an unseen callee was taken to write
+  what its closure captured, 4,035 in 1,097 once a write through a
+  parameter wrote every parameter it may share with, then 4,047 in 1,108
+  once every extern's signature was read and a failed derivation took its
+  worst case).
+- **The review rounds.**  Eleven findings over four rounds had one cause:
+  each was an IR shape where the analysis defaulted to "no sharing" (a
+  join argument computed after the join point, a state built from
+  state-free fields marked state-free, and nine before them).  The redesign
+  removes the default instead of the instances; every finding is a witness
+  that fails on the earlier analyses and passes now.  The fifth round's
+  three findings (a constructor's field read as its argument after a callee
+  stored into the cell; `Thunk` taken to hold only its type argument; an
+  applied closure's captures not written) led to an audit of every removal
+  rule and type shortcut against writes through an alias or a callee,
+  closure or opaque payloads, and unseen effects on captures, which found
+  six more (a captured parameter a flow-resolved target writes, an extern
+  that may run a closure it borrows, an extern that may keep an argument, a
+  task, a field packing a type, `NonScalar`); each now may share, and each
+  of the nine has a witness that fails on the earlier analysis.  The sixth
+  round's two findings (an export's closure parameter resolved from its
+  known callers, though the sharing analysis already counted an export as
+  called from outside; an application its types decide that builds a
+  closure over a handed closure, with the capture rule off) were one
+  question answered in two places each; each question now has one answer,
+  and so do four more the audit found asked twice (a declaration's arity,
+  its applications' classification, its parameters' mono types, whether a
+  value may hold the state at a destructive position).  Each finding, and
+  the destructive positions now read through the parameter classes, has a
+  witness that fails on the earlier analysis.  The seventh round's finding
+  (an extern whose signature did not line up, a `BaseIO` one with the
+  world parameter its IR adds, had its borrowed parameters taken as never
+  written) led to a sweep of every place a derivation can fail or be
+  partial: each takes its worst case or fails the gate, and none is a
+  default.  An extern's signature is now read through its action's head
+  (`ST`, `BaseIO`, `EIO`), so all 122 externs the kernel calls are typed;
+  one that still does not line up writes every object it is handed.  The
+  sites the kernel's run can take are recorded under a tag, and the gate
+  fails on a tag with no row and witness in `partialRows`.
+- **The kernel's `BaseIO` panics (kernel code).**  `currentCoreId`'s
+  out-of-range arm and `haltFailClosed` took their `Inhabited (BaseIO _)` from
+  core's `instInhabitedOfMonad`, which compiled `instMonadST`'s whole record
+  into the kernel; its map and seq closures, applied by nothing, left three
+  applications the stricter rule could not decide.
+  `Concurrency.instInhabitedBaseIO` is core's direct `ST` instance, the same
+  default (`fun s => .mk default s`); the panic messages and the halt path
+  are unchanged, and `instMonadST` leaves the exports' IR call graph.
+- **Closure applications (D68).**  Each of the 243 is decided by the mono
+  argument types the compiler records (225: no argument can carry the
+  state, so no callee can make it a hold), by caller-side flow (16), or at
+  its worst callee, which consumes every argument, where that callee could
+  make no hold (2: the two `panic` specialisations).  Anything else fails, as does a declaration with no
+  mono body; none is unresolved.  The type classification reads only
+  binders that take a type, only the fields the compiler lays out as
+  objects, and a quotient as its carrier, so `TCB` is no longer taken to
+  carry the state.
+- **Witnesses (`SeLe4n/Testing/StateHoldWitnesses.lean`).**  Synthetic IR
+  with its mono bodies, run through the same analysis: one per construct row
+  (a relation rule's witness is a hold only that rule finds, a removal
+  rule's a case only that rule clears), and the earlier ones (a hold, a
+  captured state, an unresolved application, one with no mono body, one its
+  types decide, one flow resolves, returned aliases, fields of live
+  parents, a borrowed and an owned pair with equal counts, the pin's two
+  failure directions).  The gate fails unless each is reported.
+- **Break tests.**  With the jump rule removed, three join witnesses fail and
+  295 pins go stale; with a constructor's state-freedom read from its
+  arguments again, the constructed-state and two store witnesses fail;
+  with the `Expr.proj` row removed, the gate fails on an IR construct with
+  no rule.
+- **The plan.**  D68 records the gate's design; the owner's D69 adds SX40,
+  specifications never compile, and SX40–SX50 become SX41–SX51 (the
+  conformance table's row references follow); the owner's addition: SX40's
+  gate also fails if a declaration outside the kernel-image roots' call
+  graph survives as a symbol of the linked kernel image.  `check_declaration_kind_askers.py`
+  records the analysis's type questions.
+
 ## v0.37.68 — The frozen execute phase planned (WS-FZ, docs only)
 
 Registers WS-FZ, the plan to finish the build → freeze → execute

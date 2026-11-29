@@ -25226,4 +25226,82 @@ run_check "INVARIANT" rg -n '^  \| \.irqHandlerAck =>$' SeLe4n/Kernel/API.lean
 # The acknowledge's refusal-carrying arm writes the mask in place.
 run_check "INVARIANT" rg -n '^  \| \.irqHandlerAck =>$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^        RefusalCarrying\.ofChecked \(Architecture\.deviceInterruptLine st line\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+# WS-SX SX39 (D51, D68) — the state-hold gate, sound by construction.  It runs
+# in Tier 2 over the IR call graph of the census's own committing exports,
+# fails on every closure application it cannot decide and on a declaration
+# with no mono body, on an IR construct with no rule and on a rule whose
+# witness did not run, and compares the holds with the pinned list both ways.
+run_check "INVARIANT" rg -n '^run_check_with_timeout "TRACE" lake exe state_hold_gate$' scripts/test_tier2_negative.sh
+run_check "INVARIANT" rg -U -n '^\[\[lean_exe\]\]\nname = "state_hold_gate"\nroot = "tests\.StateHoldGate"$' lakefile.toml
+run_check "INVARIANT" rg -n '^  let f ← IO\.ofExcept <\| env\.evalConst \(Environment → Array Name\) \{\} \(censusModule \+\+ `committingExports\)$' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -n '^def censusModule : Name := `SeLe4n\.Testing\.KernelTransitionReachabilityCensus$' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -U -n '^  for u in r\.unresolved do\n    failures := failures\.push s!"unresolved closure application in \{u\.decl\}' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -n '^  failures := failures \+\+ reconcile found SeLe4n\.Testing\.StateHoldPins\.pinnedHolds$' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -U -n '^  let \(\(ws, ran\), _\) ← SeLe4n\.Testing\.StateHoldWitnesses\.runWitnesses\.toIO coreCtx \{ env \}\n  failures := failures \+\+ ws$' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -U -n '^  let tags := decls\.foldl \(fun a d => declTags d a\) \{\}\n  for t in tags\.toArray\.qsort \(· < ·\) do\n    unless SeLe4n\.Testing\.StateHoldWitnesses\.constructRows\.any \(·\.tag == t\) do\n      failures := failures\.push s!"IR construct with no rule: \{t\}"$' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -U -n '^  for row in SeLe4n\.Testing\.StateHoldWitnesses\.constructRows do\n    unless ran\.contains row\.witness do$' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -n '^    if p\.count > n then out := out\.push s!"NEW HOLD' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    if n < p\.count then out := out\.push s!"STALE PIN' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    \| \.noMono => for \(r, _, _\) in info\.aps do unresolved := unresolved\.push ⟨f, r, "no mono body"⟩$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^def irClosure \(env : Environment\) \(roots : Array Name\) : Array Decl := Id\.run do$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n 'compiledClosure|compiledReplacement' SeLe4n/Testing/StateHoldAnalysis.lean tests/StateHoldGate.lean
+# Every value may share storage with any other its type allows; a rule removes
+# a case only where it proves it.  A join parameter flows from every jump,
+# wherever its argument was computed; a value built by `SystemState.mk` is
+# never state-free; a callee the gate cannot see may return, store and write
+# any argument; the stores a call makes relate values only after it; a root's,
+# an export's and a closure target's parameters are one class with each other
+# and the global atom; a live value is one bound before the call.
+run_check "INVARIANT" rg -n '^        \| \.var y => if c\.scalars\.contains p\.x\.idx then q else q\.flow p\.x\.idx \(\.var y\.idx\) true$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n '\.expr \(\.(ctor|reuse|reset) [^)]*\) .*=> argsFree' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -U -n '^def unseenEqns \(x : Nat\) \(obj : Bool\) \(ys : Array Arg\) \(extra : Array Src\) \(q : Eqns\) : Eqns :=\n  let ss := extra \+\+ argSrcs ys\n' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^  let q := mergeAll q \(ss\.push \(\.atom atomGlobal\)\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    let u := storeClasses r free \(exprEqns c x\.idx e \{\}\) u$' SeLe4n/Testing/StateHoldAnalysis.lean
+# The sixth review round: "may code the gate does not see call this, and from
+# which parameter on" has one answer (`outsideFrom`), read by flow resolution
+# (`openParams`) and the parameter classes, and through them the destructive
+# positions; "does this application build a closure" has one answer
+# (`buildsClosure`), whose unknown-target branch reads the mono closure results.
+run_check "INVARIANT" rg -n '^    if roots\.contains n \|\| isExport env n \|\| initFns\.contains n$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n 'ctx\.roots|minCap\.contains' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    let some k := outsideFrom c \| continue$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^      pctx := pctx\.insert n \(if \(outsideFrom n\)\.isSome then' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^          !p\.borrow && !free\.contains p\.x\.idx && wc\.contains \(u1\.find p\.x\.idx\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    \| none => fnResults\.contains fn$' SeLe4n/Testing/StateHoldAnalysis.lean
+# The seventh review round: a failed derivation is never an empty one.  An
+# unaligned extern writes every object it is handed, borrowed included; an
+# extern's signature is read through its action's head; a callee with no
+# positions, or a position past them, is destructive; and every partial
+# derivation the kernel's run records has a row and a witness.
+run_check "INVARIANT" rg -n '^        d := d\.insert n \(ps\.map fun p => p\.ty\.isPossibleRef\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n 'fun p => !p\.borrow && !p\.ty\.isScalar' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^  let \(body, bts\) ← peelUnfolding ci\.type ps\.size$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^  let destr \(c : Name\) \(j : Nat\) : Bool := \(\(pd\.get\? c\)\.bind \(·\[j\]\?\)\)\.getD true$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n 'failures := failures\.push s!"partial derivation with no row: \{t\}"' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -n 'failures := failures\.push s!"partial derivation \{row\.tag\}: its witness did not run: \{row\.witness\}"' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -n '^      let live \(y : Nat\) : Bool := y != x\.idx && bound\.contains y && \(borrowed\.contains y \|\| ls\.contains y\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n '^(partial )?def (shareGraph|sharers|edgesOf|bodyEdges|aliasSummaries|facts|destrSet|stateTargets|mayBeWritten|liveIn|relHits|relatives|hits|incsOf) ' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^        \| some v => !v\.labels\.isEmpty && v\.types\.isEmpty && v\.labels\.all fun \(c, k\) => match sig\.arity c with$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^        \| some n => ys\.size - s \+ k < n$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^  let key := \(if state then \x60«mode:state» else \x60«mode:closure»\) \+\+ target \+\+ c$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^  if r \|\| seen\.isEmpty then modify \(·\.insert key r\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -U -n '^  let env0 ← importModules #\[\{ module := \x60Init \}\] \{\}\n  let \(\(tws, tran\), _\) ← SeLe4n\.Testing\.StateHoldWitnesses\.runTypeWitnesses\.toIO coreCtx \{ env := env0 \}\n  failures := failures \+\+ tws$' tests/StateHoldGate.lean
+# The fifth review round's removal-rule audit: an unseen callee writes the
+# closure it runs; a flow-resolved target writing a captured parameter writes
+# the closure; an extern may run a closure it is handed and keep what it is
+# handed; a thunk, a task and the unsafe cast targets may hold the state; a
+# packed type's field may; a cell passed to code is not read as its
+# constructor's arguments.
+run_check "INVARIANT" rg -n '^  ss\.foldl \(fun q s => match s with \| \.var y => q\.write y \| \.atom _ => q\) q$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^        let q := if \(List\.range k\)\.any \(fun j => \(\(c\.d\.get\? f\)\.map \(·\.getD j true\)\)\.getD true\) then q\.write y else q$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^      dw := dw\.push \(\(!p\.borrow && holds\) \|\| runs\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    writesAt c f ys 0 0 \(mergeAll q \(\(argSrcs ys\)\.push \(\.atom atomGlobal\)\)\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^  if c == \x60\x60Thunk \|\| c == \x60\x60Task \|\| c == \x60\x60NonScalar \|\| c == \x60\x60PNonScalar then return true$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^            ty := b\.instantiate1 \(if k ≥ ii\.numParams && takesType d then placeholder 0 else \.sort \.zero\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^          if esc\.contains x then m else m\.insert x ys$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^          if !info\.escaping\.contains x then return own$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n 'info\.sets\.any' SeLe4n/Testing/StateHoldAnalysis.lean
+# The kernel's `BaseIO` panics resolve to core's direct `ST` default, so no
+# `Monad` record of `ST` is compiled into the kernel.
+run_check "INVARIANT" rg -U -n '^instance instInhabitedBaseIO \{α : Type\} \[Inhabited α\] : Inhabited \(BaseIO α\) :=\n  inferInstanceAs \(Inhabited \(ST IO\.RealWorld α\)\)$' SeLe4n/Kernel/Concurrency/Types.lean
 finalize_report

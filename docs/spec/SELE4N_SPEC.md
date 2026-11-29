@@ -49,10 +49,10 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.68` (`lakefile.toml`) |
+| **Package version** | `0.37.69` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 711,054 across 718 Lean files |
-| **Test LoC** | 91,919 across 71 Lean test suites |
+| **Production LoC** | 716,088 across 721 Lean files |
+| **Test LoC** | 92,039 across 72 Lean test suites |
 | **Proved declarations** | 27,333 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
@@ -1300,7 +1300,7 @@ internal; nothing a thread writes names one.
     (`syscallReturnOutcome`, `syscallSuccessOutcome_returns_runnable`). The
     core resumes the thread the committed state runs on it
     (`restoreTargetOnCore`). Where a caller stopped inside its own syscall
-    resumes is WS-SX SX43.1.
+    resumes is WS-SX SX44.1.
   - NBSend, NBRecv and NBWait do not block. An NBSend to an endpoint with no
     receiver drops the message, and its drop decision is non-interfering
     (`sendDropsMessage_lowEquivalent`).
@@ -1363,6 +1363,27 @@ internal; nothing a thread writes names one.
     allocates nothing: the reply leg and pop run in place and the receive
     endpoint is read on the state they left, each fast form equal to the
     specification's route (`replyRecvAfterReplyRoute_eq`).
+  - **The state-hold gate.** A call that passes the state at a destructive
+    position while its caller keeps the state live makes the callee meet a
+    shared state and copy it. Tier 2's `lake exe state_hold_gate` reads the
+    compiled IR the committing exports reach and finds every such call, and
+    every value that may hold the state passed at a destructive position
+    while another live value may share its storage. Sharing is
+    over-approximated by construction: every value may share what its type
+    allows, each IR construct has a transfer rule with a planted witness (the
+    gate fails on a construct with no rule), only proved rules remove a
+    case, and a derivation that fails or is partial takes the worst case or
+    fails the gate; an unseen callee, an unseen closure's code and an extern may write
+    what a closure they are handed captured. A declaration code the gate
+    does not see may call (a root, an export, an initializer, a closure's
+    target) has parameters no known caller resolves and that may share
+    anything, and a write through a parameter writes every parameter it may
+    share with. Every closure built or kept over such a value at a
+    destructive position counts too, however the application was decided. Each must be
+    on the pinned list (`SeLe4n/Testing/StateHoldPins.lean`), which may only
+    shrink, and each pinned entry must still have its holds behind it. A
+    closure application is decided by the argument types the compiler records,
+    by flow, or at a worst callee that makes no hold; any other fails the gate.
   - A Call that links no reply delivers its message and leaves the caller
     `Inactive` (`sendIPC`, `receiveIPC`). This happens when no reply object
     waits, or when the sender holds neither Grant nor GrantReply. It runs in
