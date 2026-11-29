@@ -41,26 +41,38 @@ unsafe def main (args : List String) : IO UInt32 := do
   enableInitializersExecution
   let env ← importModules #[{ module := censusModule }] {} (loadExts := true)
   let mut failures : Array String := #[]
-  let (ws, _) ← SeLe4n.Testing.StateHoldWitnesses.runWitnesses.toIO coreCtx { env }
+  let ((ws, ran), _) ← SeLe4n.Testing.StateHoldWitnesses.runWitnesses.toIO coreCtx { env }
   failures := failures ++ ws
   -- the type analysis's witnesses declare their own state type, so they run
   -- where the kernel's is absent
   let env0 ← importModules #[{ module := `Init }] {}
-  let (tws, _) ← SeLe4n.Testing.StateHoldWitnesses.runTypeWitnesses.toIO coreCtx { env := env0 }
+  let ((tws, tran), _) ← SeLe4n.Testing.StateHoldWitnesses.runTypeWitnesses.toIO coreCtx { env := env0 }
   failures := failures ++ tws
+  let ran := ran ++ tran
   let roots ← committingExportsOf env
   IO.println s!"committing exports: {roots.size}"
   -- a failed derivation is not an empty one
   if roots.isEmpty then failures := failures.push "no committing export derived"
   let decls := irClosure env roots
   if decls.isEmpty then failures := failures.push "no IR declaration reached"
+  -- every construct of the IR read has a row, and every row's witness ran
+  let tags := decls.foldl (fun a d => declTags d a) {}
+  for t in tags.toArray.qsort (· < ·) do
+    unless SeLe4n.Testing.StateHoldWitnesses.constructRows.any (·.tag == t) do
+      failures := failures.push s!"IR construct with no rule: {t}"
+  for row in SeLe4n.Testing.StateHoldWitnesses.constructRows do
+    unless ran.contains row.witness do
+      failures := failures.push s!"construct {row.tag}: its witness did not run: {row.witness}"
+  if args.contains "--constructs" then
+    for row in SeLe4n.Testing.StateHoldWitnesses.constructRows do
+      IO.println s!"| `{row.tag}` | {row.rule} | {row.witness} | {if tags.contains row.tag then "yes" else "no"} |"
   let act : CoreM Report :=
     analyseDecls decls (roots.foldl (·.insert ·) {}) (fun n => Lean.Compiler.LCNF.getMonoDecl? n)
   let (r, _) ← act.toIO coreCtx { env }
   IO.println s!"closure: {r.decls} IR bodies; {r.apSites} closure applications: {r.byType} decided by type, {r.byFlow} by flow, {r.byLiveness} by liveness, {r.unresolved.size} unresolved"
   for u in r.unresolved do
     failures := failures.push s!"unresolved closure application in {u.decl} (x_{u.var}): {u.reason}"
-  IO.println s!"alias summary: {r.aliasPositions} of {r.aliasOf} parameter positions may be returned as an alias, {r.aliasDecided} decided by the bodies and the externs' signatures ({r.externsDecided} externs), {r.aliasPositions - r.aliasDecided} only where a result is taken to alias every argument (a closure's, or one of {r.externsUndecided} externs whose signature does not line up)"
+  IO.println s!"sharing: {r.shareRounds} rounds; {r.aliasPositions} of {r.aliasOf} parameter positions may share storage with their declaration's result; {r.externsDecided} externs by signature, {r.externsUndecided} failing closed (their signature does not line up)"
   let found := tally r.holds
   let details := r.holds.foldl (fun (m : Std.HashMap String Nat) h => m.insert h.detail (m.getD h.detail 0 + 1)) {}
   let byKind := (details.toList.toArray.qsort (fun a b => a.1 < b.1)).toList.map fun (k, n) => k ++ " " ++ toString n
@@ -69,10 +81,24 @@ unsafe def main (args : List String) : IO UInt32 := do
   -- `--explain NAME`: the positions the analysis derived for one IR declaration
   if let some n := (args.dropWhile (· != "--explain")).drop 1 |>.head? then
     let nm := n.toName
-    IO.println s!"EXPLAIN {n}: state {r.pd.getD nm #[]} any {r.pdAny.getD nm #[]} alias {r.ra.getD nm #[]}"
+    IO.println s!"EXPLAIN {n}: destructive {r.d.getD nm #[]} result shares {(r.sums.getD nm {}).result} merges {(r.sums.getD nm {}).merges}"
     if let some d := decls.find? (·.name == nm) then IO.println (toString (format d))
     for h in r.holds do
       if h.f == nm then IO.println s!"SITE x_{h.site} {h.kind} -> {h.g}: x_{h.arg} shares with live x_{h.rel}"
+  -- `--why`: what binds the live value each `field` or `alias` hold shares with
+  if args.contains "--why" then
+    let mut hist : Std.HashMap String Nat := {}
+    for h in r.holds do
+      if h.kind == "field" || h.kind == "alias" then
+        let what := match decls.find? (·.name == h.f) with
+          | some (.fdecl _ ps _ b _) => match (DeclInfo.ofDecl ps b).defs.get? h.rel with
+            | some (.param _) => "param"
+            | some (.join _) => "join"
+            | some (.expr e) => exprTag e
+            | none => "unbound"
+          | _ => "no body"
+        hist := hist.insert what (hist.getD what 0 + 1)
+    IO.println s!"WHY {hist.toList}"
   if args.contains "--print" then
     for p in found do IO.println s!"HOLD\t{p.kind}\t{p.caller}\t{p.callee}\t{p.count}"
   failures := failures ++ reconcile found SeLe4n.Testing.StateHoldPins.pinnedHolds

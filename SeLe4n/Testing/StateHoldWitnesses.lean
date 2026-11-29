@@ -283,6 +283,176 @@ def underCaller : Decl :=
      .vdecl (v 3) .object (.fap `stateHoldWitness.underApplier #[.var (v 2), .var (v 1)]) <|
      .ret (.var (v 3))) {}
 
+/-! ### One witness per construct
+
+Each row of `constructRows` names the witness below that plants its rule: a
+relation rule's witness is a hold the rule alone finds, a removal rule's a
+case the rule alone clears (without it the default, may share, would hold). -/
+
+private def W : Name := `stateHoldWitness
+private def fap (f : Name) (ys : Array Nat) : IR.Expr := .fap (W ++ f) (ys.map fun i => .var (v i))
+private def keep (a b : Nat) (r : Nat := 99) : FnBody :=
+  .vdecl (v r) .object (.ctor pairCtor #[.var (v a), .var (v b)]) (.ret (.var (v r)))
+private def fresh (x : Nat) (k : FnBody) : FnBody := .vdecl (v x) .object (.ctor pairCtor #[.erased, .erased]) k
+private def fd (n : Name) (ps : Array IR.Param) (b : FnBody) : Decl := .fdecl (W ++ n) ps .object b {}
+
+/-- The state kept live across a join point whose argument the continuation
+computes after the join point is declared (`a := identity s; jmp j a`), the
+join point writing its parameter: one alias hold. -/
+def lateJoin : Decl := fd `lateJoin #[p 1]
+  (.inc (v 1) 1 true false <|
+   .jdecl ⟨9⟩ #[p 3] (.vdecl (v 4) .object (fap `consume #[3]) (keep 1 4))
+     (.vdecl (v 2) .object (fap `identity #[1]) (.jmp ⟨9⟩ #[.var (v 2)])))
+
+/-- A state built by `SystemState.mk` from a field whose type holds no state,
+kept live while what `identity` returns of it is written: one alias hold. -/
+def builtState : Decl := fd `builtState #[p 1]
+  (.vdecl (v 2) .object (.ctor stateCtor #[.var (v 1)]) <|
+   .inc (v 2) 1 true false <|
+   .vdecl (v 3) .object (fap `identity #[2]) <|
+   .vdecl (v 4) .object (fap `consume #[3]) (keep 2 4))
+
+/-- A constructor over the state, written while the state stays live: a field hold. -/
+def ctorHolder : Decl := fd `ctorHolder #[p 1]
+  (.inc (v 1) 1 true false <|
+   .vdecl (v 2) .object (.ctor pairCtor #[.var (v 1), .erased]) <|
+   .vdecl (v 3) .object (fap `consume #[2]) (keep 1 3))
+
+/-- A cell reused for a constructor over the state, written while the state is live. -/
+def reuseHolder : Decl := fd `reuseHolder #[p 1]
+  (.inc (v 1) 1 true false <| fresh 2 <|
+   .vdecl (v 3) .object (.reset 2 (v 2)) <|
+   .vdecl (v 4) .object (.reuse (v 3) pairCtor false #[.var (v 1), .erased]) <|
+   .vdecl (v 5) .object (fap `consume #[4]) (keep 1 5))
+
+/-- A reset token of the state, written while the state is live: the token is
+a scalar or the cell of a value no other holds, so no hold. -/
+def resetHolder : Decl := fd `resetHolder #[p 1]
+  (.inc (v 1) 1 true false <|
+   .vdecl (v 2) .object (.reset 1 (v 1)) <|
+   .vdecl (v 3) .object (fap `consume #[2]) (keep 1 3))
+
+/-- A field of a constructor built here, over the state and a fresh cell: the
+fresh cell's field, written while the state is live, is no hold. -/
+def knownField : Decl := fd `knownField #[p 1]
+  (.inc (v 1) 1 true false <| fresh 2 <|
+   .vdecl (v 3) .object (.ctor pairCtor #[.var (v 1), .var (v 2)]) <|
+   .vdecl (v 4) .object (.proj 1 (v 3)) <|
+   .inc (v 4) 1 true false <|
+   .vdecl (v 5) .object (fap `consume #[4]) (keep 1 5))
+
+/-- A scalar read from the state (`e`), boxed and written while the state is
+live: a scalar holds no storage, so no hold. -/
+def scalarRead (n : Name) (e : IR.Expr) : Decl := fd n #[p 1]
+  (.inc (v 1) 1 true false <|
+   .vdecl (v 2) .usize e <|
+   .vdecl (v 3) .object (.box .usize (v 2)) <|
+   .vdecl (v 4) .object (fap `consume #[3]) (keep 1 4))
+
+/-- A box of the state, written while the state is live: a field hold. -/
+def boxHolder : Decl := fd `boxHolder #[p 1]
+  (.inc (v 1) 1 true false <|
+   .vdecl (v 2) .object (.box .object (v 1)) <|
+   .vdecl (v 3) .object (fap `consume #[2]) (keep 1 3))
+
+/-- Literals written while the state is live: fresh, and holding no state. -/
+def litWriter : Decl := fd `litWriter #[p 1]
+  (.inc (v 1) 1 true false <|
+   .vdecl (v 2) .object (.lit (.str "s")) <|
+   .vdecl (v 3) .object (.lit (.num 7)) <|
+   .vdecl (v 4) .object (fap `consumeFirst #[2, 3]) (keep 1 4))
+
+/-- `writer` writes its parameter in place by `body`; `writerCaller` passes it
+the state and keeps the state live: one state hold. -/
+def writer (n : Name) (body : FnBody) : Decl := fd n #[p 1] body
+def writerCaller (n w : Name) : Decl := fd n #[p 1]
+  (.inc (v 1) 1 true false <| .vdecl (v 2) .object (fap w #[1]) (keep 1 2))
+
+/-- A uniqueness test, a tag write, a scalar field write: each a write in place. -/
+def sharedTester : Decl := writer `sharedTester (.vdecl (v 2) .uint8 (.isShared (v 1)) (.ret (.var (v 1))))
+def tagWriter : Decl := writer `tagWriter (.setTag (v 1) 1 (.ret (.var (v 1))))
+def usetWriter : Decl := writer `usetWriter
+  (.vdecl (v 2) .usize (.lit (.num 0)) <| .uset (v 1) 0 (v 2) (.ret (.var (v 1))))
+def ssetWriter : Decl := writer `ssetWriter
+  (.vdecl (v 2) .uint64 (.lit (.num 0)) <| .sset (v 1) 1 0 (v 2) .uint64 (.ret (.var (v 1))))
+
+/-- Count changes and a free are no write: `counter` counts its parameter up
+and down, `deleter` frees it; passing the live state to either is no hold. -/
+def counter : Decl := writer `counter (.inc (v 1) 1 true false <| .dec (v 1) 1 true false (.ret (.var (v 1))))
+def deleter : Decl := writer `deleter (.del (v 1) (fresh 2 (.ret (.var (v 2)))))
+def nowhere : Decl := writer `nowhere .unreachable
+
+/-- Two values read from one constant, one written while the other is live:
+both are the constant's storage, so one alias hold. -/
+def constant : Decl := .fdecl (W ++ `constant) #[] .object (fresh 1 (.ret (.var (v 1)))) {}
+def constantReader : Decl := fd `constantReader #[p 1]
+  (.vdecl (v 2) .object (fap `constant #[]) <|
+   .vdecl (v 3) .object (fap `constant #[]) <|
+   .vdecl (v 4) .object (fap `consume #[3]) (keep 2 4))
+
+/-- A closure over the state (of `identity2`, which consumes nothing), kept
+live while the state is written: a field hold. -/
+def identity2 : Decl := fd `identity2 #[p 1, p 2] (.ret (.var (v 1)))
+def closureKeeper : Decl := fd `closureKeeper #[p 1]
+  (.inc (v 1) 1 true false <|
+   .vdecl (v 2) .object (.pap (W ++ `identity2) #[.var (v 1)]) <|
+   .vdecl (v 3) .object (fap `consume #[1]) (keep 2 3))
+
+/-- What a closure over the state returns, written while the state is live:
+its callee is unseen (its types decide the application), so its result may be
+what it captured: one alias hold. -/
+def closureResult : Decl := fd `closureResult #[p 1]
+  (.inc (v 1) 1 true false <|
+   .vdecl (v 2) .object (.pap (W ++ `identity2) #[.var (v 1)]) <|
+   .vdecl (v 5) .object (.lit (.num 0)) <|
+   .vdecl (v 3) .object (.ap (v 2) #[.var (v 5)]) <|
+   .vdecl (v 4) .object (fap `consume #[3]) (keep 1 4))
+
+/-- A field write that stores the state into a fresh cell, the cell written
+while the state is live: one alias hold. -/
+def setStorer : Decl := fd `setStorer #[p 1]
+  (.inc (v 1) 1 true false <| fresh 2 <|
+   .set (v 2) 0 (.var (v 1)) <|
+   .vdecl (v 3) .object (fap `consume #[2]) (keep 1 3))
+
+/-- A callee that stores its second parameter into its first; its caller
+writes the first while the second (the state) is live: one alias hold, and two
+state holds on the callee itself (it writes the cell its caller keeps, and the
+value it stores there is of that cell's class). -/
+def storer : Decl := fd `storer #[p 1, p 2] (.set (v 1) 0 (.var (v 2)) (fresh 3 (.ret (.var (v 3)))))
+def storeCaller : Decl := fd `storeCaller #[p 1]
+  (.inc (v 1) 1 true false <| fresh 2 <|
+   .inc (v 2) 1 true false <|
+   .vdecl (v 3) .object (fap `storer #[2, 1]) <|
+   .vdecl (v 4) .object (fap `consume #[2]) (keep 1 4))
+
+/-- A hold inside a case alternative. -/
+def caseHolder : Decl := fd `caseHolder #[p 1]
+  (.inc (v 1) 1 true false <|
+   .case `Prod (v 1) .object #[.ctor pairCtor (.vdecl (v 2) .object (fap `consume #[1]) (keep 1 2)),
+     .default (.ret (.var (v 1)))])
+
+/-- `pairWriter x₁ x₂` writes its first parameter while the second is live. -/
+def pairWriter (n : Name) : Decl := fd n #[p 1, p 2] (.vdecl (v 3) .object (fap `consume #[1]) (keep 2 3))
+/-- Calls `pairWriter` with the state and a fresh cell (`same`: the state twice). -/
+def pairCaller (n w : Name) (same : Bool) : Decl := fd n #[p 1]
+  (.inc (v 1) 1 true false <| fresh 2 <|
+   .vdecl (v 3) .object (fap w #[1, if same then 1 else 2]) (.ret (.var (v 3))))
+
+/-- An extern's result holds what its signature says: `Array.push` of the
+state onto a fresh array, written while the state is live (its type argument
+passed erased): one alias hold. -/
+def externHolder (ps : Nat) : Decl := fd `externHolder #[p 1]
+  (.inc (v 1) 1 true false <| fresh 2 <|
+   .vdecl (v 3) .object (.fap ``Array.push ((List.replicate (ps - 2) Arg.erased).toArray ++ #[.var (v 2), .var (v 1)])) <|
+   .vdecl (v 4) .object (fap `consume #[3]) (keep 1 4))
+
+/-- A root writing the state while a join parameter is live that every jump
+passes a `Nat`: the parameter's type is its arguments', so it holds no state
+and shares nothing with the state, though a root's parameters may share. -/
+def joinTyped : Decl := fd `joinTyped #[p 1, p 2]
+  (.jdecl ⟨9⟩ #[p 3] (.vdecl (v 4) .object (fap `consume #[1]) (keep 3 4)) (.jmp ⟨9⟩ #[.var (v 2)]))
+
 /-- The types the type-analysis witnesses ask about, declared into an
 environment without the kernel (`runTypeWitnesses`): a stand-in state type
 holding only a `Nat` (no closure, so the two query modes disagree on what holds
@@ -310,15 +480,17 @@ def run (decls : Array Decl) (roots : List Name)
     (mono : List (Name × Lean.Compiler.LCNF.Decl) := []) : CoreM Report :=
   analyseDecls decls (roots.foldl (·.insert ·) {}) fun n => pure ((mono.lookup n))
 
-def expect (out : Array String) (what : String) (ok : Bool) : Array String :=
-  if ok then out else out.push s!"witness not reported as planted: {what}"
+/-- A witness's verdict: the failures so far and the witnesses run. -/
+def expect (out : Array String × Array String) (what : String) (ok : Bool) : Array String × Array String :=
+  (if ok then out.1 else out.1.push s!"witness not reported as planted: {what}", out.2.push what)
 
 def holdKeys (r : Report) : List (String × String × String × Nat) :=
   (tally r.holds).toList.map fun h => (h.kind, h.caller, h.callee, h.count)
 
-/-- Every planted witness, run through the gate's own analysis: the failures. -/
-def runWitnesses : CoreM (Array String) := do
-  let mut out : Array String := #[]
+/-- Every planted witness, run through the gate's own analysis: the failures,
+and the witnesses run. -/
+def runWitnesses : CoreM (Array String × Array String) := do
+  let mut out : Array String × Array String := (#[], #[])
   let w := `stateHoldWitness
   let r ← run #[consume, holder] [w ++ `holder]
   out := expect out "a hold" (holdKeys r == [("state", toString (w ++ `holder), toString (w ++ `consume), 1)])
@@ -398,16 +570,87 @@ def runWitnesses : CoreM (Array String) := do
   out := expect out "an under-applied closure application captures the state"
     (r.byFlow == 1 && r.unresolved.isEmpty &&
      holdKeys r == [("capture", toString a, toString (w ++ `consumeFirst), 1)])
+  let jt := W ++ `joinTyped
+  let r ← run #[consume, joinTyped] [jt] [(jt, typedMono jt #[stateTy, .const ``Nat []])]
+  out := expect out "a join parameter's type is its arguments'" r.holds.isEmpty
+  -- one witness per construct (`constructRows`)
+  let k (n : Name) : String := toString (W ++ n)
+  let one (kind : String) (f g : Name) : List (String × String × String × Nat) := [(kind, k f, k g, 1)]
+  let r ← run #[consume, identity, lateJoin] [W ++ `lateJoin]
+  out := expect out "a join argument computed after the join point" (holdKeys r == one "alias" `lateJoin `consume)
+  let r ← run #[consume, identity, builtState] [W ++ `builtState] [(W ++ `builtState, typedMono (W ++ `builtState) #[.const ``Nat []])]
+  out := expect out "a state built from fields that hold no state" (holdKeys r == one "alias" `builtState `consume)
+  let r ← run #[consume, ctorHolder] [W ++ `ctorHolder]
+  out := expect out "a constructor holds its arguments" (holdKeys r == one "field" `ctorHolder `consume)
+  let r ← run #[consume, reuseHolder] [W ++ `reuseHolder]
+  out := expect out "a reused cell holds its arguments" (holdKeys r == one "field" `reuseHolder `consume)
+  let r ← run #[consume, resetHolder] [W ++ `resetHolder]
+  out := expect out "a reset token shares no storage" r.holds.isEmpty
+  let r ← run #[consume, knownField] [W ++ `knownField]
+  out := expect out "a field of a constructor built here is its argument" r.holds.isEmpty
+  let r ← run #[consume, scalarRead `uprojRead (.uproj 0 (v 1))] [W ++ `uprojRead]
+  out := expect out "a scalar field read holds no storage" r.holds.isEmpty
+  let r ← run #[consume, scalarRead `sprojRead (.sproj 0 0 (v 1))] [W ++ `sprojRead]
+  out := expect out "a scalar read at an offset holds no storage" r.holds.isEmpty
+  let r ← run #[consume, scalarRead `unboxRead (.unbox (v 1))] [W ++ `unboxRead]
+  out := expect out "an unboxed scalar holds no storage" r.holds.isEmpty
+  let r ← run #[consume, boxHolder] [W ++ `boxHolder]
+  out := expect out "a box of a value is that value" (holdKeys r == one "field" `boxHolder `consume)
+  let r ← run #[consumeFirst, litWriter] [W ++ `litWriter]
+  out := expect out "a literal is fresh and holds no state" r.holds.isEmpty
+  for (wd, what) in [(sharedTester, "a uniqueness test is a write"), (tagWriter, "a tag write is a write"),
+      (usetWriter, "a word field write is a write"), (ssetWriter, "a scalar field write is a write")] do
+    let c := wd.name.appendAfter "Caller"
+    let r ← run #[wd, writerCaller (c.replacePrefix W .anonymous) (wd.name.replacePrefix W .anonymous)] [c]
+    out := expect out what (holdKeys r == [("state", toString c, toString wd.name, 1)])
+  let mut quiet := true
+  for wd in [counter, deleter, nowhere] do
+    let c := wd.name.appendAfter "Caller"
+    let r ← run #[wd, writerCaller (c.replacePrefix W .anonymous) (wd.name.replacePrefix W .anonymous)] [c]
+    quiet := quiet && r.holds.isEmpty
+  out := expect out "a count change, a free and an unreachable body are no write" quiet
+  let r ← run #[consume, constant, constantReader] [W ++ `constantReader]
+  out := expect out "two values read from one constant may share" (holdKeys r == one "alias" `constantReader `consume)
+  let r ← run #[consume, identity2, closureKeeper] [W ++ `closureKeeper]
+  out := expect out "a closure holds what it captured" (holdKeys r == one "field" `closureKeeper `consume)
+  let r ← run #[consume, identity2, closureResult] [W ++ `closureResult]
+    [(W ++ `closureResult, typedMono (W ++ `closureResult) #[stateTy])]
+  out := expect out "a closure's result may be what it captured" (holdKeys r == one "alias" `closureResult `consume)
+  let r ← run #[consume, setStorer] [W ++ `setStorer]
+  out := expect out "a field write stores its value" (holdKeys r == one "alias" `setStorer `consume)
+  let r ← run #[consume, storer, storeCaller] [W ++ `storeCaller]
+  out := expect out "a value a callee stores into another is shared"
+    ((holdKeys r).length == 2 && (holdKeys r).contains ("alias", k `storeCaller, k `consume, 1) &&
+     (holdKeys r).contains ("state", k `storeCaller, k `storer, 2))
+  let r ← run #[consume, caseHolder] [W ++ `caseHolder]
+  out := expect out "a hold in a case alternative" (holdKeys r == one "state" `caseHolder `consume)
+  let r ← run #[consume, pairWriter `rootPair] [W ++ `rootPair]
+  out := expect out "the parameters of a root may share" (holdKeys r == one "alias" `rootPair `consume)
+  let r ← run #[consume, pairWriter `disjointPair, pairCaller `disjointCaller `disjointPair false] [W ++ `disjointCaller]
+  out := expect out "parameters every caller passes disjoint are distinct" r.holds.isEmpty
+  let r ← run #[consume, pairWriter `sharedPair, pairCaller `sharedCaller `sharedPair true] [W ++ `sharedCaller]
+  out := expect out "parameters a caller passes sharing values are one class" (holdKeys r == one "alias" `sharedPair `consume)
+  match findEnvDecl (← getEnv) ``Array.push with
+  | some ext@(.extern _ ps _ _) =>
+    let r ← run #[consume, ext, externHolder ps.size] [W ++ `externHolder]
+    out := expect out "an extern's result holds what its signature says" (holdKeys r == one "alias" `externHolder `consume)
+  | _ => out := expect out "an extern's result holds what its signature says" false
+  let bx := W ++ `boxedApplier ++ `_boxed
+  let r ← run #[applier bx] [bx] [(W ++ `boxedApplier, applierMono (W ++ `boxedApplier) (.const ``Nat []))]
+  out := expect out "a boxed wrapper is decided by its base's mono body" (r.byType == 1 && r.unresolved.isEmpty)
+  let sp := Name.mkStr (W ++ `holder ++ `_at_ ++ W ++ `caller) "spec_0"
+  let r ← run #[consume, .fdecl sp #[p 1] .object (.vdecl (v 2) .object (fap `consume #[1]) (keep 1 2)) {}] [sp]
+  out := expect out "a specialisation is read like any declaration" (holdKeys r == [("state", toString sp, k `consume, 1)])
   return out
 
 /-- The type analysis's witnesses, run in an environment without the kernel
 (the gate passes one that imports only `Init`): one answer per question,
 whatever was asked before.  The failures. -/
-def runTypeWitnesses : CoreM (Array String) := do
+def runTypeWitnesses : CoreM (Array String × Array String) := do
   let w := `stateHoldWitness
-  let mut out : Array String := #[]
+  let mut out : Array String × Array String := (#[], #[])
   unless ← declareWitnessTypes do
-    return #["witness types not declared: the environment already has a state type"]
+    return (#["witness types not declared: the environment already has a state type"], #[])
   let wr : Lean.Expr := .const (w ++ `Wrapper) []
   let (b, _) ← (mayHoldState wr).run {}
   out := expect out "a type holding the state in a field" b
@@ -416,4 +659,68 @@ def runTypeWitnesses : CoreM (Array String) := do
   let (b, _) ← (do let _ ← mayHoldState (.const (w ++ `Outer) []); mayHoldState (.const (w ++ `Inner) [])).run {}
   out := expect out "an answer found under an enclosing type's cut is not kept" b
   return out
+/-- A row of the construct table: an IR construct (`declTags`), or a rule
+over several, with its transfer rule and the witness that plants it. -/
+structure ConstructRow where
+  tag : String
+  rule : String
+  witness : String
+
+/-- Every construct the analysis reads, its rule and its witness.  The gate
+fails on a construct of the IR with no row, and on a row whose witness did not
+run. -/
+def constructRows : Array ConstructRow := #[
+  ⟨"Decl.fdecl", "its body is read; its summary, destructive positions and parameter classes are one least fixpoint over every body", "a hold"⟩,
+  ⟨"Decl.extern", "its signature decides what its result may share and which positions it writes, failing closed where it does not line up; its result may also be the global atom; it may store any argument into any other", "an extern's result holds what its signature says"⟩,
+  ⟨"Param.owned", "its own atom; a root's, an export's or a closure target's parameters are one class with each other and the global atom, another's as its callers pass", "the parameters of a root may share"⟩,
+  ⟨"Param.borrowed", "live throughout the body, never a destructive position", "a borrowed state passed to a destructive consumer"⟩,
+  ⟨"Name.boxed", "a `_boxed` wrapper's closure applications are decided by its base declaration's mono body", "a boxed wrapper is decided by its base's mono body"⟩,
+  ⟨"Name.specialisation", "read like any declaration, by its own mono body", "a specialisation is read like any declaration"⟩,
+  ⟨"Arg.var", "the variable's atoms", "a hold"⟩,
+  ⟨"Arg.erased", "no value: relates nothing", "an extern's result holds what its signature says"⟩,
+  ⟨"VarType.scalar", "a scalar holds no storage (removal)", "a scalar field read holds no storage"⟩,
+  ⟨"FnBody.vdecl", "binds its expression's rule; the stores a call makes relate values only after it", "an extern's result holds what its signature says"⟩,
+  ⟨"FnBody.jdecl", "its body is read with what is bound before it and its parameters, and with every store of the body", "a state written under a join parameter's name while the original is live"⟩,
+  ⟨"FnBody.jmp", "each argument flows into its parameter, wherever the argument was computed", "a join argument computed after the join point"⟩,
+  ⟨"FnBody.set", "a write of its target; the stored value and the target become one class", "a field write stores its value"⟩,
+  ⟨"FnBody.setTag", "a write of its target", "a tag write is a write"⟩,
+  ⟨"FnBody.uset", "a write of its target", "a word field write is a write"⟩,
+  ⟨"FnBody.sset", "a write of its target", "a scalar field write is a write"⟩,
+  ⟨"FnBody.inc", "no write, no relation", "a count change, a free and an unreachable body are no write"⟩,
+  ⟨"FnBody.dec", "no write, no relation", "a count change, a free and an unreachable body are no write"⟩,
+  ⟨"FnBody.del", "no write, no relation", "a count change, a free and an unreachable body are no write"⟩,
+  ⟨"FnBody.case", "each alternative is read", "a hold in a case alternative"⟩,
+  ⟨"Alt.ctor", "its body is read", "a hold in a case alternative"⟩,
+  ⟨"Alt.default", "its body is read", "a hold in a case alternative"⟩,
+  ⟨"FnBody.ret", "the returned variable's atoms make the summary", "a returned argument written while the original is live"⟩,
+  ⟨"FnBody.unreachable", "relates nothing", "a count change, a free and an unreachable body are no write"⟩,
+  ⟨"Expr.ctor", "a fresh atom and every argument's; `SystemState.mk` is never state-free", "a constructor holds its arguments"⟩,
+  ⟨"Rule.constructedState", "no rule makes a value built by `SystemState.mk` state-free", "a state built from fields that hold no state"⟩,
+  ⟨"Expr.reset", "a write of the value it resets; the token is a scalar or a cell no other value holds, so a fresh atom (removal)", "a reset token shares no storage"⟩,
+  ⟨"Expr.reuse", "a fresh atom, the token's and every argument's", "a reused cell holds its arguments"⟩,
+  ⟨"Expr.proj", "its parent's atoms", "a field written while its parent is live"⟩,
+  ⟨"Rule.knownField", "a field of a constructor built here and never set is that argument (removal)", "a field of a constructor built here is its argument"⟩,
+  ⟨"Expr.uproj", "its parent's atoms; a scalar has none", "a scalar field read holds no storage"⟩,
+  ⟨"Expr.sproj", "its parent's atoms; a scalar has none", "a scalar read at an offset holds no storage"⟩,
+  ⟨"Expr.fap", "a fresh atom and each argument the callee's summary relates to its result; the callee's stores; its destructive positions are writes", "a hold"⟩,
+  ⟨"Rule.constant", "a constant's value is the global atom", "two values read from one constant may share"⟩,
+  ⟨"Expr.pap", "a fresh atom holding every captured argument; the target's destructive positions are writes, and a capture at one is a hold", "a closure built over the state"⟩,
+  ⟨"Rule.captured", "a closure holds what it captured", "a closure holds what it captured"⟩,
+  ⟨"Expr.ap", "the closure's atoms; flow-resolved, each target's summary, stores and writes; otherwise an unseen callee: every argument, the global atom, any store, every write", "a closure's result may be what it captured"⟩,
+  ⟨"Rule.applicationByType", "an application its mono types decide passes no argument that may hold the state (removal)", "a closure application its types decide"⟩,
+  ⟨"Rule.applicationByFlow", "an application flow resolves takes its targets' rules", "a closure application flow resolves"⟩,
+  ⟨"Rule.worstCallee", "an application neither decides is its worst callee, and fails unless that makes no hold", "an unresolved closure application"⟩,
+  ⟨"Rule.noMono", "a declaration with no mono body fails closed", "a closure application with no mono body"⟩,
+  ⟨"Expr.box", "a fresh atom and the value's", "a box of a value is that value"⟩,
+  ⟨"Expr.unbox", "the value's atoms; a scalar has none", "an unboxed scalar holds no storage"⟩,
+  ⟨"Expr.lit.num", "a fresh atom holding no state (removal)", "a literal is fresh and holds no state"⟩,
+  ⟨"Expr.lit.str", "a fresh atom holding no state (removal)", "a literal is fresh and holds no state"⟩,
+  ⟨"Expr.isShared", "a write of the value it tests", "a uniqueness test is a write"⟩,
+  ⟨"Rule.joinType", "a join parameter's types are its arguments' (removal)", "a join parameter's type is its arguments'"⟩,
+  ⟨"Rule.disjointParams", "parameters every caller passes disjoint values are distinct atoms (removal)", "parameters every caller passes disjoint are distinct"⟩,
+  ⟨"Rule.sharedParams", "parameters some caller passes sharing values are one class", "parameters a caller passes sharing values are one class"⟩,
+  ⟨"Rule.calleeStores", "a callee's stores between its parameters join its caller's arguments", "a value a callee stores into another is shared"⟩,
+  ⟨"Rule.typeScope", "a value whose type cannot hold the state has no atoms (the scope: storage that may contain the state)", "a field that cannot hold the state, written while its state-carrying parent is live, is no hold"⟩,
+  ⟨"Rule.pin", "the holds found against the pinned list, both ways", "an unpinned hold fails"⟩]
+
 end SeLe4n.Testing.StateHoldWitnesses
