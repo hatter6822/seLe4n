@@ -54,6 +54,8 @@ structure DeclInfo where
   sets : Array (Nat × Nat × Nat) := #[]
   /-- each `ap` site: (result var, closure var, args) -/
   aps : Array (Nat × Nat × Array Arg) := #[]
+  /-- the variables the body uses other than by reading them (`escapingUses`) -/
+  escaping : Std.HashSet Nat := {}
 
 def DeclInfo.bind (d : DeclInfo) (x : Nat) (ty : IRType) (df : Def) : DeclInfo :=
   { d with defs := d.defs.insert x df,
@@ -81,8 +83,37 @@ partial def collect (joins : Std.HashMap Nat (Array Param)) (b : FnBody) (d : De
   | .ret _ | .unreachable => d
   | k => collect joins k.body d
 
+/-- The variables a body uses other than by reading them: every use but a
+projection's subject (`proj`, `uproj`, `sproj`, `unbox`), a `case`'s
+scrutinee, a uniqueness test and a count change or free.  A cell no such use
+names has no other name and is passed to no code, so nothing writes it: what
+it was built with is what its fields hold.  Every other use (an argument, a
+stored value, a store's target, a jump's or a return's value, a reset)
+counts. -/
+partial def escapingUses (b : FnBody) (acc : Std.HashSet Nat) : Std.HashSet Nat :=
+  let addArgs (acc : Std.HashSet Nat) (ys : Array Arg) : Std.HashSet Nat :=
+    ys.foldl (fun a y => match y with | .var x => a.insert x.idx | .erased => a) acc
+  match b with
+  | .vdecl _ _ e k =>
+    let acc := match e with
+      | .ctor _ ys | .fap _ ys | .pap _ ys => addArgs acc ys
+      | .reuse w _ _ ys => addArgs (acc.insert w.idx) ys
+      | .reset _ y | .box _ y => acc.insert y.idx
+      | .ap y ys => addArgs (acc.insert y.idx) ys
+      | .proj .. | .uproj .. | .sproj .. | .unbox _ | .lit _ | .isShared _ => acc
+    escapingUses k acc
+  | .jdecl _ _ v k => escapingUses k (escapingUses v acc)
+  | .set x _ y k => escapingUses k (addArgs (acc.insert x.idx) #[y])
+  | .setTag x _ k | .uset x _ _ k | .sset x _ _ _ _ k => escapingUses k (acc.insert x.idx)
+  | .inc _ _ _ _ k | .dec _ _ _ _ k | .del _ k => escapingUses k acc
+  | .case _ _ _ cs => cs.foldl (fun a alt => escapingUses alt.body a) acc
+  | .jmp _ ys => addArgs acc ys
+  | .ret y => addArgs acc #[y]
+  | .unreachable => acc
+
 def DeclInfo.ofDecl (ps : Array Param) (b : FnBody) : DeclInfo :=
-  collect {} b (ps.zipIdx.foldl (fun d (p, i) => d.bind p.x.idx p.ty (.param i)) {})
+  { collect {} b (ps.zipIdx.foldl (fun d (p, i) => d.bind p.x.idx p.ty (.param i)) {}) with
+    escaping := escapingUses b {} }
 
 /-- Every caller of a declaration: (caller, first parameter covered, arguments). -/
 abbrev Calls := Std.HashMap Name (Array (Name × Nat × Array Arg))
@@ -99,6 +130,10 @@ structure Ctx where
   that holds a closure.  Such a parameter is never resolved by its known callers
   alone. -/
   openParams : Std.HashMap Name (Array Bool)
+  /-- Every store into an object field anywhere in the code read: (declaration,
+  field, stored variable), from each `set` and each `reuse`'s arguments.  A cell
+  passed to code may have any of them in its field. -/
+  fieldStores : Array (Name × Nat × Nat) := #[]
 
 abbrev Key := Name × Nat × List Nat
 
@@ -277,6 +312,10 @@ partial def mayHoldWith (state : Bool) (t : Lean.Expr) (seen : List Name := [])
   for h : j in [0:t.getAppArgs.size] do
     if !typeArgs.getD j true then continue
     if ← mayHoldWith state t.getAppArgs[j] seen target then return true
+  -- a thunk or a task holds a closure at run time (`Unit → α`, until it is
+  -- forced or done), which may capture anything, whatever its declared fields;
+  -- `NonScalar` and `PNonScalar` are what unsafe code casts any object to
+  if c == ``Thunk || c == ``Task || c == ``NonScalar || c == ``PNonScalar then return true
   -- a type the runtime builds in holds only its type arguments' values (an
   -- `Array α` its `α`s; a `Nat`, a `String`, a `UInt8` or a `ByteArray` none)
   if Lean.Compiler.LCNF.isRuntimeBuiltinType c then return false
@@ -306,7 +345,10 @@ partial def mayHoldWith (state : Bool) (t : Lean.Expr) (seen : List Name := [])
               | none => true
             if k ≥ ii.numParams && isObject then
               if ← mayHoldWith state d (c :: seen) target then r := true; break
-            ty := b.instantiate1 (.sort .zero)
+            -- a parameter stands for the type argument checked above; a field
+            -- that takes a type packs an unknown one, so a later field of that
+            -- type may hold anything (a placeholder: `true` wherever it occurs)
+            ty := b.instantiate1 (if k ≥ ii.numParams && takesType d then placeholder 0 else .sort .zero)
             k := k + 1
           | _ => break
         if r then break
@@ -336,7 +378,8 @@ result's type mentions that variable.  Otherwise the result may be a part of
 the parameter where the parameter's type may hold the result's, may hold it
 where the result's type may hold the parameter's, and the parameter may be
 written in place where the result's type may hold the parameter's type (an
-in-place update returns what it wrote).  `none`: the signature does not line up
+in-place update returns what it wrote), or where it may hold a closure the
+extern may run.  `none`: the signature does not line up
 with the IR's parameters (the caller then fails closed). -/
 def externSummary (c : Name) (ps : Array IR.Param) :
     StateRefT (Std.HashMap Name Bool) CoreM (Option (Array (Bool × Bool × Bool) × Array Bool × Array Name)) := do
@@ -362,8 +405,11 @@ def externSummary (c : Name) (ps : Array IR.Param) :
       let part ← mayContain (closeVars pt) r
       let holds ← mayContain (closeVars r) pt
       ra := ra.push (part, holds, holds)
-      dw := dw.push (!p.borrow && holds)
-      if !p.borrow && holds then
+      -- a closure the extern is handed (a function, a thunk, a task, or a
+      -- value holding one) may run, borrowed or not, and write what it captured
+      let runs ← mayHoldWith false (closeVars pt)
+      dw := dw.push ((!p.borrow && holds) || runs)
+      if (!p.borrow && holds) || runs then
         if let .const h _ := (← unfoldHead pt).getAppFn then written := written.push h
   return some (ra, dw, written)
 
@@ -480,9 +526,14 @@ partial def compute (f : Name) (x : Nat) (path : List Nat) : QM (Option Val) := 
         | [] => pure (some {})
         | i :: p => do
           if ← ctorFieldClosureFree ci.name i p then return some {}
-          match ys[i]? with
-          | some (.var y) => query f y.idx p
-          | _ => pure (some {})
+          let own ← match ys[i]? with
+            | some (.var y) => query f y.idx p
+            | _ => pure (some {})
+          -- a cell passed to code, or named again, may have had its field
+          -- stored by any store into that field the code makes
+          if !info.escaping.contains x then return own
+          ctx.fieldStores.foldlM (fun a (g, j, y) =>
+            if j == i then return ounion a (← query g y p) else return a) own
       | .proj i y => query f y.idx (i :: path)
       | .reset _ y | .box _ y => query f y.idx path
       | .fap c ys => do if ← isBoundary c then boundaryResult f c ys path else retsOf c path
@@ -549,12 +600,15 @@ def destrArgs (sig : Sig) (pd : PD) (apm : APM) (fn : Name) (r : VarId) (e : IR.
     | some ps => (ys.zip ps).foldl (fun a (y, d) => match y with
         | .var x => if d then a.push (c, x) else a | _ => a) #[]
     | none => #[]
-  | .ap _ ys => match apm.get? (fn, r.idx) with
-    | none => if anyType then ys.foldl (fun a y => match y with | .var x => a.push (closureCallee, x) | _ => a) #[] else #[]
+  | .ap f ys => match apm.get? (fn, r.idx) with
+    -- an unseen callee may write what the closure captured: the closure too
+    | none => if anyType then ys.foldl (fun a y => match y with | .var x => a.push (closureCallee, x) | _ => a) #[(closureCallee, f)] else #[]
     | some ts => ts.foldl (fun a (c, s, k) =>
-        if c == anyCallee then ys.foldl (fun a y => match y with | .var x => a.push (c, x) | _ => a) a else
+        if c == anyCallee then ys.foldl (fun a y => match y with | .var x => a.push (c, x) | _ => a) (a.push (c, f)) else
         let ps := pd.getD c #[]
         let n := (sig.get? c |>.map (·.1.size)).getD 0
+        -- a captured parameter the target writes: the closure that holds it
+        let a := if (List.range k).any (fun j => ps.getD j true) then a.push (c, f) else a
         (List.range ys.size).foldl (fun a i =>
           if s ≤ i && i - s + k < n && ps.getD (i - s + k) false then
             match ys[i]! with | .var x => a.push (c, x) | _ => a
@@ -696,7 +750,7 @@ structure BodyCtx where
   fnResults : Std.HashSet Name
   fn : Name
   scalars : Std.HashSet Nat
-  /-- the variables a constructor built here and no `set` writes: their fields are known -/
+  /-- the cells built here that no use but a read names (`escapingUses`): their fields are known -/
   known : Std.HashMap Nat (Array Arg)
   /-- each declaration's destructive positions (externs' by signature) -/
   d : PD
@@ -714,12 +768,14 @@ def writesAt (c : BodyCtx) (f : Name) (ys : Array Arg) (s k : Nat) (q : Eqns) : 
 
 /-- A callee the gate cannot see: its result may be any argument's storage, a
 fresh cell or the global atom; it may store any argument into any other or
-into the global atom, and write each in place. -/
+into the global atom, and write each in place.  `extra` is what the callee
+holds besides its arguments (an applied closure: its captures), and is
+treated as an argument in every one of these. -/
 def unseenEqns (x : Nat) (obj : Bool) (ys : Array Arg) (extra : Array Src) (q : Eqns) : Eqns :=
   let ss := extra ++ argSrcs ys
   let q := if obj then ss.foldl (fun q s => q.flow x s true) ((q.flow x (.atom x) false).flow x (.atom atomGlobal) true) else q
   let q := mergeAll q (ss.push (.atom atomGlobal))
-  (argSrcs ys).foldl (fun q s => match s with | .var y => q.write y | .atom _ => q) q
+  ss.foldl (fun q s => match s with | .var y => q.write y | .atom _ => q) q
 
 /-- A call of `f` (`fap`). -/
 def callEqns (c : BodyCtx) (x : Nat) (obj : Bool) (f : Name) (ys : Array Arg) (q : Eqns) : Eqns :=
@@ -746,7 +802,8 @@ def callEqns (c : BodyCtx) (x : Nat) (obj : Bool) (f : Name) (ys : Array Arg) (q
       | none => unseenEqns x obj ys #[] q
   | _ =>
     -- an extern (or a constant with no IR): its result by its signature, also
-    -- the global atom; it may store any argument into any other
+    -- the global atom; it may store any argument into any other, or into
+    -- storage outside the code (a static the extern keeps)
     let q := fl (fl q (.atom x) false) (.atom atomGlobal) true
     let q := match c.externRA.get? f with
       | some ra => (List.range ys.size).foldl (fun q i => match ys[i]! with
@@ -755,7 +812,7 @@ def callEqns (c : BodyCtx) (x : Nat) (obj : Bool) (f : Name) (ys : Array Arg) (q
             if pt || hd then fl q (.var y.idx) true else q
           | .erased => q) q
       | none => (argSrcs ys).foldl (fun q s => fl q s true) q
-    writesAt c f ys 0 0 (mergeAll q (argSrcs ys))
+    writesAt c f ys 0 0 (mergeAll q ((argSrcs ys).push (.atom atomGlobal)))
 
 /-- A closure application (`ap y ys`). -/
 def apEqns (c : BodyCtx) (x : Nat) (obj : Bool) (y : Nat) (ys : Array Arg) (q : Eqns) : Eqns :=
@@ -784,6 +841,9 @@ def apEqns (c : BodyCtx) (x : Nat) (obj : Bool) (y : Nat) (ys : Array Arg) (q : 
         let q := sm.merges.foldl (fun q (i, j) => match src i, src j with
           | some a, some b => q.merge a b
           | _, _ => q) q
+        -- a captured parameter the target writes is a write of the closure,
+        -- which holds it
+        let q := if (List.range k).any (fun j => ((c.d.get? f).map (·.getD j true)).getD true) then q.write y else q
         writesAt c f ys s k q
       | _, _ => unseenEqns x obj ys #[.var y] q) q
   -- decided by its argument types (none may hold the state): its callee is unseen
@@ -1221,13 +1281,19 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
     | .byFlow => for (r, x, ys) in info.aps do flowSites := flowSites.push (f, r, x, ys)
   -- resolve the rest by flow, to a fixpoint over the call edges they add
   let calls0 := calls
+  let fieldStores : Array (Name × Nat × Nat) := infos.fold (fun acc n info =>
+    let acc := info.sets.foldl (fun a (_, i, y) => a.push (n, i, y)) acc
+    info.defs.fold (fun a _ df => match df with
+      | .expr (.reuse _ _ _ ys) => (List.range ys.size).foldl (fun a i => match ys[i]! with
+          | .var y => a.push (n, i, y.idx) | .erased => a) a
+      | _ => a) acc) #[]
   let mut rs : RS := {}
   let mut rounds := 0
   let mut apm : APM := {}
   let mut flowUnres : Array Unresolved := #[]
   repeat
     rounds := rounds + 1
-    let ctx : Ctx := { sig, infos, calls, roots, pathLimit, openParams }
+    let ctx : Ctx := { sig, infos, calls, roots, pathLimit, openParams, fieldStores }
     apm := {}
     flowUnres := #[]
     let mut next := calls0
@@ -1303,9 +1369,12 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   for dcl in fdecls do
     if let .fdecl n ps _ _ _ := dcl then
       let info := infos.getD n {}
+      -- a cell built here whose only uses are reads: no alias of it exists, so
+      -- no store here or in a callee can change what its fields hold
+      let esc := info.escaping
       let known : Std.HashMap Nat (Array Arg) := info.defs.fold (fun m x df => match df with
         | .expr (.ctor _ ys) | .expr (.reuse _ _ _ ys) =>
-          if info.sets.any (·.1 == x) then m else m.insert x ys
+          if esc.contains x then m else m.insert x ys
         | _ => m) {}
       knownCtors := knownCtors.insert n known
       -- the Lean types a variable may have, where its definition shows them

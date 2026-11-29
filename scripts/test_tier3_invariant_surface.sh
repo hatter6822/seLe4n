@@ -25265,6 +25265,21 @@ run_check "INVARIANT" rg -n '^        \| some \(ps, _\) => ys\.size - s \+ k < p
 run_check "INVARIANT" rg -n '^  let key := \(if state then \x60«mode:state» else \x60«mode:closure»\) \+\+ target \+\+ c$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^  if r \|\| seen\.isEmpty then modify \(·\.insert key r\)$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -U -n '^  let env0 ← importModules #\[\{ module := \x60Init \}\] \{\}\n  let \(\(tws, tran\), _\) ← SeLe4n\.Testing\.StateHoldWitnesses\.runTypeWitnesses\.toIO coreCtx \{ env := env0 \}\n  failures := failures \+\+ tws$' tests/StateHoldGate.lean
+# The fifth review round's removal-rule audit: an unseen callee writes the
+# closure it runs; a flow-resolved target writing a captured parameter writes
+# the closure; an extern may run a closure it is handed and keep what it is
+# handed; a thunk, a task and the unsafe cast targets may hold the state; a
+# packed type's field may; a cell passed to code is not read as its
+# constructor's arguments.
+run_check "INVARIANT" rg -n '^  ss\.foldl \(fun q s => match s with \| \.var y => q\.write y \| \.atom _ => q\) q$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^        let q := if \(List\.range k\)\.any \(fun j => \(\(c\.d\.get\? f\)\.map \(·\.getD j true\)\)\.getD true\) then q\.write y else q$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^      dw := dw\.push \(\(!p\.borrow && holds\) \|\| runs\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    writesAt c f ys 0 0 \(mergeAll q \(\(argSrcs ys\)\.push \(\.atom atomGlobal\)\)\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^  if c == \x60\x60Thunk \|\| c == \x60\x60Task \|\| c == \x60\x60NonScalar \|\| c == \x60\x60PNonScalar then return true$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^            ty := b\.instantiate1 \(if k ≥ ii\.numParams && takesType d then placeholder 0 else \.sort \.zero\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^          if esc\.contains x then m else m\.insert x ys$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^          if !info\.escaping\.contains x then return own$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n 'info\.sets\.any' SeLe4n/Testing/StateHoldAnalysis.lean
 # The kernel's `BaseIO` panics resolve to core's direct `ST` default, so no
 # `Monad` record of `ST` is compiled into the kernel.
 run_check "INVARIANT" rg -U -n '^instance instInhabitedBaseIO \{α : Type\} \[Inhabited α\] : Inhabited \(BaseIO α\) :=\n  inferInstanceAs \(Inhabited \(ST IO\.RealWorld α\)\)$' SeLe4n/Kernel/Concurrency/Types.lean
