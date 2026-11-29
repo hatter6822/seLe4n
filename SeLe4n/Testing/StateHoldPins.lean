@@ -108,19 +108,19 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Kernel.registerInterface.spec_1.spec_1.spec_4.spec_7._redArg", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.VSpaceRoot.mapPage.spec_0.spec_0.spec_2._redArg",
       callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.VSpaceRoot.mapPage.spec_0.spec_0.spec_2.spec_4._redArg", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_0.spec_3._redArg",
-      callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_0.spec_3.spec_8._redArg", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_3.spec_8._redArg",
-      callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_3.spec_8.spec_14._redArg", count := 2 }
+  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_0.spec_3._redArg",
+      callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_0.spec_3.spec_5._redArg", count := 2 }
+  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_0.spec_2._redArg",
+      callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_0.spec_2.spec_4._redArg", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertCell._at_.SeLe4n.Kernel.vspaceMapPerformAt.spec_0.spec_0._redArg",
       callee := "Array.set", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Kernel.registerInterface.spec_1.spec_1._redArg",
       callee := "Array.set", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.VSpaceRoot.mapPage.spec_0.spec_0._redArg",
       callee := "Array.set", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_0._redArg",
+  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_0._redArg",
       callee := "Array.set", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_3._redArg",
+  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_0._redArg",
       callee := "Array.set", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.modifyImpl._at_.SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.modifyTcbImpl._at_.SeLe4n.Kernel.modifyTcbOpt.spec_0.spec_0.spec_1._redArg",
       callee := "SeLe4n.Kernel.RobinHood.RHTable.modifyImpl._at_.SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.modifyTcbImpl._at_.SeLe4n.Kernel.modifyTcbOpt.spec_0.spec_0.spec_1._redArg._lam_0", count := 3 }
@@ -128,10 +128,10 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Kernel.registerInterface.spec_1.spec_2.spec_6._redArg", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.VSpaceRoot.mapPage.spec_0.spec_1._redArg",
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.VSpaceRoot.mapPage.spec_0.spec_1.spec_4._redArg", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_1._redArg",
-      callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_1.spec_5._redArg", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_4._redArg",
-      callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_4.spec_10._redArg", count := 2 }
+  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_1._redArg",
+      callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_1.spec_5._redArg", count := 2 }
+  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_1._redArg",
+      callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_1.spec_4._redArg", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.backshiftLoopImpl._redArg",
       callee := "Array.set", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.backshiftLoopImpl._redArg",
@@ -140,9 +140,9 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "Array.set", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.VSpaceRoot.mapPage.spec_0.spec_0.spec_2.spec_4._redArg",
       callee := "Array.set", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_0.spec_3.spec_8._redArg",
+  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_0.spec_3.spec_5._redArg",
       callee := "Array.set", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_3.spec_8.spec_14._redArg",
+  , { kind := "alias", caller := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_0.spec_2.spec_4._redArg",
       callee := "Array.set", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.SchedContext.PriorityManagement.applyPriorityChangeOnCore",
       callee := "SeLe4n.Kernel.PriorityInheritance.repropagateFromWaiter", count := 1 }
@@ -151,7 +151,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.SchedContext.PriorityManagement.applyPriorityChangeOnCore",
       callee := "SeLe4n.Kernel.markKeyChangeParts", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.SchedContext.PriorityManagement.setMCPriorityOnCore",
-      callee := "SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0._redArg", count := 2 }
+      callee := "SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0._redArg", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.SchedContextOps.schedContextConfigure",
       callee := "SeLe4n.Kernel.SchedContextOps.configureResumeBound", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.SchedContextOps.schedContextConfigure",
@@ -219,7 +219,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceCopyPerformAt",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_4", count := 4 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceCopyPerformAt",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceMintPerformAt.spec_2", count := 2 }
+      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceMintPerformAtImpl.spec_2", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceCopyPerformAt",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.linkMoveNode.spec_1", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceCopyPerformAt",
@@ -245,11 +245,11 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintPerformAtImpl",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_4", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintPerformAtImpl",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceMintPerformAt.spec_2", count := 2 }
+      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceMintPerformAtImpl.spec_2", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintPerformAtImpl",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.linkMoveNode.spec_1", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintPerformAtImpl",
-      callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.cspaceMintPerformAt.spec_1", count := 1 }
+      callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.cspaceMintPerformAtImpl.spec_1", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintWithCdt",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_1", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintWithCdt",
@@ -321,7 +321,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.endpointQueuePopHead",
       callee := "SeLe4n.Model.storeObjectImpl", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.endpointQueueRemove",
-      callee := "SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0._redArg", count := 11 }
+      callee := "SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0._redArg", count := 11 }
   , { kind := "alias", caller := "SeLe4n.Kernel.endpointQueueRemoveDual",
       callee := "SeLe4n.Kernel.modifyTcbImpl._at_.SeLe4n.Kernel.storeTcbQueueLinks.spec_0", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.endpointReceiveDualOnCore",
@@ -509,7 +509,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Model.SystemState.runEnqueueOnCore", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Model.SystemState.storeReplyWith._at_.SeLe4n.Kernel.Lifecycle.Suspend.cancelIpcBlockingImpl.spec_8", count := 1 }
+      callee := "SeLe4n.Model.SystemState.storeReplyWith._at_.SeLe4n.Kernel.Lifecycle.Suspend.cancelIpcBlockingImpl.spec_10", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Model.SystemState.updateSchedContextImpl._at_.SeLe4n.Kernel.finaliseThread.spec_0", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
@@ -541,7 +541,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.ipcUnwrapCapsLoop",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.linkMoveNode.spec_1", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.ipcUnwrapCapsLoop",
-      callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.cspaceMintPerformAt.spec_0", count := 1 }
+      callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.cspaceMintPerformAtImpl.spec_0", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.ipcUnwrapCapsLoop",
       callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.ipcUnwrapCapsLoop.spec_0", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.irqControlGet",
@@ -835,7 +835,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.replyRecvAfterReplyRouteOn",
       callee := "SeLe4n.Model.SystemState.joinTaintScalarsAt", count := 3 }
   , { kind := "alias", caller := "SeLe4n.Kernel.replyRecvAfterReplyRouteOn",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.storeReplyWith._at_.SeLe4n.Kernel.Lifecycle.Suspend.cancelIpcBlockingImpl.spec_0.spec_0", count := 1 }
+      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.storeReplyWith._at_.SeLe4n.Kernel.Lifecycle.Suspend.cancelIpcBlockingImpl.spec_2.spec_4", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.replyRecvAfterReplyRouteOn",
       callee := "SeLe4n.Model.SystemState.updateTcbImpl._at_.SeLe4n.Kernel.storeCallRendezvousReady.spec_0", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.replyRecvAfterReplyRouteOn",
@@ -991,7 +991,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.serviceEndpointWriteAdmitted",
       callee := "«a closure»", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.setThreadCpuAffinity",
-      callee := "SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0._redArg", count := 2 }
+      callee := "SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0._redArg", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.signalRoutedArm",
       callee := "SeLe4n.Kernel.detachNtfnHead", count := 66 }
   , { kind := "alias", caller := "SeLe4n.Kernel.signalRoutedArm",
@@ -1111,7 +1111,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.timerTickOnCore",
       callee := "SeLe4n.Kernel.spendBudgetWrite", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.timerTickOnCore",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.timerTickBudgetOnCore.spec_0", count := 2 }
+      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.timerTickOnCore.spec_1", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.transferringRoutedArm",
       callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 5 }
   , { kind := "alias", caller := "SeLe4n.Kernel.transferringRoutedArm",
@@ -1199,7 +1199,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.yieldRoutedArm",
       callee := "SeLe4n.Kernel.spendBudgetWrite", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.yieldRoutedArm",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.timerTickBudgetOnCore.spec_0", count := 1 }
+      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.timerTickOnCore.spec_1", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Model.CNode.remove",
       callee := "Array.set", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Model.SlotOccupancy.buildWords._redArg",
@@ -1259,7 +1259,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Model.SystemState.storeVSpaceRootWith._at_.SeLe4n.Kernel.vspaceMapPerformAt.spec_4",
       callee := "SeLe4n.Kernel.RobinHood.RHTable.insertCell._at_.SeLe4n.Kernel.vspaceMapPerformAt.spec_0._redArg", count := 4 }
   , { kind := "alias", caller := "SeLe4n.Model.storeObjectImpl",
-      callee := "SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1._redArg", count := 1 }
+      callee := "SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0._redArg", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor",
       callee := "SeLe4n.Platform.Boot.installIrqNodes", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor",
@@ -1332,14 +1332,14 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.VSpaceRoot.mapPage.spec_0.spec_0._redArg", count := 2 }
   , { kind := "alias", caller := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.VSpaceRoot.mapPage.spec_0.spec_1.spec_4._redArg",
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.VSpaceRoot.mapPage.spec_0.spec_1.spec_4._redArg", count := 1 }
-  , { kind := "alias", caller := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_1.spec_5._redArg",
-      callee := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_0._redArg", count := 2 }
-  , { kind := "alias", caller := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_1.spec_5._redArg",
-      callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_1.spec_5._redArg", count := 1 }
-  , { kind := "alias", caller := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_4.spec_10._redArg",
-      callee := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_3._redArg", count := 2 }
-  , { kind := "alias", caller := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_4.spec_10._redArg",
-      callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_4.spec_10._redArg", count := 1 }
+  , { kind := "alias", caller := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_1.spec_5._redArg",
+      callee := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_0._redArg", count := 2 }
+  , { kind := "alias", caller := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_1.spec_5._redArg",
+      callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_1.spec_5._redArg", count := 1 }
+  , { kind := "alias", caller := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_1.spec_4._redArg",
+      callee := "SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_0._redArg", count := 2 }
+  , { kind := "alias", caller := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_1.spec_4._redArg",
+      callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.SeLe4n.Kernel.RobinHood.RHTable.resize._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_1.spec_4._redArg", count := 1 }
   , { kind := "alias", caller := "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.SeLe4n.Model.SystemState.withFreshCoreCaches.spec_1",
       callee := "List.appendTR._redArg", count := 1 }
   , { kind := "alias", caller := "_private.Init.Data.Array.Basic.0.Array.ofFn.go._redArg",
@@ -1382,10 +1382,10 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Kernel.registerInterface.spec_1.spec_1.spec_4.spec_7._redArg", count := 2 }
   , { kind := "field", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.VSpaceRoot.mapPage.spec_0.spec_0.spec_2._redArg",
       callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.VSpaceRoot.mapPage.spec_0.spec_0.spec_2.spec_4._redArg", count := 2 }
-  , { kind := "field", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_0.spec_3._redArg",
-      callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_0.spec_0.spec_3.spec_8._redArg", count := 2 }
-  , { kind := "field", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_3.spec_8._redArg",
-      callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.storeObject.spec_1.spec_3.spec_8.spec_14._redArg", count := 2 }
+  , { kind := "field", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_0.spec_3._redArg",
+      callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withAsidRegistered.spec_0.spec_0.spec_3.spec_5._redArg", count := 2 }
+  , { kind := "field", caller := "SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_0.spec_2._redArg",
+      callee := "SeLe4n.Kernel.RobinHood.insertCellLoop._at_.SeLe4n.Kernel.RobinHood.RHTable.insertAbsentCell._at_.SeLe4n.Kernel.RobinHood.RHTable.insertNoResizeImpl._at_.SeLe4n.Kernel.RobinHood.RHTable.insert._at_.SeLe4n.Model.withObjectInserted.spec_0.spec_0.spec_2.spec_4._redArg", count := 2 }
   , { kind := "field", caller := "SeLe4n.Kernel.SchedContextOps.schedContextUnbind",
       callee := "SeLe4n.Model.SystemState.updateTcbImpl._at_.SeLe4n.Kernel.SchedContextOps.schedContextUnbind.spec_0", count := 1 }
   , { kind := "field", caller := "SeLe4n.Kernel.auditWindowAllVisible",
@@ -1534,7 +1534,7 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.rangeReadsZero", count := 1 }
   , { kind := "field", caller := "Std.DHashMap.Internal.Raw₀.insertIfNew._at_._private.SeLe4n.Platform.Boot.0.SeLe4n.Platform.Boot.natKeysNoDup.go.spec_1._redArg",
       callee := "Array.uset", count := 1 }
-  , { kind := "state", caller := "List.mapM.loop._at_.SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState.spec_1",
+  , { kind := "state", caller := "List.mapM.loop._at_.SeLe4n.Kernel.Architecture.RegisterDecode.mergeOverflowWords.spec_0",
       callee := "SeLe4n.Kernel.Architecture.RegisterDecode.readOverflowWord", count := 2 }
   , { kind := "state", caller := "SeLe4n.Kernel.Architecture.readUInt64",
       callee := "«a closure»", count := 7 }

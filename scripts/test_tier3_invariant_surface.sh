@@ -8435,7 +8435,7 @@ run_check "INVARIANT" rg -n '^def schedContextUnbindWriteSet($|[ ({:\[\]])' SeLe
 # The reschedule-SGI accumulator (KSC-1) moved it down once more, to
 # `Selection.lean` beside `determineTargetCore`, so `markKeyChangeFor` can read
 # it from the priority-inheritance writers below `Core.lean`'s import chain.
-run_check "INVARIANT" rg -n '^def runningCoreOf\?' SeLe4n/Kernel/Scheduler/Operations/Selection.lean
+run_check "INVARIANT" rg -n '^noncomputable def runningCoreOf\?' SeLe4n/Kernel/Scheduler/Operations/Selection.lean
 run_check "INVARIANT" rg -n '^export SeLe4n\.Kernel \(runningCoreOf\?\)' SeLe4n/Kernel/Lifecycle/Suspend.lean
 run_check "INVARIANT" rg -n '^def retypeRunningTargetRejected($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/Cleanup.lean
 run_check "INVARIANT" rg -n 'if threadHeldOnSomeCore st tcb\.tid then' SeLe4n/Kernel/Lifecycle/Operations/CleanupPreservation.lean
@@ -13891,7 +13891,7 @@ run_check "INVARIANT" rg -n '^@\[inline\] def pipChainStart_tcbSuspend' SeLe4n/K
 # unbind path can key its guard on it; `Suspend.lean` re-exports the name.  The
 # reschedule-SGI accumulator (KSC-1) moved it to `Selection.lean`, beside
 # `determineTargetCore`, for the priority-inheritance writers' key hook.
-run_check "INVARIANT" rg -n '^def runningCoreOf\?' SeLe4n/Kernel/Scheduler/Operations/Selection.lean
+run_check "INVARIANT" rg -n '^noncomputable def runningCoreOf\?' SeLe4n/Kernel/Scheduler/Operations/Selection.lean
 run_check "INVARIANT" rg -n '^theorem currentScan_boot_of_single_core($|[ ({:\[\]])' SeLe4n/Kernel/Scheduler/PriorityInheritance/PerCore.lean
 # WS-OD OD3.10: the splice's neighbour resolver is the neutral
 # `queueSpliceNeighbors?`, in the model beside the link fields it reads, since
@@ -25191,7 +25191,7 @@ run_check "INVARIANT" rg -n '^theorem handleInterruptOnCore_masks($|[ ({:\[\]])'
 run_check "INVARIANT" rg -n '^theorem interruptEntryStep_preserves_objects_invExt($|[ ({:\[\]])' SeLe4n/Kernel/IPC/CrossCore/InterruptDelivery.lean
 # The signal stages the badge into the woken thread's frame, as the syscall's
 # signal arm does, and runs in place through its `@[csimp]` fast form.
-run_check "INVARIANT" rg -n '^(@\[inline\] )?def interruptSignal \(' SeLe4n/Kernel/IPC/CrossCore/InterruptDelivery.lean
+run_check "INVARIANT" rg -n '^(@\[inline\] )?noncomputable def interruptSignal \(' SeLe4n/Kernel/IPC/CrossCore/InterruptDelivery.lean
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem interruptSignal_eq_impl($|[ ({:\[\]])' SeLe4n/Kernel/IPC/CrossCore/InterruptDelivery.lean
 run_check "INVARIANT" rg -n '^(@\[inline\] )?def interruptRunCores \(' SeLe4n/Kernel/InterruptEntry.lean
 run_check "INVARIANT" rg -n '^(@\[inline\] )?def declaredLockSetForInterrupt \(' SeLe4n/Kernel/InterruptEntry.lean

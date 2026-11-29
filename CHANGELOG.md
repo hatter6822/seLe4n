@@ -44,8 +44,15 @@ work is a new workstream, WS-KI, after WS-FZ.
   the image's imports, initializer work only for reached constants. Each row
   shrinks SX40's pins. Queue: WS-SX, WS-PK, WS-CK, WS-CB, WS-FZ, WS-KI.
 - **Sizes.** `libsele4n.a` 94,823,854 → 93,371,232 bytes; the package's
-  generated C 169,968,337 → 169,115,623 bytes; the Raspberry Pi 5 image
-  21,067,008 → 21,050,400 bytes, the `virt` image 21,072,008 → 21,054,448.
+  generated C 169,968,337 → 169,115,623 bytes; the Lean-linked images
+  (Raspberry Pi 5 / `virt`) 21,067,056 / 21,067,008 → 21,050,376 /
+  21,054,400 bytes, the exerciser images 22,097,248 / 22,097,320 →
+  22,084,712 / 22,080,632.
+- **The state-hold pin re-keyed.** The sweep made `storeObject`
+  noncomputable, so the Robin Hood insert's specialisations are now
+  named after the next compiled specialiser (`withObjectInserted`,
+  `withAsidRegistered`): 27 entries of `SeLe4n/Testing/StateHoldPins.lean`
+  renamed, the holds unchanged (4,047 in 1,108 entries).
 
 ## v0.37.69 — The state-hold gate (WS-SX SX39)
 
