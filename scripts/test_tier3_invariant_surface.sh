@@ -25268,6 +25268,17 @@ run_check "INVARIANT" rg -n '^    let some k := outsideFrom c \| continue$' SeLe
 run_check "INVARIANT" rg -n '^      pctx := pctx\.insert n \(if \(outsideFrom n\)\.isSome then' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^          !p\.borrow && !free\.contains p\.x\.idx && wc\.contains \(u1\.find p\.x\.idx\)$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^    \| none => fnResults\.contains fn$' SeLe4n/Testing/StateHoldAnalysis.lean
+# The seventh review round: a failed derivation is never an empty one.  An
+# unaligned extern writes every object it is handed, borrowed included; an
+# extern's signature is read through its action's head; a callee with no
+# positions, or a position past them, is destructive; and every partial
+# derivation the kernel's run records has a row and a witness.
+run_check "INVARIANT" rg -n '^        d := d\.insert n \(ps\.map fun p => p\.ty\.isPossibleRef\)$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n 'fun p => !p\.borrow && !p\.ty\.isScalar' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^  let \(body, bts\) ← peelUnfolding ci\.type ps\.size$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^  let destr \(c : Name\) \(j : Nat\) : Bool := \(\(pd\.get\? c\)\.bind \(·\[j\]\?\)\)\.getD true$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n 'failures := failures\.push s!"partial derivation with no row: \{t\}"' tests/StateHoldGate.lean
+run_check "INVARIANT" rg -n 'failures := failures\.push s!"partial derivation \{row\.tag\}: its witness did not run: \{row\.witness\}"' tests/StateHoldGate.lean
 run_check "INVARIANT" rg -n '^      let live \(y : Nat\) : Bool := y != x\.idx && bound\.contains y && \(borrowed\.contains y \|\| ls\.contains y\)$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_negative_check "INVARIANT" rg -n '^(partial )?def (shareGraph|sharers|edgesOf|bodyEdges|aliasSummaries|facts|destrSet|stateTargets|mayBeWritten|liveIn|relHits|relatives|hits|incsOf) ' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^        \| some v => !v\.labels\.isEmpty && v\.types\.isEmpty && v\.labels\.all fun \(c, k\) => match sig\.arity c with$' SeLe4n/Testing/StateHoldAnalysis.lean

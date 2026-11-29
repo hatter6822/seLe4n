@@ -51,9 +51,9 @@ beyond a pinned list that may only shrink.
   rule with its transfer rule and witness; the gate fails on a construct of
   the IR with no row and on a row whose witness did not run, and the tag
   functions match every constructor by name, so a new one breaks the build.
-- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  4,035 holds in 1,097
-  (kind, caller, callee) entries: 1,078 of a value kept live itself (336
-  entries), 264 of a field (82), 2,680 of a shared alias (670), 13 captured
+- **The pin (`SeLe4n/Testing/StateHoldPins.lean`).**  4,047 holds in 1,108
+  (kind, caller, callee) entries: 1,103 of a value kept live itself (358
+  entries), 264 of a field (82), 2,667 of a shared alias (659), 13 captured
   (9): WS-CK's remainder.  A hold not pinned, or more than an entry
   counts, fails; an entry with fewer holds behind it fails.  Under D51's
   hold alone the first derivation pinned 419 in 113; D51's 1,548 (1,321 on
@@ -64,8 +64,10 @@ beyond a pinned list that may only shrink.
   at first, 2,596 in 1,223 with a unified relation, 1,381 in 587 scoped to
   the state, 3,102 in 728 once sharing was over-approximated by
   construction, 3,970 in 1,085 once an unseen callee was taken to write
-  what its closure captured, then 4,035 in 1,097 once a write through a
-  parameter wrote every parameter it may share with).
+  what its closure captured, 4,035 in 1,097 once a write through a
+  parameter wrote every parameter it may share with, then 4,047 in 1,108
+  once every extern's signature was read and a failed derivation took its
+  worst case).
 - **The review rounds.**  Eleven findings over four rounds had one cause:
   each was an IR shape where the analysis defaulted to "no sharing" (a
   join argument computed after the join point, a state built from
@@ -90,7 +92,16 @@ beyond a pinned list that may only shrink.
   its applications' classification, its parameters' mono types, whether a
   value may hold the state at a destructive position).  Each finding, and
   the destructive positions now read through the parameter classes, has a
-  witness that fails on the earlier analysis.
+  witness that fails on the earlier analysis.  The seventh round's finding
+  (an extern whose signature did not line up, a `BaseIO` one with the
+  world parameter its IR adds, had its borrowed parameters taken as never
+  written) led to a sweep of every place a derivation can fail or be
+  partial: each takes its worst case or fails the gate, and none is a
+  default.  An extern's signature is now read through its action's head
+  (`ST`, `BaseIO`, `EIO`), so all 122 externs the kernel calls are typed;
+  one that still does not line up writes every object it is handed.  The
+  sites the kernel's run can take are recorded under a tag, and the gate
+  fails on a tag with no row and witness in `partialRows`.
 - **The kernel's `BaseIO` panics (kernel code).**  `currentCoreId`'s
   out-of-range arm and `haltFailClosed` took their `Inhabited (BaseIO _)` from
   core's `instInhabitedOfMonad`, which compiled `instMonadST`'s whole record
