@@ -1,3 +1,52 @@
+## v0.37.70 — Specifications never compile, gated; the image's other code planned (WS-SX SX40, WS-KI)
+
+SX40 lands D69's gate and wraps under D32 (D70): the kernel image's compiled
+code outside its roots' call graph is pinned shrink-only, and the rest of the
+work is a new workstream, WS-KI, after WS-FZ.
+
+- **The compiled-reach gate (`tests/CompiledReachGate.lean`,
+  `scripts/check_compiled_reach.py`, Tier 2).** Over the IR of the 517
+  modules `libsele4n.a` compiles (42,633 declarations with bodies), it reads
+  the class-(1) roots from the image modules' `@[export]` and `[init]`
+  attributes (16) and the class-(2) roots from `Main`, the `lean_exe` suites
+  and the probe libraries, derived from `lakefile.toml`. 4,199 declarations
+  are reached; outside them lie 14,135 standalone `@[inline]` copies
+  (exempt, from the attribute), 5,523 compiler-derived copies, 4,317
+  declarations reached only from class (2) and 14,459 reached by nothing.
+  The last two are pinned in `scripts/compiled_reach_pins.json` by the Lean
+  constant each was compiled from (2,544 unreached constants; 1,364
+  class-(2)-only constants, each with its reason, the frozen stack citing
+  `FROZEN_EXECUTE_PHASE_PLAN.md`), both ways: a new one and a stale one fail.
+- **The Rust side is never excluded, by derivation.** Every `extern "C"` the
+  HAL declares that its assembly does not define must be the symbol of a
+  reached declaration, a kernel-image module's initializer or a class-(2)
+  library's root: 16 today (12 reached, 1 initializer, 3 exerciser entries).
+  Deleting the `@[export]` of `lean_kernel_main_qemu_virt` fails the gate by
+  name.
+- **The noncomputable sweep.** The 184 definitions an `@[csimp]` theorem
+  replaces in compiled code and that nothing compiled reaches are
+  `noncomputable` (79 files); their callers already ran the replacement.
+  The image compiles 474 fewer IR declarations; the unreached pin lost the
+  184. No definition is deleted: that is WS-KI's KI1.
+- **The linked images' survivors (`scripts/check_kernel_image_survivors.py`).**
+  It reads the defined symbols of a linked image with `llvm-nm`, maps them to
+  their constants through the gate's symbol map, and holds the constants
+  outside the roots' call graph to `scripts/kernel_image_survivors.json` per
+  board, both ways, and refuses an image that leaves a reference undefined.
+  The archive lane runs it on the Raspberry Pi 5 image and the QEMU boot
+  library on each plain Lean-linked image; Tier 0 runs its self-test. 2,127
+  constants survive in each image today: each module's initializer
+  initialises every constant of its module, so every compiled constant
+  survives `--gc-sections`.
+- **WS-KI registered** ([`KERNEL_IMAGE_PLAN.md`](docs/planning/KERNEL_IMAGE_PLAN.md),
+  rows KI1–KI4): the archive compiles only modules the roots reach, no
+  `Repr`/`ToString` on kernel types, no tactic syntax or `_auto` constants in
+  the image's imports, initializer work only for reached constants. Each row
+  shrinks SX40's pins. Queue: WS-SX, WS-PK, WS-CK, WS-CB, WS-FZ, WS-KI.
+- **Sizes.** `libsele4n.a` 94,823,854 → 93,371,232 bytes; the package's
+  generated C 169,968,337 → 169,115,623 bytes; the Raspberry Pi 5 image
+  21,067,008 → 21,050,400 bytes, the `virt` image 21,072,008 → 21,054,448.
+
 ## v0.37.69 — The state-hold gate (WS-SX SX39)
 
 SX39 lands D51's gate: no compiled kernel path holds the state across a write

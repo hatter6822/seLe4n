@@ -100,7 +100,8 @@ because the one implementation now runs on the frozen state.
   representation that F3 measures as slower. Decided by the owner
   (2026-11-28): the frozen state is the runtime type.
 - **D2. Placement: after WS-CB** (the owner's ruling, 2026-11-28). The queue
-  is WS-SX, WS-PK, WS-CK, WS-CB (hierarchical CBS), then WS-FZ. FZ1 needs
+  is WS-SX, WS-PK, WS-CK, WS-CB (hierarchical CBS), then WS-FZ, and WS-KI
+  follows it ([`KERNEL_IMAGE_PLAN.md`](KERNEL_IMAGE_PLAN.md)). FZ1 needs
   WS-PK's pack, the invariant carried from one entry to the next. WS-CB
   reshapes the scheduler's transitions and adds to that pack, so FZ1's
   preservation theorems are proven once, over the scheduler WS-CB leaves,

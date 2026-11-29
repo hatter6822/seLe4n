@@ -4,10 +4,10 @@
     "name": "hatter6822/seLe4n",
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
-      "branch": "state-hold-gate",
-      "commit_sha": "6e2e25c2779b308cfb58128ed4241fd981be76c9",
-      "tree_sha": "3a3b70f58ac1971b9890d348fd259d6e55baba16",
-      "committed_at_utc": "2026-11-29T19:07:32+00:00"
+      "branch": "specs-never-compile",
+      "commit_sha": "91f466ee0a1420ec0bcc6b4a94727fe59caeb05a",
+      "tree_sha": "724a3696ff27027d04ce700e6ccb35ad65266e70",
+      "committed_at_utc": "2026-11-29T20:41:34+00:00"
     }
   },
   "source_sync": {
@@ -17,19 +17,19 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "5573bf4a37662b6882ca9c49648f7607f54c99bce41e5fbbba4fd69ecc4654f5"
+    "source_digest": "6cbece52071b6799451956653c122269f00827f839000bb6581575f7a49f6819"
   },
   "summary": {
-    "module_count": 793,
-    "declaration_count": 40857
+    "module_count": 796,
+    "declaration_count": 40888
   },
   "readme_sync": {
-    "version": "0.37.69",
+    "version": "0.37.70",
     "lean_toolchain": "v4.28.0",
-    "production_files": 721,
-    "production_loc": 716088,
-    "test_files": 72,
-    "test_loc": 92039,
+    "production_files": 723,
+    "production_loc": 716398,
+    "test_files": 73,
+    "test_loc": 92197,
     "proved_theorem_lemma_decls": 27333,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
@@ -586826,6 +586826,233 @@
       ]
     },
     {
+      "module": "SeLe4n.Testing.CompiledReachAnalysis",
+      "path": "SeLe4n/Testing/CompiledReachAnalysis.lean",
+      "declaration_count": 17,
+      "declarations": [
+        {
+          "kind": "def",
+          "name": "moduleClosure",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.moduleClosure",
+          "line": 40,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Compiled",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.Compiled",
+          "line": 56,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "compiledIn",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.compiledIn",
+          "line": 62,
+          "called": [
+            "SeLe4n.Testing.CompiledReachAnalysis.Compiled"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "allIRDecls",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.allIRDecls",
+          "line": 75,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "irReach",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.irReach",
+          "line": 83,
+          "called": [
+            "SeLe4n.Testing.StateHoldAnalysis.callees"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "baseOf",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.baseOf",
+          "line": 103,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "isInlineCopy",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.isInlineCopy",
+          "line": 114,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "codeConsts",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.codeConsts",
+          "line": 120,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "namedBeforeOptimisation",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.namedBeforeOptimisation",
+          "line": 135,
+          "called": [
+            "SeLe4n.Testing.CompiledReachAnalysis.codeConsts"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rootsOfEntries",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.rootsOfEntries",
+          "line": 150,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "envModuleRoots",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.envModuleRoots",
+          "line": 156,
+          "called": [
+            "SeLe4n.Testing.CompiledReachAnalysis.rootsOfEntries"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "readExeModule",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.readExeModule",
+          "line": 165,
+          "called": [
+            "SeLe4n.Testing.CompiledReachAnalysis.rootsOfEntries"
+          ]
+        },
+        {
+          "kind": "structure",
+          "name": "Classified",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.Classified",
+          "line": 177,
+          "called": [
+            "SeLe4n.Testing.CompiledReachAnalysis.Compiled"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "classify",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.classify",
+          "line": 196,
+          "called": [
+            "SeLe4n.Testing.CompiledReachAnalysis.Classified",
+            "SeLe4n.Testing.CompiledReachAnalysis.Compiled",
+            "SeLe4n.Testing.CompiledReachAnalysis.allIRDecls",
+            "SeLe4n.Testing.CompiledReachAnalysis.baseOf",
+            "SeLe4n.Testing.CompiledReachAnalysis.irReach",
+            "SeLe4n.Testing.CompiledReachAnalysis.isInlineCopy",
+            "SeLe4n.Testing.CompiledReachAnalysis.namedBeforeOptimisation"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "symbolsOf",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.symbolsOf",
+          "line": 220,
+          "called": [
+            "SeLe4n.Testing.CompiledReachAnalysis.Compiled"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "reconcile",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.reconcile",
+          "line": 230,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "readPins",
+          "full_name": "SeLe4n.Testing.CompiledReachAnalysis.readPins",
+          "line": 244,
+          "called": []
+        }
+      ]
+    },
+    {
+      "module": "SeLe4n.Testing.CompiledReachWitnesses",
+      "path": "SeLe4n/Testing/CompiledReachWitnesses.lean",
+      "declaration_count": 9,
+      "declarations": [
+        {
+          "kind": "def",
+          "name": "reachedHelper",
+          "full_name": "SeLe4n.Testing.CompiledReachWitnesses.reachedHelper",
+          "line": 23,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "applyTwice",
+          "full_name": "SeLe4n.Testing.CompiledReachWitnesses.applyTwice",
+          "line": 27,
+          "called": []
+        },
+        {
+          "kind": "structure",
+          "name": "Weight",
+          "full_name": "SeLe4n.Testing.CompiledReachWitnesses.Weight",
+          "line": 30,
+          "called": []
+        },
+        {
+          "kind": "instance",
+          "name": "weightAdd",
+          "full_name": "SeLe4n.Testing.CompiledReachWitnesses.weightAdd",
+          "line": 36,
+          "called": [
+            "SeLe4n.Testing.CompiledReachWitnesses.Weight"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "inlined",
+          "full_name": "SeLe4n.Testing.CompiledReachWitnesses.inlined",
+          "line": 39,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "witnessRoot",
+          "full_name": "SeLe4n.Testing.CompiledReachWitnesses.witnessRoot",
+          "line": 43,
+          "called": [
+            "SeLe4n.Testing.CompiledReachWitnesses.Weight",
+            "SeLe4n.Testing.CompiledReachWitnesses.applyTwice",
+            "SeLe4n.Testing.CompiledReachWitnesses.inlined",
+            "SeLe4n.Testing.CompiledReachWitnesses.reachedHelper"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "classTwoHelper",
+          "full_name": "SeLe4n.Testing.CompiledReachWitnesses.classTwoHelper",
+          "line": 47,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "classTwoRoot",
+          "full_name": "SeLe4n.Testing.CompiledReachWitnesses.classTwoRoot",
+          "line": 50,
+          "called": [
+            "SeLe4n.Testing.CompiledReachWitnesses.classTwoHelper"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "unreachedDef",
+          "full_name": "SeLe4n.Testing.CompiledReachWitnesses.unreachedDef",
+          "line": 53,
+          "called": []
+        }
+      ]
+    },
+    {
       "module": "SeLe4n.Testing.DeclarationKind",
       "path": "SeLe4n/Testing/DeclarationKind.lean",
       "declaration_count": 5,
@@ -598985,6 +599212,71 @@
             "SeLe4n.Testing.BadgeOverflowSuite.bov028_ofUInt64PairZeroRight",
             "SeLe4n.Testing.BadgeOverflowSuite.bov029_zeroValidTheorem",
             "SeLe4n.Testing.BadgeOverflowSuite.bov030_ofNatValid"
+          ]
+        }
+      ]
+    },
+    {
+      "module": "tests.CompiledReachGate",
+      "path": "tests/CompiledReachGate.lean",
+      "declaration_count": 5,
+      "declarations": [
+        {
+          "kind": "def",
+          "name": "coreCtx",
+          "full_name": "coreCtx",
+          "line": 37,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "witnessModule",
+          "full_name": "witnessModule",
+          "line": 39,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "runWitnesses",
+          "full_name": "runWitnesses",
+          "line": 45,
+          "called": [
+            "SeLe4n.Testing.CompiledReachAnalysis.classify",
+            "SeLe4n.Testing.CompiledReachAnalysis.compiledIn",
+            "SeLe4n.Testing.CompiledReachAnalysis.envModuleRoots",
+            "SeLe4n.Testing.CompiledReachAnalysis.readPins",
+            "SeLe4n.Testing.CompiledReachAnalysis.reconcile",
+            "witnessModule"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "argsAfter",
+          "full_name": "argsAfter",
+          "line": 76,
+          "called": []
+        },
+        {
+          "kind": "def",
+          "name": "main",
+          "full_name": "main",
+          "line": 79,
+          "called": [
+            "SeLe4n.Testing.CompiledReachAnalysis.Compiled",
+            "SeLe4n.Testing.CompiledReachAnalysis.allIRDecls",
+            "SeLe4n.Testing.CompiledReachAnalysis.baseOf",
+            "SeLe4n.Testing.CompiledReachAnalysis.classify",
+            "SeLe4n.Testing.CompiledReachAnalysis.compiledIn",
+            "SeLe4n.Testing.CompiledReachAnalysis.envModuleRoots",
+            "SeLe4n.Testing.CompiledReachAnalysis.moduleClosure",
+            "SeLe4n.Testing.CompiledReachAnalysis.readExeModule",
+            "SeLe4n.Testing.CompiledReachAnalysis.readPins",
+            "SeLe4n.Testing.CompiledReachAnalysis.reconcile",
+            "SeLe4n.Testing.CompiledReachAnalysis.symbolsOf",
+            "argsAfter",
+            "coreCtx",
+            "runWitnesses",
+            "witnessModule"
           ]
         }
       ]

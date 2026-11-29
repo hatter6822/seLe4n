@@ -1667,6 +1667,60 @@ A different answer changes only the rows that cite it.
   and fails if any IR declaration outside the kernel-image roots' call graph,
   the standalone copies of `@[inline]` and `@[macro_inline]` definitions
   included, survives as a symbol in it.
+- **D70. SX40 wraps at its gate; the image's other code is WS-KI.** *The
+  owner's ruling (2026-11-29, "wrap SX40, new workstream"), under D32.*
+  SX40's first measurement read the whole kernel image, not D51's closure:
+  `libsele4n.a` compiles 517 modules, 43,107 IR declarations with bodies, and
+  its 16 roots (the `@[export]` and `[init]` declarations of the image's
+  modules) reach 4,203 of them. Outside that call graph lie 14,130
+  standalone copies of `@[inline]` definitions, 5,621 copies the compiler
+  derived from constants reached code names, 4,318 declarations reached only
+  from `Main`, the suites or the probes, and 14,835 reached by nothing (the
+  autoParam `_auto` constants, tactic and macro syntax, `Repr`/`ToString`
+  instances, derived instances, proofs' and invariants' helpers): twenty
+  times SX39's estimate, which read D51's closure only. And the image check
+  as D69 words it cannot pass while each module's initializer initialises
+  every constant of its module, so every compiled constant survives the
+  `--gc-sections` link (15,283 such declarations), a derived or inline copy
+  among them, which no `noncomputable` can remove because compiled code
+  names it. So SX40 lands at a validated point: the compiled-reach gate in
+  Tier 2 with today's unreached and class-(2)-only sets pinned shrink-only
+  (keyed by the Lean constant each declaration was compiled from, each
+  class-(2) entry with its reason, the frozen stack citing
+  `FROZEN_EXECUTE_PHASE_PLAN.md`), and the linked images' survivors pinned
+  shrink-only from `llvm-nm` on both ELFs. The rest becomes a new
+  workstream, **WS-KI, "the kernel image holds only kernel code"**
+  ([`KERNEL_IMAGE_PLAN.md`](KERNEL_IMAGE_PLAN.md)), scheduled after WS-FZ
+  (the queue: WS-SX, WS-PK, WS-CK, WS-CB, WS-FZ, WS-KI). Its rows: the
+  archive compiles only modules the image's roots reach; no `deriving
+  Repr`/`ToString` on kernel types; tactic syntax and `_auto` constants out
+  of the image's imports; initializer work only for reached constants. Each
+  row shrinks SX40's pins. Before wrapping, SX40 sweeps what its gate can
+  already prove: the 184 definitions an `@[csimp]` theorem replaces in
+  compiled code and that nothing compiled reaches are `noncomputable`, so
+  the image compiles 42,633 IR declarations (474 fewer) and the unreached
+  pin holds 2,544 constants (184 fewer). It deletes no definition: one dead
+  in every view (no compiled caller, proof, anchor, census or plan names it)
+  is deleted by KI1, which moves the modules that hold them.
+  *The Rust side is never excluded, by derivation* (the owner's ruling,
+  2026-11-29): the class-(1) roots are the image's `@[export]` and `[init]`
+  declarations read from their attributes; every `extern "C"` the HAL
+  declares that its assembly does not define (derived from the Rust and
+  assembly sources, as the kernel-entry reconciliation derives it) must be
+  a symbol of a declaration those roots reach, a kernel-image module's
+  initializer, or a class-(2) library's own root, or the gate fails; an
+  `@[extern]` declaration the HAL implements is reached where a reached body
+  calls it; the module initializers are the boot path's (they initialise
+  every constant of their module, WS-KI's KI4) and are out of the reach
+  gate's roots for that reason, held instead by the survivor pin; the Lean
+  runtime's own C entry points are no Lean declaration (the kernel's boot
+  calls none of upstream's initialisation, `lean_entry.rs` says why) and
+  are held by the link; and the linked-image check refuses an image that
+  leaves any reference undefined, weak ones included. Today the HAL
+  declares 16 such symbols: 12 are symbols of reached declarations, one is
+  the library initializer and three are the exerciser images' entries
+  (class-(2) roots). Deleting the `@[export]` of `lean_kernel_main_qemu_virt`
+  fails the gate by name. No sweep or deletion touches any of these.
 
 ## 4. Rows
 
@@ -2512,13 +2566,13 @@ the entry's refusal tuple (`replyRecvRefusedOnEntry?`), the routed decode
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX40.1 | Every specification, `@[csimp]`-replaced or not, that no compiled root reaches becomes `noncomputable`, in one sweep. The trace harness and the suites may call a specification directly; where they do, the sweep points them at the fast form. | none (the specifications and their theorems are unchanged) | the build; Tier 2 |
-| SX40.2 | The definitions nothing names (no code, proof, test executable, Tier 1 census or Tier 3 anchor, and no plan or `docs/REGISTERED_DEBT.md` row making them live) are deleted under the retired-code rule, each listed in the PR. | none | censuses and anchors swept |
-| SX40.3 | A Tier 2 gate on SX39's IR call graph that fails on any compiled IR declaration no root reaches. Two root classes, each derived from the code rather than listed: (1) the kernel image's exports (every `@[export]` it links: the committing exports, both platforms' boot entries, the secondary entry, the per-core timer tick and reschedule, the interrupt and fault entries, the cross-core endpoint call), which decide liveness; (2) `Main`, the `lean_exe` suites and the probe libraries, which are roots too, but kernel code reached only from them is on a pinned list whose every entry cites why it is kept (a `docs/REGISTERED_DEBT.md` row, a plan row, or test-only by design); the frozen stack, which only tests reach until WS-FZ's FZ2 makes it the runtime state or retires it, is pinned so, each entry citing [`FROZEN_EXECUTE_PHASE_PLAN.md`](FROZEN_EXECUTE_PHASE_PLAN.md) (its prerequisite P1), and FZ2 shrinks the list by every such entry). The standalone copies of `@[inline]` and `@[macro_inline]` definitions are the only exempt class, derived from the attribute. The gate also reads the symbols of the linked kernel image (the `--gc-sections` link of the RPi5 and QEMU images) and fails if any IR declaration outside the kernel-image roots' call graph, those standalone copies included, survives as a symbol in it (D69). | none | the gate, break-tested by compiling one specification back in, by an unpinned suite-only declaration, and by a declaration outside the kernel-image call graph kept as a symbol of the linked image |
+| SX40.1 | **LANDED at `v0.37.70` for the `@[csimp]`-replaced specifications (D70)**: the 184 no compiled root reaches are `noncomputable`, and the unreached pin shrank by them; the rest of the row is WS-KI's. Every specification, `@[csimp]`-replaced or not, that no compiled root reaches becomes `noncomputable`, in one sweep. The trace harness and the suites may call a specification directly; where they do, the sweep points them at the fast form. | none (the specifications and their theorems are unchanged) | the build; Tier 2 |
+| SX40.2 | **Moved to WS-KI's KI1 (D70)**: SX40 deletes no definition. The definitions nothing names (no code, proof, test executable, Tier 1 census or Tier 3 anchor, and no plan or `docs/REGISTERED_DEBT.md` row making them live) are deleted under the retired-code rule, each listed in the PR. | none | censuses and anchors swept |
+| SX40.3 | **LANDED at `v0.37.70` with pins (D70)** (`tests/CompiledReachGate.lean` run by `scripts/check_compiled_reach.py` in Tier 2, pins `scripts/compiled_reach_pins.json`; the linked images' survivors held by `scripts/check_kernel_image_survivors.py` to `scripts/kernel_image_survivors.json`). A Tier 2 gate on SX39's IR call graph that fails on any compiled IR declaration no root reaches. Two root classes, each derived from the code rather than listed: (1) the kernel image's exports (every `@[export]` it links: the committing exports, both platforms' boot entries, the secondary entry, the per-core timer tick and reschedule, the interrupt and fault entries, the cross-core endpoint call), which decide liveness; (2) `Main`, the `lean_exe` suites and the probe libraries, which are roots too, but kernel code reached only from them is on a pinned list whose every entry cites why it is kept (a `docs/REGISTERED_DEBT.md` row, a plan row, or test-only by design); the frozen stack, which only tests reach until WS-FZ's FZ2 makes it the runtime state or retires it, is pinned so, each entry citing [`FROZEN_EXECUTE_PHASE_PLAN.md`](FROZEN_EXECUTE_PHASE_PLAN.md) (its prerequisite P1), and FZ2 shrinks the list by every such entry). The standalone copies of `@[inline]` and `@[macro_inline]` definitions are the only exempt class, derived from the attribute. The gate also reads the symbols of the linked kernel image (the `--gc-sections` link of the RPi5 and QEMU images) and fails if any IR declaration outside the kernel-image roots' call graph, those standalone copies included, survives as a symbol in it (D69). | none | the gate, break-tested by compiling one specification back in, by an unpinned suite-only declaration, and by a declaration outside the kernel-image call graph kept as a symbol of the linked image |
 
 **Acceptance:**
-- no compiled IR declaration outside both root classes and the inline copies;
-- every kernel declaration reached only from class (2) pinned with its reason.
+- no compiled IR declaration outside both root classes and the inline copies (**met with a pin**, D70: today's unreached set, 2,544 constants, pinned shrink-only; WS-KI empties it);
+- every kernel declaration reached only from class (2) pinned with its reason (**met**: 1,364 constants, each with its reason).
 
 ### SX41 — The composed path's remaining QEMU scenarios (D49, D50)
 
