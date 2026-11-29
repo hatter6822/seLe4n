@@ -1449,6 +1449,14 @@ for driver in drivers:
             "unheld-reply-recv-takes-call", "unheld-long-reply-recv-takes-call",
             "unheld-reply-recv-takes-call-installs-cap",
             "unheld-long-reply-recv-takes-call-installs-cap",
+            # WS-SX SX41: the donated arm's Send and Call takes, at one word and
+            # at 120 words, transferring no capability and granting one.
+            "donated-reply-recv-takes", "donated-long-reply-recv-takes",
+            "donated-reply-recv-takes-installs-cap",
+            "donated-long-reply-recv-takes-installs-cap",
+            "donated-reply-recv-takes-call", "donated-long-reply-recv-takes-call",
+            "donated-reply-recv-takes-call-installs-cap",
+            "donated-long-reply-recv-takes-call-installs-cap",
             # WS-SX SX41: a server holding its own context taking a Call on the
             # rendezvous, unheld and unlinked arms, at one word and at 120
             # words, transferring no capability and granting one.
