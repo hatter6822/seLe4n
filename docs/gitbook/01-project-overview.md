@@ -19,7 +19,7 @@ works forward: executable semantics and proofs are developed together, and the
 kernel *is* the specification. This eliminates the verification gap between
 specification and implementation.
 
-Current state (as of v0.37.69): 714,897 lines of production Lean across 721 files, 92,028 lines across 72 Lean test suites,
+Current state (as of v0.37.69): 715,795 lines of production Lean across 721 files, 92,028 lines across 72 Lean test suites,
 27,333 theorem/lemma declarations, zero unsound constructs.
 Metrics source: [`docs/codebase_map.json`](../codebase_map.json) (`readme_sync` key).
 

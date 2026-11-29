@@ -400,7 +400,8 @@ def closureKeeper : Decl := fd `closureKeeper #[p 1]
 
 /-- What a closure over the state returns, written while the state is live:
 its callee is unseen (its types decide the application), so its result may be
-what it captured: one alias hold. -/
+what it captured: one alias hold; and the unseen callee may write what the
+closure captured, the state, which stays live: one field hold. -/
 def closureResult : Decl := fd `closureResult #[p 1]
   (.inc (v 1) 1 true false <|
    .vdecl (v 2) .object (.pap (W ++ `identity2) #[.var (v 1)]) <|
@@ -447,6 +448,65 @@ def externHolder (ps : Nat) : Decl := fd `externHolder #[p 1]
    .vdecl (v 3) .object (.fap ``Array.push ((List.replicate (ps - 2) Arg.erased).toArray ++ #[.var (v 2), .var (v 1)])) <|
    .vdecl (v 4) .object (fap `consume #[3]) (keep 1 4))
 
+/-- A cell built here over a literal, handed to `storer`, which stores the
+state into it, then read back and written while the state is live: the cell
+was passed to code, so its field is not its constructor's argument; one hold. -/
+def storedField : Decl := fd `storedField #[p 1]
+  (.inc (v 1) 1 true false <|
+   .vdecl (v 2) .object (.lit (.num 0)) <|
+   .vdecl (v 3) .object (.ctor pairCtor #[.var (v 2), .erased]) <|
+   .inc (v 3) 1 true false <|
+   .vdecl (v 4) .object (fap `storer #[3, 1]) <|
+   .vdecl (v 5) .object (.proj 0 (v 3)) <|
+   .inc (v 5) 1 true false <|
+   .vdecl (v 6) .object (fap `consume #[5]) (keep 1 6))
+
+/-- `closureRunner f n` applies a closure it is handed (`Nat → SystemState`:
+its types decide the application, so its callee is unseen) to a number: the
+closure may write what it captured, so `f` is a destructive position, and
+`closureRunnerCaller` keeping its closure live while passing it is one hold. -/
+def closureRunner : Decl := fd `closureRunner #[p 1, p 2] (.vdecl (v 3) .object (.ap (v 1) #[.var (v 2)]) (.ret (.var (v 3))))
+def closureRunnerCaller : Decl := fd `closureRunnerCaller #[p 1, p 2]
+  (.inc (v 1) 1 true false <| .vdecl (v 3) .object (fap `closureRunner #[1, 2]) (keep 1 3))
+
+/-- `capturedWriter f c` applies a closure, which flow resolves to
+`consumeFirst` over a captured state, to a cell: the target writes the
+captured parameter, so the closure is a destructive position of
+`capturedWriter`. -/
+def capturedWriter : Decl := fd `capturedWriter #[p 1, p 2] (.vdecl (v 3) .object (.ap (v 1) #[.var (v 2)]) (.ret (.var (v 3))))
+def capturedCaller : Decl := fd `capturedCaller #[p 1]
+  (.vdecl (v 2) .object (.pap (W ++ `consumeFirst) #[.var (v 1)]) <| fresh 3 <|
+   .vdecl (v 4) .object (fap `capturedWriter #[2, 3]) (.ret (.var (v 4))))
+
+/-- `cellCloser c` stores a closure of `consume` into its cell's first field;
+`cellApplier s` builds a cell holding a closure of `identity`, hands it to
+`cellCloser`, reads the field back and applies it to the state it keeps live:
+the cell was passed to code, so its field may hold whatever any store puts in
+that field (here also what `consume`'s reuse stores, an open parameter), and
+the application is not decided as `identity` alone: it fails closed. -/
+def cellCloser : Decl := fd `cellCloser #[p 1]
+  (.vdecl (v 2) .object (.pap (W ++ `consume) #[]) <| .set (v 1) 0 (.var (v 2)) (.ret (.var (v 1))))
+def cellApplier : Decl := fd `cellApplier #[p 1]
+  (.vdecl (v 2) .object (.pap (W ++ `identity) #[]) <|
+   .vdecl (v 3) .object (.ctor pairCtor #[.var (v 2), .erased]) <|
+   .inc (v 3) 1 true false <|
+   .vdecl (v 4) .object (fap `cellCloser #[3]) <|
+   .vdecl (v 5) .object (.proj 0 (v 3)) <|
+   .inc (v 1) 1 true false <|
+   .vdecl (v 6) .object (.ap (v 5) #[.var (v 1)]) (keep 1 6))
+
+/-- `externStorer s` hands the state to an extern whose signature relates it
+to nothing (`String.length`), then writes it while a value read from a
+constant is live: an extern may keep what it is handed in storage outside the
+code, so the two may share: one alias hold, though its caller passes a
+fresh cell. -/
+def externStorer : Decl := fd `externStorer #[p 1]
+  (.vdecl (v 2) .object (fap `constant #[]) <|
+   .vdecl (v 3) .usize (.fap ``String.length #[.var (v 1)]) <|
+   .vdecl (v 4) .object (fap `consume #[1]) (keep 2 4))
+/-- Calls `externStorer` with a fresh cell: its parameter shares nothing else. -/
+def externStorerCaller : Decl := fd `externStorerCaller #[] (fresh 1 (.vdecl (v 2) .object (fap `externStorer #[1]) (.ret (.var (v 2)))))
+
 /-- A root writing the state while a join parameter is live that every jump
 passes a `Nat`: the parameter's type is its arguments', so it holds no state
 and shares nothing with the state, though a root's parameters may share. -/
@@ -458,7 +518,8 @@ environment without the kernel (`runTypeWitnesses`): a stand-in state type
 holding only a `Nat` (no closure, so the two query modes disagree on what holds
 it); `Wrapper`, which holds the state in a field; and `Outer`, holding an
 `Inner` and the state, with `Inner` holding an `Outer`, so `Inner` carries the
-state only through the type that encloses it when `Outer` is asked first.
+state only through the type that encloses it when `Outer` is asked first; and
+`Packed`, which packs a type and a value of it.
 `false` when the environment already has a state type. -/
 def declareWitnessTypes : CoreM Bool := do
   if (← getEnv).contains kernelStateType then return false
@@ -474,6 +535,10 @@ def declareWitnessTypes : CoreM Bool := do
   let i := w ++ `Inner
   addDecl (.inductDecl [] 0 [ind o (arrow (.const i []) (arrow stateTy (.const o []))),
     ind i (arrow (.const o []) (.const i []))] false)
+  -- `Packed` packs a type and a value of it: what it holds is not in its type
+  let pk := w ++ `Packed
+  addDecl (.inductDecl [] 0 [⟨pk, .sort (.succ (.succ .zero)),
+    [⟨pk ++ `mk, .forallE `α ty1 (.forallE `v (.bvar 0) (.const pk []) .default) .default⟩]⟩] false)
   return true
 
 def run (decls : Array Decl) (roots : List Name)
@@ -615,7 +680,10 @@ def runWitnesses : CoreM (Array String × Array String) := do
   out := expect out "a closure holds what it captured" (holdKeys r == one "field" `closureKeeper `consume)
   let r ← run #[consume, identity2, closureResult] [W ++ `closureResult]
     [(W ++ `closureResult, typedMono (W ++ `closureResult) #[stateTy])]
-  out := expect out "a closure's result may be what it captured" (holdKeys r == one "alias" `closureResult `consume)
+  -- and the unseen callee may write what the closure captured while the state is live
+  out := expect out "a closure's result may be what it captured"
+    ((holdKeys r).length == 2 && (holdKeys r).contains ("alias", k `closureResult, k `consume, 1) &&
+     (holdKeys r).contains ("field", k `closureResult, toString closureCallee, 1))
   let r ← run #[consume, setStorer] [W ++ `setStorer]
   out := expect out "a field write stores its value" (holdKeys r == one "alias" `setStorer `consume)
   let r ← run #[consume, storer, storeCaller] [W ++ `storeCaller]
@@ -635,6 +703,40 @@ def runWitnesses : CoreM (Array String × Array String) := do
     let r ← run #[consume, ext, externHolder ps.size] [W ++ `externHolder]
     out := expect out "an extern's result holds what its signature says" (holdKeys r == one "alias" `externHolder `consume)
   | _ => out := expect out "an extern's result holds what its signature says" false
+  let r ← run #[consume, storer, storedField] [W ++ `storedField]
+  out := expect out "a cell a callee stores into is not its constructor's"
+    ((holdKeys r).any fun (_, f, g, _) => f == k `storedField && g == k `consume)
+  let cr := W ++ `closureRunner
+  let r ← run #[closureRunner, closureRunnerCaller] [W ++ `closureRunnerCaller]
+    [(cr, typedMono cr #[.forallE `n (.const ``Nat []) stateTy .default, .const ``Nat []])]
+  out := expect out "a closure an unseen callee runs is a destructive position"
+    ((r.d.get? cr).any (·.getD 0 false) && (holdKeys r).contains ("state", k `closureRunnerCaller, k `closureRunner, 1))
+  let cw := W ++ `capturedWriter
+  let r ← run #[consumeFirst, capturedWriter, capturedCaller] [W ++ `capturedCaller] [(cw, applierMono cw stateTy)]
+  out := expect out "a target writing a captured parameter writes the closure"
+    (r.byFlow == 1 && (r.d.get? cw).any (·.getD 0 false))
+  match findEnvDecl (← getEnv) ``Thunk.get with
+  | some ext@(.extern _ ps _ _) =>
+    let r ← run #[ext] []
+    let i := ps.findIdx? (·.ty.isObj)
+    out := expect out "an extern that may run a closure writes it"
+      (i.isSome && (r.d.get? ``Thunk.get).any fun row => row.getD (i.getD 0) false)
+  | _ => out := expect out "an extern that may run a closure writes it" false
+  let ca := W ++ `cellApplier
+  let r ← run #[consume, identity, cellCloser, cellApplier] [ca] [(ca, applierMono ca stateTy)]
+  out := expect out "a closure stored into a passed cell is one its field may hold"
+    (r.byFlow == 0 && r.unresolved.size == 1)
+  match findEnvDecl (← getEnv) ``String.length with
+  | some ext@(.extern _ ps _ _) =>
+    let r ← run #[consume, constant, ext, externStorer, externStorerCaller] [W ++ `externStorerCaller]
+    out := expect out "an extern may keep what it is handed" (ps.size == 1 && holdKeys r == one "alias" `externStorer `consume)
+  | _ => out := expect out "an extern may keep what it is handed" false
+  let mut kept := true
+  for (n, t) in [(`thunkKeeper, ``Thunk), (`taskKeeper, ``Task)] do
+    let r ← run #[consume, pairWriter n] [W ++ n]
+      [(W ++ n, typedMono (W ++ n) #[stateTy, .app (.const t [.zero]) (.const ``Nat [])])]
+    kept := kept && holdKeys r == one "alias" n `consume
+  out := expect out "a thunk or a task may hold the state" kept
   let bx := W ++ `boxedApplier ++ `_boxed
   let r ← run #[applier bx] [bx] [(W ++ `boxedApplier, applierMono (W ++ `boxedApplier) (.const ``Nat []))]
   out := expect out "a boxed wrapper is decided by its base's mono body" (r.byType == 1 && r.unresolved.isEmpty)
@@ -658,6 +760,10 @@ def runTypeWitnesses : CoreM (Array String × Array String) := do
   out := expect out "a closure-mode answer does not decide a later state query" b
   let (b, _) ← (do let _ ← mayHoldState (.const (w ++ `Outer) []); mayHoldState (.const (w ++ `Inner) [])).run {}
   out := expect out "an answer found under an enclosing type's cut is not kept" b
+  let (b, _) ← (mayHoldState (.const (w ++ `Packed) [])).run {}
+  out := expect out "a field of a packed type may hold the state" b
+  let (b, _) ← (mayHoldState (.const ``NonScalar [])).run {}
+  out := expect out "a type unsafe code casts any object to may hold the state" b
   return out
 /-- A row of the construct table: an IR construct (`declTags`), or a rule
 over several, with its transfer rule and the witness that plants it. -/
@@ -671,7 +777,7 @@ fails on a construct of the IR with no row, and on a row whose witness did not
 run. -/
 def constructRows : Array ConstructRow := #[
   ⟨"Decl.fdecl", "its body is read; its summary, destructive positions and parameter classes are one least fixpoint over every body", "a hold"⟩,
-  ⟨"Decl.extern", "its signature decides what its result may share and which positions it writes, failing closed where it does not line up; its result may also be the global atom; it may store any argument into any other", "an extern's result holds what its signature says"⟩,
+  ⟨"Decl.extern", "its signature decides what its result may share and which positions it writes, failing closed where it does not line up; a position that may hold a closure, borrowed or not, is written (the extern may run it); its result may also be the global atom; it may store any argument into any other or into the global atom", "an extern's result holds what its signature says"⟩,
   ⟨"Param.owned", "its own atom; a root's, an export's or a closure target's parameters are one class with each other and the global atom, another's as its callers pass", "the parameters of a root may share"⟩,
   ⟨"Param.borrowed", "live throughout the body, never a destructive position", "a borrowed state passed to a destructive consumer"⟩,
   ⟨"Name.boxed", "a `_boxed` wrapper's closure applications are decided by its base declaration's mono body", "a boxed wrapper is decided by its base's mono body"⟩,
@@ -699,14 +805,15 @@ def constructRows : Array ConstructRow := #[
   ⟨"Expr.reset", "a write of the value it resets; the token is a scalar or a cell no other value holds, so a fresh atom (removal)", "a reset token shares no storage"⟩,
   ⟨"Expr.reuse", "a fresh atom, the token's and every argument's", "a reused cell holds its arguments"⟩,
   ⟨"Expr.proj", "its parent's atoms", "a field written while its parent is live"⟩,
-  ⟨"Rule.knownField", "a field of a constructor built here and never set is that argument (removal)", "a field of a constructor built here is its argument"⟩,
+  ⟨"Rule.knownField", "a field of a constructor built here that no use but a read names is that argument (removal): no alias of the cell exists, so no store can change it", "a field of a constructor built here is its argument"⟩,
+  ⟨"Rule.passedCell", "a cell built here and passed to code, stored, jumped with or returned has the parent's atoms at its fields", "a cell a callee stores into is not its constructor's"⟩,
   ⟨"Expr.uproj", "its parent's atoms; a scalar has none", "a scalar field read holds no storage"⟩,
   ⟨"Expr.sproj", "its parent's atoms; a scalar has none", "a scalar read at an offset holds no storage"⟩,
   ⟨"Expr.fap", "a fresh atom and each argument the callee's summary relates to its result; the callee's stores; its destructive positions are writes", "a hold"⟩,
   ⟨"Rule.constant", "a constant's value is the global atom", "two values read from one constant may share"⟩,
   ⟨"Expr.pap", "a fresh atom holding every captured argument; the target's destructive positions are writes, and a capture at one is a hold", "a closure built over the state"⟩,
   ⟨"Rule.captured", "a closure holds what it captured", "a closure holds what it captured"⟩,
-  ⟨"Expr.ap", "the closure's atoms; flow-resolved, each target's summary, stores and writes; otherwise an unseen callee: every argument, the global atom, any store, every write", "a closure's result may be what it captured"⟩,
+  ⟨"Expr.ap", "the closure's atoms; flow-resolved, each target's summary, stores and writes, the closure written where a target writes a captured parameter; otherwise an unseen callee: every argument and the closure itself, the global atom, any store, every write", "a closure's result may be what it captured"⟩,
   ⟨"Rule.applicationByType", "an application its mono types decide passes no argument that may hold the state (removal)", "a closure application its types decide"⟩,
   ⟨"Rule.applicationByFlow", "an application flow resolves takes its targets' rules", "a closure application flow resolves"⟩,
   ⟨"Rule.worstCallee", "an application neither decides is its worst callee, and fails unless that makes no hold", "an unresolved closure application"⟩,
@@ -720,6 +827,14 @@ def constructRows : Array ConstructRow := #[
   ⟨"Rule.disjointParams", "parameters every caller passes disjoint values are distinct atoms (removal)", "parameters every caller passes disjoint are distinct"⟩,
   ⟨"Rule.sharedParams", "parameters some caller passes sharing values are one class", "parameters a caller passes sharing values are one class"⟩,
   ⟨"Rule.calleeStores", "a callee's stores between its parameters join its caller's arguments", "a value a callee stores into another is shared"⟩,
+  ⟨"Rule.unseenClosure", "an application whose callee is unseen may write what the closure captured: the closure is written and passed at a destructive position", "a closure an unseen callee runs is a destructive position"⟩,
+  ⟨"Rule.capturedWrite", "a flow-resolved target that writes a captured parameter writes the closure, a destructive position", "a target writing a captured parameter writes the closure"⟩,
+  ⟨"Rule.externKeeps", "an extern may keep what it is handed in storage outside the code: its arguments join the global atom's class", "an extern may keep what it is handed"⟩,
+  ⟨"Rule.passedCellClosure", "in the closure query, a field of a cell passed to code may hold any closure any store puts in that field", "a closure stored into a passed cell is one its field may hold"⟩,
+  ⟨"Rule.externClosure", "an extern handed a value that may hold a closure, borrowed or not, writes it", "an extern that may run a closure writes it"⟩,
+  ⟨"Rule.runtimeClosureTypes", "a thunk and a task hold a closure at run time, whatever their fields: they may hold the state", "a thunk or a task may hold the state"⟩,
+  ⟨"Rule.castTarget", "`NonScalar` and `PNonScalar`, what unsafe code casts any object to, may hold the state", "a type unsafe code casts any object to may hold the state"⟩,
+  ⟨"Rule.packedType", "a field whose type is a type another field packs may hold the state", "a field of a packed type may hold the state"⟩,
   ⟨"Rule.typeScope", "a value whose type cannot hold the state has no atoms (the scope: storage that may contain the state)", "a field that cannot hold the state, written while its state-carrying parent is live, is no hold"⟩,
   ⟨"Rule.pin", "the holds found against the pinned list, both ways", "an unpinned hold fails"⟩]
 
