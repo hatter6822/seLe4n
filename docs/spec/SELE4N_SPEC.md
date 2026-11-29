@@ -51,8 +51,8 @@ enforcement, and scheduling.
 |-----------|-------|
 | **Package version** | `0.37.69` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 715,894 across 721 Lean files |
-| **Test LoC** | 92,028 across 72 Lean test suites |
+| **Production LoC** | 716,088 across 721 Lean files |
+| **Test LoC** | 92,039 across 72 Lean test suites |
 | **Proved declarations** | 27,333 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
@@ -1371,8 +1371,9 @@ internal; nothing a thread writes names one.
     while another live value may share its storage. Sharing is
     over-approximated by construction: every value may share what its type
     allows, each IR construct has a transfer rule with a planted witness (the
-    gate fails on a construct with no rule), and only proved rules remove a
-    case; an unseen callee, an unseen closure's code and an extern may write
+    gate fails on a construct with no rule), only proved rules remove a
+    case, and a derivation that fails or is partial takes the worst case or
+    fails the gate; an unseen callee, an unseen closure's code and an extern may write
     what a closure they are handed captured. A declaration code the gate
     does not see may call (a root, an export, an initializer, a closure's
     target) has parameters no known caller resolves and that may share
