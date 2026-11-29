@@ -25244,13 +25244,21 @@ run_check "INVARIANT" rg -n '^    \| \.noMono => for \(r, _, _\) in info\.aps do
 # after a call when the rest of the body uses it or it is a borrowed parameter;
 # a passed value is counted once, as itself (`state`, `capture`) or through
 # another live variable that may share storage with it, found down to its parts
-# and up to every value that may hold one (`field`, `alias`).
+# and up to every value that may hold one (`field`, `alias`), where every value
+# on the path may carry the state.  The relation is never pruned: the share
+# graph keeps every edge, and the one precision is the report's (a passed value
+# whose own type cannot be written in place).  A flow-resolved application
+# whose closures are not all built by the compiled code is taken at its worst
+# callee.
 run_check "INVARIANT" rg -n '^      let live \(x : Nat\) : Bool := x != r\.idx && \(borrowed\.contains x \|\| ls\.contains x\)$' SeLe4n/Testing/StateHoldAnalysis.lean
-run_negative_check "INVARIANT" rg -n '^(partial )?def (liveIn|relHits|relatives|hits) ' SeLe4n/Testing/StateHoldAnalysis.lean
+run_negative_check "INVARIANT" rg -n '^(partial )?def (liveIn|relHits|relatives|hits|incsOf) ' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^        if ofState\.any \(fun \(c'"'"', x\) => c'"'"' == c && x == a\) && \(closure \|\| live a\.idx\) then$' SeLe4n/Testing/StateHoldAnalysis.lean
-run_check "INVARIANT" rg -U -n '^        let sh := \(sharers g bound a\.idx\)\.toList\.filter \(live ·\.1\)\n' SeLe4n/Testing/StateHoldAnalysis.lean
-run_check "INVARIANT" rg -U -n '^    if !al && !incs\.contains e\.part then continue\n    g := \{ up := push g\.up e\.part e\.whole al, down := push g\.down e\.whole e\.part al \}\n    if e\.kind == \.call then\n      g := \{ up := push g\.up e\.whole e\.part true, down := push g\.down e\.part e\.whole true \}$' SeLe4n/Testing/StateHoldAnalysis.lean
-run_check "INVARIANT" rg -n '^      all := siteHolds sig apm fnResults pd pdAny n \(shareGraph \(edges\.getD n #\[\]\) \(incsOf b \{\}\) \(fixedVars\.getD n \{\}\)\) borrowed$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -U -n '^        let sh := \(sharers g free bound a\.idx\)\.toList\.filter \(live ·\.1\)\n' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -U -n '^def shareGraph \(es : Array Edge\) : ShareGraph := Id\.run do\n  let push \(m : Std\.HashMap Nat \(Array \(Nat × Bool\)\)\) \(k v : Nat\) \(al : Bool\) :=\n    m\.insert k \(\(m\.getD k #\[\]\)\.push \(v, al\)\)\n  let mut g : ShareGraph := \{\}\n  for e in es do\n    let al := match e\.kind with \| \.call \| \.held _ \| \.join => true \| _ => false\n    g := \{ up := push g\.up e\.part e\.whole al, down := push g\.down e\.whole e\.part al \}\n    if e\.kind == \.call then\n      g := \{ up := push g\.up e\.whole e\.part true, down := push g\.down e\.part e\.whole true \}\n  return g$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^    let step \(w : Nat\) : Bool := st && !free\.contains w$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^        if fixed\.contains a\.idx then continue$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^        \| some v => !v\.labels\.isEmpty && v\.types\.isEmpty && v\.labels\.all fun \(c, k\) => match sig\.get\? c with$' SeLe4n/Testing/StateHoldAnalysis.lean
+run_check "INVARIANT" rg -n '^      all := siteHolds sig apm fnResults pd pdAny n \(shareGraph \(edges\.getD n #\[\]\)\) \(fixedVars\.getD n \{\}\) \(stateFree\.getD n \{\}\) borrowed$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_check "INVARIANT" rg -n '^def irClosure \(env : Environment\) \(roots : Array Name\) : Array Decl := Id\.run do$' SeLe4n/Testing/StateHoldAnalysis.lean
 run_negative_check "INVARIANT" rg -n 'compiledClosure|compiledReplacement' SeLe4n/Testing/StateHoldAnalysis.lean tests/StateHoldGate.lean
 run_check "INVARIANT" rg -U -n '^  let ra := aliasSummaries fdecls sig infos apm fnResults ssTargets true externRA\n' SeLe4n/Testing/StateHoldAnalysis.lean

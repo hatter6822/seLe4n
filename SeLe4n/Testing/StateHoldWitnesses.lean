@@ -82,14 +82,60 @@ def fieldHolder : Decl :=
      .vdecl (v 4) .object (.ctor pairCtor #[.var (v 1), .var (v 3)]) <|
      .ret (.var (v 4))) {}
 
-/-- `fieldTaker x₁` reads a field out of its unique argument without counting it
-up, writes it and stores it back: the argument gave it up, so no hold. -/
+/-- `retainer x₁` counts the state up, passes it to `consume` and keeps it: it
+takes its own reference. -/
+def retainer : Decl :=
+  .fdecl `stateHoldWitness.retainer #[p 1] .object
+    (.inc (v 1) 1 true false <|
+     .vdecl (v 2) .object (.fap `stateHoldWitness.consume #[.var (v 1)]) <|
+     .vdecl (v 3) .object (.ctor pairCtor #[.var (v 1), .var (v 2)]) <|
+     .ret (.var (v 3))) {}
+
+/-- `fieldTaker x₁` reads the state out of a pair without counting it up and
+hands it to `retainer`, which counts it up, while the pair stays live: no local
+count-up shows it, but the reference is shared, so one hold. -/
 def fieldTaker : Decl :=
   .fdecl `stateHoldWitness.fieldTaker #[p 1] .object
     (.vdecl (v 2) .object (.proj 0 (v 1)) <|
-     .vdecl (v 3) .object (.fap `stateHoldWitness.consumeCell #[.var (v 2)]) <|
+     .vdecl (v 3) .object (.fap `stateHoldWitness.retainer #[.var (v 2)]) <|
      .set (v 1) 0 (.var (v 3)) <|
      .ret (.var (v 1))) {}
+
+/-- `arrayKeeper x₁` takes an `Array SystemState`, a type no extern here writes
+in place, reads an element out and consumes it while the array stays live: the
+array's own type cannot be written, but the element it shares can, so one hold. -/
+def arrayKeeper : Decl :=
+  .fdecl `stateHoldWitness.arrayKeeper #[p 1] .object
+    (.vdecl (v 2) .object (.proj 0 (v 1)) <|
+     .inc (v 2) 1 true false <|
+     .vdecl (v 3) .object (.fap `stateHoldWitness.consume #[.var (v 2)]) <|
+     .vdecl (v 4) .object (.ctor pairCtor #[.var (v 1), .var (v 3)]) <|
+     .ret (.var (v 4))) {}
+
+/-- `joinTaker x₁` reads the state out of a pair without counting it up and
+passes it to a join point that consumes it while the pair stays live: one hold
+through the join. -/
+def joinTaker : Decl :=
+  .fdecl `stateHoldWitness.joinTaker #[p 1] .object
+    (.vdecl (v 2) .object (.proj 0 (v 1)) <|
+     .jdecl ⟨9⟩ #[p 3]
+       (.vdecl (v 4) .object (.fap `stateHoldWitness.consume #[.var (v 3)]) <|
+        .vdecl (v 5) .object (.ctor pairCtor #[.var (v 1), .var (v 4)]) <|
+        .ret (.var (v 5)))
+       (.jmp ⟨9⟩ #[.var (v 2)])) {}
+
+/-- `boundaryFlow x₁` applies a closure that enters from outside the compiled
+code (`Nat.succ`, known by its type alone) to the state it keeps live.  Its
+declaration has a closure application over the state, so it is resolved by
+flow; the outside closure's code is unseen, so the application is taken at its
+worst callee, which would hold the state: unresolved. -/
+def boundaryFlow : Decl :=
+  .fdecl `stateHoldWitness.boundaryFlow #[p 1] .object
+    (.vdecl (v 2) .object (.fap ``Nat.succ #[]) <|
+     .inc (v 1) 1 true false <|
+     .vdecl (v 3) .object (.ap (v 2) #[.var (v 1)]) <|
+     .vdecl (v 4) .object (.ctor pairCtor #[.var (v 1), .var (v 3)]) <|
+     .ret (.var (v 4))) {}
 
 /-- `capturer x₁` builds a closure of `consume` over the state: one capture,
 though it keeps nothing live. -/
@@ -132,6 +178,33 @@ def caller : Decl :=
 def stateTy : Lean.Expr := .const kernelStateType []
 
 private def bp (i : Nat) : IR.Param := { x := v i, borrow := true, ty := .object }
+
+/-- A pair holding the state, and an array of states. -/
+def statePairTy : Lean.Expr := mkApp2 (.const ``Prod [.succ .zero, .succ .zero]) stateTy (.const ``Nat [])
+def stateArrayTy : Lean.Expr := .app (.const ``Array [.succ .zero]) stateTy
+
+open Lean.Compiler in
+/-- A mono body that only fixes `n`'s parameter types (`tys`); it returns its
+first parameter. -/
+def typedMono (n : Name) (tys : Array Lean.Expr) : LCNF.Decl :=
+  let ps : Array LCNF.Param := tys.mapIdx fun i ty =>
+    { fvarId := ⟨(`stateHoldWitness.x).appendIndexAfter i⟩, binderName := `x, type := ty, borrow := false }
+  { name := n, levelParams := [], type := tys.foldr (fun ty b => .forallE `x ty b .default) (tys[0]!),
+    params := ps, value := .code (.return ps[0]!.fvarId), inlineAttr? := none }
+
+open Lean.Compiler in
+/-- The mono body of `boundaryFlow`: one closure application over the state. -/
+def boundaryFlowMono (n : Name) : LCNF.Decl :=
+  let f : FVarId := ⟨`stateHoldWitness.f⟩
+  let s : FVarId := ⟨`stateHoldWitness.s⟩
+  let r : FVarId := ⟨`stateHoldWitness.r⟩
+  let fty := Lean.Expr.forallE `s stateTy stateTy .default
+  { name := n, levelParams := [], type := .forallE `f fty (.forallE `s stateTy stateTy .default) .default,
+    params := #[{ fvarId := f, binderName := `f, type := fty, borrow := false },
+                { fvarId := s, binderName := `s, type := stateTy, borrow := false }],
+    value := .code (.let { fvarId := r, binderName := `r, type := stateTy, value := .fvar f #[.fvar s] }
+      (.return r)),
+    inlineAttr? := none }
 
 /-- `borrowHolder x₁` takes the state borrowed, counts it up and passes it to
 `consume`: its caller still holds it, so one hold, though nothing here uses it
@@ -267,8 +340,28 @@ def runWitnesses : CoreM (Array String) := do
   let r ← run #[consumeCell, fieldHolder] [w ++ `fieldHolder]
   out := expect out "a field written while its parent is live"
     (holdKeys r == [("field", toString (w ++ `fieldHolder), toString (w ++ `consumeCell), 1)])
-  let r ← run #[consumeCell, fieldTaker] [w ++ `fieldTaker]
-  out := expect out "a field its unique parent gave up is no hold" r.holds.isEmpty
+  let fh := w ++ `fieldHolder
+  let natPair : Lean.Expr := mkApp2 (.const ``Prod [.succ .zero, .succ .zero]) (.const ``Nat []) (.const ``Nat [])
+  let r ← run #[consumeCell, fieldHolder] [fh] [(fh, typedMono fh #[mkApp2 (.const ``Prod [.succ .zero, .succ .zero]) natPair stateTy])]
+  out := expect out "a field that cannot hold the state, written while its state-carrying parent is live, is no hold"
+    r.holds.isEmpty
+  let ft := w ++ `fieldTaker
+  let r ← run #[consume, retainer, fieldTaker] [ft] [(ft, typedMono ft #[statePairTy])]
+  out := expect out "a field of the state taken by a callee that counts it up is a hold"
+    ((holdKeys r).length == 2 && (holdKeys r).contains ("field", toString ft, toString (w ++ `retainer), 1) &&
+     (holdKeys r).contains ("state", toString (w ++ `retainer), toString (w ++ `consume), 1))
+  let ak := w ++ `arrayKeeper
+  let r ← run #[consume, arrayKeeper] [ak] [(ak, typedMono ak #[stateArrayTy])]
+  out := expect out "a state shared with a container whose own type cannot be written"
+    (holdKeys r == [("field", toString ak, toString (w ++ `consume), 1)])
+  let jt := w ++ `joinTaker
+  let r ← run #[consume, joinTaker] [jt] [(jt, typedMono jt #[statePairTy])]
+  out := expect out "a field of the state with no count-up that a join point takes"
+    (holdKeys r == [("alias", toString jt, toString (w ++ `consume), 1)])
+  let bf := w ++ `boundaryFlow
+  let r ← run #[boundaryFlow] [bf] [(bf, boundaryFlowMono bf)]
+  out := expect out "an outside closure in a flow-resolved declaration is taken at its worst callee"
+    (r.unresolved.size == 1 && r.byFlow == 0)
   let a := w ++ `unresolvedApplier
   let r ← run #[applier a] [a] [(a, applierMono a stateTy)]
   out := expect out "an unresolved closure application" (r.unresolved.size == 1 && r.byLiveness == 0)

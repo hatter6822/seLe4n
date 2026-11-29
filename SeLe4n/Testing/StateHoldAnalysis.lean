@@ -871,61 +871,54 @@ def aliasSummaries (fdecls : Array Decl) (sig : Sig) (infos : Std.HashMap Name D
 variable: `up` from a part to the values that may hold it, `down` from a value
 to its parts, each step marked when it is an alias step (a call's result, a
 held argument, the same value under another name).  A call's result may *be*
-the argument it is a part of, so a call step goes both ways.  A projection,
-constructor field or field write relates the two only where the part was
-counted up (`inc`): one read out without it was given up by its parent (a
-unique parent's field, taken to be written back).  A variable whose mono type
-cannot be written in place (`fixed`: a `Nat`, a `ThreadId`, a `CoreId`) holds no
-cell a write could meet, so it is left out, as a scalar is. -/
+the argument it is a part of, so a call step goes both ways.  Every edge is
+kept: a container whose own type cannot be written may still hold a value
+that can, and a field read out without a count-up may still be shared by a
+callee or a join point that takes it.  Precision is the report's (`siteHolds`),
+never the relation's. -/
 structure ShareGraph where
   up : Std.HashMap Nat (Array (Nat × Bool)) := {}
   down : Std.HashMap Nat (Array (Nat × Bool)) := {}
 
-def shareGraph (es : Array Edge) (incs : Std.HashSet Nat) (fixed : Std.HashSet Nat := {}) : ShareGraph := Id.run do
+def shareGraph (es : Array Edge) : ShareGraph := Id.run do
   let push (m : Std.HashMap Nat (Array (Nat × Bool))) (k v : Nat) (al : Bool) :=
     m.insert k ((m.getD k #[]).push (v, al))
   let mut g : ShareGraph := {}
   for e in es do
-    if fixed.contains e.part || fixed.contains e.whole then continue
     let al := match e.kind with | .call | .held _ | .join => true | _ => false
-    if !al && !incs.contains e.part then continue
     g := { up := push g.up e.part e.whole al, down := push g.down e.whole e.part al }
     if e.kind == .call then
       g := { up := push g.up e.whole e.part true, down := push g.down e.part e.whole true }
   return g
 
-/-- The variables that may share storage with `a`: those with a part in common
-with it, found as its parts (down) and then every value that may hold one of
-them (up), which covers its parents, its fields and its siblings through an
-alias.  Only variables bound before the call count (a later one, the call's
-own result among them, relates values only after it).  Each comes with whether
-every path to it crosses an alias step (`true`: an `alias`; `false`: a `field`). -/
-def sharers (g : ShareGraph) (bound : Std.HashSet Nat) (a : Nat) : Std.HashMap Nat Bool := Id.run do
-  let mut seen : Std.HashSet (Nat × Bool × Bool) := {}
-  let mut work : List (Nat × Bool × Bool) := [(a, true, false)]
+/-- The variables that may share storage with `a` where that storage may
+contain the state: those with a part in common with it, found as its parts
+(down) and then every value that may hold one of them (up), which covers its
+parents, its fields and its siblings through an alias.  The storage they
+share is a part of every value on the path, so it may contain the state only
+where every one of them may (`free`: the values whose type shows they cannot;
+a value whose type is not known may, failing closed).  Only variables bound before
+the call count (a later one, the call's own result among them, relates values
+only after it).  Each comes with whether every such path to it crosses an
+alias step (`true`: an `alias`; `false`: a `field`). -/
+def sharers (g : ShareGraph) (free bound : Std.HashSet Nat) (a : Nat) : Std.HashMap Nat Bool := Id.run do
+  let mut seen : Std.HashSet (Nat × Bool × Bool × Bool) := {}
+  let mut work : List (Nat × Bool × Bool × Bool) := [(a, true, false, !free.contains a)]
   let mut out : Std.HashMap Nat Bool := {}
   while !work.isEmpty do
-    let st@(x, goingDown, al) := work.head!
+    let item@(x, goingDown, al, st) := work.head!
     work := work.tail!
-    if seen.contains st then continue
-    seen := seen.insert st
-    if x != a then out := out.insert x (al && out.getD x true)
+    if seen.contains item then continue
+    seen := seen.insert item
+    if x != a && st then out := out.insert x (al && out.getD x true)
+    let step (w : Nat) : Bool := st && !free.contains w
     if goingDown then
       for (w, k) in g.down.getD x #[] do
-        if bound.contains w then work := (w, true, al || k) :: work
+        if bound.contains w then work := (w, true, al || k, step w) :: work
     -- every part found, `a` itself among them, may be held by another value
     for (w, k) in g.up.getD x #[] do
-      if bound.contains w then work := (w, false, al || k) :: work
+      if bound.contains w then work := (w, false, al || k, step w) :: work
   return out
-
-/-- The variables a body increments the reference count of. -/
-partial def incsOf (b : FnBody) (acc : Std.HashSet Nat) : Std.HashSet Nat :=
-  match b with
-  | .inc x _ _ _ k => incsOf k (acc.insert x.idx)
-  | .jdecl _ _ v k => incsOf k (incsOf v acc)
-  | .case _ _ _ cs => cs.foldl (fun a alt => incsOf alt.body a) acc
-  | .ret _ | .jmp _ _ | .unreachable => acc
-  | k => incsOf k.body acc
 
 /-- The variables live in `k`: free in it or in a join point it may jump to. -/
 def liveSet (jb : Std.HashMap Nat FnBody) (k : FnBody) : Std.HashSet Nat := Id.run do
@@ -951,7 +944,7 @@ itself live at a destructive position of the state; otherwise `field` or
 `alias` where another live variable may share storage with it (`sharers`),
 at a destructive position of the state or of its own value (`pdAny`). -/
 partial def siteHolds (sig : Sig) (apm : APM) (fnResults : Std.HashSet Name) (pd pdAny : PD) (fn : Name)
-    (g : ShareGraph) (borrowed : Std.HashSet Nat) (bound : Std.HashSet Nat) (jb : Std.HashMap Nat FnBody)
+    (g : ShareGraph) (fixed free borrowed : Std.HashSet Nat) (bound : Std.HashSet Nat) (jb : Std.HashMap Nat FnBody)
     (b : FnBody) (acc : Array Hit) : Array Hit :=
   match b with
   | .vdecl r _ e k =>
@@ -964,26 +957,29 @@ partial def siteHolds (sig : Sig) (apm : APM) (fnResults : Std.HashSet Name) (pd
       let closure := buildsClosure sig apm fnResults fn r e
       let mut acc := acc
       for (c, a) in ds do
+        -- the one precision: a value whose own mono type cannot be written in
+        -- place meets no write there, whatever shares storage with it
+        if fixed.contains a.idx then continue
         let site : Hit := { f := fn, g := c, kind := "", site := r.idx, arg := a.idx }
         if ofState.any (fun (c', x) => c' == c && x == a) && (closure || live a.idx) then
           let kind := if closure then "capture" else "state"
           acc := acc.push { site with kind, detail := kind }
           continue
-        let sh := (sharers g bound a.idx).toList.filter (live ·.1)
+        let sh := (sharers g free bound a.idx).toList.filter (live ·.1)
         if let some (w, _) := sh.find? (!·.2) then
           acc := acc.push { site with kind := "field", detail := "field (shares storage)", rel := w }
         else if let some (w, _) := sh.head? then
           acc := acc.push { site with kind := "alias", detail := "alias (shares storage)", rel := w }
       return acc
-    siteHolds sig apm fnResults pd pdAny fn g borrowed (bound.insert r.idx) jb k acc
+    siteHolds sig apm fnResults pd pdAny fn g fixed free borrowed (bound.insert r.idx) jb k acc
   | .jdecl j xs v k =>
     let jb := jb.insert j.idx v
     let inner := xs.foldl (fun s p => s.insert p.x.idx) bound
-    siteHolds sig apm fnResults pd pdAny fn g borrowed bound jb k
-      (siteHolds sig apm fnResults pd pdAny fn g borrowed inner jb v acc)
-  | .case _ _ _ cs => cs.foldl (fun a alt => siteHolds sig apm fnResults pd pdAny fn g borrowed bound jb alt.body a) acc
+    siteHolds sig apm fnResults pd pdAny fn g fixed free borrowed bound jb k
+      (siteHolds sig apm fnResults pd pdAny fn g fixed free borrowed inner jb v acc)
+  | .case _ _ _ cs => cs.foldl (fun a alt => siteHolds sig apm fnResults pd pdAny fn g fixed free borrowed bound jb alt.body a) acc
   | .ret _ | .jmp _ _ | .unreachable => acc
-  | k => siteHolds sig apm fnResults pd pdAny fn g borrowed bound jb k.body acc
+  | k => siteHolds sig apm fnResults pd pdAny fn g fixed free borrowed bound jb k.body acc
 end SeLe4n.Testing.StateHoldAnalysis
 
 namespace SeLe4n.Testing.StateHoldAnalysis
@@ -1209,19 +1205,13 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
     for (f, r, x, ys) in flowSites do
       let (res, rs') ← ((query f x []).run ctx).run rs
       rs := rs'
-      let mut ok := match res with
-        | some v => v.size > 0 && v.labels.all fun (c, k) => match sig.get? c with
+      -- decided by flow only when every closure that reaches it is one the
+      -- compiled code builds: a closure from outside (known by its type alone)
+      -- runs code the gate cannot see, so it is taken at the worst callee
+      let ok := match res with
+        | some v => !v.labels.isEmpty && v.types.isEmpty && v.labels.all fun (c, k) => match sig.get? c with
             | some (ps, _) => k + ys.size ≤ ps.size | none => false
         | none => false
-      if ok then
-        for t in (res.getD {}).types do
-          let t ← unfoldHead t
-          let (_, bts) := peelUpTo t ys.size
-          if bts.size < ys.size then ok := false
-          for bt in bts do
-            let (h, m) ← (mayHoldState bt).run memo
-            memo := m
-            if h then ok := false
       if ok then
         let ls := (res.getD {}).labels
         apm := apm.insert (f, r) (ls.map fun (c, k) => (c, 0, k))
@@ -1230,7 +1220,9 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
       else
         let w := match res with
           | none => (rs.whys.toList.map (·.1)).headD "unresolved"
-          | some v => if v.size == 0 then "no closure reaches it" else "a callee takes the state by type"
+          | some v => if v.size == 0 then "no closure reaches it"
+              else if !v.types.isEmpty then "a closure from outside the compiled code reaches it"
+              else "a callee takes more arguments than it is given"
         flowUnres := flowUnres.push ⟨f, r, w⟩
     let grew := callCount next != callCount calls
     calls := next
@@ -1330,18 +1322,48 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
   -- the variables whose mono type cannot be written in place: a parameter of
   -- such a type, or a call's result whose callee's mono result type is one;
   -- any other variable (a projection, a constructor, a closure's result) counts
-  -- as writable
+  -- as writable.  And the variables whose type cannot carry the state
+  -- (`stateFree`, by `mayHoldState`): a parameter of such a mono type, a call's
+  -- result whose callee's mono result type is one, a constructor of a type
+  -- without parameters that is one, a projection whose parent's field types
+  -- all are, and a value built only from such values; any other variable may
+  -- carry it (failing closed)
   let mut resultFixed : Std.HashMap Name Bool := {}
+  let mut resultTy : Std.HashMap Name (Option Lean.Expr) := {}
   let mut fixedVars : Std.HashMap Name (Std.HashSet Nat) := {}
+  let mut stateFree : Std.HashMap Name (Std.HashSet Nat) := {}
   for d in fdecls do
-    if let .fdecl n _ _ _ _ := d then
+    if let .fdecl n ps _ _ _ := d then
       let info := infos.getD n {}
       let w := writable.getD n #[]
       let mut fx : Std.HashSet Nat := {}
+      -- the Lean types a variable may have, where its definition shows them
+      let mut tys : Std.HashMap Nat (Array Lean.Expr) := {}
+      let md? ← mono (monoNameOf n)
       for (x, df) in info.defs.toList do
         match df with
-        | .param i => if !(w.getD i true) then fx := fx.insert x
+        | .param i =>
+          if !(w.getD i true) then fx := fx.insert x
+          if let some md := md? then
+            if md.params.size == ps.size then tys := tys.insert x #[md.params[i]!.type]
+        | .expr (.ctor ci _) | .expr (.reuse _ ci _ _) =>
+          if let some (.ctorInfo cinfo) := (← getEnv).find? ci.name then
+            if cinfo.numParams == 0 && cinfo.levelParams.isEmpty then tys := tys.insert x #[.const cinfo.induct []]
         | .expr (.fap c ys) =>
+          let r ← match resultTy.get? c with
+            | some r => pure r
+            | none => do
+              let r ← match ← mono (monoNameOf c) with
+                | some md =>
+                  if md.params.size == ((sig.get? c).map (·.1.size)).getD 0 && ys.size == md.params.size then
+                    let (body, bts) := peelUpTo md.type md.params.size
+                    if bts.size == md.params.size && !body.hasLooseBVars && !hasPlaceholder body then pure (some body)
+                    else pure none
+                  else pure none
+                | none => pure none
+              pure r
+          resultTy := resultTy.insert c r
+          if let some ty := r then tys := tys.insert x #[ty]
           let r ← match resultFixed.get? c with
             | some r => pure r
             | none => do
@@ -1358,12 +1380,55 @@ def analyseDecls (decls : Array Decl) (roots : Std.HashSet Name)
           resultFixed := resultFixed.insert c r
           if r then fx := fx.insert x
         | _ => pure ()
+      -- a projection's types are its parent's field types, to a fixpoint
+      let mut grew := true
+      while grew do
+        grew := false
+        for (x, df) in info.defs.toList do
+          if tys.contains x then continue
+          if let .expr (.proj i y) := df then
+            if let some pt := tys.get? y.idx then
+              let mut fts : Option (Array Lean.Expr) := some #[]
+              for t in pt do
+                match fts, ← typesAt t [i] with
+                | some a, some b => fts := some (a ++ b)
+                | _, _ => fts := none
+              -- no constructor with that field: the types do not line up
+              if let some a := fts then
+                if !a.isEmpty then
+                  tys := tys.insert x a
+                  grew := true
+      let mut sf : Std.HashSet Nat := {}
+      for (x, ts) in tys.toList do
+        let mut free := true
+        for t in ts do
+          let (h, m) ← (mayHoldState t).run memo
+          memo := m
+          if h then free := false
+        if free then sf := sf.insert x
+      -- a value built from state-free values holds none: a constructor of
+      -- them, a reset or box of one, a join parameter every jump passes one
+      -- (a least fixpoint, so a value only a loop defines stays closed)
+      let argsFree (s : Std.HashSet Nat) (ys : Array Arg) : Bool :=
+        ys.all fun | .var y => s.contains y.idx || info.scalars.contains y.idx | _ => true
+      let mut more := true
+      while more do
+        more := false
+        for (x, df) in info.defs.toList do
+          if sf.contains x then continue
+          let free := match df with
+            | .expr (.ctor _ ys) | .expr (.reuse _ _ _ ys) => argsFree sf ys
+            | .expr (.reset _ y) | .expr (.box _ y) | .expr (.unbox y) => sf.contains y.idx
+            | .join args => !args.isEmpty && argsFree sf args
+            | _ => false
+          if free then sf := sf.insert x; more := true
       fixedVars := fixedVars.insert n fx
+      stateFree := stateFree.insert n sf
   let mut all : Array Hit := #[]
   for d in fdecls do
     if let .fdecl n ps _ b _ := d then
       let borrowed : Std.HashSet Nat := ps.foldl (fun s p => if p.borrow then s.insert p.x.idx else s) {}
-      all := siteHolds sig apm fnResults pd pdAny n (shareGraph (edges.getD n #[]) (incsOf b {}) (fixedVars.getD n {})) borrowed
+      all := siteHolds sig apm fnResults pd pdAny n (shareGraph (edges.getD n #[])) (fixedVars.getD n {}) (stateFree.getD n {}) borrowed
         (ps.foldl (fun s p => s.insert p.x.idx) {}) {} b all
   let worst := all.filter (·.g == anyCallee)
   let byLiveness := flowUnres.filter fun u => !worst.any fun h => h.f == u.decl && h.site == u.var
