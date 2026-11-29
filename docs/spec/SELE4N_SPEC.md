@@ -49,10 +49,10 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.69` (`lakefile.toml`) |
+| **Package version** | `0.37.70` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 716,088 across 721 Lean files |
-| **Test LoC** | 92,039 across 72 Lean test suites |
+| **Production LoC** | 716,385 across 723 Lean files |
+| **Test LoC** | 92,197 across 73 Lean test suites |
 | **Proved declarations** | 27,333 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
@@ -1384,6 +1384,22 @@ internal; nothing a thread writes names one.
     shrink, and each pinned entry must still have its holds behind it. A
     closure application is decided by the argument types the compiler records,
     by flow, or at a worst callee that makes no hold; any other fails the gate.
+  - **The compiled-reach gate.** Specifications never compile: Tier 2's
+    `scripts/check_compiled_reach.py` walks the IR of every module the kernel
+    archive compiles from its roots, the kernel image's `@[export]` and
+    `[init]` declarations read from their attributes. A compiled
+    declaration they do not reach is a standalone `@[inline]` copy, a copy
+    the compiler derived from a reached constant, or on a pin
+    (`scripts/compiled_reach_pins.json`) that may only shrink: reached by
+    nothing, or reached only from `Main`, the suites or the probe libraries,
+    each such entry with its reason. A specification an `@[csimp]` theorem
+    replaces and nothing compiled reaches is `noncomputable`. Every
+    `extern "C"` symbol the HAL declares and its assembly does not define
+    is a reached declaration's, an image module's initializer or a test
+    library's root, or the gate fails. The linked images' symbols outside
+    the roots' call graph are pinned per board
+    (`scripts/kernel_image_survivors.json`), both ways, and an image that
+    leaves a reference undefined is refused. WS-KI empties both pins.
   - A Call that links no reply delivers its message and leaves the caller
     `Inactive` (`sendIPC`, `receiveIPC`). This happens when no reply object
     waits, or when the sender holds neither Grant nor GrantReply. It runs in

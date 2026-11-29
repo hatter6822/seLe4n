@@ -1279,7 +1279,7 @@ its downgrade released.
 
 WS-ZA ZA5.10: stated over the pre-state's epoch and trail length, the two words
 the syscall entry reads before the arm runs (`applySyscallTaintAfter`). -/
-def recordedSince (preEpoch preLength : Nat) (post : SystemState) :
+noncomputable def recordedSince (preEpoch preLength : Nat) (post : SystemState) :
     List DeclassificationEvent :=
   if preEpoch = post.declassificationAuditEpoch then
     post.declassificationAuditLog.drop preLength

@@ -35,7 +35,7 @@ open SeLe4n.Kernel.Concurrency (CoreId)
 threads hold it: `t`'s TCB takes the core, the bucket and its links (ahead of
 the queue's first thread and its bucket's first), and those two point back at
 `t`.  For a thread on no queue; `runEnqueueHeadOnCore` is the guarded form. -/
-def runPrependLinks (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+noncomputable def runPrependLinks (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : SystemState :=
   let e := st.scheduler.runQueueEndsOnCore c
   let bhead := (RunQueue.endsOf e.buckets p).head
@@ -106,7 +106,7 @@ def _root_.SeLe4n.Kernel.RunQueueEnds.prependImpl (e : RunQueueEnds) (t : SeLe4n
 
 /-- Thread `t` joins the front of core `c`'s queue at priority `p`, as the
 threads and the core hold it. -/
-def runPrependOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+noncomputable def runPrependOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : SystemState :=
   let st3 := st.runPrependLinks c t p
   let e' := (st3.scheduler.runQueueEndsOnCore c).prepend t p
@@ -125,7 +125,7 @@ def runPrependOnCoreImpl (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
 /-- The head enqueue of an admitted thread — `RunQueue.insertHead` on the
 core's queue, written through the threads; a thread already queued there is
 left where it is. -/
-def runEnqueueHeadAdmitted (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+noncomputable def runEnqueueHeadAdmitted (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : SystemState :=
   let st' := if (st.runLinkOn c t).queued then st else st.runPrependOnCore c t p
   let rq := (st'.scheduler.runQueueOnCore c).insertHead t p

@@ -80,7 +80,7 @@ def _root_.SeLe4n.Model.PageTableInstall.coversSlot (inst : PageTableInstall)
 
 /-- **The table an install record names is still in use**: the root maps an
 address whose walk passes through it, or holds a deeper table beneath it. -/
-def pageTableInUse (root : VSpaceRoot) (inst : PageTableInstall) : Bool :=
+noncomputable def pageTableInUse (root : VSpaceRoot) (inst : PageTableInstall) : Bool :=
   root.mappings.fold (init := false)
       (fun acc vaddr _ => acc || PageTableSlot.indexOf inst.level vaddr == inst.index) ||
     root.tables.any inst.coversSlot
@@ -170,7 +170,7 @@ behind when it takes a table out of an address space without writing the table
 (`finalisePageTables`) — and reads as not installed everywhere: `.pageTableMap`
 installs such a table again, `.pageTableUnmap` clears its record, and its final
 delete owes no detach. -/
-def pageTableInstallLive (st : SystemState) (tableId : SeLe4n.ObjId) : Bool :=
+noncomputable def pageTableInstallLive (st : SystemState) (tableId : SeLe4n.ObjId) : Bool :=
   match st.getPageTable? tableId with
   | some table =>
     match table.installedIn with

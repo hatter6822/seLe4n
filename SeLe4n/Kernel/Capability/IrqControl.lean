@@ -65,7 +65,7 @@ addressable empty slot of a CNode, seL4's `ensureEmptySlot`). -/
 /-- **`seL4_IRQControl_Get`'s writes**, in place: the line put at `IRQSignal`
 (`setIRQState`), then the handler capability installed at `dst` as a derivation
 child of the interrupt-control capability's slot `control` (`cteInsert`). -/
-def irqControlGetPerform (control dst : CSpaceAddr) (line : Nat) (st : SystemState) :
+noncomputable def irqControlGetPerform (control dst : CSpaceAddr) (line : Nat) (st : SystemState) :
     SystemState :=
   cspaceInstallPerform control dst (Capability.irqHandlerOf line) .mint
     (Architecture.setIrqLineSignal st line true)

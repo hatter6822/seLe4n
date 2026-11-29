@@ -123,7 +123,7 @@ def popDue (rq : ReplenishQueue) (currentTime : Nat)
 
 /-- Remove all entries for a given SchedContext. Used when a SchedContext is
 unbound or destroyed. O(n) filter. -/
-def remove (rq : ReplenishQueue) (scId : SchedContextId) : ReplenishQueue :=
+noncomputable def remove (rq : ReplenishQueue) (scId : SchedContextId) : ReplenishQueue :=
   let filtered := rq.entries.filter (fun (id, _) => !(id == scId))
   { entries := filtered
     size := filtered.length }

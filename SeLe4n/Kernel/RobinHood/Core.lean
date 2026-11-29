@@ -118,7 +118,7 @@ structure RHTable.WF [BEq α] [Hashable α] (t : RHTable α β) : Prop where
 /-- Create an empty Robin Hood hash table with the given capacity.
     AE2-A (U-28): Requires `4 ≤ cap` to guarantee the insert-size guard
     (`insert_size_lt_capacity`) holds without caller-side obligations. -/
-def RHTable.empty (cap : Nat) (hCapGe4 : 4 ≤ cap := by omega) : RHTable α β :=
+noncomputable def RHTable.empty (cap : Nat) (hCapGe4 : 4 ≤ cap := by omega) : RHTable α β :=
   { slots     := ⟨List.replicate cap none⟩
     size      := 0
     capacity  := cap
@@ -263,7 +263,7 @@ def getLoop [BEq α] [Hashable α]
       else getLoop fuel' (i + 1) k (d + 1) slots capacity hLen hCapPos
 
 /-- N1-E2: Top-level lookup returning the value associated with a key. -/
-def RHTable.get? [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β) (k : α) : Option β :=
+noncomputable def RHTable.get? [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β) (k : α) : Option β :=
   let start := idealIndex k t.capacity t.hCapPos
   getLoop t.capacity start k 0 t.slots t.capacity t.hSlotsLen t.hCapPos
 
@@ -504,7 +504,7 @@ at least one entry is present. The `none` branch returns the table unchanged,
 so `size - 1` is never applied to an empty table. Nat subtraction in Lean
 saturates at 0, so even without `invExt` there is no arithmetic panic — but
 the invariant ensures the decrement is semantically correct. -/
-def RHTable.erase [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β) (k : α) : RHTable α β :=
+noncomputable def RHTable.erase [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β) (k : α) : RHTable α β :=
   let start := idealIndex k t.capacity t.hCapPos
   match findLoop t.capacity start k 0 t.slots t.capacity t.hSlotsLen t.hCapPos with
   | none => t
@@ -539,7 +539,7 @@ def RHTable.toList [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β) : L
 
 /-- Internal insert without resize check — used by `resize` to avoid circularity.
     Composes `insertLoop` with table metadata bookkeeping. -/
-protected def RHTable.insertNoResize [BEq α] [Hashable α] [LawfulBEq α]
+protected noncomputable def RHTable.insertNoResize [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k : α) (v : β) : RHTable α β :=
   let start := idealIndex k t.capacity t.hCapPos
   let result := insertLoop t.capacity start k v 0
@@ -611,7 +611,7 @@ theorem arrayModifyFill_eq (a : Array γ) (i : Nat) (fill : γ) (g : γ → γ) 
 /-- WS-ZA ZA4.7: a table's slot array with slot `i` rewritten by `g` — the
 specification is `Array.modify`; compiled, `arrayModifyFill` with `none` held
 in the slot meanwhile (`modifySlotAt_eq_impl`). -/
-def modifySlotAt (s : Array (Option (RHEntry α β))) (i : Nat)
+noncomputable def modifySlotAt (s : Array (Option (RHEntry α β))) (i : Nat)
     (g : Option (RHEntry α β) → Option (RHEntry α β)) : Array (Option (RHEntry α β)) :=
   s.modify i g
 
@@ -1157,7 +1157,7 @@ threshold takes the entry out of its slot with `Array.modify`, applies `f` and
 puts it back, so on an exclusively owned table the slot's `some`, the entry and
 the value `f` receives are all exclusive: an `f` that rebuilds its argument's
 constructor reuses it, and nothing is allocated. -/
-def RHTable.modify [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β) (k : α)
+noncomputable def RHTable.modify [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β) (k : α)
     (f : β → β) : RHTable α β :=
   match t.get? k with
   | some v => t.insert k (f v)

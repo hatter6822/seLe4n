@@ -49,7 +49,7 @@ target the untyped directly and include `retype` rights.
 U-H14: this matches the API dispatch mapping (`.untypedRetype => .retype` in
 `syscallRequiredRight`). Previously checked `.write`, creating a mismatch where
 callers with `.retype` but not `.write` were incorrectly rejected. -/
-def lifecycleRetypeAuthority (cap : Capability) (target : SeLe4n.ObjId) : Bool :=
+noncomputable def lifecycleRetypeAuthority (cap : Capability) (target : SeLe4n.ObjId) : Bool :=
   decide (cap.target = .object target) && Capability.hasRight cap .retype
 
 /-- WS-ZA ZA5.4: `lifecycleRetypeAuthority` as compiled: the target is matched
@@ -95,7 +95,7 @@ dequeue-on-dispatch means a running thread is in no run queue, so the sweep
 cannot repair it wherever it runs.  Held as a `Bool` here because the predicate
 sits below `runningCoreOf?` in the import DAG; the two agree
 (`runningCoreOf?_isSome_iff_threadCurrentOnSomeCore`). -/
-def threadCurrentOnSomeCore (st : SystemState) (tid : SeLe4n.ThreadId) : Bool :=
+noncomputable def threadCurrentOnSomeCore (st : SystemState) (tid : SeLe4n.ThreadId) : Bool :=
   SeLe4n.Kernel.Concurrency.allCores.any (fun c =>
     st.scheduler.currentOnCore c == some tid)
 
@@ -283,7 +283,7 @@ theorem removeThreadFromQueue_eq_queueRemoveBoundary
 
     The splice reads the removed TCB's links from the **original** state (before
     mutations) to ensure consistent predecessor/successor identification. -/
-def spliceOutMidQueueNode (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
+noncomputable def spliceOutMidQueueNode (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
   match lookupTcb st tid with
   | none => st
   | some tcb =>
@@ -424,7 +424,7 @@ endpoint.  This is `removeFromAllEndpointQueues` with the sweep over the store
 replaced by the one endpoint a blocked thread can be a boundary of; the two agree
 on every state where no other endpoint names the thread at a boundary.  It
 writes the thread's two neighbours and that endpoint, nothing else. -/
-def removeFromBlockingEndpoint (st : SystemState) (tid : SeLe4n.ThreadId)
+noncomputable def removeFromBlockingEndpoint (st : SystemState) (tid : SeLe4n.ThreadId)
     (endpointId : SeLe4n.ObjId) : SystemState :=
   let stSpliced := spliceOutMidQueueNode st tid
   match stSpliced.getEndpointWitnessed? endpointId with

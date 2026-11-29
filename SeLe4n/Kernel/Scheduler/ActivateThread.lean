@@ -108,7 +108,7 @@ def completeCurrentYieldImpl (st : SystemState) (c : CoreId) (tid : SeLe4n.Threa
 current thread, when its yield link names a context, completes that yield
 (`completeCurrentYield`); a core with no current thread, a current thread with
 no TCB and one with no link leave the state as it is. -/
-def activateThreadOnCore (st : SystemState) (c : CoreId) : SystemState :=
+noncomputable def activateThreadOnCore (st : SystemState) (c : CoreId) : SystemState :=
   match st.scheduler.currentOnCore c with
   | some tid =>
     match st.getTcb? tid with

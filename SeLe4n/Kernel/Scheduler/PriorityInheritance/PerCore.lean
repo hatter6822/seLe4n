@@ -1523,7 +1523,7 @@ It is reachable only through `switchToThreadOnCore`'s own rejections — the
 *selection* side is total, since `chooseBestRunnableEffective_always_ok` (this
 PR, review round 15) made the scan skip a non-TCB entry rather than fail.  That
 is what lets this be stated without a scheduler-invariant hypothesis. -/
-def scheduleLocalSuccessorFrom (caller? : Option SeLe4n.ThreadId) (post : SystemState)
+noncomputable def scheduleLocalSuccessorFrom (caller? : Option SeLe4n.ThreadId) (post : SystemState)
     (execCore : CoreId) : SystemState :=
   if localSuccessorNeededFrom caller? post execCore then
     match handleRescheduleSgiOnCore post execCore with
@@ -1607,7 +1607,7 @@ which with no current thread admits any budget-eligible candidate (the core's
 idle thread among them when it is queued in the active domain).  The `.error` arm keeps the state
 (fail-closed, as `scheduleLocalSuccessor`'s does); a populated slot is left
 alone, so the rule is the identity wherever the entry has a thread to act on. -/
-def dispatchVacatedCore (st : SystemState) (c : CoreId) : SystemState :=
+noncomputable def dispatchVacatedCore (st : SystemState) (c : CoreId) : SystemState :=
   match st.scheduler.currentOnCore c with
   | some _ => st
   | none =>
@@ -1648,7 +1648,7 @@ theorem dispatchVacatedCore_of_vacated (st st' : SystemState) (c : CoreId)
 `c`?**  Some other core's registers still hold `tid`'s EL0 context
 (`MachineState.residentOnCore`): that core was vacated remotely and has not yet
 taken the exception that saves the context. -/
-def residentElsewhere (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) : Bool :=
+noncomputable def residentElsewhere (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) : Bool :=
   Concurrency.allCores.any fun c' => c' != c && st.machine.residentOnCore c' == some tid
 
 /-- WS-ZA ZA2.2: `residentElsewhere` over an explicit list of cores, comparing
@@ -1697,7 +1697,7 @@ context already holds, whatever the bank held before
 (`deferResidentElsewhere_savedRegs`).  Without the reload the save would write
 the bank into the saved context of a thread another core holds, the write the
 saved-register census forbids (`savedRegsKeptOffCore`). -/
-def deferResidentElsewhere (st : SystemState) (c : CoreId) : SystemState :=
+noncomputable def deferResidentElsewhere (st : SystemState) (c : CoreId) : SystemState :=
   match st.scheduler.currentOnCore c with
   | some tid =>
     if residentElsewhere st c tid then
@@ -1889,7 +1889,7 @@ its restore target is read:
    deschedule has emptied the slot (`Architecture.saveVacatedFrameOnCore`);
 4. a thread the record releases that another core has queued wakes that core
    (`pokeReleasedResident`, WS-ZA ZA6.10). -/
-def settleResidencyOnCore (st : SystemState) (c : CoreId) : SystemState :=
+noncomputable def settleResidencyOnCore (st : SystemState) (c : CoreId) : SystemState :=
   let st2 := deferResidentElsewhere (dispatchVacatedCore st c) c
   let resident : Option SeLe4n.ThreadId :=
     match Architecture.restoreTargetOnCore st2 c with

@@ -1025,7 +1025,7 @@ registers into its TCB `registerContext`.  The per-core analogue of
 boot core's slot and routing the TCB lookup through the typed `getTcb?` accessor
 (AK7-clean).  No-op when core `c` is idle or the current TCB fails to resolve
 (unreachable under `currentThreadValidOnCore`). -/
-def saveOutgoingContextOnCore (st : SystemState) (c : CoreId) : SystemState :=
+noncomputable def saveOutgoingContextOnCore (st : SystemState) (c : CoreId) : SystemState :=
   match st.scheduler.currentOnCore c with
   | none => st
   | some outTid =>
@@ -1692,7 +1692,7 @@ refill and its wake (`refillWakeOnCore`), under the refill's key hook
 wake does not: a refill of a context that was not exhausted moves its bound
 thread's deadline with no wake, and a refill of a running thread's context
 moves the running thread's key. -/
-def processOneReplenishmentOnCore (st : SystemState) (execCore : CoreId)
+noncomputable def processOneReplenishmentOnCore (st : SystemState) (execCore : CoreId)
     (scId : SeLe4n.SchedContextId) (now : Nat) : SystemState :=
   markRefillKeyChange st (refillWakeOnCore st execCore scId now) scId
 
@@ -2237,7 +2237,7 @@ queues and reschedule flags.
 **No `machine.timer` advance** (unlike `timerTickBudget`): the per-core tick is
 read-only w.r.t. the shared global tick counter (see the SM5.D section header —
 global-timer ownership). -/
-def timerTickBudgetOnCore (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId)
+noncomputable def timerTickBudgetOnCore (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId)
     (tcb : TCB) (hTcb : st.getTcb? tid = some tcb) : SystemState × Bool :=
   match tcb.schedContextBinding with
   | .unbound =>
@@ -3743,7 +3743,7 @@ own times.  The two agree on every state whose release queues agree with the
 contexts (`releaseQueueRefined`); stating the abstract move by the abstract
 queues is what lets each abstract-queue fact about the migration (the moved
 entries existed, the source keeps none) hold with no such hypothesis. -/
-def migrateSchedContextReplenishment (st : SystemState) (scId : SchedContextId)
+noncomputable def migrateSchedContextReplenishment (st : SystemState) (scId : SchedContextId)
     (fromCore toCore : CoreId) : SystemState :=
   if fromCore = toCore then st
   else
@@ -4194,7 +4194,7 @@ the bound scheduling context, whether the thread runs there) comes before the
 write; a thread running on its old home is taken off it (WS-ZA ZA6.3), the TCB
 is rewritten in its slot, and then the replenishments and the run-queue entry
 follow the thread to its new home, as `setThreadCpuAffinityWithMigration`. -/
-def setAffinityPerform (st : SystemState) (tid : SeLe4n.ThreadId)
+noncomputable def setAffinityPerform (st : SystemState) (tid : SeLe4n.ThreadId)
     (affinity : Option CoreId) : SystemState :=
   let oldCore := determineTargetCore st tid
   let newCore := affinity.getD bootCoreId

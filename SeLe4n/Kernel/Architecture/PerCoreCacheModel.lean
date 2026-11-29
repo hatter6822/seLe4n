@@ -1329,7 +1329,7 @@ non-executable one. -/
 /-- **WS-SM SM7.D.1**: drain the emission ledger — the runtime seam's clear,
 performed in the *same* atomic step that commits the transition, so every state
 observed at a syscall boundary owes nothing. -/
-def clearIcacheMaintenance (st : SystemState) : SystemState :=
+noncomputable def clearIcacheMaintenance (st : SystemState) : SystemState :=
   { st with pendingIcacheMaintenance := [] }
 
 /-- **WS-SM SM7.D.1**: the drain leaves the ledger empty. -/

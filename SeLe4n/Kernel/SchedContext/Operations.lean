@@ -433,7 +433,7 @@ def collectSchedContexts (st : SystemState) (excludeId : Option ObjId := none)
 must not exceed 100% (1000 per-mille). When reconfiguring an existing
 SchedContext, `excludeId` prevents the old configuration from being
 double-counted. -/
-def checkAdmission (st : SystemState) (candidate : SchedContext)
+noncomputable def checkAdmission (st : SystemState) (candidate : SchedContext)
     (excludeId : Option ObjId := none) : Bool :=
   admissionCheck (collectSchedContexts st excludeId) candidate
 
@@ -2448,7 +2448,7 @@ seL4's `tcbSchedEnqueue`); `home` is flagged to reschedule, as a bind's
 placement flags it, so a target outranking the thread `home` runs preempts it
 there.  A target running on its home core is left running, as seL4 leaves a
 thread no queue holds. -/
-def yieldToRequeue (st : SystemState) (home : Concurrency.CoreId) (t : SeLe4n.ThreadId)
+noncomputable def yieldToRequeue (st : SystemState) (home : Concurrency.CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : SystemState :=
   if st.scheduler.currentOnCore home = some t then st
   else ((st.runRemoveOnCore home t).runEnqueueHeadOnCore home t p).markReschedulePendingOnCore home

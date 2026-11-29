@@ -351,7 +351,7 @@ theorem faultEntryDeliver_eq_state (lctx : LabelingContext) (st : SystemState) (
     · simp only [rescheduleSgisFromFlags_eq_sgisOfRaised]; rfl
 
 /-- WS-ZA ZA6.31: the state `faultEntryStep` commits (`faultEntryStep_eq_state`). -/
-def faultEntryStepState (lctx : LabelingContext) (st : SystemState)
+noncomputable def faultEntryStepState (lctx : LabelingContext) (st : SystemState)
     (ectx : ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64) : SystemState :=
   if h : coreId.toNat < numCores then
     if ectx.takenFromEl0 then
@@ -378,7 +378,7 @@ theorem faultEntryStep_eq_state (lctx : LabelingContext) (st : SystemState)
 
 /-- WS-ZA ZA6.31: the state `unknownSyscallEntryStep` commits
 (`unknownSyscallEntryStep_eq_state`). -/
-def unknownSyscallEntryStepState (lctx : LabelingContext) (st : SystemState)
+noncomputable def unknownSyscallEntryStepState (lctx : LabelingContext) (st : SystemState)
     (ectx : ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64) : SystemState :=
   if h : coreId.toNat < numCores then
     if ectx.takenFromEl0 then

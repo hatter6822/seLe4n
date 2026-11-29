@@ -814,7 +814,7 @@ theorem chooseBestRunnableEffectiveCode_eq (st : SystemState) (eligible : TCB �
 /-- WS-ZA ZA4.5: core `c`'s selection as a thread code, the bucket-first scan of
 `chooseBestInBucketEffective` run through `chooseBestRunnableEffectiveCode`
 (`chooseThreadEffectiveOnCore_eq_code`). -/
-def chooseThreadEffectiveOnCoreCode (st : SystemState) (c : CoreId) : Nat :=
+noncomputable def chooseThreadEffectiveOnCoreCode (st : SystemState) (c : CoreId) : Nat :=
   let dom := st.scheduler.activeDomainOnCore c
   match chooseBestRunnableEffectiveCode st (fun tcb => tcb.domain == dom)
       (st.runMaxBucketWalk c) false default default default with
@@ -1097,7 +1097,7 @@ the per-core scheduler dispatch (`switchToThreadOnCore`, `scheduleEffectiveOnCor
 thread's context — the substance behind the `∀ c` `contextMatchesCurrentOnCore`
 invariant (a dispatch on core `c` touches only `c`'s bank, leaving every sibling
 core's bank framed). -/
-def restoreIncomingContextOnCore (st : SystemState) (c : CoreId)
+noncomputable def restoreIncomingContextOnCore (st : SystemState) (c : CoreId)
     (tid : SeLe4n.ThreadId) : SystemState :=
   match st.getTcb? tid with
   | some inTcb =>
@@ -1182,7 +1182,7 @@ current thread (the maintained `contextMatchesCurrentOnCore` invariant gives
 `regsOnCore c == registerContext`), so the guard changes no reachable model
 behaviour — it makes the transition hardware-faithful.  Writes only
 `machine.coreRegs` (and only off the self-switch). -/
-def restoreIncomingContextOnCoreUnlessCurrent (st : SystemState) (c : CoreId)
+noncomputable def restoreIncomingContextOnCoreUnlessCurrent (st : SystemState) (c : CoreId)
     (tid : SeLe4n.ThreadId) : SystemState :=
   if st.scheduler.currentOnCore c == some tid then st
   else restoreIncomingContextOnCore st c tid
@@ -1394,7 +1394,7 @@ No-op in three cases:
 Only core `c`'s run-queue slot and the outgoing TCB are written; every other
 core's scheduler slot is untouched (the cross-core-independence frame,
 SM5.B.6). -/
-def preemptCurrentOnCore (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId)
+noncomputable def preemptCurrentOnCore (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId)
     (incoming : SeLe4n.ThreadId) : SystemState :=
   match st.scheduler.currentOnCore c with
   | none => st
@@ -1587,7 +1587,7 @@ core's run queue?  The global single-placement test the cross-core wake uses to
 avoid a second placement of the same thread (which two SGI handlers could
 otherwise dispatch concurrently).  Reads every per-core run queue via
 `RunQueue.contains` over `Concurrency.allCores`. -/
-def runnableOnSomeCore (st : SystemState) (tid : SeLe4n.ThreadId) : Bool :=
+noncomputable def runnableOnSomeCore (st : SystemState) (tid : SeLe4n.ThreadId) : Bool :=
   (SeLe4n.Kernel.Concurrency.allCores).any
     (fun c => st.queuedOn c tid)
 
@@ -1628,7 +1628,7 @@ than its `determineTargetCore` (the deferred-affinity-migration case): without i
 the thread would be both current on the old core and runnable on the new — the same
 TCB dispatchable on two cores.  Reads every per-core `currentOnCore` slot via
 `Concurrency.allCores`. -/
-def runningOnSomeCore (st : SystemState) (tid : SeLe4n.ThreadId) : Bool :=
+noncomputable def runningOnSomeCore (st : SystemState) (tid : SeLe4n.ThreadId) : Bool :=
   (SeLe4n.Kernel.Concurrency.allCores).any
     (fun c => st.scheduler.currentOnCore c == some tid)
 
@@ -1691,7 +1691,7 @@ scheduler: the fact a removal is about is **queue membership**, and
 `removeRunnableOnCore` acts on the run queue *and* the current slot of the core
 it is handed, so the witness has to cover both.  `find?` over `allCores` in the
 model's own core order makes the answer deterministic. -/
-def placedCoreOf? (st : SystemState) (tid : SeLe4n.ThreadId) : Option CoreId :=
+noncomputable def placedCoreOf? (st : SystemState) (tid : SeLe4n.ThreadId) : Option CoreId :=
   (SeLe4n.Kernel.Concurrency.allCores).find?
     (fun c => st.queuedOn c tid
       || st.scheduler.currentOnCore c == some tid)
@@ -1798,7 +1798,7 @@ wake is wired under `withLockSet` at SM5.D (the lock set's runtime consumption i
 SM5.D+).  Every other thread's TCB and every other core's `current` slot are
 framed out (the cross-core-independence + per-thread frame lemmas in
 `PerCoreWake`). -/
-def enqueueRunnableOnCore (st : SystemState) (c : CoreId)
+noncomputable def enqueueRunnableOnCore (st : SystemState) (c : CoreId)
     (tid : SeLe4n.ThreadId) : SystemState :=
   match st.getTcbWitnessed? tid with
   | some ⟨tcb, h⟩ =>
@@ -2253,7 +2253,7 @@ writers call and which `Core.lean`'s import chain sits above; the two homes of a
 thread's placement are answered side by side.  `Lifecycle.Suspend.runningCoreOf?`
 remains a working name via an `export`, so every existing qualified reference
 is unchanged. -/
-def runningCoreOf? (st : SystemState) (tid : SeLe4n.ThreadId) : Option CoreId :=
+noncomputable def runningCoreOf? (st : SystemState) (tid : SeLe4n.ThreadId) : Option CoreId :=
   SeLe4n.Kernel.Concurrency.allCores.find? (fun c =>
     st.scheduler.currentOnCore c == some tid)
 
@@ -3009,7 +3009,7 @@ SM5.C's runtime dispatch loop reads the executing core from `TPIDR_EL1`
 *after* the state write is visible (the BKL-discipline ordering — SM5.C.4 —
 guaranteed on the Rust side by the `dsb ish` that `ffi_send_sgi` emits before
 writing `GICD_SGIR`). -/
-def wakeThread (st : SystemState) (tid : SeLe4n.ThreadId)
+noncomputable def wakeThread (st : SystemState) (tid : SeLe4n.ThreadId)
     (executingCore : CoreId) : SystemState × Option (CoreId × SgiKind) :=
   let target := determineTargetCore st tid
   let st' := enqueueRunnableOnCore st target tid
@@ -3098,7 +3098,7 @@ priority.  The `_, _ => true` arm (current TID does not resolve to a TCB) is
 unreachable under `currentThreadValidOnCore`; it dispatches the
 run-queue-validated candidate as a making-progress recovery rather than
 keeping a corrupt current. -/
-def candidateOutranksCurrentOnCore (st : SystemState) (c : CoreId)
+noncomputable def candidateOutranksCurrentOnCore (st : SystemState) (c : CoreId)
     (tid : SeLe4n.ThreadId) : Bool :=
   match st.scheduler.currentOnCore c with
   | none => true

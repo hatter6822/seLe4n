@@ -157,7 +157,7 @@ theorem donationRecipientAcceptable_of_unheldReturnCommits {st : SystemState}
 /-- **Whether `reply_pop` at an unheld head commits, read on the state it runs
 on**: the donation pop's admission (`unheldReturnCommits`) where the caller holds
 no context, the sever's (`unheldSeverCommits`) where it holds one. -/
-def unheldPopCommits (st : SystemState) (scId : SeLe4n.SchedContextId)
+noncomputable def unheldPopCommits (st : SystemState) (scId : SeLe4n.SchedContextId)
     (owner : SeLe4n.ThreadId) : Bool :=
   if donationRecipientAcceptable st owner then unheldReturnCommits st scId owner
   else unheldSeverCommits st scId

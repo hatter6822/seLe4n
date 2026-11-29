@@ -2092,7 +2092,7 @@ returned unchanged — `syscallEntryChecked` will surface the error
 The write is the typed in-place rewrite `SystemState.updateTcb` (`v0.35.69`):
 the witnessed lookup around `rewriteObject`, so the spill rewrites the one TCB
 the seam resolved and touches no bookkeeping, and is the identity on a miss. -/
-def writeFfiRegistersToTcb
+noncomputable def writeFfiRegistersToTcb
     (st : SystemState) (tid : SeLe4n.ThreadId)
     (syscallId : UInt32)
     (x0 x1 x2 x3 x4 x5 x6 : UInt64) : SystemState :=
@@ -2636,7 +2636,7 @@ domain the live declassification path assigns that subject, so a refusal and a
 success name the same subject the same way.  Recomputing it later is not
 available — `LabelingContext` is an argument to this function, not persistent
 state (`refusalRecord_domain_is_seam_resolved_at_seam`). -/
-def recordSyscallRefusal
+noncomputable def recordSyscallRefusal
     (ctx : LabelingContext)
     (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
     (syscallId : UInt32) (tid : SeLe4n.ThreadId) (ke : KernelError) (x0 : UInt64)
@@ -3287,7 +3287,7 @@ layer must never `eret` the thread past the `SVC` the handler's reply will
 restart it at: it resumes the successor the context restore staged (WS-BP
 BP7.6), or halts where none was (PR #887 review
 round 5). -/
-def deliverSyscallCapFault (ctx : LabelingContext)
+noncomputable def deliverSyscallCapFault (ctx : LabelingContext)
     (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (st : SystemState)
     (tid : SeLe4n.ThreadId) (fault : Fault) (w : FaultRegisterWindow)
     (elr spsr : UInt64) : SystemState :=

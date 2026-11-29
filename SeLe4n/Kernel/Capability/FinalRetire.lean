@@ -153,7 +153,7 @@ def childListRebase : List UntypedChild → Nat → List UntypedChild
 /-- **seL4's derivation splice on a child list**: each record of `x` replaced by
 `xs`, `x`'s own children (less any record of `x` itself), rebased onto that
 record's offset.  With `xs` empty it is `childListErase` (`childListAdopt_nil`). -/
-def childListAdopt : List UntypedChild → SeLe4n.ObjId → List UntypedChild → List UntypedChild
+noncomputable def childListAdopt : List UntypedChild → SeLe4n.ObjId → List UntypedChild → List UntypedChild
   | [], _, _ => []
   | ch :: rest, x, xs =>
     if ch.objId == x then childListRebase (childListErase xs x) ch.offset ++ childListAdopt rest x xs

@@ -64,7 +64,7 @@ def schedContextBoundThread? (st : SystemState) (scObjId : SeLe4n.ObjId) :
 
 /-- WS-SM SM8.B: the core actually running the SchedContext's bound thread, if
 any — the core whose scheduling decision the unbind invalidates. -/
-def schedContextRunningCore? (st : SystemState) (scObjId : SeLe4n.ObjId) :
+noncomputable def schedContextRunningCore? (st : SystemState) (scObjId : SeLe4n.ObjId) :
     Option CoreId :=
   match schedContextBoundThread? st scObjId with
   | some tid => Lifecycle.Suspend.runningCoreOf? st tid

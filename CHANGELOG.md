@@ -1,3 +1,68 @@
+## v0.37.70 — Specifications never compile, gated; the image's other code planned (WS-SX SX40, WS-KI)
+
+SX40 lands D69's gate and wraps under D32 (D70): the kernel image's compiled
+code outside its roots' call graph is pinned shrink-only, and the rest of the
+work is a new workstream, WS-KI, right after WS-SX.
+
+- **The compiled-reach gate (`tests/CompiledReachGate.lean`,
+  `scripts/check_compiled_reach.py`, Tier 2).** Over the IR of the 517
+  modules `libsele4n.a` compiles (42,633 declarations with bodies), it reads
+  the class-(1) roots from the image modules' `@[export]` and `[init]`
+  attributes (16) and the class-(2) roots from `Main`, the `lean_exe` suites
+  and the probe libraries, derived from `lakefile.toml`. 4,199 declarations
+  are reached; outside them lie 14,135 standalone `@[inline]` copies
+  (exempt, from the attribute), 5,523 compiler-derived copies, 4,317
+  declarations reached only from class (2) and 14,459 reached by nothing.
+  The last two are pinned in `scripts/compiled_reach_pins.json` by the Lean
+  constant each was compiled from (2,542 unreached constants after the deletions below; 1,364
+  class-(2)-only constants, each with its reason, the frozen stack citing
+  `FROZEN_EXECUTE_PHASE_PLAN.md`), both ways: a new one and a stale one fail.
+- **The Rust side is never excluded, by derivation.** Every `extern "C"` the
+  HAL declares that its assembly does not define must be the symbol of a
+  reached declaration, a kernel-image module's initializer or a class-(2)
+  library's root: 16 today (12 reached, 1 initializer, 3 exerciser entries).
+  Deleting the `@[export]` of `lean_kernel_main_qemu_virt` fails the gate by
+  name.
+- **The noncomputable sweep.** The 184 definitions an `@[csimp]` theorem
+  replaces in compiled code and that nothing compiled reaches are
+  `noncomputable` (79 files); their callers already ran the replacement.
+  The image compiles 474 fewer IR declarations; the unreached pin lost the
+  184.
+- **Dead definitions deleted (SX40.2).** The dead-definition scan finds 95
+  definitions no constant names. Against every view: 47 syntax declarations
+  (exempt), 42 Testing census helpers run at elaboration or witnesses the
+  gate reads by name, 2 of the frozen stack (kept by its debt row), 1 named
+  by proofs. Three are dead in every view and deleted with what pinned them:
+  `RunQueue.ofList` (an unreached pin entry), `cancellationVictimBindingObserver`
+  (an unreached pin entry and one survivor entry per image) and
+  `isApprovedBootApplication` (a Tier 3 anchor). The unreached pin holds
+  2,542 constants; each image's survivor pin 2,126.
+- **The linked images' survivors (`scripts/check_kernel_image_survivors.py`).**
+  It reads the defined symbols of a linked image with `llvm-nm`, maps them to
+  their constants through the gate's symbol map, and holds the constants
+  outside the roots' call graph to `scripts/kernel_image_survivors.json` per
+  board, both ways, and refuses an image that leaves a reference undefined.
+  The archive lane runs it on the Raspberry Pi 5 image and the QEMU boot
+  library on each plain Lean-linked image; Tier 0 runs its self-test. 2,126
+  constants survive in each image today: each module's initializer
+  initialises every constant of its module, so every compiled constant
+  survives `--gc-sections`.
+- **WS-KI registered** ([`KERNEL_IMAGE_PLAN.md`](docs/planning/KERNEL_IMAGE_PLAN.md),
+  rows KI1–KI4): the archive compiles only modules the roots reach, no
+  `Repr`/`ToString` on kernel types, no tactic syntax or `_auto` constants in
+  the image's imports, initializer work only for reached constants. Each row
+  shrinks SX40's pins. Queue (the owner's placement): WS-SX, WS-KI, WS-PK, WS-CK, WS-CB, WS-FZ.
+- **Sizes.** `libsele4n.a` 94,823,854 → 93,371,232 bytes; the package's
+  generated C 169,968,337 → 169,115,623 bytes; the Lean-linked images
+  (Raspberry Pi 5 / `virt`) 21,067,056 / 21,067,008 → 21,050,376 /
+  21,054,400 bytes, the exerciser images 22,097,248 / 22,097,320 →
+  22,084,712 / 22,080,632.
+- **The state-hold pin re-keyed.** The sweep made `storeObject`
+  noncomputable, so the Robin Hood insert's specialisations are now
+  named after the next compiled specialiser (`withObjectInserted`,
+  `withAsidRegistered`): 27 entries of `SeLe4n/Testing/StateHoldPins.lean`
+  renamed, the holds unchanged (4,047 in 1,108 entries).
+
 ## v0.37.69 — The state-hold gate (WS-SX SX39)
 
 SX39 lands D51's gate: no compiled kernel path holds the state across a write

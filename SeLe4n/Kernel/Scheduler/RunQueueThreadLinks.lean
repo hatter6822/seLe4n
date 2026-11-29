@@ -691,7 +691,7 @@ as the threads and the core hold it: `t`'s TCB takes the core, the bucket and
 its links (behind the queue's last thread and its bucket's last), those two
 point forward at `t`, and the core's ends move.  For a thread on no queue;
 `runEnqueueOnCore` is the guarded form. -/
-def runAppendLinks (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+noncomputable def runAppendLinks (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : SystemState :=
   let e := st.scheduler.runQueueEndsOnCore c
   let btail := (RunQueue.endsOf e.buckets p).tail
@@ -765,7 +765,7 @@ def _root_.SeLe4n.Kernel.RunQueueEnds.appendImpl (e : RunQueueEnds) (t : SeLe4n.
 
 /-- WS-ZA ZA4.5: thread `t` joins the back of core `c`'s queue at priority `p`,
 as the threads and the core hold it (`runAppendLinks`, `RunQueueEnds.append`). -/
-def runAppendOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+noncomputable def runAppendOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : SystemState :=
   let st3 := st.runAppendLinks c t p
   let e' := (st3.scheduler.runQueueEndsOnCore c).append t p
@@ -804,7 +804,7 @@ def runEnqueueAdmits (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) : Boo
 /-- WS-ZA ZA4.5: the enqueue of an admitted thread — `RunQueue.insert` on the
 core's queue, written through the threads; a thread already queued there is
 left where it is. -/
-def runEnqueueAdmitted (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+noncomputable def runEnqueueAdmitted (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : SystemState :=
   let st' := if (st.runLinkOn c t).queued then st else st.runAppendOnCore c t p
   let rq := (st'.scheduler.runQueueOnCore c).insert t p
@@ -1616,7 +1616,7 @@ theorem _root_.SeLe4n.Model.RunQueueLink.withBucketPrevIfQueued_of_not_queued {l
 links (read before any write): each neighbour takes over the link `t` held
 towards the other, and `t` is marked on no core with its own links cleared
 (`TCB.detachRun`).  As `RunQueue.unlinkLinks`. -/
-def runUnlinkLinks (st : SystemState) (t : SeLe4n.ThreadId) (pv nx bpv bnx : Nat) : SystemState :=
+noncomputable def runUnlinkLinks (st : SystemState) (t : SeLe4n.ThreadId) (pv nx bpv bnx : Nat) : SystemState :=
   let st1 := st.updateTcbAtCode pv (fun y => { y with runNextCode := nx })
   let st2 := st1.updateTcbAtCode nx (fun y => { y with runPrevCode := pv })
   let st3 := st2.updateTcbAtCode bpv (fun y => { y with runBucketNextCode := bnx })
@@ -1697,7 +1697,7 @@ def _root_.SeLe4n.Kernel.RunQueueEnds.unlink (e : RunQueueEnds) (pv nx bpv bnx :
 
 /-- WS-ZA ZA4.5: dequeue `t` from core `c` — `RunQueue.remove` on the core's
 queue, written through the threads; a thread not queued there is left alone. -/
-def runRemoveOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) : SystemState :=
+noncomputable def runRemoveOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) : SystemState :=
   let L := st.runLinkOn c t
   let st' := if L.queued then
       let st5 := st.runUnlinkLinks t L.prev L.next L.bucketPrev L.bucketNext

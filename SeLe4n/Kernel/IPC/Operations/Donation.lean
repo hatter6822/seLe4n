@@ -1205,7 +1205,7 @@ Total, and inert where it must be: on a receive that blocked, and on a plain
 `Send` rendezvous, `rendezvousDequeuedCall` is false and this is `.ok st` — so
 every result taken before OD3.14 survives on the states it held for, exactly as
 OD3.6's donation did. -/
-def applyReceiveRendezvousHandoff (st : SystemState)
+noncomputable def applyReceiveRendezvousHandoff (st : SystemState)
     (receiver dequeued : SeLe4n.ThreadId) (executingCore : CoreId) :
     Except KernelError SystemState :=
   match applyReceiveRendezvousDonation st receiver dequeued with

@@ -477,7 +477,7 @@ Every fact about the checked cleanup reaches this composite through
 `cleanupPreReceiveDonationMigrated_ok_decompose` and the migration's frames, so the
 forty-odd theorems stated over `cleanupPreReceiveDonation` are consumed rather
 than re-proved. -/
-def cleanupPreReceiveDonationMigrated (st : SystemState) (receiver : SeLe4n.ThreadId) :
+noncomputable def cleanupPreReceiveDonationMigrated (st : SystemState) (receiver : SeLe4n.ThreadId) :
     Except KernelError SystemState :=
   match cleanupPreReceiveDonationChecked st receiver with
   | .error e => .error e

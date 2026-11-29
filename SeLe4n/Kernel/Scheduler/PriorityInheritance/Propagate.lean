@@ -39,7 +39,7 @@ The TCB write is `SystemState.rewriteObject` under the witnessed lookup
 (`getTcbWitnessed?`): one in-place table insert whose admissibility proof is
 erased, so the update costs what the raw insert cost.
 `updatePipBoostOnCore_objects_at` is its pointwise reading. -/
-def updatePipBoostOnCore (st : SystemState) (c : CoreId) (tid : ThreadId) : SystemState :=
+noncomputable def updatePipBoostOnCore (st : SystemState) (c : CoreId) (tid : ThreadId) : SystemState :=
   match st.getTcbWitnessed? tid with
   | some ⟨tcb, h⟩ =>
     let newBoost := computeMaxWaiterPriority st tid

@@ -38,7 +38,7 @@ open SeLe4n.Model
 `.aside1` round to the remote targets.  The final-delete retire posts it for an
 address-space root it erases (`retireRecordedObject`), so every PE leaves the
 root before the next carve can hand its page out. -/
-def asidReleaseRound (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
+noncomputable def asidReleaseRound (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
     (a : SeLe4n.ASID) (s : SystemState) : SystemState :=
   Architecture.tlbShootdownBroadcastCoalescing
     { s with tlb := adapterFlushTlbByAsid s.tlb a }

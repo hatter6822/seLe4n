@@ -88,7 +88,7 @@ then holds is copied in (`TCB.spaceCopyOf`, masked by `rights`) with the
 derivation edge from the source.  A source that no longer holds a capability
 inserts nothing, as `checkCapAt` does.  Out of line, on words, so a caller builds
 no slot record; compiled as `threadSlotCopiedImpl`. -/
-@[noinline] def threadSlotCopied (st : SystemState) (tid : SeLe4n.ThreadId) (slot : SeLe4n.Slot)
+@[noinline] noncomputable def threadSlotCopied (st : SystemState) (tid : SeLe4n.ThreadId) (slot : SeLe4n.Slot)
     (srcCNode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot) (rights : AccessRightSet) (data : UInt64) : SystemState :=
   let stD := spliceDeletedCdtNode (threadSlotCleared tid.toObjId slot st)
     { cnode := tid.toObjId, slot := slot }

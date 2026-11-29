@@ -43,7 +43,7 @@ def donateToSignalled (st st' : SystemState) (n : SeLe4n.ObjId) : SystemState :=
 /-- **seL4-MCS `sendSignal`**: the signal (`notificationSignalBoundOnCore`), and
 on success the donation to the thread it woke (`donateToSignalled`).  A refused
 signal returns its own state and error. -/
-def sendSignalOnCore (n : SeLe4n.ObjId) (badge : SeLe4n.Badge) (executingCore : CoreId)
+noncomputable def sendSignalOnCore (n : SeLe4n.ObjId) (badge : SeLe4n.Badge) (executingCore : CoreId)
     (st : SystemState) : SystemState × Except KernelError (Option (CoreId × SgiKind)) :=
   match notificationSignalBoundOnCore n badge executingCore st with
   | (st', .ok sgi) => (donateToSignalled st st' n, .ok sgi)

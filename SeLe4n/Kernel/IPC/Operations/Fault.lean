@@ -570,7 +570,7 @@ every cancellation restore retires the record (`TCB.restoredToReady`) a thread
 that ran carries none, so the branch is the fail-safe for a state the restores
 already exclude; it is what makes the resume's register write land only on a
 thread no core holds (`retirePendingFaultForResume_registers_of_resident`). -/
-def retirePendingFaultForResume (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
+noncomputable def retirePendingFaultForResume (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
   match st.getTcb? tid with
   | some tcb =>
       match tcb.pendingFault with

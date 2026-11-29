@@ -128,7 +128,7 @@ open SeLe4n.Model
 mapping, targets a frame, and the address space still maps the recorded address
 to that frame.  What `.vspaceMap` refuses to overwrite — a capability maps its
 frame once, as in seL4, and mapping it again takes a copy. -/
-def capabilityMappingLive (st : SystemState) (cap : Capability) : Bool :=
+noncomputable def capabilityMappingLive (st : SystemState) (cap : Capability) : Bool :=
   match capabilityMappedPage st cap with
   | some p => mappedPageLive st p
   | none => false
@@ -225,7 +225,7 @@ def orphanedTableMappings (st : SystemState) (orphans : List (SeLe4n.ObjId × Pa
 seL4's `unmapPageTable`.  One store per orphan, to the root alone: the tables'
 own records go stale rather than being written (`pageTableInstallLive`), which
 is what keeps the step a write to the address spaces it changes. -/
-def detachPageTables : List (SeLe4n.ObjId × PageTableInstall) → Kernel Unit
+noncomputable def detachPageTables : List (SeLe4n.ObjId × PageTableInstall) → Kernel Unit
   | [] => fun st => .ok ((), st)
   | o :: rest => fun st =>
     match st.getVSpaceRoot? o.2.root with

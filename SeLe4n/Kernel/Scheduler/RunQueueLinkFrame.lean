@@ -864,7 +864,7 @@ and each step of the destroy sweep.
 
 The reschedule-SGI accumulator (KSC-1) is flagged exactly when the `current`
 slot changes; a pure queue removal stales nothing, so it flags nothing. -/
-def runDescheduleOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) : SystemState :=
+noncomputable def runDescheduleOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) : SystemState :=
   let st' := st.runRemoveOnCore c t
   { st' with
       scheduler := SchedulerState.markReschedulePendingOnCoreIf

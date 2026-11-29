@@ -1991,7 +1991,7 @@ noncomputable def SystemState.pendingPhysicalWrites (st : SystemState) :
 
 /-- **WS-ZA ZA5.4: record one physical write** — stored after the writes still
 owed, or as the first of a drained ledger. -/
-def SystemState.recordPhysicalWrite (st : SystemState)
+noncomputable def SystemState.recordPhysicalWrite (st : SystemState)
     (w : SeLe4n.Kernel.Architecture.PhysicalWrite) : SystemState :=
   { st with
     physicalWrites := st.physicalWrites.pushAfter st.physicalWritesDrained w
@@ -2676,7 +2676,7 @@ policy at the allocation boundary.
   These all overwrite an existing ObjId — `objectIndex` growth is zero.
 - **Builder/boot** (`IntermediateState.addThread`, `IntermediateState.addObject`):
   Boot-time population — capacity bounded by `maxObjects` in `PlatformConfig`. -/
-def storeObject (id : SeLe4n.ObjId) (obj : KernelObject) : Kernel Unit :=
+noncomputable def storeObject (id : SeLe4n.ObjId) (obj : KernelObject) : Kernel Unit :=
   fun st =>
     .ok ((), {
       st with
@@ -3953,7 +3953,7 @@ theorem storeObject_updates_objectTypeMeta
 namespace SystemState
 
 /-- Read a CNode object from the global object store. -/
-def lookupCNode (st : SystemState) (id : SeLe4n.ObjId) : Option CNode :=
+noncomputable def lookupCNode (st : SystemState) (id : SeLe4n.ObjId) : Option CNode :=
   match st.objects[id]? with
   | some (.cnode cn) => some cn
   | _ => none
@@ -3988,7 +3988,7 @@ def lookupCNode (st : SystemState) (id : SeLe4n.ObjId) : Option CNode :=
 -- ============================================================================
 
 /-- AL2-A: Read a TCB from the global object store. -/
-def getTcb? (st : SystemState) (tid : SeLe4n.ThreadId) : Option TCB :=
+noncomputable def getTcb? (st : SystemState) (tid : SeLe4n.ThreadId) : Option TCB :=
   match st.objects[tid.toObjId]? with
   | some (.tcb t) => some t
   | _             => none
@@ -4008,7 +4008,7 @@ def getTcb? (st : SystemState) (tid : SeLe4n.ThreadId) : Option TCB :=
   all_goals rfl
 
 /-- AL2-A: Read a SchedContext from the global object store. -/
-def getSchedContext? (st : SystemState) (scId : SeLe4n.SchedContextId)
+noncomputable def getSchedContext? (st : SystemState) (scId : SeLe4n.SchedContextId)
     : Option SeLe4n.Kernel.SchedContext :=
   match st.objects[scId.toObjId]? with
   | some (.schedContext sc) => some sc
@@ -4136,7 +4136,7 @@ theorem _root_.SeLe4n.Model.kindPreservingWrite.getTcb?_isSome {st st' : SystemS
     | _ => simp at hSome
 
 /-- WS-SM SM6.D: Read a Reply from the global object store. -/
-def getReply? (st : SystemState) (replyId : SeLe4n.ReplyId)
+noncomputable def getReply? (st : SystemState) (replyId : SeLe4n.ReplyId)
     : Option SeLe4n.Kernel.Reply :=
   match st.objects[replyId.toObjId]? with
   | some (.reply r) => some r
@@ -4158,7 +4158,7 @@ def getReply? (st : SystemState) (replyId : SeLe4n.ReplyId)
   all_goals rfl
 
 /-- AL2-A: Read an Endpoint from the global object store. -/
-def getEndpoint? (st : SystemState) (id : SeLe4n.ObjId) : Option Endpoint :=
+noncomputable def getEndpoint? (st : SystemState) (id : SeLe4n.ObjId) : Option Endpoint :=
   match st.objects[id]? with
   | some (.endpoint ep) => some ep
   | _                   => none
@@ -4178,7 +4178,7 @@ def getEndpoint? (st : SystemState) (id : SeLe4n.ObjId) : Option Endpoint :=
   all_goals rfl
 
 /-- AL2-A: Read a Notification from the global object store. -/
-def getNotification? (st : SystemState) (id : SeLe4n.ObjId) : Option Notification :=
+noncomputable def getNotification? (st : SystemState) (id : SeLe4n.ObjId) : Option Notification :=
   match st.objects[id]? with
   | some (.notification n) => some n
   | _                      => none
@@ -4199,7 +4199,7 @@ def getNotification? (st : SystemState) (id : SeLe4n.ObjId) : Option Notificatio
   all_goals rfl
 
 /-- AL2-A: Read an UntypedObject from the global object store. -/
-def getUntyped? (st : SystemState) (id : SeLe4n.ObjId) : Option UntypedObject :=
+noncomputable def getUntyped? (st : SystemState) (id : SeLe4n.ObjId) : Option UntypedObject :=
   match st.objects[id]? with
   | some (.untyped ut) => some ut
   | _                  => none
@@ -4229,7 +4229,7 @@ theorem getUntyped?_eq_bind (st : SystemState) (id : SeLe4n.ObjId) :
 /-- AN10-B: Read a CNode from the global object store. Same kind-checked
 discriminator pattern as the AL2-A helpers, extended to cover Capability
 operations that resolve a CSpace root or descend a CNode chain. -/
-def getCNode? (st : SystemState) (id : SeLe4n.ObjId) : Option CNode :=
+noncomputable def getCNode? (st : SystemState) (id : SeLe4n.ObjId) : Option CNode :=
   match st.objects[id]? with
   | some (.cnode cn) => some cn
   | _                => none
@@ -4251,7 +4251,7 @@ def getCNode? (st : SystemState) (id : SeLe4n.ObjId) : Option CNode :=
 /-- AN10-B: Read a VSpaceRoot from the global object store. Used by the
 IPC-buffer reader and VSpace operations that descend a thread's vspace
 root. -/
-def getVSpaceRoot? (st : SystemState) (id : SeLe4n.ObjId) : Option VSpaceRoot :=
+noncomputable def getVSpaceRoot? (st : SystemState) (id : SeLe4n.ObjId) : Option VSpaceRoot :=
   match st.objects[id]? with
   | some (.vspaceRoot root) => some root
   | _                       => none
@@ -4276,7 +4276,7 @@ object — from the global object store.  The kind-checked member of the
 AL2-A / AN10-B typed-accessor family for `KernelObject.frame`: a mapping is
 authorised by presenting a capability to one, and its physical address is
 the frame's own `base` rather than a number a caller supplies. -/
-def getFrame? (st : SystemState) (id : SeLe4n.ObjId) : Option FrameObject :=
+noncomputable def getFrame? (st : SystemState) (id : SeLe4n.ObjId) : Option FrameObject :=
   match st.objects[id]? with
   | some (.frame f) => some f
   | _               => none
@@ -4298,7 +4298,7 @@ def getFrame? (st : SystemState) (id : SeLe4n.ObjId) : Option FrameObject :=
 /-- **WS-BP BP7.1 (`v0.36.12`)**: read an intermediate translation table from the
 global object store — the kind-checked member of the typed-accessor family for
 `KernelObject.pageTable`. -/
-def getPageTable? (st : SystemState) (id : SeLe4n.ObjId) : Option PageTableObject :=
+noncomputable def getPageTable? (st : SystemState) (id : SeLe4n.ObjId) : Option PageTableObject :=
   match st.objects[id]? with
   | some (.pageTable p) => some p
   | _                   => none
@@ -4331,7 +4331,7 @@ cuts removing them.
 Definitionally the raw read, so it costs nothing and every existing rewrite
 about `objects[id]?` still applies — the value is that the store's
 representation is named in one place. -/
-def getObject? (st : SystemState) (id : SeLe4n.ObjId) : Option KernelObject :=
+noncomputable def getObject? (st : SystemState) (id : SeLe4n.ObjId) : Option KernelObject :=
   st.objects[id]?
 
 /-- `getObject?` as compiled: through `objectEntry?`. -/
@@ -4421,7 +4421,7 @@ footprint — rather than its contents.
 Distinct from `lookupObjectTypeMeta`, which reads the *lifecycle metadata*
 view: this one reads the store, so it agrees by construction with any transition
 that derives behaviour from the stored object. -/
-def getObjectType? (st : SystemState) (id : SeLe4n.ObjId) : Option KernelObjectType :=
+noncomputable def getObjectType? (st : SystemState) (id : SeLe4n.ObjId) : Option KernelObjectType :=
   (st.objects[id]?).map KernelObject.objectType
 
 /-- WS-UC UC2: two states holding objects of the same kind at `id` hold an
@@ -5061,7 +5061,7 @@ it is exactly `replyIsStashed` (`replyStashedAt_eq_replyIsStashed`). -/
 makes beside the receiver's own (`receiveIPC`'s `reply->replyTCB = thread`); the
 identity when `replyCode` names no reply (`0`, a receive stashing none) or no
 Reply is stored there. -/
-def recordReplyStasher (st : SystemState) (replyCode : Nat) (receiver : SeLe4n.ThreadId) :
+noncomputable def recordReplyStasher (st : SystemState) (replyCode : Nat) (receiver : SeLe4n.ThreadId) :
     SystemState :=
   match replyCode with
   | 0 => st

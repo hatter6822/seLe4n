@@ -657,7 +657,7 @@ take): the badge register (`x0`) of the receiver `tid` is `0`, its other
 registers and its thread state unchanged, and it does not block.  Staged as a
 return frame (`writeReturnFrameToTcb`), whose frame lemmas it reuses; compiled
 as the in-place write of the one register (`nbRecvFailedTransfer_eq_inPlace`). -/
-def nbRecvFailedTransfer (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
+noncomputable def nbRecvFailedTransfer (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
   writeReturnFrameToTcb st tid (nbRecvFailedFrame st tid)
 
 /-- `nbRecvFailedTransfer` as compiled: `x0` written in the receiver's register
@@ -849,7 +849,7 @@ def overflowDeliveryWrites (st : SystemState) (tcb : TCB) :
       | none => []
 
 /-- The overflow words a delivery of `msg` to `tcb` writes. -/
-def messageOverflowWrites (st : SystemState) (tcb : TCB) (msg : IpcMessage) :
+noncomputable def messageOverflowWrites (st : SystemState) (tcb : TCB) (msg : IpcMessage) :
     List PhysicalWrite :=
   overflowDeliveryWrites st tcb (msg.registers.toList.drop 4) 0
 

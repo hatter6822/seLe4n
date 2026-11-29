@@ -33,7 +33,7 @@ propagation through the priority-inheritance fold.
 WS-RC R5.C.1 (DEEP-SCH-02): The pre-R5 `effectivePriority` partial helper
 that this site previously consumed has been RETIRED (see
 `Selection.lean` Z4-B section). -/
-def computeMaxWaiterPriority (st : SystemState) (tid : ThreadId)
+noncomputable def computeMaxWaiterPriority (st : SystemState) (tid : ThreadId)
     : Option Priority :=
   let waiters := waitersOf st tid
   waiters.foldl (fun acc waiterTid =>

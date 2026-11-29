@@ -105,6 +105,8 @@ python3 "${PROJECT_ROOT}/scripts/check_kernel_image.py" \
     target/"${CROSS_TARGET}"/release/"${IMAGE_BIN}"
 python3 "${PROJECT_ROOT}/scripts/check_fp_simd_free_objects.py" \
     target/"${CROSS_TARGET}"/release/"${IMAGE_BIN}"
+python3 "${PROJECT_ROOT}/scripts/check_kernel_image_survivors.py" --platform rpi5 \
+    target/"${CROSS_TARGET}"/release/"${IMAGE_BIN}"
 
 echo "[5/6] The Raspberry Pi 5 boot files, cut from that image and checked"
 "${PROJECT_ROOT}/scripts/build_rpi5_image.sh" \

@@ -368,7 +368,7 @@ theorem pageMapPermissionIndex_lt (rights attr : UInt64) :
     `rightsFromWord` and `vmAttributesFromWord` are.  A writable and executable
     request is refused by `vspaceMapArgsOfWords` (`.policyDenied`), and a right
     the frame capability does not carry by `frameMappingAdmissible`. -/
-def pagePermissionsOfWords (rights attr : UInt64) : PagePermissions :=
+noncomputable def pagePermissionsOfWords (rights attr : UInt64) : PagePermissions :=
   PagePermissions.ofNat (pageMapPermissionIndex rights attr)
 
 /-- `pagePermissionsOfWords` as compiled: the shared entry of
@@ -558,7 +558,7 @@ def decodeVSpaceUnifyInstructionArgs (decoded : SyscallDecodeResult) (maxASID : 
     This validation occurs after the frame is resolved, because the address it
     checks is the frame's (`FrameObject.base`, WS-BP BP7.1) and the memory map is
     not available at the register-decode layer. -/
-def validateVSpaceMapPermsForMemoryKind
+noncomputable def validateVSpaceMapPermsForMemoryKind
     (paddr : PAddr) (perms : PagePermissions) (memoryMap : List MemoryRegion) :
     Except KernelError PagePermissions :=
   let regionKind := memoryMap.find? (fun r => r.contains paddr)

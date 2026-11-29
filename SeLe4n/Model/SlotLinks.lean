@@ -969,7 +969,7 @@ theorem linkSpliceNode_spec {st : SystemState} (hInv : st.objects.invExt) {n : S
 /-- **Re-parent a child run**, in words: from the slot words `(c, w)` along next
 links, at most `k` slots, each takes the parent words `(pc, ps)`.  The state
 form of folding a parent write over the walk (`linkSetParentRun_spec`). -/
-def linkSetParentRun : Nat → SystemState → Nat → Nat → Nat → Nat → SystemState
+noncomputable def linkSetParentRun : Nat → SystemState → Nat → Nat → Nat → Nat → SystemState
   | 0, st, _, _, _, _ => st
   | k + 1, st, pc, ps, c, w =>
     if c = 0 then st

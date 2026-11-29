@@ -68,7 +68,7 @@ exactly that caller resuming later with its own arguments as the result.
 `caller?` is the pre-entry thread of core `c`.  The commit seams capture it
 before the transition consumes the pre-state, so the pre-state is not kept
 alive across the transition (KSC-1). -/
-def stageCallerReturnFor (caller? : Option SeLe4n.ThreadId) (post : SystemState) (c : CoreId) :
+noncomputable def stageCallerReturnFor (caller? : Option SeLe4n.ThreadId) (post : SystemState) (c : CoreId) :
     SyscallOutcome → SystemState
   | .returns f =>
     match caller? with
@@ -272,7 +272,7 @@ trap layer returns through the frame it captured when no restore is installed,
 and on an empty core that frame belongs to the thread the model just took off
 it (a block, a deschedule, a domain switch or an eviction with nothing
 runnable in the active domain, where the idle thread is not admitted). -/
-def restoreTargetOnCore (st : SystemState) (c : CoreId) : RestoreTarget :=
+noncomputable def restoreTargetOnCore (st : SystemState) (c : CoreId) : RestoreTarget :=
   match st.scheduler.currentOnCore c with
   | some tid =>
     if SeLe4n.Kernel.isIdleThreadId tid then .idle

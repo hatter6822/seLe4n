@@ -545,7 +545,7 @@ its place, the rest of the result the step's.  It is the step by definition;
 compiled, it is `syscallDispatchCrossCoreStepWords`, where no outcome is built
 (`syscallDispatchCrossCoreBracketedStepWords_eq_impl`), so a value-returning
 syscall hands the boundary its words without a frame or an outcome. -/
-def syscallDispatchCrossCoreBracketedStepWords (ctx : LabelingContext)
+noncomputable def syscallDispatchCrossCoreBracketedStepWords (ctx : LabelingContext)
     (execCore : CoreId) (trapped : Architecture.InFlightContext)
     (st : SystemState) :
     (UInt64 × UInt64 × UInt64 × UInt64 × UInt64 × UInt64 × UInt64 ×

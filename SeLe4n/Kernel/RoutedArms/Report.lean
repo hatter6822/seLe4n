@@ -58,7 +58,7 @@ word: `top` joins the words `below` it, radix `2^64`.  The top itself stays a
 `UInt64` field (`MachineState.entryReportWord0`), so a push never makes a
 payload word a `Nat`; only a second report pushed over a first moves the first
 one's word here. -/
-def reportBelowPush (below : Nat) (top : UInt64) : Nat :=
+noncomputable def reportBelowPush (below : Nat) (top : UInt64) : Nat :=
   below * entryReportWordBase + top.toNat
 
 /-- `reportBelowPush` as it runs.  Over an empty stack (`below = 0`, `top =
@@ -91,7 +91,7 @@ theorem uint64_toNat_halves (w : UInt64) :
   · rfl
 
 /-- Pop the words beneath a payload stack's top. -/
-def reportStackPop (a : Nat) : Nat := a / entryReportWordBase
+noncomputable def reportStackPop (a : Nat) : Nat := a / entryReportWordBase
 
 /-- `reportStackPop` as it runs: a stack holding one word pops to empty with no
 division by the radix. -/

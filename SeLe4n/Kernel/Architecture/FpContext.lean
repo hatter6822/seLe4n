@@ -85,11 +85,11 @@ def writeFpContextToTcb (st : SystemState) (tid : SeLe4n.ThreadId) (ctx : FpCont
   { st with machine := st.machine.setFpOwnerOnCore c t? }
 
 /-- **WS-BP BP7.9**: some core other than `c` holds `tid`'s live FP/SIMD values. -/
-def fpOwnedElsewhere (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) : Bool :=
+noncomputable def fpOwnedElsewhere (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) : Bool :=
   allCores.any fun d => decide (d ≠ c) && fpOwnerOf st d == some tid
 
 /-- **WS-BP BP7.9**: the core resumes its FP owner, so the trap is lifted. -/
-def fpLiveFor (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) : Bool :=
+noncomputable def fpLiveFor (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) : Bool :=
   fpOwnerOf st c == some tid
 
 /-- WS-ZA ZA2.2: `fpLiveFor` as compiled — compared with `Option.isEqSome`, so
@@ -159,7 +159,7 @@ def fpAccessOnCore (st : SystemState) (c : CoreId) (live : Option FpContext) :
 
 /-- **WS-BP BP7.9**: the owner a core must release — its recorded owner, when
 the core's committed state no longer runs it. -/
-def fpReleaseNeeded (st : SystemState) (c : CoreId) : Option SeLe4n.ThreadId :=
+noncomputable def fpReleaseNeeded (st : SystemState) (c : CoreId) : Option SeLe4n.ThreadId :=
   match fpOwnerOf st c with
   | some o => if st.scheduler.currentOnCore c = some o then none else some o
   | none => none

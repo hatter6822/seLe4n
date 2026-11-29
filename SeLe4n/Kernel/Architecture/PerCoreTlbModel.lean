@@ -296,7 +296,7 @@ theorem tlbInsertOnCore_eq_with (st : SystemState) (c : CoreId) (entry : TlbEntr
 operand `op` on core `c`'s view only (the non-broadcast `TLBI` a PE runs
 against its own TLB).  Under SMP this reaches exactly one core; the
 cross-core reach is `tlbInvalidateOnAllCores`. -/
-def tlbInvalidateOnCore (st : SystemState) (c : CoreId) (op : TlbInvalidation) :
+noncomputable def tlbInvalidateOnCore (st : SystemState) (c : CoreId) (op : TlbInvalidation) :
     SystemState :=
   setTlbOnCore st c (applyTlbInvalidation (tlbOnCore st c) op)
 
@@ -1568,7 +1568,7 @@ core `c`'s own per-core view.  The inner-shareable `tlbiForSharing` broadcast
 reaches the issuing PE, so the initiator retires the operands on its own view;
 the scalar `st.tlb` boot-core view was already retired in the dispatch, so this
 touches `perCoreTlb` **only** (`st.tlb` / `st.tlbShootdown` frame — trace-safe). -/
-def drainInitiatorPerCoreView (st : SystemState) (c : CoreId)
+noncomputable def drainInitiatorPerCoreView (st : SystemState) (c : CoreId)
     (ops : List TlbInvalidation) : SystemState :=
   setTlbOnCore st c (applyTlbInvalidations (tlbOnCore st c) ops)
 
@@ -1598,7 +1598,7 @@ theorem drainInitiatorPerCoreView_tlbOnCore_self (st : SystemState) (c : CoreId)
 
 /-- WS-ZA ZA5.4: **the initiator's drain of one page invalidation** at
 `(asid, vaddr)` — `drainInitiatorPerCoreView` of the encoded operand alone. -/
-def drainInitiatorPageOnCore (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
+noncomputable def drainInitiatorPageOnCore (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) : SystemState :=
   drainInitiatorPerCoreView st c [encodePageInvalidation asid vaddr]
 
@@ -1969,7 +1969,7 @@ theorem shootdownRoundPerCore_cross_subsystem {st final : SystemState}
 this commit's own round window — the SM7.B window handler
 (`handleTlbShootdownReqOnCoreInWindow`) plus the retire of the *same*
 drained operands on core `c`'s own `perCoreTlb` view. -/
-def handleTlbShootdownReqOnCorePerCoreInWindow (st : SystemState) (c : CoreId)
+noncomputable def handleTlbShootdownReqOnCorePerCoreInWindow (st : SystemState) (c : CoreId)
     (lo hi : Nat) : SystemState :=
   setTlbOnCore (handleTlbShootdownReqOnCoreInWindow st c lo hi) c
     (applyTlbInvalidations (tlbOnCore st c)
@@ -2693,7 +2693,7 @@ address it caches the consistent-by-construction entry (`tlbWalkEntry`); on an
 unmapped address it caches nothing.  Unlike the raw `tlbInsertOnCore` (which
 accepts an arbitrary entry), a `tlbFillOnCore` result is always page-table
 consistent, so it is the fill the live translation path can use soundly. -/
-def tlbFillOnCore (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
+noncomputable def tlbFillOnCore (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) : SystemState :=
   match tlbWalkEntry st asid vaddr with
   | none => st

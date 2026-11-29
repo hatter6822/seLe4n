@@ -261,7 +261,7 @@ tracks the model clock exactly on *every* arm: pre-readiness ticks run no
 entry, non-boot cores and out-of-range ids report `false`, and a boot-core
 step reports `true`.  Concrete scenarios are pinned live in
 `smp_timer_suite` (§3.11). -/
-def perCoreTimerTickStepWithClockAdvance (st : SystemState) (coreId : UInt64) :
+noncomputable def perCoreTimerTickStepWithClockAdvance (st : SystemState) (coreId : UInt64) :
     (PerCoreFlags × Bool) × SystemState :=
   let result := perCoreTimerTickStep st coreId
   ((result.2, result.1.machine.timer != st.machine.timer), result.1)
@@ -318,7 +318,7 @@ runnable thread — the core's idle thread when nothing else is enqueued
 idle-installing boot path) — or is the identity when the run queue is empty.
 Bring-up is therefore literally the core's first reschedule, and its correctness
 is the SM5.C.5 theorem set, not a bespoke bring-up proof. -/
-def perCoreRescheduleStep (st : SystemState) (coreId : UInt64) : SystemState :=
+noncomputable def perCoreRescheduleStep (st : SystemState) (coreId : UInt64) : SystemState :=
   if h : coreId.toNat < numCores then
     match handleRescheduleSgiOnCore st ⟨coreId.toNat, h⟩ with
     | .ok st' => st'

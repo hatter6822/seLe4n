@@ -546,7 +546,7 @@ theorem faultReplyOnCore_abandon_not_runnable (replier faulted : SeLe4n.ThreadId
 The predicate the reply path branches on.  It is exactly seL4's
 `receiver->tcbFault != seL4_Fault_NullFault` test in `doReplyTransfer`, and it
 is a **pre-state** read of the answered thread's own TCB. -/
-def threadHasPendingFault (st : SystemState) (tid : SeLe4n.ThreadId) : Bool :=
+noncomputable def threadHasPendingFault (st : SystemState) (tid : SeLe4n.ThreadId) : Bool :=
   ((st.getTcb? tid).bind (·.pendingFault)).isSome
 
 /-- WS-ZA ZA6.31: the compiled `threadHasPendingFault` — the kind code of the

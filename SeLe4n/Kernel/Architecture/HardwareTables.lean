@@ -63,7 +63,7 @@ def tableEntryAddress (base : SeLe4n.PAddr) (index : Nat) : SeLe4n.PAddr :=
 
 /-- **The table page at `(level, index)` of `root`** — level `0` is the root's
 own page, a deeper level the page of the table its slot holds. -/
-def tablePageAt? (st : SystemState) (root : VSpaceRoot) (level index : Nat) :
+noncomputable def tablePageAt? (st : SystemState) (root : VSpaceRoot) (level index : Nat) :
     Option SeLe4n.PAddr :=
   if level = 0 then root.tableBase
   else (root.slotAt? level index).bind fun s => (st.getPageTable? s.table).map (·.base)
@@ -87,7 +87,7 @@ def tablePageAt? (st : SystemState) (root : VSpaceRoot) (level index : Nat) :
       (fun t => (st.getPageTable? t).map (·.base))
 
 /-- A table descriptor naming the table page at `base`. -/
-def tableDescriptorValue (base : SeLe4n.PAddr) : UInt64 :=
+noncomputable def tableDescriptorValue (base : SeLe4n.PAddr) : UInt64 :=
   descriptorToUInt64 (.table base)
 
 /-- WS-ZA ZA5.4: `tableDescriptorValue` as its word, so the descriptor is not
@@ -113,7 +113,7 @@ built to be encoded (`tableDescriptorValue_eq_word`). -/
 def notGlobalBit : UInt64 := (1 : UInt64) <<< 11
 
 /-- **The level-3 descriptor of a thread's page.** -/
-def userPageDescriptorValue (paddr : SeLe4n.PAddr) (perms : PagePermissions) : UInt64 :=
+noncomputable def userPageDescriptorValue (paddr : SeLe4n.PAddr) (perms : PagePermissions) : UInt64 :=
   descriptorToUInt64 (.page paddr (userPageAttributes perms)) ||| notGlobalBit
 
 /-- WS-ZA ZA5.4: the page descriptor's word computed directly — the page arm of
@@ -131,7 +131,7 @@ level-3 entry the walker reads for `vaddr`, holding the page's descriptor when
 `root` maps `vaddr` and an invalid descriptor when it does not.  `none` when the
 walk to `vaddr` has no level-3 table — there is no entry the walker could read,
 so there is nothing to write. -/
-def mappingStore? (st : SystemState) (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) :
+noncomputable def mappingStore? (st : SystemState) (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) :
     Option PhysicalWrite :=
   if root.tableBase.isNone then none
   else (tablePageAt? st root 3 (PageTableSlot.indexOf 3 vaddr)).map fun l3 =>
@@ -164,7 +164,7 @@ descriptor word once (`mappingStore?_eq_inline`). -/
 the entry of the parent table page that names the level-`level` table, holding
 its table descriptor when the slot is present and an invalid descriptor when it
 is not.  `none` when the parent has no page. -/
-def slotStore? (st : SystemState) (root : VSpaceRoot) (level index : Nat) :
+noncomputable def slotStore? (st : SystemState) (root : VSpaceRoot) (level index : Nat) :
     Option PhysicalWrite :=
   (tablePageAt? st root (level - 1) (index >>> 9)).map fun parent =>
     .storeTableDescriptor (tableEntryAddress parent index)

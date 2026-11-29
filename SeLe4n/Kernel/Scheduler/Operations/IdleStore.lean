@@ -56,7 +56,7 @@ links), and no queue is written.
 Footprint: WRITES the object-store slot `(idleThreadId c).toObjId` alone,
 guarded by the table-level `objStore` lock (`storeIdleThreadOnCoreLockSet`,
 `PerCoreIdle`). -/
-def storeIdleThreadOnCore (st : SystemState) (c : CoreId) : SystemState :=
+noncomputable def storeIdleThreadOnCore (st : SystemState) (c : CoreId) : SystemState :=
   st.withObjectStored (idleThreadId c).toObjId (KernelObject.tcb (readyIdleThread c))
 
 /-- WS-ZA ZA6.2: the compiled store.  The idle TCB is built from the defaults'

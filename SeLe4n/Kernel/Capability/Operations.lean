@@ -1200,7 +1200,7 @@ theorem cspaceLookupSlot_ok_implies_ownsSlot
 
 /-- WS-F5/D2b: Requested rights must be contained in allowed rights.
     Checks each of the 5 possible rights via `AccessRight.all`. -/
-def rightsSubset (requested allowed : AccessRightSet) : Bool :=
+noncomputable def rightsSubset (requested allowed : AccessRightSet) : Bool :=
   AccessRight.all.all fun r =>
     if requested.mem r then allowed.mem r else true
 
@@ -1783,7 +1783,7 @@ the derivation tree to the caller.  Refused when the address names no object
 that holds slots.
 Used by `cspaceDeleteSlot` (which then splices the slot out of the tree) and by
 `cspaceMove`, which writes the tree itself. -/
-def cspaceDeleteSlotCore (addr : CSpaceAddr) : Kernel Unit :=
+noncomputable def cspaceDeleteSlotCore (addr : CSpaceAddr) : Kernel Unit :=
   fun st =>
     match st.getObject? addr.cnode with
     | some o =>
@@ -2673,7 +2673,7 @@ minted capability is not null, and the destination is admitted
   cspaceDstAdmitted dst st
 
 /-- WS-ZA ZA5.3: **`cspaceMintWithCdt`'s writes**, in place. -/
-def cspaceMintPerform (src dst : CSpaceAddr) (rights : AccessRightSet)
+noncomputable def cspaceMintPerform (src dst : CSpaceAddr) (rights : AccessRightSet)
     (badge : Option SeLe4n.Badge) (st : SystemState) : SystemState :=
   match SystemState.lookupSlotCap st src with
   | some parent =>
@@ -2789,7 +2789,7 @@ that is a reply object, and the destination is admitted
   cspaceDstAdmitted dst st
 
 /-- WS-ZA ZA5.3: **`mintReplyCapWithCdt`'s writes**, in place. -/
-def mintReplyCapPerform (src dst : CSpaceAddr) (st : SystemState) : SystemState :=
+noncomputable def mintReplyCapPerform (src dst : CSpaceAddr) (st : SystemState) : SystemState :=
   match SystemState.lookupSlotCap st src with
   | some parent =>
       match parent.target with
@@ -3050,7 +3050,7 @@ theorem mintDataWord_ofRegister (badge : SeLe4n.Badge) :
 
 /-- `cspaceMintPerform` on slot `srcSlot` of `srcCNode` and slot `dstSlot` of
 `dstCNode`, with the badge as the register carries it (0 for no badge). -/
-def cspaceMintPerformAt (srcCNode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
+noncomputable def cspaceMintPerformAt (srcCNode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
     (dstCNode : SeLe4n.ObjId) (dstSlot : SeLe4n.Slot)
     (rights : AccessRightSet) (badge : SeLe4n.Badge) (st : SystemState) : SystemState :=
   cspaceMintPerform ⟨srcCNode, srcSlot⟩ ⟨dstCNode, dstSlot⟩ rights
@@ -3209,7 +3209,7 @@ def slotMappedPages (st : SystemState) (addr : CSpaceAddr) : List MappedPage :=
 `.vspaceMap` makes to a CNode.  The slot must hold a capability (the one the arm
 resolved); every other field of that capability is kept.  The record is written
 wholesale, so a stale record the mapping replaces is simply overwritten. -/
-def cspaceRecordFrameMapping (addr : CSpaceAddr) (m : FrameMapping) : Kernel Unit :=
+noncomputable def cspaceRecordFrameMapping (addr : CSpaceAddr) (m : FrameMapping) : Kernel Unit :=
   fun st =>
     match st.getCNode? addr.cnode with
     | none => .error .objectNotFound
@@ -3274,7 +3274,7 @@ write `seL4_ARM_Page_Unmap` makes to the slot of the frame capability it was
 invoked through (seL4's `performPageInvocationUnmap`: `capFMappedAddress := 0`,
 `capFMappedASID := asidInvalid`), the twin of `cspaceRecordFrameMapping`.  The
 slot must hold a capability; every other field of it is kept. -/
-def cspaceClearFrameMapping (addr : CSpaceAddr) : Kernel Unit :=
+noncomputable def cspaceClearFrameMapping (addr : CSpaceAddr) : Kernel Unit :=
   fun st =>
     match st.getCNode? addr.cnode with
     | none => .error .objectNotFound
@@ -3695,7 +3695,7 @@ theorem faultHandlerRights_eq : faultHandlerRights = [.write, .grant, .grantRepl
 /-- WS-RR RR4.8: does a capability carry the rights a fault handler needs?
 Every clause satisfied by at least one of its rights: send, and at least one
 of the two grant rights. -/
-def faultHandlerCapAuthorized (cap : Capability) : Bool :=
+noncomputable def faultHandlerCapAuthorized (cap : Capability) : Bool :=
   faultHandlerRequiredRights.all (fun clause => clause.any (fun r => cap.hasRight r))
 
 /-- WS-RR RR4.8: the authorization is exactly seL4's predicate, unfolded —
