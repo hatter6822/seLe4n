@@ -1066,7 +1066,7 @@ theorem dispatchWaitCheckedR_eq (ctx : LabelingContext)
 
 /-- WS-ZA ZA4.3: core `c`'s scheduling point as the total function it is
 (`scheduleEffectiveOnCore_ne_error`); the refusal arm is unreachable. -/
-def scheduleEffectiveOnCoreTotal (st : SystemState) (c : Concurrency.CoreId) :
+noncomputable def scheduleEffectiveOnCoreTotal (st : SystemState) (c : Concurrency.CoreId) :
     SystemState :=
   match h : scheduleEffectiveOnCore st c with
   | .ok st' => st'

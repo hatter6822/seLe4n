@@ -126,7 +126,7 @@ nothing.  The words are copied out of the in-flight object (`snapshot`), which
 the core's next trap rewrites.  The current thread's frame is
 `saveTrapFrameOnCore`'s; a vacated core's is the resident thread's
 (`saveVacatedFrameOnCore`). -/
-def saveCapturedTrapFrame (st : SystemState) (c : CoreId) :
+noncomputable def saveCapturedTrapFrame (st : SystemState) (c : CoreId) :
     Option InFlightContext → SystemState
   | none => st
   | some ic =>
@@ -135,7 +135,7 @@ def saveCapturedTrapFrame (st : SystemState) (c : CoreId) :
 
 /-- **The syscall entry's save**: `saveCapturedTrapFrame`, with a vacated core's
 frame rewound to the `SVC` (`restartAtSvc`). -/
-def saveCapturedSyscallFrame (st : SystemState) (c : CoreId) :
+noncomputable def saveCapturedSyscallFrame (st : SystemState) (c : CoreId) :
     Option InFlightContext → SystemState
   | none => st
   | some ic =>

@@ -33,7 +33,7 @@ it. -/
 @[noinline] def opaqueWord (w : UInt64) : UInt64 := w
 
 /-- The identity: a table whose slot array is copied when shared. -/
-def _root_.SeLe4n.Kernel.RobinHood.RHTable.unshare {α β : Type} (t : RHTable α β) : RHTable α β := t
+noncomputable def _root_.SeLe4n.Kernel.RobinHood.RHTable.unshare {α β : Type} (t : RHTable α β) : RHTable α β := t
 
 /-- `RHTable.unshare` as compiled: the slot array rebuilt through `opaqueId`,
 which copies it when shared and writes it in place when not. -/
@@ -54,7 +54,7 @@ theorem _root_.SeLe4n.Kernel.RobinHood.RHTable.unshareImpl_eq {α β : Type} (t 
   exact (RHTable.unshareImpl_eq t).symm
 
 /-- The identity: an object whose cells are rebuilt when shared. -/
-def KernelObject.unshare (o : KernelObject) : KernelObject := o
+noncomputable def KernelObject.unshare (o : KernelObject) : KernelObject := o
 
 @[simp] theorem KernelObject.unshare_eq (o : KernelObject) : o.unshare = o := rfl
 

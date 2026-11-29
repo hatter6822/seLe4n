@@ -272,13 +272,13 @@ def slotAt? (root : VSpaceRoot) (level index : Nat) : Option PageTableSlot :=
 
 /-- **Every level of the walk to `vaddr` is present** — the condition under which
 a frame can be mapped at `vaddr` in a carved address space. -/
-def walkComplete (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Bool :=
+noncomputable def walkComplete (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Bool :=
   translationLevels.all fun l => (root.slotAt? l (PageTableSlot.indexOf l vaddr)).isSome
 
 /-- **The shallowest level the walk to `vaddr` is missing** — where
 `.pageTableMap` installs the next table, so a table is never installed below a
 level that is absent. -/
-def missingLevel? (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Option Nat :=
+noncomputable def missingLevel? (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Option Nat :=
   translationLevels.find? fun l => (root.slotAt? l (PageTableSlot.indexOf l vaddr)).isNone
 
 /-- **A frame may be mapped at `vaddr`**: the root owns a top-level table page
@@ -289,7 +289,7 @@ carved on, and a root the boot configures takes one from the binding's
 table-page pool (`MachineConfig.bootTablePool`,
 `Platform.Boot.bootRootTablesPlaced`).  The one root without a page is the
 kernel's own boot root, which no capability maps into. -/
-def translationReady (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Bool :=
+noncomputable def translationReady (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Bool :=
   root.tableBase.isSome && root.walkComplete vaddr
 
 theorem missingLevel?_none_iff_walkComplete (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) :
@@ -396,7 +396,7 @@ def missingLevelUnrolled (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Option Nat
 
 /-- WS-G6/F-P05: O(1) amortized page lookup via `HashMap[vaddr]?`.
 WS-H11: Returns `(PAddr × PagePermissions)` pair. -/
-def lookup (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Option (SeLe4n.PAddr × PagePermissions) :=
+noncomputable def lookup (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Option (SeLe4n.PAddr × PagePermissions) :=
   root.mappings[vaddr]?
 
 /-- WS-ZA ZA5.2: `lookup` as compiled: through the table's own entry
@@ -1307,7 +1307,7 @@ WS-ZA ZA5.3: the capability is written into the slot's array entry in place.
 A slot at or past `2 ^ radixWidth` has no entry, so inserting there leaves the
 CNode unchanged; `cspaceInsertSlot` refuses such a slot before it gets here
 (`slotAddressable`). -/
-def insert (node : CNode) (slot : SeLe4n.Slot) (cap : Capability) : CNode :=
+noncomputable def insert (node : CNode) (slot : SeLe4n.Slot) (cap : Capability) : CNode :=
   if h : slot.toNat < node.cells.size then
     { node with
       slotsGhost := node.slotsGhost.map (·.insert slot cap)

@@ -287,7 +287,7 @@ open SeLe4n.Kernel.Architecture.IpcBufferRead in
 
     **Purity:** This function is read-only on `SystemState` — only the base
     `decodeSyscallArgs` result and the IPC-buffer word reads are consulted. -/
-def decodeSyscallArgsFromState (opCode : Nat)
+noncomputable def decodeSyscallArgsFromState (opCode : Nat)
     (st : SystemState) (tid : ThreadId)
     (layout : SyscallRegisterLayout) (regs : RegisterFile)
     (regCount : Nat := 32) : Except KernelError SyscallDecodeResult := do

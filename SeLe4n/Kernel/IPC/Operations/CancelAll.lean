@@ -178,7 +178,7 @@ fault (`faulted`) is left `Inactive` with it (`storeEndpointWaiterFaulted`). -/
 
 /-- **Cancel the waiters of one of an endpoint's queues**, head first, at most
 `fuel` of them; a waiter `endpointWaiterCancellable` refuses ends the walk. -/
-def cancelEndpointQueue (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool) :
+noncomputable def cancelEndpointQueue (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool) :
     Nat → SystemState → SystemState
   | 0, st => st
   | fuel + 1, st =>
@@ -324,7 +324,7 @@ them: each leaves the queue and is made `.ready` and set to restart, as
 a cancelled thread is (`Lifecycle.Suspend.cancelIpcBlocking`'s notification
 arm), then woken.  A waiter `notificationWaiterCancellable` refuses ends the
 walk. -/
-def cancelNotificationQueue (notificationId : SeLe4n.ObjId) :
+noncomputable def cancelNotificationQueue (notificationId : SeLe4n.ObjId) :
     Nat → SystemState → SystemState
   | 0, st => st
   | fuel + 1, st =>
@@ -847,7 +847,7 @@ queue, wherever it waits there, and is made `.ready` and set to restart
 being destroyed.  A thread blocked on a reply has the reply removed and its
 boost reverted (`finaliseReplyCallerCancel`, the reply finalisation's cancel).
 Any other state is left alone. -/
-def finaliseThreadCancel (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
+noncomputable def finaliseThreadCancel (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
   match st.getTcb? tid with
   | some t =>
     match t.ipcState with
@@ -1052,7 +1052,7 @@ finds the thread unbound.  A context on loan goes back to no one: seL4 unbinds
 whichever thread runs on it, and the lender, left waiting on its reply with no
 server (`finaliseThreadOrphanWaiters`), gets it back when its reply is popped
 (`reply_remove`). -/
-def finaliseThreadUnbindSchedContext (st : SystemState) (tid : SeLe4n.ThreadId) :
+noncomputable def finaliseThreadUnbindSchedContext (st : SystemState) (tid : SeLe4n.ThreadId) :
     SystemState :=
   match st.getTcb? tid with
   | some t =>
@@ -1143,7 +1143,7 @@ the context's own whether it holds it as its own or on loan
 (`{ t with scBindingOwnerCode := 0 }`): seL4 unbinds whichever thread runs on
 the context, and the lender, if any, keeps waiting on its reply with no
 reservation. -/
-def finaliseSchedContextUnbind (st : SystemState) (x : SeLe4n.ObjId) : SystemState :=
+noncomputable def finaliseSchedContextUnbind (st : SystemState) (x : SeLe4n.ObjId) : SystemState :=
   match st.getObject? x with
   | some (.schedContext sc) =>
     if sc.boundThreadCode == 0 then st
@@ -1226,7 +1226,7 @@ context, so the reservation arm is the in-place unbind
 bound to no thread and heads no reply stack, so its release finds no binding
 and what it does is complete the yield the context records
 (`lifecyclePreRetypeCleanup_of_schedContextFree`). -/
-def finaliseSchedContextCleanup (st : SystemState) (x : SeLe4n.ObjId) : SystemState :=
+noncomputable def finaliseSchedContextCleanup (st : SystemState) (x : SeLe4n.ObjId) : SystemState :=
   match st.getObject? x with
   | some (.schedContext sc) =>
     if sc.boundThreadCode == 0 && sc.scReply.isNone then
@@ -1602,7 +1602,7 @@ popped, the context back to the caller, then the caller cancelled and made
 `.Inactive` (`finaliseReplyUnheld`, when `replyUnheldPopAdmitted` admits it); a
 reply with no caller but stashed by a receiver is unlinked from it
 (`finaliseReplyUnstash`), and the retire then takes it if it is quiescent. -/
-def finaliseReply (x : SeLe4n.ObjId) (st : SystemState) : SystemState :=
+noncomputable def finaliseReply (x : SeLe4n.ObjId) (st : SystemState) : SystemState :=
   match st.getObject? x with
   | some (.reply r) =>
     if r.callerCode == 0 then finaliseReplyUnstash st x r

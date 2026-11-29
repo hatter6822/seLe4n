@@ -6527,7 +6527,7 @@ links down to `rid` and clearing its links breaks no reciprocity
 (`cutReplyFrameOutOrSelf_unreferenced`).  Committing nothing there is also
 the trust the structure withholds from a stale upward link: rewriting a frame
 that does not point back would be acting on one. -/
-def cutReplyFrameOutOrSelf (st : SystemState) (rid : SeLe4n.ReplyId) : SystemState :=
+noncomputable def cutReplyFrameOutOrSelf (st : SystemState) (rid : SeLe4n.ReplyId) : SystemState :=
   match cutReplyFrameOut st rid with
   | .ok st' => st'
   | .error _ => st
@@ -8471,7 +8471,7 @@ def keptPopCommits (st : SystemState) (holder : SeLe4n.ThreadId)
 router's own test picks the arm (`popHeldReplyHead`), and the arm's commit check
 decides it — the donation return's where the recipient holds no context
 (`donatedReturnCommits`), the held pop's where it holds one (`keptPopCommits`). -/
-def heldPopCommits (st : SystemState) (holder : SeLe4n.ThreadId)
+noncomputable def heldPopCommits (st : SystemState) (holder : SeLe4n.ThreadId)
     (scId : SeLe4n.SchedContextId) (recipient : SeLe4n.ThreadId) : Bool :=
   if donationRecipientAcceptable st recipient then donatedReturnCommits st holder scId recipient
   else keptPopCommits st holder scId

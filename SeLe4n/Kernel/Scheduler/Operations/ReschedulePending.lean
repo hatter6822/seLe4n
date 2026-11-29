@@ -104,7 +104,7 @@ invariants the thread sits on one core and at most one flag is raised.  The
 queue membership and the current slot are read from `st` because a key writer
 moves neither (the placements that do mark the core themselves).  A write that
 left no TCB under `tid` counts as a moved key. -/
-def markKeyChangeFor (st : SystemState) (tid : SeLe4n.ThreadId)
+noncomputable def markKeyChangeFor (st : SystemState) (tid : SeLe4n.ThreadId)
     (preKey : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) : SystemState :=
   let postKey? := (st.getTcb? tid).map (effectiveSchedParams st)
   let moved : Bool := match postKey? with

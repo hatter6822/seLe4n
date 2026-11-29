@@ -34,6 +34,7 @@ import os
 import subprocess
 import sys
 import tempfile
+
 import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -44,7 +45,7 @@ KERNEL_LIB = "SeLe4n"
 def expand_glob(glob):
     """A Lake module glob: `M` names M, `M.+` every proper submodule of M,
     `M.*` M and every submodule."""
-    if glob.endswith(".+") or glob.endswith(".*"):
+    if glob.endswith((".+", ".*")):
         base = glob[:-2]
         out = [base] if glob.endswith(".*") else []
         top = os.path.join(ROOT, *base.split("."))
@@ -114,7 +115,7 @@ def main(argv):
             argv = [a for i, a in enumerate(argv) if a != "--symbols" and (i == 0 or argv[i - 1] != "--symbols")]
         gate = ["lake", "env", ".lake/build/bin/compiled_reach_gate",
                 "--exe", *exes, "--lib", *libs, "--pins", PINS, *argv, "--symbols", symbols]
-        rc = subprocess.run(gate, cwd=ROOT).returncode
+        rc = subprocess.run(gate, cwd=ROOT, check=False).returncode
         failures, needed = rust_needs_failures(symbols)
     for f in failures:
         print(f"FAIL: {f}", file=sys.stderr)

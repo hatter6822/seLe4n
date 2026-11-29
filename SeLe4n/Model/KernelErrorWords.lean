@@ -334,7 +334,7 @@ A refusal handed on as scalars (`SystemState.pushEntryReport`) is its
 discriminant and its five payload words; these rebuild it. -/
 
 /-- `e`'s code with the payload the words name. -/
-def withPayloadWords : KernelError → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → KernelError
+noncomputable def withPayloadWords : KernelError → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → KernelError
   | .invalidCapability _, w0, _, _, _, _ => .invalidCapability w0
   | .invalidArgument _, w0, _, _, _, _ => .invalidArgument w0
   | .rangeError _ _, w0, w1, _, _, _ => .rangeError w0 w1

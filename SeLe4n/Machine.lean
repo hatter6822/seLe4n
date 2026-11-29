@@ -1556,7 +1556,7 @@ registers hold. -/
     (t? : Option ThreadId) : (ms.setResidentOnCore c t?).fpOwner = ms.fpOwner := rfl
 
 /-- **WS-BP BP7.9**: some core's registers hold `tid`'s live FP/SIMD values. -/
-def MachineState.fpOwnedOnSomeCore (ms : MachineState) (tid : ThreadId) : Bool :=
+noncomputable def MachineState.fpOwnedOnSomeCore (ms : MachineState) (tid : ThreadId) : Bool :=
   SeLe4n.Kernel.Concurrency.allCores.any fun c => ms.fpOwnerOnCore c == some tid
 
 /-- **WS-BP BP7.9**: the owner test is exactly "some core records `tid`". -/
@@ -1609,7 +1609,7 @@ sibling of `fpOwnedOnSomeCore`, released by a final delete's finalisation
 (`releaseThread`) and refused by the retire after it for the same reason: that
 core's next entry saves those registers into the TCB stored under `tid`, so a
 thread retyped under the id would receive them. -/
-def MachineState.residentOnSomeCore (ms : MachineState) (tid : ThreadId) : Bool :=
+noncomputable def MachineState.residentOnSomeCore (ms : MachineState) (tid : ThreadId) : Bool :=
   SeLe4n.Kernel.Concurrency.allCores.any fun c => ms.residentOnCore c == some tid
 
 /-- **PR #904 review (`v0.36.41`)**: the residency test is exactly "some core
@@ -1659,7 +1659,7 @@ core traps and loads its own context.  A core that still runs the thread at EL0
 saves nothing when it next enters the kernel (`saveVacatedFrameOnCore` finds no
 resident), so no state of the destroyed thread reaches a thread later stored
 under its id.  Each word is tested in place, so the release builds no `some tid`. -/
-def MachineState.releaseThreadOnCore (ms : MachineState) (tid : ThreadId) (c : CoreId) :
+noncomputable def MachineState.releaseThreadOnCore (ms : MachineState) (tid : ThreadId) (c : CoreId) :
     MachineState :=
   let ms1 := match ms.fpOwnerOnCore c with
     | some t => if t.val == tid.val then ms.setFpOwnerOnCore c none else ms

@@ -281,7 +281,7 @@ out (parallel to `restoreToReadyMidState`) so the resume's `threadState`/`pipBoo
 effect is provable independently of the run-queue insertion.  When `tid` has no TCB
 the result is `restoreToReady st tid` (an unreachable branch from `resumeThreadOnCore`,
 which validates the TCB first). -/
-def resumeReadyMidState (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
+noncomputable def resumeReadyMidState (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
   let st1 := restoreToReady st tid
   let newPipBoost : Option SeLe4n.Priority :=
     PriorityInheritance.computeMaxWaiterPriority st1 tid
@@ -1103,7 +1103,7 @@ theorem returnDonationToCancelledCaller_elimFrame {P : SystemState → Prop} {st
   returnDonationToCancelledCaller_elim hSt fun _ _ s _ h =>
     hF s (popHeldReplyHead_donationPopFrame hObjInv h)
 
-def cancelIpcBlocking (st : SystemState) (tid : SeLe4n.ThreadId)
+noncomputable def cancelIpcBlocking (st : SystemState) (tid : SeLe4n.ThreadId)
     (tcb : TCB) : SystemState :=
   match tcb.ipcState with
   | .ready => st
@@ -1229,7 +1229,7 @@ stopped waiting on the reply, so the holder's binding becomes its own
 loan has no lender to go back to.  The holder's binding moved, so the write
 ends in the key hook (`markKeyChangeFrom`).  A frame heading no context is left
 alone, and so is a holder whose binding is not this context's loan. -/
-def cutHeadFrameKeepingContext (st : SystemState) (rid : SeLe4n.ReplyId) : SystemState :=
+noncomputable def cutHeadFrameKeepingContext (st : SystemState) (rid : SeLe4n.ReplyId) : SystemState :=
   match replyFrameHeadContext? st rid with
   | none => st
   | some scId =>

@@ -408,7 +408,7 @@ bound TCB `t` together with the endpoint `epId` it is blocked on, iff the
 notification has **no waiters** and its bound TCB is currently `BlockedOnReceive`.
 `none` otherwise (fall through to the normal signal).  Pure, fail-safe (a dangling
 binding or a non-receiving bound TCB resolves to `none`). -/
-def boundDeliveryTarget? (st : SystemState) (notificationId : SeLe4n.ObjId) :
+noncomputable def boundDeliveryTarget? (st : SystemState) (notificationId : SeLe4n.ObjId) :
     Option (SeLe4n.ThreadId × SeLe4n.ObjId) :=
   match st.getNotification? notificationId with
   | some ntfn =>

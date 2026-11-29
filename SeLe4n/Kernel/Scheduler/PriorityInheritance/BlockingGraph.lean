@@ -147,7 +147,7 @@ theorem blockingChain_acyclic (st : SystemState)
   hAcyclic tid
 
 /-- D4-D: Helper — the blocking chain server lookup for a given thread. -/
-def blockingServer (st : SystemState) (tid : ThreadId) : Option ThreadId :=
+noncomputable def blockingServer (st : SystemState) (tid : ThreadId) : Option ThreadId :=
   (st.getTcb? tid).bind TCB.blockingServer?
 
 /-- `blockingServer` as it is compiled: the thread read by a match rather than

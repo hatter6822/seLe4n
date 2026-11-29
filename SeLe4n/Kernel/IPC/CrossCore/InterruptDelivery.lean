@@ -62,7 +62,7 @@ guard (`maybeDonateSchedContext`), as seL4's `handleInterrupt` signals through
 and drops a woken bound receiver's reply stash itself (`TCB.signalWoken`,
 `TCB.signalBoundWoken`).  A signal the notification refuses leaves the state as
 the signal does, unchanged. -/
-def interruptSignal (ntfn : SeLe4n.ObjId) (badge : SeLe4n.Badge)
+noncomputable def interruptSignal (ntfn : SeLe4n.ObjId) (badge : SeLe4n.Badge)
     (c : CoreId) (st : SystemState) : SystemState :=
   (sendSignalOnCore ntfn badge c st).1
 

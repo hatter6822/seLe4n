@@ -895,7 +895,7 @@ never a heap number. -/
 
 /-- The `w`th triangular number, `0 + 1 + ⋯ + w`, stated by its steps; the
 compiled form is the closed one (`triNum_eq_impl`). -/
-def triNum : Nat → Nat
+noncomputable def triNum : Nat → Nat
   | 0 => 0
   | w + 1 => triNum w + (w + 1)
 
@@ -2037,12 +2037,12 @@ theorem CPtr.toNat_mod_machineWordMax (addr : CPtr) :
 
 /-- The `radix` bits of the address above its low `s`: a CNode level's slot
 index. -/
-def CPtr.slotBits (addr : CPtr) (s radix : Nat) : Nat :=
+noncomputable def CPtr.slotBits (addr : CPtr) (s radix : Nat) : Nat :=
   ((addr.toNat % machineWordMax) >>> s) % 2 ^ radix
 
 /-- The `guard` bits of the address above its low `s + radix`: a CNode
 level's guard. -/
-def CPtr.guardBits (addr : CPtr) (s radix guard : Nat) : Nat :=
+noncomputable def CPtr.guardBits (addr : CPtr) (s radix guard : Nat) : Nat :=
   (((addr.toNat % machineWordMax) >>> s) / 2 ^ radix) % 2 ^ guard
 
 theorem CPtr.slotBits_lt (addr : CPtr) (s radix : Nat) : addr.slotBits s radix < 2 ^ radix :=

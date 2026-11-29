@@ -405,7 +405,7 @@ theorem foldl_insert_top (l : List Nat) :
 
 /-- WS-ZA ZA5.12: **the join, on words**: the words of the join of what two
 words decode to.  Compiled as `joinFlat` (`join_eq_flat`). -/
-def join (a b : TaintWords) : TaintWords :=
+noncomputable def join (a b : TaintWords) : TaintWords :=
   (DeclassificationTaint.join a.decode b.decode).toWords
 
 /-- WS-ZA ZA5.12: `join` on scalars (`join_eq_impl`): words that name no taint as

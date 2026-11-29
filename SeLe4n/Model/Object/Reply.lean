@@ -211,7 +211,7 @@ its caller out of order does not.  New code on a reply path calls
 refuses the bare spelling in either spine, and
 `SeLe4n/Testing/ReplyStackWriteCensus.lean` fails the build for a new write site
 that names no chain result. -/
-def consumed (r : Reply) : Reply :=
+noncomputable def consumed (r : Reply) : Reply :=
   match r.next with
   | some (.head _) => { r with callerCode := 0 }
   | _ => { r with callerCode := 0, prev := none, next := none }

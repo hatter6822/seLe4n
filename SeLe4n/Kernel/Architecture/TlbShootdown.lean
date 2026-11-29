@@ -1011,7 +1011,7 @@ generation, so an older round whose descriptor was absorbed has its
 obligation discharged early (safe over-application) rather than
 dropped, and its own catch-up then correctly finds nothing left to
 do. -/
-def enqueueShootdownOrCoalesce (st : TlbShootdownState) (target : CoreId)
+noncomputable def enqueueShootdownOrCoalesce (st : TlbShootdownState) (target : CoreId)
     (d : TlbShootdownDescriptor) : TlbShootdownState :=
   match enqueueShootdown st target d with
   | some st' => st'
@@ -1349,7 +1349,7 @@ round-serialisation regime — where a core's queue holds only the
 in-flight round's descriptors — it coincides with the wholesale
 `drainShootdowns` (`drainShootdownsInWindow_eq_drainShootdowns`), which
 is how every SM7.A/B round theorem carries over unchanged. -/
-def drainShootdownsInWindow (st : TlbShootdownState) (c : CoreId)
+noncomputable def drainShootdownsInWindow (st : TlbShootdownState) (c : CoreId)
     (lo hi : Nat) : List TlbShootdownDescriptor × TlbShootdownState :=
   ((st.pendingOnCore c).filter (fun d => inRoundWindow lo hi d.generation),
    st.setPendingOnCore c
@@ -1898,7 +1898,7 @@ completes during boot, before any user mapping exists to shoot down).
 `beginShootdownRoundFor · allCores` is exactly `beginShootdownRound`
 (`beginShootdownRoundFor_allCores_eq`) — the fully-online
 configuration. -/
-def beginShootdownRoundFor (st : TlbShootdownState) (initiator : CoreId)
+noncomputable def beginShootdownRoundFor (st : TlbShootdownState) (initiator : CoreId)
     (targets : List CoreId) : TlbShootdownState :=
   ((bornAcknowledged targets).foldl
       (fun (s : TlbShootdownState) c =>

@@ -173,7 +173,7 @@ the shootdown round (its descriptor written over the last drained one,
 `tlbShootdownBroadcastPage`), the initiator's drain, and — for an executable mapping —
 the instruction-cache broadcast, whose operand is read before the write
 (`vspaceUnmapPageWithShootdownAndIcacheBroadcast`). -/
-def vspaceUnmapPerformAt (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
+noncomputable def vspaceUnmapPerformAt (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (rootId : SeLe4n.ObjId) (st : SystemState) : SystemState :=
   let op? := Architecture.unmapIcacheOperand st asid vaddr
   let st1 := st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)

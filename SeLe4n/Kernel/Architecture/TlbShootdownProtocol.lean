@@ -124,7 +124,7 @@ def tlbEntryMatches (op : TlbInvalidation) (e : TlbEntry) : Bool :=
 TLB view — every covered entry is removed, nothing is added.  This is
 the per-descriptor step the `.tlbShootdownReq` handler retires
 (plan §3.2 step 4b) and the initiator's local step 3. -/
-def applyTlbInvalidation (tlb : TlbState) (op : TlbInvalidation) : TlbState :=
+noncomputable def applyTlbInvalidation (tlb : TlbState) (op : TlbInvalidation) : TlbState :=
   { entries := tlb.entries.filter (fun e => !tlbEntryMatches op e) }
 
 /-- WS-ZA ZA5.4: does `op` cover any entry of `es`?  A first-order loop. -/
@@ -419,7 +419,7 @@ SGIs only at online targets and the Rust wait
 so an offline core is simply never waited on — safe because every
 secondary bring-up runs `tlbi vmalle1` before enabling its MMU, so a
 core that was offline during a round onlines with an empty TLB. -/
-def shootdownTargets (initiator : CoreId) : List CoreId :=
+noncomputable def shootdownTargets (initiator : CoreId) : List CoreId :=
   allCores.filter (fun c => c != initiator)
 
 /-- WS-ZA ZA5.4: every core's target list, computed once when the kernel image
@@ -1336,7 +1336,7 @@ exhaustive drain catches up) collapse to a full flush, which
 supersedes every dropped descriptor
 (`enqueueShootdownOrCoalesce_pending_covered`; over-invalidation is
 always safe). -/
-def postShootdownRoundCoalescing (sd : TlbShootdownState)
+noncomputable def postShootdownRoundCoalescing (sd : TlbShootdownState)
     (initiator : CoreId) (targets : List CoreId) (op : TlbInvalidation) :
     TlbShootdownState :=
   targets.foldl

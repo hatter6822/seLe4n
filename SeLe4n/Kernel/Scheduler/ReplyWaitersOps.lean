@@ -143,7 +143,7 @@ def replyWaiterNext? (st : SystemState) (w : ThreadId) : Option ThreadId :=
 `w` links forward to the old head, the old head links back to `w`, and `s`'s
 head and count move.  For a thread on no reply-waiter queue; the caller writes
 `w`'s reply block beside it. -/
-def linkReplyWaiter (st : SystemState) (w s : ThreadId) : SystemState :=
+noncomputable def linkReplyWaiter (st : SystemState) (w s : ThreadId) : SystemState :=
   let h := st.replyHeadCode s
   let st1 := st.mapTcbInPlace w fun x => { x with
     replyWaiterPrevCode := 0, replyWaiterNextCode := h }
@@ -155,7 +155,7 @@ def linkReplyWaiter (st : SystemState) (w s : ThreadId) : SystemState :=
 `tcbEPDequeue` shape): its predecessor and successor link past it, `s`'s head
 moves past it when it headed the queue, `s`'s count drops, and `w` keeps no
 links.  The caller writes the end of `w`'s reply block beside it. -/
-def unlinkReplyWaiter (st : SystemState) (w s : ThreadId) : SystemState :=
+noncomputable def unlinkReplyWaiter (st : SystemState) (w s : ThreadId) : SystemState :=
   let pv := st.replyPrevCode w
   let nx := st.replyNextCode w
   let st1 := st.updateTcbAtCode pv fun x => { x with replyWaiterNextCode := nx }

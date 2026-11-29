@@ -579,7 +579,7 @@ def vspaceUnifyAdmittedAt (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4
 
 /-- WS-ZA ZA5.4: **an admitted unify's writes**: the domain-wide invalidate and
 its record on the emission ledger.  The identity when the checks refuse. -/
-def vspaceUnifyPerformAt (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (st : SystemState) :
+noncomputable def vspaceUnifyPerformAt (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (st : SystemState) :
     SystemState :=
   match Architecture.resolveAsidRoot st asid with
   | some (_, root) =>
@@ -686,7 +686,7 @@ is complete; the checks refuse both). -/
 /-- WS-ZA ZA5.4: **an admitted table install's writes**, each in its object's
 slot: the install record in the table, the slot in the root, and the parent
 entry's store on the ledger (`pageTableMap`). -/
-def pageTableMapPerformAt (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
+noncomputable def pageTableMapPerformAt (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
     (st : SystemState) : SystemState :=
   let level := pageTableMapLevelAt st rootId vaddr
   let index := PageTableSlot.indexOf level vaddr
@@ -925,7 +925,7 @@ slot: the record cleared in the table and, when the root still holds the table,
 the slot removed from the root with its parent entry's store and the ASID
 invalidate on the ledger (`pageTableUnmap`).  Whether the root holds the table
 is read before the first write. -/
-def pageTableUnmapPerformAt (tableId : SeLe4n.ObjId) (st : SystemState) : SystemState :=
+noncomputable def pageTableUnmapPerformAt (tableId : SeLe4n.ObjId) (st : SystemState) : SystemState :=
   match st.getPageTable? tableId with
   | some table =>
     match table.installedIn with
@@ -1115,7 +1115,7 @@ the table** — the identity, since neither field is anything a theorem reads
 (`handTableSlotCell_eq_impl`), the cell is read from the root, the root's field
 is cleared and the table's is set, each in its object's slot, so the table holds
 the cell alone. -/
-def handTableSlotCell (st : SystemState) (_rootId _tableId : SeLe4n.ObjId) : SystemState := st
+noncomputable def handTableSlotCell (st : SystemState) (_rootId _tableId : SeLe4n.ObjId) : SystemState := st
 
 /-- WS-ZA ZA5.4: the slot cell a root holds in transit. -/
 @[inline] def rootSlotSpareOf (st : SystemState) (rootId : SeLe4n.ObjId) : TableSlotCell :=

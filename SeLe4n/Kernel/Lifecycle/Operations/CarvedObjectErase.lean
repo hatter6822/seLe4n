@@ -52,7 +52,7 @@ by its recorder's child list, which the retire updates; a VSpace root is named
 besides by its ASID-table entry, which is erased here with its invalidation
 recorded, so the root's ASID is free for the next carve; a page table by the
 root it was installed in, from which the finalisation detached it. -/
-def retireCarvedObject (st : SystemState) (id : SeLe4n.ObjId) : SystemState :=
+noncomputable def retireCarvedObject (st : SystemState) (id : SeLe4n.ObjId) : SystemState :=
   if (st.getFrame? id).isSome || (st.getUntyped? id).isSome ||
       (st.getVSpaceRoot? id).isSome || (st.getPageTable? id).isSome then
     { st with

@@ -2806,7 +2806,7 @@ unlinking `removed` write to its neighbours" is one question.  It had three
 answers: `endpointQueueRemove`, `endpointQueueRemoveDual` and
 `spliceOutMidQueueNode` each spelled the pair inline, and the third of them
 disagreed with the other two — see `queueUnlinkSuccessor`. -/
-def queueUnlinkPredecessor (removed : TCB) : TCB → TCB :=
+noncomputable def queueUnlinkPredecessor (removed : TCB) : TCB → TCB :=
   fun p => { p with queueNextCode := removed.queueNextCode }
 
 /-- **WS-OD OD3.9**: the link update a removal writes to the **successor** of the
@@ -2829,7 +2829,7 @@ so the identical defect stayed live on those two paths, and OD3.5 then wrote the
 divergence down as a design decision ("the two patches take different `upd`
 functions and not one") rather than as the defect it was.  One definition is what
 makes a fourth removal impossible to get wrong. -/
-def queueUnlinkSuccessor (removed : TCB) : TCB → TCB :=
+noncomputable def queueUnlinkSuccessor (removed : TCB) : TCB → TCB :=
   fun n => { n with queuePrevCode := removed.queuePrevCode, queuePPrevCode := removed.queuePPrevCode }
 
 /-- WS-UC UC4: the predecessor's `queueNext` code written in its own record, out

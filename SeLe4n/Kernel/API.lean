@@ -8996,7 +8996,7 @@ theorem dispatchSyscallArmChecked_preserves_projection {ctx : LabelingContext}
     entry that pre-processes the state (the SM7.F.5 TLB fill) is unchanged: the
     entry passes the filled state, and the plan and the pre-state are both that.
     Nothing is applied on the error arm, because nothing moved. -/
-def dispatchSyscallChecked (ctx : LabelingContext)
+noncomputable def dispatchSyscallChecked (ctx : LabelingContext)
     (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId) : Kernel Unit :=
   fun st =>

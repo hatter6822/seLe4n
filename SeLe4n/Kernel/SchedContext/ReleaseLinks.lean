@@ -736,7 +736,7 @@ theorem releasePredOf_eq (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContex
 /-- WS-ZA ZA6.3: unlink `s` from core `c`'s release queue through the links:
 its predecessor (or the head) takes over its successor, it is marked on no
 core, and the count drops.  A context not on `c`'s queue is left as it is. -/
-def releaseUnlinkOn (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId) : SystemState :=
+noncomputable def releaseUnlinkOn (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId) : SystemState :=
   if st.releaseQueuedOn c s then
     let count := st.scheduler.releaseCountOnCore c
     let p := st.releasePredOf c s count 0 (st.scheduler.releaseHeadOnCore c)
@@ -802,7 +802,7 @@ def releaseRemoveOn (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId) 
 /-- WS-ZA ZA6.3: link `s`, released at `t`, into core `c`'s release queue at
 its sorted place — after every member released no later than `t`, as
 `ReplenishQueue.insertSorted` places the entry — and count it. -/
-def releaseLinkIn (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId) (t : Nat) :
+noncomputable def releaseLinkIn (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId) (t : Nat) :
     SystemState :=
   let head := st.scheduler.releaseHeadOnCore c
   let count := st.scheduler.releaseCountOnCore c
@@ -2079,7 +2079,7 @@ has none.  seL4-MCS's `postpone` and the release
 queue's re-placement after `awaken` in one write.  It writes core `c`'s queue
 alone, the one whose lock the caller holds; a context linked on another core's
 queue is left as it is (`releaseFreeFor`), and no caller hands it one. -/
-def releasePlace (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId) : SystemState :=
+noncomputable def releasePlace (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId) : SystemState :=
   if st.releaseFreeFor c s then
     match st.releaseKeyOf s with
     | some t => (st.releaseRemoveOn c s).releaseInsertOn c s t

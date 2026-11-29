@@ -214,7 +214,7 @@ theorem bufferFrameBase?_congr {st st' : SystemState}
 
 /-- The word at `pa` among the pairs `i, i + 1, …` (`k` of them), the first
 match winning, else the model's `memory`. -/
-def syncedWordFrom (mem : Memory) (b : ByteArray) (pa : PAddr) : Nat → Nat → UInt64
+noncomputable def syncedWordFrom (mem : Memory) (b : ByteArray) (pa : PAddr) : Nat → Nat → UInt64
   | _, 0 => SeLe4n.Kernel.Architecture.readUInt64 mem pa
   | i, k + 1 =>
     if pairAddr b i = pa.toNat then pairWord b i else syncedWordFrom mem b pa (i + 1) k
@@ -545,7 +545,7 @@ theorem ipcBufferSlotPAddr?_aligned (st : SystemState) (tcb : SeLe4n.Model.TCB)
 /-- **How many overflow slots a `MessageInfo` word asks the decode to read**:
 the message registers past the four inline ones, capped at the buffer's slots;
 none for a word that does not decode. -/
-def overflowStop (msgInfo : UInt64) : Nat :=
+noncomputable def overflowStop (msgInfo : UInt64) : Nat :=
   match SeLe4n.Model.MessageInfo.decode msgInfo.toNat with
   | some mi => min (mi.length - 4) maxOverflowSlots
   | none => 0

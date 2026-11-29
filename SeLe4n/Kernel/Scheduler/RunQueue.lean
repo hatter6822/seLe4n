@@ -363,7 +363,7 @@ theorem linkOf_setLinkAt {links : RHTable ThreadId RunQueueLink} (h : links.invE
 
 /-- The links after `t` joins at priority `p`, behind the queue's last thread
 (code `tail`) and behind its bucket's last (code `btail`). -/
-def appendLinks (links : RHTable ThreadId RunQueueLink) (t : ThreadId) (p : Priority)
+noncomputable def appendLinks (links : RHTable ThreadId RunQueueLink) (t : ThreadId) (p : Priority)
     (tail btail : Nat) : RHTable ThreadId RunQueueLink :=
   let l1 := setLink links t
     (fun x => { x with prio := p, queued := true, prev := tail, next := 0, bucketPrev := btail, bucketNext := 0 })
@@ -890,7 +890,7 @@ theorem Layout.with_maxCode {links buckets head tail size M M' l}
 
 /-- Enqueue `tid` at priority `prio` behind every queued thread; a thread
 already queued is left where it is. -/
-def insert (rq : RunQueue) (tid : ThreadId) (prio : Priority) : RunQueue :=
+noncomputable def insert (rq : RunQueue) (tid : ThreadId) (prio : Priority) : RunQueue :=
   if hc : rq.contains tid then rq
   else
     let btail := (endsOf rq.buckets prio).tail
@@ -1031,7 +1031,7 @@ links are read before any entry is written, so its entry is held by no other
 reference when it is marked not queued.  The highest priority is recomputed
 (`maxPrioCode` over the remaining threads) only when `tid` was alone at the
 highest priority. -/
-def remove (rq : RunQueue) (tid : ThreadId) : RunQueue :=
+noncomputable def remove (rq : RunQueue) (tid : ThreadId) : RunQueue :=
   if hc : rq.contains tid then
     let x := linkOf rq.links tid
     let pv := x.prev
@@ -1117,7 +1117,7 @@ theorem Layout.with_size {links buckets head tail size size' M l}
 its bucket; a thread not queued leaves the queue unchanged.  The set of queued
 threads and their priorities do not change, so neither does the size or the
 highest priority. -/
-def rotateToBack (rq : RunQueue) (tid : ThreadId) : RunQueue :=
+noncomputable def rotateToBack (rq : RunQueue) (tid : ThreadId) : RunQueue :=
   if hc : rq.contains tid then
     let x := linkOf rq.links tid
     let pv := x.prev

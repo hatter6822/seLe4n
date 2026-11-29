@@ -801,7 +801,7 @@ on `some` (`faultReplyApplyOnCore`).  The arm's transition
 `replyRecvTransferOnCore` reads it off the caller's fault record and hands the
 reply leg the message that answer delivers (`replyRecvLegMessage`); this body takes
 the message as given, so every leg is the same transition on both answers. -/
-def endpointReplyRecvAnsweringOnCore (answer : Option Architecture.FaultReplyOutcome)
+noncomputable def endpointReplyRecvAnsweringOnCore (answer : Option Architecture.FaultReplyOutcome)
     (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
     (prevCaller : SeLe4n.ThreadId) (msg : IpcMessage) (grant : Bool)
     (executingCore : Concurrency.CoreId) (st : SystemState) :

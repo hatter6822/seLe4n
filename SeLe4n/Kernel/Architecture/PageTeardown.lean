@@ -220,7 +220,7 @@ theorem tagFrameMapping_ok_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
 /-- **Remove each listed page that is still live**, in order, through the
 verified unmap, stopping at the first failure.  A page no longer live is
 skipped. -/
-def unmapLivePages (executingCore : Concurrency.CoreId) :
+noncomputable def unmapLivePages (executingCore : Concurrency.CoreId) :
     List MappedPage → Kernel Unit
   | [] => fun st => .ok ((), st)
   | p :: rest => fun st =>

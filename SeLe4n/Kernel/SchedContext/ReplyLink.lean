@@ -37,7 +37,7 @@ open SeLe4n.Model
 reply stack it heads — the head reply's upward link is cleared, then the
 context's head.  The identity on a context that heads no stack, or whose head
 does not name it back. -/
-def schedContextUnbindReply (st : SystemState) (x : SeLe4n.ObjId) : SystemState :=
+noncomputable def schedContextUnbindReply (st : SystemState) (x : SeLe4n.ObjId) : SystemState :=
   match st.getSchedContext? ⟨x.val⟩ with
   | some sc =>
     match sc.scReply with
