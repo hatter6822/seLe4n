@@ -7625,6 +7625,35 @@ seL4's memory-as-authority kind: `FrameObject` (`base : PAddr`, `isDevice`,
   delivered message register) through its cacheable identity map, so an
   uncached user alias of the same page is a mismatched-attribute alias (ARM ARM
   B2.8) that could observe the page's previous contents after the scrub.
+- **Per-frame W^X, sticky (WS-SX SX43, D72, v0.37.73)**: a frame carries a
+  mode (`FrameObject.mode : FrameMode`, `unset`, `write` or `execute`).  The
+  first mapping that grants write or execute sets it (`FrameMode.after`, in
+  the same frame write that advances the frame's mapping epoch,
+  `tagFrameMapping`), and nothing clears it while the frame exists: a retype
+  makes a frame `unset`, and no unmap, table unmap, teardown or delete writes
+  a frame.  Page_Map refuses a mapping granting the right the mode excludes
+  (`FrameMode.conflicts`, the last check of `frameMappingAdmissible`, so read
+  before any write on the fresh map and on the remap) with seL4's rights
+  refusal for an invocation, `seL4_InvalidCapability` on the invoked frame
+  capability (`.invalidCapability 0`; `decodeInvocation`, `objecttype.c`).
+  So a frame mapped writable, unmapped and mapped executable is refused until
+  it is retyped — seLe4n hardening beyond seL4's ABI, which masks rights and
+  refuses nothing here.  The frame lock was already a write member of
+  `lockSet_vspaceMap`, so the footprint is unchanged: at most six members (`lockSet_vspaceMap_size_le`).  The invariant is
+  carried in the proof-layer bundle's 18th component: every live mapping is
+  recorded on a capability to a frame whose mode admits the mapping's rights
+  (`SystemState.mappingRecordedAt`, `FrameMode.admits`), so it is preserved by
+  every step that keeps `liveMappingsRecorded` (Page_Map, Page_Unmap,
+  PageTable_Unmap, every teardown, retype and reset).  From it: no mode admits
+  both a writable and an executable mapping
+  (`FrameMode.admits_not_execute_of_write`); a writable and an executable
+  mapping of one page, in one address space or two, are recorded on two
+  different frames (`liveMappingsRecorded.writable_executable_distinctFrames`);
+  and on a state whose frames own distinct pages
+  (`SystemState.framesOwnDistinctPages`, a premise, not yet a bundle
+  invariant) no page is mapped writable and executable at once
+  (`liveMappingsRecorded.pageWxExclusive`).  Per-mapping W^X
+  (`wxExclusiveInvariant`) stays.
 - **Composition**: `vspaceMapFromFrameCap` is the arm past its address-space
   check; `dispatchWithCapChecked_vspaceMap_requires_frame_cap` and
   `dispatchWithCapChecked_vspaceMap_maps_frame_base` state the two claims.

@@ -364,8 +364,8 @@ theorem storeObject_inert_runQueueStage {st st' : SystemState} {oid : SeLe4n.Obj
   RunQueueStage.storeObject_nonTcb hStore hPre hObj hOld hR hV hY hN
 
 theorem tagFrameMapping_runQueueStage {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
-    {frameId : SeLe4n.ObjId} {st st' : SystemState} {e : Nat}
-    (h : tagFrameMapping asid vaddr frameId st = .ok (e, st')) : RunQueueStage st st' := by
+    {frameId : SeLe4n.ObjId} {perms : PagePermissions} {st st' : SystemState} {e : Nat}
+    (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) : RunQueueStage st st' := by
   obtain ⟨f, rootId, root, st1, hF, hR, -, h1, h2⟩ := tagFrameMapping_ok asid vaddr frameId st st' e h
   have hRootPre := (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR).2.1
   have hFramePre := (SystemState.getFrame?_eq_some_iff st frameId f).mp hF

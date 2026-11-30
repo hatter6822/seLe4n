@@ -4272,13 +4272,38 @@ memory, which the kernel never writes (`HardwareTables.lean`'s module
 docstring states the encoding this makes exact).  A thread that needs RAM
 shared with a non-coherent bus master has no such master to share it with:
 the model admits none (`CoherentAgent`'s tripwire), and adding one is where
-the buffer protocol belongs. -/
+the buffer protocol belongs.
+
+**WS-SX SX43 (D72): and the frame's sticky mode.**  A frame mapped writable is
+never mapped executable, nor one mapped executable writable, until it is
+retyped (`FrameMode.conflicts`): per-frame W^X, seLe4n hardening beyond seL4's
+ABI.  The refusal is seL4's rights refusal for an invocation,
+`seL4_InvalidCapability` on the invoked capability (`decodeInvocation`,
+`src/object/objecttype.c`, answering a capability whose rights do not allow the
+call), numbered as the frame capability, `vspaceMapFrameCapNumber`.  Read from
+the frame before any write, on the fresh mapping's path and on the remap's
+(`vspaceRemapRefusal`), so a refused map writes nothing. -/
 def frameMappingAdmissible (frameCap : Capability) (frame : FrameObject)
     (perms : PagePermissions) : Except KernelError Unit :=
   if perms.write && !frameCap.hasRight .write then .error .illegalAuthority
   else if perms.cacheable == frame.isDevice || (frame.isDevice && perms.execute) then
     .error .policyDenied
+  else if frame.mode.conflicts perms then .error (.invalidCapability vspaceMapFrameCapNumber)
   else .ok ()
+
+/-- **WS-SX SX43 (D72): an admitted mapping does not conflict with its frame's
+mode.** -/
+theorem frameMappingAdmissible_mode (frameCap : Capability) (frame : FrameObject)
+    (perms : PagePermissions) (h : frameMappingAdmissible frameCap frame perms = .ok ()) :
+    frame.mode.conflicts perms = false := by
+  unfold frameMappingAdmissible at h
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · split at h
+      · cases h
+      · next hC => exact Bool.eq_false_iff.mpr hC
 
 /-- **WS-BP BP7.1**: an admitted writable mapping is backed by a writable frame
 capability. -/
@@ -4393,7 +4418,7 @@ def vspaceMapFromFrameCap (tid : SeLe4n.ThreadId) (executingCore : Concurrency.C
             -- PR #904 review (`v0.36.41`): the mapping takes the frame's next
             -- epoch, written beside the translation, so the record below names
             -- this mapping and no later one (`mappedPageLive`).
-            match tagFrameMapping args.asid args.vaddr (frameCapObjId frameCap) st1 with
+            match tagFrameMapping args.asid args.vaddr (frameCapObjId frameCap) args.perms st1 with
             | .error e => .error e
             | .ok (epoch, st2) =>
             -- WS-BP BP7.1 (`v0.36.7`): the mapping now belongs to the
@@ -4422,7 +4447,7 @@ theorem vspaceMapFromFrameCap_ok (tid : SeLe4n.ThreadId) (executingCore : Concur
         executingCore args.asid args.vaddr frame.base args.perms st
         = .ok ((), st1) ∧
       ∃ (epoch : Nat) (st2 : SystemState),
-        tagFrameMapping args.asid args.vaddr (frameCapObjId frameCap) st1 = .ok (epoch, st2) ∧
+        tagFrameMapping args.asid args.vaddr (frameCapObjId frameCap) args.perms st1 = .ok (epoch, st2) ∧
         cspaceRecordFrameMapping frameSlot
           { asid := args.asid, vaddr := args.vaddr, epoch := epoch } st2 = .ok ((), st') := by
   unfold vspaceMapFromFrameCap at h
@@ -4464,7 +4489,7 @@ theorem vspaceMapFromFrameCap_ok (tid : SeLe4n.ThreadId) (executingCore : Concur
             obtain ⟨u, st1⟩ := pr; cases u
             rw [hM] at h
             simp only at h
-            cases hT : tagFrameMapping args.asid args.vaddr (frameCapObjId frameCap) st1 with
+            cases hT : tagFrameMapping args.asid args.vaddr (frameCapObjId frameCap) args.perms st1 with
             | error e => rw [hT] at h; cases h
             | ok pr =>
               obtain ⟨epoch, st2⟩ := pr
@@ -10042,7 +10067,7 @@ theorem dispatchWithCapChecked_vspaceMap_maps_frame_base
         executingCore args.asid args.vaddr frame.base args.perms st0
         = .ok ((), st1) ∧
       ∃ (epoch : Nat) (st2 : SystemState),
-        tagFrameMapping args.asid args.vaddr (frameCapObjId frameCap) st1 = .ok (epoch, st2) ∧
+        tagFrameMapping args.asid args.vaddr (frameCapObjId frameCap) args.perms st1 = .ok (epoch, st2) ∧
         cspaceRecordFrameMapping frameSlot
           { asid := args.asid, vaddr := args.vaddr, epoch := epoch } st2 = .ok ((), st') := by
   rw [dispatchWithCapChecked_vspaceMap_delegates ctx decoded tid executingCore gate cap objId
@@ -10054,7 +10079,7 @@ theorem dispatchWithCapChecked_vspaceMap_maps_frame_base
         Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore
           executingCore args.asid args.vaddr frame.base args.perms s = .ok ((), st1) ∧
         ∃ (epoch : Nat) (st2 : SystemState),
-          tagFrameMapping args.asid args.vaddr (frameCapObjId frameCap) st1 = .ok (epoch, st2) ∧
+          tagFrameMapping args.asid args.vaddr (frameCapObjId frameCap) args.perms st1 = .ok (epoch, st2) ∧
           cspaceRecordFrameMapping frameSlot
             { asid := args.asid, vaddr := args.vaddr, epoch := epoch } st2 = .ok ((), st') := by
     intro s hS

@@ -240,9 +240,10 @@ entry, whatever address it maps. -/
     simp only [VSpaceRoot.mk.injEq, true_and, and_true]
     exact Subsingleton.elim _ _
 
-/-- WS-ZA ZA5.4: the frame a mapping's epoch tag leaves: its counter advanced. -/
-@[inline] def frameWithNextEpoch (f : FrameObject) : FrameObject :=
-  { f with mapEpoch := f.mapEpoch + 1 }
+/-- WS-ZA ZA5.4: the frame a mapping's epoch tag leaves: its counter advanced.
+WS-SX SX43 (D72): and its sticky mode set from the mapping's rights. -/
+@[inline] def frameWithNextEpoch (perms : PagePermissions) (f : FrameObject) : FrameObject :=
+  { f with mapEpoch := f.mapEpoch + 1, mode := f.mode.after perms }
 
 /-- WS-ZA ZA5.4: the frame's map epoch, read as a word. -/
 @[inline] def frameMapEpochOf (st : SystemState) (frameId : SeLe4n.ObjId) : Nat :=
@@ -285,7 +286,7 @@ def vspaceMapPerformAt (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
   let st3 := vspaceMapStepAt ec asid vaddr paddr perms rootId st
   let epoch := frameMapEpochOf st3 frameId
   let st4 := st3.storeVSpaceRootWith rootId (rootWithEpoch vaddr epoch)
-  let st5 := st4.storeFrameWith frameId frameWithNextEpoch
+  let st5 := st4.storeFrameWith frameId (frameWithNextEpoch perms)
   recordFrameMappingAt st5 cnode slot { asid := asid, vaddr := vaddr, epoch := epoch }
 
 /-- WS-ZA ZA5.4: **the frame map's checks**, read from the state before any
@@ -389,13 +390,13 @@ open SeLe4n.Kernel.RobinHood in
 /-- **The epoch tag of an admitted map is its two in-slot writes**: the epoch
 beside the translation in the root, the counter advanced in the frame. -/
 theorem tagFrameMapping_eq_inSlot (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (rootId frameId : SeLe4n.ObjId) (st : SystemState) (root : VSpaceRoot) (fr : FrameObject)
+    (rootId frameId : SeLe4n.ObjId) {perms : PagePermissions} (st : SystemState) (root : VSpaceRoot) (fr : FrameObject)
     (hR : st.objects[rootId]? = some (.vspaceRoot root)) (hAs : root.asid = asid)
     (hH : st.asidTable.holds asid rootId = true) (hFr : st.objects[frameId]? = some (.frame fr))
     (hIn : st.objects.findsInPlace rootId = true) (hNe : rootId ≠ frameId) :
-    tagFrameMapping asid vaddr frameId st =
+    tagFrameMapping asid vaddr frameId perms st =
       .ok (fr.mapEpoch, (st.storeVSpaceRootWith rootId (rootWithEpoch vaddr fr.mapEpoch)).storeFrameWith
-        frameId frameWithNextEpoch) := by
+        frameId (frameWithNextEpoch perms)) := by
   have hRes := resolveAsidRoot_of_holds hH hR hAs
   have hG : st.getFrame? frameId = some fr := by simp only [SystemState.getFrame?, hFr]
   have hS1 := SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hR
@@ -405,15 +406,15 @@ theorem tagFrameMapping_eq_inSlot (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     rw [SystemState.storeVSpaceRootWith_objects hR _ rfl, RHTable_getElem?_eq_get?,
       RHTable.get?_insert_ne_of_findsInPlace _ _ hIn hNe]
     exact hFr
-  have hS2 := SystemState.storeObject_frame_eq_storeFrameWith hFr4 frameWithNextEpoch
+  have hS2 := SystemState.storeObject_frame_eq_storeFrameWith hFr4 (frameWithNextEpoch perms)
   unfold tagFrameMapping
   rw [hG, hRes]
   dsimp only
   rw [show (KernelObject.vspaceRoot { root with mappingEpochs := root.mappingEpochs.insert vaddr fr.mapEpoch })
       = .vspaceRoot (rootWithEpoch vaddr fr.mapEpoch root) from rfl, hS1]
   dsimp only
-  rw [show (KernelObject.frame { fr with mapEpoch := fr.mapEpoch + 1 })
-      = .frame (frameWithNextEpoch fr) from rfl, hS2]
+  rw [show (KernelObject.frame { fr with mapEpoch := fr.mapEpoch + 1, mode := fr.mode.after perms })
+      = .frame (frameWithNextEpoch perms fr) from rfl, hS2]
 
 /-- **The record of an admitted map is its in-slot write.** -/
 theorem cspaceRecordFrameMapping_eq_recordAt (st : SystemState) (addr : CSpaceAddr)
@@ -504,13 +505,13 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
   have hInAfterStep : st3.objects.findsInPlace rootId = true := by
     rw [hO3', RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]; exact hInR
   have hH3 : st3.asidTable.holds args.asid rootId = true := by rw [hA3']; exact hH
-  have hTag := tagFrameMapping_eq_inSlot args.asid args.vaddr rootId frameObjId st3 (f root) frame
+  have hTag := tagFrameMapping_eq_inSlot args.asid args.vaddr rootId frameObjId (perms := args.perms) st3 (f root) frame
     hR3 hAs hH3 hFr3 hInAfterStep hNe
   have hEpoch : frameMapEpochOf st3 frameObjId = frame.mapEpoch := by
     unfold frameMapEpochOf; simp only [SystemState.getFrame?, hFr3]
   -- the record
   let st4 := st3.storeVSpaceRootWith rootId (rootWithEpoch args.vaddr frame.mapEpoch)
-  let st5 := st4.storeFrameWith frameObjId frameWithNextEpoch
+  let st5 := st4.storeFrameWith frameObjId (frameWithNextEpoch args.perms)
   have hO4 : st4.objects = st3.objects.insert rootId
       (.vspaceRoot (rootWithEpoch args.vaddr frame.mapEpoch (f root))) :=
     SystemState.storeVSpaceRootWith_objects hR3 _ rfl
@@ -521,7 +522,7 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
     rw [hO4, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInAfterStep, hO3',
       RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]
     exact hInF
-  have hO5 : st5.objects = st4.objects.insert frameObjId (.frame (frameWithNextEpoch frame)) :=
+  have hO5 : st5.objects = st4.objects.insert frameObjId (.frame (frameWithNextEpoch args.perms frame)) :=
     SystemState.storeFrameWith_objects hFr4 _
   obtain ⟨cn, hCn, hLk⟩ : ∃ cn, st.objects[frameSlot.cnode]? = some (.cnode cn) ∧
       cn.lookup frameSlot.slot = some frameCap := by

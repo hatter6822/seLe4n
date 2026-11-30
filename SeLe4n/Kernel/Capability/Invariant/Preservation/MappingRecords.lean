@@ -138,7 +138,8 @@ theorem FinaliseFrameAny.liveMappingsRecorded {st st' : SystemState} (h : Finali
     (fun rid r' hR => ⟨r', (h.write.roots_iff rid r').1 hR, rfl, fun _ _ hm => hm, fun _ _ he => he⟩)
     (SystemState.mappingRecordsKept.of_fwd
       (fun r cap hc _ => ⟨r, cap, (h.slotCapAt r).trans hc, rfl, rfl⟩)
-      (fun _ f hf => ⟨f, h.write.keeps hf (not_finaliseWritableAny_frame f), rfl⟩))
+      (fun _ f hf => ⟨f, h.write.keeps hf (not_finaliseWritableAny_frame f), rfl,
+        FrameMode.le_refl _⟩))
     h.threadSlotsDrawnFrom hL
 
 theorem finaliseFinalObject_preserves_liveMappingsRecorded (target : Nat) (st : SystemState)
@@ -212,7 +213,7 @@ theorem cspaceDeleteSlotFinalising_preserves_liveMappingsRecorded (ec : Concurre
   refine ⟨fun rid r' v p perms e hR hM hE => ?_,
     hL.2.of_drawnFrom (cspaceDeleteSlotFinalising_threadSlotsDrawnFrom ec hW.1 h)⟩
   obtain ⟨r, hr, ha, hm, he, -⟩ := hS rid r' hR
-  obtain ⟨s, cap, fid, f, hc, ht, hf, hb, hmap⟩ :=
+  obtain ⟨s, cap, fid, f, hc, ht, hf, hb, hq, hmap⟩ :=
     hL.1 rid r v p perms e hr (hm v _ hM) (he v e hE)
   by_cases hs : s = addr
   · subst hs
@@ -226,7 +227,7 @@ theorem cspaceDeleteSlotFinalising_preserves_liveMappingsRecorded (ec : Concurre
     unfold mappedPageLive at hNot
     simp only [hRes, VSpaceRoot.lookup, hM, hE] at hNot
     simp at hNot
-  · refine ⟨s, cap, fid, f, ?_, ht, ?_, hb, ha ▸ hmap⟩
+  · refine ⟨s, cap, fid, f, ?_, ht, ?_, hb, hq, ha ▸ hmap⟩
     · rw [hEq]
       rcases retireFinalisedObject_cases ec (slotRetireTarget st addr.cnode addr.slot)
           (slotRetireRecorder st addr.cnode addr.slot) st2 with ⟨-, hR⟩ | ⟨-, hR⟩
@@ -310,11 +311,11 @@ theorem cspaceClearFrameMapping_preserves_liveMappingsRecorded {addr : CSpaceAdd
     rcases hObj rid with e | ⟨pre, post, -, hq, -, hv⟩
     · rw [← e]; exact hR
     · rw [hR] at hq; cases hq; cases hv
-  obtain ⟨w, c, fid, f, hc, ht, hf, hb, hmap⟩ := hL.1 rid r v p perms e hR0 hM hE
+  obtain ⟨w, c, fid, f, hc, ht, hf, hb, hq, hmap⟩ := hL.1 rid r v p perms e hR0 hM hE
   by_cases hw : w = addr
   · subst hw; subst hb
     exact absurd hmap (hS c fid f rid r v perms e hc ht hf hR0 hM hE)
-  · refine ⟨w, c, fid, f, ?_, ht, ?_, hb, hmap⟩
+  · refine ⟨w, c, fid, f, ?_, ht, ?_, hb, hq, hmap⟩
     · exact (SystemState.slotCapAt_storeObject_ne hInv hO hStore
         (fun s' hs => CNode.lookup_insert_ne cn addr.slot s' _ (Ne.symm hs)
           (CNode.slotsUnique_holds _)) w hw).trans hc
@@ -341,7 +342,7 @@ theorem vspaceUnmapFrameCap_preserves_liveMappingsRecorded (ec : Concurrency.Cor
     hSh.mappingRoots
     (SystemState.mappingRecordsKept.of_fwd
       (fun r cap hc _ => ⟨r, cap, (hV.slotCapAt r).trans hc, rfl, rfl⟩)
-      (fun _ f hf => ⟨f, hV.keeps_frame hf, rfl⟩))
+      (fun _ f hf => ⟨f, hV.keeps_frame hf, rfl, FrameMode.le_refl _⟩))
     hV.threadSlotsDrawnFrom hL
   refine cspaceClearFrameMapping_preserves_liveMappingsRecorded hW1.1 ?_ hL1 hC
   intro cap fid f rid root v perms e hc ht hf hr hm he hmap

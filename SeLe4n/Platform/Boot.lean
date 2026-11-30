@@ -1044,13 +1044,14 @@ def vspaceRootReferencesReservedIdleSlot (vsr : VSpaceRoot) : Bool :=
   | ⟨_asid, _mappings, _tableBase, _tables, _mappingEpochs, _mappingSpare,
       _epochSpare, _tableSlotSpare⟩ => false
 
-/-- **WS-BP BP7.1**: a **frame** — a physical address, a memory kind
-    and a mapping epoch counter (PR #904 review) —
-    holds no object, thread or scheduling-context id.  By inspection of the
-    constructor's fields, pinned by arity like the VSpace root above. -/
+/-- **WS-BP BP7.1**: a **frame** — a physical address, a memory kind,
+    a mapping epoch counter (PR #904 review) and a write-or-execute mode
+    (WS-SX SX43) — holds no object, thread or scheduling-context id.  By
+    inspection of the constructor's fields, pinned by arity like the VSpace
+    root above. -/
 def frameReferencesReservedIdleSlot (f : FrameObject) : Bool :=
   match f with
-  | ⟨_base, _isDevice, _mapEpoch⟩ => false
+  | ⟨_base, _isDevice, _mapEpoch, _mode⟩ => false
 
 /-- **WS-BP BP7.1 (`v0.36.12`)**: a **page table** holds its physical base
     and the root it is installed in (an object id — which is why it is not `false` by

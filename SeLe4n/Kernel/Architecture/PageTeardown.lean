@@ -113,9 +113,13 @@ The frame's current `mapEpoch` is written beside the translation in the address
 space the ASID resolves to (`VSpaceRoot.mappingEpochs`), the frame's counter
 advances, and the epoch is returned for the capability's record.  Run by
 `.vspaceMap` right after the translation is installed, so the address space
-resolves (a failure is `.illegalState`, never a partial tag). -/
+resolves (a failure is `.illegalState`, never a partial tag).
+
+WS-SX SX43 (D72): the same frame write sets the frame's sticky mode from the
+mapping's rights (`FrameMode.after`), so the frame lock the counter already
+takes covers it. -/
 def tagFrameMapping (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (frameId : SeLe4n.ObjId) : Kernel Nat :=
+    (frameId : SeLe4n.ObjId) (perms : PagePermissions) : Kernel Nat :=
   fun st =>
     match st.getFrame? frameId, Architecture.resolveAsidRoot st asid with
     | some f, some (rootId, root) =>
@@ -124,7 +128,7 @@ def tagFrameMapping (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
           st with
       | .error e => .error e
       | .ok ((), st1) =>
-        match storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1 }) st1 with
+        match storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1, mode := f.mode.after perms }) st1 with
         | .error e => .error e
         | .ok ((), st2) => .ok (f.mapEpoch, st2)
     | _, _ => .error .illegalState
@@ -133,8 +137,8 @@ def tagFrameMapping (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
 handed back is the frame's counter before the step, and the step is those two
 stores in that order. -/
 theorem tagFrameMapping_ok (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (frameId : SeLe4n.ObjId) (st st' : SystemState) (e : Nat)
-    (h : tagFrameMapping asid vaddr frameId st = .ok (e, st')) :
+    (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat)
+    (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
     ∃ (f : FrameObject) (rootId : SeLe4n.ObjId) (root : VSpaceRoot) (st1 : SystemState),
       st.getFrame? frameId = some f ∧
       Architecture.resolveAsidRoot st asid = some (rootId, root) ∧
@@ -142,7 +146,7 @@ theorem tagFrameMapping_ok (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
       storeObject rootId
         (.vspaceRoot { root with mappingEpochs := root.mappingEpochs.insert vaddr f.mapEpoch })
         st = .ok ((), st1) ∧
-      storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1 }) st1
+      storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1, mode := f.mode.after perms }) st1
         = .ok ((), st') := by
   unfold tagFrameMapping at h
   cases hF : st.getFrame? frameId with
@@ -162,7 +166,7 @@ theorem tagFrameMapping_ok (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
         obtain ⟨u, st1⟩ := p1; cases u
         rw [h1] at h
         simp only at h
-        cases h2 : storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1 }) st1 with
+        cases h2 : storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1, mode := f.mode.after perms }) st1 with
         | error err => rw [h2] at h; cases h
         | ok p2 =>
           obtain ⟨u, st2⟩ := p2; cases u
@@ -173,8 +177,8 @@ theorem tagFrameMapping_ok (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
 
 /-- The tag writes neither the scheduler nor the machine — two object stores. -/
 theorem tagFrameMapping_scheduler_machine (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (frameId : SeLe4n.ObjId) (st st' : SystemState) (e : Nat)
-    (h : tagFrameMapping asid vaddr frameId st = .ok (e, st')) :
+    (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat)
+    (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
     st'.scheduler = st.scheduler ∧ st'.machine = st.machine := by
   obtain ⟨_, _, _, st1, -, -, -, h1, h2⟩ := tagFrameMapping_ok asid vaddr frameId st st' e h
   exact ⟨by rw [storeObject_scheduler_eq st1 st' _ _ h2, storeObject_scheduler_eq st st1 _ _ h1],
@@ -185,9 +189,9 @@ object store stays well-formed, and at every key the object is unchanged, or a
 VSpace root on both sides, or a frame on both sides — so a CNode, a TCB and every
 other kind survive it exactly. -/
 theorem tagFrameMapping_ok_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (frameId : SeLe4n.ObjId) (st st' : SystemState) (e : Nat)
+    (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat)
     (hObjInv : st.objects.invExt)
-    (h : tagFrameMapping asid vaddr frameId st = .ok (e, st')) :
+    (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
     st'.objects.invExt ∧ st'.scheduler = st.scheduler ∧ st'.machine = st.machine ∧
     ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
       ((∃ r, st.objects[oid]? = some (.vspaceRoot r)) ∧

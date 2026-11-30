@@ -583,6 +583,32 @@ private def runFrameCapabilityChecks : IO Unit := do
     let rRamU := mapAs (decodeMap 0x50000 slotFrameRO permsRU) st
     assertBool "an UNCACHED mapping of a RAM frame is refused (policyDenied)"
       (isErr .policyDenied rRamU && nothingMapped rRamU)
+    -- WS-SX SX43 (D72): per-frame W^X, sticky.  A frame mapped writable takes
+    -- the write mode, and a second capability to it (no record) is refused an
+    -- executable mapping elsewhere (seL4's rights refusal, invalidCapability 0,
+    -- the invoked frame); a read-only one is admitted.  A fresh frame mapped
+    -- executable takes the execute mode, and a writable mapping is refused.
+    let modeOf (s : SystemState) : Option FrameMode := (s.getFrame? frameA).map (·.mode)
+    let permsRXUC : Nat := 29  -- read + execute + user + cacheable
+    assertBool "a frame never mapped has no mode" (modeOf st == some .unset)
+    match mapAs (decodeMap 0x50000 slotFrameRW permsRWUC) st with
+    | .error _ => assertBool "the writable mapping of frame A is installed" false
+    | .ok ((), stW) => do
+      assertBool "a writable mapping sets the frame's mode to write" (modeOf stW == some .write)
+      let rX := mapAs (decodeMap 0x51000 slotFrameRO permsRXUC) stW
+      assertBool "an EXECUTABLE mapping of a frame mapped writable is refused (invalidCapability 0)"
+        (isErr (.invalidCapability 0) rX &&
+          (match rX with | .error _ => true | .ok _ => false))
+      assertBool "a read-only mapping of a frame mapped writable is admitted"
+        (match mapAs (decodeMap 0x51000 slotFrameRO permsRUC) stW with
+          | .ok ((), s') => modeOf s' == some .write | .error _ => false)
+    match mapAs (decodeMap 0x50000 slotFrameRO permsRXUC) st with
+    | .error _ => assertBool "the executable mapping of frame A is installed" false
+    | .ok ((), stX) => do
+      assertBool "an executable mapping sets the frame's mode to execute"
+        (modeOf stX == some .execute)
+      assertBool "a WRITABLE mapping of a frame mapped executable is refused (invalidCapability 0)"
+        (isErr (.invalidCapability 0) (mapAs (decodeMap 0x51000 slotFrameRW permsRWUC) stX))
     match st.getFrame? frameA with
     | none => assertBool "frame A resolves" false
     | some fA =>
@@ -1063,9 +1089,10 @@ private def runRevokeThenCarveChecks : IO Unit := do
         assertBool "and the page is zeroed again — the previous owner's write is gone"
           (SeLe4n.readMem stAgain.machine (SeLe4n.PAddr.ofNat carveUtBase) == 0)
         assertBool "the device frame, carved from ANOTHER untyped, is untouched"
-          -- mapped once, at 0x70000, so its mapping epoch has advanced to 1
+          -- mapped once, writable, at 0x70000, so its mapping epoch has advanced
+          -- to 1 and its mode is write (WS-SX SX43)
           (frameAt stAgain 952 == some { base := SeLe4n.PAddr.ofNat carveDevBase, isDevice := true,
-                                         mapEpoch := 1 })
+                                         mapEpoch := 1, mode := .write })
 
 /-- WS-ZA ZA5.4 part 41: **the carve resets a capability with no derivation
 child**, as seL4's `decodeUntypedInvocation` does: through such a capability the
@@ -1185,8 +1212,8 @@ private def runChildUntypedChecks : IO Unit := do
          decodeOwnMap 0x60000 13 permsRWUC] with
     | .error e => assertBool s!"carving a frame from the child and mapping it succeeds (got {repr e})" false
     | .ok st2 => do
-      assertBool "the grandchild frame is the child's first page (mapped once: epoch 1)"
-        (frameAt st2 971 == some { base := SeLe4n.PAddr.ofNat carveUtBase, mapEpoch := 1 })
+      assertBool "the grandchild frame is the child's first page (mapped once, writable: epoch 1, mode write)"
+        (frameAt st2 971 == some { base := SeLe4n.PAddr.ofNat carveUtBase, mapEpoch := 1, mode := .write })
       assertBool "and the frame carve zeroed it"
         (SeLe4n.readMem st2.machine (SeLe4n.PAddr.ofNat carveUtBase) == 0)
       assertBool "and it maps"

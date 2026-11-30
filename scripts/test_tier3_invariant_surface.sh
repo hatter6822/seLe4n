@@ -4216,6 +4216,17 @@ run_check "INVARIANT" rg -n '^def liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Mod
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded_of_epochsVacant($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem SystemState\.default_liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.of_kindPreservingWrite($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
+# WS-SX SX43 (D72): per-frame W^X, sticky.  The record names a frame whose mode
+# admits the mapping's rights; Page_Map refuses a conflicting mapping in the
+# admission it reads before any write; the tag's frame write sets the mode;
+# and the per-frame consequences.
+run_check "INVARIANT" rg -n -U 'def mappingRecordedAt[^\n]*(\n([ \t][^\n]*)?)*    st\.objects\[fid\]\? = some \(\.frame f\) ∧ f\.base = paddr ∧ f\.mode\.admits perms ∧\n    cap\.mapping = some' SeLe4n/Model/MappingRecords.lean
+run_check "INVARIANT" rg -n -U 'def frameMappingAdmissible[^\n]*(\n([ \t][^\n]*)?)*  else if frame\.mode\.conflicts perms then \.error \(\.invalidCapability vspaceMapFrameCapNumber\)\n  else \.ok \(\)' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U 'def tagFrameMapping[^\n]*(\n([ \t][^\n]*)?)*        match storeObject frameId \(\.frame \{ f with mapEpoch := f\.mapEpoch \+ 1, mode := f\.mode\.after perms \}\) st1 with' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n '^theorem admits_not_execute_of_write($|[ ({:\[\]])' SeLe4n/Model/Object/Structures.lean
+run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.writable_executable_distinctFrames($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
+run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.pageWxExclusive($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
+run_check "INVARIANT" rg -n '^theorem frameMappingAdmissible_mode($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n -U 'def proofLayerInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*    st\.liveMappingsRecorded ∧\n    st\.releaseQueueRefined ∧\n    st\.refillsSound ∧\n    st\.yieldLinksAgree ∧\n    st\.bookkeepingAgrees ∧\n    notificationLinksAgree st$' SeLe4n/Kernel/Architecture/Invariant.lean
 run_check "INVARIANT" rg -n 'SystemState\.liveMappingsRecorded_of_epochsVacant' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem cspaceDeleteSlotFinalising_preserves_liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/MappingRecords.lean
