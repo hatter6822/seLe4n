@@ -17187,12 +17187,21 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             ROOT_IPC_BUFFER,
         ),
         // WS-SX SX42.1: the first table unmapped with the two below it, so
-        // the unmaps of the third and second below find their records stale.
+        // the unmap of the third below finds its record stale.  The second
+        // is then installed again, at level 1 now that the first is out: the
+        // subtree's unmap handed it back the slot cell it held in the root, so
+        // the install builds nothing.
         invocation(
             "page-table-unmap-subtree",
             PAGE_TABLE_UNMAP,
             PAGE_TABLE_CAPS[0],
             [0; 4],
+        ),
+        page_table_map(
+            "page-table-map-2-after-subtree",
+            PAGE_TABLE_CAPS[1],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
         ),
         invocation(
             "frame-delete",
@@ -17622,7 +17631,7 @@ fn carved_cnode_retire(which: &str) -> Option<bool> {
 /// measured; the last rewinds the boot untyped, so the steady-state run
 /// starts where the first did.
 #[cfg(feature = "hw_target")]
-static LIFECYCLE_SCENARIO: [RoundTrip; 79] = [
+static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
     // A child untyped carved, and an endpoint carved from it (its recorder a
     // carved untyped, not the boot one); its revoke, which deletes
     // that capability, the endpoint's last, so finalises and retires it; a
@@ -18030,6 +18039,16 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 79] = [
         CSPACE_DELETE,
         CNODE_CAP,
         [PAGE_TABLE_SLOTS[0], 0, 0, 0],
+    ),
+    // WS-SX SX42.1: the second table, taken out with the first's subtree by the
+    // finalisation's detach, installed again at level 1: the detach handed it
+    // back its slot cell, so the install builds nothing; the unmap below then
+    // takes it out again.
+    page_table_map(
+        "stale-table-map-2",
+        PAGE_TABLE_CAPS[1],
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
     ),
     invocation(
         "stale-table-unmap-2",
