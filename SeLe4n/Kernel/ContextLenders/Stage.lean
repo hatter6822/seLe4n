@@ -57,8 +57,6 @@ theorem refl (st : SystemState) : LendersStage ctx st st := id
 theorem trans {a b c : SystemState} (h₁ : LendersStage ctx a b) (h₂ : LendersStage ctx b c) :
     LendersStage ctx a c := h₂ ∘ h₁
 
-theorem of_eq {st st' : SystemState} (h : st' = st) : LendersStage ctx st st' := by subst h; exact refl _
-
 theorem of_linksShrink {st st' : SystemState} (h : contextStackLinksShrink st st') :
     LendersStage ctx st st' := fun hF => lendingLabelsEqual_of_linksShrink hF h
 

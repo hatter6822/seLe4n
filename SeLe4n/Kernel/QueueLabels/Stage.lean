@@ -169,10 +169,6 @@ theorem of_frame {st st' : SystemState} (F : RecordsFrame st st') : EndpointQueu
 theorem growAt {st st' : SystemState} (h : EndpointQueueLabelsKept st st') (w : SeLe4n.ThreadId)
     (e : SeLe4n.ObjId) : EndpointQueueLabelsGrowAt w e st st' := fun ctx _ H => h ctx H
 
-theorem of_fst_eq {α : Type} {st st' : SystemState} {p : SystemState × α} {r : α}
-    (s : EndpointQueueLabelsKept st p.1) (h : p = (st', r)) : EndpointQueueLabelsKept st st' := by
-  subst h; exact s
-
 /-- **One slot rewritten**: the other slots kept, and the rewritten object's
 share read off the pre-state's. -/
 theorem of_slot {st st' : SystemState} {k : SeLe4n.ObjId}
@@ -258,11 +254,6 @@ theorem waiters {ctx : LabelingContext} {st st' : SystemState} (h : EndpointWait
   obtain ⟨t, hT, hW0⟩ := h x t' e (getTcb?_of_lookupTcb _ _ _ hL) hW
   exact hE.label (lookupTcb_of_getTcb?_of_lookupTcb hL hT) hW0
 
-/-- A shrink onto a transition's state is a shrink onto the state it returns. -/
-theorem of_fst_eq {α : Type} {st st' : SystemState} {p : SystemState × α} {r : α}
-    (s : EndpointWaitersShrink st p.1) (h : p = (st', r)) : EndpointWaitersShrink st st' := by
-  subst h; exact s
-
 end EndpointWaitersShrink
 
 namespace EndpointWaitersGrowAt
@@ -295,10 +286,6 @@ theorem waiters {ctx : LabelingContext} {st st' : SystemState} (h : EndpointWait
     rcases h x t' e' (getTcb?_of_lookupTcb _ _ _ hLk) hW with ⟨t, hT, hW0⟩ | ⟨rfl, rfl⟩
     · exact hE.label (lookupTcb_of_getTcb?_of_lookupTcb hLk hT) hW0
     · exact hL
-
-theorem of_fst_eq {α : Type} {st st' : SystemState} {p : SystemState × α} {r : α}
-    (s : EndpointWaitersGrowAt w e st p.1) (h : p = (st', r)) : EndpointWaitersGrowAt w e st st' := by
-  subst h; exact s
 
 end EndpointWaitersGrowAt
 
@@ -411,10 +398,6 @@ theorem of_endpointFrame {st st' : SystemState} (F : RecordsEndpointFrame st st'
 theorem growAt {st st' : SystemState} (h : NtfnLabelsKept st st') (w : SeLe4n.ThreadId)
     (n : SeLe4n.ObjId) : NtfnLabelsGrowAt w n st st' := fun ctx _ H => h ctx H
 
-theorem of_fst_eq {α : Type} {st st' : SystemState} {p : SystemState × α} {r : α}
-    (s : NtfnLabelsKept st p.1) (h : p = (st', r)) : NtfnLabelsKept st st' := by
-  subst h; exact s
-
 /-- **One slot rewritten**: the other slots kept, and the rewritten object's
 coherence read off the pre-state's. -/
 theorem of_slot {st st' : SystemState} {k : SeLe4n.ObjId}
@@ -432,12 +415,6 @@ namespace NtfnLabelsGrowAt
 
 variable {w : SeLe4n.ThreadId} {n : SeLe4n.ObjId}
 
-theorem trans_kept {a b c : SystemState} (h₁ : NtfnLabelsGrowAt w n a b) (h₂ : NtfnLabelsKept b c) :
-    NtfnLabelsGrowAt w n a c := fun ctx hG H => h₂ ctx (h₁ ctx hG H)
-
-theorem kept_trans {a b c : SystemState} (h₁ : NtfnLabelsKept a b) (h₂ : NtfnLabelsGrowAt w n b c) :
-    NtfnLabelsGrowAt w n a c := fun ctx hG H => h₂ ctx hG (h₁ ctx H)
-
 theorem trans {a b c : SystemState} (h₁ : NtfnLabelsGrowAt w n a b) (h₂ : NtfnLabelsGrowAt w n b c) :
     NtfnLabelsGrowAt w n a c := fun ctx hG H => h₂ ctx hG (h₁ ctx hG H)
 
@@ -451,9 +428,6 @@ theorem refl (st : SystemState) : QueueLabelsStage ctx st st := id
 
 theorem trans {a b c : SystemState} (h₁ : QueueLabelsStage ctx a b) (h₂ : QueueLabelsStage ctx b c) :
     QueueLabelsStage ctx a c := h₂ ∘ h₁
-
-theorem of_eq {st st' : SystemState} (h : st' = st) : QueueLabelsStage ctx st st' := by
-  subst h; exact refl _
 
 /-- The three parts, each carried. -/
 theorem of_parts {st st' : SystemState}
@@ -471,10 +445,6 @@ theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
 theorem of_frame {st st' : SystemState} (F : RecordsFrame st st') : QueueLabelsStage ctx st st' :=
   of_parts (EndpointWaitersShrink.of_frame F).waiters (NtfnLabelsKept.of_frame F ctx)
     (EndpointQueueLabelsKept.of_frame F ctx)
-
-theorem of_fst_eq {α : Type} {st st' : SystemState} {p : SystemState × α} {r : α}
-    (s : QueueLabelsStage ctx st p.1) (h : p = (st', r)) : QueueLabelsStage ctx st st' := by
-  subst h; exact s
 
 end QueueLabelsStage
 
@@ -534,9 +504,6 @@ theorem of_endpointFrame {st st' : SystemState} (F : RecordsEndpointFrame st st'
     (hQ : EndpointQueueLabelsKept st st') : QueueLabelsFrame st st' :=
   of_coreFrame F.core (.of_endpointFrame F) hQ
 
-theorem of_eq {st st' : SystemState} (hInv : st.objects.invExt) (h : st' = st) :
-    QueueLabelsFrame st st' := by subst h; exact refl hInv
-
 theorem growAt {st st' : SystemState} (F : QueueLabelsFrame st st') (w : SeLe4n.ThreadId)
     (e : SeLe4n.ObjId) : QueueLabelsGrowFrame w e st st' :=
   ⟨F.shrink.growAt w e, F.ntfn, F.endpointQueue.growAt w e, F.invExt⟩
@@ -550,12 +517,6 @@ theorem thenGrow {a b c : SystemState} {w : SeLe4n.ThreadId} {e : SeLe4n.ObjId}
     (F : QueueLabelsFrame a b) (G : QueueLabelsGrowFrame w e b c) : QueueLabelsGrowFrame w e a c :=
   ⟨EndpointWaitersGrowAt.shrink_trans F.shrink G.grow, NtfnLabelsKept.trans F.ntfn G.ntfn,
     EndpointQueueLabelsGrowAt.kept_trans F.endpointQueue G.endpointQueue, G.invExt⟩
-
-theorem thenNtfnGrow {a b c : SystemState} {w : SeLe4n.ThreadId} {n : SeLe4n.ObjId}
-    (F : QueueLabelsFrame a b) (G : QueueLabelsNtfnGrowFrame w n b c) :
-    QueueLabelsNtfnGrowFrame w n a c :=
-  ⟨F.shrink.trans G.shrink, NtfnLabelsGrowAt.kept_trans F.ntfn G.ntfn,
-    F.endpointQueue.trans G.endpointQueue, G.invExt⟩
 
 theorem stage {ctx : LabelingContext} {st st' : SystemState} (F : QueueLabelsFrame st st') :
     QueueLabelsStage ctx st st' := .of_parts F.shrink.waiters (F.ntfn ctx) (F.endpointQueue ctx)
@@ -599,24 +560,11 @@ theorem waiters {ctx : LabelingContext} {st st' : SystemState} (G : QueueLabelsG
     (hL : ctx.threadLabelOf w = ctx.endpointLabelOf e) :
     endpointWaitersLabelsEqual ctx st → endpointWaitersLabelsEqual ctx st' := G.grow.waiters hL
 
-theorem of_fst_eq {α : Type} {st st' : SystemState} {p : SystemState × α} {r : α}
-    (s : QueueLabelsGrowFrame w e st p.1) (h : p = (st', r)) : QueueLabelsGrowFrame w e st st' := by
-  subst h; exact s
-
 end QueueLabelsGrowFrame
 
 namespace QueueLabelsNtfnGrowFrame
 
 variable {w : SeLe4n.ThreadId} {n : SeLe4n.ObjId}
-
-theorem thenFrame {a b c : SystemState} (G : QueueLabelsNtfnGrowFrame w n a b) (F : QueueLabelsFrame b c) :
-    QueueLabelsNtfnGrowFrame w n a c :=
-  ⟨G.shrink.trans F.shrink, NtfnLabelsGrowAt.trans_kept G.ntfn F.ntfn,
-    G.endpointQueue.trans F.endpointQueue, F.invExt⟩
-
-theorem andThen {a b c : SystemState} (G : QueueLabelsNtfnGrowFrame w n a b)
-    (F : b.objects.invExt → QueueLabelsFrame b c) : QueueLabelsNtfnGrowFrame w n a c :=
-  G.thenFrame (F G.invExt)
 
 theorem refl {st : SystemState} (h : st.objects.invExt) : QueueLabelsNtfnGrowFrame w n st st :=
   (QueueLabelsFrame.refl h).ntfnGrowAt w n
@@ -625,10 +573,6 @@ theorem refl {st : SystemState} (h : st.objects.invExt) : QueueLabelsNtfnGrowFra
 theorem stage {ctx : LabelingContext} {st st' : SystemState} (G : QueueLabelsNtfnGrowFrame w n st st')
     (hG : notificationFlowGate ctx n w = true) : QueueLabelsStage ctx st st' :=
   .of_parts G.shrink.waiters (G.ntfn ctx hG) (G.endpointQueue ctx)
-
-theorem of_fst_eq {α : Type} {st st' : SystemState} {p : SystemState × α} {r : α}
-    (s : QueueLabelsNtfnGrowFrame w n st p.1) (h : p = (st', r)) : QueueLabelsNtfnGrowFrame w n st st' := by
-  subst h; exact s
 
 end QueueLabelsNtfnGrowFrame
 
@@ -662,10 +606,6 @@ theorem andThen {a b c : SystemState} (F : QueueLabelsGatedFrame ctx a b)
 
 theorem stage {st st' : SystemState} (F : QueueLabelsGatedFrame ctx st st') : QueueLabelsStage ctx st st' :=
   .of_parts F.shrink.waiters F.ntfn (F.endpointQueue ctx)
-
-theorem of_fst_eq {α : Type} {st st' : SystemState} {p : SystemState × α} {r : α}
-    (s : QueueLabelsGatedFrame ctx st p.1) (h : p = (st', r)) : QueueLabelsGatedFrame ctx st st' := by
-  subst h; exact s
 
 end QueueLabelsGatedFrame
 

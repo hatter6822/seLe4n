@@ -134,12 +134,6 @@ def SmpCompletionPhase.all : List SmpCompletionPhase :=
     .perCoreState, .perCoreScheduler, .crossCoreIpc, .tlbShootdown,
     .informationFlow, .declassification, .releaseClosure ]
 
-/-- `all` is exhaustive: adding a constructor without extending `all` fails
-    this proof. -/
-theorem SmpCompletionPhase.mem_all (p : SmpCompletionPhase) :
-    p ∈ SmpCompletionPhase.all := by
-  cases p <;> decide
-
 /-- `all` lists no phase twice, so a per-phase count cannot be double-counted. -/
 theorem SmpCompletionPhase.all_nodup : SmpCompletionPhase.all.Nodup := by decide
 
@@ -310,11 +304,6 @@ enumeration. -/
 /-- Every SMP completion phase has a manifest entry. -/
 theorem smpPhaseTheoremManifest_covers_all :
     SmpCompletionPhase.all.all (fun p => (smpPhaseEntry? p).isSome) := by decide
-
-/-- Every phase has an entry, in `∀` form. -/
-theorem smpPhaseTheoremManifest_covers (p : SmpCompletionPhase) :
-    (smpPhaseEntry? p).isSome := by
-  cases p <;> decide
 
 /-- No phase is registered twice, so no phase's theorems are double-counted. -/
 theorem smpPhaseTheoremManifest_phases_nodup :

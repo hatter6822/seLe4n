@@ -87,13 +87,6 @@ theorem crossSubsystemInvariant_perCore_bootCore_iff (st : SystemState) :
 def crossSubsystemInvariant_smp (st : SystemState) : Prop :=
   ∀ c : CoreId, crossSubsystemInvariant_perCore st c
 
-theorem crossSubsystemInvariant_smp_aggregateForall (st : SystemState) :
-    (∀ c : CoreId, crossSubsystemInvariant_perCore st c) ↔
-      crossSubsystemInvariant_smp st := Iff.rfl
-
-theorem crossSubsystemInvariant_smp_at (st : SystemState) (c : CoreId)
-    (h : crossSubsystemInvariant_smp st) : crossSubsystemInvariant_perCore st c := h c
-
 theorem crossSubsystemInvariant_smp_to_singleCore (st : SystemState)
     (h : crossSubsystemInvariant_smp st) : crossSubsystemInvariant st :=
   (crossSubsystemInvariant_perCore_bootCore_iff st).mp (h bootCoreId)
@@ -161,21 +154,9 @@ theorem crossSubsystemSchedulerContract_smp_at (st : SystemState) (c : CoreId)
 
 -- Per-conjunct projections (cheap accessors).
 
-theorem crossSubsystemSchedulerContract_perCore_to_ipcSchedulerContractPredicates
-    {st : SystemState} {c : CoreId} (h : crossSubsystemSchedulerContract_perCore st c) :
-    ipcSchedulerContractPredicates_perCore st c := h.1
-
-theorem crossSubsystemSchedulerContract_perCore_to_currentThreadDequeueCoherent
-    {st : SystemState} {c : CoreId} (h : crossSubsystemSchedulerContract_perCore st c) :
-    currentThreadDequeueCoherent_perCore st c := h.2.1
-
 theorem crossSubsystemSchedulerContract_perCore_to_registerDecodeConsistent
     {st : SystemState} {c : CoreId} (h : crossSubsystemSchedulerContract_perCore st c) :
     Architecture.registerDecodeConsistent_perCore st c := h.2.2.1
-
-theorem crossSubsystemSchedulerContract_perCore_to_schedContextRunQueueConsistent
-    {st : SystemState} {c : CoreId} (h : crossSubsystemSchedulerContract_perCore st c) :
-    schedContextRunQueueConsistent_perCore st c := h.2.2.2
 
 theorem default_crossSubsystemSchedulerContract_perCore (c : CoreId) :
     crossSubsystemSchedulerContract_perCore (default : SystemState) c :=

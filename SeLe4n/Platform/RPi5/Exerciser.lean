@@ -150,13 +150,6 @@ theorem rpi5Exerciser_bindMachineConfig :
     PlatformBinding.bindMachineConfig (platform := RPi5ExerciserPlatform) =
       rpi5BoundMachineConfig := rfl
 
-/-- WS-RB RB3: the exerciser's bound configuration serves the GIC-400's lines,
-    `gicSpiCount + 32`, which include the two the HAL raises on the Pi 5
-    (INTIDs 318 and 319, past every line the BCM2712 wires). -/
-theorem rpi5Exerciser_bound_interruptLineCount (board : SeLe4n.MachineConfig) :
-    (PlatformBinding.bindMachineConfig (platform := RPi5ExerciserPlatform)
-      board).interruptLineCount = gicSpiCount + 32 := rfl
-
 /-- On the measured board the boot maps one extension, the first gigabyte's
     part from the kernel's extent's end to the top the firmware reports, so the
     root task's untyped runs from the kernel's extent's end to the root

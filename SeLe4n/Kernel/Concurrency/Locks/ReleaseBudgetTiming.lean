@@ -72,16 +72,6 @@ timer model's rounding changed. -/
 def releaseBudgetTicks (cfg : HardwareTimerConfig) (maxDelay tCs : Nat) : Nat :=
   cfg.hardwareDurationToModelTicks (releaseBudgetCycles maxDelay tCs)
 
-/-- **WS-LC LC5.5**: a longer budget is never fewer ticks.
-
-Inherited from the timer model's own monotonicity, which is the property that
-makes the conversion usable as a bound at all: an upper bound in cycles maps
-to an upper bound in ticks. -/
-theorem releaseBudgetTicks_monotone (cfg : HardwareTimerConfig)
-    (maxDelay tCs tCs' : Nat) (h : tCs ≤ tCs') :
-    releaseBudgetTicks cfg maxDelay tCs ≤ releaseBudgetTicks cfg maxDelay tCs' :=
-  cfg.hardwareDurationToModelTicks_monotone _ _ (Nat.mul_le_mul_left maxDelay h)
-
 /-- **WS-LC LC5.5**: the ticks a timer counts across an execution's actual
 delay, from **any** start counter, never exceed the budget in ticks.
 

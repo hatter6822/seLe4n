@@ -58,8 +58,6 @@ theorem trans {st st' st'' : SystemState} (h1 : chainObjectsKept st st')
   ⟨fun x r h => h1.reply x r (h2.reply x r h), fun x sc h => h1.schedContext x sc (h2.schedContext x sc h),
    h1.binding.trans h2.binding⟩
 
-theorem of_eq {st st' : SystemState} (h : st' = st) : chainObjectsKept st st' := h ▸ refl st
-
 /-- The relation reads the object store alone. -/
 theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
     chainObjectsKept st st' :=

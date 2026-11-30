@@ -73,30 +73,6 @@ theorem saveTrapFrameOnCore_contextMatchesCurrentOnCore (st : SystemState) (c : 
     simp only [saveTrapFrameOnCore_scheduler, hCur, hSaved, hBank]
     exact SeLe4n.RegisterFile.beq_self rf
 
-/-- **Every other core's match is framed** when it runs a different thread: the
-save writes only the executing core's bank and the executing core's thread. -/
-theorem saveTrapFrameOnCore_contextMatchesCurrentOnCore_other (st : SystemState)
-    (c c' : CoreId) (rf : SeLe4n.RegisterFile) (hObjInv : st.objects.invExt) (hNe : c' ≠ c)
-    (hDistinct : ∀ tid tid', st.scheduler.currentOnCore c = some tid →
-      st.scheduler.currentOnCore c' = some tid' → tid.toObjId ≠ tid'.toObjId)
-    (hMatch : contextMatchesCurrentOnCore st c') :
-    contextMatchesCurrentOnCore (saveTrapFrameOnCore st c rf) c' := by
-  rcases saveTrapFrameOnCore_frame st c rf with h | ⟨tid, tcb, _, hCur, _, h⟩
-  · rw [h]; exact hMatch
-  · unfold contextMatchesCurrentOnCore at hMatch ⊢
-    rw [saveTrapFrameOnCore_scheduler]
-    cases hCur' : st.scheduler.currentOnCore c' with
-    | none => trivial
-    | some tid' =>
-      rw [hCur'] at hMatch
-      have hKey := hDistinct tid tid' hCur hCur'
-      have hG : (saveTrapFrameOnCore st c rf).getTcb? tid' = st.getTcb? tid' := by
-        rw [h]; exact SystemState.updateTcb_getTcb?_ne st tid _ hObjInv tid' hKey
-      have hB : (saveTrapFrameOnCore st c rf).machine.regsOnCore c' = st.machine.regsOnCore c' := by
-        rw [h]; exact SeLe4n.MachineState.regsOnCore_setRegsOnCore_ne _ c c' rf (Ne.symm hNe)
-      simp only [hG, hB]
-      exact hMatch
-
 /-- **WS-BP BP7.4: staging the caller's result preserves the IPC bundle** — it
 is `writeReturnFrameToTcb`, followed by a bank write while the caller is
 still current. -/
@@ -117,22 +93,5 @@ theorem stageCallerReturn_preserves_ipcInvariantFull (pre post : SystemState) (c
           (st := writeReturnFrameToTcb post tid f) rfl
           (writeReturnFrameToTcb_preserves_ipcInvariantFull post tid f hObjInv hInv)
       · exact writeReturnFrameToTcb_preserves_ipcInvariantFull post tid f hObjInv hInv
-
-/-- **WS-BP BP7.4**: and the object store stays well-formed. -/
-theorem stageCallerReturn_preserves_objects_invExt (pre post : SystemState) (c : CoreId)
-    (o : SyscallOutcome) (hObjInv : post.objects.invExt) :
-    (stageCallerReturn pre post c o).objects.invExt := by
-  cases o with
-  | blocks => exact hObjInv
-  | faulted => exact hObjInv
-  | resumes => exact hObjInv
-  | returns f =>
-    cases hP : pre.scheduler.currentOnCore c with
-    | none => simp only [stageCallerReturn, stageCallerReturnFor, hP]; exact hObjInv
-    | some tid =>
-      simp only [stageCallerReturn, stageCallerReturnFor, hP]
-      split
-      · exact writeReturnFrameToTcb_preserves_objects_invExt post tid f hObjInv
-      · exact writeReturnFrameToTcb_preserves_objects_invExt post tid f hObjInv
 
 end SeLe4n.Kernel.Architecture

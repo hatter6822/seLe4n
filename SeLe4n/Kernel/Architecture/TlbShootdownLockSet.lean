@@ -112,14 +112,6 @@ instance (a b : TlbShootdownLockId) : Decidable (a < b) :=
   inferInstanceAs (Decidable (TlbShootdownLockId.le a b ∧
     ¬ TlbShootdownLockId.le b a))
 
-/-- SM7.B.7: reflexivity (each domain's reflexivity; the round arm is
-trivially reflexive because the round lock is unique). -/
-protected theorem le_refl (l : TlbShootdownLockId) : l ≤ l := by
-  cases l with
-  | object a => exact Concurrency.LockId.le_refl a
-  | round r => exact True.intro
-  | queue q => exact ShootdownQueueLockId.le_refl q
-
 /-- SM7.B.7: transitivity across the three domains (cross-domain edges
 only go upward, so no violation is possible). -/
 protected theorem le_trans {a b c : TlbShootdownLockId}
@@ -129,20 +121,6 @@ protected theorem le_trans {a b c : TlbShootdownLockId}
       | exact Concurrency.LockId.le_trans _ _ _ h₁ h₂
       | exact ShootdownQueueLockId.le_trans h₁ h₂
       | exact True.intro
-      | exact (h₁ : False).elim
-      | exact (h₂ : False).elim
-
-/-- SM7.B.7: antisymmetry (the round arm collapses by uniqueness). -/
-protected theorem le_antisymm {a b : TlbShootdownLockId}
-    (h₁ : a ≤ b) (h₂ : b ≤ a) : a = b := by
-  cases a <;> cases b <;>
-    first
-      | exact congrArg TlbShootdownLockId.object
-          (Concurrency.LockId.le_antisymm _ _ h₁ h₂)
-      | exact congrArg TlbShootdownLockId.round
-          (ShootdownRoundLockId.singleton _ _)
-      | exact congrArg TlbShootdownLockId.queue
-          (ShootdownQueueLockId.le_antisymm h₁ h₂)
       | exact (h₁ : False).elim
       | exact (h₂ : False).elim
 

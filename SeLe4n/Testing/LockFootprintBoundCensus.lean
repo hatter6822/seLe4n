@@ -125,6 +125,14 @@ def requiredBoundType (n : Name) (declType : Expr) : MetaM Expr :=
     let bound ← mkAppM ``LE.le #[size, mkConst ``SeLe4n.Kernel.Concurrency.maxLockSetSize]
     mkForallFVars xs bound
 
+/-- The definition this census adds, quoting every bound it requires. -/
+def requiredBoundsName : Name := `SeLe4n.Testing.LockFootprintBoundCensus.requiredBounds
+
+/-- The size bound a footprint is required to carry: `<name>_size_le`. -/
+def boundNameOf : Name → Name
+  | .str p s => Name.str p (s ++ boundSuffix)
+  | n => n
+
 /-- The verdict for one footprint: `none` when it is bounded correctly, else the
 reason it is not. -/
 def boundViolation (env : Environment) (n : Name) : MetaM (Option String) := do
@@ -133,10 +141,7 @@ def boundViolation (env : Environment) (n : Name) : MetaM (Option String) := do
     | return some "is not a constant this environment knows"
   if !SeLe4n.Testing.DeclarationKind.bodyBearing ci then
     return some "is not a declaration with a body — a footprint is a `def` or an `opaque`"
-  let boundName :=
-    match n with
-    | .str p s => Name.str p (s ++ boundSuffix)
-    | _ => n
+  let boundName := boundNameOf n
   let some boundInfo := env.find? boundName
     | return some s!"has no {boundName} — a footprint with no size bound is a \
          transition the bounded-wait and WCRT reasoning is SILENT about"
@@ -169,5 +174,16 @@ run_cmd Command.liftTermElabM do
       declared footprints are not soundly bounded:\n{String.intercalate "\n" violations.toList}"
   logInfo s!"lock-footprint census: {sortedFootprints.size} declared LockSet footprints, \
     every one bounded by maxLockSetSize at its full arity"
+  -- The bounds this census requires by name, recorded as a definition that
+  -- quotes them: the theorem-liveness gate reads a quoted name as a use.
+  let bounds := sortedFootprints.filter (fun n => !boundExemptions.any (·.1 == n)) |>.map boundNameOf
+  let val : DefinitionVal := {
+    name := requiredBoundsName
+    levelParams := []
+    type := mkApp (mkConst ``List [.zero]) (mkConst ``Name)
+    value := toExpr bounds.toList
+    hints := .abbrev
+    safety := .safe }
+  addDecl (.defnDecl val)
 
 end SeLe4n.Testing.LockFootprintBoundCensus

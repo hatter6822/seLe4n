@@ -430,7 +430,6 @@ theorem declassifyStoreOnCore_denied_no_audit_entry
   | inl h => rw [h] at hNormal; exact Bool.noConfusion hNormal
   | inr h => rw [h] at hDecl; exact Bool.noConfusion hDecl
 
-
 -- ============================================================================
 -- §3  SM8.C.3 — attribution: the recorded subject is the running subject
 -- ============================================================================
@@ -648,7 +647,6 @@ theorem declassifyStoreOnCore_admits_unattributable :
     (default_state_perCoreInitialized bootCoreId).1
   simp [declassificationEventAttributable, declassificationSubjectOnCore,
     declassificationEventOnCore, hIdle] at hAttr
-
 
 -- ============================================================================
 -- §4  SM8.C.4 — the per-core audit view, and that it partitions the log
@@ -2939,16 +2937,6 @@ def readableStructureAgrees (ctx : GenericLabelingContext)
       auditMonitorAuthorized ctx monitorClearance reader = true →
         s₁.declassificationRefusals = s₂.declassificationRefusals
 
-/-- WS-SM SM9.A.4a: the totality anchor.  The *mechanism* is the definition —
-an exhaustive match with no wildcard, so a new `ReadableStructure` constructor
-does not elaborate until it has a clause; this theorem is the named surface for
-that fact. -/
-theorem auditObservationalEquivalence_clause_total (ctx : GenericLabelingContext)
-    (monitorClearance : Option SecurityDomain) (reader : SecurityDomain)
-    (s₁ s₂ : SystemState) (str : ReadableStructure) :
-    ∃ p : Prop, readableStructureAgrees ctx monitorClearance reader s₁ s₂ str = p :=
-  ⟨_, rfl⟩
-
 /-- WS-SM SM9.A.4a: **the relation an audit reader is described by** —
 `lowEquivalent` conjoined with agreement on every readable structure.
 
@@ -3486,6 +3474,5 @@ theorem auditReadFromCore_perCore_NI (ctx : LabelingContext) (observer : IfObser
   have hEq := auditReadFromCore_frame gctx monitorClearance c op st w st' hStep
   subst hEq
   exact fun _ => rfl
-
 
 end SeLe4n.Kernel

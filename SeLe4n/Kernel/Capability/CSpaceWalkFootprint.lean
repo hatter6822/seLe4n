@@ -168,36 +168,6 @@ theorem cspaceWalkPath_cons (root : Capability) (addr : SeLe4n.CPtr) (nBits : Na
             · exact ⟨[], rfl⟩
           · exact ⟨[], rfl⟩
 
-/-- **WS-RR RR7.41**: a walk from a capability naming an object begins at that
-object — so the footprint always names the CNode the caller supplied, and the
-existing root-only footprints are contained in this one. -/
-theorem cspaceWalkPath_head (root : Capability) (addr : SeLe4n.CPtr) (nBits : Nat)
-    (st : SystemState) (rootId : SeLe4n.ObjId) (hT : root.target = .object rootId) :
-    rootId ∈ cspaceWalkPath root addr nBits st := by
-  obtain ⟨rest, h⟩ := cspaceWalkPath_cons root addr nBits st rootId hT
-  rw [h]; exact List.mem_cons_self
-
-/-- **WS-RR RR7.41**: a capability naming no object reads no CNode and declares
-nothing — the `invalidRoot` arm `resolveAddressBits` takes first. -/
-theorem cspaceWalkPath_not_object (root : Capability) (addr : SeLe4n.CPtr) (nBits : Nat)
-    (st : SystemState) (h : ∀ id, root.target ≠ .object id) :
-    cspaceWalkPath root addr nBits st = [] := by
-  unfold cspaceWalkPath
-  split
-  · rename_i id hT; exact absurd hT (h id)
-  · rfl
-
-/-- **WS-RR RR7.41 / PR #892 review round 4**: an unresolvable root is still
-*read* — the `invalidRoot` arm looked the key up — so the walk names it and
-nothing else. -/
-theorem cspaceWalkPath_no_root (root : Capability) (addr : SeLe4n.CPtr) (nBits : Nat)
-    (st : SystemState) (rootId : SeLe4n.ObjId) (hT : root.target = .object rootId)
-    (h : st.getCNode? rootId = none) :
-    cspaceWalkPath root addr nBits st = [rootId] := by
-  unfold cspaceWalkPath
-  rw [hT]
-  simp only [h]
-
 /-- **PR #892 review round 4**: every key on the path **before the last** holds
 a CNode — the walk continued through it — so a key holding no CNode can only be
 the path's last key, the one the failed lookup read.  Two consequences the
@@ -322,16 +292,6 @@ theorem declaredLockSetForCSpaceWalk_some_size_le (root : Capability)
     injection h with hS
     rw [← hS]; exact hLe
   · cases h
-
-/-- **PR #892 review round 4**: a walk within the ceiling declares exactly its
-footprint. -/
-theorem declaredLockSetForCSpaceWalk_of_le (root : Capability) (addr : SeLe4n.CPtr)
-    (nBits : Nat) (st : SystemState)
-    (h : (cspaceWalkLockSet root addr nBits st).size ≤ Concurrency.maxLockSetSize) :
-    declaredLockSetForCSpaceWalk root addr nBits st
-      = some (cspaceWalkLockSet root addr nBits st) := by
-  unfold declaredLockSetForCSpaceWalk
-  simp only [h, if_true]
 
 /-- **PR #892 review round 4 (the load-bearing negative)**: a walk above the
 ceiling declares **nothing**, so the bracket takes its undeclared arm rather
@@ -469,22 +429,6 @@ theorem cspaceWalkLockSet_single_level (root : Capability) (addr : SeLe4n.CPtr)
   rw [cspaceWalkPath_single_level root addr st rootId cn hT hRoot hFull]
   simp only [List.map, cspaceWalkKeyLock, hRoot]
   rfl
-
-/-- **PR #892 review round 4**: and it is within the ceiling, so the live seam's
-single-level resolution is always *declared* — the refusal above touches only
-walks deeper than the ladder can carry. -/
-theorem declaredLockSetForCSpaceWalk_single_level (root : Capability)
-    (addr : SeLe4n.CPtr) (st : SystemState) (rootId : SeLe4n.ObjId) (cn : CNode)
-    (hT : root.target = .object rootId)
-    (hRoot : st.getCNode? rootId = some cn)
-    (hFull : root.cnodeGuardSize.toNat + cn.radixWidth = 64) :
-    declaredLockSetForCSpaceWalk root addr 64 st
-      = some (cspaceWalkLockSet root addr 64 st) := by
-  apply declaredLockSetForCSpaceWalk_of_le
-  unfold LockSet.size
-  rw [cspaceWalkLockSet_single_level root addr st rootId cn hT hRoot hFull,
-    List.length_singleton]
-  decide
 
 -- ============================================================================
 -- §4  The bracket

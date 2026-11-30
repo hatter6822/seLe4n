@@ -126,27 +126,6 @@ def ackInterruptAudit (st : SystemState) (rawIntId : Nat) : SystemState :=
 def eoiPendingEmpty (st : SystemState) : Prop :=
   st.machine.eoiPending = []
 
-/-- AK3-L: `ackInterruptAudit` prepends the raw INTID to `eoiPending`. -/
-theorem ackInterruptAudit_eoiPending (st : SystemState) (n : Nat) :
-    (ackInterruptAudit st n).machine.eoiPending = n :: st.machine.eoiPending := rfl
-
-/-- AK3-L: `endOfInterrupt` filters out the target INTID from `eoiPending`. -/
-theorem endOfInterrupt_eoiPending (st : SystemState) (intId : InterruptId) :
-    (endOfInterrupt st intId).machine.eoiPending =
-    st.machine.eoiPending.filter (· != intId.val) := rfl
-
-/-- AK3-L: Ack followed by EOI on the same INTID, with the original
-    `eoiPending` empty, yields empty `eoiPending`. This is the round-trip
-    closure property that formalises "every ack has a matching EOI" under
-    the model-layer assumption that the handler does not touch the audit
-    trail. -/
-theorem ack_eoi_round_trip_empty (st : SystemState) (intId : InterruptId)
-    (hEmpty : eoiPendingEmpty st) :
-    eoiPendingEmpty (endOfInterrupt (ackInterruptAudit st intId.val) intId) := by
-  unfold eoiPendingEmpty at *
-  rw [endOfInterrupt_eoiPending, ackInterruptAudit_eoiPending, hEmpty]
-  simp
-
 -- ============================================================================
 -- AG3-D-iii: Interrupt handler dispatch
 -- ============================================================================
@@ -249,37 +228,6 @@ theorem interruptDispatchSequence_spurious (st : SystemState) (c : Concurrency.C
     interruptDispatchSequence st c rawIntId = .ok ((), st) := by
   simp [interruptDispatchSequence, acknowledgeInterrupt, hSpurious]
 
-/-- AK3-C (A-H02 / HIGH): Out-of-range INTIDs preserve Lean-layer state;
-    the HAL emits EOI with the raw IAR value to prevent GIC lockup. -/
-theorem interruptDispatchSequence_outOfRange (st : SystemState) (c : Concurrency.CoreId)
-    (rawIntId : Nat)
-    (hInRange : rawIntId < spuriousInterruptThreshold)
-    (hOutOfRange : ¬(rawIntId < 320)) :
-    interruptDispatchSequence st c rawIntId = .ok ((), st) := by
-  have hNot : ¬(spuriousInterruptThreshold ≤ rawIntId) := Nat.not_le.mpr hInRange
-  simp only [interruptDispatchSequence, acknowledgeInterrupt,
-             if_neg hNot, dif_neg hOutOfRange]
-
-/-- AG3-D / AK3-L: End-of-interrupt preserves all non-machine state.
-    Prior to AK3-L this was a literal no-op; now it filters
-    `machine.eoiPending` but leaves all other fields unchanged. -/
-theorem endOfInterrupt_non_machine_eq (st : SystemState) (intId : InterruptId) :
-    (endOfInterrupt st intId).objects = st.objects ∧
-    (endOfInterrupt st intId).scheduler = st.scheduler := by
-  unfold endOfInterrupt
-  exact ⟨rfl, rfl⟩
-
-/-- AK3-L (A-M10 / MEDIUM): After `endOfInterrupt intId`, the INTID is
-    provably absent from the `eoiPending` audit trail. -/
-theorem endOfInterrupt_removes_from_eoiPending
-    (st : SystemState) (intId : InterruptId) :
-    intId.val ∉ (endOfInterrupt st intId).machine.eoiPending := by
-  unfold endOfInterrupt
-  simp only
-  intro hMem
-  have := List.mem_filter.mp hMem
-  simp at this
-
 /-- AG3-D: an unbound device line is masked, and nothing else is written, as
 seL4's `handleInterrupt` masks a line with no handler (WS-ZA ZA6.37: the
 reference dispatch refused it with `.invalidIrq` until the dispatch ran the
@@ -290,36 +238,6 @@ theorem handleInterrupt_unmapped (st : SystemState) (c : Concurrency.CoreId)
     (hNoHandler : irqBinding? st intId.val = none) :
     handleInterrupt st c intId = setInterruptLineMask st intId.val true := by
   simp [handleInterrupt, handleInterruptOnCore, hNotTimer, hNoHandler]
-
-/-- AG3-D: a bound device line signals its handler's notification on core `c`
-and is masked until acknowledged. -/
-theorem handleInterrupt_bound (st : SystemState) (c : Concurrency.CoreId)
-    (intId : InterruptId) (ntfn : SeLe4n.ObjId) (badge : SeLe4n.Badge)
-    (hNotTimer : intId ≠ timerInterruptId)
-    (hHandler : irqBinding? st intId.val = some (ntfn, badge)) :
-    handleInterrupt st c intId =
-      setInterruptLineMask (interruptSignal ntfn badge c st) intId.val true := by
-  simp [handleInterrupt, handleInterruptOnCore, hNotTimer, hHandler]
-
-/-- AI2-A (H-03) + AK3-C (A-H02 / HIGH) + AN8-C (H-19):
-    `interruptDispatchSequence` always succeeds at the Kernel layer.  The
-    handler is total; spurious interrupts skip EOI per GIC spec; out-of-range
-    INTIDs use the HAL's raw-IAR EOI path.
-
-    The key safety invariant — "EOI is emitted unless spurious" — is
-    captured by `interruptDispatchSequence_eoi_unless_spurious` below.
-    AN8-C strengthens this to "EOI is emitted BEFORE the handler body
-    runs unless spurious". -/
-theorem interruptDispatchSequence_always_ok (st : SystemState) (c : Concurrency.CoreId)
-    (rawIntId : Nat) :
-    ∃ st', interruptDispatchSequence st c rawIntId = .ok ((), st') := by
-  unfold interruptDispatchSequence
-  cases acknowledgeInterrupt rawIntId with
-  | error e =>
-    cases e with
-    | spurious => exact ⟨st, rfl⟩
-    | outOfRange _ => exact ⟨st, rfl⟩
-  | ok intId => exact ⟨_, rfl⟩
 
 /-- AK3-C.3 (A-H02 / HIGH) + AN8-C (H-19): `eoiEmitted` — captures the
     proof-layer invariant that `endOfInterrupt` was invoked for a given
@@ -342,43 +260,6 @@ def eoiEmitted (c : Concurrency.CoreId) (intId : InterruptId) (st stOut : System
   stOut = endOfInterrupt st intId ∨
   (∃ stInner, stOut = endOfInterrupt stInner intId) ∨
   (∃ stInner, stOut = handleInterrupt (endOfInterrupt stInner intId) c intId)
-
-/-- AK3-C.3 (A-H02 / HIGH) + AN8-C (H-19): EOI is emitted unless the
-    interrupt was spurious.
-
-    Formalizes the GIC-400 safety property: every acknowledged interrupt
-    must have a matching EOI to avoid GIC lockup. Only truly spurious
-    (INTID ≥ 1020) interrupts skip EOI; out-of-range INTIDs skip the
-    Lean-layer EOI path because the HAL emits directly from the raw IAR
-    value.  Under the `ack → EOI → handle` ordering the handler observes
-    the post-EOI state (the third disjunct of `eoiEmitted`). -/
-theorem interruptDispatchSequence_eoi_unless_spurious
-    (st stOut : SystemState) (c : Concurrency.CoreId) (rawIntId : Nat)
-    (hStep : interruptDispatchSequence st c rawIntId = .ok ((), stOut)) :
-    acknowledgeInterrupt rawIntId = .error .spurious ∨
-    acknowledgeInterrupt rawIntId = .error (.outOfRange rawIntId) ∨
-    ∃ intId, eoiEmitted c intId st stOut := by
-  unfold interruptDispatchSequence at hStep
-  cases hAck : acknowledgeInterrupt rawIntId with
-  | error e =>
-    cases e with
-    | spurious => left; rfl
-    | outOfRange n =>
-      right; left
-      have : n = rawIntId := by
-        unfold acknowledgeInterrupt at hAck
-        split at hAck
-        · simp at hAck
-        · split at hAck
-          · simp at hAck
-          · simp at hAck; exact hAck.symm
-      subst this; rfl
-  | ok intId =>
-    right; right
-    refine ⟨intId, ?_⟩
-    rw [hAck] at hStep
-    simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
-    exact Or.inr (Or.inr ⟨ackInterruptAudit st intId.val, hStep.symm⟩)
 
 /-- AN8-C.2 (H-19): The `interruptDispatchSequence` semantics embed the
     `ack → EOI → handle` ordering: whenever the handler is invoked for a
@@ -417,10 +298,6 @@ theorem interruptDispatchSequence_eoi_before_handler
     this handler inherits every `timerTickOnCore` theorem. -/
 def timerInterruptHandler (c : Concurrency.CoreId) : Kernel Unit :=
   fun st => .ok ((), timerTickOnCore st c)
-
-/-- AG5-E: the timer interrupt handler is the per-core tick. -/
-theorem timerInterruptHandler_eq_timerTickOnCore (c : Concurrency.CoreId) (st : SystemState) :
-    timerInterruptHandler c st = .ok ((), timerTickOnCore st c) := rfl
 
 /-- AG5-E: Timer interrupt handler dispatched via handleInterrupt
     when INTID = timerInterruptId (30). -/

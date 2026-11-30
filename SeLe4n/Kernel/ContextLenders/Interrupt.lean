@@ -193,33 +193,4 @@ theorem sendSignalOnCore {ctx : LabelingContext} (n : SeLe4n.ObjId) (badge : SeL
 
 end LendersStep
 
-/-- The interrupt's step: the bound signal and the donation, then the mask; the
-woken thread carries the notification's label (`notificationLabelsAgree` at the
-state the step runs from). -/
-theorem LendersStep.interruptEntryStep (ctx : LabelingContext) (st : SystemState)
-    (coreId intId : UInt64) (hInv : st.objects.invExt) (hA : notificationLabelsAgree ctx st) :
-    LendersStep ctx st (_root_.SeLe4n.Kernel.interruptEntryStep st coreId intId) :=
-  interruptEntryStep_of (P := LendersStep ctx st) st coreId intId (.refl hInv) fun c _ _ =>
-    handleInterruptOnCore_of (P := LendersStep ctx st) st c _
-      (fun _ h => h.andThen fun hI => LendersStep.of_frame
-        (LendersFrame.of_kept (chainObjectsKept.of_objects_eq rfl) (RecordsFrame.of_objects_eq hI rfl rfl)))
-      (.refl hInv)
-      (fun ntfn badge _ => LendersStep.sendSignalOnCore ntfn badge c st hInv hA)
-
-/-- **The interrupt entry's committed state keeps the lending labels**, from the
-store's invariant and the notification labels' agreement at the state the entry
-runs from (both carried by every entry). -/
-theorem interruptEntryState_lendersStage (ctx : LabelingContext) (coreId intId : UInt64)
-    (frame : Option Architecture.InFlightContext) (st : SystemState) (hInv : st.objects.invExt)
-    (hA : notificationLabelsAgree ctx st) :
-    LendersStage ctx st (Architecture.clearIcacheMaintenance
-      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
-        (interruptEntryStep (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId intId)
-        coreId) coreId))) := by
-  have F1 := RecordsFrame.saveCapturedTrapFrameAt st coreId frame hInv
-  have L := LendersStep.interruptEntryStep ctx _ coreId intId F1.invExt
-    (NtfnLabelsKept.of_frame F1 ctx hA)
-  exact ((LendersStage.of_kept (chainObjectsKept.saveCapturedTrapFrameAt st coreId frame hInv)).trans
-    L.stage).trans (LendersStage.entryTail _ coreId L.invExt)
-
 end SeLe4n.Kernel

@@ -29,23 +29,6 @@ open SeLe4n.Kernel.Concurrency (CoreId SgiKind)
 
 /-! ### The current contexts' placement -/
 
-/-- WS-ZA ZA6.4: **every core's current context is placeable on its core** in a
-state whose current threads are homed on their cores (`currentDequeuedUnique`),
-whose bindings are paired, and whose release queues are affinity-consistent: the
-context a current thread's binding names names it back, so it is bound, and it
-is linked on its thread's home core or on none — the precondition of the
-charge's postpone (`SystemState.currentContextPlaceableOnCore`), discharged by
-the kernel's invariants. -/
-theorem currentContextPlaceableOnCore_of_invariants {st : SystemState} (c : CoreId)
-    (hRef : st.releaseQueueRefined) (hD : st.currentDequeuedUnique)
-    (hBi : schedContextBindingBidirectional st)
-    (hAff : ∀ d, replenishQueueAffinityConsistentOnCore st d) :
-    st.currentContextPlaceableOnCore c := by
-  intro tid tcb scId sc hCur hT hb hS
-  have hH := currentBoundHomedOnCore_of_placement st c hD hBi tid tcb hCur hT
-  have hB := hH.2 scId sc hb hS
-  exact ⟨by rw [hB]; rfl, releaseFreeFor_of_boundHome hRef hAff hS hB hH.1⟩
-
 /-- ...and on the tick's prepared state, after the drain: the drain moves no
 thread, no binding and no current slot, and keeps the release queues refined
 and affinity-consistent. -/

@@ -163,24 +163,6 @@ theorem faultReplyApplyOnCore_readyKeptStage {S : SeLe4n.ThreadId → Prop} (st 
   · unfold faultAbandonOnCore faultAbandonCore
     exact removeRunnableThenWrite_readyKeptStage _ _ _ _ fun _ h => h
 
-/-- The reply leg's answer to its caller links the run queues for any start:
-the ordinary staging and the restart are stages, the abandon a deschedule then
-an off-queue write. -/
-theorem replyRecvAnswerCaller_runQueueLinkStage (answer : Option Architecture.FaultReplyOutcome)
-    (st : SystemState) (prevCaller : SeLe4n.ThreadId) (capInfo : Nat) :
-    SystemState.RunQueueLinkStage st (replyRecvAnswerCaller answer st prevCaller capInfo) := by
-  cases answer with
-  | none => exact (stageDeliveredMessage_runQueueStage _ _ _).1
-  | some o =>
-    show SystemState.RunQueueLinkStage st (faultReplyApplyOnCore st prevCaller o)
-    unfold faultReplyApplyOnCore
-    split
-    · exact (SystemState.RunQueueStage.updateTcb
-        (f := fun tcb => ((tcb.withRestartFrame _).setPendingFault none)) _ _ (fun _ _ => rfl)).1
-    · unfold faultAbandonOnCore faultAbandonCore
-      exact (SystemState.RunQueueStage.runDescheduleOnCore _ _ _).1.trans
-        (SystemState.RunQueueLinkStage.updateTcb _ _ (fun _ _ => rfl))
-
 /-- The reply leg's answer blocks no thread. -/
 theorem replyRecvAnswerCaller_readyKeptStage {S : SeLe4n.ThreadId → Prop}
     (answer : Option Architecture.FaultReplyOutcome) (st : SystemState)
@@ -1618,7 +1600,6 @@ theorem dispatchCapabilityOnly_readyKeptStage {S : SeLe4n.ThreadId → Prop}
       exact pageTableUnmap_runQueueStage hStep
     all_goals try cases hStep
 
-
 theorem clearStashStage_readyKeptStage {S : SeLe4n.ThreadId → Prop} {st s st' : SystemState}
     {woken? : Option SeLe4n.ThreadId} {stage : SystemState → SystemState}
     (hS : SystemState.RunQueueEntryStage st s) (r : readyKeptStage S st s)
@@ -1671,7 +1652,6 @@ theorem notificationWaitCrossCoreDispatchChecked_readyKeptStage (ctx : LabelingC
     · exact .refl _
     · exact notificationWaitOnCore_readyKeptStage _ _ _ _ P.current P.notIdle
   · exact .refl _
-
 
 /-- A receive run on its busy-reply-cancelled state keeps every ready thread
 but the receiver ready: the `.receive` arm, and the `.replyRecv` arm whose
@@ -2076,7 +2056,6 @@ theorem dispatchWithCapChecked_readyKeptStage (ctx : LabelingContext)
           P.blocked) hSig)
     · cases h
 
-
 /-- **The checked syscall dispatch keeps every ready thread other than the
 caller ready**: the yield moves no thread's IPC state, the capability
 resolution is a read, the routed arm keeps every thread but the caller ready,
@@ -2114,7 +2093,6 @@ theorem dispatchSyscallChecked_readyKeptStage (ctx : LabelingContext)
   exact ⟨dispatchWithCapChecked_runQueueEntryStageOn ctx decoded tid executingCore _ cap _
     stPost P hD,
     dispatchWithCapChecked_readyKeptStage ctx decoded tid executingCore _ cap _ stPost P hD⟩
-
 
 /-! ### The syscall entry -/
 
@@ -2354,7 +2332,6 @@ theorem syscallDispatchFromAbi_readyKeptStage {ctx : LabelingContext} {e : CoreI
       (readyKeptStage.mono (fun x hx => ?_) (syscallEntryChecked_readyKeptStage E1
         (fun t ht => by rw [hCur1] at ht; cases ht; exact hNI) hE))
     rw [hCur1] at hx; cases hx; rfl
-
 
 /-- WS-ZA ZA6.20: **the syscall entry keeps a thread blocked in IPC resident on
 no core.**  The trap-frame save and the IPC-buffer words block no thread; every

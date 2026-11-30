@@ -371,17 +371,6 @@ theorem TicketLockState.tryAcquire_counters (s : TicketLockState) (c : CoreId)
   simp only [hNotPending, hNotHeld, ↓reduceIte]
   split <;> exact ⟨rfl, rfl⟩
 
-theorem TicketLockState.tryAcquire_noop_of_pending (s : TicketLockState) (c : CoreId)
-    (h : c ∈ s.pending.map Prod.fst) : s.applyOp (.tryAcquire c) = s := by
-  unfold TicketLockState.applyOp; simp [h]
-
-theorem TicketLockState.tryAcquire_noop_of_held (s : TicketLockState) (c : CoreId)
-    (h : s.held.map Prod.fst = some c) : s.applyOp (.tryAcquire c) = s := by
-  unfold TicketLockState.applyOp
-  by_cases hp : c ∈ s.pending.map Prod.fst
-  · simp [hp]
-  · simp [hp, h]
-
 theorem TicketLockState.release_counters (s : TicketLockState) (c : CoreId) (t : Nat)
     (h : s.held = some (c, t)) :
     (s.applyOp (.release c)).serving = s.serving + 1 ∧
@@ -664,6 +653,5 @@ theorem rust_ticketLock_refines_lean :
   ⟨ticketLockSim_unheld,
    fun _ops _blocks hChain =>
      ticketTrace_preserves_ticketLockSim ticketLockSim_unheld hChain⟩
-
 
 end SeLe4n.Kernel.Concurrency
