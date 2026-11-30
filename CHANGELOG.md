@@ -38,6 +38,12 @@ lock-set ceiling is SX51 and the closure SX52).
   retype or reset, so mapping it writable, unmapping it and mapping it
   executable is refused, a hardening beyond seL4's ABI.
 - **Conformance.**  `ARMPageTableUnmap` is now implemented.
+- **Retired readers.**  Nothing compiled reads `pageTableInUse` any more,
+  so its loop form (`pageTableInUseLoops`, `slotsBeneath`) is deleted, and
+  `pageTablesDetached` and `VSpaceRoot.withoutTableSlot` are now
+  `noncomputable`.  The pins shrink: the compiled-reach pin loses
+  `pageTablesDetached`, and the state-hold pins drop eight holds on
+  `pageTableUnmap` (4,047 to 4,039).
 
 ## v0.37.71 — Every take shape of the composed path measured on QEMU (WS-SX SX41)
 
