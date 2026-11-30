@@ -26302,7 +26302,10 @@ fn remote_failed(why: &str) -> Option<bool> {
 }
 
 /// The frame's copy mapped at the next page and unmapped while the root
-/// task's address space is live on core 1, and the copy's capability.
+/// task's address space is live on core 1, and the copy's capability.  The
+/// frame is the code page, mapped executable, so the copy is mapped
+/// read-only: a writable alias of it is refused by the frame's sticky mode
+/// (WS-SX SX43, D72).
 #[cfg(feature = "hw_target")]
 const REMOTE_COPY: RoundTrip = root_copy(
     "remote-asid-frame-copy",
@@ -26316,7 +26319,7 @@ const REMOTE_MAP: RoundTrip = page_map(
     MOVE_CAP,
     VSPACE_CAP,
     FRAME_COPY_VADDR,
-    FRAME_PERMS,
+    READ_PERMS,
     ROOT_IPC_BUFFER,
 );
 #[cfg(feature = "hw_target")]

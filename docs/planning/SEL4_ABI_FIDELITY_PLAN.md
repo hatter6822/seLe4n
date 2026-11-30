@@ -2640,7 +2640,7 @@ the entry's refusal tuple (`replyRecvRefusedOnEntry?`), the routed decode
 **Acceptance:**
 - no frame is mapped writable and executable at once, in one address space or across two (**met per frame**: every live mapping is recorded on a capability to a frame whose mode admits it, carried by every step that keeps `liveMappingsRecorded`, and two such mappings of one page, one writable and one executable, are recorded on two different frames; the page form, `pageWxExclusive`, reads `SystemState.framesOwnDistinctPages` as a premise, which no bundle invariant carries yet, a finding for the owner);
 - the footprint does not grow (**met**: the frame was already a write member of `lockSet_vspaceMap`, six members at most);
-- QEMU: a frame mapped writable in one root refused an executable mapping through another, a frame mapped writable, unmapped and refused executable, and a retyped frame mapped executable, each at 0 on both lanes (**met**).
+- QEMU: a frame mapped writable in one root refused an executable mapping through another, a frame mapped writable, unmapped and refused executable, and a retyped frame mapped executable, each at 0 on both lanes (**met**: the compiled fresh-map arm answers the frame's refusals on the call's own state, `vspaceMapOrRemapFromFrameCap_of_frameRefused`, where it fell back to the specification dispatcher and read 22 allocations; the remote-core scenario, which mapped a writable copy of the executable code page, now maps the copy read-only, since the frame's mode refuses that alias).
 
 ### SX44 — Per-invocation rights as `Option AccessRight`
 

@@ -55,7 +55,9 @@ masks a mapping's rights and refuses nothing here.
   followed the old remap run on it.  A copy of the capability of a frame
   mapped writable in the carved root is refused an executable mapping in
   the root task's own (`two-root-frame-copy`,
-  `two-root-frame-map-code-refused`, `two-root-frame-copy-delete`).
+  `two-root-frame-map-code-refused`, `two-root-frame-copy-delete`).  The remote-core scenario mapped a writable copy of the code page, which
+  is mapped executable, at the next page (`remote-asid-map`): exactly the
+  alias per-frame W^X refuses, so the copy is now mapped read-only.
 - **Gate pins.**  The compiled-reach and state-hold pins are unchanged (the
   mode is two flags, so no type and no compiled declaration is added).
   Both linked images' survivor pins lose `extractAuditAuthority`, from
