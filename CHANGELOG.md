@@ -56,6 +56,23 @@ lock-set ceiling is SX51 and the closure SX52).
   the root unmap's state holds at one: the state-hold pins drop six more
   (4,039 to 4,033 holds in 1,106 entries), and the reachability census
   drops `tlbInvalidateOnCore`, which the specification now reaches.
+- **The erased cells go back to the root's spares (review).**  The
+  compiled unmap erased the translations and epochs beneath the table in
+  place but dropped each erased cell, where a single-page unmap hands it
+  back to the root's `mappingSpare` and `epochSpare`; the boot seeds one
+  spare per free slot, so repeated install, map, populated unmap drained
+  the pools and `Page_Map` then allocated.  A new QEMU loop
+  (`populated-cycle-0` to `-9`, each `-map`, `-table-unmap`,
+  `-unmap-stale`, `-table-map`) repeats the cycle past the pool: before
+  the fix, the second run's cycles 4 to 9 read 5 allocations (120 bytes)
+  at `-map` on both lanes, and the later first-call maps read 5 and 2.
+  The erase now runs as `rootEraseTranslationsBeneath` and
+  `rootEraseEpochsBeneath`, each erased cell handed back through
+  `rootWithoutTranslationCell` (the mapping half of
+  `rootWithoutMappingCells`, which is now that half then
+  `rootWithoutEpochCells`) and `rootWithoutEpochCells`; equal to the
+  specification's erase (`rootEraseTranslationsBeneath_eq`,
+  `rootEraseEpochsBeneath_eq`).  Every cycle step reads 0 on both lanes.
 - **Proofs.**  The mapping-record stage over the shrunk root
   (`pageTableUnmap_mappingStage`), `pageTableUnmap_ok_live`, the erase's
   lemmas (`eraseBeneath_get?_beneath`, `_of_not`, `_sub`, `_invExtK`), and

@@ -113,14 +113,13 @@ epoch writes over (`rootWithEpochCells`). -/
   else r
 
 open SeLe4n.Kernel.RobinHood in
-/-- WS-ZA ZA5.4: `rootWithoutMapping` as compiled: the mapping's slot is found
-as a bare index, and the cell erased from it (its `some`, its entry and its
-value pair) is handed back to the root's spares (`VSpaceRoot.mappingSpare`),
-which the next map writes over, so no slot `Option` is built and the cell is not freed;
-the epoch entry goes the same way (`rootWithoutEpochCells`).  Out of line:
-inlined into the object update, the root would be checked for sole ownership
-while its object still held it, and so be rebuilt. -/
-@[noinline] def rootWithoutMappingCells (vaddr : SeLe4n.VAddr) (r : VSpaceRoot) : VSpaceRoot :=
+/-- WS-ZA ZA5.4, WS-SX SX42.1: the translation of `vaddr` erased from a root as
+compiled: its slot is found as a bare index, and the cell erased from it (its
+`some`, its entry and its value pair) is handed back to the root's spares
+(`VSpaceRoot.mappingSpare`), which the next map writes over, so no slot
+`Option` is built and the cell is not freed.  The epochs are left as they are
+(`rootWithoutTranslationCell_eq`). -/
+@[inline] def rootWithoutTranslationCell (vaddr : SeLe4n.VAddr) (r : VSpaceRoot) : VSpaceRoot :=
   let t := r.mappings
   let i := findIdxLoop t.capacity (idealIndex vaddr t.capacity t.hCapPos) vaddr 0 t.slots
     t.capacity t.hSlotsLen t.hCapPos
@@ -128,10 +127,33 @@ while its object still held it, and so be rebuilt. -/
     let old := t.slots[i]'(by rw [t.hSlotsLen]; exact h)
     let sp := r.mappingSpare
     let r0 := { r with mappings := t.eraseAt i h, mappingSpare := Squash.mk #[] }
-    rootWithoutEpochCells vaddr
-      (Quot.lift (fun a => { r0 with mappingSpare := Squash.mk (a.push old) })
-        (fun _ _ _ => by simp only [VSpaceRoot.with_mappingSpare]) sp)
-  else rootWithoutEpochCells vaddr r
+    Quot.lift (fun a => { r0 with mappingSpare := Squash.mk (a.push old) })
+      (fun _ _ _ => by simp only [VSpaceRoot.with_mappingSpare]) sp
+  else r
+
+open SeLe4n.Kernel.RobinHood in
+theorem rootWithoutTranslationCell_eq (vaddr : SeLe4n.VAddr) (r : VSpaceRoot) :
+    rootWithoutTranslationCell vaddr r = { r with mappings := r.mappings.erase vaddr } := by
+  unfold rootWithoutTranslationCell
+  rw [RHTable.erase_eq_eraseAt]
+  dsimp only
+  split
+  · cases r with
+    | mk asid mappings tableBase tables mappingEpochs sp esp tsp =>
+      induction sp using Squash.ind with
+      | h a =>
+        show VSpaceRoot.mk _ _ _ _ _ _ _ _ = _
+        simp only [VSpaceRoot.mk.injEq, and_true, true_and]
+        exact Subsingleton.elim _ _
+  · rfl
+
+/-- WS-ZA ZA5.4: `rootWithoutMapping` as compiled: the translation's cell handed
+back to the root's spares (`rootWithoutTranslationCell`), and the epoch entry's
+the same way (`rootWithoutEpochCells`).  Out of line: inlined into the object
+update, the root would be checked for sole ownership while its object still
+held it, and so be rebuilt. -/
+@[noinline] def rootWithoutMappingCells (vaddr : SeLe4n.VAddr) (r : VSpaceRoot) : VSpaceRoot :=
+  rootWithoutEpochCells vaddr (rootWithoutTranslationCell vaddr r)
 
 open SeLe4n.Kernel.RobinHood in
 theorem rootWithoutEpochCells_eq (vaddr : SeLe4n.VAddr) (r : VSpaceRoot) :
@@ -154,18 +176,7 @@ open SeLe4n.Kernel.RobinHood in
     @rootWithoutMapping = @rootWithoutMappingCells := by
   funext vaddr r
   unfold rootWithoutMapping rootWithoutMappingCells
-  rw [RHTable.erase_eq_eraseAt]
-  dsimp only
-  split
-  · rw [rootWithoutEpochCells_eq]
-    cases r with
-    | mk asid mappings tableBase tables mappingEpochs sp esp tsp =>
-      induction sp using Squash.ind with
-      | h a =>
-        show VSpaceRoot.mk _ _ _ _ _ _ _ _ = _
-        simp only [Squash.mk, VSpaceRoot.mk.injEq, true_and, and_true]
-        exact Subsingleton.elim _ _
-  · rw [rootWithoutEpochCells_eq]
+  rw [rootWithoutTranslationCell_eq, rootWithoutEpochCells_eq]
 
 /-- WS-ZA ZA5.4: **an admitted unmap's writes**: the mapping erased in the
 root's slot, its invalid descriptor on the ledger, the executing core's flush,

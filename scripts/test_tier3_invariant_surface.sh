@@ -5942,6 +5942,16 @@ run_check "INVARIANT" rg -n '^@\[csimp\] theorem tlbInvalidateAsidBroadcast_eq_w
 run_check "INVARIANT" rg -n '^theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 run_check "INVARIANT" rg -n '^theorem pageTableUnmap_preserves_tlbConsistent($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 run_check "INVARIANT" rg -n '^theorem pageTableUnmap_ok_resolveAsidRoot_ne($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+# WS-SX SX42.1 (review): a populated table's unmap hands each translation and
+# epoch cell it erases back to the root's spare pools, so a later map of the
+# same addresses builds nothing.
+run_check "INVARIANT" rg -n -U '      \| some e => rootEraseTranslationsBeneath level index n \(rootWithoutTranslationCell e\.key r\)' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n -U '      \| some e => rootEraseEpochsBeneath level index n \(rootWithoutEpochCells e\.key r\)' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n -U '  let r1 := rootWithoutTablesBeneathCell level index table r\n  let nm := r1\.mappings\.size\n  let ne := r1\.mappingEpochs\.size\n  rootEraseEpochsBeneath level index ne \(rootEraseTranslationsBeneath level index nm r1\)$' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n '^theorem rootEraseTranslationsBeneath_eq($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n '^theorem rootEraseEpochsBeneath_eq($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n -U 'def rootWithoutMappingCells \(vaddr : SeLe4n\.VAddr\) \(r : VSpaceRoot\) : VSpaceRoot :=\n  rootWithoutEpochCells vaddr \(rootWithoutTranslationCell vaddr r\)$' SeLe4n/Kernel/Architecture/VSpaceUnmapPerform.lean
+run_check "INVARIANT" rg -n '^theorem rootWithoutTranslationCell_eq($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpaceUnmapPerform.lean
 run_check "INVARIANT" rg -n '^theorem eraseBeneath_get\?_beneath($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TableSubtreeErase.lean
 run_check "INVARIANT" rg -n '^theorem pageTableMap_preserves_ipcInvariantFull($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/DispatchArmPreservation.lean
 run_check "INVARIANT" rg -n '^theorem pageTableUnmap_preserves_ipcInvariantFull($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/DispatchArmPreservation.lean

@@ -7912,8 +7912,11 @@ seL4's memory-as-authority kind: `FrameObject` (`base : PAddr`, `isDevice`,
   `pageTableUnmap` is seL4's `performPageTableInvocationUnmap` (since
   `v0.37.72`, D71): the table leaves its root with every table beneath it, each
   detached table's page is zeroed, the translations and epochs beneath it are
-  erased in place (`VSpaceRoot.withoutSubtree`, `Architecture.eraseBeneath`) and
-  the ASID is invalidated, even while mappings pass through it.  A frame
+  erased in place (`VSpaceRoot.withoutSubtree`, `Architecture.eraseBeneath`),
+  each erased cell handed back to the root's spares as compiled
+  (`rootEraseTranslationsBeneath`, `rootEraseEpochsBeneath`), and the ASID is
+  invalidated, on the ledger and on the scalar and every core's modelled TLB
+  view (`tlbInvalidateAsidBroadcast`), even while mappings pass through it.  A frame
   capability whose record names such a mapping keeps the record, as seL4 leaves
   `capFMappedASID` stale, and the record reads as not live
   (`pageTableUnmap_ok_recordsDead`): its epoch is gone from the root, and a
@@ -7923,6 +7926,8 @@ seL4's memory-as-authority kind: `FrameObject` (`base : PAddr`, `isDevice`,
   subtree's boundary (`carvedSubtreeInstallsClosed`).  Payoffs:
   `pageTableMap_ok_installed`, `pageTableUnmap_ok_live`,
   `pageTableUnmap_ok_recordsDead`, `pageTableUnmap_mappingStage`,
+  `pageTableUnmap_preserves_tlbInvalidationConsistent_perCore`,
+  `pageTableUnmap_preserves_tlbConsistent`,
   `pageTableMap_preserves_ipcInvariantFull`,
   `pageTableUnmap_preserves_ipcInvariantFull`; footprints `lockSet_pageTableMap`
   / `lockSet_pageTableUnmap`.  Destroying a table's **last** capability — the
