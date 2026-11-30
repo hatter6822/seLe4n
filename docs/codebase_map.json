@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "page-table-unmap-teardown",
-      "commit_sha": "6e06eeccf83b0018bd59e863ea2d9a1ac73ef4ed",
-      "tree_sha": "91951567b8586d4036967e29382aab63b33af321",
-      "committed_at_utc": "2026-11-29T23:25:06+00:00"
+      "commit_sha": "73efb2bcbc3f2490e14c2894144b18ab0f6d5836",
+      "tree_sha": "f3772d0251dd12918ca282a48d081e007e77e584",
+      "committed_at_utc": "2026-11-30T00:42:32+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "c43a8609ba2ade53ffb80ec4ede5b88fdeeb719d4b4232461f8df6742f4f8119"
+    "source_digest": "821792513e580ce23425e3f561870b05606be13df01bb2a6d4f16fa41a7af67f"
   },
   "summary": {
     "module_count": 797,
-    "declaration_count": 40902
+    "declaration_count": 40897
   },
   "readme_sync": {
     "version": "0.37.72",
     "lean_toolchain": "v4.28.0",
     "production_files": 724,
-    "production_loc": 716736,
+    "production_loc": 716695,
     "test_files": 73,
     "test_loc": 92210,
-    "proved_theorem_lemma_decls": 27347,
+    "proved_theorem_lemma_decls": 27344,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -17652,7 +17652,7 @@
     {
       "module": "SeLe4n.Kernel.Architecture.PageTableInstall",
       "path": "SeLe4n/Kernel/Architecture/PageTableInstall.lean",
-      "declaration_count": 37,
+      "declaration_count": 32,
       "declarations": [
         {
           "kind": "def",
@@ -17724,68 +17724,9 @@
         },
         {
           "kind": "def",
-          "name": "slotsBeneath",
-          "full_name": "SeLe4n.Kernel.Architecture.slotsBeneath",
-          "line": 129,
-          "called": [
-            "SeLe4n.Model.PageTableSlot"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "slotsBeneath_eq",
-          "full_name": "SeLe4n.Kernel.Architecture.slotsBeneath_eq",
-          "line": 134,
-          "called": [
-            "SeLe4n.Kernel.Architecture.slotsBeneath",
-            "SeLe4n.Model.PageTableInstall",
-            "SeLe4n.Model.PageTableInstall.coversSlot",
-            "SeLe4n.Model.PageTableSlot"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "pageTableInUseLoops",
-          "full_name": "SeLe4n.Kernel.Architecture.pageTableInUseLoops",
-          "line": 145,
-          "called": [
-            "SeLe4n.Kernel.Architecture.mappingsIndexedFrom",
-            "SeLe4n.Kernel.Architecture.slotsBeneath",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Model.PageTableInstall",
-            "SeLe4n.Model.VSpaceRoot"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "rhTable_fold_or",
-          "full_name": "SeLe4n.Kernel.Architecture.rhTable_fold_or",
-          "line": 149,
-          "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.fold",
-            "SeLe4n.Kernel.RobinHood.RHTable.toList",
-            "SeLe4n.VAddr"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "pageTableInUse_eq_loops",
-          "full_name": "SeLe4n.Kernel.Architecture.pageTableInUse_eq_loops",
-          "line": 161,
-          "called": [
-            "SeLe4n.Kernel.Architecture.mappingsIndexedFrom_eq",
-            "SeLe4n.Kernel.Architecture.pageTableInUse",
-            "SeLe4n.Kernel.Architecture.pageTableInUseLoops",
-            "SeLe4n.Kernel.Architecture.rhTable_fold_or",
-            "SeLe4n.Kernel.Architecture.slotsBeneath_eq"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "SeLe4n.Model.PageTableInstall.slotFor",
           "full_name": "SeLe4n.Model.PageTableInstall.slotFor",
-          "line": 167,
+          "line": 128,
           "called": [
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.PageTableSlot",
@@ -17796,7 +17737,7 @@
           "kind": "def",
           "name": "pageTableInstallLive",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableInstallLive",
-          "line": 179,
+          "line": 140,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getPageTable?",
@@ -17808,7 +17749,7 @@
           "kind": "def",
           "name": "pageTableInstallLiveLoop",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableInstallLiveLoop",
-          "line": 190,
+          "line": 151,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getPageTable?",
@@ -17822,7 +17763,7 @@
           "kind": "theorem",
           "name": "pageTableInstallLive_eq_loop",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableInstallLive_eq_loop",
-          "line": 201,
+          "line": 162,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
             "SeLe4n.Kernel.Architecture.pageTableInstallLiveLoop",
@@ -17834,7 +17775,7 @@
           "kind": "def",
           "name": "capabilityNamesInstalledPageTable",
           "full_name": "SeLe4n.Kernel.Architecture.capabilityNamesInstalledPageTable",
-          "line": 212,
+          "line": 173,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
             "SeLe4n.Model.Capability",
@@ -17845,7 +17786,7 @@
           "kind": "def",
           "name": "cnodeHoldsInstalledPageTableCap",
           "full_name": "SeLe4n.Kernel.Architecture.cnodeHoldsInstalledPageTableCap",
-          "line": 223,
+          "line": 184,
           "called": [
             "SeLe4n.Kernel.Architecture.capabilityNamesInstalledPageTable",
             "SeLe4n.Model.CNode",
@@ -17857,7 +17798,7 @@
           "kind": "def",
           "name": "pageTableMappingsBeneath",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMappingsBeneath",
-          "line": 228,
+          "line": 189,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.fold",
             "SeLe4n.Model.MappedPage",
@@ -17870,7 +17811,7 @@
           "kind": "def",
           "name": "SeLe4n.Model.VSpaceRoot.withoutTablesBeneath",
           "full_name": "SeLe4n.Model.VSpaceRoot.withoutTablesBeneath",
-          "line": 238,
+          "line": 199,
           "called": [
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.PageTableInstall.coversSlot",
@@ -17884,7 +17825,7 @@
           "kind": "def",
           "name": "detachWrites",
           "full_name": "SeLe4n.Kernel.Architecture.detachWrites",
-          "line": 248,
+          "line": 209,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWrite",
             "SeLe4n.Kernel.Architecture.slotStore?",
@@ -17902,7 +17843,7 @@
           "kind": "def",
           "name": "SeLe4n.Model.VSpaceRoot.withoutSubtree",
           "full_name": "SeLe4n.Model.VSpaceRoot.withoutSubtree",
-          "line": 259,
+          "line": 220,
           "called": [
             "SeLe4n.Kernel.Architecture.eraseBeneath",
             "SeLe4n.Kernel.RobinHood.RHTable",
@@ -17916,7 +17857,7 @@
           "kind": "theorem",
           "name": "withoutSubtree_asid",
           "full_name": "SeLe4n.Kernel.Architecture.withoutSubtree_asid",
-          "line": 266,
+          "line": 227,
           "called": [
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.VSpaceRoot",
@@ -17928,7 +17869,7 @@
           "kind": "theorem",
           "name": "withoutSubtree_mappings_sub",
           "full_name": "SeLe4n.Kernel.Architecture.withoutSubtree_mappings_sub",
-          "line": 270,
+          "line": 231,
           "called": [
             "SeLe4n.Kernel.Architecture.eraseBeneath_get?_sub",
             "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
@@ -17945,7 +17886,7 @@
           "kind": "theorem",
           "name": "withoutSubtree_mappingEpochs_sub",
           "full_name": "SeLe4n.Kernel.Architecture.withoutSubtree_mappingEpochs_sub",
-          "line": 277,
+          "line": 238,
           "called": [
             "SeLe4n.Kernel.Architecture.eraseBeneath_get?_sub",
             "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
@@ -17960,7 +17901,7 @@
           "kind": "theorem",
           "name": "withoutSubtree_mappings_beneath",
           "full_name": "SeLe4n.Kernel.Architecture.withoutSubtree_mappings_beneath",
-          "line": 284,
+          "line": 245,
           "called": [
             "SeLe4n.Kernel.Architecture.addressBeneath",
             "SeLe4n.Kernel.Architecture.eraseBeneath_get?_beneath",
@@ -17976,7 +17917,7 @@
           "kind": "theorem",
           "name": "withoutSubtree_mappingEpochs_beneath",
           "full_name": "SeLe4n.Kernel.Architecture.withoutSubtree_mappingEpochs_beneath",
-          "line": 291,
+          "line": 252,
           "called": [
             "SeLe4n.Kernel.Architecture.addressBeneath",
             "SeLe4n.Kernel.Architecture.eraseBeneath_get?_beneath",
@@ -17992,7 +17933,7 @@
           "kind": "theorem",
           "name": "withoutSubtree_mappings_of_not",
           "full_name": "SeLe4n.Kernel.Architecture.withoutSubtree_mappings_of_not",
-          "line": 298,
+          "line": 259,
           "called": [
             "SeLe4n.Kernel.Architecture.addressBeneath",
             "SeLe4n.Kernel.Architecture.eraseBeneath_get?_of_not",
@@ -18008,7 +17949,7 @@
           "kind": "theorem",
           "name": "withoutSubtree_invExtK",
           "full_name": "SeLe4n.Kernel.Architecture.withoutSubtree_invExtK",
-          "line": 305,
+          "line": 266,
           "called": [
             "SeLe4n.Kernel.Architecture.eraseBeneath_invExtK",
             "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
@@ -18022,7 +17963,7 @@
           "kind": "def",
           "name": "SeLe4n.Model.PageTableObject.installedAt",
           "full_name": "SeLe4n.Model.PageTableObject.installedAt",
-          "line": 312,
+          "line": 273,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.ObjId"
@@ -18032,7 +17973,7 @@
           "kind": "def",
           "name": "SeLe4n.Model.VSpaceRoot.withTableSlot",
           "full_name": "SeLe4n.Model.VSpaceRoot.withTableSlot",
-          "line": 317,
+          "line": 278,
           "called": [
             "SeLe4n.Model.PageTableSlot",
             "SeLe4n.Model.VSpaceRoot",
@@ -18043,7 +17984,7 @@
           "kind": "def",
           "name": "SeLe4n.Model.VSpaceRoot.withoutTableSlot",
           "full_name": "SeLe4n.Model.VSpaceRoot.withoutTableSlot",
-          "line": 322,
+          "line": 283,
           "called": [
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.PageTableSlot",
@@ -18055,14 +17996,14 @@
           "kind": "def",
           "name": "pageTableMapRootCapNumber",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMapRootCapNumber",
-          "line": 331,
+          "line": 292,
           "called": []
         },
         {
           "kind": "def",
           "name": "pageTableMap",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMap",
-          "line": 335,
+          "line": 296,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableAddressable",
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
@@ -18081,7 +18022,7 @@
           "kind": "def",
           "name": "pageTableUnmap",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap",
-          "line": 366,
+          "line": 327,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
@@ -18094,7 +18035,7 @@
           "kind": "theorem",
           "name": "pageTableMap_ok",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMap_ok",
-          "line": 397,
+          "line": 358,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableAddressable",
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
@@ -18115,7 +18056,7 @@
           "kind": "theorem",
           "name": "pageTableMap_ok_installed",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMap_ok_installed",
-          "line": 452,
+          "line": 413,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableMap",
             "SeLe4n.Kernel.Architecture.pageTableMap_ok",
@@ -18138,7 +18079,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_ok_live",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap_ok_live",
-          "line": 478,
+          "line": 439,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.pageTableUnmap",

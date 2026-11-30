@@ -124,45 +124,6 @@ theorem mappingsIndexedFrom_eq {β : Type} (slots : Array (Option (RobinHood.RHE
     rfl
   termination_by slots.size - i
 
-/-- WS-ZA ZA5.4: whether a slot of `ts` lies beneath the install at
-`(level, index)` (`PageTableInstall.coversSlot`), by first-order recursion. -/
-def slotsBeneath (level index : Nat) : List PageTableSlot → Bool
-  | [] => false
-  | s :: ts => if level < s.level && s.index >>> (9 * (s.level - level)) == index then true
-    else slotsBeneath level index ts
-
-theorem slotsBeneath_eq (inst : PageTableInstall) (ts : List PageTableSlot) :
-    slotsBeneath inst.level inst.index ts = ts.any inst.coversSlot := by
-  induction ts with
-  | nil => rfl
-  | cons s ts ih =>
-    simp only [slotsBeneath, List.any_cons, PageTableInstall.coversSlot, ih]
-    split <;> simp_all
-
-/-- WS-ZA ZA5.4: `pageTableInUse` read without closures — the mappings slot by
-slot (`mappingsIndexedFrom`), the tables by recursion (`slotsBeneath`)
-(`pageTableInUse_eq_loops`). -/
-@[inline] def pageTableInUseLoops (root : VSpaceRoot) (inst : PageTableInstall) : Bool :=
-  mappingsIndexedFrom root.mappings.slots inst.level inst.index 0 ||
-    slotsBeneath inst.level inst.index root.tables
-
-theorem rhTable_fold_or {β : Type} (t : RobinHood.RHTable SeLe4n.VAddr β) (P : SeLe4n.VAddr → Bool)
-    (acc : Bool) :
-    t.fold acc (fun acc k _ => acc || P k) =
-      (acc || t.slots.toList.any (fun s => s.any (fun e => P e.key))) := by
-  unfold RobinHood.RHTable.fold
-  rw [← Array.foldl_toList]
-  generalize t.slots.toList = l
-  induction l generalizing acc with
-  | nil => simp
-  | cons s l ih =>
-    cases s <;> simp [List.foldl_cons, List.any_cons, ih, Bool.or_assoc]
-
-@[csimp] theorem pageTableInUse_eq_loops : @pageTableInUse = @pageTableInUseLoops := by
-  funext root inst
-  unfold pageTableInUse pageTableInUseLoops
-  rw [mappingsIndexedFrom_eq, slotsBeneath_eq, rhTable_fold_or, List.drop_zero, Bool.false_or]
-
 /-- The root's slot an install record names, for the table `tableId`. -/
 def _root_.SeLe4n.Model.PageTableInstall.slotFor (inst : PageTableInstall)
     (tableId : SeLe4n.ObjId) : PageTableSlot :=
@@ -319,7 +280,7 @@ def _root_.SeLe4n.Model.VSpaceRoot.withTableSlot (root : VSpaceRoot) (level inde
   { root with tables := root.tables ++ [PageTableSlot.mk level index table] }
 
 /-- The root once the slot `inst` names for `table` is removed. -/
-def _root_.SeLe4n.Model.VSpaceRoot.withoutTableSlot (root : VSpaceRoot) (inst : PageTableInstall)
+noncomputable def _root_.SeLe4n.Model.VSpaceRoot.withoutTableSlot (root : VSpaceRoot) (inst : PageTableInstall)
     (table : SeLe4n.ObjId) : VSpaceRoot :=
   let keep := fun (s : PageTableSlot) =>
     !(s.level == inst.level && s.index == inst.index && s.table == table)

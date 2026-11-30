@@ -49,9 +49,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "List.zipWith._at_.List.zip.spec_0._redArg",
       callee := "List.zipWith._at_.List.zip.spec_0._redArg", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.pageTableUnmap",
-      callee := "List.appendTR._redArg", count := 6 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.pageTableUnmap",
-      callee := "SeLe4n.Kernel.Architecture.recordPhysicalWrites", count := 3 }
+      callee := "SeLe4n.Kernel.Architecture.recordPhysicalWrites", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.pageTableUnmap",
       callee := "SeLe4n.Model.SystemState.recordPhysicalWriteWords._redArg", count := 6 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.saveCapturedFrameImpl",

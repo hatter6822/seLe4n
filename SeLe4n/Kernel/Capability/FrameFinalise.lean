@@ -272,7 +272,7 @@ theorem detachPageTables_eq_ok_state :
 /-- **Each orphaned table is out of its root, and nothing translates through the
 slot it held** — the teardown's result on a well-formed state
 (`pageTablesDetached_of_teardown`). -/
-def pageTablesDetached (st : SystemState) (orphans : List (SeLe4n.ObjId × PageTableInstall)) :
+noncomputable def pageTablesDetached (st : SystemState) (orphans : List (SeLe4n.ObjId × PageTableInstall)) :
     Bool :=
   orphans.all fun o =>
     match st.getVSpaceRoot? o.2.root with
