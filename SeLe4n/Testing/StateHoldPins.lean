@@ -87,7 +87,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.Lifecycle.Suspend.suspendPerform",
       callee := "SeLe4n.Model.SystemState.updateTcbImpl._at_.SeLe4n.Kernel.Lifecycle.Suspend.clearPendingState.spec_0", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Lifecycle.Suspend.suspendPerform",
-      callee := "SeLe4n.Model.SystemState.updateTcbImpl._at_.SeLe4n.Kernel.endpointReceiveDual.spec_1", count := 1 }
+      callee := "SeLe4n.Model.SystemState.updateTcbImpl._at_.SeLe4n.Kernel.Lifecycle.Suspend.suspendPerform.spec_0", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.LinkedQueue.walk",
       callee := "SeLe4n.Kernel.LinkedQueue.walk", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.PriorityInheritance.propagatePipChainCrossCore",

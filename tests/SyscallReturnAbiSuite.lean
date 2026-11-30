@@ -1283,6 +1283,12 @@ private def runBlockedWaiterStagingWitnesses : IO Unit := do
         (out == .blocks)
       assertBool "9g: nothing is staged into the suspended caller's context (x0 keeps its capability pointer)"
         ((stagedFrame st' callerTid).x0 == selfTcbCapPtr.toUInt64)
+      -- WS-SX SX45: seL4's `suspend` runs `updateRestartPC` on a `Running`
+      -- target, so a thread that suspends itself resumes past its `SVC`: its
+      -- saved program counter is the one it trapped with
+      assertBool "9g: a self-suspended caller keeps its program counter (resumes past its SVC)"
+        ((st'.getTcb? callerTid).map (·.registerContext.pc) ==
+          (twoThreadState.getTcb? callerTid).map (·.registerContext.pc))
   -- 9g'' — a caller whose TCB its own syscall destroyed (its last capability
   -- deleted) has no context to answer: no frame, whatever it issued
   assertBool "9g'': a caller with no TCB left is answered nothing (.blocks, no frame)"
@@ -1304,6 +1310,12 @@ private def runBlockedWaiterStagingWitnesses : IO Unit := do
       assertBool "9g': the caller's registers are the ones it trapped with (no write)"
         (postFrame.x0 == epCapNoGrantPtr.toUInt64 && postFrame.x2 == 7 && postFrame.x3 == 8 &&
           postFrame != preFrame)
+      -- WS-SX SX45: seL4-MCS's `sendIPC` leaves the caller `Inactive` without
+      -- `updateRestartPC`, so its restart PC stays the `SVC`: a resume
+      -- re-issues the call
+      assertBool "9g': the unanswered caller's program counter is its restart PC (its SVC)"
+        ((st'.getTcb? peerTid).map (·.registerContext.pc) ==
+          (twoThreadState.getTcb? peerTid).map (fun t => t.registerContext.pc - 4))
   -- 9h — capability-transfer honesty (PR #866 round-2): the staged
   -- extraCaps is the INSTALLED count, never the requested one
   match capsSendScenario epCapNoGrantPtr with

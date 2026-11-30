@@ -220,11 +220,11 @@ theorem endpointQueuePopHead_then_inactiveStore_runQueueEntryStage {st st1 st2 :
     (hPop : endpointQueuePopHead endpointId isReceiveQ st = .ok (r, rTcb, st1))
     (hS : storeTcbIpcStateAndMessage st1 r .ready none = .ok st2) (hB : rTcb.ipcState ≠ .ready) :
     SystemState.RunQueueEntryStage st
-      (st2.updateTcb r fun t => { t with threadState := .Inactive }) := by
+      (st2.updateTcb r (TCB.inactiveAfterCall true)) := by
   have P := endpointQueuePopHead_runQueueStage hPop
   have S := storeTcbIpcStateAndMessage_runQueueStage hS rfl
   have W := SystemState.RunQueueLinkStage.updateTcb st2 r
-    (f := fun t => { t with threadState := .Inactive }) (fun _ _ => rfl)
+    (f := (TCB.inactiveAfterCall true)) (fun _ _ => rfl)
   refine SystemState.RunQueueEntryStage.of_inv (P.1.trans (S.1.trans W)) fun h0 _ _ => ?_
   have hE : ∃ ep, st.objects[endpointId]? = some (.endpoint ep) := by
     unfold endpointQueuePopHead SystemState.getObject? at hPop

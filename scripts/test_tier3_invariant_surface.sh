@@ -959,7 +959,7 @@ run_check "INVARIANT" bash -lc 'rg -U -n "^def endpointReceiveDualOnCoreChecked[
 # it to the reply object, both on the entry state before the pop.
 run_check "INVARIANT" rg -n '^theorem receiveCallNoLinkTake_inPlace($|[ ({:\[\]])' SeLe4n/Kernel/IPC/CrossCore/EndpointReceiveInPlace.lean
 run_check "INVARIANT" rg -n '^theorem receiveCallTake_inPlace_facts($|[ ({:\[\]])' SeLe4n/Kernel/IPC/CrossCore/EndpointReceiveInPlace.lean
-run_check "INVARIANT" bash -lc 'rg -U -n "^def endpointReceiveDualOnCoreChecked[^\n]*(\n([ \t][^\n]*)?)*else if receiveCallNoLinkTakesInPlace st endpointId receiver s sTcb replyId\.isSome then\n[ \t]*let popped := storePopHeadCode st endpointId false s sTcb\.queueNextCode\n[ \t]*let msg := blockedSenderMessage popped s sTcb\n[ \t]*\(\(\(popped\.updateTcb s receiverReady\)\.updateTcb s callerInactive\)\.updateTcb receiver" SeLe4n/Kernel/IPC/CrossCore/EndpointReceiveInPlace.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^def endpointReceiveDualOnCoreChecked[^\n]*(\n([ \t][^\n]*)?)*else if receiveCallNoLinkTakesInPlace st endpointId receiver s sTcb replyId\.isSome then\n[ \t]*let popped := storePopHeadCode st endpointId false s sTcb\.queueNextCode\n[ \t]*let msg := blockedSenderMessage popped s sTcb\n[ \t]*\(\(\(popped\.updateTcb s receiverReady\)\.updateTcb s \(TCB\.inactiveAfterCall true\)\)\.updateTcb receiver" SeLe4n/Kernel/IPC/CrossCore/EndpointReceiveInPlace.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^def endpointReceiveDualOnCoreChecked[^\n]*(\n([ \t][^\n]*)?)*if receiveCallTakesReplyInPlace st endpointId receiver s sTcb rid then\n[ \t]*let popped := storePopHeadCode st endpointId false s sTcb\.queueNextCode\n[ \t]*let msg := blockedSenderMessage popped s sTcb\n[ \t]*\(\(\(\(\(\(popped\.updateTcb s \(callCallerTcb endpointId receiver\)\)\.modifyObject" SeLe4n/Kernel/IPC/CrossCore/EndpointReceiveInPlace.lean'
 # Its block path decides the enqueue, the stash check and the stasher record
 # on the entry state, so a reply object it may not stash refuses before the
@@ -5414,7 +5414,13 @@ run_check "INVARIANT" rg -n '^      e ▸ offCoreFree_of_notReady hD hRT hBNR hB
 run_check "INVARIANT" rg -n '^            \(endpointReplyCrossCoreDispatchChecked_ok_target_notReady hR\)\)$' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/SavedRegistersCallReply.lean
 run_check "INVARIANT" rg -n '^    exact hW \(sendArm_savedRegsWrittenFree _ P hRT hBNR hSend hClr\)$' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/SavedRegistersDispatch.lean
 run_check "INVARIANT" rg -n '^        \(receiveArm_savedRegsWrittenFree _ hIR hHR hFr hRecv hHand\)\)$' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/SavedRegistersDispatch.lean
-run_check "INVARIANT" rg -n '^      exact hW \(callArm_savedRegsWrittenFree _ P hRT hBNR hCall\)$' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/SavedRegistersDispatch.lean
+run_check "INVARIANT" rg -n '^      exact hW \(callArm_savedRegsWrittenFree _ P hRT hBNR hFr hCall\)$' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/SavedRegistersDispatch.lean
+# WS-SX SX45: a Call that links no reply leaves its caller `Inactive` at its restart PC (a system call), its context kept (a fault); the census says so
+run_check "INVARIANT" rg -n '^@\[inline\] def TCB\.inactiveAfterCall \(rewind : Bool\) \(t : TCB\) : TCB :=$' SeLe4n/Model/Object/Types.lean
+run_check "INVARIANT" rg -n '^                      \(TCB\.inactiveAfterCall payload\.rewindsCaller\), \.ok w\.2\)$' SeLe4n/Kernel/IPC/CrossCore/EndpointCall.lean
+run_check "INVARIANT" rg -n '^theorem endpointCallCrossCoreDispatch_fault_savedRegsUnwritten ' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/SavedRegistersCallReply.lean
+run_check "INVARIANT" rg -n '^    have h1 := endpointCallCrossCoreDispatch_fault_savedRegsUnwritten$' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/SavedRegistersDispatch.lean
+run_check "INVARIANT" rg -n '^      have hNC := \(endpointCallCrossCoreDispatchChecked_caller_not_runnable ctx epId tid _ ec st$' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/ExecutingBankDispatch.lean
 run_check "INVARIANT" rg -n '^    exact hW \(replyTransferOnCoreChecked_savedRegsWrittenFree P\.dequeued hRT hBNR hInv h\)$' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/SavedRegistersDispatch.lean
 run_check "INVARIANT" rg -n '^      exact hW \(notificationSignalArm_savedRegsWrittenFree P hRT hBNR hSig\)$' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/SavedRegistersDispatch.lean
 run_check "INVARIANT" rg -n '^      exact hW \(declassifySignalArm_savedRegsWrittenFree P hRT hBNR hSig\)$' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/SavedRegistersDispatch.lean

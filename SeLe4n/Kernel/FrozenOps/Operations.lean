@@ -827,7 +827,7 @@ def frozenEndpointReceive (endpointId : SeLe4n.ObjId)
                     let senderStored := (TCB.setIpcState { senderTcb' with pendingMessage := none } senderNext)
                     let senderTcbUpdated :=
                       if senderWasCall && !senderLinks then
-                        { senderStored with threadState := .Inactive }
+                        senderStored.inactiveAfterCall true
                       else senderStored
                     match frozenStoreTcb sender senderTcbUpdated st' with
                     | .error e => .error e
@@ -979,7 +979,7 @@ def frozenEndpointCall (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId)
                         | .error e => .error e
                         | .ok st3 =>
                             let st4 := frozenMapTcbAt (frozenRemoveRunnable st3 caller) caller
-                              fun t => { t with threadState := .Inactive }
+                              (TCB.inactiveAfterCall payload.rewindsCaller)
                             .ok ((), frozenTaintFlow st4 receiver.toObjId caller.toObjId)
                 | none => .error .objectNotFound
         | none =>

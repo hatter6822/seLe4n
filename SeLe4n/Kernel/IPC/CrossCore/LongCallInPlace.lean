@@ -272,16 +272,16 @@ theorem stageWokenDelivery_performCallRendezvous_long (st : SystemState)
 wake's (`ipcBufferReadsAgree_sendWoken`), the caller's deschedule and its
 `Inactive` write, never a VSpace root, a buffer address or the machine. -/
 theorem ipcBufferReadsAgree_storeCallNoReplyReady (st : SystemState)
-    (endpointId : SeLe4n.ObjId) (caller r : SeLe4n.ThreadId) (nextCode : Nat)
+    (endpointId : SeLe4n.ObjId) (caller r : SeLe4n.ThreadId) (rewind : Bool) (nextCode : Nat)
     (core : Concurrency.CoreId) (hNo : st.objects.noResizeDue) :
-    ipcBufferReadsAgree (storeCallNoReplyReady st endpointId caller r nextCode core) st := by
+    ipcBufferReadsAgree (storeCallNoReplyReady st endpointId caller r rewind nextCode core) st := by
   unfold storeCallNoReplyReady descheduleInactive
   have a1 := ipcBufferReadsAgree_sendWoken st endpointId r nextCode core hNo
   have h0 : (storeSendRendezvousReady st endpointId r nextCode).objects.noResizeDue :=
     storeSendRendezvousWith_noResizeDue st endpointId r (ThreadId.ofOptCode nextCode)
       receiveReadyTcb hNo
   have h1 := wakeThread_noResizeDue _ r core h0
-  exact (ipcBufferReadsAgree_updateTcb _ caller callerInactiveTcb (fun _ => ⟨rfl, rfl⟩)
+  exact (ipcBufferReadsAgree_updateTcb _ caller (TCB.inactiveAfterCall rewind) (fun _ => ⟨rfl, rfl⟩)
     (removeRunnableOnCore_noResizeDue _ _ _ h1)).trans
     ((ipcBufferReadsAgree_removeRunnableOnCore _ caller core).trans a1)
 
@@ -293,7 +293,7 @@ caller's buffer into its own (`deliverLongSendFrame`). -/
     (caller r : SeLe4n.ThreadId) (nextCode : Nat)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
     (badgeWord : SeLe4n.Badge) (badged : Bool) (core : Concurrency.CoreId) : SystemState :=
-  deliverLongSendFrame (storeCallNoReplyReady st endpointId caller r nextCode core) r
+  deliverLongSendFrame (storeCallNoReplyReady st endpointId caller r true nextCode core) r
     layout rf len caller badgeWord badged 0
 
 /-- **The staged long no-reply call is the delivered one**, its inline words
@@ -306,16 +306,16 @@ theorem stageWokenDelivery_callNoReply_long (st : SystemState)
     Architecture.stageWokenDelivery
         (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r next
           (longSendMessage layout rf st caller len (SeLe4n.Badge.opt badgeWord badged))) r
-          core).1 caller core)
+          core).1 caller true core)
         (some r) 0 =
       performCallNoReplyDeliveredLong st endpointId caller r (ThreadId.optCode next) layout rf len
         badgeWord badged core := by
-  have hNoS := storeCallNoReplyReady_noResizeDue st endpointId caller r
+  have hNoS := storeCallNoReplyReady_noResizeDue st endpointId caller r true
     (ThreadId.optCode next) core hNo
   unfold performCallNoReplyDeliveredLong
-  rw [storeCallNoReply_eq_hold _ _ _ _ _ _ _ hNo, Architecture.stageWokenDelivery_some,
+  rw [storeCallNoReply_eq_hold _ _ _ _ _ _ _ _ hNo, Architecture.stageWokenDelivery_some,
     deliverLongSendFrame_eq _ st r caller layout rf len badgeWord badged 0 hNoS
-      (ipcBufferReadsAgree_storeCallNoReplyReady st endpointId caller r _ core hNo).words
+      (ipcBufferReadsAgree_storeCallNoReplyReady st endpointId caller r true _ core hNo).words
       hSize hLen]
 
 end SeLe4n.Kernel

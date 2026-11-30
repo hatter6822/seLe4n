@@ -706,6 +706,15 @@ and receives no reply. -/
 @[inline] def SendPayload.canLinkReply (p : SendPayload) : Bool :=
   p.grant || p.grantReply
 
+/-- WS-SX SX45: **whether a call through this payload that links no reply
+moves its caller's program counter to its restart PC** (`TCB.inactiveAfterCall`):
+a system call's caller restarts at its `SVC`; a fault sender restarts where its
+fault record says, which the delivery records after the call, so its context
+is left as the fault found it. -/
+@[inline] def SendPayload.rewindsCaller : SendPayload → Bool
+  | .frame _ _ _ => true
+  | .fault _ _ _ _ => false
+
 /-- **Whether a call that finds `receiver` waiting is linked to its reply
 object**: seL4's `reply != NULL && (canGrant || canGrantReply)` in `sendIPC`
 -- the receiver stashed a reply object on its receive

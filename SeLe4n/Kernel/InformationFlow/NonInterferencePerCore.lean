@@ -1106,7 +1106,7 @@ theorem endpointReceiveDual_confinedToBootCore (st st' : SystemState)
               | ok st2 =>
                 simp only [hStore] at hStep
                 cases hStore2 : storeTcbIpcStateAndMessage
-                    (st2.updateTcb sender fun t => { t with threadState := .Inactive }) receiver
+                    (st2.updateTcb sender (TCB.inactiveAfterCall true)) receiver
                     .ready (some (blockedSenderMessage st1 sender senderTcb)) with
                 | error e => simp [hStore2] at hStep
                 | ok st3 =>
@@ -1119,8 +1119,8 @@ theorem endpointReceiveDual_confinedToBootCore (st st' : SystemState)
                       hStore) ?_
                   refine observableSlotsConfinedToCore_trans
                     (observableSlotsConfinedToCore_of_scheduler_machine_eq _
-                      (SystemState.updateTcb_scheduler st2 sender (fun t => { t with threadState := .Inactive }))
-                      (SystemState.updateTcb_machine st2 sender (fun t => { t with threadState := .Inactive }))) ?_
+                      (SystemState.updateTcb_scheduler st2 sender ((TCB.inactiveAfterCall true)))
+                      (SystemState.updateTcb_machine st2 sender ((TCB.inactiveAfterCall true)))) ?_
                   exact storeTcbIpcStateAndMessage_confinedToCore _ st3 receiver _ _ bootCoreId
                     hStore2
             rw [if_pos hLk] at hStep

@@ -44,17 +44,19 @@ theorem contextMatchesCurrentOnCore_of_stepCovers_writtenFree {e : CoreId} {s0 s
 
 /-- **A refused reply-receive keeps the executing core's bank match** (WS-SX
 SX34): every leg it ran before it stopped covers the other cores, and it writes
-only the answered caller's saved registers, which no other core held. -/
+only the answered caller's saved registers and the send queue's head's, which
+no other core held. -/
 theorem replyRecvTransferStoppedState_contextMatchesCurrentOnCore {epId : SeLe4n.ObjId}
     {tid : SeLe4n.ThreadId} {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId} {label : Nat}
     {msg : IpcMessage} {grant : Bool} {e : CoreId} {st : SystemState}
-    (hD : st.currentDequeuedUnique) (hRT : st.residentsHaveTcbs) (hBNR : st.blockedNotResident)
+    (hD : st.currentDequeuedUnique) (hQ : queueHeadBlockedConsistent st)
+    (hRT : st.residentsHaveTcbs) (hBNR : st.blockedNotResident)
     (hInv : st.objects.invExt) (hM : contextMatchesCurrentOnCore st e) :
     contextMatchesCurrentOnCore
       (replyRecvTransferStoppedState epId tid rid prevCaller label msg grant e st) e :=
   contextMatchesCurrentOnCore_of_stepCovers_writtenFree
     (replyRecvTransferStoppedState_stepCovers (otherCore e) hInv).1
-    (replyRecvTransferStoppedState_savedRegsWrittenFree hD hRT hBNR hInv).1 hM
+    (replyRecvTransferStoppedState_savedRegsWrittenFree hD hQ hRT hBNR hInv).1 hM
 
 /-- WS-ZA ZA6.28: **the syscall dispatch leaves the executing core's bank
 matching after the commit's staging**: from a match before the dispatch and
@@ -136,7 +138,7 @@ theorem syscallDispatchFromAbi_stagedContextMatches {ctx : LabelingContext} {e :
           (fun _ _ x hx => hx.trans (savedRegsWrittenFree.of_kept (W := fun _ => False)
               (savedRegsKeptExcept.of_objectsAgreeOffTaint
                 (applySyscallTaint_objectsAgreeOffTaint _ _ _)) fun _ h => h.elim)) ?_
-        exact (replyRecvTransferStoppedState_savedRegsWrittenFree E1.dequeued hRT1 hBNR1 iW).1
+        exact (replyRecvTransferStoppedState_savedRegsWrittenFree E1.dequeued E1.queueHeads hRT1 hBNR1 iW).1
       · -- WS-SX SX36.1: the after-reply stop covers the other cores and writes
         -- only the answered caller's saved registers
         have hRT1 : (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6
@@ -160,7 +162,7 @@ theorem syscallDispatchFromAbi_stagedContextMatches {ctx : LabelingContext} {e :
         · rw [h0]; exact .refl _
         · rw [h1]; exact replyTransferOnCoreChecked_savedRegsWrittenFree E1.dequeued hRT1 hBNR1 iW hR
         · rw [h2]
-          exact (replyRecvTransferThenStoppedState_savedRegsWrittenFree E1.dequeued hRT1 hBNR1 iW).1
+          exact (replyRecvTransferThenStoppedState_savedRegsWrittenFree E1.dequeued E1.queueHeads hRT1 hBNR1 iW).1
       · rw [hX]
         obtain ⟨c1, i1⟩ := cancelReplyHolder_stepCovers (otherCore e) _ hd e iW
         refine ⟨contextMatchesCurrentOnCore_of_savedRegs

@@ -594,7 +594,7 @@ theorem endpointReceiveDualOnCore_stepCovers (e : CoreId) {endpointId : SeLe4n.O
             · rename_i st2 hRdy
               have hF2 := hF1.trans (storeTcbIpcStateAndMessage_keyFrame hF1.2.2 hRdy)
               have hF3 := hF2.trans (updateTcb_keyFrame st2 sender
-                (f := fun t => { t with threadState := .Inactive }) (fun _ => rfl) hF2.2.2)
+                (f := (TCB.inactiveAfterCall true)) (fun _ => rfl) hF2.2.2)
               split
               · rename_i st4 hRcv
                 have hF4 := hF3.trans (storeTcbIpcStateAndMessage_keyFrame hF3.2.2 hRcv)
@@ -912,7 +912,7 @@ theorem endpointCallOnCore_stepCovers (e : CoreId) {endpointId : SeLe4n.ObjId}
             have hF2 := hF1.trans (storeTcbReceiveComplete_keyFrame hF1.2.2 hRC)
             obtain ⟨hW, hWInv⟩ := wakeThread_stepCovers e st2 receiver executingCore hF2.2.2
             have hF := updateTcb_keyFrame (removeRunnableOnCore _ caller executingCore) caller
-              (f := fun tcb => { tcb with threadState := .Inactive }) (fun _ => rfl)
+              (f := (TCB.inactiveAfterCall payload.rewindsCaller)) (fun _ => rfl)
               (removeRunnableOnCore_objects_invExt _ _ _ hWInv)
             exact ⟨stepCovers_trans (stepCovers_trans (stepCovers_trans hF2.stepCovers hW)
               (removeRunnableOnCore_stepCovers e _ _ _)) hF.stepCovers, hF.2.2⟩

@@ -426,7 +426,7 @@ report and the caller's overflow words. -/
     (badgeWord : SeLe4n.Badge) (badged : Bool) (core : Concurrency.CoreId)
     (sv : Option Capability) (sb : SeLe4n.VAddr) (sroot : Option Capability) (count : Nat)
     (rv : Option Capability) (rb : SeLe4n.VAddr) (rroot : Option Capability) : SystemState :=
-  let X := storeCallNoReplyReady st endpointId caller r nextCode core
+  let X := storeCallNoReplyReady st endpointId caller r true nextCode core
   capTransferK X endpointId sv sb sroot count rv rb rroot fun free dcn dsl n x0 x1 x2 a0 b0 a1 b1 a2 b2 =>
     deliverLongCapsFrame
       (capStepsInfo endpointId true x0 x1 x2 a0 b0 a1 b1 a2 b2 dcn dsl X 0 n free 0 0)
@@ -445,24 +445,24 @@ theorem callNoReplyCaps_eq_deliveredLong (st : SystemState) (endpointId : SeLe4n
         (capTargetOf st rt)
         (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r next
           (longSendMessage layout rf st caller len (SeLe4n.Badge.opt badgeWord badged))) r
-          core).1 caller core) with
+          core).1 caller true core) with
       | .ok (s, st'') => Architecture.stageWokenDelivery st'' (some r) s.capInfo
       | .error _ => st) =
       performCallNoReplyCapsDeliveredLong st endpointId caller r (ThreadId.optCode next) layout rf
         len badgeWord badged core ctcb.spaceCells[2] ctcb.ipcBuffer ctcb.spaceCells[0] count
         rt.spaceCells[2] rt.ipcBuffer rt.spaceCells[0] := by
-  have hNoX := storeCallNoReplyReady_noResizeDue st endpointId caller r
+  have hNoX := storeCallNoReplyReady_noResizeDue st endpointId caller r true
     (ThreadId.optCode next) core hNo
-  have hA := ipcBufferReadsAgree_storeCallNoReplyReady st endpointId caller r
+  have hA := ipcBufferReadsAgree_storeCallNoReplyReady st endpointId caller r true
     (ThreadId.optCode next) core hNo
   unfold performCallNoReplyCapsDeliveredLong
   have hK := capTransferK_eq
-    (storeCallNoReplyReady st endpointId caller r (ThreadId.optCode next) core)
+    (storeCallNoReplyReady st endpointId caller r true (ThreadId.optCode next) core)
     endpointId ctcb count rt
     (fun i Y => deliverLongCapsFrame i Y r layout rf len caller badgeWord badged)
   simp only at hK
-  rw [hK, hA.frameCapRequestOf, hA.capTargetOf, storeCallNoReply_eq_hold _ _ _ _ _ _ _ hNo]
-  generalize storeCallNoReplyReady st endpointId caller r (ThreadId.optCode next) core = X
+  rw [hK, hA.frameCapRequestOf, hA.capTargetOf, storeCallNoReply_eq_hold _ _ _ _ _ _ _ _ hNo]
+  generalize storeCallNoReplyReady st endpointId caller r true (ThreadId.optCode next) core = X
     at hNoX hA
   rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) r _ _ _ X hNoX]
   obtain ⟨s, Y1, hT⟩ := receiveTransferCaps_ok (frameCapRequestOf st ctcb count)
@@ -568,7 +568,7 @@ from the caller's saved registers before the take.  No thread is woken. -/
     (sv : Option Capability) (sb : SeLe4n.VAddr) (sroot : Option Capability) (count : Nat)
     (rv : Option Capability) (rb : SeLe4n.VAddr) (rroot : Option Capability) : SystemState :=
   let X := (((storePopHead st endpointId false s (ThreadId.ofOptCode nextCode)).updateTcb
-    s receiverReady).updateTcb s callerInactive).updateTcb receiver receiverReady
+    s receiverReady).updateTcb s (TCB.inactiveAfterCall true)).updateTcb receiver receiverReady
   capTransferK X endpointId sv sb sroot count rv rb rroot fun free dcn dsl n x0 x1 x2 a0 b0 a1 b1 a2 b2 =>
     finishTakeCaps (capStepsInfo endpointId true x0 x1 x2 a0 b0 a1 b1 a2 b2 dcn dsl X 0 n free 0 0)
       (capStepsApply endpointId true rv rb x0 x1 x2 a0 b0 a1 b1 a2 b2 dcn dsl 0 n free X)
@@ -585,7 +585,7 @@ it. -/
     (sv : Option Capability) (sb : SeLe4n.VAddr) (sroot : Option Capability) (count : Nat)
     (rv : Option Capability) (rb : SeLe4n.VAddr) (rroot : Option Capability) : SystemState :=
   let X := (((storePopHead st endpointId false s (ThreadId.ofOptCode nextCode)).updateTcb
-    s receiverReady).updateTcb s callerInactive).updateTcb receiver receiverReady
+    s receiverReady).updateTcb s (TCB.inactiveAfterCall true)).updateTcb receiver receiverReady
   capTransferK X endpointId sv sb sroot count rv rb rroot fun free dcn dsl n x0 x1 x2 a0 b0 a1 b1 a2 b2 =>
     finishTakeCapsLong (capStepsInfo endpointId true x0 x1 x2 a0 b0 a1 b1 a2 b2 dcn dsl X 0 n free 0 0)
       (capStepsApply endpointId true rv rb x0 x1 x2 a0 b0 a1 b1 a2 b2 dcn dsl 0 n free X)
@@ -597,14 +597,14 @@ theorem ipcBufferReadsAgree_callNoLinkTakeReady (st : SystemState) (endpointId :
     (s : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (receiver : SeLe4n.ThreadId)
     (hNo : st.objects.noResizeDue) :
     ipcBufferReadsAgree ((((storePopHead st endpointId false s next).updateTcb
-      s receiverReady).updateTcb s callerInactive).updateTcb receiver receiverReady) st := by
+      s receiverReady).updateTcb s (TCB.inactiveAfterCall true)).updateTcb receiver receiverReady) st := by
   have hR : ∀ t : TCB, (receiverReady t).spaceCells[2] = t.spaceCells[2] ∧
       (receiverReady t).ipcBuffer = t.ipcBuffer := fun _ => ⟨rfl, rfl⟩
   have h1 := storePopHead_noResizeDue st endpointId false s next hNo
   have h2 := updateTcb_noResizeDue _ s receiverReady h1
-  have h3 := updateTcb_noResizeDue _ s callerInactive h2
+  have h3 := updateTcb_noResizeDue _ s (TCB.inactiveAfterCall true) h2
   exact (ipcBufferReadsAgree_updateTcb _ receiver receiverReady hR h3).trans
-    ((ipcBufferReadsAgree_updateTcb _ s callerInactive (fun _ => ⟨rfl, rfl⟩) h2).trans
+    ((ipcBufferReadsAgree_updateTcb _ s (TCB.inactiveAfterCall true) (fun _ => ⟨rfl, rfl⟩) h2).trans
       ((ipcBufferReadsAgree_updateTcb _ s receiverReady hR h1).trans
         (ipcBufferReadsAgree_storePopHead st endpointId false s next hNo)))
 

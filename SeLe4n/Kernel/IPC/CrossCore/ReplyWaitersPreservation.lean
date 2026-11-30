@@ -152,7 +152,7 @@ theorem endpointCallOnCore_preserves_replyWaitersConsistent (endpointId : SeLe4n
               rw [replyViews_storeTcbReceiveComplete hI1 hStore, hV1]
               exact ReplyViews.setServer_of_server hRF
             show ReplyViews.consistent _
-            rw [replyViews_updateTcb_eq _ _ (f := fun t => { t with threadState := .Inactive })
+            rw [replyViews_updateTcb_eq _ _ (f := (TCB.inactiveAfterCall payload.rewindsCaller))
                 (removeRunnableOnCore_objects_invExt _ _ _
                   (wakeThread_preserves_objects_invExt _ _ _ hI2)) (fun _ => rfl),
               removeRunnableOnCore_replyViews_eq,
@@ -255,10 +255,10 @@ theorem endpointReceiveDualOnCore_preserves_replyWaitersConsistent (endpointId :
                 rw [replyViews_storeTcbIpcStateAndMessage hI1 hStore, hV1]
                 exact ReplyViews.setServer_of_server hSF
               have hIU := SystemState.updateTcb_preserves_objects_invExt st'' sender
-                (fun t => { t with threadState := .Inactive }) hI2
-              have hV3 : (st''.updateTcb sender (fun t => { t with threadState := .Inactive })).replyViews
+                ((TCB.inactiveAfterCall true)) hI2
+              have hV3 : (st''.updateTcb sender ((TCB.inactiveAfterCall true))).replyViews
                   = st.replyViews := by
-                rw [replyViews_updateTcb_eq _ _ (f := fun t => { t with threadState := .Inactive })
+                rw [replyViews_updateTcb_eq _ _ (f := (TCB.inactiveAfterCall true))
                   hI2 (fun _ => rfl), hV2]
               split
               · rename_i st4 hR

@@ -11,9 +11,12 @@ WS-ZA ZA6.26.  The `.call`, `.receive`, `.reply` and `.replyRecv` arms of
 `dispatchWithCapChecked`, each read as the threads it writes
 (`savedRegsWrittenFree`, at the entry's start).
 
-* **The transitions write no saved register** (`savedRegsUnwritten`).  The
-  call blocks its caller and hands its receiver the message as a pending
-  message; the reply links, the scheduling-context lend and its return, the
+* **The transitions write no saved register** (`savedRegsUnwritten`), but for
+  a call that links no reply (WS-SX SX45): it leaves its caller `Inactive` with
+  its program counter at its restart PC, so the call writes its caller
+  (`callWritten`, for a system call alone) and the receive the send queue's head
+  (`sendQueueHead`).  The call blocks its caller and hands its receiver the
+  message as a pending message; the reply links, the scheduling-context lend and its return, the
   priority-inheritance walks and the deschedules write reply objects, binding
   words, boosts and run-queue links; the reply's delivery and the receive's
   completion are pending messages and IPC states.
@@ -185,72 +188,100 @@ end savedRegsUnwritten
 
 /-! ### Call -/
 
-/-- The per-core call writes no saved register: the rendezvous hands the
-receiver the message as a pending message, wakes it, blocks the caller on its
-reply, links the reply objects, deschedules the caller and queues it on the
-server's reply waiters; a call that links no reply hands the message over,
-wakes the receiver, deschedules the caller and writes it `Inactive`; the block appends the caller, stores its state,
-deschedules it and records its capability's bits. -/
-theorem endpointCallOnCore_savedRegsUnwritten (endpointId : SeLe4n.ObjId)
+/-- A step that writes only threads of `W`, then one that writes none. -/
+theorem savedRegsKeptExcept.thenUnwritten {W : SeLe4n.ThreadId → Prop} {a b c : SystemState}
+    (h : savedRegsKeptExcept W a b ∧ b.objects.invExt) (h' : savedRegsUnwritten b c) :
+    savedRegsKeptExcept W a c ∧ c.objects.invExt :=
+  ⟨h.1.trans h'.kept, h'.2⟩
+
+/-- WS-SX SX45: **the thread a call may write**: its caller, when the call is a
+system call (`SendPayload.rewindsCaller`), whose program counter a reply-less
+rendezvous moves to its restart PC. -/
+def callWritten (caller : SeLe4n.ThreadId) (payload : SendPayload) (t : SeLe4n.ThreadId) : Prop :=
+  t = caller ∧ payload.rewindsCaller = true
+
+/-- WS-SX SX45: **the per-core call writes only its caller's saved registers**:
+the rendezvous hands the receiver the message as a pending message, wakes it,
+blocks the caller on its reply, links the reply objects, deschedules the caller
+and queues it on the server's reply waiters, none a saved register; a call that
+links no reply hands the message over, wakes the receiver, deschedules the
+caller and writes it `Inactive`, its program counter at its restart PC
+(`TCB.inactiveAfterCall`) -- the caller's saved registers, for a system call
+alone: a fault sender's context is left as the fault found it
+(`SendPayload.rewindsCaller`), so a fault's call writes none; the block appends
+the caller, stores its state, deschedules it and records its capability's
+bits. -/
+theorem endpointCallOnCore_savedRegsKept (endpointId : SeLe4n.ObjId)
     (caller : SeLe4n.ThreadId) (payload : SendPayload) (c : CoreId) {st : SystemState}
     (hInv : st.objects.invExt) :
-    savedRegsUnwritten st (endpointCallOnCore endpointId caller payload c st).1 := by
+    savedRegsKeptExcept (callWritten caller payload) st
+        (endpointCallOnCore endpointId caller payload c st).1 ∧
+      (endpointCallOnCore endpointId caller payload c st).1.objects.invExt := by
+  have U : ∀ {s : SystemState}, savedRegsUnwritten st s →
+      savedRegsKeptExcept (callWritten caller payload) st s ∧ s.objects.invExt :=
+    fun h => ⟨h.kept, h.2⟩
   unfold endpointCallOnCore
   split
   · split
     · split
       · split
-        · exact .refl hInv
+        · exact U (.refl hInv)
         · rename_i receiver _tcb st1 hPop
           have h1 := endpointQueuePopHead_savedRegsUnwritten hInv hPop
           split
-          · exact .refl hInv
+          · exact U (.refl hInv)
           · rename_i st2 hRdy
             have h2 := h1.trans (savedRegsUnwritten.of_storeTcbIpcStateAndMessage h1.2 hRdy)
             have hW := h2.trans (savedRegsUnwritten.of_wakeThread st2 receiver c h2.2)
             split
-            · exact .refl hInv
+            · exact U (.refl hInv)
             · rename_i st4 hBlk
               have h4 := hW.trans (savedRegsUnwritten.of_storeTcbIpcStateAndMessage hW.2 hBlk)
               split
-              · exact .refl hInv
+              · exact U (.refl hInv)
               · rename_i st5 hLink
                 have h5 := h4.trans (savedRegsUnwritten.of_linkServerStashedReply h4.2 hLink)
                 have h6 := h5.trans (savedRegsUnwritten.of_removeRunnableOnCore st5 caller c h5.2)
-                exact h6.trans (savedRegsUnwritten.of_linkReplyWaiter _ _ _ h6.2)
-      · -- A call that links no reply: the receiver's delivery and wake, the
-        -- caller's deschedule, and its `Inactive` write, none a saved register.
+                exact U (h6.trans (savedRegsUnwritten.of_linkReplyWaiter _ _ _ h6.2))
+      · -- A call that links no reply: the receiver's delivery and wake and the
+        -- caller's deschedule write no saved register; its `Inactive` write
+        -- moves its program counter to its restart PC, the caller's alone.
         split
-        · exact .refl hInv
+        · exact U (.refl hInv)
         · rename_i receiver _tcb st1 hPop
           have h1 := endpointQueuePopHead_savedRegsUnwritten hInv hPop
           split
-          · exact .refl hInv
+          · exact U (.refl hInv)
           · rename_i st2 hRC
             split
-            · exact .refl hInv
+            · exact U (.refl hInv)
             have h2 := h1.trans (savedRegsUnwritten.of_storeTcbReceiveComplete h1.2 hRC)
             have hW := h2.trans (savedRegsUnwritten.of_wakeThread st2 receiver c h2.2)
             have h3 := hW.trans (savedRegsUnwritten.of_removeRunnableOnCore _ caller c hW.2)
-            exact ⟨h3.kept.trans (.updateTcb _ _ _ h3.2 fun _ => rfl),
-              SystemState.updateTcb_preserves_objects_invExt _ _ _ h3.2⟩
+            refine ⟨h3.kept.trans ?_, SystemState.updateTcb_preserves_objects_invExt _ _ _ h3.2⟩
+            cases hp : payload.rewindsCaller
+            · exact .updateTcb _ _ _ h3.2 fun x => by
+                simp only [TCB.inactiveAfterCall, Bool.false_eq_true, ↓reduceIte]
+            · exact .updateTcb_written _ _ _ h3.2 ⟨rfl, hp⟩
     · split
-      · exact .refl hInv
+      · exact U (.refl hInv)
       · rename_i st1 hEnq
         have h1 := endpointQueueEnqueue_savedRegsUnwritten hInv hEnq
         split
-        · exact .refl hInv
+        · exact U (.refl hInv)
         · rename_i st2 hBlk
           have h2 := h1.trans (savedRegsUnwritten.of_storeTcbIpcStateAndMessage h1.2 hBlk)
           have h3 := h2.trans (savedRegsUnwritten.of_removeRunnableOnCore st2 caller c h2.2)
-          exact h3.trans (savedRegsUnwritten.of_recordSendCap _ caller _ _ _ h3.2)
-  · split <;> exact .refl hInv
+          exact U (h3.trans (savedRegsUnwritten.of_recordSendCap _ caller _ _ _ h3.2))
+  · split <;> exact U (.refl hInv)
 
-theorem endpointCallWithCapsOnCore_savedRegsUnwritten (endpointId : SeLe4n.ObjId)
+theorem endpointCallWithCapsOnCore_savedRegsKept (endpointId : SeLe4n.ObjId)
     (caller : SeLe4n.ThreadId) (payload : SendPayload) (c : CoreId)
     {st : SystemState} (hInv : st.objects.invExt) :
-    savedRegsUnwritten st (endpointCallWithCapsOnCore endpointId caller payload c st).1 := by
-  have h0 := endpointCallOnCore_savedRegsUnwritten endpointId caller payload c hInv
+    savedRegsKeptExcept (callWritten caller payload) st
+        (endpointCallWithCapsOnCore endpointId caller payload c st).1 ∧
+      (endpointCallWithCapsOnCore endpointId caller payload c st).1.objects.invExt := by
+  have h0 := endpointCallOnCore_savedRegsKept endpointId caller payload c hInv
   unfold endpointCallWithCapsOnCore
   generalize endpointCallOnCore endpointId caller payload c st = r at h0
   obtain ⟨st1, r⟩ := r
@@ -261,15 +292,17 @@ theorem endpointCallWithCapsOnCore_savedRegsUnwritten (endpointId : SeLe4n.ObjId
     repeat' split
     all_goals first
       | exact h0
-      | (rename_i hU; exact h0.trans (receiveTransferCaps_savedRegsUnwritten h0.2 hU))
+      | (rename_i hU; exact savedRegsKeptExcept.thenUnwritten h0 (receiveTransferCaps_savedRegsUnwritten h0.2 hU))
 
-/-- The live call writes no saved register: the rendezvous, the lend to a
-passive receiver, and the chain walk from it. -/
-theorem endpointCallCrossCoreDispatch_savedRegsUnwritten (endpointId : SeLe4n.ObjId)
+/-- The live call writes only its caller's saved registers: the rendezvous,
+the lend to a passive receiver, and the chain walk from it. -/
+theorem endpointCallCrossCoreDispatch_savedRegsKept (endpointId : SeLe4n.ObjId)
     (caller : SeLe4n.ThreadId) (payload : SendPayload) (c : CoreId)
     {st : SystemState} (hInv : st.objects.invExt) :
-    savedRegsUnwritten st (endpointCallCrossCoreDispatch endpointId caller payload c st).1 := by
-  have h0 := endpointCallWithCapsOnCore_savedRegsUnwritten endpointId caller payload c hInv
+    savedRegsKeptExcept (callWritten caller payload) st
+        (endpointCallCrossCoreDispatch endpointId caller payload c st).1 ∧
+      (endpointCallCrossCoreDispatch endpointId caller payload c st).1.objects.invExt := by
+  have h0 := endpointCallWithCapsOnCore_savedRegsKept endpointId caller payload c hInv
   unfold endpointCallCrossCoreDispatch
   generalize endpointCallWithCapsOnCore endpointId caller payload c st = r at h0
   obtain ⟨st1, r⟩ := r
@@ -282,18 +315,35 @@ theorem endpointCallCrossCoreDispatch_savedRegsUnwritten (endpointId : SeLe4n.Ob
     all_goals first
       | exact h0
       | (rename_i hD
-         have h1 := h0.trans (savedRegsUnwritten.of_applyCallDonationOnCore h0.2 hD)
-         exact h1.trans (savedRegsUnwritten.of_propagate _ _ _ _ h1.2))
+         have h1 := savedRegsUnwritten.of_applyCallDonationOnCore h0.2 hD
+         exact savedRegsKeptExcept.thenUnwritten h0 (h1.trans (savedRegsUnwritten.of_propagate _ _ _ _ h1.2)))
 
-theorem endpointCallCrossCoreDispatchChecked_savedRegsUnwritten (ctx : LabelingContext)
+/-- WS-SX SX45: **a fault's call writes no saved register.**  seL4's fault
+delivery leaves a faulter its call links no reply to `Inactive` without moving
+its restart PC, which is the fault's own (`FaultContext.faultIP`, recorded after
+the call); the model writes its state alone (`SendPayload.rewindsCaller`), so
+the program counter a resume's fail-safe keeps (`discardPendingFault`, for a
+thread a core still holds) is the one the fault found, never a rewound one. -/
+theorem endpointCallCrossCoreDispatch_fault_savedRegsUnwritten (endpointId : SeLe4n.ObjId)
+    (caller : SeLe4n.ThreadId) (f : Fault) (fctx : FaultContext)
+    (badge : Option SeLe4n.Badge) (linkReply : Bool) (c : CoreId)
+    {st : SystemState} (hInv : st.objects.invExt) :
+    savedRegsUnwritten st
+      (endpointCallCrossCoreDispatch endpointId caller (.fault f fctx badge linkReply) c st).1 := by
+  obtain ⟨k, i⟩ := endpointCallCrossCoreDispatch_savedRegsKept endpointId caller
+    (.fault f fctx badge linkReply) c hInv
+  exact ⟨k.mono fun _ h => absurd h.2 (by simp [SendPayload.rewindsCaller]), i⟩
+
+theorem endpointCallCrossCoreDispatchChecked_savedRegsKept (ctx : LabelingContext)
     (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
     (c : CoreId) {st : SystemState} (hInv : st.objects.invExt) :
-    savedRegsUnwritten st
-      (endpointCallCrossCoreDispatchChecked ctx endpointId caller payload c st).1 := by
+    savedRegsKeptExcept (callWritten caller payload) st
+        (endpointCallCrossCoreDispatchChecked ctx endpointId caller payload c st).1 ∧
+      (endpointCallCrossCoreDispatchChecked ctx endpointId caller payload c st).1.objects.invExt := by
   unfold endpointCallCrossCoreDispatchChecked
   split
-  · exact endpointCallCrossCoreDispatch_savedRegsUnwritten _ _ _ _ hInv
-  · exact .refl hInv
+  · exact endpointCallCrossCoreDispatch_savedRegsKept _ _ _ _ hInv
+  · exact ⟨.refl _, hInv⟩
 
 /-! ### The donation returns and the reply objects -/
 
@@ -460,79 +510,117 @@ end savedRegsUnwritten
 
 /-! ### Receive -/
 
-/-- The per-core receive writes no saved register: a call rendezvous blocks the
-caller on its reply, links the reply objects, hands the receiver the message as
-a pending message and queues the caller on its reply waiters; a send rendezvous
-readies and wakes the sender and hands the receiver the message; the block runs
-the pre-receive cleanup, appends the receiver, stores its state, records the
-stashed reply and deschedules it. -/
-theorem endpointReceiveDualOnCore_savedRegsUnwritten (endpointId : SeLe4n.ObjId)
+/-- **The thread a receive may write**: the head of the endpoint's send queue
+at the receive's start. -/
+def sendQueueHead (st : SystemState) (endpointId : SeLe4n.ObjId) (t : SeLe4n.ThreadId) : Prop :=
+  (st.getEndpoint? endpointId).bind (·.sendQ.head) = some t
+
+/-- A step that adds no endpoint keeps the send queue's head it ends with. -/
+theorem sendQueueHead_of_backward {a b : SystemState} {endpointId : SeLe4n.ObjId}
+    {t : SeLe4n.ThreadId}
+    (hB : ∀ (o : SeLe4n.ObjId) (ep : Endpoint), b.objects[o]? = some (.endpoint ep) →
+      a.objects[o]? = some (.endpoint ep))
+    (h : sendQueueHead b endpointId t) : sendQueueHead a endpointId t := by
+  unfold sendQueueHead at *
+  cases hE : b.getEndpoint? endpointId with
+  | none => rw [hE] at h; cases h
+  | some ep =>
+    rw [hE] at h
+    rw [(SystemState.getEndpoint?_eq_some_iff _ _ _).mpr
+      (hB _ _ ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hE))]
+    exact h
+
+/-- WS-SX SX45: **the per-core receive writes only the send queue's head's saved
+registers**: a call rendezvous blocks the caller on its reply, links the reply
+objects, hands the receiver the message as a pending message and queues the
+caller on its reply waiters; a call that links no reply writes the dequeued
+caller `Inactive` at its restart PC (`TCB.inactiveAfterCall`), the send
+queue's head; a send rendezvous readies and wakes the sender and hands the
+receiver the message; the block runs the pre-receive cleanup, appends the
+receiver, stores its state, records the stashed reply and deschedules it. -/
+theorem endpointReceiveDualOnCore_savedRegsKept (endpointId : SeLe4n.ObjId)
     (receiver : SeLe4n.ThreadId) (replyId : Option SeLe4n.ReplyId) (c : CoreId)
     {st : SystemState} (hInv : st.objects.invExt) :
-    savedRegsUnwritten st (endpointReceiveDualOnCore endpointId receiver replyId c st).1 := by
+    savedRegsKeptExcept (sendQueueHead st endpointId) st
+        (endpointReceiveDualOnCore endpointId receiver replyId c st).1 ∧
+      (endpointReceiveDualOnCore endpointId receiver replyId c st).1.objects.invExt := by
+  have U : ∀ {s : SystemState}, savedRegsUnwritten st s →
+      savedRegsKeptExcept (sendQueueHead st endpointId) st s ∧ s.objects.invExt :=
+    fun h => ⟨h.kept, h.2⟩
   unfold endpointReceiveDualOnCore
   split
-  · split
+  · rename_i ep hEp
+    split
     · split
-      · exact .refl hInv
+      · exact U (.refl hInv)
       · rename_i sender senderTcb st1 hPop
+        have hHd : sendQueueHead st endpointId sender := by
+          unfold sendQueueHead
+          rw [hEp]
+          simpa using endpointQueuePopHead_returns_head endpointId false st ep sender st1
+            ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hEp) hPop
         have h1 := endpointQueuePopHead_savedRegsUnwritten hInv hPop
         dsimp only
         split <;> simp only [↓reduceIte, Bool.false_eq_true]
         · split
           · split
-            · exact .refl hInv
+            · exact U (.refl hInv)
             · rename_i st2 hBlk
               have h2 := h1.trans (savedRegsUnwritten.of_storeTcbIpcStateAndMessage h1.2 hBlk)
               split
-              · exact .refl hInv
+              · exact U (.refl hInv)
               · split
-                · exact .refl hInv
+                · exact U (.refl hInv)
                 · rename_i stL hL
                   have h3 := h2.trans (savedRegsUnwritten.of_linkCallerReply h2.2 hL)
                   split
                   · rename_i st4 hRdy
                     have h4 := h3.trans (savedRegsUnwritten.of_storeTcbIpcStateAndMessage h3.2 hRdy)
-                    exact h4.trans (savedRegsUnwritten.of_linkReplyWaiter _ _ _ h4.2)
-                  · exact .refl hInv
-          · -- a `Call` that links no reply: the caller's `Inactive` mark writes no register
+                    exact U (h4.trans (savedRegsUnwritten.of_linkReplyWaiter _ _ _ h4.2))
+                  · exact U (.refl hInv)
+          · -- a `Call` that links no reply: the dequeued caller's `Inactive`
+            -- write moves its program counter to its restart PC
             split
-            · exact .refl hInv
+            · exact U (.refl hInv)
             · rename_i st2 hRdy
               have h2 := h1.trans (savedRegsUnwritten.of_storeTcbIpcStateAndMessage h1.2 hRdy)
-              have h3 := h2.trans (savedRegsUnwritten.of_updateTcb st2 sender
-                (fun t => { t with threadState := .Inactive }) h2.2 (fun _ => rfl))
+              have k3 : savedRegsKeptExcept (sendQueueHead st endpointId) st
+                  (st2.updateTcb sender (TCB.inactiveAfterCall true)) :=
+                h2.kept.trans (.updateTcb_written _ _ _ h2.2 hHd)
+              have i3 := SystemState.updateTcb_preserves_objects_invExt st2 sender
+                (TCB.inactiveAfterCall true) h2.2
               split
               · rename_i st4 hRcv
-                exact h3.trans (savedRegsUnwritten.of_storeTcbIpcStateAndMessage h3.2 hRcv)
-              · exact .refl hInv
+                have h4 := savedRegsUnwritten.of_storeTcbIpcStateAndMessage i3 hRcv
+                exact ⟨k3.trans h4.kept, h4.2⟩
+              · exact U (.refl hInv)
         · split
-          · exact .refl hInv
+          · exact U (.refl hInv)
           · rename_i st2 hRdy
             have h2 := h1.trans (savedRegsUnwritten.of_storeTcbIpcStateAndMessage h1.2 hRdy)
             have hW := h2.trans (savedRegsUnwritten.of_wakeThread st2 sender c h2.2)
             split
             · rename_i st4 hRcv
-              exact hW.trans (savedRegsUnwritten.of_storeTcbIpcStateAndMessage hW.2 hRcv)
-            · exact .refl hInv
+              exact U (hW.trans (savedRegsUnwritten.of_storeTcbIpcStateAndMessage hW.2 hRcv))
+            · exact U (.refl hInv)
     · split
-      · exact .refl hInv
+      · exact U (.refl hInv)
       · rename_i stClean hClean
         have hC := savedRegsUnwritten.of_cleanupPreReceiveDonationMigrated hInv hClean
         split
-        · exact .refl hInv
+        · exact U (.refl hInv)
         · rename_i st1 hEnq
           have h1 := hC.trans (endpointQueueEnqueue_savedRegsUnwritten hC.2 hEnq)
           split
-          · exact .refl hInv
+          · exact U (.refl hInv)
           · rename_i st2 hBlk
             have h2 := h1.trans (savedRegsUnwritten.of_storeTcbIpcStateAndMessage h1.2 hBlk)
             split
-            · exact h2.trans (savedRegsUnwritten.of_removeRunnableOnCore _ _ _ h2.2)
+            · exact U (h2.trans (savedRegsUnwritten.of_removeRunnableOnCore _ _ _ h2.2))
             · rename_i rTcb hT
               split
               · split
-                · exact .refl hInv
+                · exact U (.refl hInv)
                 · rename_i stS hS
                   have hR := h2.trans (savedRegsUnwritten.of_recordReplyStasher _
                     (SeLe4n.ReplyId.optCode replyId) receiver h2.2)
@@ -542,16 +630,17 @@ theorem endpointReceiveDualOnCore_savedRegsUnwritten (endpointId : SeLe4n.ObjId)
                         rw [SystemState.recordReplyStasher_getTcb? _ _ _ h2.2]; exact hT)) ?_
                       (.refl hR.2) hS)
                     rfl
-                  exact h3.trans (savedRegsUnwritten.of_removeRunnableOnCore _ _ _ h3.2)
-              · exact .refl hInv
-  · split <;> exact .refl hInv
+                  exact U (h3.trans (savedRegsUnwritten.of_removeRunnableOnCore _ _ _ h3.2))
+              · exact U (.refl hInv)
+  · split <;> exact U (.refl hInv)
 
-theorem endpointReceiveDualWithCapsOnCore_savedRegsUnwritten (endpointId : SeLe4n.ObjId)
+theorem endpointReceiveDualWithCapsOnCore_savedRegsKept (endpointId : SeLe4n.ObjId)
     (receiver : SeLe4n.ThreadId) (replyId : Option SeLe4n.ReplyId)
     (c : CoreId) {st : SystemState} (hInv : st.objects.invExt) :
-    savedRegsUnwritten st
-      (endpointReceiveDualWithCapsOnCore endpointId receiver replyId c st).1 := by
-  have h0 := endpointReceiveDualOnCore_savedRegsUnwritten endpointId receiver replyId c hInv
+    savedRegsKeptExcept (sendQueueHead st endpointId) st
+        (endpointReceiveDualWithCapsOnCore endpointId receiver replyId c st).1 ∧
+      (endpointReceiveDualWithCapsOnCore endpointId receiver replyId c st).1.objects.invExt := by
+  have h0 := endpointReceiveDualOnCore_savedRegsKept endpointId receiver replyId c hInv
   unfold endpointReceiveDualWithCapsOnCore
   generalize endpointReceiveDualOnCore endpointId receiver replyId c st = r at h0
   obtain ⟨st1, r⟩ := r
@@ -562,7 +651,7 @@ theorem endpointReceiveDualWithCapsOnCore_savedRegsUnwritten (endpointId : SeLe4
     repeat' split
     all_goals first
       | exact h0
-      | (rename_i hU; exact h0.trans (receiveTransferCaps_savedRegsUnwritten h0.2 hU))
+      | (rename_i hU; exact savedRegsKeptExcept.thenUnwritten h0 (receiveTransferCaps_savedRegsUnwritten h0.2 hU))
 
 /-- The receive rendezvous' hand-off writes no saved register: the lend, then
 the chain walk. -/
@@ -790,27 +879,53 @@ theorem endpointReplyCrossCoreDispatchChecked_ok_target_notReady {ctx : Labeling
 
 /-! ### The arms -/
 
-/-- WS-ZA ZA6.26: **the call arm writes only the woken receiver**: the checked
-call writes no saved register, and the delivery's staging names the receive
-queue's head at the entry's start, which is blocked there. -/
-theorem callArm_savedRegsWrittenFree {ctx : LabelingContext} {epId : SeLe4n.ObjId}
+/-- WS-SX SX45: **the call arm writes no thread but its caller and the woken
+receiver**: the checked call writes only its caller's saved registers (a call
+that links no reply moves the caller's program counter to its restart PC), and
+the delivery's staging names the receive queue's head at the entry's start,
+which is blocked there, so free of every core. -/
+theorem callArm_savedRegsWrittenFree_ne_caller {ctx : LabelingContext} {epId : SeLe4n.ObjId}
     {tid : SeLe4n.ThreadId} {payload : SendPayload} {ec e : CoreId}
     {st s1 : SystemState} {r : CapTransferSummary × Option (CoreId × Concurrency.SgiKind)}
     (n : Nat) (P : SyscallArmPremises st ec tid) (hRT : st.residentsHaveTcbs)
     (hBNR : st.blockedNotResident)
     (hCall : endpointCallCrossCoreDispatchChecked ctx epId tid payload ec st = (s1, .ok r)) :
-    savedRegsWrittenFree e st st (Architecture.stageWokenDelivery s1
-      ((st.getEndpoint? epId).bind (·.receiveQ.head)) n) := by
-  have h1 := endpointCallCrossCoreDispatchChecked_savedRegsUnwritten ctx epId tid payload ec
+    ∀ t, t ≠ tid →
+      (Architecture.stageWokenDelivery s1 ((st.getEndpoint? epId).bind (·.receiveQ.head)) n
+        ).savedRegs t = st.savedRegs t ∨ offCoreFree e st t := by
+  have h1 := endpointCallCrossCoreDispatchChecked_savedRegsKept ctx epId tid payload ec
     P.objInv
   rw [hCall] at h1
-  exact h1.writtenFree.trans (stageWokenDelivery_savedRegsWrittenFree n h1.2 fun _ h =>
+  dsimp only at h1
+  have w := (stageWokenDelivery_savedRegsWrittenFree (e := e) (base := st)
+    (w := (st.getEndpoint? epId).bind (·.receiveQ.head)) n h1.2 fun _ h =>
     offCoreFree_of_receiveHead P.dequeued P.queueHeads hRT hBNR h).1
+  intro t ht
+  rcases w t with x | x
+  · exact .inl (x.trans (h1.1 t fun h => ht h.1))
+  · exact .inr x
+
+/-- WS-ZA ZA6.26: **the call arm writes only the caller and the woken
+receiver**, each free at `e` (`callArm_savedRegsWrittenFree_ne_caller`; the
+caller by `hCaller`). -/
+theorem callArm_savedRegsWrittenFree {ctx : LabelingContext} {epId : SeLe4n.ObjId}
+    {tid : SeLe4n.ThreadId} {payload : SendPayload} {ec e : CoreId}
+    {st s1 : SystemState} {r : CapTransferSummary × Option (CoreId × Concurrency.SgiKind)}
+    (n : Nat) (P : SyscallArmPremises st ec tid) (hRT : st.residentsHaveTcbs)
+    (hBNR : st.blockedNotResident) (hCaller : offCoreFree e st tid)
+    (hCall : endpointCallCrossCoreDispatchChecked ctx epId tid payload ec st = (s1, .ok r)) :
+    savedRegsWrittenFree e st st (Architecture.stageWokenDelivery s1
+      ((st.getEndpoint? epId).bind (·.receiveQ.head)) n) := fun t => by
+  by_cases h : t = tid
+  · exact .inr (h ▸ hCaller)
+  · exact callArm_savedRegsWrittenFree_ne_caller n P hRT hBNR hCall t h
 
 /-- **The receive arm up to its caller's staging writes only the woken
-sender**: the receive and its hand-off write no saved register, and the send's
-completion names the send queue's head at the entry's start, which is blocked
-there, so it is free of every core. -/
+sender**: the receive writes only the send queue's head (WS-SX SX45: a call that
+links no reply moves that caller's program counter to its restart PC), its
+hand-off writes no saved register, and the send's completion names the send
+queue's head at the entry's start, which is blocked there, so it is free of
+every core. -/
 theorem receiveArmCompletion_savedRegsWrittenFree {epId : SeLe4n.ObjId} {tid : SeLe4n.ThreadId}
     {replyId : Option SeLe4n.ReplyId} {ec e : CoreId}
     {base st s1 stDon : SystemState} {dequeued : SeLe4n.ThreadId} {summary : CapTransferSummary}
@@ -822,10 +937,10 @@ theorem receiveArmCompletion_savedRegsWrittenFree {epId : SeLe4n.ObjId} {tid : S
     savedRegsWrittenFree e base st
       stDon ∧
     stDon.objects.invExt := by
-  have h1 := endpointReceiveDualWithCapsOnCore_savedRegsUnwritten epId tid replyId ec hInv
+  have h1 := endpointReceiveDualWithCapsOnCore_savedRegsKept epId tid replyId ec hInv
   rw [hRecv] at h1
-  have h2 := h1.trans (applyReceiveRendezvousHandoff_savedRegsUnwritten h1.2 hHand)
-  exact ⟨h2.writtenFree, h2.2⟩
+  have h2 := applyReceiveRendezvousHandoff_savedRegsUnwritten h1.2 hHand
+  exact ⟨(savedRegsWrittenFree.of_kept h1.1 hHead).trans h2.writtenFree, h2.2⟩
 
 /-- WS-ZA ZA6.26: **the receive arm writes only the woken sender and the
 caller**: up to the caller's staging it writes only the woken sender
@@ -1031,11 +1146,22 @@ theorem endpointReplyRecvOnCore_savedRegsWrittenFree {epId : SeLe4n.ObjId}
   obtain ⟨k5, i5⟩ := replyRecvAnswerCaller_savedRegsKeptExcept answer st1p prevCaller xs.capInfo h1.2
   have hA : savedRegsWrittenFree e st st (replyRecvAnswerCaller answer st1p prevCaller xs.capInfo) :=
     h1.writtenFree.trans (.of_kept k5 fun _ e => e ▸ offCoreFree_of_notReady hD hRT hBNR hPC)
-  generalize replyRecvAnswerCaller answer st1p prevCaller xs.capInfo = st1a at hA i5 h
+  have hB2 := (replyRecvAnswerCaller_ipcBackward answer st1p prevCaller xs.capInfo h1.2).1
+  generalize replyRecvAnswerCaller answer st1p prevCaller xs.capInfo = st1a at hA i5 h hB2
   -- seL4-MCS `receiveIPC`'s `maybeReturnSchedContext`, before the receive leg.
   have h1r := savedRegsUnwritten.receiveReturn true st1a tid i5
-  have h2v := endpointReceiveDualWithCapsOnCore_savedRegsUnwritten epId tid (some rid)
+  have h2v := endpointReceiveDualWithCapsOnCore_savedRegsKept epId tid (some rid)
     ec h1r.2
+  -- WS-SX SX45: the receive writes only the send queue's head, which no leg
+  -- before it added, so the head the entry began from, blocked there.
+  have hF : ∀ t, sendQueueHead (receiveReturnSchedContext true st1a tid) epId t →
+      offCoreFree e st t := fun t ht => by
+    have h' : sendQueueHead st1a epId t := by
+      unfold sendQueueHead at ht ⊢
+      rwa [receiveReturnSchedContext_getEndpoint? _ _ _ i5] at ht
+    exact offCoreFree_of_sendHead hD hQ hRT hBNR
+      (sendQueueHead_of_backward hB0 (sendQueueHead_of_backward hB1
+        (sendQueueHead_of_backward hB2 h')))
   revert h h2v
   generalize endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
     (receiveReturnSchedContext true st1a tid) = r2
@@ -1050,11 +1176,11 @@ theorem endpointReplyRecvOnCore_savedRegsWrittenFree {epId : SeLe4n.ObjId}
   · cases h
   rename_i st3 hPost
   cases h
-  have h2 := h1r.trans h2v
-  have h3 := h2.trans (replyRecvPostReceiveDonation_savedRegsUnwritten h2.2 hPost)
+  have h3 := replyRecvPostReceiveDonation_savedRegsUnwritten h2v.2 hPost
   have h4 := h3.trans (applyReceiveLegPipHandoff_savedRegsUnwritten st3 tid nextThread
     ((recordedReplyServer? st prevCaller).getD tid) ec h3.2)
-  exact ⟨hA.trans h4.writtenFree, h4.2⟩
+  exact ⟨hA.trans (h1r.writtenFree.trans ((savedRegsWrittenFree.of_kept h2v.1 hF).trans
+    h4.writtenFree)), h4.2⟩
 
 /-- The nothing-received outcome writes no saved register: a placement
 deschedule where the pop handed a context back, then the priority-inheritance
@@ -1076,18 +1202,21 @@ theorem replyRecvNothingReceived_savedRegsUnwritten (rs : SeLe4n.ThreadId) (c : 
     have hP := savedRegsUnwritten.of_descheduleAt s holder (placedCoreOf? s holder) hInv
     exact hP.trans (savedRegsUnwritten.of_propagate _ _ _ _ hP.2)
 
-/-- **A refused reply-receive writes only the answered caller's saved registers**
-(WS-SX SX34): the legs it ran before it stopped are the success path's prefix --
-the reply leg, the pop and the transfer write none, the answer writes the
-caller, which the reply leg found blocked on its reply, and the context return
-and the receive leg write none on either outcome -- and the nothing-received
+/-- **A refused reply-receive writes only the answered caller's and the send
+queue's head's saved registers** (WS-SX SX34): the legs it ran before it
+stopped are the success path's prefix -- the reply leg, the pop and the transfer
+write none, the answer writes the caller, which the reply leg found blocked on
+its reply, the context return writes none, and the receive leg writes only the
+send queue's head (WS-SX SX45: a call that links no reply moves that caller's
+program counter to its restart PC), which no leg before it added, so blocked
+at the entry's start -- and the nothing-received
 outcome, after the holder's deschedule where the post-receive donation refused,
 writes none. -/
 theorem replyRecvTransferStoppedState_savedRegsWrittenFree {epId : SeLe4n.ObjId}
     {tid : SeLe4n.ThreadId} {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId} {label : Nat}
     {msg : IpcMessage} {grant : Bool} {ec e : CoreId} {st : SystemState}
-    (hD : st.currentDequeuedUnique) (hRT : st.residentsHaveTcbs) (hBNR : st.blockedNotResident)
-    (hInv : st.objects.invExt) :
+    (hD : st.currentDequeuedUnique) (hQ : queueHeadBlockedConsistent st)
+    (hRT : st.residentsHaveTcbs) (hBNR : st.blockedNotResident) (hInv : st.objects.invExt) :
     savedRegsWrittenFree e st st
         (replyRecvTransferStoppedState epId tid rid prevCaller label msg grant ec st) ∧
       (replyRecvTransferStoppedState epId tid rid prevCaller label msg grant ec st).objects.invExt
@@ -1107,9 +1236,10 @@ theorem replyRecvTransferStoppedState_savedRegsWrittenFree {epId : SeLe4n.ObjId}
     ⟨-, hS⟩ | ⟨sgi, ret?, popped, hR1, hPop1, hInvP, hTail⟩
   · rw [hS]; exact ⟨.refl _, hInv⟩
   have h0 := endpointReplyOnCore_savedRegsUnwritten tid prevCaller m ec hInv
-  generalize hRl : endpointReplyOnCore tid prevCaller m ec st = p at h0 hR1 hPop1 hTail
+  have hB0 := endpointReplyOnCore_endpoint_backward tid prevCaller m ec st hInv
+  generalize hRl : endpointReplyOnCore tid prevCaller m ec st = p at h0 hR1 hPop1 hTail hB0
   obtain ⟨st1, r⟩ := p
-  dsimp only at h0 hR1 hPop1 hTail
+  dsimp only at h0 hR1 hPop1 hTail hB0
   subst hR1
   have hPC := endpointReplyOnCore_ok_target_notReady (sgi := sgi) (by rw [hRl])
   have hX := receiveTransferCaps_eq_done req none target popped
@@ -1118,43 +1248,62 @@ theorem replyRecvTransferStoppedState_savedRegsWrittenFree {epId : SeLe4n.ObjId}
   dsimp only at hTail
   have h1q := h0.trans (replyRecvPopDonation_savedRegsUnwritten h0.2 hPop1)
   have h1 := h1q.trans (receiveTransferCaps_savedRegsUnwritten h1q.2 hX)
+  have hB1 : ∀ (o : SeLe4n.ObjId) (ep : Endpoint), st1p.objects[o]? = some (.endpoint ep) →
+      st1.objects[o]? = some (.endpoint ep) := fun o ep hx =>
+    (replyRecvPopDonation_frame h0.2 hPop1).1 o ep
+      ((receiveTransferCaps_ipcFrame h1q.2 hX).1 o ep hx)
+  have hB2 := (replyRecvAnswerCaller_ipcBackward answer st1p prevCaller xs.capInfo h1.2).1
   obtain ⟨k5, i5⟩ := replyRecvAnswerCaller_savedRegsKeptExcept answer st1p prevCaller xs.capInfo h1.2
   have hAw : savedRegsWrittenFree e st st (replyRecvAnswerCaller answer st1p prevCaller xs.capInfo) :=
     h1.writtenFree.trans (.of_kept k5 fun _ e => e ▸ offCoreFree_of_notReady hD hRT hBNR hPC)
-  generalize replyRecvAnswerCaller answer st1p prevCaller xs.capInfo = st1a at hAw i5 hTail
+  generalize replyRecvAnswerCaller answer st1p prevCaller xs.capInfo = st1a at hAw i5 hTail hB2
   have h1r := savedRegsUnwritten.receiveReturn true st1a tid i5
-  have h2 := h1r.trans (endpointReceiveDualWithCapsOnCore_savedRegsUnwritten epId tid (some rid)
-    ec h1r.2)
+  -- WS-SX SX45: the receive writes only the send queue's head, which no leg
+  -- before it added, so the head the entry began from, blocked there.
+  have hF : ∀ t, sendQueueHead (receiveReturnSchedContext true st1a tid) epId t →
+      offCoreFree e st t := fun t ht => by
+    have h' : sendQueueHead st1a epId t := by
+      unfold sendQueueHead at ht ⊢
+      rwa [receiveReturnSchedContext_getEndpoint? _ _ _ i5] at ht
+    exact offCoreFree_of_sendHead hD hQ hRT hBNR
+      (sendQueueHead_of_backward hB0 (sendQueueHead_of_backward hB1
+        (sendQueueHead_of_backward hB2 h')))
+  have h2v := endpointReceiveDualWithCapsOnCore_savedRegsKept epId tid (some rid) ec h1r.2
+  have hAr : savedRegsWrittenFree e st st
+      (endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
+        (receiveReturnSchedContext true st1a tid)).1 :=
+    hAw.trans (h1r.writtenFree.trans (savedRegsWrittenFree.of_kept h2v.1 hF))
+  have h2 := h2v.2
   generalize endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
-    (receiveReturnSchedContext true st1a tid) = q at h2 hTail
+    (receiveReturnSchedContext true st1a tid) = q at h2 hTail hAr
   rcases hTail with hS | ⟨st2, next, summary, sgi', hV, hS⟩
   · rw [hS]
-    have h3 := h2.trans (replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ h2.2)
-    exact ⟨hAw.trans h3.writtenFree, h3.2⟩
+    have h3 := replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ h2
+    exact ⟨hAr.trans h3.writtenFree, h3.2⟩
   subst hV
   rcases hS with hS | ⟨sc, holder, -, hS⟩
   · rw [hS]
-    have h3 := h2.trans (replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ h2.2)
-    exact ⟨hAw.trans h3.writtenFree, h3.2⟩
+    have h3 := replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ h2
+    exact ⟨hAr.trans h3.writtenFree, h3.2⟩
   rw [hS]
   have hH : savedRegsUnwritten st2 (replyRecvHolderDeschedule tid holder st2) := by
     unfold replyRecvHolderDeschedule
     split
-    · exact .refl h2.2
-    · exact savedRegsUnwritten.of_descheduleAt _ _ _ h2.2
-  have h3 := (h2.trans hH).trans (replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ hH.2)
-  exact ⟨hAw.trans h3.writtenFree, h3.2⟩
+    · exact .refl h2
+    · exact savedRegsUnwritten.of_descheduleAt _ _ _ h2
+  have h3 := hH.trans (replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ hH.2)
+  exact ⟨hAr.trans h3.writtenFree, h3.2⟩
 
-/-- **The after-reply composite's stop writes only the answered caller's saved
-registers** (WS-SX SX36.1): `replyRecvTransferStoppedState_savedRegsWrittenFree`
+/-- **The after-reply composite's stop writes only the answered caller's and
+the send queue's head's saved registers** (WS-SX SX36.1): `replyRecvTransferStoppedState_savedRegsWrittenFree`
 for the composite whose receive capability is read after the reply, with its one
 further stop, the nothing-received outcome on the answered state. -/
 theorem replyRecvTransferThenStoppedState_savedRegsWrittenFree
     {recvEp : SystemState → Except KernelError SeLe4n.ObjId}
     {tid : SeLe4n.ThreadId} {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId} {label : Nat}
     {msg : IpcMessage} {grant : Bool} {ec e : CoreId} {st : SystemState}
-    (hD : st.currentDequeuedUnique) (hRT : st.residentsHaveTcbs) (hBNR : st.blockedNotResident)
-    (hInv : st.objects.invExt) :
+    (hD : st.currentDequeuedUnique) (hQ : queueHeadBlockedConsistent st)
+    (hRT : st.residentsHaveTcbs) (hBNR : st.blockedNotResident) (hInv : st.objects.invExt) :
     savedRegsWrittenFree e st st (_root_.SeLe4n.Kernel.RefusalCarrying.stoppedState
         (replyRecvTransferThenR recvEp tid rid prevCaller label msg grant ec) st) ∧
       (_root_.SeLe4n.Kernel.RefusalCarrying.stoppedState
@@ -1176,9 +1325,10 @@ theorem replyRecvTransferThenStoppedState_savedRegsWrittenFree
     ⟨-, hS⟩ | ⟨sgi, ret?, popped, hR1, hPop1, hInvP, hTail⟩
   · rw [hS]; exact ⟨.refl _, hInv⟩
   have h0 := endpointReplyOnCore_savedRegsUnwritten tid prevCaller m ec hInv
-  generalize hRl : endpointReplyOnCore tid prevCaller m ec st = p at h0 hR1 hPop1 hTail
+  have hB0 := endpointReplyOnCore_endpoint_backward tid prevCaller m ec st hInv
+  generalize hRl : endpointReplyOnCore tid prevCaller m ec st = p at h0 hR1 hPop1 hTail hB0
   obtain ⟨st1, r⟩ := p
-  dsimp only at h0 hR1 hPop1 hTail
+  dsimp only at h0 hR1 hPop1 hTail hB0
   subst hR1
   have hPC := endpointReplyOnCore_ok_target_notReady (sgi := sgi) (by rw [hRl])
   have hX := receiveTransferCaps_eq_done req none target popped
@@ -1187,36 +1337,55 @@ theorem replyRecvTransferThenStoppedState_savedRegsWrittenFree
   dsimp only at hTail
   have h1q := h0.trans (replyRecvPopDonation_savedRegsUnwritten h0.2 hPop1)
   have h1 := h1q.trans (receiveTransferCaps_savedRegsUnwritten h1q.2 hX)
+  have hB1 : ∀ (o : SeLe4n.ObjId) (ep : Endpoint), st1p.objects[o]? = some (.endpoint ep) →
+      st1.objects[o]? = some (.endpoint ep) := fun o ep hx =>
+    (replyRecvPopDonation_frame h0.2 hPop1).1 o ep
+      ((receiveTransferCaps_ipcFrame h1q.2 hX).1 o ep hx)
+  have hB2 := (replyRecvAnswerCaller_ipcBackward answer st1p prevCaller xs.capInfo h1.2).1
   obtain ⟨k5, i5⟩ := replyRecvAnswerCaller_savedRegsKeptExcept answer st1p prevCaller xs.capInfo h1.2
   have hAw : savedRegsWrittenFree e st st (replyRecvAnswerCaller answer st1p prevCaller xs.capInfo) :=
     h1.writtenFree.trans (.of_kept k5 fun _ e => e ▸ offCoreFree_of_notReady hD hRT hBNR hPC)
-  generalize replyRecvAnswerCaller answer st1p prevCaller xs.capInfo = st1a at hAw i5 hTail
+  generalize replyRecvAnswerCaller answer st1p prevCaller xs.capInfo = st1a at hAw i5 hTail hB2
   rcases hTail with ⟨-, -, hS⟩ | ⟨epId, -, hTail⟩
   · -- the receive's endpoint, read on the answered state, refused
     rw [hS]
     have h3 := replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ i5
     exact ⟨hAw.trans h3.writtenFree, h3.2⟩
   have h1r := savedRegsUnwritten.receiveReturn true st1a tid i5
-  have h2 := h1r.trans (endpointReceiveDualWithCapsOnCore_savedRegsUnwritten epId tid (some rid)
-    ec h1r.2)
+  -- WS-SX SX45: the receive writes only the send queue's head, which no leg
+  -- before it added, so the head the entry began from, blocked there.
+  have hF : ∀ t, sendQueueHead (receiveReturnSchedContext true st1a tid) epId t →
+      offCoreFree e st t := fun t ht => by
+    have h' : sendQueueHead st1a epId t := by
+      unfold sendQueueHead at ht ⊢
+      rwa [receiveReturnSchedContext_getEndpoint? _ _ _ i5] at ht
+    exact offCoreFree_of_sendHead hD hQ hRT hBNR
+      (sendQueueHead_of_backward hB0 (sendQueueHead_of_backward hB1
+        (sendQueueHead_of_backward hB2 h')))
+  have h2v := endpointReceiveDualWithCapsOnCore_savedRegsKept epId tid (some rid) ec h1r.2
+  have hAr : savedRegsWrittenFree e st st
+      (endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
+        (receiveReturnSchedContext true st1a tid)).1 :=
+    hAw.trans (h1r.writtenFree.trans (savedRegsWrittenFree.of_kept h2v.1 hF))
+  have h2 := h2v.2
   generalize endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
-    (receiveReturnSchedContext true st1a tid) = q at h2 hTail
+    (receiveReturnSchedContext true st1a tid) = q at h2 hTail hAr
   rcases hTail with hS | ⟨st2, next, summary, sgi', hV, hS⟩
   · rw [hS]
-    have h3 := h2.trans (replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ h2.2)
-    exact ⟨hAw.trans h3.writtenFree, h3.2⟩
+    have h3 := replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ h2
+    exact ⟨hAr.trans h3.writtenFree, h3.2⟩
   subst hV
   rcases hS with hS | ⟨sc, holder, -, hS⟩
   · rw [hS]
-    have h3 := h2.trans (replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ h2.2)
-    exact ⟨hAw.trans h3.writtenFree, h3.2⟩
+    have h3 := replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ h2
+    exact ⟨hAr.trans h3.writtenFree, h3.2⟩
   rw [hS]
   have hH : savedRegsUnwritten st2 (replyRecvHolderDeschedule tid holder st2) := by
     unfold replyRecvHolderDeschedule
     split
-    · exact .refl h2.2
-    · exact savedRegsUnwritten.of_descheduleAt _ _ _ h2.2
-  have h3 := (h2.trans hH).trans (replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ hH.2)
-  exact ⟨hAw.trans h3.writtenFree, h3.2⟩
+    · exact .refl h2
+    · exact savedRegsUnwritten.of_descheduleAt _ _ _ h2
+  have h3 := hH.trans (replyRecvNothingReceived_savedRegsUnwritten rs ec ret? _ hH.2)
+  exact ⟨hAr.trans h3.writtenFree, h3.2⟩
 
 end SeLe4n.Kernel

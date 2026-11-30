@@ -1139,13 +1139,13 @@ theorem receiveCallNoLinkTakeCapsTransfer_delivered (st : SystemState)
   have hA := ipcBufferReadsAgree_callNoLinkTakeReady st endpointId s sTcb.queueNext receiver hNo
   generalize hP : storePopHead st endpointId false s sTcb.queueNext = P at hTake hDq hA
   have hNoP : P.objects.noResizeDue := hP ▸ storePopHead_noResizeDue _ _ _ _ _ hNo
-  have hNoX : ((P.updateTcb s receiverReady).updateTcb s callerInactive).objects.noResizeDue :=
+  have hNoX : ((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)).objects.noResizeDue :=
     updateTcb_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _ hNoP)
-  have hNoY : ((((P.updateTcb s receiverReady).updateTcb s callerInactive)).updateTcb receiver
+  have hNoY : ((((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))).updateTcb receiver
       receiverReady).objects.noResizeDue := updateTcb_noResizeDue _ _ _ hNoX
   have hMsg := blockedSender_of_routedTransferring P s sTcb capAddr mi hR hLen hF
   have hS4 : receiveCallNoLinkTakeState st endpointId s sTcb receiver =
-      ((((P.updateTcb s receiverReady).updateTcb s callerInactive)).updateTcb receiver
+      ((((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))).updateTcb receiver
         receiverReady).mapTcbInPlace receiver (holdMessage (blockedSenderMessage P s sTcb)) := by
     unfold receiveCallNoLinkTakeState
     rw [hP, SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX,
@@ -1161,11 +1161,11 @@ theorem receiveCallNoLinkTakeCapsTransfer_delivered (st : SystemState)
   obtain ⟨summary, Y1, hTY⟩ := receiveTransferCaps_ok
     (frameCapRequestOf st sTcb (if sTcb.ipcCanGrant then routedExtraCaps sTcb.registerContext else 0))
     (some endpointId) (capTargetOf st rt)
-    ((((P.updateTcb s receiverReady).updateTcb s callerInactive)).updateTcb receiver receiverReady)
+    ((((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))).updateTcb receiver receiverReady)
   have hNo1 := receiveTransferCaps_noResizeDue _ _ _ _ Y1 summary hNoY hTY
   have hTr : receiveTransferCaps (receiveCapRequest st endpointId) (some endpointId)
       (receiverCapTarget? st receiver)
-        (((((P.updateTcb s receiverReady).updateTcb s callerInactive)).updateTcb receiver
+        (((((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))).updateTcb receiver
           receiverReady).mapTcbInPlace receiver (holdMessage (blockedSenderMessage P s sTcb))) =
         .ok (summary, Y1.mapTcbInPlace receiver (holdMessage (blockedSenderMessage P s sTcb))) := by
     rw [hReq, receiverCapTarget?_eq_capTargetOf hRT,
@@ -1177,7 +1177,7 @@ theorem receiveCallNoLinkTakeCapsTransfer_delivered (st : SystemState)
     rw [hTake]
     simp only [hSnd, Option.isNone_some, Bool.false_eq_true, ↓reduceIte, hTr]
   · have hK0 := KeepsBindings.refl (((((P.updateTcb s receiverReady).updateTcb s
-        callerInactive)).updateTcb receiver receiverReady).mapTcbInPlace receiver
+        (TCB.inactiveAfterCall true))).updateTcb receiver receiverReady).mapTcbInPlace receiver
           (holdMessage (blockedSenderMessage P s sTcb)))
       ((SystemState.mapTcbInPlace_noResizeDue _ _ _).mpr hNoY)
     have hK := receiveTransferCaps_keepsBindings _ _ _ hK0 hTr
@@ -1190,7 +1190,7 @@ theorem receiveCallNoLinkTakeCapsTransfer_delivered (st : SystemState)
             have : SeLe4n.arm64DefaultLayout.msgRegs.size = 4 := rfl
             omega),
       hMsg, TCB.ipcBadgeView_eq_opt, returnFrameOfMessage_regMessageBody_caps]
-    have hKY : KeepsBindings ((((P.updateTcb s receiverReady).updateTcb s callerInactive)).updateTcb
+    have hKY : KeepsBindings ((((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))).updateTcb
         receiver receiverReady) Y1 :=
       receiveTransferCaps_keepsBindings _ _ _ (KeepsBindings.refl _ hNoY) hTY
     have hFrame : ∀ g, writeDeliveredFrameIfReady
@@ -1217,7 +1217,7 @@ theorem receiveCallNoLinkTakeCapsTransfer_delivered (st : SystemState)
     have hK := capTransferK_eq
       ((((storePopHead st endpointId false s
         (ThreadId.ofOptCode sTcb.queueNextCode)).updateTcb s receiverReady).updateTcb s
-          callerInactive).updateTcb receiver receiverReady)
+          (TCB.inactiveAfterCall true)).updateTcb receiver receiverReady)
       endpointId sTcb (if sTcb.ipcCanGrant then routedExtraCaps sTcb.registerContext else 0) rt
       (fun i Y => finishTakeCaps i Y s receiver SeLe4n.arm64DefaultLayout mi.length
           (Architecture.badgeWordIf (SeLe4n.Badge.ofWord sTcb.ipcBadge) sTcb.ipcBadged)
@@ -1287,12 +1287,12 @@ theorem receiveCallNoLinkTakeCapsTransferLong_delivered (st : SystemState)
   generalize hP : storePopHead st endpointId false s sTcb.queueNext = P at hTake hDq hMsg hAP hA
   have hNoP : P.objects.noResizeDue := hP ▸ storePopHead_noResizeDue _ _ _ _ _ hNo
   have hNo2 : (P.updateTcb s receiverReady).objects.noResizeDue := updateTcb_noResizeDue _ _ _ hNoP
-  have hNoX : ((P.updateTcb s receiverReady).updateTcb s callerInactive).objects.noResizeDue :=
+  have hNoX : ((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)).objects.noResizeDue :=
     updateTcb_noResizeDue _ _ _ hNo2
-  have hNoY : ((((P.updateTcb s receiverReady).updateTcb s callerInactive)).updateTcb receiver
+  have hNoY : ((((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))).updateTcb receiver
       receiverReady).objects.noResizeDue := updateTcb_noResizeDue _ _ _ hNoX
   have hS4 : receiveCallNoLinkTakeState st endpointId s sTcb receiver =
-      ((((P.updateTcb s receiverReady).updateTcb s callerInactive)).updateTcb receiver
+      ((((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))).updateTcb receiver
         receiverReady).mapTcbInPlace receiver (holdMessage (blockedSenderMessage P s sTcb)) := by
     unfold receiveCallNoLinkTakeState
     rw [hP, SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX,
@@ -1307,11 +1307,11 @@ theorem receiveCallNoLinkTakeCapsTransferLong_delivered (st : SystemState)
   obtain ⟨summary, Y1, hTY⟩ := receiveTransferCaps_ok
     (frameCapRequestOf st sTcb (if sTcb.ipcCanGrant then routedExtraCaps sTcb.registerContext else 0))
     (some endpointId) (capTargetOf st rt)
-    ((((P.updateTcb s receiverReady).updateTcb s callerInactive)).updateTcb receiver receiverReady)
+    ((((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))).updateTcb receiver receiverReady)
   have hNo1 := receiveTransferCaps_noResizeDue _ _ _ _ Y1 summary hNoY hTY
   have hTr : receiveTransferCaps (receiveCapRequest st endpointId) (some endpointId)
       (receiverCapTarget? st receiver)
-        (((((P.updateTcb s receiverReady).updateTcb s callerInactive)).updateTcb receiver
+        (((((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))).updateTcb receiver
           receiverReady).mapTcbInPlace receiver (holdMessage (blockedSenderMessage P s sTcb))) =
         .ok (summary, Y1.mapTcbInPlace receiver (holdMessage (blockedSenderMessage P s sTcb))) := by
     rw [hReq, receiverCapTarget?_eq_capTargetOf hRT,
@@ -1323,20 +1323,20 @@ theorem receiveCallNoLinkTakeCapsTransferLong_delivered (st : SystemState)
     rw [hTake]
     simp only [hSnd, Option.isNone_some, Bool.false_eq_true, ↓reduceIte, hTr]
   · have hK0 := KeepsBindings.refl (((((P.updateTcb s receiverReady).updateTcb s
-        callerInactive)).updateTcb receiver receiverReady).mapTcbInPlace receiver
+        (TCB.inactiveAfterCall true))).updateTcb receiver receiverReady).mapTcbInPlace receiver
           (holdMessage (blockedSenderMessage P s sTcb)))
       ((SystemState.mapTcbInPlace_noResizeDue _ _ _).mpr hNoY)
     have hK := receiveTransferCaps_keepsBindings _ _ _ hK0 hTr
     apply applyReceiveRendezvousHandoff_of_no_call
     exact rendezvousDequeuedCall_of_keepsBindings hK s hDq
   · have hNoZ : Y1.objects.noResizeDue := hNo1
-    have hKY : KeepsBindings ((((P.updateTcb s receiverReady).updateTcb s callerInactive)).updateTcb
+    have hKY : KeepsBindings ((((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))).updateTcb
         receiver receiverReady) Y1 :=
       receiveTransferCaps_keepsBindings _ _ _ (KeepsBindings.refl _ hNoY) hTY
     have hAY : ipcBufferReadsAgree ((((P.updateTcb s receiverReady).updateTcb s
-        callerInactive)).updateTcb receiver receiverReady) P :=
+        (TCB.inactiveAfterCall true))).updateTcb receiver receiverReady) P :=
       (ipcBufferReadsAgree_updateTcb _ receiver receiverReady (fun _ => ⟨rfl, rfl⟩) hNoX).trans
-        ((ipcBufferReadsAgree_updateTcb _ s callerInactive (fun _ => ⟨rfl, rfl⟩) hNo2).trans
+        ((ipcBufferReadsAgree_updateTcb _ s (TCB.inactiveAfterCall true) (fun _ => ⟨rfl, rfl⟩) hNo2).trans
           (ipcBufferReadsAgree_updateTcb _ s receiverReady (fun _ => ⟨rfl, rfl⟩) hNoP))
     have hAZ : ipcWordReadsAgree Y1 P :=
       (ipcWordReadsAgree_receiveTransferCaps _ _ _ hNoY hTY).trans hAY.words
@@ -1366,7 +1366,7 @@ theorem receiveCallNoLinkTakeCapsTransferLong_delivered (st : SystemState)
     have hK := capTransferK_eq
       ((((storePopHead st endpointId false s
         (ThreadId.ofOptCode sTcb.queueNextCode)).updateTcb s receiverReady).updateTcb s
-          callerInactive).updateTcb receiver receiverReady)
+          (TCB.inactiveAfterCall true)).updateTcb receiver receiverReady)
       endpointId sTcb (if sTcb.ipcCanGrant then routedExtraCaps sTcb.registerContext else 0) rt
       (fun i Y => finishTakeCapsLong i Y s receiver mi.length
           (SeLe4n.Badge.ofWord sTcb.ipcBadge) sTcb.ipcBadged
@@ -3792,7 +3792,8 @@ theorem endpointCallCapsCheckedArmR_eq_general (ctx : LabelingContext)
                       { registers := Architecture.regMessageBody SeLe4n.arm64DefaultLayout rf
                           mi.length,
                         badge := SeLe4n.Badge.opt cap.badgeWord cap.badged }) r
-                      executingCore).1 tid executingCore)
+                      executingCore).1 tid true executingCore)
+                  dsimp only [SendPayload.rewindsCaller] at hEq ⊢
                   rw [hOk] at hEq ⊢
                   dsimp only at hEq ⊢
                   rw [hEq]
@@ -3823,8 +3824,9 @@ theorem endpointCallCapsCheckedArmR_eq_general (ctx : LabelingContext)
                     (some epId) (capTargetOf st rt)
                     (descheduleInactive (wakeThread (storeSendRendezvous st epId r rt.queueNext
                       (longSendMessage SeLe4n.arm64DefaultLayout rf st tid mi.length
-                        (SeLe4n.Badge.opt cap.badgeWord cap.badged))) r executingCore).1 tid
+                        (SeLe4n.Badge.opt cap.badgeWord cap.badged))) r executingCore).1 tid true
                       executingCore)
+                  dsimp only [SendPayload.rewindsCaller] at hEq ⊢
                   rw [hOk] at hEq ⊢
                   dsimp only at hEq ⊢
                   rw [hEq]

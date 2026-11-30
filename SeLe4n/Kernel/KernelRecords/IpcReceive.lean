@@ -62,12 +62,12 @@ carrying a fault is unparked by the `.ready` store and parked again by the
 theorem RecordsStep.storeReadyThenInactive {st st2 : SystemState} {t : SeLe4n.ThreadId}
     (hInv : st.objects.invExt)
     (h : _root_.SeLe4n.Kernel.storeTcbIpcStateAndMessage st t .ready none = .ok st2) :
-    RecordsStep st (st2.updateTcb t fun x => { x with threadState := .Inactive }) := by
+    RecordsStep st (st2.updateTcb t (TCB.inactiveAfterCall true)) := by
   unfold _root_.SeLe4n.Kernel.storeTcbIpcStateAndMessage at h
   obtain ⟨tcb, hL, hS⟩ := modifyTcb_ok_decompose h
   have hOld := lookupTcb_some_objects st t tcb hL
   have hInv2 := storeObject_preserves_objects_invExt st st2 _ _ hInv hS
-  have B := RecordsStep.updateTcb st2 t (f := fun x => { x with threadState := .Inactive }) hInv2
+  have B := RecordsStep.updateTcb st2 t (f := (TCB.inactiveAfterCall true)) hInv2
     (fun _ _ => TcbStaysParked.of_parked (.inl rfl))
   refine ⟨fun k => (B.rootViews k).trans ?_, B.asid.trans ?_, B.invExt, ?_,
     B.width.trans (by rw [storeObject_machine_eq st st2 _ _ hS])⟩
@@ -157,7 +157,7 @@ theorem endpointReceiveDualOnCore {endpointId : SeLe4n.ObjId} {receiver : SeLe4n
               have N2 := NotParkedAt.modifyTcb_ne F1.invExt hRdy hne (hRcv.coreFrame F1)
               have hInv2 := modifyTcb_preserves_objects_invExt F1.invExt hRdy
               have N3 : NotParkedAt (st2.updateTcb sender
-                  fun x => { x with threadState := .Inactive }) receiver := fun x hx =>
+                  (TCB.inactiveAfterCall true)) receiver := fun x hx =>
                 N2 x (by
                   rw [SystemState.updateTcb_getTcb?_ne st2 sender _ hInv2 receiver
                     (fun h' => hne h')] at hx

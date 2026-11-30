@@ -793,11 +793,6 @@ theorem receiveCallTake_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (
     sTcb hE hH hT hG
   ⟨h1, h2, h3, h4⟩
 
-/-- The caller a receive delivers without linking it to a reply: seL4
-`receiveIPC`'s `setThreadState(sender, Inactive)` -- the Call is answered by
-nothing, so the thread runs again only when something restarts it. -/
-@[inline] def callerInactive (t : TCB) : TCB := { t with threadState := .Inactive }
-
 /-- **A receive taking a caller it links to no reply writes only its slots**:
 `receiveTakesInPlace`'s slots (the pop's, and the receiver an unreserved thread
 other than the caller and its successor, rewritten where it stands), the sender
@@ -846,7 +841,7 @@ made `Inactive`, the receiver made ready holding the caller's message. -/
 def receiveCallNoLinkTakeState (st : SystemState) (endpointId : SeLe4n.ObjId)
     (s : SeLe4n.ThreadId) (sTcb : TCB) (receiver : SeLe4n.ThreadId) : SystemState :=
   (((storePopHead st endpointId false s sTcb.queueNext).updateTcb s receiverReady).updateTcb s
-      callerInactive).updateTcb receiver
+      (TCB.inactiveAfterCall true)).updateTcb receiver
     (callReceiverTcb (blockedSenderMessage (storePopHead st endpointId false s sTcb.queueNext)
       s sTcb))
 
@@ -907,17 +902,17 @@ theorem receiveCallNoLinkTake_inPlace (st : SystemState) (endpointId : SeLe4n.Ob
     hNeSR).trans hO1r
   have hFH2 : (S1.updateTcb s receiverReady).objects.findsInPlace s.toObjId = true :=
     (updateTcb_findsInPlace _ hFr.head_tcb hFH1 _).trans hFH1
-  have hO3r := (updateTcb_get?_ne_of_findsInPlace callerInactive hT2s hFH2 hNeSR).trans hO2r
-  have hL3 : storeLeavesIndexAndTypes ((S1.updateTcb s receiverReady).updateTcb s callerInactive)
+  have hO3r := (updateTcb_get?_ne_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
+  have hL3 : storeLeavesIndexAndTypes ((S1.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))
       receiver.toObjId .tcb = true :=
     updateTcb_storeLeaves _ hT2s hFH2
       (updateTcb_storeLeaves _ hFr.head_tcb hFH1 (hFr.leaves hLR))
   have hM4 : storeTcbIpcStateAndMessage
-      ((S1.updateTcb s receiverReady).updateTcb s callerInactive) receiver .ready (some msg) =
-      .ok (((S1.updateTcb s receiverReady).updateTcb s callerInactive).updateTcb receiver
+      ((S1.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)) receiver .ready (some msg) =
+      .ok (((S1.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)).updateTcb receiver
         (callReceiverTcb msg)) :=
     modifyTcb_eq_updateTcb _ hRRes ((SystemState.getTcb?_eq_some_iff _ _ _).mpr hO3r) hL3
-  rw [show (fun t : TCB => { t with threadState := .Inactive }) = callerInactive from rfl, hM4]
+  rw [hM4]
 
 /-- **A blocking receive refusing its reply object, decided first**: where the
 receiver may block and its enqueue stays in its slots (`enqueuesInPlace`), the
@@ -1003,7 +998,7 @@ def endpointReceiveDualOnCoreChecked (endpointId : SeLe4n.ObjId)
         else if receiveCallNoLinkTakesInPlace st endpointId receiver s sTcb replyId.isSome then
           let popped := storePopHeadCode st endpointId false s sTcb.queueNextCode
           let msg := blockedSenderMessage popped s sTcb
-          (((popped.updateTcb s receiverReady).updateTcb s callerInactive).updateTcb receiver
+          (((popped.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)).updateTcb receiver
             (callReceiverTcb msg), .ok (s, none))
         else
           match replyId with

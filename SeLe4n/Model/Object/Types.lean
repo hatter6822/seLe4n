@@ -3352,6 +3352,45 @@ write that wakes no suspended thread (`RefillViewsKept.updateTcb`). -/
     t.restoredToRestart.ipcState = .ready := by
   simp [TCB.restoredToRestart]
 
+/-- WS-SX SX45: **a caller its system call left `Inactive` with no answer** —
+seL4-MCS's `sendIPC` and `receiveIPC` on a call that links no reply
+(`setThreadState(thread, ThreadState_Inactive)`, `src/object/endpoint.c`).
+seL4 writes neither the caller's `FaultIP` nor its `NextIP` there, so its
+restart PC stays where `lel_syscall` (`src/arch/arm/64/traps.S`) put it, the
+`SVC` itself; a later `TCB_Resume` (`restart`, then `activateThread`'s
+`Restart` arm, `setNextPC(getRestartPC)`, `src/kernel/thread.c`) resumes the
+thread there, with the request registers it trapped with, and it re-issues the
+call.  The model has one program counter, so with `rewind` it is moved to the
+restart PC here (`TCB.restartPc`), as `restoredToRestart` moves it for a
+cancelled IPC.
+
+A fault sender is written without `rewind` (`SendPayload.rewindsCaller`): its
+restart PC is the fault record's (`FaultContext.faultIP`, which the delivery
+records after the call and a resume installs), so its program counter is left
+as the fault found it, exactly the plain `Inactive` write
+(`TCB.inactiveAfterCall_false`).  A queued sender the receive completes already
+carries its fault record, so its restart PC reads it.
+
+A thread that suspends itself is neither: seL4's `suspend` calls
+`updateRestartPC` on a `Running` target (`FaultIP := NextIP`), so it resumes
+past its `SVC`, and the suspend leaves its program counter alone. -/
+@[inline] def TCB.inactiveAfterCall (rewind : Bool) (t : TCB) : TCB :=
+  -- The scalar is read before the update consumes `t`, as in `restoredToRestart`.
+  let p := if rewind then t.restartPc else t.registerContext.pc
+  { t with registerContext := { t.registerContext with pc := p }, threadState := .Inactive }
+
+/-- The caller left with no answer is `Inactive`. -/
+@[simp] theorem TCB.inactiveAfterCall_threadState (b : Bool) (t : TCB) :
+    (t.inactiveAfterCall b).threadState = .Inactive := rfl
+
+/-- Rewound, its saved program counter is its restart PC. -/
+@[simp] theorem TCB.inactiveAfterCall_true_pc (t : TCB) :
+    (t.inactiveAfterCall true).registerContext.pc = t.restartPc := rfl
+
+/-- Unrewound, it is the plain `Inactive` write: the saved context is kept. -/
+theorem TCB.inactiveAfterCall_false (t : TCB) :
+    t.inactiveAfterCall false = { t with threadState := .Inactive } := rfl
+
 /-- AK7-G (F-M05 / MEDIUM): Sanctioned extensionality lemma for `TCB`.
 
 Use this lemma instead of `==` in any proof that requires propositional

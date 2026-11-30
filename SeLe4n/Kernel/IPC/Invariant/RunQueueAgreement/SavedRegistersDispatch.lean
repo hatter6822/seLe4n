@@ -366,7 +366,7 @@ theorem dispatchWithCapChecked_savedRegsKeptOffCore {ctx : LabelingContext}
     split at h
     · rename_i hCall
       cases h
-      exact hW (callArm_savedRegsWrittenFree _ P hRT hBNR hCall)
+      exact hW (callArm_savedRegsWrittenFree _ P hRT hBNR hFr hCall)
     · cases h
   case none.reply.replyCap rid =>
     repeat' split at h
@@ -778,7 +778,9 @@ theorem recordPendingFault_savedRegsKeptExcept (s : SystemState) (tid : SeLe4n.T
 
 /-- WS-ZA ZA6.26: **the fault delivery writes only the woken handler**: the
 suspend and the fault record write a thread's state and its pending fault, the
-fault's call writes no saved register, and the handler's delivery names the
+fault's call writes no saved register (WS-SX SX45: a fault sender's `Inactive`
+write keeps its context, its restart PC being the fault record's,
+`SendPayload.rewindsCaller`), and the handler's delivery names the
 handler endpoint's receive head, which `hHead` gives free at `base`. -/
 theorem faultDeliverOnCoreChecked_savedRegsWrittenFree {ctx : LabelingContext}
     {e c : CoreId} {base s : SystemState} {tid : SeLe4n.ThreadId} {f : Fault}
@@ -803,9 +805,8 @@ theorem faultDeliverOnCoreChecked_savedRegsWrittenFree {ctx : LabelingContext}
   · unfold faultDeliverOnCore
     rw [hRes]
     dsimp only
-    have h1 := endpointCallCrossCoreDispatch_savedRegsUnwritten
-      tgt.endpoint tid
-      (.fault f fctx tgt.cap.badge tgt.cap.canLinkReply) c hInv
+    have h1 := endpointCallCrossCoreDispatch_fault_savedRegsUnwritten
+      tgt.endpoint tid f fctx tgt.cap.badge tgt.cap.canLinkReply c hInv
     revert h1
     generalize endpointCallCrossCoreDispatch tgt.endpoint tid (.fault f fctx tgt.cap.badge tgt.cap.canLinkReply)
       c s = r
@@ -913,7 +914,7 @@ theorem syscallDispatchFromAbi_savedRegsKeptOffCore {ctx : LabelingContext} {e :
               (savedRegsKeptExcept.of_objectsAgreeOffTaint
                 (applySyscallTaint_objectsAgreeOffTaint _ _ _)) fun _ h => h.elim),
             applySyscallTaint_invExt hx.2⟩) ?_
-        obtain ⟨w, i⟩ := replyRecvTransferStoppedState_savedRegsWrittenFree E1.dequeued hRT1 hBNR1 iW
+        obtain ⟨w, i⟩ := replyRecvTransferStoppedState_savedRegsWrittenFree E1.dequeued E1.queueHeads hRT1 hBNR1 iW
         exact ⟨w.rebase hBase, i⟩
       · -- WS-SX SX36.1: the after-reply stop writes only the answered caller's
         -- saved registers
@@ -936,7 +937,7 @@ theorem syscallDispatchFromAbi_savedRegsKeptOffCore {ctx : LabelingContext} {e :
           exact ⟨(replyTransferOnCoreChecked_savedRegsWrittenFree E1.dequeued hRT1 hBNR1 iW
             hR).rebase hBase, replyTransferOnCoreChecked_objects_invExt iW hR⟩
         · rw [h2]
-          obtain ⟨w, i⟩ := replyRecvTransferThenStoppedState_savedRegsWrittenFree E1.dequeued hRT1
+          obtain ⟨w, i⟩ := replyRecvTransferThenStoppedState_savedRegsWrittenFree E1.dequeued E1.queueHeads hRT1
             hBNR1 iW
           exact ⟨w.rebase hBase, i⟩
     -- the fault's delivery names a receive head blocked after the report; a

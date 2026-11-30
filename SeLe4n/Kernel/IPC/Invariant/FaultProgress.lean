@@ -115,36 +115,36 @@ theorem endpointCallOnCore_caller_not_runnable
   exact ⟨removeRunnableOnCore_not_mem_self stPre caller executingCore,
          removeRunnableOnCore_currentOnCore_ne_self stPre caller executingCore⟩
 
-/-- A send requesting no capabilities makes the WithCaps leg exactly the
-rendezvous: `endpointCallWithCapsOnCore` short-circuits its transfer on an empty
-`sendCapRequest`.  A fault payload requests none
-(`sendCapRequest_fault`), which is why the fault delivery inherits the
-rendezvous's descheduling directly. -/
+/-- **The WithCaps leg leaves its caller descheduled**: the transfer that
+follows the rendezvous writes no scheduler slot
+(`endpointCallWithCapsOnCore_scheduler_eq`), and it reports success only when
+the rendezvous did. -/
 theorem endpointCallWithCapsOnCore_caller_not_runnable
     (epId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
     (executingCore : CoreId) (st st' : SystemState)
     (summary : CapTransferSummary) (sgi? : Option (CoreId × SgiKind))
-    (hNoCaps : sendCapRequest st epId caller payload = none)
     (hStep : endpointCallWithCapsOnCore epId caller payload
         executingCore st = (st', .ok (summary, sgi?))) :
     caller ∉ st'.scheduler.runQueueOnCore executingCore ∧
     st'.scheduler.currentOnCore executingCore ≠ some caller := by
-  rw [endpointCallWithCapsOnCore_no_caps epId caller payload
-    executingCore st hNoCaps] at hStep
+  have hS := endpointCallWithCapsOnCore_scheduler_eq epId caller payload executingCore st
+  rw [hStep] at hS
   cases hCall : endpointCallOnCore epId caller payload executingCore st with
   | mk stC res =>
-      rw [hCall] at hStep
-      simp only at hStep
       cases res with
-      | error e => exact absurd (congrArg Prod.snd hStep) (by simp [Except.map])
+      | error e =>
+          unfold endpointCallWithCapsOnCore at hStep
+          rw [hCall] at hStep
+          cases hStep
       | ok sgi =>
-          have hEq : stC = st' := congrArg Prod.fst hStep
-          subst hEq
+          rw [hCall] at hS
+          dsimp only at hS
+          rw [hS]
           exact endpointCallOnCore_caller_not_runnable epId caller _ executingCore st stC
             sgi hCall
 
-/-- WS-RR RR4.19: **the live `.call` chain leaves its caller descheduled**, for
-a send that transfers no capabilities.
+/-- WS-RR RR4.19: **the live `.call` chain leaves its caller descheduled**,
+whatever capabilities it transfers.
 
 The rendezvous deschedules the caller; the donation leg writes no scheduler
 slot at all (`applyCallDonationOnCore_runQueue_current_eq`); and the
@@ -155,7 +155,6 @@ theorem endpointCallCrossCoreDispatch_caller_not_runnable
     (epId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
     (executingCore : CoreId) (st st' : SystemState)
     (summary : CapTransferSummary) (sgi? : Option (CoreId × SgiKind))
-    (hNoCaps : sendCapRequest st epId caller payload = none)
     (hStep : endpointCallCrossCoreDispatch epId caller payload
         executingCore st = (st', .ok (summary, sgi?))) :
     caller ∉ st'.scheduler.runQueueOnCore executingCore ∧
@@ -171,7 +170,7 @@ theorem endpointCallCrossCoreDispatch_caller_not_runnable
       | ok r =>
           obtain ⟨summaryW, sgiW⟩ := r
           have hW := endpointCallWithCapsOnCore_caller_not_runnable epId caller payload
-            executingCore st stW summaryW sgiW hNoCaps hWc
+            executingCore st stW summaryW sgiW hWc
           simp only at hStep
           -- The donation / PIP tail either returns `stW` unchanged or extends it.
           split at hStep
@@ -206,6 +205,22 @@ theorem endpointCallCrossCoreDispatch_caller_not_runnable
             -- WithCaps post-state unchanged
             have hEq : stW = st' := congrArg Prod.fst hStep
             exact hEq ▸ hW
+
+/-- WS-SX SX45: **the checked `.call` leaves its caller descheduled** when it
+succeeds: a refused flow gate reports an error. -/
+theorem endpointCallCrossCoreDispatchChecked_caller_not_runnable (ctx : LabelingContext)
+    (epId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st st' : SystemState)
+    (summary : CapTransferSummary) (sgi? : Option (CoreId × SgiKind))
+    (hStep : endpointCallCrossCoreDispatchChecked ctx epId caller payload
+        executingCore st = (st', .ok (summary, sgi?))) :
+    caller ∉ st'.scheduler.runQueueOnCore executingCore ∧
+    st'.scheduler.currentOnCore executingCore ≠ some caller := by
+  unfold endpointCallCrossCoreDispatchChecked at hStep
+  split at hStep
+  · exact endpointCallCrossCoreDispatch_caller_not_runnable epId caller payload executingCore
+      st st' summary sgi? hStep
+  · cases hStep
 
 -- ============================================================================
 -- §3  RR4.19 — the progress theorem
@@ -246,8 +261,7 @@ theorem faultDeliverOnCore_not_dispatchable (st : SystemState)
           simp only [faultDeliverOnCore, hRes, hCall, recordPendingFault_scheduler_eq,
             Architecture.stageWokenDelivery_scheduler_eq]
           exact endpointCallCrossCoreDispatch_caller_not_runnable tgt.endpoint tid _
-            c st stC summary sgi?
-            (sendCapRequest_fault _ _ _ _ _ _ _) hCall
+            c st stC summary sgi? hCall
   rintro (hQ | hC)
   · exact hNot.1 hQ
   · exact hNot.2 hC

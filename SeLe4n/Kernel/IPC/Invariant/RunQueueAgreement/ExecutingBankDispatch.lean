@@ -499,12 +499,29 @@ theorem dispatchWithCapChecked_bankAgree {ctx : LabelingContext}
     exact hRecvArm epId h
   case none.call.object epId =>
     split at h
-    · rename_i hCall
+    · rename_i s1 summ _ hCall
       cases h
       obtain ⟨hS, hSInv⟩ := stepCovers_of_pair_eq
         (endpointCallCrossCoreDispatchChecked_stepCovers e' hInv) hCall
-      exact (hW (stepCoversInv_trans hS (stageWokenDelivery_keyFrame _ _ _ hSInv).stepCoversInv).1
-        (callArm_savedRegsWrittenFree _ P hRT hBNR hCall)).bankAgree hA
+      have hC := (stepCoversInv_trans hS
+        (stageWokenDelivery_keyFrame s1 ((st.getEndpoint? epId).bind (·.receiveQ.head))
+          summ.capInfo hSInv).stepCoversInv).1
+      -- WS-SX SX45: the call may write its caller's saved registers (a call
+      -- that links no reply moves its program counter to its restart PC), and
+      -- the caller is then current on no core of `ec`'s, so the agreement
+      -- reads it nowhere; every other thread it writes is free of `ec`.
+      have hNC := (endpointCallCrossCoreDispatchChecked_caller_not_runnable ctx epId tid _ ec st
+        _ _ _ hCall).2
+      have hK := fun n => callArm_savedRegsWrittenFree_ne_caller (e := e') n P hRT hBNR hCall
+      refine (bankFrame.mk (hC.banksKept ec hne) (fun t ht => hC.currentKept ec hne t ht)
+        fun t ht => ?_).bankAgree hA
+      by_cases hT : t = tid
+      · subst hT
+        rw [Architecture.stageWokenDelivery_scheduler_eq] at ht
+        exact absurd ht hNC
+      · rcases hK _ t hT with x | x
+        · rw [x]
+        · exact absurd (hC.currentKept ec hne t ht) (x ec hne).1
     · cases h
   case none.reply.replyCap rid =>
     repeat' split at h

@@ -767,7 +767,7 @@ def endpointReceiveDualOnCore (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.Thr
                   | .error e => (st, .error e)
                   | .ok st'' =>
                       match storeTcbIpcStateAndMessage
-                          (st''.updateTcb sender (fun t => { t with threadState := .Inactive }))
+                          (st''.updateTcb sender (TCB.inactiveAfterCall true))
                           receiver .ready senderMsg with
                       | .ok st4 => (st4, .ok (sender, none))
                       | .error e => (st, .error e)
@@ -4034,9 +4034,9 @@ theorem endpointReceiveDualWriteSet_of_blocked (st : SystemState)
 
 /-- The no-link receive's `Inactive` store moves no thread's home core:
 `determineTargetCore` reads only `cpuAffinity`. -/
-theorem updateTcb_threadState_determineTargetCore_eq (st : SystemState)
-    (tid x : SeLe4n.ThreadId) (s : ThreadState) (hInv : st.objects.invExt) :
-    determineTargetCore (st.updateTcb tid (fun t => { t with threadState := s })) x
+theorem updateTcb_inactiveAfterCall_determineTargetCore_eq (st : SystemState)
+    (tid : SeLe4n.ThreadId) (rewind : Bool) (x : SeLe4n.ThreadId) (hInv : st.objects.invExt) :
+    determineTargetCore (st.updateTcb tid (TCB.inactiveAfterCall rewind)) x
       = determineTargetCore st x := by
   refine determineTargetCore_congr _ _ x ?_
   by_cases h : tid = x
@@ -4107,9 +4107,9 @@ theorem endpointReceiveDualOnCore_preserves_objects_invExt
               have hObjInv2 := storeTcbIpcStateAndMessage_preserves_objects_invExt st' st''
                 sender _ _ hObjInv1 hS1
               have hObjInvU := SystemState.updateTcb_preserves_objects_invExt st'' sender
-                (fun t => { t with threadState := .Inactive }) hObjInv2
+                ((TCB.inactiveAfterCall true)) hObjInv2
               cases hS2 : storeTcbIpcStateAndMessage
-                  (st''.updateTcb sender (fun t => { t with threadState := .Inactive }))
+                  (st''.updateTcb sender ((TCB.inactiveAfterCall true)))
                   receiver .ready (some (blockedSenderMessage st' sender senderTcb)) with
               | ok st4 =>
                   exact storeTcbIpcStateAndMessage_preserves_objects_invExt _ st4 receiver _ _
@@ -4232,11 +4232,11 @@ theorem endpointReceiveDualOnCore_objects_capacity_le
               have hObjInv2 := storeTcbIpcStateAndMessage_preserves_objects_invExt st' st''
                 sender _ _ hObjInv1 hS1
               have hC3 := (SystemState.updateTcb_kindPreservingWrite st'' sender
-                (fun t => { t with threadState := .Inactive }) hObjInv2).ghosts.objectsCapacity
+                ((TCB.inactiveAfterCall true)) hObjInv2).ghosts.objectsCapacity
               have hObjInvU := SystemState.updateTcb_preserves_objects_invExt st'' sender
-                (fun t => { t with threadState := .Inactive }) hObjInv2
+                ((TCB.inactiveAfterCall true)) hObjInv2
               cases hS2 : storeTcbIpcStateAndMessage
-                  (st''.updateTcb sender (fun t => { t with threadState := .Inactive }))
+                  (st''.updateTcb sender ((TCB.inactiveAfterCall true)))
                   receiver .ready (some (blockedSenderMessage st' sender senderTcb)) with
               | ok st4 =>
                   exact Nat.le_trans (Nat.le_trans (Nat.le_trans hC1 hC2) hC3)
@@ -4389,11 +4389,11 @@ theorem endpointReceiveDualOnCore_determineTargetCore_eq_of_rendezvous
                   hI1 hS2, hF1]
               have hI2 : st2.objects.invExt :=
                 storeTcbIpcStateAndMessage_preserves_objects_invExt st1 st2 popTid .ready none hI1 hS2
-              have hFU := (updateTcb_threadState_determineTargetCore_eq st2 popTid x .Inactive hI2).trans hF2
+              have hFU := (updateTcb_inactiveAfterCall_determineTargetCore_eq st2 popTid true x hI2).trans hF2
               have hIU := SystemState.updateTcb_preserves_objects_invExt st2 popTid
-                (fun t => { t with threadState := .Inactive }) hI2
+                ((TCB.inactiveAfterCall true)) hI2
               cases hS3 : storeTcbIpcStateAndMessage
-                  (st2.updateTcb popTid (fun t => { t with threadState := .Inactive }))
+                  (st2.updateTcb popTid ((TCB.inactiveAfterCall true)))
                   receiver .ready (some (blockedSenderMessage st1 popTid popTcb)) with
               | error e => rfl
               | ok st3 =>
@@ -4540,11 +4540,11 @@ theorem endpointReceiveDualOnCore_getSchedContext?_eq_of_rendezvous
               have hI2 : st2.objects.invExt :=
                 storeTcbIpcStateAndMessage_preserves_objects_invExt st1 st2 popTid .ready none hI1 hS2
               have hFU := (SystemState.updateTcb_getSchedContext? st2 popTid
-                (fun t => { t with threadState := .Inactive }) hI2 scId).trans hF2
+                ((TCB.inactiveAfterCall true)) hI2 scId).trans hF2
               have hIU := SystemState.updateTcb_preserves_objects_invExt st2 popTid
-                (fun t => { t with threadState := .Inactive }) hI2
+                ((TCB.inactiveAfterCall true)) hI2
               cases hS3 : storeTcbIpcStateAndMessage
-                  (st2.updateTcb popTid (fun t => { t with threadState := .Inactive }))
+                  (st2.updateTcb popTid ((TCB.inactiveAfterCall true)))
                   receiver .ready (some (blockedSenderMessage st1 popTid popTcb)) with
               | error e => rfl
               | ok st3 =>
@@ -4697,12 +4697,12 @@ theorem endpointReceiveDualOnCore_sameSchedContextBindings_of_rendezvous
               have hI2 : st2.objects.invExt :=
                 storeTcbIpcStateAndMessage_preserves_objects_invExt st1 st2 popTid .ready none hI1 hS2
               have hFU : sameSchedContextBindings st
-                  (st2.updateTcb popTid (fun t => { t with threadState := .Inactive })) :=
+                  (st2.updateTcb popTid ((TCB.inactiveAfterCall true))) :=
                 hF2.trans (sameSchedContextBindings.of_updateTcb popTid _ (fun _ => rfl) hI2)
               have hIU := SystemState.updateTcb_preserves_objects_invExt st2 popTid
-                (fun t => { t with threadState := .Inactive }) hI2
+                ((TCB.inactiveAfterCall true)) hI2
               cases hS3 : storeTcbIpcStateAndMessage
-                  (st2.updateTcb popTid (fun t => { t with threadState := .Inactive }))
+                  (st2.updateTcb popTid ((TCB.inactiveAfterCall true)))
                   receiver .ready (some (blockedSenderMessage st1 popTid popTcb)) with
               | error e => exact sameSchedContextBindings.refl st
               | ok st3 =>
@@ -5697,13 +5697,13 @@ theorem endpointReceiveDualOnCore_not_dequeuedCall_of_noLink
             storeTcbIpcStateAndMessage_getTcb?_ipcState st1 st2 popTid .ready none hI1 hS2
           have hI2 : st2.objects.invExt :=
             storeTcbIpcStateAndMessage_preserves_objects_invExt st1 st2 popTid .ready none hI1 hS2
-          have hTU : (st2.updateTcb popTid (fun t => { t with threadState := .Inactive })).getTcb? popTid
-              = some { t2 with threadState := .Inactive } := by
+          have hTU : (st2.updateTcb popTid ((TCB.inactiveAfterCall true))).getTcb? popTid
+              = some (t2.inactiveAfterCall true) := by
             rw [SystemState.updateTcb_getTcb?_self st2 popTid _ hI2, hT2]; rfl
           have hIU := SystemState.updateTcb_preserves_objects_invExt st2 popTid
-            (fun t => { t with threadState := .Inactive }) hI2
+            ((TCB.inactiveAfterCall true)) hI2
           cases hS3 : storeTcbIpcStateAndMessage
-              (st2.updateTcb popTid (fun t => { t with threadState := .Inactive }))
+              (st2.updateTcb popTid ((TCB.inactiveAfterCall true)))
               receiver .ready (some (blockedSenderMessage st1 popTid popTcb)) with
           | error e => simpa using hFail
           | ok st3 =>
@@ -5717,10 +5717,10 @@ theorem endpointReceiveDualOnCore_not_dequeuedCall_of_noLink
               · have hNe : popTid.toObjId ≠ receiver.toObjId := fun h =>
                   hEqId (SeLe4n.ThreadId.toObjId_injective _ _ h).symm
                 have hFrame := storeTcbIpcStateAndMessage_preserves_objects_ne
-                  (st2.updateTcb popTid (fun t => { t with threadState := .Inactive })) st3 receiver
+                  (st2.updateTcb popTid ((TCB.inactiveAfterCall true))) st3 receiver
                   .ready (some (blockedSenderMessage st1 popTid popTcb)) popTid.toObjId hNe hIU hS3
                 refine rendezvousDequeuedCall_false_of_getTcb?_ready st3 popTid
-                  { t2 with threadState := .Inactive } ?_ hR2
+                  (t2.inactiveAfterCall true) ?_ hR2
                 simp only [SystemState.getTcb?] at hTU ⊢
                 rw [hFrame]
                 exact hTU

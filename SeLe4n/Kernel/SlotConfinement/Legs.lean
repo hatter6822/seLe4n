@@ -803,9 +803,9 @@ theorem endpointCallOnCore_confinedToCores (endpointId : SeLe4n.ObjId)
                   caller executingCore)
                 (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
                   (SystemState.updateTcb_scheduler _ caller
-                    (fun t => { t with threadState := .Inactive }))
+                    ((TCB.inactiveAfterCall payload.rewindsCaller)))
                   (SystemState.updateTcb_machine _ caller
-                    (fun t => { t with threadState := .Inactive }))))
+                    ((TCB.inactiveAfterCall payload.rewindsCaller)))))
             rw [hT2, hT1] at hChain; subst hRecv
             exact observableSlotsConfinedToCores_mono (by intro c hc; simpa using hc) hChain
 
@@ -996,9 +996,9 @@ theorem endpointReceiveDualOnCore_confinedToCores (endpointId : SeLe4n.ObjId)
                     (observableSlotsConfinedToCores_trans
                       (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
                         (SystemState.updateTcb_scheduler st2 sender
-                          (fun t => { t with threadState := .Inactive }))
+                          ((TCB.inactiveAfterCall true)))
                         (SystemState.updateTcb_machine st2 sender
-                          (fun t => { t with threadState := .Inactive })))
+                          ((TCB.inactiveAfterCall true))))
                       (storeTcbIpcStateAndMessage_confinedToCores _ st4 receiver _ _ hMsg)))
               · exact observableSlotsConfinedToCores_of_eq _ rfl
         · -- `blockedOnSend` sender: woken on its own home core.

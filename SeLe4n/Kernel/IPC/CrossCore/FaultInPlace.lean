@@ -829,7 +829,7 @@ theorem storeCallNoReplyReady_ready (st : SystemState) (endpointId : SeLe4n.ObjI
     (hE : st.objects[endpointId]? = some (.endpoint ep)) (hH : ep.receiveQ.head = some r)
     (hT : st.objects[r.toObjId]? = some (.tcb rt))
     (hG : sendWakesInPlace st endpointId r rt.queueNext = true) :
-    ipcStateHolds (storeCallNoReplyReady st endpointId caller r rt.queueNextCode core) r
+    ipcStateHolds (storeCallNoReplyReady st endpointId caller r false rt.queueNextCode core) r
       (· = .ready) := by
   have hG' := hG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hG'
@@ -857,7 +857,7 @@ theorem storeCallNoReplyReady_ready (st : SystemState) (endpointId : SeLe4n.ObjI
   generalize (wakeThread (S1.updateTcb r receiveReadyTcb) r core).1 = S3 at h3 hNo3
   have h4 := ipcStateHolds.of_carried
     (ipcStateCarried_of_agree (removeRunnableOnCore_objectsAgreeOffRunLinks _ caller core)) h3
-  exact ipcStateHolds.of_carried (ipcStateCarried_updateTcb _ caller callerInactiveTcb
+  exact ipcStateHolds.of_carried (ipcStateCarried_updateTcb _ caller (TCB.inactiveAfterCall false)
     (removeRunnableOnCore_noResizeDue _ _ _ hNo3) (fun _ => rfl)) h4
 
 /-- **The fault's call that links no reply, delivered**: the handler woken
@@ -870,7 +870,7 @@ stashed no reply object. -/
     (caller r : SeLe4n.ThreadId) (nextCode : Nat) (cap : Capability)
     (k : Nat) (flag : Bool) (w0 w1 : UInt64) (lk : UInt64)
     (ip sp lr spsr x0 x1 x2 x3 x4 x5 x6 x7 : UInt64) (core : CoreId) : SystemState :=
-  deliverFaultFrame (storeCallNoReplyReady st endpointId caller r nextCode core) r
+  deliverFaultFrame (storeCallNoReplyReady st endpointId caller r false nextCode core) r
     cap.badgeWord cap.badged k flag w0 w1 lk ip sp lr spsr x0 x1 x2 x3 x4 x5 x6 x7
 
 /-- **The delivered no-reply fault is the specification's delivery** of the
@@ -879,7 +879,7 @@ theorem performFaultCallNoReplyDelivered_eq (st : SystemState) (endpointId : SeL
     (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId)
     (cap : Capability) (f : Fault) (ctx : FaultContext) (core : CoreId)
     (hNo : st.objects.noResizeDue)
-    (hReady : ipcStateHolds (storeCallNoReplyReady st endpointId caller r
+    (hReady : ipcStateHolds (storeCallNoReplyReady st endpointId caller r false
       (ThreadId.optCode next) core) r (· = .ready)) :
     performFaultCallNoReplyDelivered st endpointId caller r (ThreadId.optCode next) cap
         (ThreadFaultWords.ofFault f ctx).kind (ThreadFaultWords.ofFault f ctx).flag
@@ -893,9 +893,9 @@ theorem performFaultCallNoReplyDelivered_eq (st : SystemState) (endpointId : SeL
         (ThreadFaultWords.ofFault f ctx).x7 core =
       Architecture.stageWokenDelivery
         (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r next
-          (faultMessage f ctx cap.badge)) r core).1 caller core) (some r) 0 := by
-  rw [storeCallNoReply_eq_hold _ _ _ _ _ _ _ hNo, Architecture.stageWokenDelivery_some]
-  have hNoS := storeCallNoReplyReady_noResizeDue st endpointId caller r (ThreadId.optCode next)
+          (faultMessage f ctx cap.badge)) r core).1 caller false core) (some r) 0 := by
+  rw [storeCallNoReply_eq_hold _ _ _ _ _ _ _ _ hNo, Architecture.stageWokenDelivery_some]
+  have hNoS := storeCallNoReplyReady_noResizeDue st endpointId caller r false (ThreadId.optCode next)
     core hNo
   unfold performFaultCallNoReplyDelivered
   have h := deliverFaultFrame_eq _ r (ThreadFaultWords.ofFault f ctx) f
@@ -1233,7 +1233,7 @@ theorem faultDeliverHandledWords_eq (st : SystemState) (tid : SeLe4n.ThreadId) (
             (by unfold sendCapRequest; split <;> (try rfl); split <;> rfl)
             hE hH hT' (callRendezvousLinks_false_of hT hNL) hW hC
           unfold faultDeliverOnCore
-          simp only [hRes, hEp, Option.bind_some, hH, hD]
+          simp only [hRes, hEp, Option.bind_some, hH, hD, SendPayload.rewindsCaller]
           rw [recordPendingFault_eq_words]
           have hIC : CapTransferSummary.capInfo { results := #[] } = 0 := rfl
           have hRdy := storeCallNoReplyReady_ready st tgt.endpoint ep tid r rt c hE hH hT' hW

@@ -23995,6 +23995,110 @@ fn cancelled_ipc_restarts(
     true
 }
 
+/// **A thread stopped inside its own system call resumes where seL4 resumes
+/// it** (WS-SX SX45), each run twice, at first call and at steady state:
+/// - `tcb-suspend-self-by-call`: the partner suspends itself with a `Call`
+///   (measured).  seL4's `suspend` calls `updateRestartPC` on a `Running`
+///   target (`FaultIP := NextIP`), so the root task's resume
+///   (`self-suspend-resume`) restarts it past its `SVC`, with its request
+///   registers (`self-suspend-resumes-past-svc`: the root task's wait switches
+///   it in);
+/// - `unanswered-call-stops-at-svc`: the partner's `Call` meets the root task
+///   waiting with no reply object, so seL4-MCS's `sendIPC` delivers it and
+///   leaves the partner `Inactive` without `updateRestartPC`; its restart PC
+///   stays the `SVC`, so the resume (`unanswered-call-resume`) restarts it
+///   there with its request registers (`unanswered-call-resumes-at-svc`), and
+///   it re-issues the call (`unanswered-call-reissued`), which the waiting root
+///   task receives.
+#[cfg(feature = "hw_target")]
+fn stopped_in_syscall_restarts() -> bool {
+    let root_waits = partner_step("stopped-root-waits", RECEIVE, ENDPOINT_CAP, 0, [0, 0], true);
+    let wake_root = partner_step("stopped-wake-root", SEND, ENDPOINT_CAP, 1, [0x55, 0], false);
+    let self_suspend_call = self_suspend(invocation(
+        "tcb-suspend-self-by-call",
+        TCB_SUSPEND,
+        PARTNER_TCB_CAP,
+        [0; 4],
+    ));
+    let self_resume = invocation("self-suspend-resume", TCB_RESUME, PARTNER_TCB_CAP, [0; 4]);
+    let past_svc = partner_step(
+        "self-suspend-resumes-past-svc",
+        RECEIVE,
+        ENDPOINT_CAP,
+        0,
+        [0, 0],
+        true,
+    );
+    let call = partner_step(
+        "unanswered-call-stops-at-svc",
+        CALL,
+        ENDPOINT_CAP,
+        1,
+        [0x5d, 0],
+        true,
+    );
+    let call_resume = invocation(
+        "unanswered-call-resume",
+        TCB_RESUME,
+        PARTNER_TCB_CAP,
+        [0; 4],
+    );
+    let at_svc = partner_step(
+        "unanswered-call-resumes-at-svc",
+        RECEIVE,
+        ENDPOINT_CAP,
+        0,
+        [0, 0],
+        true,
+    );
+    let reissued = RoundTrip {
+        name: "unanswered-call-reissued",
+        ..call
+    };
+    for first in [true, false] {
+        let which = if first { " (first call)" } else { "" };
+        if !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed")
+            || !unmeasured(&root_waits, "the root task did not wait on the endpoint")
+            || !unmeasured(&wake_root, "the waiting root task was not woken")
+            || heap_allocations_round_trip_at(&self_suspend_call, which, None, FAULT_PC + 4)
+                != Some(true)
+            || heap_allocations_round_trip(&self_resume, which) != Some(true)
+            || heap_allocations_round_trip_resuming(
+                &past_svc,
+                which,
+                Some(FaultRestart {
+                    pc: FAULT_PC + 4,
+                    x0: PARTNER_TCB_CAP,
+                    x1: frame_words(&self_suspend_call).1,
+                }),
+            ) != Some(true)
+            || !unmeasured(&wake_root, "the waiting root task was not woken")
+            || !suspend_partner()
+        {
+            return false;
+        }
+        if !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed")
+            || !unmeasured(&root_waits, "the root task did not wait on the endpoint")
+            || heap_allocations_round_trip_at(&call, which, None, FAULT_PC + 4) != Some(true)
+            || heap_allocations_round_trip(&call_resume, which) != Some(true)
+            || heap_allocations_round_trip_resuming(
+                &at_svc,
+                which,
+                Some(FaultRestart {
+                    pc: FAULT_PC,
+                    x0: ENDPOINT_CAP,
+                    x1: frame_words(&call).1,
+                }),
+            ) != Some(true)
+            || heap_allocations_round_trip_at(&reissued, which, None, FAULT_PC + 4) != Some(true)
+            || !suspend_partner()
+        {
+            return false;
+        }
+    }
+    true
+}
+
 /// Both threads' fault endpoint set to [`FAULT_HANDLER_CAP`], unmeasured, by
 /// seL4-MCS's `TCB_SetSpace`, which needs its target suspended: the root task
 /// faults with no handler and is suspended, the partner, current in its
@@ -25712,6 +25816,9 @@ fn fault_entries() -> Option<bool> {
     if !cancelled_ipc_restarts(&handler_waits, &handler_waits_again, &wake_handler) {
         return Some(false);
     }
+    if !stopped_in_syscall_restarts() {
+        return Some(false);
+    }
     // The buffers go back before the page's teardown: the root task names
     // the boot buffer's frame capability from the window's page, and each
     // buffer slot's copy of the window's frame capability would otherwise
@@ -26977,6 +27084,19 @@ fn heap_allocations_round_trip_resuming(
     which: &str,
     resumes: Option<FaultRestart>,
 ) -> Option<bool> {
+    heap_allocations_round_trip_at(trip, which, resumes, 0)
+}
+
+/// [`heap_allocations_round_trip_resuming`] with the frame's return address
+/// `pc` ([`dispatch_round_trip_at`]): the address the issuing thread's saved
+/// context records when the syscall switches it out.
+#[cfg(feature = "hw_target")]
+fn heap_allocations_round_trip_at(
+    trip: &RoundTrip,
+    which: &str,
+    resumes: Option<FaultRestart>,
+    pc: u64,
+) -> Option<bool> {
     let core = crate::per_cpu::current_core_id_from_tpidr() as usize;
     let name = trip.name;
     // The receive path; the extra capabilities' addresses before it are
@@ -26990,7 +27110,7 @@ fn heap_allocations_round_trip_resuming(
             return Some(false);
         }
     }
-    let (outcome, before, after, resumed) = dispatch_round_trip(trip);
+    let (outcome, before, after, resumed) = dispatch_round_trip_at(trip, pc);
     if let (Dispatched::Blocked, Some(expected)) = (&outcome, resumes) {
         if !restarted_as(name, &resumed, expected) {
             return Some(false);

@@ -78,6 +78,19 @@ theorem FaultParkedAt.faultSuspendOnCore (st : SystemState) (t : SeLe4n.ThreadId
     | none => rw [h] at hy; cases hy
     | some x => rw [h] at hy; cases hy; exact .inl rfl
 
+/-- **The unanswered caller's deschedule parks it** `.Inactive`, its program
+counter at its restart PC when it rewinds (`TCB.inactiveAfterCall`, WS-SX SX45). -/
+theorem FaultParkedAt.descheduleInactiveAfterCall (st : SystemState) (t : SeLe4n.ThreadId)
+    (rewind : Bool) (c : CoreId) (hInv : st.objects.invExt) :
+    FaultParkedAt ((_root_.SeLe4n.Kernel.removeRunnableOnCore st t c).updateTcb t
+      (TCB.inactiveAfterCall rewind)) t :=
+  fun y hy => by
+    rw [SystemState.updateTcb_getTcb?_self _ _ _
+      (RecordsFrame.removeRunnableOnCore st t c hInv).invExt] at hy
+    cases h : (_root_.SeLe4n.Kernel.removeRunnableOnCore st t c).getTcb? t with
+    | none => rw [h] at hy; cases hy
+    | some x => rw [h] at hy; cases hy; exact .inl rfl
+
 -- ============================================================================
 -- §1  The call parks its caller
 -- ============================================================================
@@ -146,7 +159,7 @@ theorem endpointCallOnCore_callerParked {endpointId : SeLe4n.ObjId} {caller : Se
             have F3 := RecordsFrame.wakeThread st2 receiver c S2.invExt (fun y hy => by
               rw [hx] at hy; cases hy; simp)
             intro _ _
-            exact FaultParkedAt.faultSuspendOnCore _ caller c F3.invExt
+            exact FaultParkedAt.descheduleInactiveAfterCall _ caller _ c F3.invExt
     · split
       · intro _ h; cases h
       · rename_i st1 hEnq

@@ -419,7 +419,7 @@ The caller and the receiver enter as the words the transfer reads of them
     (badgeWord : SeLe4n.Badge) (badged : Bool) (core : Concurrency.CoreId)
     (sv : Option Capability) (sb : SeLe4n.VAddr) (sroot : Option Capability) (count : Nat)
     (rv : Option Capability) (rb : SeLe4n.VAddr) (rroot : Option Capability) : SystemState :=
-  let X := storeCallNoReplyReady st endpointId caller r nextCode core
+  let X := storeCallNoReplyReady st endpointId caller r true nextCode core
   capTransferK X endpointId sv sb sroot count rv rb rroot fun free dcn dsl n x0 x1 x2 a0 b0 a1 b1 a2 b2 =>
     deliverCapsFrame (capStepsInfo endpointId true x0 x1 x2 a0 b0 a1 b1 a2 b2 dcn dsl X 0 n free 0 0)
       (capStepsApply endpointId true rv rb x0 x1 x2 a0 b0 a1 b1 a2 b2 dcn dsl 0 n free X)
@@ -437,23 +437,23 @@ theorem callNoReplyCaps_eq_delivered (st : SystemState) (endpointId : SeLe4n.Obj
         (capTargetOf st rt)
         (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r next
           { registers := Architecture.regMessageBody layout rf len,
-            badge := SeLe4n.Badge.opt badgeWord badged }) r core).1 caller core) with
+            badge := SeLe4n.Badge.opt badgeWord badged }) r core).1 caller true core) with
       | .ok (s, st'') => Architecture.stageWokenDelivery st'' (some r) s.capInfo
       | .error _ => st) =
       performCallNoReplyCapsDelivered st endpointId caller r (ThreadId.optCode next) layout rf len
         badgeWord badged core ctcb.spaceCells[2] ctcb.ipcBuffer ctcb.spaceCells[0] count
         rt.spaceCells[2] rt.ipcBuffer rt.spaceCells[0] := by
-  have hNoX := storeCallNoReplyReady_noResizeDue st endpointId caller r
+  have hNoX := storeCallNoReplyReady_noResizeDue st endpointId caller r true
     (ThreadId.optCode next) core hNo
-  have hA := ipcBufferReadsAgree_storeCallNoReplyReady st endpointId caller r
+  have hA := ipcBufferReadsAgree_storeCallNoReplyReady st endpointId caller r true
     (ThreadId.optCode next) core hNo
   unfold performCallNoReplyCapsDelivered
   have hK := capTransferK_eq
-    (storeCallNoReplyReady st endpointId caller r (ThreadId.optCode next) core)
+    (storeCallNoReplyReady st endpointId caller r true (ThreadId.optCode next) core)
     endpointId ctcb count rt (fun i Y => deliverCapsFrame i Y r layout rf len badgeWord badged)
   simp only at hK
-  rw [hK, hA.frameCapRequestOf, hA.capTargetOf, storeCallNoReply_eq_hold _ _ _ _ _ _ _ hNo]
-  generalize storeCallNoReplyReady st endpointId caller r (ThreadId.optCode next) core = X
+  rw [hK, hA.frameCapRequestOf, hA.capTargetOf, storeCallNoReply_eq_hold _ _ _ _ _ _ _ _ hNo]
+  generalize storeCallNoReplyReady st endpointId caller r true (ThreadId.optCode next) core = X
     at hNoX
   rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) r _ _ _ X hNoX]
   obtain ⟨s, Y1, hT⟩ := receiveTransferCaps_ok (frameCapRequestOf st ctcb count)
@@ -486,11 +486,11 @@ theorem callDispatchChecked_noReply_inPlace_transfer (ctx : LabelingContext) (st
       match receiveTransferCaps (sendCapRequest st endpointId caller payload) (some endpointId)
           (receiverCapTarget? st r)
           (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r rt.queueNext msg) r
-            core).1 caller core) with
+            core).1 caller payload.rewindsCaller core) with
       | .ok (s, st'') => (st'', .ok (s, (wakeThread (storeSendRendezvous st endpointId r
           rt.queueNext msg) r core).2))
       | .error e => (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r
-          rt.queueNext msg) r core).1 caller core, .error e) := by
+          rt.queueNext msg) r core).1 caller payload.rewindsCaller core, .error e) := by
   have hEp : st.getEndpoint? endpointId = some ep :=
     (SystemState.getEndpoint?_eq_some_iff _ _ _).mpr hE
   unfold endpointCallCrossCoreDispatchChecked

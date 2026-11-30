@@ -455,7 +455,7 @@ def endpointCallOnCore (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId)
                   -- sender keeps its `pendingFault`, as `faultSuspendOnCore`).
                   let w := wakeThread st'' receiver executingCore
                   ((removeRunnableOnCore w.1 caller executingCore).updateTcb caller
-                      fun t => { t with threadState := .Inactive }, .ok w.2)
+                      (TCB.inactiveAfterCall payload.rewindsCaller), .ok w.2)
       | none =>
           match endpointQueueEnqueue endpointId false caller st with
           | .error e => (st, .error e)
@@ -524,7 +524,7 @@ theorem endpointCallOnCore_noReply_eq
     (callerTcb : TCB) (hCaller : lookupTcb st caller = some callerTcb) :
     endpointCallOnCore endpointId caller payload executingCore st
       = ((removeRunnableOnCore (wakeThread st'' receiver executingCore).1 caller
-            executingCore).updateTcb caller fun t => { t with threadState := .Inactive },
+            executingCore).updateTcb caller (TCB.inactiveAfterCall payload.rewindsCaller),
          .ok (wakeThread st'' receiver executingCore).2) := by
   unfold endpointCallOnCore
   have hObjE : st.getEndpoint? endpointId = some ep :=
