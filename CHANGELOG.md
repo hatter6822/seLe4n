@@ -72,7 +72,12 @@ lock-set ceiling is SX51 and the closure SX52).
   `rootWithoutMappingCells`, which is now that half then
   `rootWithoutEpochCells`) and `rootWithoutEpochCells`; equal to the
   specification's erase (`rootEraseTranslationsBeneath_eq`,
-  `rootEraseEpochsBeneath_eq`).  Every cycle step reads 0 on both lanes.
+  `rootEraseEpochsBeneath_eq`).  `rootWithoutTranslationCell` is out of
+  line: inlined ahead of the epoch erase in `rootWithoutMappingCells`, its
+  two branches joined with the root and its fields passed apart, so the
+  epoch erase built the root afresh and every Page_Unmap read one 72-byte
+  allocation.  Every cycle step, and every Page_Unmap step, reads 0 on both
+  lanes.
 - **Proofs.**  The mapping-record stage over the shrunk root
   (`pageTableUnmap_mappingStage`), `pageTableUnmap_ok_live`, the erase's
   lemmas (`eraseBeneath_get?_beneath`, `_of_not`, `_sub`, `_invExtK`), and

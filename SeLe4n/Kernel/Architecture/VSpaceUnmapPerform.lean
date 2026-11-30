@@ -118,8 +118,10 @@ compiled: its slot is found as a bare index, and the cell erased from it (its
 `some`, its entry and its value pair) is handed back to the root's spares
 (`VSpaceRoot.mappingSpare`), which the next map writes over, so no slot
 `Option` is built and the cell is not freed.  The epochs are left as they are
-(`rootWithoutTranslationCell_eq`). -/
-@[inline] def rootWithoutTranslationCell (vaddr : SeLe4n.VAddr) (r : VSpaceRoot) : VSpaceRoot :=
+(`rootWithoutTranslationCell_eq`).  Out of line: inlined before the epoch
+erase, its two branches join with the root and its fields passed apart, and
+the epoch erase then builds the root afresh. -/
+@[noinline] def rootWithoutTranslationCell (vaddr : SeLe4n.VAddr) (r : VSpaceRoot) : VSpaceRoot :=
   let t := r.mappings
   let i := findIdxLoop t.capacity (idealIndex vaddr t.capacity t.hCapPos) vaddr 0 t.slots
     t.capacity t.hSlotsLen t.hCapPos
