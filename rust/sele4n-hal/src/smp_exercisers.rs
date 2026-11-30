@@ -17164,7 +17164,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         // seL4's `performPageTableInvocationUnmap` unmaps it, the mapping going
         // with it; the frame capability keeps its record, stale and dead, as
         // seL4 keeps `capFMappedASID`, and Page_Unmap clears it.  The table is
-        // installed again for the unmaps below.
+        // installed again.
         page_map(
             "vspace-map-beneath",
             FRAME_CAP,
@@ -17185,6 +17185,14 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             PAGE_TABLE_CAPS[2],
             VSPACE_CAP,
             ROOT_IPC_BUFFER,
+        ),
+        // WS-SX SX42.1: the first table unmapped with the two below it, so
+        // the unmaps of the third and second below find their records stale.
+        invocation(
+            "page-table-unmap-subtree",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[0],
+            [0; 4],
         ),
         invocation(
             "frame-delete",
@@ -17614,7 +17622,7 @@ fn carved_cnode_retire(which: &str) -> Option<bool> {
 /// measured; the last rewinds the boot untyped, so the steady-state run
 /// starts where the first did.
 #[cfg(feature = "hw_target")]
-static LIFECYCLE_SCENARIO: [RoundTrip; 83] = [
+static LIFECYCLE_SCENARIO: [RoundTrip; 79] = [
     // A child untyped carved, and an endpoint carved from it (its recorder a
     // carved untyped, not the boot one); its revoke, which deletes
     // that capability, the endpoint's last, so finalises and retires it; a
@@ -17896,8 +17904,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 83] = [
         CNODE_CAP,
         [FRAME_SLOT, 0, 0, 0],
     ),
-    // Three tables installed in the root task's space; the first's unmap
-    // taking the second and third with it, and all three installed again; a frame carved and mapped under
+    // Three tables installed in the root task's space; a frame carved and mapped under
     // them, mapped again at the same ASID and address with other rights (a
     // remap, as seL4's `Page_Map` allows, here to code), mapped at another
     // address (refused: the capability records its mapping), its code unified
@@ -17956,33 +17963,6 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 83] = [
     ),
     page_table_map(
         "installed-table-map-3",
-        PAGE_TABLE_CAPS[2],
-        VSPACE_CAP,
-        ROOT_IPC_BUFFER,
-    ),
-    // WS-SX SX42.1: the first table's unmap takes the two below it out with
-    // it, as seL4's `performPageTableInvocationUnmap` unmaps a table whatever
-    // it holds; the three are then installed again for the steps below.
-    invocation(
-        "installed-table-unmap-subtree",
-        PAGE_TABLE_UNMAP,
-        PAGE_TABLE_CAPS[0],
-        [0, 0, 0, 0],
-    ),
-    page_table_map(
-        "installed-table-map-1-again",
-        PAGE_TABLE_CAPS[0],
-        VSPACE_CAP,
-        ROOT_IPC_BUFFER,
-    ),
-    page_table_map(
-        "installed-table-map-2-again",
-        PAGE_TABLE_CAPS[1],
-        VSPACE_CAP,
-        ROOT_IPC_BUFFER,
-    ),
-    page_table_map(
-        "installed-table-map-3-again",
         PAGE_TABLE_CAPS[2],
         VSPACE_CAP,
         ROOT_IPC_BUFFER,
