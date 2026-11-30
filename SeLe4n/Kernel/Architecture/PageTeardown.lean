@@ -116,7 +116,7 @@ advances, and the epoch is returned for the capability's record.  Run by
 resolves (a failure is `.illegalState`, never a partial tag).
 
 WS-SX SX43 (D72): the same frame write sets the frame's sticky mode from the
-mapping's rights (`FrameMode.after`), so the frame lock the counter already
+mapping's rights (`FrameObject.withMappingMode`), so the frame lock the counter already
 takes covers it. -/
 def tagFrameMapping (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (frameId : SeLe4n.ObjId) (perms : PagePermissions) : Kernel Nat :=
@@ -128,7 +128,7 @@ def tagFrameMapping (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
           st with
       | .error e => .error e
       | .ok ((), st1) =>
-        match storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1, mode := f.mode.after perms }) st1 with
+        match storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1, writeMode := f.writeMode || perms.write, executeMode := f.executeMode || perms.execute }) st1 with
         | .error e => .error e
         | .ok ((), st2) => .ok (f.mapEpoch, st2)
     | _, _ => .error .illegalState
@@ -146,7 +146,7 @@ theorem tagFrameMapping_ok (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
       storeObject rootId
         (.vspaceRoot { root with mappingEpochs := root.mappingEpochs.insert vaddr f.mapEpoch })
         st = .ok ((), st1) ∧
-      storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1, mode := f.mode.after perms }) st1
+      storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1, writeMode := f.writeMode || perms.write, executeMode := f.executeMode || perms.execute }) st1
         = .ok ((), st') := by
   unfold tagFrameMapping at h
   cases hF : st.getFrame? frameId with
@@ -166,7 +166,7 @@ theorem tagFrameMapping_ok (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
         obtain ⟨u, st1⟩ := p1; cases u
         rw [h1] at h
         simp only at h
-        cases h2 : storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1, mode := f.mode.after perms }) st1 with
+        cases h2 : storeObject frameId (.frame { f with mapEpoch := f.mapEpoch + 1, writeMode := f.writeMode || perms.write, executeMode := f.executeMode || perms.execute }) st1 with
         | error err => rw [h2] at h; cases h
         | ok p2 =>
           obtain ⟨u, st2⟩ := p2; cases u

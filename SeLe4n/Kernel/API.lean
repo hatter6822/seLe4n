@@ -4276,7 +4276,7 @@ the buffer protocol belongs.
 
 **WS-SX SX43 (D72): and the frame's sticky mode.**  A frame mapped writable is
 never mapped executable, nor one mapped executable writable, until it is
-retyped (`FrameMode.conflicts`): per-frame W^X, seLe4n hardening beyond seL4's
+retyped (`FrameObject.modeConflicts`): per-frame W^X, seLe4n hardening beyond seL4's
 ABI.  The refusal is seL4's rights refusal for an invocation,
 `seL4_InvalidCapability` on the invoked capability (`decodeInvocation`,
 `src/object/objecttype.c`, answering a capability whose rights do not allow the
@@ -4288,14 +4288,14 @@ def frameMappingAdmissible (frameCap : Capability) (frame : FrameObject)
   if perms.write && !frameCap.hasRight .write then .error .illegalAuthority
   else if perms.cacheable == frame.isDevice || (frame.isDevice && perms.execute) then
     .error .policyDenied
-  else if frame.mode.conflicts perms then .error (.invalidCapability vspaceMapFrameCapNumber)
+  else if frame.modeConflicts perms then .error (.invalidCapability vspaceMapFrameCapNumber)
   else .ok ()
 
 /-- **WS-SX SX43 (D72): an admitted mapping does not conflict with its frame's
 mode.** -/
 theorem frameMappingAdmissible_mode (frameCap : Capability) (frame : FrameObject)
     (perms : PagePermissions) (h : frameMappingAdmissible frameCap frame perms = .ok ()) :
-    frame.mode.conflicts perms = false := by
+    frame.modeConflicts perms = false := by
   unfold frameMappingAdmissible at h
   split at h
   · cases h

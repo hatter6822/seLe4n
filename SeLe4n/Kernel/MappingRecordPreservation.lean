@@ -250,7 +250,7 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
         some (.cnode (cn.insert frameSlot.slot (cap.withMapping
           (some { asid := args.asid, vaddr := args.vaddr, epoch := frame.mapEpoch }))))
       else if k = fid then some (.frame
-        { frame with mapEpoch := frame.mapEpoch + 1, mode := frame.mode.after args.perms })
+        { frame with mapEpoch := frame.mapEpoch + 1, writeMode := frame.writeMode || args.perms.write, executeMode := frame.executeMode || args.perms.execute })
       else if k = rootId then some (.vspaceRoot
         { root with mappings := root.mappings.insert args.vaddr (frame.base, args.perms),
                     mappingEpochs := root.mappingEpochs.insert args.vaddr frame.mapEpoch })
@@ -298,8 +298,8 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
   · have hAddr := CNode.slotAddressable_of_lookup cn _ _ hLk
     refine ⟨frameSlot, cap.withMapping
       (some { asid := args.asid, vaddr := args.vaddr, epoch := frame.mapEpoch }), fid,
-      { frame with mapEpoch := frame.mapEpoch + 1, mode := frame.mode.after args.perms },
-      ?_, ?_, ?_, rfl, FrameMode.admits_after hMode hWx, ?_⟩
+      { frame with mapEpoch := frame.mapEpoch + 1, writeMode := frame.writeMode || args.perms.write, executeMode := frame.executeMode || args.perms.execute },
+      ?_, ?_, ?_, rfl, FrameObject.modeAdmits_withMappingMode hMode hWx, ?_⟩
     · rw [SystemState.slotCapAt_eq_bind, hObj, if_pos rfl]
       exact CNode.lookup_insert_eq cn _ _ (CNode.slotsUnique_holds cn) hAddr
     · rw [← hTgt]; rfl
@@ -330,12 +330,12 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
     · rw [h1, hCnPre] at hg; cases hg
     rw [if_neg h1]
     by_cases h2 : k = fid
-    · rw [if_pos h2]; rw [h2, hFr] at hg; cases hg; exact ⟨_, rfl, rfl, FrameMode.le_after _ _⟩
+    · rw [if_pos h2]; rw [h2, hFr] at hg; cases hg; exact ⟨_, rfl, rfl, FrameObject.modeLe_withMappingMode hMode hWx⟩
     rw [if_neg h2]
     by_cases h3 : k = rootId
     · rw [h3, hRoot] at hg; cases hg
     rw [if_neg h3]
-    exact ⟨g, hg, rfl, FrameMode.le_refl _⟩
+    exact ⟨g, hg, rfl, FrameObject.modeLe_refl _⟩
   · intro k t' sl c hT hc
     rw [hObj] at hT
     by_cases h1 : k = frameSlot.cnode
@@ -377,7 +377,7 @@ theorem liveMappingsRecorded_of_rootShrinkStore {st st' : SystemState} {rootId :
     · rw [hk, hRoot] at hc; cases hc
     · rw [hNe _ hk]; exact hc
   · have hk : fid ≠ rootId := fun e => by subst e; rw [hRoot] at hf; cases hf
-    exact ⟨f, (hNe fid hk).trans hf, rfl, FrameMode.le_refl _⟩
+    exact ⟨f, (hNe fid hk).trans hf, rfl, FrameObject.modeLe_refl _⟩
 
 /-- **One page-table unmap keeps the mappings recorded**: its root loses the
 address's translation and epoch, and nothing else moves. -/

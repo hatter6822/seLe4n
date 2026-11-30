@@ -243,7 +243,7 @@ entry, whatever address it maps. -/
 /-- WS-ZA ZA5.4: the frame a mapping's epoch tag leaves: its counter advanced.
 WS-SX SX43 (D72): and its sticky mode set from the mapping's rights. -/
 @[inline] def frameWithNextEpoch (perms : PagePermissions) (f : FrameObject) : FrameObject :=
-  { f with mapEpoch := f.mapEpoch + 1, mode := f.mode.after perms }
+  { f with mapEpoch := f.mapEpoch + 1, writeMode := f.writeMode || perms.write, executeMode := f.executeMode || perms.execute }
 
 /-- WS-ZA ZA5.4: the frame's map epoch, read as a word. -/
 @[inline] def frameMapEpochOf (st : SystemState) (frameId : SeLe4n.ObjId) : Nat :=
@@ -413,7 +413,7 @@ theorem tagFrameMapping_eq_inSlot (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
   rw [show (KernelObject.vspaceRoot { root with mappingEpochs := root.mappingEpochs.insert vaddr fr.mapEpoch })
       = .vspaceRoot (rootWithEpoch vaddr fr.mapEpoch root) from rfl, hS1]
   dsimp only
-  rw [show (KernelObject.frame { fr with mapEpoch := fr.mapEpoch + 1, mode := fr.mode.after perms })
+  rw [show (KernelObject.frame { fr with mapEpoch := fr.mapEpoch + 1, writeMode := fr.writeMode || perms.write, executeMode := fr.executeMode || perms.execute })
       = .frame (frameWithNextEpoch perms fr) from rfl, hS2]
 
 /-- **The record of an admitted map is its in-slot write.** -/

@@ -1,3 +1,58 @@
+## v0.37.73 — Per-frame W^X, sticky (WS-SX SX43)
+
+SX43.1 makes per-frame W^X an invariant, by the owner's design (D72,
+"sticky mode"): no frame is mapped writable and executable at once, in one
+address space or across two.  seLe4n hardening beyond seL4's ABI, which
+masks a mapping's rights and refuses nothing here.
+
+- **The mode (`FrameObject.writeMode`, `FrameObject.executeMode`).**  A
+  frame is unset, write or execute, held as two flags on the frame (no new
+  type, so no new compiled declarations).  The first mapping that grants
+  write or execute sets its flag (`FrameObject.withMappingMode`), in the
+  frame write that already advances the frame's mapping epoch (`tagFrameMapping`, which now takes the mapping's
+  rights).  Nothing clears it while the frame exists: a retype makes a frame
+  unset, and no unmap, table unmap, teardown or delete writes a frame.
+- **The refusal.**  `frameMappingAdmissible` refuses a mapping granting the
+  right the mode excludes (`FrameObject.modeConflicts`) with seL4's rights refusal
+  for an invocation, `seL4_InvalidCapability` on the invoked frame
+  capability (`.invalidCapability 0`, `decodeInvocation` in
+  `src/object/objecttype.c`).  It is read before any write, on the fresh
+  map and on the remap (`vspaceRemapRefusal`), so a frame mapped writable,
+  unmapped and mapped executable is refused until it is retyped.
+- **The invariant, in the bundle.**  The 18th component,
+  `liveMappingsRecorded`, now records every live mapping on a capability to
+  a frame whose mode admits the mapping's rights (`mappingRecordedAt`,
+  `FrameObject.modeAdmits`; a frame's mapping view carries its mode).  Every step
+  that kept it keeps the stronger form, so preservation covers Page_Map,
+  Page_Unmap, PageTable_Unmap, every teardown, retype and reset.  The map's
+  proof reads the new admission (`frameMappingAdmissible_mode`) and
+  `FrameObject.modeAdmits_withMappingMode`; a frame's mode only widens
+  what it admits (`FrameObject.modeLe_withMappingMode`).  The root task's IPC-buffer frame, mapped
+  writable at boot, is built with the write mode.
+- **What follows.**  No mode admits a writable and an executable mapping
+  (`FrameObject.modeAdmits_not_execute_of_write`); a writable and an executable
+  mapping of one page are recorded on two different frames
+  (`liveMappingsRecorded.writable_executable_distinctFrames`); and where
+  frames own distinct pages (`SystemState.framesOwnDistinctPages`, a
+  premise the bundle does not carry) no page is mapped writable and
+  executable at once (`liveMappingsRecorded.pageWxExclusive`).  Per-mapping
+  W^X (`wxExclusiveInvariant`) stays.
+- **Footprint.**  The frame was already a write member of
+  `lockSet_vspaceMap` (since `v0.36.41`, for the epoch), so the footprint is
+  unchanged at six members at most; `maxLockSetSize` is untouched.
+- **Tests.**  The binding suite checks the mode's setting and both
+  refusals; the conformance row for `ARMPageMap` names the sticky mode in
+  its hardening note.  QEMU: in the lifecycle scenario the frame mapped
+  writable is refused a remap executable (`mapped-frame-remap-code-refused`)
+  and remapped read-only (`mapped-frame-remap`); unmapped, it is refused an
+  executable map (`mapped-frame-map-code-after-unmap`); deleted and retyped
+  (`written-frame-delete`, `untyped-retype-code-frame`), it is mapped
+  executable (`code-frame-map-after-retype`), and the executable steps that
+  followed the old remap run on it.  A copy of the capability of a frame
+  mapped writable in the carved root is refused an executable mapping in
+  the root task's own (`two-root-frame-copy`,
+  `two-root-frame-map-code-refused`, `two-root-frame-copy-delete`).
+
 ## v0.37.72 — PageTable_Unmap tears a populated table down (WS-SX SX42)
 
 SX42.1 makes `.pageTableUnmap` seL4's `performPageTableInvocationUnmap`.

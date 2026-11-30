@@ -139,7 +139,7 @@ theorem FinaliseFrameAny.liveMappingsRecorded {st st' : SystemState} (h : Finali
     (SystemState.mappingRecordsKept.of_fwd
       (fun r cap hc _ => ⟨r, cap, (h.slotCapAt r).trans hc, rfl, rfl⟩)
       (fun _ f hf => ⟨f, h.write.keeps hf (not_finaliseWritableAny_frame f), rfl,
-        FrameMode.le_refl _⟩))
+        FrameObject.modeLe_refl _⟩))
     h.threadSlotsDrawnFrom hL
 
 theorem finaliseFinalObject_preserves_liveMappingsRecorded (target : Nat) (st : SystemState)
@@ -342,7 +342,7 @@ theorem vspaceUnmapFrameCap_preserves_liveMappingsRecorded (ec : Concurrency.Cor
     hSh.mappingRoots
     (SystemState.mappingRecordsKept.of_fwd
       (fun r cap hc _ => ⟨r, cap, (hV.slotCapAt r).trans hc, rfl, rfl⟩)
-      (fun _ f hf => ⟨f, hV.keeps_frame hf, rfl, FrameMode.le_refl _⟩))
+      (fun _ f hf => ⟨f, hV.keeps_frame hf, rfl, FrameObject.modeLe_refl _⟩))
     hV.threadSlotsDrawnFrom hL
   refine cspaceClearFrameMapping_preserves_liveMappingsRecorded hW1.1 ?_ hL1 hC
   intro cap fid f rid root v perms e hc ht hf hr hm he hmap

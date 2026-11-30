@@ -4220,10 +4220,11 @@ run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.of_kind
 # admits the mapping's rights; Page_Map refuses a conflicting mapping in the
 # admission it reads before any write; the tag's frame write sets the mode;
 # and the per-frame consequences.
-run_check "INVARIANT" rg -n -U 'def mappingRecordedAt[^\n]*(\n([ \t][^\n]*)?)*    st\.objects\[fid\]\? = some \(\.frame f\) ∧ f\.base = paddr ∧ f\.mode\.admits perms ∧\n    cap\.mapping = some' SeLe4n/Model/MappingRecords.lean
-run_check "INVARIANT" rg -n -U 'def frameMappingAdmissible[^\n]*(\n([ \t][^\n]*)?)*  else if frame\.mode\.conflicts perms then \.error \(\.invalidCapability vspaceMapFrameCapNumber\)\n  else \.ok \(\)' SeLe4n/Kernel/API.lean
-run_check "INVARIANT" rg -n -U 'def tagFrameMapping[^\n]*(\n([ \t][^\n]*)?)*        match storeObject frameId \(\.frame \{ f with mapEpoch := f\.mapEpoch \+ 1, mode := f\.mode\.after perms \}\) st1 with' SeLe4n/Kernel/Architecture/PageTeardown.lean
-run_check "INVARIANT" rg -n '^theorem admits_not_execute_of_write($|[ ({:\[\]])' SeLe4n/Model/Object/Structures.lean
+run_check "INVARIANT" rg -n -U 'def mappingRecordedAt[^\n]*(\n([ \t][^\n]*)?)*    st\.objects\[fid\]\? = some \(\.frame f\) ∧ f\.base = paddr ∧ f\.modeAdmits perms ∧\n    cap\.mapping = some' SeLe4n/Model/MappingRecords.lean
+run_check "INVARIANT" rg -n -U 'def frameMappingAdmissible[^\n]*(\n([ \t][^\n]*)?)*  else if frame\.modeConflicts perms then \.error \(\.invalidCapability vspaceMapFrameCapNumber\)\n  else \.ok \(\)' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U 'def tagFrameMapping[^\n]*(\n([ \t][^\n]*)?)*        match storeObject frameId \(\.frame \{ f with mapEpoch := f\.mapEpoch \+ 1, writeMode := f\.writeMode \|\| perms\.write, executeMode := f\.executeMode \|\| perms\.execute \}\) st1 with' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def modeConflicts \(f : FrameObject\) \(p : PagePermissions\) : Bool :=\n  \(f\.writeMode && p\.execute\) \|\| \(f\.executeMode && p\.write\)$' SeLe4n/Model/Object/Structures.lean
+run_check "INVARIANT" rg -n '^theorem modeAdmits_not_execute_of_write($|[ ({:\[\]])' SeLe4n/Model/Object/Structures.lean
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.writable_executable_distinctFrames($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.pageWxExclusive($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem frameMappingAdmissible_mode($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
@@ -9856,7 +9857,7 @@ run_prose_check "INVARIANT" rg -n 'RETIRED: without the deferral core 1 resumes 
 # ASID and address were reused by a later mapping of the same frame is stale; the
 # frame is written by the map, so it is a write member of the footprint.
 run_check "INVARIANT" rg -n -U '^      match p\.epoch with\n      \| none => true\n      \| some e => root\.mappingEpochs\[p\.vaddr\]\? == some e$' SeLe4n/Kernel/Architecture/PageTeardown.lean
-run_check "INVARIANT" rg -n '^            match tagFrameMapping args\.asid args\.vaddr \(frameCapObjId frameCap\) st1 with$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^            match tagFrameMapping args\.asid args\.vaddr \(frameCapObjId frameCap\) args\.perms st1 with$' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n -U '^     \(pageLock frameObjId, \.write\),\n     \(stateLevelLock, \.read\)\]$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 run_negative_check "INVARIANT" rg -n -U 'def lockSet_vspaceMap[^\n]*(\n([ \t][^\n]*)?)*\(pageLock frameObjId, \.read\)' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 run_check "INVARIANT" rg -n '^theorem lockSet_vspaceMap_frame_write_mem($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean

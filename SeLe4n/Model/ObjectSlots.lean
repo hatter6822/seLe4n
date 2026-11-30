@@ -666,10 +666,10 @@ frame's own epoch counter is not read: the map advances it and no record names
 it. -/
 @[inline] def mappingView (o : KernelObject) :
     Option (SeLe4n.ASID × SeLe4n.Kernel.RobinHood.RHTable SeLe4n.VAddr (SeLe4n.PAddr × PagePermissions) ×
-      SeLe4n.Kernel.RobinHood.RHTable SeLe4n.VAddr Nat) × Option (SeLe4n.PAddr × FrameMode) :=
+      SeLe4n.Kernel.RobinHood.RHTable SeLe4n.VAddr Nat) × Option (SeLe4n.PAddr × Bool × Bool) :=
   match o with
   | .vspaceRoot r => (some (r.asid, r.mappings, r.mappingEpochs), none)
-  | .frame f => (none, some (f.base, f.mode))
+  | .frame f => (none, some (f.base, f.writeMode, f.executeMode))
   | _ => (none, none)
 
 /-- Clearing an object's derivation links keeps its table back-links. -/

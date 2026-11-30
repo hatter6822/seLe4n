@@ -1438,7 +1438,7 @@ theorem tagFrameMapping_preserves_ipcInvariantFull
   have hFrame1 : st1.objects[frameId]? = some (.frame f) := by
     rw [storeObject_objects_ne st st1 _ _ _ hNe hObjInv h1]; exact hFramePre
   exact ⟨storeObject_inertNonCNode_preserves_ipcInvariantFull st1 st' frameId
-      (.frame { f with mapEpoch := f.mapEpoch + 1, mode := f.mode.after perms }) hInv1Obj hInv1 (Or.inr (by rw [hFrame1]; trivial)) trivial
+      (.frame { f with mapEpoch := f.mapEpoch + 1, writeMode := f.writeMode || perms.write, executeMode := f.executeMode || perms.execute }) hInv1Obj hInv1 (Or.inr (by rw [hFrame1]; trivial)) trivial
       (fun cn h => KernelObject.noConfusion h) h2,
     storeObject_preserves_objects_invExt st1 st' _ _ hInv1Obj h2⟩
 

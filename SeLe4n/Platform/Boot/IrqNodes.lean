@@ -342,7 +342,7 @@ theorem installIrqNodes_bootStartShape {n : Nat} {ist : IntermediateState}
         · rw [e] at hR; cases hR)
       (SystemState.mappingRecordsKept.of_fwd
         (fun r cap hc _ => ⟨r, cap, by rw [installIrqNodes_slotCapAt hFresh]; exact hc, rfl, rfl⟩)
-        (fun fid f hf => ⟨f, installIrqNodes_objects_of_some hFresh hf, rfl, FrameMode.le_refl _⟩))
+        (fun fid f hf => ⟨f, installIrqNodes_objects_of_some hFresh hf, rfl, FrameObject.modeLe_refl _⟩))
       (SystemState.threadSlotsDrawnFrom.of_tcbSlots fun k => by
         rcases installIrqNodes_objects_cases hFresh k with e | ⟨e0, e⟩
         · rw [e]

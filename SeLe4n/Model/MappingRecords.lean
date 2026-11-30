@@ -59,13 +59,13 @@ namespace SystemState
 /-- **A slot records the mapping of `vaddr` in address space `asid` to the page
 `paddr` with rights `perms` under epoch `epoch`**: some slot holds a capability
 that targets a frame whose base is `paddr`, whose write-or-execute mode admits
-the rights (WS-SX SX43, D72: `FrameMode.admits`), and whose record names the
+the rights (WS-SX SX43, D72: `FrameObject.modeAdmits`), and whose record names the
 ASID, the address and the epoch. -/
 def mappingRecordedAt (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (paddr : SeLe4n.PAddr) (perms : PagePermissions) (epoch : Nat) : Prop :=
   ∃ (r : SlotRef) (cap : Capability) (fid : SeLe4n.ObjId) (f : FrameObject),
     st.slotCapAt r = some cap ∧ cap.target = .object fid ∧
-    st.objects[fid]? = some (.frame f) ∧ f.base = paddr ∧ f.mode.admits perms ∧
+    st.objects[fid]? = some (.frame f) ∧ f.base = paddr ∧ f.modeAdmits perms ∧
     cap.mapping = some { asid := asid, vaddr := vaddr, epoch := epoch }
 
 /-- **Every live mapping is witnessed by a capability to its frame.**  Every
@@ -243,7 +243,7 @@ theorem mappingRecordsKept.of_fwd {st st' : SystemState}
         cap'.target = cap.target ∧ cap'.mapping = cap.mapping)
     (hF : ∀ (fid : SeLe4n.ObjId) (f : FrameObject), st.objects[fid]? = some (.frame f) →
       ∃ f' : FrameObject, st'.objects[fid]? = some (.frame f') ∧ f'.base = f.base ∧
-        f.mode.le f'.mode) :
+        f.modeLe f') :
     mappingRecordsKept st st' := by
   rintro asid v p q e ⟨r, cap, fid, f, hc, ht, hf, hb, hq, hm⟩
   have hMapped : cap.mapped = true := by
@@ -289,7 +289,7 @@ theorem liveMappingsRecorded.of_slotWrite {st st' : SystemState}
       · rw [hR] at hq; cases hq; cases hv)
     (mappingRecordsKept.of_fwd hSlot fun fid f hf => by
       rcases hObj fid with e | ⟨pre, post, hp, -, hv, -⟩
-      · exact ⟨f, e.trans hf, rfl, FrameMode.le_refl _⟩
+      · exact ⟨f, e.trans hf, rfl, FrameObject.modeLe_refl _⟩
       · rw [hf] at hp; cases hp; cases hv)
     hThreads h
 
@@ -356,7 +356,7 @@ theorem liveMappingsRecorded.of_step {st st' : SystemState} (s : SlotRef)
       st'.slotCapAt r = some cap)
     (hFrames : ∀ (fid : SeLe4n.ObjId) (f : FrameObject), st.objects[fid]? = some (.frame f) →
       ∃ f' : FrameObject, st'.objects[fid]? = some (.frame f') ∧ f'.base = f.base ∧
-        f.mode.le f'.mode)
+        f.modeLe f')
     (hS : st.slotWitnessesNoMapping s) (hThreads : threadSlotsDrawnFrom st st')
     (h : st.liveMappingsRecorded) : st'.liveMappingsRecorded := by
   refine ⟨fun rid r' v p perms e hR hM hE => ?_, h.2.of_drawnFrom hThreads⟩
@@ -378,10 +378,13 @@ that frame's base. -/
 private theorem frame_of_kind_view {post : KernelObject} {f : FrameObject}
     (hT : post.objectType = (KernelObject.frame f).objectType)
     (hV : post.mappingView = (KernelObject.frame f).mappingView) :
-    ∃ f', post = .frame f' ∧ f'.base = f.base ∧ f.mode.le f'.mode := by
+    ∃ f', post = .frame f' ∧ f'.base = f.base ∧ f.modeLe f' := by
   cases post <;> simp [KernelObject.objectType, KernelObject.mappingView] at hT hV ⊢
-  rw [hV.2]
-  exact ⟨hV.1, FrameMode.le_refl _⟩
+  obtain ⟨hB, hW, hX⟩ := hV
+  refine ⟨hB, fun p hp => ?_⟩
+  unfold FrameObject.modeAdmits at hp ⊢
+  rw [hW, hX]
+  exact hp
 
 /-- A post-state object of a root's kind, holding a root's mapping facts, is a
 root with that ASID, those translations and those epochs. -/
@@ -498,7 +501,7 @@ theorem SystemState.liveMappingsRecorded.of_mappingFactsKept {st st' : SystemSta
       show o'.slotCap r.slot = some cap
       rw [hs]; exact hc
   · rcases hK fid with e | ⟨pre, post, hp, hq, ht, -, -, hm⟩
-    · exact ⟨f, e ▸ hf, rfl, FrameMode.le_refl _⟩
+    · exact ⟨f, e ▸ hf, rfl, FrameObject.modeLe_refl _⟩
     · rw [hf] at hp; cases hp
       obtain ⟨f', rfl, hb, hl⟩ := frame_of_kind_view ht hm
       exact ⟨f', hq, hb, hl⟩
@@ -592,7 +595,7 @@ theorem SystemState.liveMappingsRecorded.frameAdmits {st : SystemState}
     (hR : st.objects[rid]? = some (.vspaceRoot root)) (hM : root.mappings[v]? = some (p, q))
     (hE : root.mappingEpochs[v]? = some e) :
     ∃ (fid : SeLe4n.ObjId) (f : FrameObject),
-      st.objects[fid]? = some (.frame f) ∧ f.base = p ∧ f.mode.admits q := by
+      st.objects[fid]? = some (.frame f) ∧ f.base = p ∧ f.modeAdmits q := by
   obtain ⟨-, -, fid, f, -, -, hf, hb, hq, -⟩ := h.1 rid root v p q e hR hM hE
   exact ⟨fid, f, hf, hb, hq⟩
 
@@ -600,7 +603,7 @@ theorem SystemState.liveMappingsRecorded.frameAdmits {st : SystemState}
 executable at once, in one address space or across two: a writable and an
 executable mapping of one page, each made under an epoch, are recorded on
 capabilities to two different frames owning that page.  The mode admitting the
-writable one admits no executable one (`FrameMode.admits_not_execute_of_write`). -/
+writable one admits no executable one (`FrameObject.modeAdmits_not_execute_of_write`). -/
 theorem SystemState.liveMappingsRecorded.writable_executable_distinctFrames {st : SystemState}
     (h : st.liveMappingsRecorded) {rid₁ rid₂ : SeLe4n.ObjId} {r₁ r₂ : VSpaceRoot}
     {v₁ v₂ : SeLe4n.VAddr} {p : SeLe4n.PAddr} {q₁ q₂ : PagePermissions} {e₁ e₂ : Nat}
@@ -618,7 +621,7 @@ theorem SystemState.liveMappingsRecorded.writable_executable_distinctFrames {st 
   subst hEq
   rw [hf₁] at hf₂
   cases hf₂
-  rw [FrameMode.admits_not_execute_of_write ha₁ hW ha₂] at hX
+  rw [FrameObject.modeAdmits_not_execute_of_write ha₁ hW ha₂] at hX
   cases hX
 
 /-- **WS-SX SX43 (D72): per-frame W^X, as a statement about pages.**  On a state

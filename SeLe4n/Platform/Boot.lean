@@ -1051,7 +1051,7 @@ def vspaceRootReferencesReservedIdleSlot (vsr : VSpaceRoot) : Bool :=
     root above. -/
 def frameReferencesReservedIdleSlot (f : FrameObject) : Bool :=
   match f with
-  | ⟨_base, _isDevice, _mapEpoch, _mode⟩ => false
+  | ⟨_base, _isDevice, _mapEpoch, _writeMode, _executeMode⟩ => false
 
 /-- **WS-BP BP7.1 (`v0.36.12`)**: a **page table** holds its physical base
     and the root it is installed in (an object id — which is why it is not `false` by

@@ -132,7 +132,7 @@ theorem threadSlotCopied_preserves_liveMappingsRecorded {st : SystemState}
       rw [if_pos hm] at hNone; cases hNone
   · have hne : fid ≠ tid.toObjId := by intro e; rw [e, hPre] at hf; cases hf
     rcases hFar fid hne with e | ⟨cn, cn', h1, h2, hw⟩ | ⟨t0, t0', h1, h2, hw⟩
-    · exact ⟨f, e.trans hf, rfl, FrameMode.le_refl _⟩
+    · exact ⟨f, e.trans hf, rfl, FrameObject.modeLe_refl _⟩
     · rw [hf] at h1; cases h1
     · rw [hf] at h1; cases h1
 
