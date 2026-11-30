@@ -52,6 +52,13 @@ masks a mapping's rights and refuses nothing here.
   mapped writable in the carved root is refused an executable mapping in
   the root task's own (`two-root-frame-copy`,
   `two-root-frame-map-code-refused`, `two-root-frame-copy-delete`).
+- **Gate pins.**  The compiled-reach and state-hold pins are unchanged (the
+  mode is two flags, so no type and no compiled declaration is added).
+  Both linked images' survivor pins lose `extractAuditAuthority`, from
+  2,126 to 2,125 constants per board: its one surviving piece was its
+  closed term `.error (.invalidCapability 0)`, which the new refusal in
+  `frameMappingAdmissible` now shares, so that term is reached from the
+  image's roots and no longer counts as a survivor.
 
 ## v0.37.72 — PageTable_Unmap tears a populated table down (WS-SX SX42)
 
