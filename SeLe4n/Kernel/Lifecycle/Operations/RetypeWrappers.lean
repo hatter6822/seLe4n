@@ -49,21 +49,21 @@ noncomputable def asidReleaseRound (executingCore : SeLe4n.Kernel.Concurrency.Co
     (Architecture.encodeAsidInvalidation a)
 
 /-- WS-UC UC1: **`asidReleaseRound` as it runs** — the executing core's view
-drained in place (`Architecture.tlbDrainAsidOnCores`), then the round written
+drained in place (`Architecture.tlbDrainAsidOnCore`, no list of cores built), then the round written
 over the ASID-round spare (`Architecture.tlbShootdownBroadcastAsid`), so a
 VSpace root's final delete builds neither the round's operand, its descriptor,
 its queue cell nor a view.  `asidReleaseRound_eq_impl` is the equality. -/
 def asidReleaseRoundImpl (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
     (a : SeLe4n.ASID) (s : SystemState) : SystemState :=
   Architecture.tlbShootdownBroadcastAsid
-    (Architecture.tlbDrainAsidOnCores { s with tlb := adapterFlushTlbByAsid s.tlb a }
-      (UInt16.ofNat a.toNat) [executingCore])
+    (Architecture.tlbDrainAsidOnCore { s with tlb := adapterFlushTlbByAsid s.tlb a }
+      executingCore (UInt16.ofNat a.toNat))
     executingCore (Architecture.shootdownTargets executingCore) a
 
 @[csimp] theorem asidReleaseRound_eq_impl : @asidReleaseRound = @asidReleaseRoundImpl := by
   funext executingCore a s
   unfold asidReleaseRound asidReleaseRoundImpl
-  rw [Architecture.tlbShootdownBroadcastAsid_eq, Architecture.tlbDrainAsidOnCores_eq]
+  rw [Architecture.tlbShootdownBroadcastAsid_eq, Architecture.tlbDrainAsidOnCore_eq]
   rfl
 
 -- ----------------------------------------------------------------------------

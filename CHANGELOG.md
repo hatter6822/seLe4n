@@ -79,8 +79,10 @@ masks a mapping's rights and refuses nothing here.
   (a `proofLayerInvariantBundle` conjunct) failed.  No theorem claimed it
   over the retire, and the hardware's local invalidation already retired
   the entry.  The round now also retires the ASID on the executing core's
-  view (`tlbInvalidateOnCore`, compiled in place by `tlbDrainAsidOnCores`
-  over that one core).  New theorems:
+  view (`tlbInvalidateOnCore`, compiled in place by `tlbDrainAsidOnCore`,
+  which `tlbDrainAsidOnCores` now runs per core; a first form ran the list
+  drain over `[executingCore]` and built that list cell, one 24-byte
+  allocation per root delete, which the heap gate caught).  New theorems:
   `asidReleaseRound_preserves_tlbInvalidationConsistent_perCore` and
   `retireRecordedObject_preserves_tlbInvalidationConsistent_perCore`, with
   the retire's framing lemmas (`retireUnrecord_tlbViews`,
