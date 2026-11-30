@@ -17922,8 +17922,8 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
     // and the frame's last
     // capability deleted while it is mapped, which unmaps it; then the first
     // table's last capability deleted while it is installed with the others
-    // below it, which takes the subtree out; the second's unmap, its record
-    // stale, and both deleted; and a table never installed unmapped and
+    // below it, which takes the subtree out; the second installed again and
+    // unmapped, and both deleted; and a table never installed unmapped and
     // deleted.
     retype(
         "untyped-retype-installed-table-1",

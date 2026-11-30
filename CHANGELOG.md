@@ -24,6 +24,19 @@ lock-set ceiling is SX51 and the closure SX52).
 - **Compiled in place.**  `unmapTableAt` and `rootWithoutSubtreeCell`
   record the detach's writes and erase the root's tables in place, proven
   equal to the specification by `pageTableUnmapPerformAt_eq_cells`.
+- **Every removed table gets its slot cell back.**  A removal used to hand
+  the slot cell back only to the table removed by name; the tables beneath
+  it, taken out by this unmap or by finalisation's subtree detach, dropped
+  theirs, so installing one of them again built a fresh cell (2
+  allocations, measured by the new steps before the fix).  The detach's
+  walk (`rootDetachSplitLoop`, shared by both paths through
+  `rootWithoutTablesBeneathCell`) now moves every removed slot, with its own
+  list cell, onto the root's cells in transit, and `handRootSpareCells`
+  hands them out one at a time: the list is given whole to its first
+  table, the root's list then starts at the second, and the table's is cut
+  to its first (`handFirstSpareCellOn`), so only the state is carried and
+  nothing is built.  This replaces the one-slot hand-back
+  (`rootWithoutTableCell`, `handTableSlotCell`) and `tablesKeptLoop`.
 - **Proofs.**  The mapping-record stage over the shrunk root
   (`pageTableUnmap_mappingStage`), `pageTableUnmap_ok_live`, the erase's
   lemmas (`eraseBeneath_get?_beneath`, `_of_not`, `_sub`, `_invExtK`), and
@@ -33,16 +46,11 @@ lock-set ceiling is SX51 and the closure SX52).
   `page-table-map-3-again`) map a frame beneath the third table, unmap the
   populated table, unmap the frame's stale record and map the table again.
   A fifth, `page-table-unmap-subtree`, unmaps the first table with the
-  two below it, so the scenario's unmaps of the third and second find
-  their records stale.  The lifecycle step that expected the old refusal
+  two below it, and `page-table-map-2-after-subtree` installs the second
+  again; in the lifecycle scenario, `stale-table-map-2` installs the
+  second table again after the finalisation's subtree detach.  The lifecycle step that expected the old refusal
   (`installed-table-unmap-refused`) is removed.  Each new step reads 0
   heap allocations on both lanes.
-- **Registered debt.**  A table taken out beneath another (by this unmap
-  or by finalisation's detach) loses its slot cell, so installing it
-  again allocates; the hand-back loop that fixes it trips the state-hold
-  gate's pin, so the row is registered in `REGISTERED_DEBT.md` (table C)
-  for WS-SX before its closure row, and no QEMU step maps such a table
-  again.
 - **Plan.**  SX43 (per-frame W^X, sticky, D72) is recorded as decided and
   not implemented: a frame keeps the permission of its first mapping until
   retype or reset, so mapping it writable, unmapping it and mapping it

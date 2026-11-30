@@ -1005,103 +1005,15 @@ theorem pageTableUnmap_of_admitted (tableId : SeLe4n.ObjId) (st : SystemState)
   · simp only [hC, Bool.false_eq_true, ↓reduceIte]
     exact hS1
 
-/-- WS-ZA ZA5.4: whether a root slot is kept by the removal of the table
-`table` from `(level, index)` (`VSpaceRoot.withoutTableSlot`).  Out of line, so
-the walk branches once on its answer: inlined, its two failing tests joined at
-one point, where the kept slot's list cell was built fresh rather than reused. -/
-@[noinline] def keepsTableSlot (level index : Nat) (table : SeLe4n.ObjId) (s : PageTableSlot) :
-    Bool :=
-  !(s.level == level && s.index == index && s.table == table)
-
-/-- WS-ZA ZA5.4: the walk of a root's slots `ts` for the one a table removal
-takes out, the slots before it kept in `acc` (reversed): their cells are
-reused, the removed slot's list cell and record become the root's slot cell in
-transit (`VSpaceRoot.tableSlotSpare`), and the slots after it are filtered as
-the specification does.  The root's other fields are `r0`'s.  Equal to the
-filter (`rootWithoutTableCellLoop_eq`). -/
-def rootWithoutTableCellLoop (level index : Nat) (table : SeLe4n.ObjId) (r0 : VSpaceRoot) :
-    List PageTableSlot → List PageTableSlot → VSpaceRoot
-  | acc, [] => { r0 with tables := acc.reverse }
-  | acc, s :: tl =>
-    if keepsTableSlot level index table s then
-      rootWithoutTableCellLoop level index table r0 (s :: acc) tl
-    else
-      { r0 with
-          tables := List.reverseAux acc (tl.filter (keepsTableSlot level index table))
-          tableSlotSpare := Squash.mk (s :: []) }
-
-theorem rootWithoutTableCellLoop_eq (level index : Nat) (table : SeLe4n.ObjId) (r0 : VSpaceRoot)
-    (acc ts : List PageTableSlot) :
-    rootWithoutTableCellLoop level index table r0 acc ts =
-      { r0 with tables := acc.reverse ++ ts.filter (keepsTableSlot level index table) } := by
-  induction ts generalizing acc with
-  | nil => simp [rootWithoutTableCellLoop]
-  | cons s tl ih =>
-    unfold rootWithoutTableCellLoop
-    split
-    · next h => rw [ih, List.filter_cons_of_pos h]; simp
-    · next h =>
-      rw [List.filter_cons_of_neg h, List.reverseAux_eq]
-      cases r0
-      simp only [VSpaceRoot.mk.injEq, true_and]
-      exact Subsingleton.elim _ _
-
-/-- WS-ZA ZA5.4: the root once the slot `(level, index)` for `table` is removed,
-the removed slot's cell kept in transit (`rootWithoutTableCellLoop`).  Out of
-line, so the root arrives exclusive.  Equal to the removal
-(`rootWithoutTableCell_eq`). -/
-@[noinline] def rootWithoutTableCell (level index : Nat) (table : SeLe4n.ObjId) (r : VSpaceRoot) :
-    VSpaceRoot :=
-  rootWithoutTableCellLoop level index table { r with tables := [] } [] r.tables
-
-theorem rootWithoutTableCell_eq (root : SeLe4n.ObjId) (level index : Nat) (table : SeLe4n.ObjId) :
-    rootWithoutTableCell level index table = (·.withoutTableSlot ⟨root, level, index⟩ table) := by
-  funext r
-  unfold rootWithoutTableCell
-  rw [rootWithoutTableCellLoop_eq]
-  rfl
-
-/-- WS-ZA ZA5.4: **the hand-over of a removed table's slot cell from the root to
-the table** — the identity, since neither field is anything a theorem reads
-(`VSpaceRoot.with_tableSlotSpare`, `PageTableObject.with_slotCell`).  Compiled
-(`handTableSlotCell_eq_impl`), the cell is read from the root, the root's field
-is cleared and the table's is set, each in its object's slot, so the table holds
-the cell alone. -/
-noncomputable def handTableSlotCell (st : SystemState) (_rootId _tableId : SeLe4n.ObjId) : SystemState := st
-
-/-- WS-ZA ZA5.4: the slot cell a root holds in transit. -/
-@[inline] def rootSlotSpareOf (st : SystemState) (rootId : SeLe4n.ObjId) : TableSlotCell :=
-  match st.getVSpaceRoot? rootId with
-  | some r => r.tableSlotSpare
-  | none => Squash.mk []
-
-/-- WS-ZA ZA5.4: the compiled `handTableSlotCell`. -/
-def handTableSlotCellImpl (st : SystemState) (rootId tableId : SeLe4n.ObjId) : SystemState :=
-  let cell := rootSlotSpareOf st rootId
-  let clear := SystemState.mapVSpaceRootObject (fun r => { r with tableSlotSpare := Squash.mk [] })
-  let st1 := st.modifyObjectInPlace rootId clear
-  let give := SystemState.mapPageTableObject (fun t => { t with slotCell := cell })
-  st1.modifyObjectInPlace tableId give
-
-@[csimp] theorem handTableSlotCell_eq_impl : @handTableSlotCell = @handTableSlotCellImpl := by
-  funext st rootId tableId
-  unfold handTableSlotCell handTableSlotCellImpl
-  dsimp only
-  rw [SystemState.modifyObjectInPlace_of_id _ _ _ (by
-      intro o; cases o <;> simp [SystemState.mapVSpaceRootObject] <;> rfl),
-    SystemState.modifyObjectInPlace_of_id _ _ _ (by
-      intro o; cases o <;> simp [SystemState.mapPageTableObject] <;> rfl)]
-
-/-- WS-SX SX42.1: **the root an unmap leaves, written in place**: the removed
-slot's cell kept in transit (`rootWithoutTableCell`), the slots beneath it
-filtered (`tablesKeptLoop`), and the translations and epochs beneath it erased
-in their tables (`Architecture.eraseBeneath`).  Out of line, so the root
-arrives exclusive.  Equal to the specification (`rootWithoutSubtreeCell_eq`). -/
+/-- WS-SX SX42.1: **the root an unmap leaves, written in place**: its slot list
+split, the removed slots' cells kept in transit (`rootWithoutTablesBeneathCell`),
+and the translations and epochs beneath the table erased in their tables
+(`Architecture.eraseBeneath`).  Out of line, so the root arrives exclusive.
+Equal to the specification (`rootWithoutSubtreeCell_eq`). -/
 @[noinline] def rootWithoutSubtreeCell (level index : Nat) (table : SeLe4n.ObjId)
     (r : VSpaceRoot) : VSpaceRoot :=
-  let r1 := rootWithoutTableCell level index table r
+  let r1 := rootWithoutTablesBeneathCell level index table r
   { r1 with
-      tables := tablesKeptLoop level index table r1.tables
       mappings := Architecture.eraseBeneath level index r1.mappings.size r1.mappings
       mappingEpochs :=
         Architecture.eraseBeneath level index r1.mappingEpochs.size r1.mappingEpochs }
@@ -1112,31 +1024,28 @@ theorem rootWithoutSubtreeCell_eq (rootId : SeLe4n.ObjId) (level index : Nat)
       (·.withoutSubtree ⟨rootId, level, index⟩ table) := by
   funext r
   unfold rootWithoutSubtreeCell
-  rw [rootWithoutTableCell_eq rootId]
-  unfold VSpaceRoot.withoutSubtree VSpaceRoot.withoutTablesBeneath VSpaceRoot.withoutTableSlot
-  dsimp only
-  rw [tablesKeptLoop_eq, List.filter_filter,
-    withoutTablesBeneath_keep ⟨rootId, level, index⟩ table]
-  congr 2
-  funext s
-  unfold detachKeepsSlot
-  cases s.level == level <;> cases s.index == index <;> cases s.table == table <;> simp
+  rw [show rootWithoutTablesBeneathCell level index table = _ from
+    rootWithoutTablesBeneathCell_eq ⟨rootId, level, index⟩ table]
+  rfl
 
 /-- WS-SX SX42.1: **the unmap of `table`, installed at `(level, index)` of the
 root at `rootId`, written in place**: the parent entry's store, each detached
 table's zeroing and the ASID invalidate recorded one by one, read off the root
 before it is written, then the root rewritten in its slot
-(`rootWithoutSubtreeCell`).  Out of line, so the state arrives exclusive.
+(`rootWithoutSubtreeCell`) and each removed table's slot cell handed back to it
+(`handRootSpareCells`, at most as many as the root held).  Out of line, so the state arrives exclusive.
 Equal to the specification's store of the unmapped root over its writes
 (`unmapTableAt_eq`). -/
 @[noinline] def unmapTableAt (rootId : SeLe4n.ObjId) (level index : Nat) (table : SeLe4n.ObjId)
     (st : SystemState) : SystemState :=
   match st.getVSpaceRoot? rootId with
   | some root =>
+    let fuel := root.tables.length
     let st1 := recordDetachSlotStore st root level index table
     let st2 := recordRemovedZeroPages level index table st1 root.tables
     let st3 := st2.recordPhysicalWrite (.invalidateAsid root.asid)
-    st3.storeVSpaceRootWith rootId (rootWithoutSubtreeCell level index table)
+    handRootSpareCells (st3.storeVSpaceRootWith rootId (rootWithoutSubtreeCell level index table))
+      rootId fuel
   | none => st
 
 theorem unmapTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : SystemState)
@@ -1154,7 +1063,7 @@ theorem unmapTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : S
   rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hO2
     (fun r => r.withoutSubtree inst table) rfl]
   dsimp only
-  unfold unmapTableAt
+  unfold unmapTableAt handRootSpareCells
   rw [hR]
   dsimp only
   rw [recordDetachSlotStore_eq, recordRemovedZeroPages_eq, rootWithoutSubtreeCell_eq inst.root]
@@ -1164,9 +1073,10 @@ theorem unmapTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : S
 
 /-- WS-ZA ZA5.4, WS-SX SX42.1: `pageTableUnmapPerformAt` as compiled: the
 install read as words under its flag, the unmap written in place
-(`unmapTableAt`), and the removed slot's cell handed back to the table
-(`handTableSlotCell`), so a removal builds nothing, however many translations
-passed through the table (`pageTableUnmapPerformAt_eq_cells`). -/
+(`unmapTableAt`), each removed table's slot cell handed back to it
+(`handRootSpareCells`), so a removal builds nothing, however many translations
+or tables it takes out, and a later install of any of them builds nothing
+either (`pageTableUnmapPerformAt_eq_cells`). -/
 def pageTableUnmapPerformCells (tableId : SeLe4n.ObjId) (st : SystemState) : SystemState :=
   match st.getPageTable? tableId with
   | some table =>
@@ -1177,7 +1087,7 @@ def pageTableUnmapPerformCells (tableId : SeLe4n.ObjId) (st : SystemState) : Sys
       let live := Architecture.pageTableInstallLive st tableId
       let st1 := st.storePageTableWith tableId tableUninstalled
       if live then
-        handTableSlotCell (unmapTableAt rootId level index tableId st1) rootId tableId
+        unmapTableAt rootId level index tableId st1
       else st1
     else st
   | none => st
@@ -1191,7 +1101,7 @@ def pageTableUnmapPerformCells (tableId : SeLe4n.ObjId) (st : SystemState) : Sys
     unfold PageTableObject.installedIn
     cases table.installed
     · rfl
-    · simp only [↓reduceIte, handTableSlotCell]
+    · simp only [↓reduceIte]
       split
       · cases hR : (st.storePageTableWith tableId tableUninstalled).getVSpaceRoot?
             table.installRoot with
