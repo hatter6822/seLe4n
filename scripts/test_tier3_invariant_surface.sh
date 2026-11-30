@@ -4228,6 +4228,8 @@ run_check "INVARIANT" rg -n '^theorem modeAdmits_not_execute_of_write($|[ ({:\[\
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.writable_executable_distinctFrames($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.pageWxExclusive($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem frameMappingAdmissible_mode($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_of_frameRefused($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^                match frameMappingAdmissible frameCap frame args\.perms with\n                \| \.error e => \.error \(e, st\)\n                \| \.ok \(\) =>\n                  RefusalCarrying\.ofChecked \(vspaceMapAdmittedAt st args frameCap frame rootId\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n -U 'def proofLayerInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*    st\.liveMappingsRecorded ∧\n    st\.releaseQueueRefined ∧\n    st\.refillsSound ∧\n    st\.yieldLinksAgree ∧\n    st\.bookkeepingAgrees ∧\n    notificationLinksAgree st$' SeLe4n/Kernel/Architecture/Invariant.lean
 run_check "INVARIANT" rg -n 'SystemState\.liveMappingsRecorded_of_epochsVacant' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem cspaceDeleteSlotFinalising_preserves_liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/MappingRecords.lean

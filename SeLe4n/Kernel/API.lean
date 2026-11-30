@@ -4772,6 +4772,21 @@ theorem vspaceMapOrRemapFromFrameCap_of_remapRefused (tid : SeLe4n.ThreadId)
   unfold vspaceMapOrRemapFromFrameCap
   simp only [hRes, hLive, ↓reduceIte, hR]
 
+/-- **A fresh mapping its frame refuses changes nothing** (WS-SX SX43, D72): a
+capability whose recorded mapping is not in place, refused by the frame's own
+checks (`frameMappingAdmissible`, whose last check is the frame's sticky
+write-or-execute mode), is refused on the state the call was made in, before
+any write. -/
+theorem vspaceMapOrRemapFromFrameCap_of_frameRefused (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (args : VSpaceMapArgs) (st : SystemState)
+    (frameSlot : CSpaceAddr) (frameCap : Capability) (frame : FrameObject) (e : KernelError)
+    (hRes : resolveVSpaceMapFrame tid args st = .ok (frameSlot, frameCap, frame))
+    (hLive : capabilityMappingLive st frameCap = false)
+    (hR : frameMappingAdmissible frameCap frame args.perms = .error e) :
+    vspaceMapOrRemapFromFrameCap tid executingCore args st = .error e := by
+  unfold vspaceMapOrRemapFromFrameCap vspaceMapFromFrameCap
+  simp only [hRes, hLive, Bool.false_eq_true, ↓reduceIte, hR]
+
 /-- **What a successful map or remap consists of**: a fresh mapping from the
 pre-state, or the unmap of the address the capability records followed by a
 fresh mapping from the state it leaves. -/

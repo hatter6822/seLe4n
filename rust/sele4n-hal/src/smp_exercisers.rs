@@ -18245,12 +18245,19 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     // while the frame is mapped writable in the carved root: refused by the
     // frame's mode, before the walk is read (the root task's tables are gone
     // here, so without the mode check the answer would be a translation fault).
-    root_copy("two-root-frame-copy", MOVE_SLOT, COPY_SLOT, ROOT_IPC_BUFFER),
+    // The copy goes to a root slot no scenario leaves filled (the copy slot
+    // holds the third table's capability here).
+    root_copy(
+        "two-root-frame-copy",
+        MOVE_SLOT,
+        EMPTY_DEST_SLOT,
+        ROOT_IPC_BUFFER,
+    ),
     RoundTrip {
         returns: refused(INVALID_CAPABILITY),
         ..page_map(
             "two-root-frame-map-code-refused",
-            cap_address(COPY_SLOT),
+            cap_address(EMPTY_DEST_SLOT),
             VSPACE_CAP,
             FRAME_COPY_VADDR,
             CODE_PERMS,
@@ -18261,7 +18268,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
         "two-root-frame-copy-delete",
         CSPACE_DELETE,
         CNODE_CAP,
-        [COPY_SLOT, 0, 0, 0],
+        [EMPTY_DEST_SLOT, 0, 0, 0],
     ),
     invocation(
         "tabled-root-delete",

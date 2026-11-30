@@ -18,7 +18,11 @@ masks a mapping's rights and refuses nothing here.
   capability (`.invalidCapability 0`, `decodeInvocation` in
   `src/object/objecttype.c`).  It is read before any write, on the fresh
   map and on the remap (`vspaceRemapRefusal`), so a frame mapped writable,
-  unmapped and mapped executable is refused until it is retyped.
+  unmapped and mapped executable is refused until it is retyped.  The compiled fresh-map arm answers the frame's refusals on the state the
+  call was made in (`vspaceMapOrRemapFromFrameCap_of_frameRefused`), as
+  the remap arm already did, so the refusal allocates nothing: before this,
+  any `frameMappingAdmissible` refusal of a fresh map fell back to the
+  specification dispatcher, which read 22 allocations on QEMU.
 - **The invariant, in the bundle.**  The 18th component,
   `liveMappingsRecorded`, now records every live mapping on a capability to
   a frame whose mode admits the mapping's rights (`mappingRecordedAt`,
