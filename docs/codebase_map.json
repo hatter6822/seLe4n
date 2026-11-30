@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "running-thread-state-per-core",
-      "commit_sha": "d09c8002f1e581bbda9b32ac4278b9da4106b3e9",
-      "tree_sha": "9e4e39d626ac6e792c4990f60d57739e779f367d",
-      "committed_at_utc": "2026-11-30T20:15:00+00:00"
+      "commit_sha": "0e39c1f89405d6c6ee7eb6578e15dcef3cdb1f0c",
+      "tree_sha": "8b2f859580538a49681766207b0445a329f690e1",
+      "committed_at_utc": "2026-11-30T20:32:44+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e3f7dc5aed43b129f2091a081512ddcd2c3618274b7629a09533071e424e6794"
+    "source_digest": "011d8480d4922387cf85ce12ae9d01ea20b1b3c227265de8d4fbc2a9337b8473"
   },
   "summary": {
     "module_count": 797,
