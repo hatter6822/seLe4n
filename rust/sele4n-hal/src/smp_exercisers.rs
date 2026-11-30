@@ -17186,6 +17186,138 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             VSPACE_CAP,
             ROOT_IPC_BUFFER,
         ),
+        // WS-SX SX42.1: the frame mapped beneath the third table and the
+        // table unmapped with the mapping still passing through it, the stale
+        // record cleared and the table installed again, 6 times over: each
+        // populated unmap hands the translation's and the epoch's cells back
+        // to the root's spares, so no map in the cycle builds one, however
+        // many times it runs.
+        page_map(
+            "populated-cycle-0-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-0-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-0-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-0-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-1-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-1-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-1-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-1-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-2-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-2-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-2-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-2-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-3-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-3-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-3-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-3-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-4-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-4-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-4-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-4-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-5-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-5-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-5-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-5-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
         // WS-SX SX42.1: the first table unmapped with the two below it, so
         // the unmap of the third below finds its record stale.  The second
         // is then installed again, at level 1 now that the first is out: the
