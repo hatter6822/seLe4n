@@ -54,6 +54,13 @@ restart PC stays the `SVC` that `lel_syscall` stored and a later
     `unanswered-call-resumes-at-svc` and `unanswered-call-reissued`.
 
   Each runs at first call and at steady state.
+- **The plan's remaining rows (D74).**  SX46–SX55 are measured at about
+  55–69 sessions and split into SX46–SX68, with the calibration rates stated
+  once in the estimate.  Four rows are corrected against seL4 17.0.0: the
+  dispatch writes no thread state, a round-robin context raises no timeout
+  fault, a faulted badged sender is left `Inactive`, and the lock-set ceiling
+  may not drop.  The conformance table's absent rows, the debt register and
+  the workstream context cite the new numbers.
 
 ## v0.37.74 — Per-invocation rights as `Option AccessRight` (WS-SX SX44)
 
