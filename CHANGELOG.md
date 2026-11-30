@@ -31,8 +31,12 @@ lock-set ceiling is SX51 and the closure SX52).
 - **QEMU.**  Four new steps (`vspace-map-beneath`,
   `page-table-unmap-populated`, `vspace-unmap-stale`,
   `page-table-map-3-again`) map a frame beneath the third table, unmap the
-  populated table, unmap the frame's stale record and map the table again;
-  each reads 0 heap allocations on both lanes.
+  populated table, unmap the frame's stale record and map the table again.
+  The step that expected the old refusal (`installed-table-unmap-refused`)
+  becomes `installed-table-unmap-subtree`, the first table's unmap taking
+  the two below it, followed by the three tables' maps again
+  (`installed-table-map-{1,2,3}-again`).  Each new step reads 0 heap
+  allocations on both lanes.
 - **Plan.**  SX43 (per-frame W^X, sticky, D72) is recorded as decided and
   not implemented: a frame keeps the permission of its first mapping until
   retype or reset, so mapping it writable, unmapping it and mapping it
