@@ -973,7 +973,7 @@ theorem yieldChargeOnCore_frame_ne (st st' : SystemState) (e d : CoreId)
       split at h
       · cases h
         simp [spendBudgetOnCore, replenishOnCore_runQueueOnCore, replenishOnCore_currentOnCore,
-          replenishOnCore_activeDomainOnCore, replenishOnCore_replenishQueueOnCore_ne _ _ _ _ hne, hne,
+          replenishOnCore_activeDomainOnCore, replenishOnCore_replenishQueueOnCore_ne _ _ _ _ hne, 
           SystemState.rewriteObject_scheduler,
           SystemState.runEnqueueOnCore_runQueueOnCore_ne _ _ _ _ _ hne]
       · cases h

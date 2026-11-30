@@ -236,8 +236,7 @@ theorem popHead_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiv
   have hT1 : S1.getTcb? head = some ht :=
     (SystemState.getTcb?_eq_some_iff _ _ _).mpr ((hG1 _ hNeEH).trans hT)
   unfold endpointQueuePopHead storePopHead
-  simp only [SystemState.getObject?, hE, hH, hLook, Bool.not_true, Bool.false_and,
-    Bool.false_eq_true, ↓reduceIte]
+  simp only [SystemState.getObject?, hE, hH, hLook]
   rw [hMo]
   cases hN : ht.queueNext with
   | none =>
@@ -281,7 +280,7 @@ theorem popHead_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiv
     have hLookN : lookupTcb S1 n = some nt := by
       simp only [lookupTcb, hRn, Bool.false_eq_true, ↓reduceIte]; exact hTn1
     rw [hLookN]
-    simp only []
+    simp only
     let g := tcbAsQueueHead
     have hQn : storeTcbQueueLinks S1 n none (some .endpointHead) nt.queueNext =
         .ok (S1.updateTcb n g) := by
@@ -292,7 +291,7 @@ theorem popHead_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiv
         from rfl, this, SystemState.updateTcb_eq_of_some hTn1, SystemState.updateTcb_eq_of_some hTn1]
       simp only [g, tcbAsQueueHead_eq]
     rw [hQn]
-    simp only []
+    simp only
     obtain ⟨S2, hS2⟩ : ∃ S2 : SystemState, S2 = S1.updateTcb n g := ⟨_, rfl⟩
     rw [← hS2]
     have hFn1 : S1.objects.findsInPlace n.toObjId = true := (hF1 _).trans hFN

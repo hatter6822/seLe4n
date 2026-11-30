@@ -854,7 +854,7 @@ theorem pageTableMap_of_pastUserTopAt {tableId rootId : SeLe4n.ObjId}
   simp only [hT, hR, Bool.and_true, Bool.and_eq_true, Bool.not_eq_true'] at h
   obtain ⟨hC, hLive⟩ := h
   dsimp only
-  cases hB : root.tableBase <;> simp [hLive, hC, hB]
+  cases hB : root.tableBase <;> simp [hLive, hC]
 
 open SeLe4n.Kernel.RobinHood in
 /-- **WS-ZA ZA5.4: an admitted table install is its writes.** -/

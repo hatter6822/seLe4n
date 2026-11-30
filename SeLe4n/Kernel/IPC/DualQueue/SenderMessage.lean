@@ -434,7 +434,7 @@ theorem extraCapsLookupK_eq {α : Type} (st : SystemState) (tcb : TCB) (count : 
     rfl
   | true =>
     obtain ⟨addrs, hM, hE, hO⟩ := extraCapsFailFrom_spec hR
-    simp only [↓reduceIte, hM, List.toList_toArray]
+    simp only [hM, List.toList_toArray]
     cases hL : lookupExtraCapsOf st tcb addrs with
     | error e =>
       obtain ⟨cptr, f⟩ := e

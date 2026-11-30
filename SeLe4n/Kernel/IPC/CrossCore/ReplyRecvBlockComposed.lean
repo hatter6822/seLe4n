@@ -451,7 +451,7 @@ theorem replyRecvAnsweringOnCore_blocks_inPlace
     exact h.1.1.1.1.1.1.1
   unfold endpointReplyRecvAnsweringOnCore
   simp only [hRec, Option.getD_some, hEq, hPop, replyRecvReplyTransfer, replyRecvAnswerCaller, hA1',
-    hRecv, Option.bind_some, hS, replyRecvPostReceiveDonation_none_self _ _ _ _ hRes]
+    hRecv, replyRecvPostReceiveDonation_none_self _ _ _ _ hRes]
   simp [applyReceiveLegPipHandoff]
 
 /-- **A donated reply-receive that may block in place**, read on the
@@ -793,7 +793,7 @@ theorem replyRecvAnsweringOnCore_donated_inPlace
   refine ⟨?_, tb, hTb, hBk⟩
   unfold endpointReplyRecvAnsweringOnCore
   simp only [hRecS, Option.getD_some, hEq, hPop, replyRecvReplyTransfer, replyRecvAnswerCaller, hAP,
-    hQ, hRecv, hEp1, Option.bind_some, hS]
+    hQ, hRecv]
   simp [replyRecvPostReceiveDonation, hDq, applyReceiveLegPipHandoff]
 
 /-- Whether reply object `rid` has no frame below it on its context's stack, so
@@ -1161,8 +1161,7 @@ theorem replyRecvAnsweringOnCore_held_inPlace
   | some f =>
     simp only [replyRecvFaultFirst] at hY
     unfold endpointReplyRecvAnsweringOnCore
-    simp only [hRecS, Option.getD_some, hEq, hPop, hXf, replyRecvAnswerCaller, hY, hQ, hRecv,
-      Option.bind_some, hS]
+    simp only [hRecS, Option.getD_some, hEq, hPop, hXf, replyRecvAnswerCaller, hY, hQ, hRecv]
     simp [replyRecvPostReceiveDonation, hDq, applyReceiveLegPipHandoff, replyRecvStageLast]
 
 /-- **The unheld pop carries the receive's guard**: on the state the reply leg
@@ -1441,7 +1440,7 @@ theorem replyRecvAnsweringOnCore_unheld_inPlace
     simp only [replyRecvFaultFirst] at hY
     unfold endpointReplyRecvAnsweringOnCore
     simp only [hRecS, Option.getD_none, hEq, hPopR, hXf, replyRecvAnswerCaller, hY, hQ, hRecv,
-      Option.bind_some, hS, replyRecvPostReceiveDonation_none_self _ _ _ _ hRes]
+      replyRecvPostReceiveDonation_none_self _ _ _ _ hRes]
     simp [applyReceiveLegPipHandoff, replyRecvStageLast]
 
 /-- **The reply leg to a caller recording no server carries the receive's
@@ -1687,7 +1686,7 @@ theorem replyRecvAnsweringOnCore_unlinked_inPlace
     simp only [replyRecvFaultFirst] at hY
     unfold endpointReplyRecvAnsweringOnCore
     simp only [hRecS, Option.getD_none, hEq, hPop, hXf, replyRecvAnswerCaller, hY, hRecv,
-      Option.bind_some, hS, replyRecvPostReceiveDonation_none_self _ _ _ _ hRes]
+      replyRecvPostReceiveDonation_none_self _ _ _ _ hRes]
     simp [applyReceiveLegPipHandoff, replyRecvStageLast]
 
 /-! ### The pop's admission, from each arm's in-place guard
@@ -1767,7 +1766,7 @@ theorem replyRecvPopAdmits_of_heldPops {st : SystemState} {c server : SeLe4n.Thr
   | none => rw [hR] at hM; cases hM
   | some rp =>
   rw [hR] at hM
-  simp only [] at hM
+  simp only at hM
   cases hN : rp.next with
   | none => rw [hN] at hM; cases hM
   | some l =>
@@ -1830,7 +1829,7 @@ theorem replyRecvPopAdmits_of_unheldPops {st : SystemState} {c : SeLe4n.ThreadId
   | none => rw [hR] at hM; cases hM
   | some rp =>
   rw [hR] at hM
-  simp only [] at hM
+  simp only at hM
   cases hN : rp.next with
   | none => rw [hN] at hM; cases hM
   | some l =>
@@ -1844,7 +1843,7 @@ theorem replyRecvPopAdmits_of_unheldPops {st : SystemState} {c : SeLe4n.ThreadId
   | none => rw [hSc] at hScM; cases hScM
   | some sc =>
   rw [hSc] at hScM
-  simp only [] at hScM
+  simp only at hScM
   have hSR : sc.scReply = some rid := by
     cases h0 : sc.scReply with
     | none => rw [h0] at hScM; cases hScM
@@ -2356,7 +2355,7 @@ theorem replyRecvOnCore_arm_delivered (arm : ReplyRecvArm)
   obtain ⟨x', hX', hB'⟩ := arm.ready_blocked st c tid rid msg epId ep.recvTailCode core hNo hNe hX
   unfold endpointReplyRecvOnCore
   rw [hEq]
-  simp only [CapTransferSummary.capInfo_empty, replyRecvAnswerCaller, replyRecvStageLast,
+  simp only [CapTransferSummary.capInfo_empty, replyRecvStageLast,
     replyRecvFaultFirst]
   have h1 := arm.legReady_noResizeDue st c tid rid hNo
   have hNoX : (arm.ready st c tid rid scId home epId ep.recvTailCode core).objects.noResizeDue := by
@@ -2448,7 +2447,7 @@ theorem replyRecvOnCore_arm_deliveredLong (arm : ReplyRecvArm)
     hT hRO hE hS hR hEnq hRp hStash hRec (fun _ => hInert)
   unfold endpointReplyRecvOnCore
   rw [hEq]
-  simp only [CapTransferSummary.capInfo_empty, replyRecvAnswerCaller, replyRecvStageLast,
+  simp only [CapTransferSummary.capInfo_empty, replyRecvStageLast,
     replyRecvFaultFirst]
   have h1 := arm.legReady_noResizeDue st c tid rid hNo
   have hNoP := arm.pop_noResizeDue (scId := scId) (home := home) _ c tid h1

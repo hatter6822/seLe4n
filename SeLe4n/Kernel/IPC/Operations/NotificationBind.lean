@@ -60,36 +60,36 @@ theorem endpointQueueRemoveDual_preserves_objects_invExt
   | some obj => cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp
     | endpoint ep =>
-      simp only []
+      simp only
       cases hLookup : lookupTcb st tid with
       | none => simp
       | some tcb =>
-        simp only []
+        simp only
         cases hPPrev : tcb.queuePPrev with
         | none => simp
         | some pprev =>
-          simp only []
+          simp only
           generalize (if isReceiveQ then ep.receiveQ else ep.sendQ) = q
           -- `v0.35.59`: `cases pprev` precedes the `split`.  `dualQueueRemovalEnabled`
           -- carries the guard, whose own `match pprev` the unfold puts inside the
           -- `if` condition, so `split` would take it before the `if`.
           cases pprev with
             | endpointHead =>
-              simp only []
+              simp only
               split
               · simp
               · cases hStore1 : storeObject endpointId _ st with
                 | error e => simp
                 | ok pair1 =>
-                  simp only []
+                  simp only
                   have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair1 hObjInv hStore1
                   cases hNext : tcb.queueNext with
                   | none =>
-                    simp only []
+                    simp only
                     cases hStore2 : storeObject endpointId _ pair1.2 with
                     | error e => simp
                     | ok pair2 =>
-                      simp only []
+                      simp only
                       have hInv2 := storeObject_preserves_objects_invExt' pair1.2 endpointId _ pair2 hInv1 hStore2
                       cases hFinal : storeTcbQueueLinks pair2.2 tid none none none with
                       | error e => simp
@@ -98,20 +98,20 @@ theorem endpointQueueRemoveDual_preserves_objects_invExt
                         intro ⟨_, hEq⟩; subst hEq
                         exact storeTcbQueueLinks_preserves_objects_invExt _ _ tid _ _ _ hInv2 hFinal
                   | some nextTid =>
-                    simp only []
+                    simp only
                     cases hLookupN : lookupTcb pair1.2 nextTid with
                     | none => simp
                     | some nextTcb =>
-                      simp only []
+                      simp only
                       cases hLink : storeTcbQueueLinks pair1.2 nextTid _ _ nextTcb.queueNext with
                       | error e => simp
                       | ok st2 =>
                         have hInv2 := storeTcbQueueLinks_preserves_objects_invExt _ _ nextTid _ _ _ hInv1 hLink
-                        simp only []
+                        simp only
                         cases hStore2 : storeObject endpointId _ st2 with
                         | error e => simp
                         | ok pair2 =>
-                          simp only []
+                          simp only
                           have hInv3 := storeObject_preserves_objects_invExt' st2 endpointId _ pair2 hInv2 hStore2
                           cases hFinal : storeTcbQueueLinks pair2.2 tid none none none with
                           | error e => simp
@@ -325,9 +325,9 @@ theorem bindNotification_of_inPlace (st : SystemState) (notificationId : SeLe4n.
   unfold bindNotification
   simp only [hn, lookupTcb, hR, Bool.false_eq_true, ↓reduceIte, ht, Notification.boundTCB,
     TCB.boundNotification, hN, hW', hT, SeLe4n.ThreadId.ofOptCode, SeLe4n.ObjId.ofOptCode,
-    Option.isSome_none, Bool.or_self, Bool.or_false, SeLe4n.ThreadId.optCode_some, SeLe4n.ObjId.optCode_some]
+    Option.isSome_none, Bool.or_self, SeLe4n.ThreadId.optCode_some, SeLe4n.ObjId.optCode_some]
   rw [storeObject_eq_of_leaves (obj := .notification _) hLN]
-  simp only []
+  simp only
   rw [storeObject_eq_of_leaves (obj := .tcb _) hLT1]
   unfold storeBindNotification SystemState.modifyObject
   rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hnObj]
@@ -391,9 +391,9 @@ theorem unbindNotification_of_inPlace (st : SystemState) (tcbId : SeLe4n.ThreadI
     SeLe4n.ObjId.ofOptCode]
   rw [storeObject_eq_of_leaves (obj := .tcb _) hLT,
     ← SystemState.updateTcb_eq_of_some ht (fun t => { t with boundNotificationCode := 0 })]
-  simp only []
+  simp only
   rw [(SystemState.getNotification?_eq_some_iff _ _ n).mpr hn1]
-  simp only []
+  simp only
   rw [storeObject_eq_of_leaves (obj := .notification _) hLN1]
   unfold storeUnbindNotification SystemState.modifyObject
   rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hn1]

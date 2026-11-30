@@ -1326,7 +1326,7 @@ theorem timeoutThread_replenishQueueOnCore (epId : SeLe4n.ObjId) (isReceiveQ : B
   · simp at h
   · rename_i st2 hAbort
     have hSched2 := abortPendingIpcOnEndpoint_scheduler_eq epId isReceiveQ tid st st2 hAbort
-    simp only [] at h
+    simp only at h
     split at h <;>
       · simp only [Except.ok.injEq] at h
         subst h
@@ -1530,7 +1530,7 @@ theorem timerTickBudgetOnCore_preserves_replenishQueueValidOnCore
               st c tid tcb scId sc st' b hB hSc hBud hStep c'))]
             refine replenishOnCore_preserves_replenishQueueValid_smp _ c scId ?_ c'
             intro c''; refine (replenishQueueValidOnCore_frame ?_).mpr (hValid c''); rfl
-          · simp only [timerTickBudgetOnCore, budgetExhaustOnCore, spendBudgetOnCore, SystemState.rewriteObject, hB, SystemState.getSchedContextWitnessed?_eq_some hSc, if_neg hBud, Except.ok.injEq,
+          · simp only [timerTickBudgetOnCore, budgetExhaustOnCore, spendBudgetOnCore, SystemState.rewriteObject, hB, SystemState.getSchedContextWitnessed?_eq_some hSc, if_neg hBud, 
               Prod.mk.injEq] at hStep
             obtain ⟨hst, _⟩ := hStep; subst hst
             refine (replenishQueueValidOnCore_frame ?_).mpr (hValid c'); simp
@@ -1547,7 +1547,7 @@ theorem timerTickBudgetOnCore_preserves_replenishQueueValidOnCore
               st c tid tcb scId owner sc st' b hB hSc hBud hStep c'))]
             refine replenishOnCore_preserves_replenishQueueValid_smp _ c scId ?_ c'
             intro c''; refine (replenishQueueValidOnCore_frame ?_).mpr (hValid c''); rfl
-          · simp only [timerTickBudgetOnCore, budgetExhaustOnCore, spendBudgetOnCore, SystemState.rewriteObject, hB, SystemState.getSchedContextWitnessed?_eq_some hSc, if_neg hBud, Except.ok.injEq,
+          · simp only [timerTickBudgetOnCore, budgetExhaustOnCore, spendBudgetOnCore, SystemState.rewriteObject, hB, SystemState.getSchedContextWitnessed?_eq_some hSc, if_neg hBud, 
               Prod.mk.injEq] at hStep
             obtain ⟨hst, _⟩ := hStep; subst hst
             refine (replenishQueueValidOnCore_frame ?_).mpr (hValid c'); simp

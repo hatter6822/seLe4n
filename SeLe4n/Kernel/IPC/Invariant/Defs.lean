@@ -1349,25 +1349,25 @@ theorem endpointQueuePopHead_returns_head
       cases hStore : storeObject endpointId _ st with
       | error e => simp
       | ok pair =>
-        simp only []
+        simp only
         cases headTcb.queueNext with
         | none =>
-          simp only []
+          simp only
           cases hFinal : storeTcbQueueLinks pair.2 headTid none none none with
           | error e => simp
           | ok st3 =>
             simp only [Except.ok.injEq, Prod.mk.injEq]
             rintro ⟨rfl, _, _⟩; rfl
         | some nextTid =>
-          simp only []
+          simp only
           cases hLkNext : lookupTcb pair.2 nextTid with
           | none => simp
           | some nextTcb =>
-            simp only []
+            simp only
             cases hLink : storeTcbQueueLinks pair.2 nextTid _ _ _ with
             | error e => simp
             | ok st2 =>
-              simp only []
+              simp only
               cases hFinal : storeTcbQueueLinks st2 headTid none none none with
               | error e => simp
               | ok st3 =>
@@ -1396,10 +1396,10 @@ theorem endpointQueuePopHead_returns_pre_tcb
       cases hStore : storeObject endpointId _ st with
       | error e => simp
       | ok pair =>
-        simp only []
+        simp only
         cases tcb.queueNext with
         | none =>
-          simp only []
+          simp only
           cases hFinal : storeTcbQueueLinks pair.2 headTid none none none with
           | error e => simp
           | ok st3 =>
@@ -1407,15 +1407,15 @@ theorem endpointQueuePopHead_returns_pre_tcb
             rintro ⟨rfl, rfl, _⟩
             exact lookupTcb_some_objects st headTid tcb hLk
         | some nextTid =>
-          simp only []
+          simp only
           cases hLkNext : lookupTcb pair.2 nextTid with
           | none => simp
           | some nextTcb =>
-            simp only []
+            simp only
             cases hLink : storeTcbQueueLinks pair.2 nextTid _ _ _ with
             | error e => simp
             | ok st2 =>
-              simp only []
+              simp only
               cases hFinal : storeTcbQueueLinks st2 headTid none none none with
               | error e => simp
               | ok st3 =>
@@ -3254,7 +3254,7 @@ theorem outerCallerAcceptable_some_char (st : SystemState)
   cases hT : st.getTcb? outer with
   | none => intro hc; exact absurd hc (by simp)
   | some outerTcb =>
-    simp only []
+    simp only
     intro h3
     simp only [Bool.and_eq_true] at h3
     obtain ⟨hB, hI⟩ := h3
@@ -3714,7 +3714,7 @@ theorem donationChainWalk_succ_some
   | none => intro h; cases h
   | some pair =>
     obtain ⟨below, up⟩ := pair
-    simp only []
+    simp only
     by_cases hUp : up = some expect
     · rw [if_pos hUp]
       intro h
@@ -3751,7 +3751,7 @@ theorem donationChainWalk_mono (st : SystemState) :
       have hLinks : replyStackLinksAt? st rid = some (r.prev, r.next) := by
         unfold replyStackLinksAt? SystemState.getObject?; rw [hR]; rfl
       rw [hLinks]
-      simp only []
+      simp only
       rw [if_pos hNext, ih (.frame rid) r.prev tail hRec]
       rfl
 
@@ -3994,7 +3994,7 @@ theorem donationChainWalk_congr {st st' : SystemState}
       | none => rfl
       | some pair =>
         obtain ⟨below, up⟩ := pair
-        simp only []
+        simp only
         rw [ih (.frame rid) below]
 
 theorem donationChainFrom_congr {st st' : SystemState} (scId : SeLe4n.SchedContextId)
@@ -4166,7 +4166,7 @@ theorem donationChainWalk_congr_on_chain {st st' : SystemState} :
       have hLinks : replyStackLinksAt? st rid = some (r.prev, r.next) := by
         unfold replyStackLinksAt? SystemState.getObject?; rw [hR]; rfl
       rw [hAgree rid List.mem_cons_self, hLinks]
-      simp only []
+      simp only
       rw [if_pos hNext,
         ih (.frame rid) r.prev tail hRec (fun x hx => hAgree x (List.mem_cons_of_mem _ hx))]
       rfl
@@ -4776,7 +4776,7 @@ theorem linkReply_donationChainFrame (st st' : SystemState)
   cases hGet : st.getReply? rid with
   | none => intro h; cases h
   | some r =>
-    simp only []
+    simp only
     cases hFree : r.isFree with
     | false => simp only [Bool.false_eq_true, if_false]; intro h; cases h
     | true =>
@@ -4798,13 +4798,13 @@ theorem linkCallerReply_donationChainFrame (st st' : SystemState)
   | error _ => intro h; cases h
   | ok p1 =>
     obtain ⟨u, st1⟩ := p1; cases u
-    simp only []
+    simp only
     have hF1 := linkReply_donationChainFrame st st1 rid caller hObjInv hLink
     have hInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
     cases hT : st1.getTcb? caller with
     | none => intro h; cases h
     | some tcb =>
-      simp only []
+      simp only
       cases hRO : tcb.replyObject.isNone with
       | false => simp only [Bool.false_eq_true, if_false]; intro h; cases h
       | true =>
@@ -5926,7 +5926,7 @@ theorem tcb {st : SystemState} (h : notificationBindingReciprocal st)
   have hB := (h k).1 c (by rw [hT]; exact hc)
   revert hB
   cases hO : st.objects[(⟨c⟩ : SeLe4n.ObjId)]? with
-  | none => intro hB; simp [notificationBindingCodes, KernelObject.bindingCodes] at hB
+  | none => intro hB; simp [notificationBindingCodes] at hB
   | some o =>
     cases o <;> intro hB <;> simp [notificationBindingCodes, KernelObject.bindingCodes] at hB
     exact ⟨_, rfl, hB⟩
@@ -5940,7 +5940,7 @@ theorem notification {st : SystemState} (h : notificationBindingReciprocal st)
   have hB := (h k).2 c (by rw [hN]; exact hc)
   revert hB
   cases hO : st.objects[(⟨c⟩ : SeLe4n.ObjId)]? with
-  | none => intro hB; simp [notificationBindingCodes, KernelObject.bindingCodes] at hB
+  | none => intro hB; simp [notificationBindingCodes] at hB
   | some o =>
     cases o <;> intro hB <;> simp [notificationBindingCodes, KernelObject.bindingCodes] at hB
     exact ⟨_, rfl, hB⟩
@@ -7616,16 +7616,16 @@ theorem cleanupPreReceiveDonation_preserves_donationBudgetTransfer
   cases hL : lookupTcb st receiver with
   | none => exact hInv
   | some recvTcb =>
-    simp only []
+    simp only
     cases hBind : recvTcb.schedContextBinding with
     | unbound => exact hInv
     | bound scId => exact hInv
     | donated scId originalOwner =>
-      simp only []
+      simp only
       cases hRet : popHeldReplyHead st receiver scId originalOwner with
       | error _ => exact hInv
       | ok st' =>
-        simp only []
+        simp only
         exact popHeldReplyHead_liftPops hRet
           (fun n s hPop => returnDonatedSchedContext_preserves_donationBudgetTransfer st s receiver
             scId originalOwner hObjInv recvTcb (lookupTcb_some_objects st receiver recvTcb hL)
@@ -7820,16 +7820,16 @@ theorem cleanupPreReceiveDonation_preserves_donationOwnerValid
   cases hL : lookupTcb st receiver with
   | none => exact hInv
   | some recvTcb =>
-    simp only []
+    simp only
     cases hBind : recvTcb.schedContextBinding with
     | unbound => exact hInv
     | bound scId => exact hInv
     | donated scId originalOwner =>
-      simp only []
+      simp only
       cases hRet : popHeldReplyHead st receiver scId originalOwner with
       | error _ => exact hInv
       | ok st' =>
-        simp only []
+        simp only
         refine popHeldReplyHead_lift hRet (fun s _ hR => ?_) (fun s _ hK => ?_)
         · obtain ⟨n, hRes, hPop⟩ := returnDonatedSchedContextResolved_ok_decompose hR
           exact returnDonatedSchedContext_preserves_donationOwnerValid st s receiver scId
@@ -7896,16 +7896,16 @@ theorem cleanupPreReceiveDonation_preserves_donationOwnerUnique
   cases hL : lookupTcb st receiver with
   | none => exact hInv
   | some recvTcb =>
-    simp only []
+    simp only
     cases hBind : recvTcb.schedContextBinding with
     | unbound => exact hInv
     | bound scId => exact hInv
     | donated scId originalOwner =>
-      simp only []
+      simp only
       cases hRet : popHeldReplyHead st receiver scId originalOwner with
       | error _ => exact hInv
       | ok st' =>
-        simp only []
+        simp only
         refine popHeldReplyHead_lift hRet (fun s _ hR => ?_) (fun s _ hK => ?_)
         · obtain ⟨n, hRes, hPop⟩ := returnDonatedSchedContextResolved_ok_decompose hR
           exact returnDonatedSchedContext_preserves_donationOwnerUnique st s receiver scId
@@ -8524,7 +8524,7 @@ theorem returnDonatedSchedContext_ok_of_boundAndRecipient
   obtain ⟨head?, hHead, hBelow⟩ := hHeadRes sc hScObj
   unfold returnDonatedSchedContext SystemState.getSchedContext?
   rw [hScObj]
-  simp only []
+  simp only
   -- WS-RR RR2.8: the `sc.boundThread = some serverTid` guard is a
   -- structurally-unreachable error arm, discharged by the same
   -- `donationOwnerValid` witness that discharges the others — it is exactly
@@ -8546,7 +8546,7 @@ theorem returnDonatedSchedContext_ok_of_boundAndRecipient
       rw [hOwnerObj]
     simp [donationRecipientAcceptable_eq_of_some st owner ownerTcb hLkOwner, hOwnerUnbound])]
   rw [hHead]
-  simp only []
+  simp only
   -- **WS-RR RR8**: the record the store receives is `donationReturnSchedContext`
   -- -- the priority mirror included, since it is one definition rather than a literal this proof has to reproduce.
   generalize hS1 : storeObject scId.toObjId
@@ -8574,9 +8574,9 @@ theorem returnDonatedSchedContext_ok_of_boundAndRecipient
         refine ⟨b, ?_⟩
         rw [storeObject_objects_ne st pair1.2 scId.toObjId below.toObjId _ hNeSc hObjInv hS1]
         exact hB
-    simp only []
+    simp only
     rw [hClear]
-    simp only []
+    simp only
     have hInv2 : s2.objects.invExt := storeDonationHeadPop_preserves_objects_invExt hInv1 hClear
     have hOwnerObj2 : s2.objects[owner.toObjId]? = some (.tcb ownerTcb) :=
       storeDonationHeadPop_tcb_eq hInv1 hClear owner.toObjId ownerTcb (by
@@ -8617,7 +8617,7 @@ theorem returnDonatedSchedContext_ok_of_boundAndRecipient
           (.tcb { recvTcb with scBindingScCode := 0, scBindingOwnerCode := 0 }) pair3.2 = result4
       match result4, hS4 with
       | .ok pair4, hS4 =>
-        simp only []
+        simp only
         exact ⟨_, rfl⟩
 
 /-- **The held pop succeeds** where the context is bound to the holder, the

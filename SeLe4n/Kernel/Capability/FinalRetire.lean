@@ -2912,7 +2912,7 @@ theorem filter_bne_filter {l : List SeLe4n.ObjId} {x : SeLe4n.ObjId} {p : SeLe4n
   | nil => rfl
   | cons a rest ih =>
     by_cases h : a = x
-    · subst h; simp [List.filter_cons, hx, ih]
+    · subst h; simp [hx, ih]
     · simp [List.filter_cons, h, ih]
 
 /-- **The retire keeps the interrupt table, and the object index

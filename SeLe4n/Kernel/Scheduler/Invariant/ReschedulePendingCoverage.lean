@@ -794,7 +794,7 @@ theorem enqueueRunnableOnCore_covers (e c : CoreId) (st : SystemState)
         by_cases hc : c = c'
         · subst hc; left; rw [hE]; simp
         · right
-          refine ⟨fun t ht => ?_, by rw [hE]; simp [hc]⟩
+          refine ⟨fun t ht => ?_, by rw [hE]; simp⟩
           rw [enqueueRunnableOnCore_queuedOn st c tid hInv] at ht
           split at ht
           · exact absurd (of_decide_eq_true ht) (Ne.symm hc)

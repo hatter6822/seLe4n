@@ -66,7 +66,7 @@ theorem updatePipBoostOnCore_stepCovers (e c : CoreId) (st : SystemState)
   unfold PriorityInheritance.updatePipBoostOnCore
   split
   · rename_i tcb hT _
-    dsimp only []
+    dsimp only
     split
     · exact stepCovers_refl e st
     have hAdm := SystemState.rewriteAdmissible_tcb hT
@@ -134,7 +134,7 @@ theorem propagatePipChainCrossCore_stepCovers (e ec : CoreId) (fuel : Nat) :
     have h1 := updatePipBoostOnCore_stepCovers e (determineTargetCore st tid) st tid hInv
     have h1Inv := PriorityInheritance.updatePipBoostOnCore_preserves_objects_invExt st
       (determineTargetCore st tid) tid hInv
-    dsimp only []
+    dsimp only
     split
     · rename_i next _
       obtain ⟨h2, h2Inv⟩ := ih _ next h1Inv
@@ -673,7 +673,7 @@ theorem schedContextConfigure_stepCovers (st st' : SystemState) (vScId : SeLe4n.
   · contradiction
   · split at hStep
     · rename_i sc hSc
-      dsimp only [] at hStep
+      dsimp only at hStep
       split at hStep
       · split at hStep
         · contradiction
@@ -872,8 +872,7 @@ theorem sliceExpireOnCore_stepCovers (e : CoreId) (st : SystemState)
       at this
   · intro c hc
     have hne : e ≠ c := Ne.symm hc
-    simp [sliceExpireOnCore, hne, SystemState.rewriteObject_scheduler,
-      SystemState.runEnqueueOnCore_runQueueOnCore_ne _ _ _ _ _ hne]
+    simp [sliceExpireOnCore, SystemState.rewriteObject_scheduler]
 
 /-- **The budget spend and its key hook cover.**  The spend rewrites the
 SchedContext's refills and deadline — key inputs only the caller reads
@@ -1114,7 +1113,7 @@ theorem schedContextBindPerform_stepCovers (st : SystemState) (vScId : SeLe4n.Va
   obtain ⟨sc, hSc, tcb, hFree, hT, hUnb, hEq⟩ :=
     SchedContextOps.schedContextBindPerform_of_donateAdmitted st vScId vTid hA
   rw [hEq]
-  try dsimp only []
+  try dsimp only
   have hScRaw : st.objects[vScId.val]? = some (.schedContext sc) :=
     (SystemState.getSchedContext?_eq_some_iff st _ sc).mp hSc
   have hAdm : st.rewriteAdmissible vScId.val (.schedContext
@@ -1500,10 +1499,10 @@ theorem schedContextUnbind_stepCovers (st st' : SystemState) (vScId : SeLe4n.Val
             (SystemState.RunCoresAgree.rewriteObject_not_tcb hAdm hObjInv
               (fun t h => by rw [hScRaw] at h; cases h) (fun t h => by cases h)).queuedOn] at ht
           exact ht
-        · dsimp only []; rw [SchedContextOps.purgeReplenishment_currentOnCore]; rfl
-        · dsimp only []
+        · dsimp only; rw [SchedContextOps.purgeReplenishment_currentOnCore]; rfl
+        · dsimp only
           rw [SchedContextOps.purgeReplenishment_reschedulePendingOnCore]; exact hF
-        · dsimp only []
+        · dsimp only
           exact SchedContextOps.purgeReplenishment_objects_invExt _ _ hInv1
   · contradiction
 

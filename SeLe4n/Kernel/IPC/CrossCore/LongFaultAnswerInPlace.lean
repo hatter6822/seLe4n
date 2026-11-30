@@ -174,7 +174,7 @@ theorem replyWordOr_longSendRegs (S X : SystemState) (s : SeLe4n.ThreadId)
     have : SeLe4n.arm64DefaultLayout.msgRegs.size = 4 := rfl
     omega
   unfold Architecture.replyWordOr faultReplyWordLong
-  simp only [hSz, Nat.min_self, Nat.add_zero]
+  simp only [hSz, Nat.min_self]
   split
   · next hi => rw [wordAt_longSendRegs S s rf len i hi, hW.overflowWordAt]
   · rfl
@@ -359,7 +359,7 @@ theorem faultReplyTransferChecked_donated_inPlaceLong (ctx : LabelingContext) (s
   simp only [hRec, hsv, hAns, hcv]
   rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo,
     hDon keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
-  simp only []
+  simp only
   unfold performFaultReplyDonatedAnswerLong
   rw [faultReplyApplyOnCore_decode_eq_performFaultAnswerLong _ c ct tf hPF _ _ replier rf len
     (replyWordOr_longSendRegs st _ replier rf len extraCaps label hLen hW),
@@ -434,7 +434,7 @@ theorem faultReplyTransferChecked_unheld_inPlaceLong (ctx : LabelingContext) (st
   rw [hEq]
   simp only [hRec, hAns, hcv, SystemState.unlinkReplyWaiterOpt]
   rw [storeReplyLeg_eq_hold _ _ _ _ hNo, hPop keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
-  simp only []
+  simp only
   unfold performFaultReplyUnheldAnswerLong
   rw [faultReplyApplyOnCore_decode_eq_performFaultAnswerLong _ c ct tf hPF _ _ replier rf len
     (replyWordOr_longSendRegs st _ replier rf len extraCaps label hLen hW),
@@ -490,7 +490,7 @@ theorem faultReplyTransferChecked_unlinked_inPlaceLong (ctx : LabelingContext) (
   rw [hTc]
   simp only [hPF]
   rw [hD]
-  simp only []
+  simp only
   unfold performFaultReplyUnlinkedAnswerLong
   rw [faultReplyApplyOnCore_decode_eq_performFaultAnswerLong _ c ct tf hPF _ _ replier rf len
     (replyWordOr_longSendRegs st _ replier rf len extraCaps label hLen hW),

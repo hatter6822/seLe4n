@@ -550,7 +550,7 @@ private theorem storedByte_eq (x : UInt64) (s : UInt64) (hs : s.toNat < 64) (l :
       storedLow_eq _ _ (by decide) (by rw [hv]; simp only [UInt64.reduceToNat]; omega)
     have hL : (((2 : UInt64) ||| (l.toUInt64 <<< 8)) >>> 8).toUInt8 = l :=
       storedByte_eq _ _ (by decide) l (by rw [hv]; simp only [UInt64.reduceToNat]; omega)
-    simp [ofStored, storedType, storedWord, guardWord, hT, hL]
+    simp [ofStored, storedType, storedWord, hT, hL]
   | depthMismatch l b =>
     have hl := l.toNat_lt; have hb := b.toNat_lt
     have hv := toNat_storedPack 3 (by decide) l b
@@ -560,7 +560,7 @@ private theorem storedByte_eq (x : UInt64) (s : UInt64) (hs : s.toNat < 64) (l :
       storedByte_eq _ _ (by decide) l (by rw [hv]; simp only [UInt64.reduceToNat]; omega)
     have hB : (((3 : UInt64) ||| (l.toUInt64 <<< 8) ||| (b.toUInt64 <<< 16)) >>> 16).toUInt8 = b :=
       storedByte_eq _ _ (by decide) b (by rw [hv]; simp only [UInt64.reduceToNat]; omega)
-    simp [ofStored, storedType, storedWord, guardWord, hT, hL, hB]
+    simp [ofStored, storedType, storedWord, hT, hL, hB]
   | guardMismatch l g b =>
     have hl := l.toNat_lt; have hb := b.toNat_lt
     have hv := toNat_storedPack 4 (by decide) l b

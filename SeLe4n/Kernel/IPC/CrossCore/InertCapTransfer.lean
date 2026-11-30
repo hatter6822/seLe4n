@@ -39,7 +39,7 @@ theorem receiveTransferCaps_of_noTarget
   unfold receiveTransferCaps
   rcases req with _ | ⟨sroot, addrs⟩
   · rfl
-  · simp only []
+  · simp only
     split <;> rfl
 
 /-! ### A transfer that transfers nothing
@@ -218,7 +218,7 @@ theorem receivePathAbsentW_eq (st : SystemState) (tcb : TCB) (c i d : UInt64) :
   cases lookupSlot tcb (SeLe4n.CPtr.ofWord c) st with
   | error _ => rfl
   | ok ref =>
-    simp only []
+    simp only
     cases SystemState.lookupSlotCap st ⟨ref.cnode, ref.slot⟩ with
     | none => rfl
     | some cap =>
@@ -230,13 +230,13 @@ theorem receivePathAbsentW_eq (st : SystemState) (tcb : TCB) (c i d : UInt64) :
           · exact ⟨_, rfl⟩
           · rw [if_pos (by rcases hd with h | h <;> omega)]; exact ⟨_, rfl⟩
         obtain ⟨e, hE⟩ := hE
-        simp only [hd, decide_true, ↓reduceIte, hE, Option.isNone_none]
+        simp only [hd, decide_true, ↓reduceIte, Option.isNone_none]
       · simp only [hd, decide_false, Bool.false_eq_true, ↓reduceIte]
         rw [lookupSlotForCNodeOpK_eq]
         cases lookupSlotForCNodeOp false cap (SeLe4n.CPtr.ofWord i) d.toNat st with
         | error _ => rfl
         | ok ref' =>
-          simp only []
+          simp only
           cases SystemState.lookupSlotCap st ⟨ref'.cnode, ref'.slot⟩ <;> rfl
 
 /-- The receiver's buffer names no receive slot, decided in place

@@ -196,8 +196,8 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
   have hT1 : S1.getTcb? head = some ht :=
     (SystemState.getTcb?_eq_some_iff _ _ _).mpr ((hG1 _ hNeEH).trans hT)
   unfold endpointQueuePopHead storeSendRendezvous
-  simp only [SystemState.getObject?, hE, hH, hLook, Bool.not_true, Bool.false_and,
-    Bool.false_eq_true, ↓reduceIte]
+  simp only [SystemState.getObject?, hE, hH, hLook, 
+    ↓reduceIte]
   rw [hMo]
   cases hN : ht.queueNext with
   | none =>
@@ -208,7 +208,7 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
         .ok (S1.updateTcb head tcbOffQueue) :=
       modifyTcb_eq_updateTcb _ hRes hT1 (hL1 hLH)
     rw [hQ]
-    simp only []
+    simp only
     have hT3 := updateTcb_getTcb?_self_of_findsInPlace
       tcbOffQueue hT1 ((hF1 _).trans hFH)
     have hRC : storeTcbReceiveComplete
@@ -237,7 +237,7 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
     have hLookN : lookupTcb S1 n = some nt := by
       simp only [lookupTcb, hRn, Bool.false_eq_true, ↓reduceIte]; exact hTn1
     rw [hLookN]
-    simp only []
+    simp only
     let g := tcbAsQueueHead
     have hQn : storeTcbQueueLinks S1 n none (some .endpointHead) nt.queueNext =
         .ok (S1.updateTcb n g) := by
@@ -248,7 +248,7 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
         from rfl, this, SystemState.updateTcb_eq_of_some hTn1, SystemState.updateTcb_eq_of_some hTn1]
       simp only [g, tcbAsQueueHead_eq]
     rw [hQn]
-    simp only []
+    simp only
     obtain ⟨S2, hS2⟩ : ∃ S2 : SystemState, S2 = S1.updateTcb n g := ⟨_, rfl⟩
     rw [← hS2]
     have hFn1 : S1.objects.findsInPlace n.toObjId = true := (hF1 _).trans hFN
@@ -264,7 +264,7 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
         .ok (S2.updateTcb head tcbOffQueue) :=
       modifyTcb_eq_updateTcb _ hRes hT2 hL2
     rw [hQ]
-    simp only []
+    simp only
     have hT3 := updateTcb_getTcb?_self_of_findsInPlace
       tcbOffQueue hT2 ((hF2 _).trans hFH)
     have hRC : storeTcbReceiveComplete
@@ -694,7 +694,7 @@ theorem endpointSendDualOnCore_error_state (endpointId : SeLe4n.ObjId)
     (h : (endpointSendDualOnCore endpointId sender payload executingCore st).2 = .error e) :
     (endpointSendDualOnCore endpointId sender payload executingCore st).1 = st := by
   unfold endpointSendDualOnCore at h ⊢
-  repeat' split at h <;> (try simp only [] at h ⊢) <;> (try split) <;> (try rfl) <;>
+  repeat' split at h <;> (try simp only at h ⊢) <;> (try split) <;> (try rfl) <;>
     (try simp_all)
 
 /-- WS-ZA ZA4.7: a checked cross-core send that transfers no capability
@@ -737,38 +737,38 @@ theorem endpointSendDualOnCore_replenishQueueOnCore (epId : SeLe4n.ObjId)
       = st.scheduler.replenishQueueOnCore c := by
   unfold endpointSendDualOnCore
   cases hEp : st.getEndpoint? epId with
-  | none => simp only []; split <;> rfl
+  | none => simp only; split <;> rfl
   | some ep =>
-    simp only []
+    simp only
     cases hHead : ep.receiveQ.head with
     | none =>
-      simp only []
+      simp only
       cases hEnq : endpointQueueEnqueue epId false sender st with
       | error e => rfl
       | ok st1 =>
-        simp only []
+        simp only
         cases hIpc : storeTcbIpcStateAndMessage st1 sender (.blockedOnSend epId) none with
         | error e => rfl
         | ok st2 =>
-          simp only []
+          simp only
           rw [recordSendCap_scheduler, removeRunnableOnCore_replenishQueueOnCore,
             storeTcbIpcStateAndMessage_scheduler_eq st1 st2 _ _ _ hIpc,
             endpointQueueEnqueue_scheduler_eq epId false sender st st1 hEnq]
     | some _ =>
-      simp only []
+      simp only
       cases hSnd : st.getTcb? sender with
       | none => rfl
       | some _ =>
-        simp only []
+        simp only
         cases hPop : endpointQueuePopHead epId true st with
         | error e => rfl
         | ok triple =>
           obtain ⟨receiver, headTcb, st1⟩ := triple
-          simp only []
+          simp only
           cases hRecv : storeTcbReceiveComplete st1 receiver (some (sendPayloadMessage st sender payload)) with
           | error e => rfl
           | ok st2 =>
-            simp only []
+            simp only
             rw [wakeThread_replenishQueueOnCore,
               storeTcbReceiveComplete_scheduler_eq st1 st2 _ _ hRecv,
               endpointQueuePopHead_scheduler_eq epId true st st1 receiver hPop]
@@ -790,7 +790,7 @@ theorem endpointSendDualWithCapsOnCore_replenishQueueOnCore (epId : SeLe4n.ObjId
     cases res with
     | error e => simpa using hBare
     | ok sgi =>
-      simp only []
+      simp only
       repeat' split
       all_goals
         first

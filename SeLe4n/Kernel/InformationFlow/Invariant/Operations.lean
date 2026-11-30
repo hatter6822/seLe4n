@@ -557,7 +557,7 @@ private theorem saveOutgoingContext_preserves_projectObjects
       cases hCur : (st.scheduler.currentOnCore bootCoreId) with
       | none => rfl
       | some outTid =>
-          simp only []
+          simp only
           cases hOutT : st.getTcb? outTid with
           | none => rw [SystemState.updateTcb_eq_self_of_none hOutT]
           | some outTcb =>
@@ -588,7 +588,7 @@ private theorem saveOutgoingContext_preserves_projection
   cases hCur : (st.scheduler.currentOnCore bootCoreId) with
   | none => rfl
   | some outTid =>
-      simp only []
+      simp only
       cases hOutT : st.getTcb? outTid with
       | none => rw [SystemState.updateTcb_eq_self_of_none hOutT]
       | some outTcb =>
@@ -762,7 +762,7 @@ private theorem restoreIncomingContext_preserves_projection
   | some obj =>
       cases obj with
       | tcb inTcb =>
-          simp only []
+          simp only
           -- Goal: projectState ctx observer { st with machine := { st.machine with regs := inTcb.registerContext } } = projectState ctx observer st
           -- Only machine.regs changes; all other projection fields are unchanged
           simp only [projectState]
@@ -799,7 +799,7 @@ private theorem saveOutgoingContext_with_sched_preserves_projection
   cases hCur : (st.scheduler.currentOnCore bootCoreId) with
   | none => rfl
   | some outTid =>
-      simp only []
+      simp only
       cases hOutT : st.getTcb? outTid with
       | none => rw [SystemState.updateTcb_eq_self_of_none hOutT]
       | some outTcb =>
@@ -1426,21 +1426,21 @@ theorem endpointQueuePopHead_preserves_projection
       cases hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head with
       | none => simp
       | some headTid =>
-        simp only []
+        simp only
         cases hLookup : lookupTcb st headTid with
         | none => simp
         | some htcb =>
-          simp only []
+          simp only
           cases hStore : storeObject endpointId _ st with
           | error e => simp
           | ok pair =>
-            simp only []
+            simp only
             have hObjInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
             have hProjStore := storeObject_preserves_projection ctx observer st pair.2
                 endpointId _ hEndpointHigh hObjInv hStore
             cases hNext : htcb.queueNext with
             | none =>
-              simp only []
+              simp only
               cases hFinal : storeTcbQueueLinks pair.2 headTid none none none with
               | error e => simp
               | ok st3 =>
@@ -1451,16 +1451,16 @@ theorem endpointQueuePopHead_preserves_projection
                     headTid none none none hHeadObjHigh hObjInv1 hFinal,
                     hProjStore]
             | some nextTid =>
-              simp only []
+              simp only
               cases hLookupNext : lookupTcb pair.2 nextTid with
               | none => simp
               | some nextTcb =>
-                simp only []
+                simp only
                 cases hLink : storeTcbQueueLinks pair.2 nextTid none
                     (some QueuePPrev.endpointHead) nextTcb.queueNext with
                 | error e => simp
                 | ok st2 =>
-                  simp only []
+                  simp only
                   cases hFinal : storeTcbQueueLinks st2 headTid none none none with
                   | error e => simp
                   | ok st3 =>
@@ -1512,7 +1512,7 @@ theorem endpointQueueEnqueue_preserves_projection
               cases hStore : storeObject endpointId _ st with
               | error e => simp
               | ok pair =>
-                simp only []
+                simp only
                 intro hStep
                 have hObjInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair
                     hObjInv hStore
@@ -1529,12 +1529,12 @@ theorem endpointQueueEnqueue_preserves_projection
                 cases hStore : storeObject endpointId _ st with
                 | error e => simp
                 | ok pair =>
-                  simp only []
+                  simp only
                   cases hLink : storeTcbQueueLinks pair.2 tailTid tailTcb.queuePrev
                       tailTcb.queuePPrev (some tid) with
                   | error e => simp
                   | ok st2 =>
-                    simp only []
+                    simp only
                     intro hStep
                     have hObjInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair
                         hObjInv hStore
@@ -1967,7 +1967,7 @@ theorem endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt
             have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ ((), stp) hObjInv hStore
             cases hNext : tcb.queueNext with
             | none =>
-              simp only []
+              simp only
               cases hFinal : storeTcbQueueLinks stp headTid none none none with
               | error e => simp
               | ok st3 =>
@@ -1977,15 +1977,15 @@ theorem endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt
                     hInv1 hS1 hC1 hFinal,
                   storeTcbQueueLinks_preserves_objectIndexSet_invExt _ _ headTid _ _ _ hS1 hFinal⟩
             | some nextTid =>
-              simp only []
+              simp only
               cases hLookupNext : lookupTcb stp nextTid with
               | none => simp
               | some nextTcb =>
-                simp only []
+                simp only
                 cases hLink : storeTcbQueueLinks stp nextTid none (some QueuePPrev.endpointHead) nextTcb.queueNext with
                 | error e => simp
                 | ok st2 =>
-                  simp only []
+                  simp only
                   have hC2 := storeTcbQueueLinks_preserves_objectIndexSetComplete _ _ nextTid _ _ _
                     hInv1 hS1 hC1 hLink
                   have hS2 := storeTcbQueueLinks_preserves_objectIndexSet_invExt _ _ nextTid _ _ _
@@ -2278,12 +2278,12 @@ theorem endpointReceiveDual_preserves_projection
                 cases hLookup : lookupTcb st receiver with
                 | none => simp
                 | some recvTcb =>
-                  simp only []
+                  simp only
                   cases hB : recvTcb.schedContextBinding with
                   | unbound => rfl
                   | bound _ => rfl
                   | donated scId originalOwner =>
-                    simp only []
+                    simp only
                     cases hReturn : popHeldReplyHead st receiver scId
                         originalOwner with
                     | error _ => rfl
@@ -2572,7 +2572,7 @@ theorem endpointCall_preserves_projection
             cases hTcbStore : storeTcbReceiveComplete st1 receiver (some (sendPayloadMessage st caller payload)) with
             | error e => simp [hTcbStore] at hStep
             | ok st2 =>
-              simp only [hTcbStore, Except.ok.injEq, Prod.mk.injEq] at hStep
+              simp only [hTcbStore] at hStep
               split at hStep
               · cases hStep
               simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
@@ -4437,7 +4437,7 @@ theorem propagatePipChainCrossCore_preserves_projection
     cases hBS : PriorityInheritance.blockingServer st startTid with
     | none => exact hBoost
     | some next =>
-      simp only []
+      simp only
       rw [ih _ next (hBlockingChainHigh st startTid next hStartHigh hBS) hInv']
       exact hBoost
 
@@ -4704,8 +4704,7 @@ theorem requeueVacatedOnNewHome_preserves_projection
         SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore]
       congr 1
       simp only [projectRunnable, SchedulerState.runnable,
-        SchedulerState.markReschedulePendingOnCore_runQueueOnCore,
-        SchedulerState.setRunQueueEndsOnCore_runQueueOnCore]
+        SchedulerState.markReschedulePendingOnCore_runQueueOnCore]
       by_cases hTo : newCore = bootCoreId
       · subst hTo
         rw [SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
@@ -5033,7 +5032,7 @@ theorem setPriorityOnCore_preserves_projection
           rw [migrateRunQueueBucketOnCore_preserves_projection ctx observer _ vTargetTid.val
                newPriority _ hTargetThreadHigh]
           exact hProj1
-        simp only [] at hStep
+        simp only at hStep
         have hObjMid := SchedContext.PriorityManagement.markKeyChangeFor_migrate_updatePrioritySource_objects_invExt
           st vTargetTid.val targetTcb newPriority (determineTargetCore st vTargetTid.val)
           (effectiveSchedParams st targetTcb) hObjInv

@@ -966,28 +966,28 @@ per-core slot, and their own store-load algebra. -/
     (s.setReleaseCountOnCore c v).configDefaultTimeSlice = s.configDefaultTimeSlice := rfl
 @[simp] theorem setCurrentOnCore_releaseHeadOnCore (s : SchedulerState) (c c' : CoreId) (v : Option SeLe4n.ThreadId) :
     (s.setCurrentOnCore c v).releaseHeadOnCore c' = s.releaseHeadOnCore c' := by
-  simp [SchedulerState.setCurrentOnCore, SchedulerState.releaseHeadOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setCurrentOnCore, SchedulerState.releaseHeadOnCore]
 @[simp] theorem setRunQueueOnCore_releaseHeadOnCore (s : SchedulerState) (c c' : CoreId) (v : SeLe4n.Kernel.RunQueue) :
     (s.setRunQueueOnCore c v).releaseHeadOnCore c' = s.releaseHeadOnCore c' := by
-  simp [SchedulerState.setRunQueueOnCore, SchedulerState.releaseHeadOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setRunQueueOnCore, SchedulerState.releaseHeadOnCore]
 @[simp] theorem setRunQueueEndsOnCore_releaseHeadOnCore (s : SchedulerState) (c c' : CoreId) (v : SeLe4n.Kernel.RunQueueEnds) :
     (s.setRunQueueEndsOnCore c v).releaseHeadOnCore c' = s.releaseHeadOnCore c' := by
-  simp [SchedulerState.setRunQueueEndsOnCore, SchedulerState.releaseHeadOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setRunQueueEndsOnCore, SchedulerState.releaseHeadOnCore]
 @[simp] theorem setReplenishQueueOnCore_releaseHeadOnCore (s : SchedulerState) (c c' : CoreId) (v : SeLe4n.Kernel.ReplenishQueue) :
     (s.setReplenishQueueOnCore c v).releaseHeadOnCore c' = s.releaseHeadOnCore c' := by
-  simp [SchedulerState.setReplenishQueueOnCore, SchedulerState.releaseHeadOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setReplenishQueueOnCore, SchedulerState.releaseHeadOnCore]
 @[simp] theorem setActiveDomainOnCore_releaseHeadOnCore (s : SchedulerState) (c c' : CoreId) (v : SeLe4n.DomainId) :
     (s.setActiveDomainOnCore c v).releaseHeadOnCore c' = s.releaseHeadOnCore c' := by
-  simp [SchedulerState.setActiveDomainOnCore, SchedulerState.releaseHeadOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setActiveDomainOnCore, SchedulerState.releaseHeadOnCore]
 @[simp] theorem setDomainTimeRemainingOnCore_releaseHeadOnCore (s : SchedulerState) (c c' : CoreId) (v : Nat) :
     (s.setDomainTimeRemainingOnCore c v).releaseHeadOnCore c' = s.releaseHeadOnCore c' := by
-  simp [SchedulerState.setDomainTimeRemainingOnCore, SchedulerState.releaseHeadOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setDomainTimeRemainingOnCore, SchedulerState.releaseHeadOnCore]
 @[simp] theorem setDomainScheduleIndexOnCore_releaseHeadOnCore (s : SchedulerState) (c c' : CoreId) (v : Nat) :
     (s.setDomainScheduleIndexOnCore c v).releaseHeadOnCore c' = s.releaseHeadOnCore c' := by
-  simp [SchedulerState.setDomainScheduleIndexOnCore, SchedulerState.releaseHeadOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setDomainScheduleIndexOnCore, SchedulerState.releaseHeadOnCore]
 @[simp] theorem setLastTimeoutErrorsOnCore_releaseHeadOnCore (s : SchedulerState) (c c' : CoreId) (v : List (SeLe4n.ThreadId × KernelError)) :
     (s.setLastTimeoutErrorsOnCore c v).releaseHeadOnCore c' = s.releaseHeadOnCore c' := by
-  simp [SchedulerState.setLastTimeoutErrorsOnCore, SchedulerState.releaseHeadOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setLastTimeoutErrorsOnCore, SchedulerState.releaseHeadOnCore]
 @[simp] theorem setReschedulePendingOnCore_releaseHeadOnCore (s : SchedulerState) (c c' : CoreId) (v : Bool) :
     (s.setReschedulePendingOnCore c v).releaseHeadOnCore c' = s.releaseHeadOnCore c' := by
   simp [SchedulerState.setReschedulePendingOnCore, SchedulerState.releaseHeadOnCore, SchedulerState.setReschedulePendingOnCore]
@@ -1007,28 +1007,28 @@ per-core slot, and their own store-load algebra. -/
     ({ s with reschedulePending := v } : SchedulerState).releaseHeadOnCore c = s.releaseHeadOnCore c := rfl
 @[simp] theorem setCurrentOnCore_releaseCountOnCore (s : SchedulerState) (c c' : CoreId) (v : Option SeLe4n.ThreadId) :
     (s.setCurrentOnCore c v).releaseCountOnCore c' = s.releaseCountOnCore c' := by
-  simp [SchedulerState.setCurrentOnCore, SchedulerState.releaseCountOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setCurrentOnCore, SchedulerState.releaseCountOnCore]
 @[simp] theorem setRunQueueOnCore_releaseCountOnCore (s : SchedulerState) (c c' : CoreId) (v : SeLe4n.Kernel.RunQueue) :
     (s.setRunQueueOnCore c v).releaseCountOnCore c' = s.releaseCountOnCore c' := by
-  simp [SchedulerState.setRunQueueOnCore, SchedulerState.releaseCountOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setRunQueueOnCore, SchedulerState.releaseCountOnCore]
 @[simp] theorem setRunQueueEndsOnCore_releaseCountOnCore (s : SchedulerState) (c c' : CoreId) (v : SeLe4n.Kernel.RunQueueEnds) :
     (s.setRunQueueEndsOnCore c v).releaseCountOnCore c' = s.releaseCountOnCore c' := by
-  simp [SchedulerState.setRunQueueEndsOnCore, SchedulerState.releaseCountOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setRunQueueEndsOnCore, SchedulerState.releaseCountOnCore]
 @[simp] theorem setReplenishQueueOnCore_releaseCountOnCore (s : SchedulerState) (c c' : CoreId) (v : SeLe4n.Kernel.ReplenishQueue) :
     (s.setReplenishQueueOnCore c v).releaseCountOnCore c' = s.releaseCountOnCore c' := by
-  simp [SchedulerState.setReplenishQueueOnCore, SchedulerState.releaseCountOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setReplenishQueueOnCore, SchedulerState.releaseCountOnCore]
 @[simp] theorem setActiveDomainOnCore_releaseCountOnCore (s : SchedulerState) (c c' : CoreId) (v : SeLe4n.DomainId) :
     (s.setActiveDomainOnCore c v).releaseCountOnCore c' = s.releaseCountOnCore c' := by
-  simp [SchedulerState.setActiveDomainOnCore, SchedulerState.releaseCountOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setActiveDomainOnCore, SchedulerState.releaseCountOnCore]
 @[simp] theorem setDomainTimeRemainingOnCore_releaseCountOnCore (s : SchedulerState) (c c' : CoreId) (v : Nat) :
     (s.setDomainTimeRemainingOnCore c v).releaseCountOnCore c' = s.releaseCountOnCore c' := by
-  simp [SchedulerState.setDomainTimeRemainingOnCore, SchedulerState.releaseCountOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setDomainTimeRemainingOnCore, SchedulerState.releaseCountOnCore]
 @[simp] theorem setDomainScheduleIndexOnCore_releaseCountOnCore (s : SchedulerState) (c c' : CoreId) (v : Nat) :
     (s.setDomainScheduleIndexOnCore c v).releaseCountOnCore c' = s.releaseCountOnCore c' := by
-  simp [SchedulerState.setDomainScheduleIndexOnCore, SchedulerState.releaseCountOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setDomainScheduleIndexOnCore, SchedulerState.releaseCountOnCore]
 @[simp] theorem setLastTimeoutErrorsOnCore_releaseCountOnCore (s : SchedulerState) (c c' : CoreId) (v : List (SeLe4n.ThreadId × KernelError)) :
     (s.setLastTimeoutErrorsOnCore c v).releaseCountOnCore c' = s.releaseCountOnCore c' := by
-  simp [SchedulerState.setLastTimeoutErrorsOnCore, SchedulerState.releaseCountOnCore, SchedulerState.setReschedulePendingOnCore]
+  simp [SchedulerState.setLastTimeoutErrorsOnCore, SchedulerState.releaseCountOnCore]
 @[simp] theorem setReschedulePendingOnCore_releaseCountOnCore (s : SchedulerState) (c c' : CoreId) (v : Bool) :
     (s.setReschedulePendingOnCore c v).releaseCountOnCore c' = s.releaseCountOnCore c' := by
   simp [SchedulerState.setReschedulePendingOnCore, SchedulerState.releaseCountOnCore, SchedulerState.setReschedulePendingOnCore]
@@ -1883,7 +1883,7 @@ theorem SystemState.withFreshPerCoreSlots_eq (st : SystemState) :
   have hO : (opaqueId : Option SeLe4n.ThreadId → Option SeLe4n.ThreadId) = id := rfl
   have hL : (opaqueId : List (SeLe4n.ThreadId × KernelError) → List (SeLe4n.ThreadId × KernelError))
       = id := rfl
-  simp only [SystemState.withFreshPerCoreSlots, hR, hE, hN, hD, hO, hL, Vector.map_id]
+  simp only [SystemState.withFreshPerCoreSlots, hR, hE, hN, hD, hL, Vector.map_id]
 
 /-- WS-ZA ZA6.32: the physical-write ledger rebuilt with its own buffer.  The
 boot's ledger is the shared initial constant (`PhysicalWriteLedger.empty`), so
@@ -3796,7 +3796,7 @@ theorem storeObject_asidTable_vspaceRoot
     (hStore : storeObject id (.vspaceRoot newRoot) st = .ok ((), st')) :
     st'.asidTable[newRoot.asid]? = some id := by
   unfold storeObject at hStore; cases hStore
-  simp only []
+  simp only
   by_cases hK : storeKeepsAsid st id (.vspaceRoot newRoot) = true
   · rw [if_pos hK, RHTable_getElem?_eq_get?]
     simp only [storeKeepsAsid, Bool.and_eq_true] at hK
@@ -3820,7 +3820,7 @@ theorem storeObject_asidTable_vspaceRoot_ne
        | some (.vspaceRoot oldRoot) => (st.asidTable.erase oldRoot.asid)[asid]?
        | _ => st.asidTable[asid]?) := by
   unfold storeObject at hStore; cases hStore
-  simp only []
+  simp only
   have hNeBeq : ¬((newRoot.asid == asid) = true) := by intro heq; exact hNe (eq_of_beq heq).symm
   by_cases hK : storeKeepsAsid st id (.vspaceRoot newRoot) = true
   · rw [if_pos hK]
@@ -4921,7 +4921,7 @@ theorem linkReply_getReply?_caller_some (st : SystemState) (rid : SeLe4n.ReplyId
   intro result hRun
   unfold linkReply at hRun
   rw [hGet] at hRun
-  simp only [] at hRun
+  simp only at hRun
   -- **WS-OD OD5.1 / `v0.35.4`**: the freshening barrier's second half — a Reply
   -- that still carries a stack link is a live frame and is refused — is *derived*
   -- from the link succeeding rather than taken as a hypothesis, so every caller

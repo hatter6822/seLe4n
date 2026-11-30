@@ -3821,7 +3821,7 @@ theorem syscallEntryCheckedK_outcome_eq {β : Type} (ctx : LabelingContext)
         cases capFaultReceivePhase? decoded.syscallId with
         | none => rfl
         | some inRecv =>
-          simp only []
+          simp only
           cases hG : syscallOperandLookup decoded.syscallId ⟨tid, tcb.spaceCells[0],
               decoded.capAddr, syscallRequiredRight decoded.syscallId⟩
               (syscallExtraCapCount decoded.syscallId decoded.msgInfo.extraCaps) st with
@@ -3940,7 +3940,7 @@ theorem returnOutcomeWords_eq (syscallNum syscallId : UInt32) (st : SystemState)
   cases hT : st.getTcb? tid with
   | none =>
     cases hN : Syscall.numberReturnsNothing syscallNum <;>
-      simp [hN, Architecture.SyscallOutcome.words, Architecture.SyscallOutcome.tagWord,
+      simp [Architecture.SyscallOutcome.words, Architecture.SyscallOutcome.tagWord,
         Architecture.SyscallOutcome.mailboxFrame, Architecture.SyscallReturnFrame.zero]
   | some tcb =>
     cases hR : tcb.isRunnable
@@ -3948,7 +3948,7 @@ theorem returnOutcomeWords_eq (syscallNum syscallId : UInt32) (st : SystemState)
         simp [hR, Architecture.SyscallOutcome.words, Architecture.SyscallOutcome.tagWord,
           Architecture.SyscallOutcome.mailboxFrame, Architecture.SyscallReturnFrame.zero]
     · cases hN : Syscall.numberReturnsNothing syscallNum
-      · simp only [hR, hN, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+      · simp only [hR, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
           Architecture.SyscallOutcome.words,
           Architecture.SyscallOutcome.tagWord, Architecture.SyscallOutcome.mailboxFrame,
           Architecture.readReturnFrame, hT]
@@ -3957,7 +3957,7 @@ theorem returnOutcomeWords_eq (syscallNum syscallId : UInt32) (st : SystemState)
             SeLe4n.RegisterFile.gpr, SeLe4n.RegisterFile.word, SeLe4n.RegisterFile.wordOfByte,
             Architecture.trapFrameWordCount]
       · cases shape <;>
-          simp [hR, hN, hT, Architecture.SyscallOutcome.words, Architecture.SyscallOutcome.tagWord,
+          simp [hR, hT, Architecture.SyscallOutcome.words, Architecture.SyscallOutcome.tagWord,
             Architecture.SyscallOutcome.mailboxFrame, Architecture.readReturnFrame,
             SeLe4n.RegisterFile.gpr, SeLe4n.RegisterFile.word, SeLe4n.RegisterFile.wordOfByte,
             Architecture.trapFrameWordCount]
@@ -4022,13 +4022,13 @@ theorem errorRefusalWordsW_eq (ctx : LabelingContext)
   unfold errorRefusalWordsW errorRefusalWords
   by_cases hC : syscallId = Syscall.call.number.toUInt32
   case neg =>
-    simp only [hC, ↓reduceIte, recordSyscallRefusalW_eq, KernelError.ofPayloadWords_payloadWord]
+    simp only [hC, ↓reduceIte, recordSyscallRefusalW_eq]
     rfl
   simp only [hC, ↓reduceIte]
   unfold errorOutcomeWords Architecture.errorInfoWord
     Architecture.errorLabelWord Architecture.errorLabel
   simp only [KernelError.payloadLengthOfWords_eq, recordSyscallRefusalW_eq,
-    KernelError.ofPayloadWords_payloadWord, Architecture.recordErrorOverflowWord_eq]
+    Architecture.recordErrorOverflowWord_eq]
   have hLen : (if ke.payloadLength ≤ 4 then ke.payloadLength
       else if Architecture.errorOverflowWritten s tid ke.payloadLength then ke.payloadLength
         else 4) = ke.messageLength (Architecture.errorOverflowPAddr? s tid ke).isSome := by

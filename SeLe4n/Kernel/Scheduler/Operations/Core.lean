@@ -2302,11 +2302,11 @@ re-inserting a copy of the object, so the store is updated in place. -/
       have hy := (SystemState.getSchedContext?_eq_some_iff st scId sc).mp hS
       simp only [SystemState.getSchedContextWitnessed?_eq_some hS]
       cases hBud : sc.tickExhausts (st.machine.timer - 1)
-      · simp only [hBud, Bool.false_eq_true, ↓reduceIte, SystemState.modifyObject,
+      · simp only [Bool.false_eq_true, ↓reduceIte, SystemState.modifyObject,
           SystemState.rewriteObject]
         rw [RobinHood.RHTable.modify_of_get? hy]
         rfl
-      · simp only [hBud, ↓reduceIte, effectiveSchedParams_eq_parts]
+      · simp only [↓reduceIte, effectiveSchedParams_eq_parts]
   | donated scId o =>
     cases hS : st.getSchedContext? scId with
     | none => simp only [SystemState.getSchedContextWitnessed?_eq_none hS]
@@ -2314,11 +2314,11 @@ re-inserting a copy of the object, so the store is updated in place. -/
       have hy := (SystemState.getSchedContext?_eq_some_iff st scId sc).mp hS
       simp only [SystemState.getSchedContextWitnessed?_eq_some hS]
       cases hBud : sc.tickExhausts (st.machine.timer - 1)
-      · simp only [hBud, Bool.false_eq_true, ↓reduceIte, SystemState.modifyObject,
+      · simp only [Bool.false_eq_true, ↓reduceIte, SystemState.modifyObject,
           SystemState.rewriteObject]
         rw [RobinHood.RHTable.modify_of_get? hy]
         rfl
-      · simp only [hBud, ↓reduceIte, effectiveSchedParams_eq_parts]
+      · simp only [↓reduceIte, effectiveSchedParams_eq_parts]
 
 /-- WS-SM SM5.D.5 (raw-write migration Cut B2): charge core `c`'s current thread
 `tid` one tick, **resolved from the store** — the witnessed lookup
@@ -4168,7 +4168,7 @@ theorem decodeAffinityK_eq {α : Type} (v : UInt64) (k : Option CoreId → α)
   unfold decodeAffinityK decodeAffinity
   by_cases h : wordLtNat v SeLe4n.Kernel.Concurrency.numCores = true
   · simp only [h, dif_pos, if_pos, nthCoreSome_allCoresSome v.toNat ((wordLtNat_iff v _).mp h)]
-  · simp only [h, dif_neg, if_neg, not_false_eq_true, Bool.false_eq_true, ↓reduceIte, ↓reduceDIte]
+  · simp only [h, Bool.false_eq_true, ↓reduceIte, ↓reduceDIte]
     split <;> rfl
 
 /-- WS-ZA ZA5.2: the checks `setThreadCpuAffinityWithMigration` makes, asked

@@ -448,7 +448,7 @@ theorem effectiveSchedParams_answer (st : SystemState) (t : TCB) :
     effectiveSchedParams (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) t =
       effectiveSchedParams st t := by
   unfold effectiveSchedParams
-  simp only [SystemState.getSchedContext?_mapTcbInPlace]
+  simp only
 
 theorem computeMaxWaiterPriority_answer (st : SystemState) (tid : SeLe4n.ThreadId) :
     PriorityInheritance.computeMaxWaiterPriority

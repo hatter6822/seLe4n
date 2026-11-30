@@ -1051,7 +1051,7 @@ theorem finaliseThreadUnbindNotification_closed (P : SystemState → Prop)
         simp only [beq_iff_eq] at hB
         refine hUnbind _ st n tid h hN ?_ ?_ hIn
         · unfold Notification.boundTCB; rw [hB]; exact threadOfOptCode_succ tid
-        · rw [hc]; simp only [SeLe4n.ObjId.val]; omega
+        · rw [hc]; simp only; omega
 
 /-- **A property the notification and endpoint cancels and the reply cancel keep
 holds after `finaliseThreadCancel`.** -/
@@ -1098,9 +1098,9 @@ theorem finaliseThreadUnbindSchedContext_closed (P : SystemState → Prop)
   split
   · rename_i t hT
     cases hM : s.getSchedContext? ⟨t.scBindingScCode - 1⟩ with
-    | none => simp only [hM, Bool.and_false, Bool.false_eq_true, ↓reduceIte]; exact h4
+    | none => simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte]; exact h4
     | some sc =>
-      simp only [hM]
+      simp only
       split
       · rename_i hG
         simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq] at hG
@@ -1489,7 +1489,7 @@ theorem asidTable {st st' : SystemState} (h : onlyObjectsSchedulerCoreHoldsDiffe
 theorem releaseCores (st : SystemState) (t : SeLe4n.ThreadId) :
     onlyObjectsSchedulerCoreHoldsDiffer (finaliseThreadReleaseCores st t) st := by
   unfold onlyObjectsSchedulerCoreHoldsDiffer finaliseThreadReleaseCores
-  simp only []
+  simp only
   rw [MachineState.releaseThread, MachineState.releaseThreadOnCores_fields]
 
 end onlyObjectsSchedulerCoreHoldsDiffer
@@ -2208,7 +2208,7 @@ theorem unbindSchedContextNotification (st : SystemState) (s : SeLe4n.SchedConte
   · exact .refl hInv
   · split
     · exact .refl hInv
-    · dsimp only []
+    · dsimp only
       have h1 := updateSchedContext st s (fun c => { c with notificationCode := 0 }) hInv
         (fun _ => rfl)
       split
@@ -2643,7 +2643,7 @@ theorem unbindSchedContextNotification (st : SystemState) (s : SeLe4n.SchedConte
   · exact refl _
   · split
     · exact refl _
-    · dsimp only []
+    · dsimp only
       have h1 := updateSchedContext st s (fun c => { c with notificationCode := 0 }) hInv
       have i1 := SystemState.updateSchedContext_preserves_objects_invExt st s
         (fun c => { c with notificationCode := 0 }) hInv
@@ -3320,7 +3320,7 @@ theorem finaliseFinalObject_cdt (target : Nat) (st : SystemState) :
       · exact h
       · split
         · exact h
-        · dsimp only []
+        · dsimp only
           split
           · exact (hC ((hM _ _ _).trans (hS _ _ _))).trans h
           · exact (hC (hS _ _ _)).trans h)

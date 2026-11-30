@@ -476,7 +476,7 @@ theorem callDispatch_donating_inPlace (st : SystemState)
     | zero => rw [h] at hDR; cases hDR
     | succ k => exact ⟨k, rfl⟩
   rw [hk] at hDR
-  simp only [Bool.and_eq_true, beq_iff_eq] at hDR
+  simp only [Bool.and_eq_true] at hDR
   obtain ⟨⟨hLsc, hFsc⟩, hScM⟩ := hDR
   obtain ⟨sc, hSc⟩ : ∃ sc, st.getSchedContext? ⟨k⟩ = some sc := by
     cases h : st.getSchedContext? ⟨k⟩ with

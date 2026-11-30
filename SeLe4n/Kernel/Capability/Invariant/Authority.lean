@@ -314,22 +314,22 @@ theorem mintDerivedCap_keeps_cnodeCapGeometry {st : SystemState}
   | object id =>
     simp only [hT] at hK ⊢
     cases hO : st.getObject? id with
-    | none => simp only [hO]; exact cnodeCapGeometryAt_of_fields h (by simp [hT]) rfl rfl
+    | none => simp only; exact cnodeCapGeometryAt_of_fields h (by simp [hT]) rfl rfl
     | some o =>
       cases o with
       | cnode cn =>
         simp only [hO, capDataRefused, decide_eq_false_iff_not, Nat.not_lt] at hK ⊢
         refine ⟨capDataGuard_lt _, ?_⟩
         intro id' cn' hT' hC
-        have hId : id' = id := by simp [Capability.ofParts, hT] at hT'; exact hT'.symm
+        have hId : id' = id := by simp [Capability.ofParts] at hT'; exact hT'.symm
         subst hId
         have hCn : cn' = cn := by
           rw [SystemState.getCNode?_eq_some_iff] at hC
           unfold SystemState.getObject? at hO; rw [hO] at hC; cases hC; rfl
         subst hCn
         simpa using hK
-      | _ => simp only [hO]; exact cnodeCapGeometryAt_of_fields h (by simp [hT]) rfl rfl
-  | _ => simp only [hT]; exact cnodeCapGeometryAt_of_fields h (by simp [hT]) rfl rfl
+      | _ => simp only; exact cnodeCapGeometryAt_of_fields h (by simp [hT]) rfl rfl
+  | _ => simp only; exact cnodeCapGeometryAt_of_fields h (by simp [hT]) rfl rfl
 
 theorem cspaceMint_child_attenuates
     (st st' : SystemState)

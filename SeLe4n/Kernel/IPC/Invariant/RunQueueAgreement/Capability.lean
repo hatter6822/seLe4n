@@ -1313,7 +1313,7 @@ theorem untypedRetypeObject_runQueueStage {src dst : CSpaceAddr} {childId : SeLe
     exact RunQueueStage.insert_freshContext rfl rfl rfl hChildNone rfl
       (schedContextWellFormed_empty _) rfl
       (fun c => by rw [hChildNone]; simp [SystemState.objReleaseLinkOn, SchedContext.releaseLinkOn,
-        CarveRequest.object, SeLe4n.Kernel.SchedContext.empty])
+        SeLe4n.Kernel.SchedContext.empty])
    | _ =>
     exact RunQueueStage.storeObject hStCh (fun c => by rw [hChildNone]; rfl)
       (by

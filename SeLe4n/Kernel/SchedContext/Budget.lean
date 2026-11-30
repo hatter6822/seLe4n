@@ -313,7 +313,7 @@ theorem SchedContext.refillSetLast_replenishments (sc : SchedContext) (a t : Nat
       have hT : sc.refillTail = [] := by
         rw [← List.length_eq_zero_iff, sc.refillTail_length', h0]
       rw [hT]
-      simp [SchedContext.replenishments_eq, hP, SchedContext.tailUsed]
+      simp [hP]
     · rw [if_neg h0]
       have hk : (sc.appendTailRecord (sc.tailUsed - 1) a t).tailUsed = sc.tailUsed := by
         have := sc.tailUsed_le
@@ -340,7 +340,7 @@ theorem SchedContext.refillSetLast_replenishments (sc : SchedContext) (a t : Nat
         rw [← sc.refillTail_getElem j hj']
         simp only [hL, List.getElem_append_left (show j < L.length by omega)]
   · simp only [Bool.not_eq_true] at hP
-    simp [hP, SchedContext.replenishments_eq]
+    simp [hP]
 
 theorem SchedContext.refillPop_replenishments (sc : SchedContext) :
     sc.refillPop.replenishments = sc.replenishments.tail := by
@@ -390,7 +390,7 @@ theorem SchedContext.lastRefill_eq (sc : SchedContext) (r : ReplenishmentEntry)
       rw [List.getLast_eq_getElem, sc.refillTail_getElem, sc.tailSlot_eq]
       simp [sc.refillTail_length']
   · simp only [Bool.not_eq_true] at hP
-    simp [SchedContext.replenishments_eq, hP] at h
+    simp [hP] at h
 
 /-- WS-ZA ZA6.4: a context with its pending refills erased: every field the
 pending refills' edits leave alone. -/
@@ -1370,7 +1370,7 @@ theorem SchedContext.mergeOverlapping_refillsFit :
     unfold SchedContext.mergeOverlapping
     split
     · rename_i h
-      refine SchedContext.mergeOverlapping_refillsFit n _ (by simp only []; omega) ?_
+      refine SchedContext.mergeOverlapping_refillsFit n _ (by simp only; omega) ?_
       unfold SchedContext.refillsFit at hf ⊢
       rw [SchedContext.refillSize_eq] at hf ⊢
       show _ + sc.refillPop.replenishments.length ≤ _
@@ -1518,7 +1518,7 @@ theorem SchedContext.refillBudgetCheck_tokensBefore (sc : SchedContext) (u x : N
       unfold SchedContext.tokensBefore at this ⊢
       rw [hr] at this
       rw [Nat.min_eq_left (show u ≤ sc.budgetRemaining.val by omega)]
-      simp only [] at this; omega
+      simp only at this; omega
 
 /-- The release moves the first pending refill to the head: the same units. -/
 theorem SchedContext.releaseOne_tokensBefore (sc : SchedContext) (now x : Nat) :

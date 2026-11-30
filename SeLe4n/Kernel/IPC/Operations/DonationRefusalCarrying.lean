@@ -338,8 +338,7 @@ theorem severUnheldSchedContextR_eq (scId : SeLe4n.SchedContextId)
       severUnheldSchedContext st scId newOwner? := by
   unfold severUnheldSchedContextR severUnheldSchedContext
   simp only [SystemState.storeObject_eq_withObjectStored, ← storeDonationHeadPopR_eq]
-  repeat' (first | rfl | (split <;> (try (rename_i h; simp only [h, refusalCarrying_mapError_error,
-      refusalCarrying_mapError_ok]))))
+  repeat' (first | rfl | (split <;> (try (rename_i h; simp only [h, refusalCarrying_mapError_error]))))
 
 /-- `popUnheldReplyHead` as compiled (`popUnheldReplyHeadImpl`): nothing where
 the reply heads no context; in place where `unheldPopsInPlace` admits it, which
@@ -373,7 +372,7 @@ theorem popUnheldReplyHeadR_eq (rid : SeLe4n.ReplyId) (target : SeLe4n.ThreadId)
   cases replyFrameHeadContext? st rid with
   | none => rfl
   | some scId =>
-    simp only []
+    simp only
     cases unheldPopsInPlace st scId target with
     | true => rfl
     | false =>

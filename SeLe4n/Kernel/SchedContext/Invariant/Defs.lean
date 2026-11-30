@@ -178,7 +178,7 @@ theorem refillNew_schedContextWellFormed (sc : SchedContext) (now : Nat)
   · exact SchedContext.refillNew_refillTotal _ _ _
   · unfold SchedContext.refillsFit
     rw [SchedContext.refillSize_eq, SchedContext.refillNew_replenishments]
-    simp [SchedContext.refillNew, maxReplenishments]; split <;> omega
+    simp [SchedContext.refillNew]; split <;> omega
 
 /-- **`refill_update` at valid parameters is well formed**, from a context whose
 pending refills are positive. -/
@@ -203,7 +203,7 @@ theorem refillUpdate_schedContextWellFormed (sc : SchedContext) (now : Nat)
       · refine ⟨fun r hr => by rw [SchedContext.refillNew_replenishments] at hr; simp at hr, ?_⟩
         unfold SchedContext.refillsFit
         rw [SchedContext.refillSize_eq, SchedContext.refillNew_replenishments]
-        simp [SchedContext.refillNew, maxReplenishments]; split <;> omega
+        simp [SchedContext.refillNew]; split <;> omega
   refine schedContextWellFormed_of_refills _ (by rw [hp]; simp [Period.isPositive]; exact hP)
     (by rw [hp, hb]; exact hBP) hPos'.1 ⟨?_, hPos'.2⟩
   rw [SchedContext.refillUpdate_refillTotal, hb]

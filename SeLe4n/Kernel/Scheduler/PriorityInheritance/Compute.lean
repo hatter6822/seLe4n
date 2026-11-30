@@ -195,7 +195,7 @@ private theorem cmwpFoldBody_code (st : SystemState) (a : Nat) (w : ThreadId) (t
       SeLe4n.Priority.ofOptCode (Nat.max a (t.boostedPriority.val + 1)) := by
   unfold cmwpFoldBody
   rw [h]
-  simp only []
+  simp only
   rw [show (effectiveSchedParams st t) = ((effectiveSchedParams st t).1,
       (effectiveSchedParams st t).2) from rfl, effectiveSchedParams_fst_eq_boostedPriority]
   cases a with
@@ -213,7 +213,7 @@ private theorem maxWaiterCode_eq_fold (st : SystemState) :
       Nat.add_one_ne_zero, if_false, Nat.add_sub_cancel]
     have hE := objectEntry?_tcb_match st w
       (fun t => maxWaiterCode st n t.replyWaiterNextCode (Nat.max a (t.boostedPriority.val + 1))) a
-    simp only [] at hE
+    simp only at hE
     rw [show (⟨w.val⟩ : ThreadId) = w from rfl, hE]
     cases hT : st.getTcb? w with
     | none =>
@@ -232,13 +232,13 @@ private theorem maxWaiterCode_eq_fold (st : SystemState) :
   unfold computeMaxWaiterPriorityImpl computeMaxWaiterCode
   have hE := objectEntry?_tcb_match st tid
     (fun ts => maxWaiterCode st ts.replyWaitersCount ts.replyWaitersHeadCode 0) 0
-  simp only [] at hE
+  simp only at hE
   rw [hE]
   unfold waitersOf SystemState.replyWaitersOf
   cases st.getTcb? tid with
   | none => rfl
   | some ts =>
-    simp only []
+    simp only
     rw [show (none : Option SeLe4n.Priority) = SeLe4n.Priority.ofOptCode 0 from rfl,
       maxWaiterCode_eq_fold]
     simp only [TCB.replyWaitersHead, SeLe4n.ThreadId.optCode_ofOptCode]
@@ -440,7 +440,7 @@ private theorem cmwpFoldBody_frame_per_field
             -- `Priority.raisedBy` since `v0.35.28`; both are transparent to
             -- `simp`, so the per-field facts still close this.
             simp only [TCB.boostedPriority_eq, Priority.raisedBy,
-              hBind, hPip, hPrio, hDl, hDom]
+              hPip, hPrio, hDl, hDom]
           exact h1.trans h2
         rw [hESP]
     rw [hStep]

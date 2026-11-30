@@ -529,7 +529,7 @@ theorem liftReport_replyLookupRefusalW {β : Type} (names : Bool) (tid : SeLe4n.
           | error lf' =>
             by_cases hEq : lf' = lf
             · subst hEq; simp only [decide_true, ↓reduceIte]; exact hW lf' s
-            · simp [hEq, KernelError.payloadWord]
+            · simp [hEq]
         · simp [liftReport, replyLookupRefusalW, replyLookupRefusal, KernelError.payloadWord]
     | _ =>
       simp only [liftReport, replyLookupRefusalW, replyLookupRefusal, KernelError.toDiscriminant]

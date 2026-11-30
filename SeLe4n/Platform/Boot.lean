@@ -2709,8 +2709,7 @@ private theorem bootSafeObjectCheck_sound_core (obj : KernelObject)
   | untyped ut =>
     -- The `v0.36.2` audit: the check's `.untyped` arm reads the carve state;
     -- thread its two conjuncts to the `.untyped` conclusion clause.
-    simp only [bootSafeObjectCheck, bootSafeUntypedCheck_def, Bool.and_eq_true,
-      beq_iff_eq] at h
+    simp only [bootSafeObjectCheck, bootSafeUntypedCheck_def, Bool.and_eq_true] at h
     obtain ⟨hChildren, hParent⟩ := h
     exact ⟨fun _ he => by injection he, fun _ he => by injection he,
            fun _ he => by injection he, fun _ he => by injection he,
@@ -8113,7 +8112,7 @@ theorem bootFromPlatformChecked_ok_notificationBindingReciprocal (config : Platf
       rcases hE.1 with h0 | ⟨e', hMem', hId', hBack⟩
       · rw [h0] at hc; cases hc
       · rw [hAt e' hMem' c (hId'.trans hc)]
-        simp only [notificationBindingCodes]; rw [hBack, hId]
+        simp only; rw [hBack, hId]
     · obtain ⟨e, hMem, hId, rfl⟩ := hEntry (fun h0 => by rw [h0] at hc; cases hc)
       have hE := hChk e hMem
       simp only [bootBindingNamedBack, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq,
@@ -8121,7 +8120,7 @@ theorem bootFromPlatformChecked_ok_notificationBindingReciprocal (config : Platf
       rcases hE.2 with h0 | ⟨e', hMem', hId', hBack⟩
       · rw [h0] at hc; cases hc
       · rw [hAt e' hMem' c (hId'.trans hc)]
-        simp only [notificationBindingCodes]; rw [hBack, hId]
+        simp only; rw [hBack, hId]
 
 /-- **WS-ZA ZA5.4 part 27**: **the idle store keeps the bindings reciprocal**
     over a store whose idle slots are empty: an idle thread is bound to nothing,

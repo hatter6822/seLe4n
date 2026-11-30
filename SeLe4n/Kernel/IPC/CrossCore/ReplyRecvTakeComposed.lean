@@ -759,7 +759,7 @@ theorem replyRecvOnCore_arm_takeDelivered (arm : ReplyRecvArm)
   rw [hEq]
   dsimp only
   rw [CapTransferSummary.capInfo_empty]
-  simp only [replyRecvStageLast, replyRecvFaultFirst]
+  simp only [replyRecvStageLast]
   rw [arm.pop_leg_hold st c tid rid _ hNo hNe,
     receiveReturnSchedContext_msg c id _ id true _ tid hNoX hNe.symm] at hE2 hS2 hG2 ⊢
   rw [arm.takeFrame_staged _ c tid s epId ep sTcb2 core layout rf len badge 0 capAddr mi
@@ -898,7 +898,7 @@ theorem replyRecvOnCore_arm_takeCapsDelivered (arm : ReplyRecvArm)
   rw [hEq]
   dsimp only
   rw [CapTransferSummary.capInfo_empty]
-  simp only [replyRecvStageLast, replyRecvFaultFirst]
+  simp only [replyRecvStageLast]
   rw [receiveReturnSchedContext_msg c id _ id true Y1 tid hNoY hNe.symm] at hE2 hS2 hG2 ⊢
   rw [arm.takeFrame_staged _ c tid s epId ep sTcb2 core layout rf len badge sm.capInfo capAddr mi
     (receiveReturnSchedContext_noResizeDue true Y1 tid hNoY) hNe hSC hSz4 hE2 hH hS2 hG2 hR2 hF2,
@@ -1180,7 +1180,7 @@ theorem replyRecvOnCore_arm_takeDeliveredLong (arm : ReplyRecvArm)
   rw [hEq]
   dsimp only
   rw [CapTransferSummary.capInfo_empty]
-  simp only [replyRecvStageLast, replyRecvFaultFirst]
+  simp only [replyRecvStageLast]
   rw [arm.pop_leg_hold st c tid rid _ hNo hNe,
     receiveReturnSchedContext_msg c id _ id true _ tid hNoX hNe.symm] at hE2 hS2 hG2 ⊢
   have hAY := (ipcBufferReadsAgree_receiveReturnSchedContext true _ tid hNoX).words.trans
@@ -1323,7 +1323,7 @@ theorem replyRecvOnCore_arm_takeCapsDeliveredLong (arm : ReplyRecvArm)
   rw [hEq]
   dsimp only
   rw [CapTransferSummary.capInfo_empty]
-  simp only [replyRecvStageLast, replyRecvFaultFirst]
+  simp only [replyRecvStageLast]
   rw [receiveReturnSchedContext_msg c id _ id true Y1 tid hNoY hNe.symm] at hE2 hS2 hG2 ⊢
   have hAY := (ipcBufferReadsAgree_receiveReturnSchedContext true Y1 tid hNoY).words.trans
     ((ipcWordReadsAgree_receiveTransferCaps _ _ _ hNoP hT1).trans hAP.words)

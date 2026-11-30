@@ -316,7 +316,7 @@ theorem syscallDispatchCrossCoreStepWords_eq (ctx : LabelingContext)
   simp only [dropReturnedContextCallerOfCode_eq, contextReturnableAtEntryOfCode_eq,
     scheduleLocalSuccessorFromCode_eq,
     Architecture.stageCallerReturnFor_eq_words, SchedulerState.currentOnCore,
-    syscallDispatchCrossCoreStep, currentAsCode, SeLe4n.ThreadId.optCode_ofOptCode,
+    currentAsCode, SeLe4n.ThreadId.optCode_ofOptCode,
     Architecture.shootdownPostedOpsTaking_eq, Architecture.shootdownPostedOpsOfOne_eq,
     Architecture.shootdownPostedTargetsOne_eq]
   rfl

@@ -278,7 +278,7 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
         rw [receiveRefusedAt_some]
         cases hG : receiveGateRefuses .replyRecv tid st cap
         · have hG0 := hG
-          simp only [Bool.not_false, Bool.true_and, Bool.false_eq_true, ↓reduceIte]
+          simp only [Bool.false_eq_true, ↓reduceIte]
           unfold receiveGateRefuses at hG
           rw [receiveBoundRefuses_replyRecv] at hG
           have hAcc : syscallTargetAccepted .replyRecv st cap = true := by
@@ -327,7 +327,7 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
             obtain ⟨e, hEr⟩ := hEr
             rw [hFlow cap hRes hG0 hF, hSite _ hEr]
             all_goals (rcases replyRecvRefusedOnEntry? ctx decoded tid st with _ | ⟨_, _, _, _, _⟩ <;> rfl)
-        · simp only [Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+        · simp only [↓reduceIte]
           rw [hArm cap hRes hG]
           unfold receiveGateRefuses at hG
           rw [receiveBoundRefuses_replyRecv, Bool.or_false] at hG

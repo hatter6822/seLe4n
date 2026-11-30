@@ -72,7 +72,7 @@ theorem endpointCall_preserves_ipcInvariant
             cases hMsg : storeTcbReceiveComplete pair.2.2 pair.1 (some (sendPayloadMessage st caller payload)) with
             | error e => simp [hMsg] at hStep
             | ok st2 =>
-              simp only [hMsg, Except.ok.injEq, Prod.mk.injEq] at hStep
+              simp only [hMsg] at hStep
               split at hStep
               · cases hStep
               simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
@@ -87,9 +87,9 @@ theorem endpointCall_preserves_ipcInvariant
         rw [if_pos hLk] at hStep
         -- Handshake: PopHead → storeTcbIpcStateAndMessage → ensureRunnable → storeTcbIpcState → removeRunnable
         cases hPop : endpointQueuePopHead endpointId true st with
-        | error e => simp [hHead, hPop] at hStep
+        | error e => simp [hPop] at hStep
         | ok pair =>
-          simp only [hHead, hPop] at hStep
+          simp only [hPop] at hStep
           have hObjInv1 := endpointQueuePopHead_preserves_objects_invExt endpointId true st pair.2.2 pair.1 _ hObjInv hPop
           have hInv1 := endpointQueuePopHead_preserves_ipcInvariant endpointId true st pair.2.2 pair.1 hInv hObjInv hPop
           cases hMsg : storeTcbIpcStateAndMessage pair.2.2 pair.1 .ready (some (sendPayloadMessage st caller payload)) with
@@ -169,7 +169,7 @@ theorem endpointCall_preserves_schedulerInvariantBundle
             cases hMsg : storeTcbReceiveComplete pair.2.2 pair.1 (some (sendPayloadMessage st caller payload)) with
             | error e => simp [hMsg] at hStep
             | ok st2 =>
-              simp only [hMsg, Except.ok.injEq, Prod.mk.injEq] at hStep
+              simp only [hMsg] at hStep
               split at hStep
               · cases hStep
               simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
@@ -232,9 +232,9 @@ theorem endpointCall_preserves_schedulerInvariantBundle
         rw [if_pos hLk] at hStep
         -- Handshake: PopHead → storeTcbIpcStateAndMessage → ensureRunnable → storeTcbIpcState → removeRunnable
         cases hPop : endpointQueuePopHead endpointId true st with
-        | error e => simp [hHead, hPop] at hStep
+        | error e => simp [hPop] at hStep
         | ok pair =>
-          simp only [hHead, hPop] at hStep
+          simp only [hPop] at hStep
           have hSchedPop := endpointQueuePopHead_scheduler_eq endpointId true st pair.2.2 pair.1 hPop
           have hObjInvPop := endpointQueuePopHead_preserves_objects_invExt endpointId true st pair.2.2 pair.1 _ hObjInv hPop
           cases hMsg : storeTcbIpcStateAndMessage pair.2.2 pair.1 .ready (some (sendPayloadMessage st caller payload)) with
@@ -422,7 +422,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
             cases hMsg : storeTcbReceiveComplete pair.2.2 pair.1 (some (sendPayloadMessage st caller payload)) with
             | error e => simp [hMsg] at hStep
             | ok st2 =>
-              simp only [hMsg, Except.ok.injEq, Prod.mk.injEq] at hStep
+              simp only [hMsg] at hStep
               split at hStep
               · cases hStep
               simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
@@ -438,9 +438,9 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
         rw [if_pos hLk] at hStep
         -- Handshake: PopHead → storeTcbIpcStateAndMessage(.ready) → ensureRunnable → storeTcbIpcState(.blockedOnReply) → removeRunnable
         cases hPop : endpointQueuePopHead endpointId true st with
-        | error e => simp [hHead, hPop] at hStep
+        | error e => simp [hPop] at hStep
         | ok pair =>
-          simp only [hHead, hPop] at hStep
+          simp only [hPop] at hStep
           have hSchedPop := endpointQueuePopHead_scheduler_eq endpointId true st pair.2.2 pair.1 hPop
           have hObjInv1 := endpointQueuePopHead_preserves_objects_invExt endpointId true st pair.2.2 pair.1 pair.2.1 hObjInv hPop
           have hContractPop := contracts_of_same_scheduler_ipcState st pair.2.2 hSchedPop
@@ -710,7 +710,7 @@ theorem endpointCall_blocked_stays_blocked
             cases hMsg : storeTcbReceiveComplete pair.2.2 pair.1 (some (sendPayloadMessage st caller payload)) with
             | error e => simp [hMsg] at hStep
             | ok st2 =>
-              simp only [hMsg, Except.ok.injEq, Prod.mk.injEq] at hStep
+              simp only [hMsg] at hStep
               split at hStep
               · cases hStep
               simp only [Except.ok.injEq, Prod.mk.injEq] at hStep

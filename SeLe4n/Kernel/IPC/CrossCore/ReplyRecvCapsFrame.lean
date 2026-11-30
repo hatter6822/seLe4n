@@ -97,7 +97,7 @@ theorem capTransferWords_congr {X st : SystemState} (h : ipcBufferReadsAgree X s
   have hL := lookupSlotCap_congr_getCNode? X st hC
   unfold capTransferWords capTransferK transferRefsK extraCapRefK senderCapAddrK
     transferCapsReadK receiveSlotK receivePathSlotK hasBufferOf bufferWordOf?
-  simp only [lookupSlotFromK_eq, lookupSlotForCNodeOpK_eq, h.bufferWordPAddrOf?, h.2, hC,
+  simp only [lookupSlotFromK_eq, lookupSlotForCNodeOpK_eq, h.bufferWordPAddrOf?, h.2, 
     hR, hF, hL]
 
 /-! ### What an install in place keeps -/
