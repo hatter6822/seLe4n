@@ -165,7 +165,7 @@ folgenden Punkte verweisen darauf.
 |----------|------|
 | **Version** | `0.37.72` |
 | **Lean-Toolchain** | `v4.28.0` |
-| **Produktions-LoC (Lean)** | 716.695 über 724 Dateien |
+| **Produktions-LoC (Lean)** | 716.690 über 724 Dateien |
 | **Test-LoC (Lean)** | 92.210 über 73 Testsuiten |
 | **Bewiesene Deklarationen** | 27.344 Theorem-/Lemma-Deklarationen (null sorry/axiom) |
 | **Rust-Crates** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (Userspace-Wrapper), `sele4n-hal` (die Hardwareschicht des Kernels) und der Host-Test `sele4n-lean-boundary` |
