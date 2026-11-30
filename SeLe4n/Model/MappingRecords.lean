@@ -579,7 +579,9 @@ theorem SystemState.default_liveMappingsRecorded : (default : SystemState).liveM
 /-- **WS-SX SX43 (D72): distinct frames own distinct pages** — no two frame
 objects have the same base.  The premise the page form of per-frame W^X reads
 (`liveMappingsRecorded.pageWxExclusive`): the bundle's invariant is stated per
-frame, and two frames owning one page would be two modes for it. -/
+frame, and two frames owning one page would be two modes for it.  Not yet a
+bundle invariant: deferred under D32 and registered in `docs/REGISTERED_DEBT.md`
+(the WS-SX row, "frame page uniqueness"), which names what its proof needs. -/
 def SystemState.framesOwnDistinctPages (st : SystemState) : Prop :=
   ∀ (fid₁ fid₂ : SeLe4n.ObjId) (f₁ f₂ : FrameObject),
     st.objects[fid₁]? = some (.frame f₁) → st.objects[fid₂]? = some (.frame f₂) →

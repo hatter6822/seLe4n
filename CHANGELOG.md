@@ -39,7 +39,11 @@ masks a mapping's rights and refuses nothing here.
   (`liveMappingsRecorded.writable_executable_distinctFrames`); and where
   frames own distinct pages (`SystemState.framesOwnDistinctPages`, a
   premise the bundle does not carry) no page is mapped writable and
-  executable at once (`liveMappingsRecorded.pageWxExclusive`).  Per-mapping
+  executable at once (`liveMappingsRecorded.pageWxExclusive`).  Making
+  that premise a bundle invariant is deferred under D32 and registered in
+  `REGISTERED_DEBT.md` (frame page uniqueness): its proof needs a
+  frame-ownership invariant over the untyped child records and
+  `untypedAncestorRegionsDisjoint` in the bundle.  Per-mapping
   W^X (`wxExclusiveInvariant`) stays.
 - **Footprint.**  The frame was already a write member of
   `lockSet_vspaceMap` (since `v0.36.41`, for the epoch), so the footprint is

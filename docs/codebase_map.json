@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "per-frame-write-xor-execute",
-      "commit_sha": "68e427903ea46517b6e99ef1dda00896b0b1bb18",
-      "tree_sha": "1ec6bd1822b9d4bb52f7c3107dab43fa56482e22",
-      "committed_at_utc": "2026-11-30T06:00:36+00:00"
+      "commit_sha": "e4984099f4ae34f774310f02fa7cb5b07ee90dbc",
+      "tree_sha": "456bbd81094bcf5eda577ac536aed3658a79241a",
+      "committed_at_utc": "2026-11-30T07:08:45+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "2146e3da79b9023587e1971abd2261212fda2cf1603d6e6d72fa4073b6b30de9"
+    "source_digest": "c95044e0dcda10e42a30e42ca2a476e3a40810ad2ab0983d75186843e841e13b"
   },
   "summary": {
     "module_count": 797,
@@ -27,7 +27,7 @@
     "version": "0.37.73",
     "lean_toolchain": "v4.28.0",
     "production_files": 724,
-    "production_loc": 716944,
+    "production_loc": 716946,
     "test_files": 73,
     "test_loc": 92238,
     "proved_theorem_lemma_decls": 27354,
@@ -520158,7 +520158,7 @@
           "kind": "def",
           "name": "SystemState.framesOwnDistinctPages",
           "full_name": "SeLe4n.Model.SystemState.framesOwnDistinctPages",
-          "line": 583,
+          "line": 585,
           "called": [
             "SeLe4n.Model.FrameObject",
             "SeLe4n.Model.SystemState",
@@ -520169,7 +520169,7 @@
           "kind": "theorem",
           "name": "SystemState.liveMappingsRecorded.frameAdmits",
           "full_name": "SeLe4n.Model.SystemState.liveMappingsRecorded.frameAdmits",
-          "line": 592,
+          "line": 594,
           "called": [
             "SeLe4n.Model.FrameObject",
             "SeLe4n.Model.FrameObject.modeAdmits",
@@ -520186,7 +520186,7 @@
           "kind": "theorem",
           "name": "SystemState.liveMappingsRecorded.writable_executable_distinctFrames",
           "full_name": "SeLe4n.Model.SystemState.liveMappingsRecorded.writable_executable_distinctFrames",
-          "line": 607,
+          "line": 609,
           "called": [
             "SeLe4n.Model.FrameObject",
             "SeLe4n.Model.FrameObject.modeAdmits_not_execute_of_write",
@@ -520203,7 +520203,7 @@
           "kind": "theorem",
           "name": "SystemState.liveMappingsRecorded.pageWxExclusive",
           "full_name": "SeLe4n.Model.SystemState.liveMappingsRecorded.pageWxExclusive",
-          "line": 631,
+          "line": 633,
           "called": [
             "SeLe4n.Model.PagePermissions",
             "SeLe4n.Model.SystemState",
