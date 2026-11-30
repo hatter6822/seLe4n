@@ -10,6 +10,7 @@
 import SeLe4n.Model.State
 import SeLe4n.Kernel.Architecture.HardwareTables
 import SeLe4n.Kernel.Architecture.TableSubtreeErase
+import SeLe4n.Kernel.Architecture.PerCoreTlbModel
 
 /-!
 # Intermediate page tables — seL4's `seL4_ARM_PageTable_Map` / `_Unmap`
@@ -318,11 +319,22 @@ def pageTableMap (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr) : Kernel
               (recordPhysicalWrites st1
                 (slotStore? st1 (root.withTableSlot level index tableId) level index).toList)
 
+/-- WS-SX SX42.1: **the detach's writes performed** on the state the table's
+store left: recorded on the ledger (`detachWrites`), and the address space's
+entries retired on the scalar TLB view and on every core's
+(`tlbInvalidateAsidBroadcast`), as the `TLBI ASIDE1IS` its last write names
+retires them on the hardware.  Out of line, so the root the unmap stores next
+is not live while the state is written. -/
+@[noinline, reducible] def performDetachWrites (st : SystemState) (root : VSpaceRoot)
+    (inst : PageTableInstall) (table : SeLe4n.ObjId) : SystemState :=
+  tlbInvalidateAsidBroadcast (recordPhysicalWrites st (detachWrites st root inst table)) root.asid
+
 /-- **`seL4_ARM_PageTable_Unmap`** (seL4's `performPageTableInvocationUnmap`):
 take the table `tableId` out of the address space it is installed in, with
 everything that translated through it (`VSpaceRoot.withoutSubtree`), its page
 and every detached table's page zeroed and the ASID invalidated
-(`detachWrites`).  A table installed nowhere is left as it is — seL4 answers
+(`detachWrites`), on the hardware and on every core's modelled view
+(`performDetachWrites`).  A table installed nowhere is left as it is — seL4 answers
 that call with success too. -/
 def pageTableUnmap (tableId : SeLe4n.ObjId) : Kernel Unit :=
   fun st =>
@@ -345,9 +357,10 @@ def pageTableUnmap (tableId : SeLe4n.ObjId) : Kernel Unit :=
               -- WS-BP BP7.2: the parent entry is cleared; WS-SX SX42.1: every
               -- detached table's page is zeroed and the translations beneath
               -- it erased, and the walk caches the address space's
-              -- intermediate levels, so its ASID is invalidated.
+              -- intermediate levels, so its ASID is invalidated, on every core
+              -- (`TLBI ASIDE1IS`), which the modelled views follow.
               storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
-                (recordPhysicalWrites st1 (detachWrites st1 root inst tableId))
+                (performDetachWrites st1 root inst tableId)
           else
             -- A stale record (`pageTableInstallLive`): the root no longer holds
             -- the table, so only the record is left to clear.
@@ -452,17 +465,205 @@ theorem pageTableUnmap_ok_live {tableId : SeLe4n.ObjId} {st st' : SystemState}
     obtain ⟨⟨⟩, st1⟩ := p
     rw [hS1] at h
     have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS1
-    have hInv1' : (recordPhysicalWrites st1 (detachWrites st1 root inst tableId)).objects.invExt :=
-      hInv1
+    have hInv1' : (tlbInvalidateAsidBroadcast
+        (recordPhysicalWrites st1 (detachWrites st1 root inst tableId)) root.asid).objects.invExt := by
+      rw [tlbInvalidateAsidBroadcast_objects, recordPhysicalWrites_objects]; exact hInv1
     have hNe : tableId ≠ inst.root := by
       intro hEq
       rw [SystemState.getPageTable?_eq_some_iff] at hT
       rw [SystemState.getVSpaceRoot?_eq_some_iff] at hR
       rw [hEq, hR] at hT; cases hT
     refine ⟨storeObject_objects_eq _ _ _ _ hInv1' h, ?_, fun k hk1 hk2 => ?_⟩
-    · rw [storeObject_objects_ne _ _ _ _ _ hNe hInv1' h, recordPhysicalWrites_objects]
+    · rw [storeObject_objects_ne _ _ _ _ _ hNe hInv1' h, tlbInvalidateAsidBroadcast_objects,
+        recordPhysicalWrites_objects]
       exact storeObject_objects_eq _ _ _ _ hObjInv hS1
-    · rw [storeObject_objects_ne _ _ _ _ _ hk1 hInv1' h, recordPhysicalWrites_objects]
+    · rw [storeObject_objects_ne _ _ _ _ _ hk1 hInv1' h, tlbInvalidateAsidBroadcast_objects,
+        recordPhysicalWrites_objects]
       exact storeObject_objects_ne _ _ _ _ _ hk2 hObjInv hS1
+
+/-- A store over a page table, of a page table, leaves every ASID's resolution,
+the TLB views and the shootdown state as they are. -/
+theorem storeObject_pageTable_tlbFrame {st st1 : SystemState} {tableId : SeLe4n.ObjId}
+    {table t : PageTableObject} (hObjInv : st.objects.invExt)
+    (hTo : st.objects[tableId]? = some (.pageTable table))
+    (hS : storeObject tableId (.pageTable t) st = .ok ((), st1)) :
+    (∀ a, resolveAsidRoot st1 a = resolveAsidRoot st a) ∧ st1.perCoreTlb = st.perCoreTlb ∧
+      st1.tlbShootdown = st.tlbShootdown ∧ st1.tlb = st.tlb := by
+  have hA : st1.asidTable = st.asidTable := by
+    rw [storeObject_asidTable_non_vspaceRoot _ _ _ _ (fun r h => by cases h) hS, hTo]
+  refine ⟨fun a => ?_, storeObject_perCoreTlb_eq _ _ _ _ hS,
+    storeObject_tlbShootdown_eq _ _ _ _ hS, by unfold storeObject at hS; cases hS; rfl⟩
+  unfold resolveAsidRoot SystemState.getVSpaceRoot?
+  rw [hA]
+  cases st.asidTable[a]? with
+  | none => rfl
+  | some oid =>
+    dsimp only
+    by_cases hk : oid = tableId
+    · subst hk; rw [storeObject_objects_eq _ _ _ _ hObjInv hS, hTo]
+    · rw [storeObject_objects_ne _ _ _ _ _ hk hObjInv hS]
+
+/-- **WS-SX SX42.1: an unmap leaves every other ASID's resolution as it was.**
+The root the table was installed in keeps its ASID and its slot in the ASID
+table, the table stays a table, and nothing else is written. -/
+theorem pageTableUnmap_ok_resolveAsidRoot_ne {tableId : SeLe4n.ObjId} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) (hAsidK : st.asidTable.invExtK) {table : PageTableObject}
+    {inst : PageTableInstall} {root : VSpaceRoot} (hT : st.getPageTable? tableId = some table)
+    (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
+    (hLive : root.tables.contains (inst.slotFor tableId) = true)
+    (h : pageTableUnmap tableId st = .ok ((), st')) {a : SeLe4n.ASID} (ha : a ≠ root.asid) :
+    resolveAsidRoot st' a = resolveAsidRoot st a := by
+  obtain ⟨hRoot', hTab', hOther⟩ := pageTableUnmap_ok_live hObjInv hT hI hR hLive h
+  have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
+  have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
+  have hNe : tableId ≠ inst.root := by intro hEq; rw [hEq, hRo] at hTo; cases hTo
+  have hA : st'.asidTable[a]? = st.asidTable[a]? := by
+    simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
+    cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
+    | error e => rw [hS1] at h; cases h
+    | ok p =>
+      obtain ⟨⟨⟩, st1⟩ := p
+      rw [hS1] at h
+      have hA1 : st1.asidTable = st.asidTable := by
+        rw [storeObject_asidTable_non_vspaceRoot _ _ _ _ (fun r h => by cases h) hS1, hTo]
+      have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
+        rw [storeObject_objects_ne _ _ _ _ _ (Ne.symm hNe) hObjInv hS1]; exact hRo
+      have hO2 : (tlbInvalidateAsidBroadcast (recordPhysicalWrites st1
+          (detachWrites st1 root inst tableId)) root.asid).objects[inst.root]? =
+          some (.vspaceRoot root) := by
+        rw [tlbInvalidateAsidBroadcast_objects, recordPhysicalWrites_objects]; exact hR1
+      have hA2 : (tlbInvalidateAsidBroadcast (recordPhysicalWrites st1
+          (detachWrites st1 root inst tableId)) root.asid).asidTable = st.asidTable := by
+        rw [tlbInvalidateAsidBroadcast_asidTable, recordPhysicalWrites_asidTable, hA1]
+      have hAsidInv := st.asidTable.erase_preserves_invExt root.asid hAsidK.1 hAsidK.2.1
+      have hMid := storeObject_asidTable_vspaceRoot_ne _ st' inst.root _ a
+        (by rw [withoutSubtree_asid]; exact ha) (hA2 ▸ hAsidK)
+        (by rw [hO2, hA2]; exact hAsidInv) h
+      rw [hMid, hO2]
+      dsimp only
+      rw [hA2]
+      exact st.asidTable.getElem?_erase_ne_K root.asid a
+        (by intro hb; exact ha (eq_of_beq hb).symm) hAsidK
+  unfold resolveAsidRoot SystemState.getVSpaceRoot?
+  rw [hA]
+  cases st.asidTable[a]? with
+  | none => rfl
+  | some oid =>
+    dsimp only
+    by_cases h1 : oid = inst.root
+    · subst h1
+      rw [hRoot', hRo]
+      dsimp only
+      rw [withoutSubtree_asid, if_neg (Ne.symm ha), if_neg (Ne.symm ha)]
+    · by_cases h2 : oid = tableId
+      · subst h2; rw [hTab', hTo]
+      · rw [hOther oid h1 h2]
+
+/-- **WS-SX SX42.1: an unmap keeps every core's cached translations
+admissible** (`tlbInvalidationConsistent_perCore`).  The unmap erases every
+translation beneath the table, and the ASID invalidation it performs retires
+the address space's entries on every core (`tlbInvalidateAsidBroadcast`), so
+an entry still cached is of another ASID, which resolves as it did
+(`pageTableUnmap_ok_resolveAsidRoot_ne`); the shootdown state is untouched. -/
+theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore {tableId : SeLe4n.ObjId}
+    {st st' : SystemState} (hObjInv : st.objects.invExt) (hAsidK : st.asidTable.invExtK)
+    (hC : tlbInvalidationConsistent_perCore st)
+    (h : pageTableUnmap tableId st = .ok ((), st')) :
+    tlbInvalidationConsistent_perCore st' := by
+  have hTableOnly : ∀ {table : PageTableObject}, st.getPageTable? tableId = some table →
+      storeObject tableId (.pageTable table.uninstalled) st = .ok ((), st') →
+      tlbInvalidationConsistent_perCore st' := by
+    intro table hT hS
+    obtain ⟨hRes, hV, hSh, -⟩ := storeObject_pageTable_tlbFrame hObjInv
+      ((SystemState.getPageTable?_eq_some_iff _ _ _).1 hT) hS
+    intro c e he
+    have he' : e ∈ (tlbOnCore st c).entries := by
+      unfold tlbOnCore at he ⊢; rw [hV] at he; exact he
+    rcases hC c e he' with ⟨rid, r, hr, hl⟩ | ⟨d, hd, hm⟩
+    · exact Or.inl ⟨rid, r, (hRes _).trans hr, hl⟩
+    · exact Or.inr ⟨d, by rw [hSh]; exact hd, hm⟩
+  cases hT : st.getPageTable? tableId with
+  | none => simp [pageTableUnmap, hT] at h
+  | some table =>
+  cases hI : table.installedIn with
+  | none => simp only [pageTableUnmap, hT, hI] at h; cases h; exact hC
+  | some inst =>
+  cases hR : st.getVSpaceRoot? inst.root with
+  | none => simp only [pageTableUnmap, hT, hI, hR] at h; exact hTableOnly hT h
+  | some root =>
+  by_cases hLive : root.tables.contains (inst.slotFor tableId) = true
+  · have hRes := fun {a : SeLe4n.ASID} (ha : a ≠ root.asid) =>
+      pageTableUnmap_ok_resolveAsidRoot_ne hObjInv hAsidK hT hI hR hLive h ha
+    simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
+    cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
+    | error e => rw [hS1] at h; cases h
+    | ok p =>
+      obtain ⟨⟨⟩, st1⟩ := p
+      rw [hS1] at h
+      have hV := storeObject_perCoreTlb_eq _ _ _ _ h
+      have hSh := storeObject_tlbShootdown_eq _ _ _ _ h
+      have hV1 := storeObject_perCoreTlb_eq _ _ _ _ hS1
+      have hSh1 := storeObject_tlbShootdown_eq _ _ _ _ hS1
+      intro c e he
+      have he1 : e ∈ (tlbOnCore (tlbInvalidateAsidBroadcast (recordPhysicalWrites st1
+          (detachWrites st1 root inst tableId)) root.asid) c).entries := by
+        unfold tlbOnCore at he ⊢; rw [← hV]; exact he
+      obtain ⟨he2, hne⟩ := mem_tlbInvalidateAsidBroadcast he1
+      have he3 : e ∈ (tlbOnCore st c).entries := by
+        unfold tlbOnCore at he2 ⊢; rw [recordPhysicalWrites_perCoreTlb, hV1] at he2; exact he2
+      rcases hC c e he3 with ⟨rid, r, hr, hl⟩ | ⟨d, hd, hm⟩
+      · exact Or.inl ⟨rid, r, (hRes hne).trans hr, hl⟩
+      · refine Or.inr ⟨d, ?_, hm⟩
+        rw [hSh, tlbInvalidateAsidBroadcast_tlbShootdown, recordPhysicalWrites_tlbShootdown, hSh1]
+        exact hd
+  · simp only [pageTableUnmap, hT, hI, hR, hLive, Bool.false_eq_true, ↓reduceIte] at h
+    exact hTableOnly hT h
+
+/-- **WS-SX SX42.1: an unmap keeps the scalar TLB view consistent**
+(`tlbConsistent`): the ASID invalidation flushes the address space's entries
+from it, and every other ASID resolves as it did. -/
+theorem pageTableUnmap_preserves_tlbConsistent {tableId : SeLe4n.ObjId} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) (hAsidK : st.asidTable.invExtK)
+    (hC : tlbConsistent st st.tlb) (h : pageTableUnmap tableId st = .ok ((), st')) :
+    tlbConsistent st' st'.tlb := by
+  have hTableOnly : ∀ {table : PageTableObject}, st.getPageTable? tableId = some table →
+      storeObject tableId (.pageTable table.uninstalled) st = .ok ((), st') →
+      tlbConsistent st' st'.tlb := by
+    intro table hT hS
+    obtain ⟨hRes, -, -, hTl⟩ := storeObject_pageTable_tlbFrame hObjInv
+      ((SystemState.getPageTable?_eq_some_iff _ _ _).1 hT) hS
+    intro e he rid r hr
+    rw [hTl] at he
+    exact hC e he rid r ((hRes _).symm.trans hr)
+  cases hT : st.getPageTable? tableId with
+  | none => simp [pageTableUnmap, hT] at h
+  | some table =>
+  cases hI : table.installedIn with
+  | none => simp only [pageTableUnmap, hT, hI] at h; cases h; exact hC
+  | some inst =>
+  cases hR : st.getVSpaceRoot? inst.root with
+  | none => simp only [pageTableUnmap, hT, hI, hR] at h; exact hTableOnly hT h
+  | some root =>
+  by_cases hLive : root.tables.contains (inst.slotFor tableId) = true
+  · have hRes := fun {a : SeLe4n.ASID} (ha : a ≠ root.asid) =>
+      pageTableUnmap_ok_resolveAsidRoot_ne hObjInv hAsidK hT hI hR hLive h ha
+    simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
+    cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
+    | error e => rw [hS1] at h; cases h
+    | ok p =>
+      obtain ⟨⟨⟩, st1⟩ := p
+      rw [hS1] at h
+      have hTl : st'.tlb = adapterFlushTlbByAsid st.tlb root.asid := by
+        have h1 : st1.tlb = st.tlb := by unfold storeObject at hS1; cases hS1; rfl
+        unfold storeObject at h; cases h
+        rw [tlbInvalidateAsidBroadcast_tlb, recordPhysicalWrites_tlb, h1]
+      intro e he rid r hr
+      rw [hTl] at he
+      have hne := adapterFlushTlbByAsid_removes_matching _ _ _ he
+      have he' : e ∈ st.tlb.entries := by
+        unfold adapterFlushTlbByAsid at he; exact (List.mem_filter.1 he).1
+      exact hC e he' rid r ((hRes hne).symm.trans hr)
+  · simp only [pageTableUnmap, hT, hI, hR, hLive, Bool.false_eq_true, ↓reduceIte] at h
+    exact hTableOnly hT h
 
 end SeLe4n.Kernel.Architecture

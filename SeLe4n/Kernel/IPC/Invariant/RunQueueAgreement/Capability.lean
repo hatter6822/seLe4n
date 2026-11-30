@@ -1222,6 +1222,13 @@ theorem recordPhysicalWrites_runQueueStage' (st : SystemState)
     (by rw [Architecture.recordPhysicalWrites_scheduler])
     (by rw [Architecture.recordPhysicalWrites_scheduler])
 
+/-- An ASID invalidation writes the TLB views alone. -/
+theorem tlbInvalidateAsidBroadcast_runQueueStage (st : SystemState) (asid : SeLe4n.ASID) :
+    RunQueueStage st (Architecture.tlbInvalidateAsidBroadcast st asid) :=
+  RunQueueStage.of_frame (Architecture.tlbInvalidateAsidBroadcast_objects _ _)
+    (by rw [Architecture.tlbInvalidateAsidBroadcast_scheduler])
+    (by rw [Architecture.tlbInvalidateAsidBroadcast_scheduler])
+
 theorem pageTableMap_runQueueStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     RunQueueStage st st' := by
@@ -1269,13 +1276,16 @@ theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemSt
             rw [hS1] at h
             have hNe : inst.root ≠ tableId := by
               intro hEq; rw [hEq, hT'] at hR'; cases hR'
-            have hR1 : ∀ ws, (Architecture.recordPhysicalWrites st1 ws).objects[inst.root]? =
+            have hR1 : ∀ ws, (Architecture.tlbInvalidateAsidBroadcast
+                (Architecture.recordPhysicalWrites st1 ws) root.asid).objects[inst.root]? =
                 some (.vspaceRoot root) := fun _ => by
-              rw [Architecture.recordPhysicalWrites_objects,
+              rw [Architecture.tlbInvalidateAsidBroadcast_objects,
+                Architecture.recordPhysicalWrites_objects,
                 storeObject_objects_ne _ _ _ _ _ hNe hInv hS1]
               exact hR'
-            exact ((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
+            exact (((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
               (recordPhysicalWrites_runQueueStage' _ _)).trans
+              (tlbInvalidateAsidBroadcast_runQueueStage _ _)).trans
               (storeObject_inert_runQueueStage h (hR1 _) (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
         · exact storeObject_inert_runQueueStage h hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)
 

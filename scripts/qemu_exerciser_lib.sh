@@ -1640,7 +1640,11 @@ for driver in drivers:
             "queued-caller-long-caps-resume-root-again",
             "queued-caller-long-caps-suspend-caller-again", "queued-caller-long-caps-unbind",
             "queued-caller-long-caps-delete",
-        } | {f"window-full-delete-{i}" for i in range(26)}
+        } | {f"window-full-delete-{i}" for i in range(26)} | {
+            f"populated-cycle-{i}-{step}"
+            for i in range(10)
+            for step in ("map", "table-unmap", "unmap-stale", "table-map")
+        }
         observed = set(names) | {m.group(1) for m in returned}
         if observed != expected:
             failures.append(f"heap-allocations-per-syscall: scenarios {sorted(observed ^ expected)} differ from the pinned set")

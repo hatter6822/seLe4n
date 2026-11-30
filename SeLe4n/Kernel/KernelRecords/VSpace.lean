@@ -100,6 +100,18 @@ theorem recordPhysicalWrites (st : SystemState) (ws : List Architecture.Physical
     RecordsStage st (Architecture.recordPhysicalWrites st ws) := fun h =>
   (RecordsFrame.of_objects_eq (KernelRecords.objects_invExt h) rfl rfl).preserves h
 
+/-- An unmap's writes performed: the ledger and the TLB views, no record. -/
+theorem performDetachWrites (st : SystemState) (root : VSpaceRoot)
+    (inst : PageTableInstall) (table : SeLe4n.ObjId) :
+    RecordsStage st (Architecture.performDetachWrites st root inst table) := fun h =>
+  (RecordsFrame.of_objects_eq (KernelRecords.objects_invExt h)
+    (by rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_objects,
+      Architecture.recordPhysicalWrites_objects])
+    (by rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_asidTable,
+      Architecture.recordPhysicalWrites_asidTable])
+    (by rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_machine,
+      Architecture.recordPhysicalWrites_machine])).preserves h
+
 end RecordsStage
 
 /-! ### The arms -/
@@ -157,10 +169,14 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState}
             have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
               rw [storeObject_objects_ne _ _ _ _ _ hNe hI hS1]; exact hRo
             have hWF := hK.1.2.2.2.2.2.2.2.2.2 inst.root root hRo
-            exact storeRoot (hS := h) (r := root) (by exact hR1) (by rfl)
+            have hR2 : (Architecture.performDetachWrites st1 root inst tableId).objects[inst.root]? =
+                some (.vspaceRoot root) := by
+              rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_objects,
+                Architecture.recordPhysicalWrites_objects]; exact hR1
+            exact storeRoot (hS := h) (r := root) hR2 (by rfl)
               (fun _ _ h => Architecture.withoutSubtree_mappings_sub hWF.1 h)
               Architecture.withoutSubtree_invExtK
-              (recordPhysicalWrites st1 _ ((Ft hS1).preserves hK))
+              (performDetachWrites st1 root inst tableId ((Ft hS1).preserves hK))
         · exact (Ft h).preserves hK
 
 /-- **The unmap**: the root without the page, then the flush, the shootdown

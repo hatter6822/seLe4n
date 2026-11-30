@@ -822,10 +822,16 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : s
             rw [hS1] at h
             simp only at h
             have F1 := Ft hS1
-            have F2 : ∀ ws, LendersFrame st1 (Architecture.recordPhysicalWrites st1 ws) := fun _ =>
+            have F2 : ∀ (r : VSpaceRoot) (i : PageTableInstall),
+                LendersFrame st1 (Architecture.performDetachWrites st1 r i tableId) := fun r i =>
+              have hO : (Architecture.performDetachWrites st1 r i tableId).objects = st1.objects := by
+                rw [Architecture.performDetachWrites,
+                  Architecture.tlbInvalidateAsidBroadcast_objects,
+                  Architecture.recordPhysicalWrites_objects]
               ⟨(chainObjectsKept.of_objects_eq (st := st1)
-                (st' := Architecture.recordPhysicalWrites st1 _) rfl).linksShrink, F1.invExt⟩
-            exact (F1.andThen fun _ => F2 _).andThen fun hI =>
+                (st' := Architecture.performDetachWrites st1 r i tableId) hO).linksShrink,
+                by rw [hO]; exact F1.invExt⟩
+            exact (F1.andThen fun _ => F2 _ _).andThen fun hI =>
               storeObject_other hI h (fun _ e => by cases e) (fun _ e => by cases e)
         · exact Ft h
 

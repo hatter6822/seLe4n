@@ -408,9 +408,13 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : s
             rw [hS1] at h
             simp only at h
             have F1 := Ft hS1
-            have F2 : ∀ ws, QueueLabelsFrame st1 (Architecture.recordPhysicalWrites st1 ws) :=
-              fun _ => of_objects_eq F1.invExt rfl
-            exact (F1.andThen fun _ => F2 _).andThen fun hI =>
+            have F2 : ∀ (r : VSpaceRoot) (i : PageTableInstall),
+                QueueLabelsFrame st1 (Architecture.performDetachWrites st1 r i tableId) :=
+              fun _ _ => of_objects_eq F1.invExt (by
+                rw [Architecture.performDetachWrites,
+                  Architecture.tlbInvalidateAsidBroadcast_objects,
+                  Architecture.recordPhysicalWrites_objects])
+            exact (F1.andThen fun _ => F2 _ _).andThen fun hI =>
               storeObject_other hI h (fun _ e => by cases e)
         · exact Ft h
 

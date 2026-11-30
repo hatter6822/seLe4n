@@ -930,7 +930,9 @@ noncomputable def pageTableUnmapPerformAt (tableId : SeLe4n.ObjId) (st : SystemS
         match st1.getVSpaceRoot? inst.root with
         | some root =>
           storeObjectState inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
-            (Architecture.recordPhysicalWrites st1 (Architecture.detachWrites st1 root inst tableId))
+            (Architecture.tlbInvalidateAsidBroadcast
+              (Architecture.recordPhysicalWrites st1 (Architecture.detachWrites st1 root inst tableId))
+              root.asid)
         | none => st1
       else st1
     | none => st
@@ -1006,18 +1008,73 @@ theorem pageTableUnmap_of_admitted (tableId : SeLe4n.ObjId) (st : SystemState)
   · simp only [hC, Bool.false_eq_true, ↓reduceIte]
     exact hS1
 
+/-- WS-SX SX42.1: **every translation beneath the table at `(level, index)`
+erased from a root as compiled**, one per turn of the fuel, as
+`Architecture.eraseBeneath` erases them, each erased cell handed back to the
+root's spare translation cells (`rootWithoutTranslationCell`), which the next
+map writes over.  Equal to the erase (`rootEraseTranslationsBeneath_eq`). -/
+def rootEraseTranslationsBeneath (level index : Nat) : Nat → VSpaceRoot → VSpaceRoot
+  | 0, r => r
+  | n + 1, r =>
+    if h : Architecture.slotBeneathFrom r.mappings.slots level index 0 < r.mappings.slots.size then
+      match r.mappings.slots[Architecture.slotBeneathFrom r.mappings.slots level index 0] with
+      | some e => rootEraseTranslationsBeneath level index n (rootWithoutTranslationCell e.key r)
+      | none => r
+    else r
+
+theorem rootEraseTranslationsBeneath_eq (level index : Nat) :
+    ∀ (n : Nat) (r : VSpaceRoot), rootEraseTranslationsBeneath level index n r =
+      { r with mappings := Architecture.eraseBeneath level index n r.mappings }
+  | 0, r => rfl
+  | n + 1, r => by
+    unfold rootEraseTranslationsBeneath Architecture.eraseBeneath
+    split
+    · split
+      · next e he =>
+        rw [rootEraseTranslationsBeneath_eq level index n, rootWithoutTranslationCell_eq, he]
+      · next he => rw [he]
+    · rfl
+
+/-- WS-SX SX42.1: **every epoch beneath the table at `(level, index)` erased
+from a root as compiled**, each erased cell handed back to the root's spare
+epoch cells (`rootWithoutEpochCells`).  Equal to the erase
+(`rootEraseEpochsBeneath_eq`). -/
+def rootEraseEpochsBeneath (level index : Nat) : Nat → VSpaceRoot → VSpaceRoot
+  | 0, r => r
+  | n + 1, r =>
+    if h : Architecture.slotBeneathFrom r.mappingEpochs.slots level index 0 <
+        r.mappingEpochs.slots.size then
+      match r.mappingEpochs.slots[Architecture.slotBeneathFrom r.mappingEpochs.slots level index 0] with
+      | some e => rootEraseEpochsBeneath level index n (rootWithoutEpochCells e.key r)
+      | none => r
+    else r
+
+theorem rootEraseEpochsBeneath_eq (level index : Nat) :
+    ∀ (n : Nat) (r : VSpaceRoot), rootEraseEpochsBeneath level index n r =
+      { r with mappingEpochs := Architecture.eraseBeneath level index n r.mappingEpochs }
+  | 0, r => rfl
+  | n + 1, r => by
+    unfold rootEraseEpochsBeneath Architecture.eraseBeneath
+    split
+    · split
+      · next e he =>
+        rw [rootEraseEpochsBeneath_eq level index n, rootWithoutEpochCells_eq, he]
+      · next he => rw [he]
+    · rfl
+
 /-- WS-SX SX42.1: **the root an unmap leaves, written in place**: its slot list
 split, the removed slots' cells kept in transit (`rootWithoutTablesBeneathCell`),
-and the translations and epochs beneath the table erased in their tables
-(`Architecture.eraseBeneath`).  Out of line, so the root arrives exclusive.
-Equal to the specification (`rootWithoutSubtreeCell_eq`). -/
+and the translations and epochs beneath the table erased in their tables, each
+erased cell handed back to the root's spares (`rootEraseTranslationsBeneath`,
+`rootEraseEpochsBeneath`), so a later map of any of them builds nothing.  Out of
+line, so the root arrives exclusive.  Equal to the specification
+(`rootWithoutSubtreeCell_eq`). -/
 @[noinline] def rootWithoutSubtreeCell (level index : Nat) (table : SeLe4n.ObjId)
     (r : VSpaceRoot) : VSpaceRoot :=
   let r1 := rootWithoutTablesBeneathCell level index table r
-  { r1 with
-      mappings := Architecture.eraseBeneath level index r1.mappings.size r1.mappings
-      mappingEpochs :=
-        Architecture.eraseBeneath level index r1.mappingEpochs.size r1.mappingEpochs }
+  let nm := r1.mappings.size
+  let ne := r1.mappingEpochs.size
+  rootEraseEpochsBeneath level index ne (rootEraseTranslationsBeneath level index nm r1)
 
 theorem rootWithoutSubtreeCell_eq (rootId : SeLe4n.ObjId) (level index : Nat)
     (table : SeLe4n.ObjId) :
@@ -1025,14 +1082,16 @@ theorem rootWithoutSubtreeCell_eq (rootId : SeLe4n.ObjId) (level index : Nat)
       (·.withoutSubtree ⟨rootId, level, index⟩ table) := by
   funext r
   unfold rootWithoutSubtreeCell
-  rw [show rootWithoutTablesBeneathCell level index table = _ from
+  rw [rootEraseEpochsBeneath_eq, rootEraseTranslationsBeneath_eq,
+    show rootWithoutTablesBeneathCell level index table = _ from
     rootWithoutTablesBeneathCell_eq ⟨rootId, level, index⟩ table]
   rfl
 
 /-- WS-SX SX42.1: **the unmap of `table`, installed at `(level, index)` of the
 root at `rootId`, written in place**: the parent entry's store, each detached
 table's zeroing and the ASID invalidate recorded one by one, read off the root
-before it is written, then the root rewritten in its slot
+before it is written, the ASID's entries retired on every core's modelled view
+(`Architecture.tlbInvalidateAsidBroadcast`), then the root rewritten in its slot
 (`rootWithoutSubtreeCell`) and each removed table's slot cell handed back to it
 (`handRootSpareCells`, at most as many as the root held).  Out of line, so the state arrives exclusive.
 Equal to the specification's store of the unmapped root over its writes
@@ -1045,7 +1104,8 @@ Equal to the specification's store of the unmapped root over its writes
     let st1 := recordDetachSlotStore st root level index table
     let st2 := recordRemovedZeroPages level index table st1 root.tables
     let st3 := st2.recordPhysicalWrite (.invalidateAsid root.asid)
-    handRootSpareCells (st3.storeVSpaceRootWith rootId (rootWithoutSubtreeCell level index table))
+    let st4 := Architecture.tlbInvalidateAsidBroadcast st3 root.asid
+    handRootSpareCells (st4.storeVSpaceRootWith rootId (rootWithoutSubtreeCell level index table))
       rootId fuel
   | none => st
 
@@ -1053,13 +1113,16 @@ theorem unmapTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : S
     (root : VSpaceRoot) (hR : st.getVSpaceRoot? inst.root = some root) :
     unmapTableAt inst.root inst.level inst.index table st =
       storeObjectState inst.root (.vspaceRoot (root.withoutSubtree inst table))
-        (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root inst table)) := by
+        (Architecture.tlbInvalidateAsidBroadcast
+          (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root inst table))
+          root.asid) := by
   have hO : st.objects[inst.root]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).1 hR
-  have hO2 : (Architecture.recordPhysicalWrites st
-      (Architecture.detachWrites st root inst table)).objects[inst.root]? =
+  have hO2 : (Architecture.tlbInvalidateAsidBroadcast (Architecture.recordPhysicalWrites st
+      (Architecture.detachWrites st root inst table)) root.asid).objects[inst.root]? =
       some (.vspaceRoot root) := by
-    rw [Architecture.recordPhysicalWrites_objects]; exact hO
+    rw [Architecture.tlbInvalidateAsidBroadcast_objects, Architecture.recordPhysicalWrites_objects]
+    exact hO
   unfold storeObjectState
   rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hO2
     (fun r => r.withoutSubtree inst table) rfl]

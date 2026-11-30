@@ -1030,7 +1030,6 @@ def nonExecutedTransitionsPlain : List Name :=
   , `SeLe4n.Kernel.Architecture.tlbFlushByPageWithShootdown
   , `SeLe4n.Kernel.Architecture.tlbInvalidateOnAllCores
   , `SeLe4n.Kernel.Architecture.tlbInvalidateOnAllCoresCoalescing
-  , `SeLe4n.Kernel.Architecture.tlbInvalidateOnCore
   , `SeLe4n.Kernel.Architecture.tlbShootdownBroadcast
   , `SeLe4n.Kernel.Architecture.tlbShootdownBroadcastIn
   , `SeLe4n.Kernel.Architecture.tlbShootdownDrainOnCore
