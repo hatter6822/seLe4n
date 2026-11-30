@@ -2115,7 +2115,7 @@ private def runWSH15Checks : IO Unit := do
   -- H15-NEG-01: syscallLookupCap with non-existent CSpace root
   let badRootGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := some (cnodeCapOf ⟨9999⟩ 0 60),
-    capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := .write
+    capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := some .write
   }
   expectErr "H15 syscallLookupCap non-existent CSpace root"
     (SeLe4n.Kernel.syscallLookupCap badRootGate st)
@@ -2124,7 +2124,7 @@ private def runWSH15Checks : IO Unit := do
   -- H15-NEG-02: syscallLookupCap with valid CSpace but missing capability (slot 15)
   let missingSlotGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := some (cnodeCapOf cnodeId 0 60),
-    capAddr := SeLe4n.CPtr.ofNat 15, requiredRight := .write
+    capAddr := SeLe4n.CPtr.ofNat 15, requiredRight := some .write
   }
   expectErr "H15 syscallLookupCap valid CSpace missing capability"
     (SeLe4n.Kernel.syscallLookupCap missingSlotGate st)
@@ -2133,7 +2133,7 @@ private def runWSH15Checks : IO Unit := do
   -- H15-NEG-03: syscallLookupCap with valid capability but wrong right
   let wrongRightGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := some (cnodeCapOf cnodeId 0 60),
-    capAddr := SeLe4n.CPtr.ofNat 1, requiredRight := .write   -- slot 1 has .read only
+    capAddr := SeLe4n.CPtr.ofNat 1, requiredRight := some .write   -- slot 1 has .read only
   }
   expectErr "H15 syscallLookupCap valid capability wrong right"
     (SeLe4n.Kernel.syscallLookupCap wrongRightGate st)
@@ -2142,7 +2142,7 @@ private def runWSH15Checks : IO Unit := do
   -- H15-NEG-04: syscallLookupCap succeeds with correct right
   let goodGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := some (cnodeCapOf cnodeId 0 60),
-    capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := .write
+    capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := some .write
   }
   match SeLe4n.Kernel.syscallLookupCap goodGate st with
   | .ok (cap, _) =>
@@ -2158,7 +2158,7 @@ private def runWSH15Checks : IO Unit := do
   -- `InvalidCapability` (`syscallMissingRightError .send`).
   let msg : IpcMessage := { registers := #[⟨42⟩], badge := none }
   expectErr "H15 syscall endpoint send insufficient rights"
-    (SeLe4n.Kernel.syscallInvokeTyped .send { wrongRightGate with requiredRight := .write } none (fun cap =>
+    (SeLe4n.Kernel.syscallInvokeTyped .send { wrongRightGate with requiredRight := some .write } none (fun cap =>
       if cap.target ≠ .object epId then fun _ => .error (.invalidCapability 0)
       else SeLe4n.Kernel.endpointSendDual epId wrongRightGate.callerId (.frame msg.badge false true)) st)
     (.invalidCapability 0)
@@ -2166,7 +2166,7 @@ private def runWSH15Checks : IO Unit := do
   -- H15-NEG-06: syscallLookupCap with no CSpace root capability → invalidRoot
   let noRootGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := none,
-    capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := .write
+    capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := some .write
   }
   expectErr "H15 syscallLookupCap no CSpace root"
     (SeLe4n.Kernel.syscallLookupCap noRootGate st)
@@ -3544,7 +3544,7 @@ def runThreadSlotInvocationRefusalChecks : IO Unit := do
     { target := .object tId, rights := AccessRightSet.ofList [.read, .write, .grant] }
   let gate : SeLe4n.Kernel.SyscallGate :=
     { callerId := ⟨6⟩, cspaceRootCap := some (cnodeCapOf cnId 0 61),
-      capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := .write }
+      capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := some .write }
   for (sid, name) in [(SyscallId.cspaceDelete, "CNode_Delete"), (SyscallId.cspaceRevoke, "CNode_Revoke")] do
     for slot in [0, 1] do
       let decoded : SyscallDecodeResult :=

@@ -114,7 +114,7 @@ theorem replyRecvReceiveEndpoint_callerGate (ctx : LabelingContext)
         | some cap =>
           if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0)
           else if !syscallTargetAccepted .replyRecv st cap then .error (.invalidCapability 0)
-          else if !cap.hasRight (syscallRequiredRight decoded.syscallId) then
+          else if !cap.admitsRight (syscallRequiredRight decoded.syscallId) then
             .error (syscallMissingRightError .replyRecv)
           else
             match cap.target with
@@ -285,8 +285,8 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
             cases h : syscallTargetAccepted .replyRecv st cap
             · rw [h] at hG; cases hG
             · rfl
-          have hRt : cap.hasRight (syscallRequiredRight .replyRecv) = true := by
-            cases h : cap.hasRight (syscallRequiredRight .replyRecv)
+          have hRt : cap.admitsRight (syscallRequiredRight .replyRecv) = true := by
+            cases h : cap.admitsRight (syscallRequiredRight .replyRecv)
             · rw [h, hAcc] at hG; cases hG
             · rfl
           rw [hAcc, hRt] at hE0
@@ -337,7 +337,7 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
             cases hAcc : syscallTargetAccepted .replyRecv st cap
             · exact ⟨_, rfl⟩
             · rw [hAcc] at hG
-              cases hRt : cap.hasRight (syscallRequiredRight .replyRecv)
+              cases hRt : cap.admitsRight (syscallRequiredRight .replyRecv)
               · exact ⟨_, rfl⟩
               · rw [hRt] at hG; cases hG
           obtain ⟨e, hEr⟩ := hEr
@@ -367,7 +367,7 @@ theorem replyRecvOperandArmThenTaintR_gateRefused (ctx : LabelingContext)
   cases hAcc : syscallTargetAccepted .replyRecv st cap
   · rfl
   · rw [hAcc] at hG
-    cases hRt : cap.hasRight (syscallRequiredRight .replyRecv)
+    cases hRt : cap.admitsRight (syscallRequiredRight .replyRecv)
     · rfl
     · rw [hRt] at hG; cases hG
 
@@ -387,7 +387,7 @@ theorem replyRecvLongOperandArmThenTaintR_gateRefused (ctx : LabelingContext)
   cases hAcc : syscallTargetAccepted .replyRecv st cap
   · rfl
   · rw [hAcc] at hG
-    cases hRt : cap.hasRight (syscallRequiredRight .replyRecv)
+    cases hRt : cap.admitsRight (syscallRequiredRight .replyRecv)
     · rfl
     · rw [hRt] at hG; cases hG
 
@@ -402,7 +402,7 @@ Inlined as written into each routed arm that runs it, so it is no compiled
 function of its own. -/
 @[macro_inline] def replyRecvOperandArmThenTaintKE {β : Type} (ctx : LabelingContext)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (extraCaps : Nat)
-    (tid : SeLe4n.ThreadId) (requiredRight : AccessRight)
+    (tid : SeLe4n.ThreadId) (requiredRight : Option AccessRight)
     (checked : Capability → RefusalCarrying Unit)
     (operand : Option Capability) (st : SystemState) (kOk : SystemState → β)
     (kRefused : KernelError → SystemState → β)
@@ -414,7 +414,7 @@ function of its own. -/
   | some cap =>
       if SeLe4n.Kernel.capTargetsReservedKernelObject cap then kRefused (.invalidCapability 0) st
       else if !syscallTargetAccepted .replyRecv st cap then kRefused (.invalidCapability 0) st
-      else if cap.hasRight requiredRight then
+      else if cap.admitsRight requiredRight then
         let signalCode := receiveTaintSignalCode st tid cap
         let sourceCode := receiveTaintSourceCode st cap
         let callerCode := replyRecvTaintCallerCode st tid layout rf extraCaps
@@ -440,7 +440,7 @@ refusal step applied to the state of a refusal of the checked arm, as
 `replyRecvOperandArmThenTaintR` applies it.  Unconditional. -/
 theorem replyRecvOperandArmThenTaintKE_eq {β : Type} (ctx : LabelingContext)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len extraCaps label : Nat)
-    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) (st : SystemState) (kOk : SystemState → β)
     (kErr kRefused : KernelError → SystemState → β)
     (kStep : Nat → Nat → Bool → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 →
@@ -473,7 +473,7 @@ theorem replyRecvOperandArmThenTaintKE_eq {β : Type} (ctx : LabelingContext)
     cases SeLe4n.Kernel.capTargetsReservedKernelObject cap
     · cases syscallTargetAccepted .replyRecv st cap
       · rfl
-      · cases cap.hasRight requiredRight
+      · cases cap.admitsRight requiredRight
         · rfl
         · dsimp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, withTaintWordsAt]
           cases endpointReplyRecvCheckedArmR ctx layout rf len extraCaps label tid executingCore
@@ -486,7 +486,7 @@ theorem replyRecvOperandArmThenTaintKE_eq {β : Type} (ctx : LabelingContext)
 the short one's (`replyRecvOperandArmThenTaintKE_eq`).  Unconditional. -/
 theorem replyRecvLongOperandArmThenTaintKE_eq {β : Type} (ctx : LabelingContext)
     (rf : SeLe4n.RegisterFile) (len extraCaps label : Nat)
-    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) (st : SystemState) (kOk : SystemState → β)
     (kErr kRefused : KernelError → SystemState → β)
     (kStep : Nat → Nat → Bool → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 →
@@ -519,7 +519,7 @@ theorem replyRecvLongOperandArmThenTaintKE_eq {β : Type} (ctx : LabelingContext
     cases SeLe4n.Kernel.capTargetsReservedKernelObject cap
     · cases syscallTargetAccepted .replyRecv st cap
       · rfl
-      · cases cap.hasRight requiredRight
+      · cases cap.admitsRight requiredRight
         · rfl
         · dsimp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, withTaintWordsAt]
           cases endpointReplyRecvLongCheckedArmR ctx rf len extraCaps label tid executingCore
@@ -802,8 +802,8 @@ theorem replyRecvRoutedArmK_flowRefused (ctx : LabelingContext)
     cases h : syscallTargetAccepted .replyRecv st cap
     · rw [h] at hG; cases hG
     · rfl
-  have hRt : cap.hasRight (syscallRequiredRight .replyRecv) = true := by
-    cases h : cap.hasRight (syscallRequiredRight .replyRecv)
+  have hRt : cap.admitsRight (syscallRequiredRight .replyRecv) = true := by
+    cases h : cap.admitsRight (syscallRequiredRight .replyRecv)
     · rw [h, hAcc] at hG; cases hG
     · rfl
   have hArm : endpointReplyRecvCheckedArmR ctx SeLe4n.arm64DefaultLayout rf length extraCaps label
@@ -849,8 +849,8 @@ theorem replyRecvLongRoutedArmK_flowRefused (ctx : LabelingContext)
     cases h : syscallTargetAccepted .replyRecv st cap
     · rw [h] at hG; cases hG
     · rfl
-  have hRt : cap.hasRight (syscallRequiredRight .replyRecv) = true := by
-    cases h : cap.hasRight (syscallRequiredRight .replyRecv)
+  have hRt : cap.admitsRight (syscallRequiredRight .replyRecv) = true := by
+    cases h : cap.admitsRight (syscallRequiredRight .replyRecv)
     · rw [h, hAcc] at hG; cases hG
     · rfl
   have hArm : endpointReplyRecvLongCheckedArmR ctx rf length extraCaps label tid executingCore cap st = .error (.flowDenied, st) := by

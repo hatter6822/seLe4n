@@ -876,7 +876,7 @@ theorem replyRecvReceiveEndpoint_error_notLookup {ctx : LabelingContext} {gate :
   rw [hRc] at h
   dsimp only at h
   cases h1 : syscallTargetAccepted .replyRecv st cap <;>
-    cases h2 : cap.hasRight gate.requiredRight <;>
+    cases h2 : cap.admitsRight gate.requiredRight <;>
     simp only [h1, h2, Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte,
       Except.error.injEq] at h
   all_goals try (subst h; rfl)

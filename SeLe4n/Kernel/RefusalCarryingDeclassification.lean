@@ -94,7 +94,7 @@ call's compiled path carries no other syscall's arm; an identifier
       match extractAuditAuthority cap with
       | .error e => .error e
       | .ok () =>
-        if cap.hasRight (auditedGate tid capAddr .auditRead).requiredRight then
+        if cap.admitsRight (auditedGate tid capAddr .auditRead).requiredRight then
           match Architecture.SyscallArgDecode.decodeAuditReadArgs
               (auditedDecoded .auditRead capAddr regs) with
           | .error e => .error e
@@ -114,7 +114,7 @@ call's compiled path carries no other syscall's arm; an identifier
       match extractAuditAuthority cap with
       | .error e => .error e
       | .ok () =>
-        if cap.hasRight (auditedGate tid capAddr .auditDrain).requiredRight then
+        if cap.admitsRight (auditedGate tid capAddr .auditDrain).requiredRight then
           match Architecture.SyscallArgDecode.decodeAuditDrainArgs
               (auditedDecoded .auditDrain capAddr regs) with
           | .error e => .error e
@@ -423,7 +423,7 @@ it releases into, extra capability 0, resolved allocation-free
     | some cap =>
       if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
       else if !syscallTargetAccepted .declassify st cap then .error (.invalidCapability 0, st)
-      else if cap.hasRight (syscallRequiredRight .declassify) then
+      else if cap.admitsRight (syscallRequiredRight .declassify) then
         resolveDeclassifyTargetK tid xc st (fun e => .error (e, st))
           (fun tcap _ => declassifyTargetArmR ctx executingCore tcap st)
       else .error (syscallMissingRightError .declassify, st)
@@ -475,7 +475,7 @@ theorem declassifyOperandArmR_eq (ctx : LabelingContext) (decoded : SyscallDecod
     by_cases hType : syscallTargetAccepted .declassify st cap = false
     · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
     replace hType : syscallTargetAccepted .declassify st cap = true := by simpa using hType
-    by_cases hRight : cap.hasRight (syscallRequiredRight .declassify) = true
+    by_cases hRight : cap.admitsRight (syscallRequiredRight .declassify) = true
     · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true]
       have hSpec := dispatchWithCapChecked_eq_auditedArmSpec ctx decoded regs tid executingCore
         { callerId := tid, cspaceRootCap := tcb.spaceCells[0], capAddr := decoded.capAddr, requiredRight := syscallRequiredRight decoded.syscallId } cap
@@ -631,7 +631,7 @@ arguments (`truncationMinimum`), read off the message-info word
     Bool :=
   match cap.target with
   | .auditTrail _ =>
-    cap.hasRight (syscallRequiredRight sid) &&
+    cap.admitsRight (syscallRequiredRight sid) &&
       decide (routedLength regs < Architecture.SyscallArgDecode.truncationMinimum sid)
   | _ => false
 
@@ -639,7 +639,7 @@ arguments (`truncationMinimum`), read off the message-info word
 long enough. -/
 theorem auditTruncated_false_le {sid : SyscallId} {regs : SeLe4n.RegisterFile} {cap : Capability}
     {code : Nat} (hTr : auditTruncated sid regs cap = false) (hT : cap.target = .auditTrail code)
-    (hRight : cap.hasRight (syscallRequiredRight sid) = true) :
+    (hRight : cap.admitsRight (syscallRequiredRight sid) = true) :
     Architecture.SyscallArgDecode.truncationMinimum sid ≤ routedLength regs := by
   unfold auditTruncated at hTr
   rw [hT] at hTr
@@ -674,7 +674,7 @@ entry of the trail (`auditDrainViewComplete`, walked in place). -/
     (executingCore : Concurrency.CoreId) (cap : Capability) : Bool :=
   match cap.target, ctx.auditMonitorClearance, st.scheduler.currentOnCore executingCore with
   | .auditTrail _, some m, some reader =>
-      cap.hasRight (syscallRequiredRight .auditDrain) && auditClearanceDominates m &&
+      cap.admitsRight (syscallRequiredRight .auditDrain) && auditClearanceDominates m &&
         DomainFlowPolicy.legacyLattice.canFlow m (embedLegacyLabel (ctx.threadLabelOf reader)) &&
         auditWindowAllVisible ctx (embedLegacyLabel (ctx.threadLabelOf reader))
           st.declassificationAudit 0 st.declassificationAudit.length
@@ -792,7 +792,7 @@ theorem auditedArmSpec_auditDrain_refused (ctx : LabelingContext) (capAddr : SeL
     (hA : auditDrainAdmitted ctx st executingCore cap = false) :
     auditedArmSpec ctx .auditDrain capAddr regs tid executingCore 0 cap st =
       .error .illegalAuthority := by
-  by_cases hRight : cap.hasRight (syscallRequiredRight .auditDrain) = true
+  by_cases hRight : cap.admitsRight (syscallRequiredRight .auditDrain) = true
   · have hL := Nat.not_lt.mpr (auditTruncated_false_le hTr hT hRight)
     have hNot : (auditMonitorGate (liftLegacyContext ctx) (validatedAuditMonitorClearance ctx) st
         executingCore && auditDrainViewComplete (liftLegacyContext ctx) st executingCore) = false := by
@@ -925,7 +925,7 @@ theorem auditOperand_spec (ctx : LabelingContext) (decoded : SyscallDecodeResult
       · obtain ⟨code, hTc⟩ := hT
         have hAcc : syscallTargetAccepted decoded.syscallId st cap = true := by
           rcases hSid with h | h <;> simp [syscallTargetAccepted, syscallObjectKind?, h, hTc]
-        by_cases hRt : cap.hasRight (syscallRequiredRight decoded.syscallId) = true
+        by_cases hRt : cap.admitsRight (syscallRequiredRight decoded.syscallId) = true
         · simp only [hAcc, hRt, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
           rcases auditedArmSpec ctx decoded.syscallId decoded.capAddr regs tid executingCore 0 cap
             st with _ | ⟨⟨⟩, post⟩ <;> rfl
@@ -2537,7 +2537,7 @@ arm (`auditReadTrailR_eq`). -/
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (cap : Capability) :
     RefusalCarrying Unit :=
   fun st =>
-    if cap.hasRight (syscallRequiredRight .auditRead) then
+    if cap.admitsRight (syscallRequiredRight .auditRead) then
       if auditedArgWord regs 0 < 30 then
         match ctx.auditMonitorClearance with
         | none => .error (.illegalAuthority, st)
@@ -2569,7 +2569,7 @@ theorem auditReadTrailR_eq (ctx : LabelingContext) (capAddr : SeLe4n.CPtr)
     auditReadTrailR ctx regs tid executingCore cap st =
       auditGeneralR ctx .auditRead regs capAddr tid executingCore cap st := by
   unfold auditReadTrailR auditGeneralR
-  cases hRight : cap.hasRight (syscallRequiredRight .auditRead) with
+  cases hRight : cap.admitsRight (syscallRequiredRight .auditRead) with
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, auditedArmSpec, hT, extractAuditAuthority,
       auditedGate, hRight]
@@ -3447,7 +3447,7 @@ notification it signals, extra capability 0, resolved allocation-free
     | some cap =>
       if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
       else if !syscallTargetAccepted .declassifySignal st cap then .error (.invalidCapability 0, st)
-      else if cap.hasRight (syscallRequiredRight .declassifySignal) then
+      else if cap.admitsRight (syscallRequiredRight .declassifySignal) then
         resolveDeclassifySignalTargetK tid xc st (fun e => .error (e, st))
           (fun ncap _ => declassifySignalTargetArmR ctx tid executingCore ncap st)
       else .error (syscallMissingRightError .declassifySignal, st)
@@ -3503,7 +3503,7 @@ theorem declassifySignalOperandArmR_eq (ctx : LabelingContext) (decoded : Syscal
     by_cases hType : syscallTargetAccepted .declassifySignal st cap = false
     · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
     replace hType : syscallTargetAccepted .declassifySignal st cap = true := by simpa using hType
-    by_cases hRight : cap.hasRight (syscallRequiredRight .declassifySignal) = true
+    by_cases hRight : cap.admitsRight (syscallRequiredRight .declassifySignal) = true
     · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true]
       have hSpec := dispatchWithCapChecked_eq_auditedArmSpec ctx decoded regs tid executingCore
         { callerId := tid, cspaceRootCap := tcb.spaceCells[0], capAddr := decoded.capAddr, requiredRight := syscallRequiredRight decoded.syscallId } cap

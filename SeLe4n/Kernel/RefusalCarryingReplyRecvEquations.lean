@@ -233,10 +233,15 @@ theorem resolveReplyRecvK_eq_of {α : Type} (st : SystemState) (tid : SeLe4n.Thr
       case true => rfl
       simp -iota only [↓reduceIte, Bool.false_eq_true]
       dsimp only
-      cases hRight : cap.hasRight .write
-      all_goals simp -iota only [↓reduceIte, Bool.false_eq_true, Bool.not_false,
+      try simp -iota only [Capability.admitsRight_some]
+      by_cases hRight : cap.hasRight .write = true
+      case neg =>
+        rw [Bool.not_eq_true] at hRight
+        simp -iota only [hRight, ↓reduceIte, Bool.false_eq_true, Bool.not_false,
+          Bool.not_true]
+        rfl
+      simp -iota only [hRight, ↓reduceIte, Bool.false_eq_true, Bool.not_false,
         Bool.not_true]
-      case false => rfl
       dsimp only
       cases hT : cap.target
       all_goals try rfl
@@ -248,8 +253,8 @@ theorem resolveReplyRecvK_eq_of {α : Type} (st : SystemState) (tid : SeLe4n.Thr
       | some c =>
         dsimp only
         cases hC : answers c
-        case false => rfl
-        exact hOk cap rid c hT hA hC
+        · rfl
+        · exact hOk cap rid c hT hA hC
 
 theorem replyRecvBlocksFast_spec {st : SystemState} {epId : SeLe4n.ObjId}
     {tid c : SeLe4n.ThreadId} {rid : SeLe4n.ReplyId}
@@ -1543,7 +1548,7 @@ theorem replyRecvOperandArmThenTaintR_eq (ctx : LabelingContext)
       · simp -iota only [hType, Bool.not_false, ↓reduceIte]
         rfl
       replace hType : syscallTargetAccepted .replyRecv st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight (syscallRequiredRight .replyRecv) = true
+      by_cases hRight : cap.admitsRight (syscallRequiredRight .replyRecv) = true
       · simp -iota only [hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte,
           withTaintWordsAt_eq, TaintWords.mk_fields, replyRecvEntryRefusalStepW_fields]
         rw [endpointReplyRecvCheckedArmR_eq ctx decoded tid executingCore
@@ -1619,7 +1624,7 @@ theorem replyRecvOperandArmThenTaintR_refuses_unchanged (ctx : LabelingContext)
     (st : SystemState)
     (hRef : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true ∨
       syscallTargetAccepted .replyRecv st cap = false ∨
-      cap.hasRight (syscallRequiredRight .replyRecv) = false ∨
+      cap.admitsRight (syscallRequiredRight .replyRecv) = false ∨
       ∀ epId, cap.target = .object epId →
         endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = false) :
     ∃ e, replyRecvOperandArmThenTaintR ctx layout rf len extraCaps label tid executingCore
@@ -1632,7 +1637,7 @@ theorem replyRecvOperandArmThenTaintR_refuses_unchanged (ctx : LabelingContext)
   cases hA : syscallTargetAccepted .replyRecv st cap
   · exact ⟨_, rfl⟩
   simp -iota only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-  cases hRt : cap.hasRight (syscallRequiredRight .replyRecv)
+  cases hRt : cap.admitsRight (syscallRequiredRight .replyRecv)
   · exact ⟨_, rfl⟩
   have hFl : ∀ epId, cap.target = .object epId →
       endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = false := by
@@ -1728,7 +1733,7 @@ theorem dispatchOperandCheckedR_replyRecv_refuses_of_refusedOnEntry (ctx : Label
             cases hA : syscallTargetAccepted .replyRecv st cap
             · exact .inr (.inl rfl)
             rw [hA] at hE
-            cases hRt : cap.hasRight (syscallRequiredRight .replyRecv)
+            cases hRt : cap.admitsRight (syscallRequiredRight .replyRecv)
             · exact .inr (.inr (.inl rfl))
             refine .inr (.inr (.inr fun epId hTg => ?_))
             simp only [hSid, hRt, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hTg] at hE
@@ -2314,7 +2319,7 @@ theorem replyRecvLongOperandArmThenTaintR_eq (ctx : LabelingContext)
       · simp -iota only [hType, Bool.not_false, ↓reduceIte]
         rfl
       replace hType : syscallTargetAccepted .replyRecv st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight (syscallRequiredRight .replyRecv) = true
+      by_cases hRight : cap.admitsRight (syscallRequiredRight .replyRecv) = true
       · simp -iota only [hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte,
           withTaintWordsAt_eq, TaintWords.mk_fields,
           replyRecvEntryRefusalStepW_fields]

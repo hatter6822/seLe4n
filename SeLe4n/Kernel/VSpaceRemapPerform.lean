@@ -80,9 +80,6 @@ theorem resolveVSpaceMapFrame_congr {s t : SystemState} (tid : SeLe4n.ThreadId)
         by_cases h1 : capTargetsReservedKernelObject cap = true
         · simp [h1]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte]
-          by_cases h2 : cap.hasRight AccessRight.read = true
-          · simp only [h2, ↓reduceIte]
-          · simp [h2]
 
 /-- **The remap's in-place conditions**, read before any write: the unmap of
 the address is admitted in place (`vspaceUnmapAdmittedAt`), the root holds the

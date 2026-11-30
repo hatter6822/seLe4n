@@ -57,6 +57,19 @@ def frameFor (sys : Syscall) : RegisterFile :=
 
 /-- Every syscall row agrees with the `Syscall` predicates, and the register
 decode reads the registers the row names from where seL4 reads them. -/
+/-- **WS-SX SX44: the rights rows.**  Every syscall's row, `syscallRequiredRight`
+asks the row's right, and a capability with no rights admits exactly the
+syscalls whose right is `none`. -/
+def runRightRows : IO Unit := do
+  expect "rights rows name every syscall in order" (sel4RightRows.map (·.op) == SyscallId.all)
+  let bare : Capability := { target := .object ⟨1⟩, rights := AccessRightSet.ofList [] }
+  for r in sel4RightRows do
+    expect s!"right of {reprStr r.op}" (SeLe4n.Kernel.syscallRequiredRight r.op == r.seLe4nRight)
+    expect s!"rightless capability on {reprStr r.op}"
+      (bare.admitsRight (SeLe4n.Kernel.syscallRequiredRight r.op) == (SeLe4n.Kernel.syscallRequiredRight r.op).isNone)
+  for op in [SyscallId.schedContextBind, .vspaceMap, .vspaceUnmap, .untypedRetype, .yield] do
+    expect s!"{reprStr op} asks no right" ((SeLe4n.Kernel.syscallRequiredRight op).isNone)
+
 def runSyscallRows : IO Unit := do
   for r in sel4SyscallRows do
     expect s!"syscall {r.name} predicates" (syscallRowAgrees r)
@@ -496,6 +509,7 @@ def main : IO Unit := do
   IO.println "=== Sel4ConformanceSuite (WS-SX SX8.1) ==="
   SeLe4n.Testing.Sel4ConformanceSuite.runLabelRows
   SeLe4n.Testing.Sel4ConformanceSuite.runSyscallRows
+  SeLe4n.Testing.Sel4ConformanceSuite.runRightRows
   SeLe4n.Testing.Sel4ConformanceSuite.runErrors
   SeLe4n.Testing.Sel4ConformanceSuite.runMessageInfo
   SeLe4n.Testing.Sel4ConformanceSuite.runWordFirst

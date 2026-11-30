@@ -118,7 +118,7 @@ before any argument word. -/
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted sid st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight (syscallRequiredRight sid) then .error (.truncatedMessage, st)
+        else if cap.admitsRight (syscallRequiredRight sid) then .error (.truncatedMessage, st)
         else .error (syscallMissingRightError sid, st)
 
 /-- `dispatchSyscallChecked` for an invocation whose message is shorter than its
@@ -162,7 +162,7 @@ theorem dispatchShortArgsCheckedR_eq (ctx : LabelingContext) (decoded : SyscallD
     · by_cases hType : syscallTargetAccepted decoded.syscallId st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted decoded.syscallId st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight (syscallRequiredRight decoded.syscallId) = true
+      by_cases hRight : cap.admitsRight (syscallRequiredRight decoded.syscallId) = true
       · simp only [hIdle, hType, Bool.not_true, hRight, ↓reduceIte, Bool.false_eq_true]
         rw [dispatchWithCapChecked_eq_truncated ctx decoded tid executingCore _ cap st hR hT,
           truncationTarget_of_accepted _ st cap hR (Nat.lt_of_le_of_lt (Nat.zero_le _) hT) hType]

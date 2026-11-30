@@ -429,7 +429,7 @@ theorem dispatchCapabilityOnly_runQueueEntryStage
           | none => simp only [hX] at hStep; cases hStep
           | some rootCPtr =>
             simp only [hX] at hStep
-            cases hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr words st with
+            cases hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr cap words st with
             | error e => simp only [hOps] at hStep; cases hStep
             | ok p =>
               obtain ⟨_, args⟩ := p
@@ -622,7 +622,7 @@ theorem dispatchCapabilityOnly_runQueueEntryStage
           | some callerTcb =>
               simp only [hCaller] at hStep
               try dsimp only [] at hStep
-              cases hCap2 : resolveBindNotificationCap { callerId := tid, cspaceRootCap := callerTcb.spaceCells[0], capAddr := args.notificationCPtr, requiredRight := .read } st with
+              cases hCap2 : resolveBindNotificationCap { callerId := tid, cspaceRootCap := callerTcb.spaceCells[0], capAddr := args.notificationCPtr, requiredRight := some .read } st with
               | error e => simp only [hCap2] at hStep; cases hStep
               | ok notifId =>
                   simp only [hCap2] at hStep
@@ -833,7 +833,7 @@ theorem dispatchCapabilityOnly_runQueueEntryStage
           | none => simp only [hX] at hStep; cases hStep
           | some rootCPtr =>
             simp only [hX] at hStep
-            cases hR : resolveCallerCapObject tid rootCPtr .write st with
+            cases hR : resolveCallerCapObject tid rootCPtr (some .write) st with
             | error e => simp only [hR] at hStep; cases hStep
             | ok p =>
                 obtain ⟨_, rootId⟩ := p

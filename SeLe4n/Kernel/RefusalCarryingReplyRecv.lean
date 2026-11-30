@@ -52,7 +52,7 @@ def resolveReplyRecvReplyR (st : SystemState) (tid : SeLe4n.ThreadId) (replyAddr
     { callerId := tid
       cspaceRootCap := callerCspaceRoot st tid
       capAddr := replyAddr
-      requiredRight := .write }
+      requiredRight := some .write }
   match lookupReplyCap gate st with
   | .error lf => .error (.failedLookup false lf)
   | .ok (rcap, rid) =>
@@ -1008,7 +1008,7 @@ is generated for it, as for `dispatchReplyRecvCheckedR`. -/
 noncomputable def replyRecvOperandArmThenTaintR (ctx : LabelingContext)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len extraCaps label : Nat)
     (tid : SeLe4n.ThreadId)
-    (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) : RefusalCarrying Unit :=
   fun st =>
     match operand with
@@ -1016,7 +1016,7 @@ noncomputable def replyRecvOperandArmThenTaintR (ctx : LabelingContext)
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .replyRecv st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight requiredRight then
+        else if cap.admitsRight requiredRight then
           let signalCode := receiveTaintSignalCode st tid cap
           let sourceCode := receiveTaintSourceCode st cap
           let callerCode := replyRecvTaintCallerCode st tid layout rf extraCaps
@@ -1044,14 +1044,14 @@ with the flow an answering reply-receive's refusal carries
 refusal before the arm writes nothing. -/
 def replyRecvOperandReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
     (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (replyAddr : SeLe4n.CPtr) (executingCore : Concurrency.CoreId)
-    (requiredRight : AccessRight) (operand : Option Capability) (st : SystemState) :
+    (requiredRight : Option AccessRight) (operand : Option Capability) (st : SystemState) :
     SystemState :=
   match operand with
   | none => st
   | some cap =>
     if SeLe4n.Kernel.capTargetsReservedKernelObject cap then st
     else if !syscallTargetAccepted .replyRecv st cap then st
-    else if cap.hasRight requiredRight then
+    else if cap.admitsRight requiredRight then
       replyRecvEntryRefusalTaint ctx tid mi.extraCaps replyAddr cap st
         (replyRecvArmReport ctx tid mi regs replyAddr executingCore cap st)
     else st
@@ -1462,7 +1462,7 @@ continuation form (`replyRecvLongOperandArmThenTaintKE_eq`), so no code is
 generated for it. -/
 noncomputable def replyRecvLongOperandArmThenTaintR (ctx : LabelingContext)
     (rf : SeLe4n.RegisterFile) (len extraCaps label : Nat) (tid : SeLe4n.ThreadId)
-    (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) : RefusalCarrying Unit :=
   fun st =>
     match operand with
@@ -1470,7 +1470,7 @@ noncomputable def replyRecvLongOperandArmThenTaintR (ctx : LabelingContext)
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .replyRecv st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight requiredRight then
+        else if cap.admitsRight requiredRight then
           let signalCode := receiveTaintSignalCode st tid cap
           let sourceCode := receiveTaintSourceCode st cap
           let callerCode := replyRecvTaintCallerCode st tid SeLe4n.arm64DefaultLayout rf

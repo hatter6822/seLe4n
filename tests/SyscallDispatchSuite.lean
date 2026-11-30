@@ -1068,7 +1068,7 @@ private def sd054_idleTargetCapabilityUnresolvable : IO Unit := do
     ]
   let gate (slot : Nat) : SyscallGate :=
     { callerId := caller, cspaceRootCap := some (cnodeCapOf cnId 0 60), capAddr := SeLe4n.CPtr.ofNat slot,
-      requiredRight := .write }
+      requiredRight := some .write }
   expect "sd054_idle_target_cap_resolves_invalidCapability"
     (match syscallResolveCap (gate 0) st with
      | .error (.invalidCapability _) => true
@@ -3065,7 +3065,7 @@ private def argumentCapRefusalsCarryTheirNumbers : IO Unit := do
   let gate : SyscallGate :=
     { callerId := caller,
       cspaceRootCap := (st.getTcb? caller).bind (fun t => t.spaceCells[0]),
-      capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := .read }
+      capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := some .read }
   let decoded (sid : SyscallId) (ws : List Nat) : SyscallDecodeResult :=
     { capAddr := SeLe4n.CPtr.ofNat 0,
       msgInfo := { length := ws.length, extraCaps := 0, label := 0 },

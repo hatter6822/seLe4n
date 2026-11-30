@@ -3475,6 +3475,15 @@ const WRITE_ONLY_RIGHTS: u64 = 0x2;
 /// The read right alone (`AccessRight.read`, bit 0).
 #[cfg(feature = "hw_target")]
 const READ_ONLY_RIGHTS: u64 = 0x1;
+/// The grant right alone (`AccessRight.grant`, bit 2): a capability with
+/// neither read nor write.
+#[cfg(feature = "hw_target")]
+const GRANT_ONLY_RIGHTS: u64 = 0x4;
+/// The root slots the copies without an invocation's old right take (WS-SX
+/// SX44): past the empty slots the refusal and walk scenarios name, which a
+/// retype window fills only while it runs and empties after.
+#[cfg(feature = "hw_target")]
+const RIGHTLESS_COPY_SLOTS: [u64; 2] = [54, 55];
 /// `KernelError.illegalAuthority`'s discriminant (`sele4n-types`).
 #[cfg(feature = "hw_target")]
 const ILLEGAL_AUTHORITY: u64 = 3;
@@ -4414,6 +4423,57 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             VSPACE_CAP,
             [ROOT_ASID, FRAME_VADDR, 0, 0],
         ),
+        // WS-SX SX44: Page_Map masks the mapping's rights by the frame
+        // capability's, as seL4's `maskVMRights` does, and refuses none: a
+        // read-only copy asked for a writable mapping maps the page read-only,
+        // and a copy without read maps it kernel-only and execute-never.
+        // Page_Unmap asks no right either.
+        mint(
+            "frame-read-only-mint",
+            FRAME_SLOT,
+            RIGHTLESS_COPY_SLOTS[0],
+            READ_ONLY_RIGHTS,
+            0,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "frame-read-only-map-masked",
+            cap_address(RIGHTLESS_COPY_SLOTS[0]),
+            VSPACE_CAP,
+            FRAME_COPY_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        page_unmap("frame-read-only-unmap", cap_address(RIGHTLESS_COPY_SLOTS[0])),
+        invocation(
+            "frame-read-only-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [RIGHTLESS_COPY_SLOTS[0], 0, 0, 0],
+        ),
+        mint(
+            "frame-no-read-mint",
+            FRAME_SLOT,
+            RIGHTLESS_COPY_SLOTS[0],
+            GRANT_ONLY_RIGHTS,
+            0,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "frame-no-read-map-kernel-only",
+            cap_address(RIGHTLESS_COPY_SLOTS[0]),
+            VSPACE_CAP,
+            FRAME_COPY_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        page_unmap("frame-no-read-unmap", cap_address(RIGHTLESS_COPY_SLOTS[0])),
+        invocation(
+            "frame-no-read-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [RIGHTLESS_COPY_SLOTS[0], 0, 0, 0],
+        ),
         root_copy("frame-copy-mapped", FRAME_SLOT, MOVE_SLOT, ROOT_IPC_BUFFER),
         invocation(
             "frame-copy-delete",
@@ -5282,6 +5342,51 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             SCHED_CONTEXT_CAP,
             PARTNER_TCB_CAP,
             FRAME_VADDR,
+        ),
+        // WS-SX SX44: seL4's `decodeSchedContext_Bind` asks no right of the
+        // context capability nor of the thread capability, so a bind through
+        // read-only copies of both binds; the originals unbind it.
+        mint(
+            "sched-context-read-only-mint",
+            SCHED_CONTEXT_SLOT,
+            RIGHTLESS_COPY_SLOTS[0],
+            READ_ONLY_RIGHTS,
+            0,
+            FRAME_VADDR,
+        ),
+        mint(
+            "partner-tcb-read-only-mint",
+            PARTNER_TCB_SLOT,
+            RIGHTLESS_COPY_SLOTS[1],
+            READ_ONLY_RIGHTS,
+            0,
+            FRAME_VADDR,
+        ),
+        cap_argument(
+            "sched-context-bind-without-write",
+            SCHED_CONTEXT_BIND,
+            cap_address(RIGHTLESS_COPY_SLOTS[0]),
+            cap_address(RIGHTLESS_COPY_SLOTS[1]),
+            FRAME_VADDR,
+        ),
+        cap_argument(
+            "sched-context-unbind-after-read-only-bind",
+            SCHED_CONTEXT_UNBIND_OBJECT,
+            SCHED_CONTEXT_CAP,
+            PARTNER_TCB_CAP,
+            FRAME_VADDR,
+        ),
+        invocation(
+            "sched-context-read-only-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [RIGHTLESS_COPY_SLOTS[0], 0, 0, 0],
+        ),
+        invocation(
+            "partner-tcb-read-only-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [RIGHTLESS_COPY_SLOTS[1], 0, 0, 0],
         ),
         // WS-SX SX7: the context bound to a notification (seL4-MCS
         // `schedContext_bindNtfn`), then unbound while it is bound to no

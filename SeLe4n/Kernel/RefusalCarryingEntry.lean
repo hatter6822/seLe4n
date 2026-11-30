@@ -456,7 +456,7 @@ def ReplyRecvAnsweringReported (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
     cap? = some cap ∧
     SeLe4n.Kernel.capTargetsReservedKernelObject cap = false ∧
     syscallTargetAccepted .replyRecv st cap = true ∧
-    cap.hasRight (syscallRequiredRight .replyRecv) = true ∧
+    cap.admitsRight (syscallRequiredRight .replyRecv) = true ∧
     cap.target = .object epId ∧
     endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = true ∧
     callerExtraCapsFault? st tid decoded.msgInfo.extraCaps = none ∧
@@ -2312,7 +2312,7 @@ once, on the slot's contents, as `dispatchOperandCheckedR` runs it. -/
 CSpace root, the reply capability's address and the reply authority. -/
 @[inline] def replyCapGate (tid : SeLe4n.ThreadId) (root : Option Capability)
     (replyAddr : SeLe4n.CPtr) : SyscallGate :=
-  { callerId := tid, cspaceRootCap := root, capAddr := replyAddr, requiredRight := .write }
+  { callerId := tid, cspaceRootCap := root, capAddr := replyAddr, requiredRight := some .write }
 
 /-- **A receive's arm result, its reply capability's failed lookup told
 apart** (seL4-MCS's `lookupReply`, `syscall.c`): on a receive that names a reply
@@ -2417,7 +2417,7 @@ theorem dispatchOperandCheckedK_spec {β : Type} (sid : SyscallId) (capAddr : Se
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (xc : Nat)
     (arm : Option Capability → RefusalCarrying Unit) (st : SystemState)
     (kPre kArm : Except (KernelError × SystemState) (Unit × SystemState) → β)
-    (onLookup : SeLe4n.CPtr → KernelError → SystemState → β) (rr : AccessRight) :
+    (onLookup : SeLe4n.CPtr → KernelError → SystemState → β) (rr : Option AccessRight) :
     (dispatchOperandCheckedK sid capAddr tid executingCore xc arm st kPre kArm onLookup =
         kPre (dispatchOperandCheckedR capAddr tid executingCore xc arm st) ∧
       ∀ tcb, st.scheduler.currentOnCore executingCore = some tid →

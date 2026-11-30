@@ -46,7 +46,7 @@ theorem replyRecvReceiveEndpoint_of_cnodeSlotsKept {ctx : LabelingContext}
     {epId : SeLe4n.ObjId} (hK : CNodeSlotsKept st st')
     (hR : syscallResolveCap gate st = .ok (cap, st))
     (hA : syscallTargetAccepted .replyRecv st cap = true)
-    (hRt : cap.hasRight gate.requiredRight = true) (hT : cap.target = .object epId)
+    (hRt : cap.admitsRight gate.requiredRight = true) (hT : cap.target = .object epId)
     (hF : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = true) :
     replyRecvReceiveEndpoint ctx gate tid st' = .ok epId := by
   obtain ⟨hR', hA'⟩ := replyRecvReceiveCap_of_cnodeSlotsKept hK gate hR hA
@@ -129,7 +129,7 @@ theorem replyRecvReceiveEndpoint_of_resolved {ctx : LabelingContext}
     {epId : SeLe4n.ObjId}
     (hR : syscallResolveCap gate st = .ok (cap, st))
     (hA : syscallTargetAccepted .replyRecv st cap = true)
-    (hRt : cap.hasRight gate.requiredRight = true) (hT : cap.target = .object epId)
+    (hRt : cap.admitsRight gate.requiredRight = true) (hT : cap.target = .object epId)
     (hF : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = true) :
     replyRecvReceiveEndpoint ctx gate tid st = .ok epId := by
   unfold replyRecvReceiveEndpoint
@@ -151,7 +151,7 @@ theorem replyRecvAnsweringThen_eq_of_entryResolved {ctx : LabelingContext}
     (hSid : decoded.syscallId = .replyRecv) (hInv : st.objects.invExt)
     (hR : syscallResolveCap gate st = .ok (cap, st))
     (hA : syscallTargetAccepted .replyRecv st cap = true)
-    (hRt : cap.hasRight gate.requiredRight = true) (hT : cap.target = .object epId)
+    (hRt : cap.admitsRight gate.requiredRight = true) (hT : cap.target = .object epId)
     (hF : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = true)
     (hAns : replyRecvAnsweringReply? ctx gate decoded tid st =
       some (rid, prevCaller, replyBadge, replyGrant)) :
@@ -211,7 +211,7 @@ theorem dispatchReplyRecvAfterReply_eq_of_entryResolved {ctx : LabelingContext}
     {gate : SyscallGate} {st : SystemState} {cap : Capability} {epId : SeLe4n.ObjId}
     (hR : syscallResolveCap gate st = .ok (cap, st))
     (hA : syscallTargetAccepted .replyRecv st cap = true)
-    (hRt : cap.hasRight gate.requiredRight = true) (hT : cap.target = .object epId)
+    (hRt : cap.admitsRight gate.requiredRight = true) (hT : cap.target = .object epId)
     (hF : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = true) :
     dispatchReplyRecvAfterReply ctx decoded tid executingCore gate st =
       syscallInvokeTyped .replyRecv gate none
@@ -387,7 +387,7 @@ theorem dispatchReplyRecvAfterReply_right_after_reply {ctx : LabelingContext}
       some (rid, prevCaller, replyBadge, replyGrant))
     (hR : syscallResolveCap gate st = .ok (cap, st))
     (hType : syscallTargetAccepted .replyRecv st cap = true)
-    (hRight : cap.hasRight gate.requiredRight = false) :
+    (hRight : cap.admitsRight gate.requiredRight = false) :
     dispatchReplyRecvAfterReply ctx decoded tid executingCore gate st =
       replyRecvAnsweringThen ctx (fun _ => .error (syscallMissingRightError .replyRecv)) decoded
         tid executingCore rid prevCaller replyBadge replyGrant st := by
@@ -428,7 +428,7 @@ theorem replyRecvReceiveEndpoint_flowRefused {ctx : LabelingContext} {gate : Sys
     {e : KernelError}
     (hR : syscallResolveCap gate st = .ok (cap, st₀))
     (hA : syscallTargetAccepted .replyRecv st cap = true)
-    (hRight : cap.hasRight gate.requiredRight = true) (hT : cap.target = .object epId)
+    (hRight : cap.admitsRight gate.requiredRight = true) (hT : cap.target = .object epId)
     (h : replyRecvReceiveEndpoint ctx gate tid st = .error e) :
     endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = false := by
   cases hF : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid)

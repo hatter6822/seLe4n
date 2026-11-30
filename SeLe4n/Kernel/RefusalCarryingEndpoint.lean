@@ -1747,7 +1747,7 @@ operand resolved to, every refusal carrying the state it was handed
 (`sendOperandArmThenTaintR_eq`). -/
 @[inline] def sendOperandArmThenTaintR (ctx : LabelingContext)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
-    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) : RefusalCarrying Unit :=
   fun st =>
     match operand with
@@ -1755,7 +1755,7 @@ operand resolved to, every refusal carrying the state it was handed
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .send st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight requiredRight then
+        else if cap.admitsRight requiredRight then
           let headCode := sendTaintHeadCode st cap
           withTaintWordsAt st tid.toObjId fun a0 a1 a2 a3 a4 a5 a6 a7 ac as =>
           match endpointSendCheckedArmR ctx layout rf len tid executingCore cap st with
@@ -1792,7 +1792,7 @@ theorem sendOperandArmThenTaintR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .send st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .send st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight gate.requiredRight = true
+      by_cases hRight : cap.admitsRight gate.requiredRight = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true, withTaintWordsAt_eq,
           TaintWords.mk_fields]
         rw [endpointSendCheckedArmR_eq ctx decoded tid executingCore gate cap rf capAddr mi st
@@ -2066,7 +2066,7 @@ operand resolved to; a call moves content as a send does (`sendTaintStep`).
 Every refusal carries the state it was handed (`callOperandArmThenTaintR_eq`). -/
 @[inline] def callOperandArmThenTaintR (ctx : LabelingContext)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
-    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) : RefusalCarrying Unit :=
   fun st =>
     match operand with
@@ -2074,7 +2074,7 @@ Every refusal carries the state it was handed (`callOperandArmThenTaintR_eq`). -
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .call st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight requiredRight then
+        else if cap.admitsRight requiredRight then
           let headCode := sendTaintHeadCode st cap
           withTaintWordsAt st tid.toObjId fun a0 a1 a2 a3 a4 a5 a6 a7 ac as =>
           match endpointCallCheckedArmR ctx layout rf len tid executingCore cap st with
@@ -2111,7 +2111,7 @@ theorem callOperandArmThenTaintR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .call st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .call st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight gate.requiredRight = true
+      by_cases hRight : cap.admitsRight gate.requiredRight = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true, withTaintWordsAt_eq,
           TaintWords.mk_fields]
         rw [endpointCallCheckedArmR_eq ctx decoded tid executingCore gate cap rf capAddr mi st
@@ -2345,7 +2345,7 @@ operand resolved to (`endpointCallLongCheckedArmR`); a call moves content as a s
 Every refusal carries the state it was handed (`callLongOperandArmThenTaintR_eq`). -/
 @[inline] def callLongOperandArmThenTaintR (ctx : LabelingContext)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
-    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) : RefusalCarrying Unit :=
   fun st =>
     match operand with
@@ -2353,7 +2353,7 @@ Every refusal carries the state it was handed (`callLongOperandArmThenTaintR_eq`
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .call st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight requiredRight then
+        else if cap.admitsRight requiredRight then
           let headCode := sendTaintHeadCode st cap
           withTaintWordsAt st tid.toObjId fun a0 a1 a2 a3 a4 a5 a6 a7 ac as =>
           match endpointCallLongCheckedArmR ctx layout rf len tid executingCore cap st with
@@ -2393,7 +2393,7 @@ theorem callLongOperandArmThenTaintR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .call st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .call st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight gate.requiredRight = true
+      by_cases hRight : cap.admitsRight gate.requiredRight = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true, withTaintWordsAt_eq,
           TaintWords.mk_fields]
         rw [endpointCallLongCheckedArmR_eq ctx decoded tid executingCore gate cap rf capAddr mi st
@@ -3270,7 +3270,7 @@ caller (`replyTaintCaller?`).  Every refusal carries the state it was handed
 @[inline] def replyOperandArmThenTaintR (ctx : LabelingContext)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len extraCaps label : Nat)
     (tid : SeLe4n.ThreadId)
-    (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) : RefusalCarrying Unit :=
   fun st =>
     match operand with
@@ -3278,7 +3278,7 @@ caller (`replyTaintCaller?`).  Every refusal carries the state it was handed
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .reply st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight requiredRight then
+        else if cap.admitsRight requiredRight then
           let callerCode := ThreadId.optCode (replyTaintCaller? st cap)
           withTaintWordsAt st tid.toObjId fun a0 a1 a2 a3 a4 a5 a6 a7 ac as =>
           match endpointReplyCheckedArmR ctx layout rf len extraCaps label tid executingCore cap false
@@ -3315,7 +3315,7 @@ theorem replyOperandArmThenTaintR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .reply st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .reply st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight gate.requiredRight = true
+      by_cases hRight : cap.admitsRight gate.requiredRight = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true, withTaintWordsAt_eq,
           TaintWords.mk_fields]
         rw [endpointReplyCheckedArmR_eq ctx decoded tid executingCore gate cap layout rf hReply
@@ -4007,7 +4007,7 @@ step on the capability its operand resolved to; it moves content as a send
 does (`sendTaintStep`).  Every refusal carries the state it was handed
 (`transferringOperandArmThenTaintR_eq`). -/
 @[inline] def transferringOperandArmThenTaintR (ctx : LabelingContext) (sid : SyscallId)
-    (rf : SeLe4n.RegisterFile) (len : Nat) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (rf : SeLe4n.RegisterFile) (len : Nat) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) : RefusalCarrying Unit :=
   fun st =>
     match operand with
@@ -4015,7 +4015,7 @@ does (`sendTaintStep`).  Every refusal carries the state it was handed
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted sid st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight requiredRight then
+        else if cap.admitsRight requiredRight then
           let headCode := sendTaintHeadCode st cap
           withTaintWordsAt st tid.toObjId fun a0 a1 a2 a3 a4 a5 a6 a7 ac as =>
           match transferringCheckedArmR ctx sid rf len tid executingCore cap st with
@@ -4053,7 +4053,7 @@ theorem transferringOperandArmThenTaintR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted sid st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted sid st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight gate.requiredRight = true
+      by_cases hRight : cap.admitsRight gate.requiredRight = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true, withTaintWordsAt_eq,
           TaintWords.mk_fields]
         rw [transferringCheckedArmR_eq ctx decoded sid tid executingCore gate cap st hSid hSC
@@ -4464,7 +4464,7 @@ answered caller (`replyTaintCaller?`) as the short reply's does.  Every refusal
 carries the state it was handed (`replyLongOperandArmThenTaintR_eq`). -/
 @[inline] def replyLongOperandArmThenTaintR (ctx : LabelingContext) (rf : SeLe4n.RegisterFile)
     (len extraCaps label : Nat) (tid : SeLe4n.ThreadId)
-    (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) : RefusalCarrying Unit :=
   fun st =>
     match operand with
@@ -4472,7 +4472,7 @@ carries the state it was handed (`replyLongOperandArmThenTaintR_eq`). -/
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .reply st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight requiredRight then
+        else if cap.admitsRight requiredRight then
           let callerCode := ThreadId.optCode (replyTaintCaller? st cap)
           withTaintWordsAt st tid.toObjId fun a0 a1 a2 a3 a4 a5 a6 a7 ac as =>
           match endpointReplyLongCheckedArmR ctx rf len extraCaps label tid executingCore cap false st with
@@ -4512,7 +4512,7 @@ theorem replyLongOperandArmThenTaintR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .reply st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .reply st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight gate.requiredRight = true
+      by_cases hRight : cap.admitsRight gate.requiredRight = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true, withTaintWordsAt_eq,
           TaintWords.mk_fields]
         rw [endpointReplyLongCheckedArmR_eq ctx decoded tid executingCore gate cap rf capAddr st
@@ -4585,7 +4585,7 @@ alone, with the gate the caller's own CSpace gives
     { callerId := tid
       cspaceRootCap := root?
       capAddr := replyAddr
-      requiredRight := .write }
+      requiredRight := some .write }
   match lookupReplyCap gate st with
   | .error lf => .error (.failedLookup false lf)
   | .ok (_, rid) =>
@@ -5874,7 +5874,7 @@ theorem receiveTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
 operand resolved to, every refusal carrying the state it was handed
 (`receiveOperandArmThenTaintR_eq`). -/
 @[inline] def receiveOperandArmThenTaintR (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
-    (canReply : Bool) (replyAddr : SeLe4n.CPtr) (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (canReply : Bool) (replyAddr : SeLe4n.CPtr) (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) : RefusalCarrying Unit :=
   fun st =>
     match operand with
@@ -5882,7 +5882,7 @@ operand resolved to, every refusal carrying the state it was handed
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .receive st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight requiredRight then
+        else if cap.admitsRight requiredRight then
           let signalCode := receiveTaintSignalCode st tid cap
           let sourceCode := receiveTaintSourceCode st cap
           withTaintWordsAt st (notifObjOfCode signalCode) fun n0 n1 n2 n3 n4 n5 n6 n7 nc ns =>
@@ -5897,14 +5897,14 @@ operand resolved to, every refusal carrying the state it was handed
 (`receiveArmReport`) once the operand's slot check and rights pass; the state
 it was handed otherwise, since every refusal before the arm writes nothing. -/
 def receiveOperandReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (canReply : Bool)
-    (replyAddr : SeLe4n.CPtr) (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (replyAddr : SeLe4n.CPtr) (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) (st : SystemState) : SystemState :=
   match operand with
   | none => st
   | some cap =>
     if SeLe4n.Kernel.capTargetsReservedKernelObject cap then st
     else if !syscallTargetAccepted .receive st cap then st
-    else if cap.hasRight requiredRight then
+    else if cap.admitsRight requiredRight then
       receiveArmReport ctx tid canReply replyAddr executingCore cap st
     else st
 
@@ -5943,7 +5943,7 @@ theorem receiveOperandArmThenTaintR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .receive st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .receive st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight gate.requiredRight = true
+      by_cases hRight : cap.admitsRight gate.requiredRight = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true, withTaintWordsAt_eq,
           TaintWords.mk_fields]
         rw [endpointReceiveCheckedArmR_eq ctx decoded tid executingCore gate cap st hRecv canReply replyAddr

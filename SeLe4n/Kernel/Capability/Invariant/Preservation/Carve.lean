@@ -217,7 +217,7 @@ theorem retypeFromUntyped_authority_noUntypedBelow
   intro r hr hru
   rcases retypeFreeIndex_cases (cap := cap) hReset with ⟨_, hB⟩ | ⟨hC, _, _⟩
   · have hT : cap.target = .object untypedId := by
-      unfold lifecycleRetypeAuthority at hAuth; simp at hAuth; exact hAuth.1
+      unfold lifecycleRetypeAuthority at hAuth; simpa using hAuth
     have hCan := ((UntypedObject.allocate_some_iff _ _ _ _ _).mp hAlloc).1
     have hLe := le_alignedCarveIndex newObj.objectType allocSize ut
       (retypeFreeIndex st authority cap)
@@ -287,7 +287,7 @@ theorem retypeFromUntyped_preserves_capabilityInvariantBundle
     · rfl
   -- the authority names the untyped and had no capability to it below
   have hT : cap.target = .object untypedId := by
-    unfold lifecycleRetypeAuthority at hAuth; simp at hAuth; exact hAuth.1
+    unfold lifecycleRetypeAuthority at hAuth; simpa using hAuth
   have hUtSt : st.getUntyped? untypedId = some ut := by
     rw [SystemState.getUntyped?_eq_bind, hUt]; rfl
   have hBelow := retypeFromUntyped_authority_noUntypedBelow st st' authority untypedId childId
@@ -338,7 +338,7 @@ theorem retypeFromUntyped_authority_leaf
     · next h => rw [SystemState.slotCapAt_eq_bind, h, hUt]; rfl
     · rfl
   have hT : cap.target = .object untypedId := by
-    unfold lifecycleRetypeAuthority at hAuth; simp at hAuth; exact hAuth.1
+    unfold lifecycleRetypeAuthority at hAuth; simpa using hAuth
   have hSrc : st.slotCapAt authority = some cap := (SystemState.slotCapAt_of_object hPreA).trans hLkA
   have hUtSt : st.getUntyped? untypedId = some ut := by
     rw [SystemState.getUntyped?_eq_bind, hUt]; rfl
@@ -387,7 +387,7 @@ theorem retypeFromUntyped_authority_untyped
   have hInvUt := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hStUt
   have hInvCh := storeObject_preserves_objects_invExt _ _ _ _ hInvUt hStCh
   have hT : cap.target = .object untypedId := by
-    unfold lifecycleRetypeAuthority at hAuth; simp at hAuth; exact hAuth.1
+    unfold lifecycleRetypeAuthority at hAuth; simpa using hAuth
   refine ⟨cap.withFreeIndex (alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap) +
     allocSize), ?_, (Capability.withFreeIndex_target _ _).trans hT, ?_⟩
   · rw [SystemState.slotCapAt_of_object (storeObject_objects_eq _ _ _ _ hInvCh hStIdx)]
@@ -437,7 +437,7 @@ theorem retypeFromUntyped_fresh_child
   have hRec : SystemState.recordsChild st'.getUntyped? untypedId childId :=
     ⟨ut', hUt', _, UntypedObject.allocate_children_new _ _ _ _ _ _ hAlloc, rfl⟩
   have hT : cap.target = .object untypedId := by
-    unfold lifecycleRetypeAuthority at hAuth; simp at hAuth; exact hAuth.1
+    unfold lifecycleRetypeAuthority at hAuth; simpa using hAuth
   have hSrcU : SystemState.untypedCapAt st'.slotCapAt st'.getUntyped? authority untypedId := by
     refine ⟨cap.withFreeIndex (alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap) +
       allocSize), ?_, by rw [Capability.withFreeIndex_target, hT], by rw [hUt']; simp⟩

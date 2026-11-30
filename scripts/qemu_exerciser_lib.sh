@@ -1044,6 +1044,15 @@ for driver in drivers:
             # WS-SX SX8.3: UnbindObject on a thread and on a notification.
             "sched-context-bind-for-unbind-object", "sched-context-unbind-object-thread",
             "sched-context-unbind-object-notification", "sched-context-rebind-notification",
+            # WS-SX SX44: invocations through capabilities without the right
+            # seL4 never asks: Page_Map masked, Page_Unmap and
+            # SchedContext_Bind admitted.
+            "frame-read-only-mint", "frame-read-only-map-masked", "frame-read-only-unmap",
+            "frame-read-only-delete", "frame-no-read-mint", "frame-no-read-map-kernel-only",
+            "frame-no-read-unmap", "frame-no-read-delete",
+            "sched-context-read-only-mint", "partner-tcb-read-only-mint",
+            "sched-context-bind-without-write", "sched-context-unbind-after-read-only-bind",
+            "sched-context-read-only-delete", "partner-tcb-read-only-delete",
             # WS-SX SX8.3 (D22): the unbind of a context held by donation,
             # letting go of the reply stack it heads.
             "untyped-retype-donated-unbind-server", "donated-unbind-server-set-space",

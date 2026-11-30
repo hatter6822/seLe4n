@@ -314,8 +314,7 @@ theorem retypeFromUntyped_preserves_untypedMemoryInvariant
     rw [SystemState.slotCapAt_of_object hObjA]; exact hLkA
   have hTgt : cap.target = .object untypedId := by
     unfold lifecycleRetypeAuthority at hAuth
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hAuth
-    exact hAuth.1
+    simpa using hAuth
   -- WS-ZA ZA5.4 part 14: the carve is at the index it starts from rounded up;
   -- part 41: that index is the capability's own or, through a childless slot, 0.
   have hLeIdx := le_alignedCarveIndex newObj.objectType allocSize ut
