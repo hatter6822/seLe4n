@@ -158,6 +158,37 @@ def testModuleNames (env : Environment) (index : Std.HashMap String Name) (m : N
         if let some n := index.get? s then out := out.push n
   return out
 
+/-- What each declaration of a library module names in its source, from the
+module's `.ilean`: a use inside a declaration is an edge from that declaration,
+so a lemma a `simp only [...]` list names without firing is still named.  A
+module whose `.ilean` is absent is refused. -/
+def sourceEdges (index : Std.HashMap String Name) (m : Name) : IO (Array (Name × Name)) := do
+  let ilean := (← findOLean m).withExtension "ilean"
+  unless ← ilean.pathExists do throw (IO.userError s!"{m}: no .ilean; build it first")
+  let il ← Server.Ilean.load ilean
+  let mut out := #[]
+  for (ident, info) in il.references.toList do
+    if let .const _ s := ident then
+      let some x := index.get? s | continue
+      for u in info.usages do
+        if let some p := index.get? u.parentDecl then out := out.push (owner p, owner x)
+  return out
+
+/-- Add edges to the graph. -/
+def addEdges (fwd : Std.HashMap Name (Array Name)) (es : Array (Name × Name)) :
+    Std.HashMap Name (Array Name) :=
+  es.foldl (fun g (a, b) => if a == b then g else g.alter a fun x => some ((x.getD #[]).push b)) fwd
+
+/-- The `@[simp]` lemmas, of any simp set, that hold by definitional
+unfolding: `simp` and `dsimp` apply them without leaving a reference in the
+proof, so their use cannot be read off the graph, and they are roots. -/
+def implicitSimpRoots (candidates : Array Name) : CoreM (Array Name) := do
+  let mut sets := #[]
+  for (_, ext) in (← Meta.simpExtensionMapRef.get).toList do sets := sets.push (← ext.getTheorems)
+  candidates.filterM fun n => do
+    if !(sets.any (·.isLemma (.decl n))) then return false
+    Meta.isRflTheorem n
+
 /-- The `@[csimp]` theorems. -/
 def csimpTheorems (env : Environment) : NameHashSet :=
   (Compiler.CSimp.ext.getState env).thmNames.fold (fun s n => s.insert n) {}

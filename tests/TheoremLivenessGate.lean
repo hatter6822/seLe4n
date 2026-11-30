@@ -25,7 +25,10 @@ name states, through the same test-module and anchor derivations.
 `scripts/check_theorem_liveness.py` derives the inputs: `--mods` (every
 library module, from the source tree), `--tests` (the `lean_exe` root
 modules, from `lakefile.toml`), `--anchors` (the Lean lines the positive
-anchors match) and `--pins`.  `--print` lists the unrooted set.
+anchors match) and `--pins`.  `--print` lists, with each one's module and
+source lines, the unrooted theorems, those live only through an anchor's
+matched line, and each exact copy of another classified theorem (its type
+equal up to universe names) beside the theorem it copies.
 -/
 
 /-- The frozen stack's modules (WS-FZ keeps them): a module under one of these is
@@ -73,14 +76,16 @@ def runWitnesses (env : Environment) (csimp : NameHashSet) (consts : Array (Name
     moduleOf env n == some W || moduleOf env n == some frozenWitnessModule
   let frozen := (· == frozenWitnessModule)
   let pop ← population env csimp mine fun m => !frozen m
-  let roots := constantRoots env csimp mine ++ testNames ++ (← anchoredAmong env spans pop)
+  let roots := constantRoots env csimp mine ++ testNames ++ (← anchoredAmong env spans pop) ++
+    (← implicitSimpRoots pop)
   let v := classify fwd pop roots
   let mut out := #[]
   let w (s : String) : Name := W ++ s.toName
   for (s, unrooted, unreferenced) in [("unreferencedWitness", true, true),
       ("chainedWitness", true, false), ("chainReferrer", true, true),
       ("referencedWitness", false, false), ("quotedWitness", false, false),
-      ("testRootedWitness", false, false), ("anchoredWitness", false, false)] do
+      ("testRootedWitness", false, false), ("anchoredWitness", false, false),
+      ("sourceNamedWitness", false, false), ("rflSimpWitness", false, false)] do
     unless pop.contains (w s) do out := out.push s!"witness {s} is not in the population"
     if v.unrooted.contains (w s) != unrooted then
       out := out.push s!"witness {s}: unrooted is {!unrooted}, expected {unrooted}"
@@ -111,11 +116,12 @@ def main (args : List String) : IO UInt32 := do
   let env ← importModules (mods.map ({ module := · })) {} (loadExts := true)
   let consts := env.constants.toList.toArray.filter fun (n, _) =>
     (moduleOf env n).map packageModule |>.getD false
-  let fwd ← buildGraph env consts
+  let index := stringIndex consts
+  let mut fwd ← buildGraph env consts
+  for m in mods do fwd := addEdges fwd (← sourceEdges index m)
   let csimp := csimpTheorems env
   let spans ← IO.ofExcept (readSpans (← IO.FS.readFile anchorsF))
   if spans.isEmpty then failures := failures.push "no anchor span derived"
-  let index := stringIndex consts
   let mut testNames := #[]
   for t in tests do testNames := testNames ++ (← testModuleNames env index t)
   if testNames.isEmpty then failures := failures.push "the test modules name nothing"
@@ -124,22 +130,52 @@ def main (args : List String) : IO UInt32 := do
       failures := failures.push s!"frozen-stack prefix {p} matches no module"
   let frozen (m : Name) : Bool := frozenPrefixes.any (·.isPrefixOf m)
   let census (m : Name) : Bool := censusPrefix.isPrefixOf m || m == `Main
-  let act : CoreM (Array String × Array Name × Verdict) := do
+  let print := args.contains "--print"
+  let act : CoreM (Array String × Array Name × Verdict × Array String) := do
     let ws ← runWitnesses env csimp consts fwd testNames spans
     let pop ← population env csimp consts fun m => m.getRoot == `SeLe4n && !census m && !frozen m
     let censusRoots := consts.filterMap fun (n, _) =>
       if (moduleOf env n).map census |>.getD false then some (owner n) else none
     let anchored ← anchoredAmong env spans pop
-    let roots := constantRoots env csimp consts ++ censusRoots ++ testNames ++ anchored
-    return (ws, pop, classify fwd pop roots)
-  let ((ws, pop, v), _) ← act.toIO coreCtx { env }
+    let codeRoots := constantRoots env csimp consts ++ censusRoots ++ testNames ++ (← implicitSimpRoots pop)
+    let v := classify fwd pop (codeRoots ++ anchored)
+    let mut report := #[]
+    if print then
+      let row (tag : String) (n : Name) (extra : String) : CoreM String := do
+        let (a, b) := (← lineSpan n).getD (0, 0)
+        return s!"{tag}\t{n}\t{(moduleOf env n).getD .anonymous}\t{a}\t{b}\t{extra}"
+      for n in v.unrooted do
+        let kind := if v.unreferenced.contains n then "unreferenced" else "chained"
+        -- the unrooted theorems it names, which must go with it or stay with it
+        let names := (fwd.getD n #[]).filter v.unrooted.contains
+        -- a statement with no binder is a check of concrete definitions
+        let closed := !((env.find? n).map (·.type.isForall) |>.getD true)
+        report := report.push (← row "UNROOTED" n s!"{kind}\t{",".intercalate (names.toList.map toString)}\t{if closed then "closed" else "open"}")
+      -- live only through an anchor's matched line
+      let unanchored := classify fwd pop codeRoots
+      for n in unanchored.unrooted do
+        unless v.unrooted.contains n do report := report.push (← row "ANCHORONLY" n "")
+      -- exact copies: equal types up to universe parameter names
+      let mut byType : Std.HashMap UInt64 (Array (Name × Expr)) := {}
+      for n in pop do
+        let some ci := env.find? n | continue
+        let lps := ci.levelParams
+        let ty := ci.type.instantiateLevelParams lps
+          ((List.range lps.length).map fun i => mkLevelParam (Name.mkSimple s!"u{i}"))
+        byType := byType.alter ty.hash fun x => some ((x.getD #[]).push (n, ty))
+      for (_, grp) in byType.toList do
+        let grp := grp.qsort fun a b =>
+          (!v.unrooted.contains a.1 && v.unrooted.contains b.1) ||
+          (v.unrooted.contains a.1 == v.unrooted.contains b.1 && Name.lt a.1 b.1)
+        for i in [1:grp.size] do
+          if let some rep := (grp.extract 0 i).find? (·.2 == grp[i]!.2) then
+            report := report.push (← row "DUPLICATE" grp[i]!.1 (toString rep.1))
+    return (ws, pop, v, report)
+  let ((ws, pop, v, report), _) ← act.toIO coreCtx { env }
   failures := failures ++ ws
   if pop.isEmpty then failures := failures.push "empty population"
   IO.println s!"theorem liveness: {mods.size} modules, {tests.size} test modules, {pop.size} theorems classified, {v.unrooted.size} unrooted ({v.unreferenced.size} named by nothing)"
-  if args.contains "--print" then
-    for n in v.unrooted do
-      let m := (moduleOf env n).getD .anonymous
-      IO.println s!"UNROOTED\t{n}\t{m}\t{if v.unreferenced.contains n then "unreferenced" else "chained"}"
+  for r in report do IO.println r
   let pins ← IO.ofExcept (readPins (← IO.FS.readFile pinsF))
   IO.println s!"pinned: {pins.size}"
   failures := failures ++ reconcile v.unrooted pins

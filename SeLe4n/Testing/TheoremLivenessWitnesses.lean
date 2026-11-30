@@ -21,7 +21,11 @@ and anchor roots, and requires each verdict the name states:
 * `quotedWitness`: named by a quoted name in `witnessCensus`, so live;
 * `testRootedWitness`: named only by a `#check` in the gate's own test
   module, so live through that module's `.ilean`;
-* `anchoredWitness`: matched only by a Tier 3 anchor, so live.
+* `anchoredWitness`: matched only by a Tier 3 anchor, so live;
+* `sourceNamedWitness`: named in a `simp only` list of `sourceNamer` that never
+  fires, so live through the module's `.ilean` though no proof term names it;
+* `rflSimpWitness`: a `@[simp]` lemma that holds by `rfl`, named by nothing,
+  live because `simp` uses such a lemma without leaving a reference.
 
 `SeLe4n.Testing.TheoremLivenessFrozenWitness` holds the frozen-stack witness.
 -/
@@ -47,5 +51,16 @@ def witnessCensus : List Lean.Name := [`SeLe4n.Testing.TheoremLivenessWitnesses.
 theorem testRootedWitness : True := trivial
 
 theorem anchoredWitness : True := trivial
+
+theorem sourceNamedWitness : (0 : Nat) + 0 = 0 := rfl
+
+/-- A definition, so a root, whose source names `sourceNamedWitness` in a
+`simp only` list that makes no progress. -/
+def sourceNamer : Nat := by
+  first
+  | (simp only [sourceNamedWitness]; exact 0)
+  | exact 0
+
+@[simp] theorem rflSimpWitness : witnessUser = 0 := rfl
 
 end SeLe4n.Testing.TheoremLivenessWitnesses
