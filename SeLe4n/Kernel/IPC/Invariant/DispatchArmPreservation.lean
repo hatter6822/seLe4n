@@ -4922,26 +4922,24 @@ theorem pageTableUnmap_preserves_ipcInvariantFull (tableId : SeLe4n.ObjId)
         have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).mp hR
         simp only at hStep
         split at hStep
-        · split at hStep
-          · cases hStep
-          · cases hS1 : storeObject tableId _ st with
-            | error e => rw [hS1] at hStep; cases hStep
-            | ok p =>
-              obtain ⟨⟨⟩, st1⟩ := p
-              rw [hS1] at hStep
-              have hInv1 := storeObject_inertNonCNode_preserves_ipcInvariantFull st st1 tableId _
-                hObjInv hInv (Or.inr (by rw [hT']; trivial)) (by trivial)
-                (fun _ h => KernelObject.noConfusion h) hS1
-              have hObjInv1 := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS1
-              have hNe : inst.root ≠ tableId := by
-                intro hEq; rw [hEq, hT'] at hR'; cases hR'
-              have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
-                rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hR'
-              exact storeObject_inertNonCNode_preserves_ipcInvariantFull
-                (Architecture.recordPhysicalWrites st1 _) st' inst.root _
-                hObjInv1 (ipcInvariantFull_recordPhysicalWrites hInv1)
-                (Or.inr (by simp only [Architecture.recordPhysicalWrites_objects, hR1]; trivial))
-                (by trivial) (fun _ h => KernelObject.noConfusion h) hStep
+        · cases hS1 : storeObject tableId _ st with
+          | error e => rw [hS1] at hStep; cases hStep
+          | ok p =>
+            obtain ⟨⟨⟩, st1⟩ := p
+            rw [hS1] at hStep
+            have hInv1 := storeObject_inertNonCNode_preserves_ipcInvariantFull st st1 tableId _
+              hObjInv hInv (Or.inr (by rw [hT']; trivial)) (by trivial)
+              (fun _ h => KernelObject.noConfusion h) hS1
+            have hObjInv1 := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS1
+            have hNe : inst.root ≠ tableId := by
+              intro hEq; rw [hEq, hT'] at hR'; cases hR'
+            have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
+              rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hR'
+            exact storeObject_inertNonCNode_preserves_ipcInvariantFull
+              (Architecture.recordPhysicalWrites st1 _) st' inst.root _
+              hObjInv1 (ipcInvariantFull_recordPhysicalWrites hInv1)
+              (Or.inr (by simp only [Architecture.recordPhysicalWrites_objects, hR1]; trivial))
+              (by trivial) (fun _ h => KernelObject.noConfusion h) hStep
         · exact storeObject_inertNonCNode_preserves_ipcInvariantFull st st' tableId _
             hObjInv hInv (Or.inr (by rw [hT']; trivial)) (by trivial)
             (fun _ h => KernelObject.noConfusion h) hStep

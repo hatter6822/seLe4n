@@ -9,6 +9,7 @@
 
 import SeLe4n.Model.State
 import SeLe4n.Kernel.Architecture.HardwareTables
+import SeLe4n.Kernel.Architecture.TableSubtreeErase
 
 /-!
 # Intermediate page tables — seL4's `seL4_ARM_PageTable_Map` / `_Unmap`
@@ -31,15 +32,20 @@ space's owner carves from an untyped and installs with
   the 48-bit space has no walk (`.addressOutOfBounds`); and a walk already
   complete has nowhere to put another table (`.targetSlotOccupied`, seL4's
   `seL4_DeleteFirst`).
-* `pageTableUnmap tableId` removes the slot and clears the record.  It
-  **refuses** (`.revocationRequired`) while anything still translates through
-  the table — a mapping whose walk passes it, or a deeper table installed
-  beneath it.  seL4 instead tears the subtree out and leaves the frame
-  capabilities' records stale; refusing keeps every recorded mapping one the
-  root actually holds, which is what `cspaceDeleteSlotFinalising`'s teardown
-  relies on.  Destroying a table's **last** capability is different — no one is
-  left to unmap it — and there the finalisation takes it out with everything
-  beneath it (`finaliseDestroyedCapabilities`).
+* `pageTableUnmap tableId` is seL4's `performPageTableInvocationUnmap`
+  (WS-SX SX42.1): it removes the slot and clears the record **even while
+  something still translates through the table**.  The table and every table
+  installed beneath it leave the root, each detached table's page is zeroed
+  (seL4's `clearMemory` of the table), the translations and epochs whose walk
+  passed through it are erased from the root (`VSpaceRoot.withoutSubtree`), and
+  the address space's ASID is invalidated, as `unmapPageTable` invalidates it.
+  The deeper tables keep a stale record, as the final delete's detach leaves
+  them.  As in seL4, the frame capabilities whose mappings passed through the
+  table keep their records, which leaves the records stale (seL4's
+  `capFMappedASID`), and a stale record is dead: its epoch is gone from the
+  root and a frame never reuses an epoch, so no reader takes it for live
+  (`pageTableUnmap_ok_recordsDead`, D71).  Until `v0.37.72` the unmap refused
+  (`.revocationRequired`) while anything translated through the table.
 
 **The root is the truth.**  A table is installed exactly when the root its
 record names holds the slot the record names (`pageTableInstallLive`).  The
@@ -246,6 +252,62 @@ def detachWrites (st : SystemState) (root : VSpaceRoot) (inst : PageTableInstall
     removed.filterMap (fun s => (st.getPageTable? s.table).map fun t => .zeroPage t.base) ++
     [.invalidateAsid root.asid]
 
+/-- **WS-SX SX42.1: the root once the table `table` at `inst` has been
+unmapped** — the table and every table beneath it out of the walk
+(`withoutTablesBeneath`), and every translation and epoch whose walk passed
+through it erased (`eraseBeneath`, fuelled by each table's own size). -/
+def _root_.SeLe4n.Model.VSpaceRoot.withoutSubtree (root : VSpaceRoot)
+    (inst : PageTableInstall) (table : SeLe4n.ObjId) : VSpaceRoot :=
+  { root.withoutTablesBeneath inst table with
+    mappings := eraseBeneath inst.level inst.index root.mappings.size root.mappings
+    mappingEpochs := eraseBeneath inst.level inst.index root.mappingEpochs.size
+      root.mappingEpochs }
+
+theorem withoutSubtree_asid (root : VSpaceRoot) (inst : PageTableInstall) (table : SeLe4n.ObjId) :
+    (root.withoutSubtree inst table).asid = root.asid := rfl
+
+/-- The unmap only removes translations. -/
+theorem withoutSubtree_mappings_sub {root : VSpaceRoot} {inst : PageTableInstall}
+    {table : SeLe4n.ObjId} (hK : root.mappings.invExtK) {v : SeLe4n.VAddr}
+    {e : SeLe4n.PAddr × PagePermissions}
+    (h : (root.withoutSubtree inst table).mappings[v]? = some e) : root.mappings[v]? = some e :=
+  eraseBeneath_get?_sub _ _ _ _ hK h
+
+/-- The unmap only removes epochs. -/
+theorem withoutSubtree_mappingEpochs_sub {root : VSpaceRoot} {inst : PageTableInstall}
+    {table : SeLe4n.ObjId} (hK : root.mappingEpochs.invExtK) {v : SeLe4n.VAddr} {n : Nat}
+    (h : (root.withoutSubtree inst table).mappingEpochs[v]? = some n) :
+    root.mappingEpochs[v]? = some n :=
+  eraseBeneath_get?_sub _ _ _ _ hK h
+
+/-- **No translation beneath the unmapped table survives.** -/
+theorem withoutSubtree_mappings_beneath {root : VSpaceRoot} {inst : PageTableInstall}
+    {table : SeLe4n.ObjId} (hK : root.mappings.invExtK) {v : SeLe4n.VAddr}
+    (hv : addressBeneath inst.level inst.index v = true) :
+    (root.withoutSubtree inst table).mappings[v]? = none :=
+  eraseBeneath_get?_beneath _ _ hv _ _ hK (Nat.le_refl _)
+
+/-- **No epoch beneath the unmapped table survives.** -/
+theorem withoutSubtree_mappingEpochs_beneath {root : VSpaceRoot} {inst : PageTableInstall}
+    {table : SeLe4n.ObjId} (hK : root.mappingEpochs.invExtK) {v : SeLe4n.VAddr}
+    (hv : addressBeneath inst.level inst.index v = true) :
+    (root.withoutSubtree inst table).mappingEpochs[v]? = none :=
+  eraseBeneath_get?_beneath _ _ hv _ _ hK (Nat.le_refl _)
+
+/-- Every translation outside the unmapped table stays. -/
+theorem withoutSubtree_mappings_of_not {root : VSpaceRoot} {inst : PageTableInstall}
+    {table : SeLe4n.ObjId} (hK : root.mappings.invExtK) {v : SeLe4n.VAddr}
+    (hv : addressBeneath inst.level inst.index v = false) :
+    (root.withoutSubtree inst table).mappings[v]? = root.mappings[v]? :=
+  eraseBeneath_get?_of_not _ _ hv _ _ hK
+
+/-- The unmap keeps the mapping tables well formed. -/
+theorem withoutSubtree_invExtK {root : VSpaceRoot} {inst : PageTableInstall}
+    {table : SeLe4n.ObjId} (hK : root.mappings.invExtK ∧ root.mappingEpochs.invExtK) :
+    (root.withoutSubtree inst table).mappings.invExtK ∧
+      (root.withoutSubtree inst table).mappingEpochs.invExtK :=
+  ⟨eraseBeneath_invExtK _ _ _ _ hK.1, eraseBeneath_invExtK _ _ _ _ hK.2⟩
+
 /-- The table's record once installed at `(root, level, index)`. -/
 def _root_.SeLe4n.Model.PageTableObject.installedAt (table : PageTableObject) (root : SeLe4n.ObjId)
     (level index : Nat) : PageTableObject :=
@@ -295,9 +357,12 @@ def pageTableMap (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr) : Kernel
               (recordPhysicalWrites st1
                 (slotStore? st1 (root.withTableSlot level index tableId) level index).toList)
 
-/-- **`seL4_ARM_PageTable_Unmap`**: take the table `tableId` out of the address
-space it is installed in.  A table installed nowhere is left as it is — seL4
-answers that call with success too. -/
+/-- **`seL4_ARM_PageTable_Unmap`** (seL4's `performPageTableInvocationUnmap`):
+take the table `tableId` out of the address space it is installed in, with
+everything that translated through it (`VSpaceRoot.withoutSubtree`), its page
+and every detached table's page zeroed and the ASID invalidated
+(`detachWrites`).  A table installed nowhere is left as it is — seL4 answers
+that call with success too. -/
 def pageTableUnmap (tableId : SeLe4n.ObjId) : Kernel Unit :=
   fun st =>
     match st.getPageTable? tableId with
@@ -313,18 +378,15 @@ def pageTableUnmap (tableId : SeLe4n.ObjId) : Kernel Unit :=
           storeObject tableId (.pageTable table.uninstalled) st
         | some root =>
           if root.tables.contains (inst.slotFor tableId) then
-            if pageTableInUse root inst then .error .revocationRequired
-            else
-              match storeObject tableId (.pageTable table.uninstalled) st with
-              | .error e => .error e
-              | .ok ((), st1) =>
-                -- WS-BP BP7.2: the parent entry is cleared, and the walk
-                -- caches the address space's intermediate levels, so its ASID
-                -- is invalidated.
-                storeObject inst.root (.vspaceRoot (root.withoutTableSlot inst tableId))
-                  (recordPhysicalWrites st1
-                    ((slotStore? st1 (root.withoutTableSlot inst tableId) inst.level
-                      inst.index).toList ++ [.invalidateAsid root.asid]))
+            match storeObject tableId (.pageTable table.uninstalled) st with
+            | .error e => .error e
+            | .ok ((), st1) =>
+              -- WS-BP BP7.2: the parent entry is cleared; WS-SX SX42.1: every
+              -- detached table's page is zeroed and the translations beneath
+              -- it erased, and the walk caches the address space's
+              -- intermediate levels, so its ASID is invalidated.
+              storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+                (recordPhysicalWrites st1 (detachWrites st1 root inst tableId))
           else
             -- A stale record (`pageTableInstallLive`): the root no longer holds
             -- the table, so only the record is left to clear.
@@ -409,15 +471,37 @@ theorem pageTableMap_ok_installed (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4
   have hTab := storeObject_objects_eq _ _ _ _ hObjInv hS1
   exact hTab
 
-/-- **A table something still translates through is not unmapped.** -/
-theorem pageTableUnmap_refuses_in_use (tableId : SeLe4n.ObjId) (st : SystemState)
-    (table : PageTableObject) (inst : PageTableInstall) (root : VSpaceRoot)
-    (hT : st.getPageTable? tableId = some table) (hI : table.installedIn = some inst)
-    (hR : st.getVSpaceRoot? inst.root = some root)
+/-- **WS-SX SX42.1: what an unmap of an installed table writes**: the root
+the table was installed in, without the table, the tables beneath it and the
+translations that passed through it; the table, its record cleared; nothing
+else. -/
+theorem pageTableUnmap_ok_live {tableId : SeLe4n.ObjId} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) {table : PageTableObject} {inst : PageTableInstall}
+    {root : VSpaceRoot} (hT : st.getPageTable? tableId = some table)
+    (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
     (hLive : root.tables.contains (inst.slotFor tableId) = true)
-    (hUse : pageTableInUse root inst = true) :
-    pageTableUnmap tableId st = .error .revocationRequired := by
-  have hMem : inst.slotFor tableId ∈ root.tables := by simpa using hLive
-  simp [pageTableUnmap, hT, hI, hR, hMem, hUse]
+    (h : pageTableUnmap tableId st = .ok ((), st')) :
+    st'.objects[inst.root]? = some (.vspaceRoot (root.withoutSubtree inst tableId)) ∧
+      st'.objects[tableId]? = some (.pageTable table.uninstalled) ∧
+      ∀ k, k ≠ inst.root → k ≠ tableId → st'.objects[k]? = st.objects[k]? := by
+  simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
+  cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
+  | error e => rw [hS1] at h; cases h
+  | ok p =>
+    obtain ⟨⟨⟩, st1⟩ := p
+    rw [hS1] at h
+    have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS1
+    have hInv1' : (recordPhysicalWrites st1 (detachWrites st1 root inst tableId)).objects.invExt :=
+      hInv1
+    have hNe : tableId ≠ inst.root := by
+      intro hEq
+      rw [SystemState.getPageTable?_eq_some_iff] at hT
+      rw [SystemState.getVSpaceRoot?_eq_some_iff] at hR
+      rw [hEq, hR] at hT; cases hT
+    refine ⟨storeObject_objects_eq _ _ _ _ hInv1' h, ?_, fun k hk1 hk2 => ?_⟩
+    · rw [storeObject_objects_ne _ _ _ _ _ hNe hInv1' h, recordPhysicalWrites_objects]
+      exact storeObject_objects_eq _ _ _ _ hObjInv hS1
+    · rw [storeObject_objects_ne _ _ _ _ _ hk1 hInv1' h, recordPhysicalWrites_objects]
+      exact storeObject_objects_ne _ _ _ _ _ hk2 hObjInv hS1
 
 end SeLe4n.Kernel.Architecture

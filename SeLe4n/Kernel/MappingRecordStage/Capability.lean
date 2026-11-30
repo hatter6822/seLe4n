@@ -350,16 +350,14 @@ theorem pageTableUnmap_objects_invExt {tableId : SeLe4n.ObjId} {st st' : SystemS
     · split at h
       · exact storeObject_preserves_objects_invExt _ _ _ _ hI h
       · split at h
-        · split at h
-          · cases h
-          · cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
-            | error e => rw [hS1] at h; cases h
-            | ok p =>
-              obtain ⟨⟨⟩, st1⟩ := p
-              rw [hS1] at h
-              have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hI hS1
-              exact storeObject_preserves_objects_invExt _ _ _ _
-                (by rw [Architecture.recordPhysicalWrites_objects]; exact hI1) h
+        · cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
+          | error e => rw [hS1] at h; cases h
+          | ok p =>
+            obtain ⟨⟨⟩, st1⟩ := p
+            rw [hS1] at h
+            have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hI hS1
+            exact storeObject_preserves_objects_invExt _ _ _ _
+              (by rw [Architecture.recordPhysicalWrites_objects]; exact hI1) h
         · exact storeObject_preserves_objects_invExt _ _ _ _ hI h
 
 theorem pageTableMap_mappingStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
@@ -368,10 +366,63 @@ theorem pageTableMap_mappingStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4
   MappingStage.of_kindPreservingWrite (fun hI => pageTableMap_objects_invExt hI h)
     fun hI => pageTableMap_kindPreservingWrite hI h
 
+/-- **WS-SX SX42.1: the page-table unmap keeps the mappings recorded**: it
+clears the table's install record, which no record reads, and stores the root
+with fewer translations and epochs (`VSpaceRoot.withoutSubtree`), every one
+left the root's before, over a root where a root stood.  The frame
+capabilities whose mappings passed through the table keep their records, now
+dead (`pageTableUnmap_ok_recordsDead`), which no live mapping needs. -/
 theorem pageTableUnmap_mappingStage {tableId : SeLe4n.ObjId} {st st' : SystemState}
-    (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : MappingStage st st' :=
-  MappingStage.of_kindPreservingWrite (fun hI => pageTableUnmap_objects_invExt hI h)
-    fun hI => pageTableUnmap_kindPreservingWrite hI h
+    (hW : teardownWellFormed st)
+    (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : MappingStage st st' := by
+  have hObjInv := hW.1
+  unfold Architecture.pageTableUnmap at h
+  cases hT : st.getPageTable? tableId with
+  | none => rw [hT] at h; cases h
+  | some table =>
+    rw [hT] at h
+    have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
+    have hTab : ∀ {s'}, storeObject tableId (.pageTable table.uninstalled) st = .ok ((), s') →
+        MappingStage st s' := fun hS =>
+      MappingStage.of_kindPreservingWrite
+        (fun hI => storeObject_preserves_objects_invExt _ _ _ _ hI hS)
+        (fun hI => storeObject_kindPreservingWrite hI hS hTo rfl
+          (by simp [KernelObject.objectType]))
+    simp only at h
+    split at h
+    · cases h; exact MappingStage.refl _
+    · next inst _ =>
+      split at h
+      · exact hTab h
+      · next root hR =>
+        have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
+        split at h
+        · cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
+          | error e => rw [hS1] at h; cases h
+          | ok p =>
+            obtain ⟨⟨⟩, st1⟩ := p
+            rw [hS1] at h
+            have hNe : inst.root ≠ tableId := fun e => by rw [e, hTo] at hRo; cases hRo
+            have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
+              rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hRo
+            have hKK := hW.2.2.2.2.2.2.2.2.2 inst.root root hRo
+            refine (hTab hS1).trans ((MappingStage.of_objects_eq (st := st1)
+              (st' := Architecture.recordPhysicalWrites st1
+                (Architecture.detachWrites st1 root inst tableId))
+              (Architecture.recordPhysicalWrites_objects _ _)).trans ?_)
+            intro hI1
+            have hR1' : (Architecture.recordPhysicalWrites st1
+                (Architecture.detachWrites st1 root inst tableId)).objects[inst.root]? =
+                some (.vspaceRoot root) := by
+              rw [Architecture.recordPhysicalWrites_objects]; exact hR1
+            exact ⟨storeObject_preserves_objects_invExt _ _ _ _ hI1 h,
+              fun hL => liveMappingsRecorded_of_rootShrinkStore hR1'
+                (storeObject_objects_eq _ _ _ _ hI1 h)
+                (fun k hk => storeObject_objects_ne _ _ _ k _ hk hI1 h) rfl
+                (fun _ _ hv => Architecture.withoutSubtree_mappings_sub hKK.1 hv)
+                (fun _ _ hv => Architecture.withoutSubtree_mappingEpochs_sub hKK.2 hv) hL,
+              fun hB => storeObject_preserves_bookkeepingAgrees_of_some hB hI1 h hR1'⟩
+        · exact hTab h
 
 /-! ### The delete chains and the thread-space set -/
 

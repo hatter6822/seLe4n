@@ -17159,6 +17159,33 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             ROOT_IPC_BUFFER,
         ),
         page_unmap("vspace-unmap-moved", FRAME_CAP),
+        // WS-SX SX42.1: the frame mapped again beneath the third table, which
+        // is then unmapped with that mapping still passing through it, as
+        // seL4's `performPageTableInvocationUnmap` unmaps it, the mapping going
+        // with it; the frame capability keeps its record, stale and dead, as
+        // seL4 keeps `capFMappedASID`, and Page_Unmap clears it.  The table is
+        // installed again for the unmaps below.
+        page_map(
+            "vspace-map-beneath",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "page-table-unmap-populated",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("vspace-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "page-table-map-3-again",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
         invocation(
             "frame-delete",
             CSPACE_DELETE,

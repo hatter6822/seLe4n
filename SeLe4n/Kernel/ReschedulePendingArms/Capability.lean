@@ -574,21 +574,19 @@ theorem pageTableUnmap_keyFrame (tableId : SeLe4n.ObjId) (st st' : SystemState)
         have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).mp hR
         simp only at hStep
         split at hStep
-        · split at hStep
-          · cases hStep
-          · cases hS1 : storeObject tableId _ st with
-            | error e => rw [hS1] at hStep; cases hStep
-            | ok p =>
-              obtain ⟨⟨⟩, st1⟩ := p
-              rw [hS1] at hStep
-              have k1 := storeObject_inert_keyFrame hObjInv hS1 (by rw [hT']; rfl) rfl
-              have hNe : inst.root ≠ tableId := by
-                intro hEq; rw [hEq, hT'] at hR'; cases hR'
-              have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
-                rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hR'
-              exact (k1.trans (recordPhysicalWrites_keyFrame k1.2.2 _)).trans
-                (storeObject_inert_keyFrame (recordPhysicalWrites_keyFrame k1.2.2 _).2.2 hStep
-                (by simp only [Architecture.recordPhysicalWrites_objects, hR1]; rfl) rfl)
+        · cases hS1 : storeObject tableId _ st with
+          | error e => rw [hS1] at hStep; cases hStep
+          | ok p =>
+            obtain ⟨⟨⟩, st1⟩ := p
+            rw [hS1] at hStep
+            have k1 := storeObject_inert_keyFrame hObjInv hS1 (by rw [hT']; rfl) rfl
+            have hNe : inst.root ≠ tableId := by
+              intro hEq; rw [hEq, hT'] at hR'; cases hR'
+            have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
+              rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hR'
+            exact (k1.trans (recordPhysicalWrites_keyFrame k1.2.2 _)).trans
+              (storeObject_inert_keyFrame (recordPhysicalWrites_keyFrame k1.2.2 _).2.2 hStep
+              (by simp only [Architecture.recordPhysicalWrites_objects, hR1]; rfl) rfl)
         · exact storeObject_inert_keyFrame hObjInv hStep (by rw [hT']; rfl) rfl
 
 

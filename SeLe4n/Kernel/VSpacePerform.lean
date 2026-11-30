@@ -22,7 +22,7 @@ from the state first (`…AdmittedAt`), and an admitted operation is its writes
 Each `…_of_admitted` theorem is the obligation the dispatcher's
 `RefusalCarrying.ofChecked` arm discharges: an admitted operation succeeds as
 its writes.  A ledger entry a write owes is read back from the object as stored
-after the write (`mappedRootLedger`, `rootSlotLedger`, `detachedSlotLedger`),
+after the write (`mappedRootLedger`, `rootSlotLedger`),
 equal to the specification's because the page tables it reads are unchanged.
 
 The checks are each operation's own refusals, plus the ones its stores need to
@@ -911,20 +911,13 @@ theorem pageTableMap_of_admitted (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n
 @[inline] def tableUninstalled (t : PageTableObject) : PageTableObject :=
   t.uninstalled
 
-/-- WS-ZA ZA5.4: the parent entry's store and the ASID invalidate a table's
-removal records (`pageTableUnmap`), read from the root as stored after the
-write. -/
-@[inline] def detachedSlotLedger (st : SystemState) (inst : PageTableInstall) :
-    List Architecture.PhysicalWrite :=
-  match st.getVSpaceRoot? inst.root with
-  | some r => (Architecture.slotStore? st r inst.level inst.index).toList ++ [.invalidateAsid r.asid]
-  | none => []
-
-/-- WS-ZA ZA5.4: **an admitted table removal's writes**, each in its object's
-slot: the record cleared in the table and, when the root still holds the table,
-the slot removed from the root with its parent entry's store and the ASID
-invalidate on the ledger (`pageTableUnmap`).  Whether the root holds the table
-is read before the first write. -/
+/-- WS-ZA ZA5.4, WS-SX SX42.1: **an admitted table removal's writes**, each in
+its object's slot: the record cleared in the table and, when the root still
+holds the table, the unmap's writes recorded on the ledger (`detachWrites`,
+read off the root before it is written) and the root stored without the table,
+the tables beneath it and the translations that passed through it
+(`VSpaceRoot.withoutSubtree`; `pageTableUnmap`).  Whether the root holds the
+table is read before the first write. -/
 noncomputable def pageTableUnmapPerformAt (tableId : SeLe4n.ObjId) (st : SystemState) : SystemState :=
   match st.getPageTable? tableId with
   | some table =>
@@ -933,15 +926,21 @@ noncomputable def pageTableUnmapPerformAt (tableId : SeLe4n.ObjId) (st : SystemS
       let live := Architecture.pageTableInstallLive st tableId
       let st1 := st.storePageTableWith tableId tableUninstalled
       if live then
-        let st2 := st1.storeVSpaceRootWith inst.root (·.withoutTableSlot inst tableId)
-        Architecture.recordPhysicalWrites st2 (detachedSlotLedger st2 inst)
+        match st1.getVSpaceRoot? inst.root with
+        | some root =>
+          storeObjectState inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+            (Architecture.recordPhysicalWrites st1 (Architecture.detachWrites st1 root inst tableId))
+        | none => st1
       else st1
     | none => st
   | none => st
 
 /-- WS-ZA ZA5.4: **the table removal's checks**, read before any write:
-`pageTableUnmap`'s refusals (no table; a table still in use), and the object
-table finding the table, and the root it is removed from, where they stand. -/
+`pageTableUnmap`'s refusal (no table), and the object table finding the table,
+and the root it is removed from, where they stand.  WS-SX SX42.1: a table
+something still translates through is unmapped, as seL4's
+`performPageTableInvocationUnmap` unmaps it, so nothing here asks whether it is
+in use. -/
 def pageTableUnmapAdmittedAt (st : SystemState) (tableId : SeLe4n.ObjId) : Bool :=
   match st.getPageTable? tableId with
   | some table =>
@@ -951,49 +950,10 @@ def pageTableUnmapAdmittedAt (st : SystemState) (tableId : SeLe4n.ObjId) : Bool 
        match st.getVSpaceRoot? inst.root with
        | some root =>
          !VSpaceRoot.slotHeldIn inst.level inst.index tableId root.tables ||
-           (!Architecture.pageTableInUse root inst && st.objects.findsInPlace inst.root)
+           st.objects.findsInPlace inst.root
        | none => true
      | none => true)
   | none => false
-
-/-- **The table removal's in-use refusal**, read before any write on the
-table's words: the table is installed in a root that still holds its slot and
-something translates through it, so `pageTableUnmap` answers
-`revocationRequired` (`pageTableUnmap_of_inUseAt`).  The arm answers it with no
-install record and no slot built. -/
-def pageTableUnmapInUseAt (st : SystemState) (tableId : SeLe4n.ObjId) : Bool :=
-  match st.getPageTable? tableId with
-  | some table =>
-    table.installed &&
-      (match st.getVSpaceRoot? table.installRoot with
-       | some root =>
-         VSpaceRoot.slotHeldIn table.installLevel table.installIndex tableId root.tables &&
-           Architecture.pageTableInUse root
-             ⟨table.installRoot, table.installLevel, table.installIndex⟩
-       | none => false)
-  | none => false
-
-/-- A removal the in-use check reads is refused with `revocationRequired`. -/
-theorem pageTableUnmap_of_inUseAt {tableId : SeLe4n.ObjId} {st : SystemState}
-    (h : pageTableUnmapInUseAt st tableId = true) :
-    Architecture.pageTableUnmap tableId st = .error .revocationRequired := by
-  unfold pageTableUnmapInUseAt at h
-  cases hT : st.getPageTable? tableId with
-  | none => rw [hT] at h; cases h
-  | some table =>
-    rw [hT] at h
-    simp only [Bool.and_eq_true] at h
-    obtain ⟨hI, h⟩ := h
-    cases hR : st.getVSpaceRoot? table.installRoot with
-    | none => rw [hR] at h; cases h
-    | some root =>
-      rw [hR] at h
-      simp only [Bool.and_eq_true] at h
-      obtain ⟨hHeld, hUse⟩ := h
-      refine Architecture.pageTableUnmap_refuses_in_use tableId st table
-        ⟨table.installRoot, table.installLevel, table.installIndex⟩ root hT ?_ hR ?_ hUse
-      · simp [PageTableObject.installedIn, hI]
-      · rw [VSpaceRoot.slotHeldIn_eq] at hHeld; exact hHeld
 
 open SeLe4n.Kernel.RobinHood in
 /-- **WS-ZA ZA5.4: an admitted table removal is its writes.** -/
@@ -1010,7 +970,7 @@ theorem pageTableUnmap_of_admitted (tableId : SeLe4n.ObjId) (st : SystemState)
       .ok ((), st.storePageTableWith tableId tableUninstalled) :=
     SystemState.storeObject_pageTable_eq_storePageTableWith hT tableUninstalled
   simp only [hGT, Bool.and_eq_true] at hA
-  obtain ⟨hInT, hA⟩ := hA
+  obtain ⟨hInT, -⟩ := hA
   unfold Architecture.pageTableUnmap pageTableUnmapPerformAt
   rw [hGT]
   dsimp only
@@ -1025,30 +985,22 @@ theorem pageTableUnmap_of_admitted (tableId : SeLe4n.ObjId) (st : SystemState)
   cases hGR : st.getVSpaceRoot? inst.root with
   | none => simp only [Option.any_none, Bool.false_eq_true, ↓reduceIte]; exact hS1
   | some root =>
-  simp only [hI, hGR, VSpaceRoot.slotHeldIn_eq] at hA
-  simp only [Option.any_some, PageTableInstall.slotFor]
-  by_cases hC : root.tables.contains
-      { level := inst.level, index := inst.index, table := tableId } = true
-  · simp only [hC, Bool.not_true, Bool.false_or, Bool.and_eq_true, Bool.not_eq_true'] at hA
-    obtain ⟨hUse, hInR⟩ := hA
-    have hR : st.objects[inst.root]? = some (.vspaceRoot root) :=
+  simp only [Option.any_some]
+  by_cases hC : root.tables.contains (inst.slotFor tableId) = true
+  · have hR : st.objects[inst.root]? = some (.vspaceRoot root) :=
       (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).1 hGR
     have hNe : tableId ≠ inst.root := by intro h; rw [h, hR] at hT; cases hT
     let st1 := st.storePageTableWith tableId tableUninstalled
     have hO1 : st1.objects = st.objects.insert tableId (.pageTable (tableUninstalled table)) :=
       SystemState.storePageTableWith_objects hT tableUninstalled
-    have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
-      rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInT hNe]
+    have hR1 : st1.getVSpaceRoot? inst.root = some root := by
+      rw [SystemState.getVSpaceRoot?_eq_some_iff, hO1, RHTable_getElem?_eq_get?,
+        RHTable.get?_insert_ne_of_findsInPlace _ _ hInT hNe]
       exact hR
-    have hInAfterTable : st1.objects.findsInPlace inst.root = true := by
-      rw [hO1, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInT]; exact hInR
-    have hS2 := storeObject_root_slot_eq_inSlot hR1 hInAfterTable
-      (fun r => r.withoutTableSlot inst tableId) rfl inst.level inst.index
-      (fun r => [.invalidateAsid r.asid])
-    simp only [hC, hUse, ↓reduceIte, Bool.false_eq_true]
+    simp only [hC, ↓reduceIte]
     rw [hS1]
     dsimp only
-    rw [show root.asid = (root.withoutTableSlot inst tableId).asid from rfl, hS2]
+    rw [hR1]
     rfl
   · simp only [hC, Bool.false_eq_true, ↓reduceIte]
     exact hS1
@@ -1140,24 +1092,81 @@ def handTableSlotCellImpl (st : SystemState) (rootId tableId : SeLe4n.ObjId) : S
     SystemState.modifyObjectInPlace_of_id _ _ _ (by
       intro o; cases o <;> simp [SystemState.mapPageTableObject] <;> rfl)]
 
-/-- WS-ZA ZA5.4: the removal's two ledger records for the slot
-`(rootId, level, index)`, the parent entry's store and the ASID invalidate, each
-recorded on its own and read as words, so neither the list of them nor the slot
-record is built (`recordDetachedSlotAt_eq`). -/
-@[inline] def recordDetachedSlotAt (st : SystemState) (rootId : SeLe4n.ObjId) (level index : Nat) :
-    SystemState :=
+/-- WS-SX SX42.1: **the root an unmap leaves, written in place**: the removed
+slot's cell kept in transit (`rootWithoutTableCell`), the slots beneath it
+filtered (`tablesKeptLoop`), and the translations and epochs beneath it erased
+in their tables (`Architecture.eraseBeneath`).  Out of line, so the root
+arrives exclusive.  Equal to the specification (`rootWithoutSubtreeCell_eq`). -/
+@[noinline] def rootWithoutSubtreeCell (level index : Nat) (table : SeLe4n.ObjId)
+    (r : VSpaceRoot) : VSpaceRoot :=
+  let r1 := rootWithoutTableCell level index table r
+  { r1 with
+      tables := tablesKeptLoop level index table r1.tables
+      mappings := Architecture.eraseBeneath level index r1.mappings.size r1.mappings
+      mappingEpochs :=
+        Architecture.eraseBeneath level index r1.mappingEpochs.size r1.mappingEpochs }
+
+theorem rootWithoutSubtreeCell_eq (rootId : SeLe4n.ObjId) (level index : Nat)
+    (table : SeLe4n.ObjId) :
+    rootWithoutSubtreeCell level index table =
+      (·.withoutSubtree ⟨rootId, level, index⟩ table) := by
+  funext r
+  unfold rootWithoutSubtreeCell
+  rw [rootWithoutTableCell_eq rootId]
+  unfold VSpaceRoot.withoutSubtree VSpaceRoot.withoutTablesBeneath VSpaceRoot.withoutTableSlot
+  dsimp only
+  rw [tablesKeptLoop_eq, List.filter_filter,
+    withoutTablesBeneath_keep ⟨rootId, level, index⟩ table]
+  congr 2
+  funext s
+  unfold detachKeepsSlot
+  cases s.level == level <;> cases s.index == index <;> cases s.table == table <;> simp
+
+/-- WS-SX SX42.1: **the unmap of `table`, installed at `(level, index)` of the
+root at `rootId`, written in place**: the parent entry's store, each detached
+table's zeroing and the ASID invalidate recorded one by one, read off the root
+before it is written, then the root rewritten in its slot
+(`rootWithoutSubtreeCell`).  Out of line, so the state arrives exclusive.
+Equal to the specification's store of the unmapped root over its writes
+(`unmapTableAt_eq`). -/
+@[noinline] def unmapTableAt (rootId : SeLe4n.ObjId) (level index : Nat) (table : SeLe4n.ObjId)
+    (st : SystemState) : SystemState :=
   match st.getVSpaceRoot? rootId with
-  | some r =>
-    Architecture.recordPhysicalWrites
-      (Architecture.recordPhysicalWrites st (Architecture.slotStore? st r level index).toList)
-      [.invalidateAsid r.asid]
+  | some root =>
+    let st1 := recordDetachSlotStore st root level index table
+    let st2 := recordRemovedZeroPages level index table st1 root.tables
+    let st3 := st2.recordPhysicalWrite (.invalidateAsid root.asid)
+    st3.storeVSpaceRootWith rootId (rootWithoutSubtreeCell level index table)
   | none => st
 
-/-- WS-ZA ZA5.4: `pageTableUnmapPerformAt` as compiled: the install read as
-words under its flag, the removed slot's cell handed back to the table
-(`rootWithoutTableCell`, `handTableSlotCell`), and the ledger written record by
-record (`recordDetachedSlotAt`), so a removal builds nothing
-(`pageTableUnmapPerformAt_eq_cells`). -/
+theorem unmapTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : SystemState)
+    (root : VSpaceRoot) (hR : st.getVSpaceRoot? inst.root = some root) :
+    unmapTableAt inst.root inst.level inst.index table st =
+      storeObjectState inst.root (.vspaceRoot (root.withoutSubtree inst table))
+        (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root inst table)) := by
+  have hO : st.objects[inst.root]? = some (.vspaceRoot root) :=
+    (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).1 hR
+  have hO2 : (Architecture.recordPhysicalWrites st
+      (Architecture.detachWrites st root inst table)).objects[inst.root]? =
+      some (.vspaceRoot root) := by
+    rw [Architecture.recordPhysicalWrites_objects]; exact hO
+  unfold storeObjectState
+  rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hO2
+    (fun r => r.withoutSubtree inst table) rfl]
+  dsimp only
+  unfold unmapTableAt
+  rw [hR]
+  dsimp only
+  rw [recordDetachSlotStore_eq, recordRemovedZeroPages_eq, rootWithoutSubtreeCell_eq inst.root]
+  unfold Architecture.detachWrites
+  rw [Architecture.recordPhysicalWrites_append, Architecture.recordPhysicalWrites_append]
+  rfl
+
+/-- WS-ZA ZA5.4, WS-SX SX42.1: `pageTableUnmapPerformAt` as compiled: the
+install read as words under its flag, the unmap written in place
+(`unmapTableAt`), and the removed slot's cell handed back to the table
+(`handTableSlotCell`), so a removal builds nothing, however many translations
+passed through the table (`pageTableUnmapPerformAt_eq_cells`). -/
 def pageTableUnmapPerformCells (tableId : SeLe4n.ObjId) (st : SystemState) : SystemState :=
   match st.getPageTable? tableId with
   | some table =>
@@ -1168,20 +1177,10 @@ def pageTableUnmapPerformCells (tableId : SeLe4n.ObjId) (st : SystemState) : Sys
       let live := Architecture.pageTableInstallLive st tableId
       let st1 := st.storePageTableWith tableId tableUninstalled
       if live then
-        let st2 := st1.storeVSpaceRootWith rootId (rootWithoutTableCell level index tableId)
-        recordDetachedSlotAt (handTableSlotCell st2 rootId tableId) rootId level index
+        handTableSlotCell (unmapTableAt rootId level index tableId st1) rootId tableId
       else st1
     else st
   | none => st
-
-theorem recordDetachedSlotAt_eq (st : SystemState) (rootId : SeLe4n.ObjId) (level index : Nat) :
-    recordDetachedSlotAt st rootId level index =
-      Architecture.recordPhysicalWrites st (detachedSlotLedger st ⟨rootId, level, index⟩) := by
-  unfold recordDetachedSlotAt detachedSlotLedger
-  dsimp only
-  split
-  · rw [Architecture.recordPhysicalWrites_append]
-  · rfl
 
 @[csimp] theorem pageTableUnmapPerformAt_eq_cells :
     @pageTableUnmapPerformAt = @pageTableUnmapPerformCells := by
@@ -1192,8 +1191,65 @@ theorem recordDetachedSlotAt_eq (st : SystemState) (rootId : SeLe4n.ObjId) (leve
     unfold PageTableObject.installedIn
     cases table.installed
     · rfl
-    · simp only [↓reduceIte, rootWithoutTableCell_eq table.installRoot, handTableSlotCell,
-        recordDetachedSlotAt_eq]
+    · simp only [↓reduceIte, handTableSlotCell]
+      split
+      · cases hR : (st.storePageTableWith tableId tableUninstalled).getVSpaceRoot?
+            table.installRoot with
+        | none => simp only [unmapTableAt, hR]
+        | some root =>
+          exact (unmapTableAt_eq ⟨table.installRoot, table.installLevel, table.installIndex⟩
+            tableId _ root hR).symm
+      · rfl
   · rfl
+
+/-- **WS-SX SX42.1 (D71): the frame records an unmap leaves stale are dead.**
+seL4's `performPageTableInvocationUnmap` leaves every frame capability whose
+mapping passed through the table with its record (`capFMappedASID`), and so
+does the unmap here.  Such a record names the address space's ASID and an
+address beneath the table; after the unmap the address space maps nothing
+there, and on a well-formed state no other root answers its ASID
+(`vspaceCrossAsidIsolation`), so the record reads as not live
+(`capabilityMappingLive`): no teardown removes anything for it and no map
+refuses over it.  It stays dead, since a frame never hands out an epoch twice
+(`FrameObject.mapEpoch`): a later mapping of the frame at the same address
+carries a new epoch, which the stale record does not name. -/
+theorem pageTableUnmap_ok_recordsDead {tableId : SeLe4n.ObjId} {st st' : SystemState}
+    (hW : teardownWellFormed st) {table : PageTableObject} {inst : PageTableInstall}
+    {root : VSpaceRoot} (hT : st.getPageTable? tableId = some table)
+    (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
+    (hLive : root.tables.contains (inst.slotFor tableId) = true)
+    (h : Architecture.pageTableUnmap tableId st = .ok ((), st'))
+    (cap : Capability) (m : FrameMapping) (hm : cap.mapping = some m) (hA : m.asid = root.asid)
+    (hB : Architecture.addressBeneath inst.level inst.index m.vaddr = true) :
+    capabilityMappingLive st' cap = false := by
+  obtain ⟨hRoot', hTab', hOther⟩ := Architecture.pageTableUnmap_ok_live hW.1 hT hI hR hLive h
+  have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
+  have hKK := hW.2.2.2.2.2.2.2.2.2 inst.root root hRo
+  unfold capabilityMappingLive capabilityMappedPage
+  rw [hm]
+  cases hTg : cap.target with
+  | object fid =>
+    dsimp only
+    cases st'.getFrame? fid with
+    | none => rfl
+    | some f =>
+      dsimp only [Option.map_some]
+      unfold mappedPageLive
+      dsimp only
+      cases hRes : Architecture.resolveAsidRoot st' m.asid with
+      | none => rfl
+      | some pr =>
+        obtain ⟨rid, r⟩ := pr
+        obtain ⟨-, hObj, hAs⟩ := Architecture.resolveAsidRoot_some_implies_obj st' m.asid rid r hRes
+        dsimp only
+        by_cases hrid : rid = inst.root
+        · subst hrid
+          rw [hRoot'] at hObj; cases hObj
+          simp [VSpaceRoot.lookup, Architecture.withoutSubtree_mappings_beneath hKK.1 hB]
+        · exfalso
+          have hrt : rid ≠ tableId := by intro e; rw [e, hTab'] at hObj; cases hObj
+          rw [hOther rid hrid hrt] at hObj
+          exact hW.2.2.2.2.2.2.2.1 rid inst.root r root hObj hRo hrid (by rw [hAs, hA])
+  | _ => rfl
 
 end SeLe4n.Kernel

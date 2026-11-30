@@ -1138,16 +1138,14 @@ refusal is read where it is, never rebuilt. -/
               (fun st => pageTableMapPerformAt objId rootId args.vaddr st)
               (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
     | _ => .error (.invalidCapability 0, st)
-  -- The in-use refusal is read on the table's words (`pageTableUnmapInUseAt`),
-  -- so it builds no install record or slot.
+  -- WS-SX SX42.1: a table something still translates through is unmapped
+  -- with it, as seL4's `performPageTableInvocationUnmap` unmaps it.
   | .pageTableUnmap =>
     match cap.target with
     | .object objId =>
-      if pageTableUnmapInUseAt st objId then .error (.revocationRequired, st)
-      else
-        RefusalCarrying.ofChecked (pageTableUnmapAdmittedAt st objId)
-          (fun st => pageTableUnmapPerformAt objId st)
-          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+      RefusalCarrying.ofChecked (pageTableUnmapAdmittedAt st objId)
+        (fun st => pageTableUnmapPerformAt objId st)
+        (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA5.5: the revoke and the query through the endpoint read its
   -- recorded registration first and then write in place.  WS-SX SX6.7: the
@@ -1974,12 +1972,9 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
     cases target
     case object objId =>
       dsimp only
-      split
-      · next hU =>
-        simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, pageTableUnmap_of_inUseAt hU]
-      · apply RefusalCarrying.ofChecked_eq
-        intro hA
-        simp only [dispatchInvocationBy, pageTableUnmap_of_admitted objId st hA]
+      apply RefusalCarrying.ofChecked_eq
+      intro hA
+      simp only [dispatchInvocationBy, pageTableUnmap_of_admitted objId st hA]
     all_goals rfl
   case serviceRevoke =>
     cases target

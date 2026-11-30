@@ -401,19 +401,17 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : s
     · split at h
       · exact Ft h
       · split at h
-        · split at h
-          · cases h
-          · cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
-            | error e => rw [hS1] at h; cases h
-            | ok p =>
-              obtain ⟨⟨⟩, st1⟩ := p
-              rw [hS1] at h
-              simp only at h
-              have F1 := Ft hS1
-              have F2 : ∀ ws, QueueLabelsFrame st1 (Architecture.recordPhysicalWrites st1 ws) :=
-                fun _ => of_objects_eq F1.invExt rfl
-              exact (F1.andThen fun _ => F2 _).andThen fun hI =>
-                storeObject_other hI h (fun _ e => by cases e)
+        · cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
+          | error e => rw [hS1] at h; cases h
+          | ok p =>
+            obtain ⟨⟨⟩, st1⟩ := p
+            rw [hS1] at h
+            simp only at h
+            have F1 := Ft hS1
+            have F2 : ∀ ws, QueueLabelsFrame st1 (Architecture.recordPhysicalWrites st1 ws) :=
+              fun _ => of_objects_eq F1.invExt rfl
+            exact (F1.andThen fun _ => F2 _).andThen fun hI =>
+              storeObject_other hI h (fun _ e => by cases e)
         · exact Ft h
 
 end QueueLabelsFrame

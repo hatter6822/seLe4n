@@ -1262,23 +1262,21 @@ theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemSt
         have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).mp hR
         simp only at h
         split at h
-        · split at h
-          · cases h
-          · cases hS1 : storeObject tableId _ st with
-            | error e => rw [hS1] at h; cases h
-            | ok p =>
-              obtain ⟨⟨⟩, st1⟩ := p
-              rw [hS1] at h
-              have hNe : inst.root ≠ tableId := by
-                intro hEq; rw [hEq, hT'] at hR'; cases hR'
-              have hR1 : ∀ ws, (Architecture.recordPhysicalWrites st1 ws).objects[inst.root]? =
-                  some (.vspaceRoot root) := fun _ => by
-                rw [Architecture.recordPhysicalWrites_objects,
-                  storeObject_objects_ne _ _ _ _ _ hNe hInv hS1]
-                exact hR'
-              exact ((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
-                (recordPhysicalWrites_runQueueStage' _ _)).trans
-                (storeObject_inert_runQueueStage h (hR1 _) (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
+        · cases hS1 : storeObject tableId _ st with
+          | error e => rw [hS1] at h; cases h
+          | ok p =>
+            obtain ⟨⟨⟩, st1⟩ := p
+            rw [hS1] at h
+            have hNe : inst.root ≠ tableId := by
+              intro hEq; rw [hEq, hT'] at hR'; cases hR'
+            have hR1 : ∀ ws, (Architecture.recordPhysicalWrites st1 ws).objects[inst.root]? =
+                some (.vspaceRoot root) := fun _ => by
+              rw [Architecture.recordPhysicalWrites_objects,
+                storeObject_objects_ne _ _ _ _ _ hNe hInv hS1]
+              exact hR'
+            exact ((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
+              (recordPhysicalWrites_runQueueStage' _ _)).trans
+              (storeObject_inert_runQueueStage h (hR1 _) (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
         · exact storeObject_inert_runQueueStage h hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)
 
 theorem untypedRetypeObject_runQueueStage {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}

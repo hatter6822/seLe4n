@@ -148,19 +148,19 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState}
         have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
         have hNe : inst.root ≠ tableId := fun e => by rw [e, hTo] at hRo; cases hRo
         split at h
-        · split at h
-          · cases h
-          · cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
-            | error e => rw [hS1] at h; cases h
-            | ok p =>
-              obtain ⟨⟨⟩, st1⟩ := p
-              rw [hS1] at h
-              simp only at h
-              have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
-                rw [storeObject_objects_ne _ _ _ _ _ hNe hI hS1]; exact hRo
-              exact storeRoot (hS := h) (r := root) (by exact hR1) (by rfl)
-                (fun _ _ h => by exact h) (fun w => by exact w)
-                (recordPhysicalWrites st1 _ ((Ft hS1).preserves hK))
+        · cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
+          | error e => rw [hS1] at h; cases h
+          | ok p =>
+            obtain ⟨⟨⟩, st1⟩ := p
+            rw [hS1] at h
+            simp only at h
+            have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
+              rw [storeObject_objects_ne _ _ _ _ _ hNe hI hS1]; exact hRo
+            have hWF := hK.1.2.2.2.2.2.2.2.2.2 inst.root root hRo
+            exact storeRoot (hS := h) (r := root) (by exact hR1) (by rfl)
+              (fun _ _ h => Architecture.withoutSubtree_mappings_sub hWF.1 h)
+              Architecture.withoutSubtree_invExtK
+              (recordPhysicalWrites st1 _ ((Ft hS1).preserves hK))
         · exact (Ft h).preserves hK
 
 /-- **The unmap**: the root without the page, then the flush, the shootdown

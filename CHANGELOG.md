@@ -1,3 +1,44 @@
+## v0.37.72 — PageTable_Unmap tears a populated table down (WS-SX SX42)
+
+SX42.1 makes `.pageTableUnmap` seL4's `performPageTableInvocationUnmap`.
+The model refused `revocationRequired` while a mapping or a deeper table
+passed through the table; it now unmaps and clears the table whatever it
+holds, and the row is narrowed to that change under D32 (per-frame W^X
+moves to a new row SX43, so every later row is renumbered by one: the
+lock-set ceiling is SX51 and the closure SX52).
+
+- **The unmap (`Architecture.pageTableUnmap`, `VSpaceRoot.withoutSubtree`).**
+  The table and every table beneath it leave the root, each detached
+  table's page is zeroed, the translations and epochs beneath the table
+  are erased (`Architecture.eraseBeneath`, a fuelled erase loop in the new
+  `Kernel/Architecture/TableSubtreeErase.lean`), and the ASID is
+  invalidated.  An empty table's page is now zeroed too, as seL4 clears
+  the table it unmaps.  The refusal `pageTableUnmapInUseAt` and its
+  theorems are deleted with the arm that read them.
+- **Records proven dead (D71).**  A frame capability whose mapping passed
+  through the table keeps its record, as seL4 leaves `capFMappedASID`
+  stale; `pageTableUnmap_ok_recordsDead` proves every such record reads as
+  not live, because its epoch is gone from the root and a frame never
+  hands out an epoch twice.  No capability is written, so the lock
+  footprint stays the four objects of `lockSet_pageTableUnmap`.
+- **Compiled in place.**  `unmapTableAt` and `rootWithoutSubtreeCell`
+  record the detach's writes and erase the root's tables in place, proven
+  equal to the specification by `pageTableUnmapPerformAt_eq_cells`.
+- **Proofs.**  The mapping-record stage over the shrunk root
+  (`pageTableUnmap_mappingStage`), `pageTableUnmap_ok_live`, the erase's
+  lemmas (`eraseBeneath_get?_beneath`, `_of_not`, `_sub`, `_invExtK`), and
+  every frame family the arm carried, re-proved over the new root.
+- **QEMU.**  Four new steps (`vspace-map-beneath`,
+  `page-table-unmap-populated`, `vspace-unmap-stale`,
+  `page-table-map-3-again`) map a frame beneath the third table, unmap the
+  populated table, unmap the frame's stale record and map the table again;
+  each reads 0 heap allocations on both lanes.
+- **Plan.**  SX43 (per-frame W^X, sticky, D72) is recorded as decided and
+  not implemented: a frame keeps the permission of its first mapping until
+  retype or reset, so mapping it writable, unmapping it and mapping it
+  executable is refused, a hardening beyond seL4's ABI.
+- **Conformance.**  `ARMPageTableUnmap` is now implemented.
+
 ## v0.37.71 — Every take shape of the composed path measured on QEMU (WS-SX SX41)
 
 SX41 gives the composed ReplyRecv path's remaining take shapes a QEMU
