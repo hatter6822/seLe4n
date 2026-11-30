@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "per-frame-write-xor-execute",
-      "commit_sha": "e7f14f45d9a3b358c55e4502bdf7b745c4f53b87",
-      "tree_sha": "44929c3381cf8e6407f9e7178dd96c634e193959",
-      "committed_at_utc": "2026-11-30T13:09:31+00:00"
+      "commit_sha": "8899b7ec24205bdef9fdad1c9a009ba8c6f4dc4e",
+      "tree_sha": "e1565d75e347466d5c7d2b1bbcab53f69ad22f06",
+      "committed_at_utc": "2026-11-30T13:44:37+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "23ac7a0a6ae96cd40145026f6bd115adf4da45b1d4eff8e7c357cee386d2f020"
+    "source_digest": "14b19723ed383b4ea6f122c0cd44d125432b99ce4de71579632825751febe297"
   },
   "summary": {
     "module_count": 797,
-    "declaration_count": 40957
+    "declaration_count": 40959
   },
   "readme_sync": {
     "version": "0.37.73",
     "lean_toolchain": "v4.28.0",
     "production_files": 724,
-    "production_loc": 717678,
+    "production_loc": 717683,
     "test_files": 73,
     "test_loc": 92238,
-    "proved_theorem_lemma_decls": 27386,
+    "proved_theorem_lemma_decls": 27387,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -21339,7 +21339,7 @@
     {
       "module": "SeLe4n.Kernel.Architecture.PerCoreTlbModel",
       "path": "SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean",
-      "declaration_count": 239,
+      "declaration_count": 241,
       "declarations": [
         {
           "kind": "def",
@@ -24783,8 +24783,8 @@
         },
         {
           "kind": "def",
-          "name": "tlbDrainAsidOnCores",
-          "full_name": "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCores",
+          "name": "tlbDrainAsidOnCore",
+          "full_name": "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCore",
           "line": 3383,
           "called": [
             "SeLe4n.Kernel.Architecture.anyAsidEntryMatches",
@@ -24795,23 +24795,47 @@
           ]
         },
         {
+          "kind": "def",
+          "name": "tlbDrainAsidOnCores",
+          "full_name": "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCores",
+          "line": 3389,
+          "called": [
+            "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCore",
+            "SeLe4n.Kernel.Concurrency.CoreId",
+            "SeLe4n.Model.SystemState"
+          ]
+        },
+        {
           "kind": "theorem",
-          "name": "tlbDrainAsidOnCores_eq",
-          "full_name": "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCores_eq",
-          "line": 3391,
+          "name": "tlbDrainAsidOnCore_eq",
+          "full_name": "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCore_eq",
+          "line": 3393,
           "called": [
             "SeLe4n.Kernel.Architecture.anyAsidEntryMatches_eq",
             "SeLe4n.Kernel.Architecture.anyTlbEntryMatches_eq_false",
             "SeLe4n.Kernel.Architecture.applyTlbInvalidation",
             "SeLe4n.Kernel.Architecture.operandEntryMatches",
             "SeLe4n.Kernel.Architecture.setTlbOnCore_tlbOnCore",
-            "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCores",
+            "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCore",
             "SeLe4n.Kernel.Architecture.tlbDrainOperand_eq",
             "SeLe4n.Kernel.Architecture.tlbEntryMatches",
+            "SeLe4n.Kernel.Architecture.tlbInvalidateOnCore",
             "SeLe4n.Kernel.Architecture.tlbInvalidateOnCore_eq_retire",
-            "SeLe4n.Kernel.Architecture.tlbInvalidateOnCores",
             "SeLe4n.Kernel.Architecture.tlbOnCore",
             "SeLe4n.Kernel.Architecture.tlbRetireOnCore_eq",
+            "SeLe4n.Kernel.Concurrency.CoreId",
+            "SeLe4n.Model.SystemState"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "tlbDrainAsidOnCores_eq",
+          "full_name": "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCores_eq",
+          "line": 3411,
+          "called": [
+            "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCore_eq",
+            "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCores",
+            "SeLe4n.Kernel.Architecture.tlbInvalidateOnCores",
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState"
           ]
@@ -24820,7 +24844,7 @@
           "kind": "def",
           "name": "tlbInvalidateAsidBroadcastWords",
           "full_name": "SeLe4n.Kernel.Architecture.tlbInvalidateAsidBroadcastWords",
-          "line": 3417,
+          "line": 3422,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.toNat",
@@ -24834,7 +24858,7 @@
           "kind": "theorem",
           "name": "tlbInvalidateAsidBroadcast_eq_words",
           "full_name": "SeLe4n.Kernel.Architecture.tlbInvalidateAsidBroadcast_eq_words",
-          "line": 3421,
+          "line": 3426,
           "called": [
             "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCores_eq",
             "SeLe4n.Kernel.Architecture.tlbInvalidateAsidBroadcast",
@@ -358654,7 +358678,7 @@
             "SeLe4n.ASID",
             "SeLe4n.ASID.toNat",
             "SeLe4n.Kernel.Architecture.shootdownTargets",
-            "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCores",
+            "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCore",
             "SeLe4n.Kernel.Architecture.tlbShootdownBroadcastAsid",
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -358667,7 +358691,7 @@
           "full_name": "SeLe4n.Kernel.asidReleaseRound_eq_impl",
           "line": 63,
           "called": [
-            "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCores_eq",
+            "SeLe4n.Kernel.Architecture.tlbDrainAsidOnCore_eq",
             "SeLe4n.Kernel.Architecture.tlbShootdownBroadcastAsid_eq",
             "SeLe4n.Kernel.asidReleaseRound",
             "SeLe4n.Kernel.asidReleaseRoundImpl"
