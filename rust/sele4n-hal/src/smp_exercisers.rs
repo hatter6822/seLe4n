@@ -4444,7 +4444,10 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             FRAME_PERMS,
             ROOT_IPC_BUFFER,
         ),
-        page_unmap("frame-read-only-unmap", cap_address(RIGHTLESS_COPY_SLOTS[0])),
+        page_unmap(
+            "frame-read-only-unmap",
+            cap_address(RIGHTLESS_COPY_SLOTS[0]),
+        ),
         invocation(
             "frame-read-only-delete",
             CSPACE_DELETE,
@@ -17799,6 +17802,30 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             UNTYPED_CAP,
             [UNTYPED_TYPE, UNTYPED_CHILD_ID, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
+        ),
+        // WS-SX SX44: seL4's `decodeUntypedInvocation` asks no right of the
+        // untyped capability, so a read-write copy of the child untyped's
+        // capability, without `.retype`, carves an endpoint; the revoke of
+        // the child's capability deletes the copy and the endpoint under it.
+        mint(
+            "child-untyped-read-write-mint",
+            FRAME_SLOT,
+            RIGHTLESS_COPY_SLOTS[0],
+            READ_WRITE_RIGHTS,
+            0,
+            ROOT_IPC_BUFFER,
+        ),
+        retype(
+            "untyped-retype-without-retype-right",
+            cap_address(RIGHTLESS_COPY_SLOTS[0]),
+            [ENDPOINT_TYPE, PASSIVE_CHILD_IDS[0], CNODE_CAP, MOVE_SLOT],
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "child-untyped-copy-revoke",
+            CSPACE_REVOKE,
+            CNODE_CAP,
+            [FRAME_SLOT, 0, 0, 0],
         ),
         invocation(
             "child-untyped-delete",

@@ -1169,11 +1169,12 @@ private def runSyscallGateTrace (counter : IO.Ref Nat) (st1 : SystemState) : IO 
   match sendViaGate missingCapGate stLocal with
   | .ok _ => IO.println "[SGT-007] H15e syscall gate send (missing cap): unexpected ok"
   | .error e => IO.println s!"[SGT-008] H15e syscall gate send (missing cap): {reprStr e}"
-  -- Case 5: a carve through the gate — the `.retype` capability in slot 2 names
-  -- the demo untyped, and an endpoint is carved from it into slot 3.
+  -- Case 5: a carve through the gate — the capability in slot 2 names the demo
+  -- untyped, and an endpoint is carved from it into slot 3.  The gate asks no
+  -- right of it (`syscallRequiredRight .untypedRetype = none`, as seL4).
   let retypeGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := some (cnodeCapOf cnodeId 0 60),
-    capAddr := SeLe4n.CPtr.ofNat 2, requiredRight := some .retype
+    capAddr := SeLe4n.CPtr.ofNat 2, requiredRight := none
   }
   let authSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := cnodeId, slot := SeLe4n.Slot.ofNat 2 }
   let dstSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := cnodeId, slot := SeLe4n.Slot.ofNat 3 }

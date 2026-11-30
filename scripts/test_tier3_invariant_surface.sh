@@ -4228,6 +4228,25 @@ run_check "INVARIANT" rg -n '^theorem modeAdmits_not_execute_of_write($|[ ({:\[\
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.writable_executable_distinctFrames($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.pageWxExclusive($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem frameMappingAdmissible_mode($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+# WS-SX SX44: each invocation's right is optional, `none` where seL4 checks
+# none.  RELATION: the rights gate admits every capability at `none`, and the
+# none-set is exactly seL4's four plus the yield (decided over every syscall);
+# the conformance table agrees with `syscallRequiredRight` row for row, in
+# `SyscallId.all` order (decided); Page_Map masks the request by the frame
+# capability's rights before the W^X check, and the mask grants no write the
+# capability lacks.  Mutation: put `some .read` back on `.vspaceUnmap`.
+run_check "INVARIANT" rg -n -U '^@\[inline, reducible\] def admitsRight \(cap : Capability\) : Option AccessRight → Bool\n  \| none => true\n  \| some right => cap\.hasRight right$' SeLe4n/Model/Object/Types.lean
+run_check "INVARIANT" rg -n -U '^theorem syscallRequiredRight_eq_none_iff \(sid : SyscallId\) :\n    syscallRequiredRight sid = none ↔\n      sid ∈ \[\.untypedRetype, \.vspaceMap, \.vspaceUnmap, \.schedContextBind, \.yield\] := by$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^theorem syscallLookupCap_of_requiredRight_none \(gate : SyscallGate\)\n    \(h : gate\.requiredRight = none\) :\n    syscallLookupCap gate = syscallResolveCap gate := by$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^theorem syscallLookupCap_illegalAuthority_of_resolved [^\n]*(\n([ \t][^\n]*)?)*    ∃ r, gate\.requiredRight = some r ∧ cap\.hasRight r = false := by$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^theorem sel4RightRows_agree :\n    sel4RightRows\.map \(·\.op\) = SyscallId\.all ∧\n      sel4RightRows\.all \(fun r => SeLe4n\.Kernel\.syscallRequiredRight r\.op == r\.seLe4nRight\) = true := by\n  decide$' SeLe4n/Testing/Sel4ConformanceTable.lean
+run_check "INVARIANT" rg -n '^  SeLe4n\.Testing\.Sel4ConformanceSuite\.runRightRows$' tests/Sel4ConformanceSuite.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def maskedPageMapRights \(rights : UInt64\) \(capRead capWrite : Bool\) : UInt64 :=\n  if !capRead \|\| rights &&& 2 == 0 then 0\n  else if capWrite then rights &&& 3 else 2$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def maskedPageMapAttr \(attr : UInt64\) \(capRead : Bool\) : UInt64 :=\n  if capRead then attr else attr \|\|\| 4$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
+run_check "INVARIANT" rg -n -U 'def vspaceMapArgsOfWords [^\n]*(\n([ \t][^\n]*)?)*  else if !\(pagePermissionsOfWords \(maskedPageMapRights words\.rights capRead capWrite\)\n      \(maskedPageMapAttr words\.attr capRead\)\)\.wxCompliant then \.error \.policyDenied' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
+run_check "INVARIANT" rg -n -U '^theorem maskedPageMapRights_write [^\n]*\n    \(h : maskedPageMapRights rights capRead capWrite &&& 1 ≠ 0\) :\n    capRead = true ∧ capWrite = true := by$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
+run_check "INVARIANT" rg -n 'vspaceMapArgsOfWords words \(frameCap\.hasRight \.read\) \(frameCap\.hasRight \.write\) root\.asid frameCPtr' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^  vspaceMapMaskedByFrameRights$' tests/DecodingSuite.lean
 run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_of_frameRefused($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n -U '^                match frameMappingAdmissible frameCap frame args\.perms with\n                \| \.error e => \.error \(e, st\)\n                \| \.ok \(\) =>\n                  RefusalCarrying\.ofChecked \(vspaceMapAdmittedAt st args frameCap frame rootId\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n -U 'def proofLayerInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*    st\.liveMappingsRecorded ∧\n    st\.releaseQueueRefined ∧\n    st\.refillsSound ∧\n    st\.yieldLinksAgree ∧\n    st\.bookkeepingAgrees ∧\n    notificationLinksAgree st$' SeLe4n/Kernel/Architecture/Invariant.lean
@@ -9684,7 +9703,7 @@ run_check "INVARIANT" rg -n '^theorem unconfiguredDeployment_audit_never_succeed
 run_check "INVARIANT" rg -n '^def syscallResolveCap($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^@\[noinline\] def syscallTargetAccepted($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^def syscallMissingRightError($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
-run_check "INVARIANT" rg -n -U '^def syscallInvokeTyped [^\n]*\n[^\n]*\n[^\n]*\n  fun st =>\n    match syscallResolveCap gate st with\n    \| \.error e =>\n      match xf with\n      \| none => \.error e\n      \| some \(_, f\) => \.error \(syscallResolveRefusal e f\)\n    \| \.ok \(cap, st'"'"'\) =>\n      match xf with\n      \| some \(_, f\) => \.error \(\.failedLookup false f\)\n      \| none =>\n        if !syscallTargetAccepted sid st'"'"' cap then \.error \(\.invalidCapability 0\)\n        else if cap\.hasRight gate\.requiredRight then op cap st'"'"'\n        else \.error \(syscallMissingRightError sid\)' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^def syscallInvokeTyped [^\n]*\n[^\n]*\n[^\n]*\n  fun st =>\n    match syscallResolveCap gate st with\n    \| \.error e =>\n      match xf with\n      \| none => \.error e\n      \| some \(_, f\) => \.error \(syscallResolveRefusal e f\)\n    \| \.ok \(cap, st'"'"'\) =>\n      match xf with\n      \| some \(_, f\) => \.error \(\.failedLookup false f\)\n      \| none =>\n        if !syscallTargetAccepted sid st'"'"' cap then \.error \(\.invalidCapability 0\)\n        else if cap\.admitsRight gate\.requiredRight then op cap st'"'"'\n        else \.error \(syscallMissingRightError sid\)' SeLe4n/Kernel/API.lean
 # An empty slot is no failure of seL4's lookupCapAndSlot: the extra
 # capabilities are looked up before decodeInvocation refuses the null
 # capability, and only an address that does not resolve keeps its own refusal.
@@ -15308,7 +15327,7 @@ import SeLe4n.Kernel.SchedContext.ReplenishQueue
 #check @SeLe4n.Model.PagePermissions.ofNat
 #check @SeLe4n.Model.PagePermissions.toNat
 #check @SeLe4n.Model.PagePermissions.ofNat_toNat_roundtrip
-#check @SeLe4n.Kernel.untypedRetypeObject_unauthorized
+#check @SeLe4n.Kernel.lifecycleRetypeAuthority_of_target
 #check @SeLe4n.Kernel.dispatchWithCapChecked_untypedRetype_delegates
 #check @SeLe4n.Kernel.dispatchWithCapChecked_vspaceMap_delegates
 #check @SeLe4n.Kernel.dispatchWithCapChecked_vspaceUnmap_delegates
@@ -23860,14 +23879,12 @@ run_check "INVARIANT" rg -n 'C6f: ...and the segment is a strict subset here' te
 #
 # The in-place retype decoded its target id from a message register; it is
 # deleted (syscall number 8 stays reserved) and the carve is the only way an
-# object comes into being.  The carve's child id and destination are caller
-# values too, so authority has to come first there as well: asked after the
-# child-id or destination checks, every other refusal would answer a question
-# about an object the caller holds no capability to.
-# RELATION: the refusal holds for EVERY state, child id and destination, under
-# an admissible request and a capability without the retype right.  Mutation:
-# move the authority test below the child-id collision check.
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem untypedRetypeObject_unauthorized\n[^\n]*\n *\(st : SystemState\) \(cap : Capability\) \(untypedId : SeLe4n\.ObjId\)\n *\(hHeap : req\.heapAdmitted st = true\)\n *\(hAdm : req\.admissible st = true\)\n *\(hLk : cspaceLookupSlot src st = \.ok \(cap, st\)\)\n *\(hTgt : cap\.target = \.object untypedId\)\n *\(hAu : lifecycleRetypeAuthority cap untypedId = false\) :\n *untypedRetypeObject src childId dst req st = \.error \.illegalAuthority" SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean'
+# object comes into being.  The carve's authority is the capability itself: as
+# seL4's `decodeUntypedInvocation` asks no right of the untyped capability, the
+# check asks only that the capability name the untyped.
+# RELATION: every capability naming the untyped is authority over it, whatever
+# its rights.  Mutation: put a rights conjunct back into the check.
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem lifecycleRetypeAuthority_of_target \{cap : Capability\} \{target : SeLe4n\.ObjId\}\n *\(h : cap\.target = \.object target\) : lifecycleRetypeAuthority cap target = true" SeLe4n/Kernel/Lifecycle/Operations/Cleanup.lean'
 # NEGATIVE: the retired in-place path does not come back, as code anywhere.
 run_negative_check "INVARIANT" rg -n '^def (lifecycleRetypeObject|lifecycleRetypeDirectWithCleanup|lifecycleRetypeDirectCommit|lifecycleRetypeWithCleanup)( |$)' SeLe4n/
 run_negative_check "INVARIANT" rg -n '^  \| lifecycleRetype\s*$' SeLe4n/Model/Object/Types.lean
@@ -23886,10 +23903,11 @@ run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_ok_schedContext($|[ ({
 # A carved object is aligned to its own size, inside its untyped.
 run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_ok_sizeAligned($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem objectIdInAddressSpace_extent ' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-# The witness: every unnamed untyped draws `illegalAuthority` through both
-# dispatchers, with a CONTROL per child, and the suite runs it.
-run_check "INVARIANT" rg -n '^private def sd062_carve_checks_authority_before_child : IO Unit := do$' tests/SyscallDispatchSuite.lean
-run_check "INVARIANT" rg -n '^  sd062_carve_checks_authority_before_child$' tests/SyscallDispatchSuite.lean
+# The witness: the carve answers every child id the same through an untyped
+# capability with `.retype` and without it, on both dispatchers, and the ids
+# are told apart; the suite runs it.
+run_check "INVARIANT" rg -n '^private def carveAnswerIgnoresUntypedRights : IO Unit := do$' tests/SyscallDispatchSuite.lean
+run_check "INVARIANT" rg -n '^  carveAnswerIgnoresUntypedRights$' tests/SyscallDispatchSuite.lean
 
 # ============================================================================
 # WS-RR RR8.12 Cut C6h (`v0.35.181`): the syscall seam BRACKETS on the scheduler

@@ -32,7 +32,7 @@ built over it).
 namespace SeLe4n.Testing.StateHoldPins
 open SeLe4n.Testing.StateHoldAnalysis
 
-/-- 4033 holds in 1106 entries. -/
+/-- 4030 holds in 1106 entries. -/
 def pinnedHolds : Array PinnedHold := #[
   { kind := "alias", caller := "Array.append._redArg",
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Array.append.spec_0._redArg", count := 2 }
@@ -885,7 +885,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.replyRecvPostReceiveDonationR._redArg",
       callee := "SeLe4n.Kernel.PriorityInheritance.propagatePipChainStateWalk", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.replyRecvReceiveEndpoint",
-      callee := "SeLe4n.Kernel.endpointFlowGate", count := 2 }
+      callee := "SeLe4n.Kernel.endpointFlowGate", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.replyRecvRendezvousR",
       callee := "SeLe4n.Kernel.Architecture.stageDeliveredMessage", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.replyRecvReplyAnswers",
@@ -1477,7 +1477,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "field", caller := "SeLe4n.Kernel.replyRecvLongRoutedArm",
       callee := "«a closure»", count := 1 }
   , { kind := "field", caller := "SeLe4n.Kernel.replyRecvReceiveEndpoint",
-      callee := "«a closure»", count := 4 }
+      callee := "«a closure»", count := 2 }
   , { kind := "field", caller := "SeLe4n.Kernel.replyRecvRoutedArm",
       callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 8 }
   , { kind := "field", caller := "SeLe4n.Kernel.replyRecvRoutedArm",

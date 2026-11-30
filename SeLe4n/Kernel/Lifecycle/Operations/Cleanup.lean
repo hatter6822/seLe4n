@@ -50,7 +50,7 @@ target the untyped directly.
 (`src/object/untyped.c`) checks no right of the untyped capability (seL4's
 untyped capability carries none), so holding a capability to the untyped is the
 authority to carve from it, and `syscallRequiredRight .untypedRetype` is
-`none` (the owner's ruling).  Until v0.37.74 both this check and the dispatch
+`none`.  Until v0.37.74 both this check and the dispatch
 gate asked `.retype`. -/
 noncomputable def lifecycleRetypeAuthority (cap : Capability) (target : SeLe4n.ObjId) : Bool :=
   decide (cap.target = .object target)
@@ -72,6 +72,13 @@ def lifecycleRetypeAuthorityImpl (cap : Capability) (target : SeLe4n.ObjId) : Bo
     cases o; cases target
     simp only [CapTarget.object.injEq, SeLe4n.ObjId.mk.injEq, SeLe4n.ObjId.toNat]; rfl
   | _ => simp
+
+/-- A capability is authority to retype the untyped it names: the check asks
+nothing more, as seL4's `decodeUntypedInvocation` asks no right of the
+capability (WS-SX SX44). -/
+theorem lifecycleRetypeAuthority_of_target {cap : Capability} {target : SeLe4n.ObjId}
+    (h : cap.target = .object target) : lifecycleRetypeAuthority cap target = true := by
+  unfold lifecycleRetypeAuthority; simp [h]
 
 /-- **WS-SM SM8.B (PR #861 review round 39): is this thread the current thread
 of some core?**

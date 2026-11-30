@@ -390,10 +390,42 @@ private def sad009_vspaceMapInvalidAsid : IO Unit := do
 /-- SAD-010: vspaceMapArgsOfWords — non-canonical VAddr (>= 2^48) is seL4's
 `InvalidArgument 0`. -/
 private def sad010_vspaceMapNonCanonical : IO Unit := do
-  let result := vspaceMapArgsOfWords ⟨(2^48 : Nat).toUInt64, 3, 5⟩ ⟨1⟩ (SeLe4n.CPtr.ofNat 2)
+  let result := vspaceMapArgsOfWords ⟨(2^48 : Nat).toUInt64, 3, 5⟩ true true ⟨1⟩ (SeLe4n.CPtr.ofNat 2)
   expect "SAD-010a page map non-canonical"
     (match result with
      | .error (.invalidArgument 0) => true
+     | _ => false)
+
+/-- SAD-010b (WS-SX SX44): the invoked frame capability's rights mask the
+request, as seL4's `maskVMRights` and `makeUserPagePTE` do: through a read-only
+capability a read-write request maps read-only; through a capability without
+read the mapping is kernel-only and execute-never; a writable and executable
+request through a read-only capability masks to read-execute and is admitted.
+Nothing is refused for rights. -/
+private def vspaceMapMaskedByFrameRights : IO Unit := do
+  let perms (rights attr : UInt64) (capRead capWrite : Bool) : Option PagePermissions :=
+    match vspaceMapArgsOfWords ⟨0x1000, rights, attr⟩ capRead capWrite ⟨1⟩ (SeLe4n.CPtr.ofNat 2) with
+    | .ok a => some a.perms
+    | .error _ => none
+  expect "SAD-010b read-write request through a read-only cap maps read-only"
+    (match perms 3 4 true false with
+     | some p => p.read && !p.write
+     | none => false)
+  expect "SAD-010b read-write request through a read-write cap keeps write"
+    (match perms 3 4 true true with
+     | some p => p.read && p.write
+     | none => false)
+  expect "SAD-010b a cap without read maps kernel-only and execute-never"
+    (match perms 3 0 false true with
+     | some p => !p.read && !p.write && !p.execute
+     | none => false)
+  expect "SAD-010b writable-executable through a read-only cap masks to read-execute"
+    (match perms 3 0 true false with
+     | some p => p.read && !p.write && p.execute
+     | none => false)
+  expect "SAD-010b writable-executable through a read-write cap is still refused (W^X)"
+    (match vspaceMapArgsOfWords ⟨0x1000, 3, 0⟩ true true ⟨1⟩ (SeLe4n.CPtr.ofNat 2) with
+     | .error .policyDenied => true
      | _ => false)
 
 /-- SAD-011: pagePermissionsOfWords — the words are total; read/write come from
@@ -962,6 +994,7 @@ private def runSyscallArgDecodeTests : IO Unit := do
   sad008_vspaceMap
   sad009_vspaceMapInvalidAsid
   sad010_vspaceMapNonCanonical
+  vspaceMapMaskedByFrameRights
   sad011_vspaceMapInvalidPerms
   sad012_vspaceUnmap
   -- Notification

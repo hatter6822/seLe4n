@@ -1890,10 +1890,12 @@ private def runLiveDispatchChecks : IO Unit := do
   assertBool "a live .vspaceUnmap on a VSpace-root capability fails with invalidCapability"
     (match udDispatch [(SeLe4n.Slot.ofNat 0, udRootCap)] with
       | .error (.invalidCapability _) => true | _ => false)
-  -- A frame capability without `.read`: the authority gate rejects.
-  assertBool "a live .vspaceUnmap with a write-only frame cap fails with illegalAuthority"
+  -- A frame capability without `.read` (WS-SX SX44): seL4's
+  -- `decodeARMFrameInvocation` asks no right for Page_Unmap, so the unmap is
+  -- admitted.
+  assertBool "a live .vspaceUnmap with a write-only frame cap is admitted"
     (match udDispatch [(SeLe4n.Slot.ofNat 0, udFrameCap [.write])] with
-      | .error .illegalAuthority => true | _ => false)
+      | .ok _ => true | .error _ => false)
 
 -- ----------------------------------------------------------------------------
 -- §4.11  Debt-closure cut: per-descriptor mailbox operand encoding

@@ -55,8 +55,6 @@ def frameFor (sys : Syscall) : RegisterFile :=
       writeReg rf ⟨i⟩ (if i == 7 then sys.word else i.toUInt64 + ((5 : UInt64) <<< 12)))
     (default : RegisterFile)
 
-/-- Every syscall row agrees with the `Syscall` predicates, and the register
-decode reads the registers the row names from where seL4 reads them. -/
 /-- **WS-SX SX44: the rights rows.**  Every syscall's row, `syscallRequiredRight`
 asks the row's right, and a capability with no rights admits exactly the
 syscalls whose right is `none`. -/
@@ -70,6 +68,8 @@ def runRightRows : IO Unit := do
   for op in [SyscallId.schedContextBind, .vspaceMap, .vspaceUnmap, .untypedRetype, .yield] do
     expect s!"{reprStr op} asks no right" ((SeLe4n.Kernel.syscallRequiredRight op).isNone)
 
+/-- Every syscall row agrees with the `Syscall` predicates, and the register
+decode reads the registers the row names from where seL4 reads them. -/
 def runSyscallRows : IO Unit := do
   for r in sel4SyscallRows do
     expect s!"syscall {r.name} predicates" (syscallRowAgrees r)

@@ -1367,7 +1367,7 @@ def syscallRequiredRight : SyscallId → Option AccessRight
   -- be wrong in the other direction: granting is the right to *hand out*
   -- authority, and revocation hands out none.
   | .cspaceRevoke    => some .write
-  -- **WS-SX SX44** (the owner's ruling): seL4's `decodeUntypedInvocation`
+  -- **WS-SX SX44**: seL4's `decodeUntypedInvocation`
   -- (`src/object/untyped.c`) checks no right of the untyped capability, which
   -- carries none: holding it is the authority to carve, and
   -- `lifecycleRetypeAuthority` asks only that it name the untyped.
@@ -1376,7 +1376,8 @@ def syscallRequiredRight : SyscallId → Option AccessRight
   -- rights: `decodeARMFrameInvocation` masks the requested rights by the
   -- capability's (`maskVMRights`), and a capability without read makes the
   -- mapping kernel-only and execute-never (`makeUserPagePTE`'s `cap_read`);
-  -- `PageMapArgs.maskedBy` is that mask, applied before the decode.
+  -- `maskedPageMapRights` and `maskedPageMapAttr` are that mask, applied in
+  -- `vspaceMapArgsOfWords` before this kernel's W^X check.
   | .vspaceMap       => none
   -- `seL4_ARM_Page_Unmap` (`decodeARMFrameInvocation`) checks no right either.
   | .vspaceUnmap     => none
@@ -9773,6 +9774,43 @@ theorem lookupThreadRegisterContext_state_unchanged
 exactly one `AccessRight`. -/
 theorem syscallRequiredRight_total (sid : SyscallId) :
     ∃ r, syscallRequiredRight sid = r := ⟨_, rfl⟩
+
+/-- **WS-SX SX44: the syscalls that ask no right of their invoked capability**
+are exactly the four seL4 asks none of (Untyped_Retype, Page_Map, Page_Unmap,
+SchedContext_Bind) and the yield, which invokes no capability. -/
+theorem syscallRequiredRight_eq_none_iff (sid : SyscallId) :
+    syscallRequiredRight sid = none ↔
+      sid ∈ [.untypedRetype, .vspaceMap, .vspaceUnmap, .schedContextBind, .yield] := by
+  cases sid <;> decide
+
+/-- **WS-SX SX44: a gate that asks no right is the resolution alone** — the
+rights gate admits every capability the resolution answers. -/
+theorem syscallLookupCap_of_requiredRight_none (gate : SyscallGate)
+    (h : gate.requiredRight = none) :
+    syscallLookupCap gate = syscallResolveCap gate := by
+  funext st
+  unfold syscallLookupCap
+  cases syscallResolveCap gate st with
+  | error e => rfl
+  | ok p => simp [h]
+
+/-- **WS-SX SX44: the rights gate refuses only for a right it asks.**  A
+resolved capability the gate refuses `.illegalAuthority` was asked a right
+(`some r`) it does not hold. -/
+theorem syscallLookupCap_illegalAuthority_of_resolved (gate : SyscallGate)
+    (st st' : SystemState) (cap : Capability)
+    (hRes : syscallResolveCap gate st = .ok (cap, st'))
+    (h : syscallLookupCap gate st = .error .illegalAuthority) :
+    ∃ r, gate.requiredRight = some r ∧ cap.hasRight r = false := by
+  unfold syscallLookupCap at h
+  rw [hRes] at h
+  cases hR : gate.requiredRight with
+  | none => simp [hR] at h
+  | some r =>
+    refine ⟨r, rfl, ?_⟩
+    cases hH : cap.hasRight r
+    · rfl
+    · simp [hR, hH] at h
 
 -- ============================================================================
 -- WS-K-C: CSpace dispatch delegation theorems

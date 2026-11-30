@@ -2391,7 +2391,8 @@ def runWSH16LifecycleChecks : IO Unit := do
   -- H16-NEG-01..06 (WS-ZA ZA5.4 part 14): the carve's refusals.  The in-place
   -- retype these checks exercised is retired; every object is carved, so the
   -- negatives are the carve's.  Fixture: an untyped at `0x40000` with a
-  -- `.retype` capability (slot 0), the same untyped without `.retype` (slot 1),
+  -- `.retype` capability (slot 0), the same untyped without `.retype` (slot 1,
+  -- admitted all the same),
   -- a capability to the endpoint (slot 2) and empty slots 3.
   let carveRefusalUtId : SeLe4n.ObjId := ⟨153⟩
   let carveRefusalCnId : SeLe4n.ObjId := ⟨154⟩
@@ -2421,10 +2422,13 @@ def runWSH16LifecycleChecks : IO Unit := do
     (SeLe4n.Kernel.untypedRetypeObject (carveRefusalSlot 2) ⟨155⟩ (carveRefusalSlot 3) .notification carveRefusalState)
     .untypedTypeMismatch
 
-  -- H16-NEG-03: a carve through an untyped capability without `.retype` → illegalAuthority
-  expectErr "H16 carve without the retype right"
-    (SeLe4n.Kernel.untypedRetypeObject (carveRefusalSlot 1) ⟨155⟩ (carveRefusalSlot 3) .notification carveRefusalState)
-    .illegalAuthority
+  -- H16-NEG-03 (WS-SX SX44): a carve through an untyped capability without
+  -- `.retype` is admitted — seL4's `decodeUntypedInvocation` asks no right of
+  -- the untyped capability, and neither does the carve.
+  expectCond "H16-NEG-03" "carve without the retype right admitted"
+    (match SeLe4n.Kernel.untypedRetypeObject (carveRefusalSlot 1) ⟨155⟩ (carveRefusalSlot 3) .notification carveRefusalState with
+     | .ok _ => true
+     | .error _ => false)
 
   -- H16-NEG-04: a carve whose authority CNode does not exist → objectNotFound
   expectErr "H16 carve with a missing authority CNode"
@@ -2865,9 +2869,9 @@ private def runWSKGLifecycleVSpaceChecks : IO Unit := do
     .invalidTypeTag
 
   -- K-G-NEG-09 (WS-ZA ZA5.4 part 14, retargeted from the in-place retype): a
-  -- carve through a capability whose object does not exist.  With `.retype` it
-  -- draws untypedTypeMismatch; without `.retype` it draws illegalAuthority, so
-  -- the authority is asked before the object is read.
+  -- carve through a capability whose object does not exist draws
+  -- untypedTypeMismatch, with `.retype` or without it (WS-SX SX44: the carve
+  -- asks no right of the capability, as seL4).
   let carveCn : SeLe4n.ObjId := ⟨501⟩
   let carveState : SystemState :=
     (BootstrapBuilder.empty
@@ -2882,9 +2886,9 @@ private def runWSKGLifecycleVSpaceChecks : IO Unit := do
   expectErr "K-G-NEG-09 carve through a capability to no object"
     (SeLe4n.Kernel.untypedRetypeObject (carveAt 0) ⟨510⟩ (carveAt 3) .endpoint carveState)
     .untypedTypeMismatch
-  expectErr "K-G-NEG-09 carve without the retype right"
+  expectErr "K-G-NEG-09 carve without the retype right to no object"
     (SeLe4n.Kernel.untypedRetypeObject (carveAt 1) ⟨510⟩ (carveAt 3) .endpoint carveState)
-    .illegalAuthority
+    .untypedTypeMismatch
 
   -- K-G-NEG-10: a carve through a capability that names no object (a reply
   -- capability) → invalidCapability.

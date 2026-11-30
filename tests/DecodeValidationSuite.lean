@@ -59,7 +59,7 @@ def test_t01_high_mr2_is_a_capability_address : IO Unit := do
 /-- T02: the operands carry the invoked frame capability and the root's ASID
     beside the address (`vspaceMapArgsOfWords`). -/
 def test_t02_decode_carries_frame_cptr : IO Unit := do
-  match vspaceMapArgsOfWords ⟨0x1000, 2, 5⟩ ⟨1⟩ (SeLe4n.CPtr.ofNat 3) with
+  match vspaceMapArgsOfWords ⟨0x1000, 2, 5⟩ true true ⟨1⟩ (SeLe4n.CPtr.ofNat 3) with
   | .ok args =>
     expectCond "decode-validation" "frame cptr = the invoked capability"
       (args.frame == SeLe4n.CPtr.ofNat 3)
@@ -70,7 +70,7 @@ def test_t02_decode_carries_frame_cptr : IO Unit := do
 /-- T03: a virtual address at exactly 2^48 is non-canonical and refused as
     seL4 refuses `vtop > USER_TOP`, `.invalidArgument 0`. -/
 def test_t03_noncanonical_vaddr_boundary_rejected : IO Unit := do
-  match vspaceMapArgsOfWords ⟨(2^48 : Nat).toUInt64, 2, 5⟩ ⟨1⟩ (SeLe4n.CPtr.ofNat 3) with
+  match vspaceMapArgsOfWords ⟨(2^48 : Nat).toUInt64, 2, 5⟩ true true ⟨1⟩ (SeLe4n.CPtr.ofNat 3) with
   | .error (.invalidArgument 0) =>
     IO.println "check passed [VAddr = 2^48 rejected (non-canonical)]"
   | _ =>

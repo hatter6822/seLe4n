@@ -2166,7 +2166,8 @@ The caller's CNode holds the SchedContext capability at slot 0, a writable TCB
 capability at slot 1, a **read-only** one to the same TCB at slot 2 and a
 capability to the CNode itself at slot 3.  Through `dispatchSyscallChecked`: slot 1
 binds (the SchedContext names the thread and the thread names it back); slot 2
-is `.illegalAuthority`; slot 3 is `.invalidCapability` (not a TCB); and the
+binds too (WS-SX SX44: seL4-MCS's `decodeSchedContext_Bind` asks no right of the
+TCB capability); slot 3 is `.invalidCapability` (not a TCB); and the
 RETIRED reading — the target's raw thread id as the address — is refused, because `70`
 is an address in the caller's CSpace that fails its root guard: *naming a
 thread is not holding it*. -/
@@ -2217,12 +2218,14 @@ private def sd060_schedContextBind_requires_tcb_capability : IO Unit := do
   | .error e =>
       failLine "sd060_bind_through_tcb_capability_binds_the_target"
         s!"unexpected refusal: {repr e}"
-  -- Negative 1: a read-only TCB capability -> illegalAuthority.
-  expect "sd060_readonly_tcb_capability_rejected"
+  -- A read-only TCB capability binds as well (WS-SX SX44): seL4-MCS's
+  -- `decodeSchedContext_Bind` (`src/object/schedcontext.c`) asks no right of it.
+  expect "sd060_readonly_tcb_capability_binds"
     (match dispatchSyscallAsCurrent decoded caller bootCoreId (bindSt 2) with
-     | .error .illegalAuthority => true
-     | _ => false)
-    "a read-only TCB capability must fail with illegalAuthority"
+     | .ok ((), st') =>
+       (st'.getSchedContext? scId).any (fun sc => decide (sc.boundThread = some tgtTid))
+     | .error _ => false)
+    "a read-only TCB capability must bind, as seL4-MCS asks no right of it"
   -- Negative 2: a writable capability to a non-TCB object -> invalidCapability.
   expect "sd060_non_tcb_capability_rejected"
     (match dispatchSyscallAsCurrent decoded caller bootCoreId (bindSt 3) with
@@ -2516,12 +2519,13 @@ private def sd061_every_kind_is_carved : IO Unit := do
      | .error _ => kindAt st 120 == none && kindAt st frObj.toNat == some .frame
      | .ok _ => false)
     "a carve through a capability to a frame must be refused and carve nothing"
-  -- NEGATIVE: the untyped without `.retype` carves nothing.
-  expect "sd061_untyped_without_retype_refused"
+  -- The untyped without `.retype` carves all the same (WS-SX SX44): seL4's
+  -- `decodeUntypedInvocation` asks no right of the untyped capability.
+  expect "sd061_untyped_without_retype_admitted"
     (match dispatchSyscallAsCurrent (carve 3 1 121 4) caller bootCoreId st with
-     | .error .illegalAuthority => true
-     | _ => false)
-    "an untyped capability without .retype must be refused with illegalAuthority"
+     | .ok ((), st') => kindAt st' 121 == some .endpoint
+     | .error _ => false)
+    "an untyped capability without .retype must carve, as seL4 asks no right of it"
   -- The retired numbers decode to no syscall (34 since WS-SX SX6.5, whose
   -- SetSpace installs the fault endpoint).
   expect "sd061_retired_number_decodes_to_none"
@@ -2529,19 +2533,16 @@ private def sd061_every_kind_is_carved : IO Unit := do
       SyscallId.ofNat? 37 == none && SyscallId.retiredNumbers == [8, 34, 37])
     "syscall numbers 8, 34 and 37 must stay reserved"
 
-/-- SD-062 (WS-ZA ZA5.4 part 14): **the carve asks authority before it reads the
-child id.**
+/-- SD-062 (WS-ZA ZA5.4 part 14; WS-SX SX44): **the carve's answer does not
+depend on the untyped capability's rights.**
 
-The child id arrives in a message register, so a caller can name any id.  The
-in-place retype this replaces answered target-dependent errors before it asked
-authority (`docs/REGISTERED_DEBT.md`, the authority-order row this cut closes).
-The carve's authority is the invoked capability, checked at the gate: through an
-untyped capability without `.retype`, a fresh id, an occupied id and the
-untyped's own id all draw `illegalAuthority`, on both dispatchers.  CONTROL: with
-`.retype`, the fresh id commits and the occupied ones are refused for a reason
-other than authority, so the fixture tells the ids apart and the uniform answer
-is the gate's doing. -/
-private def sd062_carve_checks_authority_before_child : IO Unit := do
+seL4's `decodeUntypedInvocation` (`src/object/untyped.c`) asks no right of the
+untyped capability, so neither does the carve: through an untyped capability
+without `.retype`, a fresh id, an occupied id and the untyped's own id draw
+exactly the answers they draw through the capability with `.retype`, on both
+dispatchers — the fresh id commits and the occupied ones are refused for a
+reason other than authority, so the fixture tells the ids apart. -/
+private def carveAnswerIgnoresUntypedRights : IO Unit := do
   let caller : SeLe4n.ThreadId := ⟨1⟩
   let cnId  : SeLe4n.ObjId := ⟨50⟩
   let utObj : SeLe4n.ObjId := ⟨90⟩
@@ -2566,28 +2567,29 @@ private def sd062_carve_checks_authority_before_child : IO Unit := do
                    SeLe4n.RegValue.ofNat 0, SeLe4n.RegValue.ofNat 4, SeLe4n.RegValue.ofNat 1,
                    SeLe4n.RegValue.ofNat child],
       inlineCount := 4, overflowCount := 3 }
-  let isIllegalAuthority : Except KernelError (Unit × SystemState) → Bool
-    | .error .illegalAuthority => true
-    | _ => false
   let children : List (String × Nat) :=
     [("fresh", 130), ("endpoint", epObj.toNat), ("untyped", utObj.toNat)]
-  for (name, child) in children do
-    expect s!"sd062_{name}_child_illegalAuthority"
-      (isIllegalAuthority (dispatchSyscallAsCurrent (carve 3 child) caller bootCoreId st))
-      s!"a carve at the {name} id through a cap without .retype must be illegalAuthority"
-    expect s!"sd062_{name}_child_illegalAuthority_checked"
-      (isIllegalAuthority (dispatchSyscallCheckedAsCurrent SeLe4n.Kernel.defaultLabelingContext
-        (carve 3 child) caller bootCoreId st))
-      s!"the checked dispatch must give the {name} id the same illegalAuthority"
-  let answer (child : Nat) : Option KernelError :=
-    match dispatchSyscallAsCurrent (carve 0 child) caller bootCoreId st with
+  let answerOf (r : Except KernelError (Unit × SystemState)) : Option KernelError :=
+    match r with
     | .ok _ => none
     | .error e => some e
-  let named := children.map fun (_, c) => answer c
-  expect "sd062_authorised_answers_distinguish_ids"
+  let answer (slot child : Nat) : Option KernelError :=
+    answerOf (dispatchSyscallAsCurrent (carve slot child) caller bootCoreId st)
+  let answerChecked (slot child : Nat) : Option KernelError :=
+    answerOf (dispatchSyscallCheckedAsCurrent SeLe4n.Kernel.defaultLabelingContext
+      (carve slot child) caller bootCoreId st)
+  for (name, child) in children do
+    expect s!"sd062_{name}_child_same_answer_without_retype"
+      (answer 3 child == answer 0 child)
+      s!"a carve at the {name} id must answer the same with or without .retype"
+    expect s!"sd062_{name}_child_same_answer_without_retype_checked"
+      (answerChecked 3 child == answerChecked 0 child)
+      s!"the checked dispatch must answer the {name} id the same with or without .retype"
+  let named := children.map fun (_, c) => answer 3 c
+  expect "sd062_answers_distinguish_ids"
     (named.head? == some none && !(named.drop 1).any (· == some .illegalAuthority) &&
       (named.drop 1).all Option.isSome)
-    s!"with .retype the fresh id must commit and the occupied ids be refused otherwise: {repr named}"
+    s!"without .retype the fresh id must commit and the occupied ids be refused otherwise: {repr named}"
 
 /-- SD-051: faithful seL4-MCS receive linkage, folded into `endpointReceiveDual`
     itself (#7.2; formerly the separate `linkReceivedCaller` `.receive`-arm step).
@@ -3317,7 +3319,7 @@ def main : IO Unit := do
   IO.println "--- WS-BP BP7.1: an in-place retype never mints or destroys memory authority ---"
   sd061_every_kind_is_carved
   IO.println "--- the in-place retype checks authority before it reads its target ---"
-  sd062_carve_checks_authority_before_child
+  carveAnswerIgnoresUntypedRights
   IO.println "--- every argument capability's refusal names its argument ---"
   argumentCapRefusalsCarryTheirNumbers
   IO.println "=== All WS-RC R2.C SyscallDispatch tests passed ==="

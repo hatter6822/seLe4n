@@ -140,7 +140,7 @@ open SeLe4n.Kernel.Architecture
 #check @SeLe4n.Kernel.CarveRequest.object_embeddedIdentityMatches
 #check @SeLe4n.Kernel.CarveRequest.capability_eq
 #check @SeLe4n.Kernel.untypedRetypeObject_ok_writes
-#check @SeLe4n.Kernel.untypedRetypeObject_unauthorized
+#check @SeLe4n.Kernel.lifecycleRetypeAuthority_of_target
 #check @SeLe4n.Kernel.untypedRetypeObject_ok_carved
 #check @SeLe4n.Kernel.untypedRetypeObject_ok_kernelCapability
 #check @SeLe4n.Kernel.untypedRetypeObject_ok_tcb_notQueued
@@ -298,6 +298,13 @@ private def mappedPaddr (st : SystemState) (asid : SeLe4n.ASID)
 private def assertBool (label : String) (b : Bool) : IO Unit :=
   if b then IO.println s!"  PASS: {label}"
   else throw (IO.userError s!"  FAIL: {label}")
+
+/-- The permissions the address space bound to `asid` maps `vaddr` with. -/
+private def mappedPerms (st : SystemState) (asid : SeLe4n.ASID)
+    (vaddr : SeLe4n.VAddr) : Option PagePermissions :=
+  match resolveAsidRoot st asid with
+  | some (_, root) => (VSpaceRoot.lookup root vaddr).map (fun p => p.2)
+  | none           => none
 
 /-- Is `vaddr` still mapped in the address space bound to `asid`? -/
 private def stillMapped (st : SystemState) (asid : SeLe4n.ASID)
@@ -553,13 +560,24 @@ private def runFrameCapabilityChecks : IO Unit := do
     let rEmpty := mapAs (decodeMap 0x50000 slotEmpty) st
     assertBool "an empty CSpace slot is refused (invalidCapability 0, the invoked frame)"
       (isErr (.invalidCapability 0) rEmpty && nothingMapped rEmpty)
-    let rNoRead := mapAs (decodeMap 0x50000 slotFrameNoRead) st
-    assertBool "a frame capability without `.read` is refused (illegalAuthority)"
-      (isErr .illegalAuthority rNoRead && nothingMapped rNoRead)
-    -- The capability bounds the mapping's access.
-    let rWriteRO := mapAs (decodeMap 0x50000 slotFrameRO permsRWUC) st
-    assertBool "a WRITABLE mapping through a read-only frame cap is refused (illegalAuthority)"
-      (isErr .illegalAuthority rWriteRO && nothingMapped rWriteRO)
+    -- The capability bounds the mapping's access (WS-SX SX44): seL4's
+    -- `maskVMRights` masks the request by the frame capability's rights and
+    -- `makeUserPagePTE` maps a page without read kernel-only; nothing is
+    -- refused for rights.
+    assertBool "a frame capability without `.read` maps the page with no user access"
+      (match mapAs (decodeMap 0x50000 slotFrameNoRead) st with
+        | .ok ((), st') =>
+          match mappedPerms st' victimAsid freshVaddr with
+          | some p => !p.read && !p.write && !p.execute
+          | none => false
+        | .error _ => false)
+    assertBool "a WRITABLE mapping through a read-only frame cap is masked to read-only"
+      (match mapAs (decodeMap 0x50000 slotFrameRO permsRWUC) st with
+        | .ok ((), st') =>
+          match mappedPerms st' victimAsid freshVaddr with
+          | some p => p.read && !p.write
+          | none => false
+        | .error _ => false)
     assertBool "a writable mapping through a read-write frame cap is installed"
       (match mapAs (decodeMap 0x50000 slotFrameRW permsRWUC) st with
         | .ok ((), st') => mappedPaddr st' victimAsid freshVaddr == some frameABase
@@ -821,10 +839,13 @@ private def runCarveChecks : IO Unit := do
   -- Every refusal leaves the untyped and the store untouched.
   let refused (r : Except KernelError (Unit × SystemState)) : Bool :=
     match r with | .error _ => true | .ok _ => false
-  assertBool "an untyped capability WITHOUT `.retype` is refused (illegalAuthority)"
-    (isErr .illegalAuthority
-      (dispatchSyscallAsCurrent (decodeCarve slotUtNoRetype frameTag 953 slotCarved)
-        carveOwner Concurrency.bootCoreId st))
+  -- WS-SX SX44: seL4's `decodeUntypedInvocation` asks no right of the untyped
+  -- capability, so one WITHOUT `.retype` carves.
+  assertBool "an untyped capability WITHOUT `.retype` carves (no right asked, as seL4)"
+    (match dispatchSyscallAsCurrent (decodeCarve slotUtNoRetype frameTag 953 slotCarved)
+        carveOwner Concurrency.bootCoreId st with
+      | .ok ((), stR) => frameAt stR 953 |>.isSome
+      | .error _ => false)
   -- Every kind is carved: the endpoint tag the frames-only carve refused is now
   -- the endpoint carve (WS-ZA ZA5.4 part 14).
   match dispatchSyscallAsCurrent (decodeCarve slotUtRetype 1 953 slotCarved)
@@ -883,7 +904,7 @@ private def runCarveChecks : IO Unit := do
         assertBool "a fourth carve of a three-page untyped is refused (untypedRegionExhausted)"
           (isErr (.untypedRegionExhausted 0) (carveN c 963))
   assertBool "the carve refusals are refusals (no success path leaks through)"
-    (refused (dispatchSyscallAsCurrent (decodeCarve slotUtNoRetype frameTag 953 slotCarved)
+    (refused (dispatchSyscallAsCurrent (decodeCarve slotVspRetype frameTag 953 slotCarved)
       carveOwner Concurrency.bootCoreId st))
 
 -- ============================================================================

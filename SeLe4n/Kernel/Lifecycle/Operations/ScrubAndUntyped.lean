@@ -273,8 +273,9 @@ Deterministic branch contract:
    `decodeUntypedInvocation` rounds with `alignUp(freeRef, objectSize)`.  A
    misaligned index is skipped over, never refused (WS-ZA ZA5.4 part 14; it
    was refused before, with an error code since retired).
-7. Authority capability must target the untyped object and include the `retype`
-   right (`lifecycleRetypeAuthority`; `illegalAuthority` otherwise).
+7. Authority capability must target the untyped object
+   (`lifecycleRetypeAuthority`; `illegalAuthority` otherwise).  It asks no right
+   of the capability, as seL4's `decodeUntypedInvocation` asks none.
 8. A carve that resets — through a slot with no derivation child — refuses
    while the untyped's child list records a carved object, as the reset does
    (`retypeResetAdmitted`; `revocationRequired` otherwise).
@@ -916,8 +917,9 @@ def untypedNextChild (ut : UntypedObject) (idx : Nat) (parentId : SeLe4n.ObjId)
 /-- **WS-BP BP7.1 slice 4: the capability a carve hands back for a child
 untyped.**  Read, write and retype — the rights the boot hands the root task for
 its own untypeds (`rpi5RootTaskUntypeds`), so a carved untyped is exactly as
-usable as a boot one: `.retype` is the authority `lifecycleRetypeAuthority` asks
-for, and it is what lets the holder carve from the child and reset it. -/
+usable as a boot one.  Carving from the child asks no right of this
+capability (`lifecycleRetypeAuthority` asks only that it name the untyped, as
+seL4's `decodeUntypedInvocation` asks none). -/
 def untypedCapability (untypedId : SeLe4n.ObjId) : Capability :=
   { target := .object untypedId
     rights := AccessRightSet.ofList [.read, .write, .retype] }
@@ -1381,8 +1383,8 @@ First, the kernel heap must hold what the carve makes
    (`retypeFreeIndex`: the invoked capability's free index while its slot has a
    derivation child, and 0 otherwise, as seL4's `decodeUntypedInvocation`
    resets a capability with no child) rounded up — so the
-   authority check (`lifecycleRetypeAuthority`: the capability names this untyped
-   and carries `.retype`), the capacity, fresh-id and self-overwrite guards, the
+   authority check (`lifecycleRetypeAuthority`: the capability names this untyped;
+   seL4's `decodeUntypedInvocation` asks no right of it), the capacity, fresh-id and self-overwrite guards, the
    device rule (a device untyped backs memory-backed kinds only), page alignment,
    the minimum size, the reset's refusal of an untyped that still records a
    carved object, and the advance of the capability's free index in its slot
@@ -1418,9 +1420,6 @@ def untypedRetypeObject (src : CSpaceAddr) (childId : SeLe4n.ObjId)
     | .ok (utCap, _) =>
       match utCap.target with
       | .object untypedId =>
-        -- Authority first: a capability without `.retype` learns nothing about
-        -- the object it names, the child id or the destination.
-        if !lifecycleRetypeAuthority utCap untypedId then .error .illegalAuthority else
         match st.getUntyped? untypedId with
         | none => .error .untypedTypeMismatch
         | some ut =>
@@ -1553,9 +1552,6 @@ theorem untypedRetypeObject_ok_writes
     | object untypedId =>
       rw [hTgt] at hStep
       simp only at hStep
-      cases hAu : lifecycleRetypeAuthority utCap untypedId
-      · simp only [hAu, Bool.not_false, ↓reduceIte] at hStep; cases hStep
-      simp only [hAu, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hStep
       cases hUt : stL.getUntyped? untypedId with
       | none => rw [hUt] at hStep; cases hStep
       | some ut =>
@@ -1685,24 +1681,6 @@ theorem untypedRetypeObject_heapRefused_stateUnchanged
       .error (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64, st) := by
   unfold RefusalCarrying.ofKernel
   rw [untypedRetypeObject_heapRefused src dst childId req st hHeap]
-
-/-- **WS-ZA ZA5.4 part 14: the carve asks authority before it reads anything
-the caller named.**  An admissible request the kernel heap can hold through a capability that names an
-object without the `.retype` right is refused with `.illegalAuthority`, whatever
-the object, the child id and the destination are — so the refusal answers no
-question about any of them. -/
-theorem untypedRetypeObject_unauthorized
-    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
-    (st : SystemState) (cap : Capability) (untypedId : SeLe4n.ObjId)
-    (hHeap : req.heapAdmitted st = true)
-    (hAdm : req.admissible st = true)
-    (hLk : cspaceLookupSlot src st = .ok (cap, st))
-    (hTgt : cap.target = .object untypedId)
-    (hAu : lifecycleRetypeAuthority cap untypedId = false) :
-    untypedRetypeObject src childId dst req st = .error .illegalAuthority := by
-  unfold untypedRetypeObject
-  simp only [hHeap, hAdm, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hLk, hTgt, hAu,
-    Bool.not_false]
 
 /-- **WS-BP BP7.1 slice 4b: `freshAsid?` answers an ASID a VSpace-root carve
 admits** — non-zero, below the machine's bound, and free in the ASID table. -/

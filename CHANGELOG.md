@@ -1,3 +1,47 @@
+## v0.37.74 — Per-invocation rights as `Option AccessRight` (WS-SX SX44)
+
+SX44.1 makes each invocation's required right optional, `none` where seL4
+checks no right of the invoked capability, each rule read from seL4's decode
+functions.  By the owner's ruling ("Named four only") four invocations drop
+their right; every other right stays as seLe4n hardening, named row by row.
+
+- **The optional right.**  `SyscallGate.requiredRight : Option AccessRight`,
+  read by `Capability.admitsRight` (`none` admits every capability).
+  `syscallRequiredRight` is `none` for Untyped_Retype
+  (`decodeUntypedInvocation`), Page_Map and Page_Unmap
+  (`decodeARMFrameInvocation`), SchedContext_Bind (`decodeSchedContext_Bind`)
+  and the yield, which invokes no capability
+  (`syscallRequiredRight_eq_none_iff`).  A gate asking `none` is the
+  resolution alone (`syscallLookupCap_of_requiredRight_none`), and the gate
+  refuses `.illegalAuthority` only for a right it asks
+  (`syscallLookupCap_illegalAuthority_of_resolved`).
+- **Untyped_Retype.**  `lifecycleRetypeAuthority` asks only that the
+  capability name the untyped (`lifecycleRetypeAuthority_of_target`); the
+  carve's own-target authority refusals, now unreachable, are deleted from
+  `untypedRetypeObject`, the compiled refusal and the window refusal, with
+  `untypedRetypeObject_unauthorized` and its anchor.
+- **SchedContext_Bind.**  Neither the context capability nor the thread or
+  notification capability it binds is asked a right
+  (`resolveSchedContextBindThread`; UnbindObject shares that resolver, so its
+  extra capability is asked none either; the invoked context keeps `.write`).
+- **Page_Map masks, as seL4.**  `maskedPageMapRights` and
+  `maskedPageMapAttr` apply seL4's `maskVMRights` and `makeUserPagePTE`'s
+  `cap_read` inside `vspaceMapArgsOfWords`, before this kernel's W^X check:
+  write survives only through a capability with read and write
+  (`maskedPageMapRights_write`), and a capability without read maps the page
+  kernel-only and execute-never.  Per-mapping and per-frame W^X are unchanged.
+- **The rights table.**  `sel4RightRows` in the conformance table names, per
+  syscall in `SyscallId.all` order, seL4's function and whether its right is
+  seL4's, seLe4n hardening or model-only; `sel4RightRows_agree` decides it
+  equal to `syscallRequiredRight`.
+- **Non-interference.**  The flow gates and their proofs are unchanged; the
+  dispatch non-interference cases are generic over `admitsRight`.
+- **Tests and QEMU.**  The suites that expected these refusals now assert
+  admission (and the masked mapping); new QEMU steps run Page_Map and
+  Page_Unmap through read-only and read-less frame copies, SchedContext_Bind
+  through read-only context and thread copies, and Untyped_Retype through a
+  copy without `.retype`.
+
 ## v0.37.73 — Per-frame W^X, sticky (WS-SX SX43)
 
 SX43.1 makes per-frame W^X an invariant, by the owner's design (D72,

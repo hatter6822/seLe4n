@@ -2309,10 +2309,13 @@ once, on the slot's contents, as `dispatchOperandCheckedR` runs it. -/
   | .ok v => kArm (.ok v)
 
 /-- The gate a receive's reply capability is looked up through: the caller's
-CSpace root, the reply capability's address and the reply authority. -/
+CSpace root and the reply capability's address.  The right it carries is never
+read: `lookupReplyCap` asks the reply authority itself, whatever the gate
+carries (`lookupReplyCap_congr`), so the gate carries `none`, which the
+compiled code builds with no closed term. -/
 @[inline] def replyCapGate (tid : SeLe4n.ThreadId) (root : Option Capability)
     (replyAddr : SeLe4n.CPtr) : SyscallGate :=
-  { callerId := tid, cspaceRootCap := root, capAddr := replyAddr, requiredRight := some .write }
+  { callerId := tid, cspaceRootCap := root, capAddr := replyAddr, requiredRight := none }
 
 /-- **A receive's arm result, its reply capability's failed lookup told
 apart** (seL4-MCS's `lookupReply`, `syscall.c`): on a receive that names a reply
