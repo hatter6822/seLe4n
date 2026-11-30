@@ -69,6 +69,23 @@ masks a mapping's rights and refuses nothing here.
   closed term `.error (.invalidCapability 0)`, which the new refusal in
   `frameMappingAdmissible` now shares, so that term is reached from the
   image's roots and no longer counts as a survivor.
+- **A released ASID leaves the executing core's own TLB view (review).**
+  A root's final delete releases its ASID through `asidReleaseRound`: the
+  local `TLBI ASIDE1` and a round posted to the other cores.  The model
+  flushed the scalar view and posted the round, but `shootdownTargets`
+  leaves out the executing core, so a translation that core had cached for
+  the ASID stayed on its view after the root was erased, resolving nowhere
+  and covered by no pending descriptor: `tlbInvalidationConsistent_perCore`
+  (a `proofLayerInvariantBundle` conjunct) failed.  No theorem claimed it
+  over the retire, and the hardware's local invalidation already retired
+  the entry.  The round now also retires the ASID on the executing core's
+  view (`tlbInvalidateOnCore`, compiled in place by `tlbDrainAsidOnCores`
+  over that one core).  New theorems:
+  `asidReleaseRound_preserves_tlbInvalidationConsistent_perCore` and
+  `retireRecordedObject_preserves_tlbInvalidationConsistent_perCore`, with
+  the retire's framing lemmas (`retireUnrecord_tlbViews`,
+  `retireUnrecord_resolveAsidRoot`, `retireCarvedObject_tlbViews`,
+  `retireCarvedObject_resolveAsidRoot_ne`, `storeUntypedWith_tlbViews`).
 
 ## v0.37.72 — PageTable_Unmap tears a populated table down (WS-SX SX42)
 

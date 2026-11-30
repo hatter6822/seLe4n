@@ -5628,6 +5628,14 @@ run_check "INVARIANT" rg -n -U 'def retirableKind[^\n]*\n  match st\.getObjectTy
 run_check "INVARIANT" rg -n -U 'def childListAdopt : List UntypedChild → SeLe4n\.ObjId → List UntypedChild → List UntypedChild\n  \| \[\], _, _ => \[\]\n  \| ch :: rest, x, xs =>\n    if ch\.objId == x then childListRebase \(childListErase xs x\) ch\.offset \+\+ childListAdopt rest x xs\n    else ch :: childListAdopt rest x xs' SeLe4n/Kernel/Capability/FinalRetire.lean
 run_check "INVARIANT" rg -n -U '@\[inline\] def retireUnrecord \(recorder : Nat\) \(x : SeLe4n\.ObjId\) \(st : SystemState\) : SystemState :=\n  let kids := retiredChildren st x\n  let st0 := reparentChildren recorder kids st\n  if recorder = 0 then st0 else adoptChildren st0 \(SeLe4n\.ObjId\.ofNat \(recorder - 1\)\) x kids' SeLe4n/Kernel/Capability/FinalRetire.lean
 run_check "INVARIANT" rg -n -U 'def retireRecordedObject[^\n]*(\n([ \t][^\n]*)?){0,3}\n  let st1 := retireUnrecord recorder x st\n' SeLe4n/Kernel/Capability/FinalRetire.lean
+# WS-SX SX43 (review): a released ASID's round retires the ASID on the
+# executing core's own view, in the specification and as compiled, and the
+# final-delete retire keeps every core's cached translations admissible.
+run_check "INVARIANT" rg -n -U 'noncomputable def asidReleaseRound \(executingCore[^\n]*\n[^\n]*\n  Architecture\.tlbShootdownBroadcastCoalescing\n    \(Architecture\.tlbInvalidateOnCore \{ s with tlb := adapterFlushTlbByAsid s\.tlb a \}\n      executingCore \(Architecture\.encodeAsidInvalidation a\)\)\n    executingCore \(Architecture\.shootdownTargets executingCore\)\n    \(Architecture\.encodeAsidInvalidation a\)$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
+run_check "INVARIANT" rg -n -U 'def asidReleaseRoundImpl \(executingCore[^\n]*\n[^\n]*\n  Architecture\.tlbShootdownBroadcastAsid\n    \(Architecture\.tlbDrainAsidOnCores \{ s with tlb := adapterFlushTlbByAsid s\.tlb a \}\n      \(UInt16\.ofNat a\.toNat\) \[executingCore\]\)\n    executingCore \(Architecture\.shootdownTargets executingCore\) a$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
+run_check "INVARIANT" rg -n '^@\[csimp\] theorem asidReleaseRound_eq_impl($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
+run_check "INVARIANT" rg -n '^theorem asidReleaseRound_preserves_tlbInvalidationConsistent_perCore($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
+run_check "INVARIANT" rg -n '^theorem retireRecordedObject_preserves_tlbInvalidationConsistent_perCore($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FinalRetire.lean
 run_check "INVARIANT" rg -n '^theorem retireFinalObject_target_gone ' SeLe4n/Kernel/Capability/FinalRetire.lean
 run_negative_check "INVARIANT" rg -n 'unrecordChild|untypedWithoutChild' SeLe4n
 # Any target, of any constructor, in a slot's spare record is written over in

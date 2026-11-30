@@ -34,31 +34,37 @@ open SeLe4n.Model
 -- ============================================================================
 
 /-- **WS-SM SM7.F.4(b)(iii)** (one released ASID's round): one
-`tlbFlushByASIDWithShootdown` — local scalar `TLBI ASIDE1` then the coalescing
+`tlbFlushByASIDWithShootdown` — the local `TLBI ASIDE1`, which retires the
+ASID's entries on the scalar view and on the executing core's own view
+(`Architecture.tlbInvalidateOnCore`, WS-SX SX43 review), then the coalescing
 `.aside1` round to the remote targets.  The final-delete retire posts it for an
 address-space root it erases (`retireRecordedObject`), so every PE leaves the
 root before the next carve can hand its page out. -/
 noncomputable def asidReleaseRound (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
     (a : SeLe4n.ASID) (s : SystemState) : SystemState :=
   Architecture.tlbShootdownBroadcastCoalescing
-    { s with tlb := adapterFlushTlbByAsid s.tlb a }
+    (Architecture.tlbInvalidateOnCore { s with tlb := adapterFlushTlbByAsid s.tlb a }
+      executingCore (Architecture.encodeAsidInvalidation a))
     executingCore (Architecture.shootdownTargets executingCore)
     (Architecture.encodeAsidInvalidation a)
 
-/-- WS-UC UC1: **`asidReleaseRound` as it runs** — the round written over the
-ASID-round spare (`Architecture.tlbShootdownBroadcastAsid`), so a VSpace root's
-final delete builds neither the round's operand, its descriptor nor its queue
-cell.  `asidReleaseRound_eq_impl` is the equality. -/
+/-- WS-UC UC1: **`asidReleaseRound` as it runs** — the executing core's view
+drained in place (`Architecture.tlbDrainAsidOnCores`), then the round written
+over the ASID-round spare (`Architecture.tlbShootdownBroadcastAsid`), so a
+VSpace root's final delete builds neither the round's operand, its descriptor,
+its queue cell nor a view.  `asidReleaseRound_eq_impl` is the equality. -/
 def asidReleaseRoundImpl (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
     (a : SeLe4n.ASID) (s : SystemState) : SystemState :=
   Architecture.tlbShootdownBroadcastAsid
-    { s with tlb := adapterFlushTlbByAsid s.tlb a }
+    (Architecture.tlbDrainAsidOnCores { s with tlb := adapterFlushTlbByAsid s.tlb a }
+      (UInt16.ofNat a.toNat) [executingCore])
     executingCore (Architecture.shootdownTargets executingCore) a
 
 @[csimp] theorem asidReleaseRound_eq_impl : @asidReleaseRound = @asidReleaseRoundImpl := by
   funext executingCore a s
   unfold asidReleaseRound asidReleaseRoundImpl
-  rw [Architecture.tlbShootdownBroadcastAsid_eq]
+  rw [Architecture.tlbShootdownBroadcastAsid_eq, Architecture.tlbDrainAsidOnCores_eq]
+  rfl
 
 -- ----------------------------------------------------------------------------
 -- WS-SM SM7.F.4(b)(iii): what the round writes
@@ -70,6 +76,7 @@ theorem asidReleaseRound_objects
     (asidReleaseRound executingCore a s).objects = s.objects := by
   unfold asidReleaseRound
   rw [(Architecture.tlbShootdownBroadcastCoalescing_frame _ _ _ _).1]
+  rfl
 
 /-- **WS-SM SM8.B.2**: the round frames the scheduler.
 
@@ -80,6 +87,7 @@ theorem asidReleaseRound_scheduler
     (asidReleaseRound executingCore a s).scheduler = s.scheduler := by
   unfold asidReleaseRound
   rw [(Architecture.tlbShootdownBroadcastCoalescing_frame _ _ _ _).2.1]
+  rfl
 
 /-- **WS-SM SM8.B.2**: the round frames the machine, register banks
 included. -/
@@ -88,6 +96,7 @@ theorem asidReleaseRound_machine
     (asidReleaseRound executingCore a s).machine = s.machine := by
   unfold asidReleaseRound
   rw [(Architecture.tlbShootdownBroadcastCoalescing_frame _ _ _ _).2.2.1]
+  rfl
 
 /-- **WS-SM SM7.F.4(b)(iii)**: the round frames the ASID table. -/
 theorem asidReleaseRound_asidTable
@@ -102,6 +111,46 @@ theorem asidReleaseRound_tlbShootdown
       Architecture.postShootdownRoundCoalescing s.tlbShootdown executingCore
         (Architecture.shootdownTargets executingCore)
         (Architecture.encodeAsidInvalidation a) := rfl
+
+/-- WS-SX SX43 (review): **the round keeps every core's cached translations
+admissible** (`tlbInvalidationConsistent_perCore`) when every cached entry of
+another ASID is consistent beforehand.  The released ASID's own entries leave
+the executing core's view in the local invalidation and are covered on every
+other core by the round's descriptor (`postShootdownRoundCoalescing_covered`);
+the round writes no page table, so an entry of another ASID stays consistent. -/
+theorem asidReleaseRound_preserves_tlbInvalidationConsistent_perCore
+    (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (a : SeLe4n.ASID) {s : SystemState}
+    (hOther : ∀ c, ∀ e ∈ (Architecture.tlbOnCore s c).entries, e.asid ≠ a →
+      Architecture.tlbEntryConsistent s e) :
+    Architecture.tlbInvalidationConsistent_perCore (asidReleaseRound executingCore a s) := by
+  intro c e he
+  have hMatch : ∀ {e : TlbEntry}, e.asid = a →
+      Architecture.tlbEntryMatches (Architecture.encodeAsidInvalidation a) e = true := by
+    intro e hA; simp [Architecture.encodeAsidInvalidation, Architecture.tlbEntryMatches, hA]
+  have hFr : ∀ {e : TlbEntry}, Architecture.tlbEntryConsistent s e →
+      Architecture.tlbEntryConsistent (asidReleaseRound executingCore a s) e :=
+    Architecture.tlbEntryConsistent_of_frame (asidReleaseRound_objects _ _ _)
+      (asidReleaseRound_asidTable _ _ _)
+  have he1 : e ∈ (Architecture.tlbOnCore (Architecture.tlbInvalidateOnCore
+      { s with tlb := adapterFlushTlbByAsid s.tlb a } executingCore
+      (Architecture.encodeAsidInvalidation a)) c).entries := he
+  by_cases hc : c = executingCore
+  · subst hc
+    simp only [Architecture.tlbInvalidateOnCore, Architecture.setTlbOnCore_tlbOnCore_self] at he1
+    obtain ⟨hmem, hnm⟩ := (Architecture.mem_applyTlbInvalidation_iff _ _ e).1 he1
+    have hne : e.asid ≠ a := fun hA => by rw [hMatch hA] at hnm; cases hnm
+    exact Or.inl (hFr (hOther c e hmem hne))
+  · rw [Architecture.tlbInvalidateOnCore_tlbOnCore_ne _ _ (Ne.symm hc)] at he1
+    have hmem : e ∈ (Architecture.tlbOnCore s c).entries := he1
+    by_cases hA : e.asid = a
+    · right
+      rcases Architecture.postShootdownRoundCoalescing_covered s.tlbShootdown executingCore
+          (Architecture.shootdownTargets_nodup executingCore)
+          (Architecture.encodeAsidInvalidation a) c
+          ((Architecture.mem_shootdownTargets_iff executingCore c).mpr hc) with hd | ⟨d', hd', hop⟩
+      · exact ⟨_, hd, hMatch hA⟩
+      · exact ⟨d', hd', by rw [hop]; exact Architecture.tlbEntryMatches_vmalle1 e⟩
+    · exact Or.inl (hFr (hOther c e hmem hA))
 
 /-- **WS-BP post-landing audit (`v0.36.32`)** (the carve's obligation
 discharged): the scrub of a RAM frame records one write, and that write's own
