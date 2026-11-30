@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "per-frame-write-xor-execute",
-      "commit_sha": "d4baf87f6fbb1756cd40d483aa586b719d0967f7",
-      "tree_sha": "9a1d01eb696e457409ef34a81aa5a8b437fafe4a",
-      "committed_at_utc": "2026-11-30T12:50:50+00:00"
+      "commit_sha": "e7f14f45d9a3b358c55e4502bdf7b745c4f53b87",
+      "tree_sha": "44929c3381cf8e6407f9e7178dd96c634e193959",
+      "committed_at_utc": "2026-11-30T13:09:31+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "92dbd5112388678bf9b3f694d28ac2284a1dc65c5c42015db89ea011ed6f5a7d"
+    "source_digest": "23ac7a0a6ae96cd40145026f6bd115adf4da45b1d4eff8e7c357cee386d2f020"
   },
   "summary": {
     "module_count": 797,
@@ -45375,7 +45375,7 @@
     {
       "module": "SeLe4n.Kernel.Capability.FinalRetire",
       "path": "SeLe4n/Kernel/Capability/FinalRetire.lean",
-      "declaration_count": 185,
+      "declaration_count": 186,
       "declarations": [
         {
           "kind": "def",
@@ -46506,9 +46506,39 @@
         },
         {
           "kind": "theorem",
+          "name": "asidReleaseRound_preserves_tlbInvalidationConsistent_perCore",
+          "full_name": "SeLe4n.Kernel.asidReleaseRound_preserves_tlbInvalidationConsistent_perCore",
+          "line": 1433,
+          "called": [
+            "SeLe4n.ASID",
+            "SeLe4n.Kernel.Architecture.encodeAsidInvalidation",
+            "SeLe4n.Kernel.Architecture.mem_applyTlbInvalidation_iff",
+            "SeLe4n.Kernel.Architecture.mem_shootdownTargets_iff",
+            "SeLe4n.Kernel.Architecture.postShootdownRoundCoalescing_covered",
+            "SeLe4n.Kernel.Architecture.setTlbOnCore_tlbOnCore_self",
+            "SeLe4n.Kernel.Architecture.shootdownTargets_nodup",
+            "SeLe4n.Kernel.Architecture.tlbEntryConsistent",
+            "SeLe4n.Kernel.Architecture.tlbEntryConsistent_of_frame",
+            "SeLe4n.Kernel.Architecture.tlbEntryMatches",
+            "SeLe4n.Kernel.Architecture.tlbEntryMatches_vmalle1",
+            "SeLe4n.Kernel.Architecture.tlbInvalidateOnCore",
+            "SeLe4n.Kernel.Architecture.tlbInvalidateOnCore_tlbOnCore_ne",
+            "SeLe4n.Kernel.Architecture.tlbInvalidationConsistent_perCore",
+            "SeLe4n.Kernel.Architecture.tlbOnCore",
+            "SeLe4n.Kernel.Concurrency.CoreId",
+            "SeLe4n.Kernel.asidReleaseRound",
+            "SeLe4n.Kernel.asidReleaseRound_asidTable",
+            "SeLe4n.Kernel.asidReleaseRound_objects",
+            "SeLe4n.Model.SystemState",
+            "SeLe4n.Model.TlbEntry",
+            "SeLe4n.Model.adapterFlushTlbByAsid"
+          ]
+        },
+        {
+          "kind": "theorem",
           "name": "storeUntypedWith_tlbViews",
           "full_name": "SeLe4n.Kernel.storeUntypedWith_tlbViews",
-          "line": 1428,
+          "line": 1468,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.storeObject_untyped_eq_storeUntypedWith",
@@ -46523,7 +46553,7 @@
           "kind": "theorem",
           "name": "retireUnrecord_tlbViews",
           "full_name": "SeLe4n.Kernel.retireUnrecord_tlbViews",
-          "line": 1442,
+          "line": 1482,
           "called": [
             "SeLe4n.Kernel.adoptChildren",
             "SeLe4n.Kernel.childListAdopt",
@@ -46543,7 +46573,7 @@
           "kind": "theorem",
           "name": "retireUnrecord_resolveAsidRoot",
           "full_name": "SeLe4n.Kernel.retireUnrecord_resolveAsidRoot",
-          "line": 1472,
+          "line": 1512,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
@@ -46561,7 +46591,7 @@
           "kind": "theorem",
           "name": "retireCarvedObject_tlbViews",
           "full_name": "SeLe4n.Kernel.retireCarvedObject_tlbViews",
-          "line": 1490,
+          "line": 1530,
           "called": [
             "SeLe4n.Kernel.retireCarvedObject",
             "SeLe4n.Model.SystemState",
@@ -46572,7 +46602,7 @@
           "kind": "theorem",
           "name": "retireCarvedObject_resolveAsidRoot_ne",
           "full_name": "SeLe4n.Kernel.retireCarvedObject_resolveAsidRoot_ne",
-          "line": 1498,
+          "line": 1538,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
@@ -46593,7 +46623,7 @@
           "kind": "theorem",
           "name": "retireRecordedObject_preserves_tlbInvalidationConsistent_perCore",
           "full_name": "SeLe4n.Kernel.retireRecordedObject_preserves_tlbInvalidationConsistent_perCore",
-          "line": 1552,
+          "line": 1592,
           "called": [
             "SeLe4n.Kernel.Architecture.shootdownQuiescent",
             "SeLe4n.Kernel.Architecture.tlbEntryConsistent",
@@ -46623,7 +46653,7 @@
           "kind": "def",
           "name": "passiveKernelObject",
           "full_name": "SeLe4n.Kernel.passiveKernelObject",
-          "line": 1598,
+          "line": 1638,
           "called": [
             "SeLe4n.Model.KernelObject"
           ]
@@ -46632,7 +46662,7 @@
           "kind": "theorem",
           "name": "passiveKindAt_iff",
           "full_name": "SeLe4n.Kernel.passiveKindAt_iff",
-          "line": 1605,
+          "line": 1645,
           "called": [
             "SeLe4n.Kernel.passiveKernelObject",
             "SeLe4n.Kernel.passiveKindAt",
@@ -46646,7 +46676,7 @@
           "kind": "def",
           "name": "erasableKernelObject",
           "full_name": "SeLe4n.Kernel.erasableKernelObject",
-          "line": 1614,
+          "line": 1654,
           "called": [
             "SeLe4n.Model.KernelObject"
           ]
@@ -46655,7 +46685,7 @@
           "kind": "theorem",
           "name": "erasableKindAt_iff",
           "full_name": "SeLe4n.Kernel.erasableKindAt_iff",
-          "line": 1623,
+          "line": 1663,
           "called": [
             "SeLe4n.Kernel.erasableKernelObject",
             "SeLe4n.Kernel.erasableKindAt",
@@ -46671,7 +46701,7 @@
           "kind": "theorem",
           "name": "passiveKernelObject.erasable",
           "full_name": "SeLe4n.Kernel.passiveKernelObject.erasable",
-          "line": 1630,
+          "line": 1670,
           "called": [
             "SeLe4n.Kernel.erasableKernelObject",
             "SeLe4n.Kernel.passiveKernelObject",
@@ -46682,7 +46712,7 @@
           "kind": "theorem",
           "name": "not_carvedAt_of_erasable",
           "full_name": "SeLe4n.Kernel.not_carvedAt_of_erasable",
-          "line": 1637,
+          "line": 1677,
           "called": [
             "SeLe4n.Kernel.carvedAt",
             "SeLe4n.Kernel.erasableKernelObject",
@@ -46694,7 +46724,7 @@
           "kind": "theorem",
           "name": "not_carvedAt_of_passive",
           "full_name": "SeLe4n.Kernel.not_carvedAt_of_passive",
-          "line": 1646,
+          "line": 1686,
           "called": [
             "SeLe4n.Kernel.carvedAt",
             "SeLe4n.Kernel.passiveKernelObject",
@@ -46706,7 +46736,7 @@
           "kind": "theorem",
           "name": "eraseRetiredObject_of_not",
           "full_name": "SeLe4n.Kernel.eraseRetiredObject_of_not",
-          "line": 1654,
+          "line": 1694,
           "called": [
             "SeLe4n.Kernel.erasableKernelObject",
             "SeLe4n.Kernel.erasableKindAt_iff",
@@ -46720,7 +46750,7 @@
           "kind": "theorem",
           "name": "eraseRetiredObject_frame",
           "full_name": "SeLe4n.Kernel.eraseRetiredObject_frame",
-          "line": 1663,
+          "line": 1703,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.erase",
@@ -46744,7 +46774,7 @@
           "kind": "def",
           "name": "untypedRetireStep",
           "full_name": "SeLe4n.Kernel.untypedRetireStep",
-          "line": 1696,
+          "line": 1736,
           "called": [
             "SeLe4n.Kernel.childListAdopt",
             "SeLe4n.Kernel.childListRecords",
@@ -46757,7 +46787,7 @@
           "kind": "def",
           "name": "finalRetireWrite",
           "full_name": "SeLe4n.Kernel.finalRetireWrite",
-          "line": 1704,
+          "line": 1744,
           "called": [
             "SeLe4n.Kernel.carvedAt",
             "SeLe4n.Kernel.erasableKernelObject",
@@ -46772,7 +46802,7 @@
           "kind": "theorem",
           "name": "retiredChildren_of_write",
           "full_name": "SeLe4n.Kernel.retiredChildren_of_write",
-          "line": 1714,
+          "line": 1754,
           "called": [
             "SeLe4n.Kernel.erasableKernelObject",
             "SeLe4n.Kernel.retiredChildren",
@@ -46785,7 +46815,7 @@
           "kind": "theorem",
           "name": "finalRetireWrite.objects_of_excluded",
           "full_name": "SeLe4n.Kernel.finalRetireWrite.objects_of_excluded",
-          "line": 1728,
+          "line": 1768,
           "called": [
             "SeLe4n.Kernel.finalRetireWrite",
             "SeLe4n.Kernel.mem_retiredChildren",
@@ -46799,7 +46829,7 @@
           "kind": "theorem",
           "name": "finalRetireWrite.recordsChild",
           "full_name": "SeLe4n.Kernel.finalRetireWrite.recordsChild",
-          "line": 1745,
+          "line": 1785,
           "called": [
             "SeLe4n.Kernel.childListRecords_iff",
             "SeLe4n.Kernel.finalRetireWrite",
@@ -46816,7 +46846,7 @@
           "kind": "theorem",
           "name": "eraseRetiredObject_write",
           "full_name": "SeLe4n.Kernel.eraseRetiredObject_write",
-          "line": 1778,
+          "line": 1818,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -46831,7 +46861,7 @@
           "kind": "theorem",
           "name": "finalRetireWrite.of_passive",
           "full_name": "SeLe4n.Kernel.finalRetireWrite.of_passive",
-          "line": 1791,
+          "line": 1831,
           "called": [
             "SeLe4n.Kernel.carvedAt",
             "SeLe4n.Kernel.erasableKernelObject",
@@ -46846,7 +46876,7 @@
           "kind": "theorem",
           "name": "retireRecordedObject_frame",
           "full_name": "SeLe4n.Kernel.retireRecordedObject_frame",
-          "line": 1819,
+          "line": 1859,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable",
@@ -46872,7 +46902,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_frame",
           "full_name": "SeLe4n.Kernel.retireFinalObject_frame",
-          "line": 1871,
+          "line": 1911,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -46890,7 +46920,7 @@
           "kind": "def",
           "name": "retireTouched",
           "full_name": "SeLe4n.Kernel.retireTouched",
-          "line": 1898,
+          "line": 1938,
           "called": [
             "SeLe4n.Model.KernelObject"
           ]
@@ -46899,7 +46929,7 @@
           "kind": "def",
           "name": "schedulingKernelObject",
           "full_name": "SeLe4n.Kernel.schedulingKernelObject",
-          "line": 1904,
+          "line": 1944,
           "called": [
             "SeLe4n.Model.KernelObject"
           ]
@@ -46908,7 +46938,7 @@
           "kind": "theorem",
           "name": "schedulingKindAt_iff",
           "full_name": "SeLe4n.Kernel.schedulingKindAt_iff",
-          "line": 1909,
+          "line": 1949,
           "called": [
             "SeLe4n.Kernel.schedulingKernelObject",
             "SeLe4n.Kernel.schedulingKindAt",
@@ -46922,7 +46952,7 @@
           "kind": "theorem",
           "name": "finalRetireWrite.touched",
           "full_name": "SeLe4n.Kernel.finalRetireWrite.touched",
-          "line": 1919,
+          "line": 1959,
           "called": [
             "SeLe4n.Kernel.erasableKernelObject",
             "SeLe4n.Kernel.finalRetireWrite",
@@ -46936,7 +46966,7 @@
           "kind": "theorem",
           "name": "eraseRetiredObject_untypedRecordsChild",
           "full_name": "SeLe4n.Kernel.eraseRetiredObject_untypedRecordsChild",
-          "line": 1942,
+          "line": 1982,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -46952,7 +46982,7 @@
           "kind": "theorem",
           "name": "retireRecordedObject_unrecorded",
           "full_name": "SeLe4n.Kernel.retireRecordedObject_unrecorded",
-          "line": 1957,
+          "line": 1997,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable",
@@ -46983,7 +47013,7 @@
           "kind": "theorem",
           "name": "retireRecordedObject_target_gone",
           "full_name": "SeLe4n.Kernel.retireRecordedObject_target_gone",
-          "line": 2019,
+          "line": 2059,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable",
@@ -47004,7 +47034,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_unrecorded",
           "full_name": "SeLe4n.Kernel.retireFinalObject_unrecorded",
-          "line": 2040,
+          "line": 2080,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47024,7 +47054,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_admitted",
           "full_name": "SeLe4n.Kernel.retireFinalObject_admitted",
-          "line": 2071,
+          "line": 2111,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.finalRetireAdmitted",
@@ -47037,7 +47067,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_target_gone",
           "full_name": "SeLe4n.Kernel.retireFinalObject_target_gone",
-          "line": 2087,
+          "line": 2127,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47053,7 +47083,7 @@
           "kind": "theorem",
           "name": "passiveObjectRetirable_parts",
           "full_name": "SeLe4n.Kernel.passiveObjectRetirable_parts",
-          "line": 2104,
+          "line": 2144,
           "called": [
             "SeLe4n.Kernel.passiveObjectQuiescent",
             "SeLe4n.Kernel.passiveObjectRetirable",
@@ -47066,7 +47096,7 @@
           "kind": "theorem",
           "name": "finalRetireAdmitted.retirable",
           "full_name": "SeLe4n.Kernel.finalRetireAdmitted.retirable",
-          "line": 2112,
+          "line": 2152,
           "called": [
             "SeLe4n.Kernel.finalRetireAdmitted",
             "SeLe4n.Kernel.passiveKernelObject",
@@ -47080,7 +47110,7 @@
           "kind": "theorem",
           "name": "finalRetireAdmitted.schedulingRetirable",
           "full_name": "SeLe4n.Kernel.finalRetireAdmitted.schedulingRetirable",
-          "line": 2122,
+          "line": 2162,
           "called": [
             "SeLe4n.Kernel.finalRetireAdmitted",
             "SeLe4n.Kernel.schedulingKindAt",
@@ -47093,7 +47123,7 @@
           "kind": "theorem",
           "name": "CNode.lookup_none_of_occHead_zero",
           "full_name": "SeLe4n.Kernel.CNode.lookup_none_of_occHead_zero",
-          "line": 2132,
+          "line": 2172,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.lookup",
@@ -47109,7 +47139,7 @@
           "kind": "theorem",
           "name": "passiveObjectQuiescent.slotCap",
           "full_name": "SeLe4n.Kernel.passiveObjectQuiescent.slotCap",
-          "line": 2149,
+          "line": 2189,
           "called": [
             "SeLe4n.Kernel.CNode.lookup_none_of_occHead_zero",
             "SeLe4n.Kernel.passiveObjectQuiescent",
@@ -47125,7 +47155,7 @@
           "kind": "theorem",
           "name": "passiveObjectQuiescent_endpoint",
           "full_name": "SeLe4n.Kernel.passiveObjectQuiescent_endpoint",
-          "line": 2159,
+          "line": 2199,
           "called": [
             "SeLe4n.Kernel.passiveObjectQuiescent",
             "SeLe4n.Model.Endpoint",
@@ -47141,7 +47171,7 @@
           "kind": "theorem",
           "name": "passiveObjectQuiescent_notification",
           "full_name": "SeLe4n.Kernel.passiveObjectQuiescent_notification",
-          "line": 2170,
+          "line": 2210,
           "called": [
             "SeLe4n.Kernel.passiveObjectQuiescent",
             "SeLe4n.Model.Notification",
@@ -47155,7 +47185,7 @@
           "kind": "theorem",
           "name": "passiveObjectQuiescent_reply",
           "full_name": "SeLe4n.Kernel.passiveObjectQuiescent_reply",
-          "line": 2182,
+          "line": 2222,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.passiveObjectQuiescent",
@@ -47169,7 +47199,7 @@
           "kind": "theorem",
           "name": "threadRetirable_parts",
           "full_name": "SeLe4n.Kernel.threadRetirable_parts",
-          "line": 2192,
+          "line": 2232,
           "called": [
             "SeLe4n.Kernel.isIdleThreadId",
             "SeLe4n.Kernel.threadHeldOnSomeCore",
@@ -47184,7 +47214,7 @@
           "kind": "theorem",
           "name": "threadRetirable_currentNowhere",
           "full_name": "SeLe4n.Kernel.threadRetirable_currentNowhere",
-          "line": 2213,
+          "line": 2253,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.threadCurrentOnSomeCore",
@@ -47201,7 +47231,7 @@
           "kind": "theorem",
           "name": "schedContextRetirable_parts",
           "full_name": "SeLe4n.Kernel.schedContextRetirable_parts",
-          "line": 2228,
+          "line": 2268,
           "called": [
             "SeLe4n.Kernel.schedContextRetirable",
             "SeLe4n.Model.SystemState",
@@ -47213,7 +47243,7 @@
           "kind": "theorem",
           "name": "schedulingObjectRetirable_tcb",
           "full_name": "SeLe4n.Kernel.schedulingObjectRetirable_tcb",
-          "line": 2245,
+          "line": 2285,
           "called": [
             "SeLe4n.Kernel.schedContextRetirable",
             "SeLe4n.Kernel.schedulingObjectRetirable",
@@ -47228,7 +47258,7 @@
           "kind": "theorem",
           "name": "schedulingObjectRetirable_schedContext",
           "full_name": "SeLe4n.Kernel.schedulingObjectRetirable_schedContext",
-          "line": 2255,
+          "line": 2295,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Kernel.schedContextRetirable",
@@ -47243,7 +47273,7 @@
           "kind": "theorem",
           "name": "threadQuiescent.slotCap",
           "full_name": "SeLe4n.Kernel.threadQuiescent.slotCap",
-          "line": 2265,
+          "line": 2305,
           "called": [
             "SeLe4n.Kernel.threadLinksQuiescent",
             "SeLe4n.Kernel.threadQuiescent",
@@ -47259,7 +47289,7 @@
           "kind": "theorem",
           "name": "finalRetireAdmitted.slotCap",
           "full_name": "SeLe4n.Kernel.finalRetireAdmitted.slotCap",
-          "line": 2285,
+          "line": 2325,
           "called": [
             "SeLe4n.Kernel.erasableKernelObject",
             "SeLe4n.Kernel.finalRetireAdmitted",
@@ -47284,7 +47314,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_touched",
           "full_name": "SeLe4n.Kernel.retireFinalObject_touched",
-          "line": 2305,
+          "line": 2345,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47303,7 +47333,7 @@
           "kind": "theorem",
           "name": "threadQuiescent_codes",
           "full_name": "SeLe4n.Kernel.threadQuiescent_codes",
-          "line": 2324,
+          "line": 2364,
           "called": [
             "SeLe4n.Kernel.threadLinksQuiescent",
             "SeLe4n.Kernel.threadQuiescent",
@@ -47314,7 +47344,7 @@
           "kind": "theorem",
           "name": "threadQuiescent_ipcState",
           "full_name": "SeLe4n.Kernel.threadQuiescent_ipcState",
-          "line": 2338,
+          "line": 2378,
           "called": [
             "SeLe4n.Kernel.threadQuiescent",
             "SeLe4n.Kernel.threadQuiescent_codes",
@@ -47326,7 +47356,7 @@
           "kind": "theorem",
           "name": "threadQuiescent_queueNext",
           "full_name": "SeLe4n.Kernel.threadQuiescent_queueNext",
-          "line": 2344,
+          "line": 2384,
           "called": [
             "SeLe4n.Kernel.threadQuiescent",
             "SeLe4n.Kernel.threadQuiescent_codes",
@@ -47338,7 +47368,7 @@
           "kind": "theorem",
           "name": "eraseRetiredObject_self",
           "full_name": "SeLe4n.Kernel.eraseRetiredObject_self",
-          "line": 2350,
+          "line": 2390,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_self",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47354,7 +47384,7 @@
           "kind": "theorem",
           "name": "eraseRetiredObject_not_passive",
           "full_name": "SeLe4n.Kernel.eraseRetiredObject_not_passive",
-          "line": 2358,
+          "line": 2398,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.erasableKernelObject",
@@ -47369,7 +47399,7 @@
           "kind": "theorem",
           "name": "finalRetireWrite.memoryKindOrAbsent",
           "full_name": "SeLe4n.Kernel.finalRetireWrite.memoryKindOrAbsent",
-          "line": 2366,
+          "line": 2406,
           "called": [
             "SeLe4n.Kernel.erasableKernelObject",
             "SeLe4n.Kernel.finalRetireWrite",
@@ -47381,7 +47411,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_key",
           "full_name": "SeLe4n.Kernel.retireFinalObject_key",
-          "line": 2384,
+          "line": 2424,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47400,7 +47430,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_bindingWordsKeptOrCleared",
           "full_name": "SeLe4n.Kernel.retireFinalObject_bindingWordsKeptOrCleared",
-          "line": 2421,
+          "line": 2461,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47413,7 +47443,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_tcb_back",
           "full_name": "SeLe4n.Kernel.retireFinalObject_tcb_back",
-          "line": 2430,
+          "line": 2470,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47427,7 +47457,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_tcb_cases",
           "full_name": "SeLe4n.Kernel.retireFinalObject_tcb_cases",
-          "line": 2442,
+          "line": 2482,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47443,7 +47473,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_getTcb?_of_slotCap",
           "full_name": "SeLe4n.Kernel.retireFinalObject_getTcb?_of_slotCap",
-          "line": 2460,
+          "line": 2500,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47464,7 +47494,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_tcb_kept",
           "full_name": "SeLe4n.Kernel.retireFinalObject_tcb_kept",
-          "line": 2475,
+          "line": 2515,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47479,7 +47509,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_slotCapAt",
           "full_name": "SeLe4n.Kernel.retireFinalObject_slotCapAt",
-          "line": 2484,
+          "line": 2524,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47494,7 +47524,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_lookupSlotCap",
           "full_name": "SeLe4n.Kernel.retireFinalObject_lookupSlotCap",
-          "line": 2502,
+          "line": 2542,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47509,7 +47539,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_getUntyped?_none",
           "full_name": "SeLe4n.Kernel.retireFinalObject_getUntyped?_none",
-          "line": 2523,
+          "line": 2563,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47526,7 +47556,7 @@
           "kind": "theorem",
           "name": "retireCarvedObject_preserves_teardownWellFormed",
           "full_name": "SeLe4n.Kernel.retireCarvedObject_preserves_teardownWellFormed",
-          "line": 2542,
+          "line": 2582,
           "called": [
             "SeLe4n.Kernel.Architecture.asidTableConsistent",
             "SeLe4n.Kernel.Architecture.boundedAddressTranslation",
@@ -47564,7 +47594,7 @@
           "kind": "theorem",
           "name": "retireRecordedObject_preserves_teardownWellFormed",
           "full_name": "SeLe4n.Kernel.retireRecordedObject_preserves_teardownWellFormed",
-          "line": 2624,
+          "line": 2664,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable",
@@ -47589,7 +47619,7 @@
           "kind": "theorem",
           "name": "eraseRetiredObject_preserves_teardownWellFormed",
           "full_name": "SeLe4n.Kernel.eraseRetiredObject_preserves_teardownWellFormed",
-          "line": 2662,
+          "line": 2702,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.eraseRetiredObject",
@@ -47607,7 +47637,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_preserves_teardownWellFormed",
           "full_name": "SeLe4n.Kernel.retireFinalObject_preserves_teardownWellFormed",
-          "line": 2684,
+          "line": 2724,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.eraseRetiredObject_frame",
@@ -47625,7 +47655,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_zero",
           "full_name": "SeLe4n.Kernel.retireFinalObject_zero",
-          "line": 2703,
+          "line": 2743,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.retireFinalObject",
@@ -47636,7 +47666,7 @@
           "kind": "theorem",
           "name": "eraseRetiredObject_fields",
           "full_name": "SeLe4n.Kernel.eraseRetiredObject_fields",
-          "line": 2707,
+          "line": 2747,
           "called": [
             "SeLe4n.Kernel.eraseRetiredObject",
             "SeLe4n.Kernel.eraseRetiredObject_eq",
@@ -47648,7 +47678,7 @@
           "kind": "theorem",
           "name": "retireRecordedObject_fields",
           "full_name": "SeLe4n.Kernel.retireRecordedObject_fields",
-          "line": 2713,
+          "line": 2753,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.asidReleaseRound_cdt",
@@ -47666,7 +47696,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_fields",
           "full_name": "SeLe4n.Kernel.retireFinalObject_fields",
-          "line": 2732,
+          "line": 2772,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.eraseRetiredObject",
@@ -47681,7 +47711,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_cases",
           "full_name": "SeLe4n.Kernel.retireFinalObject_cases",
-          "line": 2751,
+          "line": 2791,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable",
@@ -47697,7 +47727,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_target_taint_empty",
           "full_name": "SeLe4n.Kernel.retireFinalObject_target_taint_empty",
-          "line": 2773,
+          "line": 2813,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.DeclassificationTaint.empty",
@@ -47722,7 +47752,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_taint_cleared",
           "full_name": "SeLe4n.Kernel.retireFinalObject_taint_cleared",
-          "line": 2806,
+          "line": 2846,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47741,7 +47771,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_cdt",
           "full_name": "SeLe4n.Kernel.retireFinalObject_cdt",
-          "line": 2826,
+          "line": 2866,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.retireFinalObject",
@@ -47753,7 +47783,7 @@
           "kind": "theorem",
           "name": "childListErase_of_not_records",
           "full_name": "SeLe4n.Kernel.childListErase_of_not_records",
-          "line": 2834,
+          "line": 2874,
           "called": [
             "SeLe4n.Kernel.childListErase",
             "SeLe4n.Kernel.childListErase_eq_filter",
@@ -47767,7 +47797,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_objects_of_excluded",
           "full_name": "SeLe4n.Kernel.retireFinalObject_objects_of_excluded",
-          "line": 2845,
+          "line": 2885,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47784,7 +47814,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_untypedRecordsChild",
           "full_name": "SeLe4n.Kernel.retireFinalObject_untypedRecordsChild",
-          "line": 2861,
+          "line": 2901,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47801,7 +47831,7 @@
           "kind": "theorem",
           "name": "filter_bne_filter",
           "full_name": "SeLe4n.Kernel.filter_bne_filter",
-          "line": 2869,
+          "line": 2909,
           "called": [
             "SeLe4n.ObjId"
           ]
@@ -47810,7 +47840,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_tables",
           "full_name": "SeLe4n.Kernel.retireFinalObject_tables",
-          "line": 2881,
+          "line": 2921,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -47838,7 +47868,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_passive_kept",
           "full_name": "SeLe4n.Kernel.retireFinalObject_passive_kept",
-          "line": 2941,
+          "line": 2981,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47856,7 +47886,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_kept_of_unretirable",
           "full_name": "SeLe4n.Kernel.retireFinalObject_kept_of_unretirable",
-          "line": 2957,
+          "line": 2997,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47872,7 +47902,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_schedContext_cases",
           "full_name": "SeLe4n.Kernel.retireFinalObject_schedContext_cases",
-          "line": 2973,
+          "line": 3013,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47888,7 +47918,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_schedContext",
           "full_name": "SeLe4n.Kernel.retireFinalObject_schedContext",
-          "line": 2985,
+          "line": 3025,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47903,7 +47933,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_back",
           "full_name": "SeLe4n.Kernel.retireFinalObject_back",
-          "line": 2995,
+          "line": 3035,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47917,7 +47947,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_releaseStateAgree",
           "full_name": "SeLe4n.Kernel.retireFinalObject_releaseStateAgree",
-          "line": 3009,
+          "line": 3049,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47936,7 +47966,7 @@
           "kind": "theorem",
           "name": "objYieldCodes_of_retireTouched",
           "full_name": "SeLe4n.Kernel.objYieldCodes_of_retireTouched",
-          "line": 3044,
+          "line": 3084,
           "called": [
             "SeLe4n.Kernel.objYieldCodes",
             "SeLe4n.Kernel.retireTouched",
@@ -47947,7 +47977,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_yieldLinksKept",
           "full_name": "SeLe4n.Kernel.retireFinalObject_yieldLinksKept",
-          "line": 3054,
+          "line": 3094,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -47967,7 +47997,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_notificationLinksKept",
           "full_name": "SeLe4n.Kernel.retireFinalObject_notificationLinksKept",
-          "line": 3083,
+          "line": 3123,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.NotificationLinksKept",
@@ -47985,7 +48015,7 @@
           "kind": "theorem",
           "name": "passiveObjectQuiescent_of_next",
           "full_name": "SeLe4n.Kernel.passiveObjectQuiescent_of_next",
-          "line": 3117,
+          "line": 3157,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.passiveObjectQuiescent",
@@ -47998,7 +48028,7 @@
           "kind": "theorem",
           "name": "passiveObjectQuiescent_of_prev",
           "full_name": "SeLe4n.Kernel.passiveObjectQuiescent_of_prev",
-          "line": 3125,
+          "line": 3165,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.passiveObjectQuiescent",
@@ -48011,7 +48041,7 @@
           "kind": "theorem",
           "name": "passiveObjectQuiescent.passive",
           "full_name": "SeLe4n.Kernel.passiveObjectQuiescent.passive",
-          "line": 3133,
+          "line": 3173,
           "called": [
             "SeLe4n.Kernel.passiveKernelObject",
             "SeLe4n.Kernel.passiveObjectQuiescent",
@@ -48024,7 +48054,7 @@
           "kind": "theorem",
           "name": "schedContextRetirable_false_of_scReply",
           "full_name": "SeLe4n.Kernel.schedContextRetirable_false_of_scReply",
-          "line": 3142,
+          "line": 3182,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Kernel.schedContextRetirable",
@@ -48038,7 +48068,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_tcb_post",
           "full_name": "SeLe4n.Kernel.retireFinalObject_tcb_post",
-          "line": 3152,
+          "line": 3192,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -48053,7 +48083,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_tcb_kept_or_quiescent",
           "full_name": "SeLe4n.Kernel.retireFinalObject_tcb_kept_or_quiescent",
-          "line": 3161,
+          "line": 3201,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -48072,7 +48102,7 @@
           "kind": "theorem",
           "name": "threadQuiescent_blockingServer",
           "full_name": "SeLe4n.Kernel.threadQuiescent_blockingServer",
-          "line": 3175,
+          "line": 3215,
           "called": [
             "SeLe4n.Kernel.threadQuiescent",
             "SeLe4n.Kernel.threadQuiescent_ipcState",
@@ -48084,7 +48114,7 @@
           "kind": "theorem",
           "name": "threadQuiescent_runLinkOn",
           "full_name": "SeLe4n.Kernel.threadQuiescent_runLinkOn",
-          "line": 3180,
+          "line": 3220,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.threadQuiescent",
@@ -48096,7 +48126,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_runLinkOn",
           "full_name": "SeLe4n.Kernel.retireFinalObject_runLinkOn",
-          "line": 3187,
+          "line": 3227,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -48115,7 +48145,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_stateMono",
           "full_name": "SeLe4n.Kernel.retireFinalObject_stateMono",
-          "line": 3219,
+          "line": 3259,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -48133,7 +48163,7 @@
           "kind": "theorem",
           "name": "slots_foldl_and_false",
           "full_name": "SeLe4n.Kernel.slots_foldl_and_false",
-          "line": 3243,
+          "line": 3283,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHEntry"
           ],
@@ -48143,7 +48173,7 @@
           "kind": "theorem",
           "name": "slots_foldl_preserves_of_and",
           "full_name": "SeLe4n.Kernel.slots_foldl_preserves_of_and",
-          "line": 3251,
+          "line": 3291,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHEntry",
             "SeLe4n.Kernel.slots_foldl_and_false"
@@ -48154,7 +48184,7 @@
           "kind": "theorem",
           "name": "RobinHood.RHTable.fold_preserves_of_fold_and",
           "full_name": "SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_fold_and",
-          "line": 3279,
+          "line": 3319,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.fold",
@@ -358597,7 +358627,7 @@
     {
       "module": "SeLe4n.Kernel.Lifecycle.Operations.RetypeWrappers",
       "path": "SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean",
-      "declaration_count": 10,
+      "declaration_count": 9,
       "declarations": [
         {
           "kind": "def",
@@ -358711,39 +358741,9 @@
         },
         {
           "kind": "theorem",
-          "name": "asidReleaseRound_preserves_tlbInvalidationConsistent_perCore",
-          "full_name": "SeLe4n.Kernel.asidReleaseRound_preserves_tlbInvalidationConsistent_perCore",
-          "line": 121,
-          "called": [
-            "SeLe4n.ASID",
-            "SeLe4n.Kernel.Architecture.encodeAsidInvalidation",
-            "SeLe4n.Kernel.Architecture.mem_applyTlbInvalidation_iff",
-            "SeLe4n.Kernel.Architecture.mem_shootdownTargets_iff",
-            "SeLe4n.Kernel.Architecture.postShootdownRoundCoalescing_covered",
-            "SeLe4n.Kernel.Architecture.setTlbOnCore_tlbOnCore_self",
-            "SeLe4n.Kernel.Architecture.shootdownTargets_nodup",
-            "SeLe4n.Kernel.Architecture.tlbEntryConsistent",
-            "SeLe4n.Kernel.Architecture.tlbEntryConsistent_of_frame",
-            "SeLe4n.Kernel.Architecture.tlbEntryMatches",
-            "SeLe4n.Kernel.Architecture.tlbEntryMatches_vmalle1",
-            "SeLe4n.Kernel.Architecture.tlbInvalidateOnCore",
-            "SeLe4n.Kernel.Architecture.tlbInvalidateOnCore_tlbOnCore_ne",
-            "SeLe4n.Kernel.Architecture.tlbInvalidationConsistent_perCore",
-            "SeLe4n.Kernel.Architecture.tlbOnCore",
-            "SeLe4n.Kernel.Concurrency.CoreId",
-            "SeLe4n.Kernel.asidReleaseRound",
-            "SeLe4n.Kernel.asidReleaseRound_asidTable",
-            "SeLe4n.Kernel.asidReleaseRound_objects",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.TlbEntry",
-            "SeLe4n.Model.adapterFlushTlbByAsid"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "carveZeroFrame_discharges_carveScrub_obligation",
           "full_name": "SeLe4n.Kernel.carveZeroFrame_discharges_carveScrub_obligation",
-          "line": 168,
+          "line": 128,
           "called": [
             "SeLe4n.Kernel.Architecture.dischargesPoUClean",
             "SeLe4n.Kernel.Architecture.zeroPage_discharges_obligation",

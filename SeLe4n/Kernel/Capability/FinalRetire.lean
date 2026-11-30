@@ -1424,6 +1424,46 @@ theorem retireCarvedObject_scheduler_machine_cdt (st : SystemState) (id : SeLe4n
 theorem asidReleaseRound_cdt (ec : Concurrency.CoreId) (a : SeLe4n.ASID) (s : SystemState) :
     (asidReleaseRound ec a s).cdt = s.cdt := rfl
 
+/-- WS-SX SX43 (review): **the round keeps every core's cached translations
+admissible** (`tlbInvalidationConsistent_perCore`) when every cached entry of
+another ASID is consistent beforehand.  The released ASID's own entries leave
+the executing core's view in the local invalidation and are covered on every
+other core by the round's descriptor (`postShootdownRoundCoalescing_covered`);
+the round writes no page table, so an entry of another ASID stays consistent. -/
+theorem asidReleaseRound_preserves_tlbInvalidationConsistent_perCore
+    (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (a : SeLe4n.ASID) {s : SystemState}
+    (hOther : ∀ c, ∀ e ∈ (Architecture.tlbOnCore s c).entries, e.asid ≠ a →
+      Architecture.tlbEntryConsistent s e) :
+    Architecture.tlbInvalidationConsistent_perCore (asidReleaseRound executingCore a s) := by
+  intro c e he
+  have hMatch : ∀ {e : TlbEntry}, e.asid = a →
+      Architecture.tlbEntryMatches (Architecture.encodeAsidInvalidation a) e = true := by
+    intro e hA; simp [Architecture.encodeAsidInvalidation, Architecture.tlbEntryMatches, hA]
+  have hFr : ∀ {e : TlbEntry}, Architecture.tlbEntryConsistent s e →
+      Architecture.tlbEntryConsistent (asidReleaseRound executingCore a s) e :=
+    Architecture.tlbEntryConsistent_of_frame (asidReleaseRound_objects _ _ _)
+      (asidReleaseRound_asidTable _ _ _)
+  have he1 : e ∈ (Architecture.tlbOnCore (Architecture.tlbInvalidateOnCore
+      { s with tlb := adapterFlushTlbByAsid s.tlb a } executingCore
+      (Architecture.encodeAsidInvalidation a)) c).entries := he
+  by_cases hc : c = executingCore
+  · subst hc
+    simp only [Architecture.tlbInvalidateOnCore, Architecture.setTlbOnCore_tlbOnCore_self] at he1
+    obtain ⟨hmem, hnm⟩ := (Architecture.mem_applyTlbInvalidation_iff _ _ e).1 he1
+    have hne : e.asid ≠ a := fun hA => by rw [hMatch hA] at hnm; cases hnm
+    exact Or.inl (hFr (hOther c e hmem hne))
+  · rw [Architecture.tlbInvalidateOnCore_tlbOnCore_ne _ _ (Ne.symm hc)] at he1
+    have hmem : e ∈ (Architecture.tlbOnCore s c).entries := he1
+    by_cases hA : e.asid = a
+    · right
+      rcases Architecture.postShootdownRoundCoalescing_covered s.tlbShootdown executingCore
+          (Architecture.shootdownTargets_nodup executingCore)
+          (Architecture.encodeAsidInvalidation a) c
+          ((Architecture.mem_shootdownTargets_iff executingCore c).mpr hc) with hd | ⟨d', hd', hop⟩
+      · exact ⟨_, hd, hMatch hA⟩
+      · exact ⟨d', hd', by rw [hop]; exact Architecture.tlbEntryMatches_vmalle1 e⟩
+    · exact Or.inl (hFr (hOther c e hmem hA))
+
 /-- A store into an untyped's slot writes no TLB view and no shootdown state. -/
 theorem storeUntypedWith_tlbViews (st : SystemState) (w : SeLe4n.ObjId)
     (f : UntypedObject → UntypedObject) :
