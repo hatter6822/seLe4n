@@ -1676,16 +1676,42 @@ theorem tlbDrainWith_eq (st : SystemState) (c : CoreId) (m : TlbEntry → Bool) 
     unfold setTlbOnCore
     simp only [List.reverse_nil, List.nil_append, Vector.set_set]
 
-/-- WS-ZA ZA5.4: core `c`'s view drained of page operand `a`, `v`, out of line
-(`tlbDrainWith`). -/
-@[noinline] def tlbDrainPage (st : SystemState) (c : CoreId) (a : UInt16) (v : UInt64) :
-    SystemState :=
-  tlbDrainWith st c (pageEntryMatches a v)
+/-- Does the operand of encoded ASID `a` cover `e`: the page at `v` of that
+ASID when `page`, every page of it otherwise?  The page form is
+`pageEntryMatches`, the ASID form `asidEntryMatches`. -/
+@[inline] def operandEntryMatches (a : UInt16) (page : Bool) (v : UInt64) (e : TlbEntry) :
+    Bool :=
+  a == UInt16.ofNat e.asid.toNat && (!page || v == UInt64.ofNat e.vaddr.toNat)
 
-theorem tlbDrainPage_eq (st : SystemState) (c : CoreId) (a : UInt16) (v : UInt64) :
-    tlbDrainPage st c a v =
+/-- Does the ASID operand of encoded ASID `a` cover `e`? -/
+@[inline] def asidEntryMatches (a : UInt16) (e : TlbEntry) : Bool :=
+  a == UInt16.ofNat e.asid.toNat
+
+/-- Does the ASID operand of `a` cover any entry of `es`?  A first-order loop. -/
+def anyAsidEntryMatches (a : UInt16) : List TlbEntry → Bool
+  | [] => false
+  | e :: es => asidEntryMatches a e || anyAsidEntryMatches a es
+
+theorem anyAsidEntryMatches_eq (a : UInt16) :
+    ∀ es, anyAsidEntryMatches a es = anyTlbEntryMatches (.aside1 a) es
+  | [] => rfl
+  | e :: es => by
+    simp only [anyAsidEntryMatches, anyTlbEntryMatches, anyAsidEntryMatches_eq a es]; rfl
+
+/-- WS-ZA ZA5.4, WS-SX SX42.1: core `c`'s view drained of the operand of
+encoded ASID `a` (the page at `v` when `page`, the whole ASID otherwise), out
+of line (`tlbDrainWith`).  One drain serves both operands, so neither builds
+its operand as a value. -/
+@[noinline] def tlbDrainOperand (st : SystemState) (c : CoreId) (a : UInt16) (page : Bool)
+    (v : UInt64) : SystemState :=
+  tlbDrainWith st c (operandEntryMatches a page v)
+
+theorem tlbDrainOperand_eq (st : SystemState) (c : CoreId) (a : UInt16) (page : Bool)
+    (v : UInt64) :
+    tlbDrainOperand st c a page v =
       setTlbOnCore st c
-        { entries := (tlbOnCore st c).entries.filter (fun e => !pageEntryMatches a v e) } :=
+        { entries := (tlbOnCore st c).entries.filter
+            (fun e => !operandEntryMatches a page v e) } :=
   tlbDrainWith_eq st c _
 
 /-- Writing core `c`'s view back as it is leaves the state as it is. -/
@@ -1764,14 +1790,14 @@ def tlbShootdownLocalPerCoreRetire (st : SystemState) (initiator : CoreId)
 
 /-- WS-ZA ZA5.4: `drainInitiatorPageOnCore` as compiled — the operand's words
 compared with the view's entries, a view the operand does not touch left where
-it is, and one it touches drained in place (`tlbDrainPage`): the covered
+it is, and one it touches drained in place (`tlbDrainOperand`): the covered
 entries' cells become the core's spares, so no operand, list, view or cell is
 built. -/
 @[inline] def drainInitiatorPageOnCoreWords (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) : SystemState :=
   if anyPageEntryMatches (UInt16.ofNat asid.toNat) (UInt64.ofNat vaddr.toNat)
       (tlbOnCore st c).entries then
-    tlbDrainPage st c (UInt16.ofNat asid.toNat) (UInt64.ofNat vaddr.toNat)
+    tlbDrainOperand st c (UInt16.ofNat asid.toNat) true (UInt64.ofNat vaddr.toNat)
   else st
 
 @[csimp] theorem drainInitiatorPageOnCore_eq_words :
@@ -1779,7 +1805,7 @@ built. -/
   funext st c asid vaddr
   unfold drainInitiatorPageOnCore drainInitiatorPageOnCoreWords
   split
-  · rw [tlbDrainPage_eq]; rfl
+  · rw [tlbDrainOperand_eq]; rfl
   · next h =>
     rw [anyPageEntryMatches_eq, Bool.not_eq_true, anyTlbEntryMatches_eq_false] at h
     unfold drainInitiatorPerCoreView
@@ -3252,5 +3278,151 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_preserves_tlbInvalidat
       exact tlbFillOnCore_preserves_tlbInvalidationConsistent_perCore _ _ _ _
         (drainInitiatorPerCoreView_preserves_tlbInvalidationConsistent_perCore _ _ _
           hFlushConsist)
+
+-- ============================================================================
+-- The inner-shareable ASID invalidation (`TLBI ASIDE1IS`)
+-- ============================================================================
+
+/-- WS-SX SX42.1: **`op` retired on each of `cores`' views in turn**
+(`tlbInvalidateOnCore`). -/
+noncomputable def tlbInvalidateOnCores (st : SystemState) (op : TlbInvalidation) :
+    List CoreId → SystemState
+  | [] => st
+  | c :: cs => tlbInvalidateOnCores (tlbInvalidateOnCore st c op) op cs
+
+/-- Retiring an operand on a list of cores writes the per-core views alone. -/
+theorem tlbInvalidateOnCores_eq_with (op : TlbInvalidation) :
+    ∀ (st : SystemState) (cs : List CoreId),
+      tlbInvalidateOnCores st op cs =
+        { st with perCoreTlb := (tlbInvalidateOnCores st op cs).perCoreTlb }
+  | st, [] => rfl
+  | st, c :: cs => by
+    unfold tlbInvalidateOnCores
+    rw [tlbInvalidateOnCores_eq_with op _ cs]
+    rfl
+
+/-- An entry left on a core's view after `op` is retired on `cores` was there
+before, and `op` does not cover it when the core is one of `cores`. -/
+theorem mem_tlbInvalidateOnCores {op : TlbInvalidation} {c : CoreId} {e : TlbEntry} :
+    ∀ (st : SystemState) (cs : List CoreId),
+      e ∈ (tlbOnCore (tlbInvalidateOnCores st op cs) c).entries →
+        e ∈ (tlbOnCore st c).entries ∧ (c ∈ cs → tlbEntryMatches op e = false)
+  | st, [], h => ⟨h, fun hc => absurd hc List.not_mem_nil⟩
+  | st, c0 :: cs, h => by
+    unfold tlbInvalidateOnCores at h
+    obtain ⟨h1, h2⟩ := mem_tlbInvalidateOnCores _ cs h
+    by_cases hcc : c0 = c
+    · subst hcc
+      simp only [tlbInvalidateOnCore, setTlbOnCore_tlbOnCore_self] at h1
+      have h1' := (mem_applyTlbInvalidation_iff _ op e).1 h1
+      exact ⟨h1'.1, fun _ => h1'.2⟩
+    · rw [tlbInvalidateOnCore_tlbOnCore_ne st op hcc] at h1
+      refine ⟨h1, fun hc => ?_⟩
+      rcases List.mem_cons.1 hc with hc | hc
+      · exact absurd hc.symm hcc
+      · exact h2 hc
+
+/-- WS-SX SX42.1: **the inner-shareable invalidation of ASID `asid`**
+(`TLBI ASIDE1IS`, the `PhysicalWrite.invalidateAsid` the HAL performs).  It
+completes on every core before the issuing core goes on (the barrier after
+it), so the model retires the ASID's entries on the scalar view and on every
+core's view at once, and posts nothing to the shootdown state. -/
+noncomputable def tlbInvalidateAsidBroadcast (st : SystemState) (asid : SeLe4n.ASID) :
+    SystemState :=
+  tlbInvalidateOnCores { st with tlb := adapterFlushTlbByAsid st.tlb asid }
+    (encodeAsidInvalidation asid) allCores
+
+/-- The broadcast writes the scalar view and the per-core views alone. -/
+theorem tlbInvalidateAsidBroadcast_eq_with (st : SystemState) (asid : SeLe4n.ASID) :
+    tlbInvalidateAsidBroadcast st asid =
+      { st with tlb := adapterFlushTlbByAsid st.tlb asid,
+                perCoreTlb := (tlbInvalidateAsidBroadcast st asid).perCoreTlb } := by
+  unfold tlbInvalidateAsidBroadcast
+  rw [tlbInvalidateOnCores_eq_with]
+
+@[simp] theorem tlbInvalidateAsidBroadcast_objects (st : SystemState) (asid : SeLe4n.ASID) :
+    (tlbInvalidateAsidBroadcast st asid).objects = st.objects := by
+  rw [tlbInvalidateAsidBroadcast_eq_with]
+@[simp] theorem tlbInvalidateAsidBroadcast_asidTable (st : SystemState) (asid : SeLe4n.ASID) :
+    (tlbInvalidateAsidBroadcast st asid).asidTable = st.asidTable := by
+  rw [tlbInvalidateAsidBroadcast_eq_with]
+@[simp] theorem tlbInvalidateAsidBroadcast_scheduler (st : SystemState) (asid : SeLe4n.ASID) :
+    (tlbInvalidateAsidBroadcast st asid).scheduler = st.scheduler := by
+  rw [tlbInvalidateAsidBroadcast_eq_with]
+@[simp] theorem tlbInvalidateAsidBroadcast_machine (st : SystemState) (asid : SeLe4n.ASID) :
+    (tlbInvalidateAsidBroadcast st asid).machine = st.machine := by
+  rw [tlbInvalidateAsidBroadcast_eq_with]
+@[simp] theorem tlbInvalidateAsidBroadcast_tlbShootdown (st : SystemState) (asid : SeLe4n.ASID) :
+    (tlbInvalidateAsidBroadcast st asid).tlbShootdown = st.tlbShootdown := by
+  rw [tlbInvalidateAsidBroadcast_eq_with]
+@[simp] theorem tlbInvalidateAsidBroadcast_tlb (st : SystemState) (asid : SeLe4n.ASID) :
+    (tlbInvalidateAsidBroadcast st asid).tlb = adapterFlushTlbByAsid st.tlb asid := by
+  rw [tlbInvalidateAsidBroadcast_eq_with]
+
+/-- The broadcast moves none of the bookkeeping ghosts. -/
+theorem tlbInvalidateAsidBroadcast_ghostsKept (st : SystemState) (asid : SeLe4n.ASID) :
+    SystemState.ghostsKept (tlbInvalidateAsidBroadcast st asid) st := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> rw [tlbInvalidateAsidBroadcast_eq_with] <;>
+    first | rfl | exact Nat.le_refl _
+
+/-- An entry left on any core's view after the broadcast was there before, of
+another ASID. -/
+theorem mem_tlbInvalidateAsidBroadcast {st : SystemState} {asid : SeLe4n.ASID} {c : CoreId}
+    {e : TlbEntry} (h : e ∈ (tlbOnCore (tlbInvalidateAsidBroadcast st asid) c).entries) :
+    e ∈ (tlbOnCore st c).entries ∧ e.asid ≠ asid := by
+  obtain ⟨h1, h2⟩ := mem_tlbInvalidateOnCores _ _ h
+  refine ⟨h1, fun hA => ?_⟩
+  have := h2 (mem_allCores c)
+  simp [encodeAsidInvalidation, tlbEntryMatches, hA] at this
+
+/-- WS-SX SX42.1: the ASID operand of encoded ASID `a` retired on each of
+`cores`' views as compiled: a view holding none of the ASID's entries is left
+where it is, and one holding some is drained in place (`tlbDrainOperand`), its
+covered entries' cells becoming the core's spares, so no operand, view or cell
+is built. -/
+def tlbDrainAsidOnCores (st : SystemState) (a : UInt16) : List CoreId → SystemState
+  | [] => st
+  | c :: cs =>
+    tlbDrainAsidOnCores
+      (if anyAsidEntryMatches a (tlbOnCore st c).entries then tlbDrainOperand st c a false 0
+       else st)
+      a cs
+
+theorem tlbDrainAsidOnCores_eq (a : UInt16) :
+    ∀ (st : SystemState) (cs : List CoreId),
+      tlbDrainAsidOnCores st a cs = tlbInvalidateOnCores st (.aside1 a) cs
+  | st, [] => rfl
+  | st, c :: cs => by
+    unfold tlbDrainAsidOnCores tlbInvalidateOnCores
+    rw [tlbDrainAsidOnCores_eq a _ cs]
+    congr 1
+    rw [tlbInvalidateOnCore_eq_retire, tlbRetireOnCore_eq]
+    split
+    · next h =>
+      rw [tlbDrainOperand_eq]
+      unfold applyTlbInvalidation
+      congr 3
+      funext e
+      simp [operandEntryMatches, tlbEntryMatches]
+    · next h =>
+      rw [anyAsidEntryMatches_eq, Bool.not_eq_true, anyTlbEntryMatches_eq_false] at h
+      have hT : applyTlbInvalidation (tlbOnCore st c) (.aside1 a) = tlbOnCore st c := by
+        unfold applyTlbInvalidation
+        rw [List.filter_eq_self.2 (fun e he => by simp [h e he])]
+      rw [hT, setTlbOnCore_tlbOnCore]
+
+/-- WS-SX SX42.1: `tlbInvalidateAsidBroadcast` as compiled: the scalar view
+flushed and the ASID's words compared with each core's view in place
+(`tlbDrainAsidOnCores`). -/
+def tlbInvalidateAsidBroadcastWords (st : SystemState) (asid : SeLe4n.ASID) : SystemState :=
+  tlbDrainAsidOnCores { st with tlb := adapterFlushTlbByAsid st.tlb asid }
+    (UInt16.ofNat asid.toNat) allCores
+
+@[csimp] theorem tlbInvalidateAsidBroadcast_eq_words :
+    @tlbInvalidateAsidBroadcast = @tlbInvalidateAsidBroadcastWords := by
+  funext st asid
+  unfold tlbInvalidateAsidBroadcast tlbInvalidateAsidBroadcastWords
+  rw [tlbDrainAsidOnCores_eq]
+  rfl
 
 end SeLe4n.Kernel.Architecture

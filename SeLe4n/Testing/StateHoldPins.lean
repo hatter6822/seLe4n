@@ -32,7 +32,7 @@ built over it).
 namespace SeLe4n.Testing.StateHoldPins
 open SeLe4n.Testing.StateHoldAnalysis
 
-/-- 4047 holds in 1108 entries. -/
+/-- 4033 holds in 1106 entries. -/
 def pinnedHolds : Array PinnedHold := #[
   { kind := "alias", caller := "Array.append._redArg",
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Array.append.spec_0._redArg", count := 2 }
@@ -49,14 +49,12 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "List.zipWith._at_.List.zip.spec_0._redArg",
       callee := "List.zipWith._at_.List.zip.spec_0._redArg", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.pageTableUnmap",
-      callee := "SeLe4n.Kernel.Architecture.recordPhysicalWrites", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.pageTableUnmap",
-      callee := "SeLe4n.Model.SystemState.recordPhysicalWriteWords._redArg", count := 6 }
+      callee := "SeLe4n.Kernel.Architecture.performDetachWrites", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.saveCapturedFrameImpl",
       callee := "Array.set", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.stageCallerReturnWords",
       callee := "Array.set", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.tlbDrainPage",
+  , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.tlbDrainOperand",
       callee := "SeLe4n.Kernel.Architecture.setTlbOnCore", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.tlbPushWalked",
       callee := "SeLe4n.Kernel.Architecture.setTlbSpareOnCore", count := 5 }

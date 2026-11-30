@@ -929,7 +929,9 @@ noncomputable def pageTableUnmapPerformAt (tableId : SeLe4n.ObjId) (st : SystemS
         match st1.getVSpaceRoot? inst.root with
         | some root =>
           storeObjectState inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
-            (Architecture.recordPhysicalWrites st1 (Architecture.detachWrites st1 root inst tableId))
+            (Architecture.tlbInvalidateAsidBroadcast
+              (Architecture.recordPhysicalWrites st1 (Architecture.detachWrites st1 root inst tableId))
+              root.asid)
         | none => st1
       else st1
     | none => st
@@ -1031,7 +1033,8 @@ theorem rootWithoutSubtreeCell_eq (rootId : SeLe4n.ObjId) (level index : Nat)
 /-- WS-SX SX42.1: **the unmap of `table`, installed at `(level, index)` of the
 root at `rootId`, written in place**: the parent entry's store, each detached
 table's zeroing and the ASID invalidate recorded one by one, read off the root
-before it is written, then the root rewritten in its slot
+before it is written, the ASID's entries retired on every core's modelled view
+(`Architecture.tlbInvalidateAsidBroadcast`), then the root rewritten in its slot
 (`rootWithoutSubtreeCell`) and each removed table's slot cell handed back to it
 (`handRootSpareCells`, at most as many as the root held).  Out of line, so the state arrives exclusive.
 Equal to the specification's store of the unmapped root over its writes
@@ -1044,7 +1047,8 @@ Equal to the specification's store of the unmapped root over its writes
     let st1 := recordDetachSlotStore st root level index table
     let st2 := recordRemovedZeroPages level index table st1 root.tables
     let st3 := st2.recordPhysicalWrite (.invalidateAsid root.asid)
-    handRootSpareCells (st3.storeVSpaceRootWith rootId (rootWithoutSubtreeCell level index table))
+    let st4 := Architecture.tlbInvalidateAsidBroadcast st3 root.asid
+    handRootSpareCells (st4.storeVSpaceRootWith rootId (rootWithoutSubtreeCell level index table))
       rootId fuel
   | none => st
 
@@ -1052,13 +1056,16 @@ theorem unmapTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : S
     (root : VSpaceRoot) (hR : st.getVSpaceRoot? inst.root = some root) :
     unmapTableAt inst.root inst.level inst.index table st =
       storeObjectState inst.root (.vspaceRoot (root.withoutSubtree inst table))
-        (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root inst table)) := by
+        (Architecture.tlbInvalidateAsidBroadcast
+          (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root inst table))
+          root.asid) := by
   have hO : st.objects[inst.root]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).1 hR
-  have hO2 : (Architecture.recordPhysicalWrites st
-      (Architecture.detachWrites st root inst table)).objects[inst.root]? =
+  have hO2 : (Architecture.tlbInvalidateAsidBroadcast (Architecture.recordPhysicalWrites st
+      (Architecture.detachWrites st root inst table)) root.asid).objects[inst.root]? =
       some (.vspaceRoot root) := by
-    rw [Architecture.recordPhysicalWrites_objects]; exact hO
+    rw [Architecture.tlbInvalidateAsidBroadcast_objects, Architecture.recordPhysicalWrites_objects]
+    exact hO
   unfold storeObjectState
   rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hO2
     (fun r => r.withoutSubtree inst table) rfl]

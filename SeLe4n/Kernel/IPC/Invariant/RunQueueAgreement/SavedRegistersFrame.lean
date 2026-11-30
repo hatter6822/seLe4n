@@ -412,12 +412,15 @@ theorem pageTableUnmap_savedRegsKept {tableId : SeLe4n.ObjId} {st st' : SystemSt
             have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
               rw [storeObject_objects_ne _ _ _ _ _ hNe hInv hS1]; exact hR'
             have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hInv hS1
+            have hO2 : (Architecture.performDetachWrites st1 root inst tableId).objects =
+                st1.objects := by
+              rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_objects,
+                Architecture.recordPhysicalWrites_objects]
             exact ((savedRegsKept.storeObject hInv hS1 hNT).trans
-              (savedRegsKept.of_objects_eq (Architecture.recordPhysicalWrites_objects _ _))).trans
-              (savedRegsKept.storeObject
-                (by rw [Architecture.recordPhysicalWrites_objects]; exact hInv1) hStep
+              (savedRegsKept.of_objects_eq hO2)).trans
+              (savedRegsKept.storeObject (by rw [hO2]; exact hInv1) hStep
                 fun x hx => by
-                  simp only [Architecture.recordPhysicalWrites_objects, hR1] at hx; cases hx)
+                  simp only [hO2, hR1] at hx; cases hx)
         · exact savedRegsKept.storeObject hInv hStep hNT
 
 /-! ### The service arms -/

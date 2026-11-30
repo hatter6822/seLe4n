@@ -530,6 +530,14 @@ theorem recordPhysicalWrites_keyFrame {st : SystemState} (hObjInv : st.objects.i
     (Architecture.recordPhysicalWrites_objects _ _)
     (Architecture.recordPhysicalWrites_scheduler _ _)
 
+/-- An ASID invalidation writes the TLB views alone. -/
+theorem tlbInvalidateAsidBroadcast_keyFrame {st : SystemState} (hObjInv : st.objects.invExt)
+    (asid : SeLe4n.ASID) :
+    capabilityKeyFrame st (Architecture.tlbInvalidateAsidBroadcast st asid) :=
+  capabilityKeyFrame_of_objects_scheduler_eq hObjInv
+    (Architecture.tlbInvalidateAsidBroadcast_objects _ _)
+    (Architecture.tlbInvalidateAsidBroadcast_scheduler _ _)
+
 theorem pageTableMap_keyFrame (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
     (st st' : SystemState) (hObjInv : st.objects.invExt)
     (hStep : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
@@ -584,9 +592,13 @@ theorem pageTableUnmap_keyFrame (tableId : SeLe4n.ObjId) (st st' : SystemState)
               intro hEq; rw [hEq, hT'] at hR'; cases hR'
             have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
               rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hR'
-            exact (k1.trans (recordPhysicalWrites_keyFrame k1.2.2 _)).trans
-              (storeObject_inert_keyFrame (recordPhysicalWrites_keyFrame k1.2.2 _).2.2 hStep
-              (by simp only [Architecture.recordPhysicalWrites_objects, hR1]; rfl) rfl)
+            have k2 := recordPhysicalWrites_keyFrame k1.2.2
+              (Architecture.detachWrites st1 root inst tableId)
+            have k3 := tlbInvalidateAsidBroadcast_keyFrame k2.2.2 root.asid
+            exact ((k1.trans k2).trans k3).trans
+              (storeObject_inert_keyFrame k3.2.2 hStep
+              (by simp only [Architecture.tlbInvalidateAsidBroadcast_objects,
+                Architecture.recordPhysicalWrites_objects, hR1]; rfl) rfl)
         · exact storeObject_inert_keyFrame hObjInv hStep (by rw [hT']; rfl) rfl
 
 

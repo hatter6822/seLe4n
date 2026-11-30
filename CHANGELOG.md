@@ -37,6 +37,25 @@ lock-set ceiling is SX51 and the closure SX52).
   to its first (`handFirstSpareCellOn`), so only the state is carried and
   nothing is built.  This replaces the one-slot hand-back
   (`rootWithoutTableCell`, `handTableSlotCell`) and `tablesKeptLoop`.
+- **The ASID invalidation reaches the modelled TLB views (review).**  The
+  unmap's last write, `invalidateAsid`, is performed as `TLBI ASIDE1IS`,
+  which retires the address space's entries on every core, but the model
+  recorded it on the ledger alone: a translation a core had cached through
+  the table (`tlbFillOnCore`) stayed on its view, stale and covered by no
+  pending shootdown, so `tlbInvalidationConsistent_perCore` (a
+  `proofLayerInvariantBundle` conjunct) failed after a populated unmap.  No
+  theorem claimed the bundle over this transition.  The unmap now performs
+  its writes through `performDetachWrites`, which also retires the ASID on
+  the scalar view and on every core's view (`tlbInvalidateAsidBroadcast`,
+  compiled in place by `tlbInvalidateAsidBroadcastWords` over the drain the
+  page invalidation already used, now `tlbDrainOperand`), and the compiled
+  form `unmapTableAt` does the same.  New theorems:
+  `pageTableUnmap_preserves_tlbInvalidationConsistent_perCore`,
+  `pageTableUnmap_preserves_tlbConsistent` and
+  `pageTableUnmap_ok_resolveAsidRoot_ne`.  Out of line, the writes leave
+  the root unmap's state holds at one: the state-hold pins drop six more
+  (4,039 to 4,033 holds in 1,106 entries), and the reachability census
+  drops `tlbInvalidateOnCore`, which the specification now reaches.
 - **Proofs.**  The mapping-record stage over the shrunk root
   (`pageTableUnmap_mappingStage`), `pageTableUnmap_ok_live`, the erase's
   lemmas (`eraseBeneath_get?_beneath`, `_of_not`, `_sub`, `_invExtK`), and
