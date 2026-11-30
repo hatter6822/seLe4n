@@ -549,6 +549,7 @@ SeLe4n.Kernel.endpointSendDualOnCore_preserves_ipcInvariantFull_perCore	unrooted
 SeLe4n.Kernel.endpointSendDualWithCapsOnCore_preserves_ipcInvariantFull_perCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointSendDual_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointSendWriteSet_congr_objects	unrooted: deleted in a later wave
+SeLe4n.Kernel.endpoint_of_lowEquivalent	named by the kept SeLe4n.Kernel.lookupServiceByRecordedRegistration_answer_lowEquivalent
 SeLe4n.Kernel.enforcementBoundaryExtended_eq_canonical	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.enforcementBoundaryExtended_matches_canonical	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.enforcementBoundary_is_complete	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -726,7 +727,10 @@ SeLe4n.Kernel.lookupExtraCapsOf_error	unrooted: deleted in a later wave
 SeLe4n.Kernel.lookupExtraCapsOf_getElem?	unrooted: deleted in a later wave
 SeLe4n.Kernel.lookupExtraCapsOf_length	unrooted: deleted in a later wave
 SeLe4n.Kernel.lookupExtraCaps_perCoreTlb	unrooted: deleted in a later wave
+SeLe4n.Kernel.lookupServiceByRecordedRegistration_answer_lowEquivalent	named by the kept SeLe4n.Kernel.lookupServiceChecked_answer_lowEquivalent
+SeLe4n.Kernel.lookupServiceByRecordedRegistration_not_endpoint	named by the kept SeLe4n.Kernel.lookupServiceByRecordedRegistration_answer_lowEquivalent
 SeLe4n.Kernel.lookupServiceByRecordedRegistration_runQueueStage	unrooted: deleted in a later wave
+SeLe4n.Kernel.lookupServiceChecked_answer_lowEquivalent	named by the kept SeLe4n.Kernel.serviceQueryStaged_answer_lowEquivalent
 SeLe4n.Kernel.lookupServiceChecked_eq_lookup_when_allowed	unrooted: deleted in a later wave
 SeLe4n.Kernel.lookupServiceChecked_flowDenied	named by the kept SeLe4n.Kernel.enforcementSoundness_lookupServiceChecked
 SeLe4n.Kernel.lookupSlotForCNodeOp_result_valid_cnode	unrooted: deleted in a later wave
@@ -734,6 +738,7 @@ SeLe4n.Kernel.lookupSlot_result_valid_cnode	unrooted: deleted in a later wave
 SeLe4n.Kernel.lookupThreadRegisterContext_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.lookupThreadRegisterContext_preserves_proofLayerInvariantBundle	unrooted: deleted in a later wave
 SeLe4n.Kernel.lowEquivalent_refl	unrooted: deleted in a later wave
+SeLe4n.Kernel.lowEquivalent_symm	named by the kept SeLe4n.Kernel.lookupServiceByRecordedRegistration_answer_lowEquivalent
 SeLe4n.Kernel.lowTrusted_highUntrusted_mutually_isolated	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.markCandidacyGainFor_cdt	unrooted: deleted in a later wave
 SeLe4n.Kernel.markCandidacyGainFor_configDefaultTimeSlice	unrooted: deleted in a later wave
@@ -822,6 +827,7 @@ SeLe4n.Kernel.markReschedulePendingWhere_runQueueStage	unrooted: deleted in a la
 SeLe4n.Kernel.maybeDonateSchedContext_eq_bind	unrooted: deleted in a later wave
 SeLe4n.Kernel.maybeReturnSchedContext_objects_invExt	unrooted: deleted in a later wave
 SeLe4n.Kernel.migrateRunQueueBucketOnCore_mem_runQueueOnCore	unrooted: deleted in a later wave
+SeLe4n.Kernel.migrateRunQueueBucket_preserves_projection	unrooted once an unused simp argument naming it was dropped: deleted in a later wave
 SeLe4n.Kernel.mintDerivedCapNonNull_ok_implies_mintDerivedCap_ok	unrooted: deleted in a later wave
 SeLe4n.Kernel.modifyObject_tcb_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.modifyTcbOpt_cdt_eq	unrooted: deleted in a later wave
@@ -1023,7 +1029,6 @@ SeLe4n.Kernel.removeRunnable_currentOnCore_self	unrooted: deleted in a later wav
 SeLe4n.Kernel.removeRunnable_mem	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeRunnable_preserves_contextMatchesCurrent	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeRunnable_preserves_dualQueueEndpointWellFormed	unrooted: deleted in a later wave
-SeLe4n.Kernel.removeRunnable_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeRunnable_preserves_tcbQueueLinkIntegrity	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeRunnable_runQueueOnCore_self	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeRunnable_tlbShootdown_eq	unrooted: deleted in a later wave
@@ -1232,6 +1237,7 @@ SeLe4n.Kernel.setCurrentThread_some_preserves_currentThreadValid	unrooted: delet
 SeLe4n.Kernel.setCurrentThread_some_preserves_edfCurrentHasEarliestDeadline	unrooted: deleted in a later wave
 SeLe4n.Kernel.setIPCBufferOp_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.setIPCBuffer_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
+SeLe4n.Kernel.setMCPriorityOp_preserves_projection	unrooted once an unused simp argument naming it was dropped: deleted in a later wave
 SeLe4n.Kernel.setMCPriority_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.setPriorityOp_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.setPriority_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
@@ -1326,6 +1332,7 @@ SeLe4n.Kernel.suspendDonationCancelTailOf?_of_unbound	unrooted: deleted in a lat
 SeLe4n.Kernel.suspendThreadOnCoreLockSet_pairwise_le	unrooted: deleted in a later wave
 SeLe4n.Kernel.suspendThreadOnCore_preserves_ipcInvariant	unrooted: deleted in a later wave
 SeLe4n.Kernel.suspendThread_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
+SeLe4n.Kernel.suspendThread_preserves_projection	named by the kept SeLe4n.Kernel.lookupServiceByRecordedRegistration_answer_lowEquivalent
 SeLe4n.Kernel.switchDomain_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.switchDomain_index_lookup_isSome	unrooted: deleted in a later wave
 SeLe4n.Kernel.syncExceptionClassTag_injective	unrooted: deleted in a later wave

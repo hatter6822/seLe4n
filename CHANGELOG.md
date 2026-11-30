@@ -1,3 +1,40 @@
+## v0.37.76 — Theorem-liveness gate and the first deletion wave (WS-SX SX46, wrapped)
+
+SX46 adds a Tier 2 gate that holds every hand-written theorem to a root taken
+from code (D74), deletes the theorems it finds unrooted in the library's outer
+modules, and drops every unused simp argument.  It is wrapped under D32.
+
+- **The gate** (`tests/TheoremLivenessGate.lean`,
+  `SeLe4n/Testing/TheoremLiveness.lean`, `scripts/check_theorem_liveness.py`).
+  It reads the reference graph from the built environment: each constant's
+  `getUsedConstants`, the names a definition quotes, and each library module's
+  `.ilean` uses inside declarations.  Its roots are every non-theorem constant,
+  instance and `@[csimp]` lemma; every `@[simp]` lemma that holds by `rfl`;
+  the `SeLe4n.Testing` censuses; `Main`; what each test module names (its
+  constants and its `.ilean`); and the declarations whose lines a positive tier
+  anchor's own search matches (`scripts/theorem_anchor_lines.py`, with
+  `check_anchor_consistency.classify_search` deciding what an anchor is).  The
+  frozen stack's modules are excluded.  `scripts/theorem_liveness_pins.txt`
+  holds the unrooted set, compared both ways.  Planted witnesses
+  (`TheoremLivenessWitnesses`, `TheoremLivenessFrozenWitness`) cover each
+  root kind and the pins.
+- **The lock-footprint census** now records the bounds it requires by name as
+  a definition quoting them (`requiredBounds`), so the gate reads them as used.
+- **Wave 1.** 284 unrooted theorems deleted from the 62 modules with at most 50
+  importers.  Kept, with their reasons: each theorem the claim index or the spec
+  names, each closed statement over concrete definitions (a build-time check),
+  and what those name.
+- **Warnings.** All 599 unused simp arguments are dropped, and
+  `List.getLast?_eq_getLast` is replaced by `List.getLast?_eq_some_getLast`.
+  This takes the module build from 681 distinct warnings to 76 (75 unused
+  variables and one `simpa`).
+- **Counts.** 26,932 theorems classified and 4,432 unrooted under the
+  proof-term graph alone; 3,560 once source uses and `rfl` simp lemmas are read;
+  3,280 after wave 1 (26,660 classified).
+- **Remainder (D32).** The later waves, the duplicate copies, the unused
+  variables, `warningAsError` for every target, and the Rust ABI job's toolchain
+  warning.
+
 ## v0.37.75 — A call answered by nothing resumes at its `SVC` (WS-SX SX45)
 
 SX45.1 resumes a thread stopped inside its own system call where seL4
