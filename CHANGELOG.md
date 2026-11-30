@@ -23,14 +23,7 @@ lock-set ceiling is SX51 and the closure SX52).
   footprint stays the four objects of `lockSet_pageTableUnmap`.
 - **Compiled in place.**  `unmapTableAt` and `rootWithoutSubtreeCell`
   record the detach's writes and erase the root's tables in place, proven
-  equal to the specification by `pageTableUnmapPerformAt_eq_cells`.  Every
-  slot the unmap removes, the table's own and each one beneath it, moves
-  with its own list cell onto the root's in-transit spare
-  (`rootUnmapSplitLoop`), and each table gets its cell back
-  (`handRootSpareCells`), so mapping any of the tables again builds
-  nothing.  This replaces the one-slot hand-back (`rootWithoutTableCell`,
-  `handTableSlotCell`); the QEMU re-maps of the deeper tables read 2
-  allocations before it.
+  equal to the specification by `pageTableUnmapPerformAt_eq_cells`.
 - **Proofs.**  The mapping-record stage over the shrunk root
   (`pageTableUnmap_mappingStage`), `pageTableUnmap_ok_live`, the erase's
   lemmas (`eraseBeneath_get?_beneath`, `_of_not`, `_sub`, `_invExtK`), and

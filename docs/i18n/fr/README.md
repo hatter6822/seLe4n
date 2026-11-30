@@ -168,7 +168,7 @@ points ci-dessous y renvoient.
 |----------|--------|
 | **Version** | `0.37.72` |
 | **Chaîne d'outils Lean** | `v4.28.0` |
-| **LoC Lean de production** | 716 690 réparties sur 724 fichiers |
+| **LoC Lean de production** | 716 695 réparties sur 724 fichiers |
 | **LoC Lean de test** | 92 210 réparties sur 73 suites de tests |
 | **Déclarations prouvées** | 27 344 déclarations theorem/lemma (zéro sorry/axiom) |
 | **Crates Rust** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (enveloppes en espace utilisateur), `sele4n-hal` (la couche matérielle du noyau), et le test hôte `sele4n-lean-boundary` |

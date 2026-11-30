@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "page-table-unmap-teardown",
-      "commit_sha": "91563a7615026584054621d990eaec11b993c130",
-      "tree_sha": "bb8d8ced83b4d3de79142aff0cb781667e43820f",
-      "committed_at_utc": "2026-11-30T01:39:18+00:00"
+      "commit_sha": "73efb2bcbc3f2490e14c2894144b18ab0f6d5836",
+      "tree_sha": "f3772d0251dd12918ca282a48d081e007e77e584",
+      "committed_at_utc": "2026-11-30T00:42:32+00:00"
     }
   },
   "source_sync": {
@@ -17,17 +17,17 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "4c11eb155e5a39158b29cbbd8021117257e23773b283212cf9ab2869e5af52ec"
+    "source_digest": "821792513e580ce23425e3f561870b05606be13df01bb2a6d4f16fa41a7af67f"
   },
   "summary": {
     "module_count": 797,
-    "declaration_count": 40896
+    "declaration_count": 40897
   },
   "readme_sync": {
     "version": "0.37.72",
     "lean_toolchain": "v4.28.0",
     "production_files": 724,
-    "production_loc": 716690,
+    "production_loc": 716695,
     "test_files": 73,
     "test_loc": 92210,
     "proved_theorem_lemma_decls": 27344,
@@ -511402,7 +511402,7 @@
     {
       "module": "SeLe4n.Kernel.VSpacePerform",
       "path": "SeLe4n/Kernel/VSpacePerform.lean",
-      "declaration_count": 77,
+      "declaration_count": 78,
       "declarations": [
         {
           "kind": "def",
@@ -512413,11 +512413,21 @@
         },
         {
           "kind": "def",
-          "name": "rootUnmapSplitLoop",
-          "full_name": "SeLe4n.Kernel.rootUnmapSplitLoop",
-          "line": 1015,
+          "name": "keepsTableSlot",
+          "full_name": "SeLe4n.Kernel.keepsTableSlot",
+          "line": 1012,
           "called": [
-            "SeLe4n.Kernel.detachKeepsSlot",
+            "SeLe4n.Model.PageTableSlot",
+            "SeLe4n.ObjId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "rootWithoutTableCellLoop",
+          "full_name": "SeLe4n.Kernel.rootWithoutTableCellLoop",
+          "line": 1022,
+          "called": [
+            "SeLe4n.Kernel.keepsTableSlot",
             "SeLe4n.Model.PageTableSlot",
             "SeLe4n.Model.VSpaceRoot",
             "SeLe4n.ObjId"
@@ -512425,12 +512435,12 @@
         },
         {
           "kind": "theorem",
-          "name": "rootUnmapSplitLoop_eq",
-          "full_name": "SeLe4n.Kernel.rootUnmapSplitLoop_eq",
-          "line": 1024,
+          "name": "rootWithoutTableCellLoop_eq",
+          "full_name": "SeLe4n.Kernel.rootWithoutTableCellLoop_eq",
+          "line": 1033,
           "called": [
-            "SeLe4n.Kernel.detachKeepsSlot",
-            "SeLe4n.Kernel.rootUnmapSplitLoop",
+            "SeLe4n.Kernel.keepsTableSlot",
+            "SeLe4n.Kernel.rootWithoutTableCellLoop",
             "SeLe4n.Model.PageTableSlot",
             "SeLe4n.Model.VSpaceRoot",
             "SeLe4n.ObjId"
@@ -512438,9 +512448,31 @@
         },
         {
           "kind": "def",
-          "name": "handRootSpareCells",
-          "full_name": "SeLe4n.Kernel.handRootSpareCells",
-          "line": 1047,
+          "name": "rootWithoutTableCell",
+          "full_name": "SeLe4n.Kernel.rootWithoutTableCell",
+          "line": 1053,
+          "called": [
+            "SeLe4n.Kernel.rootWithoutTableCellLoop",
+            "SeLe4n.Model.VSpaceRoot",
+            "SeLe4n.ObjId"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "rootWithoutTableCell_eq",
+          "full_name": "SeLe4n.Kernel.rootWithoutTableCell_eq",
+          "line": 1057,
+          "called": [
+            "SeLe4n.Kernel.rootWithoutTableCell",
+            "SeLe4n.Kernel.rootWithoutTableCellLoop_eq",
+            "SeLe4n.ObjId"
+          ]
+        },
+        {
+          "kind": "def",
+          "name": "handTableSlotCell",
+          "full_name": "SeLe4n.Kernel.handTableSlotCell",
+          "line": 1070,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.ObjId"
@@ -512450,7 +512482,7 @@
           "kind": "def",
           "name": "rootSlotSpareOf",
           "full_name": "SeLe4n.Kernel.rootSlotSpareOf",
-          "line": 1051,
+          "line": 1073,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getVSpaceRoot?",
@@ -512460,39 +512492,13 @@
         },
         {
           "kind": "def",
-          "name": "handSlotCellsLoop",
-          "full_name": "SeLe4n.Kernel.handSlotCellsLoop",
-          "line": 1058,
+          "name": "handTableSlotCellImpl",
+          "full_name": "SeLe4n.Kernel.handTableSlotCellImpl",
+          "line": 1079,
           "called": [
-            "SeLe4n.Model.PageTableSlot",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.SystemState.mapPageTableObject",
-            "SeLe4n.Model.SystemState.modifyObjectInPlace"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "handSlotCellsLoop_id",
-          "full_name": "SeLe4n.Kernel.handSlotCellsLoop_id",
-          "line": 1064,
-          "called": [
-            "SeLe4n.Kernel.handSlotCellsLoop",
-            "SeLe4n.Model.PageTableSlot",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.SystemState.mapPageTableObject",
-            "SeLe4n.Model.SystemState.modifyObjectInPlace_of_id"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "handRootSpareCellsImpl",
-          "full_name": "SeLe4n.Kernel.handRootSpareCellsImpl",
-          "line": 1075,
-          "called": [
-            "SeLe4n.Kernel.handSlotCellsLoop",
-            "SeLe4n.Kernel.handSlotCellsLoop_id",
             "SeLe4n.Kernel.rootSlotSpareOf",
             "SeLe4n.Model.SystemState",
+            "SeLe4n.Model.SystemState.mapPageTableObject",
             "SeLe4n.Model.SystemState.mapVSpaceRootObject",
             "SeLe4n.Model.SystemState.modifyObjectInPlace",
             "SeLe4n.ObjId"
@@ -512500,17 +512506,14 @@
         },
         {
           "kind": "theorem",
-          "name": "handRootSpareCells_eq_impl",
-          "full_name": "SeLe4n.Kernel.handRootSpareCells_eq_impl",
-          "line": 1082,
+          "name": "handTableSlotCell_eq_impl",
+          "full_name": "SeLe4n.Kernel.handTableSlotCell_eq_impl",
+          "line": 1086,
           "called": [
-            "SeLe4n.Kernel.handRootSpareCells",
-            "SeLe4n.Kernel.handRootSpareCellsImpl",
-            "SeLe4n.Kernel.handSlotCellsLoop",
-            "SeLe4n.Kernel.handSlotCellsLoop_id",
-            "SeLe4n.Kernel.rootSlotSpareOf",
+            "SeLe4n.Kernel.handTableSlotCell",
+            "SeLe4n.Kernel.handTableSlotCellImpl",
+            "SeLe4n.Model.SystemState.mapPageTableObject",
             "SeLe4n.Model.SystemState.mapVSpaceRootObject",
-            "SeLe4n.Model.SystemState.modifyObjectInPlace",
             "SeLe4n.Model.SystemState.modifyObjectInPlace_of_id"
           ]
         },
@@ -512518,11 +512521,12 @@
           "kind": "def",
           "name": "rootWithoutSubtreeCell",
           "full_name": "SeLe4n.Kernel.rootWithoutSubtreeCell",
-          "line": 1099,
+          "line": 1100,
           "called": [
             "SeLe4n.Kernel.Architecture.eraseBeneath",
             "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.rootUnmapSplitLoop",
+            "SeLe4n.Kernel.rootWithoutTableCell",
+            "SeLe4n.Kernel.tablesKeptLoop",
             "SeLe4n.Model.VSpaceRoot",
             "SeLe4n.ObjId"
           ]
@@ -512531,12 +512535,15 @@
           "kind": "theorem",
           "name": "rootWithoutSubtreeCell_eq",
           "full_name": "SeLe4n.Kernel.rootWithoutSubtreeCell_eq",
-          "line": 1107,
+          "line": 1109,
           "called": [
-            "SeLe4n.Kernel.rootUnmapSplitLoop_eq",
+            "SeLe4n.Kernel.detachKeepsSlot",
             "SeLe4n.Kernel.rootWithoutSubtreeCell",
+            "SeLe4n.Kernel.rootWithoutTableCell_eq",
+            "SeLe4n.Kernel.tablesKeptLoop_eq",
             "SeLe4n.Kernel.withoutTablesBeneath_keep",
             "SeLe4n.Model.VSpaceRoot.withoutSubtree",
+            "SeLe4n.Model.VSpaceRoot.withoutTableSlot",
             "SeLe4n.Model.VSpaceRoot.withoutTablesBeneath",
             "SeLe4n.ObjId"
           ]
@@ -512545,7 +512552,7 @@
           "kind": "def",
           "name": "unmapTableAt",
           "full_name": "SeLe4n.Kernel.unmapTableAt",
-          "line": 1126,
+          "line": 1132,
           "called": [
             "SeLe4n.Kernel.recordDetachSlotStore",
             "SeLe4n.Kernel.recordRemovedZeroPages",
@@ -512561,7 +512568,7 @@
           "kind": "theorem",
           "name": "unmapTableAt_eq",
           "full_name": "SeLe4n.Kernel.unmapTableAt_eq",
-          "line": 1136,
+          "line": 1142,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
@@ -512586,10 +512593,10 @@
           "kind": "def",
           "name": "pageTableUnmapPerformCells",
           "full_name": "SeLe4n.Kernel.pageTableUnmapPerformCells",
-          "line": 1165,
+          "line": 1170,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
-            "SeLe4n.Kernel.handRootSpareCells",
+            "SeLe4n.Kernel.handTableSlotCell",
             "SeLe4n.Kernel.tableUninstalled",
             "SeLe4n.Kernel.unmapTableAt",
             "SeLe4n.Model.SystemState",
@@ -512602,9 +512609,9 @@
           "kind": "theorem",
           "name": "pageTableUnmapPerformAt_eq_cells",
           "full_name": "SeLe4n.Kernel.pageTableUnmapPerformAt_eq_cells",
-          "line": 1180,
+          "line": 1185,
           "called": [
-            "SeLe4n.Kernel.handRootSpareCells",
+            "SeLe4n.Kernel.handTableSlotCell",
             "SeLe4n.Kernel.pageTableUnmapPerformAt",
             "SeLe4n.Kernel.pageTableUnmapPerformCells",
             "SeLe4n.Kernel.tableUninstalled",
@@ -512618,7 +512625,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_ok_recordsDead",
           "full_name": "SeLe4n.Kernel.pageTableUnmap_ok_recordsDead",
-          "line": 1211,
+          "line": 1216,
           "called": [
             "SeLe4n.Kernel.Architecture.addressBeneath",
             "SeLe4n.Kernel.Architecture.pageTableUnmap",
