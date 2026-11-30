@@ -348,7 +348,7 @@ WS-SM SM9.A.9: added `auditTrail`, the authority to read (and, with `.write`,
 to drain) the declassification audit trail.
 
 It is a **target**, not a right, and that is the whole point.
-`API.syscallLookupCap` checks `cap.hasRight gate.requiredRight` and **nothing
+`API.syscallLookupCap` checks `cap.admitsRight gate.requiredRight` and **nothing
 about `cap.target`**, so an audit reader gated only on `.read` would be
 reachable by any thread holding any readable capability — which in practice is
 every thread, since its own TCB suffices.  That is exactly the confused deputy
@@ -828,6 +828,18 @@ theorem ofParts_inj {t t' : CapTarget} {r r' : AccessRightSet} {b b' : Option Se
 /-- WS-F5/D2b: Check if a capability has a specific right. O(1) bit test. -/
 def hasRight (cap : Capability) (right : AccessRight) : Bool :=
   cap.rights.mem right
+
+/-- **Whether the capability admits an invocation's required right** (WS-SX
+SX44): `none` where seL4 checks no right of the invoked capability, so every
+capability admits it; `some r` where the capability must hold `r`. -/
+@[inline, reducible] def admitsRight (cap : Capability) : Option AccessRight → Bool
+  | none => true
+  | some right => cap.hasRight right
+
+@[simp] theorem admitsRight_none (cap : Capability) : cap.admitsRight none = true := rfl
+
+@[simp] theorem admitsRight_some (cap : Capability) (right : AccessRight) :
+    cap.admitsRight (some right) = cap.hasRight right := rfl
 
 /-- **WS-BP BP7.1 (`v0.36.7`): the capability a derivation produces** — this one
 with its mapping record cleared, seL4's `deriveCap` for a frame capability.  A

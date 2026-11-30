@@ -205,7 +205,7 @@ def dispatchInvocationBy (ctx : LabelingContext) (sid : SyscallId) (capAddr : Se
             match callerExtraCapAddr? st tid xc 0 with
             | none => .error .truncatedMessage
             | some rootCPtr =>
-              match resolvePageMapOperands tid capAddr rootCPtr words st with
+              match resolvePageMapOperands tid capAddr rootCPtr cap words st with
               | .error e => .error e
               | .ok (_, args) => vspaceMapOrRemapFromFrameCap tid executingCore args st
     | _ => .error (.invalidCapability 0)
@@ -341,7 +341,7 @@ def dispatchInvocationBy (ctx : LabelingContext) (sid : SyscallId) (capAddr : Se
               callerId      := tid
               cspaceRootCap := callerTcb.spaceCells[0]
               capAddr       := args.notificationCPtr
-              requiredRight := .read
+              requiredRight := some .read
             }
             match resolveBindNotificationCap ntfnGate st with
             | .error e => .error e
@@ -468,7 +468,7 @@ def dispatchInvocationBy (ctx : LabelingContext) (sid : SyscallId) (capAddr : Se
         match callerExtraCapAddr? st tid xc 0 with
         | none => .error .truncatedMessage
         | some rootCPtr =>
-          match resolveCallerCapObject tid rootCPtr .write st with
+          match resolveCallerCapObject tid rootCPtr (some .write) st with
           | .error e => .error (e.forArgumentCap Architecture.pageTableMapRootCapNumber)
           | .ok (_, rootId) => Architecture.pageTableMap objId rootId args.vaddr st
     | _ => .error (.invalidCapability 0)
@@ -753,7 +753,7 @@ refusal is read where it is, never rebuilt. -/
               | some tcbCap =>
                 if SeLe4n.Kernel.capTargetsReservedKernelObject tcbCap then
                   .error (.invalidCapability bindThreadCapNumber, st)
-                else if tcbCap.hasRight .write then
+                else
                   match tcbCap.target with
                   | .object tcbObjId =>
                     -- seL4-MCS's `decodeSchedContext_Bind` on a notification
@@ -790,8 +790,7 @@ refusal is read where it is, never rebuilt. -/
                             (SchedContextOps.schedContextDonateAdmitted st vScId vThreadId)
                             (fun st => SchedContextOps.schedContextBindPerform st vScId vThreadId)
                             (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
-                  | _ => .error (.invalidCapability bindThreadCapNumber, st)
-                else .error (.illegalAuthority, st))
+                  | _ => .error (.invalidCapability bindThreadCapNumber, st))
         | none => .error (.objectNotFound, st)
     | _ => .error (.invalidCapability 0, st)
   | .schedContextUnbind =>
@@ -823,7 +822,7 @@ refusal is read where it is, never rebuilt. -/
               | some tcbCap =>
                 if SeLe4n.Kernel.capTargetsReservedKernelObject tcbCap then
                   .error (.invalidCapability bindThreadCapNumber, st)
-                else if tcbCap.hasRight .write then
+                else
                   match tcbCap.target with
                   | .object tcbObjId =>
                     match st.getNotification? tcbObjId with
@@ -854,8 +853,7 @@ refusal is read where it is, never rebuilt. -/
                             (SchedContextOps.schedContextUnbindThreadObjectOnCore vScId
                               vThreadId.val executingCore)
                             (fun r => .ok ((), r.1)) st
-                  | _ => .error (.invalidCapability bindThreadCapNumber, st)
-                else .error (.illegalAuthority, st))
+                  | _ => .error (.invalidCapability bindThreadCapNumber, st))
         | none => .error (.objectNotFound, st)
     | _ => .error (.invalidCapability 0, st)
   | .schedContextConsumed =>
@@ -930,7 +928,7 @@ refusal is read where it is, never rebuilt. -/
       -- WS-SX SX6.4: the notification is extra capability 0, read in
       -- continuation form, so no `Option` is built.
       callerExtraCapAddrK st tid xc 0 (fun _ => .error (.truncatedMessage, st)) fun ntfnCPtr =>
-        resolveCallerCapSlotK tid ntfnCPtr .write st
+        resolveCallerCapSlotK tid ntfnCPtr (some .write) st
           (KernelError.argumentCapRefusal irqHandlerNotificationCapNumber (fun e => .error (e, st)))
           (fun srcCnode srcSlot ncap _ =>
             RefusalCarrying.ofChecked (irqHandlerSetNotificationAdmitted st line srcCnode ncap)
@@ -1059,7 +1057,7 @@ refusal is read where it is, never rebuilt. -/
         -- continuation form, so no `Option` is built; the root and the
         -- operands are handed on as they resolve (`resolvePageMapOperandsK`).
         callerExtraCapAddrK st tid xc 0 (fun _ => .error (.truncatedMessage, st)) fun rootCPtr =>
-        resolvePageMapOperandsK tid capAddr rootCPtr words st (fun e => .error (e, st))
+        resolvePageMapOperandsK tid capAddr rootCPtr cap words st (fun e => .error (e, st))
           fun rootId args =>
           resolveVSpaceMapFrameK tid args st (fun e => .error (e, st))
             (fun frameCnode frameSlot frameCap frame =>
@@ -1133,7 +1131,7 @@ refusal is read where it is, never rebuilt. -/
         -- WS-SX SX6.3: the address space is extra capability 0, read in
         -- continuation form, so no `Option` is built.
         callerExtraCapAddrK st tid xc 0 (fun _ => .error (.truncatedMessage, st)) fun rootCPtr =>
-        resolveCallerCapObjectK tid rootCPtr .write st
+        resolveCallerCapObjectK tid rootCPtr (some .write) st
           (KernelError.argumentCapRefusal Architecture.pageTableMapRootCapNumber (fun e => .error (e, st)))
           (fun _ rootId =>
             -- seL4's `vaddr > USER_TOP` refusal, read in place
@@ -1438,7 +1436,7 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
               · simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
                   resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
                   syscallResolveCap, hRes, hL, hIdle]
-              · by_cases hRight : tcbCap.hasRight .write = true
+              · have hRight : Capability.admitsRight tcbCap none = true := rfl
                 · cases hTg : tcbCap.target with
                   | object tcbObjId =>
                     cases hNt : st.getNotification? tcbObjId with
@@ -1497,9 +1495,6 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
                   | _ => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
                     resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
                     syscallResolveCap, hRes, hL, hIdle, hRight, hTg]
-                · simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
-                    resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
-                    syscallResolveCap, hRes, hL, hIdle, hRight]
     all_goals rfl
   case schedContextUnbindObject =>
     cases target
@@ -1538,7 +1533,7 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
               · simp [RefusalCarrying.ofKernel, dispatchInvocationBy,
                   resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
                   syscallResolveCap, hRes, hL, hIdle]
-              · by_cases hRight : tcbCap.hasRight .write = true
+              · have hRight : Capability.admitsRight tcbCap none = true := rfl
                 · cases hTg : tcbCap.target with
                   | object tcbObjId =>
                     cases hNt : st.getNotification? tcbObjId with
@@ -1593,9 +1588,6 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
                   | _ => simp [RefusalCarrying.ofKernel, dispatchInvocationBy,
                     resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
                     syscallResolveCap, hRes, hL, hIdle, hRight, hTg]
-                · simp [RefusalCarrying.ofKernel, dispatchInvocationBy,
-                    resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
-                    syscallResolveCap, hRes, hL, hIdle, hRight]
     all_goals rfl
   case schedContextUnbind =>
     cases target
@@ -1697,14 +1689,14 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
           simp [irqHandlerSetNotificationArgsOf, hX]
         dsimp only
         rw [resolveCallerCapSlotK_eq]
-        cases hR : resolveCallerCapSlot tid ntfnCPtr .write st with
+        cases hR : resolveCallerCapSlot tid ntfnCPtr (some .write) st with
         | error e =>
           simp [RefusalCarrying.ofKernel, dispatchInvocationBy, irqHandlerSetNotificationFromCap,
             hD, hR, KernelError.argumentCapRefusal]
         | ok r =>
           obtain ⟨src, ncap, oid⟩ := r
           obtain ⟨_, _, _, hLk, _, _⟩ :=
-            resolveCallerCapSlot_ok tid ntfnCPtr .write st src ncap oid hR
+            resolveCallerCapSlot_ok tid ntfnCPtr (some .write) st src ncap oid hR
           dsimp only
           apply RefusalCarrying.ofChecked_eq
           intro hA
@@ -1865,7 +1857,7 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
     all_goals rfl
   case vspaceMap =>
     cases target
-    case object _ =>
+    case object oid =>
       dsimp only
       cases hD : decodePageMapArgsBy (msgRegOfFile layout regs) with
       | error e => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD]
@@ -1877,7 +1869,9 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
         | some rootCPtr =>
         dsimp only
         rw [resolvePageMapOperandsK_eq]
-        cases hO : resolvePageMapOperands tid capAddr rootCPtr words st with
+        cases hO : resolvePageMapOperands tid capAddr rootCPtr
+            (⟨.object oid, rights, badge, mapping, mAsid, mVaddr, mEpoch, mapped, freeIndex, cnGuard,
+              cnGuardSize⟩ : Capability) words st with
         | error e => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO]
         | ok pr =>
           obtain ⟨rootId, args⟩ := pr
@@ -1970,7 +1964,7 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
         | some rootCPtr =>
         dsimp only
         rw [resolveCallerCapObjectK_eq]
-        cases hRs : resolveCallerCapObject tid rootCPtr .write st with
+        cases hRs : resolveCallerCapObject tid rootCPtr (some .write) st with
         | error e => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hRs,
             KernelError.argumentCapRefusal]
         | ok pr =>
@@ -2043,7 +2037,7 @@ there is none. -/
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted sid st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight (syscallRequiredRight sid) then
+        else if cap.admitsRight (syscallRequiredRight sid) then
           dispatchInvocationByR ctx sid capAddr xc SeLe4n.arm64DefaultLayout regs tid
             executingCore cap st
         else .error (syscallMissingRightError sid, st)
@@ -2084,7 +2078,7 @@ theorem dispatchInvocationCheckedR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted decoded.syscallId st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted decoded.syscallId st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight (syscallRequiredRight decoded.syscallId) = true
+      by_cases hRight : cap.admitsRight (syscallRequiredRight decoded.syscallId) = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true]
         rw [dispatchInvocationByR_eq, syscallExtraCapCount_of_routedInvocation hRouted]
         simp only [RefusalCarrying.ofKernel]
@@ -2236,7 +2230,7 @@ then `dispatchConfigureByR`. -/
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .schedContextConfigure st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight (syscallRequiredRight .schedContextConfigure) then
+        else if cap.admitsRight (syscallRequiredRight .schedContextConfigure) then
           dispatchConfigureByR SeLe4n.arm64DefaultLayout regs w tid xc
             (truncationMinimum .schedContextConfigure) cap st
         else .error (syscallMissingRightError .schedContextConfigure, st)
@@ -2276,7 +2270,7 @@ theorem dispatchConfigureCheckedR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .schedContextConfigure st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .schedContextConfigure st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight (syscallRequiredRight .schedContextConfigure) = true
+      by_cases hRight : cap.admitsRight (syscallRequiredRight .schedContextConfigure) = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true]
         rw [dispatchConfigureByR_eq, hXc]
         simp only [RefusalCarrying.ofKernel]
@@ -2586,7 +2580,7 @@ right, then `dispatchServiceRegisterByR`. -/
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .serviceRegister st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight (syscallRequiredRight .serviceRegister) then
+        else if cap.admitsRight (syscallRequiredRight .serviceRegister) then
           dispatchServiceRegisterByR ctx tid xc SeLe4n.arm64DefaultLayout regs w cap st
         else .error (syscallMissingRightError .serviceRegister, st)
 
@@ -2625,7 +2619,7 @@ theorem dispatchServiceRegisterCheckedR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .serviceRegister st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .serviceRegister st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight (syscallRequiredRight .serviceRegister) = true
+      by_cases hRight : cap.admitsRight (syscallRequiredRight .serviceRegister) = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true]
         rw [dispatchServiceRegisterByR_eq, hXc]
         simp only [RefusalCarrying.ofKernel]
@@ -2763,7 +2757,7 @@ then `dispatchCopyByR`. -/
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .cspaceCopy st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight (syscallRequiredRight .cspaceCopy) then
+        else if cap.admitsRight (syscallRequiredRight .cspaceCopy) then
           dispatchCopyByR ctx tid xc SeLe4n.arm64DefaultLayout regs w cap st
         else .error (syscallMissingRightError .cspaceCopy, st)
 
@@ -2802,7 +2796,7 @@ theorem dispatchCopyCheckedR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .cspaceCopy st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .cspaceCopy st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight (syscallRequiredRight .cspaceCopy) = true
+      by_cases hRight : cap.admitsRight (syscallRequiredRight .cspaceCopy) = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true]
         rw [dispatchCopyByR_eq, hXc]
         simp only [RefusalCarrying.ofKernel]
@@ -2963,7 +2957,7 @@ then `dispatchMintByR`. -/
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .cspaceMint st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight (syscallRequiredRight .cspaceMint) then
+        else if cap.admitsRight (syscallRequiredRight .cspaceMint) then
           dispatchMintByR ctx tid xc SeLe4n.arm64DefaultLayout regs w0 w1 cap st
         else .error (syscallMissingRightError .cspaceMint, st)
 
@@ -3003,7 +2997,7 @@ theorem dispatchMintCheckedR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .cspaceMint st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .cspaceMint st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight (syscallRequiredRight .cspaceMint) = true
+      by_cases hRight : cap.admitsRight (syscallRequiredRight .cspaceMint) = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true]
         rw [dispatchMintByR_eq, hXc]
         simp only [RefusalCarrying.ofKernel]
@@ -3179,7 +3173,7 @@ right, then `dispatchRetypeByR`. -/
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .untypedRetype st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight (syscallRequiredRight .untypedRetype) then
+        else if cap.admitsRight (syscallRequiredRight .untypedRetype) then
           dispatchRetypeByR tid executingCore capAddr xc SeLe4n.arm64DefaultLayout regs w0 w1 w2
             cap st
         else .error (syscallMissingRightError .untypedRetype, st)
@@ -3222,7 +3216,7 @@ theorem dispatchRetypeCheckedR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .untypedRetype st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .untypedRetype st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight (syscallRequiredRight .untypedRetype) = true
+      by_cases hRight : cap.admitsRight (syscallRequiredRight .untypedRetype) = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte,
           Bool.false_eq_true]
         rw [dispatchRetypeByR_eq, hXc]

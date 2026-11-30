@@ -236,7 +236,7 @@ structure SyscallGate where
   /-- Capability address to resolve within the CSpace. -/
   capAddr      : SeLe4n.CPtr
   /-- The access right required for this syscall. -/
-  requiredRight : AccessRight
+  requiredRight : Option AccessRight
   deriving Repr, DecidableEq
 
 /-- The object the gate's root capability names (`TCB.spaceCellObject`): the
@@ -292,7 +292,7 @@ theorem SyscallGate.lookupSlotK_eq {α : Type} (gate : SyscallGate) (st : System
 /-- The gate a thread's syscall builds resolves as `lookupSlot` of that
 thread. -/
 @[simp] theorem SyscallGate.lookupSlot_mk (c : SeLe4n.ThreadId) (tcb : TCB)
-    (a : SeLe4n.CPtr) (r : AccessRight) (st : SystemState) :
+    (a : SeLe4n.CPtr) (r : Option AccessRight) (st : SystemState) :
     SyscallGate.lookupSlot (SyscallGate.mk c tcb.spaceCells[0] a r) st =
       SeLe4n.Kernel.lookupSlot tcb a st := rfl
 
@@ -348,7 +348,7 @@ def syscallLookupCap (gate : SyscallGate) : Kernel Capability :=
     match syscallResolveCap gate st with
     | .error e => .error e
     | .ok (cap, st') =>
-      if cap.hasRight gate.requiredRight
+      if cap.admitsRight gate.requiredRight
       then .ok (cap, st')
       else .error .illegalAuthority
 
@@ -395,7 +395,7 @@ The receive raises `CapFault(replyCPtr, inRecvPhase)` with it, so the failure
 is never an error frame. -/
 def lookupReplyCap (gate : SyscallGate) (st : SystemState) :
     Except LookupFault (Capability × SeLe4n.ReplyId) :=
-  match syscallLookupCap { gate with requiredRight := .write } st with
+  match syscallLookupCap { gate with requiredRight := some .write } st with
   | .error e => .error e.capFaultLookup
   | .ok (rcap, _) =>
       match rcap.target with
@@ -448,7 +448,7 @@ theorem lookupReplyCapK_eq {α : Type} (gate : SyscallGate) (st : SystemState)
   unfold lookupReplyCapK lookupReplyCap
   rw [SyscallGate.lookupSlotK_eq]
   simp only [syscallLookupCap, syscallResolveCap]
-  have hG : ({ gate with requiredRight := .write } : SyscallGate).lookupSlot st =
+  have hG : ({ gate with requiredRight := some .write } : SyscallGate).lookupSlot st =
       gate.lookupSlot st := rfl
   rw [hG]
   cases gate.lookupSlot st with
@@ -1010,7 +1010,7 @@ gate but its caller and root, `lookupReplyCap_congr`). -/
 @[inline] def callerReplyGate (st : SystemState) (tid : SeLe4n.ThreadId)
     (decoded : SyscallDecodeResult) : SyscallGate :=
   { callerId := tid, cspaceRootCap := callerCspaceRoot st tid, capAddr := decoded.replyCPtr,
-    requiredRight := .write }
+    requiredRight := some .write }
 
 /-- **Whether a reply-receive's reply half answers its caller** (WS-SX SX33):
 the replier may flow to the caller and the caller waits for the reply
@@ -1283,13 +1283,13 @@ theorem syscallLookupCap_implies_capability_held
     (hOk : syscallLookupCap gate st = .ok (cap, st')) :
     ∃ ref, gate.lookupSlot st = .ok ref ∧
            SystemState.lookupSlotCap st ref = some cap ∧
-           cap.hasRight gate.requiredRight = true ∧
+           cap.admitsRight gate.requiredRight = true ∧
            st' = st := by
   have hRes := syscallResolveCap_of_lookup gate st cap st' hOk
   obtain ⟨ref, hResolve, hLookup, hSt⟩ :=
     syscallResolveCap_implies_capability_at_slot gate st cap st' hRes
   refine ⟨ref, hResolve, hLookup, ?_, hSt⟩
-  by_cases hR : cap.hasRight gate.requiredRight
+  by_cases hR : cap.admitsRight gate.requiredRight
   · exact hR
   · exfalso
     unfold syscallLookupCap at hOk
@@ -1339,17 +1339,25 @@ def lookupThreadRegisterContext (tid : SeLe4n.ThreadId) : Kernel SeLe4n.Register
     | some _          => .error .illegalState
     | none            => .error .objectNotFound
 
-/-- WS-J1-C: Map each syscall identifier to its required access right.
-Matches the authority requirements of the corresponding `api*` wrappers. -/
-def syscallRequiredRight : SyscallId → AccessRight
-  | .send            => .write
-  | .receive         => .read
-  | .call            => .write
-  | .reply           => .write
-  | .cspaceMint      => .grant
-  | .cspaceCopy      => .grant
-  | .cspaceMove      => .grant
-  | .cspaceDelete    => .write
+/-- **The right each syscall asks of its invoked capability**, `none` where
+seL4 checks no right (WS-SX SX44), each read from seL4's decode (release
+17.0.0, `CONFIG_KERNEL_MCS`).  seL4 checks a right in four places only:
+`decodeInvocation` (`src/object/objecttype.c`) asks an endpoint capability's
+`CanSend` for Send and Call and a notification capability's `CanSend` for a
+signal, and `handleRecv` (`src/api/syscall.c`) asks the capability's
+`CanReceive` for a receive or a wait; a frame capability's rights mask the
+mapping Page_Map makes (`maskVMRights` in `decodeARMFrameInvocation`,
+`src/arch/arm/64/kernel/vspace.c`) and refuse nothing.  The other `some`
+entries are seLe4n's own rule, stated at each. -/
+def syscallRequiredRight : SyscallId → Option AccessRight
+  | .send            => some .write
+  | .receive         => some .read
+  | .call            => some .write
+  | .reply           => some .write
+  | .cspaceMint      => some .grant
+  | .cspaceCopy      => some .grant
+  | .cspaceMove      => some .grant
+  | .cspaceDelete    => some .write
   -- **WS-RR RR8.16 (`v0.35.190`)**: revocation is `.write`, the delete's right,
   -- and that is seL4's authority model rather than a convenience.  The right to
   -- destroy a capability's *derivations* comes from holding the **parent**, not
@@ -1358,27 +1366,28 @@ def syscallRequiredRight : SyscallId → AccessRight
   -- CSpaces is authorised by write on the slot it starts from.  `.grant` would
   -- be wrong in the other direction: granting is the right to *hand out*
   -- authority, and revocation hands out none.
-  | .cspaceRevoke    => .write
-  -- **WS-BP BP7.1 (`v0.36.5`)**: a carve is a retype of the untyped's memory,
-  -- so it takes the retype right — the one `lifecycleRetypeAuthority` checks
-  -- inside `retypeFromUntyped` too, so the gate and the primitive agree.
-  | .untypedRetype   => .retype
-  -- **WS-SX SX6.3 (D6)**: `seL4_ARM_Page_Map` is invoked on the frame
-  -- capability, and every mapping grants at least read access to the page, so
-  -- the frame capability is held with `.read` (`resolveVSpaceMapFrame` asks the
-  -- same right of it); a writable mapping needs `.write` on it as well
-  -- (`frameMappingAdmissible`).
-  | .vspaceMap       => .read
-  -- `seL4_ARM_Page_Unmap` is invoked on the same frame capability and asks of
-  -- it no more than the map does.
-  | .vspaceUnmap     => .read
+  | .cspaceRevoke    => some .write
+  -- **WS-SX SX44**: seL4's `decodeUntypedInvocation`
+  -- (`src/object/untyped.c`) checks no right of the untyped capability, which
+  -- carries none: holding it is the authority to carve, and
+  -- `lifecycleRetypeAuthority` asks only that it name the untyped.
+  | .untypedRetype   => none
+  -- **WS-SX SX44**: `seL4_ARM_Page_Map` refuses no frame capability for its
+  -- rights: `decodeARMFrameInvocation` masks the requested rights by the
+  -- capability's (`maskVMRights`), and a capability without read makes the
+  -- mapping kernel-only and execute-never (`makeUserPagePTE`'s `cap_read`);
+  -- `maskedPageMapRights` and `maskedPageMapAttr` are that mask, applied in
+  -- `vspaceMapArgsOfWords` before this kernel's W^X check.
+  | .vspaceMap       => none
+  -- `seL4_ARM_Page_Unmap` (`decodeARMFrameInvocation`) checks no right either.
+  | .vspaceUnmap     => none
   -- WS-SM SM7.D: publishing freshly-written code requires the **write** right
   -- on the page's capability.  seL4's `Page_Unify_Instruction` needs only the
   -- frame cap; requiring write is the least-privilege reading of the same
   -- authority — the operation exists to push *the caller's own stores* to the
   -- Point of Unification, so the subject that needs it is by construction one
   -- that could write the page.  A read-only holder gains nothing by unifying.
-  | .vspaceUnifyInstruction => .write
+  | .vspaceUnifyInstruction => some .write
   -- WS-SX SX6.7: the declassifications are invocations of the audit-trail
   -- capability, and recording a downgrade appends to the trail, so each takes
   -- the trail's **write** right, the drain's.  The object released into is
@@ -1387,62 +1396,64 @@ def syscallRequiredRight : SyscallId → AccessRight
   -- and the data-carrying one signals the notification, which the ordinary
   -- `.notificationSignal` also asks write for — the declassification is an
   -- *additional* gate on top of that authority, never a substitute for it.
-  | .declassify         => .write
-  | .declassifySignal   => .write
+  | .declassify         => some .write
+  | .declassifySignal   => some .write
   -- WS-SM SM9.A.10: the audit reader needs the **read** right and the drain the
   -- **write** right, on an audit capability (`extractAuditAuthority` is the
   -- first gate; this is the second).  Two rights on one target rather than one
   -- syscall with a mode operand, so a monitoring deployment can mint a
   -- read-only audit capability that provably cannot drain.
-  | .auditRead          => .read
-  | .auditDrain         => .write
-  | .serviceRegister    => .write
-  | .serviceRevoke      => .write
-  | .serviceQuery       => .read
-  | .notificationSignal => .write
-  | .notificationWait   => .read
-  | .replyRecv          => .read
-  | .schedContextConfigure => .write
-  | .schedContextBind      => .write
-  | .schedContextUnbind    => .write
-  | .schedContextUnbindObject => .write
-  | .tcbSuspend            => .write
-  | .tcbResume             => .write
-  | .tcbSetPriority        => .write
-  | .tcbSetMCPriority      => .write
-  | .tcbSetIPCBuffer       => .write
-  | .tcbSetAffinity        => .write
+  | .auditRead          => some .read
+  | .auditDrain         => some .write
+  | .serviceRegister    => some .write
+  | .serviceRevoke      => some .write
+  | .serviceQuery       => some .read
+  | .notificationSignal => some .write
+  | .notificationWait   => some .read
+  | .replyRecv          => some .read
+  | .schedContextConfigure => some .write
+  -- **WS-SX SX44**: `decodeSchedContext_Bind` (`src/object/schedcontext.c`)
+  -- checks no right of the context capability nor of the thread or
+  -- notification capability it binds (`resolveSchedContextBindThread`).
+  | .schedContextBind      => none
+  | .schedContextUnbind    => some .write
+  | .schedContextUnbindObject => some .write
+  | .tcbSuspend            => some .write
+  | .tcbResume             => some .write
+  | .tcbSetPriority        => some .write
+  | .tcbSetMCPriority      => some .write
+  | .tcbSetIPCBuffer       => some .write
+  | .tcbSetAffinity        => some .write
   -- **WS-BP BP7.1 (`v0.36.11`)**: setting a thread's roots is configuring the
   -- thread — the write right on its TCB, like every thread-configuration arm.
-  | .tcbSetSpace           => .write
+  | .tcbSetSpace           => some .write
   -- **WS-BP BP7.1 (`v0.36.12`)**: installing or removing a page table changes
   -- the table object — the write right on the table capability.
-  | .pageTableMap          => .write
-  | .pageTableUnmap        => .write
-  | .tcbBindNotification   => .write
-  | .tcbUnbindNotification => .write
+  | .pageTableMap          => some .write
+  | .pageTableUnmap        => some .write
+  | .tcbBindNotification   => some .write
+  | .tcbUnbindNotification => some .write
   -- PR #822 Phase H: deriving a reply cap from the object cap to a Reply requires
   -- grant authority on that object cap (consistent with the cspaceMint/Copy/Move family).
-  | .mintReplyCap          => .grant
+  | .mintReplyCap          => some .grant
   -- WS-ZA ZA4.3: a yield invokes no capability — `dispatchSyscallChecked`
-  -- runs it before any gate is built — so no right is
-  -- ever checked for it.  `.read`, the weakest, is the value a gate would carry.
-  | .yield                 => .read
+  -- runs it before any gate is built — so no right is ever checked for it.
+  | .yield                 => none
   -- WS-ZA ZA6.9: the Consumed invocation writes the context (its consumed time
   -- is reset), so it carries the write right Bind and Unbind carry; seL4's
   -- scheduling-context capability has no rights of its own to check.
-  | .schedContextConsumed  => .write
-  | .schedContextYieldTo   => .write
+  | .schedContextConsumed  => some .write
+  | .schedContextYieldTo   => some .write
   -- WS-ZA ZA6.32: the acknowledge writes the interrupt controller's mask for
   -- the line; seL4's interrupt-handler capability has no rights of its own to
   -- check, so it carries the write right the other writing invocations carry.
-  | .irqHandlerAck         => .write
+  | .irqHandlerAck         => some .write
   -- WS-ZA ZA6.32: seL4's interrupt-control and interrupt-handler capabilities
   -- carry no rights of their own; the issue, bind and unbind write kernel
   -- state, so each carries the write right the other writing invocations do.
-  | .irqControlGet         => .write
-  | .irqHandlerSetNotification => .write
-  | .irqHandlerClear       => .write
+  | .irqControlGet         => some .write
+  | .irqHandlerSetNotification => some .write
+  | .irqHandlerClear       => some .write
 
 /-- Whether the object `id` names is of kind `kind`, read in place.
 
@@ -1568,7 +1579,7 @@ def syscallInvokeTyped (sid : SyscallId) (gate : SyscallGate)
       | some (_, f) => .error (.failedLookup false f)
       | none =>
         if !syscallTargetAccepted sid st' cap then .error (.invalidCapability 0)
-        else if cap.hasRight gate.requiredRight then op cap st'
+        else if cap.admitsRight gate.requiredRight then op cap st'
         else .error (syscallMissingRightError sid)
 
 /-- **The syscalls that receive on the invoked capability**, seL4's
@@ -1645,7 +1656,7 @@ right, or names a notification bound to another thread.  seL4 raises a capabilit
 def receiveGateRefuses (sid : SyscallId) (tid : SeLe4n.ThreadId) (st : SystemState)
     (cap : Capability) : Bool :=
   syscallReceivesOnCap sid &&
-    (!syscallTargetAccepted sid st cap || !cap.hasRight (syscallRequiredRight sid) ||
+    (!syscallTargetAccepted sid st cap || !cap.admitsRight (syscallRequiredRight sid) ||
       receiveBoundRefuses sid tid st cap)
 
 /-- **The capability fault a receive's reply capability raises**
@@ -1967,7 +1978,7 @@ theorem syscallInvokeTyped_ok (sid : SyscallId) (gate : SyscallGate)
     | none =>
     simp only at hOk
     by_cases hT : syscallTargetAccepted sid stR cap = true
-    · by_cases hRt : cap.hasRight gate.requiredRight = true
+    · by_cases hRt : cap.admitsRight gate.requiredRight = true
       · simp only [hT, hRt, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hOk
         exact ⟨cap, by simp only [syscallLookupCap, hR, hRt, ↓reduceIte], hT, hOk⟩
       · simp only [hT, hRt, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hOk
@@ -1998,7 +2009,7 @@ theorem syscallInvokeTyped_requires_right (sid : SyscallId)
     (hOk : syscallInvokeTyped sid gate xf op st = .ok (a, st')) :
     ∃ cap ref, gate.lookupSlot st = .ok ref ∧
                SystemState.lookupSlotCap st ref = some cap ∧
-               cap.hasRight gate.requiredRight = true := by
+               cap.admitsRight gate.requiredRight = true := by
   obtain ⟨cap, hL, _, _⟩ := syscallInvokeTyped_ok sid gate op st a st' hOk
   obtain ⟨ref, hRes, hSlot, hRight, _⟩ :=
     syscallLookupCap_implies_capability_held gate st cap st hL
@@ -2018,7 +2029,7 @@ theorem resolveAddressBits_callers_check_rights (sid : SyscallId)
     ∃ cap ref,
       gate.lookupSlot st = .ok ref ∧
       SystemState.lookupSlotCap st ref = some cap ∧
-      cap.hasRight gate.requiredRight = true :=
+      cap.admitsRight gate.requiredRight = true :=
   syscallInvokeTyped_requires_right sid gate op st a st' hOk
 
 /-- AN7-E (API-M01): the resolver on an empty address array resolves
@@ -2450,7 +2461,7 @@ def resolveSchedContextBindThread (callerTid : SeLe4n.ThreadId)
         callerId      := callerTid
         cspaceRootCap := callerTcb.spaceCells[0]
         capAddr       := args.tcbCPtr
-        requiredRight := .write
+        requiredRight := none
       }
       match syscallLookupArgumentCap bindThreadCapNumber tcbGate st with
       | .error e => .error e
@@ -2479,8 +2490,7 @@ theorem resolveSchedContextBindThread_ok_authorised
       syscallLookupCap
         { callerId := callerTid, cspaceRootCap := callerTcb.spaceCells[0],
           capAddr := args.tcbCPtr,
-          requiredRight := .write } st = .ok (tcbCap, st) ∧
-      tcbCap.hasRight .write = true ∧
+          requiredRight := none } st = .ok (tcbCap, st) ∧
       tcbCap.target = .object v.val.toObjId ∧
       (∃ tcb, st.getTcb? v.val = some tcb) := by
   unfold resolveSchedContextBindThread syscallLookupArgumentCap at h
@@ -2497,13 +2507,13 @@ theorem resolveSchedContextBindThread_ok_authorised
       cases hLk : syscallLookupCap
           { callerId := callerTid, cspaceRootCap := callerTcb.spaceCells[0],
             capAddr := args.tcbCPtr,
-            requiredRight := .write } st with
+            requiredRight := none } st with
       | error e => rw [hLk] at h; cases h
       | ok pair =>
         obtain ⟨tcbCap, s'⟩ := pair
         rw [hLk] at h
         simp only at h
-        obtain ⟨_, _, _, hRight, hSt⟩ :=
+        obtain ⟨_, _, _, _, hSt⟩ :=
           syscallLookupCap_implies_capability_held _ st tcbCap s' hLk
         rw [hSt] at hLk
         cases hTgt : tcbCap.target
@@ -2532,7 +2542,7 @@ theorem resolveSchedContextBindThread_ok_authorised
               by first | exact hArgs | rfl,
               by first | exact hCaller | rfl,
               by first | exact hLk | rw [hSt],
-              hRight, ?_, ⟨tcb, by rw [hVal]; exact hTcb⟩⟩
+              ?_, ⟨tcb, by rw [hVal]; exact hTcb⟩⟩
             rw [hVal]
             first
               | exact hTgt
@@ -2565,7 +2575,7 @@ def resolveSchedContextBindNotificationCode (callerTid : SeLe4n.ThreadId)
         callerId      := callerTid
         cspaceRootCap := callerTcb.spaceCells[0]
         capAddr       := args.tcbCPtr
-        requiredRight := .write
+        requiredRight := none
       }
       match syscallLookupArgumentCap bindThreadCapNumber gate st with
       | .error _ => 0
@@ -2584,7 +2594,7 @@ theorem resolveSchedContextBindNotificationCode_eq_zero_of_thread
     {st : SystemState} {v : SeLe4n.ValidThreadId}
     (h : resolveSchedContextBindThread callerTid args? st = .ok v) :
     resolveSchedContextBindNotificationCode callerTid args? st = 0 := by
-  obtain ⟨args, callerTcb, tcbCap, hA, hC, hLk, -, hT, tcb, hTcb⟩ :=
+  obtain ⟨args, callerTcb, tcbCap, hA, hC, hLk, hT, tcb, hTcb⟩ :=
     resolveSchedContextBindThread_ok_authorised callerTid args? st v h
   have hN : st.getNotification? v.val.toObjId = none := by
     cases e : st.getNotification? v.val.toObjId with
@@ -2782,7 +2792,7 @@ def resolveVSpaceMapFrame (callerTid : SeLe4n.ThreadId) (args : VSpaceMapArgs)
       callerId      := callerTid
       cspaceRootCap := callerTcb.spaceCells[0]
       capAddr       := args.frame
-      requiredRight := .read
+      requiredRight := none
     }
     match syscallLookupArgumentCap vspaceMapFrameCapNumber frameGate st with
     | .error e => .error e
@@ -2812,7 +2822,7 @@ capability naming a kernel-reserved idle object refused as an empty slot is
 gate), and the capability must name an object.  Inlined, so a caller that
 reads part of the answer builds no triple. -/
 @[inline] def resolveCallerCapSlot (callerTid : SeLe4n.ThreadId) (addr : SeLe4n.CPtr)
-    (right : AccessRight) (st : SystemState) :
+    (right : Option AccessRight) (st : SystemState) :
     Except KernelError (CSpaceAddr × Capability × SeLe4n.ObjId) :=
   match st.getTcb? callerTid with
   | none => .error .objectNotFound
@@ -2824,7 +2834,7 @@ reads part of the answer builds no triple. -/
       | none => .error (.invalidCapability 0)
       | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0)
-        else if cap.hasRight right then
+        else if cap.admitsRight right then
           match cap.target with
           | .object oid => .ok (ref, cap, oid)
           | _ => .error (.invalidCapability 0)
@@ -2833,13 +2843,13 @@ reads part of the answer builds no triple. -/
 /-- What `resolveCallerCapSlot` answers is a slot of the caller's CSpace holding
 a capability with the right asked for, naming the object returned. -/
 theorem resolveCallerCapSlot_ok (callerTid : SeLe4n.ThreadId) (addr : SeLe4n.CPtr)
-    (right : AccessRight) (st : SystemState) (ref : CSpaceAddr) (cap : Capability)
+    (right : Option AccessRight) (st : SystemState) (ref : CSpaceAddr) (cap : Capability)
     (oid : SeLe4n.ObjId) (h : resolveCallerCapSlot callerTid addr right st = .ok (ref, cap, oid)) :
     ∃ (callerTcb : TCB),
       st.getTcb? callerTid = some callerTcb ∧
       lookupSlot callerTcb addr st = .ok ref ∧
       SystemState.lookupSlotCap st ref = some cap ∧
-      cap.hasRight right = true ∧ cap.target = .object oid := by
+      cap.admitsRight right = true ∧ cap.target = .object oid := by
   unfold resolveCallerCapSlot at h
   cases hCaller : st.getTcb? callerTid with
   | none => rw [hCaller] at h; cases h
@@ -2874,7 +2884,7 @@ message-register address** — `resolveCallerCapSlot`'s answer without the slot,
 so the two cannot disagree on a resolution or a refusal.  Returned with the
 capability, so a caller may ask for a second right beside the gate's. -/
 def resolveCallerCapObject (callerTid : SeLe4n.ThreadId) (addr : SeLe4n.CPtr)
-    (right : AccessRight) (st : SystemState) :
+    (right : Option AccessRight) (st : SystemState) :
     Except KernelError (Capability × SeLe4n.ObjId) :=
   match resolveCallerCapSlot callerTid addr right st with
   | .error e => .error e
@@ -2883,13 +2893,13 @@ def resolveCallerCapObject (callerTid : SeLe4n.ThreadId) (addr : SeLe4n.CPtr)
 /-- What `resolveCallerCapObject` answers is a capability the caller holds in
 its own CSpace, carrying the right asked for, naming the object returned. -/
 theorem resolveCallerCapObject_ok (callerTid : SeLe4n.ThreadId) (addr : SeLe4n.CPtr)
-    (right : AccessRight) (st : SystemState) (cap : Capability) (oid : SeLe4n.ObjId)
+    (right : Option AccessRight) (st : SystemState) (cap : Capability) (oid : SeLe4n.ObjId)
     (h : resolveCallerCapObject callerTid addr right st = .ok (cap, oid)) :
     ∃ (callerTcb : TCB) (ref : CSpaceAddr),
       st.getTcb? callerTid = some callerTcb ∧
       lookupSlot callerTcb addr st = .ok ref ∧
       SystemState.lookupSlotCap st ref = some cap ∧
-      cap.hasRight right = true ∧ cap.target = .object oid := by
+      cap.admitsRight right = true ∧ cap.target = .object oid := by
   unfold resolveCallerCapObject at h
   cases hS : resolveCallerCapSlot callerTid addr right st with
   | error e => rw [hS] at h; cases h
@@ -2966,7 +2976,7 @@ reference or result triple is built (`resolveCallerCapSlotK_eq`); a failed
 lookup reaches `onErr` as seL4's `FailedLookup` rebuilt from the walk's
 words. -/
 @[inline] def resolveCallerCapSlotK {α : Type} (callerTid : SeLe4n.ThreadId)
-    (addr : SeLe4n.CPtr) (right : AccessRight) (st : SystemState)
+    (addr : SeLe4n.CPtr) (right : Option AccessRight) (st : SystemState)
     (onErr : KernelError → α)
     (onOk : SeLe4n.ObjId → SeLe4n.Slot → Capability → SeLe4n.ObjId → α) : α :=
   match st.getTcb? callerTid with
@@ -2979,14 +2989,14 @@ words. -/
         | none => onErr (.invalidCapability 0)
         | some cap =>
           if SeLe4n.Kernel.capTargetsReservedKernelObject cap then onErr (.invalidCapability 0)
-          else if cap.hasRight right then
+          else if cap.admitsRight right then
             match cap.target with
             | .object oid => onOk cnode slot cap oid
             | _ => onErr (.invalidCapability 0)
           else onErr .illegalAuthority)
 
 theorem resolveCallerCapSlotK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
-    (addr : SeLe4n.CPtr) (right : AccessRight) (st : SystemState)
+    (addr : SeLe4n.CPtr) (right : Option AccessRight) (st : SystemState)
     (onErr : KernelError → α)
     (onOk : SeLe4n.ObjId → SeLe4n.Slot → Capability → SeLe4n.ObjId → α) :
     resolveCallerCapSlotK callerTid addr right st onErr onOk =
@@ -3010,7 +3020,7 @@ theorem resolveCallerCapSlotK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
         simp only []
         by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true
         · simp only [hIdle, ↓reduceIte]
-        · by_cases hR : cap.hasRight right = true
+        · by_cases hR : cap.admitsRight right = true
           · simp only [hIdle, hR, Bool.false_eq_true, ↓reduceIte]
             cases cap.target <;> rfl
           · simp only [hIdle, hR, Bool.false_eq_true, ↓reduceIte]
@@ -3020,12 +3030,12 @@ theorem resolveCallerCapSlotK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
 forms share one resolution as their direct forms do; no gate, slot reference,
 capability pair or result cell is built (`resolveCallerCapObjectK_eq`). -/
 @[inline] def resolveCallerCapObjectK {α : Type} (callerTid : SeLe4n.ThreadId)
-    (addr : SeLe4n.CPtr) (right : AccessRight) (st : SystemState)
+    (addr : SeLe4n.CPtr) (right : Option AccessRight) (st : SystemState)
     (onErr : KernelError → α) (onOk : Capability → SeLe4n.ObjId → α) : α :=
   resolveCallerCapSlotK callerTid addr right st onErr (fun _ _ cap oid => onOk cap oid)
 
 theorem resolveCallerCapObjectK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
-    (addr : SeLe4n.CPtr) (right : AccessRight) (st : SystemState)
+    (addr : SeLe4n.CPtr) (right : Option AccessRight) (st : SystemState)
     (onErr : KernelError → α) (onOk : Capability → SeLe4n.ObjId → α) :
     resolveCallerCapObjectK callerTid addr right st onErr onOk =
       match resolveCallerCapObject callerTid addr right st with
@@ -3188,7 +3198,7 @@ theorem resolveServiceEndpoint_ok (sid : SyscallId) (tid : SeLe4n.ThreadId) (xc 
     (h : resolveServiceEndpoint sid tid xc st = .ok (cap, epId)) :
     ∃ addr, callerExtraCapAddr? st tid xc 0 = some addr ∧
       syscallOperandCap? st tid addr = some cap ∧ cap.target = .object epId ∧
-      cap.hasRight (syscallRequiredRight sid) = true ∧
+      cap.admitsRight (syscallRequiredRight sid) = true ∧
       objectKindIs st epId .endpoint = true := by
   unfold resolveServiceEndpoint at h
   cases hA : callerExtraCapAddr? st tid xc 0 with
@@ -3425,14 +3435,13 @@ result triple is built (`resolveVSpaceMapFrameK_eq`). -/
         | some cap =>
           if SeLe4n.Kernel.capTargetsReservedKernelObject cap then
             onErr (.invalidCapability vspaceMapFrameCapNumber)
-          else if cap.hasRight .read then
+          else
             match cap.target with
             | .object frameObjId =>
               match st.getFrame? frameObjId with
               | none => onErr (.invalidCapability vspaceMapFrameCapNumber)
               | some frame => onOk cnode slot cap frame
-            | _ => onErr (.invalidCapability vspaceMapFrameCapNumber)
-          else onErr .illegalAuthority)
+            | _ => onErr (.invalidCapability vspaceMapFrameCapNumber))
 
 theorem resolveVSpaceMapFrameK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
     (args : VSpaceMapArgs) (st : SystemState) (onErr : KernelError → α)
@@ -3460,16 +3469,14 @@ theorem resolveVSpaceMapFrameK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
         simp only []
         by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true
         · simp only [hIdle, ↓reduceIte, KernelError.forArgumentCap]
-        · by_cases hR : cap.hasRight .read = true
-          · simp only [hIdle, hR, Bool.false_eq_true, ↓reduceIte]
-            cases cap.target with
-            | object fid =>
-              simp only []
-              cases st.getFrame? fid with
-              | none => rfl
-              | some frame => simp only [hRes]
-            | _ => rfl
-          · simp only [hIdle, hR, Bool.false_eq_true, ↓reduceIte, KernelError.forArgumentCap]
+        · simp only [hIdle, Bool.false_eq_true, ↓reduceIte, Capability.admitsRight_none]
+          cases cap.target with
+          | object fid =>
+            simp only []
+            cases st.getFrame? fid with
+            | none => rfl
+            | some frame => simp only [hRes]
+          | _ => rfl
 
 /-- **The source facts the `.tcbSetSpace` arm rests on**: the CSpace root's
 source is a slot of the caller's CSpace holding a capability to a CNode that
@@ -4036,7 +4043,7 @@ def irqHandlerSetNotificationFromCap (tid : SeLe4n.ThreadId)
     match args? with
     | .error e => .error e
     | .ok args =>
-      match resolveCallerCapSlot tid args.notificationCPtr .write st with
+      match resolveCallerCapSlot tid args.notificationCPtr (some .write) st with
       | .error e => .error (e.forArgumentCap irqHandlerNotificationCapNumber)
       | .ok (src, _, _) => irqHandlerSetNotification executingCore line src st
 
@@ -4090,7 +4097,7 @@ theorem irqHandlerSetNotificationFromCap_ok (tid : SeLe4n.ThreadId)
   | ok args =>
     rw [hD] at h
     simp only at h
-    cases hS : resolveCallerCapSlot tid args.notificationCPtr .write st with
+    cases hS : resolveCallerCapSlot tid args.notificationCPtr (some .write) st with
     | error e => rw [hS] at h; cases h
     | ok q =>
       obtain ⟨src, _, _⟩ := q
@@ -4188,8 +4195,7 @@ theorem resolveVSpaceMapFrame_ok_authorised
       syscallLookupCap
         { callerId := callerTid, cspaceRootCap := callerTcb.spaceCells[0],
           capAddr := args.frame,
-          requiredRight := .read } st = .ok (frameCap, st) ∧
-      frameCap.hasRight .read = true ∧
+          requiredRight := none } st = .ok (frameCap, st) ∧
       frameCap.target = .object frameObjId ∧
       st.getFrame? frameObjId = some frame ∧
       lookupSlot callerTcb args.frame st = .ok frameSlot ∧
@@ -4203,13 +4209,13 @@ theorem resolveVSpaceMapFrame_ok_authorised
     cases hLk : syscallLookupCap
         { callerId := callerTid, cspaceRootCap := callerTcb.spaceCells[0],
           capAddr := args.frame,
-          requiredRight := .read } st with
+          requiredRight := none } st with
     | error e => rw [hLk] at h; cases h
     | ok pair =>
       obtain ⟨cap', s'⟩ := pair
       rw [hLk] at h
       simp only at h
-      obtain ⟨_, _, _, hRight, hSt⟩ :=
+      obtain ⟨_, _, _, _, hSt⟩ :=
         syscallLookupCap_implies_capability_held _ st cap' s' hLk
       rw [hSt] at hLk
       -- The slot the gate's lookup read the capability from.
@@ -4240,18 +4246,19 @@ theorem resolveVSpaceMapFrame_ok_authorised
             subst hS; subst hCap; subst hFr
             exact ⟨callerTcb, frameObjId,
               by first | exact hCaller | rfl,
-              hLk, hRight, hTgt, hF, hRef, hSlotOf _ hRef⟩
+              hLk, hTgt, hF, hRef, hSlotOf _ hRef⟩
       all_goals (rw [hTgt] at h; cases h)
 
 /-- **WS-BP BP7.1: what a frame capability authorises a mapping to do.**
 
 Two refusals, each the fact a hardware mapping of this frame would otherwise
 violate.  (W^X needs no third: the front already refuses a writable-and-
-executable request, through `vspaceMapArgsOfWords`.)  A **writable** mapping needs a frame capability carrying `.write` —
-the capability bounds the access the mapping grants, as seL4's `maskVMRights`
-bounds it; here an over-reaching request is refused rather than silently
-narrowed, so a caller learns the mapping it asked for is not the one it holds
-authority for.
+executable request, through `vspaceMapArgsOfWords`.)  A **writable** mapping needs a frame capability carrying `.write`.
+Since WS-SX SX44 the request reaching here is already masked by the invoked
+frame capability's rights, as seL4's `maskVMRights` masks it
+(`maskedPageMapRights`, applied in `vspaceMapArgsOfWords`), so the decode never
+asks write of a capability without it; this check states the bound the mask
+gives, for the capability the map resolves (`frameMappingAdmissible_write`).
 
 And a mapping carries **the frame's own memory type** (`.policyDenied`, the
 error `validateVSpaceMapPermsForMemoryKind` already returns for a device
@@ -4535,7 +4542,7 @@ theorem vspaceMapFromFrameCap_ok_records (tid : SeLe4n.ThreadId) (executingCore 
         some (frameCap.withMapping (some { asid := args.asid, vaddr := args.vaddr, epoch := epoch })) := by
   obtain ⟨frameSlot, frameCap, frame, st1, hR, -, -, -, -, hMap, epoch, st2, hT, hRec⟩ :=
     vspaceMapFromFrameCap_ok tid executingCore args st st' h
-  obtain ⟨_, _, _, _, _, _, _, -, hSlotCap⟩ :=
+  obtain ⟨_, _, _, _, _, _, -, hSlotCap⟩ :=
     resolveVSpaceMapFrame_ok_authorised tid args st frameSlot frameCap frame hR
   refine ⟨frameSlot, frameCap, epoch, hSlotCap, ?_⟩
   obtain ⟨cn, cap, hCn, hLk, hStore⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
@@ -4618,9 +4625,9 @@ the address is tested (`vspaceMapArgsOfWords`).  The answer is the root and
 the operands the map arm acts on, its ASID the root's own and its frame the
 invoked capability `frameCPtr`. -/
 def resolvePageMapOperands (tid : SeLe4n.ThreadId) (frameCPtr rootCPtr : SeLe4n.CPtr)
-    (words : PageMapArgs) (st : SystemState) :
+    (frameCap : Capability) (words : PageMapArgs) (st : SystemState) :
     Except KernelError (SeLe4n.ObjId × VSpaceMapArgs) :=
-  match resolveCallerCapObject tid rootCPtr .write st with
+  match resolveCallerCapObject tid rootCPtr (some .write) st with
   | .error e => .error (e.forArgumentCap pageMapVSpaceCapNumber)
   | .ok (_, rootId) =>
     match st.getVSpaceRoot? rootId with
@@ -4631,7 +4638,7 @@ def resolvePageMapOperands (tid : SeLe4n.ThreadId) (frameCPtr rootCPtr : SeLe4n.
       | some (boundId, _) =>
         if boundId != rootId then .error (.invalidCapability pageMapVSpaceCapNumber)
         else
-          match vspaceMapArgsOfWords words root.asid frameCPtr with
+          match vspaceMapArgsOfWords words (frameCap.hasRight .read) (frameCap.hasRight .write) root.asid frameCPtr with
           | .error e => .error e
           | .ok args => .ok (rootId, args)
 
@@ -4639,9 +4646,9 @@ def resolvePageMapOperands (tid : SeLe4n.ThreadId) (frameCPtr rootCPtr : SeLe4n.
 `resolveCallerCapObjectK`: no capability pair, root pair or result pair is
 built (`resolvePageMapOperandsK_eq`). -/
 @[inline] def resolvePageMapOperandsK {α : Type} (tid : SeLe4n.ThreadId)
-    (frameCPtr rootCPtr : SeLe4n.CPtr) (words : PageMapArgs) (st : SystemState)
+    (frameCPtr rootCPtr : SeLe4n.CPtr) (frameCap : Capability) (words : PageMapArgs) (st : SystemState)
     (onErr : KernelError → α) (onOk : SeLe4n.ObjId → VSpaceMapArgs → α) : α :=
-  resolveCallerCapObjectK tid rootCPtr .write st
+  resolveCallerCapObjectK tid rootCPtr (some .write) st
     (KernelError.argumentCapRefusal pageMapVSpaceCapNumber onErr)
     (fun _ rootId =>
       match st.getVSpaceRoot? rootId with
@@ -4652,20 +4659,20 @@ built (`resolvePageMapOperandsK_eq`). -/
         | some (boundId, _) =>
           if boundId != rootId then onErr (.invalidCapability pageMapVSpaceCapNumber)
           else
-            match vspaceMapArgsOfWords words root.asid frameCPtr with
+            match vspaceMapArgsOfWords words (frameCap.hasRight .read) (frameCap.hasRight .write) root.asid frameCPtr with
             | .error e => onErr e
             | .ok args => onOk rootId args)
 
 theorem resolvePageMapOperandsK_eq {α : Type} (tid : SeLe4n.ThreadId)
-    (frameCPtr rootCPtr : SeLe4n.CPtr) (words : PageMapArgs) (st : SystemState)
+    (frameCPtr rootCPtr : SeLe4n.CPtr) (frameCap : Capability) (words : PageMapArgs) (st : SystemState)
     (onErr : KernelError → α) (onOk : SeLe4n.ObjId → VSpaceMapArgs → α) :
-    resolvePageMapOperandsK tid frameCPtr rootCPtr words st onErr onOk =
-      match resolvePageMapOperands tid frameCPtr rootCPtr words st with
+    resolvePageMapOperandsK tid frameCPtr rootCPtr frameCap words st onErr onOk =
+      match resolvePageMapOperands tid frameCPtr rootCPtr frameCap words st with
       | .error e => onErr e
       | .ok (rootId, args) => onOk rootId args := by
   unfold resolvePageMapOperandsK resolvePageMapOperands
   rw [resolveCallerCapObjectK_eq]
-  cases resolveCallerCapObject tid rootCPtr .write st with
+  cases resolveCallerCapObject tid rootCPtr (some .write) st with
   | error e => rfl
   | ok p =>
     obtain ⟨_, rootId⟩ := p
@@ -4681,22 +4688,22 @@ theorem resolvePageMapOperandsK_eq {α : Type} (tid : SeLe4n.ThreadId)
         simp only []
         split
         · rfl
-        · cases vspaceMapArgsOfWords words root.asid frameCPtr <;> rfl
+        · cases vspaceMapArgsOfWords words (frameCap.hasRight .read) (frameCap.hasRight .write) root.asid frameCPtr <;> rfl
 
 /-- **What an admitted `seL4_ARM_Page_Map` front answers**: the root is one the
 caller holds a writable capability to, a VSpace root in the store, the one its
 own ASID resolves to (`vspaceCapAuthorizesAsid` holds of that capability and
 the operands' ASID), and the operands name the invoked frame capability. -/
 theorem resolvePageMapOperands_ok {tid : SeLe4n.ThreadId} {frameCPtr rootCPtr : SeLe4n.CPtr}
-    {words : PageMapArgs} {st : SystemState} {rootId : SeLe4n.ObjId} {args : VSpaceMapArgs}
-    (h : resolvePageMapOperands tid frameCPtr rootCPtr words st = .ok (rootId, args)) :
+    {frameCap : Capability} {words : PageMapArgs} {st : SystemState} {rootId : SeLe4n.ObjId} {args : VSpaceMapArgs}
+    (h : resolvePageMapOperands tid frameCPtr rootCPtr frameCap words st = .ok (rootId, args)) :
     ∃ rootCap root,
-      resolveCallerCapObject tid rootCPtr .write st = .ok (rootCap, rootId) ∧
+      resolveCallerCapObject tid rootCPtr (some .write) st = .ok (rootCap, rootId) ∧
       st.getVSpaceRoot? rootId = some root ∧ args.asid = root.asid ∧
       args.frame = frameCPtr ∧
       ∃ r, Architecture.resolveAsidRoot st args.asid = some (rootId, r) := by
   unfold resolvePageMapOperands at h
-  cases hR : resolveCallerCapObject tid rootCPtr .write st with
+  cases hR : resolveCallerCapObject tid rootCPtr (some .write) st with
   | error e => rw [hR] at h; cases h
   | ok p =>
     obtain ⟨rootCap, rid⟩ := p
@@ -4717,7 +4724,7 @@ theorem resolvePageMapOperands_ok {tid : SeLe4n.ThreadId} {frameCPtr rootCPtr : 
         · cases h
         · rename_i hB
           have hEq : boundId = rid := by simpa using hB
-          cases hW : vspaceMapArgsOfWords words root.asid frameCPtr with
+          cases hW : vspaceMapArgsOfWords words (frameCap.hasRight .read) (frameCap.hasRight .write) root.asid frameCPtr with
           | error e => rw [hW] at h; cases h
           | ok a =>
             rw [hW] at h
@@ -4851,7 +4858,7 @@ binds, so the two tiers cannot disagree about which notification is bound. -/
           callerId      := tid
           cspaceRootCap := callerTcb.spaceCells[0]
           capAddr       := args.notificationCPtr
-          requiredRight := .read
+          requiredRight := some .read
         }
         match resolveBindNotificationCap ntfnGate st with
         | .error e => .error e
@@ -4963,7 +4970,7 @@ def dispatchCapabilityOnly (decoded : SyscallDecodeResult)
             match callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0 with
             | none => .error .truncatedMessage
             | some rootCPtr =>
-              match resolvePageMapOperands tid decoded.capAddr rootCPtr words st with
+              match resolvePageMapOperands tid decoded.capAddr rootCPtr cap words st with
               | .error e => .error e
               | .ok (_, args) => vspaceMapOrRemapFromFrameCap tid executingCore args st
     | _ => fun _ => .error (.invalidCapability 0)
@@ -5444,7 +5451,7 @@ def dispatchCapabilityOnly (decoded : SyscallDecodeResult)
         match callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0 with
         | none => .error .truncatedMessage
         | some rootCPtr =>
-          match resolveCallerCapObject tid rootCPtr .write st with
+          match resolveCallerCapObject tid rootCPtr (some .write) st with
           | .error e => .error (e.forArgumentCap Architecture.pageTableMapRootCapNumber)
           | .ok (_, rootId) => Architecture.pageTableMap objId rootId args.vaddr st
     | _ => fun _ => .error (.invalidCapability 0)
@@ -5581,7 +5588,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
           | none => simp only [hX] at hStep; cases hStep
           | some rootCPtr =>
           simp only [hX] at hStep
-          cases hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr words st with
+          cases hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr cap words st with
           | error e => simp only [hOps] at hStep; cases hStep
           | ok p =>
           obtain ⟨_, args⟩ := p
@@ -5828,7 +5835,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
           | some callerTcb =>
               simp only [hCaller] at hStep
               try dsimp only [] at hStep
-              cases hCap2 : resolveBindNotificationCap { callerId := tid, cspaceRootCap := callerTcb.spaceCells[0], capAddr := args.notificationCPtr, requiredRight := .read } st with
+              cases hCap2 : resolveBindNotificationCap { callerId := tid, cspaceRootCap := callerTcb.spaceCells[0], capAddr := args.notificationCPtr, requiredRight := some .read } st with
               | error e => simp only [hCap2] at hStep; cases hStep
               | ok notifId =>
                   simp only [hCap2] at hStep
@@ -6042,7 +6049,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
           | none => simp only [hX] at hStep; cases hStep
           | some rootCPtr =>
             simp only [hX] at hStep
-            cases hR : resolveCallerCapObject tid rootCPtr .write st with
+            cases hR : resolveCallerCapObject tid rootCPtr (some .write) st with
             | error e => simp only [hR] at hStep; cases hStep
             | ok p =>
                 obtain ⟨_, rootId⟩ := p
@@ -7398,7 +7405,7 @@ def dispatchWithCapChecked (ctx : LabelingContext)
       match extractAuditAuthority cap with
       | .error e => .error e
       | .ok () =>
-        if cap.hasRight gate.requiredRight then
+        if cap.admitsRight gate.requiredRight then
           match decodeAuditReadArgs decoded with
           | .error e => .error e
           | .ok args =>
@@ -7440,7 +7447,7 @@ def dispatchWithCapChecked (ctx : LabelingContext)
       match extractAuditAuthority cap with
       | .error e => .error e
       | .ok () =>
-        if cap.hasRight gate.requiredRight then
+        if cap.admitsRight gate.requiredRight then
           match decodeAuditDrainArgs decoded with
           | .error e => .error e
           | .ok args =>
@@ -7492,7 +7499,7 @@ def replyRecvReceiveEndpoint (ctx : LabelingContext) (gate : SyscallGate)
   | .error e => .error e
   | .ok (cap, _) =>
     if !syscallTargetAccepted .replyRecv st cap then .error (.invalidCapability 0)
-    else if !cap.hasRight gate.requiredRight then .error (syscallMissingRightError .replyRecv)
+    else if !cap.admitsRight gate.requiredRight then .error (syscallMissingRightError .replyRecv)
     else
       match cap.target with
       | .object epId =>
@@ -8105,7 +8112,7 @@ theorem replyRecvReplyLegEdges_of_answering {ctx : LabelingContext}
         · cases hA
           unfold lookupReplyCap at hL
           cases hS : syscallLookupCap { { replyRecvCallerGate decoded tid tcb with
-              capAddr := decoded.replyCPtr } with requiredRight := .write } st with
+              capAddr := decoded.replyCPtr } with requiredRight := some .write } st with
           | error e => rw [hS] at hL; cases hL
           | ok r =>
             obtain ⟨rc, s'⟩ := r
@@ -8646,7 +8653,7 @@ theorem replyRecvReceiveEndpoint_flow {ctx : LabelingContext} {gate : SyscallGat
     dsimp only at h
     by_cases hA : syscallTargetAccepted .replyRecv st cap = true
     · rw [hA, if_neg (by decide)] at h
-      by_cases hRt : cap.hasRight gate.requiredRight = true
+      by_cases hRt : cap.admitsRight gate.requiredRight = true
       · rw [hRt, if_neg (by decide)] at h
         cases hT : cap.target with
         | object e =>
@@ -8784,7 +8791,7 @@ theorem replyRecvReceiveEndpoint_resolved {ctx : LabelingContext} {gate : Syscal
     dsimp only at h
     by_cases hA : syscallTargetAccepted .replyRecv s cap = true
     · rw [hA, if_neg (by decide)] at h
-      by_cases hRt : cap.hasRight gate.requiredRight = true
+      by_cases hRt : cap.admitsRight gate.requiredRight = true
       · rw [hRt, if_neg (by decide)] at h
         refine ⟨cap, ?_, hA, ?_⟩
         · unfold syscallLookupCap
@@ -8994,7 +9001,7 @@ theorem dispatchSyscallArmChecked_requires_right {ctx : LabelingContext}
     ∃ s cap ref, ((decoded.syscallId ≠ .replyRecv ∨
         replyRecvAnsweringReply? ctx gate decoded tid st = none) → s = st) ∧
       gate.lookupSlot s = .ok ref ∧ SystemState.lookupSlotCap s ref = some cap ∧
-      cap.hasRight gate.requiredRight = true := by
+      cap.admitsRight gate.requiredRight = true := by
   obtain ⟨s, cap, hS, hL, -, -⟩ := dispatchSyscallArmChecked_ok h
   obtain ⟨ref, hR, hC, hRt, -⟩ := syscallLookupCap_implies_capability_held gate s cap s hL
   exact ⟨s, cap, ref, hS, hR, hC, hRt⟩
@@ -9702,7 +9709,7 @@ theorem syscallInvokeTyped_replyRecv_refuses_of_endpoint {ctx : LabelingContext}
     cases hA : syscallTargetAccepted .replyRecv st' cap
     · exact ⟨_, rfl⟩
     · rw [hA] at hE
-      cases hRt : cap.hasRight gate.requiredRight
+      cases hRt : cap.admitsRight gate.requiredRight
       · exact ⟨_, by simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]; rfl⟩
       · rw [hRt] at hE
         simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hE ⊢
@@ -9767,6 +9774,43 @@ theorem lookupThreadRegisterContext_state_unchanged
 exactly one `AccessRight`. -/
 theorem syscallRequiredRight_total (sid : SyscallId) :
     ∃ r, syscallRequiredRight sid = r := ⟨_, rfl⟩
+
+/-- **WS-SX SX44: the syscalls that ask no right of their invoked capability**
+are exactly the four seL4 asks none of (Untyped_Retype, Page_Map, Page_Unmap,
+SchedContext_Bind) and the yield, which invokes no capability. -/
+theorem syscallRequiredRight_eq_none_iff (sid : SyscallId) :
+    syscallRequiredRight sid = none ↔
+      sid ∈ [.untypedRetype, .vspaceMap, .vspaceUnmap, .schedContextBind, .yield] := by
+  cases sid <;> decide
+
+/-- **WS-SX SX44: a gate that asks no right is the resolution alone** — the
+rights gate admits every capability the resolution answers. -/
+theorem syscallLookupCap_of_requiredRight_none (gate : SyscallGate)
+    (h : gate.requiredRight = none) :
+    syscallLookupCap gate = syscallResolveCap gate := by
+  funext st
+  unfold syscallLookupCap
+  cases syscallResolveCap gate st with
+  | error e => rfl
+  | ok p => simp [h]
+
+/-- **WS-SX SX44: the rights gate refuses only for a right it asks.**  A
+resolved capability the gate refuses `.illegalAuthority` was asked a right
+(`some r`) it does not hold. -/
+theorem syscallLookupCap_illegalAuthority_of_resolved (gate : SyscallGate)
+    (st st' : SystemState) (cap : Capability)
+    (hRes : syscallResolveCap gate st = .ok (cap, st'))
+    (h : syscallLookupCap gate st = .error .illegalAuthority) :
+    ∃ r, gate.requiredRight = some r ∧ cap.hasRight r = false := by
+  unfold syscallLookupCap at h
+  rw [hRes] at h
+  cases hR : gate.requiredRight with
+  | none => simp [hR] at h
+  | some r =>
+    refine ⟨r, rfl, ?_⟩
+    cases hH : cap.hasRight r
+    · rfl
+    · simp [hR, hH] at h
 
 -- ============================================================================
 -- WS-K-C: CSpace dispatch delegation theorems
@@ -9907,7 +9951,7 @@ theorem dispatchWithCapChecked_vspaceMap_delegates
     -- extra capability 0 names, and that root is the one its own ASID
     -- resolves to; without this premise the delegation is *false*, because
     -- such a call is refused before the transition runs.
-    (hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr words st = .ok (rootId, args)) :
+    (hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr cap words st = .ok (rootId, args)) :
     dispatchWithCapChecked ctx decoded tid executingCore gate cap st =
       vspaceMapOrRemapFromFrameCap tid executingCore args st := by
   simp [dispatchWithCapChecked, dispatchCapabilityOnly, dispatchCapabilityOnlyChecked, hSyscall,
@@ -9999,7 +10043,7 @@ theorem dispatchWithCapChecked_vspaceMap_unauthorized
     (hTarget : cap.target = .object objId)
     (hDecode : decodePageMapArgs decoded = .ok words)
     (hRoot : callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0 = some rootCPtr)
-    (hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr words st = .error e) :
+    (hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr cap words st = .error e) :
     dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error e := by
   simp [dispatchWithCapChecked, dispatchCapabilityOnly, dispatchCapabilityOnlyChecked, hSyscall,
     hTarget, hDecode, hRoot, hOps]
@@ -10009,13 +10053,14 @@ bound to another root, the `storeObject` rebinding SM7.F.4 names — is refused
 `invalidCapability 1`, seL4's `find_ret.vspace_root != vspaceRoot`: holding a
 capability to the *shadowed* root authorises nothing on the bound one. -/
 theorem resolvePageMapOperands_shadowed_root (tid : SeLe4n.ThreadId)
-    (frameCPtr rootCPtr : SeLe4n.CPtr) (words : PageMapArgs) (st : SystemState)
+    (frameCPtr rootCPtr : SeLe4n.CPtr) (frameCap : Capability) (words : PageMapArgs)
+    (st : SystemState)
     (rootCap : Capability) (rootId boundId : SeLe4n.ObjId) (root bound : VSpaceRoot)
-    (hR : resolveCallerCapObject tid rootCPtr .write st = .ok (rootCap, rootId))
+    (hR : resolveCallerCapObject tid rootCPtr (some .write) st = .ok (rootCap, rootId))
     (hV : st.getVSpaceRoot? rootId = some root)
     (hA : Architecture.resolveAsidRoot st root.asid = some (boundId, bound))
     (hNe : boundId ≠ rootId) :
-    resolvePageMapOperands tid frameCPtr rootCPtr words st =
+    resolvePageMapOperands tid frameCPtr rootCPtr frameCap words st =
       .error (.invalidCapability pageMapVSpaceCapNumber) := by
   simp [resolvePageMapOperands, hR, hV, hA, hNe]
 
@@ -10050,7 +10095,7 @@ theorem dispatchWithCapChecked_vspaceMap_requires_frame_cap
     (hTarget : cap.target = .object objId)
     (hDecode : decodePageMapArgs decoded = .ok words)
     (hRoot : callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0 = some rootCPtr)
-    (hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr words st = .ok (rootId, args))
+    (hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr cap words st = .ok (rootId, args))
     (hNoFrame : resolveVSpaceMapFrame tid args st = .error e) :
     dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error e := by
   rw [dispatchWithCapChecked_vspaceMap_delegates ctx decoded tid executingCore gate cap objId
@@ -10071,7 +10116,7 @@ theorem dispatchWithCapChecked_vspaceMap_maps_frame_base
     (hTarget : cap.target = .object objId)
     (hDecode : decodePageMapArgs decoded = .ok words)
     (hRoot : callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0 = some rootCPtr)
-    (hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr words st = .ok (rootId, args))
+    (hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr cap words st = .ok (rootId, args))
     (hOk : dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .ok ((), st')) :
     ∃ (st0 : SystemState) (frameSlot : CSpaceAddr) (frameCap : Capability) (frame : FrameObject)
       (st1 : SystemState),
@@ -10312,7 +10357,7 @@ theorem dispatchArm_auditRead_matches_returnShape
     (st st' : SystemState) (w : Nat) (tcb : TCB)
     (hSyscall : decoded.syscallId = .auditRead)
     {code : Nat} (hTarget : cap.target = .auditTrail code)
-    (hRight : cap.hasRight gate.requiredRight = true)
+    (hRight : cap.admitsRight gate.requiredRight = true)
     (hArgs : Architecture.SyscallArgDecode.decodeAuditReadArgs decoded = .ok args)
     (hOp : decodeAuditReadOp args.opcode args.index args.chunk = some op)
     (hRead : auditReadFromCore (liftLegacyContext ctx) (validatedAuditMonitorClearance ctx)
@@ -10342,7 +10387,7 @@ theorem dispatchArm_auditDrain_matches_returnShape
     (st st' : SystemState) (n : Nat) (tcb : TCB)
     (hSyscall : decoded.syscallId = .auditDrain)
     {code : Nat} (hTarget : cap.target = .auditTrail code)
-    (hRight : cap.hasRight gate.requiredRight = true)
+    (hRight : cap.admitsRight gate.requiredRight = true)
     (hArgs : Architecture.SyscallArgDecode.decodeAuditDrainArgs decoded = .ok args)
     (hDrain : auditDrainVisiblePrefix (liftLegacyContext ctx)
       (validatedAuditMonitorClearance ctx)
@@ -11234,7 +11279,7 @@ theorem dispatchWithCapChecked_auditRead_delegates
     (st : SystemState)
     (hSyscall : decoded.syscallId = .auditRead)
     {code : Nat} (hTarget : cap.target = .auditTrail code)
-    (hRight : cap.hasRight gate.requiredRight = true)
+    (hRight : cap.admitsRight gate.requiredRight = true)
     (hArgs : Architecture.SyscallArgDecode.decodeAuditReadArgs decoded = .ok args)
     (hOp : decodeAuditReadOp args.opcode args.index args.chunk = some op) :
     dispatchWithCapChecked ctx decoded tid executingCore gate cap st =
@@ -11255,7 +11300,7 @@ theorem dispatchWithCapChecked_auditDrain_delegates
     (args : Architecture.SyscallArgDecode.AuditDrainArgs) (st : SystemState)
     (hSyscall : decoded.syscallId = .auditDrain)
     {code : Nat} (hTarget : cap.target = .auditTrail code)
-    (hRight : cap.hasRight gate.requiredRight = true)
+    (hRight : cap.admitsRight gate.requiredRight = true)
     (hArgs : Architecture.SyscallArgDecode.decodeAuditDrainArgs decoded = .ok args) :
     dispatchWithCapChecked ctx decoded tid executingCore gate cap st =
       (match auditDrainVisiblePrefix (liftLegacyContext ctx)
@@ -11295,7 +11340,7 @@ theorem dispatchWithCapChecked_audit_insufficient_right_denied
     (gate : SyscallGate) (cap : Capability) (st : SystemState)
     (hSyscall : decoded.syscallId = .auditRead ∨ decoded.syscallId = .auditDrain)
     {code : Nat} (hTarget : cap.target = .auditTrail code)
-    (hRight : cap.hasRight gate.requiredRight = false) :
+    (hRight : cap.admitsRight gate.requiredRight = false) :
     dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error .illegalAuthority := by
   unfold dispatchWithCapChecked dispatchCapabilityOnly
   rcases hSyscall with h | h <;> rw [h] <;>
@@ -11425,7 +11470,7 @@ theorem dispatchSyscallChecked_right_after_type
         decoded tid st = none)
     (hXf : decodedExtraCapsFault? st tid decoded = none)
     (hType : syscallTargetAccepted decoded.syscallId st cap = true)
-    (hRight : cap.hasRight (syscallRequiredRight decoded.syscallId) = false) :
+    (hRight : cap.admitsRight (syscallRequiredRight decoded.syscallId) = false) :
     dispatchSyscallChecked ctx decoded tid executingCore st =
       .error (syscallMissingRightError decoded.syscallId) := by
   simp only [dispatchSyscallChecked, hCur, ne_eq, not_true_eq_false, ↓reduceIte, hNotYield,
@@ -11470,7 +11515,7 @@ theorem dispatchSyscallChecked_requires_right
               decoded tid st = none) → s = st) ∧
           lookupSlot tcb decoded.capAddr s = .ok ref ∧
           SystemState.lookupSlotCap s ref = some cap ∧
-          cap.hasRight (syscallRequiredRight decoded.syscallId) = true := by
+          cap.admitsRight (syscallRequiredRight decoded.syscallId) = true := by
   simp only [dispatchSyscallChecked, SystemState.getObject?] at hOk
   -- The caller/core guard: a mismatched pair is refused before any lookup.
   split at hOk
@@ -11531,7 +11576,7 @@ theorem syscallEntryChecked_implies_capability_held
                 decoded tid st = none) → s = st) ∧
             lookupSlot tcb decoded.capAddr s = .ok ref ∧
             SystemState.lookupSlotCap s ref = some cap ∧
-            cap.hasRight (syscallRequiredRight decoded.syscallId) = true) := by
+            cap.admitsRight (syscallRequiredRight decoded.syscallId) = true) := by
   unfold syscallEntryChecked at hOk
   split at hOk
   · simp at hOk
@@ -11567,7 +11612,7 @@ theorem dispatchWithCapChecked_auditDrain_default_denied
     (args : Architecture.SyscallArgDecode.AuditDrainArgs) (st : SystemState)
     (hSyscall : decoded.syscallId = .auditDrain)
     {code : Nat} (hTarget : cap.target = .auditTrail code)
-    (hRight : cap.hasRight gate.requiredRight = true)
+    (hRight : cap.admitsRight gate.requiredRight = true)
     (hArgs : Architecture.SyscallArgDecode.decodeAuditDrainArgs decoded = .ok args)
     (hDefault : ctx.auditMonitorClearance = none) :
     dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error .illegalAuthority := by
@@ -11591,7 +11636,7 @@ theorem dispatchWithCapChecked_auditRead_default_denied
     (st : SystemState)
     (hSyscall : decoded.syscallId = .auditRead)
     {code : Nat} (hTarget : cap.target = .auditTrail code)
-    (hRight : cap.hasRight gate.requiredRight = true)
+    (hRight : cap.admitsRight gate.requiredRight = true)
     (hArgs : Architecture.SyscallArgDecode.decodeAuditReadArgs decoded = .ok args)
     (hOp : decodeAuditReadOp args.opcode args.index args.chunk = some op)
     (hDefault : ctx.auditMonitorClearance = none) :
@@ -12084,7 +12129,7 @@ def syscallDelegates : SyscallId → Prop
         cap.target = .object objId →
         decodePageMapArgs decoded = .ok words →
         callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0 = some rootCPtr →
-        resolvePageMapOperands tid decoded.capAddr rootCPtr words st = .ok (rootId, args) →
+        resolvePageMapOperands tid decoded.capAddr rootCPtr cap words st = .ok (rootId, args) →
         dispatchWithCapChecked ctx decoded tid executingCore gate cap st = vspaceMapOrRemapFromFrameCap tid executingCore args st
   | .vspaceUnmap =>
       ∀ (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (gate : SyscallGate)
@@ -12139,7 +12184,7 @@ def syscallDelegates : SyscallId → Prop
         (st : SystemState) (code : Nat),
         decoded.syscallId = .auditRead →
         cap.target = .auditTrail code →
-        cap.hasRight gate.requiredRight = true →
+        cap.admitsRight gate.requiredRight = true →
         Architecture.SyscallArgDecode.decodeAuditReadArgs decoded = .ok args →
         decodeAuditReadOp args.opcode args.index args.chunk = some op →
         dispatchWithCapChecked ctx decoded tid executingCore gate cap st =
@@ -12154,7 +12199,7 @@ def syscallDelegates : SyscallId → Prop
         (args : Architecture.SyscallArgDecode.AuditDrainArgs) (st : SystemState) (code : Nat),
         decoded.syscallId = .auditDrain →
         cap.target = .auditTrail code →
-        cap.hasRight gate.requiredRight = true →
+        cap.admitsRight gate.requiredRight = true →
         Architecture.SyscallArgDecode.decodeAuditDrainArgs decoded = .ok args →
         dispatchWithCapChecked ctx decoded tid executingCore gate cap st =
           (match auditDrainVisiblePrefix (liftLegacyContext ctx)
@@ -12496,7 +12541,7 @@ theorem syscallDelegates_schedContextUnbind : syscallDelegates .schedContextUnbi
 capability and a thread the caller's CSpace resolves extra capability 0 to, the
 arm's answer is
 `schedContextBind` of exactly that pair — so what the arm binds is what
-`resolveSchedContextBindThread_ok_authorised` says the caller holds a writable
+`resolveSchedContextBindThread_ok_authorised` says the caller holds a
 TCB capability to.  Stated at the state, because the resolver reads it. -/
 theorem dispatchCapabilityOnly_schedContextBind_eq
     (decoded : SyscallDecodeResult) (cap : Capability) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)

@@ -1134,12 +1134,12 @@ private def runSyscallGateTrace (counter : IO.Ref Nat) (st1 : SystemState) : IO 
   -- Case 1: Correct gate (slot 0, .write right, depth 4) → success
   let goodGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := some (cnodeCapOf cnodeId 0 60),
-    capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := .write
+    capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := some .write
   }
   let msg : IpcMessage := { registers := #[⟨42⟩], badge := none }
   -- S2-J: the typed gate directly instead of deprecated apiEndpointSend
   let sendViaGate (gate : SeLe4n.Kernel.SyscallGate) (st : SystemState) :=
-    SeLe4n.Kernel.syscallInvokeTyped .send { gate with requiredRight := .write } none
+    SeLe4n.Kernel.syscallInvokeTyped .send { gate with requiredRight := some .write } none
       (fun cap => if cap.target ≠ .object epId then fun _ => .error (.invalidCapability 0)
         else SeLe4n.Kernel.endpointSendDual epId gate.callerId (.frame msg.badge false true)) st
   match sendViaGate goodGate stLocal with
@@ -1148,7 +1148,7 @@ private def runSyscallGateTrace (counter : IO.Ref Nat) (st1 : SystemState) : IO 
   -- Case 2: Non-existent CSpace root → objectNotFound
   let badRootGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := some (cnodeCapOf ⟨9999⟩ 0 60),
-    capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := .write
+    capAddr := SeLe4n.CPtr.ofNat 0, requiredRight := some .write
   }
   match sendViaGate badRootGate stLocal with
   | .ok _ => IO.println "[SGT-003] H15e syscall gate send (bad root): unexpected ok"
@@ -1156,7 +1156,7 @@ private def runSyscallGateTrace (counter : IO.Ref Nat) (st1 : SystemState) : IO 
   -- Case 3: Insufficient rights — slot 1 has .read only, we require .write
   let insufficientGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := some (cnodeCapOf cnodeId 0 60),
-    capAddr := SeLe4n.CPtr.ofNat 1, requiredRight := .write
+    capAddr := SeLe4n.CPtr.ofNat 1, requiredRight := some .write
   }
   match sendViaGate insufficientGate stLocal with
   | .ok _ => IO.println "[SGT-005] H15e syscall gate send (insufficient rights): unexpected ok"
@@ -1164,20 +1164,21 @@ private def runSyscallGateTrace (counter : IO.Ref Nat) (st1 : SystemState) : IO 
   -- Case 4: Missing capability — slot 15 has no capability
   let missingCapGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := some (cnodeCapOf ⟨50⟩ 0 60),
-    capAddr := SeLe4n.CPtr.ofNat 15, requiredRight := .write
+    capAddr := SeLe4n.CPtr.ofNat 15, requiredRight := some .write
   }
   match sendViaGate missingCapGate stLocal with
   | .ok _ => IO.println "[SGT-007] H15e syscall gate send (missing cap): unexpected ok"
   | .error e => IO.println s!"[SGT-008] H15e syscall gate send (missing cap): {reprStr e}"
-  -- Case 5: a carve through the gate — the `.retype` capability in slot 2 names
-  -- the demo untyped, and an endpoint is carved from it into slot 3.
+  -- Case 5: a carve through the gate — the capability in slot 2 names the demo
+  -- untyped, and an endpoint is carved from it into slot 3.  The gate asks no
+  -- right of it (`syscallRequiredRight .untypedRetype = none`, as seL4).
   let retypeGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := some (cnodeCapOf cnodeId 0 60),
-    capAddr := SeLe4n.CPtr.ofNat 2, requiredRight := .retype
+    capAddr := SeLe4n.CPtr.ofNat 2, requiredRight := none
   }
   let authSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := cnodeId, slot := SeLe4n.Slot.ofNat 2 }
   let dstSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := cnodeId, slot := SeLe4n.Slot.ofNat 3 }
-  match SeLe4n.Kernel.syscallInvokeTyped .untypedRetype { retypeGate with requiredRight := .retype } none
+  match SeLe4n.Kernel.syscallInvokeTyped .untypedRetype { retypeGate with requiredRight := some .retype } none
       (fun cap => match cap.target with
         | .object _ => SeLe4n.Kernel.untypedRetypeObject authSlot ⟨60⟩ dstSlot .endpoint
         | _ => fun _ => .error (.invalidCapability 0)) stLocal with
@@ -1525,7 +1526,7 @@ private def runSyscallDispatchTrace (counter : IO.Ref Nat) (st1 : SystemState) :
   match SeLe4n.Kernel.Architecture.SyscallArgDecode.decodePageMapArgs vspaceDecoded with
   | .error e => IO.println s!"[KSD-005] vspaceMap decode error: {reprStr e}"
   | .ok words =>
-    match SeLe4n.Kernel.Architecture.SyscallArgDecode.vspaceMapArgsOfWords words ksdAsid
+    match SeLe4n.Kernel.Architecture.SyscallArgDecode.vspaceMapArgsOfWords words true true ksdAsid
         vspaceDecoded.capAddr with
     | .error e => IO.println s!"[KSD-005] vspaceMap decode error: {reprStr e}"
     | .ok mapArgs =>

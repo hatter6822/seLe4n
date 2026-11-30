@@ -565,4 +565,142 @@ def sel4BehaviourRows : List BehaviourRow := [
     status := .hardening .schedContextBind
       "flow gate: a context binds only a thread or notification of its own label (D35); flowDenied before any write" } ]
 
+
+/-! ## The right each invocation asks (WS-SX SX44)
+
+One row per syscall: the right seL4's decode asks of the invoked capability
+(`none` where it asks none), the function that decides it, and seLe4n's
+status.  seL4 asks a right in four places only: `decodeInvocation`'s
+`CanSend` for Send, Call and a signal, and `handleRecv`'s `CanReceive` for a
+receive and a wait; Page_Map masks the mapping's rights by the frame
+capability's (`maskVMRights`) and refuses nothing. -/
+
+/-- seLe4n's answer to seL4's right. -/
+inductive RightStatus where
+  /-- seLe4n asks exactly seL4's right. -/
+  | seL4
+  /-- seLe4n asks a right seL4 does not: deliberate hardening, kept. -/
+  | hardening (right : AccessRight) (note : String)
+  /-- A model-only invocation and the right seLe4n asks of it. -/
+  | modelOnly (right : Option AccessRight)
+  deriving Repr
+
+/-- **One syscall's right.** -/
+structure RightRow where
+  op : SyscallId
+  source : SourceRef
+  /-- The right seL4's decode asks of the invoked capability. -/
+  sel4 : Option AccessRight
+  status : RightStatus
+  deriving Repr
+
+/-- The right seLe4n asks, as the row states it. -/
+def RightRow.seLe4nRight (r : RightRow) : Option AccessRight :=
+  match r.status with
+  | .seL4 => r.sel4
+  | .hardening right _ => some right
+  | .modelOnly right => right
+
+/-- Every syscall's right, in `SyscallId.all`'s order. -/
+def sel4RightRows : List RightRow := [
+  { op := .send, source := src "decodeInvocation (capCanSend)" "object/objecttype.c" 655, sel4 := some .write,
+    status := .seL4 },
+  { op := .receive, source := src "handleRecv (capCanReceive)" "api/syscall.c" 469, sel4 := some .read,
+    status := .seL4 },
+  { op := .call, source := src "decodeInvocation (capCanSend)" "object/objecttype.c" 655, sel4 := some .write,
+    status := .seL4 },
+  { op := .reply, source := src "decodeInvocation (cap_reply_cap)" "object/objecttype.c" 694, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .cspaceMint, source := src "decodeCNodeInvocation" "object/cnode.c" 136, sel4 := none,
+    status := .hardening .grant "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .cspaceCopy, source := src "decodeCNodeInvocation" "object/cnode.c" 116, sel4 := none,
+    status := .hardening .grant "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .cspaceMove, source := src "decodeCNodeInvocation" "object/cnode.c" 157, sel4 := none,
+    status := .hardening .grant "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .cspaceDelete, source := src "decodeCNodeInvocation" "object/cnode.c" 200, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .vspaceMap, source := src "decodeARMFrameInvocation (maskVMRights)" "arch/arm/64/kernel/vspace.c" 1626, sel4 := none,
+    status := .seL4 },
+  { op := .vspaceUnmap, source := src "decodeARMFrameInvocation" "arch/arm/64/kernel/vspace.c" 1721, sel4 := none,
+    status := .seL4 },
+  { op := .serviceRegister, source := ⟨"(no seL4 counterpart)", "seLe4n", 0⟩, sel4 := none,
+    status := .modelOnly (some .write) },
+  { op := .serviceRevoke, source := ⟨"(no seL4 counterpart)", "seLe4n", 0⟩, sel4 := none,
+    status := .modelOnly (some .write) },
+  { op := .serviceQuery, source := ⟨"(no seL4 counterpart)", "seLe4n", 0⟩, sel4 := none,
+    status := .modelOnly (some .read) },
+  { op := .notificationSignal, source := src "decodeInvocation (capNtfnCanSend)" "object/objecttype.c" 679, sel4 := some .write,
+    status := .seL4 },
+  { op := .notificationWait, source := src "handleRecv (capNtfnCanReceive)" "api/syscall.c" 501, sel4 := some .read,
+    status := .seL4 },
+  { op := .replyRecv, source := src "handleRecv (capCanReceive)" "api/syscall.c" 469, sel4 := some .read,
+    status := .seL4 },
+  { op := .schedContextConfigure, source := src "decodeSchedControl_ConfigureFlags" "object/schedcontrol.c" 80, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .schedContextBind, source := src "decodeSchedContext_Bind" "object/schedcontext.c" 87, sel4 := none,
+    status := .seL4 },
+  { op := .schedContextUnbind, source := src "decodeSchedContextInvocation" "object/schedcontext.c" 283, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .tcbSuspend, source := src "decodeTCBInvocation" "object/tcb.c" 868, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .tcbResume, source := src "decodeTCBInvocation" "object/tcb.c" 874, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .tcbSetPriority, source := src "decodeSetPriority" "object/tcb.c" 1217, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .tcbSetMCPriority, source := src "decodeSetMCPriority" "object/tcb.c" 1261, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .tcbSetIPCBuffer, source := src "decodeSetIPCBuffer" "object/tcb.c" 1457, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .tcbSetAffinity, source := ⟨"(no seL4 counterpart)", "seLe4n", 0⟩, sel4 := none,
+    status := .modelOnly (some .write) },
+  { op := .tcbBindNotification, source := src "decodeBindNotification" "object/tcb.c" 1627, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .tcbUnbindNotification, source := src "decodeUnbindNotification" "object/tcb.c" 1675, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .mintReplyCap, source := ⟨"(no seL4 counterpart)", "seLe4n", 0⟩, sel4 := none,
+    status := .modelOnly (some .grant) },
+  { op := .vspaceUnifyInstruction, source := src "decodeARMVSpaceRootInvocation" "arch/arm/64/kernel/vspace.c" 1423, sel4 := none,
+    status := .hardening .write "hardening: publishing code asks the write right of the address space (least privilege)" },
+  { op := .declassify, source := ⟨"(no seL4 counterpart)", "seLe4n", 0⟩, sel4 := none,
+    status := .modelOnly (some .write) },
+  { op := .auditRead, source := ⟨"(no seL4 counterpart)", "seLe4n", 0⟩, sel4 := none,
+    status := .modelOnly (some .read) },
+  { op := .auditDrain, source := ⟨"(no seL4 counterpart)", "seLe4n", 0⟩, sel4 := none,
+    status := .modelOnly (some .write) },
+  { op := .declassifySignal, source := ⟨"(no seL4 counterpart)", "seLe4n", 0⟩, sel4 := none,
+    status := .modelOnly (some .write) },
+  { op := .cspaceRevoke, source := src "decodeCNodeInvocation" "object/cnode.c" 195, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .untypedRetype, source := src "decodeUntypedInvocation" "object/untyped.c" 26, sel4 := none,
+    status := .seL4 },
+  { op := .tcbSetSpace, source := src "decodeSetSpace" "object/tcb.c" 1517, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .pageTableMap, source := src "decodeARMPageTableInvocation" "arch/arm/64/kernel/vspace.c" 1558, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .pageTableUnmap, source := src "decodeARMPageTableInvocation" "arch/arm/64/kernel/vspace.c" 1545, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .yield, source := src "handleYield" "api/syscall.c" 546, sel4 := none,
+    status := .seL4 },
+  { op := .schedContextConsumed, source := src "decodeSchedContextInvocation" "object/schedcontext.c" 275, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .schedContextYieldTo, source := src "decodeSchedContext_YieldTo" "object/schedcontext.c" 233, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .irqHandlerAck, source := src "decodeIRQHandlerInvocation" "object/interrupt.c" 89, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .irqControlGet, source := src "decodeIRQControlInvocation" "object/interrupt.c" 23, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .irqHandlerSetNotification, source := src "decodeIRQHandlerInvocation" "object/interrupt.c" 94, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .irqHandlerClear, source := src "decodeIRQHandlerInvocation" "object/interrupt.c" 122, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .schedContextUnbindObject, source := src "decodeSchedContext_UnbindObject" "object/schedcontext.c" 29, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" } ]
+
+/-- **The rights table agrees with the kernel**: every syscall has one row, in
+`SyscallId.all`'s order, and `SeLe4n.Kernel.syscallRequiredRight` asks the row's right. -/
+theorem sel4RightRows_agree :
+    sel4RightRows.map (·.op) = SyscallId.all ∧
+      sel4RightRows.all (fun r => SeLe4n.Kernel.syscallRequiredRight r.op == r.seLe4nRight) = true := by
+  decide
+
 end SeLe4n.Testing.Sel4Conformance

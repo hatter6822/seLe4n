@@ -279,7 +279,7 @@ theorem replyRecvSlotK_eq {β : Type} (tid : SeLe4n.ThreadId) (root? : Option Ca
     fun cap =>
       if !syscallTargetAccepted .replyRecv s cap then
         kErr (KernelError.invalidCapability 0).toDiscriminant 0 0 0 0 0
-      else if !cap.hasRight (syscallRequiredRight .replyRecv) then
+      else if !cap.admitsRight (syscallRequiredRight .replyRecv) then
         kErr (syscallMissingRightError .replyRecv).toDiscriminant 0 0 0 0 0
       else
         match cap.target with
@@ -317,7 +317,7 @@ theorem replyRecvReceiveEndpointK_eq {β : Type} (ctx : LabelingContext)
           dsimp only
           cases syscallTargetAccepted .replyRecv s cap
           · rfl
-          · cases cap.hasRight (syscallRequiredRight .replyRecv)
+          · cases cap.admitsRight (syscallRequiredRight .replyRecv)
             · rfl
             · cases cap.target with
               | object epId =>

@@ -409,7 +409,7 @@ private def chain9LifecycleCascadingRevokeAndAttenuation : IO Unit := do
     callerId := ⟨42⟩
     cspaceRootCap := some (cnodeCapOf grandCNode 0 60)
     capAddr := (SeLe4n.CPtr.ofNat 0)
-    requiredRight := .grant
+    requiredRight := some .grant
   }
   expectErr "chain9: grandchild syscall gate has no grant right"
     (SeLe4n.Kernel.syscallLookupCap noGrantGate st2)
@@ -419,7 +419,7 @@ private def chain9LifecycleCascadingRevokeAndAttenuation : IO Unit := do
   -- its type before its right (spec §8.10.5b); the missing grant right is the
   -- lookup's refusal above.
   expectErr "chain9: grandchild cannot mint via syscall gate without grant"
-    (SeLe4n.Kernel.syscallInvokeTyped .cspaceMint { noGrantGate with requiredRight := .grant } none (fun cap =>
+    (SeLe4n.Kernel.syscallInvokeTyped .cspaceMint { noGrantGate with requiredRight := some .grant } none (fun cap =>
       if cap.target ≠ .object grandSlot.cnode then fun _ => .error (.invalidCapability 0)
       else SeLe4n.Kernel.cspaceMint grandSlot { cnode := grandCNode, slot := (SeLe4n.Slot.ofNat 1) }
         (AccessRightSet.ofList [.read]) none) st2)

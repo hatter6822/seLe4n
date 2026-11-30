@@ -18,7 +18,7 @@ This module is the read side, and everything in it is shaped by one question —
 ## The three gates, and why they are three
 
 1. **A capability**, not a right.  `syscallLookupCap` checks
-   `cap.hasRight gate.requiredRight` and **nothing about `cap.target`**, so a
+   `cap.admitsRight gate.requiredRight` and **nothing about `cap.target`**, so a
    reader gated only on `.read` would be reachable by any thread holding any
    readable capability, which in practice is every thread (its own TCB
    suffices).  That is exactly the confused deputy closed at v0.32.97.  The

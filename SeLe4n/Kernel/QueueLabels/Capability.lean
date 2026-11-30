@@ -654,7 +654,7 @@ theorem dispatchCapabilityOnly_queueLabelsFrame
           | none => simp only [hX] at hStep; cases hStep
           | some rootCPtr =>
             simp only [hX] at hStep
-            cases hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr words st with
+            cases hOps : resolvePageMapOperands tid decoded.capAddr rootCPtr cap words st with
             | error e => simp only [hOps] at hStep; cases hStep
             | ok p =>
               obtain ⟨_, args⟩ := p
@@ -1055,7 +1055,7 @@ theorem dispatchCapabilityOnly_queueLabelsFrame
           | none => simp only [hX] at hStep; cases hStep
           | some rootCPtr =>
             simp only [hX] at hStep
-            cases hR : resolveCallerCapObject tid rootCPtr .write st with
+            cases hR : resolveCallerCapObject tid rootCPtr (some .write) st with
             | error e => simp only [hR] at hStep; cases hStep
             | ok p =>
                 obtain ⟨_, rootId⟩ := p

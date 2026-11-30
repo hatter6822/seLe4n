@@ -44,21 +44,24 @@ namespace SeLe4n.Kernel
 open SeLe4n.Model
 
 /-- Lifecycle authority required to carve from an untyped: the capability must
-target the untyped directly and include `retype` rights.
+target the untyped directly.
 
-U-H14: this matches the API dispatch mapping (`.untypedRetype => .retype` in
-`syscallRequiredRight`). Previously checked `.write`, creating a mismatch where
-callers with `.retype` but not `.write` were incorrectly rejected. -/
+**WS-SX SX44**: no right is asked of it.  seL4's `decodeUntypedInvocation`
+(`src/object/untyped.c`) checks no right of the untyped capability (seL4's
+untyped capability carries none), so holding a capability to the untyped is the
+authority to carve from it, and `syscallRequiredRight .untypedRetype` is
+`none`.  Until v0.37.74 both this check and the dispatch
+gate asked `.retype`. -/
 noncomputable def lifecycleRetypeAuthority (cap : Capability) (target : SeLe4n.ObjId) : Bool :=
-  decide (cap.target = .object target) && Capability.hasRight cap .retype
+  decide (cap.target = .object target)
 
 /-- WS-ZA ZA5.4: `lifecycleRetypeAuthority` as compiled: the target is matched
 and its id compared as a word, so no `.object target` is built for the
 comparison. -/
 def lifecycleRetypeAuthorityImpl (cap : Capability) (target : SeLe4n.ObjId) : Bool :=
-  (match cap.target with
-   | .object o => o.toNat == target.toNat
-   | _ => false) && Capability.hasRight cap .retype
+  match cap.target with
+  | .object o => o.toNat == target.toNat
+  | _ => false
 
 @[csimp] theorem lifecycleRetypeAuthority_eq_impl :
     @lifecycleRetypeAuthority = @lifecycleRetypeAuthorityImpl := by
@@ -69,6 +72,13 @@ def lifecycleRetypeAuthorityImpl (cap : Capability) (target : SeLe4n.ObjId) : Bo
     cases o; cases target
     simp only [CapTarget.object.injEq, SeLe4n.ObjId.mk.injEq, SeLe4n.ObjId.toNat]; rfl
   | _ => simp
+
+/-- A capability is authority to retype the untyped it names: the check asks
+nothing more, as seL4's `decodeUntypedInvocation` asks no right of the
+capability (WS-SX SX44). -/
+theorem lifecycleRetypeAuthority_of_target {cap : Capability} {target : SeLe4n.ObjId}
+    (h : cap.target = .object target) : lifecycleRetypeAuthority cap target = true := by
+  unfold lifecycleRetypeAuthority; simp [h]
 
 /-- **WS-SM SM8.B (PR #861 review round 39): is this thread the current thread
 of some core?**

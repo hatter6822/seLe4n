@@ -3993,7 +3993,7 @@ run_check "INVARIANT" rg -n '^  bootUntypedMustBePristine$' tests/
 # maps through the one named definition; the retired raw-address decode and the
 # page-lock refutation must not come back as code.
 run_check "INVARIANT" rg -n '^def resolveVSpaceMapFrame \(callerTid' SeLe4n/Kernel/API.lean
-run_check "INVARIANT" rg -n -U 'def resolveVSpaceMapFrame[^\n]*(\n([ \t][^\n]*)?)*      cspaceRootCap := callerTcb\.spaceCells\[0\]\n      capAddr       := args\.frame\n      requiredRight := \.read' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U 'def resolveVSpaceMapFrame[^\n]*(\n([ \t][^\n]*)?)*      cspaceRootCap := callerTcb\.spaceCells\[0\]\n      capAddr       := args\.frame\n      requiredRight := none' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n -U 'def resolveVSpaceMapFrame[^\n]*(\n([ \t][^\n]*)?)*          match st\.getFrame\? frameObjId with' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^  if perms\.write && !frameCap\.hasRight \.write then \.error \.illegalAuthority$' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n -U '^  else if perms\.cacheable == frame\.isDevice \|\| \(frame\.isDevice && perms\.execute\) then\n    \.error \.policyDenied$' SeLe4n/Kernel/API.lean
@@ -4184,7 +4184,7 @@ run_check "INVARIANT" rg -n '^  \| cnode \(radixBits : Nat\) \(bounded : radixBi
 run_check "INVARIANT" rg -n '^theorem maxCNodeRadixBits_le_maxCSpaceDepth : maxCNodeRadixBits ≤ maxCSpaceDepth := by decide$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n -U '^theorem untypedRetypeFromCap_preserves_capabilityInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*  \(untypedRetypeFromCap_chain h\)\.preserves\n    \(fun hP hC => untypedRetypeObject_preserves_capabilityInvariantBundle _ _ _ _ _ _ hP hC\) hInv$' SeLe4n/Kernel/API.lean
 run_negative_check "INVARIANT" rg -n '\bdepthBounded\b' SeLe4n
-run_check "INVARIANT" rg -n '^  \| \.untypedRetype   => \.retype$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^  \| \.untypedRetype   => none$' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^  \| untypedRetype\s*$' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^  \| \.untypedRetype         => 36$' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^    UntypedRetype = 36,$' rust/sele4n-types/src/syscall.rs rust/sele4n-hal/src/svc_dispatch.rs
@@ -4228,6 +4228,25 @@ run_check "INVARIANT" rg -n '^theorem modeAdmits_not_execute_of_write($|[ ({:\[\
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.writable_executable_distinctFrames($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.pageWxExclusive($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem frameMappingAdmissible_mode($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+# WS-SX SX44: each invocation's right is optional, `none` where seL4 checks
+# none.  RELATION: the rights gate admits every capability at `none`, and the
+# none-set is exactly seL4's four plus the yield (decided over every syscall);
+# the conformance table agrees with `syscallRequiredRight` row for row, in
+# `SyscallId.all` order (decided); Page_Map masks the request by the frame
+# capability's rights before the W^X check, and the mask grants no write the
+# capability lacks.  Mutation: put `some .read` back on `.vspaceUnmap`.
+run_check "INVARIANT" rg -n -U '^@\[inline, reducible\] def admitsRight \(cap : Capability\) : Option AccessRight → Bool\n  \| none => true\n  \| some right => cap\.hasRight right$' SeLe4n/Model/Object/Types.lean
+run_check "INVARIANT" rg -n -U '^theorem syscallRequiredRight_eq_none_iff \(sid : SyscallId\) :\n    syscallRequiredRight sid = none ↔\n      sid ∈ \[\.untypedRetype, \.vspaceMap, \.vspaceUnmap, \.schedContextBind, \.yield\] := by$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^theorem syscallLookupCap_of_requiredRight_none \(gate : SyscallGate\)\n    \(h : gate\.requiredRight = none\) :\n    syscallLookupCap gate = syscallResolveCap gate := by$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^theorem syscallLookupCap_illegalAuthority_of_resolved [^\n]*(\n([ \t][^\n]*)?)*    ∃ r, gate\.requiredRight = some r ∧ cap\.hasRight r = false := by$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^theorem sel4RightRows_agree :\n    sel4RightRows\.map \(·\.op\) = SyscallId\.all ∧\n      sel4RightRows\.all \(fun r => SeLe4n\.Kernel\.syscallRequiredRight r\.op == r\.seLe4nRight\) = true := by\n  decide$' SeLe4n/Testing/Sel4ConformanceTable.lean
+run_check "INVARIANT" rg -n '^  SeLe4n\.Testing\.Sel4ConformanceSuite\.runRightRows$' tests/Sel4ConformanceSuite.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def maskedPageMapRights \(rights : UInt64\) \(capRead capWrite : Bool\) : UInt64 :=\n  if !capRead \|\| rights &&& 2 == 0 then 0\n  else if capWrite then rights &&& 3 else 2$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def maskedPageMapAttr \(attr : UInt64\) \(capRead : Bool\) : UInt64 :=\n  if capRead then attr else attr \|\|\| 4$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
+run_check "INVARIANT" rg -n -U 'def vspaceMapArgsOfWords [^\n]*(\n([ \t][^\n]*)?)*  else if !\(pagePermissionsOfWords \(maskedPageMapRights words\.rights capRead capWrite\)\n      \(maskedPageMapAttr words\.attr capRead\)\)\.wxCompliant then \.error \.policyDenied' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
+run_check "INVARIANT" rg -n -U '^theorem maskedPageMapRights_write [^\n]*\n    \(h : maskedPageMapRights rights capRead capWrite &&& 1 ≠ 0\) :\n    capRead = true ∧ capWrite = true := by$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
+run_check "INVARIANT" rg -n 'vspaceMapArgsOfWords words \(frameCap\.hasRight \.read\) \(frameCap\.hasRight \.write\) root\.asid frameCPtr' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^  vspaceMapMaskedByFrameRights$' tests/DecodingSuite.lean
 run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_of_frameRefused($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n -U '^                match frameMappingAdmissible frameCap frame args\.perms with\n                \| \.error e => \.error \(e, st\)\n                \| \.ok \(\) =>\n                  RefusalCarrying\.ofChecked \(vspaceMapAdmittedAt st args frameCap frame rootId\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n -U 'def proofLayerInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*    st\.liveMappingsRecorded ∧\n    st\.releaseQueueRefined ∧\n    st\.refillsSound ∧\n    st\.yieldLinksAgree ∧\n    st\.bookkeepingAgrees ∧\n    notificationLinksAgree st$' SeLe4n/Kernel/Architecture/Invariant.lean
@@ -4931,7 +4950,7 @@ run_check "INVARIANT" rg -n '^theorem dispatchReplyRecvAfterReply_eq_sel4Order($
 run_check "INVARIANT" rg -n -U '^theorem dispatchReplyRecvAfterReply_eq_sel4Order [^\n]*\n(    [^\n]*\n)*    dispatchReplyRecvAfterReply ctx decoded tid executingCore gate st =\n      replyRecvAnsweringThen ctx \(replyRecvReceiveEndpoint ctx gate tid\) decoded tid executingCore\n        rid prevCaller replyBadge replyGrant st := by' SeLe4n/Kernel/ReplyRecvReceiveAfterReply.lean
 run_check "INVARIANT" rg -n '^theorem replyRecvAnsweringThen_congr($|[ ({:\[\]])' SeLe4n/Kernel/ReplyRecvReceiveAfterReply.lean
 run_check "INVARIANT" rg -n -U '^theorem dispatchReplyRecvAfterReply_type_after_reply [^\n]*\n(    [^\n]*\n)*    \(hType : syscallTargetAccepted \.replyRecv st cap = false\) :\n    dispatchReplyRecvAfterReply ctx decoded tid executingCore gate st =\n      replyRecvAnsweringThen ctx \(fun _ => \.error \(\.invalidCapability 0\)\) decoded tid\n        executingCore rid prevCaller replyBadge replyGrant st := by' SeLe4n/Kernel/ReplyRecvReceiveAfterReply.lean
-run_check "INVARIANT" rg -n -U '^theorem dispatchReplyRecvAfterReply_right_after_reply [^\n]*\n(    [^\n]*\n)*    \(hRight : cap\.hasRight gate\.requiredRight = false\) :\n    dispatchReplyRecvAfterReply ctx decoded tid executingCore gate st =\n      replyRecvAnsweringThen ctx \(fun _ => \.error \(syscallMissingRightError \.replyRecv\)\) decoded\n        tid executingCore rid prevCaller replyBadge replyGrant st := by' SeLe4n/Kernel/ReplyRecvReceiveAfterReply.lean
+run_check "INVARIANT" rg -n -U '^theorem dispatchReplyRecvAfterReply_right_after_reply [^\n]*\n(    [^\n]*\n)*    \(hRight : cap\.admitsRight gate\.requiredRight = false\) :\n    dispatchReplyRecvAfterReply ctx decoded tid executingCore gate st =\n      replyRecvAnsweringThen ctx \(fun _ => \.error \(syscallMissingRightError \.replyRecv\)\) decoded\n        tid executingCore rid prevCaller replyBadge replyGrant st := by' SeLe4n/Kernel/ReplyRecvReceiveAfterReply.lean
 run_check "INVARIANT" rg -n '^theorem replyRecvReceiveEndpoint_of_cnodeSlotsKept($|[ ({:\[\]])' SeLe4n/Kernel/ReplyRecvReceiveAfterReply.lean
 run_check "INVARIANT" rg -n '^theorem dispatchReplyRecvAfterReply_eq_of_entryResolved($|[ ({:\[\]])' SeLe4n/Kernel/ReplyRecvReceiveAfterReply.lean
 run_check "INVARIANT" rg -n '^theorem dispatchReplyRecvAfterReply_ok($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
@@ -5918,7 +5937,7 @@ run_check "THEOREM" rg -n '^theorem cspaceMintWithCdt_of_dataRefused ' SeLe4n/Ke
 run_check "INVARIANT" rg -n -U 'if securityFlowsTo \(ctx\.objectLabelOf srcCNode\) \(ctx\.objectLabelOf dstCNode\) &&\n\s+cspaceMintDataRefused ' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n -U 'case tcbSetSpace =>(\n([ \t][^\n]*)?)*                      exact copyThreadSpacesZombie_preserves_ipcInvariantFull' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^  \| \.tcbSetSpace           => 38$' SeLe4n/Model/Object/Types.lean
-run_check "INVARIANT" rg -n '^  \| \.tcbSetSpace           => \.write$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^  \| \.tcbSetSpace           => some \.write$' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^theorem lockSet_tcbSetSpace_size_le($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/Deadlock.lean
 run_check "INVARIANT" rg -n '^theorem lockSet_consistent_tcbSetSpace($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 run_check "INVARIANT" rg -n 'runSetSpaceChecks$' tests/VSpaceCapabilityBindingSuite.lean
@@ -6620,7 +6639,7 @@ run_check "INVARIANT" rg -n '^theorem syscallDispatchFromAbi_capFault_not_dispat
 # to the flow-checked delivery, as the abort entry does.
 run_check "INVARIANT" rg -n -U '^        match syscallOperandLookup decoded\.syscallId gate\n            \(syscallExtraCapCount decoded\.syscallId decoded\.msgInfo\.extraCaps\) st with' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n -U '^  match syscallResolveCap gate st with\n  \| \.error e =>\n      match e with\n      \| \.failedLookup w f => \.error \(gate\.capAddr, \.failedLookup w f\)\n      \| e =>\n        match callerExtraCapsFault\? st gate\.callerId xc with\n        \| some \(a, f\) => \.error \(a, \.failedLookup false f\)\n        \| none => if syscallReceivesOnCap sid then \.error \(gate\.capAddr, e\) else \.ok \(\)\n  \| \.ok \(cap, _\) =>\n      match callerExtraCapsFault\? st gate\.callerId xc with\n      \| some \(a, f\) => \.error \(a, \.failedLookup false f\)\n      \| none =>\n        if receiveGateRefuses sid gate\.callerId st cap then \.error \(gate\.capAddr, \.invalidCapability 0\)\n        else \.ok \(\)$' SeLe4n/Kernel/API.lean
-run_check "INVARIANT" rg -n -U '^def receiveGateRefuses \(sid : SyscallId\) \(tid : SeLe4n\.ThreadId\) \(st : SystemState\)\n    \(cap : Capability\) : Bool :=\n  syscallReceivesOnCap sid &&\n    \(!syscallTargetAccepted sid st cap \|\| !cap\.hasRight \(syscallRequiredRight sid\) \|\|\n      receiveBoundRefuses sid tid st cap\)$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^def receiveGateRefuses \(sid : SyscallId\) \(tid : SeLe4n\.ThreadId\) \(st : SystemState\)\n    \(cap : Capability\) : Bool :=\n  syscallReceivesOnCap sid &&\n    \(!syscallTargetAccepted sid st cap \|\| !cap\.admitsRight \(syscallRequiredRight sid\) \|\|\n      receiveBoundRefuses sid tid st cap\)$' SeLe4n/Kernel/API.lean
 # A receive's reply capability follows seL4-MCS lookupReply: a failed lookup is
 # the receive-phase capability fault carrying its own lookup fault, a
 # notification bound to another thread refuses the Wait as a capability fault,
@@ -7744,7 +7763,7 @@ run_check "INVARIANT" rg -n '^theorem resolvePageMapOperands_shadowed_root($|[ (
 run_check "INVARIANT" rg -n '^theorem resolvePageMapOperandsK_eq($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^theorem dispatchWithCapChecked_vspaceMap_no_root($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n -U '  \| \.vspaceMap \| \.vspaceUnmap => some \.frame\n' SeLe4n/Kernel/API.lean
-run_check "INVARIANT" rg -n -U '              match resolvePageMapOperands tid decoded\.capAddr rootCPtr words st with' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '              match resolvePageMapOperands tid decoded\.capAddr rootCPtr cap words st with' SeLe4n/Kernel/API.lean
 run_negative_check "INVARIANT" rg -n 'PagePermissions\.ofNat\?|pagePermissionsOfWord\?' SeLe4n tests
 # Page_Unmap names no ASID: it is invoked on the frame capability and unmaps
 # only the mapping that capability itself recorded (seL4's
@@ -9684,7 +9703,7 @@ run_check "INVARIANT" rg -n '^theorem unconfiguredDeployment_audit_never_succeed
 run_check "INVARIANT" rg -n '^def syscallResolveCap($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^@\[noinline\] def syscallTargetAccepted($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^def syscallMissingRightError($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
-run_check "INVARIANT" rg -n -U '^def syscallInvokeTyped [^\n]*\n[^\n]*\n[^\n]*\n  fun st =>\n    match syscallResolveCap gate st with\n    \| \.error e =>\n      match xf with\n      \| none => \.error e\n      \| some \(_, f\) => \.error \(syscallResolveRefusal e f\)\n    \| \.ok \(cap, st'"'"'\) =>\n      match xf with\n      \| some \(_, f\) => \.error \(\.failedLookup false f\)\n      \| none =>\n        if !syscallTargetAccepted sid st'"'"' cap then \.error \(\.invalidCapability 0\)\n        else if cap\.hasRight gate\.requiredRight then op cap st'"'"'\n        else \.error \(syscallMissingRightError sid\)' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^def syscallInvokeTyped [^\n]*\n[^\n]*\n[^\n]*\n  fun st =>\n    match syscallResolveCap gate st with\n    \| \.error e =>\n      match xf with\n      \| none => \.error e\n      \| some \(_, f\) => \.error \(syscallResolveRefusal e f\)\n    \| \.ok \(cap, st'"'"'\) =>\n      match xf with\n      \| some \(_, f\) => \.error \(\.failedLookup false f\)\n      \| none =>\n        if !syscallTargetAccepted sid st'"'"' cap then \.error \(\.invalidCapability 0\)\n        else if cap\.admitsRight gate\.requiredRight then op cap st'"'"'\n        else \.error \(syscallMissingRightError sid\)' SeLe4n/Kernel/API.lean
 # An empty slot is no failure of seL4's lookupCapAndSlot: the extra
 # capabilities are looked up before decodeInvocation refuses the null
 # capability, and only an address that does not resolve keeps its own refusal.
@@ -13694,13 +13713,13 @@ run_negative_check "INVARIANT" rg -n 'dispatchCapabilityOnly_schedContextBind_id
 # and the arm's characterisation are theorems, and the raw-operand reading
 # (`args.threadId`) must not come back on either side of the ABI.
 run_check "INVARIANT" rg -n '^def resolveSchedContextBindThread($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
-run_check "INVARIANT" bash -lc 'rg -U -n "^def resolveSchedContextBindThread[^\n]*(\n([ \t][^\n]*)?)*        requiredRight := \.write" SeLe4n/Kernel/API.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^def resolveSchedContextBindThread[^\n]*(\n([ \t][^\n]*)?)*        requiredRight := none" SeLe4n/Kernel/API.lean'
 # seL4-MCS's `decodeSchedContext_Bind` switches on extra capability 0's type:
 # the arm asks the notification reading first, on the thread resolver's own gate
 # (`resolveSchedContextBindNotificationCode`), and binds a notification through
 # `schedContextBindNotification`; a code of 0 is the thread path, unchanged.
 run_check "INVARIANT" bash -lc 'rg -U -n "\| \.schedContextBind =>\n    some <\| match cap\.target with\n    \| \.object scId =>(\n[ \t]*(--[^\n]*)?)*\n      fun st => match resolveSchedContextBindNotificationCode tid\n          \(schedContextBindArgsOf st tid decoded\.msgInfo\.extraCaps\) st with\n      \| k \+ 1 =>\n        match validateObjIdArg scId with\n        \| \.error e => \.error e\n        \| \.ok vScId => schedContextBindNotification vScId ⟨k⟩ st\n      \| 0 =>\n      match resolveSchedContextBindThread tid \(schedContextBindArgsOf st tid decoded\.msgInfo\.extraCaps\) st with" SeLe4n/Kernel/API.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^def resolveSchedContextBindNotificationCode[^\n]*(\n([ \t][^\n]*)?)*        requiredRight := \.write(\n([ \t][^\n]*)?)*      match syscallLookupArgumentCap bindThreadCapNumber gate st with" SeLe4n/Kernel/API.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^def resolveSchedContextBindNotificationCode[^\n]*(\n([ \t][^\n]*)?)*        requiredRight := none(\n([ \t][^\n]*)?)*      match syscallLookupArgumentCap bindThreadCapNumber gate st with" SeLe4n/Kernel/API.lean'
 run_check "INVARIANT" rg -n '^theorem resolveSchedContextBindNotificationCode_eq_zero_of_thread($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 # seL4-MCS SchedContext_Unbind: the live arm runs the unbind that refuses the
 # invoking core's current thread's context before the thread unbind, then
@@ -13729,7 +13748,7 @@ run_check "INVARIANT" bash -lc 'rg -U -n "^@\[inline\] def schedContextBindArgsO
 run_check "INVARIANT" bash -lc 'rg -U -n "^@\[inline\] def tcbBindNotificationArgsOf [^\n]*\n[^\n]*\n  match callerExtraCapAddr\? st tid xc 0 with\n  \| none => \.error \.truncatedMessage" SeLe4n/Kernel/API.lean'
 # WS-SX SX6.4: a bind asks the notification capability to receive (seL4's
 # `CanReceive`, `.read`), on the specification arm and the compiled arm alike.
-run_check "INVARIANT" rg -n -U '^        let ntfnGate : SyscallGate := \{\n          callerId      := tid\n          cspaceRootCap := callerTcb\.spaceCells\[0\]\n          capAddr       := args\.notificationCPtr\n          requiredRight := \.read\n        \}$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^        let ntfnGate : SyscallGate := \{\n          callerId      := tid\n          cspaceRootCap := callerTcb\.spaceCells\[0\]\n          capAddr       := args\.notificationCPtr\n          requiredRight := some \.read\n        \}$' SeLe4n/Kernel/API.lean
 # seL4's `decodeBindNotification` order: the notification's type, then
 # `CanReceive`, each refusal `IllegalOperation` (`.illegalState`), on the
 # specification's resolver and the compiled arm alike.
@@ -15308,7 +15327,7 @@ import SeLe4n.Kernel.SchedContext.ReplenishQueue
 #check @SeLe4n.Model.PagePermissions.ofNat
 #check @SeLe4n.Model.PagePermissions.toNat
 #check @SeLe4n.Model.PagePermissions.ofNat_toNat_roundtrip
-#check @SeLe4n.Kernel.untypedRetypeObject_unauthorized
+#check @SeLe4n.Kernel.lifecycleRetypeAuthority_of_target
 #check @SeLe4n.Kernel.dispatchWithCapChecked_untypedRetype_delegates
 #check @SeLe4n.Kernel.dispatchWithCapChecked_vspaceMap_delegates
 #check @SeLe4n.Kernel.dispatchWithCapChecked_vspaceUnmap_delegates
@@ -23860,14 +23879,12 @@ run_check "INVARIANT" rg -n 'C6f: ...and the segment is a strict subset here' te
 #
 # The in-place retype decoded its target id from a message register; it is
 # deleted (syscall number 8 stays reserved) and the carve is the only way an
-# object comes into being.  The carve's child id and destination are caller
-# values too, so authority has to come first there as well: asked after the
-# child-id or destination checks, every other refusal would answer a question
-# about an object the caller holds no capability to.
-# RELATION: the refusal holds for EVERY state, child id and destination, under
-# an admissible request and a capability without the retype right.  Mutation:
-# move the authority test below the child-id collision check.
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem untypedRetypeObject_unauthorized\n[^\n]*\n *\(st : SystemState\) \(cap : Capability\) \(untypedId : SeLe4n\.ObjId\)\n *\(hHeap : req\.heapAdmitted st = true\)\n *\(hAdm : req\.admissible st = true\)\n *\(hLk : cspaceLookupSlot src st = \.ok \(cap, st\)\)\n *\(hTgt : cap\.target = \.object untypedId\)\n *\(hAu : lifecycleRetypeAuthority cap untypedId = false\) :\n *untypedRetypeObject src childId dst req st = \.error \.illegalAuthority" SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean'
+# object comes into being.  The carve's authority is the capability itself: as
+# seL4's `decodeUntypedInvocation` asks no right of the untyped capability, the
+# check asks only that the capability name the untyped.
+# RELATION: every capability naming the untyped is authority over it, whatever
+# its rights.  Mutation: put a rights conjunct back into the check.
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem lifecycleRetypeAuthority_of_target \{cap : Capability\} \{target : SeLe4n\.ObjId\}\n *\(h : cap\.target = \.object target\) : lifecycleRetypeAuthority cap target = true" SeLe4n/Kernel/Lifecycle/Operations/Cleanup.lean'
 # NEGATIVE: the retired in-place path does not come back, as code anywhere.
 run_negative_check "INVARIANT" rg -n '^def (lifecycleRetypeObject|lifecycleRetypeDirectWithCleanup|lifecycleRetypeDirectCommit|lifecycleRetypeWithCleanup)( |$)' SeLe4n/
 run_negative_check "INVARIANT" rg -n '^  \| lifecycleRetype\s*$' SeLe4n/Model/Object/Types.lean
@@ -23886,10 +23903,11 @@ run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_ok_schedContext($|[ ({
 # A carved object is aligned to its own size, inside its untyped.
 run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_ok_sizeAligned($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem objectIdInAddressSpace_extent ' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-# The witness: every unnamed untyped draws `illegalAuthority` through both
-# dispatchers, with a CONTROL per child, and the suite runs it.
-run_check "INVARIANT" rg -n '^private def sd062_carve_checks_authority_before_child : IO Unit := do$' tests/SyscallDispatchSuite.lean
-run_check "INVARIANT" rg -n '^  sd062_carve_checks_authority_before_child$' tests/SyscallDispatchSuite.lean
+# The witness: the carve answers every child id the same through an untyped
+# capability with `.retype` and without it, on both dispatchers, and the ids
+# are told apart; the suite runs it.
+run_check "INVARIANT" rg -n '^private def carveAnswerIgnoresUntypedRights : IO Unit := do$' tests/SyscallDispatchSuite.lean
+run_check "INVARIANT" rg -n '^  carveAnswerIgnoresUntypedRights$' tests/SyscallDispatchSuite.lean
 
 # ============================================================================
 # WS-RR RR8.12 Cut C6h (`v0.35.181`): the syscall seam BRACKETS on the scheduler
@@ -24089,7 +24107,7 @@ run_negative_check "INVARIANT" bash -lc 'rg -U -n "^  \| \.cspaceRevoke =>[^\n]*
 run_check "INVARIANT" bash -lc 'rg -U -n "^  \| \.cspaceRevoke =>[^\n]*(\n([ \t][^\n]*)?)*decodeCSpaceDeleteArgs decoded" SeLe4n/Kernel/API.lean'
 # 2. THE AUTHORITY IS `.write`, not `.grant`: grant authorises CREATING a
 # derivation (mint/copy/move), and destroying one is not that authority.
-run_check "INVARIANT" rg -n '^  \| \.cspaceRevoke    => \.write' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^  \| \.cspaceRevoke    => some \.write' SeLe4n/Kernel/API.lean
 # 1b. v0.36.1 (PR #900 review): WHAT THE REVOCATION DESTROYS IS EXACTLY THE
 # SOURCE'S CDT DESCENDANTS.  The revocation opened with the local
 # `cspaceRevoke`, which matches on the TARGET and so destroyed an independently

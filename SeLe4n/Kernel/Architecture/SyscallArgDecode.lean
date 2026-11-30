@@ -383,21 +383,54 @@ noncomputable def pagePermissionsOfWords (rights attr : UInt64) : PagePermission
   unfold pagePermissionsOfWords pagePermissionsOfWordsShared
   rw [PagePermissions.table_get]
 
+/-- **WS-SX SX44: seL4's `maskVMRights` on the rights word.**  The frame
+    capability's rights bound the mapping's (`decodeARMFrameInvocation`,
+    `src/arch/arm/64/kernel/vspace.c`, masks `rightsFromWord(MR1)` by the
+    capability's `capFVMRights`): a capability without read maps the page
+    kernel-only; a request without read is kernel-only (seL4 makes no
+    write-only mapping); a request with write keeps it only through a
+    capability with write.  Nothing is refused for rights. -/
+@[inline] def maskedPageMapRights (rights : UInt64) (capRead capWrite : Bool) : UInt64 :=
+  if !capRead || rights &&& 2 == 0 then 0
+  else if capWrite then rights &&& 3 else 2
+
+/-- **WS-SX SX44: the attributes word as `makeUserPagePTE` reads it.**  A
+    capability without read maps the page execute-never
+    (`nonexecutable = armExecuteNever || !cap_read`). -/
+@[inline] def maskedPageMapAttr (attr : UInt64) (capRead : Bool) : UInt64 :=
+  if capRead then attr else attr ||| 4
+
 /-- **The `.vspaceMap` operands from seL4's words**, once the address space has
     resolved to `asid`: an address at or above the canonical bound is seL4's
     `vtop > USER_TOP` refusal, `seL4_InvalidArgument` naming argument 0, tested
-    on the word before it is made a number.  Then this kernel's W^X layer at
-    the ABI (`VSpaceBoot`'s first layer): a writable and executable request is
-    refused `.policyDenied` before any capability is resolved for the frame,
-    the answer `vspaceMapPage`'s own layer gives. -/
-@[inline] def vspaceMapArgsOfWords (words : PageMapArgs) (asid : ASID) (frame : CPtr)
-    : Except KernelError VSpaceMapArgs :=
+    on the word before it is made a number.  The rights and attributes words
+    are masked by the invoked frame capability's rights first
+    (`maskedPageMapRights`, `maskedPageMapAttr`, WS-SX SX44), as seL4 masks
+    them.  Then this kernel's W^X layer at the ABI (`VSpaceBoot`'s first
+    layer): a writable and executable mapping is refused `.policyDenied`
+    before any capability is resolved for the frame, the answer
+    `vspaceMapPage`'s own layer gives. -/
+@[inline] def vspaceMapArgsOfWords (words : PageMapArgs) (capRead capWrite : Bool) (asid : ASID)
+    (frame : CPtr) : Except KernelError VSpaceMapArgs :=
   if !wordLtNat words.vaddr VAddr.canonicalBound then .error (.invalidArgument 0)
-  else if !(pagePermissionsOfWords words.rights words.attr).wxCompliant then .error .policyDenied
+  else if !(pagePermissionsOfWords (maskedPageMapRights words.rights capRead capWrite)
+      (maskedPageMapAttr words.attr capRead)).wxCompliant then .error .policyDenied
   else .ok { asid  := asid
              vaddr := VAddr.ofNat words.vaddr.toNat
              frame := frame
-             perms := pagePermissionsOfWords words.rights words.attr }
+             perms := pagePermissionsOfWords (maskedPageMapRights words.rights capRead capWrite)
+               (maskedPageMapAttr words.attr capRead) }
+
+/-- **WS-SX SX44: the mask grants no write the capability does not hold**, and
+    no access at all through a capability without read. -/
+theorem maskedPageMapRights_write (rights : UInt64) (capRead capWrite : Bool)
+    (h : maskedPageMapRights rights capRead capWrite &&& 1 ≠ 0) :
+    capRead = true ∧ capWrite = true := by
+  unfold maskedPageMapRights at h
+  cases capRead <;> cases capWrite <;> simp only [Bool.not_false, Bool.not_true,
+    Bool.true_or, Bool.false_or, ↓reduceIte, Bool.false_eq_true] at h ⊢ <;>
+    (try exact absurd rfl h) <;> (try (split at h <;> exact absurd (by decide) h)) <;>
+    simp
 
 /-- **WS-SM SM7.D**: arguments of `.vspaceUnifyInstruction` — an address space
 and a virtual page.  Register mapping: x2=asid, x3=vaddr. -/

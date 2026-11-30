@@ -2341,9 +2341,9 @@ theorem cancelReceiveBusyReply_coversWrites (ctx : LabelingContext) (e : CoreId)
     -- the entry's flow gate refuses the receive (the only refusal left once the
     -- capability resolves to an endpoint with its right), so the footprint names
     -- the after-reply stop's cores
-    have hRight : cap'.hasRight (syscallRequiredRight decoded.syscallId) = true := by
+    have hRight : cap'.admitsRight (syscallRequiredRight decoded.syscallId) = true := by
       rw [hRR] at hRg ⊢
-      cases hH : cap'.hasRight (syscallRequiredRight .replyRecv)
+      cases hH : cap'.admitsRight (syscallRequiredRight .replyRecv)
       · simp [receiveGateRefuses, syscallReceivesOnCap, hH] at hRg
       · rfl
     have hFl := replyRecvReceiveEndpoint_flowRefused hRc hAcc hRight hTgt hEpR

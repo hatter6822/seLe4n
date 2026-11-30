@@ -420,12 +420,12 @@ the caller's and the notification's taint words as scalars
 (`withTaintWordsAt`), `notificationSignalCheckedArmR` and the taint step, every
 refusal carrying the state it was handed (`signalOperandArmThenTaintR_eq`). -/
 @[inline] def signalResolvedArmThenTaintR (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
-    (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (taintCode : Nat) (sink : SeLe4n.ObjId) (cap : Capability) : RefusalCarrying Unit :=
   fun st =>
     if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
     else if !syscallTargetAccepted .notificationSignal st cap then .error (.invalidCapability 0, st)
-    else if cap.hasRight requiredRight then
+    else if cap.admitsRight requiredRight then
       withTaintWordsAt st tid.toObjId fun a0 a1 a2 a3 a4 a5 a6 a7 ac as =>
       withTaintWordsAt st sink fun b0 b1 b2 b3 b4 b5 b6 b7 bc bs =>
       match notificationSignalCheckedArmR ctx tid executingCore cap st with
@@ -439,7 +439,7 @@ refusal carrying the state it was handed (`signalOperandArmThenTaintR_eq`). -/
 /-- The signal's slot check, then `signalResolvedArmThenTaintR` on the
 capability found.  Inlined, so the slot read builds no `some`. -/
 @[inline] def signalOperandArmThenTaintR (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
-    (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) : RefusalCarrying Unit :=
   fun st =>
     match operand with
@@ -476,7 +476,7 @@ theorem signalOperandArmThenTaintR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .notificationSignal st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .notificationSignal st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight gate.requiredRight = true
+      by_cases hRight : cap.admitsRight gate.requiredRight = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true, withTaintWordsAt_eq,
           TaintWords.mk_fields]
         rw [notificationSignalCheckedArmR_eq ctx decoded tid executingCore gate cap hSig]
@@ -710,7 +710,7 @@ as scalars (`withTaintWordsAt`), arm and taint step on the capability its
 operand resolved to, every refusal carrying the state it was handed
 (`waitOperandArmThenTaintR_eq`). -/
 @[inline] def waitOperandArmThenTaintR (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
-    (executingCore : Concurrency.CoreId) (requiredRight : AccessRight)
+    (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) : RefusalCarrying Unit :=
   fun st =>
     match operand with
@@ -718,7 +718,7 @@ operand resolved to, every refusal carrying the state it was handed
     | some cap =>
         if SeLe4n.Kernel.capTargetsReservedKernelObject cap then .error (.invalidCapability 0, st)
         else if !syscallTargetAccepted .notificationWait st cap then .error (.invalidCapability 0, st)
-        else if cap.hasRight requiredRight then
+        else if cap.admitsRight requiredRight then
           withTaintWordsAt st (capObjectId cap) fun b0 b1 b2 b3 b4 b5 b6 b7 bc bs =>
           match notificationWaitCheckedArmR ctx tid executingCore cap st with
           | .error refusal => .error refusal
@@ -753,7 +753,7 @@ theorem waitOperandArmThenTaintR_eq (ctx : LabelingContext)
     · by_cases hType : syscallTargetAccepted .notificationWait st cap = false
       · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
       replace hType : syscallTargetAccepted .notificationWait st cap = true := by simpa using hType
-      by_cases hRight : cap.hasRight gate.requiredRight = true
+      by_cases hRight : cap.admitsRight gate.requiredRight = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true, withTaintWordsAt_eq,
           TaintWords.mk_fields]
         rw [notificationWaitCheckedArmR_eq ctx decoded tid executingCore gate cap hWait]

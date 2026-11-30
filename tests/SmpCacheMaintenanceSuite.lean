@@ -829,7 +829,7 @@ private def runUnifyInstructionChecks : IO Unit := do
   assertBool "…and 29 is inside the modeled set, so the discriminant is in range"
     (SyscallId.vspaceUnifyInstruction.toNat < SyscallId.encodingBound)
   assertBool "unify requires the write right"
-    (syscallRequiredRight .vspaceUnifyInstruction == .write)
+    (syscallRequiredRight .vspaceUnifyInstruction == some .write)
   -- The operand encodes to FFI tag 2 (the full D→I sequence), distinct from a
   -- bare page invalidate: dropping to `ivauPage` would silently lose the clean.
   assertBool "the unify operand encodes to op tag 2 carrying the page base"

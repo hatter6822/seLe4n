@@ -1389,7 +1389,7 @@ def runSmpSurfaceAnchorChecks : IO Unit := do
      decide (SeLe4n.Kernel.refusalSeamClass .declassifySignal = .records
        ∧ SeLe4n.Model.SyscallId.declassifySignal.toNat = 33
        ∧ SeLe4n.Model.SyscallId.count = 46
-       ∧ SeLe4n.Kernel.syscallRequiredRight .declassifySignal = .write
+       ∧ SeLe4n.Kernel.syscallRequiredRight .declassifySignal = some .write
        ∧ SeLe4n.Kernel.Architecture.syscallReturnShape .declassifySignal = .unit))
 
   assertBool "SM9.C.1 (audit cut): a refused signal is the policy's one refusal"

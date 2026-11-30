@@ -5034,7 +5034,7 @@ theorem syscallDispatchFromAbi_implies_capability_held
               s = writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6) ∧
             lookupSlot tcb decoded.capAddr s = Except.ok ref ∧
             SystemState.lookupSlotCap s ref = some cap ∧
-            cap.hasRight (syscallRequiredRight decoded.syscallId) = true) := by
+            cap.admitsRight (syscallRequiredRight decoded.syscallId) = true) := by
   refine ⟨syscallDispatchFromAbi_ok_of_syscallEntryChecked_ok ctx executingCore syscallId
             x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st tid st'
             hCur hNI hSyscall, ?_⟩

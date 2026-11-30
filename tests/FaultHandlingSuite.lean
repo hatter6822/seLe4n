@@ -1229,7 +1229,7 @@ private def orphanTcbCap : Capability :=
 
 private def configGate : SyscallGate :=
   { callerId := handler, cspaceRootCap := some (cnodeCapOf cnRoot 0 62), capAddr := SeLe4n.CPtr.ofNat 0,
-    requiredRight := .write }
+    requiredRight := some .write }
 
 /-- `tcbSetSpace` (seL4-MCS's `TCB_SetSpace`): MR0 and MR1 the root data
 words (zero), the fault endpoint, the CSpace root and the VSpace root extra
@@ -1765,7 +1765,7 @@ private def abandonDecoded : SyscallDecodeResult :=
 
 private def replyGate : SyscallGate :=
   { callerId := handler, cspaceRootCap := some (cnodeCapOf cnRoot 0 62), capAddr := SeLe4n.CPtr.ofNat 0,
-    requiredRight := .write }
+    requiredRight := some .write }
 
 private def replyCapH : Capability :=
   { target := .replyCap replyH, rights := AccessRightSet.ofList [.read, .write] }
@@ -1909,7 +1909,7 @@ private def serverReplyDecoded : SyscallDecodeResult :=
 
 private def serverReplyGate : SyscallGate :=
   { callerId := orphan, cspaceRootCap := some (cnodeCapOf cnRoot 0 62), capAddr := SeLe4n.CPtr.ofNat 0,
-    requiredRight := .write }
+    requiredRight := some .write }
 
 private def serverReplyCap : Capability :=
   { target := .replyCap replyS, rights := AccessRightSet.ofList [.read, .write] }

@@ -250,7 +250,7 @@ def retypeWindowIdsRefusal (st : SystemState) (untypedId childId : SeLe4n.ObjId)
 
 /-- **Every refusal of a window of `count` objects of kind `ty` and `size`
 bytes**, read from the state it is handed, before any write: the invoked
-capability (an untyped, named with `.retype`), then seL4's checks in seL4's
+capability (it must name an untyped; no right is asked of it), then seL4's checks in seL4's
 order — every slot of the window empty, then the untyped (the reset's own
 refusal, the region holding all `count` objects from the rounded free index,
 `seL4_NotEnoughMemory`, and the device rule) — then the model's: every object
@@ -268,7 +268,6 @@ ASIDs (`asidsOk`) and the kernel heap for all of them (`heapOk`).
   | some utCap =>
     match utCap.target with
     | .object untypedId =>
-      if !lifecycleRetypeAuthority utCap untypedId then some .illegalAuthority else
       match st.getUntyped? untypedId with
       | none => some .untypedTypeMismatch
       | some ut =>

@@ -766,7 +766,6 @@ structure RetypeWindowFrame (st : SystemState) (src dst : CSpaceAddr) (childId U
   asidInv : s.asidTable.invExt
   lookup : SystemState.lookupSlotCap s src = some cap
   target : cap.target = .object U
-  authority : lifecycleRetypeAuthority cap U = true
   untyped : s.getUntyped? U = some ut
   base : ut.regionBase = ut0.regionBase
   regionSize : ut.regionSize = ut0.regionSize
@@ -847,7 +846,7 @@ theorem RetypeWindowFrame.step {st s : SystemState} {src dst : CSpaceAddr}
         simp only [Bool.and_eq_true, decide_eq_true_eq, F.regionSize]
         exact ⟨C.sizePos, by have := C.fits; omega⟩
       simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, hFr, hIrq,
-        Bool.or_false, F.kids j (Nat.le_refl j) hj, F.isDevice, C.device, hW, F.authority, hRA,
+        Bool.or_false, F.kids j (Nat.le_refl j) hj, F.isDevice, C.device, hW, lifecycleRetypeAuthority_of_target F.target, hRA,
         hCan, and_true]
       refine ⟨⟨by have := C.capacity; omega, hIdU⟩, C.allocSize⟩
   · -- What the carve leaves.
@@ -869,7 +868,7 @@ theorem RetypeWindowFrame.step {st s : SystemState} {src dst : CSpaceAddr}
           (fun h => hx a hr (eq_of_beq h).symm) F.asidInv
       all_goals rfl
     refine
-      { asidInv := ?_, lookup := hL', target := F.target, authority := F.authority,
+      { asidInv := ?_, lookup := hL', target := F.target,
         untyped := hU', base := F.base, regionSize := F.regionSize, isDevice := F.isDevice,
         reset := ?_, index := ?_, kids := ?_, slots := ?_, fresh := ?_,
         grow := F.grow.trans g, asidSize := ?_, asids := ?_ }
@@ -963,9 +962,6 @@ theorem untypedRetypeWindowRefusal_none_frame {st : SystemState} {src dst : CSpa
     | object U =>
       rw [hT] at h
       dsimp only at h
-      cases hAu : lifecycleRetypeAuthority cap U
-      · simp [hAu] at h
-      simp only [hAu, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
       cases hU : st.getUntyped? U with
       | none => rw [hU] at h; simp at h
       | some ut =>
@@ -1022,7 +1018,7 @@ theorem untypedRetypeWindowRefusal_none_frame {st : SystemState} {src dst : CSpa
                 exact ⟨h1, h3, h5⟩
               · exact hHeap'
             · refine
-                { asidInv := hAsid, lookup := hL, target := hT, authority := hAu, untyped := hU,
+                { asidInv := hAsid, lookup := hL, target := hT, untyped := hU,
                   base := rfl, regionSize := rfl, isDevice := rfl, reset := hR',
                   index := by simp, kids := fun m _ hm => ?_, slots := fun m _ hm => ?_,
                   fresh := fun m _ hm => ?_,
