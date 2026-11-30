@@ -1918,10 +1918,21 @@ private def runPageTableChecks : IO Unit := do
                    (decodeRawMap (SeLe4n.VAddr.userWindowBase + va + SeLe4n.pageBytes) 22
                      permsRWUC) 12 sCopy).isOk
            | .error _ => false)
-        assertBool "a table a mapping still passes through is not unmapped (revocationRequired)"
-          (isErr .revocationRequired (dispatchSyscallAsCurrent (decodeTableUnmap 17) carveOwner Concurrency.bootCoreId st3))
-        assertBool "nor one a deeper table is installed beneath (revocationRequired)"
-          (isErr .revocationRequired (dispatchSyscallAsCurrent (decodeTableUnmap 15) carveOwner Concurrency.bootCoreId st3))
+        -- WS-SX SX42.1 (D71): seL4's `performPageTableInvocationUnmap`.  A
+        -- table a mapping passes through is unmapped with it, and a table
+        -- with deeper tables beneath is unmapped with its whole subtree.
+        assertBool "a table a mapping passes through is unmapped, and the mapping goes with it"
+          (match dispatchSyscallAsCurrent (decodeTableUnmap 17) carveOwner Concurrency.bootCoreId st3 with
+           | .ok ((), s) =>
+               slotsOf s 980 == some [(1, 983), (2, 984)] &&
+               mappedPaddr s one (SeLe4n.Testing.fixtureUserVAddr va) == none
+           | .error _ => false)
+        assertBool "a table with deeper tables beneath is unmapped with its subtree"
+          (match dispatchSyscallAsCurrent (decodeTableUnmap 15) carveOwner Concurrency.bootCoreId st3 with
+           | .ok ((), s) =>
+               slotsOf s 980 == some [] &&
+               mappedPaddr s one (SeLe4n.Testing.fixtureUserVAddr va) == none
+           | .error _ => false)
         assertBool "while the capabilities live the next carve does not reset"
           (!carveResets st3 slotUtRetype)
         -- Finalisation (`finaliseDestroyedCapabilities`): destroying a page
@@ -2133,8 +2144,10 @@ private def runPhysicalWriteChecks : IO Unit := do
             match dispatchSyscallAsCurrent (decodeTableUnmap 17) carveOwner Concurrency.bootCoreId st5 with
             | .error e => assertBool s!"unmapping the level-3 table succeeds (got {repr e})" false
             | .ok ((), st6) =>
-              assertBool "a table unmap clears its entry in the table above, then drops the ASID's cached walks"
-                (recordedBy st5 st6 == [tstore l2 0, .invalidateAsid (SeLe4n.ASID.ofNat 1)])
+              -- WS-SX SX42.1: as seL4's `performPageTableInvocationUnmap`
+              -- clears the table it unmaps, the table's page is zeroed.
+              assertBool "a table unmap clears its entry in the table above, zeroes the table, then drops the ASID's cached walks"
+                (recordedBy st5 st6 == [tstore l2 0, zero l3, .invalidateAsid (SeLe4n.ASID.ofNat 1)])
           match dispatchSyscallAsCurrent (decodeDelete 15) carveOwner Concurrency.bootCoreId st4 with
           | .error e => assertBool s!"deleting the level-1 table's last capability succeeds (got {repr e})" false
           | .ok ((), sDel) => do

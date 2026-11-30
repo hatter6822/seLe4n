@@ -206,15 +206,14 @@ theorem pageTableUnmap_machine_eq {tableId : SeLe4n.ObjId} {st st' : SystemState
         rw [hR] at hStep
         simp only at hStep
         split at hStep
-        · split at hStep
-          · cases hStep
-          · cases hS1 : storeObject tableId _ st with
-            | error e => rw [hS1] at hStep; cases hStep
-            | ok p =>
-              obtain ⟨⟨⟩, st1⟩ := p
-              rw [hS1] at hStep
-              rw [storeObject_machine_eq _ _ _ _ hStep, Architecture.recordPhysicalWrites_machine,
-                storeObject_machine_eq _ _ _ _ hS1]
+        · cases hS1 : storeObject tableId _ st with
+          | error e => rw [hS1] at hStep; cases hStep
+          | ok p =>
+            obtain ⟨⟨⟩, st1⟩ := p
+            rw [hS1] at hStep
+            rw [storeObject_machine_eq _ _ _ _ hStep, Architecture.performDetachWrites,
+              Architecture.tlbInvalidateAsidBroadcast_machine,
+              Architecture.recordPhysicalWrites_machine, storeObject_machine_eq _ _ _ _ hS1]
         · exact storeObject_machine_eq _ _ _ _ hStep
 
 theorem revokeServiceByRecordedRegistration_machine_eq {epId : SeLe4n.ObjId} {st st' : SystemState}

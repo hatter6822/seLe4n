@@ -96,10 +96,12 @@ pub fn page_table_map(
 }
 
 /// Take an intermediate page table out of its address space — seL4's
-/// `seL4_ARM_PageTable_Unmap`.  Refused with `RevocationRequired` while a
-/// mapping or a deeper table still passes through it.
+/// `seL4_ARM_PageTable_Unmap`.  The table leaves with every table and
+/// mapping beneath it, even while mappings pass through it; a frame
+/// capability's record of such a mapping stays, and reads as not live.
 ///
-/// Lean: `pageTableUnmap` (Architecture/PageTableInstall.lean), WS-BP BP7.1.
+/// Lean: `pageTableUnmap` (Architecture/PageTableInstall.lean), WS-BP BP7.1,
+/// WS-SX SX42.1.
 #[inline]
 pub fn page_table_unmap(table_cap: CPtr) -> KernelResult<SyscallResponse> {
     invoke_syscall(SyscallRequest {

@@ -272,7 +272,7 @@ theorem detachPageTables_eq_ok_state :
 /-- **Each orphaned table is out of its root, and nothing translates through the
 slot it held** — the teardown's result on a well-formed state
 (`pageTablesDetached_of_teardown`). -/
-def pageTablesDetached (st : SystemState) (orphans : List (SeLe4n.ObjId × PageTableInstall)) :
+noncomputable def pageTablesDetached (st : SystemState) (orphans : List (SeLe4n.ObjId × PageTableInstall)) :
     Bool :=
   orphans.all fun o =>
     match st.getVSpaceRoot? o.2.root with
@@ -1383,35 +1383,145 @@ theorem recordRemovedZeroPages_eq (inst : PageTableInstall) (table : SeLe4n.ObjI
       simp only [↓reduceIte, List.filter_cons, hr, Bool.not_true, Bool.false_eq_true]
       exact recordRemovedZeroPages_eq inst table st rest
 
-/-- The slots the detach keeps, by first-order recursion, so an exclusively
-owned list keeps its cells (`tablesKeptLoop_eq`). -/
-def tablesKeptLoop (dl di : Nat) (table : SeLe4n.ObjId) : List PageTableSlot → List PageTableSlot
-  | [] => []
-  | s :: rest =>
-    if detachKeepsSlot dl di table s then s :: tablesKeptLoop dl di table rest
-    else tablesKeptLoop dl di table rest
+/-- WS-SX SX42.1: the walk of a root's slots `ts` for a detach or an unmap of
+`table` at `(dl, di)`: the slots kept (`detachKeepsSlot`) in `kept` (reversed)
+and the slots removed, the table's own and every one beneath it, in `gone`, each
+moved with its own list cell, so nothing is built.  The removed slots become the
+root's slot cells in transit (`VSpaceRoot.tableSlotSpare`), each then handed
+back to its table (`handRootSpareCells`).  The root's other fields are `r0`'s.
+Equal to the filter (`rootDetachSplitLoop_eq`). -/
+def rootDetachSplitLoop (dl di : Nat) (table : SeLe4n.ObjId) (r0 : VSpaceRoot) :
+    List PageTableSlot → List PageTableSlot → List PageTableSlot → VSpaceRoot
+  | kept, gone, [] => { r0 with tables := kept.reverse, tableSlotSpare := Squash.mk gone }
+  | kept, gone, s :: tl =>
+    if detachKeepsSlot dl di table s then
+      rootDetachSplitLoop dl di table r0 (s :: kept) gone tl
+    else
+      rootDetachSplitLoop dl di table r0 kept (s :: gone) tl
 
-theorem tablesKeptLoop_eq (dl di : Nat) (table : SeLe4n.ObjId) (ts : List PageTableSlot) :
-    tablesKeptLoop dl di table ts = ts.filter (detachKeepsSlot dl di table) := by
-  induction ts with
-  | nil => rfl
-  | cons s rest ih =>
-    simp only [tablesKeptLoop, List.filter_cons]
-    cases detachKeepsSlot dl di table s <;> simp [ih]
+theorem rootDetachSplitLoop_eq (dl di : Nat) (table : SeLe4n.ObjId) (r0 : VSpaceRoot)
+    (kept gone ts : List PageTableSlot) :
+    rootDetachSplitLoop dl di table r0 kept gone ts =
+      { r0 with tables := kept.reverse ++ ts.filter (detachKeepsSlot dl di table) } := by
+  induction ts generalizing kept gone with
+  | nil =>
+    unfold rootDetachSplitLoop
+    cases r0
+    simp only [List.filter_nil, List.append_nil, VSpaceRoot.mk.injEq, true_and]
+    exact Subsingleton.elim _ _
+  | cons s tl ih =>
+    unfold rootDetachSplitLoop
+    split
+    · next h => rw [ih, List.filter_cons_of_pos h]; simp
+    · next h => rw [ih, List.filter_cons_of_neg h]
 
-/-- **The root the detach leaves**, its slot list filtered in place
-(`rootWithoutTablesBeneathCell_eq`).  Out of line, so the root arrives
+/-- **The root the detach leaves**, its slot list split in place, the removed
+slots' cells kept in transit (`rootDetachSplitLoop`;
+`rootWithoutTablesBeneathCell_eq`).  Out of line, so the root arrives
 exclusive. -/
 @[noinline] def rootWithoutTablesBeneathCell (dl di : Nat) (table : SeLe4n.ObjId)
     (r : VSpaceRoot) : VSpaceRoot :=
-  { r with tables := tablesKeptLoop dl di table r.tables }
+  rootDetachSplitLoop dl di table { r with tables := [] } [] [] r.tables
 
 theorem rootWithoutTablesBeneathCell_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) :
     rootWithoutTablesBeneathCell inst.level inst.index table =
       (·.withoutTablesBeneath inst table) := by
   funext r
   unfold rootWithoutTablesBeneathCell VSpaceRoot.withoutTablesBeneath
-  rw [tablesKeptLoop_eq, withoutTablesBeneath_keep]
+  rw [rootDetachSplitLoop_eq, List.reverse_nil, List.nil_append]
+  simp only [withoutTablesBeneath_keep]
+
+/-- WS-ZA ZA5.4: the slot cells a root holds in transit. -/
+@[inline] def rootSlotSpareOf (st : SystemState) (rootId : SeLe4n.ObjId) : TableSlotCell :=
+  match st.getVSpaceRoot? rootId with
+  | some r => r.tableSlotSpare
+  | none => Squash.mk []
+
+/-- WS-SX SX42.1: **the hand-over of the removed tables' slot cells from the root
+to the tables**, at most `fuel` of them — the identity, since neither field is
+anything a theorem reads (`VSpaceRoot.with_tableSlotSpare`,
+`PageTableObject.with_slotCell`).  Compiled (`handRootSpareCells_eq_impl`), one
+cell at a time leaves the root for its own table (`handFirstSpareCell`), so each
+table holds its cell alone and a later install of it builds nothing. -/
+noncomputable def handRootSpareCells (st : SystemState) (_rootId : SeLe4n.ObjId) (_fuel : Nat) :
+    SystemState :=
+  st
+
+/-- WS-SX SX42.1: a root's slot cells in transit without their first. -/
+@[inline] def rootSpareDropHead (r : VSpaceRoot) : VSpaceRoot :=
+  let c : TableSlotCell :=
+    Quot.lift (fun l => (Squash.mk l.tail : TableSlotCell)) (fun _ _ _ => Subsingleton.elim _ _)
+      r.tableSlotSpare
+  { r with tableSlotSpare := c }
+
+/-- WS-SX SX42.1: a table's slot cells cut to their first. -/
+@[inline] def tableCellKeepHead (t : PageTableObject) : PageTableObject :=
+  let c : TableSlotCell :=
+    Quot.lift (fun l => (Squash.mk (match l with | s :: _ => s :: [] | [] => []) : TableSlotCell))
+      (fun _ _ _ => Subsingleton.elim _ _) t.slotCell
+  { t with slotCell := c }
+
+/-- WS-SX SX42.1: the root's cells in transit `l`, read from the root at
+`rootId`, handed whole to the first one's table; then the root's list starts at
+the second and the table's is cut to the first, each in its object's slot, so
+the first cell's list node is the table's alone and nothing is built. -/
+def handFirstSpareCellOn (rootId : SeLe4n.ObjId) : List PageTableSlot → SystemState → SystemState
+  | [], st => st
+  | l@(s :: _), st =>
+    let cells : TableSlotCell := Squash.mk l
+    let give := SystemState.mapPageTableObject (fun t => { t with slotCell := cells })
+    let st1 := st.modifyObjectInPlace s.table give
+    let st2 := st1.modifyObjectInPlace rootId (SystemState.mapVSpaceRootObject rootSpareDropHead)
+    st2.modifyObjectInPlace s.table (SystemState.mapPageTableObject tableCellKeepHead)
+
+theorem handFirstSpareCellOn_id (rootId : SeLe4n.ObjId) (l : List PageTableSlot)
+    (st : SystemState) : handFirstSpareCellOn rootId l st = st := by
+  cases l with
+  | nil => rfl
+  | cons s rest =>
+    unfold handFirstSpareCellOn
+    dsimp only
+    rw [SystemState.modifyObjectInPlace_of_id _ _ _ (by
+        intro o; cases o <;> simp [SystemState.mapPageTableObject, tableCellKeepHead] <;> rfl),
+      SystemState.modifyObjectInPlace_of_id _ _ _ (by
+        intro o; cases o <;> simp [SystemState.mapVSpaceRootObject, rootSpareDropHead] <;> rfl),
+      SystemState.modifyObjectInPlace_of_id _ _ _ (by
+        intro o; cases o <;> simp [SystemState.mapPageTableObject] <;> rfl)]
+
+/-- WS-SX SX42.1: one cell handed back: the root's cells read and handed on
+(`handFirstSpareCellOn`).  Out of line, so the state arrives exclusive. -/
+@[noinline] def handFirstSpareCell (rootId : SeLe4n.ObjId) (st : SystemState) : SystemState :=
+  Quot.lift (fun l => handFirstSpareCellOn rootId l st)
+    (fun a b _ => by dsimp only; rw [handFirstSpareCellOn_id, handFirstSpareCellOn_id])
+    (rootSlotSpareOf st rootId)
+
+theorem handFirstSpareCell_id (rootId : SeLe4n.ObjId) (st : SystemState) :
+    handFirstSpareCell rootId st = st := by
+  unfold handFirstSpareCell
+  generalize rootSlotSpareOf st rootId = c
+  induction c using Quot.ind with
+  | mk l => exact handFirstSpareCellOn_id rootId l st
+
+/-- WS-SX SX42.1: `fuel` cells handed back, one at a time; the state alone is
+carried, so no cell is held beside it. -/
+def handRootSpareCellsFuel (rootId : SeLe4n.ObjId) : Nat → SystemState → SystemState
+  | 0, st => st
+  | n + 1, st => handRootSpareCellsFuel rootId n (handFirstSpareCell rootId st)
+
+theorem handRootSpareCellsFuel_id (rootId : SeLe4n.ObjId) (n : Nat) (st : SystemState) :
+    handRootSpareCellsFuel rootId n st = st := by
+  induction n generalizing st with
+  | zero => rfl
+  | succ n ih => unfold handRootSpareCellsFuel; rw [ih, handFirstSpareCell_id]
+
+/-- WS-SX SX42.1: the compiled `handRootSpareCells`. -/
+def handRootSpareCellsImpl (st : SystemState) (rootId : SeLe4n.ObjId) (fuel : Nat) :
+    SystemState :=
+  handRootSpareCellsFuel rootId fuel st
+
+@[csimp] theorem handRootSpareCells_eq_impl : @handRootSpareCells = @handRootSpareCellsImpl := by
+  funext st rootId fuel
+  exact (handRootSpareCellsFuel_id rootId fuel st).symm
 
 /-- **The detach of `table`, installed at `(level, index)` of the root at
 `rootId`, written in place**: the parent entry's store, each detached table's
@@ -1423,10 +1533,12 @@ detached root over its writes (`detachTableAt_eq`). -/
     (st : SystemState) : SystemState :=
   match st.getVSpaceRoot? rootId with
   | some root =>
+    let fuel := root.tables.length
     let st1 := recordDetachSlotStore st root dl di table
     let st2 := recordRemovedZeroPages dl di table st1 root.tables
     let st3 := st2.recordPhysicalWrite (.invalidateAsid root.asid)
-    st3.storeVSpaceRootWith rootId (rootWithoutTablesBeneathCell dl di table)
+    handRootSpareCells (st3.storeVSpaceRootWith rootId (rootWithoutTablesBeneathCell dl di table))
+      rootId fuel
   | none => st
 
 theorem detachTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : SystemState)
@@ -1443,7 +1555,7 @@ theorem detachTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : 
   rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hO2
     (fun r => r.withoutTablesBeneath inst table) rfl]
   dsimp only
-  unfold detachTableAt
+  unfold detachTableAt handRootSpareCells
   rw [hR]
   dsimp only
   rw [recordDetachSlotStore_eq, recordRemovedZeroPages_eq, rootWithoutTablesBeneathCell_eq]

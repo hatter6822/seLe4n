@@ -402,24 +402,25 @@ theorem pageTableUnmap_savedRegsKept {tableId : SeLe4n.ObjId} {st st' : SystemSt
         have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).mp hR
         simp only at hStep
         split at hStep
-        · split at hStep
-          · cases hStep
-          · cases hS1 : storeObject tableId _ st with
-            | error e => rw [hS1] at hStep; cases hStep
-            | ok p =>
-              obtain ⟨⟨⟩, st1⟩ := p
-              rw [hS1] at hStep
-              have hNe : inst.root ≠ tableId := by
-                intro hEq; rw [hEq, hT'] at hR'; cases hR'
-              have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
-                rw [storeObject_objects_ne _ _ _ _ _ hNe hInv hS1]; exact hR'
-              have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hInv hS1
-              exact ((savedRegsKept.storeObject hInv hS1 hNT).trans
-                (savedRegsKept.of_objects_eq (Architecture.recordPhysicalWrites_objects _ _))).trans
-                (savedRegsKept.storeObject
-                  (by rw [Architecture.recordPhysicalWrites_objects]; exact hInv1) hStep
-                  fun x hx => by
-                    simp only [Architecture.recordPhysicalWrites_objects, hR1] at hx; cases hx)
+        · cases hS1 : storeObject tableId _ st with
+          | error e => rw [hS1] at hStep; cases hStep
+          | ok p =>
+            obtain ⟨⟨⟩, st1⟩ := p
+            rw [hS1] at hStep
+            have hNe : inst.root ≠ tableId := by
+              intro hEq; rw [hEq, hT'] at hR'; cases hR'
+            have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
+              rw [storeObject_objects_ne _ _ _ _ _ hNe hInv hS1]; exact hR'
+            have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hInv hS1
+            have hO2 : (Architecture.performDetachWrites st1 root inst tableId).objects =
+                st1.objects := by
+              rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_objects,
+                Architecture.recordPhysicalWrites_objects]
+            exact ((savedRegsKept.storeObject hInv hS1 hNT).trans
+              (savedRegsKept.of_objects_eq hO2)).trans
+              (savedRegsKept.storeObject (by rw [hO2]; exact hInv1) hStep
+                fun x hx => by
+                  simp only [hO2, hR1] at hx; cases hx)
         · exact savedRegsKept.storeObject hInv hStep hNT
 
 /-! ### The service arms -/

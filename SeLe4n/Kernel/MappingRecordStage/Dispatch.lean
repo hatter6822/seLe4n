@@ -658,7 +658,7 @@ theorem dispatchCapabilityOnly_mappingStage
   case pageTableUnmap =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object objId =>
-      exact pageTableUnmap_mappingStage hStep
+      exact pageTableUnmap_mappingStage P.teardown hStep
     all_goals try cases hStep
 
 /-! ### The wrapping steps of the capability dispatch -/

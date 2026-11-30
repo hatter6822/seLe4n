@@ -4238,7 +4238,7 @@ run_check "INVARIANT" rg -n '^theorem vspaceMapFromFrameCap_preserves_liveMappin
 run_check "INVARIANT" rg -n '^theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Kernel/MappingRecordPreservation.lean
 run_check "INVARIANT" rg -n '^theorem vspaceUnifyInstructionPage_preserves_liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Kernel/MappingRecordPreservation.lean
 run_check "INVARIANT" rg -n '^theorem pageTableMap_preserves_liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Kernel/MappingRecordPreservation.lean
-run_check "INVARIANT" rg -n '^theorem pageTableUnmap_preserves_liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Kernel/MappingRecordPreservation.lean
+run_check "INVARIANT" rg -n '^theorem pageTableUnmap_mappingStage($|[ ({:\[\]])' SeLe4n/Kernel/MappingRecordStage/Capability.lean
 # The arms' own steps keep the mappings recorded, each a `MappingStage`.
 run_check "INVARIANT" rg -n '^def MappingStage($|[ ({:\[\]])' SeLe4n/Kernel/MappingRecordStage/Basic.lean
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.of_mappingFactsKept($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
@@ -5926,9 +5926,33 @@ run_check "INVARIANT" rg -n 'and it leaves the mapping of a page no destroyed ca
 # like any carved object and refuses an install crossing its subtree boundary.
 run_check "INVARIANT" rg -n -U 'def pageTableMap \(tableId rootId[^\n]*(\n([ \t][^\n]*)?)*        match root\.missingLevel\? vaddr with\n        \| none => \.error \.targetSlotOccupied' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 run_check "INVARIANT" rg -n -U 'def pageTableMap \(tableId rootId[^\n]*(\n([ \t][^\n]*)?)*          match storeObject tableId \(\.pageTable \(table\.installedAt rootId level index\)\) st with(\n([ \t][^\n]*)?)*            storeObject rootId \(\.vspaceRoot \(root\.withTableSlot level index tableId\)\)\n              \(recordPhysicalWrites st1\n                \(slotStore\? st1 \(root\.withTableSlot level index tableId\) level index\)\.toList\)' SeLe4n/Kernel/Architecture/PageTableInstall.lean
-run_check "INVARIANT" rg -n -U 'def pageTableUnmap \(tableId[^\n]*(\n([ \t][^\n]*)?)*          if root\.tables\.contains \(inst\.slotFor tableId\) then\n            if pageTableInUse root inst then \.error \.revocationRequired' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n -U 'def pageTableUnmap \(tableId[^\n]*(\n([ \t][^\n]*)?)*          if root\.tables\.contains \(inst\.slotFor tableId\) then\n            match storeObject tableId \(\.pageTable table\.uninstalled\) st with(\n([ \t][^\n]*)?)*              storeObject inst\.root \(\.vspaceRoot \(root\.withoutSubtree inst tableId\)\)' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 run_check "INVARIANT" rg -n '^theorem pageTableMap_ok_installed($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
-run_check "INVARIANT" rg -n '^theorem pageTableUnmap_refuses_in_use($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n '^theorem pageTableUnmap_ok_live($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n '^theorem pageTableUnmap_ok_recordsDead($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
+# WS-SX SX42.1 (review): the unmap's ASID invalidation retires the address
+# space's entries on the scalar view and on every core's view, in the
+# specification and as compiled, and the per-core and scalar TLB invariants
+# are preserved across it.
+run_check "INVARIANT" rg -n -U 'def pageTableUnmap \(tableId[^\n]*(\n([ \t][^\n]*)?)*              storeObject inst\.root \(\.vspaceRoot \(root\.withoutSubtree inst tableId\)\)\n                \(performDetachWrites st1 root inst tableId\)' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n -U 'def performDetachWrites \(st : SystemState\)[^\n]*\n[^\n]*\n  tlbInvalidateAsidBroadcast \(recordPhysicalWrites st \(detachWrites st root inst table\)\) root\.asid$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n -U 'noncomputable def tlbInvalidateAsidBroadcast \(st : SystemState\)[^\n]*\n[^\n]*\n  tlbInvalidateOnCores \{ st with tlb := adapterFlushTlbByAsid st\.tlb asid \}\n    \(encodeAsidInvalidation asid\) allCores$' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
+run_check "INVARIANT" rg -n -U '    let st3 := st2\.recordPhysicalWrite \(\.invalidateAsid root\.asid\)\n    let st4 := Architecture\.tlbInvalidateAsidBroadcast st3 root\.asid\n    handRootSpareCells \(st4\.storeVSpaceRootWith rootId' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n '^@\[csimp\] theorem tlbInvalidateAsidBroadcast_eq_words($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
+run_check "INVARIANT" rg -n '^theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n '^theorem pageTableUnmap_preserves_tlbConsistent($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n '^theorem pageTableUnmap_ok_resolveAsidRoot_ne($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+# WS-SX SX42.1 (review): a populated table's unmap hands each translation and
+# epoch cell it erases back to the root's spare pools, so a later map of the
+# same addresses builds nothing.
+run_check "INVARIANT" rg -n -U '      \| some e => rootEraseTranslationsBeneath level index n \(rootWithoutTranslationCell e\.key r\)' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n -U '      \| some e => rootEraseEpochsBeneath level index n \(rootWithoutEpochCells e\.key r\)' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n -U '  let r1 := rootWithoutTablesBeneathCell level index table r\n  let nm := r1\.mappings\.size\n  let ne := r1\.mappingEpochs\.size\n  rootEraseEpochsBeneath level index ne \(rootEraseTranslationsBeneath level index nm r1\)$' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n '^theorem rootEraseTranslationsBeneath_eq($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n '^theorem rootEraseEpochsBeneath_eq($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n -U 'def rootWithoutMappingCells \(vaddr : SeLe4n\.VAddr\) \(r : VSpaceRoot\) : VSpaceRoot :=\n  rootWithoutEpochCells vaddr \(rootWithoutTranslationCell vaddr r\)$' SeLe4n/Kernel/Architecture/VSpaceUnmapPerform.lean
+run_check "INVARIANT" rg -n '^theorem rootWithoutTranslationCell_eq($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpaceUnmapPerform.lean
+run_check "INVARIANT" rg -n '^theorem eraseBeneath_get\?_beneath($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TableSubtreeErase.lean
 run_check "INVARIANT" rg -n '^theorem pageTableMap_preserves_ipcInvariantFull($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/DispatchArmPreservation.lean
 run_check "INVARIANT" rg -n '^theorem pageTableUnmap_preserves_ipcInvariantFull($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/DispatchArmPreservation.lean
 run_check "INVARIANT" rg -n -U 'def vspaceMapFromFrameCap [^\n]*(\n([ \t][^\n]*)?)*        else if !Architecture\.asidTranslationReady st args\.asid args\.vaddr then\n          \.error \.translationFault' SeLe4n/Kernel/API.lean

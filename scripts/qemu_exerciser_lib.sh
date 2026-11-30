@@ -407,8 +407,10 @@ for driver in drivers:
             "orphan-top-reply-delete", "orphan-top-resumes-partner", "orphan-top-set-priority",
             "orphan-top-set-space", "orphan-top-waits", "orphan-top-wakes-root",
             "page-table-delete-1", "page-table-delete-2", "page-table-delete-3",
-            "page-table-map-1", "page-table-map-2", "page-table-map-3", "page-table-unmap-1",
-            "page-table-unmap-2", "page-table-unmap-3", "partner-ipc-buffer-clear",
+            "page-table-map-1", "page-table-map-2", "page-table-map-3", "page-table-map-3-again",
+            "page-table-unmap-1", "page-table-unmap-2", "page-table-unmap-3",
+            "page-table-unmap-populated", "page-table-unmap-subtree",
+            "page-table-map-2-after-subtree", "stale-table-map-2", "partner-ipc-buffer-clear",
             "populated-cnode-delete",
             "postpone-bind-partner", "postpone-configure", "postpone-partner-yield",
             "postpone-resume-partner", "postpone-root-receives", "postpone-suspend",
@@ -581,7 +583,7 @@ for driver in drivers:
             "vm-fault-instruction-resume", "vm-fault-instruction-suspends", "vm-fault-queued",
             "vspace-map", "vspace-map-again", "vspace-map-copy", "vspace-map-moved",
             "vspace-unify-instruction", "vspace-unmap", "vspace-unmap-first",
-            "vspace-root-delete", "vspace-unmap-moved", "wait-blocks", "wait-on-carved", "wait-pending",
+            "vspace-root-delete", "vspace-unmap-moved", "vspace-map-beneath", "vspace-unmap-stale", "wait-blocks", "wait-on-carved", "wait-pending",
             "waited-partner-calls", "waited-reply-cap-mint", "waited-root-waits",
             "waited-server-delete", "waited-server-receives", "waited-server-resumes-partner",
             "waited-server-waits", "waited-server-wakes-root", "waited-wake-server", "yield",
@@ -849,7 +851,7 @@ for driver in drivers:
             "untyped-retype-installed-table-1", "installed-table-map-1",
             "untyped-retype-installed-table-2", "installed-table-map-2",
             "untyped-retype-installed-table-3", "installed-table-map-3",
-            "installed-table-unmap-refused", "untyped-retype-mapped-frame",
+            "untyped-retype-mapped-frame",
             "mapped-frame-map", "mapped-frame-remap", "mapped-frame-remap-other-vaddr",
             "mapped-frame-unify", "mapped-frame-unmap-code", "mapped-frame-map-again",
             "unmap-nothing",
@@ -1633,7 +1635,11 @@ for driver in drivers:
             "queued-caller-long-caps-resume-root-again",
             "queued-caller-long-caps-suspend-caller-again", "queued-caller-long-caps-unbind",
             "queued-caller-long-caps-delete",
-        } | {f"window-full-delete-{i}" for i in range(26)}
+        } | {f"window-full-delete-{i}" for i in range(26)} | {
+            f"populated-cycle-{i}-{step}"
+            for i in range(10)
+            for step in ("map", "table-unmap", "unmap-stale", "table-map")
+        }
         observed = set(names) | {m.group(1) for m in returned}
         if observed != expected:
             failures.append(f"heap-allocations-per-syscall: scenarios {sorted(observed ^ expected)} differ from the pinned set")

@@ -486,49 +486,6 @@ theorem pageTableMap_kindPreservingWrite {tableId rootId : SeLe4n.ObjId} {vaddr 
     (storeObject_kindPreservingWrite (st := Architecture.recordPhysicalWrites st1 _) hI1 hS2 hR1
       rfl (by simp [KernelObject.objectType]))
 
-/-- **The page-table removal keeps every object's kind and mapping facts**: it
-clears the table's install record and, when its root still holds it, takes the
-table slot out of the root. -/
-theorem pageTableUnmap_kindPreservingWrite {tableId : SeLe4n.ObjId} {st st' : SystemState}
-    (hObjInv : st.objects.invExt)
-    (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) :
-    kindPreservingWrite st st' := by
-  unfold Architecture.pageTableUnmap at h
-  cases hT : st.getPageTable? tableId with
-  | none => rw [hT] at h; cases h
-  | some table =>
-    rw [hT] at h
-    have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
-    have hTab : ∀ {s'}, storeObject tableId (.pageTable table.uninstalled) st = .ok ((), s') →
-        kindPreservingWrite st s' := fun hS =>
-      storeObject_kindPreservingWrite hObjInv hS hTo rfl (by simp [KernelObject.objectType])
-    simp only at h
-    split at h
-    · cases h; exact .refl st
-    · next inst _ =>
-      split at h
-      · exact hTab h
-      · next root hR =>
-        have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
-        split at h
-        · split at h
-          · cases h
-          · cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
-            | error e => rw [hS1] at h; cases h
-            | ok p =>
-              obtain ⟨⟨⟩, st1⟩ := p
-              rw [hS1] at h
-              have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS1
-              have hNe : inst.root ≠ tableId := fun e => by
-                rw [e, hTo] at hRo; cases hRo
-              have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
-                rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hRo
-              exact ((hTab hS1).trans (kindPreservingWrite.of_objects_eq
-                (st' := Architecture.recordPhysicalWrites st1 _) rfl)).trans
-                (storeObject_kindPreservingWrite (st := Architecture.recordPhysicalWrites st1 _)
-                  hI1 h hR1 rfl (by simp [KernelObject.objectType]))
-        · exact hTab h
-
 /-- **The `.pageTableMap` arm keeps the mappings recorded.** -/
 theorem pageTableMap_preserves_liveMappingsRecorded {tableId rootId : SeLe4n.ObjId}
     {vaddr : SeLe4n.VAddr} {st st' : SystemState} (hObjInv : st.objects.invExt)
@@ -537,12 +494,6 @@ theorem pageTableMap_preserves_liveMappingsRecorded {tableId rootId : SeLe4n.Obj
     st'.liveMappingsRecorded :=
   hL.of_kindPreservingWrite (pageTableMap_kindPreservingWrite hObjInv h)
 
-/-- **The `.pageTableUnmap` arm keeps the mappings recorded.** -/
-theorem pageTableUnmap_preserves_liveMappingsRecorded {tableId : SeLe4n.ObjId}
-    {st st' : SystemState} (hObjInv : st.objects.invExt) (hL : st.liveMappingsRecorded)
-    (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) :
-    st'.liveMappingsRecorded :=
-  hL.of_kindPreservingWrite (pageTableUnmap_kindPreservingWrite hObjInv h)
 /-! ## The reset
 
 The reset writes only the free index of the invoked capability, which keeps

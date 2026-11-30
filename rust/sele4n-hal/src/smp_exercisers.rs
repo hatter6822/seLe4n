@@ -17159,6 +17159,268 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             ROOT_IPC_BUFFER,
         ),
         page_unmap("vspace-unmap-moved", FRAME_CAP),
+        // WS-SX SX42.1: the frame mapped again beneath the third table, which
+        // is then unmapped with that mapping still passing through it, as
+        // seL4's `performPageTableInvocationUnmap` unmaps it, the mapping going
+        // with it; the frame capability keeps its record, stale and dead, as
+        // seL4 keeps `capFMappedASID`, and Page_Unmap clears it.  The table is
+        // installed again.
+        page_map(
+            "vspace-map-beneath",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "page-table-unmap-populated",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("vspace-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "page-table-map-3-again",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        // WS-SX SX42.1: the frame mapped beneath the third table and the
+        // table unmapped with the mapping still passing through it, the stale
+        // record cleared and the table installed again, 10 times over: each
+        // populated unmap hands the translation's and the epoch's cells back
+        // to the root's spares, so no map in the cycle builds one, however
+        // many times it runs.  Ten cycles, over both runs of the scenario,
+        // take out more cells than the root holds spares (the boot gives it
+        // one per free slot of its 16-slot table).
+        page_map(
+            "populated-cycle-0-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-0-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-0-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-0-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-1-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-1-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-1-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-1-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-2-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-2-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-2-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-2-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-3-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-3-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-3-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-3-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-4-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-4-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-4-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-4-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-5-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-5-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-5-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-5-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-6-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-6-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-6-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-6-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-7-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-7-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-7-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-7-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-8-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-8-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-8-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-8-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-9-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-9-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-9-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-9-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        // WS-SX SX42.1: the first table unmapped with the two below it, so
+        // the unmap of the third below finds its record stale.  The second
+        // is then installed again, at level 1 now that the first is out: the
+        // subtree's unmap handed it back the slot cell it held in the root, so
+        // the install builds nothing.
+        invocation(
+            "page-table-unmap-subtree",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[0],
+            [0; 4],
+        ),
+        page_table_map(
+            "page-table-map-2-after-subtree",
+            PAGE_TABLE_CAPS[1],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
         invocation(
             "frame-delete",
             CSPACE_DELETE,
@@ -17869,8 +18131,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
         CNODE_CAP,
         [FRAME_SLOT, 0, 0, 0],
     ),
-    // Three tables installed in the root task's space; the first's unmap
-    // refused while the second hangs below it; a frame carved and mapped under
+    // Three tables installed in the root task's space; a frame carved and mapped under
     // them, mapped again at the same ASID and address with other rights (a
     // remap, as seL4's `Page_Map` allows, here to code), mapped at another
     // address (refused: the capability records its mapping), its code unified
@@ -17879,8 +18140,8 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
     // and the frame's last
     // capability deleted while it is mapped, which unmaps it; then the first
     // table's last capability deleted while it is installed with the others
-    // below it, which takes the subtree out; the second's unmap, its record
-    // stale, and both deleted; and a table never installed unmapped and
+    // below it, which takes the subtree out; the second installed again and
+    // unmapped, and both deleted; and a table never installed unmapped and
     // deleted.
     retype(
         "untyped-retype-installed-table-1",
@@ -17933,15 +18194,6 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
         VSPACE_CAP,
         ROOT_IPC_BUFFER,
     ),
-    RoundTrip {
-        returns: refused(REVOCATION_REQUIRED),
-        ..invocation(
-            "installed-table-unmap-refused",
-            PAGE_TABLE_UNMAP,
-            PAGE_TABLE_CAPS[0],
-            [0, 0, 0, 0],
-        )
-    },
     retype(
         "untyped-retype-mapped-frame",
         UNTYPED_CAP,
@@ -18005,6 +18257,16 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
         CSPACE_DELETE,
         CNODE_CAP,
         [PAGE_TABLE_SLOTS[0], 0, 0, 0],
+    ),
+    // WS-SX SX42.1: the second table, taken out with the first's subtree by the
+    // finalisation's detach, installed again at level 1: the detach handed it
+    // back its slot cell, so the install builds nothing; the unmap below then
+    // takes it out again.
+    page_table_map(
+        "stale-table-map-2",
+        PAGE_TABLE_CAPS[1],
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
     ),
     invocation(
         "stale-table-unmap-2",
@@ -18245,14 +18507,12 @@ const INVALID_SYSCALL_NUMBER: u64 = 31;
 /// `KernelError.policyDenied`'s discriminant (`sele4n-types`).
 #[cfg(feature = "hw_target")]
 const POLICY_DENIED: u64 = 4;
-/// `KernelError.invalidCapability`, `.revocationRequired` and
+/// `KernelError.invalidCapability`, `.targetSlotOccupied` and
 /// `.invalidArgument`'s discriminants (`sele4n-types`).
 #[cfg(feature = "hw_target")]
 const INVALID_CAPABILITY: u64 = 0;
 #[cfg(feature = "hw_target")]
 const TARGET_SLOT_OCCUPIED: u64 = 18;
-#[cfg(feature = "hw_target")]
-const REVOCATION_REQUIRED: u64 = 38;
 #[cfg(feature = "hw_target")]
 const INVALID_ARGUMENT: u64 = 39;
 

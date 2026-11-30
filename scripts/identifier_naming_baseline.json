@@ -54,7 +54,7 @@
   "scripts/test_tier3_invariant_surface.sh": 39
  },
  "SM5": {
-  "scripts/test_tier3_invariant_surface.sh": 108,
+  "scripts/test_tier3_invariant_surface.sh": 107,
   "tests/fixtures/scenario_registry.yaml": 6
  },
  "SM6": {

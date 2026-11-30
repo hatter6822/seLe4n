@@ -1,3 +1,109 @@
+## v0.37.72 — PageTable_Unmap tears a populated table down (WS-SX SX42)
+
+SX42.1 makes `.pageTableUnmap` seL4's `performPageTableInvocationUnmap`.
+The model refused `revocationRequired` while a mapping or a deeper table
+passed through the table; it now unmaps and clears the table whatever it
+holds, and the row is narrowed to that change under D32 (per-frame W^X
+moves to a new row SX43, so every later row is renumbered by one: the
+lock-set ceiling is SX51 and the closure SX52).
+
+- **The unmap (`Architecture.pageTableUnmap`, `VSpaceRoot.withoutSubtree`).**
+  The table and every table beneath it leave the root, each detached
+  table's page is zeroed, the translations and epochs beneath the table
+  are erased (`Architecture.eraseBeneath`, a fuelled erase loop in the new
+  `Kernel/Architecture/TableSubtreeErase.lean`), and the ASID is
+  invalidated.  An empty table's page is now zeroed too, as seL4 clears
+  the table it unmaps.  The refusal `pageTableUnmapInUseAt` and its
+  theorems are deleted with the arm that read them.
+- **Records proven dead (D71).**  A frame capability whose mapping passed
+  through the table keeps its record, as seL4 leaves `capFMappedASID`
+  stale; `pageTableUnmap_ok_recordsDead` proves every such record reads as
+  not live, because its epoch is gone from the root and a frame never
+  hands out an epoch twice.  No capability is written, so the lock
+  footprint stays the four objects of `lockSet_pageTableUnmap`.
+- **Compiled in place.**  `unmapTableAt` and `rootWithoutSubtreeCell`
+  record the detach's writes and erase the root's tables in place, proven
+  equal to the specification by `pageTableUnmapPerformAt_eq_cells`.
+- **Every removed table gets its slot cell back.**  A removal used to hand
+  the slot cell back only to the table removed by name; the tables beneath
+  it, taken out by this unmap or by finalisation's subtree detach, dropped
+  theirs, so installing one of them again built a fresh cell (2
+  allocations, measured by the new steps before the fix).  The detach's
+  walk (`rootDetachSplitLoop`, shared by both paths through
+  `rootWithoutTablesBeneathCell`) now moves every removed slot, with its own
+  list cell, onto the root's cells in transit, and `handRootSpareCells`
+  hands them out one at a time: the list is given whole to its first
+  table, the root's list then starts at the second, and the table's is cut
+  to its first (`handFirstSpareCellOn`), so only the state is carried and
+  nothing is built.  This replaces the one-slot hand-back
+  (`rootWithoutTableCell`, `handTableSlotCell`) and `tablesKeptLoop`.
+- **The ASID invalidation reaches the modelled TLB views (review).**  The
+  unmap's last write, `invalidateAsid`, is performed as `TLBI ASIDE1IS`,
+  which retires the address space's entries on every core, but the model
+  recorded it on the ledger alone: a translation a core had cached through
+  the table (`tlbFillOnCore`) stayed on its view, stale and covered by no
+  pending shootdown, so `tlbInvalidationConsistent_perCore` (a
+  `proofLayerInvariantBundle` conjunct) failed after a populated unmap.  No
+  theorem claimed the bundle over this transition.  The unmap now performs
+  its writes through `performDetachWrites`, which also retires the ASID on
+  the scalar view and on every core's view (`tlbInvalidateAsidBroadcast`,
+  compiled in place by `tlbInvalidateAsidBroadcastWords` over the drain the
+  page invalidation already used, now `tlbDrainOperand`), and the compiled
+  form `unmapTableAt` does the same.  New theorems:
+  `pageTableUnmap_preserves_tlbInvalidationConsistent_perCore`,
+  `pageTableUnmap_preserves_tlbConsistent` and
+  `pageTableUnmap_ok_resolveAsidRoot_ne`.  Out of line, the writes leave
+  the root unmap's state holds at one: the state-hold pins drop six more
+  (4,039 to 4,033 holds in 1,106 entries), and the reachability census
+  drops `tlbInvalidateOnCore`, which the specification now reaches.
+- **The erased cells go back to the root's spares (review).**  The
+  compiled unmap erased the translations and epochs beneath the table in
+  place but dropped each erased cell, where a single-page unmap hands it
+  back to the root's `mappingSpare` and `epochSpare`; the boot seeds one
+  spare per free slot, so repeated install, map, populated unmap drained
+  the pools and `Page_Map` then allocated.  A new QEMU loop
+  (`populated-cycle-0` to `-9`, each `-map`, `-table-unmap`,
+  `-unmap-stale`, `-table-map`) repeats the cycle past the pool: before
+  the fix, the second run's cycles 4 to 9 read 5 allocations (120 bytes)
+  at `-map` on both lanes, and the later first-call maps read 5 and 2.
+  The erase now runs as `rootEraseTranslationsBeneath` and
+  `rootEraseEpochsBeneath`, each erased cell handed back through
+  `rootWithoutTranslationCell` (the mapping half of
+  `rootWithoutMappingCells`, which is now that half then
+  `rootWithoutEpochCells`) and `rootWithoutEpochCells`; equal to the
+  specification's erase (`rootEraseTranslationsBeneath_eq`,
+  `rootEraseEpochsBeneath_eq`).  `rootWithoutTranslationCell` is out of
+  line: inlined ahead of the epoch erase in `rootWithoutMappingCells`, its
+  two branches joined with the root and its fields passed apart, so the
+  epoch erase built the root afresh and every Page_Unmap read one 72-byte
+  allocation.  Every cycle step, and every Page_Unmap step, reads 0 on both
+  lanes.
+- **Proofs.**  The mapping-record stage over the shrunk root
+  (`pageTableUnmap_mappingStage`), `pageTableUnmap_ok_live`, the erase's
+  lemmas (`eraseBeneath_get?_beneath`, `_of_not`, `_sub`, `_invExtK`), and
+  every frame family the arm carried, re-proved over the new root.
+- **QEMU.**  Four new steps (`vspace-map-beneath`,
+  `page-table-unmap-populated`, `vspace-unmap-stale`,
+  `page-table-map-3-again`) map a frame beneath the third table, unmap the
+  populated table, unmap the frame's stale record and map the table again.
+  A fifth, `page-table-unmap-subtree`, unmaps the first table with the
+  two below it, and `page-table-map-2-after-subtree` installs the second
+  again; in the lifecycle scenario, `stale-table-map-2` installs the
+  second table again after the finalisation's subtree detach.  The lifecycle step that expected the old refusal
+  (`installed-table-unmap-refused`) is removed.  Each new step reads 0
+  heap allocations on both lanes.
+- **Plan.**  SX43 (per-frame W^X, sticky, D72) is recorded as decided and
+  not implemented: a frame keeps the permission of its first mapping until
+  retype or reset, so mapping it writable, unmapping it and mapping it
+  executable is refused, a hardening beyond seL4's ABI.
+- **Conformance.**  `ARMPageTableUnmap` is now implemented.
+- **Retired readers.**  Nothing compiled reads `pageTableInUse` any more,
+  so its loop form (`pageTableInUseLoops`, `slotsBeneath`) is deleted, and
+  `pageTablesDetached` and `VSpaceRoot.withoutTableSlot` are now
+  `noncomputable`.  The pins shrink: the compiled-reach pin loses
+  `pageTablesDetached`, and the state-hold pins drop eight holds on
+  `pageTableUnmap` (4,047 to 4,039).
+
 ## v0.37.71 — Every take shape of the composed path measured on QEMU (WS-SX SX41)
 
 SX41 gives the composed ReplyRecv path's remaining take shapes a QEMU
