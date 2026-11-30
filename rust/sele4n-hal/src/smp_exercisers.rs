@@ -17188,10 +17188,12 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         ),
         // WS-SX SX42.1: the frame mapped beneath the third table and the
         // table unmapped with the mapping still passing through it, the stale
-        // record cleared and the table installed again, 6 times over: each
+        // record cleared and the table installed again, 10 times over: each
         // populated unmap hands the translation's and the epoch's cells back
         // to the root's spares, so no map in the cycle builds one, however
-        // many times it runs.
+        // many times it runs.  Ten cycles, over both runs of the scenario,
+        // take out more cells than the root holds spares (the boot gives it
+        // one per free slot of its 16-slot table).
         page_map(
             "populated-cycle-0-map",
             FRAME_CAP,
@@ -17314,6 +17316,90 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         page_unmap("populated-cycle-5-unmap-stale", FRAME_CAP),
         page_table_map(
             "populated-cycle-5-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-6-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-6-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-6-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-6-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-7-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-7-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-7-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-7-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-8-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-8-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-8-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-8-table-map",
+            PAGE_TABLE_CAPS[2],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        ),
+        page_map(
+            "populated-cycle-9-map",
+            FRAME_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        ),
+        invocation(
+            "populated-cycle-9-table-unmap",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[2],
+            [0; 4],
+        ),
+        page_unmap("populated-cycle-9-unmap-stale", FRAME_CAP),
+        page_table_map(
+            "populated-cycle-9-table-map",
             PAGE_TABLE_CAPS[2],
             VSPACE_CAP,
             ROOT_IPC_BUFFER,

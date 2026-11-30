@@ -1637,7 +1637,7 @@ for driver in drivers:
             "queued-caller-long-caps-delete",
         } | {f"window-full-delete-{i}" for i in range(26)} | {
             f"populated-cycle-{i}-{step}"
-            for i in range(6)
+            for i in range(10)
             for step in ("map", "table-unmap", "unmap-stale", "table-map")
         }
         observed = set(names) | {m.group(1) for m in returned}
