@@ -31,6 +31,18 @@ restart PC stays the `SVC` that `lel_syscall` stored and a later
   read the written caller nowhere.  The stopped-state reply-receive proofs
   take the queue-head consistency they need.  Every invariant family over
   the no-reply arms is restated over the new writer.
+- **No copy of the caller's registers.**  The four in-place calls that
+  link no reply (short, long, and both forms that transfer capabilities)
+  used to read the message from the caller's register file after the
+  rewind, so the rewind copied the file (one 288-byte allocation per call
+  on QEMU).  Each now takes the message words, read before the call, and
+  writes the receiver's frame from them (`deliverCapsFrameWords`,
+  `deliverLongCapsFrameWords`, `deliverLongSendFrameWords`).  The receiver
+  is ready after the rendezvous (`storeCallNoReplyReady_ready`), so no
+  message is held.
+- **Pins.**  One state-hold pin follows a renamed specialisation, with the
+  same count.  The linked images' survivors go from 2,125 to 2,121 on both
+  boards.
 - **Tests and QEMU.**  `SyscallReturnAbiSuite` asserts two cases:
   - a self-suspended caller keeps its PC;
   - an unanswered caller's PC is its `SVC`.
