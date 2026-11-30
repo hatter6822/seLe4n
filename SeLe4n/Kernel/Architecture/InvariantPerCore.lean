@@ -107,6 +107,13 @@ core's current thread resolves to a TCB. -/
 def registerDecodeConsistent_smp (st : SystemState) : Prop :=
   ∀ c : CoreId, registerDecodeConsistent_perCore st c
 
+theorem registerDecodeConsistent_smp_aggregateForall (st : SystemState) :
+    (∀ c : CoreId, registerDecodeConsistent_perCore st c) ↔
+      registerDecodeConsistent_smp st := Iff.rfl
+
+theorem registerDecodeConsistent_smp_at (st : SystemState) (c : CoreId)
+    (h : registerDecodeConsistent_smp st) : registerDecodeConsistent_perCore st c := h c
+
 theorem registerDecodeConsistent_smp_to_singleCore (st : SystemState)
     (h : registerDecodeConsistent_smp st) : registerDecodeConsistent st :=
   (registerDecodeConsistent_perCore_bootCore_iff st).mp (h bootCoreId)

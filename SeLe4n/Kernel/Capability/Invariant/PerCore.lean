@@ -126,6 +126,15 @@ core can schedule the target's TCB. -/
 def cleanupNoStaleSchedRef_smp (st : SystemState) (target : SeLe4n.ObjId) : Prop :=
   ∀ c : CoreId, cleanupNoStaleSchedRef_perCore st target c
 
+theorem cleanupNoStaleSchedRef_smp_aggregateForall (st : SystemState)
+    (target : SeLe4n.ObjId) :
+    (∀ c : CoreId, cleanupNoStaleSchedRef_perCore st target c) ↔
+      cleanupNoStaleSchedRef_smp st target := Iff.rfl
+
+theorem cleanupNoStaleSchedRef_smp_at (st : SystemState) (target : SeLe4n.ObjId)
+    (c : CoreId) (h : cleanupNoStaleSchedRef_smp st target) :
+    cleanupNoStaleSchedRef_perCore st target c := h c
+
 /-- SM4.D: the SMP no-stale-reference form implies the live single-core
 conjunct (instantiate at `bootCoreId` + bridge). -/
 theorem cleanupNoStaleSchedRef_smp_to_singleCore (st : SystemState)

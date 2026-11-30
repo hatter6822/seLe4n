@@ -20,17 +20,20 @@ modules, and drops every unused simp argument.  It is wrapped under D32.
   root kind and the pins.
 - **The lock-footprint census** now records the bounds it requires by name as
   a definition quoting them (`requiredBounds`), so the gate reads them as used.
-- **Wave 1.** 284 unrooted theorems deleted from the 62 modules with at most 50
-  importers.  Kept, with their reasons: each theorem the claim index or the spec
+- **Wave 1.** 152 unrooted theorems deleted from the outer modules (those
+  with at most 50 importers).  Thirteen modules were restored whole after
+  Tier 3 showed that its `lake env lean --stdin` snippets name 55 of their
+  theorems, which the gate does not read; those 55 are pinned with that
+  reason.  Kept, with their reasons: each theorem the claim index or the spec
   names, each closed statement over concrete definitions (a build-time check),
   and what those name.
 - **Warnings.** All 599 unused simp arguments are dropped, and
   `List.getLast?_eq_getLast` is replaced by `List.getLast?_eq_some_getLast`.
-  This takes the module build from 681 distinct warnings to 76 (75 unused
-  variables and one `simpa`).
+  This takes the build from 681 distinct warnings to 80: 78 unused variables,
+  one `simpa` hint and one unused section variable.
 - **Counts.** 26,932 theorems classified and 4,432 unrooted under the
   proof-term graph alone; 3,560 once source uses and `rfl` simp lemmas are read;
-  3,280 after wave 1 (26,660 classified).
+  3,402 after wave 1 (26,780 classified).
 - **Remainder (D32).** The later waves, the duplicate copies, the unused
   variables, `warningAsError` for every target, and the Rust ABI job's toolchain
   warning.

@@ -347,6 +347,12 @@ instance chainFollowsBlockingServer_decidable (s : SystemState) :
       inferInstanceAs (Decidable (blockingServer s a = some b ∧
         chainFollowsBlockingServer s (b :: rest)))
 
+/-- WS-SM SM3.C.11.c: the empty / singleton list trivially follows
+the blocking graph. -/
+@[simp] theorem chainFollowsBlockingServer_singleton (s : SystemState)
+    (tid : ThreadId) : chainFollowsBlockingServer s [tid] := trivial
+
+
 -- ============================================================================
 -- §5 — SM3.C.11.b — the chain's lock sequence
 -- ============================================================================
@@ -367,6 +373,7 @@ and its order (`chainLockSeq_keys_nodup`, `chainLockSeq_sorted`,
 def chainLockSeq (path : PipChainPath) : List (LockKey × AccessMode) :=
   path.path.map (fun t => (tcbLock t, AccessMode.write))
 
+
 /-- **PR #892 review round 2**: the keys of a walked chain are distinct — one
 `.tcb` lock per thread, and the walker's ascending discipline keeps the threads
 distinct — so `LockSet.ofList?` accepts every chain the walker produces and the
@@ -384,6 +391,33 @@ theorem chainLockSeq_keys_nodup (path : PipChainPath)
   have := SeLe4n.ThreadId.toObjId_injective a b heq
   subst this
   exact Nat.lt_irrefl _ hab
+
+/-- **PR #892 review round 2**: a walked chain is already in the object domain's
+acquisition order.  Every key is a `.tcb` lock, so the lexicographic `LockId ≤`
+(kind level first, then object id) reduces to the walker's ascending thread
+discipline, and the chain is `≤`-sorted as the walker produced it. -/
+theorem chainLockSeq_sorted (path : PipChainPath)
+    (hAsc : path.path.Pairwise (fun a b => a.toNat < b.toNat)) :
+    (chainLockSeq path).Pairwise (fun p₁ p₂ => p₁.fst ≤ p₂.fst) := by
+  unfold chainLockSeq
+  rw [List.pairwise_map]
+  refine hAsc.imp ?_
+  intro a b hab
+  exact (Or.inr ⟨rfl, Nat.le_of_lt hab⟩ : (⟨.tcb, a.toObjId⟩ : LockId) ≤ ⟨.tcb, b.toObjId⟩)
+
+/-- **PR #892 review round 2**: a chain footprint is acquired in the order the
+walker produced it.  The domain acquires `S.lockAcquireSequence` — the
+canonical `mergeSort` of the footprint — and the chain is its own canonical
+sequence (`lockAcquireSequence_canonical`: a `≤`-sorted permutation of the
+pairs is *the* sequence), so the acquire fold over a walked chain is
+`acquireAll caller (chainLockSeq path)` and not a re-sorted spelling of it.
+This is what lets §9 state the acquired state in the walker's own vocabulary. -/
+theorem chainLockSeq_lockAcquireSequence (path : PipChainPath)
+    (hAsc : path.path.Pairwise (fun a b => a.toNat < b.toNat))
+    (hNodup : ((chainLockSeq path).map (·.fst)).Nodup) :
+    LockSet.lockAcquireSequence ⟨chainLockSeq path, hNodup⟩ = chainLockSeq path :=
+  (LockSet.lockAcquireSequence_canonical ⟨chainLockSeq path, hNodup⟩ (chainLockSeq path)
+    (List.Perm.refl _) (chainLockSeq_sorted path hAsc)).symm
 
 -- ============================================================================
 -- §6 — SM3.C.11.d — Deadlock-freedom for dynamic chain
@@ -682,6 +716,152 @@ theorem walkAndAcquire_total (s : SystemState) (startTid : ThreadId)
 -- WS-LS LS2.4, and the predicate that named the four with it at v0.36.197; the
 -- chain's locks are declared statically and covered at the seam since WS-RR
 -- RR7.40.)
+
+/-- WS-SM SM3.C.11.c helper: `walkStep` on an `.extended` outcome
+exposes the blocking-graph edge it traversed: the tail `lastTid`,
+the new link `newTid`, and the fact `blockingServer s lastTid =
+some newTid` (the edge the step followed).  Richer companion to
+`walkStep_extended_increases_objId`. -/
+theorem walkStep_extended_blockingServer (s : SystemState) (path : PipChainPath)
+    (newPath : PipChainPath)
+    (h : walkStep s path = .extended newPath) :
+    ∃ lastTid newTid, path.path.getLast? = some lastTid ∧
+      newPath.path = path.path ++ [newTid] ∧
+      blockingServer s lastTid = some newTid := by
+  unfold walkStep at h
+  split at h
+  next hLast => cases h
+  next lastTid hLast =>
+    split at h
+    next hBs => cases h
+    next next hBs =>
+      split at h
+      next _hGt =>
+        injection h with hEq
+        refine ⟨lastTid, next, hLast, ?_, hBs⟩
+        rw [← hEq]
+      next _hNotGt => cases h
+
+/-- WS-SM SM3.C.11.c helper: appending `b` to a list `l` whose
+`getLast?` is `some a` preserves `chainFollowsBlockingServer`,
+provided the edge `blockingServer s a = some b` holds.
+
+Proved by induction on `l` — same back-append shape as
+`pairwise_append_singleton_of_last`.  The front-recursive predicate
+recurses past the head until the singleton tail, where the new edge
+`a → b` is discharged by `hEdge`. -/
+private theorem chainFollowsBlockingServer_append_of_getLast
+    (s : SystemState) (l : List ThreadId) (a b : ThreadId)
+    (hLast : l.getLast? = some a)
+    (hChain : chainFollowsBlockingServer s l)
+    (hEdge : blockingServer s a = some b) :
+    chainFollowsBlockingServer s (l ++ [b]) := by
+  induction l with
+  | nil => cases hLast
+  | cons head tail ih =>
+    -- Substituting `cases` on `tail` specialises `ih` to the cons tail.
+    cases tail with
+    | nil =>
+      -- l = [head]; getLast? = some head ⇒ a = head; result = [head, b].
+      simp only [List.getLast?_singleton, Option.some.injEq] at hLast
+      subst hLast
+      -- chainFollowsBlockingServer s ([head] ++ [b]) = (edge head→b) ∧ True
+      exact ⟨hEdge, trivial⟩
+    | cons head₂ tail₂ =>
+      -- hChain : blockingServer s head = some head₂ ∧ chainFollowsBlockingServer s (head₂ :: tail₂)
+      obtain ⟨hEdgeHead, hChainTail⟩ := hChain
+      have hLastTail : (head₂ :: tail₂).getLast? = some a := by
+        rw [List.getLast?_cons_cons] at hLast; exact hLast
+      -- ih (now about head₂ :: tail₂) gives chain ((head₂::tail₂) ++ [b]).
+      have hRec := ih hLastTail hChainTail
+      -- Goal: chain (head :: head₂ :: (tail₂ ++ [b])).
+      exact ⟨hEdgeHead, hRec⟩
+
+/-- WS-SM SM3.C.11.c helper: `walkStep`'s `.extended` step preserves
+`chainFollowsBlockingServer`.  The new path is the old path with the
+traversed edge's target appended, and the edge follows the blocking
+graph (`walkStep_extended_blockingServer`), so the append lemma
+applies. -/
+private theorem walkStep_extended_preserves_chain (s : SystemState)
+    (path : PipChainPath) (newPath : PipChainPath)
+    (h : walkStep s path = .extended newPath)
+    (hChain : chainFollowsBlockingServer s path.path) :
+    chainFollowsBlockingServer s newPath.path := by
+  obtain ⟨lastTid, newTid, hLast, hNew, hEdge⟩ :=
+    walkStep_extended_blockingServer s path newPath h
+  rw [hNew]
+  exact chainFollowsBlockingServer_append_of_getLast s path.path lastTid newTid
+    hLast hChain hEdge
+
+/-- WS-SM SM3.C.11.c: a terminating walk produces a path that
+follows the blocking graph (`chainFollowsBlockingServer`).  Proved
+by induction on the retry fuel, mirroring
+`walkAndAcquire_path_ascending_in_ObjId_if_terminated`: the singleton
+seed trivially follows the graph, and every `.extended` step
+preserves the property (`walkStep_extended_preserves_chain`). -/
+theorem walkAndAcquire_terminated_followsChain
+    (s : SystemState) (startTid : ThreadId) (fuel : Nat)
+    (path : PipChainPath)
+    (h : walkAndAcquire.walkAndAcquireAux s (PipChainPath.singleton startTid) fuel
+      = .terminated path) :
+    chainFollowsBlockingServer s path.path := by
+  have hAux : ∀ (fuel' : Nat) (path₀ path' : PipChainPath),
+      chainFollowsBlockingServer s path₀.path →
+      walkAndAcquire.walkAndAcquireAux s path₀ fuel' = .terminated path' →
+      chainFollowsBlockingServer s path'.path := by
+    intro fuel'
+    induction fuel' with
+    | zero =>
+      intro path₀ path' _hChain hWalk
+      simp [walkAndAcquire.walkAndAcquireAux] at hWalk
+    | succ n ih =>
+      intro path₀ path' hChain hWalk
+      unfold walkAndAcquire.walkAndAcquireAux at hWalk
+      cases hStep : walkStep s path₀ with
+      | terminated fp =>
+        rw [hStep] at hWalk
+        injection hWalk with hEq
+        have hUnchanged := walkStep_terminated_path_unchanged s path₀ fp hStep
+        rw [← hEq, hUnchanged]
+        exact hChain
+      | exhausted =>
+        rw [hStep] at hWalk; cases hWalk
+      | extended newPath =>
+        rw [hStep] at hWalk
+        have hNewChain := walkStep_extended_preserves_chain s path₀ newPath hStep hChain
+        exact ih newPath path' hNewChain hWalk
+  apply hAux fuel (PipChainPath.singleton startTid) path
+  · simp [PipChainPath.singleton]
+  · exact h
+
+/-- WS-SM SM3.C.11.c (plan §5.3): the walker establishes the
+**path-structure** properties of a held chain (§8 header).
+
+Bundles the three structural properties a terminating
+`walkAndAcquire` produces:
+* property 2 — `ObjId.val`-ascending
+  (`walkAndAcquire_path_ascending_in_ObjId_if_terminated`),
+* property 3 — starts at `startTid` (`PipChainPath.wf_head`),
+* property 4 — follows the blocking graph
+  (`walkAndAcquire_terminated_followsChain`).
+
+This is the producer-side connection from a held chain to
+`walkAndAcquire`: the walker's output IS a valid ascending
+blocking-chain rooted at `startTid`.  Property 1 (every TCB
+write-locked) is established separately by §9's
+`chainLockSeq_acquire_establishes_pathHeld` over the acquired
+state. -/
+theorem walkAndAcquire_terminated_satisfies_path_structure
+    (s : SystemState) (startTid : ThreadId) (fuel : Nat)
+    (path : PipChainPath)
+    (h : walkAndAcquire.walkAndAcquireAux s (PipChainPath.singleton startTid) fuel
+      = .terminated path) :
+    path.path.Pairwise (fun a b => a.toNat < b.toNat) ∧
+    path.path.head? = some path.startTid ∧
+    chainFollowsBlockingServer s path.path :=
+  ⟨walkAndAcquire_path_ascending_in_ObjId_if_terminated s startTid fuel path h,
+   path.wf_head,
+   walkAndAcquire_terminated_followsChain s startTid fuel path h⟩
 
 -- ============================================================================
 -- §9 — SM3.C.11.c — Walker's acquireAll establishes held-chain property 1
