@@ -9229,6 +9229,12 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             PARTNER_TCB_CAP,
             [0; 4],
         )),
+        // WS-SX SX41: the held arm's Call takes, set up from the takes above
+        // ([`reply_recv_call_takes`]).
+        RoundTrip {
+            msg: [HELD_CALL_TAKES, 0, 0, 0],
+            ..kernel_step("held-call-take-shapes", TAKE_SHAPES_STEP)
+        },
         // A granting reply on a donated reply object that installs: the
         // partner, holding the image's scheduling context, calls and lends it
         // to the root task; the root task's reply, naming the notification
@@ -9352,6 +9358,12 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             FRAME_VADDR,
             [0; 3],
         ),
+        // WS-SX SX41: the donated arm's Send and Call takes, set up as the
+        // reply above is ([`reply_recv_donated_takes`]).
+        RoundTrip {
+            msg: [DONATED_TAKES, 0, 0, 0],
+            ..kernel_step("donated-take-shapes", TAKE_SHAPES_STEP)
+        },
         // WS-ZA ZA6.33: a donation across two home cores, then a donation down
         // a chain.  A server thread and its reply are carved; the partner,
         // holding the context, and the server are resumed; the root task's
@@ -10342,6 +10354,19 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             CNODE_CAP,
             [CHAIN_REPLY_OBJECT_SLOT, 0, 0, 0],
         ),
+        // WS-SX SX41: the unheld arm's Call takes, set up from the take above
+        // ([`reply_recv_call_takes`]).
+        RoundTrip {
+            msg: [UNHELD_CALL_TAKES, 0, 0, 0],
+            ..kernel_step("unheld-call-take-shapes", TAKE_SHAPES_STEP)
+        },
+        // WS-SX SX41: the unheld arm's Call takes by a server holding its own
+        // context, set up from the take above
+        // ([`reply_recv_call_takes`]).
+        RoundTrip {
+            msg: [OWN_CONTEXT_UNHELD_CALL_TAKES, 0, 0, 0],
+            ..kernel_step("own-context-unheld-call-take-shapes", TAKE_SHAPES_STEP)
+        },
         // WS-SX SX26: the take above again at the longest message, 120 words:
         // the root task's reply-receive copies its overflow words into the
         // partner's buffer and takes the queued send in place over the unheld
@@ -12779,6 +12804,13 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             CNODE_CAP,
             [CHAIN_REPLY_OBJECT_SLOT, 0, 0, 0],
         ),
+        // WS-SX SX41: the unlinked arm's Call takes by a server holding its own
+        // context, set up from the take above
+        // ([`reply_recv_call_takes`]).
+        RoundTrip {
+            msg: [OWN_CONTEXT_UNLINKED_CALL_TAKES, 0, 0, 0],
+            ..kernel_step("own-context-unlinked-call-take-shapes", TAKE_SHAPES_STEP)
+        },
         // WS-SX SX27: the unlinked arm's Call take above again, the reply at 120
         // words, its words past the fourth read from the root task's buffer: the
         // root task's reply-receive answers the partner over the unlinked arm
@@ -15643,6 +15675,13 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             CNODE_CAP,
             [CHAIN_TCB_SLOT, 0, 0, 0],
         ),
+        // WS-SX SX41: the take above again at 120 words, granting a capability,
+        // and both
+        // ([`reply_recv_call_takes`]).
+        RoundTrip {
+            msg: [OWN_CONTEXT_CALL_TAKES, 0, 0, 0],
+            ..kernel_step("own-context-call-take-shapes", TAKE_SHAPES_STEP)
+        },
         kernel_step("unmask-ticks", UNMASK_TICKS_STEP),
         // WS-SX SX27: the rendezvous arm's Call take above again, the reply at
         // 120 words, its words past the fourth read from the root task's buffer:
@@ -20254,6 +20293,10 @@ fn heap_allocations_per_syscall() -> Option<bool> {
                         masked = Some(crate::interrupts::disable_interrupts());
                         true
                     }
+                    TAKE_SHAPES_STEP => match step.msg[0] {
+                        DONATED_TAKES => reply_recv_donated_takes(which),
+                        family => reply_recv_call_takes(family, which),
+                    },
                     RECEIVE_PATH_STEP => {
                         let words = [step.msg[0], step.msg[1], step.msg[2]];
                         let written = write_buffer_words(step.cptr, RECEIVE_PATH_WORD, &words);
@@ -21958,6 +22001,734 @@ const CAP_FAULT_GUARD_MISMATCH_INFO: u64 = (1 << 12) | 7;
 /// none.
 #[cfg(feature = "hw_target")]
 static TRAP_LOADED_FP: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
+
+/// The reply-receive Call takes with no scenario of their own, run where the
+/// invocation scenario reaches this step, `msg[0]` naming the family
+/// ([`CALL_TAKE_FAMILIES`]): each shape's set-up, the scenario's own steps
+/// found by name ([`scenario_span`]) and the steps that queue a `Call`,
+/// unmeasured; then the reply-receive, measured; then the scenario's
+/// teardown, unmeasured ([`reply_recv_call_takes`]).
+#[cfg(feature = "hw_target")]
+const TAKE_SHAPES_STEP: u64 = u64::MAX - 6;
+
+/// The held arm's Call takes ([`TAKE_SHAPES_STEP`]).
+#[cfg(feature = "hw_target")]
+const HELD_CALL_TAKES: u64 = 0;
+
+/// The unheld arm's Call takes ([`TAKE_SHAPES_STEP`]).
+#[cfg(feature = "hw_target")]
+const UNHELD_CALL_TAKES: u64 = 1;
+
+/// The rendezvous arm's Call takes by a server holding its own context
+/// ([`TAKE_SHAPES_STEP`]).
+#[cfg(feature = "hw_target")]
+const OWN_CONTEXT_CALL_TAKES: u64 = 2;
+
+/// The unheld arm's Call takes by a server holding its own context
+/// ([`TAKE_SHAPES_STEP`]).
+#[cfg(feature = "hw_target")]
+const OWN_CONTEXT_UNHELD_CALL_TAKES: u64 = 3;
+
+/// The unlinked arm's Call takes by a server holding its own context
+/// ([`TAKE_SHAPES_STEP`]).
+#[cfg(feature = "hw_target")]
+const OWN_CONTEXT_UNLINKED_CALL_TAKES: u64 = 4;
+
+/// The steps of an invocation scenario from the one named `first` to the one
+/// named `last`, both included; `None`, reported, when no scenario holds them
+/// in that order.
+#[cfg(feature = "hw_target")]
+fn scenario_span(first: &str, last: &str) -> Option<&'static [RoundTrip]> {
+    for scenario in INVOCATION_SCENARIOS {
+        let at = |name: &str| scenario.iter().position(|step| step.name == name);
+        if let (Some(i), Some(j)) = (at(first), at(last)) {
+            if i <= j {
+                return Some(&scenario[i..=j]);
+            }
+        }
+    }
+    crate::kprintln!(
+        "[smp-test] FAIL: heap-allocations-per-syscall: no invocation scenario runs {first} to {last}"
+    );
+    None
+}
+
+/// Issue `steps` unmeasured, a [`RECEIVE_PATH_STEP`] writing its buffer's
+/// receive path; the timer is masked by the caller, so a tick step's mask
+/// and unmask are already in force.
+#[cfg(feature = "hw_target")]
+fn unmeasured_steps(steps: &[RoundTrip], why: &str) -> bool {
+    steps.iter().all(|step| match step.syscall {
+        RECEIVE_PATH_STEP => {
+            let words = [step.msg[0], step.msg[1], step.msg[2]];
+            let written = write_buffer_words(step.cptr, RECEIVE_PATH_WORD, &words);
+            if !written {
+                crate::kprintln!(
+                    "[smp-test] FAIL: heap-allocations-per-syscall: {}: {why}",
+                    step.name
+                );
+            }
+            written
+        }
+        MASK_TICKS_STEP | UNMASK_TICKS_STEP => true,
+        _ => unmeasured(step, why),
+    })
+}
+
+/// The thread a Call-take family binds a carved context to before the Call
+/// is queued, and so how the context comes back after the take.
+#[cfg(feature = "hw_target")]
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum CallTakeContext {
+    /// None carved: the scenario's own binding stands.
+    Kept,
+    /// The caller's, lent to the root task by the take and returned by the
+    /// root task's reply.
+    Lent,
+    /// The root task's own, so the take lends nothing; released once the
+    /// caller is suspended.
+    Owned,
+}
+
+/// One family of reply-receive Call takes ([`TAKE_SHAPES_STEP`]): the
+/// scenario spans its set-up, the caller's queueing and its teardown run
+/// from, the context it carves, the reply capability the root task answers
+/// through, and its shapes' names (inert, inert long, granting, granting
+/// long), `None` where the scenario measures the shape itself.
+#[cfg(feature = "hw_target")]
+struct CallTakeFamily {
+    family: u64,
+    setup: (&'static str, &'static str),
+    queue: Option<(&'static str, &'static str)>,
+    teardown: (&'static str, &'static str),
+    context: CallTakeContext,
+    reply: u64,
+    names: [Option<&'static str>; 4],
+}
+
+/// The reply-receive Call-take families.
+/// - The held arm (the held take's set-up): the root task keeps the context
+///   the partner lent and the caller holds none, so nothing is lent again;
+///   the held take's teardown suspends and deletes the caller.
+/// - The unheld arm (the orphan take's set-up, the caller bound to a carved
+///   context): the caller's context is lent to the root task, whose reply
+///   returns it.
+/// - A server holding its own context on the rendezvous arm (its own
+///   scenario's set-up and teardown), the unheld arm (the orphan take's) and
+///   the unlinked arm (the unlinked Call take's): the root task, bound to a
+///   carved context, takes the Call lending nothing.
+#[cfg(feature = "hw_target")]
+const CALL_TAKE_FAMILIES: [CallTakeFamily; 5] = [
+    CallTakeFamily {
+        family: HELD_CALL_TAKES,
+        setup: (
+            "held-take-reply-recv-configure",
+            "held-take-reply-recv-sender-wakes-root",
+        ),
+        queue: None,
+        teardown: (
+            "held-take-reply-recv-suspend-sender",
+            "held-take-reply-recv-partner-suspends",
+        ),
+        context: CallTakeContext::Kept,
+        reply: REPLY_CAP,
+        names: [
+            Some("held-reply-recv-takes-call"),
+            Some("held-long-reply-recv-takes-call"),
+            Some("held-reply-recv-takes-call-installs-cap"),
+            Some("held-long-reply-recv-takes-call-installs-cap"),
+        ],
+    },
+    CallTakeFamily {
+        family: UNHELD_CALL_TAKES,
+        setup: (
+            "untyped-retype-orphan-take-server",
+            "orphan-take-sender-set-priority",
+        ),
+        queue: Some(("orphan-take-resume-sender", "orphan-take-sender-wakes-root")),
+        teardown: ("orphan-take-sender-delete", "orphan-take-reply-delete"),
+        context: CallTakeContext::Lent,
+        reply: CHAIN_REPLY_CAP,
+        names: [
+            Some("unheld-reply-recv-takes-call"),
+            Some("unheld-long-reply-recv-takes-call"),
+            Some("unheld-reply-recv-takes-call-installs-cap"),
+            Some("unheld-long-reply-recv-takes-call-installs-cap"),
+        ],
+    },
+    CallTakeFamily {
+        family: OWN_CONTEXT_CALL_TAKES,
+        setup: (
+            "untyped-retype-own-context-call-take-context",
+            "own-context-call-take-caller-wakes-root",
+        ),
+        queue: None,
+        teardown: (
+            "own-context-call-take-root-replies",
+            "own-context-call-take-caller-delete",
+        ),
+        context: CallTakeContext::Kept,
+        reply: REPLY_CAP,
+        names: [
+            None,
+            Some("own-context-long-reply-recv-takes-call"),
+            Some("own-context-reply-recv-takes-call-installs-cap"),
+            Some("own-context-long-reply-recv-takes-call-installs-cap"),
+        ],
+    },
+    CallTakeFamily {
+        family: OWN_CONTEXT_UNHELD_CALL_TAKES,
+        setup: (
+            "untyped-retype-orphan-take-server",
+            "orphan-take-sender-set-priority",
+        ),
+        queue: Some(("orphan-take-resume-sender", "orphan-take-sender-wakes-root")),
+        teardown: ("orphan-take-sender-delete", "orphan-take-reply-delete"),
+        context: CallTakeContext::Owned,
+        reply: CHAIN_REPLY_CAP,
+        names: [
+            Some("own-context-unheld-reply-recv-takes-call"),
+            Some("own-context-unheld-long-reply-recv-takes-call"),
+            Some("own-context-unheld-reply-recv-takes-call-installs-cap"),
+            Some("own-context-unheld-long-reply-recv-takes-call-installs-cap"),
+        ],
+    },
+    CallTakeFamily {
+        family: OWN_CONTEXT_UNLINKED_CALL_TAKES,
+        setup: (
+            "untyped-retype-unlinked-call-take-server",
+            "unlinked-call-take-bind-caller",
+        ),
+        queue: Some((
+            "unlinked-call-take-resume-caller",
+            "unlinked-call-take-caller-wakes-root",
+        )),
+        teardown: (
+            "unlinked-call-take-unbind-caller",
+            "unlinked-call-take-reply-delete",
+        ),
+        context: CallTakeContext::Owned,
+        reply: CHAIN_REPLY_CAP,
+        names: [
+            Some("own-context-unlinked-reply-recv-takes-call"),
+            Some("own-context-unlinked-long-reply-recv-takes-call"),
+            Some("own-context-unlinked-reply-recv-takes-call-installs-cap"),
+            Some("own-context-unlinked-long-reply-recv-takes-call-installs-cap"),
+        ],
+    },
+];
+
+/// **The reply-receive Call takes of one family** (WS-SX SX41,
+/// [`CALL_TAKE_FAMILIES`]), first call and steady state each: the family's
+/// set-up queues a capability-free `Call` from a third thread in the chain
+/// slot while the root task waits, and the root task's reply-receive answers
+/// the partner over the arm and takes the Call in place
+/// (`performReplyRecvArmCallTakeDelivered`,
+/// `performReplyRecvArmCallTakeDeliveredLong`,
+/// `performReplyRecvArmCallTakeCapsDelivered`,
+/// `performReplyRecvArmCallTakeCapsDeliveredLong`).  A granting shape names
+/// the empty slot in the partner's buffer first; the installed copy is
+/// deleted and the receive path closed after.  A context lent by the take
+/// comes back as the unlinked Call take's does: the partner is suspended,
+/// the root task's reply returns the context and takes the root task off its
+/// core, and the caller restarts it and suspends itself.  A context the root
+/// task owns is released by the partner, answered and so ready, while the
+/// root task waits.  The timer is masked across each shape.
+#[cfg(feature = "hw_target")]
+fn reply_recv_call_takes(family: u64, which: &str) -> bool {
+    let Some(f) = CALL_TAKE_FAMILIES.iter().find(|f| f.family == family) else {
+        crate::kprintln!(
+            "[smp-test] FAIL: heap-allocations-per-syscall: no Call-take family {family}"
+        );
+        return false;
+    };
+    let span = |s: (&str, &str)| scenario_span(s.0, s.1);
+    let (Some(setup), Some(teardown)) = (span(f.setup), span(f.teardown)) else {
+        return false;
+    };
+    let queue: &[RoundTrip] = match f.queue.map(span) {
+        Some(Some(queue)) => queue,
+        Some(None) => return false,
+        None => &[],
+    };
+    let bound = match f.context {
+        CallTakeContext::Owned => ROOT_TCB_CAP,
+        _ => CHAIN_TCB_CAP,
+    };
+    let carved = [
+        retype(
+            "untyped-retype-call-take-context",
+            UNTYPED_CAP,
+            [
+                SCHED_CONTEXT_TYPE,
+                THREAD_CHILD_IDS[2],
+                CNODE_CAP,
+                MINT_SLOT,
+            ],
+            FRAME_VADDR,
+        ),
+        configure(
+            "call-take-carved-configure",
+            FRAME_VADDR,
+            MINT_CAP,
+            SCHED_CONTEXT_BUDGET,
+            SCHED_CONTEXT_PERIOD,
+        ),
+        cap_argument(
+            "call-take-carved-bind",
+            SCHED_CONTEXT_BIND,
+            MINT_CAP,
+            bound,
+            FRAME_VADDR,
+        ),
+    ];
+    let carved_delete = || {
+        invocation(
+            "call-take-carved-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [MINT_SLOT, 0, 0, 0],
+        )
+    };
+    let lent_returned = [
+        invocation(
+            "call-take-suspend-partner",
+            TCB_SUSPEND,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        ),
+        partner_step(
+            "call-take-root-replies",
+            REPLY,
+            f.reply,
+            1,
+            [0xdd, 0],
+            false,
+        ),
+        invocation("call-take-suspend-root", TCB_SUSPEND, ROOT_TCB_CAP, [0; 4]),
+        invocation("call-take-resume-root", TCB_RESUME, ROOT_TCB_CAP, [0; 4]),
+        self_suspend(invocation(
+            "call-take-caller-suspends",
+            TCB_SUSPEND,
+            CHAIN_TCB_CAP,
+            [0; 4],
+        )),
+        carved_delete(),
+    ];
+    let owned_released = [
+        invocation(
+            "call-take-suspend-caller",
+            TCB_SUSPEND,
+            CHAIN_TCB_CAP,
+            [0; 4],
+        ),
+        partner_step(
+            "call-take-root-waits",
+            WAIT,
+            NOTIFICATION_CAP,
+            0,
+            [0, 0],
+            true,
+        ),
+        invocation(
+            "call-take-unbind-root",
+            SCHED_CONTEXT_UNBIND,
+            MINT_CAP,
+            [0; 4],
+        ),
+        carved_delete(),
+        signal("call-take-partner-wakes-root"),
+        self_suspend(invocation(
+            "call-take-partner-suspends",
+            TCB_SUSPEND,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        )),
+    ];
+    let (carve, returned): (&[RoundTrip], &[RoundTrip]) = match f.context {
+        CallTakeContext::Kept => (&[], &[]),
+        CallTakeContext::Lent => (&carved, &lent_returned),
+        CallTakeContext::Owned => (&carved, &owned_released),
+    };
+    let caller_calls = partner_step(
+        "call-take-caller-calls",
+        CALL,
+        ENDPOINT_CAP,
+        1,
+        [0xdc, 0],
+        true,
+    );
+    let open_path = receive_path(
+        "call-take-receive-path",
+        FRAME_VADDR,
+        [CNODE_CAP, cap_address(EMPTY_SLOT), 64],
+    );
+    let installed = [
+        invocation(
+            "call-take-installed-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [EMPTY_SLOT, 0, 0, 0],
+        ),
+        receive_path("call-take-receive-path-closed", FRAME_VADDR, [0; 3]),
+    ];
+    let lengths = [
+        1,
+        TAIL_MESSAGE_LENGTH,
+        ONE_EXTRA_CAP | 1,
+        ONE_EXTRA_CAP | TAIL_MESSAGE_LENGTH,
+    ];
+    let saved = crate::interrupts::disable_interrupts();
+    let ok = f.names.iter().zip(lengths).all(|(name, len)| {
+        let Some(name) = *name else { return true };
+        let caps = len & ONE_EXTRA_CAP != 0;
+        let trip = reply_recv_take_trip(name, len, f.reply);
+        unmeasured_steps(setup, "the Call take's set-up failed")
+            && unmeasured_steps(carve, "the context was not carved")
+            && unmeasured_steps(queue, "the caller was not resumed")
+            && unmeasured(&caller_calls, "the caller's call did not queue")
+            && (!caps
+                || unmeasured_steps(
+                    core::slice::from_ref(&open_path),
+                    "the receive path was not set",
+                ))
+            && heap_allocations_round_trip(&trip, which) == Some(true)
+            && (!caps || unmeasured_steps(&installed, "the installed copy was not deleted"))
+            && unmeasured_steps(returned, "the carved context did not come back")
+            && unmeasured_steps(teardown, "the Call take's teardown failed")
+    });
+    crate::interrupts::restore_interrupts(saved);
+    ok
+}
+
+/// The donated arm's Send and Call takes ([`TAKE_SHAPES_STEP`]); not one of
+/// [`CALL_TAKE_FAMILIES`], since its server is descheduled by a take that
+/// dequeues no `Call` ([`reply_recv_donated_takes`]).
+#[cfg(feature = "hw_target")]
+const DONATED_TAKES: u64 = 5;
+
+/// A step issued unmeasured whichever thread is current, the issuer or
+/// another: a suspend that may be the issuer's own.
+#[cfg(feature = "hw_target")]
+fn unmeasured_by_either(trip: &RoundTrip, why: &str) -> bool {
+    let ok = !matches!(dispatch_round_trip(trip).0, Dispatched::Failed);
+    if !ok {
+        crate::kprintln!(
+            "[smp-test] FAIL: heap-allocations-per-syscall: {}: {why}",
+            trip.name
+        );
+    }
+    ok
+}
+
+/// **The donated arm's takes** (WS-SX SX41), first call and steady state
+/// each: the partner, bound to the image's context, calls the waiting root
+/// task and lends it the context; a third thread in the chain slot, resumed
+/// while the root task waits, queues a capability-free send or `Call`, and
+/// the root task's reply-receive hands the context back down the stack and
+/// takes the queued message in place, transferring no capability or
+/// granting the notification capability into the empty slot the partner's
+/// buffer names, at one word and at 120 words
+/// (`performReplyRecvArmTakeDelivered`, `performReplyRecvArmTakeCapsDelivered`,
+/// `performReplyRecvArmCallTakeDelivered`,
+/// `performReplyRecvArmCallTakeCapsDelivered` and their long forms).
+/// - A taken send leaves the root task passive, off its core (seL4-MCS's
+///   `reply_pop`): the partner, or the third thread, suspends the third
+///   thread; the partner restarts the root task and suspends itself.
+/// - A taken `Call` lends the root task the caller's carved context, which
+///   the root task's reply returns as the unheld arm's Call take's does.
+///
+/// The root task then unbinds the image's context and deletes the third
+/// thread.  The timer is masked across each shape.
+#[cfg(feature = "hw_target")]
+fn reply_recv_donated_takes(which: &str) -> bool {
+    let setup = [
+        configure(
+            "donated-take-configure",
+            FRAME_VADDR,
+            SCHED_CONTEXT_CAP,
+            SCHED_CONTEXT_BUDGET,
+            SCHED_CONTEXT_PERIOD,
+        ),
+        cap_argument(
+            "donated-take-bind-partner",
+            SCHED_CONTEXT_BIND,
+            SCHED_CONTEXT_CAP,
+            PARTNER_TCB_CAP,
+            FRAME_VADDR,
+        ),
+        retype(
+            "untyped-retype-donated-take-third",
+            UNTYPED_CAP,
+            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            FRAME_VADDR,
+        ),
+        set_space(
+            "donated-take-third-set-space",
+            CHAIN_TCB_CAP,
+            [NO_FAULT_HANDLER, CNODE_CAP, VSPACE_CAP],
+            0,
+            FRAME_VADDR,
+        ),
+        set_priority(
+            "donated-take-third-set-priority",
+            TCB_SET_PRIORITY,
+            CHAIN_TCB_CAP,
+            PARTNER_PRIORITY,
+            FRAME_VADDR,
+        ),
+        invocation(
+            "donated-take-resume-partner",
+            TCB_RESUME,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        ),
+        with_reply(
+            partner_step(
+                "donated-take-root-receives",
+                RECEIVE,
+                ENDPOINT_CAP,
+                0,
+                [0, 0],
+                true,
+            ),
+            REPLY_CAP,
+        ),
+        partner_step(
+            "donated-take-partner-calls",
+            CALL,
+            ENDPOINT_CAP,
+            1,
+            [0xde, 0],
+            true,
+        ),
+    ];
+    let caller_context = [
+        retype(
+            "untyped-retype-donated-take-context",
+            UNTYPED_CAP,
+            [
+                SCHED_CONTEXT_TYPE,
+                THREAD_CHILD_IDS[2],
+                CNODE_CAP,
+                MINT_SLOT,
+            ],
+            FRAME_VADDR,
+        ),
+        configure(
+            "donated-take-carved-configure",
+            FRAME_VADDR,
+            MINT_CAP,
+            SCHED_CONTEXT_BUDGET,
+            SCHED_CONTEXT_PERIOD,
+        ),
+        cap_argument(
+            "donated-take-bind-caller",
+            SCHED_CONTEXT_BIND,
+            MINT_CAP,
+            CHAIN_TCB_CAP,
+            FRAME_VADDR,
+        ),
+    ];
+    let third_signals = [
+        invocation(
+            "donated-take-resume-third",
+            TCB_RESUME,
+            CHAIN_TCB_CAP,
+            [0; 4],
+        ),
+        partner_step(
+            "donated-take-root-waits",
+            WAIT,
+            NOTIFICATION_CAP,
+            0,
+            [0, 0],
+            true,
+        ),
+        signal("donated-take-third-wakes-root"),
+    ];
+    let sends = partner_step(
+        "donated-take-third-sends",
+        SEND,
+        ENDPOINT_CAP,
+        1,
+        [0xdf, 0],
+        true,
+    );
+    let calls = partner_step(
+        "donated-take-third-calls",
+        CALL,
+        ENDPOINT_CAP,
+        1,
+        [0xdc, 0],
+        true,
+    );
+    let open_path = receive_path(
+        "donated-take-receive-path",
+        FRAME_VADDR,
+        [CNODE_CAP, cap_address(EMPTY_SLOT), 64],
+    );
+    let installed = [
+        invocation(
+            "donated-take-installed-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [EMPTY_SLOT, 0, 0, 0],
+        ),
+        receive_path("donated-take-receive-path-closed", FRAME_VADDR, [0; 3]),
+    ];
+    let suspend_third = invocation(
+        "donated-take-suspend-third",
+        TCB_SUSPEND,
+        CHAIN_TCB_CAP,
+        [0; 4],
+    );
+    let partner_restarts_root = [
+        invocation(
+            "donated-take-suspend-root",
+            TCB_SUSPEND,
+            ROOT_TCB_CAP,
+            [0; 4],
+        ),
+        invocation("donated-take-resume-root", TCB_RESUME, ROOT_TCB_CAP, [0; 4]),
+        self_suspend(invocation(
+            "donated-take-partner-suspends",
+            TCB_SUSPEND,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        )),
+    ];
+    let lent_returned = [
+        invocation(
+            "donated-take-suspend-partner",
+            TCB_SUSPEND,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        ),
+        partner_step(
+            "donated-take-root-replies",
+            REPLY,
+            REPLY_CAP,
+            1,
+            [0xdd, 0],
+            false,
+        ),
+        invocation(
+            "donated-take-caller-suspends-root",
+            TCB_SUSPEND,
+            ROOT_TCB_CAP,
+            [0; 4],
+        ),
+        invocation(
+            "donated-take-caller-resumes-root",
+            TCB_RESUME,
+            ROOT_TCB_CAP,
+            [0; 4],
+        ),
+        self_suspend(invocation(
+            "donated-take-caller-suspends",
+            TCB_SUSPEND,
+            CHAIN_TCB_CAP,
+            [0; 4],
+        )),
+        invocation(
+            "donated-take-carved-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [MINT_SLOT, 0, 0, 0],
+        ),
+    ];
+    let teardown = [
+        invocation(
+            "donated-take-unbind",
+            SCHED_CONTEXT_UNBIND,
+            SCHED_CONTEXT_CAP,
+            [0; 4],
+        ),
+        invocation(
+            "donated-take-third-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [CHAIN_TCB_SLOT, 0, 0, 0],
+        ),
+    ];
+    let shapes = [
+        ("donated-reply-recv-takes", 1, false),
+        ("donated-long-reply-recv-takes", TAIL_MESSAGE_LENGTH, false),
+        (
+            "donated-reply-recv-takes-installs-cap",
+            ONE_EXTRA_CAP | 1,
+            false,
+        ),
+        (
+            "donated-long-reply-recv-takes-installs-cap",
+            ONE_EXTRA_CAP | TAIL_MESSAGE_LENGTH,
+            false,
+        ),
+        ("donated-reply-recv-takes-call", 1, true),
+        (
+            "donated-long-reply-recv-takes-call",
+            TAIL_MESSAGE_LENGTH,
+            true,
+        ),
+        (
+            "donated-reply-recv-takes-call-installs-cap",
+            ONE_EXTRA_CAP | 1,
+            true,
+        ),
+        (
+            "donated-long-reply-recv-takes-call-installs-cap",
+            ONE_EXTRA_CAP | TAIL_MESSAGE_LENGTH,
+            true,
+        ),
+    ];
+    let saved = crate::interrupts::disable_interrupts();
+    let ok = shapes.iter().all(|&(name, len, call)| {
+        let caps = len & ONE_EXTRA_CAP != 0;
+        let trip = reply_recv_take_trip(name, len, REPLY_CAP);
+        unmeasured_steps(&setup, "the donated take's set-up failed")
+            && (!call || unmeasured_steps(&caller_context, "the caller's context was not carved"))
+            && unmeasured_steps(&third_signals, "the third thread did not signal")
+            && unmeasured(
+                if call { &calls } else { &sends },
+                "the third thread's message did not queue",
+            )
+            && (!caps
+                || unmeasured_steps(
+                    core::slice::from_ref(&open_path),
+                    "the receive path was not set",
+                ))
+            && heap_allocations_round_trip(&trip, which) == Some(true)
+            && (!caps || unmeasured_steps(&installed, "the installed copy was not deleted"))
+            && (if call {
+                unmeasured_steps(&lent_returned, "the lent context did not return")
+            } else {
+                unmeasured_by_either(&suspend_third, "the third thread was not suspended")
+                    && unmeasured_steps(
+                        &partner_restarts_root,
+                        "the partner did not restart the root task",
+                    )
+            })
+            && unmeasured_steps(&teardown, "the donated take's teardown failed")
+    });
+    crate::interrupts::restore_interrupts(saved);
+    ok
+}
+
+/// A take's reply-receive through `reply` at `len` (its capability bit
+/// granting the notification capability from the root task's buffer).
+#[cfg(feature = "hw_target")]
+fn reply_recv_take_trip(name: &'static str, len: u64, reply: u64) -> RoundTrip {
+    let trip = with_reply(
+        partner_step(name, REPLY_RECV, ENDPOINT_CAP, len, [0xdb, 0], false),
+        reply,
+    );
+    if len & ONE_EXTRA_CAP != 0 {
+        with_caps_keeping_path(trip, FRAME_VADDR, [NOTIFICATION_CAP, 0, 0])
+    } else {
+        trip
+    }
+}
 
 /// The partner suspended, unmeasured, which leaves the root task current:
 /// by the root task, or by the partner itself when a step left it current
@@ -23833,6 +24604,548 @@ fn fault_entries() -> Option<bool> {
                     &unlinked_fault_teardown[1..],
                     "the unlinked fault's teardown failed",
                 )
+            {
+                return Some(false);
+            }
+        }
+    }
+    // WS-SX SX41: the Call takes answering a fault.  Each scenario above runs
+    // again with the third thread queueing a capability-free `Call` where it
+    // queued a send, and the root task's reply-receive, at one word and at 120
+    // words, restarts the partner over the arm and takes the Call in place
+    // (`performReplyRecvArmCallFaultTakeDelivered`,
+    // `performReplyRecvArmCallFaultTakeDeliveredLong`):
+    // - the rendezvous arm, the root task holding no context, so the caller's
+    //   context, the image's, is lent to it;
+    // - the unlinked arm, the caller bound to a carved context it lends;
+    // - the rendezvous arm with the root task bound to a carved context of its
+    //   own, so nothing is lent and the caller holds none;
+    // - the held arm, whose server keeps the context the fault lent, so
+    //   nothing is lent again.
+    // Only the reply-receive is measured; each scenario's set-up is measured
+    // by the scenarios above.  A lent context goes back by the root task's
+    // reply, which takes the root task off its core, so the caller restarts
+    // it before suspending itself; a caller that lent nothing is suspended.
+    let call_take_restorer_calls = partner_step(
+        "fault-call-take-restorer-calls",
+        CALL,
+        ENDPOINT_CAP,
+        1,
+        [0xd9, 0],
+        true,
+    );
+    let queue_take_caller = || {
+        unmeasured(&take_resume_restorer, "the third thread was not resumed")
+            && unmeasured(&take_root_waits, "the root task did not wait")
+            && unmeasured(&take_restorer_wakes_root, "the third thread did not signal")
+            && unmeasured(
+                &call_take_restorer_calls,
+                "the third thread's call did not queue",
+            )
+    };
+    let call_take_lends_image = [
+        configure(
+            "fault-call-take-configure",
+            FRAME_VADDR,
+            SCHED_CONTEXT_CAP,
+            SCHED_CONTEXT_BUDGET,
+            SCHED_CONTEXT_PERIOD,
+        ),
+        cap_argument(
+            "fault-call-take-bind-restorer",
+            SCHED_CONTEXT_BIND,
+            SCHED_CONTEXT_CAP,
+            RESTORER_TCB_CAP,
+            FRAME_VADDR,
+        ),
+    ];
+    let carve_call_take_context = |bound: u64| {
+        [
+            retype(
+                "untyped-retype-fault-call-take-context",
+                UNTYPED_CAP,
+                [
+                    SCHED_CONTEXT_TYPE,
+                    STACK_TOP_CHILD_IDS[0],
+                    CNODE_CAP,
+                    STACK_TOP_TCB_SLOT,
+                ],
+                FRAME_VADDR,
+            ),
+            configure(
+                "fault-call-take-carved-configure",
+                FRAME_VADDR,
+                STACK_TOP_TCB_CAP,
+                SCHED_CONTEXT_BUDGET,
+                SCHED_CONTEXT_PERIOD,
+            ),
+            cap_argument(
+                "fault-call-take-bind-carved",
+                SCHED_CONTEXT_BIND,
+                STACK_TOP_TCB_CAP,
+                bound,
+                FRAME_VADDR,
+            ),
+        ]
+    };
+    let call_take_lends_carved = carve_call_take_context(RESTORER_TCB_CAP);
+    let call_take_root_owns = carve_call_take_context(ROOT_TCB_CAP);
+    let lent_call_returned = |reply: u64| {
+        [
+            partner_step(
+                "fault-call-take-root-replies",
+                REPLY,
+                reply,
+                1,
+                [0xda, 0],
+                false,
+            ),
+            invocation(
+                "fault-call-take-suspend-root",
+                TCB_SUSPEND,
+                ROOT_TCB_CAP,
+                [0; 4],
+            ),
+            invocation(
+                "fault-call-take-resume-root",
+                TCB_RESUME,
+                ROOT_TCB_CAP,
+                [0; 4],
+            ),
+            self_suspend(invocation(
+                "fault-call-take-restorer-suspends",
+                TCB_SUSPEND,
+                RESTORER_TCB_CAP,
+                [0; 4],
+            )),
+        ]
+    };
+    let unbind_image_from_restorer = invocation(
+        "fault-call-take-unbind-restorer",
+        SCHED_CONTEXT_UNBIND,
+        SCHED_CONTEXT_CAP,
+        [0; 4],
+    );
+    let carved_context_delete = invocation(
+        "fault-call-take-carved-delete",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [STACK_TOP_TCB_SLOT, 0, 0, 0],
+    );
+    // The root task's own context is let go of by the partner, restarted by
+    // the answer, while the root task waits (seL4-MCS refuses the unbind of
+    // the current thread's own context).
+    let own_context_released = [
+        partner_step(
+            "fault-own-call-take-root-waits",
+            WAIT,
+            NOTIFICATION_CAP,
+            0,
+            [0, 0],
+            true,
+        ),
+        invocation(
+            "fault-own-call-take-unbind-root",
+            SCHED_CONTEXT_UNBIND,
+            STACK_TOP_TCB_CAP,
+            [0; 4],
+        ),
+        invocation(
+            "fault-own-call-take-context-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [STACK_TOP_TCB_SLOT, 0, 0, 0],
+        ),
+        signal("fault-own-call-take-partner-wakes-root"),
+        self_suspend(invocation(
+            "fault-own-call-take-partner-suspends",
+            TCB_SUSPEND,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        )),
+    ];
+    let call_take_shapes = |stem: &'static [&'static str; 2], reply: u64| {
+        [
+            fault_take_reply_recv(stem[0], 1, reply),
+            fault_take_reply_recv(stem[1], TAIL_MESSAGE_LENGTH, reply),
+        ]
+    };
+    let rendezvous_call_takes = call_take_shapes(
+        &[
+            "rendezvous-fault-call-take-reply-recv",
+            "rendezvous-fault-call-take-reply-recv-long",
+        ],
+        REPLY_CAP,
+    );
+    let unlinked_call_takes = call_take_shapes(
+        &[
+            "unlinked-fault-call-take-reply-recv",
+            "unlinked-fault-call-take-reply-recv-long",
+        ],
+        CHAIN_REPLY_CAP,
+    );
+    let own_context_call_takes = call_take_shapes(
+        &[
+            "own-context-fault-call-take-reply-recv",
+            "own-context-fault-call-take-reply-recv-long",
+        ],
+        REPLY_CAP,
+    );
+    let held_call_takes = call_take_shapes(
+        &[
+            "held-fault-call-take-reply-recv",
+            "held-fault-call-take-reply-recv-long",
+        ],
+        REPLY_CAP,
+    );
+    // The unheld arm answering a fault (carried from the Send takes above): the
+    // unlinked fault's set-up and unlink with the context left lent to the
+    // server when it is deleted, so the partner's reply object heads a
+    // context no thread holds and the answer returns it to the partner
+    // (`performReplyRecvArmFaultTakeDelivered`,
+    // `performReplyRecvArmCallFaultTakeDelivered` and their long forms); the
+    // third thread queues a send, or a Call lending a carved context.
+    // The donated arm answering a fault: the held fault's set-up with no
+    // context carved for the partner, so the root task's reply-receive hands
+    // the context the fault lent back to the partner it restarts and takes
+    // the queued send, which leaves the root task off its core (the partner,
+    // or the third thread, suspends the third thread, and the partner
+    // restarts the root task and suspends itself), or the queued Call, which
+    // lends it the caller's carved context.
+    let donated_fault_takes = [
+        (
+            fault_take_reply_recv("donated-fault-take-root-reply-recv", 1, REPLY_CAP),
+            false,
+        ),
+        (
+            fault_take_reply_recv(
+                "donated-fault-take-root-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                REPLY_CAP,
+            ),
+            false,
+        ),
+        (
+            fault_take_reply_recv("donated-fault-call-take-reply-recv", 1, REPLY_CAP),
+            true,
+        ),
+        (
+            fault_take_reply_recv(
+                "donated-fault-call-take-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                REPLY_CAP,
+            ),
+            true,
+        ),
+    ];
+    // A server holding its own context answering a fault on the unheld and
+    // unlinked arms: each fault's set-up and unlink, then the root task bound
+    // to a carved context of its own in the deleted server's slot, so the
+    // Call it takes lends nothing; the partner, answered, lets the context go
+    // while the root task waits.
+    let own_context_arm_fault_takes = [
+        (
+            fault_take_reply_recv(
+                "own-context-unheld-fault-call-take-reply-recv",
+                1,
+                CHAIN_REPLY_CAP,
+            ),
+            true,
+        ),
+        (
+            fault_take_reply_recv(
+                "own-context-unheld-fault-call-take-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                CHAIN_REPLY_CAP,
+            ),
+            true,
+        ),
+        (
+            fault_take_reply_recv(
+                "own-context-unlinked-fault-call-take-reply-recv",
+                1,
+                CHAIN_REPLY_CAP,
+            ),
+            false,
+        ),
+        (
+            fault_take_reply_recv(
+                "own-context-unlinked-fault-call-take-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                CHAIN_REPLY_CAP,
+            ),
+            false,
+        ),
+    ];
+    let donated_partner_restarts_root = [
+        invocation(
+            "donated-fault-suspend-root",
+            TCB_SUSPEND,
+            ROOT_TCB_CAP,
+            [0; 4],
+        ),
+        invocation(
+            "donated-fault-resume-root",
+            TCB_RESUME,
+            ROOT_TCB_CAP,
+            [0; 4],
+        ),
+        self_suspend(invocation(
+            "donated-fault-partner-suspends",
+            TCB_SUSPEND,
+            PARTNER_TCB_CAP,
+            [0; 4],
+        )),
+    ];
+    let unheld_fault_unlink = {
+        let [wakes, waits, _unbind, delete] = unlinked_fault_unlink_of(STACK_TOP_TCB_SLOT);
+        [wakes, waits, delete]
+    };
+    let unheld_fault_takes = [
+        (
+            fault_take_reply_recv("unheld-fault-take-root-reply-recv", 1, CHAIN_REPLY_CAP),
+            false,
+        ),
+        (
+            fault_take_reply_recv(
+                "unheld-fault-take-root-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                CHAIN_REPLY_CAP,
+            ),
+            false,
+        ),
+        (
+            fault_take_reply_recv("unheld-fault-call-take-reply-recv", 1, CHAIN_REPLY_CAP),
+            true,
+        ),
+        (
+            fault_take_reply_recv(
+                "unheld-fault-call-take-reply-recv-long",
+                TAIL_MESSAGE_LENGTH,
+                CHAIN_REPLY_CAP,
+            ),
+            true,
+        ),
+    ];
+    for first in [true, false] {
+        let which = if first { " (first call)" } else { "" };
+        for reply_recv in rendezvous_call_takes.iter() {
+            if !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed")
+                || !unmeasured(&handler_waits, "the handler did not wait on the endpoint")
+            {
+                return Some(false);
+            }
+            unmeasured_trap(&fault_trip(2, "cap-fault-delivered-to-call-take"));
+            if !unmeasured_all(&call_take_lends_image, "the caller's context was not bound")
+                || !queue_take_caller()
+                || heap_allocations_round_trip(reply_recv, which) != Some(true)
+                || !suspend_partner()
+                || !unmeasured_all(
+                    &lent_call_returned(REPLY_CAP),
+                    "the lent context did not return",
+                )
+                || !unmeasured(
+                    &unbind_image_from_restorer,
+                    "the caller's context was not unbound",
+                )
+            {
+                return Some(false);
+            }
+        }
+        for reply_recv in unlinked_call_takes.iter() {
+            if !unmeasured_all(&unlinked_long_setup, "the unlinked fault's setup failed") {
+                return Some(false);
+            }
+            unmeasured_trap(&fault_trip(2, "unlinked-cap-fault-delivered-to-call-take"));
+            if !unmeasured_all(&unlinked_long_unlink, "the unlinked fault's unlink failed")
+                || !unmeasured(&unlinked_fault_rebind, "the context was not bound again")
+                || !unmeasured_all(
+                    &call_take_lends_carved,
+                    "the caller's context was not carved",
+                )
+                || !queue_take_caller()
+                || heap_allocations_round_trip(reply_recv, which) != Some(true)
+                || !suspend_partner()
+                || !unmeasured_all(
+                    &lent_call_returned(CHAIN_REPLY_CAP),
+                    "the lent context did not return",
+                )
+                || !unmeasured(
+                    &carved_context_delete,
+                    "the caller's context was not deleted",
+                )
+                || !unmeasured(
+                    &unlinked_fault_unbind_partner,
+                    "the context was not unbound",
+                )
+                || !unmeasured_all(
+                    &unlinked_fault_teardown[1..],
+                    "the unlinked fault's teardown failed",
+                )
+            {
+                return Some(false);
+            }
+        }
+        for reply_recv in own_context_call_takes.iter() {
+            if !unmeasured_all(
+                &call_take_root_owns,
+                "the root task's context was not bound",
+            ) || !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed")
+                || !unmeasured(&handler_waits, "the handler did not wait on the endpoint")
+            {
+                return Some(false);
+            }
+            unmeasured_trap(&fault_trip(
+                2,
+                "own-context-cap-fault-delivered-to-call-take",
+            ));
+            if !queue_take_caller()
+                || heap_allocations_round_trip(reply_recv, which) != Some(true)
+                || !unmeasured(&take_suspend_restorer, "the third thread was not suspended")
+                || !unmeasured_all(
+                    &own_context_released,
+                    "the root task's context was not released",
+                )
+            {
+                return Some(false);
+            }
+        }
+        for reply_recv in held_call_takes.iter() {
+            if !unmeasured_all(&held_fault_setup, "the held fault's setup failed")
+                || !unmeasured(&handler_waits, "the handler did not wait on the endpoint")
+            {
+                return Some(false);
+            }
+            unmeasured_trap(&fault_trip(2, "held-cap-fault-delivered-to-call-take"));
+            if !unmeasured_all(&held_fault_lend, "the held fault's carved context failed")
+                || !queue_take_caller()
+                || heap_allocations_round_trip(reply_recv, which) != Some(true)
+                || !unmeasured(&take_suspend_restorer, "the third thread was not suspended")
+                || !suspend_partner()
+                || !unmeasured_all(&held_fault_teardown, "the held fault's teardown failed")
+            {
+                return Some(false);
+            }
+        }
+        for (reply_recv, call) in unheld_fault_takes.iter() {
+            if !unmeasured_all(&unlinked_long_setup, "the unheld fault's setup failed") {
+                return Some(false);
+            }
+            unmeasured_trap(&fault_trip(2, "unheld-cap-fault-delivered-to-take"));
+            let queued = || {
+                if *call {
+                    unmeasured_all(
+                        &call_take_lends_carved,
+                        "the caller's context was not carved",
+                    ) && queue_take_caller()
+                } else {
+                    queue_take_sender()
+                }
+            };
+            if !unmeasured_all(&unheld_fault_unlink, "the unheld fault's unlink failed")
+                || !queued()
+                || heap_allocations_round_trip(reply_recv, which) != Some(true)
+                || !(if *call {
+                    suspend_partner()
+                        && unmeasured_all(
+                            &lent_call_returned(CHAIN_REPLY_CAP),
+                            "the lent context did not return",
+                        )
+                        && unmeasured(
+                            &carved_context_delete,
+                            "the caller's context was not deleted",
+                        )
+                } else {
+                    unmeasured(&take_suspend_restorer, "the third thread was not suspended")
+                        && suspend_partner()
+                })
+                || !unmeasured(
+                    &unlinked_fault_unbind_partner,
+                    "the context was not unbound",
+                )
+                || !unmeasured_all(
+                    &unlinked_fault_teardown[1..],
+                    "the unheld fault's teardown failed",
+                )
+            {
+                return Some(false);
+            }
+        }
+        for (reply_recv, call) in donated_fault_takes.iter() {
+            if !unmeasured_all(&held_fault_setup, "the donated fault's setup failed")
+                || !unmeasured(&handler_waits, "the handler did not wait on the endpoint")
+            {
+                return Some(false);
+            }
+            unmeasured_trap(&fault_trip(2, "donated-cap-fault-delivered-to-take"));
+            let queued = if *call {
+                unmeasured_all(
+                    &call_take_lends_carved,
+                    "the caller's context was not carved",
+                ) && queue_take_caller()
+            } else {
+                queue_take_sender()
+            };
+            if !queued
+                || heap_allocations_round_trip(reply_recv, which) != Some(true)
+                || !(if *call {
+                    suspend_partner()
+                        && unmeasured_all(
+                            &lent_call_returned(REPLY_CAP),
+                            "the lent context did not return",
+                        )
+                        && unmeasured(
+                            &carved_context_delete,
+                            "the caller's context was not deleted",
+                        )
+                } else {
+                    unmeasured_by_either(
+                        &take_suspend_restorer,
+                        "the third thread was not suspended",
+                    ) && unmeasured_all(
+                        &donated_partner_restarts_root,
+                        "the partner did not restart the root task",
+                    )
+                })
+                || !unmeasured(
+                    &unlinked_fault_unbind_partner,
+                    "the context was not unbound",
+                )
+            {
+                return Some(false);
+            }
+        }
+        for (reply_recv, unheld) in own_context_arm_fault_takes.iter() {
+            if !unmeasured_all(&unlinked_long_setup, "the fault's setup failed") {
+                return Some(false);
+            }
+            unmeasured_trap(&fault_trip(
+                2,
+                "own-context-cap-fault-delivered-to-arm-call-take",
+            ));
+            let unlinked = || {
+                unmeasured_all(&unlinked_long_unlink, "the unlinked fault's unlink failed")
+                    && unmeasured(&unlinked_fault_rebind, "the context was not bound again")
+            };
+            if !(if *unheld {
+                unmeasured_all(&unheld_fault_unlink, "the unheld fault's unlink failed")
+            } else {
+                unlinked()
+            }) || !unmeasured_all(
+                &call_take_root_owns,
+                "the root task's context was not bound",
+            ) || !queue_take_caller()
+                || heap_allocations_round_trip(reply_recv, which) != Some(true)
+                || !unmeasured(&take_suspend_restorer, "the third thread was not suspended")
+                || !unmeasured_all(
+                    &own_context_released,
+                    "the root task's context was not released",
+                )
+                || !unmeasured(
+                    &unlinked_fault_unbind_partner,
+                    "the context was not unbound",
+                )
+                || !unmeasured_all(&unlinked_fault_teardown[1..], "the fault's teardown failed")
             {
                 return Some(false);
             }

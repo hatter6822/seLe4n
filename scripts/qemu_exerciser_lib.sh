@@ -1429,6 +1429,58 @@ for driver in drivers:
             "unlinked-fault-take-root-reply-recv", "unlinked-fault-take-root-reply-recv-long",
             "unlinked-cap-fault-delivered-to-take-reply-recv",
             "unlinked-cap-fault-delivered-to-take-reply-recv-long",
+            # WS-SX SX41: the Call takes answering a fault, on the rendezvous,
+            # unlinked and held arms and on the rendezvous arm of a server
+            # holding its own context, at one word and at 120 words.
+            "rendezvous-fault-call-take-reply-recv", "rendezvous-fault-call-take-reply-recv-long",
+            "unlinked-fault-call-take-reply-recv", "unlinked-fault-call-take-reply-recv-long",
+            "own-context-fault-call-take-reply-recv",
+            "own-context-fault-call-take-reply-recv-long",
+            "held-fault-call-take-reply-recv", "held-fault-call-take-reply-recv-long",
+            # WS-SX SX41: the unheld arm answering a fault, its receive leg taking
+            # a queued send and a queued Call, at one word and at 120 words.
+            "unheld-fault-take-root-reply-recv", "unheld-fault-take-root-reply-recv-long",
+            "unheld-fault-call-take-reply-recv", "unheld-fault-call-take-reply-recv-long",
+            # WS-SX SX41: the donated arm answering a fault, its receive leg
+            # taking a queued send and a queued Call, at one word and at 120 words.
+            "donated-fault-take-root-reply-recv", "donated-fault-take-root-reply-recv-long",
+            "donated-fault-call-take-reply-recv", "donated-fault-call-take-reply-recv-long",
+            # WS-SX SX41: a server holding its own context answering a fault on
+            # the unheld and unlinked arms, taking a queued Call.
+            "own-context-unheld-fault-call-take-reply-recv",
+            "own-context-unheld-fault-call-take-reply-recv-long",
+            "own-context-unlinked-fault-call-take-reply-recv",
+            "own-context-unlinked-fault-call-take-reply-recv-long",
+            # WS-SX SX41: the held and unheld arms' Call takes, at one word and
+            # at 120 words, transferring no capability and granting one.
+            "held-reply-recv-takes-call", "held-long-reply-recv-takes-call",
+            "held-reply-recv-takes-call-installs-cap",
+            "held-long-reply-recv-takes-call-installs-cap",
+            "unheld-reply-recv-takes-call", "unheld-long-reply-recv-takes-call",
+            "unheld-reply-recv-takes-call-installs-cap",
+            "unheld-long-reply-recv-takes-call-installs-cap",
+            # WS-SX SX41: the donated arm's Send and Call takes, at one word and
+            # at 120 words, transferring no capability and granting one.
+            "donated-reply-recv-takes", "donated-long-reply-recv-takes",
+            "donated-reply-recv-takes-installs-cap",
+            "donated-long-reply-recv-takes-installs-cap",
+            "donated-reply-recv-takes-call", "donated-long-reply-recv-takes-call",
+            "donated-reply-recv-takes-call-installs-cap",
+            "donated-long-reply-recv-takes-call-installs-cap",
+            # WS-SX SX41: a server holding its own context taking a Call on the
+            # rendezvous, unheld and unlinked arms, at one word and at 120
+            # words, transferring no capability and granting one.
+            "own-context-long-reply-recv-takes-call",
+            "own-context-reply-recv-takes-call-installs-cap",
+            "own-context-long-reply-recv-takes-call-installs-cap",
+            "own-context-unheld-reply-recv-takes-call",
+            "own-context-unheld-long-reply-recv-takes-call",
+            "own-context-unheld-reply-recv-takes-call-installs-cap",
+            "own-context-unheld-long-reply-recv-takes-call-installs-cap",
+            "own-context-unlinked-reply-recv-takes-call",
+            "own-context-unlinked-long-reply-recv-takes-call",
+            "own-context-unlinked-reply-recv-takes-call-installs-cap",
+            "own-context-unlinked-long-reply-recv-takes-call-installs-cap",
             # WS-SX SX27: the rendezvous and unlinked arms' Call take at 120 words, granting a
             # capability, and both.
             "untyped-retype-unlinked-call-take-long-server",

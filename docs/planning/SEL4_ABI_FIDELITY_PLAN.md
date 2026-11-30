@@ -121,6 +121,8 @@
 > Its measurement found compiled specifications no kernel root reaches, so the
 > owner added a new SX40, specifications never compile (D69), and SX40–SX50
 > became SX41–SX51. SX39 landed at `v0.37.69`.
+> SX41 landed at `v0.37.71`: every take shape of the composed path has a
+> QEMU heap-gate step.
 > **Baseline**: the tree at `v0.37.18` (WS-UC UC5). Every `file:line` below was
 > read against it.
 > **Rows**: SX1–SX51, numbered in the order they are implemented, one PR each.
@@ -2586,7 +2588,7 @@ the entry's refusal tuple (`replyRecvRefusedOnEntry?`), the routed decode
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX41.1 | QEMU scenarios for the Call takes with no scenario to build on at `v0.37.56`: the held and unheld arms' Call takes (12 shapes), the donated arm's Call takes (6 shapes, carried from SX27.1: no scenario runs the donated arm's Call take), and the rendezvous and unlinked arms' Call takes answering a fault at one and 120 words (4 shapes); every fault-answer shape needs a fault lane whose server holds no context; carried from SX26.1, the Send take's eight shapes (the donated arm at one and 120 words, inert, installing and answering a fault; the unheld arm answering a fault at one and 120 words); and the context-holding server's Call-take shapes SX28.1 leaves without a step. | none | QEMU: one step per shape, each 0 |
+| SX41.1 | **LANDED at `v0.37.71`** (`rust/sele4n-hal/src/smp_exercisers.rs`: the Call-take families `CALL_TAKE_FAMILIES` run by `reply_recv_call_takes` from markers in the invocation scenarios, the donated arm's takes by `reply_recv_donated_takes`, and the fault lane's Call takes and the unheld, donated and context-holding fault takes in `fault_entries`; the 78 take shapes derived from the code, 31 with a step already and 47 given one, each 0 on both lanes at the first call and at steady state, so no kernel allocation was found). QEMU scenarios for the Call takes with no scenario to build on at `v0.37.56`: the held and unheld arms' Call takes (12 shapes), the donated arm's Call takes (6 shapes, carried from SX27.1: no scenario runs the donated arm's Call take), and the rendezvous and unlinked arms' Call takes answering a fault at one and 120 words (4 shapes); every fault-answer shape needs a fault lane whose server holds no context; carried from SX26.1, the Send take's eight shapes (the donated arm at one and 120 words, inert, installing and answering a fault; the unheld arm answering a fault at one and 120 words); and the context-holding server's Call-take shapes SX28.1 leaves without a step. | none | QEMU: one step per shape, each 0 |
 
 ### SX42 — Page-table teardown and per-frame W^X
 
@@ -2730,7 +2732,7 @@ before the closure (SX51).
 | SX36 | 6.5–9 (measured at SX34, D63: the move 2.5–3.5, the current slot 3.5–4.5, the release 0.5–1) |
 | SX39 | 1 (measured at its first session at 2.5–3, D68; landed, ran about 2) |
 | SX40 | 2–3 (D69: the sweep, the deletions, the gate) |
-| SX41 | 2–3 |
+| SX41 | 2–3 (landed, ran about 2) |
 | SX42 | 2 |
 | SX43 | 1 |
 | SX44 | 1–2 |
