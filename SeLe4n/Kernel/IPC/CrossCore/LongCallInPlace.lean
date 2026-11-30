@@ -286,34 +286,44 @@ theorem ipcBufferReadsAgree_storeCallNoReplyReady (st : SystemState)
     ((ipcBufferReadsAgree_removeRunnableOnCore _ caller core).trans a1)
 
 /-- **The long no-reply call, delivered**: the receiver woken without the
-message, the caller descheduled and `Inactive`, then the inline words written
-into the receiver's saved registers and the overflow words copied from the
-caller's buffer into its own (`deliverLongSendFrame`). -/
+message, the caller descheduled and `Inactive` at its restart PC, then the
+inline words written into the receiver's saved registers, which the wake made
+ready, and the overflow words copied from the caller's buffer into its own
+(`deliverLongSendFrameWords`).  The inline words enter as words, read from the
+caller's registers before the call: the caller's own register file is the one
+the rewind writes, so no reference to it may be held across that write. -/
 @[noinline] def performCallNoReplyDeliveredLong (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (caller r : SeLe4n.ThreadId) (nextCode : Nat)
-    (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
-    (badgeWord : SeLe4n.Badge) (badged : Bool) (core : Concurrency.CoreId) : SystemState :=
-  deliverLongSendFrame (storeCallNoReplyReady st endpointId caller r true nextCode core) r
-    layout rf len caller badgeWord badged 0
+    (caller r : SeLe4n.ThreadId) (nextCode : Nat) (len : Nat)
+    (badgeWord : SeLe4n.Badge) (badged : Bool) (core : Concurrency.CoreId)
+    (w0 w1 w2 w3 : UInt64) : SystemState :=
+  deliverLongSendFrameWords (storeCallNoReplyReady st endpointId caller r true nextCode core) r
+    len caller badgeWord badged 0 w0 w1 w2 w3
 
 /-- **The staged long no-reply call is the delivered one**, its inline words
-read in the caller's registers and the rest in its IPC buffer. -/
+read in the caller's registers and the rest in its IPC buffer, the receiver
+ready after the rendezvous (`storeCallNoReplyReady_ready`). -/
 theorem stageWokenDelivery_callNoReply_long (st : SystemState)
     (endpointId : SeLe4n.ObjId) (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile)
     (len : Nat) (badgeWord : SeLe4n.Badge) (badged : Bool) (core : Concurrency.CoreId)
-    (hNo : st.objects.noResizeDue) (hSize : layout.msgRegs.size = 4) (hLen : 4 ≤ len) :
+    (hNo : st.objects.noResizeDue) (hSize : layout.msgRegs.size = 4) (hLen : 4 ≤ len)
+    (hReady : ∃ t, (storeCallNoReplyReady st endpointId caller r true (ThreadId.optCode next)
+      core).getTcb? r = some t ∧ t.ipcState = .ready) :
     Architecture.stageWokenDelivery
         (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r next
           (longSendMessage layout rf st caller len (SeLe4n.Badge.opt badgeWord badged))) r
           core).1 caller true core)
         (some r) 0 =
-      performCallNoReplyDeliveredLong st endpointId caller r (ThreadId.optCode next) layout rf len
-        badgeWord badged core := by
+      performCallNoReplyDeliveredLong st endpointId caller r (ThreadId.optCode next) len
+        badgeWord badged core (Architecture.regMessageWord layout rf len 0)
+        (Architecture.regMessageWord layout rf len 1) (Architecture.regMessageWord layout rf len 2)
+        (Architecture.regMessageWord layout rf len 3) := by
   have hNoS := storeCallNoReplyReady_noResizeDue st endpointId caller r true
     (ThreadId.optCode next) core hNo
+  obtain ⟨t, hT, hR⟩ := hReady
   unfold performCallNoReplyDeliveredLong
   rw [storeCallNoReply_eq_hold _ _ _ _ _ _ _ _ hNo, Architecture.stageWokenDelivery_some,
+    deliverLongSendFrameWords_eq _ r layout rf len caller badgeWord badged 0 t hT hR,
     deliverLongSendFrame_eq _ st r caller layout rf len badgeWord badged 0 hNoS
       (ipcBufferReadsAgree_storeCallNoReplyReady st endpointId caller r true _ core hNo).words
       hSize hLen]

@@ -1904,8 +1904,10 @@ does; any other call takes the general arm. -/
                             (ctx.endpointLabelOf epId) &&
                           sendWakesInPlaceCode st epId r rt.queueNextCode &&
                           decide (Architecture.regMessageLength layout len ≤ 4) then
+                        let f := Architecture.regMessageFrameW layout rf len cap.badgeWord
+                          cap.badged
                         .ok ((), performCallNoReplyDelivered st epId tid r rt.queueNextCode
-                          layout rf len cap.badgeWord cap.badged executingCore)
+                          executingCore f.x0 f.x1 f.x2 f.x3 f.x4 f.x5)
                       else endpointCallCheckedArmGeneralR ctx tid executingCore cap st
                     else
                     match rt.pendingReceiveReply with
@@ -1979,8 +1981,11 @@ theorem endpointCallCheckedArmR_eq_general (ctx : LabelingContext)
                 ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)
                 (callRendezvousLinks_false_of hT hNL) hW hS hFlow
               simp only [endpointCallCheckedArmGeneralR, hTgt, hE, Option.bind_some, hH, hD]
-              rw [← TCB.optCode_queueNext,
-                ← stageWokenDelivery_callNoReply _ _ _ _ _ _ _ _ _ _ _ hNo hSz]
+              have hRdy := storeCallNoReplyReady_ready st epId ep tid r rt true executingCore
+                ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hE) hH
+                ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hW
+              rw [← TCB.optCode_queueNext] at hRdy ⊢
+              rw [← stageWokenDelivery_callNoReply _ _ _ _ _ _ _ _ _ _ _ hNo hSz hRdy]
               rfl
             · rfl
           split
@@ -2183,7 +2188,11 @@ as seL4's `copyMRs` does; any other call takes the general arm. -/
                             (ctx.endpointLabelOf epId) &&
                           sendWakesInPlaceCode st epId r rt.queueNextCode then
                         .ok ((), performCallNoReplyDeliveredLong st epId tid r rt.queueNextCode
-                          layout rf len cap.badgeWord cap.badged executingCore)
+                          len cap.badgeWord cap.badged executingCore
+                          (Architecture.regMessageWord layout rf len 0)
+                          (Architecture.regMessageWord layout rf len 1)
+                          (Architecture.regMessageWord layout rf len 2)
+                          (Architecture.regMessageWord layout rf len 3))
                       else endpointCallCheckedArmGeneralR ctx tid executingCore cap st
                     else
                     match rt.pendingReceiveReply with
@@ -2260,10 +2269,13 @@ theorem endpointCallLongCheckedArmR_eq_general (ctx : LabelingContext)
                 ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)
                 (callRendezvousLinks_false_of hT hNL) hW hS hFlow
               simp only [endpointCallCheckedArmGeneralR, hTgt, hE, Option.bind_some, hH, hD]
-              rw [← TCB.optCode_queueNext]
+              have hRdy := storeCallNoReplyReady_ready st epId ep tid r rt true executingCore
+                ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hE) hH
+                ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hW
+              rw [← TCB.optCode_queueNext] at hRdy ⊢
               rw [← stageWokenDelivery_callNoReply_long st epId tid r rt.queueNext
                 SeLe4n.arm64DefaultLayout rf mi.length cap.badgeWord cap.badged executingCore
-                hNo hSz (by omega)]
+                hNo hSz (by omega) hRdy]
               rfl
             · rfl
           split
@@ -3670,18 +3682,26 @@ write. -/
                         | some ctcb =>
                           if decide (len ≤ 4) then
                             .ok ((), performCallNoReplyCapsDelivered st epId tid r
-                              rt.queueNextCode SeLe4n.arm64DefaultLayout rf len cap.badgeWord
+                              rt.queueNextCode SeLe4n.arm64DefaultLayout len cap.badgeWord
                               cap.badged executingCore ctcb.spaceCells[2] ctcb.ipcBuffer
                               ctcb.spaceCells[0]
                               (if cap.rights.mem .grant then routedExtraCaps rf else 0)
-                              rt.spaceCells[2] rt.ipcBuffer rt.spaceCells[0])
+                              rt.spaceCells[2] rt.ipcBuffer rt.spaceCells[0]
+                              (Architecture.regMessageWord SeLe4n.arm64DefaultLayout rf len 0)
+                              (Architecture.regMessageWord SeLe4n.arm64DefaultLayout rf len 1)
+                              (Architecture.regMessageWord SeLe4n.arm64DefaultLayout rf len 2)
+                              (Architecture.regMessageWord SeLe4n.arm64DefaultLayout rf len 3))
                           else
                             .ok ((), performCallNoReplyCapsDeliveredLong st epId tid r
-                              rt.queueNextCode SeLe4n.arm64DefaultLayout rf len cap.badgeWord
+                              rt.queueNextCode len cap.badgeWord
                               cap.badged executingCore ctcb.spaceCells[2] ctcb.ipcBuffer
                               ctcb.spaceCells[0]
                               (if cap.rights.mem .grant then routedExtraCaps rf else 0)
-                              rt.spaceCells[2] rt.ipcBuffer rt.spaceCells[0])
+                              rt.spaceCells[2] rt.ipcBuffer rt.spaceCells[0]
+                              (Architecture.regMessageWord SeLe4n.arm64DefaultLayout rf len 0)
+                              (Architecture.regMessageWord SeLe4n.arm64DefaultLayout rf len 1)
+                              (Architecture.regMessageWord SeLe4n.arm64DefaultLayout rf len 2)
+                              (Architecture.regMessageWord SeLe4n.arm64DefaultLayout rf len 3))
                         | none => endpointCallCheckedArmGeneralR ctx tid executingCore cap st
                       else endpointCallCheckedArmGeneralR ctx tid executingCore cap st
                     else
@@ -3780,9 +3800,13 @@ theorem endpointCallCapsCheckedArmR_eq_general (ctx : LabelingContext)
                   rw [hD, TransferringFrameRouted.sendCapRequest (epId := epId) (r := r) _ _ _
                       (by simp only [hE, Option.bind_some, hH]) hS (hFrame ctcb hS) hTr hShort,
                     receiverCapTarget?_eq_capTargetOf hT, hb]
+                  have hRdy := storeCallNoReplyReady_ready st epId ep tid r rt true executingCore
+                    ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hE) hH
+                    ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hW
+                  rw [← TCB.optCode_queueNext] at hRdy
                   have hEq := callNoReplyCaps_eq_delivered st epId tid r rt.queueNext
                     SeLe4n.arm64DefaultLayout rf mi.length cap.badgeWord cap.badged executingCore
-                    ctcb rt (if cap.rights.mem .grant then routedExtraCaps rf else 0) hNo hSz
+                    ctcb rt (if cap.rights.mem .grant then routedExtraCaps rf else 0) hNo hSz hRdy
                   rw [TCB.optCode_queueNext] at hEq
                   obtain ⟨s, st'', hOk⟩ := receiveTransferCaps_ok
                     (frameCapRequestOf st ctcb
@@ -3813,10 +3837,14 @@ theorem endpointCallCapsCheckedArmR_eq_general (ctx : LabelingContext)
                       (by simp only [hE, Option.bind_some, hH]) hS (hFrame ctcb hS) hR hGt
                       (hRead hGt),
                     receiverCapTarget?_eq_capTargetOf hT, hb]
+                  have hRdy := storeCallNoReplyReady_ready st epId ep tid r rt true executingCore
+                    ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hE) hH
+                    ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hW
+                  rw [← TCB.optCode_queueNext] at hRdy
                   have hEq := callNoReplyCaps_eq_deliveredLong st epId tid r rt.queueNext
                     SeLe4n.arm64DefaultLayout rf mi.length cap.badgeWord cap.badged executingCore
                     ctcb rt (if cap.rights.mem .grant then routedExtraCaps rf else 0) hNo rfl
-                    (by omega)
+                    (by omega) hRdy
                   rw [TCB.optCode_queueNext] at hEq
                   obtain ⟨s, st'', hOk⟩ := receiveTransferCaps_ok
                     (frameCapRequestOf st ctcb

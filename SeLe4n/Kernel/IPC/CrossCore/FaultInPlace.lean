@@ -825,11 +825,11 @@ theorem storeCallRendezvousReady_ready (st : SystemState) (endpointId : SeLe4n.O
 the wake and the caller's `Inactive` deschedule (a threadState write, which
 leaves every IPC state as it was). -/
 theorem storeCallNoReplyReady_ready (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (ep : Endpoint) (caller r : SeLe4n.ThreadId) (rt : TCB) (core : CoreId)
+    (ep : Endpoint) (caller r : SeLe4n.ThreadId) (rt : TCB) (rewind : Bool) (core : CoreId)
     (hE : st.objects[endpointId]? = some (.endpoint ep)) (hH : ep.receiveQ.head = some r)
     (hT : st.objects[r.toObjId]? = some (.tcb rt))
     (hG : sendWakesInPlace st endpointId r rt.queueNext = true) :
-    ipcStateHolds (storeCallNoReplyReady st endpointId caller r false rt.queueNextCode core) r
+    ipcStateHolds (storeCallNoReplyReady st endpointId caller r rewind rt.queueNextCode core) r
       (· = .ready) := by
   have hG' := hG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hG'
@@ -857,7 +857,7 @@ theorem storeCallNoReplyReady_ready (st : SystemState) (endpointId : SeLe4n.ObjI
   generalize (wakeThread (S1.updateTcb r receiveReadyTcb) r core).1 = S3 at h3 hNo3
   have h4 := ipcStateHolds.of_carried
     (ipcStateCarried_of_agree (removeRunnableOnCore_objectsAgreeOffRunLinks _ caller core)) h3
-  exact ipcStateHolds.of_carried (ipcStateCarried_updateTcb _ caller (TCB.inactiveAfterCall false)
+  exact ipcStateHolds.of_carried (ipcStateCarried_updateTcb _ caller (TCB.inactiveAfterCall rewind)
     (removeRunnableOnCore_noResizeDue _ _ _ hNo3) (fun _ => rfl)) h4
 
 /-- **The fault's call that links no reply, delivered**: the handler woken
@@ -1236,7 +1236,7 @@ theorem faultDeliverHandledWords_eq (st : SystemState) (tid : SeLe4n.ThreadId) (
           simp only [hRes, hEp, Option.bind_some, hH, hD, SendPayload.rewindsCaller]
           rw [recordPendingFault_eq_words]
           have hIC : CapTransferSummary.capInfo { results := #[] } = 0 := rfl
-          have hRdy := storeCallNoReplyReady_ready st tgt.endpoint ep tid r rt c hE hH hT' hW
+          have hRdy := storeCallNoReplyReady_ready st tgt.endpoint ep tid r rt false c hE hH hT' hW
           rw [← TCB.optCode_queueNext] at hRdy
           rw [hIC, ← performFaultCallNoReplyDelivered_eq st tgt.endpoint tid r rt.queueNext tgt.cap
             f ctx c hNo hRdy, faultWordsOf_fields, TCB.optCode_queueNext]
