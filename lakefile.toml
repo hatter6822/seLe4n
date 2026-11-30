@@ -656,3 +656,8 @@ supportInterpreter = true
 name = "compiled_reach_gate"
 root = "tests.CompiledReachGate"
 supportInterpreter = true
+
+[[lean_exe]]
+name = "theorem_liveness_gate"
+root = "tests.TheoremLivenessGate"
+supportInterpreter = true

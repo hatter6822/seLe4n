@@ -559,8 +559,12 @@ def _bash_script(argv: list[str]):
     return None
 
 
-def classify_line(line: str):
-    """`(kind, is_negative, pattern, targets)` for one helper invocation.
+def classify_search(line: str):
+    """`(kind, is_negative, pattern, targets, mode, argv)` for one helper invocation.
+
+    `argv` is the search command an `anchor` reduces to (the tool, its options,
+    its pattern and its targets), and `None` for every other kind; the rest is
+    `classify_line`'s answer.
 
     `kind` is one of:
 
@@ -590,7 +594,7 @@ def classify_line(line: str):
         # than at parsing.  Detection is now by helper NAME alone, so a label
         # grammar can no longer decide whether an anchor is counted.
         if HELPER_NAME_RE.match(line):
-            return ("unparsed", False, None, [], frozenset())
+            return ("unparsed", False, None, [], frozenset(), None)
         return None
     rest = m.group("rest")
     searches = bool(SEARCH_TOOL_RE.search(rest))
@@ -598,14 +602,14 @@ def classify_line(line: str):
         argv = _shell_tokens(rest)
     except ValueError:
         # An unbalanced quote — a form this cannot read.
-        return ("unparsed" if searches else "plain", False, None, [], frozenset())
+        return ("unparsed" if searches else "plain", False, None, [], frozenset(), None)
 
     bare = None if _is_composed(argv) else _strip_env_prefix(argv)
     inv = None if bare is None else _search_invocation(bare)
     if inv is not None:
-        return ("anchor", bool(m.group("neg")), inv[0], inv[1], inv[2])
+        return ("anchor", bool(m.group("neg")), inv[0], inv[1], inv[2], bare)
     if bare and bare[0] in SEARCH_TOOLS:
-        return ("unparsed", False, None, [], frozenset())
+        return ("unparsed", False, None, [], frozenset(), None)
 
     script = _bash_script(argv)
     if script is not None:
@@ -619,7 +623,7 @@ def classify_line(line: str):
                 # that asserts PRESENCE under `run_check` is a positive one, and
                 # under `run_negative_check` each flips again.
                 is_neg = asserts_absent != bool(m.group("neg"))
-                return ("anchor", is_neg, inv[0], inv[1], inv[2])
+                return ("anchor", is_neg, inv[0], inv[1], inv[2], inner)
         # `v0.35.120`: A PLAIN SEARCH INSIDE A SHELL WRAPPER IS NOT COMPOSED.
         #
         # Until here, any `bash -lc '…'` whose script this function did not
@@ -656,7 +660,7 @@ def classify_line(line: str):
             # An unbalanced quote inside the script.  Fail closed if it searches:
             # "could not read" must not answer the same as "read and clean".
             return ("unparsed" if SEARCH_TOOL_RE.search(script) else "plain",
-                    False, None, [], frozenset())
+                    False, None, [], frozenset(), None)
         # `v0.35.147`: `filtered` IS DECIDED, NOT FALLEN INTO.
         #
         # `v0.35.120` narrowed this branch by reducing an uncomposed script to
@@ -681,16 +685,23 @@ def classify_line(line: str):
         # rather than silently uncompared.
         if _is_composed(inner):
             return ("filtered" if SEARCH_TOOL_RE.search(script) else "plain",
-                    False, None, [], frozenset())
+                    False, None, [], frozenset(), None)
         stripped = _strip_env_prefix(inner)
         reduced = None if stripped is None else _search_invocation(stripped)
         if reduced is not None:
             return ("anchor", bool(m.group("neg")),
-                    reduced[0], reduced[1], reduced[2])
+                    reduced[0], reduced[1], reduced[2], stripped)
         return ("unparsed" if SEARCH_TOOL_RE.search(script) else "plain",
-                False, None, [], frozenset())
+                False, None, [], frozenset(), None)
 
-    return ("unparsed" if searches else "plain", False, None, [], frozenset())
+    return ("unparsed" if searches else "plain", False, None, [], frozenset(), None)
+
+
+def classify_line(line: str):
+    """`(kind, is_negative, pattern, targets, mode)` for one helper invocation;
+    `classify_search` without the reduced command."""
+    got = classify_search(line)
+    return None if got is None else got[:5]
 
 
 def logical_lines(text: str):
