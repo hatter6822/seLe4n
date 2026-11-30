@@ -829,7 +829,7 @@ theorem endpointCallOnCore_runQueueEntryStage (endpointId : SeLe4n.ObjId)
             -- The caller goes `Inactive` off every queue: the fault
             -- suspension's shape (`faultSuspendOnCore_runQueueEntryStage`).
             have E := descheduleThenOffWrite_runQueueEntryStage (wakeThread st2 receiver c).1
-              caller c (f := fun t => { t with threadState := .Inactive }) (fun d c' hq => by rw [d.not_queued hC3 c'] at hq; cases hq)
+              caller c (f := (TCB.inactiveAfterCall payload.rewindsCaller)) (fun d c' hq => by rw [d.not_queued hC3 c'] at hq; cases hq)
               (fun d c' h => (d.current c caller hC3).2.1 c' h)
               (fun d x hx => by
                 obtain ⟨y, hy, hr⟩ := d.runnable hC3

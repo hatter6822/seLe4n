@@ -576,7 +576,7 @@ theorem endpointReceiveDualOnCore_answerReadsKept_of_sender (c : SeLe4n.ThreadId
           have hNo2 := storeTcbIpcStateAndMessage_noResizeDue Za Zb _ _ _ hNo1 h2
           have hF2 := hF1.trans (storeTcbIpcStateAndMessage_answerReadsKept c Za Zb _ _ _ hNo1 hs h2)
           dsimp only
-          cases h4 : storeTcbIpcStateAndMessage (Zb.updateTcb sender fun t => { t with threadState := .Inactive })
+          cases h4 : storeTcbIpcStateAndMessage (Zb.updateTcb sender (TCB.inactiveAfterCall true))
               tid .ready _ with
           | error e => exact .refl _
           | ok Zd =>

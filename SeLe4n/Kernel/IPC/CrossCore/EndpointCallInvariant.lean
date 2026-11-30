@@ -63,16 +63,16 @@ store**: the wake and the deschedule write run links only, and the caller's
 `Inactive` store writes its scheduler state, outside the view. -/
 theorem endpointCallOnCore_noReply_readView
     (st1 st2 : SystemState) (receiver : SeLe4n.ThreadId) (msg : Option IpcMessage)
-    (caller : SeLe4n.ThreadId) (executingCore : CoreId)
+    (caller : SeLe4n.ThreadId) (executingCore : CoreId) (rewind : Bool)
     (hObjInv : st1.objects.invExt)
     (hStep : storeTcbReceiveComplete st1 receiver msg = .ok st2) :
     ipcReadViewAgreement st2
       ((removeRunnableOnCore (wakeThread st2 receiver executingCore).1 caller
-        executingCore).updateTcb caller fun t => { t with threadState := .Inactive }) :=
+        executingCore).updateTcb caller (TCB.inactiveAfterCall rewind)) :=
   (ipcReadViewAgreement.of_objectsAgreeOffRunLinks
       (endpointCallOnCore_noReply_objectsAgree st1 st2 receiver msg caller executingCore
         hObjInv hStep)).trans
-    (ipcReadViewAgreement.of_updateTcb_threadState _ caller .Inactive
+    (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall _ caller rewind
       (removeRunnableOnCore_objects_invExt _ _ _
         (wakeThread_preserves_objects_invExt st2 receiver executingCore
           (storeTcbReceiveComplete_preserves_objects_invExt st1 st2 receiver msg hObjInv
@@ -160,7 +160,7 @@ theorem endpointCallOnCore_preserves_ipcInvariant
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hInv
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact ipcInvariant_of_readViewAgreement hAgNR (storeTcbReceiveComplete_preserves_ipcInvariant _ st2 pair.1 _ hInv1 hObj1 hMsg)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -270,7 +270,7 @@ theorem endpointCallOnCore_establishes_blockedOnReplyHasReplyObject
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hInv
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact blockedOnReplyHasReplyObject_of_readViewAgreement hAgNR (storeTcbReceiveComplete_nonBlocked_preserves_blockedOnReplyHasReplyObject _ st2 pair.1 _ hObj1 hP1 hMsg)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -428,7 +428,7 @@ theorem endpointCallOnCore_timeoutBudgetFrame
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact timeoutBudgetFrame.refl st
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact (hS1.trans (storeTcbReceiveComplete_timeoutBudgetFrame _ st2 pair.1 _ hObj1 hMsg)).trans (timeoutBudgetFrame.of_readViewAgreement hAgNR)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -541,7 +541,7 @@ theorem endpointCallOnCore_preserves_blockedThreadsPendingMessageConsistent
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hInv
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact blockedThreadsPendingMessageConsistent_of_readViewAgreement hAgNR (storeTcbReceiveComplete_preserves_blockedThreadsPendingMessageConsistent _ st2 pair.1 _ hObj1 hMsg hInv1)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -670,7 +670,7 @@ theorem endpointCallOnCore_preserves_replyCallerLinkageReciprocal
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hInv
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact replyCallerLinkageReciprocal_of_frame ((hF1.trans (storeTcbReceiveComplete_replyLinkageFrame_of_unlinked _ st2 pair.1 _ (hF1.unlinked_forward hRecvUnlinked) hObj1 hMsg)).trans (replyLinkageFrame.of_readViewAgreement hAgNR)) hInv
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -794,7 +794,7 @@ theorem endpointCallOnCore_donationOwnerFrame
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact donationOwnerFrame.refl st
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact (hF1.trans (storeTcbReceiveComplete_donationOwnerFrame _ st2 pair.1 _
               (fun tcb hTcb_p ep' rt => by
                 obtain ⟨tcb0, hTcb0, hIpc0⟩ := endpointQueuePopHead_tcb_ipcState_backward endpointId true st
@@ -1009,7 +1009,7 @@ theorem endpointCallOnCore_preserves_dualQueueSystemInvariant
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hInv
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact dualQueueSystemInvariant_of_readViewAgreement hAgNR (storeTcbReceiveComplete_preserves_dualQueueSystemInvariant _ st2 pair.1 _ hObj1 hMsg hInv1)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -1118,11 +1118,11 @@ theorem endpointReceiveDualOnCore_preserves_dualQueueSystemInvariant
               have hInv2 := storeTcbIpcStateAndMessage_preserves_dualQueueSystemInvariant
                 pair.2.2 st2 pair.1 .ready none hObjInv1 hStore hInv1
               have hInv3 := dualQueueSystemInvariant_of_readViewAgreement
-                (ipcReadViewAgreement.of_updateTcb_threadState st2 pair.1 .Inactive hObjInv2) hInv2
+                (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall st2 pair.1 true hObjInv2) hInv2
               have hObjInv3 := SystemState.updateTcb_preserves_objects_invExt st2 pair.1
-                (fun t => { t with threadState := .Inactive }) hObjInv2
+                ((TCB.inactiveAfterCall true)) hObjInv2
               cases hMsg : storeTcbIpcStateAndMessage
-                  (st2.updateTcb pair.1 fun t => { t with threadState := .Inactive }) receiver .ready
+                  (st2.updateTcb pair.1 (TCB.inactiveAfterCall true)) receiver .ready
                   (some (blockedSenderMessage pair.2.2 pair.1 pair.2.1)) with
               | error e => simp only [hMsg]; exact hInv
               | ok st3 =>
@@ -1372,7 +1372,7 @@ theorem endpointCallOnCore_preserves_endpointQueueNoDup
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hInv
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact endpointQueueNoDup_of_readViewAgreement hAgNR (storeTcbReceiveComplete_preserves_endpointQueueNoDup _ st2 pair.1 _ hND1 hObj1 hMsg)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -1500,7 +1500,7 @@ theorem endpointCallOnCore_preserves_ipcStateQueueMembershipConsistent
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hInv
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObjInv1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObjInv1 hMsg
             exact ipcStateQueueMembershipConsistent_of_readViewAgreement hAgNR (storeTcbReceiveComplete_partial_preserves_ipcStateQueueMembershipConsistent _ st2 pair.1 _ hPartialV3J hObjInv1 hMsg)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -1782,7 +1782,7 @@ theorem endpointCallOnCore_preserves_queueNextBlockingConsistent
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hInv
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact queueNextBlockingConsistent_of_readViewAgreement hAgNR (storeTcbReceiveComplete_preserves_queueNextBlockingConsistent _ st2 pair.1 _ hInv1 hObj1 hMsg)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -1920,7 +1920,7 @@ theorem endpointCallOnCore_preserves_queueNextTargetBlocked
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hQNTB
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact queueNextTargetBlocked_of_readViewAgreement hAgNR (storeTcbReceiveComplete_preserves_queueNextTargetBlocked _ st2 pair.1 _ hQNTB1 hObj1 hMsg hNoIncPop)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -2094,7 +2094,7 @@ theorem endpointCallOnCore_preserves_endpointQueueLinksOnlyBlocked
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hQNTB
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact endpointQueueLinksOnlyBlocked_of_readViewAgreement hAgNR (storeTcbReceiveComplete_preserves_endpointQueueLinksOnlyBlocked _ st2 pair.1 _ hQNTB1 hObj1 hMsg hNoIncPop)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -2247,7 +2247,7 @@ theorem endpointCallOnCore_preserves_queueHeadBlockedConsistent
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hQHBC
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact queueHeadBlockedConsistent_of_readViewAgreement hAgNR (storeTcbReceiveComplete_preserves_queueHeadBlockedConsistent _ st2 pair.1 _ hQHBC1 hObj1 hMsg hNotHeadPop)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -2451,7 +2451,7 @@ theorem endpointCallOnCore_preserves_endpointQueueTailBlockedConsistent
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hTail
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObjInv1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObjInv1 hMsg
             exact endpointQueueTailBlockedConsistent_of_readViewAgreement hAgNR (storeTcbReceiveComplete_preserves_endpointQueueTailBlockedConsistent _ st2 pair.1 _ hTail1 hObjInv1 hMsg hRecvNotTail)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -2611,7 +2611,7 @@ theorem endpointCallOnCore_preserves_badgeWellFormed
             · simp only; exact hInv
             simp only
             have hAgNR := endpointCallOnCore_noReply_objectsAgree pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
-            exact badgeWellFormed_of_updateTcb_threadState caller .Inactive
+            exact badgeWellFormed_of_updateTcb_inactiveAfterCall caller payload.rewindsCaller
               (removeRunnableOnCore_objects_invExt _ _ _
                 (wakeThread_preserves_objects_invExt st2 pair.1 executingCore
                   (storeTcbReceiveComplete_preserves_objects_invExt _ st2 pair.1 _ hObj1 hMsg)))
@@ -2712,7 +2712,7 @@ theorem endpointCallOnCore_preserves_allPendingMessagesBounded
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hInv
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObj1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObj1 hMsg
             exact allPendingMessagesBounded_of_readViewAgreement hAgNR (storeTcbReceiveComplete_preserves_allPendingMessagesBounded _ st2 pair.1 _ (fun m hm => by cases hm; exact hMsgBounded) hObj1 hMsg hInv1)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with
@@ -2831,7 +2831,7 @@ theorem endpointCallOnCore_preserves_pendingReceiveReplyWellFormed
             rcases hCl : lookupTcb st caller with _ | _
             · simp only; exact hInv
             simp only
-            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore hObjInv1 hMsg
+            have hAgNR := endpointCallOnCore_noReply_readView pair.2.2 st2 pair.1 _ caller executingCore payload.rewindsCaller hObjInv1 hMsg
             exact pendingReceiveReplyWellFormed_of_readViewAgreement hAgNR (storeTcbReceiveComplete_preserves_pendingReceiveReplyWellFormed _ st2 pair.1 _ hObjInv1 hP1 hMsg)
       rw [if_pos hLk]
       cases hPop : endpointQueuePopHead endpointId true st with

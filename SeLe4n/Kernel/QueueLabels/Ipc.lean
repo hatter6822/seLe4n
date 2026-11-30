@@ -139,7 +139,7 @@ theorem endpointCallOnCore {endpointId : SeLe4n.ObjId} {caller : SeLe4n.ThreadId
             have F4 := RecordsFrame.removeRunnableOnCore _ caller c F3.invExt
             exact ((((F1.trans S2).trans (.of_frame F3)).trans
               (.of_frame F4)).trans (QueueLabelsFrame.updateTcb _ caller F4.invExt
-                (f := fun t => { t with threadState := .Inactive })
+                (f := (TCB.inactiveAfterCall payload.rewindsCaller))
                 fun _ => TcbWaitsKept.of_ipc rfl)).growAt _ _
     · split
       · exact refl hInv
@@ -239,7 +239,7 @@ theorem endpointReceiveDualOnCore {endpointId : SeLe4n.ObjId} {receiver : SeLe4n
             · rename_i st2 hRdy
               have S2 := F1.trans (QueueLabelsFrame.storeTcbIpcStateAndMessage F1.invExt hRdy)
               have S3 := S2.trans (QueueLabelsFrame.updateTcb _ sender S2.invExt
-                (f := fun t => { t with threadState := .Inactive })
+                (f := (TCB.inactiveAfterCall true))
                 fun _ => TcbWaitsKept.of_ipc rfl)
               split
               · rename_i st4 hRcvd

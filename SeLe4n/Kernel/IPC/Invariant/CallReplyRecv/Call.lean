@@ -80,7 +80,7 @@ theorem endpointCall_preserves_ipcInvariant
               have hObjInv2 := storeTcbReceiveComplete_preserves_objects_invExt pair.2.2 st2 pair.1 _ hObjInv1 hMsg
               have hInv2 := storeTcbReceiveComplete_preserves_ipcInvariant pair.2.2 st2 pair.1 _ hInv1 hObjInv1 hMsg
               exact ipcInvariant_of_readViewAgreement
-                (ipcReadViewAgreement.of_updateTcb_threadState _ caller .Inactive
+                (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall _ caller payload.rewindsCaller
                   (removeRunnable_objects_invExt _ caller (ensureRunnable_objects_invExt st2 pair.1 hObjInv2)))
                 (ipcInvariant_of_objectsAgreeOffRunLinks
                   ((removeRunnable_objectsAgreeOffRunLinks _ _).trans (ensureRunnable_objectsAgreeOffRunLinks _ _)) hInv2)
@@ -177,7 +177,7 @@ theorem endpointCall_preserves_schedulerInvariantBundle
               have hSchedMsg := storeTcbReceiveComplete_scheduler_eq pair.2.2 st2 pair.1 _ hMsg
               have hObjInvMsg := storeTcbReceiveComplete_preserves_objects_invExt pair.2.2 st2 pair.1 _ hObjInvPop hMsg
               refine schedulerInvariantBundle_of_readViewAgreement
-                (ipcReadViewAgreement.of_updateTcb_threadState _ caller .Inactive
+                (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall _ caller payload.rewindsCaller
                   (removeRunnable_objects_invExt _ caller (ensureRunnable_objects_invExt st2 pair.1 hObjInvMsg)))
                 (SystemState.updateTcb_scheduler _ _ _) ?_
               have hCurrEq : (ensureRunnable st2 pair.1).scheduler.currentOnCore bootCoreId
@@ -429,7 +429,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
               obtain ⟨_, hEq⟩ := hStep; subst hEq
               have hObjInv2 := storeTcbReceiveComplete_preserves_objects_invExt pair.2.2 st2 pair.1 _ hObjInv1 hMsg
               exact ipcSchedulerContractPredicates_of_readViewAgreement
-                (ipcReadViewAgreement.of_updateTcb_threadState _ caller .Inactive
+                (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall _ caller payload.rewindsCaller
                   (removeRunnable_objects_invExt _ caller (ensureRunnable_objects_invExt st2 pair.1 hObjInv2)))
                 (SystemState.updateTcb_scheduler _ _ _)
                 (removeRunnable_preserves_ipcSchedulerContractPredicates _ caller

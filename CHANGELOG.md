@@ -1,3 +1,69 @@
+## v0.37.75 — A call answered by nothing resumes at its `SVC` (WS-SX SX45)
+
+SX45.1 resumes a thread stopped inside its own system call where seL4
+resumes it (D73).  seL4-MCS's `sendIPC` and `receiveIPC` leave a caller
+whose Call links no reply `Inactive` without `updateRestartPC`, so its
+restart PC stays the `SVC` that `lel_syscall` stored and a later
+`TCB_Resume` re-issues the call.
+
+- **The writer.**  `TCB.inactiveAfterCall rewind` sets `Inactive` and, for
+  a system call, moves the program counter to the restart PC
+  (`TCB.restartPc`).  Every writer of that caller uses it: the
+  specification, per-core, in-place and frozen calls and receives.
+- **A fault sender keeps its context.**  Its restart PC is the fault
+  record's (`FaultContext.faultIP`), so its `Inactive` write keeps its
+  context (`SendPayload.rewindsCaller`, false for `.fault`).  A resume's
+  fail-safe for a thread a core still holds (`discardPendingFault`)
+  therefore never keeps a rewound PC.  This is pinned by
+  `endpointCallCrossCoreDispatch_fault_savedRegsUnwritten`: a fault's call
+  writes no saved register.
+- **A self-suspend is unchanged.**  seL4's `suspend` calls
+  `updateRestartPC`, so a thread that suspends itself resumes past its
+  `SVC`, as the model already did.
+- **The proofs, restated.**  The saved-register census says what the steps
+  write:
+  - the call writes its caller (`callWritten`: a system call alone);
+  - the receive writes the send queue's head (`sendQueueHead`).
+
+  `endpointCallCrossCoreDispatchChecked_caller_not_runnable` and its
+  per-core forms now hold for every successful call, with or without
+  capabilities.  The executing core's register-bank agreement uses this to
+  read the written caller nowhere.  The stopped-state reply-receive proofs
+  take the queue-head consistency they need.  Every invariant family over
+  the no-reply arms is restated over the new writer.
+- **No copy of the caller's registers.**  The four in-place calls that
+  link no reply (short, long, and both forms that transfer capabilities)
+  used to read the message from the caller's register file after the
+  rewind, so the rewind copied the file (one 288-byte allocation per call
+  on QEMU).  Each now takes the message words, read before the call, and
+  writes the receiver's frame from them (`deliverCapsFrameWords`,
+  `deliverLongCapsFrameWords`, `deliverLongSendFrameWords`).  The receiver
+  is ready after the rendezvous (`storeCallNoReplyReady_ready`), so no
+  message is held.
+- **Pins.**  One state-hold pin follows a renamed specialisation, with the
+  same count.  The linked images' survivors go from 2,125 to 2,121 on both
+  boards.
+- **Tests and QEMU.**  `SyscallReturnAbiSuite` asserts two cases:
+  - a self-suspended caller keeps its PC;
+  - an unanswered caller's PC is its `SVC`.
+
+  New QEMU steps:
+  - `tcb-suspend-self-by-call`, `self-suspend-resume` and
+    `self-suspend-resumes-past-svc`;
+  - `unanswered-call-stops-at-svc`, `unanswered-call-resume`,
+    `unanswered-call-resumes-at-svc` and `unanswered-call-reissued`.
+
+  Each runs at first call and at steady state.
+- **The plan's remaining rows (D74).**  Two rows are inserted after SX45:
+  the theorems nothing uses and the duplicate copies deleted behind a Tier 2
+  liveness gate (SX46), and the largest transport families made generic
+  (SX47).  SX46–SX55 are measured at about 55–69 sessions and split into
+  SX48–SX70, with the calibration rates stated once in the estimate.  Four rows are corrected against seL4 17.0.0: the
+  dispatch writes no thread state, a round-robin context raises no timeout
+  fault, a faulted badged sender is left `Inactive`, and the lock-set ceiling
+  may not drop.  The conformance table's absent rows, the debt register and
+  the workstream context cite the new numbers.
+
 ## v0.37.74 — Per-invocation rights as `Option AccessRight` (WS-SX SX44)
 
 SX44.1 makes each invocation's required right optional, `none` where seL4

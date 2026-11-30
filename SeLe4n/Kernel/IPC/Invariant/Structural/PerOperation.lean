@@ -2277,12 +2277,12 @@ theorem endpointReceiveDual_preserves_blockedThreadsPendingMessageConsistent
                 have hInvMsg := storeTcbIpcStateAndMessage_preserves_blockedThreadsPendingMessageConsistent
                   pair.2.2 st2 pair.1 .ready none hObjInvPop hMsg hInvPop trivial
                 have hInv3 := blockedThreadsPendingMessageConsistent_of_readViewAgreement
-                  (ipcReadViewAgreement.of_updateTcb_threadState st2 pair.1 .Inactive hObjInvMsg) hInvMsg
+                  (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall st2 pair.1 true hObjInvMsg) hInvMsg
                 have hObjInv3 := SystemState.updateTcb_preserves_objects_invExt st2 pair.1
-                  (fun t => { t with threadState := .Inactive }) hObjInvMsg
+                  ((TCB.inactiveAfterCall true)) hObjInvMsg
                 revert hStep
                 cases hPend : storeTcbIpcStateAndMessage
-                    (st2.updateTcb pair.1 fun t => { t with threadState := .Inactive }) receiver .ready _ with
+                    (st2.updateTcb pair.1 (TCB.inactiveAfterCall true)) receiver .ready _ with
                 | ok st4 =>
                   exact fun h => (Prod.mk.inj (Except.ok.inj h)).2 ▸
                     storeTcbIpcStateAndMessage_preserves_blockedThreadsPendingMessageConsistent
@@ -2463,7 +2463,7 @@ theorem endpointCall_preserves_blockedThreadsPendingMessageConsistent
               obtain ⟨_, hEq⟩ := hStep; subst hEq
               have hObjInv1 := storeTcbReceiveComplete_preserves_objects_invExt pair.2.2 st1 pair.1 _ hObjInvPop hMsg
               exact blockedThreadsPendingMessageConsistent_of_readViewAgreement
-                (ipcReadViewAgreement.of_updateTcb_threadState _ caller .Inactive
+                (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall _ caller payload.rewindsCaller
                   (removeRunnable_objects_invExt _ caller (ensureRunnable_objects_invExt st1 pair.1 hObjInv1)))
                 (removeRunnable_preserves_blockedThreadsPendingMessageConsistent _ _
                   (ensureRunnable_preserves_blockedThreadsPendingMessageConsistent st1 pair.1

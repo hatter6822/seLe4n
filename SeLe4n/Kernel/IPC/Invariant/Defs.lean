@@ -6166,13 +6166,14 @@ theorem objectStoreAgrees.symm {st st' : SystemState}
     (h : objectStoreAgrees st st') : objectStoreAgrees st' st :=
   fun k => (h k).symm
 
-/-- A `threadState` store keeps every badge well formed: notifications are
-untouched and a thread's slot capabilities are not its scheduler state. -/
-theorem badgeWellFormed_of_updateTcb_threadState {s : SystemState} (tid : SeLe4n.ThreadId)
-    (ts : ThreadState) (hInv : s.objects.invExt) (h : badgeWellFormed s) :
-    badgeWellFormed (s.updateTcb tid fun t => { t with threadState := ts }) := by
+/-- The `Inactive` store of a call answered by nothing (`TCB.inactiveAfterCall`)
+keeps every badge well formed: notifications are untouched and a thread's slot
+capabilities are neither its scheduler state nor its saved registers. -/
+theorem badgeWellFormed_of_updateTcb_inactiveAfterCall {s : SystemState} (tid : SeLe4n.ThreadId)
+    (rewind : Bool) (hInv : s.objects.invExt) (h : badgeWellFormed s) :
+    badgeWellFormed (s.updateTcb tid (TCB.inactiveAfterCall rewind)) := by
   have hBack : ∀ (oid : SeLe4n.ObjId) (o' : KernelObject),
-      (s.updateTcb tid fun t => { t with threadState := ts }).objects[oid]? = some o' →
+      (s.updateTcb tid (TCB.inactiveAfterCall rewind)).objects[oid]? = some o' →
       ∃ o, s.objects[oid]? = some o ∧ o'.slotCap = o.slotCap ∧
         (∀ n, o' = .notification n → o = .notification n) := by
     intro oid o' hO

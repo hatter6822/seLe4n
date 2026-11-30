@@ -27,11 +27,6 @@ namespace SeLe4n.Kernel
 
 open SeLe4n.Model SeLe4n.Kernel.RobinHood SeLe4n.Kernel.Concurrency
 
-/-- The caller a call that links no reply leaves: `Inactive` (seL4's
-`setThreadState(thread, ThreadState_Inactive)`), every other field kept; a
-fault sender keeps its `pendingFault`. -/
-@[inline] def callerInactiveTcb (t : TCB) : TCB := { t with threadState := .Inactive }
-
 /-- **Whether a call meeting the receiver `rt` links no reply**: the payload may
 not link one (`SendPayload.canLinkReply`, the capability's `Grant ||
 GrantReply`), or the receiver stashed none.  `callRendezvousLinks` asked of the
@@ -65,23 +60,46 @@ theorem getTcb?_isSome_of_lookupTcb {st : SystemState} {tid : SeLe4n.ThreadId}
   · exact h
 
 /-- The caller's deschedule on its own core and its `Inactive` write: the last
-two writes of a call that links no reply. -/
-@[inline] def descheduleInactive (X : SystemState) (caller : SeLe4n.ThreadId) (core : CoreId) :
-    SystemState :=
-  (removeRunnableOnCore X caller core).updateTcb caller callerInactiveTcb
+two writes of a call that links no reply, its program counter moved to its
+restart PC when `rewind` (`TCB.inactiveAfterCall`, `SendPayload.rewindsCaller`). -/
+@[inline] def descheduleInactive (X : SystemState) (caller : SeLe4n.ThreadId) (rewind : Bool)
+    (core : CoreId) : SystemState :=
+  (removeRunnableOnCore X caller core).updateTcb caller (TCB.inactiveAfterCall rewind)
+
+/-- **WS-SX SX45: the caller is left `Inactive` at its restart PC** — the TCB
+the deschedule leaves is the descheduled one with its program counter at its
+restart PC when it rewinds (`TCB.inactiveAfterCall`), so a later resume re-issues the call,
+as seL4's `restart` and `activateThread` do (`setNextPC(getRestartPC)`). -/
+theorem descheduleInactive_getTcb?_caller (X : SystemState) (caller : SeLe4n.ThreadId)
+    (rewind : Bool) (core : CoreId) (hInv : X.objects.invExt) :
+    (descheduleInactive X caller rewind core).getTcb? caller =
+      ((removeRunnableOnCore X caller core).getTcb? caller).map (TCB.inactiveAfterCall rewind) :=
+  SystemState.updateTcb_getTcb?_self _ _ _ (removeRunnableOnCore_objects_invExt X caller core hInv)
+
+/-- **WS-SX SX45: the restart-PC write lands on no current thread of the
+executing core** — the caller is off `core`'s current slot before its record
+is written, so the core's bank is not the caller's and `contextMatchesCurrent`
+reads no saved register the write changed there. -/
+theorem descheduleInactive_currentOnCore_ne_caller (X : SystemState)
+    (caller : SeLe4n.ThreadId) (rewind : Bool) (core : CoreId) :
+    (descheduleInactive X caller rewind core).scheduler.currentOnCore core ≠ some caller := by
+  unfold descheduleInactive
+  rw [SystemState.updateTcb_scheduler]
+  exact removeRunnableOnCore_currentOnCore_ne_self X caller core
 
 /-- **The no-reply call's writes, the receiver woken holding no message**: the
 send rendezvous's (`storeSendRendezvousReady`), the receiver woken on its home
-core, the caller descheduled and `Inactive`. -/
+core, the caller descheduled and `Inactive`, at its restart PC when `rewind`. -/
 @[noinline] def storeCallNoReplyReady (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (caller r : SeLe4n.ThreadId) (nextCode : Nat) (core : CoreId) : SystemState :=
+    (caller r : SeLe4n.ThreadId) (rewind : Bool) (nextCode : Nat) (core : CoreId) :
+    SystemState :=
   descheduleInactive (wakeThread (storeSendRendezvousReady st endpointId r nextCode) r core).1
-    caller core
+    caller rewind core
 
 theorem storeCallNoReplyReady_noResizeDue (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (caller r : SeLe4n.ThreadId) (nextCode : Nat) (core : CoreId)
+    (caller r : SeLe4n.ThreadId) (rewind : Bool) (nextCode : Nat) (core : CoreId)
     (hNo : st.objects.noResizeDue) :
-    (storeCallNoReplyReady st endpointId caller r nextCode core).objects.noResizeDue := by
+    (storeCallNoReplyReady st endpointId caller r rewind nextCode core).objects.noResizeDue := by
   unfold storeCallNoReplyReady descheduleInactive storeSendRendezvousReady
   exact updateTcb_noResizeDue _ _ _ (removeRunnableOnCore_noResizeDue _ _ _
     (wakeThread_noResizeDue _ _ _ (storeSendRendezvousWith_noResizeDue _ _ _ _ _ hNo)))
@@ -103,11 +121,11 @@ theorem storeSendRendezvous_eq_hold (st : SystemState) (endpointId : SeLe4n.ObjI
 receiver holding the message are its writes with the receiver holding none,
 the message written in afterwards. -/
 theorem storeCallNoReply_eq_hold (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (msg : IpcMessage)
-    (core : CoreId) (hNo : st.objects.noResizeDue) :
+    (caller r : SeLe4n.ThreadId) (rewind : Bool) (next : Option SeLe4n.ThreadId)
+    (msg : IpcMessage) (core : CoreId) (hNo : st.objects.noResizeDue) :
     descheduleInactive (wakeThread (storeSendRendezvous st endpointId r next msg) r core).1
-        caller core =
-      (storeCallNoReplyReady st endpointId caller r (ThreadId.optCode next) core).mapTcbInPlace r
+        caller rewind core =
+      (storeCallNoReplyReady st endpointId caller r rewind (ThreadId.optCode next) core).mapTcbInPlace r
         (holdMessage msg) := by
   have hNo0 : (storeSendRendezvousReady st endpointId r (ThreadId.optCode next)).objects.noResizeDue :=
     storeSendRendezvousWith_noResizeDue st endpointId r
@@ -117,7 +135,7 @@ theorem storeCallNoReply_eq_hold (st : SystemState) (endpointId : SeLe4n.ObjId)
   unfold storeCallNoReplyReady descheduleInactive
   rw [storeSendRendezvous_eq_hold _ _ _ _ _ hNo, wakeThread_msg _ _ _ _ _ _ _ hNo0]
   dsimp only
-  rw [removeRunnableOnCore_msg, updateTcb_msg r id (fun _ => some msg) id _ caller callerInactiveTcb hNo2
+  rw [removeRunnableOnCore_msg, updateTcb_msg r id (fun _ => some msg) id _ caller (TCB.inactiveAfterCall rewind) hNo2
     (fun _ _ => rfl)]
 
 /-- **The call that links no reply, in place**: under the send rendezvous's
@@ -135,7 +153,7 @@ theorem callNoReply_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (ep :
     (hC : (lookupTcb st caller).isSome = true) :
     endpointCallOnCore endpointId caller payload core st =
       (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r rt.queueNext msg) r
-          core).1 caller core,
+          core).1 caller payload.rewindsCaller core,
        .ok (wakeThread (storeSendRendezvous st endpointId r rt.queueNext msg) r core).2) := by
   subst hM
   have h := sendRendezvous_inPlace_eq st endpointId ep r rt
@@ -169,7 +187,7 @@ theorem callDispatch_noReply_inPlace (st : SystemState) (endpointId : SeLe4n.Obj
     (hC : (lookupTcb st caller).isSome = true) :
     endpointCallCrossCoreDispatch endpointId caller payload core st =
       (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r rt.queueNext msg) r
-          core).1 caller core,
+          core).1 caller payload.rewindsCaller core,
        .ok ({ results := #[] },
          (wakeThread (storeSendRendezvous st endpointId r rt.queueNext msg) r core).2)) := by
   have hEp : st.getEndpoint? endpointId = some ep :=
@@ -194,7 +212,7 @@ theorem callDispatchChecked_noReply_inPlace (ctx : LabelingContext) (st : System
       (ctx.endpointLabelOf endpointId) = true) :
     endpointCallCrossCoreDispatchChecked ctx endpointId caller payload core st =
       (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r rt.queueNext msg) r
-          core).1 caller core,
+          core).1 caller payload.rewindsCaller core,
        .ok ({ results := #[] },
          (wakeThread (storeSendRendezvous st endpointId r rt.queueNext msg) r core).2)) := by
   unfold endpointCallCrossCoreDispatchChecked
@@ -203,39 +221,47 @@ theorem callDispatchChecked_noReply_inPlace (ctx : LabelingContext) (st : System
     hT hLinks hG hC
 
 /-- **The no-reply call, delivered**: the receiver woken holding no message,
-the caller descheduled and `Inactive`, then the message's frame written into
-the receiver's saved registers.  The message is built only where the receiver
-is, unexpectedly, not ready. -/
+the caller descheduled and `Inactive` at its restart PC (a system call's message
+read in its registers, so it rewinds), then the message's frame written into
+the receiver's saved registers, which the wake made ready.  The frame enters
+as its six words, read from the caller's registers before the call: the
+caller's own register file is the one the rewind writes, so no reference to it
+may be held across that write, which would copy it. -/
 @[noinline] def performCallNoReplyDelivered (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (caller r : SeLe4n.ThreadId) (nextCode : Nat)
-    (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
-    (badgeWord : SeLe4n.Badge) (badged : Bool) (core : CoreId) : SystemState :=
-  let X := storeCallNoReplyReady st endpointId caller r nextCode core
-  writeDeliveredFrameIfReady X r (Architecture.regMessageFrameW layout rf len badgeWord badged)
-    (fun _ => holdDeliveredBody X r layout rf len (SeLe4n.Badge.opt badgeWord badged))
+    (caller r : SeLe4n.ThreadId) (nextCode : Nat) (core : CoreId)
+    (w0 w1 w2 w3 w4 w5 : UInt64) : SystemState :=
+  (storeCallNoReplyReady st endpointId caller r true nextCode core).mapTcbInPlace r
+    (withFrameWords w0 w1 w2 w3 w4 w5)
 
 /-- **The staged no-reply call is the delivered one** for a message of at most
-four words read in the caller's registers. -/
+four words read in the caller's registers, the receiver ready after the
+rendezvous (`storeCallNoReplyReady_ready`). -/
 theorem stageWokenDelivery_callNoReply (st : SystemState) (endpointId : SeLe4n.ObjId)
     (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
     (badgeWord : SeLe4n.Badge) (badged : Bool) (core : CoreId)
-    (hNo : st.objects.noResizeDue) (hSz : Architecture.regMessageLength layout len ≤ 4) :
+    (hNo : st.objects.noResizeDue) (hSz : Architecture.regMessageLength layout len ≤ 4)
+    (hReady : ∃ t, (storeCallNoReplyReady st endpointId caller r true (ThreadId.optCode next)
+      core).getTcb? r = some t ∧ t.ipcState = .ready) :
     Architecture.stageWokenDelivery
         (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r next
           { registers := Architecture.regMessageBody layout rf len,
-            badge := SeLe4n.Badge.opt badgeWord badged }) r core).1 caller core)
+            badge := SeLe4n.Badge.opt badgeWord badged }) r core).1 caller true core)
         (some r) 0 =
-      performCallNoReplyDelivered st endpointId caller r (ThreadId.optCode next) layout rf len
-        badgeWord badged core := by
-  have hNoS := storeCallNoReplyReady_noResizeDue st endpointId caller r (ThreadId.optCode next)
+      let f := Architecture.regMessageFrameW layout rf len badgeWord badged
+      performCallNoReplyDelivered st endpointId caller r (ThreadId.optCode next) core
+        f.x0 f.x1 f.x2 f.x3 f.x4 f.x5 := by
+  have hNoS := storeCallNoReplyReady_noResizeDue st endpointId caller r true (ThreadId.optCode next)
     core hNo
+  obtain ⟨t, hT, hR⟩ := hReady
   unfold performCallNoReplyDelivered
-  rw [Architecture.regMessageFrameW_eq, storeCallNoReply_eq_hold _ _ _ _ _ _ _ hNo,
+  rw [storeCallNoReply_eq_hold _ _ _ _ _ _ _ _ hNo,
     Architecture.stageWokenDelivery_some,
     stageDeliveredMessage_holdMessage _ _ _ hNoS
       (by rw [Architecture.regMessageBody_size]; exact hSz),
-    Architecture.returnFrameOfMessage_regMessageBody]
-  rfl
+    Architecture.returnFrameOfMessage_regMessageBody, ← Architecture.regMessageFrameW_eq]
+  unfold writeDeliveredFrameIfReady
+  rw [hT]
+  simp only [hR, ↓reduceIte]
 
 end SeLe4n.Kernel

@@ -156,6 +156,35 @@ The report comes first, so it is read before the state is handed over. -/
   writeDeliveredFrameIfReady Y r (regMessageFrameCapsW layout rf len badgeWord badged capInfo)
     (fun _ => holdDeliveredBody Y r layout rf len (SeLe4n.Badge.opt badgeWord badged))
 
+/-- **`deliverCapsFrame` from words**: its four message words read before the
+call, so a caller whose register file a write before the delivery changes holds
+no reference to it across that write.  A receiver that is not ready is left as
+it is: the delivery is only called on one made ready
+(`deliverCapsFrameWords_eq`). -/
+@[noinline] def deliverCapsFrameWords (capInfo : Nat) (Y : SystemState) (r : SeLe4n.ThreadId)
+    (layout : SeLe4n.SyscallRegisterLayout) (len : Nat) (badgeWord : SeLe4n.Badge)
+    (badged : Bool) (w0 w1 w2 w3 : UInt64) : SystemState :=
+  match Y.getTcb? r with
+  | some t =>
+    if t.ipcState = .ready then
+      Y.mapTcbInPlace r (withFrameWords (Architecture.badgeWordIf badgeWord badged)
+        (regMessageInfoWordCaps layout len capInfo) w0 w1 w2 w3)
+    else Y
+  | none => Y
+
+theorem deliverCapsFrameWords_eq (capInfo : Nat) (Y : SystemState) (r : SeLe4n.ThreadId)
+    (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
+    (badgeWord : SeLe4n.Badge) (badged : Bool) (t : TCB)
+    (hT : Y.getTcb? r = some t) (hR : t.ipcState = .ready) :
+    deliverCapsFrameWords capInfo Y r layout len badgeWord badged
+        (Architecture.regMessageWord layout rf len 0) (Architecture.regMessageWord layout rf len 1)
+        (Architecture.regMessageWord layout rf len 2) (Architecture.regMessageWord layout rf len 3) =
+      deliverCapsFrame capInfo Y r layout rf len badgeWord badged := by
+  unfold deliverCapsFrameWords deliverCapsFrame writeDeliveredFrameIfReady
+  rw [hT]
+  simp only [hR, ↓reduceIte]
+  rfl
+
 /-- **The send rendezvous that transfers capabilities, delivered**: the
 receiver woken without the message, the transfer in place, then the frame
 with the transfer's report.  The sender and the receiver enter as the words

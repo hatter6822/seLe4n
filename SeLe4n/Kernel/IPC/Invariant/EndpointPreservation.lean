@@ -975,12 +975,12 @@ theorem endpointReceiveDual_preserves_ipcInvariant
                   storeTcbIpcStateAndMessage_preserves_objects_invExt pair.2.2 st2 pair.1 _ none hObjInvPop hMsg
                 have hInv2 := storeTcbIpcStateAndMessage_preserves_ipcInvariant pair.2.2 st2 pair.1 .ready none hInv1 hObjInvPop hMsg
                 have hInv3 := ipcInvariant_of_readViewAgreement
-                  (ipcReadViewAgreement.of_updateTcb_threadState st2 pair.1 .Inactive hObjInvMsg) hInv2
+                  (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall st2 pair.1 true hObjInvMsg) hInv2
                 have hObjInv3 := SystemState.updateTcb_preserves_objects_invExt st2 pair.1
-                  (fun t => { t with threadState := .Inactive }) hObjInvMsg
+                  ((TCB.inactiveAfterCall true)) hObjInvMsg
                 revert hStep
                 cases hPend : storeTcbIpcStateAndMessage
-                    (st2.updateTcb pair.1 fun t => { t with threadState := .Inactive }) receiver .ready _ with
+                    (st2.updateTcb pair.1 (TCB.inactiveAfterCall true)) receiver .ready _ with
                 | ok st4 =>
                   exact fun h => (Prod.mk.inj (Except.ok.inj h)).2 ▸
                     storeTcbIpcStateAndMessage_preserves_ipcInvariant _ _ receiver _ _ hInv3 hObjInv3 hPend
@@ -1415,10 +1415,10 @@ theorem endpointReceiveDual_preserves_schedulerInvariantBundle
                 have hSchedEq : st2.scheduler = st.scheduler :=
                   (storeTcbIpcStateAndMessage_scheduler_eq pair.2.2 st2 pair.1 .ready none hMsg).trans hSchedPop
                 have hObjInv3 := SystemState.updateTcb_preserves_objects_invExt st2 pair.1
-                  (fun t => { t with threadState := .Inactive }) hObjInvMsg
+                  ((TCB.inactiveAfterCall true)) hObjInvMsg
                 revert hStep
                 cases hPend : storeTcbIpcStateAndMessage
-                    (st2.updateTcb pair.1 fun t => { t with threadState := .Inactive }) receiver .ready _ with
+                    (st2.updateTcb pair.1 (TCB.inactiveAfterCall true)) receiver .ready _ with
                 | ok st4 =>
                   intro h; have h_eq := (Prod.mk.inj (Except.ok.inj h)).2; subst h_eq
                   have hSchedPend : st4.scheduler = st.scheduler :=
@@ -1445,8 +1445,7 @@ theorem endpointReceiveDual_preserves_schedulerInvariantBundle
                         · exact ⟨tcb1, (storeTcbIpcStateAndMessage_preserves_objects_ne pair.2.2 st2 pair.1 .ready
                             none x.toObjId hNeTid hObjInv1 hMsg) ▸ hTcb1⟩
                       obtain ⟨tcbSt2, hTcbSt2'⟩ := hTcbSt2
-                      obtain ⟨tcb3, hTcb3, -⟩ := (ipcReadViewAgreement.of_updateTcb_threadState st2 pair.1
-                        .Inactive hObjInvMsg).tcbFwd x.toObjId tcbSt2 hTcbSt2'
+                      obtain ⟨tcb3, hTcb3, -⟩ := (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall st2 pair.1 true hObjInvMsg).tcbFwd x.toObjId tcbSt2 hTcbSt2'
                       exact storeTcbIpcStateAndMessage_tcb_forward _ _ receiver _ _ x.toObjId tcb3
                         hObjInv3 hPend hTcb3
                 | error _ => simp
@@ -1807,17 +1806,16 @@ theorem endpointReceiveDual_preserves_ipcSchedulerContractPredicates
                 have hC2 := storeTcbIpcStateAndMessage_ready_preserves_ipcSchedulerContractPredicates
                   _ _ pair.1 none hObjInv1 hMsg hContractPop
                 have hC3 : ipcSchedulerContractPredicates
-                    (st2.updateTcb pair.1 fun t => { t with threadState := .Inactive }) :=
+                    (st2.updateTcb pair.1 (TCB.inactiveAfterCall true)) :=
                   contracts_of_same_scheduler_ipcState st2 _ (SystemState.updateTcb_scheduler _ _ _)
                     (fun tid tcb' h =>
-                      let ⟨t0, h0, e⟩ := (ipcReadViewAgreement.of_updateTcb_threadState st2 pair.1
-                        .Inactive hObjInvMsg).tcb _ tcb' h
+                      let ⟨t0, h0, e⟩ := (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall st2 pair.1 true hObjInvMsg).tcb _ tcb' h
                       ⟨t0, h0, (congrArg TCB.ipcState e).symm⟩) hC2
                 have hObjInv3 := SystemState.updateTcb_preserves_objects_invExt st2 pair.1
-                  (fun t => { t with threadState := .Inactive }) hObjInvMsg
+                  ((TCB.inactiveAfterCall true)) hObjInvMsg
                 revert hStep
                 cases hPend : storeTcbIpcStateAndMessage
-                    (st2.updateTcb pair.1 fun t => { t with threadState := .Inactive }) receiver .ready _ with
+                    (st2.updateTcb pair.1 (TCB.inactiveAfterCall true)) receiver .ready _ with
                 | ok st4 =>
                   intro h; have h_eq := (Prod.mk.inj (Except.ok.inj h)).2; subst h_eq
                   exact storeTcbIpcStateAndMessage_ready_preserves_ipcSchedulerContractPredicates
@@ -2303,10 +2301,10 @@ theorem endpointReceiveDual_preserves_objects_invExt
                 have hObjInvMsg : st2.objects.invExt :=
                   storeTcbIpcStateAndMessage_preserves_objects_invExt pair.2.2 st2 pair.1 _ none hObjInvPop hMsg
                 have hObjInv3 := SystemState.updateTcb_preserves_objects_invExt st2 pair.1
-                  (fun t => { t with threadState := .Inactive }) hObjInvMsg
+                  ((TCB.inactiveAfterCall true)) hObjInvMsg
                 revert hStep
                 cases hPend : storeTcbIpcStateAndMessage
-                    (st2.updateTcb pair.1 fun t => { t with threadState := .Inactive }) receiver .ready _ with
+                    (st2.updateTcb pair.1 (TCB.inactiveAfterCall true)) receiver .ready _ with
                 | ok st4 =>
                   intro h
                   have h_eq := (Prod.mk.inj (Except.ok.inj h)).2; subst h_eq

@@ -694,12 +694,12 @@ theorem receiveCallNoLinkTake_dequeuedNoCall (st : SystemState) (endpointId : Se
   have hT2s := updateTcb_getTcb?_self_of_findsInPlace receiverReady hFr.head_tcb hFH1
   have hFH2 : (P.updateTcb s receiverReady).objects.findsInPlace s.toObjId = true :=
     (updateTcb_findsInPlace _ hFr.head_tcb hFH1 _).trans hFH1
-  have hT3s := updateTcb_getTcb?_self_of_findsInPlace callerInactive hT2s hFH2
-  have hNoX : ((P.updateTcb s receiverReady).updateTcb s callerInactive).objects.noResizeDue :=
+  have hT3s := updateTcb_getTcb?_self_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2
+  have hNoX : ((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)).objects.noResizeDue :=
     updateTcb_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _ hNoP)
   unfold rendezvousDequeuedCall
-  have hL : ∀ f, lookupTcb (((P.updateTcb s receiverReady).updateTcb s callerInactive).updateTcb
-      receiver f) s = lookupTcb ((P.updateTcb s receiverReady).updateTcb s callerInactive) s := by
+  have hL : ∀ f, lookupTcb (((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)).updateTcb
+      receiver f) s = lookupTcb ((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)) s := by
     intro f
     unfold lookupTcb
     split
@@ -719,7 +719,7 @@ registers.  No message is built, no thread is woken. -/
     (s : SeLe4n.ThreadId) (nextCode : Nat) (receiver : SeLe4n.ThreadId)
     (w0 w1 w2 w3 w4 w5 : UInt64) : SystemState :=
   let X := ((storePopHead st endpointId false s (ThreadId.ofOptCode nextCode)).updateTcb
-    s receiverReady).updateTcb s callerInactive
+    s receiverReady).updateTcb s (TCB.inactiveAfterCall true)
   (X.updateTcb receiver receiverReady).mapTcbInPlace
     receiver (withFrameWords w0 w1 w2 w3 w4 w5)
 
@@ -781,9 +781,9 @@ theorem receiveCallNoLinkTake_delivered (st : SystemState) (endpointId : SeLe4n.
     hNeSR).trans hO1r
   have hFH2 : (P.updateTcb s receiverReady).objects.findsInPlace s.toObjId = true :=
     (updateTcb_findsInPlace _ hFr.head_tcb hFH1 _).trans hFH1
-  have hT3s := updateTcb_getTcb?_self_of_findsInPlace callerInactive hT2s hFH2
-  have hO3r := (updateTcb_get?_ne_of_findsInPlace callerInactive hT2s hFH2 hNeSR).trans hO2r
-  generalize hX : (P.updateTcb s receiverReady).updateTcb s callerInactive = X at hT3s hO3r
+  have hT3s := updateTcb_getTcb?_self_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2
+  have hO3r := (updateTcb_get?_ne_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
+  generalize hX : (P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true) = X at hT3s hO3r
   have hNoX : X.objects.noResizeDue := hX ▸ updateTcb_noResizeDue _ _ _
     (updateTcb_noResizeDue _ _ _ hNoP)
   have hXr : X.getTcb? receiver = some rt := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hO3r
@@ -843,36 +843,6 @@ theorem receiveCallNoLinkTake_delivered (st : SystemState) (endpointId : SeLe4n.
     rw [← TCB.optCode_queueNext, SeLe4n.ThreadId.ofOptCode_optCode, hP, hX]
 
 /-! ## A receive taking a blocked long sender -/
-
-/-- **A long delivery to a ready receiver, from words**: `deliverLongSendFrame`
-with the four inline words read before the call (`deliverLongSendFrameWords_eq`),
-so no register file is held across the writes before it.  A receiver that is
-not ready is left as it is: the delivery is only called on one made ready. -/
-@[inline] def deliverLongSendFrameWords (X : SystemState) (r : SeLe4n.ThreadId) (len : Nat)
-    (s : SeLe4n.ThreadId) (badgeWord : SeLe4n.Badge) (badged : Bool) (capInfo : Nat)
-    (w0 w1 w2 w3 : UInt64) : SystemState :=
-  match X.getTcb? r with
-  | some t =>
-    if t.ipcState = .ready then
-      let k := overflowSlotsFrom X r 0 (len - 4)
-      overflowCopyStore
-        (X.mapTcbInPlace r (withFrameWords (Architecture.badgeWordIf badgeWord badged)
-          (longMessageInfoWord len k capInfo) w0 w1 w2 w3))
-        r s 0 (len - 4)
-    else X
-  | none => X
-
-theorem deliverLongSendFrameWords_eq (X : SystemState) (r : SeLe4n.ThreadId)
-    (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
-    (s : SeLe4n.ThreadId) (badgeWord : SeLe4n.Badge) (badged : Bool) (capInfo : Nat) (t : TCB)
-    (hT : X.getTcb? r = some t) (hR : t.ipcState = .ready) :
-    deliverLongSendFrameWords X r len s badgeWord badged capInfo
-        (Architecture.regMessageWord layout rf len 0) (Architecture.regMessageWord layout rf len 1)
-        (Architecture.regMessageWord layout rf len 2) (Architecture.regMessageWord layout rf len 3) =
-      deliverLongSendFrame X r layout rf len s badgeWord badged capInfo := by
-  unfold deliverLongSendFrameWords deliverLongSendFrame
-  rw [hT]
-  simp only [hR, ↓reduceIte]
 
 /-- **The receive's take of a blocked long sender, delivered**: the sender
 popped, made ready and woken (none of its registers written, as seL4's
@@ -1039,7 +1009,7 @@ thread is woken. -/
     (receiver : SeLe4n.ThreadId) (len : Nat) (badgeWord : SeLe4n.Badge) (badged : Bool)
     (w0 w1 w2 w3 : UInt64) : SystemState :=
   let X := ((storePopHead st endpointId false s (ThreadId.ofOptCode nextCode)).updateTcb
-    s receiverReady).updateTcb s callerInactive
+    s receiverReady).updateTcb s (TCB.inactiveAfterCall true)
   deliverLongSendFrameWords (X.updateTcb receiver receiverReady) receiver len s badgeWord badged 0
     w0 w1 w2 w3
 
@@ -1110,13 +1080,13 @@ theorem receiveCallNoLinkTakeLong_delivered (st : SystemState) (endpointId : SeL
     hNeSR).trans hO1r
   have hFH2 : (P.updateTcb s receiverReady).objects.findsInPlace s.toObjId = true :=
     (updateTcb_findsInPlace _ hFr.head_tcb hFH1 _).trans hFH1
-  have hT3s := updateTcb_getTcb?_self_of_findsInPlace callerInactive hT2s hFH2
-  have hO3r := (updateTcb_get?_ne_of_findsInPlace callerInactive hT2s hFH2 hNeSR).trans hO2r
+  have hT3s := updateTcb_getTcb?_self_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2
+  have hO3r := (updateTcb_get?_ne_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
   have hNo2 : (P.updateTcb s receiverReady).objects.noResizeDue := updateTcb_noResizeDue _ _ _ hNoP
-  have hAX : ipcBufferReadsAgree ((P.updateTcb s receiverReady).updateTcb s callerInactive) P :=
-    (ipcBufferReadsAgree_updateTcb _ s callerInactive (fun _ => ⟨rfl, rfl⟩) hNo2).trans
+  have hAX : ipcBufferReadsAgree ((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)) P :=
+    (ipcBufferReadsAgree_updateTcb _ s (TCB.inactiveAfterCall true) (fun _ => ⟨rfl, rfl⟩) hNo2).trans
       (ipcBufferReadsAgree_updateTcb _ s receiverReady (fun _ => ⟨rfl, rfl⟩) hNoP)
-  generalize hX : (P.updateTcb s receiverReady).updateTcb s callerInactive = X at hT3s hO3r hAX
+  generalize hX : (P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true) = X at hT3s hO3r hAX
   have hNoX : X.objects.noResizeDue := hX ▸ updateTcb_noResizeDue _ _ _
     (updateTcb_noResizeDue _ _ _ hNoP)
   have hXr : X.getTcb? receiver = some rt := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hO3r
@@ -1187,7 +1157,7 @@ ready, then the fault delivered in place from the caller's fault words
     (flag : Bool) (w0 w1 : UInt64) (lk : UInt64)
     (ip sp lr spsr x0 x1 x2 x3 x4 x5 x6 x7 : UInt64) : SystemState :=
   let X := ((storePopHead st endpointId false s (ThreadId.ofOptCode nextCode)).updateTcb
-    s receiverReady).updateTcb s callerInactive
+    s receiverReady).updateTcb s (TCB.inactiveAfterCall true)
   deliverFaultFrame (X.updateTcb receiver receiverReady) receiver badgeWord badged k flag w0 w1 lk
     ip sp lr spsr x0 x1 x2 x3 x4 x5 x6 x7
 
@@ -1254,8 +1224,8 @@ theorem receiveFaultNoLinkTake_delivered (st : SystemState) (endpointId : SeLe4n
     hNeSR).trans hO1r
   have hFH2 : (P.updateTcb s receiverReady).objects.findsInPlace s.toObjId = true :=
     (updateTcb_findsInPlace _ hFr.head_tcb hFH1 _).trans hFH1
-  have hO3r := (updateTcb_get?_ne_of_findsInPlace callerInactive hT2s hFH2 hNeSR).trans hO2r
-  generalize hX : (P.updateTcb s receiverReady).updateTcb s callerInactive = X at hO3r
+  have hO3r := (updateTcb_get?_ne_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
+  generalize hX : (P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true) = X at hO3r
   have hNoX : X.objects.noResizeDue := hX ▸ updateTcb_noResizeDue _ _ _
     (updateTcb_noResizeDue _ _ _ hNoP)
   have hXr : X.getTcb? receiver = some rt := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hO3r

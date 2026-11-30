@@ -537,6 +537,36 @@ reads what it needs before it writes (`deliverLongSendFrame_eq`). -/
     else holdLongSendMessage X r layout rf len s (SeLe4n.Badge.opt badgeWord badged)
   | none => X
 
+/-- **A long delivery to a ready receiver, from words**: `deliverLongSendFrame`
+with the four inline words read before the call (`deliverLongSendFrameWords_eq`),
+so no register file is held across the writes before it.  A receiver that is
+not ready is left as it is: the delivery is only called on one made ready. -/
+@[inline] def deliverLongSendFrameWords (X : SystemState) (r : SeLe4n.ThreadId) (len : Nat)
+    (s : SeLe4n.ThreadId) (badgeWord : SeLe4n.Badge) (badged : Bool) (capInfo : Nat)
+    (w0 w1 w2 w3 : UInt64) : SystemState :=
+  match X.getTcb? r with
+  | some t =>
+    if t.ipcState = .ready then
+      let k := overflowSlotsFrom X r 0 (len - 4)
+      overflowCopyStore
+        (X.mapTcbInPlace r (withFrameWords (Architecture.badgeWordIf badgeWord badged)
+          (longMessageInfoWord len k capInfo) w0 w1 w2 w3))
+        r s 0 (len - 4)
+    else X
+  | none => X
+
+theorem deliverLongSendFrameWords_eq (X : SystemState) (r : SeLe4n.ThreadId)
+    (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
+    (s : SeLe4n.ThreadId) (badgeWord : SeLe4n.Badge) (badged : Bool) (capInfo : Nat) (t : TCB)
+    (hT : X.getTcb? r = some t) (hR : t.ipcState = .ready) :
+    deliverLongSendFrameWords X r len s badgeWord badged capInfo
+        (Architecture.regMessageWord layout rf len 0) (Architecture.regMessageWord layout rf len 1)
+        (Architecture.regMessageWord layout rf len 2) (Architecture.regMessageWord layout rf len 3) =
+      deliverLongSendFrame X r layout rf len s badgeWord badged capInfo := by
+  unfold deliverLongSendFrameWords deliverLongSendFrame
+  rw [hT]
+  simp only [hR, ↓reduceIte]
+
 theorem longSendMessage_size (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile)
     (S : SystemState) (s : SeLe4n.ThreadId) (len : Nat) (badge : Option SeLe4n.Badge)
     (hSize : layout.msgRegs.size = 4) (hLen : 4 ≤ len) :

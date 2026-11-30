@@ -958,9 +958,9 @@ theorem endpointReceiveDualOnCore_preserves_lendingLabelsEqual {ctx : LabelingCo
               have hK2 := hK1.trans (chainObjectsKept.storeTcbIpcStateAndMessage hI1 hS2)
               have hI2 := storeTcbIpcStateAndMessage_preserves_objects_invExt _ _ _ _ _ hI1 hS2
               have hK3 := hK2.trans (chainObjectsKept.updateTcb st2 sender
-                (fun t => { t with threadState := .Inactive }) hI2)
+                ((TCB.inactiveAfterCall true)) hI2)
               have hI3 := SystemState.updateTcb_preserves_objects_invExt st2 sender
-                (fun t => { t with threadState := .Inactive }) hI2
+                ((TCB.inactiveAfterCall true)) hI2
               split
               · rename_i st4 hS4
                 exact lendingLabelsEqual_of_linksShrink hFlow
@@ -1062,9 +1062,9 @@ theorem endpointReceiveDual_preserves_lendingLabelsEqual {ctx : LabelingContext}
         have hK2 := hK1.trans (chainObjectsKept.storeTcbIpcStateAndMessage hI1 hS2)
         have hI2 := storeTcbIpcStateAndMessage_preserves_objects_invExt _ _ _ _ _ hI1 hS2
         have hK3 := hK2.trans (chainObjectsKept.updateTcb st2 sender
-          (fun t => { t with threadState := .Inactive }) hI2)
+          ((TCB.inactiveAfterCall true)) hI2)
         have hI3 := SystemState.updateTcb_preserves_objects_invExt st2 sender
-          (fun t => { t with threadState := .Inactive }) hI2
+          ((TCB.inactiveAfterCall true)) hI2
         split at h <;> try cases h
         rename_i st4 hS4
         exact lendingLabelsEqual_of_linksShrink hFlow

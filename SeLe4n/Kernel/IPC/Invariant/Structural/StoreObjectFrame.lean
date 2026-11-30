@@ -470,11 +470,11 @@ theorem endpointReceiveDual_preserves_dualQueueSystemInvariant
                 have hInv2 := storeTcbIpcStateAndMessage_preserves_dualQueueSystemInvariant
                   pair.2.2 st2 pair.1 .ready none hObjInv1 hStore hInv1
                 have hInv3 := dualQueueSystemInvariant_of_readViewAgreement
-                  (ipcReadViewAgreement.of_updateTcb_threadState st2 pair.1 .Inactive hObjInv2) hInv2
+                  (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall st2 pair.1 true hObjInv2) hInv2
                 have hObjInv3 := SystemState.updateTcb_preserves_objects_invExt st2 pair.1
-                  (fun t => { t with threadState := .Inactive }) hObjInv2
+                  ((TCB.inactiveAfterCall true)) hObjInv2
                 cases hMsg : storeTcbIpcStateAndMessage
-                    (st2.updateTcb pair.1 fun t => { t with threadState := .Inactive }) receiver .ready
+                    (st2.updateTcb pair.1 (TCB.inactiveAfterCall true)) receiver .ready
                     (some (blockedSenderMessage pair.2.2 pair.1 pair.2.1)) with
                 | error e => simp [hMsg] at hStep
                 | ok st3 =>
@@ -840,7 +840,7 @@ theorem endpointCall_preserves_dualQueueSystemInvariant
               have hObjInvSt2 := storeTcbReceiveComplete_preserves_objects_invExt
                 pair.2.2 st2 pair.1 _ hObjInvPop1 hStore1
               exact dualQueueSystemInvariant_of_readViewAgreement
-                (ipcReadViewAgreement.of_updateTcb_threadState _ caller .Inactive
+                (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall _ caller payload.rewindsCaller
                   (removeRunnable_objects_invExt _ caller (ensureRunnable_objects_invExt st2 pair.1 hObjInvSt2)))
                 (removeRunnable_preserves_dualQueueSystemInvariant _ _
                   (ensureRunnable_preserves_dualQueueSystemInvariant st2 pair.1
@@ -2466,11 +2466,11 @@ theorem endpointReceiveDual_preserves_pendingMessagesSatisfy
                   stPop st2 sender _ _ (by intro m hm; cases hm) hObjInv1 hStore hInv1
                 have hObjInv2 := storeTcbIpcStateAndMessage_preserves_objects_invExt stPop st2 sender _ _ hObjInv1 hStore
                 have hInv3 := pendingMessagesSatisfy_of_readViewAgreement
-                  (ipcReadViewAgreement.of_updateTcb_threadState st2 sender .Inactive hObjInv2) hInv2
+                  (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall st2 sender true hObjInv2) hInv2
                 have hObjInv3 := SystemState.updateTcb_preserves_objects_invExt st2 sender
-                  (fun t => { t with threadState := .Inactive }) hObjInv2
+                  ((TCB.inactiveAfterCall true)) hObjInv2
                 cases hPend : storeTcbIpcStateAndMessage
-                    (st2.updateTcb sender fun t => { t with threadState := .Inactive }) receiver .ready
+                    (st2.updateTcb sender (TCB.inactiveAfterCall true)) receiver .ready
                     (some (blockedSenderMessage stPop sender senderTcb)) with
                 | error e => simp [hPend] at hStep
                 | ok st4 =>
@@ -2654,11 +2654,11 @@ theorem endpointReceiveDual_preserves_badgeWellFormed
                 have hInv2 := storeTcbIpcStateAndMessage_preserves_badgeWellFormed
                   stPop st2 sender _ _ hInv1 hObjInv1 hStore
                 have hObjInv2 := storeTcbIpcStateAndMessage_preserves_objects_invExt stPop st2 sender _ _ hObjInv1 hStore
-                have hInv3 := badgeWellFormed_of_updateTcb_threadState sender .Inactive hObjInv2 hInv2
+                have hInv3 := badgeWellFormed_of_updateTcb_inactiveAfterCall sender true hObjInv2 hInv2
                 have hObjInv3 := SystemState.updateTcb_preserves_objects_invExt st2 sender
-                  (fun t => { t with threadState := .Inactive }) hObjInv2
+                  ((TCB.inactiveAfterCall true)) hObjInv2
                 cases hPend : storeTcbIpcStateAndMessage
-                    (st2.updateTcb sender fun t => { t with threadState := .Inactive }) receiver .ready
+                    (st2.updateTcb sender (TCB.inactiveAfterCall true)) receiver .ready
                     (some (blockedSenderMessage stPop sender senderTcb)) with
                 | error e => simp [hPend] at hStep
                 | ok st4 =>
@@ -2828,7 +2828,7 @@ theorem endpointCall_preserves_allPendingMessagesBounded
               obtain ⟨_, hEq⟩ := hStep; subst hEq
               have hObjInv2 := storeTcbReceiveComplete_preserves_objects_invExt stPop st2 receiver _ hObjInv1 hStore
               exact allPendingMessagesBounded_of_readViewAgreement
-                (ipcReadViewAgreement.of_updateTcb_threadState _ caller .Inactive
+                (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall _ caller payload.rewindsCaller
                   (removeRunnable_objects_invExt _ caller (ensureRunnable_objects_invExt st2 receiver hObjInv2)))
                 (removeRunnable_preserves_allPendingMessagesBounded _ caller
                   (ensureRunnable_preserves_allPendingMessagesBounded st2 receiver
@@ -2935,7 +2935,7 @@ theorem endpointCall_preserves_badgeWellFormed
               simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
               obtain ⟨_, hEq⟩ := hStep; subst hEq
               have hObjInv2 := storeTcbReceiveComplete_preserves_objects_invExt stPop st2 receiver _ hObjInv1 hStore
-              exact badgeWellFormed_of_updateTcb_threadState caller .Inactive
+              exact badgeWellFormed_of_updateTcb_inactiveAfterCall caller payload.rewindsCaller
                 (removeRunnable_objects_invExt _ caller (ensureRunnable_objects_invExt st2 receiver hObjInv2))
                 (removeRunnable_preserves_badgeWellFormed _ caller
                   (ensureRunnable_preserves_badgeWellFormed st2 receiver

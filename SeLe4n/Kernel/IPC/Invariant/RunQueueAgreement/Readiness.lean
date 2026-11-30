@@ -237,7 +237,7 @@ theorem endpointReceiveDualOnCore_readyKeptStage (endpointId : SeLe4n.ObjId)
                 have P := (endpointQueuePopHead_runQueueStage hPop).trans
                   (storeTcbIpcStateAndMessage_runQueueStage hS2 rfl)
                 have W := SystemState.RunQueueLinkStage.updateTcb st2 sender
-                  (f := fun t => { t with threadState := .Inactive }) (fun _ _ => rfl)
+                  (f := (TCB.inactiveAfterCall true)) (fun _ _ => rfl)
                 exact readyKeptStage.trans (P.1.trans W)
                   (readyKeptStage.trans P.1 (.of_stage P)
                     (fun hI _ => readyKeptExcept_updateTcb st2 sender _ hI (fun _ h => h)))

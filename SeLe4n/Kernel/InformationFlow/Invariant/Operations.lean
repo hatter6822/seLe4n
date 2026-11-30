@@ -2146,18 +2146,18 @@ theorem endpointReceiveDual_preserves_projection
                 have hProjIpc := storeTcbIpcStateAndMessage_preserves_projection ctx observer
                     st1 st2 sender _ _ hSenderObjHigh hObjInv1 hIpc
                 have hProjEns := updateTcb_high_preserves_projection ctx observer st2 sender
-                  (fun t => { t with threadState := .Inactive }) hSenderObjHigh hObjInv2
-                have hObjInvEns : (st2.updateTcb sender fun t => { t with threadState := .Inactive }).objects.invExt := by
-                  exact SystemState.updateTcb_preserves_objects_invExt st2 sender (fun t => { t with threadState := .Inactive }) hObjInv2
+                  ((TCB.inactiveAfterCall true)) hSenderObjHigh hObjInv2
+                have hObjInvEns : (st2.updateTcb sender (TCB.inactiveAfterCall true)).objects.invExt := by
+                  exact SystemState.updateTcb_preserves_objects_invExt st2 sender ((TCB.inactiveAfterCall true)) hObjInv2
                 -- AK1-D: atomic (.ready, senderMsg) receiver update
-                cases hPend : storeTcbIpcStateAndMessage (st2.updateTcb sender fun t => { t with threadState := .Inactive }) receiver .ready
+                cases hPend : storeTcbIpcStateAndMessage (st2.updateTcb sender (TCB.inactiveAfterCall true)) receiver .ready
                     (some (blockedSenderMessage st1 sender senderTcb)) with
                 | error e => simp [hPend] at hStep
                 | ok st3 =>
                   simp only [hPend] at hStep
                   have hStEq := (Prod.mk.inj (Except.ok.inj hStep)).2; subst hStEq
                   rw [storeTcbIpcStateAndMessage_preserves_projection ctx observer
-                      (st2.updateTcb sender fun t => { t with threadState := .Inactive }) st3 receiver .ready _ hReceiverObjHigh hObjInvEns hPend,
+                      (st2.updateTcb sender (TCB.inactiveAfterCall true)) st3 receiver .ready _ hReceiverObjHigh hObjInvEns hPend,
                       hProjEns, hProjIpc, hProjPop]
             rw [if_pos hLk] at hStep
             cases hIpc : storeTcbIpcStateAndMessage st1 sender

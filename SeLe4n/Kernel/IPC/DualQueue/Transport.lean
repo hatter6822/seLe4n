@@ -2575,7 +2575,7 @@ def endpointReceiveDual (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.ThreadId)
                     | .error e => .error e
                     | .ok st'' =>
                         match storeTcbIpcStateAndMessage
-                            (st''.updateTcb sender (fun t => { t with threadState := .Inactive }))
+                            (st''.updateTcb sender (TCB.inactiveAfterCall true))
                             receiver .ready senderMsg with
                         | .ok st4 => .ok (sender, st4)
                         | .error e => .error e
@@ -2759,7 +2759,7 @@ def endpointCall (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId)
                     | none => .error .objectNotFound
                     | some _ =>
                     .ok ((), (removeRunnable (ensureRunnable st'' receiver) caller).updateTcb caller
-                      fun t => { t with threadState := .Inactive })
+                      (TCB.inactiveAfterCall payload.rewindsCaller))
         | none =>
             match endpointQueueEnqueue endpointId false caller st with
             | .error e => .error e

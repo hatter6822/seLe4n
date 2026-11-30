@@ -470,7 +470,7 @@ theorem endpointReceiveDualOnCore_post_agrees
             | ok st2 =>
               simp only
               cases hStore2 : storeTcbIpcStateAndMessage
-                  (st2.updateTcb sender (fun t => { t with threadState := .Inactive }))
+                  (st2.updateTcb sender ((TCB.inactiveAfterCall true)))
                   receiver .ready (some (blockedSenderMessage st1 sender senderTcb)) with
               | error e => left; rfl
               | ok st4 =>
