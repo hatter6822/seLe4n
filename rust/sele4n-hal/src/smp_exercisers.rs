@@ -17897,7 +17897,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
         [FRAME_SLOT, 0, 0, 0],
     ),
     // Three tables installed in the root task's space; the first's unmap
-    // refused while the second hangs below it; a frame carved and mapped under
+    // taking the second and third with it, and all three installed again; a frame carved and mapped under
     // them, mapped again at the same ASID and address with other rights (a
     // remap, as seL4's `Page_Map` allows, here to code), mapped at another
     // address (refused: the capability records its mapping), its code unified
@@ -17960,15 +17960,33 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
         VSPACE_CAP,
         ROOT_IPC_BUFFER,
     ),
-    RoundTrip {
-        returns: refused(REVOCATION_REQUIRED),
-        ..invocation(
-            "installed-table-unmap-refused",
-            PAGE_TABLE_UNMAP,
-            PAGE_TABLE_CAPS[0],
-            [0, 0, 0, 0],
-        )
-    },
+    // WS-SX SX42.1: the first table's unmap takes the two below it out with
+    // it, as seL4's `performPageTableInvocationUnmap` unmaps a table whatever
+    // it holds; the three are then installed again for the steps below.
+    invocation(
+        "installed-table-unmap-subtree",
+        PAGE_TABLE_UNMAP,
+        PAGE_TABLE_CAPS[0],
+        [0, 0, 0, 0],
+    ),
+    page_table_map(
+        "installed-table-map-1-again",
+        PAGE_TABLE_CAPS[0],
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
+    ),
+    page_table_map(
+        "installed-table-map-2-again",
+        PAGE_TABLE_CAPS[1],
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
+    ),
+    page_table_map(
+        "installed-table-map-3-again",
+        PAGE_TABLE_CAPS[2],
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
+    ),
     retype(
         "untyped-retype-mapped-frame",
         UNTYPED_CAP,
@@ -18272,14 +18290,12 @@ const INVALID_SYSCALL_NUMBER: u64 = 31;
 /// `KernelError.policyDenied`'s discriminant (`sele4n-types`).
 #[cfg(feature = "hw_target")]
 const POLICY_DENIED: u64 = 4;
-/// `KernelError.invalidCapability`, `.revocationRequired` and
+/// `KernelError.invalidCapability`, `.targetSlotOccupied` and
 /// `.invalidArgument`'s discriminants (`sele4n-types`).
 #[cfg(feature = "hw_target")]
 const INVALID_CAPABILITY: u64 = 0;
 #[cfg(feature = "hw_target")]
 const TARGET_SLOT_OCCUPIED: u64 = 18;
-#[cfg(feature = "hw_target")]
-const REVOCATION_REQUIRED: u64 = 38;
 #[cfg(feature = "hw_target")]
 const INVALID_ARGUMENT: u64 = 39;
 
