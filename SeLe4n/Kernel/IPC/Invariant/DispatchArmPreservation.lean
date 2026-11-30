@@ -1419,10 +1419,10 @@ theorem finaliseDestroyedCapabilities_preserves_ipcInvariantFull
 /-- **PR #904 review (`v0.36.41`): the mapping-epoch tag preserves the bundle** —
 it stores back one VSpace root and one frame, both kinds the bundle never reads. -/
 theorem tagFrameMapping_preserves_ipcInvariantFull
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (frameId : SeLe4n.ObjId)
+    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (frameId : SeLe4n.ObjId) {perms : PagePermissions}
     (st st' : SystemState) (e : Nat)
     (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
-    (hStep : tagFrameMapping asid vaddr frameId st = .ok (e, st')) :
+    (hStep : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
     ipcInvariantFull st' ∧ st'.objects.invExt := by
   obtain ⟨f, rootId, root, st1, hF, hR, -, h1, h2⟩ :=
     tagFrameMapping_ok asid vaddr frameId st st' e hStep
@@ -1438,7 +1438,7 @@ theorem tagFrameMapping_preserves_ipcInvariantFull
   have hFrame1 : st1.objects[frameId]? = some (.frame f) := by
     rw [storeObject_objects_ne st st1 _ _ _ hNe hObjInv h1]; exact hFramePre
   exact ⟨storeObject_inertNonCNode_preserves_ipcInvariantFull st1 st' frameId
-      (.frame { f with mapEpoch := f.mapEpoch + 1 }) hInv1Obj hInv1 (Or.inr (by rw [hFrame1]; trivial)) trivial
+      (.frame { f with mapEpoch := f.mapEpoch + 1, writeMode := f.writeMode || perms.write, executeMode := f.executeMode || perms.execute }) hInv1Obj hInv1 (Or.inr (by rw [hFrame1]; trivial)) trivial
       (fun cn h => KernelObject.noConfusion h) h2,
     storeObject_preserves_objects_invExt st1 st' _ _ hInv1Obj h2⟩
 

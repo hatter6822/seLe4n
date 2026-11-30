@@ -34,31 +34,37 @@ open SeLe4n.Model
 -- ============================================================================
 
 /-- **WS-SM SM7.F.4(b)(iii)** (one released ASID's round): one
-`tlbFlushByASIDWithShootdown` — local scalar `TLBI ASIDE1` then the coalescing
+`tlbFlushByASIDWithShootdown` — the local `TLBI ASIDE1`, which retires the
+ASID's entries on the scalar view and on the executing core's own view
+(`Architecture.tlbInvalidateOnCore`, WS-SX SX43 review), then the coalescing
 `.aside1` round to the remote targets.  The final-delete retire posts it for an
 address-space root it erases (`retireRecordedObject`), so every PE leaves the
 root before the next carve can hand its page out. -/
 noncomputable def asidReleaseRound (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
     (a : SeLe4n.ASID) (s : SystemState) : SystemState :=
   Architecture.tlbShootdownBroadcastCoalescing
-    { s with tlb := adapterFlushTlbByAsid s.tlb a }
+    (Architecture.tlbInvalidateOnCore { s with tlb := adapterFlushTlbByAsid s.tlb a }
+      executingCore (Architecture.encodeAsidInvalidation a))
     executingCore (Architecture.shootdownTargets executingCore)
     (Architecture.encodeAsidInvalidation a)
 
-/-- WS-UC UC1: **`asidReleaseRound` as it runs** — the round written over the
-ASID-round spare (`Architecture.tlbShootdownBroadcastAsid`), so a VSpace root's
-final delete builds neither the round's operand, its descriptor nor its queue
-cell.  `asidReleaseRound_eq_impl` is the equality. -/
+/-- WS-UC UC1: **`asidReleaseRound` as it runs** — the executing core's view
+drained in place (`Architecture.tlbDrainAsidOnCore`, no list of cores built), then the round written
+over the ASID-round spare (`Architecture.tlbShootdownBroadcastAsid`), so a
+VSpace root's final delete builds neither the round's operand, its descriptor,
+its queue cell nor a view.  `asidReleaseRound_eq_impl` is the equality. -/
 def asidReleaseRoundImpl (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
     (a : SeLe4n.ASID) (s : SystemState) : SystemState :=
   Architecture.tlbShootdownBroadcastAsid
-    { s with tlb := adapterFlushTlbByAsid s.tlb a }
+    (Architecture.tlbDrainAsidOnCore { s with tlb := adapterFlushTlbByAsid s.tlb a }
+      executingCore (UInt16.ofNat a.toNat))
     executingCore (Architecture.shootdownTargets executingCore) a
 
 @[csimp] theorem asidReleaseRound_eq_impl : @asidReleaseRound = @asidReleaseRoundImpl := by
   funext executingCore a s
   unfold asidReleaseRound asidReleaseRoundImpl
-  rw [Architecture.tlbShootdownBroadcastAsid_eq]
+  rw [Architecture.tlbShootdownBroadcastAsid_eq, Architecture.tlbDrainAsidOnCore_eq]
+  rfl
 
 -- ----------------------------------------------------------------------------
 -- WS-SM SM7.F.4(b)(iii): what the round writes
@@ -70,6 +76,7 @@ theorem asidReleaseRound_objects
     (asidReleaseRound executingCore a s).objects = s.objects := by
   unfold asidReleaseRound
   rw [(Architecture.tlbShootdownBroadcastCoalescing_frame _ _ _ _).1]
+  rfl
 
 /-- **WS-SM SM8.B.2**: the round frames the scheduler.
 
@@ -80,6 +87,7 @@ theorem asidReleaseRound_scheduler
     (asidReleaseRound executingCore a s).scheduler = s.scheduler := by
   unfold asidReleaseRound
   rw [(Architecture.tlbShootdownBroadcastCoalescing_frame _ _ _ _).2.1]
+  rfl
 
 /-- **WS-SM SM8.B.2**: the round frames the machine, register banks
 included. -/
@@ -88,6 +96,7 @@ theorem asidReleaseRound_machine
     (asidReleaseRound executingCore a s).machine = s.machine := by
   unfold asidReleaseRound
   rw [(Architecture.tlbShootdownBroadcastCoalescing_frame _ _ _ _).2.2.1]
+  rfl
 
 /-- **WS-SM SM7.F.4(b)(iii)**: the round frames the ASID table. -/
 theorem asidReleaseRound_asidTable

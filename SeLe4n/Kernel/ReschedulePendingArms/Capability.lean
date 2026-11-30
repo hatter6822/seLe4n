@@ -291,8 +291,8 @@ theorem vspaceRootOnlyWrite_keyFrame {st st' : SystemState}
   ⟨keyInputsEq_of_vspaceRootOnlyWrite h.2.1, h.2.2, h.1⟩
 
 theorem tagFrameMapping_keyFrame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (frameId : SeLe4n.ObjId) (st st' : SystemState) (e : Nat) (hObjInv : st.objects.invExt)
-    (hStep : tagFrameMapping asid vaddr frameId st = .ok (e, st')) :
+    (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat) (hObjInv : st.objects.invExt)
+    (hStep : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
     capabilityKeyFrame st st' := by
   obtain ⟨f, rootId, root, st1, hF, hR, -, h1, h2⟩ :=
     tagFrameMapping_ok asid vaddr frameId st st' e hStep

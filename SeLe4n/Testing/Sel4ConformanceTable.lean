@@ -392,7 +392,8 @@ def sel4LabelRowsArch : List LabelRow := [
   unitRow 46 "ARMPageMap" (src "decodeARMFrameInvocation" "arch/arm/64/kernel/vspace.c" 1626)
     (obj .frame) 3 1
     [truncatedMessage, invalidCapability, failedLookup, alignmentError, invalidArgument, deleteFirst]
-    (.hardening .vspaceMap "W^X and memory-type refusals (writable and executable, device executable)"),
+    (.hardening .vspaceMap
+      "W^X and memory-type refusals (writable and executable, device executable; per-frame sticky mode: a frame mapped writable is never mapped executable, nor one mapped executable writable, until retyped)"),
   unitRow 47 "ARMPageUnmap" (src "decodeARMFrameInvocation" "arch/arm/64/kernel/vspace.c" 1721)
     (obj .frame) 0 0 [] (.implemented .vspaceUnmap),
   unitRow 48 "ARMPageClean_Data" (src "decodeARMFrameInvocation" "arch/arm/64/kernel/vspace.c" 1725)

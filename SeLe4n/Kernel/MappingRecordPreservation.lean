@@ -182,10 +182,11 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
     (hW : teardownWellFormed st) (hL : st.liveMappingsRecorded)
     (h : vspaceMapFromFrameCap tid ec args st = .ok ((), st')) :
     st'.liveMappingsRecorded := by
-  obtain ⟨frameSlot, frameCap, frame, st1, hR, -, hLive, -, -, hMap, epoch, st2, hT, hRec⟩ :=
+  obtain ⟨frameSlot, frameCap, frame, st1, hR, hAdm, hLive, -, -, hMap, epoch, st2, hT, hRec⟩ :=
     vspaceMapFromFrameCap_ok tid ec args st st' h
   obtain ⟨_, fid, _, _, _, hTgt, hGF, -, hSlotCap⟩ :=
     resolveVSpaceMapFrame_ok_authorised tid args st frameSlot frameCap frame hR
+  have hMode := frameMappingAdmissible_mode _ _ _ hAdm
   have hFid : frameCapObjId frameCap = fid := by simp [frameCapObjId, hTgt]
   rw [hFid] at hT
   have hFr : st.objects[fid]? = some (.frame frame) := (SystemState.getFrame?_eq_some_iff _ _ _).1 hGF
@@ -194,6 +195,11 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
   obtain ⟨stB, hB, hO1⟩ :=
     vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_objects _ _ _ _ _ st st1 hMap
   obtain ⟨rootId, root, root', hRes, hMp, hIB, hAtB, hNeB⟩ := vspaceMapPage_ok_objects hW.1 hB
+  have hWx : args.perms.wxCompliant = true := by
+    unfold VSpaceRoot.mapPage at hMp
+    cases hc : args.perms.wxCompliant
+    · rw [hc] at hMp; simp at hMp
+    · rfl
   obtain ⟨hNone, rfl⟩ := VSpaceRoot.mapPage_some_eq hMp
   obtain ⟨-, hRoot, hAsid⟩ := Architecture.resolveAsidRoot_some_implies_obj st _ _ _ hRes
   have hI1 : st1.objects.invExt := hO1 ▸ hIB
@@ -243,7 +249,8 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
       if k = frameSlot.cnode then
         some (.cnode (cn.insert frameSlot.slot (cap.withMapping
           (some { asid := args.asid, vaddr := args.vaddr, epoch := frame.mapEpoch }))))
-      else if k = fid then some (.frame { frame with mapEpoch := frame.mapEpoch + 1 })
+      else if k = fid then some (.frame
+        { frame with mapEpoch := frame.mapEpoch + 1, writeMode := frame.writeMode || args.perms.write, executeMode := frame.executeMode || args.perms.execute })
       else if k = rootId then some (.vspaceRoot
         { root with mappings := root.mappings.insert args.vaddr (frame.base, args.perms),
                     mappingEpochs := root.mappingEpochs.insert args.vaddr frame.mapEpoch })
@@ -262,7 +269,7 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
   have hMI : root.mappings.invExt := hWF.1.1
   have hEI : root.mappingEpochs.invExt := hWF.2.1
   refine SystemState.liveMappingsRecorded.of_step frameSlot args.asid args.vaddr frame.base
-    frame.mapEpoch ?_ ?_ ?_ ?_ (slotWitnessesNoMapping_of_notLive hW hCap hLive) ?_ hL
+    args.perms frame.mapEpoch ?_ ?_ ?_ ?_ (slotWitnessesNoMapping_of_notLive hW hCap hLive) ?_ hL
   · intro rid r' v p perms e hR' hM hE'
     rw [hObj] at hR'
     by_cases h1 : rid = frameSlot.cnode
@@ -280,7 +287,7 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
         rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hMI] at hM
         rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hEI] at hE'
         cases hM; cases hE'
-        exact .inl ⟨hAsid, rfl, rfl, rfl⟩
+        exact .inl ⟨hAsid, rfl, rfl, rfl, rfl⟩
       · have hne : ¬(args.vaddr == v) = true := fun hb => hv (eq_of_beq hb).symm
         rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _ hne hMI] at hM
         rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _ hne hEI] at hE'
@@ -291,7 +298,8 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
   · have hAddr := CNode.slotAddressable_of_lookup cn _ _ hLk
     refine ⟨frameSlot, cap.withMapping
       (some { asid := args.asid, vaddr := args.vaddr, epoch := frame.mapEpoch }), fid,
-      { frame with mapEpoch := frame.mapEpoch + 1 }, ?_, ?_, ?_, rfl, ?_⟩
+      { frame with mapEpoch := frame.mapEpoch + 1, writeMode := frame.writeMode || args.perms.write, executeMode := frame.executeMode || args.perms.execute },
+      ?_, ?_, ?_, rfl, FrameObject.modeAdmits_withMappingMode hMode hWx, ?_⟩
     · rw [SystemState.slotCapAt_eq_bind, hObj, if_pos rfl]
       exact CNode.lookup_insert_eq cn _ _ (CNode.slotsUnique_holds cn) hAddr
     · rw [← hTgt]; rfl
@@ -322,12 +330,12 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
     · rw [h1, hCnPre] at hg; cases hg
     rw [if_neg h1]
     by_cases h2 : k = fid
-    · rw [if_pos h2]; rw [h2, hFr] at hg; cases hg; exact ⟨_, rfl, rfl⟩
+    · rw [if_pos h2]; rw [h2, hFr] at hg; cases hg; exact ⟨_, rfl, rfl, FrameObject.modeLe_withMappingMode hMode hWx⟩
     rw [if_neg h2]
     by_cases h3 : k = rootId
     · rw [h3, hRoot] at hg; cases hg
     rw [if_neg h3]
-    exact ⟨g, hg, rfl⟩
+    exact ⟨g, hg, rfl, FrameObject.modeLe_refl _⟩
   · intro k t' sl c hT hc
     rw [hObj] at hT
     by_cases h1 : k = frameSlot.cnode
@@ -369,7 +377,7 @@ theorem liveMappingsRecorded_of_rootShrinkStore {st st' : SystemState} {rootId :
     · rw [hk, hRoot] at hc; cases hc
     · rw [hNe _ hk]; exact hc
   · have hk : fid ≠ rootId := fun e => by subst e; rw [hRoot] at hf; cases hf
-    exact ⟨f, (hNe fid hk).trans hf, rfl⟩
+    exact ⟨f, (hNe fid hk).trans hf, rfl, FrameObject.modeLe_refl _⟩
 
 /-- **One page-table unmap keeps the mappings recorded**: its root loses the
 address's translation and epoch, and nothing else moves. -/

@@ -1,3 +1,94 @@
+## v0.37.73 — Per-frame W^X, sticky (WS-SX SX43)
+
+SX43.1 makes per-frame W^X an invariant, by the owner's design (D72,
+"sticky mode"): no frame is mapped writable and executable at once, in one
+address space or across two.  seLe4n hardening beyond seL4's ABI, which
+masks a mapping's rights and refuses nothing here.
+
+- **The mode (`FrameObject.writeMode`, `FrameObject.executeMode`).**  A
+  frame is unset, write or execute, held as two flags on the frame (no new
+  type, so no new compiled declarations).  The first mapping that grants
+  write or execute sets its flag (`FrameObject.withMappingMode`), in the
+  frame write that already advances the frame's mapping epoch (`tagFrameMapping`, which now takes the mapping's
+  rights).  Nothing clears it while the frame exists: a retype makes a frame
+  unset, and no unmap, table unmap, teardown or delete writes a frame.
+- **The refusal.**  `frameMappingAdmissible` refuses a mapping granting the
+  right the mode excludes (`FrameObject.modeConflicts`) with seL4's rights refusal
+  for an invocation, `seL4_InvalidCapability` on the invoked frame
+  capability (`.invalidCapability 0`, `decodeInvocation` in
+  `src/object/objecttype.c`).  It is read before any write, on the fresh
+  map and on the remap (`vspaceRemapRefusal`), so a frame mapped writable,
+  unmapped and mapped executable is refused until it is retyped.  The compiled fresh-map arm answers the frame's refusals on the state the
+  call was made in (`vspaceMapOrRemapFromFrameCap_of_frameRefused`), as
+  the remap arm already did, so the refusal allocates nothing: before this,
+  any `frameMappingAdmissible` refusal of a fresh map fell back to the
+  specification dispatcher, which read 22 allocations on QEMU.
+- **The invariant, in the bundle.**  The 18th component,
+  `liveMappingsRecorded`, now records every live mapping on a capability to
+  a frame whose mode admits the mapping's rights (`mappingRecordedAt`,
+  `FrameObject.modeAdmits`; a frame's mapping view carries its mode).  Every step
+  that kept it keeps the stronger form, so preservation covers Page_Map,
+  Page_Unmap, PageTable_Unmap, every teardown, retype and reset.  The map's
+  proof reads the new admission (`frameMappingAdmissible_mode`) and
+  `FrameObject.modeAdmits_withMappingMode`; a frame's mode only widens
+  what it admits (`FrameObject.modeLe_withMappingMode`).  The root task's IPC-buffer frame, mapped
+  writable at boot, is built with the write mode.
+- **What follows.**  No mode admits a writable and an executable mapping
+  (`FrameObject.modeAdmits_not_execute_of_write`); a writable and an executable
+  mapping of one page are recorded on two different frames
+  (`liveMappingsRecorded.writable_executable_distinctFrames`); and where
+  frames own distinct pages (`SystemState.framesOwnDistinctPages`, a
+  premise the bundle does not carry) no page is mapped writable and
+  executable at once (`liveMappingsRecorded.pageWxExclusive`).  Making
+  that premise a bundle invariant is deferred under D32 and registered in
+  `REGISTERED_DEBT.md` (frame page uniqueness): its proof needs a
+  frame-ownership invariant over the untyped child records and
+  `untypedAncestorRegionsDisjoint` in the bundle.  Per-mapping
+  W^X (`wxExclusiveInvariant`) stays.
+- **Footprint.**  The frame was already a write member of
+  `lockSet_vspaceMap` (since `v0.36.41`, for the epoch), so the footprint is
+  unchanged at six members at most; `maxLockSetSize` is untouched.
+- **Tests.**  The binding suite checks the mode's setting and both
+  refusals; the conformance row for `ARMPageMap` names the sticky mode in
+  its hardening note.  QEMU: in the lifecycle scenario the frame mapped
+  writable is refused a remap executable (`mapped-frame-remap-code-refused`)
+  and remapped read-only (`mapped-frame-remap`); unmapped, it is refused an
+  executable map (`mapped-frame-map-code-after-unmap`); deleted and retyped
+  (`written-frame-delete`, `untyped-retype-code-frame`), it is mapped
+  executable (`code-frame-map-after-retype`), and the executable steps that
+  followed the old remap run on it.  A copy of the capability of a frame
+  mapped writable in the carved root is refused an executable mapping in
+  the root task's own (`two-root-frame-copy`,
+  `two-root-frame-map-code-refused`, `two-root-frame-copy-delete`).  The remote-core scenario mapped a writable copy of the code page, which
+  is mapped executable, at the next page (`remote-asid-map`): exactly the
+  alias per-frame W^X refuses, so the copy is now mapped read-only.
+- **Gate pins.**  The compiled-reach and state-hold pins are unchanged (the
+  mode is two flags, so no type and no compiled declaration is added).
+  Both linked images' survivor pins lose `extractAuditAuthority`, from
+  2,126 to 2,125 constants per board: its one surviving piece was its
+  closed term `.error (.invalidCapability 0)`, which the new refusal in
+  `frameMappingAdmissible` now shares, so that term is reached from the
+  image's roots and no longer counts as a survivor.
+- **A released ASID leaves the executing core's own TLB view (review).**
+  A root's final delete releases its ASID through `asidReleaseRound`: the
+  local `TLBI ASIDE1` and a round posted to the other cores.  The model
+  flushed the scalar view and posted the round, but `shootdownTargets`
+  leaves out the executing core, so a translation that core had cached for
+  the ASID stayed on its view after the root was erased, resolving nowhere
+  and covered by no pending descriptor: `tlbInvalidationConsistent_perCore`
+  (a `proofLayerInvariantBundle` conjunct) failed.  No theorem claimed it
+  over the retire, and the hardware's local invalidation already retired
+  the entry.  The round now also retires the ASID on the executing core's
+  view (`tlbInvalidateOnCore`, compiled in place by `tlbDrainAsidOnCore`,
+  which `tlbDrainAsidOnCores` now runs per core; a first form ran the list
+  drain over `[executingCore]` and built that list cell, one 24-byte
+  allocation per root delete, which the heap gate caught).  New theorems:
+  `asidReleaseRound_preserves_tlbInvalidationConsistent_perCore` and
+  `retireRecordedObject_preserves_tlbInvalidationConsistent_perCore`, with
+  the retire's framing lemmas (`retireUnrecord_tlbViews`,
+  `retireUnrecord_resolveAsidRoot`, `retireCarvedObject_tlbViews`,
+  `retireCarvedObject_resolveAsidRoot_ne`, `storeUntypedWith_tlbViews`).
+
 ## v0.37.72 — PageTable_Unmap tears a populated table down (WS-SX SX42)
 
 SX42.1 makes `.pageTableUnmap` seL4's `performPageTableInvocationUnmap`.

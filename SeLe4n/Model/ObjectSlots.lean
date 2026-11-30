@@ -660,14 +660,16 @@ theorem eraseTaint_eq_notification {o : KernelObject} {n' : Notification}
 and mapping epochs, and a frame's base; every other kind holds none.  The part
 of the store the mapping records read besides the slots: a root maps an address
 to a physical page under an epoch, and a frame owns the page at its base
-(`SystemState.liveMappingsRecorded`).  A frame's own epoch counter is not read:
-the map advances it and no record names it. -/
+(`SystemState.liveMappingsRecorded`).  WS-SX SX43 (D72): and a frame's
+write-or-execute mode, which every mapping it records must be admitted by.  A
+frame's own epoch counter is not read: the map advances it and no record names
+it. -/
 @[inline] def mappingView (o : KernelObject) :
     Option (SeLe4n.ASID × SeLe4n.Kernel.RobinHood.RHTable SeLe4n.VAddr (SeLe4n.PAddr × PagePermissions) ×
-      SeLe4n.Kernel.RobinHood.RHTable SeLe4n.VAddr Nat) × Option SeLe4n.PAddr :=
+      SeLe4n.Kernel.RobinHood.RHTable SeLe4n.VAddr Nat) × Option (SeLe4n.PAddr × Bool × Bool) :=
   match o with
   | .vspaceRoot r => (some (r.asid, r.mappings, r.mappingEpochs), none)
-  | .frame f => (none, some f.base)
+  | .frame f => (none, some (f.base, f.writeMode, f.executeMode))
   | _ => (none, none)
 
 /-- Clearing an object's derivation links keeps its table back-links. -/

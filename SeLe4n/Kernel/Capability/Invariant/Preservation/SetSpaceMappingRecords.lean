@@ -57,8 +57,8 @@ theorem retireFinalObject_preserves_liveMappingsRecorded (ec : Concurrency.CoreI
     · rw [← e]; exact hR
     · rw [hR] at hn; cases hn
     · rw [hR] at hU; cases hU
-  obtain ⟨s, cap, fid, f, hc, ht, hf, hb, hmap⟩ := hL.1 rid r' v p perms e hR0 hM hE
-  refine ⟨s, cap, fid, f, ?_, ht, ?_, hb, hmap⟩
+  obtain ⟨s, cap, fid, f, hc, ht, hf, hb, hq, hmap⟩ := hL.1 rid r' v p perms e hR0 hM hE
+  refine ⟨s, cap, fid, f, ?_, ht, ?_, hb, hq, hmap⟩
   · rw [retireFinalObject_slotCapAt ec target recorder st hInv]; exact hc
   · rcases retireFinalObject_keeps_frame ec target recorder st hInv hf with hk | ⟨hT, hx⟩
     · exact hk
@@ -132,7 +132,7 @@ theorem threadSlotCopied_preserves_liveMappingsRecorded {st : SystemState}
       rw [if_pos hm] at hNone; cases hNone
   · have hne : fid ≠ tid.toObjId := by intro e; rw [e, hPre] at hf; cases hf
     rcases hFar fid hne with e | ⟨cn, cn', h1, h2, hw⟩ | ⟨t0, t0', h1, h2, hw⟩
-    · exact ⟨f, e.trans hf, rfl⟩
+    · exact ⟨f, e.trans hf, rfl, FrameObject.modeLe_refl _⟩
     · rw [hf] at h1; cases h1
     · rw [hf] at h1; cases h1
 

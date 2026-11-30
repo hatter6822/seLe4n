@@ -3485,6 +3485,10 @@ const ALIGNMENT_ERROR: u64 = 43;
 /// Read, write, user and cacheable (`PagePermissions.ofNat`).
 #[cfg(feature = "hw_target")]
 const FRAME_PERMS: u64 = 0b11011;
+/// Read, user and cacheable: neither write nor execute, which every frame mode
+/// admits (WS-SX SX43, D72).
+#[cfg(feature = "hw_target")]
+const READ_PERMS: u64 = 0b11001;
 /// The scheduling context's budget and period (one tenth of the processor)
 /// and its priority: the partner's, as the TCB scenarios leave it, since a
 /// bind writes the reservation's priority into the bound thread and the
@@ -17849,7 +17853,7 @@ fn carved_cnode_retire(which: &str) -> Option<bool> {
 /// measured; the last rewinds the boot untyped, so the steady-state run
 /// starts where the first did.
 #[cfg(feature = "hw_target")]
-static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
+static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     // A child untyped carved, and an endpoint carved from it (its recorder a
     // carved untyped, not the boot one); its revoke, which deletes
     // that capability, the endpoint's last, so finalises and retires it; a
@@ -18208,12 +18212,27 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
         FRAME_PERMS,
         ROOT_IPC_BUFFER,
     ),
+    // WS-SX SX43 (D72): the frame was mapped writable, so its mode is write:
+    // a remap executable is refused before the remap's unmap writes anything
+    // (seL4's rights refusal, `InvalidCapability`), and a remap read-only is
+    // admitted.
+    RoundTrip {
+        returns: refused(INVALID_CAPABILITY),
+        ..page_map(
+            "mapped-frame-remap-code-refused",
+            MOVE_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            CODE_PERMS,
+            ROOT_IPC_BUFFER,
+        )
+    },
     page_map(
         "mapped-frame-remap",
         MOVE_CAP,
         VSPACE_CAP,
         FRAME_VADDR,
-        CODE_PERMS,
+        READ_PERMS,
         ROOT_IPC_BUFFER,
     ),
     RoundTrip {
@@ -18227,6 +18246,41 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
             ROOT_IPC_BUFFER,
         )
     },
+    // WS-SX SX43 (D72): unmapped, the frame keeps its mode, so a map
+    // executable is refused; deleted and retyped, the new frame has none, and
+    // the map executable is admitted.
+    page_unmap("mapped-frame-unmap-write", MOVE_CAP),
+    RoundTrip {
+        returns: refused(INVALID_CAPABILITY),
+        ..page_map(
+            "mapped-frame-map-code-after-unmap",
+            MOVE_CAP,
+            VSPACE_CAP,
+            FRAME_VADDR,
+            CODE_PERMS,
+            ROOT_IPC_BUFFER,
+        )
+    },
+    invocation(
+        "written-frame-delete",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [MOVE_SLOT, 0, 0, 0],
+    ),
+    retype(
+        "untyped-retype-code-frame",
+        UNTYPED_CAP,
+        [FRAME_TYPE, FRAME_CHILD_ID, CNODE_CAP, MOVE_SLOT],
+        ROOT_IPC_BUFFER,
+    ),
+    page_map(
+        "code-frame-map-after-retype",
+        MOVE_CAP,
+        VSPACE_CAP,
+        FRAME_VADDR,
+        CODE_PERMS,
+        ROOT_IPC_BUFFER,
+    ),
     invocation(
         "mapped-frame-unify",
         VSPACE_UNIFY_INSTRUCTION,
@@ -18243,7 +18297,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
         MOVE_CAP,
         VSPACE_CAP,
         FRAME_VADDR,
-        FRAME_PERMS,
+        CODE_PERMS,
         ROOT_IPC_BUFFER,
     ),
     invocation(
@@ -18404,6 +18458,36 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 80] = [
             ROOT_IPC_BUFFER,
         )
     },
+    // WS-SX SX43 (D72): a copy of the frame's capability (which records no
+    // mapping) mapped executable through the root task's own address space,
+    // while the frame is mapped writable in the carved root: refused by the
+    // frame's mode, before the walk is read (the root task's tables are gone
+    // here, so without the mode check the answer would be a translation fault).
+    // The copy goes to a root slot no scenario leaves filled (the copy slot
+    // holds the third table's capability here).
+    root_copy(
+        "two-root-frame-copy",
+        MOVE_SLOT,
+        EMPTY_DEST_SLOT,
+        ROOT_IPC_BUFFER,
+    ),
+    RoundTrip {
+        returns: refused(INVALID_CAPABILITY),
+        ..page_map(
+            "two-root-frame-map-code-refused",
+            cap_address(EMPTY_DEST_SLOT),
+            VSPACE_CAP,
+            FRAME_COPY_VADDR,
+            CODE_PERMS,
+            ROOT_IPC_BUFFER,
+        )
+    },
+    invocation(
+        "two-root-frame-copy-delete",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [EMPTY_DEST_SLOT, 0, 0, 0],
+    ),
     invocation(
         "tabled-root-delete",
         CSPACE_DELETE,
@@ -26436,7 +26520,10 @@ fn remote_failed(why: &str) -> Option<bool> {
 }
 
 /// The frame's copy mapped at the next page and unmapped while the root
-/// task's address space is live on core 1, and the copy's capability.
+/// task's address space is live on core 1, and the copy's capability.  The
+/// frame is the code page, mapped executable, so the copy is mapped
+/// read-only: a writable alias of it is refused by the frame's sticky mode
+/// (WS-SX SX43, D72).
 #[cfg(feature = "hw_target")]
 const REMOTE_COPY: RoundTrip = root_copy(
     "remote-asid-frame-copy",
@@ -26450,7 +26537,7 @@ const REMOTE_MAP: RoundTrip = page_map(
     MOVE_CAP,
     VSPACE_CAP,
     FRAME_COPY_VADDR,
-    FRAME_PERMS,
+    READ_PERMS,
     ROOT_IPC_BUFFER,
 );
 #[cfg(feature = "hw_target")]

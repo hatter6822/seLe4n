@@ -3375,27 +3375,24 @@ theorem mem_tlbInvalidateAsidBroadcast {st : SystemState} {asid : SeLe4n.ASID} {
   have := h2 (mem_allCores c)
   simp [encodeAsidInvalidation, tlbEntryMatches, hA] at this
 
+/-- WS-SX SX43 (review): the ASID operand of encoded ASID `a` retired on core
+`c`'s view as compiled: a view holding none of the ASID's entries is left where
+it is, and one holding some is drained in place (`tlbDrainOperand`), its covered
+entries' cells becoming the core's spares, so no operand, view or cell is
+built.  Equal to the specification (`tlbDrainAsidOnCore_eq`). -/
+def tlbDrainAsidOnCore (st : SystemState) (c : CoreId) (a : UInt16) : SystemState :=
+  if anyAsidEntryMatches a (tlbOnCore st c).entries then tlbDrainOperand st c a false 0
+  else st
+
 /-- WS-SX SX42.1: the ASID operand of encoded ASID `a` retired on each of
-`cores`' views as compiled: a view holding none of the ASID's entries is left
-where it is, and one holding some is drained in place (`tlbDrainOperand`), its
-covered entries' cells becoming the core's spares, so no operand, view or cell
-is built. -/
+`cores`' views as compiled, one view at a time (`tlbDrainAsidOnCore`). -/
 def tlbDrainAsidOnCores (st : SystemState) (a : UInt16) : List CoreId → SystemState
   | [] => st
-  | c :: cs =>
-    tlbDrainAsidOnCores
-      (if anyAsidEntryMatches a (tlbOnCore st c).entries then tlbDrainOperand st c a false 0
-       else st)
-      a cs
+  | c :: cs => tlbDrainAsidOnCores (tlbDrainAsidOnCore st c a) a cs
 
-theorem tlbDrainAsidOnCores_eq (a : UInt16) :
-    ∀ (st : SystemState) (cs : List CoreId),
-      tlbDrainAsidOnCores st a cs = tlbInvalidateOnCores st (.aside1 a) cs
-  | st, [] => rfl
-  | st, c :: cs => by
-    unfold tlbDrainAsidOnCores tlbInvalidateOnCores
-    rw [tlbDrainAsidOnCores_eq a _ cs]
-    congr 1
+theorem tlbDrainAsidOnCore_eq (st : SystemState) (c : CoreId) (a : UInt16) :
+    tlbDrainAsidOnCore st c a = tlbInvalidateOnCore st c (.aside1 a) := by
+    unfold tlbDrainAsidOnCore
     rw [tlbInvalidateOnCore_eq_retire, tlbRetireOnCore_eq]
     split
     · next h =>
@@ -3410,6 +3407,14 @@ theorem tlbDrainAsidOnCores_eq (a : UInt16) :
         unfold applyTlbInvalidation
         rw [List.filter_eq_self.2 (fun e he => by simp [h e he])]
       rw [hT, setTlbOnCore_tlbOnCore]
+
+theorem tlbDrainAsidOnCores_eq (a : UInt16) :
+    ∀ (st : SystemState) (cs : List CoreId),
+      tlbDrainAsidOnCores st a cs = tlbInvalidateOnCores st (.aside1 a) cs
+  | st, [] => rfl
+  | st, c :: cs => by
+    unfold tlbDrainAsidOnCores tlbInvalidateOnCores
+    rw [tlbDrainAsidOnCores_eq a _ cs, tlbDrainAsidOnCore_eq]
 
 /-- WS-SX SX42.1: `tlbInvalidateAsidBroadcast` as compiled: the scalar view
 flushed and the ASID's words compared with each core's view in place

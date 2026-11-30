@@ -4216,6 +4216,20 @@ run_check "INVARIANT" rg -n '^def liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Mod
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded_of_epochsVacant($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem SystemState\.default_liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
 run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.of_kindPreservingWrite($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
+# WS-SX SX43 (D72): per-frame W^X, sticky.  The record names a frame whose mode
+# admits the mapping's rights; Page_Map refuses a conflicting mapping in the
+# admission it reads before any write; the tag's frame write sets the mode;
+# and the per-frame consequences.
+run_check "INVARIANT" rg -n -U 'def mappingRecordedAt[^\n]*(\n([ \t][^\n]*)?)*    st\.objects\[fid\]\? = some \(\.frame f\) ∧ f\.base = paddr ∧ f\.modeAdmits perms ∧\n    cap\.mapping = some' SeLe4n/Model/MappingRecords.lean
+run_check "INVARIANT" rg -n -U 'def frameMappingAdmissible[^\n]*(\n([ \t][^\n]*)?)*  else if frame\.modeConflicts perms then \.error \(\.invalidCapability vspaceMapFrameCapNumber\)\n  else \.ok \(\)' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U 'def tagFrameMapping[^\n]*(\n([ \t][^\n]*)?)*        match storeObject frameId \(\.frame \{ f with mapEpoch := f\.mapEpoch \+ 1, writeMode := f\.writeMode \|\| perms\.write, executeMode := f\.executeMode \|\| perms\.execute \}\) st1 with' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def modeConflicts \(f : FrameObject\) \(p : PagePermissions\) : Bool :=\n  \(f\.writeMode && p\.execute\) \|\| \(f\.executeMode && p\.write\)$' SeLe4n/Model/Object/Structures.lean
+run_check "INVARIANT" rg -n '^theorem modeAdmits_not_execute_of_write($|[ ({:\[\]])' SeLe4n/Model/Object/Structures.lean
+run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.writable_executable_distinctFrames($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
+run_check "INVARIANT" rg -n '^theorem SystemState\.liveMappingsRecorded\.pageWxExclusive($|[ ({:\[\]])' SeLe4n/Model/MappingRecords.lean
+run_check "INVARIANT" rg -n '^theorem frameMappingAdmissible_mode($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_of_frameRefused($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^                match frameMappingAdmissible frameCap frame args\.perms with\n                \| \.error e => \.error \(e, st\)\n                \| \.ok \(\) =>\n                  RefusalCarrying\.ofChecked \(vspaceMapAdmittedAt st args frameCap frame rootId\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n -U 'def proofLayerInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*    st\.liveMappingsRecorded ∧\n    st\.releaseQueueRefined ∧\n    st\.refillsSound ∧\n    st\.yieldLinksAgree ∧\n    st\.bookkeepingAgrees ∧\n    notificationLinksAgree st$' SeLe4n/Kernel/Architecture/Invariant.lean
 run_check "INVARIANT" rg -n 'SystemState\.liveMappingsRecorded_of_epochsVacant' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem cspaceDeleteSlotFinalising_preserves_liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/MappingRecords.lean
@@ -5614,6 +5628,14 @@ run_check "INVARIANT" rg -n -U 'def retirableKind[^\n]*\n  match st\.getObjectTy
 run_check "INVARIANT" rg -n -U 'def childListAdopt : List UntypedChild → SeLe4n\.ObjId → List UntypedChild → List UntypedChild\n  \| \[\], _, _ => \[\]\n  \| ch :: rest, x, xs =>\n    if ch\.objId == x then childListRebase \(childListErase xs x\) ch\.offset \+\+ childListAdopt rest x xs\n    else ch :: childListAdopt rest x xs' SeLe4n/Kernel/Capability/FinalRetire.lean
 run_check "INVARIANT" rg -n -U '@\[inline\] def retireUnrecord \(recorder : Nat\) \(x : SeLe4n\.ObjId\) \(st : SystemState\) : SystemState :=\n  let kids := retiredChildren st x\n  let st0 := reparentChildren recorder kids st\n  if recorder = 0 then st0 else adoptChildren st0 \(SeLe4n\.ObjId\.ofNat \(recorder - 1\)\) x kids' SeLe4n/Kernel/Capability/FinalRetire.lean
 run_check "INVARIANT" rg -n -U 'def retireRecordedObject[^\n]*(\n([ \t][^\n]*)?){0,3}\n  let st1 := retireUnrecord recorder x st\n' SeLe4n/Kernel/Capability/FinalRetire.lean
+# WS-SX SX43 (review): a released ASID's round retires the ASID on the
+# executing core's own view, in the specification and as compiled, and the
+# final-delete retire keeps every core's cached translations admissible.
+run_check "INVARIANT" rg -n -U 'noncomputable def asidReleaseRound \(executingCore[^\n]*\n[^\n]*\n  Architecture\.tlbShootdownBroadcastCoalescing\n    \(Architecture\.tlbInvalidateOnCore \{ s with tlb := adapterFlushTlbByAsid s\.tlb a \}\n      executingCore \(Architecture\.encodeAsidInvalidation a\)\)\n    executingCore \(Architecture\.shootdownTargets executingCore\)\n    \(Architecture\.encodeAsidInvalidation a\)$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
+run_check "INVARIANT" rg -n -U 'def asidReleaseRoundImpl \(executingCore[^\n]*\n[^\n]*\n  Architecture\.tlbShootdownBroadcastAsid\n    \(Architecture\.tlbDrainAsidOnCore \{ s with tlb := adapterFlushTlbByAsid s\.tlb a \}\n      executingCore \(UInt16\.ofNat a\.toNat\)\)\n    executingCore \(Architecture\.shootdownTargets executingCore\) a$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
+run_check "INVARIANT" rg -n '^@\[csimp\] theorem asidReleaseRound_eq_impl($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
+run_check "INVARIANT" rg -n '^theorem asidReleaseRound_preserves_tlbInvalidationConsistent_perCore($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FinalRetire.lean
+run_check "INVARIANT" rg -n '^theorem retireRecordedObject_preserves_tlbInvalidationConsistent_perCore($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FinalRetire.lean
 run_check "INVARIANT" rg -n '^theorem retireFinalObject_target_gone ' SeLe4n/Kernel/Capability/FinalRetire.lean
 run_negative_check "INVARIANT" rg -n 'unrecordChild|untypedWithoutChild' SeLe4n
 # Any target, of any constructor, in a slot's spare record is written over in
@@ -9867,7 +9889,7 @@ run_prose_check "INVARIANT" rg -n 'RETIRED: without the deferral core 1 resumes 
 # ASID and address were reused by a later mapping of the same frame is stale; the
 # frame is written by the map, so it is a write member of the footprint.
 run_check "INVARIANT" rg -n -U '^      match p\.epoch with\n      \| none => true\n      \| some e => root\.mappingEpochs\[p\.vaddr\]\? == some e$' SeLe4n/Kernel/Architecture/PageTeardown.lean
-run_check "INVARIANT" rg -n '^            match tagFrameMapping args\.asid args\.vaddr \(frameCapObjId frameCap\) st1 with$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^            match tagFrameMapping args\.asid args\.vaddr \(frameCapObjId frameCap\) args\.perms st1 with$' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n -U '^     \(pageLock frameObjId, \.write\),\n     \(stateLevelLock, \.read\)\]$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 run_negative_check "INVARIANT" rg -n -U 'def lockSet_vspaceMap[^\n]*(\n([ \t][^\n]*)?)*\(pageLock frameObjId, \.read\)' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 run_check "INVARIANT" rg -n '^theorem lockSet_vspaceMap_frame_write_mem($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean

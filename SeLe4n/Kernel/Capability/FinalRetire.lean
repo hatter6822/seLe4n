@@ -1424,6 +1424,215 @@ theorem retireCarvedObject_scheduler_machine_cdt (st : SystemState) (id : SeLe4n
 theorem asidReleaseRound_cdt (ec : Concurrency.CoreId) (a : SeLe4n.ASID) (s : SystemState) :
     (asidReleaseRound ec a s).cdt = s.cdt := rfl
 
+/-- WS-SX SX43 (review): **the round keeps every core's cached translations
+admissible** (`tlbInvalidationConsistent_perCore`) when every cached entry of
+another ASID is consistent beforehand.  The released ASID's own entries leave
+the executing core's view in the local invalidation and are covered on every
+other core by the round's descriptor (`postShootdownRoundCoalescing_covered`);
+the round writes no page table, so an entry of another ASID stays consistent. -/
+theorem asidReleaseRound_preserves_tlbInvalidationConsistent_perCore
+    (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (a : SeLe4n.ASID) {s : SystemState}
+    (hOther : ∀ c, ∀ e ∈ (Architecture.tlbOnCore s c).entries, e.asid ≠ a →
+      Architecture.tlbEntryConsistent s e) :
+    Architecture.tlbInvalidationConsistent_perCore (asidReleaseRound executingCore a s) := by
+  intro c e he
+  have hMatch : ∀ {e : TlbEntry}, e.asid = a →
+      Architecture.tlbEntryMatches (Architecture.encodeAsidInvalidation a) e = true := by
+    intro e hA; simp [Architecture.encodeAsidInvalidation, Architecture.tlbEntryMatches, hA]
+  have hFr : ∀ {e : TlbEntry}, Architecture.tlbEntryConsistent s e →
+      Architecture.tlbEntryConsistent (asidReleaseRound executingCore a s) e :=
+    Architecture.tlbEntryConsistent_of_frame (asidReleaseRound_objects _ _ _)
+      (asidReleaseRound_asidTable _ _ _)
+  have he1 : e ∈ (Architecture.tlbOnCore (Architecture.tlbInvalidateOnCore
+      { s with tlb := adapterFlushTlbByAsid s.tlb a } executingCore
+      (Architecture.encodeAsidInvalidation a)) c).entries := he
+  by_cases hc : c = executingCore
+  · subst hc
+    simp only [Architecture.tlbInvalidateOnCore, Architecture.setTlbOnCore_tlbOnCore_self] at he1
+    obtain ⟨hmem, hnm⟩ := (Architecture.mem_applyTlbInvalidation_iff _ _ e).1 he1
+    have hne : e.asid ≠ a := fun hA => by rw [hMatch hA] at hnm; cases hnm
+    exact Or.inl (hFr (hOther c e hmem hne))
+  · rw [Architecture.tlbInvalidateOnCore_tlbOnCore_ne _ _ (Ne.symm hc)] at he1
+    have hmem : e ∈ (Architecture.tlbOnCore s c).entries := he1
+    by_cases hA : e.asid = a
+    · right
+      rcases Architecture.postShootdownRoundCoalescing_covered s.tlbShootdown executingCore
+          (Architecture.shootdownTargets_nodup executingCore)
+          (Architecture.encodeAsidInvalidation a) c
+          ((Architecture.mem_shootdownTargets_iff executingCore c).mpr hc) with hd | ⟨d', hd', hop⟩
+      · exact ⟨_, hd, hMatch hA⟩
+      · exact ⟨d', hd', by rw [hop]; exact Architecture.tlbEntryMatches_vmalle1 e⟩
+    · exact Or.inl (hFr (hOther c e hmem hA))
+
+/-- A store into an untyped's slot writes no TLB view and no shootdown state. -/
+theorem storeUntypedWith_tlbViews (st : SystemState) (w : SeLe4n.ObjId)
+    (f : UntypedObject → UntypedObject) :
+    (st.storeUntypedWith w f).perCoreTlb = st.perCoreTlb ∧
+      (st.storeUntypedWith w f).tlbShootdown = st.tlbShootdown := by
+  cases hW : st.objects[w]? with
+  | none => unfold SystemState.storeUntypedWith; rw [hW]; exact ⟨rfl, rfl⟩
+  | some o =>
+    cases o with
+    | untyped U =>
+      have hS := SystemState.storeObject_untyped_eq_storeUntypedWith hW f
+      exact ⟨storeObject_perCoreTlb_eq _ _ _ _ hS, storeObject_tlbShootdown_eq _ _ _ _ hS⟩
+    | _ => all_goals (unfold SystemState.storeUntypedWith; rw [hW]; exact ⟨rfl, rfl⟩)
+
+/-- The unrecord writes no TLB view and no shootdown state. -/
+theorem retireUnrecord_tlbViews (recorder : Nat) (x : SeLe4n.ObjId) (st : SystemState) :
+    (retireUnrecord recorder x st).perCoreTlb = st.perCoreTlb ∧
+      (retireUnrecord recorder x st).tlbShootdown = st.tlbShootdown := by
+  have hRe : ∀ (kids : List UntypedChild) (s : SystemState),
+      (reparentChildren recorder kids s).perCoreTlb = s.perCoreTlb ∧
+        (reparentChildren recorder kids s).tlbShootdown = s.tlbShootdown := by
+    intro kids
+    induction kids with
+    | nil => intro s; exact ⟨rfl, rfl⟩
+    | cons c rest ih =>
+      intro s
+      simp only [reparentChildren]
+      obtain ⟨h1, h2⟩ := ih (s.storeUntypedWith c.objId
+        fun U => { U with parent := recorderParent recorder })
+      obtain ⟨h3, h4⟩ := storeUntypedWith_tlbViews s c.objId
+        (fun U => { U with parent := recorderParent recorder })
+      exact ⟨h1.trans h3, h2.trans h4⟩
+  unfold retireUnrecord adoptChildren
+  dsimp only
+  split
+  · exact hRe _ _
+  · obtain ⟨h1, h2⟩ := hRe (retiredChildren st x) st
+    obtain ⟨h3, h4⟩ := storeUntypedWith_tlbViews
+      (reparentChildren recorder (retiredChildren st x) st)
+      (SeLe4n.ObjId.ofNat (recorder - 1))
+      (fun U => { U with children := childListAdopt U.children x (retiredChildren st x) })
+    exact ⟨h3.trans h1, h4.trans h2⟩
+
+/-- The unrecord leaves every ASID resolving as it did: it writes untypeds
+alone, and the ASID table not at all. -/
+theorem retireUnrecord_resolveAsidRoot (recorder : Nat) (x : SeLe4n.ObjId) (st : SystemState)
+    (hInv : st.objects.invExt) (hSz : st.objects.size < st.objects.capacity) (b : SeLe4n.ASID) :
+    Architecture.resolveAsidRoot (retireUnrecord recorder x st) b =
+      Architecture.resolveAsidRoot st b := by
+  obtain ⟨-, -, -, -, -, hK⟩ := retireUnrecord_frame recorder x st hInv hSz
+  have hR : ∀ oid, (retireUnrecord recorder x st).getVSpaceRoot? oid = st.getVSpaceRoot? oid := by
+    intro oid
+    unfold SystemState.getVSpaceRoot?
+    rcases hK oid with h | ⟨U, U', hU, hU', -⟩
+    · rw [h]
+    · rw [hU, hU']
+  unfold Architecture.resolveAsidRoot
+  rw [retireUnrecord_asidTable]
+  cases st.asidTable[b]? with
+  | none => rfl
+  | some oid => dsimp only; rw [hR oid]
+
+/-- The retire of a carved object writes no TLB view and no shootdown state. -/
+theorem retireCarvedObject_tlbViews (st : SystemState) (id : SeLe4n.ObjId) :
+    (retireCarvedObject st id).perCoreTlb = st.perCoreTlb ∧
+      (retireCarvedObject st id).tlbShootdown = st.tlbShootdown := by
+  unfold retireCarvedObject; split <;> exact ⟨rfl, rfl⟩
+
+open SeLe4n.Kernel.RobinHood in
+/-- The retire of a carved object leaves every ASID resolving as it did,
+except the ASID of a root it erases. -/
+theorem retireCarvedObject_resolveAsidRoot_ne (st : SystemState) (id : SeLe4n.ObjId)
+    (hInv : st.objects.invExt) (hSz : st.objects.size < st.objects.capacity)
+    (hAsidK : st.asidTable.invExtK) {b : SeLe4n.ASID}
+    (hb : ∀ root, st.getVSpaceRoot? id = some root → b ≠ root.asid) :
+    Architecture.resolveAsidRoot (retireCarvedObject st id) b =
+      Architecture.resolveAsidRoot st b := by
+  have hA : (retireCarvedObject st id).asidTable[b]? = st.asidTable[b]? := by
+    unfold retireCarvedObject
+    split
+    · dsimp only
+      cases hR : st.getVSpaceRoot? id with
+      | none => rfl
+      | some root =>
+        exact st.asidTable.getElem?_erase_ne_K root.asid b
+          (fun h => hb root hR (eq_of_beq h).symm) hAsidK
+    · rfl
+  have hR : ∀ oid, oid ≠ id →
+      (retireCarvedObject st id).getVSpaceRoot? oid = st.getVSpaceRoot? oid := by
+    intro oid hne
+    unfold SystemState.getVSpaceRoot?
+    rw [retireCarvedObject_objects_ne st id oid hne hInv hSz]
+  have hSelf : (retireCarvedObject st id).getVSpaceRoot? id = none ∨
+      (retireCarvedObject st id).getVSpaceRoot? id = st.getVSpaceRoot? id := by
+    unfold retireCarvedObject
+    split
+    · left
+      unfold SystemState.getVSpaceRoot?
+      dsimp only
+      rw [show (st.objects.erase id)[id]? = none from
+        RHTable.getElem?_erase_self st.objects id hInv]
+    · right; rfl
+  unfold Architecture.resolveAsidRoot
+  rw [hA]
+  cases st.asidTable[b]? with
+  | none => rfl
+  | some oid =>
+    dsimp only
+    by_cases h : oid = id
+    · subst h
+      rcases hSelf with h0 | h0
+      · rw [h0]
+        cases hO : st.getVSpaceRoot? oid with
+        | none => rfl
+        | some root => dsimp only; rw [if_neg (Ne.symm (hb root hO))]
+      · rw [h0]
+    · rw [hR oid h]
+
+/-- WS-SX SX43 (review): **the final-delete retire keeps every core's cached
+translations admissible** (`tlbInvalidationConsistent_perCore`) from a
+quiescent shootdown state.  The unrecord and the erase write no TLB view and
+leave every other ASID resolving as it did; a root's ASID is released by
+`asidReleaseRound`, which retires the ASID's entries on the executing core's
+own view and covers them on every other core
+(`asidReleaseRound_preserves_tlbInvalidationConsistent_perCore`). -/
+theorem retireRecordedObject_preserves_tlbInvalidationConsistent_perCore
+    (ec : Concurrency.CoreId) (recorder : Nat) (x : SeLe4n.ObjId) {st : SystemState}
+    (hq : Architecture.shootdownQuiescent st.tlbShootdown)
+    (hC : Architecture.tlbInvalidationConsistent_perCore st)
+    (hInv : st.objects.invExt) (hSz : st.objects.size < st.objects.capacity)
+    (hAsidK : st.asidTable.invExtK) :
+    Architecture.tlbInvalidationConsistent_perCore (retireRecordedObject ec recorder x st) := by
+  have hCon : ∀ c, ∀ e ∈ (Architecture.tlbOnCore st c).entries,
+      Architecture.tlbEntryConsistent st e :=
+    fun c e he => Architecture.tlbEntryConsistent_of_ok_of_quiescent hq (hC c e he)
+  obtain ⟨hInv1, hSz1, -⟩ := retireUnrecord_frame recorder x st hInv hSz
+  obtain ⟨hV1, -⟩ := retireUnrecord_tlbViews recorder x st
+  have hA1 : (retireUnrecord recorder x st).asidTable.invExtK := by
+    rw [retireUnrecord_asidTable]; exact hAsidK
+  have hRes1 := retireUnrecord_resolveAsidRoot recorder x st hInv hSz
+  generalize hS1 : retireUnrecord recorder x st = st1 at hInv1 hSz1 hV1 hA1 hRes1
+  have hMem : ∀ c e, e ∈ (Architecture.tlbOnCore (retireCarvedObject st1 x) c).entries →
+      e ∈ (Architecture.tlbOnCore st c).entries := by
+    intro c e he
+    unfold Architecture.tlbOnCore at he ⊢
+    rw [(retireCarvedObject_tlbViews st1 x).1, hV1] at he
+    exact he
+  have hKeep : ∀ e, Architecture.tlbEntryConsistent st e →
+      (∀ root, st1.getVSpaceRoot? x = some root → e.asid ≠ root.asid) →
+      Architecture.tlbEntryConsistent (retireCarvedObject st1 x) e := by
+    intro e ⟨rid, r, hr, hl⟩ hne
+    refine ⟨rid, r, ?_, hl⟩
+    rw [retireCarvedObject_resolveAsidRoot_ne st1 x hInv1 hSz1 hA1 hne, hRes1]
+    exact hr
+  unfold retireRecordedObject
+  rw [hS1]
+  dsimp only
+  cases hX : st1.getVSpaceRoot? x with
+  | some root =>
+    dsimp only
+    refine asidReleaseRound_preserves_tlbInvalidationConsistent_perCore ec root.asid ?_
+    intro c e he hne
+    exact hKeep e (hCon c e (hMem c e he)) (fun r hr => by
+      rw [hX] at hr; cases hr; exact hne)
+  | none =>
+    dsimp only
+    intro c e he
+    exact Or.inl (hKeep e (hCon c e (hMem c e he)) (fun r hr => by rw [hX] at hr; cases hr))
+
 /-- **The passive kernel kinds**, read off a key: an endpoint, a notification,
 a reply or a CNode (`passiveKindAt`). -/
 def passiveKernelObject : Option KernelObject → Prop

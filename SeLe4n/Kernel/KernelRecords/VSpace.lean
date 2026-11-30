@@ -329,7 +329,8 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore {ec : Concurrency.Core
 /-- **The frame's mapping tag**: the epoch written into the root, then the
 frame's counter advanced. -/
 theorem tagFrameMapping {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr} {frameId : SeLe4n.ObjId}
-    {e : Nat} {st st' : SystemState} (h : _root_.SeLe4n.Kernel.tagFrameMapping asid vaddr frameId st
+    {perms : PagePermissions}
+    {e : Nat} {st st' : SystemState} (h : _root_.SeLe4n.Kernel.tagFrameMapping asid vaddr frameId perms st
       = .ok (e, st')) : RecordsStage st st' := by
   obtain ⟨f, rootId, root, st1, hF, hR, -, h1, h2⟩ := tagFrameMapping_ok asid vaddr frameId st st' e h
   have hRootPre := (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR).2.1

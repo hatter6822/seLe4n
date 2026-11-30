@@ -1080,10 +1080,17 @@ refusal is read where it is, never rebuilt. -/
                     RefusalCarrying.ofChecked false (fun st => st)
                       (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
               else
-                RefusalCarrying.ofChecked (vspaceMapAdmittedAt st args frameCap frame rootId)
-                  (fun st => vspaceMapPerformAt executingCore args.asid args.vaddr frame.base
-                    args.perms rootId (frameCapObjId frameCap) frameCnode frameSlot st)
-                  (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+                -- A fresh mapping: the frame's own refusals first, read before
+                -- any write and answered on the state the call was made in
+                -- (`vspaceMapOrRemapFromFrameCap_of_frameRefused`), so the
+                -- per-frame W^X refusal (WS-SX SX43) holds no state.
+                match frameMappingAdmissible frameCap frame args.perms with
+                | .error e => .error (e, st)
+                | .ok () =>
+                  RefusalCarrying.ofChecked (vspaceMapAdmittedAt st args frameCap frame rootId)
+                    (fun st => vspaceMapPerformAt executingCore args.asid args.vaddr frame.base
+                      args.perms rootId (frameCapObjId frameCap) frameCnode frameSlot st)
+                    (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
     | _ => .error (.invalidCapability 0, st)
   | .vspaceUnmap =>
     match cap.target with
@@ -1901,11 +1908,21 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
                 · apply RefusalCarrying.ofChecked_eq
                   intro h
                   cases h
-            · apply RefusalCarrying.ofChecked_eq
-              intro hA
-              simp only [dispatchInvocationBy, hD, hX, hO,
-                vspaceMapOrRemapFromFrameCap_of_admitted tid executingCore args st frameSlot frameCap
-                  frame rootId hRs hA]
+            · next hLive =>
+              have hLive' : capabilityMappingLive st frameCap = false := by simpa using hLive
+              cases hFA : frameMappingAdmissible frameCap frame args.perms with
+              | error e =>
+                simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO,
+                  vspaceMapOrRemapFromFrameCap_of_frameRefused tid executingCore args st
+                    frameSlot frameCap frame e hRs hLive' hFA]
+              | ok u =>
+                cases u
+                dsimp only
+                apply RefusalCarrying.ofChecked_eq
+                intro hA
+                simp only [dispatchInvocationBy, hD, hX, hO,
+                  vspaceMapOrRemapFromFrameCap_of_admitted tid executingCore args st frameSlot
+                    frameCap frame rootId hRs hA]
     all_goals rfl
   case vspaceUnmap =>
     cases target

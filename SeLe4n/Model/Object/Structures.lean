@@ -747,6 +747,15 @@ structure FrameObject where
       makes (`FrameMapping.epoch`, `VSpaceRoot.mappingEpochs`) and advances it,
       so no two mappings of one frame share an epoch while the frame exists. -/
   mapEpoch : Nat := 0
+  /-- **WS-SX SX43 (D72): the frame's sticky write-or-execute mode**, as two
+      flags: unset (neither), write (`writeMode`) or execute (`executeMode`).
+      The first mapping that grants write or execute sets its flag
+      (`withMappingMode`), Page_Map refuses a mapping granting the other right
+      (`modeConflicts`), so the two are never both set, and nothing clears
+      them while the frame exists: only a retype makes a frame, unset. -/
+  writeMode : Bool := false
+  /-- WS-SX SX43 (D72): the execute half of the frame's mode (`writeMode`). -/
+  executeMode : Bool := false
   deriving Repr, DecidableEq
 
 namespace FrameObject
@@ -758,6 +767,67 @@ def wellFormed (f : FrameObject) : Prop :=
 
 instance (f : FrameObject) : Decidable f.wellFormed :=
   inferInstanceAs (Decidable (_ = _))
+
+/-- **WS-SX SX43 (D72): the frame's mode refuses a mapping granting the right
+it excludes**: a frame mapped writable no executable mapping, a frame mapped
+executable no writable one, until it is retyped.  Per-frame W^X, seLe4n
+hardening beyond seL4's ABI. -/
+@[inline] def modeConflicts (f : FrameObject) (p : PagePermissions) : Bool :=
+  (f.writeMode && p.execute) || (f.executeMode && p.write)
+
+/-- **WS-SX SX43 (D72): the mode a mapping leaves**: the first mapping that
+grants write or execute sets that flag; a set flag stays. -/
+@[inline] def withMappingMode (p : PagePermissions) (f : FrameObject) : FrameObject :=
+  { f with writeMode := f.writeMode || p.write, executeMode := f.executeMode || p.execute }
+
+/-- **WS-SX SX43 (D72): the frame's mode admits a mapping's rights**: a
+writable mapping only while the mode is write alone, an executable one only
+while it is execute alone, and a mapping granting neither always. -/
+def modeAdmits (f : FrameObject) (p : PagePermissions) : Prop :=
+  (p.write = true → f.writeMode = true ∧ f.executeMode = false) ∧
+    (p.execute = true → f.executeMode = true ∧ f.writeMode = false)
+
+/-- **One frame's mode admits at least what another's admits.** -/
+def modeLe (f f' : FrameObject) : Prop := ∀ p, f.modeAdmits p → f'.modeAdmits p
+
+theorem modeLe_refl (f : FrameObject) : f.modeLe f := fun _ h => h
+
+/-- **A mapping its frame's mode does not refuse only widens what the mode
+admits.** -/
+theorem modeLe_withMappingMode {f : FrameObject} {p : PagePermissions}
+    (hC : f.modeConflicts p = false) (hWx : p.wxCompliant = true) :
+    f.modeLe (f.withMappingMode p) := by
+  intro q hq
+  unfold modeConflicts at hC
+  unfold PagePermissions.wxCompliant at hWx
+  obtain ⟨hqw, hqx⟩ := hq
+  unfold modeAdmits withMappingMode
+  dsimp only
+  cases hw : f.writeMode <;> cases hx : f.executeMode <;> cases hpw : p.write <;>
+    cases hpx : p.execute <;> cases hqw' : q.write <;> cases hqx' : q.execute <;>
+    simp_all
+
+/-- **The mode a mapping leaves admits it**, when the mode does not refuse it
+and it is W^X compliant. -/
+theorem modeAdmits_withMappingMode {f : FrameObject} {p : PagePermissions}
+    (hC : f.modeConflicts p = false) (hWx : p.wxCompliant = true) :
+    (f.withMappingMode p).modeAdmits p := by
+  unfold modeConflicts at hC
+  unfold PagePermissions.wxCompliant at hWx
+  unfold modeAdmits withMappingMode
+  dsimp only
+  cases hw : f.writeMode <;> cases hx : f.executeMode <;> cases hpw : p.write <;>
+    cases hpx : p.execute <;> simp_all
+
+/-- **No frame's mode admits a writable and an executable mapping.** -/
+theorem modeAdmits_not_execute_of_write {f : FrameObject} {p q : PagePermissions}
+    (hp : f.modeAdmits p) (hw : p.write = true) (hq : f.modeAdmits q) : q.execute = false := by
+  cases hx : q.execute
+  · rfl
+  · have h1 := (hp.1 hw).2
+    have h2 := (hq.2 hx).1
+    rw [h1] at h2
+    cases h2
 
 end FrameObject
 

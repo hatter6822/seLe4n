@@ -70,9 +70,10 @@ def rootServerBufferPerms : PagePermissions :=
 
 /-- The buffer frame: the reservation's first page, mapped once, so its next
     mapping takes epoch 1 (`tagFrameMapping` hands the current epoch and
-    advances it). -/
+    advances it).  WS-SX SX43 (D72): that mapping is writable, so the frame's
+    mode is write, as the map would have left it. -/
 def rootServerFrame (r : RootServerReservation) : FrameObject :=
-  { base := r.pageAddr 0, mapEpoch := 1 }
+  { base := r.pageAddr 0, mapEpoch := 1, writeMode := true }
 
 /-- The level-`l` table: the reservation's page `l`, installed in address space
     `vsId` at the slot the walk to the buffer address takes. -/
@@ -1100,7 +1101,7 @@ theorem installRootServer_liveMappingsRecorded {config : PlatformConfig} {ist : 
         · rename_i h5; subst h5; rw [hC] at hf; cases hf
         split
         · rename_i h6; subst h6; rw [hT] at hf; cases hf
-        · exact hf), rfl⟩)
+        · exact hf), rfl, FrameObject.modeLe_refl _⟩)
   refine ⟨?_, ?_⟩
   · intro rid root v p perms ep hR hM hE
     rw [hO] at hR; unfold rootServerObjects at hR
@@ -1123,19 +1124,19 @@ theorem installRootServer_liveMappingsRecorded {config : PlatformConfig} {ist : 
         rw [RHTable.getElem?_insert_self _ _ _ ((hShape _ _ hV).1.2.2.2.2.1 vs rfl).2.2.2.1] at hE
         cases hM; cases hE
         refine ⟨⟨t.cspaceRoot, r.cnodeSlot 0⟩, rootServerFrameCap r vs.asid, r.objId 0,
-          rootServerFrame r, ?_, rfl, ?_, rfl, rfl⟩
+          rootServerFrame r, ?_, rfl, ?_, rfl, ⟨fun _ => ⟨rfl, rfl⟩, fun h => nomatch h⟩, rfl⟩
         · rw [SystemState.slotCapAt_eq_bind, hO, rootServerObjects_cnode hT hC hV hI]
           exact rootServerCNode_lookup_frame r vs.asid cn hIn
         · rw [hO, rootServerObjects_frame]
       · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun h => hv (eq_of_beq h)) hvs] at hM
         rw [RHTable.getElem?_insert_ne _ _ _ _ (fun h => hv (eq_of_beq h))
           ((hShape _ _ hV).1.2.2.2.2.1 vs rfl).2.2.2.1] at hE
-        exact hKept _ _ _ _ (hMaps.1 _ vs v p perms ep hV hM hE)
+        exact hKept _ _ _ _ _ (hMaps.1 _ vs v p perms ep hV hM hE)
     split at hR
     · rename_i h5; cases hR
     split at hR
     · rename_i h6; cases hR
-    · exact hKept _ _ _ _ (hMaps.1 rid root v p perms ep hR hM hE)
+    · exact hKept _ _ _ _ _ (hMaps.1 rid root v p perms ep hR hM hE)
   · intro tid t' s cap hT' hc
     rcases rootServerObjects_cases r t cn vs (fun k => ist.state.objects[k]?) tid with
       e | ⟨i, hi, e⟩ | e | e | e
