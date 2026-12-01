@@ -1336,7 +1336,10 @@ def check_fresh() -> int:
 def build(jobs: int) -> int:
     PROVENANCE.unlink(missing_ok=True)
     tc = toolchain()
-    print(f"[1/8] toolchain {tc['version']} ({tc['githash'][:12]})")
+    fixture_failures = toolchain_fixture_failures(tc)
+    if fixture_failures:
+        raise Refused("the dropped-value check failed on its fixture: " + "; ".join(fixture_failures))
+    print(f"[1/8] toolchain {tc['version']} ({tc['githash'][:12]}); dropped-value fixture refused and classified")
     closure = elaborator_closure()
     package, stdlib = classify_closure(closure, lake_modules(), staged_modules())
     print(f"[2/8] closure: {len(package)} package + {len(stdlib)} stdlib modules "
@@ -1461,6 +1464,61 @@ def _refused(fn, *args, **kwargs) -> bool:
 
 def _units(**objs: tuple[list[str], list[str]]) -> Symbols:
     return {f"lib.a[{name}.o]": (set(d), set(u)) for name, (d, u) in objs.items()}
+
+
+def toolchain_fixture_failures(tc: dict[str, str]) -> list[str]:
+    """The dropped-value check through the real tools, before any module compiles.
+
+    The toolchain's clang, with the archive's own flags, on a fixture whose
+    dropped `x_2` holds the owned result of `l_owned`: it must be refused, and
+    the same diagnostic over a scalar classified.  A build whose tools no longer
+    let the check see that difference is refused."""
+    failures: list[str] = []
+
+    def expect(label: str, ok: bool) -> None:
+        if not ok:
+            failures.append(label)
+
+    rets = {"l_flag": "u8", "l_unit": "void", "l_owned": "obj", "l_maybe": "tobj"}.get
+    flags = compile_flags(tc)
+    fixture = """#include <lean/lean.h>
+lean_object* l_owned(lean_object*);
+uint8_t l_flag(lean_object*);
+LEAN_EXPORT lean_object* l_f(lean_object* x_1) {
+{
+@DECL@ x_2; uint8_t x_3; lean_object* x_4;
+x_2 = @CALL@(x_1);
+x_3 = l_flag(x_1);
+x_4 = lean_box(0);
+return x_1;
+}
+}
+"""
+
+    def fixture_classes(decl: str, call: str) -> dict[str, str | None]:
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "fixture.c"
+            source.write_text(fixture.replace("@DECL@", decl).replace("@CALL@", call))
+            result = run([tc["clang"], *flags, "-c", str(source), "-o", str(Path(tmp) / "fixture.o")])
+            counts, unexplained = classify_diagnostics(result.stderr)
+            if unexplained or counts["unused-but-set-variable"] != 3:
+                return {"diagnostics": f"{counts} {unexplained}"}
+            instances = dropped_instances(result.stderr, source)
+            facts = dropped_c_facts(source, tc, flags, {o: n for o, (_, n) in instances.items()})
+            ir_vars = {"x_2": "obj", "x_3": "u8", "x_4": "tagged"}
+            return {f["name"]: classify_dropped(instances[f["offset"]][0], f, ir_vars[f["name"]], rets)
+                    for f in facts}
+
+    got = fixture_classes("lean_object*", "l_owned")
+    expect(f"fixture: an owned call's dropped result refused, its siblings classified ({got})",
+           got == {"x_2": None, "x_3": "scalar", "x_4": "boxed"})
+    # The relation broken, the message kept: the same `variable 'x_2' set but
+    # not used`, once over a scalar the call returns and once over the heap
+    # object.
+    got = fixture_classes("uint8_t", "l_flag")
+    expect(f"fixture: the same diagnostic over a scalar is classified ({got})",
+           got == {"x_2": "scalar", "x_3": "scalar", "x_4": "boxed"})
+    return failures
 
 
 def self_test() -> int:
@@ -1619,48 +1677,9 @@ def self_test() -> int:
     ]:
         expect(f"dropped value: {label}", classify_dropped(*args) == want)
 
-    # The same check through the real tools: the toolchain's clang, with the
-    # archive's own flags, on a fixture whose dropped `x_2` holds the owned
-    # result of `l_owned`.  The fixture's IR is the table above.
-    tc = toolchain()
-    flags = compile_flags(tc)
-    fixture = """#include <lean/lean.h>
-lean_object* l_owned(lean_object*);
-uint8_t l_flag(lean_object*);
-LEAN_EXPORT lean_object* l_f(lean_object* x_1) {
-{
-@DECL@ x_2; uint8_t x_3; lean_object* x_4;
-x_2 = @CALL@(x_1);
-x_3 = l_flag(x_1);
-x_4 = lean_box(0);
-return x_1;
-}
-}
-"""
-
-    def fixture_classes(decl: str, call: str) -> dict[str, str | None]:
-        with tempfile.TemporaryDirectory() as tmp:
-            source = Path(tmp) / "fixture.c"
-            source.write_text(fixture.replace("@DECL@", decl).replace("@CALL@", call))
-            result = run([tc["clang"], *flags, "-c", str(source), "-o", str(Path(tmp) / "fixture.o")])
-            counts, unexplained = classify_diagnostics(result.stderr)
-            if unexplained or counts["unused-but-set-variable"] != 3:
-                return {"diagnostics": f"{counts} {unexplained}"}
-            instances = dropped_instances(result.stderr, source)
-            facts = dropped_c_facts(source, tc, flags, {o: n for o, (_, n) in instances.items()})
-            ir_vars = {"x_2": "obj", "x_3": "u8", "x_4": "tagged"}
-            return {f["name"]: classify_dropped(instances[f["offset"]][0], f, ir_vars[f["name"]], rets)
-                    for f in facts}
-
-    got = fixture_classes("lean_object*", "l_owned")
-    expect(f"fixture: an owned call's dropped result refused, its siblings classified ({got})",
-           got == {"x_2": None, "x_3": "scalar", "x_4": "boxed"})
-    # The relation broken, the message kept: the same `variable 'x_2' set but
-    # not used`, once over a scalar the call returns and once over the heap
-    # object.
-    got = fixture_classes("uint8_t", "l_flag")
-    expect(f"fixture: the same diagnostic over a scalar is classified ({got})",
-           got == {"x_2": "scalar", "x_3": "scalar", "x_4": "boxed"})
+    # The same check through the real tools runs where the tools are: at the
+    # start of every archive build (`toolchain_fixture_failures`), since Tier 0
+    # has no Lean toolchain.
 
     bi = {"cb": ({"__adddf3", "sin", "pow"}, set())}
     got = classify_unresolved({"lean_alloc_small", "lean_inc", "__adddf3", "ffi_x", "sin", "lean_io_x"},

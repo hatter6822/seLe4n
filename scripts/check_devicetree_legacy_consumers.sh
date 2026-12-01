@@ -14,7 +14,7 @@
 #   - `classifyMemoryRegionChecked`   (Option MemoryKind)
 #
 # `classifyMemoryRegion`, which defaulted an unmapped region to `.ram`, was
-# removed at `v0.37.76` with its bridge theorems, once nothing but its own
+# removed at `v0.37.78` with its bridge theorems, once nothing but its own
 # compatibility theorems used it; like `findMemoryRegProperty` it may now be
 # named nowhere.
 #
@@ -40,7 +40,7 @@ unauthorized=""
 # an exemption for a removed symbol lets it be reintroduced at exactly the
 # place it was deleted from.  Neither symbol is declared any more
 # (`findMemoryRegProperty` removed at `v0.34.117`, `classifyMemoryRegion` at
-# `v0.37.76`), so the exemption is gone and both are scanned everywhere.  The
+# `v0.37.78`), so the exemption is gone and both are scanned everywhere.  The
 # rule, stated so the next legacy symbol inherits it: exempt the host file for
 # a symbol the host file still declares, and for no other.
 # The scan reads each file's **code view**, not its raw text.  A symbol named in
