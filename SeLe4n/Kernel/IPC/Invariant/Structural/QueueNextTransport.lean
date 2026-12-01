@@ -32,9 +32,6 @@ well-formedness witnesses, `storeObject` frame lemmas for
 preservation theorems compose.
 -/
 
--- AN3-C: linter directives inherited from parent Structural.lean.
-set_option linter.unusedVariables false
-
 namespace SeLe4n.Kernel
 
 open SeLe4n.Model
@@ -1710,9 +1707,6 @@ theorem storeTcbQueueLinks_append_preserves_tcbQueueChainAcyclic
     (hStep1 : storeTcbQueueLinks st1 tailTid prevT pprevT (some newTid) = .ok st2)
     (hStep2 : storeTcbQueueLinks st2 newTid (some tailTid) pprevN none = .ok stF)
     (hNe : tailTid.toObjId ≠ newTid.toObjId)
-    (hTailNext : ∀ t, st1.objects[tailTid.toObjId]? = some (.tcb t) → t.queueNext = none)
-    (hNoFwd : ∀ (a : SeLe4n.ThreadId) (tA : TCB), st1.objects[a.toObjId]? = some (.tcb tA) →
-      tA.queueNext ≠ some newTid)
     (hAcyclic : tcbQueueChainAcyclic st1) :
     tcbQueueChainAcyclic stF := by
   -- Step 2 clears newTid.next. Acyclicity preserved from st2.
@@ -2590,8 +2584,6 @@ theorem endpointQueueEnqueue_preserves_dualQueueSystemInvariant
                         pairB.2 st2B st3B tailTid enqueueTid
                         tailTcb.queuePrev tailTcb.queuePPrev (some (QueuePPrev.tcbNext tailTid))
                         hObjInvB hSt2B hSt3B hNeTailEnq
-                        (fun t h => by rw [hTailInPB] at h; cases h; exact hTailNextNone)
-                        hNoFwd
                         (storeObject_nonTcb_preserves_tcbQueueChainAcyclic st pairB.2 endpointId _ (fun _ h => by cases h) hObjInv hStoreEpB hAcyclic)
                       -- **WS-RR RR8.3**: the tail keeps its own pair and the
                       -- new node is written `(some tailTid, .tcbNext tailTid)`

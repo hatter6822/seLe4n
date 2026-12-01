@@ -147,9 +147,9 @@ private def setIpcBufferFromSlot (st : SystemState) (slot addr : Nat) :
     SeLe4n.Kernel.Concurrency.bootCoreId st ⟨ThreadId.ofNat 90, by decide⟩ (ObjId.ofNat 91)
     (SeLe4n.Slot.ofNat slot) (SeLe4n.VAddr.ofNat addr))
 
-/-- An empty CNode with depth/radix sized for ABI-decoded slot indices.  The
-default `radixWidth = 16` is large enough for every test's chosen slots. -/
-private def mkEmptyCNode (depth : Nat := 16) : CNode :=
+/-- An empty CNode with radix sized for ABI-decoded slot indices: a
+`radixWidth = 16` is large enough for every test's chosen slots. -/
+private def mkEmptyCNode : CNode :=
   (SeLe4n.Model.CNode.ofSlots 16 SeLe4n.UniqueSlotMap.empty)
 
 /-- Build a `SyscallDecodeResult` directly so decode-helper rows (rights >
@@ -358,7 +358,7 @@ private def row_nullCapability_mint : KernelErrorRejection :=
       let cnodeId : ObjId := ObjId.ofNat 100
       let srcSlot : SeLe4n.Slot := SeLe4n.Slot.ofNat 0
       let dstSlot : SeLe4n.Slot := SeLe4n.Slot.ofNat 1
-      let cn : CNode := (mkEmptyCNode).insert srcSlot Capability.null
+      let cn : CNode := mkEmptyCNode.insert srcSlot Capability.null
       let st : SystemState := { (default : SystemState) with
         objects := (default : SystemState).objects.insert cnodeId
           (.cnode cn) }
@@ -450,7 +450,7 @@ private def row_targetSlotOccupied : KernelErrorRejection :=
       let slot : SeLe4n.Slot := SeLe4n.Slot.ofNat 0
       let occupant : Capability :=
         { target := .object (ObjId.ofNat 200), rights := AccessRightSet.empty, }
-      let cn : CNode := (mkEmptyCNode).insert slot occupant
+      let cn : CNode := mkEmptyCNode.insert slot occupant
       let st : SystemState := { (default : SystemState) with
         objects := (default : SystemState).objects.insert cnodeId
           (.cnode cn) }
@@ -892,7 +892,7 @@ private def row_untypedTypeMismatch : KernelErrorRejection :=
       let authCap : Capability :=
         { target := .object untypedId
           rights := AccessRightSet.singleton .write }
-      let cn : CNode := (mkEmptyCNode).insert (SeLe4n.Slot.ofNat 0) authCap
+      let cn : CNode := mkEmptyCNode.insert (SeLe4n.Slot.ofNat 0) authCap
       let st : SystemState := { (default : SystemState) with
         objects := ((default : SystemState).objects.insert untypedId
           (.notification n)).insert cnodeId (.cnode cn) }
@@ -921,7 +921,7 @@ private def row_childIdSelfOverwrite : KernelErrorRejection :=
       let authCap : Capability :=
         { target := .object untypedId
           rights := AccessRightSet.singleton .write }
-      let cn : CNode := (mkEmptyCNode).insert (SeLe4n.Slot.ofNat 0) authCap
+      let cn : CNode := mkEmptyCNode.insert (SeLe4n.Slot.ofNat 0) authCap
       let st : SystemState := { (default : SystemState) with
         objects := ((default : SystemState).objects.insert untypedId
           (.untyped ut)).insert cnodeId (.cnode cn) }
@@ -956,7 +956,7 @@ private def row_addressOutOfBounds_childExtent : KernelErrorRejection :=
       let authCap : Capability :=
         { target := .object untypedId
           rights := AccessRightSet.singleton .write }
-      let cn : CNode := (mkEmptyCNode).insert (SeLe4n.Slot.ofNat 0) authCap
+      let cn : CNode := mkEmptyCNode.insert (SeLe4n.Slot.ofNat 0) authCap
       let st : SystemState := { (default : SystemState) with
         objects := ((default : SystemState).objects.insert untypedId
           (.untyped ut)).insert cnodeId (.cnode cn) }
@@ -986,7 +986,7 @@ private def row_untypedDeviceRestriction : KernelErrorRejection :=
       let authCap : Capability :=
         { target := .object untypedId
           rights := AccessRightSet.singleton .write }
-      let cn : CNode := (mkEmptyCNode).insert (SeLe4n.Slot.ofNat 0) authCap
+      let cn : CNode := mkEmptyCNode.insert (SeLe4n.Slot.ofNat 0) authCap
       let st : SystemState := { (default : SystemState) with
         objects := ((default : SystemState).objects.insert untypedId
           (.untyped ut)).insert cnodeId (.cnode cn) }

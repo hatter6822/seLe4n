@@ -231,7 +231,7 @@ theorem Array.set_modify_same {γ : Type} (a : Array γ) (i : Nat) (g : γ → �
     simp only [Array.getElem_set, Array.getElem_modify]
     split <;> simp_all
 
-omit [Hashable α] in
+omit [BEq α] [Hashable α] in
 theorem backshiftLoop_congr_slots {A B : Array (Option (RHEntry α β))} (h : A = B)
     {i j : Nat} (hij : i = j) (fuel cap : Nat) (hA : A.size = cap) (hB : B.size = cap)
     (hpos : 0 < cap) :

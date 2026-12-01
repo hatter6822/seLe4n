@@ -487,7 +487,6 @@ theorem lookupServiceByRecordedRegistration_runQueueStage {epId : SeLe4n.ObjId} 
 theorem insertTcb_runQueueStage {st : SystemState} {tid : SeLe4n.ThreadId} {tcb tcb' : TCB}
     (hPre : st.objects[tid.toObjId]? = some (.tcb tcb))
     (h : ∀ c, tcb'.runLinkOn c = tcb.runLinkOn c) (hm : TCB.StepMono tcb tcb' := by exact ⟨id, id, by first | rfl | simp_all⟩)
-    (hW : tcb'.taintWords = tcb.taintWords := by taint_words_kept)
     (hY : tcb'.yieldToCode = tcb.yieldToCode := by first | rfl | simp_all)
     (hA : tcb'.threadState = tcb.threadState := by first | rfl | simp_all) :
     RunQueueStage st { st with objects := st.objects.insert tid.toObjId (.tcb tcb') } :=

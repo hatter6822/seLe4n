@@ -22,8 +22,6 @@ namespace SeLe4n.Kernel
 
 open SeLe4n.Model
 
-set_option linter.unusedVariables false
-
 -- ============================================================================
 -- Section 1: Primitive frame lemmas
 -- ============================================================================

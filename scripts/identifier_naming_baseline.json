@@ -253,9 +253,6 @@
  "ak9a_05_mmioReadByte_accepts_uart": {
   "tests/Ak9PlatformSuite.lean": 2
  },
- "ak9a_06_mmioRead_alias_matches_byte": {
-  "tests/Ak9PlatformSuite.lean": 2
- },
  "ak9a_07_mmioRead32_positive_success": {
   "tests/Ak9PlatformSuite.lean": 2
  },

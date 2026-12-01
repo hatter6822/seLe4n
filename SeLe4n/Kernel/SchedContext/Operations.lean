@@ -980,7 +980,7 @@ context, which reads only its budget and period) and a store that changes only
 the object table.  When they pass the configure's state is
 `schedContextConfigurePerform` (`schedContextConfigure_of_admitted`). -/
 @[inline] def schedContextConfigureAdmitted (st : SystemState) (vScId : ValidObjId)
-    (budget period : Nat) (extraRefills badge flags : UInt64) : Bool :=
+    (budget period : Nat) (_extraRefills _badge _flags : UInt64) : Bool :=
   match validateSchedContextParams budget period with
   | .error _ => false
   | .ok () =>
@@ -1102,7 +1102,7 @@ theorem schedContextConfigure_of_admitted (st : SystemState) (vScId : ValidObjId
           (KernelObject.schedContext (configuredSchedContext budget period extraRefills badge flags
              st.machine.timer (configureKeepsHead st sc budget period) sc)).objectType
             = true := by
-        rw [SystemState.releaseOnlyWrite.storeLeavesIndexAndTypes_eq hW hA]
+        rw [SystemState.releaseOnlyWrite.storeLeavesIndexAndTypes_eq hA]
         simpa [KernelObject.objectType] using hLeaves
       rw [storeObject_eq_of_leaves hLeavesC]
       have hSC' := hA.getSchedContext? (SchedContextId.ofObjId vScId.val)

@@ -907,15 +907,6 @@ theorem returnDonatedSchedContext_ok_implies_sc_bound
         exact ⟨sc, by unfold SystemState.getSchedContext?; rw [hObj], by simpa using hBne⟩
     | _ => simp only []; intro h; cases h
 
-/-- WS-ZA ZA6.33: the hand-back's context record keeps its refills
-(`SchedContext.refillsView`): it rebinds the context and rewrites its stack
-head. -/
-theorem donationReturnSchedContext_refillsView (sc : SchedContext)
-    (originalOwner : SeLe4n.ThreadId) (nextHead? : Option SeLe4n.ReplyId)
-    (newOwner? : Option SeLe4n.ThreadId) :
-    (donationReturnSchedContext sc originalOwner nextHead?).refillsView =
-      sc.refillsView := rfl
-
 /-- WS-ZA ZA6.33: `returnDonatedSchedContext` keeps every context's refill view
 but the returned one's, which it rebinds, and every queue's entries: the head
 pop reads no context, and the two thread stores are TCBs over TCBs with their

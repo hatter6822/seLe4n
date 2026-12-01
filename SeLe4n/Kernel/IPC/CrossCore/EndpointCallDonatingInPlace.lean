@@ -287,7 +287,7 @@ slot local, and the frame below it, if any, another reply whose slot is local.
 Read off the codes, so the test builds nothing.  Donor and server may be homed
 on different cores: the replenishment migration moves the context's release
 link in its slot whatever the cores. -/
-@[inline] def callDonationReady (st : SystemState) (caller r : SeLe4n.ThreadId) (ct rt : TCB)
+@[inline] def callDonationReady (st : SystemState) (caller _r : SeLe4n.ThreadId) (ct rt : TCB)
     (rid : SeLe4n.ReplyId) : Bool :=
   rt.scBindingScCode == 0 &&
   (match ct.scBindingScCode with

@@ -1655,7 +1655,7 @@ theorem roots_iff {st st' : SystemState} (h : finaliseWriteAny st st') (oid : Se
 
 /-- A store at a key holding a writable object, of its like. -/
 theorem of_insert {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObject}
-    (hInv : st.objects.invExt) (hPre : st.objects[k]? = some o) (hW : finaliseWritableAny o)
+    (hPre : st.objects[k]? = some o) (hW : finaliseWritableAny o)
     (hT : o'.objectType = o.objectType) (hS : o'.tcbSlots = o.tcbSlots)
     (hAt : st'.objects[k]? = some o')
     (hNe : ∀ oid, oid ≠ k → st'.objects[oid]? = st.objects[oid]?) :
@@ -1767,7 +1767,7 @@ theorem storeObject {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObje
   have hOldNR : ∀ r, o ≠ .vspaceRoot r := by
     intro r e; subst e; exact hW.not_vspaceRoot rfl
   refine ⟨storeObject_cdt_eq st st' k o' h, ?_, storeObject_preserves_objects_invExt st st' k o' hInv h,
-    finaliseWriteAny.of_insert hInv hPre hW hT hS (storeObject_objects_eq st st' k o' hInv h)
+    finaliseWriteAny.of_insert hPre hW hT hS (storeObject_objects_eq st st' k o' hInv h)
       (fun oid hne => storeObject_objects_ne st st' k oid o' hne hInv h),
     .storeObject_sameKind h hPre hT.symm⟩
   rw [storeObject_asidTable_non_vspaceRoot st st' k o' hNR h, hPre]
@@ -2893,7 +2893,7 @@ theorem unstack {s s1 : SystemState} {x : SeLe4n.ObjId}
     rw [SystemState.updateSchedContext_eq_of_some hG]
     have hI := f1.invExt
     exact ⟨rfl, rfl, RHTable_insert_preserves_invExt _ _ _ hI,
-      finaliseWriteAny.of_insert (o' := .schedContext { y with scReply := none }) hI
+      finaliseWriteAny.of_insert (o' := .schedContext { y with scReply := none })
         ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
         (Or.inl (finaliseWritable_schedContext y)) rfl rfl
         (by dsimp only; rw [RHTable_getElem?_eq_get?]
@@ -2927,7 +2927,7 @@ theorem cutUnstack {s s1 : SystemState} {scId : SeLe4n.SchedContextId}
     have hI := f1.invExt
     exact ⟨rfl, rfl, RHTable_insert_preserves_invExt _ _ _ hI,
       finaliseWriteAny.of_insert
-        (o' := .schedContext { y with scReply := none }) hI
+        (o' := .schedContext { y with scReply := none })
         ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
         (Or.inl (finaliseWritable_schedContext y)) rfl rfl
         (by dsimp only; rw [RHTable_getElem?_eq_get?]

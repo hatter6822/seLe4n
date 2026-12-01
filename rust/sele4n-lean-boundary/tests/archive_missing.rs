@@ -13,10 +13,10 @@
 #[test]
 fn the_boundary_layout_test_needs_the_compiled_lean_archives() {
     panic!(
-        "sele4n-lean-boundary: the compiled host Lean archives or the Lean toolchain were not \
-         found when this crate was built, so the boundary layout test did not run.  Run \
-         `scripts/test_lean_boundary_layout.sh`, which builds `SeLe4n:static` and \
-         `SeLe4nBoundaryProbes:static` and points the crate at them (SELE4N_LAKE_LIB_DIR, \
-         SELE4N_LEAN_LIBDIR)."
+        "sele4n-lean-boundary: when this crate was built it was {}, so the boundary layout \
+         test did not run.  Run `scripts/test_lean_boundary_layout.sh`, which builds \
+         `SeLe4n:static` and `SeLe4nBoundaryProbes:static` and points the crate at them \
+         (SELE4N_LAKE_LIB_DIR, SELE4N_LEAN_LIBDIR).",
+        env!("SELE4N_LEAN_BOUNDARY_MISSING")
     );
 }

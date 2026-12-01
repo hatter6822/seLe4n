@@ -1539,7 +1539,7 @@ theorem _root_.SeLe4n.Model.SystemState.RunQueueStage.rewriteObject_schedContext
     (hNc : sc'.notificationCode = sc.notificationCode := by first | rfl | simp_all) :
     RunQueueStage st (st.rewriteObject scId.toObjId (.schedContext sc') hA) :=
   (SystemState.RunQueueFrameStage.rewriteObject_schedContext h hA hRL hY hNc).withRefills
-    fun S hs hI _ _ _ _ h0 h4 => SystemState.refillsSoundExcept_close_keyless (st0 := st) (fun _ => rfl) hs h0 h4
+    fun _ hs hI _ _ _ _ h0 h4 => SystemState.refillsSoundExcept_close_keyless (st0 := st) (fun _ => rfl) hs h0 h4
       (SystemState.rewriteObject_schedContext_getSchedContext?_self st scId sc' hA hI) h
       (hWF (h0.1 scId sc hs h)) hK hBT
 
@@ -1989,7 +1989,7 @@ having left its slot and the target homed on `c` — and `c`'s reschedule. -/
 theorem yieldToLink_runQueueEntryStageOn {L : SeLe4n.ObjId → Prop} (st : SystemState)
     (c : Concurrency.CoreId) (s : SeLe4n.SchedContextId) (caller t : SeLe4n.ThreadId)
     (pC pT : SeLe4n.Priority) (hL : L caller.toObjId)
-    (hCur : st.scheduler.currentOnCore c = some caller) (hNe : t ≠ caller)
+    (hCur : st.scheduler.currentOnCore c = some caller)
     (hRun : st.runnable t) (hHome : st.homedOn t c)
     (hClear : st.objects.invExt → ∃ sc x, st.getSchedContext? s = some sc ∧
       sc.yieldFromCode = 0 ∧ st.getTcb? caller = some x ∧ x.yieldToCode = 0) :
@@ -2128,7 +2128,7 @@ theorem schedContextYieldToOnCore_runQueueEntryStage {s : SeLe4n.SchedContextId}
               Classical.not_not] at hLink
             have hc : home = c := Fin.ext hLink.1
             subst hc
-            exact yieldToLink_runQueueEntryStageOn st2 home s caller t _ _ hL hCur2 hNe hRunT
+            exact yieldToLink_runQueueEntryStageOn st2 home s caller t _ _ hL hCur2 hRunT
               hHome2 (fun _ => ⟨sc, cT, hSc, hF2 sc hSc, hCT, hY2 cT hCT⟩)
         · exact hSet _
 

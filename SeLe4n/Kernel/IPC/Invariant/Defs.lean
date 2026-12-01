@@ -8002,7 +8002,6 @@ theorem cleanupPreReceiveDonation_tcb_pendingReceiveReply_backward
   · obtain ⟨t, hPre, c, o, rfl⟩ := keepDonatedSchedContext_tcb_rewrite hObjInv h _ tcb' hT
     exact ⟨t, hPre, rfl⟩
 
-set_option linter.unusedSimpArgs false in
 /-- WS-OD OD3.2 (was IPC de-threading D3): `cleanupPreReceiveDonation`'s Reply
 frame — a no-op, or a single `returnDonatedSchedContext`.  Lift of
 `returnDonatedSchedContext_reply_frame`. -/

@@ -776,7 +776,6 @@ cannot catch. The 4 in-file theorems are resolved directly; the 5th
 (boot path) is resolved via the re-exported name at
 `Platform.Boot` which already has its own import chain. -/
 
-set_option linter.unusedVariables false in
 /-- AN6-B.post-audit: `deterministicTimerProgress` consumer name-resolution
     guard. Elaborates iff the theorem exists under its canonical name. -/
 private example : ∀ (_contract : RuntimeBoundaryContract)
@@ -787,7 +786,6 @@ private example : ∀ (_contract : RuntimeBoundaryContract)
     proofLayerInvariantBundle (advanceTimerState ticks st) :=
   deterministicTimerProgress_consumed_by_advanceTimer
 
-set_option linter.unusedVariables false in
 /-- AN6-B.post-audit: `deterministicRegisterContext` consumer name-resolution
     guard. -/
 private example : ∀ (_contract : RuntimeBoundaryContract)
@@ -799,7 +797,6 @@ private example : ∀ (_contract : RuntimeBoundaryContract)
     proofLayerInvariantBundle (writeRegisterState reg value st) :=
   deterministicRegisterContext_consumed_by_writeRegister
 
-set_option linter.unusedVariables false in
 /-- AN6-B.post-audit: `memoryAccessSafety` consumer name-resolution guard. -/
 private example : ∀ (_contract : RuntimeBoundaryContract)
     (_hooks : AdapterProofHooks _contract)

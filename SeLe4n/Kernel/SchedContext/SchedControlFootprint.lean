@@ -240,7 +240,7 @@ theorem schedControlConfigure_replenishQueueOnCore_ne (st st' : SystemState) (co
       · exact hne (List.mem_append.mpr (.inr (e ▸ List.mem_cons_self ..)))
       · exact hne (List.mem_append.mpr (.inr (List.mem_cons_of_mem _ e)))
     rw [schedContextConfigure_replenishQueueOnCore_ne stM st' vScId _ _ _ _ _ c hNeC h]
-    exact setThreadCpuAffinityWithMigration_replenishQueueOnCore_ne st stM t _ core sgi c hInv
+    exact setThreadCpuAffinityWithMigration_replenishQueueOnCore_ne st stM t _ core sgi c
       hNeA hM
 
 end SeLe4n.Kernel

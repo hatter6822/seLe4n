@@ -132,7 +132,7 @@ theorem refillSchedContext_views_of_unbound (st : SystemState) (scId : SeLe4n.Sc
       fun oid h => by
         unfold refillSchedContext
         rw [SystemState.updateSchedContext_objects_ne _ _ _ _ (Ne.symm h) hInv]
-    exact ⟨schedKeyView_eq_of_scSlotWrite hFrame hPre hPost hNo,
+    exact ⟨schedKeyView_eq_of_scSlotWrite hFrame hPre hPost,
       budgetEligibleView_eq_of_scSlotWrite hFrame hPre hPost hNo⟩
 
 /-- What the refill and its wake leave of the refilled state: every view, every

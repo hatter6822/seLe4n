@@ -34,9 +34,6 @@ preservation witnesses for `endpointSendDual` / `endpointReceiveDual` /
 `endpointCall` / `endpointReply`.
 -/
 
--- AN3-C: linter directives inherited from parent Structural.lean.
-set_option linter.unusedVariables false
-
 namespace SeLe4n.Kernel
 
 open SeLe4n.Model
@@ -2615,12 +2612,6 @@ theorem endpointReplyRecv_preserves_blockedThreadsPendingMessageConsistent
     (replyId : Option SeLe4n.ReplyId)
     (hObjInv : st.objects.invExt)
     (hInv : blockedThreadsPendingMessageConsistent st)
-    (hNeq : receiver.toObjId ≠ replyTarget.toObjId)
-    (hReceiverNotBlocked : ∀ tcb, lookupTcb st receiver = some tcb →
-      match tcb.ipcState with
-      | .blockedOnReceive _ => False
-      | .blockedOnNotification _ => False
-      | _ => True)
     (hStep : endpointReplyRecv endpointId receiver replyTarget msg replyId st = .ok ((), st')) :
     blockedThreadsPendingMessageConsistent st' := by
   unfold endpointReplyRecv at hStep

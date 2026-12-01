@@ -439,8 +439,7 @@ theorem schedKeyView_eq_of_scSlotWrite {pre post : SystemState} {S : SeLe4n.Sche
     (hFrame : ∀ oid, oid ≠ S.toObjId → keyInputsOf post.objects[oid]? = keyInputsOf pre.objects[oid]?)
     (hPre : pre.objects[S.toObjId]? = some (.schedContext sc0))
     (hPost : post.objects[S.toObjId]? = some (.schedContext sc1))
-    {t : SeLe4n.ThreadId}
-    (hNo : ∀ tcb, pre.getTcb? t = some tcb → tcb.schedContextBinding.scId? ≠ some S) :
+    {t : SeLe4n.ThreadId} :
     schedKeyView post t = schedKeyView pre t := by
   by_cases hEq : t.toObjId = S.toObjId
   · unfold schedKeyView SystemState.getTcb?
@@ -715,8 +714,8 @@ theorem schedContextConfigure_stepCovers (st st' : SystemState) (vScId : SeLe4n.
           have hKeySt : ∀ t, (∀ tcb, st.getTcb? t = some tcb →
               tcb.schedContextBinding.scId? ≠ some (SchedContextId.ofObjId vScId.val)) →
               schedKeyView stStored t = schedKeyView st t :=
-            fun t hNo => schedKeyView_eq_of_scSlotWrite (S := SchedContextId.ofObjId vScId.val) (fun oid h => hNeS oid h)
-              hScRaw hAtS hNo
+            fun t _ => schedKeyView_eq_of_scSlotWrite (S := SchedContextId.ofObjId vScId.val) (fun oid h => hNeS oid h)
+              hScRaw hAtS
           have hEligSt : ∀ t, (∀ tcb, st.getTcb? t = some tcb →
               tcb.schedContextBinding.scId? ≠ some (SchedContextId.ofObjId vScId.val)) →
               budgetEligibleView stStored t = budgetEligibleView st t :=
@@ -937,7 +936,7 @@ theorem spendBudgetKeyHook_stepCovers (st : SystemState) (e : CoreId)
       (SystemState.runEnqueueOnCore_objectsAgreeOffRunLinks _ e tid _) t,
       schedKeyView_eq_of_keyInputsEq
         (keyInputsEq_of_objectsAgreeOffReleaseLinks (replenishOnCore_agree _ e scId)) t]
-    refine schedKeyView_eq_of_scSlotWrite (fun oid h => ?_) hScRaw hAt (hNoRead t ht)
+    refine schedKeyView_eq_of_scSlotWrite (fun oid h => ?_) hScRaw hAt
     show keyInputsOf (st.rewriteObject scId.toObjId _ hAdm).objects[oid]? = _
     rw [hNe oid (Ne.symm h)]
   · -- The caller is on no unflagged remote queue; any other thread's eligibility
@@ -1136,7 +1135,7 @@ theorem schedContextBindPerform_stepCovers (st : SystemState) (vScId : SeLe4n.Va
     fun oid h => by
       rw [SystemState.rewriteObject_objects_ne st vScId.val oid _ hAdm (Ne.symm h) hObjInv]
   have hKey1 : ∀ t, schedKeyView (st.rewriteObject vScId.val _ hAdm) t = schedKeyView st t :=
-    fun t => schedKeyView_eq_of_scSlotWrite hFr1 hScRaw hAt1 (hNo t)
+    fun _ => schedKeyView_eq_of_scSlotWrite hFr1 hScRaw hAt1
   have hElig1 : ∀ t, budgetEligibleView (st.rewriteObject vScId.val _ hAdm) t =
       budgetEligibleView st t :=
     fun t => budgetEligibleView_eq_of_scSlotWrite hFr1 hScRaw hAt1 (hNo t)

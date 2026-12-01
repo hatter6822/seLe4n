@@ -1041,12 +1041,6 @@ theorem endpointCallOnCore_preserves_dualQueueSystemInvariant
 -- cross-core scheduler-op frames above.
 -- ============================================================================
 
--- (The `simp only [h…]` reductions mirror the single-core hyp-based template applied to the
--- goal; the per-branch `cases h…` already substitutes the scrutinee, so the named args are a
--- harmless redundancy — the linter is scoped off for this transcription rather than diverging
--- from the single-core structure.)
-set_option linter.unusedSimpArgs false in
-
 /-- IPC de-threading D8: `removeRunnableOnCore` preserves `endpointQueueNoDup`
 (objects unchanged — pure scheduler op). -/
 theorem removeRunnableOnCore_preserves_endpointQueueNoDup
@@ -1837,7 +1831,7 @@ theorem endpointCallOnCore_preserves_endpointQueueLinksOnlyBlocked
           exact removeRunnableOnCore_preserves_endpointQueueLinksOnlyBlocked st'' caller executingCore
             (endpointQueueEnqueue_blockStore_establishes_endpointQueueLinksOnlyBlocked endpointId false caller
               st st' st'' ep (.blockedOnCall endpointId) none hObjInv hObjEp hQNTB hTail hDQSI
-              hFreshCaller hSendTailFresh (by simp) hEnq hMsg)
+              hFreshCaller hSendTailFresh hEnq hMsg)
     | some rHd =>
       simp only
       by_cases hLk : callRendezvousLinks st rHd payload = true

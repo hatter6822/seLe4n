@@ -8,6 +8,12 @@ name = "seLe4n"
 version = "0.37.76"
 defaultTargets = ["sele4n"]
 
+# Every Lean warning is an error, in every library, test and executable target:
+# a linter's finding (an unused `simp` argument, an unused variable, a
+# deprecated lemma) is fixed at its cause, never silenced with `set_option`.
+[leanOptions]
+warningAsError = true
+
 [[lean_lib]]
 name = "SeLe4n"
 

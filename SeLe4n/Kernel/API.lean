@@ -1515,7 +1515,7 @@ borrowed: every arm calls the one copy, and the arm keeps its state unshared. -/
       sid == .serviceRegister || sid == .serviceRevoke || sid == .serviceQuery
   | .irqHandler _ =>
       sid == .irqHandlerAck || sid == .irqHandlerSetNotification || sid == .irqHandlerClear
-  | .cnodeSlotWord word => false
+  | .cnodeSlotWord _ => false
 
 /-- **The answer to a capability of the right type without the syscall's
 right.**  seL4's `decodeInvocation` refuses an endpoint or notification
@@ -1726,7 +1726,7 @@ theorem receiveReplyFaultsW_eq (gate : SyscallGate) (decoded : SyscallDecodeResu
 capability fault: the refusal is `lookupReplyCap`'s failure at the address
 `receiveReplyAddr?` reads (seL4-MCS's `lookupReply`). -/
 theorem resolveRecvReplyId_failedLookup (gate : SyscallGate) (decoded : SyscallDecodeResult)
-    (st : SystemState) (w : Bool) (lf : LookupFault) (hSid : decoded.syscallId = .receive)
+    (st : SystemState) (w : Bool) (lf : LookupFault)
     (h : resolveRecvReplyId gate decoded st = .error (.failedLookup w lf)) :
     ∃ replyAddr, receiveReplyFaults gate decoded st (.failedLookup w lf) = some (replyAddr, lf) := by
   unfold resolveRecvReplyId at h
@@ -1770,7 +1770,7 @@ theorem resolveReplyRecvReply_failedLookup (gate : SyscallGate) (decoded : Sysca
 /-- A receive whose reply capability resolved raises no reply fault. -/
 theorem receiveReplyFault?_of_resolveRecvReplyId_ok (gate : SyscallGate)
     (decoded : SyscallDecodeResult) (st : SystemState) (r : Option SeLe4n.ReplyId)
-    (hSid : decoded.syscallId = .receive) (h : resolveRecvReplyId gate decoded st = .ok r) :
+    (h : resolveRecvReplyId gate decoded st = .ok r) :
     receiveReplyFault? gate decoded st = none := by
   unfold receiveReplyFault?
   unfold resolveRecvReplyId at h
@@ -1786,7 +1786,7 @@ theorem receiveReplyFault?_of_resolveRecvReplyId_ok (gate : SyscallGate)
 or not the reply it names is free. -/
 theorem receiveReplyFault?_of_recvReplyLookup?_some (gate : SyscallGate)
     (decoded : SyscallDecodeResult) (st : SystemState) (rid : SeLe4n.ReplyId)
-    (hSid : decoded.syscallId = .receive) (h : recvReplyLookup? gate decoded st = some rid) :
+    (h : recvReplyLookup? gate decoded st = some rid) :
     receiveReplyFault? gate decoded st = none := by
   unfold recvReplyLookup? at h
   unfold receiveReplyFault?

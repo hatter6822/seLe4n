@@ -2,7 +2,8 @@
 
 SX46 adds a Tier 2 gate that holds every hand-written theorem to a root taken
 from code (D74), deletes the theorems it finds unrooted in the library's outer
-modules, and drops every unused simp argument.  It is wrapped under D32.
+modules, fixes every Lean warning and makes warnings errors.  It is wrapped
+under D32, and its remainder is rows SX47–SX50 (D75).
 
 - **The gate** (`tests/TheoremLivenessGate.lean`,
   `SeLe4n/Testing/TheoremLiveness.lean`, `scripts/check_theorem_liveness.py`).
@@ -27,16 +28,46 @@ modules, and drops every unused simp argument.  It is wrapped under D32.
   reason.  Kept, with their reasons: each theorem the claim index or the spec
   names, each closed statement over concrete definitions (a build-time check),
   and what those name.
-- **Warnings.** All 599 unused simp arguments are dropped, and
-  `List.getLast?_eq_getLast` is replaced by `List.getLast?_eq_some_getLast`.
-  This takes the build from 681 distinct warnings to 80: 78 unused variables,
-  one `simpa` hint and one unused section variable.
+- **Warnings, 681 to 0, and `warningAsError`.** All 599 unused simp
+  arguments are dropped, and `List.getLast?_eq_getLast` is replaced by
+  `List.getLast?_eq_some_getLast`.  The 21 linter-silencing `set_option`s are
+  removed, which showed 26 more warnings in the files they covered (6 uses of
+  deprecated definitions, 18 unused variables, 2 unused simp arguments).  Each
+  warning is fixed at its cause: an unused hypothesis in a statement is removed
+  and its callers repointed (the removals cascade through callers that only
+  passed it on); an unused binder of a proof or pattern is written `_`; a
+  definition's parameter that a family of definitions shares (the routed-arm
+  and sever families) is named `_`; the dead continuations of
+  `replyRecvOperandCheckedKW` are deleted.  `lakefile.toml` sets
+  `warningAsError = true` in the package's `leanOptions`, so every library,
+  test and executable target fails on a new warning; a planted unused simp
+  argument fails the build.
+- **Deprecated code retired.**  `mmioRead` (the deprecated alias of
+  `mmioReadByte`) and its three theorems, `classifyMemoryRegion` and its two
+  theorems, and the vacuous `mapPage_wxCompliant` are deleted with their test,
+  census entry, naming-baseline row and pins.
+  `check_devicetree_legacy_consumers.sh` now refuses both legacy symbols
+  everywhere, with no host exemption.
+- **Rust ABI Tests.**  `sele4n-lean-boundary`'s `build.rs` no longer prints a
+  `cargo:warning` when no Lean toolchain is present, which is the legitimate
+  state of the host `test_rust.sh` run: it records the reason in
+  `SELE4N_LEAN_BOUNDARY_MISSING`, which the missing-archive test reports.
+  When `SELE4N_LAKE_LIB_DIR` or `SELE4N_LEAN_LIBDIR` asks for the boundary
+  inputs and they are missing, the build fails instead.
+- **The archive job's C warnings** (`Lean aarch64 Archive` on 870f1a488) are
+  all Lean's C generator shapes that `build_lean_aarch64_archive.py` already
+  classifies per instance (430 unused-but-set `x_N`, one unused `res` in the
+  `Init.Prelude` initializer); none is ours and none comes from Lean's runtime
+  headers.
 - **Counts.** 26,932 theorems classified and 4,432 unrooted under the
   proof-term graph alone; 3,560 once source uses and `rfl` simp lemmas are read;
-  3,402 after wave 1 (26,780 classified).
-- **Remainder (D32).** The later waves, the duplicate copies, the unused
-  variables, `warningAsError` for every target, and the Rust ABI job's toolchain
-  warning.
+  3,393 after wave 1 and the warning cut (26,768 classified): the theorems the
+  cut left unused are deleted with their pins, never pinned anew.
+- **Remainder (D32, D75).** SX47–SX50: the Tier 3 Lean snippets read by the
+  gate, the remaining unreferenced theorems, the theorems only an anchor keeps
+  (D75: deleted with their anchors unless the claim index or spec names them,
+  the statement is closed, or it is security-relevant), and the duplicate
+  copies.
 
 ## v0.37.75 — A call answered by nothing resumes at its `SVC` (WS-SX SX45)
 

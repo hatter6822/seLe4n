@@ -34,9 +34,6 @@ preservation cluster and the `allPendingMessagesBounded` frame lemma
 family (U4-K / WS-H12e).
 -/
 
--- AN3-C: linter directives inherited from parent Structural.lean.
-set_option linter.unusedVariables false
-
 namespace SeLe4n.Kernel
 
 open SeLe4n.Model
@@ -2772,7 +2769,7 @@ theorem endpointReceiveDual_preserves_badgeWellFormed
                   have hCapR := recordReplyStasher_of_store (code := SeLe4n.ReplyId.optCode replyId)
                     (recv := receiver) hCap (fun _ r _ hR hS =>
                       storeObject_preserves_capabilityBadgesWellFormed _ _ _ _ hCap hObjInv2 hS
-                        (fun s c h => ⟨_, hR, by simpa [KernelObject.slotCap] using h⟩))
+                        (fun s c h => ⟨_, hR, by simp [KernelObject.slotCap] at h⟩))
                   exact removeRunnable_preserves_badgeWellFormed stStashed receiver
                     ⟨storeObject_nonNotification_preserves_notificationBadgesWellFormed
                        _ stStashed receiver.toObjId _ hNtfnR hObjInv2r hStash (fun ntfn h => by cases h),

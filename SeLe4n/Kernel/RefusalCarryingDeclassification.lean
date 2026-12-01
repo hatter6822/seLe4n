@@ -871,7 +871,7 @@ theorem auditedArmSpec_audit_not_trail (ctx : LabelingContext) (sid : SyscallId)
 target is checked before the right, as the gate checks it), then the admitted form — the drain and the staged
 length written in place — or the general one (`auditDrainOperandArmR_eq`). -/
 @[inline] def auditDrainOperandArmR (ctx : LabelingContext) (regs : SeLe4n.RegisterFile)
-    (capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) :
+    (_capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) :
     Option Capability → RefusalCarrying Unit :=
   fun operand st =>
     match operand with
@@ -2636,7 +2636,7 @@ the word computed by walking the ring's live window and staged in place, or
 the refusal the same walk finds — and a capability naming anything else
 refused `invalidCapability` (`auditReadOperandArmR_eq`). -/
 @[inline] def auditReadOperandArmR (ctx : LabelingContext) (regs : SeLe4n.RegisterFile)
-    (capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) :
+    (_capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) :
     Option Capability → RefusalCarrying Unit :=
   fun operand st =>
     match operand with
@@ -3080,7 +3080,6 @@ theorem declassifySignalAbsentRefusal_ne_zero {st : SystemState} {nid : SeLe4n.O
 /-- A `.declassifySignal` on a present notification whose caller's hop is
 refused is the specification's refusal, `.declassificationDenied`. -/
 theorem auditedArmSpec_declassifySignal_planRefused (ctx : LabelingContext)
-    (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId) (cap : Capability) (st : SystemState)
     (nid : SeLe4n.ObjId) (signaler : SeLe4n.ThreadId)
     (hT : cap.target = .object nid)
@@ -3116,7 +3115,6 @@ def declassifySignalGeneralR (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
 /-- A `.declassifySignal` whose capability names no notification is the
 specification's refusal, with the error its code names. -/
 theorem auditedArmSpec_declassifySignal_absent (ctx : LabelingContext)
-    (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId) (cap : Capability) (st : SystemState)
     (nid : SeLe4n.ObjId) (signaler : SeLe4n.ThreadId)
     (hT : cap.target = .object nid)
@@ -3327,12 +3325,12 @@ theorem declassifySignalTargetArmR_eq (ctx : LabelingContext) (tid : SeLe4n.Thre
     split
     · next hAb =>
       simp only [bne_iff_ne, ne_eq] at hAb
-      rw [auditedArmSpec_declassifySignal_absent ctx tid executingCore
+      rw [auditedArmSpec_declassifySignal_absent ctx executingCore
         cap st nid signaler hT hCur (declassifySignalAbsentRefusal_ne_zero hAb)]
     · split
       · next hR =>
         obtain ⟨hP, hR'⟩ := declassifySignalPresentRefused_true hR
-        rw [auditedArmSpec_declassifySignal_planRefused ctx tid executingCore
+        rw [auditedArmSpec_declassifySignal_planRefused ctx executingCore
           cap st nid signaler hT hCur hP hR']
       · split
         · next hA =>

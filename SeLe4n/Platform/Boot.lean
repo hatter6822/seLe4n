@@ -9023,7 +9023,7 @@ theorem faultRecordParked_of_bootLinkedShape (ist : IntermediateState)
     untyped regions from `wellFormed`'s placement conjunct, and the boot core's
     queue from the fold, which writes none: it is empty. -/
 theorem bootFromPlatformCheckedWithIdleThreadsFor_bootStartShape
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (hNodup : cores.Nodup)
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId)
     (config : PlatformConfig) (ist : IntermediateState)
     (h : bootFromPlatformCheckedWithIdleThreadsFor cores config = .ok ist) :
     bootStartShape ist := by

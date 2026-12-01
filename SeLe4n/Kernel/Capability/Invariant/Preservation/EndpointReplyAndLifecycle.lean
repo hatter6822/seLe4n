@@ -75,14 +75,12 @@ provides reusable infrastructure for M3 (IPC capability transfer). -/
 theorem capabilityInvariantBundle_of_storeTcbAndEnsureRunnable
     (st st1 : SystemState) (target : SeLe4n.ThreadId)
     (ipc : ThreadIpcState) (msg : Option IpcMessage)
-    (tcb : TCB)
     (hComp : cdtCompleteness st) (hAcyclic : cdtAcyclicity st)
     (hDepthPre : cnodeCapGeometry st)
     (hObjInv : st.objects.invExt)
     (hRCPV : capTargetKindBacked st)
     (hLinks : cdtLinksAgree st) (hShape : SystemState.CapTreeShape st)
-    (hTcb : storeTcbIpcStateAndMessage st target ipc msg = .ok st1)
-    (hLookup : lookupTcb st target = some tcb) :
+    (hTcb : storeTcbIpcStateAndMessage st target ipc msg = .ok st1) :
     capabilityInvariantBundle (ensureRunnable st1 target) := by
   have hObjInv1 := storeTcbIpcStateAndMessage_preserves_objects_invExt st st1 target ipc msg hObjInv hTcb
   have hEns := ensureRunnable_onlyObjectsSchedulerDiffer st1 target
@@ -195,8 +193,8 @@ theorem endpointReply_preserves_capabilityInvariantBundle
           -- Dispatch to extracted lemma
           intro st1 hTcb
           exact capabilityInvariantBundle_of_storeTcbAndEnsureRunnable
-            st st1 target .ready (some msg) tcb
-            hComp hAcyclic hDepthPre hObjInv hRCPV hLinks hShape hTcb hLookup
+            st st1 target .ready (some msg)
+            hComp hAcyclic hDepthPre hObjInv hRCPV hLinks hShape hTcb
 
 /-- M3 composed bundle entrypoint: M1 scheduler + M2 capability + M3 IPC.
 

@@ -992,15 +992,13 @@ example (endpointId : SeLe4n.ObjId) (sender : SeLe4n.ThreadId)
         ∀ ep, tcb.ipcState ≠ .blockedOnReceive ep)
     (hSenderNotReply : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
         ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
-    (hSenderNotUnbound : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
-        tcb.schedContextBinding ≠ .unbound)
     (hStep : endpointSendDualWithCaps endpointId sender payload
              st = .ok (summary, st')) :
     ipcInvariantFull_perCore st' c :=
   endpointSendDualWithCaps_preserves_ipcInvariantFull_perCore endpointId sender payload
     st st' summary hInv hObjInv
     hAllBudgetsNone hFreshSender hSendTailFresh
-    hSenderNotRecv hSenderNotReply hSenderNotUnbound hStep c
+    hSenderNotRecv hSenderNotReply hStep c
 
 /-- **WS-OD OD3.11** fixture (rendezvous branch): two receivers queued, so the
 pop the `.call` performs promotes the *second* one to head and writes its TCB. -/

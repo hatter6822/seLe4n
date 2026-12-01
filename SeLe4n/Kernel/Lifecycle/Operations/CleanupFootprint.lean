@@ -139,7 +139,7 @@ was handed it from the **pre**-G2 state.  The purge reads its core from the
 context's own release link (WS-ZA ZA6.3), so the resolver names no home and the
 frame holds at every one. -/
 theorem donationArmAt_replenishQueueOnCore_ne (st st' : SystemState)
-    (tid : SeLe4n.ThreadId) (tcb : TCB) (home c : CoreId)
+    (tid : SeLe4n.ThreadId) (tcb : TCB) (c : CoreId)
     (hne : c ∉ cancelDonationArmReplenishCores st tid tcb)
     (h : (match tcb.schedContextBinding with
           | .unbound => (Except.ok st : Except KernelError SystemState)
@@ -168,7 +168,7 @@ theorem cancelDonationArmOnCore_replenishQueueOnCore_ne (st st' : SystemState)
     (hne : c ∉ cancelDonationArmReplenishCores st tid tcb)
     (h : cancelDonationArmOnCore st tid tcb = .ok st') :
     st'.scheduler.replenishQueueOnCore c = st.scheduler.replenishQueueOnCore c :=
-  donationArmAt_replenishQueueOnCore_ne st st' tid tcb (determineTargetCore st tid) c hne h
+  donationArmAt_replenishQueueOnCore_ne st st' tid tcb c hne h
 
 /-- **`v0.35.169`: the binding release writes exactly the cores its own resolver
 names** — the exactness half of the retype footprint's `.schedContext` replenish

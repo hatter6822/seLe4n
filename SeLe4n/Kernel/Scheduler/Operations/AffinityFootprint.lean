@@ -107,7 +107,7 @@ arm is the migration's own `_other` frame, at the pair the segment declares —
 destination the migration's destination rather than a second reading of it. -/
 theorem setThreadCpuAffinityWithMigration_replenishQueueOnCore_ne (st st' : SystemState)
     (tid : SeLe4n.ThreadId) (affinity : Option CoreId) (executingCore : CoreId)
-    (sgi : Option (CoreId × Concurrency.SgiKind)) (c : CoreId) (hInv : st.objects.invExt)
+    (sgi : Option (CoreId × Concurrency.SgiKind)) (c : CoreId)
     (hne : c ∉ setThreadCpuAffinityReplenishCores st tid affinity)
     (h : setThreadCpuAffinityWithMigration st tid affinity executingCore = .ok (st', sgi)) :
     st'.scheduler.replenishQueueOnCore c = st.scheduler.replenishQueueOnCore c := by

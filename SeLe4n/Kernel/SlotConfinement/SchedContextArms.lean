@@ -504,7 +504,7 @@ via the bridge above. -/
 theorem setThreadCpuAffinityWithMigration_confinedToCores
     (st st' : SystemState) (targetTid : SeLe4n.ThreadId)
     (affinity : Option CoreId) (executingCore : CoreId)
-    (sgi : Option (CoreId × Concurrency.SgiKind)) (hInv : st.objects.invExt)
+    (sgi : Option (CoreId × Concurrency.SgiKind))
     (hStep : setThreadCpuAffinityWithMigration st targetTid affinity executingCore
       = .ok (st', sgi)) :
     observableSlotsConfinedToCores st st'
@@ -792,7 +792,7 @@ theorem schedControlConfigure_confinedToCores (core : CoreId) (vScId : SeLe4n.Va
     have hInvM := setThreadCpuAffinityWithMigration_preserves_objects_invExt _ _ _ _ hObjInv _ hM
     refine observableSlotsConfinedToCores_mono (fun d hd => ?_)
       (observableSlotsConfinedToCores_trans
-        (setThreadCpuAffinityWithMigration_confinedToCores st stM t (some core) core sgi hObjInv hM)
+        (setThreadCpuAffinityWithMigration_confinedToCores st stM t (some core) core sgi hM)
         (schedContextConfigure_confinedToCores vScId _ _ _ _ _ stM st' hInvM h))
     rcases List.mem_append.mp hd with hd | hd
     · exact List.mem_append.mpr (.inl hd)

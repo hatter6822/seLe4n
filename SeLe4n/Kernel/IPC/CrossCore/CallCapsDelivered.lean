@@ -531,7 +531,7 @@ theorem callDispatchChecked_noReply_inPlace_transfer (ctx : LabelingContext) (st
 carrying the report, on the state the transfer left.  The message words enter
 as words, read from the sender's registers before the take, so no register
 file is held across the transfer. -/
-@[noinline] def finishTakeCaps (capInfo : Nat) (Y : SystemState) (s receiver : SeLe4n.ThreadId)
+@[noinline] def finishTakeCaps (capInfo : Nat) (Y : SystemState) (_s receiver : SeLe4n.ThreadId)
     (layout : SeLe4n.SyscallRegisterLayout) (len : Nat) (w0 w2 w3 w4 w5 : UInt64) :
     SystemState :=
   Y.mapTcbInPlace receiver

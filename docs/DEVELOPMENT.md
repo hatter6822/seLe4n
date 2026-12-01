@@ -577,6 +577,13 @@ matches its lines, or it is an instance, a `@[csimp]` lemma or a `@[simp]`
 lemma that holds by `rfl`.  A theorem nothing roots is deleted, or kept in
 `scripts/theorem_liveness_pins.txt` with its reason; the pins only shrink.
 
+Every Lean warning is an error: `lakefile.toml` sets `warningAsError = true`
+in the package's `leanOptions`, so every library, test and executable target
+inherits it.  Fix a linter's finding at its cause (drop the unused `simp`
+argument, rename an unused binder to `_`, remove an unused hypothesis and
+repoint its callers, move off a deprecated lemma); never silence it with
+`set_option`.
+
 ---
 
 ## 8. Versioning: every PR bumps the patch version

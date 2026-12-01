@@ -409,7 +409,7 @@ This is the canonical call-side API for any consumer that wants to read
 
 /-- WS-ZA ZA4.5: the effective parameters read no run-queue link. -/
 theorem effectiveSchedParams_of_objectsAgreeOffRunLinks
-    (st st' : SystemState) (tcb : TCB) (h : st'.objectsAgreeOffRunLinks st) :
+    (st st' : SystemState) (tcb : TCB) :
     effectiveSchedParams st' tcb = effectiveSchedParams st tcb := by
   unfold effectiveSchedParams
   simp only
@@ -493,8 +493,6 @@ back to. -/
   | none     => ⟨0⟩  -- defensive fallback
 
 section
-set_option linter.unusedSimpArgs false
-
 /-- AK2-A/AK2-B bridge: the bucket a thread is keyed by **is** the priority
 selection reads.
 
@@ -1317,7 +1315,7 @@ theorem chooseBestRunnableEffective_unbound_equiv
         have ⟨hUnb, hNoPip⟩ := hAllUnbound tid hMem tcb hT
         rw [hT]
         simp [hasSufficientBudget_unbound st tcb hUnb, Bool.and_true,
-              resolveEffectivePrioDeadline, hUnb, hNoPip]
+              resolveEffectivePrioDeadline, hNoPip]
         apply ih
         intro t hMemRest
         exact hAllUnbound t (List.mem_cons_of_mem _ hMemRest)
@@ -3130,11 +3128,6 @@ theorem candidateOutranksCurrentOnCore_eq_isBetterCandidate (st : SystemState)
   unfold candidateOutranksCurrentOnCore
   simp only [hCur, hCurTcb, hTidTcb]
 
-theorem resolveEffectivePrioDeadline_fst_raisedBy (st : SystemState) (tcb : TCB) :
-    (resolveEffectivePrioDeadline st tcb).1 = tcb.priority.raisedBy tcb.pipBoost := by
-  unfold resolveEffectivePrioDeadline
-  cases tcb.schedContextBinding <;> simp only <;> split <;> rfl
-
 /-- WS-ZA ZA5.2: `isBetterCandidate` over the words its arguments wrap. -/
 @[inline] def isBetterCandidateCode (incPrio incDeadline chalPrio chalDeadline : Nat) : Bool :=
   if chalPrio > incPrio then true
@@ -3178,7 +3171,7 @@ def candidateOutranksCurrentOnCoreImpl (st : SystemState) (c : CoreId)
       cases st.getTcb? tid with
       | none => rfl
       | some tidTcb =>
-        simp only [resolveEffectivePrioDeadline, resolveEffectivePrioDeadline_fst_raisedBy,
+        simp only [resolveEffectivePrioDeadline,
           isBetterCandidateCode, isBetterCandidate]
         rfl
 

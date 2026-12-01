@@ -41,8 +41,6 @@ namespace SeLe4n.Kernel
 
 open SeLe4n.Model
 
-set_option linter.unusedVariables false
-
 -- ============================================================================
 -- §1  The four branches of the splice
 -- ============================================================================

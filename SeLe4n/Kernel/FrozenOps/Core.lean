@@ -1374,7 +1374,7 @@ and a head that does not name the context back; then the context's head moved
 to the frame below (`donationSeverSchedContext`, the live record) and the head
 pop.  No thread is written. -/
 def frozenSeverUnheldSchedContext (st : FrozenSystemState)
-    (scId : SeLe4n.SchedContextId) (newOwner? : Option SeLe4n.ThreadId) :
+    (scId : SeLe4n.SchedContextId) (_newOwner? : Option SeLe4n.ThreadId) :
     Except KernelError FrozenSystemState :=
   match st.getSchedContext? scId with
   | none => .error .objectNotFound

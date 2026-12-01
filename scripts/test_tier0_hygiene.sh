@@ -388,9 +388,8 @@ run_check "HYGIENE" python3 "${SCRIPT_DIR}/scenario_catalog.py" validate-registr
 # reported PASS.  Tier 2 runs the same discovery again, for the list.
 run_check "HYGIENE" python3 "${SCRIPT_DIR}/scenario_catalog.py" list-manifests
 
-# AN7-A (H-14/PLT-M04): enforce that no consumer outside DeviceTree.lean itself
-# references the deprecated legacy `findMemoryRegProperty` /
-# `classifyMemoryRegion` Option-returning variants.  Callers must use the
+# AN7-A (H-14/PLT-M04): enforce that no Lean source names the removed legacy
+# `findMemoryRegProperty` / `classifyMemoryRegion` entry points.  Callers use the
 # `Checked` variants that propagate DeviceTreeParseError / Option MemoryKind.
 run_check "HYGIENE" "${SCRIPT_DIR}/check_devicetree_legacy_consumers.sh"
 

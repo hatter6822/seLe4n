@@ -51,24 +51,20 @@ where each refusal of the receive capability that writes nothing -- the
 operand's failed lookup, an empty slot, a capability of the wrong type or
 without its right (the arm's refusal on the state it was handed), and an
 endpoint whose flow gate refuses the receive, tested before the arm -- is
-handed to `after` on the state it was handed, with the refusal itself as the
-continuation `after` runs where the reply answers no caller.  The route that
-commits asks nothing, and every refusal the arm returns past those is handed to
-`kArmErr` untested.  The two refusals whose fallback is a report, the failed
-lookup and the empty slot, go to `afterAtW` and `afterErr`, each `after` with
-that report as its fallback (`replyRecvOperandCheckedKW_eq`'s `hAtW`, `hErr`),
-so a caller can put them out of line. -/
+handed to the after-reply question on the state it was handed: the failed
+lookup to `afterAtW`, the empty slot and the refused capability to `afterErr`,
+the refused flow to `afterFlow`, each the after-reply question with that
+refusal as its fallback (`replyRecvOperandCheckedKW_eq`'s `hAtW`, `hErr`,
+`hFlow`), so a caller can put them out of line.  The route that commits asks
+nothing, and every refusal the arm returns past those is `armK`'s to tell
+apart. -/
 @[inline] def replyRecvOperandCheckedKW {β : Type} (ctx : LabelingContext)
     (capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
     (xc : Nat)
     (armK : Option Capability → SystemState → Bool → β)
     (st : SystemState)
     (kPre : Except (KernelError × SystemState) (Unit × SystemState) → β)
-    (kArmOk : SystemState → β)
-    (kArmErr : Nat → UInt64 → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β)
-    (onLookup : KernelError → SystemState → β)
     (onLookupAtW : SeLe4n.CPtr → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β)
-    (after : SystemState → (Unit → β) → β)
     (afterErr : KernelError → SystemState → β)
     (afterAtW : SeLe4n.CPtr → UInt64 → UInt64 → UInt64 → UInt64 → SystemState → β)
     (afterFlow : Capability → SystemState → β) : β :=
@@ -222,8 +218,8 @@ theorem replyRecvOperandCheckedKW_eq {β : Type} (ctx : LabelingContext)
       receiveGateRefuses .replyRecv tid st cap = false →
       receiveSlotEndpointRefused ctx tid (some cap) = true →
       afterFlow cap st = after st fun _ => armK (some cap) st false) :
-    replyRecvOperandCheckedKW ctx decoded.capAddr tid executingCore xc armK st kPre kArmOk kArmErr
-        onLookup onLookupAtW after afterErr afterAtW afterFlow =
+    replyRecvOperandCheckedKW ctx decoded.capAddr tid executingCore xc armK st kPre
+        onLookupAtW afterErr afterAtW afterFlow =
       replyRecvRefusedOnEntryThen (replyRecvRefusedOnEntry? ctx decoded tid st)
         (fun rid c b g =>
           if (st.scheduler.currentOnCore executingCore).isEqSome tid then afterK rid c b g

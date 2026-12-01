@@ -105,7 +105,6 @@ index, the kinds' table and the scheduler keeps the cancel's reads. -/
 theorem CancelReadsKept.of_pointwise {s s' : SystemState}
     (hP : ∀ k : SeLe4n.ObjId, cancelReadsPointwise s'.objects[k]? s.objects[k]?)
     (hF : ∀ k : SeLe4n.ObjId, s'.objects.findsInPlace k = s.objects.findsInPlace k)
-    (hI : s'.objectIndexSet = s.objectIndexSet) (hL : s'.lifecycle = s.lifecycle)
     (hS : s'.scheduler = s.scheduler) : CancelReadsKept s' s := by
   refine ⟨fun e => ?_, fun c => ?_, fun k r => ?_, fun m => ?_, fun y => ?_, hF, fun id ty => ?_, hS⟩
   · unfold SystemState.getEndpoint?
@@ -157,7 +156,6 @@ theorem CancelReadsKept.storeUnbindNotification (s : SystemState) (x : SeLe4n.Th
         rfl
     · exact Or.inl (SystemState.updateTcb_objects_ne s x f k hk hInv)
   refine CancelReadsKept.of_pointwise (fun k => ?_) (fun k => ?_)
-    (SystemState.updateTcb_objectIndexSet s x f) (SystemState.updateTcb_lifecycle s x f)
     (SystemState.updateTcb_scheduler s x f)
   · rw [modifyObject_objects_getElem hInv1 k]
     split

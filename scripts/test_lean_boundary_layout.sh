@@ -20,10 +20,12 @@
 #
 # This lane needs both toolchains and is run from `test_tier1_build.sh`, right
 # after the host static archive it reads is built.  It never skips: a missing
-# `cargo` or a missing archive is a failure here, and the crate's own test
-# fails naming what is missing when it is built without the archives (as the
-# Lean-less `cargo test --all` of `test_rust.sh` would, which is why that step
-# excludes the crate and this one runs it).
+# `cargo` or a missing archive is a failure here, the crate's build fails when
+# an input the two variables below name is missing, and the crate's own test
+# fails naming what is missing when it is built without the archives and
+# without those variables (as the Lean-less `cargo test --all` of
+# `test_rust.sh` would, which is why that step excludes the crate and this one
+# runs it).
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

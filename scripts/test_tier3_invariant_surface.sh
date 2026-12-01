@@ -5008,8 +5008,8 @@ run_check "INVARIANT" rg -n '^theorem replyRecvLongRoutedArmK_eq($|[ ({:\[\]])' 
 # The reply-receive arms hand every refusal of the receive capability that
 # writes nothing to the after-reply route on the caller's register file and
 # CSpace root, the long arm's message words its overflow's (WS-SX SX38).
-run_check "INVARIANT" rg -n -U '^      entryReportLookup entryReportLookupAtW\n      \(replyRecvAfterReplyRouted ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)\n      \(replyRecvRoutedRefusalL ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)\n      \(replyRecvRoutedRefusalAtW ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)\n      \(replyRecvRoutedRefusalFlow ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)$' SeLe4n/Kernel/RoutedArms/ReplyRecv.lean
-run_check "INVARIANT" rg -n -U '^                  entryReportLookup entryReportLookupAtW\n                  \(replyRecvAfterReplyRouted ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\n                  \(replyRecvRoutedRefusalL ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\n                  \(replyRecvRoutedRefusalAtW ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\n                  \(replyRecvRoutedRefusalFlow ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\)$' SeLe4n/Kernel/RoutedArms/ReplyRecvLong.lean
+run_check "INVARIANT" rg -n -U '^      entryReportLookupAtW\n      \(replyRecvRoutedRefusalL ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)\n      \(replyRecvRoutedRefusalAtW ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)\n      \(replyRecvRoutedRefusalFlow ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)$' SeLe4n/Kernel/RoutedArms/ReplyRecv.lean
+run_check "INVARIANT" rg -n -U '^                  entryReportLookupAtW\n                  \(replyRecvRoutedRefusalL ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\n                  \(replyRecvRoutedRefusalAtW ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\n                  \(replyRecvRoutedRefusalFlow ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\)$' SeLe4n/Kernel/RoutedArms/ReplyRecvLong.lean
 run_check "INVARIANT" rg -n -U '^  replyRecvAfterReplyRouted ctx executingCore tid capWord rf root\? long length extraCaps label s\n    fun _ => entryReportLookup e s$' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReply.lean
 # The operand lookup's refusal on its fault's words goes to the after-reply
 # route out of line, so the lookup's fault exits share one call (WS-SX SX38).
@@ -19170,15 +19170,16 @@ run_check "INVARIANT" rg -n -U 'def rpi5MemoryAccessAllowed \(st : SystemState\)
 # than a counting subshell (a dollar inside single quotes is SC2016 here).
 run_check "INVARIANT" rg -n -U 'memoryAccessAllowed := rpi5MemoryAccessAllowed\n(.*\n)*?    memoryAccessAllowed := rpi5MemoryAccessAllowed' SeLe4n/Platform/RPi5/RuntimeContract.lean
 run_negative_check "INVARIANT" rg -n -U 'memoryAccessAllowed := fun _ addr =>\n      rpi5MachineConfig\.memoryMap\.any' SeLe4n/Platform/RPi5/RuntimeContract.lean
-# The legacy-consumer gate exempts the host file per SYMBOL, and reads code.
-run_check "INVARIANT" rg -n "scan 'findMemoryRegProperty' scan-everywhere" scripts/check_devicetree_legacy_consumers.sh
-run_check "INVARIANT" rg -n "scan 'classifyMemoryRegion' exempt-host" scripts/check_devicetree_legacy_consumers.sh
+# The legacy-consumer gate scans every Lean file for both removed symbols, and reads code.
+run_check "INVARIANT" rg -n '^hits_find=[$][(]scan .findMemoryRegProperty. [|] filter_comments' scripts/check_devicetree_legacy_consumers.sh
+run_check "INVARIANT" rg -n '^hits_classify=[$][(]scan .classifyMemoryRegion. [|] filter_comments' scripts/check_devicetree_legacy_consumers.sh
+run_negative_check "INVARIANT" rg -n 'exempt-host|exempt_host' scripts/check_devicetree_legacy_consumers.sh
 # The scan reads the shared code-view overlay in place (v0.35.159); the per-file
 # `python3 lean_code_view.py "${src}"` emission it replaced must not come back.
 run_check "INVARIANT" rg -n 'lean_code_view\.py" --overlay "\$\{REPO_ROOT\}/\.lake/build/leancodeview"' scripts/check_devicetree_legacy_consumers.sh
 # `[$]` rather than an escaped dollar, for the SC2016 reason the width anchors
 # below record.
-run_check "INVARIANT" rg -n -U 'scan\(\) \{\n  local pattern="[$]1" exempt_host="[$]2"\n  \(\n    cd "[$]\{CODE_VIEW\}"' scripts/check_devicetree_legacy_consumers.sh
+run_check "INVARIANT" rg -n -U 'scan\(\) \{\n  local pattern="[$]1"\n  \(\n    cd "[$]\{CODE_VIEW\}"' scripts/check_devicetree_legacy_consumers.sh
 run_negative_check "INVARIANT" rg -n 'lean_code_view\.py" "\$\{src\}" > "\$\{view\}"' scripts/check_devicetree_legacy_consumers.sh
 # NEGATIVE: the unconditional host-file exemption, which let the removed walker
 # be reintroduced at exactly the place it was deleted from.
@@ -23482,7 +23483,7 @@ run_check "INVARIANT" bash -lc 'rg -U -n "^theorem suspendThreadOnCore_replenish
 # runs on, and the suspend's G3 was handed it from the PRE-G2 state.  A frame
 # stated at `determineTargetCore st tid` covers the first and not the second.
 run_check "INVARIANT" rg -n '^theorem donationArmAt_replenishQueueOnCore_ne($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/CleanupFootprint.lean
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem cancelDonationArmOnCore_replenishQueueOnCore_ne[^\n]*(\n([ \t][^\n]*)?)*donationArmAt_replenishQueueOnCore_ne st st. tid tcb \(determineTargetCore st tid\) c hne h" SeLe4n/Kernel/Lifecycle/Operations/CleanupFootprint.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem cancelDonationArmOnCore_replenishQueueOnCore_ne[^\n]*(\n([ \t][^\n]*)?)*donationArmAt_replenishQueueOnCore_ne st st. tid tcb c hne h" SeLe4n/Kernel/Lifecycle/Operations/CleanupFootprint.lean'
 #
 # The witness computes both retired parametric readings beside the live ones, on
 # a state the live operations reach: the reservation on the holder's home core,

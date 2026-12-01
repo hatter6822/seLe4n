@@ -192,7 +192,7 @@ theorem modifyTcb_noResizeDue (Z Z' : SystemState) (t : SeLe4n.ThreadId) (f : TC
 /-- The pop's tail, after the endpoint store: the successor's links, then the
 head's. -/
 
-theorem popTail_answer (st1 : SystemState) (tid : SeLe4n.ThreadId) (headTcb : TCB) (htid : tid ≠ r)
+theorem popTail_answer (st1 : SystemState) (tid : SeLe4n.ThreadId) (headTcb : TCB)
     (hNo : st1.objects.noResizeDue) :
     (match (match headTcb.queueNext with
       | none => Except.ok (st1.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ))
@@ -302,7 +302,7 @@ theorem endpointQueuePopHead_answer (Z : SystemState) (endpointId : SeLe4n.ObjId
       rw [storeObject_mapTcbInPlace_of_fixed r Z endpointId _ _ hk hNo rfl rfl (hL _),
         storeObject_eq_of_leaves (hL _)]
       dsimp only
-      exact popTail_answer r ρ μ π κ _ tid headTcb htid (hNo1 _)
+      exact popTail_answer r ρ μ π κ _ tid headTcb (hNo1 _)
 
 end Pop
 

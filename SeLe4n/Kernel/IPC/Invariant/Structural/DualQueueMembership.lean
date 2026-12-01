@@ -36,9 +36,6 @@ the WithCaps-wrapper `ipcInvariantFull` theorems, and the
 T4-A/B/C compound preservation proofs.
 -/
 
--- AN3-C: linter directives inherited from parent Structural.lean.
-set_option linter.unusedVariables false
-
 namespace SeLe4n.Kernel
 
 open SeLe4n.Model
@@ -110,14 +107,14 @@ theorem recordReplyStasher_preserves_queueNextBlockingConsistent
     queueNextBlockingConsistent (st.recordReplyStasher code recv) :=
   recordReplyStasher_of_store h fun _ _ _ hR hS =>
     storeObject_non_ep_non_tcb_preserves_queueNextBlockingConsistent _ _ _ _ h hObjInv
-      (fun _ e => by cases e) (fun _ e => by rw [hR] at e; cases e) hS
+      (fun _ e => by cases e) hS
 
 theorem recordReplyStasher_preserves_queueNextTargetBlocked
     (hObjInv : st.objects.invExt) (h : queueNextTargetBlocked st) :
     queueNextTargetBlocked (st.recordReplyStasher code recv) :=
   recordReplyStasher_of_store h fun _ _ _ hR hS =>
     storeObject_non_ep_non_tcb_preserves_queueNextTargetBlocked _ _ _ _ h hObjInv
-      (fun _ e => by cases e) (fun _ e => by rw [hR] at e; cases e) hS
+      (fun _ e => by cases e) hS
 
 
 theorem recordReplyStasher_preserves_endpointQueueLinksOnlyBlocked
@@ -250,14 +247,14 @@ open SeLe4n.Model.SystemState in
 theorem cutReplyFrameOutOrSelf_sameSchedContextBindings
     (st : SystemState) (rid : SeLe4n.ReplyId) (hObjInv : st.objects.invExt) :
     sameSchedContextBindings st (cutReplyFrameOutOrSelf st rid) :=
-  fun tid tcb' hT =>
+  fun _ tcb' hT =>
     ⟨tcb', cutReplyFrameOutOrSelf_tcb_backward st rid hObjInv _ tcb' hT, rfl⟩
 
 open SeLe4n.Model.SystemState in
 theorem cutReplyFrameOutOrSelf_timeoutBudgetFrame
     (st : SystemState) (rid : SeLe4n.ReplyId) (hObjInv : st.objects.invExt) :
     timeoutBudgetFrame st (cutReplyFrameOutOrSelf st rid) :=
-  fun tid tcb' hT =>
+  fun _ tcb' hT =>
     ⟨tcb', cutReplyFrameOutOrSelf_tcb_backward st rid hObjInv _ tcb' hT, rfl⟩
 
 open SeLe4n.Model.SystemState in
@@ -2439,8 +2436,6 @@ theorem endpointQueueEnqueue_blockStore_establishes_endpointQueueLinksOnlyBlocke
         st.objects[epId']? = some (.endpoint ep') →
         (epId' ≠ endpointId → ep'.sendQ.tail ≠ some tailTid ∧ ep'.receiveQ.tail ≠ some tailTid) ∧
         (epId' = endpointId → (if isReceiveQ then ep'.sendQ else ep'.receiveQ).tail ≠ some tailTid))
-    (hBlock : if isReceiveQ then blockState = .blockedOnReceive endpointId
-              else blockState = .blockedOnSend endpointId ∨ blockState = .blockedOnCall endpointId)
     (hEnq : endpointQueueEnqueue endpointId isReceiveQ tid st = .ok st1)
     (hStore : storeTcbIpcStateAndMessage st1 tid blockState msg = .ok st2) :
     endpointQueueLinksOnlyBlocked st2 := by
@@ -2993,7 +2988,7 @@ theorem endpointSendDual_preserves_endpointQueueLinksOnlyBlocked
             exact endpointQueueLinksOnlyBlocked_of_objectsAgreeOffRunLinks (recordSendCap_objectsAgreeOffRunLinks _ _ _ _ _) <| removeRunnable_preserves_endpointQueueLinksOnlyBlocked _ _ <|
               endpointQueueEnqueue_blockStore_establishes_endpointQueueLinksOnlyBlocked
                 endpointId false sender st st1 st2 ep (.blockedOnSend endpointId) none
-                hObjInv hObj hQNTB hInv hDQSI hFreshSender hSendTailFresh (by simp) hEnq hMsg
+                hObjInv hObj hQNTB hInv hDQSI hFreshSender hSendTailFresh hEnq hMsg
 -- ============================================================================
 -- WS-L3/L3-C2: ipcStateQueueConsistent preservation for queue operations
 -- ============================================================================
@@ -13093,7 +13088,7 @@ did **not** hold a Reply (`hOldNonReply`) frames the clause. A store may *remove
 untouched. -/
 theorem storeObject_nonTcbReply_preserves_pendingReceiveReplyWellFormed
     (st st' : SystemState) (oid : SeLe4n.ObjId) (o : KernelObject)
-    (hNonTcb : ∀ t, o ≠ .tcb t) (hNonReply : ∀ r, o ≠ .reply r)
+    (hNonTcb : ∀ t, o ≠ .tcb t)
     (hOldNonReply : ∀ r, st.objects[oid]? ≠ some (.reply r))
     (hObjInv : st.objects.invExt)
     (hInv : pendingReceiveReplyWellFormed st)
@@ -13890,7 +13885,7 @@ theorem storeObject_endpoint_preserves_pendingReceiveReplyWellFormed'
     pendingReceiveReplyWellFormed pair.2 := by
   obtain ⟨⟨⟩, st'⟩ := pair
   exact storeObject_nonTcbReply_preserves_pendingReceiveReplyWellFormed st st' oid (.endpoint ep)
-    (fun t => by simp) (fun r => by simp)
+    (fun t => by simp)
     (fun r h => by rw [hOldEp] at h; simp at h)
     hObjInv hInv hStore
 
@@ -14633,7 +14628,7 @@ theorem notificationWaitPark_preserves_pendingReceiveReplyWellFormed
       next => contradiction
       next st1 hSO =>
         have hInv1 := storeObject_nonTcbReply_preserves_pendingReceiveReplyWellFormed
-          st st1 notificationId (.notification _) (fun t => by simp) (fun r => by simp)
+          st st1 notificationId (.notification _) (fun t => by simp)
           (fun r => by rw [hObj]; simp) hObjInv hInv hSO
         have hObjInv1 := storeObject_preserves_objects_invExt st st1 notificationId _ hObjInv hSO
         split at hStep
@@ -14652,7 +14647,7 @@ theorem notificationWaitPark_preserves_pendingReceiveReplyWellFormed
           next => contradiction
           next st1 hSO =>
             have hInv1 := storeObject_nonTcbReply_preserves_pendingReceiveReplyWellFormed
-              st st1 notificationId (.notification _) (fun t => by simp) (fun r => by simp)
+              st st1 notificationId (.notification _) (fun t => by simp)
               (fun r => by rw [hObj]; simp) hObjInv hInv hSO
             have hObjInv1 := storeObject_preserves_objects_invExt st st1 notificationId _ hObjInv hSO
             split at hStep
@@ -14698,7 +14693,7 @@ theorem notificationSignal_preserves_pendingReceiveReplyWellFormed
       next => contradiction
       next st1 hSO =>
         have hInv1 := storeObject_nonTcbReply_preserves_pendingReceiveReplyWellFormed
-          st st1 notificationId (.notification _) (fun t => by simp) (fun r => by simp)
+          st st1 notificationId (.notification _) (fun t => by simp)
           (fun r => by rw [hObj]; simp) hObjInv hInv hSO
         have hObjInv1 := storeObject_preserves_objects_invExt st st1 notificationId _ hObjInv hSO
         -- The waiter heads the queue, hence `.blockedOnNotification`.
@@ -14728,7 +14723,7 @@ theorem notificationSignal_preserves_pendingReceiveReplyWellFormed
       split at hStep
       all_goals
         exact storeObject_nonTcbReply_preserves_pendingReceiveReplyWellFormed
-          st st' notificationId (.notification _) (fun t => by simp) (fun r => by simp)
+          st st' notificationId (.notification _) (fun t => by simp)
           (fun r => by rw [hObj]; simp) hObjInv hInv hStep
   · contradiction
   · contradiction
@@ -15661,7 +15656,7 @@ theorem cutReplyFrameOutOrSelf_replyLinkageFrame
     (st : SystemState) (rid : SeLe4n.ReplyId) (hObjInv : st.objects.invExt) :
     replyLinkageFrame st (cutReplyFrameOutOrSelf st rid) :=
   cutReplyFrameOutOrSelf_transport (P := fun s => replyLinkageFrame st s)
-    (fun hOI hP hA hCaller hStasher hS =>
+    (fun hOI hP hA hCaller _ hS =>
       hP.trans (storeObject_reply_caller_replyLinkageFrame _ _ _ _ _
         ((getReply?_eq_some_iff _ _ _).mp hA) hCaller hOI hS))
     st rid hObjInv (replyLinkageFrame.refl st)
@@ -18364,8 +18359,7 @@ theorem notificationWaitPark_preserves_queueNextBlockingConsistent
       next => contradiction
       next st1 hSO =>
         have hInv1 := storeObject_non_ep_non_tcb_preserves_queueNextBlockingConsistent
-          st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp)
-          (fun tcb => by rw [hObj]; simp) hSO
+          st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp) hSO
         have hObjInv1 := storeObject_preserves_objects_invExt st st1 notificationId _ hObjInv hSO
         split at hStep
         next => contradiction
@@ -18383,8 +18377,7 @@ theorem notificationWaitPark_preserves_queueNextBlockingConsistent
           next => contradiction
           next st1 hSO =>
             have hInv1 := storeObject_non_ep_non_tcb_preserves_queueNextBlockingConsistent
-              st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp)
-              (fun tcb => by rw [hObj]; simp) hSO
+              st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp) hSO
             have hObjInv1 := storeObject_preserves_objects_invExt st st1 notificationId _ hObjInv hSO
             split at hStep
             next => contradiction
@@ -18423,8 +18416,7 @@ theorem notificationWaitPark_preserves_queueNextTargetBlocked
       next => contradiction
       next st1 hSO =>
         have hInv1 := storeObject_non_ep_non_tcb_preserves_queueNextTargetBlocked
-          st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp)
-          (fun tcb => by rw [hObj]; simp) hSO
+          st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp) hSO
         have hObjInv1 := storeObject_preserves_objects_invExt st st1 notificationId _ hObjInv hSO
         split at hStep
         next => contradiction
@@ -18461,8 +18453,7 @@ theorem notificationWaitPark_preserves_queueNextTargetBlocked
           next => contradiction
           next st1 hSO =>
             have hInv1 := storeObject_non_ep_non_tcb_preserves_queueNextTargetBlocked
-              st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp)
-              (fun tcb => by rw [hObj]; simp) hSO
+              st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp) hSO
             have hObjInv1 := storeObject_preserves_objects_invExt st st1 notificationId _ hObjInv hSO
             split at hStep
             next => contradiction
@@ -18600,8 +18591,7 @@ theorem notificationSignal_preserves_queueNextBlockingConsistent
       next => contradiction
       next st1 hSO =>
         have hInv1 := storeObject_non_ep_non_tcb_preserves_queueNextBlockingConsistent
-          st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp)
-          (fun tcb => by rw [hObj]; simp) hSO
+          st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp) hSO
         have hObjInv1 := storeObject_preserves_objects_invExt st st1 notificationId _ hObjInv hSO
         split at hStep
         next => contradiction
@@ -18616,8 +18606,7 @@ theorem notificationSignal_preserves_queueNextBlockingConsistent
     | none =>
       simp only [hWaiters] at hStep
       exact storeObject_non_ep_non_tcb_preserves_queueNextBlockingConsistent
-        st st' notificationId (.notification _) hInv hObjInv (fun _ => by simp)
-        (fun tcb => by rw [hObj]; simp) hStep
+        st st' notificationId (.notification _) hInv hObjInv (fun _ => by simp) hStep
   · contradiction
   · contradiction
 
@@ -18695,8 +18684,7 @@ theorem notificationSignal_preserves_queueNextTargetBlocked
       next => contradiction
       next st1 hSO =>
         have hInv1 := storeObject_non_ep_non_tcb_preserves_queueNextTargetBlocked
-          st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp)
-          (fun tcb => by rw [hObj]; simp) hSO
+          st st1 notificationId (.notification _) hInv hObjInv (fun _ => by simp) hSO
         have hObjInv1 := storeObject_preserves_objects_invExt st st1 notificationId _ hObjInv hSO
         obtain ⟨wTcb, hWTcb, hWIpc⟩ := (hNWC.1 notificationId ntfn hObj).2.1 waiter hWaiters
         split at hStep
@@ -18720,8 +18708,7 @@ theorem notificationSignal_preserves_queueNextTargetBlocked
     | none =>
       simp only [hWaiters] at hStep
       exact storeObject_non_ep_non_tcb_preserves_queueNextTargetBlocked
-        st st' notificationId (.notification _) hInv hObjInv (fun _ => by simp)
-        (fun tcb => by rw [hObj]; simp) hStep
+        st st' notificationId (.notification _) hInv hObjInv (fun _ => by simp) hStep
   · contradiction
   · contradiction
 
@@ -20004,7 +19991,7 @@ theorem endpointReceiveDual_preserves_endpointQueueLinksOnlyBlocked
               have hQNTB2 := endpointQueueEnqueue_blockStore_establishes_endpointQueueLinksOnlyBlocked
                 endpointId true receiver (cleanupPreReceiveDonation st receiver) st1 st2 ep
                 (.blockedOnReceive endpointId) none hObjInvClean hObjClean hQNTBClean hTailClean hDQSIClean
-                hFreshReceiverClean hRecvTailFreshClean (by simp) hEnq hIpc
+                hFreshReceiverClean hRecvTailFreshClean hEnq hIpc
               have hObjInv2 := storeTcbIpcStateAndMessage_preserves_objects_invExt st1 st2 receiver _ _ hObjInv1 hIpc
               cases hGetR : st2.getTcb? receiver with
               | none =>
@@ -21306,7 +21293,7 @@ theorem endpointCall_preserves_endpointQueueLinksOnlyBlocked
             exact endpointQueueLinksOnlyBlocked_of_objectsAgreeOffRunLinks (recordSendCap_objectsAgreeOffRunLinks _ _ _ _ _) <| removeRunnable_preserves_endpointQueueLinksOnlyBlocked _ _ <|
               endpointQueueEnqueue_blockStore_establishes_endpointQueueLinksOnlyBlocked
                 endpointId false caller st st1 st2 ep (.blockedOnCall endpointId) none
-                hObjInv hObj hQNTB hTail hDQSI hFreshCaller hSendTailFresh (by simp) hEnq hMsg
+                hObjInv hObj hQNTB hTail hDQSI hFreshCaller hSendTailFresh hEnq hMsg
 open SeLe4n.Model.SystemState in
 /-- IPC de-threading D4 Slice 2c: `endpointCallWithCaps` **establishes** `queueHeadBlockedConsistent`
 — the base `endpointCall` establish on `stMid`, then the optional `ipcUnwrapCaps` frame (the
@@ -21603,9 +21590,6 @@ theorem endpointCall_preserves_ipcInvariantFull
     -- IPC de-threading D6: the syscall caller is running, not awaiting a reply.
     (hCallerNotReply : ∀ (tcb : TCB), st.objects[caller.toObjId]? = some (.tcb tcb) →
         ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
-    -- IPC de-threading D6: the running caller holds a SchedContext (own or donated).
-    (hCallerNotUnbound : ∀ (tcb : TCB), st.objects[caller.toObjId]? = some (.tcb tcb) →
-        tcb.schedContextBinding ≠ .unbound)
     -- IPC de-threading D4 Slice 2c: the running syscall caller is `.ready` (establishes the strict
     -- `queueNextTargetBlocked` — a `.ready` thread carries no blocked incoming link; dischargeable at D8).
     (hCallerReady : ∀ (tcb : TCB), st.objects[caller.toObjId]? = some (.tcb tcb) →
@@ -21705,9 +21689,6 @@ theorem endpointSendDual_preserves_ipcInvariantFull
     -- IPC de-threading D6: the syscall caller is running, not awaiting a reply.
     (hSenderNotReply : ∀ (tcb : TCB), st.objects[sender.toObjId]? = some (.tcb tcb) →
         ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
-    -- IPC de-threading D6: the running sender holds a SchedContext (own or donated).
-    (hSenderNotUnbound : ∀ (tcb : TCB), st.objects[sender.toObjId]? = some (.tcb tcb) →
-        tcb.schedContextBinding ≠ .unbound)
     (hStep : endpointSendDual endpointId sender payload st = .ok ((), st')) :
     ipcInvariantFull st' := by
   -- IPC de-threading D6: `donationOwnerValid` **established** from the pre-state — the only
@@ -23456,10 +23437,6 @@ theorem endpointReplyRecv_preserves_ipcInvariantFull
    -- state.
    endpointReplyRecv_preserves_blockedThreadsPendingMessageConsistent st st' endpointId receiver
      replyTarget msg replyId hObjInv hInv.blockedThreadsPendingMessageConsistent
-     (endpointReplyRecv_ok_receiver_ne_replyTarget st st' endpointId receiver replyTarget msg replyId
-       hReceiverReady hStep)
-     (fun tcb hLk => by
-       rw [hReceiverReady tcb (lookupTcb_some_objects st receiver tcb hLk)]; exact True.intro)
      hStep,
    -- IPC de-threading D1: endpointQueueNoDup / ipcStateQueueMembershipConsistent **established**
    -- from the pre-state (enqueue-fresh).
@@ -24111,9 +24088,6 @@ theorem endpointSendDualWithCaps_preserves_ipcInvariantFull
     -- IPC de-threading D6: the syscall caller is running, not awaiting a reply.
     (hSenderNotReply : ∀ (tcb : TCB), st.objects[sender.toObjId]? = some (.tcb tcb) →
         ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
-    -- IPC de-threading D6: the running sender holds a SchedContext (own or donated).
-    (hSenderNotUnbound : ∀ (tcb : TCB), st.objects[sender.toObjId]? = some (.tcb tcb) →
-        tcb.schedContextBinding ≠ .unbound)
     (hStep : endpointSendDualWithCaps endpointId sender payload
              st = .ok (summary, st')) :
     ipcInvariantFull st' := by
@@ -24328,9 +24302,6 @@ theorem endpointCallWithCaps_preserves_ipcInvariantFull
     -- IPC de-threading D6: the syscall caller is running, not awaiting a reply.
     (hCallerNotReply : ∀ (tcb : TCB), st.objects[caller.toObjId]? = some (.tcb tcb) →
         ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
-    -- IPC de-threading D6: the running caller holds a SchedContext (own or donated).
-    (hCallerNotUnbound : ∀ (tcb : TCB), st.objects[caller.toObjId]? = some (.tcb tcb) →
-        tcb.schedContextBinding ≠ .unbound)
     -- IPC de-threading D4 Slice 2c: the running syscall caller is `.ready` (establishes the strict
     -- `queueNextTargetBlocked` — a `.ready` thread carries no blocked incoming link; dischargeable at D8).
     (hCallerReady : ∀ (tcb : TCB), st.objects[caller.toObjId]? = some (.tcb tcb) →

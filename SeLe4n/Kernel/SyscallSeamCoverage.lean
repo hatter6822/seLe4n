@@ -1673,7 +1673,7 @@ theorem dispatchWithCapChecked_coversWrites (ctx : LabelingContext)
             subst hDisp
             unfold setThreadCpuAffinityOnCore at hStep
             exact schedLockSet_setThreadCpuAffinityOnCore_coversWrites st st₁ vtid.val affinity e
-              sgi S hObjInv hStep hSched
+              sgi S hStep hSched
           · exact absurd hDisp (by simp)
   -- ---- `.schedContextConfigure` -------------------------------------------
   -- WS-ZA ZA6.4: the operand is the context the scheduling control's resolver

@@ -439,7 +439,7 @@ def mapPage (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
   | none => some { root with mappings := root.mappings.insert vaddr (paddr, perms) }
 
 /-- **PR #845 review (P2)**: every physical address installed by `mapPage` is
-page-aligned.  The structural counterpart to `mapPage_wxCompliant` — stated
+page-aligned.  The structural counterpart to `VSpaceRoot_mapPage_wxCompliant` — stated
 about the *stored* mapping, so it is the property downstream consumers (the
 SM7.D cache-maintenance operands, which the HAL rounds down to the containing
 page) actually need. -/
@@ -1493,7 +1493,7 @@ passing `cap` as a literal never builds it. -/
       cap.mapped, cap.freeIndex, cap.cnodeGuard, cap.cnodeGuardSize⟩
     (fun r => Capability.overwrite r cap.target cap.rights cap.badgeWord cap.badged cap.mapAsid
       cap.mapVaddr cap.mapEpoch cap.mapped cap.freeIndex cap.cnodeGuard cap.cnodeGuardSize)
-    (fun r => Capability.overwrite_eq _ _ _ _ _ _ _ _ _ _ _ _)
+    (fun _ => Capability.overwrite_eq _ _ _ _ _ _ _ _ _ _ _ _)
     (fun _ => Capability.ofFields cap.target cap.rights cap.badgeWord cap.badged cap.mapAsid
       cap.mapVaddr cap.mapEpoch cap.mapped cap.freeIndex cap.cnodeGuard cap.cnodeGuardSize)
       (Capability.ofFields_eq _ _ _ _ _ _ _ _ _ _ _)

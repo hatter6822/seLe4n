@@ -213,7 +213,7 @@ private theorem gicCpuRegion_mem : gicCpuRegion ∈ rpi5MmioRegionDescs := by
 ### Modeled (formal guarantees hold)
 
 1. **Address validation**: All MMIO operations check `isDeviceAddress` and reject
-   non-device addresses with `.policyDenied`. Proven: `mmioRead_rejects_non_device`,
+   non-device addresses with `.policyDenied`. Proven: `mmioReadByte_rejects_non_device`,
    `mmioWrite_rejects_non_device`, `mmioWrite32_rejects_non_device`,
    `mmioWrite64_rejects_non_device`.
 
@@ -332,16 +332,6 @@ def mmioReadByte (addr : PAddr) : Kernel UInt8 :=
       .ok (st.machine.memory addr, st)
     else
       .error .policyDenied
-
-/-- AK9-A backwards-compat alias: `mmioRead` delegates to `mmioReadByte`.
-    Prior releases exposed this 8-bit read as `mmioRead`. v0.30.4 added
-    `mmioReadByte` as a thin `@[inline]` alias; the v0.30.5 audit
-    remediation inverted the relationship so `mmioReadByte` is the
-    primary definition and `mmioRead` is this deprecated alias. New
-    code should use `mmioReadByte` (or `mmioRead32` / `mmioRead64` for
-    word-sized access). -/
-@[deprecated mmioReadByte (since := "0.30.5"), inline]
-def mmioRead (addr : PAddr) : Kernel UInt8 := mmioReadByte addr
 
 /-- U6-A/T6-E: MMIO write operation with formal abstraction boundary.
 
@@ -748,13 +738,6 @@ theorem mmioReadByte_rejects_non_device (addr : PAddr) (st : SystemState)
     mmioReadByte addr st = .error .policyDenied := by
   simp [mmioReadByte, hNonDevice]
 
-set_option linter.deprecated false in
-/-- T6-E: Backwards-compat alias theorem — `mmioRead` rejects non-device. -/
-theorem mmioRead_rejects_non_device (addr : PAddr) (st : SystemState)
-    (hNonDevice : isDeviceAddress addr = false) :
-    mmioRead addr st = .error .policyDenied :=
-  mmioReadByte_rejects_non_device addr st hNonDevice
-
 /-- T6-E: MMIO write at a non-device address is rejected. -/
 theorem mmioWrite_rejects_non_device (addr : PAddr) (val : UInt8) (st : SystemState)
     (hNonDevice : isDeviceAddress addr = false) :
@@ -769,13 +752,6 @@ theorem mmioReadByte_preserves_state (addr : PAddr) (st st' : SystemState) (v : 
   split at hOk
   · cases hOk; rfl
   · cases hOk
-
-set_option linter.deprecated false in
-/-- T6-E: Backwards-compat alias theorem — `mmioRead` preserves state. -/
-theorem mmioRead_preserves_state (addr : PAddr) (st st' : SystemState) (v : UInt8)
-    (hOk : mmioRead addr st = .ok (v, st')) :
-    st' = st :=
-  mmioReadByte_preserves_state addr st st' v hOk
 
 /-- T6-E: MMIO write only modifies the target address. -/
 theorem mmioWrite_frame (addr : PAddr) (val : UInt8) (st st' : SystemState)
@@ -909,14 +885,6 @@ theorem mmioReadByte_nonMmio_safe (addr : PAddr) (st : SystemState)
     (_hNotMmio : notInMmioRegion addr) :
     mmioReadByte addr st = .ok (st.machine.memory addr, st) := by
   simp [mmioReadByte, hDevice]
-
-set_option linter.deprecated false in
-/-- U6-B: Backwards-compat alias theorem. -/
-theorem mmioRead_nonMmio_safe (addr : PAddr) (st : SystemState)
-    (hDevice : isDeviceAddress addr = true)
-    (hNotMmio : notInMmioRegion addr) :
-    mmioRead addr st = .ok (st.machine.memory addr, st) :=
-  mmioReadByte_nonMmio_safe addr st hDevice hNotMmio
 
 /-- U6-B: For VSpace page-table walk proofs: any address in a page-mapped
     region that is not in an MMIO region can be read idempotently.

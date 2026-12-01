@@ -313,8 +313,6 @@ satisfied by an operation that writes object `Y` instead and this says *which*
 object is written. -/
 theorem updatePrioritySource_donated (st : SystemState) (tid : SeLe4n.ThreadId)
     (tcb : TCB) (newPriority : SeLe4n.Priority)
-    {scId : SeLe4n.SchedContextId} {owner : SeLe4n.ThreadId}
-    (h : tcb.schedContextBinding = .donated scId owner)
     (hTcb : st.getTcb? tid = some tcb) :
     updatePrioritySource st tid tcb newPriority =
       { st with objects :=
@@ -333,8 +331,7 @@ been vacuous. -/
 theorem updatePrioritySource_donated_preserves_donor_schedContext
     (st : SystemState) (tid : SeLe4n.ThreadId)
     (tcb : TCB) (newPriority : SeLe4n.Priority)
-    {scId : SeLe4n.SchedContextId} {owner : SeLe4n.ThreadId}
-    (h : tcb.schedContextBinding = .donated scId owner)
+    {scId : SeLe4n.SchedContextId}
     (hExt : st.objects.invExt) :
     (updatePrioritySource st tid tcb newPriority).getSchedContext? scId =
       st.getSchedContext? scId := by

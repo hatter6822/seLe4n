@@ -169,7 +169,7 @@ theorem maybeDonateSchedContext_ofNotificationLabel {ctx : LabelingContext} (st 
     (n : SeLe4n.ObjId) (t : SeLe4n.ThreadId) (hInv : st.objects.invExt)
     (hE : ctx.threadLabelOf t = ctx.objectLabelOf n) :
     LendersStep ctx st (_root_.SeLe4n.Kernel.maybeDonateSchedContext st n t) :=
-  ⟨fun hL => (maybeDonateSchedContext st n t hInv fun s hs =>
+  ⟨fun hL => (maybeDonateSchedContext st n t hInv fun _ hs =>
       hE.trans (bindingLabelsEqual.notificationContext hL.2 hs)).stage hL,
     maybeDonateSchedContext_preserves_objects_invExt st n t hInv⟩
 

@@ -3553,16 +3553,16 @@ theorem some_fwd {st st' : SystemState} (h : objectsAgreeOffTaint st st') (k : S
 theorem inert_iff {st st' : SystemState} (h : objectsAgreeOffTaint st st') (k : SeLe4n.ObjId)
     {o : KernelObject} (hN : o.holdsTaint = false) :
     st'.objects[k]? = some o ↔ st.objects[k]? = some o :=
-  ⟨fun h2 => (some_iff h k o h2).elim fun o1 ⟨h1, e⟩ =>
+  ⟨fun h2 => (some_iff h k o h2).elim fun _ ⟨h1, e⟩ =>
       (KernelObject.eq_of_eraseTaint_eq hN e) ▸ h1,
-   fun h1 => (some_fwd h k o h1).elim fun o2 ⟨h2, e⟩ =>
+   fun h1 => (some_fwd h k o h1).elim fun _ ⟨h2, e⟩ =>
       (KernelObject.eq_of_eraseTaint_eq hN e.symm) ▸ h2⟩
 
 /-- A thread of the second state is one of the first, equal off its words. -/
 theorem tcb_back {st st' : SystemState} (h : objectsAgreeOffTaint st st') {k : SeLe4n.ObjId}
     {t' : TCB} (h2 : st'.objects[k]? = some (.tcb t')) :
     ∃ t, st.objects[k]? = some (.tcb t) ∧ t'.withTaintWords {} = t.withTaintWords {} :=
-  (some_iff h k _ h2).elim fun o ⟨h1, e⟩ =>
+  (some_iff h k _ h2).elim fun _ ⟨h1, e⟩ =>
     (KernelObject.eraseTaint_eq_tcb e).elim fun t ⟨ho, et⟩ => ⟨t, ho ▸ h1, et⟩
 
 /-- A thread of the first state is one of the second, equal off its words. -/
@@ -3575,7 +3575,7 @@ theorem tcb_fwd {st st' : SystemState} (h : objectsAgreeOffTaint st st') {k : Se
 theorem notification_back {st st' : SystemState} (h : objectsAgreeOffTaint st st')
     {k : SeLe4n.ObjId} {n' : Notification} (h2 : st'.objects[k]? = some (.notification n')) :
     ∃ n, st.objects[k]? = some (.notification n) ∧ n'.withTaintWords {} = n.withTaintWords {} :=
-  (some_iff h k _ h2).elim fun o ⟨h1, e⟩ =>
+  (some_iff h k _ h2).elim fun _ ⟨h1, e⟩ =>
     (KernelObject.eraseTaint_eq_notification e).elim fun n ⟨ho, en⟩ => ⟨n, ho ▸ h1, en⟩
 
 /-- A notification of the first state is one of the second, equal off its words. -/

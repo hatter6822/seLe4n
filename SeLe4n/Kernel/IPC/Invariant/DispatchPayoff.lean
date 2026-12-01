@@ -2303,8 +2303,7 @@ private theorem witnessSt3_getTcb_seven :
 /-- The capability-only pack against any register-free decode other than a
 SchedContext bind and the absent endpoint capability: the bind field is about
 another syscall, and the object-target fields discharge on the empty slot. -/
-private theorem witnessCapOnlyEndpointOf (decoded : SyscallDecodeResult)
-    (hSid : decoded.syscallId ≠ .schedContextBind) :
+private theorem witnessCapOnlyEndpointOf (decoded : SyscallDecodeResult) :
     capabilityDispatchQuiescence decoded witnessCapEndpoint witnessSt3 := by
   refine ⟨witnessCapOnly.schedContextLinks,
     ?_, witnessCapOnly.replyStacksSettleOnWaitingDonors,
@@ -2327,7 +2326,7 @@ the state whose invariant is already proven. -/
 theorem syscallDispatchQuiescence_inhabited_send :
     syscallDispatchQuiescence witnessDecoded witnessTid Concurrency.bootCoreId witnessGate
       witnessCapEndpoint witnessSt3 := by
-  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecoded (by simp [witnessDecoded]),
+  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecoded,
     ⟨witnessTcbBound, witnessSt3_getTcb, rfl, by simp [witnessTcbBound, witnessTcbFresh]⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro args hSy hDec
@@ -2378,7 +2377,7 @@ state. -/
 theorem syscallDispatchQuiescence_inhabited_receive :
     syscallDispatchQuiescence witnessDecodedRecv witnessTid Concurrency.bootCoreId witnessGateRecv
       witnessCapEndpoint witnessSt3 := by
-  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecodedRecv (by simp [witnessDecodedRecv]),
+  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecodedRecv,
     ⟨witnessTcbBound, witnessSt3_getTcb, rfl, by simp [witnessTcbBound, witnessTcbFresh]⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro args hSy hDec
@@ -2451,7 +2450,7 @@ the rendezvous field on the computed absent-endpoint lookup. -/
 theorem syscallDispatchQuiescence_inhabited_call :
     syscallDispatchQuiescence witnessDecodedCall witnessTid Concurrency.bootCoreId witnessGateCall
       witnessCapEndpoint witnessSt3 := by
-  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecodedCall (by simp [witnessDecodedCall]),
+  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecodedCall,
     ⟨witnessTcbBound, witnessSt3_getTcb, rfl, by simp [witnessTcbBound, witnessTcbFresh]⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro args hSy hDec

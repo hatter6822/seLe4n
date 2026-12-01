@@ -98,11 +98,11 @@ theorem bootFromPlatformCheckedStartedFor_kernelRecordsSound
     (config : PlatformConfig) (ist : IntermediateState)
     (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) :
     ist.state.kernelRecordsSound := by
-  have hShape := bootFromPlatformCheckedStartedFor_bootLinkedShape cores hNodup config ist h
+  have hShape := bootFromPlatformCheckedStartedFor_bootLinkedShape cores config ist h
   have hB := bootFromPlatformCheckedStartedFor_proofLayerInvariantBundle cores hNodup config ist h
   exact ⟨⟨ist.hAllTables.objects.1, ist.hAllTables.asidTable, hB.2.2.2.2.2.2.1⟩,
     replyWaitersConsistent_of_bootLinkedShape ist hShape,
-    bootFromPlatformCheckedStartedFor_faultRecordParked cores hNodup config ist h,
+    bootFromPlatformCheckedStartedFor_faultRecordParked cores config ist h,
     bootFromPlatformCheckedStartedFor_physicalAddressWidthWithinBound cores config ist h⟩
 
 end SeLe4n.Platform.Boot

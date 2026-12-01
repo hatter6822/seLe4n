@@ -221,7 +221,6 @@ theorem setThreadCpuAffinityWithMigration_crossCoreNonInterference
     (st st' : SystemState) (targetTid : SeLe4n.ThreadId)
     (affinity : Option CoreId) (executingCore : CoreId)
     (sgi : Option (CoreId × Concurrency.SgiKind)) (c : CoreId)
-    (hInv : st.objects.invExt)
     (hStep : setThreadCpuAffinityWithMigration st targetTid affinity executingCore
       = .ok (st', sgi))
     (hne : c ∉ setThreadCpuAffinityWriteSet st targetTid affinity)
@@ -229,7 +228,7 @@ theorem setThreadCpuAffinityWithMigration_crossCoreNonInterference
     projectStateOnCore ctx observer st' c = projectStateOnCore ctx observer st c :=
   crossCoreNonInterference_ofCores ctx observer hne
     (setThreadCpuAffinityWithMigration_confinedToCores st st' targetTid affinity
-      executingCore sgi hInv hStep) hShared
+      executingCore sgi hStep) hShared
 
 /-- SM8.B.2 (**the live `.schedContextBind` non-interference**): binding is
 invisible on every core outside the bound thread's home core, with no hypothesis

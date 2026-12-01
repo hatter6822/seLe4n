@@ -935,7 +935,6 @@ core rather than reading "no core" as "no move". -/
 theorem schedLockSet_setThreadCpuAffinityOnCore_coversWrites (st st' : SystemState)
     (tid : SeLe4n.ThreadId) (affinity : Option CoreId) (executingCore : CoreId)
     (sgi : Option (CoreId × Concurrency.SgiKind)) (S : LockSet)
-    (hObjInv : st.objects.invExt)
     (hStep : setThreadCpuAffinityWithMigration st tid affinity executingCore = .ok (st', sgi))
     (hS : LockSet.ofList? (schedLockSet_setThreadCpuAffinityOnCore st tid affinity)
       = some S) :
@@ -944,9 +943,9 @@ theorem schedLockSet_setThreadCpuAffinityOnCore_coversWrites (st st' : SystemSta
     (setThreadCpuAffinityReplenishCores st tid affinity) st st'
     (LockSet.ofList?_pairs hS)
     (setThreadCpuAffinityWithMigration_confinedToCores st st' tid affinity executingCore sgi
-      hObjInv hStep)
+      hStep)
     (fun d hd => setThreadCpuAffinityWithMigration_replenishQueueOnCore_ne st st' tid affinity
-      executingCore sgi d hObjInv hd hStep)
+      executingCore sgi d hd hStep)
 
 -- ============================================================================
 -- §11  The yield

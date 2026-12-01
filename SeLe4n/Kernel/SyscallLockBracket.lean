@@ -889,7 +889,7 @@ theorem receiveReplyFault?_replyRecv (gate : SyscallGate) (decoded : SyscallDeco
 the reply resolved, or looked up and is busy. -/
 theorem receiveLockOperands_receiveReplyFault? (gate : SyscallGate)
     (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (epId : SeLe4n.ObjId)
-    (s : SystemState) (ops : SyscallLockOperands) (hS : decoded.syscallId = .receive)
+    (s : SystemState) (ops : SyscallLockOperands)
     (h : receiveLockOperands gate decoded tid epId s = some ops) :
     receiveReplyFault? gate decoded s = none := by
   unfold receiveLockOperands at h
@@ -899,9 +899,9 @@ theorem receiveLockOperands_receiveReplyFault? (gate : SyscallGate)
     · rename_i hB
       cases hR : recvReplyLookup? gate decoded s with
       | none => rw [hR] at hB; simp [busyReplyHolder?] at hB
-      | some rid => exact receiveReplyFault?_of_recvReplyLookup?_some gate decoded s rid hS hR
+      | some rid => exact receiveReplyFault?_of_recvReplyLookup?_some gate decoded s rid hR
     · cases h
-  · exact receiveReplyFault?_of_resolveRecvReplyId_ok gate decoded s _ hS (by assumption)
+  · exact receiveReplyFault?_of_resolveRecvReplyId_ok gate decoded s _ (by assumption)
 
 /-- **WS-LS LS2.3**: resolved operands come from a resolved gate and a
 successful rights-gated lookup of the capability the decode addresses, at the
@@ -944,7 +944,7 @@ theorem abiEntryLockOperands_gate_lookup {ctx : LabelingContext} (decoded : Sysc
             revert hN; cases decoded.syscallId <;> simp [syscallNamesReply]
           rcases hS with hS | hS <;> rw [hS] at h <;> cases hT : cap.target <;>
             simp only [hT] at h <;> (try (simp at h; done))
-          · exact receiveLockOperands_receiveReplyFault? gate decoded tid _ s ops hS h
+          · exact receiveLockOperands_receiveReplyFault? gate decoded tid _ s ops h
           · have hAsRecv : ∀ epId,
                 receiveLockOperands gate decoded tid epId s = some ops →
                   receiveReplyFault? gate decoded s = none := fun epId h => by
@@ -952,7 +952,7 @@ theorem abiEntryLockOperands_gate_lookup {ctx : LabelingContext} (decoded : Sysc
               rw [receiveLockOperands_congr_names gate tid epId s
                 (d' := { decoded with syscallId := .receive, canReply := true })
                 (by rw [receiveReplyAddr?_of_replyRecv' hS]; rfl)] at h
-              exact receiveLockOperands_receiveReplyFault? gate _ tid _ s ops rfl h
+              exact receiveLockOperands_receiveReplyFault? gate _ tid _ s ops h
             split at h
             · exact hAsRecv _ h
             · split at h

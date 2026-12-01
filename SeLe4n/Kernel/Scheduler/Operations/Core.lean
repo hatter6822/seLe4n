@@ -1711,7 +1711,7 @@ are read before the wake writes, and the wake is the run-queue placement
 `wakeThread` makes (`enqueueRunnableOnCore` at the target), so no state is read
 after a later one is built from it and no pair is built for the SGI the flags
 now carry (WS-ZA D1, D2). -/
-@[inline] def refillWakeOnCoreImpl (st : SystemState) (execCore : CoreId)
+@[inline] def refillWakeOnCoreImpl (st : SystemState) (_execCore : CoreId)
     (scId : SeLe4n.SchedContextId) (now : Nat) : SystemState :=
   let wasExhausted := match st.getSchedContext? scId with
     | some sc => sc.budgetRemaining.isZero

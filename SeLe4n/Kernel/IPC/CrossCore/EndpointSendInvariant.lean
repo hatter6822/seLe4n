@@ -286,7 +286,6 @@ theorem endpointSendDualOnCore_preserves_ipcInvariantFull
         hAllBudgetsNone
         hFreshSender hSendTailFresh hSenderNotRecv
         (fun tcb hRaw => hSenderNotReply tcb ((getTcb?_eq_some_iff st sender tcb).mpr hRaw))
-        (fun tcb hRaw => hSenderNotUnbound tcb ((getTcb?_eq_some_iff st sender tcb).mpr hRaw))
         hStep1)
 
 open SeLe4n.Model.SystemState in

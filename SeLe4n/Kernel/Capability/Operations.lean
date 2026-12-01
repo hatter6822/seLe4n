@@ -485,7 +485,6 @@ theorem resolveAddressBits_guard_reject
     (id : SeLe4n.ObjId) (cn : CNode)
     (hTarget : nodeCap.target = .object id)
     (hObj : st.objects[id]? = some (.cnode cn))
-    (hFit : nodeCap.cnodeGuardSize.toNat ≤ nBits)
     (hBadGuard : cptr.guardWord (nBits - nodeCap.cnodeGuardSize.toNat) nodeCap.cnodeGuardSize.toNat ≠
         nodeCap.cnodeGuard) :
     resolveAddressBits nodeCap cptr nBits st =

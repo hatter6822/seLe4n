@@ -3267,7 +3267,6 @@ private theorem retypeWrite_endpointQueueLinksOnlyBlocked
     (hAt : st'.objects[target]? = some newObj ∨ st'.objects[target]? = none)
     (hNe : ∀ oid : SeLe4n.ObjId, oid ≠ target → st'.objects[oid]? = st.objects[oid]?)
     (hFresh : retypeReplacementFresh newObj)
-    (hDet : erasedTargetDetached st target)
     (hInv : endpointQueueLinksOnlyBlocked st) :
     endpointQueueLinksOnlyBlocked st' := by
   intro a tcbA hA hN
@@ -3782,7 +3781,7 @@ private theorem retypeOrEraseWrite_preserves_ipcInvariantFull
    retypeWrite_queueNextTargetBlocked hAt hNe hFresh hDet hInv.queueNextTargetBlocked,
    retypeWrite_notificationBindingReciprocal hAt hNe hFresh hDet
      hInv.notificationBindingReciprocal,
-   retypeWrite_endpointQueueLinksOnlyBlocked hAt hNe hFresh hDet
+   retypeWrite_endpointQueueLinksOnlyBlocked hAt hNe hFresh
      hInv.endpointQueueLinksOnlyBlocked⟩
 
 /-- The retype write — one arbitrary-kind object replaced by a pristine one at

@@ -48,13 +48,8 @@ apart, a result under the first. -/
                     tcb.registerContext tcb.spaceCells[0] true length extraCaps label
                     (fun cap => endpointReplyRecvLongCheckedArmR ctx tcb.registerContext length
                       extraCaps label tid executingCore cap) c s noCap)
-                  st entryReportGeneral (entryReportPushOk 1)
-                  (replyLookupRefusalW true tid (replyRecvReplyAddr tcb.registerContext)
-                    (entryReportPushErrorW 1)
-                    (entryReportPushLookupAtW (replyRecvReplyAddr tcb.registerContext).word))
-                  entryReportLookup entryReportLookupAtW
-                  (replyRecvAfterReplyRouted ctx executingCore tid capWord tcb.registerContext
-                    tcb.spaceCells[0] true length extraCaps label)
+                  st entryReportGeneral
+                  entryReportLookupAtW
                   (replyRecvRoutedRefusalL ctx executingCore tid capWord tcb.registerContext
                     tcb.spaceCells[0] true length extraCaps label)
                   (replyRecvRoutedRefusalAtW ctx executingCore tid capWord tcb.registerContext
@@ -107,7 +102,13 @@ theorem replyRecvLongRoutedArm_eq (ctx : LabelingContext) (executingCore : Concu
           length extraCaps label) tid executingCore 0
         (replyRecvLongOperandArmThenTaintR ctx tcb.registerContext length extraCaps label
           tid executingCore (syscallRequiredRight .replyRecv))
-        _ st _ _ _ _ _ _ _ _ _
+        _ st _ (entryReportPushOk 1)
+        (replyLookupRefusalW true tid (replyRecvReplyAddr tcb.registerContext)
+          (entryReportPushErrorW 1)
+          (entryReportPushLookupAtW (replyRecvReplyAddr tcb.registerContext).word))
+        entryReportLookup _
+        (replyRecvAfterReplyRouted ctx executingCore tid capWord tcb.registerContext
+          tcb.spaceCells[0] true length extraCaps label) _ _ _
         (fun rid c b g => replyRecvAfterReplyRoute ctx executingCore tid capWord
           tcb.registerContext tcb.spaceCells[0] true length extraCaps label rid c b g st)
         tcb ?hK rfl hT rfl

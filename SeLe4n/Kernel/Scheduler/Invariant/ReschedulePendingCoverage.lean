@@ -712,7 +712,7 @@ theorem schedKeyView_of_objectsAgreeOffRunLinks {st st' : SystemState}
     (h : st'.objectsAgreeOffRunLinks st) (t : SeLe4n.ThreadId) :
     schedKeyView st' t = schedKeyView st t := by
   unfold schedKeyView
-  simp only [effectiveSchedParams_of_objectsAgreeOffRunLinks st st' _ h]
+  simp only [effectiveSchedParams_of_objectsAgreeOffRunLinks st st' _]
   exact TCB.map_proj_eq_of_map_withoutRunLinks_eq (fun tcb =>
     ((effectiveSchedParams st tcb).1, (effectiveSchedParams st tcb).2.1.val,
       (effectiveSchedParams st tcb).2.2)) (h.getTcb? t)

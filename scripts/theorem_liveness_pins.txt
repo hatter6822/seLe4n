@@ -1109,7 +1109,6 @@ SeLe4n.Kernel.replyViews_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.reschedulePending_write_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.resolveAddressBits_callers_check_rights	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.resolveAddressBits_congr_objects	unrooted: deleted in a later wave
-SeLe4n.Kernel.resolveAddressBits_guard_match	unrooted: deleted in a later wave
 SeLe4n.Kernel.resolveAddressBits_guard_reject	unrooted: deleted in a later wave
 SeLe4n.Kernel.resolveAddressBits_zero_bits	unrooted: deleted in a later wave
 SeLe4n.Kernel.resolveFaultHandler_none_of_noThread	unrooted: deleted in a later wave
@@ -1322,7 +1321,6 @@ SeLe4n.Kernel.storeIdleThreadOnCore_preserves_allThreadsTimeSlicePositive	named 
 SeLe4n.Kernel.storeIdleThreadOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.storeObjectKindChecked_preserves_lifecycleObjectTypeLockstep	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeObject_endpoint_preserves_endpointQueueNoDup	unrooted: deleted in a later wave
-SeLe4n.Kernel.storeObject_nonTcb_preserves_noIncoming	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeObject_not_framed_from_registryInterfaceValid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.storeObject_notification_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeObject_preserves_contextMatchesCurrent	unrooted: deleted in a later wave
@@ -1334,7 +1332,6 @@ SeLe4n.Kernel.storeReplyRendezvous_preserves_donationChainWellFormed	unrooted: d
 SeLe4n.Kernel.storeTcbIpcStateAndMessage_preserves_contextMatchesCurrent	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbIpcStateAndMessage_preserves_endpoint	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbIpcStateAndMessage_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
-SeLe4n.Kernel.storeTcbIpcStateAndMessage_preserves_noIncoming	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbIpcStateAndMessage_preserves_notificationWaiterConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbIpcStateAndMessage_preserves_replyCapPointsToValidReply	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbIpcState_blockedOnNotification_preserves_queueNextBlockingConsistent	unrooted: deleted in a later wave
@@ -1532,8 +1529,6 @@ SeLe4n.PAddr.ofNat_toNat	unrooted: deleted in a later wave
 SeLe4n.Platform.classifyAddress_found	unrooted: deleted in a later wave
 SeLe4n.Platform.classifyAddress_unmapped	unrooted: deleted in a later wave
 SeLe4n.Platform.classifyMemoryRegionChecked_empty_none	unrooted: deleted in a later wave
-SeLe4n.Platform.classifyMemoryRegionChecked_some_agrees	unrooted: deleted in a later wave
-SeLe4n.Platform.classifyMemoryRegion_default	unrooted: deleted in a later wave
 SeLe4n.Platform.extractMemoryRegionsGeneral_entrySize_eq	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.extractMemoryRegions_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.extractMemoryRegions_truncated	unrooted: deleted in a later wave
@@ -2329,7 +2324,6 @@ SeLe4n.Model.AccessRightSet.ofNat_valid	unrooted: deleted in a later wave
 SeLe4n.Model.AccessRightSet.singleton_valid	unrooted: deleted in a later wave
 SeLe4n.Model.AccessRightSet.subset_sound	unrooted: deleted in a later wave
 SeLe4n.Model.AccessRightSet.union_valid	unrooted: deleted in a later wave
-SeLe4n.Model.Builder.mapPage_wxCompliant	unrooted: deleted in a later wave
 SeLe4n.Model.CNode.beq_sound	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.CNode.lookup_revokeTargetLocal_source_eq_lookup	unrooted: deleted in a later wave
 SeLe4n.Model.CNode.slotCountBounded_holds	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -2925,9 +2919,6 @@ SeLe4n.Platform.RPi5.mmioRead64_rejects_unaligned	unrooted: deleted in a later w
 SeLe4n.Platform.RPi5.mmioReadByte_nonMmio_safe	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.mmioReadByte_preserves_state	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.mmioReadByte_rejects_non_device	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioRead_nonMmio_safe	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioRead_preserves_state	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioRead_rejects_non_device	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.mmioRegionsPairwiseDisjoint_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.mmioWrite32W1C_rejects_non_device	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.mmioWrite32W1C_rejects_out_of_region	unrooted: deleted in a later wave

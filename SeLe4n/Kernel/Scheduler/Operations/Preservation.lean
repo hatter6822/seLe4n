@@ -3437,7 +3437,6 @@ theorem budgetPositive_subset
     on unbound threads without PIP boost. -/
 theorem effectiveSchedParams_unbound_legacy
     (st : SystemState) (tcb : TCB)
-    (hUnbound : tcb.schedContextBinding = .unbound)
     (hNoPip : tcb.pipBoost = none := by rfl) :
     effectiveSchedParams st tcb = (tcb.priority, tcb.deadline, tcb.domain) := by
   simp [effectiveSchedParams, hNoPip]
