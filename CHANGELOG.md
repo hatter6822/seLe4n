@@ -19,6 +19,14 @@ under D32, and its remainder is rows SX47–SX50 (D75).
   holds the unrooted set, compared both ways.  Planted witnesses
   (`TheoremLivenessWitnesses`, `TheoremLivenessFrozenWitness`) cover each
   root kind and the pins.
+  A generated declaration (an auxiliary recursor, a `noConfusion`, a matcher
+  and what sits beneath it, a reserved name such as an equation lemma, or a
+  name with a `_` or numeric component) is told from a hand-written one by the
+  environment's records, not by its name, so a hand-written `eq_…` theorem is
+  classified (witness `eq_handWrittenWitness`).  The anchor searches run in the
+  comment-free code view the anchors run in, so a comment an anchor matches is
+  no evidence (witness `commentNamedWitness`).  These two review fixes expose
+  eight unrooted theorems, pinned for a later wave (3,393 pins to 3,401).
 - **The lock-footprint census** now records the bounds it requires by name as
   a definition quoting them (`requiredBounds`), so the gate reads them as used.
 - **Wave 1.** 152 unrooted theorems deleted from the outer modules (those

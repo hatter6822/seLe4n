@@ -69,6 +69,7 @@ SeLe4n.ASID.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.ASID.ofNat_injective	unrooted: deleted in a later wave
 SeLe4n.Badge.bor_comm	unrooted: deleted in a later wave
 SeLe4n.Badge.bor_eq_ofNatMasked	unrooted: deleted in a later wave
+SeLe4n.Badge.eq_zero_of_val_eq_zero	unrooted: deleted in a later wave
 SeLe4n.Badge.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Badge.ofNatMasked_lt_eq	unrooted: deleted in a later wave
 SeLe4n.Badge.ofNatMasked_val	unrooted: deleted in a later wave
@@ -1555,6 +1556,8 @@ SeLe4n.RegName.isValidDec_iff	unrooted: deleted in a later wave
 SeLe4n.RegName.ofNat_injective	unrooted: deleted in a later wave
 SeLe4n.RegName.ofNat_toNat	unrooted: deleted in a later wave
 SeLe4n.RegName.toNat_ofNat	unrooted: deleted in a later wave
+SeLe4n.RegValue.eq_iff_val	unrooted: deleted in a later wave
+SeLe4n.RegValue.ext	unrooted: deleted in a later wave
 SeLe4n.RegValue.ofNat_injective	unrooted: deleted in a later wave
 SeLe4n.RegValue.ofNat_toNat	unrooted: deleted in a later wave
 SeLe4n.RegValue.toNat_ofNat	unrooted: deleted in a later wave
@@ -2230,6 +2233,7 @@ SeLe4n.Kernel.SchedContext.writeTail_releaseNextCode	unrooted: deleted in a late
 SeLe4n.Kernel.SchedContext.writeTail_scId	unrooted: deleted in a later wave
 SeLe4n.Kernel.SchedContext.writeTail_scReply	unrooted: deleted in a later wave
 SeLe4n.Kernel.SchedContext.writeTail_sporadic	unrooted: deleted in a later wave
+SeLe4n.Kernel.SchedContextBinding.eq_bound_of_ownScId?	unrooted: deleted in a later wave
 SeLe4n.Kernel.SchedContextBinding.ownScId?_eq_some_iff	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.SchedContextOps.admissionSlotView_migrateRunQueueOnAffinityChange	unrooted: deleted in a later wave
 SeLe4n.Kernel.SchedContextOps.configuredSchedContext_refillTotal	unrooted: deleted in a later wave
@@ -2691,6 +2695,7 @@ SeLe4n.Model.SystemState.with_icacheLedgerSpare	unrooted: deleted in a later wav
 SeLe4n.Model.SystemState.with_shootdownAsidDescriptorSpare	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.with_shootdownDescriptorSpare	unrooted: deleted in a later wave
 SeLe4n.Model.TCB.boostedPriority_congr	unrooted: deleted in a later wave
+SeLe4n.Model.TCB.eq_withRunAndSpaceLinks_of_eq	unrooted: deleted in a later wave
 SeLe4n.Model.TCB.inactiveAfterCall_false	unrooted: deleted in a later wave
 SeLe4n.Model.TCB.map_replyLinkCodes_of_linkFrame	unrooted: deleted in a later wave
 SeLe4n.Model.TCB.restartAnswer_eq_answerSlots	unrooted: deleted in a later wave
@@ -3169,6 +3174,7 @@ SeLe4n.Kernel.Concurrency.LockKey.ofLockId_le_of_le	unrooted: deleted in a later
 SeLe4n.Kernel.Concurrency.LockKey.ofLockId_objStore	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.LockKey.ofLockId_of_ne	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.LockKey.replenishQueue_le_replenishQueue_iff	unrooted: deleted in a later wave
+SeLe4n.Kernel.Concurrency.LockKind.eq_objStore_of_level_eq_zero	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.LockKind.toFin_val	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.LockSet.lockAcquireSequence_complete_forward	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.LockSet.lockAcquireSequence_empty	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -3391,3 +3397,5 @@ _private.SeLe4n.Kernel.Architecture.SyscallArgDecode.0.SeLe4n.Kernel.Architectur
 _private.SeLe4n.Kernel.Architecture.SyscallArgDecode.0.SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg_unfold_ok	named by the kept SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs_error_iff
 _private.SeLe4n.Kernel.RobinHood.Invariant.Lookup.0.SeLe4n.Kernel.RobinHood.List.countP_eq_length	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow.append	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.vspaceRootOnlyWrite.eq_of_not_root	unrooted: deleted in a later wave
+SeLe4n.Model.SystemState.releaseQueueRefinedOnCore.eq_of_mem	unrooted: deleted in a later wave
