@@ -146,17 +146,6 @@ theorem faultAbandonOnCore_preserves_objects_invExt
   exact SystemState.updateTcb_preserves_objects_invExt _ _ _
     (removeRunnableOnCore_objects_invExt st tid c hObjInv)
 
-/-- **WS-RR RR8.16** (`v0.35.200`): both fail-closed dispositions are
-`kindPreservingWrite`s — the deschedule writes only run-queue links and the
-`.Inactive` store is `updateTcb` — and neither touches a derivation table. -/
-theorem faultSuspendOnCore_kindPreservingWrite (st : SystemState) (tid : SeLe4n.ThreadId)
-    (c : CoreId) (hObjInv : st.objects.invExt) :
-    kindPreservingWrite st (faultSuspendOnCore st tid c) := by
-  unfold faultSuspendOnCore
-  exact (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c).kindPreserving.trans
-    (SystemState.updateTcb_kindPreservingWrite _ tid _
-      (removeRunnableOnCore_objects_invExt st tid c hObjInv))
-
 theorem faultAbandonOnCore_kindPreservingWrite (st : SystemState) (tid : SeLe4n.ThreadId)
     (c : CoreId) (hObjInv : st.objects.invExt) :
     kindPreservingWrite st (faultAbandonOnCore st tid c) := by
@@ -896,91 +885,6 @@ def schedLockSet_replyTransferOnCore (replier callerTid : SeLe4n.ThreadId) (mi :
       = faultReplyWriteSet replier callerTid mi regs executingCore st := by
   simp [replyTransferWriteSet, h]
 
-@[simp] theorem replyTransferReplenishCores_of_no_fault (replier callerTid : SeLe4n.ThreadId)
-    (msg : IpcMessage) (executingCore : CoreId) (st : SystemState)
-    (h : threadHasPendingFault st callerTid = false) :
-    replyTransferReplenishCores replier callerTid msg executingCore st
-      = endpointReplyDispatchReplenishCores replier callerTid msg executingCore st := by
-  simp [replyTransferReplenishCores, h]
-
-@[simp] theorem replyTransferReplenishCores_of_fault (replier callerTid : SeLe4n.ThreadId)
-    (msg : IpcMessage) (executingCore : CoreId) (st : SystemState)
-    (h : threadHasPendingFault st callerTid = true) :
-    replyTransferReplenishCores replier callerTid msg executingCore st
-      = endpointReplyDispatchReplenishCores replier callerTid IpcMessage.empty executingCore st := by
-  simp [replyTransferReplenishCores, h]
-
-/-- The fault reply's write set once the seam has reached its dispatch: the
-dispatch's set at the empty message, then the outcome's at the dispatch's
-post-state. -/
-theorem faultReplyWriteSet_eq_of_dispatch (replier faulted : SeLe4n.ThreadId)
-    (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (executingCore : CoreId)
-    (st st' : SystemState) (tcb : TCB) (tf : ThreadFault) (sgi : Option (CoreId × SgiKind))
-    (hTcb : st.getTcb? faulted = some tcb) (hFault : tcb.pendingFault = some tf)
-    (hDisp : endpointReplyCrossCoreDispatch replier faulted IpcMessage.empty executingCore st
-      = (st', .ok sgi)) :
-    faultReplyWriteSet replier faulted mi regs executingCore st
-      = endpointReplyDispatchWriteSet replier faulted IpcMessage.empty executingCore st
-        ++ faultReplyApplyCores st' faulted (decodeFaultReply tf.fault tf.context mi regs) := by
-  unfold faultReplyWriteSet
-  simp only [hTcb, hFault, hDisp]
-
-/-- **WS-RR RR8.12 Cut C3a (coverage, the ordinary branch)**: on an unfaulted
-caller the arm's footprint **is** the dispatch's, segment for segment. -/
-theorem schedLockSet_replyTransferOnCore_covers_dispatch_of_no_fault
-    (replier callerTid : SeLe4n.ThreadId) (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
-    (msg : IpcMessage) (executingCore : CoreId) (st : SystemState)
-    (hNoFault : threadHasPendingFault st callerTid = false) :
-    ∀ p ∈ schedLockSet_endpointReplyOnCore replier callerTid msg executingCore st,
-      p ∈ schedLockSet_replyTransferOnCore replier callerTid mi regs msg executingCore st := by
-  unfold schedLockSet_replyTransferOnCore schedLockSet_endpointReplyOnCore
-  rw [replyTransferWriteSet_of_no_fault replier callerTid mi regs msg executingCore st hNoFault,
-    replyTransferReplenishCores_of_no_fault replier callerTid msg executingCore st hNoFault]
-  exact fun _ h => h
-
-/-- **WS-RR RR8.12 Cut C3a (coverage, the fault branch)**: on a faulted caller the
-arm's footprint covers the dispatch's at the empty message — the message the fault
-branch hands it — member for member, and names besides whatever the outcome writes. -/
-theorem schedLockSet_replyTransferOnCore_covers_dispatch_of_fault
-    (replier callerTid : SeLe4n.ThreadId) (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
-    (msg : IpcMessage) (executingCore : CoreId) (st st' : SystemState) (tcb : TCB)
-    (tf : ThreadFault) (sgi : Option (CoreId × SgiKind))
-    (hTcb : st.getTcb? callerTid = some tcb) (hFault : tcb.pendingFault = some tf)
-    (hDisp : endpointReplyCrossCoreDispatch replier callerTid IpcMessage.empty executingCore st
-      = (st', .ok sgi)) :
-    ∀ p ∈ schedLockSet_endpointReplyOnCore replier callerTid IpcMessage.empty executingCore st,
-      p ∈ schedLockSet_replyTransferOnCore replier callerTid mi regs msg executingCore st := by
-  have hHas : threadHasPendingFault st callerTid = true := by
-    simp [threadHasPendingFault, hTcb, hFault]
-  unfold schedLockSet_replyTransferOnCore schedLockSet_endpointReplyOnCore
-  rw [replyTransferWriteSet_of_fault replier callerTid mi regs msg executingCore st hHas,
-    replyTransferReplenishCores_of_fault replier callerTid msg executingCore st hHas,
-    faultReplyWriteSet_eq_of_dispatch replier callerTid mi regs executingCore st st' tcb tf sgi
-      hTcb hFault hDisp]
-  exact schedFootprintOfCores_subset (fun _ h => List.mem_append.mpr (Or.inl h)) (fun _ h => h)
-
-/-- **WS-RR RR8.12 Cut C3a (the abandon)**: on a faulted caller whose reply decodes
-to an abandon, the footprint names the run-queue write lock of the core the faulted
-thread is placed on at the dispatch's post-state (`faultAbandonCore`) — the core
-`faultAbandonOnCore` deschedules it on.  This is the member a footprint over the dispatch alone would have missed. -/
-theorem schedLockSet_replyTransferOnCore_contains_abandon_runQueue_write
-    (replier callerTid : SeLe4n.ThreadId) (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
-    (msg : IpcMessage) (executingCore : CoreId) (st st' : SystemState) (tcb : TCB)
-    (tf : ThreadFault) (sgi : Option (CoreId × SgiKind))
-    (hTcb : st.getTcb? callerTid = some tcb) (hFault : tcb.pendingFault = some tf)
-    (hDisp : endpointReplyCrossCoreDispatch replier callerTid IpcMessage.empty executingCore st
-      = (st', .ok sgi))
-    (hAbandon : decodeFaultReply tf.fault tf.context mi regs = .abandon) :
-    (LockKey.runQueue (faultAbandonCore st' callerTid), Concurrency.AccessMode.write)
-      ∈ schedLockSet_replyTransferOnCore replier callerTid mi regs msg executingCore st := by
-  have hHas : threadHasPendingFault st callerTid = true := by
-    simp [threadHasPendingFault, hTcb, hFault]
-  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr ?_
-  rw [replyTransferWriteSet_of_fault replier callerTid mi regs msg executingCore st hHas,
-    faultReplyWriteSet_eq_of_dispatch replier callerTid mi regs executingCore st st' tcb tf sgi
-      hTcb hFault hDisp, hAbandon]
-  simp [faultReplyApplyCores]
-
 /-- **WS-RR RR8.12 Cut C3a (frame)**: the outcome writes no replenish queue — a
 restart writes registers, an abandon deschedules. -/
 theorem faultReplyApplyOnCore_replenishQueueOnCore (st : SystemState)
@@ -993,64 +897,6 @@ theorem faultReplyApplyOnCore_replenishQueueOnCore (st : SystemState)
     simp only [faultReplyApplyOnCore]
     rw [faultAbandonOnCore_scheduler_eq]
     exact removeRunnableOnCore_replenishQueueOnCore _ _ _ _
-
-/-- **WS-RR RR8.12 Cut C3a (the arm's replenish story is the dispatch's)**: whatever
-the dispatch's replenish-queue frame is on a given state, the arm's is the same —
-the staging (`stageDeliveredMessage`) and the outcome
-(`faultReplyApplyOnCore`) add no replenish write on either branch.  Compose with
-`endpointReplyCrossCoreDispatch_replenishQueueOnCore_of_no_head` for the empty
-segment's exactness on the arm, at whichever message the branch hands the dispatch. -/
-theorem replyTransferOnCore_replenishQueueOnCore_of_dispatch (replier callerTid : SeLe4n.ThreadId)
-    (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (msg : IpcMessage) (grant : Bool)
-    (executingCore : CoreId) (st stOut : SystemState) (c : CoreId)
-    (hDisp : ∀ (msg' : IpcMessage) (st' : SystemState) (sgi : Option (CoreId × SgiKind)),
-      endpointReplyCrossCoreDispatch replier callerTid msg' executingCore st = (st', .ok sgi) →
-      st'.scheduler.replenishQueueOnCore c = st.scheduler.replenishQueueOnCore c)
-    (hStep : replyTransferOnCore replier callerTid mi regs msg grant executingCore st = .ok ((), stOut)) :
-    stOut.scheduler.replenishQueueOnCore c = st.scheduler.replenishQueueOnCore c := by
-  unfold replyTransferOnCore at hStep
-  split at hStep
-  · unfold faultReplyOnCore at hStep
-    cases hTcb : st.getTcb? callerTid with
-    | none => rw [hTcb] at hStep; simp at hStep
-    | some tcb =>
-      rw [hTcb] at hStep
-      simp only [] at hStep
-      cases hF : tcb.pendingFault with
-      | none => rw [hF] at hStep; simp at hStep
-      | some tf =>
-        rw [hF] at hStep
-        simp only [] at hStep
-        cases hD : endpointReplyCrossCoreDispatch replier callerTid IpcMessage.empty
-            executingCore st with
-        | mk st' res =>
-          rw [hD] at hStep
-          cases res with
-          | error e => simp at hStep
-          | ok sgi =>
-            simp only [] at hStep
-            have hOut : stOut = faultReplyApplyOnCore st' callerTid
-                (decodeFaultReply tf.fault tf.context mi regs) :=
-              ((Prod.mk.inj (Except.ok.inj hStep)).2).symm
-            rw [hOut, faultReplyApplyOnCore_replenishQueueOnCore]
-            exact hDisp IpcMessage.empty st' sgi hD
-  · cases hD : endpointReplyCrossCoreDispatch replier callerTid msg executingCore st with
-    | mk st' res =>
-      rw [hD] at hStep
-      cases res with
-      | error e => simp at hStep
-      | ok sgi =>
-        simp only [] at hStep
-        cases hX : replyTransferCaps st replier callerTid grant st' with
-        | error e => rw [hX] at hStep; simp at hStep
-        | ok p =>
-          obtain ⟨summary, st''⟩ := p
-          rw [hX] at hStep
-          have hOut : stOut = Architecture.stageDeliveredMessage st'' callerTid summary.capInfo :=
-            ((Prod.mk.inj (Except.ok.inj hStep)).2).symm
-          rw [hOut, Architecture.stageDeliveredMessage_scheduler_eq,
-            receiveTransferCaps_scheduler_eq hX]
-          exact hDisp msg st' sgi hD
 
 /-- **WS-RR RR8.12 Cut C6c: the fault reply's exactness frame.**
 

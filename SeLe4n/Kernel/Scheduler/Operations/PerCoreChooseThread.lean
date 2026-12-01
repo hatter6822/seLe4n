@@ -183,13 +183,6 @@ theorem chooseThreadEffectiveOnCoreLockSet_contains_objStore_read (c : CoreId) :
       ∈ chooseThreadEffectiveOnCoreLockSet c :=
   chooseThreadOnCoreLockSet_contains_objStore_read c
 
-/-- SM5.A §6: the budget selector's footprint declares the per-core run-queue
-read lock. -/
-theorem chooseThreadEffectiveOnCoreLockSet_contains_runQueue_read (c : CoreId) :
-    (LockKey.runQueue c, Concurrency.AccessMode.read)
-      ∈ chooseThreadEffectiveOnCoreLockSet c :=
-  chooseThreadOnCoreLockSet_contains_runQueue_read c
-
 /-- SM5.A §6: the budget selector's footprint is read-only (a pure read of both
 domains). -/
 theorem chooseThreadEffectiveOnCoreLockSet_read_only (c : CoreId) :
@@ -414,34 +407,6 @@ theorem chooseBestRunnableBy_ok_of_allTcb
     unfold chooseBestRunnableBy
     rw [hHdObj]
     exact ih _ hAllTl
-
-/-- WS-SM SM8.B (PR #861 review round 15): **the scan never errors, for any
-list at all.**
-
-This is what the skip arm buys, stated rather than left implicit.  Before it,
-selection was total only under `runnableThreadsAreTCBs`
-(`chooseBestRunnableBy_ok_of_allTcb`, directly above) — and when that invariant
-was broken the failure was not local: the scan returned `.error`, so the core
-could select *nothing*, for ever, since nothing on the error path removes the
-offending entry.  The invariant is unchanged and still carried; what changed is
-that the scheduler's liveness no longer rests on it.
-
-`chooseBestRunnableBy_ok_of_allTcb` is kept because its callers pass the
-hypothesis anyway, but it is now a corollary of this. -/
-theorem chooseBestRunnableBy_always_ok
-    (objects : SeLe4n.ObjId → Option KernelObject) (eligible : TCB → Bool) :
-    ∀ (list : List SeLe4n.ThreadId)
-      (best : Option (SeLe4n.ThreadId × SeLe4n.Priority × SeLe4n.Deadline)),
-      ∃ r, chooseBestRunnableBy objects eligible list best = .ok r := by
-  intro list
-  induction list with
-  | nil => intro best; exact ⟨best, rfl⟩
-  | cons hd tl ih =>
-    intro best
-    unfold chooseBestRunnableBy
-    cases objects hd.toObjId with
-    | none => exact ih _
-    | some obj => cases obj <;> exact ih _
 
 /-- SM5.A.4 helper: the result of a fold (from any `best`) over a list of
 genuine TCBs whose recorded candidate is `some (rt, _, _)` has `rt ∈ list`

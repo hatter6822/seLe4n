@@ -1046,42 +1046,6 @@ theorem runEnqueueOnCore_queuedOn_somewhere {st : SystemState} {c : CoreId}
     omega
   · exact ⟨c, by rw [runEnqueueOnCore_queuedOn, if_pos ⟨rfl, hA⟩]; simp⟩
 
-/-- An admitted enqueue on `c` leaves `t` admitted on `c`: it is on `c`'s
-queue now, or was already. -/
-theorem runEnqueueAdmitted_runEnqueueAdmits_self (st : SystemState) (c : CoreId)
-    (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) (h : st.runEnqueueAdmits c t = true) :
-    (st.runEnqueueAdmitted c t p).runEnqueueAdmits c t = true := by
-  unfold runEnqueueAdmitted; dsimp only
-  split
-  · exact h
-  · show (st.runAppendLinks c t p).runEnqueueAdmits c t = true
-    obtain ⟨tcb, hT⟩ := Option.isSome_iff_exists.mp (runEnqueueAdmits_isSome h)
-    have hCode : ((st.runAppendLinks c t p).getTcb? t).map TCB.runCoreCode = some (c.val + 1) := by
-      unfold runAppendLinks; dsimp only
-      refine (updateTcbAtCode_runCoreCode _ _ (fun x => { x with runBucketNextCode := code t })
-        (fun _ => rfl) t).trans ?_
-      refine (updateTcbAtCode_runCoreCode _ _ (fun x => { x with runNextCode := code t })
-        (fun _ => rfl) t).trans ?_
-      rw [mapTcbInPlace_getTcb?_self, hT]; rfl
-    unfold runEnqueueAdmits runLinksAdmit
-    rw [runEnqueueAdmits_not_idle h, Bool.not_false, Bool.true_and]
-    cases hA : (st.runAppendLinks c t p).getTcb? t with
-    | none => rw [hA] at hCode; cases hCode
-    | some x =>
-      rw [hA] at hCode
-      simp only [Option.map_some, Option.some.injEq] at hCode
-      simp [hCode]
-
-/-- An enqueue keeps an admitted thread admitted on the same core. -/
-theorem runEnqueueOnCore_runEnqueueAdmits (st : SystemState) (c : CoreId) (t y : SeLe4n.ThreadId)
-    (p : SeLe4n.Priority) (h : st.runEnqueueAdmits c y = true) :
-    (st.runEnqueueOnCore c t p).runEnqueueAdmits c y = true := by
-  unfold runEnqueueOnCore; split
-  · by_cases hy : y = t
-    · subst hy; exact runEnqueueAdmitted_runEnqueueAdmits_self st c y p h
-    · rw [runEnqueueAdmits_congr (runEnqueueAdmitted_runCoreCode_ne st c t y p hy)]; exact h
-  · exact h
-
 theorem runAppendLinks_scheduler (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : (st.runAppendLinks c t p).scheduler = st.scheduler := by
   simp only [runAppendLinks, updateTcbAtCode_scheduler, mapTcbInPlace_scheduler]
@@ -3227,20 +3191,6 @@ def RunQueueSwitchStage (c : CoreId) (st st' : SystemState) : Prop :=
     st.currentDequeuedUniqueExcept e → st'.currentDequeuedUniqueExcept e') ∧
   (st.objects.invExt → st.runQueueRefined → StateMono st st')
 
-/-- A dispatch is a switch. -/
-theorem RunQueueDispatchStage.switch {c : CoreId} {st st' : SystemState}
-    (h : RunQueueDispatchStage c st st') : RunQueueSwitchStage c st st' :=
-  ⟨h.1, fun e e' he _ => h.2.1 e e' he, h.2.2⟩
-
-/-- A stage before a switch is part of it. -/
-theorem RunQueueStage.switch {c : CoreId} {st st' st'' : SystemState}
-    (h1 : RunQueueStage st st') (h2 : RunQueueSwitchStage c st' st'') :
-    RunQueueSwitchStage c st st'' :=
-  ⟨h1.1.trans h2.1, fun e e' he hb h r r'' d =>
-    let ⟨h', r'⟩ := h1.1 h r
-    h2.2.1 e e' he hb h' r' r'' (h1.2.1 e h r r' d),
-    fun h r => let ⟨h', r'⟩ := h1.1 h r; (h1.2.2 h r).trans (h2.2.2 h' r')⟩
-
 /-- A stage after a switch is part of it. -/
 theorem RunQueueSwitchStage.trans_stage {c : CoreId} {st st' st'' : SystemState}
     (h1 : RunQueueSwitchStage c st st') (h2 : RunQueueStage st' st'') :
@@ -3321,13 +3271,6 @@ theorem RunQueueStage.of_link {st st' : SystemState} (hL : RunQueueLinkStage st 
     (hQ : ∀ c t, st'.queuedOn c t = true → st.queuedOn c t = true)
     (hM : StateMono st st') : RunQueueStage st st' :=
   ⟨hL, fun _ _ _ _ d => currentDequeuedUniqueExcept_of_shrink hC hQ hM d, fun _ _ => hM⟩
-
-/-- Under the link agreement, a thread its links queue on `c` is on `c`'s
-queue, and conversely. -/
-theorem mem_runQueueOnCore_of_queuedOn {st : SystemState} (hR : st.runQueueRefined)
-    {c : CoreId} {t : SeLe4n.ThreadId} (h : st.queuedOn c t = true) :
-    t ∈ st.scheduler.runQueueOnCore c := by
-  rw [(hR c).queuedOn] at h; exact RunQueue.mem_iff_contains.mpr h
 
 theorem queuedOn_of_mem_runQueueOnCore {st : SystemState} (hR : st.runQueueRefined)
     {c : CoreId} {t : SeLe4n.ThreadId} (h : t ∈ st.scheduler.runQueueOnCore c) :

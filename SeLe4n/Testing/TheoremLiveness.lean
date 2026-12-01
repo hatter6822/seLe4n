@@ -317,8 +317,8 @@ def readPins (text : String) : Except String (Array (String × String)) := do
 
 /-- Both directions: an unrooted theorem the pins do not name is new, and a pin
 that names no unrooted theorem is stale (the pins only shrink).  A pin may also
-name an `anchorOnly` theorem, one live only through an anchor, which the
-anchor-only rule has still to decide (WS-SX SX49); such a pin goes stale once
+name an `anchorOnly` theorem, one live only through an anchor, with the reason
+the anchor-only rule keeps it (`anchorOnlyUnkept`); such a pin goes stale once
 the theorem is gone or a code root reaches it. -/
 def reconcile (unrooted : Array Name) (pins : Array (String × String))
     (anchorOnly : Array Name := #[]) : Array String := Id.run do
@@ -331,6 +331,28 @@ def reconcile (unrooted : Array Name) (pins : Array (String × String))
   for (n, _) in pins do
     unless found.contains n do
       out := out.push s!"STALE PIN {n}: it is gone or a code root reaches it; remove the pin"
+  return out
+
+/-- The anchor-only rule (WS-SX SX49, D75).  An anchor that pins a theorem
+nothing else uses is circular: it keeps the theorem alive and nothing more.  An
+anchor-only theorem is kept only when it is pinned with its reason (a claim the
+claim index or the specification names, or a security-relevant result), is a
+closed statement (a build-time check of concrete definitions), or is named by a
+kept theorem: the closure of the pinned theorems, unrooted or anchor-only, and
+of the closed anchor-only ones.  Returns a failure for each other one. -/
+def anchorOnlyUnkept (env : Environment) (fwd : Std.HashMap Name (Array Name))
+    (unrooted anchorOnly : Array Name) (pins : Array (String × String)) : Array String := Id.run do
+  let pinned : Std.HashSet String := pins.foldl (fun s p => s.insert p.1) {}
+  let closed (n : Name) : Bool := !((env.find? n).map (·.type.isForall) |>.getD true)
+  let seeds := unrooted.filter (pinned.contains <| toString ·) ++
+    anchorOnly.filter fun n => pinned.contains (toString n) || closed n
+  let kept := closure env fwd seeds
+  let mut out := #[]
+  for n in anchorOnly do
+    unless kept.contains n do
+      out := out.push s!"ANCHOR-ONLY THEOREM {n}: only an anchor keeps it, and it is no claim, \
+        closed statement or security-relevant result; delete it with its anchors, or pin it \
+        with the reason it is kept"
   return out
 
 /-! ## What a module's source names, elaborated

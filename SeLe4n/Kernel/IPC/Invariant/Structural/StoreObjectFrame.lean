@@ -1097,33 +1097,6 @@ theorem storeTcbReceiveComplete_preserves_allPendingMessagesBounded
               rwa [storeObject_objects_ne st pair.2 tid.toObjId t.toObjId _ hEq hObjInv hStore] at hObj
             exact hInv t tcb' m hObjPre hPend
 
-/-- WS-H12e: storeTcbPendingMessage preserves allPendingMessagesBounded
-when the new pending message (if any) satisfies `bounded`. -/
-theorem storeTcbPendingMessage_preserves_allPendingMessagesBounded
-    (st st' : SystemState) (tid : SeLe4n.ThreadId) (msg : Option IpcMessage)
-    (hMsgBounded : ∀ m, msg = some m → m.bounded)
-    (hObjInv : st.objects.invExt)
-    (hStep : storeTcbPendingMessage st tid msg = .ok st')
-    (hInv : allPendingMessagesBounded st) :
-    allPendingMessagesBounded st' := by
-  unfold storeTcbPendingMessage modifyTcb at hStep
-  cases hLookup : lookupTcb st tid with
-  | none => simp [hLookup] at hStep
-  | some tcb =>
-      simp only [hLookup] at hStep
-      cases hStore : storeObject tid.toObjId (.tcb { tcb with pendingMessage := msg }) st with
-      | error e => simp [hStore] at hStep
-      | ok pair =>
-          simp only [hStore] at hStep; have := Except.ok.inj hStep; subst this
-          intro t tcb' m hObj hPend
-          by_cases hEq : t.toObjId = tid.toObjId
-          · rw [hEq, storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hStore] at hObj
-            cases hObj; simp at hPend
-            exact hMsgBounded m hPend
-          · have hObjPre : st.objects[t.toObjId]? = some (.tcb tcb') := by
-              rwa [storeObject_objects_ne st pair.2 tid.toObjId t.toObjId _ hEq hObjInv hStore] at hObj
-            exact hInv t tcb' m hObjPre hPend
-
 /-- WS-H12e: storeObject for endpoint preserves allPendingMessagesBounded.
 Endpoints don't carry pending messages, so the TCB predicate is unaffected. -/
 theorem storeObject_endpoint_preserves_pendingMessagesSatisfy
@@ -1606,27 +1579,6 @@ theorem notificationWaitPark_preserves_allPendingMessagesBounded
                         have hInv2 := storeTcbIpcStateAndMessage_preserves_allPendingMessagesBounded
                           pair.2 st'' waiter _ none (by simp) hObjInvPairN hIpc hInv1
                         exact removeRunnable_preserves_allPendingMessagesBounded st'' waiter hInv2
-
-/-- WS-H12e, restated at WS-ZA ZA4.4: `notificationWait` preserves
-`allPendingMessagesBounded` — the park does, and the link-in rewrites queue
-links only, never a pending message. -/
-theorem notificationWait_preserves_allPendingMessagesBounded
-    (st st' : SystemState)
-    (notificationId : SeLe4n.ObjId) (waiter : SeLe4n.ThreadId)
-    (result : Option SeLe4n.Badge)
-    (hInv : allPendingMessagesBounded st)
-    (hObjInv : st.objects.invExt)
-    (hStep : notificationWait notificationId waiter st = .ok (result, st')) :
-    allPendingMessagesBounded st' := by
-  rcases notificationWait_ok_cases hStep with ⟨_, _, hP⟩ | ⟨_, stP, hP, hL⟩
-  · exact notificationWaitPark_preserves_allPendingMessagesBounded st st' notificationId waiter _
-      hInv hObjInv hP
-  · have hP' := notificationWaitPark_preserves_allPendingMessagesBounded st stP notificationId
-      waiter _ hInv hObjInv hP
-    intro t tx msg hx hMsg
-    obtain ⟨ty, hy, np, nn, rfl⟩ :=
-      linkNtfnWaiter_tcb_backward (notificationWaitPark_preserves_objects_invExt hObjInv hP) hL _ tx hx
-    exact hP' t ty msg hy hMsg
 
 open SeLe4n.Model.SystemState in
 /-- **WS-RM (`v0.35.6`)**: and the removal preserves the three above.  Each reads

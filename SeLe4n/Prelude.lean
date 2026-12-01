@@ -1039,11 +1039,6 @@ theorem ofNatMasked_valid (n : Nat) : (ofNatMasked n).valid := valid_of_word _
     is word-bounded. -/
 theorem bor_valid (a b : Badge) : (bor a b).valid := valid_of_word _
 
-/-- WS-F5/D1b: Badge OR is idempotent. -/
-theorem bor_idempotent (a : Badge) : bor a a = ofNatMasked a.val := by
-  unfold bor ofNatMasked val
-  rw [UInt64.or_self, UInt64.ofNat_toNat]
-
 /-- AN2-E / H-12: OR two `UInt64` values into a `Badge`: the OR is on the
     words, so the value never exceeds `2^64` (audit H-12). -/
 @[inline] def ofUInt64Pair (a b : UInt64) : Badge :=
@@ -1595,19 +1590,12 @@ theorem DomainId.ext {a b : DomainId} (h : a.val = b.val) : a = b := by
 theorem Priority.ext {a b : Priority} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
 
-/-- WS-H14d: Deadline extensionality. -/
-theorem Deadline.ext {a b : Deadline} (h : a.val = b.val) : a = b := by
-  cases a; cases b; simp_all
-
 /-- WS-H14d: Irq extensionality. -/
 theorem Irq.ext {a b : Irq} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
 
 /-- WS-H14d: ServiceId roundtrip — construct then project. -/
 theorem ServiceId.toNat_ofNat (n : Nat) : (ServiceId.ofNat n).toNat = n := rfl
-/-- WS-H14d: ServiceId extensionality. -/
-theorem ServiceId.ext {a b : ServiceId} (h : a.val = b.val) : a = b := by
-  cases a; cases b; simp_all
 
 /-- WS-ZA ZA4.8: an address's value fits a word. -/
 theorem CPtr.toNat_lt (ptr : CPtr) : ptr.toNat < machineWordMax := by
@@ -1690,9 +1678,6 @@ level's guard. -/
 noncomputable def CPtr.guardBits (addr : CPtr) (s radix guard : Nat) : Nat :=
   (((addr.toNat % machineWordMax) >>> s) / 2 ^ radix) % 2 ^ guard
 
-theorem CPtr.slotBits_lt (addr : CPtr) (s radix : Nat) : addr.slotBits s radix < 2 ^ radix :=
-  Nat.mod_lt _ (Nat.two_pow_pos radix)
-
 /-- `CPtr.slotBits` on the word. -/
 def CPtr.slotBitsImpl (addr : CPtr) (s radix : Nat) : Nat :=
   (lowWord (shiftWord addr.word s) radix).toNat
@@ -1744,14 +1729,10 @@ theorem Badge.ext {a b : Badge} (h : a.val = b.val) : a = b := Badge.val_injecti
 
 /-- WS-H14d: ASID roundtrip — construct then project. -/
 theorem ASID.toNat_ofNat (n : Nat) : (ASID.ofNat n).toNat = n := rfl
-/-- WS-H14d: ASID roundtrip — project then reconstruct. -/
-theorem ASID.ofNat_toNat (asid : ASID) : ASID.ofNat asid.toNat = asid := rfl
 /-- WS-H14d: ASID extensionality. -/
 theorem ASID.ext {a b : ASID} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
 
-/-- WS-H14d: VAddr roundtrip — project then reconstruct. -/
-theorem VAddr.ofNat_toNat (addr : VAddr) : VAddr.ofNat addr.toNat = addr := rfl
 /-- WS-H14d: VAddr extensionality. -/
 theorem VAddr.ext {a b : VAddr} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all

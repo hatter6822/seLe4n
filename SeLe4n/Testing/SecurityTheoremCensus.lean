@@ -18,6 +18,9 @@ lemma kept for a proof's sake: when nothing names it yet, it has no root, not no
 use.  WS-SX SX48 deleted the theorems no root reached, and the security results
 among them were restored and listed here; so are the ones the theorem-liveness
 gate found unrooted once it stopped crediting the `.ilean`'s collapsed locals.
+WS-SX SX49 added the security results that only a Tier 3 anchor kept alive: an
+anchor that pins a theorem nothing else uses is no root, and a security result
+is not deleted for want of one.
 
 The registry names each theorem with a double-backtick name, so the build fails
 the day one is renamed or deleted, and the check below requires of each entry:
@@ -91,7 +94,93 @@ def noninterferenceTheorems : List Name := [
   ``SeLe4n.Kernel.vspaceMapPage_preserves_lowEquivalent_memoryOwnedHigh,
   ``SeLe4n.Kernel.vspaceUnmapPageWithFlush_preserves_projection,
   ``SeLe4n.Kernel.vspaceUnmapPage_preserves_lowEquivalent,
-  ``SeLe4n.Kernel.vspaceUnmapPage_preserves_lowEquivalent_memoryOwnedHigh]
+  ``SeLe4n.Kernel.vspaceUnmapPage_preserves_lowEquivalent_memoryOwnedHigh,
+  ``SeLe4n.Kernel.abortPendingIpcOnEndpoint_preserves_projection,
+  ``SeLe4n.Kernel.bindTail_lowEquivalent_pair,
+  ``SeLe4n.Kernel.cancelBoundDonationOnCore_hidden,
+  ``SeLe4n.Kernel.cancelDonatedDonationOnCore_hidden,
+  ``SeLe4n.Kernel.cancelIpcBlockingMigrated_preserves_projection,
+  ``SeLe4n.Kernel.cancelIpcBlockingMigrated_preserves_projectionOnCore,
+  ``SeLe4n.Kernel.cancelIpcBlocking_blockedOnReply_preserves_projection,
+  ``SeLe4n.Kernel.cancelIpcBlocking_notificationHead_hidden,
+  ``SeLe4n.Kernel.cancelIpcBlocking_preserves_projectionOnCore_high,
+  ``SeLe4n.Kernel.composedNonInterference_trace,
+  ``SeLe4n.Kernel.consumeReplyLink_preserves_projection_high,
+  ``SeLe4n.Kernel.cspaceInsertSlot_preserves_lowEquivalent,
+  ``SeLe4n.Kernel.cspaceMintChecked_NI,
+  ``SeLe4n.Kernel.cspaceMint_preserves_lowEquivalent,
+  ``SeLe4n.Kernel.cutCancelledCallerHead_hidden,
+  ``SeLe4n.Kernel.cutThreadReplyFrameOut_preserves_projection,
+  ``SeLe4n.Kernel.decodeSyscallArgs_preserves_lowEquivalent,
+  ``SeLe4n.Kernel.descheduleAtPlacement_preserves_projection,
+  ``SeLe4n.Kernel.descheduleAtPlacement_preserves_projectionOnCore,
+  ``SeLe4n.Kernel.descheduleUnboundHolder_preserves_projection,
+  ``SeLe4n.Kernel.descheduleUnboundHolder_preserves_projectionOnCore,
+  ``SeLe4n.Kernel.dispatchSyscallArmChecked_preserves_projection,
+  ``SeLe4n.Kernel.endpointQueueRemove_preserves_projection,
+  ``SeLe4n.Kernel.endpointQueueRemove_preserves_projection_and_invExt,
+  ``SeLe4n.Kernel.endpointSendDualChecked_NI,
+  ``SeLe4n.Kernel.finaliseReplyUnheldPop_hidden,
+  ``SeLe4n.Kernel.finaliseReplyUnheld_hidden,
+  ``SeLe4n.Kernel.finaliseSchedContextCleanupImpl_hidden,
+  ``SeLe4n.Kernel.finaliseSchedContextUnbind_hidden,
+  ``SeLe4n.Kernel.finaliseThreadCancel_hidden,
+  ``SeLe4n.Kernel.finaliseThreadReleaseCores_hidden,
+  ``SeLe4n.Kernel.finaliseThreadSuspend_hidden,
+  ``SeLe4n.Kernel.finaliseThreadUnbindNotification_hidden,
+  ``SeLe4n.Kernel.finaliseThreadUnbindSchedContext_hidden,
+  ``SeLe4n.Kernel.hiddenObjectsWrite.projection,
+  ``SeLe4n.Kernel.lookupThreadRegisterContext_preserves_lowEquivalent,
+  ``SeLe4n.Kernel.lowEquivalent_smp_pair_of_storeAndQueueWrite,
+  ``SeLe4n.Kernel.lowEquivalent_trans,
+  ``SeLe4n.Kernel.markReschedulePendingOnCore_lowEquivalent_pair,
+  ``SeLe4n.Kernel.maybeDonateSchedContext_lowEquivalent_hidden,
+  ``SeLe4n.Kernel.niStepCoverage_operational,
+  ``SeLe4n.Kernel.nonInterferenceStep_of_notificationWaitChecked,
+  ``SeLe4n.Kernel.notificationWait_preserves_lowEquivalent,
+  ``SeLe4n.Kernel.notificationWaiterCancel_hidden,
+  ``SeLe4n.Kernel.orphanReplyWaiter_hidden,
+  ``SeLe4n.Kernel.projectKernelObject_idempotent,
+  ``SeLe4n.Kernel.propagatePIP_preserves_projection,
+  ``SeLe4n.Kernel.queueNeighbourPatch_preserves_projection_high,
+  ``SeLe4n.Kernel.receiveCompletesSignal_lowEquivalent,
+  ``SeLe4n.Kernel.releasePlace_lowEquivalent_pair,
+  ``SeLe4n.Kernel.removeFromBlockingEndpoint_preserves_projection_high,
+  ``SeLe4n.Kernel.removeFromNotificationWaitQueue_preserves_projection_high,
+  ``SeLe4n.Kernel.restoreToReadyCancelled_preserves_projection_high,
+  ``SeLe4n.Kernel.restoreToReadyStaging_preserves_projection_high,
+  ``SeLe4n.Kernel.retireFinalisedObject_preserves_projection,
+  ``SeLe4n.Kernel.returnDonationToCancelledCaller_preserves_projection,
+  ``SeLe4n.Kernel.returnUnheldSchedContext_preserves_projection,
+  ``SeLe4n.Kernel.retypeFromUntyped_preserves_lowEquivalent,
+  ``SeLe4n.Kernel.revertPIP_preserves_projection,
+  ``SeLe4n.Kernel.rewriteObject_lowEquivalent_pair,
+  ``SeLe4n.Kernel.runEnqueueOnCore_lowEquivalent_pair,
+  ``SeLe4n.Kernel.schedContextBindPerform_lowEquivalent_pair,
+  ``SeLe4n.Kernel.schedContextBind_lowEquivalent,
+  ``SeLe4n.Kernel.schedContextBind_preserves_projection,
+  ``SeLe4n.Kernel.schedContextUnbindReply_hidden,
+  ``SeLe4n.Kernel.setIrqLineSignal_preserves_projection,
+  ``SeLe4n.Kernel.settleReturnedContext_preserves_projection,
+  ``SeLe4n.Kernel.settleReturnedContext_preserves_projectionOnCore,
+  ``SeLe4n.Kernel.severUnheldSchedContext_preserves_projection,
+  ``SeLe4n.Kernel.spliceOutMidQueueNode_preserves_projection_high,
+  ``SeLe4n.Kernel.stageDeliveredMessage_preserves_projection,
+  ``SeLe4n.Kernel.stageWokenDelivery_preserves_projection,
+  ``SeLe4n.Kernel.storeDonationFramePush_preserves_projection,
+  ``SeLe4n.Kernel.storeEndpointBlockedCancelled_hidden,
+  ``SeLe4n.Kernel.storeEndpointWaiterCancelled_hidden,
+  ``SeLe4n.Kernel.storeNotificationBlockedCancelled_hidden,
+  ``SeLe4n.Kernel.storeObject_at_unobservable_preserves_lowEquivalent,
+  ``SeLe4n.Kernel.storeUnbindNotification_hidden,
+  ``SeLe4n.Kernel.syscallEntryChecked_error_yields_NI_step,
+  ``SeLe4n.Kernel.syscallLookupCap_preserves_projection,
+  ``SeLe4n.Kernel.syscallNI_coverage_witness,
+  ``SeLe4n.Kernel.unlinkNtfnNeighbours_hidden,
+  ``SeLe4n.Kernel.unlinkNtfnNeighbours_preserves_projection_high,
+  ``SeLe4n.Kernel.updateTcb_lowEquivalent_pair,
+  ``SeLe4n.Kernel.updateTcb_preserves_projection_high,
+  ``SeLe4n.Kernel.writeDeliveredFrameToTcb_preserves_projection]
 
 /-- Enforcement: a checked operation refuses the flows the policy forbids, leaves the state untouched when it does, and is the unchecked operation when the flow is allowed. -/
 def enforcementTheorems : List Name := [
@@ -133,7 +222,38 @@ def enforcementTheorems : List Name := [
   ``SeLe4n.Kernel.registerServiceChecked_NI,
   ``SeLe4n.Kernel.registerServiceChecked_denied_preserves_state,
   ``SeLe4n.Kernel.revokeServiceChecked_denied_preserves_state,
-  ``SeLe4n.Kernel.vspaceMapPageCheckedWithFlushFromState_preserves_projection]
+  ``SeLe4n.Kernel.vspaceMapPageCheckedWithFlushFromState_preserves_projection,
+  ``SeLe4n.Kernel.bindNotificationChecked_flowDenied_of_threadAbove,
+  ``SeLe4n.Kernel.chainArchivedVerdict_denied_for_non_monitor,
+  ``SeLe4n.Kernel.cspaceMintChecked_denied_preserves_state,
+  ``SeLe4n.Kernel.cspaceMintChecked_flowDenied,
+  ``SeLe4n.Kernel.declassifyStoreOnCore_state_log_independent,
+  ``SeLe4n.Kernel.dispatchSyscallChecked_applies_taint_plan,
+  ``SeLe4n.Kernel.endpointAdmissionRefusesMixedLabels,
+  ``SeLe4n.Kernel.endpointFlowGate_false_of_dstFlowsToSrc_false,
+  ``SeLe4n.Kernel.endpointFlowGate_implies_dstFlowsToSrc,
+  ``SeLe4n.Kernel.endpointFlowGate_implies_twoWay,
+  ``SeLe4n.Kernel.endpointReceiveDualChecked_flowDenied_of_receiverAbove,
+  ``SeLe4n.Kernel.endpointSendDualChecked_denied_preserves_state,
+  ``SeLe4n.Kernel.endpointSendDualChecked_flowDenied,
+  ``SeLe4n.Kernel.enforcementSoundness_cspaceMintChecked,
+  ``SeLe4n.Kernel.enforcementSoundness_endpointCallChecked,
+  ``SeLe4n.Kernel.enforcementSoundness_endpointReceiveDualChecked,
+  ``SeLe4n.Kernel.enforcementSoundness_endpointReplyChecked,
+  ``SeLe4n.Kernel.enforcementSoundness_endpointReplyRecvChecked,
+  ``SeLe4n.Kernel.enforcementSoundness_endpointSendDualChecked,
+  ``SeLe4n.Kernel.enforcementSoundness_lookupServiceChecked,
+  ``SeLe4n.Kernel.enforcementSoundness_notificationSignalChecked,
+  ``SeLe4n.Kernel.enforcementSoundness_notificationWaitChecked,
+  ``SeLe4n.Kernel.notificationFlowGate_backward,
+  ``SeLe4n.Kernel.notificationFlowGate_forward,
+  ``SeLe4n.Kernel.notificationWaitChecked_flowDenied_of_waiterAbove,
+  ``SeLe4n.Kernel.receiveCompletesSignal_false_of_flowDenied,
+  ``SeLe4n.Kernel.retireFinalObject_target_taint_empty,
+  ``SeLe4n.Kernel.sendDropsMessage_false_of_flowDenied,
+  ``SeLe4n.Kernel.syscallRecordsDeclassification_iff,
+  ``SeLe4n.Kernel.taintPerKeyStore_blocks_fineLockDiscipline,
+  ``SeLe4n.Kernel.twoWayLabelGate_false_of_backward_false]
 
 /-- The flow policy and the labelings: the lattice laws, the endpoint and two-way label gates, declassification authorisation, and the shipped labeling contexts. -/
 def policyTheorems : List Name := [
@@ -169,7 +289,21 @@ def policyTheorems : List Name := [
   ``SeLe4n.Kernel.testLabelingContext_separates_no_real_threads,
   ``SeLe4n.Kernel.twoWayLabelGate_comm,
   ``SeLe4n.Kernel.twoWayLabelGate_of,
-  ``SeLe4n.Kernel.twoWayLabelGate_refl]
+  ``SeLe4n.Kernel.twoWayLabelGate_refl,
+  ``SeLe4n.Kernel.applyCallDonationOnCore_preserves_donationOwnerFlowsToHolder,
+  ``SeLe4n.Kernel.confinedLabelingContext_confines,
+  ``SeLe4n.Kernel.descheduledHolderHigh_of_donationOwnerFlowsToHolder,
+  ``SeLe4n.Kernel.donationHolderHigh_of_donorHigh,
+  ``SeLe4n.Kernel.donationOwnerFlowsToHolder_of_sameSchedContextBindings,
+  ``SeLe4n.Kernel.endpointCallCrossCoreDispatchChecked_preserves_donationOwnerFlowsToHolder,
+  ``SeLe4n.Kernel.endpointCallCrossCoreDispatch_preserves_donationOwnerFlowsToHolder,
+  ``SeLe4n.Kernel.endpointSendCrossCoreDispatchChecked_preserves_donationOwnerFlowsToHolder,
+  ``SeLe4n.Kernel.indexPartitionedDeploymentLabeling_separatedThreads,
+  ``SeLe4n.Kernel.isInsecureDefaultContext_confinedLabelingContext,
+  ``SeLe4n.Kernel.isInsecureDefaultContext_false_implies_real_witness,
+  ``SeLe4n.Kernel.securityLattice_reflexive,
+  ``SeLe4n.Kernel.separationWitnessAdmissible_not_idle,
+  ``SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_donationOwnerFlowsToHolder]
 
 /-- Authority: a priority or MCP write never exceeds the caller's MCP, a registration needs the write right, and capability operations keep the capability invariant bundle. -/
 def authorityTheorems : List Name := [
@@ -180,7 +314,13 @@ def authorityTheorems : List Name := [
   ``SeLe4n.Kernel.cdtShrinkingOps_preserve_acyclicity,
   ``SeLe4n.Kernel.cspaceLookupSlot_preserves_capabilityInvariantBundle,
   ``SeLe4n.Kernel.recordUnwrappedBadge_preserves_capabilityInvariantBundle,
-  ``SeLe4n.Kernel.registerService_error_no_write_right]
+  ``SeLe4n.Kernel.registerService_error_no_write_right,
+  ``SeLe4n.Kernel.lifecycleAuthorityMonotonicity_holds,
+  ``SeLe4n.Kernel.mintDerivedCap_rights_attenuated_with_badge_override,
+  ``SeLe4n.Kernel.queueOwnership_respected_by_tcbSetSpace,
+  ``SeLe4n.Kernel.retypeFromUntyped_authority_untyped,
+  ``SeLe4n.Kernel.retypeFromUntyped_lookupSlotCap_authority,
+  ``SeLe4n.Kernel.syscallLookupCap_illegalAuthority_of_resolved]
 
 /-- Address-space isolation: ASID reuse flushes, distinct ASIDs never share a translation, flushes restore TLB consistency, and a mapping is W^X. -/
 def addressSpaceTheorems : List Name := [
@@ -212,7 +352,8 @@ def atomicityTheorems : List Name := [
   ``SeLe4n.Kernel.endpointReplyOnCore_observer_atomic,
   ``SeLe4n.Kernel.notificationSignalOnCore_observer_atomic,
   ``SeLe4n.Kernel.notificationWaitOnCore_observer_atomic,
-  ``SeLe4n.Kernel.notificationWaitOnCore_thread_observer_atomic]
+  ``SeLe4n.Kernel.notificationWaitOnCore_thread_observer_atomic,
+  ``SeLe4n.Kernel.endpointReplyRecvOnCore_observer_atomic]
 
 /-- Every entry, with the property it is listed under. -/
 def securityTheorems : List (String × Name) :=

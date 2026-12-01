@@ -1037,15 +1037,6 @@ theorem updatePipBoostOnCore_tcb_backward (st : SystemState) (c : CoreId)
           (by simp only [beq_iff_eq]; exact fun e => hEq e.symm) hInv]
         exact h0
 
-/-- WS-RR RR8.16 (`v0.35.195`, an instance of the record frame since
-`v0.35.196`): the `ipcState` reading. -/
-theorem updatePipBoostOnCore_tcb_ipcState_backward (st : SystemState) (c : CoreId)
-    (tid : ThreadId) (hInv : st.objects.invExt) (t : ThreadId) (tcb' : TCB)
-    (h : (updatePipBoostOnCore st c tid).objects[t.toObjId]? = some (.tcb tcb')) :
-    ∃ tcb, st.objects[t.toObjId]? = some (.tcb tcb) ∧ tcb.ipcState = tcb'.ipcState := by
-  obtain ⟨tcb, p, hPre, hEq⟩ := updatePipBoostOnCore_tcb_backward st c tid hInv t tcb' h
-  exact ⟨tcb, hPre, (TCB.proj_eq_of_withoutRunLinks_eq TCB.ipcState hEq).symm⟩
-
 /-- **WS-RR RR8.16 (`v0.35.196`)**: the wake-surfacing form is the boost with an
 SGI computation beside it, so it frames the same thing. -/
 theorem pipBoostWithWake_tcb_backward (st : SystemState) (tid : ThreadId)
@@ -1415,33 +1406,6 @@ theorem updatePipBoostOnCore_runQueueUniqueOnCore (st : SystemState)
         · rw [markKeyChangeFor_runQueueOnCore]; exact h
       · rw [markKeyChangeFor_runQueueOnCore]; exact h
   · exact h
-
-/-- WS-RR RR8.16 (`v0.35.197`): ...and so does the boost-with-wake step. -/
-theorem pipBoostWithWake_runQueueUniqueOnCore (st : SystemState)
-    (tid : ThreadId) (ec c' : CoreId)
-    (h : (st.scheduler.runQueueOnCore c').toList.Nodup) :
-    ((pipBoostWithWake st tid ec).1.scheduler.runQueueOnCore c').toList.Nodup := by
-  rw [pipBoostWithWake_state]
-  exact updatePipBoostOnCore_runQueueUniqueOnCore st _ tid c' h
-
-/-- WS-RR RR8.16 (`v0.35.197`): ...and the whole walk, by induction on its fuel. -/
-theorem propagatePipChainCrossCore_runQueueUniqueOnCore :
-    ∀ (fuel : Nat) (st : SystemState) (startTid : ThreadId) (ec c' : CoreId),
-      (st.scheduler.runQueueOnCore c').toList.Nodup →
-      ((propagatePipChainCrossCore st startTid ec fuel).1.scheduler.runQueueOnCore
-        c').toList.Nodup
-  | 0, st, startTid, ec, c', h => by
-      rw [propagatePipChainCrossCore_zero]; exact h
-  | n + 1, st, startTid, ec, c', h => by
-      rw [propagatePipChainCrossCore_step]
-      simp only
-      cases hb : blockingServer st startTid with
-      | none => simpa using pipBoostWithWake_runQueueUniqueOnCore st startTid ec c' h
-      | some nextServer =>
-          have hTail := propagatePipChainCrossCore_runQueueUniqueOnCore n
-            (pipBoostWithWake st startTid ec).1 nextServer ec c'
-            (pipBoostWithWake_runQueueUniqueOnCore st startTid ec c' h)
-          simpa using hTail
 
 /-- WS-RR RR8.16 (`v0.35.197`): ...and no derivation tree. -/
 theorem updatePipBoostOnCore_cdt (st : SystemState) (c : CoreId) (tid : ThreadId) :

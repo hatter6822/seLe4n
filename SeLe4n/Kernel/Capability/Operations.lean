@@ -416,45 +416,6 @@ theorem resolveAddressBits_result_valid_cnode
               · cases hOk; exact ⟨cn, hObj⟩
     · cases hOk
 
-/-- CSpace resolution reaches only addressable slots: the slot
-`resolveAddressBits` names is below its CNode's `2 ^ radixWidth` slots, so the
-insertion guard (`slotAddressable`) refuses exactly what no capability address
-can name. -/
-theorem resolveAddressBits_slotAddressable
-    (nodeCap : Capability) (cptr : SeLe4n.CPtr) (nBits : Nat) (st : SystemState)
-    (ref : SlotRef) (rem : Nat)
-    (hOk : resolveAddressBits nodeCap cptr nBits st = .ok (ref, rem)) :
-    ∃ cn : CNode, st.objects[ref.cnode]? = some (.cnode cn) ∧
-      cn.slotAddressable ref.slot = true := by
-  induction nBits using Nat.strongRecOn generalizing nodeCap with
-  | _ n ih =>
-    rw [resolveAddressBits] at hOk
-    split at hOk
-    · rename_i id _
-      cases hC : st.getCNode? id with
-      | none => rw [hC] at hOk; cases hOk
-      | some cn =>
-        rw [hC] at hOk
-        have hObj := (SystemState.getCNode?_eq_some_iff st id cn).mp hC
-        have hAddr : ∀ k, cn.slotAddressable
-            (SeLe4n.Slot.ofNat (cptr.slotBits k cn.radixWidth)) = true := fun k => by
-          simp only [CNode.slotAddressable, CNode.slotCount, SeLe4n.Slot.toNat,
-            SeLe4n.Slot.ofNat, decide_eq_true_eq]
-          exact SeLe4n.CPtr.slotBits_lt cptr k cn.radixWidth
-        simp only at hOk
-        split at hOk
-        · cases hOk
-        · split at hOk
-          · cases hOk
-          · split at hOk
-            · cases hOk; exact ⟨cn, hObj, hAddr _⟩
-            · split at hOk
-              · split at hOk
-                · exact ih _ (by omega) _ hOk
-                · cases hOk; exact ⟨cn, hObj, hAddr _⟩
-              · cases hOk; exact ⟨cn, hObj, hAddr _⟩
-    · cases hOk
-
 /-- A resolution that succeeds started at a CNode capability. -/
 theorem isCNodeCap_of_resolveAddressBits_ok {nodeCap : Capability} {cptr : SeLe4n.CPtr}
     {nBits : Nat} {st : SystemState} {r : SlotRef × Nat}
@@ -1021,21 +982,6 @@ theorem cspaceInsertSlot_preserves_machine
   obtain ⟨cn, _, _, _, hStore⟩ :=
     cspaceInsertSlot_ok_decompose st st' addr cap hStep
   exact storeObject_machine_eq _ _ _ _ hStore
-
-/-- WS-E4/C-03: `cspaceInsertSlot` preserves the CDT — it only calls
-`storeObject`, which touches objects, the lifecycle table and the object index
-and nothing else.
-
-Relocated here at `v0.35.201` from `Capability/Invariant/Preservation/Insert.lean`:
-a *frame over a primitive* belongs beside the primitive, so the CDT pair reads like the scheduler,
-machine and IRQ frames above rather than like an invariant argument. -/
-theorem cspaceInsertSlot_cdt_eq
-    (st st' : SystemState) (addr : CSpaceAddr) (cap : Capability)
-    (hStep : cspaceInsertSlot addr cap st = .ok ((), st')) :
-    st'.cdt = st.cdt := by
-  obtain ⟨cn, _, _, _, hStore⟩ :=
-    cspaceInsertSlot_ok_decompose st st' addr cap hStep
-  exact storeObject_cdt_eq _ _ _ _ hStore
 
 /-- WS-F3: `cspaceInsertSlot` preserves IRQ handler mappings. -/
 theorem cspaceInsertSlot_preserves_irqSignalLines
@@ -2228,23 +2174,12 @@ non-granting one. -/
   if parentRights.mem .grant then AccessRightSet.ofList [.write, .grant]
   else AccessRightSet.ofList [.write]
 
-/-- Every reply capability's rights carry `.write`. -/
-theorem replyCapRightsFrom_mem_write (r : AccessRightSet) :
-    (replyCapRightsFrom r).mem .write = true := by
-  unfold replyCapRightsFrom; split <;> decide
-
 /-- A minted reply capability grants exactly when its parent does. -/
 theorem replyCapRightsFrom_mem_grant (r : AccessRightSet) :
     (replyCapRightsFrom r).mem .grant = r.mem .grant := by
   unfold replyCapRightsFrom; split
   · next h => rw [h]; decide
   · next h => simp only [Bool.not_eq_true] at h; rw [h]; decide
-
-/-- A minted reply capability's rights attenuate its parent's `.grant`: it holds no
-right but `.write` and, where the parent has it, `.grant`. -/
-theorem replyCapRightsFrom_subset (r : AccessRightSet) :
-    (replyCapRightsFrom r).subset (AccessRightSet.ofList [.write, .grant]) = true := by
-  unfold replyCapRightsFrom; split <;> decide
 
 /-- WS-SM SM6.D (PR #822 review, Phase H): **mint a reply capability** from an
 `.object` capability that targets a `.reply` object.  The in-place retype retypes
@@ -3126,25 +3061,6 @@ silently widening this check. -/
 def cdtNodeIsRevocable (st : SystemState) (node : SlotRef) : Bool :=
   (SystemState.lookupSlotCap st node).isSome
 
-/-- **A successful local revoke witnesses an occupied slot.**
-
-`cspaceRevoke` opens with `cspaceLookupSlot`, whose `.ok` is exactly
-`lookupSlotCap = some`.  Stated separately because it is what makes
-`cdtNodeIsRevocable` revocation's own precondition rather than a second opinion
-about it. -/
-theorem cspaceRevoke_ok_implies_slot_occupied
-    (addr : CSpaceAddr) (st st' : SystemState)
-    (h : cspaceRevoke addr st = .ok ((), st')) :
-    (SystemState.lookupSlotCap st addr).isSome := by
-  cases hLk : SystemState.lookupSlotCap st addr with
-  | none =>
-    exfalso
-    unfold cspaceRevoke cspaceLookupSlot at h
-    cases hCn : st.getCNode? addr.cnode with
-    | none => simp [hLk, hCn] at h
-    | some _ => simp [hLk, hCn] at h
-  | some _ => simp
-
 /-- M-D01: **install one transferred capability in the receive slot** — the
 install step of seL4's `transferCaps` (`deriveCap`, then `cteInsert` into the
 receive slot `getReceiveSlots` named).
@@ -3237,22 +3153,6 @@ theorem ipcTransferSingleCap_dst_stays_cnode
     (untypedSourceSetFull_agreesOffDerivationMetadata (src := srcNode) (cap := cap) hAdd.2
       dst.cnode).cnode_fwd hC2
   exact ⟨c3, hC3⟩
-
-/-- **No capability is ever installed beneath a source no revocation can reach.**
-
-The guarantee the whole revocation-precision series rests on, stated where the
-only `.ipcTransfer` edge is made rather than at any of the operations that can
-destroy a slot.  A revocation reaches a transferred capability by entering the
-source slot's node, and `cdtNodeIsRevocable_false_revoke_refuses` says a node
-this declines on is one no revocation can enter — so an install there would be
-authority nothing could destroy.  Because the install is the single creator of
-such an edge, this one statement covers every destroyer. -/
-theorem ipcTransferSingleCap_ok_implies_revocable_source
-    (cap : Capability) (srcNode : SlotRef) (dst : CSpaceAddr) (st st' : SystemState)
-    (hStep : ipcTransferSingleCap cap srcNode dst st = .ok ((), st')) :
-    cdtNodeIsRevocable st srcNode = true := by
-  obtain ⟨_, _, -, hSrc, -⟩ := ipcTransferSingleCap_ok_cases hStep
-  exact hSrc
 
 theorem ipcTransferSingleCap_preserves_scheduler
     (cap : Capability) (srcNode : SlotRef) (dst : CSpaceAddr) (st st' : SystemState)

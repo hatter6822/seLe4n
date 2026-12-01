@@ -117,12 +117,6 @@ instance (s : AccessRightSet) : Decidable s.valid :=
     range. This is the safe constructor — it guarantees `valid` by construction. -/
 @[inline] def ofNat (n : Nat) : AccessRightSet := ⟨n % maxBits⟩
 
-/-- S1-G: `ofNat` is idempotent on valid inputs. -/
-theorem ofNat_idempotent (s : AccessRightSet) (h : s.valid) :
-    ofNat s.bits = s := by
-  simp [ofNat, maxBits, valid] at *
-  exact congrArg AccessRightSet.mk (Nat.mod_eq_of_lt h)
-
 /-- U2-K: Proof-carrying constructor — the caller must supply evidence that
     `bits < 2^5`. Prefer `ofNat` (auto-masked) or `ofList`/`singleton` for
     convenience; use `mk_checked` only when a raw literal needs an explicit
@@ -199,14 +193,6 @@ instance (r : AccessRight) (s : AccessRightSet) : Decidable (r ∈ s) :=
     clears any bit not set in both operands, so if the left operand is valid
     (`bits < 32`), the result is also valid (see `inter_valid`). -/
 @[inline] def inter (a b : AccessRightSet) : AccessRightSet := ⟨a.bits &&& b.bits⟩
-
-/-- U2-K/U-L03: Every `AccessRightSet` value constructed through `ofNat`, `ofList`,
-    `singleton`, `empty`, or `mk_checked` satisfies the 5-bit invariant.
-    This is the `isWord64` lemma requested by the workstream plan.
-    Note: values constructed via raw `.mk` may violate this — callers building
-    `AccessRightSet` directly from `Nat` should use `ofNat` (masked) or
-    `mk_checked` (proof-carrying) instead. -/
-theorem isWord5_of_valid (ars : AccessRightSet) (h : ars.valid) : ars.bits < 2 ^ 5 := h
 
 /-- WS-F5/D2a: Convert rights set to a list (canonical order). -/
 def toList (s : AccessRightSet) : List AccessRight :=
@@ -620,13 +606,6 @@ the flag, so a signal that reads them from the slot in place builds no
 `Option`. -/
 @[inline] def signalBadge (cap : Capability) : SeLe4n.Badge :=
   if cap.badged then cap.badgeWord else SeLe4n.Badge.zero
-
-/-- A signal's badge is the capability's badge, the zero badge when it has
-none. -/
-theorem signalBadge_eq_ofOption (cap : Capability) :
-    cap.signalBadge = SeLe4n.Badge.ofOption cap.badge := by
-  unfold signalBadge badge
-  cases cap.badged <;> rfl
 
 /-- The capability with its badge replaced: the word and flag of `b`. -/
 @[inline] def withBadge (cap : Capability) (b : Option SeLe4n.Badge) : Capability :=
@@ -1045,11 +1024,6 @@ def checkBounds (msg : IpcMessage) : Bool :=
 theorem empty_bounded : IpcMessage.empty.bounded := by
   unfold bounded empty maxMessageRegisters
   simp [Array.size]
-
-theorem checkBounds_iff_bounded (msg : IpcMessage) :
-    msg.checkBounds = true ↔ msg.bounded := by
-  unfold checkBounds bounded maxMessageRegisters
-  simp
 
 end IpcMessage
 
@@ -5066,17 +5040,6 @@ trapped syscall word** (`handleRecv`): `false` only for `NBRecv`'s and
 syscall, blocks (`wordReceiveBlocks_word`). -/
 @[inline] def wordReceiveBlocks (w : UInt64) : Bool :=
   !(w == Syscall.nbRecv.word || w == Syscall.nbWait.word)
-
-/-- At a syscall's own word, `wordSendBlocks` is `invocationBlocks`. -/
-theorem wordSendBlocks_word (s : Syscall) : wordSendBlocks s.word = s.invocationBlocks := by
-  cases s <;> decide
-
-/-- At a receiving syscall's own word, `wordReceiveBlocks` is `receiveBlocks`. -/
-theorem wordReceiveBlocks_word (s : Syscall)
-    (h : s = .recv ∨ s = .nbRecv ∨ s = .wait ∨ s = .nbWait ∨ s = .replyRecv ∨
-      s = .nbSendRecv ∨ s = .nbSendWait) :
-    wordReceiveBlocks s.word = s.receiveBlocks := by
-  rcases h with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
 
 /-- The receives seL4 runs with `canReply` (`handleRecv(_, true)`): the reply
 capability is read from `replyRegister`. -/

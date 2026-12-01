@@ -559,21 +559,4 @@ def schedLockSet_notificationSignalBoundOnCore (st : SystemState)
     (notificationSignalBoundWriteSet st notificationId ++ signalWakeDonationCores st notificationId)
     (signalWakeDonationCores st notificationId)
 
-/-- **WS-RR RR8.12**: on the bound-delivery path the footprint names the bound
-TCB's home core — the one `wakeThread` writes under.
-
-The relation the live arm needs, and the one a footprint keyed on the *plain*
-signal's waiter set would fail: the bound path requires an empty waiter list, so
-`notificationSignalWriteSet` is `[]` there and the plain footprint would name no
-run queue at all. -/
-theorem schedLockSet_notificationSignalBoundOnCore_contains_bound_runQueue_write
-    (st : SystemState) (notificationId : SeLe4n.ObjId) (t : SeLe4n.ThreadId)
-    (epId : SeLe4n.ObjId) (hTarget : boundDeliveryTarget? st notificationId = some (t, epId)) :
-    (LockKey.runQueue (determineTargetCore st t), Concurrency.AccessMode.write)
-      ∈ schedLockSet_notificationSignalBoundOnCore st notificationId := by
-  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr (List.mem_append_left _ ?_)
-  unfold notificationSignalBoundWriteSet
-  rw [hTarget]
-  simp
-
 end SeLe4n.Kernel

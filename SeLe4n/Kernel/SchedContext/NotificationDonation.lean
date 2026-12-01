@@ -1312,13 +1312,6 @@ theorem maybeReturnSchedContext_objects (st : SystemState) (n : SeLe4n.ObjId)
         b.objects[oid]? = some (.schedContext sc')))
     st n tid (Or.inl rfl) (fun vS _ _ _ => schedContextReturnPerform_objects st vS tid hInv oid)
 
-/-- **The return keeps the object store's integrity.** -/
-theorem maybeReturnSchedContext_objects_invExt (st : SystemState) (n : SeLe4n.ObjId)
-    (tid : SeLe4n.ThreadId) (hObjInv : st.objects.invExt) :
-    (maybeReturnSchedContext st n tid).objects.invExt :=
-  maybeReturnSchedContext_induct (fun _ b => b.objects.invExt) st n tid hObjInv
-    (fun vS _ _ _ => schedContextReturnPerform_preserves_objects_invExt st vS tid hObjInv)
-
 /-- **The return writes no scheduler field but a reschedule flag and the purged
 replenish queue.** -/
 theorem maybeReturnSchedContext_scheduler_frame {F : Type} (f : SchedulerState → F)

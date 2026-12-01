@@ -168,32 +168,4 @@ theorem RemoteSaveObligation.stalled {e d : CoreId} {pre post entry : SystemStat
     Concurrency.stallsOn O.decided e post d = true :=
   Concurrency.stallsOn_of_taken O.decided e d post t O.ne O.record (by rw [O.vacated]; simp)
 
-/-- **What the stall guarantees**: by the time the initiator returns, the
-target's entry has written the frame `t` trapped with into `t`'s TCB — or `t`'s
-record was released first, by the final delete of `t` — and the target holds
-no thread's registers but its own current thread's (every entry's tail,
-`*EntryState_holdsOnlyCurrentOn`). -/
-theorem RemoteSaveObligation.saved {e d : CoreId} {pre post entry : SystemState}
-    {t : SeLe4n.ThreadId} (O : RemoteSaveObligation e d pre post entry t) :
-    (∀ tcb, entry.getTcb? t = some tcb →
-        entry.machine.residentOnCore d = some t →
-        (Architecture.saveCapturedTrapFrame entry d (some O.frame)).getTcb? t =
-            some { tcb with registerContext := O.frame.snapshot } ∧
-          (Architecture.saveCapturedSyscallFrame entry d (some O.frame)).getTcb? t =
-            some { tcb with registerContext := Architecture.restartAtSvc O.frame.snapshot }) ∧
-      entry.vacatedHolding d t := by
-  have hP : post.vacatedHolding d t := by
-    refine ⟨O.vacated, ?_⟩
-    cases h : post.machine.residentOnCore d with
-    | none => exact Or.inr rfl
-    | some u =>
-      have := O.kept.2 u h
-      rw [O.ran] at this
-      cases this
-      exact Or.inl rfl
-  have hV := vacatedHolding_of_keptOnCore O.between hP
-  refine ⟨fun tcb hT hR => ⟨?_, ?_⟩, hV⟩
-  · exact saveCapturedTrapFrame_saves_resident _ d _ t tcb O.fromEl0 hV.1 hR hT O.invExt
-  · exact saveCapturedSyscallFrame_saves_resident _ d _ t tcb O.fromEl0 hV.1 hR hT O.invExt
-
 end SeLe4n.Kernel

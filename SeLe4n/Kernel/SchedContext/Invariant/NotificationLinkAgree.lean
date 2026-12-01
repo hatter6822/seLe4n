@@ -66,9 +66,6 @@ theorem refl (st : SystemState) : NotificationLinksKept st st := fun _ => rfl
 theorem trans {a b d : SystemState} (h₁ : NotificationLinksKept a b)
     (h₂ : NotificationLinksKept b d) : NotificationLinksKept a d := fun k => (h₁ k).trans (h₂ k)
 
-theorem symm {st st' : SystemState} (h : NotificationLinksKept st' st) :
-    NotificationLinksKept st st' := fun k => (h k).symm
-
 theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
     NotificationLinksKept st' st := fun k => by rw [h]
 

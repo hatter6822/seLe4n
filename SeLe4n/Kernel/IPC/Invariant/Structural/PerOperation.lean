@@ -78,14 +78,6 @@ theorem storeObject_cnode_preserves_capabilityBadgesWellFormed
       ((storeObject_objects_ne st st' targetId oid _ hEq hObjInv hStore).symm.trans hObj)
       hLookup hBadge
 
-theorem badgeWellFormed_of_objects_eq
-    (st st' : SystemState)
-    (hObj : st'.objects = st.objects)
-    (hInv : badgeWellFormed st) :
-    badgeWellFormed st' :=
-  ⟨fun oid ntfn badge hLk hP => hInv.1 oid ntfn badge (by rw [hObj] at hLk; exact hLk) hP,
-   fun oid cn slot cap badge hLk hS hB => hInv.2 oid cn slot cap badge (by rw [hObj] at hLk; exact hLk) hS hB⟩
-
 /-- `badgeWellFormed` reads no derivation link, so it carries across a step that
 rewrites objects only in their slots' links. -/
 theorem badgeWellFormed_of_agreeOffDerivationLinks {st st' : SystemState}

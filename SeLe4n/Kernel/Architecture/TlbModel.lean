@@ -122,15 +122,6 @@ theorem vspaceUnmapPage_then_flush_preserves_tlbConsistent
 -- Per-ASID flush selectivity theorems
 -- ============================================================================
 
-/-- Per-ASID flush removes exactly the entries matching the given ASID. -/
-theorem adapterFlushTlbByAsid_removes_matching
-    (tlb : TlbState) (asid : ASID) (entry : TlbEntry)
-    (hMem : entry ∈ (adapterFlushTlbByAsid tlb asid).entries) :
-    entry.asid ≠ asid := by
-  unfold adapterFlushTlbByAsid at hMem
-  simp [List.mem_filter] at hMem
-  exact hMem.2
-
 /-- Sequential page table modifications followed by a single full flush restores
     TLB consistency. This covers the common pattern of batched mappings. -/
 theorem sequential_modifications_then_flush_preserves_tlbConsistent

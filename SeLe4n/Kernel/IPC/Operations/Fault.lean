@@ -224,22 +224,6 @@ def recordPendingFault (st : SystemState) (tid : SeLe4n.ThreadId)
 -- that reads no staged surface belongs beside that transition, where the
 -- production bundle lifts can cite it.
 
-/-- WS-RR RR4.17: `recordPendingFault` preserves the object-store invariant —
-one `insert` of a well-typed TCB. -/
-theorem recordPendingFault_preserves_objects_invExt
-    (st : SystemState) (tid : SeLe4n.ThreadId) (tf : ThreadFault)
-    (hObjInv : st.objects.invExt) :
-    (recordPendingFault st tid tf).objects.invExt := by
-  unfold recordPendingFault
-  exact SystemState.updateTcb_preserves_objects_invExt _ _ _ hObjInv
-
-/-- **WS-RR RR8.16** (`v0.35.200`): recording a fault is a `kindPreservingWrite`
-and writes neither derivation table — `updateTcb`'s own facts. -/
-theorem recordPendingFault_kindPreservingWrite (st : SystemState)
-    (tid : SeLe4n.ThreadId) (tf : ThreadFault) (hObjInv : st.objects.invExt) :
-    kindPreservingWrite st (recordPendingFault st tid tf) :=
-  SystemState.updateTcb_kindPreservingWrite st tid _ hObjInv
-
 /-- WS-RR RR4.17 (frame): recording a fault is a single TCB write — the
 scheduler is untouched, so a delivery's runnability statement reads through
 it. -/
@@ -621,12 +605,6 @@ delivery it precedes is what deschedules the thread. -/
     (tid : SeLe4n.ThreadId) (w : FaultRegisterWindow) :
     (writeFaultRegistersToTcb st tid w).scheduler = st.scheduler := by
   unfold writeFaultRegistersToTcb; exact SystemState.updateTcb_scheduler st tid _
-
-/-- A target that is not a TCB is left alone. -/
-theorem writeFaultRegistersToTcb_id_when_not_tcb (st : SystemState)
-    (tid : SeLe4n.ThreadId) (w : FaultRegisterWindow) (hNone : st.getTcb? tid = none) :
-    writeFaultRegistersToTcb st tid w = st := by
-  unfold writeFaultRegistersToTcb; exact SystemState.updateTcb_eq_self_of_none hNone _
 
 /-- The spilled thread's saved context is the spill of what it was. -/
 theorem writeFaultRegistersToTcb_getTcb? (st : SystemState) (tid : SeLe4n.ThreadId)

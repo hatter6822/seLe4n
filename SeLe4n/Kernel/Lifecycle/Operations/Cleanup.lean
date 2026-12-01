@@ -1103,17 +1103,6 @@ theorem releaseSchedContextBinding_of_bound (st : SystemState)
          tid (effectiveSchedParams st tcb)) := by
   simp only [releaseSchedContextBinding, hBound, hTcb]
 
-/-- `v0.35.165`: the release at a context whose bound thread the store has lost —
-the all-cores sweep, for the reason `schedContextUnbind`'s own `none` arm gives. -/
-theorem releaseSchedContextBinding_of_missing_tcb (st : SystemState)
-    (scId : SeLe4n.SchedContextId) (sc : SeLe4n.Kernel.SchedContext)
-    (tid : SeLe4n.ThreadId)
-    (hBound : sc.boundThread = some tid) (hTcb : st.getTcb? tid = none) :
-    releaseSchedContextBinding st scId sc =
-      (let st1 := SchedContextOps.purgeReplenishment st scId
-       st1) := by
-  simp only [releaseSchedContextBinding, hBound, hTcb]
-
 /-! ### Frames
 
 The release writes one TCB's `schedContextBinding`, one core's replenish queue
@@ -1191,14 +1180,6 @@ each use site, for the reason the purges' own frames give. -/
     · simp only [markKeyChangeFor_tlbShootdown, SchedContextOps.purgeReplenishment_tlbShootdown]
       rw [SystemState.updateTcb_eq_objects_update]
     · simp
-
-@[simp] theorem releaseSchedContextBinding_lifecycle (st : SystemState)
-    (scId : SeLe4n.SchedContextId) (sc : SeLe4n.Kernel.SchedContext) :
-    (releaseSchedContextBinding st scId sc).lifecycle = st.lifecycle := by
-  unfold releaseSchedContextBinding
-  split
-  · rfl
-  · split <;> simp [SystemState.updateTcb_lifecycle]
 
 /-- **`v0.35.185` (register row 63): what the release writes to the object table.**
 

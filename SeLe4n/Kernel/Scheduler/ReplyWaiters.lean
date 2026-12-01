@@ -208,19 +208,6 @@ def SystemState.replyWaitersWalk (st : SystemState) : Nat → Option ThreadId �
   | _ + 1, none => []
   | n + 1, some w => w :: SystemState.replyWaitersWalk st n ((st.getTcb? w).bind TCB.replyWaiterNext)
 
-/-- A queue is what the walk of its length reads from its start. -/
-theorem SystemState.replyWaitersWalk_of_chain {st : SystemState} :
-    ∀ {l : List ThreadId} {prev cur : Option ThreadId}, ReplyViews.chain st.replyViews prev cur l →
-      st.replyWaitersWalk l.length cur = l
-  | [], _, _, _ => rfl
-  | w :: l, prev, cur, h => by
-    obtain ⟨hc, v, hV, -, hRest⟩ := h
-    subst hc
-    obtain ⟨tw, hT, rfl⟩ := tcb_of_replyViews hV
-    have hG : st.getTcb? w = some tw := (st.getTcb?_eq_some_iff w tw).mpr hT
-    simp only [List.length_cons, replyWaitersWalk, hG, Option.bind_some]
-    exact congrArg (w :: ·) (replyWaitersWalk_of_chain hRest)
-
 /-- The threads reply-blocked on `s`, read from `s`'s queue: the waiters
 priority inheritance takes the maximum of.  Under `replyWaitersConsistent` they
 are exactly the threads reply-blocked on `s` (`mem_replyWaitersOf`), each once
@@ -229,15 +216,6 @@ def SystemState.replyWaitersOf (st : SystemState) (s : ThreadId) : List ThreadId
   match st.getTcb? s with
   | some ts => st.replyWaitersWalk ts.replyWaitersCount ts.replyWaitersHead
   | none => []
-
-/-- A live server's waiter list is its queue. -/
-theorem SystemState.replyWaitersOf_eq_queue {st : SystemState} {s : ThreadId} {ts : TCB}
-    {l : List ThreadId} (hT : st.objects[s.toObjId]? = some (.tcb ts))
-    (hQ : ReplyViews.queue st.replyViews s ts.replyView l) : st.replyWaitersOf s = l := by
-  have hG : st.getTcb? s = some ts := (st.getTcb?_eq_some_iff s ts).mpr hT
-  unfold replyWaitersOf; rw [hG]; dsimp only
-  have := replyWaitersWalk_of_chain hQ.1
-  rw [hQ.2.1] at this; exact this
 
 /-- A thread's TCB read through its view. -/
 theorem SystemState.getTcb?_map_replyView (st : SystemState) (w : ThreadId) :

@@ -50,22 +50,6 @@ open SeLe4n.Model
   if h : idx < regs.size then .ok regs[idx]
   else .error .invalidMessageInfo
 
-/-- Error exclusivity: `requireMsgReg` fails iff the index is out of bounds. -/
-theorem requireMsgReg_error_iff (regs : Array RegValue) (idx : Nat) :
-    requireMsgReg regs idx = .error .invalidMessageInfo ↔ ¬(idx < regs.size) := by
-  unfold requireMsgReg
-  constructor
-  · intro h; split at h <;> simp_all
-  · intro h; simp at h; simp [h]
-
-/-- Success exclusivity: `requireMsgReg` succeeds iff the index is in bounds. -/
-theorem requireMsgReg_ok_iff (regs : Array RegValue) (idx : Nat) :
-    (∃ v, requireMsgReg regs idx = .ok v) ↔ idx < regs.size := by
-  unfold requireMsgReg
-  constructor
-  · intro ⟨v, hv⟩; split at hv <;> simp_all
-  · intro h; exact ⟨regs[idx], by simp [h]⟩
-
 /-- **The argument words an invocation's decode reads** (seL4's
 `seL4_TruncatedMessage` bound): a message whose length is below it is refused
 `.truncatedMessage` before any argument is read (`requireMessageLength`), as
@@ -151,12 +135,6 @@ theorem requireMessageLength_of_lt {decoded : SyscallDecodeResult} {n : Nat}
     requireMessageLength decoded n = .error .truncatedMessage := by
   unfold requireMessageLength; simp only [h, ↓reduceIte]
 
-/-- No invocation reads more than seven argument words (the untyped retype's,
-seL4's six and the model's object id word, the most a decode reads), so a
-message of seven words or more is never truncated. -/
-theorem truncationMinimum_le_seven (sid : SyscallId) : truncationMinimum sid ≤ 7 := by
-  cases sid <;> decide
-
 -- ============================================================================
 -- CSpace argument structures
 -- ============================================================================
@@ -184,11 +162,6 @@ Called out of line, so the decode that reads it has no branch on the word: an
 inlined branch makes the compiler build the decoded arguments in each arm and
 hand the record to a join point, a heap cell per CNode operation. -/
 @[noinline] def cnodeDepthOfWord (w : UInt64) : Nat := if w ≤ 64 then w.toNat else 65
-
-/-- A depth up to 64 is its word. -/
-theorem cnodeDepthOfWord_of_le {w : UInt64} (h : w.toNat ≤ 64) : cnodeDepthOfWord w = w.toNat := by
-  unfold cnodeDepthOfWord
-  rw [if_pos (UInt64.le_iff_toNat_le.mpr (by simpa using h))]
 
 /-- A copy's or a mint's rights from the rights word: its rights bits, the
 others ignored, as seL4's `rightsFromWord` reads them. -/
@@ -279,11 +252,6 @@ size bound refuses as it refuses the word (`carveRequestOf?`), so a full-width
 word builds no heap number. -/
 @[noinline] def bitCountOfWord (w : UInt64) : Nat := if w ≤ 64 then w.toNat else 65
 
-/-- A bit count up to 64 is its word. -/
-theorem bitCountOfWord_of_le {w : UInt64} (h : w.toNat ≤ 64) : bitCountOfWord w = w.toNat := by
-  unfold bitCountOfWord
-  rw [if_pos (UInt64.le_iff_toNat_le.mpr (by simpa using h))]
-
 /-- The bound a destination offset or object count is held at
 (`windowWordOf`): past every CNode's slot count and every fan-out limit. -/
 def windowWordBound : Nat := 2 ^ 62
@@ -300,12 +268,6 @@ the retype's object id (`objectIdInAddressSpace` holds every id below
 (WS-SX SX6.3). -/
 @[noinline] def windowWordOf (w : UInt64) : Nat :=
   if wordLtNat w windowWordBound then w.toNat else windowWordBound
-
-/-- A window word below the bound is its word. -/
-theorem windowWordOf_of_lt {w : UInt64} (h : w.toNat < windowWordBound) :
-    windowWordOf w = w.toNat := by
-  unfold windowWordOf
-  rw [if_pos ((wordLtNat_iff w windowWordBound).mpr h)]
 
 /-- **The operands of a `.vspaceMap`**: the address space's ASID, the address,
     the frame capability's address and the permissions — what the map arm
@@ -703,127 +665,6 @@ private theorem requireMsgReg_unfold_ok (regs : Array RegValue) (idx : Nat) (h :
 private theorem requireMsgReg_unfold_err (regs : Array RegValue) (idx : Nat) (h : ¬(idx < regs.size)) :
     requireMsgReg regs idx = .error .invalidMessageInfo := by simp [requireMsgReg, dif_neg h]
 
-/-- CSpace copy decode fails iff fewer than 5 message registers. -/
-theorem decodeCSpaceCopyArgs_error_iff (d : SyscallDecodeResult) (hLen : truncationMinimum .cspaceCopy ≤ d.msgInfo.length) :
-    (∃ e, decodeCSpaceCopyArgs d = .error e) ↔ d.msgRegs.size < 5 := by
-  have hL := requireMessageLength_of_le hLen
-  unfold decodeCSpaceCopyArgs requireMsgReg
-  simp only [hL, bind, Except.bind]
-  by_cases h0 : 0 < d.msgRegs.size <;> by_cases h1 : 1 < d.msgRegs.size <;>
-    by_cases h2 : 2 < d.msgRegs.size <;> by_cases h3 : 3 < d.msgRegs.size <;>
-    by_cases h4 : 4 < d.msgRegs.size <;>
-    simp [h0, h1, h2, h3, h4, pure, Except.pure] <;> omega
-
-/-- CSpace mint decode fails iff fewer than 6 message registers. -/
-theorem decodeCSpaceMintArgs_error_iff (d : SyscallDecodeResult) (hLen : truncationMinimum .cspaceMint ≤ d.msgInfo.length) :
-    (∃ e, decodeCSpaceMintArgs d = .error e) ↔ d.msgRegs.size < 6 := by
-  have hL := requireMessageLength_of_le hLen
-  unfold decodeCSpaceMintArgs requireMsgReg
-  simp only [hL, bind, Except.bind]
-  by_cases h0 : 0 < d.msgRegs.size <;> by_cases h1 : 1 < d.msgRegs.size <;>
-    by_cases h2 : 2 < d.msgRegs.size <;> by_cases h3 : 3 < d.msgRegs.size <;>
-    by_cases h4 : 4 < d.msgRegs.size <;> by_cases h5 : 5 < d.msgRegs.size <;>
-    simp [h0, h1, h2, h3, h4, h5, pure, Except.pure] <;> omega
-
-/-- CSpace move decode fails iff fewer than 4 message registers. -/
-theorem decodeCSpaceMoveArgs_error_iff (d : SyscallDecodeResult) (hLen : truncationMinimum .cspaceMove ≤ d.msgInfo.length) :
-    (∃ e, decodeCSpaceMoveArgs d = .error e) ↔ d.msgRegs.size < 4 := by
-  have hL := requireMessageLength_of_le hLen
-  unfold decodeCSpaceMoveArgs requireMsgReg
-  simp only [hL, bind, Except.bind]
-  by_cases h0 : 0 < d.msgRegs.size <;> by_cases h1 : 1 < d.msgRegs.size <;>
-    by_cases h2 : 2 < d.msgRegs.size <;> by_cases h3 : 3 < d.msgRegs.size <;>
-    simp [h0, h1, h2, h3, pure, Except.pure] <;> omega
-
-/-- CSpace delete decode fails iff fewer than 1 message register. -/
-theorem decodeCSpaceDeleteArgs_error_iff (d : SyscallDecodeResult) (hLen : truncationMinimum .cspaceDelete ≤ d.msgInfo.length) :
-    (∃ e, decodeCSpaceDeleteArgs d = .error e) ↔ d.msgRegs.size < 1 := by
-  have hL := requireMessageLength_of_le hLen
-  constructor
-  · intro ⟨e, he⟩
-    by_cases hlt : d.msgRegs.size < 1
-    · exact hlt
-    · exfalso
-      simp only [decodeCSpaceDeleteArgs, hL, bind, Except.bind,
-        requireMsgReg, dif_pos (show 0 < d.msgRegs.size by omega),
-        pure, Except.pure] at he
-      nomatch he
-  · intro h
-    refine ⟨.invalidMessageInfo, ?_⟩
-    simp only [decodeCSpaceDeleteArgs, hL, bind, Except.bind]
-    rw [requireMsgReg_unfold_err _ _ (by omega)]
-
-/-- AE4-B: VSpace unmap decode fails iff fewer than 2 message registers,
-    ASID invalid, or VAddr non-canonical. -/
-theorem decodeVSpaceUnifyInstructionArgs_error_iff (d : SyscallDecodeResult) (maxASID : Nat) (hLen : truncationMinimum .vspaceUnifyInstruction ≤ d.msgInfo.length) :
-    (∃ e, decodeVSpaceUnifyInstructionArgs d maxASID = .error e) ↔
-    (d.msgRegs.size < 2 ∨
-     (∃ (h : 1 < d.msgRegs.size), (ASID.ofNat (d.msgRegs[0]'(by omega)).val).isValidForConfig maxASID = false) ∨
-     (∃ (h : 1 < d.msgRegs.size),
-       (ASID.ofNat (d.msgRegs[0]'(by omega)).val).isValidForConfig maxASID = true ∧
-       (VAddr.ofNat (d.msgRegs[1]'(by omega)).val).isCanonical = false)) := by
-  have hL := requireMessageLength_of_le hLen
-  constructor
-  · intro ⟨e, he⟩
-    by_cases hlt : d.msgRegs.size < 2
-    · exact .inl hlt
-    · have h1 : 1 < d.msgRegs.size := by omega
-      simp only [decodeVSpaceUnifyInstructionArgs, hL, bind, Except.bind,
-        requireMsgReg, dif_pos (show 0 < d.msgRegs.size by omega),
-        dif_pos (show 1 < d.msgRegs.size by omega)] at he
-      -- Branch on ASID validity
-      by_cases hAsid : (ASID.ofNat d.msgRegs[0].val).isValidForConfig maxASID = true
-      · -- ASID valid
-        have hAsidBool : (!(ASID.ofNat d.msgRegs[0].val).isValidForConfig maxASID) = false := by
-          rw [hAsid]; rfl
-        simp only [hAsidBool, Bool.false_eq_true, ↓reduceIte] at he
-        -- Branch on VAddr canonicity
-        by_cases hVAddr : (VAddr.ofNat d.msgRegs[1].val).isCanonical = true
-        · -- VAddr canonical → pure succeeds → contradiction
-          have hVBool : (!(VAddr.ofNat d.msgRegs[1].val).isCanonical) = false := by
-            rw [hVAddr]; rfl
-          simp only [hVBool, Bool.false_eq_true, ↓reduceIte] at he
-          nomatch he
-        · -- VAddr non-canonical
-          right; right
-          refine ⟨h1, hAsid, ?_⟩
-          cases hc : (VAddr.ofNat d.msgRegs[1].val).isCanonical
-          · rfl
-          · exact absurd hc hVAddr
-      · -- ASID invalid
-        right; left
-        exact ⟨h1, by
-          cases hc : (ASID.ofNat d.msgRegs[0].val).isValidForConfig maxASID
-          · rfl
-          · exact absurd hc hAsid⟩
-  · intro h
-    match h with
-    | .inl hLt =>
-      refine ⟨.invalidMessageInfo, ?_⟩
-      simp only [decodeVSpaceUnifyInstructionArgs, hL, bind, Except.bind]
-      by_cases h0 : 0 < d.msgRegs.size
-      · rw [requireMsgReg_unfold_ok _ _ h0]; simp
-        rw [requireMsgReg_unfold_err _ _ (by omega)]
-      · rw [requireMsgReg_unfold_err _ _ h0]
-    | .inr (.inl ⟨h1, hAsid⟩) =>
-      exact ⟨.asidNotBound, by
-        simp only [decodeVSpaceUnifyInstructionArgs, hL, bind, Except.bind,
-          requireMsgReg, dif_pos (show 0 < d.msgRegs.size by omega),
-          dif_pos (show 1 < d.msgRegs.size by omega)]
-        have : (!(ASID.ofNat d.msgRegs[0].val).isValidForConfig maxASID) = true := by
-          rw [hAsid]; rfl
-        simp [this]⟩
-    | .inr (.inr ⟨h1, hAsidOk, hVAddr⟩) =>
-      exact ⟨.addressOutOfBounds, by
-        simp only [decodeVSpaceUnifyInstructionArgs, hL, bind, Except.bind,
-          requireMsgReg, dif_pos (show 0 < d.msgRegs.size by omega),
-          dif_pos (show 1 < d.msgRegs.size by omega)]
-        have hAsidTrue : (!(ASID.ofNat d.msgRegs[0].val).isValidForConfig maxASID) = false := by
-          rw [hAsidOk]; rfl
-        have hVAddrFalse : (!(VAddr.ofNat d.msgRegs[1].val).isCanonical) = true := by
-          rw [hVAddr]; rfl
-        simp [hAsidTrue, hVAddrFalse]⟩
-
 -- ============================================================================
 -- Round-trip proofs: encode then decode recovers the original
 -- ============================================================================
@@ -835,151 +676,6 @@ private def stubDecoded (regs : Array RegValue) : SyscallDecodeResult :=
     msgInfo := { length := regs.size, extraCaps := 0, label := 0 }
     syscallId := .send
     msgRegs := regs }
-
-/-- A depth up to 64, encoded as its word, reads back. -/
-private theorem cnodeDepthOfWord_ofNat {d : Nat} (h : d ≤ 64) :
-    cnodeDepthOfWord (RegValue.ofNat d).word = d := by
-  have hv : (RegValue.ofNat d).val = d := RegValue.val_ofNat_of_lt (by omega)
-  rw [cnodeDepthOfWord_of_le (by simp only [RegValue.val] at hv; omega)]
-  simpa [RegValue.val] using hv
-
-/-- A valid rights mask, encoded as its word, reads back. -/
-private theorem cnodeRightsOfWord_ofNat (r : AccessRightSet) (h : r.valid) :
-    cnodeRightsOfWord (RegValue.ofNat r.bits).word = r := by
-  have hLt : r.bits < 32 := AccessRightSet.isWord5_of_valid r h
-  have hv : (RegValue.ofNat r.bits).word.toNat = r.bits := by
-    simpa [RegValue.val] using RegValue.val_ofNat_of_lt (show r.bits < 2 ^ 64 by omega)
-  unfold cnodeRightsOfWord
-  rw [show ((RegValue.ofNat r.bits).word &&& 31).toNat = r.bits by
-    rw [UInt64.toNat_and, hv]
-    exact Nat.and_two_pow_sub_one_of_lt_two_pow (n := 5) (by omega)]
-  exact AccessRightSet.ofNat_idempotent r h
-
-/-- Round-trip: encoding then decoding CSpaceCopyArgs recovers the original
-when both depths are at most 64 and the mask is a valid rights set
-(`AccessRightSet.ofNat` keeps five bits). -/
-theorem decodeCSpaceCopyArgs_roundtrip (args : CSpaceCopyArgs)
-    (hDest : args.destDepth ≤ 64) (hSrc : args.srcDepth ≤ 64) (hRights : args.rights.valid) :
-    decodeCSpaceCopyArgs (stubDecoded (encodeCSpaceCopyArgs args)) = .ok args := by
-  rcases args with ⟨⟨di, dd, si, sd⟩, r⟩
-  simp only at hDest hSrc hRights
-  have hStep : ∀ a b c d e : RegValue, decodeCSpaceCopyArgs (stubDecoded #[a, b, c, d, e]) =
-      .ok (CSpaceCopyArgs.mk (cnodeOpArgsOfWords a.word b.word c.word d.word)
-        (cnodeRightsOfWord e.word)) := fun _ _ _ _ _ => rfl
-  rw [show encodeCSpaceCopyArgs ⟨⟨di, dd, si, sd⟩, r⟩ = #[⟨di.word⟩, RegValue.ofNat dd,
-    ⟨si.word⟩, RegValue.ofNat sd, RegValue.ofNat r.bits] from rfl, hStep]
-  simp only [cnodeOpArgsOfWords, cnodeDepthOfWord_ofNat hDest, cnodeDepthOfWord_ofNat hSrc,
-    cnodeRightsOfWord_ofNat r hRights]
-  rfl
-
-/-- Round-trip: encoding then decoding CSpaceMintArgs recovers the original
-    when the copy's operands round-trip. -/
-theorem decodeCSpaceMintArgs_roundtrip (args : CSpaceMintArgs)
-    (hDest : args.destDepth ≤ 64) (hSrc : args.srcDepth ≤ 64) (hRights : args.rights.valid) :
-    decodeCSpaceMintArgs (stubDecoded (encodeCSpaceMintArgs args)) = .ok args := by
-  -- AN2-A: `Badge.mk` is private cross-module, so the badge is not
-  -- destructured.
-  rcases args with ⟨⟨⟨di, dd, si, sd⟩, r⟩, b⟩
-  simp only at hDest hSrc hRights
-  have hStep : ∀ a c d e f g : RegValue, decodeCSpaceMintArgs (stubDecoded #[a, c, d, e, f, g]) =
-      .ok (CSpaceMintArgs.mk (CSpaceCopyArgs.mk (cnodeOpArgsOfWords a.word c.word d.word e.word)
-        (cnodeRightsOfWord f.word)) (Badge.ofWord g.word)) := fun _ _ _ _ _ _ => rfl
-  rw [show encodeCSpaceMintArgs ⟨⟨⟨di, dd, si, sd⟩, r⟩, b⟩ = #[⟨di.word⟩, RegValue.ofNat dd,
-    ⟨si.word⟩, RegValue.ofNat sd, RegValue.ofNat r.bits, ⟨b.word⟩] from rfl, hStep]
-  simp only [cnodeOpArgsOfWords, cnodeDepthOfWord_ofNat hDest, cnodeDepthOfWord_ofNat hSrc,
-    cnodeRightsOfWord_ofNat r hRights]
-  rfl
-
-/-- Round-trip: encoding then decoding CSpaceMoveArgs recovers the original
-when both depths are at most 64. -/
-theorem decodeCSpaceMoveArgs_roundtrip (args : CSpaceMoveArgs)
-    (hDest : args.destDepth ≤ 64) (hSrc : args.srcDepth ≤ 64) :
-    decodeCSpaceMoveArgs (stubDecoded (encodeCSpaceMoveArgs args)) = .ok args := by
-  rcases args with ⟨di, dd, si, sd⟩
-  simp only at hDest hSrc
-  have hStep : ∀ a b c d : RegValue, decodeCSpaceMoveArgs (stubDecoded #[a, b, c, d]) =
-      .ok (cnodeOpArgsOfWords a.word b.word c.word d.word) := fun _ _ _ _ => rfl
-  rw [show encodeCSpaceMoveArgs ⟨di, dd, si, sd⟩ = #[⟨di.word⟩, RegValue.ofNat dd,
-    ⟨si.word⟩, RegValue.ofNat sd] from rfl, hStep]
-  simp only [cnodeOpArgsOfWords, cnodeDepthOfWord_ofNat hDest, cnodeDepthOfWord_ofNat hSrc]
-  rfl
-
-/-- Round-trip: encoding then decoding CSpaceDeleteArgs recovers the original,
-for a slot a register word holds. -/
-theorem decodeCSpaceDeleteArgs_roundtrip (args : CSpaceDeleteArgs)
-    (hSlot : args.targetSlot.toNat < 2 ^ 64) :
-    decodeCSpaceDeleteArgs (stubDecoded (encodeCSpaceDeleteArgs args)) = .ok args := by
-  rcases args with ⟨t⟩
-  simp only at hSlot
-  simp [decodeCSpaceDeleteArgs, encodeCSpaceDeleteArgs, requireMessageLength,
-    truncationMinimum, stubDecoded, requireMsgReg, bind, Except.bind, pure, Except.pure,
-    RegValue.val_ofNat_of_lt hSlot, Slot.ofNat_toNat]
-
-/-- **WS-BP BP7.1; WS-SX SX6.3**: round-trip for UntypedRetypeArgs — the type
-tag's `ofNat?` and `toNat` are inverses per variant, and every other word reads
-back whole below the bound its decode holds it at (a size and a depth up to 64,
-an offset, a count and the child below `windowWordBound`). -/
-theorem decodeUntypedRetypeArgs_roundtrip (args : UntypedRetypeArgs)
-    (hSize : args.sizeBits ≤ 64) (hDepth : args.nodeDepth ≤ 64)
-    (hOff : args.nodeOffset < windowWordBound) (hNum : args.numObjects < windowWordBound)
-    (hChild : args.childId.toNat < windowWordBound) :
-    decodeUntypedRetypeArgs (stubDecoded (encodeUntypedRetypeArgs args)) = .ok args := by
-  rcases args with ⟨t, b, ni, nd, no, nn, c⟩
-  simp only at hSize hDepth hOff hNum hChild
-  have hB : windowWordBound < 2 ^ 64 := by decide
-  have hLt : t.toNat ≤ 64 := by cases t <;> decide
-  have hWord : ∀ n, n < 2 ^ 64 → (RegValue.ofNat n).word.toNat = n := fun n hn => by
-    have := RegValue.val_ofNat_of_lt hn
-    simpa [RegValue.val] using this
-  have hTag : KernelObjectType.ofNat? (bitCountOfWord (RegValue.ofNat t.toNat).word) = some t := by
-    rw [bitCountOfWord_of_le (by rw [hWord _ (by omega)]; exact hLt), hWord _ (by omega)]
-    exact KernelObjectType.ofNat_toNat t
-  have hStep : ∀ a0 a1 a2 a3 a4 a5 a6 : RegValue,
-      decodeUntypedRetypeArgs (stubDecoded #[a0, a1, a2, a3, a4, a5, a6]) =
-        match KernelObjectType.ofNat? (bitCountOfWord a0.word) with
-        | some objType =>
-          .ok { newType := objType, sizeBits := bitCountOfWord a1.word,
-                nodeIndex := CPtr.ofWord a2.word, nodeDepth := cnodeDepthOfWord a3.word,
-                nodeOffset := windowWordOf a4.word, numObjects := windowWordOf a5.word,
-                childId := ObjId.ofNat (windowWordOf a6.word) }
-        | none => .error .invalidTypeTag := fun _ _ _ _ _ _ _ => rfl
-  rw [show encodeUntypedRetypeArgs ⟨t, b, ni, nd, no, nn, c⟩ = #[RegValue.ofNat t.toNat,
-    RegValue.ofNat b, ⟨ni.word⟩, RegValue.ofNat nd, RegValue.ofNat no, RegValue.ofNat nn,
-    RegValue.ofNat c.toNat] from rfl, hStep, hTag]
-  simp only [bitCountOfWord_of_le (show (RegValue.ofNat b).word.toNat ≤ 64 by
-      rw [hWord _ (by omega)]; exact hSize), hWord _ (show b < 2 ^ 64 by omega),
-    cnodeDepthOfWord_ofNat hDepth,
-    windowWordOf_of_lt (show (RegValue.ofNat no).word.toNat < windowWordBound by
-      rw [hWord _ (by omega)]; exact hOff), hWord _ (show no < 2 ^ 64 by omega),
-    windowWordOf_of_lt (show (RegValue.ofNat nn).word.toNat < windowWordBound by
-      rw [hWord _ (by omega)]; exact hNum), hWord _ (show nn < 2 ^ 64 by omega),
-    windowWordOf_of_lt (show (RegValue.ofNat c.toNat).word.toNat < windowWordBound by
-      rw [hWord _ (by omega)]; exact hChild), hWord _ (show c.toNat < 2 ^ 64 by omega),
-    ObjId.ofNat_toNat]
-  rfl
-
-/-- `decodePageMapArgs` reads back the words `encodePageMapArgs` wrote: the
-    decode tests no value. -/
-theorem decodePageMapArgs_roundtrip (args : PageMapArgs) :
-    decodePageMapArgs (stubDecoded (encodePageMapArgs args)) = .ok args := by
-  rcases args with ⟨v, r, a⟩
-  simp [requireMessageLength, truncationMinimum, decodePageMapArgs, encodePageMapArgs,
-    stubDecoded, requireMsgReg, bind, Except.bind, pure, Except.pure]
-
-/-- Round-trip: encoding then decoding VSpaceUnifyInstructionArgs recovers the original.
-    U2-G: Requires ASID is valid for the platform-configured maxASID.
-    AE4-B: Requires VAddr is canonical. -/
-theorem decodeVSpaceUnifyInstructionArgs_roundtrip (args : VSpaceUnifyInstructionArgs) (maxASID : Nat)
-    (hAsid : args.asid.isValidForConfig maxASID = true)
-    (hVAddr : args.vaddr.isCanonical = true) (hAsidWord : args.asid.toNat < 2 ^ 64) :
-    decodeVSpaceUnifyInstructionArgs (stubDecoded (encodeVSpaceUnifyInstructionArgs args)) maxASID = .ok args := by
-  rcases args with ⟨a, v⟩
-  have hVW : v.toNat < 2 ^ 64 :=
-    Nat.lt_trans (show v.toNat < VAddr.canonicalBound from of_decide_eq_true hVAddr) (by decide)
-  simp only at hAsidWord
-  simp [RegValue.val_ofNat_of_lt hAsidWord, RegValue.val_ofNat_of_lt hVW, requireMessageLength, truncationMinimum, decodeVSpaceUnifyInstructionArgs, encodeVSpaceUnifyInstructionArgs, stubDecoded,
-    bind, Except.bind, requireMsgReg, ASID.ofNat_toNat, VAddr.ofNat_toNat,
-    pure, Except.pure, hAsid, hVAddr]
 
 -- ============================================================================
 -- WS-Q1-D: Service argument structures
@@ -1073,39 +769,6 @@ def decodeServiceRegisterArgs (decoded : SyscallDecodeResult)
 -- ============================================================================
 -- WS-Q1-D: Service round-trip theorems
 -- ============================================================================
-
-/-- Round-trip: encoding then decoding ServiceRegisterArgs recovers the original.
-    AK4-B (R-ABI-H02): Requires bounds preconditions matching the validated
-    range — the tightened decoder rejects values outside these bounds. -/
-theorem decodeServiceRegisterArgs_roundtrip (args : ServiceRegisterArgs)
-    (hMc : args.methodCount ≤ serviceMaxMethodCount)
-    (hMms : args.maxMessageSize ≤ serviceMaxMessageSize)
-    (hMrs : args.maxResponseSize ≤ serviceMaxMessageSize)
-    (hIid : args.interfaceId.toNat < windowWordBound) :
-    decodeServiceRegisterArgs (stubDecoded (encodeServiceRegisterArgs args)) = .ok args := by
-  rcases args with ⟨iid, mc, mms, mrs, rg⟩
-  simp only at hMc hMms hMrs hIid
-  have hIidB : iid.val < windowWordBound := hIid
-  have hIid : iid.val < 2 ^ 64 := Nat.lt_trans hIidB (by decide)
-  have hIid' : iid.val < 2 ^ 64 := hIid
-  have hW : (RegValue.ofNat iid.val).word.toNat = iid.val := by
-    have := RegValue.val_ofNat_of_lt hIid
-    simpa [RegValue.val] using this
-  have hNotLe : ¬ windowWordBound ≤ iid.val := Nat.not_le.mpr hIidB
-  have hMcW : mc < 2 ^ 64 := Nat.lt_of_le_of_lt hMc (by decide)
-  have hMmsW : mms < 2 ^ 64 := Nat.lt_of_le_of_lt hMms (by decide)
-  have hMrsW : mrs < 2 ^ 64 := Nat.lt_of_le_of_lt hMrs (by decide)
-  simp only [encodeServiceRegisterArgs]
-  have hMcFalse : ¬ serviceMaxMethodCount < mc := Nat.not_lt.mpr hMc
-  have hMmsFalse : ¬ serviceMaxMessageSize < mms := Nat.not_lt.mpr hMms
-  have hMrsFalse : ¬ serviceMaxMessageSize < mrs := Nat.not_lt.mpr hMrs
-  simp only [requireMessageLength, truncationMinimum, decodeServiceRegisterArgs, stubDecoded,
-        requireMsgReg, bind, Except.bind, pure, Except.pure,
-        InterfaceId.ofNat, InterfaceId.toNat]
-  cases rg <;>
-    simp [hMcFalse, hMmsFalse, hMrsFalse, RegValue.val_ofNat, Nat.mod_eq_of_lt hMcW,
-      Nat.mod_eq_of_lt hMmsW, Nat.mod_eq_of_lt hMrsW, 
-      wordLtNat_eq_decide, hIidB, hW]
 
 -- ============================================================================
 -- V2-I: Notification argument structures
@@ -1318,75 +981,9 @@ structure IrqHandlerSetNotificationArgs where
 -- Z5-A/B/C: SchedContext round-trip proofs
 -- ============================================================================
 
-/-- Z5-A: SchedContextConfigureArgs decode round-trip. -/
-theorem decodeSchedContextConfigureArgs_roundtrip (args : SchedContextConfigureArgs)
-    (hBudget : args.budget < 2 ^ 64) (hPeriod : args.period < 2 ^ 64) :
-    decodeSchedContextConfigureArgs (stubDecoded (encodeSchedContextConfigureArgs args)) = .ok args := by
-  simp [RegValue.val_ofNat_of_lt hBudget, RegValue.val_ofNat_of_lt hPeriod, requireMessageLength, truncationMinimum, decodeSchedContextConfigureArgs, encodeSchedContextConfigureArgs, stubDecoded, requireMsgReg,
-        Bind.bind, Except.bind, Pure.pure, Except.pure]
-
-/-- Z5-C: SchedContextUnbindArgs decode round-trip (trivial). -/
-theorem decodeSchedContextUnbindArgs_roundtrip (args : SchedContextUnbindArgs) :
-    decodeSchedContextUnbindArgs (stubDecoded (encodeSchedContextUnbindArgs args)) = .ok args := by
-  rcases args; rfl
-
 /-- V2-I: Encode notification wait arguments (empty — no message registers). -/
 @[inline] def encodeNotificationWaitArgs (_args : NotificationWaitArgs) : Array RegValue :=
   #[]
-
-/-- V2-I: NotificationWaitArgs decode round-trip (trivial — no MR decode). -/
-theorem decodeNotificationWaitArgs_roundtrip (args : NotificationWaitArgs) :
-    decodeNotificationWaitArgs (stubDecoded (encodeNotificationWaitArgs args)) = .ok args := by
-  rcases args; rfl
-
-/-- Composed round-trip: every argument structure listed satisfies the
-    encode-decode round-trip property. R6-B: CSpaceMintArgs requires badge
-    validity for lossless roundtrip through `ofNatMasked` (a signal has no
-    argument structure: its badge is the capability's, `Capability.signalBadge`,
-    and it reads no message register). Y1-D:
-    CSpaceMintArgs additionally requires rights validity for lossless roundtrip
-    through `AccessRightSet.ofNat`. Parallel to `decode_components_roundtrip`
-    in `RegisterDecode.lean`. -/
-theorem decode_layer2_roundtrip_all (maxASID : Nat) :
-    (∀ args : CSpaceMintArgs, args.destDepth ≤ 64 → args.srcDepth ≤ 64 →
-      args.rights.valid →
-      decodeCSpaceMintArgs (stubDecoded (encodeCSpaceMintArgs args)) = .ok args) ∧
-    (∀ args : CSpaceCopyArgs, args.destDepth ≤ 64 → args.srcDepth ≤ 64 →
-      args.rights.valid →
-      decodeCSpaceCopyArgs (stubDecoded (encodeCSpaceCopyArgs args)) = .ok args) ∧
-    (∀ args : CSpaceMoveArgs, args.destDepth ≤ 64 → args.srcDepth ≤ 64 →
-      decodeCSpaceMoveArgs (stubDecoded (encodeCSpaceMoveArgs args)) = .ok args) ∧
-    (∀ args : CSpaceDeleteArgs, args.targetSlot.toNat < 2 ^ 64 →
-      decodeCSpaceDeleteArgs (stubDecoded (encodeCSpaceDeleteArgs args)) = .ok args) ∧
-    (∀ args : UntypedRetypeArgs, args.sizeBits ≤ 64 → args.nodeDepth ≤ 64 →
-      args.nodeOffset < windowWordBound → args.numObjects < windowWordBound →
-      args.childId.toNat < windowWordBound →
-      decodeUntypedRetypeArgs (stubDecoded (encodeUntypedRetypeArgs args)) = .ok args) ∧
-    (∀ args, decodePageMapArgs (stubDecoded (encodePageMapArgs args)) = .ok args) ∧
-    (∀ args, args.asid.isValidForConfig maxASID = true → args.vaddr.isCanonical = true →
-      args.asid.toNat < 2 ^ 64 →
-      decodeVSpaceUnifyInstructionArgs (stubDecoded (encodeVSpaceUnifyInstructionArgs args)) maxASID = .ok args) ∧
-    (∀ args,
-      args.methodCount ≤ serviceMaxMethodCount →
-      args.maxMessageSize ≤ serviceMaxMessageSize →
-      args.maxResponseSize ≤ serviceMaxMessageSize →
-      args.interfaceId.toNat < windowWordBound →
-      decodeServiceRegisterArgs (stubDecoded (encodeServiceRegisterArgs args)) = .ok args) ∧
-    (∀ args, decodeNotificationWaitArgs (stubDecoded (encodeNotificationWaitArgs args)) = .ok args) ∧
-    (∀ args : SchedContextConfigureArgs, args.budget < 2 ^ 64 → args.period < 2 ^ 64 →
-      decodeSchedContextConfigureArgs (stubDecoded (encodeSchedContextConfigureArgs args)) = .ok args) ∧
-    (∀ args, decodeSchedContextUnbindArgs (stubDecoded (encodeSchedContextUnbindArgs args)) = .ok args) :=
-  ⟨decodeCSpaceMintArgs_roundtrip,
-   decodeCSpaceCopyArgs_roundtrip,
-   decodeCSpaceMoveArgs_roundtrip,
-   decodeCSpaceDeleteArgs_roundtrip,
-   decodeUntypedRetypeArgs_roundtrip,
-   decodePageMapArgs_roundtrip,
-   fun args hA hV hW => decodeVSpaceUnifyInstructionArgs_roundtrip args maxASID hA hV hW,
-   fun args hMc hMms hMrs hI => decodeServiceRegisterArgs_roundtrip args hMc hMms hMrs hI,
-   decodeNotificationWaitArgs_roundtrip,
-   decodeSchedContextConfigureArgs_roundtrip,
-   decodeSchedContextUnbindArgs_roundtrip⟩
 
 -- ============================================================================
 -- Z8-B: SchedContext error-exclusivity theorems
@@ -1562,26 +1159,6 @@ page, so the value keeps all three of the word's, and a full-width word builds
 no heap number (a `Nat` at or above `2 ^ 63` is a heap cell). -/
 @[noinline] def ipcBufferAddrOfWord (w : UInt64) : Nat :=
   if wordLtNat w windowWordBound then w.toNat else windowWordBound + (w % 4096).toNat
-
-/-- The read keeps the word's page offset. -/
-theorem ipcBufferAddrOfWord_mod_page (w : UInt64) :
-    ipcBufferAddrOfWord w % 4096 = w.toNat % 4096 := by
-  unfold ipcBufferAddrOfWord
-  split
-  · rfl
-  · simp only [UInt64.toNat_mod, windowWordBound, show (4096 : UInt64).toNat = 4096 from rfl]
-    omega
-
-/-- The read is zero exactly when the word is. -/
-theorem ipcBufferAddrOfWord_eq_zero_iff (w : UInt64) :
-    ipcBufferAddrOfWord w = 0 ↔ w.toNat = 0 := by
-  unfold ipcBufferAddrOfWord
-  split
-  · exact Iff.rfl
-  · rename_i h
-    have : ¬ w.toNat < 2 ^ 62 := fun h' => h ((wordLtNat_iff w windowWordBound).mpr h')
-    simp only [windowWordBound]
-    constructor <;> intro hz <;> omega
 
 /-- D3-B: Per-syscall argument structure for `tcbSetIPCBuffer`.
     Register mapping: x2=bufferAddr. The target thread comes from the

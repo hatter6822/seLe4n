@@ -193,26 +193,6 @@ end RecordReplyStasherFrames
 -- *composition* rather than a second copy of the consume's reasoning.
 
 open SeLe4n.Model.SystemState in
-theorem cutReplyFrameOutOrSelf_preserves_ipcStateQueueConsistent
-    (st : SystemState) (rid : SeLe4n.ReplyId) (hObjInv : st.objects.invExt)
-    (hInv : ipcStateQueueConsistent st) :
-    ipcStateQueueConsistent (cutReplyFrameOutOrSelf st rid) := by
-  intro tid tcb hT
-  have hPre := hInv tid tcb (cutReplyFrameOutOrSelf_tcb_backward st rid hObjInv _ tcb hT)
-  have hEp : ∀ (epId : SeLe4n.ObjId) (ep : Endpoint),
-      st.objects[epId]? = some (.endpoint ep) →
-      (cutReplyFrameOutOrSelf st rid).objects[epId]? = some (.endpoint ep) :=
-    fun epId ep h => (cutReplyFrameOutOrSelf_non_reply_agree st rid hObjInv epId
-      (.endpoint ep) (fun rr => by exact KernelObject.noConfusion)).mpr h
-  cases hq : tcb.ipcState with
-  | ready => exact True.intro
-  | blockedOnNotification _ => exact True.intro
-  | blockedOnReply _ _ => exact True.intro
-  | blockedOnSend epId => rw [hq] at hPre; obtain ⟨ep, hE⟩ := hPre; exact ⟨ep, hEp epId ep hE⟩
-  | blockedOnReceive epId => rw [hq] at hPre; obtain ⟨ep, hE⟩ := hPre; exact ⟨ep, hEp epId ep hE⟩
-  | blockedOnCall epId => rw [hq] at hPre; obtain ⟨ep, hE⟩ := hPre; exact ⟨ep, hEp epId ep hE⟩
-
-open SeLe4n.Model.SystemState in
 theorem cutReplyFrameOutOrSelf_preserves_blockedOnReplyHasReplyObject
     (st : SystemState) (rid : SeLe4n.ReplyId) (hObjInv : st.objects.invExt)
     (hInv : blockedOnReplyHasReplyObject st) :
@@ -442,49 +422,6 @@ private theorem storeObject_tcb_readAgree_preserves_ipcStateQueueMembershipConsi
           exact Or.inr ⟨prev, xx, hStX, hQNxx.trans hQNp⟩
 
 open SeLe4n.Model.SystemState in
-/-- WS-SM SM6.D (#7.1 fold): a `.tcb` store that agrees with the previous TCB on
-`ipcState` preserves `ipcStateQueueConsistent` — the conjunct dispatches on
-`ipcState` (unchanged) and witnesses endpoint existence (endpoints untouched). -/
-private theorem storeObject_tcb_readAgree_preserves_ipcStateQueueConsistent
-    (st st' : SystemState) (id : SeLe4n.ObjId) (tcb tcbNew : TCB)
-    (hIS : tcbNew.ipcState = tcb.ipcState)
-    (hInv : ipcStateQueueConsistent st) (hObjInv : st.objects.invExt)
-    (hPrev : st.objects[id]? = some (.tcb tcb))
-    (hStore : storeObject id (.tcb tcbNew) st = .ok ((), st')) :
-    ipcStateQueueConsistent st' := by
-  have hEpAgree : ∀ (epId : SeLe4n.ObjId) (ep : Endpoint),
-      st.objects[epId]? = some (.endpoint ep) → st'.objects[epId]? = some (.endpoint ep) := by
-    intro epId ep h
-    by_cases hs : epId = id
-    · subst hs; rw [hPrev] at h; cases h
-    · rw [storeObject_objects_ne st st' id epId _ hs hObjInv hStore]; exact h
-  intro tid tcbT hTcb
-  by_cases hEqT : tid.toObjId = id
-  · subst hEqT
-    rw [storeObject_objects_eq st st' tid.toObjId _ hObjInv hStore] at hTcb
-    cases hTcb
-    rw [hIS]
-    have hPre := hInv tid tcb hPrev
-    cases hq : tcb.ipcState with
-    | ready | blockedOnNotification _ | blockedOnReply _ _ => exact True.intro
-    | blockedOnSend epId =>
-        rw [hq] at hPre; obtain ⟨ep, hEp⟩ := hPre; exact ⟨ep, hEpAgree epId ep hEp⟩
-    | blockedOnReceive epId =>
-        rw [hq] at hPre; obtain ⟨ep, hEp⟩ := hPre; exact ⟨ep, hEpAgree epId ep hEp⟩
-    | blockedOnCall epId =>
-        rw [hq] at hPre; obtain ⟨ep, hEp⟩ := hPre; exact ⟨ep, hEpAgree epId ep hEp⟩
-  · rw [storeObject_objects_ne st st' id tid.toObjId _ hEqT hObjInv hStore] at hTcb
-    have hPre := hInv tid tcbT hTcb
-    cases hq : tcbT.ipcState with
-    | ready | blockedOnNotification _ | blockedOnReply _ _ => exact True.intro
-    | blockedOnSend epId =>
-        rw [hq] at hPre; obtain ⟨ep, hEp⟩ := hPre; exact ⟨ep, hEpAgree epId ep hEp⟩
-    | blockedOnReceive epId =>
-        rw [hq] at hPre; obtain ⟨ep, hEp⟩ := hPre; exact ⟨ep, hEpAgree epId ep hEp⟩
-    | blockedOnCall epId =>
-        rw [hq] at hPre; obtain ⟨ep, hEp⟩ := hPre; exact ⟨ep, hEpAgree epId ep hEp⟩
-
-open SeLe4n.Model.SystemState in
 /-- WS-SM SM6.D (#7.1 fold): `linkCallerReply` preserves `endpointQueueNoDup`.
 A `.reply` store (non-ep/non-tcb) then a caller `.tcb` store changing only
 `replyObject` (`queueNext` unchanged). -/
@@ -562,67 +499,6 @@ private theorem linkCallerReply_preserves_ipcStateQueueMembershipConsistent
           (SystemState.getTcb?_eq_some_iff st1 caller tcb).mp hT
         exact storeObject_tcb_readAgree_preserves_ipcStateQueueMembershipConsistent
           st1 st' caller.toObjId tcb { tcb with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) } rfl rfl
-          hInv1 hObjInv1 hTcbPre hStep
-      · simp at hStep
-
-open SeLe4n.Model.SystemState in
-/-- WS-SM SM6.D (#7.1 fold): `linkCallerReply` preserves `ipcStateQueueConsistent`.
-The `.reply` store frames it; the caller `.tcb` store changes only `replyObject`
-(ipcState unchanged). -/
-private theorem linkCallerReply_preserves_ipcStateQueueConsistent
-    (st st' : SystemState) (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
-    (hInv : ipcStateQueueConsistent st) (hObjInv : st.objects.invExt)
-    (hStep : SystemState.linkCallerReply caller rid st = .ok ((), st')) :
-    ipcStateQueueConsistent st' := by
-  unfold SystemState.linkCallerReply at hStep
-  cases hLink : SystemState.linkReply rid caller st with
-  | error e => simp [hLink] at hStep
-  | ok p1 =>
-    obtain ⟨_, st1⟩ := p1
-    simp only [hLink] at hStep
-    have hInv1 : ipcStateQueueConsistent st1 := by
-      unfold SystemState.linkReply at hLink
-      cases hGetR : st.getReply? rid with
-      | none => simp [hGetR] at hLink
-      | some r =>
-        simp only [hGetR] at hLink
-        split at hLink
-        · have hReplyAt : st.objects[rid.toObjId]? = some (.reply r) :=
-            (getReply?_eq_some_iff st rid r).mp hGetR
-          intro tid tcbT hTcb
-          by_cases hEq : tid.toObjId = rid.toObjId
-          · rw [hEq, storeObject_objects_eq st st1 rid.toObjId _ hObjInv hLink] at hTcb; cases hTcb
-          · have hPreObj : st.objects[tid.toObjId]? = some (.tcb tcbT) := by
-              rwa [storeObject_objects_ne st st1 rid.toObjId tid.toObjId _ hEq hObjInv hLink] at hTcb
-            have hPre := hInv tid tcbT hPreObj
-            cases hq : tcbT.ipcState with
-            | ready | blockedOnNotification _ | blockedOnReply _ _ => exact True.intro
-            | blockedOnSend epId =>
-                rw [hq] at hPre; obtain ⟨ep, hEp⟩ := hPre
-                have hNeEp : epId ≠ rid.toObjId := by
-                  intro h; rw [h, hReplyAt] at hEp; cases hEp
-                exact ⟨ep, by rw [storeObject_objects_ne st st1 rid.toObjId epId _ hNeEp hObjInv hLink]; exact hEp⟩
-            | blockedOnReceive epId =>
-                rw [hq] at hPre; obtain ⟨ep, hEp⟩ := hPre
-                have hNeEp : epId ≠ rid.toObjId := by
-                  intro h; rw [h, hReplyAt] at hEp; cases hEp
-                exact ⟨ep, by rw [storeObject_objects_ne st st1 rid.toObjId epId _ hNeEp hObjInv hLink]; exact hEp⟩
-            | blockedOnCall epId =>
-                rw [hq] at hPre; obtain ⟨ep, hEp⟩ := hPre
-                have hNeEp : epId ≠ rid.toObjId := by
-                  intro h; rw [h, hReplyAt] at hEp; cases hEp
-                exact ⟨ep, by rw [storeObject_objects_ne st st1 rid.toObjId epId _ hNeEp hObjInv hLink]; exact hEp⟩
-        · simp at hLink
-    have hObjInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
-    cases hT : st1.getTcb? caller with
-    | none => simp [hT] at hStep
-    | some tcb =>
-      simp only [hT] at hStep
-      split at hStep
-      · have hTcbPre : st1.objects[caller.toObjId]? = some (.tcb tcb) :=
-          (SystemState.getTcb?_eq_some_iff st1 caller tcb).mp hT
-        exact storeObject_tcb_readAgree_preserves_ipcStateQueueConsistent
-          st1 st' caller.toObjId tcb { tcb with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) } rfl
           hInv1 hObjInv1 hTcbPre hStep
       · simp at hStep
 
@@ -2931,31 +2807,6 @@ theorem storeTcbReceiveComplete_preserves_ipcStateQueueConsistent
 -- directly instead of threading their conjuncts as post-state hypotheses.
 
 open SeLe4n.Model.SystemState in
-/-- PR #827 #3 fold: `consumeCallerReply` preserves `donationOwnerValid` —
-`schedContextBinding`/`ipcState` are preserved TCB fields; the `.schedContext`
-and owner-TCB witnesses transport forward. -/
-theorem consumeCallerReply_preserves_donationOwnerValid
-    (st st' : SystemState) (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
-    (hObjInv : st.objects.invExt) (hInv : donationOwnerValid st)
-    (hStep : consumeCallerReply caller rid st = .ok ((), st')) :
-    donationOwnerValid st' := by
-  have hNT := consumeCallerReply_nonTcbNonReply_agree st st' caller rid hObjInv hStep
-  have hFwd := consumeCallerReply_tcb_forward st st' caller rid hObjInv hStep
-  have hBwd := consumeCallerReply_tcb_backward st st' caller rid hObjInv hStep
-  intro tid tcb scId owner hObj hBind
-  obtain ⟨ty, hStObj, _, _, _, _, _, hSCB, _⟩ := hFwd tid.toObjId tcb hObj
-  obtain ⟨⟨sc, hSc, hBound⟩, ⟨ownerTcb, hOwner, hOwnerBind, hOwnerIpc⟩⟩ :=
-    hInv tid ty scId owner hStObj (hSCB ▸ hBind)
-  obtain ⟨ownerTx, hOwnerSt, hOwnerIS, _, _, _, _, hOwnerSCB, _⟩ :=
-    hBwd owner.toObjId ownerTcb hOwner
-  refine ⟨⟨sc, (hNT scId.toObjId (.schedContext sc)
-    (fun tt => by exact KernelObject.noConfusion)
-    (fun rr => by exact KernelObject.noConfusion)).mpr hSc, hBound⟩,
-    ⟨ownerTx, hOwnerSt, ?_, ?_⟩⟩
-  · rw [hOwnerSCB]; exact hOwnerBind
-  · rw [hOwnerIS]; exact hOwnerIpc
-
-open SeLe4n.Model.SystemState in
 /-- PR #827 #3 fold: the `consumeCallerReply` timeout-budget frame —
 `timeoutBudget` is a preserved TCB field. Composes with a transition's own
 `timeoutBudgetFrame` via `timeoutBudgetFrame.trans` in the folded reply peels. -/
@@ -4033,200 +3884,6 @@ theorem removeCallerReplyFrame_objects_rewrite (st st' : SystemState)
   · exact Or.inr ⟨r, r', hr, hFrame.trans hr', hRw⟩
 
 open SeLe4n.Model.SystemState in
-/-- **WS-ZA ZA6.33: the removal breaks the chain at the cut**, as seL4-MCS's
-`reply_remove` does (*"not the head, remove from middle - break the chain"*): the
-frame above stops linking down (`a.unlinkedFrom rid`) and the frame below stops
-linking up (`next := none`), so the frames below the cut leave the context's
-stack and neither side names the removed frame.
-
-Stated at `removeCallerReplyFrame` rather than at the store step, deliberately:
-the consume that follows writes the *cut* frame again, and a claim about the
-stores alone would say nothing about whether that write disturbs the two
-neighbours.  It does not, and the argument needs no key-distinctness hypothesis:
-a key at which the post-removal state holds a `.reply` is one at which the
-consume's own TCB lookup fails, so the store it would perform there never happens.
-
-This is the fact `replyStackOuterCaller?` reads after a middle removal
-(`middleRemoval_atCallDepthThree_severs`). -/
-theorem removeCallerReplyFrame_breaks_chain (st st' : SystemState)
-    (caller : SeLe4n.ThreadId) (rid above below : SeLe4n.ReplyId) (r a b : Reply)
-    (hObjInv : st.objects.invExt)
-    (hR : st.getReply? rid = some r) (hN : r.next = some (.frame above))
-    (hA : st.getReply? above = some a) (hP : a.prev = some rid)
-    (hBelow : cutFrameBelow? st rid r above = some (below, b))
-    (hStep : removeCallerReplyFrame caller rid st = .ok ((), st')) :
-    st'.getReply? above = some (a.unlinkedFrom rid) ∧
-      st'.getReply? below = some { b with next := none } := by
-  -- The splice ran: `rid` resolves, names a frame above, and that frame links back.
-  have hStores : cutReplyFrameStores st rid above r a
-      = .ok (cutReplyFrameOutOrSelf st rid) := by
-    obtain ⟨s', hS⟩ := cutReplyFrameStores_isOk st rid above r a
-    have hOut : cutReplyFrameOut st rid = .ok s' := by
-      unfold cutReplyFrameOut
-      rw [hR]
-      simp only [hN, hA, hP, bne_self_eq_false, Bool.false_eq_true, if_false]
-      exact hS
-    have hFold : cutReplyFrameOutOrSelf st rid = s' := by
-      unfold cutReplyFrameOutOrSelf; rw [hOut]
-    rw [hFold]; exact hS
-  -- The post-splice values at the two neighbours.
-  have hAboveVal := cutReplyFrameStores_getReply?_above hObjInv hR hN hA hP
-    (cutFrameBelow?_above_ne_cut hR hA hP hBelow) hStores
-  simp only at hAboveVal
-  have hBelowVal := cutReplyFrameStores_getReply?_below hObjInv hR hN hA hP hBelow hStores
-  have hNeBR : below ≠ rid := cutFrameBelow?_ne_cut hR hN hBelow
-  have hNeAR : above ≠ rid := cutFrameBelow?_above_ne_cut hR hA hP hBelow
-  have hInvSp : (cutReplyFrameOutOrSelf st rid).objects.invExt :=
-    cutReplyFrameOutOrSelf_preserves_objects_invExt st rid hObjInv
-  rw [removeCallerReplyFrame_eq] at hStep
-  unfold consumeCallerReply at hStep
-  cases hCons : consumeReply rid (cutReplyFrameOutOrSelf st rid) with
-  | error e => simp [hCons] at hStep
-  | ok p1 =>
-    obtain ⟨_, st1⟩ := p1
-    simp only [hCons] at hStep
-    -- The consume's first leg writes the cut frame alone.
-    have hFrame1 : ∀ x : SeLe4n.ObjId, x ≠ rid.toObjId →
-        st1.objects[x]? = (cutReplyFrameOutOrSelf st rid).objects[x]? := by
-      intro x hx
-      unfold consumeReply at hCons
-      cases hGetR : (cutReplyFrameOutOrSelf st rid).getReply? rid with
-      | none => rw [hGetR] at hCons; cases hCons; rfl
-      | some r0 =>
-        rw [hGetR] at hCons
-        exact storeObject_objects_ne _ st1 rid.toObjId x _ hx hInvSp hCons
-    have hAbove1 : st1.objects[above.toObjId]? = some (.reply (a.unlinkedFrom rid)) := by
-      rw [hFrame1 above.toObjId (fun hx => hNeAR (SeLe4n.ReplyId.toObjId_injective _ _ hx))]
-      exact (getReply?_eq_some_iff _ _ _).mp hAboveVal
-    have hBelow1 : st1.objects[below.toObjId]?
-        = some (.reply { b with next := none }) := by
-      rw [hFrame1 below.toObjId (fun hx => hNeBR (SeLe4n.ReplyId.toObjId_injective _ _ hx))]
-      exact (getReply?_eq_some_iff _ _ _).mp hBelowVal
-    cases hT : st1.getTcb? caller with
-    | none =>
-      simp only [hT, Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
-      rw [← hStep]
-      exact ⟨(getReply?_eq_some_iff _ _ _).mpr hAbove1,
-        (getReply?_eq_some_iff _ _ _).mpr hBelow1⟩
-    | some tcb =>
-      simp only [hT] at hStep
-      have hT1 : st1.objects[caller.toObjId]? = some (.tcb tcb) :=
-        (getTcb?_eq_some_iff _ _ _).mp hT
-      have hInv1 := consumeReply_preserves_objects_invExt _ st1 rid hInvSp hCons
-      -- A key holding a `.reply` is not the key the TCB store writes.
-      have hNeAC : above.toObjId ≠ caller.toObjId := by
-        intro hx; rw [hx, hT1] at hAbove1; cases hAbove1
-      have hNeBC : below.toObjId ≠ caller.toObjId := by
-        intro hx; rw [hx, hT1] at hBelow1; cases hBelow1
-      refine ⟨(getReply?_eq_some_iff _ _ _).mpr ?_, (getReply?_eq_some_iff _ _ _).mpr ?_⟩
-      · rw [storeObject_objects_ne st1 st' caller.toObjId above.toObjId _ hNeAC hInv1 hStep]
-        exact hAbove1
-      · rw [storeObject_objects_ne st1 st' caller.toObjId below.toObjId _ hNeBC hInv1 hStep]
-        exact hBelow1
-
-open SeLe4n.Model.SystemState in
-/-- **WS-HP HP10.9: removing the BOTTOM frame of a stack clears the downward link
-of the frame above it** — the sever-direction sibling of
-`removeCallerReplyFrame_breaks_chain`, and the structural half of the
-depth-two accounting payoff.
-
-Nothing sits below a bottom frame, so `cutFrameBelow?` answers `none`, the
-splice degenerates to the sever (`cutReplyFrameOut_eq_sever_of_no_frame_below`),
-and the frame above is left with `prev = none` — it *becomes* the bottom of the
-stack.  That is the same value `severAtCut` wrote, which is precisely why HP6's
-policy flip cannot reach this shape, and why the depth-two residue needs the
-reservation's recorded **origin** rather than a further change to the removal.
-
-Stated at `removeCallerReplyFrame` rather than at the splice, for the reason its
-sibling is: the consume that follows writes the *cut* frame again, and a claim
-about the splice alone would say nothing about whether that write disturbs the
-frame it has just written.  It does not, and the argument needs no
-key-distinctness hypothesis — a key at which the post-splice state holds a
-`.reply` is one at which the consume's own TCB lookup fails, so the store it
-would perform there never happens.
-
-`above ≠ rid` is **derived** from `hBottom` rather than assumed: a frame that was
-its own frame above would carry `prev = some rid`, and a bottom frame carries no
-`prev` at all.  `hAN` — the frame above does not also name the cut frame by its
-`next` — is assumed: it holds of every state the chain invariant holds of, and a
-frame above that heads a context (the consumer's case) satisfies it outright. -/
-theorem removeCallerReplyFrame_clears_prev_of_bottom_frame (st st' : SystemState)
-    (caller : SeLe4n.ThreadId) (rid above : SeLe4n.ReplyId) (r a : Reply)
-    (hObjInv : st.objects.invExt)
-    (hR : st.getReply? rid = some r) (hN : r.next = some (.frame above))
-    (hBottom : r.prev = none)
-    (hA : st.getReply? above = some a) (hP : a.prev = some rid)
-    (hAN : a.next ≠ some (.frame rid))
-    (hStep : removeCallerReplyFrame caller rid st = .ok ((), st')) :
-    st'.getReply? above = some { a with prev := none } := by
-  -- Nothing below a bottom frame.
-  have hBelow : cutFrameBelow? st rid r above = none := by
-    unfold cutFrameBelow?; rw [hBottom]
-  -- The frame above is not the cut frame itself: it links down to it, and a
-  -- bottom frame links down to nothing.
-  have hNeAR : above ≠ rid := by
-    intro hEq
-    rw [hEq, hR] at hA
-    have hra : r = a := by injection hA
-    rw [← hra, hBottom] at hP
-    exact absurd hP (by simp)
-  -- The splice ran: `rid` resolves, names a frame above, and that frame links back.
-  have hStores : cutReplyFrameStores st rid above r a
-      = .ok (cutReplyFrameOutOrSelf st rid) := by
-    obtain ⟨s', hS⟩ := cutReplyFrameStores_isOk st rid above r a
-    have hOut : cutReplyFrameOut st rid = .ok s' := by
-      unfold cutReplyFrameOut
-      rw [hR]
-      simp only [hN, hA, hP, bne_self_eq_false, Bool.false_eq_true, if_false]
-      exact hS
-    have hFold : cutReplyFrameOutOrSelf st rid = s' := by
-      unfold cutReplyFrameOutOrSelf; rw [hOut]
-    rw [hFold]; exact hS
-  -- The post-splice value at the frame above: its `prev` is the frame below,
-  -- which there is none of.
-  have hAboveVal := cutReplyFrameStores_getReply?_above hObjInv hR hN hA hP hNeAR hStores
-  simp only at hAboveVal
-  rw [Reply.unlinkedFrom_of_next_ne hAN] at hAboveVal
-  have hInvSp : (cutReplyFrameOutOrSelf st rid).objects.invExt :=
-    cutReplyFrameOutOrSelf_preserves_objects_invExt st rid hObjInv
-  rw [removeCallerReplyFrame_eq] at hStep
-  unfold consumeCallerReply at hStep
-  cases hCons : consumeReply rid (cutReplyFrameOutOrSelf st rid) with
-  | error e => simp [hCons] at hStep
-  | ok p1 =>
-    obtain ⟨_, st1⟩ := p1
-    simp only [hCons] at hStep
-    -- The consume's first leg writes the cut frame alone.
-    have hFrame1 : ∀ x : SeLe4n.ObjId, x ≠ rid.toObjId →
-        st1.objects[x]? = (cutReplyFrameOutOrSelf st rid).objects[x]? := by
-      intro x hx
-      unfold consumeReply at hCons
-      cases hGetR : (cutReplyFrameOutOrSelf st rid).getReply? rid with
-      | none => rw [hGetR] at hCons; cases hCons; rfl
-      | some r0 =>
-        rw [hGetR] at hCons
-        exact storeObject_objects_ne _ st1 rid.toObjId x _ hx hInvSp hCons
-    have hAbove1 : st1.objects[above.toObjId]? = some (.reply { a with prev := none }) := by
-      rw [hFrame1 above.toObjId (fun hx => hNeAR (SeLe4n.ReplyId.toObjId_injective _ _ hx))]
-      exact (getReply?_eq_some_iff _ _ _).mp hAboveVal
-    cases hT : st1.getTcb? caller with
-    | none =>
-      simp only [hT, Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
-      rw [← hStep]
-      exact (getReply?_eq_some_iff _ _ _).mpr hAbove1
-    | some tcb =>
-      simp only [hT] at hStep
-      have hT1 : st1.objects[caller.toObjId]? = some (.tcb tcb) :=
-        (getTcb?_eq_some_iff _ _ _).mp hT
-      have hInv1 := consumeReply_preserves_objects_invExt _ st1 rid hInvSp hCons
-      -- A key holding a `.reply` is not the key the TCB store writes.
-      have hNeAC : above.toObjId ≠ caller.toObjId := by
-        intro hx; rw [hx, hT1] at hAbove1; cases hAbove1
-      refine (getReply?_eq_some_iff _ _ _).mpr ?_
-      rw [storeObject_objects_ne st1 st' caller.toObjId above.toObjId _ hNeAC hInv1 hStep]
-      exact hAbove1
-
-open SeLe4n.Model.SystemState in
 /-- **WS-RR RR8.11: the consume writes no scheduling context.**
 
 Extracted from `removeCallerReplyFrame_getSchedContext?_eq`, which had this
@@ -4416,14 +4073,6 @@ theorem storeObject_preserves_blockedOnReplyHasReplyObject
     exact hNew tcb ep rt (Option.some.inj hTcb) hBlk
   · rw [storeObject_objects_ne st st' oid tid.toObjId o h hObjInv hStep] at hTcb
     exact hInv tid tcb ep rt hTcb hBlk
-
-/-- IPC de-threading D2: any object-store-preserving step frames the third clause. -/
-theorem blockedOnReplyHasReplyObject_of_objects_eq {st st' : SystemState}
-    (hObjs : st'.objects = st.objects) (h : blockedOnReplyHasReplyObject st) :
-    blockedOnReplyHasReplyObject st' := by
-  intro tid tcb ep rt hTcb hBlk
-  rw [hObjs] at hTcb
-  exact h tid tcb ep rt hTcb hBlk
 
 /-- WS-ZA ZA4.5: a step writing only run-queue links frames the third clause. -/
 theorem blockedOnReplyHasReplyObject_of_objectsAgreeOffRunLinks {st st' : SystemState}
@@ -14505,45 +14154,6 @@ redundant separate `consumeCallerReply` is dropped from `replyBody` / `endpointR
 per-conjunct frames the folded preservation peels consume. Each composes a `.reply`
 store frame (the reply-leg write, a no-op when the reply is absent) with a `.tcb`
 `replyObject := none` store frame (queue links / `ipcState` unchanged). -/
-
-open SeLe4n.Model.SystemState in
-/-- `consumeCallerReply` preserves the 14-conjunct `ipcInvariantCore`. The reply write
-frames the core (`storeObject_reply_preserves_ipcInvariantCore`; a no-op when the reply
-is absent) and the `replyObject := none` TCB write frames it
-(`storeObject_tcb_replyObject_preserves_ipcInvariantCore`). -/
-theorem consumeCallerReply_preserves_ipcInvariantCore
-    (st st' : SystemState) (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
-    (hObjInv : st.objects.invExt) (hInv : ipcInvariantCore st)
-    (hStep : SystemState.consumeCallerReply caller rid st = .ok ((), st')) :
-    ipcInvariantCore st' := by
-  unfold SystemState.consumeCallerReply at hStep
-  cases hCons : SystemState.consumeReply rid st with
-  | error e => simp [hCons] at hStep
-  | ok p1 =>
-    obtain ⟨_, st1⟩ := p1
-    simp only [hCons] at hStep
-    have hObjInv1 : st1.objects.invExt :=
-      consumeReply_preserves_objects_invExt st st1 rid hObjInv hCons
-    have hCore1 : ipcInvariantCore st1 := by
-      unfold SystemState.consumeReply at hCons
-      cases hGetR : st.getReply? rid with
-      | none =>
-        simp only [hGetR, Except.ok.injEq, Prod.mk.injEq, true_and] at hCons
-        rw [← hCons]; exact hInv
-      | some r =>
-        simp only [hGetR] at hCons
-        exact storeObject_reply_preserves_ipcInvariantCore st st1 rid.toObjId r
-          r.consumed hInv hObjInv
-          ((getReply?_eq_some_iff st rid r).mp hGetR) hCons
-    cases hT : st1.getTcb? caller with
-    | none =>
-      simp only [hT, Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
-      rw [← hStep]; exact hCore1
-    | some tcb =>
-      simp only [hT] at hStep
-      exact storeObject_tcb_replyObject_preserves_ipcInvariantCore st1 st'
-        caller.toObjId tcb none hCore1 hObjInv1
-        ((getTcb?_eq_some_iff st1 caller tcb).mp hT) hStep
 
 -- ============================================================================
 -- IPC de-threading D2 — de-threaded `ipcInvariantFull` bundle theorems

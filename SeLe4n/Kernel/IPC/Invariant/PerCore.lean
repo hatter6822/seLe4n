@@ -370,10 +370,6 @@ def ipcSchedulerContractPredicates_smp (st : SystemState) : Prop :=
 def currentThreadDequeueCoherent_smp (st : SystemState) : Prop :=
   ∀ c : CoreId, currentThreadDequeueCoherent_perCore st c
 
-theorem ipcSchedulerContractPredicates_smp_aggregateForall (st : SystemState) :
-    (∀ c : CoreId, ipcSchedulerContractPredicates_perCore st c) ↔
-      ipcSchedulerContractPredicates_smp st := Iff.rfl
-
 theorem ipcSchedulerContractPredicates_smp_at (st : SystemState) (c : CoreId)
     (h : ipcSchedulerContractPredicates_smp st) :
     ipcSchedulerContractPredicates_perCore st c := h c
@@ -402,16 +398,8 @@ theorem ipcSchedulerContractPredicates_perCore_to_runnableThreadIpcReady
     {st : SystemState} {c : CoreId} (h : ipcSchedulerContractPredicates_perCore st c) :
     runnableThreadIpcReady_perCore st c := h.1
 
-theorem ipcSchedulerContractPredicates_perCore_to_blockedOnNotificationNotRunnable
-    {st : SystemState} {c : CoreId} (h : ipcSchedulerContractPredicates_perCore st c) :
-    blockedOnNotificationNotRunnable_perCore st c := h.2.2.2.2.2
-
 theorem currentThreadDequeueCoherent_perCore_to_currentThreadIpcReady
     {st : SystemState} {c : CoreId} (h : currentThreadDequeueCoherent_perCore st c) :
     currentThreadIpcReady_perCore st c := h.1
-
-theorem currentThreadDequeueCoherent_perCore_to_currentNotOnNotificationWaitList
-    {st : SystemState} {c : CoreId} (h : currentThreadDequeueCoherent_perCore st c) :
-    currentNotOnNotificationWaitList_perCore st c := h.2.2
 
 end SeLe4n.Kernel

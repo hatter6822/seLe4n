@@ -356,15 +356,6 @@ theorem capTargetKindBacked_of_objects_eq {st st' : SystemState}
     (capTargetKindBackedAt_congr (SystemState.getReply?_frame hObjs)
       (fun cn => by unfold SystemState.getCNode?; rw [hObjs]))
 
-/-- WS-ZA ZA4.5: a step writing only run-queue links keeps every target's kind
-backed — CNodes and Reply objects are not TCBs. -/
-theorem capTargetKindBacked_of_objectsAgreeOffRunLinks {st st' : SystemState}
-    (hA : st'.objectsAgreeOffRunLinks st) (h : capTargetKindBacked st) :
-    capTargetKindBacked st' :=
-  capTargetKindBacked_of_slotCap_back h
-    (fun _ _ hO => let ⟨o, ho, hc, _⟩ := hA.slots_back hO; ⟨o, ho, hc⟩)
-    (capTargetKindBackedAt_congr hA.getReply? hA.getCNode?)
-
 /-- **Geometry transported along the slot reading**: every post-state object reads
 the slots of a pre-state object at its key, and every capability's geometry
 survives the step. -/
@@ -961,18 +952,6 @@ theorem capTargetKindBacked_of_capabilityInvariantBundle
 -- WS-H4: Transfer theorems for new components through state transitions
 -- ============================================================================
 
-/-- WS-H4: Transfer cdtCompleteness when the objects and the tree are unchanged. -/
-theorem cdtCompleteness_of_objects_cdt_eq
-    (st st' : SystemState)
-    (hComp : cdtCompleteness st)
-    (hObjEq : st'.objects = st.objects)
-    (hCdtEq : st'.cdt = st.cdt) :
-    cdtCompleteness st' := by
-  intro ref hM
-  rw [hCdtEq] at hM
-  rw [hObjEq]
-  exact hComp ref hM
-
 /-- WS-H4: Transfer cdtCompleteness through storeObject.  Every key but `oid`
 keeps its object; at `oid` the stored object must hold every slot the tree names
 there (`hAt`). -/
@@ -1017,26 +996,6 @@ theorem cdtCompleteness_of_storeObject_cnode_mono
   cdtCompleteness_of_storeObject_slots_mono st st' oid (.cnode cn) (.cnode cn') hComp hObjInv hPre
     hStore hMono
 
-/-- A CNode store that empties slots keeps the tree's slots except the emptied
-ones, which `gone` must name. -/
-theorem cdtCompletenessOff_of_storeObject_cnode
-    (st st' : SystemState) (oid : SeLe4n.ObjId) (cn cn' : CNode) (gone : SlotRef → Prop)
-    (hComp : cdtCompleteness st)
-    (hObjInv : st.objects.invExt)
-    (hPre : st.objects[oid]? = some (.cnode cn))
-    (hStore : storeObject oid (.cnode cn') st = .ok ((), st'))
-    (hGone : ∀ s, cn.lookup s ≠ none → cn'.lookup s = none → gone ⟨oid, s⟩) :
-    cdtCompletenessOff st' gone := by
-  rintro ⟨c, s⟩ hM hNG
-  rw [storeObject_cdt_eq st st' oid _ hStore] at hM
-  by_cases hEq : c = oid
-  · subst hEq
-    obtain ⟨o₀, hO, hL⟩ := hComp ⟨c, s⟩ hM
-    simp only [hPre] at hO; cases hO
-    exact ⟨.cnode cn', storeObject_objects_eq st st' c _ hObjInv hStore,
-      fun hN => hNG (hGone s hL hN)⟩
-  · rw [storeObject_objects_ne st st' oid c _ hEq hObjInv hStore]; exact hComp ⟨c, s⟩ hM
-
 /-- WS-H4: Transfer cdtAcyclicity when CDT is unchanged. -/
 theorem cdtAcyclicity_of_cdt_eq
     (st st' : SystemState)
@@ -1053,34 +1012,3 @@ theorem cdtAcyclicity_of_cdt_eq
 -- beside the primitive (`IPC/Operations/Endpoint.lean`), where the `.call` and
 -- `.reply` chains' bundle lifts read it.  Two answers to one question is what
 -- this project retires; the survivor is the one at the transition.
-
-private theorem CNode.remove_slots_sub (cn : CNode) (slot : SeLe4n.Slot)
-    (hUniq : cn.slotsUnique) :
-    ∀ (s : SeLe4n.Slot) (cap : Capability),
-      (cn.remove slot).slots.get? s = some cap → cn.slots.get? s = some cap := by
-  intro s cap hLookup
-  simp only [CNode.slots_remove, SeLe4n.UniqueSlotMap.get?,
-    SeLe4n.UniqueSlotMap.erase] at hLookup
-  by_cases h : (slot == s) = true
-  · -- s = slot: erase returns none, contradicting some cap
-    have hEq : slot = s := eq_of_beq h
-    rw [← hEq] at hLookup
-    have := SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_self cn.slots.table slot hUniq.1
-    rw [this] at hLookup; exact absurd hLookup (by simp)
-  · -- s ≠ slot: erase preserves lookup
-    have hNe : slot ≠ s := fun heq => h (beq_iff_eq.mpr heq)
-    have := SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_ne_K cn.slots.table slot s
-      (fun hb => hNe (eq_of_beq hb)) hUniq
-    rw [this] at hLookup
-    show cn.slots.table.get? s = some cap
-    exact hLookup
-
-private theorem CNode.revokeTargetLocal_slots_sub (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
-    (hUniq : cn.slotsUnique) :
-    ∀ (s : SeLe4n.Slot) (cap : Capability),
-      (cn.revokeTargetLocal sourceSlot target).slots.get? s = some cap →
-      cn.slots.get? s = some cap := by
-  intro s cap hLookup
-  simp only [CNode.revokeTargetLocal, CNode.slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
-    SeLe4n.UniqueSlotMap.filter] at hLookup
-  exact SeLe4n.Kernel.RobinHood.RHTable.filter_get_subset cn.slots.table _ s cap hUniq.1 hLookup

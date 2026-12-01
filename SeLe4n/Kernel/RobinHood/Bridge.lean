@@ -335,12 +335,6 @@ theorem RHTable.size_insert_le_of_get? [BEq α] [Hashable α] [LawfulBEq α]
 -- N3-B8: mem_iff_isSome_getElem?
 -- ============================================================================
 
-/-- N3-B8: Membership is equivalent to `get?` returning `some`. -/
-theorem RHTable.mem_iff_isSome_getElem? [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) :
-    (k ∈ t) ↔ (t.get? k).isSome = true := by
-  simp [Membership.mem, RHTable.contains]
-
 -- ============================================================================
 -- N3-B9: getElem?_eq_some_getElem
 -- ============================================================================

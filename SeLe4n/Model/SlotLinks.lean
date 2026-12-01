@@ -1142,8 +1142,6 @@ theorem _root_.SeLe4n.Model.CNode.proj_eq_of_withoutLinks_eq {α : Sort _} {a b 
 
 namespace objectsAgreeOffDerivationLinks
 
-theorem refl (st : SystemState) : objectsAgreeOffDerivationLinks st st := fun _ => .inl rfl
-
 theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
     objectsAgreeOffDerivationLinks st' st := fun _ => .inl (by rw [h])
 
@@ -1211,16 +1209,6 @@ theorem obj_slots_fwd {oid : SeLe4n.ObjId} {o : KernelObject} (hc : st.objects[o
   · rw [ha] at hc; cases hc
     exact ⟨_, hb, funext fun s => TCB.proj_eq_of_withoutLinks_eq (·.spaceSlotCap s) hw,
       fun _ => .rfl⟩
-
-/-- Link writes keep every slot a slot of a live object, or not. -/
-theorem slotInObject_iff (r : SlotRef) : st'.slotInObject r ↔ st.slotInObject r := by
-  constructor
-  · rintro ⟨o', hc', hs⟩
-    obtain ⟨o, hc, -, hS⟩ := h.obj_slots_back hc'
-    exact ⟨o, hc, (hS _).mp hs⟩
-  · rintro ⟨o, hc, hs⟩
-    obtain ⟨o', hc', -, hS⟩ := h.obj_slots_fwd hc
-    exact ⟨o', hc', (hS _).mpr hs⟩
 
 theorem obj_back {oid : SeLe4n.ObjId} {o : KernelObject} (h' : st'.objects[oid]? = some o)
     (hn : ∀ cn, o ≠ .cnode cn) (ht : ∀ t, o ≠ .tcb t := by intro _ e; cases e) :
@@ -1722,11 +1710,6 @@ theorem slotLinkAt_eq_of_links {st st' : SystemState}
        simp only [KernelObject.linkAt_eq_linkWords, hr]; done)
     | (simp at hr)
     | rfl
-
-/-- The links read the same in two states with the same objects. -/
-theorem slotLinkAt_eq_of_objects {st st' : SystemState}
-    (h : ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]?) : st'.slotLinkAt = st.slotLinkAt :=
-  slotLinkAt_eq_of_links fun oid => by rw [h oid]
 
 /-- **A step that keeps every CNode, key by key, and every thread's slots keeps
 every slot's links**: no other object reads a link

@@ -787,62 +787,6 @@ theorem endpointQueueEnqueue_notification_backward
                     · subst hEqId; rw [storeObject_objects_eq' st oid _ pair hObjInv hStore] at h2; cases h2
                     · rwa [storeObject_objects_ne st pair.2 endpointId oid _ hEqId hObjInv hStore] at h2
 
-/-- WS-F1: endpointQueueEnqueue forward-preserves TCB existence. -/
-theorem endpointQueueEnqueue_tcb_forward
-    (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
-    (enqueueTid : SeLe4n.ThreadId) (st st' : SystemState)
-    (oid : SeLe4n.ObjId) (tcb : TCB)
-    (hObjInv : st.objects.invExt)
-    (hStep : endpointQueueEnqueue endpointId isReceiveQ enqueueTid st = .ok st')
-    (hTcb : st.objects[oid]? = some (.tcb tcb)) :
-    ∃ tcb', st'.objects[oid]? = some (.tcb tcb') := by
-  unfold endpointQueueEnqueue SystemState.getObject? at hStep
-  cases hObj : st.objects[endpointId]? with
-  | none => simp [hObj] at hStep
-  | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
-    | endpoint ep =>
-      simp only [hObj] at hStep
-      have hNe : oid ≠ endpointId := by intro h; subst h; rw [hTcb] at hObj; cases hObj
-      cases hLookup : lookupTcb st enqueueTid with
-      | none => simp [hLookup] at hStep
-      | some tcbE =>
-        simp only [hLookup] at hStep
-        split at hStep
-        · simp at hStep
-        · split at hStep
-          · simp at hStep
-          · revert hStep
-            cases hTail : (if isReceiveQ then ep.receiveQ else ep.sendQ).tail with
-            | none =>
-              cases hStore : storeObject endpointId _ st with
-              | error e => simp
-              | ok pair =>
-                simp only []; intro hStep
-                have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
-                have hTcb1 : pair.2.objects[oid]? = some (.tcb tcb) := by
-                  rw [storeObject_objects_ne st pair.2 endpointId oid _ hNe hObjInv hStore]; exact hTcb
-                exact storeTcbQueueLinks_tcb_forward pair.2 st' enqueueTid _ _ _ oid tcb hInv1 hStep hTcb1
-            | some tailTid =>
-              cases hLookupTail : lookupTcb st tailTid with
-              | none => simp [hLookupTail]
-              | some tailTcb =>
-                simp only [hLookupTail]
-                cases hStore : storeObject endpointId _ st with
-                | error e => simp
-                | ok pair =>
-                  simp only []
-                  have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
-                  have hTcb1 : pair.2.objects[oid]? = some (.tcb tcb) := by
-                    rw [storeObject_objects_ne st pair.2 endpointId oid _ hNe hObjInv hStore]; exact hTcb
-                  cases hLink1 : storeTcbQueueLinks pair.2 tailTid tailTcb.queuePrev tailTcb.queuePPrev (some enqueueTid) with
-                  | error e => simp
-                  | ok st2 =>
-                    simp only []; intro hStep
-                    have hInv2 := storeTcbQueueLinks_preserves_objects_invExt _ _ tailTid _ _ _ hInv1 hLink1
-                    obtain ⟨tcb2, hTcb2⟩ := storeTcbQueueLinks_tcb_forward pair.2 st2 tailTid _ _ _ oid tcb hInv1 hLink1 hTcb1
-                    exact storeTcbQueueLinks_tcb_forward st2 st' enqueueTid _ _ _ oid tcb2 hInv2 hStep hTcb2
-
 /-- WS-F1: endpointQueueEnqueue backward-preserves TCB ipcStates. -/
 theorem endpointQueueEnqueue_tcb_ipcState_backward
     (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)

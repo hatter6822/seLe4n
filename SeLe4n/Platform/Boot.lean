@@ -3154,14 +3154,6 @@ private theorem foldObjects_declassificationAuditLog (objs : List ObjectEntry)
   | nil => rfl
   | cons _ _ ih => simp [foldObjects, List.foldl] at ih ⊢; exact ih _
 
-private theorem foldObjects_declassificationAuditEpoch (objs : List ObjectEntry)
-    (ist : IntermediateState) :
-    (foldObjects objs ist).state.declassificationAuditEpoch =
-      ist.state.declassificationAuditEpoch := by
-  induction objs generalizing ist with
-  | nil => rfl
-  | cons _ _ ih => simp [foldObjects, List.foldl] at ih ⊢; exact ih _
-
 private theorem foldObjects_declassificationRefusals (objs : List ObjectEntry)
     (ist : IntermediateState) :
     (foldObjects objs ist).state.declassificationRefusals =

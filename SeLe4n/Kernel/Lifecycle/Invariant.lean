@@ -170,73 +170,6 @@ theorem cspaceLookupSlot_ok_lookupSlotCap {st st' : SystemState} {addr : CSpaceA
     simp only [Except.ok.injEq, Prod.mk.injEq] at h
     rw [h.1]
 
-/-- A free-index write preserves the object-type metadata. -/
-theorem setCapFreeIndex_preserves_objectTypeMetadataConsistent {st : SystemState}
-    {addr : CSpaceAddr} {idx : Nat} (h : SystemState.objectTypeMetadataConsistent st)
-    (hInv : st.objects.invExt) (hT : st.lifecycle.objectTypes.invExt) :
-    SystemState.objectTypeMetadataConsistent (setCapFreeIndex st addr idx) := by
-  cases hO : st.objects[addr.cnode]? with
-  | some o =>
-    cases o with
-    | cnode cn =>
-      exact storeObject_preserves_objectTypeMetadataConsistent _ _ _ _ h hInv hT
-        (setCapFreeIndex_eq_storeObject hO)
-    | _ => unfold setCapFreeIndex SystemState.storeCNodeWith; rw [hO]; exact h
-  | none => unfold setCapFreeIndex SystemState.storeCNodeWith; rw [hO]; exact h
-
-/-- A store keeps the object-type table's invariant. -/
-theorem storeObject_preserves_objectTypes_invExt {st st' : SystemState} {id : SeLe4n.ObjId}
-    {obj : KernelObject} (hT : st.lifecycle.objectTypes.invExt)
-    (h : storeObject id obj st = .ok ((), st')) : st'.lifecycle.objectTypes.invExt := by
-  rw [storeObject_objectTypes h]
-  split
-  · exact hT
-  · exact RHTable_insert_preserves_invExt st.lifecycle.objectTypes _ _ hT
-
-/-- WS-F2: `retypeFromUntyped` preserves lifecycle metadata consistency.
-Both `storeObject` calls and the free-index write maintain metadata. -/
-theorem retypeFromUntyped_preserves_objectTypeMetadataConsistent
-    (st st' : SystemState)
-    (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId)
-    (newObj : KernelObject)
-    (allocSize : Nat)
-    (hMeta : SystemState.objectTypeMetadataConsistent st)
-    (hObjInv : st.objects.invExt)
-    (hObjTypesInv : st.lifecycle.objectTypes.invExt)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
-    SystemState.objectTypeMetadataConsistent st' := by
-  rcases retypeFromUntyped_ok_decompose st st' authority untypedId childId newObj allocSize hStep with
-    ⟨_ut, ut', _cap, stLookup, stUt, _offset, stCh, _hObj, _hNotDev, _hAllocSz,
-     hLookup, _hAuth, _hAlloc, hStoreUt, hStoreChild, rfl⟩
-  have hLookupSt : stLookup = st :=
-    cspaceLookupSlot_ok_state_eq st authority _ stLookup hLookup
-  rw [hLookupSt] at hStoreUt
-  have hObjInvUt := storeObject_preserves_objects_invExt st stUt untypedId (.untyped ut') hObjInv hStoreUt
-  have hObjTypesInvUt := storeObject_preserves_objectTypes_invExt hObjTypesInv hStoreUt
-  have hMetaUt : SystemState.objectTypeMetadataConsistent stUt :=
-    storeObject_preserves_objectTypeMetadataConsistent st stUt untypedId (.untyped ut') hMeta hObjInv hObjTypesInv hStoreUt
-  have hMetaCh := storeObject_preserves_objectTypeMetadataConsistent stUt stCh childId newObj
-    hMetaUt hObjInvUt hObjTypesInvUt hStoreChild
-  exact setCapFreeIndex_preserves_objectTypeMetadataConsistent hMetaCh
-    (storeObject_preserves_objects_invExt _ _ _ _ hObjInvUt hStoreChild)
-    (storeObject_preserves_objectTypes_invExt hObjTypesInvUt hStoreChild)
-
-/-- WS-F2: `retypeFromUntyped` preserves the full lifecycle invariant bundle. -/
-theorem retypeFromUntyped_preserves_lifecycleInvariantBundle
-    (st st' : SystemState)
-    (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId)
-    (newObj : KernelObject)
-    (allocSize : Nat)
-    (hInv : lifecycleInvariantBundle st)
-    (hObjInv : st.objects.invExt)
-    (hObjTypesInv : st.lifecycle.objectTypes.invExt)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
-    lifecycleInvariantBundle st' :=
-  retypeFromUntyped_preserves_objectTypeMetadataConsistent
-    st st' authority untypedId childId newObj allocSize hInv hObjInv hObjTypesInv hStep
-
 /-- WS-ZA ZA5.4 parts 36 and 41: **a capability to an untyped whose slot has no
 derivation child is its untyped's sole carver** — every *other* capability to
 the untyped is full.  It lies on one descent with the childless slot
@@ -480,34 +413,6 @@ theorem retypeFromUntyped_preserves_untypedMemoryInvariant
       exact UntypedObject.allocate_preserves_childrenUniqueIds ut ut' _ childId allocSize offset
         (hUI untypedId ut hObj) (hFresh ut hObj) hAlloc
     · exact hUI oid u hPre
-
-/-- WS-H2/B-5: If `retypeFromUntyped` succeeds, then `childId ≠ untypedId`.
-The self-overwrite guard (H-06) returns `childIdSelfOverwrite` when
-`childId = untypedId`, so success implies they are distinct. -/
-theorem retypeFromUntyped_ok_childId_ne
-    (st st' : SystemState)
-    (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId)
-    (newObj : KernelObject)
-    (allocSize : Nat)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
-    childId ≠ untypedId := by
-  intro h
-  unfold retypeFromUntyped SystemState.getObject? at hStep
-  cases hObj : st.objects[untypedId]? with
-  | none => simp [hObj] at hStep
-  | some obj =>
-      cases obj with
-      | tcb _ | endpoint _ | notification _ | cnode _ | vspaceRoot _ | schedContext _ | reply _ | frame _ | pageTable _ =>
-          simp [hObj] at hStep
-      | untyped _ =>
-          simp only [hObj] at hStep
-          -- S4-B: discharge capacity check
-          by_cases hCap : st.objects.size ≥ maxObjects
-          · simp [hCap] at hStep
-          · simp only [hCap, ↓reduceIte] at hStep
-            -- Self-overwrite guard fires: childId = untypedId → .error
-            simp [h] at hStep
 
 /-- WS-ZA ZA5.4 part 36: **a state whose untypeds are pristine satisfies the
 untyped memory invariant** — every capability naming an untyped is at index 0,

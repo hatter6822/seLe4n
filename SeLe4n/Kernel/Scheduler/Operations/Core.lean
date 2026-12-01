@@ -1490,11 +1490,6 @@ theorem markRefillKeyChange_extract_frame {F : Type} (extract : SystemState → 
   markRefillKeyChange_extract_frame (fun s => s.scheduler.lastTimeoutErrorsOnCore c) pre st scId
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
-@[simp] theorem markRefillKeyChange_configDefaultTimeSlice (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).scheduler.configDefaultTimeSlice = st.scheduler.configDefaultTimeSlice :=
-  markRefillKeyChange_extract_frame (fun s => s.scheduler.configDefaultTimeSlice) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
 theorem markRefillKeyChange_reschedulePendingOnCore_mono (pre st : SystemState)
     (scId : SeLe4n.SchedContextId) (c : CoreId) (h : st.scheduler.reschedulePendingOnCore c = true) :
     (markRefillKeyChange pre st scId).scheduler.reschedulePendingOnCore c = true := by
@@ -1698,11 +1693,6 @@ theorem _root_.SeLe4n.Model.SystemState.releasePlace_getTcb? (s : SystemState)
     (s.releasePlace c scId).queuedOn c' t = s.queuedOn c' t := by
   unfold SystemState.queuedOn; rw [SystemState.releasePlace_getTcb?]
 
-@[simp] theorem releasePlace_runnableOnSomeCore (s : SystemState) (c : CoreId)
-    (scId : SeLe4n.SchedContextId) (t : SeLe4n.ThreadId) :
-    runnableOnSomeCore (s.releasePlace c scId) t = runnableOnSomeCore s t := by
-  unfold runnableOnSomeCore; simp only [SystemState.releasePlace_queuedOn]
-
 @[simp] theorem releasePlace_placedCoreOf? (s : SystemState) (c : CoreId)
     (scId : SeLe4n.SchedContextId) (t : SeLe4n.ThreadId) :
     placedCoreOf? (s.releasePlace c scId) t = placedCoreOf? s t := by
@@ -1900,37 +1890,9 @@ theorem markRescheduleTargets_eq (s : SchedulerState) (l : List (CoreId × SgiKi
     (markRescheduleTargets s l).runQueueOnCore c' = s.runQueueOnCore c' := by
   rw [markRescheduleTargets_eq]; rfl
 
-@[simp] theorem markRescheduleTargets_runQueueEndsOnCore (s : SchedulerState) (l : List (CoreId × SgiKind)) (c' : CoreId) :
-    (markRescheduleTargets s l).runQueueEndsOnCore c' = s.runQueueEndsOnCore c' := by
-  rw [markRescheduleTargets_eq]; rfl
-
 @[simp] theorem markRescheduleTargets_replenishQueueOnCore (s : SchedulerState) (l : List (CoreId × SgiKind)) (c' : CoreId) :
     (markRescheduleTargets s l).replenishQueueOnCore c' = s.replenishQueueOnCore c' := by
   rw [markRescheduleTargets_eq]; rfl
-
-@[simp] theorem markRescheduleTargets_activeDomainOnCore (s : SchedulerState) (l : List (CoreId × SgiKind)) (c' : CoreId) :
-    (markRescheduleTargets s l).activeDomainOnCore c' = s.activeDomainOnCore c' := by
-  rw [markRescheduleTargets_eq]; rfl
-
-@[simp] theorem markRescheduleTargets_domainTimeRemainingOnCore (s : SchedulerState) (l : List (CoreId × SgiKind)) (c' : CoreId) :
-    (markRescheduleTargets s l).domainTimeRemainingOnCore c' = s.domainTimeRemainingOnCore c' := by
-  rw [markRescheduleTargets_eq]; rfl
-
-@[simp] theorem markRescheduleTargets_domainScheduleIndexOnCore (s : SchedulerState) (l : List (CoreId × SgiKind)) (c' : CoreId) :
-    (markRescheduleTargets s l).domainScheduleIndexOnCore c' = s.domainScheduleIndexOnCore c' := by
-  rw [markRescheduleTargets_eq]; rfl
-
-@[simp] theorem markRescheduleTargets_lastTimeoutErrorsOnCore (s : SchedulerState) (l : List (CoreId × SgiKind)) (c' : CoreId) :
-    (markRescheduleTargets s l).lastTimeoutErrorsOnCore c' = s.lastTimeoutErrorsOnCore c' := by
-  rw [markRescheduleTargets_eq]; rfl
-
-@[simp] theorem markRescheduleTargets_domainSchedule (s : SchedulerState) (l : List (CoreId × SgiKind)) :
-    (markRescheduleTargets s l).domainSchedule = s.domainSchedule := by
-  rw [markRescheduleTargets_eq]
-
-@[simp] theorem markRescheduleTargets_configDefaultTimeSlice (s : SchedulerState) (l : List (CoreId × SgiKind)) :
-    (markRescheduleTargets s l).configDefaultTimeSlice = s.configDefaultTimeSlice := by
-  rw [markRescheduleTargets_eq]
 
 /-- The marks lower no flag. -/
 theorem markRescheduleTargets_reschedulePendingOnCore_mono (s : SchedulerState)
@@ -1943,19 +1905,6 @@ theorem markRescheduleTargets_reschedulePendingOnCore_mono (s : SchedulerState)
     by_cases hd : p.1 = d
     · subst hd; simp
     · rw [SchedulerState.markReschedulePendingOnCore_reschedulePendingOnCore_ne _ _ _ hd]; exact h
-
-/-- Every core the list names is flagged. -/
-theorem markRescheduleTargets_marks (s : SchedulerState) (l : List (CoreId × SgiKind))
-    (p : CoreId × SgiKind) (hp : p ∈ l) :
-    (markRescheduleTargets s l).reschedulePendingOnCore p.1 = true := by
-  induction l generalizing s with
-  | nil => cases hp
-  | cons q qs ih =>
-    simp only [markRescheduleTargets]
-    rcases List.mem_cons.mp hp with h | h
-    · subst h
-      exact markRescheduleTargets_reschedulePendingOnCore_mono _ _ _ (by simp)
-    · exact ih _ h
 
 /-- A bound thread's budget runs out on the timer tick: the budget is spent
 (`spendBudgetOnCore`) under the thread's key hook (`markKeyChangeFor` against

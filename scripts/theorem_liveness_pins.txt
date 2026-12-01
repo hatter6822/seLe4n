@@ -4,6 +4,7 @@ SeLe4n.default_timer_zero	a closed statement over concrete definitions: elaborat
 SeLe4n.readReg_writeReg_eq	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 SeLe4n.readReg_writeReg_ne	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 SeLe4n.registerFileGPRCount_eq_registerCount_default	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.word_writeReg	named by the kept SeLe4n.readReg_writeReg_ne
 SeLe4n.zeroMemoryRange_establishes_memoryZeroed	named by the kept SeLe4n.Kernel.carveZeroFrame_zeroed
 SeLe4n.ASID.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Badge.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -15,7 +16,7 @@ SeLe4n.CPtr.default_eq_sentinel	a closed statement over concrete definitions: el
 SeLe4n.CPtr.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.CPtr.sentinel_isReserved	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.CPtr.sentinel_not_valid	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.CPtr.val_eq_zero_iff	named by the kept SeLe4n.CPtr.sentinel_not_valid
+SeLe4n.CPtr.val_eq_zero_iff	named by the kept SeLe4n.CPtr.valid_iff_not_reserved
 SeLe4n.CPtr.valid_iff_not_reserved	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.DomainId.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.FpContext.default_word	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -24,45 +25,73 @@ SeLe4n.FpContext.ofWords_word	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence;
 SeLe4n.FpContext.word_ofWords	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.FpContext.word_of_count_le	named by the kept SeLe4n.FpContext.default_word
 SeLe4n.Irq.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.abiEntryGate_cspaceRoot	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.abiEntryGate_lookupSlot_root	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.abortPendingIpcOnEndpoint_faultRecordParked	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.abortPendingIpcOnEndpoint_preserves_allTimeoutBudgetsNone	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.abortPendingIpcOnEndpoint_then_switch_delivers_timeoutFrame	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.acceptedCovertChannel_scheduling	named by docs/DEPLOYMENT_GUIDE.md, docs/SECURITY_ADVISORY.md as evidence; no code consumes it yet
+SeLe4n.Kernel.activateThreadOnCore_confinedToCores	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.activateThreadOnCore_declassificationTaint	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.activateThreadOnCore_preserves_projection	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.answeredFrameHeadContext?_boundThread	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.answeredFrameHeadContext?_donationHeadOf	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.answeredFrameHeadContext?_head_is_answered_reply	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.answeredReplyFrameAbove?_of_no_reply	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.applyCallDonation_preserves_projection	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.applyReceiveRendezvousDonation_eq_self_of_blockedOnSend	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.applyReceiveRendezvousHandoff_replenishQueueOnCore_of_no_donation	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.applyRendezvousCallDonation_donated_donor_pushes	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.badge_notification_routing_consistent	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.blockedOnReply_caller_is_answerable	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
+SeLe4n.Kernel.boundNotificationCode_cancelBlind	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.cancelCutFrameBelow?_of_donation	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.cancelIpcBlockingOnCore_cancellation_NI	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.cancelIpcBlockingOnCore_cancellation_NI_smp	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.cancelReclaimHead?_eq_replyObject	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.cancelReplyHolder_frees_reply	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.cancelReplyHolder_preserves_ipcInvariantFull	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.cancelSplicedFrameAbove?_of_donation	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.cancelledCallerDonation?_none_below_the_cut	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.cancelledCallerDonation?_some_of_frame_head	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.capabilityInvariantBundle_of_storeTcbAndEnsureRunnable	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.carveZeroFrame_zeroed	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.chainArchivedVerdict_names_iff	security-relevant (information flow); only a Tier 3 anchor roots it
+SeLe4n.Kernel.chargeBudget_preserves_schedContextWellFormed_full	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.checkedArmTaint_capacity	security-relevant (taint); only a Tier 3 anchor roots it
+SeLe4n.Kernel.checkedArmTaint_size	security-relevant (taint); only a Tier 3 anchor roots it
 SeLe4n.Kernel.checkedDispatchEnforcementCoverage_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.checkedDispatch_flowDenied_preserves_state	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.chooseThreadEffectiveOnCoreLockSet_contains_runQueue_read	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.chooseThreadEffective_preserves_state	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.chooseThreadEffective_state_unchanged	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.chooseBestRunnableEffective_eq_of_views	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.chooseThread_preserves_lowEquivalent	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.classifySynchronousExceptionExport_def	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.classifySynchronousException_depends_only_on_esr	named by the HAL parity test sync_class_ignores_iss_bits (rust/sele4n-hal/src/trap.rs) as the Lean statement it mirrors; no Lean code consumes it yet
 SeLe4n.Kernel.closureForm_discharge_index_documented	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.collectQueueMembers_fuel_sufficiency_documented	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
+SeLe4n.Kernel.completeYieldFrom_savedRegsKeptOffCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.compose_preservesLowEquivalence	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.composedNI_two_steps	named by docs/planning/SEL4_ABI_FIDELITY_PLAN.md as evidence; no code consumes it yet
-SeLe4n.Kernel.confinedLabelingContext_confines	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.consumeCallerReply_preserves_capabilityInvariantBundle	named by the kept SeLe4n.Kernel.removeCallerReplyFrame_preserves_capabilityInvariantBundle
-SeLe4n.Kernel.consumeCallerReply_preserves_ipcInvariantCore	named by the kept SeLe4n.Kernel.linkCallerReply_preserves_ipcInvariantFull
-SeLe4n.Kernel.crossCoreWakeTheorems_descriptions_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.crossCoreWakeTheorems_enqueue_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.crossCoreWakeTheorems_handler_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.crossCoreWakeTheorems_latencyAffinityEmit_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.crossCoreWakeTheorems_lockSet_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.crossCoreWakeTheorems_preservation_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.crossCoreWakeTheorems_target_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.crossCoreWakeTheorems_wake_count	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.copyThreadSpacesZombie_preserves_ipcReachable	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.copyThreadSpaces_ok_tcb	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.copyThreadSpaces_preserves_projection	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.copyThreadSpaces_refuses_active	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.crossSubsystemFieldSets_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.crossSubsystemInvariant_composition_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.crossSubsystem_pairwise_coverage_complete	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.cspaceMintChecked_denied_preserves_state	named by the kept SeLe4n.Kernel.checkedDispatch_flowDenied_preserves_state
+SeLe4n.Kernel.cspaceDeleteSlotFinalising_preserves_ipcInvariantFull	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.cspaceDeleteSlot_isOk_iff_core	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.cspaceMutate_null_cap_rejected	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.cspaceMutate_rejects_null_cap	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.cspaceRecordFrameMapping_preserves_capabilityInvariantBundle	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.cspaceRevokeCdtFinalising_ok_childless	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.cspaceRevokeCdtFinalising_ok_unmapped	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.cspaceRevoke_preserves_lowEquivalent	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
-SeLe4n.Kernel.currentThreadDequeueCoherent_perCore_to_currentNotOnNotificationWaitList	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.cutCancelledCallerHead_preserves_ipcInvariantFull	named by the kept SeLe4n.Kernel.cancelReplyHolder_preserves_ipcInvariantFull
+SeLe4n.Kernel.cutFrameBelow?_mem_answeredReplyFrameBelow?	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.cutFrameBelow?_mem_cancelCutFrameBelow?	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.cutReplyFrameOut_eq_sever_of_no_frame_below	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.declassifyBypassedTarget_of_untracked_kind	security-relevant (declassification); only a Tier 3 anchor roots it
 SeLe4n.Kernel.declassifyStore_NI	named by docs/INFORMATION_FLOW_ROADMAP.md, docs/gitbook/03-architecture-and-module-map.md, docs/gitbook/11-codebase-reference.md as evidence; no code consumes it yet
 SeLe4n.Kernel.defaultConfigInvariant	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.defaultLabelingContext_all_threads_observable	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -72,72 +101,120 @@ SeLe4n.Kernel.default_configTimeSlicePositive	a closed statement over concrete d
 SeLe4n.Kernel.default_notificationLinksAgree	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.default_replenishmentPipelineOrder	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.default_schedulerInvariantStructuralExtended_smp	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.deploymentLabelingContext_policy_fields	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.dispatchCapabilityOnly_schedContextBind_eq	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.dispatchCapabilityOnly_schedContextBind_idle_capability_refused	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.dispatchReplyRecvAfterReply_eq_sel4Order	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.dispatchSyscallChecked_extraCaps_before_null	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.dispatchSyscallChecked_extraCaps_before_type	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.dispatchSyscallChecked_preserves_projection	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.dispatchWithCapChecked_declassifySignal_badge_of_cap	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.dispatchWithCapChecked_notificationSignal_badge_of_cap	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_eq	named by the kept SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_refuses_unreadable_endpoint
 SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_refuses_unreadable_endpoint	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_eq	named by the kept SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_removes_recorded_registration
 SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_objectNotFound_of_unrecorded	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_removes_recorded_registration	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.effectiveSchedParams_unbound_legacy	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.donationChainFrom_congr	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.donationChainFrom_deterministic	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.donationChainFrom_mono_le	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.donationFlowFromBlockedDonor	security-relevant (information flow); only a Tier 3 anchor roots it
+SeLe4n.Kernel.donationPushFrame?_ok_of_linked	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.effectiveBucketPriority_eq_resolveEffective	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.embedLegacyLabel_kernelTrusted	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.embedLegacyLabel_preserves_flow	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.embedLegacyLabel_public	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.empty_consistent	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.endpointAdmissionUniform	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.endpointCallDonatedSc?_of_no_receiver	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.endpointCallDonatedSc?_some_of_post	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.endpointObjectHigh_of_admittedReceiverHigh	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.endpointReplyCrossCoreDispatch_independent_of_replier	named by docs/REGISTERED_DEBT.md, docs/agent_guide/CONVENTIONS_DETAIL.md, docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.endpointReplyCrossCoreDispatch_preserves_capabilityInvariantBundle	security-relevant (capability authority): the .reply chain's unconditional capability lift that a Tier 3 negative anchor pins the shape of; kept until it gets a root
 SeLe4n.Kernel.endpointReplyOnCore_preserves_capabilityInvariantBundle	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
+SeLe4n.Kernel.endpointReplyRecvOnCore_replenishQueueOnCore_of_no_donation	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.endpointReplyWithDonation_refuses_delegated_replier	named by docs/REGISTERED_DEBT.md, docs/agent_guide/CONVENTIONS_DETAIL.md, docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.endpointReply_preserves_capabilityInvariantBundle	named by docs/gitbook/08-kernel-performance-optimization.md as evidence; no code consumes it yet
-SeLe4n.Kernel.endpointSendDualChecked_denied_preserves_state	named by the kept SeLe4n.Kernel.checkedDispatch_flowDenied_preserves_state
-SeLe4n.Kernel.endpointSendDualChecked_flowDenied	named by the kept SeLe4n.Kernel.endpointSendDualChecked_denied_preserves_state
+SeLe4n.Kernel.endpointSendDualChecked_flowDenied_of_endpointAbove	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.endpointSendDualOnCore_bootCore_rendezvous_eq_single	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.enforcementBoundaryExtended_eq_canonical	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.enforcementBoundaryExtended_matches_canonical	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.enforcementBoundary_is_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.enforcementSoundness_cspaceMintChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
-SeLe4n.Kernel.enforcementSoundness_endpointCallChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
-SeLe4n.Kernel.enforcementSoundness_endpointReceiveDualChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
-SeLe4n.Kernel.enforcementSoundness_endpointReplyChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
-SeLe4n.Kernel.enforcementSoundness_endpointReplyRecvChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
-SeLe4n.Kernel.enforcementSoundness_endpointSendDualChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
-SeLe4n.Kernel.enforcementSoundness_lookupServiceChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
-SeLe4n.Kernel.enforcementSoundness_notificationSignalChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
 SeLe4n.Kernel.errorAction_preserves_lowEquiv	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
+SeLe4n.Kernel.faultEntryCommitted_eq	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.faultEntryDeliver_sgis_cover_diff	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.faultEntryDeliver_sgis_eq_flags	named by the kept SeLe4n.Kernel.faultEntryDeliver_sgis_cover_diff
+SeLe4n.Kernel.faultEntryDeliver_vacated	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.faultEntryState_mappingStage	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.faultEntryState_preserves_blockedNotResident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.faultEntryState_preserves_contextMatchesCurrentOffCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.faultEntryState_preserves_contextMatchesCurrentOnCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.faultEntryState_preserves_residentsHaveTcbs	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.faultEntryState_recordsStage	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.faultRecordParked_restoreToReadyStaging	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.finaliseDestroyedCapabilities_ok_tables	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.finaliseFinalObject_preserves_ipcInvariantFull	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.finaliseSchedContext_releases	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.finaliseThread_quiesces	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.fpAccessEntryCommitted_eq	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.fpAccessEntryState_preserves_blockedNotResident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.fpAccessEntryState_preserves_contextMatchesCurrentOffCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.fpAccessEntryState_preserves_residentsHaveTcbs	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.fpAccessEntryStep_vacated	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.frameMappingAdmissible_cacheable_iff_ram	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.freshAsid?_admissible	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.harnessLabelingContext_eq_deploymentLabelingContext	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.harnessLabelingContext_separatedThreads	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.harnessLabelingContext_valid	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.hasSufficientBudget_unbound_legacy	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.indexPartitionedDeploymentLabeling_separatedThreads	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.indexPartitionedLabelingContext_threadLabel_above	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.inferThreadState_eq_bootCore_of_secondaries_quiescent	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.inferThreadState_running_of_currentOnCore	named by tests/SmpIdleSuite.lean as the statement that pins the boot-core lift; no code consumes it yet
 SeLe4n.Kernel.integrityFlowsTo_denies_write_up_biba_allows	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.integrityFlowsTo_is_not_biba	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.integrityFlowsTo_prevents_escalation	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.ipcSchedulerContractPredicates_perCore_to_blockedOnNotificationNotRunnable	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.ipcSchedulerContractPredicates_smp_aggregateForall	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.interruptEntryState_preserves_contextMatchesCurrentOnCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.interruptEntryState_queueLabelsStage	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.interruptEntryState_recordsStage	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.interruptEntryState_runQueueEntryStage	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.interruptEntryStep_off_board	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.interruptEntryTail_coversWrites	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.interruptEntry_commits	security-relevant (information flow); only a Tier 3 anchor roots it
 SeLe4n.Kernel.ipcUnwrapCaps_preserves_capabilityInvariantBundle	named by docs/REGISTERED_DEBT.md, docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.ipcUnwrapCaps_preserves_objects_ne	named by docs/planning/SMP_FINE_LOCK_MIGRATION_PLAN.md as evidence; no code consumes it yet
-SeLe4n.Kernel.isInsecureDefaultContext_confinedLabelingContext	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.isInsecureDefaultContext_defaultLabelingContext	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.isInsecureDefaultContext_false_implies_labelNonTriviality	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.isInsecureDefaultContext_false_implies_real_witness	named by the kept SeLe4n.Kernel.isInsecureDefaultContext_false_implies_witness_not_idle
-SeLe4n.Kernel.isInsecureDefaultContext_false_implies_witness_not_idle	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.isInsecureDefaultContext_harnessLabelingContext	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.isInsecureDefaultContext_testLabelingContext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.isInsecureDefaultContext_false_implies_labelNonTriviality	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.isInsecureDefaultContext_false_implies_witness_not_idle	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.isInsecureDefaultContext_testLabelingContext	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.keptOnCore_of_stepCovers	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.lifecycleObjectTypeLockstep_schema	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.lifecyclePreRetypeCleanup_preserves_replenishQueueAffinityConsistent_smp	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lifecyclePreRetypeCleanup_preserves_schedContextBindingConsistent	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lifecyclePreRetypeCleanup_replenishQueueOnCore_ne	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lifecyclePreRetypeCleanup_reply_refuses_live_stack_frame	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lifecyclePreRetypeCleanup_schedContext_refuses_stack_head	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.linkCallerReply_establishes_replyCallerLinkage	named by the kept SeLe4n.Kernel.linkCallerReply_preserves_ipcInvariantFull
 SeLe4n.Kernel.linkCallerReply_preserves_ipcInvariantFull	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
-SeLe4n.Kernel.lockSet_endpointCallOnCore_capless	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.lockSet_endpointCallWithCaps_eq_call_some	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.lockSet_endpointSendOnCore_correct	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.maybeReturnSchedContext_objects_invExt	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.lockContention_elapsed_at_unit_cost	security-relevant (information flow); only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointCallOnCore_covers_donationPush	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointReceiveOnCore_covers_senderCapLookup	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointReplyOnCore_covers_donationPop	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointReplyOnCore_covers_replyInstall	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.lockSet_endpointReplyOnCore_covers_replyTransferCdt	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointReplyOnCore_covers_splicedFrameAbove	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointReplyRecvOnCore_covers_donationPop	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointReplyRecvOnCore_covers_preReturn	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointReplyRecvOnCore_covers_receiveLegSlot	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointReplyRecvOnCore_covers_replyInstall	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointReplyRecvOnCore_covers_replyTransferCdt	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointReplyRecvOnCore_covers_splicedFrameAbove	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.lockSet_endpointReplyRecvOnCore_size_le_sharp	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.maybeDonateSchedContext_lowEquivalent_pair_deployment	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.mem_slotPageTables_iff_of_bundle	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.mintDerivedCap_rebadge_refused	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.newlyRecordedEvents_auditDrain	security-relevant (information flow); only a Tier 3 anchor roots it
 SeLe4n.Kernel.notificationContext?_of_signalDonationContext?	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.notificationSignalDeclassifiedCrossCoreDispatch_snd	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.notificationQueue_acyclic	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.notificationSignalDeclassifiedCrossCoreDispatch_snd	security-relevant (declassification); only a Tier 3 anchor roots it
+SeLe4n.Kernel.notificationWaitChecked_NI	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.pageTableUnmap_ok_recordsDead	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.passiveServerHoldsDonatedContext_onCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.perCoreCbsTheorems_affinityWrite_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreCbsTheorems_budget_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreCbsTheorems_consistency_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -161,11 +238,14 @@ SeLe4n.Kernel.perCoreIdleTheorems_lockSet_count	a closed statement over concrete
 SeLe4n.Kernel.perCoreIdleTheorems_noStall_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreIdleTheorems_preservation_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreIdleTheorems_store_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.perCoreInvariantSuiteTheorems_budgetClosure_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreInvariantSuiteTheorems_descriptions_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreInvariantSuiteTheorems_preservation_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreInvariantSuiteTheorems_structural_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreInvariantSuiteTheorems_suite_count	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.perCoreRescheduleEntryState_preserves_blockedNotResident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.perCoreRescheduleEntryState_preserves_contextMatchesCurrentOffCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.perCoreRescheduleEntryState_preserves_residentsHaveTcbs	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.perCoreRescheduleEntryTail_coversWrites	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.perCoreTimerTheorems_budget_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_decidability_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_descriptions_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -176,38 +256,78 @@ SeLe4n.Kernel.perCoreTimerTheorems_partition_sum	a closed statement over concret
 SeLe4n.Kernel.perCoreTimerTheorems_preservation_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_replenish_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_tick_count	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.perCoreTimerTickEntryState_mappingStage	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.perCoreTimerTickEntryState_preserves_blockedNotResident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.perCoreTimerTickEntryState_preserves_contextMatchesCurrentOffCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.perCoreTimerTickEntryState_preserves_residentsHaveTcbs	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.perCoreTimerTickEntryState_queueLabelsStage	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.perCoreTimerTickEntryTail_coversWrites	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.perCoreTimerTickStep_raised_self	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.perCoreTimerTickStep_sgis_complete	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.perCoreTimerTickStep_sgis_cover_diff	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.perCoreWcrtTheorems_descriptions_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreWcrtTheorems_executionBridge_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreWcrtTheorems_liveness_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreWcrtTheorems_lockSetWcrt_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreWcrtTheorems_perOp_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreWcrtTheorems_rpi5Bound_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.popDue_sizeConsistent	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.projectActiveDomainOnCore_bootCore	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.projectDomainScheduleIndexOnCore_bootCore	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.projectDomainTimeRemainingOnCore_bootCore	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.propagatePIP_preserves_projection	named by the kept SeLe4n.Kernel.revertPIP_preserves_projection
+SeLe4n.Kernel.planOriginationTags_eq_of_no_events	security-relevant (information flow); only a Tier 3 anchor roots it
+SeLe4n.Kernel.popDue_preserves_sorted	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.projectActiveDomainOnCore_bootCore	security-relevant (information flow); only a Tier 3 anchor roots it
+SeLe4n.Kernel.projectDomainScheduleIndexOnCore_bootCore	security-relevant (information flow); only a Tier 3 anchor roots it
+SeLe4n.Kernel.projectDomainTimeRemainingOnCore_bootCore	security-relevant (information flow); only a Tier 3 anchor roots it
+SeLe4n.Kernel.projectKernelObject_schedContext_boundThread_invariant	security-relevant (information flow); only a Tier 3 anchor roots it
+SeLe4n.Kernel.projectKernelObject_schedContext_scReply_invariant	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.projectObjectIndexByTable_eq	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.queueNeighbourPatch_sameTaintWords	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
+SeLe4n.Kernel.r4_structural_fix_discharge_index_documented	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.receiveRendezvousDonatedSc?_isSome_iff_donatingSender	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.receiveRendezvousDonatedSc?_some_of_post	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.regEndpointValid_shares_staleEndpoint	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.regEndpointValid_shares_staleNotification	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.registryEndpointUnique_holds	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.releaseSchedContextBinding_refutes_schedContextBindingConsistent	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.removeCallerReplyFrame_cdt_eq	named by the kept SeLe4n.Kernel.endpointReplyOnCore_preserves_capabilityInvariantBundle
 SeLe4n.Kernel.removeCallerReplyFrame_eq_consume_of_no_frame_above	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.removeCallerReplyFrame_establishes_ipcInvariantFull_of_exceptReplyLinkage	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.removeCallerReplyFrame_preserves_capabilityInvariantBundle	named by the kept SeLe4n.Kernel.endpointReply_preserves_capabilityInvariantBundle
-SeLe4n.Kernel.rendezvousCapsDestination?_ungranted	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.replyCallerLinkage_refutes_woken_linked_caller	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.replyCapRightsFrom_mem_grant	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.replyFrameBelow?_eq_prev_of_frame_above	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.replyFrameHeadHolder?_congr	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.replyRecvReplyTransfer_writes_destination	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.replyStackOuterCaller?_follows_policy	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.replyStackOuterCaller?_of_consumed_frame	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.replyTransferOnCore_of_no_fault_inert	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.replyTransferOnCore_preserves_donationChainWellFormed	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.resolveAddressBits_callers_check_rights	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.resolveEffectivePrioDeadline_fst_eq_threadBasePriority	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.resolveRecvReplyId_cancelRecvBusyReply	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.resolveSchedContextBindThread_refuses_idle_capability	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.resolveSchedControlConfigureTarget_ok_authorised	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.resolveSetSpaceAt_ok_sources	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.restoreToReadyCancelled_savedRegsKeptOffCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.restoreToReadyCancelled_then_switch_resumes_at_restartPc	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.retireFinalObject_taint_cleared	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.retireRecordedObject_preserves_tlbInvalidationConsistent_perCore	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.returnDonatedSchedContextResolved_eq_legacy_of_no_stack	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.returnDonatedSchedContext_eq_legacy_of_none	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.returnDonatedSchedContext_ok_server_not_reserved	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.returnDonatedSchedContext_ok_under_invariants	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.returnDonatedSchedContext_post_scReply	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.returnDonatedSchedContext_rejects_bound_recipient	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.retypeFromUntyped_atomicity_under_sequential_semantics	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.retypeFromUntyped_capacity_gated	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.retypeFromUntyped_insert_eq_insertNoResize	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.retypeFromUntyped_preserves_untypedMemoryInvariant	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.retypeTarget_implies_scrub_token_held	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.revertPIP_preserves_projection	named by the kept SeLe4n.Kernel.applyCallDonation_preserves_projection
 SeLe4n.Kernel.revokeServiceChecked_NI	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.revokeService_preserves_registryInterfaceValid	named by the kept SeLe4n.Kernel.revokeService_preserves_registryInvariant
-SeLe4n.Kernel.revokeService_preserves_registryInvariant	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.revokeService_preserves_registryInvariant	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.rewriteObject_preservesFieldsOutside	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.rhInsertResizeHeapBytes_objects_eq_zero	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.saveCapturedSyscallFrame_saves_resident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.saveCapturedTrapFrame_saves_resident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.saveOutgoingContextOnCore_savedRegsKeptOffCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.schedCtxNotDualBound_shares_regEndpointValid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.schedCtxNotDualBound_shares_schedCtxRunQueue	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.schedCtxNotDualBound_shares_staleEndpoint	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -220,31 +340,81 @@ SeLe4n.Kernel.schedCtxStore_shares_schedCtxNotDualBound	a closed statement over 
 SeLe4n.Kernel.schedCtxStore_shares_schedCtxRunQueue	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.schedCtxStore_shares_staleEndpoint	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.schedCtxStore_shares_staleNotification	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.schedLockSetForSyscall_undeclared_none	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.schedLockSet_endpointReceiveOnCore_covers_donation	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.schedLockSet_endpointReplyRecvOnCore_covers_pop	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.schedLockSet_resumeThreadOnCore_contains_home_runQueue_write	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
-SeLe4n.Kernel.schedulerInvariantBase_perCore_aggregateForall	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.schedLockSet_setThreadCpuAffinityOnCore_covers_migration	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.schedLockSet_setThreadCpuAffinityOnCore_covers_parametric	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.schedulerInvariant_perCore_to_structuralExtended	named by the kept SeLe4n.Kernel.default_schedulerInvariantStructuralExtended_smp
 SeLe4n.Kernel.schedulingCovertChannel_bounded_width	named by docs/DEPLOYMENT_GUIDE.md as evidence; no code consumes it yet
 SeLe4n.Kernel.securityFlowsTo_prevents_label_escalation	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.separationWitnessAdmissible_idleThreadId	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.separationWitnessAdmissible_not_idle	named by the kept SeLe4n.Kernel.isInsecureDefaultContext_false_implies_witness_not_idle
+SeLe4n.Kernel.sendDropsMessage_lowEquivalent	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.separationWitnessAdmissible_idleThreadId	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.serviceEndpointArm_of_resolved	named by the kept SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_removes_recorded_registration
 SeLe4n.Kernel.serviceQueryStaged_NI	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.serviceRegistry_eq_of_projectObjects_eq	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.serviceRegistry_of_projectObjects	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.setCapFreeIndex_preserves_capabilityInvariantBundle	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.splitDue_length_additive	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.staleEndpoint_shares_staleNotification	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.startInitialThreadOnCore_preserves_threadStateConsistent	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.storeObjectKindChecked_preserves_lifecycleObjectTypeLockstep	named by tests/ModelIntegritySuite.lean as the statement its runtime witnesses complement; no code consumes it yet
+SeLe4n.Kernel.storeObject_establishes_schedContextBindingConsistent	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.storeObject_not_framed_from_registryInterfaceValid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.storeObject_preserves_lifecycleObjectTypeLockstep	named by tests/ModelIntegritySuite.lean as the statement its runtime witnesses complement; no code consumes it yet
+SeLe4n.Kernel.storeObject_preserves_replenishQueueAffinityConsistent_smp	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.storeTcbReceiveComplete_preserves_endpoint	named by the kept SeLe4n.Kernel.storeTcbReceiveComplete_preserves_ipcStateQueueConsistent
 SeLe4n.Kernel.storeTcbReceiveComplete_preserves_ipcStateQueueConsistent	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.sumReplenishments_nil	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.suspendThreadOnCore_preserves_ipcInvariant	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
+SeLe4n.Kernel.switchToThreadOnCore_preserves_threadPlacedOnSomeCore	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.switchToThreadOnCore_preserves_unplaced	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.syscallDelegates_irqControlGet	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.syscallDispatchCrossCoreStep_drains_physicalWrites	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.syscallDispatchCrossCoreStep_sgis_cover_diff	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.syscallDispatchEntryState_preserves_blockedNotResident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallDispatchEntryState_preserves_bookkeepingAgrees	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallDispatchEntryState_preserves_contextMatchesCurrentEveryCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallDispatchEntryState_preserves_currentNotResidentElsewhere	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallDispatchEntryState_preserves_kernelRecordsSound	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallDispatchEntryState_preserves_liveMappingsRecorded	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallDispatchEntryState_preserves_refillsSound	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallDispatchEntryState_preserves_residentsHaveTcbs	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallDispatchEntryState_preserves_yieldLinkedNotResident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallDispatchEntryState_preserves_yieldLinksAgree	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallDispatchEntryState_queueLabelsStage	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallEntryChecked_lendersStage	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallEntrySpill_contextMatchesCurrentOnCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallLookupCap_of_requiredRight_none	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallRequiredRight_eq_none_iff	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.syscallRequiredRight_total	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
+SeLe4n.Kernel.syscallResolveCap_ok_not_irqNode	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallTaintPlan_originates	security-relevant (taint); only a Tier 3 anchor roots it
+SeLe4n.Kernel.syscallWord_cancelBlind	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.taintWordsSaturate_over_approximates	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.taintWriteKeys_disjoint_order_independent	security-relevant (taint); only a Tier 3 anchor roots it
+SeLe4n.Kernel.threadHasPendingFault_eq_false_of_faultRecordParked	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.threadQueuedOnSomeCore_eq_bootCore_of_secondaries_quiescent	named by the kept SeLe4n.Kernel.inferThreadState_eq_bootCore_of_secondaries_quiescent
+SeLe4n.Kernel.threadRetirable_currentNowhere	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.threadRunningOnSomeCore_eq_bootCore_of_secondaries_quiescent	named by the kept SeLe4n.Kernel.inferThreadState_eq_bootCore_of_secondaries_quiescent
+SeLe4n.Kernel.timeoutBudget_isNone_of_ipcReachable	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.uniqueSlotMap_module_ready	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.unknownSyscallEntryCommitted_eq	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.unknownSyscallEntryState_preserves_blockedNotResident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.unknownSyscallEntryState_preserves_contextMatchesCurrentOffCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.unknownSyscallEntryState_preserves_contextMatchesCurrentOnCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.unknownSyscallEntryState_preserves_residentsHaveTcbs	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.untypedMemoryInvariant_of_pristine	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
+SeLe4n.Kernel.untypedRetypeFromCap_preserves_capabilityInvariantBundle	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.untypedRetypeObject_ok_vspaceRoot	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.untypedRetypeWindow_admitsEveryCarve	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.vacatedHolding_of_keptOnCore	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.vspaceMapFromFrameCap_ok_inUserWindow	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.wakeThread_bootCore_eq_ensureRunnable	named by the kept SeLe4n.Kernel.endpointSendDualOnCore_bootCore_rendezvous_eq_single
+SeLe4n.Kernel.writeReturnFrameToTcb_savedRegsKeptOffCore	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.zombieDescend_depth_never_binds	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.zombiePasses_end	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Model.bootTableCapacity_eq_pow	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.default_objectCount_le_maxObjects	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.default_objects_toList_empty	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -253,9 +423,9 @@ SeLe4n.Model.invocationOperation_endpoint	named by docs/CLAIM_EVIDENCE_INDEX.md 
 SeLe4n.Model.invocationOperation_notification	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.mem_fold_elim_cons_iff	named by the kept SeLe4n.Kernel.PriorityInheritance.mem_objectRuleSgis
 SeLe4n.Model.mkEmptyIntermediateState_valid	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Model.objTableBackLinks_eq_map	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.of_kindPreservingWrite
 SeLe4n.Model.storeObject_capacity_safe_of_existing	named by docs/planning/HIERARCHICAL_CBS_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Model.storeObject_existing_preserves_objectIndex_length	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Model.toList_all_iff_forall_get_some	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.ObjId.default_eq_sentinel	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.ObjId.sentinel_isReserved	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.ObjId.sentinel_not_valid	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -272,6 +442,7 @@ SeLe4n.Platform.regionMapFits_of_two_pages	named by the kept SeLe4n.Platform.RPi
 SeLe4n.Platform.regionMap_fits_reserve	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.rootServerReserveBytes_pages	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.untypedSizeOf_tiles	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Priority.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.RegName.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.RegValue.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.RegisterFile.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -286,37 +457,50 @@ SeLe4n.ThreadId.default_eq_sentinel	a closed statement over concrete definitions
 SeLe4n.ThreadId.sentinel_not_valid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.ThreadId.valid_iff_not_reserved	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.VAddr.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-_private.SeLe4n.Kernel.IPC.Invariant.DispatchPayoff.0.SeLe4n.Kernel.witnessKeysNe	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Kernel.IPC.Invariant.ReplyHolderCancelBundle.0.SeLe4n.Kernel.replyReadings_cancelBlind	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.saveOutgoingContext_effectiveBucketPriority_eq	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.adapterFlushTlbHw_barrier_complete_default	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.Architecture.adapterFlushTlbHw_safe_default	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.allAcked_not_serviced_prefix	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.asidPoolUnique_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.assumptionInventoryComplete_holds	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.Architecture.barrierKind_pt_update_aligns_with_cache_sequence	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_ackedGenOnCore_self	named by the kept SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_not_acks_foreign
 SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_not_acks_foreign	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.drainShootdownsInWindow_frame_ackedGen	named by the kept SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_ackedGenOnCore_self
+SeLe4n.Kernel.Architecture.empty_cacheCoherent	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.errorFrame_payload_roundtrip	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.errorLabelBase_add_range_eq_maxLabel	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.errorLabel_zero_iff_success	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.Architecture.fpAccessOnCore_load_eq_own_context	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Architecture.fpAccessOnCore_retry_of_owned_elsewhere	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Architecture.fpAccessOnCore_saves_owner	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Architecture.fpReleaseOnCore_saves_owner	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.freshShootdownState_eq	named by the kept SeLe4n.Kernel.Architecture.withShootdownSparesSeeded_eq
 SeLe4n.Kernel.Architecture.hwDescriptor_wxCompliant_bridge	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.Architecture.irqHandlerAck_refuses_off_board	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.ofErrorLabel?_zero	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.overWideLabel_rejected	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.Architecture.pageTableMap_ok_installed	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.pageTableWalkPerms_wx_bridge	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.pageTableWalk_fault_on_non_table_l0	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.Architecture.proofLayerInvariantBundle_refill_window_bound	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Architecture.readUInt64_writeUInt64	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.regMessageBody_eq_extract	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.restartAtSvc_pc_toNat	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
+SeLe4n.Kernel.Architecture.returnMessageInfo_label_lt_errorLabelBase	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Architecture.rewriteObject_preserves_asidTableConsistent	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.rpi5TimerConfig_bootValid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.rpi5TimerConfig_countsPerTick	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.rpi5TimerConfig_countsPerTickPositive	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.Architecture.saveTrapFrameOnCore_preserves_ipcInvariantFull	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.stageCallerReturnFor_destroyed	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.stageCallerReturn_blocks	named by docs/planning/HIERARCHICAL_CBS_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.stageCallerReturn_preserves_ipcInvariantFull	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.stageCallerReturn_stages	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.Architecture.stageCallerReturn_stages_switched_out	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.stashShootdownOps_eq	named by the kept SeLe4n.Kernel.Architecture.withShootdownSparesSeeded_eq
 SeLe4n.Kernel.Architecture.syscallAbiVersion_pinned	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.syscallReturnShape_total	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
+SeLe4n.Kernel.Architecture.threadTranslationOperands_cases	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.tlbConsistent_of_objects_eq	named by docs/gitbook/04-project-design-deep-dive.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.trapFrameLayout_exact_fit	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.trapFrameLayout_extended_by_16	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -324,45 +508,29 @@ SeLe4n.Kernel.Architecture.trapFrameLayout_offsets_monotone	a closed statement o
 SeLe4n.Kernel.Architecture.trapFrameLayout_size_16_aligned	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.vspaceProperty_transfer	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.withShootdownSparesSeeded_eq	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.Architecture.writeReturnFrameToTcb_ofWord_eq_words	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.AuditRing.toList_empty	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.MAX_PIP_RETRIES_pos	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.bklRelease_unheld	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.capabilityOps_footprints_share_serialization	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.capsCarryingIpcArms_footprints_share_serialization	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.censusCoversManifest	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.censusInventoryNamesNodup	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.chainLockSeq_acquire_establishes_pathHeld	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.chainLockSeq_keys_nodup	named by the kept SeLe4n.Kernel.Concurrency.chainLockSeq_acquire_establishes_pathHeld
-SeLe4n.Kernel.Concurrency.deadlockTheorems_boundedWait_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.deadlockTheorems_deadlock_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.deadlockTheorems_grounding_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.deadlockTheorems_hypotheses_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.deadlockTheorems_modeAware_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.deadlockTheorems_model_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.deadlockTheorems_order_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.deadlockTheorems_sizeBound_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.deadlockTheorems_waitGraph_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.declaredFootprintSyscall_declared_set	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.Concurrency.chainLockSeq_acquire_establishes_pathHeld	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Concurrency.dedupCrossCoreSgis_of_nodup	named by the kept SeLe4n.Kernel.Concurrency.fireRaisedReschedules_eq
-SeLe4n.Kernel.Concurrency.dynamic_chain_deadlock_free	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.dynamic_chain_no_mutual_wait	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.Concurrency.dynamic_chain_no_mutual_wait	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Concurrency.elapsed_ticks_le_releaseBudgetTicks	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Concurrency.fireRaisedOver_eq	named by the kept SeLe4n.Kernel.Concurrency.fireRaisedReschedules_eq
 SeLe4n.Kernel.Concurrency.fireRaisedReschedules_eq	named by tests/SyscallReturnAbiSuite.lean as the statement its SGI expectation follows; no code consumes it yet
+SeLe4n.Kernel.Concurrency.lockSetForSyscall_ignores_sched_operands	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Concurrency.lockSetForSyscall_tcbSuspend_covers_cancellation	named by docs/planning/LOCK_STATE_SEPARATION_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Concurrency.lockSetForSyscall_tcbSuspend_covers_victim	named by docs/planning/LOCK_STATE_SEPARATION_PLAN.md as evidence; no code consumes it yet
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_undeclared_none	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.lockSet_endpointCall_endpoint_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.Concurrency.lockSetForSyscall_undeclared_none	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Concurrency.lockSet_declassify_nonTarget_kinds	security-relevant (declassification); only a Tier 3 anchor roots it
+SeLe4n.Kernel.Concurrency.lockSet_declassify_originationKeys_write_mem	security-relevant (declassification); only a Tier 3 anchor roots it
 SeLe4n.Kernel.Concurrency.lockSet_endpointReceive_caller_tcb_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSet_endpointReceive_endpoint_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSet_endpointSend_caller_tcb_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSet_endpointSend_endpoint_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSet_mintReplyCap_stateLevel_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSet_notificationWait_caller_tcb_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSet_notificationWait_notification_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSet_notificationWait_tail_tcb_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSet_released_in_reverse	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.Concurrency.lockSet_released_in_reverse	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Concurrency.lockSet_replyRecv_caller_tcb_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSet_replyRecv_endpoint_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.Concurrency.lockSet_replyRecv_preReturn_stateLevel_write_mem	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Concurrency.lockSet_replyRecv_target_tcb_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.releaseBudgetTicks_rpi5_phase_witness	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Concurrency.releaseBudgetTicks_rpi5_range	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -370,35 +538,17 @@ SeLe4n.Kernel.Concurrency.serializabilityTheorems_acyclicity_count	a closed stat
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_atomicityBridge_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_commutativity_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_conflict_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.serializabilityTheorems_descriptions_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_model_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_observational_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_preservation_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_serializability_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_strict2pl_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_covers_all	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_length	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_phases_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smpPhase_foundations_theoremCount_zero	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smpPhase_perCoreScheduler_entryCount_eq_inventories	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smpPhase_perCoreState_theoremCount_zero	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smpPhase_perObjectLocks_entryCount_eq_inventories	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smpPhase_unregistered_theoremCount_zero	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smpPhase_verifiedLockPrimitives_entryCount_eq_inventories	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smp_inventoried_entry_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smp_inventoried_entry_count_decomposition	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smp_inventoried_theorem_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smp_inventoried_theorem_count_decomposition	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smp_inventoried_theorem_count_lt_entry_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.walkAndAcquireAux_terminated_length_le	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.walkAndAcquire_path_ascending_in_ObjId_if_terminated	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_length_bounded	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.walkAndAcquire_total	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.walkStep_extended_increases_objId	named by the kept _private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_preserves_ascending
-SeLe4n.Kernel.Concurrency.withLockSet_computation	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.withLockSet_empty	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.withLockSet_eq_decomposition	named by the kept SeLe4n.Kernel.Concurrency.withLockSet_empty
-SeLe4n.Kernel.Concurrency.withLockSet_satisfies_strict_2PL	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.Concurrency.stallChangedCores_eq	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Concurrency.vspaceMap_capabilityOps_share_serialization	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Concurrency.walkAndAcquire_path_ascending_in_ObjId_if_terminated	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_length_bounded	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Concurrency.walkAndAcquire_total	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Concurrency.withLockSet_empty	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.DomainFlowPolicy.allowAll_reflexive	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.DomainFlowPolicy.allowAll_transitive	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.DomainFlowPolicy.allowAll_wellFormed	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -410,6 +560,7 @@ SeLe4n.Kernel.FinaliseFrame.getUntyped?	named by docs/spec/SELE4N_SPEC.md; no co
 SeLe4n.Kernel.HeadFrameExcept.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Liveness.maxBudgetInBand_eq_onCore_bootCore	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.NoFaultAt.frame	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.OffSchedulerAgrees.ghostsKept	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.PriorityInheritance.mem_objectRuleSgis	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_blockingGraph_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_chain_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -420,6 +571,7 @@ SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_resume_count	a closed state
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_updateBoost_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_wake_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_witness_count	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.PriorityInheritance.settleResidencyOnCore_pokes	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.QueueLabelsFrame.restoreToReady	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.QueueLabelsGrowFrame.waiters	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.QueueLabelsNtfnGrowFrame.stage	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -431,14 +583,26 @@ SeLe4n.Kernel.RecordsFrame.revokeServiceByRecordedRegistration	named by docs/CLA
 SeLe4n.Kernel.RefusalLedger.freshSlot_eq	named by the kept SeLe4n.Kernel.RefusalLedger.fresh_eq
 SeLe4n.Kernel.RefusalLedger.fresh_eq	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RemoteSaveObligation.stalled	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.ReplyRecvArm.donated_serverBound_head	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.RobinHood.RHTable_BEq_requires_lawfulBEq_of_value	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.SchedContext.chargeBudget_consumed	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.SchedContext.chargeBudget_forfeit_consumed	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.SchedContext.chargeBudget_refillView	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.SchedContext.chargeBudget_tick_consumed	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.SchedContext.consumedReading_add_updateConsumed	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.SchedContext.consumedReading_lt_word	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.SchedContext.consumed_of_pendingErased	named by the kept SeLe4n.Kernel.SchedContext.refillBudgetCheck_consumed
+SeLe4n.Kernel.SchedContext.mergeOverlapping_consumed	named by the kept SeLe4n.Kernel.SchedContext.refillUnblockCheck_consumed
+SeLe4n.Kernel.SchedContext.refillBudgetCheck_consumed	named by the kept SeLe4n.Kernel.SchedContext.chargeBudget_consumed
+SeLe4n.Kernel.SchedContext.refillUnblockCheck_consumed	named by the kept SeLe4n.Kernel.SchedContext.chargeBudget_consumed
+SeLe4n.Kernel.SchedContext.releaseOne_consumed	named by the kept SeLe4n.Kernel.SchedContext.releaseReadyHead_consumed
+SeLe4n.Kernel.SchedContext.releaseReadyHead_consumed	named by the kept SeLe4n.Kernel.SchedContext.chargeBudget_consumed
 SeLe4n.Kernel.SchedContext.updateConsumed_cases	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.SchedContextBinding.eq_bound_of_ownScId?	named by the kept SeLe4n.Kernel.SchedContextBinding.ownScId?_eq_some_iff
+SeLe4n.Kernel.SchedContextBinding.ownScId?_eq_scId?_of_isSome	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.SchedContextBinding.ownScId?_eq_some_iff	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.SchedContextOps.bindPlacesParkedThread_budget_eq_hasSufficientBudget	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.SchedContextOps.schedContextBind_leaves_unplaced_of_exhausted	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.SchedContextOps.schedContextBind_output_bidirectional	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.SchedContextOps.schedContextConfigure_admission_excludes_eq	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.SchedLinkFrame.yieldStep	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -466,11 +630,17 @@ SeLe4n.Kernel.ipcReachableUnder.reachable	named by docs/CLAIM_EVIDENCE_INDEX.md 
 SeLe4n.Kernel.notificationBindingReciprocal.notification	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.objectStoreAgrees.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.objectStoreAgrees.trans	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.passiveObjectQuiescent.namedByNone	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.replyCapPointsToValidReply.cnode	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.schedContextRetirable.namedByNone	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.schedContextRetirable.replenishQueuedNowhere	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.threadRetirable.namedByNone	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.waitFrame.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.AccessRightSet.empty_valid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.AccessRightSet.ofList_valid	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.CNode.beq_sound	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Model.CNode.empty_slotsUnique	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Model.CNode.insert_slotsUnique	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Model.CNode.slotCountBounded_holds	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.CapDerivationTree.empty_acyclic	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.CapDerivationTree.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -479,13 +649,18 @@ SeLe4n.Model.Capability.null_isNull	a closed statement over concrete definitions
 SeLe4n.Model.Capability.requireNotNull_null	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.Capability.serviceRegistry_not_null	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.Capability.toNonNull?_null	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Model.EndpointService.registrationAt_ofRegistration	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Model.KernelError.ofDiscriminant?_retired	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Model.KernelError.ofDiscriminant?_retired_declassificationDeniedAtReceiver	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Model.KernelError.ofDiscriminant?_retired_mappingConflict	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.KernelObjectType.variants_count_exactly_ten	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Model.PagePermissions.ofNat_toNat_roundtrip	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Model.PagePermissions.readOnly_wxCompliant	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.PagePermissions.toNat_ofNat_roundtrip	named by tests/ModelIntegritySuite.lean as the statement its runtime check samples; no code consumes it yet
 SeLe4n.Model.SameTaintWords.insert	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Model.SameTaintWords.insert_tcb	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
+SeLe4n.Model.SameTaintWords.refl	named by the kept SeLe4n.Kernel.queueNeighbourPatch_sameTaintWords
 SeLe4n.Model.SchedulerState.default_replenishQueueOnCore	named by the kept SeLe4n.Kernel.default_replenishmentPipelineOrder
+SeLe4n.Model.ServiceRegistration.sid_of_target	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Model.ServiceRegistryView.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.SyscallId.all_length	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.SyscallId.ofNat?_retired	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -494,74 +669,98 @@ SeLe4n.Model.SystemState.bootEmpty_eq	a closed statement over concrete definitio
 SeLe4n.Model.SystemState.consumeCallerReply_cdt_eq	named by the kept SeLe4n.Kernel.consumeCallerReply_preserves_capabilityInvariantBundle
 SeLe4n.Model.SystemState.consumeCallerReply_getReply?_isSome	named by the kept SeLe4n.Kernel.WaiterFrame.consumeReplyLink
 SeLe4n.Model.SystemState.default_blockedNotResident	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Model.SystemState.default_currentNotResidentElsewhere	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Model.SystemState.default_refillsSound	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Model.SystemState.default_yieldLinkedNotResident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Model.SystemState.default_yieldLinksAgree	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Model.SystemState.heldReleaseKey?_of_getTcb?	named by the kept SeLe4n.Model.SystemState.releasePlace_noRefillStranded
+SeLe4n.Model.SystemState.linkDescendantsOf_eq	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Model.SystemState.objects_insert_eq_insertNoResize	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Model.SystemState.releaseNoRefillStranded_of_frame	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Model.SystemState.releasePlace_noRefillStranded	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.rewriteObject_eq_objects_update	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.rewriteObject_preserves_objectIndexSetSync	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.serviceRegistry_eq_of_backLinks	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.serviceRegistry
-SeLe4n.Model.SystemState.serviceRegistry_getElem?_insert_endpoint	named by the kept SeLe4n.Kernel.revokeService_preserves_registryInterfaceValid
-SeLe4n.Model.SystemState.serviceRegistry_getElem?_insert_ne	named by the kept SeLe4n.Kernel.revokeService_preserves_registryInterfaceValid
+SeLe4n.Model.SystemState.threadBasePriority_congr	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Model.SystemState.withFreshAuditRing_eq	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Model.SystemState.withFreshPerCoreSlots_eq	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Model.TCB.boostedPriority_congr	named by docs/agent_guide/CONVENTIONS_DETAIL.md as evidence; no code consumes it yet
 SeLe4n.Model.VSpaceRoot.beq_refl	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.VSpaceRoot.beq_sound	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Model.kindPreservingWrite.tableBackLinks	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.of_kindPreservingWrite
 SeLe4n.Model.kindPreservingWrite.untyped	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.perObjectSlotsInvariant.cnode	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_bindingLabelsEqual	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_blockedNotResident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_currentNotResidentElsewhere	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_endpointQueueLabelsAgree	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_endpointWaitersLabelsEqual	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_kernelRecordsSound	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_residentsHaveTcbs	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_untypedMemoryInvariant	named by docs/REGISTERED_DEBT.md, docs/agent_guide/WORKSTREAM_CONTEXT.md, docs/gitbook/12-proof-and-invariant-map.md as evidence; no code consumes it yet
+SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_yieldLinkedNotResident	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_ok_freeIndexZero	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
-SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_undeclared_idle_absent	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_undeclared_idle_absent	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreads_currentDequeuedUnique	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreads_tcb_cases	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreads_currentDequeuedUnique
 SeLe4n.Platform.Boot.bootFromPlatformChecked_eq_bootFromPlatform	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.Boot.bootFromPlatform_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.bootSafeObjectCheck_empty_config	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Platform.Boot.bootSafeObjectCheck_refuses_rpi5BootVSpaceRoot	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.Boot.bootSafeObjectCheck_slotCap_freeIndex	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_ok_freeIndexZero
 SeLe4n.Platform.Boot.bootToRuntime_invariantBridge_empty	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.Boot.bootVSpaceRootObjIdDistinct_none	named by the kept SeLe4n.Platform.Boot.bootFromPlatformChecked_eq_bootFromPlatform
 SeLe4n.Platform.Boot.bootVSpaceRootObjIdNonSentinel_none	named by the kept SeLe4n.Platform.Boot.bootFromPlatformChecked_eq_bootFromPlatform
 SeLe4n.Platform.Boot.bootVSpaceRootSafe_none	named by the kept SeLe4n.Platform.Boot.bootFromPlatformChecked_eq_bootFromPlatform
-SeLe4n.Platform.Boot.coverFrom_eq_le_coverReach	named by the kept SeLe4n.Platform.Boot.memoryRegionCovered_of_le_coverReach
-SeLe4n.Platform.Boot.coverFrom_sound	named by the kept SeLe4n.Platform.Boot.coverReach_sound
-SeLe4n.Platform.Boot.coverReach_sound	named by the kept SeLe4n.Platform.Boot.ramReachFrom_sound
-SeLe4n.Platform.Boot.coverStep_attained	named by the kept SeLe4n.Platform.Boot.coverFrom_eq_le_coverReach
+SeLe4n.Platform.Boot.embeddedIdentitiesMatchSlots_iff	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.Boot.emptyBoot_freeze_preserves	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.Boot.idleSlotsReserved_no_idle_queuePPrev	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.Boot.idleSlotsReserved_no_idle_tid	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Platform.Boot.idleSlotsReserved_no_idle_queuePPrev	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.Boot.idleSlotsReserved_no_idle_tid	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.Boot.installRootServer_freeIndexZero	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_untypedMemoryInvariant
 SeLe4n.Platform.Boot.installRootServer_runLinkOn	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique
 SeLe4n.Platform.Boot.installRootServer_stateMono	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique
-SeLe4n.Platform.Boot.le_coverReach	named by the kept SeLe4n.Platform.Boot.coverFrom_eq_le_coverReach
-SeLe4n.Platform.Boot.memoryRegionCovered_gap_refused	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.Boot.memoryRegionCovered_of_le_coverReach	named by the kept SeLe4n.Platform.RPi5.rpi5LowRamTop_covered
-SeLe4n.Platform.Boot.memoryRegionCovered_split_low_aperture	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.not_bootSafeObject_rpi5BootVSpaceRoot	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.objectIdsUniqueTransparent_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.objectIdsUnique_empty	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.Boot.ramReachFrom_sound	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.Boot.replyIdentitiesMatchSlots_replyId_eq	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.Boot.schedContextIdentitiesMatchSlots_scId_eq	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Platform.Boot.ramReachFrom_sound	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.Boot.replyIdentitiesMatchSlots_replyId_eq	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.Boot.schedContextIdentitiesMatchSlots_scId_eq	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.Boot.startInitialThreadOnCore_runQueueStage	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique
-SeLe4n.Platform.Boot.tcbReferencesReservedIdleSlot_def	named by the kept SeLe4n.Platform.Boot.idleSlotsReserved_no_idle_tid
+SeLe4n.Platform.Boot.stateMono_of_agree	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique
+SeLe4n.Platform.Boot.tcbIdentitiesMatchSlots_tid_eq	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.Exerciser.rootIpcBufferVAddr_placed	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Exerciser.rootTaskUntyped_below_rootServer	named by the kept SeLe4n.Platform.RPi5.rpi5ExerciserMeasured_rootTaskUntyped_below_rootServer
 SeLe4n.Platform.Exerciser.validatedAuditMonitorClearance_eq	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.FFI.bindPlatformConfig_bootVSpaceRoot	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.FFI.bindPlatformConfig_declaredCoreCount	named by the kept SeLe4n.Platform.FFI.bootAndInitialisePlatform_checked_declaredCoreCount
-SeLe4n.Platform.FFI.bindPlatformConfig_initialObjects	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.FFI.bindPlatformConfig_machineConfig	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.FFI.bootAndInitialisePlatform_checked_declaredCoreCount	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_mem_family	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Platform.FFI.bindPlatformConfig_bootVSpaceRoot	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.bindPlatformConfig_initialObjects	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.bindPlatformConfig_machineConfig	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.bootAndInitialiseFromPlatformOn_incoherent	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.bootAndInitialisePlatform_checked_declaredCoreCount	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.bootAndInitialisePlatform_checked_interruptLineCount	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.bootAndInitialisePlatform_rpi5_all_cores	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.bootAndInitialiseRPi5FromDtbOrHalt_accepted	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_mem_family	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.capFaultReceivePhase?_none_iff_records_or_capabilityFree	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.completePhysicalWrites_eq	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.drainBootPhysicalWrites_notificationLabelsAgree	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.FFI.performPhysicalWrites_nil	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Platform.FFI.rpi5PlatformConfigFromDtb_ok_binds_detected_variant	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.rpi5PlatformConfigFromDtb_ok_eq_fromDeviceTree	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.rpi5PlatformConfigFromDtb_refuses_uncovered_family	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.syscallDispatchFromAbi_blocked_returns_no_frame	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.syscallDispatchFromAbi_error_stages_no_frame	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.syscallDispatchFromAbi_implies_capability_held	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.FFI.syscallReturnOutcome_blocks_iff	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.FFI.syscallReturnOutcome_returns_runnable	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.FFI.syscallSuccessOutcome_blocks_of_getTcb?_none	named by the kept SeLe4n.Platform.FFI.syscallSuccessOutcome_returns_runnable
 SeLe4n.Platform.FFI.syscallSuccessOutcome_returns_runnable	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.PlatformBinding.bootCoreModelId_mem_declaredCores	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.PlatformBinding.boundConfig_declaredCoreCount	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.PlatformBinding.declaredCores_length	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.PlatformBinding.mem_declaredCores_iff	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.PlatformBinding.witnesses_ne_bootVSpaceRoot	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Platform.PlatformBinding.bootCoreModelId_mem_declaredCores	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.PlatformBinding.boundConfig_declaredCoreCount	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.PlatformBinding.declaredCores_length	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.PlatformBinding.labeling_valid	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.PlatformBinding.witnesses_ne_bootVSpaceRoot	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.QemuVirt.bindPlatformConfig_qemuVirtPlatformConfigFor	named by the kept SeLe4n.Platform.QemuVirt.bootAndInitialiseQemuVirt_qemuVirtPlatformConfigFor
 SeLe4n.Platform.QemuVirt.bootAndInitialiseQemuVirtFromDtbOrHalt_accepted	named by the kept SeLe4n.Platform.QemuVirt.kernelMain_installs
 SeLe4n.Platform.QemuVirt.bootAndInitialiseQemuVirtFromDtbOrHalt_refused	named by the kept SeLe4n.Platform.QemuVirt.kernelMain_refuses
@@ -615,17 +814,19 @@ SeLe4n.Platform.QemuVirt.qemuVirt_cores_eq_allCores	a closed statement over conc
 SeLe4n.Platform.QemuVirt.qemuVirt_deploymentLabeling	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.QemuVirt.qemuVirt_deploymentLabeling_separatedThreads	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.QemuVirt.qemuVirt_initialThreads	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Platform.QemuVirt.qemuVirt_shippedLabeling_denies	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.RPi5.bcm2712DefaultConfig_mem_rpi5Variants	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Platform.RPi5.bootAndInitialiseRPi5OrHalt_rpi5PlatformConfigFor	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.RPi5.kernelMain_installs_invariantBundle	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.RPi5.mmioRegionsPairwiseDisjoint_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.regionMapFits_of_accepted	named by the kept SeLe4n.Platform.RPi5.rpi5BootRamExtensions_fit
-SeLe4n.Platform.RPi5.requiredMmioWindows_compatible_nonempty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5BootContract_irqRangeValid_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5BootContract_objectStoreNonEmpty_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5BootContract_objectType_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5BootRamExtensions_fit	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5BoundMachineConfig_mem_family	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5BoundMachineConfig_rpi5MachineConfig	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Platform.RPi5.rpi5BootRamExtensions_values	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.RPi5.rpi5DeploymentBootStateAt_initialThreadsStarted	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.RPi5.rpi5DeploymentBootStateAt_untypedInstalled	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.RPi5.rpi5DeviceTree_valid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5ExerciserMeasured_extensions	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5ExerciserMeasured_rootTaskUntyped_below_rootServer	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -634,26 +835,22 @@ SeLe4n.Platform.RPi5.rpi5Exerciser_boundary	a closed statement over concrete def
 SeLe4n.Platform.RPi5.rpi5Exerciser_initialThreads	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5Exerciser_validatedAuditMonitorClearance	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5FirstGigabyteTop_eq_smallest	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5LowRamTopFor_le_prefix	named by the kept SeLe4n.Platform.RPi5.rpi5LowRamTop_covered
-SeLe4n.Platform.RPi5.rpi5LowRamTop_covered	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5LowerWitnessIndex_ne_bootVSpaceRoot	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5MachineConfigForVariant_default	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Platform.RPi5.rpi5InitialObjectsFor_covers_ram	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.RPi5.rpi5LowRamTop_covered	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.RPi5.rpi5LowerWitnessIndex_ne_bootVSpaceRoot	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.RPi5.rpi5RootTaskCNodeFor_slotsAddressable	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.RPi5.rpi5RootTaskUntypeds_clear_of_regionMaps	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Platform.RPi5.rpi5RootTaskUntypeds_regions	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.RPi5.rpi5UpperDomainBase_clears_bootVSpaceRoot	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5VariantFor_cm5_firmware_account	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5VariantFor_defaultMachineConfig	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5VariantFor_eight_gib_two_banks	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5VariantFor_foreign_base	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5VariantFor_kernel_extent_not_ram	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5VariantFor_maximal	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5VariantFor_one_gib	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5VariantFor_origin_not_ram	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5VariantFor_rpi5MachineConfig	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5VariantFor_rpi5_firmware_account	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5VariantFor_rpi5_parsed_account	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5Variants_ascending	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Platform.RPi5.rpi5VariantFor_cm5_firmware_account	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.RPi5.rpi5VariantFor_kernel_extent_not_ram	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.RPi5.rpi5VariantFor_maximal	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.RPi5.rpi5VariantFor_origin_not_ram	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.RPi5.rpi5VariantFor_rpi5_firmware_account	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.RPi5.rpi5VariantFor_rpi5_parsed_account	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.RPi5.rpi5Variants_head	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5_bindMachineConfig	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Platform.RPi5.rpi5_deploymentLabeling	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Platform.RPi5.rpi5_shippedLabeling_denies	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Platform.Sim.simBootContract_irqRangeValid_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootContract_objectStoreNonEmpty_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootContract_objectType_holds	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -661,55 +858,33 @@ SeLe4n.Platform.Sim.simBootVSpaceRoot_asid	a closed statement over concrete defi
 SeLe4n.Platform.Sim.simBootVSpaceRoot_bootSafe	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootVSpaceRoot_bootSafeCheck	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simSubstantiveMemoryMap_eq_machineConfig	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Kernel.Concurrency.Runtime.0.SeLe4n.Kernel.Concurrency.dedupFold_of_nodup	named by the kept SeLe4n.Kernel.Concurrency.dedupCrossCoreSgis_of_nodup
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome_set_none_le	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_erase_le
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome_set_some_le	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_insert_le
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.list_foldl_replicate_none_count	named by the kept _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.size_eq_countSome
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.size_eq_countSome	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_insert_le
-_private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.foldl_or_lt_maxBits	named by the kept SeLe4n.Model.AccessRightSet.ofList_valid
-_private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.or_lt_maxBits	named by the kept _private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.foldl_or_lt_maxBits
-_private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.or_lt_two_pow	named by the kept _private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.or_lt_maxBits
-_private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.singleton_lt_maxBits	named by the kept _private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.foldl_or_lt_maxBits
-_private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtBoundPlatformConfig_idleBoot_allCores	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtDeployment_initialThreads_startable	named by the kept _private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtDeployment_startInitialThreads
-_private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtDeployment_startInitialThreads	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtDeployment_tcb_idle	named by the kept _private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtDeployment_initialThreads_startable
-_private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirt_initialThreads_not_idle	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Platform.RPi5.Deployment.0.SeLe4n.Platform.RPi5.untyped_clear_of_reservation	named by the kept SeLe4n.Platform.RPi5.rpi5RootTaskUntypeds_clear_of_regionMaps
-_private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.gicCpuRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.gicDistRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.uartRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.pairwise_append_singleton_of_last	named by the kept _private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_preserves_ascending
-_private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_extended_length	named by the kept SeLe4n.Kernel.Concurrency.walkAndAcquireAux_terminated_length_le
-_private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_preserves_ascending	named by the kept SeLe4n.Kernel.Concurrency.walkAndAcquire_path_ascending_in_ObjId_if_terminated
-_private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_terminated_path_unchanged	named by the kept SeLe4n.Kernel.Concurrency.walkAndAcquire_path_ascending_in_ObjId_if_terminated
-_private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_step	named by the kept _private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_tcb_step
-_private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_tcb_step	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Kernel.Architecture.AsidPool.allocate_result_fresh	named by docs/REGISTERED_DEBT.md, docs/audits/AUDIT_v0.30.11_COMPREHENSIVE.md, docs/audits/AUDIT_v0.30.11_DEEP_VERIFICATION.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.AsidPool.initial_wellFormed	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.BarrierKind.mmioWriteCrossCluster_observes_dsbOshst	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.BarrierKind.mmioWrite_observes_dsbIshst_before_sideEffect	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.Architecture.BarrierKind.pageTableUpdate_observes_armv8_ordering	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.Architecture.BarrierKind.storeBarrierClosure_subsumes_both	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.BarrierKind.tlbInvalidationBracket_subsumes	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.HardwareTimerConfig.hardwareDurationToModelTicks_monotone	named by the kept SeLe4n.Kernel.Concurrency.elapsed_ticks_le_releaseBudgetTicks
 SeLe4n.Kernel.Architecture.HardwareTimerConfig.hardwareTimerToModelTick_monotone	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.HardwareTimerConfig.hardwareTimerToModelTick_sub_le_duration	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.InFlightContext.snapshotInto_word	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.InFlightContext.snapshot_word	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
+SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferReadMr_syncUserWord	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferWords_eq	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferWords_within_alignment	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.IpcBufferValidation.ipcBuffer_within_page	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_header_preserved	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
+SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_of_no_overflow	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_size_invariant	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
+SeLe4n.Kernel.Architecture.RegisterDecode.decode_components_roundtrip	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Architecture.RegisterDecode.syscallReadsOverflow_eq_true_iff	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.SyscallArgDecode.arm64_regCount_valid	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceCopyArgs_error_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceDeleteArgs_error_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceMoveArgs_error_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgsChecked_invariants	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs_error_iff	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextUnbindArgs_error_iff	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeVSpaceUnifyInstructionArgs_error_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Architecture.SyscallArgDecode.machineConfig_registerCount_default_eq_arm64GPRCount	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg_ok_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
+SeLe4n.Kernel.Architecture.SyscallArgDecode.maskedPageMapRights_write	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord_blocks_ne_returns	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.SyscallReturnFrame.returnFrame_unit_is_zero	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.TlbInvalidation.vmalle1_opTag	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -719,21 +894,7 @@ SeLe4n.Kernel.Architecture.TlbShootdownLockId.le_trans	named by docs/spec/SELE4N
 SeLe4n.Kernel.Architecture.TlbShootdownLockId.lt_asymm	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.proofLayerInvariantBundle.asidTable_insert_eq_insertNoResize	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.proofLayerInvariantBundle.objects_insert_eq_insertNoResize	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.Concurrency.BracketSpec.runGhost_declared	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.BracketSpec.runGhost_eq_withLockSet	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.BracketSpec.runGhost_fst	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.BracketSpec.runGhost_kernel	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.BracketSpec.runGhost_locks_of_unheld	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.BracketSpec.runGhost_undeclared	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.BracketSpec.run_covers	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.LockKey.ofLockId_le_of_le	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.LockKey.ofLockId_of_ne	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.LockKey.replenishQueue_le_replenishQueue_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.LockKind.eq_objStore_of_level_eq_zero	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.LockSet.lockAcquireSequence_empty	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.LockSet.ofList?_none_of_dup	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.LockState.bracketDeclared_unheld	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.LockState.bracket_empty	named by the kept SeLe4n.Kernel.Concurrency.withLockSet_empty
+SeLe4n.Kernel.Architecture.proofLayerInvariantBundle.tablesPresized	named by the kept SeLe4n.Kernel.Architecture.proofLayerInvariantBundle.objects_insert_eq_insertNoResize
 SeLe4n.Kernel.Concurrency.SgiKind.cacheBroadcast_intid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SgiKind.haltAll_intid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SgiKind.reschedule_intid	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -741,9 +902,8 @@ SeLe4n.Kernel.Concurrency.SgiKind.tlbShootdownAck_intid	a closed statement over 
 SeLe4n.Kernel.Concurrency.SgiKind.tlbShootdownReq_intid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SharingDomain.inner_toTag	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SharingDomain.outer_toTag	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.SmpCompletionPhase.all_length	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.SmpCompletionPhase.all_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.TicketLockState.release_noop	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Kernel.Concurrency.TicketLockState.release_noop	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.Lifecycle.Suspend.cancelledCallerDonation?_eq_unguarded_of_linkage	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.Lifecycle.Suspend.suspendThread_atomicity_precondition_default	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.RadixTree.CNodeRadix.empty_wf	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RadixTree.CNodeRadix.fanout_eq_slots_size	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
@@ -757,7 +917,13 @@ SeLe4n.Kernel.RobinHood.RHTable.empty_vacant	named by the kept SeLe4n.Platform.R
 SeLe4n.Kernel.RobinHood.RHTable.fold_eq_slots_foldl	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RobinHood.RHTable.getElem?_eq_some_getElem	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RobinHood.RHTable.insert_eq_insertNoResize_of_load	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Kernel.RobinHood.RHTable.size_le_length_of_keys_mem	named by the kept SeLe4n.Model.CNode.slotCountBounded_holds
+SeLe4n.Kernel.RobinHood.RHTable.size_le_size_erase_succ	named by the kept SeLe4n.Kernel.RobinHood.RHTable.size_le_length_of_keys_mem
 SeLe4n.Kernel.RobinHood.RHTable.toList_empty	named by the kept SeLe4n.Model.default_objects_toList_empty
+SeLe4n.Kernel.SchedContext.PriorityManagement.getCurrentPriorityChecked_donated	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.SchedContext.PriorityManagement.getCurrentPriority_eq_threadBasePriority	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.SchedContext.PriorityManagement.updatePrioritySource_donated	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.SchedContext.PriorityManagement.updatePrioritySource_donated_preserves_donor_schedContext	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.SchedContext.PriorityManagement.validatePriorityAuthority_bound	named by docs/audits/AUDIT_v0.30.11_COMPREHENSIVE.md, docs/audits/AUDIT_v0.30.11_DEEP_VERIFICATION.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.BookkeepingKept.trans	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.BookkeepingKept.updateSchedContext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -770,14 +936,22 @@ SeLe4n.Model.SystemState.RunQueueStage.run	named by docs/CLAIM_EVIDENCE_INDEX.md
 SeLe4n.Model.SystemState.RunQueueWindowStage.switch	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.SlotTreeFrame.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.SlotTreeFrame.trans	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Model.SystemState.TableReferenceFrame.insert	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.storeObject
 SeLe4n.Model.SystemState.TableReferenceFrame.mapTcbInPlace	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
+SeLe4n.Model.SystemState.TableReferenceFrame.of_kindPreservingWrite	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Model.SystemState.TableReferenceFrame.refl	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.updateTcbAtCode
+SeLe4n.Model.SystemState.TableReferenceFrame.rewriteObject	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.SystemState.TableReferenceFrame.serviceRegistry	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.TableReferenceFrame.storeObject	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Model.SystemState.TableReferenceFrame.tcb_over	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
+SeLe4n.Model.SystemState.TableReferenceFrame.trans	named by the kept _private.SeLe4n.Kernel.IPC.Invariant.CancellationBundle.0.SeLe4n.Kernel.tableReferenceFrame_updateTcb_step
 SeLe4n.Model.SystemState.TableReferenceFrame.updateSchedContext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Model.SystemState.TableReferenceFrame.updateTcb	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Model.SystemState.TableReferenceFrame.updateTcbAtCode	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Model.SystemState.kindPreservingWrite.present	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.linksOnlyWrite.fields	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.linksOnlyWrite.obj_back	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
+SeLe4n.Model.SystemState.liveMappingsRecorded.pageWxExclusive	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Model.SystemState.mappingFactsKept.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.mappingFactsKept.trans	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.mappingRecordsKept.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -792,6 +966,7 @@ SeLe4n.Model.SystemState.objectsAgreeOffReleaseLinks.tableBackLinks	named by doc
 SeLe4n.Model.SystemState.objectsAgreeOffRunLinks.declassificationTaint	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.SystemState.objectsAgreeOffRunLinks.withObjectStored	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.SystemState.runQueueRefinedOnCore.tail	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+SeLe4n.Model.SystemState.tableBackLinksClear.namedByNone	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Model.SystemState.threadSlotsDrawnFrom.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.Boot.PlatformConfig.untypedRegionsDisjoint_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootRootTablesPlaced	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -809,140 +984,31 @@ SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot_paddrBounded	a closed stateme
 SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot_vaddrCanonical	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot_wellFormed	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot_wxCompliant	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow.append	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
+_private.SeLe4n.Kernel.Concurrency.Runtime.0.SeLe4n.Kernel.Concurrency.dedupFold_of_nodup	named by the kept SeLe4n.Kernel.Concurrency.dedupCrossCoreSgis_of_nodup
+_private.SeLe4n.Kernel.IPC.Invariant.CancellationBundle.0.SeLe4n.Kernel.tableReferenceFrame_updateTcb_step	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
+_private.SeLe4n.Kernel.IPC.Invariant.DispatchPayoff.0.SeLe4n.Kernel.witnessKeysNe	a closed statement over concrete definitions: elaborating it is a build-time check
+_private.SeLe4n.Kernel.IPC.Invariant.ReplyHolderCancelBundle.0.SeLe4n.Kernel.replyReadings_cancelBlind	a closed statement over concrete definitions: elaborating it is a build-time check
+_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome_set_none_le	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_erase_le
+_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome_set_some_le	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_insert_le
+_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.list_foldl_replicate_none_count	named by the kept _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.size_eq_countSome
+_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.size_eq_countSome	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_insert_le
+_private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.saveOutgoingContext_effectiveBucketPriority_eq	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
+_private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.foldl_or_lt_maxBits	named by the kept SeLe4n.Model.AccessRightSet.ofList_valid
+_private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.or_lt_maxBits	named by the kept _private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.foldl_or_lt_maxBits
+_private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.or_lt_two_pow	named by the kept _private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.or_lt_maxBits
+_private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.singleton_lt_maxBits	named by the kept _private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.foldl_or_lt_maxBits
+_private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtBoundPlatformConfig_idleBoot_allCores	a closed statement over concrete definitions: elaborating it is a build-time check
+_private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtDeployment_initialThreads_startable	named by the kept _private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtDeployment_startInitialThreads
+_private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtDeployment_startInitialThreads	a closed statement over concrete definitions: elaborating it is a build-time check
+_private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtDeployment_tcb_idle	named by the kept _private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirtDeployment_initialThreads_startable
+_private.SeLe4n.Platform.QemuVirt.Deployment.0.SeLe4n.Platform.QemuVirt.qemuVirt_initialThreads_not_idle	a closed statement over concrete definitions: elaborating it is a build-time check
+_private.SeLe4n.Platform.RPi5.Deployment.0.SeLe4n.Platform.RPi5.untyped_clear_of_reservation	named by the kept SeLe4n.Platform.RPi5.rpi5RootTaskUntypeds_clear_of_regionMaps
+_private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.gicCpuRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
+_private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.gicDistRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
+_private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.uartRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
+_private.SeLe4n.Kernel.Architecture.RegisterDecode.0.SeLe4n.Kernel.Architecture.RegisterDecode.list_mapM_except_length	named by the kept SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_size_invariant
 _private.SeLe4n.Kernel.Architecture.SyscallArgDecode.0.SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg_unfold_err	named by the kept SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs_error_iff
 _private.SeLe4n.Kernel.Architecture.SyscallArgDecode.0.SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg_unfold_ok	named by the kept SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs_error_iff
-SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow.append	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_tcbSuspend_covers_cancellation	named by docs/planning/LOCK_STATE_SEPARATION_PLAN.md as evidence; no code consumes it yet
-SeLe4n.Kernel.schedulerInvariant_perCore_to_structuralExtended	named by the kept SeLe4n.Kernel.default_schedulerInvariantStructuralExtended_smp
-SeLe4n.word_writeReg	named by the kept SeLe4n.readReg_writeReg_eq
-SeLe4n.Kernel.crossSubsystemFieldSets_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.queueNeighbourPatch_sameTaintWords	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
-SeLe4n.Model.objTableBackLinks_eq_map	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.of_kindPreservingWrite
-SeLe4n.Model.SameTaintWords.insert_tcb	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
-SeLe4n.Model.SameTaintWords.refl	named by the kept SeLe4n.Kernel.queueNeighbourPatch_sameTaintWords
-SeLe4n.Model.kindPreservingWrite.tableBackLinks	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.of_kindPreservingWrite
-SeLe4n.Model.SystemState.TableReferenceFrame.of_kindPreservingWrite	named by the kept SeLe4n.Model.SameTaintWords.insert
-SeLe4n.Kernel.chargeBudget_preserves_schedContextWellFormed_full	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-_private.SeLe4n.Kernel.IPC.Invariant.CancellationBundle.0.SeLe4n.Kernel.tableReferenceFrame_updateTcb_step	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
-SeLe4n.Model.SystemState.releaseNoRefillStranded_of_frame	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Model.SystemState.releasePlace_noRefillStranded	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Model.SystemState.TableReferenceFrame.insert	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.storeObject
-SeLe4n.Model.SystemState.TableReferenceFrame.of_objects_eq	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.trans
-SeLe4n.Model.SystemState.TableReferenceFrame.refl	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.updateTcbAtCode
-SeLe4n.Model.SystemState.TableReferenceFrame.rewriteObject	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.updateTcb
-SeLe4n.Model.SystemState.TableReferenceFrame.tcb_over	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
-SeLe4n.Model.SystemState.TableReferenceFrame.trans	named by the kept _private.SeLe4n.Kernel.IPC.Invariant.CancellationBundle.0.SeLe4n.Kernel.tableReferenceFrame_updateTcb_step
-SeLe4n.Model.SystemState.TableReferenceFrame.updateTcb	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
-SeLe4n.Priority.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Deadline.ext	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.BarrierKind.pageTableUpdate_observes_armv8_ordering	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.BarrierKind.storeBarrierClosure_subsumes_both	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.acknowledgeShootdown_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.adapterContextSwitch_error_unsupportedBinding_preserves_proofLayerInvariantBundle	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.adapterFlushTlbHw_safe_default	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.asidAllocateWithShootdown_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.barrierKind_pt_update_aligns_with_cache_sequence	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.beginShootdownRoundFor_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_frame_roundGeneration	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.completeShootdownOnCore_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.drainShootdowns_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.empty_cacheCoherent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.enqueueShootdownOrCoalesce_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.enqueueShootdown_frame_ackedGen	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.enqueueShootdown_frame_roundGeneration	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.foldl_enqueueShootdownOrCoalesce_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCorePerCoreInWindow_roundGeneration	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCorePerCore_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCore_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.postShootdownRoundCoalescing_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.tlbFlushByPageWithShootdown_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.tlbShootdownBroadcastCoalescing_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.vspaceMapPage_error_asidNotBound_preserves_vspaceInvariantBundle	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdown_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Architecture.withShootdownRound_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.Concurrency.releaseBudgetCycles_unit	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.NotificationLinksKept.symm	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.OffSchedulerAgrees.ghostsKept	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.QueueNextPath_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.SchedContext.chargeBudget_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.SchedContext.chargeBudget_forfeit_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.SchedContext.consumed_of_pendingErased	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.SchedContext.mergeOverlapping_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.SchedContext.refillBudgetCheck_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.SchedContext.refillUnblockCheck_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.SchedContext.releaseOne_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.SchedContext.releaseReadyHead_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.SchedContextOps.purgeReplenishment_refillsSoundExcept	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.YieldLinksKept.symm	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.allTimeoutBudgetsNone_of_readViewAgreement	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.badgeWellFormed_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.blockedOnReplyHasReplyObject_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.capTargetKindBacked_of_objectsAgreeOffRunLinks	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.carveZeroFrame_objects	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.chooseBestRunnableBy_always_ok	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.consumeCallerReply_preserves_donationOwnerValid	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.cspaceDeleteSlotFinalising_preserves_objects_invExt	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.cspaceMutate_rejects_null_cap	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.cspaceRevoke_mentions_sub	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.cutReplyFrameOutOrSelf_preserves_ipcStateQueueConsistent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.detachRevokedSlots_mentions_sub	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.donationChainAcyclic_of_no_donated	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.endpointReceiveDualOnCore_error_state	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.endpointReceiveDualWithCapsOnCore_getSchedContext?_eq_of_rendezvous	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.finaliseWrite.keeps'	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.finaliseWrite.roots_iff	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.ipcInvariant	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.ipcStateQueueConsistent_of_ntfnLinksRewritten	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.ipcStateQueueConsistent_of_readViewAgreement	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.ipcUnwrapCaps_objects_of_noSlot	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.namesAt_of_source	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.notificationWaitTail?_of_objects	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.notificationWait_preserves_ipcInvariant	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.objectStoreAgrees.symm	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.objectStoreAgrees_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.preemptCurrentOnCore_prev_mem	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.r4_structural_fix_discharge_index_documented	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.recordUnwrappedBadge_cdt	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.registryInterfaceValid_frame	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.replyFrameHeadContext?_of_none	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.replyLinkageFrame.of_getElem_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.retypeFromUntyped_ok_childId_ne	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.revokeService_preserves_noStaleNotificationWaitReferences	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.sameSchedContextBindings_of_objectsAgreeOffReleaseLinks	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.sameSchedContextBindings_of_objectsAgreeOffRunLinks	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.schedContextNotDualBound_frame	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.schedContextStoreConsistent_frame	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.securityLattice_reflexive	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.severUnheldSchedContext_releaseStateAgree	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.storeObject_not_framed_from_registryInterfaceValid	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.storeTcbIpcStateAndMessage_nolinks_preserves_queueNextBlockingConsistent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.sweptAndRestored_scheduler_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.timeoutBudgetFrame.of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.uniqueSlotMap_module_ready	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.validateThreadIdArg_idle_refused	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.wakeThread_bootCore_eq_ensureRunnable	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.CNode.empty_slotsUnique	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SlotOccupancy.EncodesBy.head_mem	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.CapTreeShape.of_sub	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.RefillsKeptOff.runRequeueOnCore	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.RunQueueDispatchStage.switch	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.RunQueueStage.switch	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.bookkeepingAgrees.of_frame	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.heldReleaseKey?_of_getTcb?	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.mem_runQueueOnCore_of_queuedOn	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.objectsAgreeOffDerivationLinks.refl	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.objectsAgreeOffReleaseLinks.of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.objectsAgreeOffRunLinks.getCNode?	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.objectsAgreeOffRunLinks.get_cnode_iff	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.rewriteObject_preserves_objectCountBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.runEnqueueAdmitted_runEnqueueAdmits_self	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.runEnqueueOnCore_runEnqueueAdmits	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.setConsumed_yieldLinksKept	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.VSpaceRoot.lookup_eq_none_iff	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.objectIndexSetSync_contains_of_mem	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Platform.Boot.stateMono_of_agree	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.ServiceId.ext	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-_private.SeLe4n.Kernel.IPC.Invariant.Structural.DualQueueMembership.0.SeLe4n.Kernel.linkCallerReply_preserves_ipcStateQueueConsistent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-_private.SeLe4n.Kernel.IPC.Invariant.Structural.DualQueueMembership.0.SeLe4n.Kernel.storeObject_tcb_readAgree_preserves_ipcStateQueueConsistent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-_private.SeLe4n.Kernel.Scheduler.PriorityInheritance.Compute.0.SeLe4n.Kernel.PriorityInheritance.sliceBody_mono	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-_private.SeLe4n.Platform.Boot.0.SeLe4n.Platform.Boot.foldObjects_declassificationAuditEpoch	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+_private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_step	named by the kept _private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_tcb_step
+_private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_tcb_step	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image

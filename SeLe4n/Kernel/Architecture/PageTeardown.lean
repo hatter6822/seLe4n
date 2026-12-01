@@ -184,43 +184,6 @@ theorem tagFrameMapping_scheduler_machine (asid : SeLe4n.ASID) (vaddr : SeLe4n.V
   exact ⟨by rw [storeObject_scheduler_eq st1 st' _ _ h2, storeObject_scheduler_eq st st1 _ _ h1],
     by rw [storeObject_machine_eq st1 st' _ _ h2, storeObject_machine_eq st st1 _ _ h1]⟩
 
-/-- **What the tag can change**: the scheduler and the machine are untouched, the
-object store stays well-formed, and at every key the object is unchanged, or a
-VSpace root on both sides, or a frame on both sides — so a CNode, a TCB and every
-other kind survive it exactly. -/
-theorem tagFrameMapping_ok_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat)
-    (hObjInv : st.objects.invExt)
-    (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
-    st'.objects.invExt ∧ st'.scheduler = st.scheduler ∧ st'.machine = st.machine ∧
-    ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
-      ((∃ r, st.objects[oid]? = some (.vspaceRoot r)) ∧
-        (∃ r', st'.objects[oid]? = some (.vspaceRoot r'))) ∨
-      ((∃ g, st.objects[oid]? = some (.frame g)) ∧
-        (∃ g', st'.objects[oid]? = some (.frame g'))) := by
-  obtain ⟨f, rootId, root, st1, hF, hR, -, h1, h2⟩ :=
-    tagFrameMapping_ok asid vaddr frameId st st' e h
-  have hInv1 := storeObject_preserves_objects_invExt st st1 _ _ hObjInv h1
-  have hInv2 := storeObject_preserves_objects_invExt st1 st' _ _ hInv1 h2
-  have hRootPre := (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR).2.1
-  have hFramePre := (SystemState.getFrame?_eq_some_iff st frameId f).mp hF
-  have hNe : frameId ≠ rootId := by
-    intro hEq; rw [hEq, hRootPre] at hFramePre; cases hFramePre
-  refine ⟨hInv2, ?_, ?_, ?_⟩
-  · rw [storeObject_scheduler_eq st1 st' _ _ h2, storeObject_scheduler_eq st st1 _ _ h1]
-  · rw [storeObject_machine_eq st1 st' _ _ h2, storeObject_machine_eq st st1 _ _ h1]
-  · intro oid
-    by_cases hF' : oid = frameId
-    · subst hF'
-      refine Or.inr (Or.inr ⟨⟨f, hFramePre⟩, ⟨_, storeObject_objects_eq st1 st' _ _ hInv1 h2⟩⟩)
-    · by_cases hR' : oid = rootId
-      · subst hR'
-        rw [storeObject_objects_ne st1 st' _ _ _ hF' hInv1 h2]
-        exact Or.inr (Or.inl ⟨⟨root, hRootPre⟩, ⟨_, storeObject_objects_eq st st1 _ _ hObjInv h1⟩⟩)
-      · left
-        rw [storeObject_objects_ne st1 st' _ _ _ hF' hInv1 h2,
-          storeObject_objects_ne st st1 _ _ _ hR' hObjInv h1]
-
 /-- **Remove each listed page that is still live**, in order, through the
 verified unmap, stopping at the first failure.  A page no longer live is
 skipped. -/
@@ -412,16 +375,6 @@ theorem vspaceRootOnlyWrite.trans {s1 s2 s3 : SystemState}
   · exact Or.inr ⟨by rw [← e12]; exact r2', r3⟩
   · exact Or.inr ⟨r1, by rw [e23]; exact r2⟩
   · exact Or.inr ⟨r1, r3⟩
-
-/-- **A VSpace-root-only write keeps every slot's binding words** (WS-SX
-SX15.1): the sibling of `vspaceRootOnlyWrite`, which forgets them; a VSpace
-root holds none. -/
-theorem vspaceRootOnlyWrite.objBindingWords {st st' : SystemState}
-    (h : vspaceRootOnlyWrite st st') (oid : SeLe4n.ObjId) :
-    objBindingWords st'.objects[oid]? = objBindingWords st.objects[oid]? := by
-  rcases h oid with e | ⟨⟨_, h1⟩, ⟨_, h2⟩⟩
-  · rw [e]
-  · rw [h1, h2]; rfl
 
 /-- ...and a key that holds no VSpace root afterwards is unchanged too. -/
 theorem vspaceRootOnlyWrite.eq_of_not_root' {st st' : SystemState}

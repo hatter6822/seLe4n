@@ -340,11 +340,6 @@ theorem get_notification_iff {x : SeLe4n.ObjId} {n : Notification} :
   ⟨h.get_of_not_tcb' (fun _ e => KernelObject.noConfusion e),
    h.get_of_not_tcb (fun _ e => KernelObject.noConfusion e)⟩
 
-theorem get_cnode_iff {x : SeLe4n.ObjId} {cn : CNode} :
-    st'.objects[x]? = some (.cnode cn) ↔ st.objects[x]? = some (.cnode cn) :=
-  ⟨h.get_of_not_tcb' (fun _ e => KernelObject.noConfusion e),
-   h.get_of_not_tcb (fun _ e => KernelObject.noConfusion e)⟩
-
 theorem get_vspaceRoot_iff {x : SeLe4n.ObjId} {v : VSpaceRoot} :
     st'.objects[x]? = some (.vspaceRoot v) ↔ st.objects[x]? = some (.vspaceRoot v) :=
   ⟨h.get_of_not_tcb' (fun _ e => KernelObject.noConfusion e),
@@ -447,16 +442,6 @@ theorem getReply? (rid : SeLe4n.ReplyId) : st'.getReply? rid = st.getReply? rid 
   | none => rw [h.get_none_iff.mpr e]
   | some o => cases o with
     | reply r => rw [h.get_reply_iff.mpr e]
-    | tcb t => obtain ⟨t', h', _⟩ := h.get_tcb e; rw [h']
-    | _ => rw [h.get_of_not_tcb (fun _ e => KernelObject.noConfusion e) e]
-
-/-- CNodes read the same in both stores. -/
-theorem getCNode? (id : SeLe4n.ObjId) : st'.getCNode? id = st.getCNode? id := by
-  unfold SystemState.getCNode?
-  cases e : st.objects[id]? with
-  | none => rw [h.get_none_iff.mpr e]
-  | some o => cases o with
-    | cnode cn => rw [h.get_cnode_iff.mpr e]
     | tcb t => obtain ⟨t', h', _⟩ := h.get_tcb e; rw [h']
     | _ => rw [h.get_of_not_tcb (fun _ e => KernelObject.noConfusion e) e]
 
@@ -1402,14 +1387,6 @@ theorem RunQueueFrameStage.then_enqueue {P : SeLe4n.SchedContextId → Prop} {st
       (h1.2.2 h r).trans
         ((RunQueueStage.runEnqueueOnCore s c t p hNC ((h1.2.2 h r).runnable hRun)
           hHome).2.2 h' r')⟩
-
-/-- WS-ZA ZA6.4: the run-queue writes keep every context and every release
-queue (`RefillsKeptOff`, off any set). -/
-theorem RefillsKeptOff.runRequeueOnCore (P : SeLe4n.SchedContextId → Prop) (st : SystemState)
-    (c : CoreId) (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) :
-    RefillsKeptOff P (st.runRequeueOnCore c t p) st :=
-  .of_releaseSlots (RefillViewsKept.of_agreeOffRunLinks (runRequeueOnCore_objectsAgreeOffRunLinks st c t p))
-    (by rw [runRequeueOnCore_scheduler]; rfl)
 
 theorem RefillsKeptOff.runEnqueueOnCore (P : SeLe4n.SchedContextId → Prop) (st : SystemState)
     (c : CoreId) (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) :

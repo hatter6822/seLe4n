@@ -216,11 +216,6 @@ theorem trans {st st' st'' : SystemState} (h1 : TableReferenceFrame st st')
     (h2 : TableReferenceFrame st' st'') : TableReferenceFrame st st'' :=
   fun k => (h2 k).trans (h1 k)
 
-/-- A step that writes no object. -/
-theorem of_objects_eq {st st' : SystemState} (hO : st'.objects = st.objects) :
-    TableReferenceFrame st st' :=
-  fun k => by rw [hO]
-
 /-- **One object written into the store** holding the back-links of the slot it
 replaces: the store primitive every object write is built from. -/
 theorem insert {st st' : SystemState} {k : SeLe4n.ObjId} {obj : KernelObject}

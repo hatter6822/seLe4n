@@ -172,22 +172,6 @@ into the cross-subsystem proof surface. -/
 def coreIpcInvariantBundle (st : SystemState) : Prop :=
   schedulerInvariantBundle st ∧ capabilityInvariantBundle st ∧ ipcInvariantFull st
 
-/-- WS-H12e: Extract the bare `ipcInvariant` from the core bundle for
-backward-compatible proof composition. -/
-theorem coreIpcInvariantBundle_to_ipcInvariant {st : SystemState}
-    (h : coreIpcInvariantBundle st) : ipcInvariant st :=
-  h.2.2.1
-
-/-- WS-H12e: Extract `dualQueueSystemInvariant` from the core bundle. -/
-theorem coreIpcInvariantBundle_to_dualQueueSystemInvariant {st : SystemState}
-    (h : coreIpcInvariantBundle st) : dualQueueSystemInvariant st :=
-  h.2.2.2.1
-
-/-- WS-H12e: Extract `allPendingMessagesBounded` from the core bundle. -/
-theorem coreIpcInvariantBundle_to_allPendingMessagesBounded {st : SystemState}
-    (h : coreIpcInvariantBundle st) : allPendingMessagesBounded st :=
-  h.2.2.2.2.1
-
 -- WS-RC R4.C close-out: `coreIpcInvariantBundle_to_uniqueWaiters` was
 -- deleted along with the `uniqueWaiters` predicate it extracted.
 
@@ -223,10 +207,6 @@ def ipcSchedulerCoherenceComponent (st : SystemState) : Prop :=
   ipcSchedulerBlockedCallComponent st ∧
   ipcSchedulerBlockedReplyComponent st ∧
   ipcSchedulerBlockedNotificationComponent st
-
-theorem ipcSchedulerCoherenceComponent_iff_contractPredicates (st : SystemState) :
-    ipcSchedulerCoherenceComponent st ↔ ipcSchedulerContractPredicates st := by
-  rfl
 
 /-- M3.5 composed bundle entrypoint layered over the M3 IPC seed bundle.
 

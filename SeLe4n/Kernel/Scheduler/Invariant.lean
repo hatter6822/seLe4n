@@ -484,11 +484,6 @@ def schedulerInvariantBundleFull (st : SystemState) : Prop :=
   schedulerPriorityMatch st ∧ domainTimeRemainingPositive st ∧
   domainScheduleEntriesPositive st
 
-/-- WS-H12e: Project `contextMatchesCurrent` from the full scheduler bundle. -/
-theorem schedulerInvariantBundleFull_to_contextMatchesCurrent {st : SystemState}
-    (h : schedulerInvariantBundleFull st) : contextMatchesCurrent st :=
-  h.2.2.2.2.1
-
 /-- R6-D: schedulerPriorityMatch is preserved when both runQueue and objects
 are unchanged. -/
 theorem schedulerPriorityMatch_of_runQueue_objects_eq
@@ -689,14 +684,6 @@ theorem schedContextBindingConsistent_transfer {st st' : SystemState}
         refine ⟨tcb', (SystemState.getTcb?_eq_some_iff st' tid tcb').mp hTPost, ?_⟩
         rw [hEq]; exact hBind
 
-/-- **`v0.35.183`**: a step that writes no object at all carries Z4-O. -/
-theorem schedContextBindingConsistent_of_objects_eq {st st' : SystemState}
-    (hObj : st'.objects = st.objects) (h : schedContextBindingConsistent st) :
-    schedContextBindingConsistent st' :=
-  schedContextBindingConsistent_transfer
-    (fun tid => by rw [SystemState.getTcb?_frame hObj tid])
-    (fun scId => by rw [SystemState.getSchedContext?_frame hObj scId]) h
-
 /-- WS-ZA ZA6.3: a step writing release-queue links alone keeps every binding. -/
 theorem schedContextBindingConsistent_of_objectsAgreeOffReleaseLinks {st st' : SystemState}
     (hA : st'.objectsAgreeOffReleaseLinks st) (h : schedContextBindingConsistent st) :
@@ -756,37 +743,6 @@ def retypeTargetUnpaired (st : SystemState) (target : SeLe4n.ObjId) : Prop :=
       tcb.schedContextBinding = SchedContextBinding.unbound) ∧
   (∀ sc : SchedContext, st.objects[target]? = some (.schedContext sc) →
       sc.boundThread = none)
-
-/-- **`v0.35.185`**: Z4-O plus an unpaired target is retype-ready.
-
-The five cleanup arms that *preserve* Z4-O reach the store through this: each
-leaves the target holding either a `.unbound` TCB (the `.tcb` arm) or an object
-that is neither a TCB nor a context (every other arm but `.schedContext`), and
-the two carved-out side conditions then follow from Z4-O's own clauses rather
-than from a fresh argument.
-
-Read the derivation in each direction, because each uses the *other* clause of
-`retypeTargetUnpaired`: a thread bound to a context at `target` would put itself
-in that context's `boundThread` (Z4-O forward), which the second clause forbids;
-and a surviving context naming the thread at `target` would make that thread's
-binding name it (Z4-O backward), which the first clause forbids. -/
-theorem schedContextBindingRetypeReady_of_consistent {st : SystemState}
-    {target : SeLe4n.ObjId} (hUnpaired : retypeTargetUnpaired st target)
-    (h : schedContextBindingConsistent st) :
-    schedContextBindingRetypeReady st target := by
-  refine ⟨fun tid tcb hT _ scId hB => ?_, fun scId sc hS hNe tid hBT => ?_⟩
-  · obtain ⟨sc, hSc, hBT⟩ := h.1 tid tcb hT scId hB
-    refine ⟨fun hEq => ?_, sc, hSc, hBT⟩
-    -- The context is AT the target, so the target's own `boundThread` names `tid`.
-    rw [hEq] at hSc
-    rw [hUnpaired.2 sc hSc] at hBT
-    exact absurd hBT (by simp)
-  · obtain ⟨tcb, hT, hBind⟩ := h.2 scId sc hS tid hBT
-    refine ⟨fun hEq => ?_, tcb, hT, hBind⟩
-    -- The thread is AT the target, so its binding is `.unbound`.
-    rw [hEq] at hT
-    rw [hUnpaired.1 tcb hT] at hBind
-    rcases hBind with hc | ⟨_, hc⟩ <;> exact absurd hc (by simp)
 
 /-- **`v0.35.185` (register row 63): the retype's store re-establishes Z4-O.**
 

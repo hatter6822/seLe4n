@@ -1018,34 +1018,6 @@ theorem schedLockSet_notificationWaitOnCore_contains_return_writes
   fun d hd => (mem_schedFootprintOfCores_replenishQueue_iff _ _ d).mpr
     (List.mem_append_right _ hd)
 
-/-- **WS-RR RR8.12**: and it names no other core's, so the footprint is not
-merely sound but *exact* on this arm — the negative half, and the one a widened
-footprint would fail. -/
-theorem schedLockSet_notificationWaitOnCore_no_other_runQueue
-    (st : SystemState) (notificationId? : Option SeLe4n.ObjId) (waiter : SeLe4n.ThreadId)
-    (executingCore d : CoreId) (hne : d ≠ executingCore)
-    (hNd : d ∉ waitDonationCores st notificationId? waiter) :
-    (LockKey.runQueue d, Concurrency.AccessMode.write)
-      ∉ schedLockSet_notificationWaitOnCore st notificationId? waiter executingCore := by
-  rw [schedLockSet_notificationWaitOnCore, mem_schedFootprintOfCores_runQueue_iff]
-  simp only [List.mem_cons, not_or]
-  exact ⟨hne, hNd⟩
-
-/-- **WS-RR RR8.12**: the signal footprint names the woken waiter's home core. -/
-theorem schedLockSet_notificationSignalOnCore_contains_waiter_runQueue_write
-    (st : SystemState) (notificationId : SeLe4n.ObjId) (waiter : SeLe4n.ThreadId)
-    (ntfn : Notification)
-    (hN : st.getNotification? notificationId = some ntfn)
-    (hT : ntfn.waitHead = some waiter) :
-    (LockKey.runQueue (determineTargetCore st waiter), Concurrency.AccessMode.write)
-      ∈ schedLockSet_notificationSignalOnCore st notificationId := by
-  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr ?_
-  unfold notificationSignalWriteSet
-  rw [hN]
-  simp only []
-  rw [hT]
-  simp
-
 -- ============================================================================
 -- §3  Path reduction lemmas (full characterisation of each control path)
 -- ============================================================================

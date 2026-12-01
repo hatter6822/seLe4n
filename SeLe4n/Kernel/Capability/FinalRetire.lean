@@ -2409,17 +2409,6 @@ theorem retireFinalObject_key (ec : Concurrency.CoreId) (target recorder : Nat)
   · exact .inr ⟨fun o hO s => (by rw [hU] at hO; cases hO; rfl),
       fun t hT => (by rw [hU] at hT; cases hT), .inr ⟨_, hU'⟩⟩
 
-/-- **The retire keeps or clears every slot's binding words** (WS-SX SX15.1):
-the sibling of `retireFinalObject_key`, which forgets them; a key it writes is
-left empty or holding an untyped, neither of which holds a binding word. -/
-theorem retireFinalObject_bindingWordsKeptOrCleared (ec : Concurrency.CoreId)
-    (target recorder : Nat) (st : SystemState) (hInv : st.objects.invExt) :
-    bindingWordsKeptOrCleared st (retireFinalObject ec target recorder st) := fun x => by
-  rcases retireFinalObject_key ec target recorder st hInv x with e | ⟨-, -, hn | ⟨U, hU⟩⟩
-  · exact .inl (by rw [e])
-  · exact .inr (by rw [hn]; rfl)
-  · exact .inr (by rw [hU]; rfl)
-
 /-- **The retire makes no thread**: a thread after it was there before. -/
 theorem retireFinalObject_tcb_back (ec : Concurrency.CoreId) (target recorder : Nat)
     (st : SystemState) (hInv : st.objects.invExt) {oid : SeLe4n.ObjId} {t : TCB}
@@ -2926,21 +2915,6 @@ theorem retireFinalObject_passive_kept (ec : Concurrency.CoreId) (target recorde
     have hR := passiveObjectRetirable_parts (finalRetireAdmitted.retirable hAdm hP)
     rw [hR.1] at hKeep; cases hKeep
   · rw [hU] at hP; simp only [passiveKernelObject] at hP
-
-/-- **The retire keeps every key holding no carved, passive or untyped
-object** — a thread or a scheduling context. -/
-theorem retireFinalObject_kept_of_unretirable (ec : Concurrency.CoreId) (target recorder : Nat)
-    (st : SystemState) (hInv : st.objects.invExt) {o : SeLe4n.ObjId}
-    (hC : ¬ carvedAt st o) (hP : ¬ erasableKernelObject st.objects[o]?)
-    (hU : ∀ U, st.objects[o]? ≠ some (.untyped U)) :
-    (retireFinalObject ec target recorder st).objects[o]? = st.objects[o]? := by
-  rcases (retireFinalObject_frame ec target recorder st hInv).2.2.2.2 o with
-    e | ⟨-, hcp, -⟩ | ⟨U, -, -, hU0, -⟩
-  · exact e
-  · rcases hcp with h | h
-    · exact absurd h hC
-    · exact absurd h hP
-  · exact absurd hU0 (hU U)
 
 /-- **The retire keeps every scheduling context but one it admits as
 detached**: a context stays, or the retire guard admitted it

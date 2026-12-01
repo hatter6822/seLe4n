@@ -1014,12 +1014,6 @@ def unheldReplyPopCoherent (st : SystemState) (rid : SeLe4n.ReplyId)
     (∀ (X : SeLe4n.ThreadId) (t : TCB) (s' : SeLe4n.SchedContextId),
       st.objects[X.toObjId]? = some (.tcb t) → t.schedContextBinding ≠ .donated s' target)
 
-/-- A reply heading no context asks nothing of the pop. -/
-theorem unheldReplyPopCoherent_of_no_head {st : SystemState} {rid : SeLe4n.ReplyId}
-    (target : SeLe4n.ThreadId) (h : replyFrameHeadContext? st rid = none) :
-    unheldReplyPopCoherent st rid target := by
-  intro scId _ hH; rw [h] at hH; cases hH
-
 /-- **The binding half of `unheldReplyPopCoherent`**: where the reply heads a
 context no thread holds, no thread binds that context as its own.  The loan half
 is the dispatch's own no-loan fact about the answered caller, which every

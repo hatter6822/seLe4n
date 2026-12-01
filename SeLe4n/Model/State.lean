@@ -1713,11 +1713,6 @@ The ledger itself (`PhysicalWriteLedger.fresh_eq`). -/
     encodes := by rw [ByteArray.empty_append]; exact l.encodes
     room := by rw [ByteArray.empty_append]; exact l.room }
 
-theorem _root_.SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh_eq
-    (l : SeLe4n.Kernel.Architecture.PhysicalWriteLedger) : l.fresh = l := by
-  cases l
-  simp only [SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh, ByteArray.empty_append]
-
 /-- WS-ZA ZA6.32: **the physical-write ledger prepared at boot** — the installed
 state's ledger gets its own record and buffer
 (`PhysicalWriteLedger.fresh`), so the first write recorded after boot is stored
@@ -1725,21 +1720,12 @@ in place.  The state itself (`withFreshPhysicalWrites_eq`). -/
 def SystemState.withFreshPhysicalWrites (st : SystemState) : SystemState :=
   { st with physicalWrites := st.physicalWrites.fresh }
 
-theorem SystemState.withFreshPhysicalWrites_eq (st : SystemState) :
-    st.withFreshPhysicalWrites = st := by
-  simp only [SystemState.withFreshPhysicalWrites,
-    SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh_eq]
-
 /-- WS-ZA ZA6.32: **the issued-line set prepared at boot** — the installed
 state's derivation tree gets an issued-line set of its own
 (`CapDerivationTree.withFreshIrqLines`), so the first `seL4_IRQControl_Get`
 after boot writes it in place.  The state itself (`withFreshIrqLines_eq`). -/
 def SystemState.withFreshIrqLines (st : SystemState) : SystemState :=
   { st with cdt := st.cdt.withFreshIrqLines }
-
-theorem SystemState.withFreshIrqLines_eq (st : SystemState) :
-    st.withFreshIrqLines = st := by
-  simp only [SystemState.withFreshIrqLines, CapDerivationTree.withFreshIrqLines_eq]
 
 /-- WS-ZA ZA6.35: one spare TLB entry cell, its own: built out of line, its
 generation the cell's index, so no two cells are one constant. -/
@@ -1785,16 +1771,6 @@ def SystemState.withFreshCoreCaches (st : SystemState) : SystemState :=
       Quot.lift (β := Squash (List SeLe4n.Kernel.Architecture.ICacheInvalidation))
         (fun l => Squash.mk (SeLe4n.Kernel.Architecture.ICacheInvalidation.spareCell l.length :: l))
         (fun _ _ _ => Subsingleton.elim _ _) st.icacheLedgerSpare }
-
-theorem SystemState.withFreshCoreCaches_eq (st : SystemState) :
-    st.withFreshCoreCaches = st := by
-  have hT : (opaqueId : TlbState → TlbState) = id := rfl
-  have hI : (opaqueId : ICacheState → ICacheState) = id := rfl
-  unfold SystemState.withFreshCoreCaches
-  rw [hT, hI, Vector.map_id, Vector.map_id]
-  cases st
-  simp only [SystemState.mk.injEq, and_true, true_and]
-  exact ⟨Vector.ext fun _ _ => Subsingleton.elim _ _, Subsingleton.elim _ _⟩
 
 /-- **WS-BP BP7.2: the physical writes a committed transition owes**, in record
 order — the list the ledger's buffer encodes (`SystemState.physicalWrites`). -/
@@ -3400,25 +3376,6 @@ theorem storeObject_kindPreservingWrite
       hBindings, hBackLinks, hMapping⟩
   · exact Or.inl (storeObject_objects_ne st st' oid k obj hEq hObjInv hStore)
 
-/-- A kind-preserving `storeObject` that may move the binding codes: the
-capability-side frame of the bind and unbind stores. -/
-theorem storeObject_kindPreservingWriteUpToBindings
-    {st st' : SystemState} {oid : SeLe4n.ObjId} {obj pre : KernelObject}
-    (hObjInv : st.objects.invExt)
-    (hStore : storeObject oid obj st = .ok ((), st'))
-    (hPre : st.objects[oid]? = some pre)
-    (hKind : obj.objectType = pre.objectType)
-    (hNotCnode : obj.objectType ≠ KernelObjectType.cnode)
-    (hSlots : obj.tcbSlots = pre.tcbSlots := by rfl)
-    (hUntyped : obj.untyped? = pre.untyped? := by rfl) :
-    kindPreservingWriteUpToBindings st st' := by
-  intro k
-  by_cases hEq : k = oid
-  · subst hEq
-    exact Or.inr ⟨pre, obj, hPre,
-      storeObject_objects_eq st st' k obj hObjInv hStore, hKind, hNotCnode, hSlots, hUntyped⟩
-  · exact Or.inl (storeObject_objects_ne st st' oid k obj hEq hObjInv hStore)
-
 -- ============================================================================
 -- WS-G3/F-P06: storeObject ASID table maintenance lemmas
 -- ============================================================================
@@ -3514,13 +3471,6 @@ theorem storeObject_asidTable_non_vspaceRoot
 /-- WS-G2: objectIndex and objectIndexSet contain the same ids. -/
 def objectIndexSetSync (st : SystemState) : Prop :=
   ∀ (id : SeLe4n.ObjId), st.objectIndexSet.contains id = true ↔ id ∈ st.objectIndex
-
-/-- WS-G2: objectIndexSetSync implies contains from objectIndex membership. -/
-theorem objectIndexSetSync_contains_of_mem
-    (st : SystemState) (id : SeLe4n.ObjId)
-    (hSync : objectIndexSetSync st) (hMem : id ∈ st.objectIndex) :
-    st.objectIndexSet.contains id = true :=
-  (hSync id).mpr hMem
 
 /-- TPI-D1: objectIndexSet tracks all object IDs that exist in the objects HashMap. -/
 def objectIndexSetComplete (st : SystemState) : Prop :=
@@ -3752,24 +3702,6 @@ The frame every transition discharges, now with no hypothesis: it used to requir
 agreement at the thread's priority source. -/
 theorem threadBasePriority_congr {st st' : SystemState} (tcb : TCB) :
     st'.threadBasePriority tcb = st.threadBasePriority tcb := rfl
-
-/-- WS-RR RR8.16 (`v0.35.199`): **a thread that resolved still resolves.**
-
-The scheduler-side reading of `kindPreservingWrite`, and what
-`currentThreadValidOnCore` needs: the relation says a key keeps its kind, so a
-key holding a TCB still holds one.  It sits here rather than with the relation's
-other algebra because `getTcb?` is declared below that block. -/
-theorem _root_.SeLe4n.Model.kindPreservingWrite.getTcb?_isSome {st st' : SystemState}
-    (h : kindPreservingWrite st st') (t : SeLe4n.ThreadId)
-    (hSome : (st.getTcb? t).isSome) : (st'.getTcb? t).isSome := by
-  unfold SystemState.getTcb? at hSome ⊢
-  rcases h t.toObjId with e | ⟨pre, post, hp, hq, ht, _⟩
-  · rw [e]; exact hSome
-  · rw [hp] at hSome
-    rw [hq]
-    cases pre with
-    | tcb _ => cases post <;> simp [KernelObject.objectType] at ht ⊢
-    | _ => simp at hSome
 
 /-- WS-SM SM6.D: Read a Reply from the global object store. -/
 noncomputable def getReply? (st : SystemState) (replyId : SeLe4n.ReplyId)
@@ -4660,17 +4592,6 @@ theorem recordReplyStasher_of_not_reply (st : SystemState) (k : Nat) (recv : SeL
   · next r hR => exact absurd ((getReply?_eq_some_iff _ _ _).mp hR) (h r)
   · rfl
 
-/-- The record writes no SchedContext: every context reads the same. -/
-theorem recordReplyStasher_getSchedContext? (st : SystemState) (code : Nat)
-    (recv : SeLe4n.ThreadId) (hObjInv : st.objects.invExt) (scId : SeLe4n.SchedContextId) :
-    (st.recordReplyStasher code recv).getSchedContext? scId = st.getSchedContext? scId := by
-  rcases recordReplyStasher_eq_or st code recv with h | ⟨rid, r, _, hR, hS⟩
-  · rw [h]
-  · unfold getSchedContext?
-    by_cases hEq : scId.toObjId = rid.toObjId
-    · rw [hEq, storeObject_objects_eq st _ _ _ hObjInv hS, hR]
-    · rw [storeObject_objects_ne st _ _ _ _ hEq hObjInv hS]
-
 theorem recordReplyStasher_scheduler (st : SystemState) (code : Nat) (recv : SeLe4n.ThreadId) :
     (st.recordReplyStasher code recv).scheduler = st.scheduler := by
   rcases recordReplyStasher_eq_or st code recv with h | ⟨rid, r, _, _, hS⟩
@@ -5193,67 +5114,6 @@ theorem linkServerStashedReply_kindPreservingWrite (st st' : SystemState)
         simp only [hT] at hStep
         exact hW1.trans (storeObject_kindPreservingWrite hInv1 hStep
           ((getTcb?_eq_some_iff st1 server sTcb).mp hT) rfl (by simp [KernelObject.objectType]))
-
-/-- **WS-RR RR8.16** (`v0.35.200`): none of the three link steps writes a CDT
-table — every one of their stores is a `storeObject`. -/
-theorem linkReply_cdt_eq (st st' : SystemState)
-    (rid : SeLe4n.ReplyId) (caller : SeLe4n.ThreadId)
-    (hStep : linkReply rid caller st = .ok ((), st')) :
-    st'.cdt = st.cdt := by
-  unfold linkReply at hStep
-  cases hGet : st.getReply? rid with
-  | none => rw [hGet] at hStep; simp at hStep
-  | some r =>
-    simp only [hGet] at hStep
-    cases hCond : r.isFree with
-    | true =>
-      rw [if_pos hCond] at hStep
-      exact storeObject_cdt_eq _ _ _ _ hStep
-    | false =>
-      rw [if_neg (by simp [hCond])] at hStep
-      simp at hStep
-
-theorem linkCallerReply_cdt_eq (st st' : SystemState)
-    (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
-    (hStep : linkCallerReply caller rid st = .ok ((), st')) :
-    st'.cdt = st.cdt := by
-  unfold linkCallerReply at hStep
-  cases hLink : linkReply rid caller st with
-  | error e => simp [hLink] at hStep
-  | ok p1 =>
-    obtain ⟨_, st1⟩ := p1
-    simp only [hLink] at hStep
-    have e1 := linkReply_cdt_eq st st1 rid caller hLink
-    cases hT : st1.getTcb? caller with
-    | none => simp [hT] at hStep
-    | some tcb =>
-      simp only [hT] at hStep
-      split at hStep
-      · exact (storeObject_cdt_eq _ _ _ _ hStep).trans e1
-      · simp at hStep
-
-theorem linkServerStashedReply_cdt_eq (st st' : SystemState)
-    (caller server : SeLe4n.ThreadId)
-    (hStep : linkServerStashedReply caller server st = .ok ((), st')) :
-    st'.cdt = st.cdt := by
-  unfold linkServerStashedReply at hStep
-  cases hStash : (st.getTcb? server).bind (·.pendingReceiveReply) with
-  | none => simp [hStash] at hStep
-  | some rid =>
-    simp only [hStash] at hStep
-    cases hLink : linkCallerReply caller rid st with
-    | error e => simp [hLink] at hStep
-    | ok p1 =>
-      obtain ⟨_, st1⟩ := p1
-      simp only [hLink] at hStep
-      have e1 := linkCallerReply_cdt_eq st st1 caller rid hLink
-      cases hT : st1.getTcb? server with
-      | none =>
-        simp only [hT, Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
-        rw [← hStep]; exact e1
-      | some sTcb =>
-        simp only [hT] at hStep
-        exact (storeObject_cdt_eq _ _ _ _ hStep).trans e1
 
 /-- **WS-RR RR8.16** (`v0.35.199`): `consumeReply` is a `kindPreservingWrite` —
 its one store replaces a Reply with that Reply's own consumed record. -/
@@ -6036,36 +5896,6 @@ theorem objectIndexLive_default : objectIndexLive default := by
   intro id hMem
   simp [default, Inhabited.default] at hMem
 
-/-- WS-H16/A-13: `storeObject` preserves `objectIndexLive`.
-
-After `storeObject oid obj st`, every ID in `st'.objectIndex` maps to a
-live object: the newly stored `oid` maps to `obj`, and all pre-existing
-IDs retain their objects because `HashMap.insert` does not erase other keys. -/
-theorem storeObject_preserves_objectIndexLive
-    (st st' : SystemState)
-    (oid : SeLe4n.ObjId)
-    (obj : KernelObject)
-    (hLive : objectIndexLive st)
-    (hObjInv : st.objects.invExt)
-    (hStep : storeObject oid obj st = .ok ((), st')) :
-    objectIndexLive st' := by
-  have hIdx := storeObject_objectIndex hStep
-  unfold storeObject at hStep; cases hStep
-  intro id hMem
-  rw [hIdx] at hMem
-  simp only [RHTable_getElem?_eq_get?]
-  by_cases hEq : (oid == id) = true
-  · have : oid = id := eq_of_beq hEq; subst this
-    rw [RHTable.getElem?_insert_self _ _ _ hObjInv]; simp
-  · rw [RHTable.getElem?_insert_ne _ _ _ _ hEq hObjInv]
-    have hOld : id ∈ st.objectIndex := by
-      split at hMem
-      · exact hMem
-      · rcases List.mem_cons.mp hMem with h | h
-        · exact absurd (by rw [h]; exact beq_self_eq_true _) hEq
-        · exact h
-    simpa [RHTable_getElem?_eq_get?] using hLive id hOld
-
 -- ============================================================================
 -- WS-UC UC2: the ghost bookkeeping agrees with the object table
 -- ============================================================================
@@ -6153,22 +5983,6 @@ theorem SystemState.bootEmpty_bookkeepingAgreesUnbounded :
     SystemState.bookkeepingAgreesUnbounded (SystemState.bootEmpty ()) :=
   SystemState.bootEmpty_bookkeepingAgrees.toUnbounded
 
-/-- WS-UC UC2: **the index is as long as the object table is large** on a state
-whose bookkeeping agrees: what lets the capacity check and every fuel the
-specification took from the index's length read `objects.size`. -/
-theorem SystemState.bookkeepingAgreesUnbounded.objectIndex_length {st : SystemState}
-    (h : SystemState.bookkeepingAgreesUnbounded st)
-    (hK : st.objects.invExtK) : st.objectIndex.length = st.objects.size := by
-  apply Nat.le_antisymm
-  · exact RHTable.length_le_size_of_nodup_present st.objects hK.1 _ h.nodup
-      (fun k hk => by simpa [RHTable_getElem?_eq_get?] using (h.index k).mp hk)
-  · have hInj : ∀ a b : SeLe4n.ObjId, a.val = b.val → a = b := fun a b e => SeLe4n.ObjId.ext e
-    have hS := RHTable.size_le_length_of_keys_mem (fun o : SeLe4n.ObjId => o.val) hInj
-      (st.objectIndex.map (·.val)) (List.Pairwise.map _ (fun a b hab e => hab (hInj a b e)) h.nodup)
-      st.objects hK.1 hK.2.1 (fun k v hkv => List.mem_map.mpr
-        ⟨k, (h.index k).mpr (by simp [RHTable_getElem?_eq_get?, hkv]), rfl⟩)
-    simpa using hS
-
 /-- WS-UC UC2: **the bookkeeping still agrees after a step that keeps the ghosts
 and the stored IDs**, given the type table still agrees: what every in-place
 step (a thread write, a run-queue link, a taint word) discharges. -/
@@ -6190,21 +6004,6 @@ theorem SystemState.bookkeepingAgreesUnbounded.of_frame {st st' : SystemState}
   indexSetInv := hS ▸ h.indexSetInv
   typesInv := hTI ▸ h.typesInv
   presized := ⟨Nat.le_trans h.presized.objectsBootSized hOC, Nat.le_trans h.presized.asidBootSized hAC⟩
-
-/-- The agreement and its count bound after a step that keeps the ghosts and
-the stored IDs: the index is the pre-state's, so the bound is too. -/
-theorem SystemState.bookkeepingAgrees.of_frame {st st' : SystemState}
-    (h : SystemState.bookkeepingAgrees st)
-    (hI : st'.objectIndex = st.objectIndex) (hS : st'.objectIndexSet = st.objectIndexSet)
-    (hP : ∀ x : SeLe4n.ObjId, (st'.objects[x]?).isSome = (st.objects[x]?).isSome)
-    (hT : SystemState.objectTypeMetadataConsistent st')
-    (hTI : st'.lifecycle.objectTypes = st.lifecycle.objectTypes := by first | rfl | assumption)
-    (hOC : st.objects.capacity ≤ st'.objects.capacity := by capacity_kept)
-    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept) :
-    SystemState.bookkeepingAgrees st' :=
-  { toUnbounded :=
-      h.toUnbounded.of_frame hI hS hP hT hTI hOC hAC
-    countBounded := hI ▸ h.countBounded }
 
 /-- WS-UC UC2: **the stored object IDs, read from the object table** — the
 executable reading of the ghost index, in the table's slot order.  On a state
@@ -6230,13 +6029,6 @@ theorem SystemState.bookkeepingAgreesUnbounded.objects_size_eq {st : SystemState
     st.objects.size = st.objectIndex.length := by
   rw [← SeLe4n.Model.toList_length st.objects hInv, ← (h.objectIds_perm hInv).length_eq,
     SystemState.objectIds, List.length_map]
-
-/-- **The object table holds at most `maxObjects` objects** on a state whose
-bookkeeping agrees and is bounded (`objectCountBounded`). -/
-theorem SystemState.bookkeepingAgrees.objects_size_le {st : SystemState}
-    (h : SystemState.bookkeepingAgrees st) (hInv : st.objects.invExt) :
-    st.objects.size ≤ maxObjects :=
-  h.objects_size_eq hInv ▸ h.countBounded
 
 /-- WS-UC UC2: **a step that moves no bookkeeping** — it writes none of the
 three ghosts and keeps every slot's kind: an empty slot stays empty and a stored
@@ -6633,14 +6425,6 @@ theorem rewriteObject_tcb_kindPreservingWrite {st : SystemState} {tid : SeLe4n.T
 
 -- The bookkeeping, unconditionally.
 
-theorem rewriteObject_preserves_objectCountBounded (st : SystemState) (id : SeLe4n.ObjId)
-    (new : KernelObject) (h : st.rewriteAdmissible id new) (hInv : st.objects.invExt)
-    (hB : objectCountBounded st) :
-    objectCountBounded (st.rewriteObject id new h) := by
-  obtain ⟨old, hOld, -, -⟩ := h
-  exact Nat.le_trans (RHTable.size_insert_le_of_get? st.objects id new old hInv
-    (by rw [← RHTable_getElem?_eq_get?]; exact hOld)) hB
-
 theorem rewriteObject_preserves_objectIndexSetSync (st : SystemState) (id : SeLe4n.ObjId)
     (new : KernelObject) (h : st.rewriteAdmissible id new)
     (hS : objectIndexSetSync st) :
@@ -6658,19 +6442,6 @@ theorem rewriteObject_preserves_objectIndexSetComplete (st : SystemState)
     obtain ⟨old, hOld, -, -⟩ := h
     exact hC id (by rw [hOld]; simp)
   · exact hC oid (by rwa [rewriteObject_objects_ne st id oid new h hEq hInv] at hNe)
-
-theorem rewriteObject_preserves_objectIndexLive (st : SystemState) (id : SeLe4n.ObjId)
-    (new : KernelObject) (h : st.rewriteAdmissible id new)
-    (hInv : st.objects.invExt) (hL : objectIndexLive st) :
-    objectIndexLive (st.rewriteObject id new h) := by
-  intro k hMem
-  have hMem' : k ∈ st.objectIndex := hMem
-  by_cases hEq : id = k
-  · subst hEq
-    rw [rewriteObject_objects_self st id new h hInv]
-    simp
-  · rw [rewriteObject_objects_ne st id k new h hEq hInv]
-    exact hL k hMem'
 
 theorem rewriteObject_preserves_objectTypeMetadataConsistent (st : SystemState)
     (id : SeLe4n.ObjId) (new : KernelObject) (h : st.rewriteAdmissible id new)
@@ -6745,20 +6516,6 @@ theorem getTcbWitnessed?_eq_none {st : SystemState} {tid : SeLe4n.ThreadId}
   split
   · next t hx => exact absurd ((getTcb?_eq_some_iff st tid t).mpr hx) (by rw [h]; simp)
   · rfl
-
-/-- The witnessed lookup IS the typed lookup, value for value. -/
-theorem getTcbWitnessed?_val (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (st.getTcbWitnessed? tid).map Subtype.val = st.getTcb? tid := by
-  unfold getTcbWitnessed?
-  split
-  · next t hx =>
-      simp only [Option.map_some]
-      exact ((getTcb?_eq_some_iff st tid t).mpr hx).symm
-  · next hne =>
-      simp only [Option.map_none]
-      cases hG : st.getTcb? tid with
-      | none => rfl
-      | some t => exact absurd ((getTcb?_eq_some_iff st tid t).mp hG) (hne t)
 
 /-- `getSchedContext?` with its own equation — `getTcbWitnessed?`'s twin, for the
 same reason. -/
@@ -7596,32 +7353,9 @@ theorem getNotificationWitnessed?_eq_some {st : SystemState} {id : SeLe4n.ObjId}
       rfl
   · next hne => exact absurd hx (hne n)
 
-theorem getNotificationWitnessed?_eq_none {st : SystemState} {id : SeLe4n.ObjId}
-    (h : st.getNotification? id = none) :
-    st.getNotificationWitnessed? id = none := by
-  unfold getNotificationWitnessed?
-  split
-  · next n hx =>
-      exact absurd ((getNotification?_eq_some_iff st id n).mpr hx) (by rw [h]; simp)
-  · rfl
-
 -- ----------------------------------------------------------------------------
 -- What a rewrite of one kind does to the typed lookups (`v0.35.71`)
 -- ----------------------------------------------------------------------------
-
-/-- One key holds one object: the two typed witnesses a multi-object transition
-carries put their keys apart, with no invariant consulted — `objects[k]?` is a
-function.  The kind-disjointness of the store on a reachable state, read off the
-witnesses a site already holds rather than assumed of the state. -/
-theorem getTcb?_getSchedContext?_keys_distinct {st : SystemState} {tid : SeLe4n.ThreadId}
-    {t : TCB} {scId : SeLe4n.SchedContextId} {sc : SeLe4n.Kernel.SchedContext}
-    (hT : st.getTcb? tid = some t) (hS : st.getSchedContext? scId = some sc) :
-    tid.toObjId ≠ scId.toObjId := by
-  intro hEq
-  have hT' := (getTcb?_eq_some_iff st tid t).mp hT
-  have hS' := (getSchedContext?_eq_some_iff st scId sc).mp hS
-  rw [hEq, hS'] at hT'
-  exact absurd (Option.some.inj hT') (fun hx => KernelObject.noConfusion hx)
 
 /-- Rewriting a SchedContext in place is invisible to every TCB lookup: at another
 key by the frame, and at the key itself because the admissibility witness says
@@ -7768,21 +7502,6 @@ theorem updateTcb_after_rewriteObject_schedContext_objects (st : SystemState)
     ((st.rewriteObject id (.schedContext sc') h).updateTcb tid f).objects
       = (st.objects.insert id (.schedContext sc')).insert tid.toObjId (.tcb (f t)) := by
   rw [updateTcb_after_rewriteObject_schedContext st id sc' h tid t f hInv hT]
-
-/-- The typed SchedContext rewrite over a state whose TCB at `id` was just
-rewritten in place. -/
-theorem updateSchedContext_after_rewriteObject_tcb (st : SystemState) (id : SeLe4n.ObjId)
-    (t' : TCB) (h : st.rewriteAdmissible id (.tcb t'))
-    (scId : SeLe4n.SchedContextId) (sc : SeLe4n.Kernel.SchedContext)
-    (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext)
-    (hInv : st.objects.invExt) (hS : st.getSchedContext? scId = some sc) :
-    (st.rewriteObject id (.tcb t') h).updateSchedContext scId f
-      = { st with objects :=
-            (st.objects.insert id (.tcb t')).insert scId.toObjId (.schedContext (f sc)) } := by
-  have hS' : (st.rewriteObject id (.tcb t') h).getSchedContext? scId = some sc := by
-    rw [rewriteObject_tcb_getSchedContext? st id t' h hInv scId]; exact hS
-  rw [updateSchedContext_eq_of_some hS']
-  rfl
 
 -- ----------------------------------------------------------------------------
 -- The pure spelling of the store — for a key that may hold nothing

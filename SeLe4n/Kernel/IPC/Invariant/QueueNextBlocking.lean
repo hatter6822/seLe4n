@@ -347,24 +347,6 @@ theorem storeTcbSignalWoken_ready_preserves_queueNextBlockingConsistent
         · rw [hFrame b.toObjId hEqB] at hB
           exact hInv a b tcbA tcbB hA hB hN
 
-/-- When tid has queueNext = none and no predecessor, preservation is unconditional. -/
-theorem storeTcbIpcStateAndMessage_nolinks_preserves_queueNextBlockingConsistent
-    (st st' : SystemState) (tid : SeLe4n.ThreadId)
-    (ipcState : ThreadIpcState) (msg : Option IpcMessage)
-    (hInv : queueNextBlockingConsistent st)
-    (hObjInv : st.objects.invExt)
-    (hStep : storeTcbIpcStateAndMessage st tid ipcState msg = .ok st')
-    (hNoNext : ∀ (tcb : TCB), st.objects[tid.toObjId]? = some (.tcb tcb) →
-      tcb.queueNext = none)
-    (hNoPrev : ∀ (a : SeLe4n.ThreadId) (tcbA : TCB),
-      st.objects[a.toObjId]? = some (.tcb tcbA) →
-      tcbA.queueNext ≠ some tid) :
-    queueNextBlockingConsistent st' :=
-  storeTcbIpcStateAndMessage_preserves_queueNextBlockingConsistent
-    st st' tid ipcState msg hInv hObjInv hStep
-    (fun _ tcbTid _ hTid hQN _ => absurd (hNoNext tcbTid hTid ▸ hQN) (by simp))
-    (fun a tcbA _ hA hQN _ => absurd hQN (hNoPrev a tcbA hA))
-
 -- ============================================================================
 -- Section: queueHeadBlockedConsistent primitive preservation
 -- ============================================================================

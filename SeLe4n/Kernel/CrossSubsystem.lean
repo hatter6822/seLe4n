@@ -83,55 +83,6 @@ theorem collectQueueMembers_none (objects : SeLe4n.Kernel.RobinHood.RHTable SeLe
     (fuel : Nat) : collectQueueMembers objects none fuel = some [] := by
   cases fuel <;> rfl
 
-/-- A walk that finished within its fuel finishes the same with more. -/
-theorem collectQueueMembers_fuel_mono
-    (objects : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject) :
-    ∀ (fuel fuel' : Nat) (start : Option SeLe4n.ThreadId) (members : List SeLe4n.ThreadId),
-      collectQueueMembers objects start fuel = some members → fuel ≤ fuel' →
-      collectQueueMembers objects start fuel' = some members := by
-  intro fuel
-  induction fuel with
-  | zero =>
-    intro fuel' start members h _
-    cases start with
-    | none => cases fuel' <;> simpa [collectQueueMembers] using h
-    | some _ => simp [collectQueueMembers] at h
-  | succ n ih =>
-    intro fuel' start members h hle
-    obtain ⟨m, rfl⟩ : ∃ m, fuel' = m + 1 := ⟨fuel' - 1, by omega⟩
-    cases start with
-    | none => simpa [collectQueueMembers] using h
-    | some tid =>
-      simp only [collectQueueMembers] at h ⊢
-      split at h
-      · rename_i tcb _
-        obtain ⟨rest, hRest, rfl⟩ := Option.map_eq_some_iff.mp h
-        rw [ih m tcb.queueNext rest hRest (by omega)]; rfl
-      · exact h
-
-/-- The walk reads only which objects are TCBs, and those TCBs. -/
-theorem collectQueueMembers_congr
-    (o o' : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
-    (h : ∀ (k : SeLe4n.ObjId) tcb, o'[k]? = some (.tcb tcb) ↔ o[k]? = some (.tcb tcb)) :
-    ∀ (fuel : Nat) (start : Option SeLe4n.ThreadId),
-      collectQueueMembers o' start fuel = collectQueueMembers o start fuel := by
-  intro fuel
-  induction fuel with
-  | zero => intro start; cases start <;> rfl
-  | succ n ih =>
-    intro start
-    cases start with
-    | none => rfl
-    | some tid =>
-      simp only [collectQueueMembers]
-      split
-      · rename_i tcb hT
-        rw [(h _ _).1 hT, ih]
-      · rename_i hT
-        split
-        · rename_i tcb hT'; exact absurd ((h _ _).2 hT') (hT tcb)
-        · rfl
-
 /-- WS-ZA ZA5.11: **the walk reads only each object's queue link** — which
 objects are TCBs and, of those, the next link — so two stores that agree there
 walk alike, whatever else their TCBs hold. -/
@@ -1302,37 +1253,6 @@ theorem preservesFieldsOutside_trans {fs : List StateField} {st st' st'' : Syste
   have e₂ := h₂ f hf
   cases f <;> exact e₂.trans e₁
 
-/-- **WS-RR RR7.19 — the payoff, and the reason an under-declared write-set is
-a soundness problem rather than stale documentation.**
-
-If a predicate reads only fields in `readFields`, and an operation writes only
-fields in `writeFields`, and the two are disjoint, then the operation preserves
-the predicate.  Both lists are premises: shrink the write-set to exclude a
-field the operation really writes and this theorem hands you a preservation
-conclusion the operation does not earn.
-
-`readsOnly` is supplied by the caller as the predicate's own frame lemma — the
-`*_frame` family below is exactly that shape — so the disjointness argument the
-`fieldsDisjoint` witnesses above make about *lists* becomes an argument about
-*states*. -/
-theorem predicateFramedByDisjointWrites
-    {P : SystemState → Prop} {readFields writeFields : List StateField}
-    (readsOnly : ∀ st st' : SystemState,
-      (∀ f ∈ readFields, SystemState.fieldEq f st st') → P st → P st')
-    (hDisjoint : fieldsDisjoint readFields writeFields = true)
-    {st st' : SystemState}
-    (hWrites : preservesFieldsOutside writeFields st st')
-    (hP : P st) : P st' := by
-  refine readsOnly st st' (fun f hf => hWrites f ?_) hP
-  -- `fieldsDisjoint` is `all/all` over `!=`, so membership on both sides is a
-  -- contradiction with the decided witness.
-  intro hIn
-  unfold fieldsDisjoint at hDisjoint
-  have h := List.all_eq_true.mp hDisjoint f hf
-  have h2 := List.all_eq_true.mp h f hIn
-  rw [bne_self_eq_false] at h2
-  exact Bool.noConfusion h2
-
 -- ============================================================================
 -- WS-RR RR7.19 — the write-sets, proved honest
 -- ============================================================================
@@ -1394,16 +1314,6 @@ theorem updateTcb_preservesFieldsOutside
     | rfl
     | exact (hg (by decide)).elim
 
-theorem updateSchedContext_preservesFieldsOutside
-    (st : SystemState) (scId : SeLe4n.SchedContextId)
-    (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) :
-    preservesFieldsOutside rewriteObject_modifiedFields st (st.updateSchedContext scId f) := by
-  rw [SystemState.updateSchedContext_eq_objects_update]
-  intro g hg
-  cases g <;> first
-    | rfl
-    | exact (hg (by decide)).elim
-
 /-- **WS-RR RR7.19**: `revokeService` writes nothing outside its declared set —
 the endpoint's record of the service, and no more. -/
 theorem revokeService_preservesFieldsOutside
@@ -1415,21 +1325,6 @@ theorem revokeService_preservesFieldsOutside
   cases f <;> first
     | rfl
     | exact (hf (by decide)).elim
-
-/-- `registerInterface` writes nothing outside its declared set — the interface
-registry, and no more. -/
-theorem registerInterface_preservesFieldsOutside
-    (spec : InterfaceSpec) (st st' : SystemState)
-    (hStep : registerInterface spec st = .ok ((), st')) :
-    preservesFieldsOutside registerInterface_modifiedFields st st' := by
-  unfold registerInterface at hStep
-  split at hStep
-  · cases hStep
-  · cases hStep
-    intro f hf
-    cases f <;> first
-      | rfl
-      | exact (hf (by decide)).elim
 
 -- ============================================================================
 -- WS-RR RR7 audit round (v0.34.109) — the other four write-sets, proved honest
@@ -2045,75 +1940,6 @@ theorem endpointReceiveDual_preservesFieldsOutside
 -- to operational frame independence
 -- ============================================================================
 
-/-- W2-A3: Frame lemma — if `objects` is preserved,
-    `noStaleEndpointQueueReferences` is preserved. -/
-theorem noStaleEndpointQueueReferences_frame
-    (st st' : SystemState)
-    (hObjects : st'.objects = st.objects)
-    (hInv : noStaleEndpointQueueReferences st) :
-    noStaleEndpointQueueReferences st' := by
-  intro oid ep hLookup
-  rw [hObjects] at hLookup
-  have h := hInv oid ep hLookup
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
-  exact ⟨fun tid hHead => hObjects ▸ h1 tid hHead,
-         fun tid hTail => hObjects ▸ h2 tid hTail,
-         fun tid hHead => hObjects ▸ h3 tid hHead,
-         fun tid hTail => hObjects ▸ h4 tid hTail,
-         fun members hMem tid hIn => hObjects ▸ h5 members (hObjects ▸ hMem) tid hIn,
-         fun members hMem tid hIn => hObjects ▸ h6 members (hObjects ▸ hMem) tid hIn⟩
-
-/-- An endpoint's `serviceRegistered` rewrite — the registry's one object write —
-keeps both queue-reference invariants: it keeps every key's presence, every
-TCB, and the queues of the endpoint it rewrites. -/
-theorem noStaleQueueReferences_of_serviceRecordRewrite {st st' : SystemState}
-    (hW : ServiceRecordRewrite st.objects st'.objects) (hInv : st.objects.invExt) :
-    (noStaleEndpointQueueReferences st → noStaleEndpointQueueReferences st') ∧
-    (noStaleNotificationWaitReferences st → noStaleNotificationWaitReferences st') := by
-  have hNone : ∀ k : SeLe4n.ObjId, st.objects[k]? ≠ none → st'.objects[k]? ≠ none := by
-    intro k hk
-    rcases hW.lookup hInv k with h | ⟨_, _, _, h⟩ <;> rw [h]
-    · exact hk
-    · simp
-  have hTcb : ∀ (k : SeLe4n.ObjId) tcb,
-      st'.objects[k]? = some (.tcb tcb) ↔ st.objects[k]? = some (.tcb tcb) := by
-    intro k tcb
-    rcases hW.lookup hInv k with h | ⟨_, _, h0, h⟩ <;> rw [h]
-    rw [h0]; simp
-  have hSize := hW.size_le hInv
-  refine ⟨fun hP oid ep' hE' => ?_, fun hP oid n hN' tid hMem => ?_⟩
-  · obtain ⟨ep, hE, hS, hR⟩ : ∃ ep, st.objects[oid]? = some (.endpoint ep) ∧
-        ep'.sendQ = ep.sendQ ∧ ep'.receiveQ = ep.receiveQ := by
-      rcases hW.lookup hInv oid with h | ⟨ep, c, h0, h⟩
-      · exact ⟨ep', h ▸ hE', rfl, rfl⟩
-      · rw [h] at hE'; cases hE'; exact ⟨ep, h0, rfl, rfl⟩
-    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hP oid ep hE
-    refine ⟨fun t ht => hNone _ (h1 t (hS ▸ ht)), fun t ht => hNone _ (h2 t (hS ▸ ht)),
-      fun t ht => hNone _ (h3 t (hR ▸ ht)), fun t ht => hNone _ (h4 t (hR ▸ ht)),
-      fun ms hm t ht => hNone _ (h5 ms ?_ t ht), fun ms hm t ht => hNone _ (h6 ms ?_ t ht)⟩
-    · rw [collectQueueMembers_congr _ _ hTcb, hS] at hm
-      exact collectQueueMembers_fuel_mono _ _ _ _ _ hm hSize
-    · rw [collectQueueMembers_congr _ _ hTcb, hR] at hm
-      exact collectQueueMembers_fuel_mono _ _ _ _ _ hm hSize
-  · have hN : st.objects[oid]? = some (.notification n) := by
-      rcases hW.lookup hInv oid with h | ⟨_, _, _, h⟩
-      · exact h ▸ hN'
-      · rw [h] at hN'; cases hN'
-    exact hNone _ (hP oid n hN tid hMem)
-
-/-- AE5-C: Frame lemma — if `serviceRegistry` and `interfaceRegistry` are preserved,
-    `registryInterfaceValid` is preserved. -/
-theorem registryInterfaceValid_frame
-    (st st' : SystemState)
-    (hSvcReg : st'.serviceRegistry = st.serviceRegistry)
-    (hIfaceReg : st'.interfaceRegistry = st.interfaceRegistry)
-    (hInv : registryInterfaceValid st) :
-    registryInterfaceValid st' := by
-  intro sid reg hLookup
-  rw [hSvcReg] at hLookup
-  obtain ⟨spec, hSpec⟩ := hInv sid reg hLookup
-  exact ⟨spec, hIfaceReg ▸ hSpec⟩
-
 -- ============================================================================
 -- W2-A4/A5: Disjointness-driven frame independence verification
 -- ============================================================================
@@ -2161,58 +1987,11 @@ asks: *may this operation and that invariant be reasoned about independently?*
 The `fieldsDisjoint` witnesses further up decide it for lists; these decide it
 for states. -/
 
-/-- `noStaleEndpointQueueReferences` reads exactly its declared read-set, the
-object store: its frame lemma restated at the list. -/
-theorem noStaleEndpointQueueReferences_readsOnly (st st' : SystemState)
-    (hFields : ∀ f ∈ noStaleEndpointQueueReferences_fields, SystemState.fieldEq f st st')
-    (hInv : noStaleEndpointQueueReferences st) :
-    noStaleEndpointQueueReferences st' :=
-  noStaleEndpointQueueReferences_frame st st' (hFields .objects (by decide)) hInv
-
-/-- **WS-RR RR7.19 — the consumer of both families.**
-
-`registerInterface` writes only `registerInterface_modifiedFields`;
-`noStaleEndpointQueueReferences` reads only
-`noStaleEndpointQueueReferences_fields`; the two are disjoint, decided.
-Therefore `registerInterface` preserves the invariant — with no hand-written
-argument about *which* fields, and no opportunity to forget one.
-
-The under-declaration WS-RR RR7.19 fixed is what the theorem guards against:
-had `registerInterface_modifiedFields` omitted a field this predicate reads,
-this shape would have licensed a conclusion the operation does not earn.
-(Until WS-ZA ZA5.4 part 32 the consumer was the service graph's dependency
-consistency, which the graph's removal deleted; until WS-ZA ZA5.9 it was
-`storeObject` against `registryInterfaceValid`, which since the registry is read
-off the endpoints reads `objects`, so that pair is no longer disjoint — a
-`storeObject` of an endpoint can write a registration.) -/
-theorem registerInterface_preserves_noStaleEndpointQueueReferences
-    (spec : InterfaceSpec) (st st' : SystemState)
-    (hStep : registerInterface spec st = .ok ((), st'))
-    (hInv : noStaleEndpointQueueReferences st) :
-    noStaleEndpointQueueReferences st' :=
-  predicateFramedByDisjointWrites
-    (readFields := noStaleEndpointQueueReferences_fields)
-    (writeFields := registerInterface_modifiedFields)
-    noStaleEndpointQueueReferences_readsOnly (by decide)
-    (registerInterface_preservesFieldsOutside spec st st' hStep) hInv
-
 /-- The pair the consumer above was before WS-ZA ZA5.9 is no longer disjoint:
 `registryInterfaceValid` reads the endpoints' records, which `storeObject`
 writes.  Kept as a decided witness, as for the queue invariant below. -/
 theorem storeObject_not_framed_from_registryInterfaceValid :
     fieldsDisjoint registryInterfaceValid_fields storeObject_modifiedFields = false := by decide
-
-/-- `revokeService` writes the object store — the endpoint's record of the
-service — so its write-set is *not* disjoint from the queue invariant's reads;
-the revoke keeps it because the one object it writes keeps its queues. -/
-theorem revokeService_preserves_noStaleEndpointQueueReferences
-    (sid : ServiceId) (st st' : SystemState)
-    (hStep : revokeService sid st = .ok ((), st'))
-    (hObjInv : st.objects.invExt)
-    (hInv : noStaleEndpointQueueReferences st) :
-    noStaleEndpointQueueReferences st' :=
-  (noStaleQueueReferences_of_serviceRecordRewrite
-    (revokeService_serviceRecordRewrite hStep) hObjInv).1 hInv
 
 /-- **WS-RR RR7.19 (the load-bearing negative)**: the disjointness premise is
 not decoration.  `storeObject` writes `.objects`, and
@@ -2231,30 +2010,6 @@ theorem storeObject_not_framed_from_noStaleEndpointQueueReferences :
 -- Z9-F: Frame lemmas for new SchedContext cross-subsystem predicates
 -- ============================================================================
 
-/-- Z9-F: Frame lemma — if `objects` is preserved,
-    `schedContextStoreConsistent` is preserved. Both TCB lookups and
-    SchedContext lookups are in the objects table. -/
-theorem schedContextStoreConsistent_frame
-    (st st' : SystemState)
-    (hObjects : st'.objects = st.objects)
-    (hInv : schedContextStoreConsistent st) :
-    schedContextStoreConsistent st' := by
-  intro tid tcb hLookup scId hBinding
-  rw [hObjects] at hLookup
-  obtain ⟨sc, hSc⟩ := hInv tid tcb hLookup scId hBinding
-  exact ⟨sc, hObjects ▸ hSc⟩
-
-/-- Z9-F: Frame lemma — if `objects` is preserved,
-    `schedContextNotDualBound` is preserved. All TCB binding lookups
-    are in the objects table. -/
-theorem schedContextNotDualBound_frame
-    (st st' : SystemState)
-    (hObjects : st'.objects = st.objects)
-    (hInv : schedContextNotDualBound st) :
-    schedContextNotDualBound st' := by
-  intro tid₁ tid₂ tcb₁ tcb₂ scId h₁ h₂ hB₁ hB₂
-  exact hInv tid₁ tid₂ tcb₁ tcb₂ scId (hObjects ▸ h₁) (hObjects ▸ h₂) hB₁ hB₂
-
 /-- Z9-F: Frame lemma — if `scheduler.runnable` and `objects` are preserved,
     `schedContextRunQueueConsistent` is preserved. -/
 theorem schedContextRunQueueConsistent_frame
@@ -2271,19 +2026,6 @@ theorem schedContextRunQueueConsistent_frame
 -- ============================================================================
 -- X2-G/X2-H: revokeService preserves noStaleNotificationWaitReferences
 -- ============================================================================
-
-/-- X2-G/X2-H: Service revocation preserves notification wait-list validity.
-    `revokeService`'s one object write is its endpoint's `serviceRegistered`, which
-    keeps every notification and every key's presence — no notification
-    wait-list cleanup is needed during service revocation. -/
-theorem revokeService_preserves_noStaleNotificationWaitReferences
-    (st st' : SystemState) (svcId : ServiceId)
-    (hObjInv : st.objects.invExt)
-    (hPre : noStaleNotificationWaitReferences st)
-    (hStep : revokeService svcId st = .ok ((), st')) :
-    noStaleNotificationWaitReferences st' :=
-  (noStaleQueueReferences_of_serviceRecordRewrite
-    (revokeService_serviceRecordRewrite hStep) hObjInv).2 hPre
 
 -- ============================================================================
 -- X3-C (H-4, part 1): Sharing predicate pair preservation

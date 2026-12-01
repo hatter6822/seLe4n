@@ -26,12 +26,6 @@ run-queue slot to `remove tid`. -/
       (st.scheduler.runQueueOnCore bootCoreId).remove tid := by
   simp [removeRunnable]
 
-theorem removeRunnable_scheduler_current
-    (st : SystemState) (tid : SeLe4n.ThreadId) :
-    ((removeRunnable st tid).scheduler.currentOnCore bootCoreId) =
-      if (st.scheduler.currentOnCore bootCoreId) = some tid then none else (st.scheduler.currentOnCore bootCoreId) := by
-  simp [removeRunnable]
-
 /-- WS-G4: Flat-list version of `removeRunnable_mem` for proof compatibility.
     Works with `.runnable` (= `runQueue.toList`) instead of `.runQueue` (HashSet). -/
 theorem removeRunnable_runnable_mem
@@ -40,41 +34,6 @@ theorem removeRunnable_runnable_mem
     x ∈ st.scheduler.runnable ∧ x ≠ tid := by
   simp only [SchedulerState.runnable, removeRunnable_runQueueOnCore, RunQueue.toList_remove,
     List.mem_filter, ne_eq, decide_eq_true_eq]
-
-theorem removeRunnable_nodup
-    (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hNodup : st.scheduler.runnable.Nodup) :
-    (removeRunnable st tid).scheduler.runnable.Nodup := by
-  simp only [SchedulerState.runnable, removeRunnable_runQueueOnCore, RunQueue.toList_remove] at *
-  exact hNodup.sublist List.filter_sublist
-
-theorem ensureRunnable_scheduler_current
-    (st : SystemState) (tid : SeLe4n.ThreadId) :
-    ((ensureRunnable st tid).scheduler.currentOnCore bootCoreId) = (st.scheduler.currentOnCore bootCoreId) := by
-  unfold ensureRunnable
-  split
-  · rfl
-  · split
-    · split
-      · simp [SystemState.runEnqueueAdmitted_scheduler]
-      · rfl
-    · rfl
-
-theorem ensureRunnable_nodup
-    (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hNodup : st.scheduler.runnable.Nodup) :
-    (ensureRunnable st tid).scheduler.runnable.Nodup := by
-  unfold ensureRunnable
-  split
-  · exact hNodup
-  · rename_i hNotMem
-    split
-    · rename_i tcb hTcb
-      split
-      · simp only [SchedulerState.runnable, SchedulerState.markReschedulePendingOnCore_runQueueOnCore, SystemState.runEnqueueAdmitted_scheduler, SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
-        exact RunQueue.toList_nodup _
-      · exact hNodup
-    · exact hNodup
 
 /-- Alias referencing the canonical `ThreadId.toObjId_injective` in Prelude. -/
 theorem threadId_toObjId_injective {a b : SeLe4n.ThreadId}
@@ -130,47 +89,6 @@ theorem removeRunnable_not_mem_self
     tid ∉ (removeRunnable st tid).scheduler.runnable := by
   simp only [SchedulerState.runnable, removeRunnable_runQueueOnCore]
   exact RunQueue.not_mem_remove_toList (st.scheduler.runQueueOnCore bootCoreId) tid
-
-/-- WS-H12b: If a thread is not in the runnable queue, it remains absent after
-    `ensureRunnable` on a *different* thread. Contrapositive of `ensureRunnable_mem_reverse`. -/
-theorem ensureRunnable_not_mem_of_not_mem
-    (st : SystemState) (tid x : SeLe4n.ThreadId)
-    (hNotMem : x ∉ st.scheduler.runnable) (hNe : x ≠ tid) :
-    x ∉ (ensureRunnable st tid).scheduler.runnable := by
-  intro hContra
-  rcases ensureRunnable_mem_reverse st tid x hContra with hOld | hEq
-  · exact hNotMem hOld
-  · exact hNe hEq
-
-/-- WS-H12b: If a thread is not in the runnable queue, it remains absent after
-    `removeRunnable` (which only removes threads). -/
-theorem removeRunnable_not_mem_of_not_mem
-    (st : SystemState) (tid x : SeLe4n.ThreadId)
-    (hNotMem : x ∉ st.scheduler.runnable) :
-    x ∉ (removeRunnable st tid).scheduler.runnable := by
-  intro hContra
-  exact hNotMem ((removeRunnable_runnable_mem st tid x).mp hContra).1
-
-/-- WS-E3/H-09: If a TCB exists at `tid.toObjId` in the pre-state, then a TCB still
-    exists there after `storeTcbIpcState` (though the ipcState may have changed). -/
-theorem storeTcbIpcState_tcb_exists_at_target
-    (st st' : SystemState) (tid : SeLe4n.ThreadId) (ipc : ThreadIpcState)
-    (hObjInv : st.objects.invExt)
-    (hStep : storeTcbIpcState st tid ipc = .ok st')
-    (_hTcb : ∃ tcb, st.objects[tid.toObjId]? = some (.tcb tcb)) :
-    ∃ tcb', st'.objects[tid.toObjId]? = some (.tcb tcb') := by
-  unfold storeTcbIpcState modifyTcb at hStep
-  cases hLookup : lookupTcb st tid with
-  | none =>
-    simp [hLookup] at hStep
-  | some tcb =>
-    simp only [hLookup] at hStep
-    cases hStore : storeObject tid.toObjId (.tcb (tcb.setIpcState ipc)) st with
-    | error e => simp [hStore] at hStep
-    | ok pair =>
-      simp only [hStore] at hStep
-      have := Except.ok.inj hStep; subst this
-      exact ⟨(tcb.setIpcState ipc), storeObject_objects_eq' st tid.toObjId _ pair hObjInv hStore⟩
 
 -- ============================================================================
 -- WS-F1: Supporting lemmas for storeTcbIpcStateAndMessage / storeTcbPendingMessage
@@ -370,16 +288,6 @@ theorem storeTcbSignalWoken_ipcState_eq
   obtain ⟨t0, _, _, hAt, _⟩ := modifyTcb_objects hObjInv hStep
   rw [hAt] at hTcb; cases hTcb; rfl
 
-/-- The thread a signal wakes is still a TCB after its store. -/
-theorem storeTcbSignalWoken_tcb_exists_at_target
-    (st st' : SystemState) (tid : SeLe4n.ThreadId) (badge : SeLe4n.Badge)
-    (hObjInv : st.objects.invExt)
-    (hStep : storeTcbSignalWoken st tid badge = .ok st')
-    (_hTcb : ∃ tcb, st.objects[tid.toObjId]? = some (.tcb tcb)) :
-    ∃ tcb', st'.objects[tid.toObjId]? = some (.tcb tcb') := by
-  obtain ⟨t0, _, _, hAt, _⟩ := modifyTcb_objects hObjInv hStep
-  exact ⟨_, hAt⟩
-
 /-- Finding F-1: TCB existence at target after `storeTcbReceiveComplete`.
 Mirror of `storeTcbIpcStateAndMessage_tcb_exists_at_target`. -/
 theorem storeTcbReceiveComplete_tcb_exists_at_target
@@ -400,27 +308,6 @@ theorem storeTcbReceiveComplete_tcb_exists_at_target
       simp only [hStore] at hStep
       have := Except.ok.inj hStep; subst this
       exact ⟨_, storeObject_objects_eq' st tid.toObjId _ pair hObjInv hStore⟩
-
-/-- AK1-D: storeTcbIpcStateAndMessage forward-preserves TCB existence.
-    Mirrors `storeTcbPendingMessage_tcb_forward`: a TCB at any `oid` in the
-    pre-state still has a TCB at `oid` in the post-state. Used by
-    rendezvous-handshake preservation proofs that forward the current
-    thread's TCB witness through the receiver-side store. -/
-theorem storeTcbIpcStateAndMessage_tcb_forward
-    (st st' : SystemState) (tid : SeLe4n.ThreadId)
-    (ipc : ThreadIpcState) (msg : Option IpcMessage)
-    (oid : SeLe4n.ObjId) (tcb : TCB)
-    (hObjInv : st.objects.invExt)
-    (hStep : storeTcbIpcStateAndMessage st tid ipc msg = .ok st')
-    (hTcb : st.objects[oid]? = some (.tcb tcb)) :
-    ∃ tcb', st'.objects[oid]? = some (.tcb tcb') := by
-  by_cases hEq : oid = tid.toObjId
-  · subst hEq
-    exact storeTcbIpcStateAndMessage_tcb_exists_at_target st st' tid ipc msg
-      hObjInv hStep ⟨tcb, hTcb⟩
-  · exact ⟨tcb, by
-      rw [storeTcbIpcStateAndMessage_preserves_objects_ne st st' tid ipc msg oid hEq hObjInv hStep]
-      exact hTcb⟩
 
 -- ============================================================================
 -- Objects invariant preservation for TCB store operations

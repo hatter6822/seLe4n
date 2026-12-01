@@ -775,13 +775,6 @@ theorem computeMaxWaiterPriorityOnCore_value (st : SystemState) (c : CoreId) (ti
 
 -- Monotonicity + membership lemmas for the per-core slice fold.
 
-private theorem sliceBody_mono (st : SystemState) (c : CoreId) (w : ThreadId) {n n' : Nat}
-    (h : n ≤ n') : sliceBody st c n w ≤ sliceBody st c n' w := by
-  unfold sliceBody
-  split
-  · exact Nat.max_le.mpr ⟨Nat.le_trans h (Nat.le_max_left _ _), Nat.le_max_right _ _⟩
-  · exact h
-
 private theorem start_le_foldl_sliceBody (st : SystemState) (c : CoreId) :
     ∀ (l : List ThreadId) (s : Nat), s ≤ l.foldl (sliceBody st c) s := by
   intro l

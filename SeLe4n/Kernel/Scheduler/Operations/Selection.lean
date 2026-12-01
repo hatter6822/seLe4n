@@ -891,26 +891,6 @@ theorem chooseThreadEffective_eq_chooseThreadEffectiveOnCore_bootCore (st : Syst
        | .error e => .error e
        | .ok result => .ok (result, st)) := rfl
 
-/-- Z4-D/E: `chooseThreadEffective` is read-only — preserves state. -/
-theorem chooseThreadEffective_preserves_state
-    (st st' : SystemState)
-    (next : Option SeLe4n.ThreadId)
-    (hStep : chooseThreadEffective st = .ok (next, st')) :
-    st' = st := by
-  unfold chooseThreadEffective chooseThreadEffectiveOnCore at hStep
-  cases hPick : chooseBestInWalksEffective st (st.runMaxBucketWalk bootCoreId)
-      (st.runQueueWalk bootCoreId) (st.scheduler.activeDomainOnCore bootCoreId) with
-  | error e => simp [hPick] at hStep
-  | ok best =>
-      cases best with
-      | none =>
-          rcases (by simpa [hPick] using hStep : none = next ∧ st = st') with ⟨_, hSt⟩
-          simpa using hSt.symm
-      | some triple =>
-          obtain ⟨tid, prio, dl⟩ := triple
-          rcases (by simpa [hPick] using hStep : some tid = next ∧ st = st') with ⟨_, hSt⟩
-          simpa using hSt.symm
-
 /-- WS-H12c/H-03/V5-D: Save the outgoing (current) thread's machine registers into
 its TCB `registerContext` field. If no thread is current, returns the state
 unchanged. This is an internal helper used inline by `schedule`.
@@ -2418,21 +2398,6 @@ and the cancellation composite ends in this removal. -/
     determineTargetCore (descheduleAtPlacement st tid) x = determineTargetCore st x :=
   determineTargetCore_of_objectsAgreeOffRunLinks
     (descheduleAtPlacement_objectsAgreeOffRunLinks st tid) x
-
-
-/-- **WS-RR RR8.12**: the bare removal moves no thread's home core either.
-
-`removeRunnableOnCore` writes only `scheduler`, and `determineTargetCore` reads
-`cpuAffinity` through the object store -- so a *pre-state* scheduler footprint
-may name a core that a deschedule-shaped step later writes at, rather than
-assuming the two coincide.  The sibling of
-`descheduleAtPlacement_determineTargetCore` above, at the primitive that one
-composes. -/
-@[simp] theorem removeRunnableOnCore_determineTargetCore (st : SystemState)
-    (tid x : SeLe4n.ThreadId) (c : CoreId) :
-    determineTargetCore (removeRunnableOnCore st tid c) x = determineTargetCore st x :=
-  determineTargetCore_of_objectsAgreeOffRunLinks
-    (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c) x
 
 
 /-- `placedCoreOf?` reads each thread's run-queue core (from its TCB) and each

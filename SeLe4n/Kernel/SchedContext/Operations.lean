@@ -185,14 +185,6 @@ theorem bind_heldReleaseKey?_none {st : SystemState} {scId : SchedContextId}
   | none => rfl
   | some t => rw [SystemState.bind_heldReleaseKey?_bound e] at hU; cases hU
 
-/-- WS-ZA ZA6.4: purging a context with nothing pending while bound keeps the
-refill state sound off every set. -/
-theorem purgeReplenishment_refillsSoundExcept {S : SchedContextId → Prop} {st : SystemState}
-    (hR : st.releaseQueueRefined) (scId : SchedContextId)
-    (hU : (st.getSchedContext? scId).bind SchedContext.boundReleaseKey? = none)
-    (h : st.refillsSoundExcept S) : (purgeReplenishment st scId).refillsSoundExcept S :=
-  purgeReplenishment_refillsSoundExceptHeld hR scId (bind_heldReleaseKey?_none hU) h
-
 /-- WS-ZA ZA6.33: the purge of a context with no held place is a run-queue
 stage. -/
 theorem purgeReplenishment_runQueueStageHeld (st : SystemState) (scId : SchedContextId)
@@ -1104,39 +1096,6 @@ theorem schedContextConfigure_of_admitted (st : SystemState) (vScId : ValidObjId
 -- it is bound to and the loaned one stays with its holder.
 
 
-/-- A thread the bind places is no idle thread: an idle thread is never queued. -/
-theorem bindPlacesParkedThread_not_idle {st : SystemState} {tid : SeLe4n.ThreadId}
-    {tcb : TCB} {sc : SchedContext} (h : bindPlacesParkedThread st tid tcb sc = true) :
-    isIdleThreadId tid = false := by
-  unfold bindPlacesParkedThread at h
-  cases hI : isIdleThreadId tid
-  · rfl
-  · rw [hI] at h; cases h
-
-/-- **Cut B2**: a thread already placed is not placed again — the re-bucket arm's
-subject, and the conjunct that keeps a running thread off a run queue. -/
-@[simp] theorem bindPlacesParkedThread_of_placed (st : SystemState) (tid : SeLe4n.ThreadId)
-    (tcb : TCB) (sc : SchedContext) (c : Concurrency.CoreId)
-    (h : placedCoreOf? st tid = some c) :
-    bindPlacesParkedThread st tid tcb sc = false := by
-  unfold bindPlacesParkedThread
-  rw [h]
-  simp
-
-/-- **Cut B2**: nor is a thread blocked in IPC. -/
-@[simp] theorem bindPlacesParkedThread_of_blocked (st : SystemState) (tid : SeLe4n.ThreadId)
-    (tcb : TCB) (sc : SchedContext) (h : tcb.ipcState ≠ .ready) :
-    bindPlacesParkedThread st tid tcb sc = false := by
-  unfold bindPlacesParkedThread
-  simp [h, TCB.isRunnable]
-
-/-- **Cut B2**: nor a suspended one. -/
-@[simp] theorem bindPlacesParkedThread_of_inactive (st : SystemState) (tid : SeLe4n.ThreadId)
-    (tcb : TCB) (sc : SchedContext) (h : tcb.threadState = SeLe4n.Model.ThreadState.Inactive) :
-    bindPlacesParkedThread st tid tcb sc = false := by
-  unfold bindPlacesParkedThread
-  simp [h, TCB.isRunnable]
-
 /-- **PR #900 review (`v0.36.1`)**: nor a thread whose reservation has no budget
 left — it would sit on a run queue the selector skips it on, with nothing due to
 refill it. -/
@@ -1156,27 +1115,6 @@ theorem bindPlacesParkedThread_budget_eq_hasSufficientBudget (st : SystemState) 
     (hBind : tcb.schedContextBinding = .bound scId) (hSc : st.getSchedContext? scId = some sc) :
     hasSufficientBudget st tcb = sc.budgetRemaining.isPositive := by
   simp [hasSufficientBudget, hBind, hSc]
-
-/-- **Cut B2**: the guard reads only the SCHEDULER, two fields of the TCB it is
-handed and the budget of the reservation it is handed, so it is insensitive to
-the bind's own object writes.
-
-Which is what lets the transition evaluate it at its intermediate state and a
-caller check it at the pre-state: the bind rewrites a SchedContext and the
-thread's `schedContextBinding` / `priority`, and none of the four conjuncts reads
-any of them.  The fourth reads `sc` — the record the bind resolved before either
-write, an *argument* rather than a store lookup — and the bind's own rewrite of
-that SchedContext changes `boundThread`, never
-`budgetRemaining`. -/
-theorem bindPlacesParkedThread_congr {st st' : SystemState} (tid : SeLe4n.ThreadId)
-    (tcb : TCB) (sc : SchedContext) (h : st'.scheduler = st.scheduler)
-    (hQ : SystemState.RunCoresAgree st' st) :
-    bindPlacesParkedThread st' tid tcb sc = bindPlacesParkedThread st tid tcb sc := by
-  unfold bindPlacesParkedThread placedCoreOf?
-  have hF : (fun c => st'.queuedOn c tid || st'.scheduler.currentOnCore c == some tid) =
-      (fun c => st.queuedOn c tid || st.scheduler.currentOnCore c == some tid) := by
-    funext c; rw [hQ.queuedOn, h]
-  rw [hF]
 
 /-- Z5-G1/G2/G3: Bind a thread to a SchedContext.
 1. Precondition: SchedContext has no bound thread, TCB is unbound
@@ -1933,39 +1871,6 @@ across a write and each is written in its slot
 -- WS-RR RR8.12 Cut B2: the placement's payoff
 -- ============================================================================
 
-/-- The placement arm's shape: a link enqueue on core `c`, carrying the home
-core's reschedule-pending mark (the KSC-1 accumulator) — the mark leaves every
-run queue as it was. -/
-private theorem runnableOnSomeCore_of_enqueue_marked (s : SystemState)
-    (c c' : SeLe4n.Kernel.Concurrency.CoreId) (tid : SeLe4n.ThreadId) (pr : SeLe4n.Priority)
-    (hT : (s.getTcb? tid).isSome) (hI : isIdleThreadId tid = false) :
-    runnableOnSomeCore ((s.runEnqueueOnCore c tid pr).markReschedulePendingOnCore c') tid = true := by
-  -- Admitted, the enqueue places the thread on `c`; declined, its links already
-  -- name the core whose queue holds it.
-  obtain ⟨c0, hc0⟩ := SystemState.runEnqueueOnCore_queuedOn_somewhere pr hT hI
-  rw [runnableOnSomeCore]
-  exact List.any_eq_true.mpr ⟨c0, SeLe4n.Kernel.Concurrency.mem_allCores c0, hc0⟩
-
-/-- The bind's two object writes — the reservation rewrite and the thread's
-binding — move no run-queue link, so they keep the link agreement and the
-thread's TCB. -/
-private theorem bindWrites_runQueueRefined (st : SystemState) (id : SeLe4n.ObjId)
-    (sc' : SchedContext) (pf : st.rewriteAdmissible id (.schedContext sc'))
-    (t : SeLe4n.ThreadId) (f : TCB → TCB) (hf : ∀ x c, (f x).runLinkOn c = x.runLinkOn c)
-    (hInv : st.objects.invExt) (hR : st.runQueueRefined) (hT : (st.getTcb? t).isSome) :
-    ((st.rewriteObject id (.schedContext sc') pf).updateTcb t f).runQueueRefined ∧
-      (((st.rewriteObject id (.schedContext sc') pf).updateTcb t f).getTcb? t).isSome := by
-  have hInv1 := SystemState.rewriteObject_preserves_objects_invExt st id _ pf hInv
-  have hR1 : (st.rewriteObject id (.schedContext sc') pf).runQueueRefined :=
-    SystemState.runQueueRefined_of_frame (st := st) (fun c x => by
-      unfold SystemState.runLinkOn
-      rw [SystemState.rewriteObject_schedContext_getTcb? st id sc' pf hInv]) rfl rfl hR
-  refine ⟨SystemState.updateTcb_runQueueRefined hInv1 hf hR1, ?_⟩
-  rw [SystemState.updateTcb_getTcb?_self _ _ _ hInv1,
-    SystemState.rewriteObject_schedContext_getTcb? st id sc' pf hInv]
-  obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp hT
-  rw [hx]; rfl
-
 /-- The bind's two object writes keep every thread's run-queue core. -/
 private theorem bindWrites_runCoresAgree (st : SystemState) (id : SeLe4n.ObjId)
     (sc' : SchedContext) (pf : st.rewriteAdmissible id (.schedContext sc'))
@@ -1976,73 +1881,6 @@ private theorem bindWrites_runCoresAgree (st : SystemState) (id : SeLe4n.ObjId)
     (SystemState.updateTcb_runCoreCode _ t f hf
       (SystemState.rewriteObject_preserves_objects_invExt st id _ pf hInv))
     (fun y => by rw [SystemState.rewriteObject_schedContext_getTcb? st id sc' pf hInv])
-
-/-- **Cut B2 (`v0.35.182`): a parked runnable thread the bind admits ends up on a
-run queue.**
-
-The statement the cut exists for, and the one whose negation was the registered
-divergence: `chooseThreadOnCore` selects exclusively from `runQueueOnCore` and
-never scans ready TCBs, so *on some core's run queue* is exactly *schedulable
-again*.  Before this cut a bind left such a thread on none, and nothing else
-could put it there — `.tcbResume` demands `.Inactive` and the reclaim that
-parked it has already run.
-
-Stated over `runnableOnSomeCore` rather than over the home core so it needs no
-`invExt`: the transport of `determineTargetCore` across the bind's two object
-writes is what would require one, and *which* queue the thread lands on is not
-what the claim is about.  `schedContextBind_confinedToCores` already pins the
-core, at the write set the footprint declares. -/
-theorem schedContextBind_places_parked_thread
-    (vScId : ValidObjId) (vThreadId : ValidThreadId) (st st' : SystemState) (tcb : TCB)
-    (scB : SchedContext)
-    (hTcb : st.getTcb? vThreadId.val = some tcb)
-    (hScB : st.getSchedContext? (SchedContextId.ofObjId vScId.val) = some scB)
-    (hPark : bindPlacesParkedThread st vThreadId.val tcb (scB.releaseReadyHead st.machine.timer)
-      = true)
-    (hInv : st.objects.invExt) (hR : st.runQueueRefined)
-    (h : schedContextBind vScId vThreadId st = .ok ((), st')) :
-    runnableOnSomeCore st' vThreadId.val = true := by
-  unfold schedContextBind at h
-  split at h
-  · rename_i sc hSc _
-    obtain rfl : sc = scB := by rw [hSc] at hScB; exact Option.some.inj hScB
-    split at h
-    · exact absurd h (by simp)
-    · split at h
-      · rename_i tcb' hTcb'
-        obtain rfl : tcb' = tcb := by rw [hTcb'] at hTcb; exact Option.some.inj hTcb
-        split at h
-        · dsimp only at h
-          rw [Except.ok.injEq, Prod.mk.injEq] at h
-          rw [← h.2, releasePlace_runnableOnSomeCore]
-          -- The guard transports from the pre-state: both of the bind's
-          -- writes are object rewrites, so the intermediate state's
-          -- scheduler IS the pre-state's.
-          have hSched : ∀ (a : SystemState) (b : SeLe4n.ObjId) (o : KernelObject)
-              (pf : _) (f : TCB → TCB),
-              ((a.rewriteObject b o pf).updateTcb vThreadId.val f).scheduler
-                = a.scheduler := by
-            intro a b o pf f
-            rw [SystemState.updateTcb_scheduler, SystemState.rewriteObject_scheduler]
-          split
-          · -- The placement arm: Cut B2's own write.
-            rename_i hPlace
-            refine runnableOnSomeCore_of_enqueue_marked _ _ _ _ _ ?_
-              (bindPlacesParkedThread_not_idle hPlace)
-            exact (bindWrites_runQueueRefined st _ _ _ _ _
-              (by intro _ _; rfl) hInv hR (by rw [hTcb]; rfl)).2
-          · -- The identity arm is UNREACHABLE under the hypothesis: the
-            -- guard is the pre-state's, which this arm's condition denies.
-            rename_i hParkArm
-            exfalso
-            rw [bindPlacesParkedThread_congr _ _ _ (hSched _ _ _ _ _)
-              (bindWrites_runCoresAgree st _ _ _ _ _ ?_ hInv)] at hParkArm
-            rotate_left; · intro _; rfl
-            rw [hPark] at hParkArm
-            simp at hParkArm
-        · exact absurd h (by simp)
-      · exact absurd h (by simp)
-  · exact absurd h (by simp)
 
 /-- **PR #900 review (`v0.36.1`): a bind places no thread on a reservation with no
 budget.**

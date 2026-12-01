@@ -228,11 +228,6 @@ theorem ofList?_isSome_of_nodup {pairs : List (LockKey × AccessMode)}
     (h : (pairs.map (·.fst)).Nodup) : ofList? pairs = some ⟨pairs, h⟩ := by
   unfold ofList?; rw [dif_pos h]
 
-/-- **PR #892 review round 2**: a list with duplicate keys yields no footprint. -/
-theorem ofList?_none_of_dup {pairs : List (LockKey × AccessMode)}
-    (h : ¬ (pairs.map (·.fst)).Nodup) : ofList? pairs = none := by
-  unfold ofList?; rw [dif_neg h]
-
 /-- WS-SM SM3.B: membership in a `LockSet` reduces to membership in
 the underlying `pairs` list.  Signature follows the Lean 4
 `Membership` convention: the collection comes first, the element
@@ -326,35 +321,6 @@ def insertOrMerge (l : LockKey) (m : AccessMode) (S : LockSet) : LockSet :=
           exact List.Pairwise.cons
             (fun a' ha' hEq => hNotMem (hEq ▸ ha')) S.hUniqueKeys
       }
-
-/-- **WS-OD OD3.7: extending with a key already present does not grow the set.**
-
-`insertOrMerge` maps over `pairs` when the key is present — same length, lub'd
-mode — and prepends only on a fresh key.  Trivial to prove and load-bearing for
-one thing: it is what lets a *resolved* footprint carry a bound strictly sharper
-than its parametric one.  A member whose resolver provably answers a key another
-member already holds costs nothing, so the ceiling a footprint is measured
-against (the union over *all* argument values) can exceed what any reachable
-state actually declares.
-
-Stated as an equation rather than `≤`: the merge changes the mode, never the
-cardinality, and a `≤` would leave "did it shrink?" unanswered. -/
-theorem size_insertOrMerge_of_containsKey (S : LockSet) (l : LockKey) (m : AccessMode)
-    (h : S.containsKey l = true) :
-    (S.insertOrMerge l m).size = S.size := by
-  unfold insertOrMerge size
-  split
-  · simp only [List.length_map]
-  · next heq => rw [h] at heq; exact absurd heq (by simp)
-
-/-- WS-OD OD3.7: and the complementary case — a fresh key adds exactly one. -/
-theorem size_insertOrMerge_of_not_containsKey (S : LockSet) (l : LockKey) (m : AccessMode)
-    (h : S.containsKey l = false) :
-    (S.insertOrMerge l m).size = S.size + 1 := by
-  unfold insertOrMerge size
-  split
-  · next heq => rw [h] at heq; exact absurd heq (by simp)
-  · simp only [List.length_cons]
 
 /-- WS-SM SM3.B: union of two `LockSet`s — fold `insertOrMerge` over
 the right-hand argument's pairs.
@@ -590,14 +556,6 @@ order" without further argument. -/
 theorem lockAcquireSequence_ordered (S : LockSet) :
     (lockAcquireSequence S).Pairwise (fun p₁ p₂ => p₁.fst ≤ p₂.fst) :=
   Concurrency.lockAcquireSequence_ordered S.pairs
-
-/-- **WS-LS LS1.2**: a footprint declared in ascending order is acquired
-exactly as it lists (`Concurrency.lockAcquireSequence_eq_of_pairwise_le` at the
-footprint's pairs). -/
-theorem lockAcquireSequence_eq_pairs_of_pairwise_le (S : LockSet)
-    (h : (S.pairs.map (·.fst)).Pairwise (· ≤ ·)) :
-    lockAcquireSequence S = S.pairs :=
-  Concurrency.lockAcquireSequence_eq_of_pairwise_le S.pairs h
 
 /-- WS-SM SM3.B.7 (plan §5.2.SM3.B.7): every element of the source
 `LockSet` appears in the sorted output, and vice versa.  Lifts

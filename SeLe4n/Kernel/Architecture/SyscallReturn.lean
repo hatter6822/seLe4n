@@ -584,28 +584,6 @@ theorem readReturnFrame_writeReturnFrame
   obtain ⟨h0, h1, h2, h3, h4, h5⟩ := hReads
   simp only [SeLe4n.Model.TCB.withReturnFrame_registerContext, h0, h1, h2, h3, h4, h5]
 
-/-- **Staging the registers a thread holds writes nothing**: the frame read
-back from `tid`'s context, staged into it, leaves every TCB as it was.  This
-is what a completed `Send`, `NBSend` or `Yield` is handed
-(`Platform.FFI.syscallSuccessOutcome`): seL4 writes no register of its caller. -/
-theorem writeReturnFrameToTcb_readReturnFrame_getTcb?
-    (st : SystemState) (tid : SeLe4n.ThreadId) (hObjInv : st.objects.invExt)
-    (t : SeLe4n.ThreadId) :
-    (writeReturnFrameToTcb st tid (readReturnFrame st tid)).getTcb? t = st.getTcb? t := by
-  unfold writeReturnFrameToTcb
-  by_cases hk : tid.toObjId = t.toObjId
-  · have hSame : ∀ s : SystemState, s.getTcb? t = s.getTcb? tid := fun s => by
-      unfold SystemState.getTcb?; rw [hk]
-    rw [hSame, hSame st, SystemState.updateTcb_getTcb?_self _ _ _ hObjInv]
-    cases hT : st.getTcb? tid with
-    | none => rfl
-    | some tcb =>
-      unfold readReturnFrame
-      rw [hT]
-      simp only [Option.map_some]
-      congr 1
-  · exact SystemState.updateTcb_getTcb?_ne _ _ _ hObjInv t hk
-
 /-- **The frame a delivery leaves in a register file `rf`**: the badge and the
 message info, and each message register `x2`-`x5` the frame's word below the
 delivered length (`deliveredWordCount`) and `rf`'s own past it — what the
@@ -1004,14 +982,6 @@ theorem stageDeliveredMessage_kindPreservingWrite (st : SystemState)
       · simp only [hReady, if_false]
         exact SeLe4n.Model.kindPreservingWrite.refl st
 
-/-- **WS-RR RR8.16** (`v0.35.200`): and the woken-delivery stager inherits both. -/
-theorem stageWokenDelivery_kindPreservingWrite (st : SystemState)
-    (woken? : Option SeLe4n.ThreadId) (capInfo : Nat) (hObjInv : st.objects.invExt) :
-    SeLe4n.Model.kindPreservingWrite st (stageWokenDelivery st woken? capInfo) := by
-  cases woken? with
-  | none => exact SeLe4n.Model.kindPreservingWrite.refl st
-  | some tid => exact stageDeliveredMessage_kindPreservingWrite st tid capInfo hObjInv
-
 /-- RA.B.5b frame lemma: neither stager touches the machine. -/
 theorem stageWokenDelivery_machine_eq (st : SystemState)
     (woken? : Option SeLe4n.ThreadId) (capInfo : Nat) :
@@ -1134,17 +1104,6 @@ theorem errorLabel_zero_iff_success :
   · apply ofErrorLabel?_none_of_lt_base
     rw [errorLabelBase_eq]; decide
 
-/-- RA.A.6 — every status label fits the 52-bit `MessageInfo` label field:
-the range is sized so `errorLabelBase + 255 = maxLabel`, and every
-discriminant is below `KernelError.kernelErrorEncodingBound`. -/
-theorem kernelErrorFitsLabel (e : KernelError) :
-    errorLabel e ≤ MessageInfo.maxLabel := by
-  have h := KernelError.toDiscriminant_lt e
-  rw [show KernelError.kernelErrorEncodingBound = 61 from rfl] at h
-  unfold errorLabel
-  rw [errorLabelBase_eq, show MessageInfo.maxLabel = 0xFFFFFFFFFFFFF by decide]
-  omega
-
 /-- The status range is exactly the top of the field: the sentinel
 `maxLabel` is its last member. -/
 theorem errorLabelBase_add_range_eq_maxLabel :
@@ -1164,16 +1123,6 @@ field `0`, shifted as a machine word.  The label is in the top of the 52-bit
 range, so the shifted value is past `2^63` and a `Nat` encoding of it would be a
 heap number; the word is `MessageInfo.encode`'s (`errorLabelWord_eq_encode`). -/
 @[inline] def errorLabelWord (e : KernelError) : UInt64 := (errorLabel e).toUInt64 <<< 12
-
-theorem errorLabelWord_eq_encode (e : KernelError) :
-    errorLabelWord e =
-      (MessageInfo.encode { length := 0, extraCaps := 0, label := errorLabel e }).toUInt64 := by
-  have hLt := KernelError.toDiscriminant_lt e
-  unfold errorLabelWord errorLabel
-  generalize e.toDiscriminant = d at hLt ⊢
-  rw [show KernelError.kernelErrorEncodingBound = 61 from rfl] at hLt
-  revert d
-  decide
 
 /-- **An error's `x1` word with its message length**: the status label in bits
 12-63 and the length (at most five words) in bits 0-6, as seL4's

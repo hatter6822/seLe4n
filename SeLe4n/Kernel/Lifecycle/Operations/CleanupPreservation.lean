@@ -1300,17 +1300,6 @@ theorem cancelDonationArmOnCore_runQueue_current_eq
   · exact cancelBoundDonationOnCore_runQueue_current_eq _ _ _ _ c h
   · exact cancelDonatedDonationOnCore_runQueue_current_eq _ _ _ _ c h
 
-/-- `v0.35.164`: the dispatcher writes no register bank. -/
-theorem cancelDonationArmOnCore_machine_eq
-    (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
-    (h : cancelDonationArmOnCore st tid tcb = .ok st') :
-    st'.machine = st.machine := by
-  unfold cancelDonationArmOnCore at h
-  split at h
-  · injection h with h; subst h; rfl
-  · exact cancelBoundDonationOnCore_machine_eq _ _ _ _ h
-  · exact cancelDonatedDonationOnCore_machine_eq _ _ _ _ h
-
 /-- `v0.35.164`: the dispatcher never touches the TLB-shootdown state. -/
 theorem cancelDonationArmOnCore_tlbShootdown_eq
     (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
@@ -2532,19 +2521,6 @@ theorem spliceOutMidQueueNode_binding_frame (st : SystemState)
       = (st.getTcb? x).map (·.schedContextBinding) :=
   spliceOutMidQueueNode_tcbField_frame (·.schedContextBinding) (fun _ _ _ _ _ _ => rfl)
     st tid hInv x
-
-/-- **The mid-queue splice keeps every slot's binding words** (WS-SX SX15.1):
-the slot-by-slot sibling of `spliceOutMidQueueNode_binding_frame`; it rewrites
-queue links of threads alone. -/
-theorem spliceOutMidQueueNode_objBindingWords (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hInv : st.objects.invExt) (k : SeLe4n.ObjId) :
-    objBindingWords (spliceOutMidQueueNode st tid).objects[k]? = objBindingWords st.objects[k]? :=
-  objBindingWords_eq_of_tcbFrame
-    (fun t0 h => by
-      obtain ⟨t', h', _, _, _, _, _, rfl⟩ := spliceOutMidQueueNode_tcb_lookup st tid k t0 hInv h
-      exact ⟨_, h', rfl, rfl⟩)
-    (fun t' h => let ⟨t0, h0, _⟩ := spliceOutMidQueueNode_tcb_backward st tid k t' hInv h; ⟨t0, h0⟩)
-    (fun o hT => spliceOutMidQueueNode_nonTcb st tid hInv k o hT)
 
 -- The precise per-key readings of the two neighbour patches: what the splice
 -- installs at each key it touches, and what it leaves at every key it does not.

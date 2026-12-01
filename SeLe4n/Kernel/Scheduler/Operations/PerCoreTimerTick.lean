@@ -326,14 +326,6 @@ theorem timerTickOnCoreTimeoutDynamicLockSet_write_only :
     ∀ p ∈ timerTickOnCoreTimeoutDynamicLockSet, p.2 = Concurrency.AccessMode.write :=
   allCoreRunQueueLockSegment_write_only
 
-/-- **WS-RR RR7.39**: the timeout extension covers the wake target of *any*
-thread — the statement the pre-RR7.39 single-boot-core set could not make, and
-the one the tick's target-aware wakes need. -/
-theorem timerTickOnCoreTimeoutDynamicLockSet_covers_any_target (d : CoreId) :
-    (LockKey.runQueue d, Concurrency.AccessMode.write)
-      ∈ timerTickOnCoreTimeoutDynamicLockSet :=
-  mem_allCoreRunQueueLockSegment d
-
 /-- WS-SM SM5.D.3 (the **complete** over-approximated footprint): the full set of
 locks a bracket must acquire for `timerTickOnCore c` — the object-store table
 write lock, **every** core's run-queue write lock (RR7.39: the tick's wakes are
@@ -371,26 +363,6 @@ theorem timerTickOnCoreCompleteLockSet_contains_timeout (c : CoreId) :
     ∀ p ∈ timerTickOnCoreTimeoutDynamicLockSet, p ∈ timerTickOnCoreCompleteLockSet c := by
   intro p hp
   exact List.mem_cons_of_mem _ (List.mem_append_left _ hp)
-
-/-- **WS-RR RR7.39 (the widening is free)**: any two cores' complete tick
-footprints already share the object-store **table** write lock.
-
-`LockKey.objStore` is a single key of the ghost lock table, not a per-core
-one — so two ticks on distinct cores exclude each other on it whatever
-their run-queue segments contain.  That is why widening the run-queue segment
-from two locks to every core (see `timerTickOnCoreTimeoutDynamicLockSet`) costs
-no achievable concurrency: the ticks were already fully serialised against one
-another, and the correction only stops the footprint from *lying* about which
-queues the tick writes.
-
-Stated as a theorem rather than argued in a comment, because the argument is the
-whole justification for preferring the sound over-approximation to a tighter
-state-dependent one, and a comment cannot be checked. -/
-theorem timerTickOnCoreCompleteLockSet_serialises_pairwise (c d : CoreId) :
-    ∃ p, p ∈ timerTickOnCoreCompleteLockSet c ∧ p ∈ timerTickOnCoreCompleteLockSet d ∧
-      p.2 = Concurrency.AccessMode.write :=
-  ⟨(LockKey.objStore, .write),
-    List.mem_cons_self, List.mem_cons_self, rfl⟩
 
 /-- SM5.D.3: every lock in the complete footprint is acquired in **write** mode. -/
 theorem timerTickOnCoreCompleteLockSet_write_only (c : CoreId) :

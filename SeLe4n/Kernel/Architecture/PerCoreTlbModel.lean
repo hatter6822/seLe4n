@@ -2528,23 +2528,6 @@ theorem shootdownCatchUpPerCoreInWindow_preserves_pendingBounded
   exact foldl_handleTlbShootdownReqOnCorePerCoreInWindow_preserves_pendingBounded
     lo hi (shootdownTargets execCore) hB
 
-/-- **WS-SM SM7.F.3 (PR #854 review)**: the per-core handler preserves the
-**15th `proofLayerInvariantBundle` conjunct**. -/
-theorem handleTlbShootdownReqOnCorePerCore_preserves_ackBounded
-    {st : SystemState} (hW : ackBounded st.tlbShootdown) (c : CoreId) :
-    ackBounded (handleTlbShootdownReqOnCorePerCore st c).tlbShootdown := by
-  rw [handleTlbShootdownReqOnCorePerCore_tlbShootdown_eq]
-  exact handleTlbShootdownReqOnCore_preserves_ackBounded hW c
-
-/-- **WS-SM SM7.F.3 (PR #854 review)**: the window per-core handler frames the
-round counter — it acknowledges, it never opens. -/
-theorem handleTlbShootdownReqOnCorePerCoreInWindow_roundGeneration
-    (st : SystemState) (c : CoreId) (lo hi : Nat) :
-    (handleTlbShootdownReqOnCorePerCoreInWindow st c lo hi).tlbShootdown.roundGeneration
-      = st.tlbShootdown.roundGeneration := by
-  rw [handleTlbShootdownReqOnCorePerCoreInWindow_tlbShootdown_eq]
-  exact completeShootdownOnCoreInWindow_frame_roundGeneration _ _ _ _
-
 /-- **WS-SM SM7.C**: the whole-queue per-core catch-up (the v0.32.81 live form,
 superseded by the window form above) preserves the pending bound too, so the
 conjunct does not depend on which drain the seam runs. -/
@@ -3202,27 +3185,6 @@ theorem tlbInvalidateOnCores_eq_with (op : TlbInvalidation) :
     rw [tlbInvalidateOnCores_eq_with op _ cs]
     rfl
 
-/-- An entry left on a core's view after `op` is retired on `cores` was there
-before, and `op` does not cover it when the core is one of `cores`. -/
-theorem mem_tlbInvalidateOnCores {op : TlbInvalidation} {c : CoreId} {e : TlbEntry} :
-    ∀ (st : SystemState) (cs : List CoreId),
-      e ∈ (tlbOnCore (tlbInvalidateOnCores st op cs) c).entries →
-        e ∈ (tlbOnCore st c).entries ∧ (c ∈ cs → tlbEntryMatches op e = false)
-  | st, [], h => ⟨h, fun hc => absurd hc List.not_mem_nil⟩
-  | st, c0 :: cs, h => by
-    unfold tlbInvalidateOnCores at h
-    obtain ⟨h1, h2⟩ := mem_tlbInvalidateOnCores _ cs h
-    by_cases hcc : c0 = c
-    · subst hcc
-      simp only [tlbInvalidateOnCore, setTlbOnCore_tlbOnCore_self] at h1
-      have h1' := (mem_applyTlbInvalidation_iff _ op e).1 h1
-      exact ⟨h1'.1, fun _ => h1'.2⟩
-    · rw [tlbInvalidateOnCore_tlbOnCore_ne st op hcc] at h1
-      refine ⟨h1, fun hc => ?_⟩
-      rcases List.mem_cons.1 hc with hc | hc
-      · exact absurd hc.symm hcc
-      · exact h2 hc
-
 /-- WS-SX SX42.1: **the inner-shareable invalidation of ASID `asid`**
 (`TLBI ASIDE1IS`, the `PhysicalWrite.invalidateAsid` the HAL performs).  It
 completes on every core before the issuing core goes on (the barrier after
@@ -3253,28 +3215,12 @@ theorem tlbInvalidateAsidBroadcast_eq_with (st : SystemState) (asid : SeLe4n.ASI
 @[simp] theorem tlbInvalidateAsidBroadcast_machine (st : SystemState) (asid : SeLe4n.ASID) :
     (tlbInvalidateAsidBroadcast st asid).machine = st.machine := by
   rw [tlbInvalidateAsidBroadcast_eq_with]
-@[simp] theorem tlbInvalidateAsidBroadcast_tlbShootdown (st : SystemState) (asid : SeLe4n.ASID) :
-    (tlbInvalidateAsidBroadcast st asid).tlbShootdown = st.tlbShootdown := by
-  rw [tlbInvalidateAsidBroadcast_eq_with]
-@[simp] theorem tlbInvalidateAsidBroadcast_tlb (st : SystemState) (asid : SeLe4n.ASID) :
-    (tlbInvalidateAsidBroadcast st asid).tlb = adapterFlushTlbByAsid st.tlb asid := by
-  rw [tlbInvalidateAsidBroadcast_eq_with]
 
 /-- The broadcast moves none of the bookkeeping ghosts. -/
 theorem tlbInvalidateAsidBroadcast_ghostsKept (st : SystemState) (asid : SeLe4n.ASID) :
     SystemState.ghostsKept (tlbInvalidateAsidBroadcast st asid) st := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> rw [tlbInvalidateAsidBroadcast_eq_with] <;>
     first | rfl | exact Nat.le_refl _
-
-/-- An entry left on any core's view after the broadcast was there before, of
-another ASID. -/
-theorem mem_tlbInvalidateAsidBroadcast {st : SystemState} {asid : SeLe4n.ASID} {c : CoreId}
-    {e : TlbEntry} (h : e ∈ (tlbOnCore (tlbInvalidateAsidBroadcast st asid) c).entries) :
-    e ∈ (tlbOnCore st c).entries ∧ e.asid ≠ asid := by
-  obtain ⟨h1, h2⟩ := mem_tlbInvalidateOnCores _ _ h
-  refine ⟨h1, fun hA => ?_⟩
-  have := h2 (mem_allCores c)
-  simp [encodeAsidInvalidation, tlbEntryMatches, hA] at this
 
 /-- WS-SX SX43 (review): the ASID operand of encoded ASID `a` retired on core
 `c`'s view as compiled: a view holding none of the ASID's entries is left where

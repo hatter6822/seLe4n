@@ -140,22 +140,6 @@ theorem restoreToReadyCancelled_tcb (st : SystemState) (tid : SeLe4n.ThreadId)
   rw [SystemState.updateTcb_getTcb?_self _ _ _ hInv]
   cases st.getTcb? tid <;> rfl
 
-/-- **WS-SX SX4 (the payoff)**: a cancelled thread restarts — its state is
-`.Restart` and its saved program counter is its restart PC, the `SVC` it was
-blocked in (or its fault's restart PC), so the context restore (WS-BP BP7.6)
-resumes it there and it re-issues the system call.  A thread blocked in IPC
-is never `.Inactive` (seL4 queues none), which is the hypothesis. -/
-theorem restoreToReadyCancelled_restarts (st : SystemState)
-    (tid : SeLe4n.ThreadId) (tcb : TCB) (hTcb : st.getTcb? tid = some tcb)
-    (hActive : tcb.threadState ≠ .Inactive)
-    (hInv : st.objects.invExt) :
-    ∃ t', (restoreToReadyCancelled st tid).getTcb? tid = some t' ∧
-      t'.threadState = .Restart ∧ t'.registerContext.pc = tcb.restartPc ∧
-      t'.ipcState = .ready := by
-  rw [restoreToReadyCancelled_tcb st tid hInv, hTcb]
-  exact ⟨_, rfl, by simp [TCB.restoredToRestart, TCB.restartState, hActive], rfl,
-    by simp [TCB.restoredToRestart]⟩
-
 /-- **WS-RR RR7.14**: the framing holds for **every** restore — stated once
 on `restoreToReadyStaging` so the plain and cancellation spellings cannot
 answer "what else does this write" differently.  A restore moves the target
@@ -2359,17 +2343,6 @@ theorem cancelIpcBlockingReclaimed_getTcb? (victim : SeLe4n.ThreadId) (tcb : TCB
   rw [(cancelIpcBlockingReclaimed_objectsAgreeOffRunLinks victim tcb st).getTcb? x,
     cancelIpcBlockingMigrated_getTcb?]
 
-/-- **WS-RR RR8.12 (Cut 4)**: the reclaim's trigger fires only on a victim
-blocked **on its reply** — the arm gate of `cancelledCallerDonation?`, as a
-theorem rather than as a sentence in `suspendThreadOnCore`'s G4 comment. -/
-theorem cancelledCallerDonation?_blockedOnReply (st : SystemState)
-    (tid : SeLe4n.ThreadId) (tcb : TCB)
-    (r : SeLe4n.SchedContextId × SeLe4n.ThreadId)
-    (h : Lifecycle.Suspend.cancelledCallerDonation? st tid tcb = some r) :
-    ∃ ep rt, tcb.ipcState = ThreadIpcState.blockedOnReply ep rt := by
-  obtain ⟨scId, holder⟩ := r
-  exact (Lifecycle.Suspend.cancelledCallerDonation?_eq_some h).1
-
 -- `v0.35.158`: `cancelHolderBlockedEndpoint?_isSome_blocked`,
 -- `cancelAbortedHolderWake?_some_decompose` and `cancelAbortedHolderWake?_ne_victim`
 -- read the retired wake's two guards and are gone with it.  What the placement
@@ -2741,19 +2714,6 @@ noncomputable def resumeThread (st : SystemState) (vtid : SeLe4n.ValidThreadId)
         else
           .ok st
   | none => .error (.invalidArgument 0)
-
-/-- WS-ZA ZA6.33: **the single-core resume resumes the context**: an `.Inactive`
-thread whose context is not schedulable once resumed ends in the state
-`resumeContext` leaves (its context postponed on the boot core's release queue
-when its head refill is not ready), not in the run queue. -/
-theorem resumeThread_eq_of_unschedulable (st : SystemState) (vtid : SeLe4n.ValidThreadId)
-    (tcb : TCB) (hT : st.getTcb? vtid.val = some tcb) (hI : tcb.threadState = .Inactive)
-    (hS : resumeSchedulable
-      (resumeContext (resumeThreadReady st vtid.val tcb).2 vtid.val bootCoreId) vtid.val = false) :
-    resumeThread st vtid =
-      .ok (resumeContext (resumeThreadReady st vtid.val tcb).2 vtid.val bootCoreId) := by
-  unfold resumeThread
-  simp only [hT, hI, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, hS, Bool.not_false]
 
 -- ============================================================================
 -- AN9-D (DEF-C-M04 — RESOLVED): suspendThread atomicity under FFI bracket

@@ -666,89 +666,6 @@ theorem retypeFromUntyped_ok_resetAdmitted
         · cases hStep
     all_goals cases hStep
 
-/-- WS-F2: `retypeFromUntyped` returns `untypedTypeMismatch` when the source is not an untyped. -/
-theorem retypeFromUntyped_error_typeMismatch
-    (st : SystemState) (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject)
-    (allocSize : Nat) (obj : KernelObject)
-    (hObj : st.objects[untypedId]? = some obj)
-    (hNotUntyped : ∀ u, obj ≠ .untyped u) :
-    retypeFromUntyped authority untypedId childId newObj allocSize st = .error .untypedTypeMismatch := by
-  unfold retypeFromUntyped SystemState.getObject?
-  cases obj with
-  | untyped u => exact absurd rfl (hNotUntyped u)
-  | tcb _ => simp [hObj]
-  | endpoint _ => simp [hObj]
-  | notification _ => simp [hObj]
-  | cnode _ => simp [hObj]
-  | vspaceRoot _ => simp [hObj]
-  | schedContext _ => simp [hObj]
-  | reply _ | frame _ | pageTable _ => simp [hObj]
-
-
-/-- WS-F2: `retypeFromUntyped` returns `untypedAllocSizeTooSmall` when allocSize is insufficient. -/
-theorem retypeFromUntyped_error_allocSizeTooSmall
-    (st : SystemState) (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject)
-    (allocSize : Nat) (ut : UntypedObject)
-    (hObj : st.objects[untypedId]? = some (.untyped ut))
-    (hCapOk : st.objects.size < maxObjects)
-    (hNeSelf : childId ≠ untypedId)
-    (hNoCollision : st.objects[childId]?.isSome = false)
-    (hNotNode : isIrqNodeObjId InterruptLineSet.capacity childId = false)
-    (hFreshChildren : ut.children.any (fun c => c.objId == childId) = false)
-    (hNotDev : ut.isDevice = false ∨ newObj.objectType.deviceBackable = true)
-    (hExt : objectIdInAddressSpace st.machine childId = true)
-    (hSmall : allocSize < objectTypeAllocSize newObj.objectType) :
-    retypeFromUntyped authority untypedId childId newObj allocSize st =
-      .error .untypedAllocSizeTooSmall := by
-  unfold retypeFromUntyped SystemState.getObject?
-  have hCapF : ¬(st.objects.size ≥ maxObjects) := by omega
-  simp [hObj, hCapF, hNeSelf, hNoCollision, hNotNode, hFreshChildren]
-  cases hNotDev with
-  | inl hFalse => simp [hFalse, hExt, hSmall]
-  | inr hMB =>
-      by_cases hDevBool : ut.isDevice
-      · simp [hDevBool, hMB, hExt, hSmall]
-      · simp [hDevBool, hExt, hSmall]
-
-/-- WS-F2: `retypeFromUntyped` returns `untypedRegionExhausted` when allocation cannot fit
-at the free index rounded up to the carve's boundary (WS-ZA ZA5.4 part 14). -/
-theorem retypeFromUntyped_error_regionExhausted
-    (st : SystemState) (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject)
-    (allocSize : Nat) (ut : UntypedObject) (cap : Capability)
-    (hObj : st.objects[untypedId]? = some (.untyped ut))
-    (hCapOk : st.objects.size < maxObjects)
-    (hNeSelf : childId ≠ untypedId)
-    (hNoCollision : st.objects[childId]?.isSome = false)
-    (hNotNode : isIrqNodeObjId InterruptLineSet.capacity childId = false)
-    (hFreshChildren : ut.children.any (fun c => c.objId == childId) = false)
-    (hNotDev : ut.isDevice = false ∨ newObj.objectType.deviceBackable = true)
-    (hExt : objectIdInAddressSpace st.machine childId = true)
-    (hAllocSzOk : ¬(allocSize < objectTypeAllocSize newObj.objectType))
-    (hLookup : cspaceLookupSlot authority st = .ok (cap, st))
-    (hAuth : lifecycleRetypeAuthority cap untypedId = true)
-    (hReset : retypeResetAdmitted st authority ut = true)
-    (hNoFit : ut.allocate (alignedCarveIndex newObj.objectType allocSize ut
-      (retypeFreeIndex st authority cap)) childId allocSize = none) :
-    retypeFromUntyped authority untypedId childId newObj allocSize st =
-      .error (.untypedRegionExhausted (ut.regionSize - retypeFreeIndex st authority cap).toUInt64) := by
-  unfold retypeFromUntyped SystemState.getObject?
-  have hCapF : ¬(st.objects.size ≥ maxObjects) := by omega
-  simp only [hObj, hCapF, ↓reduceIte, hNeSelf, hNoCollision, hNotNode, Bool.or_false,
-    hFreshChildren]
-  cases hNotDev with
-  | inl hFalse =>
-      simp only [hFalse, Bool.false_and, Bool.false_eq_true, ↓reduceIte, hExt, Bool.not_true,
-        hAllocSzOk, ↓reduceIte, hLookup, hAuth, hReset, Bool.not_true, hNoFit]
-  | inr hMB =>
-      by_cases hDevBool : ut.isDevice
-      · simp only [hDevBool, hMB, Bool.not_true, Bool.true_and, Bool.false_eq_true, ↓reduceIte,
-          hExt, hAllocSzOk, ↓reduceIte, hLookup, hAuth, hReset, Bool.not_true, hNoFit]
-      · simp only [hDevBool, Bool.false_and, Bool.false_eq_true, ↓reduceIte,
-          hExt, Bool.not_true, hAllocSzOk, ↓reduceIte, hLookup, hAuth, hReset, Bool.not_true, hNoFit]
-
 /- Local lifecycle transition helper lemmas (M4-A step 4).
 These theorems keep preservation scripts focused on invariant obligations rather than
 repeating transition case analysis. -/
@@ -1641,29 +1558,6 @@ theorem untypedRetypeObject_ok_admissible
   · simp only [hAdm, Bool.not_false, ↓reduceIte] at hStep; cases hStep
   · rfl
 
-/-- **A carve the kernel heap cannot hold is refused first**, with
-`untypedRegionExhausted` (seL4's `seL4_NotEnoughMemory`), whatever the
-capability, the child id and the destination are: the check reads nothing the
-caller named, and precedes every other check and every write. -/
-theorem untypedRetypeObject_heapRefused
-    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
-    (st : SystemState) (hHeap : req.heapAdmitted st = false) :
-    untypedRetypeObject src childId dst req st =
-      .error (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64) := by
-  unfold untypedRetypeObject
-  simp only [hHeap, Bool.not_false, ↓reduceIte]
-
-/-- **The heap refusal leaves the state as it was**: answered in the state the
-carve was handed (`RefusalCarrying.ofKernel`, the form the dispatcher answers
-its caller from), so no object, slot, derivation edge or memory changed. -/
-theorem untypedRetypeObject_heapRefused_stateUnchanged
-    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
-    (st : SystemState) (hHeap : req.heapAdmitted st = false) :
-    RefusalCarrying.ofKernel (untypedRetypeObject src childId dst req) st =
-      .error (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64, st) := by
-  unfold RefusalCarrying.ofKernel
-  rw [untypedRetypeObject_heapRefused src dst childId req st hHeap]
-
 /-- **WS-BP BP7.1 slice 4b: `freshAsid?` answers an ASID a VSpace-root carve
 admits** — non-zero, below the machine's bound, and free in the ASID table. -/
 theorem freshAsid?_admissible (st : SystemState) (asid : SeLe4n.ASID)
@@ -1759,11 +1653,6 @@ theorem untypedNextVSpaceRoot_of_retype_ok
   · rcases hDev with h | h
     · exact h
     · simp [KernelObject.objectType, KernelObjectType.deviceBackable] at h
-
-/-- **WS-BP BP7.1**: the scrub moves no object. -/
-@[simp] theorem carveZeroFrame_objects (st : SystemState) (frame : FrameObject) :
-    (carveZeroFrame st frame).objects = st.objects := by
-  unfold carveZeroFrame; split <;> rfl
 
 /-- **WS-BP BP7.1**: a RAM frame's page is zero after the scrub. -/
 theorem carveZeroFrame_zeroed (st : SystemState) (frame : FrameObject)
@@ -2092,18 +1981,6 @@ theorem untypedRetypeObject_ok_tcb_notQueued
   rw [SeLe4n.ThreadId.toObjId_ofObjId, hO]
   simp [hRc]
 
-/-- **A carved endpoint** is idle: both its queues are empty. -/
-theorem untypedRetypeObject_ok_endpoint
-    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (st st' : SystemState)
-    (hObjInv : st.objects.invExt)
-    (hStep : untypedRetypeObject src childId dst .endpoint st = .ok ((), st')) :
-    st'.objects[childId]? = some (.endpoint (Endpoint.ofQueues {} {})) ∧
-      (Endpoint.ofQueues {} {}).sendQ = {} ∧ (Endpoint.ofQueues {} {}).receiveQ = {} := by
-  obtain ⟨_, _, _, _, _, _, _, hAt, -, -⟩ :=
-    untypedRetypeObject_ok_carved src dst childId .endpoint st st' hObjInv hStep
-  exact ⟨hAt (by intro _ h; simp [CarveRequest.object] at h)
-    (by intro _ h; simp [CarveRequest.object] at h), rfl, rfl⟩
-
 /-- **A carved notification** is idle: no thread waits on it and no badge is
 pending. -/
 theorem untypedRetypeObject_ok_notification
@@ -2115,27 +1992,6 @@ theorem untypedRetypeObject_ok_notification
     untypedRetypeObject_ok_carved src dst childId .notification st st' hObjInv hStep
   exact hAt (by intro _ h; simp [CarveRequest.object] at h)
     (by intro _ h; simp [CarveRequest.object] at h)
-
-/-- **A carved CNode** has `2 ^ radixBits` slots, every one empty (WS-SX SX2: a
-CNode holds no guard; the capability to it does). -/
-theorem untypedRetypeObject_ok_cnode
-    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (r : Nat) (hr : r ≤ maxCSpaceDepth)
-    (st st' : SystemState) (hObjInv : st.objects.invExt)
-    (hStep : untypedRetypeObject src childId dst (.cnode r hr) st = .ok ((), st')) :
-    ∃ cn : CNode, st'.objects[childId]? = some (.cnode cn) ∧
-      cn.withoutLinks = (carvedCNode r).withoutLinks ∧
-      cn.radixWidth = (carvedCNode r).radixWidth ∧
-      ∀ s, cn.lookup s = (carvedCNode r).lookup s := by
-  obtain ⟨_, _, _, _, _, _, _, _, hW, -⟩ :=
-    untypedRetypeObject_ok_carved src dst childId (.cnode r hr) st st' hObjInv hStep
-  cases hO : st'.objects[childId]? with
-  | none => rw [hO] at hW; cases hW
-  | some o =>
-    rw [hO] at hW
-    cases o <;> simp [CarveRequest.object, KernelObject.withoutLinks] at hW
-    rename_i cn
-    exact ⟨cn, rfl, hW, CNode.proj_eq_of_withoutLinks_eq CNode.radixWidth hW,
-      fun s => CNode.proj_eq_of_withoutLinks_eq (fun c => c.lookup s) hW⟩
 
 /-- **A carved reply** answers no caller and is linked to no other reply. -/
 theorem untypedRetypeObject_ok_reply

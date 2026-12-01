@@ -319,38 +319,6 @@ theorem schedFootprintOfCores_subset
   · exact Or.inr (Or.inl ⟨c, hRun c hc, rfl⟩)
   · exact Or.inr (Or.inr ⟨c, hRep c hc, rfl⟩)
 
-/-- **WS-RR RR8.12**: a scheduler-domain footprint's keys ascend in the
-`LockKey` order — the full three-domain ladder
-`object < runQueue < replenishQueue`, each same-kind segment `CoreId`-ascending.
-So the declared list is its own SM3.D acquisition sequence.
-
-Proved once here.  It was four copies before this cut. -/
-theorem schedFootprintOfCores_pairwise_le (runCores replenishCores : List CoreId) :
-    ((schedFootprintOfCores runCores replenishCores).map (·.1)).Pairwise (· ≤ ·) := by
-  have hObjRQ : ∀ (c : CoreId), LockKey.objStore
-      ≤ LockKey.runQueue c :=
-    fun c => (LockKey.objStore_lt_runQueue _).1
-  have hObjRep : ∀ (c : CoreId), LockKey.objStore
-      ≤ LockKey.replenishQueue c :=
-    fun c => (LockKey.objStore_lt_replenishQueue _).1
-  have hRQRep : ∀ (c d : CoreId), LockKey.runQueue c
-      ≤ LockKey.replenishQueue d :=
-    fun c d => (LockKey.runQueue_lt_replenishQueue _ _).1
-  unfold schedFootprintOfCores
-  rw [List.map_cons, List.map_append, List.pairwise_cons]
-  refine ⟨?_, ?_⟩
-  · intro x hx
-    rcases List.mem_append.mp hx with hx | hx
-    · obtain ⟨c, _, rfl⟩ := schedCoreSegment_map_fst_mem hx; exact hObjRQ c
-    · obtain ⟨c, _, rfl⟩ := schedCoreSegment_map_fst_mem hx; exact hObjRep c
-  · rw [List.pairwise_append]
-    refine ⟨schedCoreSegment_pairwise_le _ _ (fun c d h => h),
-      schedCoreSegment_pairwise_le _ _ (fun c d h => h), ?_⟩
-    intro x hx y hy
-    obtain ⟨c, _, rfl⟩ := schedCoreSegment_map_fst_mem hx
-    obtain ⟨d, _, rfl⟩ := schedCoreSegment_map_fst_mem hy
-    exact hRQRep c d
-
 /-- **WS-RR RR8.12**: a scheduler-domain footprint's keys are duplicate-free —
 the obligation `LockSet.ofList?` refuses a footprint for.
 

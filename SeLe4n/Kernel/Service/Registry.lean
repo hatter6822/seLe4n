@@ -573,11 +573,4 @@ theorem ServiceRecordRewrite.invExt {o o'} (h : ServiceRecordRewrite o o') (hInv
   · exact hInv
   · exact o.insert_preserves_invExt e _ hInv
 
-theorem ServiceRecordRewrite.size_le {o o'} (h : ServiceRecordRewrite o o') (hInv : o.invExt) :
-    o'.size ≤ o.size := by
-  rcases h with rfl | ⟨e, ep, c, hE, rfl⟩
-  · exact Nat.le_refl _
-  · simp only [RHTable_getElem?_eq_get?] at hE
-    exact RHTable.size_insert_le_of_get? o e _ _ hInv hE
-
 end SeLe4n.Kernel

@@ -1178,42 +1178,6 @@ rewritten in place and no field but the masks is touched. -/
     irqMaskWord3 := irqMaskWordAt ms.irqMaskWord3 3 k n masked
     irqMaskWord4 := irqMaskWordPast ms.irqMaskWord4 k n masked }
 
-/-- Every line's bit is a set bit. -/
-theorem irqMaskBit_ne_zero_fin : ∀ k : Fin 64, (1 : UInt64) <<< k.val.toUInt64 ≠ 0 := by decide
-
-theorem irqMaskBit_ne_zero (n : Nat) : irqMaskBit n ≠ 0 :=
-  irqMaskBit_ne_zero_fin ⟨n % 64, Nat.mod_lt _ (by decide)⟩
-
-/-- A word with line `n`'s bit set reads that bit as set, and cleared as clear. -/
-theorem irqMaskWordWith_bit (w : UInt64) (n : Nat) (masked : Bool) :
-    (irqMaskWordWith w n masked &&& irqMaskBit n != 0) = masked := by
-  have hb := irqMaskBit_ne_zero n
-  unfold irqMaskWordWith
-  generalize irqMaskBit n = b at hb
-  cases masked
-  · have : w &&& ~~~b &&& b = 0 := by
-      apply UInt64.toBitVec_inj.mp
-      simp [BitVec.and_assoc]
-    simp [this]
-  · have : (w ||| b) &&& b = b := by
-      apply UInt64.toBitVec_inj.mp
-      apply BitVec.eq_of_getLsbD_eq; intro i _
-      simp only [UInt64.toBitVec_and, UInt64.toBitVec_or, BitVec.getLsbD_and, BitVec.getLsbD_or]
-      cases b.toBitVec.getLsbD i <;> simp
-    simp [this, hb]
-
-/-- **The mask reads back what was written**: after `setIrqLineMask n masked`,
-line `n` reads `masked`. -/
-@[simp] theorem MachineState.irqLineMasked_setIrqLineMask_self (ms : MachineState) (n : Nat)
-    (masked : Bool) : (ms.setIrqLineMask n masked).irqLineMasked n = masked := by
-  have : n / 64 = 0 ∨ n / 64 = 1 ∨ n / 64 = 2 ∨ n / 64 = 3 ∨ ∃ k, n / 64 = k + 4 := by
-    rcases Nat.lt_or_ge (n / 64) 4 with h | h
-    · omega
-    · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨n / 64 - 4, by omega⟩)))
-  rcases this with h | h | h | h | ⟨k, h⟩ <;>
-    simp only [MachineState.setIrqLineMask, MachineState.irqLineMasked, MachineState.irqMaskWord,
-      irqMaskWordAt, irqMaskWordPast, h] <;> simp [irqMaskWordWith_bit]
-
 /-- **A set of interrupt lines**, one bit per line in five words (the 320
 lines the model names), so a line is added or removed in place. -/
 structure InterruptLineSet where
@@ -1331,9 +1295,6 @@ shared initial constant, so the first line a `seL4_IRQControl_Get` issued after
 boot copied the set (one cell); `w0 ||| 0`, which the compiled kernel computes,
 makes the record built here the state's own (`fresh_eq`). -/
 @[noinline] def fresh (s : InterruptLineSet) : InterruptLineSet := { s with w0 := s.w0 ||| 0 }
-
-theorem fresh_eq (s : InterruptLineSet) : s.fresh = s := by
-  cases s; simp [fresh]
 
 end InterruptLineSet
 

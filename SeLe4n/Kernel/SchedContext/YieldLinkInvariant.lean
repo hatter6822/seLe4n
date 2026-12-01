@@ -99,9 +99,6 @@ theorem refl (st : SystemState) : YieldLinksKept st st := fun _ => rfl
 theorem trans {a b d : SystemState} (h₁ : YieldLinksKept a b) (h₂ : YieldLinksKept b d) :
     YieldLinksKept a d := fun k => (h₁ k).trans (h₂ k)
 
-theorem symm {st st' : SystemState} (h : YieldLinksKept st' st) : YieldLinksKept st st' :=
-  fun k => (h k).symm
-
 theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
     YieldLinksKept st' st := fun k => by rw [h]
 
@@ -782,18 +779,6 @@ theorem completeHeldYield_preserves_objects_invExt (st : SystemState) (held : Na
   split
   · exact hInv
   · exact completeYieldFrom_preserves_objects_invExt _ _ hInv
-
-/-- `setConsumed` writes no link. -/
-theorem setConsumed_yieldLinksKept {callOnly : Bool} (st : SystemState) (s : SeLe4n.SchedContextId)
-    (t : SeLe4n.ThreadId) (hInv : st.objects.invExt) : YieldLinksKept (setConsumed st s t callOnly) st := by
-  unfold setConsumed
-  split
-  · rename_i sc _
-    exact (YieldLinksKept.updateTcb _ t (TCB.withConsumedMsg · sc.consumedReading.toUInt64 callOnly)
-      (updateSchedContext_preserves_objects_invExt _ s
-      SchedContext.updateConsumed hInv) (fun _ => rfl)).trans
-      (YieldLinksKept.updateSchedContext _ _ _ hInv fun _ => rfl)
-  · exact .refl _
 
 /-- **The cancel keeps the agreement**: it clears both ends of the thread's one
 link (`yieldLinksAgree_of_unlink`), the context's end found where the thread's

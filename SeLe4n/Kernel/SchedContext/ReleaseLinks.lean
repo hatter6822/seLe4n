@@ -182,9 +182,6 @@ theorem trans {a b d : SystemState} (h₁ : objectsAgreeOffReleaseLinks a b)
     (h₂ : objectsAgreeOffReleaseLinks b d) : objectsAgreeOffReleaseLinks a d :=
   fun x => (h₁ x).trans (h₂ x)
 
-theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
-    objectsAgreeOffReleaseLinks st' st := fun x => by rw [h]
-
 /-- The relation reads the object stores alone. -/
 theorem congr {a a' b : SystemState} (ha : a'.objects = a.objects)
     (h : objectsAgreeOffReleaseLinks a b) : objectsAgreeOffReleaseLinks a' b :=

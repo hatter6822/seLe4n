@@ -1390,43 +1390,6 @@ def finaliseReplyUnstash (st : SystemState) (x : SeLe4n.ObjId) (r : Reply) : Sys
       else st
     | none => st
 
-/-- **The unstash asks `replyStashedAt`**: it clears the recorded stasher's
-stash exactly when the record is live. -/
-theorem finaliseReplyUnstash_eq_stashedAt (st : SystemState) (rid : SeLe4n.ReplyId) (r : Reply) :
-    finaliseReplyUnstash st rid.toObjId r =
-      if st.replyStashedAt rid r then st.updateTcb ⟨r.stasherCode - 1⟩ TCB.stashCleared
-      else st := by
-  unfold finaliseReplyUnstash SystemState.replyStashedAt
-  rcases r.stasherCode with _ | k
-  · rfl
-  · simp only [Nat.add_sub_cancel]
-    cases st.getTcb? ⟨k⟩ with
-    | none => rfl
-    | some t => rfl
-
-/-- **The unstash reads the stash record only as seL4's eager clear leaves
-it** (`replyStasherSeen`): it clears the stash of the thread that
-value names, and nothing when it names none. -/
-theorem finaliseReplyUnstash_eq_stasherSeen (st : SystemState) (rid : SeLe4n.ReplyId)
-    (r : Reply) :
-    finaliseReplyUnstash st rid.toObjId r =
-      match replyStasherSeen st rid r with
-      | 0 => st
-      | k + 1 => st.updateTcb ⟨k⟩ TCB.stashCleared := by
-  rw [finaliseReplyUnstash_eq_stashedAt]
-  unfold replyStasherSeen
-  by_cases h : st.replyStashedAt rid r = true
-  · simp only [h, ↓reduceIte]
-    have hNz : r.stasherCode ≠ 0 := by
-      intro h0
-      unfold SystemState.replyStashedAt at h
-      rw [h0] at h
-      cases h
-    obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero hNz
-    rw [hk]
-    rfl
-  · simp only [h, Bool.false_eq_true, ↓reduceIte]
-
 /-- **Whether a final delete may pop the reply at `x` off a context no thread
 holds**, its caller `c` (TCB `t`) waiting on it, read on the pre-state before any
 write: the reply heads the stack of a context that names it back as its head,

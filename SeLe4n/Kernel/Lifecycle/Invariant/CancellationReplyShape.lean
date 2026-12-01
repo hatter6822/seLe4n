@@ -200,18 +200,6 @@ theorem cutThreadReplyFrameOut_sameSchedContextBindings (st : SystemState) (tcb 
     ⟨tcb', cutThreadReplyFrameOut_tcb_backward st tcb hInv t.toObjId tcb'
       hPost, rfl⟩
 
-/-- WS-OD OD4.4: the reclaim's outer-caller obligation is discharged outright on
-a store where no scheduling context heads a reply stack -- the shape of every
-state the tree reached before OD4.1 (`v0.35.2`), which is why threading the
-resolver was a refactor rather than a behaviour change. -/
-theorem cancelDonationStackValid_of_no_stacks (st : SystemState)
-    (v : SeLe4n.ThreadId) (tcbV : TCB)
-    (hNoHeads : ∀ (scId : SeLe4n.SchedContextId) (sc : SeLe4n.Kernel.SchedContext),
-      st.getSchedContext? scId = some sc → sc.scReply = none) :
-    cancelDonationStackValid st v tcbV :=
-  fun scId holder _ =>
-    replyStackOuterCallerValid_of_no_stacks _ hNoHeads scId holder v
-
 /-- The restore moves no notification-binding code: it rewrites one thread's
 IPC state, queue links and frame. -/
 theorem restoreToReadyStaging_sameNotificationBindings (st : SystemState)
@@ -830,80 +818,9 @@ theorem cancelledCallerDonation?_none_below_the_cut
       (replyFrameHeadContext?_of_frameAbove st rid above hDonatedOnward), ite_self]
   exact ⟨rfl, hNone, Lifecycle.Suspend.returnDonationToCancelledCaller_none st tid tcb hNone⟩
 
-/-- **WS-OD OD5.2 / `v0.35.4`: and the whole cancellation arm reclaims nothing
-there.**
-
-The payoff for `.tcbSuspend`: below the cut the reply arm is the teardown -- the
-`O(1)` splice of the victim's frame out of its stack, the restart
-and the reply-link consume -- with no donation write at all.  So the depth-≥ 3
-case needs no binding argument at all since HP5.3 (the reclaim declines on the
-*stack*, which the removal is about anyway), which is what makes the removal cheap
-as well as `O(1)`; what it does need is the chain argument, since the removal and
-the consume both write stack links
-(`consumeReplyLink_preserves_donationChainWellFormed`). -/
-theorem cancelIpcBlocking_reply_arm_below_the_cut
-    (st : SystemState) (v : SeLe4n.ThreadId) (tcbV : TCB)
-    (ep : SeLe4n.ObjId) (rt : Option SeLe4n.ThreadId) (rid above : SeLe4n.ReplyId)
-    (hIpc : tcbV.ipcState = .blockedOnReply ep rt)
-    (hRO : tcbV.replyObject = some rid)
-    (hDonatedOnward : replyFrameAbove? st rid = some above) :
-    Lifecycle.Suspend.cancelIpcBlocking st v tcbV =
-      (Lifecycle.Suspend.consumeReplyLink
-        (Lifecycle.Suspend.restoreToReadyCancelled
-          (cutThreadReplyFrameOut st tcbV) v) v tcbV).unlinkReplyWaiterOpt
-        v tcbV.blockingServer? := by
-  obtain ⟨_, _, hIdent⟩ :=
-    cancelledCallerDonation?_none_below_the_cut st v tcbV ep rt rid above hIpc hRO
-      hDonatedOnward
-  unfold Lifecycle.Suspend.cancelIpcBlocking
-  rw [hIpc, hIdent]
-
 -- ============================================================================
 -- WS-OD OD5.3 — the reclaim can leave the victim `.donated`
 -- ============================================================================
-
-/-- **WS-OD OD5.3: at call depth ≥ 2 the reclaim leaves the victim holding a
-donation, which is what makes the suspend pipeline pop a second time.**
-
-`donationReturnBinding scId (some outer)` is `.donated scId outer`, so a victim
-that entered `.tcbSuspend` `.unbound` -- a caller whose own context had been
-donated onward and reclaimed -- comes out of the G2 teardown `.donated`.  The
-pipeline's arm selector re-reads the binding from the **post-teardown** TCB, so
-the `.donated` arm then fires and runs a *second* SchedContext teardown with a
-*second* replenishment migration, whose destination is `outer`'s home core.
-
-That is the whole reason `suspendThreadOnCoreLockSet`'s replenish segment is
-a triple rather than a pair: the third core is not resolvable from the victim's
-pre-state binding, because at the pre-state the victim has none. -/
-theorem returnDonationToCancelledCaller_leaves_donated_at_depth_two
-    (st st' : SystemState) (v : SeLe4n.ThreadId) (tcbV : TCB)
-    (scId : SeLe4n.SchedContextId) (holder outer : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt)
-    (hNe : v ≠ holder)
-    (hDon : Lifecycle.Suspend.cancelledCallerDonation? st v tcbV = some (scId, holder))
-    (hGetV : st.getTcb? v = some tcbV)
-    (hRes : replyStackOuterCaller? st scId = .ok (some outer))
-    (hPop : returnDonatedSchedContext st holder scId v (some outer) = .ok st') :
-    Lifecycle.Suspend.returnDonationToCancelledCaller st v tcbV = st' ∧
-    ∃ vTcb, st'.getTcb? v = some vTcb ∧
-      vTcb.schedContextBinding = .donated scId outer := by
-  have hResolved :
-      returnDonatedSchedContextResolved st holder scId v = .ok st' := by
-    rw [returnDonatedSchedContextResolved_of_resolved hRes]; exact hPop
-  have hEq : Lifecycle.Suspend.returnDonationToCancelledCaller st v tcbV = st' := by
-    unfold Lifecycle.Suspend.returnDonationToCancelledCaller
-    rw [hDon, hGetV]
-    simp only []
-    rw [popHeldReplyHead_of_acceptable
-      (returnDonatedSchedContext_ok_recipientAcceptable _ _ _ _ _ _ hPop), hResolved]
-  refine ⟨hEq, ?_⟩
-  obtain ⟨t', hk', _⟩ := returnDonatedSchedContext_tcb_rewrite _ st' holder scId v hObjInv
-    (some outer) hPop v.toObjId tcbV ((SystemState.getTcb?_eq_some_iff st v tcbV).mp hGetV)
-  obtain ⟨_, hOwn, _⟩ := returnDonatedSchedContext_tcb_binding_cases _ st' holder scId v
-    (some outer) hObjInv hPop v.toObjId t' hk'
-  refine ⟨t', (SystemState.getTcb?_eq_some_iff st' v t').mpr hk', ?_⟩
-  simpa [donationReturnBinding] using
-    hOwn (fun hx => hNe (SeLe4n.ThreadId.toObjId_injective v holder hx)) rfl
 
 -- ============================================================================
 -- WS-OD OD5.6 — the teardown paths frame the donation chain

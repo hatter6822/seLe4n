@@ -892,31 +892,6 @@ theorem applyRendezvousCallDonationR_eq (receiver donor : SeLe4n.ThreadId) (st :
   cases donor.toValid? <;> cases receiver.toValid? <;>
     first | rfl | exact applyCallDonationOnCoreR_eq _ _ _ _ st
 
-/-- **The other half of the pair**: a donation that succeeds was admitted, its
-admission read on the state it was handed. -/
-theorem donationPushRefusal?_eq_none_of_ok {clientTid serverTid : SeLe4n.ThreadId}
-    {clientScId : SeLe4n.SchedContextId} {st st' : SystemState}
-    (h : donateSchedContext st clientTid serverTid clientScId = .ok st') :
-    ∃ sc donor pushRid pr, st.getSchedContext? clientScId = some sc ∧
-      lookupTcb st clientTid = some donor ∧ donationPushFrame? st donor = .ok (pushRid, pr) ∧
-      donationPushRefusal? st serverTid sc.scReply pushRid = none := by
-  unfold donateSchedContext at h
-  split at h
-  · rename_i sc hSc
-    split at h
-    · cases h
-    split at h
-    · cases h
-    rename_i donor hD
-    split at h
-    · cases h
-    rename_i pushRid pr hPF
-    split at h
-    · cases h
-    rename_i hAd
-    exact ⟨sc, donor, pushRid, pr, hSc, hD, hPF, hAd⟩
-  · cases h
-
 /-- The rendezvous donation, refusal-carrying, refuses only on the state handed
 in where the object table is well formed (`donateSchedContextR_stops_at_entry`):
 the sentinel refusal and every check of the donation precede its first store. -/

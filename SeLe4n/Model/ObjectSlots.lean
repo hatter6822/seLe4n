@@ -171,12 +171,6 @@ theorem exists_of_map_withoutLinks_eq {o o' : Option TCB}
   | none => cases h
   | some t => exact ⟨t, rfl, Option.some.inj h⟩
 
-/-- ...they are present together. -/
-theorem isSome_of_map_withoutLinks_eq {o o' : Option TCB}
-    (h : o'.map withoutLinks = o.map withoutLinks) : o'.isSome = o.isSome := by
-  have := congrArg Option.isSome h
-  simpa only [Option.isSome_map] using this
-
 /-- ...and agree on anything that reads past the links. -/
 theorem map_proj_of_map_withoutLinks_eq {α : Sort _} {o o' : Option TCB} (f : TCB → α)
     (h : o'.map withoutLinks = o.map withoutLinks)
