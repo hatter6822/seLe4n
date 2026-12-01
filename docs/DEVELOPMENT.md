@@ -576,6 +576,20 @@ a test module or `Main` names it, a census quotes it, a positive tier anchor
 matches its lines, or it is an instance, a `@[csimp]` lemma or a `@[simp]`
 lemma that holds by `rfl`.  A theorem nothing roots is deleted, or kept in
 `scripts/theorem_liveness_pins.txt` with its reason; the pins only shrink.
+An anchor's search is re-run in the comment-free code view the anchors run
+in, so a comment is never evidence.  A generated declaration (an equation
+lemma, a matcher, an abstracted `_proof_N`, ...) is told from a hand-written
+one by the environment's records, never by its name.
+
+Tier 3's Lean checks, the `#check`s and `example`s that elaborate the anchored
+declarations at their types, live in `tests/InvariantSurfaceChecks.lean` (the
+`InvariantSurfaceChecks` library), one section per anchor group, and Tier 3
+builds it with `lake build tests.InvariantSurfaceChecks`.  Add a Lean check
+there, in its group's section, and name the section in the group's comment;
+never write one as a shell heredoc, which neither Lake nor the gate reads.  The
+gate reads the names that module uses as anchors, not as code roots, so a
+theorem only it names is anchor-only, and a pin may name such a theorem, with
+the anchor-only reason, until the anchor-only rule decides it.
 
 Every Lean warning is an error: `lakefile.toml` sets `warningAsError = true`
 in the package's `leanOptions`, so every library, test and executable target
