@@ -69,19 +69,6 @@ theorem ipcSchedulerContractPredicates_of_schedulerEq_of_tcbIpcState
     rw [hSched]
     exact hBlockNotif tid ty nid hSt (hIS ▸ hIpc)
 
-/-- PR #827 #3 fold: `consumeCallerReply` preserves `ipcSchedulerContractPredicates`
-— the runnable set is untouched (scheduler frame) and every TCB's `ipcState` is a
-preserved field, so all six coherence clauses transport. -/
-theorem consumeCallerReply_preserves_ipcSchedulerContractPredicates
-    (st st' : SystemState) (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
-    (hContract : ipcSchedulerContractPredicates st)
-    (hObjInv : st.objects.invExt)
-    (hStep : SystemState.consumeCallerReply caller rid st = .ok ((), st')) :
-    ipcSchedulerContractPredicates st' :=
-  ipcSchedulerContractPredicates_of_schedulerEq_of_tcbIpcState st st'
-    (SystemState.consumeCallerReply_scheduler_eq st st' caller rid hStep)
-    (SystemState.consumeCallerReply_tcb_forward st st' caller rid hObjInv hStep) hContract
-
 /-- **WS-RM (`v0.35.6`)**: and the removal preserves it — the splice it runs
 first writes only Reply objects, touching neither the scheduler nor a TCB. -/
 theorem removeCallerReplyFrame_preserves_ipcSchedulerContractPredicates

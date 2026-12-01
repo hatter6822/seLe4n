@@ -1239,19 +1239,6 @@ theorem releaseSchedContextBinding_objects_of_bound (st : SystemState)
   exact SystemState.objectsAgreeOffReleaseLinks.congr (markKeyChangeFor_objects _ _ _)
     (SchedContextOps.purgeReplenishment_agree _ _)
 
-/-- **`v0.35.185`**: and the two arms that write no object off the release links —
-a context bound to nothing, and one whose bound thread the store has lost, where
-the whole of the release is the replenish purge and the index removal. -/
-theorem releaseSchedContextBinding_objects_of_no_tcb (st : SystemState)
-    (scId : SeLe4n.SchedContextId) (sc : SeLe4n.Kernel.SchedContext)
-    (h : ∀ tid, sc.boundThread = some tid → st.getTcb? tid = none) :
-    (releaseSchedContextBinding st scId sc).objectsAgreeOffReleaseLinks st := by
-  cases hB : sc.boundThread with
-  | none => rw [releaseSchedContextBinding_of_unbound st scId sc hB]; exact .refl _
-  | some tid =>
-    rw [releaseSchedContextBinding_of_missing_tcb st scId sc tid hB (h tid hB)]
-    exact SchedContextOps.purgeReplenishment_agree _ _
-
 /-- `v0.35.165`: the release keeps the object table's extension invariant — its
 one object write is the typed TCB rewrite. -/
 theorem releaseSchedContextBinding_preserves_objects_invExt (st : SystemState)

@@ -95,13 +95,6 @@ theorem SchedContext.boundThread_refillView (sc : SchedContext) :
 theorem SchedContext.boundThread_isSome_refillView (sc : SchedContext) :
     sc.refillView.boundThread.isSome = sc.boundThread.isSome := rfl
 
-/-- A context's place while bound reads the refill view. -/
-theorem SchedContext.boundReleaseKey?_refillView (sc : SchedContext) :
-    sc.refillView.boundReleaseKey? = sc.boundReleaseKey? := by
-  unfold SchedContext.boundReleaseKey?
-  rw [SchedContext.boundThread_isSome_refillView, SchedContext.releaseKey?_refillView]
-
-
 /-- WS-ZA ZA6.5: the consumed time is outside the refill view: adding to it
 leaves the view as it was, so no refill invariant reads it. -/
 @[simp] theorem SchedContext.addConsumed_refillView (sc : SchedContext) (t : Nat) :
@@ -139,12 +132,6 @@ theorem tcbRefillView_ne_refillView (t : TCB) (sc : SchedContext) :
     have := congrArg (Option.map SchedContext.scId) h
     simp [SchedContext.empty, SchedContext.refillView] at this
 
-/-- A thread's view is some exactly when it is not suspended. -/
-theorem tcbRefillView_isSome (t : TCB) :
-    (tcbRefillView t).isSome = (t.threadState != .Inactive) := by
-  unfold tcbRefillView
-  by_cases h : t.threadState = .Inactive <;> simp [h]
-
 /-- A slot's refill view: a context's, a thread's (`tcbRefillView`), none for
 any other object or an empty slot. -/
 def objRefillView : Option KernelObject → Option SchedContext
@@ -176,16 +163,6 @@ theorem objRefillView_eq_getSchedContext? (st : SystemState) (k : SeLe4n.ObjId) 
   rcases st.objects[k]? with _ | o
   · rfl
   · cases o <;> rfl
-
-/-- WS-ZA ZA6.5: a slot's refill view is kept when its context's consumed time
-is added to or read. -/
-theorem objRefillView_addConsumed (sc : SchedContext) (t : Nat) :
-    objRefillView (some (.schedContext (sc.addConsumed t))) =
-      objRefillView (some (.schedContext sc)) := rfl
-
-theorem objRefillView_updateConsumed (sc : SchedContext) :
-    objRefillView (some (.schedContext sc.updateConsumed)) =
-      objRefillView (some (.schedContext sc)) := rfl
 
 /-- WS-ZA ZA6.33: **no thread becomes unsuspended** between two states: every
 thread not suspended in `st'` was a thread not suspended in `st`. -/
@@ -382,21 +359,6 @@ theorem storeObject {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
   unfold SeLe4n.Model.storeObject at hS; cases hS
   exact .insert hInv rfl h
 
-/-- A context write that keeps the context's view keeps the views. -/
-theorem mapSchedContextInPlace (st : SystemState) (s : SeLe4n.SchedContextId)
-    (g : SchedContext → SchedContext) (hg : ∀ sc, (g sc).refillView = sc.refillView) :
-    RefillViewsKept (st.mapSchedContextInPlace s g) st := by
-  refine .of_getSchedContext? (fun y => ?_)
-    (fun t => by rw [SystemState.mapSchedContextInPlace_getTcb?])
-  by_cases hy : y = s
-  · subst hy
-    rw [SystemState.mapSchedContextInPlace_getSchedContext?_self, Option.map_map]
-    cases st.getSchedContext? y with
-    | none => rfl
-    | some sc => simp only [Option.map_some, Function.comp, hg]
-  · rw [SystemState.mapSchedContextInPlace_getSchedContext?_ne _ _ _ hy]
-
-
 /-- Each context of the post-state is one of the pre-state's in view. -/
 theorem getSchedContext? {st st' : SystemState} (h : RefillViewsKept st' st)
     {s : SeLe4n.SchedContextId} {a : SchedContext} (ha : st'.getSchedContext? s = some a) :
@@ -459,13 +421,6 @@ theorem activeBackward {st st' : SystemState} (h : RefillViewsKept st' st)
       simp [SchedContext.empty, SchedContext.refillView] at this
     | _ => intro e; simp only [objRefillView, reduceCtorEq] at e
 
-/-- ...so a context keeping its view keeps its holder unsuspended, read
-backward. -/
-theorem holderActive {st st' : SystemState} (h : RefillViewsKept st' st)
-    {a b : SchedContext} (hv : b.refillView = a.refillView)
-    (hA : st'.holderActive a = true) : st.holderActive b = true :=
-  SystemState.holderActive_of_backward (fun _ _ hx hA => h.activeBackward hx hA) hv hA
-
 /-- ...and its held place. -/
 theorem heldReleaseKey? {st st' : SystemState} (h : RefillViewsKept st' st)
     {a b : SchedContext} (hv : b.refillView = a.refillView) {t : Nat}
@@ -485,39 +440,6 @@ notification-link codes. -/
 theorem NotificationLinksKept.of_agreeOffReleaseLinks {st st' : SystemState}
     (h : SystemState.objectsAgreeOffReleaseLinks st' st) : NotificationLinksKept st' st :=
   .of_map KernelObject.withoutRelease (fun o => by cases o <;> rfl) h
-
-/-- **Every context well formed, read through the views.** -/
-theorem schedContextsWellFormed_of_kept {st st' : SystemState} (hK : RefillViewsKept st' st)
-    (h : schedContextsWellFormed st) : schedContextsWellFormed st' := by
-  intro oid sc hsc
-  have e := hK oid sc.refillView (by rw [hsc]; rfl)
-  revert e
-  rcases hk : st.objects[oid]? with _ | o
-  · intro e; cases e
-  · cases o <;> intro e <;>
-      first
-        | exact absurd e (tcbRefillView_ne_refillView _ _)
-        | simp only [objRefillView, reduceCtorEq, Option.some.injEq] at e
-    rename_i sc₀
-    rw [← schedContextWellFormed_refillView, ← e, schedContextWellFormed_refillView]
-    exact h oid sc₀ hk
-
-/-- **No refill stranded, read through the views and the queues' entries.** -/
-theorem releaseNoRefillStranded_of_kept {st st' : SystemState} (hK : RefillViewsKept st' st)
-    (hQ : ∀ c, (st'.scheduler.replenishQueueOnCore c).entries =
-      (st.scheduler.replenishQueueOnCore c).entries)
-    (h : st.releaseNoRefillStranded) : st'.releaseNoRefillStranded := by
-  intro s t hk
-  cases e' : st'.getSchedContext? s with
-  | none => rw [e'] at hk; cases hk
-  | some a =>
-    rw [e'] at hk
-    obtain ⟨b, hb, hv⟩ := hK.getSchedContext? e'
-    have hk' : (st.getSchedContext? s).bind st.heldReleaseKey? = some t := by
-      rw [hb]; exact hK.heldReleaseKey? hv hk
-    obtain ⟨c, hc⟩ := h s t hk'
-    exact ⟨c, by rw [hQ c]; exact hc⟩
-
 
 end SeLe4n.Kernel
 
@@ -545,49 +467,6 @@ theorem releaseQueueRefined_getSchedContext?_of_mem {st : SystemState}
   cases h : st.getSchedContext? e.1 with
   | none => rw [h] at hq; cases hq
   | some sc => exact ⟨sc, rfl⟩
-
-/-- **Every queued context bound, read through the views and the entries.** -/
-theorem releaseQueuedBound_of_kept {st st' : SystemState} (hK : RefillViewsKept st' st)
-    (hQ : ∀ c, (st'.scheduler.replenishQueueOnCore c).entries =
-      (st.scheduler.replenishQueueOnCore c).entries)
-    (hR' : st'.releaseQueueRefined) (h : st.releaseQueuedBound) : st'.releaseQueuedBound := by
-  intro c e he
-  obtain ⟨a, ha⟩ := releaseQueueRefined_getSchedContext?_of_mem hR' he
-  obtain ⟨b, hb, hv⟩ := hK.getSchedContext? ha
-  obtain ⟨sc, hsc, hB⟩ := h c e (by rw [← hQ c]; exact he)
-  rw [hb] at hsc; cases hsc
-  refine ⟨a, ha, ?_⟩
-  rw [← SchedContext.boundThread_isSome_refillView, ← hv, SchedContext.boundThread_isSome_refillView]
-  exact hB
-
-/-- **An unbound context is on no release queue**, so every core is free to
-queue it. -/
-theorem releaseCoreOf_eq_none_of_unbound {st : SystemState} (hR : st.releaseQueueRefined)
-    {s : SeLe4n.SchedContextId}
-    (hB : ∀ c e, e ∈ (st.scheduler.replenishQueueOnCore c).entries → e.1 = s →
-      ∃ sc, st.getSchedContext? e.1 = some sc ∧ sc.boundThread.isSome = true)
-    {sc : SchedContext}
-    (hSc : st.getSchedContext? s = some sc) (hU : sc.boundThread.isSome = false) :
-    st.releaseCoreOf s = none := by
-  cases e : st.releaseCoreOf s with
-  | none => rfl
-  | some d =>
-    have hm := ((hR d).queued s).mp (releaseQueuedOn_of_releaseCoreOf e)
-    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hm
-    obtain ⟨sc', hsc', hb'⟩ := hB d x hx rfl
-    rw [hSc] at hsc'; cases hsc'
-    rw [hU] at hb'; cases hb'
-
-/-- An unbound context is free on every core. -/
-theorem releaseFreeFor_of_unbound {st : SystemState} (hR : st.releaseQueueRefined)
-    {s : SeLe4n.SchedContextId}
-    (hB : ∀ c e, e ∈ (st.scheduler.replenishQueueOnCore c).entries → e.1 = s →
-      ∃ sc, st.getSchedContext? e.1 = some sc ∧ sc.boundThread.isSome = true)
-    {sc : SchedContext}
-    (hSc : st.getSchedContext? s = some sc) (hU : sc.boundThread.isSome = false) (c : CoreId) :
-    st.releaseFreeFor c s = true := by
-  unfold releaseFreeFor; rw [releaseCoreOf_eq_none_of_unbound hR hB hSc hU]
-
 
 /-- A context of a state whose contexts are all well formed is well formed. -/
 theorem schedContextWellFormed_of_get {st : SystemState} (h : schedContextsWellFormed st)
@@ -1205,23 +1084,5 @@ theorem default_refillsSound : (default : SystemState).refillsSound :=
       have h0 : (default : SystemState).objects[oid]? = none := by
         simp only [RHTable_getElem?_eq_get?]; exact RHTable_get?_empty _ _
       rw [h0] at h; cases h)
-
-/-- A step that writes neither the objects nor the scheduler keeps the state
-sound: the soundness reads the contexts and the release queues alone. -/
-theorem refillsSound_of_objects_scheduler_eq {st st' : SystemState}
-    (hO : st'.objects = st.objects) (hS : st'.scheduler = st.scheduler)
-    (h : st.refillsSound) : st'.refillsSound := by
-  obtain ⟨hW, hN, hB⟩ := h
-  have hG : ∀ s, st'.getSchedContext? s = st.getSchedContext? s := fun s => by
-    unfold getSchedContext?; rw [hO]
-  refine ⟨fun oid sc e => hW oid sc (hO ▸ e), fun s t hk => ?_, fun c e he => ?_⟩
-  · have hT : ∀ t, st'.getTcb? t = st.getTcb? t := fun t => by
-      unfold getTcb?; rw [hO]
-    rw [hG, funext (heldReleaseKey?_of_getTcb? hT)] at hk
-    obtain ⟨c, hc⟩ := hN s t hk
-    exact ⟨c, by rw [hS]; exact hc⟩
-  · rw [hS] at he
-    obtain ⟨sc, h1, h2⟩ := hB c e he
-    exact ⟨sc, by rw [hG]; exact h1, h2⟩
 
 end SeLe4n.Model.SystemState

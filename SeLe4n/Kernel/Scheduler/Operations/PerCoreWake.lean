@@ -725,24 +725,6 @@ theorem wakeThread_lossless (st : SystemState) (tid : SeLe4n.ThreadId)
 -- §5b  `dropCurrentOnCore` — the handler's drop of an out-of-domain incumbent
 -- ============================================================================
 
-/-- What an out-of-domain verdict says: core `c` runs a resolvable thread other
-than its idle thread, whose domain is not the active one. -/
-theorem currentOutsideActiveDomainOnCore_spec (st : SystemState) (c : CoreId)
-    (h : currentOutsideActiveDomainOnCore st c = true) :
-    ∃ prev tcb, st.scheduler.currentOnCore c = some prev ∧ (prev == idleThreadId c) = false ∧
-      st.getTcb? prev = some tcb ∧ tcb.domain ≠ st.scheduler.activeDomainOnCore c := by
-  unfold currentOutsideActiveDomainOnCore at h
-  split at h
-  · cases h
-  · rename_i prev hCur
-    split at h
-    · cases h
-    · rename_i hIdle
-      split at h
-      · rename_i tcb hT
-        exact ⟨prev, tcb, hCur, by simpa using hIdle, hT, by simpa using h⟩
-      · cases h
-
 /-- The drop writes only the preempted incumbent's context save into the store. -/
 @[simp] theorem dropCurrentOnCore_objects (st : SystemState) (c : CoreId) :
     (dropCurrentOnCore st c).objects = (preemptCurrentOnCore st c (idleThreadId c)).objects := rfl
@@ -772,11 +754,6 @@ theorem dropCurrentOnCore_currentOnCore_ne (st : SystemState) (c c' : CoreId) (h
 
 theorem dropCurrentOnCore_getTcb? (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) :
     (dropCurrentOnCore st c).getTcb? t = (preemptCurrentOnCore st c (idleThreadId c)).getTcb? t := rfl
-
-theorem dropCurrentOnCore_getSchedContext? (st : SystemState) (c : CoreId)
-    (scId : SeLe4n.SchedContextId) :
-    (dropCurrentOnCore st c).getSchedContext? scId
-      = (preemptCurrentOnCore st c (idleThreadId c)).getSchedContext? scId := rfl
 
 theorem dropCurrentOnCore_determineTargetCore (st : SystemState) (c : CoreId)
     (hInv : st.objects.invExt) (t : SeLe4n.ThreadId) :
@@ -824,15 +801,6 @@ theorem handleRescheduleSgiOnCore_idle_when_none (st : SystemState) (c : CoreId)
     (hIn : currentOutsideActiveDomainOnCore st c = false) :
     handleRescheduleSgiOnCore st c = .ok (st.clearReschedulePendingOnCore c) := by
   simp only [handleRescheduleSgiOnCore, hc, hIn, Bool.false_eq_true, ↓reduceIte]
-
-/-- An incumbent outside core `c`'s active domain is dropped when nothing
-in-domain is eligible: the core is left idle and the incumbent re-queued. -/
-theorem handleRescheduleSgiOnCore_drops_when_none (st : SystemState) (c : CoreId)
-    (hc : chooseThreadEffectiveOnCore st c = .ok none)
-    (hOut : currentOutsideActiveDomainOnCore st c = true) :
-    handleRescheduleSgiOnCore st c
-      = .ok ((dropCurrentOnCore st c).clearReschedulePendingOnCore c) := by
-  simp only [handleRescheduleSgiOnCore, hc, hOut, ↓reduceIte]
 
 /-- An incumbent outside core `c`'s active domain is displaced by any in-domain
 candidate, whatever their priorities. -/

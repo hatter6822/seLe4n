@@ -982,14 +982,6 @@ convention. -/
 theorem allPendingMessagesBounded_iff_pendingMessagesSatisfy (st : SystemState) :
     allPendingMessagesBounded st ↔ pendingMessagesSatisfy IpcMessage.bounded st := Iff.rfl
 
-/-- WS-RR RR3.11: the in-flight family depends only on the object store. -/
-theorem pendingMessagesSatisfy_of_getElem_eq {P : IpcMessage → Prop} {s1 s2 : SystemState}
-    (hEq : ∀ oid : SeLe4n.ObjId, s2.objects[oid]? = s1.objects[oid]?)
-    (h : pendingMessagesSatisfy P s1) : pendingMessagesSatisfy P s2 := by
-  intro tid tcb msg hTcb hMsg
-  rw [hEq] at hTcb
-  exact h tid tcb msg hTcb hMsg
-
 -- ============================================================================
 -- WS-F5/D1d: Badge well-formedness invariant
 -- ============================================================================
@@ -1450,18 +1442,6 @@ theorem scheduler_unchanged_through_store_tcb_msg
   rw [storeTcbIpcStateAndMessage_scheduler_eq st1 st2 tid ipc msg hTcb,
       storeObject_scheduler_eq st st1 oid obj hStore]
 
-/-- Helper: TCB at tid.toObjId is preserved through storeObject (endpoint) if tid's TCB exists. -/
-private theorem tcb_preserved_through_endpoint_store
-    (st st1 : SystemState) (endpointId : SeLe4n.ObjId) (obj : KernelObject) (tid : SeLe4n.ThreadId) (tcb : TCB)
-    (hTcbExists : st.objects[tid.toObjId]? = some (.tcb tcb))
-    (hEndpoint : ∃ ep, st.objects[endpointId]? = some (.endpoint ep))
-    (hObjInv : st.objects.invExt)
-    (hStore : storeObject endpointId obj st = .ok ((), st1)) :
-    st1.objects[tid.toObjId]? = some (.tcb tcb) := by
-  have hNe : tid.toObjId ≠ endpointId := by
-    rcases hEndpoint with ⟨ep, hObj⟩; intro h; rw [h] at hTcbExists; simp_all
-  rwa [storeObject_objects_ne st st1 endpointId tid.toObjId obj hNe hObjInv hStore]
-
 -- ============================================================================
 -- WS-G7/F-P11: Notification waiter consistency invariant
 -- ============================================================================
@@ -1582,16 +1562,6 @@ theorem not_mem_queueEnds_of_ipcState_ne
     rw [hTcb] at hTcb'; cases hTcb'; exact hNe hIpc'
   · obtain ⟨tcb', hTcb', hIpc', _⟩ := hTail tid h
     rw [hTcb] at hTcb'; cases hTcb'; exact hNe hIpc'
-
-/-- WS-ZA ZA4.4: the head of a notification's wait queue is a TCB blocked on it. -/
-theorem waitHead_blocked_of_notificationWaiterConsistent
-    {st : SystemState} {oid : SeLe4n.ObjId} {ntfn : Notification} {h : SeLe4n.ThreadId}
-    (hConsist : notificationWaiterConsistent st)
-    (hNtfn : st.objects[oid]? = some (.notification ntfn))
-    (hHead : ntfn.waitHead = some h) :
-    ∃ tcb, st.objects[h.toObjId]? = some (.tcb tcb) ∧
-      tcb.ipcState = .blockedOnNotification oid :=
-  (hConsist.1 oid ntfn hNtfn).2.1 h hHead
 
 /-- WS-ZA ZA4.4: every thread in a notification's wait queue is a TCB blocked
 on that notification, the converse of the membership clause. -/
@@ -2175,14 +2145,6 @@ theorem recordReplyStasher_of_store {P : SystemState → Prop} {st : SystemState
   rcases SystemState.recordReplyStasher_eq_or st code recv with h | ⟨rid, r, _, hR, hS⟩
   · rw [h]; exact hP
   · exact hStore rid r _ hR hS
-
-/-- A property read off thread objects alone survives the record. -/
-theorem recordReplyStasher_of_tcbs {P : SystemState → Prop} {st : SystemState} {code : Nat}
-    {recv : SeLe4n.ThreadId} (hObjInv : st.objects.invExt)
-    (hTcbs : ∀ st' : SystemState, (∀ (x : SeLe4n.ObjId) (t : TCB),
-        st'.objects[x]? = some (.tcb t) ↔ st.objects[x]? = some (.tcb t)) → P st') :
-    P (st.recordReplyStasher code recv) :=
-  hTcbs _ (fun _ _ => SystemState.recordReplyStasher_getElem?_tcb_iff st code recv hObjInv)
 
 /-- The record of a reply's stasher writes no notification. -/
 theorem ipcInvariant_of_recordReplyStasher {st : SystemState} {code : Nat}
@@ -3463,17 +3425,6 @@ def donationOwnerUnique (st : SystemState) : Prop :=
     tcb2.schedContextBinding = .donated scId2 owner →
     tid1 = tid2
 
-/-- Z7-H': the empty/donation-free state satisfies `donationOwnerUnique` vacuously. -/
-theorem donationOwnerUnique_of_no_donations
-    (st : SystemState)
-    (hNone : ∀ (tid : SeLe4n.ThreadId) (tcb : TCB) (scId : SeLe4n.SchedContextId)
-      (owner : SeLe4n.ThreadId),
-      st.objects[tid.toObjId]? = some (.tcb tcb) →
-      tcb.schedContextBinding ≠ .donated scId owner) :
-    donationOwnerUnique st := by
-  intro tid1 tid2 tcb1 tcb2 scId1 scId2 owner h1 _ hB1 _
-  exact absurd hB1 (hNone tid1 tcb1 scId1 owner h1)
-
 /-- IPC de-threading D6: an object-store-preserving step frames `donationOwnerUnique`. -/
 theorem donationOwnerUnique_of_objects_eq {st st' : SystemState}
     (hObjs : st'.objects = st.objects) (h : donationOwnerUnique st) :
@@ -4298,24 +4249,6 @@ structure donationChainWellFormedExcept (st : SystemState) (rid : SeLe4n.ReplyId
   nextLinkReciprocal : ∀ (rid : SeLe4n.ReplyId) (r : Reply) (above : SeLe4n.ReplyId),
     st.objects[rid.toObjId]? = some (.reply r) → r.next = some (.frame above) →
     ∃ a : Reply, st.objects[above.toObjId]? = some (.reply a) ∧ a.prev = some rid
-
-/-- The whole invariant is the relaxed one plus well-formedness at the one key it
-relaxes — so a composite that later removes that frame discharges the transient
-by supplying exactly that fact. -/
-theorem donationChainWellFormed_of_except {st : SystemState} {rid : SeLe4n.ReplyId}
-    (h : donationChainWellFormedExcept st rid)
-    (hAt : ∀ r : Reply, st.objects[rid.toObjId]? = some (.reply r) → r.wellFormed) :
-    donationChainWellFormed st where
-  replyWellFormed := by
-    intro q r hq
-    by_cases hEq : q = rid
-    · subst hEq; exact hAt r hq
-    · exact h.replyWellFormedExcept q r hEq hq
-  headLinkReciprocal := h.headLinkReciprocal
-  headLinkResolves := h.headLinkResolves
-  prevLinkReciprocal := h.prevLinkReciprocal
-  headTerminates := h.headTerminates
-  nextLinkReciprocal := h.nextLinkReciprocal
 
 /-- **What `nextLinkReciprocal` refuses**: a frame naming a frame above whose
 `prev` does not name it back.  That is the state in which the frame above could
@@ -5235,66 +5168,6 @@ theorem donationOwnerValid_implies_donationChainAcyclic
   -- .unbound ≠ .donated — constructor disjointness
   rw [hDon2] at hBound; cases hBound
 
-/-- AG8-F: Donation chains cannot extend beyond length 1.
-
-If thread `tid` has `.donated scId owner`, then by `donationOwnerValid`,
-the `owner` has `schedContextBinding = .unbound` (Finding F-3: the donor
-relinquishes its SchedContext on donation). Since `.unbound` and
-`.donated` are distinct constructors of `SchedContextBinding`, the owner
-cannot also have a `.donated` binding. This prevents donation chains of
-length ≥ 2 entirely — not just cycles, but all extensions. -/
-theorem donationChain_no_extension
-    (st : SystemState)
-    (hDOV : donationOwnerValid st)
-    (tid : SeLe4n.ThreadId) (tcb : TCB)
-    (scId : SeLe4n.SchedContextId) (owner : SeLe4n.ThreadId)
-    (hTcb : st.objects[tid.toObjId]? = some (.tcb tcb))
-    (hDonated : tcb.schedContextBinding = .donated scId owner) :
-    ∀ (ownerTcb : TCB),
-      st.objects[owner.toObjId]? = some (.tcb ownerTcb) →
-      ∀ scId2 owner2, ownerTcb.schedContextBinding ≠ .donated scId2 owner2 := by
-  intro ownerTcb hOwnerTcb scId2 owner2 hContra
-  have ⟨_, hOwner⟩ := hDOV tid tcb scId owner hTcb hDonated
-  obtain ⟨ownerTcb', hOwnerTcb', hBound, _⟩ := hOwner
-  rw [hOwnerTcb] at hOwnerTcb'
-  cases hOwnerTcb' -- ownerTcb' = ownerTcb
-  -- hBound : ownerTcb.schedContextBinding = .unbound
-  -- hContra : ownerTcb.schedContextBinding = .donated scId2 owner2
-  rw [hContra] at hBound; cases hBound
-
-/-- AG8-F: Blocked-on-reply threads cannot initiate calls.
-A thread in `.blockedOnReply` state has `ipcState ≠ .ready`, so it
-cannot enter `endpointCall` (which requires `.ready` state per the
-`runnableThreadIpcReady` scheduler invariant — only `.ready` threads
-are in the runnable queue and thus dispatched to execute). -/
-theorem blockedOnReply_cannot_call
-    (ipcState : ThreadIpcState)
-    (epId : SeLe4n.ObjId) (replyTarget : Option SeLe4n.ThreadId)
-    (h : ipcState = .blockedOnReply epId replyTarget) :
-    ipcState ≠ .ready := by
-  rw [h]; intro hContra; cases hContra
-
-/-- Z7: donationOwnerValid holds vacuously when no TCBs have donated bindings. -/
-theorem donationOwnerValid_of_no_donated
-    (st : SystemState)
-    (hNone : ∀ (tid : SeLe4n.ThreadId) (tcb : TCB),
-      st.objects[tid.toObjId]? = some (.tcb tcb) →
-      ∀ scId owner, tcb.schedContextBinding ≠ .donated scId owner) :
-    donationOwnerValid st := by
-  intro tid tcb scId owner hTcb hBinding
-  exact absurd hBinding (hNone tid tcb hTcb scId owner)
-
-/-- Z7: donationBudgetTransfer holds trivially when no two threads share a SchedContext. -/
-theorem donationBudgetTransfer_of_no_shared
-    (st : SystemState)
-    (hNone : ∀ (tid : SeLe4n.ThreadId) (tcb : TCB),
-      st.objects[tid.toObjId]? = some (.tcb tcb) →
-      tcb.schedContextBinding = .unbound) :
-    donationBudgetTransfer st := by
-  intro tid1 tid2 tcb1 tcb2 scId h1 h2 _ hB1 _
-  have := hNone tid1 tcb1 h1
-  simp [this, SchedContextBinding.scId?] at hB1
-
 -- ============================================================================
 -- IPC de-threading D6: SchedContext-binding frame for `donationBudgetTransfer`
 -- ============================================================================
@@ -5678,27 +5551,12 @@ theorem trans {st st' st'' : SystemState} {woken : SeLe4n.ThreadId}
        | inl hw => exact Or.inl hw
        | inr hi2 => exact Or.inr (hi2.trans hi1)⟩
 
-/-- A step that leaves the object map untouched frames trivially (scheduler-only
-ops: `removeRunnable`, `ensureRunnable`, `removeRunnableOnCore`, …). -/
-theorem of_objects_eq {st st' : SystemState} {woken : SeLe4n.ThreadId}
-    (hEq : st'.objects = st.objects) : donationOwnerFrameExcept st st' woken :=
-  ⟨fun _ sc h => ⟨sc, by rw [hEq]; exact h, rfl⟩,
-   fun _ tcb h => ⟨tcb, by rw [hEq]; exact h, rfl, Or.inr rfl⟩⟩
-
 /-- WS-ZA ZA4.5: a step writing only run-queue links frames every owner. -/
 theorem of_objectsAgreeOffRunLinks {st st' : SystemState} {woken : SeLe4n.ThreadId}
     (h : st'.objectsAgreeOffRunLinks st) : donationOwnerFrameExcept st st' woken := by
   refine ⟨fun _ sc hSc => ⟨sc, h.get_schedContext_iff.mpr hSc, rfl⟩, fun _ tcb hT => ?_⟩
   run_links_fwd h at tcb hT
   exact ⟨_, hT, rfl, Or.inr rfl⟩
-
-/-- The pointwise form: object lookups that agree everywhere frame trivially.  This
-is the shape a cross-core transition's `OffSchedulerAgrees` supplies. -/
-theorem of_getElem_eq {st st' : SystemState} {woken : SeLe4n.ThreadId}
-    (hEq : ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]?) :
-    donationOwnerFrameExcept st st' woken :=
-  ⟨fun _ sc h => ⟨sc, by rw [hEq]; exact h, rfl⟩,
-   fun _ tcb h => ⟨tcb, by rw [hEq]; exact h, rfl, Or.inr rfl⟩⟩
 
 /-- Every plain donation-owner frame whose TCB side is a pointwise forward map is
 also a relaxed frame — the shape a transition that touches no `ipcState` supplies
@@ -5845,16 +5703,6 @@ theorem of_storeObject_tcb {st st' : SystemState} {id : SeLe4n.ObjId} {t t' : TC
     sameNotificationBindings st st' :=
   of_storeObject hObjInv hStore (by rw [hOrig]; simp only [notificationBindingCodes, KernelObject.bindingCodes, hB])
 
-/-- A notification store keeping the notification's bound-thread code. -/
-theorem of_storeObject_notification {st st' : SystemState} {id : SeLe4n.ObjId}
-    {n n' : Notification}
-    (hObjInv : st.objects.invExt)
-    (hOrig : st.objects[id]? = some (.notification n))
-    (hB : n'.boundTCBCode = n.boundTCBCode)
-    (hStore : storeObject id (.notification n') st = .ok ((), st')) :
-    sameNotificationBindings st st' :=
-  of_storeObject hObjInv hStore (by rw [hOrig]; simp only [notificationBindingCodes, KernelObject.bindingCodes, hB])
-
 /-- A store over a slot that held no binding, of an object that holds none. -/
 theorem of_storeObject_unbound {st st' : SystemState} {id : SeLe4n.ObjId}
     {obj : KernelObject}
@@ -5865,30 +5713,12 @@ theorem of_storeObject_unbound {st st' : SystemState} {id : SeLe4n.ObjId}
     sameNotificationBindings st st' :=
   of_storeObject hObjInv hStore (hNew.trans hOld.symm)
 
-/-- An endpoint store over an endpoint. -/
-theorem of_storeObject_endpoint {st st' : SystemState} {id : SeLe4n.ObjId}
-    {ep ep' : Endpoint}
-    (hObjInv : st.objects.invExt)
-    (hOrig : st.objects[id]? = some (.endpoint ep))
-    (hStore : storeObject id (.endpoint ep') st = .ok ((), st')) :
-    sameNotificationBindings st st' :=
-  of_storeObject_unbound hObjInv (by rw [hOrig]; rfl) rfl hStore
-
 /-- A reply store over a reply. -/
 theorem of_storeObject_reply {st st' : SystemState} {id : SeLe4n.ObjId}
     {r r' : SeLe4n.Kernel.Reply}
     (hObjInv : st.objects.invExt)
     (hOrig : st.objects[id]? = some (.reply r))
     (hStore : storeObject id (.reply r') st = .ok ((), st')) :
-    sameNotificationBindings st st' :=
-  of_storeObject_unbound hObjInv (by rw [hOrig]; rfl) rfl hStore
-
-/-- A SchedContext store over a SchedContext. -/
-theorem of_storeObject_schedContext {st st' : SystemState} {id : SeLe4n.ObjId}
-    {sc sc' : SeLe4n.Kernel.SchedContext}
-    (hObjInv : st.objects.invExt)
-    (hOrig : st.objects[id]? = some (.schedContext sc))
-    (hStore : storeObject id (.schedContext sc') st = .ok ((), st')) :
     sameNotificationBindings st st' :=
   of_storeObject_unbound hObjInv (by rw [hOrig]; rfl) rfl hStore
 
@@ -5944,19 +5774,6 @@ theorem notification {st : SystemState} (h : notificationBindingReciprocal st)
   | some o =>
     cases o <;> intro hB <;> simp [notificationBindingCodes, KernelObject.bindingCodes] at hB
     exact ⟨_, rfl, hB⟩
-
-/-- **One write that keeps its slot's binding view** keeps every slot's. -/
-theorem codes_of_single_write {st st' : SystemState} {x : SeLe4n.ObjId}
-    {o : Option KernelObject}
-    (hAt : st'.objects[x]? = o)
-    (hNe : ∀ k : SeLe4n.ObjId, k ≠ x → st'.objects[k]? = st.objects[k]?)
-    (hC : notificationBindingCodes o = notificationBindingCodes st.objects[x]?) :
-    ∀ k : SeLe4n.ObjId,
-      notificationBindingCodes st'.objects[k]? = notificationBindingCodes st.objects[k]? := by
-  intro k
-  by_cases hk : k = x
-  · subst hk; rw [hAt]; exact hC
-  · rw [hNe k hk]
 
 /-- **Two stores that agree on every bound slot**: a slot that holds a binding
 code in either holds the same codes in both.  An unbound slot may change freely —
@@ -6687,30 +6504,12 @@ theorem ipcInvariantFullExceptDonationOwner.dualQueueSystemInvariant {st : Syste
 theorem ipcInvariantFullExceptDonationOwner.allPendingMessagesBounded {st : SystemState}
     {woken : SeLe4n.ThreadId} (h : ipcInvariantFullExceptDonationOwner st woken) :
     _root_.SeLe4n.Kernel.allPendingMessagesBounded st := h.2.2.1
-theorem ipcInvariantFullExceptDonationOwner.badgeWellFormed {st : SystemState}
-    {woken : SeLe4n.ThreadId} (h : ipcInvariantFullExceptDonationOwner st woken) :
-    _root_.SeLe4n.Kernel.badgeWellFormed st := h.2.2.2.1
-theorem ipcInvariantFullExceptDonationOwner.blockedThreadsPendingMessageConsistent {st : SystemState}
-    {woken : SeLe4n.ThreadId} (h : ipcInvariantFullExceptDonationOwner st woken) :
-    _root_.SeLe4n.Kernel.blockedThreadsPendingMessageConsistent st := h.2.2.2.2.1
-theorem ipcInvariantFullExceptDonationOwner.endpointQueueNoDup {st : SystemState}
-    {woken : SeLe4n.ThreadId} (h : ipcInvariantFullExceptDonationOwner st woken) :
-    _root_.SeLe4n.Kernel.endpointQueueNoDup st := h.2.2.2.2.2.1
-theorem ipcInvariantFullExceptDonationOwner.ipcStateQueueMembershipConsistent {st : SystemState}
-    {woken : SeLe4n.ThreadId} (h : ipcInvariantFullExceptDonationOwner st woken) :
-    _root_.SeLe4n.Kernel.ipcStateQueueMembershipConsistent st := h.2.2.2.2.2.2.1
-theorem ipcInvariantFullExceptDonationOwner.queueNextBlockingConsistent {st : SystemState}
-    {woken : SeLe4n.ThreadId} (h : ipcInvariantFullExceptDonationOwner st woken) :
-    _root_.SeLe4n.Kernel.queueNextBlockingConsistent st := h.2.2.2.2.2.2.2.1
 theorem ipcInvariantFullExceptDonationOwner.queueHeadBlockedConsistent {st : SystemState}
     {woken : SeLe4n.ThreadId} (h : ipcInvariantFullExceptDonationOwner st woken) :
     _root_.SeLe4n.Kernel.queueHeadBlockedConsistent st := h.2.2.2.2.2.2.2.2.1
 theorem ipcInvariantFullExceptDonationOwner.blockedThreadTimeoutConsistent {st : SystemState}
     {woken : SeLe4n.ThreadId} (h : ipcInvariantFullExceptDonationOwner st woken) :
     _root_.SeLe4n.Kernel.blockedThreadTimeoutConsistent st := h.2.2.2.2.2.2.2.2.2.1
-theorem ipcInvariantFullExceptDonationOwner.donationChainAcyclic {st : SystemState}
-    {woken : SeLe4n.ThreadId} (h : ipcInvariantFullExceptDonationOwner st woken) :
-    _root_.SeLe4n.Kernel.donationChainAcyclic st := h.2.2.2.2.2.2.2.2.2.2.1
 theorem ipcInvariantFullExceptDonationOwner.donationBudgetTransfer {st : SystemState}
     {woken : SeLe4n.ThreadId} (h : ipcInvariantFullExceptDonationOwner st woken) :
     _root_.SeLe4n.Kernel.donationBudgetTransfer st := h.2.2.2.2.2.2.2.2.2.2.2.2.1
@@ -7246,38 +7045,6 @@ theorem cleanupPreReceiveDonation_endpoint_backward
   (cleanupPreReceiveDonation_objects_iff_of_kind st receiver hObjInv oid _
     (donationReturnWritesKind_endpoint ep)).mp hEp
 
-/-- AI4-A: Backward transport — CNodes are unchanged by returnDonatedSchedContext.
-returnDonatedSchedContext stores 1 SchedContext + 2 TCBs. A CNode in the
-post-state must have been in the pre-state. -/
-theorem returnDonatedSchedContext_cnode_backward
-    (st st' : SystemState) (serverTid : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (originalOwner : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt)
-    (newOwner? : Option SeLe4n.ThreadId)
-    (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st')
-    (oid : SeLe4n.ObjId) (cn : CNode)
-    (hCn : st'.objects[oid]? = some (.cnode cn)) :
-    st.objects[oid]? = some (.cnode cn) :=
-  -- WS-OD OD3.2: an instance of the shared kind frame.
-  returnDonatedSchedContext_objects_backward_of_kind st st' serverTid scId originalOwner
-    newOwner? hObjInv h oid _ (donationReturnWritesKind_cnode cn) hCn
-
-/-- AI4-A: Forward transport — endpoints in pre-state exist identically in post-state
-of returnDonatedSchedContext. Since the function only stores TCB/SchedContext objects,
-endpoint objects at any ObjId are unchanged. -/
-theorem returnDonatedSchedContext_endpoint_forward
-    (st st' : SystemState) (serverTid : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (originalOwner : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt)
-    (newOwner? : Option SeLe4n.ThreadId)
-    (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st')
-    (oid : SeLe4n.ObjId) (ep : Endpoint)
-    (hEp : st.objects[oid]? = some (.endpoint ep)) :
-    st'.objects[oid]? = some (.endpoint ep) :=
-  -- WS-OD OD3.2: the forward half of the same shared kind frame.
-  returnDonatedSchedContext_objects_forward_of_kind st st' serverTid scId originalOwner
-    newOwner? hObjInv h oid _ (donationReturnWritesKind_endpoint ep) hEp
-
 /-- AI4-A: Forward transport — endpoints in pre-state exist identically in the
 cleaned state after cleanupPreReceiveDonation. -/
 theorem cleanupPreReceiveDonation_endpoint_forward
@@ -7288,28 +7055,6 @@ theorem cleanupPreReceiveDonation_endpoint_forward
     (cleanupPreReceiveDonation st receiver).objects[oid]? = some (.endpoint ep) :=
   (cleanupPreReceiveDonation_objects_iff_of_kind st receiver hObjInv oid _
     (donationReturnWritesKind_endpoint ep)).mpr hEp
-
-/-- AI4-A: TCB backward transport through returnDonatedSchedContext for queue fields.
-If a TCB exists in the post-state, there's a TCB in the pre-state with the same
-queueNext, queuePrev, ipcState, and pendingMessage. Only schedContextBinding may differ. -/
-theorem returnDonatedSchedContext_tcb_queue_backward
-    (st st' : SystemState) (serverTid : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (originalOwner : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt)
-    (newOwner? : Option SeLe4n.ThreadId)
-    (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st')
-    (tid : SeLe4n.ObjId) (tcb' : TCB)
-    (hTcb' : st'.objects[tid]? = some (.tcb tcb')) :
-    ∃ tcb, st.objects[tid]? = some (.tcb tcb) ∧
-      tcb.queueNext = tcb'.queueNext ∧ tcb.queuePrev = tcb'.queuePrev ∧
-      tcb.ipcState = tcb'.ipcState ∧ tcb.pendingMessage = tcb'.pendingMessage := by
-  -- WS-OD OD3.2: an instance of the shared TCB binding rewrite — the donation
-  -- return moves one field, so every other field agrees by `rfl` on the record
-  -- update rather than by a copy of the operation's case analysis.
-  obtain ⟨tcb, hPre, _, _, rfl⟩ :=
-    returnDonatedSchedContext_tcb_rewrite_backward st st' serverTid scId originalOwner
-      newOwner? hObjInv h tid tcb' hTcb'
-  exact ⟨tcb, hPre, rfl, rfl, rfl, rfl⟩
 
 /-- IPC de-threading D2: `returnDonatedSchedContext` preserves each TCB's
 `(ipcState, replyObject)` pair backward — its three stores rewrite only a
@@ -8035,26 +7780,6 @@ theorem cleanupPreReceiveDonation_preserves_blockedOnReplyHasReplyObject
   obtain ⟨rid, hRid⟩ := hInv tid tcb0 ep rt hTcb0 (by rw [hIpc]; exact hBlk)
   exact ⟨rid, hRepl ▸ hRid⟩
 
-/-- AI4-A: TCB forward transport through returnDonatedSchedContext for queue fields.
-If a TCB exists in the pre-state, there's a TCB in the post-state with the same
-queueNext, queuePrev, ipcState, and pendingMessage. -/
-theorem returnDonatedSchedContext_tcb_queue_forward
-    (st st' : SystemState) (serverTid : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (originalOwner : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt)
-    (newOwner? : Option SeLe4n.ThreadId)
-    (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st')
-    (tid : SeLe4n.ObjId) (tcb : TCB)
-    (hTcb : st.objects[tid]? = some (.tcb tcb)) :
-    ∃ tcb', st'.objects[tid]? = some (.tcb tcb') ∧
-      tcb'.queueNext = tcb.queueNext ∧ tcb'.queuePrev = tcb.queuePrev ∧
-      tcb'.ipcState = tcb.ipcState ∧ tcb'.pendingMessage = tcb.pendingMessage := by
-  -- WS-OD OD3.2: the forward half of the same shared rewrite.
-  obtain ⟨tcb', hPost, _, _, rfl⟩ :=
-    returnDonatedSchedContext_tcb_rewrite st st' serverTid scId originalOwner
-      hObjInv newOwner? h tid tcb hTcb
-  exact ⟨_, hPost, rfl, rfl, rfl, rfl⟩
-
 /-- AI4-A (WS-RR RR3.11, generic in the message property): cleanupPreReceiveDonation
 preserves `pendingMessagesSatisfy`.  The family quantifies over TCBs and their
 `pendingMessage` field, which is unchanged by returnDonatedSchedContext (only
@@ -8074,15 +7799,6 @@ theorem cleanupPreReceiveDonation_preserves_pendingMessagesSatisfy
           tid.toObjId tcb' hTcb'
       rw [← hMsgEq] at hMsg'
       exact hInv tid tcb msg hTcb hMsg'
-
-/-- AI4-A: cleanupPreReceiveDonation preserves allPendingMessagesBounded — the
-boundedness instance of the generic in-flight transport above. -/
-theorem cleanupPreReceiveDonation_preserves_allPendingMessagesBounded
-    (st : SystemState) (receiver : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt)
-    (hInv : allPendingMessagesBounded st) :
-    allPendingMessagesBounded (cleanupPreReceiveDonation st receiver) :=
-  cleanupPreReceiveDonation_preserves_pendingMessagesSatisfy st receiver hObjInv hInv
 
 /-- AI4-A: cleanupPreReceiveDonation preserves badgeWellFormed.
 The invariant quantifies over notifications and CNodes, neither of which is
@@ -8120,38 +7836,6 @@ theorem cleanupPreReceiveDonation_preserves_blockedThreadsPendingMessageConsiste
           tid.toObjId tcb' hTcb'
       have hPre := hInv tid tcb hTcb
       rw [← hIpcEq, ← hMsgEq]; exact hPre
-
-/-- AI4-A: cleanupPreReceiveDonation preserves ipcStateQueueConsistent.
-The invariant quantifies over TCBs (checking ipcState) and requires endpoint
-existence. Both TCB ipcState and endpoint objects are unchanged. -/
-theorem cleanupPreReceiveDonation_preserves_ipcStateQueueConsistent
-    (st : SystemState) (receiver : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt)
-    (hInv : ipcStateQueueConsistent st) :
-    ipcStateQueueConsistent (cleanupPreReceiveDonation st receiver) := by
-  exact cleanupPreReceiveDonation_elimFrame hObjInv hInv
-    fun st' hF => by
-      intro tid tcb' hTcb'
-      obtain ⟨tcb, hTcb, _, _, hIpcEq, _⟩ :=
-        hF.tcb_queue_backward
-          tid.toObjId tcb' hTcb'
-      have hPre := hInv tid tcb hTcb
-      rw [← hIpcEq]
-      -- For each blocking ipcState case, transport the endpoint existence forward
-      cases hIpc : tcb.ipcState with
-      | blockedOnSend epId =>
-        simp only [hIpc] at hPre
-        obtain ⟨ep, hEp⟩ := hPre
-        exact ⟨ep, hF.endpoint_forward epId ep hEp⟩
-      | blockedOnReceive epId =>
-        simp only [hIpc] at hPre
-        obtain ⟨ep, hEp⟩ := hPre
-        exact ⟨ep, hF.endpoint_forward epId ep hEp⟩
-      | blockedOnCall epId =>
-        simp only [hIpc] at hPre
-        obtain ⟨ep, hEp⟩ := hPre
-        exact ⟨ep, hF.endpoint_forward epId ep hEp⟩
-      | _ => trivial
 
 /-- AI4-A: QueueNextPath transfer: a QueueNextPath in st' implies one in st,
 when st' comes from a reply-stack pop (TCB queueNext is preserved). -/
@@ -8358,27 +8042,6 @@ theorem cleanupPreReceiveDonation_preserves_dualQueueEndpointWellFormed
 -- unreachability is a proof-engineering refinement that does not affect
 -- operational correctness (the fail-closed behavior is preserved in either
 -- case).
-
-/-- AK1-A (I-H01): `cleanupPreReceiveDonationChecked` never errors when the
-    receiver's binding is `.unbound` or `.bound _` (the common paths). The
-    donated-path case is handled by the broader invariant chain. -/
-theorem cleanupPreReceiveDonationChecked_ok_of_non_donated
-    (st : SystemState) (receiver : SeLe4n.ThreadId)
-    (hNonDonated : ∀ recvTcb, lookupTcb st receiver = some recvTcb →
-      ∀ scId owner, recvTcb.schedContextBinding ≠ .donated scId owner) :
-    ∃ st', cleanupPreReceiveDonationChecked st receiver = .ok st' := by
-  unfold cleanupPreReceiveDonationChecked
-  cases hLk : lookupTcb st receiver with
-  | none => exact ⟨st, rfl⟩
-  | some recvTcb =>
-    show ∃ st', (match recvTcb.schedContextBinding with
-      | .donated scId owner => popHeldReplyHead st receiver scId owner
-      | _ => .ok st) = .ok st'
-    cases hBind : recvTcb.schedContextBinding with
-    | unbound => exact ⟨st, rfl⟩
-    | bound _ => exact ⟨st, rfl⟩
-    | donated scId owner =>
-      exact absurd hBind (hNonDonated recvTcb hLk scId owner)
 
 /-- AK1-A (I-H01): Self-donation is precluded by `donationOwnerValid`.
     A receiver with `.donated scId owner` binding cannot have `owner = receiver`
@@ -8775,106 +8438,5 @@ theorem returnDonatedSchedContext_ok_under_invariants
     (donationOwnerValid_excludes_self_donation st receiver recvTcb scId owner
       hDOV hRecvObj hBind)
     hRecvNotRes hOwnerNotRes newOwner? hOuterOk
-
-/-- AK1-A (I-H01): `cleanupPreReceiveDonationChecked` never errors under
-    `ipcInvariantFull` combined with non-reservation of the participant
-    thread IDs.
-
-    This is the formal discharge of the "unreachable under invariants" claim
-    cited at the `cleanupPreReceiveDonationChecked` call site in
-    `endpointReceiveDual` (`IPC/DualQueue/Transport.lean`). The lemma
-    dispatches by receiver binding:
-
-    - `none` / `.unbound` / `.bound _`: structurally `.ok st` (discharged
-      by unfolding the Checked function).
-    - `.donated scId owner`: the operation invokes seL4-MCS's `reply_pop`
-      (`popHeldReplyHead`): the held pop where the owner holds a context of
-      its own (`keepDonatedSchedContext_ok_of_holderBinding`), and otherwise
-      `returnDonatedSchedContext`, which under `donationOwnerValid` +
-      non-reservation is fully machine-verified by
-      `returnDonatedSchedContext_ok_under_invariants` above (four sequential
-      object writes + two `lookupTcb` steps threaded via SchedContext/TCB
-      type-disjointness — `schedContext_ne_tcb_at_objId` — and
-      `donationOwnerValid_excludes_self_donation`; WS-OD OD3.2 added the
-      reply-stack head clear and the head validation it needs).
-
-    The only remaining hypotheses are `hObjInv` (witness that
-    `st.objects.invExt` holds — already a cross-subsystem invariant),
-    `hInv` (the full IPC invariant from which `donationOwnerValid` is
-    extracted via `.2.2.2.2.2.2.2.2.2.2.2.1`), and non-reservation of the
-    participant thread IDs, which is enforced kernel-wide by the retype
-    pipeline (`Lifecycle/Operations.lean:retypeFromUntyped` rejects
-    sentinel/reserved IDs). All production call paths satisfy these
-    preconditions. -/
-theorem cleanupPreReceiveDonationChecked_never_errors_under_ipcInvariantFull
-    (st : SystemState) (receiver : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt)
-    (hInv : ipcInvariantFull st)
-    (hChain : donationChainWellFormed st)
-    (hStack : cleanupDonationStackValid st receiver)
-    (hRecvNotRes : ¬receiver.isReserved = true)
-    (hOwnerNotRes : ∀ recvTcb scId owner,
-      lookupTcb st receiver = some recvTcb →
-      recvTcb.schedContextBinding = .donated scId owner →
-      ¬owner.isReserved = true) :
-    ∃ st', cleanupPreReceiveDonationChecked st receiver = .ok st' := by
-  -- AN3-B.2: Named projection replaces the legacy `.2.2.2.2.2.2.2.2.2.2.2.1`
-  -- deep tuple chain.  `hInv.donationOwnerValid` dispatches through the
-  -- `ipcInvariantFull.donationOwnerValid` simp projection.  The arity of
-  -- `ipcInvariantFull` has grown over time (AG1-C added `uniqueWaiters` as
-  -- the 15th conjunct; AJ1-B added `blockedOnReplyHasTarget` as the 16th),
-  -- so this migration insulates the theorem from any further arity changes.
-  have hDOV : donationOwnerValid st := hInv.donationOwnerValid
-  unfold cleanupPreReceiveDonationChecked
-  cases hLk : lookupTcb st receiver with
-  | none => exact ⟨st, rfl⟩
-  | some recvTcb =>
-    show ∃ st', (match recvTcb.schedContextBinding with
-      | .donated scId owner => popHeldReplyHead st receiver scId owner
-      | _ => .ok st) = .ok st'
-    cases hBind : recvTcb.schedContextBinding with
-    | unbound => exact ⟨st, rfl⟩
-    | bound _ => exact ⟨st, rfl⟩
-    | donated scId owner =>
-      -- Derive donated-path success from donationOwnerValid + non-reservation.
-      -- WS-OD OD3.2: the pop's head validation comes from the chain invariant,
-      -- which is what says a context's stack head resolves to a Reply donating
-      -- that context.  It is a conjunct of `ipcReachable` rather than of
-      -- `ipcInvariantFull`, so it is stated here rather than projected.
-      -- WS-OD OD4.4: the resolved return succeeds when *both* halves do — the
-      -- resolver, which the chain invariant makes total
-      -- (`replyStackOuterCallerResolves_of_chainWellFormed`), and the pop at the
-      -- answer it gives, whose outer-caller guard is the first clause of the
-      -- stack obligation.  Reading the resolver's `.error` as an empty stack
-      -- here would be the conflation `replyStackOuterCaller?`'s docstring
-      -- forbids, so it is ruled out rather than absorbed.
-      obtain ⟨scObj, hScObj⟩ : ∃ sc, st.getSchedContext? scId = some sc := by
-        obtain ⟨⟨sc, hSc, _⟩, _⟩ := hDOV receiver recvTcb scId owner
-          (lookupTcb_some_objects st receiver recvTcb hLk) hBind
-        exact ⟨sc, (SystemState.getSchedContext?_eq_some_iff st scId sc).mpr hSc⟩
-      obtain ⟨newOwner?, hRes⟩ :=
-        replyStackOuterCallerResolves_of_chainWellFormed st scId hChain scObj
-          ((SystemState.getSchedContext?_eq_some_iff st scId scObj).mp hScObj)
-      -- seL4-MCS `reply_pop`: the context goes back to the owner where it holds
-      -- none (the donation return), and stays with the receiver, its head popped,
-      -- where the owner holds one of its own (the held pop).
-      have hOuter := (hStack recvTcb scId owner hLk hBind) newOwner? hRes
-      show ∃ st', popHeldReplyHead st receiver scId owner = .ok st'
-      cases hAcc : donationRecipientAcceptable st owner with
-      | true =>
-        rw [popHeldReplyHead_of_acceptable hAcc, returnDonatedSchedContextResolved_of_resolved hRes]
-        exact returnDonatedSchedContext_ok_under_invariants
-          st receiver recvTcb scId owner hObjInv hDOV
-          (donationHeadResolves_of_chainWellFormed st scId hChain) hLk hBind hRecvNotRes
-          (hOwnerNotRes recvTcb scId owner hLk hBind) hAcc newOwner? hOuter.1
-      | false =>
-        rw [popHeldReplyHead_of_not_acceptable hAcc, keepDonatedSchedContextResolved_of_resolved hRes]
-        obtain ⟨⟨sc, hSc, hScB⟩, _⟩ := hDOV receiver recvTcb scId owner
-          (lookupTcb_some_objects st receiver recvTcb hLk) hBind
-        exact keepDonatedSchedContext_ok_of_holderBinding hObjInv
-          (donationHeadResolves_of_chainWellFormed st scId hChain) hLk
-          (by rw [hBind]; rfl) hSc hScB
-          (by rw [heldPopOuter?_of_donated (lookupTcb_some_objects st receiver recvTcb hLk) hBind]
-              exact outerCallerAcceptable_self_of hOuter.1)
 
 end SeLe4n.Kernel

@@ -403,89 +403,6 @@ theorem revokeServiceByRecordedRegistration_revokeService {epId : SeLe4n.ObjId} 
 -- Theorems: error conditions, success post-conditions, frame lemmas
 -- ============================================================================
 
-/-- Duplicate interface registration returns `illegalState`. -/
-theorem registerInterface_error_duplicate
-    (st : SystemState) (spec : InterfaceSpec)
-    (hDup : st.interfaceRegistry[spec.ifaceId]? ≠ none) :
-    registerInterface spec st = .error .illegalState := by
-  unfold registerInterface
-  simp [hDup]
-
-/-- Successful interface registration stores the spec in the registry. -/
-theorem registerInterface_success_stores
-    (st st' : SystemState) (spec : InterfaceSpec)
-    (hInvExt : st.interfaceRegistry.invExt)
-    (hStep : registerInterface spec st = .ok ((), st')) :
-    st'.interfaceRegistry[spec.ifaceId]? = some spec := by
-  unfold registerInterface at hStep
-  split at hStep
-  · cases hStep
-  · simp at hStep; cases hStep
-    simp only [RHTable_getElem?_eq_get?]
-    exact RHTable.getElem?_insert_self _ _ _ hInvExt
-
-/-- Interface registration preserves objects. -/
-theorem registerInterface_preserves_objects
-    (st st' : SystemState) (spec : InterfaceSpec)
-    (hStep : registerInterface spec st = .ok ((), st')) :
-    st'.objects = st.objects := by
-  unfold registerInterface at hStep
-  split at hStep
-  · cases hStep
-  · simp at hStep; cases hStep; rfl
-
-/-- Duplicate service registration returns `illegalState`. -/
-theorem registerService_error_duplicate
-    (st : SystemState) (reg : ServiceRegistration)
-    (hDup : st.serviceRegistry[reg.sid]? ≠ none) :
-    registerService reg st = .error .illegalState := by
-  have hP : recordedRegistrationPresent st (SeLe4n.ObjId.ofNat reg.sid.toNat) = true := by
-    rw [recordedRegistrationPresent_eq_isSome]
-    cases h : st.serviceRegistry[reg.sid]? with
-    | none => exact absurd h hDup
-    | some _ => rfl
-  unfold registerService
-  simp [hP]
-
-/-- No registration under a service id: its endpoint records none. -/
-theorem recordedRegistrationPresent_of_none {st : SystemState} {sid : ServiceId}
-    (h : st.serviceRegistry[sid]? = none) :
-    recordedRegistrationPresent st (SeLe4n.ObjId.ofNat sid.toNat) = false := by
-  rw [recordedRegistrationPresent_eq_isSome, h]; rfl
-
-/-- Service registration with unknown interface returns `objectNotFound`. -/
-theorem registerService_error_unknown_interface
-    (st : SystemState) (reg : ServiceRegistration)
-    (hNoDup : st.serviceRegistry[reg.sid]? = none)
-    (hNoIface : st.interfaceRegistry[reg.iface.ifaceId]? = none) :
-    registerService reg st = .error .objectNotFound := by
-  unfold registerService
-  simp [recordedRegistrationPresent_of_none hNoDup, hNoIface]
-
-/-- Revoking a non-existent service returns `objectNotFound`. -/
-theorem revokeService_error_not_found
-    (st : SystemState) (sid : ServiceId)
-    (hMissing : st.serviceRegistry[sid]? = none) :
-    revokeService sid st = .error .objectNotFound := by
-  unfold revokeService
-  simp [recordedRegistrationPresent_of_none hMissing]
-
-/-- R4-C.1 (M-14): Service registration without Write right returns `illegalAuthority`
-    when targeting an existing endpoint. -/
-theorem registerService_error_no_write_right
-    (st : SystemState) (reg : ServiceRegistration)
-    (hNoDup : st.serviceRegistry[reg.sid]? = none)
-    (hHasIface : st.interfaceRegistry[reg.iface.ifaceId]? ≠ none)
-    (epId : SeLe4n.ObjId) (ep : Endpoint)
-    (hTarget : reg.endpointCap.target = .object epId)
-    (hEp : st.objects[epId]? = some (.endpoint ep))
-    (hNoWrite : Capability.hasRight reg.endpointCap .write = false) :
-    registerService reg st = .error .illegalAuthority := by
-  unfold registerService
-  simp only [recordedRegistrationPresent_of_none hNoDup, hHasIface, hTarget]
-  repeat' split
-  all_goals (simp_all; try (rename_i hne heq; exact hne _ heq.symm))
-
 /-- WS-ZA ZA5.4 part 30: **a successful registration** passed every check, and
 records itself on its endpoint — since WS-ZA ZA5.9 the one place it lives —
 and writes nothing else. -/
@@ -538,24 +455,6 @@ theorem registerService_preserves_machine
     st'.machine = st.machine := by
   obtain ⟨_, _, _, _, _, _, rfl⟩ := registerService_ok hStep; rfl
 
-/-- The clear's one write: the endpoint's record of the service, nothing more. -/
-theorem clearServiceRecord_cases (st : SystemState) (e : SeLe4n.ObjId) :
-    clearServiceRecord st e = st ∨
-    ∃ ep, st.objects[e]? = some (.endpoint ep) ∧ ep.serviceRegistered = true ∧
-      clearServiceRecord st e =
-        { st with objects := st.objects.insert e (.endpoint (ep.withService {})) } := by
-  unfold clearServiceRecord
-  split
-  · rename_i ep h
-    split
-    · rename_i hc; exact .inr ⟨ep, h, hc, rfl⟩
-    · exact .inl rfl
-  · exact .inl rfl
-
-theorem clearServiceRecord_scheduler (st : SystemState) (e : SeLe4n.ObjId) :
-    (clearServiceRecord st e).scheduler = st.scheduler := by
-  rcases clearServiceRecord_cases st e with h | ⟨_, _, _, h⟩ <;> rw [h]
-
 /-- WS-ZA ZA5.4 part 30: **a successful revocation** finds a registration
 recorded on the endpoint with the service's id and clears that record — since
 WS-ZA ZA5.9 the one place the registration lived. -/
@@ -583,18 +482,6 @@ theorem revokeService_ok {sid : ServiceId} {st st' : SystemState}
       · cases hP
   · cases hStep
 
-/-- The registry's entry under `sid` after a revocation of it: none. -/
-theorem revokeService_success_removes
-    (st st' : SystemState) (sid : ServiceId)
-    (hInv : st.objects.invExt)
-    (hStep : revokeService sid st = .ok ((), st')) :
-    st'.serviceRegistry[sid]? = none := by
-  obtain ⟨ep, _, _, rfl⟩ := revokeService_ok hStep
-  rw [SystemState.serviceRegistry_getElem?]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.getElem?_insert_self _ _ _ hInv]
-  simp
-
 /-- Revocation preserves scheduler state. -/
 theorem revokeService_preserves_scheduler
     (st st' : SystemState) (sid : ServiceId)
@@ -609,26 +496,6 @@ theorem revokeService_preserves_machine
     st'.machine = st.machine := by
   obtain ⟨_, _, _, rfl⟩ := revokeService_ok hStep; rfl
 
-/-- The clear writes the object store alone. -/
-theorem clearServiceRecord_eq_withObjects (st : SystemState) (e : SeLe4n.ObjId) :
-    clearServiceRecord st e = { st with objects := (clearServiceRecord st e).objects } := by
-  rcases clearServiceRecord_cases st e with h | ⟨_, _, _, h⟩ <;> rw [h]
-
-/-- ...and keeps every key present or absent. -/
-theorem clearServiceRecord_objects_none_iff (st : SystemState) (e : SeLe4n.ObjId)
-    (hInv : st.objects.invExt) (k : SeLe4n.ObjId) :
-    (clearServiceRecord st e).objects[k]? = none ↔ st.objects[k]? = none := by
-  rcases clearServiceRecord_cases st e with h | ⟨ep, hE, _, h⟩
-  · rw [h]
-  · rw [h]
-    simp only [RHTable_getElem?_eq_get?]
-    by_cases hk : e = k
-    · subst hk
-      rw [RHTable.getElem?_insert_self _ _ _ hInv]
-      simp only [RHTable_getElem?_eq_get?] at hE
-      rw [hE]; simp
-    · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
-
 /-- A successful revocation keeps every key present or absent. -/
 theorem revokeService_objects_none_iff {sid : ServiceId} {st st' : SystemState}
     (hStep : revokeService sid st = .ok ((), st')) (hInv : st.objects.invExt)
@@ -636,19 +503,6 @@ theorem revokeService_objects_none_iff {sid : ServiceId} {st st' : SystemState}
   obtain ⟨ep, hE, _, rfl⟩ := revokeService_ok hStep
   simp only [RHTable_getElem?_eq_get?]
   by_cases hk : SeLe4n.ObjId.ofNat sid.toNat = k
-  · subst hk
-    rw [RHTable.getElem?_insert_self _ _ _ hInv]
-    simp only [RHTable_getElem?_eq_get?] at hE
-    rw [hE]; simp
-  · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
-
-/-- A successful registration keeps every key present or absent. -/
-theorem registerService_objects_none_iff {reg : ServiceRegistration} {st st' : SystemState}
-    (hStep : registerService reg st = .ok ((), st')) (hInv : st.objects.invExt)
-    (k : SeLe4n.ObjId) : st'.objects[k]? = none ↔ st.objects[k]? = none := by
-  obtain ⟨e, ep, _, hE, _, _, rfl⟩ := registerService_ok hStep
-  simp only [RHTable_getElem?_eq_get?]
-  by_cases hk : e = k
   · subst hk
     rw [RHTable.getElem?_insert_self _ _ _ hInv]
     simp only [RHTable_getElem?_eq_get?] at hE

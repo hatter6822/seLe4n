@@ -726,19 +726,6 @@ theorem schedulerInvariantBase_smp_of_frame {st st' : SystemState}
     schedulerInvariantBase_smp st' :=
   fun c => schedulerInvariantBase_perCore_of_frame (h c) hSched hTcb
 
-/-- WS-RR RR8.16 (`v0.35.197`): the degenerate instance, for a step that writes
-nothing the invariant reads.  Kept beside the frame rather than left to each
-caller to re-derive, since `st'.objects = st.objects` is the commonest shape a
-scheduler-framing step comes in. -/
-theorem schedulerInvariantBase_smp_of_objects_and_scheduler_eq {st st' : SystemState}
-    (h : schedulerInvariantBase_smp st)
-    (hSched : st'.scheduler = st.scheduler)
-    (hObjs : st'.objects = st.objects) :
-    schedulerInvariantBase_smp st' :=
-  schedulerInvariantBase_smp_of_frame h (by rw [hSched]) (fun tid hSome => by
-    unfold SystemState.getTcb? at hSome ⊢
-    rw [hObjs]; exact hSome)
-
 /-- WS-RR RR8.16 (`v0.35.199`): the frame stated over the shared object relation,
 which is what every IPC store chain supplies.
 

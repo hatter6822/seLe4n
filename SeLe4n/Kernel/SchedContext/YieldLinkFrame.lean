@@ -461,48 +461,6 @@ theorem cancelYieldTo_writesTcbScOnly (st : SystemState) (tid : SeLe4n.ThreadId)
         (updateSchedContext_writesTcbScOnly _ _ _ hInv)
   · exact .refl st
 
-theorem setConsumed_writesTcbScOnly {callOnly : Bool} (st : SystemState) (s : SeLe4n.SchedContextId)
-    (t : SeLe4n.ThreadId) (hInv : st.objects.invExt) : writesTcbScOnly (setConsumed st s t callOnly) st := by
-  unfold setConsumed
-  split
-  · exact (updateTcb_writesTcbScOnly _ _ _
-      (updateSchedContext_preserves_objects_invExt _ _ _ hInv)).trans
-      (updateSchedContext_writesTcbScOnly _ _ _ hInv)
-  · exact .refl st
-
-theorem completeYieldTo_writesTcbScOnly (st : SystemState) (y : SeLe4n.ThreadId)
-    (hInv : st.objects.invExt) : writesTcbScOnly (completeYieldTo st y) st := by
-  unfold completeYieldTo
-  split
-  · split
-    · exact .refl st
-    · exact (cancelYieldTo_writesTcbScOnly _ _
-        (setConsumed_preserves_objects_invExt _ _ _ hInv)).trans
-        (setConsumed_writesTcbScOnly _ _ _ hInv)
-  · exact .refl st
-
-theorem cancelYieldFrom_writesTcbScOnly (st : SystemState) (s : SeLe4n.SchedContextId)
-    (hInv : st.objects.invExt) : writesTcbScOnly (cancelYieldFrom st s) st := by
-  unfold cancelYieldFrom
-  split
-  · split
-    · exact .refl st
-    · exact (updateTcb_writesTcbScOnly _ _ _
-        (updateSchedContext_preserves_objects_invExt _ _ _ hInv)).trans
-        (updateSchedContext_writesTcbScOnly _ _ _ hInv)
-  · exact .refl st
-
-theorem completeYieldFrom_writesTcbScOnly (st : SystemState) (s : SeLe4n.SchedContextId)
-    (hInv : st.objects.invExt) : writesTcbScOnly (completeYieldFrom st s) st := by
-  unfold completeYieldFrom
-  split
-  · split
-    · exact .refl st
-    · exact (cancelYieldFrom_writesTcbScOnly _ _
-        (setConsumed_preserves_objects_invExt _ _ _ hInv)).trans
-        (setConsumed_writesTcbScOnly _ _ _ hInv)
-  · exact .refl st
-
 end SystemState
 
 end SeLe4n.Model

@@ -111,9 +111,6 @@ namespace UnlinkStep
 
 variable {V0 V : ReplyViews} {w s : ThreadId} {vw0 vs0 : ReplyView}
 
-theorem ne_s (U : UnlinkStep V0 V w s vw0 vs0) (hc : V0.consistent) : w ≠ s := fun e => by
-  subst e; exact hc.2.2.2 _ _ U.hW0 U.hWSrv
-
 /-- Off `w`, a slot holds a view after the unlink exactly when it did before; the
 server is unchanged, off `s` the head and count are, and off `w`'s neighbours the
 links are. -/

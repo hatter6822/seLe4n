@@ -303,26 +303,6 @@ theorem hwDescriptor_wxCompliant_bridge (attrs : PageAttributes)
 @[inline] def pageOffset (va : VAddr) : Nat :=
   va.toNat % 4096
 
-/-- L0 index is bounded by 512. -/
-theorem l0Index_lt (va : VAddr) : l0Index va < 512 := by
-  simp only [l0Index]; omega
-
-/-- L1 index is bounded by 512. -/
-theorem l1Index_lt (va : VAddr) : l1Index va < 512 := by
-  simp only [l1Index]; omega
-
-/-- L2 index is bounded by 512. -/
-theorem l2Index_lt (va : VAddr) : l2Index va < 512 := by
-  simp only [l2Index]; omega
-
-/-- L3 index is bounded by 512. -/
-theorem l3Index_lt (va : VAddr) : l3Index va < 512 := by
-  simp only [l3Index]; omega
-
-/-- Page offset is bounded by 4096. -/
-theorem pageOffset_lt (va : VAddr) : pageOffset va < 4096 := by
-  simp only [pageOffset]; omega
-
 -- ============================================================================
 -- AG6-B-ii: Memory read helper
 -- ============================================================================
@@ -401,28 +381,6 @@ theorem readUInt64_writeUInt64 (mem : Memory) (addr : PAddr) (w : UInt64) :
   simp only [readUInt64, writeUInt64, PAddr.toNat_ofNat]
   simp
   exact uint64_bytes_reassemble w
-
-/-- **WS-BP BP7.8**: a write leaves every byte outside its eight unchanged. -/
-theorem writeUInt64_apply_of_outside (mem : Memory) (a x : PAddr) (w : UInt64)
-    (h : x.toNat < a.toNat ∨ a.toNat + 8 ≤ x.toNat) :
-    writeUInt64 mem a w x = mem x := by
-  simp only [writeUInt64]
-  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega),
-    if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
-
-/-- **WS-BP BP7.8**: a write leaves every word it does not overlap unchanged. -/
-theorem readUInt64_writeUInt64_of_disjoint (mem : Memory) (a b : PAddr) (w : UInt64)
-    (h : b.toNat + 8 ≤ a.toNat ∨ a.toNat + 8 ≤ b.toNat) :
-    readUInt64 (writeUInt64 mem a w) b = readUInt64 mem b := by
-  simp only [readUInt64]
-  rw [writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
-    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
-    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
-    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
-    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
-    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
-    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
-    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega)]
 
 /-- Read a page table descriptor from memory at `tableBase + index * 8`. -/
 def readDescriptor (mem : Memory) (tableBase : PAddr) (index : Nat) (level : PageTableLevel) : PageTableDescriptor :=
@@ -556,96 +514,5 @@ def pageTableWalkDepth (mem : Memory) (ttbr : PAddr) (va : VAddr) : Option Nat :
       | _ => none
     | _ => none
   | _ => none
-
-/-- AN6-D.3 (ARCH-M02): A successful `pageTableWalk` has depth ≤ 4.
-    The bound is witnessed by the fact that `pageTableWalkDepth` is
-    defined structurally as the terminal level reached, and every
-    success arm returns a value in `{2, 3, 4}`. -/
-theorem pageTableWalk_depth_bound (mem : Memory) (ttbr : PAddr) (va : VAddr)
-    (d : Nat) (hDepth : pageTableWalkDepth mem ttbr va = some d) :
-    d ≤ maxPageTableLevel := by
-  -- Strategy: Every success arm of `pageTableWalkDepth` returns `some k`
-  -- for k ∈ {2, 3, 4}. Use repeated `split at hDepth` followed by a
-  -- global disjunction: success arms reduce to `some k = some d` (omega);
-  -- failure arms reduce to `none = some d` (contradiction via simp).
-  unfold pageTableWalkDepth at hDepth
-  simp only [maxPageTableLevel]
-  -- Repeatedly split the nested match, closing each resulting goal.
-  split at hDepth <;>
-    first
-    | (cases hDepth; omega)
-    | (exact absurd hDepth (by simp))
-    | (split at hDepth <;>
-        first
-        | (cases hDepth; omega)
-        | (exact absurd hDepth (by simp))
-        | (split at hDepth <;>
-            first
-            | (cases hDepth; omega)
-            | (exact absurd hDepth (by simp))
-            | (split at hDepth <;>
-                first
-                | (cases hDepth; omega)
-                | (exact absurd hDepth (by simp)))))
-
-/-- AN6-D.3 (ARCH-M02) post-audit bridge: if the real `pageTableWalk`
-    succeeds, then `pageTableWalkDepth` also succeeds (and vice versa
-    — the two functions share the same `match` cascade). This bridge
-    prevents `pageTableWalkDepth` from drifting into a
-    semantically-disconnected parallel function: any future refactor
-    that changes `pageTableWalk`'s success conditions must mirror the
-    change in `pageTableWalkDepth` or fail to prove this theorem.
-
-    Composed with `pageTableWalk_depth_bound` below, this closes the
-    end-to-end chain "if `pageTableWalk` succeeds, the architectural
-    walk depth is ≤ 4." -/
-theorem pageTableWalkDepth_some_of_pageTableWalk_some
-    (mem : Memory) (ttbr : PAddr) (va : VAddr)
-    (pa : PAddr) (attrs : PageAttributes)
-    (hWalk : pageTableWalk mem ttbr va = some (pa, attrs)) :
-    ∃ d, pageTableWalkDepth mem ttbr va = some d := by
-  unfold pageTableWalk at hWalk
-  unfold pageTableWalkDepth
-  -- Manual case analysis on the descriptor at each level.
-  cases hL0 : readDescriptor mem ttbr (l0Index va) .l0 with
-  | invalid => rw [hL0] at hWalk; simp at hWalk
-  | block _ _ => rw [hL0] at hWalk; simp at hWalk
-  | page _ _ => rw [hL0] at hWalk; simp at hWalk
-  | table l1 =>
-    rw [hL0] at hWalk
-    simp only at hWalk
-    cases hL1 : readDescriptor mem l1 (l1Index va) .l1 with
-    | invalid => rw [hL1] at hWalk; simp at hWalk
-    | page _ _ => rw [hL1] at hWalk; simp at hWalk
-    | block _ _ => exact ⟨2, by simp only [hL1]⟩
-    | table l2 =>
-      rw [hL1] at hWalk
-      simp only at hWalk
-      cases hL2 : readDescriptor mem l2 (l2Index va) .l2 with
-      | invalid => rw [hL2] at hWalk; simp at hWalk
-      | page _ _ => rw [hL2] at hWalk; simp at hWalk
-      | block _ _ => exact ⟨3, by simp only [hL1, hL2]⟩
-      | table l3 =>
-        rw [hL2] at hWalk
-        simp only at hWalk
-        cases hL3 : readDescriptor mem l3 (l3Index va) .l3 with
-        | invalid => rw [hL3] at hWalk; simp at hWalk
-        | block _ _ => rw [hL3] at hWalk; simp at hWalk
-        | table _ => rw [hL3] at hWalk; simp at hWalk
-        | page _ _ => exact ⟨4, by simp only [hL1, hL2, hL3]⟩
-
-/-- AN6-D.3 (ARCH-M02) end-to-end composition: if the real `pageTableWalk`
-    succeeds, then the ARMv8 architectural walk consumed at most
-    `maxPageTableLevel = 4` descriptor reads. Composes
-    `pageTableWalkDepth_some_of_pageTableWalk_some` with
-    `pageTableWalk_depth_bound`. -/
-theorem pageTableWalk_success_within_maxPageTableLevel
-    (mem : Memory) (ttbr : PAddr) (va : VAddr)
-    (pa : PAddr) (attrs : PageAttributes)
-    (hWalk : pageTableWalk mem ttbr va = some (pa, attrs)) :
-    ∃ d, pageTableWalkDepth mem ttbr va = some d ∧ d ≤ maxPageTableLevel := by
-  obtain ⟨d, hDepth⟩ :=
-    pageTableWalkDepth_some_of_pageTableWalk_some mem ttbr va pa attrs hWalk
-  exact ⟨d, hDepth, pageTableWalk_depth_bound mem ttbr va d hDepth⟩
 
 end SeLe4n.Kernel.Architecture

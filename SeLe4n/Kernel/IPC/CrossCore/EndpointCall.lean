@@ -130,21 +130,6 @@ def endpointCallWriteSet (st : SystemState) (endpointId : SeLe4n.ObjId)
       = [determineTargetCore st receiver, executingCore] := by
   unfold endpointCallWriteSet; rw [h]
 
-/-- With none: the caller's own core alone, where it blocks. -/
-@[simp] theorem endpointCallWriteSet_of_no_receiver (st : SystemState)
-    (endpointId : SeLe4n.ObjId) (executingCore : CoreId)
-    (h : endpointCallReceiver? st endpointId = none) :
-    endpointCallWriteSet st endpointId executingCore = [executingCore] := by
-  unfold endpointCallWriteSet; rw [h]
-
-/-- The caller's own core is a member on both paths — it is descheduled there
-whether it rendezvouses or blocks. -/
-theorem executingCore_mem_endpointCallWriteSet (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (executingCore : CoreId) :
-    executingCore ∈ endpointCallWriteSet st endpointId executingCore := by
-  unfold endpointCallWriteSet
-  split <;> simp
-
 /-- **WS-OD OD3.11**: the `.send` / `.call` instance of the queue-structure
 neighbour -- those arms pop the **receive** queue and block on the **send**
 queue.
@@ -900,27 +885,6 @@ theorem lockSet_endpointCallOnCore_covers_donationPush
     lockSet_endpointCall_caller_tcb_write_mem_unconditional _ _ _ _ _ _ _ _ _ _,
     lockSet_endpointCall_receiver_tcb_write_mem _ _ _ _ _ _ _ _ _ _⟩
 
-/-- **WS-OD (`v0.35.4`)**: the fifth key of the push -- the donated context's
-old head, rewritten by `storeDonationFramePush` -- is a declared write of the
-resolved `.call` footprint whenever the context heads a frame.  Stated over the
-two resolvers the member is derived from, so it is a statement about the arm
-rather than about an argument value. -/
-theorem lockSet_endpointCallOnCore_covers_donationOldHead
-    (st : SystemState) (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId)
-    (cnodeRootObjId : SeLe4n.ObjId) (payload : SendPayload)
-    (scId : SeLe4n.SchedContextId) (oldHead : SeLe4n.ReplyId)
-    (hSc : endpointCallDonatedSc? st endpointId caller = some scId)
-    (hOld : replyStackHead? st scId = some oldHead)
-    (hLinks : endpointCallLinksReply st endpointId payload = true) :
-    (replyLock oldHead, AccessMode.write)
-        ∈ (lockSet_endpointCallOnCore st endpointId caller cnodeRootObjId payload).pairs := by
-  unfold lockSet_endpointCallOnCore
-  simp only [ifCallLinks, hLinks, ↓reduceIte]
-  rw [hSc]
-  have h2 : Option.bind (some scId) (replyStackHead? st) = some oldHead := hOld
-  rw [h2]
-  exact lockSet_endpointCall_donationOldHead_write_mem _ _ _ _ _ _ _ _ _ _
-
 /-- **WS-ZA ZA4.6**: the receiver's old reply-waiter head -- the thread the
 rendezvous's `linkReplyWaiter caller receiver` relinks back to the caller -- is a
 declared write of the resolved `.call` footprint.  Stated over the two
@@ -942,33 +906,6 @@ theorem lockSet_endpointCallOnCore_covers_replyWaiterOldHead
   rw [h2]
   exact lockSet_endpointCall_replyWaiterOldHead_write_mem _ _ _ _ _ _ _ _ _ _
 
-
-/-- **The footprint's link decision is the transition's**: on the endpoint the
-call meets a receiver at, `endpointCallLinksReply` is the `callRendezvousLinks`
-the rendezvous branches on, read from the same pre-state, so the members the
-footprint gates on it are declared exactly when the transition writes them. -/
-theorem endpointCallLinksReply_eq_of_head {st : SystemState} {endpointId : SeLe4n.ObjId}
-    {ep : Endpoint} {receiver : SeLe4n.ThreadId} (payload : SendPayload)
-    (hEp : st.getEndpoint? endpointId = some ep) (hHead : ep.receiveQ.head = some receiver) :
-    endpointCallLinksReply st endpointId payload = callRendezvousLinks st receiver payload := by
-  unfold endpointCallLinksReply endpointCallReceiver?
-  rw [hEp]
-  simp only [hHead]
-
-/-- **A call that links no reply declares none of the link's members**: no
-SchedContext, no Reply, no donation old head and no reply-waiter head — the
-writes its transition does not make (`endpointCallOnCore`'s no-link branch:
-the receive completion, the wake and the caller's deschedule and state). -/
-theorem lockSet_endpointCallOnCore_of_noLink (st : SystemState)
-    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId)
-    (cnodeRootObjId : SeLe4n.ObjId) (payload : SendPayload)
-    (hNo : endpointCallLinksReply st endpointId payload = false) :
-    lockSet_endpointCallOnCore st endpointId caller cnodeRootObjId payload
-      = lockSet_endpointCall caller cnodeRootObjId endpointId
-          (endpointCallReceiver? st endpointId) none none
-          (rendezvousCapsDestination? st endpointId caller payload)
-          (sendSideQueueStructureNeighbor? st endpointId) none none := by
-  simp only [lockSet_endpointCallOnCore, ifCallLinks, hNo, Bool.false_eq_true, ↓reduceIte]
 
 /-- **WS-RR RR8.16 (`v0.35.189`)**: the member is `none` on the arm that donates
 nothing because there is nobody to donate to.
@@ -2776,15 +2713,6 @@ theorem mem_insertOrMerge_of_mem_of_ne (S : LockSet) (l : LockKey) (m : AccessMo
   · exact List.mem_map.mpr ⟨p, hp, by simp [hne]⟩
   · exact List.mem_cons_of_mem _ hp
 
-/-- Forward `insertOrMerge` membership: a fresh key's pair is in the result. -/
-theorem self_mem_insertOrMerge_of_not_containsKey (S : LockSet) (l : LockKey)
-    (m : AccessMode) (h : LockSet.containsKey l S = false) :
-    (l, m) ∈ (S.insertOrMerge l m).pairs := by
-  unfold LockSet.insertOrMerge
-  split
-  · exfalso; rename_i hc; rw [h] at hc; exact Bool.noConfusion hc
-  · exact List.mem_cons.mpr (Or.inl rfl)
-
 /-- WS-SM SM6.A.6 (the substantive "under lock-set"): the **caller-TCB write
 lock** — under which the call writes the caller's reply-blocked state — is a
 declared member of the `endpointCall` lock-set footprint. Together with
@@ -2841,68 +2769,6 @@ def applyCallDonationOnCoreLockSet (donorHome doneeHome : CoreId) :
     List (LockKey × Concurrency.AccessMode) :=
   schedFootprintOfCores [] [donorHome, doneeHome]
 
-/-- RR2.4: every lock in the donation footprint is acquired in **write** mode
-(the rebinding writes the object store; the migration writes both queues). -/
-theorem applyCallDonationOnCoreLockSet_write_only (donorHome doneeHome : CoreId) :
-    ∀ p ∈ applyCallDonationOnCoreLockSet donorHome doneeHome,
-      p.2 = Concurrency.AccessMode.write :=
-  schedFootprintOfCores_write_only _ _
-
-/-- RR2.4: the donor's home-core replenish-queue write lock is in the footprint
-(the migration's source / purge slot). -/
-theorem applyCallDonationOnCoreLockSet_contains_donorHome_write
-    (donorHome doneeHome : CoreId) :
-    (LockKey.replenishQueue donorHome, Concurrency.AccessMode.write)
-      ∈ applyCallDonationOnCoreLockSet donorHome doneeHome :=
-  (mem_schedFootprintOfCores_replenishQueue_iff _ _ donorHome).mpr (by simp)
-
-/-- RR2.4: the donee's home-core replenish-queue write lock is in the footprint
-(the migration's destination). -/
-theorem applyCallDonationOnCoreLockSet_contains_doneeHome_write
-    (donorHome doneeHome : CoreId) :
-    (LockKey.replenishQueue doneeHome, Concurrency.AccessMode.write)
-      ∈ applyCallDonationOnCoreLockSet donorHome doneeHome :=
-  (mem_schedFootprintOfCores_replenishQueue_iff _ _ doneeHome).mpr (by simp)
-
-/-- **RR2.4's coverage obligation**: the footprint covers
-`migrateSchedContextReplenishmentLockSet` member for member. This is the
-statement that makes the SM3 serializability argument hold across the donation:
-the migration writes only the two replenish-queue slots, and the `.call`
-footprint declares both, so no write escapes the declared `withLockSet`
-bracket. -/
-theorem applyCallDonationOnCoreLockSet_covers_migration
-    (donorHome doneeHome : CoreId) :
-    ∀ p ∈ migrateSchedContextReplenishmentLockSet donorHome doneeHome,
-      p ∈ applyCallDonationOnCoreLockSet donorHome doneeHome := by
-  intro p hp
-  simp only [migrateSchedContextReplenishmentLockSet, List.mem_cons,
-    List.not_mem_nil, or_false] at hp
-  rcases hp with h | h <;> subst h
-  · exact applyCallDonationOnCoreLockSet_contains_donorHome_write donorHome doneeHome
-  · exact applyCallDonationOnCoreLockSet_contains_doneeHome_write donorHome doneeHome
-
-/-- RR2.4: the donation footprint's keys form a `LockKey`-ascending
-acquisition sequence — `object < replenishQueue` across domains, and the two
-replenish endpoints in `CoreId`-ascending order. -/
-theorem applyCallDonationOnCoreLockSet_pairwise_le (donorHome doneeHome : CoreId) :
-    ((applyCallDonationOnCoreLockSet donorHome doneeHome).map (·.1)).Pairwise (· ≤ ·) :=
-  schedFootprintOfCores_pairwise_le _ _
-
-/-- RR2.4: the donation footprint is within the SM3.D `maxLockSetSize`
-cap — three locks at most (object store plus at most two replenish queues).
-
-**WS-RR RR7.11**: stated against the constant, not the numeral. -/
-theorem applyCallDonationOnCoreLockSet_size_le_maxLockSetSize
-    (donorHome doneeHome : CoreId) :
-    (applyCallDonationOnCoreLockSet donorHome doneeHome).length
-      ≤ Concurrency.maxLockSetSize := by
-  have hSeg := schedFootprintOfCores_length_le (runCores := ([] : List CoreId))
-    (replenishCores := [donorHome, doneeHome])
-  have hN : Concurrency.numCores = 4 := rfl
-  have hM : Concurrency.maxLockSetSize = 32 := rfl
-  unfold applyCallDonationOnCoreLockSet
-  omega
-
 /-- WS-RR RR2.4: the scheduler-domain footprint of the **whole** cross-core
 `.call` dispatch — the union of what its three scheduling effects write:
 
@@ -2925,35 +2791,6 @@ def endpointCallCrossCoreDispatchLockSet
     (executingCore receiverHome donorHome doneeHome : CoreId) :
     List (LockKey × Concurrency.AccessMode) :=
   schedFootprintOfCores [executingCore, receiverHome] [donorHome, doneeHome]
-
-/-- RR2.4: the dispatch footprint's keys form a `LockKey`-ascending
-acquisition sequence — the full three-domain ladder `object < runQueue <
-replenishQueue`, each same-kind segment `CoreId`-ascending. -/
-theorem endpointCallCrossCoreDispatchLockSet_pairwise_le
-    (executingCore receiverHome donorHome doneeHome : CoreId) :
-    ((endpointCallCrossCoreDispatchLockSet executingCore receiverHome donorHome
-      doneeHome).map (·.1)).Pairwise (· ≤ ·) :=
-  schedFootprintOfCores_pairwise_le _ _
-
-/-- RR2.4: the dispatch footprint is write-only. -/
-theorem endpointCallCrossCoreDispatchLockSet_write_only
-    (executingCore receiverHome donorHome doneeHome : CoreId) :
-    ∀ p ∈ endpointCallCrossCoreDispatchLockSet executingCore receiverHome donorHome doneeHome,
-      p.2 = Concurrency.AccessMode.write :=
-  schedFootprintOfCores_write_only _ _
-
-/-- **RR2.4 (dispatch-level coverage)**: the whole-dispatch footprint covers the
-donation footprint member for member, hence — by
-`applyCallDonationOnCoreLockSet_covers_migration` — the migration's two
-replenish-queue write locks. A `withLockSet` bracket over the dispatch
-footprint therefore holds every lock the RR2.2 migration writes under, which is
-what keeps the SM3 serializability argument valid across the new write. -/
-theorem endpointCallCrossCoreDispatchLockSet_covers_donation
-    (executingCore receiverHome donorHome doneeHome : CoreId) :
-    ∀ p ∈ applyCallDonationOnCoreLockSet donorHome doneeHome,
-      p ∈ endpointCallCrossCoreDispatchLockSet executingCore receiverHome donorHome doneeHome :=
-  schedFootprintOfCores_subset (fun _ h => absurd h (by simp)) (fun _ h => h)
-
 
 -- ============================================================================
 -- WS-RR RR8.16 (`v0.35.200`) — the Call leg's two cross-subsystem bundles

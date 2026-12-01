@@ -56,60 +56,6 @@ theorem storeObject_non_ep_non_tcb_preserves_endpointQueueNoDup
         exact hK1 tid tcb hTcb'
     · exact hK2
 
-/-- V3-K-prim-2: storeTcbQueueLinks preserves endpointQueueNoDup.
-Storing a TCB does not modify any endpoint object, so K-2 (queue head disjointness)
-transfers directly. K-1 follows from post-state tcbQueueChainAcyclic. -/
-theorem storeTcbQueueLinks_preserves_endpointQueueNoDup
-    (st st' : SystemState) (tid : SeLe4n.ThreadId)
-    (prev : Option SeLe4n.ThreadId) (pprev : Option QueuePPrev)
-    (next : Option SeLe4n.ThreadId)
-    (hInv : endpointQueueNoDup st)
-    (hAcyclic : tcbQueueChainAcyclic st')
-    (hObjInv : st.objects.invExt)
-    (hStore : storeTcbQueueLinks st tid prev pprev next = .ok st') :
-    endpointQueueNoDup st' := by
-  intro oid ep hEp
-  -- Endpoint objects are unaffected by TCB stores: need oid ≠ tid.toObjId
-  have hNe : oid ≠ tid.toObjId := by
-    intro hEq; subst hEq
-    unfold storeTcbQueueLinks modifyTcb at hStore
-    cases hLk : lookupTcb st tid with
-    | none => simp [hLk] at hStore
-    | some tcb =>
-      simp only [hLk] at hStore
-      cases hSt : storeObject tid.toObjId (.tcb (tcbWithQueueLinks tcb prev pprev next)) st with
-      | error e => simp [hSt] at hStore
-      | ok pair =>
-        simp only [hSt] at hStore
-        have hEqSt := Except.ok.inj hStore; subst hEqSt
-        rw [storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hSt] at hEp
-        cases hEp
-  have hFrame := storeTcbQueueLinks_preserves_objects_ne st st' tid prev pprev next oid hNe hObjInv hStore
-  rw [hFrame] at hEp
-  have ⟨_, hK2⟩ := hInv oid ep hEp
-  exact ⟨fun tid' tcb' hTcb' => tcbQueueChainAcyclic_no_self_loop hAcyclic tid' tcb' hTcb', hK2⟩
-
-/-- V3-K-prim-3: Storing an endpoint preserves endpointQueueNoDup when the new
-endpoint's queue heads satisfy disjointness. -/
-theorem storeObject_endpoint_preserves_endpointQueueNoDup
-    (st st' : SystemState) (oid : SeLe4n.ObjId) (ep' : Endpoint)
-    (hInv : endpointQueueNoDup st)
-    (hAcyclic : tcbQueueChainAcyclic st')
-    (hObjInv : st.objects.invExt)
-    (hStore : storeObject oid (.endpoint ep') st = .ok ((), st'))
-    (hDisjoint : ep'.sendQ.head = none ∨ ep'.receiveQ.head = none ∨
-                 ep'.sendQ.head ≠ ep'.receiveQ.head) :
-    endpointQueueNoDup st' := by
-  intro oid' ep'' hEp'
-  by_cases hEq : oid' = oid
-  · have hObj := storeObject_objects_eq st st' oid _ hObjInv hStore
-    rw [hEq] at hEp'; rw [hObj] at hEp'; cases hEp'
-    exact ⟨fun tid tcb hTcb => tcbQueueChainAcyclic_no_self_loop hAcyclic tid tcb hTcb, hDisjoint⟩
-  · have hFrame := storeObject_objects_ne st st' oid oid' _ hEq hObjInv hStore
-    rw [hFrame] at hEp'
-    have ⟨_, hK2⟩ := hInv oid' ep'' hEp'
-    exact ⟨fun tid tcb hTcb => tcbQueueChainAcyclic_no_self_loop hAcyclic tid tcb hTcb, hK2⟩
-
 -- ============================================================================
 -- Section 2: TCB store primitives + general transfer + scheduler helpers
 -- ============================================================================
@@ -340,40 +286,6 @@ theorem storeTcbIpcState_preserves_endpointQueueNoDup
           exact hK1 tid' tcb' hTcb'
       · exact hK2
 
-/-- storeTcbPendingMessage preserves endpointQueueNoDup. -/
-theorem storeTcbPendingMessage_preserves_endpointQueueNoDup
-    (st st' : SystemState) (tid : SeLe4n.ThreadId) (msg : Option IpcMessage)
-    (hInv : endpointQueueNoDup st)
-    (hObjInv : st.objects.invExt)
-    (hStore : storeTcbPendingMessage st tid msg = .ok st') :
-    endpointQueueNoDup st' := by
-  unfold storeTcbPendingMessage modifyTcb at hStore
-  cases hLookup : lookupTcb st tid with
-  | none => simp [hLookup] at hStore
-  | some tcb =>
-    simp only [hLookup] at hStore
-    cases hSt : storeObject tid.toObjId (.tcb { tcb with pendingMessage := msg }) st with
-    | error e => simp [hSt] at hStore
-    | ok pair =>
-      simp only [hSt, Except.ok.injEq] at hStore
-      subst hStore
-      have hTcbObj := lookupTcb_some_objects st tid tcb hLookup
-      intro oid ep hEp
-      have hNe : oid ≠ tid.toObjId := by
-        intro h; subst h
-        rw [storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hSt] at hEp; cases hEp
-      rw [storeObject_objects_ne st pair.2 tid.toObjId oid _ hNe hObjInv hSt] at hEp
-      have ⟨hK1, hK2⟩ := hInv oid ep hEp
-      constructor
-      · intro tid' tcb' hTcb'
-        by_cases hEq : tid'.toObjId = tid.toObjId
-        · rw [hEq, storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hSt] at hTcb'
-          cases hTcb'
-          exact hK1 tid' tcb (hEq ▸ hTcbObj)
-        · rw [storeObject_objects_ne st pair.2 tid.toObjId tid'.toObjId _ hEq hObjInv hSt] at hTcb'
-          exact hK1 tid' tcb' hTcb'
-      · exact hK2
-
 -- ============================================================================
 -- Section 3: Per-operation preservation proofs
 -- ============================================================================
@@ -551,23 +463,6 @@ theorem removeCallerReplyFrame_preserves_endpointQueueNoDup
         removeCallerReplyFrame_tcb_forward st st' caller rid hObjInv hStep s tx hx
       ⟨ty, hSt, hQN⟩)
     hInv
-
-open SeLe4n.Model.SystemState in
-/-- PR #827 #3 fold: `consumeCallerReply` preserves `endpointQueueNoDup` —
-endpoints are untouched and every TCB's `queueNext` is a preserved field. -/
-theorem consumeCallerReply_preserves_endpointQueueNoDup
-    (st st' : SystemState) (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
-    (hObjInv : st.objects.invExt) (hInv : endpointQueueNoDup st)
-    (hStep : consumeCallerReply caller rid st = .ok ((), st')) :
-    endpointQueueNoDup st' :=
-  endpointQueueNoDup_of_endpointAgree_of_tcbQueueNext st st'
-    (consumeCallerReply_nonTcbNonReply_agree st st' caller rid hObjInv hStep)
-    (fun s tx hx =>
-      let ⟨ty, hSt, _, _, hQN, _⟩ :=
-        consumeCallerReply_tcb_forward st st' caller rid hObjInv hStep s tx hx
-      ⟨ty, hSt, hQN⟩)
-    hInv
-
 
 /-- V3-K-op-7: endpointReply preserves endpointQueueNoDup.
 Reply only modifies a single TCB and scheduler. -/

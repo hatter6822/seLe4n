@@ -45,12 +45,6 @@ noncomputable def computeMaxWaiterPriority (st : SystemState) (tid : ThreadId)
       | some curMax => some ⟨Nat.max curMax.val prio.val⟩
     | none => acc) none
 
-/-- D4-F: computeMaxWaiterPriority of a thread with no waiters is none. -/
-theorem computeMaxWaiterPriority_no_waiters (st : SystemState) (tid : ThreadId)
-    (h : waitersOf st tid = []) :
-    computeMaxWaiterPriority st tid = none := by
-  simp [computeMaxWaiterPriority, h, SystemState.getTcb?]
-
 -- ============================================================================
 -- WS-RC R5.B.2 / Phase P1: computeMaxWaiterPriority frame lemma
 -- ============================================================================

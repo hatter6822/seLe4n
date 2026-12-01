@@ -923,22 +923,6 @@ theorem vspaceUnmapFrameCap_closed {ec : Concurrency.CoreId} {addr : CSpaceAddr}
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases h
   exact hTrans _ _ _ (hUnmap _ _ hU) (hClear _ _ hC)
 
-/-- **The record clear keeps the teardown's state well formed**: it writes a
-CNode where a CNode stands, never an address-space root or the ASID table. -/
-theorem cspaceClearFrameMapping_preserves_teardownWellFormed {addr : CSpaceAddr}
-    {st st' : SystemState} (hW : teardownWellFormed st)
-    (h : cspaceClearFrameMapping addr st = .ok ((), st')) : teardownWellFormed st' := by
-  obtain ⟨cn, cap, hC, -, hS⟩ := cspaceClearFrameMapping_ok_decompose addr st st' h
-  have hO := (SystemState.getCNode?_eq_some_iff st addr.cnode cn).1 hC
-  refine teardownWellFormed_of_roots_eq
-    (storeObject_preserves_objects_invExt st _ _ _ hW.1 hS) ?_ (fun oid r => ?_) hW
-  · rw [storeObject_asidTable_non_vspaceRoot st _ _ _ (fun r h => by cases h) hS, hO]
-  · by_cases hK : oid = addr.cnode
-    · subst hK
-      rw [storeObject_objects_eq st _ _ _ hW.1 hS, hO]
-      simp
-    · rw [storeObject_objects_ne st _ _ oid _ hK hW.1 hS]
-
 /-- **A capability whose destruction finalises nothing**: it records no mapping
 and names no page table, so destroying it leaves every address space as it is
 (seL4's `finaliseCap` on such a capability does no work). -/

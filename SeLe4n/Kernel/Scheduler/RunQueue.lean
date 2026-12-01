@@ -1280,9 +1280,6 @@ theorem contains_false_of_not_mem {rq : RunQueue} {tid : ThreadId}
 theorem not_mem_empty (tid : ThreadId) : ¬(tid ∈ (empty : RunQueue)) := by
   rw [← mem_toList_iff_mem, toList_empty]; simp
 
-theorem not_mem_toList_of_not_mem (rq : RunQueue) (tid : ThreadId)
-    (h : ¬(tid ∈ rq)) : tid ∉ rq.toList := fun h' => h ((rq.mem_toList_iff_mem tid).mp h')
-
 theorem membership_implies_flat (rq : RunQueue) (tid : ThreadId)
     (h : tid ∈ rq) : tid ∈ rq.toList := (rq.mem_toList_iff_mem tid).mpr h
 
@@ -1315,10 +1312,6 @@ def rekey (rq : RunQueue) (tid : ThreadId) (prio : Priority) : RunQueue :=
 theorem mem_rekey (rq : RunQueue) (tid : ThreadId) (prio : Priority) (x : ThreadId) :
     x ∈ rq.rekey tid prio ↔ x ∈ rq := by
   simp only [mem_iff_contains, contains_rekey]
-
-theorem rekey_of_contains {rq : RunQueue} {tid : ThreadId} (prio : Priority)
-    (h : rq.contains tid = true) : rq.rekey tid prio = (rq.remove tid).insert tid prio := by
-  unfold rekey; rw [if_pos h]
 
 theorem not_mem_remove_self (rq : RunQueue) (tid : ThreadId) : ¬(tid ∈ rq.remove tid) := by
   rw [mem_remove]; exact fun ⟨_, hne⟩ => hne rfl
@@ -1421,30 +1414,6 @@ theorem prio_unlinkLinks {links : RHTable ThreadId RunQueueLink} (h : links.invE
   · next e => subst e; exact this _
   · exact this _
 
-theorem queued_unlinkLinks {links : RHTable ThreadId RunQueueLink} (h : links.invExtK)
-    (t : ThreadId) (pv nx bpv bnx : Nat) (x : ThreadId) :
-    (linkOf (unlinkLinks links t pv nx bpv bnx) x).queued =
-      (if x = t then false else (linkOf links x).queued) := by
-  have k1 := setLinkAt_invExtK h pv (fun y => { y with next := nx })
-  have k2 := setLinkAt_invExtK k1 nx (fun y => { y with prev := pv })
-  have k3 := setLinkAt_invExtK k2 bpv (fun y => { y with bucketNext := bnx })
-  have k4 := setLinkAt_invExtK k3 bnx (fun y => { y with bucketPrev := bpv })
-  have hq : ∀ {L : RHTable ThreadId RunQueueLink} (hL : L.invExt) (c : Nat)
-      {g : RunQueueLink → RunQueueLink} (hg : ∀ y, (g y).queued = y.queued) (y : ThreadId),
-      (linkOf (setLinkAt L c g) y).queued = (linkOf L y).queued := by
-    intro L hL c g hg y; rw [linkOf_setLinkAt hL]; split
-    · exact hg _
-    · rfl
-  unfold unlinkLinks
-  dsimp only
-  rw [linkOf_setLink k4.1]
-  split
-  · rfl
-  · rw [hq (g := fun y => { y with bucketPrev := bpv }) k3.1 _ (fun _ => rfl),
-      hq (g := fun y => { y with bucketNext := bnx }) k2.1 _ (fun _ => rfl),
-      hq (g := fun y => { y with prev := pv }) k1.1 _ (fun _ => rfl),
-      hq (g := fun y => { y with next := nx }) h.1 _ (fun _ => rfl)]
-
 theorem priorityOf_remove (rq : RunQueue) (tid x : ThreadId) :
     (rq.remove tid).priorityOf x = if x = tid then none else rq.priorityOf x := by
   by_cases hc : rq.contains tid
@@ -1492,35 +1461,6 @@ theorem priorityOf_rotateToBack (rq : RunQueue) (tid x : ThreadId) :
     · simp [hx]
   · rw [rotateToBack_of_not_mem rq tid hc]
 
-theorem priorityOf_none_of_not_mem (rq : RunQueue) (tid : ThreadId) (h : tid ∉ rq) :
-    rq.priorityOf tid = none := by
-  simp [priorityOf, show rq.contains tid = false from by simpa using h]
-
-theorem priorityOf_isSome_iff (rq : RunQueue) (tid : ThreadId) :
-    (rq.priorityOf tid).isSome = true ↔ tid ∈ rq := by
-  unfold priorityOf; split <;> simp_all
-
-@[simp] theorem priorityOf_empty (tid : ThreadId) : (empty : RunQueue).priorityOf tid = none :=
-  priorityOf_none_of_not_mem _ _ (not_mem_empty tid)
-
-theorem maxPrioCode_attained (lk : ThreadId → RunQueueLink) :
-    ∀ (l : List ThreadId), l ≠ [] → ∃ z ∈ l, maxPrioCode lk l = (lk z).prio.val + 1
-  | [], h => absurd rfl h
-  | y :: r, _ => by
-    rw [maxPrioCode_cons]
-    by_cases hr : r = []
-    · subst hr; exact ⟨y, by simp, by simp [maxPrioCode]⟩
-    · obtain ⟨z, hz, e⟩ := maxPrioCode_attained lk r hr
-      by_cases hle : (lk y).prio.val + 1 ≥ maxPrioCode lk r
-      · exact ⟨y, List.mem_cons_self .., by omega⟩
-      · exact ⟨z, List.mem_cons_of_mem _ hz, by omega⟩
-
-theorem maxPrioCode_eq_zero_iff (lk : ThreadId → RunQueueLink) (l : List ThreadId) :
-    maxPrioCode lk l = 0 ↔ l = [] := by
-  cases l with
-  | nil => simp [maxPrioCode]
-  | cons y r => simp only [maxPrioCode_cons, reduceCtorEq, iff_false]; omega
-
 theorem atPriority_eq_filter (rq : RunQueue) (prio : Priority) :
     rq.atPriority prio = rq.toList.filter (fun t => rq.priorityOf t == some prio) := by
   rw [atPriority_eq]
@@ -1532,51 +1472,12 @@ theorem mem_atPriority (rq : RunQueue) (prio : Priority) (t : ThreadId) :
     t ∈ rq.atPriority prio ↔ t ∈ rq ∧ rq.priorityOf t = some prio := by
   rw [atPriority_eq_filter, List.mem_filter, mem_toList_iff_mem]; simp
 
-theorem maxPriority_eq_none_iff (rq : RunQueue) : rq.maxPriority = none ↔ rq.toList = [] := by
-  have hM : rq.maxCode = maxPrioCode (linkOf rq.links) rq.toList := rq.layout.maxCode
-  have hz := maxPrioCode_eq_zero_iff (linkOf rq.links) rq.toList
-  unfold maxPriority
-  split
-  · next h => simp only [true_iff]; exact hz.mp (hM ▸ h)
-  · next h => simp only [reduceCtorEq, false_iff]; intro e; exact h (hM ▸ hz.mpr e)
-
-/-- The highest priority is a queued thread's priority, and no queued thread's
-priority exceeds it. -/
-theorem maxPriority_spec (rq : RunQueue) (prio : Priority) (h : rq.maxPriority = some prio) :
-    (∃ t, t ∈ rq ∧ rq.priorityOf t = some prio) ∧
-      ∀ t q, rq.priorityOf t = some q → q.val ≤ prio.val := by
-  unfold maxPriority at h
-  split at h
-  · cases h
-  · next hne =>
-    cases h
-    have hM : rq.maxCode = maxPrioCode (linkOf rq.links) rq.toList := rq.layout.maxCode
-    have hl : rq.toList ≠ [] := fun e => hne (by rw [hM, e]; rfl)
-    obtain ⟨z, hz, e⟩ := maxPrioCode_attained (linkOf rq.links) _ hl
-    have hcz : rq.contains z = true := (rq.mem_toList_iff_mem z).mp hz
-    refine ⟨⟨z, hcz, ?_⟩, fun t q ht => ?_⟩
-    · simp only [priorityOf, hcz, ↓reduceIte, Option.some.injEq]
-      cases hp : (linkOf rq.links z).prio; simp only [Priority.mk.injEq]
-      rw [hp] at e; simp at e; omega
-    · unfold priorityOf at ht
-      split at ht
-      · next hct =>
-        cases ht
-        have := le_maxPrioCode (lk := linkOf rq.links) ((rq.mem_toList_iff_mem t).mpr hct)
-        simp only; omega
-      · cases ht
-
 theorem toList_filter_insert_neg' (rq : RunQueue) (tid : ThreadId) (prio : Priority)
     (p : ThreadId → Bool) (hp : p tid = false) :
     (rq.insert tid prio).toList.filter p = rq.toList.filter p := by
   rw [toList_insert]; split
   · rfl
   · rw [List.filter_append]; simp [hp]
-
-theorem toList_filter_insert_neg (rq : RunQueue) (tid : ThreadId) (prio : Priority)
-    (p : ThreadId → Bool) (hp : p tid = false) (_hNotMem : ¬(tid ∈ rq)) :
-    (rq.insert tid prio).toList.filter p = rq.toList.filter p :=
-  toList_filter_insert_neg' rq tid prio p hp
 
 theorem toList_filter_remove_neg (rq : RunQueue) (tid : ThreadId)
     (p : ThreadId → Bool) (hp : p tid = false) :
@@ -1622,9 +1523,6 @@ theorem insert_preserves_toList_nodup (rq : RunQueue) (tid : ThreadId) (prio : P
 theorem toList_rotateToBack_nodup (rq : RunQueue) (tid : ThreadId)
     (_ : rq.toList.Nodup) (_ : tid ∈ rq) : (rq.rotateToBack tid).toList.Nodup :=
   (rq.rotateToBack tid).toList_nodup
-
-theorem remove_toList_of_not_mem (rq : RunQueue) (tid : ThreadId) (h : tid ∉ rq) :
-    (rq.remove tid).toList = rq.toList := by rw [remove_of_not_mem rq tid h]
 
 theorem rotateToBack_mem_iff (rq : RunQueue) (tid t : ThreadId) :
     t ∈ rq.rotateToBack tid ↔ t ∈ rq := mem_rotateToBack rq tid t
@@ -1721,62 +1619,6 @@ theorem membershipTable_invExtK (rq : RunQueue) : rq.membershipTable.invExtK :=
 theorem byPriorityTable_invExtK (rq : RunQueue) : rq.byPriorityTable.invExtK :=
   foldl_insert_invExtK (fun t tid => ((linkOf rq.links tid).prio,
     (t.get? (linkOf rq.links tid).prio).getD [] ++ [tid])) _ _ (RHTable.empty_invExtK 16 (by omega))
-
-theorem foldl_insert_get_key {β : Type} (g : ThreadId → β) (x : ThreadId) :
-    ∀ (l : List ThreadId) (acc : RHTable ThreadId β), acc.invExtK →
-      (l.foldl (fun t tid => t.insert tid (g tid)) acc).get? x =
-        if x ∈ l then some (g x) else acc.get? x
-  | [], _, _ => by simp
-  | y :: r, acc, h => by
-    rw [List.foldl_cons, foldl_insert_get_key g x r _ (RHTable_insert_preserves_invExtK _ _ _ h),
-      RHTable_getElem?_insert _ _ _ h.1]
-    by_cases hx : x ∈ r
-    · simp [hx]
-    · by_cases e : y = x
-      · subst e; simp [hx]
-      · simp [hx, e, Ne.symm e]
-
-theorem threadPriorityTable_get? (rq : RunQueue) (tid : ThreadId) :
-    rq.threadPriorityTable.get? tid = rq.priorityOf tid := by
-  unfold threadPriorityTable threadPriorityTableOf
-  rw [foldl_insert_get_key (fun tid => (linkOf rq.links tid).prio) tid _ _
-    (RHTable.empty_invExtK 16 (by omega)), RHTable_get?_empty]
-  unfold priorityOf
-  by_cases h : rq.contains tid
-  · simp [h, (rq.mem_toList_iff_mem tid).mpr h]
-  · simp [h, show tid ∉ rq.toList from fun h' => h ((rq.mem_toList_iff_mem tid).mp h')]
-
-theorem membershipTable_get? (rq : RunQueue) (tid : ThreadId) :
-    rq.membershipTable.get? tid = if rq.contains tid then some () else none := by
-  unfold membershipTable membershipTableOf
-  rw [foldl_insert_get_key (fun _ => ()) tid _ _ (RHTable.empty_invExtK 16 (by omega)),
-    RHTable_get?_empty]
-  by_cases h : rq.contains tid
-  · simp [h, (rq.mem_toList_iff_mem tid).mpr h]
-  · simp [h, show tid ∉ rq.toList from fun h' => h ((rq.mem_toList_iff_mem tid).mp h')]
-
-theorem byPriorityTable_get? (rq : RunQueue) (p : Priority) :
-    rq.byPriorityTable.get? p = if rq.atPriority p = [] then none else some (rq.atPriority p) := by
-  have key : ∀ (l : List ThreadId) (acc : RHTable Priority (List ThreadId)), acc.invExtK →
-      (l.foldl (fun t tid =>
-        let q := (linkOf rq.links tid).prio
-        t.insert q ((t.get? q).getD [] ++ [tid])) acc).get? p =
-      if l.filter (fun t => (linkOf rq.links t).prio == p) = [] then acc.get? p
-      else some ((acc.get? p).getD [] ++ l.filter (fun t => (linkOf rq.links t).prio == p)) := by
-    intro l
-    induction l with
-    | nil => intro acc _; simp
-    | cons y r ih =>
-      intro acc h
-      rw [List.foldl_cons, ih _ (RHTable_insert_preserves_invExtK _ _ _ h)]
-      rw [RHTable_getElem?_insert _ _ _ h.1]
-      by_cases e : (linkOf rq.links y).prio = p
-      · subst e; simp
-      · have e' : ((linkOf rq.links y).prio == p) = false := by simp [e]
-        simp only [e', List.filter_cons, Bool.false_eq_true, ↓reduceIte]
-  unfold byPriorityTable byPriorityTableOf
-  rw [key _ _ (RHTable.empty_invExtK 16 (by omega)), RHTable_get?_empty, atPriority_eq]
-  split <;> simp
 
 -- ============================================================================
 -- What a core keeps once the links live in the threads
@@ -1934,40 +1776,6 @@ theorem remove_fields (rq : RunQueue) {t : ThreadId} (hc : rq.contains t = true)
       else rq.maxCode) := by
   unfold remove; rw [dif_pos hc]
   exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
-
-/-- Two queues with the same tables and words are the same queue. -/
-theorem ext_fields {a b : RunQueue} (h1 : a.links = b.links) (h2 : a.buckets = b.buckets)
-    (h3 : a.head = b.head) (h4 : a.tail = b.tail) (h5 : a.size = b.size)
-    (h6 : a.maxCode = b.maxCode) : a = b := by
-  cases a; cases b; simp only at h1 h2 h3 h4 h5 h6; subst h1 h2 h3 h4 h5 h6; rfl
-
-/-- Moving a queued thread to the back is dequeueing it and enqueueing it again
-at the priority it was queued at. -/
-theorem rotateToBack_eq_remove_insert (rq : RunQueue) {t : ThreadId} (hc : rq.contains t = true) :
-    rq.rotateToBack t = (rq.remove t).insert t (linkOf rq.links t).prio := by
-  obtain ⟨hLk, hBk, hHd, hTl, hSz, hMx⟩ := rq.remove_fields hc
-  have hnc : (rq.remove t).contains t = false := by
-    have := contains_remove rq t t; simp at this; exact this
-  obtain ⟨A, B, hAB⟩ := rq.split_of_contains hc
-  have hL := rq.layout_toList
-  rw [hAB] at hL
-  have hlen := hL.length
-  have hrl : (rq.remove t).toList = A ++ B := by
-    rw [toList_remove, hAB, filter_ne_mid (hAB ▸ rq.toList_nodup)]
-  have hmaxR : (rq.remove t).maxCode = maxPrioCode (linkOf rq.links) (A ++ B) := by
-    rw [(rq.remove t).layout_toList.maxCode, hrl, hLk]
-    exact maxPrioCode_congr (fun x _ => prio_unlinkLinks rq.links_invExtK t _ _ _ _ x)
-  have hmax : rq.maxCode = max (rq.remove t).maxCode ((linkOf rq.links t).prio.val + 1) := by
-    rw [hL.maxCode, maxPrioCode_mid, hmaxR]
-  unfold rotateToBack insert
-  rw [dif_pos hc, dif_neg (by rw [hnc]; decide)]
-  apply ext_fields
-  · simp only [hLk, hTl, hBk]
-  · simp only [hBk]
-  · simp only [hHd, hTl]
-  · rfl
-  · simp only [hSz]; simp at hlen; omega
-  · exact hmax
 
 theorem links_insert_of_not_contains {rq : RunQueue} {t : ThreadId} (h : rq.contains t = false)
     (p : Priority) :

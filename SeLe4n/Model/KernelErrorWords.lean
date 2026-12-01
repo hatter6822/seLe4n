@@ -170,22 +170,6 @@ theorem ofDiscriminant?_toDiscriminant (e : KernelError) :
     ofDiscriminant? (toDiscriminant e) = some e.erasePayload := by
   cases e <;> rfl
 
-/-- Clearing the payload keeps the code. -/
-@[simp] theorem toDiscriminant_erasePayload (e : KernelError) :
-    toDiscriminant e.erasePayload = toDiscriminant e := by
-  cases e <;> rfl
-
-/-- Two errors share a discriminant exactly when they share a code. -/
-theorem toDiscriminant_eq_iff (e₁ e₂ : KernelError) :
-    toDiscriminant e₁ = toDiscriminant e₂ ↔ e₁.erasePayload = e₂.erasePayload := by
-  constructor
-  · intro h
-    have h₁ := ofDiscriminant?_toDiscriminant e₁
-    rw [h, ofDiscriminant?_toDiscriminant e₂] at h₁
-    exact (Option.some.inj h₁).symm
-  · intro h
-    rw [← toDiscriminant_erasePayload e₁, h, toDiscriminant_erasePayload]
-
 /-- **One past the largest `KernelError` discriminant**, named once so no
 caller has to write the literal: every value below it is a variant's or a
 retired one (`retiredDiscriminants`).
@@ -321,12 +305,6 @@ theorem messageLength_le (e : KernelError) (w : Bool) : e.messageLength w ≤ 5 
   unfold messageLength
   have := payloadLength_le e
   split <;> omega
-
-/-- The length is the payload's whenever the payload fits the four inline
-message registers. -/
-theorem messageLength_of_le_four (e : KernelError) (w : Bool) (h : e.payloadLength ≤ 4) :
-    e.messageLength w = e.payloadLength := by
-  unfold messageLength; rw [if_pos (Or.inl h)]
 
 /-! ### The error, from its words
 

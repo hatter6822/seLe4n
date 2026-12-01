@@ -259,17 +259,6 @@ theorem twoWayLabelGate_backward {a b : SecurityLabel} (h : twoWayLabelGate a b 
     securityFlowsTo b a = true :=
   (Bool.and_eq_true _ _ ▸ h).2
 
-/-- The two-way gate is symmetric. -/
-theorem twoWayLabelGate_comm (a b : SecurityLabel) :
-    twoWayLabelGate a b = twoWayLabelGate b a := by
-  simp [twoWayLabelGate, Bool.and_comm]
-
-/-- The gate's introduction rule. -/
-theorem twoWayLabelGate_of {a b : SecurityLabel}
-    (hForward : securityFlowsTo a b = true) (hBackward : securityFlowsTo b a = true) :
-    twoWayLabelGate a b = true := by
-  simp [twoWayLabelGate, hForward, hBackward]
-
 /-- A denied forward flow denies the gate. -/
 theorem twoWayLabelGate_false_of_forward_false {a b : SecurityLabel}
     (h : securityFlowsTo a b = false) : twoWayLabelGate a b = false := by
@@ -279,10 +268,6 @@ theorem twoWayLabelGate_false_of_forward_false {a b : SecurityLabel}
 theorem twoWayLabelGate_false_of_backward_false {a b : SecurityLabel}
     (h : securityFlowsTo b a = false) : twoWayLabelGate a b = false := by
   simp [twoWayLabelGate, h]
-
-/-- A label always meets itself. -/
-theorem twoWayLabelGate_refl (a : SecurityLabel) : twoWayLabelGate a a = true :=
-  twoWayLabelGate_of (securityFlowsTo_refl a) (securityFlowsTo_refl a)
 
 -- WS-RR RR8.8: the three reflexivity facts above sit here, beside the
 -- definitions they are about, rather than a thousand lines below.
@@ -422,20 +407,6 @@ arbitrary domain counts and flow topologies. -/
 def domainFlowsTo (policy : DomainFlowPolicy) (src dst : SecurityDomain) : Bool :=
   policy.canFlow src dst
 
-theorem domainFlowsTo_refl
-    (policy : DomainFlowPolicy) (d : SecurityDomain)
-    (hRefl : policy.isReflexive) :
-    domainFlowsTo policy d d = true :=
-  hRefl d
-
-theorem domainFlowsTo_trans
-    (policy : DomainFlowPolicy) (a b c : SecurityDomain)
-    (hTrans : policy.isTransitive)
-    (h₁ : domainFlowsTo policy a b = true)
-    (h₂ : domainFlowsTo policy b c = true) :
-    domainFlowsTo policy a c = true :=
-  hTrans a b c h₁ h₂
-
 -- ============================================================================
 -- WS-E5/H-04: Per-endpoint flow policy overrides
 -- ============================================================================
@@ -467,16 +438,6 @@ def isDeclassificationAuthorized
     (declPolicy : DeclassificationPolicy)
     (src dst : SecurityDomain) : Bool :=
   !basePolicy.canFlow src dst && declPolicy.canDeclassify src dst
-
-/-- Declassification from domain `a` to itself is never a true declassification
-(the base policy is always reflexive for well-formed policies). -/
-theorem isDeclassificationAuthorized_not_reflexive
-    (basePolicy : DomainFlowPolicy)
-    (declPolicy : DeclassificationPolicy)
-    (d : SecurityDomain)
-    (hRefl : basePolicy.isReflexive) :
-    isDeclassificationAuthorized basePolicy declPolicy d d = false := by
-  simp [isDeclassificationAuthorized, hRefl d]
 
 end DeclassificationPolicy
 
@@ -672,12 +633,6 @@ theorem separationWitnessAdmissible_iff (tid : SeLe4n.ThreadId) :
     SeLe4n.ThreadId.toNat, Bool.and_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff,
     decide_eq_false_iff_not, Nat.not_le, Nat.not_lt, ne_eq]
 
-/-- WS-RR RR5.4: an admissible witness is not the reserved sentinel. -/
-theorem separationWitnessAdmissible_not_reserved (tid : SeLe4n.ThreadId)
-    (h : separationWitnessAdmissible tid = true) : tid.isReserved = false := by
-  simp only [separationWitnessAdmissible, Bool.and_eq_true, Bool.not_eq_true'] at h
-  exact h.1
-
 /-- WS-RR RR5.4: an admissible witness is not an idle thread. -/
 theorem separationWitnessAdmissible_not_idle (tid : SeLe4n.ThreadId)
     (h : separationWitnessAdmissible tid = true) : isIdleThreadId tid = false := by
@@ -755,15 +710,6 @@ theorem isInsecureDefaultContext_defaultLabelingContext :
     isInsecureDefaultContext defaultLabelingContext = true := by
   decide
 
-/-- WS-RR RR5.4: a *stronger* statement than the rejection above — the default
-    labeling context could not be repaired by declaring a witness, because no
-    two threads carry different labels.  The rejection is a fact about the
-    labeling, not about the missing declaration. -/
-theorem defaultLabelingContext_separates_no_threads
-    (tid₁ tid₂ : SeLe4n.ThreadId) :
-    defaultLabelingContext.threadLabelOf tid₁ =
-      defaultLabelingContext.threadLabelOf tid₂ := rfl
-
 /-- AI5-C (M-19), retained as a **negative fixture** by WS-RR RR5.4: the
     all-public-except-the-sentinel labeling.
 
@@ -805,19 +751,6 @@ def testLabelingContext : LabelingContext :=
 theorem isInsecureDefaultContext_testLabelingContext :
     isInsecureDefaultContext testLabelingContext = true := by
   decide
-
-/-- WS-RR RR5.4: why the rejection above is a fact about the labeling and not
-    about a missing declaration — the only pair of ids `testLabelingContext`
-    separates involves the reserved sentinel.  Stated contrapositively: any two
-    **non-sentinel** threads carry the same label under it, so no witness it
-    could declare would be admissible. -/
-theorem testLabelingContext_separates_no_real_threads
-    (tid₁ tid₂ : SeLe4n.ThreadId)
-    (h₁ : tid₁.isReserved = false) (h₂ : tid₂.isReserved = false) :
-    testLabelingContext.threadLabelOf tid₁ = testLabelingContext.threadLabelOf tid₂ := by
-  simp only [SeLe4n.ThreadId.isReserved, decide_eq_false_iff_not] at h₁ h₂
-  simp only [testLabelingContext, SeLe4n.ThreadId.toNat]
-  rw [if_neg (by simpa using h₁), if_neg (by simpa using h₂)]
 
 /-- WS-RR RR5.4: the guard **decides** `LabelingContextValid.labelNonTriviality`.
 
@@ -1052,9 +985,6 @@ theorem isInsecureDefaultContext_deploymentLabelingContext (d : DeploymentLabeli
     `0` or `1` gets `2`. -/
 def separationBoundary (upperDomainBase : Nat) : Nat := max 2 upperDomainBase
 
-theorem two_le_separationBoundary (upperDomainBase : Nat) :
-    2 ≤ separationBoundary upperDomainBase := Nat.le_max_left 2 upperDomainBase
-
 /-- WS-RR RR5.1: the index of the upper-domain witness — the boundary itself,
     lifted past the idle range when the boundary falls inside it.
 
@@ -1264,18 +1194,6 @@ def confinedDeploymentLabeling (upperDomainBase lowerWitness : Nat)
     SecurityLabel.lowTrusted SecurityLabel.highUntrusted (by decide)
     hLowerAdmissible hLowerBelow
 
-/-- WS-RR RR5.1: the production context is exactly the constructor's output on
-    its source — definitional, so a binding storing the source yields the same
-    context the theorems below are stated about. -/
-theorem confinedLabelingContext_eq_deploymentLabelingContext
-    (upperDomainBase lowerWitness : Nat)
-    (hLowerAdmissible : separationWitnessAdmissible ⟨lowerWitness⟩ = true)
-    (hLowerBelow : lowerWitness < separationBoundary upperDomainBase) :
-    confinedLabelingContext upperDomainBase lowerWitness hLowerAdmissible hLowerBelow =
-      deploymentLabelingContext
-        (confinedDeploymentLabeling upperDomainBase lowerWitness hLowerAdmissible hLowerBelow) :=
-  rfl
-
 /-- WS-RR RR5.5: the production context is admitted by the guard. -/
 theorem isInsecureDefaultContext_confinedLabelingContext
     (upperDomainBase lowerWitness : Nat)
@@ -1405,24 +1323,6 @@ def uniformFixtureLabelingContext (insideLabel outsideLabel : SecurityLabel)
     insideLabel outsideLabel hLabels
     harnessLowerWitnessIndex_admissible harnessLowerWitnessIndex_below_boundary
 
-/-- WS-RR RR5.4: the uniform fixture labeling is admitted by the guard. -/
-theorem isInsecureDefaultContext_uniformFixtureLabelingContext
-    (insideLabel outsideLabel : SecurityLabel) (hLabels : insideLabel ≠ outsideLabel) :
-    isInsecureDefaultContext (uniformFixtureLabelingContext insideLabel outsideLabel hLabels)
-      = false :=
-  isInsecureDefaultContext_indexPartitionedLabelingContext _ _ _ _ _ _ _
-
-/-- WS-RR RR5.4: every entity index the fixtures use carries `publicLabel` under
-    the harness labeling — the fact that keeps every pre-RR5 fixture flow
-    decision unchanged when the harness moves off `testLabelingContext`. -/
-theorem harnessLabelingContext_threadLabel_public
-    (tid : SeLe4n.ThreadId) (h : tid.toNat < harnessSeparationBoundary) :
-    harnessLabelingContext.threadLabelOf tid = SecurityLabel.publicLabel := by
-  have hb : tid.toNat < separationBoundary harnessSeparationBoundary := by
-    simp only [separationBoundary, harnessSeparationBoundary] at *
-    omega
-  exact indexPartitionedLabelingContext_threadLabel_below _ _ _ _ _ _ _ tid hb
-
 theorem confidentialityFlowsTo_trans
     (a b c : Confidentiality)
     (h₁ : confidentialityFlowsTo a b = true)
@@ -1456,36 +1356,6 @@ theorem securityFlowsTo_trans
 -- ============================================================================
 -- S3-H/U-M11: SecurityLabel lattice computational verification
 -- ============================================================================
-
-/-- S3-H: Antisymmetry of `confidentialityFlowsTo`: if both directions flow,
-    then the confidentiality levels are equal. -/
-theorem confidentialityFlowsTo_antisymm (a b : Confidentiality)
-    (h₁ : confidentialityFlowsTo a b = true)
-    (h₂ : confidentialityFlowsTo b a = true) :
-    a = b := by
-  cases a <;> cases b <;> simp [confidentialityFlowsTo] at h₁ h₂ ⊢
-
-/-- S3-H: Antisymmetry of `integrityFlowsTo`. -/
-theorem integrityFlowsTo_antisymm (a b : Integrity)
-    (h₁ : integrityFlowsTo a b = true)
-    (h₂ : integrityFlowsTo b a = true) :
-    a = b := by
-  cases a <;> cases b <;> simp [integrityFlowsTo] at h₁ h₂ ⊢
-
-/-- S3-H: Antisymmetry of `securityFlowsTo`: mutual flow implies equal labels.
-    This verifies the partial-order property for the `{low, high} × {untrusted, trusted}` lattice. -/
-theorem securityFlowsTo_antisymm (a b : SecurityLabel)
-    (h₁ : securityFlowsTo a b = true)
-    (h₂ : securityFlowsTo b a = true) :
-    a = b := by
-  cases a with
-  | mk ac ai =>
-      cases b with
-      | mk bc bi =>
-          simp [securityFlowsTo] at h₁ h₂
-          have hc := confidentialityFlowsTo_antisymm ac bc h₁.left h₂.left
-          have hi := integrityFlowsTo_antisymm bi ai h₁.right h₂.right
-          subst hc; subst hi; rfl
 
 /-- S3-H: Decidable `flowsTo` check function for `SecurityLabel`.
     Returns `true` iff `src` can flow to `dst` under the combined
@@ -1537,30 +1407,6 @@ def endpointFlowCheck (ctx : GenericLabelingContext)
   match epPolicy.endpointPolicy endpointId with
   | some customPolicy => domainFlowsTo customPolicy srcDomain dstDomain
   | none => genericFlowCheck ctx srcDomain dstDomain
-
-/-- When no per-endpoint override exists, the endpoint flow check falls back
-to the global policy. -/
-theorem endpointFlowCheck_fallback
-    (ctx : GenericLabelingContext)
-    (epPolicy : EndpointFlowPolicy)
-    (endpointId : SeLe4n.ObjId)
-    (src dst : SecurityDomain)
-    (hNone : epPolicy.endpointPolicy endpointId = none) :
-    endpointFlowCheck ctx epPolicy endpointId src dst =
-      genericFlowCheck ctx src dst := by
-  simp [endpointFlowCheck, hNone]
-
-/-- When a per-endpoint override exists, the endpoint flow check uses it. -/
-theorem endpointFlowCheck_override
-    (ctx : GenericLabelingContext)
-    (epPolicy : EndpointFlowPolicy)
-    (endpointId : SeLe4n.ObjId)
-    (src dst : SecurityDomain)
-    (customPolicy : DomainFlowPolicy)
-    (hSome : epPolicy.endpointPolicy endpointId = some customPolicy) :
-    endpointFlowCheck ctx epPolicy endpointId src dst =
-      domainFlowsTo customPolicy src dst := by
-  simp [endpointFlowCheck, hSome]
 
 -- ============================================================================
 -- WS-E5/H-04: Legacy lattice embedding
@@ -2028,11 +1874,6 @@ Reflexivity and transitivity hold, making it a valid pre-order. -/
 theorem securityLattice_reflexive : ∀ l : SecurityLabel, securityFlowsTo l l = true :=
   securityFlowsTo_refl
 
-theorem securityLattice_transitive :
-    ∀ a b c : SecurityLabel, securityFlowsTo a b = true → securityFlowsTo b c = true →
-      securityFlowsTo a c = true :=
-  securityFlowsTo_trans
-
 -- `DeclassificationBasis`, `DeclassificationEvent`, `DeclassificationAuditLog`,
 -- `recordDeclassification` and the SM8.C.8 capacity bound live in
 -- `SeLe4n.Kernel.InformationFlow.AuditRecord`, below `Model.State`, because
@@ -2079,53 +1920,6 @@ def endpointFlowPolicyWellFormed
     (epPolicy : EndpointFlowPolicy) : Prop :=
   globalPolicy.wellFormed ∧
   ∀ oid p, epPolicy.endpointPolicy oid = some p → p.wellFormed
-
-/-- WS-H10/M-16: If the global policy is well-formed and no endpoint overrides
-exist, the configuration is trivially well-formed. -/
-theorem endpointFlowPolicyWellFormed_no_overrides
-    (globalPolicy : DomainFlowPolicy)
-    (hWF : globalPolicy.wellFormed) :
-    endpointFlowPolicyWellFormed globalPolicy
-      { endpointPolicy := fun _ => none } := by
-  constructor
-  · exact hWF
-  · intro _ _ h; simp at h
-
-/-- WS-H10/M-16: The effective flow check at any endpoint inherits reflexivity
-from the well-formedness requirement. -/
-theorem endpointFlowCheck_reflexive
-    (ctx : GenericLabelingContext)
-    (epPolicy : EndpointFlowPolicy)
-    (endpointId : SeLe4n.ObjId)
-    (d : SecurityDomain)
-    (hWF : endpointFlowPolicyWellFormed ctx.policy epPolicy) :
-    endpointFlowCheck ctx epPolicy endpointId d d = true := by
-  unfold endpointFlowCheck
-  cases hEP : epPolicy.endpointPolicy endpointId with
-  | none =>
-    simp [genericFlowCheck, domainFlowsTo, hWF.1.1 d]
-  | some customPolicy =>
-    simp [domainFlowsTo, (hWF.2 endpointId customPolicy hEP).1 d]
-
-/-- WS-H10/M-16: The effective flow check at any endpoint inherits transitivity
-from the well-formedness requirement. -/
-theorem endpointFlowCheck_transitive
-    (ctx : GenericLabelingContext)
-    (epPolicy : EndpointFlowPolicy)
-    (endpointId : SeLe4n.ObjId)
-    (a b c : SecurityDomain)
-    (hWF : endpointFlowPolicyWellFormed ctx.policy epPolicy)
-    (h₁ : endpointFlowCheck ctx epPolicy endpointId a b = true)
-    (h₂ : endpointFlowCheck ctx epPolicy endpointId b c = true) :
-    endpointFlowCheck ctx epPolicy endpointId a c = true := by
-  unfold endpointFlowCheck at h₁ h₂ ⊢
-  cases hEP : epPolicy.endpointPolicy endpointId with
-  | none =>
-    simp [hEP, genericFlowCheck, domainFlowsTo] at h₁ h₂ ⊢
-    exact hWF.1.2 a b c h₁ h₂
-  | some customPolicy =>
-    simp [hEP, domainFlowsTo] at h₁ h₂ ⊢
-    exact (hWF.2 endpointId customPolicy hEP).2 a b c h₁ h₂
 
 -- ============================================================================
 -- V6-G (M-IF-5): Endpoint policy restriction well-formedness

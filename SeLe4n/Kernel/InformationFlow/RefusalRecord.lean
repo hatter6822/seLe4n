@@ -368,9 +368,6 @@ reached. -/
     simp only [view, toRefusal, toRefusalWith, hR]
     cases rcv <;> rfl
 
-@[simp] theorem view_ofView (o : Option DeclassificationRefusal) : (ofView o).view = o := by
-  cases o <;> simp [ofView]
-
 @[simp] theorem view_isSome (s : RefusalSlot) : s.view.isSome = s.occupied := by
   unfold view; split <;> simp_all
 

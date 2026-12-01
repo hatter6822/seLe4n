@@ -43,13 +43,6 @@ theorem not_mem_queue_of_server_none {V : ReplyViews} {s : ThreadId} {vs : Reply
   obtain ⟨v, hV, hB⟩ := queue_waiter hQ hx
   rw [hX] at hV; cases hV; rw [hN] at hB; cases hB
 
-/-- A thread reply-blocked on another server is not in this one's queue. -/
-theorem not_mem_queue_of_server_ne {V : ReplyViews} {s : ThreadId} {vs : ReplyView}
-    {l : List ThreadId} (hQ : V.queue s vs l) {x s' : ThreadId} {vx : ReplyView}
-    (hX : V x.toObjId = some vx) (hS : vx.server = some s') (hne : s' ≠ s) : x ∉ l := fun hx => by
-  obtain ⟨v, hV, hB⟩ := queue_waiter hQ hx
-  rw [hX] at hV; cases hV; rw [hS] at hB; exact hne (Option.some.inj hB)
-
 /-- The views a link leaves: `w` joins `s`'s queue at its head. -/
 structure LinkStep (V0 V : ReplyViews) (w s : ThreadId) (vw0 vs0 : ReplyView) : Prop where
   hW0 : V0 w.toObjId = some vw0

@@ -91,13 +91,6 @@ instance : ∀ (s : CacheBarrierSequence) (k : CacheBarrierKind), Decidable (s.c
   unfold covers
   exact List.instDecidableMemOfLawfulBEq k s.leaves
 
-/-- AN9-A.2: Associativity — re-grouping does not change the leaf list. -/
-theorem leaves_assoc (a b c : CacheBarrierSequence) :
-    (sequenced (sequenced a b) c).leaves =
-      (sequenced a (sequenced b c)).leaves := by
-  unfold leaves
-  exact (List.append_assoc a.leaves b.leaves c.leaves)
-
 end CacheBarrierSequence
 
 /-- AN9-A.2: The canonical D→I cache-coherency sequence required by
@@ -165,21 +158,6 @@ theorem pageTableUpdate_full_coherency
   · exact adapterFlushTlbByVAddrHw_barrier_complete st asid vaddr hStBarrier
   · exact pageTableUpdate_icache_coherent cs ptAddr
   · exact armv8DCacheToICacheSequence_covers_required.2.2
-
-/-- AN9-A.3 (DEF-A-M04): Default-state corollary — the typical case
-    where a freshly-allocated state satisfies the precondition by
-    `tlbBarrierComplete_default`. -/
-theorem pageTableUpdate_full_coherency_default
-    (asid : ASID) (vaddr : VAddr) (ptAddr : SeLe4n.PAddr) (cs : CacheState) :
-    tlbConsistent
-      (adapterFlushTlbByVAddrHw (default : SystemState) asid vaddr)
-      (adapterFlushTlbByVAddrHw (default : SystemState) asid vaddr).tlb ∧
-    tlbBarrierComplete (adapterFlushTlbByVAddrHw (default : SystemState) asid vaddr) ∧
-    icacheCoherent (icInvalidateAll (dcCleanInvalidate cs ptAddr)) ∧
-    armv8DCacheToICacheSequence.covers CacheBarrierKind.isb := by
-  refine pageTableUpdate_full_coherency (default : SystemState) asid vaddr ptAddr cs
-    tlbBarrierComplete_default ?_
-  exact tlbConsistent_empty (default : SystemState)
 
 -- ============================================================================
 -- AN9-A.3 (audit reinforcement): joint TLB+Cache state composition

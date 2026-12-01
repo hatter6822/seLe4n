@@ -178,14 +178,6 @@ theorem purgedAndRestored_notification_badge (st : SystemState) (v : SeLe4n.Thre
   rw [restoreToReadyStaging_objects_ne _ v restart k hExt hkv] at h
   exact removeFromNotificationWaitQueue_notification_badge st v hInv k n h
 
-/-- The composite touches no scheduler state. -/
-theorem purgedAndRestored_scheduler_eq (st : SystemState) (v : SeLe4n.ThreadId)
-    (restart : Bool) :
-    (purgedAndRestored st v restart).scheduler = st.scheduler := by
-  unfold purgedAndRestored
-  rw [Lifecycle.Suspend.restoreToReadyStaging_scheduler_eq,
-    removeFromNotificationWaitQueue_scheduler_eq]
-
 -- ============================================================================
 -- §3  The coherence hypothesis, and the TCB pullback it licenses
 -- ============================================================================

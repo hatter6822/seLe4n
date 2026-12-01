@@ -511,46 +511,6 @@ theorem cspaceMintChecked_denied_preserves_state
   intro ⟨st', h⟩
   simp [cspaceMintChecked, hDeny] at h
 
--- ============================================================================
--- WS-E5/M-07: Enforcement sufficiency theorems (complete disjunction)
--- ============================================================================
-
-/-- AH1: `endpointSendDualChecked` either delegates to WithCaps (when flow
-allowed) or returns `flowDenied` (when denied).  This is the complete
-disjunction of enforcement outcomes; WS-ZA ZA4.7 retired the two bounds
-outcomes with the message argument they checked. -/
-theorem enforcement_sufficiency_endpointSendDual
-    (ctx : LabelingContext) (endpointId : SeLe4n.ObjId)
-    (sender : SeLe4n.ThreadId) (payload : SendPayload)
-    (st : SystemState) :
-    -- WS-SM SM8.C: the two flow disjuncts are stated against `endpointFlowGate`,
-    -- the predicate the wrapper actually branches on.
-    (endpointFlowGate ctx endpointId (ctx.threadLabelOf sender)
-        (ctx.endpointLabelOf endpointId) = true ∧
-       endpointSendDualChecked ctx endpointId sender payload st =
-       endpointSendDualWithCaps endpointId sender payload st) ∨
-    (endpointFlowGate ctx endpointId (ctx.threadLabelOf sender)
-        (ctx.endpointLabelOf endpointId) = false ∧
-       endpointSendDualChecked ctx endpointId sender payload st =
-         .error .flowDenied) := by
-  unfold endpointSendDualChecked
-  cases hFlow : endpointFlowGate ctx endpointId (ctx.threadLabelOf sender)
-      (ctx.endpointLabelOf endpointId) with
-  | true => left; exact ⟨rfl, by simp [hFlow]⟩
-  | false => right; exact ⟨rfl, by simp [hFlow]⟩
-
-/-- `cspaceMintChecked` either delegates to CDT-tracked mint or returns `flowDenied`. -/
-theorem enforcement_sufficiency_cspaceMint
-    (ctx : LabelingContext) (src dst : CSpaceAddr)
-    (rights : AccessRightSet) (badge : Option SeLe4n.Badge)
-    (st : SystemState) :
-    (securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) = true ∧
-       cspaceMintChecked ctx src dst rights badge st = cspaceMintWithCdt src dst rights badge st) ∨
-    (securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) = false ∧
-       cspaceMintChecked ctx src dst rights badge st = .error .flowDenied) := by
-  cases hFlow : securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) with
-  | true => left; exact ⟨rfl, by simp [cspaceMintChecked, hFlow]⟩
-  | false => right; exact ⟨rfl, by simp [cspaceMintChecked, hFlow]⟩
 
 -- ============================================================================
 -- WS-H8: Missing enforcement wrappers (A-35/H-07)

@@ -166,11 +166,6 @@ theorem getD_fit (T : DeclassificationTaint) (j : Nat) : T.tags.getD j 0 < UInt6
   · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]
     decide
 
-/-- Two taints with the same data fields have the same words. -/
-theorem toWords_congr {A B : DeclassificationTaint} (hs : A.saturated = B.saturated)
-    (ht : A.tags = B.tags) : A.toWords = B.toWords := by
-  simp only [toWords, hs, ht]
-
 end DeclassificationTaint
 
 theorem toUInt64_toNat_of_lt {n : Nat} (h : n < UInt64.size) : n.toUInt64.toNat = n := by
@@ -592,11 +587,6 @@ theorem singletonWordsFlat_eq (t : Nat) : singletonWordsFlat t = singletonWords 
   unfold singletonWordsFlat singletonWords
   rw [selectWords_eq]
   by_cases h : t < UInt64.size <;> simp [h]
-
-/-- The words a singleton is written as decode to the singleton. -/
-@[simp] theorem decode_singletonWordsFlat (t : Nat) :
-    (singletonWordsFlat t).decode = DeclassificationTaint.singleton t := by
-  rw [singletonWordsFlat_eq, singletonWords_eq, DeclassificationTaint.decode_toWords]
 
 /-- The words a join writes decode to the join of the operands' taints. -/
 @[simp] theorem decode_join (a b : TaintWords) :

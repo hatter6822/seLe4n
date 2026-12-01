@@ -2508,8 +2508,6 @@
   "_private.SeLe4n.Kernel.Architecture.TlbShootdownWait.0.SeLe4n.Kernel.Architecture.roundLockWitnessNext",
   "_private.SeLe4n.Kernel.Architecture.TlbShootdownWait.0.SeLe4n.Kernel.Architecture.roundLockWitnessRelease",
   "_private.SeLe4n.Kernel.Architecture.TlbShootdownWait.0.SeLe4n.Kernel.Architecture.roundLockWitnessTrace",
-  "_private.SeLe4n.Kernel.Architecture.VSpaceInvariant.0.SeLe4n.Kernel.Architecture.asidTableConsistent_of_storeObject_vspaceRoot.match_1.splitter",
-  "_private.SeLe4n.Kernel.Capability.FinalRetire.0.SeLe4n.Kernel.slots_foldl_and_false.match_1.splitter",
   "_private.SeLe4n.Kernel.Concurrency.Locks.LockState.0.SeLe4n.Kernel.Concurrency.queueWaitDepth_unchanged_under_acquire_queued.match_1.splitter",
   "_private.SeLe4n.Kernel.Concurrency.Locks.RwLock.0.SeLe4n.Kernel.Concurrency.queueWaitDepth_unchanged_under_acquire_queued.match_1.splitter",
   "_private.SeLe4n.Kernel.CrossSubsystem.0.SeLe4n.Kernel.collectQueueMembers",

@@ -104,11 +104,6 @@ theorem bandExhaustionBound_mono {n₁ n₂ : Nat} (B P : Nat)
   simp [bandExhaustionBound]
   exact Nat.mul_le_mul_right (B + P) h
 
-/-- D5-I: Band exhaustion bound with zero threads is zero. -/
-theorem bandExhaustionBound_zero (B P : Nat) :
-    bandExhaustionBound 0 B P = 0 := by
-  simp [bandExhaustionBound]
-
 /-- D5-I: Band exhaustion bound decomposes. -/
 theorem bandExhaustionBound_succ (n B P : Nat) :
     bandExhaustionBound (n + 1) B P = (B + P) + bandExhaustionBound n B P := by
@@ -133,11 +128,6 @@ def eventuallyExitsOnCore (trace : SchedulerTrace) (tid : ThreadId) (startIdx : 
                  (st.scheduler.currentOnCore c) ≠ some tid
     | none => False
 
-/-- WS-SM SM5.J.4: `eventuallyExits` is the boot-core instance of `eventuallyExitsOnCore`. -/
-theorem eventuallyExits_eq_onCore_bootCore (trace : SchedulerTrace) (tid : ThreadId)
-    (startIdx : Nat) :
-    eventuallyExits trace tid startIdx = eventuallyExitsOnCore trace tid startIdx bootCoreId := rfl
-
 /-- WS-SM SM5.J.4: every higher-priority thread in **core `c`'s** run queue
 eventually exits — the per-core generalisation of `higherBandExhausted`. -/
 def higherBandExhaustedOnCore (trace : SchedulerTrace) (st : SystemState)
@@ -148,12 +138,6 @@ def higherBandExhaustedOnCore (trace : SchedulerTrace) (st : SystemState)
      | some (p, _, d) => d.val = targetDomain.val ∧ p.val > targetPrio.val
      | none => False) →
     eventuallyExitsOnCore trace tid startIdx c
-
-/-- WS-SM SM5.J.4: `higherBandExhausted` is the boot-core instance. -/
-theorem higherBandExhausted_eq_onCore_bootCore (trace : SchedulerTrace) (st : SystemState)
-    (targetPrio : Priority) (targetDomain : DomainId) (startIdx : Nat) :
-    higherBandExhausted trace st targetPrio targetDomain startIdx =
-      higherBandExhaustedOnCore trace st targetPrio targetDomain startIdx bootCoreId := rfl
 
 /-- WS-SM SM5.J.4: per-core form of `higherBandExhausted_when_no_higher` — when
 **core `c`'s** run queue has no strictly-higher-priority thread in the target

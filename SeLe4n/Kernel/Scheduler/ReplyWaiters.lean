@@ -239,43 +239,6 @@ theorem SystemState.replyWaitersOf_eq_queue {st : SystemState} {s : ThreadId} {t
   have := replyWaitersWalk_of_chain hQ.1
   rw [hQ.2.1] at this; exact this
 
-/-- WS-ZA ZA4.6: **the queue holds exactly the waiters.** -/
-theorem SystemState.mem_replyWaitersOf {st : SystemState} (h : st.replyWaitersConsistent)
-    {s w : ThreadId} : w ∈ st.replyWaitersOf s ↔ ReplyViews.waiterOf st.replyViews w s := by
-  cases hG : st.getTcb? s with
-  | some ts =>
-    have hT := (st.getTcb?_eq_some_iff s ts).mp hG
-    obtain ⟨l, hQ⟩ := h.1 s ts.replyView (replyViews_of_tcb hT)
-    rw [replyWaitersOf_eq_queue hT hQ]; exact hQ.2.2.2 w
-  | none =>
-    unfold replyWaitersOf; rw [hG]
-    simp only [List.not_mem_nil, false_iff]
-    rintro ⟨vw, hW, hB⟩
-    obtain ⟨vs, hS⟩ := h.2.1 w vw s hW hB
-    obtain ⟨ts, hT, -⟩ := tcb_of_replyViews hS
-    rw [(st.getTcb?_eq_some_iff s ts).mpr hT] at hG; cases hG
-
-/-- Each waiter is in the list once. -/
-theorem SystemState.replyWaitersOf_nodup {st : SystemState} (h : st.replyWaitersConsistent)
-    (s : ThreadId) : (st.replyWaitersOf s).Nodup := by
-  cases hG : st.getTcb? s with
-  | some ts =>
-    have hT := (st.getTcb?_eq_some_iff s ts).mp hG
-    obtain ⟨l, hQ⟩ := h.1 s ts.replyView (replyViews_of_tcb hT)
-    rw [replyWaitersOf_eq_queue hT hQ]; exact hQ.2.2.1
-  | none => unfold replyWaitersOf; rw [hG]; exact List.nodup_nil
-
-/-- `waiterOf` over a store's views is a TCB reply-blocked on `s`. -/
-theorem SystemState.waiterOf_iff {st : SystemState} {w s : ThreadId} :
-    ReplyViews.waiterOf st.replyViews w s ↔
-      ∃ tw, st.objects[w.toObjId]? = some (.tcb tw) ∧ tw.blockingServer? = some s := by
-  constructor
-  · rintro ⟨v, hV, hB⟩
-    obtain ⟨tw, hT, rfl⟩ := tcb_of_replyViews hV
-    exact ⟨tw, hT, hB⟩
-  · rintro ⟨tw, hT, hB⟩
-    exact ⟨_, replyViews_of_tcb hT, hB⟩
-
 /-- A thread's TCB read through its view. -/
 theorem SystemState.getTcb?_map_replyView (st : SystemState) (w : ThreadId) :
     (st.getTcb? w).map TCB.replyView = st.replyViews w.toObjId := by

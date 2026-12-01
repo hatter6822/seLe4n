@@ -153,27 +153,6 @@ theorem eraseBeneath_invExtK {β : Type} (level index : Nat) :
       · exact h
     · exact h
 
-/-- **An address not beneath the table keeps its entry.** -/
-theorem eraseBeneath_get?_of_not {β : Type} (level index : Nat) {k : SeLe4n.VAddr}
-    (hk : addressBeneath level index k = false) :
-    ∀ (n : Nat) (t : RHTable SeLe4n.VAddr β), t.invExtK →
-      (eraseBeneath level index n t).get? k = t.get? k
-  | 0, _, _ => rfl
-  | n + 1, t, h => by
-    unfold eraseBeneath
-    split
-    · next hj =>
-      split
-      · next e hs =>
-        obtain ⟨e', hs', hB⟩ := slotBeneathFrom_found t.slots level index 0 hj
-        rw [hs] at hs'; cases hs'
-        have hNe : ¬(e.key == k) = true := by
-          intro hq; rw [eq_of_beq hq] at hB; rw [hB] at hk; cases hk
-        rw [eraseBeneath_get?_of_not level index hk n _ (t.erase_preserves_invExtK _ h)]
-        exact t.get_after_erase_ne e.key k hNe h.1 h.2.1
-      · rfl
-    · rfl
-
 /-- **Every entry the erase leaves was the table's.** -/
 theorem eraseBeneath_get?_sub {β : Type} (level index : Nat) {k : SeLe4n.VAddr} {v : β} :
     ∀ (n : Nat) (t : RHTable SeLe4n.VAddr β), t.invExtK →

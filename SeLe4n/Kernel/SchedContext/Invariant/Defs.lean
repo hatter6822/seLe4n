@@ -128,9 +128,6 @@ theorem schedContextWellFormed_of_refills (sc : SchedContext)
 theorem schedContextWellFormed_refillsPositive {sc : SchedContext}
     (h : schedContextWellFormed sc) : sc.refillsPositive := fun r hr => h.2.2.1.2 r hr
 
-theorem schedContextWellFormed_refillsConserved {sc : SchedContext}
-    (h : schedContextWellFormed sc) : refillsConserved sc := h.2.2.2.2
-
 -- ============================================================================
 -- Preservation by the refill engine
 -- ============================================================================

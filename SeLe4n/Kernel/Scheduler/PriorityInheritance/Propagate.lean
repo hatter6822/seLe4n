@@ -173,14 +173,6 @@ theorem pipBoostWrite_eq_self_of_getTcb?_none (st : SystemState) (tid : ThreadId
   unfold pipBoostWrite
   rw [SystemState.getTcbWitnessed?_eq_none hNone]
 
-/-- The boost writes the object store alone. -/
-theorem pipBoostWrite_eq_objects (st : SystemState) (tid : ThreadId) :
-    pipBoostWrite st tid = { st with objects := (pipBoostWrite st tid).objects } := by
-  simp only [pipBoostWrite]
-  split
-  · split <;> rfl
-  · rfl
-
 theorem pipBoostWrite_objects_invExt (st : SystemState) (tid : ThreadId)
     (hInv : st.objects.invExt) : (pipBoostWrite st tid).objects.invExt := by
   simp only [pipBoostWrite]
@@ -410,11 +402,6 @@ def revertPriorityInheritance (st : SystemState) (tid : ThreadId)
 -- D4-J: Propagation correctness
 -- ============================================================================
 
-/-- D4-J: Propagation with zero fuel is identity. -/
-theorem propagate_zero (st : SystemState) (tid : ThreadId) :
-    propagatePriorityInheritance st tid 0 = st := by
-  rfl
-
 /-- D4-J: Propagation with nonzero fuel applies updatePipBoost first. -/
 theorem propagate_step (st : SystemState) (tid : ThreadId) (n : Nat) :
     propagatePriorityInheritance st tid (n + 1) =
@@ -444,33 +431,6 @@ theorem revert_eq_propagate (st : SystemState) (tid : ThreadId)
 -- ============================================================================
 -- AE3-I/S-01: Frame theorem — updatePipBoost preserves ipcState
 -- ============================================================================
-
-/-- AE3-I/S-01: `updatePipBoost` only modifies `pipBoost` (and optionally the
-scheduler's RunQueue) — it never touches `ipcState` on any TCB. This makes it
-safe for `propagatePriorityInheritance` to read `blockingServer` from the
-pre-mutation state: the blocking graph (which depends on `ipcState`) is
-unchanged by PIP boost updates.
-
-`updatePipBoost` has three code paths:
-1. TCB not found or not-TCB → state unchanged (trivial)
-2. `pipBoost` already equals `newBoost` → state unchanged (trivial)
-3. `pipBoost` changed → record-with update only sets `pipBoost`,
-   then optionally migrates RunQueue bucket (scheduler-only, no objects change
-   beyond the `pipBoost` update at `tid.toObjId`)
-
-In all paths, `blockingServer` reads `ipcState` which is untouched. -/
-theorem updatePipBoost_ipcState_frame (st : SystemState) (tid : ThreadId)
-    (hObjInv : st.objects.invExt)
-    (t : ThreadId) (hNe : t ≠ tid) :
-    ((updatePipBoost st tid).getTcb? t).map TCB.withoutRunLinks
-      = (st.getTcb? t).map TCB.withoutRunLinks := by
-  have hObjNe : ¬(tid.toObjId == t.toObjId) = true := by
-    intro h; apply hNe
-    exact (ThreadId.toObjId_injective tid t (eq_of_beq h)).symm
-  -- The boost's store is its object write's off the run-queue links, and the
-  -- write is an insert at `tid.toObjId` alone.
-  exact ((updatePipBoostOnCore_objectsAgreeOffRunLinks st bootCoreId tid).getTcb? t).trans
-    (by rw [SystemState.getTcb?_congr_at (pipBoostWrite_objects_ne st tid t.toObjId hObjNe hObjInv)])
 
 /-- AE3-I/S-01: For the target thread itself, `updatePipBoost` only modifies
 `pipBoost`. The `ipcState` field is definitionally preserved by the
@@ -543,15 +503,6 @@ theorem pipBoostWrite_preserves_blockingServer (st : SystemState) (tid : ThreadI
       intro h; apply hEq
       exact (ThreadId.toObjId_injective tid t (eq_of_beq h)).symm
     exact blockingServer_congr_objects _ _ _ (pipBoostWrite_objects_ne st tid t.toObjId hObjNe hObjInv)
-
-theorem updatePipBoost_preserves_blockingServer (st : SystemState) (tid : ThreadId)
-    (hObjInv : st.objects.invExt) (t : ThreadId) :
-    blockingServer (updatePipBoost st tid) t = blockingServer st t :=
-  -- The boost's store agrees with its object write off the run-queue links,
-  -- which `blockingServer` does not read.
-  (blockingServer_of_objectsAgreeOffRunLinks _ _ t
-    (updatePipBoostOnCore_objectsAgreeOffRunLinks st bootCoreId tid)).trans
-    (pipBoostWrite_preserves_blockingServer st tid hObjInv t)
 
 -- ============================================================================
 -- WS-SM SM5.F.2 / SM5.F.4: per-core priority-inheritance transitions
@@ -846,25 +797,6 @@ theorem propagatePipChainCrossCore_eq_walks (st : SystemState) (startTid : Threa
   funext st startTid ec fuel
   exact propagatePipChainCrossCore_eq_walks st startTid ec fuel
 
-/-- The executing core steers only the chain walk's SGI list, never its state:
-each step's boost is `updatePipBoostOnCore` at the holder's home core
-(`determineTargetCore`), and `executingCore` is read only by the
-"is the home core remote?" SGI decision.  So a caller that discards the SGIs
-(`.1`) may pass any core and commits the same state — the fact the `.replyRecv`
-arm's donation return relies on when it names the core the syscall runs on. -/
-theorem propagatePipChainCrossCore_state_core_independent (st : SystemState)
-    (tid : ThreadId) (c c' : CoreId) (fuel : Nat) :
-    (propagatePipChainCrossCore st tid c fuel).1
-      = (propagatePipChainCrossCore st tid c' fuel).1 := by
-  induction fuel generalizing st tid with
-  | zero => rfl
-  | succ n ih =>
-    rw [propagatePipChainCrossCore_step, propagatePipChainCrossCore_step]
-    have hBoost : (pipBoostWithWake st tid c).1 = (pipBoostWithWake st tid c').1 := rfl
-    cases blockingServer st tid with
-    | none => exact hBoost
-    | some next => simp only []; rw [hBoost]; exact ih _ _
-
 /-- WS-SM SM5.F.2: `updatePipBoostOnCore` does not change `objects[oid]?` for any
 `oid ≠ tid.toObjId`, off the run-queue links its bucket re-key rewrites
 (WS-ZA ZA4.5). -/
@@ -1122,15 +1054,6 @@ theorem pipBoostWithWake_tcb_backward (st : SystemState) (tid : ThreadId)
     ∃ tcb p, st.objects[t.toObjId]? = some (.tcb tcb) ∧
       tcb'.withoutRunLinks = { tcb with pipBoostCode := p }.withoutRunLinks :=
   updatePipBoostOnCore_tcb_backward st (determineTargetCore st tid) tid hInv t tcb' h
-
-/-- WS-RR RR8.16 (`v0.35.195`, an instance since `v0.35.196`): its `ipcState`
-reading. -/
-theorem pipBoostWithWake_tcb_ipcState_backward (st : SystemState) (tid : ThreadId)
-    (ec : CoreId) (hInv : st.objects.invExt) (t : ThreadId) (tcb' : TCB)
-    (h : (pipBoostWithWake st tid ec).1.objects[t.toObjId]? = some (.tcb tcb')) :
-    ∃ tcb, st.objects[t.toObjId]? = some (.tcb tcb) ∧ tcb.ipcState = tcb'.ipcState :=
-  updatePipBoostOnCore_tcb_ipcState_backward st (determineTargetCore st tid) tid hInv t
-    tcb' h
 
 /-- **WS-RR RR8.16 (`v0.35.196`)**: and the whole chain walk inherits it by
 induction on the fuel — the shape

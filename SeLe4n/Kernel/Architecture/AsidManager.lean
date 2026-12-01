@@ -233,56 +233,6 @@ def AsidPool.wellFormed (pool : AsidPool) : Prop :=
 theorem AsidPool.initial_wellFormed : AsidPool.initial.wellFormed := by
   simp [wellFormed, initial, maxAsidValue]
 
-/-- AK3-A: Under wellFormed, all active ASIDs have val < maxAsidValue
-    (derived from the `val < nextAsid ≤ maxAsidValue` chain). -/
-theorem AsidPool.wellFormed_active_valid (pool : AsidPool)
-    (hWf : pool.wellFormed) :
-    ∀ asid ∈ pool.activeAsids, asid.val < maxAsidValue := by
-  obtain ⟨hBound, _, _, hActiveLt, _, _, _⟩ := hWf
-  intro asid hMem
-  exact Nat.lt_of_lt_of_le (hActiveLt asid hMem) hBound
-
-/-- AK3-A: Under wellFormed, all freeList ASIDs have val < maxAsidValue. -/
-theorem AsidPool.wellFormed_free_valid (pool : AsidPool)
-    (hWf : pool.wellFormed) :
-    ∀ asid ∈ pool.freeList, asid.val < maxAsidValue := by
-  obtain ⟨hBound, _, _, _, hFreeLt, _, _⟩ := hWf
-  intro asid hMem
-  exact Nat.lt_of_lt_of_le (hFreeLt asid hMem) hBound
-
-/-- AK3-A: The ASID returned by allocation is in valid range.
-    Proven via case analysis on the three allocation strategies. -/
-theorem AsidPool.allocate_asid_valid
-    (pool : AsidPool) (result : AsidAllocResult)
-    (hWf : pool.wellFormed) (hAlloc : pool.allocate = some result) :
-    result.asid.val < maxAsidValue := by
-  have hBound := hWf.1
-  unfold allocate at hAlloc
-  cases hFL : pool.freeList with
-  | cons hd tl =>
-    simp only [hFL] at hAlloc
-    simp only [Option.some.injEq] at hAlloc; subst hAlloc
-    simp only
-    have hMem : hd ∈ pool.freeList := by rw [hFL]; exact List.Mem.head _
-    exact AsidPool.wellFormed_free_valid pool hWf hd hMem
-  | nil =>
-    simp only [hFL] at hAlloc
-    split at hAlloc
-    · -- Bump: nextAsid < maxAsidValue
-      simp only [Option.some.injEq] at hAlloc; subst hAlloc
-      simp only
-      assumption
-    · -- Rollover: linear scan over [1, maxAsidValue)
-      split at hAlloc
-      · rename_i _ i hFind
-        simp only [Option.some.injEq] at hAlloc; subst hAlloc
-        simp only
-        have hMemRange : i ∈ List.range (maxAsidValue - 1) :=
-          List.mem_of_find?_eq_some hFind
-        have hRange : i < maxAsidValue - 1 := List.mem_range.mp hMemRange
-        unfold maxAsidValue at hRange ⊢; omega
-      · simp at hAlloc
-
 /-- AK3-A: Allocation from a well-formed pool produces a well-formed pool.
     The new `activeAsids` entry is distinct from all existing entries,
     preserving `Nodup`. The `val < nextAsid` invariant ensures bump-path
@@ -385,23 +335,6 @@ def asidPoolUnique (activeAsids : List ASID) : Prop :=
 theorem asidPoolUnique_empty : asidPoolUnique [] := by
   exact List.nodup_nil
 
-/-- Allocating a fresh ASID (not in the active set) preserves uniqueness. -/
-theorem asidPoolUnique_allocate_fresh
-    (activeAsids : List ASID) (newAsid : ASID)
-    (hUnique : asidPoolUnique activeAsids)
-    (hFresh : newAsid ∉ activeAsids) :
-    asidPoolUnique (newAsid :: activeAsids) := by
-  unfold asidPoolUnique at *
-  exact List.nodup_cons.mpr ⟨hFresh, hUnique⟩
-
-/-- Freeing an ASID (removing from active set) preserves uniqueness. -/
-theorem asidPoolUnique_free
-    (activeAsids : List ASID) (freedAsid : ASID)
-    (hUnique : asidPoolUnique activeAsids) :
-    asidPoolUnique (activeAsids.filter (· != freedAsid)) := by
-  unfold asidPoolUnique at *
-  exact hUnique.filter _
-
 -- ============================================================================
 -- AI2-C (M-15): TLB flush obligation predicates
 -- ============================================================================
@@ -416,51 +349,6 @@ theorem asidPoolUnique_free
     satisfied in the allocation protocol. -/
 def asidAllocRequiresFlush (result : AsidAllocResult) : Prop :=
   result.requiresFlush = true
-
-/-- AI2-C: All ASID allocation paths that reuse ASIDs require a TLB flush.
-    Both free-list reuse and rollover set `requiresFlush := true`.
-    Only fresh bump allocation (which has never been in the TLB) is safe
-    without a flush. -/
-theorem AsidPool.allocate_reuse_requires_flush
-    (pool : AsidPool) (result : AsidAllocResult)
-    (hAlloc : pool.allocate = some result)
-    (hFreeList : pool.freeList ≠ []) :
-    asidAllocRequiresFlush result := by
-  unfold asidAllocRequiresFlush
-  unfold allocate at hAlloc
-  cases hFL : pool.freeList with
-  | nil => exact absurd hFL hFreeList
-  | cons hd tl =>
-    simp only [hFL, Option.some.injEq] at hAlloc
-    subst hAlloc; rfl
-
-/-- AI2-C / AK3-A: Rollover allocation always requires a TLB flush.
-    AK3-A change: rollover can now return `none` when all non-kernel ASIDs
-    are still active; this theorem is conditioned on `some` return. -/
-theorem AsidPool.allocate_rollover_requires_flush
-    (pool : AsidPool) (result : AsidAllocResult)
-    (hAlloc : pool.allocate = some result)
-    (hEmptyFreeList : pool.freeList = [])
-    (hAtBound : ¬(pool.nextAsid < maxAsidValue)) :
-    asidAllocRequiresFlush result := by
-  unfold asidAllocRequiresFlush allocate at *
-  simp only [hEmptyFreeList, if_neg hAtBound] at hAlloc
-  split at hAlloc
-  · rename_i _ i hFind
-    simp only [Option.some.injEq] at hAlloc; subst hAlloc; rfl
-  · simp at hAlloc
-
-/-- AI2-C: Fresh bump allocation does not require a TLB flush. The ASID
-    has never been assigned to any VSpace, so no stale TLB entries exist. -/
-theorem AsidPool.allocate_fresh_no_flush
-    (pool : AsidPool) (result : AsidAllocResult)
-    (hAlloc : pool.allocate = some result)
-    (hEmptyFreeList : pool.freeList = [])
-    (hFresh : pool.nextAsid < maxAsidValue) :
-    ¬asidAllocRequiresFlush result := by
-  unfold asidAllocRequiresFlush allocate at *
-  simp only [hEmptyFreeList, if_pos hFresh] at hAlloc
-  have := Option.some.inj hAlloc; subst this; simp
 
 -- ============================================================================
 -- AK3-A.5: Freshness correctness theorem — rollover never returns active ASID
@@ -495,62 +383,5 @@ theorem AsidPool.allocate_result_fresh
           (List.find?_eq_some_iff_append.mp hFind).1
         exact of_decide_eq_true hPred
       · simp at hAlloc
-
-/-- AK3-A: `allocate` preserves `asidPoolUnique` on the active set.
-    The newly allocated ASID is pushed onto `activeAsids`, and freshness
-    (proven above) ensures `Nodup` is preserved. -/
-theorem asidPoolUnique_preserved_by_allocate
-    (pool : AsidPool) (result : AsidAllocResult)
-    (hWf : pool.wellFormed) (hAlloc : pool.allocate = some result) :
-    asidPoolUnique result.pool.activeAsids := by
-  unfold asidPoolUnique
-  exact (AsidPool.allocate_preserves_wellFormed pool result hWf hAlloc).2.2.1
-
--- ============================================================================
--- AK3-A: Free-list well-formedness preservation
--- ============================================================================
-
-/-- AK3-A: `free` preserves `wellFormed` when the freed ASID is currently
-    active. Uses `List.erase` which has clean length and Nodup lemmas
-    under the `Nodup` + membership preconditions. -/
-theorem AsidPool.free_preserves_wellFormed
-    (pool : AsidPool) (asid : ASID)
-    (hWf : pool.wellFormed)
-    (hActive : asid ∈ pool.activeAsids) :
-    (pool.free asid).wellFormed := by
-  unfold free wellFormed at *
-  obtain ⟨hBound, hCtEq, hNodup, hActiveLt, hFreeLt, hFreeDisj, hFreeNodup⟩ := hWf
-  have hAsidLt : asid.val < pool.nextAsid := hActiveLt asid hActive
-  have hAsidNotInFree : asid ∉ pool.freeList := fun hMem =>
-    hFreeDisj asid hMem hActive
-  -- erase length: (l.erase a).length = l.length - 1 when a ∈ l and l.Nodup
-  have hEraseLen : (pool.activeAsids.erase asid).length =
-                   pool.activeAsids.length - 1 := by
-    rw [List.length_erase_of_mem hActive]
-  -- erase preserves Nodup
-  have hEraseNodup : (pool.activeAsids.erase asid).Nodup := hNodup.erase _
-  -- asid ∉ erased list
-  have hAsidNotInErased : asid ∉ pool.activeAsids.erase asid := by
-    intro hMem
-    have := List.Nodup.mem_erase_iff hNodup |>.mp hMem
-    exact this.1 rfl
-  refine ⟨hBound, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [hEraseLen, hCtEq]
-  · exact hEraseNodup
-  · intro a hMem
-    have hInOld : a ∈ pool.activeAsids :=
-      List.mem_of_mem_erase hMem
-    exact hActiveLt a hInOld
-  · intro a hMem; cases hMem with
-    | head _ => exact hAsidLt
-    | tail _ h => exact hFreeLt a h
-  · intro a hMem hErased
-    cases hMem with
-    | head _ => exact hAsidNotInErased hErased
-    | tail _ hTail =>
-      have hInOld : a ∈ pool.activeAsids :=
-        List.mem_of_mem_erase hErased
-      exact hFreeDisj a hTail hInOld
-  · exact List.nodup_cons.mpr ⟨hAsidNotInFree, hFreeNodup⟩
 
 end SeLe4n.Kernel.Architecture

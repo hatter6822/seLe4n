@@ -262,56 +262,6 @@ def applyReplyDonation (st : SystemState) (rid : SeLe4n.ReplyId)
       | none => .error (.invalidArgument 0)
 
 -- ============================================================================
--- Z7-J/K: Donation operation structural theorems
--- ============================================================================
-
-/-- Z7-J1: After donateSchedContext, the server's binding is correctly set to .donated.
-This establishes the server-side of the bidirectional donation reference. -/
-theorem donateSchedContext_server_binding
-    (st st' : SystemState)
-    (clientTid serverTid : SeLe4n.ThreadId)
-    (clientScId : SeLe4n.SchedContextId)
-    (hObjInv : st.objects.invExt)
-    (h : donateSchedContext st clientTid serverTid clientScId = .ok st') :
-    ∃ tcb', st'.objects[serverTid.toObjId]? = some (.tcb tcb') ∧
-      tcb'.schedContextBinding = .donated clientScId clientTid := by
-  obtain ⟨_, _, _, serverTcb, _, _, s1, s2, s3, s4, _, _, _, _, hS1, hS2, _, hS3, _, hS4,
-      hEq⟩ :=
-    donateSchedContext_ok_storeChain st st' clientTid serverTid clientScId h
-  have hInv1 : s1.objects.invExt := storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1
-  have hInv2 : s2.objects.invExt := storeDonationFramePush_preserves_objects_invExt hInv1 hS2
-  have hInv3 : s3.objects.invExt := storeObject_preserves_objects_invExt s2 s3 _ _ hInv2 hS3
-  refine ⟨{ serverTcb with scBindingScCode := SeLe4n.Kernel.SchedContextBinding.scCode (.donated clientScId clientTid), scBindingOwnerCode := SeLe4n.Kernel.SchedContextBinding.ownerCode (.donated clientScId clientTid) }, ?_, rfl⟩
-  rw [hEq]
-  show s4.objects[serverTid.toObjId]? = _
-  exact storeObject_objects_eq s3 s4 serverTid.toObjId _ hInv3 hS4
-
-/-- Z7-K2: After returnDonatedSchedContext, the server's binding is .unbound. -/
-theorem returnDonatedSchedContext_server_unbound
-    (st st' : SystemState)
-    (serverTid : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId)
-    (originalOwner : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt)
-    (newOwner? : Option SeLe4n.ThreadId)
-    (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st') :
-    ∃ tcb', st'.objects[serverTid.toObjId]? = some (.tcb tcb') ∧
-      tcb'.schedContextBinding = .unbound := by
-  -- WS-OD OD3.1: read off the operation's own decomposition rather than by a
-  -- second copy of its case analysis.  The fourth store made that copy
-  -- non-compiling, which is exactly what the shared derivation exists to
-  -- prevent — and what it prevented at three other sites in this file.
-  obtain ⟨_, _, _, serverTcb, s1, s2, s3, s4, _, _, _, _, hS1, hClear, _, hS3, _, hS4, hEq⟩ :=
-    returnDonatedSchedContext_ok_storeChain st st' serverTid scId originalOwner newOwner? h
-  have hInv1 : s1.objects.invExt := storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1
-  have hInv2 : s2.objects.invExt := storeDonationHeadPop_preserves_objects_invExt hInv1 hClear
-  have hInv3 : s3.objects.invExt := storeObject_preserves_objects_invExt s2 s3 _ _ hInv2 hS3
-  refine ⟨{ serverTcb with scBindingScCode := 0, scBindingOwnerCode := 0 }, ?_, rfl⟩
-  rw [hEq]
-  show s4.objects[serverTid.toObjId]? = _
-  exact storeObject_objects_eq' s3 serverTid.toObjId _ _ hInv3 hS4
-
--- ============================================================================
 -- Z7-L/M: Frame theorems for core IPC operations
 --
 -- The core IPC functions (endpointCall, endpointReply, endpointReplyRecv)
@@ -411,22 +361,6 @@ theorem donateSchedContext_machine_eq
   show s4.machine = st.machine
   exact h4.trans (h3.trans (h2.trans h1))
 
-/-- AG8-G: Donation is atomic — `donateSchedContext` preserves the
-interrupt-disabled state. Derives the post-condition from
-`donateSchedContext_machine_eq`: since the entire `machine` field is
-preserved, `interruptsEnabled` remains `false` through the operation. -/
-theorem donateSchedContext_atomicRegion
-    (st st' : SystemState)
-    (clientTid serverTid : SeLe4n.ThreadId)
-    (clientScId : SeLe4n.SchedContextId)
-    (hPre : st.machine.interruptsEnabled = false)
-    (h : donateSchedContext st clientTid serverTid clientScId = .ok st') :
-    donationAtomicRegion st st' := by
-  constructor
-  · exact hPre
-  · have hMach := donateSchedContext_machine_eq st st' clientTid serverTid clientScId h
-    rw [hMach]; exact hPre
-
 -- ============================================================================
 -- AG8-G.2: returnDonatedSchedContext machine state preservation
 -- ============================================================================
@@ -454,23 +388,6 @@ theorem returnDonatedSchedContext_machine_eq
     SeLe4n.Model.storeObject_machine_eq s2 s3 _ _ h3,
     storeDonationHeadPop_machine_eq hClear,
     SeLe4n.Model.storeObject_machine_eq st s1 _ _ h1]
-
-/-- AG8-G: Return donation is atomic — `returnDonatedSchedContext` preserves
-the interrupt-disabled state. Derives the post-condition from
-`returnDonatedSchedContext_machine_eq`. -/
-theorem returnDonatedSchedContext_atomicRegion
-    (st st' : SystemState)
-    (serverTid : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId)
-    (originalOwner : SeLe4n.ThreadId)
-    (hPre : st.machine.interruptsEnabled = false)
-    (newOwner? : Option SeLe4n.ThreadId)
-    (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st') :
-    donationAtomicRegion st st' := by
-  constructor
-  · exact hPre
-  · have hMach := returnDonatedSchedContext_machine_eq st st' serverTid scId originalOwner newOwner? h
-    rw [hMach]; exact hPre
 
 -- ============================================================================
 -- AG8-G: Wrapper function machine state preservation

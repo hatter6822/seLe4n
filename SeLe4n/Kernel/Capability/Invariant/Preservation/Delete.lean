@@ -160,17 +160,6 @@ theorem capabilityInvariantBundle_of_off_cdt_update
     cnodeCapGeometry_of_objects_eq st _ hDepthPre hObjEq,
     hObjEq ▸ hObjInvPre, capTargetKindBacked_of_objects_eq hObjEq hRCPV⟩
 
-/-- Helper: CDT-only state updates preserve capabilityInvariantBundle,
-given that the new CDT is acyclic and names no slot the old one did not. -/
-theorem capabilityInvariantBundle_of_cdt_update
-    (st : SystemState) (cdt' : CapDerivationTree)
-    (hInv : capabilityInvariantBundle st)
-    (hAcyclic' : cdt'.edgeWellFounded)
-    (hSub : ∀ ref, cdt'.mentions ref → st.cdt.mentions ref) :
-    capabilityBundleOffLinks { st with cdt := cdt' } :=
-  capabilityInvariantBundle_of_off_cdt_update st (fun _ => False) cdt'
-    (hInv.off _) hAcyclic' hSub fun _ h => h.elim
-
 /-- WS-E2 / H-01: Compositional preservation of `cspaceDeleteSlot`.
 Delegates to `cspaceDeleteSlotCore_preserves_capabilityInvariantBundleOff`, then
 the splice takes the emptied slot out of the tree and keeps it acyclic. -/
@@ -347,15 +336,6 @@ theorem cspaceRevoke_mentions_sub (addr : CSpaceAddr) (st st' : SystemState)
   obtain ⟨_, _, stS, _, _, hS, rfl⟩ := cspaceRevoke_ok_decompose addr st st' hStep
   have := detachRevokedSlots_mentions_sub _ _ _ _ _ ref hM
   rwa [storeObject_cdt_eq st stS _ _ hS] at this
-
-/-- The delete names no slot the tree did not. -/
-theorem cspaceDeleteSlot_mentions_sub (addr : CSpaceAddr) (st st' : SystemState)
-    (hStep : cspaceDeleteSlot addr st = .ok ((), st')) (ref : SlotRef)
-    (hM : st'.cdt.mentions ref) : st.cdt.mentions ref := by
-  obtain ⟨stC, hCore, rfl⟩ := cspaceDeleteSlot_ok_decompose addr st st' hStep
-  rw [← cspaceDeleteSlotCore_cdt_eq st stC addr hCore]
-  rw [spliceDeletedCdtNode_cdt] at hM
-  exact CapDerivationTree.spliceNode_mentions _ _ _ hM
 
 /-- WS-SM SM6.D / PR #822 Phase H (#1.a): `cspaceRevoke` preserves `capTargetKindBacked`.
 Revoke only *removes* caps with the revoked target from the local CNode (`revokeTargetLocal`), so

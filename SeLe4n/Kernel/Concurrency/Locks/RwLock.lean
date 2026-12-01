@@ -1000,13 +1000,6 @@ theorem RwLockState.wf_fifoAdmissionDiscipline {s : RwLockState} (h : s.wf) :
     s.waiters ≠ [] → s.writerHeld.isSome ∨ s.readers ≠ [] :=
   (s.fifoAdmissionDiscipline_iff).mp h.2.2.2.2
 
-/-- **Derived corollary**: if `writerHeld = some c` in a wf state, then
-no reader (including `c`) is currently in `readers`. -/
-theorem RwLockState.wf_writerHeld_no_readers {s : RwLockState} (h : s.wf)
-    {c : CoreId} (h_w : s.writerHeld = some c) :
-    s.readers = [] :=
-  s.wf_writerReadersExclusion h c h_w
-
 /-- **Derived corollary**: in a wf state, if no holders are present
 (writerHeld = none ∧ readers = []), then waiters is empty.
 
@@ -1083,14 +1076,6 @@ theorem rwLock_reader_multiplicity :
 -- ============================================================================
 -- SM2.C.12 — rwLock_wf_invariant (per-op + aggregate)
 -- ============================================================================
-
-/-- **Helper**: under `wf` + writer holds, the writer's core is not in
-the readers list.  Direct consequence of INV-R1. -/
-theorem RwLockState.wf_writer_not_in_readers {s : RwLockState} (h : s.wf)
-    {c : CoreId} (h_held : s.writerHeld = some c) : c ∉ s.readers := by
-  have h_empty := s.wf_writerReadersExclusion h c h_held
-  rw [h_empty]
-  exact List.not_mem_nil
 
 /-- **Helper**: if `coreInvolved core` fails on `s`, then `core` is not
 in readers, not the writer, and not in waiters' cores. -/
@@ -3129,10 +3114,6 @@ theorem RwLockExecution.stateAt_zero (e : RwLockExecution) :
     e.stateAt 0 = e.initial := by
   simp [RwLockExecution.stateAt]
 
-/-- Witness: `stateAt e.ops.length` is the final state. -/
-theorem RwLockExecution.stateAt_length (e : RwLockExecution) :
-    e.stateAt e.ops.length = e.finalState := rfl
-
 /-- **WS-SM SM2.C-defer D-3.2 (truncation lemma)**: states past
 `ops.length` all equal the final state.  Foundation for the
 computable `FairTrace.decidable` instance: it bounds the universally-
@@ -3513,30 +3494,6 @@ theorem RwLockExecution.countEffectiveReleases_le_window
 -- SM2.C-defer D-2.4 — Substantive monotonicity under effective release
 -- ============================================================================
 
-/-- **WS-SM SM2.C-defer helper**: under INV-R1, a writer-held state has
-empty readers. -/
-private theorem wf_writer_implies_no_readers
-    {s : RwLockState} (h : s.wf) {c : CoreId}
-    (h_held : s.writerHeld = some c) : s.readers = [] :=
-  s.wf_writerReadersExclusion h c h_held
-
-/-- **WS-SM SM2.C-defer helper**: `(c, m) ∈ s.waiters → s.waiters ≠ []`. -/
-private theorem waiters_nonempty_of_mem
-    {s : RwLockState} {c : CoreId} {m : AccessMode}
-    (h : (c, m) ∈ s.waiters) : s.waiters ≠ [] := by
-  intro h_eq
-  rw [h_eq] at h
-  exact List.not_mem_nil h
-
-/-- **WS-SM SM2.C-defer helper**: under wf, a wf state where a writer is
-queued has at least one holder (INV-R5). -/
-private theorem wf_queued_writer_implies_holder
-    {s : RwLockState} (h : s.wf) {c : CoreId}
-    (h_queued : (c, AccessMode.write) ∈ s.waiters) :
-    s.writerHeld.isSome ∨ s.readers ≠ [] := by
-  have h_ne := waiters_nonempty_of_mem h_queued
-  exact s.wf_fifoAdmissionDiscipline h h_ne
-
 /-- **WS-SM SM2.C-defer helper (forward declaration of an existing later
 lemma)**: Nodup-fst implies Nodup-pairs on a `List (CoreId × AccessMode)`.
 
@@ -3606,18 +3563,6 @@ theorem filter_ne_length_of_nodup
         | tail _ h => exact h
       have h_rec := ih h_rest_nodup h_x_in_rest
       omega
-
-/-- **WS-SM SM2.C-defer helper**: characterization of the post-state of
-`promoteWaitersIfReadersEmpty` when `readers = []` and `writerHeld = none`
-and waiters has a writer head. -/
-private theorem promote_readers_empty_writer_head
-    (s : RwLockState) (h_r : s.readers = []) (h_w : s.writerHeld = none)
-    (c_head : CoreId) (rest : List (CoreId × AccessMode))
-    (h_waiters : s.waiters = (c_head, AccessMode.write) :: rest) :
-    s.promoteWaitersIfReadersEmpty =
-      { writerHeld := some c_head, readers := [], waiters := rest } := by
-  unfold RwLockState.promoteWaitersIfReadersEmpty
-  rw [h_r, h_w]; simp [h_waiters]
 
 /-- **WS-SM SM2.C-defer helper**: characterization of `promoteWaitersIfReadersEmpty`
 when readers is non-empty (no-op). -/
@@ -7146,26 +7091,6 @@ private theorem writerWaitDepth_non_increase_across_offset
       rw [h_eq_idx, h_eq]
       exact h_ih
 
-/-- **WS-SM SM2.C-defer D-3.6 (depth non-increase across window)**: under
-strict-FIFO + persistence, the depth at any step in [k_start, k_end]
-is bounded by the depth at k_start, provided c remains queued throughout. -/
-private theorem writerWaitDepth_non_increase_across_window
-    (e : RwLockExecution)
-    (c : CoreId) (k_start k_end : Nat)
-    (h_queued_all : ∀ k, k_start ≤ k ∧ k ≤ k_end →
-                    (c, AccessMode.write) ∈ (e.stateAt k).waiters) :
-    ∀ k, k_start ≤ k ∧ k ≤ k_end →
-         writerWaitDepth (e.stateAt k) c ≤ writerWaitDepth (e.stateAt k_start) c := by
-  intro k ⟨h_le_k, h_ge_k⟩
-  -- Use the offset form: k = k_start + (k - k_start).
-  have h_k_eq : k = k_start + (k - k_start) := by omega
-  rw [h_k_eq]
-  apply writerWaitDepth_non_increase_across_offset
-  intro k' ⟨h_lo, h_hi⟩
-  apply h_queued_all
-  refine ⟨h_lo, ?_⟩
-  omega
-
 /-- **WS-SM SM2.C-defer D-3.6 (full numerical bound — transitivity form)**:
 under FairTrace + initial = unheld, the writer admission step is
 bounded by `k_enq + d × maxDelay` where `d = writerWaitDepth (stateAt k_enq) c`.
@@ -8175,18 +8100,6 @@ theorem RwLockExecution.distinct_steps_length_le (e : RwLockExecution) (steps : 
   have h_len := nodup_subset_length_le steps (List.range (e.ops.length + 1)) hNodup h_sub
   rwa [List.length_range] at h_len
 
-/-- **WS-SM SM2.C-defer D-3.9**: and the same for a queued **writer** at the
-head, so the head-of-queue admission fact covers both modes.  (This is
-`writer_at_head_promoted` composed with the release post-state shape.) -/
-theorem writer_at_head_admitted_by_writer_release
-    (s : RwLockState) (c holder : CoreId)
-    (h_head : s.waiters.head? = some (c, AccessMode.write))
-    (h_held : s.writerHeld = some holder) :
-    (s.applyOp (.releaseWrite holder)).writerHeld = some c := by
-  rw [releaseWrite_effective_post s holder h_held]
-  exact writer_at_head_promoted
-    ({ writerHeld := none, readers := s.readers, waiters := s.waiters } : RwLockState) c h_head
-
 -- ============================================================================
 -- SM2.C-defer D-3.10 — the mode-generic liveness chain (WS-SM SM8.D)
 -- ============================================================================
@@ -8863,12 +8776,6 @@ def RwLockState.admits (s : RwLockState) (c : CoreId) (m : AccessMode) : Prop :=
   | .read => c ∈ s.readers
   | .write => s.writerHeld = some c
 
-@[simp] theorem RwLockState.admits_read (s : RwLockState) (c : CoreId) :
-    s.admits c AccessMode.read ↔ c ∈ s.readers := Iff.rfl
-
-@[simp] theorem RwLockState.admits_write (s : RwLockState) (c : CoreId) :
-    s.admits c AccessMode.write ↔ s.writerHeld = some c := Iff.rfl
-
 /-- **WS-SM SM2.C-defer D-3.10**: the trace-level form of `RwLockState.admits`. -/
 def RwLockExecution.admittedAt (e : RwLockExecution) (k : Nat)
     (c : CoreId) (m : AccessMode) : Prop :=
@@ -9246,26 +9153,6 @@ theorem rwLock_reader_admissionStepAfter_bounded
     ∃ a, e.admissionStepAfter c k_enq = some a ∧
          k_enq < a ∧ a ≤ k_enq + readerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) :=
   rwLock_queued_admissionStepAfter_bounded e maxDelay h_fair h_init c AccessMode.read k_enq
-    h_queued h_within h_no_cancel
-
-/-- **WS-SM SM2.C-defer D-3.10**: the `.write` instance of the mode-generic
-admission bound is `rwLock_writer_admissionStepAfter_bounded`.
-
-Stated so the generalisation is *checked* against the theorem it generalises: if
-the mode-generic chain ever drifted from the writer chain this would stop
-elaborating. -/
-theorem rwLock_queued_admissionStepAfter_bounded_write
-    (e : RwLockExecution) (maxDelay : Nat) (h_fair : FairTrace e maxDelay)
-    (h_init : e.initial = RwLockState.unheld)
-    (c : CoreId) (k_enq : Nat)
-    (h_queued : (c, AccessMode.write) ∈ (e.stateAt k_enq).waiters)
-    (h_within : k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) <
-                e.ops.length)
-    (h_no_cancel : e.noCancelIn c k_enq
-      (k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) + 1)) :
-    ∃ a, e.admissionStepAfter c k_enq = some a ∧
-         k_enq < a ∧ a ≤ k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) :=
-  rwLock_queued_admissionStepAfter_bounded e maxDelay h_fair h_init c AccessMode.write k_enq
     h_queued h_within h_no_cancel
 
 -- ============================================================================

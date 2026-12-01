@@ -501,13 +501,6 @@ unchanged. -/
     (decrementDomainTimeOnCore st c).scheduler.currentOnCore c' = st.scheduler.currentOnCore c' := by
   simp [decrementDomainTimeOnCore]
 
-/-- WS-SM SM5.D.6: `decrementDomainTimeOnCore` leaves every core's replenish queue
-unchanged. -/
-@[simp] theorem decrementDomainTimeOnCore_replenishQueueOnCore (st : SystemState) (c c' : CoreId) :
-    (decrementDomainTimeOnCore st c).scheduler.replenishQueueOnCore c'
-      = st.scheduler.replenishQueueOnCore c' := by
-  simp [decrementDomainTimeOnCore]
-
 /-- WS-SM SM5.D.6: `decrementDomainTimeOnCore` leaves **every** core's active
 domain unchanged — the pure decrement never rotates (rotation is
 `scheduleDomainOnCore`'s atomic boundary branch). -/
@@ -2203,93 +2196,6 @@ theorem timerTickOnCorePrepared_preserves_runQueueUnique (st : SystemState) (c :
   apply processReplenishmentsDueOnCore_preserves_runQueueUnique
   simpa only [SchedulerState.setLastTimeoutErrorsOnCore_runQueueOnCore] using hnd
 
-/-- A not-preempted budget tick keeps every pre-state TCB resolvable: its only
-object write is the running thread's time-slice (a TCB→TCB update) or the bound
-SchedContext's budget (a non-TCB slot, distinct from any TCB key). -/
-theorem timerTickBudgetOnCore_notPreempted_getTcb?_forward (st : SystemState) (c : CoreId)
-    (tid : SeLe4n.ThreadId) (tcb : TCB) (st' : SystemState) (hInv : st.objects.invExt)
-    {hW : st.getTcb? tid = some tcb}
-    (hStep : timerTickBudgetOnCore st c tid tcb hW = (st', false))
-    (x : SeLe4n.ThreadId) (t : TCB) (hx : st.getTcb? x = some t) :
-    ∃ t', st'.getTcb? x = some t' := by
-  -- the bound/donated SchedContext key is distinct from any resolvable TCB key
-  have hDisj : ∀ scId : SeLe4n.SchedContextId, (∃ s, st.getSchedContext? scId = some s) →
-      ¬ (scId.toObjId == x.toObjId) = true := by
-    rintro scId ⟨s, hSc⟩ he
-    have he' : scId.toObjId = x.toObjId := by simpa using he
-    simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?] at hx
-    simp only [SystemState.getSchedContext?, RHTable_getElem?_eq_get?] at hSc
-    rw [he'] at hSc
-    revert hx hSc; cases st.objects.get? x.toObjId with
-    | none => simp
-    | some o => cases o <;> simp
-  cases hb : tcb.schedContextBinding with
-  | unbound =>
-    by_cases hsl : tcb.timeSlice ≤ 1
-    · simp only [timerTickBudgetOnCore, SystemState.rewriteObject, hb, if_pos hsl, Prod.mk.injEq] at hStep
-      exact absurd hStep.2 (by decide)
-    · simp only [timerTickBudgetOnCore, SystemState.rewriteObject, hb, if_neg hsl, Prod.mk.injEq] at hStep
-      rw [← hStep.1]
-      by_cases hxt : x = tid
-      · subst hxt
-        simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?,
-          RobinHood.RHTable.getElem?_insert_self st.objects x.toObjId _ hInv]
-        exact ⟨_, rfl⟩
-      · have hNe : ¬ (tid.toObjId == x.toObjId) = true := fun he =>
-          hxt (ThreadId.toObjId_injective _ _ (eq_of_beq he)).symm
-        refine ⟨t, ?_⟩
-        simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
-        simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
-  | bound scId =>
-    cases hSc : st.getSchedContext? scId with
-    | none =>
-      simp only [timerTickBudgetOnCore, hb, SystemState.getSchedContextWitnessed?_eq_none hSc, Prod.mk.injEq] at hStep
-      obtain ⟨hst, -⟩ := hStep; subst hst
-      exact ⟨t, hx⟩
-    | some sc =>
-      by_cases hbg : sc.tickExhausts (st.machine.timer - 1) = true
-      · simp only [timerTickBudgetOnCore, SystemState.rewriteObject, hb, SystemState.getSchedContextWitnessed?_eq_some hSc, if_pos hbg, Prod.mk.injEq] at hStep
-        exact absurd hStep.2 (by decide)
-      · simp only [timerTickBudgetOnCore, SystemState.rewriteObject, hb, SystemState.getSchedContextWitnessed?_eq_some hSc, if_neg hbg, Prod.mk.injEq] at hStep
-        refine ⟨t, ?_⟩
-        rw [← hStep.1]
-        simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects scId.toObjId x.toObjId _
-          (hDisj scId ⟨sc, hSc⟩) hInv]
-        simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
-  | donated scId orig =>
-    cases hSc : st.getSchedContext? scId with
-    | none =>
-      simp only [timerTickBudgetOnCore, hb, SystemState.getSchedContextWitnessed?_eq_none hSc, Prod.mk.injEq] at hStep
-      obtain ⟨hst, -⟩ := hStep; subst hst
-      exact ⟨t, hx⟩
-    | some sc =>
-      by_cases hbg : sc.tickExhausts (st.machine.timer - 1) = true
-      · simp only [timerTickBudgetOnCore, SystemState.rewriteObject, hb, SystemState.getSchedContextWitnessed?_eq_some hSc, if_pos hbg, Prod.mk.injEq] at hStep
-        exact absurd hStep.2 (by decide)
-      · simp only [timerTickBudgetOnCore, SystemState.rewriteObject, hb, SystemState.getSchedContextWitnessed?_eq_some hSc, if_neg hbg, Prod.mk.injEq] at hStep
-        refine ⟨t, ?_⟩
-        rw [← hStep.1]
-        simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects scId.toObjId x.toObjId _
-          (hDisj scId ⟨sc, hSc⟩) hInv]
-        simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
-
-/-- A not-preempted budget tick preserves per-core runnable-threads-are-TCBs: the
-run queue is unchanged (scheduler frame) and every member stays resolvable. -/
-theorem timerTickBudgetOnCore_notPreempted_preserves_runnableThreadsAreTCBsOnCore
-    (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) (tcb : TCB) (st' : SystemState)
-    (hInv : st.objects.invExt) (h : runnableThreadsAreTCBsOnCore st c)
-    {hW : st.getTcb? tid = some tcb}
-    (hStep : timerTickBudgetOnCore st c tid tcb hW = (st', false)) :
-    runnableThreadsAreTCBsOnCore st' c := by
-  intro x hx
-  have hsch := timerTickBudgetOnCore_notPreempted_scheduler_eq st c tid tcb st' hStep
-  rw [hsch] at hx
-  obtain ⟨t, ht⟩ := h x hx
-  exact timerTickBudgetOnCore_notPreempted_getTcb?_forward st c tid tcb st' hInv hStep x t ht
-
 /-- WS-SM SM5.I.8: the per-core timer tick preserves `runnableThreadsAreTCBsOnCore`,
 given the prepared state satisfies it (`hPrepRat`) and the budget tick preserves it
 (`hBudgetRat`).  Idle path = the local decision on the prepared state; preempted path via
@@ -2532,16 +2438,6 @@ theorem scheduleEffectiveOnCore_preserves_runQueueOnCore_nodup (st : SystemState
           rw [saveOutgoingContextOnCore_scheduler_eq]
           exact RunQueue.remove_preserves_toList_nodup _ tid hnd
         · simp at hStep
-
-/-- A not-preempted budget tick preserves per-core run-queue `Nodup` — its
-scheduler is unchanged (`timerTickBudgetOnCore_notPreempted_scheduler_eq`). -/
-theorem timerTickBudgetOnCore_notPreempted_preserves_runQueueOnCore_nodup
-    (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) (tcb : TCB) (st' : SystemState)
-    (hnd : (st.scheduler.runQueueOnCore c).toList.Nodup)
-    {hW : st.getTcb? tid = some tcb}
-    (hStep : timerTickBudgetOnCore st c tid tcb hW = (st', false)) :
-    (st'.scheduler.runQueueOnCore c).toList.Nodup := by
-  rw [timerTickBudgetOnCore_notPreempted_scheduler_eq st c tid tcb st' hStep]; exact hnd
 
 /-- WS-SM SM5.I.8: the per-core timer tick preserves `runQueueUniqueOnCore`, given
 the prepared state is `Nodup` (`hPrepNd`) and the budget tick preserves it

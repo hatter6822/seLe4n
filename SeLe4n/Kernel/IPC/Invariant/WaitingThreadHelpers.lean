@@ -328,51 +328,6 @@ theorem storeTcbQueueLinks_preserves_blockedThreadsPendingMessageConsistent
         rw [hFrame] at hObj'
         exact hInv tid' tcb' hObj'
 
-/-- `storeTcbPendingMessage` only modifies `pendingMessage` (not `ipcState`).
-    Preservation requires that for threads in blocking states, the new message
-    must be `none`. For threads not in blocking states, any message is fine. -/
-theorem storeTcbPendingMessage_preserves_blockedThreadsPendingMessageConsistent
-    (st st' : SystemState) (tid : SeLe4n.ThreadId) (msg : Option IpcMessage)
-    (hObjInv : st.objects.invExt)
-    (hStore : storeTcbPendingMessage st tid msg = .ok st')
-    (hInv : blockedThreadsPendingMessageConsistent st)
-    (hTarget : ∀ tcb, lookupTcb st tid = some tcb →
-      match tcb.ipcState with
-      | .blockedOnReceive _ => msg = none
-      | .blockedOnNotification _ => msg = none
-      | .blockedOnSend _ => msg = none
-      | .blockedOnCall _ => msg = none
-      | _ => True) :
-    blockedThreadsPendingMessageConsistent st' := by
-  unfold storeTcbPendingMessage modifyTcb at hStore
-  cases hLk : lookupTcb st tid with
-  | none => simp [hLk] at hStore
-  | some tcb =>
-    simp only [hLk] at hStore
-    cases hSO : storeObject tid.toObjId (.tcb { tcb with pendingMessage := msg }) st with
-    | error e => simp [hSO] at hStore
-    | ok pair =>
-      simp only [hSO, Except.ok.injEq] at hStore; subst hStore
-      have hObjOrig : st.objects[tid.toObjId]? = some (.tcb tcb) := by
-        unfold lookupTcb SystemState.getTcb? at hLk; split at hLk
-        · simp at hLk
-        · split at hLk
-          next t hObj => exact Option.some.inj hLk ▸ hObj
-          all_goals simp at hLk
-      intro tid' tcb' hObj'
-      by_cases hEq : tid'.toObjId = tid.toObjId
-      · have hSelf := storeObject_objects_eq st pair.2 tid.toObjId
-          (.tcb { tcb with pendingMessage := msg }) hObjInv hSO
-        rw [hEq] at hObj'; rw [hSelf] at hObj'
-        simp only [Option.some.injEq, KernelObject.tcb.injEq] at hObj'
-        subst hObj'
-        dsimp only []
-        exact hTarget tcb hLk
-      · have hFrame := storeObject_objects_ne st pair.2 tid.toObjId tid'.toObjId
-          (.tcb { tcb with pendingMessage := msg }) hEq hObjInv hSO
-        rw [hFrame] at hObj'
-        exact hInv tid' tcb' hObj'
-
 -- ============================================================================
 -- WS-RR RR3.2: `consumeCallerReply` primitive preservation, relocated here.
 --
@@ -390,22 +345,6 @@ theorem storeTcbPendingMessage_preserves_blockedThreadsPendingMessageConsistent
 -- and `consumeCallerReply` is a `Model/State.lean` primitive whose proof rests
 -- on nothing but that module's `consumeCallerReply_tcb_forward` transport.
 -- ============================================================================
-
-open SeLe4n.Model.SystemState in
-/-- PR #827 #3 fold: `consumeCallerReply` preserves
-`blockedThreadsPendingMessageConsistent` — `ipcState` and `pendingMessage` are both
-preserved TCB fields. -/
-theorem consumeCallerReply_preserves_blockedThreadsPendingMessageConsistent
-    (st st' : SystemState) (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
-    (hObjInv : st.objects.invExt) (hInv : blockedThreadsPendingMessageConsistent st)
-    (hStep : consumeCallerReply caller rid st = .ok ((), st')) :
-    blockedThreadsPendingMessageConsistent st' := by
-  have hFwd := consumeCallerReply_tcb_forward st st' caller rid hObjInv hStep
-  intro tid tcb hObj
-  obtain ⟨ty, hSt, hIS, hPM, _⟩ := hFwd tid.toObjId tcb hObj
-  have hbase := hInv tid ty hSt
-  rw [hIS, hPM]
-  exact hbase
 
 open SeLe4n.Model.SystemState in
 /-- **WS-RM (`v0.35.6`)**: and the removal preserves it — the splice it runs first

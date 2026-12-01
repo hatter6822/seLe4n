@@ -37,29 +37,6 @@ open SeLe4n.Kernel.Concurrency (bootCoreId)
 -- WS-E4/M-12: Preservation theorems for endpointReply
 -- ============================================================================
 
-/-- PR #827 #3 fold: `consumeCallerReply` preserves `schedulerInvariantBundle` —
-the scheduler is untouched (both legs are object-store writes) and the current
-thread's TCB survives the consume (only its `replyObject` field can change). -/
-theorem consumeCallerReply_preserves_schedulerInvariantBundle
-    (st st' : SystemState) (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
-    (hInv : schedulerInvariantBundle st)
-    (hObjInv : st.objects.invExt)
-    (hStep : SystemState.consumeCallerReply caller rid st = .ok ((), st')) :
-    schedulerInvariantBundle st' := by
-  obtain ⟨hQCC, hRQU, hCTV⟩ := hInv
-  have hSched := SystemState.consumeCallerReply_scheduler_eq st st' caller rid hStep
-  have hBwd := SystemState.consumeCallerReply_tcb_backward st st' caller rid hObjInv hStep
-  refine ⟨by rw [hSched]; exact hQCC, by rw [hSched]; exact hRQU, ?_⟩
-  unfold currentThreadValid at hCTV ⊢
-  rw [hSched]
-  cases hCur : st.scheduler.currentOnCore bootCoreId with
-  | none => exact True.intro
-  | some tid =>
-    rw [hCur] at hCTV
-    obtain ⟨tcb, hT⟩ := hCTV
-    obtain ⟨tx, hTx, _⟩ := hBwd tid.toObjId tcb hT
-    exact ⟨tx, hTx⟩
-
 /-- PR #827 #3 fold: `consumeCallerReply` preserves `ipcInvariant` — it reads
 `.notification` objects only, which the consume's two writes (a `.reply` slot and
 a `.tcb` slot) never touch. -/
@@ -308,28 +285,6 @@ theorem endpointReply_preserves_ipcInvariant
 -- WS-F1: Compositional ipcInvariant preservation helpers
 -- ============================================================================
 
-/-- storeTcbQueueLinks preserves ipcInvariant (pure backward transport). -/
-private theorem storeTcbQueueLinks_preserves_ipcInvariant
-    (st st' : SystemState) (tid : SeLe4n.ThreadId)
-    (prev : Option SeLe4n.ThreadId) (pprev : Option QueuePPrev) (next : Option SeLe4n.ThreadId)
-    (hInv : ipcInvariant st) (hObjInv : st.objects.invExt)
-    (hStep : storeTcbQueueLinks st tid prev pprev next = .ok st') :
-    ipcInvariant st' := by
-  exact fun oid ntfn h => hInv oid ntfn (storeTcbQueueLinks_notification_backward st st' tid prev pprev next oid ntfn hObjInv hStep h)
-
-/-- Storing an endpoint preserves ipcInvariant (which only checks notifications).
-    Endpoints are a different object kind, so storing an endpoint cannot affect notifications. -/
-theorem storeObject_endpoint_preserves_ipcInvariant
-    (st st1 : SystemState) (endpointId : SeLe4n.ObjId) (ep' : Endpoint)
-    (hInv : ipcInvariant st) (hObjInv : st.objects.invExt)
-    (hStore : storeObject endpointId (.endpoint ep') st = .ok ((), st1)) :
-    ipcInvariant st1 := by
-  intro oid ntfn hObj
-  by_cases hNe : oid = endpointId
-  · rw [hNe] at hObj
-    rw [storeObject_objects_eq st st1 endpointId (.endpoint ep') hObjInv hStore] at hObj; cases hObj
-  · exact hInv oid ntfn (by rwa [storeObject_objects_ne st st1 endpointId oid _ hNe hObjInv hStore] at hObj)
-
 /-- storeTcbIpcStateAndMessage preserves ipcInvariant (pure backward transport). -/
 theorem storeTcbIpcStateAndMessage_preserves_ipcInvariant
     (st st' : SystemState) (tid : SeLe4n.ThreadId) (ipc : ThreadIpcState) (msg : Option IpcMessage)
@@ -365,13 +320,6 @@ theorem storeTcbIpcState_preserves_ipcInvariant
     (hInv : ipcInvariant st) (hObjInv : st.objects.invExt) (hStep : storeTcbIpcState st tid ipc = .ok st') :
     ipcInvariant st' := by
   exact fun oid ntfn h => hInv oid ntfn (storeTcbIpcState_notification_backward st st' tid ipc oid ntfn hObjInv hStep h)
-
-/-- storeTcbPendingMessage preserves ipcInvariant (pure backward transport). -/
-private theorem storeTcbPendingMessage_preserves_ipcInvariant
-    (st st' : SystemState) (tid : SeLe4n.ThreadId) (msg : Option IpcMessage)
-    (hInv : ipcInvariant st) (hObjInv : st.objects.invExt) (hStep : storeTcbPendingMessage st tid msg = .ok st') :
-    ipcInvariant st' := by
-  exact fun oid ntfn h => hInv oid ntfn (storeTcbPendingMessage_notification_backward st st' tid msg oid ntfn hObjInv hStep h)
 
 /-- endpointQueuePopHead preserves ipcInvariant. PopHead modifies only sendQ/receiveQ
     on the target endpoint and stores TCBs via storeTcbQueueLinks. ipcInvariant checks
@@ -1321,51 +1269,6 @@ theorem linkServerStashedReply_tcb_ipcState_backward
         obtain ⟨tcb, hTcb0, hIpcEq0⟩ :=
           linkCallerReply_tcb_ipcState_backward st st1 caller rid y t1 hObjInv hLink hT1
         exact ⟨tcb, hTcb0, by rw [hIpcEq0, hIpcEq1]⟩
-
-open SeLe4n.Model.SystemState in
-/-- WS-SM SM6.D (#7.3 fold): `linkServerStashedReply` preserves the scheduler-invariant
-bundle. The scheduler is unchanged (`linkServerStashedReply_scheduler_eq`), discharging
-the `queueCurrentConsistent` / `runQueueUnique` conjuncts; `currentThreadValid` carries
-across via `linkServerStashedReply_tcb_forward`. -/
-theorem linkServerStashedReply_preserves_schedulerInvariantBundle
-    (st st' : SystemState) (caller server : SeLe4n.ThreadId)
-    (hInv : schedulerInvariantBundle st)
-    (hObjInv : st.objects.invExt)
-    (hStep : SystemState.linkServerStashedReply caller server st = .ok ((), st')) :
-    schedulerInvariantBundle st' := by
-  rcases hInv with ⟨hQCC, hRQU, hCTV⟩
-  have hSched := linkServerStashedReply_scheduler_eq st st' caller server hStep
-  refine ⟨?_, ?_, ?_⟩
-  · rw [queueCurrentConsistent]; rw [queueCurrentConsistent] at hQCC; rwa [hSched]
-  · show st'.scheduler.runnable.Nodup
-    rw [show st'.scheduler.runnable = st.scheduler.runnable from congrArg SchedulerState.runnable hSched]
-    exact hRQU
-  · unfold currentThreadValid; rw [hSched]
-    cases hCurr : (st.scheduler.currentOnCore bootCoreId) with
-    | none => simp
-    | some x =>
-      simp only []
-      have hCTV' : ∃ tcb', st.objects[x.toObjId]? = some (.tcb tcb') := by
-        simp [currentThreadValid, hCurr] at hCTV; exact hCTV
-      rcases hCTV' with ⟨tcbX, hTcbX⟩
-      exact linkServerStashedReply_tcb_forward st st' caller server x.toObjId tcbX hObjInv hStep hTcbX
-
-open SeLe4n.Model.SystemState in
-/-- WS-SM SM6.D (#7.3 fold): `linkServerStashedReply` preserves the IPC↔scheduler
-contract predicates. It leaves the scheduler unchanged and every TCB's `ipcState`
-untouched (it writes only `replyObject` / `pendingReceiveReply` fields), so
-`contracts_of_same_scheduler_ipcState` transports the predicates verbatim. -/
-theorem linkServerStashedReply_preserves_ipcSchedulerContractPredicates
-    (st st' : SystemState) (caller server : SeLe4n.ThreadId)
-    (hContract : ipcSchedulerContractPredicates st)
-    (hObjInv : st.objects.invExt)
-    (hStep : SystemState.linkServerStashedReply caller server st = .ok ((), st')) :
-    ipcSchedulerContractPredicates st' :=
-  contracts_of_same_scheduler_ipcState st st'
-    (linkServerStashedReply_scheduler_eq st st' caller server hStep)
-    (fun tid tcb' h =>
-      linkServerStashedReply_tcb_ipcState_backward st st' caller server tid tcb' hObjInv hStep h)
-    hContract
 
 /-- WS-F1/TPI-D08: endpointReceiveDual preserves schedulerInvariantBundle. -/
 theorem endpointReceiveDual_preserves_schedulerInvariantBundle

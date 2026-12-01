@@ -149,12 +149,6 @@ theorem resolveFaultHandler_none_of_noHandler (st : SystemState)
     resolveFaultHandler st tid = .error (.failedLookup false (.missingCapability 0)) := by
   simp [resolveFaultHandler, hTcb, hNone]
 
-/-- WS-RR RR4.10: nor does a thread that is not a TCB at all. -/
-theorem resolveFaultHandler_none_of_noThread (st : SystemState)
-    (tid : SeLe4n.ThreadId) (hNone : st.getTcb? tid = none) :
-    resolveFaultHandler st tid = .error .objectNotFound := by
-  simp [resolveFaultHandler, hNone]
-
 /-- WS-RR RR4.7/RR4.8 (**inversion**): everything a successful resolution
 guarantees, established once.  Stated over the *result* rather than over the
 branch that produced it, so a caller cannot reach a delivery through an arm
@@ -188,12 +182,6 @@ theorem resolveFaultHandler_names_endpoint (st : SystemState) (tid : SeLe4n.Thre
     tgt.cap.target = .object tgt.endpoint ∧ (st.getEndpoint? tgt.endpoint).isSome :=
   (resolveFaultHandler_ok_inv st tid tgt hOk).2
 
-/-- WS-RR RR4.7: resolution is read-only.  Trivially true (the function
-returns no state), and stated so a reader can see the delivery's only state
-change is the Call itself. -/
-theorem resolveFaultHandler_readOnly (st : SystemState) (tid : SeLe4n.ThreadId) :
-    resolveFaultHandler st tid = resolveFaultHandler st tid := rfl
-
 -- ============================================================================
 -- §2  The fault message
 -- ============================================================================
@@ -203,35 +191,6 @@ word that tells the handler which fault it is looking at. -/
 @[simp] theorem faultMessage_label (f : Fault) (ctx : FaultContext)
     (badge : Option SeLe4n.Badge) :
     (faultMessage f ctx badge).label = Architecture.faultLabel f := rfl
-
-/-- WS-RR RR4.4: and it is never the success/null label, so a handler can
-never read a fault message as a completed receive. -/
-theorem faultMessage_label_ne_null (f : Fault) (ctx : FaultContext)
-    (badge : Option SeLe4n.Badge) :
-    (faultMessage f ctx badge).label ≠ Architecture.FaultLabel.nullFault :=
-  Architecture.faultLabel_ne_null f
-
-/-- WS-RR RR4.6 (**the prefilter never fires**): a fault message is inside
-the register bound `endpointCall` checks before it looks at the endpoint.
-
-This is what makes the delivery's failure surface depend on the *endpoint
-state* alone — a fault can never be dropped because the kernel built a message
-its own transport rejects. -/
-theorem faultMessage_within_prefilters (f : Fault) (ctx : FaultContext)
-    (badge : Option SeLe4n.Badge) :
-    ¬ ((faultMessage f ctx badge).registers.size > maxMessageRegisters) :=
-  Nat.not_lt.mpr (Architecture.encodeFault_within_budget f ctx)
-
-/-- WS-RR RR4.5: the handler can recover the fault from the message it
-received — the round trip, lifted to the delivered envelope.  Without it the
-encoding would be a write-only format. -/
-theorem faultMessage_decodes (f : Fault) (ctx : FaultContext)
-    (badge : Option SeLe4n.Badge) :
-    Architecture.decodeFault
-        { length := Architecture.faultMessageLength f, extraCaps := 0,
-          label := (faultMessage f ctx badge).label }
-        (faultMessage f ctx badge).registers = some f :=
-  Architecture.decodeFault_encodeFault f ctx
 
 -- ============================================================================
 -- §3  RR4.9 — the fail-closed dispositions
@@ -347,74 +306,6 @@ must *keep* its message
 def faultAbandon (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
   (removeRunnable st tid).updateTcb tid fun tcb =>
     { tcb.setPendingFault none with threadState := .Inactive }
-
-/-- WS-RR RR4.9: a suspended thread is `.Inactive` — the state the scheduler
-never dispatches. -/
-theorem faultSuspend_threadState (st : SystemState) (tid : SeLe4n.ThreadId)
-    (tcb : TCB) (hTcb : (removeRunnable st tid).getTcb? tid = some tcb)
-    (hObjInv : (removeRunnable st tid).objects.invExt) :
-    (faultSuspend st tid).getTcb? tid = some { tcb with threadState := .Inactive } := by
-  unfold faultSuspend
-  rw [SystemState.updateTcb_getTcb?_self _ _ _ hObjInv, hTcb]
-  rfl
-
-/-- WS-RR RR4.9 (frame): descheduling and marking a thread `.Inactive` writes
-the run queue and the current slot and nothing else in the scheduler — the
-`.Inactive` store is an object write. -/
-theorem faultSuspend_scheduler_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (faultSuspend st tid).scheduler = (removeRunnable st tid).scheduler := by
-  unfold faultSuspend
-  exact SystemState.updateTcb_scheduler _ _ _
-
-/-- WS-RR RR4.15 (frame): the same for the reply-declined disposition. -/
-theorem faultAbandon_scheduler_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (faultAbandon st tid).scheduler = (removeRunnable st tid).scheduler := by
-  unfold faultAbandon
-  exact SystemState.updateTcb_scheduler _ _ _
-
-/-- `removeRunnable` writes the boot core's run-queue slot to `remove tid`. -/
-@[simp] theorem removeRunnable_runQueueOnCore_self (st : SystemState)
-    (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).scheduler.runQueueOnCore bootCoreId
-      = (st.scheduler.runQueueOnCore bootCoreId).remove tid := by
-  simp [removeRunnable]
-
-/-- `removeRunnable` clears the boot core's current slot when it held `tid`. -/
-theorem removeRunnable_currentOnCore_self (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).scheduler.currentOnCore bootCoreId
-      = if st.scheduler.currentOnCore bootCoreId = some tid then none
-        else st.scheduler.currentOnCore bootCoreId := by
-  simp [removeRunnable]
-
-/-- WS-RR RR4.9: **the suspended thread is out of the run queue and is not
-current** — the half that makes "cannot re-execute the faulting instruction"
-a fact rather than an intention.  Together with `faultSuspend_threadState`
-this is the whole no-handler policy: not runnable, and marked so. -/
-theorem faultSuspend_not_runnable (st : SystemState) (tid : SeLe4n.ThreadId) :
-    tid ∉ (faultSuspend st tid).scheduler.runQueueOnCore bootCoreId ∧
-    (faultSuspend st tid).scheduler.currentOnCore bootCoreId ≠ some tid := by
-  rw [faultSuspend_scheduler_eq]
-  refine ⟨?_, ?_⟩
-  · rw [removeRunnable_runQueueOnCore_self]
-    exact RunQueue.not_mem_remove_self _ tid
-  · rw [removeRunnable_currentOnCore_self]
-    split
-    · simp
-    · assumption
-
-/-- WS-RR RR4.15: and the reply-declined disposition leaves the thread just as
-unrunnable — a handler that says "do not continue" is obeyed. -/
-theorem faultAbandon_not_runnable (st : SystemState) (tid : SeLe4n.ThreadId) :
-    tid ∉ (faultAbandon st tid).scheduler.runQueueOnCore bootCoreId ∧
-    (faultAbandon st tid).scheduler.currentOnCore bootCoreId ≠ some tid := by
-  rw [faultAbandon_scheduler_eq]
-  refine ⟨?_, ?_⟩
-  · rw [removeRunnable_runQueueOnCore_self]
-    exact RunQueue.not_mem_remove_self _ tid
-  · rw [removeRunnable_currentOnCore_self]
-    split
-    · simp
-    · assumption
 
 -- ============================================================================
 -- §4  RR4.15/RR4.16 — installing a restart frame

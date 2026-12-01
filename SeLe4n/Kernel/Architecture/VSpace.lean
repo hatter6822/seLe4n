@@ -85,13 +85,6 @@ def physicalAddressBound : Nat := 2^52
 def physicalAddressBoundForConfig (config : MachineConfig) : Nat :=
   2^config.physicalAddressWidth
 
-/-- U2-D: Well-formedness: platform PA width must not exceed ARM64 LPA maximum (52 bits). -/
-theorem physicalAddressBoundForConfig_le_default (config : MachineConfig)
-    (h : config.physicalAddressWidth ≤ 52) :
-    physicalAddressBoundForConfig config ≤ physicalAddressBound := by
-  unfold physicalAddressBoundForConfig physicalAddressBound
-  exact Nat.pow_le_pow_right (by omega) h
-
 /-- **WS-BP BP7.2**: a page mapping names a page-aligned physical and virtual
 address.  `VSpaceRoot.mapPage` refuses anything else; `vspaceMapPage` asks this
 first so the caller is answered `.alignmentError` rather than the
@@ -389,23 +382,6 @@ def tlbFlushByASID (asid : SeLe4n.ASID) : Kernel Unit :=
 def tlbFlushByPage (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) : Kernel Unit :=
   fun st => .ok ((), { st with tlb := adapterFlushTlbByVAddr st.tlb asid vaddr })
 
-/-- T6-L: Per-ASID flush does not affect the non-TLB state. -/
-theorem tlbFlushByASID_state_frame (asid : SeLe4n.ASID) (st st' : SystemState)
-    (hStep : tlbFlushByASID asid st = .ok ((), st')) :
-    st'.objects = st.objects ∧ st'.scheduler = st.scheduler ∧
-    st'.machine = st.machine := by
-  unfold tlbFlushByASID at hStep
-  cases hStep; exact ⟨rfl, rfl, rfl⟩
-
-/-- T6-L: Per-page flush does not affect the non-TLB state. -/
-theorem tlbFlushByPage_state_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (st st' : SystemState)
-    (hStep : tlbFlushByPage asid vaddr st = .ok ((), st')) :
-    st'.objects = st.objects ∧ st'.scheduler = st.scheduler ∧
-    st'.machine = st.machine := by
-  unfold tlbFlushByPage at hStep
-  cases hStep; exact ⟨rfl, rfl, rfl⟩
-
 -- ============================================================================
 -- WS-SM SM7.B: TLB-shootdown frame lemmas for the VSpace transitions
 -- ============================================================================
@@ -611,57 +587,6 @@ theorem vspaceMapPageWithFlush_perCoreTlb_eq (asid : SeLe4n.ASID)
       rw [← hStep.2]
       exact vspaceMapPage_perCoreTlb_eq asid vaddr paddr perms st pair.2 hBase
 
-/-- WS-SM SM7.D: `vspaceMapPage` frames the per-core instruction caches — a
-page map bottoms out in `storeObject`, which never touches `perCoreICache`. -/
-theorem vspaceMapPage_perCoreICache_eq (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (paddr : SeLe4n.PAddr) (perms : PagePermissions) (st st' : SystemState)
-    (hStep : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
-    st'.perCoreICache = st.perCoreICache := by
-  unfold vspaceMapPage at hStep
-  split at hStep
-  · cases hStep
-  · split at hStep
-    · cases hStep
-    · split at hStep
-      · cases hStep
-      · split at hStep
-        · cases hStep
-        · exact SeLe4n.Model.storeObject_perCoreICache_eq _ _ _ _ hStep
-
-/-- WS-SM SM7.D: `vspaceMapPageWithFlush` frames the per-core instruction
-caches. -/
-theorem vspaceMapPageWithFlush_perCoreICache_eq (asid : SeLe4n.ASID)
-    (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr) (perms : PagePermissions)
-    (st st' : SystemState)
-    (hStep : vspaceMapPageWithFlush asid vaddr paddr perms st = .ok ((), st')) :
-    st'.perCoreICache = st.perCoreICache := by
-  unfold vspaceMapPageWithFlush at hStep
-  revert hStep
-  cases hBase : vspaceMapPage asid vaddr paddr perms st with
-  | error e => intro hStep; cases hStep
-  | ok pair =>
-      simp only [Except.ok.injEq, Prod.mk.injEq]
-      intro hStep
-      rw [← hStep.2]
-      exact vspaceMapPage_perCoreICache_eq asid vaddr paddr perms st pair.2 hBase
-
-/-- WS-SM SM7.D: the state-aware bounds-checked map frames the per-core
-instruction caches. -/
-theorem vspaceMapPageCheckedWithFlushFromState_perCoreICache_eq
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
-    (perms : PagePermissions) (st st' : SystemState)
-    (hStep : vspaceMapPageCheckedWithFlushFromState asid vaddr paddr perms st
-      = .ok ((), st')) :
-    st'.perCoreICache = st.perCoreICache := by
-  unfold vspaceMapPageCheckedWithFlushFromState at hStep
-  split at hStep
-  · cases hStep
-  · split at hStep
-    · cases hStep
-    · split at hStep
-      · cases hStep
-      · exact vspaceMapPageWithFlush_perCoreICache_eq asid vaddr paddr perms st st' hStep
-
 /-- WS-SM SM7.F: the state-aware bounds-checked map frames the per-core TLB
 views — the initiator's own view change in
 `vspaceMapPageCheckedWithShootdownFromStatePerCore` comes *exclusively* from
@@ -752,49 +677,6 @@ theorem resolveAsidRoot_of_asidTable_entry
 -- ============================================================================
 -- AJ4-B (M-06): Frame lemmas for targeted TLB flush correctness
 -- ============================================================================
-
-/-- AJ4-B: `vspaceMapPage` does not modify the TLB — page table changes are
-    decoupled from TLB state. The TLB is only modified by the subsequent flush
-    in `vspaceMapPageWithFlush`. -/
-theorem vspaceMapPage_tlb_eq
-    (st st' : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (paddr : SeLe4n.PAddr) (perms : PagePermissions)
-    (hStep : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
-    st'.tlb = st.tlb := by
-  unfold vspaceMapPage at hStep
-  cases hRes : resolveAsidRoot st asid with
-  | none => rw [hRes] at hStep; simp at hStep
-  | some val =>
-    obtain ⟨rootId, root⟩ := val
-    rw [hRes] at hStep; simp at hStep
-    split at hStep
-    · simp at hStep
-    · split at hStep
-      · simp at hStep
-      · cases hMap : root.mapPage vaddr paddr perms with
-        | none => rw [hMap] at hStep; simp at hStep
-        | some root' =>
-          rw [hMap] at hStep; simp at hStep
-          unfold storeObject at hStep; cases hStep
-          rfl
-
-/-- AJ4-B: `vspaceUnmapPage` does not modify the TLB. -/
-theorem vspaceUnmapPage_tlb_eq
-    (st st' : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (hStep : vspaceUnmapPage asid vaddr st = .ok ((), st')) :
-    st'.tlb = st.tlb := by
-  unfold vspaceUnmapPage at hStep
-  cases hRes : resolveAsidRoot st asid with
-  | none => rw [hRes] at hStep; simp at hStep
-  | some val =>
-    obtain ⟨rootId, root⟩ := val
-    rw [hRes] at hStep; simp at hStep
-    cases hUnmap : root.unmapPage vaddr with
-    | none => rw [hUnmap] at hStep; simp at hStep
-    | some root' =>
-      rw [hUnmap] at hStep; simp at hStep
-      unfold storeObject at hStep; cases hStep
-      rfl
 
 /-- AJ4-B helper: Extract all facts from a successful `resolveAsidRoot`. -/
 private theorem resolveAsidRoot_some_facts

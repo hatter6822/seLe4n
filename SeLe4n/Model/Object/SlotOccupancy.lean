@@ -77,10 +77,6 @@ theorem occupied_lt {α : Type} {cells : Array (Option α)} {i : Nat}
     rw [Array.getElem?_eq_none (by omega)] at h
     simp at h
 
-theorem Encodes.lt {α : Type} {cells : Array (Option α)} {occ : Array Nat} {head : Nat}
-    {L : List Nat} (h : Encodes cells occ head L) {i : Nat} (hi : i ∈ L) : i < cells.size :=
-  occupied_lt ((EncodesBy.mem h i).1 hi)
-
 /-- **Reading a word of an array written in place.** -/
 theorem getD_setIfInBounds (a : Array Nat) (j v k : Nat) :
     (a.setIfInBounds j v).getD k 0 = if j = k ∧ j < a.size then v else a.getD k 0 := by
@@ -91,9 +87,6 @@ theorem getD_setIfInBounds (a : Array Nat) (j v k : Nat) :
     · simp [hs]
     · simp [hs]
   · simp [hjk]
-
-@[simp] theorem size_setIfInBounds' (a : Array Nat) (j v : Nat) :
-    (a.setIfInBounds j v).size = a.size := Array.size_setIfInBounds
 
 /-- **The links of `L` read only the words of `L`'s slots**: another array that
 agrees with `occ` on them carries the same chain. -/

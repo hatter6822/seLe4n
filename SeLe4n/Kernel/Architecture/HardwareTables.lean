@@ -245,17 +245,6 @@ def clearPhysicalWrites (st : SystemState) : SystemState :=
 @[simp] theorem recordPhysicalWrites_pendingIcacheMaintenance (st : SystemState)
     (ws : List PhysicalWrite) :
     (recordPhysicalWrites st ws).pendingIcacheMaintenance = st.pendingIcacheMaintenance := rfl
-@[simp] theorem recordPhysicalWrites_pending (st : SystemState) (ws : List PhysicalWrite) :
-    (recordPhysicalWrites st ws).pendingPhysicalWrites = st.pendingPhysicalWrites ++ ws := by
-  cases ws with
-  | nil =>
-    simp only [recordPhysicalWrites, SystemState.pendingPhysicalWrites, List.isEmpty_nil,
-      Bool.true_and, List.append_nil]
-    rfl
-  | cons w rest =>
-    simp only [recordPhysicalWrites, SystemState.pendingPhysicalWrites, List.isEmpty_cons,
-      Bool.false_and, Bool.false_eq_true, ↓reduceIte,
-      PhysicalWriteLedger.toList_pushAllAfter_cons]
 @[simp] theorem recordPhysicalWrites_nil (st : SystemState) :
     recordPhysicalWrites st [] = st := rfl
 
