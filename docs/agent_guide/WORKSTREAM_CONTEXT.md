@@ -584,6 +584,28 @@ Plan: [`KERNEL_IMAGE_PLAN.md`](../planning/KERNEL_IMAGE_PLAN.md).
 declaration of the kernel image is reached from its roots or is on a pin with
 its reason; the pins only shrink; and nothing the HAL names is excluded.
 
+### WS-VZ Hypervisor support, the kernel side of Odo — PLANNED (registered v0.37.77; opens after WS-FZ, the last in the queue, the owner's placement, 2026-11-30, confirmed on the owner's card over opening right after WS-SX, 2026-12-01)
+
+The kernel leaves EL2 at boot and has no guest address space, virtual CPU,
+world switch, virtual interrupt interface or guest exit. WS-VZ adds exactly
+the surface the Odo virtual machine monitor needs from the kernel (Odo's
+WS-VM phases VM5–VM9 and rows VM19.2–VM19.4): VZ1 keeps the kernel at EL2 with
+the host extensions and changes no behaviour; VZ2 designs the seLe4n-native
+interface whole, as types; VZ3 adds guest address spaces (a new object kind,
+VMIDs from a fixed pool); VZ4 the VCPU and the world switch; VZ5 guest exits,
+the one-register reply, the doorbell and the guest step; VZ6 virtual
+interrupts and time, the interrupt line capability, hardware-linked
+interrupts, speculation hardening and the bundle's closure; VZ7 the
+performance rows Odo's profile justifies. Each phase joins its invariants to
+`proofLayerInvariantBundle` before it dispatches. Plan:
+[`HYPERVISOR_SUPPORT_PLAN.md`](../planning/HYPERVISOR_SUPPORT_PLAN.md).
+**Standing constraints for new code until it lands:** a new HAL system
+register access uses the EL1 name, which the host extensions redirect at EL2,
+and adds no EL2 register write outside `boot.S`'s pinned entry sequence; a new
+invocation label goes after the last one, so the hypervisor labels follow
+without moving any; and VZ1.1 (the Lean runtime as a crate) may land ahead of
+the workstream, because Odo's VM2.3 needs it.
+
 ### WS-CB Hierarchical constant-bandwidth servers — PLANNED (registered v0.34.49; opens after WS-CV)
 
 A `SchedContext` will be able to contain other scheduling contexts: a *server*

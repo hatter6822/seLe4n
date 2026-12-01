@@ -1,3 +1,38 @@
+## v0.37.77 — Hypervisor support planned (WS-VZ, docs only)
+
+Registers WS-VZ, the kernel side of the Odo virtual machine monitor
+(`hatter6822/Odo`, WS-VM phases VM5–VM9 and rows VM19.2–VM19.4):
+[`docs/planning/HYPERVISOR_SUPPORT_PLAN.md`](docs/planning/HYPERVISOR_SUPPORT_PLAN.md).
+No kernel code, Lean or Rust changes.
+
+- **The design (the owner's decisions, 2026-11-30).** The kernel stays at EL2
+  with the host extensions; native threads keep their one-stage translation,
+  ASIDs and W^X, and guests run under a second stage. The interface is
+  seLe4n-native, designed whole as types before any of it is dispatched, with
+  labels after the last one and a comparison with seL4's VCPU API. Guest
+  address spaces are a new object kind with VMIDs from a fixed pool, a 39-bit
+  three-level second stage, and guest memory never executable natively nor
+  shared between guests without a capability. The kernel handles only the
+  virtual timer, `WFI`, list-register refill and the lazy FP switch; every
+  other exit reaches the monitor in one message with a one-register reply. A
+  doorbell and a virtual interrupt line capability keep the I/O path out of
+  the monitor.
+- **The rows.** 91 rows in seven phases (EL2 residency 11, the interface 3,
+  guest spaces 16, the VCPU 18, exits 16, interrupts and time 21, performance
+  6), none larger than a week, each phase's invariants joined to
+  `proofLayerInvariantBundle` before its dispatch, and a table mapping every
+  row to Odo's. Thirteen departures from Odo's plan are listed with their
+  reasons (§8), among them two facts the tree has moved past
+  (`exceptionLevelFromSpsr` is gone; the next label is 67) and the PSCI
+  conduit row, whose EL1 remainder stays WS-BP BP8's.
+- **Queue.** After WS-FZ, the last in the queue: the owner's choice on a
+  card that also offered opening right after WS-SX (Odo's suggestion).
+- **Registered.** The workstream registry row and the table C row (the Lean
+  runtime as a crate, VZ1.1, due before Odo's VM2.3); a table B row for the
+  missing loader of separately built user programs (Odo X2), owned by SM10's
+  root task; a PLANNED section in `docs/agent_guide/WORKSTREAM_CONTEXT.md`; a
+  GitBook roadmap row.
+
 ## v0.37.75 — A call answered by nothing resumes at its `SVC` (WS-SX SX45)
 
 SX45.1 resumes a thread stopped inside its own system call where seL4
