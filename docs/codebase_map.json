@@ -4,10 +4,10 @@
     "name": "hatter6822/seLe4n",
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
-      "branch": "unreferenced-theorems-deleted",
-      "commit_sha": "690df6beb0780115b0efce7c76c85dad78aa8192",
-      "tree_sha": "d8104b08ee224b65487576587e7c1531fd7ac09e",
-      "committed_at_utc": "2026-12-01T05:47:23+00:00"
+      "branch": "main",
+      "commit_sha": "6c597c5f2e7e3a3a62bb845bd568cb1e8904c2db",
+      "tree_sha": "2ccd285bfcf3c046f0522a06328a4313aaec090c",
+      "committed_at_utc": "2026-12-01T07:02:43-05:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e42e591b978b47e6e6541eb15988b3f313fcd9e49364a51be5e36661dee43703"
+    "source_digest": "a0c3a6e723141890345075cb2d7fbf2ead7c87c1caa841a4a77c514f7c32662b"
   },
   "summary": {
     "module_count": 803,
