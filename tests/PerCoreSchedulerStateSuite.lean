@@ -174,7 +174,7 @@ example (s : SchedulerState) (c c' : CoreId) (h : c ≠ c') (v : SeLe4n.DomainId
 -- SM4.B.phase-2 ALGEBRA COMPOSITION: a multi-field write reads back per field
 -- (the `_self` lemmas) AND frames the untouched fields (the cross-field
 -- lemmas), all through real `@[simp]`-driven reduction of a 3-setter chain.
-theorem setterChain_readsBack_and_frames (s : SchedulerState) (c : CoreId) (tid : SeLe4n.ThreadId)
+example (s : SchedulerState) (c : CoreId) (tid : SeLe4n.ThreadId)
     (d : SeLe4n.DomainId) (n : Nat) :
     let s' := ((s.setCurrentOnCore c (some tid)).setActiveDomainOnCore c d).setDomainTimeRemainingOnCore c n
     s'.currentOnCore c = some tid ∧ s'.activeDomainOnCore c = d

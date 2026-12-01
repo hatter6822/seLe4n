@@ -704,6 +704,20 @@ turned out to need. -/
     | some w => .toWaiter w
     | none => .stored
 
+/-- WS-SM SM9.D.10: the classification agrees with the resolver the delivery
+itself uses, so the plan tags the object the delivery reaches. -/
+theorem signalDelivery_agrees_with_receiver (st : SystemState) (nid : SeLe4n.ObjId) :
+    (match signalDelivery st nid with
+     | .stored => none
+     | .toWaiter w => some w
+     | .toBound t => some t) = declassifiedSignalReceiver? st nid := by
+  unfold signalDelivery declassifiedSignalReceiver?
+  cases hb : boundDeliveryTarget? st nid with
+  | some p => obtain ⟨t, ep⟩ := p; simp
+  | none => cases hw : notificationSignalWaiter? st nid with
+            | some w => simp
+            | none => simp
+
 /-- WS-SM SM9.D.10: no resolved receiver is exactly the `stored` case — the
 bridge between the classifier and the resolver every consumer's hypotheses are
 stated against. -/

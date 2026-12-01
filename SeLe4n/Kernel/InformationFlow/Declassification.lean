@@ -188,6 +188,20 @@ theorem declassificationEventOnCore_timestamp
     (declassificationEventOnCore c actor srcDomain dstDomain targetId epoch position
       predecessorWords).timestamp = epoch + position := rfl
 
+/-- WS-SM SM9.C.1: the recorded actor is the one the producer resolved — the
+field is carried, never derived from the flow endpoints.
+
+Load-bearing for the same reason `declassificationEventOnCore_originatingCore`
+is: the tempting way to add the field is to default it to the source domain,
+which would compile everywhere and be silently wrong for any event whose flow
+source is not its actor. -/
+theorem declassificationEventOnCore_actor
+    (c : CoreId) (actor : DeclassificationActor) (srcDomain dstDomain : SecurityDomain)
+    (targetId : SeLe4n.ObjId) (epoch : Nat) (position : Nat)
+    (predecessorWords : TaintWords) :
+    (declassificationEventOnCore c actor srcDomain dstDomain targetId epoch position
+      predecessorWords).actor = actor := rfl
+
 /-- WS-SM SM9.D.13a: the recorded snapshot is the one the producer resolved —
 carried, never derived from the trail or from the live table.
 
@@ -237,6 +251,22 @@ per producer. -/
 abbrev declassificationActorOf (ctx : GenericLabelingContext) (tid : SeLe4n.ThreadId) :
     DeclassificationActor :=
   { subject := tid, domain := ctx.threadDomainOf tid }
+
+/-- WS-SM SM9.C.1: **for a single-hop downgrade the actor and the flow source
+coincide** — which is why the conflation SM8.C carried went unnoticed.
+
+Stated over `declassificationActorOf`, the constructor the `.declassify` entry
+point uses, so it is a fact about that producer rather than an assumption about
+producers in general: an event whose flow source is not its actor (the
+declassified signal's second hop, deleted at `v0.37.37`) is the case where the
+two separate. -/
+theorem declassifyStoreEvent_singleHop_actor_domain_eq_src
+    (c : CoreId) (ctx : GenericLabelingContext) (tid : SeLe4n.ThreadId)
+    (dstDomain : SecurityDomain) (targetId : SeLe4n.ObjId) (st : SystemState) :
+    (declassifyStoreEvent c (declassificationActorOf ctx tid) (ctx.threadDomainOf tid)
+      dstDomain targetId st).actor.domain =
+      (declassifyStoreEvent c (declassificationActorOf ctx tid) (ctx.threadDomainOf tid)
+        dstDomain targetId st).srcDomain := rfl
 
 /-- WS-SM SM8.C.3: the subject core `c` is running, if any — the identity half
 of the attribution the domain reader above resolves. -/
@@ -802,6 +832,15 @@ instance (st : SystemState) : Decidable (declassificationTrailWellFormed st = tr
 epoch-relative predicate reduces to SM8.C's 0-anchored one. -/
 @[simp] theorem default_declassificationTrailWellFormed :
     declassificationTrailWellFormed (default : SystemState) = true := rfl
+
+/-- WS-SM SM9.A.1a: a never-drained trail's epoch-relative well-formedness *is*
+SM8.C's 0-anchored predicate — so nothing proved before drain existed has to be
+re-derived, it is this theorem's `epoch = 0` instance. -/
+theorem declassificationTrailWellFormed_of_epoch_zero (st : SystemState)
+    (hEpoch : st.declassificationAuditEpoch = 0) :
+    declassificationTrailWellFormed st =
+      declassificationAuditLogWellFormed st.declassificationAuditLog := by
+  simp [declassificationTrailWellFormed, declassificationAuditLogWellFormed, hEpoch]
 
 /-- WS-ZA ZA5.10: a trail record below capacity keeps the timestamp discipline:
 the ring's record is the list append (`declassifyStoreTrail_toList`), the epoch

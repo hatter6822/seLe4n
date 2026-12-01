@@ -399,6 +399,28 @@ theorem revokeServiceByRecordedRegistration_revokeService {epId : SeLe4n.ObjId} 
   obtain ⟨_, _, _, h⟩ := revokeServiceByRecordedRegistration_ok h
   exact ⟨_, h⟩
 
+/-- No registration under a service id: its endpoint records none. -/
+theorem recordedRegistrationPresent_of_none {st : SystemState} {sid : ServiceId}
+    (h : st.serviceRegistry[sid]? = none) :
+    recordedRegistrationPresent st (SeLe4n.ObjId.ofNat sid.toNat) = false := by
+  rw [recordedRegistrationPresent_eq_isSome, h]; rfl
+
+/-- R4-C.1 (M-14): Service registration without Write right returns `illegalAuthority`
+    when targeting an existing endpoint. -/
+theorem registerService_error_no_write_right
+    (st : SystemState) (reg : ServiceRegistration)
+    (hNoDup : st.serviceRegistry[reg.sid]? = none)
+    (hHasIface : st.interfaceRegistry[reg.iface.ifaceId]? ≠ none)
+    (epId : SeLe4n.ObjId) (ep : Endpoint)
+    (hTarget : reg.endpointCap.target = .object epId)
+    (hEp : st.objects[epId]? = some (.endpoint ep))
+    (hNoWrite : Capability.hasRight reg.endpointCap .write = false) :
+    registerService reg st = .error .illegalAuthority := by
+  unfold registerService
+  simp only [recordedRegistrationPresent_of_none hNoDup, hHasIface, hTarget]
+  repeat' split
+  all_goals (simp_all; try (rename_i hne heq; exact hne _ heq.symm))
+
 -- ============================================================================
 -- Theorems: error conditions, success post-conditions, frame lemmas
 -- ============================================================================

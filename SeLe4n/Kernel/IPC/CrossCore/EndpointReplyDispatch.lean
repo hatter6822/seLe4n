@@ -1111,6 +1111,17 @@ theorem endpointReplyCrossCoreDispatchChecked_flow_allowed
       = endpointReplyCrossCoreDispatch replier target msg executingCore st keep := by
   simp [endpointReplyCrossCoreDispatchChecked, hAllow]
 
+/-- WS-SM SM6.C: when the reply leg flow is permitted, the checked reply dispatch
+is exactly the unchecked cross-core dispatch — the guard is a pure precondition.
+The single-gate companion of the `.replyRecv` flow-allowed lemma. -/
+theorem endpointReplyCrossCoreDispatchChecked_eq_unchecked_of_flow
+    (ctx : LabelingContext) (replier target : SeLe4n.ThreadId) (msg : IpcMessage)
+    (executingCore : CoreId) (st : SystemState)
+    (hAllow : securityFlowsTo (ctx.threadLabelOf replier) (ctx.threadLabelOf target) = true) :
+    endpointReplyCrossCoreDispatchChecked ctx replier target msg executingCore st
+      = endpointReplyCrossCoreDispatch replier target msg executingCore st :=
+  endpointReplyCrossCoreDispatchChecked_flow_allowed ctx replier target msg executingCore st hAllow
+
 -- ============================================================================
 -- §5  SM6.C.9 — Reply donation-chain length bound (donation k > 2)
 -- ============================================================================

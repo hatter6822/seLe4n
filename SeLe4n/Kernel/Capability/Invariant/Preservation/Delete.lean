@@ -160,6 +160,17 @@ theorem capabilityInvariantBundle_of_off_cdt_update
     cnodeCapGeometry_of_objects_eq st _ hDepthPre hObjEq,
     hObjEq ▸ hObjInvPre, capTargetKindBacked_of_objects_eq hObjEq hRCPV⟩
 
+/-- Helper: CDT-only state updates preserve capabilityInvariantBundle,
+given that the new CDT is acyclic and names no slot the old one did not. -/
+theorem capabilityInvariantBundle_of_cdt_update
+    (st : SystemState) (cdt' : CapDerivationTree)
+    (hInv : capabilityInvariantBundle st)
+    (hAcyclic' : cdt'.edgeWellFounded)
+    (hSub : ∀ ref, cdt'.mentions ref → st.cdt.mentions ref) :
+    capabilityBundleOffLinks { st with cdt := cdt' } :=
+  capabilityInvariantBundle_of_off_cdt_update st (fun _ => False) cdt'
+    (hInv.off _) hAcyclic' hSub fun _ h => h.elim
+
 /-- WS-E2 / H-01: Compositional preservation of `cspaceDeleteSlot`.
 Delegates to `cspaceDeleteSlotCore_preserves_capabilityInvariantBundleOff`, then
 the splice takes the emptied slot out of the tree and keeps it acyclic. -/

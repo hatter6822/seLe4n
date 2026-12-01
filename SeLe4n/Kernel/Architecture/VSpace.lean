@@ -670,6 +670,49 @@ theorem resolveAsidRoot_of_asidTable_entry
   unfold resolveAsidRoot SystemState.getVSpaceRoot?
   simp [hTable, hObj, hAsid]
 
+/-- AJ4-B: `vspaceMapPage` does not modify the TLB — page table changes are
+    decoupled from TLB state. The TLB is only modified by the subsequent flush
+    in `vspaceMapPageWithFlush`. -/
+theorem vspaceMapPage_tlb_eq
+    (st st' : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (paddr : SeLe4n.PAddr) (perms : PagePermissions)
+    (hStep : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
+    st'.tlb = st.tlb := by
+  unfold vspaceMapPage at hStep
+  cases hRes : resolveAsidRoot st asid with
+  | none => rw [hRes] at hStep; simp at hStep
+  | some val =>
+    obtain ⟨rootId, root⟩ := val
+    rw [hRes] at hStep; simp at hStep
+    split at hStep
+    · simp at hStep
+    · split at hStep
+      · simp at hStep
+      · cases hMap : root.mapPage vaddr paddr perms with
+        | none => rw [hMap] at hStep; simp at hStep
+        | some root' =>
+          rw [hMap] at hStep; simp at hStep
+          unfold storeObject at hStep; cases hStep
+          rfl
+
+/-- AJ4-B: `vspaceUnmapPage` does not modify the TLB. -/
+theorem vspaceUnmapPage_tlb_eq
+    (st st' : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (hStep : vspaceUnmapPage asid vaddr st = .ok ((), st')) :
+    st'.tlb = st.tlb := by
+  unfold vspaceUnmapPage at hStep
+  cases hRes : resolveAsidRoot st asid with
+  | none => rw [hRes] at hStep; simp at hStep
+  | some val =>
+    obtain ⟨rootId, root⟩ := val
+    rw [hRes] at hStep; simp at hStep
+    cases hUnmap : root.unmapPage vaddr with
+    | none => rw [hUnmap] at hStep; simp at hStep
+    | some root' =>
+      rw [hUnmap] at hStep; simp at hStep
+      unfold storeObject at hStep; cases hStep
+      rfl
+
 -- ============================================================================
 -- storeObject preservation lemmas for VSpace operations
 -- ============================================================================

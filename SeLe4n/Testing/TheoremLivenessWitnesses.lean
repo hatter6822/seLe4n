@@ -35,7 +35,12 @@ and anchor roots, and requires each verdict the name states:
 * `sourceNamedWitness`: named in a `simp only` list of `sourceNamer` that never
   fires, so live through the module's `.ilean` though no proof term names it;
 * `rflSimpWitness`: a `@[simp]` lemma that holds by `rfl`, named by nothing,
-  live because `simp` uses such a lemma without leaving a reference.
+  live because `simp` uses such a lemma without leaving a reference;
+* `exampleRootedWitness`: a `@[simp]` lemma no declaration and no source
+  names, which `simp` uses in an `example` of the gate's own test module, so
+  live through that `example`'s elaborated term alone;
+* `libraryExampleWitness`: the same, used by an `example` of this library
+  module, so live through a library `example`'s elaborated term alone.
 
 `SeLe4n.Testing.TheoremLivenessFrozenWitness` holds the frozen-stack witness.
 -/
@@ -84,5 +89,22 @@ def sourceNamer : Nat := by
   | exact 0
 
 @[simp] theorem rflSimpWitness : witnessUser = 0 := rfl
+
+/-- What `exampleRootedWitness` rewrites; the gate's test module states the
+goal its `example` closes with `simp`. -/
+def exampleWitnessValue (n : Nat) : Nat := if n = n then n else 0
+
+@[simp] theorem exampleRootedWitness (n : Nat) : exampleWitnessValue n = n := by
+  simp [exampleWitnessValue]
+
+/-- What `libraryExampleWitness` rewrites. -/
+def libraryExampleValue (n : Nat) : Nat := if n = n then n else 0
+
+@[simp] theorem libraryExampleWitness (n : Nat) : libraryExampleValue n = n := by
+  simp [libraryExampleValue]
+
+-- `simp` closes this goal with `libraryExampleWitness`, which no declaration
+-- and no source names.
+example (n : Nat) : libraryExampleValue n = n := by simp
 
 end SeLe4n.Testing.TheoremLivenessWitnesses

@@ -21510,8 +21510,9 @@ run_check "INVARIANT" rg -n '^theorem anchoredWitness : True := trivial$' SeLe4n
 # the gate's anchor lines, read on the code view, must leave it unrooted.
 run_check "INVARIANT" rg -n 'commentOnlyAnchorMarker' SeLe4n/Testing/TheoremLivenessWitnesses.lean
 run_check "INVARIANT" rg -n '^run_check_with_timeout "TRACE" python3 "\$\{SCRIPT_DIR\}/check_theorem_liveness\.py"$' scripts/test_tier2_negative.sh
-run_check "INVARIANT" rg -n '^    let codeRoots := constantRoots env csimp consts \+\+ censusRoots \+\+ testNames \+\+ \(← implicitSimpRoots pop\)$' tests/TheoremLivenessGate.lean
-run_check "INVARIANT" rg -n '^  for m in mods do fwd := addEdges fwd \(← sourceEdges env index m\)$' tests/TheoremLivenessGate.lean
+run_check "INVARIANT" rg -U -n '^    let codeRoots := constantRoots env csimp consts \+\+ censusRoots \+\+ testNames \+\+ testExamples \+\+\n      libraryExamples \+\+ \(← implicitSimpRoots pop\)$' tests/TheoremLivenessGate.lean
+run_check "INVARIANT" rg -U -n '^    let \(cross, own, unowned\) ← sourceRefs env index m\n    fwd := addEdges fwd cross$' tests/TheoremLivenessGate.lean
+run_check "INVARIANT" rg -n '^        fwd := addEdges fwd \(confirmed \(candidates\.getD m #\[\]\) \(\(more\.getD m \{\}\)\.named\)\)$' tests/TheoremLivenessGate.lean
 run_check "INVARIANT" rg -n '^    let v := classify env fwd pop \(codeRoots \+\+ anchored\)$' tests/TheoremLivenessGate.lean
 run_check "INVARIANT" rg -n '^  failures := failures \+\+ reconcile v\.unrooted pins anchorOnly$' tests/TheoremLivenessGate.lean
 run_check "INVARIANT" rg -n '^            got = anchors\.classify_search\(line\)$' scripts/theorem_anchor_lines.py

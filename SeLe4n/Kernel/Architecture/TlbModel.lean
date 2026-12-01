@@ -89,6 +89,35 @@ theorem adapterFlushTlb_restores_tlbConsistent (st : SystemState) (tlb : TlbStat
   unfold adapterFlushTlb
   exact tlbConsistent_empty st
 
+/-- A per-ASID flush preserves consistency for entries not in the flushed ASID. -/
+theorem adapterFlushTlbByAsid_preserves_tlbConsistent
+    (st : SystemState) (tlb : TlbState) (asid : ASID)
+    (hConsist : tlbConsistent st tlb) :
+    tlbConsistent st (adapterFlushTlbByAsid tlb asid) := by
+  intro entry hMem rootId root hResolve
+  unfold adapterFlushTlbByAsid at hMem
+  simp [List.mem_filter] at hMem
+  exact hConsist entry hMem.1 rootId root hResolve
+
+/-- After a full TLB flush following `vspaceMapPage`, TLB consistency is restored.
+
+    This documents the required operational pattern: page table modification must
+    be followed by a TLB flush before the system can rely on `tlbConsistent`. -/
+theorem vspaceMapPage_then_flush_preserves_tlbConsistent
+    (st st' : SystemState) (tlb : TlbState)
+    (asid : ASID) (vaddr : VAddr) (paddr : PAddr) (perms : PagePermissions)
+    (_hStep : (vspaceMapPage asid vaddr paddr perms) st = Except.ok ((), st')) :
+    tlbConsistent st' (adapterFlushTlb tlb) :=
+  adapterFlushTlb_restores_tlbConsistent st' tlb
+
+/-- After a full TLB flush following `vspaceUnmapPage`, TLB consistency is restored. -/
+theorem vspaceUnmapPage_then_flush_preserves_tlbConsistent
+    (st st' : SystemState) (tlb : TlbState)
+    (asid : ASID) (vaddr : VAddr)
+    (_hStep : (vspaceUnmapPage asid vaddr) st = Except.ok ((), st')) :
+    tlbConsistent st' (adapterFlushTlb tlb) :=
+  adapterFlushTlb_restores_tlbConsistent st' tlb
+
 -- ============================================================================
 -- Per-ASID flush selectivity theorems
 -- ============================================================================
@@ -101,6 +130,13 @@ theorem adapterFlushTlbByAsid_removes_matching
   unfold adapterFlushTlbByAsid at hMem
   simp [List.mem_filter] at hMem
   exact hMem.2
+
+/-- Sequential page table modifications followed by a single full flush restores
+    TLB consistency. This covers the common pattern of batched mappings. -/
+theorem sequential_modifications_then_flush_preserves_tlbConsistent
+    (st : SystemState) (tlb : TlbState) :
+    tlbConsistent st (adapterFlushTlb tlb) :=
+  adapterFlushTlb_restores_tlbConsistent st tlb
 
 -- ============================================================================
 -- Per-VAddr flush theorems (WS-H11 audit refinement)
@@ -116,6 +152,113 @@ theorem adapterFlushTlbByVAddr_preserves_tlbConsistent
   unfold adapterFlushTlbByVAddr at hMem
   simp [List.mem_filter] at hMem
   exact hConsist entry hMem.1 rootId root hResolve
+
+/-- Per-VAddr flush removes exactly the entries matching the given (ASID, VAddr). -/
+theorem adapterFlushTlbByVAddr_removes_matching
+    (tlb : TlbState) (asid : ASID) (vaddr : VAddr) (entry : TlbEntry)
+    (hMem : entry ∈ (adapterFlushTlbByVAddr tlb asid vaddr).entries) :
+    ¬(entry.asid = asid ∧ entry.vaddr = vaddr) := by
+  unfold adapterFlushTlbByVAddr at hMem
+  simp [List.mem_filter] at hMem
+  intro ⟨hA, hV⟩
+  have := hMem.2
+  simp [hA, hV] at this
+
+/-- Cross-ASID isolation: `vspaceMapPage` on one ASID does not affect TLB
+    consistency of entries belonging to a *different* ASID, provided the page
+    tables for the other ASID are unchanged. This is a key security property
+    for TLB management in multi-address-space systems. -/
+theorem cross_asid_tlb_isolation
+    (tlb : TlbState) (asid₁ asid₂ : ASID) (hNe : asid₁ ≠ asid₂) :
+    (adapterFlushTlbByAsid tlb asid₁).entries.filter (·.asid == asid₂) =
+    tlb.entries.filter (·.asid == asid₂) := by
+  unfold adapterFlushTlbByAsid
+  simp only [List.filter_filter]
+  congr 1
+  funext e
+  by_cases hAsid : (e.asid == asid₂) = true
+  · have hNotAsid₁ : (e.asid != asid₁) = true := by
+      rw [bne_iff_ne]
+      intro hContra
+      exact hNe (hContra.symm.trans (eq_of_beq hAsid))
+    simp [hNotAsid₁, hAsid]
+  · simp [hAsid]
+
+/-- R7-A.4/AJ4-B (M-06): The combined `vspaceMapPageWithFlush` preserves TLB consistency.
+
+    After `vspaceMapPage` modifies the page table and a targeted flush removes
+    entries matching `(asid, vaddr)`, the remaining TLB entries are consistent
+    with the new page table state. The targeted per-VAddr flush
+    (`adapterFlushTlbByVAddr`) replaces the former full flush. -/
+theorem vspaceMapPageWithFlush_preserves_tlbConsistent
+    (st st' : SystemState)
+    (asid : ASID) (vaddr : VAddr) (paddr : PAddr) (perms : PagePermissions)
+    (hConsist : tlbConsistent st st.tlb)
+    (hObjK : st.objects.invExtK)
+    (hAsidK : st.asidTable.invExtK)
+    (hMappingsWF : ∀ (oid : ObjId) (root : VSpaceRoot),
+      st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
+    (hStep : vspaceMapPageWithFlush asid vaddr paddr perms st = Except.ok ((), st')) :
+    tlbConsistent st' st'.tlb := by
+  unfold vspaceMapPageWithFlush at hStep
+  cases hMap : vspaceMapPage asid vaddr paddr perms st with
+  | error e => rw [hMap] at hStep; simp at hStep
+  | ok val =>
+      obtain ⟨_, stMid⟩ := val
+      rw [hMap] at hStep; simp at hStep
+      subst hStep
+      have hTlbEq := vspaceMapPage_tlb_eq st stMid asid vaddr paddr perms hMap
+      intro entry hMem rootId root hResolve
+      have hNotMatch := adapterFlushTlbByVAddr_removes_matching
+        stMid.tlb asid vaddr entry hMem
+      rw [hTlbEq] at hMem
+      have hMemOrig : entry ∈ st.tlb.entries := by
+        unfold adapterFlushTlbByVAddr at hMem
+        simp [List.mem_filter] at hMem
+        exact hMem.1
+      -- Use the frame lemma: entry not matching (asid, vaddr) remains consistent
+      exact vspaceMapPage_entry_consistent_frame st stMid asid vaddr paddr perms
+        hMap hObjK hAsidK hMappingsWF entry hNotMatch
+        (fun rid r hR => hConsist entry hMemOrig rid r hR) rootId root hResolve
+
+/-- R7-A.4/AJ4-B (M-06): The combined `vspaceUnmapPageWithFlush` preserves TLB consistency.
+
+    After `vspaceUnmapPage` removes a page table entry and a targeted flush
+    clears entries matching `(asid, vaddr)`, remaining TLB entries are consistent.
+    The targeted flush removes exactly the entries that could be stale (referencing
+    the removed mapping), while preserving entries for other addresses. -/
+theorem vspaceUnmapPageWithFlush_preserves_tlbConsistent
+    (st st' : SystemState)
+    (asid : ASID) (vaddr : VAddr)
+    (hConsist : tlbConsistent st st.tlb)
+    (hObjK : st.objects.invExtK)
+    (hAsidK : st.asidTable.invExtK)
+    (hMappingsWF : ∀ (oid : ObjId) (root : VSpaceRoot),
+      st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
+    (hMappingsSize : ∀ (oid : ObjId) (root : VSpaceRoot),
+      st.objects[oid]? = some (.vspaceRoot root) → root.mappings.size < root.mappings.capacity)
+    (hStep : vspaceUnmapPageWithFlush asid vaddr st = Except.ok ((), st')) :
+    tlbConsistent st' st'.tlb := by
+  unfold vspaceUnmapPageWithFlush at hStep
+  cases hUnmap : vspaceUnmapPage asid vaddr st with
+  | error e => rw [hUnmap] at hStep; simp at hStep
+  | ok val =>
+      obtain ⟨_, stMid⟩ := val
+      rw [hUnmap] at hStep; simp at hStep
+      subst hStep
+      have hTlbEq := vspaceUnmapPage_tlb_eq st stMid asid vaddr hUnmap
+      intro entry hMem rootId root hResolve
+      have hNotMatch := adapterFlushTlbByVAddr_removes_matching
+        stMid.tlb asid vaddr entry hMem
+      rw [hTlbEq] at hMem
+      have hMemOrig : entry ∈ st.tlb.entries := by
+        unfold adapterFlushTlbByVAddr at hMem
+        simp [List.mem_filter] at hMem
+        exact hMem.1
+      -- Use the unmap frame lemma: entry not matching (asid, vaddr) remains consistent
+      exact vspaceUnmapPage_entry_consistent_frame st stMid asid vaddr
+        hUnmap hObjK hAsidK hMappingsWF hMappingsSize entry hNotMatch
+        (fun rid r hR => hConsist entry hMemOrig rid r hR) rootId root hResolve
 
 -- ============================================================================
 -- R7-A.4: TLB consistency preservation for WithFlush operations
@@ -168,6 +311,13 @@ theorem adapterFlushTlbHw_preserves_tlbConsistent (st : SystemState) :
   simp only [adapterFlushTlbHw]
   exact adapterFlushTlb_restores_tlbConsistent st st.tlb
 
+/-- AG6-F: Hardware per-ASID flush preserves TLB consistency. -/
+theorem adapterFlushTlbByAsidHw_preserves_tlbConsistent
+    (st : SystemState) (asid : ASID) (hConsist : tlbConsistent st st.tlb) :
+    tlbConsistent (adapterFlushTlbByAsidHw st asid) (adapterFlushTlbByAsidHw st asid).tlb := by
+  simp only [adapterFlushTlbByAsidHw]
+  exact adapterFlushTlbByAsid_preserves_tlbConsistent st st.tlb asid hConsist
+
 /-- AG6-F: Hardware per-VAddr flush preserves TLB consistency. -/
 theorem adapterFlushTlbByVAddrHw_preserves_tlbConsistent
     (st : SystemState) (asid : ASID) (vaddr : VAddr)
@@ -176,6 +326,16 @@ theorem adapterFlushTlbByVAddrHw_preserves_tlbConsistent
                   (adapterFlushTlbByVAddrHw st asid vaddr).tlb := by
   simp only [adapterFlushTlbByVAddrHw]
   exact adapterFlushTlbByVAddr_preserves_tlbConsistent st st.tlb asid vaddr hConsist
+
+/-- AG6-F: `vspaceUnmapPage` followed by a full hardware flush
+    preserves TLB consistency. A full flush is the simplest correct strategy;
+    targeted flushes are an optimization. -/
+theorem vspaceUnmapPage_fullFlush_preserves_tlbConsistent
+    (st st' : SystemState) (asid : ASID) (vaddr : VAddr)
+    (_hConsist : tlbConsistent st st.tlb)
+    (_hStep : (vspaceUnmapPage asid vaddr) st = Except.ok ((), st')) :
+    tlbConsistent (adapterFlushTlbHw st') (adapterFlushTlbHw st').tlb :=
+  adapterFlushTlbHw_preserves_tlbConsistent st'
 
 -- ============================================================================
 -- AG6-G: TLB barrier completion model

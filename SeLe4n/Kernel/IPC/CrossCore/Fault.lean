@@ -788,6 +788,24 @@ theorem faultDeliverOnCoreChecked_flow_allowed (ctx : LabelingContext)
       faultDeliverOnCore st tid f fctx c := by
   simp [faultDeliverOnCoreChecked, hRes, hAllow]
 
+/-- WS-RR RR4.20: a delivery the checked arm performed had its flow admitted
+by the **global lattice**, not merely by an endpoint override — the gate's
+shape guarantees it, so no misconfigured endpoint policy can widen the
+lattice on the fault path. -/
+theorem faultDeliverOnCoreChecked_delivered_flows (ctx : LabelingContext)
+    (st : SystemState) (tid : SeLe4n.ThreadId) (f : Fault) (fctx : FaultContext)
+    (c : CoreId) (tgt : FaultHandlerTarget) (epId : SeLe4n.ObjId)
+    (hRes : resolveFaultHandler st tid = .ok tgt)
+    (hDelivered : (faultDeliverOnCoreChecked ctx st tid f fctx c).2.disposition
+      = .delivered epId) :
+    securityFlowsTo (ctx.threadLabelOf tid) (ctx.endpointLabelOf tgt.endpoint) = true := by
+  by_cases hGate : endpointFlowGate ctx tgt.endpoint (ctx.threadLabelOf tid)
+      (ctx.endpointLabelOf tgt.endpoint) = true
+  · exact endpointFlowGate_implies_securityFlowsTo ctx tgt.endpoint _ _ hGate
+  · rw [faultDeliverOnCoreChecked_flow_denied ctx st tid f fctx c tgt hRes
+      (by simpa using hGate)] at hDelivered
+    exact absurd hDelivered (by simp)
+
 -- ============================================================================
 -- §6  WS-RR RR8.12 Cut C3a — the live `.reply` ARM's scheduler-domain footprint
 -- ============================================================================

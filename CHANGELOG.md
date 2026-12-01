@@ -9,9 +9,11 @@ that reason.
   theorems (493 pinned, 10 that the deletions left unrooted).
 - **Wave 2**, the 182 modules with more: 1,943 theorems (1,886 pinned, 57
   left unrooted by the deletions, found over three gate runs).
-- **In all, 2,446 theorems are deleted.**  The gate classifies 24,347
-  theorems (26,793 at `v0.37.79`), and the pin falls from 3,401 entries to
-  1,011.  Section headers left covering nothing are removed with them.
+- **In all, 2,446 theorems were deleted and 143 of them restored** (the
+  security theorems and the helpers they need; see below), so 2,303 stay
+  deleted.  The gate classifies 24,490 theorems (26,793 at `v0.37.79`), and
+  the pin falls from 3,401 entries to 1,138: 1,000 kept with their own
+  reason and 138 the gate fix exposed.  Section headers left covering nothing are removed with them.
 - **Kept, each pinned with its reason:**
   - what the claim index or the spec names;
   - the closed statements, which are build-time checks;
@@ -26,16 +28,71 @@ that reason.
     kernel image (`scripts/kernel_image_survivors.json`), so the image does
     not change;
   - and what a kept theorem names.
-- **A test `example`'s proof is not kept, so the gate cannot see its uses.**
-  Two `@[simp]` lemmas that only `simp` in an example of
-  `tests/PerCoreSchedulerStateSuite.lean` used were deleted, and that test
-  module stopped building.  The lemmas are restored, and the example is now
-  the named theorem `setterChain_readsBack_and_frames`, which roots them.
-- **The gate's `.ilean` attribution moves when neighbours are deleted.**
-  After each deletion, some theorems that were live became unrooted and
-  some pinned ones became live.  Each case was deleted, kept or unpinned
-  by the same rules.  Three `@[ext]` lemmas (`Priority.ext`, `Deadline.ext`,
-  `ServiceId.ext`) changed liveness between runs.
+- **The gate now reads what an `example` proves with.**  An `example` leaves
+  no constant, and its `.ilean` records only what its syntax names, so a
+  lemma that `simp` used inside an `example` looked dead.  Two `@[simp]`
+  lemmas used that way in `tests/PerCoreSchedulerStateSuite.lean` were
+  deleted, and the suite stopped building; they are restored.  The gate now
+  runs `scanModule` (`SeLe4n.Testing.TheoremLiveness`) in a process of its
+  own for every test and snippet module and for every library module whose
+  `.ilean` records a use outside a declaration.  The scan elaborates each
+  `example` with Lean's own frontend and credits the constants of its
+  elaborated terms.  The suite's example stays an `example`.  Two planted
+  witnesses must be rooted, and rooted by nothing but an `example`:
+  `exampleRootedWitness` (an `example` in the gate's test module) and
+  `libraryExampleWitness` (one in a library module).
+- **The verdicts no longer move when an unrelated line moves.**  The
+  liveness of `Priority.ext`, `Deadline.ext` and `ServiceId.ext` changed
+  between builds, never between runs over one build: three runs over one
+  tree print identical output.  The cause is Lean's `.ilean`.  Under
+  asynchronous elaboration, two declarations' bodies can draw the same
+  `FVarId`.  `combineIdents` then merges a local `h` of one declaration
+  into the constant that another declaration's local stood for, and records
+  every use of `h` as a use of that constant.  For example, `ObjId.ext`'s
+  `h` was recorded as a use of `Deadline.ext`.  The collapse can land only
+  on a constant of the module itself, and it moves whenever the module is
+  edited.  The gate now credits a use of another module's constant as
+  recorded, but a use of the module's own constant only once the scan
+  confirms it: the declaration's own source must resolve to that constant
+  through `resolveGlobalName`, in the scope the commands before it set.
+  Modules are scanned until no candidate into a theorem without a code
+  root is left.  A planted check requires a candidate that the source does
+  not name to be dropped, and one that it names to be kept; the existing
+  `sourceNamedWitness` is kept through a confirmed candidate.  The
+  duplicates report is printed in name order.  The Tier 3 anchors that pin
+  the gate's wiring now pin the cross-module edges, the confirmation step
+  and the example roots.  The gate takes about four minutes, up from one
+  and a half.
+- **The fix exposes theorems the collapse had kept alive.**  Nineteen
+  pins went stale and are removed, among them `perCoreTimerTheorems_count`,
+  which an `example` uses.  138 theorems are newly unrooted;
+  each is pinned with that reason, and deleting or rooting them is the new
+  SX49.3.
+- **The deleted security theorems are back, with a code root.**  A theorem
+  that states a security property is a claim: nothing naming it means it
+  has no root yet, not that it is dead.  The following are restored, with
+  the deleted helpers they need:
+  - the per-operation non-interference and projection lemmas;
+  - the enforcement soundness, sufficiency and flow-denial results;
+  - the flow-lattice and labeling-context laws;
+  - the priority and MCP authority bounds;
+  - TLB and ASID isolation and W^X;
+  - the cross-core observational-atomicity theorems.
+
+  These include `cross_asid_tlb_isolation`, `wxInvariant_fourLayer_defense`,
+  `setPriority_authority_bounded`, `setMCPriority_authority_bounded` and
+  `timerTick_preserves_lowEquivalent`.  Four private per-operation
+  non-interference theorems in `InformationFlow/Invariant/Operations.lean`
+  are made public so that a census can name them.
+
+  `SeLe4n.Testing.SecurityTheoremCensus` (a Tier 1 target) names 159
+  security theorems by double-backtick name, grouped by property.  It
+  requires each to be a theorem, listed once, that rests on Lean's three
+  axioms at most; it asks "is this a theorem" through the liveness
+  library's `isTheoremInfo`, and its one `run_cmd` is pinned in the
+  de-threading gate's machinery pins.  That roots the restored theorems and the security
+  results the ilean fix exposed.  The claim index has no section for a
+  register of this kind, so it gains no row.
 - **Compiled code is unchanged.**  The compiled-reach gate still reaches
   4,225 declarations from the image's 16 roots, and the state-hold gate
   still finds 4,030 holds in 1,106 entries.  The compiled-reach pin loses

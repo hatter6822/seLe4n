@@ -32,6 +32,14 @@ never a code root (WS-SX SX47, D75).  `--print` lists, with each one's module an
 source lines, the unrooted theorems, those live only through an anchor (a
 matched line or a snippet module's name), and each exact copy of another classified theorem (its type
 equal up to universe names) beside the theorem it copies.
+
+`scanModule` runs in a process of its own per module (`--scan M`, this
+executable), several at once: every test and snippet module, every library
+module whose `.ilean` records a use outside a declaration (an `example`), the
+witness module, and then, until none is left, every library module holding a
+`sourceRefs` candidate into a theorem no code root reaches yet.  A candidate
+the module's source does not confirm is dropped, so a verdict never rests on
+the `.ilean`'s collapse of a local into one of the module's constants.
 -/
 
 /-- The frozen stack's modules (WS-FZ keeps them): a module under one of these is
@@ -48,6 +56,11 @@ def frozenWitnessModule : Name := `SeLe4n.Testing.TheoremLivenessFrozenWitness
 -- The gate's own test-module witness: this `#check` is the only thing that
 -- names `testRootedWitness`, and it leaves no constant, only an `.ilean` use.
 #check @SeLe4n.Testing.TheoremLivenessWitnesses.testRootedWitness
+
+-- The test-module `example` witness: `simp` closes this goal with
+-- `exampleRootedWitness`, which nothing names, and the `example` leaves no
+-- constant; only its elaborated term holds the lemma.
+example (n : Nat) : SeLe4n.Testing.TheoremLivenessWitnesses.exampleWitnessValue n = n := by simp
 
 def coreCtx : Core.Context := { fileName := "<theorem-liveness gate>", fileMap := default, maxHeartbeats := 0 }
 
@@ -69,19 +82,22 @@ def constantRoots (env : Environment) (csimp : NameHashSet) (consts : Array (Nam
   return out
 
 /-- The witness run: this module's theorems classified with its own constant
-roots and the real test-module and anchor roots, each verdict compared with the
-one its name states.  Returns the failures. -/
+roots and the real test-module, `example` and anchor roots, each verdict
+compared with the one its name states.  `exampleNames` are the `example`
+roots, of test and library modules alike.  Returns the failures. -/
 def runWitnesses (env : Environment) (csimp : NameHashSet) (consts : Array (Name × ConstantInfo))
-    (fwd : Std.HashMap Name (Array Name)) (testNames snippetNames : Array Name)
+    (fwd : Std.HashMap Name (Array Name)) (testNames exampleNames snippetNames : Array Name)
     (spans : Std.HashMap String (Array (Nat × Nat))) : CoreM (Array String) := do
   let W := witnessModule
   let mine := consts.filter fun (n, _) =>
     moduleOf env n == some W || moduleOf env n == some frozenWitnessModule
   let frozen := (· == frozenWitnessModule)
   let pop ← population env csimp mine fun m => !frozen m
-  let codeRoots := constantRoots env csimp mine ++ testNames ++ (← implicitSimpRoots pop)
+  let ownRoots := constantRoots env csimp mine ++ testNames ++ (← implicitSimpRoots pop)
+  let codeRoots := ownRoots ++ exampleNames
   let v := classify env fwd pop (codeRoots ++ (← anchoredAmong env spans pop) ++ snippetNames)
   let codeOnly := classify env fwd pop codeRoots
+  let noExamples := classify env fwd pop ownRoots
   let mut out := #[]
   let w (s : String) : Name := W ++ s.toName
   for (s, unrooted, unreferenced) in [("unreferencedWitness", true, true),
@@ -91,7 +107,8 @@ def runWitnesses (env : Environment) (csimp : NameHashSet) (consts : Array (Name
       ("referencedWitness", false, false), ("quotedWitness", false, false),
       ("testRootedWitness", false, false), ("anchoredWitness", false, false),
       ("sourceNamedWitness", false, false), ("rflSimpWitness", false, false),
-      ("snippetNamedWitness", false, false)] do
+      ("snippetNamedWitness", false, false), ("exampleRootedWitness", false, false),
+      ("libraryExampleWitness", false, false)] do
     unless pop.contains (w s) do out := out.push s!"witness {s} is not in the population"
     if v.unrooted.contains (w s) != unrooted then
       out := out.push s!"witness {s}: unrooted is {!unrooted}, expected {unrooted}"
@@ -101,6 +118,14 @@ def runWitnesses (env : Environment) (csimp : NameHashSet) (consts : Array (Name
   for s in ["anchoredWitness", "snippetNamedWitness"] do
     unless codeOnly.unrooted.contains (w s) do
       out := out.push s!"witness {s} is rooted without the anchors, expected anchor-only"
+  -- an `example`'s elaborated term roots, and nothing else roots these two
+  for s in ["exampleRootedWitness", "libraryExampleWitness"] do
+    unless noExamples.unrooted.contains (w s) do
+      out := out.push s!"witness {s} is rooted without the `example` roots, expected example-only"
+  -- a `.ilean` candidate the source does not name is dropped, one it names is kept
+  let named : Std.HashSet (Name × Name) := ({} : Std.HashSet (Name × Name)).insert (w "a", w "b")
+  unless confirmed #[(w "a", w "b"), (w "a", w "c")] named == #[(w "a", w "b")] do
+    out := out.push "confirmed kept a candidate the source does not name, or dropped one it names"
   let fz := frozenWitnessModule ++ `frozenWitness
   unless ← classifiable env csimp fz do out := out.push "frozenWitness is not classifiable"
   if pop.contains fz || v.unrooted.contains fz then out := out.push "frozenWitness was not excluded by its module"
@@ -117,7 +142,51 @@ def runWitnesses (env : Environment) (csimp : NameHashSet) (consts : Array (Name
     out := out.push "readPins accepted a pin without a reason"
   return out
 
+/-- What a module scan returns, read back through `index`: the `example` roots
+and the confirmed `(declaration, constant)` names, over owners. -/
+structure Scanned where
+  examples : Array Name := #[]
+  named : Std.HashSet (Name × Name) := {}
+
+/-- Scan each module in a process of its own (`--scan`, this executable), up to
+`jobs` at a time.  A scan that fails is a failure, never an empty scan. -/
+def scanAll (env : Environment) (index : Std.HashMap String Name) (ms : Array Name) (jobs := 4) :
+    IO (Std.HashMap Name Scanned × Array String) := do
+  let exe := (← IO.appPath).toString
+  let mut out : Std.HashMap Name Scanned := {}
+  let mut fails := #[]
+  let mut i := 0
+  while i < ms.size do
+    let batch := ms.extract i (i + jobs)
+    i := i + jobs
+    let tasks ← batch.mapM fun m =>
+      IO.asTask (IO.Process.output { cmd := exe, args := #["--scan", m.toString] })
+    for m in batch, t in tasks do
+      let o ← match t.get with
+        | .ok o => pure o
+        | .error e => fails := fails.push s!"scan of {m}: {e}"; continue
+      if o.exitCode != 0 then
+        fails := fails.push s!"scan of {m} failed: {o.stderr.trimAscii}"
+        continue
+      let mut r : Scanned := {}
+      for line in o.stdout.splitOn "\n" do
+        match line.splitOn "\t" with
+        | ["E", x] => if let some x := index.get? x then r := { r with examples := r.examples.push (owner env x) }
+        | ["S", d, x] =>
+          if let (some d, some x) := (index.get? d, index.get? x) then
+            r := { r with named := r.named.insert (owner env d, owner env x) }
+        | _ => pure ()
+      out := out.insert m r
+  return (out, fails)
+
 def main (args : List String) : IO UInt32 := do
+  -- a module scan, run by `scanAll` in a process of its own
+  if let some m := argOf args "--scan" then
+    initSearchPath (← findSysroot)
+    let (ex, named) ← scanModule m.toName
+    for x in ex do IO.println s!"E\t{x}"
+    for (d, x) in named do IO.println s!"S\t{d}\t{x}"
+    return 0
   let (some modsF, some testsF, some anchorsF, some snippetsF, some pinsF) :=
       (argOf args "--mods", argOf args "--tests", argOf args "--anchors", argOf args "--snippets",
         argOf args "--pins")
@@ -137,7 +206,23 @@ def main (args : List String) : IO UInt32 := do
     (moduleOf env n).map packageModule |>.getD false
   let index := stringIndex consts
   let mut fwd ← buildGraph env consts
-  for m in mods do fwd := addEdges fwd (← sourceEdges env index m)
+  -- another module's constant as recorded; the module's own only once confirmed
+  let mut candidates : Std.HashMap Name (Array (Name × Name)) := {}
+  let mut exampleMods : Array Name := #[witnessModule]
+  for m in mods do
+    let (cross, own, unowned) ← sourceRefs env index m
+    fwd := addEdges fwd cross
+    unless own.isEmpty do candidates := candidates.insert m own
+    if unowned && m != witnessModule then exampleMods := exampleMods.push m
+  let (scans, scanFails) ← scanAll env index (tests ++ snippets ++ exampleMods)
+  failures := failures ++ scanFails
+  let mut scanned : NameHashSet := {}
+  for m in exampleMods do
+    scanned := scanned.insert m
+    fwd := addEdges fwd (confirmed (candidates.getD m #[]) ((scans.getD m {}).named))
+  let testExamples := tests.foldl (fun a t => a ++ (scans.getD t {}).examples) #[]
+  let snippetExamples := snippets.foldl (fun a t => a ++ (scans.getD t {}).examples) #[]
+  let libraryExamples := exampleMods.foldl (fun a t => a ++ (scans.getD t {}).examples) #[]
   let csimp := csimpTheorems env
   let spans ← IO.ofExcept (readSpans (← IO.FS.readFile anchorsF))
   if spans.isEmpty then failures := failures.push "no anchor span derived"
@@ -154,12 +239,31 @@ def main (args : List String) : IO UInt32 := do
   let census (m : Name) : Bool := censusPrefix.isPrefixOf m || m == `Main
   let print := args.contains "--print"
   let act : CoreM (Array String × Array Name × Verdict × Array Name × Array String) := do
-    let ws ← runWitnesses env csimp consts fwd testNames snippetNames spans
     let pop ← population env csimp consts fun m => m.getRoot == `SeLe4n && !census m && !frozen m
     let censusRoots := consts.filterMap fun (n, _) =>
       if (moduleOf env n).map census |>.getD false then some (owner env n) else none
-    let anchored := (← anchoredAmong env spans pop) ++ snippetNames
-    let codeRoots := constantRoots env csimp consts ++ censusRoots ++ testNames ++ (← implicitSimpRoots pop)
+    let anchored := (← anchoredAmong env spans pop) ++ snippetNames ++ snippetExamples
+    let codeRoots := constantRoots env csimp consts ++ censusRoots ++ testNames ++ testExamples ++
+      libraryExamples ++ (← implicitSimpRoots pop)
+    -- confirm, module by module, every candidate into a theorem no code root
+    -- reaches yet, until none is left: each confirmation can root more
+    let inPop : NameHashSet := pop.foldl (·.insert ·) {}
+    let mut fwd := fwd
+    let mut scanned := scanned
+    let mut scanFails := #[]
+    repeat
+      let live := closure env fwd codeRoots
+      let need := mods.filter fun m => !scanned.contains m &&
+        (candidates.getD m #[]).any fun (_, x) => inPop.contains x && !live.contains x
+      if need.isEmpty then break
+      let (more, fails) ← scanAll env index need
+      scanFails := scanFails ++ fails
+      for m in need do
+        scanned := scanned.insert m
+        fwd := addEdges fwd (confirmed (candidates.getD m #[]) ((more.getD m {}).named))
+    let ws ← runWitnesses env csimp consts fwd testNames (testExamples ++ libraryExamples)
+      (snippetNames ++ snippetExamples) spans
+    let ws := ws ++ scanFails
     let v := classify env fwd pop (codeRoots ++ anchored)
     -- live only through an anchor: a matched line or a snippet module's name
     let unanchored := classify env fwd pop codeRoots
@@ -185,13 +289,17 @@ def main (args : List String) : IO UInt32 := do
         let ty := ci.type.instantiateLevelParams lps
           ((List.range lps.length).map fun i => mkLevelParam (Name.mkSimple s!"u{i}"))
         byType := byType.alter ty.hash fun x => some ((x.getD #[]).push (n, ty))
+      let mut dups := #[]
       for (_, grp) in byType.toList do
         let grp := grp.qsort fun a b =>
           (!v.unrooted.contains a.1 && v.unrooted.contains b.1) ||
           (v.unrooted.contains a.1 == v.unrooted.contains b.1 && Name.lt a.1 b.1)
         for i in [1:grp.size] do
           if let some rep := (grp.extract 0 i).find? (·.2 == grp[i]!.2) then
-            report := report.push (← row "DUPLICATE" grp[i]!.1 (toString rep.1))
+            dups := dups.push (grp[i]!.1, rep.1)
+      -- in name order, not the hash map's
+      for (n, rep) in dups.qsort (fun a b => Name.lt a.1 b.1) do
+        report := report.push (← row "DUPLICATE" n (toString rep))
     return (ws, pop, v, anchorOnly, report)
   let ((ws, pop, v, anchorOnly, report), _) ← act.toIO coreCtx { env }
   failures := failures ++ ws

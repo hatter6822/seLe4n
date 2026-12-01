@@ -267,6 +267,10 @@ MACHINERY_PINS = {
     ("SeLe4n/Kernel/Concurrency/Locks/SerializabilityInventory.lean", "syntax"): 1,
     ("SeLe4n/Kernel/Concurrency/PhaseTheoremManifest.lean", "macro"): 2,
     ("SeLe4n/Kernel/Concurrency/PhaseTheoremManifest.lean", "run_cmd"): 2,
+    # WS-SX SX48: the security-theorem census's one `run_cmd`, which checks
+    # that each listed name is a theorem, listed once, resting on Lean's
+    # three axioms at most; it reads the environment and mints no declaration.
+    ("SeLe4n/Testing/SecurityTheoremCensus.lean", "run_cmd"): 1,
     # WS-ZA ZA5.11: the `taint_words_kept` tactic, which discharges "this
     # thread write keeps the taint words"; a tactic macro mints no declaration.
     # WS-ZA ZA6.6: the `yield_code_kept` tactic, which discharges "this thread

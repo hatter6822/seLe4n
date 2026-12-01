@@ -1082,6 +1082,42 @@ theorem endpointReceiveDualWithCapsOnCore_preserves_ipcInvariantFull
           · exact ipcUnwrapCaps_preserves_ipcInvariantFull _ _ _ _ stR _ _ hR (hO ▸ hBareInv)
               (fun i c hc b hb => hCaps hBare.badgeWellFormed.2 i c hc b hb) hU
 
+/-- **WS-RR RR7.4** (**WS-LS LS2.1**: over the pair, hypothesis-free): under its
+declared footprint the cross-core reply is observationally atomic — the whole
+2PL bracket is invisible to any thread's IPC state, the field the reply writes
+on the answered caller.  The `invExt` hypothesis and the acquire-fold conjunct
+are dropped because the growing phase no longer touches the kernel state — a
+strengthening (plan O6). -/
+theorem endpointReplyOnCore_observer_atomic
+    (replier target : SeLe4n.ThreadId) (msg : IpcMessage) (executingCore : CoreId)
+    (cnRoot : SeLe4n.ObjId) (donatedSc? : Option SeLe4n.SchedContextId)
+    (donatedOwner? : Option SeLe4n.ThreadId) (observed : SeLe4n.ThreadId)
+    -- WS-OD OD3.5: over **every** argument of the footprint this theorem names,
+    -- the resolved reply object included.  The three `.replyRecv`-only members
+    -- (`installsCaps`, the recorded server, the re-donated context) were
+    -- mistakenly declared here rather than on the companion below: they do not
+    -- occur in `lockSet_endpointReply` at all, so the statement read as covering
+    -- shapes it says nothing about while the compiler reported them unused.
+    (replyId : Option SeLe4n.ReplyId)
+    -- WS-OD OD3.7: and the two objects the donation return reads below the
+    -- reply-stack head, for the same reason the reply object is here.
+    (belowHeadReply? : Option SeLe4n.ReplyId) (outerCaller? : Option SeLe4n.ThreadId)
+    -- WS-OD (`v0.35.4`) / WS-RM (`v0.35.6`): and the head the pop clears and the
+    -- frame above the answered reply, which the removal's splice writes -- every
+    -- argument of the footprint this theorem names, for the reason above.
+    (donatedHead? answeredFrameAbove? : Option SeLe4n.ReplyId)
+    -- **WS-HP HP3.1**: and at the frame-below arity.
+    (answeredFrameBelow? : Option SeLe4n.ReplyId)
+    (s : LockedSystemState) :
+    threadIpcStateObserver observed
+        (withLockSet
+          (lockSet_endpointReply replier cnRoot target donatedSc? donatedOwner? replyId
+            belowHeadReply? outerCaller? donatedHead? answeredFrameAbove? answeredFrameBelow?)
+          executingCore (endpointReplyOnCore replier target msg executingCore) s).1.kernel
+      = threadIpcStateObserver observed
+          (endpointReplyOnCore replier target msg executingCore s.kernel).1 :=
+  lockSet_observer_atomic _ executingCore _ s _
+
 
 -- ============================================================================
 -- §11  WS-RR RR8.16 (`v0.35.199`) — the reply leg's two cross-subsystem bundles

@@ -698,6 +698,23 @@ theorem composedNI_two_steps
     hObjInvMid₁ hObjInvMid₂ hIdxCompleteMid₁ hIdxCompleteMid₂ hObjSetInvMid₁ hObjSetInvMid₂
     hBindMid₁ hBindMid₂ hStep₂
 
+/-- AE1-G2: If an operation preserves the observer's projection on both runs,
+then low-equivalence is preserved. This is the shared compositional pattern
+for all capability-only dispatch arms and any other projection-preserving
+operation.
+
+This generalizes `composedNonInterference_step` by not requiring
+`NonInterferenceStep` constructors — only one-sided projection preservation
+on each run is needed. -/
+theorem projPreserving_preserves_lowEquivalent
+    (ctx : LabelingContext) (observer : IfObserver)
+    (s₁ s₂ s₁' s₂' : SystemState)
+    (hLow : lowEquivalent ctx observer s₁ s₂)
+    (hProj₁ : projectState ctx observer s₁' = projectState ctx observer s₁)
+    (hProj₂ : projectState ctx observer s₂' = projectState ctx observer s₂) :
+    lowEquivalent ctx observer s₁' s₂' := by
+  unfold lowEquivalent; rw [hProj₁, hProj₂]; exact hLow
+
 
 -- ============================================================================
 -- V6-D (M-IF-2): NI deployment requirements — LabelingContextValid
@@ -811,6 +828,31 @@ theorem defaultLabelingContext_fails_validity :
   apply hNe
   simp [defaultLabelingContext]
 
+/-- V6-D: Under a valid labeling context, the thread-object coherence property
+    used in `NonInterferenceStep` constructors is always available.
+    This bridges `LabelingContextValid` to the `hCoherent` hypotheses. -/
+theorem labelingContextValid_provides_coherence
+    (ctx : LabelingContext) (observer : IfObserver)
+    (hValid : LabelingContextValid ctx) :
+    ∀ tid : SeLe4n.ThreadId,
+    threadObservable ctx observer tid = false →
+    objectObservable ctx observer tid.toObjId = false :=
+  hValid.coherenceImpliesObjectHigh observer
+
+/-- AE5-F (IF-14) / AF4-E (AF-33): Witness that `LabelingContextValid` is a
+    deployment-time obligation. The kernel assumes it as a hypothesis — it is
+    NOT checked at runtime. Any `LabelingContextValid ctx` parameter in an NI
+    theorem must be discharged by the platform binding during boot.
+
+    This theorem documents the obligation by requiring an explicit witness:
+    given a proof that the context is valid, the coherence property follows.
+    The obligation is on the deployer to construct `hValid`. -/
+theorem labelingContextValid_is_deployment_requirement
+    (ctx : LabelingContext) (hValid : LabelingContextValid ctx) :
+    ∀ tid : SeLe4n.ThreadId,
+    securityFlowsTo (ctx.threadLabelOf tid) (ctx.objectLabelOf tid.toObjId) = true :=
+  hValid.threadObjectCoherence
+
 /-- **WS-RR RR5.1**: the deployment obligation above, *discharged* — every
     context built by `deploymentLabelingContext` is `LabelingContextValid`,
     unconditionally.
@@ -851,6 +893,16 @@ theorem deploymentLabelingContext_valid (d : DeploymentLabeling) :
   labelNonTriviality :=
     ⟨d.separatedLower, d.separatedUpper, d.hSeparated⟩
   endpointObjectCoherence := d.hEndpointObjectCoherence
+
+/-- **WS-RR RR5.1**: the production two-domain context is `LabelingContextValid`
+    — the corollary a platform binding cites when it installs
+    `confinedLabelingContext` at boot. -/
+theorem confinedLabelingContext_valid (upperDomainBase lowerWitness : Nat)
+    (hLowerAdmissible : separationWitnessAdmissible ⟨lowerWitness⟩ = true)
+    (hLowerBelow : lowerWitness < separationBoundary upperDomainBase) :
+    LabelingContextValid
+      (confinedLabelingContext upperDomainBase lowerWitness hLowerAdmissible hLowerBelow) :=
+  deploymentLabelingContext_valid _
 
 /-- **WS-RR RR5.1**: the harness context is `LabelingContextValid` too, so the
     simulation suites exercise the checked entries under a labeling that meets
@@ -1021,6 +1073,21 @@ theorem blockedSenderLabelsEqual.flowsToEndpoint {ctx : LabelingContext} {st : S
       t.ipcState = ThreadIpcState.blockedOnCall epId) :
     securityFlowsTo (ctx.threadLabelOf tid) (ctx.endpointLabelOf epId) = true := by
   rw [h tid t epId hLook hBlocked]; exact securityFlowsTo_refl _
+
+/-- **WS-RR RR8.8**: the endpoint a non-observable thread is blocked sending or
+calling on is itself non-observable, composed from the two facts above. -/
+theorem blockedSenderEndpointObjectHigh
+    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
+    (tid : SeLe4n.ThreadId) (t : TCB) (epId : SeLe4n.ObjId)
+    (hValid : LabelingContextValid ctx)
+    (hEq : blockedSenderLabelsEqual ctx st)
+    (hLook : lookupTcb st tid = some t)
+    (hBlocked : t.ipcState = ThreadIpcState.blockedOnSend epId ∨
+      t.ipcState = ThreadIpcState.blockedOnCall epId)
+    (hThreadHigh : threadObservable ctx observer tid = false) :
+    objectObservable ctx observer epId = false :=
+  endpointObjectHigh_of_admittedThreadHigh ctx observer epId tid hValid
+    (hEq.flowsToEndpoint hLook hBlocked) hThreadHigh
 
 /-! ### WS-RR RR8.16: establishing and preserving the two label facts
 

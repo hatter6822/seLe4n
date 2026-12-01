@@ -1197,6 +1197,19 @@ theorem declassifiedSignalPlan_declassified (ctx : GenericLabelingContext)
     actorDomain (ctx.objectDomainOf notificationId) hDeny hDecl]
   rfl
 
+/-- WS-SM SM9.C.1: **a refused hop ⇒ `.declassificationDenied`**, the one
+refusal the plan reports. -/
+theorem declassifiedSignalPlan_refused (ctx : GenericLabelingContext)
+    (declPolicy : DeclassificationPolicy) (notificationId : SeLe4n.ObjId)
+    (actorDomain : SecurityDomain)
+    (hDeny : ctx.policy.canFlow actorDomain (ctx.objectDomainOf notificationId) = false)
+    (hNoDecl : declPolicy.canDeclassify actorDomain (ctx.objectDomainOf notificationId) = false) :
+    declassifiedSignalPlan ctx declPolicy notificationId actorDomain =
+      .error .declassificationDenied := by
+  unfold declassifiedSignalPlan
+  rw [declassifiedSignalHopAuthorization_refused ctx declPolicy
+    actorDomain (ctx.objectDomainOf notificationId) hDeny hNoDecl]
+
 -- ============================================================================
 -- §8  WS-SM SM9.C.1 — the headline properties
 -- ============================================================================

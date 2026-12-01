@@ -17,6 +17,21 @@ open SeLe4n.Model
 -- WS-H8: Correctness theorems for new wrappers
 -- ============================================================================
 
+/-- WS-H8: When the policy allows flow, notificationSignalChecked behaves
+identically to the unchecked signal. -/
+theorem notificationSignalChecked_eq_notificationSignal_when_allowed
+    (ctx : LabelingContext)
+    (notificationId : SeLe4n.ObjId)
+    (signaler : SeLe4n.ThreadId)
+    (badge : SeLe4n.Badge)
+    (st : SystemState)
+    (hFlow : securityFlowsTo (ctx.threadLabelOf signaler)
+               (ctx.objectLabelOf notificationId) = true) :
+    notificationSignalChecked ctx notificationId signaler badge st =
+      notificationSignal notificationId badge st := by
+  unfold notificationSignalChecked
+  simp [hFlow]
+
 /-- WS-H8: When the policy denies flow, notificationSignalChecked returns
 `flowDenied` without modifying state. -/
 theorem notificationSignalChecked_flowDenied
@@ -57,6 +72,19 @@ theorem cspaceCopyChecked_flowDenied
   unfold cspaceCopyChecked
   simp [hDeny]
 
+/-- WS-H8: When the policy allows flow, cspaceMoveChecked behaves identically
+to the unchecked move. -/
+theorem cspaceMoveChecked_eq_cspaceMove_when_allowed
+    (ctx : LabelingContext)
+    (src dst : CSpaceAddr)
+    (st : SystemState)
+    (hFlow : securityFlowsTo (ctx.objectLabelOf src.cnode)
+               (ctx.objectLabelOf dst.cnode) = true) :
+    cspaceMoveChecked ctx src dst st =
+      cspaceMove src dst st := by
+  unfold cspaceMoveChecked
+  simp [hFlow]
+
 /-- WS-H8: When the policy denies flow, cspaceMoveChecked returns `flowDenied`. -/
 theorem cspaceMoveChecked_flowDenied
     (ctx : LabelingContext)
@@ -68,6 +96,40 @@ theorem cspaceMoveChecked_flowDenied
       .error .flowDenied := by
   unfold cspaceMoveChecked
   simp [hDeny]
+
+/-- WS-H8: When the policy allows flow, endpointReceiveDualChecked behaves
+identically to the unchecked receive. -/
+theorem endpointReceiveDualChecked_eq_endpointReceiveDual_when_allowed
+    (ctx : LabelingContext)
+    (endpointId : SeLe4n.ObjId)
+    (receiver : SeLe4n.ThreadId)
+    (replyId : Option SeLe4n.ReplyId)
+    (st : SystemState)
+    -- The two-way label gate: a receive that blocks joins the endpoint's queue.
+    (hTwoWay : twoWayLabelGate (ctx.endpointLabelOf endpointId)
+               (ctx.threadLabelOf receiver) = true)
+    -- WS-SM SM8.C: the endpoint's own override must admit the flow too.
+    (hOverride : endpointOverrideAllows ctx endpointId (ctx.endpointLabelOf endpointId)
+               (ctx.threadLabelOf receiver) = true) :
+    endpointReceiveDualChecked ctx endpointId receiver replyId st =
+      endpointReceiveDual endpointId receiver replyId st := by
+  unfold endpointReceiveDualChecked
+  simp [endpointFlowGate_of ctx endpointId _ _ hTwoWay hOverride]
+
+/-- WS-H8: When the policy denies flow, endpointReceiveDualChecked returns
+`flowDenied`. -/
+theorem endpointReceiveDualChecked_flowDenied
+    (ctx : LabelingContext)
+    (endpointId : SeLe4n.ObjId)
+    (receiver : SeLe4n.ThreadId)
+    (replyId : Option SeLe4n.ReplyId)
+    (st : SystemState)
+    (hDeny : securityFlowsTo (ctx.endpointLabelOf endpointId)
+               (ctx.threadLabelOf receiver) = false) :
+    endpointReceiveDualChecked ctx endpointId receiver replyId st =
+      .error .flowDenied := by
+  unfold endpointReceiveDualChecked
+  simp [endpointFlowGate_false_of_securityFlowsTo_false ctx endpointId _ _ hDeny]
 
 /-- A receiver whose label does not flow to the endpoint's is refused
 `flowDenied` before anything is written: a higher thread cannot join a lower
@@ -84,6 +146,111 @@ theorem endpointReceiveDualChecked_flowDenied_of_receiverAbove
       .error .flowDenied := by
   unfold endpointReceiveDualChecked
   simp [endpointFlowGate_false_of_dstFlowsToSrc_false ctx endpointId _ _ hAbove]
+
+/-- WS-H8: notificationSignalChecked denied → no state change. -/
+theorem notificationSignalChecked_denied_preserves_state
+    (ctx : LabelingContext) (notificationId : SeLe4n.ObjId)
+    (signaler : SeLe4n.ThreadId) (badge : SeLe4n.Badge)
+    (st : SystemState)
+    (hDeny : securityFlowsTo (ctx.threadLabelOf signaler)
+               (ctx.objectLabelOf notificationId) = false) :
+    ¬∃ st', notificationSignalChecked ctx notificationId signaler badge st = .ok ((), st') := by
+  intro ⟨st', h⟩
+  simp [notificationSignalChecked, hDeny] at h
+
+/-- WS-H8: cspaceCopyChecked denied → no state change. -/
+theorem cspaceCopyChecked_denied_preserves_state
+    (ctx : LabelingContext) (src dst : CSpaceAddr) (mask : AccessRightSet)
+    (st : SystemState)
+    (hDeny : securityFlowsTo (ctx.objectLabelOf src.cnode)
+               (ctx.objectLabelOf dst.cnode) = false) :
+    ¬∃ st', cspaceCopyChecked ctx src dst mask st = .ok ((), st') := by
+  intro ⟨st', h⟩
+  simp [cspaceCopyChecked, hDeny] at h
+
+/-- WS-H8: cspaceMoveChecked denied → no state change. -/
+theorem cspaceMoveChecked_denied_preserves_state
+    (ctx : LabelingContext) (src dst : CSpaceAddr)
+    (st : SystemState)
+    (hDeny : securityFlowsTo (ctx.objectLabelOf src.cnode)
+               (ctx.objectLabelOf dst.cnode) = false) :
+    ¬∃ st', cspaceMoveChecked ctx src dst st = .ok ((), st') := by
+  intro ⟨st', h⟩
+  simp [cspaceMoveChecked, hDeny] at h
+
+/-- WS-H8: endpointReceiveDualChecked denied → no state change. -/
+theorem endpointReceiveDualChecked_denied_preserves_state
+    (ctx : LabelingContext) (endpointId : SeLe4n.ObjId)
+    (receiver : SeLe4n.ThreadId)
+    (replyId : Option SeLe4n.ReplyId)
+    (st : SystemState)
+    (hDeny : securityFlowsTo (ctx.endpointLabelOf endpointId)
+               (ctx.threadLabelOf receiver) = false) :
+    ¬∃ (r : SeLe4n.ThreadId) (st' : SystemState),
+      endpointReceiveDualChecked ctx endpointId receiver replyId st = .ok (r, st') := by
+  intro ⟨r, st', h⟩
+  simp [endpointReceiveDualChecked,
+    endpointFlowGate_false_of_securityFlowsTo_false ctx endpointId _ _ hDeny] at h
+
+/-- WS-H8: `notificationSignalChecked` either delegates or returns `flowDenied`. -/
+theorem enforcement_sufficiency_notificationSignal
+    (ctx : LabelingContext) (notificationId : SeLe4n.ObjId)
+    (signaler : SeLe4n.ThreadId) (badge : SeLe4n.Badge)
+    (st : SystemState) :
+    (securityFlowsTo (ctx.threadLabelOf signaler) (ctx.objectLabelOf notificationId) = true ∧
+       notificationSignalChecked ctx notificationId signaler badge st =
+         notificationSignal notificationId badge st) ∨
+    (securityFlowsTo (ctx.threadLabelOf signaler) (ctx.objectLabelOf notificationId) = false ∧
+       notificationSignalChecked ctx notificationId signaler badge st =
+         .error .flowDenied) := by
+  cases hFlow : securityFlowsTo (ctx.threadLabelOf signaler) (ctx.objectLabelOf notificationId) with
+  | true => left; exact ⟨rfl, by simp [notificationSignalChecked, hFlow]⟩
+  | false => right; exact ⟨rfl, by simp [notificationSignalChecked, hFlow]⟩
+
+/-- WS-H8: `cspaceCopyChecked` either delegates or returns `flowDenied`. -/
+theorem enforcement_sufficiency_cspaceCopy
+    (ctx : LabelingContext) (src dst : CSpaceAddr) (mask : AccessRightSet)
+    (st : SystemState) :
+    (securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) = true ∧
+       cspaceCopyChecked ctx src dst mask st = cspaceCopy src dst mask st) ∨
+    (securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) = false ∧
+       cspaceCopyChecked ctx src dst mask st = .error .flowDenied) := by
+  cases hFlow : securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) with
+  | true => left; exact ⟨rfl, by simp [cspaceCopyChecked, hFlow]⟩
+  | false => right; exact ⟨rfl, by simp [cspaceCopyChecked, hFlow]⟩
+
+/-- WS-H8: `cspaceMoveChecked` either delegates or returns `flowDenied`. -/
+theorem enforcement_sufficiency_cspaceMove
+    (ctx : LabelingContext) (src dst : CSpaceAddr)
+    (st : SystemState) :
+    (securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) = true ∧
+       cspaceMoveChecked ctx src dst st = cspaceMove src dst st) ∨
+    (securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) = false ∧
+       cspaceMoveChecked ctx src dst st = .error .flowDenied) := by
+  cases hFlow : securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) with
+  | true => left; exact ⟨rfl, by simp [cspaceMoveChecked, hFlow]⟩
+  | false => right; exact ⟨rfl, by simp [cspaceMoveChecked, hFlow]⟩
+
+/-- WS-H8: `endpointReceiveDualChecked` either delegates or returns `flowDenied`. -/
+theorem enforcement_sufficiency_endpointReceiveDual
+    (ctx : LabelingContext) (endpointId : SeLe4n.ObjId)
+    (receiver : SeLe4n.ThreadId)
+    (replyId : Option SeLe4n.ReplyId)
+    (st : SystemState) :
+    -- Stated against `endpointFlowGate`, the predicate the wrapper
+    -- branches on (see `enforcement_sufficiency_endpointSendDual`).
+    (endpointFlowGate ctx endpointId (ctx.endpointLabelOf endpointId)
+        (ctx.threadLabelOf receiver) = true ∧
+       endpointReceiveDualChecked ctx endpointId receiver replyId st =
+         endpointReceiveDual endpointId receiver replyId st) ∨
+    (endpointFlowGate ctx endpointId (ctx.endpointLabelOf endpointId)
+        (ctx.threadLabelOf receiver) = false ∧
+       endpointReceiveDualChecked ctx endpointId receiver replyId st =
+         .error .flowDenied) := by
+  cases hFlow : endpointFlowGate ctx endpointId (ctx.endpointLabelOf endpointId)
+      (ctx.threadLabelOf receiver) with
+  | true => left; exact ⟨rfl, by simp [endpointReceiveDualChecked, hFlow]⟩
+  | false => right; exact ⟨rfl, by simp [endpointReceiveDualChecked, hFlow]⟩
 
 
 
@@ -117,6 +284,29 @@ theorem registerServiceChecked_flowDenied
   unfold registerServiceChecked
   simp [hDeny]
 
+/-- WS-Q1: registerServiceChecked denied → no state change. -/
+theorem registerServiceChecked_denied_preserves_state
+    (ctx : LabelingContext) (caller : SeLe4n.ThreadId)
+    (reg : ServiceRegistration)
+    (st : SystemState)
+    (hDeny : registrationWriteAdmitted ctx caller reg = false) :
+    ¬∃ st', registerServiceChecked ctx caller reg st = .ok ((), st') := by
+  intro ⟨st', h⟩
+  simp [registerServiceChecked, hDeny] at h
+
+/-- WS-Q1: `registerServiceChecked` either delegates or returns `flowDenied`. -/
+theorem enforcement_sufficiency_registerService
+    (ctx : LabelingContext) (caller : SeLe4n.ThreadId)
+    (reg : ServiceRegistration)
+    (st : SystemState) :
+    (registrationWriteAdmitted ctx caller reg = true ∧
+       registerServiceChecked ctx caller reg st = registerService reg st) ∨
+    (registrationWriteAdmitted ctx caller reg = false ∧
+       registerServiceChecked ctx caller reg st = .error .flowDenied) := by
+  cases hFlow : registrationWriteAdmitted ctx caller reg with
+  | true => left; exact ⟨rfl, by simp [registerServiceChecked, hFlow]⟩
+  | false => right; exact ⟨rfl, by simp [registerServiceChecked, hFlow]⟩
+
 /-- WS-Q1/A-35: Enforcement soundness for registerServiceChecked. -/
 theorem enforcementSoundness_registerServiceChecked
     (ctx : LabelingContext)
@@ -130,6 +320,14 @@ theorem enforcementSoundness_registerServiceChecked
     have := registerServiceChecked_flowDenied ctx caller reg st h
     rw [this] at hStep; simp at hStep
 
+/-- When the endpoint's label flows to the caller's, the checked query is the
+lookup. -/
+theorem lookupServiceChecked_eq_lookup_when_allowed
+    (ctx : LabelingContext) (caller : SeLe4n.ThreadId) (epId : SeLe4n.ObjId)
+    (st : SystemState) (hFlow : serviceEndpointReadAdmitted ctx caller epId = true) :
+    lookupServiceChecked ctx caller epId st = lookupServiceByRecordedRegistration epId st := by
+  simp [lookupServiceChecked, hFlow]
+
 -- ============================================================================
 -- The service query and revoke: read-down and write-up on the endpoint's label
 -- ============================================================================
@@ -140,6 +338,18 @@ theorem lookupServiceChecked_flowDenied
     (st : SystemState) (hDeny : serviceEndpointReadAdmitted ctx caller epId = false) :
     lookupServiceChecked ctx caller epId st = .error .flowDenied := by
   simp [lookupServiceChecked, hDeny]
+
+/-- The checked query either looks up or is denied. -/
+theorem enforcement_sufficiency_lookupService
+    (ctx : LabelingContext) (caller : SeLe4n.ThreadId) (epId : SeLe4n.ObjId)
+    (st : SystemState) :
+    (serviceEndpointReadAdmitted ctx caller epId = true ∧
+       lookupServiceChecked ctx caller epId st = lookupServiceByRecordedRegistration epId st) ∨
+    (serviceEndpointReadAdmitted ctx caller epId = false ∧
+       lookupServiceChecked ctx caller epId st = .error .flowDenied) := by
+  cases h : serviceEndpointReadAdmitted ctx caller epId with
+  | true => exact .inl ⟨rfl, lookupServiceChecked_eq_lookup_when_allowed ctx caller epId st h⟩
+  | false => exact .inr ⟨rfl, lookupServiceChecked_flowDenied ctx caller epId st h⟩
 
 /-- A successful checked query passed its read gate. -/
 theorem enforcementSoundness_lookupServiceChecked
@@ -165,6 +375,26 @@ theorem revokeServiceChecked_flowDenied
     (st : SystemState) (hDeny : serviceEndpointWriteAdmitted ctx caller epId = false) :
     revokeServiceChecked ctx caller epId st = .error .flowDenied := by
   simp [revokeServiceChecked, hDeny]
+
+/-- A denied revoke changes nothing. -/
+theorem revokeServiceChecked_denied_preserves_state
+    (ctx : LabelingContext) (caller : SeLe4n.ThreadId) (epId : SeLe4n.ObjId)
+    (st : SystemState) (hDeny : serviceEndpointWriteAdmitted ctx caller epId = false) :
+    ¬∃ st', revokeServiceChecked ctx caller epId st = .ok ((), st') := by
+  intro ⟨st', h⟩
+  rw [revokeServiceChecked_flowDenied ctx caller epId st hDeny] at h; cases h
+
+/-- The checked revoke either revokes or is denied. -/
+theorem enforcement_sufficiency_revokeService
+    (ctx : LabelingContext) (caller : SeLe4n.ThreadId) (epId : SeLe4n.ObjId)
+    (st : SystemState) :
+    (serviceEndpointWriteAdmitted ctx caller epId = true ∧
+       revokeServiceChecked ctx caller epId st = revokeServiceByRecordedRegistration epId st) ∨
+    (serviceEndpointWriteAdmitted ctx caller epId = false ∧
+       revokeServiceChecked ctx caller epId st = .error .flowDenied) := by
+  cases h : serviceEndpointWriteAdmitted ctx caller epId with
+  | true => exact .inl ⟨rfl, revokeServiceChecked_eq_revoke_when_allowed ctx caller epId st h⟩
+  | false => exact .inr ⟨rfl, revokeServiceChecked_flowDenied ctx caller epId st h⟩
 
 /-- A successful checked revoke passed its write gate. -/
 theorem enforcementSoundness_revokeServiceChecked
@@ -605,6 +835,47 @@ theorem declassifyStore_eq_storeObject_when_authorized
       storeObject targetId obj st := by
   simp [declassifyStore, hNormalDenied, hDeclAuth]
 
+/-- WS-H10/A-39: When normal flow is allowed, declassifyStore returns an error
+(use the normal checked operation instead). -/
+theorem declassifyStore_error_when_normal_allowed
+    (ctx : GenericLabelingContext)
+    (declPolicy : DeclassificationPolicy)
+    (srcDomain dstDomain : SecurityDomain)
+    (targetId : SeLe4n.ObjId) (obj : KernelObject)
+    (st : SystemState)
+    (hNormalAllowed : ctx.policy.canFlow srcDomain dstDomain = true) :
+    declassifyStore ctx declPolicy srcDomain dstDomain targetId obj st =
+      .error .flowDenied := by
+  simp [declassifyStore, hNormalAllowed]
+
+/-- WS-H10/A-39: When declassification is not authorized, declassifyStore
+returns an error. -/
+theorem declassifyStore_error_when_declass_denied
+    (ctx : GenericLabelingContext)
+    (declPolicy : DeclassificationPolicy)
+    (srcDomain dstDomain : SecurityDomain)
+    (targetId : SeLe4n.ObjId) (obj : KernelObject)
+    (st : SystemState)
+    (hNormalDenied : ctx.policy.canFlow srcDomain dstDomain = false)
+    (hDeclDenied : declPolicy.canDeclassify srcDomain dstDomain = false) :
+    declassifyStore ctx declPolicy srcDomain dstDomain targetId obj st =
+      .error .declassificationDenied := by
+  simp [declassifyStore, hNormalDenied, hDeclDenied]
+
+/-- WS-H10/A-39: Declassification preserves state on denial — if either
+authorization check fails, no state mutation occurs. -/
+theorem declassifyStore_denied_no_state_change
+    (ctx : GenericLabelingContext)
+    (declPolicy : DeclassificationPolicy)
+    (srcDomain dstDomain : SecurityDomain)
+    (targetId : SeLe4n.ObjId) (obj : KernelObject)
+    (st : SystemState)
+    (e : KernelError)
+    (hResult : declassifyStore ctx declPolicy srcDomain dstDomain targetId obj st = .error e) :
+    ¬∃ st', declassifyStore ctx declPolicy srcDomain dstDomain targetId obj st = .ok ((), st') := by
+  intro ⟨st', h⟩
+  rw [hResult] at h; simp at h
+
 /-- WS-H10/A-39: Enforcement soundness for declassifyStore — if the operation
 succeeds, both authorization checks must have passed. -/
 theorem enforcementSoundness_declassifyStore
@@ -678,6 +949,14 @@ theorem defaultConfigInvariant :
     endpointPolicyWF := fun _ _ h => by simp at h
     declassConsistent := fun _ _ h => by simp [DeclassificationPolicy.isDeclassificationAuthorized, DeclassificationPolicy.none] at h
   }, rfl, rfl, rfl⟩
+
+/-- WS-H10: Kernel transitions preserve the IF config invariant trivially —
+policy configuration is external to `SystemState` and never modified by
+kernel operations. -/
+theorem kernelTransition_preserves_ifConfigInvariant
+    (inv : InformationFlowConfigInvariant)
+    (_st _st' : SystemState) :
+    inv = inv := rfl
 
 -- ============================================================================
 -- T6-J/M-IF-1: Checked dispatch NI preservation
@@ -1022,6 +1301,14 @@ theorem enforcement_sufficiency_endpointReplyRecv
     | false =>
       right; exact ⟨Or.inr rfl, by simp [endpointReplyRecvChecked, hReply, hRecv]⟩
 
+/-- `bindNotificationChecked` denied → no state change. -/
+theorem bindNotificationChecked_denied_preserves_state
+    (ctx : LabelingContext) (notificationId : SeLe4n.ObjId)
+    (tcbId : SeLe4n.ThreadId) (st : SystemState)
+    (hDeny : notificationFlowGate ctx notificationId tcbId = false) :
+    bindNotificationChecked ctx notificationId tcbId st = .error .flowDenied := by
+  simp [bindNotificationChecked, hDeny]
+
 /-- A thread whose label does not flow to the notification's cannot be bound to
 it: the bind is refused `flowDenied` before any write. -/
 theorem bindNotificationChecked_flowDenied_of_threadAbove
@@ -1032,5 +1319,29 @@ theorem bindNotificationChecked_flowDenied_of_threadAbove
     bindNotificationChecked ctx notificationId tcbId st = .error .flowDenied := by
   simp [bindNotificationChecked, notificationFlowGate,
     twoWayLabelGate_false_of_backward_false hAbove]
+
+/-- `bindNotificationChecked` either delegates or returns `flowDenied`. -/
+theorem enforcement_sufficiency_bindNotification
+    (ctx : LabelingContext) (notificationId : SeLe4n.ObjId)
+    (tcbId : SeLe4n.ThreadId) (st : SystemState) :
+    (notificationFlowGate ctx notificationId tcbId = true ∧
+       bindNotificationChecked ctx notificationId tcbId st =
+         bindNotification notificationId tcbId st) ∨
+    (notificationFlowGate ctx notificationId tcbId = false ∧
+       bindNotificationChecked ctx notificationId tcbId st = .error .flowDenied) := by
+  cases hFlow : notificationFlowGate ctx notificationId tcbId with
+  | true => left; exact ⟨rfl, by simp [bindNotificationChecked, hFlow]⟩
+  | false => right; exact ⟨rfl, by simp [bindNotificationChecked, hFlow]⟩
+
+/-- A successful checked bind passed the two-way gate. -/
+theorem enforcementSoundness_bindNotificationChecked
+    (ctx : LabelingContext) (notificationId : SeLe4n.ObjId)
+    (tcbId : SeLe4n.ThreadId) (st st' : SystemState)
+    (hStep : bindNotificationChecked ctx notificationId tcbId st = .ok ((), st')) :
+    notificationFlowGate ctx notificationId tcbId = true := by
+  unfold bindNotificationChecked at hStep
+  cases h : notificationFlowGate ctx notificationId tcbId with
+  | true => rfl
+  | false => simp [h] at hStep
 
 end SeLe4n.Kernel

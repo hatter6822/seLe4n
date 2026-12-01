@@ -335,6 +335,23 @@ def asidPoolUnique (activeAsids : List ASID) : Prop :=
 theorem asidPoolUnique_empty : asidPoolUnique [] := by
   exact List.nodup_nil
 
+/-- Allocating a fresh ASID (not in the active set) preserves uniqueness. -/
+theorem asidPoolUnique_allocate_fresh
+    (activeAsids : List ASID) (newAsid : ASID)
+    (hUnique : asidPoolUnique activeAsids)
+    (hFresh : newAsid ∉ activeAsids) :
+    asidPoolUnique (newAsid :: activeAsids) := by
+  unfold asidPoolUnique at *
+  exact List.nodup_cons.mpr ⟨hFresh, hUnique⟩
+
+/-- Freeing an ASID (removing from active set) preserves uniqueness. -/
+theorem asidPoolUnique_free
+    (activeAsids : List ASID) (freedAsid : ASID)
+    (hUnique : asidPoolUnique activeAsids) :
+    asidPoolUnique (activeAsids.filter (· != freedAsid)) := by
+  unfold asidPoolUnique at *
+  exact hUnique.filter _
+
 -- ============================================================================
 -- AI2-C (M-15): TLB flush obligation predicates
 -- ============================================================================
@@ -349,6 +366,39 @@ theorem asidPoolUnique_empty : asidPoolUnique [] := by
     satisfied in the allocation protocol. -/
 def asidAllocRequiresFlush (result : AsidAllocResult) : Prop :=
   result.requiresFlush = true
+
+/-- AI2-C: All ASID allocation paths that reuse ASIDs require a TLB flush.
+    Both free-list reuse and rollover set `requiresFlush := true`.
+    Only fresh bump allocation (which has never been in the TLB) is safe
+    without a flush. -/
+theorem AsidPool.allocate_reuse_requires_flush
+    (pool : AsidPool) (result : AsidAllocResult)
+    (hAlloc : pool.allocate = some result)
+    (hFreeList : pool.freeList ≠ []) :
+    asidAllocRequiresFlush result := by
+  unfold asidAllocRequiresFlush
+  unfold allocate at hAlloc
+  cases hFL : pool.freeList with
+  | nil => exact absurd hFL hFreeList
+  | cons hd tl =>
+    simp only [hFL, Option.some.injEq] at hAlloc
+    subst hAlloc; rfl
+
+/-- AI2-C / AK3-A: Rollover allocation always requires a TLB flush.
+    AK3-A change: rollover can now return `none` when all non-kernel ASIDs
+    are still active; this theorem is conditioned on `some` return. -/
+theorem AsidPool.allocate_rollover_requires_flush
+    (pool : AsidPool) (result : AsidAllocResult)
+    (hAlloc : pool.allocate = some result)
+    (hEmptyFreeList : pool.freeList = [])
+    (hAtBound : ¬(pool.nextAsid < maxAsidValue)) :
+    asidAllocRequiresFlush result := by
+  unfold asidAllocRequiresFlush allocate at *
+  simp only [hEmptyFreeList, if_neg hAtBound] at hAlloc
+  split at hAlloc
+  · rename_i _ i hFind
+    simp only [Option.some.injEq] at hAlloc; subst hAlloc; rfl
+  · simp at hAlloc
 
 -- ============================================================================
 -- AK3-A.5: Freshness correctness theorem — rollover never returns active ASID
@@ -383,5 +433,15 @@ theorem AsidPool.allocate_result_fresh
           (List.find?_eq_some_iff_append.mp hFind).1
         exact of_decide_eq_true hPred
       · simp at hAlloc
+
+/-- AK3-A: `allocate` preserves `asidPoolUnique` on the active set.
+    The newly allocated ASID is pushed onto `activeAsids`, and freshness
+    (proven above) ensures `Nodup` is preserved. -/
+theorem asidPoolUnique_preserved_by_allocate
+    (pool : AsidPool) (result : AsidAllocResult)
+    (hWf : pool.wellFormed) (hAlloc : pool.allocate = some result) :
+    asidPoolUnique result.pool.activeAsids := by
+  unfold asidPoolUnique
+  exact (AsidPool.allocate_preserves_wellFormed pool result hWf hAlloc).2.2.1
 
 end SeLe4n.Kernel.Architecture

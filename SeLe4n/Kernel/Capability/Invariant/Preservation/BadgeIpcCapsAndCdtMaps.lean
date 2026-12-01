@@ -205,6 +205,19 @@ theorem ipcUnwrapCaps_preserves_capabilityInvariantBundle
     hStep
   exact (hR hInv hNames).1
 
+/-- V3-D4: CDT-shrinking operations (delete, revoke) preserve acyclicity
+    unconditionally. Removing edges from an acyclic graph yields an acyclic
+    subgraph — any cycle in the smaller edge set would be a cycle in the
+    original, contradicting well-foundedness. This is the mathematical
+    foundation used by `cspaceDeleteSlot_preserves_capabilityInvariantBundle`
+    and `cspaceRevoke_preserves_capabilityInvariantBundle`. -/
+theorem cdtShrinkingOps_preserve_acyclicity
+    (st st' : SystemState)
+    (hAcyclic : cdtAcyclicity st)
+    (hEdgeSub : ∀ e ∈ st'.cdt.edges, e ∈ st.cdt.edges) :
+    cdtAcyclicity st' :=
+  CapDerivationTree.edgeWellFounded_sub st.cdt st'.cdt hAcyclic hEdgeSub
+
 -- ============================================================================
 -- V3-D (M-PRF-1): CDT Acyclicity Discharge Chain Documentation
 -- ============================================================================

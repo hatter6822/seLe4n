@@ -44,6 +44,17 @@ a hypothesis about the state it produces.
   `spliceNode_edgeWellFounded`) and take each emptied slot out of the tree, so
   completeness is restored once every emptied slot has left it. -/
 
+theorem cspaceLookupSlot_preserves_capabilityInvariantBundle
+    (st st' : SystemState)
+    (addr : CSpaceAddr)
+    (cap : Capability)
+    (hInv : capabilityInvariantBundle st)
+    (hStep : cspaceLookupSlot addr st = .ok (cap, st')) :
+    capabilityInvariantBundle st' := by
+  have hEq : st' = st := cspaceLookupSlot_preserves_state st st' addr cap hStep
+  subst hEq
+  simpa using hInv
+
 /-- WS-SM SM6.D / PR #822 Phase H (#1.b keystone): `cspaceInsertSlot` preserves
 `capTargetKindBacked`, given that the inserted cap's target is itself backed
 (`hCapBacked`).  This is the **unifying** lemma: `cspaceCopy`/`Move`/`Mint`/`mintReplyCap`

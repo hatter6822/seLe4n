@@ -76,7 +76,6 @@ SeLe4n.Kernel.crossSubsystemSchedulerContract_perCore_to_ipcSchedulerContractPre
 SeLe4n.Kernel.crossSubsystemSchedulerContract_perCore_to_schedContextRunQueueConsistent	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.crossSubsystem_pairwise_coverage_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.cspaceMintChecked_denied_preserves_state	named by the kept SeLe4n.Kernel.checkedDispatch_flowDenied_preserves_state
-SeLe4n.Kernel.cspaceMoveChecked_flowDenied	named by the kept SeLe4n.Kernel.enforcementSoundness_cspaceMoveChecked
 SeLe4n.Kernel.cspaceMutate_null_cap_rejected	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.cspaceRevoke_preserves_lowEquivalent	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.cspaceWalkPath_no_root	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -123,7 +122,6 @@ SeLe4n.Kernel.enforcementBoundaryExtended_matches_canonical	a closed statement o
 SeLe4n.Kernel.enforcementBoundary_is_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.enforcementSoundness_cspaceMintChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
-SeLe4n.Kernel.enforcementSoundness_cspaceMoveChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
 SeLe4n.Kernel.enforcementSoundness_endpointCallChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
 SeLe4n.Kernel.enforcementSoundness_endpointReceiveDualChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
 SeLe4n.Kernel.enforcementSoundness_endpointReplyChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
@@ -145,7 +143,6 @@ SeLe4n.Kernel.harnessLabelingContext_valid	a closed statement over concrete defi
 SeLe4n.Kernel.hasSufficientBudget_unbound_legacy	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.indexPartitionedDeploymentLabeling_separatedThreads	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.indexPartitionedLabelingContext_threadLabel_above	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.indexPartitionedLabelingContext_threadLabel_below	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.inferThreadState_eq_bootCore_of_secondaries_quiescent	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.inferThreadState_running_of_currentOnCore	named by tests/SmpIdleSuite.lean as the statement that pins the boot-core lift; no code consumes it yet
 SeLe4n.Kernel.integrityFlowsTo_denies_write_up_biba_allows	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -162,7 +159,6 @@ SeLe4n.Kernel.isInsecureDefaultContext_false_implies_labelNonTriviality	named by
 SeLe4n.Kernel.isInsecureDefaultContext_false_implies_real_witness	named by the kept SeLe4n.Kernel.isInsecureDefaultContext_false_implies_witness_not_idle
 SeLe4n.Kernel.isInsecureDefaultContext_false_implies_witness_not_idle	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.isInsecureDefaultContext_harnessLabelingContext	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.isInsecureDefaultContext_indexPartitionedLabelingContext	named by the kept SeLe4n.Kernel.isInsecureDefaultContext_harnessLabelingContext
 SeLe4n.Kernel.isInsecureDefaultContext_testLabelingContext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.keptOnCore_of_stepCovers	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.lendSchedContextInPlace_ipcStateCarried	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -174,11 +170,9 @@ SeLe4n.Kernel.lockSetForSyscall_replyRecv_covers_returnContext	anchor-only: only
 SeLe4n.Kernel.lockSet_endpointCallOnCore_capless	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.lockSet_endpointCallWithCaps_eq_call_some	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.lockSet_endpointSendOnCore_correct	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.lookupServiceChecked_flowDenied	named by the kept SeLe4n.Kernel.enforcementSoundness_lookupServiceChecked
 SeLe4n.Kernel.maybeReturnSchedContext_objects_invExt	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.notificationContext?_of_signalDonationContext?	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.notificationSignalBoundOnCore_signalDonationContext?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.notificationSignalChecked_flowDenied	named by the kept SeLe4n.Kernel.enforcementSoundness_notificationSignalChecked
 SeLe4n.Kernel.notificationSignalDeclassifiedCrossCoreDispatch_snd	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.notificationWaitOnCore_blocked_waitCompletionContext?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.notificationsAndBindingsKept_of_keepDonatedSchedContextResolved	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -212,7 +206,6 @@ SeLe4n.Kernel.perCoreInvariantSuiteTheorems_structural_count	a closed statement 
 SeLe4n.Kernel.perCoreInvariantSuiteTheorems_suite_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreRescheduleEntryState_lendersStage	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.perCoreTimerTheorems_budget_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.perCoreTimerTheorems_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_decidability_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_descriptions_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_domain_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -400,7 +393,6 @@ SeLe4n.Kernel.Architecture.freshShootdownState_eq	named by the kept SeLe4n.Kerne
 SeLe4n.Kernel.Architecture.hwDescriptor_wxCompliant_bridge	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.ofErrorLabel?_zero	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.overWideLabel_rejected	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Architecture.pageTableUpdate_full_coherency	named by docs/HARDWARE_TESTING.md, docs/gitbook/10-path-to-real-hardware-mobile-first.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.pageTableWalkPerms_wx_bridge	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.pageTableWalk_fault_on_non_table_l0	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.regMessageBody_eq_extract	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -594,8 +586,6 @@ SeLe4n.Kernel.YieldLinkLiveFrameOn.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as
 SeLe4n.Kernel.capTargetKindBacked.cnodeSlot	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.capTargetKindBacked.reply	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.capabilityBadgesWellFormed.cnode	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.capabilityBundleOffCoverage.off	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.capabilityInvariantBundle.off	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.cdtCompleteness.present	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.chainObjectsKept.fpAccessOnCore	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.chainObjectsKept.perCoreRescheduleStep	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -850,7 +840,6 @@ _private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.C
 _private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_terminated_path_unchanged	named by the kept SeLe4n.Kernel.Concurrency.walkAndAcquire_path_ascending_in_ObjId_if_terminated
 _private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_step	named by the kept _private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_tcb_step
 _private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_tcb_step	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
-SeLe4n.Kernel.Architecture.AsidPool.allocate_preserves_wellFormed	named by docs/REGISTERED_DEBT.md, docs/audits/AUDIT_v0.30.11_COMPREHENSIVE.md, docs/audits/AUDIT_v0.30.11_DEEP_VERIFICATION.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.AsidPool.allocate_result_fresh	named by docs/REGISTERED_DEBT.md, docs/audits/AUDIT_v0.30.11_COMPREHENSIVE.md, docs/audits/AUDIT_v0.30.11_DEEP_VERIFICATION.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.AsidPool.initial_wellFormed	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.BarrierKind.mmioWriteCrossCluster_observes_dsbOshst	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -1009,3 +998,141 @@ SeLe4n.Model.SystemState.TableReferenceFrame.tcb_over	its autoParam auxiliary is
 SeLe4n.Model.SystemState.TableReferenceFrame.trans	named by the kept _private.SeLe4n.Kernel.IPC.Invariant.CancellationBundle.0.SeLe4n.Kernel.tableReferenceFrame_updateTcb_step
 SeLe4n.Model.SystemState.TableReferenceFrame.updateTcb	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Priority.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Deadline.ext	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.BarrierKind.pageTableUpdate_observes_armv8_ordering	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.BarrierKind.storeBarrierClosure_subsumes_both	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.acknowledgeShootdown_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.adapterContextSwitch_error_unsupportedBinding_preserves_proofLayerInvariantBundle	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.adapterFlushTlbHw_safe_default	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.asidAllocateWithShootdown_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.barrierKind_pt_update_aligns_with_cache_sequence	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.beginShootdownRoundFor_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_frame_roundGeneration	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.completeShootdownOnCore_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.drainShootdowns_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.empty_cacheCoherent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.enqueueShootdownOrCoalesce_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.enqueueShootdown_frame_ackedGen	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.enqueueShootdown_frame_roundGeneration	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.foldl_enqueueShootdownOrCoalesce_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCorePerCoreInWindow_roundGeneration	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCorePerCore_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCore_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.postShootdownRoundCoalescing_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.tlbFlushByPageWithShootdown_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.tlbShootdownBroadcastCoalescing_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.vspaceMapPage_error_asidNotBound_preserves_vspaceInvariantBundle	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdown_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Architecture.withShootdownRound_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.Concurrency.releaseBudgetCycles_unit	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.EndpointQueueLabelsKept.of_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.EndpointWaitersShrink.of_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.NotificationLinksKept.symm	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.NtfnLabelsGrowAt.trans	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.NtfnLabelsKept.of_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.OffSchedulerAgrees.ghostsKept	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.QueueNextPath_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.SchedContext.chargeBudget_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.SchedContext.chargeBudget_forfeit_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.SchedContext.consumed_of_pendingErased	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.SchedContext.mergeOverlapping_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.SchedContext.refillBudgetCheck_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.SchedContext.refillUnblockCheck_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.SchedContext.releaseOne_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.SchedContext.releaseReadyHead_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.SchedContextOps.purgeReplenishment_refillsSoundExcept	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.YieldLinksKept.symm	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.allTimeoutBudgetsNone_of_readViewAgreement	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.badgeWellFormed_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.blockedOnReplyHasReplyObject_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.capTargetKindBacked_of_objectsAgreeOffRunLinks	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.carveZeroFrame_objects	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.chooseBestRunnableBy_always_ok	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.consumeCallerReply_preserves_donationOwnerValid	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.contextMatchesCurrentOnCore_of_parts	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.contextStackViewsAgree.trans	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.cspaceDeleteSlotFinalising_preserves_objects_invExt	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.cspaceMutate_rejects_null_cap	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.cspaceRevoke_mentions_sub	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.cutReplyFrameOutOrSelf_preserves_ipcStateQueueConsistent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.detachRevokedSlots_mentions_sub	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.donationChainAcyclic_of_no_donated	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.endpointReceiveDualOnCore_error_state	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.endpointReceiveDualWithCapsOnCore_getSchedContext?_eq_of_rendezvous	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.ensureRunnable_machine	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.finaliseWrite.keeps'	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.finaliseWrite.roots_iff	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.getTcb?_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.ipcInvariant	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.ipcStateQueueConsistent_of_ntfnLinksRewritten	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.ipcStateQueueConsistent_of_readViewAgreement	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.ipcUnwrapCaps_objects_of_noSlot	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.ipcWordReadsAgree.symm	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.markCandidacyGainFor_preserves_schedulerInvariantStructuralRegNodup_smp	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.namesAt_of_source	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.notificationSignalOnCore_preserves_replyWaitersConsistent_of_reachable	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.notificationWaitTail?_of_objects	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.notificationWait_preserves_ipcInvariant	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.objectStoreAgrees.symm	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.objectStoreAgrees_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.observableSlotsConfinedToCores_of_single	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.preemptCurrentOnCore_prev_mem	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.preemptCurrentOnCore_runQueueWindowStage	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.r4_structural_fix_discharge_index_documented	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.recordUnwrappedBadge_cdt	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.registryInterfaceValid_frame	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.removeFromAllEndpointQueues_keyInputsEq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.removeRunnableOnCore_preserves_pendingReceiveReplyWellFormed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.replyFrameHeadContext?_of_none	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.replyLinkageFrame.of_getElem_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.replyTransferOnCore_runQueueEntryStage	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.restoreIncomingContext_machine_timer	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.retypeFromUntyped_ok_childId_ne	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.revokeService_preserves_noStaleNotificationWaitReferences	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.sameSchedContextBindings_of_objectsAgreeOffReleaseLinks	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.sameSchedContextBindings_of_objectsAgreeOffRunLinks	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.schedContextNotDualBound_frame	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.schedContextStoreConsistent_frame	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.schedulerInvariantStructuralRegNodup_perCore_to_reg	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.schedulerInvariantStructuralRegNodup_smp_to_reg	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.schedulerInvariantStructuralReg_smp_to_structural	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.schedulerInvariant_smp_to_structuralRegNodup	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.securityLattice_reflexive	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.severUnheldSchedContext_releaseStateAgree	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.storeObject_not_framed_from_registryInterfaceValid	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.storeTcbIpcStateAndMessage_nolinks_preserves_queueNextBlockingConsistent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.sweptAndRestored_scheduler_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.timeoutBudgetFrame.of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.uniqueSlotMap_module_ready	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.validateThreadIdArg_idle_refused	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Kernel.wakeThread_bootCore_eq_ensureRunnable	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.CNode.empty_slotsUnique	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SlotOccupancy.EncodesBy.head_mem	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.CapTreeShape.of_sub	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.RefillsKeptOff.runRequeueOnCore	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.RunQueueDispatchStage.switch	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.RunQueueStage.switch	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.bookkeepingAgrees.of_frame	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.heldReleaseKey?_of_getTcb?	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.mem_runQueueOnCore_of_queuedOn	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.objectsAgreeOffDerivationLinks.refl	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.objectsAgreeOffReleaseLinks.of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.objectsAgreeOffRunLinks.getCNode?	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.objectsAgreeOffRunLinks.get_cnode_iff	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.rewriteObject_preserves_objectCountBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.runEnqueueAdmitted_runEnqueueAdmits_self	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.runEnqueueOnCore_runEnqueueAdmits	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.setConsumed_yieldLinksKept	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.SystemState.updateTcb_getTcb?_self_some	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.VSpaceRoot.lookup_eq_none_iff	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Model.objectIndexSetSync_contains_of_mem	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Platform.Boot.bootFromPlatform_irqSignalLines	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Platform.Boot.foldInterfaces_irqSignalLines	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Platform.Boot.stateMono_of_agree	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.Platform.FFI.syscallReceivesOnCap_iff_receivePhase	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+SeLe4n.ServiceId.ext	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+_private.SeLe4n.Kernel.IPC.Invariant.Structural.DualQueueMembership.0.SeLe4n.Kernel.linkCallerReply_preserves_ipcStateQueueConsistent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+_private.SeLe4n.Kernel.IPC.Invariant.Structural.DualQueueMembership.0.SeLe4n.Kernel.storeObject_tcb_readAgree_preserves_ipcStateQueueConsistent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+_private.SeLe4n.Kernel.Scheduler.PriorityInheritance.Compute.0.SeLe4n.Kernel.PriorityInheritance.sliceBody_mono	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+_private.SeLe4n.Platform.Boot.0.SeLe4n.Platform.Boot.foldObjects_declassificationAuditEpoch	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
+_private.SeLe4n.Platform.Boot.0.SeLe4n.Platform.Boot.foldObjects_irqSignalLines	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root

@@ -5970,6 +5970,13 @@ theorem schedContextBindLabelAdmits_flows {ctx : LabelingContext} {scId : SeLe4n
     securityFlowsTo (ctx.objectLabelOf scId) (ctx.threadLabelOf t) = true :=
   twoWayLabelGate_forward h
 
+/-- **...and the bound thread's label flows to the context's**: the holder's
+budget charges and pops land at a label the holder may write. -/
+theorem schedContextBindLabelAdmits_holderFlows {ctx : LabelingContext} {scId : SeLe4n.ObjId}
+    {t : SeLe4n.ThreadId} (h : schedContextBindLabelAdmits ctx scId t = true) :
+    securityFlowsTo (ctx.threadLabelOf t) (ctx.objectLabelOf scId) = true :=
+  twoWayLabelGate_backward h
+
 /-- **The bind under its label rule.**  Extra capability 0 names a
 notification or a thread; either is bound only where its label equals the
 context's (`schedContextBindNotificationLabelAdmits`,
@@ -9345,6 +9352,48 @@ theorem dispatchWithCapChecked_serviceRevoke_objectNotFound_of_unrecorded
     rw [hNone ep hEp]
   · rfl
 
+/-- WS-SM SM6.D (PR #822 review, IF-ordering): a checked `.reply` whose replier→caller
+flow is **denied** returns `.replyCapInvalid` — the *same* error the `none`/unlinked
+arms return — so a reply-cap holder cannot distinguish a Reply linked to a caller it
+may not flow to (which would leak `Reply.caller`, erased from the low projection) from
+an unlinked/consumed Reply.  Together with `checkedDispatch_reply_eq_unchecked_when_allowed`
+this pins the full arm: identical to the unchecked path when the flow is permitted,
+collapsed to `.replyCapInvalid` when it is not. -/
+theorem checkedDispatch_reply_flow_denied_collapses
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
+    (gate : SyscallGate) (cap : Capability)
+    (hSyscall : decoded.syscallId = .reply)
+    (rid : SeLe4n.ReplyId)
+    (hCap : cap.target = .replyCap rid)
+    (st : SystemState)
+    (reply : SeLe4n.Kernel.Reply) (callerTid : SeLe4n.ThreadId)
+    (hReply : st.getReply? rid = some reply)
+    (hCaller : reply.caller = some callerTid)
+    (hDenied : securityFlowsTo (ctx.threadLabelOf tid) (ctx.threadLabelOf callerTid) = false) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error .replyCapInvalid := by
+  simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hCap,
+    replyAnsweredCaller?, hReply, hCaller, Option.bind, hDenied]
+
+/-- WS-SM SM6.D (PR #822 review, IF-ordering): a checked `.receive` whose
+endpoint→receiver flow is **denied** returns `.flowDenied` *for every state and decode*
+— the result is independent of `st` and the reply CPtr, so `resolveRecvReplyId`'s
+reply-cap validation + `replyIsStashed` scan never run.  A denied receiver therefore
+cannot probe "is some blocked server holding this Reply stashed" through the error
+code: the flow gate fires strictly before any reply-state read. -/
+theorem checkedDispatch_receive_flow_denied
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
+    (gate : SyscallGate) (cap : Capability)
+    (hSyscall : decoded.syscallId = .receive)
+    (epId : SeLe4n.ObjId)
+    (hCap : cap.target = .object epId)
+    (st : SystemState)
+    (hDenied : securityFlowsTo (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = false) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error .flowDenied := by
+  -- WS-SM SM8.C: a denied global flow denies the gate whatever the endpoint's
+  -- override says, so this theorem keeps the hypothesis it always had.
+  simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hCap,
+    endpointFlowGate_false_of_securityFlowsTo_false ctx epId _ _ hDenied]
+
 -- ============================================================================
 -- AJ1-D (M-01): Reply/ReplyRecv conditional equivalence theorems
 -- ============================================================================
@@ -9364,6 +9413,24 @@ theorem checkedDispatch_receive_flow_denied_of_receiverAbove
     dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error .flowDenied := by
   simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hCap,
     endpointFlowGate_false_of_dstFlowsToSrc_false ctx epId _ _ hAbove]
+
+/-- WS-SM SM6.D (PR #822 review, IF-ordering): a checked `.replyRecv` whose receive-leg
+(endpoint→receiver) flow is **denied** returns `.flowDenied` *for every state and decode*
+— `resolveReplyRecvReply` never runs, so the denied receiver cannot probe whether the
+reply cap is linked.  The receive-leg gate is checked outermost, ahead of the reply
+probe; the reply-leg denial (after a successful resolve) collapses to `.replyCapInvalid`
+in the arm body. -/
+theorem checkedDispatch_replyRecv_recv_flow_denied
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
+    (gate : SyscallGate) (cap : Capability)
+    (hSyscall : decoded.syscallId = .replyRecv)
+    (epId : SeLe4n.ObjId)
+    (hCap : cap.target = .object epId)
+    (st : SystemState)
+    (hDenied : securityFlowsTo (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = false) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error .flowDenied := by
+  simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hCap,
+    endpointFlowGate_false_of_securityFlowsTo_false ctx epId _ _ hDenied]
 
 /-- **Today's order refuses wherever the entry refuses the receive capability**
 (WS-SX SX36.1): the `.replyRecv` gate and arm on the entry state
@@ -10290,6 +10357,17 @@ theorem decodeSyscallArgs_preserves_lowEquivalent
     (hLow : lowEquivalent ctx observer s₁ s₂) :
     lowEquivalent ctx observer s₁ s₂ :=
   hLow
+
+/-- WS-J1-D: `lookupThreadRegisterContext` is read-only and preserves
+the observer's projection. -/
+theorem lookupThreadRegisterContext_preserves_projection
+    (ctx : LabelingContext) (observer : IfObserver)
+    (tid : SeLe4n.ThreadId) (st st' : SystemState)
+    (regs : SeLe4n.RegisterFile)
+    (hOk : lookupThreadRegisterContext tid st = .ok (regs, st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  have hEq := lookupThreadRegisterContext_state_unchanged tid st regs st' hOk
+  subst hEq; rfl
 
 /-- WS-J1-D: `lookupThreadRegisterContext` is read-only and preserves
 low-equivalence. Two low-equivalent states remain so after lookup. -/
