@@ -267,8 +267,20 @@ theorem tlbInsertOnCore_frame (st : SystemState) (c : CoreId) (entry : TlbEntry)
   unfold tlbInsertOnCore
   split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
+/-- **WS-ZA ZA5.2**: a fill is a `perCoreTlb`-only state update, on either
+branch. -/
+theorem tlbInsertOnCore_eq_with (st : SystemState) (c : CoreId) (entry : TlbEntry) :
+    ∃ t, tlbInsertOnCore st c entry = { st with perCoreTlb := t } := by
+  unfold tlbInsertOnCore
+  split
+  · exact ⟨st.perCoreTlb, rfl⟩
+  · exact ⟨_, rfl⟩
+
 @[simp] theorem tlbInsertOnCore_objects (st : SystemState) (c : CoreId) (entry : TlbEntry) :
     (tlbInsertOnCore st c entry).objects = st.objects := (tlbInsertOnCore_frame st c entry).1
+
+@[simp] theorem tlbInsertOnCore_asidTable (st : SystemState) (c : CoreId) (entry : TlbEntry) :
+    (tlbInsertOnCore st c entry).asidTable = st.asidTable := (tlbInsertOnCore_frame st c entry).2.1
 
 @[simp] theorem tlbInsertOnCore_scheduler (st : SystemState) (c : CoreId) (entry : TlbEntry) :
     (tlbInsertOnCore st c entry).scheduler = st.scheduler := (tlbInsertOnCore_frame st c entry).2.2.1
@@ -912,6 +924,28 @@ def tlbInvalidateOnAllCoresCoalescing (st : SystemState) (initiator : CoreId)
         (roundDescriptor st.tlbShootdown initiator op)
         initiator targets op },
     targets.map (fun c => (c, SgiKind.tlbShootdownReq)))
+
+/-- **WS-SM SM7.C.4**: the coalescing form's per-core views are the faithful
+`shootdownRoundViewsCoalescing` vector (full flush on overflow), threaded from
+the round's real posting base (`beginShootdownRoundFor`). -/
+theorem tlbInvalidateOnAllCoresCoalescing_perCoreTlb (st : SystemState)
+    (initiator : CoreId) (targets : List CoreId) (op : TlbInvalidation) :
+    (tlbInvalidateOnAllCoresCoalescing st initiator targets op).1.perCoreTlb =
+      shootdownRoundViewsCoalescing st.perCoreTlb
+        (beginShootdownRoundFor st.tlbShootdown initiator targets)
+        (roundDescriptor st.tlbShootdown initiator op)
+        initiator targets op := rfl
+
+/-- **WS-SM SM7.C.4**: the coalescing form frames the page-table
+subsystem — objects and the ASID table are unchanged (the coalescing
+broadcast touches only `tlbShootdown`, and the view update only
+`perCoreTlb`). -/
+theorem tlbInvalidateOnAllCoresCoalescing_frame (st : SystemState)
+    (initiator : CoreId) (targets : List CoreId) (op : TlbInvalidation) :
+    (tlbInvalidateOnAllCoresCoalescing st initiator targets op).1.objects =
+      st.objects ∧
+    (tlbInvalidateOnAllCoresCoalescing st initiator targets op).1.asidTable =
+      st.asidTable := ⟨rfl, rfl⟩
 
 /-- **WS-SM SM7.C.4**: wherever the strict `tlbInvalidateOnAllCores`
 succeeds (always from a quiescent state), the coalescing form commits the
@@ -2545,6 +2579,71 @@ theorem handleTlbShootdownReqOnCorePerCoreInWindow_roundGeneration
   rw [handleTlbShootdownReqOnCorePerCoreInWindow_tlbShootdown_eq]
   exact completeShootdownOnCoreInWindow_frame_roundGeneration _ _ _ _
 
+/-- **WS-SM SM7.F.3 (PR #854 review)**: the window per-core handler preserves
+well-formedness, for a window that does not reach past the round counter. -/
+theorem handleTlbShootdownReqOnCorePerCoreInWindow_preserves_ackBounded
+    {st : SystemState} (hW : ackBounded st.tlbShootdown) (c : CoreId)
+    {lo hi : Nat} (hhi : hi ≤ st.tlbShootdown.roundGeneration) :
+    ackBounded
+      (handleTlbShootdownReqOnCorePerCoreInWindow st c lo hi).tlbShootdown := by
+  rw [handleTlbShootdownReqOnCorePerCoreInWindow_tlbShootdown_eq]
+  exact completeShootdownOnCoreInWindow_preserves_ackBounded hW c hhi
+
+/-- **WS-SM SM7.F.3 (PR #854 review)**: the catch-up fold preserves
+well-formedness.  The window bound stays below the counter along the whole
+fold because every step frames it. -/
+theorem foldl_handleTlbShootdownReqOnCorePerCoreInWindow_preserves_ackBounded
+    (lo hi : Nat) (cs : List CoreId) {st : SystemState}
+    (hW : ackBounded st.tlbShootdown)
+    (hhi : hi ≤ st.tlbShootdown.roundGeneration) :
+    ackBounded
+      (cs.foldl (fun s c => handleTlbShootdownReqOnCorePerCoreInWindow s c lo hi)
+        st).tlbShootdown := by
+  induction cs generalizing st with
+  | nil => simpa using hW
+  | cons t rest ih =>
+    rw [List.foldl_cons]
+    refine ih (handleTlbShootdownReqOnCorePerCoreInWindow_preserves_ackBounded hW t hhi) ?_
+    rw [handleTlbShootdownReqOnCorePerCoreInWindow_roundGeneration]
+    exact hhi
+
+/-- **WS-SM SM7.F.3 (PR #854 review)**: the live catch-up
+(`SyscallDispatchEntry.completeShootdownRounds`) carries the **15th
+`proofLayerInvariantBundle` conjunct**.  The initiator drain touches only
+`perCoreTlb`, so the property is exactly the target fold's. -/
+theorem shootdownCatchUpPerCoreInWindow_preserves_ackBounded
+    {st : SystemState} (hW : ackBounded st.tlbShootdown) (execCore : CoreId)
+    (ops : List TlbInvalidation) {lo hi : Nat}
+    (hhi : hi ≤ st.tlbShootdown.roundGeneration) :
+    ackBounded
+      (shootdownCatchUpPerCoreInWindow st execCore ops lo hi).tlbShootdown := by
+  unfold shootdownCatchUpPerCoreInWindow
+  rw [drainInitiatorPerCoreView_tlbShootdown]
+  exact foldl_handleTlbShootdownReqOnCorePerCoreInWindow_preserves_ackBounded
+    lo hi (shootdownTargets execCore) hW hhi
+
+/-- **WS-SM SM7.F.3 (PR #854 review)**: the whole-queue per-core catch-up
+preserves well-formedness too, so the conjunct does not depend on which drain
+the seam runs. -/
+theorem shootdownCatchUpPerCore_preserves_ackBounded
+    {st : SystemState} (hW : ackBounded st.tlbShootdown) (execCore : CoreId)
+    (ops : List TlbInvalidation) :
+    ackBounded (shootdownCatchUpPerCore st execCore ops).tlbShootdown := by
+  unfold shootdownCatchUpPerCore
+  rw [drainInitiatorPerCoreView_tlbShootdown]
+  suffices h : ∀ (cs : List CoreId) (s : SystemState),
+      ackBounded s.tlbShootdown →
+      ackBounded
+        (cs.foldl handleTlbShootdownReqOnCorePerCore s).tlbShootdown from
+    h (shootdownTargets execCore) st hW
+  intro cs
+  induction cs with
+  | nil => intro s h; exact h
+  | cons t rest ih =>
+    intro s h
+    rw [List.foldl_cons]
+    exact ih _ (handleTlbShootdownReqOnCorePerCore_preserves_ackBounded h t)
+
 /-- **WS-SM SM7.C**: the whole-queue per-core catch-up (the v0.32.81 live form,
 superseded by the window form above) preserves the pending bound too, so the
 conjunct does not depend on which drain the seam runs. -/
@@ -3253,9 +3352,11 @@ theorem tlbInvalidateAsidBroadcast_eq_with (st : SystemState) (asid : SeLe4n.ASI
 @[simp] theorem tlbInvalidateAsidBroadcast_machine (st : SystemState) (asid : SeLe4n.ASID) :
     (tlbInvalidateAsidBroadcast st asid).machine = st.machine := by
   rw [tlbInvalidateAsidBroadcast_eq_with]
+
 @[simp] theorem tlbInvalidateAsidBroadcast_tlbShootdown (st : SystemState) (asid : SeLe4n.ASID) :
     (tlbInvalidateAsidBroadcast st asid).tlbShootdown = st.tlbShootdown := by
   rw [tlbInvalidateAsidBroadcast_eq_with]
+
 @[simp] theorem tlbInvalidateAsidBroadcast_tlb (st : SystemState) (asid : SeLe4n.ASID) :
     (tlbInvalidateAsidBroadcast st asid).tlb = adapterFlushTlbByAsid st.tlb asid := by
   rw [tlbInvalidateAsidBroadcast_eq_with]

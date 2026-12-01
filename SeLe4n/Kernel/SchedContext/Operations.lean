@@ -71,6 +71,12 @@ body cannot silently escape them. -/
     (purgeReplenishment st scId).scheduler.runQueueOnCore c' = st.scheduler.runQueueOnCore c' := by
   rw [(purgeReplenishment_releaseOnlyWrite st scId).2]; rfl
 
+@[simp] theorem purgeReplenishment_runQueueEndsOnCore (st : SystemState) (scId : SchedContextId)
+    (c' : SeLe4n.Kernel.Concurrency.CoreId) :
+    (purgeReplenishment st scId).scheduler.runQueueEndsOnCore c' =
+      st.scheduler.runQueueEndsOnCore c' := by
+  rw [(purgeReplenishment_releaseOnlyWrite st scId).2]; rfl
+
 @[simp] theorem purgeReplenishment_activeDomainOnCore (st : SystemState) (scId : SchedContextId)
     (c' : SeLe4n.Kernel.Concurrency.CoreId) :
     (purgeReplenishment st scId).scheduler.activeDomainOnCore c' =
@@ -98,6 +104,15 @@ body cannot silently escape them. -/
 theorem purgeReplenishment_getTcb? (st : SystemState) (scId : SchedContextId)
     (t : SeLe4n.ThreadId) : (purgeReplenishment st scId).getTcb? t = st.getTcb? t :=
   (purgeReplenishment_agree st scId).getTcb? t
+
+/-- **The purge writes the queue of the core the context's own link names, and
+no other** — the exactness half of every footprint that names that core. -/
+theorem purgeReplenishment_replenishQueueOnCore (st : SystemState)
+    (scId : SchedContextId) (c : SeLe4n.Kernel.Concurrency.CoreId) :
+    (purgeReplenishment st scId).scheduler.replenishQueueOnCore c =
+      if st.releaseCoreOf scId = some c then (st.scheduler.replenishQueueOnCore c).remove scId
+      else st.scheduler.replenishQueueOnCore c :=
+  SystemState.releaseRemoveAnywhere_replenishQueueOnCore st scId c
 
 theorem purgeReplenishment_replenishQueueOnCore_ne (st : SystemState)
     (scId : SchedContextId) (c : SeLe4n.Kernel.Concurrency.CoreId)
@@ -228,6 +243,11 @@ theorem settleReturnedContext_refined {st : SystemState} (h : st.releaseQueueRef
     (settleReturnedContext st c s).cdt = st.cdt := by
   rw [(settleReturnedContext_releaseOnlyWrite st c s).1]
 
+@[simp] theorem settleReturnedContext_tlbShootdown (st : SystemState)
+    (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) :
+    (settleReturnedContext st c s).tlbShootdown = st.tlbShootdown := by
+  rw [(settleReturnedContext_releaseOnlyWrite st c s).1]
+
 @[simp] theorem settleReturnedContext_runQueueOnCore (st : SystemState)
     (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId)
     (c' : SeLe4n.Kernel.Concurrency.CoreId) :
@@ -239,6 +259,12 @@ theorem settleReturnedContext_refined {st : SystemState} (h : st.releaseQueueRef
     (c' : SeLe4n.Kernel.Concurrency.CoreId) :
     (settleReturnedContext st c s).scheduler.currentOnCore c' = st.scheduler.currentOnCore c' :=
   (settleReturnedContext_releaseOnlyWrite st c s).currentOnCore c'
+
+theorem settleReturnedContext_getSchedContext? (st : SystemState)
+    (c : SeLe4n.Kernel.Concurrency.CoreId) (s s' : SchedContextId) :
+    ((settleReturnedContext st c s).getSchedContext? s').map SchedContext.withoutRelease
+      = (st.getSchedContext? s').map SchedContext.withoutRelease :=
+  (settleReturnedContext_agree st c s).getSchedContext? s'
 
 theorem settleReturnedContext_boundThread (st : SystemState)
     (c : SeLe4n.Kernel.Concurrency.CoreId) (s s' : SchedContextId) :
@@ -255,6 +281,13 @@ theorem settleReturnedContext_determineTargetCore (st : SystemState)
     (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) (t : SeLe4n.ThreadId) :
     determineTargetCore (settleReturnedContext st c s) t = determineTargetCore st t := by
   unfold determineTargetCore; rw [settleReturnedContext_getTcb?]
+
+theorem settleReturnedContext_runQueue_current_eq (st : SystemState)
+    (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId)
+    (c' : SeLe4n.Kernel.Concurrency.CoreId) :
+    (settleReturnedContext st c s).scheduler.runQueueOnCore c' = st.scheduler.runQueueOnCore c'
+    ∧ (settleReturnedContext st c s).scheduler.currentOnCore c' = st.scheduler.currentOnCore c' :=
+  ⟨settleReturnedContext_runQueueOnCore st c s c', settleReturnedContext_currentOnCore st c s c'⟩
 
 /-- WS-ZA ZA6.33: the settle writes the replenish queue its purge names
 (`purgeReplenishCores`) and its destination's, no other. -/
@@ -1933,10 +1966,20 @@ across a write and each is written in its slot
 -- WS-RR RR8.12 Cut B2: the placement's payoff
 -- ============================================================================
 
+/-- A re-key leaves the thread on core `c`'s run queue. -/
+theorem runnableOnSomeCore_of_requeue (s : SystemState)
+    (c : SeLe4n.Kernel.Concurrency.CoreId) (tid : SeLe4n.ThreadId) (pr : SeLe4n.Priority)
+    (hT : (s.getTcb? tid).isSome) :
+    runnableOnSomeCore (s.runRequeueOnCore c tid pr) tid = true := by
+  rw [runnableOnSomeCore]
+  refine List.any_eq_true.mpr ⟨c, SeLe4n.Kernel.Concurrency.mem_allCores c, ?_⟩
+  rw [SystemState.runRequeueOnCore_queuedOn, if_pos rfl, hT]
+  simp
+
 /-- The placement arm's shape: a link enqueue on core `c`, carrying the home
 core's reschedule-pending mark (the KSC-1 accumulator) — the mark leaves every
 run queue as it was. -/
-private theorem runnableOnSomeCore_of_enqueue_marked (s : SystemState)
+theorem runnableOnSomeCore_of_enqueue_marked (s : SystemState)
     (c c' : SeLe4n.Kernel.Concurrency.CoreId) (tid : SeLe4n.ThreadId) (pr : SeLe4n.Priority)
     (hT : (s.getTcb? tid).isSome) (hI : isIdleThreadId tid = false) :
     runnableOnSomeCore ((s.runEnqueueOnCore c tid pr).markReschedulePendingOnCore c') tid = true := by
@@ -1949,7 +1992,7 @@ private theorem runnableOnSomeCore_of_enqueue_marked (s : SystemState)
 /-- The bind's two object writes — the reservation rewrite and the thread's
 binding — move no run-queue link, so they keep the link agreement and the
 thread's TCB. -/
-private theorem bindWrites_runQueueRefined (st : SystemState) (id : SeLe4n.ObjId)
+theorem bindWrites_runQueueRefined (st : SystemState) (id : SeLe4n.ObjId)
     (sc' : SchedContext) (pf : st.rewriteAdmissible id (.schedContext sc'))
     (t : SeLe4n.ThreadId) (f : TCB → TCB) (hf : ∀ x c, (f x).runLinkOn c = x.runLinkOn c)
     (hInv : st.objects.invExt) (hR : st.runQueueRefined) (hT : (st.getTcb? t).isSome) :

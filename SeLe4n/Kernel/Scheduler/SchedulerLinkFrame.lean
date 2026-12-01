@@ -101,6 +101,11 @@ theorem objects_size_eq {st st' : SystemState} (h : objectsAgreeOffSchedulerLink
     change st'.objects[x]? ≠ none ↔ st.objects[x]? ≠ none
     rw [← Option.isSome_iff_ne_none, ← Option.isSome_iff_ne_none, hx]
 
+/-- The relation reads the object stores alone. -/
+theorem congr {a a' b b' : SystemState} (ha : a'.objects = a.objects)
+    (hb : b'.objects = b.objects) (h : objectsAgreeOffSchedulerLinks a b) :
+    objectsAgreeOffSchedulerLinks a' b' := fun x => by rw [ha, hb]; exact h x
+
 theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
     objectsAgreeOffSchedulerLinks st' st := fun x => by rw [h]
 
@@ -196,6 +201,12 @@ theorem get_sc {x : SeLe4n.ObjId} {sc : SchedContext} (hx : st.objects[x]? = som
   · rw [hx] at ht; cases ht
   · rw [hx] at hs; cases hs; exact ⟨sc', hs', e⟩
 
+theorem get_sc' {x : SeLe4n.ObjId} {sc' : SchedContext}
+    (hx : st'.objects[x]? = some (.schedContext sc')) :
+    ∃ sc, st.objects[x]? = some (.schedContext sc) ∧ sc'.withoutRelease = sc.withoutRelease := by
+  obtain ⟨sc, hs, e⟩ := h.symm.get_sc hx
+  exact ⟨sc, hs, e.symm⟩
+
 /-- A key is empty in one store exactly when it is in the other. -/
 theorem get_none_iff {x : SeLe4n.ObjId} : st'.objects[x]? = none ↔ st.objects[x]? = none := by
   have hx := h x
@@ -222,6 +233,11 @@ theorem get_reply_iff {x : SeLe4n.ObjId} {r : SeLe4n.Kernel.Reply} :
   ⟨h.get_of_plain' (fun _ e => KernelObject.noConfusion e) (fun _ e => KernelObject.noConfusion e),
    h.get_of_plain (fun _ e => KernelObject.noConfusion e) (fun _ e => KernelObject.noConfusion e)⟩
 
+theorem get_cnode_iff {x : SeLe4n.ObjId} {cn : CNode} :
+    st'.objects[x]? = some (.cnode cn) ↔ st.objects[x]? = some (.cnode cn) :=
+  ⟨h.get_of_plain' (fun _ e => KernelObject.noConfusion e) (fun _ e => KernelObject.noConfusion e),
+   h.get_of_plain (fun _ e => KernelObject.noConfusion e) (fun _ e => KernelObject.noConfusion e)⟩
+
 theorem getTcb? (tid : SeLe4n.ThreadId) :
     (st'.getTcb? tid).map TCB.withoutRunLinks = (st.getTcb? tid).map TCB.withoutRunLinks := by
   cases e : st.getTcb? tid with
@@ -240,6 +256,16 @@ theorem getTcb?_isSome (tid : SeLe4n.ThreadId) :
   have := congrArg Option.isSome (h.getTcb? tid)
   simpa using this
 
+theorem getTcb?_some {tid : SeLe4n.ThreadId} {t : TCB} (ht : st.getTcb? tid = some t) :
+    ∃ t', st'.getTcb? tid = some t' ∧ t'.withoutRunLinks = t.withoutRunLinks := by
+  obtain ⟨t', h', e⟩ := h.get_tcb ((getTcb?_eq_some_iff st tid t).mp ht)
+  exact ⟨t', (getTcb?_eq_some_iff st' tid t').mpr h', e⟩
+
+theorem getTcb?_some' {tid : SeLe4n.ThreadId} {t' : TCB} (ht : st'.getTcb? tid = some t') :
+    ∃ t, st.getTcb? tid = some t ∧ t'.withoutRunLinks = t.withoutRunLinks := by
+  obtain ⟨t, h₀, e⟩ := h.get_tcb' ((getTcb?_eq_some_iff st' tid t').mp ht)
+  exact ⟨t, (getTcb?_eq_some_iff st tid t).mpr h₀, e⟩
+
 /-- Contexts read the same in both stores off their release fields. -/
 theorem getSchedContext? (scId : SeLe4n.SchedContextId) :
     (st'.getSchedContext? scId).map SchedContext.withoutRelease =
@@ -249,6 +275,17 @@ theorem getSchedContext? (scId : SeLe4n.SchedContextId) :
   · rw [e]
   · rw [ht, ht']
   · rw [hs, hs']; exact congrArg some e
+
+theorem getSchedContext?_some {s : SeLe4n.SchedContextId} {sc : SchedContext}
+    (hs : st.getSchedContext? s = some sc) :
+    ∃ sc', st'.getSchedContext? s = some sc' ∧ sc'.withoutRelease = sc.withoutRelease :=
+  SchedContext.map_withoutRelease_some (h.getSchedContext? s) hs
+
+theorem getSchedContext?_some' {s : SeLe4n.SchedContextId} {sc' : SchedContext}
+    (hs : st'.getSchedContext? s = some sc') :
+    ∃ sc, st.getSchedContext? s = some sc ∧ sc'.withoutRelease = sc.withoutRelease := by
+  obtain ⟨sc, e, hw⟩ := SchedContext.map_withoutRelease_some (h.getSchedContext? s).symm hs
+  exact ⟨sc, e, hw.symm⟩
 
 /-- Reply objects read the same in both stores. -/
 theorem getReply? (rid : SeLe4n.ReplyId) : st'.getReply? rid = st.getReply? rid := by
@@ -336,6 +373,13 @@ theorem slots_back {x : SeLe4n.ObjId} {o' : KernelObject} (hx : st'.objects[x]? 
   | some o =>
     rw [e] at hx'
     exact ⟨o, rfl, KernelObject.slots_eq_of_withoutSchedulerLinks_eq (Option.some.inj hx')⟩
+
+/-- An object of `st` is in `st'`, holding the same capability slots. -/
+theorem slots_fwd {x : SeLe4n.ObjId} {o : KernelObject} (hx : st.objects[x]? = some o) :
+    ∃ o', st'.objects[x]? = some o' ∧ o'.slotCap = o.slotCap ∧ o'.linkWords = o.linkWords ∧
+      (∀ s, o'.hasSlot s ↔ o.hasSlot s) := by
+  obtain ⟨o', ho', hc, hl, hs⟩ := h.symm.slots_back hx
+  exact ⟨o', ho', hc.symm, hl.symm, fun s => (hs s).symm⟩
 
 /-- A TCB of `st'` is a TCB of `st` with its run-queue fields rewritten. -/
 theorem get_tcb_back {x : SeLe4n.ObjId} {t' : TCB} (hx : st'.objects[x]? = some (.tcb t')) :

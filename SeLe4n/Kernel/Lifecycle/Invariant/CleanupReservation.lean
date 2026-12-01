@@ -738,6 +738,69 @@ theorem cancelDonationArmOnCore_target_isSome
     have hSelf := (cancelBoundDonationOnCore_getTcb? st st' tid _ scId' hV hInv hBd).1
     rw [hSelf, getTcb?_of_lookupTcb st tid tcb hLk]; rfl
 
+/-- **`v0.35.185` (register row 63): the pre-retype cleanup keeps the object
+table's extension invariant.**
+
+Six arms, and every one of them is a composition of steps whose own `invExt`
+preservation the tree already has: the `.tcb` arm's reservation step and
+reference sweep, the `.schedContext` arm's release, and the three arms that write
+no object at all.
+
+It lives here rather than beside the cleanup for the reason §2's header gives:
+its `.tcb` arm needs `cleanupTcbReferences_preserves_objects_invExt`, which §1
+could only state once the two sweeps' frames had been relocated. -/
+theorem lifecyclePreRetypeCleanup_preserves_objects_invExt
+    (st st' : SystemState) (target : SeLe4n.ObjId) (currentObj newObj : KernelObject)
+    (hInv : st.objects.invExt)
+    (h : lifecyclePreRetypeCleanup st target currentObj newObj = .ok st') :
+    st'.objects.invExt := by
+  unfold lifecyclePreRetypeCleanup at h
+  cases hC : currentObj with
+  | tcb tcb =>
+    subst hC; simp only at h
+    split at h
+    · exact absurd h (by simp)
+    · rename_i stArm hRun
+      have hArm : cancelDonationArmOnCore st tcb.tid tcb = .ok stArm := by
+        split at hRun
+        · exact absurd hRun (by simp)
+        · exact hRun
+      split at h
+      · exact absurd h (by simp)
+      · obtain rfl := Except.ok.inj h
+        exact (detachTcbSlots_agree (SystemState.cancelYieldTo_preserves_objects_invExt _ tcb.tid
+          (cleanupTcbReferences_preserves_objects_invExt _ tcb.tid
+            (SystemState.completeHeldYield_preserves_objects_invExt _ _
+              (cancelDonationArmOnCore_preserves_objects_invExt st stArm tcb.tid tcb hInv hArm))))
+          target).2
+  | endpoint ep =>
+    subst hC; simp only at h; injection h with h; subst h
+    exact hInv
+  | cnode cn =>
+    subst hC; simp only at h
+    split at h
+    · exact absurd h (by simp)
+    · injection h with h; subst h
+      exact (detachCNodeSlots_agree hInv target cn).2
+  | reply r =>
+    subst hC; simp only at h
+    split at h
+    · exact absurd h (by simp)
+    · injection h with h; subst h; exact hInv
+  | schedContext sc =>
+    subst hC; simp only at h
+    split at h
+    · exact absurd h (by simp)
+    · injection h with h; subst h
+      exact SystemState.completeYieldFrom_preserves_objects_invExt _ _
+        (releaseSchedContextBinding_preserves_objects_invExt _ _ sc hInv)
+  | frame _ | pageTable _ | untyped _ | vspaceRoot _ =>
+    -- WS-BP BP7.1: a frame target is refused — and since slice 4a (`v0.36.8`)
+    -- an untyped one — so there is no `.ok` post-state.
+    subst hC; simp at h
+  | _ =>
+    subst hC; simp only at h; injection h with h; subst h; exact hInv
+
 /-- An unpaired target stays unpaired across a run of derivation-link writes:
 a TCB's binding and a context's bound thread are not link words. -/
 private theorem retypeTargetUnpaired_of_agree {st st' : SystemState} {target : SeLe4n.ObjId}

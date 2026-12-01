@@ -50,6 +50,11 @@ theorem fifoProgressBound_mono {k₁ k₂ : Nat} (interval : Nat)
   simp [fifoProgressBound]
   exact Nat.mul_le_mul_right interval h
 
+/-- D5-H: Position 0 has zero wait time. -/
+theorem fifoProgressBound_zero (interval : Nat) :
+    fifoProgressBound 0 interval = 0 := by
+  simp [fifoProgressBound]
+
 /-- D5-H: The FIFO progress bound decomposes into a step + recursive bound. -/
 theorem fifoProgressBound_succ (k : Nat) (interval : Nat) :
     fifoProgressBound (k + 1) interval =

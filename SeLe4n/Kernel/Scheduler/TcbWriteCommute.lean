@@ -27,6 +27,9 @@ theorem mapTcbObject_eq_mapTcb (f : TCB → TCB) : mapTcbObject f = KernelObject
     (g : TCB → TCB) :
     (st.mapTcbInPlace t g).objects.noResizeDue ↔ st.objects.noResizeDue := Iff.rfl
 
+theorem mapTcbInPlace_objectIndex (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB) :
+    (st.mapTcbInPlace t g).objectIndex = st.objectIndex := rfl
+
 theorem mapTcbInPlace_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (f g : TCB → TCB) :
     (st.mapTcbInPlace t f).mapTcbInPlace t g = st.mapTcbInPlace t (g ∘ f) := by
   unfold mapTcbInPlace
@@ -129,6 +132,18 @@ theorem getTcb?_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB 
   by_cases h : t.toObjId == rid.toObjId
   · rw [if_pos h]
     cases st.objects[rid.toObjId]? with
+    | none => rfl
+    | some o => cases o <;> rfl
+  · rw [if_neg h]
+
+@[simp] theorem getEndpoint?_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId)
+    (g : TCB → TCB) (id : SeLe4n.ObjId) :
+    (st.mapTcbInPlace t g).getEndpoint? id = st.getEndpoint? id := by
+  unfold getEndpoint?
+  rw [objects_mapTcbInPlace]
+  by_cases h : t.toObjId == id
+  · rw [if_pos h]
+    cases st.objects[id]? with
     | none => rfl
     | some o => cases o <;> rfl
   · rw [if_neg h]

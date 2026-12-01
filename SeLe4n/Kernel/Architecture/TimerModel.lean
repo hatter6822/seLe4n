@@ -149,6 +149,18 @@ theorem hardwareTimerToModelTick_sub_le_duration (cfg : HardwareTimerConfig)
     rw [hEq, Nat.add_sub_cancel_left]
     exact Nat.div_le_div_right (by omega)
 
+/-- AG3-E: Reprogramming the comparator advances it by exactly one tick interval. -/
+theorem reprogramComparator_advances (cfg : HardwareTimerConfig) :
+    (cfg.reprogramComparator).comparatorValue = cfg.comparatorValue + cfg.countsPerTick := rfl
+
+/-- AG3-E: Reprogramming preserves the counter frequency. -/
+theorem reprogramComparator_preserves_frequency (cfg : HardwareTimerConfig) :
+    (cfg.reprogramComparator).counterFrequencyHz = cfg.counterFrequencyHz := rfl
+
+/-- AG3-E: Reprogramming preserves the tick interval. -/
+theorem reprogramComparator_preserves_interval (cfg : HardwareTimerConfig) :
+    (cfg.reprogramComparator).tickIntervalNs = cfg.tickIntervalNs := rfl
+
 end HardwareTimerConfig
 
 -- ============================================================================
@@ -186,6 +198,11 @@ def countsPerTickPositive (cfg : HardwareTimerConfig) : Prop :=
     configurations before committing them to `MachineState`. -/
 @[inline] def countsPerTickPositiveCheck (cfg : HardwareTimerConfig) : Bool :=
   decide (cfg.countsPerTick > 0)
+
+theorem countsPerTickPositive_iff_check (cfg : HardwareTimerConfig) :
+    cfg.countsPerTickPositive ↔ cfg.countsPerTickPositiveCheck = true := by
+  unfold countsPerTickPositive countsPerTickPositiveCheck
+  simp [decide_eq_true_eq]
 
 end HardwareTimerConfig
 
@@ -246,6 +263,25 @@ def handleTimerInterrupt (binding : TimerInterruptBinding) : TimerInterruptBindi
   { binding with
     config := binding.config.reprogramComparator
     tickCount := binding.tickCount + 1 }
+
+/-- AG5-E: Timer interrupt increments tick count by exactly 1. -/
+theorem handleTimerInterrupt_incrementsTickCount (binding : TimerInterruptBinding) :
+    (binding.handleTimerInterrupt).tickCount = binding.tickCount + 1 := rfl
+
+/-- AG5-E: Timer interrupt advances comparator by exactly one interval. -/
+theorem handleTimerInterrupt_advancesComparator (binding : TimerInterruptBinding) :
+    (binding.handleTimerInterrupt).config.comparatorValue =
+    binding.config.comparatorValue + binding.config.countsPerTick := rfl
+
+/-- AG5-E: Timer interrupt preserves frequency. -/
+theorem handleTimerInterrupt_preservesFrequency (binding : TimerInterruptBinding) :
+    (binding.handleTimerInterrupt).config.counterFrequencyHz =
+    binding.config.counterFrequencyHz := rfl
+
+/-- AG5-E: Timer interrupt preserves tick interval. -/
+theorem handleTimerInterrupt_preservesInterval (binding : TimerInterruptBinding) :
+    (binding.handleTimerInterrupt).config.tickIntervalNs =
+    binding.config.tickIntervalNs := rfl
 
 end TimerInterruptBinding
 

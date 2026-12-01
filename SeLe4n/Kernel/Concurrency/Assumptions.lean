@@ -213,6 +213,22 @@ must be updated in the same PR (it is the single point that pins the
 inventory cardinality). -/
 theorem smpLatentInventory_count : smpLatentInventory.length = 7 := by decide
 
+/-- AN12-B.4: structural decidability — every entry's `identifier` is
+non-empty (sanity check for the inventory schema). Each of the 7 entries
+is a literal record with a fully-qualified `Lean.Name`, so the
+non-anonymous predicate is decidable per-entry by `simp` on the field. -/
+theorem smpLatentInventory_identifiers_nonAnonymous :
+    ∀ entry ∈ smpLatentInventory, entry.identifier ≠ Lean.Name.anonymous := by
+  intro entry hEntry
+  simp [smpLatentInventory] at hEntry
+  rcases hEntry with h|h|h|h|h|h|h <;>
+    subst h <;>
+    simp [lookupSlot_smpLatent, cspaceCopyMoveMutate_smpLatent,
+          lifecyclePreRetypeCleanup_smpLatent,
+          timerTickReplenishmentPipeline_smpLatent, typedIdDisjointness_smpLatent,
+          architecture_singleCoreOnly_smpLatent,
+          bootFromPlatform_currentCore_is_zero_smpLatent]
+
 /-- **WS-SM SM0.D** (closes SMP-L1): structural pinning that no two
 inventory entries share an `identifier`.
 

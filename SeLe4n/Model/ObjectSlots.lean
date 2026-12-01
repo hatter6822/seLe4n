@@ -42,6 +42,9 @@ unshared. -/
     Option Capability :=
   if h : s.toNat < 4 then cells[s.toNat] else none
 
+theorem spaceCellAt_eq (t : TCB) (s : SeLe4n.Slot) :
+    spaceCellAt t.spaceCells s = t.spaceSlotCap s := rfl
+
 /-- The object word of link `f` of the thread's space slot `s` (0 past slot 3). -/
 @[inline] def spaceLinkNodeWord (t : TCB) (s : SeLe4n.Slot) (f : LinkField) : Nat :=
   t.spaceLinks.toArray.getD (CNode.linkBase s f) 0
@@ -553,6 +556,12 @@ theorem taintWords_withTaintWords {o : KernelObject} (h : o.holdsTaint = true)
     (w : SeLe4n.Kernel.TaintWords) : (o.withTaintWords w).taintWords = w := by
   cases o <;> first | rfl | (simp [holdsTaint] at h)
 
+/-- A word write changes no back-link but the words. -/
+theorem tableBackLinks_withTaintWords {o : KernelObject} (h : o.holdsTaint = true)
+    (w : SeLe4n.Kernel.TaintWords) :
+    (o.withTaintWords w).tableBackLinks = (o.tableBackLinks.1, w) := by
+  cases o <;> first | rfl | (simp [holdsTaint] at h)
+
 /-- Erasure forgets every word write. -/
 @[simp] theorem eraseTaint_withTaintWords (o : KernelObject) (w : SeLe4n.Kernel.TaintWords) :
     (o.withTaintWords w).eraseTaint = o.eraseTaint := by
@@ -579,6 +588,10 @@ cell. -/
 @[noinline] def joinTaintScalars (o : KernelObject) (t0 t1 t2 t3 t4 t5 t6 t7 : UInt64)
     (c : Nat) (s : Bool) : KernelObject :=
   o.joinTaintWords ⟨t0, t1, t2, t3, t4, t5, t6, t7, c, s⟩
+
+theorem joinTaintScalars_eq (o : KernelObject) (w : SeLe4n.Kernel.TaintWords) :
+    o.joinTaintScalars w.tag0 w.tag1 w.tag2 w.tag3 w.tag4 w.tag5 w.tag6 w.tag7 w.count
+      w.saturated = o.joinTaintWords w := rfl
 
 /-- A join keeps the kind. -/
 @[simp] theorem holdsTaint_joinTaintWords (o : KernelObject) (w : SeLe4n.Kernel.TaintWords) :
@@ -659,9 +672,24 @@ it. -/
   | .frame f => (none, some (f.base, f.writeMode, f.executeMode))
   | _ => (none, none)
 
+/-- Clearing an object's derivation links keeps its table back-links. -/
+@[simp] theorem tableBackLinks_withoutLinks (o : KernelObject) :
+    o.withoutLinks.tableBackLinks = o.tableBackLinks := by
+  cases o <;> rfl
+
 /-- A word write keeps the mapping facts. -/
 @[simp] theorem mappingView_withTaintWords (o : KernelObject) (w : SeLe4n.Kernel.TaintWords) :
     (o.withTaintWords w).mappingView = o.mappingView := by
+  cases o <;> rfl
+
+/-- Clearing an object's derivation links keeps its mapping facts. -/
+@[simp] theorem mappingView_withoutLinks (o : KernelObject) :
+    o.withoutLinks.mappingView = o.mappingView := by
+  cases o <;> rfl
+
+/-- Clearing an object's derivation links keeps its binding codes. -/
+@[simp] theorem bindingCodes_withoutLinks (o : KernelObject) :
+    o.withoutLinks.bindingCodes = o.bindingCodes := by
   cases o <;> rfl
 
 /-- Clearing an object's derivation links keeps its untyped record. -/
@@ -672,13 +700,37 @@ theorem hasSlot_holdsSlots {o : KernelObject} {s : SeLe4n.Slot} (h : o.hasSlot s
     o.holdsSlots = true := by
   cases o <;> first | rfl | exact absurd h id
 
+theorem slotCap_of_not_holdsSlots {o : KernelObject} (h : o.holdsSlots = false) (s : SeLe4n.Slot) :
+    o.slotCap s = none := by
+  cases o <;> first | rfl | simp [holdsSlots] at h
+
 theorem setLinkWords_of_not_holdsSlots {o : KernelObject} (h : o.holdsSlots = false)
     (s : SeLe4n.Slot) (f : LinkField) (c w : Nat) : o.setLinkWords s f c w = o := by
   cases o <;> first | rfl | simp [holdsSlots] at h
 
+theorem linkAt_of_not_holdsSlots {o : KernelObject} (h : o.holdsSlots = false)
+    (s : SeLe4n.Slot) (f : LinkField) : o.linkAt s f = none := by
+  cases o <;> first | rfl | simp [holdsSlots] at h
+
+@[simp] theorem slotCap_setLinkWords (o : KernelObject) (s : SeLe4n.Slot) (f : LinkField) (c w : Nat)
+    (s' : SeLe4n.Slot) : (o.setLinkWords s f c w).slotCap s' = o.slotCap s' := by
+  cases o <;> rfl
+
 @[simp] theorem hasSlot_setLinkWords (o : KernelObject) (s : SeLe4n.Slot) (f : LinkField) (c w : Nat)
     (s' : SeLe4n.Slot) : (o.setLinkWords s f c w).hasSlot s' ↔ o.hasSlot s' := by
   cases o <;> exact Iff.rfl
+
+@[simp] theorem holdsSlots_setLinkWords (o : KernelObject) (s : SeLe4n.Slot) (f : LinkField) (c w : Nat) :
+    (o.setLinkWords s f c w).holdsSlots = o.holdsSlots := by
+  cases o <;> rfl
+
+@[simp] theorem withoutLinks_setLinkWords (o : KernelObject) (s : SeLe4n.Slot) (f : LinkField)
+    (c w : Nat) : (o.setLinkWords s f c w).withoutLinks = o.withoutLinks := by
+  cases o <;> rfl
+
+@[simp] theorem objectType_setLinkWords (o : KernelObject) (s : SeLe4n.Slot) (f : LinkField)
+    (c w : Nat) : (o.setLinkWords s f c w).objectType = o.objectType := by
+  cases o <;> rfl
 
 /-- A slot outside the object reads no link. -/
 theorem linkAt_of_not_hasSlot {o : KernelObject} {s : SeLe4n.Slot} (h : ¬ o.hasSlot s)
@@ -876,9 +928,21 @@ theorem slotCap_removeSlotCap_ne (o : KernelObject) {s s' : SeLe4n.Slot} (h : s'
     (o.removeSlotCap s).linkWords = o.linkWords := by
   cases o <;> rfl
 
+theorem linkAt_removeSlotCap (o : KernelObject) (s : SeLe4n.Slot) :
+    (o.removeSlotCap s).linkAt = o.linkAt :=
+  linkAt_eq_of_linkWords_eq (linkWords_removeSlotCap o s)
+
 @[simp] theorem hasSlot_removeSlotCap (o : KernelObject) (s s' : SeLe4n.Slot) :
     (o.removeSlotCap s).hasSlot s' ↔ o.hasSlot s' := by
   cases o <;> exact Iff.rfl
+
+@[simp] theorem holdsSlots_removeSlotCap (o : KernelObject) (s : SeLe4n.Slot) :
+    (o.removeSlotCap s).holdsSlots = o.holdsSlots := by
+  cases o <;> rfl
+
+@[simp] theorem objectType_removeSlotCap (o : KernelObject) (s : SeLe4n.Slot) :
+    (o.removeSlotCap s).objectType = o.objectType := by
+  cases o <;> rfl
 
 end KernelObject
 

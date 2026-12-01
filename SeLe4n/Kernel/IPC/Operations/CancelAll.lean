@@ -1360,6 +1360,22 @@ theorem finaliseSchedContext_eq (x : SeLe4n.ObjId) (st : SystemState) :
       else st := by
   unfold finaliseSchedContext; rw [finaliseSchedContextCleanup_eq]
 
+/-- A thread whose binding codes name a context and no owner is `.bound` to it. -/
+theorem schedContextBinding_of_codes {tcb : TCB} (hS : tcb.scBindingScCode ≠ 0)
+    (hO : tcb.scBindingOwnerCode = 0) :
+    tcb.schedContextBinding = .bound ⟨tcb.scBindingScCode - 1⟩ := by
+  unfold TCB.schedContextBinding SchedContextBinding.ofCodes
+  obtain ⟨s, hs⟩ := Nat.exists_eq_succ_of_ne_zero hS
+  rw [hs, hO]; simp
+
+/-- **The reservation arm on such a thread is the per-core unbind** at its
+home core. -/
+theorem cancelDonationArmOnCore_of_codes (st : SystemState) (tid : SeLe4n.ThreadId) {tcb : TCB}
+    (hS : tcb.scBindingScCode ≠ 0) (hO : tcb.scBindingOwnerCode = 0) :
+    cancelDonationArmOnCore st tid tcb =
+      cancelBoundDonationOnCore st tid tcb :=
+  cancelDonationArmOnCore_of_bound st tid tcb _ (schedContextBinding_of_codes hS hO)
+
 -- ============================================================================
 -- §4b  A reply's finalisation
 -- ============================================================================
@@ -1869,6 +1885,18 @@ no derivation edge.** -/
 @[simp] theorem retireIrqNode_asidTable (st : SystemState) (x : SeLe4n.ObjId) :
     (retireIrqNode st x).asidTable = st.asidTable :=
   Architecture.setIrqLineSignal_asidTable st _ false
+
+@[simp] theorem retireIrqNode_objectIndex (st : SystemState) (x : SeLe4n.ObjId) :
+    (retireIrqNode st x).objectIndex = st.objectIndex :=
+  Architecture.setIrqLineSignal_objectIndex st _ false
+
+@[simp] theorem retireIrqNode_lifecycle (st : SystemState) (x : SeLe4n.ObjId) :
+    (retireIrqNode st x).lifecycle = st.lifecycle :=
+  Architecture.setIrqLineSignal_lifecycle st _ false
+
+@[simp] theorem retireIrqNode_getObject? (st : SystemState) (x o : SeLe4n.ObjId) :
+    (retireIrqNode st x).getObject? o = st.getObject? o := by
+  simp [SystemState.getObject?]
 
 @[simp] theorem retireIrqNode_slotCapAt (st : SystemState) (x : SeLe4n.ObjId) :
     (retireIrqNode st x).slotCapAt = st.slotCapAt := by

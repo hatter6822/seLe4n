@@ -243,6 +243,15 @@ theorem canonicalCores_pairwise_le (cs : List CoreId) :
     List.Pairwise (fun a b : CoreId => a.val ≤ b.val) (canonicalCores cs) :=
   List.Pairwise.sublist List.filter_sublist allCores_pairwise_le
 
+/-- **WS-RR RR8.12**: the canonical form is bounded by the core count, however
+long the supplied list is.  This is what bounds a footprint segment resolved
+from a *walk* — a chain may visit a thread per object, and still names at most
+`numCores` run queues. -/
+theorem canonicalCores_length_le (cs : List CoreId) :
+    (canonicalCores cs).length ≤ numCores := by
+  have := List.length_filter_le (fun c => cs.contains c) allCores
+  simpa [canonicalCores, allCores_length] using this
+
 /-- **WS-RR RR8.12**: no cores, no segment — the arm of a footprint resolver
 that declares nothing. -/
 @[simp] theorem canonicalCores_nil : canonicalCores [] = [] := by

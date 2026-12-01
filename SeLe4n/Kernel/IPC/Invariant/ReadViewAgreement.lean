@@ -907,14 +907,6 @@ theorem blockedThreadTimeoutConsistent_of_readViewAgreement {s1 s2 : SystemState
   obtain ⟨sc', hSc', _⟩ := hView.schedContext _ sc hSc
   exact ⟨⟨sc', hSc'⟩, hBlk⟩
 
-/-- Read-view transport of `allTimeoutBudgetsNone`. -/
-theorem allTimeoutBudgetsNone_of_readViewAgreement {s1 s2 : SystemState}
-    (hView : ipcReadViewAgreement s1 s2)
-    (h : allTimeoutBudgetsNone s1) : allTimeoutBudgetsNone s2 := by
-  intro tid tcb hTcb
-  run_links_back hView at tcb hTcb
-  exact h tid tcb hTcb
-
 /-- Read-view transport of `donationChainAcyclic`. -/
 theorem donationChainAcyclic_of_readViewAgreement {s1 s2 : SystemState}
     (hView : ipcReadViewAgreement s1 s2)

@@ -398,6 +398,26 @@ theorem storeReplyLegReady_preserves_donationChainWellFormed (st : SystemState)
   rw [storeReplyLeg_eq_hold _ _ _ _ hNo] at h
   exact donationChainWellFormed_of_frame (donationChainFrame_of_mapTcbInPlace_rev _ _ _) h
 
+/-- **The in-place reply keeps the donation chain**, its caller woken with no
+message held: the reply that holds the message keeps it
+(`storeReplyRendezvous_preserves_donationChainWellFormed`), and the message is
+one TCB write on top of this state (`storeReplyRendezvous_eq_hold`), which
+touches no Reply and no SchedContext. -/
+theorem storeReplyRendezvousReady_preserves_donationChainWellFormed (st : SystemState)
+    (c server : SeLe4n.ThreadId) (ct : TCB) (ep : SeLe4n.ObjId) (rid : SeLe4n.ReplyId)
+    (core : Concurrency.CoreId)
+    (hT : st.objects[c.toObjId]? = some (.tcb ct))
+    (hIpc : ct.ipcState = .blockedOnReply ep (some server))
+    (hRO : ct.replyObject = some rid)
+    (hG : replyWakesInPlace st c ct rid = true)
+    (hObjInv : st.objects.invExt) (hNo : st.objects.noResizeDue)
+    (hChain : donationChainWellFormed st) :
+    donationChainWellFormed (storeReplyRendezvousReady st c server rid) := by
+  have h := storeReplyRendezvous_preserves_donationChainWellFormed st c server ct ep rid
+    { registers := #[] } core (by simp) hT hIpc hRO hG hObjInv hChain
+  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo] at h
+  exact donationChainWellFormed_of_frame (donationChainFrame_of_mapTcbInPlace_rev _ _ _) h
+
 /-- **The reply, delivered**: the caller woken without the message, the
 server's priority walk, then the reply's frame written into the caller's saved
 registers. -/
@@ -625,6 +645,9 @@ theorem receiveCompleteTcb_eq_slots (msg : IpcMessage) :
     receiveCompleteTcb msg = receiveCompleteSlots msg ∘ ipcReadyTcb := rfl
 
 theorem receiveReadyTcb_eq_slots : receiveReadyTcb = clearMessageSlots ∘ ipcReadyTcb := rfl
+
+theorem holdMessage_clearMessageSlots (msg : IpcMessage) :
+    holdMessage msg ∘ clearMessageSlots = receiveCompleteSlots msg := rfl
 
 /-- `storeSendRendezvous` with the receiver woken holding no message. -/
 @[noinline] def storeSendRendezvousReady (st : SystemState) (endpointId : SeLe4n.ObjId)

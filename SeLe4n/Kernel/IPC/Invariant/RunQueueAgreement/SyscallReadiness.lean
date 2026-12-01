@@ -163,6 +163,24 @@ theorem faultReplyApplyOnCore_readyKeptStage {S : SeLe4n.ThreadId → Prop} (st 
   · unfold faultAbandonOnCore faultAbandonCore
     exact removeRunnableThenWrite_readyKeptStage _ _ _ _ fun _ h => h
 
+/-- The reply leg's answer to its caller links the run queues for any start:
+the ordinary staging and the restart are stages, the abandon a deschedule then
+an off-queue write. -/
+theorem replyRecvAnswerCaller_runQueueLinkStage (answer : Option Architecture.FaultReplyOutcome)
+    (st : SystemState) (prevCaller : SeLe4n.ThreadId) (capInfo : Nat) :
+    SystemState.RunQueueLinkStage st (replyRecvAnswerCaller answer st prevCaller capInfo) := by
+  cases answer with
+  | none => exact (stageDeliveredMessage_runQueueStage _ _ _).1
+  | some o =>
+    show SystemState.RunQueueLinkStage st (faultReplyApplyOnCore st prevCaller o)
+    unfold faultReplyApplyOnCore
+    split
+    · exact (SystemState.RunQueueStage.updateTcb
+        (f := fun tcb => ((tcb.withRestartFrame _).setPendingFault none)) _ _ (fun _ _ => rfl)).1
+    · unfold faultAbandonOnCore faultAbandonCore
+      exact (SystemState.RunQueueStage.runDescheduleOnCore _ _ _).1.trans
+        (SystemState.RunQueueLinkStage.updateTcb _ _ (fun _ _ => rfl))
+
 /-- The reply leg's answer blocks no thread. -/
 theorem replyRecvAnswerCaller_readyKeptStage {S : SeLe4n.ThreadId → Prop}
     (answer : Option Architecture.FaultReplyOutcome) (st : SystemState)

@@ -38,6 +38,14 @@ theorem slotLinkAt_def (st : SystemState) (r : SlotRef) (f : LinkField) :
       | some o => o.linkAt r.slot f
       | none => none := rfl
 
+theorem slotLinkAt_of_object {st : SystemState} {r : SlotRef} {o : KernelObject}
+    (h : st.objects[r.cnode]? = some o) (f : LinkField) : st.slotLinkAt r f = o.linkAt r.slot f := by
+  rw [slotLinkAt_def, h]
+
+theorem slotLinkAt_of_none {st : SystemState} {r : SlotRef} (h : st.objects[r.cnode]? = none)
+    (f : LinkField) : st.slotLinkAt r f = none := by
+  rw [slotLinkAt_def, h]
+
 /-- The object word of link `f` of slot `(o, s)` (0 when it has no target). -/
 @[inline] def slotLinkNodeWord (st : SystemState) (o : SeLe4n.ObjId) (s : SeLe4n.Slot)
     (f : LinkField) : Nat :=
@@ -317,6 +325,25 @@ theorem trans {st₁ st₂ st₃ : SystemState} (h₁ : linksOnlyWrite st₁ st�
   ⟨by rw [h₂.1, h₁.1], fun oid =>
     objectAgreesOffDerivationLinksAt.trans (h₂.2 oid) (h₁.2 oid)⟩
 
+/-- Every object holding no slot reads the same. -/
+theorem objects_of_not_slots {st st' : SystemState} (h : linksOnlyWrite st st')
+    {oid : SeLe4n.ObjId} {o : KernelObject} (ho : st.objects[oid]? = some o)
+    (hn : ∀ cn, o ≠ .cnode cn) (ht : ∀ t, o ≠ .tcb t) : st'.objects[oid]? = some o :=
+  objectAgreesOffDerivationLinksAt.obj_fwd (h.2 oid) ho hn ht
+
+theorem cnode_back {st st' : SystemState} (h : linksOnlyWrite st st') {oid : SeLe4n.ObjId}
+    {cn' : CNode} (h' : st'.objects[oid]? = some (.cnode cn')) :
+    ∃ cn, st.objects[oid]? = some (.cnode cn) ∧ cn'.withoutLinks = cn.withoutLinks := by
+  rcases h.2 oid with e | ⟨cn, cn'', ha, hb, hc⟩ | ⟨_, _, _, hb, _⟩
+  · exact ⟨cn', e ▸ h', rfl⟩
+  · rw [hb] at h'; cases h'; exact ⟨cn, ha, hc⟩
+  · rw [hb] at h'; cases h'
+
+theorem cnode_fwd {st st' : SystemState} (h : linksOnlyWrite st st') {oid : SeLe4n.ObjId}
+    {cn : CNode} (hc : st.objects[oid]? = some (.cnode cn)) :
+    ∃ cn', st'.objects[oid]? = some (.cnode cn') ∧ cn'.withoutLinks = cn.withoutLinks :=
+  objectAgreesOffDerivationLinksAt.cnode_fwd (h.2 oid) hc
+
 theorem obj_back {st st' : SystemState} (h : linksOnlyWrite st st') {oid : SeLe4n.ObjId}
     {o : KernelObject} (h' : st'.objects[oid]? = some o) (hn : ∀ cn, o ≠ .cnode cn)
     (ht : ∀ t, o ≠ .tcb t := by intro _ e; cases e) :
@@ -353,6 +380,10 @@ theorem slotInObject_of_slotCapAt {st : SystemState} {r : SlotRef} (h : st.slotC
   cases ho : st.objects[r.cnode]? with
   | none => rw [ho] at h; exact absurd rfl h
   | some o => rw [ho] at h; exact ⟨o, ho, KernelObject.hasSlot_of_slotCap h⟩
+
+theorem slotInObject_of_cnode {st : SystemState} {r : SlotRef} {cn : CNode}
+    (h : st.objects[r.cnode]? = some (.cnode cn)) (hs : r.slot.toNat < 2 ^ cn.radixWidth) :
+    st.slotInObject r := ⟨_, h, hs⟩
 
 /-- **Write link `f` of slot `(o, s)`** as its two words, in place: the object
 holding the slot (a CNode, a thread) is rewritten in its object-table slot and
@@ -406,6 +437,16 @@ theorem setSlotLinkWords_of_not_slots {st : SystemState} {o : SeLe4n.ObjId}
   · next cn hc => exact absurd (h _ hc) (by simp [KernelObject.holdsSlots])
   · next t hc => exact absurd (h _ hc) (by simp [KernelObject.holdsSlots])
   · rfl
+
+theorem setSlotLinkWords_of_not_cnode {st : SystemState} {o : SeLe4n.ObjId}
+    (h : ∀ cn, st.objects[o]? ≠ some (.cnode cn)) (ht : ∀ t, st.objects[o]? ≠ some (.tcb t))
+    (s : SeLe4n.Slot) (f : LinkField) (c w : Nat) :
+    st.setSlotLinkWords o s f c w = st :=
+  setSlotLinkWords_of_not_slots (fun ob hob => by
+    cases ob
+    case cnode cn => exact absurd hob (h cn)
+    case tcb t => exact absurd hob (ht t)
+    all_goals rfl) s f c w
 
 theorem setSlotLinkWords_objects {st : SystemState} (hInv : st.objects.invExt)
     {o : SeLe4n.ObjId} {ob : KernelObject} (h : st.objects[o]? = some ob)
@@ -516,6 +557,29 @@ theorem decodeLink_ref (r : SlotRef) : decodeLink (r.cnode.toNat + 1) (r.slot.to
       (c.cnode.toNat + 1) (c.slot.toNat + 1)
   st4.setSlotLinkWords p.cnode p.slot .firstChild (c.cnode.toNat + 1) (c.slot.toNat + 1)
 
+/-- Link writes keep the object table's extension invariant and every slot's
+place in its CNode. -/
+theorem linkAddChild_frame {st : SystemState} (hInv : st.objects.invExt) (p c : SlotRef) :
+    (st.linkAddChild p c).objects.invExt ∧
+      ∀ r, (st.linkAddChild p c).slotInObject r ↔ st.slotInObject r := by
+  unfold linkAddChild
+  simp only
+  have h1 := setSlotLinkWords_invExt hInv c.cnode c.slot .parent (p.cnode.toNat + 1) (p.slot.toNat + 1)
+  have h2 := setSlotLinkWords_invExt h1 c.cnode c.slot .next
+    (st.slotLinkNodeWord p.cnode p.slot .firstChild) (st.slotLinkSlotWord p.cnode p.slot .firstChild)
+  have h3 := setSlotLinkWords_invExt h2 c.cnode c.slot .prev 0 0
+  split
+  · refine ⟨setSlotLinkWords_invExt h3 _ _ _ _ _, fun r => ?_⟩
+    rw [slotInObject_setSlotLinkWords h3, slotInObject_setSlotLinkWords h2,
+      slotInObject_setSlotLinkWords h1, slotInObject_setSlotLinkWords hInv]
+  · have h4 := setSlotLinkWords_invExt h3 (SeLe4n.ObjId.ofNat (st.slotLinkNodeWord p.cnode p.slot .firstChild - 1))
+      (SeLe4n.Slot.ofNat (st.slotLinkSlotWord p.cnode p.slot .firstChild - 1)) .prev
+      (c.cnode.toNat + 1) (c.slot.toNat + 1)
+    refine ⟨setSlotLinkWords_invExt h4 _ _ _ _ _, fun r => ?_⟩
+    rw [slotInObject_setSlotLinkWords h4, slotInObject_setSlotLinkWords h3,
+      slotInObject_setSlotLinkWords h2, slotInObject_setSlotLinkWords h1,
+      slotInObject_setSlotLinkWords hInv]
+
 /-- **`linkAddChild` acts on the link view as `LinkView.addChild`**, when `p`,
 `c` and `p`'s first child are slots of live CNodes. -/
 theorem slotLinkAt_linkAddChild {st : SystemState} (hInv : st.objects.invExt) {p c : SlotRef}
@@ -564,6 +628,17 @@ theorem slotLinkAt_linkAddChild {st : SystemState} (hInv : st.objects.invExt) {p
     rw [slotLinkAt_setSlotLinkWords_ref h4
         ((slotInObject_setSlotLinkWords h3 _ _ _ _ _ p).mpr ((v p).mpr hp)),
       slotLinkAt_setSlotLinkWords h3 ((v _).mpr hxv), e3, decodeLink_ref, hs]
+
+/-- The slot a nonzero link names, as its words address it. -/
+theorem slotLinkAt_of_ne_zero {st : SystemState} {r : SlotRef} {f : LinkField}
+    (h : st.slotLinkNodeWord r.cnode r.slot f ≠ 0) :
+    st.slotLinkAt r f = some ⟨SeLe4n.ObjId.ofNat (st.slotLinkNodeWord r.cnode r.slot f - 1),
+      SeLe4n.Slot.ofNat (st.slotLinkSlotWord r.cnode r.slot f - 1)⟩ := by
+  rw [slotLinkAt_eq_decode]; unfold decodeLink; rw [if_neg h]
+
+theorem slotLinkAt_of_eq_zero {st : SystemState} {r : SlotRef} {f : LinkField}
+    (h : st.slotLinkNodeWord r.cnode r.slot f = 0) : st.slotLinkAt r f = none := by
+  rw [slotLinkAt_eq_decode]; unfold decodeLink; rw [if_pos h]
 
 /-- One link write to a slot of a live CNode: what it keeps and what it sets. -/
 theorem setSlotLinkWords_step {st : SystemState} (hInv : st.objects.invExt) {o : SeLe4n.ObjId}
@@ -1132,6 +1207,16 @@ theorem linkAppendRoot_spec {st : SystemState} (hInv : st.objects.invExt) {t : O
     rw [e2, e1, decodeLink_ref, decodeLink_ref]
     rfl
 
+/-- The slots a walk visits are link targets, so slots of live CNodes when every
+link names one. -/
+theorem walk_valid {st : SystemState}
+    (hAll : ∀ r f x, st.slotLinkAt r f = some x → st.slotInObject x) (k : Nat) (r : SlotRef)
+    (f : LinkField) : ∀ x ∈ st.slotLinkAt.walk k (st.slotLinkAt r f), st.slotInObject x := by
+  intro x hx
+  rcases LinkView.mem_walk hx with h | ⟨v, h⟩
+  · exact hAll _ _ _ h
+  · exact hAll _ _ _ h
+
 /-- Two CNodes that agree off their derivation links agree on anything that
 reads past those links (slots, geometry). -/
 @[elab_without_expected_type]
@@ -1142,10 +1227,14 @@ theorem _root_.SeLe4n.Model.CNode.proj_eq_of_withoutLinks_eq {α : Sort _} {a b 
 
 namespace objectsAgreeOffDerivationLinks
 
-theorem refl (st : SystemState) : objectsAgreeOffDerivationLinks st st := fun _ => .inl rfl
-
 theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
     objectsAgreeOffDerivationLinks st' st := fun _ => .inl (by rw [h])
+
+/-- The relation reads the object stores alone. -/
+theorem congr {a a' b b' : SystemState} (ha : a'.objects = a.objects)
+    (hb : b'.objects = b.objects) (h : objectsAgreeOffDerivationLinks a b) :
+    objectsAgreeOffDerivationLinks a' b' := fun x => by
+  unfold objectAgreesOffDerivationLinksAt; rw [ha, hb]; exact h x
 
 theorem trans {st₁ st₂ st₃ : SystemState} (h₂ : objectsAgreeOffDerivationLinks st₃ st₂)
     (h₁ : objectsAgreeOffDerivationLinks st₂ st₁) : objectsAgreeOffDerivationLinks st₃ st₁ :=
@@ -1172,6 +1261,12 @@ theorem tcb_back {oid : SeLe4n.ObjId} {t' : TCB} (h' : st'.objects[oid]? = some 
 theorem tcb_fwd {oid : SeLe4n.ObjId} {t : TCB} (hc : st.objects[oid]? = some (.tcb t)) :
     ∃ t', st'.objects[oid]? = some (.tcb t') ∧ t'.withoutLinks = t.withoutLinks :=
   (h oid).tcb_fwd hc
+
+/-- At every key the objects agree off their links (`KernelObject.withoutLinks`). -/
+theorem map_withoutLinks (oid : SeLe4n.ObjId) :
+    (st'.objects[oid]?).map KernelObject.withoutLinks =
+      (st.objects[oid]?).map KernelObject.withoutLinks :=
+  (h oid).map_withoutLinks
 
 /-- **A slot reads the same capability** in both stores: links are not slots. -/
 theorem slotCap {oid : SeLe4n.ObjId} :
@@ -1237,6 +1332,12 @@ theorem obj_iff {oid : SeLe4n.ObjId} {o : KernelObject} (hn : ∀ cn, o ≠ .cno
     (ht : ∀ t, o ≠ .tcb t := by intro _ e; cases e) :
     st'.objects[oid]? = some o ↔ st.objects[oid]? = some o :=
   ⟨fun e => h.obj_back e hn ht, fun e => h.obj_fwd e hn ht⟩
+
+theorem none_iff {oid : SeLe4n.ObjId} : st'.objects[oid]? = none ↔ st.objects[oid]? = none := by
+  rcases h oid with e | ⟨cn, cn', ha, hb, _⟩ | ⟨t, t', ha, hb, _⟩
+  · rw [e]
+  · rw [ha, hb]; simp
+  · rw [ha, hb]; simp
 
 /-- The object-slot read never reads links. -/
 theorem slotCapAt (r : SlotRef) : st'.slotCapAt r = st.slotCapAt r := by
@@ -1666,8 +1767,17 @@ theorem cdtAddChild_fields (st : SystemState) (p c : SlotRef) (op : DerivationOp
     st.cdtAddChild p c op = { st with cdt := st.cdt.addEdge p c op, objects := (st.cdtAddChild p c op).objects } :=
   (cdtAddChild_reach st p c op).fields
 
+@[simp] theorem cdtAddChild_cdt (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).cdt = st.cdt.addEdge p c op := (cdtAddChild_reach st p c op).cdt
+
 @[simp] theorem cdtAddChild_machine (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
     (st.cdtAddChild p c op).machine = st.machine := by rw [cdtAddChild_fields]
+
+@[simp] theorem cdtAddChild_objectIndex (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).objectIndex = st.objectIndex := by rw [cdtAddChild_fields]
+
+@[simp] theorem cdtAddChild_objectIndexSet (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).objectIndexSet = st.objectIndexSet := by rw [cdtAddChild_fields]
 
 @[simp] theorem cdtAddChild_scheduler (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
     (st.cdtAddChild p c op).scheduler = st.scheduler := by rw [cdtAddChild_fields]
@@ -1676,8 +1786,41 @@ theorem cdtAddChild_fields (st : SystemState) (p c : SlotRef) (op : DerivationOp
     (st.cdtAddChild p c op).irqSignalLines = st.irqSignalLines := by
   rw [cdtAddChild_fields]; simp [SystemState.irqSignalLines]
 
+@[simp] theorem cdtAddChild_lifecycle (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).lifecycle = st.lifecycle := by rw [cdtAddChild_fields]
+
 @[simp] theorem cdtAddChild_asidTable (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
     (st.cdtAddChild p c op).asidTable = st.asidTable := by rw [cdtAddChild_fields]
+
+@[simp] theorem cdtAddChild_interfaceRegistry (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).interfaceRegistry = st.interfaceRegistry := by rw [cdtAddChild_fields]
+
+@[simp] theorem cdtAddChild_tlb (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).tlb = st.tlb := by rw [cdtAddChild_fields]
+
+@[simp] theorem cdtAddChild_tlbShootdown (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).tlbShootdown = st.tlbShootdown := by rw [cdtAddChild_fields]
+
+@[simp] theorem cdtAddChild_perCoreTlb (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).perCoreTlb = st.perCoreTlb := by rw [cdtAddChild_fields]
+
+@[simp] theorem cdtAddChild_perCoreICache (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).perCoreICache = st.perCoreICache := by rw [cdtAddChild_fields]
+
+@[simp] theorem cdtAddChild_pendingIcacheMaintenance (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).pendingIcacheMaintenance = st.pendingIcacheMaintenance := by rw [cdtAddChild_fields]
+
+@[simp] theorem cdtAddChild_pendingPhysicalWrites (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).pendingPhysicalWrites = st.pendingPhysicalWrites := by rw [cdtAddChild_fields]; rfl
+
+@[simp] theorem cdtAddChild_declassificationAuditLog (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).declassificationAuditLog = st.declassificationAuditLog := by rw [cdtAddChild_fields]
+
+@[simp] theorem cdtAddChild_declassificationAuditEpoch (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).declassificationAuditEpoch = st.declassificationAuditEpoch := by rw [cdtAddChild_fields]
+
+@[simp] theorem cdtAddChild_declassificationRefusals (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).declassificationRefusals = st.declassificationRefusals := by rw [cdtAddChild_fields]
 
 theorem cdtAddChild_agreeObjects {st : SystemState} (hInv : st.objects.invExt) (p c : SlotRef) (op : DerivationOp) :
     objectsAgreeOffDerivationLinks (st.cdtAddChild p c op) st ∧ (st.cdtAddChild p c op).objects.invExt :=
@@ -1687,19 +1830,127 @@ theorem cdtSplice_fields (st : SystemState) (n : SlotRef) :
     st.cdtSplice n = { st with cdt := st.cdt.spliceNode n, objects := (st.cdtSplice n).objects } :=
   (cdtSplice_reach st n).fields
 
+@[simp] theorem cdtSplice_cdt (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).cdt = st.cdt.spliceNode n := (cdtSplice_reach st n).cdt
+
+@[simp] theorem cdtSplice_machine (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).machine = st.machine := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_objectIndex (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).objectIndex = st.objectIndex := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_objectIndexSet (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).objectIndexSet = st.objectIndexSet := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_scheduler (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).scheduler = st.scheduler := by rw [cdtSplice_fields]
+
 @[simp] theorem cdtSplice_irqSignalLines (st : SystemState) (n : SlotRef) :
     (st.cdtSplice n).irqSignalLines = st.irqSignalLines := by
   rw [cdtSplice_fields]; simp [SystemState.irqSignalLines]
+
+@[simp] theorem cdtSplice_lifecycle (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).lifecycle = st.lifecycle := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_asidTable (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).asidTable = st.asidTable := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_interfaceRegistry (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).interfaceRegistry = st.interfaceRegistry := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_tlb (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).tlb = st.tlb := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_tlbShootdown (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).tlbShootdown = st.tlbShootdown := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_perCoreTlb (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).perCoreTlb = st.perCoreTlb := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_perCoreICache (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).perCoreICache = st.perCoreICache := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_pendingIcacheMaintenance (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).pendingIcacheMaintenance = st.pendingIcacheMaintenance := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_pendingPhysicalWrites (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).pendingPhysicalWrites = st.pendingPhysicalWrites := by rw [cdtSplice_fields]; rfl
+
+@[simp] theorem cdtSplice_declassificationAuditLog (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).declassificationAuditLog = st.declassificationAuditLog := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_declassificationAuditEpoch (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).declassificationAuditEpoch = st.declassificationAuditEpoch := by rw [cdtSplice_fields]
+
+@[simp] theorem cdtSplice_declassificationRefusals (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).declassificationRefusals = st.declassificationRefusals := by rw [cdtSplice_fields]
+
+theorem cdtSplice_agreeObjects {st : SystemState} (hInv : st.objects.invExt) (n : SlotRef) :
+    objectsAgreeOffDerivationLinks (st.cdtSplice n) st ∧ (st.cdtSplice n).objects.invExt :=
+  ⟨(cdtSplice_reach st n).agree hInv, (cdtSplice_reach st n).invExt hInv⟩
 
 theorem cdtMove_fields (st : SystemState) (old new : SlotRef) :
     st.cdtMove old new = { st with cdt := st.cdt.moveNode old new, objects := (st.cdtMove old new).objects } :=
   (cdtMove_reach st old new).fields
 
+@[simp] theorem cdtMove_cdt (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).cdt = st.cdt.moveNode old new := (cdtMove_reach st old new).cdt
+
 @[simp] theorem cdtMove_machine (st : SystemState) (old new : SlotRef) :
     (st.cdtMove old new).machine = st.machine := by rw [cdtMove_fields]
 
+@[simp] theorem cdtMove_objectIndex (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).objectIndex = st.objectIndex := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_objectIndexSet (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).objectIndexSet = st.objectIndexSet := by rw [cdtMove_fields]
+
 @[simp] theorem cdtMove_scheduler (st : SystemState) (old new : SlotRef) :
     (st.cdtMove old new).scheduler = st.scheduler := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_irqSignalLines (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).irqSignalLines = st.irqSignalLines := by
+  rw [cdtMove_fields]; simp [SystemState.irqSignalLines]
+
+@[simp] theorem cdtMove_lifecycle (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).lifecycle = st.lifecycle := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_asidTable (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).asidTable = st.asidTable := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_interfaceRegistry (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).interfaceRegistry = st.interfaceRegistry := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_tlb (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).tlb = st.tlb := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_tlbShootdown (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).tlbShootdown = st.tlbShootdown := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_perCoreTlb (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).perCoreTlb = st.perCoreTlb := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_perCoreICache (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).perCoreICache = st.perCoreICache := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_pendingIcacheMaintenance (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).pendingIcacheMaintenance = st.pendingIcacheMaintenance := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_pendingPhysicalWrites (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).pendingPhysicalWrites = st.pendingPhysicalWrites := by rw [cdtMove_fields]; rfl
+
+@[simp] theorem cdtMove_declassificationAuditLog (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).declassificationAuditLog = st.declassificationAuditLog := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_declassificationAuditEpoch (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).declassificationAuditEpoch = st.declassificationAuditEpoch := by rw [cdtMove_fields]
+
+@[simp] theorem cdtMove_declassificationRefusals (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).declassificationRefusals = st.declassificationRefusals := by rw [cdtMove_fields]
+
+theorem cdtMove_agreeObjects {st : SystemState} (hInv : st.objects.invExt) (old new : SlotRef) :
+    objectsAgreeOffDerivationLinks (st.cdtMove old new) st ∧ (st.cdtMove old new).objects.invExt :=
+  ⟨(cdtMove_reach st old new).agree hInv, (cdtMove_reach st old new).invExt hInv⟩
 
 /-! ### Steps that keep every slot's links
 

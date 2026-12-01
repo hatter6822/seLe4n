@@ -1626,6 +1626,26 @@ theorem declaredFootprintSyscall_declared_set :
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
   decide
 
+/-- **WS-SM SM3.C.9 / WS-OD (`v0.35.4`)**: the suspend footprint resolves exactly
+when both threads name TCBs.
+
+`none` is not a failure mode here — a target that is not a TCB has no suspend
+transition to bound, and the caller correctly falls back to the coarse
+serialisation. -/
+theorem suspendFootprintOf_isSome_iff
+    (st : SystemState) (callerTid targetTid : ThreadId) :
+    (suspendFootprintOf st callerTid targetTid).isSome
+      ↔ (∃ caller, st.getTcb? callerTid = some caller) ∧
+        ∃ victim, st.getTcb? targetTid = some victim := by
+  unfold suspendFootprintOf
+  constructor
+  · intro h
+    split at h
+    · next caller victim hc hv => exact ⟨⟨caller, hc⟩, victim, hv⟩
+    · simp at h
+  · rintro ⟨⟨caller, hc⟩, victim, hv⟩
+    simp only [hc, hv, Option.isSome_some]
+
 /-- **WS-OD (`v0.35.4`)**: and where it resolves, it is the state-resolved
 suspend footprint at the caller's own CSpace root — the pin that a later edit
 cannot redirect the arm at a different footprint without failing here. -/

@@ -1186,19 +1186,6 @@ theorem sameSchedContextBindings_of_objectsAgreeOffReplyLinks {a b : SystemState
       have := congrArg TCB.schedContextBinding ht
       simpa [TCB.withoutReplyLinks, TCB.schedContextBinding] using this⟩
 
-/-- **...and so does one off the run-queue links.** -/
-theorem sameSchedContextBindings_of_objectsAgreeOffRunLinks {a b : SystemState}
-    (h : b.objectsAgreeOffRunLinks a) : sameSchedContextBindings a b := by
-  intro tid t' hb
-  obtain ⟨t, ha, ht⟩ := KernelObject.map_withoutRunLinks_tcb (h tid.toObjId).symm hb
-  exact ⟨t, ha, TCB.proj_eq_of_withoutRunLinks_eq TCB.schedContextBinding ht⟩
-
-/-- ...and so does a write of contexts' release fields alone (the
-replenishment migration). -/
-theorem sameSchedContextBindings_of_objectsAgreeOffReleaseLinks {a b : SystemState}
-    (h : b.objectsAgreeOffReleaseLinks a) : sameSchedContextBindings a b := fun _ t' hb =>
-  ⟨t', h.symm.get_of_not_sc (fun _ e => KernelObject.noConfusion e) hb, rfl⟩
-
 /-- **...and so does the priority-inheritance walk**, which rewrites boosts and
 run-queue links alone. -/
 theorem propagatePipChainCrossCore_sameSchedContextBindings' (st : SystemState)
@@ -1215,6 +1202,15 @@ theorem TCB.scBindingScCode_eq_of_binding {a b : TCB}
   have e := congrArg SchedContextBinding.scCode h
   unfold TCB.schedContextBinding at e
   rwa [SchedContextBinding.scCode_ofCodes, SchedContextBinding.scCode_ofCodes] at e
+
+/-- A thread a donation return rebinds holds that context's code. -/
+theorem TCB.scBindingScCode_of_returnBinding {a : TCB} {s : SeLe4n.SchedContextId}
+    {n : Option SeLe4n.ThreadId} (h : a.schedContextBinding = donationReturnBinding s n) :
+    a.scBindingScCode = s.val + 1 := by
+  have e := congrArg SchedContextBinding.scCode h
+  unfold TCB.schedContextBinding at e
+  rw [SchedContextBinding.scCode_ofCodes] at e
+  rw [e]; cases n <;> rfl
 
 /-- **What a reply-blocked caller's cancel leaves in the caller's binding**
 (WS-ZA ZA6.34): the object table stays well formed, and the caller keeps its

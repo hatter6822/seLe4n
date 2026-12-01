@@ -286,6 +286,10 @@ theorem cancelIpcBlockingOnCore_replenishQueueOnCore_ne (st : SystemState)
     descheduleAtPlacement, descheduleAt_replenishQueueOnCore]
   exact cancelIpcBlockingReclaimed_replenishQueueOnCore_ne st victim tcb c hne
 
+-- ============================================================================
+-- §12  The exactness halves — what the live `.tcbSuspend` writes
+-- ============================================================================
+
 /-- **`v0.35.170`: and the whole live `.tcbSuspend` writes exactly the cores
 `suspendThreadReplenishCores` names** (WS-ZA ZA6.33).  One stage moves a
 reservation — G6a's release removal, whose purge edits the queue the victim's

@@ -318,6 +318,28 @@ theorem unlinkReplyWaiter_preserves_projectionOnCore (ctx : LabelingContext)
     (by rw [hSched]) (by rw [hSched]) (by rw [hSched]) (by rw [hSched]) (by rw [hSched])
     (by rw [SystemState.unlinkReplyWaiter_machine])
 
+/-- WS-SM SM6.D (PR #827 review #3 fold): the per-core form of
+`consumeCallerReply_preserves_projection`.  The reply primitives' folded
+single-use link teardown preserves every core's per-core observer projection when
+the answered caller is high: the whole-state projection is preserved (the
+`.reply` `caller := none` write is projection-stripped, the caller-TCB
+`replyObject := none` write is high), and the scheduler / machine registers are
+untouched (`consumeCallerReply_{scheduler,machine}_eq`), so the per-core
+congruence applies on every core. -/
+theorem consumeCallerReply_preserves_projectionOnCore (ctx : LabelingContext)
+    (observer : IfObserver) (st st' : SystemState)
+    (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (c : CoreId)
+    (hCallerObjHigh : objectObservable ctx observer caller.toObjId = false)
+    (hObjInv : st.objects.invExt)
+    (hStep : SystemState.consumeCallerReply caller rid st = .ok ((), st')) :
+    projectStateOnCore ctx observer st' c = projectStateOnCore ctx observer st c := by
+  have hSched := SystemState.consumeCallerReply_scheduler_eq st st' caller rid hStep
+  have hMach := SystemState.consumeCallerReply_machine_eq st st' caller rid hStep
+  exact projectStateOnCore_congr ctx observer
+    (consumeCallerReply_preserves_projection ctx observer st st' caller rid
+      hCallerObjHigh hObjInv hStep)
+    (by rw [hSched]) (by rw [hSched]) (by rw [hSched]) (by rw [hSched]) (by rw [hSched]) (by rw [hMach])
+
 /-- WS-RM (`v0.35.6`): the per-core form of
 `removeCallerReplyFrame_preserves_projection`.  The splice the removal adds ahead
 of the consume writes only Reply stack links, which `projectKernelObject` strips, and

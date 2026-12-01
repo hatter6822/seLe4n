@@ -109,4 +109,26 @@ theorem simSubstantive_adapterAdvanceTimer_preserves
     simRuntimeContractSubstantive simSubstantiveAdapterProofHooks
     ticks st st' hInv hOk
 
+/-- S5-D: End-to-end register write preservation for Sim substantive (vacuous).
+The substantive contract rejects all register writes. -/
+theorem simSubstantive_adapterWriteRegister_preserves
+    (st st' : SystemState) (reg : SeLe4n.RegName) (value : UInt64)
+    (hInv : proofLayerInvariantBundle st)
+    (hOk : adapterWriteRegister simRuntimeContractSubstantive reg value st = .ok ((), st')) :
+    proofLayerInvariantBundle st' :=
+  adapterWriteRegister_ok_preserves_proofLayerInvariantBundle
+    simRuntimeContractSubstantive simSubstantiveAdapterProofHooks
+    reg value st st' hInv hOk
+
+/-- S5-D: End-to-end memory read preservation for Sim substantive.
+Memory reads are state-preserving — the pre-state is returned unchanged. -/
+theorem simSubstantive_adapterReadMemory_preserves
+    (st st' : SystemState) (addr : SeLe4n.PAddr) (byte : UInt8)
+    (hInv : proofLayerInvariantBundle st)
+    (hOk : adapterReadMemory simRuntimeContractSubstantive addr st = .ok (byte, st')) :
+    proofLayerInvariantBundle st' :=
+  adapterReadMemory_ok_preserves_proofLayerInvariantBundle
+    simRuntimeContractSubstantive simSubstantiveAdapterProofHooks
+    addr st st' byte hInv hOk
+
 end SeLe4n.Platform.Sim

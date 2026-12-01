@@ -59,6 +59,15 @@ theorem spliceQueue_spliceEndpoint (isReceiveQ : Bool) (ep : Endpoint) (q : Intr
     spliceQueue isReceiveQ (spliceEndpoint isReceiveQ ep q) = q := by
   unfold spliceQueue spliceEndpoint; cases isReceiveQ <;> simp
 
+/-- The **other** side of `spliceEndpoint` is untouched.  Stated as the pair of
+head projections, which is what the queue-shape conjuncts read. -/
+theorem spliceEndpoint_other_heads (isReceiveQ : Bool) (ep : Endpoint) (q : IntrusiveQueue) :
+    (isReceiveQ = true →
+        (spliceEndpoint isReceiveQ ep q).sendQ = ep.sendQ) ∧
+      (isReceiveQ = false →
+        (spliceEndpoint isReceiveQ ep q).receiveQ = ep.receiveQ) := by
+  unfold spliceEndpoint; cases isReceiveQ <;> exact ⟨by simp, by simp⟩
+
 /-- A queue rewrite keeps the endpoint's service record (its registration flag
 and words): a splice writes the queue ends and nothing a table reference reads. -/
 @[simp] theorem spliceEndpoint_service (isReceiveQ : Bool) (ep : Endpoint)

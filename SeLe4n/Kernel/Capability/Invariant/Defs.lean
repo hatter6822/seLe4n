@@ -128,6 +128,12 @@ theorem cdtCompleteness.not_mentions_of_empty {st : SystemState} (h : cdtComplet
   obtain ⟨o, hO, hSome⟩ := h ref hM
   exact hSome (hEmpty o hO)
 
+/-- An empty CNode slot is outside the tree. -/
+theorem cdtCompleteness.not_mentions_of_empty_cnode {st : SystemState} (h : cdtCompleteness st)
+    {ref : SlotRef} {cn : CNode} (hCn : st.objects[ref.cnode]? = some (.cnode cn))
+    (hEmpty : cn.lookup ref.slot = none) : ¬ st.cdt.mentions ref :=
+  h.not_mentions_of_empty fun o hO => by rw [hCn] at hO; cases hO; exact hEmpty
+
 /-- The tree's slots hold capabilities except, possibly, the slots `gone` names:
 the state a destroyer leaves between emptying slots and taking them out of the
 tree. -/
@@ -355,15 +361,6 @@ theorem capTargetKindBacked_of_objects_eq {st st' : SystemState}
   capTargetKindBacked_of_slotCap_back h (fun oid o' hO => ⟨o', hObjs ▸ hO, rfl⟩)
     (capTargetKindBackedAt_congr (SystemState.getReply?_frame hObjs)
       (fun cn => by unfold SystemState.getCNode?; rw [hObjs]))
-
-/-- WS-ZA ZA4.5: a step writing only run-queue links keeps every target's kind
-backed — CNodes and Reply objects are not TCBs. -/
-theorem capTargetKindBacked_of_objectsAgreeOffRunLinks {st st' : SystemState}
-    (hA : st'.objectsAgreeOffRunLinks st) (h : capTargetKindBacked st) :
-    capTargetKindBacked st' :=
-  capTargetKindBacked_of_slotCap_back h
-    (fun _ _ hO => let ⟨o, ho, hc, _⟩ := hA.slots_back hO; ⟨o, ho, hc⟩)
-    (capTargetKindBackedAt_congr hA.getReply? hA.getCNode?)
 
 /-- **Geometry transported along the slot reading**: every post-state object reads
 the slots of a pre-state object at its key, and every capability's geometry
@@ -697,6 +694,30 @@ theorem capabilityInvariantBundle_objectCapsBacked {st : SystemState}
       by unfold Capability.namedObject; rw [hT]⟩
   exact (h.namedObjectPresent hN).1
 
+/-- The slot-reader form: a slot holding an `.object x` capability names a
+present `x`. -/
+theorem objectCapsBacked.slotCapAt {st : SystemState} (h : objectCapsBacked st)
+    {r : SlotRef} {cap : Capability} {x : SeLe4n.ObjId}
+    (hC : st.slotCapAt r = some cap) (hT : cap.target = .object x) : st.objects[x]? ≠ none := by
+  unfold SystemState.slotCapAt SystemState.getObject? at hC
+  cases hO : st.objects[r.cnode]? with
+  | none => rw [hO] at hC; cases hC
+  | some o => rw [hO] at hC; exact h r.cnode o r.slot cap x hO hC hT
+
+/-- The CNode-lookup form (`SystemState.lookupSlotCap`, what a decoder resolves
+through). -/
+theorem objectCapsBacked.lookupSlotCap {st : SystemState} (h : objectCapsBacked st)
+    {r : SlotRef} {cap : Capability} {x : SeLe4n.ObjId}
+    (hC : SystemState.lookupSlotCap st r = some cap) (hT : cap.target = .object x) :
+    st.objects[x]? ≠ none := by
+  rw [SystemState.lookupSlotCap] at hC
+  cases hCN : SystemState.lookupCNode st r.cnode with
+  | none => rw [hCN] at hC; cases hC
+  | some cn =>
+    rw [hCN] at hC
+    exact h r.cnode (.cnode cn) r.slot cap x
+      ((SystemState.lookupCNode_eq_some_iff st r.cnode cn).1 hCN) hC hT
+
 /-- **Every slot the tree names holds a capability**, read through the slot
 reader: `cdtCompleteness`. -/
 theorem cdtCompleteness.slotCapAt {st : SystemState} (h : cdtCompleteness st) (r : SlotRef)
@@ -859,6 +880,22 @@ theorem lifecyclePreRetypeCleanupWithToken_state_eq
     subst hStEq
     exact hBare
 
+/-- WS-RC R4.B.2 (B2 close-out): the `.error` case of the tokenized
+wrapper agrees with the bare form on the error value.  Companion to
+`lifecyclePreRetypeCleanupWithToken_state_eq`. -/
+theorem lifecyclePreRetypeCleanupWithToken_error_eq
+    {st : SystemState} {target : SeLe4n.ObjId}
+    {currentObj newObj : KernelObject} {e : KernelError}
+    (hWT : lifecyclePreRetypeCleanupWithToken st target currentObj newObj
+        = .error e) :
+    SeLe4n.Kernel.lifecyclePreRetypeCleanup st target currentObj newObj
+        = .error e := by
+  unfold lifecyclePreRetypeCleanupWithToken at hWT
+  split at hWT
+  · case _ e' hBare =>
+    cases hWT; exact hBare
+  · cases hWT
+
 /-- AN4-F.4 (CAP-M04) + WS-RC R4.B: Predicate witnessing that the cleanup
 hook has been discharged for `target`. The conjunction is now four-fold:
 (a) the target's lifecycle object-type metadata matches its currently
@@ -944,6 +981,14 @@ instance {st : SystemState} : CoeHead (RetypeTarget st) SeLe4n.ObjId where
 -- WS-H4: Extraction theorems for new bundle components
 -- ============================================================================
 
+theorem cdtCompleteness_of_capabilityInvariantBundle
+    (st : SystemState) (hInv : capabilityInvariantBundle st) :
+    cdtCompleteness st := hInv.2.1
+
+theorem cdtAcyclicity_of_capabilityInvariantBundle
+    (st : SystemState) (hInv : capabilityInvariantBundle st) :
+    cdtAcyclicity st := hInv.2.2.1
+
 theorem cnodeCapGeometry_of_capabilityInvariantBundle
     (st : SystemState) (hInv : capabilityInvariantBundle st) :
     cnodeCapGeometry st := hInv.2.2.2.1
@@ -972,6 +1017,18 @@ theorem cdtCompleteness_of_objects_cdt_eq
   rw [hCdtEq] at hM
   rw [hObjEq]
   exact hComp ref hM
+
+/-- WS-ZA ZA4.5: the object-reading capability predicates carry across a step
+that writes only run-queue links (CNodes are not TCBs, and a key is occupied in
+one store exactly when it is in the other). -/
+theorem cdtCompleteness_of_objectsAgreeOffRunLinks {st st' : SystemState}
+    (hA : st'.objectsAgreeOffRunLinks st) (hComp : cdtCompleteness st)
+    (hCdtEq : st'.cdt = st.cdt) : cdtCompleteness st' := by
+  intro ref hM
+  rw [hCdtEq] at hM
+  obtain ⟨o, hO, hL⟩ := hComp ref hM
+  obtain ⟨o', hO', hc, _⟩ := hA.slots_fwd hO
+  exact ⟨o', hO', hc ▸ hL⟩
 
 /-- WS-H4: Transfer cdtCompleteness through storeObject.  Every key but `oid`
 keeps its object; at `oid` the stored object must hold every slot the tree names
@@ -1017,6 +1074,18 @@ theorem cdtCompleteness_of_storeObject_cnode_mono
   cdtCompleteness_of_storeObject_slots_mono st st' oid (.cnode cn) (.cnode cn') hComp hObjInv hPre
     hStore hMono
 
+/-- A CNode store keeps the tree's slots when the new CNode still holds every slot
+the tree names in it. -/
+theorem cdtCompleteness_of_storeObject_cnode
+    (st st' : SystemState) (oid : SeLe4n.ObjId) (cn' : CNode)
+    (hComp : cdtCompleteness st)
+    (hObjInv : st.objects.invExt)
+    (hStore : storeObject oid (.cnode cn') st = .ok ((), st'))
+    (hKeep : ∀ s, st.cdt.mentions ⟨oid, s⟩ → cn'.lookup s ≠ none) :
+    cdtCompleteness st' :=
+  cdtCompleteness_of_storeObject st st' oid _ hComp hObjInv hStore fun ref hM hEq =>
+    hKeep ref.slot (by cases ref; cases hEq; exact hM)
+
 /-- A CNode store that empties slots keeps the tree's slots except the emptied
 ones, which `gone` must name. -/
 theorem cdtCompletenessOff_of_storeObject_cnode
@@ -1047,6 +1116,23 @@ theorem cdtAcyclicity_of_cdt_eq
   rw [hCdtEq]
   exact hAcyclic
 
+/-- WS-H4: storeTcbIpcState preserves CDT fields (delegates to storeObject). -/
+theorem storeTcbIpcState_cdt_eq
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (ipc : ThreadIpcState)
+    (hStep : storeTcbIpcState st tid ipc = .ok st') :
+    st'.cdt = st.cdt := by
+  unfold storeTcbIpcState modifyTcb at hStep
+  cases hTcb : lookupTcb st tid with
+  | none => simp [hTcb] at hStep
+  | some tcb =>
+    simp only [hTcb] at hStep
+    cases hStore : storeObject tid.toObjId (.tcb (tcb.setIpcState ipc)) st with
+    | error e => simp [hStore] at hStep
+    | ok pair =>
+      simp only [hStore] at hStep
+      have hEq := Except.ok.inj hStep; subst hEq
+      exact storeObject_cdt_eq st pair.2 tid.toObjId _ hStore
+
 -- **WS-RR RR8.16 (`v0.35.200`)**: the private `storeTcbIpcStateAndMessage_cdt_eq`
 -- is **deleted**.  It answered "does the delivery store write a CDT table" here,
 -- in a capability-invariant module, while the same question is now answered
@@ -1054,7 +1140,18 @@ theorem cdtAcyclicity_of_cdt_eq
 -- `.reply` chains' bundle lifts read it.  Two answers to one question is what
 -- this project retires; the survivor is the one at the transition.
 
-private theorem CNode.remove_slots_sub (cn : CNode) (slot : SeLe4n.Slot)
+/-- WS-H13: CNode.remove preserves radixWidth and has slot subset. -/
+theorem CNode.remove_radixWidth_eq (cn : CNode) (slot : SeLe4n.Slot) :
+    (cn.remove slot).radixWidth = cn.radixWidth := rfl
+
+-- **WS-RR RR8.16 (`v0.35.200`)**: the private `storeTcbIpcStateAndMessage_cdt_eq`
+-- is **deleted**.  It answered "does the delivery store write a CDT table" here,
+-- in a capability-invariant module, while the same question is now answered
+-- beside the primitive (`IPC/Operations/Endpoint.lean`), where the `.call` and
+-- `.reply` chains' bundle lifts read it.  Two answers to one question is what
+-- this project retires; the survivor is the one at the transition.
+
+theorem CNode.remove_slots_sub (cn : CNode) (slot : SeLe4n.Slot)
     (hUniq : cn.slotsUnique) :
     ∀ (s : SeLe4n.Slot) (cap : Capability),
       (cn.remove slot).slots.get? s = some cap → cn.slots.get? s = some cap := by
@@ -1075,7 +1172,42 @@ private theorem CNode.remove_slots_sub (cn : CNode) (slot : SeLe4n.Slot)
     show cn.slots.table.get? s = some cap
     exact hLookup
 
-private theorem CNode.revokeTargetLocal_slots_sub (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
+/-- WS-H13: CNode.revokeTargetLocal preserves radixWidth and has slot subset. -/
+theorem CNode.revokeTargetLocal_radixWidth_eq (cn : CNode) (slot : SeLe4n.Slot) (target : CapTarget) :
+    (cn.revokeTargetLocal slot target).radixWidth = cn.radixWidth := rfl
+
+/-- WS-H4: Transfer WS-H4 predicates through reply path.
+storeTcbIpcStateAndMessage → ensureRunnable preserves both. -/
+theorem cdtPredicates_through_reply_path
+    (st st1 : SystemState) (target : SeLe4n.ThreadId)
+    (ipc : ThreadIpcState) (msg : Option IpcMessage)
+    (hComp : cdtCompleteness st) (hAcyclic : cdtAcyclicity st)
+    (hObjInv : st.objects.invExt)
+    (hTcb : storeTcbIpcStateAndMessage st target ipc msg = .ok st1) :
+    cdtCompleteness (ensureRunnable st1 target) ∧
+    cdtAcyclicity (ensureRunnable st1 target) := by
+  have hCdt1 := storeTcbIpcStateAndMessage_cdt_eq hTcb
+  have hComp1 : cdtCompleteness st1 := by
+    unfold storeTcbIpcStateAndMessage modifyTcb at hTcb
+    cases hL : lookupTcb st target with
+    | none => simp [hL] at hTcb
+    | some tcb =>
+      simp only [hL] at hTcb
+      cases hS : storeObject target.toObjId (.tcb (TCB.setIpcState { tcb with pendingMessage := msg } ipc)) st with
+      | error e => simp [hS] at hTcb
+      | ok pair =>
+        simp only [hS] at hTcb; have hEq := Except.ok.inj hTcb; subst hEq
+        exact cdtCompleteness_of_storeObject_slots_mono st pair.2 target.toObjId (.tcb tcb) _ hComp
+          hObjInv (lookupTcb_some_objects st target tcb hL) hS (fun _ h => h)
+  have hEns := ensureRunnable_onlyObjectsSchedulerDiffer st1 target
+  unfold SystemState.onlyObjectsSchedulerDiffer at hEns
+  have hEnsNS : (ensureRunnable st1 target).cdt = st1.cdt := by rw [hEns]
+  have hEnsCdt : (ensureRunnable st1 target).cdt = st.cdt := by rw [hEns]; rw [hCdt1]
+  exact ⟨cdtCompleteness_of_objectsAgreeOffRunLinks
+      (ensureRunnable_objectsAgreeOffRunLinks st1 target) hComp1 hEnsNS,
+    cdtAcyclicity_of_cdt_eq st _ hAcyclic hEnsCdt⟩
+
+theorem CNode.revokeTargetLocal_slots_sub (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
     (hUniq : cn.slotsUnique) :
     ∀ (s : SeLe4n.Slot) (cap : Capability),
       (cn.revokeTargetLocal sourceSlot target).slots.get? s = some cap →

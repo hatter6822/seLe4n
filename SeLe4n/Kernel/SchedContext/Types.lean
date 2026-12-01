@@ -538,6 +538,228 @@ entry written into its fields and the rest into its slots (ZA6.3). -/
     refillHeadEligibleAt := match rs with | e :: _ => e.eligibleAt | [] => sc.refillHeadEligibleAt
     refillTailCount := rs.tail.length }
 
+@[simp] theorem SchedContext.setTailSlot_scId (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).scId = sc.scId := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_budget (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).budget = sc.budget := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_period (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).period = sc.period := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_badge (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).badge = sc.badge := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_sporadic (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).sporadic = sc.sporadic := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_budgetRemaining (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).budgetRemaining = sc.budgetRemaining := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_periodStart (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).periodStart = sc.periodStart := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_boundThreadCode (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).boundThreadCode = sc.boundThreadCode := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_scReply (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).scReply = sc.scReply := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_isActive (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).isActive = sc.isActive := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_releaseNextCode (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).releaseNextCode = sc.releaseNextCode := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_releaseCoreCode (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).releaseCoreCode = sc.releaseCoreCode := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_releaseAt (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).releaseAt = sc.releaseAt := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_refillHeadPresent (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).refillHeadPresent = sc.refillHeadPresent := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_refillHeadAmount (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).refillHeadAmount = sc.refillHeadAmount := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_refillHeadEligibleAt (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).refillHeadEligibleAt = sc.refillHeadEligibleAt := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.setTailSlot_refillTailCount (sc : SchedContext) (i : Nat) (e : ReplenishmentEntry) :
+    (sc.setTailSlot i e).refillTailCount = sc.refillTailCount := by
+  unfold SchedContext.setTailSlot; split <;> rfl
+
+@[simp] theorem SchedContext.writeTail_scId (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).scId = sc.scId := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_scId]
+
+@[simp] theorem SchedContext.writeTail_budget (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).budget = sc.budget := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_budget]
+
+@[simp] theorem SchedContext.writeTail_period (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).period = sc.period := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_period]
+
+@[simp] theorem SchedContext.writeTail_badge (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).badge = sc.badge := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_badge]
+
+@[simp] theorem SchedContext.writeTail_sporadic (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).sporadic = sc.sporadic := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_sporadic]
+
+@[simp] theorem SchedContext.writeTail_budgetRemaining (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).budgetRemaining = sc.budgetRemaining := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_budgetRemaining]
+
+@[simp] theorem SchedContext.writeTail_periodStart (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).periodStart = sc.periodStart := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_periodStart]
+
+@[simp] theorem SchedContext.writeTail_boundThreadCode (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).boundThreadCode = sc.boundThreadCode := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_boundThreadCode]
+
+@[simp] theorem SchedContext.writeTail_scReply (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).scReply = sc.scReply := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_scReply]
+
+@[simp] theorem SchedContext.writeTail_isActive (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).isActive = sc.isActive := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_isActive]
+
+@[simp] theorem SchedContext.writeTail_releaseNextCode (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).releaseNextCode = sc.releaseNextCode := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_releaseNextCode]
+
+@[simp] theorem SchedContext.writeTail_releaseCoreCode (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).releaseCoreCode = sc.releaseCoreCode := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_releaseCoreCode]
+
+@[simp] theorem SchedContext.writeTail_releaseAt (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).releaseAt = sc.releaseAt := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_releaseAt]
+
+@[simp] theorem SchedContext.writeTail_refillHeadPresent (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).refillHeadPresent = sc.refillHeadPresent := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_refillHeadPresent]
+
+@[simp] theorem SchedContext.writeTail_refillHeadAmount (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).refillHeadAmount = sc.refillHeadAmount := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_refillHeadAmount]
+
+@[simp] theorem SchedContext.writeTail_refillHeadEligibleAt (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).refillHeadEligibleAt = sc.refillHeadEligibleAt := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_refillHeadEligibleAt]
+
+@[simp] theorem SchedContext.writeTail_refillTailCount (sc : SchedContext) (i : Nat) (l : List ReplenishmentEntry) :
+    (sc.writeTail i l).refillTailCount = sc.refillTailCount := by
+  induction l generalizing sc i with
+  | nil => rfl
+  | cons e l ih => simp only [SchedContext.writeTail, ih, SchedContext.setTailSlot_refillTailCount]
+
+@[simp] theorem SchedContext.withReplenishments_scId (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).scId = sc.scId := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_budget (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).budget = sc.budget := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_period (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).period = sc.period := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_badge (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).badge = sc.badge := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_sporadic (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).sporadic = sc.sporadic := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_budgetRemaining (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).budgetRemaining = sc.budgetRemaining := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_periodStart (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).periodStart = sc.periodStart := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_boundThreadCode (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).boundThreadCode = sc.boundThreadCode := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_scReply (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).scReply = sc.scReply := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_isActive (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).isActive = sc.isActive := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_releaseNextCode (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).releaseNextCode = sc.releaseNextCode := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_releaseCoreCode (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).releaseCoreCode = sc.releaseCoreCode := by
+  simp [SchedContext.withReplenishments]
+
+@[simp] theorem SchedContext.withReplenishments_releaseAt (sc : SchedContext)
+    (rs : List ReplenishmentEntry) : (sc.withReplenishments rs).releaseAt = sc.releaseAt := by
+  simp [SchedContext.withReplenishments]
+
 /-- WS-ZA ZA6.3: a slot written reads back; every other slot reads as before. -/
 theorem SchedContext.tailSlot_setTailSlot (sc : SchedContext) (i j : Nat) (e : ReplenishmentEntry)
     (hi : i < refillTailCapacity) :
@@ -597,6 +819,42 @@ theorem SchedContext.tailSlot_of_slots_eq {sc sc' : SchedContext}
     simp only [SchedContext.tailSlot, h1.1, h1.2, h2.1, h2.2, h3.1, h3.2, h4.1, h4.2, h5.1, h5.2,
       h6.1, h6.2, h7.1, h7.2]
 
+/-- WS-ZA ZA6.3: a slot rewritten with what it holds is the context. -/
+theorem SchedContext.setTailSlot_self (sc : SchedContext) (i : Nat) (hi : i < refillTailCapacity) :
+    sc.setTailSlot i (sc.tailSlot i) = sc := by
+  have hi' : i < 7 := hi
+  match i, hi' with
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ => rfl
+
+/-- WS-ZA ZA6.3: writing two lists is writing their join. -/
+theorem SchedContext.writeTail_append (sc : SchedContext) (i : Nat)
+    (l₁ l₂ : List ReplenishmentEntry) :
+    sc.writeTail i (l₁ ++ l₂) = (sc.writeTail i l₁).writeTail (i + l₁.length) l₂ := by
+  induction l₁ generalizing sc i with
+  | nil => rfl
+  | cons e l ih =>
+    simp only [List.cons_append, SchedContext.writeTail, List.length_cons, ih]
+    rw [Nat.add_assoc, Nat.add_comm 1]
+
+/-- WS-ZA ZA6.3: the slots rewritten with what they hold are the context. -/
+theorem SchedContext.writeTail_range'_self (sc : SchedContext) (i k : Nat)
+    (h : i + k ≤ refillTailCapacity) :
+    sc.writeTail i ((List.range' i k).map sc.tailSlot) = sc := by
+  induction k generalizing i with
+  | zero => rfl
+  | succ k ih =>
+    simp only [List.range'_succ, List.map_cons, SchedContext.writeTail]
+    rw [SchedContext.setTailSlot_self _ _ (by omega)]
+    exact ih (i + 1) (by omega)
+
+/-- WS-ZA ZA6.3: the replenishments after the first, rewritten into the slots,
+are the context, when they fit. -/
+theorem SchedContext.writeTail_refillTail (sc : SchedContext) :
+    sc.writeTail 0 sc.refillTail = sc := by
+  unfold SchedContext.refillTail
+  rw [List.range_eq_range']
+  exact SchedContext.writeTail_range'_self sc 0 _ (by omega)
+
 /-- WS-ZA ZA5.2: the replenishments written read back, when they fit the
 context's storage (ZA6.3: the first entry and `refillTailCapacity` slots), as
 every writer's do (`truncateReplenishments_length_le`). -/
@@ -632,6 +890,18 @@ theorem SchedContext.replenishments_length_le (sc : SchedContext) :
   · simp only [List.length_cons, List.length_map, List.length_range]
     unfold refillTailCapacity maxReplenishments; omega
   · simp
+
+/-- WS-ZA ZA6.3: a filter of the context's replenishments fits its storage. -/
+@[simp] theorem SchedContext.length_filter_replenishments_le (sc : SchedContext)
+    (p : ReplenishmentEntry → Bool) :
+    (sc.replenishments.filter p).length ≤ maxReplenishments :=
+  Nat.le_trans (List.length_filter_le _ _) sc.replenishments_length_le
+
+/-- WS-ZA ZA6.3: the replenishments after the first number `refillTailCount`,
+up to the slots. -/
+theorem SchedContext.refillTail_length (sc : SchedContext) :
+    sc.refillTail.length = min sc.refillTailCount refillTailCapacity := by
+  simp [SchedContext.refillTail]
 
 -- ============================================================================
 -- Z1-G: SchedContext.wellFormed predicate

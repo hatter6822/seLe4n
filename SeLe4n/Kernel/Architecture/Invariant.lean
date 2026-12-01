@@ -319,6 +319,23 @@ theorem adapterReadMemory_ok_preserves_proofLayerInvariantBundle
       simp at hStep
   exact hooks.preserveReadMemory addr st hInv hAllow
 
+theorem adapterContextSwitch_ok_preserves_proofLayerInvariantBundle
+    (contract : RuntimeBoundaryContract)
+    (hooks : AdapterProofHooks contract)
+    (newTid : SeLe4n.ThreadId) (newRegs : SeLe4n.RegisterFile)
+    (st st' : SystemState)
+    (hInv : proofLayerInvariantBundle st)
+    (hStep : adapterContextSwitch contract newTid newRegs st = .ok ((), st')) :
+    proofLayerInvariantBundle st' := by
+  by_cases hStable : contract.registerContextStable st (contextSwitchState newTid newRegs st)
+  · simp [adapterContextSwitch, hStable] at hStep
+    cases hStep
+    exact hooks.preserveContextSwitch newTid newRegs st hInv hStable
+  · have hErr :=
+      adapterContextSwitch_error_unsupportedBinding contract newTid newRegs st hStable
+    rw [hErr] at hStep
+    simp at hStep
+
 theorem adapterContextSwitch_error_unsupportedBinding_preserves_proofLayerInvariantBundle
     (contract : RuntimeBoundaryContract)
     (newTid : SeLe4n.ThreadId) (newRegs : SeLe4n.RegisterFile)
@@ -401,6 +418,22 @@ private theorem contextSwitchState_preserves_vspaceInvariantBundle
     vspaceInvariantBundle (contextSwitchState newTid newRegs st) := by
   rcases hInv with ⟨hUniq, hNonOverlap, hConsist, hWx, hBound, hCrossAsid, hCanonical, hMapWF⟩
   exact ⟨hUniq, hNonOverlap, hConsist, hWx, hBound, hCrossAsid, hCanonical, hMapWF⟩
+
+/-- X1-G: Context-switch preserves `contextMatchesCurrent` when the loaded
+    registers match the new thread's saved context.
+
+    This is the core theorem that makes the atomic context-switch sound: by
+    loading `tcb.registerContext` into `machine.regs` and setting
+    `scheduler.current := some newTid` simultaneously, the register file
+    equality `st'.machine.regs = tcb.registerContext` holds by construction. -/
+theorem contextSwitchState_preserves_contextMatchesCurrent
+    (st : SystemState) (newTid : SeLe4n.ThreadId) (newRegs : SeLe4n.RegisterFile)
+    (tcb : TCB)
+    (hLookup : st.objects[newTid.toObjId]? = some (.tcb tcb))
+    (hRegs : newRegs = tcb.registerContext) :
+    contextMatchesCurrent (contextSwitchState newTid newRegs st) := by
+  simp [contextMatchesCurrent, contextSwitchState,
+    SchedulerState.setCurrentOnCore_currentOnCore_self, hLookup, hRegs]
 
 /-- X1-G: Context-switch preserves `currentThreadValid` when the target
     thread has a valid TCB in the object store. -/
@@ -623,6 +656,18 @@ theorem proofLayerInvariantBundle.objects_noResizeDue {st : SystemState}
   unfold bootTableCapacity at hP
   unfold SeLe4n.Model.maxObjects at hS
   omega
+
+/-- On a live state the in-place store predicate asks only whether the probe
+finds the key: its resize conjunct is derived from the bundle. -/
+theorem proofLayerInvariantBundle.objects_findsInPlace_iff {st : SystemState}
+    (h : proofLayerInvariantBundle st) (k : SeLe4n.ObjId) :
+    st.objects.findsInPlace k = decide (RobinHood.findIdxLoop st.objects.capacity
+      (RobinHood.idealIndex k st.objects.capacity st.objects.hCapPos) k 0 st.objects.slots
+      st.objects.capacity st.objects.hSlotsLen st.objects.hCapPos < st.objects.capacity) := by
+  have hN := h.objects_noResizeDue
+  unfold RobinHood.RHTable.noResizeDue at hN
+  unfold RobinHood.RHTable.findsInPlace
+  simp only [hN, decide_false, Bool.not_false, Bool.true_and]
 
 -- ============================================================================
 -- WS-ZA ZA6.4: the refill guarantees, system-wide
@@ -1526,21 +1571,6 @@ vacuously — there is no current thread. -/
 theorem default_registerDecodeConsistent :
     registerDecodeConsistent (default : SystemState) := by
   intro tid hCur; simp [default_currentOnCore_none] at hCur
-
-/-- WS-J1-D: `registerDecodeConsistent` is implied by `schedulerInvariantBundleFull`,
-which includes `currentThreadValid`. This bridges the existing scheduler invariant
-surface with the decode layer without adding a new conjunct to `proofLayerInvariantBundle`. -/
-theorem registerDecodeConsistent_of_proofLayerInvariantBundle
-    (st : SystemState)
-    (hInv : proofLayerInvariantBundle st) :
-    registerDecodeConsistent st := by
-  intro tid hCur
-  obtain ⟨hSchedFull, _⟩ := hInv
-  obtain ⟨⟨_, _, hValid⟩, _⟩ := hSchedFull
-  -- currentThreadValid matches on scheduler.current; unfold and substitute
-  unfold currentThreadValid at hValid
-  rw [hCur] at hValid
-  exact hValid
 
 /-- WS-J1-D: Timer advancement preserves `registerDecodeConsistent`.
 Timer-only state changes do not affect the object store or scheduler current. -/

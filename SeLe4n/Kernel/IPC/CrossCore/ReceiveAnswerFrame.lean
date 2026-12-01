@@ -40,6 +40,7 @@ variable {c : SeLe4n.ThreadId}
 theorem refl (X : SystemState) : answerReadsKept c X X := rfl
 theorem trans {X Y W : SystemState} (h1 : answerReadsKept c X Y) (h2 : answerReadsKept c Y W) :
     answerReadsKept c X W := Eq.trans h2 h1
+
 end answerReadsKept
 
 theorem getTcb?_map_answerReads (X : SystemState) (c : SeLe4n.ThreadId) :

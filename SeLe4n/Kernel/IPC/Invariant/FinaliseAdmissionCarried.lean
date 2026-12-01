@@ -71,6 +71,27 @@ namespace CancelReadsKept
 variable {s s' : SystemState} (h : CancelReadsKept s' s)
 include h
 
+theorem getReply? (r : SeLe4n.ReplyId) : s'.getReply? r = s.getReply? r := by
+  unfold SystemState.getReply?
+  cases e : s.objects[r.toObjId]? with
+  | some o =>
+    cases o with
+    | reply rr => rw [(h.reply _ rr).mpr e]
+    | _ =>
+      cases e' : s'.objects[r.toObjId]? with
+      | none => rfl
+      | some o' =>
+        cases o' with
+        | reply rr => rw [(h.reply _ rr).mp e'] at e; cases e
+        | _ => rfl
+  | none =>
+    cases e' : s'.objects[r.toObjId]? with
+    | none => rfl
+    | some o' =>
+      cases o' with
+      | reply rr => rw [(h.reply _ rr).mp e'] at e; cases e
+      | _ => rfl
+
 /-- A thread is read in `s'` as in `s` up to its bound-notification code. -/
 theorem getTcb? (y : SeLe4n.ThreadId) :
     (s.getTcb? y = none ∧ s'.getTcb? y = none) ∨
@@ -91,6 +112,13 @@ theorem getTcb? (y : SeLe4n.ThreadId) :
       rw [hs'] at e
       simp only [Option.map_some, Option.some.injEq] at e
       exact Or.inr ⟨t, t'.boundNotificationCode, rfl, by rw [TCB.eq_of_notificationUnbound e]⟩
+
+theorem lookupTcb_isSome (y : SeLe4n.ThreadId) :
+    (lookupTcb s' y).isSome = (lookupTcb s y).isSome := by
+  unfold lookupTcb
+  split
+  · rfl
+  · rcases h.getTcb? y with ⟨e1, e2⟩ | ⟨t, b, e1, e2⟩ <;> simp [e1, e2]
 
 end CancelReadsKept
 
@@ -235,6 +263,86 @@ theorem notificationWaiterCancellable_eq (n : SeLe4n.ObjId) (x : SeLe4n.ThreadId
     notificationWaiterCancellable s' n x t = notificationWaiterCancellable s n x t := by
   unfold notificationWaiterCancellable cancelledWaiterWakeable runningOnSomeCore
   rw [h.scheduler]
+
+theorem donationHeadOf?_eq (c : SeLe4n.SchedContextId) (sc : SchedContext) :
+    donationHeadOf? s' c sc = donationHeadOf? s c sc := by
+  unfold donationHeadOf?; simp only [h.getReply?]
+
+theorem replyStackOuterCaller?_eq (c : SeLe4n.SchedContextId) :
+    replyStackOuterCaller? s' c = replyStackOuterCaller? s c := by
+  unfold replyStackOuterCaller?; simp only [h.schedContext, h.donationHeadOf?_eq, h.getReply?]
+
+theorem outerCallerAcceptable_eq (srv own : SeLe4n.ThreadId) (o : Option SeLe4n.ThreadId) :
+    outerCallerAcceptable s' srv own o = outerCallerAcceptable s srv own o := by
+  cases o with
+  | none => rfl
+  | some outer =>
+    unfold outerCallerAcceptable
+    dsimp only
+    rcases h.getTcb? outer with ⟨e1, e2⟩ | ⟨u, b, e1, e2⟩ <;> rw [e1, e2] <;> rfl
+
+theorem donationRecipientAcceptable_eq (own : SeLe4n.ThreadId) :
+    donationRecipientAcceptable s' own = donationRecipientAcceptable s own := by
+  unfold donationRecipientAcceptable lookupTcb
+  cases own.isReserved
+  · rcases h.getTcb? own with ⟨e1, e2⟩ | ⟨u, b, e1, e2⟩ <;> simp only [e1, e2] <;> rfl
+  · rfl
+
+theorem donatedReturnCommits_eq (srv : SeLe4n.ThreadId) (c : SeLe4n.SchedContextId)
+    (own : SeLe4n.ThreadId) : donatedReturnCommits s' srv c own = donatedReturnCommits s srv c own := by
+  unfold donatedReturnCommits
+  simp only [h.replyStackOuterCaller?_eq, h.schedContext, h.outerCallerAcceptable_eq,
+    h.donationRecipientAcceptable_eq, h.lookupTcb_isSome]
+
+theorem lookupTcb_scId? (y : SeLe4n.ThreadId) :
+    (lookupTcb s' y).bind (fun t => t.schedContextBinding.scId?) =
+      (lookupTcb s y).bind (fun t => t.schedContextBinding.scId?) := by
+  unfold lookupTcb
+  split
+  · rfl
+  · rcases h.getTcb? y with ⟨e1, e2⟩ | ⟨t, b, e1, e2⟩ <;> simp only [e1, e2] <;> rfl
+
+theorem heldPopOuter?_eq (y : SeLe4n.ThreadId) (n : Option SeLe4n.ThreadId) :
+    heldPopOuter? s' y n = heldPopOuter? s y n := by
+  unfold heldPopOuter?
+  rcases h.getTcb? y with ⟨e1, e2⟩ | ⟨t, b, e1, e2⟩ <;> simp only [e1, e2] <;> rfl
+
+theorem keptPopCommits_eq (srv : SeLe4n.ThreadId) (c : SeLe4n.SchedContextId) :
+    keptPopCommits s' srv c = keptPopCommits s srv c := by
+  unfold keptPopCommits
+  simp only [h.replyStackOuterCaller?_eq, h.schedContext, h.outerCallerAcceptable_eq,
+    h.lookupTcb_scId?, h.heldPopOuter?_eq]
+
+theorem heldPopCommits_eq (srv : SeLe4n.ThreadId) (c : SeLe4n.SchedContextId)
+    (own : SeLe4n.ThreadId) : heldPopCommits s' srv c own = heldPopCommits s srv c own := by
+  unfold heldPopCommits
+  rw [h.donationRecipientAcceptable_eq, h.donatedReturnCommits_eq, h.keptPopCommits_eq]
+
+theorem replyHeadPopCommits_eq (x : SeLe4n.ObjId) (r : Reply) (c : SeLe4n.ThreadId) :
+    replyHeadPopCommits s' x r c = replyHeadPopCommits s x r c := by
+  unfold replyHeadPopCommits
+  cases r.next with
+  | none => rfl
+  | some l =>
+    cases l with
+    | frame _ => rfl
+    | head sc =>
+      dsimp only
+      rw [h.schedContext]
+      cases s.getSchedContext? sc with
+      | none => rfl
+      | some v =>
+        dsimp only
+        cases v.boundThreadCode with
+        | zero => rfl
+        | succ k =>
+          dsimp only
+          rw [h.heldPopCommits_eq]
+          rcases h.getTcb? ⟨k⟩ with ⟨e1, e2⟩ | ⟨u, b, e1, e2⟩ <;> rw [e1, e2] <;> rfl
+
+theorem replyCallerFinalisable_eq (x : SeLe4n.ObjId) (r : Reply) (c : SeLe4n.ThreadId) (t : TCB) :
+    replyCallerFinalisable s' x r c t = replyCallerFinalisable s x r c t := by
+  unfold replyCallerFinalisable; rw [h.replyHeadPopCommits_eq]
 
 theorem replyHeadNamedBack_eq (x : SeLe4n.ObjId) (r : Reply) :
     replyHeadNamedBack s' x r = replyHeadNamedBack s x r := by
@@ -407,6 +515,49 @@ theorem bindingBack.transport {s s' : SystemState} {x : SeLe4n.ThreadId}
   obtain ⟨sc, hS, hb⟩ := hB' (by rw [← e1]; exact hc)
   obtain ⟨sc', hS', hb'⟩ := h.getSchedContext?_fwd hS
   exact ⟨sc', by rw [e1]; exact hS', hb'.trans hb⟩
+
+/-- **What the donation return writes of the two threads**: the thread the
+context is taken from gets no binding, and the thread it is handed to the binding
+the return names (`donationReturnBinding`). -/
+theorem returnDonatedSchedContext_codes {st st' : SystemState} {hd c : SeLe4n.ThreadId}
+    {s : SeLe4n.SchedContextId} {n : Option SeLe4n.ThreadId} (hInv : st.objects.invExt)
+    (h : returnDonatedSchedContext st hd s c n = .ok st') (hne : c ≠ hd) :
+    (∃ th, st'.objects[hd.toObjId]? = some (.tcb th) ∧ th.scBindingScCode = 0 ∧
+      th.scBindingOwnerCode = 0) ∧
+    (∃ tc, st'.objects[c.toObjId]? = some (.tcb tc) ∧
+      tc.scBindingScCode = (donationReturnBinding s n).scCode ∧
+      tc.scBindingOwnerCode = (donationReturnBinding s n).ownerCode) := by
+  obtain ⟨_, _, clientTcb, serverTcb, s1, s2, s3, s4, _, _, _, _, hS1, hClear, _, hS3, _, hS4, hEq⟩ :=
+    returnDonatedSchedContext_ok_storeChain st st' hd s c n h
+  have hInv1 : s1.objects.invExt := storeObject_preserves_objects_invExt st s1 _ _ hInv hS1
+  have hInv2 : s2.objects.invExt := storeDonationHeadPop_preserves_objects_invExt hInv1 hClear
+  have hInv3 : s3.objects.invExt := storeObject_preserves_objects_invExt s2 s3 _ _ hInv2 hS3
+  rw [hEq]
+  exact ⟨⟨_, storeObject_objects_eq' s3 hd.toObjId _ _ hInv3 hS4, rfl, rfl⟩,
+    ⟨_, (storeObject_objects_ne s3 s4 hd.toObjId c.toObjId _
+      (SeLe4n.Kernel.threadId_toObjId_ne hne.symm) hInv3 hS4).trans
+      (storeObject_objects_eq' s2 c.toObjId _ _ hInv2 hS3), rfl, rfl⟩⟩
+
+-- ============================================================================
+-- §5  The cancel carries the binding
+-- ============================================================================
+
+/-- **A context heads a stack of one frame**: its head reply links down to
+nothing, so it has no outer caller. -/
+theorem replyStackOuterCaller?_of_prev_none {st : SystemState} {s : SeLe4n.SchedContextId}
+    {sc : SchedContext} {rid : SeLe4n.ReplyId} {r : Reply} (hSc : st.getSchedContext? s = some sc)
+    (hRp : sc.scReply = some rid) (hGR : st.getReply? rid = some r) (hN : r.next = some (.head s))
+    (hP : r.prev = none) : replyStackOuterCaller? st s = .ok none := by
+  unfold replyStackOuterCaller? donationHeadOf?
+  rw [hSc]
+  dsimp only
+  rw [hRp]
+  dsimp only
+  rw [hGR]
+  dsimp only
+  rw [hN]
+  simp only [bne_self_eq_false, Bool.false_eq_true, if_false]
+  rw [hP]
 
 -- ============================================================================
 -- §5  The cancel carries the binding

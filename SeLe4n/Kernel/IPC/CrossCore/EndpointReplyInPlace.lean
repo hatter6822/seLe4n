@@ -331,6 +331,37 @@ theorem replyTransferChecked_inPlace (ctx : LabelingContext) (st : SystemState)
     CapTransferSummary.capInfo_empty]
   rfl
 
+/-- **The in-place reply keeps the donation chain.**  Its reply object heads no
+frame (`replyWakesInPlace` asks `next = none`, and `prev = none` so the
+removal has no frame below to sever either), so the specification's reply
+takes the chain-preserving case of `endpointReplyOnCore_donationChain_cases`,
+and the in-place store is that state (`replyOnCore_inPlace`). -/
+theorem storeReplyRendezvous_preserves_donationChainWellFormed (st : SystemState)
+    (c server : SeLe4n.ThreadId) (ct : TCB) (ep : SeLe4n.ObjId) (rid : SeLe4n.ReplyId)
+    (msg : IpcMessage) (core : Concurrency.CoreId)
+    (hSz : ¬ msg.registers.size > maxMessageRegisters)
+    (hT : st.objects[c.toObjId]? = some (.tcb ct))
+    (hIpc : ct.ipcState = .blockedOnReply ep (some server))
+    (hRO : ct.replyObject = some rid)
+    (hG : replyWakesInPlace st c ct rid = true)
+    (hObjInv : st.objects.invExt) (hChain : donationChainWellFormed st) :
+    donationChainWellFormed (storeReplyRendezvous st c server rid msg) := by
+  have hEq := (replyOnCore_inPlace st server c server ct ep rid msg core hSz hT hIpc hRO hG).1
+  rcases endpointReplyOnCore_donationChain_cases server c msg core st hObjInv hChain with
+    h | ⟨tcb, rid', r, scId, hLk, hRo', hR, hNext, _, _⟩
+  · rw [hEq] at h; exact h
+  · exfalso
+    have hTcb : tcb = ct := by
+      have h1 := lookupTcb_some_objects st c tcb hLk
+      rw [hT] at h1; cases h1; rfl
+    subst hTcb
+    rw [hRO] at hRo'; cases hRo'
+    simp only [replyWakesInPlace, Bool.and_eq_true] at hG
+    have hRp := hG.2
+    rw [hR] at hRp
+    simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at hRp
+    rw [hRp.1] at hNext; cases hNext
+
 /-- **The reply leg keeps the donation chain**, on a caller recording no server
 whose reply object heads no frame: the specification's reply is the leg there
 (`replyOnCore_eq_storeLeg`, with no reply waiters to leave), and its reply

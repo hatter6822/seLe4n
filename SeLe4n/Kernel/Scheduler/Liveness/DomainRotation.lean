@@ -44,6 +44,11 @@ theorem domainRotationBound_mono {D₁ D₂ L₁ L₂ : Nat}
     domainRotationBound D₁ L₁ ≤ domainRotationBound D₂ L₂ := by
   simp [domainRotationBound]; exact Nat.mul_le_mul hD hL
 
+/-- D5-J: Domain rotation bound is zero for empty schedule. -/
+theorem domainRotationBound_empty :
+    domainRotationBound 0 L = 0 := by
+  simp [domainRotationBound]
+
 /-- D5-J: `maxDomainLength` ≥ each entry's length. -/
 theorem maxDomainLength_ge_each
     (schedule : List DomainScheduleEntry) (e : DomainScheduleEntry)

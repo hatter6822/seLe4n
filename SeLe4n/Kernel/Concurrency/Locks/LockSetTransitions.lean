@@ -1807,6 +1807,26 @@ theorem lockSet_declassify_originationKeys_write_mem
     simp only [Option.map]
     exact LockSet.mem_insertOrMerge_write_self _ _
 
+/-- WS-SM SM9.D.17 (audit): the **signalling** declassification writes its
+signaller's TCB too.
+
+The sibling of `lockSet_declassify_originationKeys_write_mem`, and it was
+missing: `.declassifySignal` extends `lockSet_notificationSignal`, which holds
+the caller read-only because a plain signal records no event — but a
+declassifying one does, and the origination tags the signaller.  Without this
+the declared footprint permitted an ordinary IPC writing the same TCB's taint to
+run concurrently, losing one of the two predecessor updates once SM3.C.9 starts
+consuming these footprints. -/
+theorem lockSet_declassifySignal_originationKeys_write_mem
+    (callerTid : ThreadId) (cnodeRootObjId : ObjId) (notificationObjId : ObjId)
+    (waiterTid : Option ThreadId) (boundEndpoint : Option ObjId)
+    (boundTcb : Option ThreadId) :
+    (tcbLock callerTid, AccessMode.write)
+      ∈ (lockSet_declassifySignal callerTid cnodeRootObjId notificationObjId
+          waiterTid boundEndpoint boundTcb).pairs := by
+  unfold lockSet_declassifySignal lockSetExtendOpt
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
 /-- WS-SM SM9.A.12 (PR #870 round 7): the drain's trail read-modify-write is a
 declared **write** on the state-level lock. -/
 theorem lockSet_auditDrain_stateLevel_write_mem (callerTid : ThreadId)
@@ -2042,6 +2062,7 @@ theorem lockSet_endpointSend_caller_tcb_write_mem (callerTid : ThreadId)
   exact LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
               (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
                 (LockSet.mem_insertOrMerge_write_self _ _))
+
 /-- **WS-RR RR7.11**: and the endpoint itself — the queue mutation that *is* the
 rendezvous. -/
 theorem lockSet_endpointSend_endpoint_write_mem (callerTid : ThreadId)
@@ -2146,6 +2167,30 @@ theorem lockSet_endpointCall_donatedSc_write_mem (callerTid : ThreadId)
         (mem_write_lockSetExtendOpt _ _ _
           (mem_write_lockSetExtendOpt _ _ _ (LockSet.mem_insertOrMerge_write_self _ _)))))
 
+/-- **WS-OD (`v0.35.4`)**: the donated context's **old head** is a declared
+write of `.call` -- the frame below the one the push adds, whose `next` the push
+sets to `.frame pushRid`.  The push's other four writes were declared already
+(OD4.7); this Reply was named by none of them, and declaring it is what a
+doubly-linked stack costs the footprint. -/
+theorem lockSet_endpointCall_donationOldHead_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId endpointObjId : ObjId) (receiverTid : Option ThreadId)
+    (donatedScId : Option SchedContextId) (replyId : Option ReplyId)
+    (destCnodeObjId : Option ObjId) (queueNeighbour : Option ThreadId)
+    (oldHead : ReplyId) (replyWaiterOldHead : Option ThreadId) :
+    (replyLock oldHead, AccessMode.write)
+      ∈ (lockSet_endpointCall callerTid cnodeRootObjId endpointObjId receiverTid
+          donatedScId replyId destCnodeObjId queueNeighbour (some oldHead)
+          replyWaiterOldHead).pairs := by
+  unfold lockSet_endpointCall
+  -- Four optional extensions sit outside it: the Reply, the destination CNode,
+  -- the state-level lock and the queue-structure neighbour.
+  -- WS-ZA ZA4.6: the receiver's old reply-waiter head is outermost.
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  exact mem_write_lockSetExtendOpt _ _ _
+    (mem_write_lockSetExtendOpt _ _ _
+      (mem_write_lockSetExtendOpt _ _ _
+        (mem_write_lockSetExtendOpt _ _ _ (LockSet.mem_insertOrMerge_write_self _ _))))
+
 /-- WS-SM SM6.D (PR #822 review 6J-NL9): the per-object reply **write** lock is a
 declared member of the `.call` lock-set footprint once the linked reply object is
 resolved (`replyId := some rid`).  A server-first `Call` rendezvous links the
@@ -2223,6 +2268,7 @@ theorem lockSet_endpointCall_endpoint_write_mem (callerTid : ThreadId)
   -- silently wrong (WS-OD OD3.7).
   repeat apply mem_write_lockSetExtendOpt
   exact LockSet.mem_insertOrMerge_write_self _ _
+
 /-- **WS-ZA ZA4.6**: the receiver's old reply-waiter head is a declared
 **write** of `.receive` -- the thread whose back link the call rendezvous's
 `linkReplyWaiter sender receiver` points at the dequeued caller. -/
@@ -2293,6 +2339,7 @@ theorem lockSet_endpointReceive_caller_tcb_write_mem (callerTid : ThreadId)
   exact LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
                 (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
                   (LockSet.mem_insertOrMerge_write_self _ _))
+
 /-- **WS-RR RR7.11**: and `.receive`'s endpoint. -/
 theorem lockSet_endpointReceive_endpoint_write_mem (callerTid : ThreadId)
     (cnodeRootObjId endpointObjId : ObjId) (senderTid : Option ThreadId)
@@ -2317,6 +2364,41 @@ theorem lockSet_endpointReceive_endpoint_write_mem (callerTid : ThreadId)
   -- silently wrong (WS-OD OD3.7).
   repeat apply mem_write_lockSetExtendOpt
   exact LockSet.mem_insertOrMerge_write_self _ _
+
+/-- **WS-RR RR7.11**: the replier's own TCB is a declared write of `.reply` — it
+is descheduled on its executing core when the answered caller is woken. -/
+theorem lockSet_endpointReply_caller_tcb_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId : ObjId) (replyTargetTid : ThreadId)
+    (donatedScId : Option SchedContextId) (donatedScHolderTid : Option ThreadId)
+    (replyId : Option ReplyId)
+    (belowHeadReplyId : Option ReplyId) (outerCallerTid : Option ThreadId)
+    -- **WS-OD (`v0.35.4`)**: at the head arity.
+    (donatedHeadReplyId : Option ReplyId)
+    -- **WS-RM (`v0.35.6`)**: and at the frame-above arity — the member the reply
+    -- path's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameAbove : Option ReplyId)
+    -- **WS-HP HP3.1**: and at the frame-below arity -- the second member the
+    -- removal's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameBelow : Option ReplyId)
+    (replyWaiterPrevTid : Option ThreadId) (replyWaiterNextTid : Option ThreadId) :
+    (tcbLock callerTid, AccessMode.write)
+      ∈ (lockSet_endpointReply callerTid cnodeRootObjId replyTargetTid donatedScId
+          donatedScHolderTid replyId belowHeadReplyId outerCallerTid
+          donatedHeadReplyId answeredFrameAbove answeredFrameBelow
+          replyWaiterPrevTid replyWaiterNextTid).pairs := by
+  unfold lockSet_endpointReply lockSetOfList
+  simp only [List.foldl]
+  -- WS-OD OD3.5: a fourth optional extension on the outside — the state-level
+  -- lock the donation return's `scThreadIndex` write takes.
+  -- The optional extensions are peeled by count rather than by a hand-nested
+  -- tower, so a member added to this footprint cannot leave a nesting depth
+  -- silently wrong (WS-OD OD3.7).
+  repeat apply mem_write_lockSetExtendOpt
+  exact LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+                (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+                  (LockSet.mem_insertOrMerge_write_self _ _))
 
 /-- **WS-HP HP4.4**: the returned SchedContext is a declared **write** of
 `.reply`.
@@ -2387,6 +2469,62 @@ theorem lockSet_endpointReply_donatedHolder_tcb_write_mem (callerTid : ThreadId)
     | exact LockSet.mem_insertOrMerge_write_self _ _
     | apply mem_write_lockSetExtendOpt
 
+/-- **WS-OD (`v0.35.4`)**: the returned context's stack **head**, which the pop
+clears, is a declared write of `.reply` -- on every reachable state the same key
+as `replyId`, declared on its own account because the footprint is the union
+over all argument values. -/
+theorem lockSet_endpointReply_donatedHead_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId : ObjId) (replyTargetTid : ThreadId)
+    (donatedScId : Option SchedContextId) (donatedScHolderTid : Option ThreadId)
+    (replyId : Option ReplyId) (belowHeadReplyId : Option ReplyId)
+    (outerCallerTid : Option ThreadId) (head : ReplyId)
+    -- **WS-RM (`v0.35.6`)**: and at the frame-above arity.
+    (answeredFrameAbove : Option ReplyId)
+    -- **WS-HP HP3.1**: and at the frame-below arity -- the second member the
+    -- removal's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameBelow : Option ReplyId)
+    (replyWaiterPrevTid : Option ThreadId) (replyWaiterNextTid : Option ThreadId) :
+    (replyLock head, AccessMode.write)
+      ∈ (lockSet_endpointReply callerTid cnodeRootObjId replyTargetTid donatedScId
+          donatedScHolderTid replyId belowHeadReplyId outerCallerTid (some head)
+          answeredFrameAbove answeredFrameBelow
+          replyWaiterPrevTid replyWaiterNextTid).pairs := by
+  unfold lockSet_endpointReply
+  -- Five extensions sit above it: the frame below the head, the outer caller, the
+  -- state-level lock, the frame above the answered reply and the frame below it
+  -- (WS-HP HP3.1).
+  iterate 7 apply mem_write_lockSetExtendOpt
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
+/-- **WS-OD (`v0.35.4`)**: and the frame **below** the head, which the pop
+re-heads -- a write since the stack became doubly linked, where OD3.7 declared a
+read. -/
+theorem lockSet_endpointReply_belowHead_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId : ObjId) (replyTargetTid : ThreadId)
+    (donatedScId : Option SchedContextId) (donatedScHolderTid : Option ThreadId)
+    (replyId : Option ReplyId) (below : ReplyId)
+    (outerCallerTid : Option ThreadId) (donatedHeadReplyId : Option ReplyId)
+    -- **WS-RM (`v0.35.6`)**: and at the frame-above arity — the member the reply
+    -- path's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameAbove : Option ReplyId)
+    -- **WS-HP HP3.1**: and at the frame-below arity -- the second member the
+    -- removal's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameBelow : Option ReplyId)
+    (replyWaiterPrevTid : Option ThreadId) (replyWaiterNextTid : Option ThreadId) :
+    (replyLock below, AccessMode.write)
+      ∈ (lockSet_endpointReply callerTid cnodeRootObjId replyTargetTid donatedScId
+          donatedScHolderTid replyId (some below) outerCallerTid
+          donatedHeadReplyId answeredFrameAbove answeredFrameBelow
+          replyWaiterPrevTid replyWaiterNextTid).pairs := by
+  unfold lockSet_endpointReply
+  -- Four extensions sit above it: the outer caller, the state-level lock, the
+  -- frame above the answered reply and the frame below it (WS-HP HP3.1).
+  iterate 6 apply mem_write_lockSetExtendOpt
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
 /-- **WS-RM (`v0.35.6`)**: and the frame **above** the answered caller's reply
 object, which the removal's splice rewrites (`cutReplyFrameOut` points its
 `prev` at the frame below the cut, or clears it at a bottom frame) before the
@@ -2444,6 +2582,7 @@ theorem lockSet_endpointReply_frameBelow_write_mem (callerTid : ThreadId)
   unfold lockSet_endpointReply
   iterate 2 apply mem_write_lockSetExtendOpt
   exact LockSet.mem_insertOrMerge_write_self _ _
+
 /-- **WS-ZA ZA4.6**: the answered caller's reply-waiter predecessor is a
 declared **write** of `.reply` -- `unlinkReplyWaiter` links it past the caller. -/
 theorem lockSet_endpointReply_replyWaiterPrev_write_mem (callerTid : ThreadId)
@@ -2566,6 +2705,7 @@ theorem lockSet_replyRecv_target_tcb_write_mem (callerTid : ThreadId)
   repeat apply mem_write_lockSetExtendOpt
   exact LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
                       (LockSet.mem_insertOrMerge_write_self _ _)
+
 /-- **WS-RR RR7.11**: and `.replyRecv`'s endpoint, for the receive leg. -/
 theorem lockSet_replyRecv_endpoint_write_mem (callerTid : ThreadId)
     (cnodeRootObjId : ObjId) (replyTargetTid : ThreadId) (endpointObjId : ObjId)
@@ -2732,6 +2872,140 @@ theorem lockSet_endpointReceive_donated_sc_write_mem (callerTid : ThreadId)
   refine mem_write_lockSetExtendOpt _ _ _ ?_
   exact LockSet.mem_insertOrMerge_write_self _ _
 
+/-- **WS-OD (`v0.35.4`)**: the rendezvous donation's **old head** -- the frame
+the push rewrites below the one it adds -- is a declared write of `.receive`. -/
+theorem lockSet_endpointReceive_donationOldHead_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId endpointObjId : ObjId) (senderTid : Option ThreadId)
+    (replyId : Option ReplyId) (installsCaps : Bool) (donatedScId : Option SchedContextId)
+    (queueNeighbour : Option ThreadId) (oldHead : ReplyId)
+    (preReturnScId : Option SchedContextId) (preReturnOwnerTid : Option ThreadId)
+    (preReturnHeadReplyId : Option ReplyId) (preReturnBelowHeadReplyId : Option ReplyId)
+    (preReturnOuterCallerTid : Option ThreadId)
+    (replyWaiterOldHead : Option ThreadId) (senderCnodeRootObjId : Option ObjId) :
+    (replyLock oldHead, AccessMode.write)
+      ∈ (lockSet_endpointReceive callerTid cnodeRootObjId endpointObjId senderTid
+          replyId installsCaps donatedScId queueNeighbour (some oldHead)
+          preReturnScId preReturnOwnerTid preReturnHeadReplyId preReturnBelowHeadReplyId
+          preReturnOuterCallerTid replyWaiterOldHead senderCnodeRootObjId).pairs := by
+  unfold lockSet_endpointReceive
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  -- Seven extensions sit above it: the five pre-receive-return members, the
+  -- state-level lock and the queue-structure neighbour.
+  iterate 7 apply mem_write_lockSetExtendOpt
+  -- WS-ZA ZA4.6: the receiver's old reply-waiter head is outermost.
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
+/-- **WS-OD (`v0.35.4`)**: the pre-receive return's **context** -- the one the
+`.donated` receiver hands back before it blocks -- is a declared write. -/
+theorem lockSet_endpointReceive_preReturn_sc_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId endpointObjId : ObjId) (senderTid : Option ThreadId)
+    (replyId : Option ReplyId) (installsCaps : Bool) (donatedScId : Option SchedContextId)
+    (queueNeighbour : Option ThreadId) (donationOldHeadReplyId : Option ReplyId)
+    (scId : SchedContextId) (preReturnOwnerTid : Option ThreadId)
+    (preReturnHeadReplyId : Option ReplyId) (preReturnBelowHeadReplyId : Option ReplyId)
+    (preReturnOuterCallerTid : Option ThreadId)
+    (replyWaiterOldHead : Option ThreadId) (senderCnodeRootObjId : Option ObjId) :
+    (schedContextLock scId, AccessMode.write)
+      ∈ (lockSet_endpointReceive callerTid cnodeRootObjId endpointObjId senderTid
+          replyId installsCaps donatedScId queueNeighbour donationOldHeadReplyId
+          (some scId) preReturnOwnerTid preReturnHeadReplyId preReturnBelowHeadReplyId
+          preReturnOuterCallerTid replyWaiterOldHead senderCnodeRootObjId).pairs := by
+  unfold lockSet_endpointReceive
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  iterate 6 apply mem_write_lockSetExtendOpt
+  -- WS-ZA ZA4.6: the receiver's old reply-waiter head is outermost.
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
+/-- **WS-OD (`v0.35.4`)**: …the **previous owner's TCB** the return rebinds… -/
+theorem lockSet_endpointReceive_preReturn_owner_tcb_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId endpointObjId : ObjId) (senderTid : Option ThreadId)
+    (replyId : Option ReplyId) (installsCaps : Bool) (donatedScId : Option SchedContextId)
+    (queueNeighbour : Option ThreadId) (donationOldHeadReplyId : Option ReplyId)
+    (preReturnScId : Option SchedContextId) (owner : ThreadId)
+    (preReturnHeadReplyId : Option ReplyId) (preReturnBelowHeadReplyId : Option ReplyId)
+    (preReturnOuterCallerTid : Option ThreadId)
+    (replyWaiterOldHead : Option ThreadId) (senderCnodeRootObjId : Option ObjId) :
+    (tcbLock owner, AccessMode.write)
+      ∈ (lockSet_endpointReceive callerTid cnodeRootObjId endpointObjId senderTid
+          replyId installsCaps donatedScId queueNeighbour donationOldHeadReplyId
+          preReturnScId (some owner) preReturnHeadReplyId preReturnBelowHeadReplyId
+          preReturnOuterCallerTid replyWaiterOldHead senderCnodeRootObjId).pairs := by
+  unfold lockSet_endpointReceive
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  iterate 5 apply mem_write_lockSetExtendOpt
+  -- WS-ZA ZA4.6: the receiver's old reply-waiter head is outermost.
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
+/-- **WS-OD (`v0.35.4`)**: …the **head** the return clears… -/
+theorem lockSet_endpointReceive_preReturn_head_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId endpointObjId : ObjId) (senderTid : Option ThreadId)
+    (replyId : Option ReplyId) (installsCaps : Bool) (donatedScId : Option SchedContextId)
+    (queueNeighbour : Option ThreadId) (donationOldHeadReplyId : Option ReplyId)
+    (preReturnScId : Option SchedContextId) (preReturnOwnerTid : Option ThreadId)
+    (head : ReplyId) (preReturnBelowHeadReplyId : Option ReplyId)
+    (preReturnOuterCallerTid : Option ThreadId)
+    (replyWaiterOldHead : Option ThreadId) (senderCnodeRootObjId : Option ObjId) :
+    (replyLock head, AccessMode.write)
+      ∈ (lockSet_endpointReceive callerTid cnodeRootObjId endpointObjId senderTid
+          replyId installsCaps donatedScId queueNeighbour donationOldHeadReplyId
+          preReturnScId preReturnOwnerTid (some head) preReturnBelowHeadReplyId
+          preReturnOuterCallerTid replyWaiterOldHead senderCnodeRootObjId).pairs := by
+  unfold lockSet_endpointReceive
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  iterate 4 apply mem_write_lockSetExtendOpt
+  -- WS-ZA ZA4.6: the receiver's old reply-waiter head is outermost.
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
+/-- **WS-OD (`v0.35.4`)**: …the frame **below** the head the return re-heads… -/
+theorem lockSet_endpointReceive_preReturn_belowHead_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId endpointObjId : ObjId) (senderTid : Option ThreadId)
+    (replyId : Option ReplyId) (installsCaps : Bool) (donatedScId : Option SchedContextId)
+    (queueNeighbour : Option ThreadId) (donationOldHeadReplyId : Option ReplyId)
+    (preReturnScId : Option SchedContextId) (preReturnOwnerTid : Option ThreadId)
+    (preReturnHeadReplyId : Option ReplyId) (below : ReplyId)
+    (preReturnOuterCallerTid : Option ThreadId)
+    (replyWaiterOldHead : Option ThreadId) (senderCnodeRootObjId : Option ObjId) :
+    (replyLock below, AccessMode.write)
+      ∈ (lockSet_endpointReceive callerTid cnodeRootObjId endpointObjId senderTid
+          replyId installsCaps donatedScId queueNeighbour donationOldHeadReplyId
+          preReturnScId preReturnOwnerTid preReturnHeadReplyId (some below)
+          preReturnOuterCallerTid replyWaiterOldHead senderCnodeRootObjId).pairs := by
+  unfold lockSet_endpointReceive
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  iterate 3 apply mem_write_lockSetExtendOpt
+  -- WS-ZA ZA4.6: the receiver's old reply-waiter head is outermost.
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
+/-- **WS-OD (`v0.35.4`)**: …and the state-level lock its `scThreadIndex`
+maintenance takes, on the arm that installs nothing and receives no donation --
+the third disjunct of the state member, stated on its own so it cannot be read
+as a restatement of the other two. -/
+theorem lockSet_endpointReceive_preReturn_stateLevel_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId endpointObjId : ObjId) (senderTid : Option ThreadId)
+    (replyId : Option ReplyId) (queueNeighbour : Option ThreadId)
+    (donationOldHeadReplyId : Option ReplyId)
+    (scId : SchedContextId) (preReturnOwnerTid : Option ThreadId)
+    (preReturnHeadReplyId : Option ReplyId) (preReturnBelowHeadReplyId : Option ReplyId)
+    (preReturnOuterCallerTid : Option ThreadId)
+    (replyWaiterOldHead : Option ThreadId) (senderCnodeRootObjId : Option ObjId) :
+    (stateLevelLock, AccessMode.write)
+      ∈ (lockSet_endpointReceive callerTid cnodeRootObjId endpointObjId senderTid
+          replyId false none queueNeighbour donationOldHeadReplyId
+          (some scId) preReturnOwnerTid preReturnHeadReplyId preReturnBelowHeadReplyId
+          preReturnOuterCallerTid replyWaiterOldHead senderCnodeRootObjId).pairs := by
+  unfold lockSet_endpointReceive
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  simp only [Option.isSome_some, Option.isSome_none, Bool.or_true, Bool.false_or, if_true]
+  -- WS-ZA ZA4.6: the receiver's old reply-waiter head is outermost.
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  exact mem_write_lockSetExtendOpt _ _ _
+    (LockSet.mem_insertOrMerge_write_self _ _)
+
 /-- **WS-RR RR7.11**: and `.replyRecv`'s, whose receive leg is the same
 WithCaps receive. -/
 theorem lockSet_replyRecv_stateLevel_write_mem (callerTid : ThreadId)
@@ -2760,6 +3034,52 @@ theorem lockSet_replyRecv_stateLevel_write_mem (callerTid : ThreadId)
     (stateLevelLock, AccessMode.write)
       ∈ (lockSet_replyRecv callerTid cnodeRootObjId replyTargetTid endpointObjId
           newSenderTid donatedScId donatedScHolderTid replyId true
+          donationServerTid redonatedScId belowHeadReplyId outerCallerTid
+          queueNeighbour redonationOldHeadReplyId donatedHeadReplyId
+          preReturnScId preReturnOwnerTid preReturnHeadReplyId preReturnBelowHeadReplyId
+          preReturnOuterCallerTid answeredFrameAbove answeredFrameBelow
+          replyWaiterPrevTid replyWaiterNextTid replyWaiterOldHead senderCnodeRootObjId).pairs := by
+  unfold lockSet_replyRecv
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  -- WS-OD OD3.13: the queue-structure neighbour, and (WS-RM `v0.35.6`) the
+  -- frame above the answered reply — two extensions outside.
+  iterate 6 apply mem_write_lockSetExtendOpt
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
+/-- **WS-OD OD3.5**: and it is declared for the *donations* too, not only for a
+capability install.
+
+The arm maintains `SystemState.scThreadIndex` on both hand-offs -- the pop's
+return and the post-receive re-donation -- and that field is an `RHTable` whose
+insert may rehash the whole table.  Stated at `installsCaps = false` precisely so it cannot be read as a
+restatement of the theorem above: this is the arm that installs nothing and
+still writes state-level structure. -/
+theorem lockSet_replyRecv_donation_stateLevel_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId : ObjId) (replyTargetTid : ThreadId) (endpointObjId : ObjId)
+    (newSenderTid : Option ThreadId) (donatedScId : SchedContextId)
+    (donatedScHolderTid : Option ThreadId) (replyId : Option ReplyId)
+    (donationServerTid : Option ThreadId) (redonatedScId : Option SchedContextId)
+    -- **WS-OD (`v0.35.4`)**: every remaining argument explicit -- left off the
+    -- binder list these were auto-bound implicits, so the arity the statement
+    -- carried was accidental rather than chosen.
+    (belowHeadReplyId : Option ReplyId) (outerCallerTid : Option ThreadId)
+    (queueNeighbour : Option ThreadId)
+    (redonationOldHeadReplyId : Option ReplyId) (donatedHeadReplyId : Option ReplyId)
+    (preReturnScId : Option SchedContextId) (preReturnOwnerTid : Option ThreadId)
+    (preReturnHeadReplyId : Option ReplyId) (preReturnBelowHeadReplyId : Option ReplyId)
+    (preReturnOuterCallerTid : Option ThreadId)
+    -- **WS-RM (`v0.35.6`)**: and at the frame-above arity — the member the reply
+    -- path's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameAbove : Option ReplyId)
+    -- **WS-HP HP3.1**: and at the frame-below arity -- the second member the
+    -- removal's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameBelow : Option ReplyId)
+    (replyWaiterPrevTid : Option ThreadId) (replyWaiterNextTid : Option ThreadId) (replyWaiterOldHead : Option ThreadId) (senderCnodeRootObjId : Option ObjId) :
+    (stateLevelLock, AccessMode.write)
+      ∈ (lockSet_replyRecv callerTid cnodeRootObjId replyTargetTid endpointObjId
+          newSenderTid (some donatedScId) donatedScHolderTid replyId false
           donationServerTid redonatedScId belowHeadReplyId outerCallerTid
           queueNeighbour redonationOldHeadReplyId donatedHeadReplyId
           preReturnScId preReturnOwnerTid preReturnHeadReplyId preReturnBelowHeadReplyId
@@ -2902,6 +3222,46 @@ theorem lockSet_replyRecv_donation_server_tcb_write_mem (callerTid : ThreadId)
   iterate 17 apply mem_write_lockSetExtendOpt
   exact LockSet.mem_insertOrMerge_write_self _ _
 
+/-- **WS-OD (`v0.35.4`)**: the re-donated context's **old head** -- the frame
+the receive leg's push rewrites below the one it adds -- is a declared write of
+`.replyRecv`. -/
+theorem lockSet_replyRecv_redonationOldHead_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId : ObjId) (replyTargetTid : ThreadId) (endpointObjId : ObjId)
+    (newSenderTid : Option ThreadId) (donatedScId : Option SchedContextId)
+    (donatedScHolderTid : Option ThreadId) (replyId : Option ReplyId)
+    (installsCaps : Bool) (donationServerTid : Option ThreadId)
+    (redonatedScId : Option SchedContextId)
+    (belowHeadReplyId : Option ReplyId) (outerCallerTid : Option ThreadId)
+    (queueNeighbour : Option ThreadId) (oldHead : ReplyId)
+    (donatedHeadReplyId : Option ReplyId)
+    (preReturnScId : Option SchedContextId) (preReturnOwnerTid : Option ThreadId)
+    (preReturnHeadReplyId : Option ReplyId) (preReturnBelowHeadReplyId : Option ReplyId)
+    (preReturnOuterCallerTid : Option ThreadId)
+    -- **WS-RM (`v0.35.6`)**: and at the frame-above arity — the member the reply
+    -- path's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameAbove : Option ReplyId)
+    -- **WS-HP HP3.1**: and at the frame-below arity -- the second member the
+    -- removal's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameBelow : Option ReplyId)
+    (replyWaiterPrevTid : Option ThreadId) (replyWaiterNextTid : Option ThreadId) (replyWaiterOldHead : Option ThreadId) (senderCnodeRootObjId : Option ObjId) :
+    (replyLock oldHead, AccessMode.write)
+      ∈ (lockSet_replyRecv callerTid cnodeRootObjId replyTargetTid endpointObjId
+          newSenderTid donatedScId donatedScHolderTid replyId installsCaps
+          donationServerTid redonatedScId belowHeadReplyId outerCallerTid
+          queueNeighbour (some oldHead) donatedHeadReplyId
+          preReturnScId preReturnOwnerTid preReturnHeadReplyId preReturnBelowHeadReplyId
+          preReturnOuterCallerTid answeredFrameAbove answeredFrameBelow
+          replyWaiterPrevTid replyWaiterNextTid replyWaiterOldHead senderCnodeRootObjId).pairs := by
+  unfold lockSet_replyRecv
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  -- Ten layers sit above it: the returned context's head, the frame below it,
+  -- the outer caller, the invoker's own five pre-receive members, the
+  -- state-level lock and the queue-structure neighbour.
+  iterate 15 apply mem_write_lockSetExtendOpt
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
 /-- **WS-HP HP6.2 (`v0.35.44`)**: the SchedContext the reply leg's pop rewrites is
 a declared write of `.replyRecv`.
 
@@ -2970,6 +3330,85 @@ theorem lockSet_replyRecv_donatedHolder_tcb_write_mem (callerTid : ThreadId)
   repeat first
     | exact LockSet.mem_insertOrMerge_write_self _ _
     | apply mem_write_lockSetExtendOpt
+
+/-- **WS-OD (`v0.35.4`)**: the returned context's stack **head**, which the
+reply leg's pop clears. -/
+theorem lockSet_replyRecv_donatedHead_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId : ObjId) (replyTargetTid : ThreadId) (endpointObjId : ObjId)
+    (newSenderTid : Option ThreadId) (donatedScId : Option SchedContextId)
+    (donatedScHolderTid : Option ThreadId) (replyId : Option ReplyId)
+    (installsCaps : Bool) (donationServerTid : Option ThreadId)
+    (redonatedScId : Option SchedContextId)
+    (belowHeadReplyId : Option ReplyId) (outerCallerTid : Option ThreadId)
+    (queueNeighbour : Option ThreadId) (redonationOldHeadReplyId : Option ReplyId)
+    (head : ReplyId)
+    (preReturnScId : Option SchedContextId) (preReturnOwnerTid : Option ThreadId)
+    (preReturnHeadReplyId : Option ReplyId) (preReturnBelowHeadReplyId : Option ReplyId)
+    (preReturnOuterCallerTid : Option ThreadId)
+    -- **WS-RM (`v0.35.6`)**: and at the frame-above arity — the member the reply
+    -- path's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameAbove : Option ReplyId)
+    -- **WS-HP HP3.1**: and at the frame-below arity -- the second member the
+    -- removal's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameBelow : Option ReplyId)
+    (replyWaiterPrevTid : Option ThreadId) (replyWaiterNextTid : Option ThreadId) (replyWaiterOldHead : Option ThreadId) (senderCnodeRootObjId : Option ObjId) :
+    (replyLock head, AccessMode.write)
+      ∈ (lockSet_replyRecv callerTid cnodeRootObjId replyTargetTid endpointObjId
+          newSenderTid donatedScId donatedScHolderTid replyId installsCaps
+          donationServerTid redonatedScId belowHeadReplyId outerCallerTid
+          queueNeighbour redonationOldHeadReplyId (some head)
+          preReturnScId preReturnOwnerTid preReturnHeadReplyId preReturnBelowHeadReplyId
+          preReturnOuterCallerTid answeredFrameAbove answeredFrameBelow
+          replyWaiterPrevTid replyWaiterNextTid replyWaiterOldHead senderCnodeRootObjId).pairs := by
+  unfold lockSet_replyRecv
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  -- Nine layers sit above it: the frame below the head, the outer caller, the
+  -- invoker's own five pre-receive members, the state-level lock and the
+  -- queue-structure neighbour.
+  iterate 14 apply mem_write_lockSetExtendOpt
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
+/-- **WS-OD (`v0.35.4`)**: and the frame **below** the head, which the pop
+re-heads -- a write since the stack became doubly linked, where OD3.7 declared a
+read. -/
+theorem lockSet_replyRecv_belowHead_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId : ObjId) (replyTargetTid : ThreadId) (endpointObjId : ObjId)
+    (newSenderTid : Option ThreadId) (donatedScId : Option SchedContextId)
+    (donatedScHolderTid : Option ThreadId) (replyId : Option ReplyId)
+    (installsCaps : Bool) (donationServerTid : Option ThreadId)
+    (redonatedScId : Option SchedContextId)
+    (below : ReplyId) (outerCallerTid : Option ThreadId)
+    (queueNeighbour : Option ThreadId) (redonationOldHeadReplyId : Option ReplyId)
+    (donatedHeadReplyId : Option ReplyId)
+    (preReturnScId : Option SchedContextId) (preReturnOwnerTid : Option ThreadId)
+    (preReturnHeadReplyId : Option ReplyId) (preReturnBelowHeadReplyId : Option ReplyId)
+    (preReturnOuterCallerTid : Option ThreadId)
+    -- **WS-RM (`v0.35.6`)**: and at the frame-above arity — the member the reply
+    -- path's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameAbove : Option ReplyId)
+    -- **WS-HP HP3.1**: and at the frame-below arity -- the second member the
+    -- removal's splice writes.  A bound or membership left at this argument's
+    -- default is a statement about a different footprint.
+    (answeredFrameBelow : Option ReplyId)
+    (replyWaiterPrevTid : Option ThreadId) (replyWaiterNextTid : Option ThreadId) (replyWaiterOldHead : Option ThreadId) (senderCnodeRootObjId : Option ObjId) :
+    (replyLock below, AccessMode.write)
+      ∈ (lockSet_replyRecv callerTid cnodeRootObjId replyTargetTid endpointObjId
+          newSenderTid donatedScId donatedScHolderTid replyId installsCaps
+          donationServerTid redonatedScId (some below) outerCallerTid
+          queueNeighbour redonationOldHeadReplyId donatedHeadReplyId
+          preReturnScId preReturnOwnerTid preReturnHeadReplyId preReturnBelowHeadReplyId
+          preReturnOuterCallerTid answeredFrameAbove answeredFrameBelow
+          replyWaiterPrevTid replyWaiterNextTid replyWaiterOldHead senderCnodeRootObjId).pairs := by
+  unfold lockSet_replyRecv
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  -- Eight layers sit above it: the outer caller, the invoker's own five
+  -- pre-receive members, the state-level lock and the queue-structure
+  -- neighbour.
+  iterate 13 apply mem_write_lockSetExtendOpt
+  exact LockSet.mem_insertOrMerge_write_self _ _
 
 /-- **PR #894 review**: the **invoking** receiver's own pre-receive return hands
 back a context, and that context is a declared write of `.replyRecv`.
@@ -4868,6 +5307,52 @@ theorem lockSet_consistent_base_plus_five_opts
   lockSet_consistent_extendOpt _ _ _
     (lockSet_consistent_base_plus_four_opts base opt₁ opt₂ opt₃ opt₄ permitted
       hBase hOpt₁ hOpt₂ hOpt₃ hOpt₄) hOpt₅
+
+/-- WS-OD OD3.5 builder: six optional extensions — the arity the parametric
+suspend footprint reached once the donation cancellation's `scThreadIndex` write
+declared the state-level lock, and the arity `lockSet_cancelDonation` has since
+WS-OD `v0.35.4`. -/
+theorem lockSet_consistent_base_plus_six_opts
+    (base : List (LockKey × AccessMode))
+    (opt₁ opt₂ opt₃ opt₄ opt₅ opt₆ : Option (LockKey × AccessMode))
+    (permitted : List LockKind)
+    (hBase : ∀ p ∈ base, p.fst.kind ∈ permitted)
+    (hOpt₁ : ∀ pp, opt₁ = some pp → pp.fst.kind ∈ permitted)
+    (hOpt₂ : ∀ pp, opt₂ = some pp → pp.fst.kind ∈ permitted)
+    (hOpt₃ : ∀ pp, opt₃ = some pp → pp.fst.kind ∈ permitted)
+    (hOpt₄ : ∀ pp, opt₄ = some pp → pp.fst.kind ∈ permitted)
+    (hOpt₅ : ∀ pp, opt₅ = some pp → pp.fst.kind ∈ permitted)
+    (hOpt₆ : ∀ pp, opt₆ = some pp → pp.fst.kind ∈ permitted) :
+    ∀ p ∈ (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt
+              (lockSetExtendOpt (lockSetExtendOpt (lockSetOfList base) opt₁) opt₂) opt₃)
+              opt₄) opt₅) opt₆).pairs,
+      p.fst.kind ∈ permitted :=
+  lockSet_consistent_extendOpt _ _ _
+    (lockSet_consistent_base_plus_five_opts base opt₁ opt₂ opt₃ opt₄ opt₅ permitted
+      hBase hOpt₁ hOpt₂ hOpt₃ hOpt₄ hOpt₅) hOpt₆
+
+/-- WS-OD OD3.5 builder: seven optional extensions — the arity `lockSet_replyRecv`
+reaches once it declares the recorded server's TCB and the second SchedContext
+hand-off. -/
+theorem lockSet_consistent_base_plus_seven_opts
+    (base : List (LockKey × AccessMode))
+    (opt₁ opt₂ opt₃ opt₄ opt₅ opt₆ opt₇ : Option (LockKey × AccessMode))
+    (permitted : List LockKind)
+    (hBase : ∀ p ∈ base, p.fst.kind ∈ permitted)
+    (hOpt₁ : ∀ pp, opt₁ = some pp → pp.fst.kind ∈ permitted)
+    (hOpt₂ : ∀ pp, opt₂ = some pp → pp.fst.kind ∈ permitted)
+    (hOpt₃ : ∀ pp, opt₃ = some pp → pp.fst.kind ∈ permitted)
+    (hOpt₄ : ∀ pp, opt₄ = some pp → pp.fst.kind ∈ permitted)
+    (hOpt₅ : ∀ pp, opt₅ = some pp → pp.fst.kind ∈ permitted)
+    (hOpt₆ : ∀ pp, opt₆ = some pp → pp.fst.kind ∈ permitted)
+    (hOpt₇ : ∀ pp, opt₇ = some pp → pp.fst.kind ∈ permitted) :
+    ∀ p ∈ (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt
+              (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetOfList base)
+              opt₁) opt₂) opt₃) opt₄) opt₅) opt₆) opt₇).pairs,
+      p.fst.kind ∈ permitted :=
+  lockSet_consistent_extendOpt _ _ _
+    (lockSet_consistent_base_plus_six_opts base opt₁ opt₂ opt₃ opt₄ opt₅ opt₆ permitted
+      hBase hOpt₁ hOpt₂ hOpt₃ hOpt₄ hOpt₅ hOpt₆) hOpt₇
 
 /-- WS-OD OD1.5 builder: combine with eight optional extensions — the arity
 `lockSet_endpointCall` reaches (`lockSet_consistent_call`). -/

@@ -39,6 +39,17 @@ theorem storeCNodeWith (st : SystemState) (k : SeLe4n.ObjId) (f : CNode → CNod
 theorem withCdt (st : SystemState) (c : CapDerivationTree) (hInv : st.objects.invExt) :
     RecordsFrame st { st with cdt := c } := of_objects_eq hInv rfl rfl
 
+theorem erasure_links (o o' : KernelObject) (h : o.withoutLinks = o'.withoutLinks) :
+    recordViewOf (some o) = recordViewOf (some o') := by
+  cases o <;> cases o' <;>
+    simp only [KernelObject.withoutLinks, reduceCtorEq, KernelObject.tcb.injEq,
+      KernelObject.vspaceRoot.injEq, KernelObject.cnode.injEq, KernelObject.notification.injEq,
+      KernelObject.endpoint.injEq] at h ⊢ <;>
+    first | rfl | (subst h; rfl) | skip
+  rename_i t t'
+  show some (Sum.inl t.recordView) = some (Sum.inl t'.recordView)
+  rw [TCB.proj_eq_of_withoutLinks_eq TCB.recordView h]
+
 /-- **Slot-link writes keep every record view.** -/
 theorem of_linkReach {st₀ st : SystemState} (hR : SystemState.linkReach st₀ st)
     (hInv : st₀.objects.invExt) : RecordsFrame st₀ st := by

@@ -80,6 +80,11 @@ theorem bankAgree_of_match {e : CoreId} {c0 : SeLe4n.ThreadId} {s : SystemState}
     cases hr
     rw [(RegisterFile.beq_iff_eq' _ _).mp h]
 
+/-- A core with no current thread agrees vacuously. -/
+theorem bankAgree_of_none {e : CoreId} {c0 : SeLe4n.ThreadId} {s : SystemState}
+    (h : s.scheduler.currentOnCore e = none) : bankAgree e c0 s := fun t ht => by
+  rw [h] at ht; cases ht
+
 /-- **Away from the caller the agreement is the match**: a current thread other
 than `c0` has nothing masked. -/
 theorem contextMatchesCurrentOnCore_of_bankAgree {e : CoreId} {c0 : SeLe4n.ThreadId}
@@ -253,6 +258,11 @@ theorem stageDeliveredMessage_caller {s : SystemState} (n : Nat) (hInv : s.objec
     · exact refl _
   · exact refl _
 
+/-- The caller's delivered message, when the arm names the caller. -/
+theorem stageWokenDelivery_caller {s : SystemState} (n : Nat) (hInv : s.objects.invExt) :
+    bankFrame e c0 s (Architecture.stageWokenDelivery s (some c0) n) :=
+  stageDeliveredMessage_caller n hInv
+
 end bankFrame
 
 /-! ### The scheduling points
@@ -318,11 +328,6 @@ theorem bankAgree_schedPoint {e : CoreId} {c0 : SeLe4n.ThreadId} {s s' : SystemS
   · exact bankAgree_handleRescheduleSgiOnCore hInv hA h
 
 /-! ### The commit's staging -/
-
-/-- A lookup reads the object store alone. -/
-theorem getTcb?_of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects)
-    (tid : SeLe4n.ThreadId) : st'.getTcb? tid = st.getTcb? tid := by
-  unfold SystemState.getTcb?; rw [h]
 
 /-- **A bank write's match**: replacing the machine, the match reads the new
 bank against the current thread's saved context. -/

@@ -148,6 +148,17 @@ def deploymentLabeling : SeLe4n.Kernel.DeploymentLabeling :=
     declassificationPolicy := declassificationPolicy
     auditMonitorClearance := some (SeLe4n.Kernel.embedLegacyLabel .kernelTrusted) }
 
+/-- The exerciser's policy authorizes exactly one pair: the boot domain to the
+    upper one. -/
+theorem declassificationPolicy_canDeclassify_iff (src dst : SeLe4n.Kernel.SecurityDomain) :
+    declassificationPolicy.canDeclassify src dst = true ↔
+      src = SeLe4n.Kernel.embedLegacyLabel .kernelTrusted ∧
+        dst = SeLe4n.Kernel.embedLegacyLabel .highUntrusted := by
+  obtain ⟨s⟩ := src
+  obtain ⟨d⟩ := dst
+  simp [declassificationPolicy, SeLe4n.Kernel.embedLegacyLabel,
+    SeLe4n.Kernel.SecurityLabel.kernelTrusted, SeLe4n.Kernel.SecurityLabel.highUntrusted]
+
 /-- The exerciser's monitor clearance validates — it is the top — so its audit
     calls are not refused for want of a monitor. -/
 theorem validatedAuditMonitorClearance_eq :

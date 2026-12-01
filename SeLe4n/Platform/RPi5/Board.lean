@@ -699,6 +699,11 @@ theorem rpi5MachineConfigForVariant_default :
 theorem rpi5MachineConfigForVariant_declaredCoreCount (v : BCM2712Config) :
     (rpi5MachineConfigForVariant v).declaredCoreCount = 4 := rfl
 
+/-- **WS-BP BP3.2**: every member reserves the kernel's extent — it is the
+image's, not the board's. -/
+theorem rpi5MachineConfigForVariant_kernelReserved (v : BCM2712Config) :
+    (rpi5MachineConfigForVariant v).kernelReserved = rpi5KernelReserved := rfl
+
 /-- Every member has the BCM2712's physical address width. -/
 theorem rpi5MachineConfigForVariant_physicalAddressWidth (v : BCM2712Config) :
     (rpi5MachineConfigForVariant v).physicalAddressWidth =
@@ -879,6 +884,11 @@ family member, since its first gigabyte is the account's. -/
 theorem rpi5BoundMachineConfig_mem_family (board : SeLe4n.MachineConfig) :
     ∃ v, v.Admissible ∧ rpi5BoundMachineConfig board = rpi5MachineConfigForVariant v :=
   ⟨rpi5VariantFor board, rpi5VariantFor_admissible board, rfl⟩
+
+/-- The bound configuration declares the BCM2712's four PEs, whatever the
+account. -/
+theorem rpi5BoundMachineConfig_declaredCoreCount (board : SeLe4n.MachineConfig) :
+    (rpi5BoundMachineConfig board).declaredCoreCount = 4 := rfl
 
 theorem rpi5VariantFor_covers_of_getLast? (board : SeLe4n.MachineConfig) (v : BCM2712Config)
     (h : (rpi5VariantsCoveredBy board).getLast? = some v) :
@@ -1213,6 +1223,9 @@ the memory map the boot state carries are one configuration's. -/
 def rpi5BootRamExtensionsFor (board : SeLe4n.MachineConfig) : List (Nat × Nat) :=
   bootRamExtensionsOf (rpi5BoundMachineConfig board).memoryMap
 
+theorem rpi5BootRamExtensionsFor_eq (board : SeLe4n.MachineConfig) :
+    rpi5BootRamExtensionsFor board = rpi5BootRamExtensions (rpi5VariantFor board) := rfl
+
 /-- **WS-BP BP7.10**: a configuration's map on a board larger than the first
 gigabyte — the three regions, in closed form. -/
 theorem rpi5MemoryMapForConfig_of_gt (v : BCM2712Config) (hG : rpi5FirstGigabyteTop < v.ramSize) :
@@ -1330,6 +1343,14 @@ theorem rootServerFits_of_accepted (e : Nat × Nat)
   unfold rootServerFits regionMapReserveBytes regionMapGranuleBytes rootServerReserveBytes
     rootServerPages SeLe4n.pageBytes
   exact decide_eq_true (by omega)
+
+/-- **WS-SX SX5.1**: every extension of every admissible configuration holds the
+    root server's reservation. -/
+theorem rpi5BootRamExtensions_rootServerFit (v : BCM2712Config) (hv : v.Admissible) :
+    (rpi5BootRamExtensions v).all rootServerFits = true := by
+  have h := rpi5BootRamExtensions_admissible v hv
+  simp only [List.all_eq_true] at h ⊢
+  exact fun e he => rootServerFits_of_accepted e (h e he)
 
 /-- **WS-UC UC5**: every extension of every admissible configuration holds the
     region map's reservation, so the boot never hands the HAL a truncated

@@ -778,6 +778,50 @@ theorem endpointReplyCrossCoreDispatch_preserves_ipcInvariantFull
 -- `tests/SmpCancellationSuite.lean` §3.20 set at HP5.5 and `FrozenOpsSuite`'s
 -- `FO-042` set for the frozen surface.
 
+-- ============================================================================
+-- §6  WS-RM (`v0.35.6`) — the composite payoff: the chain across the dispatch
+-- ============================================================================
+
+-- ----------------------------------------------------------------------------
+-- WS-HP HP7 (`v0.35.46`): the retired coherence fact and HP2.1's equivalence
+-- ----------------------------------------------------------------------------
+--
+-- `answeredHeadContextIsServerDonation` lived here from WS-RM (`v0.35.6`) with
+-- its two vacuity discharges, and HP2.1's `answeredFrameHeadContext?_implies_serverDonation`
+-- beside them.  All four are **deleted**.
+--
+-- The predicate was a *stated* pre-state fact -- the context the answered
+-- caller's reply frame heads is the one the recorded reply server holds -- which
+-- no invariant in this tree entails: `donationOwnerValid` relates a caller's
+-- recorded reply target to no donation, and `donationChainWellFormed` carries no
+-- binding clause at all.  HP4.4 (`v0.35.38`) took it out of the chain composite
+-- for the strictly weaker `replyFrameHeadIsBound`, HP6.2 (`v0.35.44`) deleted the
+-- footprint stand-in that was its last consumer, and HP6.8 (`v0.35.45`)
+-- **falsified it on reachable states**: a spliced cut re-heads a frame whose
+-- recorded reply server is gone and `.unbound`.  A stated fact that nothing
+-- consumes and that the live kernel refutes is not a weaker obligation, it is a
+-- false one.
+--
+-- HP2.1's equivalence went with it because its subject did: it related the live
+-- head-driven trigger to `endpointReplyServerDonation?`, the binding-driven
+-- resolver HP6.2 repointed the last footprint off, and it took the predicate as
+-- a hypothesis.
+--
+-- **What replaced it is the HP2.4 family below** -- `answeredFrameHeadContext?_head_is_answered_reply`,
+-- `_donationHeadOf` and `_boundThread`.  Those are the *derivations*: under the
+-- head-driven trigger the resolver reads the context off the frame's own `.head`
+-- link and validates the context's `scReply` against that same frame, so what the
+-- retired predicates asked a caller to supply is now a consequence of the trigger
+-- firing.  They are anchored in Tier 3 rather than left unread, because a
+-- derivation nothing consults reads exactly like one nobody checked.
+--
+-- **And the equivalence's evidence is an executed witness.**
+-- `tests/SmpCrossCoreReplySuite.lean` computes the retired binding-driven reading
+-- beside the live one on the agreeing shape and on the orphan head, with the
+-- retired spelling private to that suite -- the pattern
+-- `tests/SmpCancellationSuite.lean` §3.20 set at HP5.5 and `FrozenOpsSuite`'s
+-- `FO-042` set for the frozen surface.
+
 /-! **WS-HP HP6.2 (`v0.35.44`): the coverage stand-in is gone.**
 
 `lockSet_endpointReplyOnCore_covers_headDrivenPop` stood here from HP4.4: the

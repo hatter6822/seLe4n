@@ -319,6 +319,22 @@ def slotWitnessesNoMapping (st : SystemState) (s : SlotRef) : Prop :=
     root.mappingEpochs[vaddr]? = some epoch →
     cap.mapping ≠ some { asid := root.asid, vaddr := vaddr, epoch := epoch }
 
+/-- **A write of derivation links alone draws every thread slot from the
+pre-state.** -/
+theorem threadSlotsDrawnFrom.of_linkReach {st₀ st : SystemState} (hR : linkReach st₀ st)
+    (hInv : st₀.objects.invExt) : threadSlotsDrawnFrom st₀ st :=
+  threadSlotsDrawnFrom.of_agreeOffLinks (hR.agree hInv)
+
+/-- **A thread's space slot witnesses no live mapping**, on a state no thread
+slot of which records one. -/
+theorem threadSlotsRecordNoMapping.slotWitnessesNoMapping {st : SystemState}
+    (h : st.threadSlotsRecordNoMapping) {r : SlotRef} {t : TCB}
+    (hT : st.objects[r.cnode]? = some (.tcb t)) : st.slotWitnessesNoMapping r := by
+  intro cap fid f rid root v perms e hc _ _ _ _ _ hm
+  rw [slotCapAt_eq_bind, hT] at hc
+  rw [h r.cnode t r.slot cap hT hc] at hm
+  cases hm
+
 /-- **A step that adds at most one mapping, recorded, and rewrites at most one
 slot, whose record witnessed nothing, keeps the mappings recorded.**  Every
 mapping after the step is the new one (`asid`, `vaddr`, `paddr`, `epoch`), which

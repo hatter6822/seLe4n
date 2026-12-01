@@ -138,6 +138,14 @@ def schedLockSet_schedContextBindOnCore (st : SystemState) (tid : SeLe4n.ThreadI
     List (LockKey × Concurrency.AccessMode) :=
   schedFootprintOfCores (schedContextBindWriteSet st tid) (schedContextBindWriteSet st tid)
 
+/-- `v0.35.168`: the footprint holds the bound thread's home core's run-queue
+write lock. -/
+theorem schedLockSet_schedContextBindOnCore_contains_home_runQueue_write (st : SystemState)
+    (tid : SeLe4n.ThreadId) :
+    (LockKey.runQueue (determineTargetCore st tid), Concurrency.AccessMode.write)
+      ∈ schedLockSet_schedContextBindOnCore st tid :=
+  (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr (by simp [schedContextBindWriteSet])
+
 /-- WS-ZA ZA6.4: and the home core's replenish-queue write lock — the release
 placement's, against `schedContextBind_replenishQueueOnCore_ne`'s exact half. -/
 theorem schedLockSet_schedContextBindOnCore_contains_home_replenishQueue_write (st : SystemState)
@@ -190,6 +198,28 @@ def schedLockSet_schedContextUnbindOnCore (st : SystemState) (scObjId : SeLe4n.O
   schedFootprintOfCores (schedContextUnbindWriteSet st scObjId)
     (schedContextUnbindReplenishCores st scObjId)
 
+/-- `v0.35.168`: the footprint holds the demoted thread's home core's run-queue
+write lock — the re-bucket's own. -/
+theorem schedLockSet_schedContextUnbindOnCore_contains_home_runQueue_write (st : SystemState)
+    (scObjId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
+    (h : SchedContextOps.schedContextBoundThread? st scObjId = some tid) :
+    (LockKey.runQueue (determineTargetCore st tid), Concurrency.AccessMode.write)
+      ∈ schedLockSet_schedContextUnbindOnCore st scObjId :=
+  (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr
+    (by unfold schedContextUnbindWriteSet; rw [h]; simp)
+
+/-- `v0.35.168`: ...the core actually running it, whose `current` slot the
+preemption guard clears... -/
+theorem schedLockSet_schedContextUnbindOnCore_contains_running_runQueue_write
+    (st : SystemState) (scObjId : SeLe4n.ObjId)
+    (tid : SeLe4n.ThreadId) (runCore : CoreId)
+    (h : SchedContextOps.schedContextBoundThread? st scObjId = some tid)
+    (hRun : runningCoreOf? st tid = some runCore) :
+    (LockKey.runQueue runCore, Concurrency.AccessMode.write)
+      ∈ schedLockSet_schedContextUnbindOnCore st scObjId :=
+  (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr
+    (by simp [schedContextUnbindWriteSet, h, hRun])
+
 /-- `v0.35.168`: the footprint holds the replenish-queue write lock of the core
 the SC's release link names, which is the purge's, on either arm. -/
 theorem schedLockSet_schedContextUnbindOnCore_contains_replenishQueue_write
@@ -201,6 +231,19 @@ theorem schedLockSet_schedContextUnbindOnCore_contains_replenishQueue_write
       ∈ schedLockSet_schedContextUnbindOnCore st scObjId :=
   (mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mpr
     (by simp [schedContextUnbindReplenishCores, SchedContextOps.purgeReplenishCores, h, hC])
+
+/-- `v0.35.168`: and no replenish lock where the SC has no bound thread — the
+arm refuses `.illegalState` there and writes nothing. -/
+theorem schedLockSet_schedContextUnbindOnCore_no_replenishQueue_of_unbound
+    (st : SystemState) (scObjId : SeLe4n.ObjId) (c : CoreId)
+    (h : SchedContextOps.schedContextBoundThread? st scObjId = none) :
+    (LockKey.replenishQueue c, Concurrency.AccessMode.write)
+      ∉ schedLockSet_schedContextUnbindOnCore st scObjId := by
+  intro hMem
+  have := (mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mp hMem
+  unfold schedContextUnbindReplenishCores at this
+  rw [h] at this
+  exact absurd this (by simp)
 
 -- ============================================================================
 -- §7  The exactness halves — what each SchedContext arm writes
@@ -461,5 +504,28 @@ def schedLockSet_schedContextYieldToOnCore (st : SystemState) (scObjId : SeLe4n.
     (executingCore : CoreId) : List (LockKey × Concurrency.AccessMode) :=
   schedFootprintOfCores (schedContextYieldToWriteSet st scObjId executingCore)
     (schedContextYieldToReplenishCores st scObjId)
+
+/-- The footprint holds the executing core's run-queue write lock, the linked
+branch's scheduling point's. -/
+theorem schedLockSet_schedContextYieldToOnCore_contains_executing_runQueue_write
+    (st : SystemState) (scObjId : SeLe4n.ObjId) (executingCore : CoreId) :
+    (LockKey.runQueue executingCore, Concurrency.AccessMode.write)
+      ∈ schedLockSet_schedContextYieldToOnCore st scObjId executingCore :=
+  (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr
+    (by unfold schedContextYieldToWriteSet; split <;> simp)
+
+/-- The footprint holds the bound thread's home core's run-queue and
+replenish-queue write locks, the requeue's and the resume's. -/
+theorem schedLockSet_schedContextYieldToOnCore_contains_home_write
+    (st : SystemState) (scObjId : SeLe4n.ObjId) (executingCore : CoreId) (tid : SeLe4n.ThreadId)
+    (h : SchedContextOps.schedContextBoundThread? st scObjId = some tid) :
+    (LockKey.runQueue (determineTargetCore st tid), Concurrency.AccessMode.write)
+        ∈ schedLockSet_schedContextYieldToOnCore st scObjId executingCore ∧
+      (LockKey.replenishQueue (determineTargetCore st tid), Concurrency.AccessMode.write)
+        ∈ schedLockSet_schedContextYieldToOnCore st scObjId executingCore :=
+  ⟨(mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr
+      (by simp [schedContextYieldToWriteSet, h]),
+    (mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mpr
+      (by simp [schedContextYieldToReplenishCores, h])⟩
 
 end SeLe4n.Kernel

@@ -89,6 +89,12 @@ def syncExceptionClassTag : SynchronousExceptionClass → UInt32
   | .kernelAbort   => 6
   | .fpAccess      => 7
 
+/-- WS-RR RR4.25: the tags are pairwise distinct, so the Rust router's match
+on them is a total, unambiguous decoding of the Lean classification. -/
+theorem syncExceptionClassTag_injective (a b : SynchronousExceptionClass)
+    (h : syncExceptionClassTag a = syncExceptionClassTag b) : a = b := by
+  cases a <;> cases b <;> first | rfl | (exact absurd h (by decide))
+
 /-- WS-RR RR4.25 (**the export**): classify an `ESR_EL1` value.
 
 The Rust trap handler calls this on the hardware target rather than running
@@ -112,6 +118,12 @@ marker that a refactor cannot quietly replace the body with a second table. -/
 theorem classifySynchronousExceptionExport_def (esr : UInt64) :
     classifySynchronousExceptionExport esr =
       syncExceptionClassTag (classifySynchronousExceptionOfEsr esr) := rfl
+
+/-- The export classifies as the context form does on any context carrying the
+word: the routing decision and the delivery agree. -/
+theorem classifySynchronousExceptionExport_eq_context (ectx : ExceptionContext) :
+    classifySynchronousExceptionExport ectx.esr =
+      syncExceptionClassTag (classifySynchronousException ectx) := rfl
 
 /-- WS-RR RR4.25: classification reads the ESR alone — the other three
 syndrome words the export does not receive cannot change the answer, which is
@@ -268,6 +280,12 @@ its `ELR_EL1` replaced by the `SVC`'s own address (`Platform.FFI.svcFaultIP`),
 so the fault's restart PC is seL4's `FaultIP`. -/
 def unknownSyscallContext (ectx : ExceptionContext) : ExceptionContext :=
   { ectx with elr := Platform.FFI.svcFaultIP ectx.elr }
+
+theorem unknownSyscallContext_elr (ectx : ExceptionContext) :
+    (unknownSyscallContext ectx).elr = Platform.FFI.svcFaultIP ectx.elr := rfl
+
+theorem unknownSyscallContext_spsr (ectx : ExceptionContext) :
+    (unknownSyscallContext ectx).spsr = ectx.spsr := rfl
 
 /-- Review round (PR #887): **the unknown-syscall step.**  The syscall
 prefilter (`dispatch_svc`) rejects a syscall number outside `SyscallId`
@@ -479,6 +497,14 @@ theorem faultEntryDeliver_vacated (lctx : LabelingContext) (st st' : SystemState
   rw [hVac]
   exact PriorityInheritance.dispatchVacatedCore_of_vacated st st' c hVac hR
 
+/-- WS-RR RR4.23: an out-of-range core id commits nothing — the FFI bound
+check, stated so a caller cannot mistake the inert arm for a delivery. -/
+theorem faultEntryStep_invalid_core (lctx : LabelingContext) (st : SystemState)
+    (ectx : ExceptionContext) (w : FaultRegisterWindow)
+    (coreId : UInt64) (h : ¬ coreId.toNat < numCores) :
+    faultEntryStep lctx st ectx w coreId = ([], st) := by
+  unfold faultEntryStep; rw [dif_neg h]
+
 /-- Review round (PR #887): **an exception taken from EL1 is never delivered as
 a user fault** — the entry is inert, and the trap layer halts.  Stated on the
 step so the property is a fact about what the seam commits, not about the
@@ -541,6 +567,17 @@ runs that arm and checks the decode word for word
             { x0 := c.x0, x1 := c.x1, x2 := c.x2, x3 := c.x3,
               x4 := c.x4, x5 := c.x5, x6 := c.x6, x7 := c.x7,
               sp := c.sp, lr := c.x30 })
+
+/-- The decode, word for word: the saved frame is the context itself,
+the exception context carries the trap's syndrome words beside the context's
+`ELR_EL1` and `SPSR_EL1`, and the window is `x0`–`x7`, `SP_EL0` and `x30`. -/
+theorem faultEntryFrame?_some (esr far : UInt64) (c : Architecture.InFlightContext) :
+    faultEntryFrame? esr far (some c) =
+      some (c,
+            { esr := esr, elr := c.pc, spsr := c.pstate, far := far },
+            { x0 := c.x0, x1 := c.x1, x2 := c.x2, x3 := c.x3,
+              x4 := c.x4, x5 := c.x5, x6 := c.x6, x7 := c.x7,
+              sp := c.sp, lr := c.x30 }) := rfl
 
 /-- …and the arm no hardware path reaches decodes nothing, so the entries
 commit nothing. -/
@@ -807,6 +844,23 @@ theorem fpAccessEntryCommitted_eq (st0 : SystemState) (coreId : UInt64) (c : Cor
         coreId) coreId := by
   simp only [Concurrency.saveCapturedTrapFrameAt, PriorityInheritance.settleResidencyAt,
     activateThreadAt, hc, fpAccessEntryStep_eq_tagged _ coreId c live hc]
+
+/-- **WS-BP BP7.9**: on a core that runs a thread, the FP/SIMD access schedules
+nothing — the step commits no scheduler change, so the core resumes the thread
+that trapped.  (Until `v0.36.40` this was stated for every core, and held only
+because a vacated core was left resuming nothing — see the next theorem.) -/
+theorem fpAccessEntryStep_scheduler (st : SystemState) (coreId : UInt64)
+    (live : Option FpContext) (c : CoreId) (tid : SeLe4n.ThreadId)
+    (hC : Concurrency.coreIdOfUInt64? coreId = some c)
+    (hCur : st.scheduler.currentOnCore c = some tid) :
+    (fpAccessEntryStep st coreId live).2.scheduler = st.scheduler := by
+  unfold fpAccessEntryStep
+  rw [hC]
+  dsimp only
+  have hS := Architecture.fpAccessOnCore_scheduler st c live
+  rw [PriorityInheritance.dispatchVacatedCore_of_current _ c tid
+    (by rw [hS]; exact hCur)]
+  exact hS
 
 /-- **`v0.36.40`**: on a core another core vacated, the FP/SIMD access
 dispatches the core's reschedule — the committed state is the reschedule's, so

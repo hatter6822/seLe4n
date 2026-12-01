@@ -1177,6 +1177,31 @@ theorem finaliseReplyUnstash_eq_of_stasher {st : SystemState}
   dsimp only
   rw [if_pos (by rw [hCode, hState]; simp; rfl)]
 
+/-- **…and leaves the state when no thread stashes the reply**, as the scan
+finding no stasher would. -/
+theorem finaliseReplyUnstash_eq_self_of_no_stasher {st : SystemState}
+    {rid : SeLe4n.ReplyId} {r : Reply}
+    (hNone : ∀ (tid : SeLe4n.ThreadId) (tcb : TCB), st.getTcb? tid = some tcb →
+      tcb.pendingReceiveReply ≠ some rid) :
+    finaliseReplyUnstash st rid.toObjId r = st := by
+  unfold finaliseReplyUnstash
+  split
+  · rfl
+  · rename_i k _
+    split
+    · rename_i t hT
+      split
+      · rename_i hC
+        exfalso
+        apply hNone ⟨k⟩ t hT
+        have e : t.pendingReceiveReplyCode = rid.val + 1 := by
+          have := beq_iff_eq.mp ((Bool.and_eq_true _ _).mp hC).2
+          rw [this]; rfl
+        simp only [TCB.pendingReceiveReply, e]
+        rfl
+      · rfl
+    · rfl
+
 /-- **A property the reply cancel, the suspend and the stash clear keep holds
 after the reply finalisation.** -/
 theorem finaliseReply_closed (P : SystemState → Prop) (hRep : FinaliseReplyStep P)
@@ -1353,6 +1378,22 @@ theorem roots_iff {st st' : SystemState} (h : finaliseWrite st st') (oid : SeLe4
   have hN : ¬ finaliseWritable (.vspaceRoot r) := fun hw => hw.not_vspaceRoot rfl
   exact ⟨fun hO => h.keeps' hO hN, fun hO => h.keeps hO hN⟩
 
+/-- **A write that keeps the kinds and every object it may not write is a
+finalisation write.** -/
+theorem of_kind_keeps {st st' : SystemState} (hK : kindPreservingWrite st st')
+    (hT : ∀ (oid : SeLe4n.ObjId) (o : KernelObject), st.objects[oid]? = some o →
+      ¬ finaliseWritable o → st'.objects[oid]? = some o)
+    (hH : ∀ (oid : SeLe4n.ObjId), schedContextStackHead? st'.objects[oid]? =
+      schedContextStackHead? st.objects[oid]?) :
+    finaliseWrite st st' := by
+  intro oid
+  rcases hK oid with e | ⟨pre, post, hp, hq, ht, -, hs, -⟩
+  · exact Or.inl e
+  · by_cases hw : finaliseWritable pre
+    · have := hH oid; rw [hp, hq] at this
+      exact Or.inr ⟨pre, post, hp, hq, ht, hs, this, hw⟩
+    · exact Or.inl ((hT oid pre hp hw).trans hp.symm)
+
 /-- **A store of a finalisation-writable object's like at its own key.** -/
 theorem of_insert {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObject}
     (hInv : st.objects.invExt) (hO : st'.objects = st.objects.insert k o')
@@ -1483,6 +1524,17 @@ theorem asidTable {st st' : SystemState} (h : FinaliseFrame st st') :
     st'.asidTable = st.asidTable := h.rest.asidTable
 
 theorem cdt {st st' : SystemState} (h : FinaliseFrame st st') : st'.cdt = st.cdt := h.rest.cdt
+
+/-- **The finalisation keeps every slot's capability**: it writes no CNode, and
+a thread it writes keeps its space slots. -/
+theorem slotCapAt {st st' : SystemState} (h : FinaliseFrame st st') (r : SlotRef) :
+    st'.slotCapAt r = st.slotCapAt r := by
+  rw [SystemState.slotCapAt_eq_bind, SystemState.slotCapAt_eq_bind]
+  rcases h.write r.cnode with e | ⟨pre, post, hp, hq, ht, hs, -, hw⟩
+  · rw [e]
+  · rw [hp, hq]
+    simp only [Option.bind_some,
+      (KernelObject.slots_eq_of_tcbSlots ht (ht ▸ hw.not_cnode) hs).1]
 
 /-- **The finalisation keeps every untyped record.** -/
 theorem getUntyped? {st st' : SystemState} (h : FinaliseFrame st st') :
@@ -3093,22 +3145,6 @@ theorem unstackWrite {s s1 : SystemState} {rid : SeLe4n.ReplyId} {r : Reply}
     (bindingWordsKeptOrCleared.updateSchedContext _ _ _
       (FinaliseFrameAny.storeObject hInv hO (finaliseWritableAny_reply r) hS rfl rfl).invExt)
 
-theorem unstackStep (st : SystemState) : FinaliseUnstackStep (FinaliseBindingShrink st) := by
-  intro s s1 x sc rid r h _ _ hR _ hS _ _ _ _
-  exact h.step (unstackWrite _ h.invExt hR hS) (FinaliseFrameAny.unstack h.invExt hR hS).invExt
-
-theorem cutStep (st : SystemState) : FinaliseCutStep (FinaliseBindingShrink st) := by
-  intro s _ _ _ t h _ _ _ _
-  refine Lifecycle.Suspend.cutCancelledCallerHead_closed (FinaliseBindingShrink st) ?_ ?_ s t h
-  · intro s0 s1 _ r _ h0 _ hR hS
-    exact h0.step (unstackWrite _ h0.invExt hR hS) (FinaliseFrameAny.cutUnstack h0.invExt hR hS).invExt
-  · intro s0 _ holder _ _ h0 _ _ _
-    have f1 := FinaliseFrame.updateTcb s0 holder (fun t => { t with scBindingOwnerCode := 0 })
-      h0.invExt (hL := fun x => ⟨rfl, fun s o e => absurd e (TCB.ownerCleared_not_donated x s o)⟩)
-    exact h0.shrinkStep ((bindingViewsShrink.ownerCleared s0 holder h0.invExt).trans
-        (bindingViewsShrink.of_objects_eq (markKeyChangeFrom_objects _ _ _)))
-      (FinaliseFrame.markKeyChangeFrom _ _ _ f1.invExt).invExt
-
 theorem unstashStep (st : SystemState) : FinaliseUnstashStep (FinaliseBindingShrink st) :=
   fun s _ _ tid _ h _ _ e => e ▸ h.step (bindingWordsKeptOrCleared.updateTcb s tid _ h.invExt)
     (SystemState.updateTcb_preserves_objects_invExt _ _ _ h.invExt)
@@ -3381,6 +3417,14 @@ theorem revokeService_back {sid : ServiceId} {st st' : SystemState}
   rcases (revokeService_serviceRecordRewrite h).lookup hInv k with e | ⟨ep, c, h0, h1⟩
   · rw [← e]; exact ho
   · rw [h1] at ho; cases ho; exact absurd rfl (hN _)
+
+theorem revokeService_fwd {sid : ServiceId} {st st' : SystemState}
+    (h : revokeService sid st = .ok ((), st')) (hInv : st.objects.invExt)
+    {k : SeLe4n.ObjId} {o : KernelObject} (ho : st.objects[k]? = some o)
+    (hN : ∀ ep, o ≠ .endpoint ep) : st'.objects[k]? = some o := by
+  rcases (revokeService_serviceRecordRewrite h).lookup hInv k with e | ⟨ep, c, h0, h1⟩
+  · rw [e]; exact ho
+  · rw [h0] at ho; cases ho; exact absurd rfl (hN _)
 
 /-- ...so it keeps every thread. -/
 theorem revokeService_getTcb? {sid : ServiceId} {st st' : SystemState}

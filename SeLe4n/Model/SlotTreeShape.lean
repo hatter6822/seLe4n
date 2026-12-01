@@ -860,6 +860,17 @@ theorem rewrite_le (h : TreeShapeOver cdt cap present ut off) {a : SlotRef}
   h.rewrite ha ha' hT hS hP (fun _ _ h => h) fun ho u U ht hu hf r hr hru =>
     h.notFullLeaf a c u U ho ha (hT ▸ ht) hu (Nat.lt_of_le_of_lt hFI hf) r hr hru
 
+/-- **A rewrite that keeps the target and sets the free index full takes `a` off
+the exceptions**: a full capability owes (b) nothing. -/
+theorem rewrite_full {a : SlotRef} (h : TreeShapeOver cdt cap present ut (· = a))
+    {c c' : Capability} (ha : cap a = some c) (ha' : cap' a = some c')
+    (hT : c'.target = c.target)
+    (hFull : ∀ u U, c.target = .object u → ut u = some U → c'.freeIndex = U.regionSize)
+    (hS : ∀ r, r ≠ a → cap' r = cap r) (hP : ∀ o, present o → present' o) :
+    TreeShapeOver cdt cap' present' ut (fun _ => False) :=
+  h.rewrite ha ha' hT hS hP (fun _ hp _ e => hp e) fun _ u U ht hu hf =>
+    absurd (hFull u U (hT ▸ ht) hu) (Nat.ne_of_lt hf)
+
 /-- **An insert that records its derivation keeps the shape, off (b) at its
 source**: `dst`, outside the tree, receives a capability and becomes the first
 child of `src`, which holds one.  The new capability is derived from the
@@ -1349,6 +1360,11 @@ end TreeShapeOver
 namespace CapTreeShape
 
 variable {st st' : SystemState}
+
+/-- A slot holding a capability is in the preorder. -/
+theorem mem_order (h : CapTreeShape st) {P : List SlotRef} (hP : st.cdt.TreeOrder P)
+    {r : SlotRef} (hr : st.slotCapAt r ≠ none) : r ∈ P :=
+  (hP.mem_iff r).mpr (h.inTree r hr)
 
 /-- **A step that keeps the tree and every slot keeps the shape** when no object
 leaves the store and every untyped record is kept. -/

@@ -83,4 +83,22 @@ def endpointCallCrossCoreEntry
 -- which the Rust SVC handler resolves against; this module keeps only the
 -- reference BaseIO driver above.
 
+/-- WS-SM SM6.A.10: the reference driver's three-phase shape — read the executing
+core, atomically commit the dispatch, then fire the surfaced SGI. -/
+theorem endpointCallCrossCoreEntry_def
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    :
+    endpointCallCrossCoreEntry endpointId caller payload
+
+      = (do
+          let executingCore ← Concurrency.currentCoreId
+          let result ← Platform.FFI.modifyGetKernelState (fun st =>
+            let (st', res) := endpointCallCrossCoreDispatch endpointId caller payload
+              executingCore st
+            match res with
+            | .error e => ((Except.error e, (none : Option (CoreId × SgiKind))), st)
+            | .ok (summary, sgi) => ((Except.ok summary, sgi), st'))
+          Concurrency.emitWakeSgi result.2
+          pure result.1) := rfl
+
 end SeLe4n.Kernel

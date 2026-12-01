@@ -504,15 +504,4 @@ theorem EncodesBy.none_of_head_zero {P : Nat → Bool} {occ : Array Nat} {L : Li
   | false => rfl
   | true => have := (h.mem i).2 hp; rw [hL] at this; cases this
 
-/-- **A nonzero head word names an occupied slot**: the head of the list. -/
-theorem EncodesBy.head_mem {P : Nat → Bool} {occ : Array Nat} {head : Nat} {L : List Nat}
-    (h : EncodesBy P occ head L) (hH : head ≠ 0) : P (head - 1) = true := by
-  have e := h.head_eq
-  cases L with
-  | nil => simp at e; exact absurd e hH
-  | cons a l =>
-    simp only [List.head?_cons, code_some] at e
-    subst e
-    exact (h.mem a).1 (List.mem_cons_self ..)
-
 end SeLe4n.Model.SlotOccupancy

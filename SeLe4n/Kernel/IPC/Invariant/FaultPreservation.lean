@@ -282,7 +282,6 @@ theorem faultDeliverOnCore_preserves_objects_invExt
         exact recordPendingFault_preserves_objects_invExt _ tid _
           (stageWokenDelivery_preserves_objects_invExt stC _ _ hCallObj)
 
-
 /-- WS-RR RR4.17/RR4.20: **the flow-checked delivery preserves the bundle.**
 
 The arm `Kernel/FaultEntry.lean` actually calls. It needs no hypothesis the

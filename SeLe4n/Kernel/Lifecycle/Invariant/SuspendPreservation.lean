@@ -235,6 +235,30 @@ theorem clearPendingState_scheduler_eq
 -- the values `storeObject` rewrites there are the ones already present — and
 -- that is a statement about `storeObject`, owed once, not about this arm.
 
+/-- D1-I: clearPendingState preserves lifecycle. -/
+theorem clearPendingState_lifecycle_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (clearPendingState st tid).lifecycle = st.lifecycle := by
+  unfold clearPendingState; exact SystemState.updateTcb_lifecycle _ _ _
+
+-- ============================================================================
+-- D1-I: Transport lemmas — lifecycle preservation (retired at WS-RR RR8.5)
+-- ============================================================================
+-- `cancelIpcBlocking_lifecycle_eq` is DELETED.  It said the cancellation leaves
+-- `lifecycle` definitionally unchanged when no donation is returned and no frame
+-- sits above the victim's, and both hypotheses existed for one reason: a
+-- `storeObject` on that arm rewrites the lifecycle bookkeeping at the key it
+-- stores (WS-RR RR7.22 residual; `v0.35.4`).  Since WS-RR RR8.5 the reply-link
+-- teardown is the reply path's own `consumeCallerReply`
+-- (`SystemState.consumeCallerReplyLink`) rather than a pair of raw inserts, so
+-- it runs through `storeObject` too, and the frame would need a third hypothesis
+-- — `tcb.replyObject = none` — which `blockedOnReplyHasReplyObject` refutes on
+-- every reachable `.blockedOnReply` state: the theorem could only hold
+-- vacuously.  Nothing consumed it (its own docstring said so).  A caller that
+-- needs the lifecycle metadata across a cancellation needs a *semantic* frame —
+-- the values `storeObject` rewrites there are the ones already present — and
+-- that is a statement about `storeObject`, owed once, not about this arm.
+
 -- ============================================================================
 -- R5.B (DEEP-SUSP-01): resumeThread PIP-readiness — structural witnesses
 -- ============================================================================
@@ -1046,6 +1070,14 @@ theorem restoreToReadyStaging_tcb_lookup
           st.objects tid.toObjId k t _ t0 (fun _ => rfl) hInv
           ((SystemState.getTcb?_eq_some_iff st tid t).mp hT) rfl hPre
 
+theorem restoreToReady_tcb_lookup
+    (st : SystemState) (tid : SeLe4n.ThreadId) (k : SeLe4n.ObjId) (t0 : TCB)
+    (hInv : st.objects.invExt)
+    (hPre : st.objects[k]? = some (.tcb t0)) :
+    ∃ t' : TCB, (restoreToReady st tid).objects[k]? = some (.tcb t')
+      ∧ t'.placement = t0.placement :=
+  restoreToReadyStaging_tcb_lookup st tid false k t0 hInv hPre
+
 /-- **WS-RR RR7.14**: and the cancellation spelling.  The staged frame writes
 `registerContext`, which is neither the object's kind nor its `TCB.placement`. -/
 theorem restoreToReadyCancelled_tcb_lookup
@@ -1141,6 +1173,12 @@ theorem restoreToReadyStaging_eq_self_of_getTcb?_none
     restoreToReadyStaging st tid restart = st := by
   unfold restoreToReadyStaging
   exact SystemState.updateTcb_eq_self_of_none h _
+
+theorem restoreToReady_eq_self_of_getTcb?_none
+    (st : SystemState) (tid : SeLe4n.ThreadId)
+    (h : st.getTcb? tid = none) :
+    restoreToReady st tid = st :=
+  restoreToReadyStaging_eq_self_of_getTcb?_none st tid false h
 
 /-- **WS-RR RR7.14**: and the cancellation spelling — the frame is staged into
 a TCB, so no TCB means nothing to stage into and nothing written. -/
@@ -1248,6 +1286,12 @@ theorem restoreToReadyStaging_preserves_ipcInvariant
   | some t =>
     rw [SystemState.updateTcb_eq_of_some hT]
     exact ipcInvariant_insert_tcb st tid.toObjId _ hInv hIpc
+
+theorem restoreToReady_preserves_ipcInvariant
+    (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) (hIpc : ipcInvariant st) :
+    ipcInvariant (restoreToReady st tid) :=
+  restoreToReadyStaging_preserves_ipcInvariant st tid false hInv hIpc
 
 /-- **WS-RR RR7.14**: and the cancellation spelling — still a single `.tcb`
 rewrite, so still notification-safe. -/

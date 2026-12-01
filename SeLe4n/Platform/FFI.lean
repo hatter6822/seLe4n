@@ -1522,6 +1522,20 @@ theorem bootAndInitialisePlatform_checked_interruptLineCount (platform : Type)
   rw [linkBootCapabilities_machine, installRootServer_machine, installIrqNodes_machine, startInitialThreads_machine _ _ _ hStart,
     bootFromPlatformCheckedWithIdleThreadsFor_interruptLineCount _ _ _ hBase]
 
+/-- **WS-ZA ZA5.5**: the bound configuration installs the binding's service
+    interfaces. -/
+theorem bindPlatformConfig_initialInterfaces (platform : Type) [PlatformBinding platform]
+    (config : PlatformConfig) :
+    (bindPlatformConfig platform config).initialInterfaces =
+      PlatformBinding.serviceInterfaces (platform := platform) := rfl
+
+/-- **WS-BP BP7.11**: the bound configuration starts the binding's labeling's
+two separation witnesses. -/
+theorem bindPlatformConfig_initialThreads (platform : Type) [PlatformBinding platform]
+    (config : PlatformConfig) :
+    (bindPlatformConfig platform config).initialThreads =
+      PlatformBinding.initialThreads (platform := platform) := rfl
+
 theorem bindPlatformConfig_bootVSpaceRoot (platform : Type) [PlatformBinding platform]
     (config : PlatformConfig) :
     (bindPlatformConfig platform config).bootVSpaceRoot =
@@ -2482,6 +2496,12 @@ def syscallSuccessOutcome (syscallNum opCode : UInt32) (st : SystemState)
     | _ => .returns (Architecture.readReturnFrame st tid)
   else syscallReturnOutcome opCode st tid
 
+/-- A syscall that replies or receives answers the operation's outcome. -/
+theorem syscallSuccessOutcome_of_replies (syscallNum opCode : UInt32) (st : SystemState)
+    (tid : SeLe4n.ThreadId) (h : Syscall.numberReturnsNothing syscallNum = false) :
+    syscallSuccessOutcome syscallNum opCode st tid = syscallReturnOutcome opCode st tid := by
+  simp [syscallSuccessOutcome, h]
+
 /-- **A completed `Send`, `NBSend` or `Yield` writes no register**: its caller
 is handed back its own registers, or blocks. -/
 theorem syscallSuccessOutcome_of_returnsNothing (syscallNum opCode : UInt32)
@@ -2549,6 +2569,26 @@ theorem syscallSuccessOutcome_returns_runnable
             at h
           cases h
       | true => exact ⟨tcb, rfl, (Architecture.isRunnable_eq_true_iff tcb).mp hR⟩
+
+/-- …and the outcome is `.blocks` only for a blocked caller. -/
+theorem syscallSuccessOutcome_blocks_iff
+    (syscallNum opCode : UInt32) (st : SystemState) (tid : SeLe4n.ThreadId) :
+    syscallSuccessOutcome syscallNum opCode st tid = .blocks ↔
+      syscallReturnOutcome opCode st tid = .blocks := by
+  unfold syscallSuccessOutcome
+  split
+  · split <;> simp_all
+  · exact Iff.rfl
+
+/-- `.faulted` is outside this function's range, as it is outside
+`syscallReturnOutcome`'s. -/
+theorem syscallSuccessOutcome_ne_faulted
+    (syscallNum opCode : UInt32) (st : SystemState) (tid : SeLe4n.ThreadId) :
+    syscallSuccessOutcome syscallNum opCode st tid ≠ .faulted := by
+  unfold syscallSuccessOutcome
+  split
+  · split <;> simp
+  · exact syscallReturnOutcome_ne_faulted opCode st tid
 
 -- ============================================================================
 -- WS-SM SM9.B.9 — the refusal seam
@@ -3383,6 +3423,16 @@ theorem recordDroppedFault_objects_eq (ctx : LabelingContext)
     rw [recordDroppedFault_capFault]; exact recordSyscallRefusal_objects_eq _ _ _ _ _ _ _
   | _ => rfl
 
+/-- A dropped fault's record leaves the scheduler as it stands. -/
+theorem recordDroppedFault_scheduler_eq (ctx : LabelingContext)
+    (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (opCode : UInt32)
+    (tid : SeLe4n.ThreadId) (x0 : UInt64) (fault : Fault) (s : SystemState) :
+    (recordDroppedFault ctx executingCore opCode tid x0 fault s).scheduler = s.scheduler := by
+  cases fault with
+  | capFault a r lf =>
+    rw [recordDroppedFault_capFault]; exact recordSyscallRefusal_scheduler_eq _ _ _ _ _ _ _
+  | _ => rfl
+
 /-- `recordDroppedFault` of the capability fault a refusal's words name
 (`KernelError.capFaultLookup`), on the words: the lookup fault's words are the
 refusal's own payload words when it is a failed lookup, and
@@ -3414,6 +3464,24 @@ theorem recordDroppedLookupW_eq (ctx : LabelingContext)
 /-- A receive-phase fault is never dropped, whatever the syscall. -/
 theorem syscallDropsCapFault_recv (syscallId : UInt32) :
     syscallDropsCapFault syscallId true = false := rfl
+
+/-- A blocking invocation's fault is never dropped: `Call` and `Send` run
+`handleInvocation` with `isBlocking`. -/
+theorem syscallDropsCapFault_blocking (s : Syscall) (inRecv : Bool)
+    (h : s.invocationBlocks = true) :
+    syscallDropsCapFault s.number.toUInt32 inRecv = false := by
+  unfold syscallDropsCapFault
+  rw [Syscall.numberDropsInvocationFault_number]
+  cases s <;> simp_all [Syscall.invocationBlocks, Syscall.dropsInvocationFault]
+
+/-- An invoke-phase fault of `NBSend`, or of the invoke phase of `ReplyRecv`,
+`NBSendRecv` or `NBSendWait`, is dropped. -/
+theorem syscallDropsCapFault_nonBlocking (s : Syscall)
+    (h : s.dropsInvocationFault = true) :
+    syscallDropsCapFault s.number.toUInt32 false = true := by
+  unfold syscallDropsCapFault
+  rw [Syscall.numberDropsInvocationFault_number, h]
+  rfl
 
 /-- WS-RC R2.B.1 (restated at the WS-RA type): the pure typed-ABI entry
     point behind the `lean_syscall_dispatch_cross_core` export
@@ -4657,6 +4725,26 @@ its siblings), so no target crosses the commit as a heap cell (WS-ZA ZA3.1);
     ffiRestoreStageContext ctx
     ffiRestoreCommit kind tableBase asid
 
+theorem restoreTrapFrameParts_eq (t : SeLe4n.Kernel.Architecture.RestoreTarget) :
+    restoreTrapFrameParts t.commitKind t.context t.tableBase t.asid = restoreTrapFrame t := by
+  cases t with
+  | user ctx tableBase asid fpLive => cases fpLive <;> rfl
+  | idle => rfl
+  | none => rfl
+
+/-- `restoreTrapFrame` of the target the committed state names for core `c`,
+from its parts read off that state. -/
+theorem restoreTrapFrameParts_onCore (st : SystemState) (c : Concurrency.CoreId) :
+    restoreTrapFrameParts (SeLe4n.Kernel.Architecture.restoreCommitKindOnCore st c)
+        (SeLe4n.Kernel.Architecture.restoreContextOnCore st c)
+        (SeLe4n.Kernel.Architecture.restoreTableBaseOnCore st c)
+        (SeLe4n.Kernel.Architecture.restoreAsidOnCore st c) =
+      restoreTrapFrame (SeLe4n.Kernel.Architecture.restoreTargetOnCore st c) := by
+  rw [SeLe4n.Kernel.Architecture.restoreCommitKindOnCore_eq,
+    SeLe4n.Kernel.Architecture.restoreContextOnCore_eq,
+    SeLe4n.Kernel.Architecture.restoreTableBaseOnCore_eq,
+    SeLe4n.Kernel.Architecture.restoreAsidOnCore_eq, restoreTrapFrameParts_eq]
+
 -- ============================================================================
 -- WS-BP BP7.9 — the lazy FP/SIMD switch
 -- ============================================================================
@@ -5041,6 +5129,40 @@ theorem syscallDispatchFromAbi_capFault_faulted
   unfold syscallDispatchFromAbi
   simp [hCur, hNI, hSyscall, hCap, hDelivered]
 
+/-- **WS-SX SX7.2 (an error only a `Call` receives)**: when the checked entry
+refuses a syscall other than `Call` and the refusal raises no fault, the seam
+answers `.resumes` — no error frame, no fifth payload word in the caller's IPC
+buffer — and commits the spilled state with only the refusal record, as seL4's
+`handleInvocation` does (`if (isCall) replyFromKernel_error`).  The caller's
+saved registers are those it trapped with (`syscallDispatchFromAbi_resumes_frame`),
+and `.resumes` stages nothing (`stageCallerReturn_resumes`). -/
+theorem syscallDispatchFromAbi_error_resumes_of_not_call
+    (ctx : LabelingContext)
+    (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
+    (syscallId : UInt32)
+    (x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64)
+    (st : SystemState) (tid : SeLe4n.ThreadId) (ke : KernelError)
+    (hCur : (st.scheduler.currentOnCore executingCore) = some tid)
+    (hNI : SeLe4n.Kernel.isIdleThreadId tid = false)
+    (hSyscall :
+      syscallEntryChecked ctx SeLe4n.arm64DefaultLayout executingCore 32
+          (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)
+        = Except.error ke)
+    (hNoCapFault : syscallCapFaultAt ctx SeLe4n.arm64DefaultLayout
+        (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)
+        (cancelReceiveBusyReply ctx executingCore
+          (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)) tid ke = none)
+    (hNotCall : syscallId ≠ Syscall.call.number.toUInt32) :
+    syscallDispatchFromAbi ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st
+      = Except.ok (.resumes,
+          recordSyscallRefusal ctx executingCore
+            (seamOperationCode (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6) tid)
+            tid ke x0
+            (cancelReceiveBusyReply ctx executingCore
+              (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6))) := by
+  unfold syscallDispatchFromAbi
+  simp [hCur, hNI, hSyscall, hNoCapFault, hNotCall]
+
 /-- **WS-SX SX7.2 (a non-blocking invocation's failed lookup is silent)**: seL4
 runs `handleInvocation` without `isBlocking` for `NBSend` and the invoke phase
 of `ReplyRecv`, `NBSendRecv` and `NBSendWait`, so an invoke-phase capability
@@ -5174,6 +5296,21 @@ theorem syscallDispatchFromAbi_invokeFault_dropped_records
     x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st tid ke _ hCur hNI hSyscall hCap hDrop,
     recordDroppedFault_capFault]
   simp only [recordSyscallRefusal, hDecode, hRecords]
+
+/-- **The registers a resumed caller returns with are the ones it trapped
+with**: the spill writes the trapped `x0`-`x5` into the caller's saved
+context, so its staged return frame reads them back
+(`Architecture.readReturnFrame`), and a `.resumes` outcome stages nothing over
+them (`stageCallerReturn_resumes`). -/
+theorem syscallDispatchFromAbi_resumes_frame (st : SystemState) (tid : SeLe4n.ThreadId)
+    (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UInt64) (tcb : TCB)
+    (hInv : st.objects.invExt) (hT : st.getTcb? tid = some tcb) :
+    Architecture.readReturnFrame (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6) tid =
+      { x0 := x0, x1 := x1, x2 := x2, x3 := x3, x4 := x4, x5 := x5 } := by
+  rw [writeFfiRegistersToTcb_eq_updateTcb]
+  unfold Architecture.readReturnFrame
+  rw [SystemState.updateTcb_getTcb?_self _ _ _ hInv, hT]
+  simp [ffiRegisterSpill, SeLe4n.RegisterFile.gpr, SeLe4n.word_writeReg, SeLe4n.arm64DefaultLayout]
 
 /-- WS-RA RA.B.4 (`syscallDispatchFromAbi_error_stages_no_frame`): on
 every error arm the returned state carries **no return-frame write**.  The

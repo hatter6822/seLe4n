@@ -742,10 +742,23 @@ def ObservableState.onCoreByLinks (ctx : LabelingContext) (c : CoreId) (L : Secu
     (s : SystemState) : ObservableState :=
   projectStateOnCoreByLinks ctx (IfObserver.ofLabel L) s c
 
+theorem onCoreByLinks_eq (ctx : LabelingContext) (c : CoreId) (L : SecurityLabel)
+    {s : SystemState} (h : s.runQueueRefinedOnCore c) (hA : s.bookkeepingAgrees)
+    (hInv : s.objects.invExt) :
+    ObservableState.onCoreByLinks ctx c L s = ObservableState.onCore ctx c L s :=
+  projectStateOnCoreByLinks_eq ctx _ h hA hInv
+
 /-- `ObservableState.sliceOnCore`, read along the links. -/
 def ObservableState.sliceOnCoreByLinks (ctx : LabelingContext) (c : CoreId)
     (L : SecurityLabel) (s : SystemState) : PerCoreObservableSlice :=
   (ObservableState.onCoreByLinks ctx c L s).perCoreSlice
+
+theorem sliceOnCoreByLinks_eq (ctx : LabelingContext) (c : CoreId) (L : SecurityLabel)
+    {s : SystemState} (h : s.runQueueRefinedOnCore c) (hA : s.bookkeepingAgrees)
+    (hInv : s.objects.invExt) :
+    ObservableState.sliceOnCoreByLinks ctx c L s = ObservableState.sliceOnCore ctx c L s := by
+  unfold ObservableState.sliceOnCoreByLinks ObservableState.sliceOnCore
+  rw [onCoreByLinks_eq ctx c L h hA hInv]
 
 /-- `lowEquivalentSliceOnCoreCheckWithRegs`, read along the links. -/
 def lowEquivalentSliceOnCoreCheckWithRegsByLinks (ctx : LabelingContext) (c : CoreId)
@@ -754,6 +767,18 @@ def lowEquivalentSliceOnCoreCheckWithRegsByLinks (ctx : LabelingContext) (c : Co
       = ObservableState.sliceOnCoreByLinks ctx c L s₂) &&
     ((ObservableState.onCoreByLinks ctx c L s₁).machineRegs
       == (ObservableState.onCoreByLinks ctx c L s₂).machineRegs)
+
+theorem lowEquivalentSliceOnCoreCheckWithRegsByLinks_eq (ctx : LabelingContext)
+    (c : CoreId) (L : SecurityLabel) {s₁ s₂ : SystemState}
+    (h₁ : s₁.runQueueRefinedOnCore c) (h₂ : s₂.runQueueRefinedOnCore c)
+    (hA₁ : s₁.bookkeepingAgrees) (hA₂ : s₂.bookkeepingAgrees)
+    (hInv₁ : s₁.objects.invExt) (hInv₂ : s₂.objects.invExt) :
+    lowEquivalentSliceOnCoreCheckWithRegsByLinks ctx c L s₁ s₂
+      = lowEquivalentSliceOnCoreCheckWithRegs ctx c L s₁ s₂ := by
+  unfold lowEquivalentSliceOnCoreCheckWithRegsByLinks lowEquivalentSliceOnCoreCheckWithRegs
+    lowEquivalentSliceOnCore
+  rw [sliceOnCoreByLinks_eq ctx c L h₁ hA₁ hInv₁, sliceOnCoreByLinks_eq ctx c L h₂ hA₂ hInv₂,
+    onCoreByLinks_eq ctx c L h₁ hA₁ hInv₁, onCoreByLinks_eq ctx c L h₂ hA₂ hInv₂]
 
 -- ============================================================================
 -- §5  SM8.A.4 — per-core independence (the read set of the per-core view)
@@ -1007,12 +1032,40 @@ theorem onCore_pendingIcacheMaintenance (ctx : LabelingContext) (L : SecurityLab
       = ObservableState.onCore ctx c L s :=
   onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
+/-- WS-BP BP7.2: the physical-write ledger is invisible on every core. -/
+theorem onCore_pendingPhysicalWrites (ctx : LabelingContext) (L : SecurityLabel)
+    (s : SystemState) (c : CoreId)
+    (v : SeLe4n.Kernel.Architecture.PhysicalWriteLedger) (drained : Bool) :
+    ObservableState.onCore ctx c L { s with physicalWrites := v, physicalWritesDrained := drained }
+      = ObservableState.onCore ctx c L s :=
+  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+
 /-- SM8.A.4: the SM7.A/B TLB-shootdown state (per-core pending queues +
 acknowledgment vector + round generation) is invisible on every core. -/
 theorem onCore_tlbShootdown (ctx : LabelingContext) (L : SecurityLabel)
     (s : SystemState) (c : CoreId)
     (v : SeLe4n.Kernel.Architecture.TlbShootdownState) :
     ObservableState.onCore ctx c L { s with tlbShootdown := v }
+      = ObservableState.onCore ctx c L s :=
+  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+
+/-- SM8.C.8 / SM9.A / WS-ZA ZA5.10: the mounted declassification audit trail —
+its ring, and with it the trail and the epoch — is invisible on every core.
+
+The read-set half of `declassificationAudit_write_preserves_projection`,
+lifted to the per-core observer.  The trail is outside `ObservableState`, so
+an audited downgrade moves no per-core view, *and* it is readable through a
+capability-gated, clearance-filtered syscall, which is why SM9.A.4a states the
+reader's flow argument over `auditObservationalEquivalence` rather than over
+`lowEquivalent`.  The epoch is a count of entries the reader may *not* see, so
+being outside the read set is also what makes a drain — the only writer that
+moves it — invisible to every per-core observer.
+
+WS-ZA ZA5.10: the ring is one field, so one write covers what the list trail
+and the epoch field each stated: any ring, any epoch, any slots. -/
+theorem onCore_declassificationAudit (ctx : LabelingContext) (L : SecurityLabel)
+    (s : SystemState) (c : CoreId) (v : SeLe4n.Kernel.AuditRing) :
+    ObservableState.onCore ctx c L { s with declassificationAudit := v }
       = ObservableState.onCore ctx c L s :=
   onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 

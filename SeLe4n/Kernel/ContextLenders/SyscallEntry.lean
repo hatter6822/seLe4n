@@ -382,7 +382,6 @@ theorem syscallDispatchFromAbi_lendersStage {ctx : LabelingContext} {e : CoreId}
     exact F1.stage.trans (syscallEntryChecked_lendersStage F1.invExt (P.entry tid hCur) hR1
       (W1.waiters hW) (W1.ntfn ctx hA) hE)
 
-
 /-- **The syscall step keeps the lenders' flow**: the ABI dispatch, the
 caller's return staging, the local scheduling point, the residency settlement,
 the activation and the ledger drains.  The store's invariant after the dispatch

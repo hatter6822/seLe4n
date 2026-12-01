@@ -159,6 +159,9 @@ with its `level_bounded` witness so consumers obtain a structurally
 in-range index. -/
 def LockKind.toFin (k : LockKind) : Fin 12 := ⟨k.level, k.level_bounded⟩
 
+/-- WS-SM SM0.I: `toFin` agrees with `level` on the underlying value. -/
+theorem LockKind.toFin_val (k : LockKind) : k.toFin.val = k.level := rfl
+
 -- ============================================================================
 -- SM0.I.2 — LockId and lexicographic total order
 -- ============================================================================

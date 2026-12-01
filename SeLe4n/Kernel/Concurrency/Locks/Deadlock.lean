@@ -896,6 +896,113 @@ theorem size_le_19 (L : List (LockKey × AccessMode))
     (Nat.add_le_add_right (size_le_18 L o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁ o₁₂ o₁₃ o₁₄ o₁₅ o₁₆ o₁₇ o₁₈) 1) ?_
   omega
 
+/-- WS-OD OD3.7: six optional extensions over an **arbitrary** `LockSet`, not
+over a `lockSetOfList`.  The `size_le_k` family above all bottom out in a literal
+base list, which cannot express "the base is whatever this merge left" — the
+shape a sharp bound needs when one layer is free. -/
+theorem size_le_6_over (S : LockSet) (o₁ o₂ o₃ o₄ o₅ o₆ : Option (LockKey × AccessMode)) :
+    (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt
+      (lockSetExtendOpt (lockSetExtendOpt S o₁) o₂) o₃) o₄) o₅) o₆).size ≤ S.size + 6 := by
+  refine Nat.le_trans (lockSetExtendOpt_size_le _ _) ?_
+  refine Nat.le_trans (Nat.add_le_add_right (lockSetExtendOpt_size_le _ _) 1) ?_
+  refine Nat.le_trans (Nat.add_le_add_right
+    (Nat.add_le_add_right (lockSetExtendOpt_size_le _ _) 1) 1) ?_
+  refine Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add_right
+    (Nat.add_le_add_right (lockSetExtendOpt_size_le _ _) 1) 1) 1) ?_
+  refine Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add_right
+    (Nat.add_le_add_right (Nat.add_le_add_right
+      (lockSetExtendOpt_size_le _ _) 1) 1) 1) 1) ?_
+  refine Nat.le_trans (Nat.add_le_add_right (Nat.add_le_add_right
+    (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right
+      (lockSetExtendOpt_size_le _ _) 1) 1) 1) 1) 1) ?_
+  omega
+
+/-- **WS-OD OD3.13**: seven extensions over a set, for the sharp `.replyRecv`
+bound at the queue-structure-neighbour arity.  Derived from the six-extension
+form rather than re-run, so the two cannot disagree about what an extension
+costs. -/
+theorem size_le_7_over (S : LockSet) (o₁ o₂ o₃ o₄ o₅ o₆ o₇ : Option (LockKey × AccessMode)) :
+    (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt
+      (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt S o₁) o₂) o₃) o₄) o₅) o₆)
+      o₇).size ≤ S.size + 7 := by
+  refine Nat.le_trans (lockSetExtendOpt_size_le _ _) ?_
+  exact Nat.add_le_add_right (size_le_6_over S o₁ o₂ o₃ o₄ o₅ o₆) 1
+
+/-- WS-OD (`v0.35.4`): eight extensions over a set. -/
+theorem size_le_8_over (S : LockSet)
+    (o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ : Option (LockKey × AccessMode)) :
+    (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt
+      (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt S o₁) o₂) o₃)
+      o₄) o₅) o₆) o₇) o₈).size ≤ S.size + 8 := by
+  refine Nat.le_trans (lockSetExtendOpt_size_le _ _) ?_
+  exact Nat.add_le_add_right (size_le_7_over S o₁ o₂ o₃ o₄ o₅ o₆ o₇) 1
+
+/-- WS-OD (`v0.35.4`): nine extensions over a set, for the sharp `.replyRecv`
+bound once the re-donation's old head and the returned context's head sit above
+the owner merge. -/
+theorem size_le_9_over (S : LockSet)
+    (o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ : Option (LockKey × AccessMode)) :
+    (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt
+      (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt
+      (lockSetExtendOpt S o₁) o₂) o₃) o₄) o₅) o₆) o₇) o₈) o₉).size ≤ S.size + 9 := by
+  refine Nat.le_trans (lockSetExtendOpt_size_le _ _) ?_
+  exact Nat.add_le_add_right (size_le_8_over S o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈) 1
+
+/-- **PR #894 review**: ten extensions over a set. -/
+theorem size_le_10_over (S : LockSet)
+    (o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ : Option (LockKey × AccessMode)) :
+    (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt S o₁) o₂) o₃) o₄) o₅) o₆) o₇) o₈) o₉) o₁₀).size ≤ S.size + 10 := by
+  refine Nat.le_trans (lockSetExtendOpt_size_le _ _) ?_
+  exact Nat.add_le_add_right (size_le_9_over S o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉) 1
+
+/-- **PR #894 review**: eleven extensions over a set. -/
+theorem size_le_11_over (S : LockSet)
+    (o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁ : Option (LockKey × AccessMode)) :
+    (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt S o₁) o₂) o₃) o₄) o₅) o₆) o₇) o₈) o₉) o₁₀) o₁₁).size ≤ S.size + 11 := by
+  refine Nat.le_trans (lockSetExtendOpt_size_le _ _) ?_
+  exact Nat.add_le_add_right (size_le_10_over S o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀) 1
+
+/-- **PR #894 review**: twelve extensions over a set. -/
+theorem size_le_12_over (S : LockSet)
+    (o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁ o₁₂ : Option (LockKey × AccessMode)) :
+    (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt S o₁) o₂) o₃) o₄) o₅) o₆) o₇) o₈) o₉) o₁₀) o₁₁) o₁₂).size ≤ S.size + 12 := by
+  refine Nat.le_trans (lockSetExtendOpt_size_le _ _) ?_
+  exact Nat.add_le_add_right (size_le_11_over S o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁) 1
+
+/-- **PR #894 review**: thirteen extensions over a set. -/
+theorem size_le_13_over (S : LockSet)
+    (o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁ o₁₂ o₁₃ : Option (LockKey × AccessMode)) :
+    (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt S o₁) o₂) o₃) o₄) o₅) o₆) o₇) o₈) o₉) o₁₀) o₁₁) o₁₂) o₁₃).size ≤ S.size + 13 := by
+  refine Nat.le_trans (lockSetExtendOpt_size_le _ _) ?_
+  exact Nat.add_le_add_right (size_le_12_over S o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁ o₁₂) 1
+
+/-- **PR #894 review**: fourteen extensions over a set -- the arity the sharp
+`.replyRecv` bound reaches once the invoker's five pre-receive members sit above
+the owner merge. -/
+theorem size_le_14_over (S : LockSet)
+    (o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁ o₁₂ o₁₃ o₁₄ : Option (LockKey × AccessMode)) :
+    (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt S o₁) o₂) o₃) o₄) o₅) o₆) o₇) o₈) o₉) o₁₀) o₁₁) o₁₂) o₁₃) o₁₄).size ≤ S.size + 14 := by
+  refine Nat.le_trans (lockSetExtendOpt_size_le _ _) ?_
+  exact Nat.add_le_add_right (size_le_13_over S o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁ o₁₂ o₁₃) 1
+
+/-- **WS-RM (`v0.35.6`)**: fifteen extensions over a set — the arity the sharp
+`.replyRecv` bound reaches once the frame above the answered reply sits above the
+owner merge. -/
+theorem size_le_15_over (S : LockSet)
+    (o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁ o₁₂ o₁₃ o₁₄ o₁₅ : Option (LockKey × AccessMode)) :
+    (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt S o₁) o₂) o₃) o₄) o₅) o₆) o₇) o₈) o₉) o₁₀) o₁₁) o₁₂) o₁₃) o₁₄) o₁₅).size ≤ S.size + 15 := by
+  refine Nat.le_trans (lockSetExtendOpt_size_le _ _) ?_
+  exact Nat.add_le_add_right (size_le_14_over S o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁ o₁₂ o₁₃ o₁₄) 1
+
+/-- **WS-HP HP3.1**: sixteen extensions over a set -- the arity the sharp
+`.replyRecv` bound reaches once the frame **below** the answered reply joins the
+frame above it. -/
+theorem size_le_16_over (S : LockSet)
+    (o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁ o₁₂ o₁₃ o₁₄ o₁₅ o₁₆ : Option (LockKey × AccessMode)) :
+    (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt (lockSetExtendOpt S o₁) o₂) o₃) o₄) o₅) o₆) o₇) o₈) o₉) o₁₀) o₁₁) o₁₂) o₁₃) o₁₄) o₁₅) o₁₆).size ≤ S.size + 16 := by
+  refine Nat.le_trans (lockSetExtendOpt_size_le _ _) ?_
+  exact Nat.add_le_add_right (size_le_15_over S o₁ o₂ o₃ o₄ o₅ o₆ o₇ o₈ o₉ o₁₀ o₁₁ o₁₂ o₁₃ o₁₄ o₁₅) 1
+
 /-- Local tactic shorthand: reduce a concrete `[…].length (+k)` to a numeral
 and discharge the `≤ maxLockSetSize` goal. -/
 local macro "size_bound" : tactic =>

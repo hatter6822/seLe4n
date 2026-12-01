@@ -571,6 +571,36 @@ overwrites the slot, so the take is invisible to it
     | none => (default, st)
   | none => (default, st)
 
+/-- **The take is invisible to the release**: on a table with no resize due, the
+release after `fpTakeOwnerCell` commits exactly the state the release commits
+alone — the take changes neither the owner nor the current thread
+(`fpReleaseNeeded`), and the release's write of the slot overwrites the take's. -/
+theorem fpReleaseOnCore_fpTakeOwnerCell (st : SeLe4n.Model.SystemState) (c : CoreId)
+    (live : SeLe4n.FpContext) (hNo : st.objects.noResizeDue) :
+    Architecture.fpReleaseOnCore (fpTakeOwnerCell st c).2 c live =
+      Architecture.fpReleaseOnCore st c live := by
+  unfold fpTakeOwnerCell
+  cases hR : Architecture.fpReleaseNeeded st c with
+  | none => rfl
+  | some o =>
+    dsimp only
+    cases hT : st.getTcb? o with
+    | none => rfl
+    | some t =>
+      dsimp only
+      have hR' : Architecture.fpReleaseNeeded
+          (st.mapTcbInPlace o fun t => { t with fpContext := default }) c = some o := by
+        rw [← hR]; rfl
+      unfold Architecture.fpReleaseOnCore
+      rw [hR', hR]
+      unfold Architecture.writeFpContextToTcb
+      dsimp only
+      rw [SeLe4n.Model.SystemState.updateTcb_eq_mapTcbInPlace _ _ _
+          ((SeLe4n.Model.SystemState.mapTcbInPlace_noResizeDue _ _ _).mpr hNo),
+        SeLe4n.Model.SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo,
+        SeLe4n.Model.SystemState.mapTcbInPlace_mapTcbInPlace]
+      rfl
+
 /-- **WS-BP BP7.9: release a core's switched-out FP/SIMD owner.**
 
 Runs after an entry's atomic step and before its restore, under the same
@@ -649,6 +679,33 @@ allocated (WS-ZA). -/
         pure ()
       else
         pure ()
+
+/-- **PR #892 review**: recording `none` never takes the fail-closed clear —
+`clearCurrentThreadHw` is the record in that case, so the guard cannot loop or
+double-write. -/
+theorem recordCommittedCurrentThreadHw_none_is_clear (c : CoreId) :
+    recordCommittedCurrentThreadHw (some (c, none)) =
+      (do
+        let status ← clearCurrentThreadHw c
+        if status == switchToThreadHwRejected then
+          let _ ← clearCurrentThreadHw c
+          pure ()
+        else
+          pure ()) := rfl
+
+/-- **PR #892 review**: an encodable thread takes the pass-through unchanged —
+the fail-closed clear is reached only on the refusal `switchToThreadHw` returns
+without touching the HAL. -/
+theorem recordCommittedCurrentThreadHw_some_is_switch
+    (c : CoreId) (tid : SeLe4n.ThreadId) :
+    recordCommittedCurrentThreadHw (some (c, some tid)) =
+      (do
+        let status ← switchToThreadHw tid c
+        if status == switchToThreadHwRejected then
+          let _ ← clearCurrentThreadHw c
+          pure ()
+        else
+          pure ()) := rfl
 
 -- ============================================================================
 -- WS-SM SM5.C.4 — Cross-core wake SGI-emission typed wrappers
@@ -963,6 +1020,17 @@ theorem stallsOn_of_taken (decided : Vector Nat numCores) (e c : CoreId)
     fun h => hTaken (SeLe4n.ThreadId.optCode_injective h).symm
   simp [hc, hne]
 
+/-- A core whose committed thread is the one it decided is not stalled. -/
+theorem stallsOn_of_unchanged (decided : Vector Nat numCores) (e c : CoreId)
+    (post : SeLe4n.Model.SystemState) (h : decided.get c = post.scheduler.currentCode.get c) :
+    stallsOn decided e post c = false := by
+  simp [stallsOn, h]
+
+/-- The executing core is never stalled. -/
+@[simp] theorem stallsOn_self (decided : Vector Nat numCores) (e : CoreId)
+    (post : SeLe4n.Model.SystemState) : stallsOn decided e post e = false := by
+  simp [stallsOn]
+
 -- ============================================================================
 -- WS-SM SM7.A.3 — Shootdown acknowledgment-flag typed wrappers
 -- ============================================================================
@@ -1172,6 +1240,18 @@ def perCoreStatsSelect (s : PerCoreStatsSnapshot) (selector : UInt64) : UInt64 :
   | 3 => s.syscalls
   | 4 => if perCoreStatsPlausible s then 1 else 0
   | _ => perCoreStatsRefused
+
+theorem perCoreStatsSelect_irqs (s : PerCoreStatsSnapshot) :
+    perCoreStatsSelect s 0 = s.irqs := rfl
+
+theorem perCoreStatsSelect_timerTicks (s : PerCoreStatsSnapshot) :
+    perCoreStatsSelect s 1 = s.timerTicks := rfl
+
+theorem perCoreStatsSelect_sgis (s : PerCoreStatsSnapshot) :
+    perCoreStatsSelect s 2 = s.sgis := rfl
+
+theorem perCoreStatsSelect_syscalls (s : PerCoreStatsSnapshot) :
+    perCoreStatsSelect s 3 = s.syscalls := rfl
 
 theorem perCoreStatsSelect_plausible (s : PerCoreStatsSnapshot) :
     perCoreStatsSelect s 4 = if perCoreStatsPlausible s then 1 else 0 := rfl

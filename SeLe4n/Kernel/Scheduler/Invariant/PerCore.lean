@@ -618,12 +618,6 @@ invariant — the base per-core invariant holding on *every* core. -/
 def schedulerInvariantBase_smp (st : SystemState) : Prop :=
   ∀ c : CoreId, schedulerInvariantBase_perCore st c
 
-/-- Per-core slices aggregate exactly to the system-wide base form
-(holds by definition; stated as a named bridge for rewriting). -/
-theorem schedulerInvariantBase_perCore_aggregateForall (st : SystemState) :
-    (∀ c : CoreId, schedulerInvariantBase_perCore st c) ↔
-      schedulerInvariantBase_smp st := Iff.rfl
-
 /-- Project a single core's base slice out of the SMP aggregate. -/
 theorem schedulerInvariantBase_smp_at (st : SystemState) (c : CoreId)
     (h : schedulerInvariantBase_smp st) : schedulerInvariantBase_perCore st c := h c
@@ -695,6 +689,7 @@ deliberately: a step that rewrites the current thread's own TCB (the reply leg's
 `ipcState` write, the donation's binding write, the walk's `pipBoost` write) is
 the common case, and demanding equality there would refuse exactly the steps the
 frame exists for. -/
+
 theorem schedulerInvariantBase_perCore_of_frame {st st' : SystemState} {c : CoreId}
     (h : schedulerInvariantBase_perCore st c)
     (hSched : st'.scheduler =
@@ -725,6 +720,19 @@ theorem schedulerInvariantBase_smp_of_frame {st st' : SystemState}
     (hTcb : ∀ tid : SeLe4n.ThreadId, (st.getTcb? tid).isSome → (st'.getTcb? tid).isSome) :
     schedulerInvariantBase_smp st' :=
   fun c => schedulerInvariantBase_perCore_of_frame (h c) hSched hTcb
+
+/-- WS-RR RR8.16 (`v0.35.197`): the degenerate instance, for a step that writes
+nothing the invariant reads.  Kept beside the frame rather than left to each
+caller to re-derive, since `st'.objects = st.objects` is the commonest shape a
+scheduler-framing step comes in. -/
+theorem schedulerInvariantBase_smp_of_objects_and_scheduler_eq {st st' : SystemState}
+    (h : schedulerInvariantBase_smp st)
+    (hSched : st'.scheduler = st.scheduler)
+    (hObjs : st'.objects = st.objects) :
+    schedulerInvariantBase_smp st' :=
+  schedulerInvariantBase_smp_of_frame h (by rw [hSched]) (fun tid hSome => by
+    unfold SystemState.getTcb? at hSome ⊢
+    rw [hObjs]; exact hSome)
 
 /-- WS-RR RR8.16 (`v0.35.199`): the frame stated over the shared object relation,
 which is what every IPC store chain supplies.

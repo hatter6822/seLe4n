@@ -101,6 +101,16 @@ theorem AccessMode.lub_assoc (m₁ m₂ m₃ : AccessMode) :
     m.lub AccessMode.write = .write := by
   cases m <;> rfl
 
+/-- WS-SM SM3.B: `read` is the bottom of the `AccessMode` lattice. -/
+@[simp] theorem AccessMode.lub_read_left (m : AccessMode) :
+    AccessMode.read.lub m = m := by
+  cases m <;> rfl
+
+/-- WS-SM SM3.B: `read` is the bottom of the `AccessMode` lattice (right-form). -/
+@[simp] theorem AccessMode.lub_read_right (m : AccessMode) :
+    m.lub AccessMode.read = m := by
+  cases m <;> rfl
+
 /-- WS-SM SM3.B: conflict relation per plan §3.3.
 
 Two access modes on the same lock conflict iff at least one is `write`.
@@ -123,6 +133,16 @@ theorem AccessMode.conflicts_symm (m₁ m₂ : AccessMode) :
 /-- WS-SM SM3.B: two read-mode acquires do not conflict. -/
 @[simp] theorem AccessMode.conflicts_read_read :
     AccessMode.read.conflicts .read = false := rfl
+
+/-- WS-SM SM3.B: write conflicts with anything. -/
+@[simp] theorem AccessMode.conflicts_write_left (m : AccessMode) :
+    AccessMode.write.conflicts m = true := by
+  cases m <;> rfl
+
+/-- WS-SM SM3.B: anything conflicts with write. -/
+@[simp] theorem AccessMode.conflicts_write_right (m : AccessMode) :
+    m.conflicts AccessMode.write = true := by
+  cases m <;> rfl
 
 -- ============================================================================
 -- SM3.B — LockSet structure with key-uniqueness invariant
@@ -244,6 +264,15 @@ instance : Membership (LockKey × AccessMode) LockSet := ⟨Mem⟩
 
 @[simp] theorem mem_def (p : LockKey × AccessMode) (S : LockSet) :
     p ∈ S ↔ p ∈ S.pairs := Iff.rfl
+
+@[simp] theorem mem_empty (p : LockKey × AccessMode) : ¬ p ∈ empty := by
+  intro h; cases h
+
+@[simp] theorem mem_singleton (l : LockKey) (m : AccessMode)
+    (p : LockKey × AccessMode) :
+    p ∈ singleton l m ↔ p = (l, m) := by
+  show p ∈ [(l, m)] ↔ p = (l, m)
+  simp
 
 /-- WS-SM SM3.B: size of a `LockSet` is the length of its underlying
 list (well-defined under `Nodup`-keyed pairs). -/
@@ -626,6 +655,10 @@ def lockAcquireSequence (S : LockSet) : List (LockKey × AccessMode) :=
     lockAcquireSequence empty = [] := by
   simp [lockAcquireSequence, Concurrency.lockAcquireSequence, empty]
 
+@[simp] theorem lockAcquireSequence_singleton (l : LockKey) (m : AccessMode) :
+    lockAcquireSequence (singleton l m) = [(l, m)] := by
+  simp [lockAcquireSequence, Concurrency.lockAcquireSequence, singleton]
+
 /-- WS-SM SM3.B.6 (plan §3.4): the acquisition sequence is sorted —
 adjacent keys are `≤`-ordered.  **WS-LS LS1.2**: the one sort is
 `Concurrency.lockAcquireSequence` over `LockKey` (`Locks/LockKey.lean`), so
@@ -651,6 +684,13 @@ theorem lockAcquireSequence_complete (S : LockSet)
     (p : LockKey × AccessMode) :
     p ∈ S ↔ p ∈ lockAcquireSequence S := by
   simp only [mem_def, lockAcquireSequence, Concurrency.mem_lockAcquireSequence]
+
+/-- WS-SM SM3.B: forward direction of `_complete` for compatibility
+with the plan's signature. -/
+theorem lockAcquireSequence_complete_forward (S : LockSet)
+    (p : LockKey × AccessMode) (hmem : p ∈ S) :
+    p ∈ lockAcquireSequence S :=
+  (lockAcquireSequence_complete S p).mp hmem
 
 /-- WS-SM SM3.B: the sort is a permutation of the input. -/
 theorem lockAcquireSequence_perm (S : LockSet) :

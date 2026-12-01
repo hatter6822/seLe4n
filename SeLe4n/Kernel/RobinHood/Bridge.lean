@@ -416,6 +416,26 @@ private theorem list_fold_filter_size_le [BEq α] [Hashable α] [LawfulBEq α]
 -- N3-B12: size_filter_le_capacity / size_filter_le_size
 -- ============================================================================
 
+/-- N3-B12 (weak): Filtering never exceeds original capacity. -/
+theorem RHTable.size_filter_le_capacity [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (f : α → β → Bool) :
+    (t.filter f).size ≤ t.capacity := by
+  show (t.slots.foldl (fun acc slot =>
+      match slot with
+      | none => acc
+      | some e => if f e.key e.value then acc.insertNoResize e.key e.value else acc)
+    (RHTable.empty t.capacity t.hCapGe4) : RHTable α β).size ≤ t.capacity
+  rw [← Array.foldl_toList]
+  have h := list_fold_filter_size_le t.slots.toList
+    (RHTable.empty t.capacity t.hCapGe4 : RHTable α β) f
+  have hEmpty : (RHTable.empty t.capacity t.hCapGe4 : RHTable α β).size = 0 := by
+    simp [RHTable.empty]
+  rw [hEmpty, Nat.zero_add] at h
+  have hCount : t.slots.toList.countP (·.isSome) ≤ t.slots.toList.length :=
+    List.countP_le_length
+  rw [Array.length_toList, t.hSlotsLen] at hCount
+  exact Nat.le_trans h hCount
+
 /-- N3-B12 (tight): Filtering preserves size bound ≤ `t.size`. -/
 theorem RHTable.size_filter_le_size [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (f : α → β → Bool) (hWF : t.WF) :
@@ -452,6 +472,16 @@ def RHTable.ofList [BEq α] [Hashable α] [LawfulBEq α]
     (entries : List (α × β)) (cap : Nat := 16) (hCapGe4 : 4 ≤ cap := by omega)
     : RHTable α β :=
   entries.foldl (fun acc ⟨k, v⟩ => acc.insert k v) (RHTable.empty cap hCapGe4)
+
+-- ============================================================================
+-- N4 bridge: insert preserves size < capacity
+-- ============================================================================
+
+/-- The empty table satisfies the extended invariant. -/
+theorem RHTable.empty_invExt' [BEq α] [Hashable α] [LawfulBEq α]
+    (cap : Nat) (hCapGe4 : 4 ≤ cap) :
+    (RHTable.empty cap hCapGe4 : RHTable α β).invExt :=
+  RHTable.empty_invExt cap hCapGe4
 
 -- ============================================================================
 -- N4 bridge: insert preserves size < capacity
@@ -765,6 +795,21 @@ private theorem filter_fold_present [BEq α] [Hashable α] [LawfulBEq α]
     (if p < t.slots.size then result.get? k = some v else result.get? k = none) := hResult
   simp only [hpSlots, ite_true] at hR
   exact hR.2.2.2
+
+theorem RHTable.filter_preserves_key [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (f : α → β → Bool) (k : α)
+    (hTrue : ∀ (k' : α) (v : β), (k' == k) = true → f k' v = true)
+    (hExt : t.invExt) :
+    (t.filter f).get? k = t.get? k := by
+  cases hGet : t.get? k with
+  | none =>
+    have hAbsent := RHTable.get_none_no_matching_entry t k hExt hGet
+    exact filter_fold_absent t f k hExt hAbsent
+  | some v =>
+    have ⟨p, hp, e, hSlotP, hKeyE, hValE⟩ :=
+      RHTable.get_some_slot_entry t k v hGet
+    exact filter_fold_present t f k v hExt p hp e hSlotP hKeyE hValE
+      (hTrue e.key e.value hKeyE) hExt.2.2.1
 
 -- ============================================================================
 -- N4 bridge: fold property preservation
@@ -1091,6 +1136,18 @@ def RHTable.invExtK [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β) : 
 theorem RHTable.invExtK_invExt [BEq α] [Hashable α] [LawfulBEq α] {t : RHTable α β}
     (h : t.invExtK) : t.invExt := h.1
 
+theorem RHTable.invExtK_size_lt_capacity [BEq α] [Hashable α] [LawfulBEq α] {t : RHTable α β}
+    (h : t.invExtK) : t.size < t.capacity := h.2.1
+
+theorem RHTable.invExtK_capacity_ge4 [BEq α] [Hashable α] [LawfulBEq α] {t : RHTable α β}
+    (h : t.invExtK) : 4 ≤ t.capacity := h.2.2
+
+-- Constructor lemma
+
+theorem RHTable.mk_invExtK [BEq α] [Hashable α] [LawfulBEq α] {t : RHTable α β}
+    (hExt : t.invExt) (hSize : t.size < t.capacity)
+    (hCap : 4 ≤ t.capacity) : t.invExtK := ⟨hExt, hSize, hCap⟩
+
 -- ============================================================================
 -- V3-B Phase 1: empty_invExtK
 -- ============================================================================
@@ -1225,6 +1282,23 @@ theorem RHTable.filter_preserves_invExtK [BEq α] [Hashable α] [LawfulBEq α]
 -- X5-B (H-9): CNode capacity enforcement documentation
 -- ============================================================================
 
+/-- X5-B (H-9): All CNode tables are created with `RHTable.empty 16`
+    (Structures.lean:390), so the `4 ≤ capacity` precondition required by
+    `insert_size_lt_capacity` is always trivially satisfied.
+
+    **Enforcement chain**:
+    1. `CNode.empty` uses `RHTable.empty 16` → initial capacity = 16
+    2. `invExtK` bundles `4 ≤ capacity` as its third conjunct (line 858)
+    3. `insert_preserves_invExtK` preserves `4 ≤ capacity` through inserts
+       (capacity only grows via doubling on resize)
+    4. All call sites discharge `hCapGe4` via `(by omega)` or `invExtK_capacity_ge4`
+
+    This theorem witnesses step 1: the empty CNode's slot table satisfies
+    the minimum capacity requirement. -/
+theorem cnode_capacity_always_ge4 [BEq α] [Hashable α] [LawfulBEq α] :
+    4 ≤ (RHTable.empty 16 (by omega) : RHTable α β).capacity := by
+  simp [RHTable.empty]
+
 /-- WS-ZA ZA5.3: erasing a key lowers the size by at most one. -/
 theorem RHTable.size_le_size_erase_succ [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k : α) :
@@ -1333,6 +1407,12 @@ theorem RHTable.insert_eq_insertNoResize_of_load [BEq α] [Hashable α] [LawfulB
   unfold RHTable.insert
   rw [if_neg (by omega)]
 
+/-- WS-UC UC3: below the resize load, an insert keeps the table's capacity. -/
+theorem RHTable.insert_capacity_of_load [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (k : α) (v : β) (h : t.size * 4 < t.capacity * 3) :
+    (t.insert k v).capacity = t.capacity := by
+  rw [t.insert_eq_insertNoResize_of_load k v h, RHTable.insertNoResize_capacity]
+
 /-- WS-UC UC3: an insert never shrinks the table: it keeps the capacity or
 doubles it. -/
 theorem RHTable.capacity_le_insert [BEq α] [Hashable α] [LawfulBEq α]
@@ -1360,6 +1440,10 @@ table write, so `simp` closes a floor goal on a chain of writes
   unfold RHTable.modify; split
   · exact t.le_capacity_insert k _ h
   · exact h
+
+@[simp] theorem RHTable.modifyInPlace_capacity [BEq α] [Hashable α]
+    (t : RHTable α β) (k : α) (f : β → β) : (t.modifyInPlace k f).capacity = t.capacity := by
+  unfold RHTable.modifyInPlace; dsimp only; split <;> rfl
 
 /-- WS-UC UC3: an empty table lists nothing, at any capacity. -/
 theorem RHTable.toList_empty [BEq α] [Hashable α] [LawfulBEq α] (cap : Nat) (hCapGe4 : 4 ≤ cap) :

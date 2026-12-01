@@ -58,6 +58,16 @@ def lowest : SecurityDomain := ⟨0⟩
 instance : ToString SecurityDomain where
   toString d := s!"domain({d.id})"
 
+/-- WS-H14d: SecurityDomain roundtrip — construct then project. -/
+theorem toNat_ofNat (n : Nat) : (SecurityDomain.ofNat n).toNat = n := rfl
+
+/-- WS-H14d: SecurityDomain roundtrip — project then reconstruct. -/
+theorem ofNat_toNat (d : SecurityDomain) : SecurityDomain.ofNat d.toNat = d := rfl
+
+/-- WS-H14d: SecurityDomain injectivity. -/
+theorem ofNat_injective {n₁ n₂ : Nat} (h : SecurityDomain.ofNat n₁ = SecurityDomain.ofNat n₂) : n₁ = n₂ := by
+  cases h; rfl
+
 /-- WS-H14d: SecurityDomain extensionality. -/
 theorem ext {a b : SecurityDomain} (h : a.id = b.id) : a = b := by
   cases a; cases b; simp_all
@@ -617,6 +627,13 @@ def append (r : AuditRing) (e : DeclassificationEvent) : AuditRing :=
     (r.append e).epoch = r.epoch := by
   unfold append; split <;> rfl
 
+/-- WS-ZA ZA5.10: below capacity, a record grows the window by one. -/
+theorem length_append (r : AuditRing) (e : DeclassificationEvent)
+    (h : r.toList.length < maxDeclassificationAuditEntries) :
+    (r.append e).length = r.length + 1 := by
+  rw [length_toList] at h
+  simp [append, h]
+
 /-- WS-ZA ZA5.10: below capacity, the ring's record is the list trail's append. -/
 theorem toList_append (r : AuditRing) (e : DeclassificationEvent)
     (h : r.toList.length < maxDeclassificationAuditEntries) :
@@ -797,6 +814,12 @@ theorem toList_foldl_append (l : DeclassificationAuditLog) (r : AuditRing)
         simp only [length_toList] at hr; simp [append, hr]
       omega
 
+theorem epoch_foldl_append (l : DeclassificationAuditLog) (r : AuditRing) :
+    (l.foldl append r).epoch = r.epoch := by
+  induction l generalizing r with
+  | nil => rfl
+  | cons e l ih => simp [List.foldl_cons, ih]
+
 theorem toList_ofList (l : DeclassificationAuditLog) (epoch : Nat)
     (h : l.length ≤ maxDeclassificationAuditEntries) :
     (ofList l epoch).toList = l := by
@@ -804,6 +827,10 @@ theorem toList_ofList (l : DeclassificationAuditLog) (epoch : Nat)
   rw [toList_foldl_append]
   · simp [toList, empty]
   · simpa [empty] using h
+
+@[simp] theorem epoch_ofList (l : DeclassificationAuditLog) (epoch : Nat) :
+    (ofList l epoch).epoch = epoch := by
+  unfold ofList; rw [epoch_foldl_append]
 
 end AuditRing
 

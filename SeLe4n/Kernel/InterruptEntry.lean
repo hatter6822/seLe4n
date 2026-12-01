@@ -77,6 +77,17 @@ theorem footprintCoversWrites_of_frame {S : LockSet} {st mid post : SystemState}
   · rw [hS]; exact h2 d hd
   · rw [hS]; exact h3 d hd
 
+/-- …and a step after it that writes objects alone, under a footprint naming
+the table's write lock. -/
+theorem footprintCoversWrites_of_table {S : LockSet} {st mid post : SystemState}
+    (h : footprintCoversWrites S st mid)
+    (hT : (LockKey.objStore, Concurrency.AccessMode.write) ∈ S.pairs)
+    (hS : post.scheduler = mid.scheduler) : footprintCoversWrites S st post := by
+  obtain ⟨-, h2, h3⟩ := h
+  refine ⟨fun hA => absurd hT hA, fun d hd => ?_, fun d hd => ?_⟩
+  · rw [hS]; exact h2 d hd
+  · rw [hS]; exact h3 d hd
+
 /-- **The run queues the interrupt entry declares**: the executing core's,
 and at a line bound to a notification (`Architecture.irqBinding?`, the line's
 interrupt node slot) the cores the signal wakes onto and, where seL4's donation

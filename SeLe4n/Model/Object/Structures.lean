@@ -292,6 +292,14 @@ kernel's own boot root, which no capability maps into. -/
 noncomputable def translationReady (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Bool :=
   root.tableBase.isSome && root.walkComplete vaddr
 
+theorem missingLevel?_none_iff_walkComplete (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) :
+    root.missingLevel? vaddr = none ↔ root.walkComplete vaddr = true := by
+  unfold missingLevel? walkComplete translationLevels
+  cases h1 : root.slotAt? 1 (PageTableSlot.indexOf 1 vaddr) <;>
+    cases h2 : root.slotAt? 2 (PageTableSlot.indexOf 2 vaddr) <;>
+    cases h3 : root.slotAt? 3 (PageTableSlot.indexOf 3 vaddr) <;>
+    simp [List.find?, List.all, h1, h2, h3]
+
 /-- WS-ZA ZA5.4: **does the walk hold a table at `(level, index)`**, read as a
 first-order loop — `slotAt?`'s `find?` without its predicate closure or its
 `some` (`slotPresentIn_eq`). -/
@@ -520,6 +528,12 @@ theorem noPhysicalFrameCollision_empty (asid : SeLe4n.ASID) :
       = none :=
     SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ v₁
   simp [VSpaceRoot.lookup, this] at h₁
+
+/-- WS-G6: Empty mappings trivially satisfy no-virtual-overlap.
+Follows directly from `noVirtualOverlap_trivial` but retained for API compatibility. -/
+theorem noVirtualOverlap_empty (asid : SeLe4n.ASID) :
+    noVirtualOverlap { asid := asid, mappings := {} } :=
+  noVirtualOverlap_trivial _
 
 /-- WS-G6: After unmapping vaddr, lookup returns none. Maps to `RHTable.getElem?_erase_self`.
 Requires `invExt` for RHTable erase correctness. -/
@@ -2096,13 +2110,21 @@ theorem lookup_remove_eq_none (node : CNode) (slot : SeLe4n.Slot)
   simp only [lookup, slots_remove, SeLe4n.UniqueSlotMap.get?, SeLe4n.UniqueSlotMap.erase]
   exact RHTable.getElem?_erase_self node.slots.table slot hUniq.1
 
-/-- WS-G5: If `lookup` returns `some`, the slot key is present in the RHTable.
-Replaces the list-era membership theorem with RHTable semantics. -/
-
 theorem lookup_mem_of_some (node : CNode) (slot : SeLe4n.Slot) (cap : Capability)
     (h : node.lookup slot = some cap) : slot ∈ node.slots.table := by
   simp [lookup, SeLe4n.UniqueSlotMap.get?] at h
   exact (RHTable.mem_iff_isSome_getElem? node.slots.table slot).mpr (by simp [h])
+
+theorem lookup_revokeTargetLocal_source_eq_lookup
+    (node : CNode)
+    (sourceSlot : SeLe4n.Slot)
+    (target : CapTarget)
+    (hUniq : node.slotsUnique) :
+    (node.revokeTargetLocal sourceSlot target).lookup sourceSlot = node.lookup sourceSlot := by
+  simp only [revokeTargetLocal, lookup, slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
+    SeLe4n.UniqueSlotMap.filter]
+  exact RHTable.filter_preserves_key node.slots.table _ sourceSlot
+    (fun k' _ hBeq => by simp [eq_of_beq hBeq]) hUniq.1
 
 /-- WS-SM SM6.D / PR #822 Phase H (#1.a): `revokeTargetLocal` only *removes* slots (it filters
 the slot map), so any capability present after a revoke was already present before — the post-revoke
@@ -2163,17 +2185,11 @@ theorem insert_slotsUnique
     (cn.insert slot cap).slotsUnique :=
   (cn.insert slot cap).slots.hWF
 
-/-- WS-N4/WS-RC R4.A: Erase preserves the slot invariant.
-    Now trivial via `UniqueSlotMap.erase`'s structural discharge. -/
-
 theorem remove_slotsUnique
     (cn : CNode) (slot : SeLe4n.Slot)
     (_hUniq : cn.slotsUnique) :
     (cn.remove slot).slotsUnique :=
   (cn.remove slot).slots.hWF
-
-/-- WS-N4/WS-RC R4.A: Filter preserves the slot invariant.
-    Now trivial via `UniqueSlotMap.filter`'s structural discharge. -/
 
 theorem revokeTargetLocal_slotsUnique
     (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
@@ -2271,10 +2287,6 @@ theorem insert_eq_self_of_not_addressable (cn : CNode) (slot : SeLe4n.Slot) (cap
 @[simp] theorem insert_radixWidth (cn : CNode) (slot : SeLe4n.Slot) (cap : Capability) :
     (cn.insert slot cap).radixWidth = cn.radixWidth := by
   unfold insert; split <;> rfl
-
-/-- WS-G5: If a slot is present in the RHTable, lookup returns its value.
-With RHTable-backed slots, key uniqueness is maintained by the `noDupKeys`
-component of `invExt` (part of `slotsUnique`). -/
 
 theorem mem_lookup_of_slotsUnique (node : CNode) (_hUniq : node.slotsUnique)
     (slot : SeLe4n.Slot) (hMem : slot ∈ node.slots.table) :
@@ -2750,6 +2762,169 @@ def cdtReachable (cdt : CapDerivationTree) (src dst : SlotRef) : Prop :=
     path.getLast? = some dst ∧
     (∀ i, (h : i + 1 < path.length) →
       ∃ e ∈ cdt.edges, e.parent = path[i] ∧ e.child = path[i + 1])
+
+/-- AE4-C: A fresh child (no edges) trivially has no reachability to any node.
+This bridges the gap between `addEdge_preserves_edgeWellFounded_fresh`
+(which requires freshness) and the reachability-based specification. -/
+theorem freshChild_not_reachable
+    (cdt : CapDerivationTree) (child target : SlotRef)
+    (hFresh : ∀ e ∈ cdt.edges, e.parent ≠ child ∧ e.child ≠ child) :
+    ¬ cdt.cdtReachable child target := by
+  intro ⟨path, hLen, hHead, hLast, hEdges⟩
+  -- path[0] = child (from hHead). Edge 0→1 must exist (hLen > 1).
+  have hFirst : 0 + 1 < path.length := by omega
+  have ⟨e, hMem, hep, _⟩ := hEdges 0 hFirst
+  -- path[0] = child
+  have hP0 : path[0] = child := by
+    cases path with
+    | nil => simp at hLen
+    | cons a rest => simp [List.head?] at hHead; exact hHead
+  -- e.parent = path[0] = child, but hFresh says no edge has parent = child
+  exact (hFresh e hMem).1 (hep.trans hP0)
+
+-- W2-H (L-3): 2M heartbeats — highest in the codebase. Inherent complexity from
+-- CDT acyclicity reasoning: the proof projects each cycle edge onto old CDT edges,
+-- constructs a rotated sub-path from child to parent, and derives a contradiction.
+-- Nested well-founded recursion over the CDT parent map makes this irreducible.
+
+set_option maxHeartbeats 2000000 in
+/-- R2-D/M-08: `addEdge` preserves `edgeWellFounded` when:
+1. `parent ≠ child`
+2. Existing CDT is acyclic
+3. No existing edge targets `child` (no incoming edges)
+4. No old-edge path from `child` to `parent` exists
+
+Generalizes `addEdge_preserves_edgeWellFounded_fresh` to non-fresh child nodes
+(child may have outgoing edges/subtree). The proof projects each cycle edge onto
+old CDT edges; when the new edge is encountered, constructs a rotated sub-path
+from child to parent using only old edges, contradicting hypothesis 4. -/
+theorem addEdge_preserves_edgeWellFounded_noParent
+    (cdt : CapDerivationTree) (parent child : SlotRef) (op : DerivationOp)
+    (hNeq : parent ≠ child)
+    (hAcyclic : cdt.edgeWellFounded)
+    (_hNoIncoming : ∀ e ∈ cdt.edges, e.child ≠ child)
+    (hNoPath : ∀ (p : List SlotRef),
+      p.length > 1 → p.head? = some child → p.getLast? = some parent →
+      (∀ i, (h : i + 1 < p.length) → ∃ e ∈ cdt.edges, e.parent = p[i] ∧ e.child = p[i + 1]) →
+      False) :
+    (cdt.addEdge parent child op).edgeWellFounded := by
+  intro node ⟨path, hLen, hHead, hLast, hEdges⟩
+  -- Project each edge to old CDT. If old, keep. If new (parent→child), derive ⊥ via hNoPath.
+  apply hAcyclic node
+  refine ⟨path, hLen, hHead, hLast, fun idx hIdx => ?_⟩
+  have ⟨e, heMem, hep, hec⟩ := hEdges idx hIdx
+  simp only [addEdge_edges] at heMem
+  rcases List.mem_cons.mp heMem with heq | hOld
+  · -- The edge at idx is the new edge: path[idx] = parent, path[idx+1] = child
+    exfalso
+    have hCidx : path[idx + 1] = child := by rw [← hec]; exact congrArg CapDerivationEdge.child heq
+    have hPidx : path[idx] = parent := by rw [← hep]; exact congrArg CapDerivationEdge.parent heq
+    -- At positions where path[j] ≠ parent, the edge is provably old
+    have hOldAt : ∀ j (hj : j + 1 < path.length), path[j] ≠ parent →
+        ∃ e ∈ cdt.edges, e.parent = path[j] ∧ e.child = path[j + 1] := by
+      intro j hj hjNe
+      obtain ⟨ej, hejMem, hejp, hejc⟩ := hEdges j hj
+      simp only [addEdge_edges] at hejMem
+      rcases List.mem_cons.mp hejMem with heq' | hold
+      · exact absurd (by rw [← hejp]; exact congrArg CapDerivationEdge.parent heq') hjNe
+      · exact ⟨ej, hold, hejp, hejc⟩
+    -- Cycle boundary properties
+    have hFirst : path[0]'(by omega) = node := by
+      cases path with | nil => simp at hLen | cons a rest => simp [List.head?] at hHead; exact hHead
+    have hLastIdx : path[path.length - 1] = node := by
+      rw [List.getLast?_eq_getElem?] at hLast; exact (List.getElem?_eq_some_iff.mp hLast).2
+    -- Base case: cycle of length 2 forces parent = child, contradiction
+    have hL3 : path.length ≥ 3 := by
+      rcases Nat.lt_or_ge path.length 3 with h | h
+      · exfalso
+        have hp : path[idx]'(by omega) = path[0]'(by omega) := by congr 1; omega
+        have hc : path[idx + 1]'(by omega) = path[1]'(by omega) := by congr 1; omega
+        have hn : path[1]'(by omega) = path[path.length - 1]'(by omega) := by congr 1; omega
+        exact hNeq (hPidx.symm.trans (hp ▸ hFirst) |>.trans (hn ▸ hLastIdx).symm |>.trans (hc ▸ hCidx))
+      · exact h
+    -- Build rotated path from child (at idx+1) back to parent (at idx)
+    let L := path.length
+    let nodeAt : Fin (L - 1) → SlotRef := fun k =>
+      if h : idx + 1 + k.val < L then path[idx + 1 + k.val]
+      else path[idx + 1 + k.val - L + 1]'(by omega)
+    let rotPath := List.ofFn nodeAt
+    have hRotLen : rotPath.length = L - 1 := List.length_ofFn ..
+    have hRotGet : ∀ (k : Nat) (hk : k < L - 1),
+        rotPath[k]'(by rw [hRotLen]; exact hk) = nodeAt ⟨k, hk⟩ :=
+      fun k hk => List.getElem_ofFn ..
+    -- rotPath[0] = child
+    have hRotFirst : rotPath[0]'(by rw [hRotLen]; omega) = child := by
+      rw [hRotGet 0 (by omega)]
+      simp only [nodeAt, dif_pos (show idx + 1 + (⟨0, by omega⟩ : Fin (L - 1)).val < L from by simp; omega)]
+      exact hCidx
+    -- rotPath[L-2] = parent
+    have hRotLastP : rotPath[L - 2]'(by rw [hRotLen]; omega) = parent := by
+      rw [hRotGet (L - 2) (by omega)]; simp only [nodeAt]
+      split
+      · next h =>
+        have : path[idx + 1 + (L - 2)]'(by omega) = path[L - 1]'(by omega) := by congr 1; omega
+        rw [this, hLastIdx, ← hFirst]
+        have : path[idx]'(by omega) = path[0]'(by omega) := by congr 1; omega
+        rwa [← this]
+      · next h =>
+        have : path[idx + 1 + (L - 2) - L + 1]'(by omega) = path[idx]'(by omega) := by congr 1; omega
+        rw [this]; exact hPidx
+    -- Find first parent in rotation, truncate, apply hNoPath
+    have hParInRot : ∃ x ∈ rotPath, (x == parent) = true :=
+      ⟨rotPath[L - 2], List.getElem_mem .., by rw [hRotLastP]; exact beq_self_eq_true _⟩
+    let m := rotPath.findIdx (· == parent)
+    have hm : m < rotPath.length := List.findIdx_lt_length_of_exists hParInRot
+    have hmP : rotPath[m]'hm = parent := eq_of_beq (List.findIdx_getElem (w := hm))
+    have hBNe : ∀ (i : Nat) (hi : i < m), rotPath[i]'(by omega) ≠ parent := by
+      intro i hi habs; have := List.not_of_lt_findIdx hi; simp [habs] at this
+    have hm0 : m > 0 := by
+      rcases Nat.eq_zero_or_pos m with h | h
+      · exact absurd (hRotFirst.symm.trans (by congr 1; omega) |>.trans hmP).symm hNeq
+      · exact h
+    -- opath = rotPath.take (m+1): sub-path from child to parent, all edges old
+    let opath := rotPath.take (m + 1)
+    have hOL : opath.length = m + 1 := by simp [opath, List.length_take, hRotLen]; omega
+    apply hNoPath opath
+    · rw [hOL]; omega
+    · rw [List.head?_take]; simp
+      cases hrot : rotPath with
+      | nil => rw [hrot] at hm; simp at hm
+      | cons a rest =>
+        simp only [List.head?]; congr 1
+        have : rotPath[0]'(by simp [hrot]) = a := by simp [hrot]
+        rw [← hRotFirst, this]
+    · rw [List.getLast?_take]; simp [show m + 1 - 1 = m from by omega]
+      rw [show rotPath[m]? = some parent from List.getElem?_eq_some_iff.mpr ⟨hm, hmP⟩]; simp
+    · intro i hi; rw [hOL] at hi
+      have him : i < m := by omega
+      rw [show opath[i] = rotPath[i] from List.getElem_take ..,
+          show opath[i + 1] = rotPath[i + 1] from List.getElem_take ..,
+          hRotGet i (by omega), hRotGet (i + 1) (by omega)]
+      simp only [nodeAt]
+      have hSrcNePar : nodeAt ⟨i, by omega⟩ ≠ parent := by
+        rw [← hRotGet i (by omega)]; exact hBNe i him
+      split <;> rename_i h1 <;> split <;> rename_i h2
+      · exact hOldAt (idx + 1 + i) (by omega) (by simp only [nodeAt, dif_pos h1] at hSrcNePar; exact hSrcNePar)
+      · have hSrc : path[idx + 1 + i]'(by omega) = path[0]'(by omega) := by
+          have : path[idx + 1 + i]'(by omega) = path[L - 1]'(by omega) := by congr 1; omega
+          rw [this, hLastIdx, ← hFirst]
+        have hTgt : path[idx + 1 + (i + 1) - L + 1]'(by omega) = path[1]'(by omega) := by congr 1; omega
+        rw [hSrc, hTgt]
+        exact hOldAt 0 (by omega) (by
+          intro h; simp only [nodeAt, dif_pos h1] at hSrcNePar; exact hSrcNePar (hSrc.symm ▸ h))
+      · omega
+      · have hNP : path[idx + 1 + i - L + 1]'(by omega) ≠ parent := by
+          simp only [nodeAt, dif_neg h1] at hSrcNePar; exact hSrcNePar
+        obtain ⟨e', he', hep', hec'⟩ := hOldAt (idx + 1 + i - L + 1) (by omega) hNP
+        refine ⟨e', he', hep', ?_⟩
+        have : path[(idx + 1 + i - L + 1) + 1]'(by omega) = path[idx + 1 + (i + 1) - L + 1]'(by omega) := by
+          congr 1; omega
+        rwa [← this]
+  · exact ⟨e, hOld, hep, hec⟩
+
+-- ============================================================================
+-- WS-ZA (#951): splicing a node out of the tree
+-- ============================================================================
 
 
 -- ============================================================================
@@ -3264,6 +3439,46 @@ theorem moveNode_mentions (cdt : CapDerivationTree) (old new : SlotRef) (ref : S
 -- T4-G: descendantsOf fuel sufficiency
 -- ============================================================================
 
+/-- Y1-E: After folding `insert` over `newChildren`, the resulting HashSet
+    contains exactly the elements of the original HashSet plus the new elements.
+    Used to maintain the visited/acc sync invariant through BFS iterations. -/
+theorem foldl_insert_contains
+    (visited : Std.HashSet SlotRef) (newChildren : List SlotRef) (x : SlotRef) :
+    (newChildren.foldl (fun s c => s.insert c) visited).contains x = true ↔
+    visited.contains x = true ∨ x ∈ newChildren := by
+  induction newChildren generalizing visited with
+  | nil => simp [List.foldl]
+  | cons c cs ih =>
+    simp only [List.foldl, List.mem_cons]
+    rw [ih]
+    constructor
+    · rintro (h | h)
+      · rw [HashSet_contains_insert_iff] at h
+        rcases h with rfl | h
+        · right; left; rfl
+        · left; exact h
+      · right; right; exact h
+    · rintro (h | rfl | h)
+      · left; rw [HashSet_contains_insert_iff]; right; exact h
+      · left; exact HashSet_contains_insert_self _ _
+      · right; exact h
+
+/-- Y1-E: Sync invariant maintenance — if `visited` and `acc` are in sync,
+    then extending both with `newChildren` preserves sync. -/
+theorem sync_after_extend
+    (visited : Std.HashSet SlotRef) (acc newChildren : List SlotRef)
+    (hSync : ∀ x, x ∈ acc ↔ visited.contains x = true) :
+    ∀ x, x ∈ (acc ++ newChildren) ↔
+    (newChildren.foldl (fun s c => s.insert c) visited).contains x = true := by
+  intro x
+  rw [List.mem_append, foldl_insert_contains]
+  exact ⟨fun h => h.elim (fun ha => .inl ((hSync x).mp ha)) .inr,
+         fun h => h.elim (fun hv => .inl ((hSync x).mpr hv)) .inr⟩
+
+-- ============================================================================
+-- T4-G: descendantsOf fuel sufficiency
+-- ============================================================================
+
 /-- T4-G: Reachability via childrenOf — inductive definition of nodes
 reachable from a root through the CDT's child map. -/
 inductive CdtChildReachable (cdt : CapDerivationTree) : SlotRef → SlotRef → Prop where
@@ -3271,6 +3486,241 @@ inductive CdtChildReachable (cdt : CapDerivationTree) : SlotRef → SlotRef → 
   | trans : ∀ {root mid c}, CdtChildReachable cdt root mid →
       c ∈ cdt.childrenOf mid → CdtChildReachable cdt root c
 
+/-- T4-G: Unfolding lemma for descendantsOf.go at a cons queue step. -/
+theorem descendantsOf_go_cons (cdt : CapDerivationTree) (fuel : Nat)
+    (node : SlotRef) (rest : List SlotRef)
+    (visited : Std.HashSet SlotRef) (acc : List SlotRef) :
+    descendantsOf.go cdt (fuel + 1) (node :: rest) visited acc =
+    descendantsOf.go cdt fuel
+      (rest ++ (cdt.childrenOf node).filter (fun c => !visited.contains c))
+      ((cdt.childrenOf node).filter (fun c => !visited.contains c) |>.foldl (fun s c => s.insert c) visited)
+      (acc ++ (cdt.childrenOf node).filter (fun c => !visited.contains c)) := by
+  rfl
+
+
+/-- T4-G: Unfolding lemma for descendantsOf.go at an empty queue. -/
+theorem descendantsOf_go_nil (cdt : CapDerivationTree) (fuel : Nat)
+    (visited : Std.HashSet SlotRef) (acc : List SlotRef) :
+    descendantsOf.go cdt (fuel + 1) [] visited acc = acc := by
+  rfl
+
+/-- T4-G: BFS accumulator monotonicity — `descendantsOf.go` only adds to acc,
+never removes. -/
+theorem descendantsOf_go_acc_subset
+    (cdt : CapDerivationTree) (fuel : Nat) (queue : List SlotRef)
+    (visited : Std.HashSet SlotRef) (acc : List SlotRef) :
+    ∀ x ∈ acc, x ∈ descendantsOf.go cdt fuel queue visited acc := by
+  induction fuel generalizing queue visited acc with
+  | zero => intro x hx; exact hx
+  | succ n ih =>
+    intro x hx
+    cases queue with
+    | nil => rw [descendantsOf_go_nil]; exact hx
+    | cons node rest =>
+      rw [descendantsOf_go_cons]
+      exact ih (rest ++ (cdt.childrenOf node).filter (fun c => !visited.contains c))
+        ((cdt.childrenOf node).filter (fun c => !visited.contains c) |>.foldl (fun s c => s.insert c) visited)
+        (acc ++ (cdt.childrenOf node).filter (fun c => !visited.contains c))
+        x (List.mem_append_left _ hx)
+
+/-- T4-G: Direct children of root appear in descendantsOf result when
+fuel ≥ 1 and root is in the BFS queue. -/
+theorem descendantsOf_go_children_found
+    (cdt : CapDerivationTree) (fuel : Nat) (rest : List SlotRef)
+    (visited : Std.HashSet SlotRef) (acc : List SlotRef)
+    (root : SlotRef) (c : SlotRef)
+    (hChild : c ∈ cdt.childrenOf root)
+    (hNotInAcc : c ∉ acc)
+    (hSync : ∀ x, x ∈ acc ↔ visited.contains x = true) :
+    c ∈ descendantsOf.go cdt (fuel + 1) (root :: rest) visited acc := by
+  rw [descendantsOf_go_cons]
+  have hNotVis : visited.contains c = false := by
+    cases h : visited.contains c
+    · rfl
+    · exact absurd ((hSync c).mpr h) hNotInAcc
+  have hInNew : c ∈ (cdt.childrenOf root).filter (fun x => !visited.contains x) := by
+    simp only [List.mem_filter]
+    exact ⟨hChild, by simp [hNotVis]⟩
+  have hInNewAcc : c ∈ acc ++ (cdt.childrenOf root).filter (fun x => !visited.contains x) :=
+    List.mem_append_right _ hInNew
+  exact descendantsOf_go_acc_subset cdt fuel _ _ _ c hInNewAcc
+
+/-- T4-G: Direct children of the root are in the descendantsOf result,
+provided the CDT has at least one edge (ensuring fuel ≥ 1). -/
+theorem descendantsOf_children_subset
+    (cdt : CapDerivationTree) (root : SlotRef)
+    (c : SlotRef) (hChild : c ∈ cdt.childrenOf root)
+    (hEdges : cdt.edges.length > 0) :
+    c ∈ cdt.descendantsOf root := by
+  simp only [descendantsOf]
+  have hB := cdt.edges_length_le
+  obtain ⟨n, hn⟩ : ∃ n, cdt.edgeBound = n + 1 := ⟨cdt.edgeBound - 1, by omega⟩
+  rw [hn]
+  exact descendantsOf_go_children_found cdt n [] {} [] root c hChild
+    (fun h => nomatch h) (fun x => Iff.intro (fun h => nomatch h) (fun h => by simp at h))
+
+/-- T4-G: BFS monotonicity — adding more fuel does not lose results.
+If a node is found with fuel `n`, it is also found with fuel `n + k`. -/
+theorem descendantsOf_go_fuel_mono
+    (cdt : CapDerivationTree) (n : Nat) (queue : List SlotRef)
+    (visited : Std.HashSet SlotRef) (acc : List SlotRef)
+    (x : SlotRef) (hIn : x ∈ descendantsOf.go cdt n queue visited acc) :
+    ∀ k, x ∈ descendantsOf.go cdt (n + k) queue visited acc := by
+  induction n generalizing queue visited acc with
+  | zero =>
+    simp only [descendantsOf.go] at hIn
+    intro k
+    have : 0 + k = k := Nat.zero_add k
+    rw [this]; exact descendantsOf_go_acc_subset cdt k queue visited acc x hIn
+  | succ m ih =>
+    intro k
+    have hRw : m + 1 + k = (m + k) + 1 := by omega
+    cases queue with
+    | nil =>
+      rw [descendantsOf_go_nil] at hIn
+      rw [hRw, descendantsOf_go_nil]; exact hIn
+    | cons node rest =>
+      rw [descendantsOf_go_cons] at hIn
+      rw [hRw, descendantsOf_go_cons]
+      exact ih _ _ _ hIn k
+
+/-- T4-G: Core BFS property — if `node` is at the head of the queue,
+then all children of `node` end up in the BFS result (go processes
+the head and adds its unvisited children to both queue and acc).
+Requires visited/acc sync invariant: `∀ x, x ∈ acc ↔ visited.contains x`. -/
+theorem descendantsOf_go_head_children_found
+    (cdt : CapDerivationTree) (fuel : Nat) (rest : List SlotRef)
+    (visited : Std.HashSet SlotRef) (acc : List SlotRef)
+    (node : SlotRef) (c : SlotRef)
+    (hChild : c ∈ cdt.childrenOf node)
+    (hSync : ∀ x, x ∈ acc ↔ visited.contains x = true) :
+    c ∈ descendantsOf.go cdt (fuel + 1) (node :: rest) visited acc := by
+  rw [descendantsOf_go_cons]
+  by_cases hcAcc : c ∈ acc
+  · exact descendantsOf_go_acc_subset cdt fuel _ _ _ c (List.mem_append_left _ hcAcc)
+  · have hNotVis : visited.contains c = false := by
+      cases h : visited.contains c
+      · rfl
+      · exact absurd ((hSync c).mpr h) hcAcc
+    have hcNew : c ∈ (cdt.childrenOf node).filter (fun x => !visited.contains x) := by
+      simp only [List.mem_filter]
+      exact ⟨hChild, by simp [hNotVis]⟩
+    exact descendantsOf_go_acc_subset cdt fuel _ _ _ c (List.mem_append_right _ hcNew)
+
+/-- T4-G: Fuel bound for `descendantsOf` — with sufficient fuel, all
+direct children of the root are discovered. Combined with
+`descendantsOf_go_fuel_mono`, this establishes that increasing fuel
+never loses previously discovered nodes, providing the foundation
+for the fuel sufficiency argument. -/
+theorem descendantsOf_fuel_bound
+    (cdt : CapDerivationTree) (root : SlotRef)
+    (c : SlotRef) (hChild : c ∈ cdt.childrenOf root)
+    (fuel : Nat) (hFuel : fuel ≥ 1) :
+    c ∈ descendantsOf.go cdt fuel [root] {} [] := by
+  obtain ⟨k, hk⟩ : ∃ k, fuel = k + 1 := ⟨fuel - 1, by omega⟩
+  rw [hk]
+  exact descendantsOf_go_children_found cdt k [] {} [] root c hChild
+    (fun h => nomatch h) (fun x => Iff.intro (fun h => nomatch h) (fun h => by simp at h))
+
+/-- T4-G (M-CAP-2): `descendantsOf` with the default fuel (`edges.length`)
+discovers all direct children of the root, provided the CDT has at least one
+edge. Combined with `descendantsOf_go_fuel_mono` (fuel monotonicity) and
+`descendantsOf_go_acc_subset` (accumulator monotonicity), this provides the
+key ingredient for revocation completeness: every direct child of a revoked
+capability is included in the revocation set.
+
+**Scope note:** This theorem proves discovery of *direct* children (depth 1).
+The full multi-level fuel sufficiency (all transitive descendants via
+`CdtChildReachable` found with fuel = `edges.length`) requires a CDT acyclicity
+witness and an edge-counting argument showing that the BFS processes all
+non-leaf queue entries.  The U4-N infrastructure (`go_queue_pos_children_found`,
+`go_mem_children_found`) establishes the positional queue lemma: if a node is
+anywhere in the BFS queue and fuel exceeds its position, every child of that
+node appears in the result.  Combined with the existing BFS monotonicity
+lemmas, this reduces the transitive closure to a queue-exhaustion argument
+on acyclic CDTs.  The complete transitive closure proof (connecting
+`CdtChildReachable` depth to BFS fuel bounds) is deferred to the
+hardware-binding phase where concrete CDT size bounds are available.
+
+AI6-D (M-21): See TPI-DOC for full fuel sufficiency formal bridge
+(recorded as a post-1.0 hardening candidate; registered in
+`docs/REGISTERED_DEBT.md`, Registered debt index, C.1).
+`edgeWellFounded` (Model/Object/Structures.lean:1058)
+provides the inductive well-foundedness foundation: CDT edges form a
+well-founded relation on `SlotRef`, ensuring termination of any
+traversal. The depth-1 proof here is the base case; the inductive step
+connecting `CdtChildReachable` transitivity to BFS fuel bounds requires
+composing `edgeWellFounded` with the U4-N positional queue lemmas. -/
+theorem descendantsOf_fuel_sufficiency
+    (cdt : CapDerivationTree) (root : SlotRef)
+    (c : SlotRef) (hChild : c ∈ cdt.childrenOf root)
+    (hEdges : cdt.edges.length > 0) :
+    c ∈ cdt.descendantsOf root :=
+  descendantsOf_children_subset cdt root c hChild hEdges
+
+-- ============================================================================
+-- U4-N: descendantsOf transitive closure infrastructure
+-- ============================================================================
+
+/-- U4-N: Positional queue lemma — if `mid` sits behind `before` entries in the
+    BFS queue and the fuel exceeds `before.length`, then every child of `mid`
+    appears in the BFS result.  Proof by induction on `before`: the base case
+    delegates to `descendantsOf_go_head_children_found`; the step unfolds one
+    BFS iteration via `descendantsOf_go_cons` and reassociates the queue. -/
+theorem descendantsOf_go_queue_pos_children_found
+    (cdt : CapDerivationTree) (fuel : Nat) (before after : List SlotRef)
+    (visited : Std.HashSet SlotRef) (acc : List SlotRef)
+    (mid c : SlotRef) (hChild : c ∈ cdt.childrenOf mid)
+    (hFuel : fuel > before.length)
+    (hSync : ∀ x, x ∈ acc ↔ visited.contains x = true) :
+    c ∈ descendantsOf.go cdt fuel (before ++ mid :: after) visited acc := by
+  induction before generalizing fuel after visited acc with
+  | nil =>
+    simp only [List.nil_append]
+    obtain ⟨k, rfl⟩ : ∃ k, fuel = k + 1 := ⟨fuel - 1, by omega⟩
+    exact descendantsOf_go_head_children_found cdt k after visited acc mid c hChild hSync
+  | cons node before' ih =>
+    obtain ⟨k, rfl⟩ : ∃ k, fuel = k + 1 := ⟨fuel - 1, by omega⟩
+    show c ∈ descendantsOf.go cdt (k + 1) ((node :: before') ++ mid :: after) visited acc
+    rw [List.cons_append, descendantsOf_go_cons]
+    let newChildren := (cdt.childrenOf node).filter (fun c => !visited.contains c)
+    let visited' := newChildren.foldl (fun s c => s.insert c) visited
+    have hReassoc : (before' ++ mid :: after) ++ newChildren =
+        before' ++ mid :: (after ++ newChildren) := by
+      rw [List.append_assoc]; rfl
+    rw [hReassoc]
+    exact ih k (after ++ newChildren) visited' (acc ++ newChildren)
+      (by simp only [List.length_cons] at hFuel; omega)
+      (sync_after_extend visited acc newChildren hSync)
+
+/-- U4-N helper: decompose list membership into a prefix/suffix split. -/
+private theorem list_mem_split {a : α} {l : List α} (h : a ∈ l) :
+    ∃ s t, l = s ++ a :: t := by
+  induction l with
+  | nil => simp at h
+  | cons x xs ih =>
+    simp only [List.mem_cons] at h
+    rcases h with rfl | h'
+    · exact ⟨[], xs, rfl⟩
+    · obtain ⟨s, t, rfl⟩ := ih h'
+      exact ⟨x :: s, t, rfl⟩
+
+/-- U4-N: Queue membership variant — if `mid` is anywhere in the BFS queue
+    and the fuel is at least the queue length, then every child of `mid`
+    appears in the BFS result. Decomposes queue membership into a positional
+    split and delegates to `descendantsOf_go_queue_pos_children_found`. -/
+theorem descendantsOf_go_mem_children_found
+    (cdt : CapDerivationTree) (fuel : Nat) (queue : List SlotRef)
+    (visited : Std.HashSet SlotRef) (acc : List SlotRef)
+    (mid c : SlotRef)
+    (hMid : mid ∈ queue) (hChild : c ∈ cdt.childrenOf mid)
+    (hFuel : fuel ≥ queue.length)
+    (hSync : ∀ x, x ∈ acc ↔ visited.contains x = true) :
+    c ∈ descendantsOf.go cdt fuel queue visited acc := by
+  obtain ⟨before, after, rfl⟩ := list_mem_split hMid
+  apply descendantsOf_go_queue_pos_children_found cdt fuel before after visited acc mid c hChild
+  · simp only [List.length_append, List.length_cons] at hFuel; omega
+  · exact hSync
 
 -- ============================================================================
 -- AG8-E: childrenOf → edge bridge + CdtChildReachable → cdtReachable
@@ -3444,6 +3894,10 @@ def ofNat? : Nat → Option KernelObjectType
 theorem ofNat_toNat (t : KernelObjectType) : ofNat? t.toNat = some t := by
   cases t <;> rfl
 
+/-- R7-E/L-10: `toNat` is injective. -/
+theorem toNat_injective {a b : KernelObjectType} (h : a.toNat = b.toNat) : a = b := by
+  cases a <;> cases b <;> simp [toNat] at h <;> rfl
+
 /-- **WS-BP BP7.1: the kinds a DEVICE untyped may back.**
 
 A device untyped names MMIO, and a store to it is a command to a device, not a
@@ -3515,6 +3969,14 @@ theorem variants_count_exactly_ten :
 /- **Tombstone (WS-BP BP7.1)**: `variants_count_exactly_eight` and
 `variants_count_exactly_nine` are `variants_count_exactly_ten` above — the
 `frame` kind is the ninth and (`v0.36.12`) the `pageTable` kind the tenth. -/
+
+/-- WS-SM SM6.D, WS-BP BP7.1: every `KernelObjectType` value is one of the 10
+enumerated variants. -/
+theorem variants_total (k : KernelObjectType) :
+    k = .tcb ∨ k = .endpoint ∨ k = .notification ∨ k = .cnode ∨
+    k = .vspaceRoot ∨ k = .untyped ∨ k = .schedContext ∨ k = .reply ∨ k = .frame ∨
+    k = .pageTable := by
+  cases k <;> simp
 
 end KernelObjectType
 
@@ -3653,5 +4115,31 @@ sufficient for complete BFS traversal.
 
 Value: matches `maxObjects` (65536) from `Model/State.lean`. -/
 def maxCdtDepth : Nat := 65536
+
+/-- AG8-E: `addEdge` increases `edges.length` by exactly 1. This is the
+key building block for maintaining the CDT depth bound `edges.length ≤ maxCdtDepth`
+through operations: each `addEdge` call (invoked by `retypeFromUntyped`) adds
+exactly one edge, so the bound is maintained as long as the pre-operation
+count is strictly less than `maxCdtDepth`.
+
+Combined with `addEdge_preserves_edgeWellFounded_fresh` (acyclicity
+preservation), this provides the full maintenance argument for CDT depth bounds. -/
+theorem addEdge_edges_length (cdt : CapDerivationTree)
+    (parent child : SlotRef) (op : DerivationOp) :
+    (cdt.addEdge parent child op).edges.length = cdt.edges.length + 1 := by
+  simp [CapDerivationTree.addEdge_edges, List.length_cons]
+
+/-- AG8-E: CDT depth bound preservation through `addEdge`. If the CDT has
+strictly fewer than `maxCdtDepth` edges before adding, it has at most
+`maxCdtDepth` edges after. This is the per-operation maintenance lemma
+for the system-wide CDT depth invariant.
+
+**Proof**: `addEdge` increments `edges.length` by 1 (via `addEdge_edges_length`).
+If the pre-count is `< maxCdtDepth`, the post-count is `≤ maxCdtDepth`. -/
+theorem addEdge_maintains_depth_bound (cdt : CapDerivationTree)
+    (parent child : SlotRef) (op : DerivationOp)
+    (hBound : cdt.edges.length < maxCdtDepth) :
+    (cdt.addEdge parent child op).edges.length ≤ maxCdtDepth := by
+  rw [addEdge_edges_length]; omega
 
 end SeLe4n.Model

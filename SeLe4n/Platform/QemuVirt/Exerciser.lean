@@ -122,6 +122,11 @@ theorem qemuVirtExerciser_initialThreads :
     PlatformBinding.initialThreads (platform := QemuVirtExerciserPlatform) =
       PlatformBinding.initialThreads (platform := QemuVirtPlatform) := rfl
 
+/-- The exerciser's boot binds the shipped machine and boot root. -/
+theorem qemuVirtExerciser_bindMachineConfig (board : SeLe4n.MachineConfig) :
+    PlatformBinding.bindMachineConfig (platform := QemuVirtExerciserPlatform) board =
+      qemuVirtMachineConfig := rfl
+
 /-- WS-ZA ZA6.32: the exerciser's bound configuration serves `virt`'s lines,
     `qemuVirtGicSpiCount + 32`, the count the interrupt entry and the
     acknowledge refuse a line outside of. -/

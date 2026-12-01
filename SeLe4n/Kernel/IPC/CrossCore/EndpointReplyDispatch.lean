@@ -635,6 +635,30 @@ theorem applyReplyDonationOnCore_replenishQueueOnCore_of_not_mem (st st'' : Syst
     exact applyReplyDonationOnCore_replenishQueueOnCore_ne st st'' rid targetVtid _ c hObjInv
       (fun s hs => by rw [hHead] at hs; cases hs; exact hMem.1) hMem.2 h
 
+/-- WS-RR RR2.9 (frame): the cross-core donation return never advances the
+machine timer — the return writes objects, the settle writes release-queue
+state, and the deschedule writes run-queue slots.
+
+**WS-HP HP4.3**: re-keyed on the answered frame's head context, so the return's
+*source* is the holder the trigger resolves and its *destination* is the answered
+caller.  The frame statement is unchanged — which of the two threads the store
+names does not change what the store leaves alone. -/
+theorem applyReplyDonationOnCore_machine_eq
+    (st st'' : SystemState) (rid : SeLe4n.ReplyId) (targetVtid : SeLe4n.ValidThreadId)
+    (ownerHome : CoreId)
+    {keep : Bool} {executingCore : CoreId}
+    (h : applyReplyDonationOnCore st rid targetVtid ownerHome keep executingCore = .ok st'') :
+    st''.machine = st.machine := by
+  rcases applyReplyDonationOnCore_ok_decompose st st'' rid targetVtid ownerHome h with ⟨_, hPop⟩ | ⟨scId, holderVtid, n, st', _, _, hRet, hEq⟩ | ⟨_, _, _, -, -, -, hK⟩
+  rotate_right
+  · exact keepDonatedSchedContext_machine_eq hK
+  · exact popUnheldReplyHead_machine_eq hPop
+  · rw [hEq, descheduleReturnedHolder_congr_field (·.machine) keep executingCore _ _
+      (descheduleAtPlacement_machine_eq _ _)]
+    simp only [SchedContextOps.settleReturnedContext_machine]
+    exact returnDonatedSchedContext_machine_eq st st' holderVtid.val scId
+      targetVtid.val n hRet
+
 /-- WS-RR RR2.9 (frame): the cross-core donation return commits the
 single-core return's object store off the scheduler links — the settle
 writes only release-queue links (WS-ZA ZA6.33) and the deschedule only run-queue
@@ -1403,6 +1427,79 @@ def schedLockSet_endpointReplyOnCore (replier target : SeLe4n.ThreadId) (msg : I
 -- No `_write_only` / `_pairwise_le` restatement here, and that is deliberate: both
 -- are `schedFootprintOfCores_write_only` / `_pairwise_le` applied to this
 -- footprint's own arguments, so a consumer reaches for the shared lemma directly.
+
+/-- **WS-RR RR8.12 Cut C3a**: whenever the dispatch commits, the answered caller's
+home core is a run-queue write member — it is the head of the arm's own write set
+on both committing arms, since the reply leg wakes the caller there. -/
+theorem schedLockSet_endpointReplyOnCore_contains_target_runQueue_write
+    {keep : Bool}
+    (replier target : SeLe4n.ThreadId) (msg : IpcMessage) (executingCore : CoreId)
+    (st st' : SystemState) (sgi : Option (CoreId × SgiKind))
+    (hDisp : endpointReplyCrossCoreDispatch replier target msg executingCore st keep
+      = (st', .ok sgi)) :
+    (LockKey.runQueue (determineTargetCore st target), Concurrency.AccessMode.write)
+      ∈ schedLockSet_endpointReplyOnCore replier target msg executingCore st := by
+  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr ?_
+  unfold endpointReplyCrossCoreDispatch at hDisp
+  unfold endpointReplyDispatchWriteSet
+  cases hRep : endpointReplyOnCore replier target msg executingCore st with
+  | mk st1 res =>
+    rw [hRep] at hDisp
+    cases res with
+    | error e => simp at hDisp
+    | ok replySgi? =>
+      simp only [] at hDisp ⊢
+      cases hSrv : recordedReplyServer? st target with
+      | none =>
+        rw [hSrv] at hDisp
+        simp only [] at hDisp ⊢
+        cases hRid : answeredReplyObject? st target with
+        | none => simp
+        | some rid =>
+          rw [hRid] at hDisp
+          simp only [] at hDisp ⊢
+          cases hTV : SeLe4n.ThreadId.toValid? target with
+          | none => rw [hTV] at hDisp; simp at hDisp
+          | some targetV =>
+            rw [hTV] at hDisp
+            simp only [] at hDisp ⊢
+            cases hRet : applyReplyDonationOnCore st1 rid targetV
+                (determineTargetCore st1 target) keep executingCore with
+            | error e => rw [hRet] at hDisp; simp at hDisp
+            | ok st2 =>
+              have hB := applyReplyDonationOnCore_toBool_keep st1 rid targetV
+                (determineTargetCore st1 target) keep executingCore
+              cases hR0 : applyReplyDonationOnCore st1 rid targetV (determineTargetCore st1 target)
+              · rw [hRet, hR0] at hB; cases hB
+              · simp
+      | some expected =>
+        rw [hSrv] at hDisp
+        simp only [] at hDisp ⊢
+        cases hEV : SeLe4n.ThreadId.toValid? expected with
+        | none => rw [hEV] at hDisp; simp at hDisp
+        | some _ =>
+          rw [hEV] at hDisp
+          simp only [] at hDisp ⊢
+          cases hRid : answeredReplyObject? st target with
+          | none => simp
+          | some rid =>
+            rw [hRid] at hDisp
+            simp only [] at hDisp ⊢
+            cases hTV : SeLe4n.ThreadId.toValid? target with
+            | none => rw [hTV] at hDisp; simp at hDisp
+            | some targetV =>
+              rw [hTV] at hDisp
+              simp only [] at hDisp ⊢
+              cases hRet : applyReplyDonationOnCore st1 rid targetV
+                  (determineTargetCore st1 target) keep executingCore with
+              | error e => rw [hRet] at hDisp; simp at hDisp
+              | ok st2 =>
+                have hB := applyReplyDonationOnCore_toBool_keep st1 rid targetV
+                  (determineTargetCore st1 target) keep executingCore
+                cases hR0 : applyReplyDonationOnCore st1 rid targetV
+                    (determineTargetCore st1 target)
+                · rw [hRet, hR0] at hB; cases hB
+                · simp
 
 /-- **WS-RR RR8.12 Cut C3a (coverage, the deschedule)**: on the returning arm the
 footprint names the run-queue write lock of every core the pop's deschedule may

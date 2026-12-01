@@ -94,6 +94,12 @@ namespace savedRegsKeptExcept
 
 variable {W : SeLe4n.ThreadId → Prop}
 
+/-- A write of run-queue links and the scheduler alone. -/
+theorem of_runLinks_eq {pre post : SystemState}
+    (h : ∀ x, (post.getTcb? x).map TCB.withoutRunLinks = (pre.getTcb? x).map TCB.withoutRunLinks) :
+    savedRegsKeptExcept W pre post := fun t _ =>
+  TCB.map_proj_eq_of_map_withoutRunLinks_eq TCB.registerContext (h t)
+
 end savedRegsKeptExcept
 
 /-- **The preemption saves core `c`'s current thread alone**: the outgoing
@@ -848,6 +854,17 @@ theorem applyPriorityChangeOnCore_schedPointPrefix {e : CoreId} {base st st' : S
     (SchedContext.PriorityManagement.priorityRescheduleOnCore_state_cases _ _ _ _ _ _ h)⟩
   · rw [markKeyChangeFor_currentOnCore, migrateRunQueueBucketOnCore_currentOnCore, hU]
   · rw [markKeyChangeFor_machine, migrateRunQueueBucketOnCore_machine, hU]
+
+/-- WS-ZA ZA6.25: **a priority change writes no saved register but its
+scheduling point's**. -/
+theorem applyPriorityChangeOnCore_savedRegsWrittenFree {e : CoreId} {base st st' : SystemState}
+    {tid : SeLe4n.ThreadId} {tcb : TCB} {p : SeLe4n.Priority} {b : Bool}
+    {sgi? : Option (CoreId × Concurrency.SgiKind)} (hInv : st.objects.invExt)
+    (hFree : ∀ t, st.scheduler.currentOnCore e = some t → offCoreFree e base t)
+    (h : SchedContext.PriorityManagement.applyPriorityChangeOnCore st tid tcb p e b = .ok (st', sgi?)) :
+    savedRegsWrittenFree e base st st' := by
+  obtain ⟨_, P⟩ := applyPriorityChangeOnCore_schedPointPrefix (base := base) hInv h
+  exact P.writtenFree hFree
 
 /-- WS-ZA ZA6.28: **the priority write's prefix**: the checks read, then the
 priority change's. -/

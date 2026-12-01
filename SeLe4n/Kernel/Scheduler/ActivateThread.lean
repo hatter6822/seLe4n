@@ -169,6 +169,23 @@ theorem activateThreadOnCore_of_unlinked (st : SystemState) (c : CoreId)
     · rfl
   · rfl
 
+/-- **Until a link is set the step is the identity**: on a state in which no
+thread holds a yield link — every state before the yieldTo invocation exists,
+since boot sets none (`bootTcbShape`) and nothing else writes one — the
+activation leaves the state as it is. -/
+theorem activateThreadOnCore_of_noLinks (st : SystemState) (c : CoreId)
+    (h : ∀ tid t, st.getTcb? tid = some t → t.yieldToCode = 0) :
+    activateThreadOnCore st c = st :=
+  activateThreadOnCore_of_unlinked st c fun tid t _ hT => h tid t hT
+
+theorem activateThreadAt_of_noLinks (st : SystemState) (coreId : UInt64)
+    (h : ∀ tid t, st.getTcb? tid = some t → t.yieldToCode = 0) :
+    activateThreadAt st coreId = st := by
+  unfold activateThreadAt
+  split
+  · exact activateThreadOnCore_of_noLinks st _ h
+  · rfl
+
 /-- **The linked case is the completion**: on a current thread linked to a
 context, the activation is `completeYieldTo` of it with the bank mirroring the
 two registers. -/
@@ -243,6 +260,10 @@ theorem activateThreadOnCore_eq_objects_machine (st : SystemState) (c : CoreId) 
 
 theorem activateThreadOnCore_scheduler (st : SystemState) (c : CoreId) :
     (activateThreadOnCore st c).scheduler = st.scheduler := by
+  rw [activateThreadOnCore_eq_objects_machine]
+
+theorem activateThreadOnCore_tlbShootdown (st : SystemState) (c : CoreId) :
+    (activateThreadOnCore st c).tlbShootdown = st.tlbShootdown := by
   rw [activateThreadOnCore_eq_objects_machine]
 
 /-- The activation's machine: its input's, or core `c`'s bank with the two
@@ -323,6 +344,23 @@ theorem activateThreadOnCore_declassificationTaint (st : SystemState) (c : CoreI
     (activateThreadOnCore st c).declassificationTaint = st.declassificationTaint :=
   (activateThreadOnCore_tableReferenceFrame st c hInv).declassificationTaint
 
+theorem activateThreadAt_declassificationTaint (st : SystemState) (coreId : UInt64)
+    (hInv : st.objects.invExt) :
+    (activateThreadAt st coreId).declassificationTaint = st.declassificationTaint := by
+  unfold activateThreadAt
+  split
+  · exact activateThreadOnCore_declassificationTaint st _ hInv
+  · rfl
+
+/-- The activation writes threads and contexts alone. -/
+theorem activateThreadOnCore_writesTcbScOnly (st : SystemState) (c : CoreId)
+    (hInv : st.objects.invExt) : SystemState.writesTcbScOnly (activateThreadOnCore st c) st := by
+  rcases activateThreadOnCore_objects st c with h | ⟨tid, _, h⟩
+  · exact fun x => Or.inl (by rw [h])
+  · intro x
+    rw [h]
+    exact SystemState.completeYieldTo_writesTcbScOnly st tid hInv x
+
 /-- The linked case is a run-queue stage: the completion
 (`completeYieldTo_runQueueStage`), then the bank, which no stage reads. -/
 theorem completeCurrentYield_runQueueStage (st : SystemState) (c : CoreId)
@@ -342,6 +380,19 @@ theorem activateThreadOnCore_runQueueStage (st : SystemState) (c : CoreId) :
   rcases activateThreadOnCore_cases st c with h | ⟨tid, t, k, _, _, _, h⟩ <;> rw [h]
   · exact .refl st
   · exact completeCurrentYield_runQueueStage st c tid ⟨k⟩
+
+theorem activateThreadAt_runQueueStage (st : SystemState) (coreId : UInt64) :
+    SystemState.RunQueueStage st (activateThreadAt st coreId) := by
+  unfold activateThreadAt
+  split
+  · exact activateThreadOnCore_runQueueStage st _
+  · exact .refl st
+
+/-- **The activation keeps the yield links in agreement.** -/
+theorem activateThreadOnCore_preserves_yieldLinksAgree (st : SystemState) (c : CoreId)
+    (hInv : st.objects.invExt) (hR : st.runQueueRefined) (hY : st.yieldLinksAgree) :
+    (activateThreadOnCore st c).yieldLinksAgree :=
+  (activateThreadOnCore_runQueueStage st c).1.yield hInv hR hY
 
 /-- **The activation is confined to its core**: of the per-core slots it writes
 core `c`'s register bank alone, and no scheduler slot. -/

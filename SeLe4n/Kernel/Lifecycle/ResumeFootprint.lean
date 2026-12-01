@@ -210,4 +210,11 @@ theorem schedLockSet_resumeThreadOnCore_replenishQueue_iff (st : SystemState)
       c ∈ resumeThreadOnCoreReplenishCores st vtid :=
   mem_schedFootprintOfCores_replenishQueue_iff _ _ _
 
+/-- `v0.35.167`: ...and the executing core's, which the local reschedule writes. -/
+theorem schedLockSet_resumeThreadOnCore_contains_executing_runQueue_write (st : SystemState)
+    (vtid : SeLe4n.ValidThreadId) (executingCore : CoreId) :
+    (LockKey.runQueue executingCore, Concurrency.AccessMode.write)
+      ∈ schedLockSet_resumeThreadOnCore st vtid executingCore :=
+  (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr (by simp [resumeThreadOnCoreWriteSet])
+
 end SeLe4n.Kernel

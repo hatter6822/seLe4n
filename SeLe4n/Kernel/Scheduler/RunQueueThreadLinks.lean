@@ -372,6 +372,13 @@ theorem runQueueRefined_of_frame {st st' : SystemState}
   rw [hQ, hE]
   exact ⟨hc.1, fun t => (hL c t).trans (hc.2 t)⟩
 
+/-- ...in particular one that writes neither the objects nor the scheduler. -/
+theorem runQueueRefined_of_objects_scheduler_eq {st st' : SystemState}
+    (hO : st'.objects = st.objects) (hS : st'.scheduler = st.scheduler)
+    (h : st.runQueueRefined) : st'.runQueueRefined :=
+  runQueueRefined_of_frame (fun c t => runLinkOn_of_objects hO c t)
+    (congrArg SchedulerState.runQueue hS) (congrArg SchedulerState.runQueueEnds hS) h
+
 theorem runLinkOn_queued_iff (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) :
     (st.runLinkOn c t).queued = true ↔
       ∃ tcb, st.getTcb? t = some tcb ∧ tcb.runCoreCode = c.val + 1 := by
@@ -588,6 +595,12 @@ theorem link_of_mem (h : st.runQueueRefinedOnCore c) {t : SeLe4n.ThreadId}
   exact RunQueue.queuedLink_of_contains
     (((st.scheduler.runQueueOnCore c).mem_toList_iff_mem t).mp ht)
 
+/-- A thread on the queue is a TCB queued on this core. -/
+theorem tcb_of_contains (h : st.runQueueRefinedOnCore c) {t : SeLe4n.ThreadId}
+    (ht : (st.scheduler.runQueueOnCore c).contains t = true) :
+    ∃ tcb, st.getTcb? t = some tcb ∧ tcb.runCoreCode = c.val + 1 :=
+  (runLinkOn_queued_iff st c t).mp (by rw [h.contains]; exact ht)
+
 theorem head (h : st.runQueueRefinedOnCore c) :
     (st.scheduler.runQueueEndsOnCore c).head = (st.scheduler.runQueueOnCore c).head := by
   rw [h.1]; rfl
@@ -631,6 +644,22 @@ theorem bucket_walk_eq (h : st.runQueueRefinedOnCore c) (p : SeLe4n.Priority) :
     (fun x hx => by dsimp only; rw [h.link_of_mem (hmem x hx)])).mpr (hL.bucket p)
   rw [h.size, h.buckets, RunQueue.atPriority_eq]
   exact hq.walk_eq (Nat.le_trans (List.length_filter_le _ _) (Nat.le_of_eq hL.length))
+
+/-- A thread's priority, read from its TCB, is the queue's. -/
+theorem priorityOf (h : st.runQueueRefinedOnCore c) (t : SeLe4n.ThreadId) :
+    (if (st.runLinkOn c t).queued then some (st.runLinkOn c t).prio else none) =
+      (st.scheduler.runQueueOnCore c).priorityOf t := by
+  rw [h.2 t]
+  unfold RunQueue.priorityOf
+  cases hc : (st.scheduler.runQueueOnCore c).contains t
+  · rw [RunQueue.queuedLink_of_not_contains hc]; rfl
+  · rw [RunQueue.queuedLink_of_contains hc]
+    simp [show (RunQueue.linkOf (st.scheduler.runQueueOnCore c).links t).queued = true from hc]
+
+/-- The priority read from the threads' links is the queue's. -/
+theorem queuedPriorityOn (h : st.runQueueRefinedOnCore c) (t : SeLe4n.ThreadId) :
+    st.queuedPriorityOn c t = (st.scheduler.runQueueOnCore c).priorityOf t :=
+  h.priorityOf t
 
 /-- The walk along the threads' links is the queue's list. -/
 theorem runQueueWalk_eq (h : st.runQueueRefinedOnCore c) :
@@ -1002,6 +1031,30 @@ theorem runEnqueueAdmits_isSome {st : SystemState} {c : CoreId} {t : SeLe4n.Thre
   | none => rw [hT] at h; cases h
   | some _ => rfl
 
+/-- A thread is admitted on `c` exactly when it is a TCB its links queue on no
+other core. -/
+theorem runEnqueueAdmits_iff {st : SystemState} {c : CoreId} {t : SeLe4n.ThreadId}
+    (hT : (st.getTcb? t).isSome) (hI : Kernel.isIdleThreadId t = false) :
+    st.runEnqueueAdmits c t = true ↔ ∀ c', c' ≠ c → st.queuedOn c' t = false := by
+  obtain ⟨tcb, hTcb⟩ := Option.isSome_iff_exists.mp hT
+  unfold runEnqueueAdmits runLinksAdmit queuedOn
+  rw [hI, Bool.not_false, Bool.true_and]
+  simp only [hTcb, Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, beq_eq_false_iff_ne]
+  constructor
+  · rintro ((h1 | h0) | hlt) c' hne he
+    · exact hne (Fin.ext (by omega))
+    · omega
+    · have := c'.isLt; omega
+  · intro hN
+    by_cases h0 : tcb.runCoreCode = 0
+    · exact Or.inl (Or.inr h0)
+    · by_cases hlt : Concurrency.numCores < tcb.runCoreCode
+      · exact Or.inr hlt
+      · refine Or.inl (Or.inl ?_)
+        by_cases hc : (⟨tcb.runCoreCode - 1, by omega⟩ : CoreId) = c
+        · rw [← hc]; show tcb.runCoreCode = tcb.runCoreCode - 1 + 1; omega
+        · exact absurd (show tcb.runCoreCode = tcb.runCoreCode - 1 + 1 by omega) (hN _ hc)
+
 theorem runEnqueueOnCore_queuedOn (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) (c' : CoreId) (y : SeLe4n.ThreadId) :
     (st.runEnqueueOnCore c t p).queuedOn c' y =
@@ -1156,6 +1209,34 @@ theorem runEnqueueAdmits_rewriteObject_tcb {st : SystemState} {tid : SeLe4n.Thre
   · rw [rewriteObject_getTcb?_ne st _ _ h hInv x
       (fun he => hx (SeLe4n.ThreadId.toObjId_injective _ _ he.symm))]
 
+/-- A SchedContext rewrite keeps every thread's admission: the rewritten key
+held a SchedContext, so no thread lives there. -/
+theorem runEnqueueAdmits_rewriteObject_schedContext {st : SystemState}
+    {scId : SeLe4n.SchedContextId} {sc : SchedContext} {new : KernelObject}
+    (h : st.rewriteAdmissible scId.toObjId new) (hInv : st.objects.invExt)
+    (hSc : st.getSchedContext? scId = some sc) (c : CoreId) (x : SeLe4n.ThreadId) :
+    (st.rewriteObject scId.toObjId new h).runEnqueueAdmits c x = st.runEnqueueAdmits c x := by
+  by_cases hx : scId.toObjId = x.toObjId
+  · have hNone : st.getTcb? x = none := by
+      cases hT : st.getTcb? x with
+      | none => rfl
+      | some t =>
+        have h1 := (getTcb?_eq_some_iff st x t).mp hT
+        have h2 := (getSchedContext?_eq_some_iff st scId sc).mp hSc
+        rw [hx, h1] at h2; cases h2
+    have hA : st.runEnqueueAdmits c x = false := by
+      unfold runEnqueueAdmits runLinksAdmit; rw [hNone]; simp
+    rw [hA]
+    unfold runEnqueueAdmits runLinksAdmit
+    unfold getTcb?
+    rw [← hx, rewriteObject_objects_self st _ _ h hInv]
+    obtain ⟨old, hOld, hTy, _⟩ := h
+    rw [(getSchedContext?_eq_some_iff st scId sc).mp hSc] at hOld
+    cases hOld
+    cases new <;> first | (dsimp only; exact Bool.and_false _) | cases hTy
+  · unfold runEnqueueAdmits runLinksAdmit
+    rw [rewriteObject_getTcb?_ne st _ _ h hInv x hx]
+
 /-- An enqueue on `c` adds at most `t` to `c`'s queue. -/
 theorem runEnqueueOnCore_mem_runQueueOnCore_self {st : SystemState} {c : CoreId}
     {t x : SeLe4n.ThreadId} {p : SeLe4n.Priority}
@@ -1165,6 +1246,23 @@ theorem runEnqueueOnCore_mem_runQueueOnCore_self {st : SystemState} {c : CoreId}
   split at h
   · rwa [runEnqueueAdmitted_runQueueOnCore_self, RunQueue.mem_insert] at h
   · exact Or.inl h
+
+/-- Under the link agreement an enqueue leaves a thread queued on some core: on
+`c` when admitted, and otherwise on the core its links already name. -/
+theorem runEnqueueOnCore_queued_somewhere {st : SystemState} {c : CoreId} {t : SeLe4n.ThreadId}
+    (p : SeLe4n.Priority) (hR : st.runQueueRefined) (hT : (st.getTcb? t).isSome)
+    (hI : Kernel.isIdleThreadId t = false) :
+    ∃ c', t ∈ (st.runEnqueueOnCore c t p).scheduler.runQueueOnCore c' := by
+  cases hA : st.runEnqueueAdmits c t
+  · rw [runEnqueueOnCore_of_not_admits p hA]
+    refine Classical.byContradiction fun hNo => ?_
+    have hAll : ∀ c', c' ≠ c → (st.scheduler.runQueueOnCore c').contains t = false :=
+      fun c' _ => Bool.eq_false_iff.mpr fun hc => hNo ⟨c', hc⟩
+    rw [runEnqueueAdmits_of_refined hR hT hAll hI] at hA
+    cases hA
+  · refine ⟨c, ?_⟩
+    rw [runEnqueueOnCore_runQueueOnCore_self p hA, RunQueue.mem_insert]
+    exact Or.inr rfl
 
 theorem runAppendLinks_objects_invExt (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) (hInv : st.objects.invExt) :
@@ -1191,6 +1289,10 @@ theorem runAppendLinks_objects_invExtK (st : SystemState) (c : CoreId) (t : SeLe
     (st.runAppendLinks c t p).objects.invExtK :=
   updateTcbAtCode_objects_invExtK _ _ _ (updateTcbAtCode_objects_invExtK _ _ _
     (mapTcbInPlace_objects_invExtK _ _ _ hK))
+
+theorem runAppendOnCore_objects (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) : (st.runAppendOnCore c t p).objects = (st.runAppendLinks c t p).objects :=
+  rfl
 
 theorem runAppendOnCore_runQueueEndsOnCore (st : SystemState) (c c' : CoreId)
     (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) :
@@ -3166,6 +3268,14 @@ theorem RunQueueEntryStageOn.trans {L : SeLe4n.ObjId → Prop} {st st' st'' : Sy
     let ⟨h', r'⟩ := h1.1.links h r
     h2.2 h' r' r'' (h1.2 h r r' d)⟩
 
+/-- The link half and the placement half from a state with the three
+properties. -/
+theorem RunQueueEntryStageOn.of_inv {L : SeLe4n.ObjId → Prop} {st st' : SystemState}
+    (hL : RunQueueLinkStageOn L st st')
+    (H : st.objects.invExt → st.runQueueRefined → st.currentDequeuedUnique →
+      RunQueueEntryStageOn L st st') : RunQueueEntryStageOn L st st' :=
+  ⟨hL, fun h r r' d => (H h r d).2 h r r' d⟩
+
 /-- An entry that links only threads of `L` from a state whose object store
 keeps its invariant. -/
 theorem RunQueueEntryStageOn.of_invExt {L : SeLe4n.ObjId → Prop} {st st' : SystemState}
@@ -3226,20 +3336,6 @@ def RunQueueSwitchStage (c : CoreId) (st st' : SystemState) : Prop :=
     st.objects.invExt → st.runQueueRefined → st'.runQueueRefined →
     st.currentDequeuedUniqueExcept e → st'.currentDequeuedUniqueExcept e') ∧
   (st.objects.invExt → st.runQueueRefined → StateMono st st')
-
-/-- A dispatch is a switch. -/
-theorem RunQueueDispatchStage.switch {c : CoreId} {st st' : SystemState}
-    (h : RunQueueDispatchStage c st st') : RunQueueSwitchStage c st st' :=
-  ⟨h.1, fun e e' he _ => h.2.1 e e' he, h.2.2⟩
-
-/-- A stage before a switch is part of it. -/
-theorem RunQueueStage.switch {c : CoreId} {st st' st'' : SystemState}
-    (h1 : RunQueueStage st st') (h2 : RunQueueSwitchStage c st' st'') :
-    RunQueueSwitchStage c st st'' :=
-  ⟨h1.1.trans h2.1, fun e e' he hb h r r'' d =>
-    let ⟨h', r'⟩ := h1.1 h r
-    h2.2.1 e e' he hb h' r' r'' (h1.2.1 e h r r' d),
-    fun h r => let ⟨h', r'⟩ := h1.1 h r; (h1.2.2 h r).trans (h2.2.2 h' r')⟩
 
 /-- A stage after a switch is part of it. -/
 theorem RunQueueSwitchStage.trans_stage {c : CoreId} {st st' st'' : SystemState}
@@ -3630,6 +3726,38 @@ theorem currentDequeuedUniqueExcept_updateTcb_offWrite {st : SystemState} {e : O
     cases hT : st.getTcb? tid with
     | none => rw [hT] at hy; cases hy
     | some x => rw [hT] at hy; cases hy; exact hCo x hT
+
+/-- **An object stored over a thread no core runs and no queue holds** — the
+destroy path's retype of a descheduled thread: the thread is gone, every other
+thread keeps its TCB, and a TCB stored in its place is coherent.  The property
+holds whatever point is open, the destroyed thread being no idle thread. -/
+theorem currentDequeuedUniqueExcept_insert_offTcb {st st' : SystemState}
+    {e : Option SchedPoint} {k : SeLe4n.ObjId} {obj : KernelObject} {x : TCB}
+    (hInv : st.objects.invExt) (hO : st'.objects = st.objects.insert k obj)
+    (hC : st'.scheduler.currentCode = st.scheduler.currentCode)
+    (hL : ∀ c u, st'.runLinkOn c u = st.runLinkOn c u)
+    (hk : x.tid.toObjId = k)
+    (hD : st.currentDequeuedUniqueExcept e) (hNC : st.currentNowhere x.tid)
+    (hNQ : ∀ c, st.queuedOn c x.tid = false) (hNI : Kernel.isIdleThreadId x.tid = false)
+    (hNew : ∀ y, objTcb? (some obj) = some y → y.Coherent) :
+    st'.currentDequeuedUniqueExcept e := by
+  have key : ∀ t, st'.getTcb? t =
+      if k = t.toObjId then objTcb? (some obj) else st.getTcb? t := fun t => by
+    rw [getTcb?_eq_objTcb?, getTcb?_eq_objTcb?, hO]
+    simp only [RHTable_getElem?_eq_get?]
+    split
+    · rename_i hk; subst hk; rw [RHTable.getElem?_insert_self st.objects _ obj hInv]
+    · rename_i hk
+      rw [RHTable.getElem?_insert_ne st.objects _ _ obj (fun hb => hk (eq_of_beq hb)) hInv]
+  have hNe : ∀ u, u ≠ x.tid → st'.getTcb? u = st.getTcb? u := fun u hu => by
+    rw [key, if_neg (fun h => hu (ThreadId.toObjId_injective _ _ (hk.trans h)).symm)]
+  refine currentDequeuedUniqueExcept_of_offWrite hD hNC hNQ hC hL hNI (fun u hu => ?_)
+    (fun u c' hu hh y hy => hh y (by rw [← hNe u hu]; exact hy)) (fun y hy => ?_)
+  · refine ⟨fun ⟨z, hz, hr⟩ => ⟨z, by rw [hNe u hu]; exact hz, hr⟩,
+      fun hc z hz => hc z (by rw [← hNe u hu]; exact hz),
+      fun ⟨z, hz, ha⟩ => ⟨z, by rw [hNe u hu]; exact hz, ha⟩⟩
+  · rw [key, if_pos hk.symm] at hy
+    exact hNew y hy
 
 /-- A typed read-modify-write keeping a thread's run-queue entries keeps
 every thread's. -/

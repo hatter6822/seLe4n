@@ -149,6 +149,11 @@ builds an in-flight context from. -/
 def ofRegisterFile (rf : SeLe4n.RegisterFile) : InFlightContext :=
   ⟨rf.x0, rf.x1, rf.x2, rf.x3, rf.x4, rf.x5, rf.x6, rf.x7, rf.x8, rf.x9, rf.x10, rf.x11, rf.x12, rf.x13, rf.x14, rf.x15, rf.x16, rf.x17, rf.x18, rf.x19, rf.x20, rf.x21, rf.x22, rf.x23, rf.x24, rf.x25, rf.x26, rf.x27, rf.x28, rf.x29, rf.x30, rf.sp, rf.pc, rf.pstate, rf.tpidr⟩
 
+/-- A context built from a file snapshots back to that file. -/
+@[simp] theorem snapshot_ofRegisterFile (rf : SeLe4n.RegisterFile) :
+    (ofRegisterFile rf).snapshot = rf := by
+  cases rf; rfl
+
 /-- **The syscall number the trap carries**: seL4-MCS's number of the syscall
 `x7` names (`Syscall.number`, `Call` 1 … `Yield` 11; the register holds its
 negation), as the `u32` the HAL dispatches on.  Exact only for a word that

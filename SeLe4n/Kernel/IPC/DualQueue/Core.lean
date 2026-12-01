@@ -119,6 +119,30 @@ theorem storeTcbQueueLinks_notification_backward
     st.objects[oid]? = some (.notification ntfn) :=
   modifyTcb_notification_backward oid ntfn hObjInv hStep hNtfn
 
+/-- IPC de-threading D3: `storeTcbQueueLinks` preserves `.reply` objects backward
+(it only writes a TCB).  Mirror of `storeTcbQueueLinks_notification_backward`. -/
+theorem storeTcbQueueLinks_reply_backward
+    (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (prev : Option SeLe4n.ThreadId) (pprev : Option QueuePPrev) (next : Option SeLe4n.ThreadId)
+    (oid : SeLe4n.ObjId) (r : SeLe4n.Kernel.Reply)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbQueueLinks st tid prev pprev next = .ok st')
+    (hReply : st'.objects[oid]? = some (.reply r)) :
+    st.objects[oid]? = some (.reply r) := by
+  by_cases hEq : oid = tid.toObjId
+  · subst hEq; unfold storeTcbQueueLinks modifyTcb at hStep
+    cases hLookup : lookupTcb st tid with
+    | none => simp [hLookup] at hStep
+    | some tcb =>
+      simp only [hLookup] at hStep
+      cases hStore : storeObject tid.toObjId (.tcb (tcbWithQueueLinks tcb prev pprev next)) st with
+      | error e => simp [hStore] at hStep
+      | ok pair =>
+        simp only [hStore] at hStep
+        have := Except.ok.inj hStep; subst this
+        rw [storeObject_objects_eq' st tid.toObjId _ pair hObjInv hStore] at hReply; cases hReply
+  · rw [storeTcbQueueLinks_preserves_objects_ne st st' tid prev pprev next oid hEq hObjInv hStep] at hReply; exact hReply
+
 /-- IPC de-threading D3: `storeTcbQueueLinks` exact-preserves a present `.reply`
 object forward (it writes only the TCB at `tid.toObjId`, which held a TCB — never
 the reply slot).  Forward dual of `storeTcbQueueLinks_reply_backward`. -/
@@ -185,6 +209,36 @@ theorem storeTcbQueueLinks_tcb_cpuAffinity_backward
     ∃ tcb, st.objects[anyTid.toObjId]? = some (.tcb tcb) ∧ tcb.cpuAffinity = tcb'.cpuAffinity := by
   by_cases hEq : anyTid.toObjId = tid.toObjId
   · -- Target: queue links changed but cpuAffinity preserved
+    unfold storeTcbQueueLinks modifyTcb at hStep
+    cases hLookup : lookupTcb st tid with
+    | none => simp [hLookup] at hStep
+    | some origTcb =>
+      simp only [hLookup] at hStep
+      cases hStore : storeObject tid.toObjId (.tcb (tcbWithQueueLinks origTcb prev pprev next)) st with
+      | error e => simp [hStore] at hStep
+      | ok pair =>
+        simp only [hStore] at hStep
+        have := Except.ok.inj hStep; subst this
+        rw [hEq, storeObject_objects_eq' st tid.toObjId _ pair hObjInv hStore] at hTcb'
+        simp at hTcb'; subst hTcb'
+        exact ⟨origTcb, hEq ▸ lookupTcb_some_objects st tid origTcb hLookup, rfl⟩
+  · -- Non-target: object unchanged
+    rw [storeTcbQueueLinks_preserves_objects_ne st st' tid prev pprev next anyTid.toObjId hEq hObjInv hStep] at hTcb'
+    exact ⟨tcb', hTcb', rfl⟩
+
+/-- `storeTcbQueueLinks` preserves `pendingMessage` for all TCBs. At the target,
+`tcbWithQueueLinks` only modifies queue link fields; at non-targets, the object
+is unchanged. -/
+theorem storeTcbQueueLinks_tcb_pendingMessage_backward
+    (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (prev : Option SeLe4n.ThreadId) (pprev : Option QueuePPrev) (next : Option SeLe4n.ThreadId)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbQueueLinks st tid prev pprev next = .ok st')
+    (anyTid : SeLe4n.ThreadId) (tcb' : TCB)
+    (hTcb' : st'.objects[anyTid.toObjId]? = some (.tcb tcb')) :
+    ∃ tcb, st.objects[anyTid.toObjId]? = some (.tcb tcb) ∧ tcb.pendingMessage = tcb'.pendingMessage := by
+  by_cases hEq : anyTid.toObjId = tid.toObjId
+  · -- Target: queue links changed but pendingMessage preserved
     unfold storeTcbQueueLinks modifyTcb at hStep
     cases hLookup : lookupTcb st tid with
     | none => simp [hLookup] at hStep
@@ -1554,6 +1608,62 @@ private theorem BackLinksKept.insert_tcb_step {base T : RHTable SeLe4n.ObjId Ker
     BackLinksKept base (T.insert k₀ (.tcb t')) :=
   hF.insert_step (by rw [hAt]; simp only [Option.map_some, KernelObject.tableBackLinks, hW])
 
+/-- The splice writes only threads over threads and an endpoint over itself with
+its queues changed, so every slot keeps its table back-links. -/
+theorem endpointQueueRemove_tableBackLinks
+    (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool) (tid : SeLe4n.ThreadId)
+    (st st' : SystemState) (hInv : st.objects.invExt)
+    (h : endpointQueueRemove endpointId isReceiveQ tid st = .ok st') (oid : SeLe4n.ObjId) :
+    (st'.objects[oid]?).map KernelObject.tableBackLinks =
+      (st.objects[oid]?).map KernelObject.tableBackLinks := by
+  rw [RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?]
+  refine (?_ : BackLinksKept st.objects st'.objects).2 oid
+  unfold endpointQueueRemove SystemState.getObject? at h
+  cases hObj : st.objects[endpointId]? with
+  | none => simp [hObj] at h
+  | some obj => cases obj with
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+      simp [hObj] at h
+    | endpoint ep =>
+      simp only [hObj] at h
+      cases hTcbLk : lookupTcb st tid with
+      | none => simp [hTcbLk] at h
+      | some tcb =>
+        simp only [hTcbLk, Except.ok.injEq] at h
+        subst h
+        simp only []
+        have hEpAt : st.objects.get? endpointId = some (.endpoint ep) := by
+          rw [← RHTable_getElem?_eq_get?]; exact hObj
+        have hTidAt : st.objects.get? tid.toObjId = some (.tcb tcb) := by
+          rw [← RHTable_getElem?_eq_get?]
+          exact lookupTcb_some_objects st tid tcb hTcbLk
+        have hBase : BackLinksKept st.objects st.objects := ⟨hInv, fun _ => rfl⟩
+        have hStep : ∀ T, BackLinksKept st.objects T → ∀ q : IntrusiveQueue,
+            BackLinksKept st.objects ((T.insert endpointId
+              (.endpoint (if isReceiveQ then ep.withReceiveQ q else ep.withSendQ q))).insert
+              tid.toObjId (.tcb (tcbWithQueueLinks tcb none none none))) := fun T hT q =>
+          have h1 := hT.insert_step (k₀ := endpointId)
+            (v₀ := .endpoint (if isReceiveQ then ep.withReceiveQ q else ep.withSendQ q))
+            (by rw [hT.2, hEpAt]; cases isReceiveQ <;> rfl)
+          h1.insert_step (by rw [h1.2, hTidAt]; rfl)
+        refine hStep _ ?_ _
+        repeat (first
+          | exact hBase
+          | (apply BackLinksKept.insert_tcb_step
+             case hAt => assumption
+             case hW => rfl)
+          | split)
+
+/-- **The timeout splice keeps the table back-links**: every slot keeps its
+back-links (`endpointQueueRemove_tableBackLinks`). -/
+theorem endpointQueueRemove_tableReferenceFrame
+    {endpointId : SeLe4n.ObjId} {isReceiveQ : Bool} {tid : SeLe4n.ThreadId}
+    {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : endpointQueueRemove endpointId isReceiveQ tid st = .ok st') :
+    SystemState.TableReferenceFrame st st' :=
+  .of_map_tableBackLinks
+    (endpointQueueRemove_tableBackLinks endpointId isReceiveQ tid st st' hInv h)
+
 /-- WS-OD OD1.4: the SchedContext instance, forwards — `donationOwnerValid`'s
     first clause names a SchedContext in the pre-state. -/
 theorem endpointQueueRemove_schedContext_forward
@@ -1715,6 +1825,50 @@ end EndpointQueueRemoveRegCtx
 -- AE4-E (U-24/IPC-02): endpointQueueRemove fallback unreachability
 -- ============================================================================
 
+/-- AE4-E (U-24/IPC-02): Under doubly-linked queue link integrity, the
+predecessor TCB lookup in `endpointQueueRemove` always succeeds.
+
+The hypothesis `hReverseInt` is the reverse direction of
+`tcbQueueLinkIntegrity` (defined in IPC/Invariant/Defs.lean):
+  b.queuePrev = some a → a exists as TCB ∧ a.queueNext = some b
+
+This proves that the fallback `| _ => objs` at the predecessor patch
+is unreachable under the IPC invariant. -/
+theorem queueRemove_predecessor_exists
+    (st : SystemState) (tid : SeLe4n.ThreadId) (prevTid : SeLe4n.ThreadId)
+    (tcb : TCB)
+    (hReverseInt : ∀ (b : SeLe4n.ThreadId) (tcbB : TCB),
+      st.objects[b.toObjId]? = some (.tcb tcbB) →
+      ∀ (a : SeLe4n.ThreadId), tcbB.queuePrev = some a →
+        ∃ tcbA, st.objects[a.toObjId]? = some (.tcb tcbA) ∧ tcbA.queueNext = some b)
+    (hTcb : st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hPrev : tcb.queuePrev = some prevTid) :
+    ∃ prevTcb, st.objects[prevTid.toObjId]? = some (.tcb prevTcb) := by
+  have ⟨prevTcb, hPrevObj, _⟩ := hReverseInt tid tcb hTcb prevTid hPrev
+  exact ⟨prevTcb, hPrevObj⟩
+
+/-- AE4-E (U-24/IPC-02): Under doubly-linked queue link integrity, the
+successor TCB lookup in `endpointQueueRemove` always succeeds.
+
+The hypothesis `hForwardInt` is the forward direction of
+`tcbQueueLinkIntegrity` (defined in IPC/Invariant/Defs.lean):
+  a.queueNext = some b → b exists as TCB ∧ b.queuePrev = some a
+
+This proves that the fallback `| _ => objs` at the successor patch
+is unreachable under the IPC invariant. -/
+theorem queueRemove_successor_exists
+    (st : SystemState) (tid : SeLe4n.ThreadId) (nextTid : SeLe4n.ThreadId)
+    (tcb : TCB)
+    (hForwardInt : ∀ (a : SeLe4n.ThreadId) (tcbA : TCB),
+      st.objects[a.toObjId]? = some (.tcb tcbA) →
+      ∀ (b : SeLe4n.ThreadId), tcbA.queueNext = some b →
+        ∃ tcbB, st.objects[b.toObjId]? = some (.tcb tcbB) ∧ tcbB.queuePrev = some a)
+    (hTcb : st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hNext : tcb.queueNext = some nextTid) :
+    ∃ nextTcb, st.objects[nextTid.toObjId]? = some (.tcb nextTcb) := by
+  have ⟨nextTcb, hNextObj, _⟩ := hForwardInt tid tcb hTcb nextTid hNext
+  exact ⟨nextTcb, hNextObj⟩
+
 /- AE4-E/IPC-02: Fallback branch documentation.
 
   In `endpointQueueRemove`, the two `| _ => objs` fallback branches (at the
@@ -1729,3 +1883,25 @@ end EndpointQueueRemoveRegCtx
   retained for totality of the pure function. The invariant guarantee means
   the fallback code is dead code under correct system operation. -/
 
+
+/-- AK1-H (I-M06): Composition lemma — `endpointQueueRemove` succeeds (does
+    not take the defensive fallback) whenever the thread is a member of the
+    targeted endpoint queue AND the queue forward/backward integrity
+    invariant holds. This is the formal discharge of the "fallback is
+    unreachable" claim cited in the function's docstring above.
+
+    Under the assumption that `lookupTcb st tid = some tcb` (i.e., the
+    thread is non-reserved and has a TCB in the store), plus the endpoint
+    existing at `endpointId`, `endpointQueueRemove` returns `.ok _`. The
+    individual fallback unreachability is witnessed by
+    `queueRemove_predecessor_exists` / `queueRemove_successor_exists`
+    above. Callers compose this lemma to eliminate the defensive branch. -/
+theorem endpointQueueRemove_succeeds_under_forwardBackward
+    (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool) (tid : SeLe4n.ThreadId)
+    (st : SystemState) (ep : Endpoint) (tcb : TCB)
+    (hEp : st.objects[endpointId]? = some (.endpoint ep))
+    (hLk : lookupTcb st tid = some tcb) :
+    ∃ st', endpointQueueRemove endpointId isReceiveQ tid st = .ok st' := by
+  unfold endpointQueueRemove SystemState.getObject?
+  rw [hEp, hLk]
+  exact ⟨_, rfl⟩

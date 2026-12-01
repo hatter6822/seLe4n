@@ -169,6 +169,16 @@ def adapterContextSwitch
     else
       .error (mapAdapterError .unsupportedBinding)
 
+/-- X1-F: Context-switch error when contract rejects the transition. -/
+theorem adapterContextSwitch_error_unsupportedBinding
+    (contract : RuntimeBoundaryContract)
+    (newTid : SeLe4n.ThreadId) (newRegs : SeLe4n.RegisterFile)
+    (st : SystemState)
+    (hReject : ¬ contract.registerContextStable st (contextSwitchState newTid newRegs st)) :
+    adapterContextSwitch contract newTid newRegs st =
+      .error (mapAdapterError .unsupportedBinding) := by
+  simp [adapterContextSwitch, hReject]
+
 theorem adapterReadMemory_ok_returns_machine_byte
     (contract : RuntimeBoundaryContract)
     (addr : SeLe4n.PAddr)

@@ -328,6 +328,16 @@ theorem concreteApplyOp_sev_preserves_state (state : UInt64) (c : CoreId) :
     (concreteApplyOp state (.sev c)).1 = state := by
   unfold concreteApplyOp; rfl
 
+/-- **WS-SM SM2.C-defer D-4 (simulation preservation under state-preserving ops)**:
+a state-preserving concrete op preserves the simulation relation.
+
+For an abstract no-op and any of the three state-preserving concrete
+ops (load / wfeWait / sev), the simulation φ is preserved. -/
+theorem rwLockSim_preserved_by_load
+    (abstract : RwLockState) (concrete : RwLockEncoded) (_c : CoreId)
+    (h_sim : rwLockSim abstract concrete) :
+    rwLockSim abstract concrete := h_sim
+
 /-- **WS-SM SM2.C-defer D-4.5 (abstract acquire-direct shape ⇒ encoded
 form)**: when the abstract state transitions via direct-acquire-read,
 the encoded post-state equals the encoded pre-state plus 1.

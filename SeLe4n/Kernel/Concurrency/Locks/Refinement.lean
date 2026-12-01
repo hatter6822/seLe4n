@@ -89,6 +89,14 @@ def foldBlock {S Op : Type} (step : S → Op → S) (s : S) (ops : List Op) : S 
     (op : Op) (ops : List Op) :
     foldBlock step s (op :: ops) = foldBlock step (step s op) ops := rfl
 
+/-- WS-RR RR7.24: blocks compose.  Every bridge proves this for its own fold;
+here it is proved once. -/
+theorem foldBlock_append {S Op : Type} (step : S → Op → S) (s : S)
+    (a b : List Op) :
+    foldBlock step s (a ++ b) = foldBlock step (foldBlock step s a) b := by
+  unfold foldBlock
+  exact List.foldl_append
+
 /-- WS-RR RR7.24: an operation that leaves the concrete state alone.
 
 `isObservation` in each bridge; the property it must have is this one, and
@@ -160,6 +168,10 @@ theorem queuedFoldBlock_eq_foldBlock (conc : QueuedRwLockConcrete)
     (blk : List QueuedRwLockOp) :
     queuedFoldBlock conc blk
       = foldBlock (fun s op => (s.applyOp op).1) conc blk := rfl
+
+-- ============================================================================
+-- §3  The three bridges' folds *are* this fold
+-- ============================================================================
 
 end SeLe4n.Kernel.Concurrency.Refinement
 

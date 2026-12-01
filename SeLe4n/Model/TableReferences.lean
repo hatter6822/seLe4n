@@ -134,6 +134,23 @@ theorem SystemState.serviceRegistry_names (st : SystemState) {sid : ServiceId}
     exact ⟨_, rfl, rfl, hc⟩
   · cases hs
 
+/-- **An endpoint's registration flag names the registration its record
+holds**, under the endpoint's id. -/
+theorem SystemState.serviceRegistry_stored (st : SystemState) (e : SeLe4n.ObjId)
+    (h : (objTableBackLinks st.objects[e]?).1.registered = true) :
+    st.serviceRegistry[ServiceId.ofNat e.toNat]? =
+      some ((objTableBackLinks st.objects[e]?).1.registrationAt e) := by
+  rw [SystemState.serviceRegistry_getElem?_backLinks]
+  exact if_pos h
+
+/-- **An endpoint's registration flag names a registration of it**, under its
+own id. -/
+theorem SystemState.serviceRegistry_flag (st : SystemState) (e : SeLe4n.ObjId)
+    (h : (objTableBackLinks st.objects[e]?).1.registered = true) :
+    ∃ reg, st.serviceRegistry[ServiceId.ofNat e.toNat]? = some reg ∧
+      reg.endpointCap.target = .object e :=
+  ⟨_, st.serviceRegistry_stored e h, rfl⟩
+
 /-- **The registration under a registered endpoint's id is the one its record
 holds.** -/
 theorem SystemState.serviceRegistry_of_endpoint (st : SystemState) {e : SeLe4n.ObjId}
@@ -145,6 +162,17 @@ theorem SystemState.serviceRegistry_of_endpoint (st : SystemState) {e : SeLe4n.O
     | some (.endpoint ep) => if ep.serviceRegistered then some (ep.service.registrationAt e) else none
     | _ => none) = _
   rw [hObj]; simp [h]
+
+/-- **An endpoint whose registration flag is clear is the target of no
+registration.** -/
+theorem SystemState.serviceRegistry_notTargeted (st : SystemState) {e : SeLe4n.ObjId}
+    {ep : Endpoint} (hObj : st.objects[e]? = some (.endpoint ep)) (h0 : ep.serviceRegistered = false)
+    (sid : ServiceId) (reg : ServiceRegistration) (hs : st.serviceRegistry[sid]? = some reg) :
+    reg.endpointCap.target ≠ .object e := fun ht => by
+  obtain ⟨e', he', -, hc⟩ := st.serviceRegistry_names hs
+  rw [ht] at he'; cases he'
+  rw [hObj] at hc
+  simp [KernelObject.tableBackLinks, h0] at hc
 
 /-- **A step that keeps every object's back-links.**  Every kernel step but a
 registration and a revocation is one: every object it stores holds the
@@ -162,6 +190,9 @@ def SameTaintWords (a b : RHTable SeLe4n.ObjId KernelObject) : Prop :=
 namespace SameTaintWords
 
 theorem refl (a : RHTable SeLe4n.ObjId KernelObject) : SameTaintWords a a := fun _ => rfl
+
+theorem trans {a b c : RHTable SeLe4n.ObjId KernelObject} (h1 : SameTaintWords a b)
+    (h2 : SameTaintWords b c) : SameTaintWords a c := fun k => (h2 k).trans (h1 k)
 
 /-- A thread written over a thread with the same taint words. -/
 theorem insert_tcb {a : RHTable SeLe4n.ObjId KernelObject} {k : SeLe4n.ObjId} {t t' : TCB}
@@ -220,6 +251,18 @@ theorem trans {st st' st'' : SystemState} (h1 : TableReferenceFrame st st')
 theorem of_objects_eq {st st' : SystemState} (hO : st'.objects = st.objects) :
     TableReferenceFrame st st' :=
   fun k => by rw [hO]
+
+/-- A step whose every slot maps to the back-links of the slot it replaces, read
+through `Option.map`. -/
+theorem of_map_tableBackLinks {st st' : SystemState}
+    (h : ∀ k : SeLe4n.ObjId, (st'.objects[k]?).map KernelObject.tableBackLinks =
+      (st.objects[k]?).map KernelObject.tableBackLinks) : TableReferenceFrame st st' :=
+  fun k => by rw [objTableBackLinks_eq_map, objTableBackLinks_eq_map, h k]
+
+/-- A step whose every slot maps to the back-links of the slot it replaces. -/
+theorem of_getElem {st st' : SystemState}
+    (h : ∀ k : SeLe4n.ObjId, objTableBackLinks st'.objects[k]? = objTableBackLinks st.objects[k]?) :
+    TableReferenceFrame st st' := h
 
 /-- **One object written into the store** holding the back-links of the slot it
 replaces: the store primitive every object write is built from. -/
@@ -297,6 +340,49 @@ theorem updateSchedContext (st : SystemState) (scId : SeLe4n.SchedContextId)
     exact rewriteObject _ hInv (by
       rw [(getSchedContext?_eq_some_iff st scId sc).mp hS]; rfl)
   · exact refl st
+
+/-- A step whose every slot holding no thread reads as it did, both ways, which
+keeps every slot's taint words, keeps every object's back-links: a thread's
+only one is its taint words. -/
+theorem of_offTcb {st st' : SystemState}
+    (h : ∀ (k : SeLe4n.ObjId) (o : KernelObject), (∀ t, o ≠ .tcb t) →
+      (st'.objects[k]? = some o ↔ st.objects[k]? = some o))
+    (hW : SameTaintWords st.objects st'.objects) :
+    TableReferenceFrame st st' := fun k => by
+  have hk := hW k
+  cases h1 : st'.objects[k]? with
+  | none =>
+    cases h2 : st.objects[k]? with
+    | none => rfl
+    | some p =>
+      cases p with
+      | tcb _ =>
+        rw [h1, h2] at hk
+        simp only [objTableBackLinks_some, objTableBackLinks_none, KernelObject.tableBackLinks]
+          at hk ⊢
+        rw [hk]
+      | _ =>
+        have := (h k _ (fun _ h => KernelObject.noConfusion h)).mpr h2
+        rw [h1] at this; cases this
+  | some o =>
+    cases o with
+    | tcb _ =>
+      cases h2 : st.objects[k]? with
+      | none =>
+        rw [h1, h2] at hk
+        simp only [objTableBackLinks_some, objTableBackLinks_none, KernelObject.tableBackLinks]
+          at hk ⊢
+        rw [hk]
+      | some p =>
+        cases p with
+        | tcb _ =>
+          rw [h1, h2] at hk
+          simp only [objTableBackLinks_some, KernelObject.tableBackLinks] at hk ⊢
+          rw [hk]
+        | _ =>
+          have := (h k _ (fun _ h => KernelObject.noConfusion h)).mpr h2
+          rw [h1] at this; cases this
+    | _ => rw [(h k _ (fun _ h => KernelObject.noConfusion h)).mp h1]
 
 end SystemState.TableReferenceFrame
 

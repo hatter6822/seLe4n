@@ -159,6 +159,14 @@ theorem unbindSchedContextNotification_slots (st : SystemState) (s : SeLe4n.Sche
         rw [insertObjects_getElem_self _ _ _ hI1] at e; cases e
     · rw [insertObjects_getElem_ne _ _ _ _ hn hI1]; exact hSc sc hS
 
+/-- **A context's reply-stack unlink keeps the object store's extended
+invariant.** -/
+theorem schedContextUnbindReply_preserves_objects_invExt (st : SystemState) (x : SeLe4n.ObjId)
+    (hInv : st.objects.invExt) : (schedContextUnbindReply st x).objects.invExt :=
+  schedContextUnbindReply_induct (fun _ b => b.objects.invExt) st x hInv
+    (fun _ _ _ _ _ _ _ _ hS => SystemState.updateSchedContext_preserves_objects_invExt _ _ _
+      (storeObject_preserves_objects_invExt _ _ _ _ hInv hS))
+
 /-- **A context's reply-stack unlink writes a Reply's slot and a context's
 alone**: every other slot is as it was, and neither written slot is or becomes a
 thread. -/

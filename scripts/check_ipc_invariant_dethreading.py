@@ -271,6 +271,9 @@ MACHINERY_PINS = {
     # that each listed name is a theorem, listed once, resting on Lean's
     # three axioms at most; it reads the environment and mints no declaration.
     ("SeLe4n/Testing/SecurityTheoremCensus.lean", "run_cmd"): 1,
+    # WS-SX SX49 (D76): the kernel-guarantee census's one `run_cmd`, the same
+    # check over the operation guarantees; it mints no declaration either.
+    ("SeLe4n/Testing/KernelGuaranteeCensus.lean", "run_cmd"): 1,
     # WS-ZA ZA5.11: the `taint_words_kept` tactic, which discharges "this
     # thread write keeps the taint words"; a tactic macro mints no declaration.
     # WS-ZA ZA6.6: the `yield_code_kept` tactic, which discharges "this thread

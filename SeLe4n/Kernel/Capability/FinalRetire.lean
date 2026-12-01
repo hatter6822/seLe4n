@@ -133,6 +133,17 @@ theorem mem_childListErase {l : List UntypedChild} {x : SeLe4n.ObjId} {ch : Unty
         · exact Or.inl rfl
         · exact Or.inr ⟨hm, hn⟩
 
+theorem childListErase_eq_filter (l : List UntypedChild) (x : SeLe4n.ObjId) :
+    childListErase l x = l.filter (fun ch => ch.objId != x) := by
+  induction l with
+  | nil => rfl
+  | cons c rest ih =>
+    unfold childListErase
+    by_cases h : c.objId = x
+    · simp [h, ih]
+    · have hb : (c.objId == x) = false := by simpa using h
+      simp [hb, ih, h]
+
 /-- **Child records moved one level up**: each offset rebased by `b`, the offset
 of the untyped that recorded them within its own recorder. -/
 def childListRebase : List UntypedChild → Nat → List UntypedChild
@@ -158,6 +169,16 @@ theorem mem_childListRebase {l : List UntypedChild} {b : Nat} {c : UntypedChild}
     rcases h with rfl | h
     · exact ⟨a, List.mem_cons_self, rfl⟩
     · obtain ⟨c0, hm, he⟩ := ih h; exact ⟨c0, List.mem_cons_of_mem _ hm, he⟩
+
+theorem childListRebase_nil (b : Nat) : childListRebase [] b = [] := rfl
+
+theorem childListAdopt_nil (l : List UntypedChild) (x : SeLe4n.ObjId) :
+    childListAdopt l x [] = childListErase l x := by
+  induction l with
+  | nil => rfl
+  | cons ch rest ih =>
+    unfold childListAdopt childListErase
+    split <;> simp [ih, childListRebase]
 
 theorem mem_childListAdopt {l xs : List UntypedChild} {x : SeLe4n.ObjId} {c : UntypedChild}
     (h : c ∈ childListAdopt l x xs) :
@@ -1645,6 +1666,24 @@ theorem erasableKindAt_iff (st : SystemState) (x : SeLe4n.ObjId) :
   | none => simp [erasableKernelObject]
   | some o => cases o <;> simp [erasableKernelObject, KernelObject.objectType]
 
+/-- An erasable object is not carved. -/
+theorem not_carvedAt_of_erasable {st : SystemState} {x : SeLe4n.ObjId}
+    (h : erasableKernelObject st.objects[x]?) : ¬ carvedAt st x := by
+  rintro (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩)
+  · rw [hf] at h; exact h
+  · rw [hu] at h; exact h
+  · rw [hr] at h; exact h
+  · rw [hp] at h; exact h
+
+/-- A passive object is not carved. -/
+theorem not_carvedAt_of_passive {st : SystemState} {x : SeLe4n.ObjId}
+    (h : passiveKernelObject st.objects[x]?) : ¬ carvedAt st x := by
+  rintro (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩)
+  · rw [hf] at h; exact h
+  · rw [hu] at h; exact h
+  · rw [hr] at h; exact h
+  · rw [hp] at h; exact h
+
 theorem eraseRetiredObject_of_not (st : SystemState) (x : SeLe4n.ObjId)
     (h : ¬ erasableKernelObject st.objects[x]?) : eraseRetiredObject st x = st := by
   rw [eraseRetiredObject_eq]
@@ -2465,6 +2504,15 @@ theorem retireFinalObject_getTcb?_of_slotCap (ec : Concurrency.CoreId) (target r
     simp only [KernelObject.slotCap] at this
     rw [this] at hs; cases hs
 
+/-- **The retire keeps every thread the retire guard refuses.** -/
+theorem retireFinalObject_tcb_kept (ec : Concurrency.CoreId) (target recorder : Nat)
+    (st : SystemState) (hInv : st.objects.invExt) {oid : SeLe4n.ObjId} {t : TCB}
+    (h : st.objects[oid]? = some (.tcb t)) (hR : threadRetirable st oid = false) :
+    (retireFinalObject ec target recorder st).objects[oid]? = some (.tcb t) := by
+  rcases retireFinalObject_tcb_cases ec target recorder st hInv h with e | ⟨-, h'⟩
+  · exact e
+  · rw [hR] at h'; cases h'
+
 /-- **The retire keeps every slot's capability**: a key it changes held none. -/
 theorem retireFinalObject_slotCapAt (ec : Concurrency.CoreId) (target recorder : Nat)
     (st : SystemState) (hInv : st.objects.invExt) (r : SlotRef) :
@@ -2815,6 +2863,15 @@ theorem retireFinalObject_cdt (ec : Concurrency.CoreId) (target recorder : Nat) 
 -- ============================================================================
 -- §9  What the retire leaves of the keys a predicate admits
 -- ============================================================================
+
+theorem childListErase_of_not_records {l : List UntypedChild} {x : SeLe4n.ObjId}
+    (h : childListRecords l x = false) : childListErase l x = l := by
+  rw [childListErase_eq_filter, List.filter_eq_self]
+  intro ch hm
+  have hne : ch.objId ≠ x := fun e => by
+    have hr := (childListRecords_iff l x).mpr ⟨ch, hm, e⟩
+    rw [h] at hr; cases hr
+  simpa using hne
 
 /-- **The retire keeps every key a predicate admits**, when the predicate admits
 neither the target, nor any untyped recording it, nor any child it records. -/
@@ -3209,3 +3266,50 @@ theorem retireFinalObject_stateMono (ec : Concurrency.CoreId) (target recorder :
     rw [(SystemState.getTcb?_eq_some_iff st t x').mpr
       (retireFinalObject_tcb_back ec target recorder st hObjInv hp)] at hn
     cases hn
+
+/-- A conjunction folded from `false` stays `false`. -/
+theorem slots_foldl_and_false {α β : Type} (p : α → β → Bool)
+    (l : List (Option (RobinHood.RHEntry α β))) :
+    l.foldl (fun acc slot => match slot with
+      | none => acc | some e => acc && p e.key e.value) false = false := by
+  induction l with
+  | nil => rfl
+  | cons hd tl ih => cases hd <;> simpa using ih
+
+theorem slots_foldl_preserves_of_and {α β γ : Type} (p : α → β → Bool)
+    (f : γ → α → β → γ) (P : γ → Prop)
+    (hStep : ∀ acc k v, p k v = true → P acc → P (f acc k v)) :
+    ∀ (l : List (Option (RobinHood.RHEntry α β))) (b : Bool) (init : γ),
+      l.foldl (fun acc slot => match slot with
+        | none => acc | some e => acc && p e.key e.value) b = true → P init →
+      P (l.foldl (fun acc slot => match slot with
+        | none => acc | some e => f acc e.key e.value) init) := by
+  intro l
+  induction l with
+  | nil => intro _ _ _ h; exact h
+  | cons hd tl ih =>
+    intro b init hFold hInit
+    cases hd with
+    | none => exact ih b init hFold hInit
+    | some e =>
+      simp only [List.foldl_cons] at hFold ⊢
+      have hb : (b && p e.key e.value) = true := by
+        cases h : (b && p e.key e.value)
+        · rw [h, slots_foldl_and_false] at hFold; cases hFold
+        · rfl
+      exact ih _ _ hFold (hStep init e.key e.value (Bool.and_eq_true _ _ |>.mp hb).2 hInit)
+
+/-- **A sweep over a table that a passing scan bounds**: a property the sweep's
+body keeps at every entry the scan accepts holds after the sweep.  The scan and
+the sweep visit the same slots, so this needs no `invExt` — what lets a
+runtime check over the store prove that a sweep over the same store has
+nothing to do. -/
+theorem RobinHood.RHTable.fold_preserves_of_fold_and {α β γ : Type} [BEq α] [Hashable α]
+    [LawfulBEq α] (t : RobinHood.RHTable α β) (p : α → β → Bool)
+    (hFold : t.fold true (fun acc k v => acc && p k v) = true)
+    (init : γ) (f : γ → α → β → γ) (P : γ → Prop) (hInit : P init)
+    (hStep : ∀ acc k v, p k v = true → P acc → P (f acc k v)) :
+    P (t.fold init f) := by
+  rw [RobinHood.RHTable.fold_eq_slots_foldl] at hFold ⊢
+  rw [← Array.foldl_toList] at hFold ⊢
+  exact slots_foldl_preserves_of_and p f P hStep _ true init hFold hInit

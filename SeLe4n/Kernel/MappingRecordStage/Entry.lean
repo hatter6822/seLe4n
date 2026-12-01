@@ -111,7 +111,6 @@ theorem interruptEntryStep_mappingStage (st : SystemState) (coreId intId : UInt6
       (fun _ h => h.trans (.of_objects_eq rfl)) (.refl st)
       (fun ntfn _ _ => sendSignalOnCore_mappingStage)
 
-
 theorem dispatchVacatedCore_mappingStage (st : SystemState) (c : CoreId) :
     MappingStage st (PriorityInheritance.dispatchVacatedCore st c) := by
   unfold PriorityInheritance.dispatchVacatedCore
@@ -565,7 +564,6 @@ theorem interruptEntryState_mappingStage (coreId intId : UInt64)
     (interruptEntryStep_mappingStage _ coreId intId)).trans
     (settleResidencyAt_mappingStage _ coreId)).trans (activateThreadAt_mappingStage _ coreId)).trans
     (clearLedgers_mappingStage _)
-
 
 /-- The register spill, then the flow-checked delivery. -/
 theorem faultDeliveredState_mappingStage (lctx : LabelingContext) (st : SystemState)

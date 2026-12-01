@@ -213,13 +213,6 @@ theorem interruptEntryState_recordsStage (coreId intId : UInt64)
 def CurrentReady (st : SystemState) : Prop :=
   ∀ c t, st.scheduler.currentOnCore c = some t → CallerReady st t
 
-/-- Between scheduling points every current thread is runnable, so `.ready`. -/
-theorem currentReady_of_currentDequeuedUnique {st : SystemState} (h : st.currentDequeuedUnique) :
-    CurrentReady st := fun c t hc => by
-  rcases (h.current c t hc).2.2 with h' | ⟨tcb, hT, hR⟩
-  · cases h'
-  · exact ⟨tcb, (SystemState.getTcb?_eq_some_iff _ _ _).mp hT, hR.1⟩
-
 /-- A TCB write that keeps the IPC state keeps a thread `.ready`. -/
 theorem CallerReady.updateTcb {st : SystemState} {t u : SeLe4n.ThreadId} {f : TCB → TCB}
     (hInv : st.objects.invExt) (hf : ∀ x, (f x).ipcState = x.ipcState) (h : CallerReady st t) :

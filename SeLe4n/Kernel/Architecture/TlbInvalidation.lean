@@ -134,9 +134,35 @@ theorem TlbInvalidation.toOpTag_distinct_constructors :
 /-- **WS-SM SM1.E.4**: `vmalle1` encodes to op tag 0. -/
 theorem TlbInvalidation.vmalle1_opTag : TlbInvalidation.vmalle1.toOpTag = 0 := rfl
 
+/-- **WS-SM SM1.E.4**: `vae1` encodes to op tag 1. -/
+theorem TlbInvalidation.vae1_opTag (a : UInt16) (v : UInt64) :
+    (TlbInvalidation.vae1 a v).toOpTag = 1 := rfl
+
+/-- **WS-SM SM1.E.4**: `aside1` encodes to op tag 2. -/
+theorem TlbInvalidation.aside1_opTag (a : UInt16) :
+    (TlbInvalidation.aside1 a).toOpTag = 2 := rfl
+
+/-- **WS-SM SM1.E.4**: `vale1` encodes to op tag 3. -/
+theorem TlbInvalidation.vale1_opTag (a : UInt16) (v : UInt64) :
+    (TlbInvalidation.vale1 a v).toOpTag = 3 := rfl
+
+/-- **WS-SM SM1.E.4**: `vae1 a v` carries `a` as its ASID operand. -/
+theorem TlbInvalidation.vae1_toAsid (a : UInt16) (v : UInt64) :
+    (TlbInvalidation.vae1 a v).toAsid = a := rfl
+
+/-- **WS-SM SM1.E.4**: `vae1 a v` carries `v` as its VAddr operand. -/
+theorem TlbInvalidation.vae1_toVaddr (a : UInt16) (v : UInt64) :
+    (TlbInvalidation.vae1 a v).toVaddr = v := rfl
+
 /-- **WS-SM SM1.E.4**: `vmalle1` has zero ASID and VAddr operands. -/
 theorem TlbInvalidation.vmalle1_zero_operands :
     TlbInvalidation.vmalle1.toAsid = 0 ∧ TlbInvalidation.vmalle1.toVaddr = 0 := by
+  refine ⟨?_, ?_⟩ <;> rfl
+
+/-- **WS-SM SM1.E.4**: `aside1 a` carries `a` as ASID and `0` as VAddr. -/
+theorem TlbInvalidation.aside1_operands (a : UInt16) :
+    (TlbInvalidation.aside1 a).toAsid = a ∧
+    (TlbInvalidation.aside1 a).toVaddr = 0 := by
   refine ⟨?_, ?_⟩ <;> rfl
 
 end SeLe4n.Kernel.Architecture

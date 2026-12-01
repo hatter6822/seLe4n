@@ -520,6 +520,24 @@ theorem endpointCallDispatchReplenishCores_of_no_donation (endpointId : SeLe4n.O
   unfold endpointCallDispatchReplenishCores
   simp only [hWith, hRecv', hLinks, ↓reduceIte, hCallerV, hRecvV, hNone]
 
+/-- And with no receiver — the block path — none either, whatever the leg did. -/
+theorem endpointCallDispatchReplenishCores_of_no_receiver (endpointId : SeLe4n.ObjId)
+    (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hRecv : endpointCallReceiver? st endpointId = none) :
+    endpointCallDispatchReplenishCores endpointId caller payload
+        executingCore st = [] := by
+  have hRecv' : (match st.getEndpoint? endpointId with
+      | some ep => ep.receiveQ.head
+      | none => none) = none := hRecv
+  unfold endpointCallDispatchReplenishCores
+  cases endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st with
+  | mk st' res =>
+    cases res with
+    | error e => rfl
+    | ok pair => simp only [hRecv']
+
 /-- **WS-RR RR8.12 Cut C3a**: the scheduler-domain footprint of the live `.call`
 arm — the object-store table write lock, the run-queue write locks of every core
 the dispatch writes (the caller's own, the receiver's home on a rendezvous, and
@@ -559,6 +577,34 @@ def schedLockSet_endpointCallOnCore
 -- No `_write_only` / `_pairwise_le` restatement here, and that is deliberate: both
 -- are `schedFootprintOfCores_write_only` / `_pairwise_le` applied to this
 -- footprint's own arguments, so a consumer reaches for the shared lemma directly.
+
+/-- **WS-RR RR8.12 Cut C3a**: the caller's own core is a run-queue write member on
+both paths — it is descheduled there whether it rendezvouses or blocks. -/
+theorem schedLockSet_endpointCallOnCore_contains_executing_runQueue_write
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState) :
+    (LockKey.runQueue executingCore, Concurrency.AccessMode.write)
+      ∈ schedLockSet_endpointCallOnCore endpointId caller payload
+          executingCore st := by
+  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr ?_
+  unfold endpointCallDispatchWriteSet
+  exact List.mem_append.mpr
+    (Or.inl (executingCore_mem_endpointCallWriteSet st endpointId executingCore))
+
+/-- **WS-RR RR8.12 Cut C3a**: and with a receiver waiting, that receiver's home
+core — resolved through `endpointCallReceiver?`, the resolver the object-domain
+footprint's own receiver member comes from. -/
+theorem schedLockSet_endpointCallOnCore_contains_receiver_runQueue_write
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState) (receiver : SeLe4n.ThreadId)
+    (hRecv : endpointCallReceiver? st endpointId = some receiver) :
+    (LockKey.runQueue (determineTargetCore st receiver), Concurrency.AccessMode.write)
+      ∈ schedLockSet_endpointCallOnCore endpointId caller payload
+          executingCore st := by
+  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr ?_
+  unfold endpointCallDispatchWriteSet
+  rw [endpointCallWriteSet_of_receiver st endpointId executingCore receiver hRecv]
+  simp
 
 /-- **WS-RR RR8.12 Cut C3a (coverage)**: on the rendezvous arm whose donation
 resolves, the footprint covers `applyCallDonationOnCoreLockSet` member for
@@ -657,6 +703,36 @@ theorem schedLockSet_endpointCallOnCore_no_replenishQueue_of_no_donation
     executingCore st stWith receiverTid callerV receiverV summary sgi hRecv
     hWith hCallerV hRecvV hLinks hNone] at this
   simp at this
+
+/-- **WS-RR RR8.12 Cut C3a**: and on the block path — no receiver, so no
+rendezvous and no donation — none either. -/
+theorem schedLockSet_endpointCallOnCore_no_replenishQueue_of_no_receiver
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hRecv : endpointCallReceiver? st endpointId = none) (c : CoreId) :
+    (LockKey.replenishQueue c, Concurrency.AccessMode.write)
+      ∉ schedLockSet_endpointCallOnCore endpointId caller payload
+          executingCore st := by
+  intro hMem
+  have := (mem_schedFootprintOfCores_replenishQueue_iff _ _ c).mp hMem
+  rw [endpointCallDispatchReplenishCores_of_no_receiver endpointId caller payload
+    executingCore st hRecv] at this
+  simp at this
+
+/-- **WS-RR RR8.12 Cut C3a (the empty segment, transition side)**: on the block
+path the live dispatch is the WithCaps leg alone
+(`endpointCallCrossCoreDispatch_no_receiver`), which writes no replenish queue. -/
+theorem endpointCallCrossCoreDispatch_replenishQueueOnCore_of_no_receiver
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hRecv : endpointCallReceiver? st endpointId = none) (c : CoreId) :
+    (endpointCallCrossCoreDispatch endpointId caller payload
+        executingCore st).1.scheduler.replenishQueueOnCore c
+      = st.scheduler.replenishQueueOnCore c := by
+  rw [endpointCallCrossCoreDispatch_no_receiver endpointId caller payload
+    executingCore st hRecv]
+  exact endpointCallWithCapsOnCore_replenishQueueOnCore endpointId caller payload
+    executingCore st c
 
 /-- **WS-RR RR8.12 Cut C3a (the empty segment, transition side)**: and where the
 guard declines on a rendezvous, the live dispatch writes no replenish queue either
@@ -832,16 +908,6 @@ def receiveTransferCapsPreservesCapabilityBundle
     capabilityInvariantBundle stI →
     receiveTransferCaps req endpointId target? stI = .ok (summary, stJ) →
     capabilityInvariantBundle stJ
-
-/-- **WS-RR RR8.16** (`v0.35.200`): ...and it holds outright when the send asks
-to transfer nothing (no grant right, no extra-cap addresses, or a fault) — the
-transfer is then the identity.  The inhabitation witness: a hypothesis nothing
-exhibits is indistinguishable from one that cannot hold. -/
-theorem receiveTransferCapsPreservesCapabilityBundle_of_none (endpointId : Option SeLe4n.ObjId) :
-    receiveTransferCapsPreservesCapabilityBundle none endpointId := by
-  intro _ stI stJ summary hInv hStep
-  simp only [receiveTransferCaps, Except.ok.injEq, Prod.mk.injEq] at hStep
-  rw [← hStep.2]; exact hInv
 
 /-- **WS-RR RR8.16** (`v0.35.200`): the cross-core `Call` **with capability
 transfer** preserves the base SMP scheduler invariant.
@@ -1108,6 +1174,7 @@ theorem endpointCallCrossCoreDispatch_preserves_capabilityInvariantBundle
               · exact hWc
             · exact hWc
           · exact hWc
+
 /-- **WS-RR RR8.16** (`v0.35.200`): ...and when the send asks to transfer **no**
 capabilities the leg preserves the bundle outright.
 

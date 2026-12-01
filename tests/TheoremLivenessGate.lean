@@ -28,7 +28,11 @@ modules, from `lakefile.toml`), `--anchors` (the Lean lines the positive
 anchors match), `--snippets` (the Tier 3 Lean surface modules, the roots of
 the `lakefile.toml` libraries rooted under `tests/`) and `--pins`.  A name a
 snippet module uses is an anchor, the same class as an anchor's matched line,
-never a code root (WS-SX SX47, D75).  `--print` lists, with each one's module and
+never a code root (WS-SX SX47, D75).  An anchor-only theorem fails the gate
+unless it is pinned with the reason it is kept (a claim, a security-relevant
+result), is a closed statement, or is named by a kept theorem
+(`anchorOnlyUnkept`, WS-SX SX49): an anchor that pins a theorem nothing else
+uses is no root.  `--print` lists, with each one's module and
 source lines, the unrooted theorems, those live only through an anchor (a
 matched line or a snippet module's name), and each exact copy of another classified theorem (its type
 equal up to universe names) beside the theorem it copies.
@@ -138,6 +142,11 @@ def runWitnesses (env : Environment) (csimp : NameHashSet) (consts : Array (Name
     out := out.push "reconcile refused a pin on an anchor-only theorem"
   if (reconcile #[] #[(toString (w "c"), "kept")] #[w "a"]).isEmpty then
     out := out.push "reconcile kept a pin on a theorem neither unrooted nor anchor-only"
+  -- an anchor-only theorem is kept by a pin, or by a kept theorem that names it
+  let toy : Std.HashMap Name (Array Name) := ({} : Std.HashMap Name (Array Name)).insert (w "a") #[w "b"]
+  let r := anchorOnlyUnkept env toy #[] #[w "a", w "b", w "c"] #[(toString (w "a"), "kept")]
+  unless r.size == 1 && r[0]!.startsWith s!"ANCHOR-ONLY THEOREM {w "c"}:" do
+    out := out.push s!"anchor-only witness: {r}"
   unless (readPins "a\t").toOption.isNone && (readPins "a").toOption.isNone do
     out := out.push "readPins accepted a pin without a reason"
   return out
@@ -238,6 +247,7 @@ def main (args : List String) : IO UInt32 := do
   let frozen (m : Name) : Bool := frozenPrefixes.any (·.isPrefixOf m)
   let census (m : Name) : Bool := censusPrefix.isPrefixOf m || m == `Main
   let print := args.contains "--print"
+  let pins ← IO.ofExcept (readPins (← IO.FS.readFile pinsF))
   let act : CoreM (Array String × Array Name × Verdict × Array Name × Array String) := do
     let pop ← population env csimp consts fun m => m.getRoot == `SeLe4n && !census m && !frozen m
     let censusRoots := consts.filterMap fun (n, _) =>
@@ -268,6 +278,9 @@ def main (args : List String) : IO UInt32 := do
     -- live only through an anchor: a matched line or a snippet module's name
     let unanchored := classify env fwd pop codeRoots
     let anchorOnly := unanchored.unrooted.filter (!v.unrooted.contains ·)
+    -- the anchor-only rule: kept only as a claim, a closed statement or a
+    -- security-relevant result, or as what one of those names
+    let ws := ws ++ anchorOnlyUnkept env fwd v.unrooted anchorOnly pins
     let mut report := #[]
     if print then
       let row (tag : String) (n : Name) (extra : String) : CoreM String := do
@@ -275,12 +288,18 @@ def main (args : List String) : IO UInt32 := do
         return s!"{tag}\t{n}\t{(moduleOf env n).getD .anonymous}\t{a}\t{b}\t{extra}"
       for n in v.unrooted do
         let kind := if v.unreferenced.contains n then "unreferenced" else "chained"
-        -- the unrooted theorems it names, which must go with it or stay with it
-        let names := (fwd.getD n #[]).filter v.unrooted.contains
+        -- the unrooted and anchor-only theorems it names, which must go with it
+        -- or stay with it
+        let names := (fwd.getD n #[]).filter fun x => v.unrooted.contains x || anchorOnly.contains x
         -- a statement with no binder is a check of concrete definitions
         let closed := !((env.find? n).map (·.type.isForall) |>.getD true)
         report := report.push (← row "UNROOTED" n s!"{kind}\t{",".intercalate (names.toList.map toString)}\t{if closed then "closed" else "open"}")
-      for n in anchorOnly do report := report.push (← row "ANCHORONLY" n "")
+      -- the anchor-only theorems each one names, which must go with it or stay
+      -- with it, and whether it is a closed statement
+      for n in anchorOnly do
+        let names := (fwd.getD n #[]).filter anchorOnly.contains
+        let closed := !((env.find? n).map (·.type.isForall) |>.getD true)
+        report := report.push (← row "ANCHORONLY" n s!"{",".intercalate (names.toList.map toString)}\t{if closed then "closed" else "open"}")
       -- exact copies: equal types up to universe parameter names
       let mut byType : Std.HashMap UInt64 (Array (Name × Expr)) := {}
       for n in pop do
@@ -306,7 +325,6 @@ def main (args : List String) : IO UInt32 := do
   if pop.isEmpty then failures := failures.push "empty population"
   IO.println s!"theorem liveness: {mods.size} modules, {tests.size} test modules, {pop.size} theorems classified, {v.unrooted.size} unrooted ({v.unreferenced.size} named by nothing)"
   for r in report do IO.println r
-  let pins ← IO.ofExcept (readPins (← IO.FS.readFile pinsF))
   IO.println s!"pinned: {pins.size}"
   failures := failures ++ reconcile v.unrooted pins anchorOnly
   for f in failures do IO.eprintln s!"FAIL: {f}"

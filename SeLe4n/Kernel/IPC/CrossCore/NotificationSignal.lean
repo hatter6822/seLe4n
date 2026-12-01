@@ -1031,6 +1031,17 @@ theorem schedLockSet_notificationWaitOnCore_no_other_runQueue
   simp only [List.mem_cons, not_or]
   exact ⟨hne, hNd⟩
 
+/-- WS-SX SX8.2: and no replenish queue but the donation's. -/
+theorem schedLockSet_notificationWaitOnCore_no_other_replenishQueue
+    (st : SystemState) (notificationId? : Option SeLe4n.ObjId) (waiter : SeLe4n.ThreadId)
+    (executingCore d : CoreId) (hNd : d ∉ waitDonationCores st notificationId? waiter)
+    (hNr : d ∉ waitReturnReplenishCores st notificationId? waiter) :
+    (LockKey.replenishQueue d, Concurrency.AccessMode.write)
+      ∉ schedLockSet_notificationWaitOnCore st notificationId? waiter executingCore := by
+  rw [schedLockSet_notificationWaitOnCore, mem_schedFootprintOfCores_replenishQueue_iff]
+  simp only [List.mem_append, not_or]
+  exact ⟨hNd, hNr⟩
+
 /-- **WS-RR RR8.12**: the signal footprint names the woken waiter's home core. -/
 theorem schedLockSet_notificationSignalOnCore_contains_waiter_runQueue_write
     (st : SystemState) (notificationId : SeLe4n.ObjId) (waiter : SeLe4n.ThreadId)
@@ -1416,6 +1427,24 @@ theorem lockSet_notificationSignalOnCore_splice_next_write_mem
   unfold lockSet_notificationSignal
   simp only [lockSetExtendOpt, hNext, Option.map_some]
   exact self_write_mem_insertOrMerge _ (tcbLock nextTid)
+
+/-- WS-ZA ZA4.4: a signal that wakes the head of the wait queue declares the
+TCB write lock of the head's successor, whose predecessor link the wake clears
+(`detachNtfnHead`). -/
+theorem lockSet_notificationSignalOnCore_successor_write_mem
+    (st : SystemState) (notificationId : SeLe4n.ObjId) (signaller : SeLe4n.ThreadId)
+    (cnodeRootObjId : SeLe4n.ObjId) (succ : SeLe4n.ThreadId)
+    (hNone : boundDeliveryTarget? st notificationId = none)
+    (hSucc : notificationSignalSuccessor? st notificationId = some succ) :
+    (tcbLock succ, AccessMode.write) ∈
+      (lockSet_notificationSignalOnCore st notificationId signaller cnodeRootObjId).pairs := by
+  unfold lockSet_notificationSignalOnCore
+  rw [hNone]
+  simp only []
+  rw [notificationSignalSpliceNeighbors?_of_no_target st notificationId hNone, hSucc]
+  unfold lockSet_notificationSignal
+  simp only [lockSetExtendOpt, Option.map_some, Option.map_none]
+  exact self_write_mem_insertOrMerge _ (tcbLock succ)
 
 -- ============================================================================
 -- §7  SM6.B.5 — Per-core consistency of the signal wake

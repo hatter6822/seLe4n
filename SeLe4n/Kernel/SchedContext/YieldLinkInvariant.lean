@@ -99,9 +99,6 @@ theorem refl (st : SystemState) : YieldLinksKept st st := fun _ => rfl
 theorem trans {a b d : SystemState} (h₁ : YieldLinksKept a b) (h₂ : YieldLinksKept b d) :
     YieldLinksKept a d := fun k => (h₁ k).trans (h₂ k)
 
-theorem symm {st st' : SystemState} (h : YieldLinksKept st' st) : YieldLinksKept st st' :=
-  fun k => (h k).symm
-
 theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
     YieldLinksKept st' st := fun k => by rw [h]
 
@@ -279,6 +276,19 @@ theorem zero {L : SeLe4n.ObjId → Prop} {st' st : SystemState} (h : YieldToCode
   rcases h k hk with e | e
   · exact e
   · exact e.trans h0
+
+/-- A step clearing slot `a`'s yield-to code, keeping slot `b`'s and every
+other slot's codes (a link's cancel or completion) sets no yield-to code. -/
+theorem of_unlink {L : SeLe4n.ObjId → Prop} {st st' : SystemState} {a b : SeLe4n.ObjId}
+    (hA : objYieldCodes st'.objects[a]? = (0, (objYieldCodes st.objects[a]?).2))
+    (hB : objYieldCodes st'.objects[b]? = ((objYieldCodes st.objects[b]?).1, 0))
+    (hO : ∀ k, k ≠ a → k ≠ b → objYieldCodes st'.objects[k]? = objYieldCodes st.objects[k]?) :
+    YieldToCodesSetOnly L st' st := fun k _ => by
+  by_cases ha : k = a
+  · subst ha; exact Or.inl (by rw [hA])
+  · by_cases hb : k = b
+    · subst hb; exact Or.inr (by rw [hB])
+    · exact Or.inr (by rw [hO k ha hb])
 
 /-- A step whose every thread's yield-to code, read through the typed lookup,
 is `0` or the pre-state's sets none. -/
@@ -833,6 +843,17 @@ theorem cancelYieldTo_preserves_yieldLinksAgree (st : SystemState) (tid : SeLe4n
           updateSchedContext_objects_ne _ _ _ _ (Ne.symm hx2) hInv]
   · exact h
 
+theorem completeYieldTo_preserves_yieldLinksAgree (st : SystemState) (y : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) (h : st.yieldLinksAgree) : (completeYieldTo st y).yieldLinksAgree := by
+  unfold completeYieldTo
+  split
+  · split
+    · exact h
+    · exact cancelYieldTo_preserves_yieldLinksAgree _ _
+        (setConsumed_preserves_objects_invExt _ _ _ hInv)
+        (yieldLinksAgree_of_kept (setConsumed_yieldLinksKept _ _ _ hInv) h)
+  · exact h
+
 /-- **The context's end of the cancel keeps the agreement**: it clears both
 ends of the context's one link (`yieldLinksAgree_of_unlink`), the yielder's end
 found where the context's names it. -/
@@ -873,6 +894,26 @@ theorem cancelYieldFrom_preserves_yieldLinksAgree (st : SystemState) (s : SeLe4n
           updateSchedContext_objects_ne _ _ _ _ (Ne.symm hx2) hInv]
   · exact h
 
+theorem completeYieldFrom_preserves_yieldLinksAgree (st : SystemState) (s : SeLe4n.SchedContextId)
+    (hInv : st.objects.invExt) (h : st.yieldLinksAgree) :
+    (completeYieldFrom st s).yieldLinksAgree := by
+  unfold completeYieldFrom
+  split
+  · split
+    · exact h
+    · exact cancelYieldFrom_preserves_yieldLinksAgree _ _
+        (setConsumed_preserves_objects_invExt _ _ _ hInv)
+        (yieldLinksAgree_of_kept (setConsumed_yieldLinksKept _ _ _ hInv) h)
+  · exact h
+
+theorem completeHeldYield_preserves_yieldLinksAgree (st : SystemState) (held : Nat)
+    (hInv : st.objects.invExt) (h : st.yieldLinksAgree) :
+    (completeHeldYield st held).yieldLinksAgree := by
+  unfold completeHeldYield
+  split
+  · exact h
+  · exact completeYieldFrom_preserves_yieldLinksAgree _ _ hInv h
+
 -- ============================================================================
 -- WS-ZA ZA6.8: the cancel and the completion set no yield-to code
 -- ============================================================================
@@ -898,5 +939,65 @@ theorem cancelYieldFrom_yieldToCodesUnset (st : SystemState) (s : SeLe4n.SchedCo
         (updateSchedContext_preserves_objects_invExt _ _ _ hInv) (fun _ => Or.inl rfl)).trans
         (YieldToCodesSetOnly.updateSchedContext st _ _ hInv)
   · exact .refl _ st
+
+theorem completeYieldTo_yieldToCodesUnset (st : SystemState) (y : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) : YieldToCodesUnset (completeYieldTo st y) st := by
+  unfold completeYieldTo
+  split
+  · split
+    · exact .refl _ st
+    · exact (cancelYieldTo_yieldToCodesUnset _ _
+        (setConsumed_preserves_objects_invExt _ _ _ hInv)).trans
+        (.of_kept (setConsumed_yieldLinksKept _ _ _ hInv))
+  · exact .refl _ st
+
+theorem completeYieldFrom_yieldToCodesUnset (st : SystemState) (s : SeLe4n.SchedContextId)
+    (hInv : st.objects.invExt) : YieldToCodesUnset (completeYieldFrom st s) st := by
+  unfold completeYieldFrom
+  split
+  · split
+    · exact .refl _ st
+    · exact (cancelYieldFrom_yieldToCodesUnset _ _
+        (setConsumed_preserves_objects_invExt _ _ _ hInv)).trans
+        (.of_kept (setConsumed_yieldLinksKept _ _ _ hInv))
+  · exact .refl _ st
+
+theorem completeHeldYield_yieldToCodesUnset (st : SystemState) (held : Nat)
+    (hInv : st.objects.invExt) : YieldToCodesUnset (completeHeldYield st held) st := by
+  unfold completeHeldYield
+  split
+  · exact .refl _ st
+  · exact completeYieldFrom_yieldToCodesUnset _ _ hInv
+
+/-- **On agreeing links the completion a context records is seL4-MCS's
+`schedContext_completeYieldTo` of its yielder**: the yielder names the context
+back, so handing it the context's consumed time and cancelling its link from
+either end is one write sequence. -/
+theorem completeYieldFrom_eq_completeYieldTo (st : SystemState) (s : SeLe4n.SchedContextId)
+    (hInv : st.objects.invExt) (h : st.yieldLinksAgree) {sc : SchedContext} {k : Nat}
+    (hS : st.getSchedContext? s = some sc) (hk : sc.yieldFromCode = k + 1) :
+    completeYieldFrom st s = completeYieldTo st ⟨k⟩ := by
+  have hba : (objYieldCodes st.objects[s.toObjId]?).2 = (⟨k⟩ : SeLe4n.ThreadId).toObjId.val + 1 := by
+    rw [objYieldCodes_of_getSchedContext? hS]; exact hk
+  obtain ⟨t, hT, ht⟩ := getTcb?_of_objYieldCodes_fst ((h _ _).mpr hba)
+  have hT' : st.getTcb? ⟨k⟩ = some t := hT
+  have hK := setConsumed_yieldLinksKept (callOnly := false) st s ⟨k⟩ hInv
+  have hb' : (objYieldCodes (setConsumed st s ⟨k⟩).objects[s.toObjId]?).2 = k + 1 := by
+    rw [hK, objYieldCodes_of_getSchedContext? hS]; exact hk
+  have ha' : (objYieldCodes (setConsumed st s ⟨k⟩).objects[(⟨k⟩ : SeLe4n.ThreadId).toObjId]?).1 =
+      s.val + 1 := by
+    rw [hK, objYieldCodes_of_getTcb? hT']; exact ht
+  obtain ⟨sc', hS', hk'⟩ := getSchedContext?_of_objYieldCodes_snd hb'
+  obtain ⟨t', hT'', ht'⟩ := getTcb?_of_objYieldCodes_fst ha'
+  unfold completeYieldFrom completeYieldTo
+  rw [hS, hT']
+  simp only [hk, ht]
+  unfold cancelYieldFrom cancelYieldTo
+  have e1 : (setConsumed st s ⟨k⟩).getSchedContext? s = some sc' := hS'
+  have e2 : (setConsumed st ⟨s.toObjId.val⟩ ⟨k⟩).getTcb? ⟨k⟩ = some t' := hT''
+  have ht2 : t'.yieldToCode = s.toObjId.val + 1 := ht'
+  rw [e1, e2]
+  simp only [hk', ht2]
+  rfl
 
 end SeLe4n.Model.SystemState

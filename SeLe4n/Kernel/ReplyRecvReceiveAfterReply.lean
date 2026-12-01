@@ -202,7 +202,6 @@ theorem replyRecvAnsweringThen_eq_of_entryResolved {ctx : LabelingContext}
           · rw [if_neg hSig, if_neg hSig, replyRecvTransferThen_eq hInv hEp]
         · rw [if_neg hAw] at hAns; cases hAns
 
-
 /-- **Where the receive capability resolves on entry, the dispatch is the
 entry's order**: the reply-receive in seL4's order reads the entry's resolution
 there by construction. -/
@@ -223,6 +222,7 @@ theorem dispatchReplyRecvAfterReply_eq_of_entryResolved {ctx : LabelingContext}
     obtain ⟨rid, prevCaller, replyBadge, replyGrant⟩ := a
     dsimp only
     rw [replyRecvReceiveEndpoint_of_resolved hR hA hRt hT hF]
+
 
 /-- **The dispatch is seL4's order** (`SysReplyRecv`: `handleInvocation` on the
 reply capability, then `handleRecv`): on a state whose object store is well

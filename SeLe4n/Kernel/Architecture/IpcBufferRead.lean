@@ -366,6 +366,42 @@ theorem ipcBufferReadMr_ok_of_lookup
   · next hGe => exact absurd hGe (by omega)
   · simp only [hTcb, hBase]
 
+/-- AK4-A.1: Out-of-range index — reads above `maxOverflowSlots` fail. -/
+theorem ipcBufferReadMr_out_of_range
+    (st : SystemState) (tid : ThreadId) (idx : Nat)
+    (hGe : idx ≥ maxOverflowSlots) :
+    ipcBufferReadMr st tid idx = .error .overflowIndexOutOfRange := by
+  unfold ipcBufferReadMr
+  split
+  · rfl
+  · omega
+
+/-- AK4-A.1: Bounds — a successful read implies `idx < maxOverflowSlots`. -/
+theorem ipcBufferReadMr_ok_bound
+    (st : SystemState) (tid : ThreadId) (idx : Nat) (val : UInt64)
+    (hOk : ipcBufferReadMr st tid idx = .ok val) :
+    idx < maxOverflowSlots := by
+  unfold ipcBufferReadMr at hOk
+  split at hOk
+  · simp at hOk
+  · omega
+
+/-- AK4-A.1: A successful read implies the caller TCB exists in the object
+    store (substantive precondition — not a tautology). -/
+theorem ipcBufferReadMr_ok_implies_tcb
+    (st : SystemState) (tid : ThreadId) (idx : Nat) (val : UInt64)
+    (hOk : ipcBufferReadMr st tid idx = .ok val) :
+    ∃ tcb, st.objects[tid.toObjId]? = some (.tcb tcb) := by
+  -- AN10-B: post-migration `ipcBufferReadMr` reads via `getTcb?`; bridge
+  -- via the iff lemma so the existing post-condition (raw lookup) holds.
+  unfold ipcBufferReadMr at hOk
+  split at hOk
+  · simp at hOk
+  · split at hOk
+    · rename_i _ tcb hTcb
+      exact ⟨tcb, (SystemState.getTcb?_eq_some_iff st tid tcb).mp hTcb⟩
+    · simp at hOk
+
 /-- AK4-A.5 (NI): The read scope is exclusively the caller's own state.
     Formally, replacing any other object (one that is neither the caller's
     TCB nor the frame its buffer slot names) does not change the read result.
@@ -600,6 +636,17 @@ def _root_.SeLe4n.Model.SystemState.withKernelHeapFreeBytes (st : SystemState) (
 @[simp] theorem withKernelHeapFreeBytes_residentCode (st : SystemState) (free : Nat) :
     (st.withKernelHeapFreeBytes free).machine.residentCode = st.machine.residentCode := rfl
 
+/-- The refresh and the words' sync write disjoint fields, so either order
+commits the same state: an entry-state theorem stated over
+`syncUserWords st bytes n` covers the entry's refreshed state at
+`st.withKernelHeapFreeBytes free`. -/
+theorem withKernelHeapFreeBytes_syncUserWords (st : SystemState) (bytes : ByteArray) (n : Nat)
+    (free : Nat) :
+    (syncUserWords st bytes n).withKernelHeapFreeBytes free =
+      syncUserWords (st.withKernelHeapFreeBytes free) bytes n := by
+  unfold syncUserWords SystemState.withKernelHeapFreeBytes
+  split <;> rfl
+
 theorem byteArray_eq_empty_of_size {b : ByteArray} (h : b.size = 0) : b = ByteArray.empty := by
   cases b with
   | mk data =>
@@ -641,6 +688,12 @@ none writes nothing, so the common syscall rebuilds no record. -/
     (syncUserWords st bytes n).scheduler = st.scheduler := by
   unfold syncUserWords; split <;> rfl
 
+/-- **WS-ZA ZA5.2: the sync leaves memory as it was** — the property whose
+absence let a thread grow the kernel heap without bound. -/
+@[simp] theorem syncUserWords_memory (st : SystemState) (bytes : ByteArray) (n : Nat) :
+    (syncUserWords st bytes n).machine.memory = st.machine.memory := by
+  unfold syncUserWords; split <;> rfl
+
 /-- The sync touches nothing but the entry's words. -/
 theorem syncUserWords_eq_words (st : SystemState) (bytes : ByteArray) (n : Nat) :
     ∃ b c, syncUserWords st bytes n =
@@ -648,6 +701,13 @@ theorem syncUserWords_eq_words (st : SystemState) (bytes : ByteArray) (n : Nat) 
   unfold syncUserWords; split
   · exact ⟨_, _, rfl⟩
   · exact ⟨_, _, rfl⟩
+
+/-- Syncing twice keeps only the second entry's words: nothing accumulates. -/
+@[simp] theorem syncUserWords_syncUserWords (st : SystemState)
+    (bytes bytes' : ByteArray) (n n' : Nat) :
+    syncUserWords (syncUserWords st bytes n) bytes' n' = syncUserWords st bytes' n' := by
+  unfold syncUserWords
+  by_cases h : n = 0 <;> by_cases h' : n' = 0 <;> simp [h, h']
 
 /-- **WS-BP BP7.8: the sync is what the decode reads.**  After syncing words
 whose first pair is `w` at the address the resolver answers for slot `idx`,
@@ -779,6 +839,7 @@ theorem nextResolvedSlot_resolves (st : SystemState) (tcb : SeLe4n.Model.TCB) :
     · rename_i hNone
       rw [hNone] at h
       exact nextResolvedSlot_resolves st tcb k (i + 1) (by simp only at h; omega)
+
 /-- What `runExtent` consumes: the slots it takes resolve, in order, to the
 words after `base`'s `len`-th, all in `base`'s page; what it leaves is the
 rest of the slots. -/

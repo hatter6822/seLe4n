@@ -328,6 +328,35 @@ def dispatchException (ctx : LabelingContext) (etype : ExceptionType)
 -- AG3-C-vi: Preservation theorem
 -- ============================================================================
 
+/-- AG3-C: FIQ dispatch always returns `.notSupported`. -/
+theorem dispatchException_fiq (ctx : LabelingContext) (ectx : ExceptionContext) (n : Nat)
+    (st : SystemState) (c : CoreId) :
+    dispatchException ctx .fiq ectx n st c = .error .notSupported := rfl
+
+/-- AG3-C: SError dispatch always returns `.hardwareFault`. -/
+theorem dispatchException_serror (ctx : LabelingContext) (ectx : ExceptionContext) (n : Nat)
+    (st : SystemState) (c : CoreId) :
+    dispatchException ctx .serror ectx n st c = .error .hardwareFault := rfl
+
+/-- AG3-C: Synchronous SVC exception dispatches to `syscallEntryChecked` on the
+executing core — and to nothing else: the SVC class is the one arm RR4.21 left
+alone, because an `SVC` is a syscall, not a fault. -/
+theorem dispatchException_svc (ctx : LabelingContext) (ectx : ExceptionContext) (n : Nat)
+    (st : SystemState) (c : CoreId) (hSvc : classifySynchronousException ectx = .svc) :
+    dispatchException ctx .synchronous ectx n st c =
+      (match syscallEntryChecked ctx arm64DefaultLayout c st.machine.registerCount st with
+       | .error e => .error e
+       | .ok ((), st') => .ok (none, st')) := by
+  simp [dispatchException, dispatchSynchronousException, hSvc]
+
+/-- AG3-D: IRQ dispatch delegates to `interruptDispatchSequence`. -/
+theorem dispatchException_irq (ctx : LabelingContext) (ectx : ExceptionContext) (rawIntId : Nat)
+    (st : SystemState) (c : CoreId) :
+    dispatchException ctx .irq ectx rawIntId st c =
+      (match interruptDispatchSequence st c rawIntId with
+       | .error e => .error e
+       | .ok ((), st') => .ok (none, st')) := rfl
+
 /-- **WS-RR RR4.21**: a data abort **delivers a VM fault**, it does not return
 one.  The pre-RR4 statement of this theorem was
 `… = .error .vmFault` — a pure error, no state change, and a thread left
@@ -343,6 +372,44 @@ theorem dispatchSynchronousException_dataAbort (ctx : LabelingContext) (ectx : E
               (faultContextOfThread st tid ectx.elr ectx.spsr) c).1) := by
   simp only [dispatchSynchronousException, hCls,
     faultOfExceptionContext_dataAbort ectx hCls, hCur]
+
+/-- **WS-RR RR4.21**: an instruction abort delivers a **prefetch** VM fault —
+the flag that tells the handler to map an executable page rather than a data
+page. -/
+theorem dispatchSynchronousException_instrAbort (ctx : LabelingContext) (ectx : ExceptionContext)
+    (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId)
+    (hCls : classifySynchronousException ectx = .instrAbort)
+    (hCur : st.scheduler.currentOnCore c = some tid) :
+    dispatchSynchronousException ctx ectx st c =
+      .ok ((Kernel.faultDeliverOnCoreChecked ctx st tid (.vmFault ectx.far ectx.esr true)
+              (faultContextOfThread st tid ectx.elr ectx.spsr) c).2.sgi,
+           (Kernel.faultDeliverOnCoreChecked ctx st tid (.vmFault ectx.far ectx.esr true)
+              (faultContextOfThread st tid ectx.elr ectx.spsr) c).1) := by
+  simp only [dispatchSynchronousException, hCls,
+    faultOfExceptionContext_instrAbort ectx hCls, hCur]
+
+/-- **WS-RR RR4.21**: a data abort on a core with **no current thread** is
+reported as `.vmFault` rather than delivered — the arm that keeps that
+`KernelError` variant reachable, now meaning "a VM fault the kernel could not
+attribute to a thread" rather than "a VM fault handed back to the thread that
+took it". -/
+theorem dispatchSynchronousException_dataAbort_unattributable (ctx : LabelingContext)
+    (ectx : ExceptionContext) (st : SystemState) (c : CoreId)
+    (hCls : classifySynchronousException ectx = .dataAbort)
+    (hIdle : st.scheduler.currentOnCore c = none) :
+    dispatchSynchronousException ctx ectx st c = .error .vmFault := by
+  simp only [dispatchSynchronousException, hCls,
+    faultOfExceptionContext_dataAbort ectx hCls, hIdle, unhandledFaultError]
+
+/-- **WS-RR RR4.21**: and an alignment fault on an idle core is reported as
+`.userException`, symmetrically. -/
+theorem dispatchSynchronousException_alignment_unattributable (ctx : LabelingContext)
+    (ectx : ExceptionContext) (st : SystemState) (c : CoreId)
+    (hCls : classifySynchronousException ectx = .pcAlignment)
+    (hIdle : st.scheduler.currentOnCore c = none) :
+    dispatchSynchronousException ctx ectx st c = .error .userException := by
+  simp only [dispatchSynchronousException, faultOfExceptionContext, hCls, hIdle,
+    unhandledFaultError]
 
 /-- **WS-RR RR4.21 (the negative that matters)**: no synchronous exception
 other than `SVC` leaves the state unchanged.  The pre-RR4 abort and alignment

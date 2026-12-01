@@ -288,6 +288,42 @@ theorem endpointSendDualOnCore_preserves_ipcInvariantFull
         (fun tcb hRaw => hSenderNotReply tcb ((getTcb?_eq_some_iff st sender tcb).mpr hRaw))
         hStep1)
 
+open SeLe4n.Model.SystemState in
+/-- **WS-RR RR2.15**: the per-core form — the cross-core send preserves **every
+core's** view of the IPC invariant bundle, with no idle-core assumption. -/
+theorem endpointSendDualOnCore_preserves_ipcInvariantFull_perCore
+    (endpointId : SeLe4n.ObjId) (sender : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hInv : ipcInvariantFull_smp st)
+    (hObjInv : st.objects.invExt)
+    (hAllBudgetsNone : allTimeoutBudgetsNone st)
+    (hFreshSender : ∀ (epId : SeLe4n.ObjId) (ep : Endpoint),
+      st.objects[epId]? = some (.endpoint ep) →
+      ep.sendQ.head ≠ some sender ∧ ep.sendQ.tail ≠ some sender ∧
+      ep.receiveQ.head ≠ some sender ∧ ep.receiveQ.tail ≠ some sender)
+    (hSendTailFresh : ∀ (ep : Endpoint) (tailTid : SeLe4n.ThreadId),
+      st.objects[endpointId]? = some (.endpoint ep) →
+      ep.sendQ.tail = some tailTid →
+      ∀ (epId' : SeLe4n.ObjId) (ep' : Endpoint),
+        st.objects[epId']? = some (.endpoint ep') →
+        (epId' ≠ endpointId →
+          ep'.sendQ.tail ≠ some tailTid ∧ ep'.receiveQ.tail ≠ some tailTid) ∧
+        (epId' = endpointId →
+          ep'.receiveQ.tail ≠ some tailTid))
+    (hSenderNotRecv : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
+        ∀ ep, tcb.ipcState ≠ .blockedOnReceive ep)
+    (hSenderNotReply : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
+        ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
+    (hSenderNotUnbound : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
+        tcb.schedContextBinding ≠ .unbound)
+    (c : CoreId) :
+    ipcInvariantFull_perCore
+      (endpointSendDualOnCore endpointId sender payload executingCore st).1 c :=
+  ipcInvariantFull_perCore_of_full
+    (endpointSendDualOnCore_preserves_ipcInvariantFull endpointId sender payload executingCore st
+      (ipcInvariantFull_of_smp hInv) hObjInv hAllBudgetsNone hFreshSender
+      hSendTailFresh hSenderNotRecv hSenderNotReply hSenderNotUnbound)
+
 -- ============================================================================
 -- §5 RR2.14 / RR2.15 — the capability-carrying live `.send` arm
 -- ============================================================================
@@ -360,5 +396,45 @@ theorem endpointSendDualWithCapsOnCore_preserves_ipcInvariantFull
            · exact hR
            · exact ipcUnwrapCaps_preserves_ipcInvariantFull _ _ _ _ stR _ _ hR
                (hO ▸ hBareInv) (fun i c hc b hb => hCaps hBare.badgeWellFormed.2 i c hc b hb) hU)
+
+open SeLe4n.Model.SystemState in
+/-- **WS-RR RR2.15 (the live arm, per core)**: `endpointSendDualWithCapsOnCore`
+preserves **every core's** view of the IPC invariant bundle. This is the
+theorem SM6.D's scope note claimed and cited the retired single-core function
+for; it is now about the function the live `.send` dispatch actually runs. -/
+theorem endpointSendDualWithCapsOnCore_preserves_ipcInvariantFull_perCore
+    (endpointId : SeLe4n.ObjId) (sender : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hInv : ipcInvariantFull_smp st)
+    (hObjInv : st.objects.invExt)
+    (hAllBudgetsNone : allTimeoutBudgetsNone st)
+    (hFreshSender : ∀ (epId : SeLe4n.ObjId) (ep : Endpoint),
+      st.objects[epId]? = some (.endpoint ep) →
+      ep.sendQ.head ≠ some sender ∧ ep.sendQ.tail ≠ some sender ∧
+      ep.receiveQ.head ≠ some sender ∧ ep.receiveQ.tail ≠ some sender)
+    (hSendTailFresh : ∀ (ep : Endpoint) (tailTid : SeLe4n.ThreadId),
+      st.objects[endpointId]? = some (.endpoint ep) →
+      ep.sendQ.tail = some tailTid →
+      ∀ (epId' : SeLe4n.ObjId) (ep' : Endpoint),
+        st.objects[epId']? = some (.endpoint ep') →
+        (epId' ≠ endpointId →
+          ep'.sendQ.tail ≠ some tailTid ∧ ep'.receiveQ.tail ≠ some tailTid) ∧
+        (epId' = endpointId →
+          ep'.receiveQ.tail ≠ some tailTid))
+    (hSenderNotRecv : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
+        ∀ ep, tcb.ipcState ≠ .blockedOnReceive ep)
+    (hSenderNotReply : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
+        ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
+    (hSenderNotUnbound : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
+        tcb.schedContextBinding ≠ .unbound)
+    (c : CoreId) :
+    ipcInvariantFull_perCore
+      (endpointSendDualWithCapsOnCore endpointId sender payload
+        executingCore st).1 c :=
+  ipcInvariantFull_perCore_of_full
+    (endpointSendDualWithCapsOnCore_preserves_ipcInvariantFull endpointId sender payload
+      executingCore st
+      (ipcInvariantFull_of_smp hInv) hObjInv hAllBudgetsNone
+      hFreshSender hSendTailFresh hSenderNotRecv hSenderNotReply hSenderNotUnbound)
 
 end SeLe4n.Kernel

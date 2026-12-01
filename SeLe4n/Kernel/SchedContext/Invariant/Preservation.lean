@@ -78,6 +78,35 @@ theorem configuredSchedContext_schedContextWellFormed
       (SchedContext.refillsPositive_of_replenishments rfl hPos)
   · exact refillNew_schedContextWellFormed _ timer hP hBP
 
+/-- WS-ZA ZA6.4: **a configure's refills hold its budget exactly once**: the head
+and the pending refills of the stored context sum to the new budget, whichever
+of seL4-MCS's two forms the configure takes. -/
+theorem configuredSchedContext_refillTotal
+    (budget period : Nat) (extraRefills badge flags : UInt64) (timer : Nat) (keep : Bool) (sc : SchedContext) :
+    (configuredSchedContext budget period extraRefills badge flags timer keep sc).refillTotal =
+      budget := by
+  unfold configuredSchedContext
+  split
+  · exact SchedContext.refillUpdate_refillTotal _ _ _ _
+  · exact SchedContext.refillNew_refillTotal _ _ _
+
+/-- AK6-B bridge: If `schedContextConfigure` succeeds, then the parameters
+MUST have passed `validateSchedContextParams`. The operation's first match
+rejects failed validation before touching any state. Composing this with
+`configuredSchedContext_schedContextWellFormed` witnesses end-to-end
+`schedContextWellFormed` preservation — the CONCRETE post-state stored at
+`scId` is `configuredSchedContext` of the stored context (by construction in
+`schedContextConfigure`), and its well-formedness follows from validation. -/
+theorem schedContextConfigure_success_implies_validated
+    (vScId : ValidObjId) (budget period : Nat) (extraRefills badge flags : UInt64)
+    (st st' : SystemState)
+    (hOk : schedContextConfigure vScId budget period extraRefills badge flags st = .ok ((), st')) :
+    validateSchedContextParams budget period = .ok () := by
+  unfold schedContextConfigure at hOk
+  split at hOk
+  · rename_i e heq; simp at hOk
+  · rename_i heq; exact heq
+
 -- ============================================================================
 -- Z5-K: schedContextBind bidirectional binding correctness
 -- ============================================================================
@@ -95,6 +124,22 @@ theorem schedContextBind_output_bidirectional
     updatedSc.boundThread = some threadId ∧
     updatedTcb.schedContextBinding = SchedContextBinding.bound scIdTyped := by
   constructor <;> rfl
+
+-- ============================================================================
+-- Z5-M (admission): collectSchedContexts exclusion well-formedness
+-- ============================================================================
+
+/-- Z5-L: After `schedContextUnbind`, the updated SchedContext's `boundThread`
+is `none`, `isActive` is `false`, and the updated TCB's binding is `.unbound`.
+This is the local correctness property for unbinding. -/
+theorem schedContextUnbind_output_cleared
+    (sc : SchedContext) (tcb : TCB) :
+    let updatedSc := { sc with boundThreadCode := 0, isActive := false }
+    let updatedTcb := { tcb with scBindingScCode := 0, scBindingOwnerCode := 0 }
+    updatedSc.boundThread = none ∧
+    updatedSc.isActive = false ∧
+    updatedTcb.schedContextBinding = SchedContextBinding.unbound := by
+  exact ⟨rfl, rfl, rfl⟩
 
 -- ============================================================================
 -- Z5-M (admission): collectSchedContexts exclusion well-formedness

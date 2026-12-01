@@ -423,6 +423,16 @@ theorem vspaceRootOnlyWrite.objBindingWords {st st' : SystemState}
   · rw [e]
   · rw [h1, h2]; rfl
 
+/-- A key a VSpace-root-only write leaves unchanged: every key that does not hold
+a VSpace root beforehand. -/
+theorem vspaceRootOnlyWrite.eq_of_not_root {st st' : SystemState}
+    (h : vspaceRootOnlyWrite st st') {oid : SeLe4n.ObjId}
+    (hNot : ∀ r, st.objects[oid]? ≠ some (.vspaceRoot r)) :
+    st'.objects[oid]? = st.objects[oid]? := by
+  rcases h oid with e | ⟨⟨r, hr⟩, _⟩
+  · exact e
+  · exact absurd hr (hNot r)
+
 /-- ...and a key that holds no VSpace root afterwards is unchanged too. -/
 theorem vspaceRootOnlyWrite.eq_of_not_root' {st st' : SystemState}
     (h : vspaceRootOnlyWrite st st') {oid : SeLe4n.ObjId}

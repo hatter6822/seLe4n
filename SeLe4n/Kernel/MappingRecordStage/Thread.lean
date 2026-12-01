@@ -116,4 +116,9 @@ theorem revokeService_mappingStage {sid : ServiceId} {st st' : SystemState}
   serviceRecordRewrite_mappingStage (revokeService_serviceRecordRewrite h) (by
     obtain ⟨_, _, _, rfl⟩ := revokeService_ok h; exact ⟨rfl, rfl, rfl, by capacity_kept, Nat.le_refl _⟩)
 
+theorem revokeServiceByRecordedRegistration_mappingStage {epId : SeLe4n.ObjId} {st st' : SystemState}
+    (h : revokeServiceByRecordedRegistration epId st = .ok ((), st')) : MappingStage st st' := by
+  obtain ⟨_, h⟩ := revokeServiceByRecordedRegistration_revokeService h
+  exact revokeService_mappingStage h
+
 end SeLe4n.Kernel

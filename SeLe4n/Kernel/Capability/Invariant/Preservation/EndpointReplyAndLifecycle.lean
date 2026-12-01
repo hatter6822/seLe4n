@@ -31,6 +31,40 @@ open SeLe4n.Model
 -- WS-E4: Preservation theorems for endpointReply
 -- ============================================================================
 
+/-- WS-SM SM6.D / PR #822 Phase H (#1.a): a TCB-payload store preserves
+`replyCapPointsToValidReply`.  `storeTcbIpcStateAndMessage` only rewrites the `.tcb` object at
+`target` (no `.cnode` is created or altered, so every CNode in the post-state was a CNode in the
+pre-state with the same caps) and leaves every `.reply` object untouched (`getReply?` frames
+through), so the backing of every reply cap carries over.  Shared by every TCB-store reply path
+(`endpointReply`, the lifecycle cleanup paths, IPC capability transfer). -/
+theorem storeTcbIpcStateAndMessage_preserves_replyCapPointsToValidReply
+    (st st1 : SystemState) (target : SeLe4n.ThreadId)
+    (ipc : ThreadIpcState) (msg : Option IpcMessage) (tcb : TCB)
+    (hRCPV : replyCapPointsToValidReply st)
+    (hObjInv : st.objects.invExt)
+    (hTcb : storeTcbIpcStateAndMessage st target ipc msg = .ok st1)
+    (hLookup : lookupTcb st target = some tcb) :
+    replyCapPointsToValidReply st1 := by
+  -- `lookupTcb_some_objects` is the typed bridge from the resolved TCB to its object-store slot,
+  -- avoiding a raw thread-id object-store projection.
+  have hStTcb := lookupTcb_some_objects st target tcb hLookup
+  obtain ⟨t1, hTcb1⟩ :=
+    storeTcbIpcStateAndMessage_tcb_exists_at_target st st1 target ipc msg hObjInv hTcb ⟨tcb, hStTcb⟩
+  have hGR : ∀ rid : SeLe4n.ReplyId, st1.getReply? rid = st.getReply? rid := by
+    intro rid
+    by_cases hEq : rid.toObjId = target.toObjId
+    · simp only [SystemState.getReply?, hEq, hTcb1, hStTcb]
+    · simp only [SystemState.getReply?,
+        storeTcbIpcStateAndMessage_preserves_objects_ne st st1 target ipc msg rid.toObjId hEq hObjInv hTcb]
+  intro oid cn slot cap rid hObj1 hLook hTgt
+  rw [hGR]
+  by_cases hEq : oid = target.toObjId
+  · subst hEq
+    obtain ⟨o, ho, hS⟩ := (storeTcbIpcStateAndMessage_kindPreservingWrite hObjInv hTcb).slotCap_back hObj1
+    exact hRCPV _ o slot cap rid ho (hS ▸ hLook) hTgt
+  · rw [storeTcbIpcStateAndMessage_preserves_objects_ne st st1 target ipc msg oid hEq hObjInv hTcb] at hObj1
+    exact hRCPV oid cn slot cap rid hObj1 hLook hTgt
+
 /-- M-P05: Shared reply-path infrastructure — if `storeTcbIpcStateAndMessage`
 succeeds and the target was a TCB (evidenced by `lookupTcb`), then
 `ensureRunnable` on the result preserves the capability invariant bundle.
@@ -172,22 +206,6 @@ into the cross-subsystem proof surface. -/
 def coreIpcInvariantBundle (st : SystemState) : Prop :=
   schedulerInvariantBundle st ∧ capabilityInvariantBundle st ∧ ipcInvariantFull st
 
-/-- WS-H12e: Extract the bare `ipcInvariant` from the core bundle for
-backward-compatible proof composition. -/
-theorem coreIpcInvariantBundle_to_ipcInvariant {st : SystemState}
-    (h : coreIpcInvariantBundle st) : ipcInvariant st :=
-  h.2.2.1
-
-/-- WS-H12e: Extract `dualQueueSystemInvariant` from the core bundle. -/
-theorem coreIpcInvariantBundle_to_dualQueueSystemInvariant {st : SystemState}
-    (h : coreIpcInvariantBundle st) : dualQueueSystemInvariant st :=
-  h.2.2.2.1
-
-/-- WS-H12e: Extract `allPendingMessagesBounded` from the core bundle. -/
-theorem coreIpcInvariantBundle_to_allPendingMessagesBounded {st : SystemState}
-    (h : coreIpcInvariantBundle st) : allPendingMessagesBounded st :=
-  h.2.2.2.2.1
-
 -- WS-RC R4.C close-out: `coreIpcInvariantBundle_to_uniqueWaiters` was
 -- deleted along with the `uniqueWaiters` predicate it extracted.
 
@@ -223,10 +241,6 @@ def ipcSchedulerCoherenceComponent (st : SystemState) : Prop :=
   ipcSchedulerBlockedCallComponent st ∧
   ipcSchedulerBlockedReplyComponent st ∧
   ipcSchedulerBlockedNotificationComponent st
-
-theorem ipcSchedulerCoherenceComponent_iff_contractPredicates (st : SystemState) :
-    ipcSchedulerCoherenceComponent st ↔ ipcSchedulerContractPredicates st := by
-  rfl
 
 /-- M3.5 composed bundle entrypoint layered over the M3 IPC seed bundle.
 

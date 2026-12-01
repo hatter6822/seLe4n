@@ -476,6 +476,11 @@ theorem releaseFinalRegistration_runQueueStage (target : Nat) (st : SystemState)
     (fun _ _ _ hQ hR => hQ.trans (revokeService_runQueueStage hR)) target st
     (RunQueueStage.refl st)
 
+theorem lookupServiceByRecordedRegistration_runQueueStage {epId : SeLe4n.ObjId} {st st' : SystemState}
+    {reg : ServiceRegistration} (h : lookupServiceByRecordedRegistration epId st = .ok (reg, st')) :
+    RunQueueStage st st' :=
+  RunQueueStage.of_eq (lookupServiceByRecordedRegistration_preserves_state epId st reg st' h)
+
 /-! ### One-field TCB rewrites -/
 
 /-- The raw-insert form of a TCB rewrite that keeps the run-queue fields. -/

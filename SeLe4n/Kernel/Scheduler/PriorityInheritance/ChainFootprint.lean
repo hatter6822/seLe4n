@@ -85,6 +85,12 @@ about what "the cores, as a list a lock ladder can be walked in" means. -/
 def pipChainHomeCores (s : SystemState) (visited : List SeLe4n.ThreadId) : List CoreId :=
   Concurrency.canonicalCores (visited.map (determineTargetCore s))
 
+/-- **WS-RR RR7.40**: the home-core segment is duplicate-free — it is a sublist
+of `allCores`. -/
+theorem pipChainHomeCores_nodup (s : SystemState) (visited : List SeLe4n.ThreadId) :
+    (pipChainHomeCores s visited).Nodup :=
+  Concurrency.canonicalCores_nodup _
+
 /-- **WS-RR RR7.40**: every member's home core is in the segment — the coverage
 half, and the one a false footprint would fail. -/
 theorem mem_pipChainHomeCores (s : SystemState) (visited : List SeLe4n.ThreadId)
@@ -99,6 +105,11 @@ theorem pipChainHomeCores_mem (s : SystemState) (visited : List SeLe4n.ThreadId)
     ∃ t ∈ visited, determineTargetCore s t = c := by
   obtain ⟨t, ht, hEq⟩ := List.mem_map.mp ((Concurrency.mem_canonicalCores _ _).mp hc)
   exact ⟨t, ht, hEq⟩
+
+/-- **WS-RR RR7.40**: the segment is bounded by the core count. -/
+theorem pipChainHomeCores_length_le (s : SystemState) (visited : List SeLe4n.ThreadId) :
+    (pipChainHomeCores s visited).length ≤ numCores :=
+  Concurrency.canonicalCores_length_le _
 
 /-- **WS-RR RR7.40**: the PIP chain walk's scheduler-domain footprint.
 
@@ -116,6 +127,21 @@ def pipChainSchedFootprint (s : SystemState) (visited : List SeLe4n.ThreadId) :
     ++ schedCoreSegment (fun c => LockKey.runQueue c)
         (visited.map (determineTargetCore s))
 
+/-- **WS-RR RR7.40**: every lock in the chain footprint is a **write** lock. -/
+theorem pipChainSchedFootprint_write_only (s : SystemState) (visited : List SeLe4n.ThreadId) :
+    ∀ p ∈ pipChainSchedFootprint s visited, p.2 = AccessMode.write := by
+  intro p hp
+  rcases List.mem_append.mp hp with h | h
+  · obtain ⟨_, _, rfl⟩ := List.mem_map.mp h; rfl
+  · exact schedCoreSegment_write_only _ _ p h
+
+/-- **WS-RR RR7.40**: a visited thread's TCB write lock is in the footprint. -/
+theorem mem_pipChainSchedFootprint_tcb (s : SystemState) (visited : List SeLe4n.ThreadId)
+    (t : SeLe4n.ThreadId) (ht : t ∈ visited) :
+    (LockKey.object ⟨LockKind.tcb, t.toObjId⟩, AccessMode.write)
+      ∈ pipChainSchedFootprint s visited :=
+  List.mem_append_left _ (List.mem_map.mpr ⟨t, ht, rfl⟩)
+
 /-- **WS-RR RR7.40**: a visited thread's **home-core run-queue** write lock is in
 the footprint — the member the object domain could not name, and the whole reason
 this footprint exists. -/
@@ -126,6 +152,38 @@ theorem mem_pipChainSchedFootprint_runQueue (s : SystemState) (visited : List Se
   List.mem_append_right _
     ((mem_schedCoreSegment_iff runQueueLock_injective _ (determineTargetCore s t)).mpr
       (List.mem_map.mpr ⟨t, ht, rfl⟩))
+
+/-- **WS-RR RR7.40**: the footprint's length — one lock per visited thread plus
+one per distinct home core.
+
+Stated against the chain length and `numCores`, **not** against
+`maxLockSetSize`: a walked chain is bounded by `MAX_PIP_RETRIES`, and reading the
+static ceiling into it would read the WCRT figures as covering the PIP walk. -/
+theorem pipChainSchedFootprint_length (s : SystemState) (visited : List SeLe4n.ThreadId) :
+    (pipChainSchedFootprint s visited).length
+      ≤ visited.length + numCores := by
+  simp only [pipChainSchedFootprint, List.length_append, List.length_map]
+  exact Nat.add_le_add_left
+    (schedCoreSegment_length_le (fun c => LockKey.runQueue c) _) _
+
+-- ============================================================================
+-- §2  Ordering and uniqueness
+-- ============================================================================
+
+/-- **WS-RR RR7.40**: a footprint key is either a visited thread's TCB lock or a
+home core's run-queue lock — the case analysis every ordering and uniqueness
+proof below runs. -/
+theorem pipChainSchedFootprint_key_shape {s : SystemState}
+    {visited : List SeLe4n.ThreadId} {k : LockKey}
+    (hk : k ∈ (pipChainSchedFootprint s visited).map (·.1)) :
+    (∃ t ∈ visited, k = LockKey.object ⟨LockKind.tcb, t.toObjId⟩) ∨
+      (∃ c ∈ pipChainHomeCores s visited, k = LockKey.runQueue c) := by
+  obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hk
+  rcases List.mem_append.mp hp with h | h
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp h
+    exact Or.inl ⟨t, ht, rfl⟩
+  · obtain ⟨c, hc, rfl⟩ := List.mem_map.mp h
+    exact Or.inr ⟨c, hc, rfl⟩
 
 -- ============================================================================
 -- §2  Ordering and uniqueness
@@ -163,6 +221,42 @@ theorem pipChainSchedFootprint_keys_nodup (s : SystemState) (visited : List SeLe
     obtain ⟨c, _, rfl⟩ := schedCoreSegment_map_fst_mem hb
     simp
 
+/-- **WS-RR RR7.40**: the footprint's keys form a `LockKey`-ascending
+acquisition sequence, given that the walk's path is `ObjId`-ascending.
+
+The `hAsc` hypothesis is exactly what `walkAndAcquire` guarantees on a terminated
+walk (`walkAndAcquire_path_ascending_in_ObjId_if_terminated`), so a chain the
+walker accepts has an ordered footprint and a chain it refuses declares none.
+Across the two segments the ordering is free: `LockKey.object_lt_runQueue`
+puts every object lock below every run-queue lock, which is why the footprint has
+to be two segments rather than per-member pairs. -/
+theorem pipChainSchedFootprint_pairwise_le (s : SystemState) (visited : List SeLe4n.ThreadId)
+    (hAsc : visited.Pairwise (fun a b => a.toNat < b.toNat)) :
+    ((pipChainSchedFootprint s visited).map (·.1)).Pairwise (· ≤ ·) := by
+  simp only [pipChainSchedFootprint, List.map_append]
+  refine List.pairwise_append.2 ⟨?_, ?_, ?_⟩
+  · -- within the TCB segment: the SM0.I `LockId` order at equal kind is by ObjId
+    rw [List.map_map]
+    refine List.Pairwise.map _ (fun a b hab => ?_) hAsc
+    show (LockKey.object ⟨LockKind.tcb, a.toObjId⟩ : LockKey)
+      ≤ LockKey.object ⟨LockKind.tcb, b.toObjId⟩
+    -- SM0.I's `LockId` order is lexicographic: equal kind, then `objId.val`.
+    exact Or.inr ⟨rfl, Nat.le_of_lt hab⟩
+  · -- within the run-queue segment: `CoreId`-ascending, from `allCores`.
+    -- WS-RR RR8.12: the shared segment's own ordering lemma, which routes through
+    -- `Concurrency.allCores_pairwise_le` rather than a `decide` at the literal
+    -- `numCores` — for the reason `allCores_nodup`'s docstring gives, a `decide`
+    -- stops reducing the moment `numCores` is parameterised by
+    -- `PlatformBinding.coreCount`.
+    exact schedCoreSegment_pairwise_le _ _ (fun c d h => h)
+  · -- across the segments: every object lock precedes every run-queue lock
+    intro a ha b hb
+    rw [List.map_map] at ha
+    obtain ⟨_, _, rfl⟩ := List.mem_map.mp ha
+    obtain ⟨c, _, rfl⟩ := schedCoreSegment_map_fst_mem hb
+    exact (LockKey.object_lt_runQueue _ _).1
+
+
 -- ============================================================================
 -- §3  The walk visits along the blocking graph
 -- ============================================================================
@@ -196,6 +290,21 @@ def pipChainVisited (s : SystemState) (tid : SeLe4n.ThreadId) : Nat → List SeL
       (match blockingServer s tid with
        | some next => tid :: pipChainVisited s next n
        | none => [tid]) := rfl
+
+/-- **WS-RR RR7.40**: the walk visits at most one thread per unit of fuel — the
+bound that makes the footprint finite, and the reason `MAX_PIP_RETRIES` rather
+than `maxLockSetSize` is what bounds it. -/
+theorem pipChainVisited_length_le (s : SystemState) (tid : SeLe4n.ThreadId) (n : Nat) :
+    (pipChainVisited s tid n).length ≤ n := by
+  induction n generalizing tid with
+  | zero => exact Nat.le_refl 0
+  | succ m ih =>
+      rw [pipChainVisited_succ]
+      cases hb : blockingServer s tid with
+      | none => simp
+      | some next =>
+          simp only [List.length_cons]
+          exact Nat.succ_le_succ (ih next)
 
 -- ============================================================================
 -- §4  The walk's writes are inside the footprint
@@ -347,5 +456,9 @@ theorem pipChainSchedFootprint_resolves (s : SystemState)
   rw [LockSet.ofList?_isSome_of_nodup
     (pipChainSchedFootprint_keys_nodup s _ hNodup)]
   rfl
+
+-- ============================================================================
+-- §5  The declaration resolves
+-- ============================================================================
 
 end SeLe4n.Kernel.PriorityInheritance

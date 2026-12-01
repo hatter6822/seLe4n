@@ -97,6 +97,17 @@ theorem schedControlConfigureWriteSet_of_move {st : SystemState} {core : CoreId}
   unfold schedControlConfigureWriteSet schedControlConfigureReplenishCores
   refine ⟨?_, ?_⟩ <;> simp only [hSc, hMv]
 
+/-- The footprint holds the bound thread's home core's run-queue write lock — the
+resume tail's own. -/
+theorem schedLockSet_schedControlConfigure_contains_home_runQueue_write
+    (st : SystemState) (core : CoreId) (scObjId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
+    (h : SchedContextOps.schedContextBoundThread? st scObjId = some tid) :
+    (Concurrency.LockKey.runQueue (determineTargetCore st tid), Concurrency.AccessMode.write)
+      ∈ schedLockSet_schedControlConfigure st core scObjId :=
+  (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr
+    (schedContextConfigureWriteSet_subset_schedControl _ _ _ _
+      (by unfold schedContextConfigureWriteSet schedContextWriteSet; rw [h]; simp))
+
 /-- ...the replenish-queue write lock of the core the context's release link
 names, which is the purge's. -/
 theorem schedLockSet_schedControlConfigure_contains_replenishQueue_write
@@ -110,6 +121,32 @@ theorem schedLockSet_schedControlConfigure_contains_replenishQueue_write
       cases hSc : st.getSchedContext? (SeLe4n.SchedContextId.ofObjId scObjId) with
       | none => unfold SystemState.releaseCoreOf at h; rw [hSc] at h; cases h
       | some _ => simp only [h]; exact List.mem_append_left _ (List.mem_singleton_self d)))
+
+/-- ...and, on a move, the control's core's run-queue write lock, where the
+moved thread lands. -/
+theorem schedLockSet_schedControlConfigure_contains_control_runQueue_write
+    {st : SystemState} {core : CoreId} {scObjId : SeLe4n.ObjId} {sc : SchedContext}
+    {t : SeLe4n.ThreadId}
+    (hSc : st.getSchedContext? (SeLe4n.SchedContextId.ofObjId scObjId) = some sc)
+    (hB : sc.boundThread = some t) (hNe : determineTargetCore st t ≠ core) :
+    (Concurrency.LockKey.runQueue core, Concurrency.AccessMode.write)
+      ∈ schedLockSet_schedControlConfigure st core scObjId := by
+  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr ?_
+  rw [(schedControlConfigureWriteSet_of_move hSc hB hNe).1]
+  exact List.mem_append.mpr (.inr (List.mem_cons_self ..))
+
+/-- No replenish lock at all where the capability's target resolves to no
+context: the arm refuses `.objectNotFound` there and writes nothing. -/
+theorem schedLockSet_schedControlConfigure_no_replenishQueue_of_absent
+    (st : SystemState) (core : CoreId) (scObjId : SeLe4n.ObjId) (c : CoreId)
+    (h : st.getSchedContext? (SeLe4n.SchedContextId.ofObjId scObjId) = none) :
+    (Concurrency.LockKey.replenishQueue c, Concurrency.AccessMode.write)
+      ∉ schedLockSet_schedControlConfigure st core scObjId := by
+  intro hMem
+  have := (mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mp hMem
+  unfold schedControlConfigureReplenishCores schedContextConfigureReplenishCores at this
+  rw [h] at this
+  exact absurd this (by simp)
 
 /-- The moved context's bound thread, read off the moved state: the move keeps
 every context off its release fields. -/

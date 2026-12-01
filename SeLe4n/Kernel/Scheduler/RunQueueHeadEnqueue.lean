@@ -153,6 +153,17 @@ def runEnqueueHeadOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : SystemState :=
   if st.runEnqueueAdmits c t then st.runEnqueueHeadAdmitted c t p else st
 
+theorem runEnqueueHeadOnCore_of_admits {st : SystemState} {c : CoreId} {t : SeLe4n.ThreadId}
+    (p : SeLe4n.Priority) (h : st.runEnqueueAdmits c t = true) :
+    st.runEnqueueHeadOnCore c t p = st.runEnqueueHeadAdmitted c t p := by
+  unfold runEnqueueHeadOnCore; rw [if_pos h]
+
+theorem runEnqueueHeadOnCore_of_not_admits {st : SystemState} {c : CoreId} {t : SeLe4n.ThreadId}
+    (p : SeLe4n.Priority) (h : st.runEnqueueAdmits c t = false) :
+    st.runEnqueueHeadOnCore c t p = st := by
+  unfold runEnqueueHeadOnCore; rw [if_neg (by simp [h])]
+
+
 -- ============================================================================
 -- Frames
 -- ============================================================================
@@ -161,11 +172,21 @@ theorem runPrependLinks_scheduler (st : SystemState) (c : CoreId) (t : SeLe4n.Th
     (p : SeLe4n.Priority) : (st.runPrependLinks c t p).scheduler = st.scheduler := by
   simp only [runPrependLinks, updateTcbAtCode_scheduler, mapTcbInPlace_scheduler]
 
+theorem runPrependLinks_machine (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) : (st.runPrependLinks c t p).machine = st.machine := by
+  unfold runPrependLinks updateTcbAtCode mapTcbInPlace; dsimp only; split <;> split <;> rfl
+
 theorem runPrependLinks_objects_invExt (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) (hInv : st.objects.invExt) :
     (st.runPrependLinks c t p).objects.invExt :=
   updateTcbAtCode_objects_invExt _ _ _ (updateTcbAtCode_objects_invExt _ _ _
     (mapTcbInPlace_objects_invExt _ _ _ hInv))
+
+theorem runPrependLinks_objects_invExtK (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (hK : st.objects.invExtK) :
+    (st.runPrependLinks c t p).objects.invExtK :=
+  updateTcbAtCode_objects_invExtK _ _ _ (updateTcbAtCode_objects_invExtK _ _ _
+    (mapTcbInPlace_objects_invExtK _ _ _ hK))
 
 theorem runPrependLinks_objectsAgreeOffRunLinks (st : SystemState) (c : CoreId)
     (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) :
@@ -210,6 +231,15 @@ theorem runEnqueueHeadOnCore_objects_invExt (st : SystemState) (c : CoreId) (t :
     · exact hInv
     · exact runPrependLinks_objects_invExt _ _ _ _ hInv
   · exact hInv
+
+theorem runEnqueueHeadOnCore_objects_invExtK (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (hK : st.objects.invExtK) :
+    (st.runEnqueueHeadOnCore c t p).objects.invExtK := by
+  unfold runEnqueueHeadOnCore; split
+  · rw [runEnqueueHeadAdmitted_objects]; split
+    · exact hK
+    · exact runPrependLinks_objects_invExtK _ _ _ _ hK
+  · exact hK
 
 theorem runEnqueueHeadAdmitted_onlyObjectsSchedulerDiffer (st : SystemState) (c : CoreId)
     (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) :
@@ -534,6 +564,26 @@ theorem runEnqueueHeadOnCore_queuedOn (st : SystemState) (c : CoreId) (t : SeLe4
     · rw [if_neg hy, if_neg (fun h => hy h.1)]
   · next hA =>
     rw [if_neg (fun h => hA h.2)]
+
+/-- A head enqueue of `t` moves no other thread's core code. -/
+theorem runEnqueueHeadOnCore_runCoreCode_ne (st : SystemState) (c : CoreId) (t y : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (hy : y ≠ t) :
+    ((st.runEnqueueHeadOnCore c t p).getTcb? y).map TCB.runCoreCode =
+      (st.getTcb? y).map TCB.runCoreCode := by
+  unfold runEnqueueHeadOnCore; split
+  · exact runEnqueueHeadAdmitted_runCoreCode_ne st c t y p hy
+  · rfl
+
+theorem runEnqueueHeadAdmitted_runQueueOnCore_self (st : SystemState) (c : CoreId)
+    (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) :
+    (st.runEnqueueHeadAdmitted c t p).scheduler.runQueueOnCore c =
+      (st.scheduler.runQueueOnCore c).insertHead t p := by
+  unfold runEnqueueHeadAdmitted
+  dsimp only
+  rw [SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
+  split
+  · rfl
+  · rw [runPrependOnCore_runQueueOnCore]
 
 theorem runEnqueueHeadOnCore_runQueueOnCore_ne (st : SystemState) (c c' : CoreId)
     (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) (h : c ≠ c') :

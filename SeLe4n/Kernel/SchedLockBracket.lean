@@ -194,6 +194,12 @@ theorem declaredLockSetForTimerTick_state_independent (coreId : UInt64)
     declaredLockSetForTimerTick coreId st₁
       = declaredLockSetForTimerTick coreId st₂ := rfl
 
+/-- **WS-RR RR7.39**: likewise for the reschedule footprint. -/
+theorem declaredLockSetForReschedule_state_independent (coreId : UInt64)
+    (st₁ st₂ : SystemState) :
+    declaredLockSetForReschedule coreId st₁
+      = declaredLockSetForReschedule coreId st₂ := rfl
+
 -- ============================================================================
 -- §3  What the footprint must cover
 -- ============================================================================
@@ -301,6 +307,15 @@ theorem mem_handleRescheduleSgiOnCoreLockSet_runQueue_iff (c d : CoreId) :
     · exact absurd h (by simp)
     · exact LockKey.runQueue.inj h
   · rintro rfl; exact Or.inr rfl
+
+/-- **WS-RR RR7.39**: the reschedule footprint names no replenish-queue lock —
+the step touches no replenishment at all. -/
+theorem not_mem_handleRescheduleSgiOnCoreLockSet_replenishQueue (c d : CoreId) :
+    (LockKey.replenishQueue d, AccessMode.write)
+      ∉ handleRescheduleSgiOnCoreLockSet c := by
+  simp only [handleRescheduleSgiOnCoreLockSet, switchToThreadOnCoreLockSet,
+    List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq, and_true]
+  rintro (h | h) <;> exact absurd h (by simp)
 
 /-- **WS-RR RR7.39**: the reschedule step is the identity, the core's own
 reschedule-pending clear, one switch (then that clear), or the drop of an
@@ -570,5 +585,17 @@ theorem timerTickBracket_runGhost_locks (coreId : UInt64) (c : CoreId)
     s.locks = _
   rw [declaredLockSetForTimerTick_resolves coreId s.kernel h,
     Concurrency.LockState.bracketDeclared_some]
+
+/-- **WS-LS LS2.2**: an out-of-range core id declares nothing, so the proven
+path leaves the ghost table alone — the fail-closed condition
+`perCoreTimerTickStep_invalid_core` reports on the step, read at the table. -/
+theorem timerTickBracket_runGhost_locks_invalid_core (coreId : UInt64) (c : CoreId)
+    (s : Concurrency.LockedSystemState) (h : ¬ coreId.toNat < numCores) :
+    ((timerTickBracket coreId).runGhost c s).2.locks = s.locks := by
+  rw [BracketSpec.runGhost_locks]
+  show Concurrency.LockState.bracketDeclared c (declaredLockSetForTimerTick coreId s.kernel)
+    s.locks = _
+  rw [declaredLockSetForTimerTick_invalid_core coreId s.kernel h,
+    Concurrency.LockState.bracketDeclared_none]
 
 end SeLe4n.Kernel

@@ -168,6 +168,22 @@ def runnableAt (trace : SchedulerTrace) (k : Nat) (tid : ThreadId) : Prop :=
 -- D5-B5: unbound threads always pass the budget check
 -- ============================================================================
 
+/-- D5-B4: Selected thread is current, not in run queue. Follows from
+dequeue-on-dispatch: `queueCurrentConsistent` ensures the current thread
+has been removed from the run queue before execution begins. -/
+theorem selectedAt_implies_not_in_runQueue
+    (st : SystemState) (tid : ThreadId)
+    (hSel : (st.scheduler.currentOnCore bootCoreId) = some tid)
+    (hQCC : queueCurrentConsistent st.scheduler) :
+    tid ∉ st.scheduler.runnable := by
+  simp [queueCurrentConsistent] at hQCC
+  rw [hSel] at hQCC
+  exact hQCC
+
+-- ============================================================================
+-- D5-B5: unbound threads always pass the budget check
+-- ============================================================================
+
 /-- D5-B5: Unbound threads always pass the budget check, so they are always
 budget-eligible for scheduling. This follows directly from `hasSufficientBudget`
 returning `true` for unbound threads. -/
@@ -323,6 +339,10 @@ def runnableAtOnCore (trace : SchedulerTrace) (k : Nat) (tid : ThreadId) (c : Co
   | some st => (st.scheduler.runQueueOnCore c).contains tid = true
   | none => False
 
+/-- WS-SM SM5.J.4: `runnableAt` is the boot-core instance of `runnableAtOnCore`. -/
+theorem runnableAt_eq_onCore_bootCore (trace : SchedulerTrace) (k : Nat) (tid : ThreadId) :
+    runnableAt trace k tid = runnableAtOnCore trace k tid bootCoreId := rfl
+
 /-- WS-SM SM5.J.4: count threads in **core `c`'s** run queue with effective
 priority ≥ target's in the same domain — the per-core generalisation of
 `countHigherOrEqualEffectivePriority`. -/
@@ -335,6 +355,12 @@ noncomputable def countHigherOrEqualEffectivePriorityOnCore (st : SystemState)
       else count
     | none => count
   ) 0
+
+/-- WS-SM SM5.J.4: `countHigherOrEqualEffectivePriority` is the boot-core instance. -/
+theorem countHigherOrEqualEffectivePriority_eq_onCore_bootCore (st : SystemState)
+    (targetPrio : Priority) (targetDomain : DomainId) :
+    countHigherOrEqualEffectivePriority st targetPrio targetDomain =
+      countHigherOrEqualEffectivePriorityOnCore st targetPrio targetDomain bootCoreId := rfl
 
 /-- WS-SM SM5.J.4: maximum SchedContext budget among the same-or-higher-priority
 threads in **core `c`'s** run queue — the per-core generalisation of
@@ -386,6 +412,12 @@ noncomputable def maxPeriodInBandOnCore (st : SystemState) (targetPrio : Priorit
     | none => maxP
   ) 0
 
+/-- WS-SM SM5.J.4: `maxPeriodInBand` is the boot-core instance. -/
+theorem maxPeriodInBand_eq_onCore_bootCore (st : SystemState)
+    (targetPrio : Priority) (targetDomain : DomainId) :
+    maxPeriodInBand st targetPrio targetDomain =
+      maxPeriodInBandOnCore st targetPrio targetDomain bootCoreId := rfl
+
 /-- WS-SM SM5.J.4: 0-indexed position of `tid` in its priority bucket on **core
 `c`** — the per-core generalisation of `bucketPosition`. -/
 noncomputable def bucketPositionOnCore (st : SystemState) (tid : ThreadId) (c : CoreId) : Option Nat :=
@@ -396,5 +428,17 @@ noncomputable def bucketPositionOnCore (st : SystemState) (tid : ThreadId) (c : 
     match bucket.findIdx? (· == tid) with
     | some idx => some idx
     | none => none
+
+/-- WS-SM SM5.J.4: `bucketPosition` is the boot-core instance. -/
+theorem bucketPosition_eq_onCore_bootCore (st : SystemState) (tid : ThreadId) :
+    bucketPosition st tid = bucketPositionOnCore st tid bootCoreId := rfl
+
+/-- WS-SM SM5.J.4: per-core empty-run-queue base case (the `c`-general form of
+`countHigherOrEqual_empty`). -/
+theorem countHigherOrEqualOnCore_empty (st : SystemState)
+    (prio : Priority) (dom : DomainId) (c : CoreId)
+    (hEmpty : (st.scheduler.runQueueOnCore c).toList = []) :
+    countHigherOrEqualEffectivePriorityOnCore st prio dom c = 0 := by
+  simp [countHigherOrEqualEffectivePriorityOnCore, hEmpty]
 
 end SeLe4n.Kernel.Liveness

@@ -208,6 +208,16 @@ theorem default_replenishmentPipelineOrder :
   rw [this] at hMem
   exact absurd hMem (by simp)
 
+/-- AN5-B (SCH-M03): If the `replenishQueue` is empty, the pipeline-order
+invariant holds vacuously. -/
+theorem replenishmentPipelineOrder_of_empty
+    (st : SystemState)
+    (hEmpty : (st.scheduler.replenishQueueOnCore bootCoreId).entries = []) :
+    replenishmentPipelineOrder st := by
+  intro pair hMem
+  rw [hEmpty] at hMem
+  exact absurd hMem (by simp)
+
 -- ============================================================================
 -- M-04/WS-E6: Time-slice positivity invariant
 -- ============================================================================
@@ -246,6 +256,13 @@ def currentTimeSlicePositive (st : SystemState) : Prop :=
 -- upstream of both, where the cycle objection never applied -- so both bodies
 -- and the pin are gone, and every site calls the accessor.  What stays here is
 -- the specialisation the scheduler's proofs consume.
+
+/-- AI3-A: For threads without PIP boost, effective priority equals base
+TCB priority. -/
+theorem boostedPriority_no_pip (tcb : TCB)
+    (hNoPip : tcb.pipBoost = none) :
+    tcb.boostedPriority = tcb.priority := by
+  simp [TCB.boostedPriority, hNoPip]
 
 /-- AK2-B (S-H04) helper: the bucket a thread is keyed by.
 
@@ -764,36 +781,12 @@ theorem retypeTargetUnpaired_of_objects_eq {st st' : SystemState}
     retypeTargetUnpaired st' target := by
   simp only [retypeTargetUnpaired, hObj]; exact h
 
-/-- **`v0.35.185`**: Z4-O plus an unpaired target is retype-ready.
-
-The five cleanup arms that *preserve* Z4-O reach the store through this: each
-leaves the target holding either a `.unbound` TCB (the `.tcb` arm) or an object
-that is neither a TCB nor a context (every other arm but `.schedContext`), and
-the two carved-out side conditions then follow from Z4-O's own clauses rather
-than from a fresh argument.
-
-Read the derivation in each direction, because each uses the *other* clause of
-`retypeTargetUnpaired`: a thread bound to a context at `target` would put itself
-in that context's `boundThread` (Z4-O forward), which the second clause forbids;
-and a surviving context naming the thread at `target` would make that thread's
-binding name it (Z4-O backward), which the first clause forbids. -/
-theorem schedContextBindingRetypeReady_of_consistent {st : SystemState}
-    {target : SeLe4n.ObjId} (hUnpaired : retypeTargetUnpaired st target)
-    (h : schedContextBindingConsistent st) :
-    schedContextBindingRetypeReady st target := by
-  refine ⟨fun tid tcb hT _ scId hB => ?_, fun scId sc hS hNe tid hBT => ?_⟩
-  · obtain ⟨sc, hSc, hBT⟩ := h.1 tid tcb hT scId hB
-    refine ⟨fun hEq => ?_, sc, hSc, hBT⟩
-    -- The context is AT the target, so the target's own `boundThread` names `tid`.
-    rw [hEq] at hSc
-    rw [hUnpaired.2 sc hSc] at hBT
-    exact absurd hBT (by simp)
-  · obtain ⟨tcb, hT, hBind⟩ := h.2 scId sc hS tid hBT
-    refine ⟨fun hEq => ?_, tcb, hT, hBind⟩
-    -- The thread is AT the target, so its binding is `.unbound`.
-    rw [hEq] at hT
-    rw [hUnpaired.1 tcb hT] at hBind
-    rcases hBind with hc | ⟨_, hc⟩ <;> exact absurd hc (by simp)
+/-- **`v0.35.185`**: readiness reads the object table and nothing else. -/
+theorem schedContextBindingRetypeReady_of_objects_eq {st st' : SystemState}
+    {target : SeLe4n.ObjId} (hObj : st'.objects = st.objects)
+    (h : schedContextBindingRetypeReady st target) :
+    schedContextBindingRetypeReady st' target := by
+  simp only [schedContextBindingRetypeReady, hObj]; exact h
 
 /-- **`v0.35.185` (register row 63): the retype's store re-establishes Z4-O.**
 

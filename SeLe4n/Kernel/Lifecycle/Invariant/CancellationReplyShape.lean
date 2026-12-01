@@ -913,6 +913,14 @@ theorem returnDonationToCancelledCaller_leaves_donated_at_depth_two
 -- `v0.35.4` — the cancellation's chain writes preserve the chain
 -- ============================================================================
 
+-- ============================================================================
+-- WS-OD OD5.6 — the teardown paths frame the donation chain
+-- ============================================================================
+
+-- ============================================================================
+-- `v0.35.4` — the cancellation's chain writes preserve the chain
+-- ============================================================================
+
 /-! With the doubly-linked stack the cancellation's reply arm is a chain
 **writer** on two counts, and neither reaches `donationChainWellFormed_of_frame`:
 

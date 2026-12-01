@@ -77,6 +77,10 @@ theorem faultSuspendOnCore_preserves_schedulerInvariantBase_smp (st : SystemStat
       exact SystemState.updateTcb_kindPreservingWrite _ tid _
         (removeRunnableOnCore_objects_invExt st tid c hObjInv))
 
+-- ============================================================================
+-- §2 The fault delivery
+-- ============================================================================
+
 /-- **WS-RR RR8.16** (`v0.35.200`): ...and the capability bundle. -/
 theorem faultSuspendOnCore_preserves_capabilityInvariantBundle (st : SystemState)
     (tid : SeLe4n.ThreadId) (c : CoreId) (h : capabilityInvariantBundle st) :
@@ -300,5 +304,45 @@ theorem faultReplyOnCore_preserves_schedulerInvariantBase_smp
                   simp only
                   exact faultReplyApplyOnCore_preserves_schedulerInvariantBase_smp stR faulted
                     _ hRepObj hRep
+
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and the **capability invariant bundle**,
+with **no** premises at all.
+
+That is the difference between a chain that installs capabilities and one that
+does not: the reply carries `IpcMessage.empty` and its payload is *registers*, so
+no step of the fault reply reaches `ipcUnwrapCaps` and the whole composition is a
+kind-preserving write of TCBs. -/
+theorem faultReplyOnCore_preserves_capabilityInvariantBundle
+    (replier faulted : SeLe4n.ThreadId) (mi : MessageInfo)
+    (regs : Array SeLe4n.RegValue) (executingCore : CoreId) (st : SystemState)
+    (h : capabilityInvariantBundle st) :
+    capabilityInvariantBundle (faultReplyOnCore replier faulted mi regs executingCore st).1 := by
+  have hObjInv : st.objects.invExt := h.objectsInvExt
+  unfold faultReplyOnCore
+  cases hT : st.getTcb? faulted with
+  | none => exact h
+  | some tcb =>
+      simp only
+      cases hF : tcb.pendingFault with
+      | none => exact h
+      | some tf =>
+          simp only
+          have hRep := endpointReplyCrossCoreDispatch_preserves_capabilityInvariantBundle
+            replier faulted IpcMessage.empty executingCore st hObjInv h
+          cases hRepEq : endpointReplyCrossCoreDispatch replier faulted IpcMessage.empty
+              executingCore st with
+          | mk stR resR =>
+              rw [hRepEq] at hRep
+              simp only at hRep
+              cases resR with
+              | error e => exact h
+              | ok sgi? =>
+                  simp only
+                  exact faultReplyApplyOnCore_preserves_capabilityInvariantBundle stR faulted _
+                    hRep
+
+-- ============================================================================
+-- §3 The fault reply
+-- ============================================================================
 
 end SeLe4n.Kernel

@@ -117,6 +117,11 @@ instance (s : AccessRightSet) : Decidable s.valid :=
     range. This is the safe constructor — it guarantees `valid` by construction. -/
 @[inline] def ofNat (n : Nat) : AccessRightSet := ⟨n % maxBits⟩
 
+/-- S1-G: `ofNat` always produces a valid rights set. -/
+theorem ofNat_valid (n : Nat) : (ofNat n).valid := by
+  simp [ofNat, valid, maxBits]
+  exact Nat.mod_lt n (by decide)
+
 /-- S1-G: `ofNat` is idempotent on valid inputs. -/
 theorem ofNat_idempotent (s : AccessRightSet) (h : s.valid) :
     ofNat s.bits = s := by
@@ -128,6 +133,21 @@ theorem ofNat_idempotent (s : AccessRightSet) (h : s.valid) :
     convenience; use `mk_checked` only when a raw literal needs an explicit
     validity witness. -/
 @[inline] def mk_checked (bits : Nat) (_h : bits < 2 ^ 5 := by decide) : AccessRightSet := ⟨bits⟩
+
+/-- U2-K: Every `AccessRightSet` created through the public API fits in
+    5 bits. This holds by construction for `mk_checked`, `ofNat`, `singleton`,
+    `empty`, and `ofList`. For `union`/`inter`/`diff` the caller should derive
+    validity from the inputs; this theorem serves as documentation of intent. -/
+theorem mk_checked_valid (bits : Nat) (h : bits < 2 ^ 5) :
+    (mk_checked bits h).valid := by
+  simp [mk_checked, valid, maxBits]; exact h
+
+/-- Y1-D: Eta reconstruction — `ofNat` on a value's bits recovers the
+    original when the value is already valid (bits < 32). For proof
+    contexts that need to reconstruct an `AccessRightSet` from its `.bits`
+    field. -/
+@[simp] theorem eta (s : AccessRightSet) (h : s.valid) : ofNat s.bits = s :=
+  ofNat_idempotent s h
 
 /-- The empty rights set (no permissions). -/
 @[inline] def empty : AccessRightSet := ⟨0⟩
@@ -167,6 +187,10 @@ theorem empty_valid : empty.valid := by decide
 /-- Construct a rights set from a single right. -/
 @[inline] def singleton (r : AccessRight) : AccessRightSet := ⟨1 <<< r.toBit⟩
 
+/-- U2-K: `singleton` is valid for all access rights. -/
+theorem singleton_valid (r : AccessRight) : (singleton r).valid := by
+  cases r <;> decide
+
 /-- WS-F5/D2a: Construct a rights set from a list of rights. Order-independent:
     `ofList [.read, .write] = ofList [.write, .read]`. -/
 @[inline] def ofList (rs : List AccessRight) : AccessRightSet :=
@@ -200,6 +224,53 @@ instance (r : AccessRight) (s : AccessRightSet) : Decidable (r ∈ s) :=
     (`bits < 32`), the result is also valid (see `inter_valid`). -/
 @[inline] def inter (a b : AccessRightSet) : AccessRightSet := ⟨a.bits &&& b.bits⟩
 
+/-- U2-K: Union of two valid rights sets is valid (5-bit closure). -/
+theorem union_valid (a b : AccessRightSet) (ha : a.valid) (hb : b.valid) :
+    (union a b).valid := by
+  simp only [union, valid, maxBits] at *
+  exact Nat.or_lt_two_pow ha hb
+
+/-- U2-K/AC5-E: Intersection preserves validity when at least the left operand
+    is valid. Bitwise AND cannot set bits that `a` does not have, so the result
+    fits in the same bit range as `a`. The right operand `b` may have arbitrary
+    (even invalid) high bits — they are cleared by the AND operation.
+
+    This is the key property that makes `subset` (which uses AND internally)
+    safe even when the right operand is an invalid `AccessRightSet`. -/
+theorem inter_valid (a b : AccessRightSet) (ha : a.valid) :
+    (inter a b).valid := by
+  simp only [inter, valid, maxBits] at *
+  exact Nat.lt_of_le_of_lt Nat.and_le_left ha
+
+/-- AC5-E: `subset` correctly tests bit-level inclusion for the 5 defined
+    access rights, regardless of whether the operands satisfy `valid`.
+    Bitwise AND is well-defined on all `Nat` values, so `a.subset b = true`
+    implies every right in `a` is also in `b`. -/
+theorem subset_sound (a b : AccessRightSet) (r : AccessRight)
+    (hSub : a.subset b = true) (hMem : a.mem r = true) :
+    b.mem r = true := by
+  simp only [subset, mem] at *
+  -- Convert beq to equality
+  have hEq : a.bits &&& b.bits = a.bits := eq_of_beq hSub
+  -- mem uses (bits >>> toBit) &&& 1, testBit uses 1 &&& (bits >>> toBit)
+  -- Connect via Nat.and_comm
+  have hMemTB : Nat.testBit a.bits r.toBit = true := by
+    simp only [Nat.testBit]
+    rwa [Nat.and_comm]
+  have hAnd := Nat.testBit_and a.bits b.bits r.toBit
+  rw [hEq] at hAnd
+  rw [hMemTB] at hAnd
+  have hBTB : Nat.testBit b.bits r.toBit = true := by simpa using hAnd
+  simp only [Nat.testBit] at hBTB
+  rwa [Nat.and_comm] at hBTB
+
+/-- AC5-E: Membership checks are bounded by the 5 defined access rights.
+    `mem` tests bit `r.toBit` where `r : AccessRight`, and `toBit` returns
+    a value in `{0, 1, 2, 3, 4}`. This proves that out-of-range bit positions
+    are never tested, even for invalid sets. -/
+theorem mem_bit_bounded (r : AccessRight) : r.toBit < 5 := by
+  cases r <;> decide
+
 /-- U2-K/U-L03: Every `AccessRightSet` value constructed through `ofNat`, `ofList`,
     `singleton`, `empty`, or `mk_checked` satisfies the 5-bit invariant.
     This is the `isWord64` lemma requested by the workstream plan.
@@ -214,6 +285,13 @@ def toList (s : AccessRightSet) : List AccessRight :=
 
 instance : ToString AccessRightSet where
   toString s := toString (s.toList.map reprStr)
+
+/-- WS-F5/D2a: `ofList` is order-independent — permutations produce equal sets. -/
+theorem ofList_comm (a b : AccessRight) (rest : List AccessRight) :
+    ofList (a :: b :: rest) = ofList (b :: a :: rest) := by
+  simp [ofList, List.foldl]
+  congr 1
+  exact Nat.or_comm (1 <<< a.toBit) (1 <<< b.toBit)
 
 /-- T2-A (H-1): Helper — each `AccessRight.toBit` yields a value < 5, so
     `1 <<< r.toBit < maxBits` (i.e., < 32). -/
@@ -354,6 +432,24 @@ def CapTarget.wordSlot (word : Nat) : SeLe4n.Slot := SeLe4n.Slot.ofNat (SeLe4n.u
 @[simp] theorem CapTarget.wordCnode_pair (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) :
     CapTarget.wordCnode (SeLe4n.pairWords cnode.val slot.val) = cnode := by
   simp [CapTarget.wordCnode, SeLe4n.unpairWord_pairWords]
+
+@[simp] theorem CapTarget.wordSlot_pair (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) :
+    CapTarget.wordSlot (SeLe4n.pairWords cnode.val slot.val) = slot := by
+  simp [CapTarget.wordSlot, SeLe4n.unpairWord_pairWords, SeLe4n.Slot.ofNat]
+
+theorem CapTarget.cnodeSlotWord_eq_cnodeSlot (word : Nat) :
+    CapTarget.cnodeSlotWord word = .cnodeSlot (CapTarget.wordCnode word) (CapTarget.wordSlot word) := by
+  simp [CapTarget.cnodeSlot, CapTarget.wordCnode, CapTarget.wordSlot, SeLe4n.Slot.ofNat,
+    SeLe4n.pairWords_unpairWord]
+
+@[simp] theorem CapTarget.cnodeSlot_inj {c c' : SeLe4n.ObjId} {s s' : SeLe4n.Slot} :
+    CapTarget.cnodeSlot c s = .cnodeSlot c' s' ↔ c = c' ∧ s = s' := by
+  constructor
+  · intro h
+    have h' := congrArg (fun t => match t with
+      | .cnodeSlotWord w => (CapTarget.wordCnode w, CapTarget.wordSlot w) | _ => (c, s)) h
+    simpa [CapTarget.cnodeSlot] using h'
+  · rintro ⟨rfl, rfl⟩; rfl
 
 /-- WS-ZA ZA6.35: the word an audit-trail or interrupt-control target holds.  It
 carries no meaning (no check reads it); the boot writes it and a copy or mint
@@ -547,8 +643,15 @@ own record. -/
 theorem setMapped_eq (c : Capability) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (epoch : Nat) : c.setMapped asid vaddr epoch = c.withMapping (some ⟨asid, vaddr, epoch⟩) := rfl
 
+@[simp] theorem withMapping_mapping (cap : Capability) (m : Option FrameMapping) :
+    (cap.withMapping m).mapping = m := by
+  cases m <;> rfl
+
 @[simp] theorem withMapping_target (cap : Capability) (m : Option FrameMapping) :
     (cap.withMapping m).target = cap.target := by cases m <;> rfl
+
+@[simp] theorem withMapping_rights (cap : Capability) (m : Option FrameMapping) :
+    (cap.withMapping m).rights = cap.rights := by cases m <;> rfl
 
 @[simp] theorem withMapping_badgeWord (cap : Capability) (m : Option FrameMapping) :
     (cap.withMapping m).badgeWord = cap.badgeWord := by cases m <;> rfl
@@ -632,6 +735,10 @@ theorem signalBadge_eq_ofOption (cap : Capability) :
 @[inline] def withBadge (cap : Capability) (b : Option SeLe4n.Badge) : Capability :=
   { cap with badgeWord := SeLe4n.Badge.ofOption b, badged := b.isSome }
 
+@[simp] theorem withBadge_badge (cap : Capability) (b : Option SeLe4n.Badge) :
+    (cap.withBadge b).badge = b := by
+  cases b <;> rfl
+
 @[simp] theorem withCNodeGuard_badge (cap : Capability) (g : UInt64) (gs : UInt8) :
     (cap.withCNodeGuard g gs).badge = cap.badge := rfl
 
@@ -664,6 +771,21 @@ theorem signalBadge_eq_ofOption (cap : Capability) :
 @[simp] theorem ofWords_target (t : CapTarget) (r : AccessRightSet) (w : SeLe4n.Badge) (b : Bool)
     (m : Option FrameMapping) : (ofWords t r w b m).target = t := by cases m <;> rfl
 
+@[simp] theorem ofWords_rights (t : CapTarget) (r : AccessRightSet) (w : SeLe4n.Badge) (b : Bool)
+    (m : Option FrameMapping) : (ofWords t r w b m).rights = r := by cases m <;> rfl
+
+@[simp] theorem ofWords_badgeWord (t : CapTarget) (r : AccessRightSet) (w : SeLe4n.Badge) (b : Bool)
+    (m : Option FrameMapping) : (ofWords t r w b m).badgeWord = w := by cases m <;> rfl
+
+@[simp] theorem ofWords_badged (t : CapTarget) (r : AccessRightSet) (w : SeLe4n.Badge) (b : Bool)
+    (m : Option FrameMapping) : (ofWords t r w b m).badged = b := by cases m <;> rfl
+
+@[simp] theorem ofWords_mapping (t : CapTarget) (r : AccessRightSet) (w : SeLe4n.Badge) (b : Bool)
+    (m : Option FrameMapping) : (ofWords t r w b m).mapping = m := by cases m <;> rfl
+
+@[simp] theorem ofWords_freeIndex (t : CapTarget) (r : AccessRightSet) (w : SeLe4n.Badge) (b : Bool)
+    (m : Option FrameMapping) : (ofWords t r w b m).freeIndex = 0 := by cases m <;> rfl
+
 /-- The capability of the given target, rights, badge and mapping. -/
 @[inline] def ofParts (target : CapTarget) (rights : AccessRightSet)
     (badge : Option SeLe4n.Badge) (mapping : Option FrameMapping := none) : Capability :=
@@ -672,9 +794,30 @@ theorem signalBadge_eq_ofOption (cap : Capability) :
 @[simp] theorem ofParts_target (t : CapTarget) (r : AccessRightSet) (b : Option SeLe4n.Badge)
     (m : Option FrameMapping) : (ofParts t r b m).target = t := by simp [ofParts]
 
+@[simp] theorem ofParts_rights (t : CapTarget) (r : AccessRightSet) (b : Option SeLe4n.Badge)
+    (m : Option FrameMapping) : (ofParts t r b m).rights = r := by simp [ofParts]
+
 @[simp] theorem ofParts_badge (t : CapTarget) (r : AccessRightSet) (b : Option SeLe4n.Badge)
     (m : Option FrameMapping) : (ofParts t r b m).badge = b := by
   cases b <;> cases m <;> rfl
+
+@[simp] theorem ofParts_mapping (t : CapTarget) (r : AccessRightSet) (b : Option SeLe4n.Badge)
+    (m : Option FrameMapping) : (ofParts t r b m).mapping = m := by simp [ofParts]
+
+@[simp] theorem ofParts_freeIndex (t : CapTarget) (r : AccessRightSet) (b : Option SeLe4n.Badge)
+    (m : Option FrameMapping) : (ofParts t r b m).freeIndex = 0 := by simp [ofParts]
+
+/-- Two capabilities are equal exactly when their parts are. -/
+theorem ofParts_inj {t t' : CapTarget} {r r' : AccessRightSet} {b b' : Option SeLe4n.Badge}
+    {m m' : Option FrameMapping} :
+    ofParts t r b m = ofParts t' r' b' m' ↔ t = t' ∧ r = r' ∧ b = b' ∧ m = m' := by
+  constructor
+  · intro h
+    have h1 := congrArg target h; have h2 := congrArg rights h
+    have h3 := congrArg badge h; have h4 := congrArg mapping h
+    simp only [ofParts_target, ofParts_rights, ofParts_badge, ofParts_mapping] at h1 h2 h3 h4
+    exact ⟨h1, h2, h3, h4⟩
+  · rintro ⟨rfl, rfl, rfl, rfl⟩; rfl
 
 /-- A capability of no badge has the `none` badge. -/
 @[simp] theorem badge_of_unbadged (cap : Capability) (h : cap.badged = false) :
@@ -769,6 +912,11 @@ access right. The predicate is `Bool`-valued so callers can discharge it
 with `decide`. -/
 @[inline] def isNotNull (cap : Capability) : Bool := !cap.isNull
 
+/-- AK7-I: `isNotNull` reflects `!isNull`. -/
+theorem isNotNull_iff (cap : Capability) :
+    cap.isNotNull = true ↔ cap.isNull = false := by
+  simp [isNotNull]
+
 /-- AK7-I: Canonical null capability. Mirrors `seL4_CapNull` — target is
 `ObjId.sentinel`, rights set is empty, badge is `none`. Useful as a
 default/sentinel capability for CSpace slot initialisation. -/
@@ -825,6 +973,11 @@ hands it to the root task: the `.write` right a configure requires
 def schedControlOf (core : Nat) : Capability :=
   { target := .schedControl core, rights := AccessRightSet.ofList [.write] }
 
+/-- WS-ZA ZA6.4: a scheduling-control capability is non-null, so it survives the
+null-capability gate at every entry point that runs it. -/
+theorem schedControlOf_not_null (core : Nat) : (Capability.schedControlOf core).isNull = false := by
+  rfl
+
 /-- WS-ZA ZA6.32: **the interrupt-control capability**, as the boot hands it to
 the root task: the `.write` right `seL4_IRQControl_Get` requires
 (`syscallRequiredRight .irqControlGet`) and nothing else. -/
@@ -853,6 +1006,10 @@ require (`syscallRequiredRight .irqHandlerAck`) and nothing else. -/
 def irqHandlerOf (irq : Nat) : Capability :=
   { target := .irqHandler irq, rights := AccessRightSet.ofList [.write] }
 
+/-- WS-ZA ZA6.32: an interrupt-handler capability is non-null. -/
+theorem irqHandlerOf_not_null (irq : Nat) : (Capability.irqHandlerOf irq).isNull = false := by
+  rfl
+
 /-- AK7-I (F-M07 / MEDIUM): Fail-closed gate helper for capability-using
 entry points. Returns `some cap` when the capability is non-null, `none`
 otherwise. Callers at the syscall boundary (e.g., `cspaceInvoke`,
@@ -866,9 +1023,25 @@ through this gate — is tracked as AK7-I.cascade (post-1.0). -/
 @[inline] def requireNotNull (cap : Capability) : Option Capability :=
   if cap.isNull then none else some cap
 
+/-- AK7-I: `requireNotNull` returns `some cap` iff the cap is not null. -/
+theorem requireNotNull_isSome_iff (cap : Capability) :
+    (cap.requireNotNull).isSome = true ↔ cap.isNull = false := by
+  unfold requireNotNull
+  cases h : cap.isNull <;> simp
+
 /-- AK7-I: `requireNotNull` rejects the canonical null cap. -/
 theorem requireNotNull_null : (Capability.null).requireNotNull = none := by
   simp [requireNotNull, null_isNull]
+
+/-- AK7-I: The value returned by `requireNotNull` is not null. -/
+theorem requireNotNull_some_not_null {cap cap' : Capability}
+    (h : cap.requireNotNull = some cap') : cap'.isNull = false := by
+  unfold requireNotNull at h
+  split at h
+  · cases h
+  · rename_i hNotNull
+    cases h
+    simp [hNotNull]
 
 end Capability
 
@@ -909,10 +1082,27 @@ Callers that receive `none` MUST produce `KernelError.nullCapability`
 
 end Capability
 
+/-- AL1b: `toNonNull?` succeeds iff the capability is not null. -/
+theorem Capability.toNonNull?_isSome_iff (cap : Capability) :
+    (cap.toNonNull?).isSome = true ↔ cap.isNull = false := by
+  unfold Capability.toNonNull?
+  constructor
+  · intro h; split at h
+    · rename_i hNotNull; exact hNotNull
+    · cases h
+  · intro h; simp [h]
+
 /-- AL1b: `toNonNull?` rejects the canonical null cap. -/
 theorem Capability.toNonNull?_null : (Capability.null).toNonNull? = none := by
   unfold Capability.toNonNull?
   simp [null_isNull]
+
+/-- AL1b: Projecting a `NonNullCap` back via `ofNonNull` round-trips through
+`toNonNull?` — the result is `some` with the original cap. -/
+theorem Capability.toNonNull?_ofNonNull (c : NonNullCap) :
+    (Capability.ofNonNull c).toNonNull? = some c := by
+  unfold Capability.toNonNull? Capability.ofNonNull
+  simp [c.property]
 
 /-- AL1b: Bridge lemma — if `cap.isNull = false`, then `toNonNull?` returns
 `some ⟨cap, _⟩`. This is the canonical introduction pattern for callers who
@@ -2041,6 +2231,12 @@ theorem TCB.pendingFault_eq_none_of_not_isFault {t : TCB} (h : t.faultWords.isFa
 theorem TCB.pendingFault_eq_none_iff (t : TCB) : t.pendingFault = none ↔ t.faultKind = 0 :=
   ThreadFaultWords.decode_eq_none_iff_kind t.faultWords
 
+/-- **Clearing a record already clear is the identity.** -/
+theorem TCB.setPendingFault_none_of_none {t : TCB} (h : t.pendingFault = none) :
+    t.setPendingFault none = t := by
+  have hk := (TCB.pendingFault_eq_none_iff t).1 h
+  cases t; simp only [TCB.setPendingFault] at hk ⊢; rw [hk]
+
 /-- WS-ZA ZA5.11: the thread's taint words. -/
 @[inline] def TCB.taintWords (t : TCB) : SeLe4n.Kernel.TaintWords :=
   { tag0 := t.taintTag0, tag1 := t.taintTag1, tag2 := t.taintTag2, tag3 := t.taintTag3,
@@ -2148,6 +2344,15 @@ thread with no root), else the capability to `id` with those rights alone. -/
   if id.isReserved then none
   else some ⟨.object id, rights, SeLe4n.Badge.zero, false, default, default, 0, false, 0, 0, 0⟩
 
+@[simp] theorem TCB.spaceCellObject_spaceCellOf (id : SeLe4n.ObjId) (rights : AccessRightSet) :
+    TCB.spaceCellObject (TCB.spaceCellOf id rights) = id := by
+  unfold TCB.spaceCellObject TCB.spaceCellOf
+  by_cases h : id.isReserved
+  · simp only [h, if_true]
+    cases id with
+    | mk v => simp only [SeLe4n.ObjId.isReserved, decide_eq_true_eq] at h; subst h; rfl
+  · simp only [h, Bool.false_eq_true, if_false]
+
 /-- The CSpace root slot naming CNode `id` with seL4's root-capability guard
 `guard` of `guardSize` bits (`cnodeGuard`, `cnodeGuardSize`): empty for the
 sentinel, as `spaceCellOf` is.  seL4's root convention (`create_root_cnode`)
@@ -2157,6 +2362,15 @@ is a zero guard of `64 - radix` bits, so a one-level root resolves a whole
   if id.isReserved then none
   else some ⟨.object id, TCB.cspaceRootRights, SeLe4n.Badge.zero, false, default, default, 0,
     false, 0, guard, guardSize⟩
+
+@[simp] theorem TCB.spaceCellObject_cspaceCellOf (id : SeLe4n.ObjId) (guard : UInt64) (guardSize : UInt8) :
+    TCB.spaceCellObject (TCB.cspaceCellOf id guard guardSize) = id := by
+  unfold TCB.spaceCellObject TCB.cspaceCellOf
+  by_cases h : id.isReserved
+  · simp only [h, if_true]
+    cases id with
+    | mk v => simp only [SeLe4n.ObjId.isReserved, decide_eq_true_eq] at h; subst h; rfl
+  · simp only [h, Bool.false_eq_true, if_false]
 
 /-- The four slots of a thread whose CSpace root is CNode `c`, named with
 the root guard `guard` of `guardSize` bits (`cspaceCellOf`), and whose VSpace
@@ -2199,6 +2413,10 @@ it blocks with: its badge and its grant right. -/
   { t with ipcBadge := (match badge with | some b => b.word | none => 0),
            ipcBadged := badge.isSome, ipcCanGrant := grant, ipcCanGrantReply := grantReply,
            ipcFaultSend := false }
+
+@[simp] theorem TCB.setSendCap_ipcBadgeView (t : TCB) (badge : Option SeLe4n.Badge)
+    (grant grantReply : Bool) : (t.setSendCap badge grant grantReply).ipcBadgeView = badge := by
+  cases badge <;> rfl
 
 @[simp] theorem TCB.setSendCap_ipcCanGrant (t : TCB) (badge : Option SeLe4n.Badge)
     (grant grantReply : Bool) : (t.setSendCap badge grant grantReply).ipcCanGrant = grant := rfl
@@ -2795,6 +3013,22 @@ def queueSpliceNeighbors? (removed : TCB) :
 /-! Reading a record after one of its space slots is written: that root is the
 one written, and the other root is the record's. -/
 
+@[simp] theorem TCB.withCSpaceRoot_cspaceRoot (t : TCB) (c : SeLe4n.ObjId) :
+    (t.withCSpaceRoot c).cspaceRoot = c := by
+  simp only [TCB.cspaceRoot, Vector.getElem_set_self, TCB.spaceCellObject_spaceCellOf]
+
+@[simp] theorem TCB.withCSpaceRoot_vspaceRoot (t : TCB) (c : SeLe4n.ObjId) :
+    (t.withCSpaceRoot c).vspaceRoot = t.vspaceRoot := by
+  simp only [TCB.vspaceRoot, Vector.getElem_set_ne _ _ (by decide : (0 : Nat) ≠ 1)]
+
+@[simp] theorem TCB.withVSpaceRoot_vspaceRoot (t : TCB) (v : SeLe4n.ObjId) :
+    (t.withVSpaceRoot v).vspaceRoot = v := by
+  simp only [TCB.vspaceRoot, Vector.getElem_set_self, TCB.spaceCellObject_spaceCellOf]
+
+@[simp] theorem TCB.withVSpaceRoot_cspaceRoot (t : TCB) (v : SeLe4n.ObjId) :
+    (t.withVSpaceRoot v).cspaceRoot = t.cspaceRoot := by
+  simp only [TCB.cspaceRoot, Vector.getElem_set_ne _ _ (by decide : (1 : Nat) ≠ 0)]
+
 /-- WS-H12c: Manual `BEq` for `TCB`: field-wise comparison, the saved
 `registerContext` by `RegisterFile`'s decidable equality.  Proofs that need
 propositional equality of TCBs use `TCB.ext`. -/
@@ -2990,6 +3224,10 @@ theorem TCB.serverForgotten_ipcState_forgotten {t : TCB} {e : SeLe4n.ObjId}
     t.serverForgotten.ipcState.serverForgotten = t.ipcState.serverForgotten := by
   rw [TCB.serverForgotten_ipcState_of h, h]; rfl
 
+/-- A thread with its server forgotten blocks on no server. -/
+theorem TCB.serverForgotten_blockingServer (t : TCB) : t.serverForgotten.blockingServer? = none :=
+  rfl
+
 theorem TCB.boostedPriority_congr {a b : TCB}
     (hp : a.priority = b.priority) (hb : a.pipBoost = b.pipBoost) :
     a.boostedPriority = b.boostedPriority := by
@@ -3148,6 +3386,10 @@ past its `SVC`, and the suspend leaves its program counter alone. -/
 @[simp] theorem TCB.inactiveAfterCall_true_pc (t : TCB) :
     (t.inactiveAfterCall true).registerContext.pc = t.restartPc := rfl
 
+/-- Unrewound, it is the plain `Inactive` write: the saved context is kept. -/
+theorem TCB.inactiveAfterCall_false (t : TCB) :
+    t.inactiveAfterCall false = { t with threadState := .Inactive } := rfl
+
 /-- AK7-G (F-M05 / MEDIUM): Sanctioned extensionality lemma for `TCB`.
 
 Use this lemma instead of `==` in any proof that requires propositional
@@ -3303,6 +3545,28 @@ def queueRemoveBoundary (q : IntrusiveQueue) (tid : SeLe4n.ThreadId) (removed : 
   { head := if q.head = some tid then removed.queueNext else q.head,
     tail := if q.tail = some tid then removed.queuePrev else q.tail }
 
+/-- The head moves only when it named the removed thread. -/
+@[simp] theorem queueRemoveBoundary_head_of_head
+    {q : IntrusiveQueue} {tid : SeLe4n.ThreadId} {removed : TCB} (h : q.head = some tid) :
+    (queueRemoveBoundary q tid removed).head = removed.queueNext := by
+  unfold queueRemoveBoundary; simp [h]
+
+@[simp] theorem queueRemoveBoundary_head_of_not_head
+    {q : IntrusiveQueue} {tid : SeLe4n.ThreadId} {removed : TCB} (h : q.head ≠ some tid) :
+    (queueRemoveBoundary q tid removed).head = q.head := by
+  unfold queueRemoveBoundary; simp [h]
+
+/-- The tail moves only when it named the removed thread. -/
+@[simp] theorem queueRemoveBoundary_tail_of_tail
+    {q : IntrusiveQueue} {tid : SeLe4n.ThreadId} {removed : TCB} (h : q.tail = some tid) :
+    (queueRemoveBoundary q tid removed).tail = removed.queuePrev := by
+  unfold queueRemoveBoundary; simp [h]
+
+@[simp] theorem queueRemoveBoundary_tail_of_not_tail
+    {q : IntrusiveQueue} {tid : SeLe4n.ThreadId} {removed : TCB} (h : q.tail ≠ some tid) :
+    (queueRemoveBoundary q tid removed).tail = q.tail := by
+  unfold queueRemoveBoundary; simp [h]
+
 -- ============================================================================
 -- WS-RR RR8.5: the removal guard, in the model beside the fields it reads
 -- ============================================================================
@@ -3343,6 +3607,10 @@ def tcbWithQueueLinks
 
 @[simp] theorem tcbWithQueueLinks_queuePrev (tcb : TCB) (prev pprev next) :
     (tcbWithQueueLinks tcb prev pprev next).queuePrev = prev := by
+  simp [tcbWithQueueLinks]
+
+@[simp] theorem tcbWithQueueLinks_queuePPrev (tcb : TCB) (prev pprev next) :
+    (tcbWithQueueLinks tcb prev pprev next).queuePPrev = pprev := by
   simp [tcbWithQueueLinks]
 
 @[simp] theorem tcbWithQueueLinks_queueNext (tcb : TCB) (prev pprev next) :
@@ -3605,6 +3873,15 @@ theorem dualQueueRemovalEnabled_guard
   unfold dualQueueRemovalEnabled at h
   exact (Bool.and_eq_true .. |>.mp h).2
 
+/-- The populated-boundaries half. -/
+theorem dualQueueRemovalEnabled_boundaries
+    {q : IntrusiveQueue} {tid : SeLe4n.ThreadId} {tcb : TCB} {pprev : QueuePPrev}
+    (h : dualQueueRemovalEnabled q tid tcb pprev = true) :
+    queueBoundariesEmpty q = false := by
+  unfold dualQueueRemovalEnabled at h
+  have := (Bool.and_eq_true .. |>.mp h).1
+  simpa using this
+
 /-- **`v0.35.59`**: the predecessor's own forward link must name the thread being
 removed.  The third refusal the frozen mirror lacked, and the one that needs a
 store lookup, so each side resolves `prevTcb` itself and both read this. -/
@@ -3810,6 +4087,12 @@ namespace Endpoint
     (e.withReceiveQ q).receiveQ = q := by
   simp only [receiveQ, withReceiveQ, SeLe4n.ThreadId.ofOptCode_optCode]
 
+@[simp] theorem sendQ_ofQueues (s r : IntrusiveQueue) : (ofQueues s r).sendQ = s := by
+  simp only [sendQ, ofQueues, SeLe4n.ThreadId.ofOptCode_optCode]
+
+@[simp] theorem receiveQ_ofQueues (s r : IntrusiveQueue) : (ofQueues s r).receiveQ = r := by
+  simp only [receiveQ, ofQueues, SeLe4n.ThreadId.ofOptCode_optCode]
+
 /-- The send queue's head read from its code is the view's head. -/
 theorem ofOptCode_sendHeadCode (e : Endpoint) :
     SeLe4n.ThreadId.ofOptCode e.sendHeadCode = e.sendQ.head := rfl
@@ -3849,6 +4132,31 @@ theorem withSendQ_tail (e : Endpoint) (t : Option SeLe4n.ThreadId) :
 @[simp] theorem sendQ_default : (({} : Endpoint)).sendQ = {} := rfl
 
 @[simp] theorem receiveQ_default : (({} : Endpoint)).receiveQ = {} := rfl
+
+/-- An endpoint is its two queues and the service record it holds: equal
+    queues and equal records, equal endpoints. -/
+theorem ext_queues {a b : Endpoint} (hs : a.sendQ = b.sendQ) (hr : a.receiveQ = b.receiveQ)
+    (hc : a.service = b.service) : a = b := by
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17, a18⟩ := a
+  obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10, b11, b12, b13, b14, b15, b16, b17, b18⟩ := b
+  simp only [sendQ, receiveQ, service, IntrusiveQueue.mk.injEq, EndpointService.mk.injEq]
+    at hs hr hc
+  obtain ⟨c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18⟩ := hc
+  subst c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 c16 c17 c18
+  have inj : ∀ {x y : Nat}, SeLe4n.ThreadId.ofOptCode x = SeLe4n.ThreadId.ofOptCode y → x = y :=
+    fun {x y} h => by
+      rw [← SeLe4n.ThreadId.optCode_ofOptCode x, h, SeLe4n.ThreadId.optCode_ofOptCode]
+  rw [inj hs.1, inj hs.2, inj hr.1, inj hr.2]
+
+theorem ext_queues_iff {a b : Endpoint} :
+    a = b ↔ a.sendQ = b.sendQ ∧ a.receiveQ = b.receiveQ ∧ a.service = b.service :=
+  ⟨fun h => h ▸ ⟨rfl, rfl, rfl⟩, fun ⟨hs, hr, hc⟩ => ext_queues hs hr hc⟩
+
+@[simp] theorem withSendQ_sendQ (e : Endpoint) : e.withSendQ e.sendQ = e :=
+  ext_queues (by simp) rfl rfl
+
+@[simp] theorem withReceiveQ_receiveQ (e : Endpoint) : e.withReceiveQ e.receiveQ = e :=
+  ext_queues rfl (by simp) rfl
 
 @[simp] theorem withService_service (e : Endpoint) : e.withService e.service = e := rfl
 
@@ -4122,6 +4430,10 @@ theorem Notification.waitHeadCode_eq_zero_iff (n : Notification) :
     | none => exact absurd hc h'
     | some t => rfl
 
+@[simp] theorem Notification.withWaiterAppended_waitTail (n : Notification)
+    (waiter : SeLe4n.ThreadId) : (n.withWaiterAppended waiter).waitTail = some waiter := by
+  simp [Notification.withWaiterAppended, Notification.waitTail]
+
 @[simp] theorem Notification.withWaiterAppended_state (n : Notification)
     (waiter : SeLe4n.ThreadId) : (n.withWaiterAppended waiter).state = .waiting := rfl
 
@@ -4147,6 +4459,17 @@ def slotArrayOf (rw : Nat) (m : SeLe4n.UniqueSlotMap Capability) :
 theorem slotArrayOf_size (rw : Nat) (m : SeLe4n.UniqueSlotMap Capability) :
     (slotArrayOf rw m).size = 2 ^ rw := by
   simp [slotArrayOf]
+
+/-- WS-ZA ZA5.3: a map holding nothing at or past `2 ^ rw` agrees with the
+slot array built from it. -/
+theorem slotArrayOf_agree (rw : Nat) (m : SeLe4n.UniqueSlotMap Capability)
+    (hb : ∀ s : SeLe4n.Slot, 2 ^ rw ≤ s.toNat → m.get? s = none) :
+    ∀ s, m.get? s = slotArrayGet (slotArrayOf rw m) s := by
+  intro s
+  unfold slotArrayGet
+  by_cases h : s.toNat < 2 ^ rw
+  · simp [slotArrayOf, h]; rfl
+  · simp [slotArrayOf, h]; exact hb s (by omega)
 
 theorem slotArrayGet_set (cells : Array (Option Capability)) (i : Nat) (v : Option Capability)
     (h : i < cells.size) (s : SeLe4n.Slot) :
@@ -4371,6 +4694,13 @@ def allocateChecked (ut : UntypedObject) (idx : Nat) (childId : SeLe4n.ObjId) (s
     (_hPos : size > 0) : Option (UntypedObject × Nat) :=
   ut.allocate idx childId size
 
+/-- AK7-K (F-L14): `allocateChecked` agrees with `allocate` on positive
+sizes — it simply adds the positive-size proof obligation at the type
+level without changing the body. -/
+theorem allocateChecked_eq_allocate (ut : UntypedObject) (idx : Nat) (childId : SeLe4n.ObjId)
+    (size : Nat) (hPos : size > 0) :
+    ut.allocateChecked idx childId size hPos = ut.allocate idx childId size := rfl
+
 /-- WS-ZA ZA5.4 part 13: a free index is within the region's bounds. -/
 def freeIndexValid (ut : UntypedObject) (idx : Nat) : Prop :=
   idx ≤ ut.regionSize
@@ -4445,6 +4775,24 @@ theorem allocate_some_iff (ut : UntypedObject) (idx : Nat) (childId : SeLe4n.Obj
     unfold allocate
     simp [hCan, hEq]
 
+/-- After a successful `allocate`, the returned offset is the free index it was
+handed. -/
+theorem allocate_offset_eq (ut ut' : UntypedObject) (idx : Nat) (childId : SeLe4n.ObjId)
+    (size offset : Nat) (hAlloc : ut.allocate idx childId size = some (ut', offset)) :
+    offset = idx := by
+  rw [allocate_some_iff] at hAlloc
+  exact (Prod.mk.inj hAlloc.2).2
+
+/-- A successful allocation leaves the advanced free index `idx + size` valid. -/
+theorem allocate_freeIndexValid (ut ut' : UntypedObject) (idx : Nat) (childId : SeLe4n.ObjId)
+    (size offset : Nat) (hAlloc : ut.allocate idx childId size = some (ut', offset)) :
+    ut'.freeIndexValid (idx + size) := by
+  rw [allocate_some_iff] at hAlloc
+  rcases hAlloc with ⟨hCan, hEq⟩
+  have hFits := canAllocate_implies_fits ut idx size hCan
+  have hU := (Prod.mk.inj hEq).1
+  subst hU; simp [freeIndexValid]; omega
+
 /-- `allocate` does not change the region base or size. -/
 theorem allocate_preserves_region (ut ut' : UntypedObject) (idx : Nat) (childId : SeLe4n.ObjId)
     (size offset : Nat) (hAlloc : ut.allocate idx childId size = some (ut', offset)) :
@@ -4491,6 +4839,20 @@ theorem allocate_children_eq (ut ut' : UntypedObject) (idx : Nat)
   rw [allocate_some_iff] at hAlloc
   rcases hAlloc with ⟨_, hEq⟩
   have hU := (Prod.mk.inj hEq).1; subst hU; rfl
+
+/-- AK8-A (WS-AK / C-M01): A successful `allocate` witnesses that the
+requested size fits within the parent's region — the new child's
+`[parent.regionBase + offset, parent.regionBase + offset + size)` range
+lies entirely inside `[parent.regionBase, parent.regionBase + parent.regionSize)`. -/
+theorem allocate_child_fits_parent (ut ut' : UntypedObject) (idx : Nat)
+    (childId : SeLe4n.ObjId) (size offset : Nat)
+    (hAlloc : ut.allocate idx childId size = some (ut', offset)) :
+    offset + size ≤ ut.regionSize := by
+  rw [allocate_some_iff] at hAlloc
+  rcases hAlloc with ⟨hCan, hEq⟩
+  have hOffsetEq : offset = idx := (Prod.mk.inj hEq).2
+  have hFits := canAllocate_implies_fits ut idx size hCan
+  omega
 
 /-- WS-ZA ZA5.4 part 14: children below an index are below every later one —
 what lets a carve at the index rounded up (`alignedCarveIndex`) reuse the
@@ -4893,6 +5255,10 @@ def all : List SyscallId :=
     Fails at compile time if a variant is added to the inductive but not to `all`. -/
 theorem all_length : all.length = count := by rfl
 
+/-- AC4-D: Every SyscallId is a member of `all`. -/
+theorem all_complete (s : SyscallId) : s ∈ all := by
+  cases s <;> decide
+
 /-- Round-trip: encoding then decoding a SyscallId recovers the original. -/
 theorem ofNat_toNat (s : SyscallId) : SyscallId.ofNat? s.toNat = some s := by
   cases s <;> rfl
@@ -4927,6 +5293,20 @@ theorem toNat_injective {a b : SyscallId} (h : a.toNat = b.toNat) : a = b := by
   rw [h] at ha
   rw [ha] at hb
   exact Option.some.inj hb
+
+/-- Every number below `encodingBound` decodes to a syscall exactly when it is
+    not retired, and none at or past it does. -/
+theorem ofNat?_isSome_iff (n : Nat) :
+    (ofNat? n).isSome = (decide (n < encodingBound) && !retiredNumbers.contains n) := by
+  match n with
+  | 0  | 1  | 2  | 3  | 4  | 5  | 6
+  | 7  | 8  | 9  | 10 | 11 | 12 | 13
+  | 14 | 15 | 16 | 17 | 18 | 19
+  | 20 | 21 | 22 | 23 | 24 | 25
+  | 26 | 27 | 28 | 29 | 30
+  | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44
+  | 45 | 46 | 47 | 48 => rfl
+  | n + 49 => simp [ofNat?, encodingBound, retiredNumbers]
 
 /-- The retired in-place retype's number names no syscall. -/
 theorem ofNat?_retired : ofNat? 8 = none := rfl
@@ -5001,6 +5381,23 @@ only below `2 ^ 32`, so a full-width word builds no heap number. -/
 @[inline] def ofWord? (w : UInt64) : Option Syscall :=
   if (0 - w) < 0x100000000 then ofNumber? (0 - w).toNat else none
 
+theorem ofNumber?_number (s : Syscall) : ofNumber? s.number = some s := by
+  cases s <;> rfl
+
+theorem word_eq_wordOfNumber (s : Syscall) : s.word = wordOfNumber s.number.toUInt32 := by
+  cases s <;> rfl
+
+theorem numberOfWord_word (s : Syscall) : numberOfWord s.word = s.number.toUInt32 := by
+  cases s <;> rfl
+
+theorem ofWord?_word (s : Syscall) : ofWord? s.word = some s := by
+  cases s <;> decide
+
+theorem number_injective {a b : Syscall} (h : a.number = b.number) : a = b := by
+  have ha := ofNumber?_number a
+  rw [h, ofNumber?_number b] at ha
+  exact (Option.some.inj ha).symm
+
 /-- seL4's `handleInvocation` with `isCall`: only a `Call` is answered with an
 error (`syscall.c`, `if (isCall) replyFromKernel_error`). -/
 @[inline] def isCall : Syscall → Bool
@@ -5027,10 +5424,19 @@ handleFault`).  A receive-phase lookup fault is never dropped (`handleRecv`
 calls `handleFault` unconditionally). -/
 @[inline] def dropsInvocationFault (s : Syscall) : Bool := s.invokes && !s.invocationBlocks
 
+theorem dropsInvocationFault_iff (s : Syscall) :
+    s.dropsInvocationFault = true ↔
+      s = .nbSend ∨ s = .replyRecv ∨ s = .nbSendRecv ∨ s = .nbSendWait := by
+  cases s <;> decide
+
 /-- `dropsInvocationFault` of the syscall the seam's number names, tested on
 the number itself; `false` for a number naming no syscall. -/
 @[inline] def numberDropsInvocationFault (n : UInt32) : Bool :=
   n == 2 || n == 3 || n == 4 || n == 6
+
+theorem numberDropsInvocationFault_number (s : Syscall) :
+    numberDropsInvocationFault s.number.toUInt32 = s.dropsInvocationFault := by
+  cases s <;> decide
 
 /-- **The syscalls whose success writes no register of the caller**: `Send`
 and `NBSend` (seL4's `handleInvocation` answers a completed invocation with
@@ -5046,6 +5452,10 @@ syscall either replies to a `Call` or receives. -/
 number itself; `false` for a number naming no syscall. -/
 @[inline] def numberReturnsNothing (n : UInt32) : Bool :=
   n == 5 || n == 6 || n == 11
+
+theorem numberReturnsNothing_number (s : Syscall) :
+    numberReturnsNothing s.number.toUInt32 = s.returnsNothing := by
+  cases s <;> decide
 
 /-- The receives seL4 runs with `isBlocking` (`handleRecv`). -/
 @[inline] def receiveBlocks : Syscall → Bool
@@ -5093,6 +5503,10 @@ Bool test on the word, so the entry builds no `Option Syscall` to ask it. -/
 @[inline] def wordCanReply (w : UInt64) : Bool :=
   w == Syscall.recv.word || w == Syscall.nbRecv.word || w == Syscall.replyRecv.word ||
     w == Syscall.nbSendRecv.word
+
+/-- At a syscall's own word, `wordCanReply` is `receiveCanReply`. -/
+theorem wordCanReply_word (s : Syscall) : wordCanReply s.word = s.receiveCanReply := by
+  cases s <;> decide
 
 end Syscall
 
@@ -5222,6 +5636,11 @@ def ofLabel? : Nat → Option SyscallId
   | 66 => some .tcbSetAffinity
   | _ => none
 
+/-- The label round trip. -/
+theorem ofLabel?_label? {sid : SyscallId} {l : Nat} (h : sid.label? = some l) :
+    ofLabel? l = some sid := by
+  cases sid <;> simp [label?] at h <;> subst h <;> rfl
+
 theorem label?_ofLabel? {l : Nat} {sid : SyscallId} (h : ofLabel? l = some sid) :
     sid.label? = some l := by
   unfold ofLabel? at h
@@ -5281,6 +5700,27 @@ service-register ABI, test fixtures crossing bound boundaries). -/
   else
     none
 
+/-- AK7-D (F-M02): `mkChecked` returns `some` iff all bounds hold. -/
+theorem mkChecked_isSome_iff (length extraCaps label : Nat) :
+    (mkChecked length extraCaps label).isSome = true ↔
+    length ≤ maxMessageRegisters ∧ extraCaps ≤ maxExtraCaps ∧ label ≤ maxLabel := by
+  unfold mkChecked
+  by_cases h : length ≤ maxMessageRegisters ∧ extraCaps ≤ maxExtraCaps ∧ label ≤ maxLabel
+  · simp [h]
+  · simp [h]
+
+/-- AK7-D (F-M02): `mkChecked` output satisfies the bounds predicate. -/
+theorem mkChecked_bounded {length extraCaps label : Nat} {mi : MessageInfo}
+    (h : mkChecked length extraCaps label = some mi) :
+    mi.length ≤ maxMessageRegisters ∧ mi.extraCaps ≤ maxExtraCaps ∧
+    mi.label ≤ maxLabel := by
+  unfold mkChecked at h
+  split at h
+  · rename_i hAll
+    cases h
+    exact hAll
+  · cases h
+
 /-- AK7-D (F-M02 / MEDIUM): Well-formedness predicate for a `MessageInfo`
 value — `length ≤ maxMessageRegisters ∧ extraCaps ≤ maxExtraCaps ∧
 label ≤ maxLabel`.
@@ -5300,6 +5740,16 @@ def wellFormed (mi : MessageInfo) : Prop :=
   mi.capsUnwrapped ≤ maxCapsUnwrapped
 instance (mi : MessageInfo) : Decidable mi.wellFormed :=
   inferInstanceAs (Decidable (_ ∧ _))
+
+/-- AK7-D (F-M02): Output of `mkChecked` is well-formed. -/
+theorem mkChecked_wellFormed {length extraCaps label : Nat} {mi : MessageInfo}
+    (h : mkChecked length extraCaps label = some mi) : mi.wellFormed := by
+  unfold mkChecked at h
+  split at h
+  · rename_i hAll
+    cases h
+    exact ⟨hAll.1, hAll.2.1, hAll.2.2, Nat.zero_le _⟩
+  · cases h
 
 /-- Encode a MessageInfo into a single register word.
     Bit layout (seL4's `seL4_MessageInfo_t`):

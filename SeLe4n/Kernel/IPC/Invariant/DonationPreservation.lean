@@ -2127,6 +2127,45 @@ theorem ipcInvariantFull_runEnqueueOnCore (S : SystemState) (c : CoreId)
   · exact ipcInvariantFull_runEnqueueAdmitted S c t p h0
   · exact h0
 
+/-- WS-RR RR3.12: `replyDonationReturn?` reads only the thread's
+`schedContextBinding`, so it agrees between two states whose TCB at that thread
+carries the same binding.
+
+The non-reservedness the second state's lookup needs comes from the first state's
+successful one — `lookupTcb`'s guard is a property of the tid, not of the state.
+This is what carries a *pre*-state donation-return fact across the reply that
+precedes the return in the composite reply transitions. -/
+theorem replyDonationReturn?_eq_of_binding_agree
+    {st st' : SystemState} {t : SeLe4n.ThreadId} {tcb tcb' : TCB}
+    (h : lookupTcb st t = some tcb)
+    (h' : st'.objects[t.toObjId]? = some (.tcb tcb'))
+    (hB : tcb'.schedContextBinding = tcb.schedContextBinding) :
+    replyDonationReturn? st' t = replyDonationReturn? st t := by
+  have h'' : lookupTcb st' t = some tcb' :=
+    lookupTcb_of_objects_of_not_reserved st' t tcb' h' (lookupTcb_some_not_reserved st t tcb h)
+  unfold replyDonationReturn?
+  rw [h, h'']
+  simp only [hB]
+
+/-- WS-RR RR2.6: `applyReplyDonation` preserves the object store's extended
+invariant — the return through `returnDonatedSchedContext`, the deschedule
+through `removeRunnable`, which writes no object. -/
+theorem applyReplyDonation_preserves_objects_invExt
+    (st st'' : SystemState) (rid : SeLe4n.ReplyId) (targetVtid : SeLe4n.ValidThreadId)
+    (hObjInv : st.objects.invExt)
+    (h : applyReplyDonation st rid targetVtid = .ok st'') :
+    st''.objects.invExt := by
+  rcases applyReplyDonation_ok_decompose st st'' rid targetVtid h with
+    ⟨_, hEq⟩ | ⟨scId, holderVtid, newOwner?, st', _, _, hR, hEq⟩ | ⟨_, _, _, _, _, _, hK⟩
+  · exact popUnheldReplyHead_objects_invExt hObjInv hEq
+  · rw [hEq]
+    refine removeRunnable_objects_invExt _ _ ?_
+    exact SchedContextOps.settleReturnedContext_objects_invExt _ _ _
+      (returnDonatedSchedContext_preserves_objects_invExt st st' holderVtid.val scId
+        targetVtid.val hObjInv newOwner? hR)
+  · exact keepDonatedSchedContext_objects_invExt hObjInv hK
+
+
 -- ============================================================================
 -- §8  WS-RR RR2.6 — the cross-core priority-inheritance chain walk
 -- ============================================================================
@@ -2352,6 +2391,21 @@ theorem applyReceiveRendezvousHandoff_preserves_ipcInvariantFull
   · exact propagatePipChainCrossCore_preserves_ipcInvariantFull stDon receiver executingCore _
       hObjDon hInvDon
   · exact hInvDon
+
+/-- WS-OD OD3.14: the hand-off keeps SM5.H's replenish-queue affinity — the
+`hObjInvDon` hypothesis `Donation.lean` had to leave open (it sits below the
+module that proves the donation preserves `invExt`) is discharged here. -/
+theorem applyReceiveRendezvousHandoff_preserves_replenishAffinity_smp
+    (st st'' : SystemState) (receiver dequeued : SeLe4n.ThreadId) (executingCore : CoreId)
+    (hObjInv : st.objects.invExt)
+    (hCons : replenishQueueAffinityConsistent_smp st)
+    (h : applyReceiveRendezvousHandoff st receiver dequeued executingCore = .ok st'') :
+    replenishQueueAffinityConsistent_smp st'' :=
+  applyReceiveRendezvousHandoff_preserves_replenishQueueAffinityConsistent_smp
+    st st'' receiver dequeued executingCore hObjInv
+    (fun stDon hDon => applyReceiveRendezvousDonation_preserves_objects_invExt st stDon
+      receiver dequeued hObjInv hDon)
+    hCons h
 
 /-- WS-OD OD3.14: the receive leg's hand-off preserves the object-store extension
 invariant — the identity arm trivially, the walk arm by SM5.F.2. -/
@@ -3733,8 +3787,6 @@ theorem middleRemoval_atCallDepthThree_severs
   exact ⟨rfl, hTopPost, hBottomPost,
     (replyStackOuterCaller?_follows_policy st' scId sc top { t with prev := none } hSc' hHead'
       rfl).2⟩
-
-
 
 /-- **`v0.35.183` (WS-RR RR8.12, register row 63): the donation pop preserves
 Z4-O.**

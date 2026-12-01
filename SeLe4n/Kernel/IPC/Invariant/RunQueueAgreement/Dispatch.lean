@@ -23,6 +23,17 @@ open SeLe4n.Model.SystemState (RunQueueStage)
 open Architecture.RegisterDecode
 open Architecture.SyscallArgDecode
 
+/-- Between scheduling points a notification's head waiter is blocked on it,
+so no core runs it. -/
+theorem notificationHeadsWakeable_of {st : SystemState} (hD : st.currentDequeuedUnique)
+    (hNW : notificationWaiterConsistent st) : notificationHeadsWakeable st := by
+  intro nid ntfn hN w hW
+  obtain ⟨tcb, hT, hB⟩ := waitHead_blocked_of_notificationWaiterConsistent hNW
+    ((SystemState.getNotification?_eq_some_iff _ _ _).mp hN) hW
+  have hT' : st.getTcb? w = some tcb := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hT
+  have hNR : tcb.ipcState ≠ .ready := by rw [hB]; exact fun h => by cases h
+  exact ⟨blockedCurrentNowhere_of_currentDequeuedUnique hD w tcb hT' hNR, tcb, hT', hNR⟩
+
 /-- A thread's two endpoint-queue link codes: the previous and the next waiter. -/
 def _root_.SeLe4n.Model.TCB.queueLinks (t : TCB) : Nat × Nat := (t.queuePrevCode, t.queueNextCode)
 
@@ -200,6 +211,18 @@ structure SyscallArmPremises (st : SystemState) (c : Concurrency.CoreId)
 namespace EntryPremises
 
 variable {st st' : SystemState}
+
+/-- The premises from the state's invariants: the endpoint-queue facts are
+conjuncts of `ipcInvariantFull`. -/
+theorem of_invariants (hInv : st.objects.invExt) (hR : st.runQueueRefined)
+    (hD : st.currentDequeuedUnique) (hIpc : ipcInvariantFull st)
+    (hNW : notificationWaiterConsistent st) (hP : ∀ c, st.currentContextPlaceableOnCore c)
+    (hB : schedContextBindingConsistent st) :
+    EntryPremises st :=
+  let F := QueueHeadCancelFacts.of_ipcInvariantFull hIpc
+  ⟨hInv, hR, hD, F.heads, notificationHeadsWakeable_of hD hNW, hP,
+    holdersNameTheirContexts_of_schedContextBindingConsistent hB, F.tails, F.links, F.acyclic,
+    F.targets⟩
 
 /-- The queue facts a reply holder's cancel reads. -/
 theorem queueHeadCancelFacts (E : EntryPremises st) : QueueHeadCancelFacts st :=

@@ -1278,6 +1278,17 @@ theorem stepCovers_of_schedSlots {e : CoreId} (st : SystemState) (s : SchedulerS
     fun c _ t ht => hK c t ht, residentKeptOffCore_refl e st, banksKeptOffCore_refl e st,
     (tcbsKept.refl st).residentTcbKept⟩
 
+theorem priorityRescheduleOnCore_invExt (e : CoreId) (st st' : SystemState)
+    (running? : Option CoreId) (sp : Bool) (sgi? : Option (CoreId × SgiKind))
+    (hInv : st.objects.invExt)
+    (h : SchedContext.PriorityManagement.priorityRescheduleOnCore st running? e sp
+      = .ok (st', sgi?)) :
+    st'.objects.invExt := by
+  rcases SchedContext.PriorityManagement.priorityRescheduleOnCore_state_cases
+      st st' running? e sp sgi? h with hEq | hH
+  · rw [hEq]; exact hInv
+  · exact handleRescheduleSgiOnCore_preserves_objects_invExt _ e st' hInv hH
+
 theorem unbindClear_covered (s : SchedulerState) (r? : Option CoreId) :
     schedSlotsCovered s (match r? with
       | some r => (s.setCurrentOnCore r none).markReschedulePendingOnCore r

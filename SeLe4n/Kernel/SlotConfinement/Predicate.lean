@@ -220,30 +220,6 @@ theorem observableSlotsConfinedToCores.append {st s st' : SystemState} {cs ds : 
    fun c hc => (h2.regs c (fun m => hc (List.mem_append_right _ m))).trans
       (h1.regs c (fun m => hc (List.mem_append_left _ m)))⟩
 
-/-- SM8.B.2: the one-core instance is exactly `observableSlotsConfinedToCore`. -/
-theorem observableSlotsConfinedToCores_singleton_iff {st st' : SystemState} {c₀ : CoreId} :
-    observableSlotsConfinedToCores st st' [c₀] ↔ observableSlotsConfinedToCore st st' c₀ := by
-  constructor
-  · intro h
-    exact ⟨fun c hc => h.runQueue c (by simpa using hc),
-      fun c hc => h.current c (by simpa using hc),
-      fun c hc => h.activeDomain c (by simpa using hc),
-      fun c hc => h.domainTimeRemaining c (by simpa using hc),
-      fun c hc => h.domainScheduleIndex c (by simpa using hc),
-      fun c hc => h.regs c (by simpa using hc)⟩
-  · intro h
-    exact ⟨fun c hc => h.runQueue c (by simpa using hc),
-      fun c hc => h.current c (by simpa using hc),
-      fun c hc => h.activeDomain c (by simpa using hc),
-      fun c hc => h.domainTimeRemaining c (by simpa using hc),
-      fun c hc => h.domainScheduleIndex c (by simpa using hc),
-      fun c hc => h.regs c (by simpa using hc)⟩
-
-theorem observableSlotsConfinedToCores_of_single {st st' : SystemState} {c₀ : CoreId}
-    (h : observableSlotsConfinedToCore st st' c₀) :
-    observableSlotsConfinedToCores st st' [c₀] :=
-  observableSlotsConfinedToCores_singleton_iff.mpr h
-
 /-- SM8.B.2: **widening the declared write set is always sound.**  The direction
 that matters: a step confined to `cs` is confined to any superset, so two steps
 with different write sets compose into their union. -/

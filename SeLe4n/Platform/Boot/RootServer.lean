@@ -523,6 +523,11 @@ theorem installRootServer_frame {α : Type} (proj : SystemState → α)
     (installRootServer config ist).state.asidTable = ist.state.asidTable :=
   installRootServer_frame (·.asidTable) (fun _ _ _ _ _ => rfl) (fun _ _ => rfl) config ist
 
+@[simp] theorem installRootServer_interfaceRegistry (config : PlatformConfig)
+    (ist : IntermediateState) :
+    (installRootServer config ist).state.interfaceRegistry = ist.state.interfaceRegistry :=
+  installRootServer_frame (·.interfaceRegistry) (fun _ _ _ _ _ => rfl) (fun _ _ => rfl) config ist
+
 @[simp] theorem recordBootPhysicalWrites_objects (ist : IntermediateState) (ws : List PhysicalWrite) :
     (recordBootPhysicalWrites ist ws).state.objects = ist.state.objects := rfl
 
@@ -735,6 +740,11 @@ theorem rootServerThread_spaceSlotCap (r : RootServerReservation) (t : TCB) (s :
 @[simp] theorem rootServerThread_cspaceRoot (r : RootServerReservation) (t : TCB) :
     (rootServerThread r t).cspaceRoot = t.cspaceRoot := by
   show TCB.spaceCellObject (t.spaceCells.setIfInBounds 2 _)[0] = TCB.spaceCellObject t.spaceCells[0]
+  rw [Vector.getElem_setIfInBounds_ne (by decide) (by decide)]
+
+@[simp] theorem rootServerThread_vspaceRoot (r : RootServerReservation) (t : TCB) :
+    (rootServerThread r t).vspaceRoot = t.vspaceRoot := by
+  show TCB.spaceCellObject (t.spaceCells.setIfInBounds 2 _)[1] = TCB.spaceCellObject t.spaceCells[1]
   rw [Vector.getElem_setIfInBounds_ne (by decide) (by decide)]
 
 /-- **A capability the stage makes**: the mapped frame's (in the root CNode),
@@ -1352,6 +1362,14 @@ theorem installRootServer_slotCapAt_some (config : PlatformConfig) (ist : Interm
     rcases (by unfold rootServerPages at hi; omega : i = 0 ∨ 1 ≤ i ∧ i ≤ 3) with rfl | ⟨h1, h3⟩
     · rw [rootServerObjects_frame]
     · rw [rootServerObjects_table _ h1 h3]
+
+/-- A slot holding a capability before the stage holds it after. -/
+theorem installRootServer_slotCapAt_of_some (config : PlatformConfig) (ist : IntermediateState)
+    (ref : SlotRef) (c : Capability) (h : ist.state.slotCapAt ref = some c) :
+    (installRootServer config ist).state.slotCapAt ref = some c := by
+  rcases installRootServer_slotCapAt_cases config ist ref with e | ⟨hn, -⟩
+  · rw [e]; exact h
+  · rw [hn] at h; cases h
 
 /-- **An untyped's capability after the stage was one before**: the stage's
     capabilities name its pages, none an untyped. -/

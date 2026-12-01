@@ -903,6 +903,55 @@ theorem endpointReplyOnCore_endpoint_backward
         oid ep hObjInv hStore' (hWA.get_endpoint_iff.mp hEpWake)
 
 open SeLe4n.Model.SystemState in
+/-- SM6.D transport (T3): the reply leg preserves `replyIdEstablishFresh` —
+the reply store rewrites only the woken caller (stash-invisible), the wake
+writes only run-queue links, and the folded consume can only *free* a reply. -/
+theorem endpointReplyOnCore_preserves_replyIdEstablishFresh
+    (replier target : SeLe4n.ThreadId) (msg : IpcMessage) (executingCore : CoreId)
+    (st : SystemState) (rid : SeLe4n.ReplyId)
+    (hObjInv : st.objects.invExt)
+    (hFresh : replyIdEstablishFresh st rid) :
+    replyIdEstablishFresh (endpointReplyOnCore replier target msg executingCore st).1 rid := by
+  rcases endpointReplyOnCore_state_eq replier target msg executingCore st with
+    hEq | ⟨tcb, st', server, pre, hLk, hStore, hPost, hTail⟩
+  · rw [hEq]; exact hFresh
+  · rw [hPost]
+    refine (fun hF => ?_) (?_ : replyIdEstablishFresh pre rid)
+    · obtain ⟨⟨r, hr, hrc⟩, hUn⟩ := hF
+      refine ⟨⟨r, ?_, hrc⟩, ?_⟩
+      · rw [getReply?_eq_some_iff] at hr ⊢; exact (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks pre target server).get_reply_iff.mpr hr
+      · intro t tcb0 hT hS
+        rw [getTcb?_eq_some_iff] at hT
+        obtain ⟨t0, h0, hE⟩ := (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks pre target server).get_tcb' hT
+        exact hUn t t0 ((getTcb?_eq_some_iff pre t t0).mpr h0)
+          (by rw [← TCB.proj_eq_of_withoutRunLinks_eq TCB.pendingReceiveReply hE]; exact hS)
+    have hStore' : storeTcbIpcStateAndMessage st target .ready (some msg) = .ok st' := by
+      rw [← storeTcbIpcStateAndMessage_fromTcb_eq hLk]; exact hStore
+    have hObjInv1 := storeTcbIpcStateAndMessage_preserves_objects_invExt st st' target .ready
+      (some msg) hObjInv hStore'
+    obtain ⟨tr, hTrGet, hTrReady⟩ :=
+      storeTcbIpcStateAndMessage_getTcb?_ipcState st st' target .ready (some msg) hObjInv hStore'
+    have hWA := wakeThread_objectsAgreeOffRunLinks_of_ready st' target executingCore tr
+      hTrGet hTrReady hObjInv1
+    have hFresh' := storeTcbIpcStateAndMessage_preserves_replyIdEstablishFresh st st' target
+      .ready (some msg) rid hObjInv hFresh hStore'
+    have hFreshW : replyIdEstablishFresh (wakeThread st' target executingCore).1 rid := by
+      obtain ⟨⟨r, hr, hrc⟩, hUn⟩ := hFresh'
+      refine ⟨⟨r, ?_, hrc⟩, ?_⟩
+      · rw [getReply?_eq_some_iff] at hr ⊢; exact hWA.get_reply_iff.mpr hr
+      · intro t tcb0 hT hS
+        rw [getTcb?_eq_some_iff] at hT
+        obtain ⟨t0, h0, hE⟩ := hWA.get_tcb' hT
+        exact hUn t t0 ((getTcb?_eq_some_iff st' t t0).mpr h0)
+          (by rw [← TCB.proj_eq_of_withoutRunLinks_eq TCB.pendingReceiveReply hE]; exact hS)
+    rcases hTail with ⟨_, hPostEq⟩ | ⟨rid', _, hCons⟩
+    · rw [hPostEq]; exact hFreshW
+    · have hInvWake : (wakeThread st' target executingCore).1.objects.invExt :=
+        wakeThread_preserves_objects_invExt st' target executingCore hObjInv1
+      exact removeCallerReplyFrame_preserves_replyIdEstablishFresh _ _ target rid' rid
+        hInvWake hFreshW hCons
+
+open SeLe4n.Model.SystemState in
 /-- SM6.D transport (T4, seL4-MCS one-object reuse): a *successful* reply that
 consumed the answered caller's reply object `rid` leaves `rid`
 establish-fresh in its post-state — the folded consume freed it
@@ -1081,6 +1130,56 @@ theorem endpointReceiveDualWithCapsOnCore_preserves_ipcInvariantFull
           · exact hR
           · exact ipcUnwrapCaps_preserves_ipcInvariantFull _ _ _ _ stR _ _ hR (hO ▸ hBareInv)
               (fun i c hc b hb => hCaps hBare.badgeWellFormed.2 i c hc b hb) hU
+
+open SeLe4n.Model.SystemState in
+/-- WS-RR RR2 (closure audit): the per-core bundle form for the live `.receive`
+arm, mirroring `endpointSendDualWithCapsOnCore_preserves_ipcInvariantFull_perCore`. -/
+theorem endpointReceiveDualWithCapsOnCore_preserves_ipcInvariantFull_perCore
+    (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.ThreadId)
+    (replyId : Option SeLe4n.ReplyId)
+    (executingCore : CoreId) (st : SystemState)
+    (hInv : ipcInvariantFull_smp st)
+    (hObjInv : st.objects.invExt)
+    -- **WS-OD OD4.4**: the pre-receive cleanup's pop resolves its new owner from
+    -- the reply stack; this is the obligation that resolution carries.
+    (hStackValid : cleanupDonationStackValid st receiver)
+    (hAllBudgetsNone : allTimeoutBudgetsNone st)
+    (hFreshReceiver : ∀ (epId : SeLe4n.ObjId) (ep : Endpoint),
+      st.objects[epId]? = some (.endpoint ep) →
+      ep.sendQ.head ≠ some receiver ∧ ep.sendQ.tail ≠ some receiver ∧
+      ep.receiveQ.head ≠ some receiver ∧ ep.receiveQ.tail ≠ some receiver)
+    (hRecvTailFresh : ∀ (ep : Endpoint) (tailTid : SeLe4n.ThreadId),
+      st.objects[endpointId]? = some (.endpoint ep) →
+      ep.receiveQ.tail = some tailTid →
+      ∀ (epId' : SeLe4n.ObjId) (ep' : Endpoint),
+        st.objects[epId']? = some (.endpoint ep') →
+        (epId' ≠ endpointId →
+          ep'.sendQ.tail ≠ some tailTid ∧ ep'.receiveQ.tail ≠ some tailTid) ∧
+        (epId' = endpointId →
+          ep'.sendQ.tail ≠ some tailTid))
+    (hReplyIdValid : ∀ rid, replyId = some rid → replyIdEstablishFresh st rid)
+    (hReceiverNotRecv : ∀ (tcb : TCB), st.getTcb? receiver = some tcb →
+        ∀ ep, tcb.ipcState ≠ .blockedOnReceive ep)
+    (hReceiverReady : ∀ (tcb : TCB), st.getTcb? receiver = some tcb →
+        tcb.ipcState = .ready)
+    (c : CoreId) :
+    ipcInvariantFull_perCore
+      (endpointReceiveDualWithCapsOnCore endpointId receiver replyId executingCore st).1 c :=
+  ipcInvariantFull_perCore_of_full
+    (endpointReceiveDualWithCapsOnCore_preserves_ipcInvariantFull endpointId receiver replyId executingCore st (ipcInvariantFull_of_smp hInv)
+      hObjInv hStackValid hAllBudgetsNone hFreshReceiver hRecvTailFresh hReplyIdValid
+      hReceiverNotRecv hReceiverReady)
+
+-- ============================================================================
+-- WS-RR RR7.4: observer atomicity for the reply pair
+--
+-- The reply half of the five instantiations register §4 finding 7 names as
+-- missing.  `endpointReplyOnCore_atomic_under_lockSet` is an `rfl` instance of
+-- the body-agnostic `lockSet_atomic_under_2pl`; this carries the substantive
+-- form.  (Audit IPC-2, `v0.36.49`: the `replyRecv` companion was stated about a
+-- two-leg composite the live arm never ran and is deleted with it; the live
+-- `.replyRecv` runs under the syscall-wide bracket, `syscallDispatchBracket`.)
+-- ============================================================================
 
 /-- **WS-RR RR7.4** (**WS-LS LS2.1**: over the pair, hypothesis-free): under its
 declared footprint the cross-core reply is observationally atomic — the whole

@@ -66,6 +66,27 @@ restart PC when `rewind` (`TCB.inactiveAfterCall`, `SendPayload.rewindsCaller`).
     (core : CoreId) : SystemState :=
   (removeRunnableOnCore X caller core).updateTcb caller (TCB.inactiveAfterCall rewind)
 
+/-- **WS-SX SX45: the caller is left `Inactive` at its restart PC** — the TCB
+the deschedule leaves is the descheduled one with its program counter at its
+restart PC when it rewinds (`TCB.inactiveAfterCall`), so a later resume re-issues the call,
+as seL4's `restart` and `activateThread` do (`setNextPC(getRestartPC)`). -/
+theorem descheduleInactive_getTcb?_caller (X : SystemState) (caller : SeLe4n.ThreadId)
+    (rewind : Bool) (core : CoreId) (hInv : X.objects.invExt) :
+    (descheduleInactive X caller rewind core).getTcb? caller =
+      ((removeRunnableOnCore X caller core).getTcb? caller).map (TCB.inactiveAfterCall rewind) :=
+  SystemState.updateTcb_getTcb?_self _ _ _ (removeRunnableOnCore_objects_invExt X caller core hInv)
+
+/-- **WS-SX SX45: the restart-PC write lands on no current thread of the
+executing core** — the caller is off `core`'s current slot before its record
+is written, so the core's bank is not the caller's and `contextMatchesCurrent`
+reads no saved register the write changed there. -/
+theorem descheduleInactive_currentOnCore_ne_caller (X : SystemState)
+    (caller : SeLe4n.ThreadId) (rewind : Bool) (core : CoreId) :
+    (descheduleInactive X caller rewind core).scheduler.currentOnCore core ≠ some caller := by
+  unfold descheduleInactive
+  rw [SystemState.updateTcb_scheduler]
+  exact removeRunnableOnCore_currentOnCore_ne_self X caller core
+
 /-- **The no-reply call's writes, the receiver woken holding no message**: the
 send rendezvous's (`storeSendRendezvousReady`), the receiver woken on its home
 core, the caller descheduled and `Inactive`, at its restart PC when `rewind`. -/

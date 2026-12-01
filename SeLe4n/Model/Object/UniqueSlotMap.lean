@@ -169,6 +169,26 @@ theorem get?_filter (u : UniqueSlotMap V) (f : SeLe4n.Slot → V → Bool)
     have ⟨h1, h2⟩ := (RHTable.filter_getElem?_iff u.table f s v u.hWF.1).1 h
     simp [h1, Option.filter, h2]
 
+/-- A map built from a literal list whose slots all lie below `2 ^ rw` holds
+nothing at or past `2 ^ rw`. -/
+theorem get?_ofListWF_of_bounded (rw : Nat) (xs : List (SeLe4n.Slot × V))
+    (h : xs.all (fun p => decide (p.1.toNat < 2 ^ rw)) = true) :
+    ∀ s : SeLe4n.Slot, 2 ^ rw ≤ s.toNat → (ofListWF xs).get? s = none := by
+  intro s hs
+  unfold ofListWF
+  suffices ∀ acc : UniqueSlotMap V, acc.get? s = none →
+      (xs.foldl (fun acc kv => acc.insert kv.1 kv.2) acc).get? s = none from
+    this _ (get?_empty s)
+  induction xs with
+  | nil => intro acc hAcc; simpa using hAcc
+  | cons x xs ih =>
+    intro acc hAcc
+    simp only [List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at h
+    simp only [List.foldl_cons]
+    apply ih h.2
+    have hNe : x.1 ≠ s := by intro e; subst e; omega
+    rw [get?_insert]; simp [hNe, hAcc]
+
 /-! ## Witness theorems for the WS-RC R4.A discharge index -/
 
 /-- WS-RC R4.A / DEEP-MODEL-01: every `UniqueSlotMap` has unique keys

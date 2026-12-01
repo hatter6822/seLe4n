@@ -98,6 +98,13 @@ table's, and what it lists does not depend on that order
 def blockingGraphEdges (st : SystemState) : List (ThreadId × ThreadId) :=
   st.objects.fold [] fun acc _ o => (blockingEdgeOf o).elim acc (· :: acc)
 
+/-- WS-UC UC2: an edge is listed exactly when a stored object contributes it. -/
+theorem mem_blockingGraphEdges (st : SystemState) (hInv : st.objects.invExt)
+    (e : ThreadId × ThreadId) :
+    e ∈ blockingGraphEdges st ↔
+      ∃ (oid : ObjId) (o : KernelObject), st.objects[oid]? = some o ∧ blockingEdgeOf o = some e :=
+  mem_fold_elim_cons_iff st.objects hInv (fun _ o => blockingEdgeOf o) e
+
 -- ============================================================================
 -- D4-D: Blocking graph acyclicity proofs
 -- ============================================================================
@@ -131,6 +138,14 @@ and IPC hubs must keep them distinct. -/
 def blockingAcyclic (st : SystemState) : Prop :=
   ∀ tid : ThreadId, tid ∉ blockingChain st tid
 
+/-- D4-D3: Under blocking acyclicity, no thread appears in its own chain.
+    This is a direct restatement of `blockingAcyclic` — retained for
+    explicit naming in downstream proofs. -/
+theorem blockingChain_acyclic (st : SystemState)
+    (hAcyclic : blockingAcyclic st) (tid : ThreadId) :
+    tid ∉ blockingChain st tid :=
+  hAcyclic tid
+
 /-- D4-D: Helper — the blocking chain server lookup for a given thread. -/
 noncomputable def blockingServer (st : SystemState) (tid : ThreadId) : Option ThreadId :=
   (st.getTcb? tid).bind TCB.blockingServer?
@@ -148,6 +163,65 @@ the server is the cell its IPC state holds (`TCB.blockingServer?_eq_impl`)
   funext st tid
   unfold blockingServer blockingServerImpl
   cases st.getTcb? tid <;> rfl
+
+-- ============================================================================
+-- AF1-B5: Blocking graph frame lemmas
+-- ============================================================================
+
+/-- AK1-F (I-M04 / MEDIUM): `blockingServer` returns `some _` IFF the thread's
+    `ipcState` is `.blockedOnReply _ (some _)`. This is the structural
+    characterization used by `timeoutThread` in `IPC/Operations/Timeout.lean`
+    to decide whether to call `revertPriorityInheritance` — only threads
+    on a reply-blocking chain have a blocking server to propagate PIP revert
+    through.
+
+    The `timeoutThread` PIP-revert path handles only `.blockedOnReply`
+    (with `some serverId`). This lemma makes the discriminant formally
+    precise: any thread *not* in `.blockedOnReply _ (some _)` has
+    `blockingServer = none`, so no server to revert. -/
+theorem blockingServer_isSome_iff_blockedOnReply_some
+    (st : SystemState) (tid : ThreadId) :
+    (blockingServer st tid).isSome ↔
+    ∃ (tcb : TCB) (epId : SeLe4n.ObjId) (server : ThreadId),
+      st.getTcb? tid = some tcb ∧
+      tcb.ipcState = .blockedOnReply epId (some server) := by
+  -- Both sides now speak of `getTcb?`, so the proof is the accessor's own two
+  -- arms and then the `ipcState` split -- no enumeration of the seven non-TCB
+  -- constructors, which `getTcb?` has already collapsed into its `none`.
+  unfold blockingServer
+  cases hObj : st.getTcb? tid with
+  | none => simp
+  | some tcb =>
+    cases hIpc : tcb.ipcState with
+    | blockedOnReply epId rt =>
+      cases rt with
+      | none => simp [hIpc]
+      | some server => simp [hIpc]
+    | ready | blockedOnSend _ | blockedOnReceive _ | blockedOnCall _
+      | blockedOnNotification _ => simp [hIpc]
+
+/-- AK1-F (I-M04): Specialized corollary — if `blockingServer st tid = some server`,
+    then `tid` is in state `.blockedOnReply endpointId (some server)` for some
+    endpoint. Used by `timeoutThread` to argue the PIP-revert call path is
+    structurally identified by ipcState. -/
+theorem blockingServer_some_implies_blockedOnReply
+    (st : SystemState) (tid server : ThreadId)
+    (h : blockingServer st tid = some server) :
+    ∃ (tcb : TCB) (epId : SeLe4n.ObjId),
+      st.getTcb? tid = some tcb ∧
+      tcb.ipcState = .blockedOnReply epId (some server) := by
+  -- Derived from the biconditional above rather than re-running the case
+  -- analysis: one question, one answer.
+  have hSome : (blockingServer st tid).isSome := by rw [h]; rfl
+  obtain ⟨tcb, epId, server', hObj, hIpc⟩ :=
+    (blockingServer_isSome_iff_blockedOnReply_some st tid).mp hSome
+  refine ⟨tcb, epId, hObj, ?_⟩
+  have : blockingServer st tid = some server' := by
+    -- `blockingServer` is the lookup composed with `TCB.blockingServer?`, so the
+    -- reduction needs the accessor's own equation as well as the two facts.
+    simp only [blockingServer, hObj, Option.bind_some, TCB.blockingServer?_eq, hIpc]
+  rw [h] at this
+  exact (Option.some.injEq _ _ ▸ this) ▸ hIpc
 
 -- ============================================================================
 -- AF1-B5: Blocking graph frame lemmas

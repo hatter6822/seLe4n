@@ -266,6 +266,16 @@ theorem faultDeliverOnCore_not_dispatchable (st : SystemState)
   · exact hNot.1 hQ
   · exact hNot.2 hC
 
+/-- WS-RR RR4.19: the same statement in the shape the callers use — the two
+conjuncts rather than the negated disjunction. -/
+theorem faultDeliverOnCore_leaves_thread_not_runnable (st : SystemState)
+    (tid : SeLe4n.ThreadId) (f : Fault) (ctx : FaultContext) (c : CoreId) :
+    tid ∉ (faultDeliverOnCore st tid f ctx c).1.scheduler.runQueueOnCore c ∧
+    (faultDeliverOnCore st tid f ctx c).1.scheduler.currentOnCore c ≠ some tid := by
+  have h := faultDeliverOnCore_not_dispatchable st tid f ctx c
+  unfold dispatchableOnCore at h
+  exact ⟨fun hQ => h (Or.inl hQ), fun hC => h (Or.inr hC)⟩
+
 /-- WS-RR RR4.19/RR4.20: **the flow-checked delivery inherits the progress
 guarantee.**
 
