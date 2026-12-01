@@ -237,10 +237,9 @@ theorem resolveReplyRecvK_eq_of {α : Type} (st : SystemState) (tid : SeLe4n.Thr
       by_cases hRight : cap.hasRight .write = true
       case neg =>
         rw [Bool.not_eq_true] at hRight
-        simp -iota only [hRight, ↓reduceIte, Bool.false_eq_true, Bool.not_false,
-          Bool.not_true]
+        simp -iota only [hRight, ↓reduceIte, Bool.false_eq_true, Bool.not_false]
         rfl
-      simp -iota only [hRight, ↓reduceIte, Bool.false_eq_true, Bool.not_false,
+      simp -iota only [hRight, ↓reduceIte, Bool.false_eq_true, 
         Bool.not_true]
       dsimp only
       cases hT : cap.target
@@ -1342,7 +1341,7 @@ theorem replyRecvTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
     generalize replyRecvTaintCallerCode st tid layout rf decoded.msgInfo.extraCaps = k
     cases k <;>
       simp [sendTaintStep, applySyscallTaintAfter, syscallRecordsDeclassification,
-        applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep,
+        applyOrigination, applyTaintStep,
         joinTaintAt_toWords_of_decode _ _ hT]
   · have h := hS cap
     have hN := hN cap
@@ -1362,7 +1361,7 @@ theorem replyRecvTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
         cases sc <;> cases k <;> intro _ hn <;> (try dsimp only at hn ⊢) <;>
           simp only [notifObjOfCode, Nat.add_sub_cancel] at hn <;>
           simp [receiveTaintStep, sendTaintStep, applySyscallTaintAfter,
-            syscallRecordsDeclassification, applyOrigination, applyTaintClears, applyTaintFlow,
+            syscallRecordsDeclassification, applyOrigination, 
             applyTaintStep, joinTaintAt_toWords_of_decode _ _ hT,
             joinTaintAt_toWords_of_decode _ _ hn]
       | some ep =>
@@ -1373,7 +1372,7 @@ theorem replyRecvTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
           simp only [threadObjOfCode, notifObjOfCode, Nat.add_sub_cancel] at h hn <;>
           simp [receiveTaintStep, sendTaintStep, SeLe4n.ThreadId.ofOptCode,
             applySyscallTaintAfter, syscallRecordsDeclassification, applyOrigination,
-            applyTaintClears, applyTaintFlow, applyTaintStep,
+            applyTaintStep,
             joinTaintAt_toWords_of_decode _ _ hT, joinTaintAt_toWords_of_decode _ _ h,
             joinTaintAt_toWords_of_decode _ _ hn]
     | _ =>
@@ -1383,7 +1382,7 @@ theorem replyRecvTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
       generalize replyRecvTaintCallerCode st tid layout rf decoded.msgInfo.extraCaps = k
       cases k <;>
         simp [receiveTaintStep, sendTaintStep, applySyscallTaintAfter,
-          syscallRecordsDeclassification, applyOrigination, applyTaintClears, applyTaintFlow,
+          syscallRecordsDeclassification, applyOrigination, 
           applyTaintStep, joinTaintAt_toWords_of_decode _ _ hT]
 
 /-- The answered caller's code is the resolution's caller where no extra

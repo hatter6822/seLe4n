@@ -336,7 +336,7 @@ now, and its placement says nothing about the deschedule.  A hypothesis on
 `targetVtid` would have been about the wrong thread while still typechecking,
 which is the plan's SS3.8.2 hazard reaching a theorem statement. -/
 theorem applyReplyDonationOnCore_eq_single_of_placed_at_bootCore (st : SystemState)
-    (rid : SeLe4n.ReplyId) (targetVtid : SeLe4n.ValidThreadId) (c : CoreId)
+    (rid : SeLe4n.ReplyId) (targetVtid : SeLe4n.ValidThreadId)
     (hObjInv : st.objects.invExt)
     (hPlaced : ∀ (scId : SeLe4n.SchedContextId) (holder : SeLe4n.ThreadId),
         replyFrameHeadHolder? st rid = some (scId, holder) →

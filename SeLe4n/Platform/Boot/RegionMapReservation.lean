@@ -252,7 +252,7 @@ theorem rootServerReservationOf_withoutMemory (l l' : List (Nat × Nat))
   | cons a rest => cases l' with
     | nil => simp at h
     | cons b rest' =>
-      rw [List.getLast?_eq_getLast (by simp), List.getLast?_eq_getLast (by simp)]
+      rw [List.getLast?_eq_some_getLast (by simp), List.getLast?_eq_some_getLast (by simp)]
       simp only [Option.map_some, RootServerReservation.withoutMemory]
 
 /-- The part of an extension its untyped covers when the extension also holds
@@ -307,8 +307,7 @@ theorem untypedExtentsOf_getElem_eq (l : List (Nat × Nat)) (i : Nat) (h : i < l
   | cons e rest ih =>
     cases i with
     | zero =>
-      simp only [untypedExtentsOf, List.getElem_cons_zero, List.length_cons, Nat.zero_add,
-        Nat.add_right_cancel_iff]
+      simp only [untypedExtentsOf, List.getElem_cons_zero, List.length_cons, Nat.zero_add]
       cases rest <;> simp
     | succ i =>
       simp only [untypedExtentsOf, List.getElem_cons_succ, List.length_cons,

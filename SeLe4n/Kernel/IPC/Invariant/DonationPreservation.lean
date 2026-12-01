@@ -226,18 +226,18 @@ theorem callDonationSchedContext?_some_char
   | none => rw [hR] at h; simp at h
   | some rTcb =>
     rw [hR] at h
-    simp only [] at h
+    simp only at h
     cases hRB : rTcb.schedContextBinding with
     | bound _ => rw [hRB] at h; simp at h
     | donated _ _ => rw [hRB] at h; simp at h
     | unbound =>
       rw [hRB] at h
-      simp only [] at h
+      simp only at h
       cases hC : lookupTcb st caller with
       | none => rw [hC] at h; simp at h
       | some cTcb =>
         rw [hC] at h
-        simp only [] at h
+        simp only at h
         exact ⟨⟨rTcb, rfl, hRB⟩, ⟨cTcb, rfl, h⟩⟩
 
 /-- WS-RR RR2.5: a call donation never donates to its own donor.  The donee's
@@ -320,8 +320,7 @@ theorem applyCallDonation_preserves_donationOwnerValid
           ((getTcb?_eq_some_iff st' receiverVtid.val tcb').mpr (hTidR ▸ hTcb'))
         exact (Option.some.inj hx).symm
       rw [hEq] at hBind'
-      simp only [TCB.schedContextBinding, SchedContextBinding.ofCodes_codes,
-        SchedContextBinding.ofCodes_zero] at hBind'
+      simp only [TCB.schedContextBinding, SchedContextBinding.ofCodes_codes] at hBind'
       obtain ⟨hScEq, hOwnEq⟩ := SchedContextBinding.donated.inj hBind'
       subst hScEq; subst hOwnEq
       refine ⟨⟨scPost, (getSchedContext?_eq_some_iff st' scId scPost).mp hScPost,
@@ -336,7 +335,7 @@ theorem applyCallDonation_preserves_donationOwnerValid
             ((getTcb?_eq_some_iff st' callerVtid.val tcb').mpr (hTidC ▸ hTcb'))
           exact (Option.some.inj hx).symm
         rw [hEq] at hBind'
-        simp only [TCB.schedContextBinding, SchedContextBinding.ofCodes_codes,
+        simp only [TCB.schedContextBinding, 
         SchedContextBinding.ofCodes_zero] at hBind'
         cases hBind'
       · -- An untouched donation.
@@ -1880,7 +1879,7 @@ theorem replyDonationReturn?_some_lookup
   cases hL : lookupTcb st replier with
   | none => intro hRet; cases hRet
   | some pTcb =>
-    simp only []
+    simp only
     cases hBind : pTcb.schedContextBinding with
     | unbound => intro hRet; cases hRet
     | bound _ => intro hRet; cases hRet
@@ -2002,12 +2001,12 @@ theorem applyReplyDonation_ok_decompose
   | some pair =>
     obtain ⟨scId, holder⟩ := pair
     rw [hRet] at h
-    simp only [] at h
+    simp only at h
     cases hV : SeLe4n.ThreadId.toValid? holder with
-    | none => rw [hV] at h; simp only [] at h; cases h
+    | none => rw [hV] at h; simp only at h; cases h
     | some holderVtid =>
       rw [hV] at h
-      simp only [] at h
+      simp only at h
       have hHolderEq : holderVtid.val = holder :=
         SeLe4n.ThreadId.toValid?_some_val_eq holder holderVtid hV
       subst hHolderEq
@@ -2022,7 +2021,7 @@ theorem applyReplyDonation_ok_decompose
       simp only [↓reduceIte] at h
       cases hR : returnDonatedSchedContextResolved st holderVtid.val scId
           targetVtid.val with
-      | error e => rw [hR] at h; simp only [] at h; cases h
+      | error e => rw [hR] at h; simp only at h; cases h
       | ok st' =>
         rw [hR] at h
         simp only [Except.ok.injEq] at h

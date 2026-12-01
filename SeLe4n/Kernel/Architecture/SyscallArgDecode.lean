@@ -1224,18 +1224,17 @@ theorem decodeServiceRegisterArgs_roundtrip (args : ServiceRegisterArgs)
   have hMcW : mc < 2 ^ 64 := Nat.lt_of_le_of_lt hMc (by decide)
   have hMmsW : mms < 2 ^ 64 := Nat.lt_of_le_of_lt hMms (by decide)
   have hMrsW : mrs < 2 ^ 64 := Nat.lt_of_le_of_lt hMrs (by decide)
-  simp only [encodeServiceRegisterArgs, RegValue.val_ofNat_of_lt hIid, RegValue.val_ofNat_of_lt hMcW,
-    RegValue.val_ofNat_of_lt hMmsW, RegValue.val_ofNat_of_lt hMrsW]
+  simp only [encodeServiceRegisterArgs]
   have hMcFalse : ¬ serviceMaxMethodCount < mc := Nat.not_lt.mpr hMc
   have hMmsFalse : ¬ serviceMaxMessageSize < mms := Nat.not_lt.mpr hMms
   have hMrsFalse : ¬ serviceMaxMessageSize < mrs := Nat.not_lt.mpr hMrs
-  simp only [requireMessageLength, truncationMinimum, decodeServiceRegisterArgs, encodeServiceRegisterArgs, stubDecoded,
+  simp only [requireMessageLength, truncationMinimum, decodeServiceRegisterArgs, stubDecoded,
         requireMsgReg, bind, Except.bind, pure, Except.pure,
         InterfaceId.ofNat, InterfaceId.toNat]
   cases rg <;>
     simp [hMcFalse, hMmsFalse, hMrsFalse, RegValue.val_ofNat, Nat.mod_eq_of_lt hMcW,
-      Nat.mod_eq_of_lt hMmsW, Nat.mod_eq_of_lt hMrsW, Nat.mod_eq_of_lt hIid',
-      wordLtNat_eq_decide, hIidB, hW, hNotLe]
+      Nat.mod_eq_of_lt hMmsW, Nat.mod_eq_of_lt hMrsW, 
+      wordLtNat_eq_decide, hIidB, hW]
 
 -- ============================================================================
 -- V2-I: Notification argument structures
@@ -1453,7 +1452,7 @@ theorem decodeSchedContextConfigureArgs_roundtrip (args : SchedContextConfigureA
     (hBudget : args.budget < 2 ^ 64) (hPeriod : args.period < 2 ^ 64) :
     decodeSchedContextConfigureArgs (stubDecoded (encodeSchedContextConfigureArgs args)) = .ok args := by
   simp [RegValue.val_ofNat_of_lt hBudget, RegValue.val_ofNat_of_lt hPeriod, requireMessageLength, truncationMinimum, decodeSchedContextConfigureArgs, encodeSchedContextConfigureArgs, stubDecoded, requireMsgReg,
-        Bind.bind, Except.bind, Pure.pure, Except.pure, SeLe4n.CPtr.ofNat_toNat]
+        Bind.bind, Except.bind, Pure.pure, Except.pure]
 
 /-- Z5-C: SchedContextUnbindArgs decode round-trip (trivial). -/
 theorem decodeSchedContextUnbindArgs_roundtrip (args : SchedContextUnbindArgs) :
@@ -2055,7 +2054,7 @@ theorem decodeCSpaceMoveArgs_eq_by (layout : SyscallRegisterLayout) (regs : Regi
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map]
+    simp [Except.map, bind, Except.bind, pure, Except.pure]
 
 @[inline] def decodeMintReplyCapArgsBy (get : MsgRegReader)
     : Except KernelError MintReplyCapArgs := do
@@ -2075,7 +2074,7 @@ theorem decodeMintReplyCapArgs_eq_by (layout : SyscallRegisterLayout) (regs : Re
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map]
+    simp [Except.map, bind, Except.bind, pure, Except.pure]
 
 @[inline] def decodeCSpaceDeleteArgsBy (get : MsgRegReader)
     : Except KernelError CSpaceDeleteArgs := do
@@ -2094,8 +2093,7 @@ theorem decodeCSpaceDeleteArgs_eq_by (layout : SyscallRegisterLayout) (regs : Re
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map,
-      SeLe4n.CPtr.ofWord_eq_ofNat, SeLe4n.Badge.ofWord_eq_ofNatMasked]
+    simp [Except.map, bind, Except.bind, pure, Except.pure]
 
 /-- The VSpace decodes' range tests, read on the word (`wordLtNat`): an ASID
 below the configured bound, an address below the canonical bound. -/
@@ -2126,7 +2124,7 @@ theorem decodePageMapArgs_eq_by (layout : SyscallRegisterLayout) (regs : Registe
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map]
+    simp [Except.map, bind, Except.bind, pure, Except.pure]
 
 @[inline] def decodeVSpaceUnifyInstructionArgsBy (get : MsgRegReader) (maxASID : Nat)
     : Except KernelError VSpaceUnifyInstructionArgs := do
@@ -2153,8 +2151,8 @@ theorem decodeVSpaceUnifyInstructionArgs_eq_by (layout : SyscallRegisterLayout) 
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map,
-      SeLe4n.CPtr.ofWord_eq_ofNat, SeLe4n.Badge.ofWord_eq_ofNatMasked,
+    simp [Except.map, bind, Except.bind, pure, Except.pure, 
+      
       asid_isValidForConfig_ofWord, vaddr_isCanonical_ofWord]
 
 /-- WS-ZA ZA5.2: message register `i`'s word for a call whose one overflow word
@@ -2230,7 +2228,7 @@ theorem decodeSchedContextConfigureArgsChecked_eq_by (layout : SyscallRegisterLa
   simp only [requireMsgReg_map_readReg_push]
   generalize msgRegOfFileThen layout regs w = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;> cases g 4 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map,
+    simp [Except.map, bind, Except.bind, pure, Except.pure, 
       UInt64.lt_iff_toNat_lt, UInt64.ofNat_toNat, word_toNat_eq_zero_iff]
 
 /-- `decodeCSpaceCopyArgs` over a reader: the two slots' four words, then the
@@ -2259,7 +2257,7 @@ theorem decodeCSpaceCopyArgs_eq_by (layout : SyscallRegisterLayout)
   simp only [requireMsgReg_map_readReg_push]
   generalize msgRegOfFileThen layout regs w = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;> cases g 4 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map]
+    simp [Except.map, bind, Except.bind, pure, Except.pure]
 
 /-- Message register `i`'s word for a call whose two overflow words `w0` and
 `w1` follow the layout's registers: the file's registers, then `w0` and `w1`,
@@ -2326,7 +2324,7 @@ theorem decodeCSpaceMintArgs_eq_by (layout : SyscallRegisterLayout)
   simp only [requireMsgReg_map_readReg_push_two]
   generalize msgRegOfFileThenTwo layout regs w0 w1 = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;> cases g 4 <;> cases g 5 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map]
+    simp [Except.map, bind, Except.bind, pure, Except.pure]
 
 /-- A reader over the layout's message registers, read from the file, then
 three overflow words (slots 0, 1 and 2 of the caller's IPC buffer, at the
@@ -2409,7 +2407,7 @@ theorem decodeUntypedRetypeArgs_eq_by (layout : SyscallRegisterLayout)
   simp only [requireMsgReg_map_readReg_push_three]
   generalize msgRegOfFileThenThree layout regs w0 w1 w2 = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;> cases g 4 <;> cases g 5 <;>
-    cases g 6 <;> simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map]
+    cases g 6 <;> simp [Except.map, bind, Except.bind, pure, Except.pure]
 
 /-- WS-ZA ZA5.5: `decodeServiceRegisterArgs` over a reader, each check in the
 decode's order. -/
@@ -2446,7 +2444,7 @@ theorem decodeServiceRegisterArgs_eq_by (layout : SyscallRegisterLayout)
   simp only [requireMsgReg_map_readReg_push]
   generalize msgRegOfFileThen layout regs w = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;> cases g 4 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map,
+    simp [Except.map, bind, Except.bind, pure, Except.pure, 
       UInt64.lt_iff_toNat_lt, UInt64.le_iff_toNat_le, serviceMaxMethodCount,
       serviceMaxMessageSize, Nat.toUInt64_eq]
 
@@ -2469,8 +2467,8 @@ theorem decodeIrqControlGetArgs_eq_by (layout : SyscallRegisterLayout) (regs : R
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map,
-      SeLe4n.CPtr.ofWord_eq_ofNat, SeLe4n.Badge.ofWord_eq_ofNatMasked]
+    simp [Except.map, bind, Except.bind, pure, Except.pure, 
+      SeLe4n.CPtr.ofWord_eq_ofNat]
 
 @[inline] def decodeSetPriorityArgsBy (get : MsgRegReader)
     : Except KernelError SetPriorityArgs := do
@@ -2490,8 +2488,8 @@ theorem decodeSetPriorityArgs_eq_by (layout : SyscallRegisterLayout) (regs : Reg
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map,
-      SeLe4n.CPtr.ofWord_eq_ofNat, SeLe4n.Badge.ofWord_eq_ofNatMasked,
+    simp [Except.map, bind, Except.bind, pure, Except.pure, 
+      
       UInt64.lt_iff_toNat_lt]
 
 @[inline] def decodeSetMCPriorityArgsBy (get : MsgRegReader)
@@ -2512,8 +2510,8 @@ theorem decodeSetMCPriorityArgs_eq_by (layout : SyscallRegisterLayout) (regs : R
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map,
-      SeLe4n.CPtr.ofWord_eq_ofNat, SeLe4n.Badge.ofWord_eq_ofNatMasked,
+    simp [Except.map, bind, Except.bind, pure, Except.pure, 
+      
       UInt64.lt_iff_toNat_lt]
 
 @[inline] def decodeSetIPCBufferArgsBy (get : MsgRegReader)
@@ -2533,8 +2531,7 @@ theorem decodeSetIPCBufferArgs_eq_by (layout : SyscallRegisterLayout) (regs : Re
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map,
-      SeLe4n.CPtr.ofWord_eq_ofNat, SeLe4n.Badge.ofWord_eq_ofNatMasked]
+    simp [Except.map, bind, Except.bind, pure, Except.pure]
 
 @[inline] def decodeSetAffinityArgsBy (get : MsgRegReader)
     : Except KernelError SetAffinityArgs := do
@@ -2553,8 +2550,7 @@ theorem decodeSetAffinityArgs_eq_by (layout : SyscallRegisterLayout) (regs : Reg
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map,
-      SeLe4n.CPtr.ofWord_eq_ofNat, SeLe4n.Badge.ofWord_eq_ofNatMasked]
+    simp [Except.map, bind, Except.bind, pure, Except.pure]
 
 @[inline] def decodeSetSpaceArgsBy (get : MsgRegReader)
     : Except KernelError SetSpaceArgs := do
@@ -2574,8 +2570,8 @@ theorem decodeSetSpaceArgs_eq_by (layout : SyscallRegisterLayout) (regs : Regist
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map,
-      SeLe4n.CPtr.ofWord_eq_ofNat, SeLe4n.Badge.ofWord_eq_ofNatMasked, UInt64.ofNat_toNat]
+    simp [Except.map, bind, Except.bind, pure, Except.pure, 
+      UInt64.ofNat_toNat]
 
 @[inline] def decodePageTableMapArgsBy (get : MsgRegReader)
     : Except KernelError PageTableMapArgs := do
@@ -2595,7 +2591,6 @@ theorem decodePageTableMapArgs_eq_by (layout : SyscallRegisterLayout) (regs : Re
   simp only [requireMsgReg_map_readReg]
   generalize msgRegOfFile layout regs = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;>
-    simp [Except.map, bind, Except.bind, pure, Except.pure, Functor.map,
-      SeLe4n.CPtr.ofWord_eq_ofNat, SeLe4n.Badge.ofWord_eq_ofNatMasked]
+    simp [Except.map, bind, Except.bind, pure, Except.pure]
 
 end SeLe4n.Kernel.Architecture.SyscallArgDecode

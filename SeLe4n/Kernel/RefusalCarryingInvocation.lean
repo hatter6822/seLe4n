@@ -500,7 +500,7 @@ theorem applySyscallTaintAfter_routed (st : SystemState) (tid : SeLe4n.ThreadId)
       post := by
   obtain ⟨hC, hR, -⟩ := routedInvocation_classic _ h
   simp only [applySyscallTaintAfter, syscallTaintPlan, hC, hR, Bool.false_eq_true,
-    ↓reduceIte, applyOrigination, applyTaintFlow, applyTaintClears, applyTaintStep, List.foldl,
+    ↓reduceIte, applyOrigination, applyTaintStep, List.foldl,
     List.filter]
 
 /-- `dispatchWithCapChecked` at a routed invocation whose message registers are
@@ -530,7 +530,7 @@ theorem dispatchWithCapChecked_eq_invocationBy (ctx : LabelingContext)
   rcases cap with ⟨target, rights, badge, mapping⟩
   simp only [truncationMinimum] at *
   cases sid <;> simp only [routedInvocation, Bool.false_eq_true] at h <;>
-    simp only [truncationMinimum] at hLen <;>
+    simp only at hLen <;>
     cases target <;>
     simp only [dispatchWithCapChecked, dispatchCapabilityOnly, dispatchInvocationBy, hLen,
       hMove, hReply, hDelete, hMap, hUnify,
@@ -1429,12 +1429,12 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
             cases hL : SystemState.lookupSlotCap st { cnode := cnode, slot := slot } with
             | none =>
               simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, resolveSchedContextBindThread,
-                hD, hC, syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap, hRes, hL]
+                hD, hC, syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, KernelError.forArgumentCap, hRes, hL]
             | some tcbCap =>
               dsimp only
               by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject tcbCap = true
               · simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
-                  resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                  resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, KernelError.forArgumentCap,
                   syscallResolveCap, hRes, hL, hIdle]
               · have hRight : Capability.admitsRight tcbCap none = true := rfl
                 · cases hTg : tcbCap.target with
@@ -1444,56 +1444,56 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
                       by_cases hNLab : schedContextBindNotificationLabelAdmits ctx objId tcbObjId = true
                       rotate_left
                       · simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
-                          resolveSchedContextBindNotificationCode, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                          resolveSchedContextBindNotificationCode, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                           syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hNLab]
                       simp only [hNLab, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
                       cases hS : validateObjIdArg objId with
                       | error e =>
                         simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
-                          resolveSchedContextBindNotificationCode, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                          resolveSchedContextBindNotificationCode, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                           syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hNLab, hS]
                       | ok vScId =>
-                        simp only [hIdle, hRight, hTg, hNt, hNLab, hS, Bool.false_eq_true, ↓reduceIte]
+                        simp only [hIdle, hNt, Bool.false_eq_true, ↓reduceIte]
                         apply RefusalCarrying.ofChecked_eq
                         intro hA
                         simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, hD, hC,
-                          syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap, hRes, hL, hIdle, hRight,
+                          syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
                           hTg, hNt, hNLab, hS, Bool.false_eq_true, ↓reduceIte,
                           schedContextBindNotification_of_admitted _ _ _ hA]
                     | none =>
                       cases hT : st.getTcb? (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                       | none =>
                         simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
-                          resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                          resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                           syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hT]
                       | some _ =>
                         cases hV : validateThreadIdArg (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                         | error e =>
                           simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
-                            resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                            resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                             syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hT, hV]
                         | ok vThreadId =>
                           by_cases hLab : schedContextBindLabelAdmits ctx objId vThreadId.val = true
                           rotate_left
                           · simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
-                              resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                              resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                               syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hT, hV, hLab]
                           cases hS : validateObjIdArg objId with
                           | error e =>
                             simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
-                              resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                              resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                               syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hT, hV, hS, hLab]
                           | ok vScId =>
-                            simp only [hIdle, hRight, hTg, hNt, hT, hV, hS, hLab, Bool.not_true, Bool.false_eq_true,
+                            simp only [hIdle, hNt, hT, hV, hLab, Bool.not_true, Bool.false_eq_true,
                               ↓reduceIte]
                             apply RefusalCarrying.ofChecked_eq
                             intro hA
                             simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC,
-                              syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap, hRes, hL, hIdle, hRight,
+                              syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
                               hTg, hNt, hT, hV, hS, hLab, Bool.false_eq_true, ↓reduceIte,
                               SchedContextOps.schedContextBind_of_admitted _ _ _ hA]
                   | _ => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
-                    resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                    resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                     syscallResolveCap, hRes, hL, hIdle, hRight, hTg]
     all_goals rfl
   case schedContextUnbindObject =>
@@ -1526,12 +1526,12 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
             cases hL : SystemState.lookupSlotCap st { cnode := cnode, slot := slot } with
             | none =>
               simp [RefusalCarrying.ofKernel, dispatchInvocationBy, resolveSchedContextBindNotificationCode, resolveSchedContextBindThread,
-                hD, hC, syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap, hRes, hL]
+                hD, hC, syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, KernelError.forArgumentCap, hRes, hL]
             | some tcbCap =>
               dsimp only
               by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject tcbCap = true
               · simp [RefusalCarrying.ofKernel, dispatchInvocationBy,
-                  resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                  resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, KernelError.forArgumentCap,
                   syscallResolveCap, hRes, hL, hIdle]
               · have hRight : Capability.admitsRight tcbCap none = true := rfl
                 · cases hTg : tcbCap.target with
@@ -1541,40 +1541,40 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
                       cases hS : validateObjIdArg objId with
                       | error e =>
                         simp [RefusalCarrying.ofKernel, dispatchInvocationBy,
-                          resolveSchedContextBindNotificationCode, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                          resolveSchedContextBindNotificationCode, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                           syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hS]
                       | ok vScId =>
-                        simp only [hIdle, hRight, hTg, hNt, hS, Bool.false_eq_true, ↓reduceIte]
+                        simp only [hIdle, hNt, Bool.false_eq_true, ↓reduceIte]
                         apply RefusalCarrying.ofChecked_eq
                         intro hA
                         simp only [dispatchInvocationBy, resolveSchedContextBindNotificationCode, hD, hC,
-                          syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap, hRes, hL, hIdle, hRight,
+                          syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
                           hTg, hNt, hS, Bool.false_eq_true, ↓reduceIte,
                           SchedContextOps.schedContextUnbindNotificationObject_of_admitted _ _ _ hA]
                     | none =>
                       cases hT : st.getTcb? (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                       | none =>
                         simp [RefusalCarrying.ofKernel, dispatchInvocationBy,
-                          resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                          resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                           syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hT]
                       | some _ =>
                         cases hV : validateThreadIdArg (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                         | error e =>
                           simp [RefusalCarrying.ofKernel, dispatchInvocationBy,
-                            resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                            resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                             syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hT, hV]
                         | ok vThreadId =>
                           cases hS : validateObjIdArg objId with
                           | error e =>
                             simp [RefusalCarrying.ofKernel, dispatchInvocationBy,
-                              resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                              resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                               syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hT, hV, hS]
                           | ok vScId =>
-                            simp only [hIdle, hRight, hTg, hNt, hT, hV, hS, Bool.false_eq_true,
+                            simp only [hIdle, hNt, hT, hV, Bool.false_eq_true,
                               ↓reduceIte]
                             refine RefusalCarrying.ofCheckedThen_eq _ _ _ _ _ _ ?_ ?_
                             · simp only [dispatchInvocationBy, resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC,
-                              syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap, hRes, hL, hIdle, hRight,
+                              syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
                               hTg, hNt, hT, hV, hS, Bool.false_eq_true, ↓reduceIte]
                               rcases SchedContextOps.schedContextUnbindThreadObjectOnCore vScId
                                 vThreadId.val executingCore st with _ | ⟨st', _⟩ <;> rfl
@@ -1583,10 +1583,10 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
                               SchedContextOps.schedContextUnbindThreadObjectOnCore_of_admitted st
                                 vScId vThreadId.val executingCore hA
                             simp only [dispatchInvocationBy, resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC,
-                              syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap, hRes, hL, hIdle, hRight,
+                              syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
                               hTg, hNt, hT, hV, hS, Bool.false_eq_true, ↓reduceIte, hU]
                   | _ => simp [RefusalCarrying.ofKernel, dispatchInvocationBy,
-                    resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, LookupFault.ofWords_word, syscallLookupArgumentCap, KernelError.argumentCapRefusal, KernelError.forArgumentCap,
+                    resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                     syscallResolveCap, hRes, hL, hIdle, hRight, hTg]
     all_goals rfl
   case schedContextUnbind =>
@@ -1758,7 +1758,7 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
                     by_cases hRight : ntfnCap.hasRight .read = true
                     · by_cases hG : notificationFlowGate ctx notifId
                           (SeLe4n.ThreadId.ofNat objId.toNat) = true
-                      · simp only [hIdle, hRight, hTg, hN, hG, Bool.false_eq_true, ↓reduceIte]
+                      · simp only [hIdle, hRight, hN, hG, Bool.false_eq_true, ↓reduceIte]
                         apply RefusalCarrying.ofChecked_eq
                         intro hA
                         simp only [dispatchInvocationBy, hD, hC, resolveBindNotificationCap,
@@ -2217,7 +2217,7 @@ theorem applySyscallTaintAfter_configure (st : SystemState) (tid : SeLe4n.Thread
       post := by
   simp only [applySyscallTaintAfter, syscallTaintPlan, h, contentFlowClass,
     syscallRecordsDeclassification, Bool.false_eq_true, ↓reduceIte, applyOrigination,
-    applyTaintFlow, applyTaintClears, applyTaintStep, List.foldl, List.filter]
+    applyTaintStep, List.foldl, List.filter]
 
 /-- The configure's arm behind the operand check: the gate's type and right,
 then `dispatchConfigureByR`. -/
@@ -2463,7 +2463,7 @@ theorem registerServiceChecked_refused (ctx : LabelingContext) (tid : SeLe4n.Thr
     · next ep hO =>
       simp only [hO] at hA ⊢
       cases hW : reg.endpointCap.hasRight .write <;> cases hS : ep.serviceRegistered <;>
-        simp only [hW, hS, Bool.not_true, Bool.not_false, Bool.true_and, Bool.false_and,
+        simp only [hW, hS, Bool.not_true, Bool.not_false, 
           Bool.and_true, Bool.and_false, Bool.false_eq_true, ↓reduceIte,
           registerServiceRefusalError] at hA ⊢ <;> first | rfl | exact absurd hA (by decide)
     · next val hNe hO =>
@@ -2567,7 +2567,7 @@ theorem applySyscallTaintAfter_serviceRegister (st : SystemState) (tid : SeLe4n.
       post := by
   simp only [applySyscallTaintAfter, syscallTaintPlan, h, contentFlowClass,
     syscallRecordsDeclassification, Bool.false_eq_true, ↓reduceIte, applyOrigination,
-    applyTaintFlow, applyTaintClears, applyTaintStep, List.foldl, List.filter]
+    applyTaintStep, List.foldl, List.filter]
 
 /-- The service register's arm behind the operand check: the gate's type and
 right, then `dispatchServiceRegisterByR`. -/
@@ -2744,7 +2744,7 @@ theorem applySyscallTaintAfter_cspaceCopy (st : SystemState) (tid : SeLe4n.Threa
       post := by
   simp only [applySyscallTaintAfter, syscallTaintPlan, h, contentFlowClass,
     syscallRecordsDeclassification, Bool.false_eq_true, ↓reduceIte, applyOrigination,
-    applyTaintFlow, applyTaintClears, applyTaintStep, List.foldl, List.filter]
+    applyTaintStep, List.foldl, List.filter]
 
 /-- The CNode copy's arm behind the operand check: the gate's type and right,
 then `dispatchCopyByR`. -/
@@ -2944,7 +2944,7 @@ theorem applySyscallTaintAfter_cspaceMint (st : SystemState) (tid : SeLe4n.Threa
       post := by
   simp only [applySyscallTaintAfter, syscallTaintPlan, h, contentFlowClass,
     syscallRecordsDeclassification, Bool.false_eq_true, ↓reduceIte, applyOrigination,
-    applyTaintFlow, applyTaintClears, applyTaintStep, List.foldl, List.filter]
+    applyTaintStep, List.foldl, List.filter]
 
 /-- The CNode mint's arm behind the operand check: the gate's type and right,
 then `dispatchMintByR`. -/
@@ -3160,7 +3160,7 @@ theorem applySyscallTaintAfter_untypedRetype (st : SystemState) (tid : SeLe4n.Th
       post := by
   simp only [applySyscallTaintAfter, syscallTaintPlan, h, contentFlowClass,
     syscallRecordsDeclassification, Bool.false_eq_true, ↓reduceIte, applyOrigination,
-    applyTaintFlow, applyTaintClears, applyTaintStep, List.foldl, List.filter]
+    applyTaintStep, List.foldl, List.filter]
 
 /-- The untyped retype's arm behind the operand check: the gate's type and
 right, then `dispatchRetypeByR`. -/

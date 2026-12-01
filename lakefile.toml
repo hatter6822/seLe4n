@@ -5,8 +5,14 @@
 # under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
 
 name = "seLe4n"
-version = "0.37.77"
+version = "0.37.78"
 defaultTargets = ["sele4n"]
+
+# Every Lean warning is an error, in every library, test and executable target:
+# a linter's finding (an unused `simp` argument, an unused variable, a
+# deprecated lemma) is fixed at its cause, never silenced with `set_option`.
+[leanOptions]
+warningAsError = true
 
 [[lean_lib]]
 name = "SeLe4n"
@@ -655,4 +661,9 @@ supportInterpreter = true
 [[lean_exe]]
 name = "compiled_reach_gate"
 root = "tests.CompiledReachGate"
+supportInterpreter = true
+
+[[lean_exe]]
+name = "theorem_liveness_gate"
+root = "tests.TheoremLivenessGate"
 supportInterpreter = true

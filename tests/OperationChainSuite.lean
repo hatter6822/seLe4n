@@ -1437,7 +1437,6 @@ private def receiveTakesParkedSenderRegisters : IO Unit := do
   let receiver : SeLe4n.ThreadId := ⟨3661⟩
   let senderCNode : SeLe4n.ObjId := ⟨3670⟩
   let receiverCNode : SeLe4n.ObjId := ⟨3671⟩
-  let recvSlot0 : SeLe4n.Slot := SeLe4n.Slot.ofNat 0
   let plainRights : AccessRightSet := AccessRightSet.ofList [.read, .write]
 
   let st0 :=

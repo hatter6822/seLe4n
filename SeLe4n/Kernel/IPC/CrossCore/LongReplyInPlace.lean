@@ -101,7 +101,7 @@ theorem decodeSyscallArgsFromState_of_routedReplyLong_ok (st : SystemState)
   unfold mergeOverflowWords
   simp only [hRd, ↓reduceIte,
     Array.size_map, hSz, List.range_eq_range', hM, overflowRegsFrom_eq_map, List.map_map,
-    bind, Except.bind, pure, Except.pure, longMessageDecode]
+    pure, Except.pure, longMessageDecode]
   rfl
 
 /-- …and one with an overflow slot that does not read is clamped to its inline

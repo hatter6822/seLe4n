@@ -64,9 +64,6 @@ theorem mono {W' : SeLe4n.ThreadId → Prop} {pre post : SystemState} (hW : ∀ 
 theorem of_eq {pre post : SystemState} (h : ∀ t, post.savedRegs t = pre.savedRegs t) :
     savedRegsKeptExcept W pre post := fun t _ => h t
 
-theorem of_state_eq {pre post : SystemState} (h : post = pre) : savedRegsKeptExcept W pre post := by
-  subst h; exact refl _
-
 theorem of_objects_eq {pre post : SystemState} (h : post.objects = pre.objects) :
     savedRegsKeptExcept W pre post := fun t _ => by
   unfold SystemState.savedRegs SystemState.getTcb?; rw [h]

@@ -1447,8 +1447,6 @@ theorem retypeFromUntyped_ok_aligned
     (st st' : SystemState) (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject) (allocSize : Nat)
     (ut : UntypedObject) (cap : Capability)
-    (hObj : st.objects[untypedId]? = some (.untyped ut))
-    (hLk : cspaceLookupSlot authority st = .ok (cap, st))
     (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
     carveBaseAligned newObj.objectType allocSize ut
       (alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap)) = true := by
@@ -1461,15 +1459,13 @@ theorem retypeFromUntyped_ok_pageAligned
     (st st' : SystemState) (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject) (allocSize : Nat)
     (ut : UntypedObject) (cap : Capability)
-    (hObj : st.objects[untypedId]? = some (.untyped ut))
-    (hLk : cspaceLookupSlot authority st = .ok (cap, st))
     (hReq : requiresPageAlignment newObj.objectType = true)
     (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
     allocationBasePageAligned ut
       (alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap)) = true := by
   rw [← carveBaseAligned_of_page hReq allocSize]
   exact retypeFromUntyped_ok_aligned st st' authority untypedId childId newObj allocSize ut cap
-    hObj hLk hStep
+    hStep
 
 /-- **WS-ZA ZA5.4 part 14**: a successful carve of a kernel kind is based on a
 multiple of the carve's size — seL4's placement of every object — at the
@@ -1478,15 +1474,13 @@ theorem retypeFromUntyped_ok_sizeAligned
     (st st' : SystemState) (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject) (allocSize : Nat)
     (ut : UntypedObject) (cap : Capability)
-    (hObj : st.objects[untypedId]? = some (.untyped ut))
-    (hLk : cspaceLookupSlot authority st = .ok (cap, st))
     (hReq : requiresSizeAlignment newObj.objectType = true)
     (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
     (ut.regionBase.toNat + alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap))
         % allocSize = 0 ∧
       (retypeFreeIndex st authority cap) ≤ alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap) := by
   have h := retypeFromUntyped_ok_aligned st st' authority untypedId childId newObj allocSize ut cap
-    hObj hLk hStep
+    hStep
   have hNp : requiresPageAlignment newObj.objectType = false := by
     revert hReq; cases newObj.objectType <;> simp [requiresSizeAlignment, requiresPageAlignment]
   exact ⟨by simpa [carveBaseAligned, hNp, hReq] using h, le_alignedCarveIndex _ _ _ _⟩
@@ -1718,7 +1712,7 @@ theorem untypedNextFrame_of_retype_ok
   have hEqC : cap₀ = cap := by cases hLk₀; rfl
   subst hEqC
   have hAligned := retypeFromUntyped_ok_pageAligned st st' authority untypedId childId
-    _ _ ut₀ cap₀ hObj hLk rfl hStep
+    _ _ ut₀ cap₀ rfl hStep
   have hCan := ((UntypedObject.allocate_some_iff ut₀ _ childId _ _).mp hAlloc).1
   simp only [KernelObject.objectType] at hCan hAligned
   simp only [UntypedObject.canAllocate, Bool.and_eq_true, decide_eq_true_eq] at hCan
@@ -1762,7 +1756,7 @@ theorem untypedNextVSpaceRoot_of_retype_ok
   have hEqC : cap₀ = cap := by cases hLk₀; rfl
   subst hEqC
   have hAligned := retypeFromUntyped_ok_pageAligned st st' authority untypedId childId
-    _ _ ut₀ cap₀ hObj hLk rfl hStep
+    _ _ ut₀ cap₀ rfl hStep
   have hCan := ((UntypedObject.allocate_some_iff ut₀ _ childId _ _).mp hAlloc).1
   simp only [KernelObject.objectType] at hCan hAligned
   simp only [UntypedObject.canAllocate, Bool.and_eq_true, decide_eq_true_eq] at hCan
@@ -1856,7 +1850,7 @@ theorem untypedNextChild_of_retype_ok
   have hEqC : cap₀ = cap := by cases hLk₀; rfl
   subst hEqC
   have hAligned := (retypeFromUntyped_ok_sizeAligned st st' authority untypedId childId
-    _ _ ut₀ cap₀ hObj hLk rfl hStep).1
+    _ _ ut₀ cap₀ rfl hStep).1
   have hCan := ((UntypedObject.allocate_some_iff ut₀ _ childId _ _).mp hAlloc).1
   simp only [KernelObject.objectType] at hCan hAligned hSz
   simp only [UntypedObject.canAllocate, Bool.and_eq_true, decide_eq_true_eq] at hCan

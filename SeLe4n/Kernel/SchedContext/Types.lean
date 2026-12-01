@@ -770,7 +770,7 @@ theorem SchedContext.tailSlot_setTailSlot (sc : SchedContext) (i j : Nat) (e : R
   | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ =>
     match j with
     | 0 | 1 | 2 | 3 | 4 | 5 | 6 => simp [SchedContext.setTailSlot, SchedContext.tailSlot]
-    | _ + 7 => simp [SchedContext.setTailSlot, SchedContext.tailSlot]
+    | _ + 7 => simp [SchedContext.tailSlot]
 
 /-- WS-ZA ZA6.3: writing the slots from `i` on leaves the slots before `i`. -/
 theorem SchedContext.writeTail_tailSlot_lt (sc : SchedContext) (i j : Nat)

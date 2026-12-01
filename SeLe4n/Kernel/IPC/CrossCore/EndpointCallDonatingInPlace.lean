@@ -287,7 +287,7 @@ slot local, and the frame below it, if any, another reply whose slot is local.
 Read off the codes, so the test builds nothing.  Donor and server may be homed
 on different cores: the replenishment migration moves the context's release
 link in its slot whatever the cores. -/
-@[inline] def callDonationReady (st : SystemState) (caller r : SeLe4n.ThreadId) (ct rt : TCB)
+@[inline] def callDonationReady (st : SystemState) (caller _r : SeLe4n.ThreadId) (ct rt : TCB)
     (rid : SeLe4n.ReplyId) : Bool :=
   rt.scBindingScCode == 0 &&
   (match ct.scBindingScCode with
@@ -476,7 +476,7 @@ theorem callDispatch_donating_inPlace (st : SystemState)
     | zero => rw [h] at hDR; cases hDR
     | succ k => exact ⟨k, rfl⟩
   rw [hk] at hDR
-  simp only [Bool.and_eq_true, beq_iff_eq] at hDR
+  simp only [Bool.and_eq_true] at hDR
   obtain ⟨⟨hLsc, hFsc⟩, hScM⟩ := hDR
   obtain ⟨sc, hSc⟩ : ∃ sc, st.getSchedContext? ⟨k⟩ = some sc := by
     cases h : st.getSchedContext? ⟨k⟩ with

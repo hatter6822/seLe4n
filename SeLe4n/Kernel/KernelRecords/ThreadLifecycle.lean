@@ -42,7 +42,7 @@ holder's binding owner and the key hook. -/
 theorem cutCancelledCallerHead (st : SystemState) (tcb : TCB) (hInv : st.objects.invExt) :
     RecordsFrame st (Lifecycle.Suspend.cutCancelledCallerHead st tcb) :=
   Lifecycle.Suspend.cutCancelledCallerHead_closed (RecordsFrame st)
-    (fun s s1 rid r scId F _ hR hS =>
+    (fun _ _ _ _ scId F _ hR hS =>
       have F1 := F.trans (storeReply F.invExt
         ((SystemState.getReply?_eq_some_iff _ _ _).mp hR) hS)
       F1.trans (updateSchedContext _ scId _ F1.invExt))

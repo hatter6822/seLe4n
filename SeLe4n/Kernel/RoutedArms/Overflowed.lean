@@ -41,7 +41,7 @@ then the long route's operand dispatch of `arm` (handed the overflow word and
 the caller's registers) on the state it is handed; a slot that does
 not read runs the short-arguments arm (`overflowedRoutedArm_eq`). -/
 @[inline] def overflowedLongArmWith (executingCore : Concurrency.CoreId)
-    (tid : SeLe4n.ThreadId) (sid : SyscallId) (length : Nat) (capWord : UInt64) (xc : Nat)
+    (tid : SeLe4n.ThreadId) (sid : SyscallId) (_length : Nat) (capWord : UInt64) (xc : Nat)
     (arm : UInt64 → SeLe4n.RegisterFile → Option Capability → RefusalCarrying Unit)
     (st : SystemState) : SystemState :=
   match st.getObject? tid.toObjId with

@@ -330,7 +330,7 @@ theorem auditedArmSpec_declassify_refused (ctx : LabelingContext)
     · simp only [declassifyTargetSpec, hT,
         declassifyObjectFromCore, hCur, hTy, authorizeDeclassificationOnCore,
         declassificationDecision, liftLegacyContext, legacyLattice_canFlow_embed, hFlow,
-        Option.isNone_some, Bool.false_eq_true, ↓reduceIte, declassificationActorOf]
+        Option.isNone_some, Bool.false_eq_true, ↓reduceIte]
     · simp only [Bool.not_eq_true] at hFlow
       by_cases hDecl : ctx.declassificationPolicy.canDeclassify
           (embedLegacyLabel (ctx.threadLabelOf actorTid))
@@ -341,12 +341,12 @@ theorem auditedArmSpec_declassify_refused (ctx : LabelingContext)
           hT, declassifyObjectFromCore, hCur, hTy, authorizeDeclassificationOnCore,
           declassificationDecision, liftLegacyContext, legacyLattice_canFlow_embed, hFlow, hDecl,
           Option.isNone_some, Bool.false_eq_true, ↓reduceIte, recordDeclassificationChecked, hRoom,
-          declassificationActorOf, Bool.not_true]
+          Bool.not_true]
       · simp only [Bool.not_eq_true] at hDecl
         simp only [declassifyTargetSpec,
           hT, declassifyObjectFromCore, hCur, hTy, authorizeDeclassificationOnCore,
           declassificationDecision, liftLegacyContext, legacyLattice_canFlow_embed, hFlow, hDecl,
-          Option.isNone_some, Bool.false_eq_true, ↓reduceIte, declassificationActorOf,
+          Option.isNone_some, Bool.false_eq_true, ↓reduceIte, 
           Bool.not_false]
 
 /-- `.declassify`'s general form on the capability it releases into: the
@@ -717,7 +717,7 @@ theorem natLeWord_eq (n : Nat) (w : UInt64) : natLeWord n w = decide (n ≤ w.to
   unfold natLeWord
   by_cases h : n < 18446744073709551616
   · have hR : n.toUInt64.toNat = n := by simp only [Nat.toUInt64_eq]; exact Nat.mod_eq_of_lt h
-    simp only [h, decide_true, Bool.true_and, decide_eq_decide, UInt64.le_iff_toNat_le, hR]
+    simp only [h, decide_true, Bool.true_and, UInt64.le_iff_toNat_le, hR]
   · have hW := w.toNat_lt
     simp only [h, decide_false, Bool.false_and, Bool.false_eq, decide_eq_false_iff_not]
     omega
@@ -871,7 +871,7 @@ theorem auditedArmSpec_audit_not_trail (ctx : LabelingContext) (sid : SyscallId)
 target is checked before the right, as the gate checks it), then the admitted form — the drain and the staged
 length written in place — or the general one (`auditDrainOperandArmR_eq`). -/
 @[inline] def auditDrainOperandArmR (ctx : LabelingContext) (regs : SeLe4n.RegisterFile)
-    (capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) :
+    (_capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) :
     Option Capability → RefusalCarrying Unit :=
   fun operand st =>
     match operand with
@@ -914,7 +914,7 @@ theorem auditOperand_spec (ctx : LabelingContext) (decoded : SyscallDecodeResult
     syscallInvokeTyped, syscallResolveCap, SyscallGate.lookupSlot_mk, hRef, auditTaintStep_eq st tid decoded hSid]
   rcases SystemState.lookupSlotCap st ref with _ | cap
   · rfl
-  · simp only []
+  · simp only
     by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true
     · simp only [hIdle, ↓reduceIte]
     · simp only [hIdle, Bool.false_eq_true, ↓reduceIte, auditGeneralR]
@@ -924,7 +924,7 @@ theorem auditOperand_spec (ctx : LabelingContext) (decoded : SyscallDecodeResult
       by_cases hT : ∃ code, cap.target = .auditTrail code
       · obtain ⟨code, hTc⟩ := hT
         have hAcc : syscallTargetAccepted decoded.syscallId st cap = true := by
-          rcases hSid with h | h <;> simp [syscallTargetAccepted, syscallObjectKind?, h, hTc]
+          rcases hSid with h | h <;> simp [syscallTargetAccepted, h, hTc]
         by_cases hRt : cap.admitsRight (syscallRequiredRight decoded.syscallId) = true
         · simp only [hAcc, hRt, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
           rcases auditedArmSpec ctx decoded.syscallId decoded.capAddr regs tid executingCore 0 cap
@@ -2196,7 +2196,7 @@ theorem auditReadFastRefusal_spec (ctx : LabelingContext) (m reader : SecurityDo
     by_cases hc : chunk < st.declassificationAudit.epoch
     · simp only [hc, ↓reduceIte] at h ⊢
       split at h
-      · next hF => simp only [hF]
+      · next hF => simp only
       · cases h
     · simp only [hc, ↓reduceIte]
   | n + 30, _ =>
@@ -2604,11 +2604,11 @@ theorem auditReadTrailR_eq (ctx : LabelingContext) (capAddr : SeLe4n.CPtr)
     | false =>
       have hIs : auditMonitorAuthorized (liftLegacyContext ctx) (some m)
           (embedLegacyLabel (ctx.threadLabelOf reader)) = false := hMon
-      simp only [hMon, hIs, Bool.false_eq_true, ↓reduceIte]
+      simp only [hIs, Bool.false_eq_true, ↓reduceIte]
     | true =>
     have hIs : auditMonitorAuthorized (liftLegacyContext ctx) (some m)
         (embedLegacyLabel (ctx.threadLabelOf reader)) = true := hMon
-    simp only [hMon, hIs, ↓reduceIte, auditReadCode, auditReadFastCodeW_eq,
+    simp only [hIs, ↓reduceIte, auditReadCode, auditReadFastCodeW_eq,
       auditReadFastRefusalW_eq]
     by_cases h0 : auditReadFastCode ctx (embedLegacyLabel (ctx.threadLabelOf reader)) st
         (auditedArgWord regs 0).toNat (auditedArgWord regs 1).toNat
@@ -2619,7 +2619,7 @@ theorem auditReadTrailR_eq (ctx : LabelingContext) (capAddr : SeLe4n.CPtr)
     · obtain ⟨w, hw⟩ := Nat.exists_eq_succ_of_ne_zero h0
       have hS := auditReadFastCode_spec ctx m _ st _ _ _ w hMon hw
       simp only [hD] at hS
-      simp only [hw, Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, hS]
+      simp only [hw, Nat.add_one_ne_zero, ↓reduceIte, hS]
       by_cases hFit : w < 2 ^ 64
       · simp only [Nat.succ_sub_one, hFit, ↓reduceIte]
         rfl
@@ -2636,7 +2636,7 @@ the word computed by walking the ring's live window and staged in place, or
 the refusal the same walk finds — and a capability naming anything else
 refused `invalidCapability` (`auditReadOperandArmR_eq`). -/
 @[inline] def auditReadOperandArmR (ctx : LabelingContext) (regs : SeLe4n.RegisterFile)
-    (capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) :
+    (_capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) :
     Option Capability → RefusalCarrying Unit :=
   fun operand st =>
     match operand with
@@ -3016,7 +3016,7 @@ theorem auditedArmSpec_declassifySignal_bound (ctx : LabelingContext)
     liftLegacyContext_threadDomainOf, liftLegacyContext_objectDomainOf, declassifiedSignalPlan,
     declassifiedSignalHopAuthorization, liftLegacyContext_policy, legacyLattice_canFlow_embed,
     hTarget, hS,
-    Architecture.stageWokenDelivery_none, donateToSignalled, signalWokenThread?]
+    donateToSignalled, signalWokenThread?]
   by_cases hF1 : securityFlowsTo (ctx.threadLabelOf signaler) (ctx.objectLabelOf nid) = true <;>
   simp only [hF1, ↓reduceIte, Bool.not_true, Bool.not_false, Bool.false_eq_true,
     declassificationDecision, liftLegacyContext_policy, legacyLattice_canFlow_embed,
@@ -3080,7 +3080,6 @@ theorem declassifySignalAbsentRefusal_ne_zero {st : SystemState} {nid : SeLe4n.O
 /-- A `.declassifySignal` on a present notification whose caller's hop is
 refused is the specification's refusal, `.declassificationDenied`. -/
 theorem auditedArmSpec_declassifySignal_planRefused (ctx : LabelingContext)
-    (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId) (cap : Capability) (st : SystemState)
     (nid : SeLe4n.ObjId) (signaler : SeLe4n.ThreadId)
     (hT : cap.target = .object nid)
@@ -3116,7 +3115,6 @@ def declassifySignalGeneralR (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
 /-- A `.declassifySignal` whose capability names no notification is the
 specification's refusal, with the error its code names. -/
 theorem auditedArmSpec_declassifySignal_absent (ctx : LabelingContext)
-    (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId) (cap : Capability) (st : SystemState)
     (nid : SeLe4n.ObjId) (signaler : SeLe4n.ThreadId)
     (hT : cap.target = .object nid)
@@ -3242,8 +3240,7 @@ theorem auditedArmSpec_declassifySignal_stored (ctx : LabelingContext)
     simp only at hLen
     by_cases hFlow : securityFlowsTo (ctx.threadLabelOf signaler) (ctx.objectLabelOf nid) = true
     · simp only [hFlow, ↓reduceIte, declassifiedHopRecords, recordDeclassifiedHops_nil,
-        declassifySignalRecord, Bool.not_true, Bool.false_eq_true, 
-        Architecture.stageWokenDelivery_none]
+        declassifySignalRecord, Bool.not_true, Bool.false_eq_true]
     · obtain ⟨hDecl, hRoom⟩ := hHop.resolve_left hFlow
       have hRoom1 : st1.declassificationAudit.length < maxDeclassificationAuditEntries := by
         rw [hLen]; exact hRoom
@@ -3251,7 +3248,7 @@ theorem auditedArmSpec_declassifySignal_stored (ctx : LabelingContext)
         liftLegacyContext_policy, legacyLattice_canFlow_embed, hDecl, declassifiedHopRecords,
         recordDeclassifiedHops, recordDeclassifiedHopsFrom, recordDeclassificationChecked,
         hRoom1, declassifySignalRecord, Bool.not_false,
-        Architecture.stageWokenDelivery_none, withTaintWordsAt_eq]
+        withTaintWordsAt_eq]
       rw [recordEventInPlace_eq]
 
 /-- An admitted woken `.declassifySignal` is the specification's: the wake,
@@ -3306,7 +3303,7 @@ theorem auditedArmSpec_declassifySignal_woken (ctx : LabelingContext)
     liftLegacyContext_threadDomainOf, liftLegacyContext_objectDomainOf, declassifiedSignalPlan,
     declassifiedSignalHopAuthorization, liftLegacyContext_policy, legacyLattice_canFlow_embed,
     hBound, hS,
-    Architecture.stageWokenDelivery_none, donateToSignalled, signalWokenThread?, Option.bind_some,
+    donateToSignalled, signalWokenThread?, Option.bind_some,
     hHead]
   by_cases hF1 : securityFlowsTo (ctx.threadLabelOf signaler) (ctx.objectLabelOf nid) = true <;>
   simp only [hF1, ↓reduceIte, Bool.not_true, Bool.not_false, Bool.false_eq_true,
@@ -3328,12 +3325,12 @@ theorem declassifySignalTargetArmR_eq (ctx : LabelingContext) (tid : SeLe4n.Thre
     split
     · next hAb =>
       simp only [bne_iff_ne, ne_eq] at hAb
-      rw [auditedArmSpec_declassifySignal_absent ctx tid executingCore
+      rw [auditedArmSpec_declassifySignal_absent ctx executingCore
         cap st nid signaler hT hCur (declassifySignalAbsentRefusal_ne_zero hAb)]
     · split
       · next hR =>
         obtain ⟨hP, hR'⟩ := declassifySignalPresentRefused_true hR
-        rw [auditedArmSpec_declassifySignal_planRefused ctx tid executingCore
+        rw [auditedArmSpec_declassifySignal_planRefused ctx executingCore
           cap st nid signaler hT hCur hP hR']
       · split
         · next hA =>
@@ -3346,7 +3343,7 @@ theorem declassifySignalTargetArmR_eq (ctx : LabelingContext) (tid : SeLe4n.Thre
             simp only [signalTaintCaseOf, signalTaintCaseOfCap, hT, signalDelivery, hBound, hWait]
           rw [auditedArmSpec_declassifySignal_stored ctx tid executingCore cap
             st nid signaler hT hCur hA, withTaintWordsAt_eq, withTaintWordsAt_eq, hCase]
-          simp only [declassifySignalStoredPerform, TaintWords.mk_fields, operandObjectId,
+          simp only [declassifySignalStoredPerform, TaintWords.mk_fields, 
             capObjectId, hT]
           have hOk := notificationSignalBoundOnCore_stored_ok nid
             cap.signalBadge executingCore st ntfn hN hBound hWait
@@ -3375,7 +3372,7 @@ theorem declassifySignalTargetArmR_eq (ctx : LabelingContext) (tid : SeLe4n.Thre
                   cap st nid signaler ntfn k hT hCur hN hK hA, withTaintWordsAt_eq,
                   withTaintWordsAt_eq, hCase, declassifySignalWoken_eq_writes _ _ _ _ _ _ _ _ _ st,
                   ← optCode_ntfnSuccessor?]
-                simp only [declassifySignalWokenPerform, TaintWords.mk_fields, operandObjectId,
+                simp only [declassifySignalWokenPerform, TaintWords.mk_fields, 
                   capObjectId, hT]
               · unfold declassifySignalGeneralR
                 rcases declassifySignalTargetSpec ctx executingCore cap st with _ | ⟨⟨⟩, post⟩ <;> rfl
@@ -3408,7 +3405,7 @@ theorem declassifySignalTargetArmR_eq (ctx : LabelingContext) (tid : SeLe4n.Thre
                           executingCore cap st nid signaler ⟨k⟩ ⟨tcb.ipcObjectCode⟩ ep tcb hT hCur hBT
                           hE hTT hA, withTaintWordsAt_eq, withTaintWordsAt_eq, hCase]
                         simp only [declassifySignalBoundPerform, declassifySignalBoundWrites,
-                          maybeDonateSchedContextFast_eq_code, TaintWords.mk_fields, operandObjectId,
+                          maybeDonateSchedContextFast_eq_code, TaintWords.mk_fields, 
                           capObjectId, hT]
                       all_goals
                         unfold declassifySignalGeneralR

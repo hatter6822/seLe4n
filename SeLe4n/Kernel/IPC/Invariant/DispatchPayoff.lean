@@ -171,7 +171,7 @@ theorem replyTransferOnCore_preserves_ipcInvariantFull
     | mk stF resF =>
       rw [hFR] at hStep hFaultInv hFaultObj
       cases resF with
-      | error e => simp only [] at hStep; cases hStep
+      | error e => simp only at hStep; cases hStep
       | ok uF =>
         simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
         rw [← hStep]
@@ -188,9 +188,9 @@ theorem replyTransferOnCore_preserves_ipcInvariantFull
     | mk st1 res1 =>
       rw [hReply] at hStep hReplyInv hReplyObj
       cases res1 with
-      | error e => simp only [] at hStep; cases hStep
+      | error e => simp only at hStep; cases hStep
       | ok u1 =>
-        simp only [] at hStep
+        simp only at hStep
         cases hX : replyTransferCaps st replier callerTid grant st1 with
         | error e => rw [hX] at hStep; cases hStep
         | ok p =>
@@ -365,7 +365,7 @@ theorem endpointReplyRecvOnCore_preserves_ipcInvariantFull
     (hStep : endpointReplyRecvAnsweringOnCore answer epId tid rid prevCaller msg grant ec st = .ok (summary, stOut)) :
     ipcInvariantFull stOut ∧ stOut.objects.invExt := by
   unfold endpointReplyRecvAnsweringOnCore at hStep
-  dsimp only [] at hStep
+  dsimp only at hStep
   have hExc1 := endpointReplyOnCore_preserves_ipcInvariantFullExceptDonationOwner tid
     prevCaller msg ec st hReach.ipcInvariantFull hReach.objects_invExt
     hReach.allTimeoutBudgetsNone
@@ -377,21 +377,21 @@ theorem endpointReplyRecvOnCore_preserves_ipcInvariantFull
   | mk st1 res1 =>
       rw [hReply] at hStep hInv1 hObjInv1 hHolderDonation1 hStackValid1 hNoEdge1 hUnheldBound1 hCleanupStack1 hReceiverReady1 hBudgets1 hReplyIdValid1 hReturnStage
       cases res1 with
-      | error e => simp only [] at hStep; cases hStep
+      | error e => simp only at hStep; cases hStep
       | ok u =>
-          simp only [] at hStep
+          simp only at hStep
           -- **WS-RM**: the donation pop, between the two legs.
           cases hPop : replyRecvPopDonation rid prevCaller st1 with
           | error e => rw [hPop] at hStep; cases hStep
           | ok pairP =>
             obtain ⟨returnedSc?, st1q⟩ := pairP
             rw [hPop] at hStep
-            simp only [] at hStep
+            simp only at hStep
             -- The reply leg's capability transfer, between the pop and the
             -- receive leg; it never fails.
             obtain ⟨⟨xs, st1p⟩, hX⟩ := replyRecvReplyTransfer_ok answer st tid prevCaller grant st1q
             rw [hX] at hStep
-            simp only [] at hStep
+            simp only at hStep
             rw [replyRecvReceiveLegState_eq_of_ok _ _ _ _ _ _ st1 st1q st1p returnedSc? xs hPop hX] at hCleanupStack1 hReceiverReady1 hBudgets1 hReplyIdValid1 hReturnStage
             rw [replyRecvPoppedDonation_eq_of_ok _ _ st1 st1q returnedSc? hPop] at hReturnStage
             have hInv1q : ipcInvariantFull st1q :=
@@ -443,10 +443,10 @@ theorem endpointReplyRecvOnCore_preserves_ipcInvariantFull
             | mk st2 res2 =>
                 rw [hRecv] at hStep hInv2
                 cases res2 with
-                | error e => simp only [] at hStep; cases hStep
+                | error e => simp only at hStep; cases hStep
                 | ok triple =>
                     obtain ⟨nextThread, summary2, sgi2⟩ := triple
-                    simp only [] at hStep
+                    simp only at hStep
                     obtain ⟨hObjInv2, hNotOwner2, hObjInv3f⟩ :=
                       hReturnStage nextThread summary2 sgi2 st2 hRecv
                     cases hRet : replyRecvPostReceiveDonation tid
@@ -888,7 +888,7 @@ private theorem receiveResolvedArm_cancelled_preserves_ipcInvariantFull
       | mk st1 res1 =>
           rw [hRecv] at hStep hRecvInv
           cases res1 with
-          | error e => simp only [] at hStep; cases hStep
+          | error e => simp only at hStep; cases hStep
           | ok triple =>
               obtain ⟨nextThread, summary, sgi1⟩ := triple
               -- WS-OD OD3.6: the `Except`/`Prod` destructuring moved into
@@ -896,7 +896,7 @@ private theorem receiveResolvedArm_cancelled_preserves_ipcInvariantFull
               -- between the receive and the staging, so `hStep` is not yet
               -- an `.ok` equation here.  What remains is the iota
               -- reduction of the receive's own match.
-              simp only [] at hStep
+              simp only at hStep
               have hObjInv1 : st1.objects.invExt :=
                 hRecvInvExt st1 _ hRecv
               -- **WS-OD OD3.6**: the rendezvous donation runs between the
@@ -1062,10 +1062,10 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
             | mk st1 res1 =>
                 rw [hSend] at hStep hSendInv
                 cases res1 with
-                | error e => simp only [] at hStep; cases hStep
+                | error e => simp only at hStep; cases hStep
                 | ok pair1 =>
                     obtain ⟨summary, sgi1⟩ := pair1
-                    simp only [] at hStep
+                    simp only at hStep
                     have hObjInv1 : st1.objects.invExt :=
                       hPack.sendStage epId hSy hTgt st1 _ hSend
                     cases hClear : clearWokenReceiverStash
@@ -1082,12 +1082,12 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
                           | none => rw [hW] at hClear; cases hClear; exact hObjInv1
                           | some receiver =>
                               rw [hW] at hClear
-                              simp only [] at hClear
+                              simp only at hClear
                               cases hTcb2 : st1.getTcb? receiver with
                               | none => rw [hTcb2] at hClear; cases hClear; exact hObjInv1
                               | some tcb2 =>
                                   rw [hTcb2] at hClear
-                                  simp only [] at hClear
+                                  simp only at hClear
                                   split at hClear <;> cases hClear
                                   · exact RHTable_insert_preserves_invExt _ _ _ hObjInv1
                                   · exact hObjInv1
@@ -1096,7 +1096,7 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
                           hClearObjInv hClearInv
           · rw [show endpointSendCrossCoreDispatchChecked ctx epId tid (.frame cap.badge (cap.rights.mem .grant) (cap.rights.mem .grantReply)) executingCore st
                 = (st, .error .flowDenied) by simp [endpointSendCrossCoreDispatchChecked, hG]] at hStep
-            simp only [] at hStep; cases hStep
+            simp only at hStep; cases hStep
         all_goals cases hStep
       case receive =>
         cases hTgt : cap.target <;> simp only [hTgt] at hStep
@@ -1142,7 +1142,7 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
             | mk st1 res1 =>
                 rw [hCall] at hStep hCallInv
                 cases res1 with
-                | error e => simp only [] at hStep; cases hStep
+                | error e => simp only at hStep; cases hStep
                 | ok pair1 =>
                     obtain ⟨summary, sgi1⟩ := pair1
                     simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
@@ -1153,7 +1153,7 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
                       hObjInv1 hCallInv
           · rw [show endpointCallCrossCoreDispatchChecked ctx epId tid (.frame cap.badge (cap.rights.mem .grant) (cap.rights.mem .grantReply)) executingCore st
                 = (st, .error .flowDenied) by simp [endpointCallCrossCoreDispatchChecked, hG]] at hStep
-            simp only [] at hStep; cases hStep
+            simp only at hStep; cases hStep
         all_goals cases hStep
       case reply =>
         cases hTgt : cap.target <;> simp only [hTgt] at hStep
@@ -1208,7 +1208,7 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
               obtain ⟨src, dst⟩ := p
               simp only [hR] at hStep
               unfold cspaceMintChecked at hStep
-              simp only [] at hStep
+              simp only at hStep
               split at hStep
               · refine cspaceMintWithCdt_preserves_ipcInvariantFull st st' _ _ _ _
                   hObjInv hInv ?_ hStep
@@ -1237,7 +1237,7 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
               obtain ⟨src, dst⟩ := p
               simp only [hR] at hStep
               unfold cspaceCopyChecked at hStep
-              simp only [] at hStep
+              simp only at hStep
               split at hStep
               · exact cspaceCopy_preserves_ipcInvariantFull st st' _ _ _ hObjInv hInv hStep
               · cases hStep
@@ -1260,7 +1260,7 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
               obtain ⟨src, dst⟩ := p
               simp only [hR] at hStep
               unfold cspaceMoveChecked at hStep
-              simp only [] at hStep
+              simp only at hStep
               split at hStep
               · exact cspaceMove_preserves_ipcInvariantFull st st' _ _ hObjInv hInv hStep
               · cases hStep
@@ -1297,9 +1297,9 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
               | mk st1 res1 =>
                   rw [hSig] at hStep hSigInv
                   cases res1 with
-                  | error e => simp only [] at hStep; cases hStep
+                  | error e => simp only at hStep; cases hStep
                   | ok u1 =>
-                      simp only [] at hStep
+                      simp only at hStep
                       simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
                       rw [← hStep]
                       exact hSigInv
@@ -1320,7 +1320,7 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
           | false =>
               rw [notificationWaitCrossCoreDispatchChecked_flow_denied
                     ctx notifId tid executingCore st hFlow] at hStep
-              simp only [] at hStep; cases hStep
+              simp only at hStep; cases hStep
           | true =>
               cases hBound : notificationBoundElsewhere st notifId tid
               · rw [notificationWaitCrossCoreDispatchChecked_flow_allowed
@@ -1345,7 +1345,7 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
                 | mk st1 res1 =>
                     rw [hWait] at hStep hWaitInv
                     cases res1 with
-                    | error e => simp only [] at hStep; cases hStep
+                    | error e => simp only at hStep; cases hStep
                     | ok badge? =>
                         cases badge? with
                         | none =>
@@ -1478,9 +1478,9 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
               | mk st1 res1 =>
                   rw [hDisp] at hStep
                   cases res1 with
-                  | error e => simp only [] at hStep; cases hStep
+                  | error e => simp only at hStep; cases hStep
                   | ok sgi1 =>
-                      simp only [] at hStep
+                      simp only at hStep
                       have hSigInv : ipcInvariantFull st1 :=
                         notificationSignalDeclassifiedCrossCoreDispatch_preserves_ipcInvariantFull
                           (liftLegacyContext ctx) ctx.declassificationPolicy notifId
@@ -1750,7 +1750,7 @@ private theorem witnessSt1_detached :
   all_goals simp_all [witnessSt1_lookup]
   all_goals try simp_all [show witnessTid.toObjId ≠ witnessScId.toObjId from by decide]
   all_goals try obtain ⟨-, rfl⟩ := ‹_ ∧ _›
-  all_goals simp_all [witnessTcbFresh, notificationBindingCodes, KernelObject.bindingCodes]
+  all_goals simp_all [witnessTcbFresh, notificationBindingCodes]
 
 private theorem witnessInv1 : ipcInvariantFull witnessSt1 := by
   refine retypeWrite_preserves_ipcInvariantFull (st := default)
@@ -1763,7 +1763,7 @@ private theorem witnessInv1 : ipcInvariantFull witnessSt1 := by
     simp [show (witnessTid.toObjId == oid) = false from by
       simp [beq_eq_false_iff_ne]; exact fun h => hNe h.symm]
   · simp [witnessTcbFresh, retypeReplacementFresh, TCB.spaceSlotCaps, TCB.spaceCellsOf,
-      TCB.spaceCellOf, SeLe4n.ObjId.isReserved, SeLe4n.ObjId.sentinel]
+      TCB.spaceCellOf, SeLe4n.ObjId.isReserved]
 
 private theorem witnessInv2 : ipcInvariantFull witnessSt2 := by
   refine retypeWrite_preserves_ipcInvariantFull (st := witnessSt1)
@@ -2303,8 +2303,7 @@ private theorem witnessSt3_getTcb_seven :
 /-- The capability-only pack against any register-free decode other than a
 SchedContext bind and the absent endpoint capability: the bind field is about
 another syscall, and the object-target fields discharge on the empty slot. -/
-private theorem witnessCapOnlyEndpointOf (decoded : SyscallDecodeResult)
-    (hSid : decoded.syscallId ≠ .schedContextBind) :
+private theorem witnessCapOnlyEndpointOf (decoded : SyscallDecodeResult) :
     capabilityDispatchQuiescence decoded witnessCapEndpoint witnessSt3 := by
   refine ⟨witnessCapOnly.schedContextLinks,
     ?_, witnessCapOnly.replyStacksSettleOnWaitingDonors,
@@ -2327,7 +2326,7 @@ the state whose invariant is already proven. -/
 theorem syscallDispatchQuiescence_inhabited_send :
     syscallDispatchQuiescence witnessDecoded witnessTid Concurrency.bootCoreId witnessGate
       witnessCapEndpoint witnessSt3 := by
-  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecoded (by simp [witnessDecoded]),
+  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecoded,
     ⟨witnessTcbBound, witnessSt3_getTcb, rfl, by simp [witnessTcbBound, witnessTcbFresh]⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro args hSy hDec
@@ -2378,7 +2377,7 @@ state. -/
 theorem syscallDispatchQuiescence_inhabited_receive :
     syscallDispatchQuiescence witnessDecodedRecv witnessTid Concurrency.bootCoreId witnessGateRecv
       witnessCapEndpoint witnessSt3 := by
-  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecodedRecv (by simp [witnessDecodedRecv]),
+  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecodedRecv,
     ⟨witnessTcbBound, witnessSt3_getTcb, rfl, by simp [witnessTcbBound, witnessTcbFresh]⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro args hSy hDec
@@ -2451,7 +2450,7 @@ the rendezvous field on the computed absent-endpoint lookup. -/
 theorem syscallDispatchQuiescence_inhabited_call :
     syscallDispatchQuiescence witnessDecodedCall witnessTid Concurrency.bootCoreId witnessGateCall
       witnessCapEndpoint witnessSt3 := by
-  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecodedCall (by simp [witnessDecodedCall]),
+  refine ⟨witnessReachable3, witnessCapOnlyEndpointOf witnessDecodedCall,
     ⟨witnessTcbBound, witnessSt3_getTcb, rfl, by simp [witnessTcbBound, witnessTcbFresh]⟩,
     ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro args hSy hDec

@@ -630,7 +630,7 @@ theorem replyRecvDecodedReport_cases (ctx : LabelingContext) (tid : SeLe4n.Threa
                 · rename_i hSig
                   have hAns : replyRecvReplyAnswers ctx st tid c = true := by
                     simp only [replyRecvRepliesToNoOne, replyRecvReplyRefused, hR, Bool.false_or,
-                      Bool.not_eq_true', Bool.not_eq_false'] at hNo
+                      Bool.not_eq_true'] at hNo
                     simpa using hNo
                   exact Or.inr (Or.inr ⟨cap, epId, rid, c, badge, grant, rfl,
                     by simpa using hRes, by simpa using hAcc, hRight, hTgt, hFlow, hXc, hR, hAns,
@@ -1738,7 +1738,7 @@ theorem syscallEntryCheckedR_eq_of_receive (ctx : LabelingContext)
   rw [dispatchReceiveCheckedR_eq ctx decoded tid executingCore canReply replyAddr hRecv hLen
     hReplyAddr]
   simp only [RefusalCarrying.ofKernelReporting, cancelReceiveBusyReply, syscallEntryChecked, hCtx,
-    hCur, hRegs, hDec, hObj, hRecvRegs, hZero, Bool.false_eq_true, ↓reduceIte, routedExtraCapCount_eq hDec hRecv]
+    hCur, hRegs, hDec, hObj, hRecvRegs, Bool.false_eq_true, ↓reduceIte, routedExtraCapCount_eq hDec hRecv]
 
 /-- The entry routed to a short reply-receive: `syscallEntryCheckedR_eq`'s
 reply-receive case, reporting the skipped reply's receive's cancel
@@ -1766,7 +1766,7 @@ theorem syscallEntryCheckedR_eq_of_replyRecv (ctx : LabelingContext)
   rw [dispatchReplyRecvCheckedR_eq ctx decoded tid executingCore SeLe4n.arm64DefaultLayout
     tcb.registerContext hRR hRegs'.symm hReply]
   simp only [RefusalCarrying.ofKernelReporting, syscallEntryChecked, hCtx, hCur, hRegs, hDec,
-    hZero, hObj, hRRRegs, hRR, cancelReceiveBusyReply, replyRecvEntryReport, Bool.false_eq_true,
+    hObj, hRRRegs, hRR, cancelReceiveBusyReply, replyRecvEntryReport, Bool.false_eq_true,
     ↓reduceIte]
 
 /-- The entry routed to a long reply-receive: `syscallEntryCheckedR_eq`'s long
@@ -1822,7 +1822,7 @@ theorem syscallEntryCheckedR_eq_of_replyRecvLong (ctx : LabelingContext)
     rw [routedExtraCapCount_of_msgInfo (n := msgInfo.extraCaps) ⟨_, hD, rfl⟩]
     simp only [RefusalCarrying.ofKernelReporting, syscallEntryChecked, hCtx, hCur, hRegs, hD,
     cancelReceiveBusyReply, hObj, hRRLRegs, replyRecvEntryReport,
-      Bool.false_eq_true, ↓reduceIte, longMessageDecode_overflowCount]
+      Bool.false_eq_true, ↓reduceIte]
     exact dispatchReplyRecvLongCheckedR_eq ctx
       (longMessageDecode .replyRecv st tid tcb.registerContext capAddr msgInfo)
       tcb.registerContext capAddr tid executingCore st rfl hRRLRegs rfl rfl hRead
@@ -1894,7 +1894,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
           rw [routedExtraCapCount_eq hDec hSig]
           rw [dispatchSignalCheckedR_eq ctx decoded tid executingCore hSig]
           simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hDec,
-            hZero, Bool.false_eq_true, ↓reduceIte]
+            Bool.false_eq_true, ↓reduceIte]
         · next capAddr hWaitRegs =>
           obtain ⟨decoded, hDec, hWait, hCap, hZero⟩ :=
             SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_of_routedWait
@@ -1903,13 +1903,13 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
           rw [routedExtraCapCount_eq hDec hWait]
           rw [dispatchWaitCheckedR_eq ctx decoded tid executingCore hWait]
           simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hDec,
-            hZero, Bool.false_eq_true, ↓reduceIte]
+            Bool.false_eq_true, ↓reduceIte]
         · next hYieldRegs =>
           obtain ⟨decoded, hDec, hYield, hZero⟩ :=
             SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_of_routedYield
               st tid SeLe4n.arm64DefaultLayout tcb.registerContext 32 hYieldRegs
           simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hDec,
-            hZero, Bool.false_eq_true, ↓reduceIte,
+            Bool.false_eq_true, ↓reduceIte,
             dispatchSyscallChecked, hYield, ne_eq, not_true_eq_false, dispatchYield,
             yieldOnCoreR_eq]
           cases yieldOnCore st executingCore <;> rfl
@@ -1922,7 +1922,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
           rw [dispatchSendCheckedR_eq ctx decoded _ _ _ tid executingCore st hSend
             (frameOf hObj) (.inl (blockedSenderRoute_of_send hSendRegs (.inl rfl)))]
           simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hDec,
-            hZero, Bool.false_eq_true, ↓reduceIte]
+            Bool.false_eq_true, ↓reduceIte]
         · next capAddr msgInfo hCallRegs =>
           obtain ⟨decoded, hDec, hCall, hCap, hZero, -, -, -⟩ :=
             SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_of_routedCall
@@ -1932,7 +1932,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
           rw [dispatchCallCheckedR_eq ctx decoded _ _ _ tid executingCore st hCall
             (frameOf hObj) (.inl (blockedSenderRoute_of_call hCallRegs (.inl rfl)))]
           simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hDec,
-            hZero, Bool.false_eq_true, ↓reduceIte]
+            Bool.false_eq_true, ↓reduceIte]
         · next capAddr msgInfo hReplyRegs =>
           obtain ⟨decoded, hDec, hReply, hCap, hZero, hInfo, hRegs'⟩ :=
             SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_of_routedReply
@@ -1942,7 +1942,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
           rw [dispatchReplyCheckedR_eq ctx decoded tid executingCore SeLe4n.arm64DefaultLayout tcb.registerContext
             hReply hRegs'.symm]
           simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hDec,
-            hZero, Bool.false_eq_true, ↓reduceIte]
+            Bool.false_eq_true, ↓reduceIte]
         · next capAddr canReply replyAddr hRecvRegs =>
           exact absurd ⟨tid, tcb, hCtx, hCur, hObj, .inl ⟨capAddr, canReply, replyAddr, hRecvRegs⟩⟩ hR
         · next capAddr msgInfo hRRRegs =>
@@ -1956,7 +1956,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
           rw [dispatchInvocationCheckedR_eq ctx decoded tcb.registerContext tid executingCore
             hRouted (.of_eq hRegs' 4) hLenT]
           simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hDec,
-            hZero, Bool.false_eq_true, ↓reduceIte]
+            Bool.false_eq_true, ↓reduceIte]
         · next sid capAddr hCfgRegs =>
           obtain ⟨hRouted, msgInfo, hMl, hDec⟩ :=
             SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_of_routedOverflowOne
@@ -2027,7 +2027,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
               hLongRegs hRead
             rw [routedExtraCapCount_of_msgInfo (n := msgInfo.extraCaps) ⟨_, hD, rfl⟩]
             simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hD,
-              Bool.false_eq_true, ↓reduceIte, longSendDecode_overflowCount]
+              Bool.false_eq_true, ↓reduceIte]
             exact dispatchSendCheckedR_eq ctx
               (longSendDecode st tid tcb.registerContext capAddr msgInfo)
               tcb.registerContext capAddr msgInfo tid executingCore st rfl (frameOf hObj)
@@ -2067,7 +2067,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
               hCallLongRegs hRead
             rw [routedExtraCapCount_of_msgInfo (n := msgInfo.extraCaps) ⟨_, hD, rfl⟩]
             simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hD,
-              Bool.false_eq_true, ↓reduceIte, longCallDecode_overflowCount]
+              Bool.false_eq_true, ↓reduceIte]
             exact dispatchCallLongCheckedR_eq ctx
               (longCallDecode st tid tcb.registerContext capAddr msgInfo)
               tcb.registerContext capAddr msgInfo tid executingCore st rfl (frameOf hObj)
@@ -2106,7 +2106,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
               .reply (.inl ⟨hReplyLongRegs, rfl⟩) hRead
             rw [routedExtraCapCount_of_msgInfo (n := msgInfo.extraCaps) ⟨_, hD, rfl⟩]
             simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hD,
-              Bool.false_eq_true, ↓reduceIte, longMessageDecode_overflowCount]
+              Bool.false_eq_true, ↓reduceIte]
             exact dispatchReplyLongCheckedR_eq ctx
               (longMessageDecode .reply st tid tcb.registerContext capAddr msgInfo)
               tcb.registerContext capAddr tid executingCore st rfl hReplyLongRegs rfl hRead
@@ -2174,7 +2174,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
                 sid hRR hRead
               rw [routedExtraCapCount_of_msgInfo (n := msgInfo.extraCaps) ⟨_, hD, rfl⟩]
               simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hD,
-                Bool.false_eq_true, ↓reduceIte, longMessageDecode_overflowCount]
+                Bool.false_eq_true, ↓reduceIte]
               exact dispatchTransferringCheckedR_eq ctx
                 (longMessageDecode sid st tid tcb.registerContext capAddr msgInfo)
                 sid tid executingCore st rfl hSC tcb.registerContext capAddr msgInfo
@@ -2188,7 +2188,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
           rw [dispatchAuditedCheckedR_eq ctx decoded tcb.registerContext tid executingCore
             hRouted (.of_eq hRegs' 4) (routedLength_of_decode hMIa).symm]
           simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hDec,
-            hZero, Bool.false_eq_true, ↓reduceIte]
+            Bool.false_eq_true, ↓reduceIte]
         · next sid capAddr len hOvRegs =>
           obtain ⟨msgInfo, hMI, hLenEq, hGt, hMax, hRt, -⟩ :=
             SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_of_routedOverflowed
@@ -2229,7 +2229,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
               capAddr msgInfo executingCore hRt (by omega)
             simp only [hW] at hDisp
             simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hD,
-              Bool.false_eq_true, ↓reduceIte, overflowedDecode_overflowCount]
+              Bool.false_eq_true, ↓reduceIte]
             exact hDisp st
         · next sid capAddr hShortRegs =>
           obtain ⟨decoded, hDec, hSid, hRouted, hCap, hZero, -, hT⟩ :=
@@ -2239,7 +2239,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
           rw [routedExtraCapCount_eq hDec rfl]
           rw [dispatchShortArgsCheckedR_eq ctx decoded tid executingCore hRouted hT]
           simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hDec,
-            hZero, Bool.false_eq_true, ↓reduceIte]
+            Bool.false_eq_true, ↓reduceIte]
         · next e hRefRegs =>
           have hD := SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_of_routedRefused
             st tid SeLe4n.arm64DefaultLayout tcb.registerContext 32 e hRefRegs

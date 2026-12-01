@@ -88,8 +88,7 @@ theorem getSchedContext?_frame
     `tcb` fields (passed by value) and `st.getSchedContext?` which reads
     `st.objects` exclusively. -/
 theorem effectiveSchedParams_frame
-    (st st' : SystemState) (tcb : TCB)
-    (hObjects : st'.objects = st.objects) :
+    (st st' : SystemState) (tcb : TCB) :
     effectiveSchedParams st' tcb = effectiveSchedParams st tcb := rfl
 
 /-- Helper for `computeMaxWaiterPriority_frame`: a pointwise-equal closure
@@ -120,7 +119,7 @@ private theorem cmwpFoldBody_frame
   rw [SystemState.getTcb?_frame hObjects]
   cases hObj : st.getTcb? waiterTid with
   | none => rfl
-  | some tc => simp only [effectiveSchedParams_frame st st' tc hObjects]
+  | some tc => simp only [effectiveSchedParams_frame st st' tc]
 
 private theorem computeMaxWaiterPriority_foldBody_frame
     (st st' : SystemState) (ws : List ThreadId)
@@ -195,7 +194,7 @@ private theorem cmwpFoldBody_code (st : SystemState) (a : Nat) (w : ThreadId) (t
       SeLe4n.Priority.ofOptCode (Nat.max a (t.boostedPriority.val + 1)) := by
   unfold cmwpFoldBody
   rw [h]
-  simp only []
+  simp only
   rw [show (effectiveSchedParams st t) = ((effectiveSchedParams st t).1,
       (effectiveSchedParams st t).2) from rfl, effectiveSchedParams_fst_eq_boostedPriority]
   cases a with
@@ -213,7 +212,7 @@ private theorem maxWaiterCode_eq_fold (st : SystemState) :
       Nat.add_one_ne_zero, if_false, Nat.add_sub_cancel]
     have hE := objectEntry?_tcb_match st w
       (fun t => maxWaiterCode st n t.replyWaiterNextCode (Nat.max a (t.boostedPriority.val + 1))) a
-    simp only [] at hE
+    simp only at hE
     rw [show (⟨w.val⟩ : ThreadId) = w from rfl, hE]
     cases hT : st.getTcb? w with
     | none =>
@@ -232,13 +231,13 @@ private theorem maxWaiterCode_eq_fold (st : SystemState) :
   unfold computeMaxWaiterPriorityImpl computeMaxWaiterCode
   have hE := objectEntry?_tcb_match st tid
     (fun ts => maxWaiterCode st ts.replyWaitersCount ts.replyWaitersHeadCode 0) 0
-  simp only [] at hE
+  simp only at hE
   rw [hE]
   unfold waitersOf SystemState.replyWaitersOf
   cases st.getTcb? tid with
   | none => rfl
   | some ts =>
-    simp only []
+    simp only
     rw [show (none : Option SeLe4n.Priority) = SeLe4n.Priority.ofOptCode 0 from rfl,
       maxWaiterCode_eq_fold]
     simp only [TCB.replyWaitersHead, SeLe4n.ThreadId.optCode_ofOptCode]
@@ -295,7 +294,7 @@ private theorem cmwpFoldBody_of_objectsAgreeOffRunLinks
     obtain ⟨tc', _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, ht', rfl⟩ :=
       h.get_tcb_fwd ((SystemState.getTcb?_eq_some_iff st waiterTid tc).mp e)
     rw [(SystemState.getTcb?_eq_some_iff st' waiterTid tc').mpr ht']
-    simp only [effectiveSchedParams_of_objectsAgreeOffRunLinks st st' _ h]
+    simp only [effectiveSchedParams_of_objectsAgreeOffRunLinks st st' _]
     rfl
 
 theorem computeMaxWaiterPriority_of_objectsAgreeOffRunLinks
@@ -354,8 +353,7 @@ theorem blockingServer_of_objectsAgreeOffRunLinks
     with the old one, and SCs are unchanged, then `effectiveSchedParams`
     on any TCB is invariant. -/
 theorem effectiveSchedParams_frame_per_field
-    (st st' : SystemState) (tcb : TCB)
-    (hSc : ∀ scId, st'.getSchedContext? scId = st.getSchedContext? scId) :
+    (st st' : SystemState) (tcb : TCB) :
     effectiveSchedParams st' tcb = effectiveSchedParams st tcb := rfl
 
 -- ============================================================================
@@ -401,8 +399,7 @@ theorem waitersOf_frame_per_field
     workhorse for `computeMaxWaiterPriority_frame_per_field`. -/
 private theorem cmwpFoldBody_frame_per_field
     (st st' : SystemState) (ws : List ThreadId)
-    (hEquiv : ∀ objId, computeMaxWaiterPriority_lookup_equiv st st' objId)
-    (hSc : ∀ scId, st'.getSchedContext? scId = st.getSchedContext? scId) :
+    (hEquiv : ∀ objId, computeMaxWaiterPriority_lookup_equiv st st' objId) :
     ∀ acc : Option SeLe4n.Priority,
       ws.foldl (cmwpFoldBody st') acc = ws.foldl (cmwpFoldBody st) acc := by
   induction ws with
@@ -420,7 +417,7 @@ private theorem cmwpFoldBody_frame_per_field
         | none => rfl
         | some waiterTcb =>
           simp only
-          rw [effectiveSchedParams_frame_per_field st st' waiterTcb hSc]
+          rw [effectiveSchedParams_frame_per_field st st' waiterTcb]
       · have hPreA : st.getTcb? head = some tcb := by
           unfold SystemState.getTcb?; rw [hPre]
         have hPostA : st'.getTcb? head = some tcb' := by
@@ -433,14 +430,14 @@ private theorem cmwpFoldBody_frame_per_field
         -- Show this by transitivity through `effectiveSchedParams st tcb'`.
         have hESP : effectiveSchedParams st' tcb' = effectiveSchedParams st tcb := by
           have h1 : effectiveSchedParams st' tcb' = effectiveSchedParams st tcb' :=
-            effectiveSchedParams_frame_per_field st st' tcb' hSc
+            effectiveSchedParams_frame_per_field st st' tcb'
           have h2 : effectiveSchedParams st tcb' = effectiveSchedParams st tcb := by
             unfold effectiveSchedParams
             -- The boost is applied through `TCB.boostedPriority` /
             -- `Priority.raisedBy` since `v0.35.28`; both are transparent to
             -- `simp`, so the per-field facts still close this.
             simp only [TCB.boostedPriority_eq, Priority.raisedBy,
-              hBind, hPip, hPrio, hDl, hDom]
+              hPip, hPrio, hDl, hDom]
           exact h1.trans h2
         rw [hESP]
     rw [hStep]
@@ -461,12 +458,11 @@ private theorem cmwpFoldBody_frame_per_field
     `computeMaxWaiterPriority`), so the per-field frame applies. -/
 theorem computeMaxWaiterPriority_frame_per_field
     (st st' : SystemState) (tid : ThreadId)
-    (hEquiv : ∀ objId, computeMaxWaiterPriority_lookup_equiv st st' objId)
-    (hSc : ∀ scId, st'.getSchedContext? scId = st.getSchedContext? scId) :
+    (hEquiv : ∀ objId, computeMaxWaiterPriority_lookup_equiv st st' objId) :
     computeMaxWaiterPriority st' tid = computeMaxWaiterPriority st tid := by
   rw [computeMaxWaiterPriority_eq_cmwpFoldBody, computeMaxWaiterPriority_eq_cmwpFoldBody,
       waitersOf_frame_per_field st st' tid hEquiv]
-  exact cmwpFoldBody_frame_per_field st st' (waitersOf st tid) hEquiv hSc none
+  exact cmwpFoldBody_frame_per_field st st' (waitersOf st tid) hEquiv none
 
 -- ============================================================================
 -- WS-SM SM5.F.1: computeMaxWaiterPriorityOnCore (per-core waiter slice)

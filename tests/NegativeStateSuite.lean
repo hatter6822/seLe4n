@@ -188,7 +188,7 @@ private def corruptEndpointQueueHeads
     (epId : SeLe4n.ObjId)
     (sendHead recvHead : Option SeLe4n.ThreadId) : Except KernelError SystemState :=
   match (st.objects[epId]? : Option KernelObject) with
-  | some (.endpoint ep) =>
+  | some (.endpoint _) =>
       .ok {
         st with
         objects := st.objects.insert epId (.endpoint (Endpoint.ofQueues { head := sendHead, tail := sendHead }

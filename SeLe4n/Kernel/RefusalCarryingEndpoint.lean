@@ -228,7 +228,7 @@ theorem endpointSendCheckedArmGeneralR_eq (ctx : LabelingContext)
     dispatchCapabilityOnly, hSend]
   cases cap.target with
   | object epId =>
-    simp only []
+    simp only
     by_cases hD : sendDropsMessage ctx (Syscall.wordSendBlocks (callerSyscallWord st tid)) st tid
         epId = true
     · simp only [hD, ↓reduceIte]
@@ -537,7 +537,6 @@ theorem receiveTakeCapsTransfer_delivered (st : SystemState) (endpointId : SeLe4
     (hLen : mi.length ≤ 4) (hF : sTcb.ipcFaultSend = false) :
     let P := storePopHead st endpointId false s sTcb.queueNext
     let W := wakeThread (P.updateTcb s receiverReady) s core
-    let S4 := W.1.updateTcb receiver (callReceiverTcb (blockedSenderMessage P s sTcb))
     ∃ (summary : CapTransferSummary) (st'' : SystemState),
       endpointReceiveDualWithCapsOnCore endpointId receiver replyId core st =
         (st'', .ok (s, summary, W.2)) ∧
@@ -554,7 +553,8 @@ theorem receiveTakeCapsTransfer_delivered (st : SystemState) (endpointId : SeLe4
           sTcb.spaceCells[2] sTcb.ipcBuffer
           sTcb.spaceCells[0] (if sTcb.ipcCanGrant then routedExtraCaps sTcb.registerContext else 0)
           rt.spaceCells[2] rt.ipcBuffer rt.spaceCells[0] := by
-  intro P W S4
+  intro P W
+  let S4 := W.1.updateTcb receiver (callReceiverTcb (blockedSenderMessage P s sTcb))
   obtain ⟨hTake, h2, -⟩ := receiveTake_delivered_of_message st endpointId ep receiver replyId
     core s sTcb mi hE hH hT hG
     (fun X => blockedSender_of_routedTransferring X s sTcb capAddr mi hR hLen hF)
@@ -1616,7 +1616,7 @@ theorem endpointSendCheckedArmR_eq_general (ctx : LabelingContext)
                   unfold Architecture.regMessageLength; omega
                 rw [sendDispatchChecked_inPlace ctx st epId ep tid r rt _ _ executingCore
                   (hMsg _ _ _ hS) (hReq _ _ _ _) hE hH hT hS hW hFlow]
-                simp only []
+                simp only
                 rw [← TCB.optCode_queueNext,
                   ← sendRendezvous_eq_delivered _ _ _ _ _ _ _ _ _ _ hNo hSz]
                 rfl
@@ -1631,7 +1631,7 @@ theorem endpointSendCheckedArmR_eq_general (ctx : LabelingContext)
                   unfold Architecture.regMessageLength; omega
                 rw [sendDispatchChecked_inPlace ctx st epId ep tid r rt _ _ executingCore
                   (hMsg _ _ _ hS) (hReq _ _ _ _) hE hH hT hS hW hFlow]
-                simp only []
+                simp only
                 rw [← TCB.optCode_queueNext,
                   ← sendRendezvous_eq_delivered _ _ _ _ _ _ _ _ _ _ hNo hSz]
                 rfl
@@ -1642,7 +1642,7 @@ theorem endpointSendCheckedArmR_eq_general (ctx : LabelingContext)
               · have hMsg := (routedLongSenderFrame st tid rf capAddr mi hFrame hR hRead).2
                 rw [sendDispatchChecked_inPlace ctx st epId ep tid r rt _ _ executingCore
                   (hMsg _ _ _ hS) (hReq _ _ _ _) hE hH hT hS hW hFlow]
-                simp only []
+                simp only
                 rw [← TCB.optCode_queueNext,
                   ← sendRendezvous_eq_deliveredLong _ _ _ _ _ _ _ _ _ _ _ hNo rfl (by omega)]
                 rfl
@@ -1724,23 +1724,23 @@ theorem sendTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
   rcases syscallOperandCap? st tid decoded.capAddr with _ | ⟨target, _, _⟩ <;>
   first
   | simp [applySyscallTaintAfter, syscallRecordsDeclassification,
-      applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep]; done
+      applyOrigination, applyTaintStep]; done
   | cases target with
     | object epId =>
       simp only [sendTaintHeadCode, senderTaintEdges]
       cases st.getEndpoint? epId with
       | none =>
         simp [sendTaintStep, applySyscallTaintAfter, syscallRecordsDeclassification,
-          applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep]
+          applyOrigination, applyTaintStep]
       | some ep =>
         simp only [Option.bind_some, ← Endpoint.ofOptCode_recvHeadCode]
         cases ep.recvHeadCode <;>
           simp [sendTaintStep, SeLe4n.ThreadId.ofOptCode, applySyscallTaintAfter,
-            syscallRecordsDeclassification, applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep,
+            syscallRecordsDeclassification, applyOrigination, applyTaintStep,
             joinTaintAt_toWords_of_decode _ _ hT]
     | _ =>
       simp [sendTaintHeadCode, sendTaintStep, applySyscallTaintAfter,
-        syscallRecordsDeclassification, applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep]
+        syscallRecordsDeclassification, applyOrigination, applyTaintStep]
 
 /-- The send's slot check, gate, arm and taint step on the capability its
 operand resolved to, every refusal carrying the state it was handed
@@ -1780,7 +1780,7 @@ theorem sendOperandArmThenTaintR_eq (ctx : LabelingContext)
       RefusalCarrying.ofKernel (dispatchCheckedArmThenTaint ctx decoded tid executingCore gate none
         (syscallTaintPlan st tid decoded) preEpoch preLength st.declassificationTaint) st := by
   simp only [dispatchCheckedArmThenTaint_of_ne (decoded := decoded) (by rw [hSend]; decide), RefusalCarrying.ofKernel,
-    hSend, ↓reduceIte, syscallInvokeTyped, syscallResolveCap, SyscallGate.lookupSlot_mk, hRef]
+    hSend, syscallInvokeTyped, syscallResolveCap, hRef]
   simp only [sendTaintStep_eq st tid decoded (.inl hSend) (wT := st.taintWordsAt tid.toObjId)
     (hT := decode_taintWordsAt st _), hOperand]
   generalize SystemState.lookupSlotCap st ref = operand
@@ -1865,7 +1865,7 @@ theorem endpointCallCheckedArmGeneralR_eq (ctx : LabelingContext)
     dispatchCapabilityOnly, hCall]
   cases cap.target with
   | object epId =>
-    simp only []
+    simp only
     rcases endpointCallCrossCoreDispatchChecked ctx epId tid
         (.frame cap.badge (cap.rights.mem .grant) (cap.rights.mem .grantReply)) executingCore st with
       ⟨st', _ | ⟨summary, sgi⟩⟩ <;> rfl
@@ -2104,7 +2104,7 @@ theorem callOperandArmThenTaintR_eq (ctx : LabelingContext)
       RefusalCarrying.ofKernel (dispatchCheckedArmThenTaint ctx decoded tid executingCore gate none
         (syscallTaintPlan st tid decoded) preEpoch preLength st.declassificationTaint) st := by
   simp only [dispatchCheckedArmThenTaint_of_ne (decoded := decoded) (by rw [hCall]; decide), RefusalCarrying.ofKernel,
-    hCall, ↓reduceIte, syscallInvokeTyped, syscallResolveCap, SyscallGate.lookupSlot_mk, hRef]
+    hCall, syscallInvokeTyped, syscallResolveCap, hRef]
   simp only [sendTaintStep_eq st tid decoded (.inr hCall) (wT := st.taintWordsAt tid.toObjId)
     (hT := decode_taintWordsAt st _), hOperand]
   generalize SystemState.lookupSlotCap st ref = operand
@@ -2393,7 +2393,7 @@ theorem callLongOperandArmThenTaintR_eq (ctx : LabelingContext)
       RefusalCarrying.ofKernel (dispatchCheckedArmThenTaint ctx decoded tid executingCore gate none
         (syscallTaintPlan st tid decoded) preEpoch preLength st.declassificationTaint) st := by
   simp only [dispatchCheckedArmThenTaint_of_ne (decoded := decoded) (by rw [hCall]; decide), RefusalCarrying.ofKernel,
-    hCall, ↓reduceIte, syscallInvokeTyped, syscallResolveCap, SyscallGate.lookupSlot_mk, hRef]
+    hCall, syscallInvokeTyped, syscallResolveCap, hRef]
   simp only [sendTaintStep_eq st tid decoded (.inr hCall) (wT := st.taintWordsAt tid.toObjId)
     (hT := decode_taintWordsAt st _), hOperand]
   generalize SystemState.lookupSlotCap st ref = operand
@@ -2473,17 +2473,17 @@ theorem replyTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
     contentFlowBypassed]
   rcases syscallOperandCap? st tid decoded.capAddr with _ | ⟨target, _, _⟩
   · simp [applySyscallTaintAfter, syscallRecordsDeclassification,
-      applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep]
+      applyOrigination, applyTaintStep]
   · cases target with
     | replyCap rid =>
       simp only [replyTaintCaller?, replyTaintEdges]
       cases (st.getReply? rid).bind (·.caller) <;>
         simp [sendTaintStep, ThreadId.optCode, applySyscallTaintAfter, syscallRecordsDeclassification,
-          applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep,
+          applyOrigination, applyTaintStep,
           joinTaintAt_toWords_of_decode _ _ hT]
     | _ =>
       simp [replyTaintCaller?, sendTaintStep, applySyscallTaintAfter,
-        syscallRecordsDeclassification, applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep]
+        syscallRecordsDeclassification, applyOrigination, applyTaintStep]
 
 /-- WS-ZA ZA4.7: the checked reply arm (`dispatchWithCapChecked`'s `.reply`
 case), through the specification's transfer, refusing in the state it was
@@ -2517,11 +2517,11 @@ theorem endpointReplyCheckedArmGeneralR_eq (ctx : LabelingContext)
     dispatchCapabilityOnly, hReply]
   cases cap.target with
   | replyCap rid =>
-    simp only []
+    simp only
     cases replyAnsweredCaller? st rid with
     | none => rfl
     | some callerTid =>
-      simp only []
+      simp only
       split
       · rcases replyTransferOnCoreChecked ctx tid callerTid decoded.msgInfo decoded.msgRegs
           { registers := extractMessageRegisters decoded.msgRegs decoded.msgInfo,
@@ -3315,7 +3315,7 @@ theorem replyOperandArmThenTaintR_eq (ctx : LabelingContext)
       RefusalCarrying.ofKernel (dispatchCheckedArmThenTaint ctx decoded tid executingCore gate none
         (syscallTaintPlan st tid decoded) preEpoch preLength st.declassificationTaint) st := by
   simp only [dispatchCheckedArmThenTaint_of_ne (decoded := decoded) (by rw [hReply]; decide), RefusalCarrying.ofKernel,
-    hReply, ↓reduceIte, syscallInvokeTyped, syscallResolveCap, SyscallGate.lookupSlot_mk, hRef]
+    hReply, syscallInvokeTyped, syscallResolveCap, hRef]
   simp only [replyTaintStep_eq st tid decoded hReply (wT := st.taintWordsAt tid.toObjId)
     (hT := decode_taintWordsAt st _), hOperand]
   generalize SystemState.lookupSlotCap st ref = operand
@@ -3408,7 +3408,7 @@ theorem endpointSendCapsGeneralR_eq (ctx : LabelingContext)
     dispatchCapabilityOnly, hSend]
   cases cap.target with
   | object epId =>
-    simp only []
+    simp only
     by_cases hD : sendDropsMessage ctx (Syscall.wordSendBlocks (callerSyscallWord st tid)) st tid
         epId = true
     · simp only [hD, ↓reduceIte]
@@ -4071,7 +4071,7 @@ theorem transferringOperandArmThenTaintR_eq (ctx : LabelingContext)
         (syscallTaintPlan st tid decoded) preEpoch preLength st.declassificationTaint) st := by
   simp only [dispatchCheckedArmThenTaint_of_ne (decoded := decoded)
       (by rw [hSid]; rcases hSC with h | h <;> rw [h] <;> decide), RefusalCarrying.ofKernel,
-    hSid, syscallInvokeTyped, syscallResolveCap, SyscallGate.lookupSlot_mk, hRef]
+    hSid, syscallInvokeTyped, syscallResolveCap, hRef]
   simp only [sendTaintStep_eq st tid decoded (by rcases hSC with rfl | rfl <;> simp [hSid])
     (wT := st.taintWordsAt tid.toObjId) (hT := decode_taintWordsAt st _), hOperand]
   generalize SystemState.lookupSlotCap st ref = operand
@@ -4530,7 +4530,7 @@ theorem replyLongOperandArmThenTaintR_eq (ctx : LabelingContext)
       RefusalCarrying.ofKernel (dispatchCheckedArmThenTaint ctx decoded tid executingCore gate none
         (syscallTaintPlan st tid decoded) preEpoch preLength st.declassificationTaint) st := by
   simp only [dispatchCheckedArmThenTaint_of_ne (decoded := decoded) (by rw [hReply]; decide), RefusalCarrying.ofKernel,
-    hReply, ↓reduceIte, syscallInvokeTyped, syscallResolveCap, SyscallGate.lookupSlot_mk, hRef]
+    hReply, syscallInvokeTyped, syscallResolveCap, hRef]
   simp only [replyTaintStep_eq st tid decoded hReply (wT := st.taintWordsAt tid.toObjId)
     (hT := decode_taintWordsAt st _), hOperand]
   generalize SystemState.lookupSlotCap st ref = operand
@@ -4724,18 +4724,18 @@ theorem resolveRecvReplyRootK_eq {α : Type} (st : SystemState) (tid : SeLe4n.Th
       cases SystemState.lookupSlotCap st ref with
       | none => rfl
       | some cap =>
-        simp only []
+        simp only
         by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true
         · simp only [hIdle, ↓reduceIte] <;> rfl
         · by_cases hRight : cap.hasRight .write = true
           · simp only [hIdle, hRight, ↓reduceIte, Bool.false_eq_true, Bool.not_true]
             cases cap.target <;> try rfl
             rename_i rid
-            simp only []
+            simp only
             cases st.getReply? rid with
             | none => rfl
             | some r =>
-              simp only []
+              simp only
               split <;> rfl
           · simp only [hIdle, hRight, ↓reduceIte, Bool.false_eq_true, Bool.not_false] <;> rfl
 
@@ -5053,7 +5053,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                 ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hEp) hH
                 ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hG hF hf
               unfold endpointReceiveRendezvousR
-              simp only [hEp, Option.bind_some, hH, hRid, h1, h2,
+              simp only [hRid, h1, h2,
                 CapTransferSummary.capInfo_empty]
               rw [h3]
             · split
@@ -5063,7 +5063,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                     ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hEp) hH
                     ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) (by rw [hRid]; exact hG) hF hf
                   unfold endpointReceiveRendezvousR
-                  simp only [hEp, Option.bind_some, hH, h1, h2, CapTransferSummary.capInfo_empty]
+                  simp only [h1, h2, CapTransferSummary.capInfo_empty]
                   rw [h3]
               · rfl
           · next hRid =>
@@ -5074,7 +5074,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                   ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hEp) hH
                   ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) (by rw [hRid]; exact hG) hF hf
                 unfold endpointReceiveRendezvousR
-                simp only [hEp, Option.bind_some, hH, h1, h2, CapTransferSummary.capInfo_empty]
+                simp only [h1, h2, CapTransferSummary.capInfo_empty]
                 rw [h3]
             · rfl
         split
@@ -5089,7 +5089,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
               hH ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hG hR hF
             rw [Architecture.regMessageFrameW_eq, ← TCB.ipcBadgeView_eq_opt]
             unfold endpointReceiveRendezvousR
-            simp only [hEp, Option.bind_some, hH, h1, h2, CapTransferSummary.capInfo_empty]
+            simp only [h1, h2, CapTransferSummary.capInfo_empty]
             rw [h3]
           · rfl
         · next capAddr mi hR =>
@@ -5110,7 +5110,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
               hH ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hG hR
               (overflowWordsRead_spec hn hOk) hF
             unfold endpointReceiveRendezvousR
-            simp only [hEp, Option.bind_some, hH, h1, h2, CapTransferSummary.capInfo_empty]
+            simp only [h1, h2, CapTransferSummary.capInfo_empty]
             rw [h3]
           · rfl
         · next capAddr mi hR =>
@@ -5134,7 +5134,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                   ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hG hF hR
                   (overflowWordsRead_spec hn hOk)
                 unfold endpointReceiveRendezvousR
-                simp only [hEp, Option.bind_some, hH, hRid, h1, h2,
+                simp only [hRid, h1, h2,
                   CapTransferSummary.capInfo_empty]
                 rw [h3]
               · split
@@ -5145,7 +5145,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                       ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) (by rw [hRid]; exact hG)
                       hF hR (overflowWordsRead_spec hn hOk)
                     unfold endpointReceiveRendezvousR
-                    simp only [hEp, Option.bind_some, hH, h1, h2, CapTransferSummary.capInfo_empty]
+                    simp only [h1, h2, CapTransferSummary.capInfo_empty]
                     rw [h3]
                 · rfl
             · rfl
@@ -5166,7 +5166,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                   ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) (by rw [hRid]; exact hG) hF hR
                   (overflowWordsRead_spec hn hOk)
                 unfold endpointReceiveRendezvousR
-                simp only [hEp, Option.bind_some, hH, h1, h2, CapTransferSummary.capInfo_empty]
+                simp only [h1, h2, CapTransferSummary.capInfo_empty]
                 rw [h3]
             · rfl
         · next capAddr mi hR =>
@@ -5181,7 +5181,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                 ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hEp) hH
                 ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hG hF hR
               unfold endpointReceiveRendezvousR
-              simp only [hEp, Option.bind_some, hH, hRid, h1, h2,
+              simp only [hRid, h1, h2,
                 CapTransferSummary.capInfo_empty]
               rw [h3]
             · split
@@ -5193,7 +5193,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                   ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hEp) hH
                   ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hG hF hR
                 unfold endpointReceiveRendezvousR
-                simp only [hEp, Option.bind_some, hH, hRid, h1, h2,
+                simp only [hRid, h1, h2,
                   CapTransferSummary.capInfo_empty]
                 rw [h3]
               · split
@@ -5206,7 +5206,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                     ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) (by rw [hRid]; exact hG) hF hR
                   rw [Architecture.regMessageFrameW_eq, ← TCB.ipcBadgeView_eq_opt]
                   unfold endpointReceiveRendezvousR
-                  simp only [hEp, Option.bind_some, hH, h1, h2, CapTransferSummary.capInfo_empty]
+                  simp only [h1, h2, CapTransferSummary.capInfo_empty]
                   rw [h3]
                 · rfl
           · next hRid =>
@@ -5220,7 +5220,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                 ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) (by rw [hRid]; exact hG) hF hR
               rw [Architecture.regMessageFrameW_eq, ← TCB.ipcBadgeView_eq_opt]
               unfold endpointReceiveRendezvousR
-              simp only [hEp, Option.bind_some, hH, h1, h2, CapTransferSummary.capInfo_empty]
+              simp only [h1, h2, CapTransferSummary.capInfo_empty]
               rw [h3]
             · rfl
         · next capAddr mi hR =>
@@ -5242,7 +5242,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                   hH ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hG hR hLen hF hInert
                 rw [Architecture.regMessageFrameW_eq, ← TCB.ipcBadgeView_eq_opt]
                 unfold endpointReceiveRendezvousR
-                simp only [hEp, Option.bind_some, hH, h1, h2, hC]
+                simp only [h1, h2, hC]
                 rw [h3]
               · split
                 · next rt hRT =>
@@ -5251,7 +5251,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                     ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hEp) hH
                     ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hRT hG hR hLen hF
                   unfold endpointReceiveRendezvousR
-                  simp only [hEp, Option.bind_some, hH, h1, h2]
+                  simp only [h1, h2]
                   rw [h3]
                 · rfl
             · next hLong =>
@@ -5273,7 +5273,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                     ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hRT hG hR hGt
                     (overflowWordsRead_spec hn hOk) hF
                   unfold endpointReceiveRendezvousR
-                  simp only [hEp, Option.bind_some, hH, h1, h2]
+                  simp only [h1, h2]
                   rw [h3]
                 · rfl
               · rfl
@@ -5296,7 +5296,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                     ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hEp) hH
                     ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hRT hG hR hLen hF
                   unfold endpointReceiveRendezvousR
-                  simp only [hEp, Option.bind_some, hH, hRid, h1, h2]
+                  simp only [hRid, h1, h2]
                   rw [h3]
                 · next hLong =>
                   have hGt : 4 < mi.length := by simp only [decide_eq_true_eq] at hLong; omega
@@ -5315,7 +5315,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                       ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hRT hG hR hGt
                       (overflowWordsRead_spec hn hOk) hF
                     unfold endpointReceiveRendezvousR
-                    simp only [hEp, Option.bind_some, hH, hRid, h1, h2]
+                    simp only [hRid, h1, h2]
                     rw [h3]
                   · rfl
               · rfl
@@ -5333,7 +5333,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                         ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hEp) hH
                         ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hRT (by rw [hRid]; exact hG) hR hLen hF
                       unfold endpointReceiveRendezvousR
-                      simp only [hEp, Option.bind_some, hH, h1, h2]
+                      simp only [h1, h2]
                       rw [h3]
                     · next hLong =>
                       have hGt : 4 < mi.length := by simp only [decide_eq_true_eq] at hLong; omega
@@ -5351,7 +5351,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                           ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hRT (by rw [hRid]; exact hG) hR hGt
                           (overflowWordsRead_spec hn hOk) hF
                         unfold endpointReceiveRendezvousR
-                        simp only [hEp, Option.bind_some, hH, h1, h2]
+                        simp only [h1, h2]
                         rw [h3]
                       · rfl
                   · rfl
@@ -5371,7 +5371,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                       ((SystemState.getEndpoint?_eq_some_iff _ _ _).mp hEp) hH
                       ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hRT (by rw [hRid]; exact hG) hR hLen hF
                     unfold endpointReceiveRendezvousR
-                    simp only [hEp, Option.bind_some, hH, h1, h2]
+                    simp only [h1, h2]
                     rw [h3]
                   · next hLong =>
                     have hGt : 4 < mi.length := by simp only [decide_eq_true_eq] at hLong; omega
@@ -5389,7 +5389,7 @@ theorem endpointReceiveTakeR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
                         ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hRT (by rw [hRid]; exact hG) hR hGt
                         (overflowWordsRead_spec hn hOk) hF
                       unfold endpointReceiveRendezvousR
-                      simp only [hEp, Option.bind_some, hH, h1, h2]
+                      simp only [h1, h2]
                       rw [h3]
                     · rfl
                 · rfl
@@ -5467,7 +5467,7 @@ theorem endpointReceiveLegR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
               · exact hT]
             simp only [hB]
           rw [applyReceiveRendezvousHandoff_of_no_call _ _ _ _ hNoCall]
-          simp only [hS, Option.bind_some]
+          simp only
           unfold Architecture.stageDeliveredMessage
           simp only [hT, hB, reduceCtorEq, ↓reduceIte]
         | _ => simp only [SystemState.getTcb?, hR] at hO; cases hO
@@ -5477,7 +5477,7 @@ theorem endpointReceiveLegR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
     rcases endpointReceiveDualWithCapsOnCore epId tid rid
         executingCore st with ⟨st', _ | ⟨dq, summary, sgi⟩⟩
     · rfl
-    · simp only []
+    · simp only
       cases applyReceiveRendezvousHandoff st' tid dq executingCore <;> rfl
 
 /-- **A receive that blocks in place still does after the return**: seL4-MCS's
@@ -5638,12 +5638,12 @@ theorem endpointReceiveReplyResolvedR_eq (ctx : LabelingContext) (decoded : Sysc
       = true
   · simp only [hRF, ↓reduceIte, endpointReceiveReturnedLegR_eq, receiveReturnSchedContextFast_eq,
       endpointReceiveLegR_eq,
-      RefusalCarrying.ofKernel, SeLe4n.ReplyId.ofOptCode_optCode]
+      RefusalCarrying.ofKernel]
     rcases endpointReceiveDualWithCapsOnCore epId tid rid executingCore
         (receiveReturnSchedContext (Syscall.wordReceiveBlocks (callerSyscallWord st tid)) st tid)
       with ⟨st', _ | ⟨dq, summary, sgi⟩⟩
     · rfl
-    · simp only []
+    · simp only
       cases applyReceiveRendezvousHandoff st' tid dq executingCore
         <;> rfl
   simp only [Bool.not_eq_true] at hRF
@@ -5711,7 +5711,7 @@ theorem receiveArmHolderCode_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
       cases SystemState.lookupSlotCap st ref with
       | none => rfl
       | some cap =>
-        simp only []
+        simp only
         by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true
         · simp only [hIdle, ↓reduceIte] <;> rfl
         · by_cases hRight : cap.hasRight .write = true
@@ -5871,7 +5871,7 @@ theorem receiveTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
     contentFlowBypassed]
   rcases syscallOperandCap? st tid decoded.capAddr with _ | cap
   · simp [applySyscallTaintAfter, syscallRecordsDeclassification,
-      applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep]
+      applyOrigination, applyTaintStep]
   · have h := hS cap
     have hN := hN cap
     rcases cap with ⟨target, _, _⟩
@@ -5886,19 +5886,19 @@ theorem receiveTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
         cases sc <;> intro _ hn <;>
           simp only [notifObjOfCode, Nat.add_sub_cancel] at hn <;>
           simp [receiveTaintStep, applySyscallTaintAfter, syscallRecordsDeclassification,
-            applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep,
+            applyOrigination, applyTaintStep,
             joinTaintAt_toWords_of_decode _ _ hn]
       | some ep =>
         simp only [Option.bind_some, ← Endpoint.ofOptCode_sendHeadCode]
         cases sc <;> cases ep.sendHeadCode <;> intro h hn <;>
           simp only [threadObjOfCode, notifObjOfCode, Nat.add_sub_cancel] at h hn <;>
           simp [receiveTaintStep, SeLe4n.ThreadId.ofOptCode, applySyscallTaintAfter,
-            syscallRecordsDeclassification, applyOrigination, applyTaintClears, applyTaintFlow,
+            syscallRecordsDeclassification, applyOrigination, 
             applyTaintStep, joinTaintAt_toWords_of_decode _ _ h,
             joinTaintAt_toWords_of_decode _ _ hn]
     | _ =>
       simp [receiveTaintSourceCode, receiveTaintSignalCode, receiveTaintStep, applySyscallTaintAfter,
-        syscallRecordsDeclassification, applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep]
+        syscallRecordsDeclassification, applyOrigination, applyTaintStep]
 
 /-- The receive's slot check, gate, arm and taint step on the capability its
 operand resolved to, every refusal carrying the state it was handed
@@ -5958,7 +5958,7 @@ theorem receiveOperandArmThenTaintR_eq (ctx : LabelingContext)
         (dispatchCheckedArmThenTaint ctx decoded tid executingCore gate none
         (syscallTaintPlan st tid decoded) preEpoch preLength st.declassificationTaint) st := by
   simp only [dispatchCheckedArmThenTaint_of_ne (decoded := decoded) (by rw [hRecv]; decide), RefusalCarrying.ofKernelReporting,
-    hRecv, ↓reduceIte, syscallInvokeTyped, syscallResolveCap, SyscallGate.lookupSlot_mk, hRef]
+    hRecv, syscallInvokeTyped, syscallResolveCap, hRef]
   simp only [receiveTaintStep_eq st tid decoded hRecv
     (wN := fun cap => st.taintWordsAt (notifObjOfCode (receiveTaintSignalCode st tid cap)))
     (wS := fun cap => st.taintWordsAt (threadObjOfCode (receiveTaintSourceCode st cap)))

@@ -1030,7 +1030,7 @@ theorem replyRecvDonationContext_superset {ctx : LabelingContext}
   rw [hT1] at hN
   obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero hc
   simp only [Option.bind_some, TCB.boundNotification, hE, hk, SeLe4n.ObjId.ofOptCode,
-    ↓reduceIte, Nat.add_sub_cancel] at hN ⊢
+    ↓reduceIte] at hN ⊢
   exact hN
 
 /-- The held pop keeps every notification and every binding code: it writes a
@@ -1168,7 +1168,7 @@ theorem replyRecvReturnContext_superset {st S : SystemState} {tid : SeLe4n.Threa
   rw [hT]
   obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero hc
   simp only [Option.bind_some, TCB.boundNotification, hE, hk, SeLe4n.ObjId.ofOptCode,
-    ↓reduceIte, Nat.add_sub_cancel] at hN ⊢
+    ↓reduceIte] at hN ⊢
   exact hN
 
 /-- **The reply-receive's footprint locks the context its receive returns**
@@ -1673,7 +1673,7 @@ theorem dispatchWithCapChecked_coversWrites (ctx : LabelingContext)
             subst hDisp
             unfold setThreadCpuAffinityOnCore at hStep
             exact schedLockSet_setThreadCpuAffinityOnCore_coversWrites st st₁ vtid.val affinity e
-              sgi S hObjInv hStep hSched
+              sgi S hStep hSched
           · exact absurd hDisp (by simp)
   -- ---- `.schedContextConfigure` -------------------------------------------
   -- WS-ZA ZA6.4: the operand is the context the scheduling control's resolver
@@ -2220,7 +2220,7 @@ theorem replyRecvAnswering_schedLockSet {ctx : LabelingContext} (decoded : Sysca
   simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte] at hOps
   rw [hRRR] at hOps
   simp only [hAw, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hOps
-  simp only [hSk, Bool.false_eq_true, and_false, ↓reduceIte, reduceCtorEq, false_and] at hSched
+  simp only [hSk, Bool.false_eq_true, and_false, ↓reduceIte] at hSched
   injection hOps with hOps
   subst hOps
   simp only [schedLockSetForSyscall, Option.bind_some] at hSched

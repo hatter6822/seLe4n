@@ -542,7 +542,7 @@ private theorem switchDomain_preserves_schedulerInvariantBundle
           cases hCur : (st.scheduler.currentOnCore bootCoreId) with
           | none => exact hRQU
           | some curTid =>
-            simp only []
+            simp only
             cases hObj : st.objects[curTid.toObjId]? with
             | none => exact hRQU
             | some obj =>
@@ -1792,7 +1792,7 @@ theorem schedule_preserves_domainTimeRemainingPositive
         unfold domainTimeRemainingPositive at *
         -- domainTimeRemaining is in scheduler, current change doesn't affect it
         show ({ saveOutgoingContext stChoose with scheduler := (saveOutgoingContext stChoose).scheduler.setCurrentOnCore bootCoreId none }).scheduler.domainTimeRemainingOnCore bootCoreId > 0
-        simp only []
+        simp only
         show ((saveOutgoingContext stChoose).scheduler.domainTimeRemainingOnCore bootCoreId) > 0
         rw [saveOutgoingContext_domainTimeRemaining_eq, hState]
         exact hInv
@@ -2847,7 +2847,7 @@ theorem contextMatchesCurrent_frame
       cases obj with
       | tcb tcb =>
         simp only [hObj] at hInv
-        simp only []
+        simp only
         rw [hMachine]; exact hInv
       | _ => simp
 
@@ -2912,7 +2912,7 @@ private theorem schedule_preserves_schedulerPriorityMatch
         -- hOldPM gives the original match result with st's priorityOf
         -- Strategy: show the match on objects.get? gives .tcb tcb', then rewrite prio
         simp only [RHTable_getElem?_eq_get?] at hTcb' ⊢
-        rw [hTcb']; simp only []
+        rw [hTcb']; simp only
         -- Goal: (stChoose.scheduler.runQueueOnCore bootCoreId).priorityOf tid = some (tcb.boostedPriority')
         simp [TCB.boostedPriority, hPrioEq, hPipEq]
         -- Goal: (stChoose.scheduler.runQueueOnCore bootCoreId).priorityOf tid = some (tcb.boostedPriority)
@@ -2922,7 +2922,7 @@ private theorem schedule_preserves_schedulerPriorityMatch
         rw [this]
         -- Now use hOldPM
         simp only [RHTable_getElem?_eq_get?] at hOldPM hTcb
-        rw [hTcb] at hOldPM; simp only [] at hOldPM
+        rw [hTcb] at hOldPM; simp only at hOldPM
         exact hOldPM
       | some selTid =>
         -- Dispatch: selTid removed, context save/restore
@@ -2965,7 +2965,7 @@ private theorem schedule_preserves_schedulerPriorityMatch
               obtain ⟨tcb'', hTcb'', _, hPrioEq, _, _, hPipEq⟩ :=
                 saveOutgoingContext_tcb_fields stChoose t.toObjId tcb' hTcbC hObjInvC
               simp only [RHTable_getElem?_eq_get?] at hTcb'' ⊢
-              rw [hTcb'']; simp only []
+              rw [hTcb'']; simp only
               -- Goal: (runQueue.remove selTid).priorityOf t = some (tcb.boostedPriority'')
               simp [TCB.boostedPriority, hPrioEq, hPipEq]
               -- Goal: (runQueue.remove selTid).priorityOf t = some tcb'.priority
@@ -2976,7 +2976,7 @@ private theorem schedule_preserves_schedulerPriorityMatch
                 rw [hStEqBase]
               rw [this]
               simp only [RHTable_getElem?_eq_get?] at hOldPM hTcb'
-              rw [hTcb'] at hOldPM; simp only [] at hOldPM
+              rw [hTcb'] at hOldPM; simp only at hOldPM
               exact hOldPM
             · have hSchedOk' : ¬((stChoose.scheduler.runQueueOnCore bootCoreId).contains selTid = true ∧ tcb.domain = (stChoose.scheduler.activeDomainOnCore bootCoreId)) := by
                 simpa [RunQueue.mem_iff_contains] using hSchedOk
@@ -3366,7 +3366,7 @@ theorem timerTickBudget_unbound_nopreempt_objects_key
   rw [hUnbound, if_neg hNotExpired] at hStep
   have hinj := Except.ok.inj hStep
   have hfst := congrArg Prod.fst hinj
-  simp only [] at hfst
+  simp only at hfst
   subst hfst
   exact ⟨_, rfl⟩
 
@@ -3382,7 +3382,7 @@ theorem timerTickBudget_unbound_preempt_objects_key
   rw [hUnbound, if_pos hExpired] at hStep
   have hinj := Except.ok.inj hStep
   have hfst := congrArg Prod.fst hinj
-  simp only [] at hfst
+  simp only at hfst
   subst hfst
   exact ⟨_, rfl⟩
 
@@ -3437,10 +3437,9 @@ theorem budgetPositive_subset
     on unbound threads without PIP boost. -/
 theorem effectiveSchedParams_unbound_legacy
     (st : SystemState) (tcb : TCB)
-    (hUnbound : tcb.schedContextBinding = .unbound)
     (hNoPip : tcb.pipBoost = none := by rfl) :
     effectiveSchedParams st tcb = (tcb.priority, tcb.deadline, tcb.domain) := by
-  simp [effectiveSchedParams, hUnbound, hNoPip]
+  simp [effectiveSchedParams, hNoPip]
 
 /-- Z4-U2: `hasSufficientBudget_unbound` — unbound threads are always eligible. -/
 theorem hasSufficientBudget_unbound_legacy

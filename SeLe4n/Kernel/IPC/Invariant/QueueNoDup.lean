@@ -22,8 +22,6 @@ namespace SeLe4n.Kernel
 
 open SeLe4n.Model
 
-set_option linter.unusedVariables false
-
 -- ============================================================================
 -- Section 1: Primitive frame lemmas
 -- ============================================================================
@@ -417,7 +415,7 @@ theorem notificationSignal_preserves_endpointQueueNoDup
         cases r1 with
         | error e => simp at hStep
         | ok pair1 =>
-          simp only [] at hStep
+          simp only at hStep
           have hObjInv1 := storeObject_preserves_objects_invExt' st notificationId _ pair1 hObjInv hStore1
           have hInv1 := storeObject_non_ep_non_tcb_preserves_endpointQueueNoDup
             st pair1.2 notificationId _ hInv hObjInv
@@ -462,7 +460,7 @@ theorem notificationWaitPark_preserves_endpointQueueNoDup
         cases r1 with
         | error e => simp at hStep
         | ok pair1 =>
-          simp only [] at hStep
+          simp only at hStep
           have hObjInv1 := storeObject_preserves_objects_invExt' st notificationId _ pair1 hObjInv hStore1
           have hInv1 := storeObject_non_ep_non_tcb_preserves_endpointQueueNoDup
             st pair1.2 notificationId _ hInv hObjInv
@@ -488,7 +486,7 @@ theorem notificationWaitPark_preserves_endpointQueueNoDup
             cases r1 with
             | error e => simp at hStep
             | ok pair1 =>
-              simp only [] at hStep
+              simp only at hStep
               have hObjInv1 := storeObject_preserves_objects_invExt' st notificationId _ pair1 hObjInv hStore1
               have hInv1 := storeObject_non_ep_non_tcb_preserves_endpointQueueNoDup
                 st pair1.2 notificationId _ hInv hObjInv
@@ -673,7 +671,7 @@ theorem endpointQueueEnqueue_preserves_endpointQueueNoDup
                   cases hStore : storeObject endpointId _ st with
                   | error e => simp
                   | ok pair =>
-                    simp only []
+                    simp only
                     intro hLinks
                     -- After storeObject + storeTcbQueueLinks, endpoint at endpointId has
                     -- the stored ep' which has opposite queue head = none
@@ -698,11 +696,11 @@ theorem endpointQueueEnqueue_preserves_endpointQueueNoDup
                     cases hStore : storeObject endpointId _ st with
                     | error e => simp
                     | ok pair =>
-                      simp only []
+                      simp only
                       cases hLink1 : storeTcbQueueLinks pair.2 tailTid tailTcb.queuePrev tailTcb.queuePPrev (some tid) with
                       | error e => simp
                       | ok st2 =>
-                        simp only []
+                        simp only
                         intro hLink2
                         -- Track endpoint: storeTcbQueueLinks doesn't change endpoints
                         have hObjInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
@@ -745,19 +743,19 @@ theorem endpointQueuePopHead_preserves_endpointQueueNoDup
       | some obj => cases obj with
         | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp
         | endpoint ep =>
-          simp only []
+          simp only
           cases hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head with
           | none => simp
           | some headTid =>
-            simp only []
+            simp only
             cases hLookup : lookupTcb st headTid with
             | none => simp
             | some tcb =>
-              simp only []
+              simp only
               cases hNext : tcb.queueNext with
               | none =>
                 -- Queue becomes empty: q' = { head := none, tail := none }
-                simp only []
+                simp only
                 cases hStore : storeObject endpointId _ st with
                 | error e => simp
                 | ok pair =>
@@ -774,7 +772,7 @@ theorem endpointQueuePopHead_preserves_endpointQueueNoDup
                     cases isReceiveQ <;> simp_all
               | some nextTid =>
                 -- Head advances: q' = { head := some nextTid, tail := q.tail }
-                simp only []
+                simp only
                 cases hStore : storeObject endpointId _ st with
                 | error e => simp
                 | ok pair =>
@@ -809,7 +807,7 @@ theorem endpointQueuePopHead_preserves_endpointQueueNoDup
                         have ⟨nextTcbPre, hNextObj, hNextPrev⟩ := hLinkInt.1 headTid tcb hTcbObj nextTid hNext
                         cases isReceiveQ with
                         | true =>
-                          simp only [↓reduceIte, Endpoint.sendQ_withReceiveQ, Endpoint.receiveQ_withReceiveQ, Endpoint.sendQ_withSendQ, Endpoint.receiveQ_withSendQ] at hHead ⊢
+                          simp only [↓reduceIte, Endpoint.sendQ_withReceiveQ, Endpoint.receiveQ_withReceiveQ] at hHead ⊢
                           -- Target = receiveQ (head → nextTid), opposite = sendQ (unchanged)
                           cases hOppHead : ep.sendQ.head with
                           | none => left; rfl
@@ -824,7 +822,7 @@ theorem endpointQueuePopHead_preserves_endpointQueueNoDup
                         | false =>
                           -- Target = sendQ (head → nextTid), opposite = receiveQ (unchanged)
                           -- Reduce `if false = true then ... else ...`
-                          simp only [if_neg (show ¬(false = true) from by decide), Endpoint.sendQ_withReceiveQ, Endpoint.receiveQ_withReceiveQ, Endpoint.sendQ_withSendQ, Endpoint.receiveQ_withSendQ] at hHead ⊢
+                          simp only [if_neg (show ¬(false = true) from by decide), Endpoint.sendQ_withSendQ, Endpoint.receiveQ_withSendQ] at hHead ⊢
                           cases hOppHead : ep.receiveQ.head with
                           | none => right; left; rfl
                           | some oppTid =>

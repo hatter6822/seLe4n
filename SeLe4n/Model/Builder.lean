@@ -203,31 +203,4 @@ def withTaint (ist : IntermediateState) (oid : SeLe4n.ObjId)
       simp only [Option.isSome_map] at this h0
       rw [← this, ← h0]; rfl) hTy
 
--- ============================================================================
--- Q3-B.7: mapPage — insert a page mapping into a VSpaceRoot
--- ============================================================================
-
-set_option linter.unusedVariables false in
-/-- AF2-C3: Every page mapped via builder-phase `mapPage` satisfies W^X.
-    This is a direct consequence of the proof obligation parameter `_hWxSafe`.
-    Callers must supply evidence that `perms.wxCompliant = true` at the call
-    site — making W+X mappings statically impossible at the builder layer.
-
-    The named permission constructor satisfies W^X by construction:
-    - `PagePermissions.readOnly`:  `wxCompliant = true` (by `rfl`)
-    - `PagePermissions.ofNat n`:   `wxCompliant` depends on bits 1 (write) and 2 (execute)
-
-    Any `PagePermissions` value where `!(write && execute)` holds will satisfy
-    the proof obligation via `by decide` or `by rfl`. This connects to
-    kernel-layer enforcement at `vspaceMapPage` (Architecture/VSpace.lean:95)
-    which checks `perms.wxCompliant` at runtime. -/
-theorem mapPage_wxCompliant {ist : IntermediateState}
-    {vsId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
-    {paddr : SeLe4n.PAddr} {perms : PagePermissions}
-    {vs : VSpaceRoot}
-    {hLookup : ist.state.objects[vsId]? = some (KernelObject.vspaceRoot vs)}
-    {hEmpty : vs.mappings[vaddr]? = none}
-    (hWxSafe : perms.wxCompliant = true) :
-    perms.wxCompliant = true := hWxSafe
-
 end SeLe4n.Model.Builder

@@ -448,7 +448,7 @@ theorem effectiveSchedParams_answer (st : SystemState) (t : TCB) :
     effectiveSchedParams (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) t =
       effectiveSchedParams st t := by
   unfold effectiveSchedParams
-  simp only [SystemState.getSchedContext?_mapTcbInPlace]
+  simp only
 
 theorem computeMaxWaiterPriority_answer (st : SystemState) (tid : SeLe4n.ThreadId) :
     PriorityInheritance.computeMaxWaiterPriority
@@ -804,7 +804,7 @@ theorem markKeyChangeParts_msg (st : SystemState) (tid : SeLe4n.ThreadId) (p0 : 
   rw [TCB.withMessageSlots_eq_answerSlots] at *
   apply markKeyChangeParts_answer <;> assumption
 
-theorem deadline_withMessageSlots (st : SystemState) (t : TCB) :
+theorem deadline_withMessageSlots (t : TCB) :
     (TCB.withMessageSlots ρ μ π t).deadline = t.deadline := rfl
 
 /-- A TCB update at a thread commutes with the delivery when it is at another

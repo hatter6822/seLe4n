@@ -1022,38 +1022,6 @@ private theorem nodup_snd_unique_entry
       | inr hb_mem =>
         exact ih h.2 ha_mem hb_mem
 
-/-- **Helper** (file-local): same as `nodup_snd_unique_entry` for the
-first coordinate.  Used when INV-T6 (Nodup cores) is needed. -/
-private theorem nodup_fst_unique_entry
-    (l : List (CoreId × Nat)) (h : (l.map Prod.fst).Nodup) :
-    ∀ a b, a ∈ l → b ∈ l → a.1 = b.1 → a = b := by
-  intro a b ha hb hab
-  induction l with
-  | nil => simp at ha
-  | cons x rest ih =>
-    simp only [List.mem_cons] at ha hb
-    rw [List.map_cons, List.nodup_cons] at h
-    cases ha with
-    | inl ha_eq =>
-      cases hb with
-      | inl hb_eq => exact ha_eq.trans hb_eq.symm
-      | inr hb_mem =>
-        exfalso
-        rw [ha_eq] at hab
-        apply h.1
-        rw [hab]
-        exact List.mem_map_of_mem hb_mem
-    | inr ha_mem =>
-      cases hb with
-      | inl hb_eq =>
-        exfalso
-        rw [hb_eq] at hab
-        apply h.1
-        rw [← hab]
-        exact List.mem_map_of_mem ha_mem
-      | inr hb_mem =>
-        exact ih h.2 ha_mem hb_mem
-
 /-- **Helper** (file-local): in a list whose map of firsts is Nodup,
 `filter (.fst ≠ c)` removes exactly one entry whose first coordinate
 equals `c` (when one exists).

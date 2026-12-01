@@ -712,7 +712,7 @@ theorem schedKeyView_of_objectsAgreeOffRunLinks {st st' : SystemState}
     (h : st'.objectsAgreeOffRunLinks st) (t : SeLe4n.ThreadId) :
     schedKeyView st' t = schedKeyView st t := by
   unfold schedKeyView
-  simp only [effectiveSchedParams_of_objectsAgreeOffRunLinks st st' _ h]
+  simp only [effectiveSchedParams_of_objectsAgreeOffRunLinks st st' _]
   exact TCB.map_proj_eq_of_map_withoutRunLinks_eq (fun tcb =>
     ((effectiveSchedParams st tcb).1, (effectiveSchedParams st tcb).2.1.val,
       (effectiveSchedParams st tcb).2.2)) (h.getTcb? t)
@@ -794,7 +794,7 @@ theorem enqueueRunnableOnCore_covers (e c : CoreId) (st : SystemState)
         by_cases hc : c = c'
         · subst hc; left; rw [hE]; simp
         · right
-          refine ⟨fun t ht => ?_, by rw [hE]; simp [hc]⟩
+          refine ⟨fun t ht => ?_, by rw [hE]; simp⟩
           rw [enqueueRunnableOnCore_queuedOn st c tid hInv] at ht
           split at ht
           · exact absurd (of_decide_eq_true ht) (Ne.symm hc)

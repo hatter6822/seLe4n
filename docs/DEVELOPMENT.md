@@ -566,7 +566,23 @@ The working rules — read and edit large files in chunks, avoid the deep
 ```bash
 python3 scripts/check_proof_depth.py    # flags single-tactic bodies with no structure
 python3 scripts/check_module_axioms.py  # axiom sweep, map-driven
+python3 scripts/check_theorem_liveness.py --print  # unrooted theorems (Tier 2)
 ```
+
+The theorem-liveness gate (Tier 2) holds every hand-written theorem of the
+library, outside the frozen stack, to a root taken from code: something live
+names it (in its proof term or, through the module's `.ilean`, in its source),
+a test module or `Main` names it, a census quotes it, a positive tier anchor
+matches its lines, or it is an instance, a `@[csimp]` lemma or a `@[simp]`
+lemma that holds by `rfl`.  A theorem nothing roots is deleted, or kept in
+`scripts/theorem_liveness_pins.txt` with its reason; the pins only shrink.
+
+Every Lean warning is an error: `lakefile.toml` sets `warningAsError = true`
+in the package's `leanOptions`, so every library, test and executable target
+inherits it.  Fix a linter's finding at its cause (drop the unused `simp`
+argument, rename an unused binder to `_`, remove an unused hypothesis and
+repoint its callers, move off a deprecated lemma); never silence it with
+`set_option`.
 
 ---
 
@@ -773,6 +789,7 @@ SELE4N_REQUIRE_GATES=1 ./scripts/test_tier4_smp_bootcheck.sh   # gate honesty
 python3 scripts/check_identifier_naming.py
 python3 scripts/check_module_axioms.py
 python3 scripts/check_proof_depth.py
+python3 scripts/check_theorem_liveness.py
 python3 scripts/check_ipc_invariant_dethreading.py
 python3 scripts/check_aarch64_cross_target.py
 python3 scripts/check_tlbi_broadcast_discipline.py

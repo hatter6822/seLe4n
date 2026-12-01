@@ -92,9 +92,6 @@ theorem bklUnheld_no_owner :
 /-- WS-SM SM0.I: smart constructor for the held state. -/
 def bklAcquire (c : CoreId) : BklState := .held c
 
-/-- WS-SM SM0.I: `bklAcquire c` is held by `c`. -/
-theorem bklAcquire_held (c : CoreId) : bklHeldBy (bklAcquire c) c := rfl
-
 /-- WS-SM SM0.I: smart constructor for the unheld state. -/
 def bklRelease : BklState := .unheld
 

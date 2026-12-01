@@ -233,7 +233,7 @@ theorem setIPCBufferFrom_ok {ec : Concurrency.CoreId} {st st' : SystemState}
                     Except.ok.injEq] at h
                   refine ⟨.inr ?_, h.symm⟩
                   simp only [ipcBufferSourceAdmitted, hL, hU, hTg, hF, hD, hAl, Bool.not_false,
-                    Bool.true_and, beq_self_eq_true, Bool.and_self]
+                    beq_self_eq_true, Bool.and_self]
                 · have : (addr.toNat % ipcBufferAlignment != 0) = true := by simpa using hAl
                   simp only [this, Bool.false_eq_true, ↓reduceIte] at h; cases h
           | _ => rw [hTg] at h; cases h

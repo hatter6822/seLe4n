@@ -1651,7 +1651,7 @@ theorem deliverLongReplyRecvFrameW_eq (X : SystemState) (r : SeLe4n.ThreadId)
 caller popped, blocked on the reply and linked, the server made ready, the
 arm's lend, the server's priority walk, then the answered caller's frame with
 the transfer's report (read from the server's saved registers `rf`). -/
-@[inline] def ReplyRecvArm.callTakeLegs (arm : ReplyRecvArm) (lends : Bool) (capInfo : Nat) (Y : SystemState)
+@[inline] def ReplyRecvArm.callTakeLegs (_arm : ReplyRecvArm) (lends : Bool) (capInfo : Nat) (Y : SystemState)
     (c tid s : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (epId : SeLe4n.ObjId) (nextCode : Nat)
     (scS : SeLe4n.SchedContextId) (dh rh core : CoreId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
@@ -1662,7 +1662,7 @@ the transfer's report (read from the server's saved registers `rf`). -/
 
 /-- `ReplyRecvArm.callTakeLegs` with the reply's four inline words in place of
 the replier's register file (`deliverReplyRecvCapsFrameW`). -/
-@[inline] def ReplyRecvArm.callTakeLegsW (arm : ReplyRecvArm) (lends : Bool) (capInfo : Nat) (Y : SystemState)
+@[inline] def ReplyRecvArm.callTakeLegsW (_arm : ReplyRecvArm) (lends : Bool) (capInfo : Nat) (Y : SystemState)
     (c tid s : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (epId : SeLe4n.ObjId) (nextCode : Nat)
     (scS : SeLe4n.SchedContextId) (dh rh core : CoreId)
     (layout : SeLe4n.SyscallRegisterLayout) (len : Nat) (badge : Option SeLe4n.Badge)
@@ -2024,7 +2024,7 @@ theorem replyRecvOnCore_arm_callTakeCapsDelivered (arm : ReplyRecvArm) (lends : 
 /-- **The long Call take's writes before the server's own frame, over the
 arm**: as `ReplyRecvArm.callTakeLegs`, the caller's long frame with the
 replier's overflow words copied into its buffer (`deliverLongReplyRecvFrame`). -/
-@[inline] def ReplyRecvArm.callTakeLegsLong (arm : ReplyRecvArm) (lends : Bool) (capInfo : Nat) (Y : SystemState)
+@[inline] def ReplyRecvArm.callTakeLegsLong (_arm : ReplyRecvArm) (lends : Bool) (capInfo : Nat) (Y : SystemState)
     (c tid s : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (epId : SeLe4n.ObjId) (nextCode : Nat)
     (scS : SeLe4n.SchedContextId) (dh rh core : CoreId)
     (rf : SeLe4n.RegisterFile) (len : Nat) (badge : Option SeLe4n.Badge) : SystemState :=
@@ -2034,7 +2034,7 @@ replier's overflow words copied into its buffer (`deliverLongReplyRecvFrame`). -
 
 /-- `ReplyRecvArm.callTakeLegsLong` with the reply's four inline words in place
 of the replier's register file (`deliverLongReplyRecvFrameW`). -/
-@[inline] def ReplyRecvArm.callTakeLegsLongW (arm : ReplyRecvArm) (lends : Bool) (capInfo : Nat)
+@[inline] def ReplyRecvArm.callTakeLegsLongW (_arm : ReplyRecvArm) (lends : Bool) (capInfo : Nat)
     (Y : SystemState) (c tid s : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (epId : SeLe4n.ObjId)
     (nextCode : Nat) (scS : SeLe4n.SchedContextId) (dh rh core : CoreId) (len : Nat)
     (badge : Option SeLe4n.Badge) (m0 m1 m2 m3 : UInt64) : SystemState :=
@@ -2377,7 +2377,7 @@ arm**: the caller popped, blocked on the reply and linked, the server made
 ready, the arm's lend and the server's priority walk.  The faulted caller was
 answered before the receive (WS-SX SX32, seL4's `doReplyTransfer` before
 `handleRecv`), so nothing of the answer is left here. -/
-@[inline] def ReplyRecvArm.callFaultTakeLegs (arm : ReplyRecvArm) (lends : Bool) (Y : SystemState)
+@[inline] def ReplyRecvArm.callFaultTakeLegs (_arm : ReplyRecvArm) (lends : Bool) (Y : SystemState)
     (tid s : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (epId : SeLe4n.ObjId) (nextCode : Nat)
     (scS : SeLe4n.SchedContextId) (dh rh core : CoreId) : SystemState :=
   (PriorityInheritance.propagatePipChainCrossCore

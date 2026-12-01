@@ -557,7 +557,7 @@ private theorem filter_neither_length_add_le {α : Type} (p q : α → Bool) :
   | [] => by simp
   | x :: xs => by
     have ih := filter_neither_length_add_le p q xs
-    cases hp : p x <;> cases hq : q x <;> simp [List.filter_cons, hp, hq] <;> omega
+    cases hp : p x <;> cases hq : q x <;> simp [hp, hq] <;> omega
 
 /-- **A splice of a node with a parent edge takes an edge out**: the node's
 edges go and only its child edges are re-made, so its parent edge is the one

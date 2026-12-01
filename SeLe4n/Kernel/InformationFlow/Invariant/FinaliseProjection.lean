@@ -1216,15 +1216,6 @@ theorem TCB.scBindingScCode_eq_of_binding {a b : TCB}
   unfold TCB.schedContextBinding at e
   rwa [SchedContextBinding.scCode_ofCodes, SchedContextBinding.scCode_ofCodes] at e
 
-/-- A thread a donation return rebinds holds that context's code. -/
-theorem TCB.scBindingScCode_of_returnBinding {a : TCB} {s : SeLe4n.SchedContextId}
-    {n : Option SeLe4n.ThreadId} (h : a.schedContextBinding = donationReturnBinding s n) :
-    a.scBindingScCode = s.val + 1 := by
-  have e := congrArg SchedContextBinding.scCode h
-  unfold TCB.schedContextBinding at e
-  rw [SchedContextBinding.scCode_ofCodes] at e
-  rw [e]; cases n <;> rfl
-
 /-- **What a reply-blocked caller's cancel leaves in the caller's binding**
 (WS-ZA ZA6.34): the object table stays well formed, and the caller keeps its
 context code — the head cut keeps every context with its holder, clearing an
@@ -2417,9 +2408,7 @@ private theorem finaliseThenRetire_preserves_projection (ctx : LabelingContext)
     (hU : target ≠ 0 → ∀ w, untypedRecordsChild st w (SeLe4n.ObjId.ofNat (target - 1)) = true →
       objectObservable ctx observer w = false)
     (hK : target ≠ 0 → ∀ y, untypedRecordsChild st (SeLe4n.ObjId.ofNat (target - 1)) y = true →
-      objectObservable ctx observer y = false)
-    (hR : recorder ≠ 0 →
-      objectObservable ctx observer (SeLe4n.ObjId.ofNat (recorder - 1)) = false) :
+      objectObservable ctx observer y = false) :
     projectState ctx observer
         (retireFinalObject ec target recorder (finaliseFinalObject target st)) =
       projectState ctx observer st := by
@@ -2427,7 +2416,7 @@ private theorem finaliseThenRetire_preserves_projection (ctx : LabelingContext)
   have hUt := hF.getUntyped?
   rw [retireFinalObject_preserves_projection ctx observer ec target recorder hF.invExt hx
     (fun h0 w hw => hU h0 w (by unfold untypedRecordsChild at hw ⊢; rw [hUt] at hw; exact hw))
-    (fun h0 y hy => hK h0 y (by unfold untypedRecordsChild at hy ⊢; rw [hUt] at hy; exact hy)) hR,
+    (fun h0 y hy => hK h0 y (by unfold untypedRecordsChild at hy ⊢; rw [hUt] at hy; exact hy)),
     finaliseFinalObject_preserves_projection ctx observer target h hLc hx hW hBd hTF hSF hRF hFlow
       hValid hIdx hSet hBlockingChainHigh]
 
@@ -2483,9 +2472,7 @@ theorem retireFinalisedObject_preserves_projection (ctx : LabelingContext)
     (hU : target ≠ 0 → ∀ w, untypedRecordsChild st w (SeLe4n.ObjId.ofNat (target - 1)) = true →
       objectObservable ctx observer w = false)
     (hK : target ≠ 0 → ∀ y, untypedRecordsChild st (SeLe4n.ObjId.ofNat (target - 1)) y = true →
-      objectObservable ctx observer y = false)
-    (hR : recorder ≠ 0 →
-      objectObservable ctx observer (SeLe4n.ObjId.ofNat (recorder - 1)) = false) :
+      objectObservable ctx observer y = false) :
     projectState ctx observer (retireFinalisedObject ec target recorder st) =
       projectState ctx observer st := by
   rcases retireFinalisedObject_cases ec target recorder st with ⟨hN, hE⟩ | ⟨-, hE⟩
@@ -2495,7 +2482,7 @@ theorem retireFinalisedObject_preserves_projection (ctx : LabelingContext)
   rcases releaseFinalRegistration_cases target st with hE | ⟨ep, h0, hEp, hC, hRev⟩
   · rw [hE]
     exact finaliseThenRetire_preserves_projection ctx observer ec target recorder h hLc hx hW hBd
-      hTF hSF hRF hFlow hValid hIdx hSet hBlockingChainHigh hU hK hR
+      hTF hSF hRF hFlow hValid hIdx hSet hBlockingChainHigh hU hK
   -- WS-ZA ZA5.5: the release revokes the registration the endpoint records,
   -- which names that endpoint, hidden from the observer; it rewrites that
   -- endpoint alone, so every hypothesis, which reads threads, notifications,
@@ -2543,7 +2530,7 @@ theorem retireFinalisedObject_preserves_projection (ctx : LabelingContext)
     (by rw [hSetEq]; exact hSet) hBlockingChainHigh
     (fun h0 w hw => hU h0 w (by unfold untypedRecordsChild at hw ⊢; rw [hUt] at hw; exact hw))
     (fun h0 y hy => hK h0 y (by unfold untypedRecordsChild at hy ⊢; rw [hUt] at hy; exact hy))
-    hR).trans hP0
+    ).trans hP0
 
 -- ============================================================================
 -- §  The activation at entry exit

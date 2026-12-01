@@ -842,10 +842,8 @@ theorem schedule_preserves_computeMaxWaiterPriority
     (hOk : schedule st = .ok ((), st')) :
     PriorityInheritance.computeMaxWaiterPriority st' target
       = PriorityInheritance.computeMaxWaiterPriority st target := by
-  apply PriorityInheritance.computeMaxWaiterPriority_frame_per_field
-  · exact schedule_lookup_equiv st st' hObjInv hOk
-  · intro scId
-    exact schedule_getSchedContext?_eq st st' scId hObjInv hOk
+  exact PriorityInheritance.computeMaxWaiterPriority_frame_per_field _ _ _
+    (schedule_lookup_equiv st st' hObjInv hOk)
 
 -- ============================================================================
 -- WS-RC R5.B.2 (DEEP-SUSP-01): Plan-named substantive preservation theorems

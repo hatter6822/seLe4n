@@ -36,7 +36,7 @@ namespace FaultsStayParked
 /-- A step after which every thread held a TCB it held before. -/
 theorem of_tcb_back {st st' : SystemState}
     (h : ∀ (k : SeLe4n.ObjId) (t : TCB), st'.objects[k]? = some (.tcb t) →
-      st.objects[k]? = some (.tcb t)) : FaultsStayParked st st' := fun u tcb' hT hF H =>
+      st.objects[k]? = some (.tcb t)) : FaultsStayParked st st' := fun _ tcb' hT hF H =>
   H tcb' ((SystemState.getTcb?_eq_some_iff _ _ _).mpr
     (h _ _ ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT))) hF
 

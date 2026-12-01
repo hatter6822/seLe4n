@@ -10,8 +10,6 @@ namespace SeLe4n.Kernel
 
 open SeLe4n.Model
 
-set_option linter.unusedVariables false
-
 /-! ## AN3-E.1 (IPC-M05) — shared `transfer` / `transferRecv` helper note.
 
 The `storeObject_non_ep_non_tcb_preserves_ipcStateQueueMembershipConsistent`

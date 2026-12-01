@@ -541,7 +541,7 @@ theorem retireFinalObject_getSchedContext?_named (ec : CoreId) (target recorder 
 fields are untouched and the context its binding names stays
 (`retireFinalObject_getSchedContext?_named`). -/
 theorem retireFinalObject_schedKeyView (ec : CoreId) (target recorder : Nat) (st : SystemState)
-    (hObjInv : st.objects.invExt) (hI : ipcInvariantFull st) (hL : schedContextLinkInvariant st)
+    (hObjInv : st.objects.invExt)
     {t : SeLe4n.ThreadId} {x : TCB}
     (hx : (retireFinalObject ec target recorder st).getTcb? t = some x) :
     schedKeyView (retireFinalObject ec target recorder st) t = schedKeyView st t := by
@@ -613,7 +613,7 @@ theorem retireFinalObject_stepCovers (e ec : CoreId) (target recorder : Nat) (st
     unfold schedKeyView at hq
     cases hx : (retireFinalObject ec target recorder st).getTcb? t with
     | none => rw [hx] at hq; cases hq
-    | some x => exact retireFinalObject_schedKeyView ec target recorder st hObjInv hI hL hx
+    | some x => exact retireFinalObject_schedKeyView ec target recorder st hObjInv hx
   refine ⟨⟨fun c _ => .inr ⟨fun t ht => ⟨(hQ c t) ▸ ht, ?_⟩, by rw [hS],
       fun t _ kq hq => ⟨kq, ((hView t kq hq).symm.trans hq), Nat.le_refl _, Nat.le_refl _, rfl⟩⟩,
     reschedulePendingMonotone_of_scheduler_eq hS,
@@ -625,7 +625,7 @@ theorem retireFinalObject_stepCovers (e ec : CoreId) (target recorder : Nat) (st
   cases hx : (retireFinalObject ec target recorder st).getTcb? t with
   | none => rw [hx] at ht; cases ht
   | some x =>
-    exact ⟨(retireFinalObject_schedKeyView ec target recorder st hObjInv hI hL hx).symm,
+    exact ⟨(retireFinalObject_schedKeyView ec target recorder st hObjInv hx).symm,
       candidacyNotGained_of_eq
         (retireFinalObject_budgetEligibleView ec target recorder st hObjInv hI hL hx).symm⟩
 
@@ -694,9 +694,7 @@ def placedThreadsHaveTcbs (st : SystemState) : Prop :=
 lives at `X` nor names `X` as its scheduling context. -/
 theorem schedKeyView_eq_of_slotUnread {pre post : SystemState} {X : SeLe4n.ObjId}
     (hFrame : ∀ oid, oid ≠ X → keyInputsOf post.objects[oid]? = keyInputsOf pre.objects[oid]?)
-    {t : SeLe4n.ThreadId} (ht : t.toObjId ≠ X)
-    (hNo : ∀ tcb, pre.getTcb? t = some tcb → ∀ sc, tcb.schedContextBinding.scId? = some sc →
-      sc.toObjId ≠ X) :
+    {t : SeLe4n.ThreadId} (ht : t.toObjId ≠ X) :
     schedKeyView post t = schedKeyView pre t := by
   have hT := getTcb?_keyFields_of_keyInputsOf (hFrame _ ht)
   unfold schedKeyView
@@ -776,10 +774,7 @@ theorem stepCovers_of_freshSlot (e : CoreId) {pre post : SystemState} {X : SeLe4
     stepCovers e pre post := by
   have hKeyNe : ∀ t, t.toObjId ≠ X → schedKeyView post t = schedKeyView pre t := by
     intro t ht
-    refine schedKeyView_eq_of_slotUnread hFrame ht ?_
-    intro tcb hT sc hsc hEq
-    obtain ⟨sco, hSo⟩ := hBi t tcb sc ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hsc
-    rw [hEq, hAbs] at hSo; cases hSo
+    exact schedKeyView_eq_of_slotUnread hFrame ht
   refine ⟨fun c _ => Or.inr ⟨fun t ht => ?_, by rw [hSched], fun t ht => ?_⟩,
     fun c _ hc => by rw [hSched]; exact hc, currentKeptOffCore_of_eq fun c _ => by rw [hSched],
     residentKeptOffCore_of_eq hRes, banksKeptOffCore_of_eq hBk,

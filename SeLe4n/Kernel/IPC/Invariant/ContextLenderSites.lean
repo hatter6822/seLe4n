@@ -52,21 +52,6 @@ theorem contextStackLinksShrink_updateSchedContext (st : SystemState)
     · simp [objStackPrev] at hx
     · simp [objStackCaller] at hl
 
-/-- A reply object rewritten in its slot with its `prev` and caller kept. -/
-theorem contextStackLinksShrink_storeReplyWith (st : SystemState) (rid : SeLe4n.ReplyId)
-    (f : Reply → Reply) (hInv : st.objects.invExt)
-    (hf : ∀ r, (f r).prev = r.prev ∧ (f r).caller = r.caller) :
-    contextStackLinksShrink st (st.storeReplyWith rid.toObjId f) := by
-  cases hO : st.objects[rid.toObjId]? with
-  | none => unfold SystemState.storeReplyWith; rw [hO]; exact .refl _
-  | some o =>
-    cases o with
-    | reply r =>
-      exact contextStackLinksShrink_storeReply hInv
-        ((SystemState.getReply?_eq_some_iff _ _ _).mpr hO) (SystemState.storeObject_reply_eq_storeReplyWith hO f)
-        (.inr (hf r).1) (.inr (hf r).2)
-    | _ => unfold SystemState.storeReplyWith; rw [hO]; exact .refl _
-
 /-! ### The in-place reply legs -/
 
 /-- **The in-place reply leg's shape is a links shrink**: two thread writes, a

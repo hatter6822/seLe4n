@@ -253,9 +253,6 @@
  "ak9a_05_mmioReadByte_accepts_uart": {
   "tests/Ak9PlatformSuite.lean": 2
  },
- "ak9a_06_mmioRead_alias_matches_byte": {
-  "tests/Ak9PlatformSuite.lean": 2
- },
  "ak9a_07_mmioRead32_positive_success": {
   "tests/Ak9PlatformSuite.lean": 2
  },
@@ -658,7 +655,8 @@
   "scripts/test_tier3_invariant_surface.sh": 2
  },
  "storeObject_scheduler_eq_z7": {
-  "SeLe4n/Kernel/IPC/Operations/Endpoint.lean": 1
+  "SeLe4n/Kernel/IPC/Operations/Endpoint.lean": 1,
+  "scripts/theorem_liveness_pins.txt": 1
  },
  "test_AK8_E_bound_missing_sc_is_objectNotFound": {
   "tests/Ak8CoverageSuite.lean": 2

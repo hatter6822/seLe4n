@@ -328,15 +328,15 @@ theorem resolveEffectivePrioDeadline_fst_eq_boostedPriority
   cases hb : tcb.schedContextBinding with
   | unbound =>
     cases hboost : tcb.pipBoost <;>
-      simp [resolveEffectivePrioDeadline, TCB.boostedPriority, hb, hboost]
+      simp [resolveEffectivePrioDeadline, TCB.boostedPriority, hboost]
   | bound scId =>
     cases hsc : st.getSchedContext? scId <;>
       cases hboost : tcb.pipBoost <;>
-        simp [resolveEffectivePrioDeadline, TCB.boostedPriority, hb, hsc, hboost]
+        simp [resolveEffectivePrioDeadline, TCB.boostedPriority, hboost]
   | donated scId owner =>
     cases hsc : st.getSchedContext? scId <;>
       cases hboost : tcb.pipBoost <;>
-        simp [resolveEffectivePrioDeadline, TCB.boostedPriority, hb, hsc, hboost]
+        simp [resolveEffectivePrioDeadline, TCB.boostedPriority, hboost]
 
 /-- WS-OD (v0.35.3): the base-priority half of `resolveEffectivePrioDeadline`
 **is** `SystemState.threadBasePriority`, unconditionally.  This is the pin that
@@ -352,15 +352,15 @@ theorem resolveEffectivePrioDeadline_fst_eq_threadBasePriority
   cases hb : tcb.schedContextBinding with
   | unbound =>
     cases hboost : tcb.pipBoost <;>
-      simp [resolveEffectivePrioDeadline, SystemState.threadBasePriority, hb, hboost]
+      simp [resolveEffectivePrioDeadline, SystemState.threadBasePriority, hboost]
   | bound scId =>
     cases hsc : st.getSchedContext? scId <;>
       cases hboost : tcb.pipBoost <;>
-        simp [resolveEffectivePrioDeadline, SystemState.threadBasePriority, hb, hsc, hboost]
+        simp [resolveEffectivePrioDeadline, SystemState.threadBasePriority, hboost]
   | donated scId owner =>
     cases hsc : st.getSchedContext? scId <;>
       cases hboost : tcb.pipBoost <;>
-        simp [resolveEffectivePrioDeadline, SystemState.threadBasePriority, hb, hsc, hboost]
+        simp [resolveEffectivePrioDeadline, SystemState.threadBasePriority, hboost]
 
 -- WS-RR (`v0.35.133`) tombstone: `resolveEffectivePrioDeadline_fst_of_donated`
 -- lived here.  Its conclusion is now `resolveEffectivePrioDeadline_fst_eq_boostedPriority`
@@ -409,10 +409,10 @@ This is the canonical call-side API for any consumer that wants to read
 
 /-- WS-ZA ZA4.5: the effective parameters read no run-queue link. -/
 theorem effectiveSchedParams_of_objectsAgreeOffRunLinks
-    (st st' : SystemState) (tcb : TCB) (h : st'.objectsAgreeOffRunLinks st) :
+    (st st' : SystemState) (tcb : TCB) :
     effectiveSchedParams st' tcb = effectiveSchedParams st tcb := by
   unfold effectiveSchedParams
-  simp only [h.getSchedContext?]
+  simp only
 
 /-- R5.C: `effectiveSchedParams` agrees with `resolveEffectivePrioDeadline`
 on the `(priority, deadline)` pair. The third component (`domain`) is
@@ -493,8 +493,6 @@ back to. -/
   | none     => ⟨0⟩  -- defensive fallback
 
 section
-set_option linter.unusedSimpArgs false
-
 /-- AK2-A/AK2-B bridge: the bucket a thread is keyed by **is** the priority
 selection reads.
 
@@ -1317,7 +1315,7 @@ theorem chooseBestRunnableEffective_unbound_equiv
         have ⟨hUnb, hNoPip⟩ := hAllUnbound tid hMem tcb hT
         rw [hT]
         simp [hasSufficientBudget_unbound st tcb hUnb, Bool.and_true,
-              resolveEffectivePrioDeadline, hUnb, hNoPip]
+              resolveEffectivePrioDeadline, hNoPip]
         apply ih
         intro t hMemRest
         exact hAllUnbound t (List.mem_cons_of_mem _ hMemRest)
@@ -1616,7 +1614,7 @@ and one lookup instead of one per core (`runnableOnSomeCore_eq_impl`). -/
       · rintro ⟨c, _, hc⟩; rw [hc]; exact ⟨by omega, c.isLt⟩
       · rintro ⟨h0, hle⟩
         exact ⟨⟨tcb.runCoreCode - 1, by omega⟩, SeLe4n.Kernel.Concurrency.mem_allCores _,
-          by simp only []; omega⟩
+          by simp only; omega⟩
     | _ => simp [SystemState.queuedOn, SystemState.getTcb?, h]
 
 /-- WS-SM SM5.D.4 (audit-pass-2 / Codex-P2): is `tid` the *current* (running)
@@ -3047,7 +3045,7 @@ Proven equal (`wakeThread_eq_impl`). -/
   unfold wakeThread wakeThreadImpl
   cases st.getTcb? tid with
   | none => rfl
-  | some _ => simp only []; split <;> rfl
+  | some _ => simp only; split <;> rfl
 
 /-- WS-SM SM5.C.5 (audit-pass-3; selection-aligned since PR #880 round 7): does
 the budget-eligible candidate `tid` outrank core `c`'s current thread — in the
@@ -3130,11 +3128,6 @@ theorem candidateOutranksCurrentOnCore_eq_isBetterCandidate (st : SystemState)
   unfold candidateOutranksCurrentOnCore
   simp only [hCur, hCurTcb, hTidTcb]
 
-theorem resolveEffectivePrioDeadline_fst_raisedBy (st : SystemState) (tcb : TCB) :
-    (resolveEffectivePrioDeadline st tcb).1 = tcb.priority.raisedBy tcb.pipBoost := by
-  unfold resolveEffectivePrioDeadline
-  cases tcb.schedContextBinding <;> simp only <;> split <;> rfl
-
 /-- WS-ZA ZA5.2: `isBetterCandidate` over the words its arguments wrap. -/
 @[inline] def isBetterCandidateCode (incPrio incDeadline chalPrio chalDeadline : Nat) : Bool :=
   if chalPrio > incPrio then true
@@ -3178,7 +3171,7 @@ def candidateOutranksCurrentOnCoreImpl (st : SystemState) (c : CoreId)
       cases st.getTcb? tid with
       | none => rfl
       | some tidTcb =>
-        simp only [resolveEffectivePrioDeadline, resolveEffectivePrioDeadline_fst_raisedBy,
+        simp only [resolveEffectivePrioDeadline,
           isBetterCandidateCode, isBetterCandidate]
         rfl
 

@@ -223,7 +223,7 @@ def KernelObject.unshareImpl : KernelObject → KernelObject
   cases o
   case cnode c =>
     have hC : unshareSlotCell = id := funext unshareSlotCell_eq
-    simp only [KernelObject.unshare, KernelObject.unshareImpl, hC, hId, hIdN, Array.map_id, opaqueId,
+    simp only [KernelObject.unshare, KernelObject.unshareImpl, hC, hIdN, Array.map_id, 
       KernelObject.cnode.injEq]
     exact CNode.ext_of_fields rfl rfl rfl rfl rfl rfl
   case vspaceRoot v =>
@@ -241,8 +241,7 @@ def KernelObject.unshareImpl : KernelObject → KernelObject
       KernelObject.tcb.injEq]
     exact (TCB.with_spaceSpare t _).symm
   all_goals
-    simp only [KernelObject.unshare, KernelObject.unshareImpl, hId, hIdN, Array.map_id, opaqueId,
-      RHTable.unshare]
+    simp only [KernelObject.unshare, KernelObject.unshareImpl, opaqueId]
 
 /-- **An object built from constant fields, given its own cells where it is
 built**: the identity (`unshare`).  A carve's default endpoint or notification

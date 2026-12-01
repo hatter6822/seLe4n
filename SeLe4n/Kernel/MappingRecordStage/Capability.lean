@@ -334,33 +334,6 @@ theorem pageTableMap_objects_invExt {tableId rootId : SeLe4n.ObjId} {vaddr : SeL
   exact storeObject_preserves_objects_invExt _ _ _ _
     (by rw [Architecture.recordPhysicalWrites_objects]; exact hI1) hS2
 
-/-- The page-table removal stores the table and, when its root still holds it,
-the root. -/
-theorem pageTableUnmap_objects_invExt {tableId : SeLe4n.ObjId} {st st' : SystemState}
-    (hI : st.objects.invExt) (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) :
-    st'.objects.invExt := by
-  unfold Architecture.pageTableUnmap at h
-  cases hT : st.getPageTable? tableId with
-  | none => rw [hT] at h; cases h
-  | some table =>
-    rw [hT] at h
-    simp only at h
-    split at h
-    · cases h; exact hI
-    · split at h
-      · exact storeObject_preserves_objects_invExt _ _ _ _ hI h
-      · split at h
-        · cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
-          | error e => rw [hS1] at h; cases h
-          | ok p =>
-            obtain ⟨⟨⟩, st1⟩ := p
-            rw [hS1] at h
-            have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hI hS1
-            exact storeObject_preserves_objects_invExt _ _ _ _
-              (by rw [Architecture.tlbInvalidateAsidBroadcast_objects,
-                Architecture.recordPhysicalWrites_objects]; exact hI1) h
-        · exact storeObject_preserves_objects_invExt _ _ _ _ hI h
-
 theorem pageTableMap_mappingStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     MappingStage st st' :=

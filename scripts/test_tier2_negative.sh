@@ -522,4 +522,14 @@ run_check_with_timeout "TRACE" lake exe state_hold_gate
 # declaration's, an image module's initializer or a class-(2) root's.
 run_check_with_timeout "TRACE" python3 "${SCRIPT_DIR}/check_compiled_reach.py"
 
+# The theorem-liveness gate (WS-SX SX46, D74): every hand-written theorem of
+# the kernel library outside the frozen stack is reached, along the reference
+# graph the built environment records (`getUsedConstants`), from a root taken
+# from code alone -- every non-theorem constant, instance and `@[csimp]`
+# lemma, the `SeLe4n.Testing` censuses, `Main`, what each test module names
+# (its constants and its `.ilean`), and the declarations a positive tier anchor
+# matches -- or is pinned in `scripts/theorem_liveness_pins.txt` with its
+# reason, compared both ways (shrink-only), with its planted witnesses.
+run_check_with_timeout "TRACE" python3 "${SCRIPT_DIR}/check_theorem_liveness.py"
+
 finalize_report

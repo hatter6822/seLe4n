@@ -1051,7 +1051,7 @@ theorem finaliseThreadUnbindNotification_closed (P : SystemState → Prop)
         simp only [beq_iff_eq] at hB
         refine hUnbind _ st n tid h hN ?_ ?_ hIn
         · unfold Notification.boundTCB; rw [hB]; exact threadOfOptCode_succ tid
-        · rw [hc]; simp only [SeLe4n.ObjId.val]; omega
+        · rw [hc]; simp only; omega
 
 /-- **A property the notification and endpoint cancels and the reply cancel keep
 holds after `finaliseThreadCancel`.** -/
@@ -1098,9 +1098,9 @@ theorem finaliseThreadUnbindSchedContext_closed (P : SystemState → Prop)
   split
   · rename_i t hT
     cases hM : s.getSchedContext? ⟨t.scBindingScCode - 1⟩ with
-    | none => simp only [hM, Bool.and_false, Bool.false_eq_true, ↓reduceIte]; exact h4
+    | none => simp only [Bool.and_false, Bool.false_eq_true, ↓reduceIte]; exact h4
     | some sc =>
-      simp only [hM]
+      simp only
       split
       · rename_i hG
         simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, beq_iff_eq] at hG
@@ -1489,7 +1489,7 @@ theorem asidTable {st st' : SystemState} (h : onlyObjectsSchedulerCoreHoldsDiffe
 theorem releaseCores (st : SystemState) (t : SeLe4n.ThreadId) :
     onlyObjectsSchedulerCoreHoldsDiffer (finaliseThreadReleaseCores st t) st := by
   unfold onlyObjectsSchedulerCoreHoldsDiffer finaliseThreadReleaseCores
-  simp only []
+  simp only
   rw [MachineState.releaseThread, MachineState.releaseThreadOnCores_fields]
 
 end onlyObjectsSchedulerCoreHoldsDiffer
@@ -1655,7 +1655,7 @@ theorem roots_iff {st st' : SystemState} (h : finaliseWriteAny st st') (oid : Se
 
 /-- A store at a key holding a writable object, of its like. -/
 theorem of_insert {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObject}
-    (hInv : st.objects.invExt) (hPre : st.objects[k]? = some o) (hW : finaliseWritableAny o)
+    (hPre : st.objects[k]? = some o) (hW : finaliseWritableAny o)
     (hT : o'.objectType = o.objectType) (hS : o'.tcbSlots = o.tcbSlots)
     (hAt : st'.objects[k]? = some o')
     (hNe : ∀ oid, oid ≠ k → st'.objects[oid]? = st.objects[oid]?) :
@@ -1767,7 +1767,7 @@ theorem storeObject {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObje
   have hOldNR : ∀ r, o ≠ .vspaceRoot r := by
     intro r e; subst e; exact hW.not_vspaceRoot rfl
   refine ⟨storeObject_cdt_eq st st' k o' h, ?_, storeObject_preserves_objects_invExt st st' k o' hInv h,
-    finaliseWriteAny.of_insert hInv hPre hW hT hS (storeObject_objects_eq st st' k o' hInv h)
+    finaliseWriteAny.of_insert hPre hW hT hS (storeObject_objects_eq st st' k o' hInv h)
       (fun oid hne => storeObject_objects_ne st st' k oid o' hne hInv h),
     .storeObject_sameKind h hPre hT.symm⟩
   rw [storeObject_asidTable_non_vspaceRoot st st' k o' hNR h, hPre]
@@ -2208,7 +2208,7 @@ theorem unbindSchedContextNotification (st : SystemState) (s : SeLe4n.SchedConte
   · exact .refl hInv
   · split
     · exact .refl hInv
-    · dsimp only []
+    · dsimp only
       have h1 := updateSchedContext st s (fun c => { c with notificationCode := 0 }) hInv
         (fun _ => rfl)
       split
@@ -2643,7 +2643,7 @@ theorem unbindSchedContextNotification (st : SystemState) (s : SeLe4n.SchedConte
   · exact refl _
   · split
     · exact refl _
-    · dsimp only []
+    · dsimp only
       have h1 := updateSchedContext st s (fun c => { c with notificationCode := 0 }) hInv
       have i1 := SystemState.updateSchedContext_preserves_objects_invExt st s
         (fun c => { c with notificationCode := 0 }) hInv
@@ -2893,7 +2893,7 @@ theorem unstack {s s1 : SystemState} {x : SeLe4n.ObjId}
     rw [SystemState.updateSchedContext_eq_of_some hG]
     have hI := f1.invExt
     exact ⟨rfl, rfl, RHTable_insert_preserves_invExt _ _ _ hI,
-      finaliseWriteAny.of_insert (o' := .schedContext { y with scReply := none }) hI
+      finaliseWriteAny.of_insert (o' := .schedContext { y with scReply := none })
         ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
         (Or.inl (finaliseWritable_schedContext y)) rfl rfl
         (by dsimp only; rw [RHTable_getElem?_eq_get?]
@@ -2927,7 +2927,7 @@ theorem cutUnstack {s s1 : SystemState} {scId : SeLe4n.SchedContextId}
     have hI := f1.invExt
     exact ⟨rfl, rfl, RHTable_insert_preserves_invExt _ _ _ hI,
       finaliseWriteAny.of_insert
-        (o' := .schedContext { y with scReply := none }) hI
+        (o' := .schedContext { y with scReply := none })
         ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
         (Or.inl (finaliseWritable_schedContext y)) rfl rfl
         (by dsimp only; rw [RHTable_getElem?_eq_get?]
@@ -3320,7 +3320,7 @@ theorem finaliseFinalObject_cdt (target : Nat) (st : SystemState) :
       · exact h
       · split
         · exact h
-        · dsimp only []
+        · dsimp only
           split
           · exact (hC ((hM _ _ _).trans (hS _ _ _))).trans h
           · exact (hC (hS _ _ _)).trans h)

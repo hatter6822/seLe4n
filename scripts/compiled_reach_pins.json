@@ -1225,7 +1225,6 @@
   "SeLe4n.Kernel.insertTcb_runQueueStage._auto_1",
   "SeLe4n.Kernel.insertTcb_runQueueStage._auto_3",
   "SeLe4n.Kernel.insertTcb_runQueueStage._auto_5",
-  "SeLe4n.Kernel.insertTcb_runQueueStage._auto_7",
   "SeLe4n.Kernel.instBEqBandwidth",
   "SeLe4n.Kernel.instCoeHeadRetypeTargetObjId",
   "SeLe4n.Kernel.instDecidableDonationReturnWritesKind",

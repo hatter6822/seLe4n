@@ -439,7 +439,7 @@ def mapPage (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
   | none => some { root with mappings := root.mappings.insert vaddr (paddr, perms) }
 
 /-- **PR #845 review (P2)**: every physical address installed by `mapPage` is
-page-aligned.  The structural counterpart to `mapPage_wxCompliant` — stated
+page-aligned.  The structural counterpart to `VSpaceRoot_mapPage_wxCompliant` — stated
 about the *stored* mapping, so it is the property downstream consumers (the
 SM7.D cache-maintenance operands, which the HAL rounds down to the containing
 page) actually need. -/
@@ -977,7 +977,7 @@ theorem VSpaceRoot.beq_refl (a : VSpaceRoot) (hExt : a.mappings.invExt) :
   apply Array.foldl_induction (motive := fun _ acc => acc = true)
   · rfl
   · intro i acc hAcc
-    simp only []
+    simp only
     split
     · exact hAcc
     · rename_i e hSlot
@@ -1317,7 +1317,7 @@ theorem occupied_set (cells : Array (Option Capability)) (i : Nat) (v : Option C
   unfold SlotOccupancy.occupied
   rw [Array.getD_eq_getD_getElem?, Array.getD_eq_getD_getElem?, Array.getElem?_set]
   by_cases e : i = j
-  · subst e; simp [h]
+  · subst e; simp
   · simp [e, Ne.symm e]
 
 theorem occupied_setIfInBounds (cells : Array (Option Capability)) (i : Nat)
@@ -1330,7 +1330,7 @@ theorem occupied_setIfInBounds (cells : Array (Option Capability)) (i : Nat)
   · subst e
     by_cases h : i < cells.size
     · simp [h]
-    · simp [h, Array.getElem?_eq_none (Nat.le_of_not_lt h)]
+    · simp [h]
   · simp [e, Ne.symm e]
 
 /-- WS-ZA ZA5.4 part 26: **filling slot `i` keeps the occupancy links agreeing**. -/
@@ -1493,7 +1493,7 @@ passing `cap` as a literal never builds it. -/
       cap.mapped, cap.freeIndex, cap.cnodeGuard, cap.cnodeGuardSize⟩
     (fun r => Capability.overwrite r cap.target cap.rights cap.badgeWord cap.badged cap.mapAsid
       cap.mapVaddr cap.mapEpoch cap.mapped cap.freeIndex cap.cnodeGuard cap.cnodeGuardSize)
-    (fun r => Capability.overwrite_eq _ _ _ _ _ _ _ _ _ _ _ _)
+    (fun _ => Capability.overwrite_eq _ _ _ _ _ _ _ _ _ _ _ _)
     (fun _ => Capability.ofFields cap.target cap.rights cap.badgeWord cap.badged cap.mapAsid
       cap.mapVaddr cap.mapEpoch cap.mapped cap.freeIndex cap.cnodeGuard cap.cnodeGuardSize)
       (Capability.ofFields_eq _ _ _ _ _ _ _ _ _ _ _)
@@ -1725,7 +1725,7 @@ theorem recordMappingCells_eq (node : CNode) (slot : SeLe4n.Slot) (asid : SeLe4n
       simp only [Array.getElem_modify, Array.getElem_set]
       split
       · next e => subst e; simp [hL, cellWithMapping, Capability.setMapped_eq]
-      · next e => simp [Ne.symm e]
+      · next e => simp
 
 /-- **The CNode with slot `slot`'s capability recording no mapping**
 (`cspaceClearFrameMapping`'s write, seL4's `performPageInvocationUnmap`
@@ -1822,7 +1822,7 @@ theorem clearMappingCells_eq (node : CNode) (slot : SeLe4n.Slot) :
       simp only [Array.getElem_modify, Array.getElem_set]
       split
       · next e => subst e; simp [hL, cellWithoutMapping]
-      · next e => simp [Ne.symm e]
+      · next e => simp
 
 /-- WS-ZA ZA5.4 part 13: **the CNode with slot `slot`'s capability holding free
 index `idx`** — the write a carve makes to the capability it was invoked
@@ -1919,7 +1919,7 @@ theorem setFreeIndexCells_eq (node : CNode) (slot : SeLe4n.Slot) (idx : Nat) :
       simp only [Array.getElem_modify, Array.getElem_set]
       split
       · next e => subst e; simp [hL, cellWithFreeIndex]
-      · next e => simp [Ne.symm e]
+      · next e => simp
 
 /-- WS-ZA ZA5.3: a CNode of the given geometry holding `xs`, inserted in order
 (the last capability at a repeated slot wins); a slot at or past

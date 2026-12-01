@@ -685,7 +685,7 @@ theorem busyReplyHolder?_recvReplyLookup?_of_resolveRecvReplyId_ok
   unfold resolveRecvReplyId at h
   unfold recvReplyLookup?
   cases hA : receiveReplyAddr? decoded with
-  | none => simp [hA, busyReplyHolder?]
+  | none => simp [busyReplyHolder?]
   | some replyAddr =>
   simp only [hA] at h ⊢
   cases hL : lookupReplyCap { gate with capAddr := replyAddr } st with
@@ -1083,7 +1083,7 @@ theorem recvBusyReplyHolderCode_eq_zero_of_replyFlowDenied {ctx : LabelingContex
     recvBusyReplyHolderCode ctx tid gate decoded st = 0 := by
   unfold recvBusyReplyHolderCode
   rw [receiveReplyAddr?_of_replyRecv' hRR]
-  simp only []
+  simp only
   unfold resolveReplyRecvReply at hRes
   cases hL : lookupReplyCap { gate with capAddr := decoded.replyCPtr } st with
   | error lf => simp [hL] at hRes
@@ -1515,7 +1515,7 @@ borrowed: every arm calls the one copy, and the arm keeps its state unshared. -/
       sid == .serviceRegister || sid == .serviceRevoke || sid == .serviceQuery
   | .irqHandler _ =>
       sid == .irqHandlerAck || sid == .irqHandlerSetNotification || sid == .irqHandlerClear
-  | .cnodeSlotWord word => false
+  | .cnodeSlotWord _ => false
 
 /-- **The answer to a capability of the right type without the syscall's
 right.**  seL4's `decodeInvocation` refuses an endpoint or notification
@@ -1726,7 +1726,7 @@ theorem receiveReplyFaultsW_eq (gate : SyscallGate) (decoded : SyscallDecodeResu
 capability fault: the refusal is `lookupReplyCap`'s failure at the address
 `receiveReplyAddr?` reads (seL4-MCS's `lookupReply`). -/
 theorem resolveRecvReplyId_failedLookup (gate : SyscallGate) (decoded : SyscallDecodeResult)
-    (st : SystemState) (w : Bool) (lf : LookupFault) (hSid : decoded.syscallId = .receive)
+    (st : SystemState) (w : Bool) (lf : LookupFault)
     (h : resolveRecvReplyId gate decoded st = .error (.failedLookup w lf)) :
     ∃ replyAddr, receiveReplyFaults gate decoded st (.failedLookup w lf) = some (replyAddr, lf) := by
   unfold resolveRecvReplyId at h
@@ -1770,7 +1770,7 @@ theorem resolveReplyRecvReply_failedLookup (gate : SyscallGate) (decoded : Sysca
 /-- A receive whose reply capability resolved raises no reply fault. -/
 theorem receiveReplyFault?_of_resolveRecvReplyId_ok (gate : SyscallGate)
     (decoded : SyscallDecodeResult) (st : SystemState) (r : Option SeLe4n.ReplyId)
-    (hSid : decoded.syscallId = .receive) (h : resolveRecvReplyId gate decoded st = .ok r) :
+    (h : resolveRecvReplyId gate decoded st = .ok r) :
     receiveReplyFault? gate decoded st = none := by
   unfold receiveReplyFault?
   unfold resolveRecvReplyId at h
@@ -1786,7 +1786,7 @@ theorem receiveReplyFault?_of_resolveRecvReplyId_ok (gate : SyscallGate)
 or not the reply it names is free. -/
 theorem receiveReplyFault?_of_recvReplyLookup?_some (gate : SyscallGate)
     (decoded : SyscallDecodeResult) (st : SystemState) (rid : SeLe4n.ReplyId)
-    (hSid : decoded.syscallId = .receive) (h : recvReplyLookup? gate decoded st = some rid) :
+    (h : recvReplyLookup? gate decoded st = some rid) :
     receiveReplyFault? gate decoded st = none := by
   unfold recvReplyLookup? at h
   unfold receiveReplyFault?
@@ -3007,17 +3007,17 @@ theorem resolveCallerCapSlotK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
   cases st.getTcb? callerTid with
   | none => rfl
   | some callerTcb =>
-    simp only []
+    simp only
     rw [lookupSlotK_eq]
     cases lookupSlot callerTcb addr st with
     | error f => simp only [LookupFault.ofWords_word]
     | ok ref =>
       obtain ⟨cnode, slot⟩ := ref
-      simp only []
+      simp only
       cases SystemState.lookupSlotCap st { cnode := cnode, slot := slot } with
       | none => rfl
       | some cap =>
-        simp only []
+        simp only
         by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true
         · simp only [hIdle, ↓reduceIte]
         · by_cases hR : cap.admitsRight right = true
@@ -3133,7 +3133,7 @@ theorem resolveDeclassifyTargetK_eq {α : Type} (tid : SeLe4n.ThreadId) (xc : Na
   cases callerExtraCapAddr? st tid xc 0 with
   | none => rfl
   | some addr =>
-    simp only []
+    simp only
     rw [resolveCallerCapObjectK_eq]
     cases resolveCallerCapObject tid addr declassifyTargetRight st with
     | error e => rfl
@@ -3159,7 +3159,7 @@ theorem resolveDeclassifySignalTargetK_eq {α : Type} (tid : SeLe4n.ThreadId) (x
   | error e => rfl
   | ok r =>
     obtain ⟨cap, oid⟩ := r
-    simp only []
+    simp only
     split <;> rfl
 
 /-- WS-SX SX6.7: the argument capability number a service-registry
@@ -3245,13 +3245,13 @@ theorem resolveServiceEndpointK_eq {α : Type} (sid : SyscallId) (tid : SeLe4n.T
   cases callerExtraCapAddr? st tid xc 0 with
   | none => rfl
   | some addr =>
-    simp only []
+    simp only
     rw [resolveCallerCapObjectK_eq]
     cases resolveCallerCapObject tid addr (syscallRequiredRight sid) st with
     | error e => rfl
     | ok r =>
       obtain ⟨cap, epId⟩ := r
-      simp only []
+      simp only
       split <;> rfl
 
 /-- **WS-SX SX6.7: a service-registry arm on its endpoint**: the endpoint
@@ -3322,17 +3322,17 @@ theorem resolveSchedControlConfigureTargetK_eq {α : Type} (callerTid : SeLe4n.T
   cases st.getTcb? callerTid with
   | none => rfl
   | some callerTcb =>
-    simp only []
+    simp only
     rw [lookupSlotK_eq]
     cases lookupSlot callerTcb scCPtr st with
     | error f => simp only [LookupFault.ofWords_word]
     | ok ref =>
       obtain ⟨cnode, slot⟩ := ref
-      simp only []
+      simp only
       cases SystemState.lookupSlotCap st { cnode := cnode, slot := slot } with
       | none => rfl
       | some cap =>
-        simp only []
+        simp only
         by_cases hI : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true
         · simp only [hI, ↓reduceIte]
         · simp only [hI, Bool.false_eq_true, ↓reduceIte]
@@ -3390,26 +3390,26 @@ theorem resolveSetSpaceAtK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
   cases st.getTcb? callerTid with
   | none => rfl
   | some callerTcb =>
-    simp only []
+    simp only
     rw [lookupSlotK_eq]
     cases lookupSlot callerTcb cnAddr st with
     | error f => simp only [LookupFault.ofWords_word]
     | ok cnSrc =>
-      simp only []
+      simp only
       by_cases hC : cspaceRootSourceAdmitted st cnSrc args.cspaceRootData = true
       · simp only [hC, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
         rw [lookupSlotK_eq]
         cases lookupSlot callerTcb vrAddr st with
         | error f => simp only [LookupFault.ofWords_word]
         | ok vrSrc =>
-          simp only []
+          simp only
           by_cases hV : vspaceRootSourceAdmitted st vrSrc = true
           · simp only [hV, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
             rw [lookupSlotK_eq]
             cases lookupSlot callerTcb fhAddr st with
             | error f => simp only [LookupFault.ofWords_word]
             | ok fhSrc =>
-              simp only []
+              simp only
               by_cases hF : faultHandlerSourceAdmitted st fhSrc = true
               · simp only [hF, ↓reduceIte]
               · simp only [hF, Bool.false_eq_true, ↓reduceIte]
@@ -3454,7 +3454,7 @@ theorem resolveVSpaceMapFrameK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
   cases st.getTcb? callerTid with
   | none => rfl
   | some callerTcb =>
-    simp only []
+    simp only
     simp only [syscallLookupArgumentCap, KernelError.argumentCapRefusal, syscallLookupCap,
       syscallResolveCap, SyscallGate.lookupSlot_mk]
     rw [lookupSlotK_eq]
@@ -3462,20 +3462,20 @@ theorem resolveVSpaceMapFrameK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
     | error f => simp only [LookupFault.ofWords_word, KernelError.forArgumentCap]
     | ok ref =>
       obtain ⟨cnode, slot⟩ := ref
-      simp only []
+      simp only
       cases SystemState.lookupSlotCap st { cnode := cnode, slot := slot } with
       | none => rfl
       | some cap =>
-        simp only []
+        simp only
         by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true
         · simp only [hIdle, ↓reduceIte, KernelError.forArgumentCap]
-        · simp only [hIdle, Bool.false_eq_true, ↓reduceIte, Capability.admitsRight_none]
+        · simp only [hIdle, Bool.false_eq_true, ↓reduceIte]
           cases cap.target with
           | object fid =>
-            simp only []
+            simp only
             cases st.getFrame? fid with
             | none => rfl
-            | some frame => simp only [hRes]
+            | some frame => simp only
           | _ => rfl
 
 /-- **The source facts the `.tcbSetSpace` arm rests on**: the CSpace root's
@@ -3589,21 +3589,21 @@ theorem resolveIssuingSlotsAtK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
   cases st.getTcb? callerTid with
   | none => rfl
   | some callerTcb =>
-    simp only []
+    simp only
     rw [lookupSlotK_eq]
     cases lookupSlot callerTcb srcAddr st with
     | error f => simp only [LookupFault.ofWords_word]
     | ok src =>
-      simp only []
+      simp only
       rw [lookupSlotK_eq]
       cases lookupSlot callerTcb rootAddr st with
       | error f => simp only [LookupFault.ofWords_word]
       | ok rootRef =>
-        simp only []
+        simp only
         cases SystemState.lookupSlotCap st rootRef with
         | none => rfl
         | some rootCap =>
-          simp only []
+          simp only
           rw [lookupSlotForCNodeOpK_eq]
           cases lookupSlotForCNodeOp false rootCap index depth st <;> rfl
 
@@ -3714,23 +3714,23 @@ theorem retypeDestinationCNodeK_eq {α : Type} (rootCap? : Option Capability)
   · simp only [hD, ↓reduceIte]
     rcases rootCap? with _ | cap
     · rfl
-    · simp only []
-      cases hT : cap.target <;> simp only [hT]
+    · simp only
+      cases hT : cap.target <;> simp only
       rename_i cnodeId
       cases st.getCNode? cnodeId <;> rfl
   · simp only [hD, ↓reduceIte]
     rcases rootCap? with _ | rootCap
     · rfl
-    · simp only []
+    · simp only
       rw [lookupSlotForCNodeOpK_eq]
       cases lookupSlotForCNodeOp false rootCap index depth st with
       | error e => rfl
       | ok ref =>
-        simp only []
+        simp only
         rcases SystemState.lookupSlotCap st ref with _ | cap
         · rfl
-        · simp only []
-          cases hT : cap.target <;> simp only [hT]
+        · simp only
+          cases hT : cap.target <;> simp only
           rename_i cnodeId
           cases st.getCNode? cnodeId <;> rfl
 
@@ -3769,23 +3769,23 @@ theorem resolveRetypeSlotsK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
   cases st.getTcb? callerTid with
   | none => rfl
   | some callerTcb =>
-    simp only []
+    simp only
     rw [lookupSlotK_eq]
     cases lookupSlot callerTcb srcAddr st with
     | error f => simp only [LookupFault.ofWords_word]
     | ok src =>
-      simp only []
+      simp only
       rw [lookupSlotK_eq]
       cases lookupSlot callerTcb rootAddr st with
       | error f => simp only [LookupFault.ofWords_word]
       | ok rootRef =>
-        simp only []
+        simp only
         rw [retypeDestinationCNodeK_eq]
         cases retypeDestinationCNode (SystemState.lookupSlotCap st rootRef) index depth st with
         | error e => rfl
         | ok p =>
           obtain ⟨cnodeId, size⟩ := p
-          simp only []
+          simp only
           cases retypeWindowRefusal size offset count <;> rfl
 
 /-- **WS-BP BP7.1 slice 4 (`v0.36.8`), every kind since WS-ZA ZA5.4 part 14: the
@@ -4676,16 +4676,16 @@ theorem resolvePageMapOperandsK_eq {α : Type} (tid : SeLe4n.ThreadId)
   | error e => rfl
   | ok p =>
     obtain ⟨_, rootId⟩ := p
-    simp only []
+    simp only
     cases st.getVSpaceRoot? rootId with
     | none => rfl
     | some root =>
-      simp only []
+      simp only
       cases Architecture.resolveAsidRoot st root.asid with
       | none => rfl
       | some pr =>
         obtain ⟨boundId, _⟩ := pr
-        simp only []
+        simp only
         split
         · rfl
         · cases vspaceMapArgsOfWords words (frameCap.hasRight .read) (frameCap.hasRight .write) root.asid frameCPtr <;> rfl
@@ -5532,7 +5532,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case cspaceDelete =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object cnodeId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : decodeCSpaceDeleteArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -5545,7 +5545,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case cspaceRevoke =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object cnodeId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : decodeCSpaceDeleteArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -5558,7 +5558,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case mintReplyCap =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object cnodeId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : decodeMintReplyCapArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -5579,7 +5579,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case vspaceMap =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object oid =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : decodePageMapArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok words =>
@@ -5616,7 +5616,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case vspaceUnmap =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object oid =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hR : resolveCallerCapSlot tid decoded.capAddr (syscallRequiredRight .vspaceUnmap) st with
       | error e => simp only [hR] at hStep; cases hStep
       | ok r =>
@@ -5627,7 +5627,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case vspaceUnifyInstruction =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object oid =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : decodeVSpaceUnifyInstructionArgs decoded st.machine.maxASID with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -5663,7 +5663,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case schedContextConfigure =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case schedControl core =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       rcases hXc : callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0 with _ | scCPtr
       · simp only [hXc] at hStep; cases hStep
       simp only [hXc] at hStep
@@ -5683,7 +5683,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case schedContextBind =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object scId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hN : resolveSchedContextBindNotificationCode tid
           (schedContextBindArgsOf st tid decoded.msgInfo.extraCaps) st with
       | succ k =>
@@ -5710,7 +5710,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case schedContextUnbind =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object scId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : decodeSchedContextUnbindArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -5733,7 +5733,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case schedContextUnbindObject =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object scId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hN : resolveSchedContextBindNotificationCode tid
           (schedContextBindArgsOf st tid decoded.msgInfo.extraCaps) st with
       | succ k =>
@@ -5767,7 +5767,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case schedContextConsumed =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object scId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hVal : validateObjIdArg scId with
       | error e => simp only [hVal] at hStep; cases hStep
       | ok vScId =>
@@ -5783,7 +5783,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case schedContextYieldTo =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object scId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hVal : validateObjIdArg scId with
       | error e => simp only [hVal] at hStep; cases hStep
       | ok vScId =>
@@ -5825,7 +5825,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object tcbObjId =>
       simp only [tcbBindNotificationArm] at hStep
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : tcbBindNotificationArgsOf st tid decoded.msgInfo.extraCaps with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -5834,7 +5834,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
           | none => simp only [hCaller] at hStep; cases hStep
           | some callerTcb =>
               simp only [hCaller] at hStep
-              try dsimp only [] at hStep
+              try dsimp only at hStep
               cases hCap2 : resolveBindNotificationCap { callerId := tid, cspaceRootCap := callerTcb.spaceCells[0], capAddr := args.notificationCPtr, requiredRight := some .read } st with
               | error e => simp only [hCap2] at hStep; cases hStep
               | ok notifId =>
@@ -5845,7 +5845,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case tcbUnbindNotification =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object tcbObjId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hUn : unbindNotification (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st with
       | error e => simp only [hUn] at hStep; cases hStep
       | ok pair =>
@@ -5857,7 +5857,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case tcbSuspend =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object objId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : decodeSuspendArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -5880,7 +5880,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case tcbResume =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object objId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : decodeResumeArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -5909,7 +5909,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case tcbSetPriority =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object objId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : decodeSetPriorityArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -5937,7 +5937,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case tcbSetMCPriority =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object objId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : decodeSetMCPriorityArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -5965,7 +5965,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case tcbSetIPCBuffer =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object objId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : decodeSetIPCBufferArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -5987,7 +5987,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case tcbSetAffinity =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object objId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : Architecture.SyscallArgDecode.decodeSetAffinityArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -6013,7 +6013,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case tcbSetSpace =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object objId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : Architecture.SyscallArgDecode.decodeSetSpaceArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -6040,7 +6040,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case pageTableMap =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object objId =>
-      try dsimp only [] at hStep
+      try dsimp only at hStep
       cases hDec : Architecture.SyscallArgDecode.decodePageTableMapArgs decoded with
       | error e => simp only [hDec] at hStep; cases hStep
       | ok args =>
@@ -7653,7 +7653,7 @@ theorem receiveTransferCaps_ok (req : Option (Capability × Array SeLe4n.CPtr))
   unfold receiveTransferCaps
   rcases req with _ | ⟨root, addrs⟩
   · exact ⟨_, _, rfl⟩
-  · simp only []
+  · simp only
     split
     · exact ⟨_, _, rfl⟩
     · rcases tgt with _ | ⟨rt, slot?⟩
@@ -9319,7 +9319,7 @@ theorem dispatchCheckedArmThenTaintFused_eq (ctx : LabelingContext)
     · rfl
     · rw [declassifyTaintStep_eq st tid decoded h]
   next h =>
-    simp only [withTaintWordsAt_eq, TaintWords.mk_fields]
+    simp only [withTaintWordsAt_eq]
     unfold dispatchCheckedArmThenDeclassifySignalTaint dispatchCheckedArmThenTaint
     split
     · rfl
@@ -9378,7 +9378,7 @@ theorem dispatchCheckedImplArm_eq {ctx : LabelingContext} {decoded : SyscallDeco
         rw [hE]
         dsimp only
         rw [← replyRecvAnsweringThenR_eq]
-        simp only [hRR, ↓reduceIte, hA, hE]
+        simp only [hRR, ↓reduceIte]
         cases replyRecvAnsweringThenR ctx (replyRecvReceiveEndpoint ctx
             (replyRecvCallerGate decoded tid tcb) tid) decoded tid executingCore rid prevCaller
             replyBadge replyGrant st with

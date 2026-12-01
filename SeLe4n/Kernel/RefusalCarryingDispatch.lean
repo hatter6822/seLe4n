@@ -91,7 +91,7 @@ theorem clearWokenReceiverStash_eq_pure (receiver? : Option SeLe4n.ThreadId)
     simp only [clearWokenReceiverStash, clearWokenReceiverStashPure]
     rcases st.getTcb? receiver with _ | rTcb
     · rfl
-    · simp only []
+    · simp only
       rcases rTcb.pendingReceiveReply with _ | _
       · rfl
       · exact SystemState.storeObject_eq_withObjectStored _ _ _
@@ -331,7 +331,7 @@ theorem notificationSignalCheckedArmR_eq (ctx : LabelingContext)
     dispatchCapabilityOnly, hSig]
   cases cap.target with
   | object notifId =>
-    simp only []
+    simp only
     rcases hRun : notificationSignalBoundCrossCoreDispatchChecked ctx notifId tid cap.signalBadge
         executingCore st with ⟨st', _ | r⟩
     · have hst := notificationSignalBoundCrossCoreDispatchChecked_error_state ctx notifId tid
@@ -398,7 +398,7 @@ theorem signalTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
         post := by
   rcases operand with _ | ⟨target, _, _⟩
   · simp [signalTaintPlanOf, signalTaintCaseOf, signalTaintStep, applySyscallTaintAfter, hSig,
-      syscallRecordsDeclassification, applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep]
+      syscallRecordsDeclassification, applyOrigination, applyTaintStep]
   · cases target with
     | object nid =>
       simp only [operandObjectId, capObjectId] at hN
@@ -407,12 +407,12 @@ theorem signalTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
         signalBypassedNotification]
       cases signalDelivery st nid <;>
         simp [signalTaintStep, applySyscallTaintAfter, hSig, syscallRecordsDeclassification,
-          applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep,
+          applyOrigination, applyTaintStep,
           joinTaintAt_toWords_of_decode _ _ hT, joinTaintAt_toWords_of_decode _ _ hN]
     | _ =>
       simp [signalTaintPlanOf, signalTaintCaseOf, signalTaintCaseOfCap, signalTaintStep,
         applySyscallTaintAfter, hSig, syscallRecordsDeclassification, applyOrigination,
-        applyTaintClears, applyTaintFlow, applyTaintStep]
+        applyTaintStep]
 
 /-- The signal's gate and arm, from the capability its operand resolved to:
 `syscallResolveCap`'s idle-object check, the rights gate, then the capture of
@@ -463,7 +463,7 @@ theorem signalOperandArmThenTaintR_eq (ctx : LabelingContext)
   have hNR : decoded.syscallId ≠ .replyRecv := by rw [hSig]; decide
   simp only [signalOperandArmThenTaintR, dispatchCheckedArmThenTaint, RefusalCarrying.ofKernel,
     dispatchSyscallArmChecked_of_ne hNR,
-    hSig, ↓reduceIte, syscallInvokeTyped, syscallResolveCap, hRef]
+    hSig, syscallInvokeTyped, syscallResolveCap, hRef]
   generalize SystemState.lookupSlotCap st ref = operand
   simp only [signalTaintStep_eq st tid decoded operand hSig _ _ _ _
     (decode_taintWordsAt st tid.toObjId) (decode_taintWordsAt st (operandObjectId operand))]
@@ -501,7 +501,7 @@ theorem notificationWaitOnCore_error_state (notificationId : SeLe4n.ObjId)
     (h : (notificationWaitOnCore notificationId waiter executingCore st).2 = .error e) :
     (notificationWaitOnCore notificationId waiter executingCore st).1 = st := by
   unfold notificationWaitOnCore at h ⊢
-  repeat' split at h <;> (try simp only [] at h ⊢) <;> (try split) <;> (try rfl) <;>
+  repeat' split at h <;> (try simp only at h ⊢) <;> (try split) <;> (try rfl) <;>
     (try simp_all)
 
 /-- The wait's consumed badge staged into the caller's badge register (seL4's
@@ -621,7 +621,7 @@ theorem notificationWaitGatedR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId
   by_cases hFlow : notificationFlowGate ctx notifId tid = true
   · simp only [hFlow, ↓reduceIte]
     by_cases hBound : notificationBoundElsewhere st notifId tid = true
-    · simp only [hBound, ↓reduceIte, RefusalCarrying.ofKernel]
+    · simp only [hBound, ↓reduceIte]
     simp only [hBound, Bool.false_eq_true, ↓reduceIte]
     have hGen := notificationWaitArmGeneralR_eq notifId tid executingCore st
     simp only [RefusalCarrying.ofKernel] at hGen ⊢
@@ -649,7 +649,7 @@ theorem notificationWaitGatedR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId
             · exact hGen
         · exact hGen
     · exact hGen
-  · simp only [hFlow, Bool.false_eq_true, ↓reduceIte, RefusalCarrying.ofKernel]
+  · simp only [hFlow, Bool.false_eq_true, ↓reduceIte]
 
 theorem notificationWaitCheckedArmR_eq (ctx : LabelingContext)
     (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId)
@@ -697,12 +697,12 @@ theorem waitTaintStep_eq (st : SystemState) (tid : SeLe4n.ThreadId)
     contentFlowBypassed]
   rcases syscallOperandCap? st tid decoded.capAddr with _ | cap
   · simp [applySyscallTaintAfter, syscallRecordsDeclassification,
-      applyOrigination, applyTaintClears, applyTaintFlow, applyTaintStep]
+      applyOrigination, applyTaintStep]
   · have h := hN cap
     rcases cap with ⟨target, _, _⟩
     cases target <;> simp only [capObjectId] at h <;>
       simp [waitTaintStepOfCap, waitTaintEdges, applySyscallTaintAfter,
-        syscallRecordsDeclassification, applyOrigination, applyTaintClears, applyTaintFlow,
+        syscallRecordsDeclassification, applyOrigination, 
         applyTaintStep, joinTaintAt_toWords_of_decode _ _ h]
 
 /-- The wait's slot check, gate, the capture of the notification's taint words
@@ -741,7 +741,7 @@ theorem waitOperandArmThenTaintR_eq (ctx : LabelingContext)
   have hNR : decoded.syscallId ≠ .replyRecv := by rw [hWait]; decide
   simp only [dispatchCheckedArmThenTaint, RefusalCarrying.ofKernel,
     dispatchSyscallArmChecked_of_ne hNR,
-    hWait, ↓reduceIte, syscallInvokeTyped, syscallResolveCap, hRef]
+    hWait, syscallInvokeTyped, syscallResolveCap, hRef]
   simp only [waitTaintStep_eq st tid decoded hWait _ _ (fun cap => st.taintWordsAt (capObjectId cap))
     (fun cap => decode_taintWordsAt st _), hOperand]
   generalize SystemState.lookupSlotCap st ref = operand
@@ -876,7 +876,7 @@ theorem dispatchOperandCheckedR_eq_reporting_at (ctx : LabelingContext)
         (dispatchSyscallChecked ctx decoded tid executingCore) st := by
   rw [dispatchSyscallChecked_eq_impl]
   simp only [dispatchOperandCheckedR, RefusalCarrying.ofKernelReporting, dispatchSyscallCheckedImpl,
-    dispatchCheckedArmThenTaintFused_eq, operandReport]
+    operandReport]
   by_cases hCur : st.scheduler.currentOnCore executingCore = some tid
   · have hIs : (st.scheduler.currentOnCore executingCore).isEqSome tid = true :=
       (threadId_isEqSome_iff _ _).2 hCur
@@ -1123,7 +1123,7 @@ def scheduleEffectiveOnCoreTotalImpl (st : SystemState) (c : Concurrency.CoreId)
       rw [hT] at hne
       simp only at hne ⊢
       split
-      · try simp only []
+      · try simp only
       · next h => rw [if_neg h] at hne; exact absurd rfl (hne _)
 
 /-- WS-ZA ZA4.3: the yield on core `c`, refusing in the state it was handed
@@ -1163,16 +1163,16 @@ theorem yieldOnCoreR_eq (st : SystemState) (c : Concurrency.CoreId) :
   cases st.scheduler.currentOnCore c with
   | none => rfl
   | some tid =>
-    simp only []
+    simp only
     cases st.getTcbWitnessed? tid with
     | none => rfl
     | some p =>
       obtain ⟨tcb, hTcb⟩ := p
-      simp only []
+      simp only
       cases tcb.schedContextBinding with
       | unbound => simp only [scheduleEffectiveOnCoreTotal_eq]
       | bound scId =>
-        simp only []
+        simp only
         cases st.getSchedContextWitnessed? scId with
         | none => rfl
         | some q =>
@@ -1180,7 +1180,7 @@ theorem yieldOnCoreR_eq (st : SystemState) (c : Concurrency.CoreId) :
           simp only [scheduleEffectiveOnCoreTotal_eq, markKeyChangeFor_eq_parts,
             effectiveSchedParams_eq_parts]
       | donated scId _ =>
-        simp only []
+        simp only
         cases st.getSchedContextWitnessed? scId with
         | none => rfl
         | some q =>

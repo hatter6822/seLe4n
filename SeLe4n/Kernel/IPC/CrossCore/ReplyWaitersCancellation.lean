@@ -94,7 +94,7 @@ theorem restoreToReadyStaging_replyViews (st : SystemState) (tid : SeLe4n.Thread
       simp only [objReplyView_tcb, Option.map_some]
       cases restart <;>
       simp only [Bool.false_eq_true, ↓reduceIte, TCB.replyView, TCB.restoredToReady, TCB.restoredToRestart, TCB.blockingServer?,
-        TCB.ipcState_mk, TCB.ofCodes_ipcCodes, TCB.ipcState_setIpcState, ThreadIpcState.ofCodes_codes]
+        TCB.ipcState_mk, ThreadIpcState.ofCodes_codes]
     · rfl
   · rename_i hN
     have hV : st.replyViews tid.toObjId = none := by
@@ -188,11 +188,11 @@ theorem cancelIpcBlocking_preserves_replyWaitersConsistent_of_view (st : SystemS
   rw [replyViews_unlinkReplyWaiterOpt, consumeReplyLink_replyViews_eq _ _ _ hI3, hV3]
   cases hS : tcb.blockingServer? with
   | none =>
-    simp only []
+    simp only
     rw [ReplyViews.setServer_of_server (fun v hv => by rw [hW0] at hv; cases hv; exact hS)]
     exact hC
   | some s =>
-    simp only []
+    simp only
     obtain ⟨vs0, hS0⟩ := hC.2.1 tid _ s hW0 hS
     exact (ReplyViews.unlinkStep_of_unlink hC hW0 hS hS0).consistent hC
 

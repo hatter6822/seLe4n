@@ -66,7 +66,7 @@ theorem updatePipBoostOnCore_stepCovers (e c : CoreId) (st : SystemState)
   unfold PriorityInheritance.updatePipBoostOnCore
   split
   · rename_i tcb hT _
-    dsimp only []
+    dsimp only
     split
     · exact stepCovers_refl e st
     have hAdm := SystemState.rewriteAdmissible_tcb hT
@@ -134,7 +134,7 @@ theorem propagatePipChainCrossCore_stepCovers (e ec : CoreId) (fuel : Nat) :
     have h1 := updatePipBoostOnCore_stepCovers e (determineTargetCore st tid) st tid hInv
     have h1Inv := PriorityInheritance.updatePipBoostOnCore_preserves_objects_invExt st
       (determineTargetCore st tid) tid hInv
-    dsimp only []
+    dsimp only
     split
     · rename_i next _
       obtain ⟨h2, h2Inv⟩ := ih _ next h1Inv
@@ -439,8 +439,7 @@ theorem schedKeyView_eq_of_scSlotWrite {pre post : SystemState} {S : SeLe4n.Sche
     (hFrame : ∀ oid, oid ≠ S.toObjId → keyInputsOf post.objects[oid]? = keyInputsOf pre.objects[oid]?)
     (hPre : pre.objects[S.toObjId]? = some (.schedContext sc0))
     (hPost : post.objects[S.toObjId]? = some (.schedContext sc1))
-    {t : SeLe4n.ThreadId}
-    (hNo : ∀ tcb, pre.getTcb? t = some tcb → tcb.schedContextBinding.scId? ≠ some S) :
+    {t : SeLe4n.ThreadId} :
     schedKeyView post t = schedKeyView pre t := by
   by_cases hEq : t.toObjId = S.toObjId
   · unfold schedKeyView SystemState.getTcb?
@@ -673,7 +672,7 @@ theorem schedContextConfigure_stepCovers (st st' : SystemState) (vScId : SeLe4n.
   · contradiction
   · split at hStep
     · rename_i sc hSc
-      dsimp only [] at hStep
+      dsimp only at hStep
       split at hStep
       · split at hStep
         · contradiction
@@ -715,8 +714,8 @@ theorem schedContextConfigure_stepCovers (st st' : SystemState) (vScId : SeLe4n.
           have hKeySt : ∀ t, (∀ tcb, st.getTcb? t = some tcb →
               tcb.schedContextBinding.scId? ≠ some (SchedContextId.ofObjId vScId.val)) →
               schedKeyView stStored t = schedKeyView st t :=
-            fun t hNo => schedKeyView_eq_of_scSlotWrite (S := SchedContextId.ofObjId vScId.val) (fun oid h => hNeS oid h)
-              hScRaw hAtS hNo
+            fun t _ => schedKeyView_eq_of_scSlotWrite (S := SchedContextId.ofObjId vScId.val) (fun oid h => hNeS oid h)
+              hScRaw hAtS
           have hEligSt : ∀ t, (∀ tcb, st.getTcb? t = some tcb →
               tcb.schedContextBinding.scId? ≠ some (SchedContextId.ofObjId vScId.val)) →
               budgetEligibleView stStored t = budgetEligibleView st t :=
@@ -872,8 +871,7 @@ theorem sliceExpireOnCore_stepCovers (e : CoreId) (st : SystemState)
       at this
   · intro c hc
     have hne : e ≠ c := Ne.symm hc
-    simp [sliceExpireOnCore, hne, SystemState.rewriteObject_scheduler,
-      SystemState.runEnqueueOnCore_runQueueOnCore_ne _ _ _ _ _ hne]
+    simp [sliceExpireOnCore, SystemState.rewriteObject_scheduler]
 
 /-- **The budget spend and its key hook cover.**  The spend rewrites the
 SchedContext's refills and deadline — key inputs only the caller reads
@@ -938,7 +936,7 @@ theorem spendBudgetKeyHook_stepCovers (st : SystemState) (e : CoreId)
       (SystemState.runEnqueueOnCore_objectsAgreeOffRunLinks _ e tid _) t,
       schedKeyView_eq_of_keyInputsEq
         (keyInputsEq_of_objectsAgreeOffReleaseLinks (replenishOnCore_agree _ e scId)) t]
-    refine schedKeyView_eq_of_scSlotWrite (fun oid h => ?_) hScRaw hAt (hNoRead t ht)
+    refine schedKeyView_eq_of_scSlotWrite (fun oid h => ?_) hScRaw hAt
     show keyInputsOf (st.rewriteObject scId.toObjId _ hAdm).objects[oid]? = _
     rw [hNe oid (Ne.symm h)]
   · -- The caller is on no unflagged remote queue; any other thread's eligibility
@@ -1114,7 +1112,7 @@ theorem schedContextBindPerform_stepCovers (st : SystemState) (vScId : SeLe4n.Va
   obtain ⟨sc, hSc, tcb, hFree, hT, hUnb, hEq⟩ :=
     SchedContextOps.schedContextBindPerform_of_donateAdmitted st vScId vTid hA
   rw [hEq]
-  try dsimp only []
+  try dsimp only
   have hScRaw : st.objects[vScId.val]? = some (.schedContext sc) :=
     (SystemState.getSchedContext?_eq_some_iff st _ sc).mp hSc
   have hAdm : st.rewriteAdmissible vScId.val (.schedContext
@@ -1137,7 +1135,7 @@ theorem schedContextBindPerform_stepCovers (st : SystemState) (vScId : SeLe4n.Va
     fun oid h => by
       rw [SystemState.rewriteObject_objects_ne st vScId.val oid _ hAdm (Ne.symm h) hObjInv]
   have hKey1 : ∀ t, schedKeyView (st.rewriteObject vScId.val _ hAdm) t = schedKeyView st t :=
-    fun t => schedKeyView_eq_of_scSlotWrite hFr1 hScRaw hAt1 (hNo t)
+    fun _ => schedKeyView_eq_of_scSlotWrite hFr1 hScRaw hAt1
   have hElig1 : ∀ t, budgetEligibleView (st.rewriteObject vScId.val _ hAdm) t =
       budgetEligibleView st t :=
     fun t => budgetEligibleView_eq_of_scSlotWrite hFr1 hScRaw hAt1 (hNo t)
@@ -1500,10 +1498,10 @@ theorem schedContextUnbind_stepCovers (st st' : SystemState) (vScId : SeLe4n.Val
             (SystemState.RunCoresAgree.rewriteObject_not_tcb hAdm hObjInv
               (fun t h => by rw [hScRaw] at h; cases h) (fun t h => by cases h)).queuedOn] at ht
           exact ht
-        · dsimp only []; rw [SchedContextOps.purgeReplenishment_currentOnCore]; rfl
-        · dsimp only []
+        · dsimp only; rw [SchedContextOps.purgeReplenishment_currentOnCore]; rfl
+        · dsimp only
           rw [SchedContextOps.purgeReplenishment_reschedulePendingOnCore]; exact hF
-        · dsimp only []
+        · dsimp only
           exact SchedContextOps.purgeReplenishment_objects_invExt _ _ hInv1
   · contradiction
 

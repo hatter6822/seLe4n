@@ -4296,7 +4296,6 @@ the guard, and empty by the path -- with the RR2.4 parametric footprint computed
 beside the derived one on the shape where the two part. -/
 private def runCallReplyFootprintChecks : IO Unit := do
   IO.println "--- §3.30 WS-RR RR8.12 Cut C3a: the `.call` and `.reply` footprints ---"
-  let slot0 := SeLe4n.Slot.ofNat 0
   let mi0 : MessageInfo := { length := 0, extraCaps := 0, label := 0 }
   -- (a) a Call to a waiting passive server homed on another core: the donation
   --     migrates the client's replenishment 0 -> 1, and the segment names the pair.
@@ -4477,8 +4476,7 @@ private def retypeReplacement : KernelObject := .endpoint (Endpoint.ofQueues {} 
 
 /-- The RETIRED reading of the pipeline's TCB arm, followed by the same sweep and
 the same store the live pipeline performs: the bare donated-context return, the
-index-only removal for a `.bound` thread, the reference sweep, the replacement
-stored.  Spelled here and nowhere else, so the assertions can show the live
+reference sweep, the replacement stored.  Spelled here and nowhere else, so the assertions can show the live
 pipeline changed something. -/
 private def retiredRetypeTcbCleanup (st : SystemState) (tcb : TCB) : Option SystemState :=
   let retiredReturn : Except KernelError SystemState :=
@@ -4491,11 +4489,7 @@ private def retiredRetypeTcbCleanup (st : SystemState) (tcb : TCB) : Option Syst
   match retiredReturn with
   | .error _ => none
   | .ok st1 =>
-      let st2 : SystemState := match tcb.schedContextBinding with
-        | .bound scId =>
-            st1
-        | _ => st1
-      some ((cleanupTcbReferences st2 tcb.tid).withObjectStored tcb.tid.toObjId retypeReplacement)
+      some ((cleanupTcbReferences st1 tcb.tid).withObjectStored tcb.tid.toObjId retypeReplacement)
 
 /-- The kept destroy cleanup on `target`, then the replacement stored over the
 destroyed object — the cleanup's own post-state, read with the object gone. -/

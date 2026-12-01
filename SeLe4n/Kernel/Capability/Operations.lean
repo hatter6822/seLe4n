@@ -293,11 +293,11 @@ theorem resolveAddressBitsWalk_stop {β : Type} (cptr : SeLe4n.CPtr) (st : Syste
       resolveAddressBitsWalk.eq_def nodeCap cptr n st (fun _ n => n)]
     cases nodeCap.target with
     | object id =>
-      simp only []
+      simp only
       cases st.getCNode? id with
       | none => rfl
       | some cn =>
-        simp only []
+        simp only
         split
         · rfl
         · split
@@ -332,29 +332,29 @@ theorem resolveAddressBitsK_eq {α : Type} (cptr : SeLe4n.CPtr) (st : SystemStat
     unfold resolveAddressBitsLevel
     cases hT : nodeCap.target with
     | object id =>
-      simp only []
+      simp only
       cases hC : st.getCNode? id with
       | none => rfl
       | some cn =>
-        simp only []
+        simp only
         by_cases hG : nodeCap.cnodeGuardSize.toNat > n ∨
             cptr.guardWord (n - nodeCap.cnodeGuardSize.toNat) nodeCap.cnodeGuardSize.toNat ≠
               nodeCap.cnodeGuard
-        · simp only [hG, ↓reduceIte, hT, hC]; rfl
+        · simp only [hG, ↓reduceIte]; rfl
         · by_cases hL : nodeCap.cnodeGuardSize.toNat + cn.radixWidth > n ∨
               nodeCap.cnodeGuardSize.toNat + cn.radixWidth = 0
-          · simp only [hG, hL, ↓reduceIte, ↓reduceDIte, hT, hC]; rfl
+          · simp only [hG, hL, ↓reduceIte, ↓reduceDIte]; rfl
           · by_cases hE : n = nodeCap.cnodeGuardSize.toNat + cn.radixWidth
             · subst hE
-              simp only [hG, hL, ↓reduceIte, ↓reduceDIte, hT, hC]
-            · simp only [hG, hL, hE, ↓reduceIte, ↓reduceDIte, hT, hC]
+              simp only [hG, hL, ↓reduceIte, ↓reduceDIte]
+            · simp only [hG, hL, hE, ↓reduceIte, ↓reduceDIte]
               split
               · rename_i cap _
                 split
                 · exact ih _ (by omega) cap
                 · rfl
               · rfl
-    | _ => simp only [hT]; rfl
+    | _ => simp only; rfl
 
 /-- The walk reads only CNodes: two states that read every CNode alike resolve
 every address alike.  A capability transfer resolves the sender's addresses
@@ -379,7 +379,7 @@ theorem resolveAddressBits_congr_getCNode?
       | none => rfl
       | some cn =>
         simp only [hIs]
-        repeat' (first | split | (simp only []; split))
+        repeat' (first | split | (simp only; split))
         all_goals first
           | rfl
           | (exact ih _ (by omega) _)
@@ -410,7 +410,7 @@ theorem resolveAddressBits_result_valid_cnode
       | some cn =>
         rw [hC] at hOk
         have hObj := (SystemState.getCNode?_eq_some_iff st id cn).mp hC
-        simp only [] at hOk
+        simp only at hOk
         split at hOk
         · cases hOk
         · split at hOk
@@ -449,7 +449,7 @@ theorem resolveAddressBits_slotAddressable
           simp only [CNode.slotAddressable, CNode.slotCount, SeLe4n.Slot.toNat,
             SeLe4n.Slot.ofNat, decide_eq_true_eq]
           exact SeLe4n.CPtr.slotBits_lt cptr k cn.radixWidth
-        simp only [] at hOk
+        simp only at hOk
         split at hOk
         · cases hOk
         · split at hOk
@@ -485,7 +485,6 @@ theorem resolveAddressBits_guard_reject
     (id : SeLe4n.ObjId) (cn : CNode)
     (hTarget : nodeCap.target = .object id)
     (hObj : st.objects[id]? = some (.cnode cn))
-    (hFit : nodeCap.cnodeGuardSize.toNat ≤ nBits)
     (hBadGuard : cptr.guardWord (nBits - nodeCap.cnodeGuardSize.toNat) nodeCap.cnodeGuardSize.toNat ≠
         nodeCap.cnodeGuard) :
     resolveAddressBits nodeCap cptr nBits st =
@@ -747,7 +746,7 @@ theorem lookupSlotForCNodeOpK_eq {α : Type} (isSource : Bool) (root : Capabilit
     · rw [resolveAddressBitsK_eq]
       cases resolveAddressBits root cptr depth st with
       | error f => simp only [LookupFault.ofWords_word]
-      | ok r => obtain ⟨ref, rem⟩ := r; simp only []; split <;> rfl
+      | ok r => obtain ⟨ref, rem⟩ := r; simp only; split <;> rfl
 
 /-- A CNode operation's slot reads only CNodes. -/
 theorem lookupSlotForCNodeOp_congr_getCNode?
@@ -777,7 +776,7 @@ theorem lookupSlotForCNodeOp_ok_iff (isSource : Bool) (root : Capability) (cptr 
       | error f => simp
       | ok r =>
         obtain ⟨r1, rem⟩ := r
-        simp only []
+        simp only
         by_cases h0 : rem = 0
         · subst h0; simp only [↓reduceIte, Except.ok.injEq, Prod.mk.injEq, and_true]
           constructor
@@ -922,30 +921,30 @@ theorem resolveCNodeOpSlotsK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
   cases lookupSlotForCNodeOp false destRoot destIndex destDepth st with
   | error e => rfl
   | ok dst =>
-    simp only []
+    simp only
     cases srcRoot with
     | none => rfl
     | some srcRoot =>
-    simp only []
+    simp only
     split
     · rfl
     cases st.getTcb? callerTid with
     | none => rfl
     | some tcb =>
-      simp only []
+      simp only
       rw [lookupSlotK_eq]
       cases lookupSlot tcb srcRoot st with
       | error f => simp only [LookupFault.ofWords_word]
       | ok rootRef =>
-        simp only []
+        simp only
         cases SystemState.lookupSlotCap st rootRef with
         | none => rfl
         | some srcRootCap =>
-          simp only []
+          simp only
           rw [lookupSlotForCNodeOpK_eq]
           cases lookupSlotForCNodeOp true srcRootCap srcIndex srcDepth st with
           | error e => rfl
-          | ok src => simp only []; split <;> rfl
+          | ok src => simp only; split <;> rfl
 
 /-- `resolveCNodeOpSlots` as compiled: its continuation form, the two addresses
 built only at the end, from the four words the walks hand on

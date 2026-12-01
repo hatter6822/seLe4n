@@ -129,7 +129,7 @@ theorem endpointReplyRecv_preserves_ipcInvariant
           cases hMsg : storeTcbIpcStateAndMessage st replyTarget .ready (some msg) with
           | error e => simp
           | ok st1 =>
-            simp only []
+            simp only
             have hInv1 := storeTcbIpcStateAndMessage_preserves_ipcInvariant st st1 replyTarget .ready (some msg) hInv hObjInv hMsg
             have hInv2 : ipcInvariant (ensureRunnable st1 replyTarget) :=
               fun oid ntfn h => hInv1 oid ntfn ((ensureRunnable_objectsAgreeOffRunLinks _ _).get_notification_iff.mp h)
@@ -138,7 +138,7 @@ theorem endpointReplyRecv_preserves_ipcInvariant
             -- PR #827 #3 fold: peel the atomic consume (no-op when unlinked).
             cases hRO : tcb.replyObject with
             | none =>
-              simp only []
+              simp only
               cases hRecv : endpointReceiveDual endpointId receiver replyId
                   ((ensureRunnable st1 replyTarget).unlinkReplyWaiterOpt replyTarget expectedReplier) with
               | error e => simp
@@ -206,7 +206,7 @@ theorem endpointReplyRecv_preserves_schedulerInvariantBundle
           cases hMsg : storeTcbIpcStateAndMessage st replyTarget .ready (some msg) with
           | error e => simp
           | ok st1 =>
-            simp only []
+            simp only
             obtain ⟨hQCC, hRQU, hCTV⟩ := hInv
             have hSchedEq := storeTcbIpcStateAndMessage_scheduler_eq st st1 replyTarget .ready (some msg) hMsg
             have hTargetTcbObj := lookupTcb_some_objects st replyTarget tcb hLookup
@@ -236,7 +236,7 @@ theorem endpointReplyRecv_preserves_schedulerInvariantBundle
                 cases hCurr : (st.scheduler.currentOnCore bootCoreId) with
                 | none => simp
                 | some x =>
-                  simp only []
+                  simp only
                   have hCTV' : ∃ tcb', st.objects[x.toObjId]? = some (.tcb tcb') := by
                     simp [currentThreadValid, hCurr] at hCTV; exact hCTV
                   by_cases hNeTid : x.toObjId = replyTarget.toObjId
@@ -264,7 +264,7 @@ theorem endpointReplyRecv_preserves_schedulerInvariantBundle
             -- PR #827 #3 fold: peel the atomic consume (no-op when unlinked).
             cases hRO : tcb.replyObject with
             | none =>
-              simp only []
+              simp only
               cases hRecv : endpointReceiveDual endpointId receiver replyId
                   ((ensureRunnable st1 replyTarget).unlinkReplyWaiterOpt replyTarget expectedReplier) with
               | error e => simp
@@ -346,7 +346,7 @@ theorem endpointReplyRecv_preserves_ipcSchedulerContractPredicates
           cases hMsg : storeTcbIpcStateAndMessage st replyTarget .ready (some msg) with
           | error e => simp
           | ok st1 =>
-            simp only []
+            simp only
             have hSchedEq := storeTcbIpcStateAndMessage_scheduler_eq st st1 replyTarget .ready (some msg) hMsg
             have hObjInv1 := storeTcbIpcStateAndMessage_preserves_objects_invExt st st1 replyTarget .ready (some msg) hObjInv hMsg
             have hObjInvEns : (ensureRunnable st1 replyTarget).objects.invExt := ensureRunnable_objects_invExt _ _ (by assumption)
@@ -420,7 +420,7 @@ theorem endpointReplyRecv_preserves_ipcSchedulerContractPredicates
             -- PR #827 #3 fold: peel the atomic consume (no-op when unlinked).
             cases hRO : tcb.replyObject with
             | none =>
-              simp only []
+              simp only
               cases hRecv : endpointReceiveDual endpointId receiver replyId
                   ((ensureRunnable st1 replyTarget).unlinkReplyWaiterOpt replyTarget expectedReplier) with
               | error e => simp
@@ -618,7 +618,7 @@ theorem endpointCall_preserves_objects_invExt
             cases hMsg : storeTcbReceiveComplete pair.2.2 pair.1 (some (sendPayloadMessage st caller payload)) with
             | error e => simp [hMsg] at hStep
             | ok st2 =>
-              simp only [hMsg, Except.ok.injEq, Prod.mk.injEq] at hStep
+              simp only [hMsg] at hStep
               split at hStep
               · cases hStep
               simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
@@ -628,9 +628,9 @@ theorem endpointCall_preserves_objects_invExt
                   (storeTcbReceiveComplete_preserves_objects_invExt pair.2.2 st2 pair.1 _ hObjInv1 hMsg)))
         rw [if_pos hLk] at hStep
         cases hPop : endpointQueuePopHead endpointId true st with
-        | error e => simp [hHead, hPop] at hStep
+        | error e => simp [hPop] at hStep
         | ok pair =>
-          simp only [hHead, hPop] at hStep
+          simp only [hPop] at hStep
           have hObjInv1 := endpointQueuePopHead_preserves_objects_invExt endpointId true st pair.2.2 pair.1 pair.2.1 hObjInv hPop
           cases hMsg : storeTcbIpcStateAndMessage pair.2.2 pair.1 .ready (some (sendPayloadMessage st caller payload)) with
           | error e => simp [hMsg] at hStep

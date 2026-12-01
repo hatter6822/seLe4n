@@ -22,9 +22,12 @@
 //!
 //! When every input is present the crate is built with
 //! `cfg(sele4n_lean_host_archive)` and the test links.  When one is missing
-//! the crate still compiles — so `cargo build`, `cargo clippy` and `cargo fmt`
-//! over the workspace need no Lean toolchain — but its one test fails,
-//! naming what is missing: the test is never skipped silently.
+//! and neither variable is set, the crate still compiles, quietly — so
+//! `cargo build`, `cargo clippy` and `cargo fmt` over the workspace need no
+//! Lean toolchain and print nothing about one — but its one test fails,
+//! naming what is missing (`SELE4N_LEAN_BOUNDARY_MISSING`, handed to the
+//! test): the test is never skipped silently.  When either variable is set
+//! the inputs were asked for, and a missing one fails the build.
 
 use std::env;
 use std::path::{Path, PathBuf};
@@ -71,6 +74,8 @@ fn main() {
         PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let target_os = env::var("CARGO_CFG_TARGET_OS").expect("CARGO_CFG_TARGET_OS");
     let lake_lib = lake_lib_dir(&manifest_dir);
+    let requested =
+        env::var_os("SELE4N_LAKE_LIB_DIR").is_some() || env::var_os("SELE4N_LEAN_LIBDIR").is_some();
     let mut missing = Vec::new();
     for archive in [PROBES_ARCHIVE, KERNEL_ARCHIVE] {
         let path = lake_lib.join(archive);
@@ -79,31 +84,35 @@ fn main() {
             missing.push(path.display().to_string());
         }
     }
-    let Some(libdir) = lean_libdir() else {
-        println!(
-            "cargo:warning=sele4n-lean-boundary: no Lean toolchain found (`lean --print-libdir` \
-             failed and SELE4N_LEAN_LIBDIR is unset); the boundary layout test will fail"
-        );
+    let libdir = lean_libdir();
+    match &libdir {
+        None => missing.push(
+            "a Lean toolchain (`lean --print-libdir` failed and SELE4N_LEAN_LIBDIR is unset)"
+                .to_string(),
+        ),
+        Some(libdir) => {
+            let runtime = libdir.join(runtime_shared(&target_os));
+            if !runtime.is_file() {
+                missing.push(runtime.display().to_string());
+            }
+            let header = libdir.join("../../include/lean/lean.h");
+            if !header.is_file() {
+                missing.push(header.display().to_string());
+            }
+        }
+    }
+    let (Some(libdir), true) = (libdir, missing.is_empty()) else {
+        let reason = format!("missing {}", missing.join("; "));
+        if requested {
+            panic!(
+                "sele4n-lean-boundary: SELE4N_LAKE_LIB_DIR or SELE4N_LEAN_LIBDIR asks for the \
+                 boundary inputs, and the build is {reason}"
+            );
+        }
+        println!("cargo:rustc-env=SELE4N_LEAN_BOUNDARY_MISSING={reason}");
         return;
     };
-    let runtime = libdir.join(runtime_shared(&target_os));
-    if !runtime.is_file() {
-        missing.push(runtime.display().to_string());
-    }
     let include = libdir.join("../../include");
-    if !include.join("lean/lean.h").is_file() {
-        missing.push(include.join("lean/lean.h").display().to_string());
-    }
-    if !missing.is_empty() {
-        for path in &missing {
-            println!("cargo:warning=sele4n-lean-boundary: missing {path}");
-        }
-        println!(
-            "cargo:warning=sele4n-lean-boundary: the boundary layout test will fail; run \
-             scripts/test_lean_boundary_layout.sh, which builds the archives first"
-        );
-        return;
-    }
 
     cc::Build::new()
         .file("shim.c")

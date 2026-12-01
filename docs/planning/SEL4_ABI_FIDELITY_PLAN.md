@@ -136,12 +136,15 @@
 > after SX45 (the dead and duplicate theorems SX46, the transport families
 > SX47), and the rest split into SX48–SX70, with four rows corrected against
 > seL4 (D74).
+> SX46 wrapped at its gate, its first wave and the warnings (D75); its
+> remainder became four rows, SX47–SX50, and SX47–SX70 became SX51–SX74 (the
+> lock-set ceiling SX73, the closure SX74).
 > **Baseline**: the tree at `v0.37.18` (WS-UC UC5). Every `file:line` below was
 > read against it.
-> **Rows**: SX1–SX70, numbered in the order they are implemented, one PR each.
+> **Rows**: SX1–SX74, numbered in the order they are implemented, one PR each.
 > Each row consumes only lower-numbered rows. A row that changes a transition
 > carries the proofs that cover it. No two rows run in parallel.
-> **Decisions**: D1–D32, D34, D36–D74 (§3). D1–D17 are each **default taken; owner card open**;
+> **Decisions**: D1–D32, D34, D36–D75 (§3). D1–D17 are each **default taken; owner card open**;
 > D7 follows the owner's standing rule (implement seL4's behaviour, never defer
 > it). D18–D21 were decided by the owner when SX7 closed; D22 when SX8 started;
 > D23–D32 during SX8; D34 when SX9 started; D36 and D37 during SX9; D38 during SX10; D39 when the binding-invariant row
@@ -160,11 +163,11 @@
 > owner's, 2026-11-28); D66 during SX36 (SX36's wrap under the owner's D32
 > rule, 2026-11-28); D67 during SX37 (the owner's "Freshness theorem",
 > 2026-11-28); D68 during SX39 (the coordinator's rulings on its design,
-> 2026-11-28); D69 during SX39 (the owner's "Sweep and gate", 2026-11-28); D73 during SX45 (the owner's rulings on its measurement, 2026-11-30); D74 after SX45 (the coordinator's ruling on the remaining rows' measurement, 2026-11-30).
+> 2026-11-28); D69 during SX39 (the owner's "Sweep and gate", 2026-11-28); D73 during SX45 (the owner's rulings on its measurement, 2026-11-30); D74 after SX45 (the coordinator's ruling on the remaining rows' measurement, 2026-11-30); D75 during SX46 (the coordinator's ruling relaying the owner, 2026-11-30).
 > **Supersedes**: the "Next PR" scope in
 > `docs/agent_guide/WORKSTREAM_CONTEXT.md` (the root task's boot IPC buffer
 > and the guard in the capability with `CNode_Mutate`). Both are rows here
-> (SX5, SX2 and SX58). Neither was debt, and neither is now.
+> (SX5, SX2 and SX62). Neither was debt, and neither is now.
 
 ## 1. The problem
 
@@ -237,13 +240,13 @@ facts it rests on are restated here.
   - Today the label carries `errorLabelBase + code` so that a receive's fault tag
     (1–6) or delivered label is never read as an error
     (`ofErrorLabel?_none_of_lt_base`, `faultLabel_lt_errorLabelBase`).
-  - Once SX3, SX4, SX7 and SX57 make F1 true here, a receive never yields an error
+  - Once SX3, SX4, SX7 and SX61 make F1 true here, a receive never yields an error
     frame. seL4's codes 1–10 can then sit in the label with no receive-side collision.
   - One overlap remains, and it is seL4's own: a Call on an endpoint can answer
     `seL4_InvalidCapability` (a capability without the send right,
     `decodeInvocation`, `objecttype.c`) or the server's reply, whose label the
     server chooses.
-  - SX61 makes the switch and proves the receive half as a theorem.
+  - SX65 makes the switch and proves the receive half as a theorem.
 - **F3. Extra capabilities need an IPC buffer.** `lookupExtraCaps` with no
   buffer finds none (`tcb.c:392`). So the exerciser's boot-time invocations
   must be gone (SX5) before invocations take extra capabilities (SX6).
@@ -260,7 +263,7 @@ D1–D17 are each **default taken; owner card open**; D18–D32, D34 and D36–D
 A different answer changes only the rows that cite it.
 
 - **D1. The error label.** *Default:* **seL4's error codes (1–10) in the
-  label** (SX61), and the payload in seL4's MR layout (SX1).
+  label** (SX65), and the payload in seL4's MR layout (SX1).
   - Every model-only code maps to the seL4 code that shares its meaning, by
     `KernelError.sel4Error`:
     - `objectStoreCapacityExceeded` and `resourceExhausted` map to NotEnoughMemory;
@@ -351,14 +354,14 @@ A different answer changes only the rows that cite it.
   a donation chain may be cut (SX8.3).
 - **D23. The seL4 invocations seLe4n lacks.** *Decided by the owner
   (2026-11-20, "New row"):* every invocation label SX8.1's table marks absent
-  that no earlier row owns gets a row, now SX62–SX68 (D74), landed before the
-  closure (now SX70). `ARM_SMC_Call` stays absent, as in seL4's default build.
+  that no earlier row owns gets a row, now SX66–SX72 (D74, D75), landed before the
+  closure (now SX74). `ARM_SMC_Call` stays absent, as in seL4's default build.
 - **D24. A thread with no scheduling context.** *Decided by the owner
-  (2026-11-20, "Match in SX11", the rows now numbered SX51–SX53, D74):* in SX51–SX53 a thread
+  (2026-11-20, "Match in SX11", the rows now numbered SX55–SX57, D74, D75):* in SX55–SX57 a thread
   with no scheduling context (`.unbound`, including one whose context SX8.2's
   `maybeReturnSchedContext` returned) becomes unschedulable, as in seL4-MCS,
   which never runs a thread without one. SX8 leaves the scheduler's run rule
-  unchanged (SX51.1).
+  unchanged (SX55.1).
 - **D25. SchedContext_Bind of a context heading a reply stack.** *Decided by
   the owner during SX8 ("Flow-checked Bind"):* the two refusals seL4 does not
   make (a context heading a stack, a thread whose frame is on a live stack)
@@ -1001,7 +1004,7 @@ A different answer changes only the rows that cite it.
   clauses from a chain invariant over `Reply.caller`, and stating that nothing
   is stored at the reserved id, is registered debt ("The reply pop's
   outer-caller guard rests on a stated hypothesis" in
-  `docs/REGISTERED_DEBT.md`), owned by WS-SX with SX70 as its closure row.
+  `docs/REGISTERED_DEBT.md`), owned by WS-SX with SX74 as its closure row.
   *The check, placed (SX33's second piece).* The arm's transition
   (`replyRecvTransferOnCore`) reads the pop's admission (`replyRecvPopAdmits`)
   on its entry state and refuses `.invalidArgument 0` before the reply leg
@@ -1308,11 +1311,11 @@ A different answer changes only the rows that cite it.
     caller and the server share a CNode. The declared lock set must cover
     the post-reply walk. SX36 measures it, and it stops and reports if the
     entry footprint cannot cover the walk without a second lock acquisition.
-  - **SX55.1's share.** SX55.1 runs ReplyRecv's receive on the state after
+  - **SX59.1's share.** SX59.1 runs ReplyRecv's receive on the state after
     its invoke phase. For a reply capability, that part is SX36's, and both
-    rows say so. SX55.1 keeps the invoke phase on any other capability
+    rows say so. SX59.1 keeps the invoke phase on any other capability
     (the full `decodeInvocation` on `dest`); NBSendRecv and NBSendWait are
-    SX54.1's (D74).
+    SX58.1's (D74).
 - **D64. SX34 wrapped at its validated point; the install checked first and
   the C bound are SX35.** *SX34's measurement, under the owner's D32 rule
   (2026-11-27).* SX34 ran about nine sessions against its 4.5–5.5, past its
@@ -1854,6 +1857,33 @@ A different answer changes only the rows that cite it.
   `docs/agent_guide/WORKSTREAM_CONTEXT.md` and `CONTEXT_BY_VALUE_PLAN.md`;
   narratives of earlier renumberings keep the numbers they recorded.
 
+- **D75. SX46 wrapped; its remainder four rows; anchor-only theorems deleted.** *The
+  coordinator's ruling (2026-11-30), relaying the owner, at SX46's wrap under
+  D32.* SX46 lands its gate (SX46.1), its first deletion wave, every unused
+  `simp` argument and every Lean warning, with `warningAsError` set for every
+  target (SX46.2, the warnings the owner's request: "It appears there are
+  several warnings that should also be fixed"). The rest becomes four rows
+  after SX46, each measured at `v0.37.78` from the gate's own sets: the Tier 3
+  Lean snippets read by the gate (SX47), the unreferenced theorems (SX48), the
+  theorems only an anchor keeps (SX49) and the duplicate copies (SX50). The
+  rows after SX46 are renumbered (SX47–SX70 became SX51–SX74): the transport
+  families are SX51, the lock-set ceiling SX73 and the closure SX74.
+
+  The anchor-only question, decided under the dead-code rule: an anchor that
+  pins a theorem nothing else uses is circular, keeping the theorem alive and
+  nothing more, so the theorem is deleted with its anchors (SX49). Three
+  classes keep the anchor as their root: a claim-index or spec claim, a closed
+  `decide` check, and a security-relevant theorem (information flow,
+  capability authority, declassification, isolation, W^X, taint), since the
+  gate reads no documentation and those are the theorems a reader or an
+  auditor names. A Tier 3 Lean snippet's `#check` is an anchor under the same
+  rule (SX47).
+
+  Every live citation of a renumbered row moved with it, in this plan, the
+  conformance table's strings, `docs/REGISTERED_DEBT.md`,
+  `docs/agent_guide/WORKSTREAM_CONTEXT.md` and `CONTEXT_BY_VALUE_PLAN.md`;
+  narratives of earlier renumberings keep the numbers they recorded.
+
 ## 4. Rows
 
 Every row is one PR.
@@ -1877,13 +1907,13 @@ declassification ledger's records branch. The QEMU exerciser also runs
 `failed-lookup-guard-mismatch`, which checks x1–x5; its MR4 (`bitsFound`) goes to the
 buffer's `msg[4]`, which the scenario does not read.
 
-The label is unchanged until SX61.
+The label is unchanged until SX65.
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
 | SX1.1 | `LookupFault` (`invalidRoot`, `missingCapability bitsLeft`, `depthMismatch bitsLeft bitsFound`, `guardMismatch bitsLeft guardFound bitsFound`, seL4's `lookup_fault`). The D2 payload fields; `depthMismatch` retires into `failedLookup`. Every site sets its number: `invalidCapability` is `0` for the invoked capability and `i + 1` for argument capability `i`, and every argument capability (a receive's or reply-receive's reply capability included) is resolved through one boundary that applies it (`syscallLookupArgumentCap`, and `KernelError.argumentCapRefusal` in the compiled forms). The CNode-op refusals take seL4's: an empty source is `failedLookup true (missingCapability srcDepth)` (`cnode.c:111`). | The discriminant round trip over codes (`toDiscriminant`, `ofDiscriminant?`), the payload ignored; every `cases e <;> decide` restated per code. | `main_trace_smoke.expected` (error `Repr`); Tier 3 `KernelError` anchors; the `rust/sele4n-types/src/error.rs` mirror; `test_rust_conformance.sh` |
 | SX1.2 | `errorFrame` carries the payload in seL4's MR order (x2–x5), with MR4 written to the caller's buffer `msg[4]` (D3) and the length as `setMR` returns it. Compiled refusal arms pass the payload unboxed (D2b). `syscallAbiVersion` 4 → 5. | `errorFrame_payload_roundtrip`. The error path's frame theorem restated: it changes only the caller's `msg[4]`, on a 5-word payload with a buffer. `errorFrame_x1_decodes` gains the length. | `syscall_return_abi.expected`; `abi_layout.expected` (version, payload offsets); `rust/sele4n-abi` frame decode |
-| SX1.3 | **LANDED at `v0.37.21`.** A user word at or above `2^63` stays a word on the entry path. `RegValue` is a `UInt64` (`RegValue.word`, `.val` its `toNat`); the syscall number, the message info and the capability address are decoded from the word (`@[csimp]` `decodeSyscallId_eq_word`, `decodeMsgInfo_eq_word` and the router's `registerRoutedSyscallOf_eq_word`; `decodeCapPtr` reads the word as the address, and the `invalidCapPtr` refusal of a value past `2^64` it can no longer meet is deleted, its code 35 retired beside 37, no other code renumbered). The routed decodes test a range on the word before making a `Nat` (`wordLtNat`): the VSpace map and unmap's ASID and address and a map's permissions (`pagePermissionsOfWord?`), and an affinity (`SetAffinityArgs.affinityRaw : UInt64`, `decodeAffinity` on the word). A mint's badge is tested on its word (`badge.word = 0`). The fault and overflow words are read as words (`pairAddrIs`, `syncedWordFromW`, `@[csimp] syncedWordFrom_eq_w`). A configure refuses a budget or period above seL4-MCS's `MAX_PERIOD` (`UINT64_MAX / 8` ticks) with `rangeError`, as `decodeSchedContextConfigureArgsChecked` and `validateSchedContextParams` now do, and a deadline word above it with `invalidArgument 4`, so no stored budget, period or deadline reaches `2^63`. The raw-slot decodes that SX6.3, SX6.6 and SX47.1 re-decode, and the model-only calls SX7.1 re-encodes, keep their conversion; they are a registered row. | The register round trips restated on the word (`regMessageBody_word`, `regReplyRecvBody_word`, `regMessageRegs_word`); `setAffinityArgs` round trip without its word hypothesis; `decodeSchedContextConfigureArgsChecked_invariants` and `validateSchedContextParams_implies_wellFormed` gain the bound; `cspaceMintPerformAt_eq_impl` on the badge word; the routed receive and reply-receive decode theorems on `replyAddr.word`. | QEMU: `vspace-map-wide-asid`, `vspace-map-wide-vaddr`, `vspace-map-wide-perms`, `vspace-unmap-wide-vaddr`, `tcb-set-affinity-wide`, `mint-wide-badged-notification` (now measured), `configure-wide-budget-and-period`, `configure-wide-deadline`; `configure-zero-budget-max-period` and `configure-budget-over-wide-period` now expect the `MAX_PERIOD` refusal |
+| SX1.3 | **LANDED at `v0.37.21`.** A user word at or above `2^63` stays a word on the entry path. `RegValue` is a `UInt64` (`RegValue.word`, `.val` its `toNat`); the syscall number, the message info and the capability address are decoded from the word (`@[csimp]` `decodeSyscallId_eq_word`, `decodeMsgInfo_eq_word` and the router's `registerRoutedSyscallOf_eq_word`; `decodeCapPtr` reads the word as the address, and the `invalidCapPtr` refusal of a value past `2^64` it can no longer meet is deleted, its code 35 retired beside 37, no other code renumbered). The routed decodes test a range on the word before making a `Nat` (`wordLtNat`): the VSpace map and unmap's ASID and address and a map's permissions (`pagePermissionsOfWord?`), and an affinity (`SetAffinityArgs.affinityRaw : UInt64`, `decodeAffinity` on the word). A mint's badge is tested on its word (`badge.word = 0`). The fault and overflow words are read as words (`pairAddrIs`, `syncedWordFromW`, `@[csimp] syncedWordFrom_eq_w`). A configure refuses a budget or period above seL4-MCS's `MAX_PERIOD` (`UINT64_MAX / 8` ticks) with `rangeError`, as `decodeSchedContextConfigureArgsChecked` and `validateSchedContextParams` now do, and a deadline word above it with `invalidArgument 4`, so no stored budget, period or deadline reaches `2^63`. The raw-slot decodes that SX6.3, SX6.6 and SX51.1 re-decode, and the model-only calls SX7.1 re-encodes, keep their conversion; they are a registered row. | The register round trips restated on the word (`regMessageBody_word`, `regReplyRecvBody_word`, `regMessageRegs_word`); `setAffinityArgs` round trip without its word hypothesis; `decodeSchedContextConfigureArgsChecked_invariants` and `validateSchedContextParams_implies_wellFormed` gain the bound; `cspaceMintPerformAt_eq_impl` on the badge word; the routed receive and reply-receive decode theorems on `replyAddr.word`. | QEMU: `vspace-map-wide-asid`, `vspace-map-wide-vaddr`, `vspace-map-wide-perms`, `vspace-unmap-wide-vaddr`, `tcb-set-affinity-wide`, `mint-wide-badged-notification` (now measured), `configure-wide-budget-and-period`, `configure-wide-deadline`; `configure-zero-budget-max-period` and `configure-budget-over-wide-period` now expect the `MAX_PERIOD` refusal |
 
 **Acceptance (QEMU):**
 - `range-error-payload`: Copy with depth 65 returns MR0 = 1, MR1 = 64.
@@ -2601,7 +2631,7 @@ installs, and `RefusalCarryingReplyRecv.c`'s size and compile bound.
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX36.1 | **LANDED at `v0.37.65`** (the reply step, then the receive capability's lookup, checks and flow gate on the state it left, `dispatchReplyRecvAfterReply_eq_sel4Order`; the routed arms' refusals told apart on words at one join point, `replyRecvRoutedRefusal_eq`; the after-reply route on the general path, its allocation-free form SX38's). ReplyRecv's receive-capability lookup and receive gate move after the reply step, as seL4's `handleRecv` places them (D63). The entry resolves the reply capability and runs the reply step. It then resolves the receive capability on the post-reply state: the operand lookup, the slot checks, the kind and the receive right. A bad receive capability answers the caller, then delivers `CapFault(epCPtr, true)` on the post-reply state. The receive's flow gate still runs before anything the receive makes observable. This takes ReplyRecv's part of SX49.1 (the receive on the state after the invoke phase, for a reply capability), and SX49.1 says so. The declared lock set is measured against the post-reply walk; if the entry footprint cannot cover it, the row stops and reports (D63). | The arm's and the dispatch's equalities to their specifications restated; every family over the reply-receive's report (the run-queue, kernel-records, queue-label, lender, mapping and reschedule stages, the seam coverage and its refusal footprint, the lock bracket, `FaultEntry`) over a lookup on the post-reply state; the entry and cross-core non-interference proofs. | Tier 3 anchors, relation-break-tested; QEMU: the reply-receive's reply-capability faults (guard mismatch, wrong kind) at 0 on both lanes; the after-reply scenarios are SX38's (D66) |
+| SX36.1 | **LANDED at `v0.37.65`** (the reply step, then the receive capability's lookup, checks and flow gate on the state it left, `dispatchReplyRecvAfterReply_eq_sel4Order`; the routed arms' refusals told apart on words at one join point, `replyRecvRoutedRefusal_eq`; the after-reply route on the general path, its allocation-free form SX38's). ReplyRecv's receive-capability lookup and receive gate move after the reply step, as seL4's `handleRecv` places them (D63). The entry resolves the reply capability and runs the reply step. It then resolves the receive capability on the post-reply state: the operand lookup, the slot checks, the kind and the receive right. A bad receive capability answers the caller, then delivers `CapFault(epCPtr, true)` on the post-reply state. The receive's flow gate still runs before anything the receive makes observable. This takes ReplyRecv's part of SX53.1 (the receive on the state after the invoke phase, for a reply capability), and SX53.1 says so. The declared lock set is measured against the post-reply walk; if the entry footprint cannot cover it, the row stops and reports (D63). | The arm's and the dispatch's equalities to their specifications restated; every family over the reply-receive's report (the run-queue, kernel-records, queue-label, lender, mapping and reschedule stages, the seam coverage and its refusal footprint, the lock bracket, `FaultEntry`) over a lookup on the post-reply state; the entry and cross-core non-interference proofs. | Tier 3 anchors, relation-break-tested; QEMU: the reply-receive's reply-capability faults (guard mismatch, wrong kind) at 0 on both lanes; the after-reply scenarios are SX38's (D66) |
 | SX36.2 | **LANDED at `v0.37.65`** (`descheduleKeepingCurrentOnCore`; the scheduling point's `dropReturnedContextCaller`, `syscallDispatchCrossCoreStep_schedulingPoint_not_current_unbound`). The passive server stays current until the scheduling point, as seL4's `rescheduleRequired` leaves `ksCurThread` (D63). The holder's deschedule in the nothing-received outcome and on the reply-receive's success path keeps the current slot, in a holder-only form (`descheduleAtPlacement` itself is unchanged). The scheduling point's successor step also fires on a current thread that cannot be scheduled. It takes a current thread with no context off the core without re-enqueueing it, so no thread runs without a context. | Every success-path family over the holder's deschedule and the nothing-received outcome restated; the scheduling point's drop step with its invariant suite and seam coverage; the non-interference proofs of the reply-receive step and the scheduling point. The run-queue and kernel-records consumers' fault-delivery branch takes the post-reply case SX36.1 makes reachable (D63: SX34 needed no interim form). | Tier 3 anchors; the passive server's QEMU scenario is SX38's (D66) |
 | SX36.3 | **LANDED at `v0.37.65`.** Release: the generated C's size and compile time, and the heap readings, measured again. | none | every heap reading 0 |
 
@@ -2754,134 +2784,174 @@ the entry's refusal tuple (`replyRecvRefusedOnEntry?`), the routed decode
 
 ### SX46 — Dead and duplicate theorems deleted, and a liveness gate (D74)
 
-Measured at `v0.37.75` over the built environment (`getUsedConstants` over every package constant's type and value, auxiliaries folded into their owner, each test module's names as roots): of 27,405 hand-written theorems outside the frozen stack, 3,127 are named by no constant and no by-name consumer, and 563 more are reached only from those, 3,690 in 386 modules (937 of them `@[simp]`); 439 more are named only by a Tier 3 anchor that pins nothing else (up to 800 with what only they reach); and 265 are exact copies of another theorem (201 groups, equal types up to bound and universe names). The frozen stack (`Kernel/FrozenOps/*`, `Model/FrozenState`, `Model/FreezeProofs`, 154 theorems) is out of scope: its row keeps it. Deleting first means SX47 converts only live family members.
+Measured at `v0.37.75` over the built environment (`getUsedConstants` over every package constant's type and value, auxiliaries folded into their owner, each test module's names as roots): of 27,405 hand-written theorems outside the frozen stack, 3,127 are named by no constant and no by-name consumer, and 563 more are reached only from those, 3,690 in 386 modules (937 of them `@[simp]`); 439 more are named only by a Tier 3 anchor that pins nothing else (up to 800 with what only they reach); and 265 are exact copies of another theorem (201 groups, equal types up to bound and universe names). The frozen stack (`Kernel/FrozenOps/*`, `Model/FrozenState`, `Model/FreezeProofs`, 154 theorems) is out of scope: its row keeps it. Deleting first means SX51 converts only live family members.
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX46.1 | **The liveness gate first**, in Tier 2: the reference graph read from the built environment by a Lean program (`getUsedConstants`, the real tool, not a text scanner), its roots taken from code alone: every constant a proof, definition, instance or `@[csimp]` names, each test module's and `Main`'s names, the censuses' and Tier 3 anchors' by-name lists. It fails on any theorem outside the frozen stack with no referrer and no root. The gate reads no documentation (CLAUDE.md), so a theorem the claim index names and no code consumes gets a census entry or an anchor in this row. Today's unreferenced set is pinned shrink-only. | none | The gate broken by a new unreferenced theorem (the token kept, the relation broken), and by a pinned theorem gaining no referrer back |
-| SX46.2 | Every pinned theorem deleted: the unreferenced and the transitively unreferenced, the theorems only a self-pinning anchor names with those anchors, and each duplicate copy, its referrers repointed to the theorem it copies (the `*_crossSubsystemInvariant_bridge` copies in `Kernel/CrossSubsystem.lean` among them). The pin shrinks to what this row records as kept, each with its reason. Consumes SX46.1. | The repointed referrers; nothing else changes statement | Tier 3 anchors that named a deleted theorem retired with it; the pin shrunk; the module list built |
+| SX46.1 | **LANDED at `v0.37.78`** (`tests/TheoremLivenessGate.lean`, `scripts/check_theorem_liveness.py`; the graph is the proof terms' constants plus each module's `.ilean` source uses; a `@[simp]` lemma that holds by `rfl` is a root, since simp leaves no reference to it; the pin `scripts/theorem_liveness_pins.txt`.) **The liveness gate first**, in Tier 2: the reference graph read from the built environment by a Lean program (`getUsedConstants`, the real tool, not a text scanner), its roots taken from code alone: every constant a proof, definition, instance or `@[csimp]` names, each test module's and `Main`'s names, the censuses' and Tier 3 anchors' by-name lists. It fails on any theorem outside the frozen stack with no referrer and no root. The gate reads no documentation (CLAUDE.md), so a theorem the claim index names and no code consumes gets a census entry or an anchor in this row. Today's unreferenced set is pinned shrink-only. | none | The gate broken by a new unreferenced theorem (the token kept, the relation broken), and by a pinned theorem gaining no referrer back |
+| SX46.2 | **WRAPPED at `v0.37.78` under D32** (D75) after its first wave (152 theorems of the modules with at most 50 importers), every unused `simp` argument, and every Lean warning: 681 at `v0.37.75` (599 unused `simp` arguments, 78 unused variables, 2 uses of the deprecated `List.getLast?_eq_getLast`, an unused section variable and a `simpa` that closes by `simp at`) and the 26 the tree's 21 linter-silencing `set_option`s hid (6 uses of deprecated definitions, 18 unused variables, 2 unused `simp` arguments), each fixed at its cause: an unused hypothesis in a statement removed and its callers repointed, an unused binder of a proof or pattern dropped or written `_`, a definition's parameter that a family of definitions shares named `_`, a definition's dead continuations deleted, the `set_option`s removed, and the deprecated `mmioRead` and `classifyMemoryRegion` deleted with their theorems. `warningAsError` is set for every target in `lakefile.toml`, so a new warning fails the build. The rest of this row is SX47–SX50 (D75): the Tier 3 Lean snippets read by the gate (SX47), the remaining unreferenced theorems (SX48), the theorems only an anchor keeps (SX49) and the duplicate copies (SX50). Kept with a reason: each theorem the claim index or the spec names, each closed statement over concrete definitions (a build-time check), the 55 theorems only a Tier 3 `lake env lean --stdin` snippet names (until SX47), and what those name. Consumes SX46.1. | Every statement that lost an unused hypothesis, with its callers | `warningAsError` broken by a planted unused `simp` argument (the build fails at it); the pin at the kept set and the waves still to run; the module list built |
 
-**Acceptance:** the gate passes with its pin at the kept set; no theorem outside the frozen stack is unreferenced and unrooted.
+**Acceptance:** the gate passes with its pin at the kept set and SX47–SX50's sets; the build reports no warning, and a new one fails it.
 
-### SX47 — The largest transport families made generic (D74)
+### SX47 — The Tier 3 Lean snippets read by the liveness gate (D75)
 
-The five largest `<invariant>_of_<agreement>` transport families each restate one fact per invariant: an invariant that reads only what an agreement keeps holds on the agreeing state. This row comes before SX48–SX70 because it lowers their fan-out: each later row that adds or changes an invariant then discharges one reads-only premise under a generic lemma, not one family member per agreement. Measured at `v0.37.75`: `*_of_objectsAgreeOffTaint` 31 members with 37 referrers, `*_of_readViewAgreement` 26 with 102, `*_of_storeAgrees` 24 with 49, `*_of_objectsAgreeOffRunLinks` 30 with 232 (13 modules), and `*_of_ntfnLinksRewritten` 14 with 14. Consumes SX46.2's deletions.
+Measured at `v0.37.78`: Tier 3 runs 40 `lake env lean --stdin` heredocs (`scripts/test_tier3_invariant_surface.sh`) that `#check` 2,979 distinct names. The liveness gate reduces only the `rg`/`grep` anchors, so it reads none of them, and 55 theorems that only a snippet names are pinned with that reason. A heredoc is shell, which the gate may not parse by hand, so the snippets move into a Lean module instead.
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX47.1 | Per agreement, one generic lemma over a reads-only predicate (`ReadsOnly V inv`: an invariant whose value is equal on states that agree on view `V`), and each family's invariants given their reads-only proof. The family members are deleted and their referrers call the generic lemma; a member whose invariant reads past the view stays, named in the row. | The generic transports; the reads-only proofs; every referrer repointed | SX46.1's gate holds (no member left unreferenced); the module list built |
+| SX47.1 | The 40 heredocs become one Lean module under `tests/`, built by Lake, each snippet a section of it, and the heredocs retire. The gate reads that module's names as anchors, the same class as the Tier 3 anchor lines, and not as code roots, so a theorem only a snippet names is anchor-only and falls under SX49's rule. The 55 snippet pins leave the pin file. | none | The module built in Tier 3 in place of the heredocs; the gate broken by a snippet naming a deleted theorem (the name kept, the declaration gone) |
+
+**Acceptance:** no Tier 3 anchor runs `lake env lean --stdin`; the gate classifies every snippet name; no pin carries the snippet reason.
+
+### SX48 — The unreferenced theorems deleted (D74, D75)
+
+Measured at `v0.37.78`: 2,658 pinned theorems, 2,171 named by nothing and 487 reached only from those, in 295 modules (30,399 source lines). Kept as SX46.2 keeps: 247 the claim index or the spec names, 335 closed statements, and what kept theorems name. Consumes SX47.1.
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX48.1 | The waves SX46.2 began, by downstream importer count (51–300 importers, then the rest), each wave building the module list before the next starts, and each theorem a Tier 3 anchor names deleted with that anchor. The pin shrinks by each wave's deletions. | none | The gate's pin shrunk; the anchor sweep over every touched file; the module list built |
+
+**Acceptance:** the pin holds no theorem with the reason "deleted in a later wave".
+
+### SX49 — Theorems only an anchor keeps, deleted with their anchors (D75)
+
+An anchor that pins a theorem nothing else uses is circular: it keeps the theorem alive and nothing more. Such a theorem is deleted with its anchors, unless it is a claim-index or spec claim, a closed `decide` check, or security-relevant (information flow, capability authority, declassification, isolation, W^X, taint); then the anchor stays as its root (D75). Measured at `v0.37.78` over the gate's anchor-only set (5,167 theorems, 99,229 source lines, SX47's snippet names not yet among them): 966 are named by the claim index or the spec, 66 are closed, 762 are security-relevant by their module or name, and 3,373 are deleted (3,225 distinct names, in 298 modules). 924 Tier 3 anchor lines name one of them; the rest of their anchors match by content and are rewritten or retired with the theorem. Consumes SX48.1.
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX49.1 | The 3,373 deleted in waves as SX48.1's, each with every anchor whose matches all fall in deleted theorems; an anchor that also matches a kept declaration is narrowed to it. The kept anchor-only theorems are listed by class in the gate's pin, each with its reason. SX47's snippet names are classified by the same rule. | none | The anchor sweep, every retired anchor checked to match only deleted text; the gate's anchor-only set at the kept classes; the module list built |
+
+**Acceptance:** every anchor-only theorem the gate reports is a claim, a closed check or security-relevant, and carries that reason.
+
+### SX50 — Duplicate copies deleted, their referrers repointed (D74, D75)
+
+Measured at `v0.37.78`: 261 copies in 198 groups (equal types up to bound and universe names). 89 are unrooted and go with SX48, 13 are anchor-only and go with SX49, and 159 are live copies of a live theorem. Those 159 have 2,166 use sites in 1,635 declarations across 333 modules (the modules' `.ilean` references); 153 of them have a use. The `*_crossSubsystemInvariant_bridge` copies in `Kernel/CrossSubsystem.lean` are among them. Consumes SX49.1.
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX50.1 | Each live copy's referrers repointed to the theorem it copies, and the copy deleted; where the copy is the better-placed name, the theorem is moved there and the other deleted. | The repointed referrers | The gate's duplicate report empty; the module list built |
+
+**Acceptance:** the gate reports no duplicate theorem outside the frozen stack.
+
+### SX51 — The largest transport families made generic (D74)
+
+The five largest `<invariant>_of_<agreement>` transport families each restate one fact per invariant: an invariant that reads only what an agreement keeps holds on the agreeing state. This row comes before SX52–SX74 because it lowers their fan-out: each later row that adds or changes an invariant then discharges one reads-only premise under a generic lemma, not one family member per agreement. Measured at `v0.37.75`: `*_of_objectsAgreeOffTaint` 31 members with 37 referrers, `*_of_readViewAgreement` 26 with 102, `*_of_storeAgrees` 24 with 49, `*_of_objectsAgreeOffRunLinks` 30 with 232 (13 modules), and `*_of_ntfnLinksRewritten` 14 with 14. Consumes SX50.1's deletions.
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX51.1 | Per agreement, one generic lemma over a reads-only predicate (`ReadsOnly V inv`: an invariant whose value is equal on states that agree on view `V`), and each family's invariants given their reads-only proof. The family members are deleted and their referrers call the generic lemma; a member whose invariant reads past the view stays, named in the row. | The generic transports; the reads-only proofs; every referrer repointed | SX46.1's gate holds (no member left unreferenced); the module list built |
 
 **Acceptance:** the five families' members are gone but the named exceptions, and every referrer goes through the generic lemma.
 
-### SX48 — seL4's Running state on the scheduler's paths (D73, D74)
+### SX52 — seL4's Running state on the scheduler's paths (D73, D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX48.1 | seL4 has no Ready state: `ThreadState_Running` means runnable, queued or current (`enum _thread_state`, `include/object/structures.h`), and seL4's dispatch (`schedule`, `switchToThread`, `src/kernel/thread.c`) writes no thread state. `Running` is written where a thread is woken and by `activateThread`'s `Restart` arm (`setThreadState(ksCurThread, ThreadState_Running)`). This row writes `Running` on the scheduler's side: `activateThreadOnCore`'s `Restart` arm, the wake and idle-enqueue paths, and the lifecycle suspend and resume, and retires `.Ready`. The dispatch and preemption write nothing, so their frames are untouched (D74). | The thread-state flag invariant (`threadInactiveFlagConsistent`) carried over every writer this row changes; the per-core current-thread theorems over the new state. | `smp_4core_scheduler.expected`; every dispatching path's heap pin re-run |
+| SX52.1 | seL4 has no Ready state: `ThreadState_Running` means runnable, queued or current (`enum _thread_state`, `include/object/structures.h`), and seL4's dispatch (`schedule`, `switchToThread`, `src/kernel/thread.c`) writes no thread state. `Running` is written where a thread is woken and by `activateThread`'s `Restart` arm (`setThreadState(ksCurThread, ThreadState_Running)`). This row writes `Running` on the scheduler's side: `activateThreadOnCore`'s `Restart` arm, the wake and idle-enqueue paths, and the lifecycle suspend and resume, and retires `.Ready`. The dispatch and preemption write nothing, so their frames are untouched (D74). | The thread-state flag invariant (`threadInactiveFlagConsistent`) carried over every writer this row changes; the per-core current-thread theorems over the new state. | `smp_4core_scheduler.expected`; every dispatching path's heap pin re-run |
 
-### SX49 — seL4's Running and Blocked states on the IPC paths (D73, D74)
-
-| Sub-task | Change | Proofs | Gates and fixtures |
-|---|---|---|---|
-| SX49.1 | The IPC block, wake, cancellation and fault-suspend writers write seL4's states: `BlockedOnSend` (a Call's caller too: seL4 has no `BlockedCall`), `BlockedOnReceive`, `BlockedOnReply`, `BlockedOnNotification`, and `Running` at each wake (`sendIPC`, `receiveIPC`, `sendSignal`, `doReplyTransfer`). `threadStateConsistent` becomes an invariant, `syncThreadStates` retires, and the `docs/REGISTERED_DEBT.md` table A row "The scheduler's dispatch and the IPC rendezvous do not write `TCB.threadState`" closes. Consumes SX48.1. | `threadStateConsistent` over every IPC writer, with the `storeTcbIpcState` family restated. | `smp_4core_scheduler.expected`, `main_trace_smoke.expected` |
-
-### SX50 — The boot binds the initial threads' scheduling contexts (D37, D73, D74)
+### SX53 — seL4's Running and Blocked states on the IPC paths (D73, D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX50.1 | seL4-MCS's boot gives the root thread its initial scheduling context, bound (`create_initial_thread` binding the root server's context), and each idle thread its own (`create_idle_thread`, `ksIdleThreadSC`). The checked boot binds no thread today (`bootSafeTcbCheck`, SX10.1); this row creates the initial and idle threads' contexts and binds them. Each binding is a binding pair, created at equal labels (the thread's and its context's, D37). | The boot base case `bootFromPlatformCheckedStartedFor_bindingLabelsEqual` restated over the bound boot. | The boot fixtures; QEMU boot at 0 |
+| SX53.1 | The IPC block, wake, cancellation and fault-suspend writers write seL4's states: `BlockedOnSend` (a Call's caller too: seL4 has no `BlockedCall`), `BlockedOnReceive`, `BlockedOnReply`, `BlockedOnNotification`, and `Running` at each wake (`sendIPC`, `receiveIPC`, `sendSignal`, `doReplyTransfer`). `threadStateConsistent` becomes an invariant, `syncThreadStates` retires, and the `docs/REGISTERED_DEBT.md` table A row "The scheduler's dispatch and the IPC rendezvous do not write `TCB.threadState`" closes. Consumes SX52.1. | `threadStateConsistent` over every IPC writer, with the `storeTcbIpcState` family restated. | `smp_4core_scheduler.expected`, `main_trace_smoke.expected` |
 
-### SX51 — Every thread that runs is given a scheduling context (D24, D73, D74)
-
-| Sub-task | Change | Proofs | Gates and fixtures |
-|---|---|---|---|
-| SX51.1 | The first of three rows that make a thread with no scheduling context unschedulable (D24, "Match in SX11"): a thread whose context SX8.2 returned (`.unbound`) is still scheduled at its legacy priority, where seL4-MCS never runs a thread with no scheduling context. This row changes no kernel code: every suite, fixture and QEMU partner thread that runs is bound to a context first. Consumes SX50's bound boot. | none | The fixture sweep (`main_trace_smoke`, `smp_4core_scheduler`, `smp_ipc_4core`), the suites' unbound threads given contexts; QEMU: the partner threads bound, every step at 0 |
-
-### SX52 — Placement refuses a thread with no scheduling context (D24, D74)
+### SX54 — The boot binds the initial threads' scheduling contexts (D37, D73, D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX52.1 | The run queue admits no unbound thread: `enqueueRunnableOnCore`, `wakeThread` and `ensureRunnable` with its IPC callers place only a thread with a scheduling context. Consumes SX51.1. | The placement theorems over the new rule, with their compiled forms' `_eq`. | QEMU: a step for an unbound thread never placed, at 0 |
+| SX54.1 | seL4-MCS's boot gives the root thread its initial scheduling context, bound (`create_initial_thread` binding the root server's context), and each idle thread its own (`create_idle_thread`, `ksIdleThreadSC`). The checked boot binds no thread today (`bootSafeTcbCheck`, SX10.1); this row creates the initial and idle threads' contexts and binds them. Each binding is a binding pair, created at equal labels (the thread's and its context's, D37). | The boot base case `bootFromPlatformCheckedStartedFor_bindingLabelsEqual` restated over the bound boot. | The boot fixtures; QEMU boot at 0 |
 
-### SX53 — Selection runs no thread with no scheduling context (D24, D74)
-
-| Sub-task | Change | Proofs | Gates and fixtures |
-|---|---|---|---|
-| SX53.1 | `hasSufficientBudget` answers false for `.unbound`, `chooseThread` selects no unbound thread, and the legacy-slice path (`timerTickBudgetOnCore`'s unbound arm) retires. Consumes SX52.1. | The selection theorems over the new run rule, with their compiled forms' `_eq`. | QEMU: a step for an unbound thread never running, at 0 |
-
-### SX54 — The invoke phase of NBSendRecv and NBSendWait (D74)
+### SX55 — Every thread that runs is given a scheduling context (D24, D73, D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX54.1 | seL4 runs `handleInvocation(isCall = false, isBlocking = false, canDonate = true, firstPhase = true, dest)` and then `handleRecv`: `dest` is x8 for NBSendRecv and x6 for NBSendWait. A lookup fault is dropped and an error discarded, and the receive still runs; only preemption skips it. The invoke phase is a full `decodeInvocation` on `dest`'s capability (consumes SX8.1's rows and SX45.1's state). In `API.syscallEntryChecked`, before the receive decode, when x7 is NBSendRecv or NBSendWait: select the operation on `dest`'s capability type and the label, decode with `capAddr := CPtr.ofWord dest`, dispatch, keep the handed state on an error and continue on the new state on success, then the receive on it. The frame is already in the TCB (`saveCapturedSyscallFrame`), and `captureEntryWords` captures the invoke phase's overflow words and extra capabilities for `dest`. The function `Syscall.selectOperation`'s docstring names for this (`compoundSendPhase`, `Architecture/SyscallSelect.lean`) does not exist yet; this row builds it. | Every family over `syscallEntryChecked` takes the two-phase case: the compiled entry (`RefusalCarryingEntry`, `syscallEntryRoutedK`, which runs the routed dispatch twice), the seam and its refusal record (receive phase only), `FineLockFlow`, `SyscallLockBracket` (both phases' sets), the per-entry stage lemmas and `FaultEntry`. | `smp_ipc_4core.expected`; QEMU: each of the two with a send-phase fault, an error and a success, and its receive half, at 0 |
+| SX55.1 | The first of three rows that make a thread with no scheduling context unschedulable (D24, "Match in SX11"): a thread whose context SX8.2 returned (`.unbound`) is still scheduled at its legacy priority, where seL4-MCS never runs a thread with no scheduling context. This row changes no kernel code: every suite, fixture and QEMU partner thread that runs is bound to a context first. Consumes SX54's bound boot. | none | The fixture sweep (`main_trace_smoke`, `smp_4core_scheduler`, `smp_ipc_4core`), the suites' unbound threads given contexts; QEMU: the partner threads bound, every step at 0 |
 
-### SX55 — The invoke phase of ReplyRecv on any other capability (D74)
-
-| Sub-task | Change | Proofs | Gates and fixtures |
-|---|---|---|---|
-| SX55.1 | ReplyRecv's invoke phase on `dest` (x6) when its capability is not a reply capability: the full `decodeInvocation` on it, as SX54.1 does for the other two (consumes SX54.1). For a reply capability, the receive on the post-reply state (its capability lookup and gate after the reply) is SX36.1's (D63). | The same families as SX54.1 take ReplyRecv's two-phase case. | QEMU: ReplyRecv on a non-reply capability with a send-phase fault, an error and a success, at 0 |
-
-### SX56 — The MCS TCB calls (D74)
+### SX56 — Placement refuses a thread with no scheduling context (D24, D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX56.1 | A TCB timeout-handler slot, and `SetTimeoutEndpoint` (extra capability 0). | The slot invariants. | `sele4n-abi` `args/tcb.rs` |
-| SX56.2 | `SetSchedParams`: the authority, scheduling context and fault endpoint as extra capabilities; MCP and priority as words. | The MCP authority and binding theorems. | the same |
+| SX56.1 | The run queue admits no unbound thread: `enqueueRunnableOnCore`, `wakeThread` and `ensureRunnable` with its IPC callers place only a thread with a scheduling context. Consumes SX55.1. | The placement theorems over the new rule, with their compiled forms' `_eq`. | QEMU: a step for an unbound thread never placed, at 0 |
+
+### SX57 — Selection runs no thread with no scheduling context (D24, D74)
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX57.1 | `hasSufficientBudget` answers false for `.unbound`, `chooseThread` selects no unbound thread, and the legacy-slice path (`timerTickBudgetOnCore`'s unbound arm) retires. Consumes SX56.1. | The selection theorems over the new run rule, with their compiled forms' `_eq`. | QEMU: a step for an unbound thread never running, at 0 |
+
+### SX58 — The invoke phase of NBSendRecv and NBSendWait (D74)
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX58.1 | seL4 runs `handleInvocation(isCall = false, isBlocking = false, canDonate = true, firstPhase = true, dest)` and then `handleRecv`: `dest` is x8 for NBSendRecv and x6 for NBSendWait. A lookup fault is dropped and an error discarded, and the receive still runs; only preemption skips it. The invoke phase is a full `decodeInvocation` on `dest`'s capability (consumes SX8.1's rows and SX45.1's state). In `API.syscallEntryChecked`, before the receive decode, when x7 is NBSendRecv or NBSendWait: select the operation on `dest`'s capability type and the label, decode with `capAddr := CPtr.ofWord dest`, dispatch, keep the handed state on an error and continue on the new state on success, then the receive on it. The frame is already in the TCB (`saveCapturedSyscallFrame`), and `captureEntryWords` captures the invoke phase's overflow words and extra capabilities for `dest`. The function `Syscall.selectOperation`'s docstring names for this (`compoundSendPhase`, `Architecture/SyscallSelect.lean`) does not exist yet; this row builds it. | Every family over `syscallEntryChecked` takes the two-phase case: the compiled entry (`RefusalCarryingEntry`, `syscallEntryRoutedK`, which runs the routed dispatch twice), the seam and its refusal record (receive phase only), `FineLockFlow`, `SyscallLockBracket` (both phases' sets), the per-entry stage lemmas and `FaultEntry`. | `smp_ipc_4core.expected`; QEMU: each of the two with a send-phase fault, an error and a success, and its receive half, at 0 |
+
+### SX59 — The invoke phase of ReplyRecv on any other capability (D74)
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX59.1 | ReplyRecv's invoke phase on `dest` (x6) when its capability is not a reply capability: the full `decodeInvocation` on it, as SX58.1 does for the other two (consumes SX58.1). For a reply capability, the receive on the post-reply state (its capability lookup and gate after the reply) is SX36.1's (D63). | The same families as SX58.1 take ReplyRecv's two-phase case. | QEMU: ReplyRecv on a non-reply capability with a send-phase fault, an error and a success, at 0 |
+
+### SX60 — The MCS TCB calls (D74)
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX60.1 | A TCB timeout-handler slot, and `SetTimeoutEndpoint` (extra capability 0). | The slot invariants. | `sele4n-abi` `args/tcb.rs` |
+| SX60.2 | `SetSchedParams`: the authority, scheduling context and fault endpoint as extra capabilities; MCP and priority as words. | The MCP authority and binding theorems. | the same |
 
 **Acceptance:** `set-sched-params`.
 
-### SX57 — Timeout faults (D74)
+### SX61 — Timeout faults (D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX57.1 | A running thread's budget overrun raises `seL4_Fault_Timeout` (MCS tag 5, with the context's badge and consumed time) only when its context is not round-robin and its timeout handler is valid, as seL4's `endTimeslice` (`can_timeout_fault && !isRoundRobin(sc) && validTimeoutHandler(thread)`, `src/kernel/thread.c`); otherwise the round-robin append or the postpone runs. A blocked IPC is no longer timed out: `timeoutThread` and `ipcTimeout` retire, and the discriminant is reserved. Consumes SX56.1's slot. | The budget and CBS theorems; the donation-chain (WS-OD, WS-HP) theorems that cited `timeoutThread`; `faultLabel_ne_timeout` retires into the timeout fault's label theorem. | `fault_handling_4core.expected`; `smp_4core_scheduler.expected` |
+| SX61.1 | A running thread's budget overrun raises `seL4_Fault_Timeout` (MCS tag 5, with the context's badge and consumed time) only when its context is not round-robin and its timeout handler is valid, as seL4's `endTimeslice` (`can_timeout_fault && !isRoundRobin(sc) && validTimeoutHandler(thread)`, `src/kernel/thread.c`); otherwise the round-robin append or the postpone runs. A blocked IPC is no longer timed out: `timeoutThread` and `ipcTimeout` retire, and the discriminant is reserved. Consumes SX60.1's slot. | The budget and CBS theorems; the donation-chain (WS-OD, WS-HP) theorems that cited `timeoutThread`; `faultLabel_ne_timeout` retires into the timeout fault's label theorem. | `fault_handling_4core.expected`; `smp_4core_scheduler.expected` |
 
 **Acceptance:** `timeout-fault-delivered`, `round-robin-overrun-not-faulted`,
 `blocked-call-not-timed-out`.
 
-### SX58 — CNode Delete, Revoke and Mutate (D16, D17, D74)
+### SX62 — CNode Delete, Revoke and Mutate (D16, D17, D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX58.1 | Delete and Revoke address their target by index and depth (`lookupTargetSlot`). | The two arms' decode and preservation. | `args/cspace.rs` |
-| SX58.2 | Mutate: a Move with `updateCapData` preserving. A null result is IllegalOperation. The model's `cspaceMutate`, an in-place rewrite of rights and badge, retires in the same cut. | `cspaceMove`'s CDT, link and occupancy theorems over a rewritten capability. | the same |
+| SX62.1 | Delete and Revoke address their target by index and depth (`lookupTargetSlot`). | The two arms' decode and preservation. | `args/cspace.rs` |
+| SX62.2 | Mutate: a Move with `updateCapData` preserving. A null result is IllegalOperation. The model's `cspaceMutate`, an in-place rewrite of rights and badge, retires in the same cut. | `cspaceMove`'s CDT, link and occupancy theorems over a rewritten capability. | the same |
 
 **Acceptance:**
 - `cnode-delete-index-depth` and `cnode-revoke-index-depth`.
 - `cnode-mutate-guard` and `cnode-mutate-badged-refused`.
 
-### SX59 — CNode Rotate (D16, D74)
+### SX63 — CNode Rotate (D16, D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX59.1 | Rotate, per `cnode.c:231`. | The CDT, `cdtLinksAgree` and `CapTreeShape` preservation for two moves; the footprint (3 slots, 2 roots). | `args/cspace.rs` |
+| SX63.1 | Rotate, per `cnode.c:231`. | The CDT, `cdtLinksAgree` and `CapTreeShape` preservation for two moves; the footprint (3 slots, 2 roots). | `args/cspace.rs` |
 
 **Acceptance:** `cnode-rotate` and `cnode-rotate-pivot-is-source-refused`.
 
-### SX60 — CNode CancelBadgedSends (D16, D74)
+### SX64 — CNode CancelBadgedSends (D16, D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX60.1 | CancelBadgedSends: all four endpoint rights; the senders with the badge are removed, and each is set to Restart and woken unless it carries a fault, which leaves it `Inactive` (MCS `removeAndRestartBadgedThread` and `restart_thread_if_no_fault`, `endpoint.c:403` and `:476`; the model's cancel-all arm already does this, `storeEndpointWaiterFaulted`); badge 0 does nothing (`endpoint.c:489`). | Endpoint queue well-formedness; run-queue insertion; non-interference for the arm. | `smp_ipc_4core.expected` |
+| SX64.1 | CancelBadgedSends: all four endpoint rights; the senders with the badge are removed, and each is set to Restart and woken unless it carries a fault, which leaves it `Inactive` (MCS `removeAndRestartBadgedThread` and `restart_thread_if_no_fault`, `endpoint.c:403` and `:476`; the model's cancel-all arm already does this, `storeEndpointWaiterFaulted`); badge 0 does nothing (`endpoint.c:489`). | Endpoint queue well-formedness; run-queue insertion; non-interference for the arm. | `smp_ipc_4core.expected` |
 
 **Acceptance:** `cnode-cancel-badged-sends`: only the matching senders
 restart, and a matching sender carrying a fault is left `Inactive`.
 
-### SX61 — seL4's error codes in the label (D1, D74)
+### SX65 — seL4's error codes in the label (D1, D74)
 
-This row needs F1 to hold. SX3, SX4, SX7 and SX57 made it hold.
+This row needs F1 to hold. SX3, SX4, SX7 and SX61 made it hold.
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX61.1 | `KernelError.sel4Error`, total (D1). The error frame's label is the seL4 code. `errorLabelBase` retires. | `receivePhase_noErrorFrame`: no receive-phase syscall returns an error frame. `sendInvocation_noErrorFrame`. The label round trip over seL4 codes with the payload. The `faultLabel_lt_errorLabelBase` family retires into these. | `abi_layout.expected` (`errorLabelBase` out); `syscall_return_abi.expected`; the `sele4n-types` error table; `test_rust_conformance.sh` |
+| SX65.1 | `KernelError.sel4Error`, total (D1). The error frame's label is the seL4 code. `errorLabelBase` retires. | `receivePhase_noErrorFrame`: no receive-phase syscall returns an error frame. `sendInvocation_noErrorFrame`. The label round trip over seL4 codes with the payload. The `faultLabel_lt_errorLabelBase` family retires into these. | `abi_layout.expected` (`errorLabelBase` out); `syscall_return_abi.expected`; the `sele4n-types` error table; `test_rust_conformance.sh` |
 
 **Acceptance:** every error scenario re-pinned to seL4's codes; a fault
 handler's receive reads fault tags only.
 
-### SX62 — seL4's remaining invocations: TCB registers (D23, D74)
+### SX66 — seL4's remaining invocations: TCB registers (D23, D74)
 
 SX8.1's conformance table marks every seL4 invocation label seLe4n does not
-implement as absent; the ones no earlier row owns are SX62–SX68's, one group per row (D74). Each
+implement as absent; the ones no earlier row owns are SX66–SX72's, one group per row (D74). Each
 invocation is implemented as seL4-MCS's decode and perform (aarch64, the default build) with
 its specification, a proven-equal fast form, the flow gate before anything
 observable, its NI and invariant obligations, an exact SMP lock set and zero
@@ -2890,67 +2960,67 @@ allocation per entry. `ARM_SMC_Call` stays absent, as in seL4's default build
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX62.1 | TCB `ReadRegisters`, `WriteRegisters` and `CopyRegisters` (`tcb.c`, the suspend and resume flags and the arch register order). | Each invocation's preservation obligations (`ipcInvariantFull`, the scheduler bundle, the records and mapping stages, saved registers, slot confinement, cross-core NI) and its fast form's `_eq`. | the conformance suite; QEMU: each invocation's success and first refusal at 0 |
+| SX66.1 | TCB `ReadRegisters`, `WriteRegisters` and `CopyRegisters` (`tcb.c`, the suspend and resume flags and the arch register order). | Each invocation's preservation obligations (`ipcInvariantFull`, the scheduler bundle, the records and mapping stages, saved registers, slot confinement, cross-core NI) and its fast form's `_eq`. | the conformance suite; QEMU: each invocation's success and first refusal at 0 |
 
-### SX63 — seL4's remaining invocations: TCB configuration (D23, D74)
-
-| Sub-task | Change | Proofs | Gates and fixtures |
-|---|---|---|---|
-| SX63.1 | TCB `Configure`, `SetTLSBase` and `SetFlags` (`UnbindNotification` is implemented already). | As SX62.1. | As SX62.1 |
-
-### SX64 — seL4's remaining invocations: domains (D23, D74)
+### SX67 — seL4's remaining invocations: TCB configuration (D23, D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX64.1 | `DomainSet_Set` and the domain schedule invocations `DomainSet_ScheduleConfigure` and `DomainSet_ScheduleSetStart` (`DomainScheduleConfigure`, `DomainScheduleSetStart` in 17.0.0's `object-api.xml`; `src/object/domain.c`). | As SX62.1. | As SX62.1 |
+| SX67.1 | TCB `Configure`, `SetTLSBase` and `SetFlags` (`UnbindNotification` is implemented already). | As SX66.1. | As SX66.1 |
 
-### SX65 — seL4's remaining invocations: cache maintenance and GetAddress (D23, D74)
-
-| Sub-task | Change | Proofs | Gates and fixtures |
-|---|---|---|---|
-| SX65.1 | `ARM_VSpace_Clean_Data`, `Invalidate_Data` and `CleanInvalidate_Data` (`Unify_Instruction` is implemented already), and the page's `Clean_Data`, `Invalidate_Data`, `CleanInvalidate_Data`, `Unify_Instruction` and `GetAddress`. | As SX62.1. | As SX62.1 |
-
-### SX66 — seL4's remaining invocations: ASIDs (D23, D74)
+### SX68 — seL4's remaining invocations: domains (D23, D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX66.1 | `ARM_ASIDControl_MakePool` and `ARM_ASIDPool_Assign`. | As SX62.1. | As SX62.1 |
+| SX68.1 | `DomainSet_Set` and the domain schedule invocations `DomainSet_ScheduleConfigure` and `DomainSet_ScheduleSetStart` (`DomainScheduleConfigure`, `DomainScheduleSetStart` in 17.0.0's `object-api.xml`; `src/object/domain.c`). | As SX66.1. | As SX66.1 |
 
-### SX67 — seL4's remaining invocations: IRQ triggers (D23, D74)
-
-| Sub-task | Change | Proofs | Gates and fixtures |
-|---|---|---|---|
-| SX67.1 | `ARM_IRQ_IssueIRQHandlerTrigger` and, in the SMP build, `ARM_IRQ_IssueIRQHandlerTriggerCore`. | As SX62.1. | As SX62.1 |
-
-### SX68 — seL4's remaining invocations: the retype's arguments (D23, D74)
+### SX69 — seL4's remaining invocations: cache maintenance and GetAddress (D23, D74)
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX68.1 | `Untyped_Retype` drops the extra `childId` word to seL4's six-word argument list, the child placed at the untyped's free index as seL4 places it (label 1's argument list). With SX62–SX67, every absent conformance-table row of labels 2–5, 16, 17, 30–32, 39–41 and 48–56 of SX8.1's table is implemented, its decode, arity, return shape and errors checked by the suite. | The retype's decode round trip without `childId`, and the obligations of SX62.1 over the placement. | the conformance suite (every row implemented but `ARM_SMC_Call`); `abi_layout.expected` for the retype's arguments; QEMU: the retype steps re-encoded, at 0 |
+| SX69.1 | `ARM_VSpace_Clean_Data`, `Invalidate_Data` and `CleanInvalidate_Data` (`Unify_Instruction` is implemented already), and the page's `Clean_Data`, `Invalidate_Data`, `CleanInvalidate_Data`, `Unify_Instruction` and `GetAddress`. | As SX66.1. | As SX66.1 |
+
+### SX70 — seL4's remaining invocations: ASIDs (D23, D74)
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX70.1 | `ARM_ASIDControl_MakePool` and `ARM_ASIDPool_Assign`. | As SX66.1. | As SX66.1 |
+
+### SX71 — seL4's remaining invocations: IRQ triggers (D23, D74)
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX71.1 | `ARM_IRQ_IssueIRQHandlerTrigger` and, in the SMP build, `ARM_IRQ_IssueIRQHandlerTriggerCore`. | As SX66.1. | As SX66.1 |
+
+### SX72 — seL4's remaining invocations: the retype's arguments (D23, D74)
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX72.1 | `Untyped_Retype` drops the extra `childId` word to seL4's six-word argument list, the child placed at the untyped's free index as seL4 places it (label 1's argument list). With SX66–SX71, every absent conformance-table row of labels 2–5, 16, 17, 30–32, 39–41 and 48–56 of SX8.1's table is implemented, its decode, arity, return shape and errors checked by the suite. | The retype's decode round trip without `childId`, and the obligations of SX66.1 over the placement. | the conformance suite (every row implemented but `ARM_SMC_Call`); `abi_layout.expected` for the retype's arguments; QEMU: the retype steps re-encoded, at 0 |
 
 **Acceptance:** the conformance table has no absent row but `ARM_SMC_Call`;
 every new path measured at 0.
 
-### SX69 — The lock-set ceiling set to the kernel's largest footprint
+### SX73 — The lock-set ceiling set to the kernel's largest footprint
 
 The owner's request (2026-11-25): "Remember to reduce the max lock set from 32
 to what the max is after all the changes."  The row runs after every
 other WS-SX change has landed, so the footprints it measures are final, and
-before the closure (SX70).
+before the closure (SX74).
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX69.1 | **`Concurrency.maxLockSetSize` lowered from 32** (`SeLe4n/Kernel/Concurrency/Locks/LockSet.lean`) to the largest lock-set footprint the kernel can request with every WS-SX change in place. The value is derived from the code's static size theorems, not estimated: the `_size_le_maxLockSetSize` family (the per-operation lock-set bounds in the IPC, scheduler, CBS, timer and choose-thread footprints) and the CSpace walk's refusal (`declaredLockSetForCSpaceWalk_some_size_le`, the walk refusing a footprint past the ceiling). The largest of them is the new value. `retypeFanOutLimit` is defined from the ceiling (`maxLockSetSize - retypeBaseLocks`), so the row states what the retype fan-out becomes and checks it against the configured fan-out limit (`retypeFanOutLimit`, 26), not seL4's default `CONFIG_RETYPE_FAN_OUT_LIMIT` of 256, which the ceiling already refuses. The widest footprint is already `.replyRecv` at 32 (`maxLockSetSize`'s docstring), and SX54 and SX55's two-phase footprints may widen it, so the ceiling may not drop; it never rises past what the size theorems bound, and the row then records that 32, or the new largest, is the kernel's largest footprint (D74). | Every bound in the family and every consumer of `boundedWait_under_2pl` (`Locks/Deadlock.lean`) and the WCRT results re-proved at the new value. | A Tier 3 anchor pins `maxLockSetSize`'s value; the existing footprint anchors re-read at it |
+| SX73.1 | **`Concurrency.maxLockSetSize` lowered from 32** (`SeLe4n/Kernel/Concurrency/Locks/LockSet.lean`) to the largest lock-set footprint the kernel can request with every WS-SX change in place. The value is derived from the code's static size theorems, not estimated: the `_size_le_maxLockSetSize` family (the per-operation lock-set bounds in the IPC, scheduler, CBS, timer and choose-thread footprints) and the CSpace walk's refusal (`declaredLockSetForCSpaceWalk_some_size_le`, the walk refusing a footprint past the ceiling). The largest of them is the new value. `retypeFanOutLimit` is defined from the ceiling (`maxLockSetSize - retypeBaseLocks`), so the row states what the retype fan-out becomes and checks it against the configured fan-out limit (`retypeFanOutLimit`, 26), not seL4's default `CONFIG_RETYPE_FAN_OUT_LIMIT` of 256, which the ceiling already refuses. The widest footprint is already `.replyRecv` at 32 (`maxLockSetSize`'s docstring), and SX58 and SX59's two-phase footprints may widen it, so the ceiling may not drop; it never rises past what the size theorems bound, and the row then records that 32, or the new largest, is the kernel's largest footprint (D74). | Every bound in the family and every consumer of `boundedWait_under_2pl` (`Locks/Deadlock.lean`) and the WCRT results re-proved at the new value. | A Tier 3 anchor pins `maxLockSetSize`'s value; the existing footprint anchors re-read at it |
 
 **Acceptance:**
 - `maxLockSetSize` equals the largest footprint the size theorems bound, and every bound and bounded-wait consumer is proved at that value.
 
-### SX70 — Closure
+### SX74 — Closure
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX70.1 | WS-CV's CV1.2, folded into WS-SX (maintainer's decision; WS-CV closes alongside WS-SX at `v0.38.0`): the information-flow surface (`ObservableState.machineRegs`, the per-core fragments, `lowEquivalentSliceOnCoreCheckWithRegs`) moves to lawful equality, and `RegisterFile.beq_iff_eq'` / `beq_self` / `beq_symm` / `beq_trans` (`SeLe4n/Machine.lean:528-539`) retire with their last consumer. At `v0.37.75` that is 45 citing sites in 12 files besides the definitions in `Machine.lean` (51 when the row was written), and `beq_iff_eq'` is already `beq_iff_eq`: `RegisterFile`'s `BEq` is lawful, so the row is a mechanical rewrite (D74); the build enumerates the sites when the lemmas are deleted. The spec's information-flow equality passages and the evidence-index rows of the re-proved unwinding relations change in the same row. **Zero allocation**: proofs and the test-side `…CheckWithRegs` comparison only, no compiled entry. | The `machineRegs` unwinding relations re-proved on lawful equality; every `beq_*` citing site rewritten to `beq_iff_eq` / decidable equality before the lemmas are deleted. | Tier 3 anchor `machineRegs_beq_self` retires |
-| SX70.2 | `docs/CLAIM_EVIDENCE_INDEX.md` gets a row per seL4 behaviour this plan follows. The spec's syscall-boundary section is rewritten to the seL4 ABI. The workstream is closed in `docs/REGISTERED_DEBT.md` and `docs/agent_guide/WORKSTREAM_CONTEXT.md`, and this plan moves to `docs/dev_history/planning/`. **Full documentation sweep against the final tree:** the spec, every GitBook chapter on the syscall ABI and CSpace, README metrics, `docs/DEVELOPMENT.md`, `docs/CLAIM_EVIDENCE_INDEX.md`, the `docs/REGISTERED_DEBT.md` index row, and `docs/agent_guide/WORKSTREAM_CONTEXT.md`, whose WS-SX section moves to `docs/dev_history/planning/CLOSED_WORKSTREAM_CONTEXT.md`. **Refresh every not-yet-started plan** against WS-SX's final tree: the remaining WS-UC rows UC6–UC10, `CONTEXT_BY_VALUE_PLAN.md`, `HIERARCHICAL_CBS_PLAN.md`, `LOCK_STATE_SEPARATION_PLAN.md`, and every other plan under `docs/planning/` — file:line citations, names, rows the new ABI makes obsolete or newly needs, and the decisions it affects. If the refresh is too large for SX70, it is the very next PR, landed before any next-row code. **WS-CV's closure (its CV5.2), in the same row** (consumes SX70.1): the `v0.36.47` register-file debt row is deleted from `docs/REGISTERED_DEBT.md`; the WS-CV section of `docs/agent_guide/WORKSTREAM_CONTEXT.md` moves to `docs/dev_history/planning/CLOSED_WORKSTREAM_CONTEXT.md`; `CONTEXT_BY_VALUE_PLAN.md` moves to `docs/dev_history/planning/`, every live link to it (a search for `CONTEXT_BY_VALUE_PLAN` outside `docs/dev_history/`) repointed to cite it by workstream ID; and `HIERARCHICAL_CBS_PLAN.md` is re-checked against it, which the plan refresh above covers. | none | `check_claim_evidence_citations.py` |
+| SX74.1 | WS-CV's CV1.2, folded into WS-SX (maintainer's decision; WS-CV closes alongside WS-SX at `v0.38.0`): the information-flow surface (`ObservableState.machineRegs`, the per-core fragments, `lowEquivalentSliceOnCoreCheckWithRegs`) moves to lawful equality, and `RegisterFile.beq_iff_eq'` / `beq_self` / `beq_symm` / `beq_trans` (`SeLe4n/Machine.lean:528-539`) retire with their last consumer. At `v0.37.75` that is 45 citing sites in 12 files besides the definitions in `Machine.lean` (51 when the row was written), and `beq_iff_eq'` is already `beq_iff_eq`: `RegisterFile`'s `BEq` is lawful, so the row is a mechanical rewrite (D74); the build enumerates the sites when the lemmas are deleted. The spec's information-flow equality passages and the evidence-index rows of the re-proved unwinding relations change in the same row. **Zero allocation**: proofs and the test-side `…CheckWithRegs` comparison only, no compiled entry. | The `machineRegs` unwinding relations re-proved on lawful equality; every `beq_*` citing site rewritten to `beq_iff_eq` / decidable equality before the lemmas are deleted. | Tier 3 anchor `machineRegs_beq_self` retires |
+| SX74.2 | `docs/CLAIM_EVIDENCE_INDEX.md` gets a row per seL4 behaviour this plan follows. The spec's syscall-boundary section is rewritten to the seL4 ABI. The workstream is closed in `docs/REGISTERED_DEBT.md` and `docs/agent_guide/WORKSTREAM_CONTEXT.md`, and this plan moves to `docs/dev_history/planning/`. **Full documentation sweep against the final tree:** the spec, every GitBook chapter on the syscall ABI and CSpace, README metrics, `docs/DEVELOPMENT.md`, `docs/CLAIM_EVIDENCE_INDEX.md`, the `docs/REGISTERED_DEBT.md` index row, and `docs/agent_guide/WORKSTREAM_CONTEXT.md`, whose WS-SX section moves to `docs/dev_history/planning/CLOSED_WORKSTREAM_CONTEXT.md`. **Refresh every not-yet-started plan** against WS-SX's final tree: the remaining WS-UC rows UC6–UC10, `CONTEXT_BY_VALUE_PLAN.md`, `HIERARCHICAL_CBS_PLAN.md`, `LOCK_STATE_SEPARATION_PLAN.md`, and every other plan under `docs/planning/` — file:line citations, names, rows the new ABI makes obsolete or newly needs, and the decisions it affects. If the refresh is too large for SX74, it is the very next PR, landed before any next-row code. **WS-CV's closure (its CV5.2), in the same row** (consumes SX74.1): the `v0.36.47` register-file debt row is deleted from `docs/REGISTERED_DEBT.md`; the WS-CV section of `docs/agent_guide/WORKSTREAM_CONTEXT.md` moves to `docs/dev_history/planning/CLOSED_WORKSTREAM_CONTEXT.md`; `CONTEXT_BY_VALUE_PLAN.md` moves to `docs/dev_history/planning/`, every live link to it (a search for `CONTEXT_BY_VALUE_PLAN` outside `docs/dev_history/`) repointed to cite it by workstream ID; and `HIERARCHICAL_CBS_PLAN.md` is re-checked against it, which the plan refresh above covers. | none | `check_claim_evidence_citations.py` |
 
 ## 5. Estimate
 
@@ -2999,33 +3069,37 @@ before the closure (SX70).
 | SX43 | 1–1.5 |
 | SX44 | 1 |
 | SX45 | 1 (D73) |
-| SX46 | 3–4 (measured, D74) |
-| SX47 | 2.5–3 (measured, D74) |
-| SX48 | 2.5–3 (measured, D74) |
-| SX49 | 2.5–3 (measured, D74) |
-| SX50 | 2.5–3.5 (measured, D74) |
-| SX51 | about 3 (measured, D74) |
-| SX52 | about 3 (measured, D74) |
+| SX46 | 3–4 (measured, D74; wrapped at its first wave and the warnings, D75) |
+| SX47 | 1–1.5 (measured, D75) |
+| SX48 | 1.5–2 (measured, D75) |
+| SX49 | 2.5–3 (measured, D75) |
+| SX50 | 2–3 (measured, D75) |
+| SX51 | 2.5–3 (measured, D74) |
+| SX52 | 2.5–3 (measured, D74) |
 | SX53 | 2.5–3 (measured, D74) |
-| SX54 | 3–3.5 (measured, D74) |
-| SX55 | 2–2.5 (measured, D74) |
+| SX54 | 2.5–3.5 (measured, D74) |
+| SX55 | about 3 (measured, D74) |
 | SX56 | about 3 (measured, D74) |
 | SX57 | 2.5–3 (measured, D74) |
-| SX58 | 2–2.5 (measured, D74) |
-| SX59 | 1.5–2 (measured, D74) |
+| SX58 | 3–3.5 (measured, D74) |
+| SX59 | 2–2.5 (measured, D74) |
 | SX60 | about 3 (measured, D74) |
-| SX61 | 1.5–2.5 (measured, D74) |
-| SX62 | 3 (measured, D74) |
-| SX63 | 2 (measured, D74) |
-| SX64 | 2.5 (measured, D74) |
-| SX65 | 2.5 (measured, D74) |
-| SX66 | 2.5 (measured, D74) |
+| SX61 | 2.5–3 (measured, D74) |
+| SX62 | 2–2.5 (measured, D74) |
+| SX63 | 1.5–2 (measured, D74) |
+| SX64 | about 3 (measured, D74) |
+| SX65 | 1.5–2.5 (measured, D74) |
+| SX66 | 3 (measured, D74) |
 | SX67 | 2 (measured, D74) |
-| SX68 | 3 (measured, D74) |
-| SX69 | 1–1.5 (measured, D74) |
-| SX70 | 2–2.5 (measured, D74) |
+| SX68 | 2.5 (measured, D74) |
+| SX69 | 2.5 (measured, D74) |
+| SX70 | 2.5 (measured, D74) |
+| SX71 | 2 (measured, D74) |
+| SX72 | 3 (measured, D74) |
+| SX73 | 1–1.5 (measured, D74) |
+| SX74 | 2–2.5 (measured, D74) |
 
-The SX48–SX70 figures are measured at `v0.37.74` (D74) at these rates, fitted
+The SX52–SX74 figures are measured at `v0.37.74` (D74) at these rates, fitted
 to SX41–SX44's own commits: QEMU steps 0.4 sessions per 10 new and 0.1 per 10
 re-encoded; re-proved dependent theorems 1.1 per 100; new theorems 2 per 100; a
 compiled allocation-free form with its `@[csimp]` and heap pin 0.5 each; a new
@@ -3033,10 +3107,10 @@ state field with its own invariant family 1.5–2; a new invocation about 1.2–
 when it writes state and about 0.4 when it does not. SX46's figure is the
 deletion of about 4,400 theorems in some 390 modules by script with each
 module rebuilt (1.5–2), the copies' referrers repointed (0.5) and the gate
-(1–1.5); SX47's is about 430 referrers repointed at the re-proof rate, with
+(1–1.5); SX47–SX50's are measured at `v0.37.78` (D75) from the gate's sets, the deletions at SX46's rate and SX50's repointing at about 0.1 sessions per 100 use sites, a rename between equal types; SX51's is about 430 referrers repointed at the re-proof rate, with
 the reads-only proofs as new theorems.
 
-About 172–206 sessions in all. The largest risks:
+About 179–216 sessions in all. The largest risks:
 - the boot base case (SX5.3);
 - the IPC-buffer read path (SX6.6);
 - keeping refusals at 0 heap cells (D2b).

@@ -188,11 +188,11 @@ theorem resolveFaultHandlerK_eq {α : Type} (st : SystemState) (tid : SeLe4n.Thr
   cases st.getTcb? tid with
   | none => rfl
   | some tcb =>
-    simp only []
+    simp only
     cases tcb.faultHandlerCap with
     | none => rfl
     | some cap =>
-      simp only []
+      simp only
       cases faultHandlerCapAuthorized cap
       · rfl
       · simp only [↓reduceIte]
@@ -369,14 +369,13 @@ theorem faultFrameW_capFault (flag : Bool) (w0 g lk : UInt64) (ctx : FaultContex
   simp only [faultFrameW, faultFrameMR3, faultInfoWord, faultLengthOfKind, hW, hC]
   generalize LookupFault.ofStored lk g = lf
   cases lf <;>
-    simp only [faultFrameW, faultFrameMR0, faultFrameMR1, faultFrameMR2, faultFrameMR3,
+    simp only [faultFrameMR0, faultFrameMR1, faultFrameMR2, 
       Architecture.returnFrameOfMessage, faultMessage, encodeFault, hB,
-      faultInfoWord, Architecture.returnMessageInfo, faultLengthOfKind, faultLabelOfKind,
-      faultMessageLength, faultLabel, ThreadFaultWords.ofFault, Fault.kindCode, regOf,
-      FaultContext.gprAt, List.size_toArray, List.length_cons, List.length_nil,
+      Architecture.returnMessageInfo, faultLabelOfKind,
+      faultMessageLength, faultLabel, regOf,
+      List.size_toArray, List.length_cons, List.length_nil,
       List.getElem?_toArray, List.getElem?_cons_zero,
-      List.getElem?_cons_succ, Option.map_some, Option.getD_some, Nat.toUInt64_eq,
-      UInt64.ofNat_toNat] <;> simp only [Nat.reduceBEq, Bool.or_false, Bool.or_true,
+      List.getElem?_cons_succ, Option.map_some, Option.getD_some, Nat.toUInt64_eq] <;> simp only [Nat.reduceBEq, Bool.or_true,
         Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 /-- **The fault's frame is its message's.** -/
@@ -403,8 +402,7 @@ theorem faultFrameW_eq (f : Fault) (ctx : FaultContext) (overflow : Nat)
         faultMessageLength, faultLabel, ThreadFaultWords.ofFault, Fault.kindCode, regOf,
         FaultContext.gprAt, List.size_toArray, List.length_cons, List.length_nil,
         List.getElem?_toArray, List.getElem?_cons_zero,
-        List.getElem?_cons_succ, Option.map_some, Option.getD_some, Nat.toUInt64_eq,
-        UInt64.ofNat_toNat] <;> simp only [Nat.reduceBEq, Bool.or_false, Bool.or_true,
+        List.getElem?_cons_succ, Option.map_some, Option.getD_some, Nat.toUInt64_eq] <;> simp only [Nat.reduceBEq, Bool.or_false, 
           Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 -- ============================================================================
@@ -683,7 +681,7 @@ theorem faultOverflowRegs_of_user (k : Nat) (h1 : k ≠ 1) (h2 : k ≠ 2) (h3 : 
   have e2 : (k == 2) = false := by simp only [beq_eq_false_iff_ne, ne_eq]; exact h2
   have e3 : (k == 3) = false := by simp only [beq_eq_false_iff_ne, ne_eq]; exact h3
   simp only [faultOverflowLength, faultOverflowRegs, faultOverflowWord, e1, e2, e3,
-    Nat.reduceBEq, Bool.or_false, Bool.false_eq_true, ↓reduceIte]
+    Nat.reduceBEq, Bool.false_eq_true, ↓reduceIte]
 
 section
 attribute [local irreducible] LookupFault.ofStored
@@ -1361,7 +1359,7 @@ theorem faultDeliverCheckedWords_eq (lctx : LabelingContext) (st : SystemState)
   cases hRes : resolveFaultHandler st tid with
   | error _ => rfl
   | ok tgt =>
-    simp only []
+    simp only
     split
     · exact faultDeliverHandledWords_eq st tid c f ctx tgt hRes
     · rfl

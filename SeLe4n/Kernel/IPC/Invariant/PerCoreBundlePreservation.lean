@@ -143,8 +143,6 @@ theorem endpointSendDual_preserves_ipcInvariantFull_perCore
         ∀ ep, tcb.ipcState ≠ .blockedOnReceive ep)
     (hSenderNotReply : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
         ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
-    (hSenderNotUnbound : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
-        tcb.schedContextBinding ≠ .unbound)
     (hStep : endpointSendDual endpointId sender payload st = .ok ((), st'))
     (c : CoreId) :
     ipcInvariantFull_perCore st' c :=
@@ -153,7 +151,6 @@ theorem endpointSendDual_preserves_ipcInvariantFull_perCore
       (ipcInvariantFull_of_smp hInv) hObjInv hAllBudgetsNone
       hFreshSender hSendTailFresh hSenderNotRecv
       (fun tcb hRaw => hSenderNotReply tcb ((getTcb?_eq_some_iff st sender tcb).mpr hRaw))
-      (fun tcb hRaw => hSenderNotUnbound tcb ((getTcb?_eq_some_iff st sender tcb).mpr hRaw))
       hStep)
 
 open SeLe4n.Model.SystemState in
@@ -223,8 +220,6 @@ theorem endpointCall_preserves_ipcInvariantFull_perCore
         ∀ ep, tcb.ipcState ≠ .blockedOnReceive ep)
     (hCallerNotReply : ∀ (tcb : TCB), st.getTcb? caller = some tcb →
         ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
-    (hCallerNotUnbound : ∀ (tcb : TCB), st.getTcb? caller = some tcb →
-        tcb.schedContextBinding ≠ .unbound)
     (hCallerReady : ∀ (tcb : TCB), st.getTcb? caller = some tcb →
         tcb.ipcState = .ready)
     (hStep : endpointCall endpointId caller payload st = .ok ((), st'))
@@ -235,7 +230,6 @@ theorem endpointCall_preserves_ipcInvariantFull_perCore
       (ipcInvariantFull_of_smp hInv) hObjInv hAllBudgetsNone
       hFreshCaller hSendTailFresh hCallerNotRecv
       (fun tcb hRaw => hCallerNotReply tcb ((getTcb?_eq_some_iff st caller tcb).mpr hRaw))
-      (fun tcb hRaw => hCallerNotUnbound tcb ((getTcb?_eq_some_iff st caller tcb).mpr hRaw))
       (fun tcb hRaw => hCallerReady tcb ((getTcb?_eq_some_iff st caller tcb).mpr hRaw))
       hStep)
 
@@ -350,8 +344,6 @@ theorem endpointSendDualWithCaps_preserves_ipcInvariantFull_perCore
         ∀ ep, tcb.ipcState ≠ .blockedOnReceive ep)
     (hSenderNotReply : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
         ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
-    (hSenderNotUnbound : ∀ (tcb : TCB), st.getTcb? sender = some tcb →
-        tcb.schedContextBinding ≠ .unbound)
     (hStep : endpointSendDualWithCaps endpointId sender payload
              st = .ok (summary, st'))
     (c : CoreId) :
@@ -362,7 +354,6 @@ theorem endpointSendDualWithCaps_preserves_ipcInvariantFull_perCore
       hAllBudgetsNone hFreshSender hSendTailFresh
       hSenderNotRecv
       (fun tcb hRaw => hSenderNotReply tcb ((getTcb?_eq_some_iff st sender tcb).mpr hRaw))
-      (fun tcb hRaw => hSenderNotUnbound tcb ((getTcb?_eq_some_iff st sender tcb).mpr hRaw))
       hStep)
 
 open SeLe4n.Model.SystemState in
@@ -432,8 +423,6 @@ theorem endpointCallWithCaps_preserves_ipcInvariantFull_perCore
         ∀ ep, tcb.ipcState ≠ .blockedOnReceive ep)
     (hCallerNotReply : ∀ (tcb : TCB), st.getTcb? caller = some tcb →
         ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
-    (hCallerNotUnbound : ∀ (tcb : TCB), st.getTcb? caller = some tcb →
-        tcb.schedContextBinding ≠ .unbound)
     (hCallerReady : ∀ (tcb : TCB), st.getTcb? caller = some tcb →
         tcb.ipcState = .ready)
     (hStep : endpointCallWithCaps endpointId caller payload
@@ -446,7 +435,6 @@ theorem endpointCallWithCaps_preserves_ipcInvariantFull_perCore
       hAllBudgetsNone hFreshCaller hSendTailFresh
       hCallerNotRecv
       (fun tcb hRaw => hCallerNotReply tcb ((getTcb?_eq_some_iff st caller tcb).mpr hRaw))
-      (fun tcb hRaw => hCallerNotUnbound tcb ((getTcb?_eq_some_iff st caller tcb).mpr hRaw))
       (fun tcb hRaw => hCallerReady tcb ((getTcb?_eq_some_iff st caller tcb).mpr hRaw))
       hStep)
 

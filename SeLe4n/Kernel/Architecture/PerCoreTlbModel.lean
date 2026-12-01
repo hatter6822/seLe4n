@@ -1724,7 +1724,7 @@ theorem setTlbOnCore_tlbOnCore (st : SystemState) (c : CoreId) :
   intro i hi
   by_cases e : i = c.val
   · subst e; simp [SeLe4n.PerCoreVector.get_eq_getElem]
-  · simp [Vector.getElem_set, Ne.symm e]
+  · simp [Ne.symm e]
 
 /-- WS-ZA ZA5.4: core `c`'s view with invalidation `op` retired, out of line: a
 view `op` does not touch is left where it is, and one it touches is drained in
@@ -1822,7 +1822,7 @@ built. -/
     intro i hi
     by_cases e : i = c.val
     · subst e; simp [SeLe4n.PerCoreVector.get_eq_getElem]
-    · simp [Vector.getElem_set, Ne.symm e]
+    · simp [Ne.symm e]
 
 /-- **WS-SM SM7.C**: the initiator drain leaves every other core's view
 untouched. -/

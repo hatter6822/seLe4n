@@ -668,8 +668,8 @@ theorem ReplyRecvAnsweringEntry.entry_error {ctx : LabelingContext} {e : CoreId}
   refine ⟨tid, tcb, decoded, epId, rid, c, _, _, grant, cap, hCur, hObj', hDec, hRR, ?_, hS, ?_⟩
   · rw [hRR]
     simp only [syscallOperandLookup, hResolve, hXc0, callerExtraCapsFault?_zero, receiveGateRefuses,
-      hAcc, hRight, receiveBoundRefuses, Bool.not_true, Bool.false_or, Bool.and_false,
-      Bool.false_eq_true, ↓reduceIte, syscallReceivesOnCap, Bool.true_and, Bool.or_false]
+      hAcc, hRight, receiveBoundRefuses, Bool.not_true, Bool.and_false,
+      Bool.false_eq_true, ↓reduceIte, syscallReceivesOnCap, Bool.or_false]
   have hRegs : lookupThreadRegisterContext tid st = .ok (tcb.registerContext, st) := by
     simp only [lookupThreadRegisterContext, hObj]
   have hResR := resolveReplyRecvReplyR_eq st tid

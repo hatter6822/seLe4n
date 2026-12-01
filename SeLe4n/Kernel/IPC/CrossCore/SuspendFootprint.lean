@@ -243,7 +243,7 @@ theorem schedLockSet_suspendThreadOnCore_covers_parametric_runQueue (st : System
   rw [hTcb]
   simp only [beq_iff_eq, hActive, if_false, List.mem_append, List.mem_cons,
     List.not_mem_nil, or_false]
-  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
+  simp only [List.mem_cons, List.not_mem_nil, or_false,
     Option.toList_none, List.append_nil] at hp
   rcases hp with rfl | rfl
   · cases hPl : placedCoreOf? st vtid.val with

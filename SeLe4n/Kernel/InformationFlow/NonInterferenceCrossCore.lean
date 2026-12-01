@@ -12,7 +12,6 @@ core `c'` observed from a different core `c` — without an instantiation at a
 transition that actually writes a remote core. This module supplies them.
 -/
 
-
 import SeLe4n.Kernel.InformationFlow.NonInterferencePerCore
 import SeLe4n.Kernel.SlotConfinement
 import SeLe4n.Kernel.IPC.Invariant.ReplyBindingPairFrame
@@ -129,22 +128,6 @@ theorem endpointReplyRecvOnCore_crossCoreNonInterference (ctx : LabelingContext)
     (endpointReplyRecvOnCore_confinedToCores endpointId receiver replyId prevCaller msg grant executingCore st st' summary hObjInv hStep)
     hShared
 
-/-- The `.replyRecv` arm's transition at the answer its caller's fault record
-selects: a faulted caller's restart or abandon lands on the cores
-`replyRecvTransferWriteSet` names, so it too is invisible outside them. -/
-theorem replyRecvTransferOnCore_crossCoreNonInterference (ctx : LabelingContext)
-    (observer : IfObserver) (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.ThreadId)
-    (replyId : SeLe4n.ReplyId) (prevCaller : SeLe4n.ThreadId) (label : Nat) (msg : IpcMessage)
-    (grant : Bool) (executingCore : CoreId) (st st' : SystemState) (summary : CapTransferSummary)
-    (c : CoreId) (hObjInv : st.objects.invExt)
-    (hStep : replyRecvTransferOnCore endpointId receiver replyId prevCaller label msg grant executingCore st = .ok (summary, st'))
-    (hne : c ∉ replyRecvTransferWriteSet endpointId receiver replyId prevCaller label msg grant executingCore st)
-    (hShared : sharedViewUnchanged ctx observer st st') :
-    projectStateOnCore ctx observer st' c = projectStateOnCore ctx observer st c :=
-  endpointReplyRecvOnCore_crossCoreNonInterference ctx observer endpointId receiver replyId
-    prevCaller _ grant executingCore st st' summary c hObjInv (replyRecvTransferOnCore_ok hStep).2
-    hne hShared
-
 /-- SM8.B.2 (**the live `.tcbSuspend` non-interference**): the syscall arm the
 kernel really runs on a cross-core `TCBSuspend` is invisible to any core outside
 its write set, with no hypothesis on the clearance of the victim or of any
@@ -238,7 +221,6 @@ theorem setThreadCpuAffinityWithMigration_crossCoreNonInterference
     (st st' : SystemState) (targetTid : SeLe4n.ThreadId)
     (affinity : Option CoreId) (executingCore : CoreId)
     (sgi : Option (CoreId × Concurrency.SgiKind)) (c : CoreId)
-    (hInv : st.objects.invExt)
     (hStep : setThreadCpuAffinityWithMigration st targetTid affinity executingCore
       = .ok (st', sgi))
     (hne : c ∉ setThreadCpuAffinityWriteSet st targetTid affinity)
@@ -246,7 +228,7 @@ theorem setThreadCpuAffinityWithMigration_crossCoreNonInterference
     projectStateOnCore ctx observer st' c = projectStateOnCore ctx observer st c :=
   crossCoreNonInterference_ofCores ctx observer hne
     (setThreadCpuAffinityWithMigration_confinedToCores st st' targetTid affinity
-      executingCore sgi hInv hStep) hShared
+      executingCore sgi hStep) hShared
 
 /-- SM8.B.2 (**the live `.schedContextBind` non-interference**): binding is
 invisible on every core outside the bound thread's home core, with no hypothesis
@@ -401,23 +383,6 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_crossCoreNonInterference
   crossCoreNonInterference_ofCores ctx observer (by simp)
     (vspaceUnmapPageWithShootdownAndIcacheBroadcast_confinedToCores executingCore asid vaddr
       st st' hStep) hShared
-
-/-- WS-BP BP7.1 (`v0.36.7`), WS-ZA ZA5.4 part 23 (**the live `.cspaceDelete`
-arm, cross-core**): a finalising delete is invisible on every core outside
-`cspaceDeleteSlotFinalisingCores` — on every core when it destroys no final
-capability or one naming an object whose destroy writes no core, since only the
-finalisation of the kinds `finalObjectWritesCores` names wakes, suspends or
-unbinds threads on their own cores. -/
-theorem cspaceDeleteSlotFinalising_crossCoreNonInterference
-    (ctx : LabelingContext) (observer : IfObserver) (executingCore : CoreId)
-    (addr : CSpaceAddr) (st st' : SystemState) (c : CoreId)
-    (hInv : st.objects.invExt)
-    (hStep : cspaceDeleteSlotFinalising executingCore addr st = .ok ((), st'))
-    (hne : c ∉ cspaceDeleteSlotFinalisingCores st addr)
-    (hShared : sharedViewUnchanged ctx observer st st') :
-    projectStateOnCore ctx observer st' c = projectStateOnCore ctx observer st c :=
-  crossCoreNonInterference_ofCores ctx observer hne
-    (cspaceDeleteSlotFinalising_confinedToCores executingCore addr st st' hInv hStep) hShared
 
 /-- WS-ZA ZA5.4 part 26 (**the live `.cspaceDelete` arm, the zombie delete,
 cross-core**): invisible on every core outside `cspaceDeleteSlotFinalisingCores`

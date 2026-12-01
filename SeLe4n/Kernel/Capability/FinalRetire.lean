@@ -1287,7 +1287,7 @@ theorem retireUnrecord_fields (recorder : Nat) (x : SeLe4n.ObjId) (st : SystemSt
     exact ⟨a'.trans a, b'.trans b, d'.trans d⟩
 
 theorem storeUntypedWith_tables (st : SystemState) (w : SeLe4n.ObjId)
-    (f : UntypedObject → UntypedObject) (p : SeLe4n.ObjId → Bool) (hw : p w = false) :
+    (f : UntypedObject → UntypedObject) (p : SeLe4n.ObjId → Bool) :
     (st.storeUntypedWith w f).irqSignalLines = st.irqSignalLines ∧
       (st.storeUntypedWith w f).objectIndex.filter p = st.objectIndex.filter p := by
   cases hW : st.objects[w]? with
@@ -1309,7 +1309,6 @@ on the keys a predicate admits**, when the predicate admits neither the
 recorder nor a child `x` records. -/
 theorem retireUnrecord_tables (recorder : Nat) (x : SeLe4n.ObjId) (st : SystemState)
     (p : SeLe4n.ObjId → Bool)
-    (hR : recorder ≠ 0 → p (SeLe4n.ObjId.ofNat (recorder - 1)) = false)
     (hK : ∀ c ∈ retiredChildren st x, p c.objId = false) :
     (retireUnrecord recorder x st).irqSignalLines = st.irqSignalLines ∧
       (retireUnrecord recorder x st).objectIndex.filter p = st.objectIndex.filter p := by
@@ -1324,7 +1323,7 @@ theorem retireUnrecord_tables (recorder : Nat) (x : SeLe4n.ObjId) (st : SystemSt
       simp only [reparentChildren]
       obtain ⟨b, d⟩ := ih (st.storeUntypedWith c.objId _) (fun c' hc' => hk c' (List.mem_cons_of_mem _ hc'))
       obtain ⟨b', d'⟩ := storeUntypedWith_tables st c.objId
-        (fun U => { U with parent := recorderParent recorder }) p (hk c List.mem_cons_self)
+        (fun U => { U with parent := recorderParent recorder }) p
       exact ⟨b.trans b', d.trans d'⟩
   unfold retireUnrecord adoptChildren
   dsimp only
@@ -1333,7 +1332,7 @@ theorem retireUnrecord_tables (recorder : Nat) (x : SeLe4n.ObjId) (st : SystemSt
   · exact ⟨b, d⟩
   · next h0 =>
     obtain ⟨b', d'⟩ := storeUntypedWith_tables (reparentChildren recorder (retiredChildren st x) st)
-      (SeLe4n.ObjId.ofNat (recorder - 1)) _ p (hR h0)
+      (SeLe4n.ObjId.ofNat (recorder - 1)) _ p
     exact ⟨b'.trans b, d'.trans d⟩
 
 /-- **The unrecord's frame**: the table keeps its invariant and headroom, the
@@ -2912,16 +2911,15 @@ theorem filter_bne_filter {l : List SeLe4n.ObjId} {x : SeLe4n.ObjId} {p : SeLe4n
   | nil => rfl
   | cons a rest ih =>
     by_cases h : a = x
-    · subst h; simp [List.filter_cons, hx, ih]
+    · subst h; simp [hx, ih]
     · simp [List.filter_cons, h, ih]
 
 /-- **The retire keeps the interrupt table, and the object index
 on the keys a predicate admits**, when the predicate admits neither the target
-nor the recorder. -/
+nor any child its untyped records. -/
 theorem retireFinalObject_tables (ec : Concurrency.CoreId) (target recorder : Nat)
     (st : SystemState) (hInv : st.objects.invExt) (p : SeLe4n.ObjId → Bool)
     (hx : target ≠ 0 → p (SeLe4n.ObjId.ofNat (target - 1)) = false)
-    (hR : recorder ≠ 0 → p (SeLe4n.ObjId.ofNat (recorder - 1)) = false)
     (hK : target ≠ 0 → ∀ y, untypedRecordsChild st (SeLe4n.ObjId.ofNat (target - 1)) y = true →
       p y = false) :
     (retireFinalObject ec target recorder st).irqSignalLines = st.irqSignalLines ∧
@@ -2954,7 +2952,7 @@ theorem retireFinalObject_tables (ec : Concurrency.CoreId) (target recorder : Na
         have := mem_retiredChildren hc
         rw [hS0] at this
         exact hK h0 _ this
-      have h2 := retireUnrecord_tables recorder (SeLe4n.ObjId.ofNat (target - 1)) s0 p hR hK0
+      have h2 := retireUnrecord_tables recorder (SeLe4n.ObjId.ofNat (target - 1)) s0 p hK0
       rw [h1.1, h1.2] at h2
       generalize retireUnrecord recorder (SeLe4n.ObjId.ofNat (target - 1)) s0 = s1 at h2 ⊢
       have h3 : (retireCarvedObject s1 (SeLe4n.ObjId.ofNat (target - 1))).irqSignalLines = st.irqSignalLines ∧

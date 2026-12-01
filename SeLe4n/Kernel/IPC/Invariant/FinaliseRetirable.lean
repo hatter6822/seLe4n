@@ -525,7 +525,7 @@ theorem finaliseThread_quiesces (x : SeLe4n.ObjId) (st : SystemState)
     rw [htid]
     rw [q7]; exact hTid
   · rw [threadLinksQuiescent_eq_withoutYieldWrites y8, e8]
-    simp only [threadLinksQuiescent, TCB.withoutYieldWrites, Bool.and_eq_true, beq_iff_eq,
+    simp only [threadLinksQuiescent, Bool.and_eq_true, beq_iff_eq,
       Option.isNone_iff_eq_none]
     simp_all
 

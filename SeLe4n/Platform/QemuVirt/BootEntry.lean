@@ -135,19 +135,4 @@ theorem qemuVirtPlatformConfigFromDtb_ok_eq_fromDeviceTree (blob : ByteArray)
       exact ⟨dt, hCov, rfl⟩
     · cases h
 
-/-- A board whose device tree does not cover the binding's RAM and devices is
-    refused, whatever else the blob says. -/
-theorem qemuVirtPlatformConfigFromDtb_refuses_foreign_board (blob : ByteArray)
-    (initialObjects : List ObjectEntry)
-    (bootVSpaceRoot : Option BootVSpaceRootEntry) (dt : SeLe4n.Platform.DeviceTree)
-    (hParse : SeLe4n.Platform.DeviceTree.fromDtbFull blob
-      qemuVirtMachineConfig.physicalAddressWidth = .ok dt)
-    (hCov : (deviceTreeCoversMachineConfig dt qemuVirtMachineConfig
-        && deviceTreeCoversMmioRegions dt qemuVirtRequiredMmioWindows) = false) :
-    qemuVirtPlatformConfigFromDtb blob initialObjects bootVSpaceRoot =
-      .error .boardDoesNotMatchBinding := by
-  unfold qemuVirtPlatformConfigFromDtb
-  rw [hParse]
-  simp only [hCov, Bool.false_eq_true, ↓reduceIte]
-
 end SeLe4n.Platform.QemuVirt

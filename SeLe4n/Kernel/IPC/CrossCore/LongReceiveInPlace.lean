@@ -66,7 +66,7 @@ theorem decodeSyscallArgsFromState_of_routedSendLong_ok (st : SystemState)
   rw [hDec]
   unfold mergeOverflowWords
   simp only [syscallReadsOverflow, ↓reduceIte, Array.size_map, hSz, List.range_eq_range', hM, overflowRegsFrom_eq_map, List.map_map,
-    bind, Except.bind, pure, Except.pure, longSendDecode]
+    pure, Except.pure, longSendDecode]
   rfl
 
 /-- …and one with an overflow slot that does not read is clamped to its inline
@@ -170,7 +170,7 @@ theorem decodeSyscallArgsFromState_of_routedCallLong_ok (st : SystemState)
   rw [hDec]
   unfold mergeOverflowWords
   simp only [syscallReadsOverflow, ↓reduceIte, Array.size_map, hSz, List.range_eq_range', hM, overflowRegsFrom_eq_map, List.map_map,
-    bind, Except.bind, pure, Except.pure, longCallDecode]
+    pure, Except.pure, longCallDecode]
   rfl
 
 /-- …and one with an overflow slot that does not read is clamped to its inline

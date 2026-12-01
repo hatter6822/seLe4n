@@ -935,7 +935,6 @@ core rather than reading "no core" as "no move". -/
 theorem schedLockSet_setThreadCpuAffinityOnCore_coversWrites (st st' : SystemState)
     (tid : SeLe4n.ThreadId) (affinity : Option CoreId) (executingCore : CoreId)
     (sgi : Option (CoreId × Concurrency.SgiKind)) (S : LockSet)
-    (hObjInv : st.objects.invExt)
     (hStep : setThreadCpuAffinityWithMigration st tid affinity executingCore = .ok (st', sgi))
     (hS : LockSet.ofList? (schedLockSet_setThreadCpuAffinityOnCore st tid affinity)
       = some S) :
@@ -944,9 +943,9 @@ theorem schedLockSet_setThreadCpuAffinityOnCore_coversWrites (st st' : SystemSta
     (setThreadCpuAffinityReplenishCores st tid affinity) st st'
     (LockSet.ofList?_pairs hS)
     (setThreadCpuAffinityWithMigration_confinedToCores st st' tid affinity executingCore sgi
-      hObjInv hStep)
+      hStep)
     (fun d hd => setThreadCpuAffinityWithMigration_replenishQueueOnCore_ne st st' tid affinity
-      executingCore sgi d hObjInv hd hStep)
+      executingCore sgi d hd hStep)
 
 -- ============================================================================
 -- §11  The yield
@@ -973,7 +972,7 @@ theorem yieldChargeOnCore_frame_ne (st st' : SystemState) (e d : CoreId)
       split at h
       · cases h
         simp [spendBudgetOnCore, replenishOnCore_runQueueOnCore, replenishOnCore_currentOnCore,
-          replenishOnCore_activeDomainOnCore, replenishOnCore_replenishQueueOnCore_ne _ _ _ _ hne, hne,
+          replenishOnCore_activeDomainOnCore, replenishOnCore_replenishQueueOnCore_ne _ _ _ _ hne, 
           SystemState.rewriteObject_scheduler,
           SystemState.runEnqueueOnCore_runQueueOnCore_ne _ _ _ _ _ hne]
       · cases h

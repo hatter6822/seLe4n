@@ -144,7 +144,7 @@ theorem schedContextBindPerform_confinedToCores (vScId : SeLe4n.ValidObjId)
   obtain ⟨sc, hSc, tcb, -, hTcb, hUnbound, hEq⟩ :=
     SchedContextOps.schedContextBindPerform_of_donateAdmitted st vScId vThreadId hA
   rw [hEq]
-  try dsimp only []
+  try dsimp only
   -- `v0.35.71`: the two typed writes over `st`, reduced to the double
   -- insert under the pre-state's TCB witness.
   rw [SystemState.updateTcb_after_rewriteObject_schedContext st vScId.val _ _
@@ -336,26 +336,26 @@ theorem endpointReplyRecvOnCore_confinedToCores (endpointId : SeLe4n.ObjId)
   have hInv1 : (endpointReplyOnCore receiver prevCaller msg executingCore st).1.objects.invExt :=
     endpointReplyOnCore_preserves_objects_invExt receiver prevCaller msg executingCore st hObjInv
   unfold endpointReplyRecvAnsweringOnCore endpointReplyRecvAnsweringWriteSet at *
-  simp only [] at hStep
+  simp only at hStep
   cases hRep : endpointReplyOnCore receiver prevCaller msg executingCore st with
   | mk st1 res =>
     rw [hRep] at hReply hInv1 hStep
     cases res with
-    | error e => simp only [] at hStep; exact absurd hStep (by simp)
+    | error e => simp only at hStep; exact absurd hStep (by simp)
     | ok replySgi =>
-      simp only [] at hStep ⊢
+      simp only at hStep ⊢
       -- **WS-RM (`v0.35.6`)**: the pop, between the legs.
       cases hPop : replyRecvPopDonation replyId prevCaller st1 with
       | error e => rw [hPop] at hStep; exact absurd hStep (by simp)
       | ok popPair =>
         obtain ⟨returnedSc?, st1q⟩ := popPair
         rw [hPop] at hStep
-        simp only [] at hStep ⊢
+        simp only at hStep ⊢
         -- The reply leg's capability transfer, between the pop and the receive
         -- leg: it writes a CNode and the derivation tree, no core.
         obtain ⟨⟨xs, st1p⟩, hX⟩ := replyRecvReplyTransfer_ok answer st receiver prevCaller grant st1q
         rw [hX] at hStep ⊢
-        simp only [] at hStep ⊢
+        simp only at hStep ⊢
         have hPopConf : observableSlotsConfinedToCores st1 st1p [] := by
           have hQ := replyRecvPopDonation_confinedToCores replyId prevCaller st1 st1q returnedSc? hPop
           rw [replyRecvReplyTransfer_eq_receiveTransferCaps] at hX
@@ -384,10 +384,10 @@ theorem endpointReplyRecvOnCore_confinedToCores (endpointId : SeLe4n.ObjId)
         | mk st2 res2 =>
           rw [hRcv] at hRecv hStep
           cases res2 with
-          | error e => simp only [] at hStep; exact absurd hStep (by simp)
+          | error e => simp only at hStep; exact absurd hStep (by simp)
           | ok pair =>
             rcases pair with ⟨nextThread, recvSummary, recvSgi⟩
-            simp only [] at hStep ⊢
+            simp only at hStep ⊢
             -- WS-RA RA.B.5b: the body stages the woken caller's reply frame and
             -- the completed plain sender's unit frame after the donation; both
             -- stagers frame the scheduler and the machine, so the donation's
@@ -504,7 +504,7 @@ via the bridge above. -/
 theorem setThreadCpuAffinityWithMigration_confinedToCores
     (st st' : SystemState) (targetTid : SeLe4n.ThreadId)
     (affinity : Option CoreId) (executingCore : CoreId)
-    (sgi : Option (CoreId × Concurrency.SgiKind)) (hInv : st.objects.invExt)
+    (sgi : Option (CoreId × Concurrency.SgiKind))
     (hStep : setThreadCpuAffinityWithMigration st targetTid affinity executingCore
       = .ok (st', sgi)) :
     observableSlotsConfinedToCores st st'
@@ -534,7 +534,7 @@ theorem setThreadCpuAffinityWithMigration_confinedToCores
     or_false] at hc ⊢
   by_cases h1 : c = determineTargetCore st targetTid
   · exact .inl h1
-  · right; simp only [h1, false_or, or_false, or_self] at hc; exact hc
+  · right; simp only [h1, false_or, or_self] at hc; exact hc
 
 /-- The waiter-side chain re-walk writes only the cores its write set names. -/
 theorem repropagateFromWaiter_confinedToCores (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -647,7 +647,7 @@ theorem schedContextConfigure_confinedToCores (vScId : SeLe4n.ValidObjId)
       simp only [hSc]
       -- Zeta-reduce the `let updated := …` binder so the admission guard is a
       -- splittable `if` rather than a `have`-wrapped one.
-      simp only [] at hStep
+      simp only at hStep
       split at hStep
       · -- admission granted
         split at hStep
@@ -792,7 +792,7 @@ theorem schedControlConfigure_confinedToCores (core : CoreId) (vScId : SeLe4n.Va
     have hInvM := setThreadCpuAffinityWithMigration_preserves_objects_invExt _ _ _ _ hObjInv _ hM
     refine observableSlotsConfinedToCores_mono (fun d hd => ?_)
       (observableSlotsConfinedToCores_trans
-        (setThreadCpuAffinityWithMigration_confinedToCores st stM t (some core) core sgi hObjInv hM)
+        (setThreadCpuAffinityWithMigration_confinedToCores st stM t (some core) core sgi hM)
         (schedContextConfigure_confinedToCores vScId _ _ _ _ _ stM st' hInvM h))
     rcases List.mem_append.mp hd with hd | hd
     · exact List.mem_append.mpr (.inl hd)

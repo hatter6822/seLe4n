@@ -72,15 +72,6 @@ theorem map_blind (h : objectsAgreeOffTaint st st') {β : Type _} (f : KernelObj
   | none => rfl
   | some o => exact congrArg some (hf o _)
 
-/-- …and so does a partial reader blind to the words. -/
-theorem bind_blind (h : objectsAgreeOffTaint st st') {β : Type _} (f : KernelObject → Option β)
-    (hf : ∀ o w, f (o.withTaintWords w) = f o) (k : SeLe4n.ObjId) :
-    (st'.objects[k]?).bind f = (st.objects[k]?).bind f := by
-  rw [getElem?_eq h k]
-  cases st.objects[k]? with
-  | none => rfl
-  | some o => exact hf o _
-
 /-- A key is empty on one side exactly when on the other. -/
 theorem none_iff (h : objectsAgreeOffTaint st st') (k : SeLe4n.ObjId) :
     st'.objects[k]? = none ↔ st.objects[k]? = none := by
@@ -119,7 +110,6 @@ theorem notification_fwd_eq (h : objectsAgreeOffTaint st st') {k : SeLe4n.ObjId}
     ∃ w, st'.objects[k]? = some (.notification (n.withTaintWords w)) := by
   obtain ⟨n', w, h2, rfl⟩ := notification_back_eq h.symm h1
   exact ⟨n'.taintWords, by rw [h2]; rfl⟩
-
 
 /-! ### The accessors -/
 
@@ -238,12 +228,6 @@ theorem serviceRegistry_eq (h : objectsAgreeOffTaint st st') :
 theorem present_iff (h : objectsAgreeOffTaint st st') (k : SeLe4n.ObjId) :
     st'.objects[k]? ≠ none ↔ st.objects[k]? ≠ none :=
   not_congr (none_iff h k)
-
-/-- A kind holding no words is read alike, stated for the closing `simp`. -/
-theorem inert_eq (h : objectsAgreeOffTaint st st') (k : SeLe4n.ObjId) {o : KernelObject}
-    (hN : o.holdsTaint = false := by rfl) :
-    (st'.objects[k]? = some o) = (st.objects[k]? = some o) :=
-  propext (inert_iff h k hN)
 
 end SeLe4n.Model.SystemState.objectsAgreeOffTaint
 

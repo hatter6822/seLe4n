@@ -193,13 +193,13 @@ theorem suspendThreadOnCore_of_admitted (st : SystemState) (vtid : SeLe4n.ValidT
           | zero =>
             simp only [hc]
             cases hN : st.getNotification? ⟨tcb.ipcObjectCode⟩ with
-            | none => simp only [hN]; exact hGen
+            | none => simp only; exact hGen
             | some ntfn =>
               have hB : tcb.ipcState = .blockedOnNotification ⟨tcb.ipcObjectCode⟩ := by
                 simp only [TCB.ipcState, hc]; rfl
               have hHead := Notification.waitHeadCode_beq ntfn vtid.val
               have hNS : tcb.blockingServer? = none := by simp [TCB.blockingServer?, hB]
-              simp only [hN, hNS, hHead]
+              simp only [hNS, hHead]
               rw [cancelIpcKeepingContexts_of_not_reply _ _ _ (by rw [hB]; intro _ _ h; cases h)]
               exact (cancelIpcBlocking_notification_inPlace hN hT hB).symm
     unfold suspendThreadOnCore suspendPerform

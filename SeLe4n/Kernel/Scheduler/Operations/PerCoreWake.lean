@@ -849,7 +849,7 @@ theorem handleRescheduleSgiOnCore_eq_switch_of_outside (st : SystemState)
   cases switchToThreadOnCore st c tid with
   | ok s => rfl
   | error e =>
-    by_cases hO : currentOutsideActiveDomainOnCore st c = true <;> simp [hO]
+    by_cases hO : currentOutsideActiveDomainOnCore st c = true <;> simp
 
 /-- WS-SM SM5.C.5 (audit-pass-3): when the budget-aware re-choose selects `tid`
 (`chooseThreadEffectiveOnCore = .ok (some tid)`) AND `tid` strictly outranks the

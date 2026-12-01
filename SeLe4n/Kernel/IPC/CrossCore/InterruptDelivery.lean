@@ -140,7 +140,7 @@ signal's own state; every other signal runs the specification. -/
             simp only [signalWokenThread?, hBound, hN, Option.bind_some, hHead]
           simp only [interruptSignal, sendSignalOnCore, notificationSignalBoundOnCore, hBound,
             notificationSignalOnCore_eq_impl, notificationSignalOnCoreImpl, hN, hHead, hW,
-            ↓reduceIte, Option.map_none, donateToSignalled, hWk]
+            ↓reduceIte, donateToSignalled, hWk]
           rw [← optCode_ntfnSuccessor?, ← signalWoken_eq_perform,
             maybeDonateSchedContextFast_eq]
         · exact hG

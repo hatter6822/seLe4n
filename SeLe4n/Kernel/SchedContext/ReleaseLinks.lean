@@ -2282,7 +2282,7 @@ theorem machine {a b : SystemState} (h : releaseOnlyWrite b a) : b.machine = a.m
 
 /-- A store's no-retype check reads the same across a release-queue edit: it
 reads only the object table, and an object's kind is kept with its fields. -/
-theorem storeLeavesIndexAndTypes_eq {st' st : SystemState} (h : releaseOnlyWrite st' st)
+theorem storeLeavesIndexAndTypes_eq {st' st : SystemState}
     (hA : objectsAgreeOffReleaseLinks st' st) (id : SeLe4n.ObjId) (ty : KernelObjectType) :
     storeLeavesIndexAndTypes st' id ty = storeLeavesIndexAndTypes st id ty := by
   have hx := hA id

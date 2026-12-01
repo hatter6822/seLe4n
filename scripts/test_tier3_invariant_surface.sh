@@ -5008,8 +5008,8 @@ run_check "INVARIANT" rg -n '^theorem replyRecvLongRoutedArmK_eq($|[ ({:\[\]])' 
 # The reply-receive arms hand every refusal of the receive capability that
 # writes nothing to the after-reply route on the caller's register file and
 # CSpace root, the long arm's message words its overflow's (WS-SX SX38).
-run_check "INVARIANT" rg -n -U '^      entryReportLookup entryReportLookupAtW\n      \(replyRecvAfterReplyRouted ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)\n      \(replyRecvRoutedRefusalL ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)\n      \(replyRecvRoutedRefusalAtW ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)\n      \(replyRecvRoutedRefusalFlow ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)$' SeLe4n/Kernel/RoutedArms/ReplyRecv.lean
-run_check "INVARIANT" rg -n -U '^                  entryReportLookup entryReportLookupAtW\n                  \(replyRecvAfterReplyRouted ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\n                  \(replyRecvRoutedRefusalL ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\n                  \(replyRecvRoutedRefusalAtW ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\n                  \(replyRecvRoutedRefusalFlow ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\)$' SeLe4n/Kernel/RoutedArms/ReplyRecvLong.lean
+run_check "INVARIANT" rg -n -U '^      entryReportLookupAtW\n      \(replyRecvRoutedRefusalL ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)\n      \(replyRecvRoutedRefusalAtW ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)\n      \(replyRecvRoutedRefusalFlow ctx executingCore tid capWord tcb\.registerContext\n        tcb\.spaceCells\[0\] false length extraCaps label\)$' SeLe4n/Kernel/RoutedArms/ReplyRecv.lean
+run_check "INVARIANT" rg -n -U '^                  entryReportLookupAtW\n                  \(replyRecvRoutedRefusalL ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\n                  \(replyRecvRoutedRefusalAtW ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\n                  \(replyRecvRoutedRefusalFlow ctx executingCore tid capWord tcb\.registerContext\n                    tcb\.spaceCells\[0\] true length extraCaps label\)\)$' SeLe4n/Kernel/RoutedArms/ReplyRecvLong.lean
 run_check "INVARIANT" rg -n -U '^  replyRecvAfterReplyRouted ctx executingCore tid capWord rf root\? long length extraCaps label s\n    fun _ => entryReportLookup e s$' SeLe4n/Kernel/RoutedArms/ReplyRecvAfterReply.lean
 # The operand lookup's refusal on its fault's words goes to the after-reply
 # route out of line, so the lookup's fault exits share one call (WS-SX SX38).
@@ -19170,15 +19170,16 @@ run_check "INVARIANT" rg -n -U 'def rpi5MemoryAccessAllowed \(st : SystemState\)
 # than a counting subshell (a dollar inside single quotes is SC2016 here).
 run_check "INVARIANT" rg -n -U 'memoryAccessAllowed := rpi5MemoryAccessAllowed\n(.*\n)*?    memoryAccessAllowed := rpi5MemoryAccessAllowed' SeLe4n/Platform/RPi5/RuntimeContract.lean
 run_negative_check "INVARIANT" rg -n -U 'memoryAccessAllowed := fun _ addr =>\n      rpi5MachineConfig\.memoryMap\.any' SeLe4n/Platform/RPi5/RuntimeContract.lean
-# The legacy-consumer gate exempts the host file per SYMBOL, and reads code.
-run_check "INVARIANT" rg -n "scan 'findMemoryRegProperty' scan-everywhere" scripts/check_devicetree_legacy_consumers.sh
-run_check "INVARIANT" rg -n "scan 'classifyMemoryRegion' exempt-host" scripts/check_devicetree_legacy_consumers.sh
+# The legacy-consumer gate scans every Lean file for both removed symbols, and reads code.
+run_check "INVARIANT" rg -n '^hits_find=[$][(]scan .findMemoryRegProperty. [|] filter_comments' scripts/check_devicetree_legacy_consumers.sh
+run_check "INVARIANT" rg -n '^hits_classify=[$][(]scan .classifyMemoryRegion. [|] filter_comments' scripts/check_devicetree_legacy_consumers.sh
+run_negative_check "INVARIANT" rg -n 'exempt-host|exempt_host' scripts/check_devicetree_legacy_consumers.sh
 # The scan reads the shared code-view overlay in place (v0.35.159); the per-file
 # `python3 lean_code_view.py "${src}"` emission it replaced must not come back.
 run_check "INVARIANT" rg -n 'lean_code_view\.py" --overlay "\$\{REPO_ROOT\}/\.lake/build/leancodeview"' scripts/check_devicetree_legacy_consumers.sh
 # `[$]` rather than an escaped dollar, for the SC2016 reason the width anchors
 # below record.
-run_check "INVARIANT" rg -n -U 'scan\(\) \{\n  local pattern="[$]1" exempt_host="[$]2"\n  \(\n    cd "[$]\{CODE_VIEW\}"' scripts/check_devicetree_legacy_consumers.sh
+run_check "INVARIANT" rg -n -U 'scan\(\) \{\n  local pattern="[$]1"\n  \(\n    cd "[$]\{CODE_VIEW\}"' scripts/check_devicetree_legacy_consumers.sh
 run_negative_check "INVARIANT" rg -n 'lean_code_view\.py" "\$\{src\}" > "\$\{view\}"' scripts/check_devicetree_legacy_consumers.sh
 # NEGATIVE: the unconditional host-file exemption, which let the removed walker
 # be reintroduced at exactly the place it was deleted from.
@@ -21671,18 +21672,18 @@ run_check "INVARIANT" bash -lc 'rg -n "def test_accepts_the_unbracketed_label_sh
 # `if rg ...; then` forms are ABSENCE pins and must keep being read as such, so a
 # reduction placed first would file them as positives.  The gap bounds both to
 # `classify_line`.
-run_check "INVARIANT" bash -lc 'rg -U -n "^def classify_line[^\n]*(\n([ \t][^\n]*)?)*        wrapped = _wrapped_search\(script\)" scripts/check_anchor_consistency.py'
+run_check "INVARIANT" bash -lc 'rg -U -n "^def classify_search[^\n]*(\n([ \t][^\n]*)?)*        wrapped = _wrapped_search\(script\)" scripts/check_anchor_consistency.py'
 # `v0.35.147` REPOINTED the next two: the reduction reads `stripped`, and
 # `filtered` is now decided POSITIVELY by `_is_composed` rather than fallen into.
 # The claims are the same two -- the reduction happens, and a composition is
 # still excluded -- pinned at the expressions that now carry them.  A positive
 # left naming the retired spelling would fail outright; one left naming a
 # retired *negation* would have been the tautology this file warns about.
-run_check "INVARIANT" bash -lc 'rg -U -n "^def classify_line[^\n]*(\n([ \t][^\n]*)?)*        reduced = None if stripped is None else _search_invocation\(stripped\)" scripts/check_anchor_consistency.py'
+run_check "INVARIANT" bash -lc 'rg -U -n "^def classify_search[^\n]*(\n([ \t][^\n]*)?)*        reduced = None if stripped is None else _search_invocation\(stripped\)" scripts/check_anchor_consistency.py'
 # ...and `_is_composed` still decides what a composition is, so the 11 genuinely
 # composed invocations keep their honest exclusion.  A mutation that drops this
 # guard compares a pipeline's first search as though it were the whole anchor.
-run_check "INVARIANT" bash -lc 'rg -U -n "^def classify_line[^\n]*(\n([ \t][^\n]*)?)*        if _is_composed\(inner\):" scripts/check_anchor_consistency.py'
+run_check "INVARIANT" bash -lc 'rg -U -n "^def classify_search[^\n]*(\n([ \t][^\n]*)?)*        if _is_composed\(inner\):" scripts/check_anchor_consistency.py'
 # ...and an uncomposed wrapped search this parser cannot reduce FAILS the gate,
 # the same direction a bare argv gets: "could not read" must not answer like
 # "read and clean".  Both fail-closed exits are pinned -- the unreadable script
@@ -21700,8 +21701,8 @@ run_check "INVARIANT" bash -lc 'rg -U -n "^def classify_line[^\n]*(\n([ \t][^\n]
 # a mutation restoring a `filtered` fall-through between them is caught.  The
 # retired `if inner and inner[0] in SEARCH_TOOLS:` guard is refused tree-wide by
 # the negative in this file's `v0.35.147` block.
-run_check "INVARIANT" bash -lc 'rg -U -n "                    reduced\[0\], reduced\[1\], reduced\[2\]\)\n        return \(\"unparsed\" if SEARCH_TOOL_RE.search\(script\) else \"plain\"," scripts/check_anchor_consistency.py'
-run_check "INVARIANT" bash -lc 'rg -U -n "^def classify_line[^\n]*(\n([ \t][^\n]*)?)*            # An unbalanced quote inside the script\." scripts/check_anchor_consistency.py'
+run_check "INVARIANT" bash -lc 'rg -U -n "                    reduced\[0\], reduced\[1\], reduced\[2\], stripped\)\n        return \(\"unparsed\" if SEARCH_TOOL_RE.search\(script\) else \"plain\"," scripts/check_anchor_consistency.py'
+run_check "INVARIANT" bash -lc 'rg -U -n "^def classify_search[^\n]*(\n([ \t][^\n]*)?)*            # An unbalanced quote inside the script\." scripts/check_anchor_consistency.py'
 # ...and the measurement is recorded where the branch is, so a later reader can
 # re-run it rather than re-trust it.
 run_check "INVARIANT" bash -lc 'rg -n "976 reduce to exactly one \(pattern, target\)" scripts/check_anchor_consistency.py'
@@ -23482,7 +23483,7 @@ run_check "INVARIANT" bash -lc 'rg -U -n "^theorem suspendThreadOnCore_replenish
 # runs on, and the suspend's G3 was handed it from the PRE-G2 state.  A frame
 # stated at `determineTargetCore st tid` covers the first and not the second.
 run_check "INVARIANT" rg -n '^theorem donationArmAt_replenishQueueOnCore_ne($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/CleanupFootprint.lean
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem cancelDonationArmOnCore_replenishQueueOnCore_ne[^\n]*(\n([ \t][^\n]*)?)*donationArmAt_replenishQueueOnCore_ne st st. tid tcb \(determineTargetCore st tid\) c hne h" SeLe4n/Kernel/Lifecycle/Operations/CleanupFootprint.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem cancelDonationArmOnCore_replenishQueueOnCore_ne[^\n]*(\n([ \t][^\n]*)?)*donationArmAt_replenishQueueOnCore_ne st st. tid tcb c hne h" SeLe4n/Kernel/Lifecycle/Operations/CleanupFootprint.lean'
 #
 # The witness computes both retired parametric readings beside the live ones, on
 # a state the live operations reach: the reservation on the holder's home core,
@@ -25372,4 +25373,18 @@ run_negative_check "INVARIANT" rg -n 'info\.sets\.any' SeLe4n/Testing/StateHoldA
 # The kernel's `BaseIO` panics resolve to core's direct `ST` default, so no
 # `Monad` record of `ST` is compiled into the kernel.
 run_check "INVARIANT" rg -U -n '^instance instInhabitedBaseIO \{α : Type\} \[Inhabited α\] : Inhabited \(BaseIO α\) :=\n  inferInstanceAs \(Inhabited \(ST IO\.RealWorld α\)\)$' SeLe4n/Kernel/Concurrency/Types.lean
+# WS-SX SX46: the theorem-liveness gate's anchor witness.  This anchor is the
+# only thing that names `anchoredWitness`, so the gate's witness run must root
+# it through the anchor's own matched line; the gate's wiring is pinned too.
+run_check "INVARIANT" rg -n '^theorem anchoredWitness : True := trivial$' SeLe4n/Testing/TheoremLivenessWitnesses.lean
+# The comment witness: this anchor matches `commentOnlyAnchorMarker` at its
+# definition, and `commentNamedWitness` repeats the name only in a comment, so
+# the gate's anchor lines, read on the code view, must leave it unrooted.
+run_check "INVARIANT" rg -n 'commentOnlyAnchorMarker' SeLe4n/Testing/TheoremLivenessWitnesses.lean
+run_check "INVARIANT" rg -n '^run_check_with_timeout "TRACE" python3 "\$\{SCRIPT_DIR\}/check_theorem_liveness\.py"$' scripts/test_tier2_negative.sh
+run_check "INVARIANT" rg -n '^    let codeRoots := constantRoots env csimp consts \+\+ censusRoots \+\+ testNames \+\+ \(← implicitSimpRoots pop\)$' tests/TheoremLivenessGate.lean
+run_check "INVARIANT" rg -n '^  for m in mods do fwd := addEdges fwd \(← sourceEdges env index m\)$' tests/TheoremLivenessGate.lean
+run_check "INVARIANT" rg -n '^    let v := classify env fwd pop \(codeRoots \+\+ anchored\)$' tests/TheoremLivenessGate.lean
+run_check "INVARIANT" rg -n '^  failures := failures \+\+ reconcile v\.unrooted pins$' tests/TheoremLivenessGate.lean
+run_check "INVARIANT" rg -n '^            got = anchors\.classify_search\(line\)$' scripts/theorem_anchor_lines.py
 finalize_report

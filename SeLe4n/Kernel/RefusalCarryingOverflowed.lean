@@ -81,12 +81,12 @@ theorem dispatchWithCapChecked_eq_truncated (ctx : LabelingContext)
       Bool.false_or, truncationMinimum, Nat.not_lt_zero] at hR hT <;>
     have hL := fun k => @requireMessageLength_of_lt decoded k <;>
     cases target <;>
-    simp only [hS, truncationTarget, ↓reduceIte, Bool.false_eq_true, Option.some.injEq,
+    simp only [truncationTarget, ↓reduceIte, Bool.false_eq_true, 
       decodeCSpaceMintArgs, decodeCSpaceCopyArgs, decodeCSpaceMoveArgs, decodeMintReplyCapArgs,
       decodeCSpaceDeleteArgs,
       decodeUntypedRetypeArgs, decodePageMapArgs,
       decodeVSpaceUnifyInstructionArgs, decodeServiceRegisterArgs,
-      decodeSchedContextConfigureArgsChecked, decodeSchedContextConfigureArgs,
+      
       decodeIrqControlGetArgs, decodeSetPriorityArgs, decodeSetMCPriorityArgs,
       decodeSetIPCBufferArgs, decodeSetAffinityArgs,
       decodeSetSpaceArgs, decodePageTableMapArgs, truncationMinimum, hL _ hT, bind,
@@ -204,7 +204,7 @@ theorem decodeSyscallArgsFromState_of_routedOverflowed_ok (st : SystemState)
   rw [hDec]
   unfold mergeOverflowWords
   simp only [syscallReadsOverflow_of_routedOverflowOne hOv, ↓reduceIte, Array.size_map, hSz, List.range_eq_range', hM, overflowRegsFrom_eq_map, List.map_map,
-    bind, Except.bind, pure, Except.pure, overflowedDecode]
+    pure, Except.pure, overflowedDecode]
   rfl
 
 /-- …and one with an overflow slot that does not read is clamped to its inline

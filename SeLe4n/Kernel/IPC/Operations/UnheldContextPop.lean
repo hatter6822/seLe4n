@@ -92,7 +92,7 @@ below re-headed (`storeDonationHeadPop`) — and binds the context to no one.
 Refused, before any write, on a context bound to a thread and a head that does
 not name the context back. -/
 def severUnheldSchedContext (st : SystemState) (scId : SeLe4n.SchedContextId)
-    (newOwner? : Option SeLe4n.ThreadId) : Except KernelError SystemState :=
+    (_newOwner? : Option SeLe4n.ThreadId) : Except KernelError SystemState :=
   match st.getSchedContext? scId with
   | some sc =>
     if sc.boundThreadCode != 0 then .error .illegalState

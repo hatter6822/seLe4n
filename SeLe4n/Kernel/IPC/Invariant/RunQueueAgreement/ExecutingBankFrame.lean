@@ -80,11 +80,6 @@ theorem bankAgree_of_match {e : CoreId} {c0 : SeLe4n.ThreadId} {s : SystemState}
     cases hr
     rw [(RegisterFile.beq_iff_eq' _ _).mp h]
 
-/-- A core with no current thread agrees vacuously. -/
-theorem bankAgree_of_none {e : CoreId} {c0 : SeLe4n.ThreadId} {s : SystemState}
-    (h : s.scheduler.currentOnCore e = none) : bankAgree e c0 s := fun t ht => by
-  rw [h] at ht; cases ht
-
 /-- **Away from the caller the agreement is the match**: a current thread other
 than `c0` has nothing masked. -/
 theorem contextMatchesCurrentOnCore_of_bankAgree {e : CoreId} {c0 : SeLe4n.ThreadId}
@@ -123,9 +118,6 @@ theorem trans {a b c : SystemState} (h₁ : bankFrame e c0 a b) (h₂ : bankFram
     bankFrame e c0 a c :=
   ⟨h₂.bank.trans h₁.bank, h₁.current.trans h₂.current,
     fun t ht => (h₂.regs t ht).trans (h₁.regs t (h₂.current t ht))⟩
-
-theorem of_eq {pre post : SystemState} (h : post = pre) : bankFrame e c0 pre post := by
-  subst h; exact refl _
 
 /-- **The agreement is carried across the step.** -/
 theorem bankAgree {pre post : SystemState} (f : bankFrame e c0 pre post)
@@ -260,11 +252,6 @@ theorem stageDeliveredMessage_caller {s : SystemState} (n : Nat) (hInv : s.objec
       · exact refl _
     · exact refl _
   · exact refl _
-
-/-- The caller's delivered message, when the arm names the caller. -/
-theorem stageWokenDelivery_caller {s : SystemState} (n : Nat) (hInv : s.objects.invExt) :
-    bankFrame e c0 s (Architecture.stageWokenDelivery s (some c0) n) :=
-  stageDeliveredMessage_caller n hInv
 
 end bankFrame
 

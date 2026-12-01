@@ -401,35 +401,6 @@ theorem extractMemoryRegions_truncated (blob : ByteArray) (h : blob.size < 16) :
   rw [hFuel]
   simp [extractMemoryRegions.go]
 
-/-- AG3-A (P-01): Classify an FDT memory region against a platform memory map.
-    Checks whether the region's **base address** falls within a declared
-    platform region:
-    - If a match is found → returns that platform region's kind
-    - If no match is found → defaults to `.ram`
-
-    The default-to-`.ram` behavior is correct because `classifyMemoryRegion`
-    is called on entries from the FDT `/memory` node, which by DTB convention
-    declare RAM regions. When a platform memory map is provided (e.g., from
-    `MachineConfig.memoryMap`), it can override this default for addresses
-    that fall within declared `.device` or `.reserved` regions.
-
-    **AK9-F (P-M04)** — the empty-platform-map default to `.ram` depends on
-    the DTB convention that this function classifies `/memory` entries
-    exclusively. If a caller misuses it on arbitrary regions with an empty
-    map, the result unsafely marks everything as RAM. New callers should
-    use `classifyMemoryRegionChecked` (Option return — `none` when the
-    map is empty / address unmapped, forcing explicit caller decision).
-
-    Note: only the base address is checked, not the full region extent.
-    See `classifyAddress` for standalone address classification (which
-    defaults to `.reserved` for unmapped addresses). -/
-@[deprecated "AN7-A (H-14/PLT-M04): use classifyMemoryRegionChecked which fails closed on empty/unmapped regions instead of silently defaulting to .ram. Legacy form retained for the empty-map DTB-only default-to-RAM convention described in the docstring above." (since := "0.30.8")]
-def classifyMemoryRegion (region : FdtMemoryRegion)
-    (platformMemory : List MemoryRegion := []) : MemoryKind :=
-  match platformMemory.find? fun r => r.contains (SeLe4n.PAddr.ofNat region.base) with
-  | some r => r.kind
-  | none => .ram  -- Default: /memory node entries are RAM when no map provided
-
 /-- AK9-F (P-M04): Strict classification — requires a non-empty platform
     memory map AND a containing region. Returns `none` when the map is empty
     or the address is unmapped. Forces the caller to decide explicitly what
@@ -448,28 +419,6 @@ def classifyMemoryRegionChecked (region : FdtMemoryRegion)
 theorem classifyMemoryRegionChecked_empty_none (region : FdtMemoryRegion) :
     classifyMemoryRegionChecked region [] = none := rfl
 
-set_option linter.deprecated false in
-/-- AN7-A (H-14/PLT-M04): Bridge from legacy `classifyMemoryRegion` to
-    `classifyMemoryRegionChecked`. When the checked variant succeeds, the
-    legacy variant agrees; otherwise the legacy variant silently falls back
-    to `.ram`. New callers must use `classifyMemoryRegionChecked`. -/
-theorem classifyMemoryRegionChecked_some_agrees
-    (region : FdtMemoryRegion) (pm : List MemoryRegion) (k : MemoryKind)
-    (h : classifyMemoryRegionChecked region pm = some k) :
-    classifyMemoryRegion region pm = k := by
-  unfold classifyMemoryRegionChecked at h
-  unfold classifyMemoryRegion
-  cases pm with
-  | nil => simp at h
-  | cons r rs =>
-    simp at h
-    cases hf : (r :: rs).find? (fun r => r.contains (SeLe4n.PAddr.ofNat region.base)) with
-    | none => rw [hf] at h; simp at h
-    | some r' =>
-      rw [hf] at h
-      simp at h
-      simp [h]
-
 /-- AG3-A (P-01): Classify a raw physical address against a platform memory map.
     Standalone address classification for use outside FDT parsing contexts. -/
 def classifyAddress (addr : PAddr) (platformMemory : List MemoryRegion) : MemoryKind :=
@@ -482,18 +431,13 @@ def classifyAddress (addr : PAddr) (platformMemory : List MemoryRegion) : Memory
     AN7-A (H-14/PLT-M04): Uses `classifyMemoryRegionChecked` internally and
     falls back to the DTB-convention default `.ram` ONLY for `/memory` node
     entries where no platform map is present. This is the documented
-    exception — the legacy `classifyMemoryRegion` remains deprecated for
-    use outside DTB `/memory`-node contexts. -/
+    exception; the unchecked classifier that defaulted to `.ram` everywhere
+    is removed. -/
 def fdtRegionsToMemoryRegions (regions : List FdtMemoryRegion)
     (platformMemory : List MemoryRegion := []) : List MemoryRegion :=
   regions.map fun r =>
     let kind := (classifyMemoryRegionChecked r platformMemory).getD .ram
     { base := (SeLe4n.PAddr.ofNat r.base), size := r.size, kind }
-
-set_option linter.deprecated false in
-/-- AG3-A: When no platform memory map is provided, classification defaults to `.ram`. -/
-theorem classifyMemoryRegion_default (region : FdtMemoryRegion) :
-    classifyMemoryRegion region = .ram := rfl
 
 /-- AG3-A: Unmapped addresses are classified as `.reserved`. -/
 theorem classifyAddress_unmapped (addr : PAddr) (pm : List MemoryRegion)

@@ -34,9 +34,6 @@ preservation witnesses for `endpointSendDual` / `endpointReceiveDual` /
 `endpointCall` / `endpointReply`.
 -/
 
--- AN3-C: linter directives inherited from parent Structural.lean.
-set_option linter.unusedVariables false
-
 namespace SeLe4n.Kernel
 
 open SeLe4n.Model
@@ -465,7 +462,7 @@ theorem endpointReceiveDualWithCaps_preserves_dualQueueSystemInvariant
     | error e => simp [hT] at hStep
     | ok p =>
       obtain ⟨s, stF⟩ := p
-      simp only [hT, Prod.mk.injEq] at hStep
+      simp only [hT] at hStep
       obtain ⟨⟨_, _⟩, rfl⟩ := hStep
       obtain ⟨stR, caps, hO, _, _, hOr⟩ := receiveTransferCaps_frame hT
       have hInvR : dualQueueSystemInvariant stR :=
@@ -643,7 +640,7 @@ theorem endpointReceiveDualWithCaps_preserves_badgeWellFormed
     | error e => simp [hT] at hStep
     | ok p =>
       obtain ⟨s, stF⟩ := p
-      simp only [hT, Prod.mk.injEq] at hStep
+      simp only [hT] at hStep
       obtain ⟨⟨_, _⟩, rfl⟩ := hStep
       obtain ⟨stR, caps, hO, _, hCaps, hOr⟩ := receiveTransferCaps_frame hT
       have hMidR : badgeWellFormed stR :=
@@ -703,7 +700,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
           generalize hQ : (if isReceiveQ then ep.receiveQ else ep.sendQ) = q at hStep
           cases pprev with
             | endpointHead =>
-              simp only [] at hStep
+              simp only at hStep
               split at hStep
               · simp at hStep
               · -- pprevConsistent passed: q.head = some tid ∧ tcb.queuePrev.isNone
@@ -749,7 +746,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                     cases rEp2 with
                     | error e => simp at hStep
                     | ok pair3 =>
-                      simp only [] at hStep
+                      simp only at hStep
                       generalize hClear : storeTcbQueueLinks pair3.2 tid none none none = rCl at hStep
                       cases rCl with
                       | error e => simp at hStep
@@ -883,12 +880,12 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                       cases rStN with
                       | error e => simp at hStep
                       | ok st2 =>
-                        simp only [] at hStep
+                        simp only at hStep
                         generalize hStoreEp2 : storeObject endpointId _ st2 = rEp2 at hStep
                         cases rEp2 with
                         | error e => simp at hStep
                         | ok pair3 =>
-                          simp only [] at hStep
+                          simp only at hStep
                           generalize hClear : storeTcbQueueLinks pair3.2 tid none none none = rCl at hStep
                           cases rCl with
                           | error e => simp at hStep
@@ -1118,10 +1115,10 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                       · exact ⟨tOrig, hFwdOther tl tOrig htT htN hTOrig, hTNextOrig⟩
                                 rw [queueRemoveBoundary_headMore hTailPair hQHeadTid hNext]
                                 cases hRQ : isReceiveQ
-                                · simp only [Bool.false_eq_true, ↓reduceIte, Endpoint.sendQ_withReceiveQ, Endpoint.receiveQ_withReceiveQ, Endpoint.sendQ_withSendQ, Endpoint.receiveQ_withSendQ] at hWfNew ⊢
+                                · simp only [Bool.false_eq_true, ↓reduceIte, Endpoint.sendQ_withSendQ, Endpoint.receiveQ_withSendQ] at hWfNew ⊢
                                   exact ⟨hWfNew, hIqwfTransport ep.receiveQ hEpWf.2
                                     (by simpa [hRQ] using hOtherKindNe)⟩
-                                · simp only [↓reduceIte, Endpoint.sendQ_withReceiveQ, Endpoint.receiveQ_withReceiveQ, Endpoint.sendQ_withSendQ, Endpoint.receiveQ_withSendQ] at hWfNew ⊢
+                                · simp only [↓reduceIte, Endpoint.sendQ_withReceiveQ, Endpoint.receiveQ_withReceiveQ] at hWfNew ⊢
                                   exact ⟨hIqwfTransport ep.sendQ hEpWf.1
                                     (by simpa [hRQ] using hOtherKindNe), hWfNew⟩
                               · have hObj4St2 : st2.objects[epId']? = some (.endpoint ep') := by
@@ -1248,7 +1245,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                           cases rEpC with
                           | error e => simp at hStep
                           | ok pair3 =>
-                            simp only [] at hStep
+                            simp only at hStep
                             generalize hClearC : storeTcbQueueLinks pair3.2 tid none none none = rClC at hStep
                             cases rClC with
                             | error e => simp at hStep
@@ -1478,9 +1475,9 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                     exact ⟨_, hPrevSt4, by simp [tcbWithQueueLinks]⟩
                                 rw [queueRemoveBoundary_midLast hTailPair hQHeadNeTid hNext, hPrevSome]
                                 cases hRQ : isReceiveQ
-                                · simp only [Bool.false_eq_true, ↓reduceIte, Endpoint.sendQ_withReceiveQ, Endpoint.receiveQ_withReceiveQ, Endpoint.sendQ_withSendQ, Endpoint.receiveQ_withSendQ]
+                                · simp only [Bool.false_eq_true, ↓reduceIte, Endpoint.sendQ_withSendQ, Endpoint.receiveQ_withSendQ]
                                   exact ⟨hWfNew, hIqwfTransportC ep.receiveQ hEpWf.2⟩
-                                · simp only [↓reduceIte, Endpoint.sendQ_withReceiveQ, Endpoint.receiveQ_withReceiveQ, Endpoint.sendQ_withSendQ, Endpoint.receiveQ_withSendQ]
+                                · simp only [↓reduceIte, Endpoint.sendQ_withReceiveQ, Endpoint.receiveQ_withReceiveQ]
                                   exact ⟨hIqwfTransportC ep.sendQ hEpWf.1, hWfNew⟩
                               · have hObj4St1 : stPrev.objects[epId']? = some (.endpoint ep') := by
                                   rwa [storeObject_objects_ne stPrev pair3.2 endpointId epId' _ hNe hObjInv1 hStoreEpC] at hObj4
@@ -1501,7 +1498,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                             cases rStN with
                             | error e => simp at hStep
                             | ok stNext =>
-                              simp only [] at hStep
+                              simp only at hStep
                               -- **WS-RR RR8.4**: a mid-queue removal with a
                               -- successor moves neither boundary.
                               rw [queueRemoveBoundary_midMore hTailPair hQHeadNeTid hNext] at hStep
@@ -1510,7 +1507,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                               cases rEpD with
                               | error e => simp at hStep
                               | ok pair4 =>
-                                simp only [] at hStep
+                                simp only at hStep
                                 generalize hClearD : storeTcbQueueLinks pair4.2 tid none none none = rClD at hStep
                                 cases rClD with
                                 | error e => simp at hStep
@@ -1859,11 +1856,11 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                       · -- isReceiveQ = false: sendQ modified (to q'), receiveQ unchanged
                                         simp only [Bool.false_eq_true, ↓reduceIte]
                                         refine ⟨hIqwfD _ ?_, hIqwfD ep.receiveQ hEpWf.2⟩
-                                        rw [← hQ]; simp only [hRQ, Bool.false_eq_true, ↓reduceIte, Endpoint.sendQ_withReceiveQ, Endpoint.receiveQ_withReceiveQ, Endpoint.sendQ_withSendQ, Endpoint.receiveQ_withSendQ]; exact hEpWf.1
+                                        rw [← hQ]; simp only [hRQ, Bool.false_eq_true, ↓reduceIte, Endpoint.sendQ_withSendQ]; exact hEpWf.1
                                       · -- isReceiveQ = true: receiveQ modified (to q'), sendQ unchanged
                                         simp only [↓reduceIte]
                                         refine ⟨hIqwfD ep.sendQ hEpWf.1, hIqwfD _ ?_⟩
-                                        rw [← hQ]; simp only [hRQ, ↓reduceIte, Endpoint.sendQ_withReceiveQ, Endpoint.receiveQ_withReceiveQ, Endpoint.sendQ_withSendQ, Endpoint.receiveQ_withSendQ]; exact hEpWf.2
+                                        rw [← hQ]; simp only [hRQ, ↓reduceIte, Endpoint.receiveQ_withReceiveQ]; exact hEpWf.2
                                     · -- Other endpoint: back-transport to original state
                                       have hObjSN : stNext.objects[epId']? = some (.endpoint ep') := by
                                         rwa [storeObject_objects_ne stNext pair4.2 endpointId epId' _ hNe hObjInvSN hStoreEpD] at hObjP4
@@ -1954,21 +1951,21 @@ theorem endpointQueuePopHead_preserves_blockedThreadsPendingMessageConsistent
       cases hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head with
       | none => simp
       | some headTid =>
-        simp only []
+        simp only
         cases hLookup : lookupTcb st headTid with
         | none => simp
         | some htcb =>
-          simp only []
+          simp only
           cases hStore : storeObject endpointId _ st with
           | error e => simp
           | ok pair =>
-            simp only []
+            simp only
             have hObjInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
             have hInv1 := storeObject_nonTcb_preserves_blockedThreadsPendingMessageConsistent
               st pair.2 endpointId (.endpoint _) (fun tcb => by simp) hObjInv hStore hInv
             cases hNext : htcb.queueNext with
             | none =>
-              simp only []
+              simp only
               cases hFinal : storeTcbQueueLinks pair.2 headTid none none none with
               | error e => simp
               | ok st3 =>
@@ -1977,15 +1974,15 @@ theorem endpointQueuePopHead_preserves_blockedThreadsPendingMessageConsistent
                 exact storeTcbQueueLinks_preserves_blockedThreadsPendingMessageConsistent
                   pair.2 st3 headTid none none none hObjInv1 hFinal hInv1
             | some nextTid =>
-              simp only []
+              simp only
               cases hLookupNext : lookupTcb pair.2 nextTid with
               | none => simp
               | some nextTcb =>
-                simp only []
+                simp only
                 cases hLink : storeTcbQueueLinks pair.2 nextTid none (some QueuePPrev.endpointHead) nextTcb.queueNext with
                 | error e => simp
                 | ok st2 =>
-                  simp only []
+                  simp only
                   have hObjInv2 := storeTcbQueueLinks_preserves_objects_invExt _ _ nextTid _ _ _ hObjInv1 hLink
                   have hInv2 := storeTcbQueueLinks_preserves_blockedThreadsPendingMessageConsistent
                     pair.2 st2 nextTid _ _ _ hObjInv1 hLink hInv1
@@ -2456,7 +2453,7 @@ theorem endpointCall_preserves_blockedThreadsPendingMessageConsistent
             cases hMsg : storeTcbReceiveComplete pair.2.2 pair.1 (some (sendPayloadMessage st caller payload)) with
             | error e => simp [hMsg] at hStep
             | ok st1 =>
-              simp only [hMsg, Except.ok.injEq, Prod.mk.injEq] at hStep
+              simp only [hMsg] at hStep
               split at hStep
               · cases hStep
               simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
@@ -2473,9 +2470,9 @@ theorem endpointCall_preserves_blockedThreadsPendingMessageConsistent
         -- Handshake path: popHead + storeTcbIpcStateAndMessage(.ready) + ensureRunnable
         -- + storeTcbIpcState(.blockedOnReply) + removeRunnable
         cases hPop : endpointQueuePopHead endpointId true st with
-        | error e => simp [hHead, hPop] at hStep
+        | error e => simp [hPop] at hStep
         | ok pair =>
-          simp only [hHead, hPop] at hStep
+          simp only [hPop] at hStep
           have hObjInvPop := endpointQueuePopHead_preserves_objects_invExt
             endpointId true st pair.2.2 pair.1 pair.2.1 hObjInv hPop
           have hInvPop := endpointQueuePopHead_preserves_blockedThreadsPendingMessageConsistent
@@ -2615,12 +2612,6 @@ theorem endpointReplyRecv_preserves_blockedThreadsPendingMessageConsistent
     (replyId : Option SeLe4n.ReplyId)
     (hObjInv : st.objects.invExt)
     (hInv : blockedThreadsPendingMessageConsistent st)
-    (hNeq : receiver.toObjId ≠ replyTarget.toObjId)
-    (hReceiverNotBlocked : ∀ tcb, lookupTcb st receiver = some tcb →
-      match tcb.ipcState with
-      | .blockedOnReceive _ => False
-      | .blockedOnNotification _ => False
-      | _ => True)
     (hStep : endpointReplyRecv endpointId receiver replyTarget msg replyId st = .ok ((), st')) :
     blockedThreadsPendingMessageConsistent st' := by
   unfold endpointReplyRecv at hStep
@@ -2652,7 +2643,7 @@ theorem endpointReplyRecv_preserves_blockedThreadsPendingMessageConsistent
             cases hStore : storeTcbIpcStateAndMessage st replyTarget .ready (some msg) with
             | error e => simp
             | ok st1 =>
-              simp only []
+              simp only
               have hObjInv1 := storeTcbIpcStateAndMessage_preserves_objects_invExt
                 st st1 replyTarget _ _ hObjInv hStore
               have hInv1 := storeTcbIpcStateAndMessage_preserves_blockedThreadsPendingMessageConsistent
@@ -2664,7 +2655,7 @@ theorem endpointReplyRecv_preserves_blockedThreadsPendingMessageConsistent
               -- PR #827 #3 fold: peel the atomic consume (no-op when unlinked).
               cases hRO : tcb.replyObject with
               | none =>
-                simp only []
+                simp only
                 cases hRecv : endpointReceiveDual endpointId receiver replyId
                     ((ensureRunnable st1 replyTarget).unlinkReplyWaiterOpt replyTarget expectedReplier) with
                 | error e => simp

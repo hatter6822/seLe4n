@@ -40,9 +40,6 @@ open SeLe4n.Kernel.Concurrency (CoreId)
 
 namespace savedRegsUnwritten
 
-theorem of_kept {st st' : SystemState} (h : savedRegsKeptExcept (fun _ => False) st st')
-    (hInv : st'.objects.invExt) : savedRegsUnwritten st st' := ⟨h, hInv⟩
-
 theorem of_linkReply {rid : SeLe4n.ReplyId} {caller : SeLe4n.ThreadId} {st st' : SystemState}
     (hInv : st.objects.invExt) (h : SystemState.linkReply rid caller st = .ok ((), st')) :
     savedRegsUnwritten st st' := by

@@ -63,45 +63,6 @@ open SeLe4n.Kernel.Lifecycle.Suspend
 -- (`projectStateOnCore`) forms and the single-write ∀-core purge frame are
 -- new here — no per-core observable reads any replenish queue.
 
-/-- WS-SM SM6.E: writing *any* core's replenish queue preserves the low
-observer's projection — the ∀-core generalisation of the bootCore-pinned
-AK6-F.2a frame, covering the per-core bound arm's exact purge on whichever core
-its own link names. -/
-theorem setReplenishQueueOnCore_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (c : CoreId) (rq : ReplenishQueue) :
-    projectState ctx observer
-      { st with scheduler := st.scheduler.setReplenishQueueOnCore c rq } =
-    projectState ctx observer st := by
-  simp only [projectState, projectRunnable, projectCurrent, projectActiveDomain,
-    projectDomainTimeRemaining, projectDomainScheduleIndex, projectMachineRegs,
-    SchedulerState.runnable,
-    SchedulerState.setReplenishQueueOnCore_runQueueOnCore,
-    SchedulerState.setReplenishQueueOnCore_currentOnCore,
-    SchedulerState.setReplenishQueueOnCore_activeDomainOnCore,
-    SchedulerState.setReplenishQueueOnCore_domainTimeRemainingOnCore,
-    SchedulerState.setReplenishQueueOnCore_domainScheduleIndexOnCore]
-  congr 1
-
-/-- WS-SM SM6.E: the per-core projection is likewise insensitive to *any*
-core's replenish queue — no per-core observable reads it. -/
-theorem setReplenishQueueOnCore_preserves_projectionOnCore
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (c : CoreId) (rq : ReplenishQueue) (cObs : CoreId) :
-    projectStateOnCore ctx observer
-      { st with scheduler := st.scheduler.setReplenishQueueOnCore c rq } cObs =
-    projectStateOnCore ctx observer st cObs :=
-  projectStateOnCore_congr ctx observer
-    (setReplenishQueueOnCore_preserves_projection ctx observer st c rq)
-    (SchedulerState.setReplenishQueueOnCore_runQueueOnCore st.scheduler c cObs rq)
-    (SchedulerState.setReplenishQueueOnCore_currentOnCore st.scheduler c cObs rq)
-    (SchedulerState.setReplenishQueueOnCore_activeDomainOnCore st.scheduler c cObs rq)
-    (SchedulerState.setReplenishQueueOnCore_domainTimeRemainingOnCore
-      st.scheduler c cObs rq)
-    (SchedulerState.setReplenishQueueOnCore_domainScheduleIndexOnCore
-      st.scheduler c cObs rq)
-    rfl
-
 /-- WS-ZA ZA6.33: the settle of a non-observable returned context preserves
 the per-core projection. -/
 theorem settleReturnedContext_preserves_projectionOnCore
@@ -147,35 +108,6 @@ theorem descheduleAtPlacement_preserves_projectionOnCore
   · exact removeRunnableOnCore_preserves_projectionOnCore ctx observer st victim _ c
       hVictimHigh
   · rfl
-
-/-- WS-SM SM6.E (boot-core form): descheduling a **non-observable** victim
-from the core the state places it on is invisible to a low observer — the
-wakeThread-dual of the SM6.A wake-invisibility. -/
-theorem descheduleThread_cancellation_NI
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (victim : SeLe4n.ThreadId) (executingCore : CoreId)
-    (hVictimHigh : threadObservable ctx observer victim = false) :
-    projectState ctx observer (descheduleThread st victim executingCore).1
-      = projectState ctx observer st := by
-  rw [descheduleThread_state_eq]
-  exact descheduleAtPlacement_preserves_projection ctx observer st victim hVictimHigh
-
-/-- WS-SM SM6.E (∀-core form): descheduling a high victim is invisible on
-*every* core — including the victim's placed core, whose run-queue/current
-edits touch only a thread the observer filters out. -/
-theorem descheduleThread_cancellation_NI_smp
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (victim : SeLe4n.ThreadId) (executingCore : CoreId)
-    (hVictimHigh : threadObservable ctx observer victim = false) :
-    lowEquivalent_smp ctx observer
-      (descheduleThread st victim executingCore).1 st := by
-  intro c
-  show projectStateOnCore ctx observer
-      (descheduleThread st victim executingCore).1 c
-    = projectStateOnCore ctx observer st c
-  rw [descheduleThread_state_eq]
-  exact descheduleAtPlacement_preserves_projectionOnCore ctx observer st victim c
-    hVictimHigh
 
 -- ============================================================================
 -- §3  The cancellation composite
@@ -313,44 +245,6 @@ theorem descheduleUnboundHolder_preserves_projectionOnCore (ctx : LabelingContex
     exact descheduleAtPlacement_preserves_projectionOnCore ctx observer _ holder c
       (hHigh holder hW)
 
-/-- WS-SM SM6.E (boot-core form, fully substantive): cancelling a `.ready`
-high victim — the suspend-of-a-running-thread scenario, the cross-core-
-relevant case — is invisible: the teardown is the identity, so the whole
-composite is the (invisible) placement deschedule. -/
-theorem cancelIpcBlockingOnCore_ready_cancellation_NI
-    (ctx : LabelingContext) (observer : IfObserver)
-    (victim : SeLe4n.ThreadId) (tcb : TCB) (executingCore : CoreId)
-    (st : SystemState)
-    (hReady : tcb.ipcState = .ready)
-    (hVictimHigh : threadObservable ctx observer victim = false) :
-    projectState ctx observer
-        (cancelIpcBlockingOnCore victim tcb executingCore st).1
-      = projectState ctx observer st := by
-  rw [cancelIpcBlockingOnCore_ready_eq_descheduleThread victim tcb executingCore st
-        hReady]
-  exact descheduleThread_cancellation_NI ctx observer st victim executingCore
-    hVictimHigh
-
-/-- WS-SM SM6.E (∀-core form, fully substantive): cancelling a `.ready` high
-victim is invisible on *every* core. -/
-theorem cancelIpcBlockingOnCore_ready_cancellation_NI_smp
-    (ctx : LabelingContext) (observer : IfObserver)
-    (victim : SeLe4n.ThreadId) (tcb : TCB) (executingCore : CoreId)
-    (st : SystemState)
-    (hReady : tcb.ipcState = .ready)
-    (hVictimHigh : threadObservable ctx observer victim = false) :
-    lowEquivalent_smp ctx observer
-      (cancelIpcBlockingOnCore victim tcb executingCore st).1 st := by
-  intro c
-  show projectStateOnCore ctx observer
-      (cancelIpcBlockingOnCore victim tcb executingCore st).1 c
-    = projectStateOnCore ctx observer st c
-  rw [cancelIpcBlockingOnCore_ready_eq_descheduleThread victim tcb executingCore st
-        hReady,
-      descheduleThread_state_eq]
-  exact descheduleAtPlacement_preserves_projectionOnCore ctx observer st victim c
-    hVictimHigh
-
 -- ============================================================================
 -- §5  WS-RR RR2.18 — discharging the teardown projection on the reply arm
 -- ============================================================================
@@ -379,10 +273,6 @@ theorem cancelIpcBlockingOnCore_ready_cancellation_NI_smp
 -- the fact could not reach this copy and the tree carried two answers to one
 -- question with only one of them importable.  Found while RR8.10's production
 -- composite reached for it; the two spellings below now read the production one.
-theorem restoreToReady_preserves_objects_invExt (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hInv : st.objects.invExt) :
-    (Lifecycle.Suspend.restoreToReady st tid).objects.invExt :=
-  Lifecycle.Suspend.restoreToReadyStaging_invExt st tid false hInv
 
 /-- **WS-RR RR7.14**: the cancellation spelling. -/
 theorem restoreToReadyCancelled_preserves_objects_invExt (st : SystemState)
@@ -410,16 +300,6 @@ theorem restoreToReadyStaging_preserves_projection_high
   · exact objects_insert_preserves_projection_high ctx observer st tid.toObjId _
       hTidObjHigh hObjInv
   · rfl
-
-theorem restoreToReady_preserves_projection_high
-    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
-    (tid : SeLe4n.ThreadId)
-    (hTidObjHigh : objectObservable ctx observer tid.toObjId = false)
-    (hObjInv : st.objects.invExt) :
-    projectState ctx observer (Lifecycle.Suspend.restoreToReady st tid)
-      = projectState ctx observer st :=
-  restoreToReadyStaging_preserves_projection_high ctx observer st tid false
-    hTidObjHigh hObjInv
 
 /-- **WS-RR RR7.14**: the cancellation spelling — the restart (WS-SX SX4) is
 invisible to an observer who cannot see the cancelled thread. -/
@@ -595,7 +475,6 @@ theorem cancelIpcBlocking_blockedOnReply_preserves_projection
         hInvR).trans
         (returnDonationToCancelledCaller_preserves_projection ctx observer st victim tcb hObjInv
           hIdxComplete hObjSetInv hCtxHigh hOwed)))
-
 
 -- ============================================================================
 -- §5b  WS-SX SX24 — the queue arms' teardown projection, discharged

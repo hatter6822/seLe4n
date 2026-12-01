@@ -295,7 +295,7 @@ addressable and empty; the object table stays well formed. -/
 theorem irqHandlerSetNotification_deleteCopyAdmitted {line : Nat} {src : CSpaceAddr}
     {cap : Capability} {st : SystemState} (hInv : st.objects.invExt)
     (hL : st.lookupSlotCap src = some cap) (hA : irqNotificationCapAdmitted st cap = true)
-    (hNN : cap.isNotNull = true) (hS : src.cnode ≠ irqNodeId line)
+    (hS : src.cnode ≠ irqNodeId line)
     (hSA : (match st.getCNode? (irqNodeId line) with
       | some cn => cn.slotAddressable irqNodeSlot
       | none => false) = true) :
@@ -386,7 +386,7 @@ theorem irqHandlerSetNotification_inPlace_copy {line : Nat} {src : CSpaceAddr}
   unfold irqHandlerSetNotificationInPlace at hP
   simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hP
   obtain ⟨⟨⟨hNN, hS⟩, _⟩, hSA⟩ := hP
-  obtain ⟨hL', hU, hD, -⟩ := irqHandlerSetNotification_deleteCopyAdmitted hInv hL hA hNN hS hSA
+  obtain ⟨hL', hU, hD, -⟩ := irqHandlerSetNotification_deleteCopyAdmitted hInv hL hA hS hSA
   exact cspaceCopy_of_admitted (cspaceCopyAdmitted_of_parts hL' hNN hU hD)
 
 /-- The line signal's write keeps the object table. -/
@@ -549,7 +549,7 @@ theorem irqHandlerSetNotification_overFinal_copy (ec : Concurrency.CoreId) {line
   unfold irqHandlerSetNotificationOverFinal at hO
   simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hO
   obtain ⟨⟨⟨hNN, hS⟩, hN⟩, hSA⟩ := hO
-  obtain ⟨hL0, hU0, hD0, hI0⟩ := irqHandlerSetNotification_deleteCopyAdmitted hInv hL hA hNN hS hSA
+  obtain ⟨hL0, hU0, hD0, hI0⟩ := irqHandlerSetNotification_deleteCopyAdmitted hInv hL hA hS hSA
   unfold irqHandlerSetNotificationOverFinalPerform
   apply cspaceCopy_of_admitted
   rw [zombieDeleteAt_of_notificationCap ec hC hN]

@@ -1885,7 +1885,7 @@ naming none, the object `⟨0⟩`, which a step taking that code never reads. -/
 /-- The send's taint step, without the plan: the sender's words `wT`, captured
 before the arm, join the receiver's taint words (`sendTaintStep_eq`).  It builds
 no edge list and no plan record. -/
-@[inline] def sendTaintStep (headCode : Nat) (tid : SeLe4n.ThreadId)
+@[inline] def sendTaintStep (headCode : Nat) (_tid : SeLe4n.ThreadId)
     (wT : TaintWords) (post : SystemState) : SystemState :=
   match headCode with
   | r + 1 =>

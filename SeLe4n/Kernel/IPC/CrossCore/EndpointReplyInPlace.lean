@@ -278,8 +278,7 @@ theorem replyDispatch_inPlace (st : SystemState) (replier c server : SeLe4n.Thre
       ((PriorityInheritance.propagatePipChainCrossCore
         (storeReplyRendezvous st c server rid msg) server core).1, .ok sgi) := by
   have hG' := hG
-  simp only [replyWakesInPlace, Bool.and_eq_true, Bool.not_eq_true',
-    Option.isNone_iff_eq_none] at hG'
+  simp only [replyWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hG'
   have hCRes : c.isReserved = false := hG'.1.1.1.1.1
   have hTc : st.getTcb? c = some ct := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hT
   obtain ⟨hEq, hHead⟩ := replyOnCore_inPlace st replier c server ct ep rid msg core hSz

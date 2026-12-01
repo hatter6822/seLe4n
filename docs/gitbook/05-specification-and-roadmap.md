@@ -13,7 +13,7 @@ machine-checked proofs, improving on seL4 architecture. First hardware target:
 
 | Attribute | Value |
 |-----------|-------|
-| Version | `0.37.77` |
+| Version | `0.37.78` |
 | Lean toolchain | `v4.28.0` |
 | Production LoC | refresh via `scripts/generate_codebase_map.py` (regenerated each phase) |
 | Test LoC | refresh via `scripts/generate_codebase_map.py` (regenerated each phase) |
@@ -33,7 +33,6 @@ machine-checked proofs, improving on seL4 architecture. First hardware target:
 | WS-LC | The two SM2.C lock **datatype** residuals: a queued core may withdraw its request, and lock-delay bounds gain a time denomination. Scoped ahead of RR7, whose fine-lock migration needs unwindable footprints | complete (v0.34.51–54; closure audit v0.34.56 closed a double-withdrawal stall in the deployed lock); both SM2.C debt rows retired |
 | SM10.1 | The bootable image: a `[[bin]]`, aarch64 Lean object code, bare-metal runtime hosting, `lean_kernel_main` | **WS-BP**, unblocked at v0.35.203; BP0–BP6 landed at v0.36.2 — the aarch64 Lean object code (`libsele4n.a`), the Rust Lean runtime and heap, the RPi5 deployment, `lean_kernel_main` on the firmware's device tree, the `[[bin]]` image (`kernel8.img` + `config.txt`, produced by `scripts/build_rpi5_image.sh`) and per-core readiness; BP7 (the context restore) and BP8 (first boot) remain |
 | SM10.2–SM10.6 | Documentation sweep, hardware validation, spec closure, archive, tag | after SM10.1 |
-| WS-VZ | Hypervisor support, the kernel side of the Odo virtual machine monitor: the kernel resident at EL2, guest address spaces, VCPUs, guest exits, virtual interrupts and time — [`HYPERVISOR_SUPPORT_PLAN.md`](../planning/HYPERVISOR_SUPPORT_PLAN.md) | planned (registered v0.37.77); opens after WS-FZ |
 | v1.0.0 | A bootable verified SMP microkernel on Raspberry Pi 5 | the release |
 
 Per-phase schedules are in [`docs/planning/`](../planning/); the master

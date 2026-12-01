@@ -96,7 +96,7 @@ theorem _root_.SeLe4n.Model.TCB.withConsumedMsg_true (t : TCB) (w : UInt64) :
     t.withConsumedMsg w true = if t.trappedCall then t.withConsumed w else t := by
   unfold TCB.withConsumedMsg SeLe4n.RegisterFile.withConsumedMsg TCB.trappedCall
   cases h : (SeLe4n.readRegWord t.registerContext SeLe4n.arm64DefaultLayout.syscallNumReg ==
-    SeLe4n.Model.Syscall.call.word) <;> simp [h] <;> rfl
+    SeLe4n.Model.Syscall.call.word) <;> simp <;> rfl
 
 /-- A thread's end of the yield link, cleared. -/
 @[inline] def _root_.SeLe4n.Model.TCB.yieldCleared (t : TCB) : TCB :=

@@ -676,7 +676,7 @@ theorem startInitialThreads_bootSlotsListed (rs : List SlotRef) (L : List SeLe4n
 the starts keep the boot shape, and the linking takes it to the linked one
 (`linkBootCapabilities_bootLinkedShape`). -/
 theorem bootFromPlatformCheckedStartedFor_bootLinkedShape
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (hNodup : cores.Nodup)
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId)
     (config : PlatformConfig) (ist : IntermediateState)
     (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) :
     bootLinkedShape ist := by
@@ -700,7 +700,7 @@ theorem bootFromPlatformCheckedStartedFor_bootLinkedShape
       (installIrqNodes_bootStartShape hFresh (startInitialThreads_induct bootStartShape
         (fun ist tid hs hP => startInitialThread_preserves_bootStartShape ist tid hs hP)
         _ _ _ hStart
-        (bootFromPlatformCheckedWithIdleThreadsFor_bootStartShape cores hNodup config base hBase))))
+        (bootFromPlatformCheckedWithIdleThreadsFor_bootStartShape cores config base hBase))))
     hListed hLive hUnique hUncarved hNamedU
     (installRootServer_capTargetKindBacked config _
       (installIrqNodes_capTargetKindBacked hFresh (startInitialThreads_capTargetKindBacked _ _ _ hStart
@@ -761,7 +761,7 @@ theorem bootFromPlatformCheckedStartedFor_proofLayerInvariantBundle
     (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) :
     Architecture.proofLayerInvariantBundle ist.state :=
   proofLayerInvariantBundle_of_bootLinkedShape ist
-    (bootFromPlatformCheckedStartedFor_bootLinkedShape cores hNodup config ist h)
+    (bootFromPlatformCheckedStartedFor_bootLinkedShape cores config ist h)
     (bootFromPlatformCheckedStartedFor_objectIndex_length_le cores hNodup config ist h)
 
 /-- **An object of boot shape holds no binding word**: a boot thread is unbound,
@@ -795,12 +795,12 @@ idle threads, the started threads, the interrupt nodes and the root server
 are unbound.  So the installed state holds no binding pair, and no labelling
 can make one unequal. -/
 theorem bootFromPlatformCheckedStartedFor_bindingLabelsEqual
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (hNodup : cores.Nodup)
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId)
     (config : PlatformConfig) (ist : IntermediateState)
     (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) (ctx : LabelingContext) :
     bindingLabelsEqual ctx ist.state :=
   bindingLabelsEqual_of_unbound (fun k o hk => bindingFreeObject_of_bootObjectShapeOffLinks
-    ((bootFromPlatformCheckedStartedFor_bootLinkedShape cores hNodup config ist h).1 k o hk)) ctx
+    ((bootFromPlatformCheckedStartedFor_bootLinkedShape cores config ist h).1 k o hk)) ctx
 
 /-- WS-SX SX11.1: **the state the started boot installs blocks no thread**, so
 under every labelling each thread blocked on an endpoint has the endpoint's
@@ -809,12 +809,12 @@ boot shape, whose IPC state is `.ready` (`bootTcbShape`): the configured
 threads (`bootSafeTcbCheck`), the idle threads and the started threads alike,
 so the predicate's antecedent is empty. -/
 theorem bootFromPlatformCheckedStartedFor_endpointWaitersLabelsEqual
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (hNodup : cores.Nodup)
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId)
     (config : PlatformConfig) (ist : IntermediateState)
     (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) (ctx : LabelingContext) :
     endpointWaitersLabelsEqual ctx ist.state := by
   have hReady : ∀ tid t, lookupTcb ist.state tid = some t → t.ipcState = .ready :=
-    fun tid t hLook => (((bootFromPlatformCheckedStartedFor_bootLinkedShape cores hNodup config
+    fun tid t hLook => (((bootFromPlatformCheckedStartedFor_bootLinkedShape cores config
       ist h).1 _ _ (lookupTcb_some_objects _ tid t hLook)).2.2.2.1 t rfl).2.1
   refine ⟨blockedSenderLabelsEqual_of_none_blocked fun tid t epId hL => ?_,
     blockedReceiverLabelsEqual_of_none_blocked fun tid t epId hL => ?_⟩
@@ -829,11 +829,11 @@ for — the base case of `endpointQueueLabelsAgree`, the third part of
 boot thread's endpoint-queue links are clear (`bootObjectShapeOffLinks`), so
 each clause's antecedent is empty. -/
 theorem bootFromPlatformCheckedStartedFor_endpointQueueLabelsAgree
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (hNodup : cores.Nodup)
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId)
     (config : PlatformConfig) (ist : IntermediateState)
     (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) (ctx : LabelingContext) :
     endpointQueueLabelsAgree ctx ist.state := fun k o hk => by
-  have hS := (bootFromPlatformCheckedStartedFor_bootLinkedShape cores hNodup config ist h).1 k o hk
+  have hS := (bootFromPlatformCheckedStartedFor_bootLinkedShape cores config ist h).1 k o hk
   cases o with
   | endpoint ep =>
     obtain ⟨hSH, hST, hRH, hRT, -⟩ := hS.1 ep rfl
@@ -849,24 +849,24 @@ theorem bootFromPlatformCheckedStartedFor_endpointQueueLabelsAgree
 current or resident** — the first entry's precondition for
 `syscallDispatchEntryState_preserves_yieldLinkedNotResident` and its siblings. -/
 theorem bootFromPlatformCheckedStartedFor_yieldLinkedNotResident
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (hNodup : cores.Nodup)
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId)
     (config : PlatformConfig) (ist : IntermediateState)
     (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) :
     ist.state.yieldLinkedNotResident :=
   yieldLinkedNotResident_of_bootLinkedShape ist
-    (bootFromPlatformCheckedStartedFor_bootLinkedShape cores hNodup config ist h)
+    (bootFromPlatformCheckedStartedFor_bootLinkedShape cores config ist h)
 
 /-- WS-ZA ZA6.37: **the state the started boot installs satisfies
 `faultRecordParked`**: no thread it holds carries a fault record (the boot refuses
 a configured one, `bootSafeTcbCheck`), so the first entry starts from a state the
 invariant holds of. -/
 theorem bootFromPlatformCheckedStartedFor_faultRecordParked
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (hNodup : cores.Nodup)
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId)
     (config : PlatformConfig) (ist : IntermediateState)
     (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) :
     ist.state.faultRecordParked :=
   faultRecordParked_of_bootLinkedShape ist
-    (bootFromPlatformCheckedStartedFor_bootLinkedShape cores hNodup config ist h)
+    (bootFromPlatformCheckedStartedFor_bootLinkedShape cores config ist h)
 
 /-- WS-ZA ZA5.4 part 36: **the state the started boot installs satisfies the
 untyped memory invariant.**  Every capability is a configured one at free index
@@ -932,13 +932,13 @@ theorem bootToRuntime_invariantBridge_installed
 /-- **WS-BP BP7.11**: the started boot dispatches nothing — every core's current
 slot is still `none`, so each core's first scheduling point is what selects. -/
 theorem bootFromPlatformCheckedStartedFor_currentOnCore
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (hNodup : cores.Nodup)
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId)
     (config : PlatformConfig) (ist : IntermediateState)
     (h : bootFromPlatformCheckedStartedFor cores config = .ok ist)
     (c : SeLe4n.Kernel.Concurrency.CoreId) :
     ist.state.scheduler.currentOnCore c = none := by
   obtain ⟨_, _, _, _, ⟨rq, re, rp, hSch⟩, _⟩ :=
-    bootFromPlatformCheckedStartedFor_bootLinkedShape cores hNodup config ist h
+    bootFromPlatformCheckedStartedFor_bootLinkedShape cores config ist h
   rw [hSch]
   exact (default_state_perCoreInitialized c).1
 
@@ -979,7 +979,7 @@ theorem bootFromPlatformCheckedStartedFor_started
     ∀ tid ∈ config.initialThreads, threadStarted ist.state tid := by
   obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
   obtain ⟨_, _, _, _, _, hRun, _⟩ := bootFromPlatformCheckedWithIdleThreadsFor_bootStartShape cores
-    (bootFromPlatformCheckedWithIdleThreadsFor_ok_nodup cores config base hBase) config base hBase
+    config base hBase
   have hFresh := bootFromPlatformCheckedStartedFor_irqNodesFresh cores config base started hBase hStart
   exact fun tid hT => threadStarted_of_agree (linkBootCapabilities_agree config _)
     (installRootServer_threadStarted
@@ -995,7 +995,7 @@ theorem bootFromPlatformCheckedStartedFor_allCores_threadStateConsistent
     threadStateConsistent ist.state := by
   obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok _ config ist h
   obtain ⟨_, _, _, _, _, hRun, _⟩ := bootFromPlatformCheckedWithIdleThreadsFor_bootStartShape _
-    SeLe4n.Kernel.Concurrency.allCores_nodup config base hBase
+    config base hBase
   have hFresh := bootFromPlatformCheckedStartedFor_irqNodesFresh _ config base started hBase hStart
   rw [bootFromPlatformCheckedWithIdleThreadsFor_allCores] at hBase
   refine threadStateConsistent_of_agree (linkBootCapabilities_agree config _)
@@ -1052,7 +1052,7 @@ theorem bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique
     ist.state.runQueueRefined ∧ ist.state.currentDequeuedUnique := by
   obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok _ config ist h
   obtain ⟨_, _, _, _, _, hRun, _⟩ := bootFromPlatformCheckedWithIdleThreadsFor_bootStartShape _
-    SeLe4n.Kernel.Concurrency.allCores_nodup config base hBase
+    config base hBase
   have hFresh := bootFromPlatformCheckedStartedFor_irqNodesFresh _ config base started hBase hStart
   rw [bootFromPlatformCheckedWithIdleThreadsFor_allCores] at hBase
   have hA := linkBootCapabilities_agree config

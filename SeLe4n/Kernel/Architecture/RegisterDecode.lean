@@ -495,7 +495,7 @@ theorem decodeCapPtr_readReg (rf : RegisterFile) (r : RegName) :
   simp only [Array.size_map]
   split
   · rfl
-  · simp only [mergeOverflowWords, Array.size_map, bind, Except.bind, pure, Except.pure]
+  · simp only [mergeOverflowWords, Array.size_map, pure, Except.pure]
 
 -- ============================================================================
 -- Round-trip lemmas

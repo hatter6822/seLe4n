@@ -1193,7 +1193,7 @@ theorem mintReplyCap_preserves_ipcInvariantFull
     have hMid : stMid = st := cspaceLookupSlot_state_eq st stMid src parent hLk
     split at hStep
     · rename_i target
-      dsimp only [] at hStep
+      dsimp only at hStep
       split at hStep
       · exact cspaceInsertSlot_preserves_ipcInvariantFull stMid st' dst _
           (hMid.symm ▸ hObjInv) (hMid.symm ▸ hInv)
@@ -1606,7 +1606,7 @@ theorem schedContextConfigure_preserves_ipcInvariantFull
   · contradiction
   · split at hStep
     · rename_i sc hSc
-      dsimp only [] at hStep
+      dsimp only at hStep
       split at hStep
       · split at hStep
         · contradiction
@@ -1978,10 +1978,10 @@ theorem schedContextBindPerform_preserves_ipcInvariantFull
   obtain ⟨sc, hSc, tcb, hFreeGuard, hT, hUnbound, hEq⟩ :=
     SchedContextOps.schedContextBindPerform_of_donateAdmitted st vScId vThreadId hA
   rw [hEq]
-  try dsimp only []
+  try dsimp only
   rw [SystemState.updateTcb_after_rewriteObject_schedContext st vScId.val _ _
     vThreadId.val tcb _ hObjInv hT]
-  try dsimp only []
+  try dsimp only
   have hFree : sc.boundThread = none := by
     cases hB : sc.boundThread with
     | none => rfl
@@ -2106,7 +2106,7 @@ theorem preemptCurrentOnCore_noop_of_prev_no_tcb (st : SystemState) (c : CoreId)
     preemptCurrentOnCore st c incoming = st := by
   unfold preemptCurrentOnCore
   rw [hCur]
-  dsimp only []
+  dsimp only
   rw [if_neg hne, SystemState.getTcbWitnessed?_eq_none hNo]
 
 /-- The preempted `current` thread is on the core's queue afterwards. -/
@@ -2119,9 +2119,9 @@ theorem preemptCurrentOnCore_prev_mem (st : SystemState) (c : CoreId)
     prev ∈ (preemptCurrentOnCore st c incoming).scheduler.runQueueOnCore c := by
   unfold preemptCurrentOnCore
   rw [hCur]
-  dsimp only []
+  dsimp only
   rw [if_neg hne, SystemState.getTcbWitnessed?_eq_some hPT]
-  dsimp only []
+  dsimp only
   rw [SystemState.runEnqueueOnCore_runQueueOnCore_self _ (by
     rw [SystemState.runEnqueueAdmits_rewriteObject_tcb
       (t' := { ptcb with registerContext := st.machine.regsOnCore c }) _ hObjInv hPT rfl]
@@ -2141,7 +2141,7 @@ theorem switchToThreadOnCore_preserves_ipcInvariantFull (st : SystemState)
   · rename_i tidTcb hTid
     split at hStep
     · rename_i hAdmit
-      dsimp only [] at hStep
+      dsimp only at hStep
       cases hStep
       have hP := preemptCurrentOnCore_preserves_ipcInvariantFull st c tid hObjInv hInv
       have hA : ((preemptCurrentOnCore st c tid).runRemoveOnCore c tid).objectsAgreeOffRunLinks
@@ -2483,7 +2483,7 @@ theorem schedContextUnbind_preserves_ipcInvariantFull
     · rename_i tid hBound
       split at hStep
       · rename_i tcb hTcb
-        dsimp only [] at hStep
+        dsimp only at hStep
         have hScRaw := (SystemState.getSchedContext?_eq_some_iff st
           (SchedContextId.ofObjId vScId.val) sc).mp hSc
         have hTcbRaw := (SystemState.getTcb?_eq_some_iff st tid tcb).mp hTcb
@@ -2673,7 +2673,7 @@ theorem vspaceMapPageCheckedWithShootdownFromState_preserves_ipcInvariantFull
       = .ok ((), st')) :
     ipcInvariantFull st' := by
   unfold Architecture.vspaceMapPageCheckedWithShootdownFromState at hStep
-  dsimp only [] at hStep
+  dsimp only at hStep
   cases hBase : Architecture.vspaceMapPageCheckedWithFlushFromState asid vaddr paddr perms st with
   | error e => simp [hBase] at hStep
   | ok pair =>
@@ -3267,7 +3267,6 @@ private theorem retypeWrite_endpointQueueLinksOnlyBlocked
     (hAt : st'.objects[target]? = some newObj ∨ st'.objects[target]? = none)
     (hNe : ∀ oid : SeLe4n.ObjId, oid ≠ target → st'.objects[oid]? = st.objects[oid]?)
     (hFresh : retypeReplacementFresh newObj)
-    (hDet : erasedTargetDetached st target)
     (hInv : endpointQueueLinksOnlyBlocked st) :
     endpointQueueLinksOnlyBlocked st' := by
   intro a tcbA hA hN
@@ -3782,7 +3781,7 @@ private theorem retypeOrEraseWrite_preserves_ipcInvariantFull
    retypeWrite_queueNextTargetBlocked hAt hNe hFresh hDet hInv.queueNextTargetBlocked,
    retypeWrite_notificationBindingReciprocal hAt hNe hFresh hDet
      hInv.notificationBindingReciprocal,
-   retypeWrite_endpointQueueLinksOnlyBlocked hAt hNe hFresh hDet
+   retypeWrite_endpointQueueLinksOnlyBlocked hAt hNe hFresh
      hInv.endpointQueueLinksOnlyBlocked⟩
 
 /-- The retype write — one arbitrary-kind object replaced by a pristine one at
@@ -3898,7 +3897,7 @@ theorem passiveObjectQuiescent_notQueuedOn {st : SystemState} {x : SeLe4n.ObjId}
   have hM := hInv.ipcStateQueueMembershipConsistent tid tcb hT
   have hEp : ∃ ep, st.objects[x]? = some (.endpoint ep) := by
     revert hM hB
-    cases tcb.ipcState <;> simp only [ipcStateQueuedOn, false_imp_iff, imp_false] <;>
+    cases tcb.ipcState <;> simp only [ipcStateQueuedOn, false_imp_iff] <;>
       first
       | (intro hE hM; subst hE; obtain ⟨ep, hEp, -⟩ := hM; exact ⟨ep, hEp⟩)
       | trivial
@@ -4405,7 +4404,7 @@ private theorem removeFromNotificationWaitQueue_id_of_no_waits
   cases hT : st.getTcb? tid with
   | none => rfl
   | some tcb =>
-    simp only []
+    simp only
     cases hS : tcb.ipcState with
     | blockedOnNotification oid => exact absurd hS (hNoWait tcb hT oid)
     | _ => rfl
@@ -4433,7 +4432,7 @@ private theorem cleanupTcbReferences_id_of_detached
       simp only [Option.some.injEq] at hLk
       exact hLk.symm
   unfold cleanupTcbReferences
-  dsimp only []
+  dsimp only
   rw [removeRunnableFromAllCores_id_of_descheduled stX tcb.tid
     (fun c => by
       rw [(SystemState.RunCoresAgree.of_objects hO).queuedOn]
@@ -4529,14 +4528,14 @@ theorem lifecyclePreRetypeCleanup_detached_frame
       cases hStep
       exact ⟨_, rfl, rfl, rfl, .refl _⟩
   | cnode cn =>
-      simp only [] at hStep
+      simp only at hStep
       split at hStep
       · contradiction
       · cases hStep
         obtain ⟨cdt, h⟩ := detachCNodeSlots_shape st target cn
         exact ⟨{ st with cdt := cdt }, rfl, rfl, rfl, h⟩
   | reply r =>
-      simp only [] at hStep
+      simp only at hStep
       split at hStep
       · contradiction
       · cases hStep
@@ -4593,7 +4592,7 @@ private theorem restoreToReady_getElem_eq_of_quiescent
   | none => rw [SystemState.updateTcb_eq_self_of_none hLk]
   | some tcb =>
       rw [SystemState.updateTcb_eq_of_some hLk]
-      dsimp only []
+      dsimp only
       -- Stated over the shared clear (`TCB.restoredToReady`, `v0.35.134`) rather
       -- than over a copy of its field list, so a field added to the restore
       -- reaches this proof instead of leaving it quietly weaker.
@@ -4640,7 +4639,7 @@ private theorem resumeReadyMidState_preserves_ipcInvariantFull
   have hInv1 : ipcInvariantFull (Lifecycle.Suspend.restoreToReady st tid) :=
     ipcInvariantFull_of_getElem_eq hEq hInv
   unfold Lifecycle.Suspend.resumeReadyMidState
-  dsimp only []
+  dsimp only
   cases hLk : (Lifecycle.Suspend.restoreToReady st tid).getTcb? tid with
   | none => rw [SystemState.updateTcb_eq_self_of_none hLk]; exact hInv1
   | some t =>
@@ -4692,7 +4691,7 @@ private theorem resumeReadyMidState_getTcb_ready
   have hEq := restoreToReady_getElem_eq_of_quiescent st tid hObjInv hQ hNoFault
   have hObjInv1 := restoreToReady_objects_invExt st tid hObjInv
   unfold Lifecycle.Suspend.resumeReadyMidState at hT
-  dsimp only [] at hT
+  dsimp only at hT
   cases hLk : (Lifecycle.Suspend.restoreToReady st tid).getTcb? tid with
   | none =>
       rw [SystemState.updateTcb_eq_self_of_none hLk, hLk] at hT
@@ -4700,7 +4699,7 @@ private theorem resumeReadyMidState_getTcb_ready
   | some t =>
       rw [SystemState.updateTcb_eq_of_some hLk] at hT
       have hTobj := (SystemState.getTcb?_eq_some_iff _ tid tcb).mp hT
-      dsimp only [] at hTobj
+      dsimp only at hTobj
       have hAt : ((Lifecycle.Suspend.restoreToReady st tid).objects.insert tid.toObjId (KernelObject.tcb { t with threadState := .Restart, pipBoostCode := SeLe4n.Priority.optCode (SeLe4n.Kernel.PriorityInheritance.computeMaxWaiterPriority (Lifecycle.Suspend.restoreToReady st tid) tid) }))[tid.toObjId]? = some (KernelObject.tcb { t with threadState := .Restart, pipBoostCode := SeLe4n.Priority.optCode (SeLe4n.Kernel.PriorityInheritance.computeMaxWaiterPriority (Lifecycle.Suspend.restoreToReady st tid) tid) }) := by
         simp only [RHTable_getElem?_eq_get?]
         exact RobinHood.RHTable.getElem?_insert_self _ _ _ hObjInv1
@@ -4743,12 +4742,12 @@ theorem resumeThreadOnCore_preserves_ipcInvariantFull
     (hStep : Lifecycle.Suspend.resumeThreadOnCore st vtid ec = .ok (st', sgi)) :
     ipcInvariantFull st' := by
   unfold Lifecycle.Suspend.resumeThreadOnCore at hStep
-  dsimp only [] at hStep
+  dsimp only at hStep
   cases hLk : st.getTcb? vtid.val with
   | none => rw [hLk] at hStep; cases hStep
   | some tcb =>
       rw [hLk] at hStep
-      dsimp only [] at hStep
+      dsimp only at hStep
       split at hStep
       · cases hStep
       · have hMid0 := markKeyChangeFrom_preserves_ipcInvariantFull st _ vtid.val
@@ -5042,7 +5041,7 @@ private theorem clearPendingState_getElem_eq_of_quiescent
   | none => rw [SystemState.updateTcb_eq_self_of_none hLk]
   | some tcb =>
       rw [SystemState.updateTcb_eq_of_some hLk]
-      dsimp only []
+      dsimp only
       obtain ⟨h1, h2, h3, h4, h5⟩ := hFields tcb hLk
       have hSame : ({ tcb with pendingMessage := none, timeoutBudget := none, queuePrevCode := 0, queueNextCode := 0, queuePPrevCode := 0 } : TCB) = tcb := by
         cases tcb
@@ -5117,7 +5116,7 @@ theorem cancelBoundDonationOnCore_view_preserves_ipcInvariantFull
   | donated scId owner => rw [hB] at hStep; cases hStep
   | bound scId =>
       rw [hB] at hStep
-      dsimp only [] at hStep
+      dsimp only at hStep
       obtain ⟨sc, hScPre, hScBack⟩ := hBack scId hB
       have hScLk : st.getSchedContext? scId = some sc :=
         (SystemState.getSchedContext?_eq_some_iff st scId sc).mpr hScPre
@@ -5145,7 +5144,7 @@ theorem cancelBoundDonationOnCore_view_preserves_ipcInvariantFull
         ((SchedContextOps.purgeReplenishment_agree _ scId).updateTcb
           (SchedContextOps.purgeReplenishment_objects_invExt _ scId hObjInv1) hObjInv1 tid _)) ?_
       rw [SystemState.updateTcb_eq_of_some hT2]
-      dsimp only []
+      dsimp only
       refine ipcInvariantFull_of_schedBindingRewrite st _ tid scId tcb
         { tcb with scBindingScCode := 0, scBindingOwnerCode := 0 } sc
         { sc with boundThreadCode := 0, isActive := false } hInv hStored ?_ hScPre ?_ ?_
@@ -5452,12 +5451,12 @@ theorem suspendThreadOnCore_preserves_ipcInvariantFull
     (hStep : Lifecycle.Suspend.suspendThreadOnCore st vtid ec = .ok (st', sgi)) :
     ipcInvariantFull st' := by
   unfold Lifecycle.Suspend.suspendThreadOnCore at hStep
-  dsimp only [] at hStep
+  dsimp only at hStep
   cases hLk : st.getTcb? vtid.val with
   | none => rw [hLk] at hStep; cases hStep
   | some tcb =>
       rw [hLk] at hStep
-      dsimp only [] at hStep
+      dsimp only at hStep
       split at hStep
       · cases hStep; exact hInv
       · have hReady := hQ.ready tcb hLk
@@ -5470,7 +5469,7 @@ theorem suspendThreadOnCore_preserves_ipcInvariantFull
           unfold PriorityInheritance.blockingServer
           simp [hLk, hReady]
         rw [hBS] at hStep
-        dsimp only [] at hStep
+        dsimp only at hStep
         unfold Lifecycle.Suspend.clearPendingStateValid at hStep
         have hShapeD : ∀ tcbX : TCB, st.getTcb? vtid.val = some tcbX →
             tcbX.ipcState = .ready ∧ tcbX.pendingMessage = none ∧
@@ -5510,7 +5509,7 @@ theorem stageDeliveredMessage_preserves_ipcInvariantFull
   cases hLk : st.getTcb? tid with
   | none => exact hInv
   | some tcb =>
-      dsimp only []
+      dsimp only
       split
       · rename_i hReadyT
         cases tcb.pendingMessage with
@@ -5543,7 +5542,7 @@ theorem stageDeliveredMessage_objects_invExt
   cases st.getTcb? tid with
   | none => exact hObjInv
   | some tcb =>
-      dsimp only []
+      dsimp only
       split
       · cases tcb.pendingMessage with
         | none => exact hObjInv
@@ -5606,14 +5605,14 @@ theorem stageDeliveredMessage_donationChainFrame
     donationChainFrame st (Architecture.stageDeliveredMessage st tid capInfo) := by
   unfold Architecture.stageDeliveredMessage
   cases hLk : st.getTcb? tid with
-  | none => simp only []; exact donationChainFrame.refl st
+  | none => simp only; exact donationChainFrame.refl st
   | some tcb =>
-      simp only []
+      simp only
       split
       · cases hPm : tcb.pendingMessage with
-        | none => simp only []; exact donationChainFrame.refl st
+        | none => simp only; exact donationChainFrame.refl st
         | some msg =>
-            simp only []
+            simp only
             exact recordPhysicalWrites_donationChainFrame st _ _
               (writeDeliveredFrameToTcb_donationChainFrame st tid _ hObjInv)
       · exact donationChainFrame.refl st
