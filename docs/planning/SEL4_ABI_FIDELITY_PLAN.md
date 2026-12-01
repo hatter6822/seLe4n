@@ -1863,7 +1863,7 @@ A different answer changes only the rows that cite it.
   `simp` argument and every Lean warning, with `warningAsError` set for every
   target (SX46.2, the warnings the owner's request: "It appears there are
   several warnings that should also be fixed"). The rest becomes four rows
-  after SX46, each measured at `v0.37.76` from the gate's own sets: the Tier 3
+  after SX46, each measured at `v0.37.78` from the gate's own sets: the Tier 3
   Lean snippets read by the gate (SX47), the unreferenced theorems (SX48), the
   theorems only an anchor keeps (SX49) and the duplicate copies (SX50). The
   rows after SX46 are renumbered (SX47–SX70 became SX51–SX74): the transport
@@ -2788,14 +2788,14 @@ Measured at `v0.37.75` over the built environment (`getUsedConstants` over every
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX46.1 | **LANDED at `v0.37.76`** (`tests/TheoremLivenessGate.lean`, `scripts/check_theorem_liveness.py`; the graph is the proof terms' constants plus each module's `.ilean` source uses; a `@[simp]` lemma that holds by `rfl` is a root, since simp leaves no reference to it; the pin `scripts/theorem_liveness_pins.txt`.) **The liveness gate first**, in Tier 2: the reference graph read from the built environment by a Lean program (`getUsedConstants`, the real tool, not a text scanner), its roots taken from code alone: every constant a proof, definition, instance or `@[csimp]` names, each test module's and `Main`'s names, the censuses' and Tier 3 anchors' by-name lists. It fails on any theorem outside the frozen stack with no referrer and no root. The gate reads no documentation (CLAUDE.md), so a theorem the claim index names and no code consumes gets a census entry or an anchor in this row. Today's unreferenced set is pinned shrink-only. | none | The gate broken by a new unreferenced theorem (the token kept, the relation broken), and by a pinned theorem gaining no referrer back |
-| SX46.2 | **WRAPPED at `v0.37.76` under D32** (D75) after its first wave (152 theorems of the modules with at most 50 importers), every unused `simp` argument, and every Lean warning: 681 at `v0.37.75` (599 unused `simp` arguments, 78 unused variables, 2 uses of the deprecated `List.getLast?_eq_getLast`, an unused section variable and a `simpa` that closes by `simp at`) and the 26 the tree's 21 linter-silencing `set_option`s hid (6 uses of deprecated definitions, 18 unused variables, 2 unused `simp` arguments), each fixed at its cause: an unused hypothesis in a statement removed and its callers repointed, an unused binder of a proof or pattern dropped or written `_`, a definition's parameter that a family of definitions shares named `_`, a definition's dead continuations deleted, the `set_option`s removed, and the deprecated `mmioRead` and `classifyMemoryRegion` deleted with their theorems. `warningAsError` is set for every target in `lakefile.toml`, so a new warning fails the build. The rest of this row is SX47–SX50 (D75): the Tier 3 Lean snippets read by the gate (SX47), the remaining unreferenced theorems (SX48), the theorems only an anchor keeps (SX49) and the duplicate copies (SX50). Kept with a reason: each theorem the claim index or the spec names, each closed statement over concrete definitions (a build-time check), the 55 theorems only a Tier 3 `lake env lean --stdin` snippet names (until SX47), and what those name. Consumes SX46.1. | Every statement that lost an unused hypothesis, with its callers | `warningAsError` broken by a planted unused `simp` argument (the build fails at it); the pin at the kept set and the waves still to run; the module list built |
+| SX46.1 | **LANDED at `v0.37.78`** (`tests/TheoremLivenessGate.lean`, `scripts/check_theorem_liveness.py`; the graph is the proof terms' constants plus each module's `.ilean` source uses; a `@[simp]` lemma that holds by `rfl` is a root, since simp leaves no reference to it; the pin `scripts/theorem_liveness_pins.txt`.) **The liveness gate first**, in Tier 2: the reference graph read from the built environment by a Lean program (`getUsedConstants`, the real tool, not a text scanner), its roots taken from code alone: every constant a proof, definition, instance or `@[csimp]` names, each test module's and `Main`'s names, the censuses' and Tier 3 anchors' by-name lists. It fails on any theorem outside the frozen stack with no referrer and no root. The gate reads no documentation (CLAUDE.md), so a theorem the claim index names and no code consumes gets a census entry or an anchor in this row. Today's unreferenced set is pinned shrink-only. | none | The gate broken by a new unreferenced theorem (the token kept, the relation broken), and by a pinned theorem gaining no referrer back |
+| SX46.2 | **WRAPPED at `v0.37.78` under D32** (D75) after its first wave (152 theorems of the modules with at most 50 importers), every unused `simp` argument, and every Lean warning: 681 at `v0.37.75` (599 unused `simp` arguments, 78 unused variables, 2 uses of the deprecated `List.getLast?_eq_getLast`, an unused section variable and a `simpa` that closes by `simp at`) and the 26 the tree's 21 linter-silencing `set_option`s hid (6 uses of deprecated definitions, 18 unused variables, 2 unused `simp` arguments), each fixed at its cause: an unused hypothesis in a statement removed and its callers repointed, an unused binder of a proof or pattern dropped or written `_`, a definition's parameter that a family of definitions shares named `_`, a definition's dead continuations deleted, the `set_option`s removed, and the deprecated `mmioRead` and `classifyMemoryRegion` deleted with their theorems. `warningAsError` is set for every target in `lakefile.toml`, so a new warning fails the build. The rest of this row is SX47–SX50 (D75): the Tier 3 Lean snippets read by the gate (SX47), the remaining unreferenced theorems (SX48), the theorems only an anchor keeps (SX49) and the duplicate copies (SX50). Kept with a reason: each theorem the claim index or the spec names, each closed statement over concrete definitions (a build-time check), the 55 theorems only a Tier 3 `lake env lean --stdin` snippet names (until SX47), and what those name. Consumes SX46.1. | Every statement that lost an unused hypothesis, with its callers | `warningAsError` broken by a planted unused `simp` argument (the build fails at it); the pin at the kept set and the waves still to run; the module list built |
 
 **Acceptance:** the gate passes with its pin at the kept set and SX47–SX50's sets; the build reports no warning, and a new one fails it.
 
 ### SX47 — The Tier 3 Lean snippets read by the liveness gate (D75)
 
-Measured at `v0.37.76`: Tier 3 runs 40 `lake env lean --stdin` heredocs (`scripts/test_tier3_invariant_surface.sh`) that `#check` 2,979 distinct names. The liveness gate reduces only the `rg`/`grep` anchors, so it reads none of them, and 55 theorems that only a snippet names are pinned with that reason. A heredoc is shell, which the gate may not parse by hand, so the snippets move into a Lean module instead.
+Measured at `v0.37.78`: Tier 3 runs 40 `lake env lean --stdin` heredocs (`scripts/test_tier3_invariant_surface.sh`) that `#check` 2,979 distinct names. The liveness gate reduces only the `rg`/`grep` anchors, so it reads none of them, and 55 theorems that only a snippet names are pinned with that reason. A heredoc is shell, which the gate may not parse by hand, so the snippets move into a Lean module instead.
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
@@ -2805,7 +2805,7 @@ Measured at `v0.37.76`: Tier 3 runs 40 `lake env lean --stdin` heredocs (`script
 
 ### SX48 — The unreferenced theorems deleted (D74, D75)
 
-Measured at `v0.37.76`: 2,658 pinned theorems, 2,171 named by nothing and 487 reached only from those, in 295 modules (30,399 source lines). Kept as SX46.2 keeps: 247 the claim index or the spec names, 335 closed statements, and what kept theorems name. Consumes SX47.1.
+Measured at `v0.37.78`: 2,658 pinned theorems, 2,171 named by nothing and 487 reached only from those, in 295 modules (30,399 source lines). Kept as SX46.2 keeps: 247 the claim index or the spec names, 335 closed statements, and what kept theorems name. Consumes SX47.1.
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
@@ -2815,7 +2815,7 @@ Measured at `v0.37.76`: 2,658 pinned theorems, 2,171 named by nothing and 487 re
 
 ### SX49 — Theorems only an anchor keeps, deleted with their anchors (D75)
 
-An anchor that pins a theorem nothing else uses is circular: it keeps the theorem alive and nothing more. Such a theorem is deleted with its anchors, unless it is a claim-index or spec claim, a closed `decide` check, or security-relevant (information flow, capability authority, declassification, isolation, W^X, taint); then the anchor stays as its root (D75). Measured at `v0.37.76` over the gate's anchor-only set (5,167 theorems, 99,229 source lines, SX47's snippet names not yet among them): 966 are named by the claim index or the spec, 66 are closed, 762 are security-relevant by their module or name, and 3,373 are deleted (3,225 distinct names, in 298 modules). 924 Tier 3 anchor lines name one of them; the rest of their anchors match by content and are rewritten or retired with the theorem. Consumes SX48.1.
+An anchor that pins a theorem nothing else uses is circular: it keeps the theorem alive and nothing more. Such a theorem is deleted with its anchors, unless it is a claim-index or spec claim, a closed `decide` check, or security-relevant (information flow, capability authority, declassification, isolation, W^X, taint); then the anchor stays as its root (D75). Measured at `v0.37.78` over the gate's anchor-only set (5,167 theorems, 99,229 source lines, SX47's snippet names not yet among them): 966 are named by the claim index or the spec, 66 are closed, 762 are security-relevant by their module or name, and 3,373 are deleted (3,225 distinct names, in 298 modules). 924 Tier 3 anchor lines name one of them; the rest of their anchors match by content and are rewritten or retired with the theorem. Consumes SX48.1.
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
@@ -2825,7 +2825,7 @@ An anchor that pins a theorem nothing else uses is circular: it keeps the theore
 
 ### SX50 — Duplicate copies deleted, their referrers repointed (D74, D75)
 
-Measured at `v0.37.76`: 261 copies in 198 groups (equal types up to bound and universe names). 89 are unrooted and go with SX48, 13 are anchor-only and go with SX49, and 159 are live copies of a live theorem. Those 159 have 2,166 use sites in 1,635 declarations across 333 modules (the modules' `.ilean` references); 153 of them have a use. The `*_crossSubsystemInvariant_bridge` copies in `Kernel/CrossSubsystem.lean` are among them. Consumes SX49.1.
+Measured at `v0.37.78`: 261 copies in 198 groups (equal types up to bound and universe names). 89 are unrooted and go with SX48, 13 are anchor-only and go with SX49, and 159 are live copies of a live theorem. Those 159 have 2,166 use sites in 1,635 declarations across 333 modules (the modules' `.ilean` references); 153 of them have a use. The `*_crossSubsystemInvariant_bridge` copies in `Kernel/CrossSubsystem.lean` are among them. Consumes SX49.1.
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
@@ -3107,7 +3107,7 @@ state field with its own invariant family 1.5–2; a new invocation about 1.2–
 when it writes state and about 0.4 when it does not. SX46's figure is the
 deletion of about 4,400 theorems in some 390 modules by script with each
 module rebuilt (1.5–2), the copies' referrers repointed (0.5) and the gate
-(1–1.5); SX47–SX50's are measured at `v0.37.76` (D75) from the gate's sets, the deletions at SX46's rate and SX50's repointing at about 0.1 sessions per 100 use sites, a rename between equal types; SX51's is about 430 referrers repointed at the re-proof rate, with
+(1–1.5); SX47–SX50's are measured at `v0.37.78` (D75) from the gate's sets, the deletions at SX46's rate and SX50's repointing at about 0.1 sessions per 100 use sites, a rename between equal types; SX51's is about 430 referrers repointed at the re-proof rate, with
 the reads-only proofs as new theorems.
 
 About 179–216 sessions in all. The largest risks:
