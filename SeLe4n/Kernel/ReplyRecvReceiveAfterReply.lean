@@ -122,23 +122,6 @@ theorem replyRecvCompletesSignalArmThen_eq {ctx : LabelingContext}
     dsimp only
     rw [hEp _ (replyTransferOnCoreChecked_cnodeSlotsKept hInv hR)]
 
-/-- The receive's endpoint on a state where its capability resolves, is of
-the receive's kind, carries its right, names `epId` and passes the flow gate. -/
-theorem replyRecvReceiveEndpoint_of_resolved {ctx : LabelingContext}
-    {gate : SyscallGate} {tid : SeLe4n.ThreadId} {st : SystemState} {cap : Capability}
-    {epId : SeLe4n.ObjId}
-    (hR : syscallResolveCap gate st = .ok (cap, st))
-    (hA : syscallTargetAccepted .replyRecv st cap = true)
-    (hRt : cap.admitsRight gate.requiredRight = true) (hT : cap.target = .object epId)
-    (hF : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = true) :
-    replyRecvReceiveEndpoint ctx gate tid st = .ok epId := by
-  unfold replyRecvReceiveEndpoint
-  rw [hR]
-  dsimp only
-  rw [hA, hRt, if_neg (by decide), if_neg (by decide), hT]
-  dsimp only
-  rw [if_pos hF]
-
 /-- **An answering reply-receive whose receive capability resolves on entry is
 the entry's order**: the reply step keeps the receive capability's resolution,
 its verdicts and so its endpoint (`replyRecvReceiveEndpoint_of_cnodeSlotsKept`),
@@ -202,27 +185,6 @@ theorem replyRecvAnsweringThen_eq_of_entryResolved {ctx : LabelingContext}
           · rw [if_neg hSig, if_neg hSig, replyRecvTransferThen_eq hInv hEp]
         · rw [if_neg hAw] at hAns; cases hAns
 
-
-/-- **Where the receive capability resolves on entry, the dispatch is the
-entry's order**: the reply-receive in seL4's order reads the entry's resolution
-there by construction. -/
-theorem dispatchReplyRecvAfterReply_eq_of_entryResolved {ctx : LabelingContext}
-    {decoded : SyscallDecodeResult} {tid : SeLe4n.ThreadId} {executingCore : Concurrency.CoreId}
-    {gate : SyscallGate} {st : SystemState} {cap : Capability} {epId : SeLe4n.ObjId}
-    (hR : syscallResolveCap gate st = .ok (cap, st))
-    (hA : syscallTargetAccepted .replyRecv st cap = true)
-    (hRt : cap.admitsRight gate.requiredRight = true) (hT : cap.target = .object epId)
-    (hF : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = true) :
-    dispatchReplyRecvAfterReply ctx decoded tid executingCore gate st =
-      syscallInvokeTyped .replyRecv gate none
-        (dispatchWithCapChecked ctx decoded tid executingCore gate) st := by
-  unfold dispatchReplyRecvAfterReply
-  cases replyRecvAnsweringReply? ctx gate decoded tid st with
-  | none => rfl
-  | some a =>
-    obtain ⟨rid, prevCaller, replyBadge, replyGrant⟩ := a
-    dsimp only
-    rw [replyRecvReceiveEndpoint_of_resolved hR hA hRt hT hF]
 
 /-- **The dispatch is seL4's order** (`SysReplyRecv`: `handleInvocation` on the
 reply capability, then `handleRecv`): on a state whose object store is well
@@ -340,66 +302,6 @@ theorem replyRecvAnsweringThen_congr {ctx : LabelingContext}
       dsimp only
       rw [hEq _ (replyTransferOnCoreChecked_cnodeSlotsKept hInv hR)]
   · rw [if_neg hSig, if_neg hSig, replyRecvTransferThen_congr hInv hEq]
-
-/-- **An answering reply-receive refuses a receive capability of the wrong type
-after the reply, whatever rights it carries** (seL4's `handleRecv`, run after
-`handleInvocation` on the reply capability): over a well-formed object store, a
-receive capability that resolves on entry to a capability not of the receive's
-type makes the dispatch the reply step, then `.invalidCapability 0`.  The reply
-may rewrite an untyped capability's free index, never its target, and the type
-verdict reads the target alone.  The answering counterpart of
-`dispatchSyscallChecked_type_before_rights`; there is no `hasRight` hypothesis. -/
-theorem dispatchReplyRecvAfterReply_type_after_reply {ctx : LabelingContext}
-    {decoded : SyscallDecodeResult} {tid : SeLe4n.ThreadId} {executingCore : Concurrency.CoreId}
-    {gate : SyscallGate} {st : SystemState} {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId}
-    {replyBadge : Option SeLe4n.Badge} {replyGrant : Bool} {cap : Capability}
-    (hSid : decoded.syscallId = .replyRecv) (hInv : st.objects.invExt)
-    (hAns : replyRecvAnsweringReply? ctx gate decoded tid st =
-      some (rid, prevCaller, replyBadge, replyGrant))
-    (hR : syscallResolveCap gate st = .ok (cap, st))
-    (hType : syscallTargetAccepted .replyRecv st cap = false) :
-    dispatchReplyRecvAfterReply ctx decoded tid executingCore gate st =
-      replyRecvAnsweringThen ctx (fun _ => .error (.invalidCapability 0)) decoded tid
-        executingCore rid prevCaller replyBadge replyGrant st := by
-  rw [dispatchReplyRecvAfterReply_eq_sel4Order hSid hInv hAns]
-  apply replyRecvAnsweringThen_congr hInv
-  intro s hK
-  obtain ⟨c', hc', hT', -⟩ := syscallResolveCap_target_of_cnodeSlotsKept hK gate hR
-  unfold replyRecvReceiveEndpoint
-  rw [hc']
-  dsimp only
-  rw [syscallTargetAccepted_congr_target .replyRecv s hT',
-    syscallTargetAccepted_of_cnodeSlotsKept hK, hType]
-  rfl
-
-/-- **An answering reply-receive refuses a receive capability without the
-receive right after the reply, once its type is checked**: over a well-formed
-object store, a receive capability of the receive's type that resolves on entry
-without the gate's right makes the dispatch the reply step, then the receive's
-missing-right answer.  The answering counterpart of
-`dispatchSyscallChecked_right_after_type`. -/
-theorem dispatchReplyRecvAfterReply_right_after_reply {ctx : LabelingContext}
-    {decoded : SyscallDecodeResult} {tid : SeLe4n.ThreadId} {executingCore : Concurrency.CoreId}
-    {gate : SyscallGate} {st : SystemState} {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId}
-    {replyBadge : Option SeLe4n.Badge} {replyGrant : Bool} {cap : Capability}
-    (hSid : decoded.syscallId = .replyRecv) (hInv : st.objects.invExt)
-    (hAns : replyRecvAnsweringReply? ctx gate decoded tid st =
-      some (rid, prevCaller, replyBadge, replyGrant))
-    (hR : syscallResolveCap gate st = .ok (cap, st))
-    (hType : syscallTargetAccepted .replyRecv st cap = true)
-    (hRight : cap.admitsRight gate.requiredRight = false) :
-    dispatchReplyRecvAfterReply ctx decoded tid executingCore gate st =
-      replyRecvAnsweringThen ctx (fun _ => .error (syscallMissingRightError .replyRecv)) decoded
-        tid executingCore rid prevCaller replyBadge replyGrant st := by
-  rw [dispatchReplyRecvAfterReply_eq_sel4Order hSid hInv hAns]
-  apply replyRecvAnsweringThen_congr hInv
-  intro s hK
-  obtain ⟨hR', hA'⟩ := replyRecvReceiveCap_of_cnodeSlotsKept hK gate hR hType
-  unfold replyRecvReceiveEndpoint
-  rw [hR']
-  dsimp only
-  rw [hA', hRight]
-  rfl
 
 /-! ### A receive capability that resolves on entry -/
 

@@ -24,17 +24,11 @@ SeLe4n.FpContext.ofWords_word	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence;
 SeLe4n.FpContext.word_ofWords	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.FpContext.word_of_count_le	named by the kept SeLe4n.FpContext.default_word
 SeLe4n.Irq.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.abiEntryLockOperands_caller	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.abiEntryLockOperands_tcbSuspend_target_valid	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.abortPendingIpcOnEndpoint_preserves_allTimeoutBudgetsNone	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.acceptedCovertChannel_scheduling	named by docs/DEPLOYMENT_GUIDE.md, docs/SECURITY_ADVISORY.md as evidence; no code consumes it yet
-SeLe4n.Kernel.advanceDomainOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.answeredReplyFrameAbove?_of_no_reply	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.applyCallDonation_preserves_projection	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.blockedOnReply_caller_is_answerable	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
-SeLe4n.Kernel.cancelRecvBusyReply_objects_invExt	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.cancelRecvBusyReply_receiverBoundNotification	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.cancelRecvBusyReply_receiverBoundNotification?	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.cancelReplyHolder_frees_reply	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.cancelReplyHolder_preserves_ipcInvariantFull	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.capabilityInvariantBundle_of_storeTcbAndEnsureRunnable	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
@@ -47,19 +41,13 @@ SeLe4n.Kernel.chooseThreadEffective_state_unchanged	anchor-only: only the Tier 3
 SeLe4n.Kernel.chooseThread_preserves_lowEquivalent	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.classifySynchronousExceptionExport_def	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.classifySynchronousException_depends_only_on_esr	named by the HAL parity test sync_class_ignores_iss_bits (rust/sele4n-hal/src/trap.rs) as the Lean statement it mirrors; no Lean code consumes it yet
-SeLe4n.Kernel.cleanupNoStaleSchedRef_smp_aggregateForall	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.cleanupNoStaleSchedRef_smp_at	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.closureForm_discharge_index_documented	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.collectQueueMembers_fuel_sufficiency_documented	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
-SeLe4n.Kernel.completeSignalArm_consumed_waitCompletionContext?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.compose_preservesLowEquivalence	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.composedNI_two_steps	named by docs/planning/SEL4_ABI_FIDELITY_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.confinedLabelingContext_confines	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.consumeCallerReply_preserves_capabilityInvariantBundle	named by the kept SeLe4n.Kernel.removeCallerReplyFrame_preserves_capabilityInvariantBundle
 SeLe4n.Kernel.consumeCallerReply_preserves_ipcInvariantCore	named by the kept SeLe4n.Kernel.linkCallerReply_preserves_ipcInvariantFull
-SeLe4n.Kernel.contextLendersLabelsEqual_of_no_stacks	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.contextStackHead_eq_stackHead	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.contextStackViewsAgree_of_chainFrame	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.crossCoreWakeTheorems_descriptions_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.crossCoreWakeTheorems_enqueue_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.crossCoreWakeTheorems_handler_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -69,25 +57,13 @@ SeLe4n.Kernel.crossCoreWakeTheorems_preservation_count	a closed statement over c
 SeLe4n.Kernel.crossCoreWakeTheorems_target_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.crossCoreWakeTheorems_wake_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.crossSubsystemInvariant_composition_complete	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.crossSubsystemInvariant_smp_aggregateForall	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.crossSubsystemInvariant_smp_at	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.crossSubsystemSchedulerContract_perCore_to_currentThreadDequeueCoherent	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.crossSubsystemSchedulerContract_perCore_to_ipcSchedulerContractPredicates	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.crossSubsystemSchedulerContract_perCore_to_schedContextRunQueueConsistent	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.crossSubsystem_pairwise_coverage_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.cspaceMintChecked_denied_preserves_state	named by the kept SeLe4n.Kernel.checkedDispatch_flowDenied_preserves_state
 SeLe4n.Kernel.cspaceMutate_null_cap_rejected	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.cspaceRevoke_preserves_lowEquivalent	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
-SeLe4n.Kernel.cspaceWalkPath_no_root	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.currentThreadDequeueCoherent_perCore_to_currentNotOnNotificationWaitList	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.cutCancelledCallerHead_preserves_ipcInvariantFull	named by the kept SeLe4n.Kernel.cancelReplyHolder_preserves_ipcInvariantFull
-SeLe4n.Kernel.declaredLockSetForAbiEntry_binds_decode	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.declaredLockSetForCSpaceWalk_of_le	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.declaredLockSetForCSpaceWalk_single_level	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.declaredLockSetForTimerTick_state_independent	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.declassifyStore_NI	named by docs/INFORMATION_FLOW_ROADMAP.md, docs/gitbook/03-architecture-and-module-map.md, docs/gitbook/11-codebase-reference.md as evidence; no code consumes it yet
-SeLe4n.Kernel.decrementDomainTimeOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.decrementDomainTimeOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.defaultConfigInvariant	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.defaultLabelingContext_all_threads_observable	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.defaultLabelingContext_fails_validity	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -97,13 +73,11 @@ SeLe4n.Kernel.default_notificationLinksAgree	a closed statement over concrete de
 SeLe4n.Kernel.default_replenishmentPipelineOrder	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.default_schedulerInvariantStructuralExtended_smp	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.dispatchSyscallChecked_extraCaps_before_type	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.dispatchWithCapChecked_lendersStage	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_eq	named by the kept SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_refuses_unreadable_endpoint
 SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_refuses_unreadable_endpoint	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_eq	named by the kept SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_removes_recorded_registration
 SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_objectNotFound_of_unrecorded	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_removes_recorded_registration	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.drainDueOnCore_establishes	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.effectiveSchedParams_unbound_legacy	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.embedLegacyLabel_kernelTrusted	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.embedLegacyLabel_preserves_flow	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
@@ -129,14 +103,9 @@ SeLe4n.Kernel.enforcementSoundness_endpointReplyRecvChecked	named by the kept Se
 SeLe4n.Kernel.enforcementSoundness_endpointSendDualChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
 SeLe4n.Kernel.enforcementSoundness_lookupServiceChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
 SeLe4n.Kernel.enforcementSoundness_notificationSignalChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
-SeLe4n.Kernel.enqueueRunnableOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.errorAction_preserves_lowEquiv	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.faultEntryDeliver_sgis_cover_diff	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.faultEntryDeliver_sgis_eq_flags	named by the kept SeLe4n.Kernel.faultEntryDeliver_sgis_cover_diff
-SeLe4n.Kernel.fpAccessEntryState_lendersStage	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.fpAccessOnCore_invExt	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.handleRescheduleSgiOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.handleRescheduleSgiOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.harnessLabelingContext_eq_deploymentLabelingContext	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.harnessLabelingContext_separatedThreads	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.harnessLabelingContext_valid	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -148,7 +117,6 @@ SeLe4n.Kernel.inferThreadState_running_of_currentOnCore	named by tests/SmpIdleSu
 SeLe4n.Kernel.integrityFlowsTo_denies_write_up_biba_allows	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.integrityFlowsTo_is_not_biba	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.integrityFlowsTo_prevents_escalation	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.interruptEntryState_lendersStage	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.ipcSchedulerContractPredicates_perCore_to_blockedOnNotificationNotRunnable	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.ipcSchedulerContractPredicates_smp_aggregateForall	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.ipcUnwrapCaps_preserves_capabilityInvariantBundle	named by docs/REGISTERED_DEBT.md, docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
@@ -161,21 +129,15 @@ SeLe4n.Kernel.isInsecureDefaultContext_false_implies_witness_not_idle	named by d
 SeLe4n.Kernel.isInsecureDefaultContext_harnessLabelingContext	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.isInsecureDefaultContext_testLabelingContext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.keptOnCore_of_stepCovers	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.lendSchedContextInPlace_ipcStateCarried	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.lifecycleObjectTypeLockstep_schema	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.linkCallerReply_establishes_replyCallerLinkage	named by the kept SeLe4n.Kernel.linkCallerReply_preserves_ipcInvariantFull
 SeLe4n.Kernel.linkCallerReply_preserves_ipcInvariantFull	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
-SeLe4n.Kernel.lockSetForSyscall_receive_covers_completedNotification	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.lockSetForSyscall_replyRecv_covers_returnContext	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.lockSet_endpointCallOnCore_capless	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.lockSet_endpointCallWithCaps_eq_call_some	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.lockSet_endpointSendOnCore_correct	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.maybeReturnSchedContext_objects_invExt	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.notificationContext?_of_signalDonationContext?	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.notificationSignalBoundOnCore_signalDonationContext?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.notificationSignalDeclassifiedCrossCoreDispatch_snd	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.notificationWaitOnCore_blocked_waitCompletionContext?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.notificationsAndBindingsKept_of_keepDonatedSchedContextResolved	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.perCoreCbsTheorems_affinityWrite_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreCbsTheorems_budget_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreCbsTheorems_consistency_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -204,7 +166,6 @@ SeLe4n.Kernel.perCoreInvariantSuiteTheorems_descriptions_nodup	a closed statemen
 SeLe4n.Kernel.perCoreInvariantSuiteTheorems_preservation_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreInvariantSuiteTheorems_structural_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreInvariantSuiteTheorems_suite_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.perCoreRescheduleEntryState_lendersStage	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.perCoreTimerTheorems_budget_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_decidability_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_descriptions_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -215,7 +176,6 @@ SeLe4n.Kernel.perCoreTimerTheorems_partition_sum	a closed statement over concret
 SeLe4n.Kernel.perCoreTimerTheorems_preservation_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_replenish_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_tick_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.perCoreTimerTickStep_establishes_replenishmentPipelineOrderOnCore_self	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.perCoreWcrtTheorems_descriptions_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreWcrtTheorems_executionBridge_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreWcrtTheorems_liveness_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -223,30 +183,18 @@ SeLe4n.Kernel.perCoreWcrtTheorems_lockSetWcrt_count	a closed statement over conc
 SeLe4n.Kernel.perCoreWcrtTheorems_perOp_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreWcrtTheorems_rpi5Bound_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.popDue_sizeConsistent	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.preemptCurrentOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.processOneReplenishmentOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.processReplenishmentsDueOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.projectActiveDomainOnCore_bootCore	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.projectDomainScheduleIndexOnCore_bootCore	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.projectDomainTimeRemainingOnCore_bootCore	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.propagatePIP_preserves_projection	named by the kept SeLe4n.Kernel.revertPIP_preserves_projection
-SeLe4n.Kernel.receiveCompletion_receiverBoundNotification?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.receiveCompletion_signalDonationContext?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.receiveLockOperands_caller	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.refillSchedContext_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.regEndpointValid_shares_staleEndpoint	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.regEndpointValid_shares_staleNotification	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.removeCallerReplyFrame_cdt_eq	named by the kept SeLe4n.Kernel.endpointReplyOnCore_preserves_capabilityInvariantBundle
 SeLe4n.Kernel.removeCallerReplyFrame_eq_consume_of_no_frame_above	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.removeCallerReplyFrame_preserves_capabilityInvariantBundle	named by the kept SeLe4n.Kernel.endpointReply_preserves_capabilityInvariantBundle
 SeLe4n.Kernel.rendezvousCapsDestination?_ungranted	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.replenishOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.replenishOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.replyFrameBelow?_eq_prev_of_frame_above	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.replyFrameHeadHolder?_congr	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.replyRecvDonationContext_superset	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.replyRecvReturnContext_superset	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.replyStackPrev_eq_links	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.replyTransferOnCore_of_no_fault_inert	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.resolveAddressBits_callers_check_rights	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.resolveRecvReplyId_cancelRecvBusyReply	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -260,7 +208,6 @@ SeLe4n.Kernel.revokeServiceChecked_NI	named by docs/CLAIM_EVIDENCE_INDEX.md as e
 SeLe4n.Kernel.revokeService_preserves_registryInterfaceValid	named by the kept SeLe4n.Kernel.revokeService_preserves_registryInvariant
 SeLe4n.Kernel.revokeService_preserves_registryInvariant	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.rhInsertResizeHeapBytes_objects_eq_zero	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.saveOutgoingContextOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.schedCtxNotDualBound_shares_regEndpointValid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.schedCtxNotDualBound_shares_schedCtxRunQueue	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.schedCtxNotDualBound_shares_staleEndpoint	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -274,18 +221,7 @@ SeLe4n.Kernel.schedCtxStore_shares_schedCtxRunQueue	a closed statement over conc
 SeLe4n.Kernel.schedCtxStore_shares_staleEndpoint	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.schedCtxStore_shares_staleNotification	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.schedLockSet_resumeThreadOnCore_contains_home_runQueue_write	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
-SeLe4n.Kernel.scheduleDomainOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.scheduleDomainOnCore_preserves_replenishmentPipelineOrderOnCore	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.scheduleDomainOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.scheduleDomainOnCore_preserves_schedulerInvariantStructuralRegNodup_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.scheduleEffectiveOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.scheduleEffectiveOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.scheduleOrIdleOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.scheduleOrIdleOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.schedulerInvariantBase_perCore_aggregateForall	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.schedulerInvariantStrong_smp_to_allThreads	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.schedulerInvariantStrong_smp_to_regNodup_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.schedulerInvariant_smp_and_allThreads_to_strong	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.schedulingCovertChannel_bounded_width	named by docs/DEPLOYMENT_GUIDE.md as evidence; no code consumes it yet
 SeLe4n.Kernel.securityFlowsTo_prevents_label_escalation	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.separationWitnessAdmissible_idleThreadId	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -294,42 +230,21 @@ SeLe4n.Kernel.serviceEndpointArm_of_resolved	named by the kept SeLe4n.Kernel.dis
 SeLe4n.Kernel.serviceQueryStaged_NI	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.serviceRegistry_eq_of_projectObjects_eq	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.serviceRegistry_of_projectObjects	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.signalWokenThread?_not_blockedOnReply	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.splitDue_length_additive	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.staleEndpoint_shares_staleNotification	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.storeIdleThreadOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.storeIdleThreadOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.storeObjectKindChecked_preserves_lifecycleObjectTypeLockstep	named by tests/ModelIntegritySuite.lean as the statement its runtime witnesses complement; no code consumes it yet
 SeLe4n.Kernel.storeObject_preserves_lifecycleObjectTypeLockstep	named by tests/ModelIntegritySuite.lean as the statement its runtime witnesses complement; no code consumes it yet
 SeLe4n.Kernel.storeTcbReceiveComplete_preserves_endpoint	named by the kept SeLe4n.Kernel.storeTcbReceiveComplete_preserves_ipcStateQueueConsistent
 SeLe4n.Kernel.storeTcbReceiveComplete_preserves_ipcStateQueueConsistent	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.sumReplenishments_nil	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.suspendThreadOnCore_preserves_ipcInvariant	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
-SeLe4n.Kernel.switchDomainOnCore_currentOnCore_ne	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchDomainOnCore_getTcb?_isSome	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchDomainOnCore_getTcb?_regContext	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchDomainOnCore_machine_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchDomainOnCore_operated_runQueue_props	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchDomainOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchDomainOnCore_preserves_contextMatchesCurrentOnCore_sibling	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchDomainOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchDomainOnCore_preserves_schedulerInvariantStructuralRegNodup_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchDomainOnCore_runQueueOnCore_ne	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchToThreadOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchToThreadOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.syscallDelegates_irqControlGet	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.syscallDispatchCrossCoreStep_sgis_cover_diff	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.syscallRequiredRight_total	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.taintWordsSaturate_over_approximates	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.threadQueuedOnSomeCore_eq_bootCore_of_secondaries_quiescent	named by the kept SeLe4n.Kernel.inferThreadState_eq_bootCore_of_secondaries_quiescent
 SeLe4n.Kernel.threadRunningOnSomeCore_eq_bootCore_of_secondaries_quiescent	named by the kept SeLe4n.Kernel.inferThreadState_eq_bootCore_of_secondaries_quiescent
-SeLe4n.Kernel.tickClockedState_bootCore_replenish_ge	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.timerTickBudgetOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.timerTickOnCorePrepared_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.timerTickOnCore_establishes_replenishmentPipelineOrderOnCore_self	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.timerTickOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.untypedMemoryInvariant_of_pristine	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
-SeLe4n.Kernel.wakeThread_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Model.bootTableCapacity_eq_pow	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.default_objectCount_le_maxObjects	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.default_objects_toList_empty	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -352,7 +267,6 @@ SeLe4n.Platform.extractPeripheralsWalk_empty_nodes	named by the kept SeLe4n.Plat
 SeLe4n.Platform.extractPeripherals_empty	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.extractPeripherals_fuel_sufficient_for_BCM2712	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.extractPeripherals_zero_fuel	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.findMemoryRegPropertyChecked_eq_memoryNodeReg?	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.parseFdtHeader_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.regionMapFits_of_two_pages	named by the kept SeLe4n.Platform.RPi5.regionMapFits_of_accepted
 SeLe4n.Platform.regionMap_fits_reserve	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -374,10 +288,6 @@ SeLe4n.ThreadId.valid_iff_not_reserved	named by docs/gitbook/03-architecture-and
 SeLe4n.VAddr.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 _private.SeLe4n.Kernel.IPC.Invariant.DispatchPayoff.0.SeLe4n.Kernel.witnessKeysNe	a closed statement over concrete definitions: elaborating it is a build-time check
 _private.SeLe4n.Kernel.IPC.Invariant.ReplyHolderCancelBundle.0.SeLe4n.Kernel.replyReadings_cancelBlind	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Kernel.Scheduler.Invariant.PerCoreInvariantSuite.0.SeLe4n.Kernel.allThreadsTimeSlicePositive_of_insert_pos	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-_private.SeLe4n.Kernel.Scheduler.Invariant.PerCoreInvariantSuite.0.SeLe4n.Kernel.allThreadsTimeSlicePositive_of_insert_schedContext	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-_private.SeLe4n.Kernel.Scheduler.Operations.PerCoreTickCbsPreservation.0.SeLe4n.Kernel.dueEntries_insertSorted	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-_private.SeLe4n.Kernel.Scheduler.Operations.PerCoreTickCbsPreservation.0.SeLe4n.Kernel.filter_drop_head	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 _private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.saveOutgoingContext_effectiveBucketPriority_eq	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.adapterFlushTlbHw_barrier_complete_default	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.allAcked_not_serviced_prefix	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -396,8 +306,6 @@ SeLe4n.Kernel.Architecture.overWideLabel_rejected	a closed statement over concre
 SeLe4n.Kernel.Architecture.pageTableWalkPerms_wx_bridge	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.pageTableWalk_fault_on_non_table_l0	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.regMessageBody_eq_extract	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Architecture.registerDecodeConsistent_smp_aggregateForall	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Architecture.registerDecodeConsistent_smp_at	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Architecture.restartAtSvc_pc_toNat	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.rpi5TimerConfig_bootValid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.rpi5TimerConfig_countsPerTick	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -423,11 +331,8 @@ SeLe4n.Kernel.Concurrency.capabilityOps_footprints_share_serialization	anchor-on
 SeLe4n.Kernel.Concurrency.capsCarryingIpcArms_footprints_share_serialization	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.censusCoversManifest	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.censusInventoryNamesNodup	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.chainFollowsBlockingServer_singleton	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.chainLockSeq_acquire_establishes_pathHeld	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.chainLockSeq_keys_nodup	named by the kept SeLe4n.Kernel.Concurrency.chainLockSeq_acquire_establishes_pathHeld
-SeLe4n.Kernel.Concurrency.chainLockSeq_lockAcquireSequence	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.chainLockSeq_sorted	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.deadlockTheorems_boundedWait_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.deadlockTheorems_deadlock_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.deadlockTheorems_grounding_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -438,36 +343,13 @@ SeLe4n.Kernel.Concurrency.deadlockTheorems_order_count	a closed statement over c
 SeLe4n.Kernel.Concurrency.deadlockTheorems_sizeBound_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.deadlockTheorems_waitGraph_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.declaredFootprintSyscall_declared_set	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.dedupCrossCoreSgis_nodup_cores	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.dedupCrossCoreSgis_of_nodup	named by the kept SeLe4n.Kernel.Concurrency.fireRaisedReschedules_eq
 SeLe4n.Kernel.Concurrency.dynamic_chain_deadlock_free	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.dynamic_chain_no_mutual_wait	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.elapsed_ticks_le_releaseBudgetTicks	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Concurrency.fireRaisedOver_eq	named by the kept SeLe4n.Kernel.Concurrency.fireRaisedReschedules_eq
 SeLe4n.Kernel.Concurrency.fireRaisedReschedules_eq	named by tests/SyscallReturnAbiSuite.lean as the statement its SGI expectation follows; no code consumes it yet
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_call_covers_writes	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_call_isSome_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_isSome_implies_caller_resolves	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_notificationSignal_covers_boundDelivery	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_notificationSignal_covers_donationContext	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_notificationSignal_covers_writes	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_notificationSignal_isSome_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_notificationWait_covers_completionContext	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_notificationWait_covers_writes	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_notificationWait_isSome_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_receive_covers_donationContext	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_receive_covers_writes	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_receive_isSome_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_replyRecv_covers_boundNotification	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_replyRecv_covers_donationContext	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_replyRecv_covers_writes	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_replyRecv_isSome_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_reply_isSome_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_send_covers_capsWrites	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_send_covers_writes	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_send_isSome_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSetForSyscall_tcbSuspend_covers_victim	named by docs/planning/LOCK_STATE_SEPARATION_PLAN.md as evidence; no code consumes it yet
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_tcbSuspend_no_target	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSetForSyscall_undeclared_none	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.lockSet_endpointCall_endpoint_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSet_endpointReceive_caller_tcb_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -482,15 +364,8 @@ SeLe4n.Kernel.Concurrency.lockSet_released_in_reverse	named by docs/spec/SELE4N_
 SeLe4n.Kernel.Concurrency.lockSet_replyRecv_caller_tcb_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSet_replyRecv_endpoint_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSet_replyRecv_target_tcb_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.noCurrentThreadHw_not_writable_as_thread	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.queuedLedgerCores_length	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.queuedSim_head_waiter	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.queuedSim_outstanding	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.recordCurrentThreadHw_none	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.recordCurrentThreadHw_some	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.releaseBudgetTicks_rpi5_phase_witness	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Concurrency.releaseBudgetTicks_rpi5_range	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.rwLock_refinement_preservation_noop	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_acyclicity_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_atomicityBridge_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_commutativity_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -501,7 +376,6 @@ SeLe4n.Kernel.Concurrency.serializabilityTheorems_observational_count	a closed s
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_preservation_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_serializability_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_strict2pl_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_covers	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_covers_all	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_length	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_phases_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -518,11 +392,8 @@ SeLe4n.Kernel.Concurrency.smp_inventoried_theorem_count_decomposition	a closed s
 SeLe4n.Kernel.Concurrency.smp_inventoried_theorem_count_lt_entry_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.walkAndAcquireAux_terminated_length_le	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.walkAndAcquire_path_ascending_in_ObjId_if_terminated	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_followsChain	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_length_bounded	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_satisfies_path_structure	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.walkAndAcquire_total	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.walkStep_extended_blockingServer	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.walkStep_extended_increases_objId	named by the kept _private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_preserves_ascending
 SeLe4n.Kernel.Concurrency.withLockSet_computation	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.withLockSet_empty	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -537,7 +408,6 @@ SeLe4n.Kernel.DomainFlowPolicy.linearOrder_wellFormed	a closed statement over co
 SeLe4n.Kernel.EndpointQueueLabelsKept.spliceOutMidQueueNode	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.FinaliseFrame.getUntyped?	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.HeadFrameExcept.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.LendersStep.interruptEntryStep	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Liveness.maxBudgetInBand_eq_onCore_bootCore	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.NoFaultAt.frame	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.PriorityInheritance.mem_objectRuleSgis	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -550,8 +420,6 @@ SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_resume_count	a closed state
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_updateBoost_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_wake_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_witness_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.PriorityInheritance.restoreToReadyWithWake_sets_threadState	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.PriorityInheritance.resumeWakeMidState_getTcb?	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.QueueLabelsFrame.restoreToReady	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.QueueLabelsGrowFrame.waiters	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.QueueLabelsNtfnGrowFrame.stage	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -587,8 +455,6 @@ SeLe4n.Kernel.capTargetKindBacked.cnodeSlot	named by docs/spec/SELE4N_SPEC.md; n
 SeLe4n.Kernel.capTargetKindBacked.reply	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.capabilityBadgesWellFormed.cnode	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.cdtCompleteness.present	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.chainObjectsKept.fpAccessOnCore	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.chainObjectsKept.perCoreRescheduleStep	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.contextStackViewsAgree.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.contextStacksShrink.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.endpointQueueLabelsAgree.updateTcb	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -598,9 +464,6 @@ SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.dualQueueSystemInvariant	named
 SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.queueHeadBlockedConsistent	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.ipcReachableUnder.reachable	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.notificationBindingReciprocal.notification	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.notificationsAndBindingsKept.of_replyRecvBeforeReceive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.notificationsAndBindingsKept.of_replyRecvPopDonation	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.ntfnContextsAgree.of_notificationsAndBindingsKept	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.objectStoreAgrees.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.objectStoreAgrees.trans	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.replyCapPointsToValidReply.cnode	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -662,8 +525,6 @@ SeLe4n.Platform.Boot.coverFrom_eq_le_coverReach	named by the kept SeLe4n.Platfor
 SeLe4n.Platform.Boot.coverFrom_sound	named by the kept SeLe4n.Platform.Boot.coverReach_sound
 SeLe4n.Platform.Boot.coverReach_sound	named by the kept SeLe4n.Platform.Boot.ramReachFrom_sound
 SeLe4n.Platform.Boot.coverStep_attained	named by the kept SeLe4n.Platform.Boot.coverFrom_eq_le_coverReach
-SeLe4n.Platform.Boot.deviceTreeCoversMachineConfig_self	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Platform.Boot.deviceTreeCoversMmioRegions_no_peripherals	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.Boot.emptyBoot_freeze_preserves	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.idleSlotsReserved_no_idle_queuePPrev	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.Boot.idleSlotsReserved_no_idle_tid	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -671,13 +532,8 @@ SeLe4n.Platform.Boot.installRootServer_freeIndexZero	named by the kept SeLe4n.Pl
 SeLe4n.Platform.Boot.installRootServer_runLinkOn	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique
 SeLe4n.Platform.Boot.installRootServer_stateMono	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique
 SeLe4n.Platform.Boot.le_coverReach	named by the kept SeLe4n.Platform.Boot.coverFrom_eq_le_coverReach
-SeLe4n.Platform.Boot.machineConfigCovers_self	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Platform.Boot.machineConfigCovers_sound	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Platform.Boot.memoryRegionCoveredByUnion_sound	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.Boot.memoryRegionCovered_gap_refused	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.memoryRegionCovered_of_le_coverReach	named by the kept SeLe4n.Platform.RPi5.rpi5LowRamTop_covered
-SeLe4n.Platform.Boot.memoryRegionCovered_of_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Platform.Boot.memoryRegionCovered_sound	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.Boot.memoryRegionCovered_split_low_aperture	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.not_bootSafeObject_rpi5BootVSpaceRoot	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.objectIdsUniqueTransparent_empty	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -696,8 +552,6 @@ SeLe4n.Platform.FFI.bindPlatformConfig_initialObjects	named by docs/spec/SELE4N_
 SeLe4n.Platform.FFI.bindPlatformConfig_machineConfig	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.FFI.bootAndInitialisePlatform_checked_declaredCoreCount	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_canonical	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_declaredCoreCount	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_mem_family	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.FFI.performPhysicalWrites_nil	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.FFI.syscallReturnOutcome_returns_runnable	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -706,7 +560,6 @@ SeLe4n.Platform.FFI.syscallSuccessOutcome_returns_runnable	named by docs/CLAIM_E
 SeLe4n.Platform.PlatformBinding.bootCoreModelId_mem_declaredCores	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.PlatformBinding.boundConfig_declaredCoreCount	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.PlatformBinding.declaredCores_length	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.PlatformBinding.labeling_separatedThreads	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.PlatformBinding.mem_declaredCores_iff	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.PlatformBinding.witnesses_ne_bootVSpaceRoot	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.QemuVirt.bindPlatformConfig_qemuVirtPlatformConfigFor	named by the kept SeLe4n.Platform.QemuVirt.bootAndInitialiseQemuVirt_qemuVirtPlatformConfigFor
@@ -784,9 +637,7 @@ SeLe4n.Platform.RPi5.rpi5FirstGigabyteTop_eq_smallest	a closed statement over co
 SeLe4n.Platform.RPi5.rpi5LowRamTopFor_le_prefix	named by the kept SeLe4n.Platform.RPi5.rpi5LowRamTop_covered
 SeLe4n.Platform.RPi5.rpi5LowRamTop_covered	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.RPi5.rpi5LowerWitnessIndex_ne_bootVSpaceRoot	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5MachineConfigForVariant_declaredCoreCount	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.RPi5.rpi5MachineConfigForVariant_default	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5RamVariantFor_of_uncovered	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.RPi5.rpi5RootTaskUntypeds_clear_of_regionMaps	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.RPi5.rpi5UpperDomainBase_clears_bootVSpaceRoot	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.RPi5.rpi5VariantFor_cm5_firmware_account	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -810,15 +661,11 @@ SeLe4n.Platform.Sim.simBootVSpaceRoot_asid	a closed statement over concrete defi
 SeLe4n.Platform.Sim.simBootVSpaceRoot_bootSafe	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootVSpaceRoot_bootSafeCheck	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simSubstantiveMemoryMap_eq_machineConfig	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Kernel.Concurrency.Runtime.0.SeLe4n.Kernel.Concurrency.dedupFold_nodup_cores	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 _private.SeLe4n.Kernel.Concurrency.Runtime.0.SeLe4n.Kernel.Concurrency.dedupFold_of_nodup	named by the kept SeLe4n.Kernel.Concurrency.dedupCrossCoreSgis_of_nodup
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.collectEntries_mem	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.toList_complete
 _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome_set_none_le	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_erase_le
 _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome_set_some_le	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_insert_le
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.foldl_collect_eq	named by the kept _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.toList_eq_collectEntries
 _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.list_foldl_replicate_none_count	named by the kept _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.size_eq_countSome
 _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.size_eq_countSome	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_insert_le
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.toList_eq_collectEntries	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.toList_complete
 _private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.foldl_or_lt_maxBits	named by the kept SeLe4n.Model.AccessRightSet.ofList_valid
 _private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.or_lt_maxBits	named by the kept _private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.foldl_or_lt_maxBits
 _private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.or_lt_two_pow	named by the kept _private.SeLe4n.Model.Object.Types.0.SeLe4n.Model.AccessRightSet.or_lt_maxBits
@@ -832,10 +679,8 @@ _private.SeLe4n.Platform.RPi5.Deployment.0.SeLe4n.Platform.RPi5.untyped_clear_of
 _private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.gicCpuRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
 _private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.gicDistRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
 _private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.uartRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.chainFollowsBlockingServer_append_of_getLast	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 _private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.pairwise_append_singleton_of_last	named by the kept _private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_preserves_ascending
 _private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_extended_length	named by the kept SeLe4n.Kernel.Concurrency.walkAndAcquireAux_terminated_length_le
-_private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_extended_preserves_chain	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 _private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_preserves_ascending	named by the kept SeLe4n.Kernel.Concurrency.walkAndAcquire_path_ascending_in_ObjId_if_terminated
 _private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_terminated_path_unchanged	named by the kept SeLe4n.Kernel.Concurrency.walkAndAcquire_path_ascending_in_ObjId_if_terminated
 _private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_step	named by the kept _private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_tcb_step
@@ -898,10 +743,7 @@ SeLe4n.Kernel.Concurrency.SharingDomain.inner_toTag	a closed statement over conc
 SeLe4n.Kernel.Concurrency.SharingDomain.outer_toTag	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SmpCompletionPhase.all_length	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SmpCompletionPhase.all_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.SmpCompletionPhase.mem_all	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.TicketLockState.release_noop	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.TicketLockState.tryAcquire_noop_of_held	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.TicketLockState.tryAcquire_noop_of_pending	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Lifecycle.Suspend.suspendThread_atomicity_precondition_default	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.RadixTree.CNodeRadix.empty_wf	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RadixTree.CNodeRadix.fanout_eq_slots_size	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
@@ -910,7 +752,6 @@ SeLe4n.Kernel.RadixTree.CNodeRadix.lookup_erase_self	named by docs/gitbook/03-ar
 SeLe4n.Kernel.RadixTree.CNodeRadix.size_empty	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RadixTree.CNodeRadix.size_erase_le	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RadixTree.CNodeRadix.size_insert_le	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
-SeLe4n.Kernel.RadixTree.CNodeRadix.toList_complete	named by the kept _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.size_eq_countSome
 SeLe4n.Kernel.ReleaseChain.Chain.drop	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.RobinHood.RHTable.empty_vacant	named by the kept SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot_wellFormed
 SeLe4n.Kernel.RobinHood.RHTable.fold_eq_slots_foldl	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
@@ -952,14 +793,9 @@ SeLe4n.Model.SystemState.objectsAgreeOffRunLinks.declassificationTaint	named by 
 SeLe4n.Model.SystemState.objectsAgreeOffRunLinks.withObjectStored	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.SystemState.runQueueRefinedOnCore.tail	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.threadSlotsDrawnFrom.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.Boot.PlatformConfig.fromDeviceTree_deployment	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.Boot.PlatformConfig.untypedRegionsDisjoint_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootRootTablesPlaced	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.Boot.PlatformConfig.wellFormed_embeddedIdentitiesMatchSlots	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.Boot.PlatformConfig.wellFormed_empty	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.Boot.PlatformConfig.wellFormed_replyIdentitiesMatchSlots	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Platform.Boot.PlatformConfig.wellFormed_schedContextIdentitiesMatchSlots	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Platform.Boot.PlatformConfig.wellFormed_tcbIdentitiesMatchSlots	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.FFI.KernelError.toUInt32_eq_toDiscriminant	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Platform.RPi5.VSpaceBoot.kernelDataBase_follows_kernelText	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.VSpaceBoot.kernelTextSize_positive	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -1025,11 +861,7 @@ SeLe4n.Kernel.Architecture.vspaceMapPage_error_asidNotBound_preserves_vspaceInva
 SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdown_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.Architecture.withShootdownRound_preserves_ackBounded	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.Concurrency.releaseBudgetCycles_unit	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.EndpointQueueLabelsKept.of_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.EndpointWaitersShrink.of_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.NotificationLinksKept.symm	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.NtfnLabelsGrowAt.trans	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.NtfnLabelsKept.of_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.OffSchedulerAgrees.ghostsKept	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.QueueNextPath_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.SchedContext.chargeBudget_consumed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
@@ -1049,8 +881,6 @@ SeLe4n.Kernel.capTargetKindBacked_of_objectsAgreeOffRunLinks	unrooted once the g
 SeLe4n.Kernel.carveZeroFrame_objects	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.chooseBestRunnableBy_always_ok	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.consumeCallerReply_preserves_donationOwnerValid	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.contextMatchesCurrentOnCore_of_parts	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.contextStackViewsAgree.trans	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.cspaceDeleteSlotFinalising_preserves_objects_invExt	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.cspaceMutate_rejects_null_cap	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.cspaceRevoke_mentions_sub	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
@@ -1059,44 +889,29 @@ SeLe4n.Kernel.detachRevokedSlots_mentions_sub	unrooted once the gate stopped cre
 SeLe4n.Kernel.donationChainAcyclic_of_no_donated	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.endpointReceiveDualOnCore_error_state	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.endpointReceiveDualWithCapsOnCore_getSchedContext?_eq_of_rendezvous	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.ensureRunnable_machine	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.finaliseWrite.keeps'	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.finaliseWrite.roots_iff	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.getTcb?_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.ipcInvariant	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.ipcStateQueueConsistent_of_ntfnLinksRewritten	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.ipcStateQueueConsistent_of_readViewAgreement	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.ipcUnwrapCaps_objects_of_noSlot	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.ipcWordReadsAgree.symm	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.markCandidacyGainFor_preserves_schedulerInvariantStructuralRegNodup_smp	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.namesAt_of_source	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.notificationSignalOnCore_preserves_replyWaitersConsistent_of_reachable	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.notificationWaitTail?_of_objects	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.notificationWait_preserves_ipcInvariant	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.objectStoreAgrees.symm	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.objectStoreAgrees_of_objects_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.observableSlotsConfinedToCores_of_single	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.preemptCurrentOnCore_prev_mem	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.preemptCurrentOnCore_runQueueWindowStage	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.r4_structural_fix_discharge_index_documented	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.recordUnwrappedBadge_cdt	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.registryInterfaceValid_frame	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.removeFromAllEndpointQueues_keyInputsEq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.removeRunnableOnCore_preserves_pendingReceiveReplyWellFormed	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.replyFrameHeadContext?_of_none	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.replyLinkageFrame.of_getElem_eq	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.replyTransferOnCore_runQueueEntryStage	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.restoreIncomingContext_machine_timer	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.retypeFromUntyped_ok_childId_ne	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.revokeService_preserves_noStaleNotificationWaitReferences	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.sameSchedContextBindings_of_objectsAgreeOffReleaseLinks	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.sameSchedContextBindings_of_objectsAgreeOffRunLinks	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.schedContextNotDualBound_frame	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.schedContextStoreConsistent_frame	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.schedulerInvariantStructuralRegNodup_perCore_to_reg	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.schedulerInvariantStructuralRegNodup_smp_to_reg	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.schedulerInvariantStructuralReg_smp_to_structural	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Kernel.schedulerInvariant_smp_to_structuralRegNodup	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.securityLattice_reflexive	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.severUnheldSchedContext_releaseStateAgree	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Kernel.storeObject_not_framed_from_registryInterfaceValid	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
@@ -1123,16 +938,11 @@ SeLe4n.Model.SystemState.rewriteObject_preserves_objectCountBounded	unrooted onc
 SeLe4n.Model.SystemState.runEnqueueAdmitted_runEnqueueAdmits_self	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Model.SystemState.runEnqueueOnCore_runEnqueueAdmits	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Model.SystemState.setConsumed_yieldLinksKept	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Model.SystemState.updateTcb_getTcb?_self_some	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Model.VSpaceRoot.lookup_eq_none_iff	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Model.objectIndexSetSync_contains_of_mem	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Platform.Boot.bootFromPlatform_irqSignalLines	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Platform.Boot.foldInterfaces_irqSignalLines	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.Platform.Boot.stateMono_of_agree	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-SeLe4n.Platform.FFI.syscallReceivesOnCap_iff_receivePhase	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 SeLe4n.ServiceId.ext	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 _private.SeLe4n.Kernel.IPC.Invariant.Structural.DualQueueMembership.0.SeLe4n.Kernel.linkCallerReply_preserves_ipcStateQueueConsistent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 _private.SeLe4n.Kernel.IPC.Invariant.Structural.DualQueueMembership.0.SeLe4n.Kernel.storeObject_tcb_readAgree_preserves_ipcStateQueueConsistent	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 _private.SeLe4n.Kernel.Scheduler.PriorityInheritance.Compute.0.SeLe4n.Kernel.PriorityInheritance.sliceBody_mono	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
 _private.SeLe4n.Platform.Boot.0.SeLe4n.Platform.Boot.foldObjects_declassificationAuditEpoch	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root
-_private.SeLe4n.Platform.Boot.0.SeLe4n.Platform.Boot.foldObjects_irqSignalLines	unrooted once the gate stopped crediting the .ilean's collapse of a local into a module constant; awaiting deletion or a code root

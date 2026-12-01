@@ -778,53 +778,6 @@ theorem currentSavedRegsKeptOffCore_of_writtenFree {e : CoreId} {base post : Sys
     currentSavedRegsKeptOffCore e base post :=
   fun d hd t ht => (h t).elim id fun hF => absurd (hK d hd t ht) (hF d hd).1
 
-/-- WS-ZA ZA6.32: the interrupt step's off-core frames: it covers its reads
-and writes, writes the saved registers only of the threads its signal wakes,
-which are blocked and so held by no core (`interruptEntryStep_savedRegsWrittenFree`),
-and keeps the store well formed. -/
-theorem interruptEntryStep_offCoreFrames (S : SystemState) (coreId intId : UInt64)
-    (hlt : coreId.toNat < Concurrency.numCores) (E : EntryPremises S)
-    (hRT : S.residentsHaveTcbs) (hBNR : S.blockedNotResident)
-    (hBi : schedContextBindingBidirectional S) :
-    stepCovers ⟨coreId.toNat, hlt⟩ S (interruptEntryStep S coreId intId) ∧
-      currentSavedRegsKeptOffCore ⟨coreId.toNat, hlt⟩ S (interruptEntryStep S coreId intId) ∧
-      (interruptEntryStep S coreId intId).objects.invExt :=
-  have hC := interruptEntryStep_stepCovers ⟨coreId.toNat, hlt⟩ S coreId intId E.objInv hBi
-  ⟨hC, currentSavedRegsKeptOffCore_of_writtenFree
-      (interruptEntryStep_savedRegsWrittenFree S coreId intId E hRT hBNR) hC.currentKept,
-    interruptEntryStep_preserves_objects_invExt _ coreId intId E.objInv⟩
-
-/-- WS-ZA ZA6.32: **the interrupt entry keeps every other core's bank match**:
-the save (`saveCapturedTrapFrame_carriesPremises`), the interrupt step
-(`interruptEntryStep_offCoreFrames`), the settle and the activation. -/
-theorem interruptEntryState_preserves_contextMatchesCurrentOffCore (coreId intId : UInt64)
-    (c : CoreId) (hc : Concurrency.coreIdOfUInt64? coreId = some c)
-    (frame : Option Architecture.InFlightContext) (st : SystemState)
-    (E : EntryPremises st) (hRT : st.residentsHaveTcbs) (hBNR : st.blockedNotResident)
-    (hN : st.currentNotResidentElsewhere) (d : CoreId) (hd : d ≠ c)
-    (h : contextMatchesCurrentOnCore st d)
-    (hBi : schedContextBindingBidirectional (Concurrency.saveCapturedTrapFrameAt st coreId frame)) :
-    contextMatchesCurrentOnCore (Architecture.clearIcacheMaintenance
-      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
-        (interruptEntryStep (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId intId)
-        coreId) coreId))) d := by
-  have St := interruptEntryState_runQueueEntryStage coreId intId frame st E
-  have hUf := currentsUnique_of_dequeuedUnique (St.2 E.objInv E.refined
-    (St.1.links E.objInv E.refined).2 E.dequeued)
-  have hU0 := currentsUnique_of_dequeuedUnique E.dequeued
-  obtain ⟨hlt, rfl⟩ := coreIdOfUInt64?_some hc
-  simp only [activateThreadAt, PriorityInheritance.settleResidencyAt,
-    Concurrency.saveCapturedTrapFrameAt, hc] at hUf hBi ⊢
-  have hSc := saveCapturedTrapFrame_contextMatchesCurrentOffCore st _ frame E.objInv hU0 hN d hd h
-  obtain ⟨ES, hRTS, hBS, -⟩ := saveCapturedTrapFrame_carriesPremises st ⟨coreId.toNat, hlt⟩
-    frame E hRT hBNR hN
-  generalize Architecture.saveCapturedTrapFrame st ⟨coreId.toNat, hlt⟩ frame = S at hSc hUf ES hRTS hBS hBi
-  obtain ⟨hCov, hS, hI⟩ := interruptEntryStep_offCoreFrames S coreId intId hlt ES hRTS hBS hBi
-  exact contextMatchesCurrentOnCore_clearLedgers
-    (settleThenActivateOnCore_contextMatchesCurrentOffCore hCov hS hI
-      (hUf.of_scheduler (by simp [Architecture.clearIcacheMaintenance,
-        Architecture.clearPhysicalWrites])) d hd hSc)
-
 /-- WS-ZA ZA6.32: **the interrupt step keeps every core's bank match**, the
 executing core's included.  Its frames hold whichever core is named the
 executing one (`interruptEntryStep_offCoreFrames` is stated at any core), so

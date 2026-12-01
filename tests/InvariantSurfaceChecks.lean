@@ -161,21 +161,12 @@ section ChainFootprint
 #check @SeLe4n.Platform.memoryNodeReg?
 #check @SeLe4n.Platform.translateThroughFdtRanges
 #check @SeLe4n.Platform.FdtAddressContext.forChildren
-#check @SeLe4n.Platform.findMemoryRegPropertyChecked_eq_memoryNodeReg?
 #check @SeLe4n.Kernel.Concurrency.LockSet.lockAcquireSequence_ordered
 #check @SeLe4n.Kernel.Concurrency.LockSet.lockAcquireSequence_eq_pairs_of_pairwise_le
 end ChainFootprint
 
 /-! ## `CSpaceWalkFootprint` -/
 section CSpaceWalkFootprint
-#check @SeLe4n.Kernel.declaredLockSetForCSpaceWalk_some_size_le
-#check @SeLe4n.Kernel.declaredLockSetForCSpaceWalk_none_of_gt
-#check @SeLe4n.Kernel.declaredLockSetForCSpaceWalk_single_level
-#check @SeLe4n.Kernel.mem_cspaceWalkLockSet_missing
-#check @SeLe4n.Kernel.cspaceWalkPath_no_root
-#check @SeLe4n.Kernel.cspaceWalkPath_cons
-#check @SeLe4n.Kernel.cspaceWalkPath_dropLast_cnode
-#check @SeLe4n.Kernel.cspaceWalk_conflicts_with_delete
 end CSpaceWalkFootprint
 
 /-! ## `LockSetForSyscallOperands` -/
@@ -187,7 +178,6 @@ open SeLe4n.Kernel.Concurrency
 #check @lockSetForSyscall
 #check @lockSetForSyscall_tcbSuspend
 #check @lockSetForSyscall_tcbSuspend_ofThreadTarget
-#check @lockSetForSyscall_tcbSuspend_no_target
 #check @lockSetForSyscall_undeclared_none
 end LockSetForSyscallOperands
 
@@ -217,28 +207,6 @@ open SeLe4n.Kernel
 #check @lockSetForSyscall_replyRecv
 #check @lockSetForSyscall_notificationSignal
 #check @lockSetForSyscall_notificationWait
-#check @lockSetForSyscall_send_isSome_iff
-#check @lockSetForSyscall_call_isSome_iff
-#check @lockSetForSyscall_receive_isSome_iff
-#check @lockSetForSyscall_reply_isSome_iff
-#check @lockSetForSyscall_replyRecv_isSome_iff
-#check @lockSetForSyscall_notificationSignal_isSome_iff
-#check @lockSetForSyscall_notificationWait_isSome_iff
-#check @lockSetForSyscall_isSome_implies_caller_resolves
-#check @lockSetForSyscall_send_covers_writes
-#check @lockSetForSyscall_send_covers_capsWrites
-#check @lockSetForSyscall_call_covers_writes
-#check @lockSetForSyscall_call_covers_capsWrites
-#check @lockSetForSyscall_receive_covers_writes
-#check @lockSetForSyscall_receive_covers_capsWrites
-#check @lockSetForSyscall_reply_covers_writes
-#check @lockSetForSyscall_replyRecv_covers_writes
-#check @lockSetForSyscall_replyRecv_covers_capsWrites
-#check @lockSetForSyscall_notificationSignal_covers_writes
-#check @lockSetForSyscall_notificationSignal_covers_boundDelivery
-#check @lockSetForSyscall_notificationWait_covers_writes
-#check @lockSetForSyscall_send_object_writes_declared
-#check @lockSetForSyscall_call_object_writes_declared
 #check @lockSet_endpointReceiveOnCore
 #check @lockSet_endpointReceiveOnCore_covers_cdt
 #check @lockSet_endpointReceiveOnCore_covers_capsDestination
@@ -268,18 +236,12 @@ open SeLe4n.Kernel.Concurrency
 #check @replyRecvCompletesSignalArm_readyKeptStage
 #check @replyRecvCompletesSignalArm_preserves_ipcInvariantFull
 #check @replyRecvCompletesSignalArm_coversWrites
-#check @replyRecvCompletesSignalArm_completes
-#check @replyTransferOnCoreChecked_keeps_receiveCompletesSignal
 #check @notificationsAndBindingsKept.of_replyTransferOnCoreChecked
 #check @replyTransferOnCore_preserves_ipcInvariantFull
 #check @notificationWaitOnCore_consumed_runQueueStage
 #check @schedLockSet_replyRecvArmOnCore
 #check @schedLockSet_replyRecvTransferOnCore_subset_arm
 #check @schedLockSet_replyRecvArmOnCore_coversTransfer
-#check @lockSetForSyscall_replyRecv_covers_boundNotification
-#check @lockSetForSyscall_replyRecv_covers_donationContext
-#check @lockSetForSyscall_receive_covers_donationContext
-#check @lockSetForSyscall_receive_covers_returnContext
 #check @receiveReturnContext?
 #check @receiveLegState_queues
 #check @receiveReturnSchedContext_scheduler_frame
@@ -289,25 +251,9 @@ open SeLe4n.Kernel.Concurrency
 #check @replyTransferOnCoreChecked_objects_invExt
 #check @replyRecv_boundCode_of_completes
 #check @replyRecvDonationCores_eq_home_of_completes
-#check @replyRecvDonationContext_superset
-#check @notificationsAndBindingsKept.of_replyRecvPopDonation
-#check @notificationsAndBindingsKept.of_replyRecvBeforeReceive
-#check @replyRecvReturnContext_superset
-#check @lockSetForSyscall_replyRecv_covers_returnContext
 #check @receiveReturnSchedContext_callDonationGuard
-#check @ntfnContextsAgree.of_notificationsAndBindingsKept
 #check @notificationContext?_congr
 #check @notificationsBackward_of_kindPreservingAt
-#check @cancelReplyHolder_ntfnContextsAgree
-#check @cancelRecvBusyReply_ntfnContextsAgree
-#check @cancelRecvBusyReply_signalDonationContext?
-#check @signalDonationContext?_congr
-#check @receiveCompletion_signalDonationContext?_eq
-#check @cancelRecvBusyReply_boundNotificationCode
-#check @cancelRecvBusyReply_receiverBoundNotification
-#check @cancelRecvBusyReply_receiverBoundNotification?
-#check @receiveCompletion_receiverBoundNotification?_eq
-#check @lockSetForSyscall_receive_covers_completedNotification
 #check @sendSignalOnCore
 #check @signalWokenThread?
 #check @donateToSignalled
@@ -320,7 +266,6 @@ open SeLe4n.Kernel.Concurrency
 #check @sendSignalOnCore_error_state
 #check @OnContextStack
 #check @contextLendersLabelsEqual
-#check @contextLendersLabelsEqual_of_no_stacks
 #check @schedLockSet_endpointCallOnCore_coversWrites
 #check @schedLockSet_endpointReceiveOnCore_coversWrites
 #check @receiveCallTakesInPlace_lendsNothing
@@ -328,14 +273,11 @@ open SeLe4n.Kernel.Concurrency
 #check @lendSchedContextInPlace
 #check @applyRendezvousCallDonation_lendInPlace
 #check @lendSchedContextInPlace_msg
-#check @lendSchedContextInPlace_ipcStateCarried
 #check @OnContextStack_iff_views
 #check @contextLendersLabelsEqual_iff_views
 #check @contextStacksShrink
 #check @contextLendersLabelsEqual_of_shrink
 #check @contextStackViewsAgree
-#check @contextLendersLabelsEqual_of_viewsAgree
-#check @contextStackViewsAgree_of_chainFrame
 #check @contextStackLinksShrink
 #check @contextLendersLabelsEqual_of_linksShrink
 #check @contextLendersLabelsEqual_of_push
@@ -368,19 +310,11 @@ open SeLe4n.Kernel.Concurrency
 #check @LendersStage
 #check @LendersPremises
 #check @LendersStage.of_linksShrink
-#check @LendersStage.entryTail
-#check @contextStackViewsAgree_of_objectsAgreeOffYield
-#check @chainObjectsKept.settleResidencyAt
-#check @perCoreRescheduleEntryState_lendersStage
-#check @fpAccessEntryState_lendersStage
 #check @contextStackViewsAgree_insert
 #check @LendersFrame.rewriteObject_schedContext
 #check @LendersFrame.timeoutThread
-#check @LendersFrame.timerTickOnCore
-#check @perCoreTimerTickEntryState_lendersStage
 #check @LendersStep.schedContextBindPerform
 #check @LendersStep.sendSignalOnCore
-#check @interruptEntryState_lendersStage
 #check @chainObjectsKept.receiveTransferCaps
 #check @chainObjectsKept.propagatePipChainCrossCore
 #check @applyCallDonation_preserves_lendingLabelsEqual
@@ -388,9 +322,6 @@ open SeLe4n.Kernel.Concurrency
 #check @endpointCallCrossCoreDispatch_preserves_lendingLabelsEqual
 #check @endpointCallCrossCoreDispatchChecked_preserves_lendingLabelsEqual
 #check @FaultLendPremises
-#check @faultDeliverOnCoreChecked_preserves_lendingLabelsEqual
-#check @faultEntryState_lendersStage
-#check @unknownSyscallEntryState_lendersStage
 #check @applyReceiveRendezvousHandoff_preserves_lendingLabelsEqual
 #check @endpointReceiveDualWithCapsOnCore_preserves_lendingLabelsEqual
 #check @chainObjectsKept.endpointSendDualOnCore
@@ -458,12 +389,8 @@ open SeLe4n.Kernel.Concurrency
 #check @LendersStep.irqHandlerSetNotification
 #check @LendersStep.irqHandlerClear
 #check @dispatchCapabilityOnly_lendersStep
-#check @dispatchWithCapChecked_lendersStage
 #check @dispatchSyscallChecked_lendersStage
 #check @syscallEntryChecked_lendersStage
-#check @syscallDispatchFromAbi_lendersStage
-#check @syscallDispatchCrossCoreStep_lendersStage
-#check @syscallDispatchEntryState_lendersStage
 #check @sendSignalOnCore_snd
 #check @sendSignalOnCore_induct
 #check @sendSignalOnCore_preserves_ipcInvariantFull
@@ -472,7 +399,6 @@ open SeLe4n.Kernel.Concurrency
 #check @SchedLinkFrame.endpointQueueRemoveDual
 #check @schedContextBindPerform_preserves_objects_invExt
 #check @maybeDonateSchedContext_preserves_objects_invExt
-#check @signalWokenThread?_not_blockedOnReply
 #check @notificationSignalBoundCrossCoreDispatchChecked_induct
 #check @sendSignalOnCore_stepCovers
 #check @sendSignalOnCore_runQueueStage
@@ -481,7 +407,6 @@ open SeLe4n.Kernel.Concurrency
 #check @sendSignalOnCore_savedRegsKept
 #check @notificationSignalBoundOnCore_ntfnContextsAgree
 #check @notificationSignalBoundOnCore_signalDonationCores_eq
-#check @notificationSignalBoundOnCore_signalDonationContext?_eq
 #check @signalWakeDonationCores
 #check @signalWakeDonationContext?
 #check @schedLockSet_sendSignalOnCore_coversWrites
@@ -492,7 +417,6 @@ open SeLe4n.Kernel.Concurrency
 #check @maybeDonateSchedContext_lowEquivalent
 #check @boundSignalHidden.woken
 #check @sendSignalOnCore_lowEquivalent
-#check @lockSetForSyscall_notificationSignal_covers_donationContext
 #check @notificationSignalDeclassifiedCrossCoreDispatch_induct
 #check @notificationSignalDeclassifiedCrossCoreDispatch_snd
 #check @notificationSignalDeclassifiedCrossCoreDispatch_preserves_ipcInvariantFull
@@ -535,9 +459,6 @@ open SeLe4n.Kernel.Concurrency
 #check @notificationPending
 #check @waitCompletionContext?
 #check @notificationWaitOnCore_notificationPending
-#check @completeSignalArm_consumed_waitCompletionContext?_eq
-#check @notificationWaitOnCore_blocked_waitCompletionContext?_eq
-#check @lockSetForSyscall_notificationWait_covers_completionContext
 #check @endpointReplyRecvCheckedArmR_eq_general
 #check @endpointReplyRecvLongCheckedArmR_eq_general
 #check @replyRecvSignalArmR
@@ -566,7 +487,6 @@ open SeLe4n.Kernel.Concurrency
 #check @LendersFrame.of_finaliseFrame
 #check @LendersStep.popUnheldReplyHead
 #check @LendersStep.returnDonationToCancelledCaller
-#check @LendersStep.cancelReceiveBusyReply
 #check @LendersStep.endpointReplyCrossCoreDispatch
 #check @LendersStep.maybeDonateSchedContext
 #check @LendersStep.keepDonatedSchedContextResolved
@@ -585,10 +505,7 @@ open SeLe4n.Kernel
 #check @abiEntryGate
 #check @abiEntryPayload
 #check @abiEntryLockOperands
-#check @abiEntryLockOperands_caller
-#check @abiEntryLockOperands_tcbSuspend_target_valid
 #check @declaredLockSetForAbiEntry
-#check @declaredLockSetForAbiEntry_binds_decode
 #check @syscallDispatchCrossCoreStep
 #check @syscallDispatchCrossCoreStep_coversWrites
 #check @syscallDispatchBracket
@@ -910,7 +827,6 @@ section ConcurrencyFoundation
 #check @SeLe4n.Platform.PlatformBinding.coreCountLe
 #check @SeLe4n.Platform.PlatformBinding.witnessesOffBootVSpaceRoot
 #check @SeLe4n.Platform.PlatformBinding.witnesses_ne_bootVSpaceRoot
-#check @SeLe4n.Platform.PlatformBinding.labeling_separatedThreads
 #check @SeLe4n.Platform.PlatformBinding.declaredCores_length
 #check @SeLe4n.Platform.PlatformBinding.mem_declaredCores_iff
 #check @SeLe4n.Platform.PlatformBinding.bootCoreModelId
@@ -929,13 +845,11 @@ section ConcurrencyFoundation
 #check @SeLe4n.Platform.Boot.tcbAffinityDeclared
 #check @SeLe4n.Platform.Boot.bootAffinitiesDeclared_allCores
 #check @SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_ok_affinitiesDeclared
-#check @SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_undeclared_affinity_refused
 #check @SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_ok_nodup
 -- PR #889 review round 7: a boot TCB is stored under its own thread id; the
 -- hardware entry is fixed at the RPi5 binding, which supplies the machine
 -- configuration and the boot VSpace root.
 #check @SeLe4n.Platform.Boot.tcbIdentitiesMatchSlots
-#check @SeLe4n.Platform.Boot.PlatformConfig.wellFormed_tcbIdentitiesMatchSlots
 #check @SeLe4n.Platform.Boot.tcbIdentitiesMatchSlots_tid_eq
 #check @SeLe4n.Platform.Boot.idleSlotsReserved_no_idle_tid
 #check @SeLe4n.Platform.FFI.bindPlatformConfig
@@ -969,9 +883,6 @@ section ConcurrencyFoundation
 #check @SeLe4n.Platform.Boot.embeddedIdentitiesMatchSlots
 #check @SeLe4n.Platform.Boot.schedContextIdentitiesMatchSlots
 #check @SeLe4n.Platform.Boot.replyIdentitiesMatchSlots
-#check @SeLe4n.Platform.Boot.PlatformConfig.wellFormed_embeddedIdentitiesMatchSlots
-#check @SeLe4n.Platform.Boot.PlatformConfig.wellFormed_schedContextIdentitiesMatchSlots
-#check @SeLe4n.Platform.Boot.PlatformConfig.wellFormed_replyIdentitiesMatchSlots
 #check @SeLe4n.Platform.Boot.schedContextIdentitiesMatchSlots_scId_eq
 #check @SeLe4n.Platform.Boot.replyIdentitiesMatchSlots_replyId_eq
 -- SM0.G — PlatformBinding extension
@@ -1281,7 +1192,6 @@ section RwLockRefinement
 #check @SeLe4n.Kernel.Concurrency.rwLockSim_readers_only
 #check @SeLe4n.Kernel.Concurrency.rwLockSim_writer_bit_iff
 #check @SeLe4n.Kernel.Concurrency.rwLockSim_reader_count_iff
-#check @SeLe4n.Kernel.Concurrency.rwLock_refinement_preservation_noop
 
 -- WS-SM SM2.C-defer D-1..D-4 deferred-completion surface anchors.
 #check @SeLe4n.Kernel.Concurrency.RwLockKernelStep
@@ -1540,7 +1450,6 @@ end LockPrimitives
 section PhaseTheoremManifest
 #check @SeLe4n.Kernel.Concurrency.SmpCompletionPhase
 #check @SeLe4n.Kernel.Concurrency.SmpCompletionPhase.all
-#check @SeLe4n.Kernel.Concurrency.SmpCompletionPhase.mem_all
 #check @SeLe4n.Kernel.Concurrency.SmpCompletionPhase.all_nodup
 #check @SeLe4n.Kernel.Concurrency.SmpCompletionPhase.all_length
 #check @SeLe4n.Kernel.Concurrency.PhaseInventoryKind
@@ -1560,7 +1469,6 @@ section PhaseTheoremManifest
 #check @SeLe4n.Kernel.Concurrency.smpInventoriedEntryCount
 #check @SeLe4n.Kernel.Concurrency.smpInventoriedTheoremCount
 #check @SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_covers_all
-#check @SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_covers
 #check @SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_phases_nodup
 #check @SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_length
 #check @SeLe4n.Kernel.Concurrency.smpPhase_verifiedLockPrimitives_entryCount_eq_inventories
@@ -1599,8 +1507,6 @@ section TicketLockRefinement
 #check @SeLe4n.Kernel.Concurrency.ticketFoldBlock
 #check @SeLe4n.Kernel.Concurrency.TicketStutter
 #check @SeLe4n.Kernel.Concurrency.TicketLockState.tryAcquire_counters
-#check @SeLe4n.Kernel.Concurrency.TicketLockState.tryAcquire_noop_of_pending
-#check @SeLe4n.Kernel.Concurrency.TicketLockState.tryAcquire_noop_of_held
 #check @SeLe4n.Kernel.Concurrency.TicketLockState.release_counters
 #check @SeLe4n.Kernel.Concurrency.TicketLockState.release_noop
 #check @SeLe4n.Kernel.Concurrency.TicketLockState.observeServing_noop
@@ -1654,9 +1560,7 @@ section QueuedRwLockRefinement
 #check @SeLe4n.Kernel.Concurrency.queuedLedgerCores
 #check @SeLe4n.Kernel.Concurrency.queuedSim
 #check @SeLe4n.Kernel.Concurrency.queuedSim_unheld
-#check @SeLe4n.Kernel.Concurrency.queuedSim_outstanding
 #check @SeLe4n.Kernel.Concurrency.queuedSim_writer_held
-#check @SeLe4n.Kernel.Concurrency.queuedSim_head_waiter
 #check @SeLe4n.Kernel.Concurrency.queuedSim_waiter_ticket
 -- The per-entry-point block step relation.
 #check @SeLe4n.Kernel.Concurrency.takeTicketOps
@@ -2110,18 +2014,12 @@ section BracketSpec
 #check @SeLe4n.Kernel.Concurrency.walkAndAcquire
 -- WS-LS: the chain lock sequence; the runtime extension is deleted.
 #check @SeLe4n.Kernel.Concurrency.chainLockSeq_keys_nodup
-#check @SeLe4n.Kernel.Concurrency.chainLockSeq_sorted
-#check @SeLe4n.Kernel.Concurrency.chainLockSeq_lockAcquireSequence
 #check @SeLe4n.Kernel.Concurrency.LockSet.ofList?
 #check @SeLe4n.Kernel.Concurrency.LockSet.ofList?_isSome_of_nodup
 #check @SeLe4n.Kernel.Concurrency.LockSet.ofList?_none_of_dup
-#check @SeLe4n.Kernel.PriorityInheritance.pipChainSchedFootprint_resolves
 #check @SeLe4n.Kernel.Concurrency.chainFollowsBlockingServer
 #check @SeLe4n.Kernel.Concurrency.walkStep_extended_increases_objId
-#check @SeLe4n.Kernel.Concurrency.walkStep_extended_blockingServer
 #check @SeLe4n.Kernel.Concurrency.walkAndAcquire_path_ascending_in_ObjId_if_terminated
-#check @SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_followsChain
-#check @SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_satisfies_path_structure
 #check @SeLe4n.Kernel.Concurrency.walkAndAcquireAux_terminated_length_le
 #check @SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_length_bounded
 #check @SeLe4n.Kernel.Concurrency.walkAndAcquire_total
@@ -2648,8 +2546,6 @@ open SeLe4n.Kernel.Architecture
 #check @cleanupNoStaleSchedRef_perCore_frame
 #check @default_cleanupNoStaleSchedRef_perCore
 #check @cleanupNoStaleSchedRef_smp
-#check @cleanupNoStaleSchedRef_smp_aggregateForall
-#check @cleanupNoStaleSchedRef_smp_at
 #check @cleanupNoStaleSchedRef_smp_to_singleCore
 #check @default_cleanupNoStaleSchedRef_smp
 -- SM4.D.9 — Architecture per-core register-decode consistency.
@@ -2658,8 +2554,6 @@ open SeLe4n.Kernel.Architecture
 #check @registerDecodeConsistent_perCore_frame
 #check @default_registerDecodeConsistent_perCore
 #check @registerDecodeConsistent_smp
-#check @registerDecodeConsistent_smp_aggregateForall
-#check @registerDecodeConsistent_smp_at
 #check @registerDecodeConsistent_smp_to_singleCore
 #check @default_registerDecodeConsistent_smp
 -- SM4.D.12/.13/.14 — InformationFlow per-core projections.
@@ -2688,8 +2582,6 @@ open SeLe4n.Kernel.Architecture
 #check @crossSubsystemInvariant_perCore
 #check @crossSubsystemInvariant_perCore_bootCore_iff
 #check @crossSubsystemInvariant_smp
-#check @crossSubsystemInvariant_smp_aggregateForall
-#check @crossSubsystemInvariant_smp_at
 #check @crossSubsystemInvariant_smp_to_singleCore
 #check @crossSubsystemInvariant_perCore_to_schedContextRunQueueConsistent
 #check @default_crossSubsystemInvariant_perCore
@@ -2697,12 +2589,8 @@ open SeLe4n.Kernel.Architecture
 #check @crossSubsystemSchedulerContract_perCore
 #check @crossSubsystemSchedulerContract_perCore_bootCore_iff
 #check @crossSubsystemSchedulerContract_smp
-#check @crossSubsystemSchedulerContract_smp_aggregateForall
 #check @crossSubsystemSchedulerContract_smp_at
-#check @crossSubsystemSchedulerContract_perCore_to_ipcSchedulerContractPredicates
-#check @crossSubsystemSchedulerContract_perCore_to_currentThreadDequeueCoherent
 #check @crossSubsystemSchedulerContract_perCore_to_registerDecodeConsistent
-#check @crossSubsystemSchedulerContract_perCore_to_schedContextRunQueueConsistent
 #check @default_crossSubsystemSchedulerContract_perCore
 #check @default_crossSubsystemSchedulerContract_smp
 -- SM4.D audit-pass-1 additions:
@@ -2917,12 +2805,8 @@ open SeLe4n.Kernel.Concurrency
 #check @noCurrentThreadHw
 #check @clearCurrentThreadHw
 #check @recordCurrentThreadHw
-#check @recordCurrentThreadHw_some
-#check @recordCurrentThreadHw_none
-#check @noCurrentThreadHw_not_writable_as_thread
 #check @coreIdOfUInt64?
 #check @coreIdOfUInt64?_eq_some
-#check @coreIdOfUInt64?_eq_none
 #check @recordCommittedCurrentThreadHw
 end PerCoreSwitchToThread
 
@@ -2933,7 +2817,6 @@ open SeLe4n.Kernel
 #check @perCoreTimerTickEntry_def
 #check @secondaryKernelMain_def
 #check @syscallDispatchCrossCoreEntry_def
-#check @faultEntry_def
 end EntryRecordingVerb
 
 /-! ## `DeviceTreePlatformBridge` -/
@@ -2941,22 +2824,15 @@ section DeviceTreePlatformBridge
 open SeLe4n.Platform.Boot
 open SeLe4n.Platform.FFI
 #check @memoryRegionCovered
-#check @memoryRegionCovered_of_mem
 #check @deviceTreeCoversMachineConfig
-#check @deviceTreeCoversMachineConfig_self
 #check @deviceTreeCoversMmioRegions
-#check @deviceTreeCoversMmioRegions_no_peripherals
 #check @PlatformConfig.fromDeviceTree
 #check @PlatformConfig.fromDeviceTree_machineConfig
-#check @PlatformConfig.fromDeviceTree_deployment
 #check @DeviceTreeBootRefusal
 #check @rpi5PlatformConfigFromDtb
 #check @rpi5PlatformConfigFromDtb_refuses_foreign_board
-#check @rpi5PlatformConfigFromDtb_refuses_missing_mmio
-#check @rpi5PlatformConfigFromDtb_ok_machineConfig
 #check @rpi5PlatformConfigFromDtb_ok_eq_fromDeviceTree
 #check @bootAndInitialiseRPi5FromDtbOrHalt
-#check @bootAndInitialiseRPi5FromDtbOrHalt_unparseable
 #check @bootAndInitialiseRPi5FromDtbOrHalt_accepted
 -- PR #892 review round 2: "covered" is the UNION of same-kind entries, sound.
 #check @coverStep
@@ -2964,13 +2840,9 @@ open SeLe4n.Platform.FFI
 #check @coverFrom
 #check @coverFrom_sound
 #check @memoryRegionCoveredByUnion
-#check @memoryRegionCoveredByUnion_sound
-#check @memoryRegionCovered_sound
 #check @memoryRegionCovered_split_low_aperture
 #check @memoryRegionCovered_gap_refused
 #check @machineConfigCovers
-#check @machineConfigCovers_self
-#check @machineConfigCovers_sound
 #check @deviceTreeCoversMachineConfig_eq
 -- PR #892 review round 2: the binding installs the RAM variant of the board it boots on.
 #check @SeLe4n.Platform.RPi5.rpi5Variants
@@ -2979,14 +2851,12 @@ open SeLe4n.Platform.FFI
 #check @SeLe4n.Platform.RPi5.rpi5Variants_wellFormed
 #check @SeLe4n.Platform.RPi5.rpi5MachineConfigForVariant
 #check @SeLe4n.Platform.RPi5.rpi5MachineConfigForVariant_default
-#check @SeLe4n.Platform.RPi5.rpi5MachineConfigForVariant_declaredCoreCount
 #check @SeLe4n.Platform.RPi5.rpi5VariantsCoveredBy
 #check @SeLe4n.Platform.RPi5.rpi5VariantFor
 #check @SeLe4n.Platform.RPi5.rpi5BoundMachineConfig
 #check @SeLe4n.Platform.RPi5.rpi5VariantFor_admissible
 #check @SeLe4n.Platform.RPi5.rpi5RamVariantFor_mem
 #check @SeLe4n.Platform.RPi5.rpi5BoundMachineConfig_mem_family
-#check @SeLe4n.Platform.RPi5.rpi5RamVariantFor_of_uncovered
 #check @SeLe4n.Platform.RPi5.rpi5BoundMachineConfig_covered_iff
 #check @SeLe4n.Platform.RPi5.rpi5VariantFor_maximal
 #check @SeLe4n.Platform.RPi5.rpi5VariantFor_rpi5MachineConfig
@@ -3021,8 +2891,6 @@ open SeLe4n.Platform.FFI
 #check @bindPlatformConfig_declaredCoreCount
 #check @bootAndInitialisePlatform_checked_declaredCoreCount
 #check @bootAndInitialiseRPi5_bound_config_mem_family
-#check @bootAndInitialiseRPi5_bound_config_canonical
-#check @bootAndInitialiseRPi5_bound_config_declaredCoreCount
 #check @rpi5PlatformConfigFromDtb_refuses_uncovered_family
 #check @rpi5PlatformConfigFromDtb_ok_binds_detected_variant
 end DeviceTreePlatformBridge
@@ -3152,7 +3020,6 @@ open SeLe4n.Kernel.Concurrency
 #check @dedupCrossCoreSgis
 #check @fireCrossCoreSgis
 #check @dedupCrossCoreSgis_subset
-#check @dedupCrossCoreSgis_nodup_cores
 
 -- WS-SM SM5.C audit-pass-1: ghost-wake SGI guard (SM5.C.4).
 #check @wakeThread_no_sgi_if_no_tcb
@@ -3318,12 +3185,8 @@ open SeLe4n.Kernel
 -- Clock-advance honesty: the boot advance makes nothing strictly overdue on
 -- any core, and each core re-establishes strict pipeline order on its own
 -- queue at its own next committed step.
-#check @tickClockedState_bootCore_replenish_ge
 #check @switchDomainOnCore_replenishQueueOnCore
 #check @switchDomainOnCore_machine
-#check @scheduleDomainOnCore_preserves_replenishmentPipelineOrderOnCore
-#check @timerTickOnCore_establishes_replenishmentPipelineOrderOnCore_self
-#check @perCoreTimerTickStep_establishes_replenishmentPipelineOrderOnCore_self
 -- SM5.D.5/.6 per-core invariant preservation (§7 B1/B2/B3).
 #check @decrementDomainTimeOnCore_preserves_currentThreadValidOnCore
 #check @decrementDomainTimeOnCore_preserves_queueCurrentConsistentOnCore
@@ -3352,12 +3215,10 @@ open SeLe4n.Kernel
 #check @declaredLockSetForTimerTick
 #check @declaredLockSetForReschedule
 #check @declaredLockSetForTimerTick_invalid_core
-#check @declaredLockSetForTimerTick_state_independent
 #check @timerTickBracket
 #check @rescheduleBracket
 #check @timerTickBracket_run
 #check @rescheduleBracket_run
-#check @timerTickBracket_runGhost_locks
 #check @footprintCoversWrites
 #check @perCoreRescheduleStep_coversWrites
 #check @perCoreTimerTickStep_coversWrites
@@ -3552,7 +3413,6 @@ open SeLe4n.Kernel.Lifecycle.Suspend (restoreToReadyOnCore restoreToReadyWithWak
 #check @resumeThreadOnCore_rejects_non_tcb
 #check @resumeThreadOnCore_local_no_sgi
 #check @resumeThreadOnCore_remote_sgi
-#check @restoreToReadyWithWake_sets_threadState
 #check @priorityInheritance_perCore_witness_full
 #check @computeCrossCoreSgis
 #check @computeCrossCoreSgis_all_reschedule
@@ -3901,39 +3761,11 @@ open SeLe4n.Kernel
 #check @endpointQueueRemove_preserves_allThreadsTimeSlicePositive
 #check @timeoutThread_preserves_allThreadsTimeSlicePositive
 #check @timeoutBlockedThreads_preserves_allThreadsTimeSlicePositive
-#check @timerTickBudgetOnCore_preserves_allThreadsTimeSlicePositive
-#check @processReplenishmentsDueOnCore_preserves_allThreadsTimeSlicePositive
-#check @timerTickOnCorePrepared_preserves_allThreadsTimeSlicePositive
-#check @saveOutgoingContextOnCore_preserves_allThreadsTimeSlicePositive
-#check @scheduleEffectiveOnCore_preserves_allThreadsTimeSlicePositive
-#check @timerTickOnCore_preserves_allThreadsTimeSlicePositive
-#check @preemptCurrentOnCore_preserves_allThreadsTimeSlicePositive
-#check @switchToThreadOnCore_preserves_allThreadsTimeSlicePositive
-#check @handleRescheduleSgiOnCore_preserves_allThreadsTimeSlicePositive
-#check @storeIdleThreadOnCore_preserves_allThreadsTimeSlicePositive
-#check @switchDomainOnCore_preserves_allThreadsTimeSlicePositive
-#check @scheduleDomainOnCore_preserves_allThreadsTimeSlicePositive
-#check @scheduleOrIdleOnCore_preserves_allThreadsTimeSlicePositive
 -- the Strong SMP invariant (RegNodup + global slice → 8 of 11 conjuncts).
 #check @schedulerInvariantStrong_smp
-#check @schedulerInvariantStrong_smp_to_regNodup_smp
-#check @schedulerInvariantStrong_smp_to_allThreads
 #check @schedulerInvariantStrong_smp_to_timeSlicePositive
 #check @schedulerInvariantStrong_smp_to_currentTimeSlicePositive
-#check @schedulerInvariant_smp_and_allThreads_to_strong
 #check @default_schedulerInvariantStrong_smp
-#check @advanceDomainOnCore_preserves_schedulerInvariantStrong_smp
-#check @replenishOnCore_preserves_schedulerInvariantStrong_smp
-#check @decrementDomainTimeOnCore_preserves_schedulerInvariantStrong_smp
-#check @enqueueRunnableOnCore_preserves_schedulerInvariantStrong_smp
-#check @wakeThread_preserves_schedulerInvariantStrong_smp
-#check @scheduleEffectiveOnCore_preserves_schedulerInvariantStrong_smp
-#check @scheduleOrIdleOnCore_preserves_schedulerInvariantStrong_smp
-#check @switchToThreadOnCore_preserves_schedulerInvariantStrong_smp
-#check @handleRescheduleSgiOnCore_preserves_schedulerInvariantStrong_smp
-#check @storeIdleThreadOnCore_preserves_schedulerInvariantStrong_smp
-#check @switchDomainOnCore_preserves_schedulerInvariantStrong_smp
-#check @scheduleDomainOnCore_preserves_schedulerInvariantStrong_smp
 -- AK2-B priority carrier (PR-A) + the SC↔TCB priority alignment (PR-C).
 #check @resolveEffectivePrioDeadline_fst_eq_boostedPriority
 end PerCoreInvariantSuite
@@ -3975,11 +3807,7 @@ end ReservedMemory
 section QueueLabelsEntry
 open SeLe4n.Kernel
 #check @perCoreTimerTickEntryState_queueLabelsStage
-#check @perCoreRescheduleEntryState_queueLabelsStage
-#check @fpAccessEntryState_queueLabelsStage
 #check @interruptEntryState_queueLabelsStage
-#check @faultEntryState_queueLabelsStage
-#check @unknownSyscallEntryState_queueLabelsStage
 #check @syscallDispatchEntryState_queueLabelsStage
 #check @dispatchSyscallChecked_queueLabelsStage
 #check @dispatchCapabilityOnly_queueLabelsFrame

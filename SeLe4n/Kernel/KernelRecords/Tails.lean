@@ -135,14 +135,6 @@ theorem saveCapturedTrapFrameAt (st : SystemState) (coreId : UInt64)
   · exact saveCapturedTrapFrame st _ frame hInv
   · exact refl hInv
 
-theorem saveCapturedSyscallFrameAt (st : SystemState) (coreId : UInt64)
-    (frame : Option Architecture.InFlightContext) (hInv : st.objects.invExt) :
-    RecordsFrame st (Concurrency.saveCapturedSyscallFrameAt st coreId frame) := by
-  unfold Concurrency.saveCapturedSyscallFrameAt
-  split
-  · exact saveCapturedSyscallFrame st _ frame hInv
-  · exact refl hInv
-
 theorem syncUserWords (st : SystemState) (bytes : ByteArray) (n : Nat)
     (hInv : st.objects.invExt) :
     RecordsFrame st (Architecture.IpcBufferRead.syncUserWords st bytes n) := by

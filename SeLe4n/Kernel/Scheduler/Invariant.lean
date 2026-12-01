@@ -757,13 +757,6 @@ def retypeTargetUnpaired (st : SystemState) (target : SeLe4n.ObjId) : Prop :=
   (∀ sc : SchedContext, st.objects[target]? = some (.schedContext sc) →
       sc.boundThread = none)
 
-/-- **`v0.35.185`**: an unpaired target reads the object table and nothing else. -/
-theorem retypeTargetUnpaired_of_objects_eq {st st' : SystemState}
-    {target : SeLe4n.ObjId} (hObj : st'.objects = st.objects)
-    (h : retypeTargetUnpaired st target) :
-    retypeTargetUnpaired st' target := by
-  simp only [retypeTargetUnpaired, hObj]; exact h
-
 /-- **`v0.35.185`**: Z4-O plus an unpaired target is retype-ready.
 
 The five cleanup arms that *preserve* Z4-O reach the store through this: each

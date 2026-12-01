@@ -1081,40 +1081,6 @@ theorem lockSet_endpointReply_extendOpt_extendOpt_size_le (a : ThreadId) (b : Ob
 -- Tier 3's positive anchor on `_size_le_twentytwo_of_owner_eq_target` is now a
 -- negative: the symbol must not come back.
 
-/-- **PR #894 review: the sender branch of the reachable bound, with no
-invariant at all — sixteen.**
-
-`receivePreReturn?_of_sender`: a `.replyRecv` whose receive leg finds a queued
-sender rendezvouses rather than blocking, so the invoking thread's own
-pre-receive return does not run and the five members it contributes are absent.
-`4 + 12 = 16`, which is what this arm declared before PR #894's review.
-
-**WS-ZA ZA4.7**: and the dequeued sender's CSpace root, read when its extra
-capabilities are looked up at the rendezvous — live on this branch only, so the
-figure moves 21 → 22 and the blocking branches below do not. -/
-theorem lockSet_replyRecv_size_le_twentytwo_of_no_preReturn
-    (a : ThreadId) (b : ObjId) (c : ThreadId) (d : ObjId)
-    (e : Option ThreadId) (f : Option SchedContextId) (g : Option ThreadId)
-    (h : Option ReplyId) (i : Bool) (j : Option ThreadId) (k : Option SchedContextId)
-    (l : Option ReplyId) (m : Option ThreadId) (n : Option ThreadId)
-    (o : Option ReplyId) (p : Option ReplyId)
-    -- **WS-RM (`v0.35.6`)**: and at the frame-above arity.
-    (v : Option ReplyId)
-    -- **WS-HP HP3.1**: and at the frame-below arity.
-    (w : Option ReplyId)
-    -- **WS-ZA ZA4.6**: and at the reply-waiter arity.
-    (y z aa : Option ThreadId)
-    -- **WS-ZA ZA4.7**: and the dequeued sender's CSpace root, live on exactly
-    -- this branch.
-    (bb : Option ObjId) :
-    (lockSet_replyRecv a b c d e f g h i j k l m n o p
-        none none none none none v w y z aa bb).size ≤ 22 := by
-  unfold lockSet_replyRecv
-  simp only [Option.map_none, lockSetExtendOpt_none]
-  refine Nat.le_trans (size_le_18 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) ?_
-  simp only [List.length_cons, List.length_nil]
-  omega
-
 /-- **WS-ZA ZA4.7: the sender branch with the pop live — twenty.**
 
 A frame that heads a context has no frame above it and none below it
@@ -1157,39 +1123,6 @@ theorem lockSet_replyRecv_size_le_twenty_of_no_preReturn_of_no_belowHead
   unfold lockSet_replyRecv
   simp only [Option.map_none, lockSetExtendOpt_none]
   refine Nat.le_trans (size_le_16 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) ?_
-  simp only [List.length_cons, List.length_nil]
-  omega
-
-/-- **PR #894 review: the blocking branch of the reachable bound, with no
-invariant at all — eighteen.**
-
-`receiveRendezvousDonatedSc?_of_no_sender`: with nothing queued to send there is
-no thread to dequeue, no context to re-donate and no frame for that push to
-rewrite, so those three members are absent and the invoker's own pre-receive
-return is the group that *is* live.  `4 + 14 = 18`.
-
-With the sender branch above, eighteen bounds **every** state: the two groups are
-mutually exclusive, so three of the ceiling's twenty-one are slack no state can
-take up. -/
-theorem lockSet_replyRecv_size_le_twentytwo_of_no_sender
-    (a : ThreadId) (b : ObjId) (c : ThreadId) (d : ObjId)
-    (f : Option SchedContextId) (g : Option ThreadId)
-    (h : Option ReplyId) (i : Bool) (j : Option ThreadId)
-    (l : Option ReplyId) (m : Option ThreadId) (n : Option ThreadId)
-    (p : Option ReplyId)
-    (q : Option SchedContextId) (r : Option ThreadId)
-    (s : Option ReplyId) (t : Option ReplyId) (u : Option ThreadId)
-    -- **WS-RM (`v0.35.6`)**: and at the frame-above arity.
-    (v : Option ReplyId)
-    -- **WS-HP HP3.1**: and at the frame-below arity.
-    (w : Option ReplyId)
-    -- **WS-ZA ZA4.6**: and at the reply-waiter arity.
-    (y z : Option ThreadId) :
-    (lockSet_replyRecv a b c d none f g h i j none l m n none p
-        q r s t u v w y z none none).size ≤ 22 := by
-  unfold lockSet_replyRecv
-  simp only [Option.map_none, lockSetExtendOpt_none]
-  refine Nat.le_trans (size_le_18 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _) ?_
   simp only [List.length_cons, List.length_nil]
   omega
 

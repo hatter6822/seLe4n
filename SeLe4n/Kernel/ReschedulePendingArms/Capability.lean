@@ -247,24 +247,6 @@ theorem finaliseDestroyedCapabilities_keyFrame (ec : CoreId) (named : List SeLe4
     finaliseDestroyedCapabilities_ok_frame ec named pages st st' hObjInv hStep
   exact ⟨keyInputsEq_of_vspaceRootOnlyWrite hW, hSched, hExt⟩
 
-/-- **A write of the kinds a retire touches moves no key input**: none of those
-kinds feeds a key (`retireTouched`).  The final-delete retire is such a
-write. -/
-theorem capabilityKeyFrame_of_retireTouched {st st' : SystemState}
-    (hExt : st'.objects.invExt) (hSched : st'.scheduler = st.scheduler)
-    (hW : ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
-      (retireTouched st.objects[oid]? ∧ retireTouched st'.objects[oid]?)) :
-    capabilityKeyFrame st st' := by
-  have hT : ∀ o : Option KernelObject, retireTouched o → keyInputsOf o = none := by
-    intro o h
-    cases o with
-    | none => rfl
-    | some obj => cases obj <;> first | rfl | exact absurd h (by simp [retireTouched])
-  refine ⟨fun oid => ?_, hSched, hExt⟩
-  rcases hW oid with e | ⟨t1, t2⟩
-  · rw [e]
-  · rw [hT _ t1, hT _ t2]
-
 /-! ### VSpace and untyped -/
 
 /-- A store whose slot feeds no key on either side. -/

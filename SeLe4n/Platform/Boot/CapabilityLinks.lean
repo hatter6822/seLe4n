@@ -638,19 +638,6 @@ theorem threadStarted_of_agree {st st' : SystemState}
   ⟨(runnableOnSomeCore_of_agree hA t).trans h.1,
    (exists_getTcb?_of_agree hA (fun x => x.threadState = .Ready) (fun _ => Iff.rfl) t).mpr h.2⟩
 
-theorem threadStateConsistent_of_agree {st st' : SystemState}
-    (hA : SystemState.objectsAgreeOffDerivationLinks st' st)
-    (hSch : st'.scheduler = st.scheduler) (h : threadStateConsistent st) :
-    threadStateConsistent st' := by
-  intro oid tcb' hO
-  obtain ⟨tcb, hT, hw⟩ := (hA oid).tcb_back hO
-  have hE : inferThreadState st' ⟨oid.toNat⟩ tcb' = inferThreadState st ⟨oid.toNat⟩ tcb := by
-    unfold inferThreadState threadQueuedOnSomeCore threadRunningOnSomeCore
-    rw [runnableOnSomeCore_of_agree hA, TCB.proj_eq_of_withoutLinks_eq TCB.ipcState hw]
-    simp only [runningOnSomeCore, hSch]
-  rw [hE, TCB.proj_eq_of_withoutLinks_eq TCB.threadState hw]
-  exact h oid tcb hT
-
 theorem stateMono_of_agree {st st' : SystemState}
     (hA : SystemState.objectsAgreeOffDerivationLinks st' st) : SystemState.StateMono st st' :=
   fun t => ⟨(exists_getTcb?_of_agree hA _ (fun _ => Iff.rfl) t).mpr,

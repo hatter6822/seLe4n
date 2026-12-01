@@ -539,19 +539,6 @@ where
         obtain ⟨p', hp'Mem, hp'Eq⟩ := hInRest
         exact ⟨p', List.mem_cons_of_mem _ hp'Mem, hp'Eq⟩
 
-/-- **WS-LS LS1.2**: a member the fold has not yet reached keeps every member
-whose key it never inserts. -/
-private theorem mem_union_fold_of_not_key (suffix : List (LockKey × AccessMode))
-    (acc : LockSet) (p : LockKey × AccessMode) (hMem : p ∈ acc.pairs)
-    (hNe : ∀ q ∈ suffix, q.fst ≠ p.fst) :
-    p ∈ (suffix.foldl (init := acc) (fun a q => a.insertOrMerge q.fst q.snd)).pairs := by
-  induction suffix generalizing acc with
-  | nil => exact hMem
-  | cons q rest ih =>
-    simp only [List.foldl_cons]
-    exact ih _ (mem_insertOrMerge_of_mem_of_ne acc q.fst q.snd p hMem
-      (Ne.symm (hNe q List.mem_cons_self))) (fun r hr => hNe r (List.mem_cons_of_mem _ hr))
-
 /-- **WS-LS LS1.2**: a **write** member of the left operand survives the union —
 a merge only raises a mode (`AccessMode.lub`), so a write stays a write.  This
 is the direction `footprintCoversWrites_mono` reads: coverage is stated
@@ -570,38 +557,6 @@ where
   | q :: rest, acc, l, h => by
       simp only [List.foldl_cons]
       exact aux rest _ l (mem_insertOrMerge_write_of_mem_write acc q.fst q.snd l h)
-
-/-- **WS-LS LS1.2**: a member of the right operand is in the union at its own
-mode, or at `write` when the left operand already named its key at `write`. -/
-theorem mem_union_of_mem_right (S₁ S₂ : LockSet) (l : LockKey) (m : AccessMode)
-    (h : (l, m) ∈ S₂.pairs) :
-    (l, m) ∈ (S₁.union S₂).pairs ∨ (l, AccessMode.write) ∈ (S₁.union S₂).pairs := by
-  unfold union
-  exact aux S₂.pairs S₂.hUniqueKeys S₁ l m h
-where
-  aux : ∀ (suffix : List (LockKey × AccessMode)), (suffix.map (·.fst)).Nodup →
-      ∀ (acc : LockSet) (l : LockKey) (m : AccessMode), (l, m) ∈ suffix →
-      (l, m) ∈ (suffix.foldl (init := acc) (fun a q => a.insertOrMerge q.fst q.snd)).pairs ∨
-      (l, AccessMode.write)
-        ∈ (suffix.foldl (init := acc) (fun a q => a.insertOrMerge q.fst q.snd)).pairs
-  | [], _, _, _, _, h => absurd h List.not_mem_nil
-  | q :: rest, hNodup, acc, l, m, h => by
-      simp only [List.foldl_cons]
-      simp only [List.map_cons, List.nodup_cons] at hNodup
-      rcases List.mem_cons.mp h with hEq | hRest
-      · subst hEq
-        have hNe : ∀ r ∈ rest, r.fst ≠ l := fun r hr hEq =>
-          hNodup.1 (List.mem_map.mpr ⟨r, hr, hEq⟩)
-        cases m with
-        | write =>
-            exact Or.inr (mem_union_fold_of_not_key rest _ _
-              (mem_insertOrMerge_write_self acc l) hNe)
-        | read =>
-            obtain ⟨m', hm'⟩ := mem_insertOrMerge_self acc l AccessMode.read
-            cases m' with
-            | read => exact Or.inl (mem_union_fold_of_not_key rest _ _ hm' hNe)
-            | write => exact Or.inr (mem_union_fold_of_not_key rest _ _ hm' hNe)
-      · exact aux rest hNodup.2 _ l m hRest
 
 -- ============================================================================
 -- SM3.B.5..B.8 — canonical sort (`lockAcquireSequence`)

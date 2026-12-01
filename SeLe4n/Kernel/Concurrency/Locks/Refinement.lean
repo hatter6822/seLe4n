@@ -96,70 +96,13 @@ def foldBlock {S Op : Type} (step : S → Op → S) (s : S) (ops : List Op) : S 
 def StepPreserves {S Op : Type} (step : S → Op → S) (obs : Op → Bool) : Prop :=
   ∀ (s : S) (op : Op), obs op = true → step s op = s
 
-/-- WS-RR RR7.24: a block of observations is a stutter — the concrete state at
-the end is the state at the start.
-
-Each bridge states this for its own fold (`ticketFoldBlock_stutter`,
-`queuedFoldBlock_stutter`, and the CAS-retry lock's noop chain); the argument is
-an induction on the list and does not depend on the lock. -/
-theorem foldBlock_stutter {S Op : Type} (step : S → Op → S) (obs : Op → Bool)
-    (hStep : StepPreserves step obs) (s : S) (ops : List Op)
-    (hAll : ∀ op ∈ ops, obs op = true) :
-    foldBlock step s ops = s := by
-  induction ops generalizing s with
-  | nil => rfl
-  | cons op rest ih =>
-    rw [foldBlock_cons, hStep s op (hAll op (List.mem_cons_self ..))]
-    exact ih s (fun o ho => hAll o (List.mem_cons_of_mem op ho))
-
 -- ============================================================================
 -- §2  A stutter cannot be a whole bridge
 -- ============================================================================
 
-/-- WS-RR RR7.24: **the negative the method needs.**
-
-If every operation in a block were an observation, the bridge would relate the
-abstract step to a concrete block that changes nothing — the `[]`-block fiction
-in list form.  This is the statement that such a block cannot witness a *state
-change*, so a bridge claiming one has to exhibit a non-observation.
-
-Stated because the two deleted no-op families were exactly this shape, and a
-scanner cannot tell a legitimate observation block (a poll loop) from an
-illegitimate one (an acquisition claimed to touch nothing).
-
-Stated as the refusal rather than as an existential: constructively, "not every
-operation here is an observation" is what the hypothesis yields, and the
-existential form would need a classical step to say no more. -/
-theorem foldBlock_changes_state_needs_a_write {S Op : Type} (step : S → Op → S)
-    (obs : Op → Bool) (hStep : StepPreserves step obs) (s : S) (ops : List Op)
-    (hChanged : foldBlock step s ops ≠ s) :
-    ¬ (∀ op ∈ ops, obs op = true) :=
-  fun hAll => hChanged (foldBlock_stutter step obs hStep s ops hAll)
-
 -- ============================================================================
 -- §3  The three bridges' folds *are* this fold
 -- ============================================================================
-
-open SeLe4n.Kernel.Concurrency in
-/-- WS-RR RR7.24: the ticket lock's block fold is the generic one. -/
-theorem ticketFoldBlock_eq_foldBlock (conc : TicketLockConcrete)
-    (blk : List ConcreteTicketLockOp) :
-    ticketFoldBlock conc blk = foldBlock TicketLockConcrete.applyOp conc blk := rfl
-
-open SeLe4n.Kernel.Concurrency in
-/-- WS-RR RR7.24: the CAS-retry lock's block fold is the generic one. -/
-theorem concreteFoldBlock_eq_foldBlock (conc : UInt64)
-    (blk : List ConcreteRwLockOp) :
-    concreteFoldBlock conc blk
-      = foldBlock (fun s op => (concreteApplyOp s op).1) conc blk := rfl
-
-open SeLe4n.Kernel.Concurrency in
-/-- WS-RR RR7.24: the deployed ticket-FIFO lock's block fold is the generic
-one. -/
-theorem queuedFoldBlock_eq_foldBlock (conc : QueuedRwLockConcrete)
-    (blk : List QueuedRwLockOp) :
-    queuedFoldBlock conc blk
-      = foldBlock (fun s op => (s.applyOp op).1) conc blk := rfl
 
 end SeLe4n.Kernel.Concurrency.Refinement
 

@@ -521,17 +521,6 @@ theorem resumeWakeMidState_objects_invExt (st : SystemState) (tid : ThreadId)
   exact SystemState.updateTcb_preserves_objects_invExt _ _ _
     (restoreToReady_objects_invExt st tid hInv)
 
-/-- WS-ZA ZA6.33: the gate's state reads every thread as the ready mid-state does. -/
-theorem resumeWakeMidState_getTcb? (st : SystemState) (tid : ThreadId)
-    (hInv : st.objects.invExt) (x : ThreadId) :
-    (resumeWakeMidState st tid).getTcb? x = (resumeReadyMidState st tid).getTcb? x := by
-  have hK : (markKeyChangeFrom st (resumeReadyMidState st tid) tid).objects.invExt := by
-    rw [markKeyChangeFrom_objects]; unfold resumeReadyMidState
-    exact SystemState.updateTcb_preserves_objects_invExt _ _ _
-      (restoreToReady_objects_invExt st tid hInv)
-  rw [resumeWakeMidState, Lifecycle.Suspend.resumeContext_getTcb? _ _ _ hK]
-  exact SystemState.getTcb?_congr_at (by rw [markKeyChangeFrom_objects])
-
 /-- WS-SM SM5.F.6: `restoreToReadyWithWake` preserves the object-store invariant —
 the ready mid-state (a single TCB `insert`), the context resume, and the per-core
 enqueue each preserve it. -/
@@ -1233,28 +1222,6 @@ theorem resumeThreadOnCore_remote_sgi (st : SystemState) (vtid : SeLe4n.ValidThr
     | true => exact absurd (eq_of_beq h) hRemote
   simp only [hb, hSched]
   exact ⟨_, rfl⟩
-
-/-- WS-SM SM5.F.6 (PR #811 P2-3): the cross-core resume wake leaves the resumed thread
-genuinely `.Restart` — it never enqueues / pokes a core for a still-`.Inactive` TCB.  The
-pure (state + SGI) analogue of `resumeThreadOnCore_sets_threadState`; the state path goes
-through `resumeReadyMidState` (which sets `.Restart`). -/
-theorem restoreToReadyWithWake_sets_threadState (st : SystemState) (tid : ThreadId) (ec : CoreId)
-    (tcb : TCB) (hGet : st.getTcb? tid = some tcb) (hInv : st.objects.invExt) :
-    ∃ t', (restoreToReadyWithWake st tid ec).1.getTcb? tid = some t' ∧ t'.threadState = .Restart := by
-  rw [restoreToReadyWithWake_state]
-  obtain ⟨tm, hmid0, hmidReady⟩ := resumeReadyMidState_getTcb?_restart st tid tcb hGet hInv
-  have hmid : (resumeWakeMidState st tid).getTcb? tid = some tm :=
-    (resumeWakeMidState_getTcb? st tid hInv tid).trans hmid0
-  have hmidInv := resumeWakeMidState_objects_invExt st tid hInv
-  split
-  · by_cases hRun : wakeDeclines (resumeWakeMidState st tid) (determineTargetCore st tid) tid = true
-    · rw [SeLe4n.Kernel.enqueueRunnableOnCore_eq_self_of_declines _ _ _ hRun]
-      exact ⟨tm, hmid, hmidReady⟩
-    · have hFresh : wakeDeclines (resumeWakeMidState st tid) (determineTargetCore st tid) tid = false := by
-        simpa using hRun
-      obtain ⟨t', h', ht⟩ := SeLe4n.Kernel.enqueueRunnableOnCore_makes_ready _ _ _ tm hmid hmidInv hFresh
-      exact ⟨t', h', (TCB.proj_eq_of_withoutRunLinks_eq TCB.threadState ht).trans hmidReady⟩
-  · exact ⟨tm, hmid, hmidReady⟩
 
 -- ============================================================================
 -- §12  SM5.F.4 — cross-core wake dispatch (the SM6 runtime firing layer)

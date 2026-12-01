@@ -531,64 +531,6 @@ theorem applyFaultRestart_eq_answerSlots (X : SystemState) (c : SeLe4n.ThreadId)
   rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
   rfl
 
-/-- The overflow words a delivery writes read the thread only through its
-IPC-buffer cell and address. -/
-theorem overflowDeliveryWrites_congr_tcb (X : SystemState) (t t' : TCB)
-    (hCell : t'.spaceCells = t.spaceCells) (hBuf : t'.ipcBuffer = t.ipcBuffer) :
-    ∀ (ws : List SeLe4n.RegValue) (idx : Nat),
-      overflowDeliveryWrites X t' ws idx = overflowDeliveryWrites X t ws idx
-  | [], _ => rfl
-  | w :: rest, idx => by
-      unfold overflowDeliveryWrites
-      have hP : IpcBufferRead.ipcBufferSlotPAddr? X t' idx true =
-          IpcBufferRead.ipcBufferSlotPAddr? X t idx true := by
-        unfold IpcBufferRead.ipcBufferSlotPAddr? IpcBufferRead.lookupIPCBuffer
-        rw [hCell, hBuf]
-      rw [hP, overflowDeliveryWrites_congr_tcb X t t' hCell hBuf rest (idx + 1)]
-
-theorem messageOverflowWrites_congr_tcb (X : SystemState) (t t' : TCB) (m : IpcMessage)
-    (hCell : t'.spaceCells = t.spaceCells) (hBuf : t'.ipcBuffer = t.ipcBuffer) :
-    messageOverflowWrites X t' m = messageOverflowWrites X t m :=
-  overflowDeliveryWrites_congr_tcb X t t' hCell hBuf _ 0
-
-/-- **The stage commutes with a step that commutes with its writes.**  `F`
-commutes with the caller's answer-slot write and with the ledger, keeps the
-caller's TCB up to a rewrite `g` of fields the stage does not read, and reads
-the same IPC-buffer frames: then staging first and staging last agree. -/
-theorem stageDeliveredMessage_commute (F : SystemState → SystemState) (X : SystemState)
-    (c : SeLe4n.ThreadId) (n : Nat)
-    (hNo : X.objects.noResizeDue) (hNoF : (F X).objects.noResizeDue)
-    (hM : ∀ ρ μ π κ, F (X.mapTcbInPlace c (TCB.withAnswerSlots ρ μ π κ)) =
-      (F X).mapTcbInPlace c (TCB.withAnswerSlots ρ μ π κ))
-    (hR : ∀ (Y : SystemState) ws, F (recordPhysicalWrites Y ws) = recordPhysicalWrites (F Y) ws)
-    (g : TCB → TCB) (hT : (F X).getTcb? c = (X.getTcb? c).map g)
-    (hgIpc : ∀ t, (g t).ipcState = t.ipcState) (hgMsg : ∀ t, (g t).pendingMessage = t.pendingMessage)
-    (hgCell : ∀ t, (g t).spaceCells = t.spaceCells) (hgBuf : ∀ t, (g t).ipcBuffer = t.ipcBuffer)
-    (hFrames : ∀ t m, messageOverflowWrites (F X) t m = messageOverflowWrites X t m) :
-    F (stageDeliveredMessage X c n) = stageDeliveredMessage (F X) c n := by
-  rw [stageDeliveredMessage_eq_answerSlots X c n hNo,
-    stageDeliveredMessage_eq_answerSlots (F X) c n hNoF, hT]
-  cases X.getTcb? c with
-  | none => rfl
-  | some t =>
-    simp only [Option.map_some, hgIpc, hgMsg]
-    split
-    · cases t.pendingMessage with
-      | none => rfl
-      | some m =>
-        simp only
-        rw [hR, hM, messageOverflowWrites_congr_tcb (F X) t (g t) m (hgCell t) (hgBuf t), hFrames]
-    · rfl
-
-/-- **The restart commutes with a step that commutes with its write.** -/
-theorem applyFaultRestart_commute (F : SystemState → SystemState) (X : SystemState)
-    (c : SeLe4n.ThreadId) (f : FaultRestartFrame)
-    (hNo : X.objects.noResizeDue) (hNoF : (F X).objects.noResizeDue)
-    (hM : ∀ ρ μ π κ, F (X.mapTcbInPlace c (TCB.withAnswerSlots ρ μ π κ)) =
-      (F X).mapTcbInPlace c (TCB.withAnswerSlots ρ μ π κ)) :
-    F (applyFaultRestart X c f) = applyFaultRestart (F X) c f := by
-  rw [applyFaultRestart_eq_answerSlots X c f hNo, applyFaultRestart_eq_answerSlots (F X) c f hNoF, hM]
-
 end AnswerWrite
 
 end SeLe4n.Kernel

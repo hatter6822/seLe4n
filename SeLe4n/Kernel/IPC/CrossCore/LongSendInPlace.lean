@@ -140,9 +140,6 @@ theorem trans {a b c : SystemState} (h₂ : ipcWordReadsAgree c b)
     (h₁ : ipcWordReadsAgree b a) : ipcWordReadsAgree c a :=
   ⟨fun x => (h₂.1 x).trans (h₁.1 x), h₂.2.trans h₁.2⟩
 
-theorem symm {a b : SystemState} (h : ipcWordReadsAgree b a) : ipcWordReadsAgree a b :=
-  ⟨fun x => (h.1 x).symm, h.2.symm⟩
-
 end ipcWordReadsAgree
 
 /-- Two states that read every buffer alike read every buffer's words alike. -/

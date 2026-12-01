@@ -179,33 +179,6 @@ theorem replyRecvPostReceiveDonation_preserves_lendingLabelsEqual {ctx : Labelin
       exact (F.andThen fun hI => LendersFrame.propagatePipChainCrossCore _ recordedServer
         serverCore _ hI).stage hIn
 
-/-- **The lending labels hold at the reply step's state** (WS-SX SX32, the state
-a refused receive reports, WS-SX SX33): the reply leg, the pop (its owner the
-reply's recorded caller), the transfer and the caller's answer. -/
-theorem replyRecvReplyStep_lendersStage {ctx : LabelingContext}
-    {answer : Option Architecture.FaultReplyOutcome} {tid : SeLe4n.ThreadId}
-    {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId} {msg : IpcMessage} {grant : Bool}
-    {c : CoreId} {st st1 : SystemState} {sgi : Option (CoreId × Concurrency.SgiKind)}
-    {r : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)} {st1q : SystemState}
-    (hInv : st.objects.invExt) (hC : replyAnsweredCaller? st rid = some prevCaller)
-    (hR : endpointReplyOnCore tid prevCaller msg c st = (st1, .ok sgi))
-    (hPop : replyRecvPopDonation rid prevCaller st1 = .ok (r, st1q)) :
-    LendersStage ctx st (replyRecvReplyStepState answer st tid grant rid prevCaller st1) := by
-  intro hF
-  have A := LendersFrame.endpointReplyOnCore (replier := tid) (target := prevCaller) (msg := msg)
-    (c := c) hInv
-  rw [hR] at A
-  obtain ⟨⟨xs, st1p⟩, hX⟩ := replyRecvReplyTransfer_ok answer st tid prevCaller grant st1q
-  rw [replyRecvReplyStepState_eq_of_ok hPop hX]
-  have F0 := LendersStep.replyRecvPopDonation (ctx := ctx) A.invExt hPop
-    (calledFrame_labelEq hF.1 hC A.links)
-  rw [replyRecvReplyTransfer_eq_receiveTransferCaps] at hX
-  have F1 : LendersFrame st1q st1p :=
-    LendersFrame.of_kept (chainObjectsKept.receiveTransferCaps F0.invExt hX)
-      (RecordsFrame.receiveTransferCaps F0.invExt hX)
-  exact (LendersFrame.replyRecvAnswerCaller answer st1p prevCaller xs.capInfo F1.invExt).stage
-    (F1.stage (F0.stage (A.stage hF)))
-
 /-- **What the reply-receive's answering leg reads at the states it runs
 from**: the donation chain's shape where the receive leg runs (after seL4-MCS's
 return), the chain facts where the lend runs (after the receive leg, and after

@@ -2079,15 +2079,6 @@ SM5 transition (only the budget tick writes `timeSlice`, and it stays `> 0`). -/
 def allThreadsTimeSlicePositive (st : SystemState) : Prop :=
   ∀ (tid : SeLe4n.ThreadId) (tcb : TCB), st.getTcb? tid = some tcb → tcb.timeSlice > 0
 
-/-- `allThreadsTimeSlicePositive` is an object-store property, so it is preserved
-by any transition leaving `objects` unchanged. -/
-theorem allThreadsTimeSlicePositive_of_objects_eq {st st' : SystemState}
-    (hObj : st'.objects = st.objects) (h : allThreadsTimeSlicePositive st) :
-    allThreadsTimeSlicePositive st' := by
-  intro tid tcb htcb
-  rw [getTcb?_congr_objects hObj] at htcb
-  exact h tid tcb htcb
-
 /-- WS-ZA ZA4.5: the same past the run-queue links — a slice is not a link. -/
 theorem allThreadsTimeSlicePositive_of_objectsAgreeOffRunLinks {st st' : SystemState}
     (hA : st'.objectsAgreeOffRunLinks st) (h : allThreadsTimeSlicePositive st) :

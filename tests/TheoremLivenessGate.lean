@@ -275,12 +275,18 @@ def main (args : List String) : IO UInt32 := do
         return s!"{tag}\t{n}\t{(moduleOf env n).getD .anonymous}\t{a}\t{b}\t{extra}"
       for n in v.unrooted do
         let kind := if v.unreferenced.contains n then "unreferenced" else "chained"
-        -- the unrooted theorems it names, which must go with it or stay with it
-        let names := (fwd.getD n #[]).filter v.unrooted.contains
+        -- the unrooted and anchor-only theorems it names, which must go with it
+        -- or stay with it
+        let names := (fwd.getD n #[]).filter fun x => v.unrooted.contains x || anchorOnly.contains x
         -- a statement with no binder is a check of concrete definitions
         let closed := !((env.find? n).map (·.type.isForall) |>.getD true)
         report := report.push (← row "UNROOTED" n s!"{kind}\t{",".intercalate (names.toList.map toString)}\t{if closed then "closed" else "open"}")
-      for n in anchorOnly do report := report.push (← row "ANCHORONLY" n "")
+      -- the anchor-only theorems each one names, which must go with it or stay
+      -- with it, and whether it is a closed statement
+      for n in anchorOnly do
+        let names := (fwd.getD n #[]).filter anchorOnly.contains
+        let closed := !((env.find? n).map (·.type.isForall) |>.getD true)
+        report := report.push (← row "ANCHORONLY" n s!"{",".intercalate (names.toList.map toString)}\t{if closed then "closed" else "open"}")
       -- exact copies: equal types up to universe parameter names
       let mut byType : Std.HashMap UInt64 (Array (Name × Expr)) := {}
       for n in pop do

@@ -145,9 +145,6 @@ theorem trans {a b c : SystemState} (h₁ : EndpointQueueLabelsKept a b)
 theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
     EndpointQueueLabelsKept st st' := fun _ H oid obj hO => H oid obj (h ▸ hO)
 
-theorem of_eq {st st' : SystemState} (h : st' = st) : EndpointQueueLabelsKept st st' := by
-  subst h; exact refl _
-
 /-- **Every slot's record view kept keeps the link labels.** -/
 theorem of_views {st st' : SystemState}
     (hV : ∀ k : SeLe4n.ObjId, recordViewOf st'.objects[k]? = recordViewOf st.objects[k]?) :
@@ -225,9 +222,6 @@ theorem trans {a b c : SystemState} (h₁ : EndpointWaitersShrink a b) (h₂ : E
     EndpointWaitersShrink a c := fun x t'' e h hW => by
   obtain ⟨t', h', hW'⟩ := h₂ x t'' e h hW
   exact h₁ x t' e h' hW'
-
-theorem of_eq {st st' : SystemState} (h : st' = st) : EndpointWaitersShrink st st' := by
-  subst h; exact refl _
 
 theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
     EndpointWaitersShrink st st' := fun x t' e hT hW =>
@@ -340,9 +334,6 @@ theorem trans {a b c : SystemState} (h₁ : NtfnLabelsKept a b) (h₂ : NtfnLabe
 theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
     NtfnLabelsKept st st' := fun _ H oid obj hO => H oid obj (h ▸ hO)
 
-theorem of_eq {st st' : SystemState} (h : st' = st) : NtfnLabelsKept st st' := by
-  subst h; exact refl _
-
 /-- **Every slot's record view kept keeps coherence.** -/
 theorem of_views {st st' : SystemState}
     (hV : ∀ k : SeLe4n.ObjId, recordViewOf st'.objects[k]? = recordViewOf st.objects[k]?) :
@@ -414,9 +405,6 @@ end NtfnLabelsKept
 namespace NtfnLabelsGrowAt
 
 variable {w : SeLe4n.ThreadId} {n : SeLe4n.ObjId}
-
-theorem trans {a b c : SystemState} (h₁ : NtfnLabelsGrowAt w n a b) (h₂ : NtfnLabelsGrowAt w n b c) :
-    NtfnLabelsGrowAt w n a c := fun ctx hG H => h₂ ctx hG (h₁ ctx hG H)
 
 end NtfnLabelsGrowAt
 

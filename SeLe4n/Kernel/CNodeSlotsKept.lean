@@ -327,13 +327,6 @@ theorem objectKindIs_of_cnodeSlotsKept {st st' : SystemState} (h : CNodeSlotsKep
       dsimp only
       rw [hK]
 
-/-- The type verdict reads a capability's target alone. -/
-theorem syscallTargetAccepted_congr_target (sid : SyscallId) (st : SystemState)
-    {c c' : Capability} (h : c'.target = c.target) :
-    syscallTargetAccepted sid st c' = syscallTargetAccepted sid st c := by
-  unfold syscallTargetAccepted
-  rw [h]
-
 /-- **The type verdict is kept**: the target type each syscall accepts reads
 the kind of the object a capability names, which a step that keeps every CNode
 keeps. -/

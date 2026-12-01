@@ -206,11 +206,6 @@ def interruptEntryStep (st : SystemState) (coreId intId : UInt64) :
 
 /-! ### The step's shape -/
 
-/-- An id naming no core enters nothing. -/
-theorem interruptEntryStep_invalid_core (st : SystemState) (coreId intId : UInt64)
-    (h : Concurrency.coreIdOfUInt64? coreId = none) : interruptEntryStep st coreId intId = st := by
-  simp [interruptEntryStep, h]
-
 /-- A line that is no device line enters nothing. -/
 theorem interruptEntryStep_not_device (st : SystemState) (coreId intId : UInt64)
     (h : Architecture.deviceInterruptLine st intId.toNat = false) :
@@ -265,12 +260,6 @@ theorem interruptEntryStep_of {P : SystemState → Prop} (st : SystemState) (cor
     cases hd : Architecture.deviceInterruptLine st intId.toNat with
     | false => simpa using hSt
     | true => simpa using hStep c hc hd
-
-/-- The step leaves the line masked. -/
-theorem handleInterruptOnCore_masks (st : SystemState) (c : CoreId) (line : Nat) :
-    (handleInterruptOnCore st c line).machine.irqLineMasked line = true := by
-  unfold handleInterruptOnCore
-  split <;> simp
 
 /-- The step keeps the object store's invariant. -/
 theorem handleInterruptOnCore_preserves_objects_invExt (st : SystemState) (c : CoreId)

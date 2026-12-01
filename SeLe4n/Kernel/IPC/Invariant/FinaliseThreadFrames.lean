@@ -293,15 +293,6 @@ theorem consumeReplyLink (s : SystemState) (w : SeLe4n.ThreadId) (t : TCB)
     · obtain ⟨t0, h0, -⟩ := SystemState.consumeCallerReply_tcb_forward s _ w rid hInv hStep k t' hk
       exact ⟨t0, h0⟩
 
-/-- **The last write of `x`'s TCB** names what is stored there. -/
-theorem _root_.SeLe4n.Model.SystemState.updateTcb_getTcb?_self_some {S : SystemState}
-    {x : SeLe4n.ThreadId} {F : TCB → TCB} (hInv : S.objects.invExt) {w : TCB}
-    (h : (S.updateTcb x F).getTcb? x = some w) : ∃ u, S.getTcb? x = some u ∧ w = F u := by
-  rw [SystemState.updateTcb_getTcb?_self S x F hInv] at h
-  cases hS : S.getTcb? x with
-  | none => rw [hS] at h; cases h
-  | some u => rw [hS] at h; cases h; exact ⟨u, rfl, rfl⟩
-
 end tcbProjKept
 
 -- ============================================================================

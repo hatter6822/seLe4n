@@ -264,59 +264,6 @@ theorem cspaceDeleteSlot_runQueueStage {st st' : SystemState} {addr : CSpaceAddr
   exact (cspaceDeleteSlotCore_runQueueStage hCore).trans ((withCdt_runQueueStage _ _).trans
     (RunQueueStage.of_linkReach (spliceDeletedCdtNode_reach stC addr)))
 
-/-- **A write of the kinds a retire touches is a run-queue stage**: no key it
-changes holds a TCB on either side (`retireTouched`), and it frames the
-scheduler.  The final-delete retire is such a write. -/
-theorem RunQueueStage.of_retireTouched {st st' : SystemState}
-    (h : st.objects.invExt → st'.objects.invExt ∧ st'.scheduler = st.scheduler ∧
-      ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
-        (retireTouched st.objects[oid]? ∧ retireTouched st'.objects[oid]?))
-    (hN : st.objects.invExt → NotificationLinksKept st' st)
-    (hRes : st'.machine.residentCode = st.machine.residentCode) :
-    RunQueueStage st st' := by
-  have hRT : ∀ o : Option KernelObject, retireTouched o → ∀ c,
-      SystemState.objReleaseLinkOn o c = none := by
-    intro o h c
-    cases o with
-    | none => rfl
-    | some obj => cases obj <;> first | rfl | exact absurd h (by simp [retireTouched])
-  have hVT : ∀ o : Option KernelObject, retireTouched o → objRefillView o = none := by
-    intro o h
-    cases o with
-    | none => rfl
-    | some obj => cases obj <;> first | rfl | exact absurd h (by simp [retireTouched])
-  refine RunQueueStage.of_slots (fun hInv => ?_) (fun hInv oid c => by
-    rcases (h hInv).2.2 oid with e | ⟨t1, t2⟩
-    · rw [e]
-    · rw [hRT _ t1, hRT _ t2]) (fun hInv oid => by
-    rcases (h hInv).2.2 oid with e | ⟨t1, t2⟩
-    · rw [e]
-    · rw [hVT _ t1, hVT _ t2]) (fun hInv oid => by
-    rcases (h hInv).2.2 oid with e | ⟨t1, t2⟩
-    · rw [e]
-    · rw [objYieldCodes_of_retireTouched t1, objYieldCodes_of_retireTouched t2]) hN hRes
-  obtain ⟨hExt, hS1, hW⟩ := h hInv
-  have hT : ∀ o : Option KernelObject, retireTouched o → ∀ c, SystemState.objRunLinkOn o c = RunQueue.RunQueueLink.none := by
-    intro o h c
-    cases o with
-    | none => rfl
-    | some obj => cases obj <;> first | rfl | exact absurd h (by simp [retireTouched])
-  have hN : ∀ o : Option KernelObject, retireTouched o → SystemState.objTcb? o = none := by
-    intro o h
-    cases o with
-    | none => rfl
-    | some obj => cases obj <;> first | rfl | exact absurd h (by simp [retireTouched])
-  refine ⟨hExt, fun oid c => ?_, fun oid => ?_, hS1⟩
-  · rcases hW oid with e | ⟨t1, t2⟩
-    · rw [e]
-    · rw [hT _ t1, hT _ t2]
-  · rcases hW oid with e | ⟨t1, t2⟩
-    · exact SystemState.slotStateMono.of_eq e
-    · refine ⟨fun x hx => ?_, fun x' hx' => ?_, fun _ x' hx' => ?_⟩
-      · first | (rw [hN _ t1] at hx; cases hx) | (rw [hN _ t2] at hx; cases hx)
-      · first | (rw [hN _ t1] at hx'; cases hx') | (rw [hN _ t2] at hx'; cases hx')
-      · first | (rw [hN _ t1] at hx'; cases hx') | (rw [hN _ t2] at hx'; cases hx')
-
 /-- **The final-delete retire is a run-queue stage.** -/
 theorem retireFinalObject_runQueueStage (ec : Concurrency.CoreId) (target recorder : Nat)
     (st : SystemState) : RunQueueStage st (retireFinalObject ec target recorder st) :=

@@ -213,11 +213,6 @@ application and the record is never built at runtime. -/
   inv := fun s => s.objects.invExt
   covers := fun st S hInv hS => interruptEntryStep_coversWrites coreId intId st S hInv hS
 
-/-- What the entry executes is the step: `rfl`, because `BracketSpec.run` is
-the step. -/
-theorem interruptBracket_run (coreId intId : UInt64) (st : SystemState) :
-    (interruptBracket coreId intId).run st = ((), interruptEntryStep st coreId intId) := rfl
-
 /-! ### The entry -/
 
 /-- **WS-ZA ZA6.32: the device-interrupt kernel entry.**  The C-callable seam
@@ -255,60 +250,5 @@ def interruptEntry (coreId intId : UInt64) : BaseIO Unit :=
     Concurrency.releaseSwitchedFpOwnerOnCore c
     Platform.FFI.restoreTrapFrameParts kind context tableBase asid
     Concurrency.recordCommittedCurrentThreadHw (some (c, SeLe4n.ThreadId.ofOptCode code))
-
-/-- Structural marker: `interruptEntry` unfolds to the atomic commit of the
-saved, bracketed and activated step, then the writes, the flags, the
-instruction-cache maintenance, the FP/SIMD release, the restore and the
-current-thread record.  A refactor that drops the commit, the bracket, the
-mask's write or the flags, or adds an effect the verified step does not
-describe, breaks this marker at elaboration; with the `@[export]` attribute
-(which `trap.rs`'s `lean_handle_interrupt` extern resolves against), the
-`build.rs` trap-path scanner and `scripts/check_kernel_entry_exports.py`, the
-seam cannot regress silently. -/
-theorem interruptEntry_def (coreId intId : UInt64) :
-    interruptEntry coreId intId =
-      (match Concurrency.coreIdOfUInt64? coreId with
-      | none => pure ()
-      | some c => do
-        let frame ← Platform.FFI.ffiTrapContext
-        let (raised, kind, context, tableBase, asid, code, writes, icache) ←
-          Platform.FFI.modifyGetKernelState (fun st0 =>
-            let st := Architecture.saveCapturedTrapFrame st0 c frame
-            let pending0 := reschedulePendingSnapshot st
-            let mid := ((interruptBracket coreId intId).run st).2
-            let pending := mid.scheduler.reschedulePending
-            let post := activateThreadOnCore (PriorityInheritance.settleResidencyOnCore mid c) c
-            (((pending0.raised pending).union (pending.raised post.scheduler.reschedulePending),
-              Architecture.restoreCommitKindOnCore post c, Architecture.restoreContextOnCore post c,
-              Architecture.restoreTableBaseOnCore post c, Architecture.restoreAsidOnCore post c,
-              post.scheduler.currentCode.get c, post.drainedPhysicalWrites,
-              post.pendingIcacheMaintenance),
-              Architecture.clearIcacheMaintenance (Architecture.clearPhysicalWrites post)))
-        Platform.FFI.completePhysicalWrites writes
-        Concurrency.fireRaisedReschedules raised
-        Platform.FFI.completeIcacheMaintenance icache
-        Concurrency.releaseSwitchedFpOwnerOnCore c
-        Platform.FFI.restoreTrapFrameParts kind context tableBase asid
-        Concurrency.recordCommittedCurrentThreadHw (some (c, SeLe4n.ThreadId.ofOptCode code))) :=
-  rfl
-
-/-- **The state the interrupt entry writes back is the one its carries are
-stated over.**  On the core the id names, the entry's per-core save, step,
-settle and activation are the raw-id composition every carry of the entry is
-stated over (`interruptEntryState_runQueueEntryStage` and its siblings), so
-each carry holds of what the entry commits. -/
-theorem interruptEntryCommitted_eq (st0 : SystemState) (coreId intId : UInt64) (c : CoreId)
-    (frame : Option Architecture.InFlightContext)
-    (hc : Concurrency.coreIdOfUInt64? coreId = some c) :
-    Architecture.clearIcacheMaintenance (Architecture.clearPhysicalWrites
-      (activateThreadOnCore (PriorityInheritance.settleResidencyOnCore
-        ((interruptBracket coreId intId).run (Architecture.saveCapturedTrapFrame st0 c frame)).2
-          c) c)) =
-    Architecture.clearIcacheMaintenance (Architecture.clearPhysicalWrites
-      (activateThreadAt (PriorityInheritance.settleResidencyAt
-        (interruptEntryStep (Concurrency.saveCapturedTrapFrameAt st0 coreId frame) coreId intId)
-          coreId) coreId)) := by
-  simp only [interruptBracket_run, Concurrency.saveCapturedTrapFrameAt,
-    PriorityInheritance.settleResidencyAt, activateThreadAt, hc]
 
 end SeLe4n.Kernel

@@ -319,11 +319,6 @@ theorem bankAgree_schedPoint {e : CoreId} {c0 : SeLe4n.ThreadId} {s s' : SystemS
 
 /-! ### The commit's staging -/
 
-/-- A lookup reads the object store alone. -/
-theorem getTcb?_of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects)
-    (tid : SeLe4n.ThreadId) : st'.getTcb? tid = st.getTcb? tid := by
-  unfold SystemState.getTcb?; rw [h]
-
 /-- **A bank write's match**: replacing the machine, the match reads the new
 bank against the current thread's saved context. -/
 theorem contextMatchesCurrentOnCore_setMachine (s : SystemState) (m : MachineState) (e : CoreId)
@@ -342,15 +337,6 @@ theorem contextMatchesCurrentOnCore_setMachine (s : SystemState) (m : MachineSta
       rw [h t tcb ht hT]; exact RegisterFile.beq_self _
     · trivial
   · trivial
-
-/-- The match read off its parts. -/
-theorem contextMatchesCurrentOnCore_of_parts {s : SystemState} {e : CoreId}
-    {t : SeLe4n.ThreadId} {tcb : TCB} (hC : s.scheduler.currentOnCore e = some t)
-    (hT : s.getTcb? t = some tcb) (hB : s.machine.regsOnCore e = tcb.registerContext) :
-    contextMatchesCurrentOnCore s e := by
-  unfold contextMatchesCurrentOnCore
-  simp only [hC, hT, hB]
-  exact RegisterFile.beq_self _
 
 /-- **The commit's staging of a returning caller makes the agreement the
 match**: when the caller is still current its frame is staged into its context

@@ -1107,11 +1107,6 @@ what this list carries. -/
 def queuedLedgerCores (abs : RwLockState) : List CoreId :=
   (match abs.writerHeld with | some w => [w] | none => []) ++ abs.waiters.map Prod.fst
 
-@[simp] theorem queuedLedgerCores_length (abs : RwLockState) :
-    (queuedLedgerCores abs).length = queuedWriterOffset abs + abs.waiters.length := by
-  unfold queuedLedgerCores queuedWriterOffset
-  cases abs.writerHeld <;> simp <;> omega
-
 /-- **WS-LC LC2.5**: the ticket being served has not been withdrawn.
 
 A **block-boundary** property, which is why it lives in `queuedSim`
@@ -1611,21 +1606,6 @@ theorem queuedSim_liveCores_nodup {abs : RwLockState} {conc : QueuedRwLockConcre
     obtain ⟨e, heMem, heEq⟩ := List.mem_map.mp hMemW
     exact (hR4 e heMem).2 (by rw [hW, heEq])
 
-/-- **WS-RR RR6.6 / WS-LC LC2.5**: the number of **live** requests is the
-held writer plus the waiters.
-
-Read off conjunct 3 directly.  The *interval* width — `next_ticket -
-now_serving` — is no longer this number: it counts the withdrawn tickets
-too, which are outstanding until somebody passes them.  Stating the
-figure the spec is about, rather than the one the counters happen to
-give, is the whole content of the change. -/
-theorem queuedSim_outstanding {abs : RwLockState} {conc : QueuedRwLockConcrete}
-    (h : queuedSim abs conc) :
-    conc.liveLedger.length = queuedWriterOffset abs + abs.waiters.length := by
-  obtain ⟨_, _, hCores, _, _⟩ := h
-  have hLen := congrArg List.length hCores
-  simpa [queuedLedgerCores_length] using hLen
-
 /-- **WS-RR RR6.6 (unheld characterization)**: nothing is outstanding
 exactly when the spec has no writer and no waiters.
 
@@ -1704,26 +1684,6 @@ theorem queuedSim_writer_held {abs : RwLockState} {conc : QueuedRwLockConcrete}
   apply UInt64.toNat_inj.mp
   rw [this]
   decide
-
-/-- **WS-RR RR6.6 (head-waiter characterization)**: with no writer, the
-head of the queue holds the served ticket — so the core the spec would
-promote next is exactly the core the implementation admits next.
-
-This survives the withdrawal unchanged, and `queuedHeadLive` is why: the
-served ticket is never a tombstone, so the queue's head and the ledger's
-head are the same entry. -/
-theorem queuedSim_head_waiter {abs : RwLockState} {conc : QueuedRwLockConcrete}
-    (h : queuedSim abs conc) (hW : abs.writerHeld = none)
-    {c : CoreId} {m : AccessMode} {rest : List (CoreId × AccessMode)}
-    (hQ : abs.waiters = (c, m) :: rest) :
-    conc.ledger.head? = some (conc.nowServing.toNat, c) := by
-  obtain ⟨_, hWf, hCores, hHead, _⟩ := h
-  have hLiveHead : (conc.liveLedger.map Prod.snd).head? = some c := by
-    rw [hCores]; unfold queuedLedgerCores; rw [hW, hQ]; rfl
-  have hCoresHead : (conc.ledger.map Prod.snd).head? = some c := by
-    rw [List.head?_map] at hLiveHead ⊢
-    rw [← liveLedger_head?_eq hHead]; exact hLiveHead
-  exact ledger_head?_eq_of_core hWf hCoresHead
 
 /-- **Helper**: the writer part of `queuedLedgerCores` has length
 `queuedWriterOffset`. -/

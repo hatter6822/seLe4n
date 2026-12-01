@@ -1219,28 +1219,6 @@ def receiveReturnNotificationContext? (st : SystemState) (receiver : SeLe4n.Thre
     | none => none
   else none
 
-/-- The context a return writes is the notification context it may return. -/
-theorem receiveReturnNotificationContext?_of_receiveReturnContext? {st : SystemState}
-    {receiver : SeLe4n.ThreadId} {s : SeLe4n.SchedContextId}
-    (h : receiveReturnContext? st receiver = some s) :
-    receiveReturnNotificationContext? st receiver = some s := by
-  unfold receiveReturnContext? receiveReturnContextAt? at h
-  unfold receiveReturnNotificationContext?
-  split at h
-  · rename_i hB
-    simp only [hB, ↓reduceIte]
-    split at h
-    · split at h
-      · cases h
-      · rename_i h0
-        simp only [h0, ↓reduceIte]
-        unfold signalReturnContext? at h
-        split at h
-        · exact h
-        · cases h
-    · cases h
-  · cases h
-
 /-- **The return writes no scheduler field but a reschedule flag**: any
 projection of the scheduler that the flag write leaves alone, the return leaves
 alone. -/

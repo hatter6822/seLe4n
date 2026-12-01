@@ -25,32 +25,6 @@ namespace SeLe4n.Kernel
 open SeLe4n.Model
 open SeLe4n.Kernel.Concurrency (CoreId)
 
-/-- **The queue labels hold at the reply step's state** (WS-SX SX32, the state a
-refused receive reports, WS-SX SX33): the reply leg, the pop, the transfer and
-the caller's answer write no endpoint queue and no waiter's IPC state. -/
-theorem QueueLabelsFrame.replyRecvReplyStep {answer : Option Architecture.FaultReplyOutcome}
-    {tid : SeLe4n.ThreadId} {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId}
-    {msg : IpcMessage} {grant : Bool} {c : CoreId} {st st1 : SystemState}
-    {sgi : Option (CoreId × Concurrency.SgiKind)}
-    {r : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)} {st1q : SystemState}
-    (hInv : st.objects.invExt)
-    (hR : _root_.SeLe4n.Kernel.endpointReplyOnCore tid prevCaller msg c st = (st1, .ok sgi))
-    (hPop : _root_.SeLe4n.Kernel.replyRecvPopDonation rid prevCaller st1 = .ok (r, st1q)) :
-    QueueLabelsFrame st (replyRecvReplyStepState answer st tid grant rid prevCaller st1) := by
-  have A := QueueLabelsFrame.endpointReplyOnCore (replier := tid) (target := prevCaller)
-    (msg := msg) (c := c) hInv
-  rw [hR] at A
-  obtain ⟨⟨xs, st1p⟩, hX⟩ := replyRecvReplyTransfer_ok answer st tid prevCaller grant st1q
-  rw [replyRecvReplyStepState_eq_of_ok hPop hX]
-  have F0 := RecordsFrame.replyRecvPopDonation A.invExt hPop
-  have F1 := F0.trans (RecordsFrame.receiveTransferCaps F0.invExt
-    (by rw [replyRecvReplyTransfer_eq_receiveTransferCaps] at hX; exact hX))
-  have FA : QueueLabelsFrame st1p (replyRecvAnswerCaller answer st1p prevCaller xs.capInfo) := by
-    cases answer with
-    | none => exact .of_frame (RecordsFrame.stageDeliveredMessage _ prevCaller xs.capInfo F1.invExt)
-    | some o => exact QueueLabelsFrame.faultReplyApplyOnCore _ prevCaller o F1.invExt
-  exact (A.trans (.of_frame F1)).trans FA
-
 namespace QueueLabelsGrowFrame
 
 /-- **The reply-receive blocks at most its server, on its endpoint.** -/
@@ -121,19 +95,6 @@ end QueueLabelsGrowFrame
 namespace QueueLabelsStage
 
 variable {ctx : LabelingContext}
-
-/-- **A reply-receive admitted by its gate carries the waiters' labels**: the
-receive leg's gate, two-way, gives the server the endpoint's label. -/
-theorem replyRecvTransferOnCore {epId : SeLe4n.ObjId} {tid : SeLe4n.ThreadId}
-    {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId} {label : Nat} {msg : IpcMessage}
-    {grant : Bool} {c : CoreId} {st st' : SystemState} {summary : CapTransferSummary}
-    (hInv : st.objects.invExt)
-    (hGate : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = true)
-    (h : _root_.SeLe4n.Kernel.replyRecvTransferOnCore epId tid rid prevCaller label msg
-      grant c st = .ok (summary, st')) : QueueLabelsStage ctx st st' := by
-  replace h := (_root_.SeLe4n.Kernel.replyRecvTransferOnCore_ok h).2
-  exact (QueueLabelsGrowFrame.endpointReplyRecvAnsweringOnCore hInv h).stage
-    (endpointFlowGate_implies_eq ctx epId _ _ hGate).symm
 
 end QueueLabelsStage
 

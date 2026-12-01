@@ -1143,16 +1143,6 @@ theorem rpi5DeploymentBootStateAt_invariantBridge (v : BCM2712Config) (hv : v.Ad
 -- WS-BP BP4.4 — the configuration the device tree yields is this deployment's
 -- ============================================================================
 
-/-- **WS-BP BP4.4**: the device-tree bridge, given this deployment's caller half,
-    yields exactly `rpi5PlatformConfigFor` of the board's own account — so every
-    theorem above, stated over an arbitrary account, is a theorem about what the
-    hardware entry boots. -/
-theorem rpi5PlatformConfigFromDtb_deployment_ok (blob : ByteArray) (config : PlatformConfig)
-    (h : rpi5PlatformConfigFromDtb blob rpi5InitialObjectsFor none = .ok config) :
-    config = rpi5PlatformConfigFor config.machineConfig := by
-  obtain ⟨dt, -, rfl⟩ := rpi5PlatformConfigFromDtb_ok_eq_fromDeviceTree _ _ _ _ h
-  rfl
-
 -- ============================================================================
 -- WS-BP BP4.7 — the RAM the boot maps is the RAM the root task owns
 -- ============================================================================

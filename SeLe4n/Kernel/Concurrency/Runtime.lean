@@ -484,29 +484,6 @@ it is decoded and its `some` is never built (WS-ZA). -/
   | some tid => switchToThreadHw tid c
   | none     => clearCurrentThreadHw c
 
-/-- **WS-RR RR7.26**: the running case is the typed switch. -/
-theorem recordCurrentThreadHw_some (tid : SeLe4n.ThreadId) (c : CoreId) :
-    recordCurrentThreadHw (some tid) c = switchToThreadHw tid c := rfl
-
-/-- **WS-RR RR7.26**: the vacated case clears the mirror — it is **not** a
-no-op, which is the property the wiring depends on. -/
-theorem recordCurrentThreadHw_none (c : CoreId) :
-    recordCurrentThreadHw none c = clearCurrentThreadHw c := rfl
-
-/-- **WS-RR RR7.26**: the sentinel a cleared mirror carries is exactly the value
-`switchToThreadHw` refuses, so "no current thread" and "thread `u64::MAX`" can
-never be confused at the seam. -/
-theorem noCurrentThreadHw_not_writable_as_thread (tid : SeLe4n.ThreadId)
-    (h : UInt64.ofNat tid.toNat = noCurrentThreadHw)
-    (hFits : tid.toNat < UInt64.size) :
-    ¬ tid.toNat < switchToThreadHwTidBound := by
-  unfold noCurrentThreadHw switchToThreadHwTidBound at *
-  have : tid.toNat = UInt64.size - 1 := by
-    have := congrArg UInt64.toNat h
-    simpa [UInt64.toNat_ofNat, Nat.mod_eq_of_lt hFits,
-      Nat.mod_eq_of_lt (by omega : UInt64.size - 1 < UInt64.size)] using this
-  omega
-
 /-- **WS-RR RR7.26**: decode the raw core id a per-core kernel entry is invoked
 with into a typed `CoreId`, or `none` when it names no core the model has.
 
@@ -523,11 +500,6 @@ core for, and the core it yields is the one the verified step used. -/
 @[simp] theorem coreIdOfUInt64?_eq_some (coreId : UInt64) (h : coreId.toNat < numCores) :
     coreIdOfUInt64? coreId = some ⟨coreId.toNat, h⟩ := by
   unfold coreIdOfUInt64?; rw [dif_pos h]
-
-/-- **WS-RR RR7.26**: and refuses the rest. -/
-@[simp] theorem coreIdOfUInt64?_eq_none (coreId : UInt64) (h : ¬ coreId.toNat < numCores) :
-    coreIdOfUInt64? coreId = none := by
-  unfold coreIdOfUInt64?; rw [dif_neg h]
 
 /-- **WS-BP BP7.3**: save the frame a per-core entry captured into the core its
 raw id names — nothing when the id names no core, exactly as the verified steps
@@ -789,44 +761,6 @@ theorem dedupCrossCoreSgis_subset (sgis : List (CoreId × SgiKind)) :
   rcases dedupFold_mem sgis [] x hx with hAcc | hL
   · simp at hAcc
   · exact hL
-
-/-- **WS-SM SM5.F.4** (fold-frame helper): the dedup fold preserves core-distinctness —
-    if the seed accumulator's target cores are `Nodup`, so are the result's.  The
-    workhorse of `dedupCrossCoreSgis_nodup_cores`. -/
-private theorem dedupFold_nodup_cores (l : List (CoreId × SgiKind)) :
-    ∀ (acc : List (CoreId × SgiKind)), (acc.map (·.1)).Nodup →
-      ((l.foldl (fun acc s => if acc.any (fun a => a.1 == s.1) then acc else acc ++ [s])
-        acc).map (·.1)).Nodup := by
-  induction l with
-  | nil => intro acc hacc; exact hacc
-  | cons head tail ih =>
-    intro acc hacc
-    simp only [List.foldl_cons]
-    apply ih
-    by_cases hc : (acc.any (fun a => a.1 == head.1)) = true
-    · rw [if_pos hc]; exact hacc
-    · rw [if_neg hc, List.map_append, List.nodup_append]
-      refine ⟨hacc, by simp, ?_⟩
-      intro a ha b hb
-      simp only [List.map_cons, List.map_nil, List.mem_singleton] at hb
-      subst hb
-      rw [List.mem_map] at ha
-      obtain ⟨entry, hEntry, hEq⟩ := ha
-      intro hContra
-      have hCore : entry.1 = head.1 := hEq.trans hContra
-      have hAny : acc.any (fun a => a.1 == head.1) = true := by
-        rw [List.any_eq_true]
-        exact ⟨entry, hEntry, by rw [hCore]; exact beq_self_eq_true _⟩
-      exact absurd hAny hc
-
-/-- **WS-SM SM5.F.4**: a deduped SGI list pokes each target core **at most once** — its
-    target cores are pairwise distinct.  Together with `dedupCrossCoreSgis_subset` (no SGI
-    the boost did not request) this is the full coalescing guarantee: a per-core boost
-    *chain* that names the same remote home core on two links fires exactly one
-    `.reschedule` IPI there, never a redundant cross-core poke (no IPI storm). -/
-theorem dedupCrossCoreSgis_nodup_cores (sgis : List (CoreId × SgiKind)) :
-    ((dedupCrossCoreSgis sgis).map (·.1)).Nodup :=
-  dedupFold_nodup_cores sgis [] (by simp)
 
 /-- The dedup fold leaves a list whose cores are already distinct as it is. -/
 private theorem dedupFold_of_nodup (l : List (CoreId × SgiKind)) :
@@ -1173,22 +1107,6 @@ def perCoreStatsSelect (s : PerCoreStatsSnapshot) (selector : UInt64) : UInt64 :
   | 4 => if perCoreStatsPlausible s then 1 else 0
   | _ => perCoreStatsRefused
 
-theorem perCoreStatsSelect_plausible (s : PerCoreStatsSnapshot) :
-    perCoreStatsSelect s 4 = if perCoreStatsPlausible s then 1 else 0 := rfl
-
-/-- The verdict word is `1` exactly when the predicate holds of the snapshot —
-the relation the gate reads off the log, beside the words it was decided on. -/
-theorem perCoreStatsSelect_plausible_iff (s : PerCoreStatsSnapshot) :
-    perCoreStatsSelect s 4 = 1 ↔ perCoreStatsPlausible s = true := by
-  rw [perCoreStatsSelect_plausible]
-  cases perCoreStatsPlausible s <;> simp
-
-/-- A selector the seam does not define is refused, whatever the snapshot. -/
-theorem perCoreStatsSelect_refused (s : PerCoreStatsSnapshot) (selector : UInt64)
-    (h : 4 < selector.toNat) : perCoreStatsSelect s selector = perCoreStatsRefused := by
-  unfold perCoreStatsSelect
-  split <;> first | rfl | omega
-
 theorem perCoreStatsRefused_ne_zero : perCoreStatsRefused ≠ 0 := by decide
 
 theorem perCoreStatsRefused_ne_one : perCoreStatsRefused ≠ 1 := by decide
@@ -1201,18 +1119,6 @@ Rust-side counters tolerates, the counters being monotone. -/
 def perCoreStatsComponent (core : CoreId) (selector : UInt64) : BaseIO UInt64 := do
   let s ← perCoreStats core
   pure (perCoreStatsSelect s selector)
-
-/-- `perCoreStatsComponent` is one `perCoreStats` read projected, and nothing
-else: the marker a refactor cannot quietly replace the reader with a second
-table of accessors. -/
-theorem perCoreStatsComponent_def (core : CoreId) (selector : UInt64) :
-    perCoreStatsComponent core selector =
-      (do let s ← perCoreStats core; pure (perCoreStatsSelect s selector)) := rfl
-
-/-- The verdict word is the predicate, decided on one read. -/
-theorem perCoreStatsComponent_plausible (core : CoreId) :
-    perCoreStatsComponent core 4 =
-      (do let s ← perCoreStats core; pure (if perCoreStatsPlausible s then 1 else 0)) := rfl
 
 /-- **WS-BP BP8.5** (the export): `perCoreStatsComponent` at the core the raw
 id names, decoded as every per-core entry decodes it (`coreIdOfUInt64?`), or
@@ -1232,20 +1138,5 @@ def perCoreStatsComponentExport (coreId selector : UInt64) : BaseIO UInt64 :=
   match coreIdOfUInt64? coreId with
   | some core => perCoreStatsComponent core selector
   | none => pure perCoreStatsRefused
-
-/-- The export at a core the model has is the typed reader at that core. -/
-theorem perCoreStatsComponentExport_of_core (coreId selector : UInt64)
-    (h : coreId.toNat < numCores) :
-    perCoreStatsComponentExport coreId selector =
-      perCoreStatsComponent ⟨coreId.toNat, h⟩ selector := by
-  unfold perCoreStatsComponentExport
-  rw [coreIdOfUInt64?_eq_some coreId h]
-
-/-- …and at a core it does not have it reads nothing and refuses. -/
-theorem perCoreStatsComponentExport_refused (coreId selector : UInt64)
-    (h : ¬ coreId.toNat < numCores) :
-    perCoreStatsComponentExport coreId selector = pure perCoreStatsRefused := by
-  unfold perCoreStatsComponentExport
-  rw [coreIdOfUInt64?_eq_none coreId h]
 
 end SeLe4n.Kernel.Concurrency

@@ -701,33 +701,6 @@ theorem schedLockSet_receiveCancellingHolder_coversWrites (endpointId : SeLe4n.O
 -- a hand-kept figure beside a growing family drifts on contact, and this one
 -- already had — it read `eight` at fourteen.)
 
-/-- **Cut C6a**: an under-declared run segment is REFUTED by a step that moved
-that core's run queue.
-
-The direction the whole family exists for: a footprint that omits a core the
-transition writes is false, and everything built on it — the 2PL serialisation
-results, `boundedWait_under_2pl`, the CC-5 contention bound — is then *silent*
-about that core rather than conservative. -/
-theorem not_footprintCoversWrites_of_runQueue_moved (S : LockSet)
-    (st st' : SystemState) (d : CoreId)
-    (hAbsent : (LockKey.runQueue d, AccessMode.write) ∉ S.pairs)
-    (hMoved : st'.scheduler.runQueueOnCore d ≠ st.scheduler.runQueueOnCore d) :
-    ¬ footprintCoversWrites S st st' :=
-  fun h => hMoved (h.2.1 d hAbsent).1
-
-/-- **Cut C6a**: and an under-declared replenish segment is refuted the same way.
-
-Stated separately because it is the clause SM8.B's confinement cannot supply —
-`observableSlotsConfinedToCores` covers six per-core slots and the replenish
-queue is not one of them — so an arm whose replenish frame were missing would
-have no route to the obligation at all rather than a weaker one. -/
-theorem not_footprintCoversWrites_of_replenish_moved (S : LockSet)
-    (st st' : SystemState) (d : CoreId)
-    (hAbsent : (LockKey.replenishQueue d, AccessMode.write) ∉ S.pairs)
-    (hMoved : st'.scheduler.replenishQueueOnCore d ≠ st.scheduler.replenishQueueOnCore d) :
-    ¬ footprintCoversWrites S st st' :=
-  fun h => hMoved (h.2.2 d hAbsent)
-
 -- ============================================================================
 -- §8  The SchedContext arms
 -- ============================================================================
@@ -1049,16 +1022,6 @@ theorem schedLockSet_cspaceDeleteSlotZombie_coversWrites (ec : CoreId) (addr : C
       (cspaceDeleteSlotFinalising_framed_of_cores_nil ec addr st st' hInv h hC).1
   · rw [hC] at hS
     exact schedLockSet_capabilityDestroyOnCore_coversWrites st st' S hS
-
-/-- **The space change's footprint covers its writes**: through the zombie
-delete its steps are finalising deletes, finalisations and the slot copies, and
-the footprint names every scheduler-domain lock. -/
-theorem schedLockSet_copyThreadSpacesZombie_coversWrites (ec : CoreId)
-    (vtid : SeLe4n.ValidThreadId) (cnSrc vrSrc : CSpaceAddr) (cnData : UInt64) (fhSrc : CSpaceAddr) (st st' : SystemState) (S : LockSet)
-    (hS : LockSet.ofList? (schedLockSet_capabilityDestroyOnCore Concurrency.allCores) = some S)
-    (_h : copyThreadSpacesZombie ec st vtid cnSrc vrSrc cnData fhSrc = .ok st') :
-    footprintCoversWrites S st st' :=
-  schedLockSet_capabilityDestroyOnCore_coversWrites st st' S hS
 
 /-- **The revocation's footprint covers its writes**: each of its steps is a
 finalising delete, and the footprint names every scheduler-domain lock. -/

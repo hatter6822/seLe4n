@@ -208,25 +208,6 @@ theorem installIrqNodes_threadStarted {n : Nat} {ist : IntermediateState}
   ⟨(installIrqNodes_runnableOnSomeCore hFresh t).trans h.1,
     by rw [installIrqNodes_getTcb? hFresh]; exact h.2⟩
 
-/-- The install keeps the thread-state classification: it stores no thread and
-writes no scheduler field. -/
-theorem installIrqNodes_threadStateConsistent {n : Nat} {ist : IntermediateState}
-    (hFresh : irqNodesFresh n ist.state = true)
-    (h : SeLe4n.Kernel.threadStateConsistent ist.state) :
-    SeLe4n.Kernel.threadStateConsistent (installIrqNodes n ist).state := by
-  intro oid tcb hO
-  have hT : ist.state.objects[oid]? = some (.tcb tcb) := by
-    rcases installIrqNodes_objects_cases hFresh oid with e | ⟨-, e⟩
-    · rw [← e]; exact hO
-    · rw [e] at hO; cases hO
-  have hE : SeLe4n.Kernel.inferThreadState (installIrqNodes n ist).state ⟨oid.toNat⟩ tcb =
-      SeLe4n.Kernel.inferThreadState ist.state ⟨oid.toNat⟩ tcb := by
-    unfold SeLe4n.Kernel.inferThreadState SeLe4n.Kernel.threadQueuedOnSomeCore
-      SeLe4n.Kernel.threadRunningOnSomeCore
-    rw [installIrqNodes_runnableOnSomeCore hFresh]
-    simp only [SeLe4n.Kernel.runningOnSomeCore, installIrqNodes_scheduler]
-  rw [hE]; exact h oid tcb hT
-
 /-- The install keeps the labeling's declared witnesses installed. -/
 theorem installIrqNodes_declaredWitnessesInstalled {n : Nat} {ist : IntermediateState}
     (hFresh : irqNodesFresh n ist.state = true) (ctx : SeLe4n.Kernel.LabelingContext) :

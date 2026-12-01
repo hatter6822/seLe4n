@@ -1132,36 +1132,6 @@ theorem receiveReturnSchedContext_receiveEntryFacts (blocks : Bool) {stC : Syste
       ((SystemState.getTcb?_eq_some_iff _ _ _).mp hy)
     exact ⟨x, (SystemState.getTcb?_eq_some_iff _ _ _).mpr hx, by rcases hxy with h | h <;> (subst x; exact hA)⟩
 
-/-- **The run queues agree at the reply step's state** (WS-SX SX32, the state a
-refused receive reports, WS-SX SX33): the reply leg, the pop and the transfer
-are stages, and the caller's answer, to a caller the reply leg woke, an entry
-stage. -/
-theorem replyRecvReplyStep_runQueueEntryStage {answer : Option Architecture.FaultReplyOutcome}
-    {tid : SeLe4n.ThreadId} {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId}
-    {msg : IpcMessage} {grant : Bool} {c : Concurrency.CoreId} {st st1 : SystemState}
-    {sgi : Option (Concurrency.CoreId × Concurrency.SgiKind)}
-    {r : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)} {st1q : SystemState}
-    (hInv : st.objects.invExt) (hRf : st.runQueueRefined) (hD : st.currentDequeuedUnique)
-    (hR : endpointReplyOnCore tid prevCaller msg c st = (st1, .ok sgi))
-    (hPop : replyRecvPopDonation rid prevCaller st1 = .ok (r, st1q)) :
-    SystemState.RunQueueEntryStage st (replyRecvReplyStepState answer st tid grant rid prevCaller st1) := by
-  have hOk : (endpointReplyOnCore tid prevCaller msg c st).2 = .ok sgi := by rw [hR]
-  obtain ⟨-, tcb', ep, ex, -, hL, hS, -⟩ := endpointReplyOnCore_ok_decompose _ _ _ _ _ hOk
-  have hNIp : isIdleThreadId prevCaller = false :=
-    notIdle_of_blocked hD (getTcb?_of_lookupTcb _ _ _ hL) (by rw [hS]; exact fun h => by cases h)
-  have hRdy1 : st1.readyOrAbsent prevCaller := fun x hx =>
-    endpointReplyOnCore_ok_target_ready _ _ _ _ _ hInv hOk (by rw [hR]; exact hx)
-  have hE := endpointReplyOnCore_runQueueStage tid prevCaller msg c st
-    (blockedCurrentNowhere_of_currentDequeuedUnique hD)
-  rw [hR] at hE
-  obtain ⟨⟨xs, st1p⟩, hX⟩ := replyRecvReplyTransfer_ok answer st tid prevCaller grant st1q
-  rw [replyRecvReplyStepState_eq_of_ok hPop hX]
-  rw [replyRecvReplyTransfer_eq_receiveTransferCaps] at hX
-  have hPopS := (replyRecvPopDonation_runQueueStage hPop).trans (receiveTransferCaps_runQueueStage hX)
-  obtain ⟨hI1, hR1⟩ := hE.1.links hInv hRf
-  exact (hE.trans hPopS).entry.trans (replyRecvAnswerCaller_runQueueEntryStage answer st1p prevCaller
-    xs.capInfo ((hPopS.2.2 hI1 hR1).readyOrAbsent hRdy1) hNIp)
-
 /-- `ReplyRecv`: the reply, the donation pop, then a receive on the same core by
 the same current thread.  The reply and the pop keep every endpoint head
 wakeable and the caller current, so the receive half is a kernel entry.  The

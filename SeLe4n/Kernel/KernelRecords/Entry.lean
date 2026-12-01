@@ -76,56 +76,9 @@ theorem scheduleDomainOnCore {st st' : SystemState} {c : CoreId} (hInv : st.obje
     · cases h
       exact of_objects_eq hInv rfl rfl
 
-/-- The reschedule interrupt's step. -/
-theorem perCoreRescheduleStep (st : SystemState) (coreId : UInt64) (hInv : st.objects.invExt) :
-    RecordsFrame st (_root_.SeLe4n.Kernel.perCoreRescheduleStep st coreId) := by
-  unfold _root_.SeLe4n.Kernel.perCoreRescheduleStep
-  split
-  · split
-    · rename_i hR; exact handleRescheduleSgiOnCore hInv hR
-    · exact refl hInv
-  · exact refl hInv
-
-/-- The lazy FP/SIMD switch writes the previous owner's saved FP context and the
-core's owner slot. -/
-theorem fpAccessOnCore (st : SystemState) (c : CoreId) (live : Option FpContext)
-    (hInv : st.objects.invExt) : RecordsFrame st (Architecture.fpAccessOnCore st c live).2 := by
-  have hSet : ∀ (s : SystemState) (t? : Option SeLe4n.ThreadId), RecordsFrame st s →
-      RecordsFrame st (Architecture.setFpOwner s c t?) := fun s _ F =>
-    F.trans (of_objects_eq F.invExt rfl rfl)
-  unfold Architecture.fpAccessOnCore
-  split
-  · exact refl hInv
-  · split
-    · exact refl hInv
-    · split
-      · exact refl hInv
-      · split
-        · exact refl hInv
-        · dsimp only
-          apply hSet
-          split
-          · unfold Architecture.writeFpContextToTcb
-            exact updateTcb _ _ hInv fun _ => rfl
-          · exact refl hInv
-
 end RecordsFrame
 
 namespace RecordsStage
-
-/-- The per-core timer step: the boot core's clock, the tick, the domain
-accounting. -/
-theorem perCoreTimerTickStep (st : SystemState) (coreId : UInt64) :
-    RecordsStage st (_root_.SeLe4n.Kernel.perCoreTimerTickStep st coreId).1 := by
-  by_cases hc : coreId.toNat < Concurrency.numCores
-  · rw [perCoreTimerTickStep_valid_core st coreId hc]
-    have hClk : RecordsStage st (tickClockedState st ⟨coreId.toNat, hc⟩) :=
-      of_frameK fun h => RecordsFrame.of_objects_eq h (tickClockedState_objects _ _)
-        (by unfold tickClockedState; split <;> rfl) (by unfold tickClockedState; split <;> rfl)
-    exact (hClk.trans (timerTickOnCore _ _)).trans
-      (of_frameK fun h => RecordsFrame.scheduleDomainOnCore h (scheduleDomainOnCore_eq_state _ _))
-  · rw [perCoreTimerTickStep_invalid_core st coreId hc]
-    exact refl _
 
 end RecordsStage
 
@@ -139,47 +92,6 @@ theorem RecordsStage.entryTail (st : SystemState) (coreId : UInt64) :
     (RecordsStage.of_frameK fun h => RecordsFrame.clearLedgers _ h)
 
 /-! ### The timer, reschedule and FP/SIMD entries -/
-
-/-- **The timer entry's committed state keeps the records**: the trap-frame
-save, the tick, the residency settlement, the activation and the ledger drains. -/
-theorem perCoreTimerTickEntryState_recordsStage (coreId : UInt64)
-    (frame : Option Architecture.InFlightContext) (st : SystemState) :
-    RecordsStage st (Architecture.clearIcacheMaintenance
-      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
-        ((timerTickBracket coreId).run
-          (Concurrency.saveCapturedTrapFrameAt st coreId frame)).2 coreId) coreId))) :=
-  ((RecordsStage.of_frameK fun h => RecordsFrame.saveCapturedTrapFrameAt st coreId frame h).trans
-    (RecordsStage.perCoreTimerTickStep _ coreId)).trans (RecordsStage.entryTail _ coreId)
-
-/-- **The reschedule entry's committed state keeps the records** (the secondary
-core's first entry is this one). -/
-theorem perCoreRescheduleEntryState_recordsStage (coreId : UInt64)
-    (frame : Option Architecture.InFlightContext) (st : SystemState) :
-    RecordsStage st (Architecture.clearIcacheMaintenance
-      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
-        ((rescheduleBracket coreId).run
-          (Concurrency.saveCapturedTrapFrameAt st coreId frame)).2 coreId) coreId))) :=
-  ((RecordsStage.of_frameK fun h => RecordsFrame.saveCapturedTrapFrameAt st coreId frame h).trans
-    (RecordsStage.of_frameK fun h => RecordsFrame.perCoreRescheduleStep _ coreId h)).trans
-    (RecordsStage.entryTail _ coreId)
-
-/-- **The FP/SIMD entry's committed state keeps the records.** -/
-theorem fpAccessEntryState_recordsStage (coreId : UInt64)
-    (frame : Option Architecture.InFlightContext) (live : Option FpContext)
-    (st : SystemState) :
-    RecordsStage st (activateThreadAt (PriorityInheritance.settleResidencyAt (fpAccessEntryStep
-      (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId live).2 coreId) coreId) := by
-  refine (RecordsStage.of_frameK fun h =>
-    RecordsFrame.saveCapturedTrapFrameAt st coreId frame h).trans ?_
-  refine RecordsStage.trans ?_ (RecordsStage.of_frameK fun h => RecordsFrame.activateThreadAt _ coreId h)
-  refine RecordsStage.trans ?_
-    (RecordsStage.of_frameK fun h => RecordsFrame.settleResidencyAt _ coreId h)
-  unfold fpAccessEntryStep
-  split
-  · exact RecordsStage.refl _
-  · exact RecordsStage.of_frameK fun h =>
-      (RecordsFrame.fpAccessOnCore _ _ live h).trans
-        (RecordsFrame.dispatchVacatedCore _ _ (RecordsFrame.fpAccessOnCore _ _ live h).invExt)
 
 /-! ### The interrupt entry -/
 
@@ -212,13 +124,6 @@ theorem interruptEntryState_recordsStage (coreId intId : UInt64)
 /-- Every core's current thread is `.ready` in IPC. -/
 def CurrentReady (st : SystemState) : Prop :=
   ∀ c t, st.scheduler.currentOnCore c = some t → CallerReady st t
-
-/-- Between scheduling points every current thread is runnable, so `.ready`. -/
-theorem currentReady_of_currentDequeuedUnique {st : SystemState} (h : st.currentDequeuedUnique) :
-    CurrentReady st := fun c t hc => by
-  rcases (h.current c t hc).2.2 with h' | ⟨tcb, hT, hR⟩
-  · cases h'
-  · exact ⟨tcb, (SystemState.getTcb?_eq_some_iff _ _ _).mp hT, hR.1⟩
 
 /-- A TCB write that keeps the IPC state keeps a thread `.ready`. -/
 theorem CallerReady.updateTcb {st : SystemState} {t u : SeLe4n.ThreadId} {f : TCB → TCB}
@@ -317,17 +222,6 @@ theorem RecordsStage.faultEntryStep (lctx : LabelingContext) (st : SystemState)
     · exact refl _
   · exact refl _
 
-theorem RecordsStage.unknownSyscallEntryStep (lctx : LabelingContext) (st : SystemState)
-    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64)
-    (hQ : queueHeadBlockedConsistent st) (hCR : CurrentReady st) :
-    RecordsStage st (_root_.SeLe4n.Kernel.unknownSyscallEntryStep lctx st ectx w coreId).2 := by
-  unfold _root_.SeLe4n.Kernel.unknownSyscallEntryStep
-  split
-  · split
-    · exact faultEntryDeliver lctx st _ (unknownSyscallContext ectx) w _ hQ hCR
-    · exact refl _
-  · exact refl _
-
 /-- **The fault entry's committed state keeps the records**, from the queue
 heads and the running threads of the state the step runs from. -/
 theorem faultEntryState_recordsStage (lctx : LabelingContext) (coreId : UInt64)
@@ -342,21 +236,5 @@ theorem faultEntryState_recordsStage (lctx : LabelingContext) (coreId : UInt64)
   ((RecordsStage.of_frameK fun h =>
     RecordsFrame.saveCapturedTrapFrameAt st coreId (some frame) h).trans
     (RecordsStage.faultEntryStep lctx _ ectx w coreId hQ hCR)).trans (RecordsStage.entryTail _ coreId)
-
-/-- **The unknown-syscall entry's committed state keeps the records.** -/
-theorem unknownSyscallEntryState_recordsStage (lctx : LabelingContext) (coreId : UInt64)
-    (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
-    (w : FaultRegisterWindow) (st : SystemState)
-    (hQ : queueHeadBlockedConsistent (Concurrency.saveCapturedSyscallFrameAt st coreId (some frame)))
-    (hCR : CurrentReady (Concurrency.saveCapturedSyscallFrameAt st coreId (some frame))) :
-    RecordsStage st (Architecture.clearIcacheMaintenance
-      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
-        (unknownSyscallEntryStep lctx
-        (Concurrency.saveCapturedSyscallFrameAt st coreId (some frame)) ectx w coreId).2
-        coreId) coreId))) :=
-  ((RecordsStage.of_frameK fun h =>
-    RecordsFrame.saveCapturedSyscallFrameAt st coreId (some frame) h).trans
-    (RecordsStage.unknownSyscallEntryStep lctx _ ectx w coreId hQ hCR)).trans
-    (RecordsStage.entryTail _ coreId)
 
 end SeLe4n.Kernel

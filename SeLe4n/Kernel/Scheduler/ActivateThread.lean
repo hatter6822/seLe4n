@@ -265,12 +265,6 @@ theorem activateThreadOnCore_objects (st : SystemState) (c : CoreId) :
   · exact Or.inl rfl
   · exact Or.inr ⟨tid, hC, completeCurrentYield_objects st c tid ⟨k⟩⟩
 
-/-- Every field of the machine but the register banks is its input's. -/
-theorem activateThreadOnCore_machine_eq_regs (st : SystemState) (c : CoreId) :
-    (activateThreadOnCore st c).machine = { st.machine with
-      coreRegs := (activateThreadOnCore st c).machine.coreRegs } := by
-  rcases activateThreadOnCore_machine st c with h | ⟨w, h⟩ <;> rw [h] <;> rfl
-
 /-- No core's bank but `c`'s is written. -/
 theorem activateThreadOnCore_regsOnCore_ne (st : SystemState) (c d : CoreId) (h : d ≠ c) :
     (activateThreadOnCore st c).machine.regsOnCore d = st.machine.regsOnCore d := by

@@ -314,13 +314,6 @@ open SeLe4n.Model.SystemState in
 -- (`blockedOnReplyHasTarget` / `pendingReceiveReplyWellFormed` / `donationOwnerUnique`).  These are
 -- consumed by the cross-core receive/reply bundles' Send-rendezvous (wake) and block (deschedule) legs.
 
-/-- `removeRunnableOnCore` preserves `pendingReceiveReplyWellFormed` (objects unchanged). -/
-theorem removeRunnableOnCore_preserves_pendingReceiveReplyWellFormed
-    (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId)
-    (h : pendingReceiveReplyWellFormed st) :
-    pendingReceiveReplyWellFormed (removeRunnableOnCore st tid c) :=
-  pendingReceiveReplyWellFormed_of_objectsAgreeOffRunLinks (removeRunnableOnCore_objectsAgreeOffRunLinks _ _ _) h
-
 /-! ### WS-RR RR8.16 (`v0.35.189`) — `wakeThread_sameSchedContextBindings_of_ready` moved
 
 The third frame this cut relocated, for the reason the two above name: it is a

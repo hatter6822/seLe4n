@@ -359,23 +359,6 @@ theorem preemptCurrentOnCore_stateMono (st : SystemState) (c : Concurrency.CoreI
             (SystemState.runEnqueueOnCore_objectsAgreeOffRunLinks _ _ _ _))
       · exact SystemState.StateMono.refl _
 
-/-- **The preemption opens core `c`'s preemption point**: it puts `c`'s outgoing
-thread back on `c`'s queue while that thread stays current. -/
-theorem preemptCurrentOnCore_runQueueWindowStage (st : SystemState) (c : Concurrency.CoreId)
-    (incoming : SeLe4n.ThreadId) :
-    SystemState.RunQueueWindowStage (.preempt c) st (preemptCurrentOnCore st c incoming) := by
-  unfold preemptCurrentOnCore
-  split
-  · exact SystemState.RunQueueWindowStage.refl _ _
-  · rename_i prev hCur
-    split
-    · exact SystemState.RunQueueWindowStage.refl _ _
-    · split
-      · rename_i prevTcb h _
-        exact ((RunQueueStage.rewriteObject_tcb h (fun _ => by rfl) _).window _).trans
-          (SystemState.RunQueueWindowStage.requeueCurrent _ c prev _ hCur)
-      · exact SystemState.RunQueueWindowStage.refl _ _
-
 /-- Clearing a core's reschedule flag writes neither objects nor run queues. -/
 theorem _root_.SeLe4n.Model.SystemState.RunQueueStage.clearReschedulePendingOnCore
     (st : SystemState) (c : Concurrency.CoreId) :

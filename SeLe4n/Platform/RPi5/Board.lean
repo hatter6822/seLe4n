@@ -694,11 +694,6 @@ theorem rpi5MemoryMapForConfig_ram_below_devices (v : BCM2712Config) (hv : v.Adm
 theorem rpi5MachineConfigForVariant_default :
     rpi5MachineConfigForVariant bcm2712DefaultConfig = rpi5MachineConfig := rfl
 
-/-- Every member declares the BCM2712's four PEs — the fact the binding's
-`bindMachineConfig_declaredCoreCount` obligation is discharged by. -/
-theorem rpi5MachineConfigForVariant_declaredCoreCount (v : BCM2712Config) :
-    (rpi5MachineConfigForVariant v).declaredCoreCount = 4 := rfl
-
 /-- Every member has the BCM2712's physical address width. -/
 theorem rpi5MachineConfigForVariant_physicalAddressWidth (v : BCM2712Config) :
     (rpi5MachineConfigForVariant v).physicalAddressWidth =
@@ -885,19 +880,6 @@ theorem rpi5VariantFor_covers_of_getLast? (board : SeLe4n.MachineConfig) (v : BC
     SeLe4n.Platform.Boot.machineConfigCovers board
       (rpi5MachineConfigForVariant { v with lowRamTop := rpi5LowRamTopFor board }) = true :=
   ((mem_rpi5VariantsCoveredBy board v).mp (List.mem_of_getLast? h)).2
-
-/-- **PR #892 review round 2**: an account covering no variant binds the
-smallest — the fallback, stated. -/
-theorem rpi5RamVariantFor_of_uncovered (board : SeLe4n.MachineConfig)
-    (h : ∀ v ∈ rpi5Variants,
-      SeLe4n.Platform.Boot.machineConfigCovers board
-        (rpi5MachineConfigForVariant { v with lowRamTop := rpi5LowRamTopFor board }) = false) :
-    rpi5RamVariantFor board = rpi5SmallestVariant := by
-  unfold rpi5RamVariantFor
-  have hNil : rpi5VariantsCoveredBy board = [] :=
-    List.filter_eq_nil_iff.mpr (fun v hv hc => by rw [h v hv] at hc; exact Bool.false_ne_true hc)
-  rw [hNil]
-  rfl
 
 /- **Tombstone (WS-BP BP7.10)**: `rpi5VariantFor_of_uncovered` is
 `rpi5RamVariantFor_of_uncovered` above — the fallback picks the member; the

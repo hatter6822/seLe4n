@@ -83,18 +83,6 @@ def contextLendersLabelsEqual (ctx : LabelingContext) (st : SystemState) : Prop 
     OnContextStack st s r → st.getReply? r = some rep → rep.caller = some lender →
       ctx.threadLabelOf lender = ctx.objectLabelOf s.toObjId
 
-/-- **A state whose contexts head no stack has no lender**: the predicate holds
-outright (every boot state, every state before the first donating `Call`). -/
-theorem contextLendersLabelsEqual_of_no_stacks (ctx : LabelingContext) (st : SystemState)
-    (hNoHeads : ∀ (s : SeLe4n.SchedContextId) (sc : SchedContext),
-      st.getSchedContext? s = some sc → sc.scReply = none) :
-    contextLendersLabelsEqual ctx st := by
-  intro s r rep lender hOn
-  exfalso
-  induction hOn with
-  | head hSc hR => rw [hNoHeads _ _ hSc] at hR; cases hR
-  | lower _ _ _ ih => exact ih
-
 /-- A context's stack head. -/
 def contextStackHead (st : SystemState) (s : SeLe4n.SchedContextId) : Option SeLe4n.ReplyId :=
   (st.getSchedContext? s).bind (·.scReply)
@@ -192,56 +180,12 @@ structure contextStackViewsAgree (st st' : SystemState) : Prop where
 theorem contextStackViewsAgree.refl (st : SystemState) : contextStackViewsAgree st st :=
   ⟨fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl⟩
 
-theorem contextStackViewsAgree.trans {st st' st'' : SystemState}
-    (h1 : contextStackViewsAgree st st') (h2 : contextStackViewsAgree st' st'') :
-    contextStackViewsAgree st st'' :=
-  ⟨fun s => (h2.head s).trans (h1.head s), fun r => (h2.prev r).trans (h1.prev r),
-    fun r => (h2.caller r).trans (h1.caller r), fun x => (h2.binding x).trans (h1.binding x)⟩
-
 /-- **The frame keeps every binding word.** -/
 theorem contextStackViewsAgree.bindingShrink {st st' : SystemState}
     (h : contextStackViewsAgree st st') : bindingViewsShrink st st' :=
   bindingViewsShrink_of_objects fun x => .of_eq (h.binding x)
 
-theorem OnContextStackView.of_viewsAgree {st st' : SystemState} {s : SeLe4n.SchedContextId}
-    {r : SeLe4n.ReplyId} (h : contextStackViewsAgree st st') (hOn : OnContextStackView st' s r) :
-    OnContextStackView st s r := by
-  induction hOn with
-  | head hH => exact .head ((h.head s).symm.trans hH)
-  | lower _ hP ih => exact .lower ih ((h.prev _).symm.trans hP)
-
-/-- **The frame is a shrink.** -/
-theorem contextStacksShrink_of_viewsAgree {st st' : SystemState}
-    (h : contextStackViewsAgree st st') : contextStacksShrink st st' :=
-  fun _ r _ hOn hC => ⟨r, hOn.of_viewsAgree h, (h.caller r).symm.trans hC⟩
-
-theorem contextLendersLabelsEqual_of_viewsAgree {ctx : LabelingContext} {st st' : SystemState}
-    (hInv : contextLendersLabelsEqual ctx st) (h : contextStackViewsAgree st st') :
-    contextLendersLabelsEqual ctx st' :=
-  contextLendersLabelsEqual_of_shrink hInv (contextStacksShrink_of_viewsAgree h)
-
 /-! ### The chain frame, read for the lenders -/
-
-theorem contextStackHead_eq_stackHead (st : SystemState) (s : SeLe4n.SchedContextId) :
-    contextStackHead st s = (schedContextStackHead? st.objects[s.toObjId]?).bind id := by
-  unfold contextStackHead SystemState.getSchedContext? schedContextStackHead?
-  split <;> simp_all
-
-theorem replyStackPrev_eq_links (st : SystemState) (r : SeLe4n.ReplyId) :
-    replyStackPrev st r = (replyStackLinks? st.objects[r.toObjId]?).bind (·.1) := by
-  unfold replyStackPrev SystemState.getReply? replyStackLinks?
-  split <;> simp_all
-
-/-- **A chain frame that keeps every caller is a lenders frame.** -/
-theorem contextStackViewsAgree_of_chainFrame {st st' : SystemState}
-    (h : donationChainFrame st st') (hC : ∀ r, replyStackCaller st' r = replyStackCaller st r)
-    (hB : ∀ x : SeLe4n.ObjId, objBindingWords st'.objects[x]? = objBindingWords st.objects[x]?) :
-    contextStackViewsAgree st st' :=
-  ⟨fun s => by rw [contextStackHead_eq_stackHead, contextStackHead_eq_stackHead,
-      h.stackHeads s.toObjId],
-   fun r => by rw [replyStackPrev_eq_links, replyStackPrev_eq_links, h.replyLinks r.toObjId],
-   hC, hB⟩
-
 
 /-! ### The links shrink: the step every removal is
 
@@ -629,51 +573,5 @@ only where the new words pair equal labels (`bindingViewsGrow`); the two carry
 the lending labels together (`lendingLabelsEqual_of_grow`).  The stack half is
 the stack-only slot lemmas above (`contextStacksShrink_storeObject_other`,
 `contextStacksShrink_storeSchedContext`), which read no binding word. -/
-
-/-- Every slot but the stored one keeps its binding words. -/
-theorem objBindingWords_storeObject_ne {st st' : SystemState} {k : SeLe4n.ObjId}
-    {o : KernelObject} (hInv : st.objects.invExt) (h : storeObject k o st = .ok ((), st')) :
-    ∀ x, x ≠ k → objBindingWords st'.objects[x]? = objBindingWords st.objects[x]? :=
-  fun x hx => congrArg objBindingWords (storeObject_objects_ne st st' k x o hx hInv h)
-
-/-- **A thread record stored**: no stack view gained, the binding views grown
-where its words pair equal labels. -/
-theorem contextStacksShrink_bindingViewsGrow_storeTcb {ctx : LabelingContext}
-    {st st' : SystemState} {t0 : SeLe4n.ThreadId} {tcb' : TCB} (hInv : st.objects.invExt)
-    (h : storeObject t0.toObjId (.tcb tcb') st = .ok ((), st'))
-    (hT : ∀ s : SeLe4n.SchedContextId, tcb'.scBindingScCode = s.val + 1 →
-      ctx.threadLabelOf t0 = ctx.objectLabelOf s.toObjId)
-    (hO : ∀ (s : SeLe4n.SchedContextId) (o : SeLe4n.ThreadId), tcb'.scBindingScCode = s.val + 1 →
-      tcb'.scBindingOwnerCode = o.val + 1 → ctx.threadLabelOf o = ctx.objectLabelOf s.toObjId) :
-    contextStacksShrink st st' ∧ bindingViewsGrow ctx st st' :=
-  ⟨contextStacksShrink_storeObject_other hInv h (fun _ e => by cases e) (fun _ e => by cases e),
-   bindingViewsGrow_of_tcbSlot (objBindingWords_storeObject_ne hInv h)
-      (storeObject_objects_eq st st' _ _ hInv h) hT hO⟩
-
-/-- **A notification stored**: no stack view gained, the binding views grown
-where its context word pairs equal labels. -/
-theorem contextStacksShrink_bindingViewsGrow_storeNotification {ctx : LabelingContext}
-    {st st' : SystemState} {n0 : SeLe4n.ObjId} {ntfn' : Notification} (hInv : st.objects.invExt)
-    (h : storeObject n0 (.notification ntfn') st = .ok ((), st'))
-    (hN : ∀ s : SeLe4n.SchedContextId, ntfn'.schedContextCode = s.val + 1 →
-      ctx.objectLabelOf n0 = ctx.objectLabelOf s.toObjId) :
-    contextStacksShrink st st' ∧ bindingViewsGrow ctx st st' :=
-  ⟨contextStacksShrink_storeObject_other hInv h (fun _ e => by cases e) (fun _ e => by cases e),
-   bindingViewsGrow_of_notificationSlot (objBindingWords_storeObject_ne hInv h)
-      (storeObject_objects_eq st st' _ _ hInv h) hN⟩
-
-/-- **A context record stored** with its head cleared, kept or moved down its
-own stack: no stack view gained, the binding views grown where its thread word
-pairs equal labels. -/
-theorem contextStacksShrink_bindingViewsGrow_storeSchedContext {ctx : LabelingContext}
-    {st st' : SystemState} {s0 : SeLe4n.SchedContextId} {sc' : SchedContext}
-    (hInv : st.objects.invExt) (h : storeObject s0.toObjId (.schedContext sc') st = .ok ((), st'))
-    (hH : ∀ r, sc'.scReply = some r → OnContextStackView st s0 r)
-    (hC : ∀ t : SeLe4n.ThreadId, sc'.boundThreadCode = t.val + 1 →
-      ctx.threadLabelOf t = ctx.objectLabelOf s0.toObjId) :
-    contextStacksShrink st st' ∧ bindingViewsGrow ctx st st' :=
-  ⟨contextStacksShrink_storeSchedContext hInv h hH,
-   bindingViewsGrow_of_schedContextSlot (objBindingWords_storeObject_ne hInv h)
-      (storeObject_objects_eq st st' _ _ hInv h) hC⟩
 
 end SeLe4n.Kernel

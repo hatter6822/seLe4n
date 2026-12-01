@@ -680,16 +680,6 @@ crosses the commit with the tag and the loaded context, never an outcome. -/
 def applyFpAccessTag (tag : UInt8) (ctx : FpContext) : BaseIO Unit :=
   if tag == 2 then Platform.FFI.loadFpContext ctx else pure ()
 
-theorem applyFpAccessOutcome_ofTag (tag : UInt8) (ctx : FpContext) :
-    applyFpAccessOutcome (Architecture.FpAccessOutcome.ofTag tag ctx) = applyFpAccessTag tag ctx := by
-  unfold Architecture.FpAccessOutcome.ofTag applyFpAccessTag
-  by_cases h2 : (tag == 2) = true
-  · simp only [h2, if_true]; rfl
-  · simp only [h2, Bool.false_eq_true, if_false]
-    by_cases h1 : (tag == 1) = true
-    · simp only [h1, if_true]; rfl
-    · simp only [h1, Bool.false_eq_true, if_false]; rfl
-
 /-- WS-ZA ZA6.31: **the FP/SIMD step is its tag, its loaded context and its
 state** on the core the raw id names (`Architecture.fpAccessOnCore_eq_tagged`):
 what the entry crosses the commit with is the specification's outcome. -/
@@ -761,37 +751,6 @@ def fpAccessEntry (coreId : UInt64) : BaseIO Unit :=
     Platform.FFI.restoreTrapFrameParts kind context tableBase asid
     Concurrency.recordCommittedCurrentThreadHw (some (c, SeLe4n.ThreadId.ofOptCode code))
 
-/-- **WS-BP BP7.9** structural marker: the FP/SIMD access entry is the frame
-save, the owner capture, the lazy switch, the load it answers and the restore —
-pinned so a refactor that loads before committing, or restores without the
-switch, fails here.  Since WS-ZA ZA6.31 it also pins the one decode of the core
-id and the words the commit hands back. -/
-theorem fpAccessEntry_def (coreId : UInt64) :
-    fpAccessEntry coreId =
-      (        match Concurrency.coreIdOfUInt64? coreId with
-        | none => pure ()
-        | some c => do
-          let frame ← Platform.FFI.ffiTrapContext
-          let live ← Concurrency.captureOwnedFp coreId
-          let (tag, ctx, raised, kind, context, tableBase, asid, code) ←
-            Platform.FFI.modifyGetKernelState (fun st0 =>
-              let st := Architecture.saveCapturedTrapFrame st0 c frame
-              let tag := Architecture.fpAccessTagOnCore st c live
-              let switched := Architecture.fpAccessStateOnCore st c live
-              let ctx := Architecture.fpLoadedContext switched c
-              let mid := PriorityInheritance.dispatchVacatedCore switched c
-              let pending := mid.scheduler.reschedulePending
-              let post := activateThreadOnCore (PriorityInheritance.settleResidencyOnCore mid c) c
-              ((tag, ctx, pending.raised post.scheduler.reschedulePending,
-                Architecture.restoreCommitKindOnCore post c, Architecture.restoreContextOnCore post c,
-                Architecture.restoreTableBaseOnCore post c, Architecture.restoreAsidOnCore post c,
-                post.scheduler.currentCode.get c), post))
-          applyFpAccessTag tag ctx
-          Concurrency.fireRaisedReschedules raised
-          Concurrency.releaseSwitchedFpOwnerOnCore c
-          Platform.FFI.restoreTrapFrameParts kind context tableBase asid
-          Concurrency.recordCommittedCurrentThreadHw (some (c, SeLe4n.ThreadId.ofOptCode code))) := rfl
-
 /-- WS-ZA ZA6.31: **the state the FP/SIMD access entry writes back is the one
 its carries are stated over** — the entry decodes the raw core id once and runs
 the per-core forms, which on the core the id names are the raw-id composition
@@ -826,89 +785,6 @@ theorem fpAccessEntryStep_vacated (st st' : SystemState) (coreId : UInt64)
   rw [hInert]
   exact PriorityInheritance.dispatchVacatedCore_of_vacated st st' c hVac hR
 
-/-- WS-RR RR4.23 structural marker: `faultEntry` unfolds to the atomic commit
-of the verified step followed by the SGI firing.
-
-Pins the entry's body shape so a refactor that drops the state commit, drops
-the SGI firing, drops the labeling-context read that makes the delivery
-flow-checked, drops the **WS-RR RR7.26** HAL current-thread record, or inserts
-a side effect the verified step does not describe breaks this marker at
-elaboration.  Combined with the `@[export]` attribute (which the Rust
-`lean_handle_fault` extern resolves against) and the `build.rs` trap-path
-scanner, the seam cannot regress silently — the discipline the timer and
-`.reschedule` entries already carry.
-
-The record matters here even though the trap layer halts after a delivered
-fault on a core with no restore staged: the delivery *vacates* this core, so leaving the HAL
-mirror naming the faulted thread would be a stale name pointing at a
-descheduled frame — exactly what RR7.26's clear-on-vacate exists to prevent.
-
-**`v0.36.47` audit**: the marker also pins that the entry reads the frame
-**once** — the window and the exception context are `faultEntryFrame?`'s
-decode of the one captured context, and the `none` arm commits nothing.
-
-**WS-ZA ZA6.31**: and that the core id is decoded once and the commit hands
-back words — the raised flags, the restore target's parts, the current-thread
-code and the two ledgers. -/
-theorem faultEntry_def (coreId esr far : UInt64) :
-    faultEntry coreId esr far =
-      (        match Concurrency.coreIdOfUInt64? coreId with
-        | none => pure ()
-        | some c => do
-          let lctx ← Platform.FFI.getKernelLabelingContext
-          match faultEntryFrame? esr far (← Platform.FFI.ffiTrapContext) with
-          | none => pure ()
-          | some (frame, ectx, w) =>
-            let (raised, kind, context, tableBase, asid, code, writes, icache) ←
-              Platform.FFI.modifyGetKernelState (fun st0 =>
-                let st := Architecture.saveCapturedTrapFrame st0 c (some frame)
-                let pending0 := reschedulePendingSnapshot st
-                let mid := faultEntryStepState lctx st ectx w coreId
-                let pending := mid.scheduler.reschedulePending
-                let post := activateThreadOnCore (PriorityInheritance.settleResidencyOnCore mid c) c
-                (((pending0.raised pending).union (pending.raised post.scheduler.reschedulePending),
-                  Architecture.restoreCommitKindOnCore post c, Architecture.restoreContextOnCore post c,
-                  Architecture.restoreTableBaseOnCore post c, Architecture.restoreAsidOnCore post c,
-                  post.scheduler.currentCode.get c, post.drainedPhysicalWrites,
-                  post.pendingIcacheMaintenance),
-                  Architecture.clearIcacheMaintenance (Architecture.clearPhysicalWrites post)))
-            Platform.FFI.completePhysicalWrites writes
-            Concurrency.fireRaisedReschedules raised
-            Platform.FFI.completeIcacheMaintenance icache
-            Concurrency.releaseSwitchedFpOwnerOnCore c
-            Platform.FFI.restoreTrapFrameParts kind context tableBase asid
-            Concurrency.recordCommittedCurrentThreadHw (some (c, SeLe4n.ThreadId.ofOptCode code))) := rfl
-
-/-- The same marker for the unknown-syscall seam. -/
-theorem unknownSyscallEntry_def (coreId esr far : UInt64) :
-    unknownSyscallEntry coreId esr far =
-      (        match Concurrency.coreIdOfUInt64? coreId with
-        | none => pure ()
-        | some c => do
-          let lctx ← Platform.FFI.getKernelLabelingContext
-          match faultEntryFrame? esr far (← Platform.FFI.ffiTrapContext) with
-          | none => pure ()
-          | some (frame, ectx, w) =>
-            let (raised, kind, context, tableBase, asid, code, writes, icache) ←
-              Platform.FFI.modifyGetKernelState (fun st0 =>
-                let st := Architecture.saveCapturedSyscallFrame st0 c (some frame)
-                let pending0 := reschedulePendingSnapshot st
-                let mid := unknownSyscallEntryStepState lctx st ectx w coreId
-                let pending := mid.scheduler.reschedulePending
-                let post := activateThreadOnCore (PriorityInheritance.settleResidencyOnCore mid c) c
-                (((pending0.raised pending).union (pending.raised post.scheduler.reschedulePending),
-                  Architecture.restoreCommitKindOnCore post c, Architecture.restoreContextOnCore post c,
-                  Architecture.restoreTableBaseOnCore post c, Architecture.restoreAsidOnCore post c,
-                  post.scheduler.currentCode.get c, post.drainedPhysicalWrites,
-                  post.pendingIcacheMaintenance),
-                  Architecture.clearIcacheMaintenance (Architecture.clearPhysicalWrites post)))
-            Platform.FFI.completePhysicalWrites writes
-            Concurrency.fireRaisedReschedules raised
-            Platform.FFI.completeIcacheMaintenance icache
-            Concurrency.releaseSwitchedFpOwnerOnCore c
-            Platform.FFI.restoreTrapFrameParts kind context tableBase asid
-            Concurrency.recordCommittedCurrentThreadHw (some (c, SeLe4n.ThreadId.ofOptCode code))) := rfl
-
 /-- WS-ZA ZA6.31: **the state the fault entry writes back is the one its
 carries are stated over.**  The entry decodes the raw core id once and runs
 the per-core forms and the state-only step (`faultEntryStepState`); on the
@@ -930,16 +806,6 @@ theorem faultEntryCommitted_eq (lctx : LabelingContext) (st0 : SystemState) (cor
   simp only [Concurrency.saveCapturedTrapFrameAt, PriorityInheritance.settleResidencyAt,
     activateThreadAt, hc]
 
-/-- …and the word of flags it fires from names the specification's SGIs: the
-step's list is the flags the step raised (`faultEntryStep_eq_state`), and the
-residency settle's are the second half of the union. -/
-theorem faultEntry_sgis_eq_raised (lctx : LabelingContext) (st : SystemState)
-    (ectx : ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64) :
-    (faultEntryStep lctx st ectx w coreId).1 =
-      sgisOfRaised ((reschedulePendingSnapshot st).raised
-        (faultEntryStepState lctx st ectx w coreId).scheduler.reschedulePending) := by
-  rw [faultEntryStep_eq_state]; rfl
-
 /-- The same two facts for the unknown-syscall entry, whose save rewinds a
 vacated core's frame to the `SVC`. -/
 theorem unknownSyscallEntryCommitted_eq (lctx : LabelingContext) (st0 : SystemState)
@@ -957,13 +823,6 @@ theorem unknownSyscallEntryCommitted_eq (lctx : LabelingContext) (st0 : SystemSt
   rw [unknownSyscallEntryStep_eq_state]
   simp only [Concurrency.saveCapturedSyscallFrameAt, PriorityInheritance.settleResidencyAt,
     activateThreadAt, hc]
-
-theorem unknownSyscallEntry_sgis_eq_raised (lctx : LabelingContext) (st : SystemState)
-    (ectx : ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64) :
-    (unknownSyscallEntryStep lctx st ectx w coreId).1 =
-      sgisOfRaised ((reschedulePendingSnapshot st).raised
-        (unknownSyscallEntryStepState lctx st ectx w coreId).scheduler.reschedulePending) := by
-  rw [unknownSyscallEntryStep_eq_state]; rfl
 
 /-- The shared delivery inherits the progress guarantee: whatever it commits,
 the thread that was current on `c` is not dispatchable there afterwards.
@@ -1033,67 +892,5 @@ theorem unknownSyscallEntryStep_not_dispatchable (lctx : LabelingContext)
   unfold unknownSyscallEntryStep
   rw [dif_pos h, if_pos hEl0]
   exact faultEntryDeliver_not_dispatchable lctx st _ _ w _ tid hCur hNI hInv hR hAct hHeads
-
-/-- PR #887 review round 3: **the syscall seam's capability fault carries the
-same guarantee.**  `deliverSyscallCapFault` is the abort entry's delivery at
-the `SVC` seam — spill, context, flow-checked delivery — so whatever it
-commits, the thread whose capability lookup failed is not dispatchable on the
-executing core afterwards: it waits on its handler, or it took the fail-closed
-suspend, and either way the `SVC` is not re-issued until a reply restarts it. -/
-theorem syscallCapFault_not_dispatchable (lctx : LabelingContext) (st : SystemState)
-    (tid : SeLe4n.ThreadId) (f : Fault) (w : FaultRegisterWindow) (elr spsr : UInt64)
-    (c : CoreId) :
-    ¬ dispatchableOnCore (Platform.FFI.deliverSyscallCapFault lctx c st tid f w elr spsr) tid c := by
-  unfold Platform.FFI.deliverSyscallCapFault
-  exact faultDeliverOnCoreChecked_not_dispatchable lctx _ tid f _ c
-
-/-- PR #887 review round 3: the same statement one level up, at the typed ABI
-entry the hardware calls.  When `syscallDispatchFromAbi` takes the
-capability-fault arm (`syscallDispatchFromAbi_capFault_faulted`), the state it
-commits leaves the caller undispatchable on the executing core — the `.faulted`
-outcome the seam hands the Rust side (tag 2, on which the trap layer halts) is
-backed by a thread that is in fact descheduled, never one left runnable at the
-`SVC`. -/
-theorem syscallDispatchFromAbi_capFault_not_dispatchable
-    (ctx : LabelingContext) (executingCore : CoreId)
-    (syscallId : UInt32)
-    (x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64)
-    (st st' : SystemState) (tid : SeLe4n.ThreadId) (ke : KernelError) (fault : Fault)
-    (hCur : (st.scheduler.currentOnCore executingCore) = some tid)
-    (hNI : isIdleThreadId tid = false)
-    (hSyscall :
-      syscallEntryChecked ctx SeLe4n.arm64DefaultLayout executingCore 32
-          (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)
-        = Except.error ke)
-    (hCap : Platform.FFI.syscallCapFaultAt ctx SeLe4n.arm64DefaultLayout
-        (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)
-        (cancelReceiveBusyReply ctx executingCore
-          (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)) tid ke
-        = some fault)
-    (hCommit : Platform.FFI.syscallDispatchFromAbi ctx executingCore syscallId
-        x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st = Except.ok (.faulted, st')) :
-    ¬ dispatchableOnCore st' tid executingCore := by
-  -- WS-SX SX7.2: a faulted outcome never carries a dropped fault, an
-  -- invoke-phase fault of a non-blocking invocation
-  -- (`syscallDispatchFromAbi_invokeFault_dropped`)
-  have hDelivered : Platform.FFI.syscallDropsFault syscallId fault = false := by
-    cases hD : Platform.FFI.syscallDropsFault syscallId fault
-    · rfl
-    · rw [Platform.FFI.syscallDispatchFromAbi_invokeFault_dropped ctx executingCore syscallId
-        x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st tid ke fault hCur hNI hSyscall hCap
-        hD] at hCommit
-      simp at hCommit
-  rw [Platform.FFI.syscallDispatchFromAbi_capFault_faulted ctx executingCore syscallId
-    x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st tid ke fault hCur hNI hSyscall hCap
-    hDelivered] at hCommit
-  have hSt : st' = Platform.FFI.deliverSyscallCapFault ctx executingCore
-      (cancelReceiveBusyReply ctx executingCore
-        (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)) tid fault
-      (Platform.FFI.syscallWindow syscallId x0 x1 x2 x3 x4 x5 x6 spEl0 x30)
-      elr spsr := by
-    have := Except.ok.inj hCommit
-    exact (Prod.mk.inj this).2.symm
-  rw [hSt]
-  exact syscallCapFault_not_dispatchable ctx _ tid fault _ elr spsr executingCore
 
 end SeLe4n.Kernel

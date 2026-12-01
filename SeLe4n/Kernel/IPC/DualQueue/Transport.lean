@@ -2322,15 +2322,6 @@ theorem sendCapRequest_of_no_receiver (st : SystemState) (endpointId : SeLe4n.Ob
     sendCapRequest st endpointId sender payload = none := by
   simp [sendCapRequest, h]
 
-/-- WS-ZA ZA4.7: a fault transfers nothing. -/
-@[simp] theorem sendCapRequest_fault (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (sender : SeLe4n.ThreadId) (f : Fault) (ctx : FaultContext) (b : Option SeLe4n.Badge) (l : Bool) :
-    sendCapRequest st endpointId sender (.fault f ctx b l) = none := by
-  unfold sendCapRequest
-  split
-  · rfl
-  · split <;> rfl
-
 /-- WS-ZA ZA4.7: with no sender queued there is no capability request -- the
 fact the resolved footprints use to drop the sender's CSpace-root member on a
 blocking receive. -/

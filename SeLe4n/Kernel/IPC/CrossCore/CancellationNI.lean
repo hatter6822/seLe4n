@@ -206,18 +206,6 @@ def descheduledHolderHigh (ctx : LabelingContext) (observer : IfObserver)
     cancelUnboundHolder? st (cancelIpcBlockingMigrated victim tcb st) victim tcb = some holder →
       threadObservable ctx observer holder = false
 
-/-- `v0.35.158`: with no donation resolved the deschedule never fires, so the
-obligation is vacuous — the step adds an obligation exactly where it adds a
-write, and nowhere else. -/
-theorem descheduledHolderHigh_of_no_donation (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (victim : SeLe4n.ThreadId) (tcb : TCB)
-    (h : Lifecycle.Suspend.cancelledCallerDonation? st victim tcb = none) :
-    descheduledHolderHigh ctx observer st victim tcb := by
-  intro holder hW
-  rw [show cancelUnboundHolder? st (cancelIpcBlockingMigrated victim tcb st) victim tcb = none by
-    unfold cancelUnboundHolder?; rw [h]] at hW
-  exact absurd hW (by simp)
-
 /-- `v0.35.158`: under that obligation the deschedule preserves the projection. -/
 theorem descheduleUnboundHolder_preserves_projection (ctx : LabelingContext)
     (observer : IfObserver) (st : SystemState) (victim : SeLe4n.ThreadId) (tcb : TCB)

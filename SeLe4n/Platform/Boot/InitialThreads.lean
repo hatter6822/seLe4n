@@ -133,19 +133,6 @@ theorem startInitialThreads_induct (P : IntermediateState → Prop)
     · exact ih _ _ h (hStep ist tid (by assumption) hP)
     · cases h
 
-/-- **WS-BP BP7.11**: with no named thread the stage is the idle boot with the
-interrupt nodes installed and its capabilities linked. -/
-theorem bootFromPlatformCheckedStartedFor_of_nil
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
-    (h : config.initialThreads = []) :
-    bootFromPlatformCheckedStartedFor cores config =
-      (bootFromPlatformCheckedWithIdleThreadsFor cores config).map fun base =>
-        linkBootCapabilities config
-          (installRootServer config (installIrqNodes (irqNodeLineCount config) base)) := by
-  unfold bootFromPlatformCheckedStartedFor
-  rw [h]
-  cases bootFromPlatformCheckedWithIdleThreadsFor cores config <;> rfl
-
 /-- **WS-BP BP7.11**: after a successful idle boot, the stage is the starts, the
 node install and the linking — stated over variables, so a concrete
 configuration rewrites with it instead of unfolding the bind against its own
@@ -962,36 +949,6 @@ theorem bootFromPlatformCheckedStartedFor_started
   exact fun tid hT => threadStarted_of_agree (linkBootCapabilities_agree config _)
     (installRootServer_threadStarted
       (installIrqNodes_threadStarted hFresh (startInitialThreads_ok_started _ _ _ hRun hStart tid hT)))
-
-/-- **WS-BP BP7.11**: **the started boot keeps the full thread-state
-classification** — the idle boot's (`bootFromPlatformCheckedWithIdleThreads_threadStateConsistent`)
-carried across every start, which stores a started thread `.Ready` exactly as
-it queues it. -/
-theorem bootFromPlatformCheckedStartedFor_allCores_threadStateConsistent
-    (config : PlatformConfig) (ist : IntermediateState)
-    (h : bootFromPlatformCheckedStartedFor SeLe4n.Kernel.Concurrency.allCores config = .ok ist) :
-    threadStateConsistent ist.state := by
-  obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok _ config ist h
-  obtain ⟨_, _, _, _, _, hRun, _⟩ := bootFromPlatformCheckedWithIdleThreadsFor_bootStartShape _
-    config base hBase
-  have hFresh := bootFromPlatformCheckedStartedFor_irqNodesFresh _ config base started hBase hStart
-  rw [bootFromPlatformCheckedWithIdleThreadsFor_allCores] at hBase
-  refine threadStateConsistent_of_agree (linkBootCapabilities_agree config _)
-    (linkBootCapabilities_scheduler config _)
-    (installRootServer_threadStateConsistent (installIrqNodes_threadStateConsistent hFresh ?_))
-  exact (startInitialThreads_induct (fun i => i.state.runQueueRefined ∧ threadStateConsistent i.state)
-    (fun i t hs hP => ⟨startInitialThreadOnCore_runQueueRefined _ _ i.hAllTables.objects.1 hP.1,
-      startInitialThreadOnCore_preserves_threadStateConsistent hs i.hAllTables.objects.1 hP.1 hP.2⟩)
-    _ _ _ hStart ⟨hRun, bootFromPlatformCheckedWithIdleThreads_threadStateConsistent config base hBase⟩).2
-
-/-- **WS-BP BP7.11**: ...and with it the inactive-flag relation the live
-decisions read. -/
-theorem bootFromPlatformCheckedStartedFor_allCores_threadInactiveFlagConsistent
-    (config : PlatformConfig) (ist : IntermediateState)
-    (h : bootFromPlatformCheckedStartedFor SeLe4n.Kernel.Concurrency.allCores config = .ok ist) :
-    threadInactiveFlagConsistent ist.state :=
-  threadStateConsistent_implies_threadInactiveFlagConsistent _
-    (bootFromPlatformCheckedStartedFor_allCores_threadStateConsistent config ist h)
 
 /-- **The start of a startable thread is a run-queue stage off the contexts it
 holds** (WS-ZA ZA6.33): the `.Ready` mark leaves its run links alone, and the

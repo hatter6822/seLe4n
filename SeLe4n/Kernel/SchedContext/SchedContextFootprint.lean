@@ -138,14 +138,6 @@ def schedLockSet_schedContextBindOnCore (st : SystemState) (tid : SeLe4n.ThreadI
     List (LockKey × Concurrency.AccessMode) :=
   schedFootprintOfCores (schedContextBindWriteSet st tid) (schedContextBindWriteSet st tid)
 
-/-- WS-ZA ZA6.4: and the home core's replenish-queue write lock — the release
-placement's, against `schedContextBind_replenishQueueOnCore_ne`'s exact half. -/
-theorem schedLockSet_schedContextBindOnCore_contains_home_replenishQueue_write (st : SystemState)
-    (tid : SeLe4n.ThreadId) :
-    (LockKey.replenishQueue (determineTargetCore st tid), Concurrency.AccessMode.write)
-      ∈ schedLockSet_schedContextBindOnCore st tid :=
-  (mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mpr (by simp [schedContextBindWriteSet])
-
 -- ============================================================================
 -- §6  The `.schedContextUnbind` arm
 -- ============================================================================
@@ -189,18 +181,6 @@ def schedLockSet_schedContextUnbindOnCore (st : SystemState) (scObjId : SeLe4n.O
     List (LockKey × Concurrency.AccessMode) :=
   schedFootprintOfCores (schedContextUnbindWriteSet st scObjId)
     (schedContextUnbindReplenishCores st scObjId)
-
-/-- `v0.35.168`: the footprint holds the replenish-queue write lock of the core
-the SC's release link names, which is the purge's, on either arm. -/
-theorem schedLockSet_schedContextUnbindOnCore_contains_replenishQueue_write
-    (st : SystemState) (scObjId : SeLe4n.ObjId)
-    (tid : SeLe4n.ThreadId) (d : CoreId)
-    (h : SchedContextOps.schedContextBoundThread? st scObjId = some tid)
-    (hC : st.releaseCoreOf (SeLe4n.SchedContextId.ofObjId scObjId) = some d) :
-    (LockKey.replenishQueue d, Concurrency.AccessMode.write)
-      ∈ schedLockSet_schedContextUnbindOnCore st scObjId :=
-  (mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mpr
-    (by simp [schedContextUnbindReplenishCores, SchedContextOps.purgeReplenishCores, h, hC])
 
 -- ============================================================================
 -- §7  The exactness halves — what each SchedContext arm writes

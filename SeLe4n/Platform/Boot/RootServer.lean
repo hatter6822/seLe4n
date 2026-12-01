@@ -652,28 +652,6 @@ theorem installRootServer_stateMono (config : PlatformConfig) (ist : Intermediat
     · rw [e]
     · rw [h0, h1]; rfl
 
-/-- The stage keeps the thread-state classification: it moves no thread on or
-    off a core and rewrites the root task's buffer alone. -/
-theorem installRootServer_threadStateConsistent {config : PlatformConfig}
-    {ist : IntermediateState} (h : SeLe4n.Kernel.threadStateConsistent ist.state) :
-    SeLe4n.Kernel.threadStateConsistent (installRootServer config ist).state := by
-  intro oid tcb hO
-  have hE : ∀ t : TCB, SeLe4n.Kernel.inferThreadState (installRootServer config ist).state
-      ⟨oid.toNat⟩ t = SeLe4n.Kernel.inferThreadState ist.state ⟨oid.toNat⟩ t := by
-    intro t
-    unfold SeLe4n.Kernel.inferThreadState SeLe4n.Kernel.threadQueuedOnSomeCore
-      SeLe4n.Kernel.threadRunningOnSomeCore
-    rw [installRootServer_runnableOnSomeCore]
-    simp only [SeLe4n.Kernel.runningOnSomeCore, installRootServer_scheduler]
-  rw [hE]
-  rcases installRootServer_objects_cases config ist oid with e | ⟨r, -, hc⟩
-  · rw [e] at hO; exact h oid tcb hO
-  · rcases hc with ⟨-, h1 | ⟨_, _, h1⟩⟩ | ⟨vs, -, h1⟩ | ⟨cn, _, -, h1⟩ | ⟨t, -, h0, h1⟩
-    all_goals (rw [h1] at hO; try cases hO)
-    have := h oid t h0
-    unfold SeLe4n.Kernel.inferThreadState at this ⊢
-    exact this
-
 /-- The stage keeps the labeling's declared witnesses installed. -/
 theorem installRootServer_declaredWitnessesInstalled (config : PlatformConfig)
     (ist : IntermediateState) (ctx : SeLe4n.Kernel.LabelingContext) :

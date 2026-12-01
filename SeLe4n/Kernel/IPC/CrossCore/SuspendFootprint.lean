@@ -70,45 +70,6 @@ theorem suspendRescheduleOnCore_replenishQueueOnCore (st st' : SystemState)
       | rfl
       | (rename_i hR; exact handleRescheduleSgiOnCore_replenishQueueOnCore _ executingCore _ c hR)
 
-/-- `v0.35.169`: the reclaim's teardown writes exactly its settle's cores
-(WS-ZA ZA6.33) — the purge core the returned context's link names at the torn
-state and the destination it is placed on. -/
-theorem cancelIpcBlockingMigrated_replenishQueueOnCore_ne (st : SystemState)
-    (victim : SeLe4n.ThreadId) (tcb : TCB) (scId : SeLe4n.SchedContextId)
-    (holder : SeLe4n.ThreadId) (c : CoreId)
-    (hDon : Lifecycle.Suspend.cancelledCallerDonation? st victim tcb = some (scId, holder))
-    (hFrom : c ∉ SchedContextOps.purgeReplenishCores
-      (Lifecycle.Suspend.cancelIpcBlocking st victim tcb) scId)
-    (hTo : replenishHomeOfSchedContext (Lifecycle.Suspend.cancelIpcBlocking st victim tcb) scId
-      (determineTargetCore st holder) ≠ c) :
-    (cancelIpcBlockingMigrated victim tcb st).scheduler.replenishQueueOnCore c
-      = st.scheduler.replenishQueueOnCore c := by
-  rcases cancelIpcBlockingMigrated_cases victim tcb st with h | ⟨scId', holder', hD', _, h⟩ <;>
-    rw [h]
-  · rw [Lifecycle.Suspend.cancelIpcBlocking_scheduler_eq]; rfl
-  · rw [hDon] at hD'; cases hD'
-    rw [SchedContextOps.settleReturnedContext_replenishQueueOnCore_ne _ _ _ _ hFrom (Ne.symm hTo),
-      Lifecycle.Suspend.cancelIpcBlocking_scheduler_eq]; rfl
-
-/-- `v0.35.169`: ...and with nothing donated it writes none at all. -/
-theorem cancelIpcBlockingMigrated_replenishQueueOnCore_of_no_donation (st : SystemState)
-    (victim : SeLe4n.ThreadId) (tcb : TCB) (c : CoreId)
-    (hDon : Lifecycle.Suspend.cancelledCallerDonation? st victim tcb = none) :
-    (cancelIpcBlockingMigrated victim tcb st).scheduler.replenishQueueOnCore c
-      = st.scheduler.replenishQueueOnCore c := by
-  rw [cancelIpcBlockingMigrated_of_no_donation _ _ _ hDon,
-    Lifecycle.Suspend.cancelIpcBlocking_scheduler_eq]; rfl
-
-/-- `v0.35.169`: and the reclaim-complete teardown writes what the migration
-writes — its holder deschedule is a run-queue step. -/
-theorem cancelIpcBlockingReclaimed_replenishQueueOnCore (st : SystemState)
-    (victim : SeLe4n.ThreadId) (tcb : TCB) (c : CoreId) :
-    (cancelIpcBlockingReclaimed victim tcb st).scheduler.replenishQueueOnCore c
-      = (cancelIpcBlockingMigrated victim tcb st).scheduler.replenishQueueOnCore c := by
-  unfold cancelIpcBlockingReclaimed
-  exact descheduleUnboundHolder_replenishQueueOnCore _ _ _ _ c
-
-
 -- ============================================================================
 -- §11  The `.tcbSuspend` arm's footprint
 -- ============================================================================
@@ -172,46 +133,6 @@ def schedLockSet_suspendThreadOnCore (st : SystemState) (vtid : SeLe4n.ValidThre
   schedFootprintOfCores (suspendThreadOnCoreWriteSet st vtid executingCore)
     (suspendThreadReplenishCores st vtid executingCore)
 
-/-- `v0.35.170`: an already-`.Inactive` victim is suspended with nothing
-written (WS-SX SX4, as seL4's `suspend`), so the footprint is the object-store
-write lock and nothing else. -/
-theorem schedLockSet_suspendThreadOnCore_of_inactive (st : SystemState)
-    (vtid : SeLe4n.ValidThreadId) (executingCore : CoreId) (tcb : TCB)
-    (hTcb : st.getTcb? vtid.val = some tcb)
-    (hInactive : tcb.threadState = .Inactive) :
-    schedLockSet_suspendThreadOnCore st vtid executingCore
-      = [(LockKey.objStore, Concurrency.AccessMode.write)] := by
-  unfold schedLockSet_suspendThreadOnCore suspendThreadOnCoreWriteSet
-    suspendThreadReplenishCores
-  rw [hTcb]
-  simp [hInactive, schedFootprintOfCores, schedCoreSegment, Concurrency.canonicalCores]
-
-/-- `v0.35.170`: the footprint holds the executing core's run-queue write lock,
-which G7's scheduling point writes. -/
-theorem schedLockSet_suspendThreadOnCore_contains_executing_runQueue_write (st : SystemState)
-    (vtid : SeLe4n.ValidThreadId) (executingCore : CoreId) (tcb : TCB)
-    (hTcb : st.getTcb? vtid.val = some tcb)
-    (hActive : tcb.threadState ≠ .Inactive) :
-    (LockKey.runQueue executingCore, Concurrency.AccessMode.write)
-      ∈ schedLockSet_suspendThreadOnCore st vtid executingCore :=
-  (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr
-    (by unfold suspendThreadOnCoreWriteSet
-        rw [hTcb]
-        simp [beq_iff_eq, hActive])
-
-/-- `v0.35.170`: ...and the victim's placed core's, which G4 dequeues it from. -/
-theorem schedLockSet_suspendThreadOnCore_contains_placed_runQueue_write (st : SystemState)
-    (vtid : SeLe4n.ValidThreadId) (executingCore : CoreId) (tcb : TCB) (placed : CoreId)
-    (hTcb : st.getTcb? vtid.val = some tcb)
-    (hActive : tcb.threadState ≠ .Inactive)
-    (hPlaced : placedCoreOf? st vtid.val = some placed) :
-    (LockKey.runQueue placed, Concurrency.AccessMode.write)
-      ∈ schedLockSet_suspendThreadOnCore st vtid executingCore :=
-  (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr
-    (by unfold suspendThreadOnCoreWriteSet
-        rw [hTcb]
-        simp [beq_iff_eq, hActive, descheduleAtPlacementCores, hPlaced])
-
 /-- WS-ZA ZA6.33: **and the replenish-queue write lock the release removal
 needs** — the queue its purge edits. -/
 theorem schedLockSet_suspendThreadOnCore_contains_release_replenishQueue_writes
@@ -221,70 +142,9 @@ theorem schedLockSet_suspendThreadOnCore_contains_release_replenishQueue_writes
       ∈ schedLockSet_suspendThreadOnCore st vtid executingCore :=
   (mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mpr hd
 
-/-- **`v0.35.170`: the resolved footprint covers the parametric one's RUN-QUEUE
-segment**, at the core the operation itself resolves (`placedCoreOf?` on the
-pre-state).  WS-ZA ZA6.33: the suspend deschedules no holder, so the parametric
-form's holder member is `none`.  Stated over the run-queue half alone, which is
-the honest scope: the parametric replenish segment is free parameters, and a
-coverage claim over it would hypothesise its own conclusion. -/
-theorem schedLockSet_suspendThreadOnCore_covers_parametric_runQueue (st : SystemState)
-    (vtid : SeLe4n.ValidThreadId) (executingCore : CoreId) (tcb : TCB)
-    (home ownerHome outerHome : CoreId) (reclaimReplenish : List CoreId) (c : CoreId)
-    (hTcb : st.getTcb? vtid.val = some tcb)
-    (hActive : tcb.threadState ≠ .Inactive)
-    (hp : (LockKey.runQueue c, Concurrency.AccessMode.write)
-      ∈ suspendThreadOnCoreLockSet home executingCore ownerHome outerHome
-          (placedCoreOf? st vtid.val) none reclaimReplenish) :
-    (LockKey.runQueue c, Concurrency.AccessMode.write)
-      ∈ schedLockSet_suspendThreadOnCore st vtid executingCore := by
-  rw [suspendThreadOnCoreLockSet, mem_schedFootprintOfCores_runQueue_iff] at hp
-  refine (mem_schedFootprintOfCores_runQueue_iff _ _ c).mpr ?_
-  unfold suspendThreadOnCoreWriteSet
-  rw [hTcb]
-  simp only [beq_iff_eq, hActive, if_false, List.mem_append, List.mem_cons,
-    List.not_mem_nil, or_false]
-  simp only [List.mem_cons, List.not_mem_nil, or_false,
-    Option.toList_none, List.append_nil] at hp
-  rcases hp with rfl | rfl
-  · cases hPl : placedCoreOf? st vtid.val with
-    | none => simp [descheduleAtPlacementCores, hPl]
-    | some p => simp [descheduleAtPlacementCores, hPl]
-  · simp
-
 -- ============================================================================
 -- §12  The exactness halves — what the live `.tcbSuspend` writes
 -- ============================================================================
-
-/-- **`v0.35.170`: the reclaim-complete teardown writes exactly the cores its
-own resolver names**, stated over `cancelIpcBlockingReplenishCores` so the
-footprint and the frame read one answer. -/
-theorem cancelIpcBlockingReclaimed_replenishQueueOnCore_ne (st : SystemState)
-    (victim : SeLe4n.ThreadId) (tcb : TCB) (c : CoreId)
-    (hne : c ∉ cancelIpcBlockingReplenishCores st victim tcb) :
-    (cancelIpcBlockingReclaimed victim tcb st).scheduler.replenishQueueOnCore c
-      = st.scheduler.replenishQueueOnCore c := by
-  rw [cancelIpcBlockingReclaimed_replenishQueueOnCore]
-  cases hDon : Lifecycle.Suspend.cancelledCallerDonation? st victim tcb with
-  | none => exact cancelIpcBlockingMigrated_replenishQueueOnCore_of_no_donation _ _ _ _ hDon
-  | some p =>
-      obtain ⟨scId, holder⟩ := p
-      rw [cancelIpcBlockingReplenishCores_of_donation _ _ _ _ _ hDon] at hne
-      simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or] at hne
-      exact cancelIpcBlockingMigrated_replenishQueueOnCore_ne _ _ _ _ _ _ hDon
-        hne.1 (fun hc => hne.2 hc.symm)
-
-/-- **`v0.35.170`: ...and so does the cancellation composite**, whose own
-footprint declares the same cores: it is the reclaim-complete teardown followed
-by the victim's placement deschedule, a run-queue step.  The *names what is
-written* half is `cancelIpcBlockingOnCoreLockSet_covers_settle`. -/
-theorem cancelIpcBlockingOnCore_replenishQueueOnCore_ne (st : SystemState)
-    (victim : SeLe4n.ThreadId) (tcb : TCB) (executingCore : CoreId) (c : CoreId)
-    (hne : c ∉ cancelIpcBlockingReplenishCores st victim tcb) :
-    (cancelIpcBlockingOnCore victim tcb executingCore st).1.scheduler.replenishQueueOnCore c
-      = st.scheduler.replenishQueueOnCore c := by
-  rw [cancelIpcBlockingOnCore_eq_reclaimed_deschedule, descheduleThread,
-    descheduleAtPlacement, descheduleAt_replenishQueueOnCore]
-  exact cancelIpcBlockingReclaimed_replenishQueueOnCore_ne st victim tcb c hne
 
 /-- **`v0.35.170`: and the whole live `.tcbSuspend` writes exactly the cores
 `suspendThreadReplenishCores` names** (WS-ZA ZA6.33).  One stage moves a

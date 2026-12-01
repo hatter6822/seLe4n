@@ -6558,15 +6558,6 @@ theorem cutReplyFrameOutOrSelf_non_reply_agree (st : SystemState) (rid : SeLe4n.
     · rw [hPost]; intro hx; exact hkR o' (Option.some.inj hx).symm
     · rw [hPre]; intro hx; exact hkR o (Option.some.inj hx).symm
 
-theorem cutReplyFrameOutOrSelf_notification_backward (st : SystemState)
-    (rid : SeLe4n.ReplyId) (hInv : st.objects.invExt)
-    (oid : SeLe4n.ObjId) (ntfn : Notification)
-    (hNtfn : (cutReplyFrameOutOrSelf st rid).objects[oid]? = some (.notification ntfn)) :
-    st.objects[oid]? = some (.notification ntfn) := by
-  rcases cutReplyFrameOutOrSelf_cases st rid with h | h
-  · rw [h] at hNtfn; exact hNtfn
-  · exact cutReplyFrameOut_notification_backward hInv h oid ntfn hNtfn
-
 /-- Every Reply survives the fold, with at most its stack links rewritten. -/
 theorem cutReplyFrameOutOrSelf_reply_rewrite (st : SystemState) (rid : SeLe4n.ReplyId)
     (hInv : st.objects.invExt) (oid : SeLe4n.ObjId) (r : Reply)

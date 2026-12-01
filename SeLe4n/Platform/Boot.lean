@@ -321,10 +321,6 @@ theorem foldInterfaces_asidTable (ifaces : List InterfaceSpec) (ist : Intermedia
     (foldInterfaces ifaces ist).state.asidTable = ist.state.asidTable :=
   by rw [foldInterfaces_state]
 
-theorem foldInterfaces_irqSignalLines (ifaces : List InterfaceSpec) (ist : IntermediateState) :
-    (foldInterfaces ifaces ist).state.irqSignalLines = ist.state.irqSignalLines :=
-  by rw [foldInterfaces_state]
-
 theorem foldInterfaces_cdt (ifaces : List InterfaceSpec) (ist : IntermediateState) :
     (foldInterfaces ifaces ist).state.cdt = ist.state.cdt :=
   by rw [foldInterfaces_state]
@@ -1723,12 +1719,6 @@ def PlatformConfig.wellFormed (config : PlatformConfig) : Bool :=
     irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&
     rootServerPlaced config
 
-/-- **WS-ZA ZA6.32**: a well-formed config names only interrupt lines the
-    board has. -/
-theorem PlatformConfig.wellFormed_bootIssuesNoInterruptHandler (config : PlatformConfig)
-    (h : config.wellFormed = true) : bootIssuesNoInterruptHandler config = true := by
-  simp_all only [PlatformConfig.wellFormed, Bool.and_eq_true]
-
 /-- **WS-ZA ZA6.32**: a well-formed config places no object at an interrupt
     node's id. -/
 theorem PlatformConfig.wellFormed_irqNodeIdsReserved (config : PlatformConfig)
@@ -1747,14 +1737,6 @@ theorem irqNodeIdsReserved_bootVSpaceRoot {config : PlatformConfig}
     isIrqNodeObjId InterruptLineSet.capacity v.id = false := by
   simp only [irqNodeIdsReserved, Bool.and_eq_true, hv] at h
   simpa [Option.all] using h.2
-
-/-- **PR #889 review round 23**: a well-formed config declares at least one PE
-    and no more than the model has.  Zero is what this refuses: the derivation
-    would hand the boot an empty core list, so no core would get an idle thread
-    and the first scheduling point would find nothing to select anywhere. -/
-theorem PlatformConfig.wellFormed_declaredCoreCountInRange (config : PlatformConfig)
-    (h : config.wellFormed = true) : declaredCoreCountInRange config = true := by
-  simp_all only [PlatformConfig.wellFormed, Bool.and_eq_true]
 
 /-- **WS-BP BP7.1**: a well-formed config gives every configured address space
     a table page of its own. -/
@@ -1844,29 +1826,6 @@ def wellFormedDiagnostic (config : PlatformConfig) : String :=
   | some row => row.2
   | none => wellFormedNoFaultBootError
 
-/-- The pin: `wellFormed` and the diagnostic list enumerate the same conjuncts.
-    A conjunct added to one and not the other fails here. -/
-theorem wellFormed_eq_all_conjuncts (config : PlatformConfig) :
-    config.wellFormed = (wellFormedConjuncts config).all (·.1) := by
-  simp [PlatformConfig.wellFormed, wellFormedConjuncts, Bool.and_assoc]
-
-/-- A refused config always has a failing conjunct to name, so the refusal path
-    never returns `wellFormedNoFaultBootError`. -/
-theorem wellFormedDiagnostic_reports_a_fault (config : PlatformConfig)
-    (h : config.wellFormed = false) :
-    ((wellFormedConjuncts config).find? (fun row => !row.1)).isSome = true := by
-  rw [wellFormed_eq_all_conjuncts] at h
-  cases hFind : (wellFormedConjuncts config).find? (fun row => !row.1) with
-  | some _ => rfl
-  | none =>
-      rw [List.find?_eq_none] at hFind
-      have hAll : ((wellFormedConjuncts config).all (·.1)) = true := by
-        simp only [List.all_eq_true]
-        intro row hRow
-        simpa using hFind row hRow
-      rw [hAll] at h
-      exact absurd h (by simp)
-
 /-- **PR #889 review round 23**: ...and duplicate-free object ids. -/
 theorem PlatformConfig.wellFormed_objectIdsUnique (config : PlatformConfig)
     (h : config.wellFormed = true) : objectIdsUnique config.initialObjects = true := by
@@ -1876,32 +1835,6 @@ theorem PlatformConfig.wellFormed_objectIdsUnique (config : PlatformConfig)
 theorem PlatformConfig.wellFormed_idleSlotsReserved (config : PlatformConfig)
     (h : config.wellFormed = true) : idleSlotsReserved config = true := by
   simp_all only [PlatformConfig.wellFormed, Bool.and_eq_true]
-
-/-- PR #889 review round 8: a well-formed config stores every id-carrying
-    object under its own id. -/
-theorem PlatformConfig.wellFormed_embeddedIdentitiesMatchSlots (config : PlatformConfig)
-    (h : config.wellFormed = true) : embeddedIdentitiesMatchSlots config = true := by
-  simp_all only [PlatformConfig.wellFormed, Bool.and_eq_true]
-
-/-- PR #889 review round 7: a well-formed config stores every TCB under its
-    own thread id. -/
-theorem PlatformConfig.wellFormed_tcbIdentitiesMatchSlots (config : PlatformConfig)
-    (h : config.wellFormed = true) : tcbIdentitiesMatchSlots config = true :=
-  ((Bool.and_eq_true _ _).mp
-    ((Bool.and_eq_true _ _).mp (config.wellFormed_embeddedIdentitiesMatchSlots h)).1).1
-
-/-- PR #889 review round 8: a well-formed config stores every SchedContext
-    under its own id. -/
-theorem PlatformConfig.wellFormed_schedContextIdentitiesMatchSlots (config : PlatformConfig)
-    (h : config.wellFormed = true) : schedContextIdentitiesMatchSlots config = true :=
-  ((Bool.and_eq_true _ _).mp
-    ((Bool.and_eq_true _ _).mp (config.wellFormed_embeddedIdentitiesMatchSlots h)).1).2
-
-/-- PR #889 review round 8: a well-formed config stores every Reply under its
-    own id. -/
-theorem PlatformConfig.wellFormed_replyIdentitiesMatchSlots (config : PlatformConfig)
-    (h : config.wellFormed = true) : replyIdentitiesMatchSlots config = true :=
-  ((Bool.and_eq_true _ _).mp (config.wellFormed_embeddedIdentitiesMatchSlots h)).2
 
 /-- PR #889 review round 7: the identity relation, entry by entry. -/
 theorem tcbIdentitiesMatchSlots_tid_eq (config : PlatformConfig)
@@ -3243,12 +3176,6 @@ private theorem foldObjects_machine (objs : List ObjectEntry) (ist : Intermediat
   | nil => rfl
   | cons _ _ ih => simp [foldObjects, List.foldl] at ih ⊢; exact ih _
 
-private theorem foldObjects_irqSignalLines (objs : List ObjectEntry) (ist : IntermediateState) :
-    (foldObjects objs ist).state.irqSignalLines = ist.state.irqSignalLines := by
-  induction objs generalizing ist with
-  | nil => rfl
-  | cons _ _ ih => simp [foldObjects, List.foldl] at ih ⊢; exact ih _
-
 -- Bridge lemma: the boot builder's empty state is the boot's empty state
 private theorem mkEmpty_state_eq_bootEmpty :
     (mkEmptyIntermediateState ()).state =
@@ -4503,20 +4430,6 @@ theorem bootFromPlatformCheckedWithIdleThreadsFor_ok_nodup
     · simp at h
     · cases h
 
-/-- **PR #889 review round 15**: the contrapositive, as the refusal — a config
-    pinning a thread to an undeclared core produces no state at all, so the
-    caller never reaches `initialiseKernelState`. -/
-theorem bootFromPlatformCheckedWithIdleThreadsFor_undeclared_affinity_refused
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
-    (hAff : bootAffinitiesDeclared cores config = false)
-    (ist : IntermediateState) :
-    bootFromPlatformCheckedWithIdleThreadsFor cores config ≠ .ok ist := by
-  intro h
-  have hTrue := bootFromPlatformCheckedWithIdleThreadsFor_ok_affinitiesDeclared cores config ist h
-  rw [hAff] at hTrue
-  cases hTrue
-
-
 /-- PR #889 review round 3: are the labeling's **declared separation witnesses**
     installed threads of `st`?  `isInsecureDefaultContext` decides that the
     labeling separates two admissible *ids*; it cannot see whether either id is
@@ -4760,47 +4673,6 @@ theorem foldl_storeIdleThread_objectIndex_length_le
       have := storeIdleThread_objectIndex_length_le ist c
       omega
 
-/-- **PR #889 review round 18**: a successful production boot satisfies
-    `objectCountBounded`.
-
-    The budget conjunct reserves `numCores` slots, so any core list no longer
-    than the model's — every binding's, by `PlatformBinding.coreCountLe` —
-    leaves the object count inside `maxObjects` (WS-UC UC2: the count is the
-    object table's size, which the ghost index's length equals on every booted
-    state, `bookkeepingAgrees.objectIndex_length`). -/
-theorem bootFromPlatformCheckedWithIdleThreadsFor_objectCountBounded
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
-    (ist : IntermediateState)
-    (hCores : cores.length ≤ SeLe4n.Kernel.Concurrency.numCores)
-    (h : bootFromPlatformCheckedWithIdleThreadsFor cores config = .ok ist) :
-    objectCountBounded ist.state := by
-  have hNd := bootFromPlatformCheckedWithIdleThreadsFor_ok_nodup cores config ist h
-  unfold bootFromPlatformCheckedWithIdleThreadsFor at h
-  cases hBase : bootFromPlatformChecked config with
-  | error e => rw [hBase] at h; simp [Except.bind] at h
-  | ok base =>
-      rw [hBase] at h
-      simp only [Except.bind] at h
-      by_cases hAff : bootAffinitiesDeclared cores config
-      · simp only [hAff, if_true, if_pos hNd] at h
-        obtain ⟨hWf, _, _⟩ := bootFromPlatformChecked_ok_shape config base hBase
-        have hBudget := PlatformConfig.wellFormed_objectBudgetRespected config hWf
-        unfold objectBudgetRespected at hBudget
-        have hBudget' : config.initialObjects.length + 1 +
-            SeLe4n.Kernel.Concurrency.numCores + InterruptLineSet.capacity + rootServerPages ≤
-              maxObjects := by
-          simpa using decide_eq_true_eq.mp hBudget
-        have hChecked := bootFromPlatformChecked_ok_objectIndex_length_le config base hBase
-        have hFold := foldl_storeIdleThread_objectIndex_length_le cores base
-        have hIst : ist = cores.foldl storeIdleThread base := by
-          simpa using h.symm
-        subst hIst
-        unfold objectCountBounded
-        rw [← (cores.foldl storeIdleThread base).hLifecycleConsistent.objectIndex_length
-          (cores.foldl storeIdleThread base).hAllTables.objects]
-        omega
-      · simp [hAff] at h
-
 /-- **A successful idle boot leaves room for the interrupt nodes and the root
 server**: the budget conjunct reserves `InterruptLineSet.capacity` index entries
 past the config's objects, the boot root and the idle threads, and (WS-SX SX5.1)
@@ -4836,16 +4708,6 @@ theorem bootFromPlatformCheckedWithIdleThreadsFor_objectIndex_room
         subst hIst
         omega
       · simp [hAff] at h
-
-/-- The all-cores production boot is bounded: `allCores` has exactly `numCores`
-    members, which is the headroom the budget conjunct reserves. -/
-theorem bootFromPlatformCheckedWithIdleThreads_objectCountBounded (config : PlatformConfig)
-    (ist : IntermediateState) (h : bootFromPlatformCheckedWithIdleThreads config = .ok ist) :
-    objectCountBounded ist.state := by
-  refine bootFromPlatformCheckedWithIdleThreadsFor_objectCountBounded
-    SeLe4n.Kernel.Concurrency.allCores config ist ?_ ?_
-  · simp [SeLe4n.Kernel.Concurrency.allCores]
-  · rw [bootFromPlatformCheckedWithIdleThreadsFor_allCores]; exact h
 
 /-- **WS-RR RR5.13**: the composition's shape — a successful checked boot yields
     a successful idle boot whose state is the fold, and nothing else does.  Every
@@ -6836,30 +6698,6 @@ theorem bootFromPlatformCheckedWithIdleThreadsFor_ok_tcb_quiescent
       subst hEq
       exact ⟨rfl, rfl⟩
 
-/-- **WS-RR RR8.16**: the boot state satisfies `blockedSenderLabelsEqual`, for
-    **every** labelling context.
-
-    The base case, and the reason it is unconditional in `ctx`: a state with no
-    blocked sender constrains no label, so the predicate's antecedent is empty rather
-    than its conclusion cheap.  With this, the transport family in
-    `InformationFlow/Invariant/Composition.lean` carries the fact forward from a real
-    state instead of from a hypothesis — which is what the PR #897 review found
-    missing, and what this project's own rule demands of a stated fact: *a hypothesis
-    nothing exhibits is indistinguishable from one that cannot hold.* -/
-theorem bootFromPlatformCheckedWithIdleThreadsFor_blockedSenderLabelsEqual
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
-    (ist : IntermediateState)
-    (h : bootFromPlatformCheckedWithIdleThreadsFor cores config = .ok ist)
-    (ctx : LabelingContext) :
-    blockedSenderLabelsEqual ctx ist.state := by
-  refine blockedSenderLabelsEqual_of_none_blocked ?_
-  intro tid t epId hLook
-  have hReady :=
-    (bootFromPlatformCheckedWithIdleThreadsFor_ok_tcb_quiescent cores config ist h
-      tid.toObjId t (lookupTcb_some_objects ist.state tid t hLook)).1
-  rw [hReady]
-  exact ⟨by simp, by simp⟩
-
 /-- **WS-RR RR8.16**: the boot state satisfies `donationOwnerFlowsToHolder`, for
     **every** labelling context.
 
@@ -6885,19 +6723,6 @@ theorem bootFromPlatformCheckedWithIdleThreadsFor_donationOwnerFlowsToHolder
       simp only [hUnbound]
   rw [hNone] at hRes
   exact absurd hRes (by simp)
-
-/-- **WS-RR RR8.16**: the all-cores production boot — the one
-    `bootAndInitialiseFromPlatform` runs — inhabits both facts.  The declared-list
-    form at `allCores` (`bootFromPlatformCheckedWithIdleThreadsFor_allCores`). -/
-theorem bootFromPlatformCheckedWithIdleThreads_flowGateFacts
-    (config : PlatformConfig) (ist : IntermediateState)
-    (h : bootFromPlatformCheckedWithIdleThreads config = .ok ist)
-    (ctx : LabelingContext) :
-    blockedSenderLabelsEqual ctx ist.state ∧
-      donationOwnerFlowsToHolder ctx ist.state := by
-  rw [← bootFromPlatformCheckedWithIdleThreadsFor_allCores] at h
-  exact ⟨bootFromPlatformCheckedWithIdleThreadsFor_blockedSenderLabelsEqual _ config ist h ctx,
-    bootFromPlatformCheckedWithIdleThreadsFor_donationOwnerFlowsToHolder _ config ist h ctx⟩
 
 /-- **PR #889 review**: two states that neither run nor queue `tid` classify it
     identically — `inferThreadState` then reads only the TCB's own IPC state. -/
@@ -7140,35 +6965,6 @@ board*. -/
     (bootVSpaceRoot : Option BootVSpaceRootEntry) :
     (PlatformConfig.fromDeviceTree dt initialObjects bootVSpaceRoot).machineConfig
       = dt.machineConfig := rfl
-
-/-- **WS-RR RR7.27**: and the deployment half through unchanged. -/
-@[simp] theorem PlatformConfig.fromDeviceTree_deployment (dt : DeviceTree)
-    (initialObjects : List ObjectEntry)
-    (bootVSpaceRoot : Option BootVSpaceRootEntry) :
-    (PlatformConfig.fromDeviceTree dt initialObjects bootVSpaceRoot).initialObjects
-      = initialObjects ∧
-    (PlatformConfig.fromDeviceTree dt initialObjects bootVSpaceRoot).bootVSpaceRoot
-      = bootVSpaceRoot := ⟨rfl, rfl⟩
-
-/-- **WS-RR RR7.27**: hence a device tree whose map is the binding's own covers
-it.  The witness that `deviceTreeCoversMachineConfig` is not vacuously false —
-the shape a board matching its own binding produces. -/
-theorem deviceTreeCoversMachineConfig_self (dt : DeviceTree) :
-    deviceTreeCoversMachineConfig dt dt.machineConfig = true :=
-  machineConfigCovers_self dt.machineConfig
-
-/-- **WS-RR RR7.27**: the MMIO half is vacuous on an empty demand and
-fail-closed on a non-empty one against a device tree that discovered nothing —
-the direction that matters, since "no peripherals" is what a truncated or
-foreign blob produces. -/
-theorem deviceTreeCoversMmioRegions_no_peripherals (dt : DeviceTree)
-    (required : List RequiredMmioWindow) (hEmpty : dt.peripherals = [])
-    (hNonEmpty : required ≠ []) :
-    deviceTreeCoversMmioRegions dt required = false := by
-  unfold deviceTreeCoversMmioRegions
-  cases required with
-  | nil => exact absurd rfl hNonEmpty
-  | cons r rest => simp [hEmpty]
 
 -- ============================================================================
 -- WS-BP BP3.5: the production boot's proof-layer invariant bundle
@@ -7827,14 +7623,6 @@ theorem foldl_storeIdleThread_notificationBindingReciprocal
     intro c _ hEq
     rw [← hEq, hFresh c] at hk
     exact hk rfl
-
-/-- The plain boot activates no interrupt line: every line keeps the empty
-    state's inactive state (seL4's `IRQInactive` at boot). -/
-theorem bootFromPlatform_irqSignalLines (config : PlatformConfig) :
-    (bootFromPlatform config).state.irqSignalLines =
-      (mkEmptyIntermediateState ()).state.irqSignalLines := by
-  unfold bootFromPlatform
-  exact (foldInterfaces_irqSignalLines _ _).trans (foldObjects_irqSignalLines _ _)
 
 /-- A configured object that passes the boot check carries clean taint words. -/
 theorem bootSafeObjectCheck_taintWords {obj : KernelObject}

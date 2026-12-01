@@ -97,20 +97,6 @@ theorem schedControlConfigureWriteSet_of_move {st : SystemState} {core : CoreId}
   unfold schedControlConfigureWriteSet schedControlConfigureReplenishCores
   refine ⟨?_, ?_⟩ <;> simp only [hSc, hMv]
 
-/-- ...the replenish-queue write lock of the core the context's release link
-names, which is the purge's. -/
-theorem schedLockSet_schedControlConfigure_contains_replenishQueue_write
-    (st : SystemState) (core : CoreId) (scObjId : SeLe4n.ObjId) (d : CoreId)
-    (h : st.releaseCoreOf (SeLe4n.SchedContextId.ofObjId scObjId) = some d) :
-    (Concurrency.LockKey.replenishQueue d, Concurrency.AccessMode.write)
-      ∈ schedLockSet_schedControlConfigure st core scObjId :=
-  (mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mpr
-    (schedContextConfigureReplenishCores_subset_schedControl _ _ _ _ (by
-      unfold schedContextConfigureReplenishCores SchedContextOps.purgeReplenishCores
-      cases hSc : st.getSchedContext? (SeLe4n.SchedContextId.ofObjId scObjId) with
-      | none => unfold SystemState.releaseCoreOf at h; rw [hSc] at h; cases h
-      | some _ => simp only [h]; exact List.mem_append_left _ (List.mem_singleton_self d)))
-
 /-- The moved context's bound thread, read off the moved state: the move keeps
 every context off its release fields. -/
 theorem schedContextBoundThread?_of_move {st stM : SystemState} {core : CoreId}

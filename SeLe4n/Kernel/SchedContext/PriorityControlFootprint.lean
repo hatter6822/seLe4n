@@ -147,12 +147,4 @@ def schedLockSet_priorityControlOnCore (st : SystemState) (tid : SeLe4n.ThreadId
     (executingCore : CoreId) : List (LockKey × Concurrency.AccessMode) :=
   schedFootprintOfCores (priorityControlWriteSet st tid executingCore) []
 
-/-- `v0.35.167`: and **no** replenish-queue lock, on any core. -/
-theorem schedLockSet_priorityControlOnCore_no_replenishQueue (st : SystemState)
-    (tid : SeLe4n.ThreadId) (executingCore c : CoreId) :
-    (LockKey.replenishQueue c, Concurrency.AccessMode.write)
-      ∉ schedLockSet_priorityControlOnCore st tid executingCore := by
-  intro hMem
-  exact absurd ((mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mp hMem) (by simp)
-
 end SeLe4n.Kernel

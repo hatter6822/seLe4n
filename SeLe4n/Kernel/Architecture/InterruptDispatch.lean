@@ -228,17 +228,6 @@ theorem interruptDispatchSequence_spurious (st : SystemState) (c : Concurrency.C
     interruptDispatchSequence st c rawIntId = .ok ((), st) := by
   simp [interruptDispatchSequence, acknowledgeInterrupt, hSpurious]
 
-/-- AG3-D: an unbound device line is masked, and nothing else is written, as
-seL4's `handleInterrupt` masks a line with no handler (WS-ZA ZA6.37: the
-reference dispatch refused it with `.invalidIrq` until the dispatch ran the
-live entry's handler). -/
-theorem handleInterrupt_unmapped (st : SystemState) (c : Concurrency.CoreId)
-    (intId : InterruptId)
-    (hNotTimer : intId ≠ timerInterruptId)
-    (hNoHandler : irqBinding? st intId.val = none) :
-    handleInterrupt st c intId = setInterruptLineMask st intId.val true := by
-  simp [handleInterrupt, handleInterruptOnCore, hNotTimer, hNoHandler]
-
 /-- AK3-C.3 (A-H02 / HIGH) + AN8-C (H-19): `eoiEmitted` — captures the
     proof-layer invariant that `endOfInterrupt` was invoked for a given
     INTID during a dispatch sequence on core `c`. At the Lean model level,

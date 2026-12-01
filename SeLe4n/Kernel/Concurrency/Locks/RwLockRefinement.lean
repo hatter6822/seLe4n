@@ -207,29 +207,6 @@ theorem rwLockSim_reader_count_iff
 -- SM2.C.20 — Refinement preservation theorems
 -- ============================================================================
 
-/-- **Theorem (SM2.C.20): refinement is preserved by no-op transitions.**
-
-If an abstract operation is a no-op on the abstract state, then the
-simulation relation is preserved (the concrete state, which doesn't
-change in the no-op case at the Rust impl level either, still relates
-to the post-state).
-
-This is the substantive base case of the full bisimulation: every
-no-op in the abstract layer corresponds to a no-op in the concrete
-layer (no atomic operations are performed in either case), so
-`rwLockSim` is trivially preserved.
-
-(Audit pass-3 LOW-2 fix: replaces the prior `True := trivial`
-placeholder with this substantive partial result.) -/
-theorem rwLock_refinement_preservation_noop
-    (abstract : RwLockState) (concrete : RwLockEncoded)
-    (h_sim : rwLockSim abstract concrete)
-    (op : RwLockOp)
-    (h_noop : abstract.applyOp op = abstract) :
-    rwLockSim (abstract.applyOp op) concrete := by
-  rw [h_noop]
-  exact h_sim
-
 /-- **Theorem (SM2.C.20): full bisimulation deferred to post-1.0.**
 
 The full bisimulation theorem requires modeling the Rust impl's

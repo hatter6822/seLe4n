@@ -577,18 +577,12 @@ runtime suite exercises and that SM5's genuine cross-core writes consume. -/
 @[simp] theorem setRunQueueOnCore_domainSchedule (s : SchedulerState) (c : CoreId) (v : SeLe4n.Kernel.RunQueue) :
     (s.setRunQueueOnCore c v).domainSchedule = s.domainSchedule := by
   simp [SchedulerState.setRunQueueOnCore]
-@[simp] theorem setRunQueueOnCore_configDefaultTimeSlice (s : SchedulerState) (c : CoreId) (v : SeLe4n.Kernel.RunQueue) :
-    (s.setRunQueueOnCore c v).configDefaultTimeSlice = s.configDefaultTimeSlice := by
-  simp [SchedulerState.setRunQueueOnCore]
 @[simp] theorem setActiveDomainOnCore_domainSchedule (s : SchedulerState) (c : CoreId) (v : SeLe4n.DomainId) :
     (s.setActiveDomainOnCore c v).domainSchedule = s.domainSchedule := by
   simp [SchedulerState.setActiveDomainOnCore]
 @[simp] theorem setDomainTimeRemainingOnCore_domainSchedule (s : SchedulerState) (c : CoreId) (v : Nat) :
     (s.setDomainTimeRemainingOnCore c v).domainSchedule = s.domainSchedule := by
   simp [SchedulerState.setDomainTimeRemainingOnCore]
-@[simp] theorem setLastTimeoutErrorsOnCore_configDefaultTimeSlice (s : SchedulerState) (c : CoreId) (v : List (SeLe4n.ThreadId × KernelError)) :
-    (s.setLastTimeoutErrorsOnCore c v).configDefaultTimeSlice = s.configDefaultTimeSlice := by
-  simp [SchedulerState.setLastTimeoutErrorsOnCore]
 /-! ### The reschedule-SGI accumulator's store/load algebra
 
 The same shape as the seven fields above: `_self`, the same-field cross-core
@@ -626,9 +620,6 @@ own reductions rather than asking `simp` to see through the definition. -/
   simp [SchedulerState.setReschedulePendingOnCore, SchedulerState.lastTimeoutErrorsOnCore]
 @[simp] theorem setReschedulePendingOnCore_domainSchedule (s : SchedulerState) (c : CoreId) (v : Bool) :
     (s.setReschedulePendingOnCore c v).domainSchedule = s.domainSchedule := by
-  simp [SchedulerState.setReschedulePendingOnCore]
-@[simp] theorem setReschedulePendingOnCore_configDefaultTimeSlice (s : SchedulerState) (c : CoreId) (v : Bool) :
-    (s.setReschedulePendingOnCore c v).configDefaultTimeSlice = s.configDefaultTimeSlice := by
   simp [SchedulerState.setReschedulePendingOnCore]
 /-- A flag-set replacement (the form the binding writers' scheduler frames
 state) leaves every other per-core slot alone. -/
@@ -694,9 +685,6 @@ state) leaves every other per-core slot alone. -/
 @[simp] theorem markReschedulePendingOnCore_domainSchedule (s : SchedulerState) (c : CoreId) :
     (s.markReschedulePendingOnCore c).domainSchedule = s.domainSchedule := by
   simp [SchedulerState.markReschedulePendingOnCore]
-@[simp] theorem markReschedulePendingOnCore_configDefaultTimeSlice (s : SchedulerState) (c : CoreId) :
-    (s.markReschedulePendingOnCore c).configDefaultTimeSlice = s.configDefaultTimeSlice := by
-  simp [SchedulerState.markReschedulePendingOnCore]
 @[simp] theorem clearReschedulePendingOnCore_reschedulePendingOnCore_self (s : SchedulerState) (c : CoreId) :
     (s.clearReschedulePendingOnCore c).reschedulePendingOnCore c = false := by
   simp [SchedulerState.clearReschedulePendingOnCore]
@@ -753,9 +741,6 @@ state) leaves every other per-core slot alone. -/
   simp [SchedulerState.markReschedulePendingOnCoreIf]
 @[simp] theorem markReschedulePendingOnCoreIf_domainSchedule (s : SchedulerState) (c : CoreId) (b : Bool) :
     (s.markReschedulePendingOnCoreIf c b).domainSchedule = s.domainSchedule := by
-  simp [SchedulerState.markReschedulePendingOnCoreIf]
-@[simp] theorem markReschedulePendingOnCoreIf_configDefaultTimeSlice (s : SchedulerState) (c : CoreId) (b : Bool) :
-    (s.markReschedulePendingOnCoreIf c b).configDefaultTimeSlice = s.configDefaultTimeSlice := by
   simp [SchedulerState.markReschedulePendingOnCoreIf]
 
 /-! ### WS-ZA ZA4.5: the run-queue ends' store/load algebra

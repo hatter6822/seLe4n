@@ -200,14 +200,4 @@ theorem schedLockSet_resumeThreadOnCore_contains_home_runQueue_write (st : Syste
       ∈ schedLockSet_resumeThreadOnCore st vtid executingCore :=
   (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr (by simp [resumeThreadOnCoreWriteSet])
 
-/-- WS-ZA ZA6.33: and a replenish-queue lock on exactly the cores the
-context's resume writes — the declaration's exact half, against
-`resumeThreadOnCore_replenishQueueOnCore`'s. -/
-theorem schedLockSet_resumeThreadOnCore_replenishQueue_iff (st : SystemState)
-    (vtid : SeLe4n.ValidThreadId) (executingCore : CoreId) (c : CoreId) :
-    (LockKey.replenishQueue c, Concurrency.AccessMode.write)
-      ∈ schedLockSet_resumeThreadOnCore st vtid executingCore ↔
-      c ∈ resumeThreadOnCoreReplenishCores st vtid :=
-  mem_schedFootprintOfCores_replenishQueue_iff _ _ _
-
 end SeLe4n.Kernel

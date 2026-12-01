@@ -2772,48 +2772,6 @@ theorem lockSet_replyRecv_stateLevel_write_mem (callerTid : ThreadId)
   iterate 6 apply mem_write_lockSetExtendOpt
   exact LockSet.mem_insertOrMerge_write_self _ _
 
-/-- **WS-OD OD3.5**: the state-level lock is declared for the **second**
-hand-off too, not only the return — `applyCallDonation`'s `donateSchedContext`
-ends in the same `scThreadIndex` maintenance. -/
-theorem lockSet_replyRecv_redonation_stateLevel_write_mem (callerTid : ThreadId)
-    (cnodeRootObjId : ObjId) (replyTargetTid : ThreadId) (endpointObjId : ObjId)
-    (newSenderTid : Option ThreadId) (donatedScId : Option SchedContextId)
-    (donatedScHolderTid : Option ThreadId) (replyId : Option ReplyId)
-    (installsCaps : Bool) (donationServerTid : Option ThreadId)
-    (redonatedScId : SchedContextId)
-    (belowHeadReplyId : Option ReplyId) (outerCallerTid : Option ThreadId)
-    -- **WS-OD OD3.13**: at the queue-structure-neighbour arity.
-    (queueNeighbour : Option ThreadId)
-    -- **WS-OD (`v0.35.4`)**: and at the old-head and head arity.
-    (redonationOldHeadReplyId : Option ReplyId) (donatedHeadReplyId : Option ReplyId)
-    (preReturnScId : Option SchedContextId) (preReturnOwnerTid : Option ThreadId)
-    (preReturnHeadReplyId : Option ReplyId) (preReturnBelowHeadReplyId : Option ReplyId)
-    (preReturnOuterCallerTid : Option ThreadId)
-    -- **WS-RM (`v0.35.6`)**: and at the frame-above arity — the member the reply
-    -- path's splice writes.  A bound or membership left at this argument's
-    -- default is a statement about a different footprint.
-    (answeredFrameAbove : Option ReplyId)
-    -- **WS-HP HP3.1**: and at the frame-below arity -- the second member the
-    -- removal's splice writes.  A bound or membership left at this argument's
-    -- default is a statement about a different footprint.
-    (answeredFrameBelow : Option ReplyId)
-    (replyWaiterPrevTid : Option ThreadId) (replyWaiterNextTid : Option ThreadId) (replyWaiterOldHead : Option ThreadId) (senderCnodeRootObjId : Option ObjId) :
-    (stateLevelLock, AccessMode.write)
-      ∈ (lockSet_replyRecv callerTid cnodeRootObjId replyTargetTid endpointObjId
-          newSenderTid donatedScId donatedScHolderTid replyId installsCaps
-          donationServerTid (some redonatedScId) belowHeadReplyId outerCallerTid
-          queueNeighbour redonationOldHeadReplyId donatedHeadReplyId
-          preReturnScId preReturnOwnerTid preReturnHeadReplyId preReturnBelowHeadReplyId
-          preReturnOuterCallerTid answeredFrameAbove answeredFrameBelow
-          replyWaiterPrevTid replyWaiterNextTid replyWaiterOldHead senderCnodeRootObjId).pairs := by
-  unfold lockSet_replyRecv
-  refine mem_write_lockSetExtendOpt _ _ _ ?_
-  simp only [Option.isSome_some, Bool.or_true]
-  -- WS-OD OD3.13: the queue-structure neighbour, and (WS-RM `v0.35.6`) the
-  -- frame above the answered reply — two extensions outside.
-  iterate 6 apply mem_write_lockSetExtendOpt
-  exact LockSet.mem_insertOrMerge_write_self _ _
-
 /-- **WS-OD OD3.5**: the **second** SchedContext hand-off's own write lock — the
 member whose absence made this footprint false.  `replyRecvPostReceiveDonation`'s
 `applyCallDonationOnCore nextThread callerTid` writes the new caller's
@@ -4636,45 +4594,6 @@ instance (k : LockKind) (sid : SyscallId) :
 
 -- `LockSet.insertOrMerge_mem` is defined in `LockSet.lean`; we re-use it
 -- here for the fold-based membership trace-back.
-
-/-- **WS-RR RR7.41**: every input key reaches the built set — the forward
-direction of `lockSetOfList_mem_inv`.
-
-The mode may have been merged upward by a later duplicate (`AccessMode.lub`), so
-the statement is existential in the mode: what a caller needs is that the *key*
-is declared, and the mode a merge produces is at least the one it put in.  Needed
-by the CSpace-walk footprint, which builds its set from a walked list and must
-know every visited CNode is named. -/
-theorem lockSetOfList_mem_of_mem (input : List (LockKey × AccessMode))
-    (l : LockKey) (m : AccessMode) (hMem : (l, m) ∈ input) :
-    ∃ m', (l, m') ∈ (lockSetOfList input).pairs := by
-  -- Strengthened over an arbitrary accumulator: once a key is in the
-  -- accumulator it stays, and the fold reaches every input element.
-  suffices h : ∀ (suffix : List (LockKey × AccessMode)) (acc : LockSet),
-      ((l, m) ∈ suffix ∨ (∃ m', (l, m') ∈ acc.pairs)) →
-      ∃ m', (l, m') ∈ (suffix.foldl
-        (fun a p => a.insertOrMerge p.fst p.snd) acc).pairs by
-    exact h input LockSet.empty (Or.inl hMem)
-  intro suffix
-  induction suffix with
-  | nil =>
-      intro acc h
-      rcases h with hNil | hAcc
-      · exact absurd hNil (by simp)
-      · exact hAcc
-  | cons hd tl ih =>
-      intro acc h
-      refine ih (acc.insertOrMerge hd.fst hd.snd) ?_
-      rcases h with hMemCons | ⟨m', hAcc⟩
-      · rcases List.mem_cons.mp hMemCons with hEq | hTl
-        · subst hEq
-          exact Or.inr (LockSet.mem_insertOrMerge_self acc l m)
-        · exact Or.inl hTl
-      · by_cases hKey : l = hd.fst
-        · subst hKey
-          exact Or.inr (LockSet.mem_insertOrMerge_self acc hd.fst hd.snd)
-        · exact Or.inr ⟨m',
-            LockSet.mem_insertOrMerge_of_mem_of_ne acc hd.fst hd.snd (l, m') hAcc hKey⟩
 
 /-- WS-SM SM3.B.4 helper: an element of `lockSetOfList pairs`'s
 underlying list has fst equal to some pair in `pairs`'s fst.

@@ -1779,20 +1779,4 @@ def DeviceTree.fromDtbFull (blob : ByteArray) (physicalAddressWidth : Nat)
 -- V4-M5/L-PLAT-1: Correctness theorems
 -- ============================================================================
 
-/-- **PR #892 review round 5**: the standalone search and the boot path's
-selector are the same answer, by definition rather than by agreement.
-
-Stated so a caller holding a `findMemoryRegPropertyChecked` result can move to
-the tree form and back — and so a refactor that gave either one its own walk
-again has to break this. -/
-theorem findMemoryRegPropertyChecked_eq_memoryNodeReg? (blob : ByteArray) (hdr : FdtHeader)
-    (nodes : List FdtNode) (hNodes : parseFdtNodes blob hdr = .ok nodes)
-    (root : FdtNode) (hRoot : fdtRoot? nodes = some root) :
-    findMemoryRegPropertyChecked blob hdr
-      = (match memoryNodeReg? root with
-         | some regBytes => .ok { regPropertyBytes := regBytes }
-         | none => .error .malformedBlob) := by
-  unfold findMemoryRegPropertyChecked
-  simp [hNodes, hRoot]
-
 end SeLe4n.Platform

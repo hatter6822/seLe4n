@@ -505,11 +505,6 @@ theorem writeDeliveredFrameToTcb_kindPreservingWrite (st : SystemState)
     SeLe4n.Model.kindPreservingWrite st (writeDeliveredFrameToTcb st tid frame) :=
   SystemState.updateTcb_kindPreservingWrite st tid _ hObjInv
 
-theorem writeDeliveredFrameToTcb_cdt_eq (st : SystemState) (tid : SeLe4n.ThreadId)
-    (frame : SyscallReturnFrame) :
-    (writeDeliveredFrameToTcb st tid frame).cdt = st.cdt :=
-  SystemState.updateTcb_cdt st tid _
-
 /-- WS-RA RA.B.2: read the staged return frame back out of a thread's
 register context — `Platform.FFI.readReturnValue` generalised to the
 `x0`-`x5` range (that function remains this one's `x0` projection).  A
@@ -1009,22 +1004,6 @@ theorem stageDeliveredMessage_kindPreservingWrite (st : SystemState)
       · simp only [hReady, if_false]
         exact SeLe4n.Model.kindPreservingWrite.refl st
 
-/-- **WS-RR RR8.16** (`v0.35.200`): ...and writes neither derivation table. -/
-theorem stageDeliveredMessage_cdt_eq (st : SystemState) (tid : SeLe4n.ThreadId)
-    (capInfo : Nat) :
-    (stageDeliveredMessage st tid capInfo).cdt = st.cdt := by
-  unfold stageDeliveredMessage
-  cases st.getTcb? tid with
-  | none => all_goals rfl
-  | some tcb =>
-      by_cases hReady : tcb.ipcState = .ready
-      · simp only [hReady, if_pos]
-        cases tcb.pendingMessage with
-        | none => all_goals rfl
-        | some msg => exact writeDeliveredFrameToTcb_cdt_eq st tid _
-      · simp only [hReady, if_false]
-        all_goals rfl
-
 /-- **WS-RR RR8.16** (`v0.35.200`): and the woken-delivery stager inherits both. -/
 theorem stageWokenDelivery_kindPreservingWrite (st : SystemState)
     (woken? : Option SeLe4n.ThreadId) (capInfo : Nat) (hObjInv : st.objects.invExt) :
@@ -1032,13 +1011,6 @@ theorem stageWokenDelivery_kindPreservingWrite (st : SystemState)
   cases woken? with
   | none => exact SeLe4n.Model.kindPreservingWrite.refl st
   | some tid => exact stageDeliveredMessage_kindPreservingWrite st tid capInfo hObjInv
-
-theorem stageWokenDelivery_cdt_eq (st : SystemState)
-    (woken? : Option SeLe4n.ThreadId) (capInfo : Nat) :
-    (stageWokenDelivery st woken? capInfo).cdt = st.cdt := by
-  cases woken? with
-  | none => all_goals rfl
-  | some tid => exact stageDeliveredMessage_cdt_eq st tid capInfo
 
 /-- RA.B.5b frame lemma: neither stager touches the machine. -/
 theorem stageWokenDelivery_machine_eq (st : SystemState)

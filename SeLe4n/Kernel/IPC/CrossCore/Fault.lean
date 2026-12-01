@@ -157,11 +157,6 @@ theorem faultSuspendOnCore_kindPreservingWrite (st : SystemState) (tid : SeLe4n.
     (SystemState.updateTcb_kindPreservingWrite _ tid _
       (removeRunnableOnCore_objects_invExt st tid c hObjInv))
 
-theorem faultSuspendOnCore_cdt_eq (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
-    (faultSuspendOnCore st tid c).cdt = st.cdt := by
-  unfold faultSuspendOnCore
-  exact (SystemState.updateTcb_cdt _ tid _).trans (removeRunnableOnCore_cdt st tid c)
-
 theorem faultAbandonOnCore_kindPreservingWrite (st : SystemState) (tid : SeLe4n.ThreadId)
     (c : CoreId) (hObjInv : st.objects.invExt) :
     kindPreservingWrite st (faultAbandonOnCore st tid c) := by
@@ -169,11 +164,6 @@ theorem faultAbandonOnCore_kindPreservingWrite (st : SystemState) (tid : SeLe4n.
   exact (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c).kindPreserving.trans
     (SystemState.updateTcb_kindPreservingWrite _ tid _
       (removeRunnableOnCore_objects_invExt st tid c hObjInv))
-
-theorem faultAbandonOnCore_cdt_eq (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
-    (faultAbandonOnCore st tid c).cdt = st.cdt := by
-  unfold faultAbandonOnCore
-  exact (SystemState.updateTcb_cdt _ tid _).trans (removeRunnableOnCore_cdt st tid c)
 
 /-- **WS-RR RR8.12 Cut C6d** (frame): and the machine mirror is the deschedule's
 — the `.Inactive`/`pendingFault := none` store writes the thread's TCB, never

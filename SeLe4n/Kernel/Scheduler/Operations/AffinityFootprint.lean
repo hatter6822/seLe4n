@@ -66,13 +66,6 @@ def setThreadCpuAffinityReplenishCores (st : SystemState) (tid : SeLe4n.ThreadId
   | some _ => [determineTargetCore st tid, affinity.getD Concurrency.bootCoreId]
   | none => []
 
-/-- `v0.35.167`: a thread on no reservation moves none — the segment is empty. -/
-@[simp] theorem setThreadCpuAffinityReplenishCores_of_no_context (st : SystemState)
-    (tid : SeLe4n.ThreadId) (affinity : Option CoreId)
-    (h : (st.getTcb? tid).bind (fun tcb => tcb.schedContextBinding.scId?) = none) :
-    setThreadCpuAffinityReplenishCores st tid affinity = [] := by
-  unfold setThreadCpuAffinityReplenishCores; rw [h]
-
 /-- **`v0.35.167`: and the live arm then writes no replenish queue at all** — the
 declaration's exact half.  Its three effects are the affinity write (one typed
 object rewrite), the (declined) replenishment migration and the run-queue
@@ -191,24 +184,6 @@ theorem schedLockSet_setThreadCpuAffinityOnCore_covers_migration (st stSet : Sys
   rw [setThreadCpuAffinity_determineTargetCore_eq st stSet tid affinity hInv hSet]
   exact schedLockSet_setThreadCpuAffinityOnCore_contains_replenishQueue_writes
     st tid affinity scId h
-
-/-- **`v0.35.167`: and none where it runs on no reservation** — the narrowing the
-parametric SM5.H.4 footprint cannot make.
-
-`setThreadCpuAffinityWithMigrationLockSet` declares both replenish-queue locks
-unconditionally, because it takes the two cores and nothing else; the resolved
-form reads the binding and drops them on the `.unbound` path.  Over-declaring is
-sound and not free — lock contention is an observable channel (SM8.D's CC-5) —
-which is why WS-OD OD3.5 narrowed a footprint for the same reason. -/
-theorem schedLockSet_setThreadCpuAffinityOnCore_no_replenishQueue_of_no_context
-    (st : SystemState) (tid : SeLe4n.ThreadId) (affinity : Option CoreId) (c : CoreId)
-    (h : (st.getTcb? tid).bind (fun tcb => tcb.schedContextBinding.scId?) = none) :
-    (LockKey.replenishQueue c, Concurrency.AccessMode.write)
-      ∉ schedLockSet_setThreadCpuAffinityOnCore st tid affinity := by
-  intro hMem
-  have := (mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mp hMem
-  rw [setThreadCpuAffinityReplenishCores_of_no_context st tid affinity h] at this
-  exact absurd this (by simp)
 
 /-- **`v0.35.167`: the resolved footprint covers the parametric SM5.H.4 one** at
 the two cores the migration actually moves the thread between, whenever the
