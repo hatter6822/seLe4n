@@ -222,7 +222,12 @@ kernel-entry reconciliation on it as well as on the host archive.  The first run
 on a new toolchain regenerates the stdlib C (several minutes, cached under
 `.lake/build/aarch64-unknown-none-softfloat/`).  It fails when a production
 module imports `Lean.*` or a staged module, when a generated file carries a
-warning outside the generator's two known shapes, or when the archive references
+warning outside the generator's two known shapes, or when a dropped value in
+one of those shapes is not proved harmless instance by instance (clang's JSON
+AST gives the variable's C type and initializer, the Lean IR gives the callee's
+return type and the binding's type; only a C scalar, a `lean_box(...)`, or a
+call or binding whose IR type is unboxed is accepted, and anything else is
+refused as a possible leaked heap object), or when the archive references
 a symbol no provider accounts for, or when the HAL's object code for the target
 does not define a symbol the archive attributes to it; `libsele4n.unresolved`
 lists what the archive needs, by provider.  The same run builds

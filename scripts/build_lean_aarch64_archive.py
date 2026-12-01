@@ -152,18 +152,38 @@ MIMALLOC_SYMBOL = re.compile(r"^_?mi_")
 # (`-Werror`), and an instance of one of these that does not match its shape
 # fails the census, so "understood" is checked per instance, not asserted.
 #
-#   unused-but-set-variable -- an IR temporary `x_N` bound to a call whose
-#     result is discarded: a `BaseIO Unit` action returns the scalar
-#     `lean_box(0)`, so no reference count is owed and nothing leaks.  The
-#     generator's own file header disables this diagnostic for GCC; its clang
-#     branch predates clang's implementation of it.
+#   unused-but-set-variable -- an IR temporary `x_N` whose value is discarded.
+#     Dropping it skips no reference-count decrement only if it holds no heap
+#     object, and `check_dropped_values` proves that per instance from clang's
+#     AST and Lean's IR (`classify_dropped`).  The generator's own file header
+#     disables this diagnostic for GCC; its clang branch predates clang's
+#     implementation of it.
 #   unused-variable -- `res` in the initializer of a module with no imports
-#     (`Init.Prelude`): declared for the per-import checks there are none of.
+#     (`Init.Prelude`): declared for the per-import checks there are none of,
+#     and never assigned, which the same check proves.
 GENERATOR_DIAGNOSTICS = {
     "unused-but-set-variable": re.compile(r"^variable 'x_\d+' set but not used$"),
     "unused-variable": re.compile(r"^unused variable 'res'$"),
 }
 CLANG_SUMMARY = re.compile(r"^\d+ warnings? generated\.$")
+DIAGNOSED_NAME = re.compile(r"'(?P<name>[^']+)'")
+
+# What a dropped value may be, by `classify_dropped`.  The C types are clang's
+# own spelling (`desugaredQualType`, else `qualType`); the IR types are
+# `IRType`'s `toString`.  A value of an `UNBOXED_IR` type is a scalar or a
+# tagged pointer (`lean_box`), which owes no reference count: `tagged` is a
+# boxed scalar, `void` and `◾` the erased unit and irrelevant value
+# (`lean_box(0)`).  `obj` and `tobj` are refused: such a value may be a heap
+# object, and dropping it leaks a reference.
+SCALAR_C_TYPES = frozenset({
+    "_Bool", "char", "signed char", "unsigned char", "short", "unsigned short",
+    "int", "unsigned int", "long", "unsigned long", "long long",
+    "unsigned long long", "float", "double",
+})
+OBJECT_C_TYPES = frozenset({"lean_object *", "struct lean_object *"})
+UNBOXED_IR = frozenset({"u8", "u16", "u32", "u64", "usize", "float", "float32",
+                        "tagged", "void", "◾"})
+DROPPED_CLASSES = ("scalar", "boxed", "unboxed-call", "unboxed-binding", "unset")
 DIAGNOSTIC = re.compile(r"^(?P<loc>\S+?:\d+:\d+): (?P<sev>warning|error): (?P<msg>.*?) \[(?P<flags>-W[^\]]*)\]$")
 
 
@@ -488,6 +508,294 @@ def diagnostic_census(modules: list[str]) -> dict[str, int]:
         for name, n in counts.items():
             total[name] += n
     return total
+
+
+# The IR facts `check_dropped_values` reads, from the compiled IR the
+# environment carries (`declMapExt`, its module entries and its `.ir` entries:
+# the code the C generator emitted the archive's C from).  Each C function is
+# found by the generator's own naming (an `@[export]` name, else the mangled
+# name under its package prefix), and each `@[extern]` declaration by its C
+# name.  Input lines `var<TAB>symbol<TAB>N` ask for the IR type of variable
+# `x_N` (a parameter, a `let`, or a join point's parameter) in the function
+# compiled to `symbol`; `ret<TAB>symbol` asks for the result type of the
+# function or extern compiled to `symbol`.  An answer that cannot be found is
+# `?`, which the check refuses.
+DROPPED_IR_PROBE_TEMPLATE = """import Lean
+open Lean IR
+
+partial def varType (n : Nat) : FnBody → Option IRType
+  | .vdecl x ty _ b => if x.idx == n then some ty else varType n b
+  | .jdecl _ xs v b =>
+    match xs.find? (·.x.idx == n) with
+    | some p => some p.ty
+    | none => (varType n v).orElse fun _ => varType n b
+  | .case _ _ _ cs => cs.findSome? fun c => varType n c.body
+  | b => if b.isTerminal then none else varType n b.body
+
+def main (args : List String) : IO UInt32 := do
+  initSearchPath (← findSysroot)
+  let env ← importModules (#[@ROOTS@].map ({ module := · })) {} (loadExts := true)
+  let mut fns : Std.HashMap String Decl := {}
+  let mut rets : Std.HashMap String IRType := {}
+  for i in [0:env.header.moduleNames.size] do
+    for d in declMapExt.getModuleEntries env i ++ declMapExt.getModuleIREntries env i do
+      match d with
+      | .fdecl .. =>
+        let stem := match getExportNameFor? env d.name with
+          | some (.str .anonymous s) => s
+          | _ => d.name.mangle (mkPackageSymbolPrefix (env.getModulePackageByIdx? i))
+        fns := fns.insert stem d
+        rets := rets.insert stem d.resultType
+      | .extern .. =>
+        if let some c := getExternNameFor env `c d.name then
+          unless fns.contains c do rets := rets.insert c d.resultType
+  for line in ← IO.FS.lines args[0]! do
+    match line.splitOn "\\t" with
+    | ["var", sym, n] =>
+      let ty := match fns.get? sym, n.toNat? with
+        | some (.fdecl _ xs _ body _), some k =>
+          ((xs.find? fun (p : Param) => p.x.idx == k).map Param.ty).orElse fun _ => varType k body
+        | _, _ => none
+      IO.println s!"var\\t{sym}\\t{n}\\t{(ty.map toString).getD "?"}"
+    | ["ret", sym] => IO.println s!"ret\\t{sym}\\t{((rets.get? sym).map toString).getD "?"}"
+    | _ => IO.eprintln s!"unreadable request: {line}"; return 1
+  return 0
+"""
+
+
+def dropped_ir_facts(requests: list[str], roots: list[str]) -> dict[tuple, str]:
+    """Answer `DROPPED_IR_PROBE_TEMPLATE`'s requests: `("var", symbol, N)` ->
+    IR type, `("ret", symbol)` -> result type; `?` where none is found."""
+    if not requests:
+        return {}
+    probe_text = DROPPED_IR_PROBE_TEMPLATE.replace(
+        "@ROOTS@", ", ".join(f"`{r}" for r in roots))
+    with tempfile.TemporaryDirectory() as tmp:
+        probe, asked = Path(tmp) / "dropped_ir_probe.lean", Path(tmp) / "requests.txt"
+        probe.write_text(probe_text)
+        asked.write_text("\n".join(sorted(set(requests))) + "\n")
+        out = run(["lake", "env", "lean", "--run", str(probe), str(asked)], cwd=REPO).stdout
+    facts = {}
+    for line in out.splitlines():
+        parts = line.split("\t")
+        facts[tuple(parts[:-1])] = parts[-1]
+    return facts
+
+
+def _strip_casts(node: dict) -> dict:
+    while node.get("kind") in ("ImplicitCastExpr", "ParenExpr", "CStyleCastExpr") and node.get("inner"):
+        node = node["inner"][0]
+    return node
+
+
+def _assigned_value(rhs: dict) -> tuple[str, str]:
+    """What one assignment stores: `("call", callee)`, `("var", name)`, or
+    `("other", kind)`, which no class admits."""
+    rhs = _strip_casts(rhs)
+    if rhs.get("kind") == "CallExpr" and rhs.get("inner"):
+        callee = _strip_casts(rhs["inner"][0])
+        if callee.get("kind") == "DeclRefExpr":
+            return ("call", callee.get("referencedDecl", {}).get("name", ""))
+    if rhs.get("kind") == "DeclRefExpr":
+        return ("var", rhs.get("referencedDecl", {}).get("name", ""))
+    return ("other", str(rhs.get("kind")))
+
+
+def _walk(node, fn):
+    if isinstance(node, dict):
+        fn(node)
+        for child in node.get("inner", ()):
+            _walk(child, fn)
+
+
+def function_facts(function: dict, wanted: dict[int, str]) -> list[dict]:
+    """The wanted variables (by the byte offset of their declaration) that one
+    of clang's `FunctionDecl` nodes declares: each one's C type and every value
+    assigned to it."""
+    found: dict[str, dict] = {}
+
+    def visit(node: dict) -> None:
+        loc = node.get("loc", {})
+        if (node.get("kind") == "VarDecl" and loc.get("offset") in wanted
+                and wanted[loc["offset"]] == node.get("name")
+                and "includedFrom" not in loc and "spellingLoc" not in loc):
+            ty = node.get("type", {})
+            found[node["id"]] = {"function": function.get("name"), "name": node["name"],
+                                 "offset": loc["offset"], "assigns": [],
+                                 "ctype": ty.get("desugaredQualType", ty.get("qualType"))}
+
+    _walk(function, visit)
+
+    def assign(node: dict) -> None:
+        if node.get("kind") == "BinaryOperator" and node.get("opcode") == "=" and len(node.get("inner", [])) == 2:
+            lhs = _strip_casts(node["inner"][0])
+            target = lhs.get("referencedDecl", {}).get("id") if lhs.get("kind") == "DeclRefExpr" else None
+            if target in found:
+                found[target]["assigns"].append(_assigned_value(node["inner"][1]))
+        if node.get("kind") == "VarDecl" and node.get("id") in found and node.get("inner"):
+            found[node["id"]]["assigns"].append(_assigned_value(node["inner"][0]))
+
+    if found:
+        _walk(function, assign)
+    return list(found.values())
+
+
+def dropped_c_facts(source: Path, tc: dict[str, str], flags: list[str],
+                    wanted: dict[int, str]) -> list[dict]:
+    """Clang's AST (`-ast-dump=json`, the compile's own flags) for the wanted
+    variable declarations of one C file, by byte offset.
+
+    The dump of a large module runs to hundreds of megabytes, so it is read as
+    a stream: each element of the translation unit's top-level `inner` array is
+    one pretty-printed JSON value between a `    {` line and a `    }` line,
+    and only an element that names a wanted variable is handed to `json`."""
+    names = {f'"name": "{n}",' for n in wanted.values()} | {f'"name": "{n}"' for n in wanted.values()}
+    proc = subprocess.Popen([tc["clang"], *flags, "-fsyntax-only", "-Xclang", "-ast-dump=json",
+                             str(source)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            text=True)
+    facts: list[dict] = []
+    chunk: list[str] | None = None
+    hit = False
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        if chunk is None:
+            if line == "    {\n":
+                chunk, hit = [line], False
+            continue
+        chunk.append(line)
+        if not hit and line.strip() in names:
+            hit = True
+        if line in ("    }\n", "    },\n"):
+            if hit:
+                node = json.loads("".join(chunk).rstrip().rstrip(","))
+                if node.get("kind") == "FunctionDecl":
+                    facts += function_facts(node, wanted)
+            chunk = None
+    if proc.wait() != 0:
+        raise Refused(f"clang could not dump the AST of {source}")
+    return facts
+
+
+def line_offsets(data: bytes) -> list[int]:
+    """The byte offset at which each line of `data` starts, 1-based by index."""
+    starts = [0, 0]
+    for i, b in enumerate(data):
+        if b == 0x0A:
+            starts.append(i + 1)
+    return starts
+
+
+def dropped_instances(stderr: str, source: Path) -> dict[int, tuple[str, str]]:
+    """Each generator diagnostic of one compile, by the byte offset of the
+    variable it names: `offset -> (diagnostic, name)`."""
+    starts = line_offsets(source.read_bytes())
+    out = {}
+    for line in stderr.splitlines():
+        match = DIAGNOSTIC.match(line)
+        if not match:
+            continue
+        path, row, col = match.group("loc").rsplit(":", 2)
+        name = DIAGNOSED_NAME.search(match.group("msg"))
+        if Path(path).resolve() != source.resolve() or not name:
+            raise Refused(f"{source}: a generator diagnostic it cannot place: {line}")
+        out[starts[int(row)] + int(col) - 1] = (
+            match.group("flags").split(",")[-1].removeprefix("-W"), name.group("name"))
+    return out
+
+
+def classify_dropped(diagnostic: str, fact: dict, ir_var: str, ir_ret) -> str | None:
+    """The class of one dropped value, or `None` (refused).
+
+    * `scalar`: its C type is a C scalar.
+    * `boxed`: a `lean_object*` only ever assigned `lean_box(...)`.
+    * `unboxed-call`: a `lean_object*` whose IR type (`ir_var`) is in
+      `UNBOXED_IR` and every assignment of which is `lean_box(...)` or a
+      call to a function whose IR result type (`ir_ret(callee)`) is too.
+    * `unboxed-binding`: as `unboxed-call`, where an assignment is a closure
+      application (`lean_apply_N`) or another variable (a join point's
+      argument), whose value is typed by the IR binding alone.
+    * `unset`: the `unused-variable` diagnostic's variable, never assigned.
+
+    Anything else -- an unknown C type, an IR type of `obj` or `tobj`, a callee
+    the IR does not know or that returns an object, an assignment of any other
+    form -- is refused: such a value may hold a heap object, and dropping it
+    leaks a reference."""
+    ctype, assigns = fact["ctype"], fact["assigns"]
+    if diagnostic == "unused-variable":
+        return "unset" if ctype in OBJECT_C_TYPES and not assigns else None
+    if diagnostic != "unused-but-set-variable" or not assigns:
+        return None
+    if ctype in SCALAR_C_TYPES:
+        return "scalar"
+    if ctype not in OBJECT_C_TYPES:
+        return None
+    if all(a == ("call", "lean_box") for a in assigns):
+        return "boxed"
+    if ir_var not in UNBOXED_IR:
+        return None
+    cls = "unboxed-call"
+    for kind, name in assigns:
+        if (kind, name) == ("call", "lean_box"):
+            continue
+        if kind == "var" or (kind == "call" and re.fullmatch(r"lean_apply_(\d+|m)", name)):
+            cls = "unboxed-binding"
+            continue
+        if kind == "call" and ir_ret(name) in UNBOXED_IR:
+            continue
+        return None
+    return cls
+
+
+def check_dropped_values(modules: list[str], sources: dict[str, Path], tc: dict[str, str],
+                         flags: list[str], roots: list[str]) -> dict[str, int]:
+    """Every generator diagnostic's variable, classified by `classify_dropped`
+    from clang's AST of its C and the IR it was generated from; refuses the
+    build on any instance it cannot place in a class.  Returns the count per
+    class.  The AST facts are cached beside each object, under its key."""
+    per_module: dict[str, list[dict]] = {}
+    for module in modules:
+        diag = diagnostics_path(module).read_text()
+        source = sources[module]
+        instances = dropped_instances(diag, source)
+        if not instances:
+            continue
+        cache = object_path(module).with_suffix(".dropped")
+        key = object_path(module).with_suffix(".o.key").read_text()
+        cached = json.loads(cache.read_text()) if cache.is_file() else None
+        if cached and cached.get("key") == key:
+            facts = cached["facts"]
+        else:
+            facts = dropped_c_facts(source, tc, flags, {o: n for o, (_, n) in instances.items()})
+            cache.write_text(json.dumps({"key": key, "facts": facts}))
+        by_offset = {f["offset"]: f for f in facts}
+        missing = sorted(set(instances) - set(by_offset))
+        if missing or len(facts) != len(instances):
+            raise Refused(f"{module}: clang's AST places {len(facts)} of {len(instances)} dropped values")
+        for f in facts:
+            f["diagnostic"] = instances[f["offset"]][0]
+        per_module[module] = facts
+    requests = []
+    for facts in per_module.values():
+        for f in facts:
+            if f["name"].startswith("x_"):
+                requests.append(f"var\t{f['function']}\t{f['name'][2:]}")
+            requests += [f"ret\t{n}" for k, n in f["assigns"] if k == "call"]
+    ir = dropped_ir_facts(requests, roots)
+    counts = {c: 0 for c in DROPPED_CLASSES}
+    refused = []
+    for module, facts in per_module.items():
+        for f in facts:
+            ir_var = ir.get(("var", f["function"], f["name"][2:]), "?")
+            cls = classify_dropped(f["diagnostic"], f, ir_var, lambda n: ir.get(("ret", n), "?"))
+            if cls is None:
+                refused.append(f"{module}: {f['function']}: {f['name']} ({f['ctype']}, IR {ir_var}, "
+                               f"assigned {f['assigns']})")
+            else:
+                counts[cls] += 1
+    if refused:
+        raise Refused("dropped values that may hold a heap object (a leaked reference):\n"
+                      + "\n".join(refused[:20]))
+    return counts
 
 
 def build_archive(modules: list[str], tc: dict[str, str], archive: Path = ARCHIVE) -> None:
@@ -1049,9 +1357,11 @@ def build(jobs: int) -> int:
     parallel(lambda item: compile_one(item, tc, flags), sources, jobs)
     build_archive(package + stdlib, tc)
     census = diagnostic_census(package + stdlib)
+    dropped = check_dropped_values(package + stdlib, dict(sources), tc, flags, [ROOT_MODULE])
     print(f"[5/8] compiled {len(sources)} modules and archived {ARCHIVE.relative_to(REPO)}; "
           "diagnostics: " + ", ".join(f"{n} {name} (generator shape)" for name, n in census.items())
-          + ", nothing else")
+          + ", nothing else; dropped values, none a heap object: "
+          + ", ".join(f"{n} {c}" for c, n in dropped.items()))
     units = nm(ARCHIVE)
     unresolved = check_archive_symbols(units, len(closure))
     host = {}
@@ -1098,6 +1408,8 @@ def build(jobs: int) -> int:
     parallel(lambda item: compile_one(item, tc, flags), [(m, package_c(m)) for m in ex_package], jobs)
     build_archive(ex_package, tc, EXERCISER_ARCHIVE)
     diagnostic_census(ex_package)
+    check_dropped_values(ex_package, {m: package_c(m) for m in ex_package}, tc, flags,
+                         [ROOT_MODULE, EXERCISER_ROOT_MODULE])
     ex_units = nm(EXERCISER_ARCHIVE)
     check_exerciser_symbols(units, ex_units, len(ex_package))
     ex_initializer = unit_initializers({u: d for u, d in ex_units.items()
@@ -1274,6 +1586,81 @@ def self_test() -> int:
         ("a summary that also counts errors", "1 warning and 1 error generated."),
     ]:
         expect(f"diagnostic refused: {label}", bool(classify_diagnostics(line)[1]))
+
+    # The dropped-value check: each class, each refusal, and the relation
+    # broken under an unchanged diagnostic.
+    def fact(ctype, assigns, name="x_2"):
+        return {"function": "l_f", "name": name, "offset": 0, "ctype": ctype, "assigns": assigns}
+    rets = {"l_flag": "u8", "l_unit": "void", "l_owned": "obj", "l_maybe": "tobj"}.get
+    obj, bset = "lean_object *", "unused-but-set-variable"
+    for label, args, want in [
+        ("a C scalar", (bset, fact("unsigned char", [("call", "l_flag")]), "?", rets), "scalar"),
+        ("a lean_box", (bset, fact(obj, [("call", "lean_box")]), "?", rets), "boxed"),
+        ("a call whose IR result is unit", (bset, fact(obj, [("call", "l_unit")]), "void", rets),
+         "unboxed-call"),
+        ("a closure application typed tagged", (bset, fact(obj, [("call", "lean_apply_2")]), "tagged", rets),
+         "unboxed-binding"),
+        ("a join point's argument typed void", (bset, fact(obj, [("var", "x_9")]), "void", rets),
+         "unboxed-binding"),
+        ("the initializer's unassigned res", ("unused-variable", fact(obj, [], "res"), "?", rets), "unset"),
+        ("a call returning an owned object", (bset, fact(obj, [("call", "l_owned")]), "obj", rets), None),
+        ("an owned result under a binding the IR calls tagged",
+         (bset, fact(obj, [("call", "l_owned")]), "tagged", rets), None),
+        ("a call whose IR result may be an object", (bset, fact(obj, [("call", "l_maybe")]), "tobj", rets), None),
+        ("a callee the IR does not know", (bset, fact(obj, [("call", "l_unknown")]), "tagged", rets), None),
+        ("a closure application typed obj", (bset, fact(obj, [("call", "lean_apply_1")]), "obj", rets), None),
+        ("a binding the IR does not know", (bset, fact(obj, [("var", "x_9")]), "?", rets), None),
+        ("another pointer type", (bset, fact("lean_ctor_object *", [("call", "lean_box")]), "?", rets), None),
+        ("an assignment of another form", (bset, fact(obj, [("other", "ConditionalOperator")]), "tagged", rets),
+         None),
+        ("a set-but-unused variable never assigned", (bset, fact(obj, []), "void", rets), None),
+        ("an unused variable that is assigned", ("unused-variable", fact(obj, [("call", "lean_box")], "res"),
+                                                 "?", rets), None),
+    ]:
+        expect(f"dropped value: {label}", classify_dropped(*args) == want)
+
+    # The same check through the real tools: the toolchain's clang, with the
+    # archive's own flags, on a fixture whose dropped `x_2` holds the owned
+    # result of `l_owned`.  The fixture's IR is the table above.
+    tc = toolchain()
+    flags = compile_flags(tc)
+    fixture = """#include <lean/lean.h>
+lean_object* l_owned(lean_object*);
+uint8_t l_flag(lean_object*);
+LEAN_EXPORT lean_object* l_f(lean_object* x_1) {
+{
+@DECL@ x_2; uint8_t x_3; lean_object* x_4;
+x_2 = @CALL@(x_1);
+x_3 = l_flag(x_1);
+x_4 = lean_box(0);
+return x_1;
+}
+}
+"""
+
+    def fixture_classes(decl: str, call: str) -> dict[str, str | None]:
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "fixture.c"
+            source.write_text(fixture.replace("@DECL@", decl).replace("@CALL@", call))
+            result = run([tc["clang"], *flags, "-c", str(source), "-o", str(Path(tmp) / "fixture.o")])
+            counts, unexplained = classify_diagnostics(result.stderr)
+            if unexplained or counts["unused-but-set-variable"] != 3:
+                return {"diagnostics": f"{counts} {unexplained}"}
+            instances = dropped_instances(result.stderr, source)
+            facts = dropped_c_facts(source, tc, flags, {o: n for o, (_, n) in instances.items()})
+            ir_vars = {"x_2": "obj", "x_3": "u8", "x_4": "tagged"}
+            return {f["name"]: classify_dropped(instances[f["offset"]][0], f, ir_vars[f["name"]], rets)
+                    for f in facts}
+
+    got = fixture_classes("lean_object*", "l_owned")
+    expect(f"fixture: an owned call's dropped result refused, its siblings classified ({got})",
+           got == {"x_2": None, "x_3": "scalar", "x_4": "boxed"})
+    # The relation broken, the message kept: the same `variable 'x_2' set but
+    # not used`, once over a scalar the call returns and once over the heap
+    # object.
+    got = fixture_classes("uint8_t", "l_flag")
+    expect(f"fixture: the same diagnostic over a scalar is classified ({got})",
+           got == {"x_2": "scalar", "x_3": "scalar", "x_4": "boxed"})
 
     bi = {"cb": ({"__adddf3", "sin", "pow"}, set())}
     got = classify_unresolved({"lean_alloc_small", "lean_inc", "__adddf3", "ffi_x", "sin", "lean_io_x"},
