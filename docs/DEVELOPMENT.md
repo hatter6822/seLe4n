@@ -222,7 +222,12 @@ kernel-entry reconciliation on it as well as on the host archive.  The first run
 on a new toolchain regenerates the stdlib C (several minutes, cached under
 `.lake/build/aarch64-unknown-none-softfloat/`).  It fails when a production
 module imports `Lean.*` or a staged module, when a generated file carries a
-warning outside the generator's two known shapes, or when the archive references
+warning outside the generator's two known shapes, or when a dropped value in
+one of those shapes is not proved harmless instance by instance (clang's JSON
+AST gives the variable's C type and initializer, the Lean IR gives the callee's
+return type and the binding's type; only a C scalar, a `lean_box(...)`, or a
+call or binding whose IR type is unboxed is accepted, and anything else is
+refused as a possible leaked heap object), or when the archive references
 a symbol no provider accounts for, or when the HAL's object code for the target
 does not define a symbol the archive attributes to it; `libsele4n.unresolved`
 lists what the archive needs, by provider.  The same run builds
@@ -576,6 +581,20 @@ a test module or `Main` names it, a census quotes it, a positive tier anchor
 matches its lines, or it is an instance, a `@[csimp]` lemma or a `@[simp]`
 lemma that holds by `rfl`.  A theorem nothing roots is deleted, or kept in
 `scripts/theorem_liveness_pins.txt` with its reason; the pins only shrink.
+An anchor's search is re-run in the comment-free code view the anchors run
+in, so a comment is never evidence.  A generated declaration (an equation
+lemma, a matcher, an abstracted `_proof_N`, ...) is told from a hand-written
+one by the environment's records, never by its name.
+
+Tier 3's Lean checks, the `#check`s and `example`s that elaborate the anchored
+declarations at their types, live in `tests/InvariantSurfaceChecks.lean` (the
+`InvariantSurfaceChecks` library), one section per anchor group, and Tier 3
+builds it with `lake build tests.InvariantSurfaceChecks`.  Add a Lean check
+there, in its group's section, and name the section in the group's comment;
+never write one as a shell heredoc, which neither Lake nor the gate reads.  The
+gate reads the names that module uses as anchors, not as code roots, so a
+theorem only it names is anchor-only, and a pin may name such a theorem, with
+the anchor-only reason, until the anchor-only rule decides it.
 
 Every Lean warning is an error: `lakefile.toml` sets `warningAsError = true`
 in the package's `leanOptions`, so every library, test and executable target

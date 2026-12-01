@@ -25,6 +25,9 @@ and anchor roots, and requires each verdict the name states:
 * `testRootedWitness`: named only by a `#check` in the gate's own test
   module, so live through that module's `.ilean`;
 * `anchoredWitness`: matched only by a Tier 3 anchor, so live;
+* `snippetNamedWitness`: named only by a `#check` in the Tier 3 Lean surface
+  module (`tests/InvariantSurfaceChecks.lean`), so live, and live only as an
+  anchor: without the anchor roots it is unrooted;
 * `commentNamedWitness`: its body holds a comment naming
   `commentOnlyAnchorMarker`, which a Tier 3 anchor matches at the marker's
   definition; the anchors are re-run on the comment-free code view, so the
@@ -60,6 +63,8 @@ def witnessCensus : List Lean.Name := [`SeLe4n.Testing.TheoremLivenessWitnesses.
 theorem testRootedWitness : True := trivial
 
 theorem anchoredWitness : True := trivial
+
+theorem snippetNamedWitness : True := trivial
 
 /-- The code a Tier 3 anchor matches; `commentNamedWitness` repeats the name in
 a comment only. -/

@@ -4,10 +4,10 @@
     "name": "hatter6822/seLe4n",
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
-      "branch": "dead-theorem-liveness-gate",
-      "commit_sha": "429477c3cecdee8c377bde69a45cef4ae855ef22",
-      "tree_sha": "9b5cce161809326ac526094ed0a24d252133aaaf",
-      "committed_at_utc": "2026-12-01T01:25:50+00:00"
+      "branch": "tier3-snippets-module",
+      "commit_sha": "f1d4bd70920fbb461887beb6e8b2ecb3f62f3bc0",
+      "tree_sha": "918e343c856e72644e6ccfcb15b57329184c99e2",
+      "committed_at_utc": "2026-12-01T02:38:17+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "41e1b9693cc69dd296576d97bcb7f25166d3304c3318885de5ef70f5f7ad27f9"
+    "source_digest": "f96a9b708fc012b2901521ab764e485ee2186d385e2530d61e73917b133969b5"
   },
   "summary": {
-    "module_count": 801,
-    "declaration_count": 40880
+    "module_count": 802,
+    "declaration_count": 40905
   },
   "readme_sync": {
-    "version": "0.37.78",
+    "version": "0.37.79",
     "lean_toolchain": "v4.28.0",
     "production_files": 727,
-    "production_loc": 716566,
-    "test_files": 74,
-    "test_loc": 92475,
-    "proved_theorem_lemma_decls": 27255,
+    "production_loc": 716577,
+    "test_files": 75,
+    "test_loc": 96481,
+    "proved_theorem_lemma_decls": 27256,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -594148,7 +594148,7 @@
           "kind": "def",
           "name": "reconcile",
           "full_name": "SeLe4n.Testing.TheoremLiveness.reconcile",
-          "line": 291,
+          "line": 294,
           "called": []
         }
       ]
@@ -594170,34 +594170,34 @@
     {
       "module": "SeLe4n.Testing.TheoremLivenessWitnesses",
       "path": "SeLe4n/Testing/TheoremLivenessWitnesses.lean",
-      "declaration_count": 15,
+      "declaration_count": 16,
       "declarations": [
         {
           "kind": "theorem",
           "name": "unreferencedWitness",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.unreferencedWitness",
-          "line": 42,
+          "line": 45,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "eq_handWrittenWitness",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.eq_handWrittenWitness",
-          "line": 44,
+          "line": 47,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "chainedWitness",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.chainedWitness",
-          "line": 46,
+          "line": 49,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "chainReferrer",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.chainReferrer",
-          "line": 48,
+          "line": 51,
           "called": [
             "SeLe4n.Testing.TheoremLivenessWitnesses.chainedWitness"
           ]
@@ -594206,14 +594206,14 @@
           "kind": "theorem",
           "name": "referencedWitness",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.referencedWitness",
-          "line": 50,
+          "line": 53,
           "called": []
         },
         {
           "kind": "def",
           "name": "witnessUser",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.witnessUser",
-          "line": 53,
+          "line": 56,
           "called": [
             "SeLe4n.Testing.TheoremLivenessWitnesses.referencedWitness"
           ]
@@ -594222,56 +594222,63 @@
           "kind": "theorem",
           "name": "quotedWitness",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.quotedWitness",
-          "line": 55,
+          "line": 58,
           "called": []
         },
         {
           "kind": "def",
           "name": "witnessCensus",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.witnessCensus",
-          "line": 58,
+          "line": 61,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "testRootedWitness",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.testRootedWitness",
-          "line": 60,
+          "line": 63,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "anchoredWitness",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.anchoredWitness",
-          "line": 62,
+          "line": 65,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "snippetNamedWitness",
+          "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.snippetNamedWitness",
+          "line": 67,
           "called": []
         },
         {
           "kind": "def",
           "name": "commentOnlyAnchorMarker",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.commentOnlyAnchorMarker",
-          "line": 66,
+          "line": 71,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "commentNamedWitness",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.commentNamedWitness",
-          "line": 68,
+          "line": 73,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "sourceNamedWitness",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.sourceNamedWitness",
-          "line": 72,
+          "line": 77,
           "called": []
         },
         {
           "kind": "def",
           "name": "sourceNamer",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.sourceNamer",
-          "line": 76,
+          "line": 81,
           "called": [
             "SeLe4n.Testing.TheoremLivenessWitnesses.sourceNamedWitness"
           ]
@@ -594280,7 +594287,7 @@
           "kind": "theorem",
           "name": "rflSimpWitness",
           "full_name": "SeLe4n.Testing.TheoremLivenessWitnesses.rflSimpWitness",
-          "line": 81,
+          "line": 86,
           "called": [
             "SeLe4n.Testing.TheoremLivenessWitnesses.witnessUser"
           ]
@@ -607849,6 +607856,181 @@
           "called": [
             "SeLe4n.Testing.InterruptDispatch.runAllTests"
           ]
+        }
+      ]
+    },
+    {
+      "module": "tests.InvariantSurfaceChecks",
+      "path": "tests/InvariantSurfaceChecks.lean",
+      "declaration_count": 24,
+      "declarations": [
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1619,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1624,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1702,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1704,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1707,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1748,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1752,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1756,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1761,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1766,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1772,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1778,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1781,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1785,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1790,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1799,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1802,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1818,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1825,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1851,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1855,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1859,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1864,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 3400,
+          "called": []
         }
       ]
     },
@@ -657516,56 +657698,56 @@
           "kind": "def",
           "name": "frozenPrefixes",
           "full_name": "frozenPrefixes",
-          "line": 36,
+          "line": 39,
           "called": []
         },
         {
           "kind": "def",
           "name": "censusPrefix",
           "full_name": "censusPrefix",
-          "line": 40,
+          "line": 43,
           "called": []
         },
         {
           "kind": "def",
           "name": "witnessModule",
           "full_name": "witnessModule",
-          "line": 42,
+          "line": 45,
           "called": []
         },
         {
           "kind": "def",
           "name": "frozenWitnessModule",
           "full_name": "frozenWitnessModule",
-          "line": 43,
+          "line": 46,
           "called": []
         },
         {
           "kind": "def",
           "name": "coreCtx",
           "full_name": "coreCtx",
-          "line": 49,
+          "line": 52,
           "called": []
         },
         {
           "kind": "def",
           "name": "argOf",
           "full_name": "argOf",
-          "line": 51,
+          "line": 54,
           "called": []
         },
         {
           "kind": "def",
           "name": "nonEmptyLines",
           "full_name": "nonEmptyLines",
-          "line": 54,
+          "line": 57,
           "called": []
         },
         {
           "kind": "def",
           "name": "constantRoots",
           "full_name": "constantRoots",
-          "line": 59,
+          "line": 62,
           "called": [
             "SeLe4n.Testing.TheoremLiveness.isTheoremInfo",
             "SeLe4n.Testing.TheoremLiveness.owner"
@@ -657575,7 +657757,7 @@
           "kind": "def",
           "name": "runWitnesses",
           "full_name": "runWitnesses",
-          "line": 71,
+          "line": 74,
           "called": [
             "SeLe4n.Testing.TheoremLiveness.anchoredAmong",
             "SeLe4n.Testing.TheoremLiveness.classifiable",
@@ -657594,7 +657776,7 @@
           "kind": "def",
           "name": "main",
           "full_name": "main",
-          "line": 107,
+          "line": 120,
           "called": [
             "SeLe4n.Testing.TheoremLiveness.Verdict",
             "SeLe4n.Testing.TheoremLiveness.addEdges",

@@ -5,7 +5,7 @@
 # under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
 
 name = "seLe4n"
-version = "0.37.78"
+version = "0.37.79"
 defaultTargets = ["sele4n"]
 
 # Every Lean warning is an error, in every library, test and executable target:
@@ -39,6 +39,16 @@ name = "SeLe4nExerciser"
 roots = ["SeLe4n.Platform.Exerciser"]
 globs = ["SeLe4n.Platform.Exerciser", "SeLe4n.Platform.Exerciser.+",
   "SeLe4n.Platform.RPi5.Exerciser", "SeLe4n.Platform.QemuVirt.Exerciser"]
+
+# The Tier 3 Lean surface checks (`tests/InvariantSurfaceChecks.lean`): the
+# `#check`s and `example`s the Tier 3 anchors elaborate, one section per anchor
+# group, built by `scripts/test_tier3_invariant_surface.sh`.  A library rooted
+# under `tests/` holds such checks and nothing else: the theorem-liveness gate
+# reads the names its roots use as anchors, not as code roots
+# (`scripts/check_theorem_liveness.py`).
+[[lean_lib]]
+name = "InvariantSurfaceChecks"
+roots = ["tests.InvariantSurfaceChecks"]
 
 [[lean_exe]]
 name = "sele4n"
