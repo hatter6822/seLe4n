@@ -1041,14 +1041,6 @@ def declassifyBypassedTargets (st : SystemState) (tid : SeLe4n.ThreadId)
   | .tcbUnbindNotification | .mintReplyCap | .vspaceUnifyInstruction
   | .auditRead | .auditDrain => []
 
-/-- WS-SM SM9.D.13a (PR #873 round 7): every arm but `.declassify` bypasses
-nothing here — the fact `syscallTaintPlan_eq_inert` rests on. -/
-@[simp] theorem declassifyBypassedTargets_of_ne (st : SystemState) (tid : SeLe4n.ThreadId)
-    (decoded : SyscallDecodeResult) (h : decoded.syscallId ≠ .declassify) :
-    declassifyBypassedTargets st tid decoded = [] := by
-  unfold declassifyBypassedTargets
-  cases hSid : decoded.syscallId <;> simp_all
-
 /-- WS-SM SM9.D.10: the objects a content-moving syscall's delivery bypassed. -/
 def contentFlowBypassed (st : SystemState) (tid : SeLe4n.ThreadId)
     (decoded : SyscallDecodeResult) : List SeLe4n.ObjId :=
@@ -1230,16 +1222,6 @@ populate — is the one movement-adjacent field this theorem cannot claim. -/
       (syscallTaintPlan st tid decoded).cleared = [] ∧
       (syscallTaintPlan st tid decoded).bypassed = [] := by
   simp [syscallTaintPlan, h]
-
-/-- WS-SM SM9.D.13a: an inert arm that cannot record plans literally nothing —
-the pre-SM9.D.13a statement, kept for the 30 arms it still holds of. -/
-theorem syscallTaintPlan_eq_inert (st : SystemState) (tid : SeLe4n.ThreadId)
-    (decoded : SyscallDecodeResult) (h : contentFlowClass decoded.syscallId = .inert)
-    (hRec : syscallRecordsDeclassification decoded.syscallId = false) :
-    syscallTaintPlan st tid decoded = TaintPlan.inert := by
-  have hNe : decoded.syscallId ≠ .declassify := by
-    intro hEq; rw [hEq] at hRec; simp [syscallRecordsDeclassification] at hRec
-  simp [syscallTaintPlan, h, hRec, hNe, TaintPlan.inert]
 
 /-- WS-SM SM9.D.13a: the plan's recording flag **is** the syscall's classifier —
 the tie that lets a consumer read either one. -/
@@ -1445,13 +1427,6 @@ the arms that cannot append, never a filter on what a recording one sees. -/
     (pre post : SystemState) (h : plan.originates = true) :
     planOriginationTags plan pre post
       = originationTags plan.noRelease (newlyRecordedEvents pre post) := by
-  simp [planOriginationTags, h]
-
-/-- WS-SM SM9.D.13a: a non-recording plan originates nothing, without reading the
-trail at all. -/
-@[simp] theorem planOriginationTags_of_not_originates (plan : TaintPlan)
-    (pre post : SystemState) (h : plan.originates = false) :
-    planOriginationTags plan pre post = [] := by
   simp [planOriginationTags, h]
 
 /-- WS-SM SM9.D.13a: **the skip changes no result it was allowed to skip.**
@@ -1858,12 +1833,6 @@ theorem joinTaintAt_congr (s : SystemState) (k : SeLe4n.ObjId) {w v : TaintWords
     rw [h]
   rw [hF]
 
-/-- WS-ZA ZA5.12: a join of a taint's own words is the join of any words naming
-it (`joinTaintAt_congr`, `DeclassificationTaint.decode_toWords`). -/
-theorem joinTaintAt_toWords (s : SystemState) (k : SeLe4n.ObjId) (w : TaintWords) :
-    joinTaintAt s k w.decode.toWords = joinTaintAt s k w :=
-  joinTaintAt_congr s k (DeclassificationTaint.decode_toWords _)
-
 /-- A join of a taint's words is the join of any words decoding to it — how a
 fused step's captured words stand in for the specification's source taint. -/
 theorem joinTaintAt_toWords_of_decode (s : SystemState) (k : SeLe4n.ObjId)
@@ -2051,17 +2020,6 @@ theorem foldl_clearTaintAt_declassificationTaint :
       rw [List.foldl_cons, foldl_clearTaintAt_declassificationTaint L,
         clearTaintAt_declassificationTaint]
       rfl
-
-/-- **The taint step keeps every holder probe**: no word write changes a kind. -/
-theorem applyTaintStep_taintHolderAt (plan : TaintPlan) (origins : List (SeLe4n.ObjId × Nat))
-    (preTaint : TaintMap) (post : SystemState) (j : SeLe4n.ObjId) :
-    taintHolderAt (applyTaintStep plan origins preTaint post) j = taintHolderAt post j := by
-  have R := foldl_taintStep_rel (fun s s' => ∀ j, taintHolderAt s' j = taintHolderAt s j)
-    (fun _ _ => rfl) (fun _ _ _ h1 h2 j => (h2 j).trans (h1 j))
-  unfold applyTaintStep; dsimp only
-  refine ((R _ (fun s p j => taintHolderAt_joinTaintAt s _ j _) _ _) j).trans ?_
-  refine ((R _ (fun s k j => taintHolderAt_clearTaintAt s k j) _ _) j).trans ?_
-  exact (R _ (fun s e j => taintHolderAt_joinTaintAt s _ j _) _ _) j
 
 /-- WS-ZA ZA5.11: **the taint the step leaves is the pipeline's.** -/
 @[simp] theorem applyTaintStep_declassificationTaint (plan : TaintPlan)
@@ -3256,14 +3214,6 @@ write set is exactly the declared sinks. -/
     (pre post : SystemState) (h : newlyRecordedEvents pre post = []) :
     taintOriginationKeys plan pre post = [] := by
   simp [taintOriginationKeys, planOriginationTags, h, originationTags]
-
-/-- WS-SM SM9.D.13a: an arm that cannot record writes no origination key, without
-the trail being consulted — the write-set half of the same skip
-`planOriginationTags` performs at the apply. -/
-@[simp] theorem taintOriginationKeys_nil_of_not_originates (plan : TaintPlan)
-    (pre post : SystemState) (h : plan.originates = false) :
-    taintOriginationKeys plan pre post = [] := by
-  simp [taintOriginationKeys, planOriginationTags, h]
 
 /-- WS-SM SM9.D.17 (**the key-locality frame**): outside its write set a plan
 leaves the taint table literally unchanged.

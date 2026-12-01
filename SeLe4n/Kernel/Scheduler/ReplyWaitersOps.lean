@@ -610,12 +610,6 @@ variable (st : SystemState) (w s : ThreadId)
 @[simp] theorem unlinkReplyWaiter_objectIndex :
     (st.unlinkReplyWaiter w s).objectIndex = st.objectIndex :=
   (congrArg SystemState.objectIndex (unlinkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem unlinkReplyWaiter_objectIndexSet :
-    (st.unlinkReplyWaiter w s).objectIndexSet = st.objectIndexSet :=
-  (congrArg SystemState.objectIndexSet (unlinkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem unlinkReplyWaiter_asidTable :
-    (st.unlinkReplyWaiter w s).asidTable = st.asidTable :=
-  (congrArg SystemState.asidTable (unlinkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem linkReplyWaiter_asidTable :
     (st.linkReplyWaiter w s).asidTable = st.asidTable :=
   (congrArg SystemState.asidTable (linkReplyWaiter_eq_objects st w s) :)
@@ -639,28 +633,6 @@ theorem mapTcbInPlace_runQueueRefined_of_runLinks (st : SystemState) (t : Thread
       rw [runLinkOn_mapTcbInPlace_map st t g c id (fun tcb => hg tcb c) rfl x]
       try (split <;> rfl))
     rfl rfl h
-
-theorem updateTcbAtCode_runQueueRefined_of_runLinks (st : SystemState) (k : Nat)
-    {g : TCB → TCB} (hg : ∀ x c, (g x).runLinkOn c = x.runLinkOn c)
-    (h : st.runQueueRefined) : (st.updateTcbAtCode k g).runQueueRefined := by
-  unfold updateTcbAtCode; split
-  · exact h
-  · exact mapTcbInPlace_runQueueRefined_of_runLinks _ _ hg h
-
-theorem linkReplyWaiter_runQueueRefined (st : SystemState) (w s : ThreadId)
-    (h : st.runQueueRefined) : (st.linkReplyWaiter w s).runQueueRefined := by
-  unfold linkReplyWaiter; dsimp only
-  exact mapTcbInPlace_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl)
-    (updateTcbAtCode_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl)
-      (mapTcbInPlace_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl) h))
-
-theorem unlinkReplyWaiter_runQueueRefined (st : SystemState) (w s : ThreadId)
-    (h : st.runQueueRefined) : (st.unlinkReplyWaiter w s).runQueueRefined := by
-  unfold unlinkReplyWaiter; dsimp only
-  exact mapTcbInPlace_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl)
-    (mapTcbInPlace_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl)
-      (updateTcbAtCode_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl)
-        (updateTcbAtCode_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl) h)))
 
 end SeLe4n.Model.SystemState
 
@@ -712,12 +684,6 @@ theorem unlinkReplyWaiterOpt_kindPreservingWrite :
     kindPreservingWrite st (st.unlinkReplyWaiterOpt w s?) :=
   (unlinkReplyWaiterOpt_objectsAgreeOffRunLinks st w s?).kindPreserving
     (.of_objectsOnly (unlinkReplyWaiterOpt_eq_objects st w s?) (by capacity_kept))
-
-theorem unlinkReplyWaiterOpt_runQueueRefined (h : st.runQueueRefined) :
-    (st.unlinkReplyWaiterOpt w s?).runQueueRefined := by
-  cases s? with
-  | none => exact h
-  | some s => exact unlinkReplyWaiter_runQueueRefined st w s h
 
 @[simp] theorem unlinkReplyWaiterOpt_scheduler :
     (st.unlinkReplyWaiterOpt w s?).scheduler = st.scheduler := by cases s? <;> simp [unlinkReplyWaiterOpt]
@@ -825,16 +791,6 @@ theorem get_tcb' {x : SeLe4n.ObjId} {t' : TCB} (hx : st'.objects[x]? = some (.tc
     ∃ t, st.objects[x]? = some (.tcb t) ∧ t'.withoutReplyLinks = t.withoutReplyLinks := by
   obtain ⟨t, ht, e⟩ := h.symm.get_tcb hx
   exact ⟨t, ht, e.symm⟩
-
-theorem get_none_iff {x : SeLe4n.ObjId} : st'.objects[x]? = none ↔ st.objects[x]? = none := by
-  have hx := h x
-  constructor
-  · intro e; rw [e] at hx; cases f : st.objects[x]? with
-    | none => rfl
-    | some _ => rw [f] at hx; cases hx
-  · intro e; rw [e] at hx; cases f : st'.objects[x]? with
-    | none => rfl
-    | some _ => rw [f] at hx; cases hx
 
 /-- A thread that resolves to no TCB in `st` resolves to none in `st'`. -/
 theorem getTcb?_none {t : ThreadId} (hT : st.getTcb? t = none) : st'.getTcb? t = none := by

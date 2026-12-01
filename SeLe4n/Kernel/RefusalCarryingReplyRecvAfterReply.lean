@@ -317,13 +317,6 @@ theorem replyRecvRoutedR_norm (ctx : LabelingContext) (d : SyscallDecodeResult)
     replyRecvRoutedR ctx (replyRecvDecodeNorm d) tid executingCore k =
       replyRecvRoutedR ctx d tid executingCore k := rfl
 
-/-- The after-reply route's report reads the decode only in its normal fields. -/
-theorem replyRecvRoutedReport_norm (ctx : LabelingContext) (d : SyscallDecodeResult)
-    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
-    (kReport : SystemState → SystemState) :
-    replyRecvRoutedReport ctx (replyRecvDecodeNorm d) tid executingCore kReport =
-      replyRecvRoutedReport ctx d tid executingCore kReport := rfl
-
 /-- **Whether a reply-receive's receive capability was looked up after its
 reply** (WS-SX SX36.1): the decode is a reply-receive whose reply answers and
 whose receive capability the entry refuses (`replyRecvRefusedOnEntry?`), so the

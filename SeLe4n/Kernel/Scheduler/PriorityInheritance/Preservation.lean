@@ -83,52 +83,16 @@ theorem updatePipBoost_preserves_machine (st : SystemState) (tid : ThreadId) :
   updatePipBoost_frame (fun s => s.machine) st tid
     (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
 
-/-- D4-P: `updatePipBoost` preserves the `lifecycle` field. -/
-theorem updatePipBoost_preserves_lifecycle (st : SystemState) (tid : ThreadId) :
-    (updatePipBoost st tid).lifecycle = st.lifecycle :=
-  updatePipBoost_frame (fun s => s.lifecycle) st tid
-    (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
-
 /-- D4-P: `updatePipBoost` preserves `irqSignalLines`. -/
 theorem updatePipBoost_preserves_irqSignalLines (st : SystemState) (tid : ThreadId) :
     (updatePipBoost st tid).irqSignalLines = st.irqSignalLines :=
   updatePipBoost_frame (fun s => s.irqSignalLines) st tid
     (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
 
-/-- D4-P: `updatePipBoost` preserves `asidTable`. -/
-theorem updatePipBoost_preserves_asidTable (st : SystemState) (tid : ThreadId) :
-    (updatePipBoost st tid).asidTable = st.asidTable :=
-  updatePipBoost_frame (fun s => s.asidTable) st tid
-    (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
-
 /-- D4-P: `updatePipBoost` preserves `objectIndex`. -/
 theorem updatePipBoost_preserves_objectIndex (st : SystemState) (tid : ThreadId) :
     (updatePipBoost st tid).objectIndex = st.objectIndex :=
   updatePipBoost_frame (fun s => s.objectIndex) st tid
-    (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
-
-/-- D4-P: `updatePipBoost` preserves `objectIndexSet`. -/
-theorem updatePipBoost_preserves_objectIndexSet (st : SystemState) (tid : ThreadId) :
-    (updatePipBoost st tid).objectIndexSet = st.objectIndexSet :=
-  updatePipBoost_frame (fun s => s.objectIndexSet) st tid
-    (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
-
-/-- D4-P: `updatePipBoost` preserves `cdt`. -/
-theorem updatePipBoost_preserves_cdt (st : SystemState) (tid : ThreadId) :
-    (updatePipBoost st tid).cdt = st.cdt :=
-  updatePipBoost_frame (fun s => s.cdt) st tid
-    (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
-
-/-- D4-P: `updatePipBoost` preserves `interfaceRegistry`. -/
-theorem updatePipBoost_preserves_interfaceRegistry (st : SystemState) (tid : ThreadId) :
-    (updatePipBoost st tid).interfaceRegistry = st.interfaceRegistry :=
-  updatePipBoost_frame (fun s => s.interfaceRegistry) st tid
-    (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
-
-/-- D4-P: `updatePipBoost` preserves `tlb`. -/
-theorem updatePipBoost_preserves_tlb (st : SystemState) (tid : ThreadId) :
-    (updatePipBoost st tid).tlb = st.tlb :=
-  updatePipBoost_frame (fun s => s.tlb) st tid
     (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
 
 /-- AE1-F: `updatePipBoost` preserves `scheduler.domainTimeRemaining`. -/
@@ -157,14 +121,6 @@ theorem updatePipBoost_preserves_objects_invExt (st : SystemState) (tid : Thread
     (hInv : st.objects.invExt) :
     (updatePipBoost st tid).objects.invExt :=
   updatePipBoostOnCore_preserves_objects_invExt st bootCoreId tid hInv
-
-/-- AE1-F: `updatePipBoost` does not change `objects[oid]?` for `oid ≠ tid.toObjId`,
-off the run-queue links its bucket re-key rewrites (WS-ZA ZA4.5). -/
-theorem updatePipBoost_objects_ne (st : SystemState) (tid : ThreadId) (oid : ObjId)
-    (hNe : ¬(tid.toObjId == oid) = true) (hInv : st.objects.invExt) :
-    ((updatePipBoost st tid).objects[oid]?).map KernelObject.withoutRunLinks
-      = (st.objects[oid]?).map KernelObject.withoutRunLinks :=
-  updatePipBoostOnCore_objects_ne st bootCoreId tid oid hNe hInv
 
 /-- AE1-F: `updatePipBoost` preserves any filter over `runQueue.toList` when
 the filter excludes `tid`. This is the key lemma for `projectRunnable`
@@ -205,26 +161,6 @@ theorem propagate_currentOnCore_eq (st : SystemState) (tid : ThreadId)
     · rw [ih]; exact updatePipBoost_currentOnCore_eq st tid c'
     · exact updatePipBoost_currentOnCore_eq st tid c'
 
-/-- D4-P: `propagatePriorityInheritance` preserves the scheduler's `current`. -/
-theorem propagate_preserves_current (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    ((propagatePriorityInheritance st tid fuel).scheduler.currentOnCore bootCoreId) =
-    (st.scheduler.currentOnCore bootCoreId) :=
-  propagate_currentOnCore_eq st tid fuel bootCoreId
-
-/-- D4-P: `propagatePriorityInheritance` preserves `activeDomain`. -/
-theorem propagate_preserves_activeDomain (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    ((propagatePriorityInheritance st tid fuel).scheduler.activeDomainOnCore bootCoreId) =
-    (st.scheduler.activeDomainOnCore bootCoreId) := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_activeDomain st tid
-    · exact updatePipBoost_preserves_activeDomain st tid
-
 /-- D4-P: `propagatePriorityInheritance` preserves the machine state. -/
 theorem propagate_preserves_machine (st : SystemState) (tid : ThreadId)
     (fuel : Nat) :
@@ -236,143 +172,6 @@ theorem propagate_preserves_machine (st : SystemState) (tid : ThreadId)
     split
     · rw [ih]; exact updatePipBoost_preserves_machine st tid
     · exact updatePipBoost_preserves_machine st tid
-
-/-- D4-P: `propagatePriorityInheritance` preserves `lifecycle`. -/
-theorem propagate_preserves_lifecycle (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    (propagatePriorityInheritance st tid fuel).lifecycle = st.lifecycle := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_lifecycle st tid
-    · exact updatePipBoost_preserves_lifecycle st tid
-
-/-- D4-P: `propagatePriorityInheritance` preserves `irqSignalLines`. -/
-theorem propagate_preserves_irqSignalLines (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    (propagatePriorityInheritance st tid fuel).irqSignalLines = st.irqSignalLines := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_irqSignalLines st tid
-    · exact updatePipBoost_preserves_irqSignalLines st tid
-
-/-- D4-P: `propagatePriorityInheritance` preserves `asidTable`. -/
-theorem propagate_preserves_asidTable (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    (propagatePriorityInheritance st tid fuel).asidTable = st.asidTable := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_asidTable st tid
-    · exact updatePipBoost_preserves_asidTable st tid
-
-/-- D4-P: `propagatePriorityInheritance` preserves `objectIndex`. -/
-theorem propagate_preserves_objectIndex (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    (propagatePriorityInheritance st tid fuel).objectIndex = st.objectIndex := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_objectIndex st tid
-    · exact updatePipBoost_preserves_objectIndex st tid
-
-/-- D4-P: `propagatePriorityInheritance` preserves `objectIndexSet`. -/
-theorem propagate_preserves_objectIndexSet (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    (propagatePriorityInheritance st tid fuel).objectIndexSet =
-    st.objectIndexSet := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_objectIndexSet st tid
-    · exact updatePipBoost_preserves_objectIndexSet st tid
-
-/-- D4-P: `propagatePriorityInheritance` preserves `cdt`. -/
-theorem propagate_preserves_cdt (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    (propagatePriorityInheritance st tid fuel).cdt = st.cdt := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_cdt st tid
-    · exact updatePipBoost_preserves_cdt st tid
-
-/-- D4-P: `propagatePriorityInheritance` preserves `interfaceRegistry`. -/
-theorem propagate_preserves_interfaceRegistry (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    (propagatePriorityInheritance st tid fuel).interfaceRegistry =
-    st.interfaceRegistry := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_interfaceRegistry st tid
-    · exact updatePipBoost_preserves_interfaceRegistry st tid
-
-/-- D4-P: `propagatePriorityInheritance` preserves `tlb`. -/
-theorem propagate_preserves_tlb (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    (propagatePriorityInheritance st tid fuel).tlb = st.tlb := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_tlb st tid
-    · exact updatePipBoost_preserves_tlb st tid
-
-/-- AE1-F: `propagatePriorityInheritance` preserves `scheduler.domainTimeRemaining`. -/
-theorem propagate_preserves_domainTimeRemaining (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    ((propagatePriorityInheritance st tid fuel).scheduler.domainTimeRemainingOnCore bootCoreId) =
-    (st.scheduler.domainTimeRemainingOnCore bootCoreId) := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_domainTimeRemaining st tid
-    · exact updatePipBoost_preserves_domainTimeRemaining st tid
-
-/-- AE1-F: `propagatePriorityInheritance` preserves `scheduler.domainSchedule`. -/
-theorem propagate_preserves_domainSchedule (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    (propagatePriorityInheritance st tid fuel).scheduler.domainSchedule =
-    st.scheduler.domainSchedule := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_domainSchedule st tid
-    · exact updatePipBoost_preserves_domainSchedule st tid
-
-/-- AE1-F: `propagatePriorityInheritance` preserves `scheduler.domainScheduleIndex`. -/
-theorem propagate_preserves_domainScheduleIndex (st : SystemState) (tid : ThreadId)
-    (fuel : Nat) :
-    ((propagatePriorityInheritance st tid fuel).scheduler.domainScheduleIndexOnCore bootCoreId) =
-    (st.scheduler.domainScheduleIndexOnCore bootCoreId) := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePriorityInheritance]
-  | succ n ih =>
-    simp only [propagatePriorityInheritance]
-    split
-    · rw [ih]; exact updatePipBoost_preserves_domainScheduleIndex st tid
-    · exact updatePipBoost_preserves_domainScheduleIndex st tid
 
 -- ============================================================================
 -- D4-P: Revert frame lemmas (derived from revert_eq_propagate)
@@ -386,57 +185,9 @@ theorem revert_currentOnCore_eq (st : SystemState) (tid : ThreadId) (fuel : Nat)
     (st.scheduler.currentOnCore c') := by
   rw [revert_eq_propagate]; exact propagate_currentOnCore_eq st tid fuel c'
 
-/-- D4-P: `revertPriorityInheritance` preserves `scheduler.current`. -/
-theorem revert_preserves_current (st : SystemState) (tid : ThreadId) (fuel : Nat) :
-    ((revertPriorityInheritance st tid fuel).scheduler.currentOnCore bootCoreId) =
-    (st.scheduler.currentOnCore bootCoreId) :=
-  revert_currentOnCore_eq st tid fuel bootCoreId
-
-/-- D4-P: `revertPriorityInheritance` preserves `scheduler.activeDomain`. -/
-theorem revert_preserves_activeDomain (st : SystemState) (tid : ThreadId) (fuel : Nat) :
-    ((revertPriorityInheritance st tid fuel).scheduler.activeDomainOnCore bootCoreId) =
-    (st.scheduler.activeDomainOnCore bootCoreId) := by
-  rw [revert_eq_propagate]; exact propagate_preserves_activeDomain st tid fuel
-
 /-- D4-P: `revertPriorityInheritance` preserves `machine`. -/
 theorem revert_preserves_machine (st : SystemState) (tid : ThreadId) (fuel : Nat) :
     (revertPriorityInheritance st tid fuel).machine = st.machine := by
   rw [revert_eq_propagate]; exact propagate_preserves_machine st tid fuel
-
-/-- D4-P: `revertPriorityInheritance` preserves `lifecycle`. -/
-theorem revert_preserves_lifecycle (st : SystemState) (tid : ThreadId) (fuel : Nat) :
-    (revertPriorityInheritance st tid fuel).lifecycle = st.lifecycle := by
-  rw [revert_eq_propagate]; exact propagate_preserves_lifecycle st tid fuel
-
-/-- D4-P: `revertPriorityInheritance` preserves `irqSignalLines`. -/
-theorem revert_preserves_irqSignalLines (st : SystemState) (tid : ThreadId) (fuel : Nat) :
-    (revertPriorityInheritance st tid fuel).irqSignalLines = st.irqSignalLines := by
-  rw [revert_eq_propagate]; exact propagate_preserves_irqSignalLines st tid fuel
-
-/-- D4-P: `revertPriorityInheritance` preserves `asidTable`. -/
-theorem revert_preserves_asidTable (st : SystemState) (tid : ThreadId) (fuel : Nat) :
-    (revertPriorityInheritance st tid fuel).asidTable = st.asidTable := by
-  rw [revert_eq_propagate]; exact propagate_preserves_asidTable st tid fuel
-
-/-- D4-P: `revertPriorityInheritance` preserves `objectIndex`. -/
-theorem revert_preserves_objectIndex (st : SystemState) (tid : ThreadId) (fuel : Nat) :
-    (revertPriorityInheritance st tid fuel).objectIndex = st.objectIndex := by
-  rw [revert_eq_propagate]; exact propagate_preserves_objectIndex st tid fuel
-
-/-- D4-P: `revertPriorityInheritance` preserves `cdt`. -/
-theorem revert_preserves_cdt (st : SystemState) (tid : ThreadId) (fuel : Nat) :
-    (revertPriorityInheritance st tid fuel).cdt = st.cdt := by
-  rw [revert_eq_propagate]; exact propagate_preserves_cdt st tid fuel
-
-/-- D4-P: `revertPriorityInheritance` preserves `tlb`. -/
-theorem revert_preserves_tlb (st : SystemState) (tid : ThreadId) (fuel : Nat) :
-    (revertPriorityInheritance st tid fuel).tlb = st.tlb := by
-  rw [revert_eq_propagate]; exact propagate_preserves_tlb st tid fuel
-
-/-- D4-P: `revertPriorityInheritance` preserves `interfaceRegistry`. -/
-theorem revert_preserves_interfaceRegistry (st : SystemState) (tid : ThreadId) (fuel : Nat) :
-    (revertPriorityInheritance st tid fuel).interfaceRegistry =
-    st.interfaceRegistry := by
-  rw [revert_eq_propagate]; exact propagate_preserves_interfaceRegistry st tid fuel
 
 end SeLe4n.Kernel.PriorityInheritance

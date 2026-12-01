@@ -40,12 +40,6 @@ theorem code_ne_zero (s : SchedContextId) : code s ≠ 0 := Nat.succ_ne_zero _
 @[simp] theorem decode_code (s : SchedContextId) : decode (code s) = s := by
   cases s; simp [decode, code]
 
-theorem code_inj {a b : SchedContextId} (h : code a = code b) : a = b := by
-  simpa using congrArg decode h
-
-theorem code_decode {c : Nat} (h : c ≠ 0) : code (decode c) = c := by
-  simp only [code, decode]; omega
-
 /-- The code of `l`'s first element, `e` when `l` is empty. -/
 def firstCode (e : Nat) : List SchedContextId → Nat
   | [] => e
@@ -61,14 +55,6 @@ def lastCode (e : Nat) (l : List SchedContextId) : Nat := l.foldl (fun _ x => co
 @[simp] theorem lastCode_nil (e : Nat) : lastCode e [] = e := rfl
 @[simp] theorem lastCode_cons (e : Nat) (x : SchedContextId) (l : List SchedContextId) :
     lastCode e (x :: l) = lastCode (code x) l := rfl
-
-theorem lastCode_append (e : Nat) (A B : List SchedContextId) :
-    lastCode e (A ++ B) = lastCode (lastCode e A) B := by
-  simp [lastCode, List.foldl_append]
-
-@[simp] theorem lastCode_append_single (e : Nat) (A : List SchedContextId) (y : SchedContextId) :
-    lastCode e (A ++ [y]) = code y := by
-  rw [lastCode_append]; rfl
 
 /-- **A segment**: reading from code `h` along `nx` meets `l`'s members in order
 and then code `e`. -/
@@ -180,13 +166,6 @@ theorem lastCode_zero_eq_zero_iff (A : List SchedContextId) : lastCode 0 A = 0 �
   | some z =>
     simp only [code_ne_zero, false_iff]
     intro hA; subst hA; cases h
-
-/-- On a nonempty list `firstCode` does not read its default. -/
-theorem firstCode_of_ne_nil {A : List SchedContextId} (h : A ≠ []) (a b : Nat) :
-    firstCode a A = firstCode b A := by
-  cases A with
-  | nil => exact absurd rfl h
-  | cons x r => rfl
 
 /-- **Placing `y` between `A` and `B`**: `y` names `B`'s first code, `A`'s last
 member names `y`, every other member keeps its link, and the head moves to `y`

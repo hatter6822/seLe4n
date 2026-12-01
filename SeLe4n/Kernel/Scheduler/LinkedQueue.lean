@@ -228,16 +228,6 @@ theorem linked_mid {f : ThreadId → Nat} {pre : Nat} {A B : List ThreadId} {x :
     (h : Linked f pre (A ++ x :: B)) : f x = lastCode pre A := by
   rw [linked_append] at h; exact h.2.1
 
-/-- A member of a duplicate-free list other than its last element does not
-carry the list's last code. -/
-theorem code_ne_lastCode {A : List ThreadId} {z : ThreadId} (hnd : A.Nodup)
-    (hz : z ∈ A) (hzl : z ≠ A.getLast?.getD z) : code z ≠ lastCode 0 A := by
-  rcases List.eq_nil_or_concat A with rfl | ⟨A0, a, rfl⟩
-  · simp at hz
-  · simp only [List.concat_eq_append, lastCode_append_single, List.getLast?_append,
-      List.getLast?_singleton, Option.some_or, Option.getD_some] at hzl ⊢
-    intro hc; exact hzl (code_inj hc)
-
 /-- Unlinking `x` from the queue `A ++ x :: B`: its predecessor takes over its
 forward link, its successor its backward link, an end it occupied passes to its
 neighbour, and every other member keeps its links. -/
@@ -342,13 +332,5 @@ theorem walk_of_linked {nx : ThreadId → Nat} :
 theorem IsQueue.walk_eq {nx pv : ThreadId → Nat} {head tail : Nat} {l : List ThreadId}
     (hq : IsQueue nx pv head tail l) {n : Nat} (hn : l.length ≤ n) : walk nx n head = l := by
   rw [hq.1]; exact walk_of_linked l n hq.2.2.2 hn
-
-theorem IsQueue.head_eq_zero_iff {nx pv : ThreadId → Nat} {head tail : Nat} {l : List ThreadId}
-    (hq : IsQueue nx pv head tail l) : head = 0 ↔ l = [] := by
-  rw [hq.1, lastCode_eq_zero_iff, List.reverse_eq_nil_iff]
-
-theorem IsQueue.tail_eq_zero_iff {nx pv : ThreadId → Nat} {head tail : Nat} {l : List ThreadId}
-    (hq : IsQueue nx pv head tail l) : tail = 0 ↔ l = [] := by
-  rw [hq.2.1, lastCode_eq_zero_iff]
 
 end SeLe4n.Kernel.LinkedQueue

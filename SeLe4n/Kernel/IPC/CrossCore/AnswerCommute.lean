@@ -405,11 +405,6 @@ theorem linkReplyWaiter_ledger (st : SystemState) (w s : SeLe4n.ThreadId) :
   unfold SystemState.linkReplyWaiter
   simp only [mapTcbInPlace_ledger, updateTcbAtCode_ledger]; rfl
 
-theorem unlinkReplyWaiter_ledger (st : SystemState) (w s : SeLe4n.ThreadId) :
-    (recordPhysicalWrites st ws).unlinkReplyWaiter w s = recordPhysicalWrites (st.unlinkReplyWaiter w s) ws := by
-  unfold SystemState.unlinkReplyWaiter
-  simp only [mapTcbInPlace_ledger, updateTcbAtCode_ledger]; rfl
-
 theorem markKeyFlagsOver_ledger (st : SystemState) (tid : SeLe4n.ThreadId) (rc : Nat) (w : Bool)
     (cs : List CoreId) :
     markKeyFlagsOver (recordPhysicalWrites st ws) tid rc w cs =

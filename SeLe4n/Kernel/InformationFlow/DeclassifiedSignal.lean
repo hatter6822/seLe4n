@@ -907,21 +907,6 @@ theorem notificationSignalDeclassifiedCrossCoreDispatch_induct (P : SystemState 
     | some t =>
       exact (hDonate t sgi hW rfl)
 
-/-- A refused declassifying dispatch donates nothing. -/
-theorem notificationSignalDeclassifiedCrossCoreDispatch_fst_of_error
-    {ctx : GenericLabelingContext} {declPolicy : DeclassificationPolicy}
-    {notificationId : SeLe4n.ObjId} {badge : SeLe4n.Badge} {c : CoreId} {st : SystemState}
-    {e : KernelError}
-    (h : (notificationSignalDeclassifiedOnCore ctx declPolicy notificationId badge c st).2 = .error e) :
-    (notificationSignalDeclassifiedCrossCoreDispatch ctx declPolicy notificationId badge c st).1 =
-      (notificationSignalDeclassifiedOnCore ctx declPolicy notificationId badge c st).1 := by
-  unfold notificationSignalDeclassifiedCrossCoreDispatch
-  revert h
-  rcases notificationSignalDeclassifiedOnCore ctx declPolicy notificationId badge c st with
-    ⟨st', _ | _⟩
-  · intro _; rfl
-  · intro h; cases h
-
 -- ============================================================================
 -- §5  WS-SM SM9.C.1 — path reductions and the fail-closed arms
 -- ============================================================================
@@ -1893,23 +1878,6 @@ theorem declassifiedSignalHopAuthorization_error_refusal (ctx : GenericLabelingC
     cases dec with
     | error e' => exact (Except.error.inj h).symm
     | ok u => cases u; exact absurd h (by simp)
-
-/-- WS-SM SM9.C.1: **the plan's only refusal is `.declassificationDenied`.** -/
-theorem declassifiedSignalPlan_error_refusal (ctx : GenericLabelingContext)
-    (declPolicy : DeclassificationPolicy) (notificationId : SeLe4n.ObjId)
-    (actorDomain : SecurityDomain) (e : KernelError)
-    (hPlan : declassifiedSignalPlan ctx declPolicy notificationId actorDomain = .error e) :
-    e = .declassificationDenied := by
-  unfold declassifiedSignalPlan at hPlan
-  obtain ⟨a1, hA1⟩ : ∃ a, declassifiedSignalHopAuthorization ctx declPolicy
-      actorDomain (ctx.objectDomainOf notificationId) = a := ⟨_, rfl⟩
-  rw [hA1] at hPlan
-  cases a1 with
-  | error e' =>
-    have hE := declassifiedSignalHopAuthorization_error_refusal ctx declPolicy
-      actorDomain (ctx.objectDomainOf notificationId) e' hA1
-    rw [← hE]; exact (Except.error.inj hPlan).symm
-  | ok hop => exact absurd hPlan (by simp)
 
 /-- WS-SM SM9.C.8 (**the `_denied_preserves_state` family member**): every
 refusal of the declassifying signal returns the **pre-state exactly** — the

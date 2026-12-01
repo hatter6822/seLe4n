@@ -92,19 +92,6 @@ theorem TCB.withMessageSlots_eq_answerSlots (ρ : SeLe4n.RegisterFile → SeLe4n
     (μ : Option IpcMessage → Option IpcMessage) (π : Nat → Nat) :
     TCB.withMessageSlots ρ μ π = TCB.withAnswerSlots ρ μ π id := rfl
 
-/-- The delivered frame is an answer-slot write: the registers staged and the
-message dropped. -/
-theorem TCB.withDeliveredFrame_eq_answerSlots (f : SeLe4n.Kernel.Architecture.SyscallReturnFrame) :
-    (fun t : TCB => t.withDeliveredFrame f) =
-      TCB.withAnswerSlots (fun rf => rf.stageDeliveredWords f.x0 f.x1 f.x2 f.x3 f.x4 f.x5)
-        (fun _ => none) id id := rfl
-
-/-- The restart is an answer-slot write: the restart frame staged and the
-fault kind cleared. -/
-theorem TCB.restartAnswer_eq_answerSlots (f : SeLe4n.Kernel.Architecture.FaultRestartFrame) :
-    (fun t : TCB => (t.withRestartFrame f).setPendingFault none) =
-      TCB.withAnswerSlots (fun rf => rf.stageRestartFrame f) id id (fun _ => 0) := rfl
-
 end SeLe4n.Model
 
 namespace SeLe4n.Kernel
@@ -352,21 +339,6 @@ theorem runUnlinkLinks_answer (st : SystemState) (t : SeLe4n.ThreadId) (pv nx bp
     SystemState.updateTcbAtCode_swap _ _ (TCB.withAnswerSlots ρ μ π κ) _ ?_, SystemState.updateTcbAtCode_swap _ _ (TCB.withAnswerSlots ρ μ π κ) _ ?_,
     SystemState.mapTcbInPlace_swap _ (TCB.withAnswerSlots ρ μ π κ) _ ?_]
   all_goals intros; rfl
-
-theorem runMaxCodeWalk_answer (st : SystemState) (c : CoreId) (n k acc : Nat) :
-    (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)).runMaxCodeWalk c n k acc =
-      st.runMaxCodeWalk c n k acc := by
-  rw [SystemState.runMaxCodeWalk_eq, SystemState.runMaxCodeWalk_eq]
-  congr 1
-  funext y
-  exact runLinkOn_answer r ρ μ π κ st c y
-
-theorem runUnlinkMaxCode_answer (st : SystemState) (c : CoreId) (pv nx bpv bnx : Nat)
-    (p : SeLe4n.Priority) :
-    (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)).runUnlinkMaxCode c pv nx bpv bnx p =
-      st.runUnlinkMaxCode c pv nx bpv bnx p := by
-  unfold SystemState.runUnlinkMaxCode
-  simp only [SystemState.mapTcbInPlace_scheduler, runMaxCodeWalk_answer]
 
 theorem runRemoveOnCore_answer (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) :
     (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)).runRemoveOnCore c t =
@@ -633,75 +605,16 @@ theorem getTcb?_msg_cases (st : SystemState) (y : SeLe4n.ThreadId) :
   rw [TCB.withMessageSlots_eq_answerSlots] at *
   apply getTcb?_answer_cases <;> assumption
 
-theorem runLinkOn_msg (st : SystemState) (c : CoreId) (y : SeLe4n.ThreadId) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runLinkOn c y = st.runLinkOn c y := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runLinkOn_answer <;> assumption
-
 theorem queuedOn_msg (st : SystemState) (c : CoreId) (y : SeLe4n.ThreadId) :
     (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).queuedOn c y = st.queuedOn c y := by
   rw [TCB.withMessageSlots_eq_answerSlots] at *
   apply queuedOn_answer <;> assumption
-
-theorem runLinksAdmit_msg (st : SystemState) (c : CoreId) (y : SeLe4n.ThreadId) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runLinksAdmit c y = st.runLinksAdmit c y := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runLinksAdmit_answer <;> assumption
-
-theorem runEnqueueAdmits_msg (st : SystemState) (c : CoreId) (y : SeLe4n.ThreadId) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runEnqueueAdmits c y =
-      st.runEnqueueAdmits c y := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runEnqueueAdmits_answer <;> assumption
-
-theorem runnableOnSomeCore_msg (st : SystemState) (y : SeLe4n.ThreadId) :
-    runnableOnSomeCore (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) y =
-      runnableOnSomeCore st y := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runnableOnSomeCore_answer <;> assumption
-
-theorem wakeDeclines_msg (st : SystemState) (c : CoreId) (y : SeLe4n.ThreadId) :
-    wakeDeclines (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) c y = wakeDeclines st c y := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply wakeDeclines_answer <;> assumption
 
 theorem determineTargetCore_msg (st : SystemState) (y : SeLe4n.ThreadId) :
     determineTargetCore (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) y =
       determineTargetCore st y := by
   rw [TCB.withMessageSlots_eq_answerSlots] at *
   apply determineTargetCore_answer <;> assumption
-
-theorem runAppendLinks_msg (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
-    (p : SeLe4n.Priority) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runAppendLinks c t p =
-      (st.runAppendLinks c t p).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runAppendLinks_answer <;> assumption
-
-theorem runAppendOnCore_msg (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
-    (p : SeLe4n.Priority) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runAppendOnCore c t p =
-      (st.runAppendOnCore c t p).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runAppendOnCore_answer <;> assumption
-
-theorem runEnqueueAdmitted_msg (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
-    (p : SeLe4n.Priority) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runEnqueueAdmitted c t p =
-      (st.runEnqueueAdmitted c t p).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runEnqueueAdmitted_answer <;> assumption
-
-/-- A slot write through `mapTcbObject` at a thread is its TCB write. -/
-theorem modifyObject_tcb_msg (st : SystemState) (t : SeLe4n.ThreadId) (f : TCB → TCB)
-    (hNo : st.objects.noResizeDue)
-    (hc : t = r → ∀ x, f (TCB.withMessageSlots ρ μ π x) = TCB.withMessageSlots ρ μ π (f x)) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).modifyObject t.toObjId
-        (SystemState.mapTcbObject f) =
-      (st.modifyObject t.toObjId (SystemState.mapTcbObject f)).mapTcbInPlace r
-        (TCB.withMessageSlots ρ μ π) := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply modifyObject_tcb_answer <;> assumption
 
 theorem enqueueRunnableOnCore_msg (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (hNo : st.objects.noResizeDue) :
@@ -710,54 +623,11 @@ theorem enqueueRunnableOnCore_msg (st : SystemState) (c : CoreId) (t : SeLe4n.Th
   rw [TCB.withMessageSlots_eq_answerSlots] at *
   apply enqueueRunnableOnCore_answer <;> assumption
 
-theorem runUnlinkLinks_msg (st : SystemState) (t : SeLe4n.ThreadId) (pv nx bpv bnx : Nat) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runUnlinkLinks t pv nx bpv bnx =
-      (st.runUnlinkLinks t pv nx bpv bnx).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runUnlinkLinks_answer <;> assumption
-
-theorem runMaxCodeWalk_msg (st : SystemState) (c : CoreId) (n k acc : Nat) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runMaxCodeWalk c n k acc =
-      st.runMaxCodeWalk c n k acc := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runMaxCodeWalk_answer <;> assumption
-
-theorem runUnlinkMaxCode_msg (st : SystemState) (c : CoreId) (pv nx bpv bnx : Nat)
-    (p : SeLe4n.Priority) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runUnlinkMaxCode c pv nx bpv bnx p =
-      st.runUnlinkMaxCode c pv nx bpv bnx p := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runUnlinkMaxCode_answer <;> assumption
-
-theorem runRemoveOnCore_msg (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runRemoveOnCore c t =
-      (st.runRemoveOnCore c t).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runRemoveOnCore_answer <;> assumption
-
-theorem runDescheduleOnCore_msg (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runDescheduleOnCore c t =
-      (st.runDescheduleOnCore c t).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runDescheduleOnCore_answer <;> assumption
-
 theorem removeRunnableOnCore_msg (st : SystemState) (t : SeLe4n.ThreadId) (c : CoreId) :
     removeRunnableOnCore (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) t c =
       (removeRunnableOnCore st t c).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
   rw [TCB.withMessageSlots_eq_answerSlots] at *
   apply removeRunnableOnCore_answer <;> assumption
-
-theorem runRequeueOnCore_msg (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
-    (p : SeLe4n.Priority) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).runRequeueOnCore c t p =
-      (st.runRequeueOnCore c t p).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply runRequeueOnCore_answer <;> assumption
-
-theorem replyViews_msg (st : SystemState) :
-    (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).replyViews = st.replyViews := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply replyViews_answer <;> assumption
 
 theorem linkReplyWaiter_msg (st : SystemState) (w s : SeLe4n.ThreadId) :
     (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).linkReplyWaiter w s =
@@ -770,25 +640,6 @@ theorem unlinkReplyWaiter_msg (st : SystemState) (w s : SeLe4n.ThreadId) :
       (st.unlinkReplyWaiter w s).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
   rw [TCB.withMessageSlots_eq_answerSlots] at *
   apply unlinkReplyWaiter_answer <;> assumption
-
-theorem effectiveSchedParams_msg (st : SystemState) (t : TCB) :
-    effectiveSchedParams (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) t =
-      effectiveSchedParams st t := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply effectiveSchedParams_answer <;> assumption
-
-theorem computeMaxWaiterPriority_msg (st : SystemState) (tid : SeLe4n.ThreadId) :
-    PriorityInheritance.computeMaxWaiterPriority
-        (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) tid =
-      PriorityInheritance.computeMaxWaiterPriority st tid := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply computeMaxWaiterPriority_answer <;> assumption
-
-theorem blockingServer_msg (st : SystemState) (tid : SeLe4n.ThreadId) :
-    PriorityInheritance.blockingServer (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) tid =
-      PriorityInheritance.blockingServer st tid := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply blockingServer_answer <;> assumption
 
 theorem markKeyFlagsOver_msg (st : SystemState) (tid : SeLe4n.ThreadId) (rc : Nat) (w : Bool)
     (cs : List CoreId) :
@@ -816,23 +667,6 @@ theorem updateTcb_msg (st : SystemState) (x : SeLe4n.ThreadId) (f : TCB → TCB)
       (st.updateTcb x f).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
   rw [TCB.withMessageSlots_eq_answerSlots] at *
   apply updateTcb_answer <;> assumption
-
-theorem updatePipBoostOnCore_msg (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) :
-    PriorityInheritance.updatePipBoostOnCore (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) c tid =
-      (PriorityInheritance.updatePipBoostOnCore st c tid).mapTcbInPlace r
-        (TCB.withMessageSlots ρ μ π) := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply updatePipBoostOnCore_answer <;> assumption
-
-theorem propagatePipChainStateWalk_msg (st : SystemState) (tid : SeLe4n.ThreadId) (fuel : Nat)
-    (hNo : st.objects.noResizeDue) :
-    PriorityInheritance.propagatePipChainStateWalk
-        (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) tid fuel =
-      (PriorityInheritance.propagatePipChainStateWalk st tid fuel).mapTcbInPlace r
-        (TCB.withMessageSlots ρ μ π) := by
-  rw [TCB.withMessageSlots_eq_answerSlots] at *
-  apply propagatePipChainStateWalk_answer <;> assumption
 
 /-- **The priority walk commutes with the delivery.** -/
 theorem propagatePipChainCrossCore_msg (st : SystemState) (tid : SeLe4n.ThreadId) (ec : CoreId)

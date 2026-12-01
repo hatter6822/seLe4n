@@ -113,27 +113,6 @@ instance : ∀ (t b : BarrierKind), Decidable (containsLeaf t b) := by
   unfold containsLeaf
   exact List.instDecidableMemOfLawfulBEq t b.leaves
 
-/-- AN9-C.1: `sequenced none b` collapses to `b` at the leaf level —
-    i.e., `none` acts as the left identity in the equational theory. -/
-theorem leaves_sequenced_none_left (b : BarrierKind) :
-    (sequenced none b).leaves = none :: b.leaves := by
-  rfl
-
-/-- AN9-C.1: Symmetric right-identity at the leaf level. -/
-theorem leaves_sequenced_none_right (b : BarrierKind) :
-    (sequenced b none).leaves = b.leaves ++ [none] := by
-  show b.leaves ++ none.leaves = b.leaves ++ [none]
-  rfl
-
-/-- AN9-C.1: Associativity at the leaf level — composing three barriers
-    in either grouping yields the same leaf list.  This is the key
-    associativity law every downstream composition theorem appeals to. -/
-theorem leaves_sequenced_assoc (a b c : BarrierKind) :
-    (sequenced (sequenced a b) c).leaves =
-      (sequenced a (sequenced b c)).leaves := by
-  unfold leaves
-  exact (List.append_assoc a.leaves b.leaves c.leaves)
-
 /-- AN9-C.1: Subsumption partial order — `a.subsumes b` means every leaf
     barrier in `b` already appears in `a`.  In particular, if `a` emits
     a `dsbIsh; isb` bracket and `b` requires `isb`, then
@@ -143,30 +122,6 @@ theorem leaves_sequenced_assoc (a b c : BarrierKind) :
     sequence is at least as strong as the ARM-ARM-required minimum". -/
 def subsumes (a b : BarrierKind) : Prop :=
   ∀ leaf ∈ b.leaves, leaf ∈ a.leaves
-
-/-- AN9-C.1: `subsumes` is reflexive. -/
-theorem subsumes_refl (a : BarrierKind) : a.subsumes a := by
-  intro _ h; exact h
-
-/-- AN9-C.1: `subsumes` is transitive. -/
-theorem subsumes_trans {a b c : BarrierKind}
-    (hAB : a.subsumes b) (hBC : b.subsumes c) :
-    a.subsumes c := by
-  intro leaf h; exact hAB leaf (hBC leaf h)
-
-/-- AN9-C.1: A sequenced barrier subsumes both halves. -/
-theorem sequenced_subsumes_left (a b : BarrierKind) :
-    (sequenced a b).subsumes a := by
-  intro leaf h
-  simp only [leaves, List.mem_append]
-  exact Or.inl h
-
-/-- AN9-C.1: Symmetric right half. -/
-theorem sequenced_subsumes_right (a b : BarrierKind) :
-    (sequenced a b).subsumes b := by
-  intro leaf h
-  simp only [leaves, List.mem_append]
-  exact Or.inr h
 
 /-- AN9-C.1: Decidable equality on `BarrierKind` makes `subsumes`
     decidable for any two concrete terms. -/

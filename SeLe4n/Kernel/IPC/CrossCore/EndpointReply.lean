@@ -391,35 +391,10 @@ theorem preReceiveReturnMigration_of_donation (st stClean : SystemState)
           (replenishHomeOfSchedContext stClean scId (determineTargetCore st receiver)) := by
   unfold preReceiveReturnMigration; rw [h]
 
-/-- The migration writes the contexts' release-queue fields alone. -/
-theorem preReceiveReturnMigration_agree (st stClean : SystemState)
-    (receiver : SeLe4n.ThreadId) :
-    (preReceiveReturnMigration st stClean receiver).objectsAgreeOffReleaseLinks stClean := by
-  unfold preReceiveReturnMigration
-  split
-  · exact migrateSchedContextReplenishment_agree _ _ _ _
-  · exact .refl _
-
-/-- ...and the scheduler's release-queue slots. -/
-theorem preReceiveReturnMigration_releaseOnlyWrite (st stClean : SystemState)
-    (receiver : SeLe4n.ThreadId) :
-    (preReceiveReturnMigration st stClean receiver).releaseOnlyWrite stClean := by
-  unfold preReceiveReturnMigration
-  split
-  · exact migrateSchedContextReplenishment_releaseOnlyWrite _ _ _ _
-  · exact .refl _
-
 /-- The migration never advances the machine timer. -/
 @[simp] theorem preReceiveReturnMigration_machine (st stClean : SystemState)
     (receiver : SeLe4n.ThreadId) :
     (preReceiveReturnMigration st stClean receiver).machine = stClean.machine := by
-  unfold preReceiveReturnMigration; split <;> simp
-
-/-- The migration writes only replenish-queue slots: every run queue is untouched. -/
-@[simp] theorem preReceiveReturnMigration_runQueueOnCore (st stClean : SystemState)
-    (receiver : SeLe4n.ThreadId) (c : CoreId) :
-    (preReceiveReturnMigration st stClean receiver).scheduler.runQueueOnCore c
-      = stClean.scheduler.runQueueOnCore c := by
   unfold preReceiveReturnMigration; split <;> simp
 
 /-- ...and every current slot. -/
@@ -431,27 +406,6 @@ theorem preReceiveReturnMigration_releaseOnlyWrite (st stClean : SystemState)
   split
   · exact (migrateSchedContextReplenishment_runQueue_current_eq _ _ _ _ c).2
   · rfl
-
-/-- The migration frames every TCB resolution. -/
-theorem preReceiveReturnMigration_getTcb? (st stClean : SystemState)
-    (receiver x : SeLe4n.ThreadId) :
-    (preReceiveReturnMigration st stClean receiver).getTcb? x = stClean.getTcb? x :=
-  (preReceiveReturnMigration_agree st stClean receiver).getTcb? x
-
-/-- ...every SchedContext resolution off its release fields... -/
-theorem preReceiveReturnMigration_getSchedContext? (st stClean : SystemState)
-    (receiver : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId) :
-    ((preReceiveReturnMigration st stClean receiver).getSchedContext? scId).map
-        SchedContext.withoutRelease
-      = (stClean.getSchedContext? scId).map SchedContext.withoutRelease :=
-  (preReceiveReturnMigration_agree st stClean receiver).getSchedContext? scId
-
-/-- ...and every thread's home core. -/
-theorem preReceiveReturnMigration_determineTargetCore (st stClean : SystemState)
-    (receiver x : SeLe4n.ThreadId) :
-    determineTargetCore (preReceiveReturnMigration st stClean receiver) x
-      = determineTargetCore stClean x := by
-  unfold determineTargetCore; rw [preReceiveReturnMigration_getTcb?]
 
 /-- The migration keeps the object store well-formed. -/
 theorem preReceiveReturnMigration_preserves_objects_invExt (st stClean : SystemState)
@@ -567,16 +521,6 @@ theorem cleanupPreReceiveDonationMigrated_objects_capacity_le (st st' : SystemSt
   split
   · exact Nat.le_trans hK (migrateSchedContextReplenishment_releaseOnlyWrite _ _ _ _).objectsCapacity
   · exact hK
-
-/-- The migrated cleanup writes no run queue: the pop writes objects alone and the
-migration writes replenish queues alone. -/
-theorem cleanupPreReceiveDonationMigrated_runQueueOnCore (st st' : SystemState)
-    (receiver : SeLe4n.ThreadId)
-    (h : cleanupPreReceiveDonationMigrated st receiver = .ok st') (c : CoreId) :
-    st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c := by
-  obtain ⟨stClean, hC, rfl⟩ := cleanupPreReceiveDonationMigrated_ok_decompose h
-  rw [preReceiveReturnMigration_runQueueOnCore,
-    cleanupPreReceiveDonationChecked_scheduler_eq st stClean receiver hC]; rfl
 
 /-- ...and no current slot... -/
 theorem cleanupPreReceiveDonationMigrated_currentOnCore (st st' : SystemState)
@@ -1240,16 +1184,6 @@ theorem replyAnsweredCaller?_of_none (st : SystemState)
   rw [h]
   rfl
 
-/-- **WS-RR RR7.11**: the resolver is the two-level match it replaced, so the
-live arms' behaviour is pinned rather than described. -/
-theorem replyAnsweredCaller?_eq_match (st : SystemState) (rid : SeLe4n.ReplyId) :
-    replyAnsweredCaller? st rid
-      = (match st.getReply? rid with
-         | some reply => reply.caller
-         | none => none) := by
-  unfold replyAnsweredCaller?
-  cases st.getReply? rid <;> rfl
-
 /-- WS-SM SM6.D (PR #822 review): the **recorded server** of a `blockedOnReply`
 caller — the thread that received the original `Call` (recorded as `some expected`
 in `caller.ipcState = .blockedOnReply ep (some expected)`) and therefore holds any
@@ -1317,12 +1251,6 @@ def answeredReplyFrameAbove? (st : SystemState) (target : SeLe4n.ThreadId) :
     answeredReplyFrameAbove? st target = none := by
   unfold answeredReplyFrameAbove?; rw [h]; rfl
 
-/-- The resolver, unfolded on a thread whose reply object resolves. -/
-theorem answeredReplyFrameAbove?_eq (st : SystemState) (target : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (h : (st.getTcb? target).bind (·.replyObject) = some rid) :
-    answeredReplyFrameAbove? st target = replyFrameAbove? st rid := by
-  unfold answeredReplyFrameAbove?; rw [h]; rfl
-
 -- ============================================================================
 -- WS-HP HP1.1: the head-driven donation-pop trigger, at the answered caller
 -- ============================================================================
@@ -1343,12 +1271,6 @@ read one answer to "which frame sits below the cut". -/
 def answeredReplyFrameBelow? (st : SystemState) (target : SeLe4n.ThreadId) :
     Option SeLe4n.ReplyId :=
   (answeredReplyObject? st target).bind (replyFrameBelow? st)
-
-/-- A thread holding no reply object has no frame below one. -/
-@[simp] theorem answeredReplyFrameBelow?_of_no_reply (st : SystemState)
-    (target : SeLe4n.ThreadId) (h : answeredReplyObject? st target = none) :
-    answeredReplyFrameBelow? st target = none := by
-  unfold answeredReplyFrameBelow?; rw [h]; rfl
 
 /-- The resolver, unfolded on a thread whose reply object resolves. -/
 theorem answeredReplyFrameBelow?_eq (st : SystemState) (target : SeLe4n.ThreadId)
@@ -1388,23 +1310,6 @@ theorem severFrameBelow_mem_answeredReplyFrameBelow? (st : SystemState)
   rw [answeredReplyFrameBelow?_eq st target rid hRid]
   exact severFrameBelow_mem_replyFrameBelow? hR hNext hPrev
 
-/-- **WS-HP HP1.2: the pop's trigger and the splice's member are mutually
-exclusive.**  A frame with a frame above it heads nothing, so no reply both pops a
-donation and splices -- the exclusion that keeps the *reachable* footprint bound
-where HP3 raises the declared ceiling. -/
-theorem answeredFrameHeadContext?_none_of_frameAbove (st : SystemState)
-    (target : SeLe4n.ThreadId) (above : SeLe4n.ReplyId)
-    (hAbove : answeredReplyFrameAbove? st target = some above) :
-    answeredFrameHeadContext? st target = none := by
-  rw [answeredReplyFrameAbove?_eq_bind] at hAbove
-  cases hRid : answeredReplyObject? st target with
-  | none => exact answeredFrameHeadContext?_of_no_reply st target hRid
-  | some rid =>
-    rw [hRid] at hAbove
-    rw [answeredFrameHeadContext?_eq st target rid hRid]
-    exact replyFrameHeadHolder?_of_no_head st rid
-      (replyFrameHeadContext?_of_frameAbove st rid above hAbove)
-
 /-- And the converse exclusion, at the member HP3 declares: a reply whose frame
 heads a context -- held or not -- splices nothing. -/
 theorem answeredReplyFrameBelow?_none_of_headContext (st : SystemState)
@@ -1432,21 +1337,6 @@ theorem answeredReplyFrameAbove?_none_of_headContext (st : SystemState)
     rw [hRid] at h
     rw [answeredReplyFrameAbove?_eq_bind, hRid]
     exact replyFrameAbove?_of_headContext st rid scId h
-
-/-- **WS-HP HP1.2: the trigger is a function of the store projections it reads** --
-the answered caller's TCB, every Reply and every SchedContext.  The frame lemma
-every step that writes no chain object crosses. -/
-theorem answeredFrameHeadContext?_congr {s1 s2 : SystemState} (target : SeLe4n.ThreadId)
-    (hTcb : s2.getTcb? target = s1.getTcb? target)
-    (hReply : ∀ rid : SeLe4n.ReplyId, s2.getReply? rid = s1.getReply? rid)
-    (hSc : ∀ scId : SeLe4n.SchedContextId,
-      s2.getSchedContext? scId = s1.getSchedContext? scId) :
-    answeredFrameHeadContext? s2 target = answeredFrameHeadContext? s1 target := by
-  unfold answeredFrameHeadContext? answeredReplyObject?
-  rw [hTcb]
-  cases (s1.getTcb? target).bind (·.replyObject) with
-  | none => rfl
-  | some rid => exact replyFrameHeadHolder?_congr rid (hReply rid) hSc
 
 /-- **The CNode a reply's capability install writes**: the answered caller's
 receive slot's CNode, read from the pre-state through the expression the
@@ -3322,63 +3212,6 @@ theorem lockSet_endpointReplyRecvOnCore_covers_cdt
   exact mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| lockSet_replyRecv_stateLevel_write_mem replier cnodeRootObjId target endpointObjId
     _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 
-/-- **WS-OD (`v0.35.4`)**: the old head the rendezvous donation's push rewrites
-is a declared write of the resolved `.receive` footprint. -/
-theorem lockSet_endpointReceiveOnCore_covers_donationOldHead
-    (st : SystemState) (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.ThreadId)
-    (cnodeRootObjId : SeLe4n.ObjId) (replyId : Option SeLe4n.ReplyId)
-    (scId : SeLe4n.SchedContextId) (oldHead : SeLe4n.ReplyId)
-    (hSc : receiveRendezvousDonatedSc? st endpointId receiver replyId.isSome = some scId)
-    (hOld : replyStackHead? st scId = some oldHead) :
-    (replyLock oldHead, AccessMode.write)
-      ∈ (lockSet_endpointReceiveOnCore st endpointId receiver cnodeRootObjId replyId).pairs := by
-  unfold lockSet_endpointReceiveOnCore
-  rw [hSc]
-  have h2 : Option.bind (some scId) (replyStackHead? st) = some oldHead := hOld
-  rw [h2]
-  exact mem_write_lockSetExtendOpt _ _ _ <| lockSet_endpointReceive_donationOldHead_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-
-/-- **WS-OD (`v0.35.4`)**: the pre-receive return's writes -- the context the
-blocking receiver hands back, the previous owner's TCB, the head cleared and
-the frame below re-headed -- are declared writes of the resolved `.receive`
-footprint, together with the state-level lock its `scThreadIndex` maintenance
-takes.  Each is conditioned on the resolver that names it, so the footprint
-carries the member exactly when the arm blocks holding a donation. -/
-theorem lockSet_endpointReceiveOnCore_covers_preReturn
-    (st : SystemState) (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.ThreadId)
-    (cnodeRootObjId : SeLe4n.ObjId) (replyId : Option SeLe4n.ReplyId)
-    (scId : SeLe4n.SchedContextId) (owner : SeLe4n.ThreadId)
-    (hRet : receivePreReturn? st endpointId receiver = some (scId, owner)) :
-    (schedContextLock scId, AccessMode.write)
-        ∈ (lockSet_endpointReceiveOnCore st endpointId receiver cnodeRootObjId replyId).pairs ∧
-    (tcbLock owner, AccessMode.write)
-        ∈ (lockSet_endpointReceiveOnCore st endpointId receiver cnodeRootObjId replyId).pairs ∧
-    (∀ head, replyStackHead? st scId = some head →
-      (replyLock head, AccessMode.write)
-        ∈ (lockSet_endpointReceiveOnCore st endpointId receiver cnodeRootObjId replyId).pairs) ∧
-    (∀ below, (replyStackBelowHead? st scId).1 = some below →
-      (replyLock below, AccessMode.write)
-        ∈ (lockSet_endpointReceiveOnCore st endpointId receiver cnodeRootObjId replyId).pairs) ∧
-    (stateLevelLock, AccessMode.write)
-        ∈ (lockSet_endpointReceiveOnCore st endpointId receiver cnodeRootObjId replyId).pairs := by
-  unfold lockSet_endpointReceiveOnCore receivePreReturnStack?
-  rw [hRet]
-  simp only [Option.map_some]
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · exact mem_write_lockSetExtendOpt _ _ _ <| lockSet_endpointReceive_preReturn_sc_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-  · exact mem_write_lockSetExtendOpt _ _ _ <| lockSet_endpointReceive_preReturn_owner_tcb_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-  · intro head hHead
-    rw [hHead]
-    exact mem_write_lockSetExtendOpt _ _ _ <| lockSet_endpointReceive_preReturn_head_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-  · intro below hBelow
-    rw [hBelow]
-    exact mem_write_lockSetExtendOpt _ _ _ <| lockSet_endpointReceive_preReturn_belowHead_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-  · unfold lockSet_endpointReceive
-    simp only [Option.isSome_some, Bool.or_true, if_true]
-    exact mem_write_lockSetExtendOpt _ _ _ (mem_write_lockSetExtendOpt _ _ _
-      (mem_write_lockSetExtendOpt _ _ _ (mem_write_lockSetExtendOpt _ _ _
-        (LockSet.mem_insertOrMerge_write_self _ _))))
-
 /-- **WS-HP HP6.2 (`v0.35.44`): the donation pop's SchedContext and the TCB it
 unbinds are declared writes of the resolved `.reply` footprint — with no
 hypothesis.**
@@ -3445,85 +3278,6 @@ theorem lockSet_endpointReplyRecvOnCore_covers_donationPop
     simp only [Option.map_some]
     exact mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| lockSet_replyRecv_donatedHolder_tcb_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
       _ _ _ _ _ _ _ _
-
-/-- **WS-OD (`v0.35.4`)**: the reply-stack pop's two Reply writes -- the head it
-clears and the frame below it re-heads -- are declared writes of the resolved
-`.reply` footprint, on the context the arm pops.
-
-**WS-HP HP6.2 (`v0.35.44`)**: keyed on the pop's own trigger.  It read the
-recorded server's binding, which is not what the pop reads, so on a state where
-the two disagree this said nothing about the objects the transition writes. -/
-theorem lockSet_endpointReplyOnCore_covers_pop
-    (st : SystemState) (replier : SeLe4n.ThreadId) (cnodeRootObjId : SeLe4n.ObjId)
-    (target : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
-    (hCtx : answeredFrameHeadContextId? st target = some scId) :
-    (∀ head, replyStackHead? st scId = some head →
-      (replyLock head, AccessMode.write)
-        ∈ (lockSet_endpointReplyOnCore st replier cnodeRootObjId target).pairs) ∧
-    (∀ below, (replyStackBelowHead? st scId).1 = some below →
-      (replyLock below, AccessMode.write)
-        ∈ (lockSet_endpointReplyOnCore st replier cnodeRootObjId target).pairs) := by
-  unfold lockSet_endpointReplyOnCore
-  rw [hCtx]
-  dsimp only
-  constructor
-  · intro head hHead
-    have h2 : Option.bind (some scId) (replyStackHead? st) = some head := hHead
-    rw [h2]
-    exact mem_write_lockSetExtendOpt _ _ _ <| write_mem_lockSetExtendOpt_map _ _ _ _ <| lockSet_endpointReply_donatedHead_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _
-  · intro below hBelow
-    rw [hBelow]
-    exact mem_write_lockSetExtendOpt _ _ _ <| write_mem_lockSetExtendOpt_map _ _ _ _ <| lockSet_endpointReply_belowHead_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _
-
-set_option maxHeartbeats 1000000 in
-/-- **WS-OD (`v0.35.4`)**: the old head the receive leg's re-donation push
-rewrites is a declared write of the resolved `.replyRecv` footprint. -/
-theorem lockSet_endpointReplyRecvOnCore_covers_redonationOldHead
-    (st : SystemState) (replier : SeLe4n.ThreadId) (cnodeRootObjId : SeLe4n.ObjId)
-    (target : SeLe4n.ThreadId) (endpointObjId : SeLe4n.ObjId)
-    (scId : SeLe4n.SchedContextId) (oldHead : SeLe4n.ReplyId)
-    (hSc : receiveRendezvousDonatedSc? st endpointObjId replier true = some scId)
-    (hOld : replyStackHead? st scId = some oldHead) :
-    (replyLock oldHead, AccessMode.write)
-      ∈ (lockSet_endpointReplyRecvOnCore st replier cnodeRootObjId target
-           endpointObjId).pairs := by
-  unfold lockSet_endpointReplyRecvOnCore
-  rw [hSc]
-  have h2 : Option.bind (some scId) (replyStackHead? st) = some oldHead := hOld
-  rw [h2]
-  exact mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| lockSet_replyRecv_redonationOldHead_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-    _ _ _ _ _ _ _
-
-set_option maxHeartbeats 1000000 in
-/-- **WS-OD (`v0.35.4`)**: and the reply leg's pop -- the head it clears and the
-frame below it re-heads -- on the context the arm pops.  **WS-HP HP6.2**: keyed
-on the pop's own trigger, for the reason its `.reply` twin records. -/
-theorem lockSet_endpointReplyRecvOnCore_covers_pop
-    (st : SystemState) (replier : SeLe4n.ThreadId) (cnodeRootObjId : SeLe4n.ObjId)
-    (target : SeLe4n.ThreadId) (endpointObjId : SeLe4n.ObjId)
-    (scId : SeLe4n.SchedContextId)
-    (hCtx : answeredFrameHeadContextId? st target = some scId) :
-    (∀ head, replyStackHead? st scId = some head →
-      (replyLock head, AccessMode.write)
-        ∈ (lockSet_endpointReplyRecvOnCore st replier cnodeRootObjId target
-             endpointObjId).pairs) ∧
-    (∀ below, (replyStackBelowHead? st scId).1 = some below →
-      (replyLock below, AccessMode.write)
-        ∈ (lockSet_endpointReplyRecvOnCore st replier cnodeRootObjId target
-             endpointObjId).pairs) := by
-  unfold lockSet_endpointReplyRecvOnCore
-  rw [hCtx]
-  dsimp only
-  constructor
-  · intro head hHead
-    have h2 : Option.bind (some scId) (replyStackHead? st) = some head := hHead
-    rw [h2]
-    exact mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| lockSet_replyRecv_donatedHead_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      _ _ _ _ _ _ _
-  · intro below hBelow
-    rw [hBelow]
-    exact mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| lockSet_replyRecv_belowHead_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      _ _ _ _ _ _ _
 
 /-- **WS-RM (`v0.35.6`)**: the frame the reply leg's splice rewrites is a declared
 write of the resolved `.reply` footprint.
@@ -3869,56 +3623,6 @@ def applyReplyDonationOnCoreLockSet
     List (LockKey × Concurrency.AccessMode) :=
   schedFootprintOfCores [descheduleCore] replenishCores
 
-/-- RR2.10: every lock in the donation-return footprint is a **write**. -/
-theorem applyReplyDonationOnCoreLockSet_write_only
-    (descheduleCore : CoreId) (replenishCores : List CoreId) :
-    ∀ p ∈ applyReplyDonationOnCoreLockSet descheduleCore replenishCores,
-      p.2 = Concurrency.AccessMode.write :=
-  schedFootprintOfCores_write_only _ _
-
-/-- RR2.10 / WS-ZA ZA6.33: **the coverage obligation** — every core the settle
-writes is handed in, and each one's replenish-queue write lock is in the
-footprint, so the write stays inside the declared `withLockSet` bracket and the
-SM3 serializability argument survives it. -/
-theorem applyReplyDonationOnCoreLockSet_contains_replenish_write
-    (descheduleCore : CoreId) (replenishCores : List CoreId) (c : CoreId)
-    (hc : c ∈ replenishCores) :
-    (LockKey.replenishQueue c, Concurrency.AccessMode.write)
-      ∈ applyReplyDonationOnCoreLockSet descheduleCore replenishCores :=
-  (mem_schedFootprintOfCores_replenishQueue_iff _ _ c).mpr hc
-
-/-- RR2.10: the deschedule core's run-queue write lock is in the footprint. -/
-theorem applyReplyDonationOnCoreLockSet_contains_descheduleCore_write
-    (descheduleCore : CoreId) (replenishCores : List CoreId) :
-    (LockKey.runQueue descheduleCore, Concurrency.AccessMode.write)
-      ∈ applyReplyDonationOnCoreLockSet descheduleCore replenishCores :=
-  (mem_schedFootprintOfCores_runQueue_iff _ _ descheduleCore).mpr (by simp)
-
-/-- RR2.10: the donation-return footprint's keys ascend in the `LockKey`
-order — the full three-domain ladder. -/
-theorem applyReplyDonationOnCoreLockSet_pairwise_le
-    (descheduleCore : CoreId) (replenishCores : List CoreId) :
-    ((applyReplyDonationOnCoreLockSet descheduleCore replenishCores).map
-      (·.1)).Pairwise (· ≤ ·) :=
-  schedFootprintOfCores_pairwise_le _ _
-
-/-- RR2.10: the donation-return footprint is within the SM3.D `maxLockSetSize`
-cap.
-
-**WS-RR RR7.11**: stated against the constant its name claims rather than the
-numeral the constant happened to hold.  See `maxLockSetSize`'s docstring for why
-that distinction is load-bearing and why the constant moved. -/
-theorem applyReplyDonationOnCoreLockSet_size_le_maxLockSetSize
-    (descheduleCore : CoreId) (replenishCores : List CoreId) :
-    (applyReplyDonationOnCoreLockSet descheduleCore replenishCores).length
-      ≤ Concurrency.maxLockSetSize := by
-  have hSeg := schedFootprintOfCores_length_le (runCores := [descheduleCore])
-    (replenishCores := replenishCores)
-  have hN : Concurrency.numCores = 4 := rfl
-  have hM : Concurrency.maxLockSetSize = 32 := rfl
-  unfold applyReplyDonationOnCoreLockSet
-  omega
-
 /-- WS-RR RR2.10: the scheduler-domain footprint of the **whole** cross-core
 `.reply` dispatch — the union of what its three effects write:
 
@@ -3942,24 +3646,6 @@ def endpointReplyCrossCoreDispatchLockSet
     (callerHome serverCore executingCore : CoreId) (replenishCores : List CoreId) :
     List (LockKey × Concurrency.AccessMode) :=
   schedFootprintOfCores [callerHome, serverCore, executingCore] replenishCores
-
-/-- RR2.10: the dispatch footprint's keys ascend in the `LockKey` order. -/
-theorem endpointReplyCrossCoreDispatchLockSet_pairwise_le
-    (callerHome serverCore executingCore : CoreId) (replenishCores : List CoreId) :
-    ((endpointReplyCrossCoreDispatchLockSet callerHome serverCore executingCore
-      replenishCores).map (·.1)).Pairwise (· ≤ ·) :=
-  schedFootprintOfCores_pairwise_le _ _
-
-/-- **RR2.10 (dispatch-level coverage)**: the whole-dispatch footprint covers
-the donation-return footprint member for member — the settle's replenish-queue
-write locks and the server's deschedule run-queue lock. -/
-theorem endpointReplyCrossCoreDispatchLockSet_covers_donation
-    (callerHome serverCore executingCore : CoreId) (replenishCores : List CoreId) :
-    ∀ p ∈ applyReplyDonationOnCoreLockSet serverCore replenishCores,
-      p ∈ endpointReplyCrossCoreDispatchLockSet callerHome serverCore executingCore
-            replenishCores :=
-  -- The server's own core is one of the run-queue segment's three cores.
-  schedFootprintOfCores_subset (fun _ h => by simp at h; simp [h]) (fun _ h => h)
 
 -- ============================================================================
 -- §11 WS-RR RR8.12 — the scheduler-domain footprint of the cross-core `.receive`

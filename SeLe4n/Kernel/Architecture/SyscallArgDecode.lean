@@ -190,16 +190,6 @@ theorem cnodeDepthOfWord_of_le {w : UInt64} (h : w.toNat ≤ 64) : cnodeDepthOfW
   unfold cnodeDepthOfWord
   rw [if_pos (UInt64.le_iff_toNat_le.mpr (by simpa using h))]
 
-/-- A depth word reads as a depth in range exactly when it is one. -/
-theorem cnodeDepthOfWord_range (w : UInt64) :
-    (1 ≤ cnodeDepthOfWord w ∧ cnodeDepthOfWord w ≤ 64) ↔ (1 ≤ w.toNat ∧ w.toNat ≤ 64) := by
-  unfold cnodeDepthOfWord
-  by_cases h : w ≤ 64
-  · rw [if_pos h]
-  · rw [if_neg h]
-    have : ¬ w.toNat ≤ 64 := fun h' => h (UInt64.le_iff_toNat_le.mpr (by simpa using h'))
-    omega
-
 /-- A copy's or a mint's rights from the rights word: its rights bits, the
 others ignored, as seL4's `rightsFromWord` reads them. -/
 @[inline] def cnodeRightsOfWord (w : UInt64) : AccessRightSet :=
@@ -633,15 +623,6 @@ caller's match on the result cancels (`validateVSpaceMapPermsForMemoryKind_eq_di
     · simp only [List.find?_cons, h, firstRegionIsDevice, Bool.false_eq_true, ↓reduceIte]
       exact ih
 
-/-- V4-F: Device regions with execute permission are rejected. -/
-theorem validateVSpaceMapPermsForMemoryKind_device_noexec
-    (paddr : PAddr) (perms : PagePermissions) (memoryMap : List MemoryRegion)
-    (hFind : memoryMap.find? (fun r => r.contains paddr) = some region)
-    (hDevice : region.kind = .device)
-    (hExec : perms.execute = true) :
-    ∃ e, validateVSpaceMapPermsForMemoryKind paddr perms memoryMap = .error e := by
-  simp [validateVSpaceMapPermsForMemoryKind, hFind, hDevice, hExec]
-
 /-- **WS-BP BP7.1**: a successful validation returns the permissions it was
     given — it refuses, it never rewrites. -/
 theorem validateVSpaceMapPermsForMemoryKind_ok_eq
@@ -771,37 +752,6 @@ theorem decodeCSpaceDeleteArgs_error_iff (d : SyscallDecodeResult) (hLen : trunc
     refine ⟨.invalidMessageInfo, ?_⟩
     simp only [decodeCSpaceDeleteArgs, hL, bind, Except.bind]
     rw [requireMsgReg_unfold_err _ _ (by omega)]
-
-/-- **WS-BP BP7.1; WS-SX SX6.3**: untyped-retype decode fails if fewer than 7
-message registers. -/
-theorem decodeUntypedRetypeArgs_error_of_insufficient_regs (d : SyscallDecodeResult) (hLen : truncationMinimum .untypedRetype ≤ d.msgInfo.length)
-    (h : d.msgRegs.size < 7) :
-    ∃ e, decodeUntypedRetypeArgs d = .error e := by
-  have hL := requireMessageLength_of_le hLen
-  refine ⟨.invalidMessageInfo, ?_⟩
-  simp only [decodeUntypedRetypeArgs, hL, bind, Except.bind]
-  have key : ∀ i, i < 7 → ¬ i < d.msgRegs.size →
-      requireMsgReg d.msgRegs i = .error .invalidMessageInfo := fun i _ hi =>
-    requireMsgReg_unfold_err _ _ hi
-  by_cases h0 : 0 < d.msgRegs.size
-  · rw [requireMsgReg_unfold_ok _ _ h0]; simp only
-    by_cases h1 : 1 < d.msgRegs.size
-    · rw [requireMsgReg_unfold_ok _ _ h1]; simp only
-      by_cases h2 : 2 < d.msgRegs.size
-      · rw [requireMsgReg_unfold_ok _ _ h2]; simp only
-        by_cases h3 : 3 < d.msgRegs.size
-        · rw [requireMsgReg_unfold_ok _ _ h3]; simp only
-          by_cases h4 : 4 < d.msgRegs.size
-          · rw [requireMsgReg_unfold_ok _ _ h4]; simp only
-            by_cases h5 : 5 < d.msgRegs.size
-            · rw [requireMsgReg_unfold_ok _ _ h5]; simp only
-              rw [key 6 (by omega) (by omega)]
-            · rw [key 5 (by omega) h5]
-          · rw [key 4 (by omega) h4]
-        · rw [key 3 (by omega) h3]
-      · rw [key 2 (by omega) h2]
-    · rw [key 1 (by omega) h1]
-  · rw [key 0 (by omega) h0]
 
 /-- AE4-B: VSpace unmap decode fails iff fewer than 2 message registers,
     ASID invalid, or VAddr non-canonical. -/
@@ -953,25 +903,6 @@ theorem decodeCSpaceMoveArgs_roundtrip (args : CSpaceMoveArgs)
     ⟨si.word⟩, RegValue.ofNat sd] from rfl, hStep]
   simp only [cnodeOpArgsOfWords, cnodeDepthOfWord_ofNat hDest, cnodeDepthOfWord_ofNat hSrc]
   rfl
-
-/-- Round-trip: encoding then decoding MintReplyCapArgs recovers the original,
-for slots below the word bound the decode reads them under (`windowWordOf`). -/
-theorem decodeMintReplyCapArgs_roundtrip (args : MintReplyCapArgs)
-    (hSrc : args.srcSlot.toNat < windowWordBound) (hDst : args.dstSlot.toNat < windowWordBound) :
-    decodeMintReplyCapArgs (stubDecoded (encodeMintReplyCapArgs args)) = .ok args := by
-  rcases args with ⟨s, d⟩
-  simp only at hSrc hDst
-  have hB : windowWordBound < 2 ^ 64 := by decide
-  have hWord : ∀ n, n < 2 ^ 64 → (RegValue.ofNat n).word.toNat = n := fun n hn => by
-    have := RegValue.val_ofNat_of_lt hn
-    simpa [RegValue.val] using this
-  have hS : windowWordOf (RegValue.ofNat s.toNat).word = s.toNat := by
-    rw [windowWordOf_of_lt (by rw [hWord _ (by omega)]; exact hSrc), hWord _ (by omega)]
-  have hD : windowWordOf (RegValue.ofNat d.toNat).word = d.toNat := by
-    rw [windowWordOf_of_lt (by rw [hWord _ (by omega)]; exact hDst), hWord _ (by omega)]
-  simp [decodeMintReplyCapArgs, encodeMintReplyCapArgs, requireMessageLength,
-    truncationMinimum, stubDecoded, requireMsgReg, bind, Except.bind, pure, Except.pure,
-    hS, hD, Slot.ofNat_toNat]
 
 /-- Round-trip: encoding then decoding CSpaceDeleteArgs recovers the original,
 for a slot a register word holds. -/
@@ -1138,66 +1069,6 @@ def decodeServiceRegisterArgs (decoded : SyscallDecodeResult)
   #[RegValue.ofNat (args.interfaceId.toNat), RegValue.ofNat (args.methodCount), RegValue.ofNat (args.maxMessageSize),
     RegValue.ofNat (args.maxResponseSize), RegValue.ofNat (if args.requiresGrant then 1 else 0)]
 
--- ============================================================================
--- WS-Q1-D: Service error-exclusivity theorems
--- ============================================================================
-
-/-- AK4-B: Service register decode fails when msgRegs are insufficient OR
-    when any argument exceeds its validated bound. This supersedes the legacy
-    `size < 5`-only iff. -/
-theorem decodeServiceRegisterArgs_error_of_insufficient_regs
-    (d : SyscallDecodeResult) (hLen : truncationMinimum .serviceRegister ≤ d.msgInfo.length) (h : d.msgRegs.size < 5) :
-    ∃ e, decodeServiceRegisterArgs d = .error e := by
-  have hL := requireMessageLength_of_le hLen
-  refine ⟨.invalidMessageInfo, ?_⟩
-  simp only [decodeServiceRegisterArgs, hL, bind, Except.bind]
-  by_cases h0 : 0 < d.msgRegs.size
-  · rw [requireMsgReg_unfold_ok _ _ h0]; simp
-    by_cases h1 : 1 < d.msgRegs.size
-    · rw [requireMsgReg_unfold_ok _ _ h1]; simp
-      by_cases h2 : 2 < d.msgRegs.size
-      · rw [requireMsgReg_unfold_ok _ _ h2]; simp
-        by_cases h3 : 3 < d.msgRegs.size
-        · rw [requireMsgReg_unfold_ok _ _ h3]; simp
-          rw [requireMsgReg_unfold_err _ _ (by omega)]
-        · rw [requireMsgReg_unfold_err _ _ h3]
-      · rw [requireMsgReg_unfold_err _ _ h2]
-    · rw [requireMsgReg_unfold_err _ _ h1]
-  · rw [requireMsgReg_unfold_err _ _ h0]
-
-/-- AK4-B: Out-of-range `methodCount` fails closed. -/
-theorem decodeServiceRegisterArgs_error_of_methodCount_too_large
-    (d : SyscallDecodeResult) (hLen : truncationMinimum .serviceRegister ≤ d.msgInfo.length) (hSize : 5 ≤ d.msgRegs.size)
-    (hMc : d.msgRegs[1].val > serviceMaxMethodCount) :
-    decodeServiceRegisterArgs d = .error (.invalidArgument 1) := by
-  have hL := requireMessageLength_of_le hLen
-  simp only [decodeServiceRegisterArgs, hL, bind, Except.bind,
-    requireMsgReg, dif_pos (show 0 < d.msgRegs.size by omega),
-    dif_pos (show 1 < d.msgRegs.size by omega),
-    dif_pos (show 2 < d.msgRegs.size by omega),
-    dif_pos (show 3 < d.msgRegs.size by omega),
-    dif_pos (show 4 < d.msgRegs.size by omega)]
-  simp [hMc]
-
-/-- AK4-B: Out-of-range `requiresGrant` fails closed. -/
-theorem decodeServiceRegisterArgs_error_of_invalid_grant
-    (d : SyscallDecodeResult) (hLen : truncationMinimum .serviceRegister ≤ d.msgInfo.length) (hSize : 5 ≤ d.msgRegs.size)
-    (hMc : d.msgRegs[1].val ≤ serviceMaxMethodCount)
-    (hMms : d.msgRegs[2].val ≤ serviceMaxMessageSize)
-    (hMrs : d.msgRegs[3].val ≤ serviceMaxMessageSize)
-    (hGrant : d.msgRegs[4].val ≥ 2) :
-    decodeServiceRegisterArgs d = .error .invalidMessageInfo := by
-  have hL := requireMessageLength_of_le hLen
-  simp only [decodeServiceRegisterArgs, hL, bind, Except.bind,
-    requireMsgReg, dif_pos (show 0 < d.msgRegs.size by omega),
-    dif_pos (show 1 < d.msgRegs.size by omega),
-    dif_pos (show 2 < d.msgRegs.size by omega),
-    dif_pos (show 3 < d.msgRegs.size by omega),
-    dif_pos (show 4 < d.msgRegs.size by omega)]
-  have hMcFalse : ¬ d.msgRegs[1].val > serviceMaxMethodCount := Nat.not_lt.mpr hMc
-  have hMmsFalse : ¬ d.msgRegs[2].val > serviceMaxMessageSize := Nat.not_lt.mpr hMms
-  have hMrsFalse : ¬ d.msgRegs[3].val > serviceMaxMessageSize := Nat.not_lt.mpr hMrs
-  simp [hMcFalse, hMmsFalse, hMrsFalse, hGrant]
 
 -- ============================================================================
 -- WS-Q1-D: Service round-trip theorems
@@ -1621,16 +1492,6 @@ def decodeResumeArgs (_decoded : SyscallDecodeResult)
 /-- D1-B: Encode resume arguments (empty — no message registers). -/
 @[inline] def encodeResumeArgs (_args : ResumeArgs) : Array RegValue := #[]
 
-/-- D1-B: SuspendArgs decode round-trip (trivial). -/
-theorem decodeSuspendArgs_roundtrip (args : SuspendArgs) :
-    decodeSuspendArgs (stubDecoded (encodeSuspendArgs args)) = .ok args := by
-  rcases args; rfl
-
-/-- D1-B: ResumeArgs decode round-trip (trivial). -/
-theorem decodeResumeArgs_roundtrip (args : ResumeArgs) :
-    decodeResumeArgs (stubDecoded (encodeResumeArgs args)) = .ok args := by
-  rcases args; rfl
-
 -- ============================================================================
 -- D2-C: Priority management argument structures
 -- ============================================================================
@@ -1685,23 +1546,6 @@ def decodeSetMCPriorityArgs (decoded : SyscallDecodeResult)
 @[inline] def encodeSetMCPriorityArgs (args : SetMCPriorityArgs) : Array RegValue :=
   #[RegValue.ofNat (args.newMCP)]
 
--- ============================================================================
--- D2-C: Priority management round-trip theorems
--- ============================================================================
-
-/-- D2-C: SetPriorityArgs decode round-trip for in-range values. -/
-theorem decodeSetPriorityArgs_roundtrip (args : SetPriorityArgs) (h : args.newPriority ≤ 0xFF) :
-    decodeSetPriorityArgs (stubDecoded (encodeSetPriorityArgs args)) = .ok args := by
-  have hW : args.newPriority < 2 ^ 64 := by omega
-  simp [RegValue.val_ofNat_of_lt hW, requireMessageLength, truncationMinimum, decodeSetPriorityArgs, encodeSetPriorityArgs, stubDecoded, requireMsgReg, Bind.bind,
-        Except.bind, Pure.pure, Except.pure, show ¬(args.newPriority > 0xFF) from Nat.not_lt.mpr h]
-
-/-- D2-C: SetMCPriorityArgs decode round-trip for in-range values. -/
-theorem decodeSetMCPriorityArgs_roundtrip (args : SetMCPriorityArgs) (h : args.newMCP ≤ 0xFF) :
-    decodeSetMCPriorityArgs (stubDecoded (encodeSetMCPriorityArgs args)) = .ok args := by
-  have hW : args.newMCP < 2 ^ 64 := by omega
-  simp [RegValue.val_ofNat_of_lt hW, requireMessageLength, truncationMinimum, decodeSetMCPriorityArgs, encodeSetMCPriorityArgs, stubDecoded, requireMsgReg, Bind.bind,
-        Except.bind, Pure.pure, Except.pure, show ¬(args.newMCP > 0xFF) from Nat.not_lt.mpr h]
 
 -- ============================================================================
 -- D3-B: IPC buffer configuration decode
@@ -1718,12 +1562,6 @@ page, so the value keeps all three of the word's, and a full-width word builds
 no heap number (a `Nat` at or above `2 ^ 63` is a heap cell). -/
 @[noinline] def ipcBufferAddrOfWord (w : UInt64) : Nat :=
   if wordLtNat w windowWordBound then w.toNat else windowWordBound + (w % 4096).toNat
-
-/-- A buffer word below the bound is its word. -/
-theorem ipcBufferAddrOfWord_of_lt {w : UInt64} (h : w.toNat < windowWordBound) :
-    ipcBufferAddrOfWord w = w.toNat := by
-  unfold ipcBufferAddrOfWord
-  rw [if_pos ((wordLtNat_iff w windowWordBound).mpr h)]
 
 /-- The read keeps the word's page offset. -/
 theorem ipcBufferAddrOfWord_mod_page (w : UInt64) :
@@ -1769,22 +1607,6 @@ def decodeSetIPCBufferArgs (decoded : SyscallDecodeResult)
 @[inline] def encodeSetIPCBufferArgs (args : SetIPCBufferArgs) : Array RegValue :=
   #[RegValue.ofNat (args.bufferAddr.toNat)]
 
--- ============================================================================
--- D3-B: IPC buffer configuration round-trip theorem
--- ============================================================================
-
-/-- D3-B: SetIPCBufferArgs decode round-trip. -/
-theorem decodeSetIPCBufferArgs_roundtrip (args : SetIPCBufferArgs)
-    (hWord : args.bufferAddr.toNat < windowWordBound) :
-    decodeSetIPCBufferArgs (stubDecoded (encodeSetIPCBufferArgs args)) = .ok args := by
-  rcases args with ⟨⟨v⟩⟩
-  have hv : v < 2 ^ 64 := Nat.lt_trans hWord (by decide)
-  have hw : (RegValue.ofNat v).word.toNat = v := by
-    simpa [RegValue.val] using RegValue.val_ofNat_of_lt hv
-  have hLt : (RegValue.ofNat v).word.toNat < windowWordBound := by rw [hw]; exact hWord
-  simp [requireMessageLength, truncationMinimum, decodeSetIPCBufferArgs, encodeSetIPCBufferArgs,
-    stubDecoded, requireMsgReg, Bind.bind, Except.bind, Pure.pure, Except.pure,
-    SeLe4n.VAddr.toNat, ipcBufferAddrOfWord_of_lt hLt, hw, SeLe4n.VAddr.ofNat]
 
 -- ============================================================================
 -- WS-SM SM5.H.4: CPU-affinity configuration decode (`tcbSetAffinity`)
@@ -1812,12 +1634,6 @@ def decodeSetAffinityArgs (decoded : SyscallDecodeResult)
 /-- WS-SM SM5.H.4: encode `tcbSetAffinity` arguments into message registers. -/
 @[inline] def encodeSetAffinityArgs (args : SetAffinityArgs) : Array RegValue :=
   #[⟨args.affinityRaw⟩]
-
-/-- WS-SM SM5.H.4: SetAffinityArgs decode round-trip. -/
-theorem decodeSetAffinityArgs_roundtrip (args : SetAffinityArgs) :
-    decodeSetAffinityArgs (stubDecoded (encodeSetAffinityArgs args)) = .ok args := by
-  simp [requireMessageLength, truncationMinimum, decodeSetAffinityArgs, encodeSetAffinityArgs, stubDecoded, requireMsgReg, Bind.bind,
-        Except.bind, Pure.pure, Except.pure]
 
 -- ============================================================================
 -- WS-SM SM9.A.10: audit-trail read and drain arguments
@@ -1919,12 +1735,6 @@ def decodeSetSpaceArgs (decoded : SyscallDecodeResult)
 @[inline] def encodeSetSpaceArgs (args : SetSpaceArgs) : Array RegValue :=
   #[⟨args.cspaceRootData⟩, ⟨args.vspaceRootData⟩]
 
-/-- WS-BP BP7.1: SetSpaceArgs decode round-trip. -/
-theorem decodeSetSpaceArgs_roundtrip (args : SetSpaceArgs) :
-    decodeSetSpaceArgs (stubDecoded (encodeSetSpaceArgs args)) = .ok args := by
-  simp [requireMessageLength, truncationMinimum, decodeSetSpaceArgs, encodeSetSpaceArgs, stubDecoded, requireMsgReg, Bind.bind,
-        Except.bind, Pure.pure, Except.pure, UInt64.ofNat_toNat]
-
 -- ============================================================================
 -- WS-BP BP7.1 (`v0.36.12`): page-table install decode (`pageTableMap`)
 -- ============================================================================
@@ -1952,19 +1762,6 @@ def decodePageTableMapArgs (decoded : SyscallDecodeResult)
 /-- WS-BP BP7.1: encode `pageTableMap` arguments into message registers. -/
 @[inline] def encodePageTableMapArgs (args : PageTableMapArgs) : Array RegValue :=
   #[RegValue.ofNat (args.vaddr.toNat), ⟨args.attr⟩]
-
-/-- WS-BP BP7.1: PageTableMapArgs decode round-trip. -/
-theorem decodePageTableMapArgs_roundtrip (args : PageTableMapArgs)
-    (hWord : args.vaddr.toNat < windowWordBound) :
-    decodePageTableMapArgs (stubDecoded (encodePageTableMapArgs args)) = .ok args := by
-  rcases args with ⟨⟨v⟩, a⟩
-  have hv : v < 2 ^ 64 := Nat.lt_trans hWord (by decide)
-  have hw : (RegValue.ofNat v).word.toNat = v := by
-    simpa [RegValue.val] using RegValue.val_ofNat_of_lt hv
-  have hLt : (RegValue.ofNat v).word.toNat < windowWordBound := by rw [hw]; exact hWord
-  simp [requireMessageLength, truncationMinimum, decodePageTableMapArgs, encodePageTableMapArgs,
-    stubDecoded, requireMsgReg, Bind.bind, Except.bind, Pure.pure, Except.pure,
-    SeLe4n.VAddr.toNat, windowWordOf_of_lt hLt, hw, SeLe4n.VAddr.ofNat]
 
 -- ============================================================================
 -- WS-ZA ZA5.1: the decoders over the caller's register file

@@ -168,25 +168,6 @@ theorem cspaceWalkPath_cons (root : Capability) (addr : SeLe4n.CPtr) (nBits : Na
             · exact ⟨[], rfl⟩
           · exact ⟨[], rfl⟩
 
-/-- **WS-RR RR7.41**: a walk from a capability naming an object begins at that
-object — so the footprint always names the CNode the caller supplied, and the
-existing root-only footprints are contained in this one. -/
-theorem cspaceWalkPath_head (root : Capability) (addr : SeLe4n.CPtr) (nBits : Nat)
-    (st : SystemState) (rootId : SeLe4n.ObjId) (hT : root.target = .object rootId) :
-    rootId ∈ cspaceWalkPath root addr nBits st := by
-  obtain ⟨rest, h⟩ := cspaceWalkPath_cons root addr nBits st rootId hT
-  rw [h]; exact List.mem_cons_self
-
-/-- **WS-RR RR7.41**: a capability naming no object reads no CNode and declares
-nothing — the `invalidRoot` arm `resolveAddressBits` takes first. -/
-theorem cspaceWalkPath_not_object (root : Capability) (addr : SeLe4n.CPtr) (nBits : Nat)
-    (st : SystemState) (h : ∀ id, root.target ≠ .object id) :
-    cspaceWalkPath root addr nBits st = [] := by
-  unfold cspaceWalkPath
-  split
-  · rename_i id hT; exact absurd hT (h id)
-  · rfl
-
 /-- **WS-RR RR7.41 / PR #892 review round 4**: an unresolvable root is still
 *read* — the `invalidRoot` arm looked the key up — so the walk names it and
 nothing else. -/

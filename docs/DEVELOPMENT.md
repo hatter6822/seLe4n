@@ -577,10 +577,21 @@ python3 scripts/check_theorem_liveness.py --print  # unrooted theorems (Tier 2)
 The theorem-liveness gate (Tier 2) holds every hand-written theorem of the
 library, outside the frozen stack, to a root taken from code: something live
 names it (in its proof term or, through the module's `.ilean`, in its source),
-a test module or `Main` names it, a census quotes it, a positive tier anchor
-matches its lines, or it is an instance, a `@[csimp]` lemma or a `@[simp]`
-lemma that holds by `rfl`.  A theorem nothing roots is deleted, or kept in
+a test module or `Main` names it, an `example`'s elaborated term uses it, a
+census quotes it, a positive tier anchor matches its lines, or it is an
+instance, a `@[csimp]` lemma or a `@[simp]` lemma that holds by `rfl`.  A
+theorem nothing roots is deleted, or kept in
 `scripts/theorem_liveness_pins.txt` with its reason; the pins only shrink.
+A theorem that states a security property is never left to a pin: name it in
+`SeLe4n/Testing/SecurityTheoremCensus.lean`.
+
+The gate elaborates `example`s itself: it runs `scanModule` in a process of
+its own for each test, snippet and example-holding module (the gate's
+`--scan M`), because an `example` leaves no constant and its `.ilean` holds
+only its syntax.  A module's `.ilean` use of one of its own constants is
+credited only once that scan resolves the declaration's source to it: under
+asynchronous elaboration Lean can record a local of one declaration as a use
+of a constant another declaration's local stood for.
 An anchor's search is re-run in the comment-free code view the anchors run
 in, so a comment is never evidence.  A generated declaration (an equation
 lemma, a matcher, an abstracted `_proof_N`, ...) is told from a hand-written

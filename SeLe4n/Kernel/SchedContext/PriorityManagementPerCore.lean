@@ -130,13 +130,6 @@ theorem priorityRescheduleOnCore_sgi_shape (st st' : SystemState)
     · exact absurd h (by simp)
   · exact absurd h (by simp)
 
-/-- WS-SM SM8.B: a raise (or any non-preempting change) leaves the state alone
-and surfaces nothing. -/
-theorem priorityRescheduleOnCore_no_preempt (st : SystemState)
-    (running? : Option CoreId) (ec : CoreId) :
-    priorityRescheduleOnCore st running? ec false = .ok (st, none) := by
-  simp [priorityRescheduleOnCore]
-
 /-- WS-RR (bind/unbind affinity closure): the preemption seam's **state**
 outcomes — the post-state is the input state (the no-preempt, no-target and
 remote arms all pass it through) or the executing core's reschedule receiver
@@ -439,14 +432,6 @@ theorem setMCPriorityOnCore_authority_rejected (st : SystemState)
     (hAuth : validatePriorityAuthority callerTcb newMCP = .error e) :
     setMCPriorityOnCore st vCallerTid vTargetTid newMCP executingCore = .error e := by
   simp [setMCPriorityOnCore, hCaller, hAuth]
-
-/-- WS-SM SM8.B: an absent caller is rejected before anything is read. -/
-theorem setPriorityOnCore_no_caller (st : SystemState)
-    (vCallerTid vTargetTid : SeLe4n.ValidThreadId) (newPriority : SeLe4n.Priority)
-    (executingCore : CoreId) (hCaller : st.getTcb? vCallerTid.val = none) :
-    setPriorityOnCore st vCallerTid vTargetTid newPriority executingCore
-      = .error (.invalidArgument 0) := by
-  simp [setPriorityOnCore, hCaller]
 
 /-- WS-SM SM8.B: **a raise surfaces no SGI.**  Preemption is gated on the
 priority strictly decreasing, so raising a thread's priority never posts one —

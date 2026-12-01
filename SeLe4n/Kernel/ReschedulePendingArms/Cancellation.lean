@@ -672,13 +672,4 @@ theorem cancelBoundDonationOnCore_stepCovers (e : CoreId) {st st' : SystemState}
       exact SystemState.updateTcb_preserves_objects_invExt _ tid _ hInvP
   · cases h
 
-/-- **WS-SX SX8: the donated cancellation covers**, as the in-place unbind it is
-on the owner-cleared record. -/
-theorem cancelDonatedDonationOnCore_stepCovers (e : CoreId) {st st' : SystemState}
-    {tid : SeLe4n.ThreadId} {tcb : TCB} (hInv : st.objects.invExt)
-    (h : cancelDonatedDonationOnCore st tid tcb = .ok st') :
-    stepCovers e st st' ∧ st'.objects.invExt :=
-  let ⟨_, _, _, _, hB⟩ := cancelDonatedDonationOnCore_ok_view h
-  cancelBoundDonationOnCore_stepCovers e hInv hB
-
 end SeLe4n.Kernel

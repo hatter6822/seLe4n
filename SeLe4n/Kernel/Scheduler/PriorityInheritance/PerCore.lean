@@ -1631,12 +1631,6 @@ def dispatchVacatedCoreImpl (st : SystemState) (c : CoreId) : SystemState :=
   | some _ => rfl
   | none => simp only [handleRescheduleSgiOnCore_eq_state]
 
-/-- `v0.36.40`: the rule does nothing on a core that runs a thread. -/
-theorem dispatchVacatedCore_of_current (st : SystemState) (c : CoreId)
-    (tid : SeLe4n.ThreadId) (h : st.scheduler.currentOnCore c = some tid) :
-    dispatchVacatedCore st c = st := by
-  simp [dispatchVacatedCore, h]
-
 /-- `v0.36.40`: on a vacated core the rule **is** the core's reschedule. -/
 theorem dispatchVacatedCore_of_vacated (st st' : SystemState) (c : CoreId)
     (h : st.scheduler.currentOnCore c = none)
@@ -1869,10 +1863,6 @@ settle raised (`settleRaisedOnCore`), fired together. -/
 def _root_.SeLe4n.Model.PerCoreFlags.union (a b : PerCoreFlags) : PerCoreFlags :=
   ⟨a.bits ||| b.bits⟩
 
-@[simp] theorem _root_.SeLe4n.Model.PerCoreFlags.get_union (a b : PerCoreFlags) (c : CoreId) :
-    (a.union b).get c = (a.get c || b.get c) := by
-  simp [PerCoreFlags.get, PerCoreFlags.union]
-
 /-- **PR #904 review (`v0.36.41`): settle what core `c` resumes, and record it.**
 
 The last step of every state-committing entry, after its transition and before
@@ -2022,13 +2012,6 @@ theorem deferResidentElsewhere_current_not_elsewhere (st : SystemState) (c : Cor
         rw [isIdleThreadId_idleThreadId] at hIdle; cases hIdle
       | error e =>
         rw [hS] at hCur; simp [dropCurrentOnCore] at hCur
-
-/-- The settle step writes the scheduler only through the reschedule and the
-switch; the record touches the machine's residency table alone. -/
-theorem settleResidencyOnCore_machine_regs (st : SystemState) (c : CoreId) :
-    (settleResidencyOnCore st c).machine.coreRegs =
-      (deferResidentElsewhere (dispatchVacatedCore st c) c).machine.coreRegs := by
-  simp [settleResidencyOnCore]
 
 -- WS-BP BP7.6 (v0.36.19): `scheduleLocalSuccessorLive` is retired.  It gated the
 -- vacated-core dispatch on the context-restore seam, because a successor the
@@ -2399,14 +2382,6 @@ theorem propagatePipChainCrossCore_determineTargetCore (ec : CoreId) :
           (pipBoostWithWake_preserves_objects_invExt st s ec h) t, pipBoostWithWake_state,
           updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ h]
 
-/-- WS-ZA ZA6.4: the waiter-side re-walk moves no home core. -/
-theorem repropagateFromWaiter_determineTargetCore (st : SystemState) (tid : ThreadId)
-    (ec : CoreId) (fuel : Nat) (h : st.objects.invExt) (t : ThreadId) :
-    determineTargetCore (repropagateFromWaiter st tid ec fuel) t = determineTargetCore st t :=
-  repropagateFromWaiter_preserves (fun s => determineTargetCore s t = determineTargetCore st t)
-    st tid ec fuel (fun server _ => propagatePipChainCrossCore_determineTargetCore ec fuel st server h t)
-    rfl
-
 /-- The waiter-side write set under the same agreement. -/
 theorem waiterChainWriteSet_congr (a b : SystemState) (tid : ThreadId) (ec : CoreId)
     (fuel : Nat)
@@ -2419,59 +2394,6 @@ theorem waiterChainWriteSet_congr (a b : SystemState) (tid : ThreadId) (ec : Cor
   cases blockingServer b tid with
   | none => rfl
   | some server => exact pipChainWriteSet_congr ec _ a b server ha hb hHome hEdge
-
-/-- WS-ZA ZA6.4: **a chain walk over a state whose homes differ only by one
-core names that core and the other state's cores**: each step's home is either
-the other state's or the override, the boosts between steps move no home and no
-edge on either side, and the walk's state is independent of its executing core. -/
-theorem pipChainWriteSet_mem_of_homeOverride (c ec ec' : CoreId) :
-    ∀ (n : Nat) (a b : SystemState) (s : ThreadId),
-    a.objects.invExt → b.objects.invExt →
-    (∀ t, determineTargetCore a t = determineTargetCore b t ∨ determineTargetCore a t = c) →
-    (∀ t, blockingServer a t = blockingServer b t) →
-    ∀ d, d ∈ pipChainWriteSet a s ec n → d = c ∨ d ∈ pipChainWriteSet b s ec' n
-  | 0, _, _, _, _, _, _, _, _, hd => by simp [pipChainWriteSet] at hd
-  | n + 1, a, b, s, ha, hb, hHome, hEdge, d, hd => by
-      simp only [pipChainWriteSet] at hd ⊢
-      rw [hEdge s] at hd
-      rcases List.mem_cons.mp hd with hd | hd
-      · rcases hHome s with h | h
-        · exact .inr (List.mem_cons.mpr (.inl (hd.trans h)))
-        · exact .inl (hd.trans h)
-      · cases hB : blockingServer b s with
-        | none => rw [hB] at hd; simp at hd
-        | some next =>
-          rw [hB] at hd
-          simp only [] at hd ⊢
-          rcases pipChainWriteSet_mem_of_homeOverride c ec ec' n _ _ next
-            (pipBoostWithWake_preserves_objects_invExt a s ec ha)
-            (pipBoostWithWake_preserves_objects_invExt b s ec' hb)
-            (fun t => by
-              rw [pipBoostWithWake_state, pipBoostWithWake_state,
-                updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ ha,
-                updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ hb]
-              exact hHome t)
-            (fun t => by
-              rw [pipBoostWithWake_state, pipBoostWithWake_state,
-                updatePipBoostOnCore_preserves_blockingServer _ _ _ ha,
-                updatePipBoostOnCore_preserves_blockingServer _ _ _ hb, hEdge]) d hd with h | h
-          · exact .inl h
-          · exact .inr (List.mem_cons.mpr (.inr h))
-
-/-- The waiter-side write set under the same one-core override. -/
-theorem waiterChainWriteSet_mem_of_homeOverride (a b : SystemState) (tid : ThreadId)
-    (c ec ec' : CoreId) (fuel : Nat) (ha : a.objects.invExt) (hb : b.objects.invExt)
-    (hHome : ∀ t, determineTargetCore a t = determineTargetCore b t ∨ determineTargetCore a t = c)
-    (hEdge : ∀ t, blockingServer a t = blockingServer b t) (d : CoreId)
-    (hd : d ∈ waiterChainWriteSet a tid ec fuel) :
-    d = c ∨ d ∈ waiterChainWriteSet b tid ec' fuel := by
-  unfold waiterChainWriteSet at hd ⊢
-  rw [hEdge tid] at hd
-  cases hB : blockingServer b tid with
-  | none => rw [hB] at hd; simp at hd
-  | some server =>
-    rw [hB] at hd
-    exact pipChainWriteSet_mem_of_homeOverride c ec ec' _ a b server ha hb hHome hEdge d hd
 
 /-- Home cores and blocking edges read only a thread's affinity and IPC state:
 two states whose TCBs agree on those two fields agree on both. -/

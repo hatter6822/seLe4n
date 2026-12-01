@@ -91,48 +91,6 @@ instance : LawfulBEq Fault := inferInstance
 
 namespace Fault
 
-/-- WS-RR RR4.2 (congruence): two `vmFault`s are equal exactly when all three
-payload fields agree. -/
-@[simp] theorem vmFault_inj {a₁ a₂ s₁ s₂ : UInt64} {p₁ p₂ : Bool} :
-    Fault.vmFault a₁ s₁ p₁ = Fault.vmFault a₂ s₂ p₂ ↔ a₁ = a₂ ∧ s₁ = s₂ ∧ p₁ = p₂ := by
-  constructor
-  · intro h; cases h; exact ⟨rfl, rfl, rfl⟩
-  · rintro ⟨rfl, rfl, rfl⟩; rfl
-
-/-- WS-RR RR4.2 (congruence): `capFault` injectivity. -/
-@[simp] theorem capFault_inj {a₁ a₂ : UInt64} {r₁ r₂ : Bool} {e₁ e₂ : LookupFault} :
-    Fault.capFault a₁ r₁ e₁ = Fault.capFault a₂ r₂ e₂ ↔ a₁ = a₂ ∧ r₁ = r₂ ∧ e₁ = e₂ := by
-  constructor
-  · intro h; cases h; exact ⟨rfl, rfl, rfl⟩
-  · rintro ⟨rfl, rfl, rfl⟩; rfl
-
-/-- WS-RR RR4.2 (congruence): `unknownSyscall` injectivity. -/
-@[simp] theorem unknownSyscall_inj {n₁ n₂ : UInt64} :
-    Fault.unknownSyscall n₁ = Fault.unknownSyscall n₂ ↔ n₁ = n₂ := by
-  constructor
-  · intro h; cases h; rfl
-  · rintro rfl; rfl
-
-/-- WS-RR RR4.2 (congruence): `userException` injectivity. -/
-@[simp] theorem userException_inj {n₁ n₂ c₁ c₂ : UInt64} :
-    Fault.userException n₁ c₁ = Fault.userException n₂ c₂ ↔ n₁ = n₂ ∧ c₁ = c₂ := by
-  constructor
-  · intro h; cases h; exact ⟨rfl, rfl⟩
-  · rintro ⟨rfl, rfl⟩; rfl
-
-/-- WS-RR RR4.2: the four constructors are pairwise distinct — the property a
-label-keyed decoder relies on (a decoded label picks exactly one arm). -/
-theorem constructors_pairwise_distinct
-    (a s : UInt64) (p : Bool) (ca : UInt64) (rp : Bool) (e : LookupFault)
-    (n : UInt64) (un cd : UInt64) :
-    Fault.vmFault a s p ≠ Fault.capFault ca rp e ∧
-    Fault.vmFault a s p ≠ Fault.unknownSyscall n ∧
-    Fault.vmFault a s p ≠ Fault.userException un cd ∧
-    Fault.capFault ca rp e ≠ Fault.unknownSyscall n ∧
-    Fault.capFault ca rp e ≠ Fault.userException un cd ∧
-    Fault.unknownSyscall n ≠ Fault.userException un cd := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro h <;> cases h
-
 end Fault
 
 -- ============================================================================
@@ -217,23 +175,6 @@ no PSTATE field and its `pc` is not written by the trap path. -/
     x0 := rf.x0, x1 := rf.x1, x2 := rf.x2, x3 := rf.x3
     x4 := rf.x4, x5 := rf.x5, x6 := rf.x6, x7 := rf.x7 }
 
-/-- WS-RR RR4.4: the `x0`-`x7` window built by `ofRegisterFile` reads back
-register for register — the property the unknown-syscall message needs for a
-handler to emulate the trapped call. -/
-theorem ofRegisterFile_gprAt (rf : SeLe4n.RegisterFile) (faultIP spsr : UInt64)
-    (i : Nat) (hi : i < gprWindow) :
-    (ofRegisterFile rf faultIP spsr).gprAt i = rf.word i := by
-  unfold gprWindow at hi
-  match i, hi with
-  | 0, _ => rfl
-  | 1, _ => rfl
-  | 2, _ => rfl
-  | 3, _ => rfl
-  | 4, _ => rfl
-  | 5, _ => rfl
-  | 6, _ => rfl
-  | 7, _ => rfl
-
 end FaultContext
 
 -- ============================================================================
@@ -307,74 +248,6 @@ syndrome's `ELR_EL1`, threaded separately, never a register-file read. -/
 @[simp] theorem spill_pc (w : FaultRegisterWindow) (rf : SeLe4n.RegisterFile) :
     (w.spill rf).pc = rf.pc := rfl
 
-/-- Word `i` of a spilled file: the window's `x0`-`x7`, `x30` and `SP_EL0`, and
-the file underneath everywhere else. -/
-theorem spill_word (w : FaultRegisterWindow) (rf : SeLe4n.RegisterFile) (i : Nat) :
-    (w.spill rf).word i =
-      if i < FaultContext.gprWindow then w.gprAt i
-      else if i = 30 then w.lr
-      else if i = SeLe4n.Kernel.Architecture.trapFrameSpWord then w.sp
-      else rf.word i := by
-  by_cases hi : i < SeLe4n.Kernel.Architecture.trapFrameWordCount
-  · match i, hi with
-    | 0, _ => rfl
-    | 1, _ => rfl
-    | 2, _ => rfl
-    | 3, _ => rfl
-    | 4, _ => rfl
-    | 5, _ => rfl
-    | 6, _ => rfl
-    | 7, _ => rfl
-    | 8, _ => rfl
-    | 9, _ => rfl
-    | 10, _ => rfl
-    | 11, _ => rfl
-    | 12, _ => rfl
-    | 13, _ => rfl
-    | 14, _ => rfl
-    | 15, _ => rfl
-    | 16, _ => rfl
-    | 17, _ => rfl
-    | 18, _ => rfl
-    | 19, _ => rfl
-    | 20, _ => rfl
-    | 21, _ => rfl
-    | 22, _ => rfl
-    | 23, _ => rfl
-    | 24, _ => rfl
-    | 25, _ => rfl
-    | 26, _ => rfl
-    | 27, _ => rfl
-    | 28, _ => rfl
-    | 29, _ => rfl
-    | 30, _ => rfl
-    | 31, _ => rfl
-    | 32, _ => rfl
-    | 33, _ => rfl
-    | 34, _ => rfl
-    | n + 35, h => exact absurd h (by unfold SeLe4n.Kernel.Architecture.trapFrameWordCount; omega)
-  · have hMid : ¬ i < FaultContext.gprWindow := by
-      unfold FaultContext.gprWindow SeLe4n.Kernel.Architecture.trapFrameWordCount at *; omega
-    have hNe30 : i ≠ 30 := by unfold SeLe4n.Kernel.Architecture.trapFrameWordCount at hi; omega
-    have hLt31 : i ≠ SeLe4n.Kernel.Architecture.trapFrameSpWord := by
-      unfold SeLe4n.Kernel.Architecture.trapFrameWordCount SeLe4n.Kernel.Architecture.trapFrameSpWord at *
-      omega
-    rw [if_neg hMid, if_neg hNe30, if_neg hLt31, SeLe4n.RegisterFile.word_of_ge _ i hi,
-      SeLe4n.RegisterFile.word_of_ge _ i hi]
-
-/-- A register outside the window and the link register reads through to the
-file underneath — the spill overwrites exactly what the trap frame carries. -/
-theorem spill_gpr_outside (w : FaultRegisterWindow) (rf : SeLe4n.RegisterFile)
-    (r : SeLe4n.RegName) (hLo : ¬ r.val < FaultContext.gprWindow) (hLr : r.val ≠ 30) :
-    (w.spill rf).gpr r = rf.gpr r := by
-  unfold SeLe4n.RegisterFile.gpr
-  split
-  · rename_i h
-    have hLt31 : r.val ≠ SeLe4n.Kernel.Architecture.trapFrameSpWord := by
-      unfold SeLe4n.Kernel.Architecture.trapFrameSpWord; omega
-    rw [spill_word, if_neg hLo, if_neg hLr, if_neg hLt31]
-  · rfl
-
 /-- **The context a delivery builds from a spilled file is the window** — the
 words the hardware saved, not whatever the mirror held before.  This is the
 statement that closes the stale-mirror defect: every contextual word of the
@@ -386,13 +259,6 @@ theorem ofRegisterFile_spill (w : FaultRegisterWindow) (rf : SeLe4n.RegisterFile
       { faultIP := faultIP, sp := w.sp, lr := w.lr, spsr := spsr,
         x0 := w.x0, x1 := w.x1, x2 := w.x2, x3 := w.x3,
         x4 := w.x4, x5 := w.x5, x6 := w.x6, x7 := w.x7 } := rfl
-
-/-- The pointwise form of `ofRegisterFile_spill`, in the shape the message
-encoder reads (`FaultContext.gprAt`). -/
-theorem ofRegisterFile_spill_gprAt (w : FaultRegisterWindow) (rf : SeLe4n.RegisterFile)
-    (faultIP spsr : UInt64) (i : Nat) (hi : i < FaultContext.gprWindow) :
-    (FaultContext.ofRegisterFile (w.spill rf) faultIP spsr).gprAt i = w.gprAt i := by
-  rw [FaultContext.ofRegisterFile_gprAt _ _ _ i hi, spill_word, if_pos hi]
 
 end FaultRegisterWindow
 
@@ -572,14 +438,6 @@ private theorem storedByte_eq (x : UInt64) (s : UInt64) (hs : s.toNat < 64) (l :
       storedByte_eq _ _ (by decide) b (by rw [hv]; simp only [UInt64.reduceToNat]; omega)
     simp [ofStored, storedType, storedWord, guardWord, hT, hL, hB]
 
-@[simp] theorem storedMessageWord_stored (f : LookupFault) (i : Nat) :
-    storedMessageWord f.storedWord f.guardWord i = f.word i := by
-  rw [← word_ofStored, ofStored_stored]
-
-@[simp] theorem storedWordCount_stored (f : LookupFault) :
-    storedWordCount f.storedWord = f.wordCount := by
-  rw [← wordCount_ofStored f.storedWord f.guardWord, ofStored_stored]
-
 end LookupFault
 
 /-- WS-ZA ZA6.31: **the fault record as the TCB stores it** — plain words.
@@ -710,10 +568,6 @@ theorem decode_isNone (w : ThreadFaultWords) : w.decode.isNone = !w.isFault := b
     (ofFault f ctx).fault? = some f := by
   cases f <;> first | rfl | simp [ofFault, fault?, Fault.kindCode]
 
-@[simp] theorem kind_ofFault (f : Fault) (ctx : FaultContext) :
-    (ofFault f ctx).kind = f.kindCode := by
-  cases f <;> rfl
-
 /-- **The words decode back to the fault they encode.** -/
 @[simp] theorem decode_ofFault (f : Fault) (ctx : FaultContext) :
     (ofFault f ctx).decode = some { fault := f, context := ctx } := by
@@ -723,9 +577,6 @@ theorem decode_isNone (w : ThreadFaultWords) : w.decode.isNone = !w.isFault := b
 theorem decode_eq_none_iff (w : ThreadFaultWords) :
     w.decode = none ↔ w.fault? = none := by
   unfold decode; cases w.fault? <;> simp
-
-theorem kindCode_ne_zero (f : Fault) : f.kindCode ≠ 0 := by
-  cases f <;> simp [Fault.kindCode]
 
 /-- The fault is absent exactly when the kind is `0`. -/
 theorem fault?_eq_none_iff (w : ThreadFaultWords) : w.fault? = none ↔ w.kind = 0 := by

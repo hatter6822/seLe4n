@@ -672,12 +672,6 @@ theorem separationWitnessAdmissible_iff (tid : SeLe4n.ThreadId) :
     SeLe4n.ThreadId.toNat, Bool.and_eq_true, Bool.not_eq_true', Bool.and_eq_false_iff,
     decide_eq_false_iff_not, Nat.not_le, Nat.not_lt, ne_eq]
 
-/-- WS-RR RR5.4: an admissible witness is not the reserved sentinel. -/
-theorem separationWitnessAdmissible_not_reserved (tid : SeLe4n.ThreadId)
-    (h : separationWitnessAdmissible tid = true) : tid.isReserved = false := by
-  simp only [separationWitnessAdmissible, Bool.and_eq_true, Bool.not_eq_true'] at h
-  exact h.1
-
 /-- WS-RR RR5.4: an admissible witness is not an idle thread. -/
 theorem separationWitnessAdmissible_not_idle (tid : SeLe4n.ThreadId)
     (h : separationWitnessAdmissible tid = true) : isIdleThreadId tid = false := by
@@ -1052,9 +1046,6 @@ theorem isInsecureDefaultContext_deploymentLabelingContext (d : DeploymentLabeli
     `0` or `1` gets `2`. -/
 def separationBoundary (upperDomainBase : Nat) : Nat := max 2 upperDomainBase
 
-theorem two_le_separationBoundary (upperDomainBase : Nat) :
-    2 ≤ separationBoundary upperDomainBase := Nat.le_max_left 2 upperDomainBase
-
 /-- WS-RR RR5.1: the index of the upper-domain witness — the boundary itself,
     lifted past the idle range when the boundary falls inside it.
 
@@ -1264,18 +1255,6 @@ def confinedDeploymentLabeling (upperDomainBase lowerWitness : Nat)
     SecurityLabel.lowTrusted SecurityLabel.highUntrusted (by decide)
     hLowerAdmissible hLowerBelow
 
-/-- WS-RR RR5.1: the production context is exactly the constructor's output on
-    its source — definitional, so a binding storing the source yields the same
-    context the theorems below are stated about. -/
-theorem confinedLabelingContext_eq_deploymentLabelingContext
-    (upperDomainBase lowerWitness : Nat)
-    (hLowerAdmissible : separationWitnessAdmissible ⟨lowerWitness⟩ = true)
-    (hLowerBelow : lowerWitness < separationBoundary upperDomainBase) :
-    confinedLabelingContext upperDomainBase lowerWitness hLowerAdmissible hLowerBelow =
-      deploymentLabelingContext
-        (confinedDeploymentLabeling upperDomainBase lowerWitness hLowerAdmissible hLowerBelow) :=
-  rfl
-
 /-- WS-RR RR5.5: the production context is admitted by the guard. -/
 theorem isInsecureDefaultContext_confinedLabelingContext
     (upperDomainBase lowerWitness : Nat)
@@ -1453,10 +1432,6 @@ theorem securityFlowsTo_trans
                 (confidentialityFlowsTo_trans ac bc cc h₁.left h₂.left)
                 (integrityFlowsTo_trans ci bi ai h₂.right h₁.right)
 
--- ============================================================================
--- S3-H/U-M11: SecurityLabel lattice computational verification
--- ============================================================================
-
 /-- S3-H: Antisymmetry of `confidentialityFlowsTo`: if both directions flow,
     then the confidentiality levels are equal. -/
 theorem confidentialityFlowsTo_antisymm (a b : Confidentiality)
@@ -1486,6 +1461,10 @@ theorem securityFlowsTo_antisymm (a b : SecurityLabel)
           have hc := confidentialityFlowsTo_antisymm ac bc h₁.left h₂.left
           have hi := integrityFlowsTo_antisymm bi ai h₁.right h₂.right
           subst hc; subst hi; rfl
+
+-- ============================================================================
+-- S3-H/U-M11: SecurityLabel lattice computational verification
+-- ============================================================================
 
 /-- S3-H: Decidable `flowsTo` check function for `SecurityLabel`.
     Returns `true` iff `src` can flow to `dst` under the combined
@@ -2079,17 +2058,6 @@ def endpointFlowPolicyWellFormed
     (epPolicy : EndpointFlowPolicy) : Prop :=
   globalPolicy.wellFormed ∧
   ∀ oid p, epPolicy.endpointPolicy oid = some p → p.wellFormed
-
-/-- WS-H10/M-16: If the global policy is well-formed and no endpoint overrides
-exist, the configuration is trivially well-formed. -/
-theorem endpointFlowPolicyWellFormed_no_overrides
-    (globalPolicy : DomainFlowPolicy)
-    (hWF : globalPolicy.wellFormed) :
-    endpointFlowPolicyWellFormed globalPolicy
-      { endpointPolicy := fun _ => none } := by
-  constructor
-  · exact hWF
-  · intro _ _ h; simp at h
 
 /-- WS-H10/M-16: The effective flow check at any endpoint inherits reflexivity
 from the well-formedness requirement. -/

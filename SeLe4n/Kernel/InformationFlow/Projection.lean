@@ -447,13 +447,6 @@ theorem projectKernelObject_eraseTaint (ctx : LabelingContext) (observer : IfObs
     projectKernelObject ctx observer o.eraseTaint = projectKernelObject ctx observer o := by
   cases o <;> rfl
 
-/-- ...and so does the object with any words written. -/
-theorem projectKernelObject_withTaintWords (ctx : LabelingContext) (observer : IfObserver)
-    (o : KernelObject) (w : SeLe4n.Kernel.TaintWords) :
-    projectKernelObject ctx observer (o.withTaintWords w) = projectKernelObject ctx observer o := by
-  rw [← projectKernelObject_eraseTaint ctx observer (o.withTaintWords w),
-    KernelObject.eraseTaint_withTaintWords, projectKernelObject_eraseTaint]
-
 /-- WS-F3/F-22: `projectKernelObject` is idempotent — filtering twice yields
 observationally equivalent results to filtering once.
 
@@ -1125,18 +1118,6 @@ theorem projectState_of_objectsAgreeOffTaint (ctx : LabelingContext) (observer :
   rw [hF]
   simp only [projectState]
   congr 1
-
-/-- AK6-F.2a: Modifying `scheduler.replenishQueue` does not affect
-`projectState`. The CBS replenishment queue is a scheduler-internal
-ordering structure NOT included in the observable state projection, so
-mutations to it (including `ReplenishQueue.remove`, `popDue`, `insert`)
-are invisible to information-flow analysis. Used by
-`schedContextConfigure/Unbind` preservation. -/
-theorem projectState_replenishQueue_eq (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (rq : SeLe4n.Kernel.ReplenishQueue) :
-    projectState ctx observer
-      { st with scheduler := st.scheduler.setReplenishQueueOnCore bootCoreId rq } =
-    projectState ctx observer st := by rfl
 
 /-- AK6-F.2a: Clearing `scheduler.current` when the previous current was
 non-observable preserves `projectCurrent`. `projectCurrent` returns

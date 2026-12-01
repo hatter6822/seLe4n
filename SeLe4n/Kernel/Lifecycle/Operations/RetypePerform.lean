@@ -726,16 +726,6 @@ theorem untypedRetypePerformCode_eq_words (srcCnode : SeLe4n.ObjId) (srcSlot : S
     ← CarveRequest.sizeW_eq k n dom core asid, ← CarveRequest.objectW_eq k n dom core asid,
     ← CarveRequest.scrubAtW_eq k n dom core asid, ← CarveRequest.rightsW_eq k n dom core asid]
 
-/-- **The compiled carve's writes are the carve's**, given the request's
-words. -/
-theorem untypedRetypePerformCode_eq (src dst : CSpaceAddr) (childId : SeLe4n.ObjId)
-    (dom0 : SeLe4n.DomainId) (core0 : SeLe4n.Kernel.Concurrency.CoreId) (asid0 : SeLe4n.ASID)
-    (req : CarveRequest) (st : SystemState) :
-    untypedRetypePerformCode src.cnode src.slot dst.cnode dst.slot childId req.kindWord
-        req.sizeWord (req.domainWord dom0) (req.coreWord core0) (req.asidWord asid0) st =
-      untypedRetypePerformAt src dst childId req st := by
-  rw [untypedRetypePerformCode_eq_words, CarveRequest.ofWords_words, untypedRetypePerformAt_eq_words]
-
 /-- **`untypedRetypeAdmittedAt` read off the request's words.** -/
 @[inline] def untypedRetypeAdmittedCode (st : SystemState) (src dst : CSpaceAddr)
     (childId : SeLe4n.ObjId) (k n : Nat) (asid : SeLe4n.ASID) : Bool :=
@@ -752,22 +742,6 @@ theorem untypedRetypePerformCode_eq (src dst : CSpaceAddr) (childId : SeLe4n.Obj
       | none => false
     | _ => false
   | none => false
-
-theorem untypedRetypeAdmittedCode_eq (st : SystemState) (src dst : CSpaceAddr)
-    (childId : SeLe4n.ObjId) (dom0 : SeLe4n.DomainId) (core0 : SeLe4n.Kernel.Concurrency.CoreId)
-    (asid0 : SeLe4n.ASID) (req : CarveRequest) :
-    untypedRetypeAdmittedCode st src dst childId req.kindWord req.sizeWord (req.asidWord asid0) =
-      untypedRetypeAdmittedAt st src dst childId req := by
-  conv => rhs; rw [← CarveRequest.ofWords_words dom0 core0 asid0 req]
-  unfold untypedRetypeAdmittedCode untypedRetypeAdmittedAt
-  simp only [← CarveRequest.heapAdmittedW_eq req.kindWord req.sizeWord (req.domainWord dom0)
-      (req.coreWord core0) (req.asidWord asid0),
-    ← CarveRequest.admissibleW_eq req.kindWord req.sizeWord (req.domainWord dom0)
-      (req.coreWord core0) (req.asidWord asid0),
-    ← CarveRequest.objectTypeW_eq req.kindWord req.sizeWord (req.domainWord dom0)
-      (req.coreWord core0) (req.asidWord asid0),
-    ← CarveRequest.sizeW_eq req.kindWord req.sizeWord (req.domainWord dom0)
-      (req.coreWord core0) (req.asidWord asid0)]
 
 /-- **`untypedRetypeRefusalWith` read off the request's words.** -/
 @[inline] def untypedRetypeRefusalCode (st : SystemState) (src dst : CSpaceAddr)
@@ -791,10 +765,3 @@ theorem untypedRetypeRefusalCode_eq (st : SystemState) (src dst : CSpaceAddr)
       (req.coreWord core0) (req.asidWord asid0),
     CarveRequest.sizeW_eq req.kindWord req.sizeWord (req.domainWord dom0)
       (req.coreWord core0) (req.asidWord asid0)]
-
-/-- The carve's heap check, read off the request's words. -/
-theorem CarveRequest.heapAdmittedW_words (st : SystemState) (dom0 : SeLe4n.DomainId)
-    (core0 : SeLe4n.Kernel.Concurrency.CoreId) (asid0 : SeLe4n.ASID) (req : CarveRequest) :
-    CarveRequest.heapAdmittedW st req.kindWord req.sizeWord = req.heapAdmitted st := by
-  rw [CarveRequest.heapAdmittedW_eq req.kindWord req.sizeWord (req.domainWord dom0)
-    (req.coreWord core0) (req.asidWord asid0), CarveRequest.ofWords_words]

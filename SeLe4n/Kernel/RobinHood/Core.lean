@@ -96,10 +96,6 @@ theorem idealIndex_lt [Hashable α] (k : α) (capacity : Nat)
     idealIndex k capacity hCapPos < capacity :=
   Nat.mod_lt _ hCapPos
 
-theorem nextIndex_lt (i : Nat) (capacity : Nat) (hCapPos : 0 < capacity) :
-    nextIndex i capacity < capacity :=
-  Nat.mod_lt _ hCapPos
-
 -- ============================================================================
 -- N1-B: Empty Table Constructor
 -- ============================================================================
@@ -1016,11 +1012,6 @@ protected theorem RHTable.resize_fold_capacity [BEq α] [Hashable α] [LawfulBEq
     (by simp [RHTable.empty])
     hStep
 
-/-- N1-G4: After resize, slots array has the doubled capacity. -/
-theorem RHTable.resize_preserves_len [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β) :
-    (t.resize).slots.size = t.capacity * 2 := by
-  rw [← t.resize_fold_capacity]; exact (t.resize).hSlotsLen
-
 -- ============================================================================
 -- N1-D: Top-Level Insert with Resize
 -- ============================================================================
@@ -1083,54 +1074,6 @@ def RHTable.holds [BEq α] [Hashable α] [BEq β] (t : RHTable α β) (k : α) (
       | some e => e.value == v
       | none => false
     else false
-
-/-- WS-ZA ZA1.4: an insert of what the table already holds is the table. -/
-theorem RHTable.insert_eq_self_of_holds [BEq α] [Hashable α] [LawfulBEq α] [BEq β] [LawfulBEq β]
-    (t : RHTable α β) (k : α) (v : β) (h : t.holds k v = true) : t.insert k v = t := by
-  unfold RHTable.holds at h
-  split at h
-  · simp at h
-  · next hNo =>
-    unfold RHTable.insert
-    rw [if_neg hNo, RHTable.insertNoResize_eq_impl]
-    unfold RHTable.insertNoResizeImpl
-    dsimp only at h ⊢
-    split at h
-    · next hi =>
-      rw [if_pos (by have := t.hSlotsLen; omega)]
-      split at h
-      · next e he =>
-        have hv : e.value = v := by simpa using h
-        have hs : t.slots.modify (findIdxLoop t.capacity (idealIndex k t.capacity t.hCapPos) k 0
-            t.slots t.capacity t.hSlotsLen t.hCapPos) (RHEntry.withValue v) = t.slots := by
-          apply Array.ext
-          · simp
-          · intro j h1 h2
-            simp only [Array.getElem_modify]
-            split
-            · next hj => subst hj; simp [he, RHEntry.withValue, ← hv]
-            · rfl
-        cases t
-        simp only [RHTable.mk.injEq] at hs ⊢
-        exact ⟨hs, trivial, trivial⟩
-      · simp at h
-    · simp at h
-
-/-- WS-ZA ZA1.4: a key that holds a value is present. -/
-theorem RHTable.contains_of_holds [BEq α] [Hashable α] [LawfulBEq α] [BEq β]
-    (t : RHTable α β) (k : α) (v : β) (h : t.holds k v = true) : t.contains k = true := by
-  unfold RHTable.holds at h
-  split at h
-  · simp at h
-  · dsimp only at h
-    split at h
-    · next hi =>
-      unfold RHTable.contains RHTable.get?
-      rw [getLoop_eq_findIdxLoop, Array.getElem?_eq_getElem hi]
-      split at h
-      · next e he => rw [he]; rfl
-      · simp at h
-    · simp at h
 
 /-- WS-ZA ZA5.4: a key that holds a value looks it up. -/
 theorem RHTable.get?_of_holds [BEq α] [Hashable α] [LawfulBEq α] [BEq β] [LawfulBEq β]

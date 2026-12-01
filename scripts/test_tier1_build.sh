@@ -172,6 +172,12 @@ tier1_targets+=(SeLe4n.Testing.DecoderArityCheck)
 # walked into its own body, must reach it, so the census can fire.
 tier1_targets+=(SeLe4n.Testing.TaintReaderCompiledReachCensus)
 
+# WS-SX SX48: the kernel's security theorems, by name.  A theorem that states a
+# security property is a claim, so it is rooted here rather than left for the
+# theorem-liveness gate to report unrooted; each entry must be a theorem, listed
+# once, resting on Lean's three axioms at most.
+tier1_targets+=(SeLe4n.Testing.SecurityTheoremCensus)
+
 run_check "BUILD" lake build "${tier1_targets[@]}"
 
 # WS-RR RR5.16: the archive a kernel image links must define every Lean kernel

@@ -91,13 +91,6 @@ instance : ∀ (s : CacheBarrierSequence) (k : CacheBarrierKind), Decidable (s.c
   unfold covers
   exact List.instDecidableMemOfLawfulBEq k s.leaves
 
-/-- AN9-A.2: Associativity — re-grouping does not change the leaf list. -/
-theorem leaves_assoc (a b c : CacheBarrierSequence) :
-    (sequenced (sequenced a b) c).leaves =
-      (sequenced a (sequenced b c)).leaves := by
-  unfold leaves
-  exact (List.append_assoc a.leaves b.leaves c.leaves)
-
 end CacheBarrierSequence
 
 /-- AN9-A.2: The canonical D→I cache-coherency sequence required by

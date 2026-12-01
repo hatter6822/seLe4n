@@ -130,10 +130,6 @@ namespace PhysicalWrite
   | .storeTableDescriptor _ v => v
   | .setInterruptMask _ masked => if masked then 1 else 0
 
-/-- Every tag is one of the six the HAL decodes. -/
-theorem tag_le_five (w : PhysicalWrite) : w.tag ≤ 5 := by
-  cases w <;> simp [tag]
-
 /-- **WS-BP post-landing audit (`v0.36.32`): the instruction-cache maintenance a
 physical write owes after its store**, which the HAL performs as the last step
 of the write itself (`user_translation::apply_physical_write`, through
@@ -170,12 +166,6 @@ def icacheMaintenance : PhysicalWrite → Option ICacheInvalidation
 the page it zeroes, then the domain-wide invalidate. -/
 @[simp] theorem icacheMaintenance_zeroPage (base : SeLe4n.PAddr) :
     (zeroPage base).icacheMaintenance = some (.cleanRangeIallu base SeLe4n.pageBytes) := rfl
-
-/-- **WS-BP post-landing audit (`v0.36.32`)**: exactly the zeroings owe
-instruction-cache maintenance. -/
-theorem icacheMaintenance_isSome_iff (w : PhysicalWrite) :
-    w.icacheMaintenance.isSome ↔ ∃ base, w = zeroPage base := by
-  cases w <;> simp [icacheMaintenance]
 
 /-- The three words the HAL is handed for a write. -/
 @[inline] def words (w : PhysicalWrite) : UInt64 × UInt64 × UInt64 := (w.tag, w.addr, w.value)
@@ -225,10 +215,6 @@ theorem decodeLedger_eq_from (b : ByteArray) : ∀ n, decodeLedger b n = decodeL
   | n + 1 => by
     rw [decodeLedger, decodeLedgerFrom_succ, decodeLedger_eq_from b n, Nat.zero_add]
     rfl
-
-theorem length_decodeLedger (b : ByteArray) : ∀ n, (decodeLedger b n).length = n
-  | 0 => rfl
-  | n + 1 => by rw [decodeLedger, List.length_append, length_decodeLedger b n]; rfl
 
 /-- `b` with `k` zero bytes appended. -/
 def growZeros (b : ByteArray) : Nat → ByteArray
@@ -412,21 +398,9 @@ ledger over and the state is written in its cell rather than copied. -/
     (l.pushAfter drained w).toList = (if drained then [] else l.toList) ++ [w] := by
   simp only [toList, pushAfter, pushWords, SeLe4n.Erased.out_mk, baseList]
 
-@[simp] theorem toList_push (l : PhysicalWriteLedger) (w : PhysicalWrite) :
-    (l.push w).toList = l.toList ++ [w] := by
-  simp [push]
-
 /-- **Record writes**, in order. -/
 @[inline] def pushAll (l : PhysicalWriteLedger) (ws : List PhysicalWrite) : PhysicalWriteLedger :=
   ws.foldl push l
-
-@[simp] theorem toList_pushAll (l : PhysicalWriteLedger) (ws : List PhysicalWrite) :
-    (l.pushAll ws).toList = l.toList ++ ws := by
-  induction ws generalizing l with
-  | nil => simp [pushAll]
-  | cons w ws ih =>
-    simp only [pushAll, List.foldl_cons] at ih ⊢
-    rw [ih, toList_push, List.append_assoc, List.singleton_append]
 
 /-- **Record writes after `baseCount`'s entries**, in order: the first through
 `pushAfter`, the rest after it. -/
@@ -434,12 +408,6 @@ ledger over and the state is written in its cell rather than copied. -/
     List PhysicalWrite → PhysicalWriteLedger
   | [] => l
   | w :: rest => (l.pushAfter drained w).pushAll rest
-
-theorem toList_pushAllAfter_cons (l : PhysicalWriteLedger) (drained : Bool) (w : PhysicalWrite)
-    (rest : List PhysicalWrite) :
-    (l.pushAllAfter drained (w :: rest)).toList =
-      (if drained then [] else l.toList) ++ w :: rest := by
-  simp [pushAllAfter]
 
 end PhysicalWriteLedger
 

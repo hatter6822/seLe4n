@@ -1177,31 +1177,6 @@ theorem finaliseReplyUnstash_eq_of_stasher {st : SystemState}
   dsimp only
   rw [if_pos (by rw [hCode, hState]; simp; rfl)]
 
-/-- **…and leaves the state when no thread stashes the reply**, as the scan
-finding no stasher would. -/
-theorem finaliseReplyUnstash_eq_self_of_no_stasher {st : SystemState}
-    {rid : SeLe4n.ReplyId} {r : Reply}
-    (hNone : ∀ (tid : SeLe4n.ThreadId) (tcb : TCB), st.getTcb? tid = some tcb →
-      tcb.pendingReceiveReply ≠ some rid) :
-    finaliseReplyUnstash st rid.toObjId r = st := by
-  unfold finaliseReplyUnstash
-  split
-  · rfl
-  · rename_i k _
-    split
-    · rename_i t hT
-      split
-      · rename_i hC
-        exfalso
-        apply hNone ⟨k⟩ t hT
-        have e : t.pendingReceiveReplyCode = rid.val + 1 := by
-          have := beq_iff_eq.mp ((Bool.and_eq_true _ _).mp hC).2
-          rw [this]; rfl
-        simp only [TCB.pendingReceiveReply, e]
-        rfl
-      · rfl
-    · rfl
-
 /-- **A property the reply cancel, the suspend and the stash clear keep holds
 after the reply finalisation.** -/
 theorem finaliseReply_closed (P : SystemState → Prop) (hRep : FinaliseReplyStep P)
@@ -1378,22 +1353,6 @@ theorem roots_iff {st st' : SystemState} (h : finaliseWrite st st') (oid : SeLe4
   have hN : ¬ finaliseWritable (.vspaceRoot r) := fun hw => hw.not_vspaceRoot rfl
   exact ⟨fun hO => h.keeps' hO hN, fun hO => h.keeps hO hN⟩
 
-/-- **A write that keeps the kinds and every object it may not write is a
-finalisation write.** -/
-theorem of_kind_keeps {st st' : SystemState} (hK : kindPreservingWrite st st')
-    (hT : ∀ (oid : SeLe4n.ObjId) (o : KernelObject), st.objects[oid]? = some o →
-      ¬ finaliseWritable o → st'.objects[oid]? = some o)
-    (hH : ∀ (oid : SeLe4n.ObjId), schedContextStackHead? st'.objects[oid]? =
-      schedContextStackHead? st.objects[oid]?) :
-    finaliseWrite st st' := by
-  intro oid
-  rcases hK oid with e | ⟨pre, post, hp, hq, ht, -, hs, -⟩
-  · exact Or.inl e
-  · by_cases hw : finaliseWritable pre
-    · have := hH oid; rw [hp, hq] at this
-      exact Or.inr ⟨pre, post, hp, hq, ht, hs, this, hw⟩
-    · exact Or.inl ((hT oid pre hp hw).trans hp.symm)
-
 /-- **A store of a finalisation-writable object's like at its own key.** -/
 theorem of_insert {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObject}
     (hInv : st.objects.invExt) (hO : st'.objects = st.objects.insert k o')
@@ -1524,27 +1483,6 @@ theorem asidTable {st st' : SystemState} (h : FinaliseFrame st st') :
     st'.asidTable = st.asidTable := h.rest.asidTable
 
 theorem cdt {st st' : SystemState} (h : FinaliseFrame st st') : st'.cdt = st.cdt := h.rest.cdt
-
-/-- **The finalisation keeps the teardown's well-formedness, and only shrinks
-the roots** — it keeps every root. -/
-theorem preserves_teardownWellFormed {st st' : SystemState} (h : FinaliseFrame st st')
-    (hW : teardownWellFormed st) :
-    teardownWellFormed st' ∧
-      vspaceRootsShrink st st' := by
-  refine ⟨teardownWellFormed_of_roots_eq h.invExt h.asidTable
-    (h.write.roots_iff) hW, fun oid r' hR => ⟨r', (h.write.roots_iff oid r').1 hR, rfl,
-      fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs⟩⟩
-
-/-- **The finalisation keeps every slot's capability**: it writes no CNode, and
-a thread it writes keeps its space slots. -/
-theorem slotCapAt {st st' : SystemState} (h : FinaliseFrame st st') (r : SlotRef) :
-    st'.slotCapAt r = st.slotCapAt r := by
-  rw [SystemState.slotCapAt_eq_bind, SystemState.slotCapAt_eq_bind]
-  rcases h.write r.cnode with e | ⟨pre, post, hp, hq, ht, hs, -, hw⟩
-  · rw [e]
-  · rw [hp, hq]
-    simp only [Option.bind_some,
-      (KernelObject.slots_eq_of_tcbSlots ht (ht ▸ hw.not_cnode) hs).1]
 
 /-- **The finalisation keeps every untyped record.** -/
 theorem getUntyped? {st st' : SystemState} (h : FinaliseFrame st st') :
@@ -2324,9 +2262,6 @@ theorem of_agreeOffRunLinks {st st' : SystemState} (h : st'.objectsAgreeOffRunLi
     bindingWordsKeptOrCleared st st' := of_words h.objBindingWords
 
 theorem of_agreeOffReleaseLinks {st st' : SystemState} (h : st'.objectsAgreeOffReleaseLinks st) :
-    bindingWordsKeptOrCleared st st' := of_words h.objBindingWords
-
-theorem of_ntfnUnlinkReach {st st' : SystemState} (h : ntfnUnlinkReach st st') :
     bindingWordsKeptOrCleared st st' := of_words h.objBindingWords
 
 /-- The wake: a run-queue insert and the `.ready` mark. -/
@@ -3446,14 +3381,6 @@ theorem revokeService_back {sid : ServiceId} {st st' : SystemState}
   rcases (revokeService_serviceRecordRewrite h).lookup hInv k with e | ⟨ep, c, h0, h1⟩
   · rw [← e]; exact ho
   · rw [h1] at ho; cases ho; exact absurd rfl (hN _)
-
-theorem revokeService_fwd {sid : ServiceId} {st st' : SystemState}
-    (h : revokeService sid st = .ok ((), st')) (hInv : st.objects.invExt)
-    {k : SeLe4n.ObjId} {o : KernelObject} (ho : st.objects[k]? = some o)
-    (hN : ∀ ep, o ≠ .endpoint ep) : st'.objects[k]? = some o := by
-  rcases (revokeService_serviceRecordRewrite h).lookup hInv k with e | ⟨ep, c, h0, h1⟩
-  · rw [e]; exact ho
-  · rw [h0] at ho; cases ho; exact absurd rfl (hN _)
 
 /-- ...so it keeps every thread. -/
 theorem revokeService_getTcb? {sid : ServiceId} {st st' : SystemState}

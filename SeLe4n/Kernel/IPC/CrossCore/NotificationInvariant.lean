@@ -520,20 +520,6 @@ theorem notificationWaitOnCore_preserves_ipcInvariantFull_perCore
       (ipcInvariantFull_of_smp hInv) hObjInv hWaiterNotRecv hWaiterNotReply
       hAllBudgetsNone hWaiterReady)
 
--- ============================================================================
--- WS-RR RR7.4: observer atomicity for the notification pair
---
--- Register §4 finding 7: `notificationSignalOnCore_atomic_under_lockSet` and
--- its `wait` companion are `rfl` instances of the body-agnostic
--- `lockSet_atomic_under_2pl`, which is true of *any* action — the substantive
--- observer form had been instantiated only for the cancellation.  These are
--- the notification half of the five that were missing: under each
--- transition's declared footprint, the whole 2PL bracket is invisible to the
--- rendezvous's own observable.  **WS-LS LS2.1**: stated over the pair; the
--- bracket's phases write the lock half only, so each is `lockSet_observer_atomic`
--- with no `invExt` guard.
--- ============================================================================
-
 /-- **WS-RR RR7.4** (**WS-LS LS2.1**: over the pair, hypothesis-free): under its
 declared footprint the cross-core notification signal is observationally atomic
 — the bracketed run shows the notification's delivery state exactly as the
@@ -583,6 +569,5 @@ theorem notificationWaitOnCore_thread_observer_atomic
       = threadIpcStateObserver observed
           (notificationWaitOnCore notificationId caller executingCore s.kernel).1 :=
   lockSet_observer_atomic _ executingCore _ s _
-
 
 end SeLe4n.Kernel

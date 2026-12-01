@@ -20,13 +20,19 @@ frozen stack that the pin file does not name.
   names by a quoted name (`` `n ``), the census lists' form.  Generated
   children (an abstracted `_proof_N`, a matcher, an equation lemma, ...), each
   identified from the environment's records (`generated`), fold into the
-  declaration that owns them.
+  declaration that owns them.  What a declaration names in its source but no
+  term keeps (a lemma in a `simp only` list that never fires) is added from
+  the `.ilean`s: a use of another module's constant as the `.ilean` records
+  it, a use of the module's own constant only once the declaration's own
+  source is seen to name it (`sourceRefs`, `scanModule`).
 * **The roots** are taken from code alone: every package constant that is not a
   theorem (each definition, structure and inductive), every instance and
   `@[csimp]` theorem, every constant of a `SeLe4n.Testing` module (the
-  censuses), `Main`, what each test module names (its constants' references
-  and its `.ilean`'s, which keep `#check` and `example`), and the declarations
-  whose source lines a positive Tier 0–3 anchor matches.
+  censuses), `Main`, what each test module names (its constants' references,
+  its `.ilean`'s, which keep `#check`, and the elaborated terms of its
+  `example`s, which no file keeps), what a library module's `example`s'
+  elaborated terms name, and the declarations whose source lines a positive
+  Tier 0–3 anchor matches.
 * **The population** is every theorem a package library module declares with a
   source range, outside the frozen stack's modules, that is neither an
   instance, a `@[csimp]` lemma nor a structure projection.
@@ -155,9 +161,11 @@ def stringIndex (consts : Array (Name × ConstantInfo)) : Std.HashMap String Nam
   consts.foldl (fun m (n, _) => m.insert (toString n) n) {}
 
 /-- What one test module names: every constant its own constants' types and
-values name, and every constant its `.ilean` records a use of, since `#check`
-and `example` leave no constant.  A module whose `.olean` or `.ilean` is absent
-is refused: a module read as empty would root nothing. -/
+values name, and every constant its `.ilean` records a use of, inside a
+declaration or outside every one, since `#check` and `example` leave no
+constant.  What an `example`'s elaborated terms hold beyond its syntax comes
+from `scanModule`.  A module whose `.olean` or `.ilean` is absent is refused: a
+module read as empty would root nothing. -/
 def testModuleNames (env : Environment) (index : Std.HashMap String Name) (m : Name) :
     IO (Array Name) := do
   let olean ← findOLean m
@@ -174,22 +182,43 @@ def testModuleNames (env : Environment) (index : Std.HashMap String Name) (m : N
         if let some n := index.get? s then out := out.push n
   return out
 
-/-- What each declaration of a library module names in its source, from the
-module's `.ilean`: a use inside a declaration is an edge from that declaration,
-so a lemma a `simp only [...]` list names without firing is still named.  A
-module whose `.ilean` is absent is refused. -/
-def sourceEdges (env : Environment) (index : Std.HashMap String Name) (m : Name) :
-    IO (Array (Name × Name)) := do
+/-- What the declarations of a library module name in its source, from the
+module's `.ilean`, as `(declaration, constant)` pairs over owners, split by
+whose constant it is, and whether the `.ilean` records a use outside every
+declaration (an `example`, a `#check`).
+
+* **Another module's constant**: the pair is an edge as recorded.
+* **The module's own constant**: the pair is only a candidate.  Lean builds
+  the `.ilean` by collapsing identifiers that share a binder's range into one
+  (`Lean.Server.combineIdents`): a declaration's name with the local that
+  stands for it while its body elaborates.  Under asynchronous elaboration two
+  declarations' bodies can draw the same `FVarId`, so a local `h` of one
+  declaration collapses into the constant another declaration's local stood
+  for, and every use of `h` is recorded as a use of that constant.  The
+  collapse can only land on a constant of the module itself, and it moves
+  whenever the module is edited, so a candidate becomes an edge only once
+  `scanModule` sees the declaration's own source name the constant.
+
+A module whose `.ilean` is absent is refused. -/
+def sourceRefs (env : Environment) (index : Std.HashMap String Name) (m : Name) :
+    IO (Array (Name × Name) × Array (Name × Name) × Bool) := do
   let ilean := (← findOLean m).withExtension "ilean"
   unless ← ilean.pathExists do throw (IO.userError s!"{m}: no .ilean; build it first")
   let il ← Server.Ilean.load ilean
-  let mut out := #[]
+  let mut cross := #[]
+  let mut own := #[]
+  let mut unowned := false
   for (ident, info) in il.references.toList do
-    if let .const _ s := ident then
-      let some x := index.get? s | continue
+    if let .const im s := ident then
       for u in info.usages do
-        if let some p := index.get? u.parentDecl then out := out.push (owner env p, owner env x)
-  return out
+        -- a use whose parent is no constant sits outside every declaration,
+        -- whatever it names: an `example`'s `simp` may still use a lemma
+        let some p := index.get? u.parentDecl | unowned := true; continue
+        let some x := index.get? s | continue
+        let e := (owner env p, owner env x)
+        if e.1 == e.2 then continue
+        if im == m.toString then own := own.push e else cross := cross.push e
+  return (cross, own, unowned)
 
 /-- Add edges to the graph. -/
 def addEdges (fwd : Std.HashMap Name (Array Name)) (es : Array (Name × Name)) :
@@ -303,5 +332,163 @@ def reconcile (unrooted : Array Name) (pins : Array (String × String))
     unless found.contains n do
       out := out.push s!"STALE PIN {n}: it is gone or a code root reaches it; remove the pin"
   return out
+
+/-! ## What a module's source names, elaborated
+
+`scanModule` reads one module's source with Lean's own parser and elaborator,
+in an environment that imports the module itself, so each of its declarations
+is already present and none is elaborated again:
+
+* each `example` is elaborated, and the constants of its elaborated terms are
+  kept: `example` leaves no constant, and its `.ilean` records only what its
+  syntax names, never the lemma a `simp` call chose;
+* each declaration's identifiers are resolved with `resolveGlobalName` in the
+  scope the commands before it set, and credited to the declarations the
+  command declares, which confirms or refutes a `sourceRefs` candidate;
+* the commands that set that scope (`namespace`, `section`, `open`,
+  `variable`, ...) are elaborated; every other command is skipped.
+
+An `example` or scope command that fails to elaborate is refused: a failed
+derivation is not an empty one. -/
+
+/-- Whether a command is an `example`, bare or under `in` combinators. -/
+partial def isExampleCommand (stx : Syntax) : Bool :=
+  if stx.getKind == ``Parser.Command.declaration then
+    stx[1].getKind == ``Parser.Command.example
+  else if stx.getKind == ``Parser.Command.in then isExampleCommand stx[2]
+  else false
+
+/-- A command that only sets the scope the commands after it elaborate and
+resolve names in. -/
+def isScopeCommand (stx : Syntax) : Bool :=
+  stx.getKind ∈ [``Parser.Command.namespace, ``Parser.Command.section, ``Parser.Command.end,
+    ``Parser.Command.open, ``Parser.Command.export, ``Parser.Command.variable,
+    ``Parser.Command.universe, ``Parser.Command.set_option, ``Parser.Command.omit,
+    ``Parser.Command.include]
+
+/-- A `local` or `scoped` syntax extension (`local macro`, `local notation`,
+...): the module's `.olean` does not export it, so the scan elaborates it again
+to parse the commands after it. -/
+def isLocalSyntaxCommand (stx : Syntax) : Bool :=
+  stx.getKind ∈ [``Parser.Command.macro, ``Parser.Command.syntax, ``Parser.Command.macro_rules,
+    ``Parser.Command.notation, ``Parser.Command.mixfix, ``Parser.Command.elab,
+    ``Parser.Command.elab_rules] &&
+  stx.getArgs.any fun a => a.getKind == ``Parser.Term.attrKind && !a[0].isNone
+
+/-- Every identifier a piece of syntax holds. -/
+partial def identifiers (stx : Syntax) (acc : Array Name := #[]) : Array Name :=
+  match stx with
+  | .ident _ _ n _ => acc.push n
+  | .node _ _ args => args.foldl (fun a s => identifiers s a) acc
+  | _ => acc
+
+/-- The constants the elaborated terms of some info trees hold: each term with
+the metavariable assignments of its context, and each tactic goal with the
+assignments after the tactic ran, which is the proof the tactic built. -/
+def termConstants (trees : Array Elab.InfoTree) : NameHashSet := Id.run do
+  let mut out : NameHashSet := {}
+  for tree in trees do
+    out := tree.foldInfo (init := out) fun ci i acc =>
+      match i with
+      | .ofTermInfo ti =>
+        (instantiateMVarsCore ci.mctx ti.expr).1.getUsedConstants.foldl (·.insert ·) acc
+      | .ofTacticInfo ti => ti.goalsBefore.foldl (init := acc) fun acc g =>
+        (instantiateMVarsCore ti.mctxAfter (mkMVar g)).1.getUsedConstants.foldl (·.insert ·) acc
+      | _ => acc
+  return out
+
+/-- The scan's running state. -/
+structure ScanState where
+  cmd : Elab.Command.State
+  /-- The info trees of the `example`s elaborated so far. -/
+  exampleTrees : Array Elab.InfoTree := #[]
+  /-- `(declaration, constant)`: a constant a declaration's source resolves to. -/
+  named : Array (Name × Name) := #[]
+
+/-- Elaborate one command and refuse its errors. -/
+def elabScanned (ictx : Parser.InputContext) (st : Elab.Command.State) (cmd : Syntax) :
+    IO Elab.Command.State := do
+  let ctx : Elab.Command.Context :=
+    { cmdPos := cmd.getPos?.getD 0, fileName := ictx.fileName, fileMap := ictx.fileMap,
+      snap? := none, cancelTk? := none }
+  let .ok ((), st') ← (((Elab.Command.elabCommandTopLevel cmd) ctx).run st).toBaseIO
+    | throw (IO.userError s!"{ictx.fileName}: the elaborator failed internally")
+  for msg in st'.messages.toList do
+    if msg.severity == .error then
+      throw (IO.userError s!"{ictx.fileName}: {← msg.toString}")
+  return st'
+
+/-- One command of the scan.  `c in d` runs `c` for `d` alone. -/
+partial def scanCommand (ictx : Parser.InputContext) (starts : Array (Nat × Name)) (s : ScanState)
+    (cmd : Syntax) : IO ScanState := do
+  let fresh (st : Elab.Command.State) : Elab.Command.State :=
+    { st with messages := {}, infoState := { st.infoState with trees := {} } }
+  if isExampleCommand cmd || isScopeCommand cmd then
+    let st ← elabScanned ictx s.cmd cmd
+    let trees := if isExampleCommand cmd then st.infoState.trees.toArray else #[]
+    return { s with cmd := fresh st, exampleTrees := s.exampleTrees ++ trees }
+  if isLocalSyntaxCommand cmd then
+    -- under another main module, so the auxiliary declarations it adds do not
+    -- clash with the ones the module's `.olean` already holds
+    let main := s.cmd.env.mainModule
+    let st ← elabScanned ictx { s.cmd with env := s.cmd.env.setMainModule (main ++ `scan) } cmd
+    return { s with cmd := fresh { st with env := st.env.setMainModule main } }
+  if cmd.getKind == ``Parser.Command.in then
+    let st ← elabScanned ictx s.cmd cmd[0]
+    let inner ← scanCommand ictx starts { s with cmd := fresh st } cmd[2]
+    return { inner with cmd := s.cmd }
+  if cmd.getKind == ``Parser.Command.declaration || cmd.getKind == ``Parser.Command.mutual then
+    let (some a, some b) := (cmd.getPos?, cmd.getTailPos?) | return s
+    let (la, lb) := ((ictx.fileMap.toPosition a).line, (ictx.fileMap.toPosition b).line)
+    -- the declarations this command declares: those whose range starts inside it
+    let decls := starts.filterMap fun (l, n) => if la ≤ l && l ≤ lb then some n else none
+    let scope := s.cmd.scopes.head!
+    let mut named := s.named
+    for id in identifiers cmd do
+      for (x, _) in ResolveName.resolveGlobalName s.cmd.env scope.opts scope.currNamespace
+          scope.openDecls id do
+        for d in decls do named := named.push (d, x)
+    return { s with named }
+  return s
+
+/-- Scan module `m` (see the section's note): the package constants its
+`example`s' elaborated terms hold, and `(declaration, constant)` for each
+package constant a declaration's source resolves to.  Run it in a process of its own: it imports
+`m`, whose declarations may clash with another test module's. -/
+def scanModule (m : Name) : IO (Array Name × Array (Name × Name)) := do
+  let env ← importModules #[{ module := m }] {} (loadExts := true)
+  let env := env.setMainModule m
+  let file := moduleFile m
+  let input ← IO.FS.readFile file
+  let ictx := Parser.mkInputContext input file
+  let (_, ps, msgs) ← Parser.parseHeader ictx
+  if msgs.hasErrors then throw (IO.userError s!"{file}: its header does not parse")
+  let some mi := env.getModuleIdx? m | throw (IO.userError s!"{m}: not imported")
+  let starts := env.header.moduleData[mi.toNat]!.constNames.filterMap fun n =>
+    (declRangeExt.find? env n).map (·.range.pos.line, n)
+  let opts := Elab.async.set {} false
+  let mut s : ScanState := { cmd := { Elab.Command.mkState env {} opts with infoState := { enabled := true } } }
+  let mut ps := ps
+  repeat
+    let scope := s.cmd.scopes.head!
+    let pmctx := { env := s.cmd.env, options := scope.opts, currNamespace := scope.currNamespace,
+                   openDecls := scope.openDecls }
+    let (cmd, ps', msgs') := Parser.parseCommand ictx pmctx ps {}
+    ps := ps'
+    if msgs'.hasErrors then
+      let pos := ictx.fileMap.toPosition (cmd.getPos?.getD 0)
+      let text ← msgs'.toList.mapM (·.toString)
+      throw (IO.userError s!"{file}:{pos.line}: a command does not parse: {String.intercalate "; " text}")
+    if Parser.isTerminalCommand cmd then break
+    s ← scanCommand ictx starts s cmd
+  let pkg (n : Name) : Bool := (moduleOf env n).map packageModule |>.getD false
+  let ex := (termConstants s.exampleTrees).fold (fun a n => if pkg n then a.push n else a) #[]
+  return (ex, s.named.filter (pkg ·.2))
+
+/-- Keep the candidates a source scan confirms: `named` holds
+`(declaration, constant)` pairs over owners. -/
+def confirmed (candidates : Array (Name × Name)) (named : Std.HashSet (Name × Name)) :
+    Array (Name × Name) :=
+  candidates.filter named.contains
 
 end SeLe4n.Testing.TheoremLiveness

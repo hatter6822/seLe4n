@@ -55,37 +55,6 @@ theorem intrusiveQueueWellFormed_empty (st : SystemState) :
     intrusiveQueueWellFormed {} st := by
   refine ⟨Iff.rfl, ?_, ?_⟩ <;> (intro _ h; cases h)
 
-/-- WS-H5: tcbQueueLinkIntegrity for a state where no TCB has queue links. -/
-theorem tcbQueueLinkIntegrity_initial (st : SystemState)
-    (hNoLinks : ∀ (tid : SeLe4n.ThreadId) (tcb : TCB),
-      st.objects[tid.toObjId]? = some (.tcb tcb) →
-      tcb.queueNext = none ∧ tcb.queuePrev = none) :
-    tcbQueueLinkIntegrity st := by
-  constructor
-  · intro a tA hA b hN; have := (hNoLinks a tA hA).1; rw [this] at hN; cases hN
-  · intro b tB hB a hP; have := (hNoLinks b tB hB).2; rw [this] at hP; cases hP
-
-/-- WS-H5: Empty endpoint has well-formed dual queues. -/
-theorem dualQueueEndpointWellFormed_empty_endpoint
-    (epId : SeLe4n.ObjId) (st : SystemState) (ep : Endpoint)
-    (hObj : st.objects[epId]? = some (.endpoint ep))
-    (hSendEmpty : ep.sendQ = {}) (hRecvEmpty : ep.receiveQ = {}) :
-    dualQueueEndpointWellFormed epId st := by
-  simp only [dualQueueEndpointWellFormed, hObj, hSendEmpty, hRecvEmpty]
-  exact ⟨intrusiveQueueWellFormed_empty st, intrusiveQueueWellFormed_empty st⟩
-
-/-- WS-H5: Non-endpoint objects trivially satisfy dual-queue well-formedness. -/
-theorem dualQueueEndpointWellFormed_non_endpoint
-    (epId : SeLe4n.ObjId) (st : SystemState)
-    (hNoEp : ∀ ep, st.objects[epId]? ≠ some (.endpoint ep)) :
-    dualQueueEndpointWellFormed epId st := by
-  unfold dualQueueEndpointWellFormed
-  cases hObj : st.objects[epId]? with
-  | none => trivial
-  | some obj => cases obj with
-    | endpoint ep => exact absurd hObj (hNoEp ep)
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => trivial
-
 -- ---- A-23 / A-24 closure ----
 
 /-- WS-H5/A-23: Under tcbQueueLinkIntegrity, any TCB's queueNext link is safe
@@ -170,12 +139,6 @@ theorem QueueNextPath_of_objects_eq {st st' : SystemState}
     exact .single x y tcbA (by rw [← hObjs]; exact hObj) hNext
   | cons x y z tcbA hObj hNext _ ih =>
     exact .cons x y z tcbA (by rw [← hObjs]; exact hObj) hNext ih
-
-/-- If objects are unchanged, tcbQueueChainAcyclic transfers to the new state. -/
-theorem tcbQueueChainAcyclic_of_objects_eq {st st' : SystemState}
-    (hObjs : st'.objects = st.objects) (hAcyclic : tcbQueueChainAcyclic st) :
-    tcbQueueChainAcyclic st' :=
-  fun tid hp => hAcyclic tid (QueueNextPath_of_objects_eq hObjs hp)
 
 /-- **WS-RR RR8.3**: the `objects_eq` sibling for the pairing conjunct.  A
 transition that leaves the object store equal preserves it outright — the
@@ -520,48 +483,6 @@ theorem storeTcbQueueLinks_preserves_queuePPrevAgreesWithPrev
 
 -- ---- Frame lemmas: ensureRunnable / removeRunnable ----
 
-/-- WS-H5: ensureRunnable preserves intrusiveQueueWellFormed. -/
-theorem ensureRunnable_preserves_intrusiveQueueWellFormed
-    (st : SystemState) (tid : SeLe4n.ThreadId)
-    (q : IntrusiveQueue) (hWf : intrusiveQueueWellFormed q st) :
-    intrusiveQueueWellFormed q (ensureRunnable st tid) :=
-  intrusiveQueueWellFormed_of_objectsAgreeOffRunLinks (ensureRunnable_objectsAgreeOffRunLinks st tid) hWf
-
-/-- WS-H5: removeRunnable preserves intrusiveQueueWellFormed. -/
-theorem removeRunnable_preserves_intrusiveQueueWellFormed
-    (st : SystemState) (tid : SeLe4n.ThreadId)
-    (q : IntrusiveQueue) (hWf : intrusiveQueueWellFormed q st) :
-    intrusiveQueueWellFormed q (removeRunnable st tid) :=
-  intrusiveQueueWellFormed_of_objectsAgreeOffRunLinks (removeRunnable_objectsAgreeOffRunLinks st tid) hWf
-
-/-- WS-H5: ensureRunnable preserves tcbQueueLinkIntegrity. -/
-theorem ensureRunnable_preserves_tcbQueueLinkIntegrity
-    (st : SystemState) (tid : SeLe4n.ThreadId) (h : tcbQueueLinkIntegrity st) :
-    tcbQueueLinkIntegrity (ensureRunnable st tid) :=
-  tcbQueueLinkIntegrity_of_objectsAgreeOffRunLinks (ensureRunnable_objectsAgreeOffRunLinks st tid) h
-
-/-- WS-H5: removeRunnable preserves tcbQueueLinkIntegrity. -/
-theorem removeRunnable_preserves_tcbQueueLinkIntegrity
-    (st : SystemState) (tid : SeLe4n.ThreadId) (h : tcbQueueLinkIntegrity st) :
-    tcbQueueLinkIntegrity (removeRunnable st tid) :=
-  tcbQueueLinkIntegrity_of_objectsAgreeOffRunLinks (removeRunnable_objectsAgreeOffRunLinks st tid) h
-
-/-- WS-H5: ensureRunnable preserves dualQueueEndpointWellFormed. -/
-theorem ensureRunnable_preserves_dualQueueEndpointWellFormed
-    (st : SystemState) (tid : SeLe4n.ThreadId) (epId : SeLe4n.ObjId)
-    (hWf : dualQueueEndpointWellFormed epId st) :
-    dualQueueEndpointWellFormed epId (ensureRunnable st tid) :=
-  dualQueueEndpointWellFormed_of_objectsAgreeOffRunLinks
-    (ensureRunnable_objectsAgreeOffRunLinks st tid) epId hWf
-
-/-- WS-H5: removeRunnable preserves dualQueueEndpointWellFormed. -/
-theorem removeRunnable_preserves_dualQueueEndpointWellFormed
-    (st : SystemState) (tid : SeLe4n.ThreadId) (epId : SeLe4n.ObjId)
-    (hWf : dualQueueEndpointWellFormed epId st) :
-    dualQueueEndpointWellFormed epId (removeRunnable st tid) :=
-  dualQueueEndpointWellFormed_of_objectsAgreeOffRunLinks
-    (removeRunnable_objectsAgreeOffRunLinks st tid) epId hWf
-
 /-- WS-H5: ensureRunnable preserves dualQueueSystemInvariant. -/
 theorem ensureRunnable_preserves_dualQueueSystemInvariant
     (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -881,16 +802,6 @@ theorem storeObject_reply_preserves_dualQueueSystemInvariant
 -- ---- Derived frame lemmas for storeTcbIpcState, storeTcbIpcStateAndMessage, storeTcbPendingMessage ----
 
 
-/-- Recording a Reply's stasher preserves `dualQueueSystemInvariant`: it is
-nothing or one Reply stored over a Reply. -/
-theorem recordReplyStasher_preserves_dualQueueSystemInvariant
-    (st : SystemState) (code : Nat) (recv : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt) (hInv : dualQueueSystemInvariant st) :
-    dualQueueSystemInvariant (st.recordReplyStasher code recv) := by
-  rcases SystemState.recordReplyStasher_eq_or st code recv with h | ⟨_, r, _, hR, hS⟩
-  · rw [h]; exact hInv
-  · exact storeObject_reply_preserves_dualQueueSystemInvariant _ _ _ _ hObjInv hS
-      (Or.inl ⟨r, hR⟩) hInv
 /-- WS-H5: storeTcbIpcState preserves dualQueueSystemInvariant.
 storeTcbIpcState uses { tcb with ipcState := ipc }, preserving queue links. -/
 theorem storeTcbIpcState_preserves_dualQueueSystemInvariant
@@ -1178,57 +1089,6 @@ theorem storeTcbSignalBoundWoken_preserves_dualQueueSystemInvariant
           have hPrev : ((TCB.signalBoundWoken badge tcb) : TCB).queuePrev = tcb.queuePrev := rfl
           have hNext : ((TCB.signalBoundWoken badge tcb) : TCB).queueNext = tcb.queueNext := rfl
           have hPPrev : ((TCB.signalBoundWoken badge tcb) : TCB).queuePPrev = tcb.queuePPrev := rfl
-          refine ⟨?_, storeObject_tcb_preserves_tcbQueueLinkIntegrity st pair.2
-                       tid.toObjId tcb _ hPrev hNext hTcbPre hObjInv hStore hLink,
-                 storeObject_tcb_preserves_tcbQueueChainAcyclic st pair.2
-                       tid.toObjId tcb _ hNext hTcbPre hObjInv hStore hAcyclic,
-                       storeObject_tcb_preserves_queuePPrevAgreesWithPrev st pair.2 _ _
-                             (TCB.queuePPrevAgreesWithPrev_of_pairEq hPrev hPPrev (hPP _ tcb hTcbPre))
-                             hObjInv hStore hPP,
-                       storeObject_tcb_preserves_endpointQueueHeadDisjoint st pair.2 _ _
-                             hObjInv hStore hHD⟩
-          intro epId ep hObj
-          by_cases hEq : epId = tid.toObjId
-          · rw [hEq, storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hStore] at hObj; cases hObj
-          · have hObjPre : st.objects[epId]? = some (.endpoint ep) := by
-              rwa [storeObject_objects_ne st pair.2 tid.toObjId epId _ hEq hObjInv hStore] at hObj
-            have hWfPre := hEpInv epId ep hObjPre
-            unfold dualQueueEndpointWellFormed at hWfPre ⊢
-            rw [hObjPre] at hWfPre; rw [hObj]
-            exact ⟨storeObject_tcb_preserves_intrusiveQueueWellFormed st pair.2
-                     tid.toObjId tcb _ hPrev hPPrev hNext hTcbPre hObjInv hStore ep.sendQ hWfPre.1,
-                   storeObject_tcb_preserves_intrusiveQueueWellFormed st pair.2
-                     tid.toObjId tcb _ hPrev hPPrev hNext hTcbPre hObjInv hStore ep.receiveQ hWfPre.2⟩
-
-/-- WS-H5: storeTcbPendingMessage preserves dualQueueSystemInvariant. -/
-theorem storeTcbPendingMessage_preserves_dualQueueSystemInvariant
-    (st st' : SystemState) (tid : SeLe4n.ThreadId) (msg : Option IpcMessage)
-    (hObjInv : st.objects.invExt)
-    (hStep : storeTcbPendingMessage st tid msg = .ok st')
-    (hInv : dualQueueSystemInvariant st) :
-    dualQueueSystemInvariant st' := by
-  obtain ⟨hEpInv, hLink, hAcyclic, hPP, hHD⟩ := hInv
-  unfold storeTcbPendingMessage modifyTcb at hStep
-  cases hLookup : lookupTcb st tid with
-  | none => simp [hLookup] at hStep
-  | some tcb =>
-      simp only [hLookup] at hStep
-      cases hStore : storeObject tid.toObjId (.tcb { tcb with pendingMessage := msg }) st with
-      | error e => simp [hStore] at hStep
-      | ok pair =>
-          simp only [hStore] at hStep; have := Except.ok.inj hStep; subst this
-          have hTcbPre : st.objects[tid.toObjId]? = some (.tcb tcb) := by
-            unfold lookupTcb SystemState.getTcb? at hLookup; split at hLookup
-            · simp at hLookup
-            · cases h : st.objects[tid.toObjId]? with
-              | none => simp [h] at hLookup
-              | some obj => cases obj with
-                | tcb t => simp only [h, Option.some.injEq] at hLookup; cases hLookup; rfl
-                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
-                    simp [h] at hLookup
-          have hPrev : ({ tcb with pendingMessage := msg } : TCB).queuePrev = tcb.queuePrev := rfl
-          have hNext : ({ tcb with pendingMessage := msg } : TCB).queueNext = tcb.queueNext := rfl
-          have hPPrev : ({ tcb with pendingMessage := msg } : TCB).queuePPrev = tcb.queuePPrev := rfl
           refine ⟨?_, storeObject_tcb_preserves_tcbQueueLinkIntegrity st pair.2
                        tid.toObjId tcb _ hPrev hNext hTcbPre hObjInv hStore hLink,
                  storeObject_tcb_preserves_tcbQueueChainAcyclic st pair.2

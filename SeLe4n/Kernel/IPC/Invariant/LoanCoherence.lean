@@ -247,20 +247,6 @@ theorem loanWriteOff.trans {c : SeLe4n.ThreadId} {a b d : SystemState}
       cases hp₂
       exact Or.inr ⟨p₁, q₂, hp₁, hq₂, k₂.trans k₁⟩
 
-/-- One key rewritten in its slot, keeping what the fact reads, `c`'s reply
-link perhaps not. -/
-theorem loanWriteOff.of_insert {c : SeLe4n.ThreadId} {st st' : SystemState} {k : SeLe4n.ObjId}
-    {o o' : KernelObject} (hInv : st.objects.invExt) (hO : st'.objects = st.objects.insert k o')
-    (hPre : st.objects[k]? = some o) (hK : objectLoanKeptOff (k = c.toObjId) o' o) :
-    loanWriteOff c st st' := by
-  intro oid
-  rw [hO]
-  by_cases e : oid = k
-  · subst e
-    exact Or.inr ⟨o, o', hPre, RobinHood.RHTable.getElem?_insert_self st.objects oid o' hInv, hK⟩
-  · exact Or.inl (RobinHood.RHTable.getElem?_insert_ne st.objects k oid o'
-      (by intro h; exact e (eq_of_beq h).symm) hInv)
-
 /-- **The lent-context fact survives a frame that lets go of the reply link of
 a thread that lends to no one.** -/
 theorem lentContextHeadsLenderFrame.of_loanWriteOff {c : SeLe4n.ThreadId} {st st' : SystemState}

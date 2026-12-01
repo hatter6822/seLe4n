@@ -46,15 +46,6 @@ theorem spliceOutMidQueueNode_replyViews_eq (st : SystemState) (tid : SeLe4n.Thr
       obtain ⟨t0, h0, -⟩ := spliceOutMidQueueNode_tcb_backward st tid k t' hInv hk
       exact ⟨t0, h0⟩)
 
-theorem removeFromAllEndpointQueues_replyViews_eq (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hInv : st.objects.invExt) :
-    (removeFromAllEndpointQueues st tid).replyViews = st.replyViews := by
-  have hS := spliceOutMidQueueNode_preserves_objects_invExt st tid hInv
-  rw [← spliceOutMidQueueNode_replyViews_eq st tid hInv]
-  exact replyViews_eq_of_tcbs
-    (fun k t0 hk => ⟨t0, removeFromAllEndpointQueues_tcb_frame st tid hS k t0 hk, rfl⟩)
-    (fun k t' hk => ⟨t', removeFromAllEndpointQueues_tcb_source st tid hS k t' hk⟩)
-
 theorem removeFromBlockingEndpoint_replyViews_eq (st : SystemState) (tid : SeLe4n.ThreadId)
     (e : SeLe4n.ObjId) (hInv : st.objects.invExt) :
     (removeFromBlockingEndpoint st tid e).replyViews = st.replyViews := by

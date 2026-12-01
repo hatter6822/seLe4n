@@ -149,11 +149,6 @@ theorem isFree_iff (r : Reply) :
   simp only [isFree, Bool.and_eq_true, Option.isNone_iff_eq_none]
   exact ⟨fun ⟨⟨h1, h2⟩, h3⟩ => ⟨h1, h2, h3⟩, fun ⟨h1, h2, h3⟩ => ⟨⟨h1, h2⟩, h3⟩⟩
 
-/-- A Reply on no stack (no links) is free exactly when it has no caller. -/
-theorem isFree_of_unlinked (r : Reply) (hPrev : r.prev = none) (hNext : r.next = none) :
-    r.isFree = r.caller.isNone := by
-  simp [isFree, hPrev, hNext]
-
 /-- WS-OD (`v0.35.4`): **the record a consumed Reply becomes** — seL4's
 `reply_remove` applied at the moment the caller link is consumed.  The caller is
 cleared always.  The stack links are cleared too **unless this frame heads a
@@ -219,9 +214,6 @@ noncomputable def consumed (r : Reply) : Reply :=
 @[simp] theorem consumed_caller (r : Reply) : r.consumed.caller = none := by
   unfold consumed; split <;> rfl
 
-@[simp] theorem consumed_replyId (r : Reply) : r.consumed.replyId = r.replyId := by
-  unfold consumed; split <;> rfl
-
 @[simp] theorem consumed_stasherCode (r : Reply) : r.consumed.stasherCode = r.stasherCode := by
   unfold consumed; split <;> rfl
 
@@ -253,13 +245,6 @@ theorem consumed_of_not_head (r : Reply) (h : ∀ sc, r.next ≠ some (.head sc)
     | frame _ => rfl
     | head sc => exact absurd hn (h sc)
 
-/-- On a Reply carrying no links, consumption is the caller clear alone — which
-is every Reply the tree consumed before WS-OD, and every Reply the reply path
-consumes below the first cut-off part. -/
-theorem consumed_of_unlinked (r : Reply) (hPrev : r.prev = none) (hNext : r.next = none) :
-    r.consumed = { r with callerCode := 0 } := by
-  unfold consumed; rw [hNext]; simp [hPrev]
-
 /-- A head's consumption: its caller cleared, in the record's cell.  Out of
 line, so the compiler sees one record written and nothing matched on it. -/
 @[noinline] def callerClearedForConsume (r : Reply) : Reply := { r with callerCode := 0 }
@@ -283,22 +268,6 @@ def consumedImpl (r : Reply) : Reply :=
   cases r.next with
   | none => rfl
   | some l => cases l <;> rfl
-
-/-- A consumed Reply that is not a head is well formed and free. -/
-theorem consumed_isFree_of_not_head (r : Reply) (h : ∀ sc, r.next ≠ some (.head sc)) :
-    r.consumed.isFree = true := by
-  rw [consumed_of_not_head r h]; rfl
-
-/-- A consumed Reply is well formed exactly when it is not a linked head — the
-head case is the one the pop closes in the same transition. -/
-theorem consumed_wellFormed_of_not_head (r : Reply) (h : ∀ sc, r.next ≠ some (.head sc)) :
-    r.consumed.wellFormed := by
-  rw [consumed_of_not_head r h]; intro _; exact ⟨rfl, rfl⟩
-
-/-- WS-OD OD2.3: an inert Reply — the shape `KernelObject.wellFormed`'s `.reply`
-arm and `bootSafeReplyCheck` both admit — is well-formed. -/
-theorem empty_wellFormed (rid : SeLe4n.ReplyId) : (empty rid).wellFormed :=
-  fun _ => ⟨rfl, rfl⟩
 
 /-- An inert Reply is free. -/
 @[simp] theorem empty_isFree (rid : SeLe4n.ReplyId) : (empty rid).isFree = true := rfl
@@ -353,16 +322,8 @@ theorem unlinkedFrom_eq (a : Reply) (rid : SeLe4n.ReplyId) :
     (a.unlinkedFrom rid).caller = a.caller := by
   rw [unlinkedFrom_eq]
 
-@[simp] theorem unlinkedFrom_callerCode (a : Reply) (rid : SeLe4n.ReplyId) :
-    (a.unlinkedFrom rid).callerCode = a.callerCode := by
-  rw [unlinkedFrom_eq]
-
 @[simp] theorem unlinkedFrom_stasherCode (a : Reply) (rid : SeLe4n.ReplyId) :
     (a.unlinkedFrom rid).stasherCode = a.stasherCode := by
-  rw [unlinkedFrom_eq]
-
-@[simp] theorem unlinkedFrom_replyId (a : Reply) (rid : SeLe4n.ReplyId) :
-    (a.unlinkedFrom rid).replyId = a.replyId := by
   rw [unlinkedFrom_eq]
 
 @[simp] theorem unlinkedFrom_prev (a : Reply) (rid : SeLe4n.ReplyId) :

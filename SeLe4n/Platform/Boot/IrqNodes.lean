@@ -175,10 +175,6 @@ theorem installIrqNodes_frame {α : Type} (proj : SystemState → α)
     (installIrqNodes n ist).state.cdt = ist.state.cdt :=
   installIrqNodes_frame (·.cdt) (fun _ _ => rfl) n ist
 
-@[simp] theorem installIrqNodes_interfaceRegistry (n : Nat) (ist : IntermediateState) :
-    (installIrqNodes n ist).state.interfaceRegistry = ist.state.interfaceRegistry :=
-  installIrqNodes_frame (·.interfaceRegistry) (fun _ _ => rfl) n ist
-
 /-- A node registers no ASID, so the install keeps the ASID table. -/
 @[simp] theorem installIrqNodes_asidTable (n : Nat) (ist : IntermediateState) :
     (installIrqNodes n ist).state.asidTable = ist.state.asidTable :=

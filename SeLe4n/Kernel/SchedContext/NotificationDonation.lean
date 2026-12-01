@@ -241,15 +241,6 @@ theorem notificationContext?_of_signalDonationContext? {st : SystemState} {n : S
   · exact h
   · cases h
 
-/-- **Where the bind's checks also pass, the donation is the bind's ok-state**,
-so the bind's own family lemmas apply to it. -/
-theorem maybeDonateSchedContext_eq_bind {st : SystemState} {n : SeLe4n.ObjId}
-    {tid : SeLe4n.ThreadId} {vS : SeLe4n.ValidObjId} {vT : SeLe4n.ValidThreadId}
-    (h : maybeDonateSchedContext st n tid = SchedContextOps.schedContextBindPerform st vS vT)
-    (hA : SchedContextOps.schedContextDonateAdmitted st vS vT = true) :
-    SchedContextOps.schedContextBind vS vT st = .ok ((), maybeDonateSchedContext st n tid) := by
-  rw [h]; exact SchedContextOps.schedContextBind_of_admitted st vS vT hA
-
 /-- **The compiled donation**, the ids passed as their codes: seL4's guard
 (`schedContextDonateAdmitted`) asked before any write, then the bind's writes in
 place (`schedContextBindPerform`, compiled as its `Impl`).  A context code at or
@@ -873,17 +864,6 @@ theorem schedContextReturnPerform_tcb (st : SystemState) (vS : SeLe4n.ValidObjId
   · rw [e] at h; cases h; exact ⟨y, hy, Or.inr rfl⟩
   · rw [e] at h; cases h
 
-/-- **seL4's return keeps every object that is neither a TCB nor a context.** -/
-theorem schedContextReturnPerform_other (st : SystemState) (vS : SeLe4n.ValidObjId)
-    (tid : SeLe4n.ThreadId) (hInv : st.objects.invExt) (oid : SeLe4n.ObjId)
-    (hNT : ∀ t, st.objects[oid]? ≠ some (.tcb t))
-    (hNS : ∀ sc, st.objects[oid]? ≠ some (.schedContext sc)) :
-    (schedContextReturnPerform st vS tid).objects[oid]? = st.objects[oid]? := by
-  rcases schedContextReturnPerform_objects st vS tid hInv oid with e | ⟨y, hy, _⟩ | ⟨sc, _, hs, _⟩
-  · exact e
-  · exact absurd hy (hNT y)
-  · exact absurd hs (hNS sc)
-
 /-- **seL4-MCS `maybeReturnSchedContext`**: seL4's guard
 (`schedContextReturnAdmitted`), then seL4's writes and the purge
 (`schedContextReturnPerform`); else the state unchanged, as seL4 does nothing.
@@ -1059,16 +1039,6 @@ theorem receiveReturnSchedContext_tcb (blocks : Bool) (st : SystemState) (tid : 
         (x = y ∨ x = { y with scBindingScCode := 0, scBindingOwnerCode := 0 }))
     blocks st tid (fun x h => ⟨x, h, Or.inl rfl⟩)
     (fun vS _ _ _ => schedContextReturnPerform_tcb st vS tid hInv oid) x h
-
-/-- **The receive's return keeps every object that is neither a TCB nor a
-context.** -/
-theorem receiveReturnSchedContext_other (blocks : Bool) (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hInv : st.objects.invExt) (oid : SeLe4n.ObjId)
-    (hNT : ∀ t, st.objects[oid]? ≠ some (.tcb t))
-    (hNS : ∀ sc, st.objects[oid]? ≠ some (.schedContext sc)) :
-    (receiveReturnSchedContext blocks st tid).objects[oid]? = st.objects[oid]? :=
-  receiveReturnSchedContext_induct (fun a b => b.objects[oid]? = a.objects[oid]?)
-    blocks st tid rfl (fun vS _ _ _ => schedContextReturnPerform_other st vS tid hInv oid hNT hNS)
 
 /-- **The receive's return keeps every slot's kind**: a slot holds an object
 after it exactly when it did before, and of the same kind. -/
@@ -1510,14 +1480,6 @@ theorem receiveLegState_replenishQueueOnCore_ne (st : SystemState) (receiver : S
     (receiveLegState st receiver).scheduler.replenishQueueOnCore d =
       st.scheduler.replenishQueueOnCore d :=
   receiveReturnSchedContext_replenishQueueOnCore_ne _ st receiver hInv d h
-
-/-- A slot the receive's return finds a TCB in still holds a TCB. -/
-theorem receiveReturnSchedContext_objects_eq_of_tcb (blocks : Bool) (st : SystemState)
-    (tid : SeLe4n.ThreadId) (hInv : st.objects.invExt) {oid : SeLe4n.ObjId} {y : TCB}
-    (h : st.objects[oid]? = some (.tcb y)) :
-    ∃ x, (receiveReturnSchedContext blocks st tid).objects[oid]? = some (.tcb x) :=
-  let ⟨x, hx, _⟩ := receiveReturnSchedContext_tcb_fwd blocks st tid hInv oid y h
-  ⟨x, hx⟩
 
 /-- **The receive's return keeps every endpoint.** -/
 theorem receiveReturnSchedContext_getEndpoint? (blocks : Bool) (st : SystemState)

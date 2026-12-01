@@ -63,20 +63,6 @@ would leave (`replyStashedAt_stasherSeen`, `busyReplyHolderCode_eq_stasherSeen`,
 @[inline] def replyStasherSeen (st : SystemState) (rid : SeLe4n.ReplyId) (r : Reply) : Nat :=
   if st.replyStashedAt rid r then r.stasherCode else 0
 
-/-- **The record read lazily answers as the record cleared eagerly**: whether a
-reply is stashed has the same answer on the Reply as stored and on the Reply
-seL4's eager clear would have left. -/
-theorem replyStashedAt_stasherSeen (st : SystemState) (rid : SeLe4n.ReplyId) (r : Reply) :
-    st.replyStashedAt rid { r with stasherCode := replyStasherSeen st rid r } =
-      st.replyStashedAt rid r := by
-  unfold replyStasherSeen
-  split
-  · rfl
-  · next h =>
-    simp only [Bool.not_eq_true] at h
-    rw [h]
-    rfl
-
 /-- **The busy holder reads the stash record only as seL4's eager clear
 leaves it** (`replyStasherSeen`). -/
 theorem busyReplyHolderCode_eq_stasherSeen (st : SystemState) (tid : SeLe4n.ThreadId)

@@ -27,13 +27,6 @@ then S completes within `wcrt` ticks. Parametric in WCRT. -/
 def pipSingleLinkBound (wcrt : WCRT) (chainDepth : Nat) : Nat :=
   chainDepth * wcrt
 
-/-- D4-Q: The total inversion time for a blocking chain of depth D
-is bounded by D × WCRT. Each chain link contributes at most one WCRT
-interval because PIP ensures the server runs at the client's priority. -/
-theorem pip_chain_composition (wcrt : WCRT) (chainDepth : Nat) :
-    pipSingleLinkBound wcrt chainDepth = chainDepth * wcrt := by
-  rfl
-
 /-- D4-Q: Bounded inversion theorem — priority inversion for any thread
 is bounded by `objects.size × WCRT`. This is a conservative bound
 using the maximum possible chain depth (from D4-E). -/

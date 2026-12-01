@@ -64,20 +64,6 @@ theorem replyRecvAnswerCaller_replenishQueueOnCore
   | none => rw [replyRecvAnswerCaller_none, Architecture.stageDeliveredMessage_scheduler_eq]
   | some outcome => exact faultReplyApplyOnCore_replenishQueueOnCore st prevCaller outcome c
 
-/-- The step is the identity when the holder *is* the receiver: the receive leg's
-new donation goes to `tid`, so a holder that is the receiver regains a
-reservation immediately and must stay runnable. -/
-@[simp] theorem replyRecvHolderDeschedule_eq_self_of_receiver (tid holder : SeLe4n.ThreadId)
-    (st : SystemState) (h : holder = tid) :
-    replyRecvHolderDeschedule tid holder st = st := by
-  unfold replyRecvHolderDeschedule; rw [if_pos h]
-
-/-- ...and otherwise it is the placement-resolved deschedule, at the holder. -/
-theorem replyRecvHolderDeschedule_eq_deschedule_of_ne (tid holder : SeLe4n.ThreadId)
-    (st : SystemState) (h : holder ≠ tid) :
-    replyRecvHolderDeschedule tid holder st = descheduleAtPlacement st holder := by
-  unfold replyRecvHolderDeschedule; rw [if_neg h]
-
 /-- **WS-RR RR8.12 Cut C6e (frame)**: the deschedule writes run-queue and current
 slots, never a replenish queue — which is what lets the post-receive half's
 replenish segment be read at the *descheduled* state and still equal the one the
@@ -940,14 +926,6 @@ theorem replyRecvReceiveLegState_eq_replyStep {answer : Option Architecture.Faul
     replyRecvPoppedDonation rid target st1 = returned? := by
   unfold replyRecvPoppedDonation; rw [h]
 
-theorem replyRecvReceiveLegState_eq_of_error (answer : Option Architecture.FaultReplyOutcome)
-    (pre : SystemState) (replier : SeLe4n.ThreadId) (grant : Bool) (rid : SeLe4n.ReplyId)
-    (target : SeLe4n.ThreadId)
-    (st1 : SystemState) (e : KernelError)
-    (h : replyRecvPopDonation rid target st1 = .error e) :
-    replyRecvReceiveLegState answer pre replier grant rid target st1 = st1 := by
-  unfold replyRecvReceiveLegState; rw [h]
-
 /-- **The thread a receive dequeues owns no loan**, on the receive's committed
 state: a rendezvous dequeues the head of the send queue, which waits on the
 endpoint (`queueHeadBlockedConsistent`) and so on no reply, while a loan's owner
@@ -1131,23 +1109,10 @@ theorem replyRecvPostReceiveDonation_preserves_ipcInvariantFull
             exact h.2 ▸ propagatePipChainCrossCore_preserves_ipcInvariantFull st2
               recordedServer serverCore _ hObjInv2 hInv2
 
-theorem replyRecvPostReceiveReplenishCores_none_of_no_call (tid nextThread : SeLe4n.ThreadId)
-    (st : SystemState) (h : rendezvousDequeuedCall st nextThread = false) :
-    replyRecvPostReceiveReplenishCores tid nextThread none st = [] := by
-  unfold replyRecvPostReceiveReplenishCores
-  simp [h]
-
 theorem replyRecvPostReceiveReplenishCores_none_of_call (tid nextThread : SeLe4n.ThreadId)
     (st : SystemState) (h : rendezvousDequeuedCall st nextThread = true) :
     replyRecvPostReceiveReplenishCores tid nextThread none st
       = rendezvousCallDonationReplenishCores st tid nextThread := by
-  unfold replyRecvPostReceiveReplenishCores
-  simp [h]
-
-theorem replyRecvPostReceiveReplenishCores_of_no_call (tid nextThread : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (holder : SeLe4n.ThreadId) (st : SystemState)
-    (h : rendezvousDequeuedCall st nextThread = false) :
-    replyRecvPostReceiveReplenishCores tid nextThread (some (scId, holder)) st = [] := by
   unfold replyRecvPostReceiveReplenishCores
   simp [h]
 

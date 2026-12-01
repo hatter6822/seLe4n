@@ -263,36 +263,7 @@ theorem saveOutgoingContext_preserves_objects_invExt
   | some outTid =>
       dsimp only
       exact SystemState.updateTcb_preserves_objects_invExt _ _ _ hObjInv
-/-- `restoreIncomingContext` preserves `timeSlicePositive`. The context restore
-only changes `machine.regs` — objects and scheduler state are unchanged. -/
-private theorem restoreIncomingContext_preserves_timeSlicePositive
-    (st : SystemState) (tid : SeLe4n.ThreadId) (hInv : timeSlicePositive st) :
-    timeSlicePositive (restoreIncomingContext st tid) := by
-  intro t hMem
-  have hSched : (restoreIncomingContext st tid).scheduler = st.scheduler := restoreIncomingContext_scheduler st tid
-  have hMemOrig : t ∈ st.scheduler.runnable := by rwa [← hSched]
-  have hOrig := hInv t hMemOrig
-  simp only [restoreIncomingContext_objects]; exact hOrig
 
-/-- WS-H12c: After `restoreIncomingContext st tid`, when `st.objects[tid.toObjId]?`
-is a TCB, the machine register file equals that TCB's `registerContext`. -/
-theorem restoreIncomingContext_establishes_context
-    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
-    (hTcb : st.objects[tid.toObjId]? = some (.tcb tcb)) :
-    (restoreIncomingContext st tid).machine.regs = tcb.registerContext := by
-  simp only [restoreIncomingContext, (SystemState.getTcb?_eq_some_iff st tid tcb).mpr hTcb,
-    MachineState.regs_setRegsOnCore_bootCore]
-
-/-- WS-H12c: `restoreIncomingContext` does not change the machine state when
-the given thread ID does not correspond to a TCB in the object store. -/
-@[simp] theorem restoreIncomingContext_machine_no_tcb
-    (st : SystemState) (tid : SeLe4n.ThreadId)
-    (h : ∀ tcb, st.objects[tid.toObjId]? ≠ some (.tcb tcb)) :
-    (restoreIncomingContext st tid).machine = st.machine := by
-  unfold restoreIncomingContext
-  cases hObj : st.getTcb? tid with
-  | none => rfl
-  | some t => exact absurd ((SystemState.getTcb?_eq_some_iff st tid t).mp hObj) (h t)
 /-- WS-H12b/H-04 + WS-H12c/H-03: Scheduler step with dequeue-on-dispatch and
 inline context switch semantics.
 
@@ -924,15 +895,6 @@ theorem switchDomain_index_in_bounds
     | cons _ _ => simp
   exact Nat.mod_lt _ hPos
 
-/-- Corollary: the `List.getElem?` lookup in `switchDomain` always returns `some`
-for a non-empty schedule, confirming the `| none =>` branch is dead code. -/
-theorem switchDomain_index_lookup_isSome
-    (schedule : List DomainScheduleEntry)
-    (idx : Nat) (hNe : schedule ≠ []) :
-    (schedule[(idx + 1) % schedule.length]?).isSome = true := by
-  have hBound := switchDomain_index_in_bounds schedule idx hNe
-  simp [List.getElem?_eq_getElem hBound]
-
 /-- `switchDomain` preserves `objects.invExt`. In no-op branches the state is
 unchanged; in the active branch the objects come from `saveOutgoingContext`,
 which preserves the Robin Hood invariant. -/
@@ -1162,13 +1124,6 @@ theorem idleFallbackOnCore_objectsAgreeOffRunLinks (st : SystemState) (c : CoreI
   split
   · exact dispatchIdleOnCore_objectsAgreeOffRunLinks st c
   · exact .refl _
-
-/-- WS-SM SM5.E: the idle fallback frames every thread's TCB resolution, past its
-run-queue links. -/
-theorem idleFallbackOnCore_getTcb? (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) :
-    ((idleFallbackOnCore st c).getTcb? tid).map TCB.withoutRunLinks
-      = (st.getTcb? tid).map TCB.withoutRunLinks :=
-  (idleFallbackOnCore_objectsAgreeOffRunLinks st c).getTcb? tid
 
 /-- WS-SM SM5.E: the idle fallback preserves the object-store invariant — the idle
 arm's dequeue writes only run-queue links in place (WS-ZA ZA4.5). -/
@@ -1479,11 +1434,6 @@ theorem markRefillKeyChange_extract_frame {F : Type} (extract : SystemState → 
   markRefillKeyChange_extract_frame (fun s => s.objects) pre st scId
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
-@[simp] theorem markRefillKeyChange_queuedOn (pre st : SystemState) (scId : SeLe4n.SchedContextId)
-    (c : CoreId) (t : SeLe4n.ThreadId) :
-    (markRefillKeyChange pre st scId).queuedOn c t = st.queuedOn c t :=
-  (SystemState.RunCoresAgree.of_objects (markRefillKeyChange_objects pre st scId)).queuedOn c t
-
 @[simp] theorem markRefillKeyChange_objectIndex (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
     (markRefillKeyChange pre st scId).objectIndex = st.objectIndex :=
   markRefillKeyChange_extract_frame (fun s => s.objectIndex) pre st scId
@@ -1492,41 +1442,6 @@ theorem markRefillKeyChange_extract_frame {F : Type} (extract : SystemState → 
 @[simp] theorem markRefillKeyChange_machine (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
     (markRefillKeyChange pre st scId).machine = st.machine :=
   markRefillKeyChange_extract_frame (fun s => s.machine) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_cdt (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).cdt = st.cdt :=
-  markRefillKeyChange_extract_frame (fun s => s.cdt) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_irqSignalLines (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).irqSignalLines = st.irqSignalLines :=
-  markRefillKeyChange_extract_frame (fun s => s.irqSignalLines) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_tlbShootdown (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).tlbShootdown = st.tlbShootdown :=
-  markRefillKeyChange_extract_frame (fun s => s.tlbShootdown) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_perCoreTlb (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).perCoreTlb = st.perCoreTlb :=
-  markRefillKeyChange_extract_frame (fun s => s.perCoreTlb) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_perCoreICache (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).perCoreICache = st.perCoreICache :=
-  markRefillKeyChange_extract_frame (fun s => s.perCoreICache) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_pendingIcacheMaintenance (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).pendingIcacheMaintenance = st.pendingIcacheMaintenance :=
-  markRefillKeyChange_extract_frame (fun s => s.pendingIcacheMaintenance) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_pendingPhysicalWrites (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).pendingPhysicalWrites = st.pendingPhysicalWrites :=
-  markRefillKeyChange_extract_frame (fun s => s.pendingPhysicalWrites) pre st scId
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
 @[simp] theorem markRefillKeyChange_objectIndexSet (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
@@ -1542,36 +1457,6 @@ theorem markRefillKeyChange_extract_frame {F : Type} (extract : SystemState → 
 @[simp] theorem markRefillKeyChange_asidTable (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
     (markRefillKeyChange pre st scId).asidTable = st.asidTable :=
   markRefillKeyChange_extract_frame (fun s => s.asidTable) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_interfaceRegistry (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).interfaceRegistry = st.interfaceRegistry :=
-  markRefillKeyChange_extract_frame (fun s => s.interfaceRegistry) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_tlb (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).tlb = st.tlb :=
-  markRefillKeyChange_extract_frame (fun s => s.tlb) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_declassificationAuditLog (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).declassificationAuditLog = st.declassificationAuditLog :=
-  markRefillKeyChange_extract_frame (fun s => s.declassificationAuditLog) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_declassificationAuditEpoch (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).declassificationAuditEpoch = st.declassificationAuditEpoch :=
-  markRefillKeyChange_extract_frame (fun s => s.declassificationAuditEpoch) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_declassificationRefusals (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).declassificationRefusals = st.declassificationRefusals :=
-  markRefillKeyChange_extract_frame (fun s => s.declassificationRefusals) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_declassificationTaint (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).declassificationTaint = st.declassificationTaint :=
-  markRefillKeyChange_extract_frame (fun s => s.declassificationTaint) pre st scId
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
 @[simp] theorem markRefillKeyChange_getTcb? (pre st : SystemState) (scId : SeLe4n.SchedContextId) (tid' : SeLe4n.ThreadId) :
@@ -1599,62 +1484,16 @@ theorem markRefillKeyChange_extract_frame {F : Type} (extract : SystemState → 
   markRefillKeyChange_extract_frame (fun s => s.scheduler.replenishQueueOnCore c) pre st scId
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
-@[simp] theorem markRefillKeyChange_activeDomainOnCore (pre st : SystemState) (scId : SeLe4n.SchedContextId) (c : CoreId) :
-    (markRefillKeyChange pre st scId).scheduler.activeDomainOnCore c
-      = st.scheduler.activeDomainOnCore c :=
-  markRefillKeyChange_extract_frame (fun s => s.scheduler.activeDomainOnCore c) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_domainTimeRemainingOnCore (pre st : SystemState) (scId : SeLe4n.SchedContextId) (c : CoreId) :
-    (markRefillKeyChange pre st scId).scheduler.domainTimeRemainingOnCore c
-      = st.scheduler.domainTimeRemainingOnCore c :=
-  markRefillKeyChange_extract_frame (fun s => s.scheduler.domainTimeRemainingOnCore c) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_domainScheduleIndexOnCore (pre st : SystemState) (scId : SeLe4n.SchedContextId) (c : CoreId) :
-    (markRefillKeyChange pre st scId).scheduler.domainScheduleIndexOnCore c
-      = st.scheduler.domainScheduleIndexOnCore c :=
-  markRefillKeyChange_extract_frame (fun s => s.scheduler.domainScheduleIndexOnCore c) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
 @[simp] theorem markRefillKeyChange_lastTimeoutErrorsOnCore (pre st : SystemState) (scId : SeLe4n.SchedContextId) (c : CoreId) :
     (markRefillKeyChange pre st scId).scheduler.lastTimeoutErrorsOnCore c
       = st.scheduler.lastTimeoutErrorsOnCore c :=
   markRefillKeyChange_extract_frame (fun s => s.scheduler.lastTimeoutErrorsOnCore c) pre st scId
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
-@[simp] theorem markRefillKeyChange_domainSchedule (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    (markRefillKeyChange pre st scId).scheduler.domainSchedule = st.scheduler.domainSchedule :=
-  markRefillKeyChange_extract_frame (fun s => s.scheduler.domainSchedule) pre st scId
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
 @[simp] theorem markRefillKeyChange_configDefaultTimeSlice (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
     (markRefillKeyChange pre st scId).scheduler.configDefaultTimeSlice = st.scheduler.configDefaultTimeSlice :=
   markRefillKeyChange_extract_frame (fun s => s.scheduler.configDefaultTimeSlice) pre st scId
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markRefillKeyChange_runnableOnSomeCore (pre st : SystemState)
-    (scId : SeLe4n.SchedContextId) (tid' : SeLe4n.ThreadId) :
-    runnableOnSomeCore (markRefillKeyChange pre st scId) tid' = runnableOnSomeCore st tid' := by
-  unfold runnableOnSomeCore
-  simp only [markRefillKeyChange_queuedOn]
-
-@[simp] theorem markRefillKeyChange_placedCoreOf? (pre st : SystemState)
-    (scId : SeLe4n.SchedContextId) (tid' : SeLe4n.ThreadId) :
-    placedCoreOf? (markRefillKeyChange pre st scId) tid' = placedCoreOf? st tid' := by
-  unfold placedCoreOf?
-  simp only [markRefillKeyChange_queuedOn, markRefillKeyChange_currentOnCore]
-
-@[simp] theorem markRefillKeyChange_getObject? (pre st : SystemState) (scId : SeLe4n.SchedContextId)
-    (oid : SeLe4n.ObjId) :
-    (markRefillKeyChange pre st scId).getObject? oid = st.getObject? oid := by
-  unfold SystemState.getObject?; rw [markRefillKeyChange_objects]
-
-@[simp] theorem markRefillKeyChange_getReply? (pre st : SystemState) (scId : SeLe4n.SchedContextId)
-    (rid : SeLe4n.ReplyId) :
-    (markRefillKeyChange pre st scId).getReply? rid = st.getReply? rid := by
-  unfold SystemState.getReply?; rw [markRefillKeyChange_objects]
-
 
 theorem markRefillKeyChange_reschedulePendingOnCore_mono (pre st : SystemState)
     (scId : SeLe4n.SchedContextId) (c : CoreId) (h : st.scheduler.reschedulePendingOnCore c = true) :
@@ -1669,13 +1508,6 @@ theorem markRefillKeyChange_reschedulePendingOnCore_mono (pre st : SystemState)
       · simp [markReschedulePendingWhere_reschedulePendingOnCore, h]
     · exact h
   · exact h
-
-theorem markRefillKeyChange_eq_with_scheduler (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
-    markRefillKeyChange pre st scId =
-      { st with scheduler := (markRefillKeyChange pre st scId).scheduler } :=
-  markRefillKeyChange_extract_frame
-    (fun s => ({ s with scheduler := (markRefillKeyChange pre st scId).scheduler } : SystemState))
-    pre st scId (fun _ _ => rfl)
 
 theorem markRefillKeyChange_runQueueStage (pre post : SystemState) (scId : SeLe4n.SchedContextId) :
     SystemState.RunQueueStage post (markRefillKeyChange pre post scId) := by
@@ -2936,18 +2768,6 @@ theorem inferThreadState_running_of_currentOnCore (st : SystemState)
     exact ⟨c, SeLe4n.Kernel.Concurrency.mem_allCores c, by simp [h]⟩
   simp only [inferThreadState, hRun, if_true]
 
-/-- **WS-RR RR5.10**: a thread in some core's run queue that is nobody's current
-thread classifies `.Ready` — again for every core. -/
-theorem inferThreadState_ready_of_runQueueOnCore (st : SystemState)
-    (c : SeLe4n.Kernel.Concurrency.CoreId) (tid : SeLe4n.ThreadId) (tcb : TCB)
-    (hQueued : st.queuedOn c tid = true)
-    (hNotCurrent : threadRunningOnSomeCore st tid = false) :
-    inferThreadState st tid tcb = .Ready := by
-  have hQ : threadQueuedOnSomeCore st tid = true := by
-    simp only [threadQueuedOnSomeCore, runnableOnSomeCore, List.any_eq_true]
-    exact ⟨c, SeLe4n.Kernel.Concurrency.mem_allCores c, hQueued⟩
-  simp only [inferThreadState, hNotCurrent, hQ, Bool.false_eq_true, if_false, if_true]
-
 /-- **WS-RR RR5.10** (conservativity): on a state whose secondary cores are
 quiescent — no current thread and an empty run queue on every core but the boot
 core — the lifted classification is exactly the boot-core-pinned one it replaced.
@@ -3264,16 +3084,6 @@ theorem threadPlacedOnSomeCore_of_scheduler_eq (st st' : SystemState)
     (hQ : SystemState.RunCoresAgree st' st) :
     threadPlacedOnSomeCore st' u = threadPlacedOnSomeCore st u :=
   threadPlacedOnSomeCore_congr st st' u (fun c => by rw [h]) (fun c => hQ.queuedOn c u)
-
-/-- **WS-RR RR8.12 (Cut 4)**: the typed in-place TCB write is one such step —
-the shape the suspend pipeline's pending-state clear and `.Inactive` write both
-take. -/
-theorem threadPlacedOnSomeCore_updateTcb (st : SystemState) (tid u : SeLe4n.ThreadId)
-    (f : TCB → TCB) (hf : ∀ x, (f x).runCoreCode = x.runCoreCode)
-    (hInv : st.objects.invExt) :
-    threadPlacedOnSomeCore (st.updateTcb tid f) u = threadPlacedOnSomeCore st u :=
-  threadPlacedOnSomeCore_of_scheduler_eq st _ u (SystemState.updateTcb_scheduler _ _ _)
-    (SystemState.updateTcb_runCoreCode st tid f hf hInv)
 
 /-- **WS-RR RR8.12 (Cut 4)**: the dispatch step leaves every **other** thread's
 placement where it was — given the one it displaces is queued somewhere.
@@ -3696,17 +3506,6 @@ theorem switchToThreadOnCore_preserves_not_dispatchable_onCore
     rw [SchedulerState.setCurrentOnCore_currentOnCore_self]
     intro h; exact hu (Option.some.inj h).symm
 
-/-- `v0.35.158`: placement is the resolver's `isSome` — the classification's
-Boolean and `placedCoreOf?`'s witness are one question, so a consumer holding
-`placedCoreOf? st u = none` reads "unplaced" in the vocabulary the suspend
-pipeline's payoff is stated in. -/
-theorem threadPlacedOnSomeCore_eq_isSome_placedCoreOf? (st : SystemState)
-    (u : SeLe4n.ThreadId) :
-    threadPlacedOnSomeCore st u = (placedCoreOf? st u).isSome := by
-  rw [placedCoreOf?_isSome_iff]
-  unfold threadPlacedOnSomeCore threadRunningOnSomeCore threadQueuedOnSomeCore
-  exact Bool.or_comm _ _
-
 -- `v0.35.158`: `handleRescheduleSgiOnCore_preserves_threadPlacedOnSomeCore` —
 -- the per-core scheduling point keeps a placed thread placed — is retired with
 -- `suspendThreadOnCore_holder_still_placed`, its only consumer.  The switch-level
@@ -4105,28 +3904,6 @@ def setThreadCpuAffinityOp (st : SystemState) (vTargetTid : ValidThreadId)
   match setThreadCpuAffinityOnCore st vTargetTid affinity bootCoreId with
   | .ok (st', _) => .ok st'
   | .error e => .error e
-
-/-- WS-SM SM8.B: the committed state does not depend on the executing core —
-`executingCore` reaches only the returned SGI.  This is what makes rerouting the
-live arm trace-safe, and it is a theorem rather than a reading of the body. -/
-theorem setThreadCpuAffinityOnCore_state_core_independent (st : SystemState)
-    (vTargetTid : ValidThreadId) (affinity : Option CoreId) (c₁ c₂ : CoreId) :
-    (setThreadCpuAffinityOnCore st vTargetTid affinity c₁).map Prod.fst
-      = (setThreadCpuAffinityOnCore st vTargetTid affinity c₂).map Prod.fst := by
-  unfold setThreadCpuAffinityOnCore setThreadCpuAffinityWithMigration
-  dsimp only
-  repeat' (first | rfl | split)
-
-/-- WS-SM SM8.B: and hence the retained boot-core op agrees with the per-core
-form on the state, at **every** executing core. -/
-theorem setThreadCpuAffinityOp_eq_onCore_state (st : SystemState)
-    (vTargetTid : ValidThreadId) (affinity : Option CoreId) (executingCore : CoreId) :
-    setThreadCpuAffinityOp st vTargetTid affinity
-      = (setThreadCpuAffinityOnCore st vTargetTid affinity executingCore).map Prod.fst := by
-  unfold setThreadCpuAffinityOp
-  rw [← setThreadCpuAffinityOnCore_state_core_independent st vTargetTid affinity
-        bootCoreId executingCore]
-  cases setThreadCpuAffinityOnCore st vTargetTid affinity bootCoreId <;> rfl
 
 -- ============================================================================
 -- WS-ZA ZA5.2: the affinity write in its slot

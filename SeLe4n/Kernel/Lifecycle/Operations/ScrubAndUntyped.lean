@@ -1641,18 +1641,6 @@ theorem untypedRetypeObject_ok_admissible
   · simp only [hAdm, Bool.not_false, ↓reduceIte] at hStep; cases hStep
   · rfl
 
-/-- **A successful carve fit the kernel heap**: the request's bytes were within
-the heap's free bytes the entry read (`CarveRequest.heapAdmitted`). -/
-theorem untypedRetypeObject_ok_heapAdmitted
-    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
-    (st st' : SystemState)
-    (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
-    req.heapAdmitted st = true := by
-  unfold untypedRetypeObject at hStep
-  cases hHeap : req.heapAdmitted st
-  · simp only [hHeap, Bool.not_false, ↓reduceIte] at hStep; cases hStep
-  · rfl
-
 /-- **A carve the kernel heap cannot hold is refused first**, with
 `untypedRegionExhausted` (seL4's `seL4_NotEnoughMemory`), whatever the
 capability, the child id and the destination are: the check reads nothing the
@@ -1777,21 +1765,6 @@ theorem untypedNextVSpaceRoot_of_retype_ok
     (carveZeroFrame st frame).objects = st.objects := by
   unfold carveZeroFrame; split <;> rfl
 
-/-- **WS-BP BP7.1**: ...and no scheduler state. -/
-@[simp] theorem carveZeroFrame_scheduler (st : SystemState) (frame : FrameObject) :
-    (carveZeroFrame st frame).scheduler = st.scheduler := by
-  unfold carveZeroFrame; split <;> rfl
-
-/-- **WS-BP BP7.1**: ...and every other field but `machine` and the physical-write
-ledger (WS-BP BP7.2) — the record is the input with the machine's memory
-rewritten and the scrub recorded, or the input itself. -/
-theorem carveZeroFrame_eq (st : SystemState) (frame : FrameObject) :
-    carveZeroFrame st frame =
-      { st with machine := (carveZeroFrame st frame).machine
-                physicalWrites := (carveZeroFrame st frame).physicalWrites
-                physicalWritesDrained := (carveZeroFrame st frame).physicalWritesDrained } := by
-  unfold carveZeroFrame; split <;> rfl
-
 /-- **WS-BP BP7.1**: a RAM frame's page is zero after the scrub. -/
 theorem carveZeroFrame_zeroed (st : SystemState) (frame : FrameObject)
     (hRam : frame.isDevice = false) :
@@ -1812,14 +1785,6 @@ theorem carveZeroFrame_pendingPhysicalWrites (st : SystemState) (frame : FrameOb
   unfold carveZeroFrame
   simp only [hRam, Bool.false_eq_true, ↓reduceIte, SystemState.pendingPhysicalWrites,
     SeLe4n.Kernel.Architecture.PhysicalWriteLedger.toList_pushAfter]
-
-/-- **WS-BP post-landing audit (`v0.36.32`)**: a device frame's scrub records
-nothing — its page is MMIO, where a store is a command — so it owes no
-maintenance either. -/
-theorem carveZeroFrame_device (st : SystemState) (frame : FrameObject)
-    (hDev : frame.isDevice = true) : carveZeroFrame st frame = st := by
-  unfold carveZeroFrame
-  simp only [hDev, ↓reduceIte]
 
 /-- **WS-BP BP7.1 slice 4: the carved child untyped's region is inside its
 parent, on a multiple of its own size `2 ^ b` and so on a page boundary, of its

@@ -72,9 +72,6 @@ theorem bufferWordPAddrOf?_eq (st : SystemState) (tcb : TCB) (idx : Nat) (w : Bo
   | some pa => Architecture.recordPhysicalWrites st [.storeUserWord pa badge.word]
   | none => st
 
-theorem recordUnwrappedBadge_eq_of (st : SystemState) (tcb : TCB) (i : Nat) (b : SeLe4n.Badge) :
-    recordUnwrappedBadge st tcb i b = recordBadgeOf st tcb.spaceCells[2] tcb.ipcBuffer i b := rfl
-
 /-- **The sender's extra capability address `i`, read in place**:
 `senderExtraCapAddr?` with its answer handed to a continuation. -/
 @[inline] def senderCapAddrK {α : Type} (st : SystemState) (sv : Option Capability) (sb : SeLe4n.VAddr)
@@ -523,15 +520,6 @@ theorem receiveTransferCaps_no_target (req : Option (Capability × Array SeLe4n.
   split
   · rfl
   · dsimp only; split <;> rfl
-
-/-- The specification's transfer of a request whose addresses resolve to the
-slots `refs`, to a receiver with a buffer. -/
-theorem receiveTransferCaps_some (root : Capability) (addrs : Array SeLe4n.CPtr)
-    (ep : Option SeLe4n.ObjId) (rt : TCB) (slot? : Option CSpaceAddr) (st : SystemState) :
-    receiveTransferCaps (some (root, addrs)) ep (some (rt, slot?)) st =
-      let caps := resolveExtraCaps root addrs true st
-      if caps.isEmpty then .ok ({ results := #[] }, st) else ipcUnwrapCaps caps ep rt slot? st :=
-  rfl
 
 /-- The in-place transfer's last step: the loop in place over `n` capabilities,
 its report and state handed to `K`, the receive slot free when the buffer names

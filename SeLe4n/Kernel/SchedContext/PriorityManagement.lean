@@ -213,40 +213,6 @@ def getCurrentPriorityChecked (st : SystemState) (tcb : TCB)
     | none    => .error .objectNotFound
   | none => .ok tcb.priority
 
-/-- AK8-E (C-M06): Soundness — when `getCurrentPriorityChecked` returns
-`.ok p`, the result matches the lookup-tolerant `getCurrentPriority`. This
-allows existing proofs that reason about `getCurrentPriority` to transport
-to the checked variant's success case. -/
-theorem getCurrentPriorityChecked_ok_eq_getCurrentPriority
-    (st : SystemState) (tcb : TCB) (p : SeLe4n.Priority)
-    (hOk : getCurrentPriorityChecked st tcb = .ok p) :
-    getCurrentPriority st tcb = p := by
-  cases hb : tcb.schedContextBinding with
-  | unbound =>
-    -- no priority source: both readers take `tcb.priority`
-    simp only [getCurrentPriorityChecked, getCurrentPriority,
-      SystemState.threadBasePriority, hb,
-      SchedContextBinding.ownScId?] at hOk ⊢
-    exact Except.ok.inj hOk
-  | donated scId owner =>
-    -- WS-OD (v0.35.3): likewise — a donee's priority is its own, so this arm
-    -- consults no object store and cannot error.
-    simp only [getCurrentPriorityChecked, getCurrentPriority,
-      SystemState.threadBasePriority, hb,
-      SchedContextBinding.ownScId?] at hOk ⊢
-    exact Except.ok.inj hOk
-  | bound scId =>
-    cases hSc : st.getSchedContext? scId with
-    | none =>
-      simp only [getCurrentPriorityChecked, hb,
-        SchedContextBinding.ownScId?, hSc] at hOk
-      cases hOk
-    | some sc =>
-      simp only [getCurrentPriorityChecked, getCurrentPriority,
-        SystemState.threadBasePriority, hb,
-        SchedContextBinding.ownScId?, hSc] at hOk ⊢
-      exact Except.ok.inj hOk
-
 /-- WS-OD (v0.35.3): the checked reader cannot fail on a **donated** thread —
 its priority is its own, so there is no lookup left to miss.  Before the split
 a donee whose donor's SchedContext had been retyped away read
@@ -408,24 +374,6 @@ theorem migrateRunQueueBucketOnCore_objectsAgreeOffRunLinks (st : SystemState)
   split
   · exact SystemState.runRequeueOnCore_objectsAgreeOffRunLinks _ _ _ _
   · exact .refl _
-
-/-- WS-ZA ZA4.5: the bucket migration rewrites only the object store and the
-scheduler. -/
-theorem migrateRunQueueBucketOnCore_onlyObjectsSchedulerDiffer (st : SystemState)
-    (tid : SeLe4n.ThreadId) (newPriority : SeLe4n.Priority) (homeCore : Concurrency.CoreId) :
-    SystemState.onlyObjectsSchedulerDiffer (migrateRunQueueBucketOnCore st tid newPriority homeCore) st := by
-  unfold migrateRunQueueBucketOnCore
-  split
-  · exact SystemState.runRequeueOnCore_onlyObjectsSchedulerDiffer _ _ _ _
-  · exact .refl _
-
-/-- WS-UC UC3: the bucket migration keeps the store's capacity. -/
-@[simp] theorem migrateRunQueueBucketOnCore_objects_capacity (st : SystemState)
-    (tid : SeLe4n.ThreadId) (newPriority : SeLe4n.Priority) (homeCore : Concurrency.CoreId) :
-    (migrateRunQueueBucketOnCore st tid newPriority homeCore).objects.capacity =
-      st.objects.capacity := by
-  unfold migrateRunQueueBucketOnCore
-  split <;> simp
 
 theorem migrateRunQueueBucketOnCore_objects_invExt (st : SystemState)
     (tid : SeLe4n.ThreadId) (newPriority : SeLe4n.Priority) (homeCore : Concurrency.CoreId)

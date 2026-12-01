@@ -183,14 +183,6 @@ hypothesis it already had. -/
 theorem reachable {ctx : LabelingContext} {st : SystemState}
     (h : ipcReachableUnder ctx st) : ipcReachable st := h.1
 
-theorem blockedSenders {ctx : LabelingContext} {st : SystemState}
-    (h : ipcReachableUnder ctx st) :
-    _root_.SeLe4n.Kernel.blockedSenderLabelsEqual ctx st := h.2.1
-
-theorem blockedReceivers {ctx : LabelingContext} {st : SystemState}
-    (h : ipcReachableUnder ctx st) :
-    _root_.SeLe4n.Kernel.blockedReceiverLabelsEqual ctx st := h.2.2.1
-
 theorem donationFlow {ctx : LabelingContext} {st : SystemState}
     (h : ipcReachableUnder ctx st) :
     _root_.SeLe4n.Kernel.donationOwnerFlowsToHolder ctx st := h.2.2.2

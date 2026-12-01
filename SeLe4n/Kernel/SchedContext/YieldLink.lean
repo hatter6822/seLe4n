@@ -87,17 +87,6 @@ written unless `callOnly` holds and the thread did not trap with `Call`
     (callOnly : Bool) : TCB :=
   { t with registerContext := t.registerContext.withConsumedMsg w callOnly }
 
-/-- Always written when `callOnly` is off. -/
-theorem _root_.SeLe4n.Model.TCB.withConsumedMsg_false (t : TCB) (w : UInt64) :
-    t.withConsumedMsg w false = t.withConsumed w := rfl
-
-/-- With `callOnly`, written exactly for a thread that trapped with `Call`. -/
-theorem _root_.SeLe4n.Model.TCB.withConsumedMsg_true (t : TCB) (w : UInt64) :
-    t.withConsumedMsg w true = if t.trappedCall then t.withConsumed w else t := by
-  unfold TCB.withConsumedMsg SeLe4n.RegisterFile.withConsumedMsg TCB.trappedCall
-  cases h : (SeLe4n.readRegWord t.registerContext SeLe4n.arm64DefaultLayout.syscallNumReg ==
-    SeLe4n.Model.Syscall.call.word) <;> simp <;> rfl
-
 /-- A thread's end of the yield link, cleared. -/
 @[inline] def _root_.SeLe4n.Model.TCB.yieldCleared (t : TCB) : TCB :=
   { t with yieldToCode := 0 }

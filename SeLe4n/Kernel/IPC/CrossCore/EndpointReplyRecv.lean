@@ -1421,21 +1421,6 @@ def schedLockSet_replyRecvTransferOnCore (endpointId : SeLe4n.ObjId)
       (replyRecvLegMessage (replyRecvCallerFaultAnswer? st prevCaller label msg) msg) grant
       executingCore st)
 
-/-- On a caller carrying no fault the arm's footprint is the composite's:
-nothing is decoded and the reply leg delivers the message as given. -/
-theorem schedLockSet_replyRecvTransferOnCore_of_no_fault (endpointId : SeLe4n.ObjId)
-    (receiver : SeLe4n.ThreadId) (replyId : SeLe4n.ReplyId) (prevCaller : SeLe4n.ThreadId)
-    (label : Nat) (msg : IpcMessage) (grant : Bool)
-    (executingCore : Concurrency.CoreId) (st : SystemState)
-    (h : threadHasPendingFault st prevCaller = false) :
-    schedLockSet_replyRecvTransferOnCore endpointId receiver replyId prevCaller label msg grant
-        executingCore st =
-      schedLockSet_endpointReplyRecvOnCore endpointId receiver replyId prevCaller msg grant
-        executingCore st := by
-  unfold schedLockSet_replyRecvTransferOnCore replyRecvTransferWriteSet
-  rw [replyRecvCallerFaultAnswer?_eq_none st prevCaller label msg h]
-  rfl
-
 -- No `_write_only` / `_pairwise_le` restatement here, and that is deliberate: both
 -- are `schedFootprintOfCores_write_only` / `_pairwise_le` applied to this
 -- footprint's own arguments, so a consumer reaches for the shared lemma directly.
@@ -1537,29 +1522,5 @@ theorem schedLockSet_replyRecvTransferOnCore_subset_arm (endpointId : SeLe4n.Obj
         receiveRefused executingCore st :=
   schedFootprintOfCores_subset (fun _ h => List.mem_append_left _ (List.mem_append_left _ h))
     (fun _ h => List.mem_append_left _ h)
-
-/-- **An admitted receive's footprint is the arm's without the after-reply
-stop's cores**: where the entry's flow gate admits the receive capability, the
-arm's footprint is the union of the two legs' write sets, replenish cores and the
-completion's donation cores, exactly as before the receive was read after the
-reply. -/
-theorem schedLockSet_replyRecvArmOnCore_receiveAdmitted (endpointId : SeLe4n.ObjId)
-    (receiver : SeLe4n.ThreadId) (replyId : SeLe4n.ReplyId) (prevCaller : SeLe4n.ThreadId)
-    (label : Nat) (msg : IpcMessage) (grant : Bool)
-    (executingCore : Concurrency.CoreId) (st : SystemState) :
-    schedLockSet_replyRecvArmOnCore endpointId receiver replyId prevCaller label msg grant false
-        executingCore st =
-      schedFootprintOfCores
-        (replyRecvTransferWriteSet endpointId receiver replyId prevCaller label msg grant
-            executingCore st ++
-          (replyTransferWriteSet receiver prevCaller (replyRecvReplyMessageInfo label msg)
-            msg.registers msg executingCore st ++ replyRecvDonationCores st receiver))
-        (replyRecvHandoffReplenishCores (replyRecvCallerFaultAnswer? st prevCaller label msg)
-            endpointId receiver replyId prevCaller
-            (replyRecvLegMessage (replyRecvCallerFaultAnswer? st prevCaller label msg) msg) grant
-            executingCore st ++
-          (replyTransferReplenishCores receiver prevCaller msg executingCore st ++
-            replyRecvDonationCores st receiver)) := by
-  simp only [schedLockSet_replyRecvArmOnCore, Bool.false_eq_true, ↓reduceIte, List.append_nil]
 
 end SeLe4n.Kernel

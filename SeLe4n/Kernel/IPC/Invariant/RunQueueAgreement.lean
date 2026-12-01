@@ -105,12 +105,6 @@ theorem modifyTcb_runQueueBlockStage {st st' : SystemState} {tid : SeLe4n.Thread
   exact SystemState.RunQueueWindowStage.storeObject_block hS (getTcb?_of_lookupTcb st tid tcb hL)
     (hf tcb) (hT tcb) hCur hNI (hAf tcb) (hY tcb)
 
-theorem storeTcbIpcState_runQueueBlockStage {st st' : SystemState} {tid : SeLe4n.ThreadId}
-    {s : ThreadIpcState} {c : Concurrency.CoreId} (h : storeTcbIpcState st tid s = .ok st')
-    (hCur : st.scheduler.currentOnCore c = some tid) (hNI : isIdleThreadId tid = false) :
-    SystemState.RunQueueWindowStage (.block c) st st' :=
-  modifyTcb_runQueueBlockStage h (fun _ _ => rfl) (fun _ => rfl) hCur hNI
-
 theorem storeTcbIpcStateAndMessage_runQueueBlockStage {st st' : SystemState}
     {tid : SeLe4n.ThreadId} {s : ThreadIpcState} {m : Option IpcMessage} {c : Concurrency.CoreId}
     (h : storeTcbIpcStateAndMessage st tid s m = .ok st')
@@ -869,19 +863,6 @@ theorem _root_.SeLe4n.Model.SystemState.objectAgreesOffDerivationMetadataAt.tabl
   · rename_i hw; rw [ha, hb]
     simp only [objTableBackLinks_some, KernelObject.tableBackLinks,
       TCB.proj_eq_of_withoutLinks_eq (·.taintWords) hw]
-
-/-- **The capability transfer keeps the table back-links**: every object it
-writes is a CNode or a thread's links. -/
-theorem ipcUnwrapCaps_tableReferenceFrame {caps : Array TransferCap} {endpointId : Option SeLe4n.ObjId}
-    {rtcb : TCB} {slot? : Option CSpaceAddr} {st st' : SystemState} {summary : CapTransferSummary}
-    (hObjInv : st.objects.invExt)
-    (h : ipcUnwrapCaps caps endpointId rtcb slot? st = .ok (summary, st')) :
-    SystemState.TableReferenceFrame st st' := by
-  intro k
-  rcases ipcUnwrapCaps_object_cases caps endpointId rtcb slot? st st' summary k hObjInv h with
-    hA | ⟨_, -, -, ⟨cn, hc⟩, ⟨cn', hc'⟩⟩
-  · exact hA.tableBackLinks
-  · rw [hc, hc']; rfl
 
 /-- The objects at a key agreeing up to derivation metadata hold the same
 release links: a CNode and a thread hold none. -/

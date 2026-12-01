@@ -265,11 +265,6 @@ theorem trans_step {t : SeLe4n.ThreadId} {a b c : SystemState} (A : ReplyLegStep
     (S : RecordsStep b c) : ReplyLegStep t a c :=
   ⟨A.1.trans (.of_step S), fun h => (A.2 h).trans S⟩
 
-theorem frame_trans {t : SeLe4n.ThreadId} {a b c : SystemState} (F : RecordsFrame a b)
-    (A : ReplyLegStep t b c) : ReplyLegStep t a c :=
-  ⟨(RecordsStepOff.of_step (.of_frame F)).trans A.1,
-    fun h => (RecordsStep.of_frame F).trans (A.2 (h.frame F))⟩
-
 /-- The target's TCB stored over its TCB with its fault record kept. -/
 theorem storeObject_self {st st' : SystemState} {t : SeLe4n.ThreadId} {x y : TCB}
     (hInv : st.objects.invExt) (hOld : st.objects[t.toObjId]? = some (.tcb x))

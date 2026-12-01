@@ -1054,19 +1054,11 @@ statement about an object's taint travels along. -/
 /-- WS-ZA ZA5.11: the empty taint is the carved words. -/
 @[simp] theorem empty_toWords : empty.toWords = {} := rfl
 
-/-- WS-ZA ZA5.11: two taints with the same words are equal. -/
-theorem toWords_injective {a b : DeclassificationTaint} (h : a.toWords = b.toWords) : a = b := by
-  rw [← decode_toWords a, h, decode_toWords]
-
 /-- WS-ZA ZA5.11: **do these words hold this taint?**  Compared word by word
 against the tag list, building nothing, so a writer can tell an unchanged object
 from a changed one without decoding it (`wordsAgree_iff`). -/
 def wordsAgree (T : DeclassificationTaint) (w : TaintWords) : Bool :=
   w == T.toWords
-
-theorem wordsAgree_iff (T : DeclassificationTaint) (w : TaintWords) :
-    T.wordsAgree w = true ↔ w = T.toWords := by
-  simp [wordsAgree]
 
 end DeclassificationTaint
 

@@ -69,65 +69,6 @@ theorem default_registryInvariant :
 -- registryInterfaceValid: the one registry invariant a step keeps
 -- ============================================================================
 
-private theorem registerInterface_st'_eq
-    (st : SystemState) (spec : InterfaceSpec)
-    (hNoDup : st.interfaceRegistry[spec.ifaceId]? = none) :
-    registerInterface spec st = .ok ((), { st with
-      interfaceRegistry := st.interfaceRegistry.insert spec.ifaceId spec }) := by
-  unfold registerInterface; simp [hNoDup]
-
-theorem registerInterface_preserves_registryInterfaceValid
-    (st st' : SystemState) (spec : InterfaceSpec)
-    (hStep : registerInterface spec st = .ok ((), st'))
-    (hInv : registryInterfaceValid st)
-    (hIfaceInv : st.interfaceRegistry.invExt) :
-    registryInterfaceValid st' := by
-  unfold registerInterface at hStep
-  split at hStep
-  · simp at hStep
-  · simp at hStep; subst st'
-    intro sid reg hReg
-    -- the object store, so the registry, unchanged
-    -- interfaceRegistry = st.interfaceRegistry.insert spec.ifaceId spec
-    have ⟨specOld, hSpec⟩ := hInv sid reg hReg
-    refine ⟨?_, ?_⟩
-    · exact if h : spec.ifaceId == reg.iface.ifaceId then spec else specOld
-    · simp only [RHTable_getElem?_eq_get?]
-      rw [RHTable_getElem?_insert st.interfaceRegistry spec.ifaceId spec hIfaceInv]
-      split
-      · rfl
-      · exact hSpec
-
-/-- A registration names a known interface (its second check), and writes it
-on the endpoint it names, under that endpoint's id; every other entry is as it
-was. -/
-theorem registerService_preserves_registryInterfaceValid
-    (st st' : SystemState) (newReg : ServiceRegistration)
-    (hStep : registerService newReg st = .ok ((), st'))
-    (hInv : registryInterfaceValid st)
-    (hObjInv : st.objects.invExt) :
-    registryInterfaceValid st' := by
-  have hHasIface : st.interfaceRegistry[newReg.iface.ifaceId]? ≠ none := by
-    intro hNo
-    have hNoDup := (registerService_ok hStep).choose_spec.choose_spec.2.2.1
-    rw [registerService_error_unknown_interface st newReg hNoDup hNo] at hStep
-    cases hStep
-  obtain ⟨epId, ep, hTarget, hObj, _, _, rfl⟩ := registerService_ok hStep
-  intro sid reg hReg
-  by_cases hk : epId = SeLe4n.ObjId.ofNat sid.toNat
-  · have hs : sid = ServiceId.ofNat epId.toNat := by rw [hk]; rfl
-    subst hs
-    rw [SystemState.serviceRegistry_getElem?_insert_endpoint hObjInv rfl] at hReg
-    simp only [Endpoint.serviceRegistered_withService, EndpointService.ofRegistration_registered,
-      ↓reduceIte, Endpoint.service_withService, Option.some.injEq] at hReg
-    rw [EndpointService.registrationAt_ofRegistration hTarget] at hReg
-    subst hReg
-    cases hIface : st.interfaceRegistry[newReg.iface.ifaceId]? with
-    | none => exact absurd hIface hHasIface
-    | some s => exact ⟨s, rfl⟩
-  · rw [SystemState.serviceRegistry_getElem?_insert_ne hObjInv rfl hk] at hReg
-    exact hInv sid reg hReg
-
 /-- A revocation clears one endpoint's record: the registry loses that entry
 and keeps every other. -/
 theorem revokeService_preserves_registryInterfaceValid
@@ -152,21 +93,6 @@ theorem revokeService_preserves_registryInterfaceValid
 -- ============================================================================
 -- Composed preservation
 -- ============================================================================
-
-theorem registerInterface_preserves_registryInvariant
-    (st st' : SystemState) (spec : InterfaceSpec)
-    (hStep : registerInterface spec st = .ok ((), st'))
-    (hInv : registryInvariant st)
-    (hIfaceInv : st.interfaceRegistry.invExt) : registryInvariant st' :=
-  ⟨registryEndpointValid_holds st',
-   registerInterface_preserves_registryInterfaceValid st st' spec hStep hInv.2 hIfaceInv⟩
-
-theorem registerService_preserves_registryInvariant
-    (st st' : SystemState) (newReg : ServiceRegistration)
-    (hStep : registerService newReg st = .ok ((), st'))
-    (hInv : registryInvariant st) (hObjInv : st.objects.invExt) : registryInvariant st' :=
-  ⟨registryEndpointValid_holds st',
-   registerService_preserves_registryInterfaceValid st st' newReg hStep hInv.2 hObjInv⟩
 
 theorem revokeService_preserves_registryInvariant
     (st st' : SystemState) (sid : ServiceId)

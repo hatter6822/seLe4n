@@ -103,15 +103,6 @@ theorem asidReleaseRound_asidTable
     (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (a : SeLe4n.ASID) (s : SystemState) :
     (asidReleaseRound executingCore a s).asidTable = s.asidTable := rfl
 
-/-- **WS-SM SM7.F.4(b)(iii)**: the round's shootdown effect is the coalescing
-round posting. -/
-theorem asidReleaseRound_tlbShootdown
-    (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (a : SeLe4n.ASID) (s : SystemState) :
-    (asidReleaseRound executingCore a s).tlbShootdown =
-      Architecture.postShootdownRoundCoalescing s.tlbShootdown executingCore
-        (Architecture.shootdownTargets executingCore)
-        (Architecture.encodeAsidInvalidation a) := rfl
-
 /-- **WS-BP post-landing audit (`v0.36.32`)** (the carve's obligation
 discharged): the scrub of a RAM frame records one write, and that write's own
 maintenance discharges the `.carveScrub` clean-to-PoU obligation over exactly

@@ -123,10 +123,6 @@ The base triad used by cross-subsystem composition surfaces. -/
 def schedulerInvariantBundle (st : SystemState) : Prop :=
   queueCurrentConsistent st.scheduler ∧ runQueueUnique st.scheduler ∧ currentThreadValid st
 
-theorem schedulerWellFormed_iff_queueCurrentConsistent (s : SchedulerState) :
-    schedulerWellFormed s ↔ queueCurrentConsistent s := by
-  simp [schedulerWellFormed, queueCurrentConsistent]
-
 -- ============================================================================
 -- AI3-D (L-10): configDefaultTimeSlice positivity invariant
 -- ============================================================================
@@ -212,16 +208,6 @@ theorem default_replenishmentPipelineOrder :
   rw [this] at hMem
   exact absurd hMem (by simp)
 
-/-- AN5-B (SCH-M03): If the `replenishQueue` is empty, the pipeline-order
-invariant holds vacuously. -/
-theorem replenishmentPipelineOrder_of_empty
-    (st : SystemState)
-    (hEmpty : (st.scheduler.replenishQueueOnCore bootCoreId).entries = []) :
-    replenishmentPipelineOrder st := by
-  intro pair hMem
-  rw [hEmpty] at hMem
-  exact absurd hMem (by simp)
-
 -- ============================================================================
 -- M-04/WS-E6: Time-slice positivity invariant
 -- ============================================================================
@@ -260,13 +246,6 @@ def currentTimeSlicePositive (st : SystemState) : Prop :=
 -- upstream of both, where the cycle objection never applied -- so both bodies
 -- and the pin are gone, and every site calls the accessor.  What stays here is
 -- the specialisation the scheduler's proofs consume.
-
-/-- AI3-A: For threads without PIP boost, effective priority equals base
-TCB priority. -/
-theorem boostedPriority_no_pip (tcb : TCB)
-    (hNoPip : tcb.pipBoost = none) :
-    tcb.boostedPriority = tcb.priority := by
-  simp [TCB.boostedPriority, hNoPip]
 
 /-- AK2-B (S-H04) helper: the bucket a thread is keyed by.
 
@@ -505,30 +484,10 @@ def schedulerInvariantBundleFull (st : SystemState) : Prop :=
   schedulerPriorityMatch st ∧ domainTimeRemainingPositive st ∧
   domainScheduleEntriesPositive st
 
-/-- Project the structural triad from the full bundle. -/
-theorem schedulerInvariantBundleFull_to_base {st : SystemState}
-    (h : schedulerInvariantBundleFull st) : schedulerInvariantBundle st :=
-  h.1
-
 /-- WS-H12e: Project `contextMatchesCurrent` from the full scheduler bundle. -/
 theorem schedulerInvariantBundleFull_to_contextMatchesCurrent {st : SystemState}
     (h : schedulerInvariantBundleFull st) : contextMatchesCurrent st :=
   h.2.2.2.2.1
-
-/-- R6-D: Project `schedulerPriorityMatch` from the full scheduler bundle. -/
-theorem schedulerInvariantBundleFull_to_priorityMatch {st : SystemState}
-    (h : schedulerInvariantBundleFull st) : schedulerPriorityMatch st :=
-  h.2.2.2.2.2.2.1
-
-/-- V5-H: Project `domainTimeRemainingPositive` from the full scheduler bundle. -/
-theorem schedulerInvariantBundleFull_to_domainTimeRemainingPositive {st : SystemState}
-    (h : schedulerInvariantBundleFull st) : domainTimeRemainingPositive st :=
-  h.2.2.2.2.2.2.2.1
-
-/-- X2-A: Project `domainScheduleEntriesPositive` from the full scheduler bundle. -/
-theorem schedulerInvariantBundleFull_to_domainScheduleEntriesPositive {st : SystemState}
-    (h : schedulerInvariantBundleFull st) : domainScheduleEntriesPositive st :=
-  h.2.2.2.2.2.2.2.2
 
 /-- R6-D: schedulerPriorityMatch is preserved when both runQueue and objects
 are unchanged. -/
@@ -836,13 +795,6 @@ theorem schedContextBindingRetypeReady_of_consistent {st : SystemState}
     rw [hUnpaired.1 tcb hT] at hBind
     rcases hBind with hc | ⟨_, hc⟩ <;> exact absurd hc (by simp)
 
-/-- **`v0.35.185`**: readiness reads the object table and nothing else. -/
-theorem schedContextBindingRetypeReady_of_objects_eq {st st' : SystemState}
-    {target : SeLe4n.ObjId} (hObj : st'.objects = st.objects)
-    (h : schedContextBindingRetypeReady st target) :
-    schedContextBindingRetypeReady st' target := by
-  simp only [schedContextBindingRetypeReady, hObj]; exact h
-
 /-- **`v0.35.185` (register row 63): the retype's store re-establishes Z4-O.**
 
 The payoff of the two carve-outs, and of the freshness the runtime already
@@ -946,11 +898,6 @@ def schedulerInvariantBundleExtended (st : SystemState) : Prop :=
   schedContextsWellFormed st ∧ replenishQueueValid st ∧
   schedContextBindingConsistent st ∧ effectiveParamsMatchRunQueue st
 
-/-- Z4: Project the original 9-tuple from the extended bundle. -/
-theorem schedulerInvariantBundleExtended_to_full {st : SystemState}
-    (h : schedulerInvariantBundleExtended st) : schedulerInvariantBundleFull st :=
-  h.1
-
 /-- Z4: Project `budgetPositive` from the extended bundle. -/
 theorem schedulerInvariantBundleExtended_to_budgetPositive {st : SystemState}
     (h : schedulerInvariantBundleExtended st) : budgetPositive st :=
@@ -961,20 +908,10 @@ theorem schedulerInvariantBundleExtended_to_currentBudgetPositive {st : SystemSt
     (h : schedulerInvariantBundleExtended st) : currentBudgetPositive st :=
   h.2.2.1
 
-/-- Z4: Project `schedContextsWellFormed` from the extended bundle. -/
-theorem schedulerInvariantBundleExtended_to_schedContextsWellFormed {st : SystemState}
-    (h : schedulerInvariantBundleExtended st) : schedContextsWellFormed st :=
-  h.2.2.2.1
-
 /-- Z4: Project `replenishQueueValid` from the extended bundle. -/
 theorem schedulerInvariantBundleExtended_to_replenishQueueValid {st : SystemState}
     (h : schedulerInvariantBundleExtended st) : replenishQueueValid st :=
   h.2.2.2.2.1
-
-/-- Z4: Project `schedContextBindingConsistent` from the extended bundle. -/
-theorem schedulerInvariantBundleExtended_to_schedContextBindingConsistent {st : SystemState}
-    (h : schedulerInvariantBundleExtended st) : schedContextBindingConsistent st :=
-  h.2.2.2.2.2.1
 
 /-- Z4: Project `effectiveParamsMatchRunQueue` from the extended bundle. -/
 theorem schedulerInvariantBundleExtended_to_effectiveParamsMatchRunQueue {st : SystemState}

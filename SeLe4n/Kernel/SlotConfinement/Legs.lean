@@ -1260,20 +1260,6 @@ theorem cancelIpcBlockingOnCore_confinedToCores (victim : SeLe4n.ThreadId) (tcb 
     rw [descheduleAtPlacementCores_eq_toList]
     exact Or.inr hd
 
-/-- `v0.35.158` (WS-OD OD1.7's wake until then): with no donation resolved the
-reclaim deschedules nobody, so the composite is confined to the victim's placed
-core exactly as it was before OD1.7 — which is every arm but a reply arm whose
-caller had donated. -/
-theorem cancelIpcBlockingOnCore_confinedToCores_of_no_donation (victim : SeLe4n.ThreadId)
-    (tcb : TCB) (executingCore : CoreId) (st : SystemState) (hInv : st.objects.invExt)
-    (h : Lifecycle.Suspend.cancelledCallerDonation? st victim tcb = none) :
-    observableSlotsConfinedToCores st
-      (cancelIpcBlockingOnCore victim tcb executingCore st).1
-      (descheduleAtPlacementCores st victim) := by
-  have hW := cancelIpcBlockingOnCore_confinedToCores victim tcb executingCore st hInv
-  rwa [cancelUnboundHolderCore?_of_no_donation _ _ victim tcb h, Option.toList,
-    List.nil_append] at hW
-
 /-- SM8.B.2: SchedContext donation is per-core silent — it rewrites bindings in
 the object store and, at most, the replenishment queue, which SM8.A's
 `onCore_perCore_independence` puts outside the observer's read set entirely. -/

@@ -147,10 +147,6 @@ theorem endpointReceiveDualChecked_flowDenied_of_receiverAbove
   unfold endpointReceiveDualChecked
   simp [endpointFlowGate_false_of_dstFlowsToSrc_false ctx endpointId _ _ hAbove]
 
--- ============================================================================
--- WS-H8: Denied-preserves-state theorems for new wrappers
--- ============================================================================
-
 /-- WS-H8: notificationSignalChecked denied → no state change. -/
 theorem notificationSignalChecked_denied_preserves_state
     (ctx : LabelingContext) (notificationId : SeLe4n.ObjId)
@@ -195,10 +191,6 @@ theorem endpointReceiveDualChecked_denied_preserves_state
   intro ⟨r, st', h⟩
   simp [endpointReceiveDualChecked,
     endpointFlowGate_false_of_securityFlowsTo_false ctx endpointId _ _ hDeny] at h
-
--- ============================================================================
--- WS-H8: Enforcement sufficiency theorems for new wrappers
--- ============================================================================
 
 /-- WS-H8: `notificationSignalChecked` either delegates or returns `flowDenied`. -/
 theorem enforcement_sufficiency_notificationSignal
@@ -259,6 +251,8 @@ theorem enforcement_sufficiency_endpointReceiveDual
       (ctx.threadLabelOf receiver) with
   | true => left; exact ⟨rfl, by simp [endpointReceiveDualChecked, hFlow]⟩
   | false => right; exact ⟨rfl, by simp [endpointReceiveDualChecked, hFlow]⟩
+
+
 
 -- ============================================================================
 -- WS-Q1: registerServiceChecked correctness theorems
@@ -326,10 +320,6 @@ theorem enforcementSoundness_registerServiceChecked
     have := registerServiceChecked_flowDenied ctx caller reg st h
     rw [this] at hStep; simp at hStep
 
--- ============================================================================
--- The service query and revoke: read-down and write-up on the endpoint's label
--- ============================================================================
-
 /-- When the endpoint's label flows to the caller's, the checked query is the
 lookup. -/
 theorem lookupServiceChecked_eq_lookup_when_allowed
@@ -337,6 +327,10 @@ theorem lookupServiceChecked_eq_lookup_when_allowed
     (st : SystemState) (hFlow : serviceEndpointReadAdmitted ctx caller epId = true) :
     lookupServiceChecked ctx caller epId st = lookupServiceByRecordedRegistration epId st := by
   simp [lookupServiceChecked, hFlow]
+
+-- ============================================================================
+-- The service query and revoke: read-down and write-up on the endpoint's label
+-- ============================================================================
 
 /-- Otherwise it is `flowDenied`, whatever the registry holds. -/
 theorem lookupServiceChecked_flowDenied

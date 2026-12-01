@@ -511,10 +511,6 @@ theorem cspaceMintChecked_denied_preserves_state
   intro ⟨st', h⟩
   simp [cspaceMintChecked, hDeny] at h
 
--- ============================================================================
--- WS-E5/M-07: Enforcement sufficiency theorems (complete disjunction)
--- ============================================================================
-
 /-- AH1: `endpointSendDualChecked` either delegates to WithCaps (when flow
 allowed) or returns `flowDenied` (when denied).  This is the complete
 disjunction of enforcement outcomes; WS-ZA ZA4.7 retired the two bounds
@@ -551,6 +547,7 @@ theorem enforcement_sufficiency_cspaceMint
   cases hFlow : securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) with
   | true => left; exact ⟨rfl, by simp [cspaceMintChecked, hFlow]⟩
   | false => right; exact ⟨rfl, by simp [cspaceMintChecked, hFlow]⟩
+
 
 -- ============================================================================
 -- WS-H8: Missing enforcement wrappers (A-35/H-07)

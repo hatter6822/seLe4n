@@ -167,37 +167,6 @@ theorem storeObject_at_unobservable_preserves_lowEquivalent
 -- WS-E3/H-09: Multi-step operation helpers for non-interference
 -- ============================================================================
 
-/-- List filter commutation: filtering by (· ≠ a) then by p equals just filtering by p
-when p a = false. Used for removeRunnable projection preservation. -/
-private theorem list_filter_ne_then_filter_eq
-    {α : Type} [DecidableEq α] (xs : List α) (a : α) (p : α → Bool)
-    (hPa : p a = false) :
-    (xs.filter (· ≠ a)).filter p = xs.filter p := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    simp only [List.filter]
-    by_cases hxeq : x = a
-    · -- x = a: the (· ≠ a) filter drops x; p a = false drops it from RHS too
-      subst hxeq
-      simp only [ne_eq, not_true, decide_false, hPa]
-      exact ih
-    · -- x ≠ a: the (· ≠ a) filter keeps x
-      have hNeTrue : decide (x ≠ a) = true := decide_eq_true_eq.mpr hxeq
-      rw [hNeTrue]; simp only [List.filter]
-      cases hpx : p x
-      · exact ih
-      · simp only [List.cons.injEq, true_and]; exact ih
-
-/-- List filter absorption: filtering by p on (xs ++ [a]) equals filtering by p on xs
-when p a = false. Used for ensureRunnable projection preservation. -/
-private theorem list_filter_append_singleton_unobs
-    {α : Type} [DecidableEq α] (xs : List α) (a : α) (p : α → Bool)
-    (hPa : p a = false) :
-    (xs ++ [a]).filter p = xs.filter p := by
-  rw [List.filter_append]
-  simp [List.filter, hPa]
-
 /-- WS-ZA ZA4.5: the projection strips every run-queue field from a TCB, so two
 stores agreeing off those fields project equally. -/
 theorem projectObjects_of_objectsAgreeOffRunLinks

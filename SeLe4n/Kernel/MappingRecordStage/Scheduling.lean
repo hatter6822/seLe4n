@@ -307,28 +307,6 @@ theorem spliceOutMidQueueNode_mappingStage (st : SystemState) (tid : SeLe4n.Thre
       fun _ => ⟨rfl, rfl⟩).trans
       (queueNeighbourPatch_mappingStage _ tcb.queueNext (queueUnlinkSuccessor tcb) fun _ => ⟨rfl, rfl⟩)
 
-/-- The endpoint sweep: the splice, then each endpoint whose queue ends name the
-thread rewritten in place. -/
-theorem removeFromAllEndpointQueues_mappingStage (st : SystemState) (tid : SeLe4n.ThreadId) :
-    MappingStage st (removeFromAllEndpointQueues st tid) := by
-  rw [removeFromAllEndpointQueues_eq_fold]
-  refine (spliceOutMidQueueNode_mappingStage st tid).trans ?_
-  refine RobinHood.RHTable.fold_preserves _ _ _ (MappingStage (spliceOutMidQueueNode st tid))
-    (MappingStage.refl _) fun acc k v hA => hA.trans ?_
-  unfold endpointSweepBody
-  cases v with
-  | endpoint _ =>
-    simp only
-    split
-    · rename_i ep hEp _
-      have hRaw := (SystemState.getEndpoint?_eq_some_iff acc k ep).mp hEp
-      split
-      · exact MappingStage.rewriteObject _ _ _ (fun old hOld => by rw [hRaw] at hOld; cases hOld; rfl)
-          (fun old hOld => by rw [hRaw] at hOld; cases hOld; rfl)
-      · exact MappingStage.refl _
-    · exact MappingStage.refl _
-  | _ => exact MappingStage.refl _
-
 /-- The targeted dequeue: the splice, then the one endpoint whose queue ends
 name the thread rewritten in place. -/
 theorem removeFromBlockingEndpoint_mappingStage (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -360,23 +338,6 @@ theorem cancelIpcBlocking_mappingStage (st : SystemState) (tid : SeLe4n.ThreadId
     exact MappingStage.of_finaliseFrameAny fun hI => FinaliseFrameAny.replyCancel st tid tcb hI hB
   | blockedOnNotification n =>
     exact MappingStage.of_finaliseFrame fun hI => FinaliseFrame.notificationCancel st tid tcb n hI hB
-
-/-- The teardown with its reclaim: the cancel, then run-queue writes alone. -/
-theorem cancelIpcBlockingReclaimed_mappingStage (st : SystemState) (tid : SeLe4n.ThreadId)
-    (tcb : TCB) : MappingStage st (cancelIpcBlockingReclaimed tid tcb st) := fun hI =>
-  have h1 := cancelIpcBlocking_mappingStage st tid tcb hI
-  have h2 := MappingStage.of_objectsAgreeOffSchedulerLinks
-    (cancelIpcBlockingMigrated_objects_invExt tid tcb st)
-    (.of_releaseLinks (cancelIpcBlockingMigrated_agree tid tcb st))
-    (by
-      rcases cancelIpcBlockingMigrated_cases tid tcb st with h | ⟨_, _, _, _, h⟩ <;> rw [h]
-      · exact .refl _
-      · exact (SchedContextOps.settleReturnedContext_releaseOnlyWrite _ _ _).ghostsKept) h1.1
-  have h3 := MappingStage.of_objectsAgreeOffRunLinks
-    (fun _ => cancelIpcBlockingReclaimed_objects_invExt tid tcb st h1.1)
-    (cancelIpcBlockingReclaimed_objectsAgreeOffRunLinks tid tcb st)
-    (descheduleUnboundHolder_onlyObjectsSchedulerDiffer _ _ tid tcb).ghostsKept h2.1
-  ⟨h3.1, h3.2.1 ∘ h2.2.1 ∘ h1.2.1, h3.2.2 ∘ h2.2.2 ∘ h1.2.2⟩
 
 /-- The suspend's scheduling point: a reschedule on the executing core or nothing. -/
 theorem suspendRescheduleOnCore_mappingStage {st st' : SystemState}

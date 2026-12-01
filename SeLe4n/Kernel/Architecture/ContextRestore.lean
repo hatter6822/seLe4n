@@ -190,14 +190,6 @@ def stageCallerReturn (pre post : SystemState) (c : CoreId) (o : SyscallOutcome)
 theorem stageCallerReturn_blocks (pre post : SystemState) (c : CoreId) :
     stageCallerReturn pre post c .blocks = post := rfl
 
-theorem stageCallerReturn_faulted (pre post : SystemState) (c : CoreId) :
-    stageCallerReturn pre post c .faulted = post := rfl
-
-/-- A caller that resumes unchanged (WS-SX SX7.2) stages nothing: its saved
-context keeps the registers it trapped with. -/
-theorem stageCallerReturn_resumes (pre post : SystemState) (c : CoreId) :
-    stageCallerReturn pre post c .resumes = post := rfl
-
 /-- **WS-LS LS2.3**: staging a caller's result writes a register context and
 the core's bank, never the scheduler — whichever caller the seam captured. -/
 theorem stageCallerReturnFor_scheduler (caller? : Option SeLe4n.ThreadId)
@@ -213,11 +205,6 @@ theorem stageCallerReturnFor_scheduler (caller? : Option SeLe4n.ThreadId)
   · rfl
   · rfl
   · rfl
-
-/-- The staging writes no scheduler state. -/
-theorem stageCallerReturn_scheduler (pre post : SystemState) (c : CoreId)
-    (o : SyscallOutcome) : (stageCallerReturn pre post c o).scheduler = post.scheduler :=
-  stageCallerReturnFor_scheduler _ post c o
 
 /-- **The payoff**: a caller still current on the core has its result in its
 saved context and in the bank. -/
@@ -391,59 +378,5 @@ def restoreAsidOnCore (st : SystemState) (c : CoreId) : UInt64 :=
     if SeLe4n.Kernel.isIdleThreadId tid then 0
     else threadTranslationOperandsK st tid fun _ asid => asid
   | none => 0
-
-/-- A thread with no TCB installs no translation: its operands are the
-kernel's `(0, 0)`. -/
-theorem threadTranslationOperands_of_getTcb?_none (st : SystemState) (tid : SeLe4n.ThreadId)
-    (h : st.getTcb? tid = none) : threadTranslationOperands st tid = (0, 0) := by
-  unfold threadTranslationOperands; rw [h]
-
-theorem restoreCommitKindOnCore_eq (st : SystemState) (c : CoreId) :
-    restoreCommitKindOnCore st c = (restoreTargetOnCore st c).commitKind := by
-  unfold restoreCommitKindOnCore restoreTargetOnCore
-  cases st.scheduler.currentOnCore c with
-  | none => rfl
-  | some tid =>
-    simp only []
-    split
-    · rfl
-    · cases st.getTcb? tid <;> rfl
-
-theorem restoreContextOnCore_eq (st : SystemState) (c : CoreId) :
-    restoreContextOnCore st c = (restoreTargetOnCore st c).context := by
-  unfold restoreContextOnCore restoreTargetOnCore
-  cases st.scheduler.currentOnCore c with
-  | none => rfl
-  | some tid =>
-    simp only []
-    split
-    · rfl
-    · cases st.getTcb? tid <;> rfl
-
-theorem restoreTableBaseOnCore_eq (st : SystemState) (c : CoreId) :
-    restoreTableBaseOnCore st c = (restoreTargetOnCore st c).tableBase := by
-  unfold restoreTableBaseOnCore restoreTargetOnCore
-  cases st.scheduler.currentOnCore c with
-  | none => rfl
-  | some tid =>
-    simp only [threadTranslationOperandsK_eq]
-    split
-    · rfl
-    · cases h : st.getTcb? tid
-      · simp [RestoreTarget.tableBase, threadTranslationOperands_of_getTcb?_none st tid h]
-      · rfl
-
-theorem restoreAsidOnCore_eq (st : SystemState) (c : CoreId) :
-    restoreAsidOnCore st c = (restoreTargetOnCore st c).asid := by
-  unfold restoreAsidOnCore restoreTargetOnCore
-  cases st.scheduler.currentOnCore c with
-  | none => rfl
-  | some tid =>
-    simp only [threadTranslationOperandsK_eq]
-    split
-    · rfl
-    · cases h : st.getTcb? tid
-      · simp [RestoreTarget.asid, threadTranslationOperands_of_getTcb?_none st tid h]
-      · rfl
 
 end SeLe4n.Kernel.Architecture

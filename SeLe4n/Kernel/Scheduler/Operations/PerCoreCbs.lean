@@ -905,43 +905,6 @@ theorem replenishOnCore_preserves_perCoreCbsInvariant (st : SystemState)
    replenishOnCore_preserves_replenishmentPipelineOrderOnCore st c scId hInv.2.1 hFuture,
    replenishOnCore_preserves_replenishQueueAffinityConsistentOnCore st c scId hInv.2.2 hTarget⟩
 
--- §7  SM5.H.7 — the CBS budget-bound (bandwidth) accounting.
-
-/-- WS-SM SM5.H.7 (CBS budget accounting): the charge preserves the CBS bandwidth
-bound `budgetRemaining ≤ budget` of a context whose refills hold its budget: the
-charge keeps the refills' total and the budget (WS-ZA ZA6.4,
-`chargeBudget_refillTotal`), and the head is one of the refills.  The per-tick
-budget-charge half of the CBS isolation guarantee. -/
-theorem chargeBudget_preserves_le_budget (sc : SchedContext) (start usage now : Nat)
-    (h : sc.refillTotal = sc.budget.val) :
-    (sc.chargeBudget start usage now).budgetRemaining.val ≤
-      (sc.chargeBudget start usage now).budget.val := by
-  have ht := sc.chargeBudget_refillTotal start usage now
-  rw [(sc.chargeBudget_period start usage now).2]
-  unfold SchedContext.refillTotal at ht h
-  omega
-
-/-- WS-SM SM5.H.7 (CBS budget accounting): the release preserves the CBS bandwidth
-bound `budgetRemaining ≤ budget` of a context whose refills hold its budget —
-the released head is one of the refills (WS-ZA ZA6.4).  The replenishment half
-of the CBS isolation guarantee: no release can push a SchedContext over its
-configured budget. -/
-theorem releaseReadyHead_preserves_le_budget (sc : SchedContext) (now : Nat)
-    (h : sc.refillTotal = sc.budget.val) :
-    (sc.releaseReadyHead now).budgetRemaining.val ≤ (sc.releaseReadyHead now).budget.val := by
-  have ht := sc.releaseReadyHead_refillTotal now
-  rw [(sc.releaseReadyHead_period now).2]
-  unfold SchedContext.refillTotal at ht h
-  omega
-
-/-- WS-SM SM5.H.7 (CBS budget accounting): the charge keeps the refills within
-the context's storage (`refillsFit`, WS-ZA ZA6.4: `schedule_used` merges into the
-last refill at capacity) — the per-core replenishment schedule cannot grow
-without bound. -/
-theorem chargeBudget_replenishments_bounded (sc : SchedContext) (start usage now : Nat)
-    (h : sc.refillsFit) : (sc.chargeBudget start usage now).refillsFit :=
-  sc.chargeBudget_refillsFit start usage now h
-
 
 -- ============================================================================
 -- §9  SM5.H (C9) — object-store invariant (`invExt`) preservation

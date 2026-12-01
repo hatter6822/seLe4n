@@ -696,53 +696,6 @@ theorem foldlM_enqueueShootdown_preserves_pendingBounded
       rw [henq] at hfold
       exact ih (enqueueShootdown_preserves_pendingBounded hB henq) hfold
 
-/-- **WS-SM SM7.F.3 (PR #854 review)**: the posting fold preserves
-well-formedness — posting frames both the ack vector and the counter. -/
-theorem foldlM_enqueueShootdown_preserves_ackBounded
-    {targets : List CoreId} :
-    ∀ {sd posted : TlbShootdownState} {d : TlbShootdownDescriptor},
-      ackBounded sd →
-      targets.foldlM (fun s c => enqueueShootdown s c d) sd = some posted →
-      ackBounded posted := by
-  induction targets with
-  | nil =>
-    intro sd posted d hW hfold
-    injection hfold with hfold
-    exact hfold ▸ hW
-  | cons t ts ih =>
-    intro sd posted d hW hfold
-    rw [List.foldlM_cons] at hfold
-    cases henq : enqueueShootdown sd t d with
-    | none => rw [henq] at hfold; simp at hfold
-    | some sd' =>
-      rw [henq] at hfold
-      refine ih (fun c => ?_) hfold
-      rw [enqueueShootdown_frame_ackedGen henq,
-        enqueueShootdown_frame_roundGeneration henq]
-      exact hW c
-
-/-- **WS-SM SM7.F.3 (PR #854 review)**: a successful broadcast preserves
-well-formedness. -/
-theorem tlbShootdownBroadcast_preserves_ackBounded {st st' : SystemState}
-    {initiator : CoreId} {targets : List CoreId} {op : TlbInvalidation}
-    {sgis : List (CoreId × SgiKind)}
-    (hW : ackBounded st.tlbShootdown)
-    (h : tlbShootdownBroadcast st initiator targets op = some (st', sgis)) :
-    ackBounded st'.tlbShootdown := by
-  unfold tlbShootdownBroadcast at h
-  cases hfold : targets.foldlM
-      (fun s c => enqueueShootdown s c (roundDescriptor st.tlbShootdown initiator op))
-      (beginShootdownRoundFor st.tlbShootdown initiator targets) with
-  | none => rw [hfold] at h; cases h
-  | some posted =>
-      rw [hfold] at h
-      injection h with h
-      rw [Prod.mk.injEq] at h
-      obtain ⟨hst, hsgi⟩ := h
-      subst hst
-      exact foldlM_enqueueShootdown_preserves_ackBounded
-        (beginShootdownRoundFor_preserves_ackBounded hW initiator targets) hfold
-
 /-- **WS-SM SM7.B.2**: a successful broadcast preserves the capacity
 invariant. -/
 theorem tlbShootdownBroadcast_preserves_pendingBounded {st st' : SystemState}
@@ -945,15 +898,6 @@ theorem handleTlbShootdownReqOnCoreInWindow_tlb_eq (st : SystemState)
       applyTlbInvalidations st.tlb
         ((drainShootdownsInWindow st.tlbShootdown c lo hi).1.map (·.op)) := rfl
 
-/-- **WS-SM SM7.F.3**: the window handler touches only the TLB view and
-the shootdown state. -/
-theorem handleTlbShootdownReqOnCoreInWindow_frame (st : SystemState)
-    (c : CoreId) (lo hi : Nat) :
-    (handleTlbShootdownReqOnCoreInWindow st c lo hi).objects = st.objects ∧
-    (handleTlbShootdownReqOnCoreInWindow st c lo hi).scheduler = st.scheduler ∧
-    (handleTlbShootdownReqOnCoreInWindow st c lo hi).machine = st.machine :=
-  ⟨rfl, rfl, rfl⟩
-
 /-- **WS-SM SM7.F.3 (the bridge)**: on a core whose queue holds only this
 commit's own descriptors — the round-serialisation regime — the window
 handler **is** the SM7.B whole-queue handler.  Every round theorem stated
@@ -971,15 +915,6 @@ theorem handleTlbShootdownReqOnCoreInWindow_eq_handle {st : SystemState}
       c (drainShootdownsInWindow st.tlbShootdown c lo hi).1 hi = _
   rw [drainShootdownsInWindow_eq_drainShootdowns hall, hhi]
   rfl
-
-/-- **WS-SM SM7.F.3 (PR #854 review)**: the window handler preserves
-well-formedness, for a window that does not reach past the counter. -/
-theorem handleTlbShootdownReqOnCoreInWindow_preserves_ackBounded
-    {st : SystemState} (hW : ackBounded st.tlbShootdown) (c : CoreId)
-    {lo hi : Nat} (hhi : hi ≤ st.tlbShootdown.roundGeneration) :
-    ackBounded (handleTlbShootdownReqOnCoreInWindow st c lo hi).tlbShootdown := by
-  rw [handleTlbShootdownReqOnCoreInWindow_tlbShootdown_eq]
-  exact completeShootdownOnCoreInWindow_preserves_ackBounded hW c hhi
 
 /-- **WS-SM SM7.F.3 (race freedom, handler form)**: a descriptor posted by
 a round outside this commit's window is still pending after the window
@@ -2602,13 +2537,6 @@ theorem handleTlbShootdownReqOnCore_preserves_ackBounded
   rw [handleTlbShootdownReqOnCore_tlbShootdown_eq]
   exact completeShootdownOnCore_preserves_ackBounded hW c
 
-/-- **WS-SM SM7.F.3 (PR #854 review)**: the local shootdown step
-preserves well-formedness — it touches only the TLB view. -/
-theorem tlbShootdownLocal_preserves_ackBounded {st : SystemState}
-    (hW : ackBounded st.tlbShootdown) (op : TlbInvalidation) :
-    ackBounded (tlbShootdownLocal st op).tlbShootdown :=
-  (tlbShootdownLocal_frame st op).2.2.2 ▸ hW
-
 /-- **WS-SM SM7.B**: the round-posting combinator preserves the
 capacity invariant (total — no failure path, no occupancy premise). -/
 theorem withShootdownRound_preserves_pendingBounded
@@ -2791,62 +2719,6 @@ theorem vspaceUnmapPageWithShootdown_preserves_ackBounded
       intro hOk
       have hFrame : pair.2.tlbShootdown = st.tlbShootdown :=
         vspaceUnmapPageWithFlush_tlbShootdown_eq asid vaddr st pair.2 hWase
-      exact withShootdownRound_preserves_ackBounded (hFrame ▸ hW) hOk
-
-/-- **WS-SM SM7.F.3 (PR #854 review)**: the live map entry point preserves well-formedness. -/
-theorem vspaceMapPageCheckedWithShootdownFromState_preserves_ackBounded
-    {executingCore : CoreId} {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
-    {paddr : SeLe4n.PAddr} {perms : PagePermissions} {st st' : SystemState}
-    (hW : ackBounded st.tlbShootdown)
-    (hOk : vspaceMapPageCheckedWithShootdownFromState executingCore asid vaddr
-      paddr perms st = .ok ((), st')) :
-    ackBounded st'.tlbShootdown := by
-  cases hPrior : vspaceHasTranslation st asid vaddr with
-  | false =>
-      rw [vspaceMapPageCheckedWithShootdownFromState_fresh_inert executingCore
-        asid vaddr paddr perms st hPrior] at hOk
-      rw [vspaceMapPageCheckedWithFlushFromState_tlbShootdown_eq
-        asid vaddr paddr perms st st' hOk]
-      exact hW
-  | true =>
-      revert hOk
-      cases hWase : vspaceMapPageCheckedWithFlushFromState asid vaddr paddr
-          perms st with
-      | error e =>
-          rw [show vspaceMapPageCheckedWithShootdownFromState executingCore
-              asid vaddr paddr perms st = .error e from by
-            unfold vspaceMapPageCheckedWithShootdownFromState
-            simp only [hWase]]
-          intro hOk; cases hOk
-      | ok pair =>
-          obtain ⟨u, stFlush⟩ := pair
-          cases u
-          rw [vspaceMapPageCheckedWithShootdownFromState_remap_posts
-            executingCore asid vaddr paddr perms hPrior hWase]
-          intro hOk
-          simp only [Except.ok.injEq, Prod.mk.injEq] at hOk
-          rw [← hOk.2]
-          exact tlbShootdownBroadcastCoalescing_preserves_ackBounded
-            ((vspaceMapPageCheckedWithFlushFromState_tlbShootdown_eq asid vaddr
-              paddr perms st stFlush hWase) ▸ hW) executingCore
-            (shootdownTargets executingCore)
-            (encodePageInvalidation asid vaddr)
-
-/-- **WS-SM SM7.F.3 (PR #854 review)**: the ASID-retire flush entry point preserves the
-capacity invariant. -/
-theorem tlbFlushByASIDWithShootdown_preserves_ackBounded
-    {executingCore : CoreId} {asid : SeLe4n.ASID} {st st' : SystemState}
-    (hW : ackBounded st.tlbShootdown)
-    (hOk : tlbFlushByASIDWithShootdown executingCore asid st = .ok ((), st')) :
-    ackBounded st'.tlbShootdown := by
-  unfold tlbFlushByASIDWithShootdown at hOk
-  revert hOk
-  cases hWase : tlbFlushByASID asid st with
-  | error e => intro hOk; cases hOk
-  | ok pair =>
-      intro hOk
-      have hFrame : pair.2.tlbShootdown = st.tlbShootdown :=
-        tlbFlushByASID_tlbShootdown_eq asid st pair.2 hWase
       exact withShootdownRound_preserves_ackBounded (hFrame ▸ hW) hOk
 
 /-- **WS-SM SM7.F.3 (PR #854 review)**: the per-page flush entry point preserves the

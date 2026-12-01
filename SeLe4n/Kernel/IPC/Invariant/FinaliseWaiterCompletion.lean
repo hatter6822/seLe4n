@@ -46,10 +46,6 @@ namespace TCB.waiterKeyEq
 theorem refl (a : TCB) : TCB.waiterKeyEq a a :=
   ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem symm {a b : TCB} (h : TCB.waiterKeyEq a b) : TCB.waiterKeyEq b a := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
-  exact ⟨h1.symm, h2.symm, h3.symm, h4.symm, h5.symm, h6.symm, h7.symm, h8.symm, h9.symm⟩
-
 theorem trans {a b c : TCB} (h₁ : TCB.waiterKeyEq a b) (h₂ : TCB.waiterKeyEq b c) :
     TCB.waiterKeyEq a c := by
   obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9⟩ := h₁
@@ -124,29 +120,6 @@ theorem trans {a b c : SystemState} {E : SeLe4n.ThreadId → Prop} (h₁ : Waite
     obtain ⟨n, hn, kn⟩ := h₁.bwd v m hv hm
     exact ⟨n, hn, km.trans kn⟩
   · exact h₂.reply k r (h₁.reply k r hk hn hc) hn hc
-
-/-- A frame for a smaller exclusion is one for a larger. -/
-theorem mono {a b : SystemState} {E E' : SeLe4n.ThreadId → Prop} (h : WaiterFrame a b E)
-    (hE : ∀ v, E v → E' v) : WaiterFrame a b E' :=
-  ⟨fun v t hv ht => h.fwd v t (fun e => hv (hE v e)) ht,
-    fun v t hv ht => h.bwd v t (fun e => hv (hE v e)) ht,
-    fun k r hk hn hc => h.reply k r hk hn (fun e he => hc e (hE e he))⟩
-
-theorem of_objects_eq {a b : SystemState} (E : SeLe4n.ThreadId → Prop)
-    (h : b.objects = a.objects) : WaiterFrame a b E := by
-  have hT : ∀ v, b.getTcb? v = a.getTcb? v := fun v => by unfold SystemState.getTcb?; rw [h]
-  have hO : ∀ k, b.getObject? k = a.getObject? k := fun k => by
-    unfold SystemState.getObject?; rw [h]
-  refine ⟨fun v t _ ht => ⟨t, (hT v).trans ht, .refl t, id⟩,
-    fun v t _ ht => ⟨t, (hT v).symm.trans ht, .refl t⟩, fun k r hk _ _ => (hO k).trans hk⟩
-
-/-- **A step writing contexts' release fields alone keeps every thread and every
-reply** (the replenishment migration). -/
-theorem of_agreeOffReleaseLinks {a b : SystemState} (E : SeLe4n.ThreadId → Prop)
-    (h : SystemState.objectsAgreeOffReleaseLinks b a) : WaiterFrame a b E :=
-  ⟨fun v t _ ht => ⟨t, (h.getTcb? v).trans ht, .refl t, id⟩,
-    fun v t _ ht => ⟨t, (h.getTcb? v).symm.trans ht, .refl t⟩,
-    fun _ _ hk _ _ => h.get_of_not_sc (fun _ e => KernelObject.noConfusion e) hk⟩
 
 /-- **A step agreeing off the reply-waiter links keeps every thread** (a
 reply-waiter unlink). -/

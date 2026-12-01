@@ -281,15 +281,6 @@ theorem vspaceMapPage_error_asidNotBound_preserves_vspaceInvariantBundle
   intro hInv
   exact hInv
 
-theorem vspaceUnmapPage_error_translationFault_preserves_vspaceInvariantBundle
-    (st : SystemState)
-    (asid : SeLe4n.ASID)
-    (vaddr : SeLe4n.VAddr)
-    (_hErr : vspaceUnmapPage asid vaddr st = .error .translationFault) :
-    vspaceInvariantBundle st → vspaceInvariantBundle st := by
-  intro hInv
-  exact hInv
-
 -- ============================================================================
 -- Helper lemmas for proof deduplication (WS-H11 audit refinement)
 -- ============================================================================
@@ -729,13 +720,6 @@ theorem VSpaceRoot.unmapPage_tables_invExtK (root root' : VSpaceRoot) (vaddr : S
   exact ⟨SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_invExtK _ _ hK.1,
     SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_invExtK _ _ hK.2⟩
 
-/-- **The root without `vaddr` has a well-formed table.** -/
-theorem VSpaceRoot.unmapPage_mappings_invExtK (root root' : VSpaceRoot) (vaddr : SeLe4n.VAddr)
-    (hK : root.mappings.invExtK) (hUnmap : root.unmapPage vaddr = some root') :
-    root'.mappings.invExtK := by
-  rw [VSpaceRoot.unmapPage_mappings_erase root root' vaddr hUnmap]
-  exact SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_invExtK _ _ hK
-
 /-- WS-ZA ZA5.3: **storing a root that only lost entries keeps the VSpace
 bundle** — the finalising teardown's one shape of write.  The root keeps its
 ASID, maps no address the old root did not map to the same entry, and its table
@@ -1026,207 +1010,6 @@ theorem vspaceLookup_unmap_other
           simp [vspaceLookup, hResolve', hResolve, hLookupNe, Except.map]
           cases root.lookupAddr vaddr' <;> rfl
 
--- ============================================================================
--- WS-H11/A-05: vspaceMapPageChecked preservation
--- ============================================================================
-
-/-- WS-H11/A-05: `vspaceMapPageChecked` preserves the VSpace invariant bundle.
-    The bounds check is enforced at runtime, so no external `hBound` hypothesis is needed —
-    it is derived from the successful execution of the bounds guard. -/
-theorem vspaceMapPageChecked_success_preserves_vspaceInvariantBundle
-    (st st' : SystemState)
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
-    (perms : PagePermissions)
-    (hInv : vspaceInvariantBundle st)
-    (hObjInv : st.objects.invExt)
-    (hAsidInv : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot), st.objects[oid]? = some (.vspaceRoot root) →
-        (st.asidTable.erase root.asid).invExt)
-    (hAsidK : st.asidTable.invExtK)
-    (hMappingsWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot), st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
-    (hStep : vspaceMapPageChecked asid vaddr paddr perms st = .ok ((), st')) :
-    vspaceInvariantBundle st' := by
-  -- U2-A: vspaceMapPageChecked guards on VAddr canonicality, then the PAddr
-  -- bound, then (PR #845 review) PAddr page-alignment.
-  simp only [vspaceMapPageChecked] at hStep
-  split at hStep
-  · simp at hStep  -- VAddr not canonical → contradiction
-  · split at hStep
-    · simp at hStep  -- PAddr out of bounds → contradiction
-    · split at hStep
-      · simp at hStep  -- PAddr not page-aligned → contradiction
-      · -- All guards passed — extract VA canonical and PA bound from the
-        -- negated guards.  Alignment is not needed by the invariant bundle
-        -- (it constrains the *operand*, not the page-table structure), so it
-        -- is discharged and dropped here.
-        have hCanonical : vaddr.isCanonical := by
-          simp only [Bool.not_eq_true', Bool.not_eq_false] at *
-          assumption
-        have hBound : paddr.toNat < 2^52 := by
-          simp only [Bool.not_eq_true', Bool.not_eq_false, physicalAddressBound,
-                      decide_eq_true_eq] at *
-          assumption
-        exact vspaceMapPage_success_preserves_vspaceInvariantBundle
-          st st' asid vaddr paddr perms hInv hBound hCanonical hObjInv hAsidInv hAsidK hMappingsWF hStep
-
-/-- WS-H11/A-05: `vspaceMapPageChecked` error on out-of-bounds preserves invariant trivially. -/
-theorem vspaceMapPageChecked_error_preserves_vspaceInvariantBundle
-    (st : SystemState)
-    (asid : SeLe4n.ASID)
-    (vaddr : SeLe4n.VAddr)
-    (paddr : SeLe4n.PAddr)
-    (perms : PagePermissions)
-    (_hErr : vspaceMapPageChecked asid vaddr paddr perms st = .error .addressOutOfBounds) :
-    vspaceInvariantBundle st → vspaceInvariantBundle st := id
-
--- ============================================================================
--- WS-H11: vspaceLookupFull round-trip theorem
--- ============================================================================
-
-/-- WS-H11: After a successful `vspaceMapPage`, `vspaceLookupFull` returns the full
-    `(paddr, perms)` entry. -/
-theorem vspaceLookupFull_after_map
-    (st st' : SystemState)
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
-    (perms : PagePermissions)
-    (_hInv : vspaceInvariantBundle st)
-    (hObjInv : st.objects.invExt)
-    (hAsidInv : ∀ (oid : ObjId) (root : VSpaceRoot), st.objects[oid]? = some (KernelObject.vspaceRoot root) →
-        (st.asidTable.erase root.asid).invExt)
-    (hMappingsWF : ∀ (oid : ObjId) (root : VSpaceRoot), st.objects[oid]? = some (KernelObject.vspaceRoot root) → root.mappings.invExt)
-    (hStep : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
-    vspaceLookupFull asid vaddr st' = .ok ((paddr, perms), st') := by
-  unfold vspaceMapPage at hStep
-  cases hResolve : resolveAsidRoot st asid with
-  | none => simp [hResolve] at hStep
-  | some pair =>
-      rcases pair with ⟨rootId, root⟩
-      simp only [hResolve] at hStep
-      by_cases hWx : perms.wxCompliant = true
-      · simp only [hWx, Bool.not_true] at hStep
-        cases hMapRoot : root.mapPage vaddr paddr perms with
-        | none =>
-            rw [hMapRoot] at hStep
-            split at hStep
-            · simp at hStep
-            · split at hStep <;> simp at hStep
-        | some root' =>
-            -- PR #845 review (P2), WS-BP BP7.2: a successful `mapPage` witnesses
-            -- that both addresses are page-aligned (`pageMappingAligned_of_mapPage`).
-            have hStore : storeObject rootId (.vspaceRoot root') (recordPhysicalWrites st (mappingStore? st root' vaddr).toList) = .ok ((), st') := by
-              simpa [hMapRoot, pageMappingAligned_of_mapPage hMapRoot] using hStep
-            rcases resolveAsidRoot_some_implies_obj st asid rootId root hResolve with ⟨_, hObjRoot, hAsidRoot⟩
-            have hAsidPreserved : root'.asid = root.asid :=
-              VSpaceRoot.mapPage_asid_eq root root' vaddr paddr perms hMapRoot
-            have hObjEq : st'.objects[rootId]? = some (.vspaceRoot root') :=
-              storeObject_objects_eq (recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStore
-            have hAsidInv' : (match st.objects[rootId]? with
-                | some (.vspaceRoot oldRoot) => st.asidTable.erase oldRoot.asid
-                | _ => st.asidTable).invExt := by
-              simp only [hObjRoot]; exact hAsidInv rootId root hObjRoot
-            have hTablePost : st'.asidTable[root'.asid]? = some rootId :=
-              storeObject_asidTable_vspaceRoot (recordPhysicalWrites st _) st' rootId root' hAsidInv' hStore
-            have hAsidEq : root'.asid = asid := hAsidPreserved.trans hAsidRoot
-            have hResolve' : resolveAsidRoot st' asid = some (rootId, root') :=
-              resolveAsidRoot_of_asidTable_entry st' asid rootId root'
-                (hAsidEq ▸ hTablePost) hObjEq hAsidEq
-            have hMappingsInv : root.mappings.invExt := hMappingsWF rootId root hObjRoot
-            have hLookupRoot' : root'.lookup vaddr = some (paddr, perms) :=
-              VSpaceRoot.lookup_mapPage_eq root root' vaddr paddr perms hMappingsInv hMapRoot
-            simp [vspaceLookupFull, hResolve', hLookupRoot']
-      · have hWxF : perms.wxCompliant = false := by cases perms.wxCompliant <;> simp_all
-        simp only [hWxF, Bool.not_false, ite_true] at hStep
-        exact nomatch hStep
-
--- ============================================================================
--- ASID table agreement composition theorems (Issue 2 / Part C)
--- ============================================================================
-
-/-- After a successful `vspaceMapPage`, `resolveAsidRoot` for the same ASID
-    returns the updated root. This is the composition theorem connecting
-    Part C (ASID consistency) with Part A (page table modification). -/
-theorem vspaceMapPage_resolveAsidRoot_agreement
-    (st st' : SystemState)
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
-    (perms : PagePermissions)
-    (hObjInv : st.objects.invExt)
-    (hAsidInv : ∀ (rootId : ObjId), (match st.objects[rootId]? with
-      | some (KernelObject.vspaceRoot oldRoot) => st.asidTable.erase oldRoot.asid
-      | _ => st.asidTable).invExt)
-    (hStep : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
-    ∃ rootId root', resolveAsidRoot st' asid = some (rootId, root') := by
-  unfold vspaceMapPage at hStep
-  cases hResolve : resolveAsidRoot st asid with
-  | none => simp [hResolve] at hStep
-  | some pair =>
-      rcases pair with ⟨rootId, root⟩
-      simp only [hResolve] at hStep
-      by_cases hWx : perms.wxCompliant = true
-      · simp only [hWx, Bool.not_true] at hStep
-        cases hMapRoot : root.mapPage vaddr paddr perms with
-        | none =>
-            rw [hMapRoot] at hStep
-            split at hStep
-            · simp at hStep
-            · split at hStep <;> simp at hStep
-        | some root' =>
-            -- PR #845 review (P2), WS-BP BP7.2: a successful `mapPage` witnesses
-            -- that both addresses are page-aligned (`pageMappingAligned_of_mapPage`).
-            have hStore : storeObject rootId (.vspaceRoot root') (recordPhysicalWrites st (mappingStore? st root' vaddr).toList) = .ok ((), st') := by
-              simpa [hMapRoot, pageMappingAligned_of_mapPage hMapRoot] using hStep
-            rcases resolveAsidRoot_some_implies_obj st asid rootId root hResolve with ⟨_, _, hAsidRoot⟩
-            have hAsidPreserved : root'.asid = root.asid :=
-              VSpaceRoot.mapPage_asid_eq root root' vaddr paddr perms hMapRoot
-            have hObjEq : st'.objects[rootId]? = some (.vspaceRoot root') :=
-              storeObject_objects_eq (recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStore
-            have hTablePost : st'.asidTable[root'.asid]? = some rootId :=
-              storeObject_asidTable_vspaceRoot (recordPhysicalWrites st _) st' rootId root' (hAsidInv rootId) hStore
-            have hAsidEq : root'.asid = asid := hAsidPreserved.trans hAsidRoot
-            have hResolve' : resolveAsidRoot st' asid = some (rootId, root') :=
-              resolveAsidRoot_of_asidTable_entry st' asid rootId root'
-                (hAsidEq ▸ hTablePost) hObjEq hAsidEq
-            exact ⟨rootId, root', hResolve'⟩
-      · have hWxF : perms.wxCompliant = false := by cases perms.wxCompliant <;> simp_all
-        simp only [hWxF, Bool.not_false, ite_true] at hStep
-        exact nomatch hStep
-
-/-- After a successful `vspaceUnmapPage`, `resolveAsidRoot` for the same ASID
-    returns the updated root. -/
-theorem vspaceUnmapPage_resolveAsidRoot_agreement
-    (st st' : SystemState)
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (hObjInv : st.objects.invExt)
-    (hAsidInv : ∀ (rootId : ObjId), (match st.objects[rootId]? with
-      | some (KernelObject.vspaceRoot oldRoot) => st.asidTable.erase oldRoot.asid
-      | _ => st.asidTable).invExt)
-    (hStep : vspaceUnmapPage asid vaddr st = .ok ((), st')) :
-    ∃ rootId root', resolveAsidRoot st' asid = some (rootId, root') := by
-  unfold vspaceUnmapPage at hStep
-  cases hResolve : resolveAsidRoot st asid with
-  | none => simp [hResolve] at hStep
-  | some pair =>
-      rcases pair with ⟨rootId, root⟩
-      cases hUnmapRoot : root.unmapPage vaddr with
-      | none => simp [hResolve, hUnmapRoot] at hStep
-      | some root' =>
-          have hStore : storeObject rootId (.vspaceRoot root') (recordPhysicalWrites st (mappingStore? st root' vaddr).toList) = .ok ((), st') := by
-            simpa [hResolve, hUnmapRoot] using hStep
-          rcases resolveAsidRoot_some_implies_obj st asid rootId root hResolve with ⟨_, _, hAsidRoot⟩
-          have hAsidPreserved : root'.asid = root.asid :=
-            VSpaceRoot.unmapPage_asid_eq root root' vaddr hUnmapRoot
-          have hObjEq : st'.objects[rootId]? = some (.vspaceRoot root') :=
-            storeObject_objects_eq (recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStore
-          have hTablePost : st'.asidTable[root'.asid]? = some rootId :=
-            storeObject_asidTable_vspaceRoot (recordPhysicalWrites st _) st' rootId root' (hAsidInv rootId) hStore
-          have hAsidEq : root'.asid = asid := hAsidPreserved.trans hAsidRoot
-          have hResolve' : resolveAsidRoot st' asid = some (rootId, root') :=
-            resolveAsidRoot_of_asidTable_entry st' asid rootId root'
-              (hAsidEq ▸ hTablePost) hObjEq hAsidEq
-          exact ⟨rootId, root', hResolve'⟩
-
--- ============================================================================
--- AK3-B.5 (A-H01 / HIGH): W^X four-layer defense composition theorem
--- ============================================================================
-
 /-- AK3-B.5: Any successful `VSpaceRoot.mapPage` provably has W^X-compliant
     permissions. This is the propositional expression of the fact that the
     L2 (VSpaceRoot.mapPage) gate rejects W+X before mutating the HashMap. -/
@@ -1300,6 +1083,8 @@ theorem wxInvariant_fourLayer_defense
     hAsidInv hAsidK hMappingsWF hStep
   -- wxExclusiveInvariant is the 4th conjunct of vspaceInvariantBundle
   exact hBundle.2.2.2.1
+
+
 
 end SeLe4n.Kernel.Architecture
 

@@ -698,10 +698,6 @@ theorem composedNI_two_steps
     hObjInvMid₁ hObjInvMid₂ hIdxCompleteMid₁ hIdxCompleteMid₂ hObjSetInvMid₁ hObjSetInvMid₂
     hBindMid₁ hBindMid₂ hStep₂
 
--- ============================================================================
--- AE1-G2: Projection-preserving operations preserve low-equivalence
--- ============================================================================
-
 /-- AE1-G2: If an operation preserves the observer's projection on both runs,
 then low-equivalence is preserved. This is the shared compositional pattern
 for all capability-only dispatch arms and any other projection-preserving
@@ -718,6 +714,7 @@ theorem projPreserving_preserves_lowEquivalent
     (hProj₂ : projectState ctx observer s₂' = projectState ctx observer s₂) :
     lowEquivalent ctx observer s₁' s₂' := by
   unfold lowEquivalent; rw [hProj₁, hProj₂]; exact hLow
+
 
 -- ============================================================================
 -- V6-D (M-IF-2): NI deployment requirements — LabelingContextValid
@@ -1694,15 +1691,6 @@ theorem niStepCoverage_operational :
     | .registerServiceChecked | .revokeServiceChecked | .serviceQueryChecked
     | .endpointCallWithDonationHigh | .endpointReplyWithReversionHigh
     | .handleInterrupt => decide
-
-/-- V6-I5: No two distinct `KernelOperation` variants share the same
-    NI constructor name, confirming the mapping is injective (1:1). -/
-theorem niStepCoverage_injective :
-    ∀ op₁ op₂ : KernelOperation,
-    kernelOperationNiConstructor op₁ = kernelOperationNiConstructor op₂ →
-    op₁ = op₂ := by
-  intro op₁ op₂ hEq
-  cases op₁ <;> cases op₂ <;> (first | rfl | simp [kernelOperationNiConstructor] at hEq)
 
 /-- V6-I5: The number of distinct NI constructor names matches the
     KernelOperation count (36), confirming surjective coverage. -/

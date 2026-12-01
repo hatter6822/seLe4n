@@ -385,41 +385,6 @@ theorem candidacyNotGained_of_eq {pre post : SystemState} {t : SeLe4n.ThreadId}
     (h : budgetEligibleView pre t = budgetEligibleView post t) :
     candidacyNotGained pre post t := fun hq => h.trans hq
 
-/-- No thread gains candidacy when every binding stays put and no context's
-budget goes from empty to positive. -/
-theorem candidacyNotGained_of_budget_mono {pre post : SystemState}
-    (hT : ∀ t, (post.getTcb? t).map TCB.schedContextBinding =
-      (pre.getTcb? t).map TCB.schedContextBinding)
-    (hSc : ∀ sc, (post.getSchedContext? sc).map (·.budgetRemaining.isPositive) = some true →
-      (pre.getSchedContext? sc).map (·.budgetRemaining.isPositive) = some true)
-    (t : SeLe4n.ThreadId) : candidacyNotGained pre post t := by
-  intro h
-  have hB := hT t
-  unfold budgetEligibleView at h ⊢
-  cases hq : post.getTcb? t with
-  | none => rw [hq] at h; cases h
-  | some b =>
-    cases hp : pre.getTcb? t with
-    | none => rw [hq, hp] at hB; cases hB
-    | some a =>
-      rw [hq, hp] at hB
-      rw [hq] at h
-      simp only [Option.map_some, Option.some.injEq] at hB h ⊢
-      unfold hasSufficientBudget at h ⊢
-      rw [hB] at h
-      cases hA : a.schedContextBinding with
-      | unbound => rfl
-      | bound sc =>
-        rw [hA] at h; simp only at h ⊢
-        have := hSc sc
-        cases hq' : post.getSchedContext? sc <;> cases hp' : pre.getSchedContext? sc <;>
-          simp_all
-      | donated sc o =>
-        rw [hA] at h; simp only at h ⊢
-        have := hSc sc
-        cases hq' : post.getSchedContext? sc <;> cases hp' : pre.getSchedContext? sc <;>
-          simp_all
-
 theorem coreDecisionUnstaled_refl (st : SystemState) (c : CoreId) :
     coreDecisionUnstaled st st c :=
   ⟨fun _ h => ⟨h, rfl, candidacyNotGained_refl st _⟩, rfl, fun t _ => schedKeyNotWeakened_refl st t⟩
@@ -659,14 +624,6 @@ theorem hasSufficientBudget_congr {st st' : SystemState} {a b : TCB}
 @[simp] theorem budgetEligibleView_scheduler (st : SystemState) (s : SchedulerState)
     (t : SeLe4n.ThreadId) :
     budgetEligibleView { st with scheduler := s } t = budgetEligibleView st t := rfl
-
-/-- Budget eligibility reads the object store alone. -/
-theorem budgetEligibleView_of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects)
-    (t : SeLe4n.ThreadId) : budgetEligibleView st' t = budgetEligibleView st t := by
-  have hT : st'.getTcb? t = st.getTcb? t := by unfold SystemState.getTcb?; rw [h]
-  have hS : hasSufficientBudget st' = hasSufficientBudget st := funext fun _ =>
-    hasSufficientBudget_congr (fun sc => by unfold SystemState.getSchedContext?; rw [h]) rfl
-  unfold budgetEligibleView; rw [hT, hS]
 
 /-- WS-ZA ZA4.5: the run-queue links are no thread's budget eligibility. -/
 theorem budgetEligibleView_of_objectsAgreeOffRunLinks {st st' : SystemState}
@@ -1262,10 +1219,6 @@ theorem keyInputsEq_storeObject {st st' : SystemState} {oid : SeLe4n.ObjId}
   · subst hEq; rw [storeObject_objects_eq st st' k obj hObjInv hStore]; exact hKey
   · rw [storeObject_objects_ne st st' oid k obj hEq hObjInv hStore]
 
-/-- The scheduler record is no key input. -/
-theorem keyInputsEq_with_scheduler (st : SystemState) (s : SchedulerState) :
-    keyInputsEq st { st with scheduler := s } := fun _ => rfl
-
 /-- WS-ZA ZA4.5: two slots that agree off the run-queue links and name the same
 run-queue core carry the same key inputs. -/
 theorem keyInputsOf_eq_of_offRunLinks {a b : Option KernelObject}
@@ -1771,9 +1724,6 @@ theorem stepCovers_trans {e : CoreId} {a b d : SystemState}
    residentKeptOffCore_trans h₁.4 h₂.4, banksKeptOffCore_trans h₁.5 h₂.5,
    residentTcbKeptOffCore_trans h₁.6 h₂.6 h₂.4⟩
 
-theorem stepCovers_of_eq {e : CoreId} {pre post : SystemState} (h : post = pre) :
-    stepCovers e pre post := h ▸ stepCovers_refl e pre
-
 /-- **A step that moves no key input, no remote slot and no remote flag down
 covers.**  The discharge for every object-only step. -/
 theorem stepCovers_of_frame {e : CoreId} {pre post : SystemState}
@@ -1945,72 +1895,5 @@ theorem chooseBestRunnableEffective_eq_of_views {st st' : SystemState}
       exact chooseBestRunnableEffective_eq_of_views rest best hRest
     · simp only [ha, hb, hEl a b ha hb, hasSufficientBudget_eq_of_budgetEligibleView ha hb hE, hR]
       exact chooseBestRunnableEffective_eq_of_views rest _ hRest
-
-/-- The domain-filtered scan reads the views and the active domain alone (the
-filter reads the domain the key view carries). -/
-theorem chooseBestRunnableInDomainEffective_eq_of_views {st st' : SystemState}
-    (l : List SeLe4n.ThreadId) (dom : SeLe4n.DomainId)
-    (best : Option (SeLe4n.ThreadId × SeLe4n.Priority × SeLe4n.Deadline))
-    (h : ∀ t ∈ l, schedKeyView st' t = schedKeyView st t ∧
-      budgetEligibleView st' t = budgetEligibleView st t) :
-    chooseBestRunnableInDomainEffective st' l dom best =
-      chooseBestRunnableInDomainEffective st l dom best := by
-  unfold chooseBestRunnableInDomainEffective
-  refine chooseBestRunnableEffective_eq_of_views l best fun t ht => ⟨(h t ht).1, (h t ht).2, ?_⟩
-  intro a b ha hb
-  rcases schedKeyView_eq_cases (h t ht).1 with ⟨ha', -⟩ | ⟨a', b', ha', hb', -, hD⟩
-  · rw [ha] at ha'; cases ha'
-  · rw [ha] at ha'; rw [hb] at hb'; cases ha'; cases hb'; rw [hD]
-
-/-- **Core `c`'s selection reads the views**: equal walks, an equal active
-domain, and walked threads equal on both views give the same choice. -/
-theorem chooseThreadEffectiveOnCore_eq_of_views {st st' : SystemState} {c : CoreId}
-    (hMax : st'.runMaxBucketWalk c = st.runMaxBucketWalk c)
-    (hAll : st'.runQueueWalk c = st.runQueueWalk c)
-    (hDom : st'.scheduler.activeDomainOnCore c = st.scheduler.activeDomainOnCore c)
-    (hV : ∀ t, (t ∈ st.runMaxBucketWalk c ∨ t ∈ st.runQueueWalk c) →
-      schedKeyView st' t = schedKeyView st t ∧
-        budgetEligibleView st' t = budgetEligibleView st t) :
-    chooseThreadEffectiveOnCore st' c = chooseThreadEffectiveOnCore st c := by
-  unfold chooseThreadEffectiveOnCore chooseBestInWalksEffective
-  rw [hMax, hAll, hDom,
-    chooseBestRunnableInDomainEffective_eq_of_views _ _ _ fun t ht => hV t (Or.inl ht),
-    chooseBestRunnableInDomainEffective_eq_of_views (st.runQueueWalk c) _ _
-      fun t ht => hV t (Or.inr ht)]
-
-/-- **The preemption gate reads the key views** of the current thread and the
-candidate. -/
-theorem candidateOutranksCurrentOnCore_eq_of_views {st st' : SystemState} {c : CoreId}
-    {tid : SeLe4n.ThreadId}
-    (hCur : st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c)
-    (hCurV : ∀ t, st.scheduler.currentOnCore c = some t → schedKeyView st' t = schedKeyView st t)
-    (hTid : schedKeyView st' tid = schedKeyView st tid) :
-    candidateOutranksCurrentOnCore st' c tid = candidateOutranksCurrentOnCore st c tid := by
-  unfold candidateOutranksCurrentOnCore
-  rw [hCur]
-  cases hc : st.scheduler.currentOnCore c with
-  | none => rfl
-  | some cur =>
-    rcases schedKeyView_eq_cases (hCurV cur hc) with ⟨ha, hb⟩ | ⟨a, b, ha, hb, hR, -⟩
-    · simp only [ha, hb]
-    · rcases schedKeyView_eq_cases hTid with ⟨ha', hb'⟩ | ⟨a', b', ha', hb', hR', -⟩
-      · simp only [ha, hb, ha', hb']
-      · simp only [ha, hb, ha', hb', hR, hR']
-
-/-- **The domain-drop check reads the current thread's key view.** -/
-theorem currentOutsideActiveDomainOnCore_eq_of_views {st st' : SystemState} {c : CoreId}
-    (hCur : st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c)
-    (hCurV : ∀ t, st.scheduler.currentOnCore c = some t → schedKeyView st' t = schedKeyView st t)
-    (hDom : st'.scheduler.activeDomainOnCore c = st.scheduler.activeDomainOnCore c) :
-    currentOutsideActiveDomainOnCore st' c = currentOutsideActiveDomainOnCore st c := by
-  unfold currentOutsideActiveDomainOnCore
-  rw [hCur, hDom]
-  cases hc : st.scheduler.currentOnCore c with
-  | none => rfl
-  | some cur =>
-    rcases schedKeyView_eq_cases (hCurV cur hc) with ⟨ha, hb⟩ | ⟨a, b, ha, hb, -, hD⟩
-    · simp only [ha, hb]
-    · simp only [ha, hb, hD]
-
 
 end SeLe4n.Kernel
