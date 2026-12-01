@@ -205,15 +205,6 @@ theorem architecture_assumptions_index :
   intro a
   cases a <;> exact ⟨_, rfl⟩
 
-/-- AN6-B: Inventory-vs-consumer-index agreement witness. Every entry of
-    `assumptionInventory` appears in `archAssumptionConsumer`'s domain
-    (trivially, since both are total over `ArchAssumption`). This is kept
-    as a documentation anchor; removing one list entry without the other
-    is still caught by `architecture_assumptions_index`. -/
-theorem archAssumptionConsumer_covers_inventory :
-    ∀ a ∈ assumptionInventory, ∃ n : Lean.Name, archAssumptionConsumer a = n :=
-  fun a _ => architecture_assumptions_index a
-
 /-- AN6-B: Full pairwise distinctness of the 5 consumer names — C(5,2) = 10
     inequalities — verifies no two `ArchAssumption` constructors map to
     the same consuming theorem. Catches the "two constructors happen to

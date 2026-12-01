@@ -427,18 +427,6 @@ theorem propagatePipChainCrossCore_replyViews_eq (st : SystemState) (t : SeLe4n.
     | none => exact hV
     | some s => exact (ih _ s hB).trans hV
 
-theorem propagatePriorityInheritance_replyViews_eq (st : SystemState) (t : SeLe4n.ThreadId)
-    (fuel : Nat) (hInv : st.objects.invExt) :
-    (PriorityInheritance.propagatePriorityInheritance st t fuel).replyViews = st.replyViews := by
-  induction fuel generalizing st t with
-  | zero => rfl
-  | succ n ih =>
-    unfold PriorityInheritance.propagatePriorityInheritance
-    have hB := updatePipBoostOnCore_preserves_objects_invExt st Concurrency.bootCoreId t hInv
-    cases blockingServer st t with
-    | none => exact updatePipBoost_replyViews_eq st t hInv
-    | some s => exact (ih _ s hB).trans (updatePipBoost_replyViews_eq st t hInv)
-
 theorem revertPriorityInheritance_replyViews_eq (st : SystemState) (t : SeLe4n.ThreadId)
     (fuel : Nat) (hInv : st.objects.invExt) :
     (PriorityInheritance.revertPriorityInheritance st t fuel).replyViews = st.replyViews := by

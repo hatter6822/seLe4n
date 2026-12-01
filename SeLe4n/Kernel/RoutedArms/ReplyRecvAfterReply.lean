@@ -134,25 +134,6 @@ theorem replyRecvReceiveEndpoint_callerGate (ctx : LabelingContext)
       · rw [if_neg hR, if_neg hR]
         rfl
 
-/-- Where the receive's endpoint is refused on the entry state, the after-reply
-route runs exactly where the reply answers. -/
-theorem replyRecvRefusedOnEntry?_isSome_of_refused {ctx : LabelingContext}
-    {decoded : SyscallDecodeResult} {tid : SeLe4n.ThreadId} {tcb : TCB} {st : SystemState}
-    (hT : st.getObject? tid.toObjId = some (.tcb tcb)) {e : KernelError}
-    (hE : replyRecvReceiveEndpoint ctx (replyRecvCallerGate decoded tid tcb) tid st = .error e) :
-    (replyRecvRefusedOnEntry? ctx decoded tid st).isSome =
-      (replyRecvAnsweringReply? ctx (replyRecvCallerGate decoded tid tcb) decoded tid st).isSome := by
-  unfold replyRecvRefusedOnEntry?
-  rw [hT]
-  dsimp only
-  cases replyRecvAnsweringReply? ctx (replyRecvCallerGate decoded tid tcb) decoded tid st with
-  | none => rfl
-  | some q =>
-    obtain ⟨rid, c, b, g⟩ := q
-    dsimp only
-    rw [hE]
-    rfl
-
 /-- Where the receive's endpoint passes on the entry state, the after-reply
 route does not run. -/
 theorem replyRecvRefusedOnEntry?_of_ok {ctx : LabelingContext}
@@ -636,21 +617,6 @@ theorem replyRecvRoutedRefusal_eq (ctx : LabelingContext)
   noCapRefusalW_error_map noCap (entryReportPushOk 1) (replyRecvRoutedArmErrW tid rf)
     (replyRecvRoutedLookupRefusal ctx executingCore tid capWord rf root? long length extraCaps label)
     _ e s
-
-/-- The decoder on a refusal before the checked arm, its words `0`, is the
-operand route's report of the refusal on the state it carries. -/
-theorem replyRecvRoutedRefusal_zero (ctx : LabelingContext)
-    (executingCore : Concurrency.CoreId) (tid : SeLe4n.ThreadId) (capWord : UInt64)
-    (rf : SeLe4n.RegisterFile) (root? : Option Capability) (long : Bool)
-    (length extraCaps label : Nat)
-    (noCap : Bool) (e : KernelError) (s : SystemState) :
-    replyRecvRoutedRefusal ctx executingCore tid capWord rf root? long length extraCaps label
-        0 0 false 0 0 0 0 0 0 0 0 0 false 0 0 0 0 0 0 0 0 0 false noCap e s =
-      noCapRefusalW noCap (entryReportPushOk 1) (replyRecvRoutedArmErrW tid rf)
-        (replyRecvRoutedLookupRefusal ctx executingCore tid capWord rf root? long length extraCaps
-          label) (.error (e, s)) :=
-  replyRecvRoutedRefusal_eq ctx executingCore tid capWord rf root? long length extraCaps label
-    0 0 false 0 0 0 0 0 0 0 0 0 false 0 0 0 0 0 0 0 0 0 false noCap e s
 
 /-- **The routed reply-receive's operand arm**: the continuation-form arm
 (`replyRecvOperandArmThenTaintKE`) over the short or long checked arm

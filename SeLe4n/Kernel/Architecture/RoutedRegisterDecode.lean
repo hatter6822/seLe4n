@@ -855,36 +855,6 @@ theorem registerRoutedSyscall_send_length
         (rcases unroutedSyscall_eq h with h' | ⟨h', -⟩ <;> cases h'; done))
   · cases h
 
-/-- A routed call's message fits the layout's message registers. -/
-theorem registerRoutedSyscall_call_length
-    (layout : SyscallRegisterLayout) (regs : RegisterFile) (regCount : Nat)
-    (capAddr : CPtr) (msgInfo : MessageInfo)
-    (h : registerRoutedSyscall opCode layout regs regCount = .call capAddr msgInfo) :
-    msgInfo.length ≤ layout.msgRegs.size := by
-  unfold registerRoutedSyscall at h
-  split at h
-  · unfold registerRoutedSyscallOf at h
-    simp only [routedShortTail_eq, routedLongTail_eq, decodeMsgInfoWord_readReg] at h
-    rcases hM : decodeMsgInfo (readReg regs layout.msgInfoReg) with e | mi
-    · simp only [hM] at h; cases h
-    simp only [hM] at h
-    by_cases hLen : mi.length ≤ layout.msgRegs.size ∨
-        syscallNumberReadsOverflow opCode = false
-    · rw [if_pos hLen] at h
-      repeat' (first | (cases h; done) | split at h |
-        (rcases unroutedSyscall_eq h with h' | ⟨h', -⟩ <;> cases h'; done))
-      cases h
-      rcases hLen with hLen | hNo
-      · exact hLen
-      · simp only [‹opCode = SyscallId.call.toNat›,
-          syscallNumberReadsOverflow, SyscallId.ofNat_toNat, syscallReadsOverflow,
-          Bool.true_eq_false] at hNo
-    · rw [if_neg hLen] at h
-      replace hLen := (not_or.mp hLen).1
-      repeat' (first | (cases h; done) | split at h |
-        (rcases unroutedSyscall_eq h with h' | ⟨h', -⟩ <;> cases h'; done))
-  · cases h
-
 /-- The message info a route carries, if any. -/
 private def routeMsgInfo? : RegisterRoutedSyscall → Option MessageInfo
   | .send _ mi | .call _ mi | .reply _ mi | .replyRecv _ mi | .sendLong _ mi
@@ -1335,27 +1305,5 @@ theorem registerRoutedSyscall_code_of_transferring {opCode : Nat}
     (h : registerRoutedSyscall opCode layout regs regCount = .transferring sid capAddr msgInfo) :
     opCode = sid.toNat :=
   (registerRoutedSyscall_code h).2.2.2.2.2.2.2.2 _ _ _ rfl
-
-/-- **A routed reply was routed under the reply's code**, short or long: the
-replier's own frame names the reply whatever a blocked sender's word would. -/
-theorem registerRoutedSyscall_code_of_reply {opCode : Nat} {layout : SyscallRegisterLayout}
-    {regs : RegisterFile} {regCount : Nat} {capAddr : CPtr} {msgInfo : MessageInfo}
-    (h : registerRoutedSyscall opCode layout regs regCount = .reply capAddr msgInfo ∨
-      registerRoutedSyscall opCode layout regs regCount = .replyLong capAddr msgInfo) :
-    opCode = SyscallId.reply.toNat := by
-  rcases h with h | h
-  · exact (registerRoutedSyscall_code h).2.2.2.2.1 _ _ rfl
-  · exact (registerRoutedSyscall_code h).2.2.2.2.2.1 _ _ rfl
-
-/-- **A routed reply-receive was routed under the reply-receive's code**, short
-or long. -/
-theorem registerRoutedSyscall_code_of_replyRecv {opCode : Nat} {layout : SyscallRegisterLayout}
-    {regs : RegisterFile} {regCount : Nat} {capAddr : CPtr} {msgInfo : MessageInfo}
-    (h : registerRoutedSyscall opCode layout regs regCount = .replyRecv capAddr msgInfo ∨
-      registerRoutedSyscall opCode layout regs regCount = .replyRecvLong capAddr msgInfo) :
-    opCode = SyscallId.replyRecv.toNat := by
-  rcases h with h | h
-  · exact (registerRoutedSyscall_code h).2.2.2.2.2.2.1 _ _ rfl
-  · exact (registerRoutedSyscall_code h).2.2.2.2.2.2.2.1 _ _ rfl
 
 end SeLe4n.Kernel.Architecture.RegisterDecode

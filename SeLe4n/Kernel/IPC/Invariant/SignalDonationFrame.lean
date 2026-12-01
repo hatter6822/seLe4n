@@ -96,17 +96,6 @@ theorem notificationWaitOnCore_consumed_schedLinkFrame {notifId : SeLe4n.ObjId}
       repeat' split at h
       all_goals simp_all
 
-/-- ...and so does the checked wait. -/
-theorem notificationWaitCrossCoreDispatchChecked_consumed_schedLinkFrame
-    {ctx : LabelingContext} {notifId : SeLe4n.ObjId} {tid : SeLe4n.ThreadId}
-    {c : Concurrency.CoreId} {st st1 : SystemState} {badge : SeLe4n.Badge}
-    (hInv : st.objects.invExt)
-    (h : notificationWaitCrossCoreDispatchChecked ctx notifId tid c st =
-      (st1, .ok (some badge))) :
-    SchedLinkFrame st st1 :=
-  notificationWaitOnCore_consumed_schedLinkFrame hInv
-    (notificationWaitCrossCoreDispatchChecked_ok_inner h)
-
 /-- **The state `completeSignalArm` donates on keeps every scheduling link of
 the state it was handed**: the consumption, then the badge register. -/
 theorem completeSignalArm_donationPre_schedLinkFrame {notifId : SeLe4n.ObjId}

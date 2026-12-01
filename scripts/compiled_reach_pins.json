@@ -2524,7 +2524,6 @@
   "_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.collectEntries.match_1.splitter",
   "_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome",
   "_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome.match_1.splitter",
-  "_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.foldl_countSome_eq.match_1.splitter",
   "_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.list_foldl_replicate_none_count.match_1.splitter",
   "_private.SeLe4n.Kernel.RobinHood.Bridge.0.SeLe4n.Kernel.RobinHood.list_fold_insertNoResize_size_le.match_1.splitter",
   "_private.SeLe4n.Kernel.SchedContext.Operations.0.SeLe4n.Kernel.SchedContextOps.foldl_collect_sum.match_1.splitter",

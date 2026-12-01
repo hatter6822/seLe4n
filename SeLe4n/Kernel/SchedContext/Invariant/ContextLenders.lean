@@ -220,36 +220,6 @@ theorem contextLendersLabelsEqual_of_viewsAgree {ctx : LabelingContext} {st st' 
     contextLendersLabelsEqual ctx st' :=
   contextLendersLabelsEqual_of_shrink hInv (contextStacksShrink_of_viewsAgree h)
 
-/-- **The frame read on the objects**: a step after which every context and
-every reply object reads as it did, as far as the three views go, is a frame;
-in particular one that writes no context and no reply object. -/
-theorem contextStackViewsAgree_of_objects {st st' : SystemState}
-    (hSc : ∀ s, (st'.getSchedContext? s).map (·.scReply) = (st.getSchedContext? s).map (·.scReply))
-    (hRp : ∀ r, (st'.getReply? r).map (fun rep => (rep.prev, rep.caller)) =
-      (st.getReply? r).map (fun rep => (rep.prev, rep.caller)))
-    (hB : ∀ x : SeLe4n.ObjId, objBindingWords st'.objects[x]? = objBindingWords st.objects[x]?) :
-    contextStackViewsAgree st st' := by
-  refine ⟨fun s => ?_, fun r => ?_, fun r => ?_, hB⟩
-  · have := hSc s
-    unfold contextStackHead
-    cases h1 : st'.getSchedContext? s <;> cases h2 : st.getSchedContext? s <;>
-      simp only [h1, h2, Option.map_some, Option.map_none, Option.some.injEq, reduceCtorEq,
-        Option.bind_some, Option.bind_none] at this ⊢
-    exact this
-  · have := hRp r
-    unfold replyStackPrev
-    cases h1 : st'.getReply? r <;> cases h2 : st.getReply? r <;>
-      simp only [h1, h2, Option.map_some, Option.map_none, Option.some.injEq, reduceCtorEq,
-        Option.bind_some, Option.bind_none, Prod.mk.injEq] at this ⊢
-    exact this.1
-  · have := hRp r
-    unfold replyStackCaller
-    cases h1 : st'.getReply? r <;> cases h2 : st.getReply? r <;>
-      simp only [h1, h2, Option.map_some, Option.map_none, Option.some.injEq, reduceCtorEq,
-        Option.bind_some, Option.bind_none, Prod.mk.injEq] at this ⊢
-    exact this.2
-
-
 /-! ### The chain frame, read for the lenders -/
 
 theorem contextStackHead_eq_stackHead (st : SystemState) (s : SeLe4n.SchedContextId) :

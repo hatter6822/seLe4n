@@ -83,12 +83,6 @@ theorem buildCNodeRadix_radixWidth (rt : RHTable SeLe4n.Slot Capability)
 -- Q4-D4: buildCNodeRadix well-formedness
 -- ============================================================================
 
-/-- The built CNodeRadix is well-formed. -/
-theorem buildCNodeRadix_wf (rt : RHTable SeLe4n.Slot Capability)
-    (config : CNodeConfig) :
-    (buildCNodeRadix rt config).WF := by
-  exact (buildCNodeRadix rt config).wf_of_mk
-
 -- ============================================================================
 -- Q4-D6: CNode extraction helper
 -- ============================================================================
@@ -107,32 +101,6 @@ noncomputable def CNodeRadix.ofCNode (cn : CNode) : CNodeRadix :=
 def CNodeRadix.ofCNodeCells (cn : CNode) : CNodeRadix :=
   { radixWidth := cn.radixWidth, slots := cn.cells, hSlotSize := cn.cells_size }
 
-
--- ============================================================================
--- Q4-D7: buildCNodeRadix from empty RHTable
--- ============================================================================
-
-/-- Building from an empty RHTable yields an empty CNodeRadix. -/
-theorem buildCNodeRadix_empty_lookup (cap : Nat) (hCapGe4 : 4 ≤ cap)
-    (config : CNodeConfig) (slot : SeLe4n.Slot) :
-    (buildCNodeRadix (RHTable.empty cap hCapGe4) config).lookup slot = none := by
-  -- Use fold_preserves to show the result equals the initial empty tree
-  have hEq : (buildCNodeRadix (RHTable.empty cap hCapGe4) config).lookup slot =
-      (CNodeRadix.empty config.radixWidth).lookup slot := by
-    unfold buildCNodeRadix
-    congr 1
-    unfold RHTable.fold
-    rw [← Array.foldl_toList]
-    unfold RHTable.empty
-    simp only []
-    clear hCapGe4
-    induction cap with
-    | zero => rfl
-    | succ n ih =>
-      simp only [List.replicate_succ, List.foldl_cons]
-      exact ih
-  rw [hEq]
-  exact CNodeRadix.lookup_empty _ _
 
 -- ============================================================================
 -- Q4-D8: Unique radix index predicate
@@ -499,15 +467,5 @@ occupied entries are below that bound (`CNode.slots_get?_bounded`), so
 phantom keys has nothing left to check and is retired. -/
 def freezeCNodeSlots (cn : CNode) : CNodeRadix :=
   CNodeRadix.ofCNode cn
-
-/-- `freezeCNodeSlots` preserves radix width from the source CNode. -/
-theorem freezeCNodeSlots_radixWidth (cn : CNode) :
-    (freezeCNodeSlots cn).radixWidth = cn.radixWidth :=
-  buildCNodeRadix_radixWidth cn.slots (CNodeConfig.ofCNode cn)
-
-/-- `freezeCNodeSlots` produces a well-formed radix tree. -/
-theorem freezeCNodeSlots_wf (cn : CNode) :
-    (freezeCNodeSlots cn).WF :=
-  buildCNodeRadix_wf cn.slots (CNodeConfig.ofCNode cn)
 
 end SeLe4n.Kernel.RadixTree

@@ -109,12 +109,6 @@ theorem untypedSizeOf_tiles (e : Nat × Nat) (h : regionMapFits e = true) :
   unfold SeLe4n.pageBytes at h'
   omega
 
-/-- No address of an extension's reservation is in its untyped's part. -/
-theorem regionMap_clear_of_untyped (e : Nat × Nat) (a : Nat)
-    (h : regionMapBaseOf e ≤ a) : ¬ a < e.1 + untypedSizeOf e.2 := by
-  unfold regionMapBaseOf at h
-  omega
-
 /-! ## The root server's reservation (WS-SX SX5.1, decision D13)
 
 seL4's boot cuts one region out of free memory for the root task's own objects
@@ -190,12 +184,6 @@ def objId (r : RootServerReservation) (i : Nat) : SeLe4n.ObjId :=
 /-- The root CNode slot of object `i`'s capability. -/
 def cnodeSlot (r : RootServerReservation) (i : Nat) : SeLe4n.Slot :=
   SeLe4n.Slot.ofNat (r.frameSlot.toNat + i)
-
-/-- The reservation's four pages are distinct. -/
-theorem pageAddr_injective (r : RootServerReservation) {i j : Nat}
-    (h : (r.pageAddr i).toNat = (r.pageAddr j).toNat) : i = j := by
-  simp only [pageAddr, SeLe4n.PAddr.ofNat, SeLe4n.PAddr.toNat, SeLe4n.pageBytes] at h
-  omega
 
 /-- The reservation's four object ids are distinct. -/
 theorem objId_injective (r : RootServerReservation) {i j : Nat}

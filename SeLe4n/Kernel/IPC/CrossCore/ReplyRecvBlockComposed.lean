@@ -53,10 +53,6 @@ def answerGuardFrame (c : SeLe4n.ThreadId) (s' s : SystemState) : Prop :=
       ∃ t t', s.objects[c.toObjId]? = some (.tcb t) ∧ s'.objects[c.toObjId]? = some (.tcb t') ∧
         t'.ipcStateCode = t.ipcStateCode ∧ t'.pendingReceiveReplyCode = t.pendingReceiveReplyCode)
 
-theorem answerGuardFrame_of_offRunLinks {c : SeLe4n.ThreadId} {s' s : SystemState}
-    (hK : s'.objectsKeepFinds s) (h : s'.objectsAgreeOffRunLinks s) : answerGuardFrame c s' s :=
-  ⟨hK, fun x _ => h x, .inl (h _)⟩
-
 /-- A run-queue-only step, then a caller write: the frame composes. -/
 theorem answerGuardFrame.trans_offRunLinks {c : SeLe4n.ThreadId} {a b d : SystemState}
     (h₂ : answerGuardFrame c d b) (hK : b.objectsKeepFinds a) (h₁ : b.objectsAgreeOffRunLinks a) :

@@ -41,14 +41,6 @@ theorem bindPlacesParkedThread_runnable {s st : SystemState} {tid : SeLe4n.Threa
   simp only [Bool.and_eq_true] at h
   exact ⟨tcb, hT, TCB.runnable_of_isRunnable h.1.2⟩
 
-/-- A re-bucket of a thread its core's links queue (the guard the re-bucketing
-operations test, WS-ZA ZA4.5). -/
-theorem _root_.SeLe4n.Model.SystemState.RunQueueStage.runRequeueOnCore_of_queuedOn
-    (st : SystemState) (c : Concurrency.CoreId) (t : SeLe4n.ThreadId) (p : SeLe4n.Priority)
-    (h : st.queuedOn c t = true) : RunQueueStage st (st.runRequeueOnCore c t p) :=
-  SystemState.RunQueueStage.runRequeueOnCore _ _ _ _
-    ((SystemState.queuedOn_eq_runLinkOn _ _ _).symm.trans h)
-
 /-- The re-placement writes the contexts' release fields and the release
 queues alone. -/
 theorem releasePlace_runQueueFrameStage (st : SystemState) (c : Concurrency.CoreId)

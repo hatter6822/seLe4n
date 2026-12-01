@@ -297,42 +297,6 @@ theorem endpointSendDualChecked_NI
     s₂ hFlow hOverride] at hStep₂
   unfold lowEquivalent; rw [hProjection s₁ r₁ s₁' hStep₁, hProjection s₂ r₂ s₂' hStep₂]; exact hLow
 
-/-- WS-H8/H-07: If notificationSignalChecked succeeds, the resulting state
-transition preserves low-equivalence. -/
-theorem notificationSignalChecked_NI
-    (ctx : LabelingContext) (observer : IfObserver)
-    (notificationId : SeLe4n.ObjId) (signaler : SeLe4n.ThreadId)
-    (badge : SeLe4n.Badge)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hNtfnHigh : objectObservable ctx observer notificationId = false)
-    (hCoherent : ∀ tid : SeLe4n.ThreadId,
-        threadObservable ctx observer tid = false →
-        objectObservable ctx observer tid.toObjId = false)
-    (hWaiterDomain₁ : ∀ ntfn tid, s₁.objects[notificationId]? = some (.notification ntfn) →
-        ntfn.waitHead = some tid → threadObservable ctx observer tid = false)
-    (hSuccHigh₁ : ∀ t, notificationSignalSuccessor? s₁ notificationId = some t →
-        objectObservable ctx observer t.toObjId = false)
-    (hWaiterDomain₂ : ∀ ntfn tid, s₂.objects[notificationId]? = some (.notification ntfn) →
-        ntfn.waitHead = some tid → threadObservable ctx observer tid = false)
-    (hSuccHigh₂ : ∀ t, notificationSignalSuccessor? s₂ notificationId = some t →
-        objectObservable ctx observer t.toObjId = false)
-    (hObjInv₁ : s₁.objects.invExt)
-    (hObjInv₂ : s₂.objects.invExt)
-    (hStep₁ : notificationSignalChecked ctx notificationId signaler badge s₁ = .ok ((), s₁'))
-    (hStep₂ : notificationSignalChecked ctx notificationId signaler badge s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  have hFlow : securityFlowsTo (ctx.threadLabelOf signaler) (ctx.objectLabelOf notificationId) = true := by
-    cases h : securityFlowsTo (ctx.threadLabelOf signaler) (ctx.objectLabelOf notificationId) with
-    | false =>
-      have := notificationSignalChecked_flowDenied ctx notificationId signaler badge s₁ h
-      rw [this] at hStep₁; simp at hStep₁
-    | true => rfl
-  rw [notificationSignalChecked_eq_notificationSignal_when_allowed ctx notificationId signaler badge s₁ hFlow] at hStep₁
-  rw [notificationSignalChecked_eq_notificationSignal_when_allowed ctx notificationId signaler badge s₂ hFlow] at hStep₂
-  exact notificationSignal_preserves_lowEquivalent ctx observer notificationId badge
-    s₁ s₂ s₁' s₂' hLow hNtfnHigh hCoherent hWaiterDomain₁ hSuccHigh₁ hWaiterDomain₂ hSuccHigh₂ hObjInv₁ hObjInv₂ hStep₁ hStep₂
-
 /-- **A notification a hidden thread was admitted to is hidden.**
 
 The notification counterpart of `endpointObjectHigh_of_admittedThreadHigh`, and
@@ -419,23 +383,6 @@ private theorem cspaceCopyChecked_NI
   rw [cspaceCopyChecked_eq_cspaceCopy_when_allowed ctx src dst mask s₂ hFlow] at hStep₂
   unfold lowEquivalent; rw [hProjection s₁ s₁' hStep₁, hProjection s₂ s₂' hStep₂]; exact hLow
 
-/-- R5-A/M-01: cspaceMoveChecked NI — projection-based (internalized).
-Replaces the prior hypothesis-accepting version. -/
-theorem cspaceMoveChecked_NI
-    (ctx : LabelingContext) (observer : IfObserver)
-    (src dst : CSpaceAddr)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hProjection : ∀ t t', cspaceMove src dst t = .ok ((), t') →
-        projectState ctx observer t' = projectState ctx observer t)
-    (hStep₁ : cspaceMoveChecked ctx src dst s₁ = .ok ((), s₁'))
-    (hStep₂ : cspaceMoveChecked ctx src dst s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  have hFlow := enforcementSoundness_cspaceMoveChecked ctx src dst s₁ s₁' hStep₁
-  rw [cspaceMoveChecked_eq_cspaceMove_when_allowed ctx src dst s₁ hFlow] at hStep₁
-  rw [cspaceMoveChecked_eq_cspaceMove_when_allowed ctx src dst s₂ hFlow] at hStep₂
-  unfold lowEquivalent; rw [hProjection s₁ s₁' hStep₁, hProjection s₂ s₂' hStep₂]; exact hLow
-
 -- ============================================================================
 -- WS-H9: Scheduler NI proofs (Part A)
 -- ============================================================================
@@ -499,82 +446,6 @@ private theorem remove_rq_preserves_projection
   congr 1
   simp only [projectRunnable, SchedulerState.runnable, SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
   exact RunQueue.toList_filter_remove_neg _ tid _ hTidHigh
-
-/-- WS-H12b: Inserting a non-observable thread into the run queue preserves projection,
-provided the thread was not already in the queue. -/
-private theorem insert_rq_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
-    (tid : SeLe4n.ThreadId) (prio : Priority)
-    (hTidHigh : threadObservable ctx observer tid = false)
-    (hNotMem : ¬(tid ∈ (st.scheduler.runQueueOnCore bootCoreId))) :
-    projectState ctx observer
-        { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId ((st.scheduler.runQueueOnCore bootCoreId).insert tid prio) }
-      = projectState ctx observer st := by
-  simp only [projectState, projectCurrent, projectActiveDomain, projectDomainTimeRemaining,
-    projectDomainScheduleIndex, projectMachineRegs,
-    SchedulerState.setRunQueueOnCore_currentOnCore, SchedulerState.setRunQueueOnCore_activeDomainOnCore,
-    SchedulerState.setRunQueueOnCore_domainTimeRemainingOnCore,
-    SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore]
-  congr 1
-  simp only [projectRunnable, SchedulerState.runnable, SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
-  exact RunQueue.toList_filter_insert_neg _ _ _ _ hTidHigh hNotMem
-
-
-/-- WS-H12c: saveOutgoingContext produces a state whose non-objects, non-scheduler
-fields are identical to the original. -/
-private theorem saveOutgoingContext_machine (st : SystemState) :
-    (saveOutgoingContext st).machine = st.machine := by
-  unfold saveOutgoingContext
-  split
-  · rfl
-  · exact SystemState.updateTcb_machine _ _ _
-
-private theorem saveOutgoingContext_irqSignalLines (st : SystemState) :
-    (saveOutgoingContext st).irqSignalLines = st.irqSignalLines := by
-  unfold saveOutgoingContext
-  split
-  · rfl
-  · rw [SystemState.updateTcb_eq_objects_update]
-
-private theorem saveOutgoingContext_objectIndex (st : SystemState) :
-    (saveOutgoingContext st).objectIndex = st.objectIndex := by
-  unfold saveOutgoingContext
-  split
-  · rfl
-  · exact SystemState.updateTcb_objectIndex _ _ _
-
-/-- WS-H12c: saveOutgoingContext preserves projectObjects because
-projectKernelObject strips registerContext from TCBs. -/
-private theorem saveOutgoingContext_preserves_projectObjects
-    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState) (oid : SeLe4n.ObjId)
-    (hObjInv : st.objects.invExt) :
-    projectObjects ctx observer (saveOutgoingContext st) oid =
-    projectObjects ctx observer st oid := by
-  simp only [projectObjects, SystemState.getObject?]
-  split
-  · next hObs =>
-      unfold saveOutgoingContext
-      cases hCur : (st.scheduler.currentOnCore bootCoreId) with
-      | none => rfl
-      | some outTid =>
-          simp only
-          cases hOutT : st.getTcb? outTid with
-          | none => rw [SystemState.updateTcb_eq_self_of_none hOutT]
-          | some outTcb =>
-              have hOut : st.objects[outTid.toObjId]? = some (.tcb outTcb) :=
-                (SystemState.getTcb?_eq_some_iff st outTid outTcb).mp hOutT
-              rw [SystemState.updateTcb_eq_of_some hOutT]
-              dsimp only
-              simp only [Option.map]
-              simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
-              by_cases hEq : outTid.toObjId == oid
-              · simp only [hEq, ↓reduceIte, projectKernelObject]
-                have hEq' := beq_iff_eq.mp hEq
-                subst hEq'
-                have : st.objects.get? outTid.toObjId = st.objects[outTid.toObjId]? := (RHTable_getElem?_eq_get? st.objects outTid.toObjId).symm
-                rw [this]; simp only [hOut]
-              · simp [hEq]
-  · rfl
 
 /-- WS-H12c: saveOutgoingContext preserves the information-flow projection.
 The context save only modifies `registerContext` in one TCB. Since
@@ -778,14 +649,6 @@ private theorem restoreIncomingContext_preserves_projection
       | vspaceRoot _ => simp_all
       | untyped _ => simp_all
       | schedContext _ | reply _ | frame _ | pageTable _ => simp_all
-
-/-- WS-H12c: projectObjects depends only on the objects field. -/
-private theorem projectObjects_ext_objects
-    (ctx : LabelingContext) (observer : IfObserver) (s₁ s₂ : SystemState)
-    (hObjs : s₁.objects = s₂.objects) :
-    (fun oid => projectObjects ctx observer s₁ oid) =
-    (fun oid => projectObjects ctx observer s₂ oid) := by
-  ext oid; simp only [projectObjects, hObjs, SystemState.getObject?]
 
 /-- WS-H12c: saveOutgoingContext with a scheduler override preserves projection
 relative to the same scheduler override on the original state. -/
@@ -1023,26 +886,6 @@ theorem vspaceMapPage_preserves_projection
       exact storeObject_preserves_projection ctx observer
         (Architecture.recordPhysicalWrites st _) st' rootId _ hHigh hObjInv hStep
 
-/-- WS-H9: vspaceMapPage preserves low-equivalence. -/
-theorem vspaceMapPage_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hRootHigh₁ : ∀ rootId root, Architecture.resolveAsidRoot s₁ asid = some (rootId, root) →
-        objectObservable ctx observer rootId = false)
-    (hRootHigh₂ : ∀ rootId root, Architecture.resolveAsidRoot s₂ asid = some (rootId, root) →
-        objectObservable ctx observer rootId = false)
-    (hObjInv₁ : s₁.objects.invExt)
-    (hObjInv₂ : s₂.objects.invExt)
-    (hStep₁ : Architecture.vspaceMapPage asid vaddr paddr default s₁ = .ok ((), s₁'))
-    (hStep₂ : Architecture.vspaceMapPage asid vaddr paddr default s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [
-    vspaceMapPage_preserves_projection ctx observer asid vaddr paddr s₁ s₁' hRootHigh₁ hObjInv₁ hStep₁,
-    vspaceMapPage_preserves_projection ctx observer asid vaddr paddr s₂ s₂' hRootHigh₂ hObjInv₂ hStep₂]
-  exact hLow
-
 /-- WS-H9: vspaceUnmapPage at a non-observable VSpace root preserves projection. -/
 theorem vspaceUnmapPage_preserves_projection
     (ctx : LabelingContext) (observer : IfObserver)
@@ -1067,26 +910,6 @@ theorem vspaceUnmapPage_preserves_projection
       exact storeObject_preserves_projection ctx observer
         (Architecture.recordPhysicalWrites st _) st' rootId _ hHigh hObjInv hStep
 
-/-- WS-H9: vspaceUnmapPage preserves low-equivalence. -/
-theorem vspaceUnmapPage_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hRootHigh₁ : ∀ rootId root, Architecture.resolveAsidRoot s₁ asid = some (rootId, root) →
-        objectObservable ctx observer rootId = false)
-    (hRootHigh₂ : ∀ rootId root, Architecture.resolveAsidRoot s₂ asid = some (rootId, root) →
-        objectObservable ctx observer rootId = false)
-    (hObjInv₁ : s₁.objects.invExt)
-    (hObjInv₂ : s₂.objects.invExt)
-    (hStep₁ : Architecture.vspaceUnmapPage asid vaddr s₁ = .ok ((), s₁'))
-    (hStep₂ : Architecture.vspaceUnmapPage asid vaddr s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [
-    vspaceUnmapPage_preserves_projection ctx observer asid vaddr s₁ s₁' hRootHigh₁ hObjInv₁ hStep₁,
-    vspaceUnmapPage_preserves_projection ctx observer asid vaddr s₂ s₂' hRootHigh₂ hObjInv₂ hStep₂]
-  exact hLow
-
 /-- WS-H9: vspaceLookup is a read-only operation — it does not modify state. -/
 theorem vspaceLookup_preserves_state
     (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
@@ -1105,66 +928,6 @@ theorem vspaceLookup_preserves_state
       simp only [hLookup, Except.ok.injEq, Prod.mk.injEq] at hStep
       exact hStep.2.symm
 
--- WS-H9: vspaceLookup preserves low-equivalence (trivially, as read-only).
-/-- WS-I2/R-16: VSpace map preserves low-equivalence under optional memory
-ownership projection when the mapped physical address is non-observable. The
-operation updates only VSpace metadata, not machine memory, so projection
-preservation follows from the base theorem. -/
-theorem vspaceMapPage_preserves_lowEquivalent_memoryOwnedHigh
-    (ctx : LabelingContext) (observer : IfObserver)
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (_hOwnerHigh : ∀ mo dom,
-      ctx.memoryOwnership = some mo →
-      mo.regionOwner paddr = some dom →
-      securityFlowsTo (mo.domainLabelOf dom) observer.clearance = false)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hRootHigh₁ : ∀ rootId root, Architecture.resolveAsidRoot s₁ asid = some (rootId, root) →
-        objectObservable ctx observer rootId = false)
-    (hRootHigh₂ : ∀ rootId root, Architecture.resolveAsidRoot s₂ asid = some (rootId, root) →
-        objectObservable ctx observer rootId = false)
-    (hObjInv₁ : s₁.objects.invExt)
-    (hObjInv₂ : s₂.objects.invExt)
-    (hStep₁ : Architecture.vspaceMapPage asid vaddr paddr default s₁ = .ok ((), s₁'))
-    (hStep₂ : Architecture.vspaceMapPage asid vaddr paddr default s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  exact vspaceMapPage_preserves_lowEquivalent ctx observer asid vaddr paddr
-    s₁ s₂ s₁' s₂' hLow hRootHigh₁ hRootHigh₂ hObjInv₁ hObjInv₂ hStep₁ hStep₂
-
-/-- WS-I2/R-16: VSpace unmap preserves low-equivalence under optional memory
-ownership projection. Unmapping mutates VSpace metadata only. -/
-theorem vspaceUnmapPage_preserves_lowEquivalent_memoryOwnedHigh
-    (ctx : LabelingContext) (observer : IfObserver)
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (_hOwnerHigh : ∀ mo paddr dom,
-      ctx.memoryOwnership = some mo →
-      mo.regionOwner paddr = some dom →
-      securityFlowsTo (mo.domainLabelOf dom) observer.clearance = false)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hRootHigh₁ : ∀ rootId root, Architecture.resolveAsidRoot s₁ asid = some (rootId, root) →
-        objectObservable ctx observer rootId = false)
-    (hRootHigh₂ : ∀ rootId root, Architecture.resolveAsidRoot s₂ asid = some (rootId, root) →
-        objectObservable ctx observer rootId = false)
-    (hObjInv₁ : s₁.objects.invExt)
-    (hObjInv₂ : s₂.objects.invExt)
-    (hStep₁ : Architecture.vspaceUnmapPage asid vaddr s₁ = .ok ((), s₁'))
-    (hStep₂ : Architecture.vspaceUnmapPage asid vaddr s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  exact vspaceUnmapPage_preserves_lowEquivalent ctx observer asid vaddr
-    s₁ s₂ s₁' s₂' hLow hRootHigh₁ hRootHigh₂ hObjInv₁ hObjInv₂ hStep₁ hStep₂
-
-theorem vspaceLookup_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (s₁ s₂ s₁' s₂' : SystemState) (p₁ p₂ : SeLe4n.PAddr)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hStep₁ : Architecture.vspaceLookup asid vaddr s₁ = .ok (p₁, s₁'))
-    (hStep₂ : Architecture.vspaceLookup asid vaddr s₂ = .ok (p₂, s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  have h₁ := vspaceLookup_preserves_state s₁ asid vaddr p₁ s₁' hStep₁
-  have h₂ := vspaceLookup_preserves_state s₂ asid vaddr p₂ s₂' hStep₂
-  subst h₁; subst h₂; exact hLow
 
 -- ============================================================================
 -- WS-H9: CSpace NI proofs (Part C)
@@ -1198,22 +961,6 @@ theorem cspaceDeleteSlot_preserves_projection
       (by rw [spliceDeletedCdtNode, SystemState.cdtSplice_irqSignalLines])
   rw [hLeaf]
   exact cspaceDeleteSlotCore_preserves_projection ctx observer addr st stC hAddrHigh hObjInv hCore
-
-/-- WS-H9: cspaceDeleteSlot preserves low-equivalence. -/
-private theorem cspaceDeleteSlot_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (addr : CSpaceAddr) (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hAddrHigh : objectObservable ctx observer addr.cnode = false)
-    (hObjInv₁ : s₁.objects.invExt)
-    (hObjInv₂ : s₂.objects.invExt)
-    (hStep₁ : cspaceDeleteSlot addr s₁ = .ok ((), s₁'))
-    (hStep₂ : cspaceDeleteSlot addr s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [
-    cspaceDeleteSlot_preserves_projection ctx observer addr s₁ s₁' hAddrHigh hObjInv₁ hStep₁,
-    cspaceDeleteSlot_preserves_projection ctx observer addr s₂ s₂' hAddrHigh hObjInv₂ hStep₂]
-  exact hLow
 
 /-- cspaceRevoke at a non-observable CNode preserves projection.
 Extracted as a standalone theorem for compositional reasoning. -/
@@ -1289,23 +1036,6 @@ theorem cspaceCopy_preserves_projection
     cspaceInsertSlot_preserves_projection ctx observer dst (cap.maskRights mask).withoutMapping st stIns hDstHigh
       hObjInv hInsert]
 
-/-- WS-H9: cspaceCopy preserves low-equivalence. -/
-private theorem cspaceCopy_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (src dst : CSpaceAddr) (mask : AccessRightSet) (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hSrcHigh : objectObservable ctx observer src.cnode = false)
-    (hDstHigh : objectObservable ctx observer dst.cnode = false)
-    (hObjInv₁ : s₁.objects.invExt)
-    (hObjInv₂ : s₂.objects.invExt)
-    (hStep₁ : cspaceCopy src dst mask s₁ = .ok ((), s₁'))
-    (hStep₂ : cspaceCopy src dst mask s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [
-    cspaceCopy_preserves_projection ctx observer src dst mask s₁ s₁' hSrcHigh hDstHigh hObjInv₁ hStep₁,
-    cspaceCopy_preserves_projection ctx observer src dst mask s₂ s₂' hSrcHigh hDstHigh hObjInv₂ hStep₂]
-  exact hLow
-
 /-- WS-H9: cspaceMove at non-observable CNodes preserves projection. -/
 theorem cspaceMove_preserves_projection
     (ctx : LabelingContext) (observer : IfObserver)
@@ -1353,23 +1083,6 @@ theorem cspaceMove_preserves_projection
               (cspaceDeleteSlotCore_invExt stIns stDel src hObjInvIns hDelete),
             cspaceDeleteSlotCore_preserves_projection ctx observer src stIns stDel hSrcHigh hObjInvIns hDelete,
             cspaceInsertSlot_preserves_projection ctx observer dst cap st stIns hDstHigh hObjInv hInsert]
-
-/-- WS-H9: cspaceMove preserves low-equivalence. -/
-private theorem cspaceMove_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (src dst : CSpaceAddr) (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hSrcHigh : objectObservable ctx observer src.cnode = false)
-    (hDstHigh : objectObservable ctx observer dst.cnode = false)
-    (hObjInv₁ : s₁.objects.invExt)
-    (hObjInv₂ : s₂.objects.invExt)
-    (hStep₁ : cspaceMove src dst s₁ = .ok ((), s₁'))
-    (hStep₂ : cspaceMove src dst s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [
-    cspaceMove_preserves_projection ctx observer src dst s₁ s₁' hSrcHigh hDstHigh hObjInv₁ hStep₁,
-    cspaceMove_preserves_projection ctx observer src dst s₂ s₂' hSrcHigh hDstHigh hObjInv₂ hStep₂]
-  exact hLow
 
 -- ============================================================================
 -- WS-H9: IPC NI proofs (Part B)
@@ -2469,32 +2182,6 @@ theorem endpointReply_preserves_projection
         simp at hStep
     | _ => simp [hIpc] at hStep
 
-/-- WS-H9: endpointReply preserves low-equivalence. -/
-theorem endpointReply_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (replier target : SeLe4n.ThreadId) (msg : IpcMessage)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hTargetHigh : threadObservable ctx observer target = false)
-    (hTargetObjHigh : objectObservable ctx observer target.toObjId = false)
-    (hObjInv₁ : s₁.objects.invExt)
-    (hObjInv₂ : s₂.objects.invExt)
-    (hIdxComplete₁ : ∀ oid, s₁.objects[oid]? ≠ none →
-        s₁.objectIndexSet.contains oid = true)
-    (hIdxComplete₂ : ∀ oid, s₂.objects[oid]? ≠ none →
-        s₂.objectIndexSet.contains oid = true)
-    (hObjSetInv₁ : s₁.objectIndexSet.table.invExt)
-    (hObjSetInv₂ : s₂.objectIndexSet.table.invExt)
-    (hStep₁ : endpointReply replier target msg s₁ = .ok ((), s₁'))
-    (hStep₂ : endpointReply replier target msg s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [
-    endpointReply_preserves_projection ctx observer replier target msg s₁ s₁' hTargetHigh
-      hTargetObjHigh hObjInv₁ hIdxComplete₁ hObjSetInv₁ hStep₁,
-    endpointReply_preserves_projection ctx observer replier target msg s₂ s₂' hTargetHigh
-      hTargetObjHigh hObjInv₂ hIdxComplete₂ hObjSetInv₂ hStep₂]
-  exact hLow
-
 -- ============================================================================
 -- WS-H8/H9: endpointReceiveDualChecked NI bridge + IPC NI completion
 -- ============================================================================
@@ -2985,100 +2672,9 @@ theorem endpointReplyRecv_preserves_projection
     | ready | blockedOnSend _ | blockedOnReceive _ | blockedOnNotification _ | blockedOnCall _ =>
       simp [hIpc] at hStep
 
-/-- R5-A/M-01: endpointReceiveDualChecked NI — projection-based (internalized). -/
-theorem endpointReceiveDualChecked_NI
-    (ctx : LabelingContext) (observer : IfObserver)
-    (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.ThreadId)
-    (replyId : Option SeLe4n.ReplyId)
-    (s₁ s₂ : SystemState) (r₁ r₂ : SeLe4n.ThreadId)
-    (s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hProjection : ∀ t t' (r : SeLe4n.ThreadId),
-        endpointReceiveDual endpointId receiver replyId t = .ok (r, t') →
-        projectState ctx observer t' = projectState ctx observer t)
-    (hStep₁ : endpointReceiveDualChecked ctx endpointId receiver replyId s₁ = .ok (r₁, s₁'))
-    (hStep₂ : endpointReceiveDualChecked ctx endpointId receiver replyId s₂ = .ok (r₂, s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  -- WS-SM SM8.C: the rewrite needs the endpoint override as well as the lattice
-  -- check, and the gate-level soundness theorem carries both.
-  have hGate := enforcementSoundness_endpointReceiveDualChecked_gate ctx endpointId receiver
-    replyId s₁ r₁ s₁' hStep₁
-  have hFlow := (Bool.and_eq_true _ _ ▸ hGate).1
-  have hOverride := endpointFlowGate_implies_override ctx endpointId _ _ hGate
-  rw [endpointReceiveDualChecked_eq_endpointReceiveDual_when_allowed ctx endpointId receiver
-    replyId s₁ hFlow hOverride] at hStep₁
-  rw [endpointReceiveDualChecked_eq_endpointReceiveDual_when_allowed ctx endpointId receiver
-    replyId s₂ hFlow hOverride] at hStep₂
-  unfold lowEquivalent; rw [hProjection s₁ s₁' r₁ hStep₁, hProjection s₂ s₂' r₂ hStep₂]; exact hLow
-
-/-- R5-A/M-01: endpointReceiveDual NI — projection-based (internalized). -/
-theorem endpointReceiveDual_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.ThreadId)
-    (replyId : Option SeLe4n.ReplyId)
-    (s₁ s₂ : SystemState) (sender₁ sender₂ : SeLe4n.ThreadId)
-    (s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hProjection : ∀ t t' (r : SeLe4n.ThreadId),
-        endpointReceiveDual endpointId receiver replyId t = .ok (r, t') →
-        projectState ctx observer t' = projectState ctx observer t)
-    (hStep₁ : endpointReceiveDual endpointId receiver replyId s₁ = .ok (sender₁, s₁'))
-    (hStep₂ : endpointReceiveDual endpointId receiver replyId s₂ = .ok (sender₂, s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [hProjection s₁ s₁' sender₁ hStep₁, hProjection s₂ s₂' sender₂ hStep₂]; exact hLow
-
-/-- R5-A/M-01: endpointCall NI — projection-based (internalized). -/
-theorem endpointCall_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId)
-    (payload : SendPayload)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hProjection : ∀ t t', endpointCall endpointId caller payload t = .ok ((), t') →
-        projectState ctx observer t' = projectState ctx observer t)
-    (hStep₁ : endpointCall endpointId caller payload s₁ = .ok ((), s₁'))
-    (hStep₂ : endpointCall endpointId caller payload s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [hProjection s₁ s₁' hStep₁, hProjection s₂ s₂' hStep₂]; exact hLow
-
-/-- R5-A/M-01: endpointReplyRecv NI — projection-based (internalized). -/
-theorem endpointReplyRecv_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (endpointId : SeLe4n.ObjId)
-    (replierReceiver replyTarget : SeLe4n.ThreadId)
-    (replyMsg : IpcMessage) (replyId : Option SeLe4n.ReplyId)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hProjection : ∀ t t',
-        endpointReplyRecv endpointId replierReceiver replyTarget replyMsg replyId t = .ok ((), t') →
-        projectState ctx observer t' = projectState ctx observer t)
-    (hStep₁ : endpointReplyRecv endpointId replierReceiver replyTarget replyMsg replyId s₁ = .ok ((), s₁'))
-    (hStep₂ : endpointReplyRecv endpointId replierReceiver replyTarget replyMsg replyId s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [hProjection s₁ s₁' hStep₁, hProjection s₂ s₂' hStep₂]; exact hLow
-
 -- ============================================================================
 -- WS-H9: Scheduler compound operation NI proofs
 -- ============================================================================
-
-/-- WS-H9: rotateToBack a non-observable thread preserves projection.
-`rotateToBack` changes run queue ordering but `projectRunnable` filters by
-`threadObservable`, so non-observable threads are invisible in the projected list. -/
-private theorem rotateToBack_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
-    (tid : SeLe4n.ThreadId)
-    (hTidHigh : threadObservable ctx observer tid = false) :
-    projectState ctx observer
-        { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId ((st.scheduler.runQueueOnCore bootCoreId).rotateToBack tid) }
-      = projectState ctx observer st := by
-  simp only [projectState, projectCurrent, projectActiveDomain, projectDomainTimeRemaining,
-    projectDomainScheduleIndex, projectMachineRegs,
-    SchedulerState.setRunQueueOnCore_currentOnCore, SchedulerState.setRunQueueOnCore_activeDomainOnCore,
-    SchedulerState.setRunQueueOnCore_domainTimeRemainingOnCore,
-    SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore]
-  congr 1
-  simp only [projectRunnable, SchedulerState.runnable, SchedulerState.setRunQueueOnCore_runQueueOnCore_self,
-    RunQueue.toList_filter_rotateToBack_neg _ _ _ hTidHigh]
 
 /-- WS-H9: handleYield with non-observable current thread preserves projection.
 handleYield = rotateToBack (non-obs thread filtered out of projection) + schedule. -/
@@ -3135,29 +2731,6 @@ theorem handleYield_preserves_projection
           (fun t hc => hCurrentHigh t (by simpa [stIR] using hc))
           hAllRunnableIR hObjInv hSchedStep).trans hInsertRotProj
       | _ => simp [hObj] at hStep
-
-/-- WS-H9: handleYield preserves low-equivalence. -/
-theorem handleYield_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hCurrentHigh₁ : ∀ t, (s₁.scheduler.currentOnCore bootCoreId) = some t →
-        threadObservable ctx observer t = false)
-    (hAllRunnable₁ : ∀ tid, tid ∈ s₁.scheduler.runnable →
-        threadObservable ctx observer tid = false)
-    (hCurrentHigh₂ : ∀ t, (s₂.scheduler.currentOnCore bootCoreId) = some t →
-        threadObservable ctx observer t = false)
-    (hAllRunnable₂ : ∀ tid, tid ∈ s₂.scheduler.runnable →
-        threadObservable ctx observer tid = false)
-    (hObjInv₁ : s₁.objects.invExt)
-    (hObjInv₂ : s₂.objects.invExt)
-    (hStep₁ : handleYield s₁ = .ok ((), s₁'))
-    (hStep₂ : handleYield s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [
-    handleYield_preserves_projection ctx observer s₁ s₁' hCurrentHigh₁ hAllRunnable₁ hObjInv₁ hStep₁,
-    handleYield_preserves_projection ctx observer s₂ s₂' hCurrentHigh₂ hAllRunnable₂ hObjInv₂ hStep₂]
-  exact hLow
 
 /-- WS-H9: Inserting a non-observable object and ticking machine preserves projection.
 machine is not in ObservableState; the insert is at a non-observable ObjId. -/
@@ -3551,36 +3124,6 @@ theorem revertPIP_preserves_projection
   exact propagatePIP_preserves_projection ctx observer st tid fuel
     hCoherent hBlockingChainHigh hTidHigh hObjInv
 
-/-- AE1-F5: Composed call-with-donation-and-PIP path preserves NI projection
-when the full call path yields a projection-equivalent state.
-
-This theorem provides the interface for the `endpointCallWithDonationHigh`
-constructor in `NonInterferenceStep`. The proof obligation for the `hProj`
-parameter is discharged at the API dispatch level by composing:
-1. `endpointCall_preserves_projection` (existing)
-2. `applyCallDonation_preserves_projection` (AE1-F1)
-3. `propagatePIP_preserves_projection` (AE1-F3)
-
-See `endpointCallWithDonationHigh` constructor for usage. -/
-theorem endpointCallWithDonation_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hProj₁ : projectState ctx observer s₁' = projectState ctx observer s₁)
-    (hProj₂ : projectState ctx observer s₂' = projectState ctx observer s₂) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [hProj₁, hProj₂]; exact hLow
-
-/-- AE1-F6: Composed reply-with-reversion path preserves NI low-equivalence. -/
-theorem endpointReplyWithReversion_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hProj₁ : projectState ctx observer s₁' = projectState ctx observer s₁)
-    (hProj₂ : projectState ctx observer s₂' = projectState ctx observer s₂) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [hProj₁, hProj₂]; exact hLow
-
 -- ============================================================================
 -- AK6-F Step A: Universal direct-insert frame lemma
 -- ============================================================================
@@ -3926,79 +3469,6 @@ theorem updatePrioritySource_preserves_projection
 -- AK6-F.2h/i: VSpace checked+flush wrappers preservation
 -- ============================================================================
 
-/-- AK6-F.2h: `vspaceMapPageCheckedWithFlushFromState` preserves projection
-    when the resolved VSpace root is non-observable. The "checked + flush"
-    variant adds a PA bounds check (error → state unchanged) and a
-    post-store TLB flush (TLB is not in `projectState`, so `rfl` suffices).
-    Delegates to the existing `vspaceMapPage_preserves_projection`. -/
-theorem vspaceMapPageCheckedWithFlushFromState_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
-    (perms : PagePermissions)
-    (st st' : SystemState)
-    (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
-        objectObservable ctx observer rootId = false)
-    (hObjInv : st.objects.invExt)
-    (hStep : Architecture.vspaceMapPageCheckedWithFlushFromState asid vaddr paddr perms st
-              = .ok ((), st'))
-    (hDefault : perms = default) :
-    projectState ctx observer st' = projectState ctx observer st := by
-  unfold Architecture.vspaceMapPageCheckedWithFlushFromState at hStep
-  split at hStep
-  · simp at hStep
-  · split at hStep
-    · simp at hStep
-    · split at hStep
-      · simp at hStep
-      · -- vspaceMapPageWithFlush call
-        unfold Architecture.vspaceMapPageWithFlush at hStep
-        cases hInner : Architecture.vspaceMapPage asid vaddr paddr perms st with
-        | error e => rw [hInner] at hStep; simp at hStep
-        | ok pair =>
-          rw [hInner] at hStep
-          simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
-          obtain ⟨_, hStEq⟩ := hStep
-          subst hStEq
-          subst hDefault
-          -- Existing theorem: vspaceMapPage preserves projection
-          have hProj : projectState ctx observer pair.2 = projectState ctx observer st := by
-            obtain ⟨_, stInner⟩ := pair
-            exact vspaceMapPage_preserves_projection ctx observer asid vaddr paddr st stInner
-              hRootHigh hObjInv hInner
-          -- Adding TLB flush doesn't affect projection (TLB is not in projectState)
-          show projectState ctx observer { pair.2 with tlb := _ } = projectState ctx observer st
-          rw [← hProj]
-          rfl
-
-/-- AK6-F.2i: `vspaceUnmapPageWithFlush` preserves projection when the
-    resolved VSpace root is non-observable. Delegates to the existing
-    `vspaceUnmapPage_preserves_projection` and handles the TLB flush
-    frame (TLB not in `projectState`). -/
-theorem vspaceUnmapPageWithFlush_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (st st' : SystemState)
-    (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
-        objectObservable ctx observer rootId = false)
-    (hObjInv : st.objects.invExt)
-    (hStep : Architecture.vspaceUnmapPageWithFlush asid vaddr st = .ok ((), st')) :
-    projectState ctx observer st' = projectState ctx observer st := by
-  unfold Architecture.vspaceUnmapPageWithFlush at hStep
-  cases hInner : Architecture.vspaceUnmapPage asid vaddr st with
-  | error e => rw [hInner] at hStep; simp at hStep
-  | ok pair =>
-    rw [hInner] at hStep
-    simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
-    obtain ⟨_, hStEq⟩ := hStep
-    subst hStEq
-    have hProj : projectState ctx observer pair.2 = projectState ctx observer st := by
-      obtain ⟨_, stInner⟩ := pair
-      exact vspaceUnmapPage_preserves_projection ctx observer asid vaddr st stInner
-        hRootHigh hObjInv hInner
-    show projectState ctx observer { pair.2 with tlb := _ } = projectState ctx observer st
-    rw [← hProj]
-    rfl
-
 /-- WS-SM SM7.C (non-interference): a write to *any* core's per-core TLB
 view is invisible to the information-flow projection — `perCoreTlb`, like
 the scalar `tlb` and `machine.timer`, is deliberately excluded from
@@ -4042,43 +3512,11 @@ theorem pendingIcacheMaintenance_write_preserves_projection
     projectState ctx observer { st with pendingIcacheMaintenance := m } =
       projectState ctx observer st := rfl
 
-/-- WS-BP BP7.2 (non-interference): a write to the physical-write ledger is
-invisible to the information-flow projection.  The ledger names memory the
-kernel owns — table pages, carved pages — and an ASID, so projecting it would
-publish an address-space layout the projection deliberately withholds; it is
-drained in the atomic step that commits the transition besides. -/
-theorem pendingPhysicalWrites_write_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
-    (m : SeLe4n.Kernel.Architecture.PhysicalWriteLedger) (drained : Bool) :
-    projectState ctx observer { st with physicalWrites := m, physicalWritesDrained := drained } =
-      projectState ctx observer st := rfl
-
-/-- The reschedule-SGI accumulator (KSC-1, non-interference): a write to a
-core's `reschedulePending` flag is invisible to the information-flow
-projection.  The flag records only that a scheduling point is owed on a core;
-the SGI the commit derives from it is a function of the same `(pre, post)`
-pair the diff reads today, so the per-core non-interference arguments over the
-entry keep their shape — this is the frame they rewrite through for the
-writers' marks and the scheduling points' clears. -/
-theorem reschedulePending_write_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
-    (v : PerCoreFlags) :
-    projectState ctx observer
-        { st with scheduler := { st.scheduler with reschedulePending := v } } =
-      projectState ctx observer st := rfl
-
 /-- The writers' mark, through the frame above. -/
 theorem markReschedulePendingOnCore_preserves_projection
     (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
     (c : SeLe4n.Kernel.Concurrency.CoreId) :
     projectState ctx observer (st.markReschedulePendingOnCore c) =
-      projectState ctx observer st := rfl
-
-/-- The scheduling points' clear, through the frame above. -/
-theorem clearReschedulePendingOnCore_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
-    (c : SeLe4n.Kernel.Concurrency.CoreId) :
-    projectState ctx observer (st.clearReschedulePendingOnCore c) =
       projectState ctx observer st := rfl
 
 /-- The key-change hook, through the mark's frame: every leaf of
@@ -4207,74 +3645,6 @@ theorem declassificationTaint_write_preserves_projection
       · rfl)
     rfl
 
--- ============================================================================
--- AK6-F Step 1: RunQueue modification frame lemmas (at high thread)
--- ============================================================================
-
-/-- AK6-F Step 1 (helper): `scheduler.runQueue` is read by `projectState`
-    only through `scheduler.runnable` (an abbrev for `runQueue.toList`)
-    which is filtered by `threadObservable` in `projectRunnable`. All
-    other projections don't read runQueue. So modifying runQueue via
-    `remove tid` when `tid` is non-observable preserves projection — the
-    filtered toList is equal by `toList_filter_remove_neg`. -/
-theorem runQueue_remove_preserves_projection_at_high
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hTidHigh : threadObservable ctx observer tid = false) :
-    projectState ctx observer
-      { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId ((st.scheduler.runQueueOnCore bootCoreId).remove tid) } =
-    projectState ctx observer st := by
-  -- setRunQueueOnCore frames every projection except projectRunnable.
-  simp only [projectState, projectCurrent, projectActiveDomain, projectDomainTimeRemaining,
-    projectDomainScheduleIndex, projectMachineRegs,
-    SchedulerState.setRunQueueOnCore_currentOnCore, SchedulerState.setRunQueueOnCore_activeDomainOnCore,
-    SchedulerState.setRunQueueOnCore_domainTimeRemainingOnCore,
-    SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore]
-  congr 1
-  simp only [projectRunnable, SchedulerState.runnable, SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
-  exact SeLe4n.Kernel.RunQueue.toList_filter_remove_neg
-    (st.scheduler.runQueueOnCore bootCoreId) tid (threadObservable ctx observer) hTidHigh
-
-/-- AK6-F Step 1: Same as `runQueue_remove_preserves_projection_at_high`
-    for `insert` — uses `toList_filter_insert_neg'`. -/
-theorem runQueue_insert_preserves_projection_at_high
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (tid : SeLe4n.ThreadId) (prio : SeLe4n.Priority)
-    (hTidHigh : threadObservable ctx observer tid = false) :
-    projectState ctx observer
-      { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId ((st.scheduler.runQueueOnCore bootCoreId).insert tid prio) } =
-    projectState ctx observer st := by
-  simp only [projectState, projectCurrent, projectActiveDomain, projectDomainTimeRemaining,
-    projectDomainScheduleIndex, projectMachineRegs,
-    SchedulerState.setRunQueueOnCore_currentOnCore, SchedulerState.setRunQueueOnCore_activeDomainOnCore,
-    SchedulerState.setRunQueueOnCore_domainTimeRemainingOnCore,
-    SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore]
-  congr 1
-  simp only [projectRunnable, SchedulerState.runnable, SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
-  exact SeLe4n.Kernel.RunQueue.toList_filter_insert_neg'
-    (st.scheduler.runQueueOnCore bootCoreId) tid prio (threadObservable ctx observer) hTidHigh
-
-/-- AK6-F Step 1 composed: modifying runQueue via remove+insert at a high
-    thread preserves projection. This chains the two frame lemmas. -/
-theorem runQueue_remove_insert_preserves_projection_at_high
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (tid : SeLe4n.ThreadId) (prio : SeLe4n.Priority)
-    (hTidHigh : threadObservable ctx observer tid = false) :
-    projectState ctx observer
-      { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId (((st.scheduler.runQueueOnCore bootCoreId).remove tid).insert tid prio) } =
-    projectState ctx observer st := by
-  simp only [projectState, projectCurrent, projectActiveDomain, projectDomainTimeRemaining,
-    projectDomainScheduleIndex, projectMachineRegs,
-    SchedulerState.setRunQueueOnCore_currentOnCore, SchedulerState.setRunQueueOnCore_activeDomainOnCore,
-    SchedulerState.setRunQueueOnCore_domainTimeRemainingOnCore,
-    SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore]
-  congr 1
-  simp only [projectRunnable, SchedulerState.runnable, SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
-  rw [SeLe4n.Kernel.RunQueue.toList_filter_insert_neg'
-       ((st.scheduler.runQueueOnCore bootCoreId).remove tid) tid prio
-       (threadObservable ctx observer) hTidHigh]
-  exact SeLe4n.Kernel.RunQueue.toList_filter_remove_neg
-    (st.scheduler.runQueueOnCore bootCoreId) tid (threadObservable ctx observer) hTidHigh
 
 -- ============================================================================
 -- AK6-F Step 2: migrateRunQueueBucket preservation
@@ -4332,47 +3702,6 @@ theorem migrateRunQueueBucketOnCore_preserves_projection
   split
   · exact runRequeueOnCore_preserves_projection ctx observer st c tid _ hTidHigh
   · rfl
-
-/-- AK6-F Step 2: `migrateRunQueueBucket` preserves projection when the
-    target thread is non-observable. Either the thread is not in runQueue
-    (state unchanged) or it's removed and re-inserted at a computed
-    effective priority — both cases handled by the Step 1 frames.
-
-    WS-SM SM8.B: now the `bootCoreId` instance of the per-core statement above. -/
-theorem migrateRunQueueBucket_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (tid : SeLe4n.ThreadId) (newPriority : SeLe4n.Priority)
-    (hTidHigh : threadObservable ctx observer tid = false) :
-    projectState ctx observer
-      (SchedContext.PriorityManagement.migrateRunQueueBucket st tid newPriority) =
-    projectState ctx observer st :=
-  migrateRunQueueBucketOnCore_preserves_projection ctx observer st tid newPriority
-    bootCoreId hTidHigh
-
-/-- A remove-then-insert of a high thread on **any** core's run queue preserves
-the projection: on the boot core it is the pre-SMP argument, and every other
-core's queue is invisible to `projectState`. -/
-private theorem runQueueOnCore_remove_insert_preserves_projection_at_high
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId) (tid : SeLe4n.ThreadId)
-    (prio : SeLe4n.Priority)
-    (hTidHigh : threadObservable ctx observer tid = false) :
-    projectState ctx observer
-      { st with scheduler := (st.scheduler.setRunQueueOnCore c
-          (((st.scheduler.runQueueOnCore c).remove tid).insert tid prio)) } =
-    projectState ctx observer st := by
-  by_cases hc : c = bootCoreId
-  · subst hc
-    exact runQueue_remove_insert_preserves_projection_at_high ctx observer st tid _ hTidHigh
-  · simp only [projectState, projectRunnable, projectCurrent, projectActiveDomain,
-      projectDomainTimeRemaining, projectDomainScheduleIndex, projectMachineRegs,
-      SchedulerState.runnable,
-      SchedulerState.setRunQueueOnCore_currentOnCore,
-      SchedulerState.setRunQueueOnCore_activeDomainOnCore,
-      SchedulerState.setRunQueueOnCore_domainTimeRemainingOnCore,
-      SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore,
-      SchedulerState.setRunQueueOnCore_runQueueOnCore_ne _ _ _ _ hc]
-    rfl
 
 /-- The per-core boost of a **high** thread preserves the projection: it writes
 the thread's TCB, re-buckets it on its home core and may raise a reschedule
@@ -4863,77 +4192,6 @@ theorem setThreadCpuAffinityOnCore_preserves_projection
   exact setThreadCpuAffinityWithMigration_preserves_projection ctx observer st vTargetTid.val
     affinity executingCore st' sgi hTargetThreadHigh hTargetObjHigh hCtxHigh hObjInv hStep
 
--- ============================================================================
--- AK6-F Step 3: setPriorityOp preservation
--- ============================================================================
-
-/-- AK6-F Step 3: `setPriorityOp` preserves projection when the target TCB
-    is non-observable, under a
-    "schedule-branch preserves projection" witness supplied by the caller.
-
-    The caller supplies `hSchedProj` for the post-preemption path — if the
-    preemption-check fails, schedule isn't called and that witness is
-    unused. This keeps the hypothesis set small while allowing full
-    discharge. -/
-theorem setPriorityOp_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st st' : SystemState) (vCallerTid vTargetTid : SeLe4n.ValidThreadId)
-    (newPriority : SeLe4n.Priority)
-    (hTargetThreadHigh : threadObservable ctx observer vTargetTid.val = false)
-    (hTargetObjHigh : objectObservable ctx observer vTargetTid.val.toObjId = false)
-    (hObjInv : st.objects.invExt)
-    (hSchedProj : ∀ stMid stFinal,
-                    projectState ctx observer stMid = projectState ctx observer st →
-                    schedule stMid = .ok ((), stFinal) →
-                    projectState ctx observer stFinal = projectState ctx observer st)
-    (hStep : SchedContext.PriorityManagement.setPriorityOp st vCallerTid vTargetTid newPriority
-              = .ok st') :
-    projectState ctx observer st' = projectState ctx observer st := by
-  unfold SchedContext.PriorityManagement.setPriorityOp at hStep
-  split at hStep
-  · rename_i callerTcb hCaller
-    split at hStep
-    · simp at hStep -- validation error
-    · split at hStep
-      · rename_i targetTcb hTarget
-        have hProj1 :
-            projectState ctx observer
-              (SchedContext.PriorityManagement.updatePrioritySource st vTargetTid.val targetTcb newPriority) =
-            projectState ctx observer st :=
-          updatePrioritySource_preserves_projection ctx observer st vTargetTid.val targetTcb
-            newPriority hTargetObjHigh hObjInv
-        have hProj2 :
-            projectState ctx observer
-              (SchedContext.PriorityManagement.migrateRunQueueBucket
-                (SchedContext.PriorityManagement.updatePrioritySource st vTargetTid.val targetTcb newPriority)
-                vTargetTid.val newPriority) =
-            projectState ctx observer st := by
-          rw [migrateRunQueueBucket_preserves_projection ctx observer _ vTargetTid.val newPriority
-               hTargetThreadHigh]
-          exact hProj1
-        simp only at hStep
-        by_cases hCond :
-            ((SchedContext.PriorityManagement.migrateRunQueueBucket
-                (SchedContext.PriorityManagement.updatePrioritySource st vTargetTid.val targetTcb newPriority)
-                vTargetTid.val newPriority).scheduler.currentOnCore bootCoreId == some vTargetTid.val &&
-              decide (newPriority.val <
-                (SchedContext.PriorityManagement.getCurrentPriority st targetTcb).val)) = true
-        · -- schedule branch
-          rw [if_pos hCond] at hStep
-          split at hStep
-          · rename_i pair stFinal hSched
-            -- pair : Unit; stFinal : SystemState
-            simp only [Except.ok.injEq] at hStep
-            subst hStep
-            exact hSchedProj _ stFinal hProj2 hSched
-          · simp at hStep
-        · -- no-schedule branch
-          rw [if_neg hCond] at hStep
-          simp only [Except.ok.injEq] at hStep
-          subst hStep
-          exact hProj2
-      · simp at hStep -- target not TCB
-  · simp at hStep -- caller not TCB
 
 -- ============================================================================
 -- WS-SM SM8.B: the PER-CORE priority ops (the live `.tcbSetPriority` /
@@ -5048,79 +4306,6 @@ theorem setPriorityOnCore_preserves_projection
 -- ============================================================================
 -- AK6-F Step 4: setMCPriorityOp preservation
 -- ============================================================================
-
-/-- AK6-F Step 4: `setMCPriorityOp` preserves projection. Structure mirrors
-    setPriorityOp: update target TCB's maxControlledPriority, then optionally
-    cap priority via updatePrioritySource + migrate + optional schedule. -/
-theorem setMCPriorityOp_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st st' : SystemState) (vCallerTid vTargetTid : SeLe4n.ValidThreadId)
-    (newMCP : SeLe4n.Priority)
-    (hTargetThreadHigh : threadObservable ctx observer vTargetTid.val = false)
-    (hTargetObjHigh : objectObservable ctx observer vTargetTid.val.toObjId = false)
-    (hObjInv : st.objects.invExt)
-    (hSchedProj : ∀ stMid stFinal,
-                    projectState ctx observer stMid = projectState ctx observer st →
-                    schedule stMid = .ok ((), stFinal) →
-                    projectState ctx observer stFinal = projectState ctx observer st)
-    (hStep : SchedContext.PriorityManagement.setMCPriorityOp st vCallerTid vTargetTid newMCP
-              = .ok st') :
-    projectState ctx observer st' = projectState ctx observer st := by
-  unfold SchedContext.PriorityManagement.setMCPriorityOp at hStep
-  split at hStep
-  · rename_i callerTcb hCaller
-    split at hStep
-    · simp at hStep -- validation error
-    · split at hStep
-      · rename_i targetTcb hTarget _
-        -- The post-MCP-update state (after F2):
-        let targetTcb' : TCB := { targetTcb with maxControlledPriority := newMCP }
-        let stAfterMCP : SystemState :=
-          { st with objects := st.objects.insert vTargetTid.val.toObjId (.tcb targetTcb') }
-        have hStAfterMCP : projectState ctx observer stAfterMCP = projectState ctx observer st :=
-          objects_insert_preserves_projection_high ctx observer st vTargetTid.val.toObjId _
-            hTargetObjHigh hObjInv
-        have hObjInvMCP : stAfterMCP.objects.invExt :=
-          SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv
-        dsimp only [SystemState.rewriteObject] at hStep
-        split at hStep
-        · -- MCP cap branch: updatePrioritySource + migrate + optional schedule
-          have hProj1 :
-              projectState ctx observer
-                (SchedContext.PriorityManagement.updatePrioritySource
-                  stAfterMCP vTargetTid.val targetTcb' newMCP) =
-              projectState ctx observer st := by
-            rw [updatePrioritySource_preserves_projection ctx observer stAfterMCP vTargetTid.val
-                 targetTcb' newMCP hTargetObjHigh hObjInvMCP]
-            exact hStAfterMCP
-          have hProj2 :
-              projectState ctx observer
-                (SchedContext.PriorityManagement.migrateRunQueueBucket
-                  (SchedContext.PriorityManagement.updatePrioritySource
-                    stAfterMCP vTargetTid.val targetTcb' newMCP)
-                  vTargetTid.val newMCP) =
-              projectState ctx observer st := by
-            rw [migrateRunQueueBucket_preserves_projection ctx observer _ vTargetTid.val newMCP
-                 hTargetThreadHigh]
-            exact hProj1
-          split at hStep
-          · -- current == some vTargetTid.val — schedule
-            split at hStep
-            · rename_i pair stFinal hSched
-              simp only [Except.ok.injEq] at hStep
-              subst hStep
-              exact hSchedProj _ stFinal hProj2 hSched
-            · simp at hStep
-          · -- current != some vTargetTid.val — no schedule
-            simp only [Except.ok.injEq] at hStep
-            subst hStep
-            exact hProj2
-        · -- no MCP cap
-          simp only [Except.ok.injEq] at hStep
-          subst hStep
-          exact hStAfterMCP
-      · simp at hStep
-  · simp at hStep
 
 /-- WS-SM SM8.B: `setMCPriorityOnCore` preserves the projection, under the same
 hypotheses as `setMCPriorityOp_preserves_projection` with the per-core reschedule
@@ -5548,79 +4733,16 @@ theorem serviceQueryStaged_answer_lowEquivalent
       subst hA
       exact .inr ⟨r₁.sid.val.toUInt64, rfl, rfl⟩
 
--- ============================================================================
--- AK6-F.13: schedContextConfigure preservation
--- ============================================================================
-
-/-- AK6-F.13: `schedContextConfigure` preservation. Closure form;
-    substantive discharge for a caller uses these pre-proven frame lemmas:
-    - `projectState_replenishQueue_eq` (queue purge phase, AK2-G).
-    - `objects_insert_preserves_projection_high` at high scId (SC update).
-    - `objects_insert_preserves_projection_high` at high boundTid.toObjId
-      (optional bound-TCB priority propagation, AK2-B).
-    - `schedContextBind_frame_runQueue_rebucket` at thread-high boundTid
-      (optional RunQueue re-bucket, AK2-B follow-up).
-    All frame lemmas already proven in v0.29.10/v0.29.11. Typical
-    discharge: ≈40 LOC given the 6-phase body of `schedContextConfigure`. -/
-theorem schedContextConfigure_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (vScId : SeLe4n.ValidObjId) (budget period : Nat) (extraRefills badge flags : UInt64)
-    (st st' : SystemState)
-    (hProjEq :
-        ∀ stFinal,
-          SeLe4n.Kernel.SchedContextOps.schedContextConfigure
-            vScId budget period extraRefills badge flags st = .ok ((), stFinal) →
-          projectState ctx observer stFinal = projectState ctx observer st)
-    (hStep : SeLe4n.Kernel.SchedContextOps.schedContextConfigure
-                vScId budget period extraRefills badge flags st = .ok ((), st')) :
-    projectState ctx observer st' = projectState ctx observer st :=
-  hProjEq st' hStep
 
 -- ============================================================================
 -- AK6-F.14: schedContextBind preservation (closure form + frame lemmas)
 -- ============================================================================
-
-/-- AK6-F.14 frame lemma: the runQueue re-bucket in `schedContextBind`'s
-    Z5-G3 phase preserves projection at thread-high threadId. Composed
-    from `runQueue_remove_insert_preserves_projection_at_high`. -/
-theorem schedContextBind_frame_runQueue_rebucket
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (threadId : SeLe4n.ThreadId) (pri : SeLe4n.Priority)
-    (hThreadHigh : threadObservable ctx observer threadId = false) :
-    projectState ctx observer
-      { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId (((st.scheduler.runQueueOnCore bootCoreId).remove threadId).insert threadId pri) } =
-    projectState ctx observer st :=
-  runQueue_remove_insert_preserves_projection_at_high ctx observer st threadId pri
-    hThreadHigh
 
 /- AK6-F.14's `schedContextBind_preserves_projection` is proven, not a closure:
 it lives beside the bind's per-core frame in
 `InformationFlow/PerCoreSchedulerNonInterference.lean`, which this module sits
 below. -/
 
--- ============================================================================
--- AK6-F.15: schedContextUnbind preservation (closure form + frame lemmas)
--- ============================================================================
-
-/-- AK6-F.15: `schedContextUnbind` preservation. Closure form; substantive
-    discharge for a caller uses these pre-proven frame lemmas:
-    - `projectState_scheduler_current_cleared_when_high` (optional H1 clear).
-    - `removeRunnable_preserves_projection` (optional H2 runQueue-remove).
-    - `objects_insert_preserves_projection_high` × 2 (SC and TCB updates).
-    - `projectState_replenishQueue_eq` (H3 replenQueue-remove).
-    Typical discharge: ≈30 LOC. -/
-theorem schedContextUnbind_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (vScId : SeLe4n.ValidObjId) (st st' : SystemState)
-    (hProjEq :
-        ∀ stFinal,
-          SeLe4n.Kernel.SchedContextOps.schedContextUnbind vScId st
-            = .ok ((), stFinal) →
-          projectState ctx observer stFinal = projectState ctx observer st)
-    (hStep : SeLe4n.Kernel.SchedContextOps.schedContextUnbind vScId st
-              = .ok ((), st')) :
-    projectState ctx observer st' = projectState ctx observer st :=
-  hProjEq st' hStep
 
 -- ============================================================================
 -- AK6-F.18: suspendThread preservation (closure form)
@@ -5677,59 +4799,6 @@ theorem suspendThread_preserves_projection
 -- AK6-F.19: resumeThread preservation (closure form, with substantive
 -- frame lemmas pre-proven for caller use)
 -- ============================================================================
-
-/-- AK6-F.19 frame lemma (substantive): `objects.insert tid.toObjId newTcb`
-    at a high tid.toObjId preserves projection. Used by caller to discharge
-    the `hProjEq` closure supplied to `resumeThread_preserves_projection`. -/
-theorem resumeThread_frame_insert
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (tid : SeLe4n.ThreadId) (newObj : KernelObject)
-    (hTidObjHigh : objectObservable ctx observer tid.toObjId = false)
-    (hObjInv : st.objects.invExt) :
-    projectState ctx observer
-      { st with objects := st.objects.insert tid.toObjId newObj } =
-    projectState ctx observer st :=
-  objects_insert_preserves_projection_high ctx observer st tid.toObjId newObj
-    hTidObjHigh hObjInv
-
-/-- AK6-F.19 frame lemma (substantive): `ensureRunnable st tid` at a
-    thread-high tid preserves projection. Used by caller to discharge
-    the `hProjEq` closure for the ensureRunnable phase. -/
-theorem resumeThread_frame_ensureRunnable
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hTidThreadHigh : threadObservable ctx observer tid = false) :
-    projectState ctx observer (SeLe4n.Kernel.ensureRunnable st tid) =
-    projectState ctx observer st :=
-  ensureRunnable_preserves_projection ctx observer st tid hTidThreadHigh
-
-/-- AK6-F.19: `resumeThread` preservation. Closure-form theorem that
-    takes `hProjEq` — the post-op projection equality. Callers can
-    substantively discharge `hProjEq` in ≈25 LOC using the three
-    exposed frame lemmas:
-    - `resumeThread_frame_insert` (the H3 objects.insert at high tid.toObjId),
-    - `resumeThread_frame_ensureRunnable` (the H4 ensureRunnable at thread-high tid),
-    - `schedule_preserves_projection` (the optional H5 preemption).
-
-    The closure form is retained at the top level because Lean 4.28.0's
-    `split`/`split_ifs`/`generalize` on the deeply-nested
-    `match`-based `needsReschedule` Bool (itself built from two nested
-    matches over `scheduler.current` and `st.objects[curTid.toObjId]?`)
-    does not reliably destructure inside an `Except.ok` hypothesis,
-    producing metavariable leaks (unresolved-hole style placeholders
-    visible in the generalize output). The frame lemmas above cover
-    every non-trivial phase; the closure form exposes exactly what a
-    caller must prove to connect them. -/
-theorem resumeThread_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st st' : SystemState) (vtid : SeLe4n.ValidThreadId)
-    (hProjEq :
-        ∀ stFinal,
-          SeLe4n.Kernel.Lifecycle.Suspend.resumeThread st vtid = .ok stFinal →
-          projectState ctx observer stFinal = projectState ctx observer st)
-    (hStep : SeLe4n.Kernel.Lifecycle.Suspend.resumeThread st vtid = .ok st') :
-    projectState ctx observer st' = projectState ctx observer st :=
-  hProjEq st' hStep
 
 /-- **A thread space slot's copy is invisible to an observer the thread is
 hidden from**: the slot's delete is the slot delete at that thread
@@ -5829,45 +4898,6 @@ theorem threadSlotSet_preserves_projection (ctx : LabelingContext) (observer : I
     (fun h0 w hw => (hNamed h0).2.1 w (by rw [← hRec]; exact hw))
     (fun h0 y hy => (hNamed h0).2.2 y (by rw [← hRec]; exact hy))]
   exact threadSlotCopied_preserves_projection ctx observer hHigh hObjInv hT _ _ _ _ _
-
-/-- **WS-SX SX6.6: a hidden thread's buffer change is invisible when what it
-retires is hidden** — AK6-F.2b (NI-H02) restated over the frame capability: the
-buffer slot's set is (`threadSlotSet_preserves_projection`), given that the
-object the slot's old capability names, and every untyped recording it, are
-hidden; and the address write rewrites the hidden thread alone. -/
-theorem setIPCBufferOp_preserves_projection (ctx : LabelingContext) (observer : IfObserver)
-    {ec : Concurrency.CoreId} {st st' : SystemState} {vtid : SeLe4n.ValidThreadId}
-    {callerTid : SeLe4n.ThreadId} {bufferCap? : Option SeLe4n.CPtr} {addr : SeLe4n.VAddr}
-    (hHigh : objectObservable ctx observer vtid.val.toObjId = false)
-    (hObjInv : st.objects.invExt)
-    (hHid : ∀ c o, st.slotCapAt ⟨vtid.val.toObjId, TCB.ipcBufferSlot⟩ = some c →
-      c.namedObject = some o →
-        objectObservable ctx observer o = false ∧
-          (∀ w, untypedRecordsChild st w o = true → objectObservable ctx observer w = false) ∧
-          ∀ y, untypedRecordsChild st o y = true → objectObservable ctx observer y = false)
-    (hStep : Architecture.IpcBufferValidation.setIPCBufferOp ec st vtid callerTid bufferCap? addr
-      = .ok st') :
-    projectState ctx observer st' = projectState ctx observer st := by
-  obtain ⟨c, s, t, hT, -, rfl⟩ := Architecture.IpcBufferValidation.setIPCBufferOp_ok_perform hStep
-  unfold Architecture.IpcBufferValidation.setIPCBufferPerform
-  generalize hS1 : threadSlotSet ec st vtid.val TCB.ipcBufferSlot
-    (Architecture.IpcBufferValidation.ipcBufferSourceCNode vtid.val c addr)
-    (Architecture.IpcBufferValidation.ipcBufferSourceSlot s addr)
-    Architecture.IpcBufferValidation.ipcBufferSlotRights 0 = st1
-  have hP1 := threadSlotSet_preserves_projection ctx observer ec hHigh hObjInv hT
-    TCB.ipcBufferSlot hHid (Architecture.IpcBufferValidation.ipcBufferSourceCNode vtid.val c addr)
-    (Architecture.IpcBufferValidation.ipcBufferSourceSlot s addr)
-    Architecture.IpcBufferValidation.ipcBufferSlotRights 0
-  rw [hS1] at hP1
-  rw [← hP1]
-  cases hT1 : st1.getTcb? vtid.val with
-  | none => rw [SystemState.updateTcb_eq_self_of_none hT1]
-  | some t1 =>
-    rw [SystemState.updateTcb_eq_of_some hT1]
-    have hI1 : st1.objects.invExt := by
-      rw [← hS1]; unfold threadSlotSet
-      exact (retireFinalObject_frame ec _ _ _ (threadSlotCopied_tcb hObjInv hT _ _ _ _ _).2).1
-    exact objects_insert_preserves_projection_high ctx observer st1 _ _ hHigh hI1
 
 /-- **What a thread's slot names is hidden in `st`**: the object the slot's
 capability names, every untyped recording it, and every child it records. -/

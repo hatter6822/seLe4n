@@ -447,13 +447,6 @@ theorem projectKernelObject_eraseTaint (ctx : LabelingContext) (observer : IfObs
     projectKernelObject ctx observer o.eraseTaint = projectKernelObject ctx observer o := by
   cases o <;> rfl
 
-/-- ...and so does the object with any words written. -/
-theorem projectKernelObject_withTaintWords (ctx : LabelingContext) (observer : IfObserver)
-    (o : KernelObject) (w : SeLe4n.Kernel.TaintWords) :
-    projectKernelObject ctx observer (o.withTaintWords w) = projectKernelObject ctx observer o := by
-  rw [← projectKernelObject_eraseTaint ctx observer (o.withTaintWords w),
-    KernelObject.eraseTaint_withTaintWords, projectKernelObject_eraseTaint]
-
 /-- WS-F3/F-22: `projectKernelObject` is idempotent — filtering twice yields
 observationally equivalent results to filtering once.
 
@@ -483,105 +476,6 @@ theorem projectKernelObject_objectType
     (ctx : LabelingContext) (observer : IfObserver) (obj : KernelObject) :
     (projectKernelObject ctx observer obj).objectType = obj.objectType := by
   cases obj <;> rfl
-
-/-- AK6-G (NI-M01): `projectKernelObject` strips cross-domain IPC from
-    projected TCBs. The projection erases `pendingMessage` regardless of the
-    source state — whatever inter-domain message is latched on the TCB, the
-    projection shows `none`. Combined with `projectObjects` gating by
-    `objectObservable`, this closes the covert channel through which an
-    observer could distinguish two states that differ only in a
-    cross-domain sender's message content. -/
-theorem projectKernelObject_erases_cross_domain_ipc
-    (ctx : LabelingContext) (observer : IfObserver) (tcb : TCB) :
-    match projectKernelObject ctx observer (.tcb tcb) with
-    | .tcb tcb' => tcb'.pendingMessage = none
-    | _ => True := by
-  simp [projectKernelObject]
-
-/-- AK6-G (NI-M01): `projectKernelObject` strips the IPC timeout flag from
-    projected TCBs. `timedOut` is set by `timeoutThread` when a
-    SchedContext budget expires during cross-domain IPC; leaking that
-    value across projection would expose another domain's scheduling
-    state. The projection always shows `false`. -/
-theorem projectKernelObject_erases_timeout_signal
-    (ctx : LabelingContext) (observer : IfObserver) (tcb : TCB) :
-    match projectKernelObject ctx observer (.tcb tcb) with
-    | .tcb tcb' => tcb'.timedOut = false
-    | _ => True := by
-  simp [projectKernelObject]
-
-/-- WS-SM SM6.D (PR #822 review, Reply objects): `projectKernelObject` strips the
-    forward TCB→Reply link (`replyObject`) from projected TCBs (resets it to
-    `none`).  The link names which first-class Reply object a blocked caller is
-    waiting on; leaking it would expose the cross-domain Call→Reply rendezvous.
-    Mirrors `projectKernelObject_erases_timeout_signal`. -/
-theorem projectKernelObject_erases_replyObject
-    (ctx : LabelingContext) (observer : IfObserver) (tcb : TCB) :
-    match projectKernelObject ctx observer (.tcb tcb) with
-    | .tcb tcb' => tcb'.replyObject = none
-    | _ => True := by
-  simp [projectKernelObject]
-
-/-- WS-SM SM6.D (PR #822 review, server-first receive): `projectKernelObject`
-    strips the server's stashed `pendingReceiveReply` link from projected TCBs
-    (resets it to `none`).  Like `replyObject`, it names a Reply object identity
-    (the reply a server will hand to its next caller); leaking it would expose the
-    server's outstanding-receive reply provisioning.  Mirrors
-    `projectKernelObject_erases_replyObject`. -/
-theorem projectKernelObject_erases_pendingReceiveReply
-    (ctx : LabelingContext) (observer : IfObserver) (tcb : TCB) :
-    match projectKernelObject ctx observer (.tcb tcb) with
-    | .tcb tcb' => tcb'.pendingReceiveReply = none
-    | _ => True := by
-  simp [projectKernelObject]
-
-/-- WS-SM SM6.D (PR #822 review, Reply objects): `projectKernelObject` strips the
-    Reply object's `caller` back-link (resets it to `none`).  The link names the
-    high-domain caller TCB blocked on this reply; leaking it through a
-    low-visible reply object would reveal who is awaiting a reply.  Mirrors the
-    `.schedContext` `boundThread` stripping. -/
-theorem projectKernelObject_erases_reply_caller
-    (ctx : LabelingContext) (observer : IfObserver) (r : SeLe4n.Kernel.Reply) :
-    match projectKernelObject ctx observer (.reply r) with
-    | .reply r' => r'.caller = none
-    | _ => True := by
-  simp [projectKernelObject]
-
-/-- WS-OD (`v0.35.4`): `projectKernelObject` strips the Reply object's `next`
-    reply-stack link (resets it to `none`).  On the head frame that link names the
-    donated SchedContext — seL4's `replyNext` with the `isHead` bit set — and below
-    the head it names the frame above; either is cross-domain donation plumbing,
-    erased for the reason the SM6.D arm erased the per-frame context field it
-    replaces. -/
-theorem projectKernelObject_erases_reply_next
-    (ctx : LabelingContext) (observer : IfObserver) (r : SeLe4n.Kernel.Reply) :
-    match projectKernelObject ctx observer (.reply r) with
-    | .reply r' => r'.next = none
-    | _ => True := by
-  simp [projectKernelObject]
-
-/-- WS-SM SM6.D (PR #822 review, Reply objects): `projectKernelObject` strips the
-    Reply object's `prev` reply-stack link (resets it to `none`).  The nested-call
-    reply stack is internal IPC plumbing and names another reply object's
-    identity. -/
-theorem projectKernelObject_erases_reply_prev
-    (ctx : LabelingContext) (observer : IfObserver) (r : SeLe4n.Kernel.Reply) :
-    match projectKernelObject ctx observer (.reply r) with
-    | .reply r' => r'.prev = none
-    | _ => True := by
-  simp [projectKernelObject]
-
-/-- WS-SM SM6.D (PR #822 review, Codex): `projectKernelObject` **normalizes** the
-    Reply object's internal `replyId` to `ReplyId.sentinel`.  The internal field
-    need not equal the object-store key (`wellFormed` does not enforce it; a
-    retyped Reply is built with the sentinel id), so without normalization a hidden
-    ReplyId stored inside a low-visible Reply would leak through `projectObjects`. -/
-theorem projectKernelObject_normalizes_reply_replyId
-    (ctx : LabelingContext) (observer : IfObserver) (r : SeLe4n.Kernel.Reply) :
-    match projectKernelObject ctx observer (.reply r) with
-    | .reply r' => r'.replyId = SeLe4n.ReplyId.sentinel
-    | _ => True := by
-  simp [projectKernelObject]
 
 /-- WS-SM SM6.D (#7.1 fold): the projection of a Reply object is **invariant under
     its `caller` field** — `projectKernelObject` overwrites `caller` to `none`
@@ -909,16 +803,6 @@ def projectMemory (ctx : LabelingContext) (observer : IfObserver) (st : SystemSt
     SeLe4n.PAddr → Option UInt8 :=
   fun paddr => if memoryAddressObservable ctx observer paddr then some (st.machine.memory paddr) else none
 
-/-- R5-C.1: When no memory ownership model is configured, projectMemory returns
-none for all addresses regardless of state, preserving state-irrelevance. -/
-theorem projectMemory_no_ownership
-    (ctx : LabelingContext) (observer : IfObserver)
-    (hNone : ctx.memoryOwnership = none) (s₁ s₂ : SystemState) :
-    projectMemory ctx observer s₁ = projectMemory ctx observer s₂ := by
-  funext paddr
-  simp only [projectMemory, memoryAddressObservable, hNone]
-  rfl
-
 /-- R5-C.1: When memory is unmodified between two states, projectMemory agrees. -/
 theorem projectMemory_eq_of_memory_eq
     (ctx : LabelingContext) (observer : IfObserver) (s₁ s₂ : SystemState)
@@ -1126,71 +1010,9 @@ theorem projectState_of_objectsAgreeOffTaint (ctx : LabelingContext) (observer :
   simp only [projectState]
   congr 1
 
-/-- AK6-F.2a: Modifying `scheduler.replenishQueue` does not affect
-`projectState`. The CBS replenishment queue is a scheduler-internal
-ordering structure NOT included in the observable state projection, so
-mutations to it (including `ReplenishQueue.remove`, `popDue`, `insert`)
-are invisible to information-flow analysis. Used by
-`schedContextConfigure/Unbind` preservation. -/
-theorem projectState_replenishQueue_eq (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (rq : SeLe4n.Kernel.ReplenishQueue) :
-    projectState ctx observer
-      { st with scheduler := st.scheduler.setReplenishQueueOnCore bootCoreId rq } =
-    projectState ctx observer st := by rfl
-
-/-- AK6-F.2a: Clearing `scheduler.current` when the previous current was
-non-observable preserves `projectCurrent`. `projectCurrent` returns
-`none` for non-observable current threads, and also `none` when
-`scheduler.current = none`. So when the previous current was already
-being projected as `none`, clearing it leaves the projection unchanged.
-
-This is the helper used by `schedContextUnbind` and `suspendThread` when
-they clear `current` before rescheduling. Only `projectCurrent` and
-`projectMachineRegs` read `scheduler.current`; both produce `none` when
-current is high or absent. -/
-theorem projectState_scheduler_current_cleared_when_high
-    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
-    (hCurrHigh : ∀ t, (st.scheduler.currentOnCore bootCoreId) = some t →
-                       threadObservable ctx observer t = false) :
-    projectState ctx observer
-      { st with scheduler := st.scheduler.setCurrentOnCore bootCoreId none } =
-    projectState ctx observer st := by
-  -- Only projectCurrent and projectMachineRegs read scheduler.current.
-  have hCur : projectCurrent ctx observer
-                { st with scheduler := st.scheduler.setCurrentOnCore bootCoreId none } =
-              projectCurrent ctx observer st := by
-    have hLHS : projectCurrent ctx observer
-        { st with scheduler := st.scheduler.setCurrentOnCore bootCoreId none } = none := by
-      simp only [projectCurrent, SchedulerState.setCurrentOnCore, SchedulerState.currentOnCore,
-        PerCoreVector.get_set_eq, SeLe4n.ThreadId.ofOptCode_optCode]
-    rw [hLHS]; unfold projectCurrent
-    cases hSome : (st.scheduler.currentOnCore bootCoreId) with
-    | none => rfl
-    | some tid => have := hCurrHigh tid hSome; simp [this]
-  have hMachine : projectMachineRegs ctx observer
-                    { st with scheduler := st.scheduler.setCurrentOnCore bootCoreId none } =
-                  projectMachineRegs ctx observer st := by
-    have hLHS : projectMachineRegs ctx observer
-        { st with scheduler := st.scheduler.setCurrentOnCore bootCoreId none } = none := by
-      simp only [projectMachineRegs, SchedulerState.setCurrentOnCore, SchedulerState.currentOnCore,
-        PerCoreVector.get_set_eq, SeLe4n.ThreadId.ofOptCode_optCode]
-    rw [hLHS]; unfold projectMachineRegs
-    cases hSome : (st.scheduler.currentOnCore bootCoreId) with
-    | none => rfl
-    | some tid => have := hCurrHigh tid hSome; simp [this]
-  simp only [projectState]
-  congr 1 <;> first | rfl | exact hCur | exact hMachine
-
 /-- Two states are low-equivalent when their observer projections are equal. -/
 def lowEquivalent (ctx : LabelingContext) (observer : IfObserver) (s₁ s₂ : SystemState) : Prop :=
   projectState ctx observer s₁ = projectState ctx observer s₂
-
-theorem lowEquivalent_refl
-    (ctx : LabelingContext)
-    (observer : IfObserver)
-    (st : SystemState) :
-    lowEquivalent ctx observer st st := by
-  rfl
 
 theorem lowEquivalent_symm
     (ctx : LabelingContext)

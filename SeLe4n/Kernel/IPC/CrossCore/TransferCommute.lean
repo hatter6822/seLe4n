@@ -116,12 +116,6 @@ theorem modifyObject_mapTcbInPlace_comm (Z : SystemState) (o : SeLe4n.ObjId)
     SystemState.modifyObject_eq_mapValueAt (Z.mapTcbInPlace x G) _ _ hNo]
   exact SystemState.mapTcbInPlace_swap_objects Z x G o F (fun _ ob => hc ob)
 
-/-- The ledger and the thread write touch different fields. -/
-theorem recordPhysicalWrites_mapTcbInPlace (Z : SystemState)
-    (ws : List Architecture.PhysicalWrite) :
-    Architecture.recordPhysicalWrites (Z.mapTcbInPlace x G) ws =
-      (Architecture.recordPhysicalWrites Z ws).mapTcbInPlace x G := rfl
-
 theorem modifyCdt_mapTcbInPlace (Z : SystemState) (f : CapDerivationTree → CapDerivationTree) :
     (Z.mapTcbInPlace x G).modifyCdt f = (Z.modifyCdt f).mapTcbInPlace x G := rfl
 

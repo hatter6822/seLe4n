@@ -37,8 +37,8 @@ SeLe4n.readMemChecked_none_of_outRange	unrooted: deleted in a later wave
 SeLe4n.readMem_writeMem_eq	unrooted: deleted in a later wave
 SeLe4n.readMem_writeMem_ne	unrooted: deleted in a later wave
 SeLe4n.readReg_val_eq_word	unrooted: deleted in a later wave
-SeLe4n.readReg_writeReg_eq	unrooted: deleted in a later wave
-SeLe4n.readReg_writeReg_ne	unrooted: deleted in a later wave
+SeLe4n.readReg_writeReg_eq	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
+SeLe4n.readReg_writeReg_ne	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 SeLe4n.readSystemRegister_writeSystemRegister_eq	unrooted: deleted in a later wave
 SeLe4n.registerFileGPRCount_eq_registerCount_default	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.setPC_preserves_memory	unrooted: deleted in a later wave
@@ -72,12 +72,12 @@ SeLe4n.Badge.bor_eq_ofNatMasked	unrooted: deleted in a later wave
 SeLe4n.Badge.eq_zero_of_val_eq_zero	unrooted: deleted in a later wave
 SeLe4n.Badge.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Badge.ofNatMasked_lt_eq	unrooted: deleted in a later wave
-SeLe4n.Badge.ofNatMasked_val	unrooted: deleted in a later wave
+SeLe4n.Badge.ofNatMasked_val	named by the kept SeLe4n.Badge.toNat_ofNatMasked
 SeLe4n.Badge.ofNat_toNat	unrooted: deleted in a later wave
 SeLe4n.Badge.ofUInt64Pair_comm	unrooted: deleted in a later wave
 SeLe4n.Badge.ofUInt64Pair_valid	unrooted: deleted in a later wave
 SeLe4n.Badge.ofUInt64Pair_zero_right	unrooted: deleted in a later wave
-SeLe4n.Badge.toNat_ofNatMasked	unrooted: deleted in a later wave
+SeLe4n.Badge.toNat_ofNatMasked	named by docs/hardware_validation/badge_overflow_validation.md as evidence; no code consumes it yet
 SeLe4n.CPtr.default_eq_sentinel	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.CPtr.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.CPtr.guardBits_lt	unrooted: deleted in a later wave
@@ -90,7 +90,7 @@ SeLe4n.CPtr.toNat_guardWord	unrooted: deleted in a later wave
 SeLe4n.CPtr.toNat_ofNat	unrooted: deleted in a later wave
 SeLe4n.CPtr.toNat_ofNat_mod	unrooted: deleted in a later wave
 SeLe4n.CPtr.val_eq_zero_iff	named by the kept SeLe4n.CPtr.sentinel_not_valid
-SeLe4n.CPtr.valid_iff_not_reserved	unrooted: deleted in a later wave
+SeLe4n.CPtr.valid_iff_not_reserved	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Deadline.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Deadline.ofNat_injective	unrooted: deleted in a later wave
 SeLe4n.Deadline.ofNat_toNat	unrooted: deleted in a later wave
@@ -115,17 +115,8 @@ SeLe4n.Kernel.abiEntryLockOperands_caller	anchor-only: only the Tier 3 Lean surf
 SeLe4n.Kernel.abiEntryLockOperands_tcbSuspend_target_valid	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.abortPendingIpcOnEndpoint_preserves_allTimeoutBudgetsNone	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.abortPendingIpcOnEndpoint_tableReferenceFrame	unrooted: deleted in a later wave
-SeLe4n.Kernel.acceptedCovertChannel_scheduling	unrooted: deleted in a later wave
-SeLe4n.Kernel.activateThreadAt_declassificationTaint	unrooted: deleted in a later wave
-SeLe4n.Kernel.activateThreadAt_of_noLinks	unrooted: deleted in a later wave
-SeLe4n.Kernel.activateThreadAt_runQueueStage	unrooted: deleted in a later wave
-SeLe4n.Kernel.activateThreadOnCore_of_noLinks	unrooted: deleted in a later wave
-SeLe4n.Kernel.activateThreadOnCore_preserves_yieldLinksAgree	unrooted: deleted in a later wave
-SeLe4n.Kernel.activateThreadOnCore_tlbShootdown	unrooted: deleted in a later wave
-SeLe4n.Kernel.activateThreadOnCore_writesTcbScOnly	unrooted: deleted in a later wave
+SeLe4n.Kernel.acceptedCovertChannel_scheduling	named by docs/DEPLOYMENT_GUIDE.md, docs/SECURITY_ADVISORY.md as evidence; no code consumes it yet
 SeLe4n.Kernel.advanceDomainOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.advanceDomainOnCore_preserves_schedulerInvariantStructuralExtended_smp	unrooted: deleted in a later wave
-SeLe4n.Kernel.answerGuardFrame_of_offRunLinks	unrooted: deleted in a later wave
 SeLe4n.Kernel.answeredFrameHeadContext?_congr	unrooted: deleted in a later wave
 SeLe4n.Kernel.answeredFrameHeadContext?_none_of_frameAbove	unrooted: deleted in a later wave
 SeLe4n.Kernel.answeredFrameHeadContext?_of_no_reply	unrooted: deleted in a later wave
@@ -145,10 +136,8 @@ SeLe4n.Kernel.applyCallDonation_preserves_projection	named by docs/spec/SELE4N_S
 SeLe4n.Kernel.applyReceiveLegPipHandoff_of_no_call	unrooted: deleted in a later wave
 SeLe4n.Kernel.applyReceiveLegPipHandoff_of_not_delegated	unrooted: deleted in a later wave
 SeLe4n.Kernel.applyReceiveLegPipHandoff_preserves_replenishQueueAffinityConsistent_smp	unrooted: deleted in a later wave
-SeLe4n.Kernel.applyReceiveRendezvousDonation_replyViews_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.applyReceiveRendezvousHandoff_of_call	unrooted: deleted in a later wave
 SeLe4n.Kernel.applyReceiveRendezvousHandoff_preserves_replenishAffinity_smp	unrooted: deleted in a later wave
-SeLe4n.Kernel.applyReceiveRendezvousHandoff_replyViews_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.applyReplyDonationOnCoreLockSet_contains_descheduleCore_write	unrooted: deleted in a later wave
 SeLe4n.Kernel.applyReplyDonationOnCoreLockSet_contains_replenish_write	unrooted: deleted in a later wave
 SeLe4n.Kernel.applyReplyDonationOnCoreLockSet_pairwise_le	unrooted: deleted in a later wave
@@ -156,25 +145,19 @@ SeLe4n.Kernel.applyReplyDonationOnCoreLockSet_size_le_maxLockSetSize	unrooted: d
 SeLe4n.Kernel.applyReplyDonationOnCoreLockSet_write_only	unrooted: deleted in a later wave
 SeLe4n.Kernel.applyReplyDonationOnCore_machine_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.applyReplyDonation_preserves_objects_invExt	unrooted: deleted in a later wave
-SeLe4n.Kernel.applyTaintStep_taintHolderAt	unrooted: deleted in a later wave
 SeLe4n.Kernel.asidReleaseRound_tlbShootdown	unrooted: deleted in a later wave
-SeLe4n.Kernel.bindNotificationChecked_denied_preserves_state	unrooted: deleted in a later wave
-SeLe4n.Kernel.bindNotification_preserves_objects_invExt	unrooted: deleted in a later wave
 SeLe4n.Kernel.blockedOnCallNotRunnable_perCore_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.blockedOnNotificationNotRunnable_perCore_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.blockedOnReceiveNotRunnable_perCore_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.blockedOnReplyNotRunnable_perCore_frame	unrooted: deleted in a later wave
-SeLe4n.Kernel.blockedOnReply_caller_is_answerable	unrooted: deleted in a later wave
+SeLe4n.Kernel.blockedOnReply_caller_is_answerable	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.blockedOnReply_cannot_call	unrooted: deleted in a later wave
 SeLe4n.Kernel.blockedOnSendNotRunnable_perCore_frame	unrooted: deleted in a later wave
-SeLe4n.Kernel.blockedSenderEndpointObjectHigh	unrooted: deleted in a later wave
 SeLe4n.Kernel.blockingServer_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.boostedPriority_no_pip	unrooted: deleted in a later wave
-SeLe4n.Kernel.budgetEligibleView_of_objects_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.budgetPositive_subset	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.budget_decrement_stays_positive	unrooted: deleted in a later wave
 SeLe4n.Kernel.callerExtraCapAddr?_zero	unrooted: deleted in a later wave
-SeLe4n.Kernel.callerExtraCapsFault?_perCoreTlb	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelBoundDonationOnCoreLockSet_contains_objStore_write	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelBoundDonationOnCoreLockSet_contains_replenishQueue_write	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelBoundDonationOnCoreLockSet_keys_nodup	unrooted: deleted in a later wave
@@ -186,7 +169,6 @@ SeLe4n.Kernel.cancelCutFrameBelow?_of_blockedEndpoint	unrooted: deleted in a lat
 SeLe4n.Kernel.cancelCutFrameBelow?_of_blockedNotification	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelDonatedDonationOnCore_preserves_ipcInvariant	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelDonatedDonationOnCore_runQueueStage	unrooted: deleted in a later wave
-SeLe4n.Kernel.cancelDonatedDonationOnCore_stepCovers	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelDonationArmOnCore_of_codes	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelDonationArmOnCore_runQueueStage	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelDonationPopMembers?_of_bound	unrooted: deleted in a later wave
@@ -194,10 +176,8 @@ SeLe4n.Kernel.cancelDonationPopMembers?_of_donated	unrooted: deleted in a later 
 SeLe4n.Kernel.cancelDonationPopMembers?_of_unbound	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelIpcBlockingMigrated_determineTargetCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelIpcBlockingMigrated_of_not_acceptable	unrooted: deleted in a later wave
-SeLe4n.Kernel.cancelIpcBlockingOnCore_confinedToCores_of_no_donation	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelIpcBlockingOnCore_state_eq_of_no_donation	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelIpcBlockingReclaimed_ipcInvariantStage	unrooted: deleted in a later wave
-SeLe4n.Kernel.cancelIpcBlockingReclaimed_mappingStage	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelIpcBlockingReclaimed_objectsAgreeOffSchedulerLinks	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelIpcBlockingReclaimed_victim_runnable	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelIpcBlockingReplenishCores_of_no_donation	unrooted: deleted in a later wave
@@ -216,12 +196,10 @@ SeLe4n.Kernel.cancelSuspendDonation_threadPlacedOnSomeCore	unrooted: deleted in 
 SeLe4n.Kernel.cancelYieldTo_threadPlacedOnSomeCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelledCallerDonation?_of_blockedEndpoint	unrooted: deleted in a later wave
 SeLe4n.Kernel.cancelledCallerDonation?_of_blockedNotification	unrooted: deleted in a later wave
-SeLe4n.Kernel.candidacyNotGained_of_budget_mono	unrooted: deleted in a later wave
-SeLe4n.Kernel.candidateOutranksCurrentOnCore_eq_of_views	unrooted: deleted in a later wave
 SeLe4n.Kernel.capTargetsReservedKernelObject_object	unrooted: deleted in a later wave
 SeLe4n.Kernel.capabilityInvariantBundle_iff_CapabilityInvariantBundle	unrooted: deleted in a later wave
 SeLe4n.Kernel.capabilityInvariantBundle_of_cdt_update	unrooted: deleted in a later wave
-SeLe4n.Kernel.capabilityInvariantBundle_of_storeTcbAndEnsureRunnable	unrooted: deleted in a later wave
+SeLe4n.Kernel.capabilityInvariantBundle_of_storeTcbAndEnsureRunnable	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.carveZeroFrame_device	unrooted: deleted in a later wave
 SeLe4n.Kernel.carveZeroFrame_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.carveZeroFrame_scheduler	unrooted: deleted in a later wave
@@ -239,9 +217,6 @@ SeLe4n.Kernel.chargeBudget_preserves_schedContextWellFormed_full	named by docs/s
 SeLe4n.Kernel.chargeBudget_replenishments_bounded	unrooted: deleted in a later wave
 SeLe4n.Kernel.checkedDispatchEnforcementCoverage_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.checkedDispatch_flowDenied_preserves_state	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.checkedDispatch_receive_flow_denied	unrooted: deleted in a later wave
-SeLe4n.Kernel.checkedDispatch_replyRecv_recv_flow_denied	unrooted: deleted in a later wave
-SeLe4n.Kernel.checkedDispatch_reply_flow_denied_collapses	unrooted: deleted in a later wave
 SeLe4n.Kernel.childListAdopt_nil	unrooted: deleted in a later wave
 SeLe4n.Kernel.childListErase_eq_filter	unrooted: deleted in a later wave
 SeLe4n.Kernel.childListErase_of_not_records	unrooted: deleted in a later wave
@@ -253,20 +228,17 @@ SeLe4n.Kernel.chooseBestRunnableEffective_ok_of_allTcb	unrooted: deleted in a la
 SeLe4n.Kernel.chooseBestRunnableEffective_optimal	unrooted: deleted in a later wave
 SeLe4n.Kernel.chooseBestRunnableEffective_result_fields	unrooted: deleted in a later wave
 SeLe4n.Kernel.chooseBestRunnableEffective_unbound_equiv	unrooted: deleted in a later wave
-SeLe4n.Kernel.chooseBestRunnableInDomainEffective_eq_of_views	unrooted: deleted in a later wave
 SeLe4n.Kernel.chooseThreadEffectiveOnCoreLockSet_contains_runQueue_read	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.chooseThreadEffectiveOnCore_eq_of_views	unrooted: deleted in a later wave
 SeLe4n.Kernel.chooseThreadEffectiveOnCore_ok_of_bucket_ok	unrooted: deleted in a later wave
 SeLe4n.Kernel.chooseThreadEffectiveOnCore_selects_highest	unrooted: deleted in a later wave
 SeLe4n.Kernel.chooseThreadEffective_preserves_state	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.chooseThreadEffective_state_unchanged	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.chooseThreadInDomain_preserves_state	unrooted: deleted in a later wave
 SeLe4n.Kernel.chooseThreadOnCoreByLinks_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.chooseThread_preserves_lowEquivalent	unrooted: deleted in a later wave
+SeLe4n.Kernel.chooseThread_preserves_lowEquivalent	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.chooseThread_preserves_timeSlicePositive	unrooted: deleted in a later wave
-SeLe4n.Kernel.classifySynchronousExceptionExport_def	unrooted: deleted in a later wave
-SeLe4n.Kernel.classifySynchronousExceptionExport_eq_context	unrooted: deleted in a later wave
-SeLe4n.Kernel.classifySynchronousException_depends_only_on_esr	unrooted: deleted in a later wave
+SeLe4n.Kernel.classifySynchronousExceptionExport_def	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
+SeLe4n.Kernel.classifySynchronousException_depends_only_on_esr	named by the HAL parity test sync_class_ignores_iss_bits (rust/sele4n-hal/src/trap.rs) as the Lean statement it mirrors; no Lean code consumes it yet
 SeLe4n.Kernel.cleanupNoStaleSchedRef_smp_aggregateForall	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.cleanupNoStaleSchedRef_smp_at	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.cleanupPreReceiveDonationChecked_never_errors_under_ipcInvariantFull	unrooted: deleted in a later wave
@@ -279,36 +251,33 @@ SeLe4n.Kernel.cleanupTcbReferences_flat_subset	unrooted: deleted in a later wave
 SeLe4n.Kernel.cleanupTcbReferences_lifecycle_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.cleanupTcbReferences_removes_from_runnable	unrooted: deleted in a later wave
 SeLe4n.Kernel.cleanup_frame_preserves_schedContextPredicates	unrooted: deleted in a later wave
-SeLe4n.Kernel.clearReschedulePendingOnCore_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.clearServiceRecord_cases	unrooted: deleted in a later wave
 SeLe4n.Kernel.clearServiceRecord_eq_withObjects	unrooted: deleted in a later wave
 SeLe4n.Kernel.clearServiceRecord_objects_none_iff	unrooted: deleted in a later wave
 SeLe4n.Kernel.clearServiceRecord_scheduler	unrooted: deleted in a later wave
-SeLe4n.Kernel.clearWokenReceiverStash_preserves_objects_invExt	unrooted: deleted in a later wave
 SeLe4n.Kernel.closureForm_discharge_index_documented	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.cnodeCapGeometry_of_objectsAgreeOffRunLinks	unrooted: deleted in a later wave
 SeLe4n.Kernel.cnodeInvoked_of_copyAdmitted	unrooted: deleted in a later wave
 SeLe4n.Kernel.cnodeInvoked_of_mintAdmitted	unrooted: deleted in a later wave
 SeLe4n.Kernel.cnodeInvoked_of_moveAdmitted	unrooted: deleted in a later wave
-SeLe4n.Kernel.collectQueueMembers_fuel_sufficiency_documented	unrooted: deleted in a later wave
+SeLe4n.Kernel.collectQueueMembers_fuel_sufficiency_documented	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.collectQueueMembers_length_bounded	unrooted: deleted in a later wave
 SeLe4n.Kernel.completeSignalArm_consumed_waitCompletionContext?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.completeYieldFrom_ipcInvariantStage	unrooted: deleted in a later wave
-SeLe4n.Kernel.compose_preservesLowEquivalence	unrooted: deleted in a later wave
-SeLe4n.Kernel.composedNI_two_steps	unrooted: deleted in a later wave
+SeLe4n.Kernel.compose_preservesLowEquivalence	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
+SeLe4n.Kernel.composedNI_two_steps	named by docs/planning/SEL4_ABI_FIDELITY_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.computeMaxWaiterPriority_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.confidentialityFlowsTo_antisymm	unrooted: deleted in a later wave
 SeLe4n.Kernel.confinedLabelingContext_confines	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.confinedLabelingContext_eq_deploymentLabelingContext	unrooted: deleted in a later wave
-SeLe4n.Kernel.confinedLabelingContext_valid	unrooted: deleted in a later wave
 SeLe4n.Kernel.consumeCallerReply_preserves_allPendingMessagesBounded	unrooted: deleted in a later wave
 SeLe4n.Kernel.consumeCallerReply_preserves_blockedThreadTimeoutConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.consumeCallerReply_preserves_blockedThreadsPendingMessageConsistent	unrooted: deleted in a later wave
-SeLe4n.Kernel.consumeCallerReply_preserves_capabilityInvariantBundle	unrooted: deleted in a later wave
+SeLe4n.Kernel.consumeCallerReply_preserves_capabilityInvariantBundle	named by the kept SeLe4n.Kernel.removeCallerReplyFrame_preserves_capabilityInvariantBundle
 SeLe4n.Kernel.consumeCallerReply_preserves_donationChainAcyclic	unrooted: deleted in a later wave
-SeLe4n.Kernel.consumeCallerReply_preserves_donationOwnerValid	unrooted: deleted in a later wave
+SeLe4n.Kernel.consumeCallerReply_preserves_donationOwnerValid	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.consumeCallerReply_preserves_endpointQueueNoDup	unrooted: deleted in a later wave
-SeLe4n.Kernel.consumeCallerReply_preserves_ipcInvariantCore	unrooted: deleted in a later wave
+SeLe4n.Kernel.consumeCallerReply_preserves_ipcInvariantCore	named by the kept SeLe4n.Kernel.linkCallerReply_preserves_ipcInvariantFull
 SeLe4n.Kernel.consumeCallerReply_preserves_ipcSchedulerContractPredicates	unrooted: deleted in a later wave
 SeLe4n.Kernel.consumeCallerReply_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.consumeCallerReply_preserves_ipcStateQueueMembershipConsistent	unrooted: deleted in a later wave
@@ -322,7 +291,6 @@ SeLe4n.Kernel.contextMatchesCurrent_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.contextMatchesCurrent_of_objectsAgreeOffRunLinks	unrooted: deleted in a later wave
 SeLe4n.Kernel.contextStackHead_eq_stackHead	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.contextStackViewsAgree_of_chainFrame	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.contextStackViewsAgree_of_objects	unrooted: deleted in a later wave
 SeLe4n.Kernel.coreIpcInvariantBundle_to_badgeWellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.coreIpcInvariantBundle_to_blockedThreadTimeoutConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.coreIpcInvariantBundle_to_blockedThreadsPendingMessageConsistent	unrooted: deleted in a later wave
@@ -357,7 +325,6 @@ SeLe4n.Kernel.crossSubsystemSchedulerContract_perCore_to_ipcSchedulerContractPre
 SeLe4n.Kernel.crossSubsystemSchedulerContract_perCore_to_schedContextRunQueueConsistent	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.crossSubsystem_pairwise_coverage_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.cspaceClearFrameMapping_preserves_teardownWellFormed	unrooted: deleted in a later wave
-SeLe4n.Kernel.cspaceCopyChecked_denied_preserves_state	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceCopy_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceDeleteSlotCore_lookup_eq_none	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceDeleteSlotCore_shape	unrooted: deleted in a later wave
@@ -375,9 +342,6 @@ SeLe4n.Kernel.cspaceMintChecked_denied_preserves_state	named by the kept SeLe4n.
 SeLe4n.Kernel.cspaceMint_child_badge_preserved	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceMint_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceMint_preserves_badgeWellFormed	unrooted: deleted in a later wave
-SeLe4n.Kernel.cspaceMoveChecked_NI	unrooted: deleted in a later wave
-SeLe4n.Kernel.cspaceMoveChecked_denied_preserves_state	unrooted: deleted in a later wave
-SeLe4n.Kernel.cspaceMoveChecked_eq_cspaceMove_when_allowed	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceMoveChecked_flowDenied	named by the kept SeLe4n.Kernel.enforcementSoundness_cspaceMoveChecked
 SeLe4n.Kernel.cspaceMove_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceMove_error_no_state	unrooted: deleted in a later wave
@@ -387,22 +351,17 @@ SeLe4n.Kernel.cspaceMutate_null_cap_rejected	named by docs/spec/SELE4N_SPEC.md; 
 SeLe4n.Kernel.cspaceMutate_preserves_badgeWellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceRevoke_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceRevoke_preserves_ipcInvariantFull	unrooted: deleted in a later wave
-SeLe4n.Kernel.cspaceRevoke_preserves_lowEquivalent	unrooted: deleted in a later wave
+SeLe4n.Kernel.cspaceRevoke_preserves_lowEquivalent	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.cspaceRevoke_preserves_source	unrooted: deleted in a later wave
-SeLe4n.Kernel.cspaceWalkPath_head	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceWalkPath_no_root	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.cspaceWalkPath_not_object	unrooted: deleted in a later wave
 SeLe4n.Kernel.currentNotEndpointQueueHead_perCore_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.currentNotOnNotificationWaitList_perCore_frame	unrooted: deleted in a later wave
-SeLe4n.Kernel.currentOnCore_ne_of_not_runningOnSomeCore	unrooted: deleted in a later wave
-SeLe4n.Kernel.currentOutsideActiveDomainOnCore_eq_of_views	unrooted: deleted in a later wave
 SeLe4n.Kernel.currentOutsideActiveDomainOnCore_spec	unrooted: deleted in a later wave
 SeLe4n.Kernel.currentThreadDequeueCoherent_perCore_to_currentNotEndpointQueueHead	unrooted: deleted in a later wave
 SeLe4n.Kernel.currentThreadDequeueCoherent_perCore_to_currentNotOnNotificationWaitList	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.currentThreadDequeueCoherent_smp_aggregateForall	unrooted: deleted in a later wave
 SeLe4n.Kernel.currentThreadDequeueCoherent_smp_at	unrooted: deleted in a later wave
 SeLe4n.Kernel.cutCancelledCallerHead_preserves_ipcInvariantFull	named by the kept SeLe4n.Kernel.cancelReplyHolder_preserves_ipcInvariantFull
-SeLe4n.Kernel.cutReplyFrameOutOrSelfInPlace_preserves_donationChainWellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.cutReplyFrameOutOrSelf_non_reply_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.cutReplyFrameOutOrSelf_objects_ne	unrooted: deleted in a later wave
 SeLe4n.Kernel.cutReplyFrameOut_non_reply_eq	unrooted: deleted in a later wave
@@ -416,23 +375,8 @@ SeLe4n.Kernel.cutThreadReplyFrameOut_tableReferenceFrame	unrooted: deleted in a 
 SeLe4n.Kernel.declaredLockSetForAbiEntry_binds_decode	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.declaredLockSetForCSpaceWalk_of_le	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.declaredLockSetForCSpaceWalk_single_level	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.declaredLockSetForReschedule_state_independent	unrooted: deleted in a later wave
 SeLe4n.Kernel.declaredLockSetForTimerTick_state_independent	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.declaredUnifiedLockSetForAbiEntry_of_no_plan	unrooted: deleted in a later wave
-SeLe4n.Kernel.declaredUnifiedLockSetForAbiEntry_shares_decode	unrooted: deleted in a later wave
-SeLe4n.Kernel.declaredUnifiedLockSetForAbiEntry_undeclared	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassificationEventOnCore_actor	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassificationTrailWellFormed_of_epoch_zero	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassifiedSignalPlan_error_refusal	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassifiedSignalPlan_refused	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassifyBypassedTargets_of_ne	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassifySignalRecord_mapTcbInPlace	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassifySignalRecord_objects	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassifyStoreEvent_singleHop_actor_domain_eq_src	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassifyStore_NI	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassifyStore_denied_no_state_change	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassifyStore_error_when_declass_denied	unrooted: deleted in a later wave
-SeLe4n.Kernel.declassifyStore_error_when_normal_allowed	unrooted: deleted in a later wave
+SeLe4n.Kernel.declassifyStore_NI	named by docs/INFORMATION_FLOW_ROADMAP.md, docs/gitbook/03-architecture-and-module-map.md, docs/gitbook/11-codebase-reference.md as evidence; no code consumes it yet
 SeLe4n.Kernel.decrementDomainTimeOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.decrementDomainTimeOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.decrementDomainTimeOnCore_replenishQueueOnCore	unrooted: deleted in a later wave
@@ -446,8 +390,6 @@ SeLe4n.Kernel.default_notificationLinksAgree	a closed statement over concrete de
 SeLe4n.Kernel.default_replenishmentPipelineOrder	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.default_schedulerInvariantStructuralExtended_smp	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.descheduleAt_threadPlacedOnSomeCore_ne	unrooted: deleted in a later wave
-SeLe4n.Kernel.descheduleInactive_currentOnCore_ne_caller	unrooted: deleted in a later wave
-SeLe4n.Kernel.descheduleInactive_getTcb?_caller	unrooted: deleted in a later wave
 SeLe4n.Kernel.descheduleReturnedHolder_determineTargetCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.descheduleReturnedHolder_machine_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.descheduleReturnedHolder_releaseSlots	unrooted: deleted in a later wave
@@ -465,22 +407,13 @@ SeLe4n.Kernel.detachRevokedSlots_objectIndexSet	unrooted: deleted in a later wav
 SeLe4n.Kernel.detachRevokedSlots_tlbShootdown	unrooted: deleted in a later wave
 SeLe4n.Kernel.detachTcbSlots_lifecycle_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.determineTargetCore_eq_of_active_homedOn	unrooted: deleted in a later wave
-SeLe4n.Kernel.dispatchCapabilityOnlyChecked_of_not_service	unrooted: deleted in a later wave
-SeLe4n.Kernel.dispatchCapabilityOnly_schedContextBind_notification_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.dispatchOperandCheckedR_replyRecv_refuses_of_refusedOnEntry	unrooted: deleted in a later wave
 SeLe4n.Kernel.dispatchSyscallChecked_extraCaps_before_type	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.dispatchWithCapChecked_cspaceCopy_delegates	unrooted: deleted in a later wave
-SeLe4n.Kernel.dispatchWithCapChecked_cspaceMint_delegates	unrooted: deleted in a later wave
-SeLe4n.Kernel.dispatchWithCapChecked_cspaceMove_delegates	unrooted: deleted in a later wave
 SeLe4n.Kernel.dispatchWithCapChecked_lendersStage	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_eq	named by the kept SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_refuses_unreadable_endpoint
 SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_refuses_unreadable_endpoint	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.dispatchWithCapChecked_serviceRegister_refuses_unwritable_endpoint	unrooted: deleted in a later wave
 SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_eq	named by the kept SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_removes_recorded_registration
 SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_objectNotFound_of_unrecorded	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_refuses_unwritable_endpoint	unrooted: deleted in a later wave
 SeLe4n.Kernel.dispatchWithCapChecked_serviceRevoke_removes_recorded_registration	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.dispatchWithCapChecked_wildcard_unreachable	unrooted: deleted in a later wave
 SeLe4n.Kernel.domainFlowsTo_refl	unrooted: deleted in a later wave
 SeLe4n.Kernel.domainFlowsTo_trans	unrooted: deleted in a later wave
 SeLe4n.Kernel.donateSchedContext_atomicRegion	unrooted: deleted in a later wave
@@ -505,7 +438,7 @@ SeLe4n.Kernel.effectiveSchedParams_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.effectiveSchedParams_snd_fst_eq_resolve	unrooted: deleted in a later wave
 SeLe4n.Kernel.effectiveSchedParams_unbound_legacy	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.embedLegacyLabel_kernelTrusted	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.embedLegacyLabel_preserves_flow	unrooted: deleted in a later wave
+SeLe4n.Kernel.embedLegacyLabel_preserves_flow	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.embedLegacyLabel_public	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.empty_consistent	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.endpointCallCrossCoreDispatchLockSet_covers_donation	unrooted: deleted in a later wave
@@ -514,11 +447,9 @@ SeLe4n.Kernel.endpointCallCrossCoreDispatchLockSet_write_only	unrooted: deleted 
 SeLe4n.Kernel.endpointCallCrossCoreDispatch_replenishQueueOnCore_of_no_receiver	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointCallDispatchReplenishCores_of_no_receiver	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointCallLinksReply_eq_of_head	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointCallWithDonation_preserves_lowEquivalent	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointCallWriteSet_of_no_receiver	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointCall_blocked_stays_blocked	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointCall_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointCall_preserves_lowEquivalent	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointFlowCheck_fallback	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointFlowCheck_override	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointFlowCheck_reflexive	unrooted: deleted in a later wave
@@ -535,36 +466,25 @@ SeLe4n.Kernel.endpointQueueRemove_lifecycle_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointQueueRemove_succeeds_under_forwardBackward	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointQueueRemove_tableBackLinks	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointQueueRemove_tableReferenceFrame	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReceiveDualChecked_NI	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReceiveDualChecked_denied_preserves_state	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReceiveDualChecked_eq_endpointReceiveDual_when_allowed	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReceiveDualChecked_flowDenied	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReceiveDualWithCapsOnCore_error_state	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointReceiveDualWithCapsOnCore_preserves_ipcInvariantFull_perCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointReceiveDual_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReceiveDual_preserves_lowEquivalent	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointReplyCrossCoreDispatchChecked_eq_unchecked_of_flow	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointReplyCrossCoreDispatchLockSet_covers_donation	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointReplyCrossCoreDispatchLockSet_pairwise_le	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReplyCrossCoreDispatch_independent_of_replier	unrooted: deleted in a later wave
+SeLe4n.Kernel.endpointReplyCrossCoreDispatch_independent_of_replier	named by docs/REGISTERED_DEBT.md, docs/agent_guide/CONVENTIONS_DETAIL.md, docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.endpointReplyCrossCoreDispatch_preserves_capabilityInvariantBundle	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointReplyOnCore_observer_atomic	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReplyOnCore_preserves_capabilityInvariantBundle	unrooted: deleted in a later wave
+SeLe4n.Kernel.endpointReplyOnCore_preserves_capabilityInvariantBundle	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.endpointReplyOnCore_preserves_replyIdEstablishFresh	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointReplyRecv_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReplyRecv_preserves_lowEquivalent	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReplyWithDonation_refuses_delegated_replier	unrooted: deleted in a later wave
+SeLe4n.Kernel.endpointReplyWithDonation_refuses_delegated_replier	named by docs/REGISTERED_DEBT.md, docs/agent_guide/CONVENTIONS_DETAIL.md, docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.endpointReplyWithDonation_unfold	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReplyWithReversion_preserves_lowEquivalent	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReply_preserves_capabilityInvariantBundle	unrooted: deleted in a later wave
+SeLe4n.Kernel.endpointReply_preserves_capabilityInvariantBundle	named by docs/gitbook/08-kernel-performance-optimization.md as evidence; no code consumes it yet
 SeLe4n.Kernel.endpointReply_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointReply_preserves_lowEquivalent	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointReply_preserves_notificationWaiterConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointSendDualChecked_denied_preserves_state	named by the kept SeLe4n.Kernel.checkedDispatch_flowDenied_preserves_state
 SeLe4n.Kernel.endpointSendDualChecked_flowDenied	named by the kept SeLe4n.Kernel.endpointSendDualChecked_denied_preserves_state
-SeLe4n.Kernel.endpointSendDualOnCore_bootCore_rendezvous_eq_single	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointSendDualOnCore_preserves_ipcInvariantFull_perCore	unrooted: deleted in a later wave
-SeLe4n.Kernel.endpointSendDualWithCapsOnCore_preserves_ipcInvariantFull_perCore	unrooted: deleted in a later wave
+SeLe4n.Kernel.endpointSendDualOnCore_bootCore_rendezvous_eq_single	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.endpointSendDual_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointSendWriteSet_congr_objects	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpoint_of_lowEquivalent	named by the kept SeLe4n.Kernel.lookupServiceByRecordedRegistration_answer_lowEquivalent
@@ -572,7 +492,6 @@ SeLe4n.Kernel.enforcementBoundaryExtended_eq_canonical	a closed statement over c
 SeLe4n.Kernel.enforcementBoundaryExtended_matches_canonical	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.enforcementBoundary_is_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.enforcementSoundness_bindNotificationChecked	unrooted: deleted in a later wave
 SeLe4n.Kernel.enforcementSoundness_cspaceMintChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
 SeLe4n.Kernel.enforcementSoundness_cspaceMoveChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
 SeLe4n.Kernel.enforcementSoundness_endpointCallChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
@@ -582,16 +501,8 @@ SeLe4n.Kernel.enforcementSoundness_endpointReplyRecvChecked	named by the kept Se
 SeLe4n.Kernel.enforcementSoundness_endpointSendDualChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
 SeLe4n.Kernel.enforcementSoundness_lookupServiceChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
 SeLe4n.Kernel.enforcementSoundness_notificationSignalChecked	named by the kept SeLe4n.Kernel.enforcementBridge_to_NonInterferenceStep
-SeLe4n.Kernel.enforcement_sufficiency_bindNotification	unrooted: deleted in a later wave
-SeLe4n.Kernel.enforcement_sufficiency_cspaceCopy	unrooted: deleted in a later wave
 SeLe4n.Kernel.enforcement_sufficiency_cspaceMint	unrooted: deleted in a later wave
-SeLe4n.Kernel.enforcement_sufficiency_cspaceMove	unrooted: deleted in a later wave
-SeLe4n.Kernel.enforcement_sufficiency_endpointReceiveDual	unrooted: deleted in a later wave
 SeLe4n.Kernel.enforcement_sufficiency_endpointSendDual	unrooted: deleted in a later wave
-SeLe4n.Kernel.enforcement_sufficiency_lookupService	unrooted: deleted in a later wave
-SeLe4n.Kernel.enforcement_sufficiency_notificationSignal	unrooted: deleted in a later wave
-SeLe4n.Kernel.enforcement_sufficiency_registerService	unrooted: deleted in a later wave
-SeLe4n.Kernel.enforcement_sufficiency_revokeService	unrooted: deleted in a later wave
 SeLe4n.Kernel.enqueueLinksCode_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.enqueueRunnableOnCore_mem_old	unrooted: deleted in a later wave
 SeLe4n.Kernel.enqueueRunnableOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -603,9 +514,8 @@ SeLe4n.Kernel.ensureRunnable_preserves_contextMatchesCurrent	unrooted: deleted i
 SeLe4n.Kernel.ensureRunnable_preserves_dualQueueEndpointWellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.ensureRunnable_preserves_intrusiveQueueWellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.ensureRunnable_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
-SeLe4n.Kernel.ensureRunnable_preserves_schedulerInvariantStructuralRegNodup_smp	unrooted: deleted in a later wave
 SeLe4n.Kernel.ensureRunnable_runnable_mem_old	unrooted: deleted in a later wave
-SeLe4n.Kernel.errorAction_preserves_lowEquiv	unrooted: deleted in a later wave
+SeLe4n.Kernel.errorAction_preserves_lowEquiv	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.executingCore_mem_endpointCallWriteSet	unrooted: deleted in a later wave
 SeLe4n.Kernel.extraCapsLookupFault?_perCoreTlb	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultAbandonOnCore_not_runnable	unrooted: deleted in a later wave
@@ -614,14 +524,11 @@ SeLe4n.Kernel.faultAbandon_scheduler_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultDeliverOnCoreChecked_delivered_flows	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultDeliverOnCore_delivered_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultDeliverOnCore_disposition_total	unrooted: deleted in a later wave
-SeLe4n.Kernel.faultDeliverOnCore_leaves_thread_not_runnable	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultDeliverOnCore_suspended_no_sgi	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultDeliverOnCore_suspends_on_unresolvable	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultDeliverOnCore_suspends_without_handler	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultEntryDeliver_sgis_cover_diff	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.faultEntryDeliver_sgis_eq_flags	named by the kept SeLe4n.Kernel.faultEntryDeliver_sgis_cover_diff
-SeLe4n.Kernel.faultEntryFrame?_some	unrooted: deleted in a later wave
-SeLe4n.Kernel.faultEntryStep_invalid_core	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultMessage_decodes	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultMessage_label_ne_null	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultMessage_within_prefilters	unrooted: deleted in a later wave
@@ -635,22 +542,18 @@ SeLe4n.Kernel.faultSuspend_not_runnable	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultSuspend_scheduler_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultSuspend_threadState	unrooted: deleted in a later wave
 SeLe4n.Kernel.finaliseReplyUnstash_eq_self_of_no_stasher	unrooted: deleted in a later wave
-SeLe4n.Kernel.footprintCoversWrites_of_table	unrooted: deleted in a later wave
 SeLe4n.Kernel.fpAccessEntryState_lendersStage	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.fpAccessEntryStep_scheduler	unrooted: deleted in a later wave
 SeLe4n.Kernel.fpAccessOnCore_invExt	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.getEndpoint?_congr_getElem	unrooted: deleted in a later wave
 SeLe4n.Kernel.getNotification?_congr_getElem	unrooted: deleted in a later wave
 SeLe4n.Kernel.getReply?_congr_getElem	unrooted: deleted in a later wave
 SeLe4n.Kernel.getSchedContext?_congr_getElem	unrooted: deleted in a later wave
-SeLe4n.Kernel.getTcb?_buffer_eq_view	unrooted: deleted in a later wave
 SeLe4n.Kernel.getTcb?_congr_getElem	unrooted: deleted in a later wave
 SeLe4n.Kernel.handleInterrupt_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.handleRescheduleSgiOnCore_drops_when_none	unrooted: deleted in a later wave
 SeLe4n.Kernel.handleRescheduleSgiOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.handleRescheduleSgiOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.handleYield_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
-SeLe4n.Kernel.handleYield_preserves_lowEquivalent	unrooted: deleted in a later wave
 SeLe4n.Kernel.handleYield_preserves_wellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.harnessLabelingContext_eq_deploymentLabelingContext	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.harnessLabelingContext_separatedThreads	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -664,7 +567,7 @@ SeLe4n.Kernel.idleFallbackOnCore_getTcb?	unrooted: deleted in a later wave
 SeLe4n.Kernel.indexPartitionedDeploymentLabeling_separatedThreads	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.indexPartitionedLabelingContext_threadLabel_above	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.indexPartitionedLabelingContext_threadLabel_below	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.inferThreadState_eq_bootCore_of_secondaries_quiescent	unrooted: deleted in a later wave
+SeLe4n.Kernel.inferThreadState_eq_bootCore_of_secondaries_quiescent	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.inferThreadState_ready_of_runQueueOnCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.inferThreadState_running_of_currentOnCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.integrityFlowsTo_antisymm	unrooted: deleted in a later wave
@@ -690,10 +593,9 @@ SeLe4n.Kernel.ipcTransferSingleCap_preserves_ntfn_objects	unrooted: deleted in a
 SeLe4n.Kernel.ipcTransferSingleCap_preserves_reply_objects	unrooted: deleted in a later wave
 SeLe4n.Kernel.ipcTransferSingleCap_preserves_schedContext_objects	unrooted: deleted in a later wave
 SeLe4n.Kernel.ipcTransferSingleCap_preserves_tcb_objects	unrooted: deleted in a later wave
-SeLe4n.Kernel.ipcUnwrapCaps_preserves_capabilityInvariantBundle	unrooted: deleted in a later wave
-SeLe4n.Kernel.ipcUnwrapCaps_preserves_objects_ne	unrooted: deleted in a later wave
+SeLe4n.Kernel.ipcUnwrapCaps_preserves_capabilityInvariantBundle	named by docs/REGISTERED_DEBT.md, docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
+SeLe4n.Kernel.ipcUnwrapCaps_preserves_objects_ne	named by docs/planning/SMP_FINE_LOCK_MIGRATION_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.ipcUnwrapCaps_schedContext_backward	unrooted: deleted in a later wave
-SeLe4n.Kernel.ipcUnwrapCaps_tableReferenceFrame	unrooted: deleted in a later wave
 SeLe4n.Kernel.isBetterCandidate_asymm	unrooted: deleted in a later wave
 SeLe4n.Kernel.isInsecureDefaultContext_confinedLabelingContext	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.isInsecureDefaultContext_defaultLabelingContext	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -705,27 +607,20 @@ SeLe4n.Kernel.isInsecureDefaultContext_indexPartitionedLabelingContext	named by 
 SeLe4n.Kernel.isInsecureDefaultContext_testLabelingContext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.isInsecureDefaultContext_uniformFixtureLabelingContext	unrooted: deleted in a later wave
 SeLe4n.Kernel.ite_of_both	unrooted: deleted in a later wave
-SeLe4n.Kernel.joinTaintAt_toWords	unrooted: deleted in a later wave
 SeLe4n.Kernel.keepDonatedSchedContextResolved_binding_backward	unrooted: deleted in a later wave
 SeLe4n.Kernel.keepDonatedSchedContextResolved_cdt_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.keepDonatedSchedContext_binding_backward	unrooted: deleted in a later wave
 SeLe4n.Kernel.keptOnCore_of_stepCovers	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.kernelTransition_preserves_ifConfigInvariant	unrooted: deleted in a later wave
-SeLe4n.Kernel.keyInputsEq_storeObject_cnode	unrooted: deleted in a later wave
-SeLe4n.Kernel.keyInputsEq_with_scheduler	unrooted: deleted in a later wave
-SeLe4n.Kernel.labelingContextValid_is_deployment_requirement	unrooted: deleted in a later wave
-SeLe4n.Kernel.labelingContextValid_provides_coherence	unrooted: deleted in a later wave
 SeLe4n.Kernel.lendSchedContextInPlace_ipcStateCarried	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.lifecycleObjectTypeLockstep_schema	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.lifecyclePreRetypeCleanupWithToken_error_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.lifecyclePreRetypeCleanup_flat_subset	unrooted: deleted in a later wave
-SeLe4n.Kernel.lifecyclePreRetypeCleanup_preserves_objects_invExt	unrooted: deleted in a later wave
 SeLe4n.Kernel.lifecyclePreRetypeCleanup_rejects_current_anywhere	unrooted: deleted in a later wave
 SeLe4n.Kernel.lifecyclePreRetypeCleanup_reply_refuses_next_link	unrooted: deleted in a later wave
 SeLe4n.Kernel.lifecyclePreRetypeCleanup_reply_refuses_prev_link	unrooted: deleted in a later wave
-SeLe4n.Kernel.linkCallerReply_establishes_replyCallerLinkage	unrooted: deleted in a later wave
+SeLe4n.Kernel.linkCallerReply_establishes_replyCallerLinkage	named by the kept SeLe4n.Kernel.linkCallerReply_preserves_ipcInvariantFull
 SeLe4n.Kernel.linkCallerReply_preserves_ipcInvariantCore	unrooted: deleted in a later wave
-SeLe4n.Kernel.linkCallerReply_preserves_ipcInvariantFull	unrooted: deleted in a later wave
+SeLe4n.Kernel.linkCallerReply_preserves_ipcInvariantFull	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.linkNtfnWaiter_objects	unrooted: deleted in a later wave
 SeLe4n.Kernel.linkReplyWaiter_offSchedulerAgrees	unrooted: deleted in a later wave
 SeLe4n.Kernel.linkServerStashedReply_preserves_ipcSchedulerContractPredicates	unrooted: deleted in a later wave
@@ -754,15 +649,10 @@ SeLe4n.Kernel.lookupExtraCapsOf_length	unrooted: deleted in a later wave
 SeLe4n.Kernel.lookupExtraCaps_perCoreTlb	unrooted: deleted in a later wave
 SeLe4n.Kernel.lookupServiceByRecordedRegistration_answer_lowEquivalent	named by the kept SeLe4n.Kernel.lookupServiceChecked_answer_lowEquivalent
 SeLe4n.Kernel.lookupServiceByRecordedRegistration_not_endpoint	named by the kept SeLe4n.Kernel.lookupServiceByRecordedRegistration_answer_lowEquivalent
-SeLe4n.Kernel.lookupServiceByRecordedRegistration_runQueueStage	unrooted: deleted in a later wave
 SeLe4n.Kernel.lookupServiceChecked_answer_lowEquivalent	named by the kept SeLe4n.Kernel.serviceQueryStaged_answer_lowEquivalent
-SeLe4n.Kernel.lookupServiceChecked_eq_lookup_when_allowed	unrooted: deleted in a later wave
 SeLe4n.Kernel.lookupServiceChecked_flowDenied	named by the kept SeLe4n.Kernel.enforcementSoundness_lookupServiceChecked
 SeLe4n.Kernel.lookupSlotForCNodeOp_result_valid_cnode	unrooted: deleted in a later wave
 SeLe4n.Kernel.lookupSlot_result_valid_cnode	unrooted: deleted in a later wave
-SeLe4n.Kernel.lookupThreadRegisterContext_preserves_projection	unrooted: deleted in a later wave
-SeLe4n.Kernel.lookupThreadRegisterContext_preserves_proofLayerInvariantBundle	unrooted: deleted in a later wave
-SeLe4n.Kernel.lowEquivalent_refl	unrooted: deleted in a later wave
 SeLe4n.Kernel.lowEquivalent_symm	named by the kept SeLe4n.Kernel.lookupServiceByRecordedRegistration_answer_lowEquivalent
 SeLe4n.Kernel.lowTrusted_highUntrusted_mutually_isolated	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.markCandidacyGainFor_cdt	unrooted: deleted in a later wave
@@ -852,38 +742,24 @@ SeLe4n.Kernel.markReschedulePendingWhere_runQueueStage	unrooted: deleted in a la
 SeLe4n.Kernel.maybeDonateSchedContext_eq_bind	unrooted: deleted in a later wave
 SeLe4n.Kernel.maybeReturnSchedContext_objects_invExt	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.migrateRunQueueBucketOnCore_mem_runQueueOnCore	unrooted: deleted in a later wave
-SeLe4n.Kernel.migrateRunQueueBucket_preserves_projection	unrooted once an unused simp argument naming it was dropped: deleted in a later wave
 SeLe4n.Kernel.mintDerivedCapNonNull_ok_implies_mintDerivedCap_ok	unrooted: deleted in a later wave
 SeLe4n.Kernel.modifyObject_tcb_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.modifyTcbOpt_cdt_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.modifyTcbOpt_notification_backward	unrooted: deleted in a later wave
 SeLe4n.Kernel.modifyTcbOpt_preserves_objects_ne	unrooted: deleted in a later wave
-SeLe4n.Kernel.niStepCoverage_injective	unrooted: deleted in a later wave
 SeLe4n.Kernel.noStaleNotificationWaitReferences_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.not_carvedAt_of_erasable	unrooted: deleted in a later wave
 SeLe4n.Kernel.not_carvedAt_of_passive	unrooted: deleted in a later wave
-SeLe4n.Kernel.not_mem_handleRescheduleSgiOnCoreLockSet_replenishQueue	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationContext?_of_signalDonationContext?	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.notificationLabelsCoherent_blocked	unrooted: deleted in a later wave
-SeLe4n.Kernel.notificationLabelsCoherent_notification	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationQueueWellFormed_waitHead_of_pendingBadge	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationSignalBoundOnCore_signalDonationContext?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.notificationSignalChecked_NI	unrooted: deleted in a later wave
-SeLe4n.Kernel.notificationSignalChecked_denied_preserves_state	unrooted: deleted in a later wave
-SeLe4n.Kernel.notificationSignalChecked_eq_notificationSignal_when_allowed	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationSignalChecked_flowDenied	named by the kept SeLe4n.Kernel.enforcementSoundness_notificationSignalChecked
-SeLe4n.Kernel.notificationSignalDeclassifiedCrossCoreDispatch_fst_of_error	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationSignalDeclassifiedCrossCoreDispatch_snd	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.notificationSignalOnCore_observer_atomic	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationSignal_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationSignal_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationSignal_preserves_notificationWaiterConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationSignal_respects_pipBoost	unrooted: deleted in a later wave
-SeLe4n.Kernel.notificationWaitCrossCoreDispatchChecked_consumed_schedLinkFrame	unrooted: deleted in a later wave
-SeLe4n.Kernel.notificationWaitCrossCoreDispatch_preserves_ipcInvariant	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationWaitOnCore_blocked_waitCompletionContext?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.notificationWaitOnCore_observer_atomic	unrooted: deleted in a later wave
-SeLe4n.Kernel.notificationWaitOnCore_thread_observer_atomic	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationWaitPark_block_objects	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationWaitPark_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationWait_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
@@ -893,21 +769,7 @@ SeLe4n.Kernel.notificationWake_pendingMessage_was_none	unrooted: deleted in a la
 SeLe4n.Kernel.notificationsAndBindingsKept_of_keepDonatedSchedContextResolved	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.objRefillView_addConsumed	unrooted: deleted in a later wave
 SeLe4n.Kernel.objRefillView_updateConsumed	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_eq_words	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_ip	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_lr	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_sp	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_spsr	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_x0	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_x1	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_x2	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_x3	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_x4	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_x5	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_x6	unrooted: deleted in a later wave
-SeLe4n.Kernel.ofFault_x7	unrooted: deleted in a later wave
 SeLe4n.Kernel.pendingMessagesSatisfy_of_getElem_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.pendingPhysicalWrites_write_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.perCoreCbsTheorems_affinityWrite_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreCbsTheorems_budget_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreCbsTheorems_consistency_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -955,7 +817,6 @@ SeLe4n.Kernel.perCoreWcrtTheorems_liveness_count	a closed statement over concret
 SeLe4n.Kernel.perCoreWcrtTheorems_lockSetWcrt_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreWcrtTheorems_perOp_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreWcrtTheorems_rpi5Bound_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.planOriginationTags_of_not_originates	unrooted: deleted in a later wave
 SeLe4n.Kernel.popDueReplenishments_remaining_gt_now	unrooted: deleted in a later wave
 SeLe4n.Kernel.popDueReplenishments_sizeConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.popDue_sizeConsistent	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -967,53 +828,29 @@ SeLe4n.Kernel.preReceiveReturnMigration_getTcb?	unrooted: deleted in a later wav
 SeLe4n.Kernel.preReceiveReturnMigration_releaseOnlyWrite	unrooted: deleted in a later wave
 SeLe4n.Kernel.preReceiveReturnMigration_runQueueOnCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.preemptCurrentOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.priorityRescheduleOnCore_invExt	unrooted: deleted in a later wave
 SeLe4n.Kernel.processOneReplenishmentOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.processOneReplenishmentOnCore_preserves_schedulerInvariantStructuralRegNodup_smp	unrooted: deleted in a later wave
 SeLe4n.Kernel.processReplenishmentsDueOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.processReplenishmentsDueOnCore_preserves_schedulerInvariantStructuralRegNodup_smp	unrooted: deleted in a later wave
-SeLe4n.Kernel.projPreserving_preserves_lowEquivalent	unrooted: deleted in a later wave
 SeLe4n.Kernel.projectActiveDomainOnCore_bootCore	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.projectDomainScheduleIndexOnCore_bootCore	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.projectDomainTimeRemainingOnCore_bootCore	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.projectKernelObject_erases_cross_domain_ipc	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectKernelObject_erases_pendingReceiveReply	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectKernelObject_erases_replyObject	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectKernelObject_erases_reply_caller	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectKernelObject_erases_reply_next	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectKernelObject_erases_reply_prev	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectKernelObject_erases_timeout_signal	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectKernelObject_normalizes_reply_replyId	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectKernelObject_withTaintWords	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectMemory_no_ownership	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectStateByLinks_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectStateOnCoreByLinks_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectState_replenishQueue_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.projectState_scheduler_current_cleared_when_high	unrooted: deleted in a later wave
 SeLe4n.Kernel.propagatePIP_preserves_projection	named by the kept SeLe4n.Kernel.revertPIP_preserves_projection
 SeLe4n.Kernel.propagatePipChainCrossCore_threadPlacedOnSomeCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.propagatePipChainStateWalk_msg	unrooted: deleted in a later wave
-SeLe4n.Kernel.propagatePriorityInheritance_replyViews_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.purgedAndRestored_scheduler_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.queueRemove_predecessor_exists	unrooted: deleted in a later wave
 SeLe4n.Kernel.queueRemove_successor_exists	unrooted: deleted in a later wave
 SeLe4n.Kernel.receiveCompletion_receiverBoundNotification?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.receiveCompletion_signalDonationContext?_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.receiveFindsNothing_blocking	unrooted: deleted in a later wave
 SeLe4n.Kernel.receiveLockOperands_caller	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.receiveReturnSchedContext_objects_eq_of_tcb	unrooted: deleted in a later wave
 SeLe4n.Kernel.receiveReturnSchedContext_other	unrooted: deleted in a later wave
-SeLe4n.Kernel.receiveTransferCaps_some	unrooted: deleted in a later wave
-SeLe4n.Kernel.recordPhysicalWrites_mapTcbInPlace	unrooted: deleted in a later wave
 SeLe4n.Kernel.recordReplyStasher_of_tcbs	unrooted: deleted in a later wave
 SeLe4n.Kernel.recordReplyStasher_preserves_dualQueueSystemInvariant	unrooted: deleted in a later wave
 SeLe4n.Kernel.recordReplyStasher_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.recordReplyStasher_preserves_replyCallerLinkageReciprocal	unrooted: deleted in a later wave
-SeLe4n.Kernel.recordUnwrappedBadge_eq_of	unrooted: deleted in a later wave
 SeLe4n.Kernel.recordedRegistrationPresent_of_none	unrooted: deleted in a later wave
 SeLe4n.Kernel.refillSchedContext_noop	unrooted: deleted in a later wave
 SeLe4n.Kernel.refillSchedContext_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.refillSchedContext_preserves_schedulerInvariantStructuralRegNodup_smp	unrooted: deleted in a later wave
 SeLe4n.Kernel.refillTail_congr	unrooted: deleted in a later wave
 SeLe4n.Kernel.regEndpointValid_shares_staleEndpoint	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.regEndpointValid_shares_staleNotification	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -1023,7 +860,6 @@ SeLe4n.Kernel.registerInterface_preserves_registryInterfaceValid	unrooted: delet
 SeLe4n.Kernel.registerInterface_preserves_registryInvariant	unrooted: deleted in a later wave
 SeLe4n.Kernel.registerInterface_success_stores	unrooted: deleted in a later wave
 SeLe4n.Kernel.registerServiceChecked_NI	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.registerServiceChecked_denied_preserves_state	unrooted: deleted in a later wave
 SeLe4n.Kernel.registerService_error_duplicate	unrooted: deleted in a later wave
 SeLe4n.Kernel.registerService_error_no_write_right	unrooted: deleted in a later wave
 SeLe4n.Kernel.registerService_error_unknown_interface	unrooted: deleted in a later wave
@@ -1034,20 +870,18 @@ SeLe4n.Kernel.registryInterfaceValid_readsOnly	unrooted: deleted in a later wave
 SeLe4n.Kernel.releaseNoRefillStranded_of_kept	unrooted: deleted in a later wave
 SeLe4n.Kernel.releaseReadyHead_preserves_le_budget	unrooted: deleted in a later wave
 SeLe4n.Kernel.releaseSchedContextBinding_objects_of_no_tcb	unrooted: deleted in a later wave
-SeLe4n.Kernel.removeCallerReplyFrame_cdt_eq	unrooted: deleted in a later wave
+SeLe4n.Kernel.removeCallerReplyFrame_cdt_eq	named by the kept SeLe4n.Kernel.endpointReplyOnCore_preserves_capabilityInvariantBundle
 SeLe4n.Kernel.removeCallerReplyFrame_eq_consume_of_no_frame_above	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.removeCallerReplyFrame_getReply?_isSome	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeCallerReplyFrame_objects_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeCallerReplyFrame_objects_isSome	unrooted: deleted in a later wave
-SeLe4n.Kernel.removeCallerReplyFrame_preserves_capabilityInvariantBundle	unrooted: deleted in a later wave
+SeLe4n.Kernel.removeCallerReplyFrame_preserves_capabilityInvariantBundle	named by the kept SeLe4n.Kernel.endpointReply_preserves_capabilityInvariantBundle
 SeLe4n.Kernel.removeCallerReplyFrame_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeCallerReplyFrame_preserves_notificationWaiterConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeCallerReplyFrame_tcb_ntfnLinks	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeFromAllEndpointQueues_lifecycle_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.removeFromAllEndpointQueues_mappingStage	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeFromAllEndpointQueues_no_tcb	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeFromAllEndpointQueues_preserves_ipcInvariant	unrooted: deleted in a later wave
-SeLe4n.Kernel.removeFromAllEndpointQueues_replyViews_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeFromBlockingEndpoint_lifecycle_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeFromBlockingEndpoint_tableReferenceFrame	unrooted: deleted in a later wave
 SeLe4n.Kernel.removeFromBlockingEndpoint_tlbShootdown_eq	unrooted: deleted in a later wave
@@ -1068,7 +902,6 @@ SeLe4n.Kernel.removeRunnable_tlbShootdown_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.rendezvousCapsDestination?_ungranted	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.replenishOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.replenishOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.replenishOnCore_preserves_schedulerInvariantStructuralExtended_smp	unrooted: deleted in a later wave
 SeLe4n.Kernel.replenishmentPipelineOrder_of_empty	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyAnsweredCaller?_eq_match	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyCapPointsToValidReply_of_capabilityInvariantBundle	unrooted: deleted in a later wave
@@ -1083,19 +916,8 @@ SeLe4n.Kernel.replyFrameBelow?_of_no_prev	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyFrameBelow?_of_none	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyFrameHeadHolder?_congr	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.replyFrameOnLiveStack_of_no_reply	unrooted: deleted in a later wave
-SeLe4n.Kernel.replyRecvCallerAwaitsReply_of_replyRecvCompletesSignalArm_ok	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyRecvDonationContext_superset	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.replyRecvEntryRefusalStep_self	unrooted: deleted in a later wave
-SeLe4n.Kernel.replyRecvHolderDeschedule_eq_deschedule_of_ne	unrooted: deleted in a later wave
-SeLe4n.Kernel.replyRecvHolderDeschedule_eq_self_of_receiver	unrooted: deleted in a later wave
-SeLe4n.Kernel.replyRecvOperandArmThenTaintR_refuses_unchanged	unrooted: deleted in a later wave
-SeLe4n.Kernel.replyRecvPostReceiveReplenishCores_none_of_no_call	unrooted: deleted in a later wave
-SeLe4n.Kernel.replyRecvPostReceiveReplenishCores_of_no_call	unrooted: deleted in a later wave
-SeLe4n.Kernel.replyRecvReceiveLegState_eq_of_error	unrooted: deleted in a later wave
-SeLe4n.Kernel.replyRecvRefusedOnEntry?_isSome_of_refused	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyRecvReturnContext_superset	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.replyRecvRoutedRefusal_zero	unrooted: deleted in a later wave
-SeLe4n.Kernel.replyRecvRoutedReport_norm	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyStackBelowHead?_of_no_head	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyStackHead?_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyStackHead?_of_no_stack	unrooted: deleted in a later wave
@@ -1107,19 +929,13 @@ SeLe4n.Kernel.replyStashedAt_stasherSeen	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyTransferOnCore_fault_branch_applies	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyTransferOnCore_of_no_fault_inert	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.replyViews_msg	unrooted: deleted in a later wave
-SeLe4n.Kernel.reschedulePending_write_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.resolveAddressBits_callers_check_rights	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.resolveAddressBits_congr_objects	unrooted: deleted in a later wave
 SeLe4n.Kernel.resolveAddressBits_guard_reject	unrooted: deleted in a later wave
 SeLe4n.Kernel.resolveAddressBits_zero_bits	unrooted: deleted in a later wave
 SeLe4n.Kernel.resolveFaultHandler_none_of_noThread	unrooted: deleted in a later wave
 SeLe4n.Kernel.resolveFaultHandler_readOnly	unrooted: deleted in a later wave
-SeLe4n.Kernel.resolvePriorityAuthority_ok_tcb	unrooted: deleted in a later wave
-SeLe4n.Kernel.resolveRecvReplyIdR_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.resolveRecvReplyId_cancelRecvBusyReply	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.resolveRecvReplyId_failedLookup	unrooted: deleted in a later wave
-SeLe4n.Kernel.resolveRecvReplyK_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.resolveReplyRecvReply_failedLookup	unrooted: deleted in a later wave
 SeLe4n.Kernel.resolveSchedControlConfigureTarget_ok_authorised	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.resolvedCnodeStillValid_singleCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.restoreIncomingContextChecked_fst_eq	unrooted: deleted in a later wave
@@ -1129,9 +945,6 @@ SeLe4n.Kernel.restoreIncomingContext_establishes_context	unrooted: deleted in a 
 SeLe4n.Kernel.restoreIncomingContext_machine_no_tcb	unrooted: deleted in a later wave
 SeLe4n.Kernel.restoreToReadyStaging_tableReferenceFrame	unrooted: deleted in a later wave
 SeLe4n.Kernel.resumeThread_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
-SeLe4n.Kernel.resumeThread_frame_ensureRunnable	unrooted: deleted in a later wave
-SeLe4n.Kernel.resumeThread_frame_insert	unrooted: deleted in a later wave
-SeLe4n.Kernel.resumeThread_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.retireFinalObject_tcb_kept	unrooted: deleted in a later wave
 SeLe4n.Kernel.retireIrqNode_getObject?	unrooted: deleted in a later wave
 SeLe4n.Kernel.retireIrqNode_lifecycle	unrooted: deleted in a later wave
@@ -1144,16 +957,14 @@ SeLe4n.Kernel.returnDonatedSchedContext_tableReferenceFrame	unrooted: deleted in
 SeLe4n.Kernel.returnDonatedSchedContext_tcb_queue_backward	unrooted: deleted in a later wave
 SeLe4n.Kernel.returnDonatedSchedContext_tcb_queue_forward	unrooted: deleted in a later wave
 SeLe4n.Kernel.returnDonationToCancelledCaller_tableReferenceFrame	unrooted: deleted in a later wave
-SeLe4n.Kernel.retypeFromUntyped_atomicity_under_sequential_semantics	unrooted: deleted in a later wave
+SeLe4n.Kernel.retypeFromUntyped_atomicity_under_sequential_semantics	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.retypeFromUntyped_capacity_gated	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.retypeFromUntyped_insert_eq_insertNoResize	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.retypeFromUntyped_ok_childId_fresh	unrooted: deleted in a later wave
 SeLe4n.Kernel.retypeFromUntyped_preserves_untypedMemoryInvariant_auto	unrooted: deleted in a later wave
 SeLe4n.Kernel.retypeTarget_implies_scrub_token_held	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.revertPIP_preserves_projection	named by the kept SeLe4n.Kernel.applyCallDonation_preserves_projection
-SeLe4n.Kernel.revokeServiceByRecordedRegistration_mappingStage	unrooted: deleted in a later wave
 SeLe4n.Kernel.revokeServiceChecked_NI	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.revokeServiceChecked_denied_preserves_state	unrooted: deleted in a later wave
 SeLe4n.Kernel.revokeService_error_not_found	unrooted: deleted in a later wave
 SeLe4n.Kernel.revokeService_fwd	unrooted: deleted in a later wave
 SeLe4n.Kernel.revokeService_preserves_registryInterfaceValid	named by the kept SeLe4n.Kernel.revokeService_preserves_registryInvariant
@@ -1170,10 +981,6 @@ SeLe4n.Kernel.runLinkOn_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.runLinksAdmit_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.runMaxCodeWalk_answer	unrooted: deleted in a later wave
 SeLe4n.Kernel.runMaxCodeWalk_msg	unrooted: deleted in a later wave
-SeLe4n.Kernel.runQueueSafetyOnCore_of_markKeyChangeFor	unrooted: deleted in a later wave
-SeLe4n.Kernel.runQueue_insert_preserves_projection_at_high	unrooted: deleted in a later wave
-SeLe4n.Kernel.runQueue_remove_insert_preserves_projection_at_high	unrooted: deleted in a later wave
-SeLe4n.Kernel.runQueue_remove_preserves_projection_at_high	unrooted: deleted in a later wave
 SeLe4n.Kernel.runRemoveOnCore_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.runRequeueOnCore_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.runUnlinkLinks_msg	unrooted: deleted in a later wave
@@ -1183,18 +990,12 @@ SeLe4n.Kernel.runnableOnSomeCore_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.saveOutgoingContextChecked_fst_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.saveOutgoingContextOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.saveOutgoingContext_always_succeeds_under_currentThreadValid	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedContextBindLabelAdmits_holderFlows	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedContextBindNotificationLabelAdmits_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedContextBindNotification_preserves_notificationLinksAgree	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedContextBind_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedContextBind_frame_runQueue_rebucket	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedContextBindingRetypeReady_of_objects_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedContextBinding_of_codes	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedContextConfigure_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedContextReturnPerform_other	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedContextUnbindNotificationObject_confinedToCores	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedContextUnbind_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedContextUnbind_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedContextWellFormed_refillsConserved	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedContextsWellFormed_of_kept	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedCoreSegment_length_le	unrooted: deleted in a later wave
@@ -1212,32 +1013,13 @@ SeLe4n.Kernel.schedCtxStore_shares_schedCtxRunQueue	a closed statement over conc
 SeLe4n.Kernel.schedCtxStore_shares_staleEndpoint	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.schedCtxStore_shares_staleNotification	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.schedFootprintOfCores_length_le	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSetForSyscall_capabilityDestroy_isSome	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSetForSyscall_priority_isSome_iff	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSetForSyscall_receive_isSome_iff	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSetForSyscall_schedContextConfigure_isSome_iff	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSetForSyscall_yield_isSome	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedLockSet_endpointCallOnCore_contains_executing_runQueue_write	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedLockSet_endpointCallOnCore_contains_receiver_runQueue_write	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedLockSet_endpointCallOnCore_no_replenishQueue_of_no_receiver	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedLockSet_endpointReplyOnCore_contains_target_runQueue_write	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedLockSet_endpointSendOnCore_congr_objects	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedLockSet_notificationWaitOnCore_no_other_replenishQueue	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_priorityControlOnCore_contains_executing_runQueue_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_priorityControlOnCore_contains_home_runQueue_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_replyRecvArmOnCore_receiveAdmitted	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_replyRecvTransferOnCore_of_no_fault	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_resumeThreadOnCore_contains_executing_runQueue_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_resumeThreadOnCore_contains_home_runQueue_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_schedContextBindOnCore_contains_home_runQueue_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_schedContextUnbindOnCore_contains_home_runQueue_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_schedContextUnbindOnCore_contains_running_runQueue_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_schedContextUnbindOnCore_no_replenishQueue_of_unbound	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_schedContextYieldToOnCore_contains_executing_runQueue_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_schedContextYieldToOnCore_contains_home_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_schedControlConfigure_contains_control_runQueue_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_schedControlConfigure_contains_home_runQueue_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedLockSet_schedControlConfigure_no_replenishQueue_of_absent	unrooted: deleted in a later wave
+SeLe4n.Kernel.schedLockSet_resumeThreadOnCore_contains_home_runQueue_write	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.scheduleDomainOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.scheduleDomainOnCore_preserves_replenishmentPipelineOrderOnCore	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.scheduleDomainOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -1260,21 +1042,9 @@ SeLe4n.Kernel.schedulerInvariantBundleFull_to_domainTimeRemainingPositive	unroot
 SeLe4n.Kernel.schedulerInvariantBundleFull_to_priorityMatch	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedulerInvariantStrong_smp_to_allThreads	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.schedulerInvariantStrong_smp_to_regNodup_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.schedulerInvariantStructuralExtended_perCore_aggregateForall	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStructuralExtended_perCore_frame	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStructuralExtended_perCore_to_currentTimeSlicePositive	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStructuralExtended_perCore_to_regNodup	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStructuralExtended_perCore_to_schedulerPriorityMatch	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStructuralExtended_perCore_to_timeSlicePositive	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStructuralExtended_smp_at	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStructuralExtended_smp_to_regNodup	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStructuralRegNodup_perCore_to_runQueueUnique	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStructuralRegNodup_smp_of_frame	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStructuralReg_perCore_to_contextMatches	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStructuralReg_perCore_to_structural	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedulerInvariant_smp_and_allThreads_to_strong	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.schedulerWellFormed_iff_queueCurrentConsistent	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulingCovertChannel_bounded_width	unrooted: deleted in a later wave
+SeLe4n.Kernel.schedulingCovertChannel_bounded_width	named by docs/DEPLOYMENT_GUIDE.md as evidence; no code consumes it yet
 SeLe4n.Kernel.securityFlowsTo_antisymm	unrooted: deleted in a later wave
 SeLe4n.Kernel.securityFlowsTo_lattice_verified	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.securityFlowsTo_prevents_label_escalation	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -1292,18 +1062,14 @@ SeLe4n.Kernel.serviceRegistry_of_projectObjects	named by docs/CLAIM_EVIDENCE_IND
 SeLe4n.Kernel.setCurrentThread_preserves_queueCurrentConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.setCurrentThread_some_preserves_currentThreadValid	unrooted: deleted in a later wave
 SeLe4n.Kernel.setCurrentThread_some_preserves_edfCurrentHasEarliestDeadline	unrooted: deleted in a later wave
-SeLe4n.Kernel.setIPCBufferOp_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.setIPCBuffer_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
-SeLe4n.Kernel.setMCPriorityOp_preserves_projection	unrooted once an unused simp argument naming it was dropped: deleted in a later wave
 SeLe4n.Kernel.setMCPriority_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
-SeLe4n.Kernel.setPriorityOp_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.setPriority_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.setThreadCpuAffinityOnCore_state_core_independent	unrooted: deleted in a later wave
 SeLe4n.Kernel.setThreadCpuAffinityOp_eq_onCore_state	unrooted: deleted in a later wave
 SeLe4n.Kernel.severReplyFrameBelowStores_objects_ne	unrooted: deleted in a later wave
 SeLe4n.Kernel.sharingPair1_objects_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.sharingPair23_objects_frame	unrooted: deleted in a later wave
-SeLe4n.Kernel.signalDelivery_agrees_with_receiver	unrooted: deleted in a later wave
 SeLe4n.Kernel.signalWokenThread?_not_blockedOnReply	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.spliceDeletedCdtNode_lifecycle	unrooted: deleted in a later wave
 SeLe4n.Kernel.spliceDeletedCdtNode_tlbShootdown	unrooted: deleted in a later wave
@@ -1312,9 +1078,6 @@ SeLe4n.Kernel.spliceOutMidQueueNode_lifecycle_eq	unrooted: deleted in a later wa
 SeLe4n.Kernel.spliceOutMidQueueNode_scheduler_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.splitDue_length_additive	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.staleEndpoint_shares_staleNotification	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.startInitialThreadOnCore_preserves_objects_invExt	unrooted: deleted in a later wave
-SeLe4n.Kernel.startInitialThreadOnCore_runQueueOnCore_ne'	unrooted: deleted in a later wave
-SeLe4n.Kernel.stepCovers_of_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeDonationFramePush_getReply?_old	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeDonationFramePush_tcb_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeDonationFramePush_tlbShootdown_eq	unrooted: deleted in a later wave
@@ -1327,7 +1090,6 @@ SeLe4n.Kernel.storeObject_notification_preserves_ipcStateQueueConsistent	unroote
 SeLe4n.Kernel.storeObject_preserves_contextMatchesCurrent	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeObject_preserves_lifecycleObjectTypeLockstep	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeObject_replyAt_getSchedContext?_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.storeQueueRemove_noResizeDue	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeReplyRendezvousReady_preserves_donationChainWellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeReplyRendezvous_preserves_donationChainWellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbIpcStateAndMessage_preserves_contextMatchesCurrent	unrooted: deleted in a later wave
@@ -1350,7 +1112,6 @@ SeLe4n.Kernel.storeTcbIpcState_preserves_endpoint	unrooted: deleted in a later w
 SeLe4n.Kernel.storeTcbIpcState_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbIpcState_preserves_replyIdEstablishFresh	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbIpcState_preserves_vspaceRoot	unrooted: deleted in a later wave
-SeLe4n.Kernel.storeTcbIpcState_runQueueBlockStage	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbIpcState_tcb_queueNext_backward	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbPendingMessage_endpoint_backward	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbPendingMessage_notification_backward	unrooted: deleted in a later wave
@@ -1365,7 +1126,6 @@ SeLe4n.Kernel.storeTcbPendingMessage_preserves_ipcStateQueueConsistent	unrooted:
 SeLe4n.Kernel.storeTcbPendingMessage_preserves_ipcStateQueueMembershipConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbPendingMessage_preserves_objects_invExt	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbPendingMessage_preserves_objects_ne	unrooted: deleted in a later wave
-SeLe4n.Kernel.storeTcbPendingMessage_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbPendingMessage_preserves_queueHeadBlockedConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbPendingMessage_preserves_queueNextBlockingConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbPendingMessage_scheduler_eq	unrooted: deleted in a later wave
@@ -1375,8 +1135,8 @@ SeLe4n.Kernel.storeTcbQueueLinks_preserves_contextMatchesCurrent	unrooted: delet
 SeLe4n.Kernel.storeTcbQueueLinks_preserves_endpointQueueNoDup	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbQueueLinks_reply_backward	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbQueueLinks_tcb_pendingMessage_backward	unrooted: deleted in a later wave
-SeLe4n.Kernel.storeTcbReceiveComplete_preserves_endpoint	unrooted: deleted in a later wave
-SeLe4n.Kernel.storeTcbReceiveComplete_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
+SeLe4n.Kernel.storeTcbReceiveComplete_preserves_endpoint	named by the kept SeLe4n.Kernel.storeTcbReceiveComplete_preserves_ipcStateQueueConsistent
+SeLe4n.Kernel.storeTcbReceiveComplete_preserves_ipcStateQueueConsistent	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.storeTcbSignalBoundWoken_cdt_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbSignalBoundWoken_ipcState_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeTcbSignalBoundWoken_tcb_exists_at_target	unrooted: deleted in a later wave
@@ -1387,14 +1147,13 @@ SeLe4n.Kernel.sumReplenishments_cons	unrooted: deleted in a later wave
 SeLe4n.Kernel.sumReplenishments_nil	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.suspendDonationCancelTailOf?_of_unbound	unrooted: deleted in a later wave
 SeLe4n.Kernel.suspendThreadOnCoreLockSet_pairwise_le	unrooted: deleted in a later wave
-SeLe4n.Kernel.suspendThreadOnCore_preserves_ipcInvariant	unrooted: deleted in a later wave
+SeLe4n.Kernel.suspendThreadOnCore_preserves_ipcInvariant	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.suspendThread_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.suspendThread_preserves_projection	named by the kept SeLe4n.Kernel.lookupServiceByRecordedRegistration_answer_lowEquivalent
 SeLe4n.Kernel.switchDomainOnCore_currentOnCore_ne	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.switchDomainOnCore_getTcb?_isSome	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.switchDomainOnCore_getTcb?_regContext	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.switchDomainOnCore_machine_eq	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.switchDomainOnCore_operated_currentOnCore_none	unrooted: deleted in a later wave
 SeLe4n.Kernel.switchDomainOnCore_operated_runQueue_props	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.switchDomainOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.switchDomainOnCore_preserves_contextMatchesCurrentOnCore_sibling	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -1405,18 +1164,9 @@ SeLe4n.Kernel.switchDomain_crossSubsystemInvariant_bridge	unrooted: deleted in a
 SeLe4n.Kernel.switchDomain_index_lookup_isSome	unrooted: deleted in a later wave
 SeLe4n.Kernel.switchToThreadOnCore_preserves_allThreadsTimeSlicePositive	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.switchToThreadOnCore_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.syncExceptionClassTag_injective	unrooted: deleted in a later wave
 SeLe4n.Kernel.syscallDelegates_irqControlGet	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.syscallDispatchCrossCoreStep_restoreTarget	unrooted: deleted in a later wave
 SeLe4n.Kernel.syscallDispatchCrossCoreStep_sgis_cover_diff	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.syscallInvokeTyped_ok_extraCaps	unrooted: deleted in a later wave
-SeLe4n.Kernel.syscallLookupArgumentCap_error	unrooted: deleted in a later wave
-SeLe4n.Kernel.syscallLookupArgumentCap_ok_iff	unrooted: deleted in a later wave
-SeLe4n.Kernel.syscallRequiredRight_total	unrooted: deleted in a later wave
-SeLe4n.Kernel.syscallResolveCap_state	unrooted: deleted in a later wave
-SeLe4n.Kernel.syscallTaintPlan_eq_inert	unrooted: deleted in a later wave
-SeLe4n.Kernel.taintOriginationKeys_nil_of_not_originates	unrooted: deleted in a later wave
-SeLe4n.Kernel.taintWordsAt_mapTcbInPlace_withMessageSlots	unrooted: deleted in a later wave
+SeLe4n.Kernel.syscallRequiredRight_total	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.taintWordsSaturate_over_approximates	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.tcbQueueChainAcyclic_of_objects_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.tcbQueueLinkIntegrity_initial	unrooted: deleted in a later wave
@@ -1425,12 +1175,11 @@ SeLe4n.Kernel.testLabelingContext_separates_no_real_threads	unrooted: deleted in
 SeLe4n.Kernel.threadHasPendingFault_of_none	unrooted: deleted in a later wave
 SeLe4n.Kernel.threadPlacedOnSomeCore_eq_isSome_placedCoreOf?	unrooted: deleted in a later wave
 SeLe4n.Kernel.threadPlacedOnSomeCore_updateTcb	unrooted: deleted in a later wave
-SeLe4n.Kernel.threadQueuedOnSomeCore_eq_bootCore_of_secondaries_quiescent	unrooted: deleted in a later wave
-SeLe4n.Kernel.threadRunningOnSomeCore_eq_bootCore_of_secondaries_quiescent	unrooted: deleted in a later wave
+SeLe4n.Kernel.threadQueuedOnSomeCore_eq_bootCore_of_secondaries_quiescent	named by the kept SeLe4n.Kernel.inferThreadState_eq_bootCore_of_secondaries_quiescent
+SeLe4n.Kernel.threadRunningOnSomeCore_eq_bootCore_of_secondaries_quiescent	named by the kept SeLe4n.Kernel.inferThreadState_eq_bootCore_of_secondaries_quiescent
 SeLe4n.Kernel.threadSlotSet_getTcb?	unrooted: deleted in a later wave
 SeLe4n.Kernel.tickClockedState_bootCore_replenish_ge	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.timeoutThread_succeeds_under_preconditions	unrooted: deleted in a later wave
-SeLe4n.Kernel.timerTickBracket_runGhost_locks_invalid_core	unrooted: deleted in a later wave
 SeLe4n.Kernel.timerTickBudgetOnCore_notPreempted_getTcb?_forward	unrooted: deleted in a later wave
 SeLe4n.Kernel.timerTickBudgetOnCore_notPreempted_preserves_runQueueOnCore_nodup	unrooted: deleted in a later wave
 SeLe4n.Kernel.timerTickBudgetOnCore_notPreempted_preserves_runnableThreadsAreTCBsOnCore	unrooted: deleted in a later wave
@@ -1451,39 +1200,22 @@ SeLe4n.Kernel.twoWayLabelGate_refl	unrooted: deleted in a later wave
 SeLe4n.Kernel.two_le_separationBoundary	unrooted: deleted in a later wave
 SeLe4n.Kernel.typedIdDisjointness_trivial	unrooted: deleted in a later wave
 SeLe4n.Kernel.unbindNotificationSchedContext_preserves_notificationLinksAgree	unrooted: deleted in a later wave
-SeLe4n.Kernel.unbindNotification_preserves_objects_invExt	unrooted: deleted in a later wave
-SeLe4n.Kernel.unifiedLockSetForSyscall_sched_only	unrooted: deleted in a later wave
-SeLe4n.Kernel.unifiedLockSetForSyscall_undeclared	unrooted: deleted in a later wave
-SeLe4n.Kernel.unknownSyscallContext_elr	unrooted: deleted in a later wave
-SeLe4n.Kernel.unknownSyscallContext_spsr	unrooted: deleted in a later wave
-SeLe4n.Kernel.unlinkReplyWaiter_ledger	unrooted: deleted in a later wave
-SeLe4n.Kernel.untypedMemoryInvariant_of_pristine	unrooted: deleted in a later wave
+SeLe4n.Kernel.untypedMemoryInvariant_of_pristine	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
 SeLe4n.Kernel.untypedRetypeAdmittedCode_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.untypedRetypeObject_ok_heapAdmitted	unrooted: deleted in a later wave
 SeLe4n.Kernel.untypedRetypePerformCode_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.untypedSourceSetFull_cases	unrooted: deleted in a later wave
 SeLe4n.Kernel.updatePipBoostOnCore_msg	unrooted: deleted in a later wave
-SeLe4n.Kernel.updatePipBoost_runQueueOnCore_ne	unrooted: deleted in a later wave
-SeLe4n.Kernel.vspaceLookup_preserves_lowEquivalent	unrooted: deleted in a later wave
-SeLe4n.Kernel.vspaceMapPageCheckedWithFlushFromState_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.vspaceMapPage_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
-SeLe4n.Kernel.vspaceMapPage_preserves_lowEquivalent	unrooted: deleted in a later wave
-SeLe4n.Kernel.vspaceMapPage_preserves_lowEquivalent_memoryOwnedHigh	unrooted: deleted in a later wave
-SeLe4n.Kernel.vspaceUnmapPageWithFlush_preserves_projection	unrooted: deleted in a later wave
 SeLe4n.Kernel.vspaceUnmapPage_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
-SeLe4n.Kernel.vspaceUnmapPage_preserves_lowEquivalent	unrooted: deleted in a later wave
-SeLe4n.Kernel.vspaceUnmapPage_preserves_lowEquivalent_memoryOwnedHigh	unrooted: deleted in a later wave
-SeLe4n.Kernel.waitFindsNothing_blocking	unrooted: deleted in a later wave
 SeLe4n.Kernel.waitHead_blocked_of_notificationWaiterConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.wakeDeclines_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.wakeDeclines_of_refined	unrooted: deleted in a later wave
 SeLe4n.Kernel.wakeThread_preserves_schedulerInvariantStrong_smp	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.writeReturnFrameToTcb_donationChainFrame	unrooted: deleted in a later wave
-SeLe4n.Kernel.writeReturnFrameToTcb_replyViews_eq	unrooted: deleted in a later wave
 SeLe4n.KindedObjId.ne_of_kind_ne	unrooted: deleted in a later wave
 SeLe4n.MachineState.releaseThread_fpOwnerOnCore_of_ne	unrooted: deleted in a later wave
 SeLe4n.MachineState.releaseThread_residentOnCore_of_ne	unrooted: deleted in a later wave
-SeLe4n.MachineState.setRegsOnCore_physicalAddressWidth	unrooted: deleted in a later wave
 SeLe4n.MemoryRegion.contains_iff	unrooted: deleted in a later wave
 SeLe4n.Model.addEdge_edges_length	unrooted: deleted in a later wave
 SeLe4n.Model.addEdge_maintains_depth_bound	unrooted: deleted in a later wave
@@ -1496,13 +1228,10 @@ SeLe4n.Model.dualQueueRemovalEnabled_boundaries	unrooted: deleted in a later wav
 SeLe4n.Model.edgeWellFounded_no_self_reachable	unrooted: deleted in a later wave
 SeLe4n.Model.invocationOperation_endpoint	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.invocationOperation_notification	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Model.labelledOperationTakes_ipc	unrooted: deleted in a later wave
 SeLe4n.Model.mem_fold_elim_cons_iff	named by the kept SeLe4n.Kernel.PriorityInheritance.mem_objectRuleSgis
 SeLe4n.Model.mkEmptyIntermediateState_valid	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Model.ofNat?_selectedOperationCode	unrooted: deleted in a later wave
 SeLe4n.Model.queueRemoveBoundary_head_of_head	unrooted: deleted in a later wave
 SeLe4n.Model.queueRemoveBoundary_head_of_not_head	unrooted: deleted in a later wave
-SeLe4n.Model.selectOperation_label_independent_ipc	unrooted: deleted in a later wave
 SeLe4n.Model.slotArrayOf_agree	unrooted: deleted in a later wave
 SeLe4n.Model.storeObjectChecked_existing_eq_storeObject	unrooted: deleted in a later wave
 SeLe4n.Model.storeObjectChecked_headroom_eq_storeObject	unrooted: deleted in a later wave
@@ -1510,7 +1239,7 @@ SeLe4n.Model.storeObjectChecked_preserves_objectCountBounded	unrooted: deleted i
 SeLe4n.Model.storeObjectKindChecked_crossKind_rejected	unrooted: deleted in a later wave
 SeLe4n.Model.storeObjectKindChecked_fresh_eq_storeObject	unrooted: deleted in a later wave
 SeLe4n.Model.storeObjectKindChecked_sameKind_eq_storeObject	unrooted: deleted in a later wave
-SeLe4n.Model.storeObject_capacity_safe_of_existing	unrooted: deleted in a later wave
+SeLe4n.Model.storeObject_capacity_safe_of_existing	named by docs/planning/HIERARCHICAL_CBS_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Model.storeObject_existing_preserves_objectIndex_length	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.storeObject_metadata_sync_type_change	unrooted: deleted in a later wave
 SeLe4n.Model.storeObject_objectIndex_monotone	unrooted: deleted in a later wave
@@ -1522,29 +1251,20 @@ SeLe4n.ObjId.default_eq_sentinel	a closed statement over concrete definitions: e
 SeLe4n.ObjId.ofOptCode_optCode	unrooted: deleted in a later wave
 SeLe4n.ObjId.sentinel_isReserved	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.ObjId.sentinel_not_valid	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.ObjId.valid_iff_not_reserved	unrooted: deleted in a later wave
+SeLe4n.ObjId.valid_iff_not_reserved	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.ObjId.valid_of_ne_sentinel	unrooted: deleted in a later wave
 SeLe4n.PAddr.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.PAddr.ofNat_injective	unrooted: deleted in a later wave
 SeLe4n.PAddr.ofNat_toNat	unrooted: deleted in a later wave
-SeLe4n.Platform.classifyAddress_found	unrooted: deleted in a later wave
-SeLe4n.Platform.classifyAddress_unmapped	unrooted: deleted in a later wave
-SeLe4n.Platform.classifyMemoryRegionChecked_empty_none	unrooted: deleted in a later wave
 SeLe4n.Platform.extractMemoryRegionsGeneral_entrySize_eq	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.extractMemoryRegions_empty	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.extractMemoryRegions_truncated	unrooted: deleted in a later wave
 SeLe4n.Platform.extractPeripheralsWalk_empty_nodes	named by the kept SeLe4n.Platform.extractPeripherals_empty
-SeLe4n.Platform.extractPeripheralsWalk_zero_fuel	unrooted: deleted in a later wave
 SeLe4n.Platform.extractPeripherals_empty	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.extractPeripherals_fuel_sufficient_for_BCM2712	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.extractPeripherals_zero_fuel	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.findMemoryRegPropertyChecked_eq_memoryNodeReg?	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.parseFdtHeader_empty	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.parseFdtHeader_fromDtbFull_ok	unrooted: deleted in a later wave
-SeLe4n.Platform.readCStringChecked_rejects_fuel_zero	unrooted: deleted in a later wave
-SeLe4n.Platform.readCStringChecked_rejects_oob	unrooted: deleted in a later wave
 SeLe4n.Platform.regionMapFits_of_two_pages	named by the kept SeLe4n.Platform.RPi5.regionMapFits_of_accepted
-SeLe4n.Platform.regionMap_clear_of_untyped	unrooted: deleted in a later wave
 SeLe4n.Platform.regionMap_fits_reserve	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.rootServerReserveBytes_pages	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.untypedSizeOf_tiles	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -1557,7 +1277,7 @@ SeLe4n.RegName.ofNat_injective	unrooted: deleted in a later wave
 SeLe4n.RegName.ofNat_toNat	unrooted: deleted in a later wave
 SeLe4n.RegName.toNat_ofNat	unrooted: deleted in a later wave
 SeLe4n.RegValue.eq_iff_val	unrooted: deleted in a later wave
-SeLe4n.RegValue.ext	unrooted: deleted in a later wave
+SeLe4n.RegValue.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.RegValue.ofNat_injective	unrooted: deleted in a later wave
 SeLe4n.RegValue.ofNat_toNat	unrooted: deleted in a later wave
 SeLe4n.RegValue.toNat_ofNat	unrooted: deleted in a later wave
@@ -1587,7 +1307,7 @@ SeLe4n.ServiceId.ofNat_injective	unrooted: deleted in a later wave
 SeLe4n.ServiceId.ofNat_toNat	unrooted: deleted in a later wave
 SeLe4n.ServiceId.sentinel_isReserved	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.ServiceId.sentinel_not_valid	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.ServiceId.valid_iff_not_reserved	unrooted: deleted in a later wave
+SeLe4n.ServiceId.valid_iff_not_reserved	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Slot.isWord64Bounded_eq_isWord64Dec	unrooted: deleted in a later wave
 SeLe4n.ThreadId.default_eq_sentinel	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.ThreadId.sentinel_not_valid	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -1595,7 +1315,7 @@ SeLe4n.ThreadId.toKinded_ne_schedContext_toKinded	unrooted: deleted in a later w
 SeLe4n.ThreadId.toNat_ofNat	unrooted: deleted in a later wave
 SeLe4n.ThreadId.toObjIdChecked_eq_some_of_not_reserved	unrooted: deleted in a later wave
 SeLe4n.ThreadId.toObjIdVerified_eq_checked_when_isTcb	unrooted: deleted in a later wave
-SeLe4n.ThreadId.valid_iff_not_reserved	unrooted: deleted in a later wave
+SeLe4n.ThreadId.valid_iff_not_reserved	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.UniqueSlotMap.get?_ofListWF_of_bounded	unrooted: deleted in a later wave
 SeLe4n.VAddr.ext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.VAddr.ofNat_injective	unrooted: deleted in a later wave
@@ -1619,19 +1339,6 @@ _private.SeLe4n.Kernel.IPC.Invariant.PerCore.0.SeLe4n.Kernel.getEndpoint?_congr_
 _private.SeLe4n.Kernel.IPC.Invariant.PerCore.0.SeLe4n.Kernel.getNotification?_congr_objects	unrooted: deleted in a later wave
 _private.SeLe4n.Kernel.IPC.Invariant.ReplyHolderCancelBundle.0.SeLe4n.Kernel.replyReadings_cancelBlind	a closed statement over concrete definitions: elaborating it is a build-time check
 _private.SeLe4n.Kernel.IPC.Operations.Endpoint.0.SeLe4n.Kernel.storeObject_scheduler_eq_z7	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Helpers.0.SeLe4n.Kernel.list_filter_append_singleton_unobs	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Helpers.0.SeLe4n.Kernel.list_filter_ne_then_filter_eq	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Operations.0.SeLe4n.Kernel.cspaceCopy_preserves_lowEquivalent	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Operations.0.SeLe4n.Kernel.cspaceDeleteSlot_preserves_lowEquivalent	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Operations.0.SeLe4n.Kernel.cspaceMove_preserves_lowEquivalent	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Operations.0.SeLe4n.Kernel.insert_rq_preserves_projection	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Operations.0.SeLe4n.Kernel.projectObjects_ext_objects	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Operations.0.SeLe4n.Kernel.rotateToBack_preserves_projection	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Operations.0.SeLe4n.Kernel.runQueueOnCore_remove_insert_preserves_projection_at_high	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Operations.0.SeLe4n.Kernel.saveOutgoingContext_irqSignalLines	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Operations.0.SeLe4n.Kernel.saveOutgoingContext_machine	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Operations.0.SeLe4n.Kernel.saveOutgoingContext_objectIndex	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.InformationFlow.Invariant.Operations.0.SeLe4n.Kernel.saveOutgoingContext_preserves_projectObjects	unrooted: deleted in a later wave
 _private.SeLe4n.Kernel.Scheduler.Invariant.PerCoreInvariantSuite.0.SeLe4n.Kernel.allThreadsTimeSlicePositive_of_insert_pos	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 _private.SeLe4n.Kernel.Scheduler.Invariant.PerCoreInvariantSuite.0.SeLe4n.Kernel.allThreadsTimeSlicePositive_of_insert_schedContext	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 _private.SeLe4n.Kernel.Scheduler.Operations.Core.0.SeLe4n.Kernel.restoreIncomingContext_preserves_timeSlicePositive	unrooted: deleted in a later wave
@@ -1642,15 +1349,13 @@ _private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.chooseT
 _private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.handleYield_preserves_currentThreadInActiveDomain	unrooted: deleted in a later wave
 _private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.pairwiseSortedBy_head_le_all	unrooted: deleted in a later wave
 _private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.restoreIncomingContext_preserves_domainSchedule	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.saveOutgoingContext_effectiveBucketPriority_eq	unrooted: deleted in a later wave
+_private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.saveOutgoingContext_effectiveBucketPriority_eq	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 _private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.saveOutgoingContext_preserves_lookup_of_ne	unrooted: deleted in a later wave
 _private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.saveOutgoingContext_preserves_schedContext_lookup	unrooted: deleted in a later wave
 _private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.schedule_preserves_currentThreadInActiveDomain	unrooted: deleted in a later wave
 _private.SeLe4n.Kernel.Service.Registry.Invariant.0.SeLe4n.Kernel.registerInterface_st'_eq	unrooted: deleted in a later wave
 _private.SeLe4n.Kernel.IPC.Invariant.Structural.DualQueueMembership.0.SeLe4n.Kernel.linkServerStashedReply_preserves_ipcStateQueueConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.VSpaceRoot_mapPage_wxCompliant	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.adapterContextSwitch_error_unsupportedBinding	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.adapterContextSwitch_ok_preserves_proofLayerInvariantBundle	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.adapterFlushTlbByAsidHw_barrier_complete	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.adapterFlushTlbByAsidHw_barrier_complete_default	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.adapterFlushTlbByAsidHw_preserves_tlbConsistent	unrooted: deleted in a later wave
@@ -1666,7 +1371,6 @@ SeLe4n.Kernel.Architecture.adapterFlushTlbHw_safe	named by the kept SeLe4n.Kerne
 SeLe4n.Kernel.Architecture.adapterFlushTlbHw_safe_default	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.adapterFlushTlb_restores_tlbConsistent	named by the kept SeLe4n.Kernel.Architecture.adapterFlushTlbHw_preserves_tlbConsistent
 SeLe4n.Kernel.Architecture.allAcked_not_serviced_prefix	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Architecture.archAssumptionConsumer_covers_inventory	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.asidPoolUnique_allocate_fresh	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.asidPoolUnique_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.asidPoolUnique_free	unrooted: deleted in a later wave
@@ -1677,11 +1381,10 @@ SeLe4n.Kernel.Architecture.cacheCoherentForExecutable_trivial	unrooted: deleted 
 SeLe4n.Kernel.Architecture.classifySynchronousException_fpAccess	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.classifySynchronousException_total	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_ackOnCore_self	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_ackedGenOnCore_self	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_ackedGenOnCore_self	named by the kept SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_not_acks_foreign
 SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_frame_ack	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_not_acks_foreign	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_not_acks_foreign	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_preserves_ackBounded	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.contextSwitchState_preserves_contextMatchesCurrent	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.cross_asid_tlb_isolation	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.dcCleanInvalidate_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.dcCleanInvalidate_preserves_icache	unrooted: deleted in a later wave
@@ -1699,7 +1402,7 @@ SeLe4n.Kernel.Architecture.decodeFaultReply_unknownSyscall_restartPC	unrooted: d
 SeLe4n.Kernel.Architecture.decodeFaultReply_userException_restartPC	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.drainShootdownsInWindow_eq_drainShootdowns_of_all	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.drainShootdownsInWindow_frame_ack	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.drainShootdownsInWindow_frame_ackedGen	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.drainShootdownsInWindow_frame_ackedGen	named by the kept SeLe4n.Kernel.Architecture.completeShootdownOnCoreInWindow_ackedGenOnCore_self
 SeLe4n.Kernel.Architecture.drainShootdownsInWindow_frame_roundGeneration	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.drainShootdownsInWindow_preserves_ackBounded	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.encodeFault_carries_faultIP	unrooted: deleted in a later wave
@@ -1722,9 +1425,6 @@ SeLe4n.Kernel.Architecture.faultOfExceptionContext_fpAccess	unrooted: deleted in
 SeLe4n.Kernel.Architecture.faultOfExceptionContext_instrAbort	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.foldlM_enqueueShootdown_preserves_ackBounded	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.foldl_handleTlbShootdownReqOnCorePerCoreInWindow_preserves_ackBounded	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.fpReleaseOnCore_of_running	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.fpReleaseOnCore_owner	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.fpReleaseOnCore_scheduler	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.frameForShape_unit	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.frameForShape_value	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.freshShootdownState_eq	named by the kept SeLe4n.Kernel.Architecture.withShootdownSparesSeeded_eq
@@ -1750,7 +1450,7 @@ SeLe4n.Kernel.Architecture.overWideLabel_rejected	a closed statement over concre
 SeLe4n.Kernel.Architecture.overflowDeliveryWrites_length_le	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.overflowDeliveryWrites_storeUserWord	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.pageOffset_lt	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.pageTableUpdate_full_coherency	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.pageTableUpdate_full_coherency	named by docs/HARDWARE_TESTING.md, docs/gitbook/10-path-to-real-hardware-mobile-first.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.pageTableUpdate_full_coherency_default	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.pageTableUpdate_icache_coherent_under_sequence	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.pageTableWalkDepth_some_of_pageTableWalk_some	unrooted: deleted in a later wave
@@ -1769,11 +1469,7 @@ SeLe4n.Kernel.Architecture.registerDecodeConsistent_smp_aggregateForall	anchor-o
 SeLe4n.Kernel.Architecture.registerDecodeConsistent_smp_at	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Architecture.replyWordOr_of_covered	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.replyWordOr_of_empty	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.restartAtSvc_pc_toNat	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.restoreAsidOnCore_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.restoreCommitKindOnCore_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.restoreContextOnCore_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.restoreTableBaseOnCore_eq	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.restartAtSvc_pc_toNat	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.returnFrame_message_window	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.returnMessageInfo_label_of_lt	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.returnMessageInfo_label_zero	unrooted: deleted in a later wave
@@ -1789,22 +1485,18 @@ SeLe4n.Kernel.Architecture.shootdownCatchUpPerCoreInWindow_preserves_ackBounded	
 SeLe4n.Kernel.Architecture.shootdownCatchUpPerCore_preserves_ackBounded	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.shootdownQuiescent_pending_nil	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.stageCallerReturnFor_destroyed	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.Architecture.stageCallerReturn_blocks	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.stageCallerReturn_faulted	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.stageCallerReturn_blocks	named by docs/planning/HIERARCHICAL_CBS_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.stageCallerReturn_preserves_ipcInvariantFull	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.Architecture.stageCallerReturn_resumes	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.stageCallerReturn_scheduler	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.stageCallerReturn_stages	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.stageTimeoutFrame_eq_withReturnFrame	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.stageTimeoutFrame_objects_ne	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.stashShootdownOps_eq	named by the kept SeLe4n.Kernel.Architecture.withShootdownSparesSeeded_eq
 SeLe4n.Kernel.Architecture.syscallAbiVersion_pinned	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Architecture.syscallReturnShape_total	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.threadTranslationOperands_of_getTcb?_none	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.syscallReturnShape_total	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.tlbBarrierComplete_implies_dsbIsh_emitted	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.tlbBarrierComplete_implies_isb_emitted	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.tlbBarrierComplete_witnesses_bracket	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.tlbConsistent_of_objects_eq	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.tlbConsistent_of_objects_eq	named by docs/gitbook/04-project-design-deep-dive.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.tlbFlushByASIDWithShootdown_preserves_ackBounded	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.tlbFlushByASID_state_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.tlbFlushByPage_state_frame	unrooted: deleted in a later wave
@@ -1878,14 +1570,12 @@ SeLe4n.Kernel.Concurrency.deadlockTheorems_sizeBound_count	a closed statement ov
 SeLe4n.Kernel.Concurrency.deadlockTheorems_waitGraph_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.declaredFootprintSyscall_declared_set	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.dedupCrossCoreSgis_nodup_cores	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.dedupCrossCoreSgis_of_nodup	unrooted: deleted in a later wave
+SeLe4n.Kernel.Concurrency.dedupCrossCoreSgis_of_nodup	named by the kept SeLe4n.Kernel.Concurrency.fireRaisedReschedules_eq
 SeLe4n.Kernel.Concurrency.dynamic_chain_deadlock_free	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.dynamic_chain_no_mutual_wait	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.elapsed_ticks_le_releaseBudgetTicks	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.Concurrency.fireRaisedOver_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.fireRaisedReschedules_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.fpReleaseOnCore_fpTakeOwnerCell	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.liveLedger_of_cancelled_nil	unrooted: deleted in a later wave
+SeLe4n.Kernel.Concurrency.fireRaisedOver_eq	named by the kept SeLe4n.Kernel.Concurrency.fireRaisedReschedules_eq
+SeLe4n.Kernel.Concurrency.fireRaisedReschedules_eq	named by tests/SyscallReturnAbiSuite.lean as the statement its SGI expectation follows; no code consumes it yet
 SeLe4n.Kernel.Concurrency.lockSetForSyscall_call_covers_writes	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSetForSyscall_call_isSome_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSetForSyscall_isSome_implies_caller_resolves	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -1907,7 +1597,7 @@ SeLe4n.Kernel.Concurrency.lockSetForSyscall_reply_isSome_iff	anchor-only: only t
 SeLe4n.Kernel.Concurrency.lockSetForSyscall_send_covers_capsWrites	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSetForSyscall_send_covers_writes	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSetForSyscall_send_isSome_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.lockSetForSyscall_tcbSuspend_covers_victim	unrooted: deleted in a later wave
+SeLe4n.Kernel.Concurrency.lockSetForSyscall_tcbSuspend_covers_victim	named by docs/planning/LOCK_STATE_SEPARATION_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Concurrency.lockSetForSyscall_tcbSuspend_no_target	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.lockSetForSyscall_undeclared_none	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.lockSet_consistent_base_plus_seven_opts	unrooted: deleted in a later wave
@@ -1941,23 +1631,13 @@ SeLe4n.Kernel.Concurrency.lockSet_replyRecv_endpoint_write_mem	anchor-only: only
 SeLe4n.Kernel.Concurrency.lockSet_replyRecv_redonationOldHead_write_mem	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.lockSet_replyRecv_target_tcb_write_mem	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.noCurrentThreadHw_not_writable_as_thread	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.perCoreStatsSelect_irqs	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.perCoreStatsSelect_sgis	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.perCoreStatsSelect_syscalls	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.perCoreStatsSelect_timerTicks	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.queuedLedgerCores_length	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.queuedSim_head_waiter	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.queuedSim_no_writer	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.queuedSim_outstanding	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.queuedSim_outstanding_le	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.queued_writer_admission_requires_empty_state	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.recordCommittedCurrentThreadHw_none_is_clear	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.recordCommittedCurrentThreadHw_some_is_switch	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.recordCurrentThreadHw_none	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.recordCurrentThreadHw_some	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.releaseBudgetTicks_rpi5_phase_witness	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Concurrency.releaseBudgetTicks_rpi5_range	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.rwLockSim_preserved_by_load	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.rwLock_queued_admissionStepAfter_bounded_write	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.rwLock_refinement_preservation_noop	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_acyclicity_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -1985,13 +1665,6 @@ SeLe4n.Kernel.Concurrency.smp_inventoried_entry_count_decomposition	a closed sta
 SeLe4n.Kernel.Concurrency.smp_inventoried_theorem_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.smp_inventoried_theorem_count_decomposition	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.smp_inventoried_theorem_count_lt_entry_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.stallsOn_of_unchanged	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.stallsOn_self	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.stutter_no_mode_store	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.suspendFootprintOf_isSome_iff	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.ticketRange_drop	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.ticketRange_getElem?	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.ticketRange_tail	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.walkAndAcquireAux_terminated_length_le	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.walkAndAcquire_path_ascending_in_ObjId_if_terminated	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_followsChain	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -2004,7 +1677,6 @@ SeLe4n.Kernel.Concurrency.withLockSet_computation	anchor-only: only the Tier 3 L
 SeLe4n.Kernel.Concurrency.withLockSet_empty	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.withLockSet_eq_decomposition	named by the kept SeLe4n.Kernel.Concurrency.withLockSet_empty
 SeLe4n.Kernel.Concurrency.withLockSet_satisfies_strict_2PL	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Kernel.Concurrency.writerEnterOps_no_mode_store	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.writer_at_head_admitted_by_writer_release	unrooted: deleted in a later wave
 SeLe4n.Kernel.DeclassificationPolicy.isDeclassificationAuthorized_not_reflexive	unrooted: deleted in a later wave
 SeLe4n.Kernel.DeclassificationTaint.toWords_congr	unrooted: deleted in a later wave
@@ -2032,7 +1704,7 @@ SeLe4n.Kernel.Liveness.domainRotationBound_empty	unrooted: deleted in a later wa
 SeLe4n.Kernel.Liveness.eventuallyExits_eq_onCore_bootCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.Liveness.fifoProgressBound_zero	unrooted: deleted in a later wave
 SeLe4n.Kernel.Liveness.higherBandExhausted_eq_onCore_bootCore	unrooted: deleted in a later wave
-SeLe4n.Kernel.Liveness.maxBudgetInBand_eq_onCore_bootCore	unrooted: deleted in a later wave
+SeLe4n.Kernel.Liveness.maxBudgetInBand_eq_onCore_bootCore	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Liveness.maxPeriodInBand_eq_onCore_bootCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.Liveness.maxPreemptionInterval_bound	unrooted: deleted in a later wave
 SeLe4n.Kernel.Liveness.maxPreemptionInterval_unbound	unrooted: deleted in a later wave
@@ -2047,7 +1719,6 @@ SeLe4n.Kernel.PriorityInheritance.blockingChain_acyclic	unrooted: deleted in a l
 SeLe4n.Kernel.PriorityInheritance.blockingServer_isSome_iff_blockedOnReply_some	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.blockingServer_some_implies_blockedOnReply	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.computeMaxWaiterPriority_no_waiters	unrooted: deleted in a later wave
-SeLe4n.Kernel.PriorityInheritance.dispatchVacatedCore_of_current	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.mem_blockingGraphEdges	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.mem_objectRuleSgis	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_blockingGraph_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -2061,7 +1732,6 @@ SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_wake_count	a closed stateme
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_witness_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.PriorityInheritance.pipBoostWithWake_tcb_ipcState_backward	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.pipBoostWrite_eq_objects	unrooted: deleted in a later wave
-SeLe4n.Kernel.PriorityInheritance.pipChainWriteSet_mem_of_homeOverride	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.pip_chain_composition	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.propagatePipChainCrossCore_state_core_independent	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.propagate_preserves_activeDomain	unrooted: deleted in a later wave
@@ -2075,7 +1745,6 @@ SeLe4n.Kernel.PriorityInheritance.propagate_preserves_irqSignalLines	unrooted: d
 SeLe4n.Kernel.PriorityInheritance.propagate_preserves_objectIndexSet	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.propagate_preserves_tlb	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.propagate_zero	unrooted: deleted in a later wave
-SeLe4n.Kernel.PriorityInheritance.repropagateFromWaiter_determineTargetCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.restoreToReadyWithWake_sets_threadState	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.PriorityInheritance.resumeWakeMidState_getTcb?	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.PriorityInheritance.revert_preserves_activeDomain	unrooted: deleted in a later wave
@@ -2086,7 +1755,6 @@ SeLe4n.Kernel.PriorityInheritance.revert_preserves_interfaceRegistry	unrooted: d
 SeLe4n.Kernel.PriorityInheritance.revert_preserves_irqSignalLines	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.revert_preserves_objectIndex	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.revert_preserves_tlb	unrooted: deleted in a later wave
-SeLe4n.Kernel.PriorityInheritance.settleResidencyOnCore_machine_regs	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.updatePipBoost_ipcState_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.updatePipBoost_objects_ne	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.updatePipBoost_preserves_asidTable	unrooted: deleted in a later wave
@@ -2095,24 +1763,14 @@ SeLe4n.Kernel.PriorityInheritance.updatePipBoost_preserves_cdt	unrooted: deleted
 SeLe4n.Kernel.PriorityInheritance.updatePipBoost_preserves_interfaceRegistry	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.updatePipBoost_preserves_objectIndexSet	unrooted: deleted in a later wave
 SeLe4n.Kernel.PriorityInheritance.updatePipBoost_preserves_tlb	unrooted: deleted in a later wave
-SeLe4n.Kernel.PriorityInheritance.waiterChainWriteSet_mem_of_homeOverride	unrooted: deleted in a later wave
 SeLe4n.Kernel.QueueLabelsFrame.restoreToReady	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.QueueLabelsGrowFrame.waiters	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.QueueLabelsNtfnGrowFrame.stage	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.RadixTree.buildCNodeRadix_empty_lookup	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.freezeCNodeSlots_radixWidth	unrooted: deleted in a later wave
 SeLe4n.Kernel.RecordsEndpointFrame.of_frame	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RecordsEndpointFrame.recordNtfnViewOf_congr	named by the kept SeLe4n.Kernel.RecordsEndpointFrame.of_frame
-SeLe4n.Kernel.RecordsFrame.erasure_links	unrooted: deleted in a later wave
 SeLe4n.Kernel.RecordsFrame.modifyTcb	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.RecordsFrame.ready	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RecordsFrame.revokeServiceByRecordedRegistration	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.RecordsFrame.storeNotification	unrooted: deleted in a later wave
-SeLe4n.Kernel.RecordsFrame.storeObject_tcbView	unrooted: deleted in a later wave
-SeLe4n.Kernel.RecordsStage.of_coreFrame	unrooted: deleted in a later wave
-SeLe4n.Kernel.RecordsStage.of_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.RecordsStep.rootViews_of_kindPreservingWrite	unrooted: deleted in a later wave
-SeLe4n.Kernel.RecordsStep.rootViews_of_mappingFactsKept	unrooted: deleted in a later wave
 SeLe4n.Kernel.RefillViewsKept.holderActive	unrooted: deleted in a later wave
 SeLe4n.Kernel.RefillViewsKept.mapSchedContextInPlace	unrooted: deleted in a later wave
 SeLe4n.Kernel.RefusalLedger.freshSlot_eq	named by the kept SeLe4n.Kernel.RefusalLedger.fresh_eq
@@ -2133,7 +1791,6 @@ SeLe4n.Kernel.Reply.empty_wellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.Reply.isFree_of_unlinked	unrooted: deleted in a later wave
 SeLe4n.Kernel.Reply.unlinkedFrom_callerCode	unrooted: deleted in a later wave
 SeLe4n.Kernel.Reply.unlinkedFrom_replyId	unrooted: deleted in a later wave
-SeLe4n.Kernel.ReplyLegStep.frame_trans	unrooted: deleted in a later wave
 SeLe4n.Kernel.RobinHood.RHTable_BEq_requires_lawfulBEq_of_value	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.RobinHood.cnode_capacity_always_ge4	unrooted: deleted in a later wave
 SeLe4n.Kernel.RobinHood.nextIndex_lt	unrooted: deleted in a later wave
@@ -2233,7 +1890,7 @@ SeLe4n.Kernel.SchedContext.writeTail_releaseNextCode	unrooted: deleted in a late
 SeLe4n.Kernel.SchedContext.writeTail_scId	unrooted: deleted in a later wave
 SeLe4n.Kernel.SchedContext.writeTail_scReply	unrooted: deleted in a later wave
 SeLe4n.Kernel.SchedContext.writeTail_sporadic	unrooted: deleted in a later wave
-SeLe4n.Kernel.SchedContextBinding.eq_bound_of_ownScId?	unrooted: deleted in a later wave
+SeLe4n.Kernel.SchedContextBinding.eq_bound_of_ownScId?	named by the kept SeLe4n.Kernel.SchedContextBinding.ownScId?_eq_some_iff
 SeLe4n.Kernel.SchedContextBinding.ownScId?_eq_some_iff	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.SchedContextOps.admissionSlotView_migrateRunQueueOnAffinityChange	unrooted: deleted in a later wave
 SeLe4n.Kernel.SchedContextOps.configuredSchedContext_refillTotal	unrooted: deleted in a later wave
@@ -2255,17 +1912,13 @@ SeLe4n.Kernel.TCB.stashTest_eq_true_iff	named by the kept SeLe4n.Kernel.cancelRe
 SeLe4n.Kernel.TaintWords.decode_singletonWordsFlat	unrooted: deleted in a later wave
 SeLe4n.Kernel.TcbEndpointLinksKept.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.TcbNtfnKept.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.TcbStaysParked.of_view	unrooted: deleted in a later wave
 SeLe4n.Kernel.UncoveredLockDomain.all_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.WaiterFrame.consumeReplyLink	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.WaiterFrame.descheduleAtPlacement	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.WaiterFrame.mono	unrooted: deleted in a later wave
-SeLe4n.Kernel.WaiterFrame.of_agreeOffReleaseLinks	unrooted: deleted in a later wave
 SeLe4n.Kernel.WaiterFrame.updateTcb	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.YieldLinkLiveFrameOn.mono	unrooted: deleted in a later wave
 SeLe4n.Kernel.YieldLinkLiveFrameOn.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.YieldToCodesSetOnly.of_unlink	unrooted: deleted in a later wave
-SeLe4n.Kernel.answerReadsKept.of_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.bindingWordsKeptOrCleared.of_ntfnUnlinkReach	unrooted: deleted in a later wave
 SeLe4n.Kernel.capTargetKindBacked.cnodeSlot	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.capTargetKindBacked.reply	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -2284,9 +1937,6 @@ SeLe4n.Kernel.donationPopFrame.cnode_backward	unrooted: deleted in a later wave
 SeLe4n.Kernel.endpointQueueLabelsAgree.updateTcb	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.endpointQueueLinksOnlyBlocked.queuePrev_none	unrooted: deleted in a later wave
 SeLe4n.Kernel.finaliseWrite.of_kind_keeps	unrooted: deleted in a later wave
-SeLe4n.Kernel.ipcBufferReadsAgree.getTcb?_buffer	unrooted: deleted in a later wave
-SeLe4n.Kernel.ipcBufferReadsAgree.overflowRegsFrom	unrooted: deleted in a later wave
-SeLe4n.Kernel.ipcBufferReadsAgree.overflowWordAt	unrooted: deleted in a later wave
 SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.allPendingMessagesBounded	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.badgeWellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.blockedThreadTimeoutConsistent	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -2295,9 +1945,6 @@ SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.endpointQueueNoDup	unrooted: d
 SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.ipcStateQueueMembershipConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.queueHeadBlockedConsistent	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.ipcInvariantFullExceptDonationOwner.queueNextBlockingConsistent	unrooted: deleted in a later wave
-SeLe4n.Kernel.ipcReachableUnder.blockedReceivers	unrooted: deleted in a later wave
-SeLe4n.Kernel.ipcReachableUnder.blockedSenders	unrooted: deleted in a later wave
-SeLe4n.Kernel.ipcReachableUnder.donationFlow	unrooted: deleted in a later wave
 SeLe4n.Kernel.ipcReachableUnder.reachable	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.loanWriteOff.of_insert	unrooted: deleted in a later wave
 SeLe4n.Kernel.notificationBindingReciprocal.codes_of_single_write	unrooted: deleted in a later wave
@@ -2421,7 +2068,6 @@ SeLe4n.Model.Notification.withWaiterAppended_waitTail	unrooted: deleted in a lat
 SeLe4n.Model.PagePermissions.ofNat_toNat_roundtrip	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Model.PagePermissions.readOnly_wxCompliant	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.PagePermissions.toNat_ofNat_roundtrip	unrooted: deleted in a later wave
-SeLe4n.Model.PerCoreFlags.get_union	unrooted: deleted in a later wave
 SeLe4n.Model.ReplyViews.not_mem_queue_of_server_ne	unrooted: deleted in a later wave
 SeLe4n.Model.SameTaintWords.insert	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SchedulerState.clearReschedulePendingOnCore_configDefaultTimeSlice	unrooted: deleted in a later wave
@@ -2560,7 +2206,7 @@ SeLe4n.Model.SystemState.completeYieldFrom_yieldToCodesUnset	unrooted: deleted i
 SeLe4n.Model.SystemState.completeYieldTo_preserves_yieldLinksAgree	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.completeYieldTo_writesTcbScOnly	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.completeYieldTo_yieldToCodesUnset	unrooted: deleted in a later wave
-SeLe4n.Model.SystemState.consumeCallerReply_cdt_eq	unrooted: deleted in a later wave
+SeLe4n.Model.SystemState.consumeCallerReply_cdt_eq	named by the kept SeLe4n.Kernel.consumeCallerReply_preserves_capabilityInvariantBundle
 SeLe4n.Model.SystemState.consumeCallerReply_getReply?_isSome	named by the kept SeLe4n.Kernel.WaiterFrame.consumeReplyLink
 SeLe4n.Model.SystemState.consumeCallerReply_objects_isSome	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.consumeReply_getReply?_caller_none_of_unlinked	unrooted: deleted in a later wave
@@ -2630,12 +2276,12 @@ SeLe4n.Model.SystemState.releaseUnlinkOn_eta	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.replyWaitersOf_nodup	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.rewriteAdmissible_pageTable	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.rewriteAdmissible_untyped	unrooted: deleted in a later wave
-SeLe4n.Model.SystemState.rewriteObject_eq_objects_update	unrooted: deleted in a later wave
+SeLe4n.Model.SystemState.rewriteObject_eq_objects_update	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.rewriteObject_lifecycle	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.rewriteObject_objectIndex	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.rewriteObject_objectIndexSet	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.rewriteObject_preserves_bookkeepingAgrees	unrooted: deleted in a later wave
-SeLe4n.Model.SystemState.rewriteObject_preserves_objectIndexSetSync	unrooted: deleted in a later wave
+SeLe4n.Model.SystemState.rewriteObject_preserves_objectIndexSetSync	named by docs/agent_guide/WORKSTREAM_CONTEXT.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.runAppendOnCore_objects	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.runDescheduleOnCore_currentNowhere	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.runEnqueueAdmits_iff	unrooted: deleted in a later wave
@@ -2694,7 +2340,7 @@ SeLe4n.Model.SystemState.withObjectStored_preserves_objectIndexSet_invExt	unroot
 SeLe4n.Model.SystemState.with_icacheLedgerSpare	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.with_shootdownAsidDescriptorSpare	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.with_shootdownDescriptorSpare	unrooted: deleted in a later wave
-SeLe4n.Model.TCB.boostedPriority_congr	unrooted: deleted in a later wave
+SeLe4n.Model.TCB.boostedPriority_congr	named by docs/agent_guide/CONVENTIONS_DETAIL.md as evidence; no code consumes it yet
 SeLe4n.Model.TCB.eq_withRunAndSpaceLinks_of_eq	unrooted: deleted in a later wave
 SeLe4n.Model.TCB.inactiveAfterCall_false	unrooted: deleted in a later wave
 SeLe4n.Model.TCB.map_replyLinkCodes_of_linkFrame	unrooted: deleted in a later wave
@@ -2728,52 +2374,19 @@ SeLe4n.Model.kindPreservingWrite.tcbSlots	unrooted: deleted in a later wave
 SeLe4n.Model.kindPreservingWrite.untyped	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.kindPreservingWriteUpToBindings.slotCap_fwd	unrooted: deleted in a later wave
 SeLe4n.Model.perObjectSlotsInvariant.cnode	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.Boot.applyMachineConfigChecked_eq_applyMachineConfig	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.applyMachineConfig_declassificationAuditEpoch_eq	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.applyMachineConfig_interfaceRegistry_eq	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.applyMachineConfig_lifecycle_eq	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.applyMachineConfig_machine_fields	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.applyMachineConfig_maxASID	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.applyMachineConfig_memoryMap	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.applyMachineConfig_pageSize	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.applyMachineConfig_registerCount	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.applyMachineConfig_registerWidth	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.applyMachineConfig_virtualAddressWidth	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootEnableInterruptsOp_interruptsEnabled	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootEnableInterruptsOp_irqSignalLines_eq	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootEnableInterruptsOp_lifecycle_eq	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootEnableInterruptsOp_machine_frame	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootEnableInterruptsOp_memoryMap_eq	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootEnableInterruptsOp_objectIndex_eq	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootEnableInterruptsOp_tlb_eq	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_currentOnCore	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_rejects_invalid	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_untypedMemoryInvariant	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_ok_freeIndexZero	unrooted: deleted in a later wave
+SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_untypedMemoryInvariant	named by docs/REGISTERED_DEBT.md, docs/agent_guide/WORKSTREAM_CONTEXT.md, docs/gitbook/12-proof-and-invariant-map.md as evidence; no code consumes it yet
+SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_ok_freeIndexZero	named by docs/REGISTERED_DEBT.md as evidence; no code consumes it yet
 SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_undeclared_idle_absent	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreads_currentDequeuedUnique	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreads_machine	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreads_tcb_cases	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreads_currentDequeuedUnique
 SeLe4n.Platform.Boot.bootFromPlatformChecked_eq_bootFromPlatform	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.Boot.bootFromPlatformChecked_ok_implies_machineConfigWellFormed	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootFromPlatformChecked_ok_interruptsEnabled	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootFromPlatformChecked_ok_irqSignalLines	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootFromPlatformChecked_rejects_invalid	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootFromPlatformWithInterrupts_interruptsEnabled	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootFromPlatformWithInterrupts_objects_eq	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootFromPlatformWithWarnings_wellFormed_no_warnings	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootFromPlatform_declassificationAuditEpoch_eq	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.bootFromPlatform_empty	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.Boot.bootFromPlatform_interfaceRegistry_eq	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.bootSafeObjectCheck_empty_config	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.Boot.bootSafeObjectCheck_slotCap_freeIndex	unrooted: deleted in a later wave
+SeLe4n.Platform.Boot.bootSafeObjectCheck_slotCap_freeIndex	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_ok_freeIndexZero
 SeLe4n.Platform.Boot.bootToRuntime_invariantBridge_empty	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.Boot.bootVSpaceAsidsDistinct_empty	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.bootVSpaceAsidsDistinct_of_no_configured_roots	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.bootVSpaceRootObjIdDistinct_none	named by the kept SeLe4n.Platform.Boot.bootFromPlatformChecked_eq_bootFromPlatform
 SeLe4n.Platform.Boot.bootVSpaceRootObjIdNonSentinel_none	named by the kept SeLe4n.Platform.Boot.bootFromPlatformChecked_eq_bootFromPlatform
-SeLe4n.Platform.Boot.bootVSpaceRootObjIdNonSentinel_withoutExtents	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.bootVSpaceRootSafe_none	named by the kept SeLe4n.Platform.Boot.bootFromPlatformChecked_eq_bootFromPlatform
 SeLe4n.Platform.Boot.coverFrom_eq_le_coverReach	named by the kept SeLe4n.Platform.Boot.memoryRegionCovered_of_le_coverReach
 SeLe4n.Platform.Boot.coverFrom_sound	named by the kept SeLe4n.Platform.Boot.coverReach_sound
@@ -2782,20 +2395,10 @@ SeLe4n.Platform.Boot.coverStep_attained	named by the kept SeLe4n.Platform.Boot.c
 SeLe4n.Platform.Boot.deviceTreeCoversMachineConfig_self	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.Boot.deviceTreeCoversMmioRegions_no_peripherals	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.Boot.emptyBoot_freeze_preserves	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.Boot.foldInterfaces_declassificationAuditEpoch	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.foldInterfaces_declassificationTaint	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.foldInterfaces_interfaceRegistry	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.foldInterfaces_lifecycle	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.foldInterfaces_objectIndexSet	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.foldl_storeIdleThread_activeDomainOnCore	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.idleSlotsReserved_no_idle_queuePPrev	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.Boot.idleSlotsReserved_no_idle_tid	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.Boot.installBootVSpaceRoot_asidTable_lookup	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.installIrqNodes_interfaceRegistry	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.installRootServer_freeIndexZero	unrooted: deleted in a later wave
-SeLe4n.Platform.Boot.installRootServer_interfaceRegistry	unrooted: deleted in a later wave
+SeLe4n.Platform.Boot.installRootServer_freeIndexZero	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_untypedMemoryInvariant
 SeLe4n.Platform.Boot.installRootServer_runLinkOn	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique
-SeLe4n.Platform.Boot.installRootServer_slotCapAt_of_some	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.installRootServer_stateMono	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique
 SeLe4n.Platform.Boot.le_coverReach	named by the kept SeLe4n.Platform.Boot.coverFrom_eq_le_coverReach
 SeLe4n.Platform.Boot.machineConfigCovers_self	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
@@ -2809,10 +2412,8 @@ SeLe4n.Platform.Boot.memoryRegionCovered_split_low_aperture	a closed statement o
 SeLe4n.Platform.Boot.not_bootSafeObject_rpi5BootVSpaceRoot	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.objectIdsUniqueTransparent_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.objectIdsUnique_empty	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.Boot.physicalAddressWidth_withoutExtents	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.ramReachFrom_sound	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.Boot.replyIdentitiesMatchSlots_replyId_eq	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.Boot.rootServerThread_vspaceRoot	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.schedContextIdentitiesMatchSlots_scId_eq	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.Boot.startInitialThreadOnCore_runQueueStage	named by the kept SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique
 SeLe4n.Platform.Boot.tcbReferencesReservedIdleSlot_def	named by the kept SeLe4n.Platform.Boot.idleSlotsReserved_no_idle_tid
@@ -2821,9 +2422,7 @@ SeLe4n.Platform.Exerciser.rootTaskUntyped_below_rootServer	named by the kept SeL
 SeLe4n.Platform.Exerciser.validatedAuditMonitorClearance_eq	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.FFI.bindPlatformConfig_bootVSpaceRoot	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.FFI.bindPlatformConfig_declaredCoreCount	named by the kept SeLe4n.Platform.FFI.bootAndInitialisePlatform_checked_declaredCoreCount
-SeLe4n.Platform.FFI.bindPlatformConfig_initialInterfaces	unrooted: deleted in a later wave
 SeLe4n.Platform.FFI.bindPlatformConfig_initialObjects	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.FFI.bindPlatformConfig_initialThreads	unrooted: deleted in a later wave
 SeLe4n.Platform.FFI.bindPlatformConfig_machineConfig	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.FFI.bootAndInitialisePlatform_checked_declaredCoreCount	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -2831,24 +2430,13 @@ SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_canonical	anchor-only: on
 SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_declaredCoreCount	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_mem_family	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.FFI.performPhysicalWrites_nil	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.FFI.recordDroppedFault_scheduler_eq	unrooted: deleted in a later wave
-SeLe4n.Platform.FFI.restoreTrapFrameParts_eq	unrooted: deleted in a later wave
-SeLe4n.Platform.FFI.restoreTrapFrameParts_onCore	unrooted: deleted in a later wave
-SeLe4n.Platform.FFI.syscallDispatchFromAbi_error_resumes_of_not_call	unrooted: deleted in a later wave
-SeLe4n.Platform.FFI.syscallDispatchFromAbi_resumes_frame	unrooted: deleted in a later wave
-SeLe4n.Platform.FFI.syscallDropsCapFault_blocking	unrooted: deleted in a later wave
-SeLe4n.Platform.FFI.syscallDropsCapFault_nonBlocking	unrooted: deleted in a later wave
 SeLe4n.Platform.FFI.syscallReturnOutcome_returns_runnable	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.FFI.syscallSuccessOutcome_blocks_iff	unrooted: deleted in a later wave
 SeLe4n.Platform.FFI.syscallSuccessOutcome_blocks_of_getTcb?_none	named by the kept SeLe4n.Platform.FFI.syscallSuccessOutcome_returns_runnable
-SeLe4n.Platform.FFI.syscallSuccessOutcome_ne_faulted	unrooted: deleted in a later wave
-SeLe4n.Platform.FFI.syscallSuccessOutcome_of_replies	unrooted: deleted in a later wave
 SeLe4n.Platform.FFI.syscallSuccessOutcome_returns_runnable	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.PlatformBinding.bootCoreModelId_mem_declaredCores	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.PlatformBinding.boundConfig_declaredCoreCount	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.PlatformBinding.declaredCores_length	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.PlatformBinding.labeling_separatedThreads	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Platform.PlatformBinding.labeling_separatedThreads_initialThreads	unrooted: deleted in a later wave
 SeLe4n.Platform.PlatformBinding.mem_declaredCores_iff	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.PlatformBinding.witnesses_ne_bootVSpaceRoot	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.QemuVirt.bindPlatformConfig_qemuVirtPlatformConfigFor	named by the kept SeLe4n.Platform.QemuVirt.bootAndInitialiseQemuVirt_qemuVirtPlatformConfigFor
@@ -2904,59 +2492,15 @@ SeLe4n.Platform.QemuVirt.qemuVirt_cores_eq_allCores	a closed statement over conc
 SeLe4n.Platform.QemuVirt.qemuVirt_deploymentLabeling	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.QemuVirt.qemuVirt_deploymentLabeling_separatedThreads	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.QemuVirt.qemuVirt_initialThreads	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.barrierOrdered_trivial	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.bcm2712DefaultConfig_mem_rpi5Variants	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.dmb_guarantees_mmio_ordering	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.dsb_guarantees_mmio_completion	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.dsb_isb_guarantees_tlb_visibility	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.isDeviceRangeWithinRegion_false_of_non_device	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.kernelMain_installs_invariantBundle	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Platform.RPi5.memoryRead_idempotent_nonMmio	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioAccess_ram_kind_disjoint	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioRead32_alignedAndBounded_within_region	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioRead32_preserves_state	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioRead32_rejects_out_of_region	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioRead32_rejects_unaligned	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioRead64_alignedAndBounded_within_region	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioRead64_preserves_state	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioRead64_rejects_out_of_region	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioRead64_rejects_unaligned	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioReadByte_nonMmio_safe	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioReadByte_preserves_state	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioReadByte_rejects_non_device	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.mmioRegionsPairwiseDisjoint_holds	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.mmioWrite32W1C_rejects_non_device	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite32W1C_rejects_out_of_region	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite32W1C_rejects_unaligned	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite32_alignedAndBounded_within_region	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite32_frame	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite32_rejects_non_device	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite32_rejects_out_of_region	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite32_rejects_unaligned	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite64_alignedAndBounded_within_region	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite64_frame	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite64_rejects_non_device	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite64_rejects_out_of_region	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite64_rejects_unaligned	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite_frame	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.mmioWrite_rejects_non_device	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.regionMapFits_of_accepted	named by the kept SeLe4n.Platform.RPi5.rpi5BootRamExtensions_fit
-SeLe4n.Platform.RPi5.registerContextStableCheck_budget_conjunct	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.registerContextStableCheck_dequeue_on_dispatch	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.registerContextStableCheck_edfCompatible	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.registerContextStableCheck_implies_tcb_present	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.registerContextStableCheck_ipcReady	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.registerContextStableCheck_none_current	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.registerContextStableCheck_register_match	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.registerContextStableCheck_timeSlice_positive	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.requiredMmioWindows_compatible_nonempty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5BootContract_irqRangeValid_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5BootContract_objectStoreNonEmpty_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5BootContract_objectType_holds	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5BootRamExtensionsFor_eq	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.rpi5BootRamExtensions_fit	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Platform.RPi5.rpi5BootRamExtensions_rootServerFit	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.rpi5BoundMachineConfig_declaredCoreCount	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.rpi5BoundMachineConfig_mem_family	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.RPi5.rpi5BoundMachineConfig_rpi5MachineConfig	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5DeviceTree_valid	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -2972,12 +2516,7 @@ SeLe4n.Platform.RPi5.rpi5LowRamTop_covered	named by docs/spec/SELE4N_SPEC.md; no
 SeLe4n.Platform.RPi5.rpi5LowerWitnessIndex_ne_bootVSpaceRoot	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.RPi5.rpi5MachineConfigForVariant_declaredCoreCount	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.RPi5.rpi5MachineConfigForVariant_default	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5MachineConfigForVariant_kernelReserved	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.rpi5Production_adapterAdvanceTimer_preserves	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.rpi5Production_adapterContextSwitch_preserves	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.rpi5Production_adapterWriteRegister_preserves	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.rpi5RamVariantFor_of_uncovered	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Platform.RPi5.rpi5Restrictive_adapterContextSwitch_preserves	unrooted: deleted in a later wave
 SeLe4n.Platform.RPi5.rpi5RootTaskUntypeds_clear_of_regionMaps	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.RPi5.rpi5UpperDomainBase_clears_bootVSpaceRoot	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Platform.RPi5.rpi5VariantFor_cm5_firmware_account	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -2994,9 +2533,6 @@ SeLe4n.Platform.RPi5.rpi5VariantFor_rpi5_parsed_account	named by docs/CLAIM_EVID
 SeLe4n.Platform.RPi5.rpi5Variants_ascending	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5Variants_head	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5_bindMachineConfig	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5_deploymentLabeling_boot_entities_lowTrusted	unrooted: deleted in a later wave
-SeLe4n.Platform.RPi5.rpi5_deploymentLabeling_idle_lowTrusted	unrooted: deleted in a later wave
-SeLe4n.Platform.RootServerReservation.pageAddr_injective	unrooted: deleted in a later wave
 SeLe4n.Platform.Sim.simBootContract_irqRangeValid_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootContract_objectStoreNonEmpty_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootContract_objectType_holds	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -3004,20 +2540,15 @@ SeLe4n.Platform.Sim.simBootVSpaceRoot_asid	a closed statement over concrete defi
 SeLe4n.Platform.Sim.simBootVSpaceRoot_bootSafe	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootVSpaceRoot_bootSafeCheck	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simSubstantiveMemoryMap_eq_machineConfig	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Platform.Boot.0.SeLe4n.Platform.Boot.foldObjects_interfaceRegistry	unrooted: deleted in a later wave
 _private.SeLe4n.Kernel.Concurrency.Runtime.0.SeLe4n.Kernel.Concurrency.dedupFold_nodup_cores	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-_private.SeLe4n.Kernel.Concurrency.Runtime.0.SeLe4n.Kernel.Concurrency.dedupFold_of_nodup	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.collectEntries_keys_ge	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.collectEntries_mem	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.collectEntries_noDup	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome_set_none_le	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome_set_some_le	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.extractBits_idx_eq	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.foldl_collect_eq	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.foldl_countSome_eq	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.list_foldl_replicate_none_count	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.size_eq_countSome	unrooted: deleted in a later wave
-_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.toList_eq_collectEntries	unrooted: deleted in a later wave
+_private.SeLe4n.Kernel.Concurrency.Runtime.0.SeLe4n.Kernel.Concurrency.dedupFold_of_nodup	named by the kept SeLe4n.Kernel.Concurrency.dedupCrossCoreSgis_of_nodup
+_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.collectEntries_mem	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.toList_complete
+_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome_set_none_le	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_erase_le
+_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome_set_some_le	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_insert_le
+_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.foldl_collect_eq	named by the kept _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.toList_eq_collectEntries
+_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.list_foldl_replicate_none_count	named by the kept _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.size_eq_countSome
+_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.size_eq_countSome	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.size_insert_le
+_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.toList_eq_collectEntries	named by the kept SeLe4n.Kernel.RadixTree.CNodeRadix.toList_complete
 _private.SeLe4n.Kernel.SchedContext.Operations.0.SeLe4n.Kernel.SchedContextOps.runnableOnSomeCore_of_requeue	unrooted: deleted in a later wave
 _private.SeLe4n.Model.Object.DerivationLinks.0.SeLe4n.Model.SlotList.predAux_drop	unrooted: deleted in a later wave
 _private.SeLe4n.Model.Object.Structures.0.SeLe4n.Model.CapDerivationTree.descendantsOf_go_cons	unrooted: deleted in a later wave
@@ -3056,8 +2587,8 @@ _private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_t
 _private.SeLe4n.Kernel.RobinHood.Invariant.Lookup.0.SeLe4n.Kernel.RobinHood.insertLoop_output_source	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.AsidPool.allocate_asid_valid	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.AsidPool.allocate_fresh_no_flush	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.AsidPool.allocate_preserves_wellFormed	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.AsidPool.allocate_result_fresh	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.AsidPool.allocate_preserves_wellFormed	named by docs/REGISTERED_DEBT.md, docs/audits/AUDIT_v0.30.11_COMPREHENSIVE.md, docs/audits/AUDIT_v0.30.11_DEEP_VERIFICATION.md as evidence; no code consumes it yet
+SeLe4n.Kernel.Architecture.AsidPool.allocate_result_fresh	named by docs/REGISTERED_DEBT.md, docs/audits/AUDIT_v0.30.11_COMPREHENSIVE.md, docs/audits/AUDIT_v0.30.11_DEEP_VERIFICATION.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.AsidPool.allocate_reuse_requires_flush	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.AsidPool.allocate_rollover_requires_flush	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.AsidPool.free_preserves_wellFormed	unrooted: deleted in a later wave
@@ -3078,9 +2609,8 @@ SeLe4n.Kernel.Architecture.CacheBarrierSequence.leaves_assoc	unrooted: deleted i
 SeLe4n.Kernel.Architecture.HardwareTimerConfig.hardwareDurationToModelTicks_monotone	named by the kept SeLe4n.Kernel.Concurrency.elapsed_ticks_le_releaseBudgetTicks
 SeLe4n.Kernel.Architecture.HardwareTimerConfig.hardwareTimerToModelTick_monotone	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Architecture.HardwareTimerConfig.hardwareTimerToModelTick_sub_le_duration	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.Architecture.InFlightContext.snapshotInto_word	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.InFlightContext.snapshot_ofRegisterFile	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.InFlightContext.snapshot_word	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.InFlightContext.snapshotInto_word	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
+SeLe4n.Kernel.Architecture.InFlightContext.snapshot_word	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferReadMr_ok_bound	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferReadMr_ok_implies_tcb	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferReadMr_out_of_range	unrooted: deleted in a later wave
@@ -3099,16 +2629,13 @@ SeLe4n.Kernel.Architecture.RegisterDecode.decodeMsgInfoWord_ok	unrooted: deleted
 SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_base_error_propagates	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_capAddr_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_eq_with	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_header_preserved	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_header_preserved	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_msgInfo_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_ok_implies_base_ok	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_reads_only_caller	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_size_invariant	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_size_invariant	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_syscallId_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.RegisterDecode.registerRoutedSyscallOf_unnumbered	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.RegisterDecode.registerRoutedSyscall_call_length	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.RegisterDecode.registerRoutedSyscall_code_of_reply	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.RegisterDecode.registerRoutedSyscall_code_of_replyRecv	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.RegisterDecode.syscallId_ofNat?_eq_none_of_ge	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.SyscallArgDecode.arm64_regCount_valid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.SyscallArgDecode.cnodeDepthOfWord_range	unrooted: deleted in a later wave
@@ -3136,7 +2663,7 @@ SeLe4n.Kernel.Architecture.SyscallArgDecode.ipcBufferAddrOfWord_of_lt	unrooted: 
 SeLe4n.Kernel.Architecture.SyscallArgDecode.machineConfig_registerCount_default_eq_arm64GPRCount	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg_ok_iff	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Architecture.SyscallArgDecode.validateVSpaceMapPermsForMemoryKind_device_noexec	unrooted: deleted in a later wave
-SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord_blocks_ne_returns	unrooted: deleted in a later wave
+SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord_blocks_ne_returns	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord_faulted_ne_returns	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord_resumes_ne	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.SyscallReturnFrame.decodeReturnFrame_encodeReturnFrame	unrooted: deleted in a later wave
@@ -3155,7 +2682,6 @@ SeLe4n.Kernel.Architecture.TlbShootdownLockId.lt_asymm	named by docs/spec/SELE4N
 SeLe4n.Kernel.Architecture.TlbShootdownState.setAckedGenOnCore_ackOnCore_self	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_mappings_invExtK	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.proofLayerInvariantBundle.asidTable_insert_eq_insertNoResize	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Kernel.Architecture.proofLayerInvariantBundle.objects_findsInPlace_iff	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.proofLayerInvariantBundle.objects_insert_eq_insertNoResize	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.Concurrency.AccessMode.conflicts_write_left	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.AccessMode.conflicts_write_right	unrooted: deleted in a later wave
@@ -3185,12 +2711,6 @@ SeLe4n.Kernel.Concurrency.LockSet.ofList?_none_of_dup	anchor-only: only the Tier
 SeLe4n.Kernel.Concurrency.LockState.applySeq_of_not_mem	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.LockState.bracketDeclared_unheld	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Concurrency.LockState.bracket_empty	named by the kept SeLe4n.Kernel.Concurrency.withLockSet_empty
-SeLe4n.Kernel.Concurrency.QueuedRwLockConcrete.holdsTicket_of_withdrawalPending	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.QueuedRwLockConcrete.ledger_only_moves_with_tickets	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.QueuedRwLockConcrete.nextTicket_only_moves_by_take_ticket	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.QueuedRwLockConcrete.nowServing_only_moves_by_pass_turn	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.QueuedRwLockConcrete.nowServing_pass_turn_step	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.QueuedTicketWf.preserved_along	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt_length	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.RwLockState.admits_read	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.RwLockState.admits_write	unrooted: deleted in a later wave
@@ -3211,9 +2731,6 @@ SeLe4n.Kernel.Concurrency.TicketLockState.tryAcquire_noop_of_held	anchor-only: o
 SeLe4n.Kernel.Concurrency.TicketLockState.tryAcquire_noop_of_pending	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Kernel.Lifecycle.Suspend.clearPendingState_lifecycle_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.Lifecycle.Suspend.replyRecordsCaller_congr	unrooted: deleted in a later wave
-SeLe4n.Kernel.Lifecycle.Suspend.restartThreadOnCore_of_getTcb?_none	unrooted: deleted in a later wave
-SeLe4n.Kernel.Lifecycle.Suspend.restartThreadOnCore_of_not_stopped	unrooted: deleted in a later wave
-SeLe4n.Kernel.Lifecycle.Suspend.restartThreadOnCore_preserves	unrooted: deleted in a later wave
 SeLe4n.Kernel.Lifecycle.Suspend.restoreToReadyCancelled_lifecycle_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.Lifecycle.Suspend.restoreToReady_eq_self_of_getTcb?_none	unrooted: deleted in a later wave
 SeLe4n.Kernel.Lifecycle.Suspend.restoreToReady_preserves_ipcInvariant	unrooted: deleted in a later wave
@@ -3225,21 +2742,14 @@ SeLe4n.Kernel.Lifecycle.Suspend.suspendThread_atomicity_under_ffi_bracket_defaul
 SeLe4n.Kernel.Lifecycle.Suspend.suspendThread_default_rejects_with_invalidArgument	unrooted: deleted in a later wave
 SeLe4n.Kernel.LinkedQueue.IsQueue.head_eq_zero_iff	unrooted: deleted in a later wave
 SeLe4n.Kernel.LinkedQueue.IsQueue.tail_eq_zero_iff	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.empty_wf	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.erase_radixWidth	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.erase_wf	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.fanout_eq_slots_size	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.fold_visits_all	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.insert_erase_cancel	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.insert_idempotent	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.insert_wf	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.lookup_erase_ne	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.lookup_erase_self	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.size_empty	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.size_erase_le	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.size_insert_le	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.toList_complete	unrooted: deleted in a later wave
-SeLe4n.Kernel.RadixTree.CNodeRadix.toList_noDup	unrooted: deleted in a later wave
+SeLe4n.Kernel.RadixTree.CNodeRadix.empty_wf	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
+SeLe4n.Kernel.RadixTree.CNodeRadix.fanout_eq_slots_size	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
+SeLe4n.Kernel.RadixTree.CNodeRadix.insert_idempotent	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
+SeLe4n.Kernel.RadixTree.CNodeRadix.lookup_erase_self	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
+SeLe4n.Kernel.RadixTree.CNodeRadix.size_empty	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
+SeLe4n.Kernel.RadixTree.CNodeRadix.size_erase_le	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
+SeLe4n.Kernel.RadixTree.CNodeRadix.size_insert_le	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
+SeLe4n.Kernel.RadixTree.CNodeRadix.toList_complete	named by the kept _private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.size_eq_countSome
 SeLe4n.Kernel.ReleaseChain.Chain.drop	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.RobinHood.RHSet.contains_erase_ne	unrooted: deleted in a later wave
 SeLe4n.Kernel.RobinHood.RHSet.empty_invExt	unrooted: deleted in a later wave
@@ -3257,9 +2767,9 @@ SeLe4n.Kernel.RobinHood.RHTable.empty_vacant	named by the kept SeLe4n.Platform.R
 SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_invExtFull	unrooted: deleted in a later wave
 SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_loadFactorBounded	unrooted: deleted in a later wave
 SeLe4n.Kernel.RobinHood.RHTable.filter_preserves_key	unrooted: deleted in a later wave
-SeLe4n.Kernel.RobinHood.RHTable.fold_eq_slots_foldl	unrooted: deleted in a later wave
+SeLe4n.Kernel.RobinHood.RHTable.fold_eq_slots_foldl	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_fold_and	unrooted: deleted in a later wave
-SeLe4n.Kernel.RobinHood.RHTable.getElem?_eq_some_getElem	unrooted: deleted in a later wave
+SeLe4n.Kernel.RobinHood.RHTable.getElem?_eq_some_getElem	named by docs/gitbook/03-architecture-and-module-map.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RobinHood.RHTable.insert_capacity_of_load	unrooted: deleted in a later wave
 SeLe4n.Kernel.RobinHood.RHTable.insert_eq_insertNoResize_of_load	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.RobinHood.RHTable.insert_eq_self_of_holds	unrooted: deleted in a later wave
@@ -3290,9 +2800,8 @@ SeLe4n.Kernel.SchedContext.PriorityManagement.updatePrioritySource_lifecycle_eq	
 SeLe4n.Kernel.SchedContext.PriorityManagement.updatePrioritySource_machine_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.SchedContext.PriorityManagement.updatePrioritySource_objectIndex_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.SchedContext.PriorityManagement.updatePrioritySource_scheduler_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.SchedContext.PriorityManagement.validatePriorityAuthority_bound	unrooted: deleted in a later wave
+SeLe4n.Kernel.SchedContext.PriorityManagement.validatePriorityAuthority_bound	named by docs/audits/AUDIT_v0.30.11_COMPREHENSIVE.md, docs/audits/AUDIT_v0.30.11_DEEP_VERIFICATION.md as evidence; no code consumes it yet
 SeLe4n.Kernel.SchedContext.PriorityManagement.validatePriorityAuthority_ok_bounded	unrooted: deleted in a later wave
-SeLe4n.Kernel.TCB.waiterKeyEq.symm	unrooted: deleted in a later wave
 SeLe4n.Model.ReplyViews.UnlinkStep.ne_s	unrooted: deleted in a later wave
 SeLe4n.Model.SlotOccupancy.Encodes.lt	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.BookkeepingKept.storeObject_sameKind	unrooted: deleted in a later wave
@@ -3310,7 +2819,6 @@ SeLe4n.Model.SystemState.RunQueueLinkStage.of_framesWith	unrooted: deleted in a 
 SeLe4n.Model.SystemState.RunQueueLinkStage.storeObject	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.SystemState.RunQueueLinkStageOn.mono	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.RunQueueStage.run	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
-SeLe4n.Model.SystemState.RunQueueStage.runRequeueOnCore_of_queuedOn	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.RunQueueWindowStage.switch	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.SlotTreeFrame.refl	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.SlotTreeFrame.trans	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
@@ -3373,14 +2881,13 @@ SeLe4n.Model.SystemState.threadSlotsDrawnFrom.refl	named by docs/CLAIM_EVIDENCE_
 SeLe4n.Model.SystemState.threadSlotsRecordNoMapping.slotWitnessesNoMapping	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.PlatformConfig.fromDeviceTree_deployment	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.Boot.PlatformConfig.untypedRegionsDisjoint_empty	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootInterfacesWellFormed	unrooted: deleted in a later wave
 SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootRootTablesPlaced	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Platform.Boot.PlatformConfig.wellFormed_embeddedIdentitiesMatchSlots	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.Boot.PlatformConfig.wellFormed_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.PlatformConfig.wellFormed_replyIdentitiesMatchSlots	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.Boot.PlatformConfig.wellFormed_schedContextIdentitiesMatchSlots	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
 SeLe4n.Platform.Boot.PlatformConfig.wellFormed_tcbIdentitiesMatchSlots	anchor-only: only the Tier 3 Lean surface module names it; kept until the anchor-only rule decides it
-SeLe4n.Platform.FFI.KernelError.toUInt32_eq_toDiscriminant	unrooted: deleted in a later wave
+SeLe4n.Platform.FFI.KernelError.toUInt32_eq_toDiscriminant	named by docs/planning/UNFINISHED_SMP_WORK.md as evidence; no code consumes it yet
 SeLe4n.Platform.RPi5.VSpaceBoot.kernelDataBase_follows_kernelText	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.VSpaceBoot.kernelTextSize_positive	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.VSpaceBoot.permsDataRW_wxCompliant	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -3399,3 +2906,6 @@ _private.SeLe4n.Kernel.RobinHood.Invariant.Lookup.0.SeLe4n.Kernel.RobinHood.List
 SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow.append	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.vspaceRootOnlyWrite.eq_of_not_root	unrooted: deleted in a later wave
 SeLe4n.Model.SystemState.releaseQueueRefinedOnCore.eq_of_mem	unrooted: deleted in a later wave
+SeLe4n.Kernel.timerTick_preserves_lowEquivalent	security-relevant (non-interference of the single-core tick); left unrooted when a wave-1 deletion moved an .ilean attribution; kept for the anchor-only rule's security class
+SeLe4n.Kernel.Concurrency.lockSetForSyscall_tcbSuspend_covers_cancellation	named by docs/planning/LOCK_STATE_SEPARATION_PLAN.md as evidence; no code consumes it yet
+SeLe4n.Kernel.schedulerInvariant_perCore_to_structuralExtended	named by the kept SeLe4n.Kernel.default_schedulerInvariantStructuralExtended_smp

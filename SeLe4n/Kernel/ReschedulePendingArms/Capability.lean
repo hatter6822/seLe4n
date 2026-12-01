@@ -46,14 +46,6 @@ theorem keyInputsEq_of_vspaceRootOnlyWrite {st st' : SystemState}
   · rw [e]
   · rw [hr, hr']; rfl
 
-/-- A store of a CNode over a CNode feeds no key. -/
-theorem keyInputsEq_storeObject_cnode {st st' : SystemState} {oid : SeLe4n.ObjId}
-    {cn cn' : CNode} (hObjInv : st.objects.invExt)
-    (hPre : st.objects[oid]? = some (.cnode cn))
-    (hStore : storeObject oid (.cnode cn') st = .ok ((), st')) :
-    keyInputsEq st st' :=
-  keyInputsEq_storeObject hObjInv hStore (by rw [hPre]; rfl)
-
 /-! ### CSpace primitives -/
 
 theorem cspaceInsertSlot_keyInputsEq (st st' : SystemState) (addr : CSpaceAddr)

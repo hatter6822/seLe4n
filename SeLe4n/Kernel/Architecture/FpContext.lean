@@ -336,14 +336,6 @@ theorem fpAccessOnCore_scheduler (st : SystemState) (c : CoreId) (live : Option 
         · rfl
         · split <;> simp [writeFpContextToTcb_scheduler]
 
-/-- **WS-BP BP7.9**: and neither does a release. -/
-theorem fpReleaseOnCore_scheduler (st : SystemState) (c : CoreId) (live : FpContext) :
-    (fpReleaseOnCore st c live).scheduler = st.scheduler := by
-  unfold fpReleaseOnCore
-  split
-  · simp [writeFpContextToTcb_scheduler]
-  · rfl
-
 -- ============================================================================
 -- What the transitions guarantee
 -- ============================================================================
@@ -408,26 +400,6 @@ theorem fpAccessOnCore_saves_owner (st : SystemState) (c : CoreId) (ctx : FpCont
     rw [SystemState.updateTcb_getTcb?_self st o _ hInv, hO]; rfl
   · exact SystemState.updateTcb_getTcb?_ne st o _ hInv t hNe
 
-/-- **WS-BP BP7.9: after a release the core owns nothing it does not run.** -/
-theorem fpReleaseOnCore_owner (st : SystemState) (c : CoreId) (live : FpContext) :
-    fpOwnerOf (fpReleaseOnCore st c live) c = none ∨
-      (∃ o, fpOwnerOf (fpReleaseOnCore st c live) c = some o ∧
-        st.scheduler.currentOnCore c = some o) := by
-  unfold fpReleaseOnCore
-  split
-  · left
-    simp [fpOwnerOf, setFpOwner, writeFpContextToTcb_machine]
-  · next hNone =>
-    unfold fpReleaseNeeded at hNone
-    cases hO : fpOwnerOf st c with
-    | none => left; rfl
-    | some o =>
-      rw [hO] at hNone
-      simp only at hNone
-      split at hNone
-      · next hCur => right; exact ⟨o, rfl, hCur⟩
-      · cases hNone
-
 /-- **WS-BP BP7.9: a release saves the owner's live values into the owner.** -/
 theorem fpReleaseOnCore_saves_owner (st : SystemState) (c : CoreId) (live : FpContext)
     (o : SeLe4n.ThreadId) (tcbO : TCB)
@@ -440,12 +412,5 @@ theorem fpReleaseOnCore_saves_owner (st : SystemState) (c : CoreId) (live : FpCo
   · unfold writeFpContextToTcb
     rw [SystemState.updateTcb_getTcb?_self st o _ hInv, hO]; rfl
   · exact SystemState.updateTcb_getTcb?_ne st o _ hInv t hNe
-
-/-- **WS-BP BP7.9**: a core whose owner still runs there releases nothing. -/
-theorem fpReleaseOnCore_of_running (st : SystemState) (c : CoreId) (live : FpContext)
-    (o : SeLe4n.ThreadId) (hOwner : fpOwnerOf st c = some o)
-    (hCur : st.scheduler.currentOnCore c = some o) :
-    fpReleaseOnCore st c live = st := by
-  simp [fpReleaseOnCore, fpReleaseNeeded, hOwner, hCur]
 
 end SeLe4n.Kernel.Architecture

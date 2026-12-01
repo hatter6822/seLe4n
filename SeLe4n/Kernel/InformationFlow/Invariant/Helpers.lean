@@ -167,37 +167,6 @@ theorem storeObject_at_unobservable_preserves_lowEquivalent
 -- WS-E3/H-09: Multi-step operation helpers for non-interference
 -- ============================================================================
 
-/-- List filter commutation: filtering by (· ≠ a) then by p equals just filtering by p
-when p a = false. Used for removeRunnable projection preservation. -/
-private theorem list_filter_ne_then_filter_eq
-    {α : Type} [DecidableEq α] (xs : List α) (a : α) (p : α → Bool)
-    (hPa : p a = false) :
-    (xs.filter (· ≠ a)).filter p = xs.filter p := by
-  induction xs with
-  | nil => rfl
-  | cons x xs ih =>
-    simp only [List.filter]
-    by_cases hxeq : x = a
-    · -- x = a: the (· ≠ a) filter drops x; p a = false drops it from RHS too
-      subst hxeq
-      simp only [ne_eq, not_true, decide_false, hPa]
-      exact ih
-    · -- x ≠ a: the (· ≠ a) filter keeps x
-      have hNeTrue : decide (x ≠ a) = true := decide_eq_true_eq.mpr hxeq
-      rw [hNeTrue]; simp only [List.filter]
-      cases hpx : p x
-      · exact ih
-      · simp only [List.cons.injEq, true_and]; exact ih
-
-/-- List filter absorption: filtering by p on (xs ++ [a]) equals filtering by p on xs
-when p a = false. Used for ensureRunnable projection preservation. -/
-private theorem list_filter_append_singleton_unobs
-    {α : Type} [DecidableEq α] (xs : List α) (a : α) (p : α → Bool)
-    (hPa : p a = false) :
-    (xs ++ [a]).filter p = xs.filter p := by
-  rw [List.filter_append]
-  simp [List.filter, hPa]
-
 /-- WS-ZA ZA4.5: the projection strips every run-queue field from a TCB, so two
 stores agreeing off those fields project equally. -/
 theorem projectObjects_of_objectsAgreeOffRunLinks
@@ -601,44 +570,6 @@ theorem storeTcbIpcState_preserves_projection
         simp [projectDomainScheduleIndex, storeObject_scheduler_eq st pair.2 tid.toObjId _ hStore]
       · -- WS-H10: machineRegs
         simp [projectMachineRegs, storeObject_scheduler_eq st pair.2 tid.toObjId _ hStore,
-              storeObject_machine_eq st pair.2 tid.toObjId _ hStore]
-      · -- R5-C.1: memory
-        exact storeObject_preserves_projectMemory ctx observer st pair.2 tid.toObjId _ hStore
-
-/-- WS-H9: storeTcbPendingMessage at a non-observable object preserves projection. -/
-theorem storeTcbPendingMessage_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st st' : SystemState) (tid : SeLe4n.ThreadId) (msg : Option IpcMessage)
-    (hTidObjHigh : objectObservable ctx observer tid.toObjId = false)
-    (hObjInv : st.objects.invExt)
-    (hStep : storeTcbPendingMessage st tid msg = .ok st') :
-    projectState ctx observer st' = projectState ctx observer st := by
-  unfold storeTcbPendingMessage modifyTcb at hStep
-  cases hLookup : lookupTcb st tid with
-  | none => simp [hLookup] at hStep
-  | some tcb =>
-    simp only [hLookup] at hStep
-    cases hStore : storeObject tid.toObjId (.tcb { tcb with pendingMessage := msg }) st with
-    | error e => simp [hStore] at hStep
-    | ok pair =>
-      simp only [hStore, Except.ok.injEq] at hStep; subst hStep
-      simp only [projectState]; congr 1
-      · funext oid; by_cases hObs : objectObservable ctx observer oid
-        · simp [projectObjects, hObs, SystemState.getObject?]
-          by_cases hEq : oid = tid.toObjId
-          · subst hEq; simp [hTidObjHigh] at hObs
-          · exact congrArg (Option.map (projectKernelObject ctx observer))
-              (storeObject_objects_ne st pair.2 tid.toObjId oid _ hEq hObjInv hStore)
-        · simp [projectObjects, hObs]
-      · simp [projectRunnable, storeObject_scheduler_eq st pair.2 tid.toObjId _ hStore]
-      · simp [projectCurrent, storeObject_scheduler_eq st pair.2 tid.toObjId _ hStore]
-      · simp [projectActiveDomain, storeObject_scheduler_eq st pair.2 tid.toObjId _ hStore]
-      · funext irq; simp only [projectIrqSignalLines, storeObject_irqSignalLines_eq st pair.2 tid.toObjId _ hStore]
-      · exact storeObject_preserves_projectObjectIndex ctx observer st pair.2 tid.toObjId _ hTidObjHigh hStore
-      · simp [projectDomainTimeRemaining, storeObject_scheduler_eq st pair.2 tid.toObjId _ hStore]
-      · simp [projectDomainSchedule, storeObject_scheduler_eq st pair.2 tid.toObjId _ hStore]
-      · simp [projectDomainScheduleIndex, storeObject_scheduler_eq st pair.2 tid.toObjId _ hStore]
-      · simp [projectMachineRegs, storeObject_scheduler_eq st pair.2 tid.toObjId _ hStore,
               storeObject_machine_eq st pair.2 tid.toObjId _ hStore]
       · -- R5-C.1: memory
         exact storeObject_preserves_projectMemory ctx observer st pair.2 tid.toObjId _ hStore

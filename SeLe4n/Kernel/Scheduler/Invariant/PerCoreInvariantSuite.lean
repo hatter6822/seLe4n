@@ -445,14 +445,6 @@ theorem clearReschedulePendingOnCore_preserves_schedulerInvariantStructuralReg_s
   schedulerInvariantStructuralReg_perCore_of_flagOnlyWrite (s1 := st) (.of_objects_eq rfl) rfl
     (fun _ => by simp) (fun _ => by simp) (h c')
 
-theorem schedulerInvariantStructuralReg_perCore_to_structural
-    {st : SystemState} {c : CoreId} (h : schedulerInvariantStructuralReg_perCore st c) :
-    schedulerInvariantStructural_perCore st c := h.1
-
-theorem schedulerInvariantStructuralReg_perCore_to_contextMatches
-    {st : SystemState} {c : CoreId} (h : schedulerInvariantStructuralReg_perCore st c) :
-    contextMatchesCurrentOnCore st c := h.2
-
 theorem schedulerInvariantStructuralReg_smp_to_structural {st : SystemState}
     (h : schedulerInvariantStructuralReg_smp st) : schedulerInvariantStructural_smp st :=
   fun c => (h c).1
@@ -1385,10 +1377,6 @@ theorem schedulerInvariantStructuralRegNodup_perCore_to_reg
     {st : SystemState} {c : CoreId} (h : schedulerInvariantStructuralRegNodup_perCore st c) :
     schedulerInvariantStructuralReg_perCore st c := h.1
 
-theorem schedulerInvariantStructuralRegNodup_perCore_to_runQueueUnique
-    {st : SystemState} {c : CoreId} (h : schedulerInvariantStructuralRegNodup_perCore st c) :
-    runQueueUniqueOnCore st.scheduler c := h.2
-
 theorem schedulerInvariantStructuralRegNodup_smp_to_reg {st : SystemState}
     (h : schedulerInvariantStructuralRegNodup_smp st) : schedulerInvariantStructuralReg_smp st :=
   fun c => (h c).1
@@ -1458,35 +1446,7 @@ def schedulerInvariantStructuralExtended_perCore (st : SystemState) (c : CoreId)
 def schedulerInvariantStructuralExtended_smp (st : SystemState) : Prop :=
   ∀ c : CoreId, schedulerInvariantStructuralExtended_perCore st c
 
-theorem schedulerInvariantStructuralExtended_perCore_aggregateForall (st : SystemState) :
-    (∀ c : CoreId, schedulerInvariantStructuralExtended_perCore st c) ↔
-      schedulerInvariantStructuralExtended_smp st := Iff.rfl
-
-theorem schedulerInvariantStructuralExtended_smp_at (st : SystemState) (c : CoreId)
-    (h : schedulerInvariantStructuralExtended_smp st) :
-    schedulerInvariantStructuralExtended_perCore st c := h c
-
 -- Per-conjunct projections.
-
-theorem schedulerInvariantStructuralExtended_perCore_to_regNodup
-    {st : SystemState} {c : CoreId} (h : schedulerInvariantStructuralExtended_perCore st c) :
-    schedulerInvariantStructuralRegNodup_perCore st c := h.1
-
-theorem schedulerInvariantStructuralExtended_perCore_to_timeSlicePositive
-    {st : SystemState} {c : CoreId} (h : schedulerInvariantStructuralExtended_perCore st c) :
-    timeSlicePositiveOnCore st c := h.2.1
-
-theorem schedulerInvariantStructuralExtended_perCore_to_currentTimeSlicePositive
-    {st : SystemState} {c : CoreId} (h : schedulerInvariantStructuralExtended_perCore st c) :
-    currentTimeSlicePositiveOnCore st c := h.2.2.1
-
-theorem schedulerInvariantStructuralExtended_perCore_to_schedulerPriorityMatch
-    {st : SystemState} {c : CoreId} (h : schedulerInvariantStructuralExtended_perCore st c) :
-    schedulerPriorityMatchOnCore st c := h.2.2.2
-
-theorem schedulerInvariantStructuralExtended_smp_to_regNodup {st : SystemState}
-    (h : schedulerInvariantStructuralExtended_smp st) :
-    schedulerInvariantStructuralRegNodup_smp st := fun c => (h c).1
 
 /-- The full SM4.C per-core aggregate implies the Tier-A extended structural
 invariant: its `timeSlicePositive` (4th), `currentTimeSlicePositive` (5th), and
@@ -1500,42 +1460,11 @@ theorem schedulerInvariant_perCore_to_structuralExtended {st : SystemState} {c :
    schedulerInvariant_perCore_to_currentTimeSlicePositive h,
    schedulerInvariant_perCore_to_schedulerPriorityMatch h⟩
 
-theorem schedulerInvariant_smp_to_structuralExtended {st : SystemState}
-    (h : schedulerInvariant_smp st) : schedulerInvariantStructuralExtended_smp st :=
-  fun c => schedulerInvariant_perCore_to_structuralExtended (h c)
-
 /-- WS-SM SM5.I PR1: the freshly-booted system satisfies the Tier-A extended
 structural SMP invariant on every core. -/
 theorem default_schedulerInvariantStructuralExtended_smp :
     schedulerInvariantStructuralExtended_smp (default : SystemState) :=
   fun c => schedulerInvariant_perCore_to_structuralExtended (default_schedulerInvariant_perCore c)
-
-/-- WS-SM SM5.I PR1: full-object frame lemma for the Tier-A extended invariant.
-Preserved by any transition that, at core `c`, leaves `current` / `runQueue` /
-`regsOnCore` unchanged and leaves the *whole* object store unchanged.  This is
-the operated-core-establishment / same-object-transition form; the weaker
-sibling-frame (objects change off `c`'s footprint) is handled per-transition in
-PR1b.  Composes the existing per-conjunct frames. -/
-theorem schedulerInvariantStructuralExtended_perCore_frame
-    {st st' : SystemState} {c : CoreId}
-    (hCur : st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c)
-    (hRQ  : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c)
-    (hRegs : st'.machine.regsOnCore c = st.machine.regsOnCore c)
-    (hObj : st'.objects = st.objects)
-    (h : schedulerInvariantStructuralExtended_perCore st c) :
-    schedulerInvariantStructuralExtended_perCore st' c := by
-  obtain ⟨⟨⟨hStruct, hCtx⟩, hNodup⟩, hTS, hCTS, hPM⟩ := h
-  have hTcbSome : ∀ tid, (st.getTcb? tid).isSome → (st'.getTcb? tid).isSome := by
-    intro tid hs
-    have he : st'.getTcb? tid = st.getTcb? tid := by
-      unfold SystemState.getTcb?; rw [hObj]
-    rw [he]; exact hs
-  exact ⟨⟨⟨schedulerInvariantStructural_perCore_frame hCur hRQ hTcbSome hStruct,
-        (contextMatchesCurrentOnCore_frame hCur hRegs hObj).mpr hCtx⟩,
-       (runQueueUniqueOnCore_frame hRQ).mpr hNodup⟩,
-      (timeSlicePositiveOnCore_frame hRQ hObj).mpr hTS,
-      (currentTimeSlicePositiveOnCore_frame hCur hObj).mpr hCTS,
-      (schedulerPriorityMatchOnCore_frame hRQ hObj).mpr hPM⟩
 
 -- Per-transition Nodup-extended preservation.
 
@@ -1547,28 +1476,6 @@ theorem advanceDomainOnCore_preserves_schedulerInvariantStructuralRegNodup_smp
     (advanceDomainOnCore_preserves_schedulerInvariantStructuralReg_smp st c₀ (fun c => (hPre c).1)) ?_
   intro c
   exact (runQueueUniqueOnCore_frame (advanceDomainOnCore_runQueueOnCore st c₀ c)).mpr (hPre c).2
-
-/-- WS-SM SM5.I PR1b: `advanceDomainOnCore` (the per-core domain rotation)
-preserves the Tier-A extended structural SMP invariant.  The rotation writes
-only core `c₀`'s domain-accounting slots (`activeDomain` / `domainScheduleIndex` /
-`domainTimeRemaining`), which **no** `Extended` conjunct reads, so the three
-new conjuncts frame on every core via the `@[simp]` object / run-queue / current
-frames, and `RegNodup` is the existing preservation.  This is the simplest PR1b
-transition (no object writes) and the template for the rest. -/
-theorem advanceDomainOnCore_preserves_schedulerInvariantStructuralExtended_smp
-    (st : SystemState) (c₀ : CoreId)
-    (hPre : schedulerInvariantStructuralExtended_smp st) :
-    schedulerInvariantStructuralExtended_smp (advanceDomainOnCore st c₀) := by
-  intro c
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · exact advanceDomainOnCore_preserves_schedulerInvariantStructuralRegNodup_smp st c₀
-      (fun c' => (hPre c').1) c
-  · exact (timeSlicePositiveOnCore_frame (advanceDomainOnCore_runQueueOnCore st c₀ c)
-      (advanceDomainOnCore_objects st c₀)).mpr (hPre c).2.1
-  · exact (currentTimeSlicePositiveOnCore_frame (advanceDomainOnCore_currentOnCore st c₀ c)
-      (advanceDomainOnCore_objects st c₀)).mpr (hPre c).2.2.1
-  · exact (schedulerPriorityMatchOnCore_frame (advanceDomainOnCore_runQueueOnCore st c₀ c)
-      (advanceDomainOnCore_objects st c₀)).mpr (hPre c).2.2.2
 
 theorem replenishOnCore_preserves_schedulerInvariantStructuralRegNodup_smp
     (st : SystemState) (c₀ : CoreId) (scId : SchedContextId)
@@ -1590,49 +1497,6 @@ theorem decrementDomainTimeOnCore_preserves_schedulerInvariantStructuralRegNodup
   intro c
   exact (runQueueUniqueOnCore_frame
     (decrementDomainTimeOnCore_runQueueOnCore st c₀ c)).mpr (hPre c).2
-
-/-- WS-SM SM5.I PR1b: `replenishOnCore` (schedule a CBS replenishment) preserves
-the Tier-A extended structural SMP invariant.  It writes only the replenish
-queue (a scheduler field) — leaving objects / run-queue / current untouched on
-every core — so the three new conjuncts frame and `RegNodup` is the existing
-preservation. -/
-theorem replenishOnCore_preserves_schedulerInvariantStructuralExtended_smp
-    (st : SystemState) (c₀ : CoreId) (scId : SchedContextId)
-    (hPre : schedulerInvariantStructuralExtended_smp st) :
-    schedulerInvariantStructuralExtended_smp (replenishOnCore st c₀ scId) := by
-  intro c
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · exact replenishOnCore_preserves_schedulerInvariantStructuralRegNodup_smp st c₀ scId
-      (fun c' => (hPre c').1) c
-  · have h := (hPre c).2.1
-    unfold timeSlicePositiveOnCore at h ⊢
-    simpa only [replenishOnCore_runQueueOnCore, replenishOnCore_getTcb?] using h
-  · have h := (hPre c).2.2.1
-    unfold currentTimeSlicePositiveOnCore at h ⊢
-    simpa only [replenishOnCore_currentOnCore, replenishOnCore_getTcb?] using h
-  · have h := (hPre c).2.2.2
-    unfold schedulerPriorityMatchOnCore at h ⊢
-    simpa only [replenishOnCore_runQueueOnCore, replenishOnCore_getTcb?] using h
-
-/-- WS-SM SM5.I PR1b: `decrementDomainTimeOnCore` (the non-boundary per-core
-domain-time decrement) preserves the Tier-A extended structural SMP invariant.
-It writes only core `c₀`'s `domainTimeRemaining` slot — which no `Extended`
-conjunct reads — so the three new conjuncts frame and `RegNodup` is the existing
-preservation. -/
-theorem decrementDomainTimeOnCore_preserves_schedulerInvariantStructuralExtended_smp
-    (st : SystemState) (c₀ : CoreId)
-    (hPre : schedulerInvariantStructuralExtended_smp st) :
-    schedulerInvariantStructuralExtended_smp (decrementDomainTimeOnCore st c₀) := by
-  intro c
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · exact decrementDomainTimeOnCore_preserves_schedulerInvariantStructuralRegNodup_smp st c₀
-      (fun c' => (hPre c').1) c
-  · exact (timeSlicePositiveOnCore_frame (decrementDomainTimeOnCore_runQueueOnCore st c₀ c)
-      (decrementDomainTimeOnCore_objects_eq st c₀)).mpr (hPre c).2.1
-  · exact (currentTimeSlicePositiveOnCore_frame (decrementDomainTimeOnCore_currentOnCore st c₀ c)
-      (decrementDomainTimeOnCore_objects_eq st c₀)).mpr (hPre c).2.2.1
-  · exact (schedulerPriorityMatchOnCore_frame (decrementDomainTimeOnCore_runQueueOnCore st c₀ c)
-      (decrementDomainTimeOnCore_objects_eq st c₀)).mpr (hPre c).2.2.2
 
 -- ----------------------------------------------------------------------------
 -- WS-SM SM5.I global strengthening (step 2a): allThreadsTimeSlicePositive
@@ -1934,16 +1798,6 @@ theorem switchDomainOnCore_getTcb?_isSome (st : SystemState) (c : CoreId)
       obtain ⟨t', ht', _⟩ := (requeueOutgoingOnCore_objectsAgreeOffRunLinks st c).getTcb?_some ht
       exact Option.isSome_iff_exists.mpr ⟨t', ht'⟩
 
-/-- The operated core is **idle** (no current thread) after `switchDomainOnCore`
-on a non-empty domain schedule — it sets `current := none` before re-dispatch.
-The current-dependent base conjuncts (`queueCurrentConsistent`,
-`currentThreadValid`, `contextMatchesCurrent`) are thereby vacuous on `c`. -/
-theorem switchDomainOnCore_operated_currentOnCore_none (st : SystemState) (c : CoreId)
-    (st' : SystemState) (h : switchDomainOnCore st c = .ok st')
-    (hSched : st.scheduler.domainSchedule ≠ []) :
-    st'.scheduler.currentOnCore c = none :=
-  switchDomainOnCore_sets_currentOnCore_none st c st' h hSched
-
 /-- The operated core's run queue after `switchDomainOnCore` is
 duplicate-free and all-TCB whenever the pre-state base safety invariant held on
 `c`: the only change is re-enqueuing the (TCB) current thread, which `RunQueue.insert`
@@ -2184,89 +2038,6 @@ theorem refillSchedContext_getTcb?_eq (st : SystemState) (scId : SeLe4n.SchedCon
       (by rw [← RHTable_getElem?_eq_get?]
           exact (SystemState.getSchedContext?_eq_some_iff _ _ _).mp hsc) rfl tid
 
-/-- WS-SM SM5.I.8 (tick phase 1 atom): `refillSchedContext` preserves the base
-safety invariant on every core — it touches only a SchedContext, leaving the
-scheduler, the register banks, and every `getTcb?` unchanged. -/
-theorem refillSchedContext_preserves_schedulerInvariantStructuralRegNodup_smp
-    (st : SystemState) (scId : SeLe4n.SchedContextId) (now : Nat)
-    (hInv : st.objects.invExt)
-    (hPre : schedulerInvariantStructuralRegNodup_smp st) :
-    schedulerInvariantStructuralRegNodup_smp (refillSchedContext st scId now) := by
-  have hsch := refillSchedContext_scheduler_eq st scId now
-  have hmac := refillSchedContext_machine_eq st scId now
-  have hgt := fun tid => refillSchedContext_getTcb?_eq st scId now hInv tid
-  intro c
-  refine ⟨⟨?_, ?_⟩, ?_⟩
-  · refine schedulerInvariantStructural_perCore_frame ?_ ?_ ?_ (hPre c).1.1
-    · rw [hsch]
-    · rw [hsch]
-    · intro tid hh; rw [hgt tid]; exact hh
-  · refine contextMatchesCurrentOnCore_frame_at ?_ ?_ ?_ ((hPre c).1.1.2.1) ((hPre c).1.2)
-    · rw [hsch]
-    · rw [hmac]
-    · intro tid tcb _hcur htcb
-      exact ⟨tcb, by rw [hgt tid]; exact htcb, RegisterFile.beq_self _⟩
-  · exact (runQueueUniqueOnCore_frame (by rw [hsch])).mpr (hPre c).2
-
-/-- From a failed single-placement guard: a thread not running on *any* core is
-not the current thread of *any* core (in particular its wake target). -/
-theorem currentOnCore_ne_of_not_runningOnSomeCore {st : SystemState}
-    {tid : SeLe4n.ThreadId} (h : runningOnSomeCore st tid = false) (c : CoreId) :
-    st.scheduler.currentOnCore c ≠ some tid := by
-  intro hc
-  have hrun : runningOnSomeCore st tid = true := by
-    unfold runningOnSomeCore
-    rw [List.any_eq_true]
-    exact ⟨c, List.mem_finRange c, by simp [hc]⟩
-  rw [hrun] at h; exact absurd h (by simp)
-
-/-- A write that moves neither the store, the machine, nor any core's current
-thread or run queue — a reschedule-flag write, say — keeps the base safety
-invariant. -/
-theorem schedulerInvariantStructuralRegNodup_smp_of_frame (st st' : SystemState)
-    (hO : st'.objects = st.objects) (hM : st'.machine = st.machine)
-    (hC : ∀ c, st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c)
-    (hQ : ∀ c, st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c)
-    (hPre : schedulerInvariantStructuralRegNodup_smp st) :
-    schedulerInvariantStructuralRegNodup_smp st' := by
-  have hT : ∀ tid, st'.getTcb? tid = st.getTcb? tid := fun tid => by
-    unfold SystemState.getTcb?; rw [hO]
-  intro c'
-  refine ⟨⟨?_, ?_⟩, ?_⟩
-  · exact schedulerInvariantStructural_perCore_frame (hC c') (hQ c')
-      (fun tid hh => by rw [hT]; exact hh) (hPre c').1.1
-  · exact contextMatchesCurrentOnCore_frame_at (hC c') (by rw [hM])
-      (fun tid tcb _ htcb => ⟨tcb, by rw [hT]; exact htcb, RegisterFile.beq_self _⟩)
-      ((hPre c').1.1.2.1) ((hPre c').1.2)
-  · exact (runQueueUniqueOnCore_frame (hQ c')).mpr (hPre c').2
-
-/-- WS-SM SM5.I.8 (tick phase 1 step): one CBS replenishment step preserves the
-base safety invariant — `refillSchedContext` preserves it (phase-1 atom) and the
-optional cross-core `wakeThread` preserves it (the per-step single-placement
-guard discharges `wakeThread`'s no-self-current precondition). -/
-theorem processOneReplenishmentOnCore_preserves_schedulerInvariantStructuralRegNodup_smp
-    (st : SystemState) (execCore : CoreId) (scId : SeLe4n.SchedContextId) (now : Nat)
-    (hInv : st.objects.invExt)
-    (hPre : schedulerInvariantStructuralRegNodup_smp st) :
-    schedulerInvariantStructuralRegNodup_smp
-      (processOneReplenishmentOnCore st execCore scId now) := by
-  have hRefillPre := refillSchedContext_preserves_schedulerInvariantStructuralRegNodup_smp
-    st scId now hInv hPre
-  have hRefillInv := refillSchedContext_preserves_objects_invExt st scId now hInv
-  refine processOneReplenishmentOnCore_of_refillWake (schedulerInvariantStructuralRegNodup_smp) (fun _ _ => rfl) ?_
-  simp only [refillWakeOnCore]
-  split
-  · split
-    · exact hRefillPre
-    · rename_i tid _hwt hr
-      refine schedulerInvariantStructuralRegNodup_smp_of_frame _ _ rfl rfl
-        (fun _ => SchedulerState.markReschedulePendingOnCoreIf_currentOnCore _ _ _ _)
-        (fun _ => SchedulerState.markReschedulePendingOnCoreIf_runQueueOnCore _ _ _ _) ?_
-      exact wakeThread_preserves_schedulerInvariantStructuralRegNodup_smp
-        (refillSchedContext st scId now) tid execCore hRefillInv
-        (currentOnCore_ne_of_not_runningOnSomeCore (by simpa using hr) _) hRefillPre
-  · exact hRefillPre
-
 /-- WS-ZA ZA6.3 (tick phase 1 drain): a property every replenishment keeps under
 the object table's invariant, and every re-placement keeps, holds after the drain
 (the object table's invariant is threaded through alongside). -/
@@ -2280,20 +2051,6 @@ theorem drainDueOnCore_preserves_of_invExt (P : SystemState → Prop) (c : CoreI
       hStep s scId hs.1 hs.2⟩)
     (fun s scId hs => ⟨SystemState.releasePlace_objects_invExt s c scId hs.1, hPlace s scId hs.2⟩)
     f st ⟨hInv, h⟩).2
-
-/-- WS-SM SM5.I.8 (tick phase 1): `processReplenishmentsDueOnCore` preserves the
-base safety invariant on every core. -/
-theorem processReplenishmentsDueOnCore_preserves_schedulerInvariantStructuralRegNodup_smp
-    (st : SystemState) (c : CoreId) (now : Nat)
-    (hInv : st.objects.invExt)
-    (hPre : schedulerInvariantStructuralRegNodup_smp st) :
-    schedulerInvariantStructuralRegNodup_smp (processReplenishmentsDueOnCore st c now) := by
-  simp only [processReplenishmentsDueOnCore]
-  exact drainDueOnCore_preserves_of_invExt _ c now
-    (fun s scId hs h => processOneReplenishmentOnCore_preserves_schedulerInvariantStructuralRegNodup_smp
-      s c scId now hs h)
-    (fun s scId h => replenishOnCore_preserves_schedulerInvariantStructuralRegNodup_smp s c scId h)
-    _ st hInv hPre
 
 -- ── §8.3b  The IPC timeout-path base preservation (ensureRunnable / timeoutThread
 --           / timeoutBlockedThreads), feeding the budget phase of the tick ──
@@ -2318,85 +2075,6 @@ theorem ensureRunnable_scheduler_cases (st : SystemState) (tid : SeLe4n.ThreadId
           by simp only [SystemState.runEnqueueAdmitted_scheduler]⟩
       · exact Or.inl rfl
     · exact Or.inl rfl
-
-/-- WS-SM SM5.I.8 (timeout atom): `ensureRunnable` preserves the base safety
-invariant on every core, given the enqueued thread is not the boot core's current
-thread (so the boot `queueCurrentConsistent` survives the insert).  `ensureRunnable`
-writes only the boot run queue (objects equal off run-queue links), so siblings frame and boot
-takes a `RunQueue.insert`. -/
-theorem ensureRunnable_preserves_schedulerInvariantStructuralRegNodup_smp
-    (st : SystemState) (tid : SeLe4n.ThreadId) (_hInv : st.objects.invExt)
-    (hNotCur : st.scheduler.currentOnCore bootCoreId ≠ some tid)
-    (hPre : schedulerInvariantStructuralRegNodup_smp st) :
-    schedulerInvariantStructuralRegNodup_smp (ensureRunnable st tid) := by
-  intro c'
-  have hD := ensureRunnable_onlyObjectsSchedulerDiffer st tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at hD
-  have hM : (ensureRunnable st tid).machine = st.machine := by rw [hD]
-  -- The enqueue's run-queue link writes are invisible to the invariant: argue on
-  -- the pre-state objects under the post-state scheduler.
-  refine schedulerInvariantStructuralRegNodup_perCore_of_flagOnlyWrite
-    (s1 := { st with scheduler := (ensureRunnable st tid).scheduler })
-    (ensureRunnable_objectsAgreeOffRunLinks st tid) hM (fun _ => rfl) (fun _ => rfl) ?_
-  rcases ensureRunnable_scheduler_cases st tid with h | ⟨tcb, E, htcb, h⟩ <;> rw [h]
-  · exact hPre c'
-  by_cases hc : c' = bootCoreId
-  · subst hc
-    obtain ⟨⟨⟨hQCC, hCTV, hRAT⟩, hCtx⟩, hNod⟩ := hPre bootCoreId
-    refine ⟨⟨⟨?_, ?_, ?_⟩, ?_⟩, ?_⟩
-    · -- queueCurrentConsistent on boot: current ∉ (oldRq.insert tid)
-      simp only [queueCurrentConsistentOnCore,
-        SchedulerState.markReschedulePendingOnCore_currentOnCore, SchedulerState.setRunQueueOnCore_currentOnCore,
-        SchedulerState.setRunQueueEndsOnCore_currentOnCore,
-        SchedulerState.markReschedulePendingOnCore_runQueueOnCore, SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
-      simp only [queueCurrentConsistentOnCore] at hQCC
-      cases hcur : st.scheduler.currentOnCore bootCoreId with
-      | none => exact trivial
-      | some t =>
-          rw [hcur] at hQCC
-          intro hmem
-          rcases (RunQueue.mem_insert _ tid _ t).mp
-            ((RunQueue.mem_toList_iff_mem _ t).mp hmem) with hold | heq
-          · exact hQCC ((RunQueue.mem_toList_iff_mem _ t).mpr hold)
-          · exact hNotCur (by rw [hcur, heq])
-    · -- currentThreadValid: current + objects unchanged
-      simp only [currentThreadValidOnCore, SchedulerState.markReschedulePendingOnCore_currentOnCore,
-        SchedulerState.setRunQueueOnCore_currentOnCore, SchedulerState.setRunQueueEndsOnCore_currentOnCore]
-      exact hCTV
-    · -- runnableThreadsAreTCBs: members are old TCBs ∪ {tid}, objects unchanged
-      intro t hmem
-      simp only [SchedulerState.markReschedulePendingOnCore_runQueueOnCore,
-        SchedulerState.setRunQueueOnCore_runQueueOnCore_self] at hmem
-      rcases (RunQueue.mem_insert _ tid _ t).mp
-        ((RunQueue.mem_toList_iff_mem _ t).mp hmem) with hold | heq
-      · exact hRAT t ((RunQueue.mem_toList_iff_mem _ t).mpr hold)
-      · exact ⟨tcb, by rw [heq]; exact htcb⟩
-    · -- contextMatches: current + regs + objects unchanged
-      refine contextMatchesCurrentOnCore_frame_at ?_ rfl
-        (fun t tcb' _ ht => ⟨tcb', ht, RegisterFile.beq_self _⟩) hCTV hCtx
-      simp only [SchedulerState.markReschedulePendingOnCore_currentOnCore,
-        SchedulerState.setRunQueueOnCore_currentOnCore, SchedulerState.setRunQueueEndsOnCore_currentOnCore]
-    · -- Nodup: insert preserves
-      simp only [runQueueUniqueOnCore, SchedulerState.markReschedulePendingOnCore_runQueueOnCore,
-        SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
-      exact RunQueue.insert_preserves_toList_nodup _ _ _ hNod
-  · -- sibling c' ≠ boot: run queue + current framed, objects unchanged
-    have hCur : (((st.scheduler.setRunQueueEndsOnCore bootCoreId E).setRunQueueOnCore bootCoreId
-        ((st.scheduler.runQueueOnCore bootCoreId).insert tid tcb.boostedPriority)
-        ).markReschedulePendingOnCore bootCoreId).currentOnCore c' = st.scheduler.currentOnCore c' := by
-      simp only [SchedulerState.markReschedulePendingOnCore_currentOnCore,
-        SchedulerState.setRunQueueOnCore_currentOnCore, SchedulerState.setRunQueueEndsOnCore_currentOnCore]
-    have hRq : (((st.scheduler.setRunQueueEndsOnCore bootCoreId E).setRunQueueOnCore bootCoreId
-        ((st.scheduler.runQueueOnCore bootCoreId).insert tid tcb.boostedPriority)
-        ).markReschedulePendingOnCore bootCoreId).runQueueOnCore c' = st.scheduler.runQueueOnCore c' := by
-      simp only [SchedulerState.markReschedulePendingOnCore_runQueueOnCore,
-        SchedulerState.setRunQueueOnCore_runQueueOnCore_ne _ _ _ _ (Ne.symm hc),
-        SchedulerState.setRunQueueEndsOnCore_runQueueOnCore]
-    refine ⟨⟨?_, ?_⟩, ?_⟩
-    · exact schedulerInvariantStructural_perCore_frame hCur hRq (fun _ hh => hh) (hPre c').1.1
-    · exact contextMatchesCurrentOnCore_frame_at hCur rfl
-        (fun t tcb' _ ht => ⟨tcb', ht, RegisterFile.beq_self _⟩) ((hPre c').1.1.2.1) ((hPre c').1.2)
-    · exact (runQueueUniqueOnCore_frame hRq).mpr (hPre c').2
 
 /-- WS-SM SM5.I.8 (reusable object atom): inserting a TCB whose `registerContext`
 equals the displaced TCB's at the same key preserves the base safety invariant.
@@ -3137,22 +2815,6 @@ theorem wakeThread_preserves_runQueueSafetyOnCore (st : SystemState)
     runQueueSafetyOnCore (wakeThread st tid executingCore).1 c := by
   rw [wakeThread_state_eq_enqueue]
   exact enqueueRunnableOnCore_preserves_runQueueSafetyOnCore st _ tid c hInv h
-
-/-- KSC-1: `markKeyChangeFor` only raises reschedule-pending flags, so the
-run-queue safety bundle carries across it on every core. -/
-theorem runQueueSafetyOnCore_of_markKeyChangeFor (st : SystemState) (tid : SeLe4n.ThreadId)
-    (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) (c : CoreId) (h : runQueueSafetyOnCore st c) :
-    runQueueSafetyOnCore (markKeyChangeFor st tid k) c :=
-  runQueue_frame_preserves_runQueueSafetyOnCore st _ c (markKeyChangeFor_runQueueOnCore st tid k c)
-    (fun x hx => by rw [markKeyChangeFor_getTcb?]; exact hx) h
-
-open SeLe4n.Kernel.PriorityInheritance in
-/-- `updatePipBoost` frames core `c`'s run queue when `c ≠ bootCoreId` (its only
-run-queue write is the boot-core rebucket). -/
-theorem updatePipBoost_runQueueOnCore_ne (st : SystemState) (tid : SeLe4n.ThreadId)
-    (c : CoreId) (hc : c ≠ bootCoreId) :
-    (updatePipBoost st tid).scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c :=
-  updatePipBoostOnCore_runQueueOnCore_ne st bootCoreId c tid (Ne.symm hc)
 
 open SeLe4n.Kernel.PriorityInheritance in
 /-- `updatePipBoost` keeps every `getTcb?` resolvable (its only object writes are

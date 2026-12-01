@@ -353,17 +353,9 @@ theorem foldInterfaces_declassificationAuditLog (ifaces : List InterfaceSpec) (i
     (foldInterfaces ifaces ist).state.declassificationAuditLog = ist.state.declassificationAuditLog :=
   by rw [foldInterfaces_state]
 
-theorem foldInterfaces_declassificationAuditEpoch (ifaces : List InterfaceSpec) (ist : IntermediateState) :
-    (foldInterfaces ifaces ist).state.declassificationAuditEpoch = ist.state.declassificationAuditEpoch :=
-  by rw [foldInterfaces_state]
-
 theorem foldInterfaces_declassificationRefusals (ifaces : List InterfaceSpec) (ist : IntermediateState) :
     (foldInterfaces ifaces ist).state.declassificationRefusals = ist.state.declassificationRefusals :=
   by rw [foldInterfaces_state]
-
-theorem foldInterfaces_declassificationTaint (ifaces : List InterfaceSpec) (ist : IntermediateState) :
-    (foldInterfaces ifaces ist).state.declassificationTaint = ist.state.declassificationTaint :=
-  by rw [foldInterfaces_state]; rfl
 
 theorem foldInterfaces_machine (ifaces : List InterfaceSpec) (ist : IntermediateState) :
     (foldInterfaces ifaces ist).state.machine = ist.state.machine :=
@@ -372,25 +364,6 @@ theorem foldInterfaces_machine (ifaces : List InterfaceSpec) (ist : Intermediate
 theorem foldInterfaces_objectIndex (ifaces : List InterfaceSpec) (ist : IntermediateState) :
     (foldInterfaces ifaces ist).state.objectIndex = ist.state.objectIndex :=
   by rw [foldInterfaces_state]
-
-theorem foldInterfaces_objectIndexSet (ifaces : List InterfaceSpec) (ist : IntermediateState) :
-    (foldInterfaces ifaces ist).state.objectIndexSet = ist.state.objectIndexSet :=
-  by rw [foldInterfaces_state]
-
-theorem foldInterfaces_lifecycle (ifaces : List InterfaceSpec) (ist : IntermediateState) :
-    (foldInterfaces ifaces ist).state.lifecycle = ist.state.lifecycle :=
-  by rw [foldInterfaces_state]
-
-/-- The interface registry the fold leaves: each configured interface inserted
-    under its id, in order. -/
-theorem foldInterfaces_interfaceRegistry (ifaces : List InterfaceSpec) (ist : IntermediateState) :
-    (foldInterfaces ifaces ist).state.interfaceRegistry =
-      ifaces.foldl (fun r spec => r.insert spec.ifaceId spec) ist.state.interfaceRegistry := by
-  induction ifaces generalizing ist with
-  | nil => rfl
-  | cons spec rest ih =>
-    simp only [foldInterfaces, List.foldl] at ih ⊢
-    exact ih (registerInterface ist spec)
 
 -- ============================================================================
 -- X2-D: Post-boot machine configuration
@@ -456,14 +429,6 @@ def applyMachineConfigChecked (ist : IntermediateState) (config : MachineConfig)
   else
     .ok (applyMachineConfig ist config)
 
-/-- AK9-F: Successful `applyMachineConfigChecked` agrees with unchecked. -/
-theorem applyMachineConfigChecked_eq_applyMachineConfig
-    (ist : IntermediateState) (config : MachineConfig)
-    (hWf : config.wellFormed = true)
-    (hPa : config.physicalAddressWidth ≤ 52) :
-    applyMachineConfigChecked ist config = .ok (applyMachineConfig ist config) := by
-  simp [applyMachineConfigChecked, hWf, hPa]
-
 /-- X2-D: `applyMachineConfig` preserves the scheduler state unchanged. -/
 theorem applyMachineConfig_scheduler_eq (ist : IntermediateState) (config : MachineConfig) :
     (applyMachineConfig ist config).state.scheduler = ist.state.scheduler := rfl
@@ -489,43 +454,9 @@ theorem applyMachineConfig_interruptLineCount (ist : IntermediateState) (config 
     (applyMachineConfig ist config).state.machine.interruptLineCount =
     config.interruptLineCount := rfl
 
-/-- AG3-B: `applyMachineConfig` sets `registerWidth` from config. -/
-theorem applyMachineConfig_registerWidth (ist : IntermediateState) (config : MachineConfig) :
-    (applyMachineConfig ist config).state.machine.registerWidth =
-    config.registerWidth := rfl
-
-/-- AG3-B: `applyMachineConfig` sets `virtualAddressWidth` from config. -/
-theorem applyMachineConfig_virtualAddressWidth (ist : IntermediateState) (config : MachineConfig) :
-    (applyMachineConfig ist config).state.machine.virtualAddressWidth =
-    config.virtualAddressWidth := rfl
-
-/-- AG3-B: `applyMachineConfig` sets `pageSize` from config. -/
-theorem applyMachineConfig_pageSize (ist : IntermediateState) (config : MachineConfig) :
-    (applyMachineConfig ist config).state.machine.pageSize =
-    config.pageSize := rfl
-
-/-- AG3-B: `applyMachineConfig` sets `maxASID` from config. -/
-theorem applyMachineConfig_maxASID (ist : IntermediateState) (config : MachineConfig) :
-    (applyMachineConfig ist config).state.machine.maxASID =
-    config.maxASID := rfl
-
-/-- AG3-B: `applyMachineConfig` sets `memoryMap` from config. -/
-theorem applyMachineConfig_memoryMap (ist : IntermediateState) (config : MachineConfig) :
-    (applyMachineConfig ist config).state.machine.memoryMap =
-    config.memoryMap := rfl
-
-/-- AG3-B: `applyMachineConfig` sets `registerCount` from config. -/
-theorem applyMachineConfig_registerCount (ist : IntermediateState) (config : MachineConfig) :
-    (applyMachineConfig ist config).state.machine.registerCount =
-    config.registerCount := rfl
-
 /-- AH2-F: `applyMachineConfig` preserves CDT. -/
 theorem applyMachineConfig_cdt_eq (ist : IntermediateState) (config : MachineConfig) :
     (applyMachineConfig ist config).state.cdt = ist.state.cdt := rfl
-
-/-- AH2-F: `applyMachineConfig` preserves interfaceRegistry. -/
-theorem applyMachineConfig_interfaceRegistry_eq (ist : IntermediateState) (config : MachineConfig) :
-    (applyMachineConfig ist config).state.interfaceRegistry = ist.state.interfaceRegistry := rfl
 
 /-- AH2-F: `applyMachineConfig` preserves asidTable. -/
 theorem applyMachineConfig_asidTable_eq (ist : IntermediateState) (config : MachineConfig) :
@@ -563,13 +494,6 @@ theorem applyMachineConfig_declassificationAuditLog_eq (ist : IntermediateState)
     (applyMachineConfig ist config).state.declassificationAuditLog =
       ist.state.declassificationAuditLog := rfl
 
-/-- WS-SM SM9.A.1a: `applyMachineConfig` preserves the declassification audit
-epoch — boot drains nothing, so no timestamp offset moves. -/
-theorem applyMachineConfig_declassificationAuditEpoch_eq (ist : IntermediateState)
-    (config : MachineConfig) :
-    (applyMachineConfig ist config).state.declassificationAuditEpoch =
-      ist.state.declassificationAuditEpoch := rfl
-
 /-- WS-SM SM9.B.7: `applyMachineConfig` preserves the declassification refusal
 ledger — boot issues no syscalls, so nothing is refused. -/
 theorem applyMachineConfig_declassificationRefusals_eq (ist : IntermediateState)
@@ -584,19 +508,6 @@ theorem applyMachineConfig_declassificationTaint_eq (ist : IntermediateState)
     (config : MachineConfig) :
     (applyMachineConfig ist config).state.declassificationTaint =
       ist.state.declassificationTaint := rfl
-
-/-- AH2-F: `applyMachineConfig` preserves lifecycle metadata. -/
-theorem applyMachineConfig_lifecycle_eq (ist : IntermediateState) (config : MachineConfig) :
-    (applyMachineConfig ist config).state.lifecycle = ist.state.lifecycle := rfl
-
-/-- AH2-F: `applyMachineConfig` preserves machine state (only modifies config fields). -/
-theorem applyMachineConfig_machine_fields (ist : IntermediateState) (config : MachineConfig) :
-    (applyMachineConfig ist config).state.machine.regs = ist.state.machine.regs ∧
-    (applyMachineConfig ist config).state.machine.memory = ist.state.machine.memory ∧
-    (applyMachineConfig ist config).state.machine.timer = ist.state.machine.timer ∧
-    (applyMachineConfig ist config).state.machine.systemRegisters = ist.state.machine.systemRegisters ∧
-    (applyMachineConfig ist config).state.machine.interruptsEnabled = ist.state.machine.interruptsEnabled :=
-  ⟨rfl, rfl, rfl, rfl, rfl⟩
 
 -- ============================================================================
 -- AK9-G (P-M06): Interrupts Re-Enable Mirror (HAL Phase 3)
@@ -630,19 +541,6 @@ def bootEnableInterruptsOp (ist : IntermediateState) : IntermediateState where
   hLifecycleConsistent := ist.hLifecycleConsistent.of_frame rfl rfl (fun _ => rfl)
       ist.hLifecycleConsistent.types
 
-/-- AK9-G: After `bootEnableInterruptsOp`, the machine reports IRQs enabled. -/
-theorem bootEnableInterruptsOp_interruptsEnabled (ist : IntermediateState) :
-    (bootEnableInterruptsOp ist).state.machine.interruptsEnabled = true := rfl
-
-/-- AK9-G: `bootEnableInterruptsOp` only modifies `interruptsEnabled`. -/
-theorem bootEnableInterruptsOp_machine_frame (ist : IntermediateState) :
-    (bootEnableInterruptsOp ist).state.machine.regs = ist.state.machine.regs ∧
-    (bootEnableInterruptsOp ist).state.machine.memory = ist.state.machine.memory ∧
-    (bootEnableInterruptsOp ist).state.machine.timer = ist.state.machine.timer ∧
-    (bootEnableInterruptsOp ist).state.machine.systemRegisters =
-      ist.state.machine.systemRegisters :=
-  ⟨rfl, rfl, rfl, rfl⟩
-
 /-- AK9-G: `bootEnableInterruptsOp` preserves non-machine state. -/
 theorem bootEnableInterruptsOp_objects_eq (ist : IntermediateState) :
     (bootEnableInterruptsOp ist).state.objects = ist.state.objects := rfl
@@ -651,25 +549,9 @@ theorem bootEnableInterruptsOp_objects_eq (ist : IntermediateState) :
 theorem bootEnableInterruptsOp_scheduler_eq (ist : IntermediateState) :
     (bootEnableInterruptsOp ist).state.scheduler = ist.state.scheduler := rfl
 
-/-- AK9-G: `bootEnableInterruptsOp` preserves the lifecycle metadata. -/
-theorem bootEnableInterruptsOp_lifecycle_eq (ist : IntermediateState) :
-    (bootEnableInterruptsOp ist).state.lifecycle = ist.state.lifecycle := rfl
-
-/-- AK9-G: `bootEnableInterruptsOp` preserves the IRQ handler table. -/
-theorem bootEnableInterruptsOp_irqSignalLines_eq (ist : IntermediateState) :
-    (bootEnableInterruptsOp ist).state.irqSignalLines = ist.state.irqSignalLines := rfl
-
 /-- AK9-G: `bootEnableInterruptsOp` preserves the ASID table. -/
 theorem bootEnableInterruptsOp_asidTable_eq (ist : IntermediateState) :
     (bootEnableInterruptsOp ist).state.asidTable = ist.state.asidTable := rfl
-
-/-- AK9-G: `bootEnableInterruptsOp` preserves the TLB shadow. -/
-theorem bootEnableInterruptsOp_tlb_eq (ist : IntermediateState) :
-    (bootEnableInterruptsOp ist).state.tlb = ist.state.tlb := rfl
-
-/-- AK9-G: `bootEnableInterruptsOp` preserves the object index. -/
-theorem bootEnableInterruptsOp_objectIndex_eq (ist : IntermediateState) :
-    (bootEnableInterruptsOp ist).state.objectIndex = ist.state.objectIndex := rfl
 
 /-- AK9-G: `bootEnableInterruptsOp` preserves machine.physicalAddressWidth. -/
 theorem bootEnableInterruptsOp_physicalAddressWidth_eq (ist : IntermediateState) :
@@ -687,11 +569,6 @@ theorem bootEnableInterruptsOp_declaredCoreCount_eq (ist : IntermediateState) :
 theorem bootEnableInterruptsOp_interruptLineCount_eq (ist : IntermediateState) :
     (bootEnableInterruptsOp ist).state.machine.interruptLineCount =
       ist.state.machine.interruptLineCount := rfl
-
-/-- AK9-G: `bootEnableInterruptsOp` preserves machine.memoryMap. -/
-theorem bootEnableInterruptsOp_memoryMap_eq (ist : IntermediateState) :
-    (bootEnableInterruptsOp ist).state.machine.memoryMap =
-      ist.state.machine.memoryMap := rfl
 
 -- ============================================================================
 -- WS-RC R3 (DEEP-BOOT-01) — installBootVSpaceRoot builder operation
@@ -759,20 +636,6 @@ theorem installBootVSpaceRoot_objects_ne
   have hNe : ¬((id == oid) = true) := fun heq => h (eq_of_beq heq)
   exact RHTable.getElem?_insert_ne ist.state.objects id oid _ hNe hObjK.1
 
-/-- **WS-RC R3**: `installBootVSpaceRoot` registers the VSpaceRoot's
-    ASID in `asidTable` at the boot root's ObjId.  Witnesses the
-    post-state ASID resolution path. -/
-theorem installBootVSpaceRoot_asidTable_lookup
-    (ist : IntermediateState) (id : SeLe4n.ObjId) (vsr : VSpaceRoot)
-    (hMappings : vsr.mappings.invExt) :
-    (installBootVSpaceRoot ist id vsr hMappings).state.asidTable[vsr.asid]? =
-      some id := by
-  -- The asidTable was previously unchanged by `createObject`, so the
-  -- post-state asidTable is `ist.state.asidTable.insert vsr.asid id`.
-  show (ist.state.asidTable.insert vsr.asid id)[vsr.asid]? = some id
-  have hAsidK : ist.state.asidTable.invExtK := ist.hAllTables.asidTable
-  exact RHTable.getElem?_insert_self _ vsr.asid id hAsidK.1
-
 /-- Q3-C: Construct an `IntermediateState` from platform configuration.
 
 Starts from the empty state and applies:
@@ -828,17 +691,6 @@ def bootFromPlatform (config : PlatformConfig) : IntermediateState :=
     specifically need the reset-state `interruptsEnabled = false`. -/
 def bootFromPlatformWithInterrupts (config : PlatformConfig) : IntermediateState :=
   bootEnableInterruptsOp (bootFromPlatform config)
-
-/-- AK9-G: Full HAL-parity boot produces an IntermediateState with interrupts
-    enabled, matching the post-boot Rust HAL state. -/
-theorem bootFromPlatformWithInterrupts_interruptsEnabled (config : PlatformConfig) :
-    (bootFromPlatformWithInterrupts config).state.machine.interruptsEnabled = true := rfl
-
-/-- AK9-G: Non-machine state of `bootFromPlatformWithInterrupts` matches
-    `bootFromPlatform` (the interrupts step only flips the machine flag). -/
-theorem bootFromPlatformWithInterrupts_objects_eq (config : PlatformConfig) :
-    (bootFromPlatformWithInterrupts config).state.objects =
-    (bootFromPlatform config).state.objects := rfl
 
 /-- Q3-C: Boot from empty config yields the empty IntermediateState. -/
 theorem bootFromPlatform_empty :
@@ -1871,12 +1723,6 @@ def PlatformConfig.wellFormed (config : PlatformConfig) : Bool :=
     irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&
     rootServerPlaced config
 
-/-- **WS-ZA ZA5.5**: a well-formed config installs service interfaces with
-    distinct, non-sentinel ids. -/
-theorem PlatformConfig.wellFormed_bootInterfacesWellFormed (config : PlatformConfig)
-    (h : config.wellFormed = true) : bootInterfacesWellFormed config = true := by
-  simp_all only [PlatformConfig.wellFormed, Bool.and_eq_true]
-
 /-- **WS-ZA ZA6.32**: a well-formed config names only interrupt lines the
     board has. -/
 theorem PlatformConfig.wellFormed_bootIssuesNoInterruptHandler (config : PlatformConfig)
@@ -2905,28 +2751,6 @@ def bootVSpaceAsids (config : PlatformConfig) : List SeLe4n.ASID :=
 def bootVSpaceAsidsDistinct (config : PlatformConfig) : Bool :=
   decide (bootVSpaceAsids config).Nodup
 
-/-- **WS-BP BP3.2**: a configuration installing no VSpace root but the
-    binding's passes the ASID gate. -/
-theorem bootVSpaceAsidsDistinct_of_no_configured_roots (config : PlatformConfig)
-    (h : ∀ e ∈ config.initialObjects, ∀ vs, e.obj ≠ KernelObject.vspaceRoot vs) :
-    bootVSpaceAsidsDistinct config = true := by
-  have hNil : config.initialObjects.filterMap bootEntryAsid? = [] := by
-    rw [List.filterMap_eq_nil_iff]
-    intro e hMem
-    unfold bootEntryAsid?
-    cases hObj : e.obj with
-    | vspaceRoot vs => exact absurd hObj (h e hMem vs)
-    | _ => rfl
-  unfold bootVSpaceAsidsDistinct bootVSpaceAsids
-  rw [hNil]
-  cases config.bootVSpaceRoot <;> simp
-
-/-- **WS-BP BP3.2**: an empty configuration passes the ASID gate. -/
-theorem bootVSpaceAsidsDistinct_empty (config : PlatformConfig)
-    (h : config.initialObjects = []) :
-    bootVSpaceAsidsDistinct config = true :=
-  bootVSpaceAsidsDistinct_of_no_configured_roots config (by simp [h])
-
 /-- **WS-RC R3 — security/correctness audit fix**: gate forbidding the
     boot VSpaceRoot ObjId from being the reserved `ObjId.sentinel`
     value (`⟨0⟩` per Prelude.lean H-06/WS-E3 — meaning "unallocated").
@@ -3105,30 +2929,6 @@ theorem bootFromPlatformChecked_admits_bootVSpace (config : PlatformConfig)
   simp [bootFromPlatformChecked, hWf, hSafe, hAsids, hMc, hPa,
         hDistinct, hNonSentinel, hSafeBVR, hEntry]
 
-/-- AK9-F (P-M05): Successful checked boot implies `MachineConfig.wellFormed`.
-
-    WS-RC R3 audit fix: traverse the ASID gate (`bootVSpaceAsidsDistinct`, WS-BP BP3.2)
-    gate that precedes `machineConfig.wellFormed`. -/
-theorem bootFromPlatformChecked_ok_implies_machineConfigWellFormed
-    (config : PlatformConfig) (ist : IntermediateState)
-    (hOk : bootFromPlatformChecked config = .ok ist) :
-    config.machineConfig.wellFormed = true := by
-  unfold bootFromPlatformChecked at hOk
-  split at hOk
-  · split at hOk
-    · split at hOk
-      · split at hOk
-        · rename_i hMc
-          -- pull the Bool out of the if-condition
-          exact (by
-            rcases hMcB : config.machineConfig.wellFormed with _ | _
-            · simp [hMcB] at hMc
-            · rfl)
-        · cases hOk
-      · cases hOk
-    · cases hOk
-  · cases hOk
-
 /-- AK9-F (P-M05): Successful checked boot implies `physicalAddressWidth ≤ 52`.
 
     WS-RC R3 audit fix: traverse the ASID gate (`bootVSpaceAsidsDistinct`, WS-BP BP3.2)
@@ -3149,50 +2949,6 @@ theorem bootFromPlatformChecked_ok_implies_physicalAddressWidth_bound
       · cases hOk
     · cases hOk
   · cases hOk
-
-/-- AK9-G (P-M06): Successful checked boot produces a state with interrupts
-    enabled. Matches the post-HAL hardware state.
-
-    WS-RC R3: Updated to traverse the four new boot-VSpace gates
-    (`bootVSpaceAsidsDistinct`, `bootVSpaceRootObjIdDistinct`,
-    `bootVSpaceRootObjIdNonSentinel`, `bootVSpaceRootSafe`) and the
-    inner `match` on `config.bootVSpaceRoot`. -/
-theorem bootFromPlatformChecked_ok_interruptsEnabled (config : PlatformConfig)
-    (ist : IntermediateState)
-    (hOk : bootFromPlatformChecked config = .ok ist) :
-    ist.state.machine.interruptsEnabled = true := by
-  unfold bootFromPlatformChecked at hOk
-  split at hOk
-  · split at hOk
-    · split at hOk
-      · split at hOk
-        · split at hOk
-          · split at hOk
-            · split at hOk
-              · split at hOk
-                · -- All gates pass; case on bootVSpaceRoot
-                  split at hOk
-                  · -- bootVSpaceRoot = none
-                    cases hOk
-                    exact bootEnableInterruptsOp_interruptsEnabled _
-                  · -- bootVSpaceRoot = some entry
-                    cases hOk
-                    exact bootEnableInterruptsOp_interruptsEnabled _
-                · cases hOk
-              · cases hOk
-            · cases hOk
-          · cases hOk
-        · cases hOk
-      · cases hOk
-    · cases hOk
-  · cases hOk
-
-/-- U6-E/F: Checked boot rejects configs that are not well-formed. -/
-theorem bootFromPlatformChecked_rejects_invalid (config : PlatformConfig)
-    (hNotWf : config.wellFormed = false) :
-    (bootFromPlatformChecked config).isOk = false := by
-  simp [bootFromPlatformChecked, hNotWf]
-  rfl
 
 /-- AJ3-C: Empty config trivially passes bootSafe check. -/
 theorem bootSafeObjectCheck_empty_config :
@@ -3223,14 +2979,6 @@ def bootFromPlatformWithWarnings (config : PlatformConfig)
         (entry.id.toNat :: acc.1, acc.2)
     ) ([], []) |>.2
   (bootFromPlatform config, objWarnings)
-
-/-- AG1-D: `bootFromPlatformWithWarnings` returns no warnings on well-formed configs. -/
-theorem bootFromPlatformWithWarnings_wellFormed_no_warnings (config : PlatformConfig)
-    (hWf : config.wellFormed = true) :
-    (bootFromPlatformWithWarnings config).2 = [] := by
-  have : objectIdsUnique config.initialObjects = true :=
-    PlatformConfig.wellFormed_objectIdsUnique config hWf
-  simp [bootFromPlatformWithWarnings, this]
 
 -- ============================================================================
 -- U6-G (U-M15): Boot-to-Runtime Invariant Bridge
@@ -3429,12 +3177,6 @@ private theorem foldObjects_scheduler (objs : List ObjectEntry) (ist : Intermedi
 
 private theorem foldObjects_cdt (objs : List ObjectEntry) (ist : IntermediateState) :
     (foldObjects objs ist).state.cdt = ist.state.cdt := by
-  induction objs generalizing ist with
-  | nil => rfl
-  | cons _ _ ih => simp [foldObjects, List.foldl] at ih ⊢; exact ih _
-
-private theorem foldObjects_interfaceRegistry (objs : List ObjectEntry) (ist : IntermediateState) :
-    (foldObjects objs ist).state.interfaceRegistry = ist.state.interfaceRegistry := by
   induction objs generalizing ist with
   | nil => rfl
   | cons _ _ ih => simp [foldObjects, List.foldl] at ih ⊢; exact ih _
@@ -4122,14 +3864,6 @@ theorem foldl_storeIdleThread_currentOnCore
       ist.state.scheduler.currentOnCore c := by
   rw [foldl_storeIdleThread_scheduler]
 
-/-- **WS-RR RR5.11** (fold frame): the fold writes no core's active domain. -/
-theorem foldl_storeIdleThread_activeDomainOnCore
-    (L : List SeLe4n.Kernel.Concurrency.CoreId) (ist : IntermediateState)
-    (c : SeLe4n.Kernel.Concurrency.CoreId) :
-    (L.foldl storeIdleThread ist).state.scheduler.activeDomainOnCore c =
-      ist.state.scheduler.activeDomainOnCore c := by
-  rw [foldl_storeIdleThread_scheduler]
-
 /-- **WS-RR RR5.11** (fold frame): the fold frames the machine state. -/
 theorem foldl_storeIdleThread_machine
     (L : List SeLe4n.Kernel.Concurrency.CoreId) (ist : IntermediateState) :
@@ -4536,12 +4270,6 @@ theorem bootVSpaceRootObjIdDistinct_withoutExtents (c : PlatformConfig) :
   simp only [List.any_map]
   rfl
 
-theorem bootVSpaceRootObjIdNonSentinel_withoutExtents (c : PlatformConfig) :
-    bootVSpaceRootObjIdNonSentinel c.withoutExtents = bootVSpaceRootObjIdNonSentinel c := rfl
-
-theorem bootVSpaceRootSafe_withoutExtents (c : PlatformConfig) :
-    bootVSpaceRootSafe c.withoutExtents = bootVSpaceRootSafe c := rfl
-
 theorem bootAffinitiesDeclared_withoutExtents (cores : List SeLe4n.Kernel.Concurrency.CoreId)
     (c : PlatformConfig) :
     bootAffinitiesDeclared cores c.withoutExtents = bootAffinitiesDeclared cores c := by
@@ -4551,10 +4279,6 @@ theorem bootAffinitiesDeclared_withoutExtents (cores : List SeLe4n.Kernel.Concur
   intro e
   simp only [ObjectEntry.withoutUntypedExtent_obj]
   cases e.obj <;> rfl
-
-theorem physicalAddressWidth_withoutExtents (c : PlatformConfig) :
-    c.withoutExtents.machineConfig.physicalAddressWidth = c.machineConfig.physicalAddressWidth :=
-  rfl
 
 theorem configuredObject?_withoutExtents (c : PlatformConfig) (id : SeLe4n.ObjId) :
     c.withoutExtents.configuredObject? id =
@@ -5153,20 +4877,6 @@ theorem bootFromPlatformCheckedWithIdleThreads_isOk_iff (config : PlatformConfig
   | error e => rfl
   | ok ist => simp only [Except.map, Except.toOption, Option.isSome]
 
-/-- **WS-RR RR5.13**: the machine configuration the checked boot established
-    survives the idle store — the store writes only the object store, so every `machine`-level result of
-    `bootFromPlatformChecked` (interrupts enabled, the physical-address-width
-    bound, machine well-formedness) transports to this entry unchanged. -/
-theorem bootFromPlatformCheckedWithIdleThreads_machine (config : PlatformConfig)
-    (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist) :
-    ∀ ist', bootFromPlatformCheckedWithIdleThreads config = .ok ist' →
-      ist'.state.machine = ist.state.machine := by
-  intro ist' h'
-  rw [bootFromPlatformCheckedWithIdleThreads_map_ok config ist h] at h'
-  injection h' with h'
-  rw [← h']
-  exact foldl_storeIdleThread_machine _ ist
-
 /-- **PR #889 review round 20**: the production boot state carries the config's
     declared PE count, whichever core list the binding supplies.
 
@@ -5264,16 +4974,6 @@ theorem bootFromPlatform_cdt_eq (config : PlatformConfig) :
   show _ = _; unfold bootFromPlatform
   rw [applyMachineConfig_cdt_eq, foldInterfaces_cdt, foldObjects_cdt, mkEmpty_state_eq_bootEmpty]
 
-/-- V4-A3, WS-ZA ZA5.5: the post-boot interface registry is the configured
-    interfaces inserted, in order, into the default's. -/
-theorem bootFromPlatform_interfaceRegistry_eq (config : PlatformConfig) :
-    (bootFromPlatform config).state.interfaceRegistry =
-    config.initialInterfaces.foldl (fun r spec => r.insert spec.ifaceId spec)
-      (default : SystemState).interfaceRegistry := by
-  show _ = _; unfold bootFromPlatform
-  rw [applyMachineConfig_interfaceRegistry_eq, foldInterfaces_interfaceRegistry,
-    foldObjects_interfaceRegistry, mkEmpty_state_eq_bootEmpty]
-
 /-- V4-A7: The post-boot state preserves TLB from default. -/
 theorem bootFromPlatform_tlb_eq (config : PlatformConfig) :
     (bootFromPlatform config).state.tlb =
@@ -5336,19 +5036,6 @@ theorem bootFromPlatform_declassificationAuditLog_eq (config : PlatformConfig) :
   show _ = _; unfold bootFromPlatform
   rw [applyMachineConfig_declassificationAuditLog_eq, foldInterfaces_declassificationAuditLog, 
       foldObjects_declassificationAuditLog,
-      mkEmpty_state_eq_bootEmpty]
-
-/-- WS-SM SM9.A.1a: boot drains nothing, so the audit epoch after boot is the
-zero default.  Together with `bootFromPlatform_declassificationAuditLog_eq`
-this is what makes a platform-booted trail well-formed *at its epoch* — the
-0-anchored SM8.C predicate is the boot instance rather than an invariant that
-happens to hold. -/
-theorem bootFromPlatform_declassificationAuditEpoch_eq (config : PlatformConfig) :
-    (bootFromPlatform config).state.declassificationAuditEpoch =
-    (default : SystemState).declassificationAuditEpoch := by
-  show _ = _; unfold bootFromPlatform
-  rw [applyMachineConfig_declassificationAuditEpoch_eq, foldInterfaces_declassificationAuditEpoch, 
-      foldObjects_declassificationAuditEpoch,
       mkEmpty_state_eq_bootEmpty]
 
 /-- WS-SM SM9.B.7: boot refuses nothing, so the refusal ledger after boot is the
@@ -8148,16 +7835,6 @@ theorem bootFromPlatform_irqSignalLines (config : PlatformConfig) :
       (mkEmptyIntermediateState ()).state.irqSignalLines := by
   unfold bootFromPlatform
   exact (foldInterfaces_irqSignalLines _ _).trans (foldObjects_irqSignalLines _ _)
-
-/-- ...and so is the checked boot's. -/
-theorem bootFromPlatformChecked_ok_irqSignalLines (config : PlatformConfig)
-    (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist) :
-    ist.state.irqSignalLines =
-      (mkEmptyIntermediateState ()).state.irqSignalLines := by
-  obtain ⟨_, _, hShape⟩ := bootFromPlatformChecked_ok_shape config ist h
-  rcases hShape with ⟨_, rfl⟩ | ⟨entry, _, rfl⟩
-  · exact bootFromPlatform_irqSignalLines config
-  · exact bootFromPlatform_irqSignalLines config
 
 /-- A configured object that passes the boot check carries clean taint words. -/
 theorem bootSafeObjectCheck_taintWords {obj : KernelObject}

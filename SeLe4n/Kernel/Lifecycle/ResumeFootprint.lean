@@ -200,13 +200,6 @@ theorem schedLockSet_resumeThreadOnCore_contains_home_runQueue_write (st : Syste
       ∈ schedLockSet_resumeThreadOnCore st vtid executingCore :=
   (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr (by simp [resumeThreadOnCoreWriteSet])
 
-/-- `v0.35.167`: ...and the executing core's, which the local reschedule writes. -/
-theorem schedLockSet_resumeThreadOnCore_contains_executing_runQueue_write (st : SystemState)
-    (vtid : SeLe4n.ValidThreadId) (executingCore : CoreId) :
-    (LockKey.runQueue executingCore, Concurrency.AccessMode.write)
-      ∈ schedLockSet_resumeThreadOnCore st vtid executingCore :=
-  (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr (by simp [resumeThreadOnCoreWriteSet])
-
 /-- WS-ZA ZA6.33: and a replenish-queue lock on exactly the cores the
 context's resume writes — the declaration's exact half, against
 `resumeThreadOnCore_replenishQueueOnCore`'s. -/

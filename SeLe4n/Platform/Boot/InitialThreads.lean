@@ -146,15 +146,6 @@ theorem bootFromPlatformCheckedStartedFor_of_nil
   rw [h]
   cases bootFromPlatformCheckedWithIdleThreadsFor cores config <;> rfl
 
-/-- **WS-BP BP7.11**: the stage rejects everything the checked boot rejects. -/
-theorem bootFromPlatformCheckedStartedFor_rejects_invalid
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig) (e : String)
-    (h : bootFromPlatformChecked config = .error e) :
-    bootFromPlatformCheckedStartedFor cores config = .error e := by
-  unfold bootFromPlatformCheckedStartedFor
-  rw [bootFromPlatformCheckedWithIdleThreadsFor_rejects_invalid cores config e h]
-  rfl
-
 /-- **WS-BP BP7.11**: after a successful idle boot, the stage is the starts, the
 node install and the linking — stated over variables, so a concrete
 configuration rewrites with it instead of unfolding the bind against its own
@@ -928,19 +919,6 @@ theorem bootToRuntime_invariantBridge_installed
   let hBundle := proofLayerInvariantBundle_drainBootPhysicalWrites ist
     (bootFromPlatformCheckedStartedFor_proofLayerInvariantBundle cores hNodup config ist h)
   ⟨hBundle, SeLe4n.Model.freeze_preserves_invariants _ hBundle⟩
-
-/-- **WS-BP BP7.11**: the started boot dispatches nothing — every core's current
-slot is still `none`, so each core's first scheduling point is what selects. -/
-theorem bootFromPlatformCheckedStartedFor_currentOnCore
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId)
-    (config : PlatformConfig) (ist : IntermediateState)
-    (h : bootFromPlatformCheckedStartedFor cores config = .ok ist)
-    (c : SeLe4n.Kernel.Concurrency.CoreId) :
-    ist.state.scheduler.currentOnCore c = none := by
-  obtain ⟨_, _, _, _, ⟨rq, re, rp, hSch⟩, _⟩ :=
-    bootFromPlatformCheckedStartedFor_bootLinkedShape cores config ist h
-  rw [hSch]
-  exact (default_state_perCoreInitialized c).1
 
 -- ============================================================================
 -- §4  The classification, the started threads, and what the stage frames

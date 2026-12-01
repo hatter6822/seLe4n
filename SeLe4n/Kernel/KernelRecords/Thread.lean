@@ -24,13 +24,6 @@ open SeLe4n.Model
 
 namespace RecordsFrame
 
-/-- A TCB stored over a TCB keeping its record view. -/
-theorem storeObject_tcbView {st st' : SystemState} {k : SeLe4n.ObjId} {x y : TCB}
-    (hInv : st.objects.invExt) (hOld : st.objects[k]? = some (.tcb x))
-    (h : SeLe4n.Model.storeObject k (.tcb y) st = .ok ((), st')) (hv : y.recordView = x.recordView) :
-    RecordsFrame st st' :=
-  storeObject hInv h (by rw [hOld]; simp [hv]) (fun _ h => by cases h)
-
 end RecordsFrame
 
 namespace RecordsCoreFrame
