@@ -113,6 +113,150 @@ the thread the commit took off it (its save stage wrote the frame first). -/
 def _root_.SeLe4n.Model.SystemState.holdsOnlyCurrentOn (st : SystemState) (c : CoreId) : Prop :=
   ∀ t, st.machine.residentOnCore c = some t → st.scheduler.currentOnCore c = some t
 
+/-- The property reads only the core's current slot and residency record. -/
+theorem _root_.SeLe4n.Model.SystemState.holdsOnlyCurrentOn_of_frame {st st' : SystemState} {c : CoreId}
+    (hS : st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c)
+    (hR : st'.machine.residentCode = st.machine.residentCode)
+    (h : st.holdsOnlyCurrentOn c) : st'.holdsOnlyCurrentOn c := by
+  intro t ht
+  rw [hS]; apply h
+  unfold MachineState.residentOnCore at ht ⊢; rw [← hR]; exact ht
+
+/-- **The residency settle leaves the core holding only its current thread**:
+it records the current thread when the core resumes it at EL0, and nobody
+otherwise. -/
+theorem settleResidencyOnCore_holdsOnlyCurrentOn (st : SystemState) (c : CoreId) :
+    (PriorityInheritance.settleResidencyOnCore st c).holdsOnlyCurrentOn c := by
+  intro t h
+  rw [PriorityInheritance.settleResidencyOnCore_resident] at h
+  rw [PriorityInheritance.settleResidencyOnCore_currentOnCore]
+  split at h
+  · exact h
+  · cases h
+
+/-- The activation writes the core's bank and a TCB, never a slot or a record. -/
+theorem activateThreadOnCore_holdsOnlyCurrentOn (st : SystemState) (c d : CoreId)
+    (h : st.holdsOnlyCurrentOn d) : (activateThreadOnCore st c).holdsOnlyCurrentOn d :=
+  SystemState.holdsOnlyCurrentOn_of_frame (by rw [activateThreadOnCore_scheduler])
+    (by rw [activateThreadOnCore_machine_eq_regs]) h
+
+/-- **An entry's tail on the core its raw id names**: settle, then activation. -/
+theorem entryTailAt_holdsOnlyCurrentOn (M : SystemState) (coreId : UInt64) (c : CoreId)
+    (hc : Concurrency.coreIdOfUInt64? coreId = some c) :
+    (activateThreadAt (PriorityInheritance.settleResidencyAt M coreId) coreId).holdsOnlyCurrentOn c := by
+  simp only [activateThreadAt, PriorityInheritance.settleResidencyAt, hc]
+  exact activateThreadOnCore_holdsOnlyCurrentOn _ c c (settleResidencyOnCore_holdsOnlyCurrentOn M c)
+
+/-- ...and with the entry's two ledger clears after it, which write neither a
+slot nor a record. -/
+theorem entryTailAt_cleared_holdsOnlyCurrentOn (M : SystemState) (coreId : UInt64) (c : CoreId)
+    (hc : Concurrency.coreIdOfUInt64? coreId = some c) :
+    (Architecture.clearIcacheMaintenance (Architecture.clearPhysicalWrites
+      (activateThreadAt (PriorityInheritance.settleResidencyAt M coreId) coreId))).holdsOnlyCurrentOn c :=
+  SystemState.holdsOnlyCurrentOn_of_frame rfl rfl (entryTailAt_holdsOnlyCurrentOn M coreId c hc)
+
+/-- **The timer entry leaves its core holding only its current thread.** -/
+theorem perCoreTimerTickEntryState_holdsOnlyCurrentOn (coreId : UInt64) (c : CoreId)
+    (hc : Concurrency.coreIdOfUInt64? coreId = some c)
+    (frame : Option Architecture.InFlightContext) (st : SystemState) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        ((timerTickBracket coreId).run
+          (Concurrency.saveCapturedTrapFrameAt st coreId frame)).2 coreId) coreId))).holdsOnlyCurrentOn c :=
+  entryTailAt_cleared_holdsOnlyCurrentOn _ coreId c hc
+
+/-- **The reschedule entry leaves its core holding only its current thread** —
+the entry a stalled target's exit gate runs when it refuses the return to EL0,
+and the secondary core's first entry. -/
+theorem perCoreRescheduleEntryState_holdsOnlyCurrentOn (coreId : UInt64) (c : CoreId)
+    (hc : Concurrency.coreIdOfUInt64? coreId = some c)
+    (frame : Option Architecture.InFlightContext) (st : SystemState) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        ((rescheduleBracket coreId).run
+          (Concurrency.saveCapturedTrapFrameAt st coreId frame)).2 coreId) coreId))).holdsOnlyCurrentOn c :=
+  entryTailAt_cleared_holdsOnlyCurrentOn _ coreId c hc
+
+/-- WS-ZA ZA6.32: the interrupt entry's committed state holds on core `c` only
+`c`'s current thread: its tail is every entry's. -/
+theorem interruptEntryState_holdsOnlyCurrentOn (coreId intId : UInt64) (c : CoreId)
+    (hc : Concurrency.coreIdOfUInt64? coreId = some c)
+    (frame : Option Architecture.InFlightContext) (st : SystemState) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (interruptEntryStep (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId intId)
+        coreId) coreId))).holdsOnlyCurrentOn c :=
+  entryTailAt_cleared_holdsOnlyCurrentOn _ coreId c hc
+
+/-- **The fault entry leaves its core holding only its current thread.** -/
+theorem faultEntryState_holdsOnlyCurrentOn (lctx : LabelingContext) (coreId : UInt64)
+    (c : CoreId) (hc : Concurrency.coreIdOfUInt64? coreId = some c)
+    (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
+    (w : FaultRegisterWindow) (st : SystemState) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (faultEntryStep lctx
+        (Concurrency.saveCapturedTrapFrameAt st coreId (some frame)) ectx w coreId).2
+        coreId) coreId))).holdsOnlyCurrentOn c :=
+  entryTailAt_cleared_holdsOnlyCurrentOn _ coreId c hc
+
+/-- **The unknown-syscall entry leaves its core holding only its current
+thread.** -/
+theorem unknownSyscallEntryState_holdsOnlyCurrentOn (lctx : LabelingContext) (coreId : UInt64)
+    (c : CoreId) (hc : Concurrency.coreIdOfUInt64? coreId = some c)
+    (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
+    (w : FaultRegisterWindow) (st : SystemState) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (unknownSyscallEntryStep lctx
+        (Concurrency.saveCapturedSyscallFrameAt st coreId (some frame)) ectx w coreId).2
+        coreId) coreId))).holdsOnlyCurrentOn c :=
+  entryTailAt_cleared_holdsOnlyCurrentOn _ coreId c hc
+
+/-- **The FP/SIMD entry leaves its core holding only its current thread.** -/
+theorem fpAccessEntryState_holdsOnlyCurrentOn (coreId : UInt64) (c : CoreId)
+    (hc : Concurrency.coreIdOfUInt64? coreId = some c)
+    (frame : Option Architecture.InFlightContext) (live : Option FpContext) (st : SystemState) :
+    (activateThreadAt (PriorityInheritance.settleResidencyAt (fpAccessEntryStep
+      (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId live).2 coreId)
+        coreId).holdsOnlyCurrentOn c :=
+  entryTailAt_holdsOnlyCurrentOn _ coreId c hc
+
+/-- Clearing the entry's ledgers touches neither the current slots nor the
+residency record. -/
+theorem holdsOnlyCurrentOn_clearLedgers {X : SystemState} {c : CoreId}
+    (h : X.holdsOnlyCurrentOn c) :
+    (Architecture.clearPhysicalWrites
+      (Architecture.clearIcacheMaintenance X)).holdsOnlyCurrentOn c :=
+  SystemState.holdsOnlyCurrentOn_of_frame rfl rfl h
+
+/-- **The syscall entry leaves its core holding only its current thread.** -/
+theorem syscallDispatchEntryState_holdsOnlyCurrentOn (ctx : LabelingContext)
+    (e : CoreId) (trapped : Architecture.InFlightContext)
+    (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
+    (st : SystemState) :
+    (Architecture.IpcBufferRead.clearUserWords
+      (syscallDispatchCrossCoreBracketedStepWords ctx e trapped
+        (Architecture.IpcBufferRead.syncUserWords
+          (Architecture.saveCapturedSyscallFrame st e frame) bytes n)).2).holdsOnlyCurrentOn e := by
+  refine SystemState.holdsOnlyCurrentOn_of_frame
+    (by unfold Architecture.IpcBufferRead.clearUserWords
+        rw [Architecture.IpcBufferRead.syncUserWords_scheduler])
+    (syncUserWords_residentCode _ _ _) ?_
+  obtain ⟨outcome, st', hD⟩ := Platform.FFI.syscallDispatchFromAbi_total ctx e trapped.syscallId
+    trapped.x0 trapped.x1 trapped.x2 trapped.x3 trapped.x4 trapped.x5 trapped.x6 trapped.pc
+    trapped.pstate trapped.sp trapped.x30
+    (Architecture.IpcBufferRead.syncUserWords (Architecture.saveCapturedSyscallFrame st e frame) bytes n)
+  show (syscallDispatchCrossCoreStep ctx e trapped.syscallId
+    trapped.x0 trapped.x1 trapped.x2 trapped.x3 trapped.x4 trapped.x5 trapped.x6 trapped.pc
+    trapped.pstate trapped.sp trapped.x30
+    (Architecture.IpcBufferRead.syncUserWords (Architecture.saveCapturedSyscallFrame st e frame)
+      bytes n)).2.holdsOnlyCurrentOn e
+  rw [syscallDispatchCrossCoreStep_of_ok hD]
+  dsimp only
+  exact holdsOnlyCurrentOn_clearLedgers
+    (activateThreadOnCore_holdsOnlyCurrentOn _ e e (settleResidencyOnCore_holdsOnlyCurrentOn _ e))
+
 /-! ### The HAL obligation -/
 
 /-- **What the HAL's stall must hold** (`rust/sele4n-hal/src/remote_stall.rs`)
@@ -167,5 +311,33 @@ theorem RemoteSaveObligation.stalled {e d : CoreId} {pre post entry : SystemStat
     {t : SeLe4n.ThreadId} (O : RemoteSaveObligation e d pre post entry t) :
     Concurrency.stallsOn O.decided e post d = true :=
   Concurrency.stallsOn_of_taken O.decided e d post t O.ne O.record (by rw [O.vacated]; simp)
+
+/-- **What the stall guarantees**: by the time the initiator returns, the
+target's entry has written the frame `t` trapped with into `t`'s TCB — or `t`'s
+record was released first, by the final delete of `t` — and the target holds
+no thread's registers but its own current thread's (every entry's tail,
+`*EntryState_holdsOnlyCurrentOn`). -/
+theorem RemoteSaveObligation.saved {e d : CoreId} {pre post entry : SystemState}
+    {t : SeLe4n.ThreadId} (O : RemoteSaveObligation e d pre post entry t) :
+    (∀ tcb, entry.getTcb? t = some tcb →
+        entry.machine.residentOnCore d = some t →
+        (Architecture.saveCapturedTrapFrame entry d (some O.frame)).getTcb? t =
+            some { tcb with registerContext := O.frame.snapshot } ∧
+          (Architecture.saveCapturedSyscallFrame entry d (some O.frame)).getTcb? t =
+            some { tcb with registerContext := Architecture.restartAtSvc O.frame.snapshot }) ∧
+      entry.vacatedHolding d t := by
+  have hP : post.vacatedHolding d t := by
+    refine ⟨O.vacated, ?_⟩
+    cases h : post.machine.residentOnCore d with
+    | none => exact Or.inr rfl
+    | some u =>
+      have := O.kept.2 u h
+      rw [O.ran] at this
+      cases this
+      exact Or.inl rfl
+  have hV := vacatedHolding_of_keptOnCore O.between hP
+  refine ⟨fun tcb hT hR => ⟨?_, ?_⟩, hV⟩
+  · exact saveCapturedTrapFrame_saves_resident _ d _ t tcb O.fromEl0 hV.1 hR hT O.invExt
+  · exact saveCapturedSyscallFrame_saves_resident _ d _ t tcb O.fromEl0 hV.1 hR hT O.invExt
 
 end SeLe4n.Kernel

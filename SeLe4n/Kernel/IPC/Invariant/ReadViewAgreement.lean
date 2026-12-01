@@ -879,6 +879,24 @@ theorem queueHeadBlockedConsistent_of_readViewAgreement {s1 s2 : SystemState}
   run_links_back hView at tcb hTcb
   exact h epId (ep.withService c) hd tcb hEp hTcb
 
+/-- Read-view transport of `ipcStateQueueConsistent`: a thread's `ipcState` is
+in the view, and an endpoint a blocked thread names is still there. -/
+theorem ipcStateQueueConsistent_of_readViewAgreement {s1 s2 : SystemState}
+    (hView : ipcReadViewAgreement s1 s2)
+    (h : ipcStateQueueConsistent s1) : ipcStateQueueConsistent s2 := by
+  intro tid tcb hTcb
+  obtain ⟨t0, h0, e⟩ := hView.tcb _ tcb hTcb
+  have hI := congrArg TCB.ipcState e
+  change tcb.ipcState = t0.ipcState at hI
+  have h1 := h tid t0 h0
+  have fwd : ∀ epId, (∃ ep, s1.objects[epId]? = some (KernelObject.endpoint ep)) →
+      ∃ ep, s2.objects[epId]? = some (KernelObject.endpoint ep) := fun epId ⟨ep, hEp⟩ =>
+    let ⟨sv, h2⟩ := hView.endpointFwd epId ep hEp
+    ⟨_, h2⟩
+  rw [hI]
+  revert h1
+  cases t0.ipcState <;> simp only [] <;> first | exact fwd _ | exact fun _ => trivial
+
 /-- Read-view transport of `blockedThreadTimeoutConsistent`. -/
 theorem blockedThreadTimeoutConsistent_of_readViewAgreement {s1 s2 : SystemState}
     (hView : ipcReadViewAgreement s1 s2)
@@ -1081,6 +1099,24 @@ theorem replyLinkageFrame.of_readViewAgreement {s1 s2 : SystemState}
     have eR : t'.ipcReadView.replyObject = tcb.ipcReadView.replyObject :=
       congrArg TCB.replyObject e
     exact ⟨t', ht, eR, fun ep rt hb => ⟨ep, rt, eI.trans hb⟩⟩
+
+/-- Read-view transport of the scheduler bundle, across a step that leaves the
+scheduler alone: the bundle reads the scheduler and whether the current thread's
+TCB exists, and a read-view write keeps every TCB a TCB. -/
+theorem schedulerInvariantBundle_of_readViewAgreement {s1 s2 : SystemState}
+    (hView : ipcReadViewAgreement s1 s2) (hS : s2.scheduler = s1.scheduler)
+    (h : schedulerInvariantBundle s1) : schedulerInvariantBundle s2 := by
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨hS ▸ h1, hS ▸ h2, ?_⟩
+  unfold currentThreadValid at h3 ⊢
+  rw [hS]
+  cases hC : s1.scheduler.currentOnCore bootCoreId with
+  | none => trivial
+  | some x =>
+    rw [hC] at h3
+    obtain ⟨t₀, ht₀⟩ := h3
+    obtain ⟨t, ht, -⟩ := hView.tcbFwd x.toObjId t₀ ht₀
+    exact ⟨t, ht⟩
 
 /-- Read-view transport of the IPC/scheduler contract, across a step that
 leaves the scheduler alone: each clause reads a thread's `ipcState`, which is

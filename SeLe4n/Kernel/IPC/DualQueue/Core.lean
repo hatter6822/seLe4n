@@ -68,6 +68,15 @@ theorem storeTcbQueueLinks_kindPreservingWrite
     kindPreservingWrite st st' :=
   modifyTcb_kindPreservingWrite hObjInv hStep
 
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and it writes neither CDT table. -/
+theorem storeTcbQueueLinks_cdt_eq
+    {st st' : SystemState} {tid : SeLe4n.ThreadId}
+    {prev : Option SeLe4n.ThreadId} {pprev : Option QueuePPrev}
+    {next : Option SeLe4n.ThreadId}
+    (hStep : storeTcbQueueLinks st tid prev pprev next = .ok st') :
+    st'.cdt = st.cdt :=
+  modifyTcb_cdt_eq hStep
+
 /-- WS-F1: storeTcbQueueLinks does not modify the scheduler. -/
 theorem storeTcbQueueLinks_scheduler_eq
     (st st' : SystemState) (tid : SeLe4n.ThreadId)
@@ -176,6 +185,36 @@ theorem storeTcbQueueLinks_tcb_cpuAffinity_backward
     ∃ tcb, st.objects[anyTid.toObjId]? = some (.tcb tcb) ∧ tcb.cpuAffinity = tcb'.cpuAffinity := by
   by_cases hEq : anyTid.toObjId = tid.toObjId
   · -- Target: queue links changed but cpuAffinity preserved
+    unfold storeTcbQueueLinks modifyTcb at hStep
+    cases hLookup : lookupTcb st tid with
+    | none => simp [hLookup] at hStep
+    | some origTcb =>
+      simp only [hLookup] at hStep
+      cases hStore : storeObject tid.toObjId (.tcb (tcbWithQueueLinks origTcb prev pprev next)) st with
+      | error e => simp [hStore] at hStep
+      | ok pair =>
+        simp only [hStore] at hStep
+        have := Except.ok.inj hStep; subst this
+        rw [hEq, storeObject_objects_eq' st tid.toObjId _ pair hObjInv hStore] at hTcb'
+        simp at hTcb'; subst hTcb'
+        exact ⟨origTcb, hEq ▸ lookupTcb_some_objects st tid origTcb hLookup, rfl⟩
+  · -- Non-target: object unchanged
+    rw [storeTcbQueueLinks_preserves_objects_ne st st' tid prev pprev next anyTid.toObjId hEq hObjInv hStep] at hTcb'
+    exact ⟨tcb', hTcb', rfl⟩
+
+/-- `storeTcbQueueLinks` preserves `pendingMessage` for all TCBs. At the target,
+`tcbWithQueueLinks` only modifies queue link fields; at non-targets, the object
+is unchanged. -/
+theorem storeTcbQueueLinks_tcb_pendingMessage_backward
+    (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (prev : Option SeLe4n.ThreadId) (pprev : Option QueuePPrev) (next : Option SeLe4n.ThreadId)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbQueueLinks st tid prev pprev next = .ok st')
+    (anyTid : SeLe4n.ThreadId) (tcb' : TCB)
+    (hTcb' : st'.objects[anyTid.toObjId]? = some (.tcb tcb')) :
+    ∃ tcb, st.objects[anyTid.toObjId]? = some (.tcb tcb) ∧ tcb.pendingMessage = tcb'.pendingMessage := by
+  by_cases hEq : anyTid.toObjId = tid.toObjId
+  · -- Target: queue links changed but pendingMessage preserved
     unfold storeTcbQueueLinks modifyTcb at hStep
     cases hLookup : lookupTcb st tid with
     | none => simp [hLookup] at hStep
@@ -567,6 +606,65 @@ theorem endpointQueuePopHead_kindPreservingWrite
                     exact (hW1.trans hW2).trans
                       (storeTcbQueueLinks_kindPreservingWrite hInv2 hFinal)
 
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and the pop writes neither CDT table. -/
+theorem endpointQueuePopHead_cdt_eq
+    {endpointId : SeLe4n.ObjId} {isReceiveQ : Bool}
+    {st st' : SystemState} {tid : SeLe4n.ThreadId} {headTcb : TCB}
+    (hStep : endpointQueuePopHead endpointId isReceiveQ st = .ok (tid, headTcb, st')) :
+    st'.cdt = st.cdt := by
+  unfold endpointQueuePopHead SystemState.getObject? at hStep
+  cases hObj : st.objects[endpointId]? with
+  | none => simp [hObj] at hStep
+  | some obj => cases obj with
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+        simp [hObj] at hStep
+    | endpoint ep =>
+      simp only [hObj] at hStep
+      cases hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head with
+      | none => simp [hHead] at hStep
+      | some headTid =>
+        simp only [hHead] at hStep
+        cases hLookup : lookupTcb st headTid with
+        | none => simp [hLookup] at hStep
+        | some tcb =>
+          simp only [hLookup] at hStep
+          revert hStep
+          cases hStore : storeObject endpointId _ st with
+          | error e => simp
+          | ok pair =>
+            obtain ⟨_, s1⟩ := pair
+            have e0 : s1.cdt = st.cdt :=
+              storeObject_cdt_eq _ _ _ _ hStore
+            cases hNext : tcb.queueNext with
+            | none =>
+              simp only []
+              cases hFinal : storeTcbQueueLinks s1 headTid none none none with
+              | error e => simp
+              | ok st3 =>
+                simp only [Except.ok.injEq, Prod.mk.injEq]
+                intro ⟨_, _, rfl⟩
+                have e1 := storeTcbQueueLinks_cdt_eq hFinal
+                exact e1.trans e0
+            | some nextTid =>
+              simp only []
+              cases hLookupNext : lookupTcb s1 nextTid with
+              | none => simp
+              | some nextTcb =>
+                simp only []
+                cases hLink : storeTcbQueueLinks s1 nextTid none (some QueuePPrev.endpointHead)
+                    nextTcb.queueNext with
+                | error e => simp
+                | ok st2 =>
+                  simp only []
+                  have e1 := storeTcbQueueLinks_cdt_eq hLink
+                  cases hFinal : storeTcbQueueLinks st2 headTid none none none with
+                  | error e => simp
+                  | ok st3 =>
+                    simp only [Except.ok.injEq, Prod.mk.injEq]
+                    intro ⟨_, _, rfl⟩
+                    have e2 := storeTcbQueueLinks_cdt_eq hFinal
+                    exact (e2.trans e1).trans e0
+
 /-- endpointQueueEnqueue preserves objects.invExt. -/
 theorem endpointQueueEnqueue_preserves_objects_invExt
     (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
@@ -682,6 +780,62 @@ theorem endpointQueueEnqueue_kindPreservingWrite
                     intro hStep
                     exact (hW1.trans hW2).trans
                       (storeTcbQueueLinks_kindPreservingWrite hInv2 hStep)
+
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and the enqueue writes neither CDT table. -/
+theorem endpointQueueEnqueue_cdt_eq
+    {endpointId : SeLe4n.ObjId} {isReceiveQ : Bool}
+    {tid : SeLe4n.ThreadId} {st st' : SystemState}
+    (hStep : endpointQueueEnqueue endpointId isReceiveQ tid st = .ok st') :
+    st'.cdt = st.cdt := by
+  unfold endpointQueueEnqueue SystemState.getObject? at hStep
+  cases hObj : st.objects[endpointId]? with
+  | none => simp [hObj] at hStep
+  | some obj => cases obj with
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+        simp [hObj] at hStep
+    | endpoint ep =>
+      simp only [hObj] at hStep
+      cases hLookup : lookupTcb st tid with
+      | none => simp [hLookup] at hStep
+      | some tcb =>
+        simp only [hLookup] at hStep
+        split at hStep
+        · simp at hStep
+        · split at hStep
+          · simp at hStep
+          · revert hStep
+            cases (if isReceiveQ then ep.receiveQ else ep.sendQ).tail with
+            | none =>
+              cases hStore : storeObject endpointId _ st with
+              | error e => simp
+              | ok pair =>
+                obtain ⟨_, s1⟩ := pair
+                simp only []
+                intro hStep
+                have e1 := storeTcbQueueLinks_cdt_eq hStep
+                exact e1.trans (storeObject_cdt_eq _ _ _ _ hStore)
+            | some tailTid =>
+              cases hLookupT : lookupTcb st tailTid
+              · simp [hLookupT]
+              · rename_i tailTcb
+                simp only [hLookupT]
+                cases hStore : storeObject endpointId _ st
+                · simp
+                · rename_i pair
+                  obtain ⟨_, s1⟩ := pair
+                  simp only []
+                  cases hLink1 : storeTcbQueueLinks s1 tailTid _ _ (some tid)
+                  · simp
+                  · rename_i st2
+                    simp only []
+                    intro hStep
+                    have e1 := storeTcbQueueLinks_cdt_eq hLink1
+                    have e2 := storeTcbQueueLinks_cdt_eq hStep
+                    exact (e2.trans e1).trans (storeObject_cdt_eq _ _ _ _ hStore)
+
+-- ============================================================================
+-- Z6-D: Mid-queue thread removal for timeout unblocking
+-- ============================================================================
 
 -- ============================================================================
 -- Z6-D: Mid-queue thread removal for timeout unblocking
@@ -1609,3 +1763,25 @@ end EndpointQueueRemoveRegCtx
   retained for totality of the pure function. The invariant guarantee means
   the fallback code is dead code under correct system operation. -/
 
+
+/-- AK1-H (I-M06): Composition lemma — `endpointQueueRemove` succeeds (does
+    not take the defensive fallback) whenever the thread is a member of the
+    targeted endpoint queue AND the queue forward/backward integrity
+    invariant holds. This is the formal discharge of the "fallback is
+    unreachable" claim cited in the function's docstring above.
+
+    Under the assumption that `lookupTcb st tid = some tcb` (i.e., the
+    thread is non-reserved and has a TCB in the store), plus the endpoint
+    existing at `endpointId`, `endpointQueueRemove` returns `.ok _`. The
+    individual fallback unreachability is witnessed by
+    `queueRemove_predecessor_exists` / `queueRemove_successor_exists`
+    above. Callers compose this lemma to eliminate the defensive branch. -/
+theorem endpointQueueRemove_succeeds_under_forwardBackward
+    (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool) (tid : SeLe4n.ThreadId)
+    (st : SystemState) (ep : Endpoint) (tcb : TCB)
+    (hEp : st.objects[endpointId]? = some (.endpoint ep))
+    (hLk : lookupTcb st tid = some tcb) :
+    ∃ st', endpointQueueRemove endpointId isReceiveQ tid st = .ok st' := by
+  unfold endpointQueueRemove SystemState.getObject?
+  rw [hEp, hLk]
+  exact ⟨_, rfl⟩

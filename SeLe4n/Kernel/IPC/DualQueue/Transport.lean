@@ -728,6 +728,70 @@ theorem endpointQueueEnqueue_endpoint_backward_ne
                     have h2 := storeTcbQueueLinks_endpoint_backward _ _ tailTid _ _ _ oid ep hInv1 hLink1 h3
                     rwa [storeObject_objects_ne st pair.2 endpointId oid _ hNe hObjInv hStore] at h2
 
+/-- WS-L3/L3-C: endpointQueueEnqueue forward-preserves endpoints. -/
+theorem endpointQueueEnqueue_endpoint_forward
+    (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
+    (enqueueTid : SeLe4n.ThreadId) (st st' : SystemState)
+    (oid : SeLe4n.ObjId) (ep : Endpoint)
+    (hObjInv : st.objects.invExt)
+    (hStep : endpointQueueEnqueue endpointId isReceiveQ enqueueTid st = .ok st')
+    (hEp : st.objects[oid]? = some (.endpoint ep)) :
+    ∃ ep', st'.objects[oid]? = some (.endpoint ep') := by
+  unfold endpointQueueEnqueue SystemState.getObject? at hStep
+  cases hObj : st.objects[endpointId]? with
+  | none => simp [hObj] at hStep
+  | some obj => cases obj with
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | endpoint epOrig =>
+      simp only [hObj] at hStep; revert hStep
+      cases hLookup : lookupTcb st enqueueTid with
+      | none => simp
+      | some tcb =>
+        simp only []
+        -- The function checks ipcState = .ready and queue fields; split on the if branches
+        split
+        · simp -- ipcState ≠ .ready → error
+        · split
+          · simp -- queue links present → error
+          ·
+            cases (if isReceiveQ then epOrig.receiveQ else epOrig.sendQ).tail with
+            | none =>
+              simp only []
+              cases hStore : storeObject endpointId _ st with
+              | error e => simp
+              | ok pair =>
+                simp only []; intro hLink
+                have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
+                have hEpSt1 : ∃ ep1, pair.2.objects[oid]? = some (.endpoint ep1) := by
+                  by_cases h : oid = endpointId
+                  · subst h; exact ⟨_, storeObject_objects_eq' st oid _ pair hObjInv hStore⟩
+                  · exact ⟨ep, by rw [storeObject_objects_ne st pair.2 endpointId oid _ h hObjInv hStore]; exact hEp⟩
+                obtain ⟨ep1, hEp1⟩ := hEpSt1
+                exact storeTcbQueueLinks_endpoint_forward _ _ enqueueTid none _ none oid ep1 hInv1 hLink hEp1
+            | some tailTid =>
+              simp only []
+              cases hLookupT : lookupTcb st tailTid with
+              | none => simp
+              | some tailTcb =>
+                simp only []
+                cases hStore : storeObject endpointId _ st with
+                | error e => simp
+                | ok pair =>
+                  simp only []
+                  cases hLink1 : storeTcbQueueLinks pair.2 tailTid _ _ (some enqueueTid) with
+                  | error e => simp
+                  | ok st2 =>
+                    simp only []; intro hLink2
+                    have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
+                    have hEpSt1 : ∃ ep1, pair.2.objects[oid]? = some (.endpoint ep1) := by
+                      by_cases h : oid = endpointId
+                      · subst h; exact ⟨_, storeObject_objects_eq' st oid _ pair hObjInv hStore⟩
+                      · exact ⟨ep, by rw [storeObject_objects_ne st pair.2 endpointId oid _ h hObjInv hStore]; exact hEp⟩
+                    obtain ⟨ep1, hEp1⟩ := hEpSt1
+                    have hInv2 := storeTcbQueueLinks_preserves_objects_invExt _ _ tailTid _ _ _ hInv1 hLink1
+                    obtain ⟨ep2, hEp2⟩ := storeTcbQueueLinks_endpoint_forward _ _ tailTid _ _ _ oid ep1 hInv1 hLink1 hEp1
+                    exact storeTcbQueueLinks_endpoint_forward _ _ enqueueTid _ _ none oid ep2 hInv2 hLink2 hEp2
+
 /-- WS-F1: endpointQueueEnqueue backward-preserves notifications. -/
 theorem endpointQueueEnqueue_notification_backward
     (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
@@ -787,6 +851,62 @@ theorem endpointQueueEnqueue_notification_backward
                     · subst hEqId; rw [storeObject_objects_eq' st oid _ pair hObjInv hStore] at h2; cases h2
                     · rwa [storeObject_objects_ne st pair.2 endpointId oid _ hEqId hObjInv hStore] at h2
 
+/-- WS-F1: endpointQueueEnqueue forward-preserves TCB existence. -/
+theorem endpointQueueEnqueue_tcb_forward
+    (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
+    (enqueueTid : SeLe4n.ThreadId) (st st' : SystemState)
+    (oid : SeLe4n.ObjId) (tcb : TCB)
+    (hObjInv : st.objects.invExt)
+    (hStep : endpointQueueEnqueue endpointId isReceiveQ enqueueTid st = .ok st')
+    (hTcb : st.objects[oid]? = some (.tcb tcb)) :
+    ∃ tcb', st'.objects[oid]? = some (.tcb tcb') := by
+  unfold endpointQueueEnqueue SystemState.getObject? at hStep
+  cases hObj : st.objects[endpointId]? with
+  | none => simp [hObj] at hStep
+  | some obj => cases obj with
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | endpoint ep =>
+      simp only [hObj] at hStep
+      have hNe : oid ≠ endpointId := by intro h; subst h; rw [hTcb] at hObj; cases hObj
+      cases hLookup : lookupTcb st enqueueTid with
+      | none => simp [hLookup] at hStep
+      | some tcbE =>
+        simp only [hLookup] at hStep
+        split at hStep
+        · simp at hStep
+        · split at hStep
+          · simp at hStep
+          · revert hStep
+            cases hTail : (if isReceiveQ then ep.receiveQ else ep.sendQ).tail with
+            | none =>
+              cases hStore : storeObject endpointId _ st with
+              | error e => simp
+              | ok pair =>
+                simp only []; intro hStep
+                have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
+                have hTcb1 : pair.2.objects[oid]? = some (.tcb tcb) := by
+                  rw [storeObject_objects_ne st pair.2 endpointId oid _ hNe hObjInv hStore]; exact hTcb
+                exact storeTcbQueueLinks_tcb_forward pair.2 st' enqueueTid _ _ _ oid tcb hInv1 hStep hTcb1
+            | some tailTid =>
+              cases hLookupTail : lookupTcb st tailTid with
+              | none => simp [hLookupTail]
+              | some tailTcb =>
+                simp only [hLookupTail]
+                cases hStore : storeObject endpointId _ st with
+                | error e => simp
+                | ok pair =>
+                  simp only []
+                  have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
+                  have hTcb1 : pair.2.objects[oid]? = some (.tcb tcb) := by
+                    rw [storeObject_objects_ne st pair.2 endpointId oid _ hNe hObjInv hStore]; exact hTcb
+                  cases hLink1 : storeTcbQueueLinks pair.2 tailTid tailTcb.queuePrev tailTcb.queuePPrev (some enqueueTid) with
+                  | error e => simp
+                  | ok st2 =>
+                    simp only []; intro hStep
+                    have hInv2 := storeTcbQueueLinks_preserves_objects_invExt _ _ tailTid _ _ _ hInv1 hLink1
+                    obtain ⟨tcb2, hTcb2⟩ := storeTcbQueueLinks_tcb_forward pair.2 st2 tailTid _ _ _ oid tcb hInv1 hLink1 hTcb1
+                    exact storeTcbQueueLinks_tcb_forward st2 st' enqueueTid _ _ _ oid tcb2 hInv2 hStep hTcb2
+
 /-- WS-F1: endpointQueueEnqueue backward-preserves TCB ipcStates. -/
 theorem endpointQueueEnqueue_tcb_ipcState_backward
     (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
@@ -845,6 +965,66 @@ theorem endpointQueueEnqueue_tcb_ipcState_backward
                     · rw [hEqEp] at hTcb2; rw [storeObject_objects_eq' st endpointId _ pair hObjInv hStore] at hTcb2; cases hTcb2
                     · rw [storeObject_objects_ne st pair.2 endpointId anyTid.toObjId _ hEqEp hObjInv hStore] at hTcb2
                       exact ⟨tcb2, hTcb2, hIpc2.trans hIpc3⟩
+
+/-- `endpointQueueEnqueue` preserves `pendingMessage` for all TCBs. For any TCB in
+the post-state, a TCB with the same `pendingMessage` exists in the pre-state. -/
+theorem endpointQueueEnqueue_tcb_pendingMessage_backward
+    (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
+    (enqueueTid : SeLe4n.ThreadId) (st st' : SystemState)
+    (anyTid : SeLe4n.ThreadId) (tcb' : TCB)
+    (hObjInv : st.objects.invExt)
+    (hStep : endpointQueueEnqueue endpointId isReceiveQ enqueueTid st = .ok st')
+    (hTcb' : st'.objects[anyTid.toObjId]? = some (.tcb tcb')) :
+    ∃ tcb, st.objects[anyTid.toObjId]? = some (.tcb tcb) ∧ tcb.pendingMessage = tcb'.pendingMessage := by
+  unfold endpointQueueEnqueue SystemState.getObject? at hStep
+  cases hObj : st.objects[endpointId]? with
+  | none => simp [hObj] at hStep
+  | some obj => cases obj with
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | endpoint ep =>
+      simp only [hObj] at hStep
+      cases hLookup : lookupTcb st enqueueTid with
+      | none => simp [hLookup] at hStep
+      | some tcbE =>
+        simp only [hLookup] at hStep
+        split at hStep
+        · simp at hStep
+        · split at hStep
+          · simp at hStep
+          · revert hStep
+            cases hTail : (if isReceiveQ then ep.receiveQ else ep.sendQ).tail with
+            | none =>
+              cases hStore : storeObject endpointId _ st with
+              | error e => simp
+              | ok pair =>
+                simp only []; intro hStep
+                have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
+                obtain ⟨tcb1, hTcb1, hMsg1⟩ := storeTcbQueueLinks_tcb_pendingMessage_backward _ _ enqueueTid _ _ _ hInv1 hStep anyTid tcb' hTcb'
+                by_cases hEqEp : anyTid.toObjId = endpointId
+                · rw [hEqEp] at hTcb1; rw [storeObject_objects_eq' st endpointId _ pair hObjInv hStore] at hTcb1; cases hTcb1
+                · rw [storeObject_objects_ne st pair.2 endpointId anyTid.toObjId _ hEqEp hObjInv hStore] at hTcb1
+                  exact ⟨tcb1, hTcb1, hMsg1⟩
+            | some tailTid =>
+              cases hLookupTail : lookupTcb st tailTid with
+              | none => simp [hLookupTail]
+              | some tailTcb =>
+                simp only [hLookupTail]
+                cases hStore : storeObject endpointId _ st with
+                | error e => simp
+                | ok pair =>
+                  simp only []
+                  cases hLink1 : storeTcbQueueLinks pair.2 tailTid tailTcb.queuePrev tailTcb.queuePPrev (some enqueueTid) with
+                  | error e => simp
+                  | ok st2 =>
+                    simp only []; intro hStep
+                    have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
+                    have hInv2 := storeTcbQueueLinks_preserves_objects_invExt _ _ tailTid _ _ _ hInv1 hLink1
+                    obtain ⟨tcb3, hTcb3, hMsg3⟩ := storeTcbQueueLinks_tcb_pendingMessage_backward _ _ enqueueTid _ _ _ hInv2 hStep anyTid tcb' hTcb'
+                    obtain ⟨tcb2, hTcb2, hMsg2⟩ := storeTcbQueueLinks_tcb_pendingMessage_backward _ _ tailTid _ _ _ hInv1 hLink1 anyTid tcb3 hTcb3
+                    by_cases hEqEp : anyTid.toObjId = endpointId
+                    · rw [hEqEp] at hTcb2; rw [storeObject_objects_eq' st endpointId _ pair hObjInv hStore] at hTcb2; cases hTcb2
+                    · rw [storeObject_objects_ne st pair.2 endpointId anyTid.toObjId _ hEqEp hObjInv hStore] at hTcb2
+                      exact ⟨tcb2, hTcb2, hMsg2.trans hMsg3⟩
 
 /-- IPC de-threading D3: `endpointQueueEnqueue` preserves `pendingReceiveReply`
 for all TCBs.  For any TCB in the post-state, a TCB with the same
@@ -2266,6 +2446,15 @@ theorem sendCapRequest_of_no_receiver (st : SystemState) (endpointId : SeLe4n.Ob
     sendCapRequest st endpointId sender payload = none := by
   simp [sendCapRequest, h]
 
+/-- WS-ZA ZA4.7: a fault transfers nothing. -/
+@[simp] theorem sendCapRequest_fault (st : SystemState) (endpointId : SeLe4n.ObjId)
+    (sender : SeLe4n.ThreadId) (f : Fault) (ctx : FaultContext) (b : Option SeLe4n.Badge) (l : Bool) :
+    sendCapRequest st endpointId sender (.fault f ctx b l) = none := by
+  unfold sendCapRequest
+  split
+  · rfl
+  · split <;> rfl
+
 /-- WS-ZA ZA4.7: with no sender queued there is no capability request -- the
 fact the resolved footprints use to drop the sender's CSpace-root member on a
 blocking receive. -/
@@ -2926,6 +3115,48 @@ theorem endpointQueueRemoveDual_writes_queueRemoveBoundary
 -- WS-L3/L3-A: Enqueue-dequeue round-trip theorems
 -- ============================================================================
 
+/-- WS-L3/L3-A1: After enqueue into an empty queue, the endpoint queue has
+head = some tid and tail = some tid. -/
+theorem endpointQueueEnqueue_empty_sets_head
+    (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
+    (tid : SeLe4n.ThreadId) (st st' : SystemState)
+    (ep : Endpoint)
+    (hObj : st.objects[endpointId]? = some (.endpoint ep))
+    (hEmptyTail : (if isReceiveQ then ep.receiveQ else ep.sendQ).tail = none)
+    (hObjInv : st.objects.invExt)
+    (hStep : endpointQueueEnqueue endpointId isReceiveQ tid st = .ok st') :
+    ∃ ep', st'.objects[endpointId]? = some (.endpoint ep') ∧
+      (if isReceiveQ then ep'.receiveQ else ep'.sendQ).head = some tid ∧
+      (if isReceiveQ then ep'.receiveQ else ep'.sendQ).tail = some tid := by
+  unfold endpointQueueEnqueue SystemState.getObject? at hStep; revert hStep
+  rw [hObj]; simp only []
+  cases hLookup : lookupTcb st tid with
+  | none => simp
+  | some tcb =>
+    simp only []
+    split
+    · simp
+    · split
+      · simp
+      · generalize hQ : (if isReceiveQ then ep.receiveQ else ep.sendQ) = q
+        rw [show q.tail = none from by rw [← hQ]; exact hEmptyTail]
+        simp only []
+        cases hStore : storeObject endpointId _ st with
+        | error e => simp
+        | ok pair =>
+          simp only []
+          cases hLink : storeTcbQueueLinks pair.2 tid none (some QueuePPrev.endpointHead) none with
+          | error e => simp
+          | ok st2 =>
+            simp only [Except.ok.injEq]
+            intro hEq; subst hEq
+            have hNe : endpointId ≠ tid.toObjId := fun h => by
+              rw [h] at hObj; rw [lookupTcb_some_objects st tid tcb hLookup] at hObj; cases hObj
+            have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
+            have hEpPost := storeTcbQueueLinks_preserves_objects_ne _ _ tid _ _ _ endpointId hNe hInv1 hLink
+            rw [hEpPost, storeObject_objects_eq' st endpointId _ pair hObjInv hStore]
+            refine ⟨_, rfl, ?_, ?_⟩ <;> cases isReceiveQ <;> simp_all
+
 /-- IPC de-threading D4 Slice 2c: after `endpointQueueEnqueue`, the enqueued queue's **head** is either
 the freshly-enqueued `tid` (queue was empty) or the unchanged old head (non-empty), and the *other*
 queue's head is unchanged.  The endpoint is the only object whose queue-boundary fields the enqueue
@@ -2998,6 +3229,161 @@ theorem endpointQueueEnqueue_post_head_cases
                   rw [hEp2, hEp1, storeObject_objects_eq' st endpointId _ pair hObjInv hStore]
                   refine ⟨_, rfl, Or.inr ?_, ?_⟩ <;> cases isReceiveQ <;> simp_all
 
+/-- WS-L3/L3-A2: After enqueue into an empty queue, the enqueued TCB has
+queueNext = none (single-element queue). -/
+theorem endpointQueueEnqueue_empty_queueNext_none
+    (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
+    (tid : SeLe4n.ThreadId) (st st' : SystemState)
+    (ep : Endpoint)
+    (hObj : st.objects[endpointId]? = some (.endpoint ep))
+    (hEmptyTail : (if isReceiveQ then ep.receiveQ else ep.sendQ).tail = none)
+    (hObjInv : st.objects.invExt)
+    (hStep : endpointQueueEnqueue endpointId isReceiveQ tid st = .ok st') :
+    ∃ tcb', st'.objects[tid.toObjId]? = some (.tcb tcb') ∧ tcb'.queueNext = none := by
+  unfold endpointQueueEnqueue SystemState.getObject? at hStep; revert hStep
+  rw [hObj]; simp only []
+  cases hLookup : lookupTcb st tid with
+  | none => simp
+  | some tcb =>
+    simp only []
+    split
+    · simp
+    · split
+      · simp
+      · generalize hQ : (if isReceiveQ then ep.receiveQ else ep.sendQ) = q
+        rw [show q.tail = none from by rw [← hQ]; exact hEmptyTail]
+        simp only []
+        cases hStore : storeObject endpointId _ st with
+        | error e => simp
+        | ok pair =>
+          simp only []
+          cases hLink : storeTcbQueueLinks pair.2 tid none (some QueuePPrev.endpointHead) none with
+          | error e => simp
+          | ok st2 =>
+            simp only [Except.ok.injEq]
+            intro hEq; subst hEq
+            -- The store wrote tcbWithQueueLinks tcb none (some .endpointHead) none
+            -- so the resulting TCB has queueNext = none by definition
+            have hTcbForward := storeTcbQueueLinks_tcb_forward pair.2 st2 tid none
+              (some QueuePPrev.endpointHead) none
+            -- We need: the TCB at tid.toObjId has queueNext = none
+            -- lookupTcb succeeded during enqueue, so tid exists in pair.2
+            have hNe : endpointId ≠ tid.toObjId := fun h => by
+              rw [h] at hObj; rw [lookupTcb_some_objects st tid tcb hLookup] at hObj; cases hObj
+            have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ pair hObjInv hStore
+            have hTcbInPair : ∃ tcbP, pair.2.objects[tid.toObjId]? = some (.tcb tcbP) := by
+              rw [storeObject_objects_ne _ _ endpointId tid.toObjId _ hNe.symm hObjInv hStore]
+              exact ⟨tcb, lookupTcb_some_objects st tid tcb hLookup⟩
+            obtain ⟨tcbP, hTcbP⟩ := hTcbInPair
+            obtain ⟨tcb'', hTcb''⟩ := hTcbForward tid.toObjId tcbP hInv1 hLink hTcbP
+            -- tcb'' is tcbWithQueueLinks tcbP none (some .endpointHead) none
+            -- Its queueNext is none by definition of tcbWithQueueLinks
+            -- But we need to extract queueNext = none. Let's unfold.
+            unfold storeTcbQueueLinks modifyTcb at hLink
+            cases hLookup2 : lookupTcb pair.2 tid with
+            | none => simp [hLookup2] at hLink
+            | some tcb2 =>
+              rw [hLookup2] at hLink; simp only at hLink
+              cases hStore2 : storeObject tid.toObjId (.tcb (tcbWithQueueLinks tcb2 none (some QueuePPrev.endpointHead) none)) pair.2 with
+              | error e => rw [hStore2] at hLink; simp at hLink
+              | ok pair2 =>
+                rw [hStore2] at hLink
+                have hEq2 := Except.ok.inj hLink; subst hEq2
+                rw [storeObject_objects_eq _ _ tid.toObjId _ hInv1 hStore2]
+                exact ⟨_, rfl, rfl⟩
 
+
+/-- Helper: If `endpointQueueEnqueue` succeeds with tid, then tid is not reserved. -/
+private theorem tid_not_reserved_of_enqueue
+    (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
+    (tid : SeLe4n.ThreadId) (st st' : SystemState)
+    (hStep : endpointQueueEnqueue endpointId isReceiveQ tid st = .ok st') :
+    ¬tid.isReserved := by
+  unfold endpointQueueEnqueue SystemState.getObject? at hStep
+  cases hObj : st.objects[endpointId]? with
+  | none => simp [hObj] at hStep
+  | some obj => cases obj with
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | endpoint ep =>
+      simp only [hObj] at hStep
+      cases hLookup : lookupTcb st tid with
+      | none => simp [hLookup] at hStep
+      | some tcb =>
+        unfold lookupTcb SystemState.getTcb? at hLookup
+        cases hRes : tid.isReserved with
+        | false => simp
+        | true => simp [hRes] at hLookup
+
+
+/-- WS-L3/L3-A3: Composed round-trip theorem: if a thread is enqueued into an
+empty queue and then popHead is called on the same queue, popHead succeeds
+returning the same thread. -/
+theorem endpointQueueEnqueue_then_popHead_succeeds
+    (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
+    (tid : SeLe4n.ThreadId) (st st' : SystemState) (ep : Endpoint)
+    (hObj : st.objects[endpointId]? = some (.endpoint ep))
+    (hEmptyTail : (if isReceiveQ then ep.receiveQ else ep.sendQ).tail = none)
+    (hObjInv : st.objects.invExt)
+    (hStep : endpointQueueEnqueue endpointId isReceiveQ tid st = .ok st') :
+    ∃ tcb'' st'', endpointQueuePopHead endpointId isReceiveQ st' = .ok (tid, tcb'', st'') := by
+  obtain ⟨ep', hEp', hHead', _⟩ := endpointQueueEnqueue_empty_sets_head
+    endpointId isReceiveQ tid st st' ep hObj hEmptyTail hObjInv hStep
+  obtain ⟨tcb', hTcb', hNextNone⟩ := endpointQueueEnqueue_empty_queueNext_none
+    endpointId isReceiveQ tid st st' ep hObj hEmptyTail hObjInv hStep
+  have hNotReserved := tid_not_reserved_of_enqueue endpointId isReceiveQ tid st st' hStep
+  have hLookup' := lookupTcb_of_objects_of_not_reserved st' tid tcb' hTcb' hNotReserved
+  have hNe : tid.toObjId ≠ endpointId := fun h => by
+    rw [h] at hTcb'; rw [hEp'] at hTcb'; cases hTcb'
+  -- Unfold endpointQueuePopHead and step through computationally
+  unfold endpointQueuePopHead SystemState.getObject?
+  -- Step 1: endpoint lookup → ep'
+  rw [hEp']
+  -- Step 2: queue head → some tid
+  -- After match reduces, q = if isReceiveQ then ep'.receiveQ else ep'.sendQ
+  -- and hHead' tells us q.head = some tid
+  simp only [hHead']
+  -- Step 3: lookupTcb → some tcb'
+  rw [hLookup']
+  -- Step 4: queueNext = none, so q' = {}, single element path
+  simp only [hNextNone]
+  -- Step 5: storeObject always succeeds
+  -- The ep constructed in popHead: if isReceiveQ then (ep'.withReceiveQ {})
+  --                                 else (ep'.withSendQ {})
+  -- storeObject endpointId (.endpoint ...) st' produces some ((), st1)
+  have hObjInv' := endpointQueueEnqueue_preserves_objects_invExt endpointId isReceiveQ tid st st' hObjInv hStep
+  cases hStoreEp : storeObject endpointId _ st' with
+  | error e => exfalso; unfold storeObject at hStoreEp; cases hStoreEp
+  | ok pair =>
+    obtain ⟨u, st1⟩ := pair
+    -- Step 6: since next = none, st2Result = .ok st1 (no next TCB update)
+    -- storeTcbQueueLinks needs lookupTcb st1 tid to succeed
+    -- TCB survives because tid.toObjId ≠ endpointId
+    have hStoreEp' : storeObject endpointId _ st' = .ok (u, st1) := hStoreEp
+    have hTcbSt1 : st1.objects[tid.toObjId]? = some (.tcb tcb') := by
+      rw [storeObject_objects_ne' st' endpointId tid.toObjId _ (u, st1) hNe hObjInv' hStoreEp']
+      exact hTcb'
+    have hLookupSt1 := lookupTcb_of_objects_of_not_reserved st1 tid tcb' hTcbSt1 hNotReserved
+    -- Step 7: storeTcbQueueLinks succeeds
+    -- Reduce the match on Except.ok to expose storeTcbQueueLinks body
+    simp only []
+    -- Inline storeTcbQueueLinks: lookupTcb succeeds, storeObject always ok
+    unfold storeTcbQueueLinks modifyTcb
+    rw [hLookupSt1]; simp only []
+    -- Now match on storeObject result
+    cases hStore2 : storeObject tid.toObjId _ st1 with
+    | error e => exfalso; unfold storeObject at hStore2; cases hStore2
+    | ok pair2 =>
+      obtain ⟨_, st2⟩ := pair2
+      simp only []
+      exact ⟨tcb', st2, rfl⟩
+
+-- ============================================================================
+-- Z6-K/M: Transport lemmas for endpointQueueRemove
+-- ============================================================================
+
+-- WS-OD OD1.2: `endpointQueueRemove_scheduler_eq` moved to
+-- `SeLe4n/Kernel/IPC/DualQueue/Core.lean`, beside the definition it is
+-- about, so `Timeout.lean` can reach it without importing this module.
+-- One proof, one home; do not restate it here.
 
 end SeLe4n.Kernel

@@ -465,6 +465,14 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_liveMappingsRec
   exact SystemState.liveMappingsRecorded.of_objects_eq hO
     (vspaceUnmapPage_preserves_liveMappingsRecorded hW hL hU)
 
+/-- **The `.vspaceUnifyInstruction` arm keeps the mappings recorded**: a cache
+operation, it writes no object. -/
+theorem vspaceUnifyInstructionPage_preserves_liveMappingsRecorded {asid : SeLe4n.ASID}
+    {vaddr : SeLe4n.VAddr} {st st' : SystemState} (hL : st.liveMappingsRecorded)
+    (h : Architecture.vspaceUnifyInstructionPage asid vaddr st = .ok ((), st')) :
+    st'.liveMappingsRecorded :=
+  SystemState.liveMappingsRecorded.of_objects_eq (Architecture.vspaceUnifyInstructionPage_frame h).1 hL
+
 /-- **The page-table install keeps every object's kind and mapping facts**: it
 stores the table with its install record and the root with one more table
 slot, its ASID, translations and epochs unchanged. -/
@@ -485,6 +493,14 @@ theorem pageTableMap_kindPreservingWrite {tableId rootId : SeLe4n.ObjId} {vaddr 
       (kindPreservingWrite.of_objects_eq (st' := Architecture.recordPhysicalWrites st1 _) rfl)).trans
     (storeObject_kindPreservingWrite (st := Architecture.recordPhysicalWrites st1 _) hI1 hS2 hR1
       rfl (by simp [KernelObject.objectType]))
+
+/-- **The `.pageTableMap` arm keeps the mappings recorded.** -/
+theorem pageTableMap_preserves_liveMappingsRecorded {tableId rootId : SeLe4n.ObjId}
+    {vaddr : SeLe4n.VAddr} {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (hL : st.liveMappingsRecorded)
+    (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
+    st'.liveMappingsRecorded :=
+  hL.of_kindPreservingWrite (pageTableMap_kindPreservingWrite hObjInv h)
 
 /-! ## The reset
 

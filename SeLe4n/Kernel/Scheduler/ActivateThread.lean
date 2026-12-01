@@ -169,6 +169,23 @@ theorem activateThreadOnCore_of_unlinked (st : SystemState) (c : CoreId)
     · rfl
   · rfl
 
+/-- **Until a link is set the step is the identity**: on a state in which no
+thread holds a yield link — every state before the yieldTo invocation exists,
+since boot sets none (`bootTcbShape`) and nothing else writes one — the
+activation leaves the state as it is. -/
+theorem activateThreadOnCore_of_noLinks (st : SystemState) (c : CoreId)
+    (h : ∀ tid t, st.getTcb? tid = some t → t.yieldToCode = 0) :
+    activateThreadOnCore st c = st :=
+  activateThreadOnCore_of_unlinked st c fun tid t _ hT => h tid t hT
+
+theorem activateThreadAt_of_noLinks (st : SystemState) (coreId : UInt64)
+    (h : ∀ tid t, st.getTcb? tid = some t → t.yieldToCode = 0) :
+    activateThreadAt st coreId = st := by
+  unfold activateThreadAt
+  split
+  · exact activateThreadOnCore_of_noLinks st _ h
+  · rfl
+
 /-- **The linked case is the completion**: on a current thread linked to a
 context, the activation is `completeYieldTo` of it with the bank mirroring the
 two registers. -/
@@ -265,6 +282,12 @@ theorem activateThreadOnCore_objects (st : SystemState) (c : CoreId) :
   · exact Or.inl rfl
   · exact Or.inr ⟨tid, hC, completeCurrentYield_objects st c tid ⟨k⟩⟩
 
+/-- Every field of the machine but the register banks is its input's. -/
+theorem activateThreadOnCore_machine_eq_regs (st : SystemState) (c : CoreId) :
+    (activateThreadOnCore st c).machine = { st.machine with
+      coreRegs := (activateThreadOnCore st c).machine.coreRegs } := by
+  rcases activateThreadOnCore_machine st c with h | ⟨w, h⟩ <;> rw [h] <;> rfl
+
 /-- No core's bank but `c`'s is written. -/
 theorem activateThreadOnCore_regsOnCore_ne (st : SystemState) (c d : CoreId) (h : d ≠ c) :
     (activateThreadOnCore st c).machine.regsOnCore d = st.machine.regsOnCore d := by
@@ -336,6 +359,12 @@ theorem activateThreadOnCore_runQueueStage (st : SystemState) (c : CoreId) :
   rcases activateThreadOnCore_cases st c with h | ⟨tid, t, k, _, _, _, h⟩ <;> rw [h]
   · exact .refl st
   · exact completeCurrentYield_runQueueStage st c tid ⟨k⟩
+
+/-- **The activation keeps the yield links in agreement.** -/
+theorem activateThreadOnCore_preserves_yieldLinksAgree (st : SystemState) (c : CoreId)
+    (hInv : st.objects.invExt) (hR : st.runQueueRefined) (hY : st.yieldLinksAgree) :
+    (activateThreadOnCore st c).yieldLinksAgree :=
+  (activateThreadOnCore_runQueueStage st c).1.yield hInv hR hY
 
 /-- **The activation is confined to its core**: of the per-core slots it writes
 core `c`'s register bank alone, and no scheduler slot. -/

@@ -129,6 +129,10 @@ theorem recordUnwrappedBadge_ghostsKept (st : SystemState) (tcb : TCB) (i : Nat)
     (b : SeLe4n.Badge) : (recordUnwrappedBadge st tcb i b).machine = st.machine := by
   unfold recordUnwrappedBadge; split <;> rfl
 
+@[simp] theorem recordUnwrappedBadge_cdt (st : SystemState) (tcb : TCB) (i : Nat)
+    (b : SeLe4n.Badge) : (recordUnwrappedBadge st tcb i b).cdt = st.cdt := by
+  unfold recordUnwrappedBadge; split <;> rfl
+
 /-! ### One capability's install, in place -/
 
 /-- **The checks `ipcTransferSingleCap` makes**, read in place: the source slot
@@ -628,5 +632,17 @@ theorem ipcUnwrapCaps_getTcb?_eq (caps : Array TransferCap)
         obtain ⟨t', h', _⟩ := ipcUnwrapCaps_preserves_tcb_objects _ _ _ _ _ _ _ x.toObjId t hT hObjInv h
         rw [h'] at hT'; cases hT'
       | _ => rfl
+
+/-- A transfer with no receive slot installs nothing: it unwraps or stops, and
+writes no object. -/
+theorem ipcUnwrapCaps_objects_of_noSlot {caps : Array TransferCap}
+    {endpointId : Option SeLe4n.ObjId} {rtcb : TCB} {st st' : SystemState}
+    {summary : CapTransferSummary}
+    (h : ipcUnwrapCaps caps endpointId rtcb none st = .ok (summary, st')) :
+    st'.objects = st.objects ∧ st'.cdt = st.cdt :=
+  ipcUnwrapCaps_rel (fun a b => a.objects = b.objects ∧ a.cdt = b.cdt) (fun _ => ⟨rfl, rfl⟩)
+    (fun _ _ _ h1 h2 => ⟨h1.1.trans h2.1, h1.2.trans h2.2⟩)
+    (fun _ _ _ => ⟨recordUnwrappedBadge_objects _ _ _ _, recordUnwrappedBadge_cdt _ _ _ _⟩)
+    (fun _ _ _ _ hN => by cases hN) h
 
 end SeLe4n.Kernel

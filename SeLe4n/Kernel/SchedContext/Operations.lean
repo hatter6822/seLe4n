@@ -185,6 +185,14 @@ theorem bind_heldReleaseKey?_none {st : SystemState} {scId : SchedContextId}
   | none => rfl
   | some t => rw [SystemState.bind_heldReleaseKey?_bound e] at hU; cases hU
 
+/-- WS-ZA ZA6.4: purging a context with nothing pending while bound keeps the
+refill state sound off every set. -/
+theorem purgeReplenishment_refillsSoundExcept {S : SchedContextId → Prop} {st : SystemState}
+    (hR : st.releaseQueueRefined) (scId : SchedContextId)
+    (hU : (st.getSchedContext? scId).bind SchedContext.boundReleaseKey? = none)
+    (h : st.refillsSoundExcept S) : (purgeReplenishment st scId).refillsSoundExcept S :=
+  purgeReplenishment_refillsSoundExceptHeld hR scId (bind_heldReleaseKey?_none hU) h
+
 /-- WS-ZA ZA6.33: the purge of a context with no held place is a run-queue
 stage. -/
 theorem purgeReplenishment_runQueueStageHeld (st : SystemState) (scId : SchedContextId)
@@ -247,6 +255,13 @@ theorem settleReturnedContext_determineTargetCore (st : SystemState)
     (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) (t : SeLe4n.ThreadId) :
     determineTargetCore (settleReturnedContext st c s) t = determineTargetCore st t := by
   unfold determineTargetCore; rw [settleReturnedContext_getTcb?]
+
+theorem settleReturnedContext_runQueue_current_eq (st : SystemState)
+    (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId)
+    (c' : SeLe4n.Kernel.Concurrency.CoreId) :
+    (settleReturnedContext st c s).scheduler.runQueueOnCore c' = st.scheduler.runQueueOnCore c'
+    ∧ (settleReturnedContext st c s).scheduler.currentOnCore c' = st.scheduler.currentOnCore c' :=
+  ⟨settleReturnedContext_runQueueOnCore st c s c', settleReturnedContext_currentOnCore st c s c'⟩
 
 /-- WS-ZA ZA6.33: the settle writes the replenish queue its purge names
 (`purgeReplenishCores`) and its destination's, no other. -/

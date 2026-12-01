@@ -170,6 +170,15 @@ theorem classifySynchronousException_currentEl_abort (ectx : ExceptionContext)
   unfold classifySynchronousException classifySynchronousExceptionOfEsr
   rcases h with h | h <;> simp [h]
 
+/-- AG3-C: Classification is total — every ESR value produces a valid class. -/
+theorem classifySynchronousException_total (ectx : ExceptionContext) :
+    ∃ cls, classifySynchronousException ectx = cls :=
+  ⟨_, rfl⟩
+
+-- ============================================================================
+-- §3  RR4.3 — `ExceptionContext → Fault`
+-- ============================================================================
+
 -- ============================================================================
 -- §3  RR4.3 — `ExceptionContext → Fault`
 -- ============================================================================
@@ -204,6 +213,13 @@ def faultOfExceptionContext (ectx : ExceptionContext) : Option Fault :=
   -- thread asked for its FP context, and `Architecture.fpAccessOnCore` loads it.
   | .fpAccess     => none
 
+/-- **WS-BP BP7.9**: EC `0x07` is the FP/SIMD access class. -/
+theorem classifySynchronousException_fpAccess (ectx : ExceptionContext)
+    (h : extractExceptionClass ectx.esr = 0x07) :
+    classifySynchronousException ectx = .fpAccess := by
+  unfold classifySynchronousException classifySynchronousExceptionOfEsr
+  simp [h]
+
 /-- Review round (PR #887): a kernel abort is never turned into a user fault. -/
 theorem faultOfExceptionContext_kernelAbort (ectx : ExceptionContext)
     (h : classifySynchronousException ectx = .kernelAbort) :
@@ -229,6 +245,35 @@ theorem faultOfExceptionContext_dataAbort (ectx : ExceptionContext)
     (h : classifySynchronousException ectx = .dataAbort) :
     faultOfExceptionContext ectx = some (.vmFault ectx.far ectx.esr false) := by
   simp [faultOfExceptionContext, h]
+
+/-- WS-RR RR4.3: an instruction abort maps to a **prefetch** VM fault — the
+flag seL4 reports as `seL4_VMFault_PrefetchFault`, which is what tells a
+handler to map an executable page rather than a data page. -/
+theorem faultOfExceptionContext_instrAbort (ectx : ExceptionContext)
+    (h : classifySynchronousException ectx = .instrAbort) :
+    faultOfExceptionContext ectx = some (.vmFault ectx.far ectx.esr true) := by
+  simp [faultOfExceptionContext, h]
+
+/-- WS-RR RR4.3: the data and instruction aborts differ exactly in the
+prefetch flag — a mapping that collapsed them would give the handler no way
+to tell an unmapped code page from an unmapped data page. -/
+theorem faultOfExceptionContext_abort_prefetch_distinguishes
+    (d i : ExceptionContext)
+    (hd : classifySynchronousException d = .dataAbort)
+    (hi : classifySynchronousException i = .instrAbort)
+    (hFar : d.far = i.far) (hEsr : d.esr = i.esr) :
+    faultOfExceptionContext d ≠ faultOfExceptionContext i := by
+  rw [faultOfExceptionContext_dataAbort d hd, faultOfExceptionContext_instrAbort i hi,
+      ← hFar, ← hEsr]
+  simp
+
+-- ============================================================================
+-- §4  Reading a fault context off a thread
+-- ============================================================================
+--
+-- `FaultContext` itself lives in `SeLe4n/Model/Fault.lean` (below
+-- `Model/Object/Types.lean`, so `TCB.pendingFault` can carry it).  What stays
+-- here is the reader that needs a `SystemState`.
 
 -- ============================================================================
 -- §4  Reading a fault context off a thread
@@ -626,6 +671,28 @@ handler that mapped the page has nothing to install. -/
     (regs : Array SeLe4n.RegValue) :
     decodeFaultReply (.capFault a r e) ctx mi regs
       = .restart (faultRestartFrameOfContext ctx) := rfl
+
+/-- WS-RR RR4.15: a **nonzero reply label abandons** the thread on the two
+arms that admit a register payload — the handler's way of saying "this
+thread must not continue".  The thread stays `.Inactive`; nothing resumes
+it. -/
+theorem decodeFaultReply_abandon_of_label (f : Fault) (ctx : FaultContext)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
+    (hLabel : mi.label ≠ 0)
+    (hArm : (∃ n, f = .unknownSyscall n) ∨ (∃ n c, f = .userException n c)) :
+    decodeFaultReply f ctx mi regs = .abandon := by
+  rcases hArm with ⟨n, rfl⟩ | ⟨n, c, rfl⟩ <;> simp [decodeFaultReply, hLabel]
+
+/-- WS-RR RR4.14: a **payload-free** reply on either register-carrying arm is
+a plain resume — the whole saved context comes back unchanged, so the
+`length = 0` reply a handler sends after repairing state behaves exactly like
+the VM-fault arm. -/
+theorem decodeFaultReply_resume_of_empty (f : Fault) (ctx : FaultContext)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
+    (hLabel : mi.label = 0) (hLen : mi.length = 0) :
+    decodeFaultReply f ctx mi regs = .restart (faultRestartFrameOfContext ctx) := by
+  cases f <;>
+    simp [decodeFaultReply, faultRestartFrameOfContext, hLabel, replyWordOr, hLen]
 
 /-- **The decode reads the reply's label and its first eleven words**: two
 replies that agree on both decode every fault alike.  The reply a

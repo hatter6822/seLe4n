@@ -469,6 +469,13 @@ theorem startInitialThreadOnCore_frame (st : SystemState) (tid : SeLe4n.ThreadId
     (startInitialThreadOnCore st tid).asidTable = st.asidTable :=
   (congrArg SystemState.asidTable (startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid) :)
 
+/-- **WS-BP BP7.11**: the start preserves the object store's `invExt`. -/
+theorem startInitialThreadOnCore_preserves_objects_invExt (st : SystemState)
+    (tid : SeLe4n.ThreadId) (hInv : st.objects.invExt) :
+    (startInitialThreadOnCore st tid).objects.invExt :=
+  enqueueRunnableOnCore_preserves_objects_invExt _ _ tid
+    (SystemState.updateTcb_preserves_objects_invExt st tid _ hInv)
+
 /-- WS-ZA ZA4.5: the start keeps the run queues in agreement with the threads'
 links: the state flag moves no link, and the enqueue keeps the agreement. -/
 theorem startInitialThreadOnCore_runQueueRefined (st : SystemState)

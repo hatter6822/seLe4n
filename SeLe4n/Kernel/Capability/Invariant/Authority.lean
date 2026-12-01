@@ -152,6 +152,102 @@ private theorem cspaceInsertSlot_lookup_eq
   rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
   simp [CNode.lookup_insert_eq cn slot cap hUniq hAddr]
 
+theorem cspaceInsertSlot_establishes_ownsSlot
+    (st st' : SystemState)
+    (addr : CSpaceAddr)
+    (cap : Capability)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceInsertSlot addr cap st = .ok ((), st')) :
+    SystemState.ownsSlot st' addr.cnode addr := by
+  have hLookup : cspaceLookupSlot addr st' = .ok (cap, st') :=
+    cspaceInsertSlot_lookup_eq st st' addr cap hObjInv hStep
+  exact cspaceLookupSlot_ok_implies_ownsSlot st' addr cap hLookup
+
+theorem cspaceDeleteSlotCore_lookup_eq_none
+    (st st' : SystemState)
+    (addr : CSpaceAddr)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceDeleteSlotCore addr st = .ok ((), st')) :
+    cspaceLookupSlot addr st' =
+      .error (if (st.getCNode? addr.cnode).isSome then (.invalidCapability 0) else .objectNotFound) := by
+  obtain ⟨o, hO, hH, hS⟩ := cspaceDeleteSlotCore_ok hStep
+  have hPost := storeObject_objects_eq st st' addr.cnode _ hObjInv hS
+  have hNone := (cspaceDeleteSlotCore_authority_reduction st st' addr hObjInv hStep).2
+  unfold cspaceLookupSlot
+  rw [hNone]
+  cases o with
+  | cnode cn => simp [SystemState.getCNode?, hPost, hO, KernelObject.removeSlotCap]
+  | tcb t => simp [SystemState.getCNode?, hPost, hO, KernelObject.removeSlotCap]
+  | _ => simp [KernelObject.holdsSlots] at hH
+
+theorem cspaceDeleteSlot_lookup_eq_none
+    (st st' : SystemState)
+    (addr : CSpaceAddr)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceDeleteSlot addr st = .ok ((), st')) :
+    cspaceLookupSlot addr st' =
+      .error (if (st.getCNode? addr.cnode).isSome then (.invalidCapability 0) else .objectNotFound) := by
+  obtain ⟨stC, hC, rfl⟩ := cspaceDeleteSlot_ok_decompose addr st st' hStep
+  have h := cspaceDeleteSlotCore_lookup_eq_none st stC addr hObjInv hC
+  rw [cspaceLookupSlot_of_agree
+    (spliceDeletedCdtNode_agree (cspaceDeleteSlotCore_invExt st stC addr hObjInv hC) addr).1, h]
+  rfl
+
+theorem cspaceRevoke_preserves_source
+    (st st' : SystemState)
+    (addr : CSpaceAddr)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceRevoke addr st = .ok ((), st')) :
+    ∃ cap, cspaceLookupSlot addr st' = .ok (cap, st') := by
+  unfold cspaceRevoke SystemState.getCNode? at hStep
+  cases hLookup : cspaceLookupSlot addr st with
+  | error e => simp [hLookup] at hStep
+  | ok pair =>
+      rcases pair with ⟨parent, st1⟩
+      have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 addr parent hLookup
+      subst st1
+      cases hObj : st.objects[addr.cnode]? with
+      | none => simp [hLookup, hObj] at hStep
+      | some obj =>
+          cases obj with
+          | tcb tcb => simp [hLookup, hObj] at hStep
+          | endpoint ep => simp [hLookup, hObj] at hStep
+          | notification ntfn => simp [hLookup, hObj] at hStep
+          | vspaceRoot root => simp [hLookup, hObj] at hStep
+          | untyped _ => simp [hLookup, hObj] at hStep
+          | schedContext _ | reply _ | frame _ | pageTable _ => simp [hLookup, hObj] at hStep
+          | cnode cn =>
+              have hUniq := SeLe4n.Model.CNode.slotsUnique_holds cn
+              let revokedObj := KernelObject.cnode (cn.revokeTargetLocal addr.slot parent.target)
+              let storedState : SystemState :=
+                { st with objects := st.objects.insert addr.cnode revokedObj }
+              -- The revoke IS the store of the filtered CNode; see the first site.
+              cases hStore : storeObject addr.cnode (.cnode (cn.revokeTargetLocal addr.slot parent.target)) st with
+              | error e => simp [hLookup, hObj, hStore] at hStep
+              | ok pair =>
+                obtain ⟨_, stMid⟩ := pair
+                simp [hLookup, hObj, hStore] at hStep
+                have hInvMid := storeObject_preserves_objects_invExt st stMid addr.cnode _ hObjInv hStore
+                have hMidEq : stMid.objects = storedState.objects := by
+                  unfold storeObject at hStore; cases hStore; simp [storedState, revokedObj]
+                have hAgree : SystemState.objectsAgreeOffDerivationLinks st' stMid := by
+                  subst hStep; exact (detachRevokedSlots_agree hInvMid _ _ _ _).1
+                have hCap : SystemState.lookupSlotCap st addr = some parent :=
+                  (cspaceLookupSlot_ok_iff_lookupSlotCap st addr parent).1 hLookup
+                have hRevokePres := CNode.lookup_revokeTargetLocal_source_eq_lookup cn addr.slot parent.target hUniq
+                have hCapStored : SystemState.lookupSlotCap storedState addr = some parent := by
+                  simp only [storedState, revokedObj, SystemState.lookupSlotCap, SystemState.lookupCNode,
+                    RHTable_getElem?_eq_get?]
+                  rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+                  simp only [SystemState.lookupSlotCap, SystemState.lookupCNode] at hCap
+                  simpa [hRevokePres, hObj] using hCap
+                have hCapFinal : SystemState.lookupSlotCap st' addr = some parent := by
+                  have hEq := (hAgree.lookupSlotCap addr).trans
+                    (SystemState.lookupSlotCap_eq_of_objects_eq stMid storedState addr hMidEq)
+                  simpa [hEq] using hCapStored
+                refine ⟨parent, ?_⟩
+                exact (cspaceLookupSlot_ok_iff_lookupSlotCap st' addr parent).2 hCapFinal
+
 private theorem mintDerivedCap_attenuates
     (parent : NonNullCap)
     (child : Capability)
@@ -275,6 +371,32 @@ theorem cspaceMint_child_attenuates
           · rfl
           · exact cspaceInsertSlot_lookup_eq st st' dst child hObjInv hInsert
 
+/-- Composed badge-override safety for `cspaceMint`: after a successful mint with
+arbitrary badge override, the derived capability in the destination slot has the
+same target as the parent and attenuated rights.
+
+This theorem witnesses the full F-06 obligation at the kernel-operation level:
+badge override in `cspaceMint` cannot escalate privilege. -/
+theorem cspaceMint_badge_override_safe
+    (st st' : SystemState)
+    (src dst : CSpaceAddr)
+    (rights : AccessRightSet)
+    (badge : Option SeLe4n.Badge)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceMint src dst rights badge st = .ok ((), st')) :
+    ∃ parent child,
+      cspaceLookupSlot src st = .ok (parent, st) ∧
+      cspaceLookupSlot dst st' = .ok (child, st') ∧
+      child.target = parent.target ∧
+      (∀ right, right ∈ child.rights → right ∈ parent.rights) := by
+  rcases cspaceMint_child_attenuates st st' src dst rights badge hObjInv hStep with
+    ⟨parent, child, hSrc, hDst, hAtt⟩
+  exact ⟨parent, child, hSrc, hDst, hAtt.1, hAtt.2⟩
+
+-- ============================================================================
+-- WS-E2 / H-03: Badge/notification routing consistency
+-- ============================================================================
+
 -- ============================================================================
 -- WS-E2 / H-03: Badge/notification routing consistency
 -- ============================================================================
@@ -289,6 +411,47 @@ theorem mintDerivedCap_badge_propagated
     child.badge = mintedBadge kind parent.val badge := by
   obtain ⟨-, -, -, rfl⟩ := mintDerivedCap_eq_ok hMint
   simp [mintedCap]
+
+/-- (H-03) `cspaceMint` from an endpoint or notification capability stores a
+child capability whose badge equals the requested badge.  This is the
+operation-level badge consistency witness. -/
+theorem cspaceMint_child_badge_preserved
+    (st st' : SystemState)
+    (src dst : CSpaceAddr)
+    (rights : AccessRightSet)
+    (badge : SeLe4n.Badge)
+    (hObjInv : st.objects.invExt)
+    (hKind : ∀ parent, cspaceLookupSlot src st = .ok (parent, st) →
+      capDataKind st parent = .badged)
+    (hStep : cspaceMint src dst rights (some badge) st = .ok ((), st')) :
+    ∃ child,
+      cspaceLookupSlot dst st' = .ok (child, st') ∧
+      child.badge = some badge := by
+  unfold cspaceMint at hStep
+  cases hSrc : cspaceLookupSlot src st with
+  | error e => simp [hSrc] at hStep
+  | ok pair =>
+      rcases pair with ⟨parent, st1⟩
+      have hSt1 := cspaceLookupSlot_preserves_state st st1 src parent hSrc
+      subst st1
+      have hK := hKind parent hSrc
+      have hNotNull : parent.isNull = false := by
+        by_cases h : parent.isNull
+        · exfalso; simp [Capability.toNonNull?, h, hSrc] at hStep
+        · exact Bool.not_eq_true _ |>.mp h
+      have hToNN : parent.toNonNull? = some ⟨parent, hNotNull⟩ :=
+        Capability.toNonNull?_of_not_null hNotNull
+      simp [hSrc, hToNN] at hStep
+      cases hMint : mintDerivedCap ⟨parent, hNotNull⟩ rights (capDataKind st parent)
+          (some badge) with
+      | error e => simp [hMint] at hStep
+      | ok child =>
+          simp [hMint] at hStep
+          have hDst := cspaceInsertSlot_lookup_eq st st' dst child hObjInv hStep
+          refine ⟨child, hDst, ?_⟩
+          rw [mintDerivedCap_badge_propagated ⟨parent, hNotNull⟩ rights _ (some badge) child
+            hMint, hK]
+          rfl
 
 /-- (H-03) When a notification has no waiters and no pending badge, signaling with badge `b`
 stores `ofNatMasked b.val` as the pending badge (word-bounded).

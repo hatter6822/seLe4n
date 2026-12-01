@@ -97,6 +97,10 @@ theorem chargeBudget_boundThreadCode (sc : SchedContext) (start usage now : Nat)
     (sc.chargeBudget start usage now).boundThreadCode = sc.boundThreadCode :=
   (SchedContext.fields_of_refillsErased (sc.chargeBudget_refillsErased start usage now)).2.2.2.2.2.2.1
 
+theorem releaseReadyHead_boundThreadCode (sc : SchedContext) (now : Nat) :
+    (sc.releaseReadyHead now).boundThreadCode = sc.boundThreadCode :=
+  (SchedContext.fields_of_refillsErased (sc.releaseReadyHead_refillsErased now)).2.2.2.2.2.2.1
+
 /-- A context rewritten keeping its stack head. -/
 theorem rewriteObject_schedContext {st : SystemState} {scId : SeLe4n.SchedContextId}
     {sc : SchedContext} (h : st.getSchedContext? scId = some sc) (sc' : SchedContext)
@@ -360,6 +364,45 @@ namespace LendersFrame
 
 /-! ### The replenishments -/
 
+theorem processOneReplenishmentOnCore (st : SystemState) (c : CoreId)
+    (scId : SeLe4n.SchedContextId) (now : Nat) (hInv : st.objects.invExt) :
+    LendersFrame st (_root_.SeLe4n.Kernel.processOneReplenishmentOnCore st c scId now) := by
+  have hRefill : LendersFrame st (refillSchedContext st scId now) := by
+    unfold refillSchedContext
+    exact updateSchedContext _ _ _ (fun x => releaseReadyHead_scReply x now) hInv
+  unfold _root_.SeLe4n.Kernel.processOneReplenishmentOnCore
+  refine LendersFrame.andThen (b := refillWakeOnCore st c scId now) ?_ fun h =>
+    of_kept (chainObjectsKept.of_objects_eq (markRefillKeyChange_objects _ _ _))
+      (RecordsFrame.of_objects_eq h (markRefillKeyChange_objects _ _ _)
+        (markRefillKeyChange_extract_frame SystemState.asidTable _ _ _ fun _ _ => rfl)
+        (markRefillKeyChange_extract_frame (fun x : SystemState => x.machine.physicalAddressWidth)
+          _ _ _ fun _ _ => rfl))
+  unfold refillWakeOnCore
+  dsimp only
+  split
+  · rename_i tid hW
+    split
+    · exact hRefill
+    · refine (hRefill.andThen fun h => wakeThread _ tid c h ?_).andThen fun h => withScheduler _ _ h
+      intro x hx
+      have hA : ((refillSchedContext st scId now).getTcb? tid).any TCB.isRunnable = true := by
+        unfold replenishWakeTarget at hW
+        dsimp only at hW
+        repeat' split at hW
+        all_goals first | cases hW | exact (Option.filter_eq_some_iff.mp hW).2
+      rw [hx] at hA
+      simp only [Option.any_some, TCB.isRunnable, Bool.and_eq_true, decide_eq_true_eq] at hA
+      exact hA.1
+  · exact hRefill
+
+theorem processReplenishmentsDueOnCore (st : SystemState) (c : CoreId) (now : Nat)
+    (hInv : st.objects.invExt) :
+    LendersFrame st (_root_.SeLe4n.Kernel.processReplenishmentsDueOnCore st c now) := by
+  unfold _root_.SeLe4n.Kernel.processReplenishmentsDueOnCore
+  exact drainDueOnCore_induction (LendersFrame st) c now
+    (fun s scId h => h.andThen fun h' => processOneReplenishmentOnCore s c scId now h')
+    (fun s scId h => h.andThen fun h' => releasePlace s c scId h') _ st (refl hInv)
+
 /-! ### The timeouts -/
 
 theorem abortPendingIpcOnEndpoint {epId : SeLe4n.ObjId} {isReceiveQ : Bool}
@@ -483,9 +526,106 @@ theorem timeoutBlockedThreads (st : SystemState) (scId : SeLe4n.SchedContextId) 
       · exact h
     · exact h
 
+theorem budgetExhaustOnCore (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId)
+    (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId)
+    (scId : SeLe4n.SchedContextId) (sc : SchedContext) (hSc : st.getSchedContext? scId = some sc)
+    (ticks : Nat) (hInv : st.objects.invExt) :
+    LendersFrame st (_root_.SeLe4n.Kernel.budgetExhaustOnCore st c tid k scId sc hSc ticks) :=
+  (((spendBudgetOnCore st c tid scId sc hSc _ ticks hInv).andThen
+    fun h => markKeyChangeFor _ tid k h).andThen fun h => timeoutBlockedThreads _ scId c h).andThen
+    fun h => withScheduler _ _ h
+
+/-- The tick's charge of a thread: a slice or budget step. -/
+theorem timerTickBudgetOnCore {st : SystemState} {c : CoreId} {tid : SeLe4n.ThreadId} {tcb : TCB}
+    {hTcb : st.getTcb? tid = some tcb} {r : SystemState × Bool} (hInv : st.objects.invExt)
+    (h : _root_.SeLe4n.Kernel.timerTickBudgetOnCore st c tid tcb hTcb = r) : LendersFrame st r.1 := by
+  subst h
+  unfold _root_.SeLe4n.Kernel.timerTickBudgetOnCore
+  split
+  · split
+    · exact sliceExpireOnCore st c tid tcb hTcb hInv
+    · exact rewriteObject_tcb hTcb _ (by rfl) (SystemState.rewriteAdmissible_tcb hTcb _) hInv
+  all_goals
+    split
+    · rename_i sc hSc _
+      dsimp only
+      split
+      · exact budgetExhaustOnCore st c tid _ _ sc hSc 1 hInv
+      · exact rewriteObject_schedContext hSc _ (chargeBudget_scReply sc _ _ _)
+          (SystemState.rewriteAdmissible_schedContext hSc _) hInv
+    · exact refl hInv
+
+/-- **The timer tick keeps the stack views**: the diagnostic clear, the
+replenishment drain, the charge (whose exhaustion times out the context's
+blocked threads), and the reschedule or the scheduling point. -/
+theorem timerTickOnCore (st : SystemState) (c : CoreId) (hInv : st.objects.invExt) :
+    LendersFrame st (_root_.SeLe4n.Kernel.timerTickOnCore st c) := by
+  have hP : LendersFrame st (timerTickOnCorePrepared st c) :=
+    (withScheduler st (st.scheduler.setLastTimeoutErrorsOnCore c []) hInv).andThen
+      fun h => processReplenishmentsDueOnCore _ c st.machine.timer h
+  refine timerTickOnCore_of (P := LendersFrame st) st c hP ?_ ?_ ?_
+  · intro s hs
+    exact hs.andThen fun h => handleRescheduleSgiOnCore h (handleRescheduleSgiOnCore_eq_state s c)
+  · intro s hs
+    exact hs.andThen fun h => scheduleEffectiveOnCore h (scheduleEffectiveOnCore_eq_state s c)
+  · intro tid tcb hTcb st3 b hb
+    exact hP.andThen fun h => timerTickBudgetOnCore h hb
+
 end LendersFrame
 
 namespace LendersFrame
+
+/-- The outgoing thread's re-enqueue at a domain boundary. -/
+theorem requeueOutgoingOnCore (st : SystemState) (c : CoreId) (hInv : st.objects.invExt) :
+    LendersFrame st (_root_.SeLe4n.Kernel.requeueOutgoingOnCore st c) := by
+  have F := saveOutgoingContextOnCore st c hInv
+  unfold _root_.SeLe4n.Kernel.requeueOutgoingOnCore; dsimp only
+  split
+  · exact F
+  · split
+    · split
+      · exact F.andThen fun h => runEnqueueAdmitted _ _ _ _ h
+      · exact F
+    · exact F
+
+theorem switchDomainOnCore {st st' : SystemState} {c : CoreId} (hInv : st.objects.invExt)
+    (h : _root_.SeLe4n.Kernel.switchDomainOnCore st c = .ok st') : LendersFrame st st' := by
+  unfold _root_.SeLe4n.Kernel.switchDomainOnCore at h
+  split at h
+  · cases h; exact refl hInv
+  · dsimp only at h
+    split at h
+    · cases h
+    · cases h
+      exact (requeueOutgoingOnCore st c hInv).andThen fun h =>
+        of_kept (chainObjectsKept.of_objects_eq rfl) (RecordsFrame.of_objects_eq h rfl rfl)
+
+theorem scheduleDomainOnCore {st st' : SystemState} {c : CoreId} (hInv : st.objects.invExt)
+    (h : _root_.SeLe4n.Kernel.scheduleDomainOnCore st c = .ok st') : LendersFrame st st' := by
+  unfold _root_.SeLe4n.Kernel.scheduleDomainOnCore at h
+  split at h
+  · cases h; exact refl hInv
+  · split at h
+    · split at h
+      · cases h
+      · rename_i stD hD
+        exact (switchDomainOnCore hInv hD).andThen fun h' => scheduleEffectiveOnCore h' h
+    · cases h
+      exact of_kept (chainObjectsKept.of_objects_eq rfl) (RecordsFrame.of_objects_eq hInv rfl rfl)
+
+/-- The per-core timer step: the clock, the tick, the domain accounting. -/
+theorem perCoreTimerTickStep (st : SystemState) (coreId : UInt64) (hInv : st.objects.invExt) :
+    LendersFrame st (_root_.SeLe4n.Kernel.perCoreTimerTickStep st coreId).1 := by
+  by_cases hc : coreId.toNat < Concurrency.numCores
+  · rw [perCoreTimerTickStep_valid_core st coreId hc]
+    have hClk : LendersFrame st (tickClockedState st ⟨coreId.toNat, hc⟩) :=
+      of_kept (chainObjectsKept.of_objects_eq (tickClockedState_objects _ _))
+        (RecordsFrame.of_objects_eq hInv (tickClockedState_objects _ _)
+          (by unfold tickClockedState; split <;> rfl) (by unfold tickClockedState; split <;> rfl))
+    exact (hClk.andThen fun h => timerTickOnCore _ _ h).andThen fun h =>
+      scheduleDomainOnCore h (scheduleDomainOnCore_eq_state _ _)
+  · rw [perCoreTimerTickStep_invalid_core st coreId hc]
+    exact refl hInv
 
 end LendersFrame
 

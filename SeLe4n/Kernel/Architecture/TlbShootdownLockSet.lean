@@ -112,6 +112,14 @@ instance (a b : TlbShootdownLockId) : Decidable (a < b) :=
   inferInstanceAs (Decidable (TlbShootdownLockId.le a b ∧
     ¬ TlbShootdownLockId.le b a))
 
+/-- SM7.B.7: reflexivity (each domain's reflexivity; the round arm is
+trivially reflexive because the round lock is unique). -/
+protected theorem le_refl (l : TlbShootdownLockId) : l ≤ l := by
+  cases l with
+  | object a => exact Concurrency.LockId.le_refl a
+  | round r => exact True.intro
+  | queue q => exact ShootdownQueueLockId.le_refl q
+
 /-- SM7.B.7: transitivity across the three domains (cross-domain edges
 only go upward, so no violation is possible). -/
 protected theorem le_trans {a b c : TlbShootdownLockId}

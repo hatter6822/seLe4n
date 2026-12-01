@@ -470,6 +470,15 @@ theorem RHTable.empty_invExt [BEq α] [Hashable α] [LawfulBEq α] (cap : Nat) (
 def RHTable.invExtFull [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β) : Prop :=
   t.invExt ∧ t.loadFactorBounded
 
+/-- V3-A: The empty table satisfies `invExtFull` (size = 0, load = 0%). -/
+theorem RHTable.empty_invExtFull [BEq α] [Hashable α] [LawfulBEq α] (cap : Nat) (hCapGe4 : 4 ≤ cap) :
+    (RHTable.empty cap hCapGe4 : RHTable α β).invExtFull :=
+  ⟨RHTable.empty_invExt cap hCapGe4, RHTable.empty_loadFactorBounded cap hCapGe4⟩
+
+-- ============================================================================
+-- Section 9b: Modular arithmetic displacement helpers
+-- ============================================================================
+
 -- ============================================================================
 -- Section 9b: Modular arithmetic displacement helpers
 -- ============================================================================

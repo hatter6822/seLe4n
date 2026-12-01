@@ -385,6 +385,41 @@ theorem candidacyNotGained_of_eq {pre post : SystemState} {t : SeLe4n.ThreadId}
     (h : budgetEligibleView pre t = budgetEligibleView post t) :
     candidacyNotGained pre post t := fun hq => h.trans hq
 
+/-- No thread gains candidacy when every binding stays put and no context's
+budget goes from empty to positive. -/
+theorem candidacyNotGained_of_budget_mono {pre post : SystemState}
+    (hT : ∀ t, (post.getTcb? t).map TCB.schedContextBinding =
+      (pre.getTcb? t).map TCB.schedContextBinding)
+    (hSc : ∀ sc, (post.getSchedContext? sc).map (·.budgetRemaining.isPositive) = some true →
+      (pre.getSchedContext? sc).map (·.budgetRemaining.isPositive) = some true)
+    (t : SeLe4n.ThreadId) : candidacyNotGained pre post t := by
+  intro h
+  have hB := hT t
+  unfold budgetEligibleView at h ⊢
+  cases hq : post.getTcb? t with
+  | none => rw [hq] at h; cases h
+  | some b =>
+    cases hp : pre.getTcb? t with
+    | none => rw [hq, hp] at hB; cases hB
+    | some a =>
+      rw [hq, hp] at hB
+      rw [hq] at h
+      simp only [Option.map_some, Option.some.injEq] at hB h ⊢
+      unfold hasSufficientBudget at h ⊢
+      rw [hB] at h
+      cases hA : a.schedContextBinding with
+      | unbound => rfl
+      | bound sc =>
+        rw [hA] at h; simp only at h ⊢
+        have := hSc sc
+        cases hq' : post.getSchedContext? sc <;> cases hp' : pre.getSchedContext? sc <;>
+          simp_all
+      | donated sc o =>
+        rw [hA] at h; simp only at h ⊢
+        have := hSc sc
+        cases hq' : post.getSchedContext? sc <;> cases hp' : pre.getSchedContext? sc <;>
+          simp_all
+
 theorem coreDecisionUnstaled_refl (st : SystemState) (c : CoreId) :
     coreDecisionUnstaled st st c :=
   ⟨fun _ h => ⟨h, rfl, candidacyNotGained_refl st _⟩, rfl, fun t _ => schedKeyNotWeakened_refl st t⟩

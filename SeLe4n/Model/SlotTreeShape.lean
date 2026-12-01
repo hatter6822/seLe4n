@@ -224,6 +224,12 @@ theorem irqNodeIssued_of_lines {st st' : SystemState}
     st'.irqNodeIssued o := by
   intro hN; rw [hL]; exact h hN
 
+/-- A state with another's objects and tree has its present objects. -/
+theorem objectPresent_of_objects_cdt {st st' : SystemState} (hO : st'.objects = st.objects)
+    (hC : st'.cdt = st.cdt) (o : SeLe4n.ObjId) (h : st.objectPresent o) :
+    st'.objectPresent o :=
+  ⟨by rw [hO]; exact h.1, irqNodeIssued_of_lines (irqSignalLines_of_cdt hC) o h.2⟩
+
 /-- Link writes keep every object in the store. -/
 theorem objectsAgreeOffDerivationLinks.present {st st' : SystemState}
     (hA : objectsAgreeOffDerivationLinks st' st) (hL : st'.irqSignalLines = st.irqSignalLines)
@@ -844,6 +850,16 @@ theorem rewrite (h : TreeShapeOver cdt cap present ut off) {off' : SlotRef → P
     · rw [hS p e] at hd
       exact h.notFullLeaf p d u U (hOff p e ho) hd ht hu hf r hr ((hU _ _).mp hru)
 
+/-- **A rewrite that keeps the target and does not lower the free index keeps
+the shape off the same slots.** -/
+theorem rewrite_le (h : TreeShapeOver cdt cap present ut off) {a : SlotRef}
+    {c c' : Capability} (ha : cap a = some c) (ha' : cap' a = some c')
+    (hT : c'.target = c.target) (hFI : c.freeIndex ≤ c'.freeIndex)
+    (hS : ∀ r, r ≠ a → cap' r = cap r) (hP : ∀ o, present o → present' o) :
+    TreeShapeOver cdt cap' present' ut off :=
+  h.rewrite ha ha' hT hS hP (fun _ _ h => h) fun ho u U ht hu hf r hr hru =>
+    h.notFullLeaf a c u U ho ha (hT ▸ ht) hu (Nat.lt_of_le_of_lt hFI hf) r hr hru
+
 /-- **An insert that records its derivation keeps the shape, off (b) at its
 source**: `dst`, outside the tree, receives a capability and becomes the first
 child of `src`, which holds one.  The new capability is derived from the
@@ -1338,6 +1354,17 @@ variable {st st' : SystemState}
 leaves the store and every untyped record is kept. -/
 theorem of_frame (h : CapTreeShape st) (hF : SlotTreeFrame st st') : CapTreeShape st' :=
   TreeShapeOver.of_frame h hF
+
+/-- **An in-place rewrite of an occupied slot that keeps its target and does not
+lower its free index keeps the shape**, when no object leaves the store and
+every untyped record is kept. -/
+theorem rewrite (h : CapTreeShape st) (hCdt : st'.cdt = st.cdt) {a : SlotRef}
+    {c c' : Capability} (ha : st.slotCapAt a = some c) (ha' : st'.slotCapAt a = some c')
+    (hT : c'.target = c.target) (hFI : c.freeIndex ≤ c'.freeIndex)
+    (hS : ∀ r, r ≠ a → st'.slotCapAt r = st.slotCapAt r)
+    (hP : ∀ o, st.objectPresent o → st'.objectPresent o)
+    (hUt : st'.getUntyped? = st.getUntyped?) : CapTreeShape st' := by
+  unfold CapTreeShape; rw [hCdt, hUt]; exact TreeShapeOver.rewrite_le h ha ha' hT hFI hS hP
 
 /-- **A delete's splice keeps the shape**: the deleted slot `n` is empty and
 leaves the tree, and every other slot keeps its capability and its place in the

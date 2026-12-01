@@ -190,6 +190,19 @@ def fromPagePermissions (perms : PagePermissions) : Option PageAttributes :=
         dirty      := perms.write
       }
 
+/-- **The staged backend's memory type is the live one's**: a page the backend
+encodes carries `userPageAttrIndex`'s MAIR index, the index the live
+descriptor (`userPageAttributes`) carries, so a non-cacheable page is
+Device-nGnRnE in both. -/
+theorem fromPagePermissions_attrIndex
+    (perms : PagePermissions) (hw : PageAttributes)
+    (h : fromPagePermissions perms = some hw) :
+    hw.attrIndex = userPageAttrIndex perms.cacheable := by
+  unfold fromPagePermissions at h
+  split at h
+  · simp at h
+  · cases h; rfl
+
 /-- Ensure a table entry exists at the given level, creating one if needed. -/
 private def ensureTable (mem : Memory) (alloc : BumpAllocator) (tableBase : PAddr)
     (index : Nat) (level : PageTableLevel)

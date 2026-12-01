@@ -77,6 +77,21 @@ theorem restartThreadOnCore_cases {st st' : SystemState} {vtid : SeLe4n.ValidThr
       · rw [Except.ok.injEq, Prod.mk.injEq] at h
         exact Or.inr (Or.inr ⟨h.1.symm, h.2.symm⟩)
 
+/-- A predicate the suspend and the retire-then-resume both carry is carried by
+the restart. -/
+theorem restartThreadOnCore_preserves {P : SystemState → Prop}
+    {st st' : SystemState} {vtid : SeLe4n.ValidThreadId} {executingCore : CoreId}
+    {sgi : Option (CoreId × SgiKind)}
+    (hSus : ∀ s s' g, P s → suspendThreadOnCore s vtid executingCore = .ok (s', g) → P s')
+    (hRes : ∀ s s' g, P s →
+      resumeThreadOnCore (retirePendingFaultForResume s vtid.val) vtid executingCore
+        = .ok (s', g) → P s')
+    (hP : P st) (h : restartThreadOnCore st vtid executingCore = .ok (st', sgi)) : P st' := by
+  rcases restartThreadOnCore_cases h with h | ⟨st1, sgi1, h1, h2⟩ | ⟨rfl, _⟩
+  · exact hRes _ _ _ hP h
+  · exact hRes _ _ _ (hSus _ _ _ hP h1) h2
+  · exact hP
+
 /-- On an `Inactive` thread the restart is the resume of the retired state. -/
 theorem restartThreadOnCore_of_inactive {st : SystemState} {vtid : SeLe4n.ValidThreadId}
     {executingCore : CoreId} {tcb : TCB} (hT : st.getTcb? vtid.val = some tcb)
@@ -85,6 +100,25 @@ theorem restartThreadOnCore_of_inactive {st : SystemState} {vtid : SeLe4n.ValidT
       resumeThreadOnCore (retirePendingFaultForResume st vtid.val) vtid executingCore := by
   unfold restartThreadOnCore
   simp [hT, hI]
+
+/-- A thread that is not stopped is left as it is. -/
+theorem restartThreadOnCore_of_not_stopped {st : SystemState} {vtid : SeLe4n.ValidThreadId}
+    {executingCore : CoreId} {tcb : TCB} (hT : st.getTcb? vtid.val = some tcb)
+    (hS : threadStopped tcb = false) :
+    restartThreadOnCore st vtid executingCore = .ok (st, none) := by
+  unfold threadStopped at hS
+  simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne, ne_eq, bne_eq_false_iff_eq] at hS
+  unfold restartThreadOnCore
+  simp [hT, hS.1, hS.2]
+
+/-- A target that is not a TCB is refused, as seL4's decode refuses a capability
+that names no thread. -/
+theorem restartThreadOnCore_of_getTcb?_none {st : SystemState}
+    {vtid : SeLe4n.ValidThreadId} {executingCore : CoreId}
+    (hT : st.getTcb? vtid.val = none) :
+    restartThreadOnCore st vtid executingCore = .error (.invalidArgument 0) := by
+  unfold restartThreadOnCore
+  simp [hT]
 
 /-- On a target that is ready in IPC (the dispatch premises' quiescent shape),
 the restart is the resume of an `Inactive` thread or nothing at all: the

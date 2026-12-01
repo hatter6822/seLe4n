@@ -245,6 +245,13 @@ theorem consumed_of_not_head (r : Reply) (h : ∀ sc, r.next ≠ some (.head sc)
     | frame _ => rfl
     | head sc => exact absurd hn (h sc)
 
+/-- On a Reply carrying no links, consumption is the caller clear alone — which
+is every Reply the tree consumed before WS-OD, and every Reply the reply path
+consumes below the first cut-off part. -/
+theorem consumed_of_unlinked (r : Reply) (hPrev : r.prev = none) (hNext : r.next = none) :
+    r.consumed = { r with callerCode := 0 } := by
+  unfold consumed; rw [hNext]; simp [hPrev]
+
 /-- A head's consumption: its caller cleared, in the record's cell.  Out of
 line, so the compiler sees one record written and nothing matched on it. -/
 @[noinline] def callerClearedForConsume (r : Reply) : Reply := { r with callerCode := 0 }
@@ -268,6 +275,11 @@ def consumedImpl (r : Reply) : Reply :=
   cases r.next with
   | none => rfl
   | some l => cases l <;> rfl
+
+/-- WS-OD OD2.3: an inert Reply — the shape `KernelObject.wellFormed`'s `.reply`
+arm and `bootSafeReplyCheck` both admit — is well-formed. -/
+theorem empty_wellFormed (rid : SeLe4n.ReplyId) : (empty rid).wellFormed :=
+  fun _ => ⟨rfl, rfl⟩
 
 /-- An inert Reply is free. -/
 @[simp] theorem empty_isFree (rid : SeLe4n.ReplyId) : (empty rid).isFree = true := rfl

@@ -231,6 +231,13 @@ theorem bracket_unheld (c : CoreId) (S : LockSet) : bracket c S unheld = unheld 
   acquireAll_unwindAll_unheld c S.lockAcquireSequence
     (Concurrency.lockAcquireSequence_nodup_keys S.pairs S.hUniqueKeys)
 
+/-- `bracketDeclared` from the all-free table returns to it, declared or not. -/
+theorem bracketDeclared_unheld (c : CoreId) (d : Option LockSet) :
+    bracketDeclared c d unheld = unheld := by
+  cases d with
+  | none => rfl
+  | some S => exact bracket_unheld c S
+
 /-- **WS-LS LS2.1 (obligation O3, first half, at the footprint)**: from the
 all-free table the growing phase holds every declared member at its declared
 mode — the ghost `acquireAll_establishes_lockSetHeld`, with no object-presence
@@ -358,6 +365,57 @@ def runGhost (b : BracketSpec α) (c : CoreId) (s : LockedSystemState) :
     α × LockedSystemState :=
   let (v, k) := b.step s.kernel
   (v, ⟨k, LockState.bracketDeclared c (b.declared s.kernel) s.locks⟩)
+
+/-- **Obligation O1**: the executed path is the kernel projection of the
+proven one.  `rfl`. -/
+theorem runGhost_kernel (b : BracketSpec α) (c : CoreId) (s : LockedSystemState) :
+    (b.runGhost c s).2.kernel = (b.run s.kernel).2 := rfl
+
+/-- The lock half of the proven bracket's result is the declared trace. -/
+theorem runGhost_locks (b : BracketSpec α) (c : CoreId) (s : LockedSystemState) :
+    (b.runGhost c s).2.locks = LockState.bracketDeclared c (b.declared s.kernel) s.locks := rfl
+
+/-- An undeclared entry leaves the table alone. -/
+theorem runGhost_undeclared (b : BracketSpec α) (c : CoreId) (s : LockedSystemState)
+    (h : b.declared s.kernel = none) :
+    b.runGhost c s = ((b.step s.kernel).1, ⟨(b.step s.kernel).2, s.locks⟩) := by
+  show ((b.step s.kernel).1, (⟨(b.step s.kernel).2,
+    LockState.bracketDeclared c (b.declared s.kernel) s.locks⟩ : LockedSystemState)) = _
+  rw [h, LockState.bracketDeclared_none]
+
+/-- A declared entry advances the table by its footprint's bracket. -/
+theorem runGhost_declared (b : BracketSpec α) (c : CoreId) (s : LockedSystemState)
+    (S : LockSet) (h : b.declared s.kernel = some S) :
+    b.runGhost c s =
+      ((b.step s.kernel).1, ⟨(b.step s.kernel).2, LockState.bracket c S s.locks⟩) := by
+  show ((b.step s.kernel).1, (⟨(b.step s.kernel).2,
+    LockState.bracketDeclared c (b.declared s.kernel) s.locks⟩ : LockedSystemState)) = _
+  rw [h, LockState.bracketDeclared_some]
+
+/-- A declared entry's proven bracket is `withLockSet` at its footprint,
+up to the order of the pair: `withLockSet` is `runGhost` of a spec whose
+`declared` is constant. -/
+theorem runGhost_eq_withLockSet (b : BracketSpec α) (c : CoreId) (s : LockedSystemState)
+    (S : LockSet) (h : b.declared s.kernel = some S) :
+    b.runGhost c s =
+      ((withLockSet S c (fun st => ((b.step st).2, (b.step st).1)) s).2,
+       (withLockSet S c (fun st => ((b.step st).2, (b.step st).1)) s).1) := by
+  rw [runGhost_declared b c s S h]
+  rfl
+
+/-- **Obligation O3**: under the entry lock every table starts all-free and
+ends all-free — the refusal arm's replacement.  The step ran with every
+declared member held (`guard_of_unheld`). -/
+theorem runGhost_locks_of_unheld (b : BracketSpec α) (c : CoreId) (s : LockedSystemState)
+    (hL : s.locks = LockState.unheld) :
+    (b.runGhost c s).2.locks = LockState.unheld := by
+  rw [runGhost_locks, hL, LockState.bracketDeclared_unheld]
+
+/-- The spec's coverage, read at the executed path. -/
+theorem run_covers (b : BracketSpec α) (st : SystemState) (S : LockSet)
+    (hInv : b.inv st) (h : b.declared st = some S) :
+    footprintCoversWrites S st (b.run st).2 :=
+  b.covers st S hInv h
 
 end BracketSpec
 

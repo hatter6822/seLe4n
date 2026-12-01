@@ -78,6 +78,27 @@ theorem configuredSchedContext_schedContextWellFormed
       (SchedContext.refillsPositive_of_replenishments rfl hPos)
   · exact refillNew_schedContextWellFormed _ timer hP hBP
 
+/-- AK6-B bridge: If `schedContextConfigure` succeeds, then the parameters
+MUST have passed `validateSchedContextParams`. The operation's first match
+rejects failed validation before touching any state. Composing this with
+`configuredSchedContext_schedContextWellFormed` witnesses end-to-end
+`schedContextWellFormed` preservation — the CONCRETE post-state stored at
+`scId` is `configuredSchedContext` of the stored context (by construction in
+`schedContextConfigure`), and its well-formedness follows from validation. -/
+theorem schedContextConfigure_success_implies_validated
+    (vScId : ValidObjId) (budget period : Nat) (extraRefills badge flags : UInt64)
+    (st st' : SystemState)
+    (hOk : schedContextConfigure vScId budget period extraRefills badge flags st = .ok ((), st')) :
+    validateSchedContextParams budget period = .ok () := by
+  unfold schedContextConfigure at hOk
+  split at hOk
+  · rename_i e heq; simp at hOk
+  · rename_i heq; exact heq
+
+-- ============================================================================
+-- Z5-K: schedContextBind bidirectional binding correctness
+-- ============================================================================
+
 -- ============================================================================
 -- Z5-K: schedContextBind bidirectional binding correctness
 -- ============================================================================

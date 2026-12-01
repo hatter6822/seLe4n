@@ -109,6 +109,39 @@ theorem descheduleAtPlacement_preserves_projectionOnCore
       hVictimHigh
   · rfl
 
+/-- WS-SM SM6.E (boot-core form): descheduling a **non-observable** victim
+from the core the state places it on is invisible to a low observer — the
+wakeThread-dual of the SM6.A wake-invisibility. -/
+theorem descheduleThread_cancellation_NI
+    (ctx : LabelingContext) (observer : IfObserver)
+    (st : SystemState) (victim : SeLe4n.ThreadId) (executingCore : CoreId)
+    (hVictimHigh : threadObservable ctx observer victim = false) :
+    projectState ctx observer (descheduleThread st victim executingCore).1
+      = projectState ctx observer st := by
+  rw [descheduleThread_state_eq]
+  exact descheduleAtPlacement_preserves_projection ctx observer st victim hVictimHigh
+
+/-- WS-SM SM6.E (∀-core form): descheduling a high victim is invisible on
+*every* core — including the victim's placed core, whose run-queue/current
+edits touch only a thread the observer filters out. -/
+theorem descheduleThread_cancellation_NI_smp
+    (ctx : LabelingContext) (observer : IfObserver)
+    (st : SystemState) (victim : SeLe4n.ThreadId) (executingCore : CoreId)
+    (hVictimHigh : threadObservable ctx observer victim = false) :
+    lowEquivalent_smp ctx observer
+      (descheduleThread st victim executingCore).1 st := by
+  intro c
+  show projectStateOnCore ctx observer
+      (descheduleThread st victim executingCore).1 c
+    = projectStateOnCore ctx observer st c
+  rw [descheduleThread_state_eq]
+  exact descheduleAtPlacement_preserves_projectionOnCore ctx observer st victim c
+    hVictimHigh
+
+-- ============================================================================
+-- §3  The cancellation composite
+-- ============================================================================
+
 -- ============================================================================
 -- §3  The cancellation composite
 -- ============================================================================
@@ -233,6 +266,24 @@ theorem descheduleUnboundHolder_preserves_projectionOnCore (ctx : LabelingContex
     exact descheduleAtPlacement_preserves_projectionOnCore ctx observer _ holder c
       (hHigh holder hW)
 
+/-- WS-SM SM6.E (boot-core form, fully substantive): cancelling a `.ready`
+high victim — the suspend-of-a-running-thread scenario, the cross-core-
+relevant case — is invisible: the teardown is the identity, so the whole
+composite is the (invisible) placement deschedule. -/
+theorem cancelIpcBlockingOnCore_ready_cancellation_NI
+    (ctx : LabelingContext) (observer : IfObserver)
+    (victim : SeLe4n.ThreadId) (tcb : TCB) (executingCore : CoreId)
+    (st : SystemState)
+    (hReady : tcb.ipcState = .ready)
+    (hVictimHigh : threadObservable ctx observer victim = false) :
+    projectState ctx observer
+        (cancelIpcBlockingOnCore victim tcb executingCore st).1
+      = projectState ctx observer st := by
+  rw [cancelIpcBlockingOnCore_ready_eq_descheduleThread victim tcb executingCore st
+        hReady]
+  exact descheduleThread_cancellation_NI ctx observer st victim executingCore
+    hVictimHigh
+
 -- ============================================================================
 -- §5  WS-RR RR2.18 — discharging the teardown projection on the reply arm
 -- ============================================================================
@@ -252,6 +303,60 @@ theorem descheduleUnboundHolder_preserves_projectionOnCore (ctx : LabelingContex
 -- path's own `consumeCallerReply`, read through `consumeCallerReplyLink` — so
 -- their invisibility is that path's theorem (`consumeCallerReply_preserves_projection`)
 -- reached through the bridge, not a second argument over raw inserts.
+
+/-- WS-SM SM6.E (∀-core form, fully substantive): cancelling a `.ready` high
+victim is invisible on *every* core. -/
+theorem cancelIpcBlockingOnCore_ready_cancellation_NI_smp
+    (ctx : LabelingContext) (observer : IfObserver)
+    (victim : SeLe4n.ThreadId) (tcb : TCB) (executingCore : CoreId)
+    (st : SystemState)
+    (hReady : tcb.ipcState = .ready)
+    (hVictimHigh : threadObservable ctx observer victim = false) :
+    lowEquivalent_smp ctx observer
+      (cancelIpcBlockingOnCore victim tcb executingCore st).1 st := by
+  intro c
+  show projectStateOnCore ctx observer
+      (cancelIpcBlockingOnCore victim tcb executingCore st).1 c
+    = projectStateOnCore ctx observer st c
+  rw [cancelIpcBlockingOnCore_ready_eq_descheduleThread victim tcb executingCore st
+        hReady,
+      descheduleThread_state_eq]
+  exact descheduleAtPlacement_preserves_projectionOnCore ctx observer st victim c
+    hVictimHigh
+
+-- ============================================================================
+-- §5  WS-RR RR2.18 — discharging the teardown projection on the reply arm
+-- ============================================================================
+-- The cancellation's own teardown projection is proved arm by arm: here the
+-- `.blockedOnReply` teardown — the arm the live `.tcbSuspend` of a caller
+-- awaiting a reply takes — from the writes that arm actually makes, each
+-- invisible for its own reason (the queue arms are §5b):
+--
+--   * the victim's `ipcState` / queue-link reset (`restoreToReady`) and its
+--     `replyObject` clear land on the victim's own TCB, which
+--     `LabelingContextValid` makes unobservable when the victim is;
+--   * the Reply's `caller` back-link clear is invisible **unconditionally** —
+--     `projectKernelObject` strips `caller`, so it does not even need the Reply
+--     object to be high.
+--
+-- Since WS-RR RR8.5 the last two are one step — `consumeReplyLink` is the reply
+-- path's own `consumeCallerReply`, read through `consumeCallerReplyLink` — so
+-- their invisibility is that path's theorem (`consumeCallerReply_preserves_projection`)
+-- reached through the bridge, not a second argument over raw inserts.
+
+-- WS-RR RR8.10: `restoreToReadyStaging_preserves_objects_invExt` is **deleted**.
+-- It was a byte-for-byte duplicate of the production
+-- `Lifecycle.Suspend.restoreToReadyStaging_invExt`
+-- (`Lifecycle/Invariant/SuspendPreservation.lean`) -- same statement, same
+-- proof -- declared here in a *staged* module, so production code that needed
+-- the fact could not reach this copy and the tree carried two answers to one
+-- question with only one of them importable.  Found while RR8.10's production
+-- composite reached for it; the two spellings below now read the production one.
+
+theorem restoreToReady_preserves_objects_invExt (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) :
+    (Lifecycle.Suspend.restoreToReady st tid).objects.invExt :=
+  Lifecycle.Suspend.restoreToReadyStaging_invExt st tid false hInv
 
 -- WS-RR RR8.10: `restoreToReadyStaging_preserves_objects_invExt` is **deleted**.
 -- It was a byte-for-byte duplicate of the production
@@ -288,6 +393,16 @@ theorem restoreToReadyStaging_preserves_projection_high
   · exact objects_insert_preserves_projection_high ctx observer st tid.toObjId _
       hTidObjHigh hObjInv
   · rfl
+
+theorem restoreToReady_preserves_projection_high
+    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
+    (tid : SeLe4n.ThreadId)
+    (hTidObjHigh : objectObservable ctx observer tid.toObjId = false)
+    (hObjInv : st.objects.invExt) :
+    projectState ctx observer (Lifecycle.Suspend.restoreToReady st tid)
+      = projectState ctx observer st :=
+  restoreToReadyStaging_preserves_projection_high ctx observer st tid false
+    hTidObjHigh hObjInv
 
 /-- **WS-RR RR7.14**: the cancellation spelling — the restart (WS-SX SX4) is
 invisible to an observer who cannot see the cancelled thread. -/

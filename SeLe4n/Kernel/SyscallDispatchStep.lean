@@ -141,6 +141,35 @@ theorem syscallDispatchCrossCoreStep_of_ok {ctx : LabelingContext} {execCore : C
   · rename_i e hD
     rw [h] at hD; cases hD
 
+/-- **No thread runs a ReplyRecv's tail without the context it was lent**
+(WS-SX SX36.2, temporal isolation at the seam): for a ReplyRecv whose caller
+held a context on loan at entry, whatever the dispatch's outcome — a completed
+receive, a refusal or a fault — the state the step hands its scheduling point
+is the drop's (`dropReturnedContextCaller`), in which the caller is not the
+core's current thread while it holds no context
+(`dropReturnedContextCaller_not_current_unbound`). -/
+theorem syscallDispatchCrossCoreStep_schedulingPoint_not_current_unbound
+    {ctx : LabelingContext} {execCore : CoreId}
+    {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
+    {st st' : SystemState} {outcome : Architecture.SyscallOutcome} {caller : SeLe4n.ThreadId}
+    (h : Platform.FFI.syscallDispatchFromAbi ctx execCore syscallId x0 x1 x2 x3 x4 x5
+      x6 elr spsr spEl0 x30 st = Except.ok (outcome, st'))
+    (hCur : st.scheduler.currentOnCore execCore = some caller)
+    (hGate : contextReturnableAtEntry (syscallNumberIsReplyRecv syscallId) st (some caller) = true) :
+    ∃ X : SystemState,
+      (syscallDispatchCrossCoreStep ctx execCore syscallId x0 x1 x2 x3 x4 x5
+          x6 elr spsr spEl0 x30 st).2 =
+        Architecture.clearPhysicalWrites (Architecture.clearIcacheMaintenance
+          (activateThreadOnCore (PriorityInheritance.settleResidencyOnCore
+            (PriorityInheritance.scheduleLocalSuccessorFrom (some caller) X execCore) execCore)
+            execCore)) ∧
+      ¬ (X.scheduler.currentOnCore execCore = some caller ∧ threadUnboundAt X caller = true) := by
+  refine ⟨dropReturnedContextCaller true (some caller)
+    (Architecture.stageCallerReturnFor (some caller) st' execCore outcome) execCore, ?_,
+    dropReturnedContextCaller_not_current_unbound caller _ execCore⟩
+  rw [syscallDispatchCrossCoreStep_of_ok h]
+  simp only [hCur, hGate]
+
 /-- **WS-BP BP7.2 (the ledger is drained exactly once)**: the state the step
 commits owes no physical write, and the writes it hands the runtime are the ones
 the committed transition recorded.  So a write is performed once — by the seam

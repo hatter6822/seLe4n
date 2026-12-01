@@ -304,6 +304,17 @@ theorem markCandidacyGainFor_reschedulePendingOnCore_mono (st : SystemState)
     (markCandidacyGainFor st tid e).scheduler.reschedulePendingOnCore c = true := by
   rw [markCandidacyGainFor_reschedulePendingOnCore, h, Bool.true_or]
 
+/-- The candidacy hook writes the reschedule flags only. -/
+theorem markCandidacyGainFor_eq_with_scheduler (st : SystemState) (tid : SeLe4n.ThreadId)
+    (e : Bool) :
+    markCandidacyGainFor st tid e =
+      { st with scheduler := { st.scheduler with reschedulePending :=
+          (markCandidacyGainFor st tid e).scheduler.reschedulePending } } :=
+  let Y := markCandidacyGainFor st tid e
+  markCandidacyGainFor_extract_frame
+    (fun s => ({ s with scheduler := { s.scheduler with reschedulePending :=
+      Y.scheduler.reschedulePending } } : SystemState)) st tid e (fun _ _ => rfl)
+
 @[simp] theorem markCandidacyGainFor_objects (st : SystemState) (tid : SeLe4n.ThreadId)
     (e : Bool) : (markCandidacyGainFor st tid e).objects = st.objects :=
   markCandidacyGainFor_extract_frame (fun s => s.objects) st tid e (fun _ _ => rfl)
@@ -703,6 +714,17 @@ theorem markKeyChangeFor_reschedulePendingOnCore_mono (st : SystemState)
   markCandidacyGainFor_extract_frame (fun s => s.scheduler.domainScheduleIndexOnCore c) st tid b
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
+/-- The hook writes the scheduler record only: the state after it is the state
+before it with the hook's scheduler.  The form a store-chain decomposition
+states its final step in, so every non-scheduler reading of the step is
+definitional. -/
+theorem markKeyChangeFrom_eq_with_scheduler (pre st : SystemState) (tid : SeLe4n.ThreadId) :
+    markKeyChangeFrom pre st tid =
+      { st with scheduler := (markKeyChangeFrom pre st tid).scheduler } :=
+  markKeyChangeFrom_extract_frame
+    (fun s => ({ s with scheduler := (markKeyChangeFrom pre st tid).scheduler } : SystemState))
+    pre st tid (fun _ _ => rfl)
+
 /-- Two hooks in a row (a binding writer's pair) write the reschedule flags
 only: the result is its input with the result's flag vector — the form the
 donation and return store chains state their last step in, so every other reading of the step is definitional. -/
@@ -743,6 +765,14 @@ theorem markKeyChangeFor_runQueueStage (st : SystemState) (tid : SeLe4n.ThreadId
     (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) :
     SystemState.RunQueueStage st (markKeyChangeFor st tid k) :=
   RunQueueStage_of_reading (markKeyChangeFor_extract_frame runQueueReading st tid k (fun _ _ => rfl))
+
+/-- WS-ZA ZA6.4: the key hook writes flags alone: every context and every
+release queue is kept. -/
+theorem markKeyChangeFor_refillsKeptOff (P : SeLe4n.SchedContextId → Prop) (st : SystemState)
+    (tid : SeLe4n.ThreadId) (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) :
+    SystemState.RefillsKeptOff P (markKeyChangeFor st tid k) st :=
+  .of_releaseSlots (.of_objects_eq (markKeyChangeFor_objects st tid k))
+    (markKeyChangeFor_extract_frame (fun s => s.scheduler.releaseSlots) st tid k (fun _ _ => rfl))
 
 theorem markCandidacyGainFor_runQueueStage (st : SystemState) (tid : SeLe4n.ThreadId)
     (b : Bool) : SystemState.RunQueueStage st (markCandidacyGainFor st tid b) :=

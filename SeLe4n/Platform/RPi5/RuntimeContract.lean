@@ -231,6 +231,15 @@ instance mmioAccessAllowed_decidable (st : SeLe4n.Model.SystemState) (addr : SeL
   simp only [mmioAccessAllowed, rpi5MachineConfig, rpi5MemoryMap]
   infer_instance
 
+/-- T6-F: RAM and MMIO device regions use disjoint `.kind` tags. The RAM check
+    filters on `kind == .ram` while the MMIO check filters on `kind == .device`,
+    so a region cannot satisfy both predicates simultaneously. Physical non-overlap
+    of regions is proven by `mmioRegionDisjoint_holds` in Board.lean. -/
+theorem mmioAccess_ram_kind_disjoint :
+    ∀ (r : SeLe4n.MemoryRegion),
+      (r.kind == .ram && r.kind == .device) = false := by
+  intro r; cases r.kind <;> decide
+
 /-- AG7-D / AK9-E: When `registerContextStableCheck` passes for a context-switch
     post-state, extract `currentBudgetPositive` from the budget-sufficiency
     conjunct. The budget check in `registerContextStableCheck` mirrors
@@ -296,5 +305,62 @@ unconditionally is `scheduler.current = none`.  This is not a silent bypass
 fail-closed (return `false` when the expected TCB / binding / condition is
 missing).
 -/
+
+/-- AN7-C: Conversely, when the check passes, either there is no current
+    thread OR the current thread's ObjId resolves to a TCB (every other
+    variant causes the raw check to fall to the `| _ => false` branch). -/
+theorem registerContextStableCheck_implies_tcb_present
+    (st st' : SeLe4n.Model.SystemState)
+    (hStable : registerContextStableCheck st st' = true) :
+    (st'.scheduler.currentOnCore bootCoreId) = none ∨
+    ∃ tid tcb,
+      (st'.scheduler.currentOnCore bootCoreId) = some tid ∧
+      st'.objects[tid.toObjId]? = some (.tcb tcb) := by
+  unfold registerContextStableCheck SystemState.getTcb? at hStable
+  cases hCur : (st'.scheduler.currentOnCore bootCoreId) with
+  | none => exact Or.inl rfl
+  | some tid =>
+    simp only [hCur] at hStable
+    cases hObj : st'.objects[tid.toObjId]? with
+    | none => simp only [hObj] at hStable; simp at hStable
+    | some o =>
+      simp only [hObj] at hStable
+      match o, hObj, hStable with
+      | .tcb tcb, hObj, _ => exact Or.inr ⟨tid, tcb, rfl, hObj⟩
+      | .endpoint _, _, hStable => simp at hStable
+      | .notification _, _, hStable => simp at hStable
+      | .cnode _, _, hStable => simp at hStable
+      | .vspaceRoot _, _, hStable => simp at hStable
+      | .untyped _, _, hStable => simp at hStable
+      | .schedContext _, _, hStable => simp at hStable
+
+/-- AN7-C: Dequeue-on-dispatch conjunct — when the check passes the current
+    thread is NOT on the boot core's run queue, read from its own run-queue
+    links (a runnable-queue membership would violate EDF dispatch semantics). -/
+theorem registerContextStableCheck_dequeue_on_dispatch
+    (st st' : SeLe4n.Model.SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : SeLe4n.Model.TCB)
+    (hCur : (st'.scheduler.currentOnCore bootCoreId) = some tid)
+    (hObj : st'.objects[tid.toObjId]? = some (.tcb tcb))
+    (hStable : registerContextStableCheck st st' = true) :
+    tcb.runCoreCode ≠ bootCoreId.val + 1 := by
+  unfold registerContextStableCheck SystemState.getTcb? at hStable
+  simp only [hCur, hObj, Bool.and_eq_true] at hStable
+  have h := hStable.1.1.1.1.2
+  simpa using h
+
+/-- AN7-C: Time-slice positivity conjunct — the dispatched TCB's time slice
+    is strictly positive. -/
+theorem registerContextStableCheck_timeSlice_positive
+    (st st' : SeLe4n.Model.SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : SeLe4n.Model.TCB)
+    (hCur : (st'.scheduler.currentOnCore bootCoreId) = some tid)
+    (hObj : st'.objects[tid.toObjId]? = some (.tcb tcb))
+    (hStable : registerContextStableCheck st st' = true) :
+    tcb.timeSlice > 0 := by
+  unfold registerContextStableCheck SystemState.getTcb? at hStable
+  simp only [hCur, hObj, Bool.and_eq_true] at hStable
+  have h := hStable.1.1.1.2
+  exact decide_eq_true_eq.mp h
 
 end SeLe4n.Platform.RPi5

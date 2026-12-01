@@ -92,6 +92,25 @@ theorem perCoreTimerTickStep_mappingStage (st : SystemState) (coreId : UInt64) :
   · rw [perCoreTimerTickStep_invalid_core st coreId hc]
     exact MappingStage.refl _
 
+/-- The reschedule interrupt's step. -/
+theorem perCoreRescheduleStep_mappingStage (st : SystemState) (coreId : UInt64) :
+    MappingStage st (perCoreRescheduleStep st coreId) := by
+  unfold perCoreRescheduleStep
+  split
+  · split
+    · rename_i hR; exact handleRescheduleSgiOnCore_mappingStage hR
+    · exact MappingStage.refl _
+  · exact MappingStage.refl _
+
+/-- WS-ZA ZA6.32: the interrupt step: seL4's `sendSignal` (the bound signal, the
+stash clear and the donation), then the mask, which writes no object. -/
+theorem interruptEntryStep_mappingStage (st : SystemState) (coreId intId : UInt64) :
+    MappingStage st (interruptEntryStep st coreId intId) :=
+  interruptEntryStep_of (P := MappingStage st) st coreId intId (.refl st) fun c _ _ =>
+    handleInterruptOnCore_of (P := MappingStage st) st c _
+      (fun _ h => h.trans (.of_objects_eq rfl)) (.refl st)
+      (fun ntfn _ _ => sendSignalOnCore_mappingStage)
+
 theorem dispatchVacatedCore_mappingStage (st : SystemState) (c : CoreId) :
     MappingStage st (PriorityInheritance.dispatchVacatedCore st c) := by
   unfold PriorityInheritance.dispatchVacatedCore
@@ -226,6 +245,14 @@ theorem saveCapturedTrapFrameAt_mappingStage (st : SystemState) (coreId : UInt64
   unfold Concurrency.saveCapturedTrapFrameAt
   split
   · exact saveCapturedTrapFrame_mappingStage st _ frame
+  · exact MappingStage.refl _
+
+theorem saveCapturedSyscallFrameAt_mappingStage (st : SystemState) (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) :
+    MappingStage st (Concurrency.saveCapturedSyscallFrameAt st coreId frame) := by
+  unfold Concurrency.saveCapturedSyscallFrameAt
+  split
+  · exact saveCapturedSyscallFrame_mappingStage st _ frame
   · exact MappingStage.refl _
 
 /-- The syscall trap-frame save writes thread registers and the core's
@@ -512,6 +539,32 @@ theorem perCoreTimerTickEntryState_mappingStage (coreId : UInt64)
     (((settleResidencyAt_mappingStage _ coreId).trans (activateThreadAt_mappingStage _ coreId)).trans
       (clearLedgers_mappingStage _))
 
+/-- **The reschedule entry's committed state keeps the mappings recorded** (the
+secondary core's first entry is this one). -/
+theorem perCoreRescheduleEntryState_mappingStage (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (st : SystemState) :
+    MappingStage st (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        ((rescheduleBracket coreId).run
+          (Concurrency.saveCapturedTrapFrameAt st coreId frame)).2 coreId) coreId))) :=
+  ((((saveCapturedTrapFrameAt_mappingStage st coreId frame).trans
+    (perCoreRescheduleStep_mappingStage _ coreId)).trans
+    (settleResidencyAt_mappingStage _ coreId)).trans (activateThreadAt_mappingStage _ coreId)).trans
+    (clearLedgers_mappingStage _)
+
+/-- WS-ZA ZA6.32: **the interrupt entry's committed state keeps the mappings
+recorded**. -/
+theorem interruptEntryState_mappingStage (coreId intId : UInt64)
+    (frame : Option Architecture.InFlightContext) (st : SystemState) :
+    MappingStage st (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (interruptEntryStep (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId intId)
+        coreId) coreId))) :=
+  ((((saveCapturedTrapFrameAt_mappingStage st coreId frame).trans
+    (interruptEntryStep_mappingStage _ coreId intId)).trans
+    (settleResidencyAt_mappingStage _ coreId)).trans (activateThreadAt_mappingStage _ coreId)).trans
+    (clearLedgers_mappingStage _)
+
 /-- The register spill, then the flow-checked delivery. -/
 theorem faultDeliveredState_mappingStage (lctx : LabelingContext) (st : SystemState)
     (f : Fault) (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (c : CoreId)
@@ -546,6 +599,16 @@ theorem faultEntryStep_mappingStage (lctx : LabelingContext) (st : SystemState)
     · exact MappingStage.refl _
   · exact MappingStage.refl _
 
+theorem unknownSyscallEntryStep_mappingStage (lctx : LabelingContext) (st : SystemState)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64) :
+    MappingStage st (unknownSyscallEntryStep lctx st ectx w coreId).2 := by
+  unfold unknownSyscallEntryStep
+  split
+  · split
+    · exact faultEntryDeliver_mappingStage lctx st _ (unknownSyscallContext ectx) w _
+    · exact MappingStage.refl _
+  · exact MappingStage.refl _
+
 /-- **The fault entry's committed state keeps the mappings recorded.** -/
 theorem faultEntryState_mappingStage (lctx : LabelingContext) (coreId : UInt64)
     (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
@@ -558,6 +621,61 @@ theorem faultEntryState_mappingStage (lctx : LabelingContext) (coreId : UInt64)
     (faultEntryStep_mappingStage lctx _ ectx w coreId)).trans
     (((settleResidencyAt_mappingStage _ coreId).trans (activateThreadAt_mappingStage _ coreId)).trans
       (clearLedgers_mappingStage _))
+
+/-- **The unknown-syscall entry's committed state keeps the mappings recorded.** -/
+theorem unknownSyscallEntryState_mappingStage (lctx : LabelingContext) (coreId : UInt64)
+    (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
+    (w : FaultRegisterWindow) (st : SystemState) :
+    MappingStage st (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (unknownSyscallEntryStep lctx
+        (Concurrency.saveCapturedSyscallFrameAt st coreId (some frame)) ectx w coreId).2
+        coreId) coreId))) :=
+  ((saveCapturedSyscallFrameAt_mappingStage st coreId (some frame)).trans
+    (unknownSyscallEntryStep_mappingStage lctx _ ectx w coreId)).trans
+    (((settleResidencyAt_mappingStage _ coreId).trans (activateThreadAt_mappingStage _ coreId)).trans
+      (clearLedgers_mappingStage _))
+
+/-- The lazy FP/SIMD switch writes the previous owner's saved FP context and the
+core's owner slot. -/
+theorem fpAccessOnCore_mappingStage (st : SystemState) (c : CoreId)
+    (live : Option FpContext) :
+    MappingStage st (Architecture.fpAccessOnCore st c live).2 := by
+  have hW : ∀ (s : SystemState) (o : SeLe4n.ThreadId) (ctx : FpContext),
+      MappingStage s (Architecture.writeFpContextToTcb s o ctx) := fun s o _ => by
+    unfold Architecture.writeFpContextToTcb
+    exact updateTcb_mappingStage _ _ _
+  have hSet : ∀ (s : SystemState) (t? : Option SeLe4n.ThreadId), MappingStage st s →
+      MappingStage st (Architecture.setFpOwner s c t?) := fun s _ h =>
+    h.trans (MappingStage.of_objects_eq (st := s) rfl)
+  unfold Architecture.fpAccessOnCore
+  split
+  · exact MappingStage.refl _
+  · split
+    · exact MappingStage.refl _
+    · split
+      · exact MappingStage.refl _
+      · split
+        · exact MappingStage.refl _
+        · dsimp only
+          apply hSet
+          split
+          · exact hW _ _ _
+          · exact MappingStage.refl _
+
+/-- **The FP/SIMD entry's committed state keeps the mappings recorded.** -/
+theorem fpAccessEntryState_mappingStage (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (live : Option FpContext)
+    (st : SystemState) :
+    MappingStage st (activateThreadAt (PriorityInheritance.settleResidencyAt (fpAccessEntryStep
+      (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId live).2 coreId) coreId) := by
+  refine (saveCapturedTrapFrameAt_mappingStage st coreId frame).trans ?_
+  refine MappingStage.trans ?_ (activateThreadAt_mappingStage _ coreId)
+  refine MappingStage.trans ?_ (settleResidencyAt_mappingStage _ coreId)
+  unfold fpAccessEntryStep
+  split
+  · exact MappingStage.refl _
+  · exact (fpAccessOnCore_mappingStage _ _ live).trans (dispatchVacatedCore_mappingStage _ _)
 
 /-! ### The bookkeeping, through every kernel entry
 
@@ -580,6 +698,75 @@ theorem syscallDispatchEntryState_preserves_bookkeepingAgrees (ctx : LabelingCon
           (Architecture.saveCapturedSyscallFrame st e frame) bytes n)).2).bookkeepingAgrees :=
   (syscallDispatchEntryState_mappingStage ctx e trapped frame bytes n st
     (MappingArmPremises.of_kernelRecordsSound hB hR)).bookkeeping
+    (objects_invExt_of_capabilityInvariantBundle _ hB.2.1) hB.bookkeepingAgrees
+
+/-- **The timer entry keeps the bookkeeping in agreement with the objects.** -/
+theorem perCoreTimerTickEntryState_preserves_bookkeepingAgrees (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (st : SystemState)
+    (hB : Architecture.proofLayerInvariantBundle st) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        ((timerTickBracket coreId).run
+          (Concurrency.saveCapturedTrapFrameAt st coreId frame)).2 coreId) coreId))).bookkeepingAgrees :=
+  (perCoreTimerTickEntryState_mappingStage coreId frame st).bookkeeping
+    (objects_invExt_of_capabilityInvariantBundle _ hB.2.1) hB.bookkeepingAgrees
+
+/-- **The reschedule entry keeps the bookkeeping in agreement with the objects.** -/
+theorem perCoreRescheduleEntryState_preserves_bookkeepingAgrees (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (st : SystemState)
+    (hB : Architecture.proofLayerInvariantBundle st) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        ((rescheduleBracket coreId).run
+          (Concurrency.saveCapturedTrapFrameAt st coreId frame)).2 coreId) coreId))).bookkeepingAgrees :=
+  (perCoreRescheduleEntryState_mappingStage coreId frame st).bookkeeping
+    (objects_invExt_of_capabilityInvariantBundle _ hB.2.1) hB.bookkeepingAgrees
+
+/-- **The interrupt entry keeps the bookkeeping in agreement with the objects.** -/
+theorem interruptEntryState_preserves_bookkeepingAgrees (coreId intId : UInt64)
+    (frame : Option Architecture.InFlightContext) (st : SystemState)
+    (hB : Architecture.proofLayerInvariantBundle st) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (interruptEntryStep (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId intId)
+        coreId) coreId))).bookkeepingAgrees :=
+  (interruptEntryState_mappingStage coreId intId frame st).bookkeeping
+    (objects_invExt_of_capabilityInvariantBundle _ hB.2.1) hB.bookkeepingAgrees
+
+/-- **The fault entry keeps the bookkeeping in agreement with the objects.** -/
+theorem faultEntryState_preserves_bookkeepingAgrees (lctx : LabelingContext) (coreId : UInt64)
+    (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
+    (w : FaultRegisterWindow) (st : SystemState)
+    (hB : Architecture.proofLayerInvariantBundle st) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (faultEntryStep lctx (Concurrency.saveCapturedTrapFrameAt st coreId (some frame)) ectx w
+          coreId).2 coreId) coreId))).bookkeepingAgrees :=
+  (faultEntryState_mappingStage lctx coreId frame ectx w st).bookkeeping
+    (objects_invExt_of_capabilityInvariantBundle _ hB.2.1) hB.bookkeepingAgrees
+
+/-- **The unknown-syscall entry keeps the bookkeeping in agreement with the
+objects.** -/
+theorem unknownSyscallEntryState_preserves_bookkeepingAgrees (lctx : LabelingContext)
+    (coreId : UInt64) (frame : Architecture.InFlightContext)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (st : SystemState)
+    (hB : Architecture.proofLayerInvariantBundle st) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (unknownSyscallEntryStep lctx
+        (Concurrency.saveCapturedSyscallFrameAt st coreId (some frame)) ectx w coreId).2
+        coreId) coreId))).bookkeepingAgrees :=
+  (unknownSyscallEntryState_mappingStage lctx coreId frame ectx w st).bookkeeping
+    (objects_invExt_of_capabilityInvariantBundle _ hB.2.1) hB.bookkeepingAgrees
+
+/-- **The FP/SIMD entry keeps the bookkeeping in agreement with the objects.** -/
+theorem fpAccessEntryState_preserves_bookkeepingAgrees (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (live : Option FpContext)
+    (st : SystemState) (hB : Architecture.proofLayerInvariantBundle st) :
+    (activateThreadAt (PriorityInheritance.settleResidencyAt (fpAccessEntryStep
+      (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId live).2 coreId)
+      coreId).bookkeepingAgrees :=
+  (fpAccessEntryState_mappingStage coreId frame live st).bookkeeping
     (objects_invExt_of_capabilityInvariantBundle _ hB.2.1) hB.bookkeepingAgrees
 
 end SeLe4n.Kernel

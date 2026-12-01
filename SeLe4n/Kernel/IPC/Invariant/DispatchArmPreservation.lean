@@ -857,6 +857,28 @@ theorem cspaceInsertSlot_preserves_ipcInvariantFull
   exact ipcInvariantFull_of_readViewAgreement hView hCodes
     hBadge.2 hInv
 
+/-- Success shape of `cspaceDeleteSlotCore`: the object at the address held
+slots, the post-state holds it with the slot emptied, off-key objects, the
+scheduler and the store invariant are untouched.
+
+The store invariant is a conjunct rather than a separate lemma because the
+revocation fold (`v0.35.190`) needs it *between* iterations: each
+`cspaceDeleteSlotCore` takes `st.objects.invExt` as a hypothesis, so a fold over
+descendants has to carry it forward from the step that just ran. -/
+theorem cspaceDeleteSlotCore_shape
+    (st st' : SystemState) (addr : CSpaceAddr)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceDeleteSlotCore addr st = .ok ((), st')) :
+    ∃ o : KernelObject, st.objects[addr.cnode]? = some o ∧ o.holdsSlots = true ∧
+      st'.objects[addr.cnode]? = some (o.removeSlotCap addr.slot) ∧
+      (∀ oid : SeLe4n.ObjId, oid ≠ addr.cnode → st'.objects[oid]? = st.objects[oid]?) ∧
+      st'.scheduler = st.scheduler ∧ st'.objects.invExt := by
+  obtain ⟨o, hO, hH, hS⟩ := cspaceDeleteSlotCore_ok hStep
+  exact ⟨o, hO, hH, storeObject_objects_eq st st' _ _ hObjInv hS,
+    fun oid hNe => storeObject_objects_ne st st' _ oid _ hNe hObjInv hS,
+    storeObject_scheduler_eq st st' _ _ hS,
+    storeObject_preserves_objects_invExt st st' _ _ hObjInv hS⟩
+
 /-- `cspaceDeleteSlotCore` preserves the whole bundle: removal shrinks the
 slots' contents, so the badge clause carries from the pre-state; a thread's
 emptied space slot moves no field the bundle reads. -/
@@ -975,6 +997,69 @@ eighteen object conjuncts), a CDT-field update (which the bundle does not read
 at all), or the in-flight sweep's `pendingMessage` rewrite — and that last one is
 the only place the bundle has something to say, which is why it gets a frame of
 its own rather than riding the read view. -/
+
+/-- Success shape of `cspaceRevoke`: the target CNode existed, the post-state
+holds it with the revoked siblings filtered out, and off-key objects, the
+scheduler and the store invariant are untouched. -/
+private theorem cspaceRevoke_shape
+    (st st' : SystemState) (addr : CSpaceAddr)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceRevoke addr st = .ok ((), st')) :
+    ∃ (cn : CNode) (parent : Capability) (stS : SystemState),
+      st' = detachRevokedSlots stS addr.cnode cn addr.slot parent.target ∧
+      st.objects[addr.cnode]? = some (.cnode cn) ∧
+      stS.objects[addr.cnode]? = some (.cnode (cn.revokeTargetLocal addr.slot parent.target)) ∧
+      (∀ oid : SeLe4n.ObjId, oid ≠ addr.cnode → stS.objects[oid]? = st.objects[oid]?) ∧
+      stS.scheduler = st.scheduler ∧ stS.objects.invExt := by
+  obtain ⟨parent, cn, stS, _, hCn, hStore, rfl⟩ := cspaceRevoke_ok_decompose addr st st' hStep
+  have hPre : st.objects[addr.cnode]? = some (.cnode cn) := by
+    unfold SystemState.getCNode? at hCn
+    split at hCn <;> simp_all
+  exact ⟨cn, parent, stS, rfl, hPre,
+    storeObject_objects_eq st stS addr.cnode _ hObjInv hStore,
+    fun oid hNe => storeObject_objects_ne st stS addr.cnode oid _ hNe hObjInv hStore,
+    storeObject_scheduler_eq st stS addr.cnode _ hStore,
+    storeObject_preserves_objects_invExt st stS addr.cnode _ hObjInv hStore⟩
+
+/-- `cspaceRevoke` preserves the bundle: local revocation only *removes* slots
+(`CNode.lookup_revokeTargetLocal_sub`), so the badge clause carries from the
+pre-state exactly as it does across the delete. -/
+theorem cspaceRevoke_preserves_ipcInvariantFull
+    (st st' : SystemState) (addr : CSpaceAddr)
+    (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
+    (hStep : cspaceRevoke addr st = .ok ((), st')) :
+    ipcInvariantFull st' := by
+  obtain ⟨cn, parent, stS, rfl, hPre, hAt, hNe, hSched, hInvS⟩ :=
+    cspaceRevoke_shape st st' addr hObjInv hStep
+  refine ipcInvariantFull_of_agreeOffDerivationLinks
+    (detachRevokedSlots_agree hInvS _ _ _ _).1 ?_
+  have hView := ipcReadViewAgreement.of_single_inert_write hNe
+    (by rw [hPre]; trivial) (by rw [hAt]; trivial)
+  have hCodes := sameNotificationBindings.of_single_inert_write hNe
+    (by rw [hPre]; trivial) (by rw [hAt]; trivial)
+  have hBack : ∀ (tid : SeLe4n.ThreadId) (tcb' : TCB),
+      stS.objects[tid.toObjId]? = some (.tcb tcb') →
+      ∃ tcb, st.objects[tid.toObjId]? = some (.tcb tcb) ∧
+        tcb.ipcState = tcb'.ipcState ∧ tcb.schedContextBinding = tcb'.schedContextBinding := by
+    intro tid tcb' h
+    by_cases hK : tid.toObjId = addr.cnode
+    · rw [hK, hAt] at h
+      exact absurd (Option.some.inj h) (fun hx => KernelObject.noConfusion hx)
+    · rw [hNe _ hK] at h
+      exact ⟨tcb', h, rfl, rfl⟩
+  have hCap : capabilityBadgesWellFormed stS := by
+    intro oid cn' slot cap badge hCn hLk hB
+    by_cases hK : oid = addr.cnode
+    · rw [hK, hAt] at hCn
+      obtain rfl : KernelObject.cnode (cn.revokeTargetLocal addr.slot parent.target) = cn' := Option.some.inj hCn
+      simp only [KernelObject.slotCap] at hLk
+      exact hInv.badgeWellFormed.2 addr.cnode (.cnode cn) slot cap badge (hK ▸ hPre)
+        (CNode.lookup_revokeTargetLocal_sub cn addr.slot parent.target slot cap
+          (CNode.slotsUnique_holds cn) hLk) hB
+    · rw [hNe _ hK] at hCn
+      exact hInv.badgeWellFormed.2 oid cn' slot cap badge hCn hLk hB
+  exact ipcInvariantFull_of_readViewAgreement hView hCodes
+    hCap hInv
 
 /-- Inversion of a successful `toNonNull?`: the promoted value is the input. -/
 private theorem toNonNull?_val_eq {cap : Capability} {capNN : NonNullCap}
@@ -2006,6 +2091,25 @@ theorem preemptCurrentOnCore_noop_of_prev_no_tcb (st : SystemState) (c : CoreId)
   rw [hCur]
   dsimp only
   rw [if_neg hne, SystemState.getTcbWitnessed?_eq_none hNo]
+
+/-- The preempted `current` thread is on the core's queue afterwards. -/
+theorem preemptCurrentOnCore_prev_mem (st : SystemState) (c : CoreId)
+    (incoming prev : SeLe4n.ThreadId) (ptcb : TCB)
+    (hCur : st.scheduler.currentOnCore c = some prev)
+    (hne : ¬(prev == incoming) = true)
+    (hPT : st.getTcb? prev = some ptcb) (hObjInv : st.objects.invExt)
+    (hAdm : st.runEnqueueAdmits c prev = true) :
+    prev ∈ (preemptCurrentOnCore st c incoming).scheduler.runQueueOnCore c := by
+  unfold preemptCurrentOnCore
+  rw [hCur]
+  dsimp only
+  rw [if_neg hne, SystemState.getTcbWitnessed?_eq_some hPT]
+  dsimp only
+  rw [SystemState.runEnqueueOnCore_runQueueOnCore_self _ (by
+    rw [SystemState.runEnqueueAdmits_rewriteObject_tcb
+      (t' := { ptcb with registerContext := st.machine.regsOnCore c }) _ hObjInv hPT rfl]
+    exact hAdm)]
+  exact (RunQueue.mem_insert _ _ _ _).mpr (Or.inr rfl)
 
 /-- `switchToThreadOnCore` preserves the whole bundle.  Objects move only in
 the preempt stage; the queue removal and the incoming context restore write
@@ -4113,6 +4217,20 @@ theorem retireFinalObject_preserves_ipcInvariantFull (ec : Concurrency.CoreId)
   exact ⟨ipcInvariantFull_of_memoryKindWrite
     (hW.memoryKindOrAbsent (eraseRetiredObject_not_passive st x hObjInv)) h0, hExt⟩
 
+/-- The finalising delete keeps the object table well formed. -/
+theorem cspaceDeleteSlotFinalising_preserves_objects_invExt
+    (ec : Concurrency.CoreId) (addr : CSpaceAddr) (st st' : SystemState)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceDeleteSlotFinalising ec addr st = .ok ((), st')) :
+    st'.objects.invExt := by
+  obtain ⟨st1, st2, hD, hF, rfl⟩ := cspaceDeleteSlotFinalising_ok ec addr st st' hStep
+  have h2 := (finaliseDestroyedCapabilities_ok_frame ec _ _ st1 st2
+      (cspaceDeleteSlot_preserves_objects_invExt st st1 addr hObjInv hD) hF).1
+  rcases retireFinalisedObject_cases ec (slotRetireTarget st addr.cnode addr.slot)
+      (slotRetireRecorder st addr.cnode addr.slot) st2 with ⟨_, hR⟩ | ⟨_, hR⟩ <;> rw [hR]
+  · rw [retireIrqNode_objects]; exact h2
+  · exact (retireFinalObject_frame ec _ _ _ (finaliseReleased_frame _ st2 h2).invExt).1
+
 /-- **WS-ZA ZA5.4 part 14: every object a carve makes is pristine** — a thread
 unblocked, unqueued, unbound and with empty space slots, an endpoint with both
 queues empty, a notification idle with no waiter and no badge, a reply with no
@@ -4190,10 +4308,250 @@ theorem untypedRetypeObject_preserves_ipcInvariantFull
           vspaceRootCapability, pageTableCapability, kernelObjectCapability] at hb)
       hIns)
 
+/-- A fully descheduled thread occupies no core, so the destroy sweep's
+per-core step is the literal identity. -/
+private theorem removeRunnableFromAllCores_id_of_descheduled
+    (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hRQ : ∀ c : CoreId, st.queuedOn c tid = false)
+    (hCur : ∀ c : CoreId, st.scheduler.currentOnCore c ≠ some tid) :
+    removeRunnableFromAllCores st tid = st := by
+  have hstep : ∀ c : CoreId, removeRunnableStepOnCore tid st c = st := by
+    intro c
+    unfold removeRunnableStepOnCore
+    have hOcc : threadOccupiesCore st tid c = false := by
+      unfold threadOccupiesCore
+      rw [hRQ c, Bool.false_or, beq_eq_false_iff_ne]
+      exact hCur c
+    rw [hOcc]
+    simp
+  unfold removeRunnableFromAllCores
+  generalize SeLe4n.Kernel.Concurrency.allCores = cs
+  induction cs with
+  | nil => rfl
+  | cons c cs ih => rw [List.foldl_cons, hstep c]; exact ih
+
 -- `v0.35.164`: `cleanupDonatedSchedContext_ok_of_not_donated` is gone — the
 -- pipeline's first step is `cancelDonationArmOnCore`, which dispatches on the
 -- target's own binding, so the pack's two clauses reduce it to the identity
 -- directly (`cancelDonationArmOnCore_of_unbound`).
+
+/-- A thread with no queue links needs no splice — the patch is the identity. -/
+private theorem spliceOutMidQueueNode_id_of_unlinked
+    (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hLinks : ∀ tcbX : TCB, lookupTcb st tid = some tcbX →
+      tcbX.queuePrev = none ∧ tcbX.queueNext = none) :
+    spliceOutMidQueueNode st tid = st := by
+  unfold spliceOutMidQueueNode
+  cases hLk : lookupTcb st tid with
+  | none => rfl
+  | some tcbX =>
+      obtain ⟨hPrev, hNext⟩ := hLinks tcbX hLk
+      simp only [hPrev, hNext]
+
+/-- No endpoint boundary slot holds the victim, so the boundary sweep is the
+literal identity. -/
+private theorem removeFromAllEndpointQueues_id_of_unqueued
+    (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hObjInv : st.objects.invExt)
+    (hLinks : ∀ tcbX : TCB, lookupTcb st tid = some tcbX →
+      tcbX.queuePrev = none ∧ tcbX.queueNext = none)
+    (hBoundary : ∀ (oid : SeLe4n.ObjId) (ep : Endpoint),
+      st.objects[oid]? = some (.endpoint ep) →
+      ep.sendQ.head ≠ some tid ∧ ep.sendQ.tail ≠ some tid ∧
+      ep.receiveQ.head ≠ some tid ∧ ep.receiveQ.tail ≠ some tid) :
+    removeFromAllEndpointQueues st tid = st := by
+  unfold removeFromAllEndpointQueues
+  rw [spliceOutMidQueueNode_id_of_unlinked st tid hLinks]
+  exact RobinHood.RHTable.fold_preserves_of_lookup st.objects st _ (· = st) hObjInv rfl
+    (fun acc oid obj hGet hAcc => by
+      rw [hAcc]
+      cases obj with
+      | endpoint ep =>
+          have hEp : st.objects[oid]? = some (.endpoint ep) := by
+            rw [RHTable_getElem?_eq_get?]; exact hGet
+          obtain ⟨h1, h2, h3, h4⟩ := hBoundary oid ep hEp
+          have hG : (ep.sendQ.head == some tid || ep.sendQ.tail == some tid
+              || ep.receiveQ.head == some tid || ep.receiveQ.tail == some tid) = false := by
+            simp only [Bool.or_eq_false_iff, beq_eq_false_iff_ne]
+            exact ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩
+          simp only [SystemState.getEndpointWitnessed?_eq_some
+            ((SystemState.getEndpoint?_eq_some_iff st oid ep).mpr hEp), hG]
+          rfl
+      | tcb _ | notification _ | cnode _ | vspaceRoot _ | untyped _
+      | schedContext _ | reply _ | frame _ | pageTable _ => rfl)
+
+/-- The victim waits on no notification, so the wait-list removal is the
+literal identity: it reads the queue the victim's own state names, and there
+is none. -/
+private theorem removeFromNotificationWaitQueue_id_of_no_waits
+    (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hNoWait : ∀ tcb : TCB, st.getTcb? tid = some tcb →
+      ∀ oid : SeLe4n.ObjId, tcb.ipcState ≠ .blockedOnNotification oid) :
+    removeFromNotificationWaitQueue st tid = st := by
+  unfold removeFromNotificationWaitQueue
+  cases hT : st.getTcb? tid with
+  | none => rfl
+  | some tcb =>
+    simp only
+    cases hS : tcb.ipcState with
+    | blockedOnNotification oid => exact absurd hS (hNoWait tcb hT oid)
+    | _ => rfl
+
+-- `v0.35.164`: `cleanupDonatedSchedContext_ok_of_not_donated` is gone — the
+-- pipeline's first step is `cancelDonationArmOnCore`, which dispatches on the
+-- target's own binding, so the pack's two clauses reduce it to the identity
+-- directly (`cancelDonationArmOnCore_of_unbound`).
+
+/-- Under the detachment pack the whole TCB reference sweep is the literal
+identity, on any state sharing the pre-state's objects and scheduler. -/
+private theorem cleanupTcbReferences_id_of_detached
+    (st : SystemState) (target : SeLe4n.ObjId) (tcb : TCB)
+    (hObjInv : st.objects.invExt)
+    (hObj : st.objects[target]? = some (.tcb tcb))
+    (hDet : retypeTargetDetached st target)
+    (stX : SystemState) (hO : stX.objects = st.objects) (hS : stX.scheduler = st.scheduler) :
+    cleanupTcbReferences stX tcb.tid = stX := by
+  have hLkT : ∀ tcbX : TCB, lookupTcb stX tcb.tid = some tcbX → tcbX = tcb := by
+    intro tcbX hLk
+    unfold lookupTcb SystemState.getTcb? at hLk
+    split at hLk
+    · cases hLk
+    · rw [hO, hDet.tcbSelfId tcb hObj, hObj] at hLk
+      simp only [Option.some.injEq] at hLk
+      exact hLk.symm
+  unfold cleanupTcbReferences
+  dsimp only
+  rw [removeRunnableFromAllCores_id_of_descheduled stX tcb.tid
+    (fun c => by
+      rw [(SystemState.RunCoresAgree.of_objects hO).queuedOn]
+      exact (hDet.tcbDescheduled tcb hObj c).2.1)
+    (fun c => by rw [hS]; exact (hDet.tcbDescheduled tcb hObj c).2.2)]
+  rw [removeFromAllEndpointQueues_id_of_unqueued stX tcb.tid (hO ▸ hObjInv)
+    (fun tcbX hLk => by
+      obtain rfl := hLkT tcbX hLk
+      exact ⟨hDet.tcbNoPrev tcbX hObj, hDet.tcbNoNext tcbX hObj⟩)
+    (fun oid ep hEp => by
+      rw [hO] at hEp
+      have hSelf := hDet.tcbSelfId tcb hObj
+      refine ⟨?_, ?_, ?_, ?_⟩ <;>
+        · intro hBad
+          first
+            | exact hDet.notHead oid ep tcb.tid hEp (Or.inl hBad) hSelf
+            | exact hDet.notHead oid ep tcb.tid hEp (Or.inr hBad) hSelf
+            | exact hDet.notTail oid ep tcb.tid hEp (Or.inl hBad) hSelf
+            | exact hDet.notTail oid ep tcb.tid hEp (Or.inr hBad) hSelf)]
+  exact removeFromNotificationWaitQueue_id_of_no_waits stX tcb.tid
+    (fun tcbX hLk => by
+      have hRaw := (SystemState.getTcb?_eq_some_iff stX tcb.tid tcbX).mp hLk
+      rw [hO, hDet.tcbSelfId tcb hObj, hObj] at hRaw
+      cases hRaw
+      exact hDet.tcbNotWaiter _ hObj)
+
+/-- Under the detachment pack a successful pre-retype cleanup changes neither
+the object store nor the scheduler, up to derivation-link words: the sweeps are
+identities, the reservation arm is the identity (the pack refuses a bound or
+donated target, `v0.35.164`), the CDT writes are outside the
+bundle's read set, and a CNode target's slots leave the tree through a run of
+link writes (`linkReach`) from a state with the pre-state's objects. -/
+theorem lifecyclePreRetypeCleanup_detached_frame
+    (st stClean : SystemState) (target : SeLe4n.ObjId) (currentObj newObj : KernelObject)
+    (hObjInv : st.objects.invExt)
+    (hObj : st.objects[target]? = some currentObj)
+    (hDet : retypeTargetDetached st target)
+    (hStep : lifecyclePreRetypeCleanup st target currentObj newObj = .ok stClean) :
+    ∃ stM : SystemState, stM.objects = st.objects ∧ stM.scheduler = st.scheduler ∧
+      stM.machine = st.machine ∧ SystemState.linkReach stM stClean := by
+  unfold lifecyclePreRetypeCleanup at hStep
+  cases currentObj with
+  | tcb tcb =>
+      have hCur : threadHeldOnSomeCore st tcb.tid = false := by
+        have hC : threadCurrentOnSomeCore st tcb.tid = false := by
+          unfold threadCurrentOnSomeCore
+          simp only [List.any_eq_false, beq_iff_eq]
+          intro c _
+          exact (hDet.tcbDescheduled tcb hObj c).2.2
+        have hF : st.machine.fpOwnedOnSomeCore tcb.tid = false :=
+          (MachineState.fpOwnedOnSomeCore_eq_false_iff _ _).mpr (hDet.tcbFpReleased tcb hObj)
+        have hR : st.machine.residentOnSomeCore tcb.tid = false :=
+          (MachineState.residentOnSomeCore_eq_false_iff _ _).mpr
+            (hDet.tcbResidencyReleased tcb hObj)
+        simp [threadHeldOnSomeCore, hC, hF, hR]
+      -- `v0.35.164`: the pack puts the target on the identity arm of the destroy
+      -- path's reservation dispatcher — neither `.donated` nor `.bound`.
+      have hB : tcb.schedContextBinding = .unbound := by
+        cases hB' : tcb.schedContextBinding with
+        | unbound => rfl
+        | bound scId => exact absurd hB' (hDet.tcbNotBound tcb hObj scId)
+        | donated scId owner => exact absurd hB' (hDet.tcbNotDonated tcb hObj scId owner)
+      simp only [hCur, Bool.false_eq_true, if_false,
+        cancelDonationArmOnCore_of_unbound st tcb.tid tcb hB] at hStep
+      -- WS-ZA ZA6.6: the yield steps write nothing — the target holds no
+      -- context (`hB`), so the unbind completes nothing, and has yielded to
+      -- none (`tcbYieldUnlinked`), so the suspend's cancel clears nothing.
+      have h0 : tcb.scBindingScCode = 0 := by
+        rcases hc : tcb.scBindingScCode with _ | n
+        · rfl
+        · exfalso
+          simp only [TCB.schedContextBinding, hc, SeLe4n.Kernel.SchedContextBinding.ofCodes] at hB
+          split at hB <;> cases hB
+      have hC0 : completeHeldYield st tcb.scBindingScCode = st := by rw [h0]; rfl
+      rw [hC0, cleanupTcbReferences_id_of_detached st target tcb hObjInv hObj hDet
+        st rfl rfl] at hStep
+      have hY : cancelYieldTo st tcb.tid = st := by
+        unfold cancelYieldTo
+        split
+        · rename_i t hT
+          have hT' := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
+          rw [hDet.tcbSelfId tcb hObj, hObj] at hT'
+          cases hT'
+          rw [hDet.tcbYieldUnlinked tcb hObj]
+        · rfl
+      rw [hY] at hStep
+      split at hStep
+      · contradiction
+      · cases hStep
+        obtain ⟨cdt, hReach⟩ := detachTcbSlots_shape st target
+        exact ⟨{ st with cdt := cdt }, rfl, rfl, rfl, hReach⟩
+  | endpoint ep =>
+      cases hStep
+      exact ⟨_, rfl, rfl, rfl, .refl _⟩
+  | cnode cn =>
+      simp only at hStep
+      split at hStep
+      · contradiction
+      · cases hStep
+        obtain ⟨cdt, h⟩ := detachCNodeSlots_shape st target cn
+        exact ⟨{ st with cdt := cdt }, rfl, rfl, rfl, h⟩
+  | reply r =>
+      simp only at hStep
+      split at hStep
+      · contradiction
+      · cases hStep
+        exact ⟨_, rfl, rfl, rfl, .refl _⟩
+  | notification n =>
+      cases hStep
+      exact ⟨_, rfl, rfl, rfl, .refl _⟩
+  | untyped _ | vspaceRoot _ =>
+      -- WS-BP BP7.1 slice 4: an untyped target is refused, as a frame is;
+      -- `v0.36.35`: and so is a VSpace root.
+      cases hStep
+  | frame _ | pageTable _ =>
+      -- WS-BP BP7.1: a frame target is refused, so there is no `.ok` step.
+      cases hStep
+  | schedContext sc =>
+      -- `v0.35.165`: this arm is now UNREACHABLE under the pack, and that is the
+      -- honest discharge rather than an accident of the arm being the identity.
+      -- `notSc` says the target holds no scheduling context at all — the retype
+      -- payoff's contract is that the caller revoked, suspended, cancelled and
+      -- unbound first — while this arm fires exactly when it does.  Since
+      -- `v0.35.165` the arm also releases the binding a context still holds, so
+      -- it writes a TCB and a replenish queue and the old identity discharge
+      -- would be false.
+      exact absurd hObj (hDet.notSc sc)
+
+-- ============================================================================
+-- §15  TCB lifecycle arms (`.tcbResume`, `.tcbSuspend`)
+-- ============================================================================
 
 -- ============================================================================
 -- §15  TCB lifecycle arms (`.tcbResume`, `.tcbSuspend`)
@@ -4770,6 +5128,20 @@ theorem cancelBoundDonationOnCore_view_preserves_ipcInvariantFull
           (by simp; exact fun h => hNeT h.symm) hObjInv1]
         rw [RobinHood.RHTable.getElem?_insert_ne _ scId.toObjId oid _
           (by simp; exact fun h => hNeS h.symm) hObjInv]
+
+/-- The bound-donation cancel on the stored TCB itself
+(`cancelBoundDonationOnCore_view_preserves_ipcInvariantFull` with the view the
+TCB). -/
+theorem cancelBoundDonationOnCore_preserves_ipcInvariantFull
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
+    (hStored : st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hBack : ∀ scId, tcb.schedContextBinding = .bound scId → ∃ sc : SchedContext,
+      st.objects[scId.toObjId]? = some (.schedContext sc) ∧ sc.boundThread = some tid)
+    (hStep : cancelBoundDonationOnCore st tid tcb = .ok st') :
+    ipcInvariantFull st' :=
+  cancelBoundDonationOnCore_view_preserves_ipcInvariantFull st st' tid tcb tcb hObjInv
+    hInv hStored hBack hStep
 
 /-- The suspend tail's clear-and-deactivate stage: pending-state clear
 (pointwise inert on a quiescent victim) then the `threadState := .Inactive`

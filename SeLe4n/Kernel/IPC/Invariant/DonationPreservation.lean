@@ -1661,6 +1661,24 @@ theorem donateSchedContext_notificationLinksKept
   have a5 : NotificationLinksKept st' s4 := .of_objects_eq (by rw [hEq])
   exact a5.trans (a4.trans (a3.trans (a2.trans a1)))
 
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and the donation push writes no CDT
+table. -/
+theorem donateSchedContext_cdt_eq
+    (st st' : SystemState) (clientTid serverTid : SeLe4n.ThreadId)
+    (clientScId : SeLe4n.SchedContextId)
+    (h : donateSchedContext st clientTid serverTid clientScId = .ok st') :
+    st'.cdt = st.cdt := by
+  obtain ⟨_, _, _, _, _, _, s1, s2, s3, s4, _, _, _, _, hS1, hS2, _, hS3, _, hS4, hEq⟩ :=
+    donateSchedContext_ok_storeChain st st' clientTid serverTid clientScId h
+  have e1 : s1.cdt = st.cdt :=
+    storeObject_cdt_eq _ _ _ _ hS1
+  have e2 := storeDonationFramePush_cdt_eq hS2
+  have e3 : s3.cdt = s2.cdt :=
+    storeObject_cdt_eq _ _ _ _ hS3
+  have e4 : s4.cdt = s3.cdt :=
+    storeObject_cdt_eq _ _ _ _ hS4
+  rw [show st'.cdt = s4.cdt by rw [hEq], e4, e3, e2, e1]
+
 /-- WS-RR RR2.6: `applyCallDonation` preserves the object store's extended
 invariant — the no-op arm trivially, the donating arm through
 `donateSchedContext`. -/
@@ -1715,6 +1733,17 @@ theorem applyCallDonation_kindPreservingWrite
       exact donateSchedContext_kindPreservingWrite st st' callerVtid.val receiverVtid.val scId
         hObjInv h
 
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and it writes no CDT table. -/
+theorem applyCallDonation_cdt_eq
+    (st st' : SystemState) (callerVtid receiverVtid : SeLe4n.ValidThreadId)
+    (h : applyCallDonation st callerVtid receiverVtid = .ok st') :
+    st'.cdt = st.cdt := by
+  cases hSc : callDonationSchedContext? st callerVtid.val receiverVtid.val with
+  | none => rw [applyCallDonation_characterisation, hSc] at h; cases h; exact rfl
+  | some scId =>
+      rw [applyCallDonation_characterisation, hSc] at h
+      exact donateSchedContext_cdt_eq st st' callerVtid.val receiverVtid.val scId h
+
 /-- **WS-RR RR8.16** (`v0.35.200`): and the cross-core form — the SM5.H
 replenishment migration writes release-queue links only, so the object relation
 and both CDT frames are the single-core facts. -/
@@ -1731,6 +1760,19 @@ theorem applyCallDonationOnCore_kindPreservingWrite
   · exact hW1
   · exact hW1.trans (SystemState.objectsAgreeOffSchedulerLinks.of_releaseLinks
       (migrateSchedContextReplenishment_agree _ _ _ _)).kindPreserving
+
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and neither CDT table. -/
+theorem applyCallDonationOnCore_cdt_eq
+    (st st'' : SystemState) (callerVtid receiverVtid : SeLe4n.ValidThreadId)
+    (donorHome doneeHome : CoreId)
+    (h : applyCallDonationOnCore st callerVtid receiverVtid donorHome doneeHome = .ok st'') :
+    st''.cdt = st.cdt := by
+  obtain ⟨st1, hDon, harm⟩ := applyCallDonationOnCore_ok_decompose st st'' callerVtid receiverVtid
+    donorHome doneeHome h
+  have e1 := applyCallDonation_cdt_eq st st1 callerVtid receiverVtid hDon
+  rcases harm with ⟨_, hEq⟩ | ⟨scId, _, hEq⟩ <;> subst hEq
+  · exact e1
+  · exact (migrateSchedContextReplenishment_cdt _ _ _ _).trans e1
 
 /-- WS-RR RR2.5: `applyCallDonation` establishes the read agreement — the no-op
 arm reflexively, the donating arm through `donateSchedContext`. -/
@@ -2085,6 +2127,36 @@ theorem ipcInvariantFull_runEnqueueOnCore (S : SystemState) (c : CoreId)
   · exact ipcInvariantFull_runEnqueueAdmitted S c t p h0
   · exact h0
 
+/-- WS-RR RR2.6: `applyReplyDonation` preserves the object store's extended
+invariant — the return through `returnDonatedSchedContext`, the deschedule
+through `removeRunnable`, which writes no object. -/
+theorem applyReplyDonation_preserves_objects_invExt
+    (st st'' : SystemState) (rid : SeLe4n.ReplyId) (targetVtid : SeLe4n.ValidThreadId)
+    (hObjInv : st.objects.invExt)
+    (h : applyReplyDonation st rid targetVtid = .ok st'') :
+    st''.objects.invExt := by
+  rcases applyReplyDonation_ok_decompose st st'' rid targetVtid h with
+    ⟨_, hEq⟩ | ⟨scId, holderVtid, newOwner?, st', _, _, hR, hEq⟩ | ⟨_, _, _, _, _, _, hK⟩
+  · exact popUnheldReplyHead_objects_invExt hObjInv hEq
+  · rw [hEq]
+    refine removeRunnable_objects_invExt _ _ ?_
+    exact SchedContextOps.settleReturnedContext_objects_invExt _ _ _
+      (returnDonatedSchedContext_preserves_objects_invExt st st' holderVtid.val scId
+        targetVtid.val hObjInv newOwner? hR)
+  · exact keepDonatedSchedContext_objects_invExt hObjInv hK
+
+
+-- ============================================================================
+-- §8  WS-RR RR2.6 — the cross-core priority-inheritance chain walk
+-- ============================================================================
+--
+-- Moved here from the staged `IPC/CrossCore/DispatchInvariant.lean` during the
+-- RR2 closure audit: nothing in these three theorems reads a staged surface —
+-- the boost is `Scheduler/PriorityInheritance/Propagate.lean` and the driver is
+-- §2's `ipcInvariantFull_of_tcbFieldUpdate` — so staging them was pinning
+-- production-provable facts behind an import they never used.  Both dispatch
+-- chains (`.call`, staged; `.reply`, production) end on this walk.
+
 -- ============================================================================
 -- §8  WS-RR RR2.6 — the cross-core priority-inheritance chain walk
 -- ============================================================================
@@ -2310,6 +2382,21 @@ theorem applyReceiveRendezvousHandoff_preserves_ipcInvariantFull
   · exact propagatePipChainCrossCore_preserves_ipcInvariantFull stDon receiver executingCore _
       hObjDon hInvDon
   · exact hInvDon
+
+/-- WS-OD OD3.14: the hand-off keeps SM5.H's replenish-queue affinity — the
+`hObjInvDon` hypothesis `Donation.lean` had to leave open (it sits below the
+module that proves the donation preserves `invExt`) is discharged here. -/
+theorem applyReceiveRendezvousHandoff_preserves_replenishAffinity_smp
+    (st st'' : SystemState) (receiver dequeued : SeLe4n.ThreadId) (executingCore : CoreId)
+    (hObjInv : st.objects.invExt)
+    (hCons : replenishQueueAffinityConsistent_smp st)
+    (h : applyReceiveRendezvousHandoff st receiver dequeued executingCore = .ok st'') :
+    replenishQueueAffinityConsistent_smp st'' :=
+  applyReceiveRendezvousHandoff_preserves_replenishQueueAffinityConsistent_smp
+    st st'' receiver dequeued executingCore hObjInv
+    (fun stDon hDon => applyReceiveRendezvousDonation_preserves_objects_invExt st stDon
+      receiver dequeued hObjInv hDon)
+    hCons h
 
 /-- WS-OD OD3.14: the receive leg's hand-off preserves the object-store extension
 invariant — the identity arm trivially, the walk arm by SM5.F.2. -/
@@ -3526,6 +3613,50 @@ theorem applyCallDonationOnCore_donated_caller_migrates_and_preserves_affinity
 -- WS-ZA ZA6.33 — the pop's effect at a severed cut
 -- ============================================================================
 
+/-- **WS-ZA ZA6.33: the live pop implements `severAtCut`, proved.**
+
+Cancelling a **middle** caller — or answering one through a delegated reply
+capability — breaks the chain at its frame (`removeCallerReplyFrame`,
+`cutThreadReplyFrameOut`, seL4's `reply_remove`), so the frame above the cut
+is left linking down to nothing, which is this theorem's hypothesis (`hCut`).  On
+it the pop
+
+* binds the answered caller `.bound scId`: the reservation settles on the thread
+  immediately above the cut, as it does in seL4-MCS; and
+* leaves **every other thread's TCB unchanged**.
+
+That the removal *produces* `hCut` is `removeCallerReplyFrame_breaks_chain`.
+From `v0.35.45` to `v0.36.196` this was `cancelledMiddleCaller_splices_at_cut`,
+whose conclusion is false of the policy now in force, so it is retired rather
+than kept beside this one. -/
+theorem cancelledMiddleCaller_severs_at_cut
+    (st st' : SystemState) (scId : SeLe4n.SchedContextId) (sc : SchedContext)
+    (rid : SeLe4n.ReplyId) (r : Reply)
+    (serverTid originalOwner : SeLe4n.ThreadId)
+    (hObjInv : st.objects.invExt)
+    (hNe : originalOwner ≠ serverTid)
+    (hSc : st.getSchedContext? scId = some sc)
+    (hHead : donationHeadOf? st scId sc = .ok (some (rid, r)))
+    (hCut : r.prev = none)
+    (hPop : returnDonatedSchedContextResolved st serverTid scId originalOwner = .ok st') :
+    cancelledMiddleCallerPolicy = CancelledMiddleCallerPolicy.severAtCut ∧
+    (∃ ownerTcb, st.getTcb? originalOwner = some ownerTcb ∧
+      st'.getTcb? originalOwner =
+        some { ownerTcb with scBindingScCode := SeLe4n.Kernel.SchedContextBinding.scCode (.bound scId), scBindingOwnerCode := 0 }) ∧
+    (∀ tid, tid ≠ originalOwner → tid ≠ serverTid → st'.getTcb? tid = st.getTcb? tid) := by
+  have hRes : replyStackOuterCaller? st scId = .ok none :=
+    (replyStackOuterCaller?_follows_policy st scId sc rid r hSc hHead hCut).2
+  have hPopNone : returnDonatedSchedContext st serverTid scId originalOwner none = .ok st' := by
+    rw [← returnDonatedSchedContextResolved_of_resolved hRes]; exact hPop
+  obtain ⟨⟨ownerTcb, hPre, hPost⟩, _, hOther⟩ :=
+    returnDonatedSchedContext_getTcb?_char st st' serverTid scId originalOwner hObjInv hNe
+      none hPopNone
+  exact ⟨rfl, ⟨ownerTcb, hPre, by simpa [donationReturnBinding] using hPost⟩, hOther⟩
+
+-- ============================================================================
+-- WS-OD OD6.1 — the theorem the workstream exists to make true
+-- ============================================================================
+
 -- ============================================================================
 -- WS-OD OD6.1 — the theorem the workstream exists to make true
 -- ============================================================================
@@ -3609,6 +3740,48 @@ theorem passiveServerHoldsDonatedContext_onCore
 -- ============================================================================
 -- WS-ZA ZA6.33 — a middle removal at reply-stack depth three breaks the chain
 -- ============================================================================
+
+/-- **WS-ZA ZA6.33: a middle removal at reply-stack depth ≥ 3 breaks the chain at
+the cut**, as seL4-MCS's `reply_remove` does: the frame above the cut keeps its
+head and links down to nothing, so the stack the context carries bottoms out
+there and the pop that later reaches it answers `none`
+(`cancelledMiddleCaller_severs_at_cut`).  The frames below the cut leave the
+context's stack.  From `v0.35.45` to `v0.36.196` the removal cut the out
+instead and this was `donationAccountingPreserved_atCallDepthThree`, a property
+of the splice that upstream does not have; `tests/SmpIpcSuite.lean` §3.22
+measures the sever. -/
+theorem middleRemoval_atCallDepthThree_severs
+    (st st' : SystemState)
+    (caller : SeLe4n.ThreadId)
+    (rid top bottom : SeLe4n.ReplyId) (r t bm : Reply)
+    (scId : SeLe4n.SchedContextId) (sc : SchedContext)
+    (hObjInv : st.objects.invExt)
+    (hR : st.getReply? rid = some r) (hN : r.next = some (.frame top))
+    (hT : st.getReply? top = some t) (hTP : t.prev = some rid)
+    (hTHead : t.next = some (.head scId))
+    (hSc : st.getSchedContext? scId = some sc) (hScReply : sc.scReply = some top)
+    (hBelow : cutFrameBelow? st rid r top = some (bottom, bm))
+    (hRemove : removeCallerReplyFrame caller rid st = .ok ((), st')) :
+    cancelledMiddleCallerPolicy = CancelledMiddleCallerPolicy.severAtCut ∧
+      st'.getReply? top = some { t with prev := none } ∧
+      st'.getReply? bottom = some { bm with next := none } ∧
+      replyStackOuterCaller? st' scId = .ok none := by
+  obtain ⟨hTopPost, hBottomPost⟩ :=
+    removeCallerReplyFrame_breaks_chain st st' caller rid top bottom r t bm hObjInv
+      hR hN hT hTP hBelow hRemove
+  have hU : t.unlinkedFrom rid = { t with prev := none } :=
+    Reply.unlinkedFrom_of_next_ne (by rw [hTHead]; simp)
+  rw [hU] at hTopPost
+  have hSc' : st'.getSchedContext? scId = some sc := by
+    rw [removeCallerReplyFrame_getSchedContext?_eq st st' caller rid hObjInv hRemove scId]
+    exact hSc
+  have hHead' : donationHeadOf? st' scId sc
+      = .ok (some (top, { t with prev := none })) := by
+    unfold donationHeadOf?
+    simp only [hScReply, hTopPost, hTHead, bne_self_eq_false, Bool.false_eq_true, if_false]
+  exact ⟨rfl, hTopPost, hBottomPost,
+    (replyStackOuterCaller?_follows_policy st' scId sc top { t with prev := none } hSc' hHead'
+      rfl).2⟩
 
 /-- **`v0.35.183` (WS-RR RR8.12, register row 63): the donation pop preserves
 Z4-O.**

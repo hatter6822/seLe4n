@@ -375,6 +375,16 @@ theorem migrateRunQueueBucketOnCore_objectsAgreeOffRunLinks (st : SystemState)
   · exact SystemState.runRequeueOnCore_objectsAgreeOffRunLinks _ _ _ _
   · exact .refl _
 
+/-- WS-ZA ZA4.5: the bucket migration rewrites only the object store and the
+scheduler. -/
+theorem migrateRunQueueBucketOnCore_onlyObjectsSchedulerDiffer (st : SystemState)
+    (tid : SeLe4n.ThreadId) (newPriority : SeLe4n.Priority) (homeCore : Concurrency.CoreId) :
+    SystemState.onlyObjectsSchedulerDiffer (migrateRunQueueBucketOnCore st tid newPriority homeCore) st := by
+  unfold migrateRunQueueBucketOnCore
+  split
+  · exact SystemState.runRequeueOnCore_onlyObjectsSchedulerDiffer _ _ _ _
+  · exact .refl _
+
 theorem migrateRunQueueBucketOnCore_objects_invExt (st : SystemState)
     (tid : SeLe4n.ThreadId) (newPriority : SeLe4n.Priority) (homeCore : Concurrency.CoreId)
     (hInv : st.objects.invExt) :

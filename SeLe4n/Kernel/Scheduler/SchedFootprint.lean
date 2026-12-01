@@ -114,6 +114,13 @@ theorem schedCoreSegment_pairwise_le (f : CoreId → LockKey) (cs : List CoreId)
   exact List.Pairwise.map _ (fun a b h => hMono a b h)
     (Concurrency.canonicalCores_pairwise_le cs)
 
+/-- **WS-RR RR8.12**: a segment is write-only. -/
+theorem schedCoreSegment_write_only (f : CoreId → LockKey) (cs : List CoreId) :
+    ∀ p ∈ schedCoreSegment f cs, p.2 = Concurrency.AccessMode.write := by
+  intro p hp
+  obtain ⟨_, _, rfl⟩ := List.mem_map.mp hp
+  rfl
+
 /-- **WS-RR RR8.12**: a segment's keys are duplicate-free — the obligation
 `LockSet.ofList?` refuses a footprint for, and the one a `dedup`-based
 segment would have had to prove separately. -/
@@ -124,6 +131,14 @@ theorem schedCoreSegment_keys_nodup {f : CoreId → LockKey}
   rw [List.map_map]
   exact List.Pairwise.map f (fun c d h hEq => h (hInj c d hEq))
     (Concurrency.canonicalCores_nodup cs)
+
+/-- **WS-RR RR8.12**: a segment names at most one lock per core, however many
+cores the resolver supplied. -/
+theorem schedCoreSegment_length_le (f : CoreId → LockKey) (cs : List CoreId) :
+    (schedCoreSegment f cs).length ≤ Concurrency.numCores := by
+  unfold schedCoreSegment
+  rw [List.length_map]
+  exact Concurrency.canonicalCores_length_le cs
 
 /-- **WS-RR RR8.12**: no cores, no segment. -/
 @[simp] theorem schedCoreSegment_nil (f : CoreId → LockKey) :
@@ -319,6 +334,38 @@ theorem schedFootprintOfCores_subset
   · exact Or.inr (Or.inl ⟨c, hRun c hc, rfl⟩)
   · exact Or.inr (Or.inr ⟨c, hRep c hc, rfl⟩)
 
+/-- **WS-RR RR8.12**: a scheduler-domain footprint's keys ascend in the
+`LockKey` order — the full three-domain ladder
+`object < runQueue < replenishQueue`, each same-kind segment `CoreId`-ascending.
+So the declared list is its own SM3.D acquisition sequence.
+
+Proved once here.  It was four copies before this cut. -/
+theorem schedFootprintOfCores_pairwise_le (runCores replenishCores : List CoreId) :
+    ((schedFootprintOfCores runCores replenishCores).map (·.1)).Pairwise (· ≤ ·) := by
+  have hObjRQ : ∀ (c : CoreId), LockKey.objStore
+      ≤ LockKey.runQueue c :=
+    fun c => (LockKey.objStore_lt_runQueue _).1
+  have hObjRep : ∀ (c : CoreId), LockKey.objStore
+      ≤ LockKey.replenishQueue c :=
+    fun c => (LockKey.objStore_lt_replenishQueue _).1
+  have hRQRep : ∀ (c d : CoreId), LockKey.runQueue c
+      ≤ LockKey.replenishQueue d :=
+    fun c d => (LockKey.runQueue_lt_replenishQueue _ _).1
+  unfold schedFootprintOfCores
+  rw [List.map_cons, List.map_append, List.pairwise_cons]
+  refine ⟨?_, ?_⟩
+  · intro x hx
+    rcases List.mem_append.mp hx with hx | hx
+    · obtain ⟨c, _, rfl⟩ := schedCoreSegment_map_fst_mem hx; exact hObjRQ c
+    · obtain ⟨c, _, rfl⟩ := schedCoreSegment_map_fst_mem hx; exact hObjRep c
+  · rw [List.pairwise_append]
+    refine ⟨schedCoreSegment_pairwise_le _ _ (fun c d h => h),
+      schedCoreSegment_pairwise_le _ _ (fun c d h => h), ?_⟩
+    intro x hx y hy
+    obtain ⟨c, _, rfl⟩ := schedCoreSegment_map_fst_mem hx
+    obtain ⟨d, _, rfl⟩ := schedCoreSegment_map_fst_mem hy
+    exact hRQRep c d
+
 /-- **WS-RR RR8.12**: a scheduler-domain footprint's keys are duplicate-free —
 the obligation `LockSet.ofList?` refuses a footprint for.
 
@@ -341,6 +388,23 @@ theorem schedFootprintOfCores_keys_nodup (runCores replenishCores : List CoreId)
     obtain ⟨_, _, rfl⟩ := schedCoreSegment_map_fst_mem hx
     obtain ⟨_, _, rfl⟩ := schedCoreSegment_map_fst_mem hy
     simp
+
+/-- **WS-RR RR8.12**: a scheduler-domain footprint names at most one lock per
+core per kind, plus the object store — `1 + 2 * numCores`, however many cores
+the resolvers supplied.
+
+The bound is in `numCores` rather than in the supplied lists' lengths, which is
+what makes a footprint resolved from a *walk* — a PIP chain, a reply stack —
+bounded without a separate argument. -/
+theorem schedFootprintOfCores_length_le (runCores replenishCores : List CoreId) :
+    (schedFootprintOfCores runCores replenishCores).length
+      ≤ 1 + 2 * Concurrency.numCores := by
+  unfold schedFootprintOfCores
+  rw [List.length_cons, List.length_append]
+  have hRun := schedCoreSegment_length_le (fun c => LockKey.runQueue c) runCores
+  have hRep := schedCoreSegment_length_le (fun c => LockKey.replenishQueue c)
+    replenishCores
+  omega
 
 /-- **WS-RR RR8.12**: a footprint depends on the *sets* of cores, not on the
 lists — `schedCoreSegment_congr` lifted to the whole three-domain ladder.

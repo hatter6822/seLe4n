@@ -208,6 +208,20 @@ theorem default_replenishmentPipelineOrder :
   rw [this] at hMem
   exact absurd hMem (by simp)
 
+/-- AN5-B (SCH-M03): If the `replenishQueue` is empty, the pipeline-order
+invariant holds vacuously. -/
+theorem replenishmentPipelineOrder_of_empty
+    (st : SystemState)
+    (hEmpty : (st.scheduler.replenishQueueOnCore bootCoreId).entries = []) :
+    replenishmentPipelineOrder st := by
+  intro pair hMem
+  rw [hEmpty] at hMem
+  exact absurd hMem (by simp)
+
+-- ============================================================================
+-- M-04/WS-E6: Time-slice positivity invariant
+-- ============================================================================
+
 -- ============================================================================
 -- M-04/WS-E6: Time-slice positivity invariant
 -- ============================================================================
@@ -484,6 +498,11 @@ def schedulerInvariantBundleFull (st : SystemState) : Prop :=
   schedulerPriorityMatch st ∧ domainTimeRemainingPositive st ∧
   domainScheduleEntriesPositive st
 
+/-- WS-H12e: Project `contextMatchesCurrent` from the full scheduler bundle. -/
+theorem schedulerInvariantBundleFull_to_contextMatchesCurrent {st : SystemState}
+    (h : schedulerInvariantBundleFull st) : contextMatchesCurrent st :=
+  h.2.2.2.2.1
+
 /-- R6-D: schedulerPriorityMatch is preserved when both runQueue and objects
 are unchanged. -/
 theorem schedulerPriorityMatch_of_runQueue_objects_eq
@@ -684,6 +703,14 @@ theorem schedContextBindingConsistent_transfer {st st' : SystemState}
         refine ⟨tcb', (SystemState.getTcb?_eq_some_iff st' tid tcb').mp hTPost, ?_⟩
         rw [hEq]; exact hBind
 
+/-- **`v0.35.183`**: a step that writes no object at all carries Z4-O. -/
+theorem schedContextBindingConsistent_of_objects_eq {st st' : SystemState}
+    (hObj : st'.objects = st.objects) (h : schedContextBindingConsistent st) :
+    schedContextBindingConsistent st' :=
+  schedContextBindingConsistent_transfer
+    (fun tid => by rw [SystemState.getTcb?_frame hObj tid])
+    (fun scId => by rw [SystemState.getSchedContext?_frame hObj scId]) h
+
 /-- WS-ZA ZA6.3: a step writing release-queue links alone keeps every binding. -/
 theorem schedContextBindingConsistent_of_objectsAgreeOffReleaseLinks {st st' : SystemState}
     (hA : st'.objectsAgreeOffReleaseLinks st) (h : schedContextBindingConsistent st) :
@@ -743,6 +770,13 @@ def retypeTargetUnpaired (st : SystemState) (target : SeLe4n.ObjId) : Prop :=
       tcb.schedContextBinding = SchedContextBinding.unbound) ∧
   (∀ sc : SchedContext, st.objects[target]? = some (.schedContext sc) →
       sc.boundThread = none)
+
+/-- **`v0.35.185`**: an unpaired target reads the object table and nothing else. -/
+theorem retypeTargetUnpaired_of_objects_eq {st st' : SystemState}
+    {target : SeLe4n.ObjId} (hObj : st'.objects = st.objects)
+    (h : retypeTargetUnpaired st target) :
+    retypeTargetUnpaired st' target := by
+  simp only [retypeTargetUnpaired, hObj]; exact h
 
 /-- **`v0.35.185` (register row 63): the retype's store re-establishes Z4-O.**
 

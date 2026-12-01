@@ -316,7 +316,14 @@ def readPins (text : String) : Except String (Array (String × String)) := do
   return out
 
 /-- Both directions: an unrooted theorem the pins do not name is new, and a pin
-that names no unrooted theorem is stale (the pins only shrink).  A pin may also
+that names no unrooted theorem is stale (the pins only shrink).  An unrooted
+theorem is reported as needing a decision, never as dead: that nothing names a
+theorem says it has no root, not that it states nothing.  A theorem that states
+a kernel guarantee is rooted by a census (a `SeLe4n.Testing` registry, the
+decision record review keeps honest); any other is deleted with its reason (a
+helper lemma, or a property a kept theorem implies, the implication checked).
+The gate cannot tell a guarantee from a helper, and decides neither
+(WS-SX SX49, D76).  A pin may also
 name an `anchorOnly` theorem, one live only through an anchor, with the reason
 the anchor-only rule keeps it (`anchorOnlyUnkept`); such a pin goes stale once
 the theorem is gone or a code root reaches it. -/
@@ -327,7 +334,9 @@ def reconcile (unrooted : Array Name) (pins : Array (String × String))
     (unrooted ++ anchorOnly).foldl (fun s n => s.insert (toString n)) {}
   let mut out := #[]
   for n in unrooted do
-    unless pinned.contains (toString n) do out := out.push s!"UNROOTED THEOREM {n}: nothing live names it"
+    unless pinned.contains (toString n) do out := out.push s!"UNROOTED THEOREM {n}: no root reaches it; it needs a census \
+      entry if it states a kernel guarantee, or deletion with a reason (a helper lemma, or a \
+      property a kept theorem implies)"
   for (n, _) in pins do
     unless found.contains n do
       out := out.push s!"STALE PIN {n}: it is gone or a code root reaches it; remove the pin"
@@ -339,7 +348,9 @@ anchor-only theorem is kept only when it is pinned with its reason (a claim the
 claim index or the specification names, or a security-relevant result), is a
 closed statement (a build-time check of concrete definitions), or is named by a
 kept theorem: the closure of the pinned theorems, unrooted or anchor-only, and
-of the closed anchor-only ones.  Returns a failure for each other one. -/
+of the closed anchor-only ones.  Returns a failure for each other one, which asks
+for a decision, never a deletion: a guarantee is rooted by a census, and only a
+helper or an implied property is deleted, with its reason (WS-SX SX49, D76). -/
 def anchorOnlyUnkept (env : Environment) (fwd : Std.HashMap Name (Array Name))
     (unrooted anchorOnly : Array Name) (pins : Array (String × String)) : Array String := Id.run do
   let pinned : Std.HashSet String := pins.foldl (fun s p => s.insert p.1) {}
@@ -350,9 +361,10 @@ def anchorOnlyUnkept (env : Environment) (fwd : Std.HashMap Name (Array Name))
   let mut out := #[]
   for n in anchorOnly do
     unless kept.contains n do
-      out := out.push s!"ANCHOR-ONLY THEOREM {n}: only an anchor keeps it, and it is no claim, \
-        closed statement or security-relevant result; delete it with its anchors, or pin it \
-        with the reason it is kept"
+      out := out.push s!"ANCHOR-ONLY THEOREM {n}: only an anchor reaches it, and an anchor \
+        is no root; it needs a census entry if it states a kernel guarantee, or deletion with a \
+        reason (a helper lemma, or a property a kept theorem implies), or a pin with the reason \
+        it is kept"
   return out
 
 /-! ## What a module's source names, elaborated

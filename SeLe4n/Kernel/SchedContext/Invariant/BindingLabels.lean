@@ -489,6 +489,27 @@ theorem _root_.SeLe4n.Model.SystemState.objectAgreesOffDerivationLinksAt.objBind
   objBindingWords_eq_of_map (g := KernelObject.withoutLinks) (fun o => by cases o <;> rfl)
     h.map_withoutLinks
 
+/-- **A slot agreeing off its derivation metadata keeps its binding words**: a
+CNode holds none on either side, and a thread differs only in its links. -/
+theorem _root_.SeLe4n.Model.SystemState.objectAgreesOffDerivationMetadataAt.objBindingWords
+    {st st' : SystemState} {oid : SeLe4n.ObjId}
+    (h : SystemState.objectAgreesOffDerivationMetadataAt st' st oid) :
+    objBindingWords st'.objects[oid]? = objBindingWords st.objects[oid]? := by
+  rcases h with e | ⟨_, _, ha, hb, _⟩ | ⟨t, t', ha, hb, hw⟩
+  · rw [e]
+  · rw [ha, hb]; rfl
+  · rw [ha, hb]
+    exact objBindingWords_eq_of_map (g := KernelObject.withoutLinks) (fun o => by cases o <;> rfl)
+      (by simp only [Option.map_some, KernelObject.withoutLinks, hw])
+
+/-- **The slot links' reach keeps every slot's binding words**: the sibling of
+`SystemState.linkReach.agree`, whose writes rewrite CNode and thread links
+alone. -/
+theorem _root_.SeLe4n.Model.SystemState.linkReach.objBindingWords {st₀ st : SystemState}
+    (h : SystemState.linkReach st₀ st) (hInv : st₀.objects.invExt) (x : SeLe4n.ObjId) :
+    objBindingWords st.objects[x]? = objBindingWords st₀.objects[x]? :=
+  (h.agree hInv x).objBindingWords
+
 /-! ### The binding grow: the step a creating site is
 
 A step that writes a binding word to a new value (a bind, a lend, the return to

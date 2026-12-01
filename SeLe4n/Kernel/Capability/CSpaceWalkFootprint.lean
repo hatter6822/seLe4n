@@ -203,12 +203,194 @@ def declaredLockSetForCSpaceWalk (root : Capability) (addr : SeLe4n.CPtr)
     let S := cspaceWalkLockSet root addr nBits st
     if S.size ≤ Concurrency.maxLockSetSize then some S else none
 
+/-- **PR #892 review round 4**: every footprint the walk *declares* is within
+the ceiling — the premise the bounded-wait and WCRT results take, discharged at
+the one place a walk-derived footprint reaches the bracket. -/
+theorem declaredLockSetForCSpaceWalk_some_size_le (root : Capability)
+    (addr : SeLe4n.CPtr) (nBits : Nat) (st : SystemState) (S : LockSet)
+    (h : declaredLockSetForCSpaceWalk root addr nBits st = some S) :
+    S.size ≤ Concurrency.maxLockSetSize := by
+  unfold declaredLockSetForCSpaceWalk at h
+  simp only at h
+  split at h
+  · rename_i hLe
+    injection h with hS
+    rw [← hS]; exact hLe
+  · cases h
+
 -- ============================================================================
 -- §3  The conflict a delete now has
 -- ============================================================================
 
+/-- **PR #892 review round 4**: a walk within the ceiling declares exactly its
+footprint. -/
+theorem declaredLockSetForCSpaceWalk_of_le (root : Capability) (addr : SeLe4n.CPtr)
+    (nBits : Nat) (st : SystemState)
+    (h : (cspaceWalkLockSet root addr nBits st).size ≤ Concurrency.maxLockSetSize) :
+    declaredLockSetForCSpaceWalk root addr nBits st
+      = some (cspaceWalkLockSet root addr nBits st) := by
+  unfold declaredLockSetForCSpaceWalk
+  simp only [h, if_true]
+
 -- ============================================================================
 -- §3b  A single-level resolution reads only its root
+-- ============================================================================
+
+/-- **PR #892 review round 4 (the load-bearing negative)**: a walk above the
+ceiling declares **nothing**, so the bracket takes its undeclared arm rather
+than acquiring a footprint the bounded-wait reasoning is silent about. -/
+theorem declaredLockSetForCSpaceWalk_none_of_gt (root : Capability) (addr : SeLe4n.CPtr)
+    (nBits : Nat) (st : SystemState)
+    (h : Concurrency.maxLockSetSize < (cspaceWalkLockSet root addr nBits st).size) :
+    declaredLockSetForCSpaceWalk root addr nBits st = none := by
+  unfold declaredLockSetForCSpaceWalk
+  simp only [Nat.not_le.mpr h, if_false]
+
+/-- **WS-RR RR7.41**: every CNode on the walk's path has its read lock declared
+— the coverage half, and the one a false footprint would fail. -/
+theorem mem_cspaceWalkLockSet_cnode (root : Capability) (addr : SeLe4n.CPtr)
+    (nBits : Nat) (st : SystemState) (oid : SeLe4n.ObjId)
+    (h : oid ∈ cspaceWalkPath root addr nBits st)
+    (hCn : (st.getCNode? oid).isSome) :
+    ∃ m, (cnodeLock oid, m) ∈ (cspaceWalkLockSet root addr nBits st).pairs := by
+  unfold cspaceWalkLockSet
+  refine Concurrency.lockSetOfList_mem_of_mem _ (cnodeLock oid) AccessMode.read
+    (List.mem_map.mpr ⟨oid, h, ?_⟩)
+  unfold cspaceWalkKeyLock
+  cases hc : st.getCNode? oid with
+  | none => rw [hc] at hCn; cases hCn
+  | some _ => rfl
+
+/-- **PR #892 review round 4**: a key on the path that holds no CNode declares
+the state-level read lock — the member that conflicts with every structural
+writer, so a failed lookup is a read the footprint names. -/
+theorem mem_cspaceWalkLockSet_missing (root : Capability) (addr : SeLe4n.CPtr)
+    (nBits : Nat) (st : SystemState) (oid : SeLe4n.ObjId)
+    (h : oid ∈ cspaceWalkPath root addr nBits st)
+    (hNone : st.getCNode? oid = none) :
+    ∃ m, (Concurrency.stateLevelLock, m)
+      ∈ (cspaceWalkLockSet root addr nBits st).pairs := by
+  unfold cspaceWalkLockSet
+  refine Concurrency.lockSetOfList_mem_of_mem _ Concurrency.stateLevelLock AccessMode.read
+    (List.mem_map.mpr ⟨oid, h, ?_⟩)
+  unfold cspaceWalkKeyLock
+  rw [hNone]
+
+-- ============================================================================
+-- §3  The conflict a delete now has
+-- ============================================================================
+
+/-- **WS-RR RR7.41 (the payoff)**: a `cspaceDelete` whose target CNode lies on a
+resolution's path **conflicts** with that resolution.
+
+The delete declares `cnodeLock targetCnodeObjId` in **write** mode
+(`lockSet_cspaceDelete`); the resolution now declares the same key in **read**
+mode; and `AccessMode.conflicts` holds of a read/write pair.  So the SM3.E
+serializability machinery orders the two rather than letting them interleave —
+which is exactly what a resolution passing through a slot being deleted needs,
+and exactly what could not be said while the footprint named only the root.
+
+Stated against `ktiSharesConflictingLock`, the relation SM3.E's conflict order is
+built from, so the result is consumed by the existing argument rather than being
+a fresh claim beside it. -/
+theorem cspaceWalk_conflicts_with_delete (root : Capability) (addr : SeLe4n.CPtr)
+    (nBits : Nat) (st : SystemState)
+    (callerTid : SeLe4n.ThreadId) (deleteRoot targetCnode : SeLe4n.ObjId)
+    (unmappedRoot : Option SeLe4n.ObjId)
+    (hOnPath : targetCnode ∈ cspaceWalkPath root addr nBits st) :
+    ∃ (l : Concurrency.LockKey) (m₁ m₂ : AccessMode),
+      (l, m₁) ∈ (cspaceWalkLockSet root addr nBits st).pairs ∧
+      (l, m₂) ∈ (Concurrency.lockSet_cspaceDelete callerTid deleteRoot targetCnode
+        unmappedRoot).pairs ∧
+      AccessMode.conflicts m₁ m₂ = true := by
+  -- PR #892 review round 4: on **both** arms.  A target the walk read as a
+  -- CNode conflicts on that CNode's lock; a target the walk read and found no
+  -- CNode at conflicts on the state-level lock the delete also declares.
+  cases hCn : st.getCNode? targetCnode with
+  | some _ =>
+      obtain ⟨m, hm⟩ := mem_cspaceWalkLockSet_cnode root addr nBits st targetCnode
+        hOnPath (by rw [hCn]; rfl)
+      refine ⟨cnodeLock targetCnode, m, AccessMode.write, hm, ?_, ?_⟩
+      · exact Concurrency.lockSet_cspaceDelete_target_write_mem callerTid deleteRoot targetCnode
+          unmappedRoot
+      · cases m <;> rfl
+  | none =>
+      obtain ⟨m, hm⟩ := mem_cspaceWalkLockSet_missing root addr nBits st targetCnode
+        hOnPath hCn
+      refine ⟨Concurrency.stateLevelLock, m, AccessMode.write, hm, ?_, ?_⟩
+      · exact Concurrency.lockSet_cspaceDelete_stateLevel_write_mem callerTid deleteRoot
+          targetCnode unmappedRoot
+      · cases m <;> rfl
+
+-- ============================================================================
+-- §3b  A single-level resolution reads only its root
+-- ============================================================================
+
+/-- **WS-RR RR7.41**: a resolution whose root consumes every address bit reads
+**exactly** that root.
+
+This is the fact the existing root-only footprints rest on, and until now it was
+argued rather than proved.  RR7.12's `abiEntryGate` refuses a resolution unless
+the root capability's guard size plus the root CNode's radix is 64 — the root
+consumes all the bits, so `resolveAddressBits` reaches its leaf arm on the first hop and never
+descends.  Under that condition `cspaceWalkPath` is `[rootId]`, so
+`cnodeLock cnodeRootObjId` **is** the complete CNode footprint of every
+resolution the live seam declares one for.
+
+That closes the interior question at the live seam rather than deferring it: a
+declared footprint covers the whole walk because the walk is one hop, and a
+multi-level walk — which `abiEntryGate` refuses, so no footprint is declared for
+it — has `cspaceWalkLockSet` if a future consumer wants to admit one.  The
+mechanism and the reason it is not yet needed are both stated, which is what
+"the domain is covered" has to mean. -/
+theorem cspaceWalkPath_single_level (root : Capability) (addr : SeLe4n.CPtr)
+    (st : SystemState) (rootId : SeLe4n.ObjId) (cn : CNode)
+    (hT : root.target = .object rootId)
+    (hRoot : st.getCNode? rootId = some cn)
+    (hFull : root.cnodeGuardSize.toNat + cn.radixWidth = 64) :
+    cspaceWalkPath root addr 64 st = [rootId] := by
+  unfold cspaceWalkPath
+  rw [hT]
+  simp only [hRoot]
+  split
+  · rfl
+  · split
+    · rfl
+    · rw [if_pos hFull.symm]
+
+/-- **WS-RR RR7.41**: the single-level footprint is exactly the root's read lock
+— so a root-only declaration is *complete*, not an approximation, for every
+resolution the live ABI seam admits. -/
+theorem cspaceWalkLockSet_single_level (root : Capability) (addr : SeLe4n.CPtr)
+    (st : SystemState) (rootId : SeLe4n.ObjId) (cn : CNode)
+    (hT : root.target = .object rootId)
+    (hRoot : st.getCNode? rootId = some cn)
+    (hFull : root.cnodeGuardSize.toNat + cn.radixWidth = 64) :
+    (cspaceWalkLockSet root addr 64 st).pairs
+      = [(cnodeLock rootId, AccessMode.read)] := by
+  unfold cspaceWalkLockSet
+  rw [cspaceWalkPath_single_level root addr st rootId cn hT hRoot hFull]
+  simp only [List.map, cspaceWalkKeyLock, hRoot]
+  rfl
+
+/-- **PR #892 review round 4**: and it is within the ceiling, so the live seam's
+single-level resolution is always *declared* — the refusal above touches only
+walks deeper than the ladder can carry. -/
+theorem declaredLockSetForCSpaceWalk_single_level (root : Capability)
+    (addr : SeLe4n.CPtr) (st : SystemState) (rootId : SeLe4n.ObjId) (cn : CNode)
+    (hT : root.target = .object rootId)
+    (hRoot : st.getCNode? rootId = some cn)
+    (hFull : root.cnodeGuardSize.toNat + cn.radixWidth = 64) :
+    declaredLockSetForCSpaceWalk root addr 64 st
+      = some (cspaceWalkLockSet root addr 64 st) := by
+  apply declaredLockSetForCSpaceWalk_of_le
+  unfold LockSet.size
+  rw [cspaceWalkLockSet_single_level root addr st rootId cn hT hRoot hFull,
+    List.length_singleton]
+  decide
+
+-- ============================================================================
+-- §4  The bracket
 -- ============================================================================
 
 -- ============================================================================

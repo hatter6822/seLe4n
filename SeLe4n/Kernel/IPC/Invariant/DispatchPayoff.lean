@@ -240,6 +240,49 @@ theorem replyRecvAnswerCaller_preserves_ipcInvariantFull
     · exact applyFaultRestart_preserves_ipcInvariantFull _ _ _ hObjInv hInv
     · exact faultAbandonOnCore_preserves_ipcInvariantFull _ _ _ hObjInv hInv
 
+/-- **The IPC bundle holds at the reply step's state** (WS-SX SX32, the state a
+refused receive reports, WS-SX SX33): the reply leg (relaxed at the woken caller,
+upgraded by the no-donation-edge confinement), the pop under its own obligations
+at the reply leg's state, the transfer and the caller's answer. -/
+theorem replyRecvReplyStep_preserves_ipcInvariantFull
+    {answer : Option Architecture.FaultReplyOutcome} {tid : SeLe4n.ThreadId} {rid : SeLe4n.ReplyId}
+    {prevCaller : SeLe4n.ThreadId} {msg : IpcMessage} {grant : Bool} {ec : CoreId}
+    {st st1 : SystemState} {sgi : Option (CoreId × Concurrency.SgiKind)}
+    {r : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)} {st1q : SystemState}
+    (hReach : ipcReachable st)
+    (hR : endpointReplyOnCore tid prevCaller msg ec st = (st1, .ok sgi))
+    (hNoEdge1 : ∀ (s : SeLe4n.ThreadId) (sTcb : TCB) (sc0 : SeLe4n.SchedContextId),
+      st1.objects[s.toObjId]? = some (.tcb sTcb) → sTcb.schedContextBinding ≠ .donated sc0 prevCaller)
+    (hHolderDonation1 : replyFrameHeadHolderDonation st1 rid prevCaller)
+    (hStackValid1 : ∀ scId serverTid originalOwner,
+      replyStackOuterCallerValid st1 scId serverTid originalOwner)
+    (hUnheldBound1 : unheldReplyHeadBoundByNone st1 rid)
+    (hPop : replyRecvPopDonation rid prevCaller st1 = .ok (r, st1q)) :
+    ipcInvariantFull (replyRecvReplyStepState answer st tid grant rid prevCaller st1) ∧
+      (replyRecvReplyStepState answer st tid grant rid prevCaller st1).objects.invExt := by
+  have hExc1 := endpointReplyOnCore_preserves_ipcInvariantFullExceptDonationOwner tid
+    prevCaller msg ec st hReach.ipcInvariantFull hReach.objects_invExt
+    hReach.allTimeoutBudgetsNone
+  have hObjInv1 := endpointReplyOnCore_preserves_objects_invExt tid prevCaller msg ec st
+    hReach.objects_invExt
+  rw [hR] at hExc1 hObjInv1
+  have hInv1 : ipcInvariantFull st1 :=
+    ipcInvariantFull_of_exceptDonationOwner_of_no_edge _ prevCaller hExc1 hNoEdge1
+  have hInv1q : ipcInvariantFull st1q :=
+    replyRecvPopDonation_preserves_ipcInvariantFull rid prevCaller st1 st1q r
+      hObjInv1 hInv1 hHolderDonation1 hStackValid1
+      (unheldReplyPopCoherent_of_boundByNone hUnheldBound1 fun _ => hNoEdge1) hPop
+  have hObjInv1q : st1q.objects.invExt :=
+    replyRecvPopDonation_preserves_objects_invExt rid prevCaller st1 st1q r hObjInv1 hPop
+  obtain ⟨⟨xs, st1p⟩, hX⟩ := replyRecvReplyTransfer_ok answer st tid prevCaller grant st1q
+  rw [replyRecvReplyStepState_eq_of_ok hPop hX]
+  have hObjInv1p : st1p.objects.invExt := replyRecvReplyTransfer_objects_invExt hObjInv1q hX
+  rw [replyRecvReplyTransfer_eq_receiveTransferCaps] at hX
+  have hInv1p := receiveTransferCaps_preserves_ipcInvariantFull hInv1q hObjInv1q hX
+  exact ⟨replyRecvAnswerCaller_preserves_ipcInvariantFull answer st1p prevCaller xs.capInfo
+      hObjInv1p hInv1p,
+    replyRecvAnswerCaller_preserves_objects_invExt answer st1p prevCaller xs.capInfo hObjInv1p⟩
+
 /-- **`.replyRecv`'s composite bundle**: reply leg (relaxed at the woken
 caller, upgraded by the no-donation-edge confinement), donation pop, receive leg,
 post-receive donation, and both return-frame stagers.

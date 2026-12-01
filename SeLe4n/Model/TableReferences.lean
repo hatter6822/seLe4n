@@ -134,6 +134,23 @@ theorem SystemState.serviceRegistry_names (st : SystemState) {sid : ServiceId}
     exact ⟨_, rfl, rfl, hc⟩
   · cases hs
 
+/-- **An endpoint's registration flag names the registration its record
+holds**, under the endpoint's id. -/
+theorem SystemState.serviceRegistry_stored (st : SystemState) (e : SeLe4n.ObjId)
+    (h : (objTableBackLinks st.objects[e]?).1.registered = true) :
+    st.serviceRegistry[ServiceId.ofNat e.toNat]? =
+      some ((objTableBackLinks st.objects[e]?).1.registrationAt e) := by
+  rw [SystemState.serviceRegistry_getElem?_backLinks]
+  exact if_pos h
+
+/-- **An endpoint's registration flag names a registration of it**, under its
+own id. -/
+theorem SystemState.serviceRegistry_flag (st : SystemState) (e : SeLe4n.ObjId)
+    (h : (objTableBackLinks st.objects[e]?).1.registered = true) :
+    ∃ reg, st.serviceRegistry[ServiceId.ofNat e.toNat]? = some reg ∧
+      reg.endpointCap.target = .object e :=
+  ⟨_, st.serviceRegistry_stored e h, rfl⟩
+
 /-- **The registration under a registered endpoint's id is the one its record
 holds.** -/
 theorem SystemState.serviceRegistry_of_endpoint (st : SystemState) {e : SeLe4n.ObjId}
@@ -162,6 +179,9 @@ def SameTaintWords (a b : RHTable SeLe4n.ObjId KernelObject) : Prop :=
 namespace SameTaintWords
 
 theorem refl (a : RHTable SeLe4n.ObjId KernelObject) : SameTaintWords a a := fun _ => rfl
+
+theorem trans {a b c : RHTable SeLe4n.ObjId KernelObject} (h1 : SameTaintWords a b)
+    (h2 : SameTaintWords b c) : SameTaintWords a c := fun k => (h2 k).trans (h1 k)
 
 /-- A thread written over a thread with the same taint words. -/
 theorem insert_tcb {a : RHTable SeLe4n.ObjId KernelObject} {k : SeLe4n.ObjId} {t t' : TCB}
@@ -215,6 +235,11 @@ theorem refl (st : SystemState) : TableReferenceFrame st st := fun _ => rfl
 theorem trans {st st' st'' : SystemState} (h1 : TableReferenceFrame st st')
     (h2 : TableReferenceFrame st' st'') : TableReferenceFrame st st'' :=
   fun k => (h2 k).trans (h1 k)
+
+/-- A step that writes no object. -/
+theorem of_objects_eq {st st' : SystemState} (hO : st'.objects = st.objects) :
+    TableReferenceFrame st st' :=
+  fun k => by rw [hO]
 
 /-- **One object written into the store** holding the back-links of the slot it
 replaces: the store primitive every object write is built from. -/

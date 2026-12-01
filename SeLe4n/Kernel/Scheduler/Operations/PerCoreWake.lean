@@ -802,6 +802,15 @@ theorem handleRescheduleSgiOnCore_idle_when_none (st : SystemState) (c : CoreId)
     handleRescheduleSgiOnCore st c = .ok (st.clearReschedulePendingOnCore c) := by
   simp only [handleRescheduleSgiOnCore, hc, hIn, Bool.false_eq_true, ↓reduceIte]
 
+/-- An incumbent outside core `c`'s active domain is dropped when nothing
+in-domain is eligible: the core is left idle and the incumbent re-queued. -/
+theorem handleRescheduleSgiOnCore_drops_when_none (st : SystemState) (c : CoreId)
+    (hc : chooseThreadEffectiveOnCore st c = .ok none)
+    (hOut : currentOutsideActiveDomainOnCore st c = true) :
+    handleRescheduleSgiOnCore st c
+      = .ok ((dropCurrentOnCore st c).clearReschedulePendingOnCore c) := by
+  simp only [handleRescheduleSgiOnCore, hc, hOut, ↓reduceIte]
+
 /-- An incumbent outside core `c`'s active domain is displaced by any in-domain
 candidate, whatever their priorities. -/
 theorem handleRescheduleSgiOnCore_eq_switch_of_outside (st : SystemState)
@@ -1981,6 +1990,27 @@ theorem wakeThread_preserves_runQueueUniqueOnCore (st : SystemState) (tid : SeLe
   rw [wakeThread_state_eq_enqueue]
   exact enqueueRunnableOnCore_preserves_runQueueUniqueOnCore st
     (determineTargetCore st tid) c' tid hnd
+
+/-- **WS-RR RR8.16** (`v0.35.199`): the wake preserves the **base SMP scheduler
+invariant** — the three conjunct lemmas above, at every core, under one name.
+
+Register row 85's reply and call chains each end in a wake, and each was
+otherwise obliged to re-assemble this triple.  The `hNotCur` precondition is the
+one `queueCurrentConsistentOnCore` needs — the discipline that a wake never
+targets the running thread — and it is carried rather than discharged here: no
+invariant in this tree entails it per core, `currentThreadIpcReady` being stated
+at the boot core alone, so it travels to whichever caller can supply it. -/
+theorem wakeThread_preserves_schedulerInvariantBase_smp (st : SystemState)
+    (tid : SeLe4n.ThreadId) (executingCore : CoreId)
+    (hInv : st.objects.invExt)
+    (hNotCur : st.scheduler.currentOnCore (determineTargetCore st tid) ≠ some tid)
+    (h : schedulerInvariantBase_smp st) :
+    schedulerInvariantBase_smp (wakeThread st tid executingCore).1 := by
+  intro c
+  obtain ⟨hQCC, hRQU, hCTV⟩ := h c
+  exact ⟨wakeThread_preserves_queueCurrentConsistentOnCore st tid executingCore c hNotCur hQCC,
+    wakeThread_preserves_runQueueUniqueOnCore st tid executingCore c hRQU,
+    wakeThread_preserves_currentThreadValidOnCore st tid executingCore c hInv hCTV⟩
 
 /-- **WS-RR RR8.16** (`v0.35.199`): the wake is a `kindPreservingWrite` — its one
 object write marks the woken thread `.ready`, in place. -/

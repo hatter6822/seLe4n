@@ -101,6 +101,15 @@ theorem RHSet.insert_preserves_invExt [BEq κ] [Hashable κ] [LawfulBEq κ]
     (s.insert k).table.invExt :=
   s.table.insert_preserves_invExt k () hExt
 
+/-- Q2-B: Empty set satisfies invExt. -/
+theorem RHSet.empty_invExt [BEq κ] [Hashable κ] [LawfulBEq κ] :
+    (RHSet.empty : RHSet κ).table.invExt :=
+  RHTable.empty_invExt' 16 (by omega)
+
+-- ============================================================================
+-- V3-B Phase 2: invExtK wrappers for RHSet
+-- ============================================================================
+
 -- ============================================================================
 -- V3-B Phase 2: invExtK wrappers for RHSet
 -- ============================================================================
@@ -131,5 +140,10 @@ theorem RHSet.contains_erase_ne_K [BEq κ] [Hashable κ] [LawfulBEq κ]
     (s.erase k).contains k' = s.contains k' := by
   simp [RHSet.contains, RHSet.erase, RHTable.contains,
         RHTable.getElem?_erase_ne_K s.table k k' hNe hK]
+
+/-- W6-F: Empty set satisfies `RHSet.invExtK` (public API form). -/
+theorem RHSet.empty_invExtK' [BEq κ] [Hashable κ] [LawfulBEq κ] :
+    (RHSet.empty : RHSet κ).invExtK :=
+  RHSet.empty_invExtK
 
 end SeLe4n.Kernel.RobinHood

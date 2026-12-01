@@ -441,6 +441,22 @@ theorem NotificationLinksKept.of_agreeOffReleaseLinks {st st' : SystemState}
     (h : SystemState.objectsAgreeOffReleaseLinks st' st) : NotificationLinksKept st' st :=
   .of_map KernelObject.withoutRelease (fun o => by cases o <;> rfl) h
 
+/-- **No refill stranded, read through the views and the queues' entries.** -/
+theorem releaseNoRefillStranded_of_kept {st st' : SystemState} (hK : RefillViewsKept st' st)
+    (hQ : ∀ c, (st'.scheduler.replenishQueueOnCore c).entries =
+      (st.scheduler.replenishQueueOnCore c).entries)
+    (h : st.releaseNoRefillStranded) : st'.releaseNoRefillStranded := by
+  intro s t hk
+  cases e' : st'.getSchedContext? s with
+  | none => rw [e'] at hk; cases hk
+  | some a =>
+    rw [e'] at hk
+    obtain ⟨b, hb, hv⟩ := hK.getSchedContext? e'
+    have hk' : (st.getSchedContext? s).bind st.heldReleaseKey? = some t := by
+      rw [hb]; exact hK.heldReleaseKey? hv hk
+    obtain ⟨c, hc⟩ := h s t hk'
+    exact ⟨c, by rw [hQ c]; exact hc⟩
+
 end SeLe4n.Kernel
 
 namespace SeLe4n.Model.SystemState
@@ -467,6 +483,38 @@ theorem releaseQueueRefined_getSchedContext?_of_mem {st : SystemState}
   cases h : st.getSchedContext? e.1 with
   | none => rw [h] at hq; cases hq
   | some sc => exact ⟨sc, rfl⟩
+
+/-- **Every queued context bound, read through the views and the entries.** -/
+theorem releaseQueuedBound_of_kept {st st' : SystemState} (hK : RefillViewsKept st' st)
+    (hQ : ∀ c, (st'.scheduler.replenishQueueOnCore c).entries =
+      (st.scheduler.replenishQueueOnCore c).entries)
+    (hR' : st'.releaseQueueRefined) (h : st.releaseQueuedBound) : st'.releaseQueuedBound := by
+  intro c e he
+  obtain ⟨a, ha⟩ := releaseQueueRefined_getSchedContext?_of_mem hR' he
+  obtain ⟨b, hb, hv⟩ := hK.getSchedContext? ha
+  obtain ⟨sc, hsc, hB⟩ := h c e (by rw [← hQ c]; exact he)
+  rw [hb] at hsc; cases hsc
+  refine ⟨a, ha, ?_⟩
+  rw [← SchedContext.boundThread_isSome_refillView, ← hv, SchedContext.boundThread_isSome_refillView]
+  exact hB
+
+/-- **An unbound context is on no release queue**, so every core is free to
+queue it. -/
+theorem releaseCoreOf_eq_none_of_unbound {st : SystemState} (hR : st.releaseQueueRefined)
+    {s : SeLe4n.SchedContextId}
+    (hB : ∀ c e, e ∈ (st.scheduler.replenishQueueOnCore c).entries → e.1 = s →
+      ∃ sc, st.getSchedContext? e.1 = some sc ∧ sc.boundThread.isSome = true)
+    {sc : SchedContext}
+    (hSc : st.getSchedContext? s = some sc) (hU : sc.boundThread.isSome = false) :
+    st.releaseCoreOf s = none := by
+  cases e : st.releaseCoreOf s with
+  | none => rfl
+  | some d =>
+    have hm := ((hR d).queued s).mp (releaseQueuedOn_of_releaseCoreOf e)
+    obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hm
+    obtain ⟨sc', hsc', hb'⟩ := hB d x hx rfl
+    rw [hSc] at hsc'; cases hsc'
+    rw [hU] at hb'; cases hb'
 
 /-- A context of a state whose contexts are all well formed is well formed. -/
 theorem schedContextWellFormed_of_get {st : SystemState} (h : schedContextsWellFormed st)

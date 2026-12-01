@@ -159,6 +159,31 @@ theorem coverFrom_sound (regions : List SeLe4n.MemoryRegion) (kind : SeLe4n.Memo
         · exact ⟨q, hq, hK, Nat.le_trans hB hLo, hE ▸ hNext⟩
         · exact coverFrom_sound regions kind target fuel next h a (Nat.le_of_not_lt hNext) hHi
 
+/-- **PR #892 review round 2**: the union reading answers the question the
+docstring asks — every address of `r` is inside some same-kind region. -/
+theorem memoryRegionCoveredByUnion_sound (regions : List SeLe4n.MemoryRegion)
+    (r : SeLe4n.MemoryRegion) (h : memoryRegionCoveredByUnion regions r = true) :
+    ∀ a, r.base.toNat ≤ a → a < r.endAddr →
+      ∃ q ∈ regions, (q.kind == r.kind) = true ∧ q.base.toNat ≤ a ∧ a < q.endAddr :=
+  coverFrom_sound regions r.kind r.endAddr regions.length r.base.toNat h
+
+/-- **PR #892 review round 2**: and so does the disjunction — whichever reading
+accepted `r`, every one of its addresses is in a same-kind region.  The
+single-entry reading is the union reading's special case. -/
+theorem memoryRegionCovered_sound (regions : List SeLe4n.MemoryRegion)
+    (r : SeLe4n.MemoryRegion) (h : memoryRegionCovered regions r = true) :
+    ∀ a, r.base.toNat ≤ a → a < r.endAddr →
+      ∃ q ∈ regions, (q.kind == r.kind) = true ∧ q.base.toNat ≤ a ∧ a < q.endAddr := by
+  intro a hLo hHi
+  unfold memoryRegionCovered at h
+  rw [Bool.or_eq_true] at h
+  rcases h with hOne | hUnion
+  · obtain ⟨q, hq, hCond⟩ := List.any_eq_true.mp hOne
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hCond
+    obtain ⟨⟨hK, hB⟩, hE⟩ := hCond
+    exact ⟨q, hq, hK, Nat.le_trans hB hLo, Nat.lt_of_lt_of_le hHi hE⟩
+  · exact memoryRegionCoveredByUnion_sound regions r hUnion a hLo hHi
+
 /-- **PR #892 review round 2 — the finding's own shape**: the RPi5's 4 GiB low
 RAM reported as two adjacent `reg` entries is covered.  Decided, so the
 walk is exercised on the numbers a bootloader produces rather than on a
@@ -300,6 +325,31 @@ def machineConfigCovers (board mc : SeLe4n.MachineConfig) : Bool :=
   mc.physicalAddressWidth ≤ board.physicalAddressWidth &&
   (mc.memoryMap.filter (fun r => r.kind == SeLe4n.MemoryKind.ram)).all
     (memoryRegionCovered board.memoryMap)
+
+/-- **PR #892 review round 2**: what a `true` means — the physical address
+space is at least as wide, and every address of every RAM region `mc`
+declares lies inside some RAM region the board reported.  This is the
+direction the boot relies on: a configuration the account covers never
+declares RAM the board does not have. -/
+theorem machineConfigCovers_sound (board mc : SeLe4n.MachineConfig)
+    (h : machineConfigCovers board mc = true) :
+    mc.physicalAddressWidth ≤ board.physicalAddressWidth ∧
+    ∀ r ∈ mc.memoryMap, r.kind = SeLe4n.MemoryKind.ram →
+      ∀ a, r.base.toNat ≤ a → a < r.endAddr →
+        ∃ q ∈ board.memoryMap, q.kind = SeLe4n.MemoryKind.ram ∧
+          q.base.toNat ≤ a ∧ a < q.endAddr := by
+  unfold machineConfigCovers at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨hPa, hAll⟩ := h
+  refine ⟨hPa, ?_⟩
+  intro r hr hKind a hLo hHi
+  have hMem : r ∈ mc.memoryMap.filter (fun r => r.kind == SeLe4n.MemoryKind.ram) :=
+    List.mem_filter.mpr ⟨hr, by simp [hKind]⟩
+  have hCov := List.all_eq_true.mp hAll r hMem
+  obtain ⟨q, hq, hK, hB, hE⟩ := memoryRegionCovered_sound board.memoryMap r hCov a hLo hHi
+  refine ⟨q, hq, ?_, hB, hE⟩
+  rw [beq_iff_eq] at hK
+  rw [hK, hKind]
 
 /-- **PR #892 review round 8**: an MMIO window a binding requires, together with
 the identity of the device that must be at it.

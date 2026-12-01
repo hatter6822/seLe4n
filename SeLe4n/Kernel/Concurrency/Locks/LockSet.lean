@@ -228,6 +228,11 @@ theorem ofList?_isSome_of_nodup {pairs : List (LockKey × AccessMode)}
     (h : (pairs.map (·.fst)).Nodup) : ofList? pairs = some ⟨pairs, h⟩ := by
   unfold ofList?; rw [dif_pos h]
 
+/-- **PR #892 review round 2**: a list with duplicate keys yields no footprint. -/
+theorem ofList?_none_of_dup {pairs : List (LockKey × AccessMode)}
+    (h : ¬ (pairs.map (·.fst)).Nodup) : ofList? pairs = none := by
+  unfold ofList?; rw [dif_neg h]
+
 /-- WS-SM SM3.B: membership in a `LockSet` reduces to membership in
 the underlying `pairs` list.  Signature follows the Lean 4
 `Membership` convention: the collection comes first, the element
@@ -239,6 +244,9 @@ instance : Membership (LockKey × AccessMode) LockSet := ⟨Mem⟩
 
 @[simp] theorem mem_def (p : LockKey × AccessMode) (S : LockSet) :
     p ∈ S ↔ p ∈ S.pairs := Iff.rfl
+
+@[simp] theorem mem_empty (p : LockKey × AccessMode) : ¬ p ∈ empty := by
+  intro h; cases h
 
 /-- WS-SM SM3.B: size of a `LockSet` is the length of its underlying
 list (well-defined under `Nodup`-keyed pairs). -/
@@ -505,6 +513,19 @@ where
         obtain ⟨p', hp'Mem, hp'Eq⟩ := hInRest
         exact ⟨p', List.mem_cons_of_mem _ hp'Mem, hp'Eq⟩
 
+/-- **WS-LS LS1.2**: a member the fold has not yet reached keeps every member
+whose key it never inserts. -/
+private theorem mem_union_fold_of_not_key (suffix : List (LockKey × AccessMode))
+    (acc : LockSet) (p : LockKey × AccessMode) (hMem : p ∈ acc.pairs)
+    (hNe : ∀ q ∈ suffix, q.fst ≠ p.fst) :
+    p ∈ (suffix.foldl (init := acc) (fun a q => a.insertOrMerge q.fst q.snd)).pairs := by
+  induction suffix generalizing acc with
+  | nil => exact hMem
+  | cons q rest ih =>
+    simp only [List.foldl_cons]
+    exact ih _ (mem_insertOrMerge_of_mem_of_ne acc q.fst q.snd p hMem
+      (Ne.symm (hNe q List.mem_cons_self))) (fun r hr => hNe r (List.mem_cons_of_mem _ hr))
+
 /-- **WS-LS LS1.2**: a **write** member of the left operand survives the union —
 a merge only raises a mode (`AccessMode.lub`), so a write stays a write.  This
 is the direction `footprintCoversWrites_mono` reads: coverage is stated
@@ -523,6 +544,42 @@ where
   | q :: rest, acc, l, h => by
       simp only [List.foldl_cons]
       exact aux rest _ l (mem_insertOrMerge_write_of_mem_write acc q.fst q.snd l h)
+
+/-- **WS-LS LS1.2**: a member of the right operand is in the union at its own
+mode, or at `write` when the left operand already named its key at `write`. -/
+theorem mem_union_of_mem_right (S₁ S₂ : LockSet) (l : LockKey) (m : AccessMode)
+    (h : (l, m) ∈ S₂.pairs) :
+    (l, m) ∈ (S₁.union S₂).pairs ∨ (l, AccessMode.write) ∈ (S₁.union S₂).pairs := by
+  unfold union
+  exact aux S₂.pairs S₂.hUniqueKeys S₁ l m h
+where
+  aux : ∀ (suffix : List (LockKey × AccessMode)), (suffix.map (·.fst)).Nodup →
+      ∀ (acc : LockSet) (l : LockKey) (m : AccessMode), (l, m) ∈ suffix →
+      (l, m) ∈ (suffix.foldl (init := acc) (fun a q => a.insertOrMerge q.fst q.snd)).pairs ∨
+      (l, AccessMode.write)
+        ∈ (suffix.foldl (init := acc) (fun a q => a.insertOrMerge q.fst q.snd)).pairs
+  | [], _, _, _, _, h => absurd h List.not_mem_nil
+  | q :: rest, hNodup, acc, l, m, h => by
+      simp only [List.foldl_cons]
+      simp only [List.map_cons, List.nodup_cons] at hNodup
+      rcases List.mem_cons.mp h with hEq | hRest
+      · subst hEq
+        have hNe : ∀ r ∈ rest, r.fst ≠ l := fun r hr hEq =>
+          hNodup.1 (List.mem_map.mpr ⟨r, hr, hEq⟩)
+        cases m with
+        | write =>
+            exact Or.inr (mem_union_fold_of_not_key rest _ _
+              (mem_insertOrMerge_write_self acc l) hNe)
+        | read =>
+            obtain ⟨m', hm'⟩ := mem_insertOrMerge_self acc l AccessMode.read
+            cases m' with
+            | read => exact Or.inl (mem_union_fold_of_not_key rest _ _ hm' hNe)
+            | write => exact Or.inr (mem_union_fold_of_not_key rest _ _ hm' hNe)
+      · exact aux rest hNodup.2 _ l m hRest
+
+-- ============================================================================
+-- SM3.B.5..B.8 — canonical sort (`lockAcquireSequence`)
+-- ============================================================================
 
 -- ============================================================================
 -- SM3.B.5..B.8 — canonical sort (`lockAcquireSequence`)
@@ -547,6 +604,10 @@ def lockAcquireSequence (S : LockSet) : List (LockKey × AccessMode) :=
     lockAcquireSequence empty = [] := by
   simp [lockAcquireSequence, Concurrency.lockAcquireSequence, empty]
 
+@[simp] theorem lockAcquireSequence_singleton (l : LockKey) (m : AccessMode) :
+    lockAcquireSequence (singleton l m) = [(l, m)] := by
+  simp [lockAcquireSequence, Concurrency.lockAcquireSequence, singleton]
+
 /-- WS-SM SM3.B.6 (plan §3.4): the acquisition sequence is sorted —
 adjacent keys are `≤`-ordered.  **WS-LS LS1.2**: the one sort is
 `Concurrency.lockAcquireSequence` over `LockKey` (`Locks/LockKey.lean`), so
@@ -557,6 +618,14 @@ theorem lockAcquireSequence_ordered (S : LockSet) :
     (lockAcquireSequence S).Pairwise (fun p₁ p₂ => p₁.fst ≤ p₂.fst) :=
   Concurrency.lockAcquireSequence_ordered S.pairs
 
+/-- **WS-LS LS1.2**: a footprint declared in ascending order is acquired
+exactly as it lists (`Concurrency.lockAcquireSequence_eq_of_pairwise_le` at the
+footprint's pairs). -/
+theorem lockAcquireSequence_eq_pairs_of_pairwise_le (S : LockSet)
+    (h : (S.pairs.map (·.fst)).Pairwise (· ≤ ·)) :
+    lockAcquireSequence S = S.pairs :=
+  Concurrency.lockAcquireSequence_eq_of_pairwise_le S.pairs h
+
 /-- WS-SM SM3.B.7 (plan §5.2.SM3.B.7): every element of the source
 `LockSet` appears in the sorted output, and vice versa.  Lifts
 `List.mem_mergeSort`. -/
@@ -564,6 +633,13 @@ theorem lockAcquireSequence_complete (S : LockSet)
     (p : LockKey × AccessMode) :
     p ∈ S ↔ p ∈ lockAcquireSequence S := by
   simp only [mem_def, lockAcquireSequence, Concurrency.mem_lockAcquireSequence]
+
+/-- WS-SM SM3.B: forward direction of `_complete` for compatibility
+with the plan's signature. -/
+theorem lockAcquireSequence_complete_forward (S : LockSet)
+    (p : LockKey × AccessMode) (hmem : p ∈ S) :
+    p ∈ lockAcquireSequence S :=
+  (lockAcquireSequence_complete S p).mp hmem
 
 /-- WS-SM SM3.B: the sort is a permutation of the input. -/
 theorem lockAcquireSequence_perm (S : LockSet) :

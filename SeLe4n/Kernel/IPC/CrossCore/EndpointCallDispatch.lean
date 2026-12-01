@@ -475,6 +475,69 @@ def endpointCallDispatchReplenishCores
         else []
       | none => []
 
+/-- The segment on a rendezvous whose donation resolves: the migration's own two
+endpoints, read where the dispatch reads them. -/
+theorem endpointCallDispatchReplenishCores_of_donation (endpointId : SeLe4n.ObjId)
+    (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st stWith : SystemState)
+    (receiverTid : SeLe4n.ThreadId) (callerV receiverV : SeLe4n.ValidThreadId)
+    (summary : CapTransferSummary) (sgi : Option (CoreId × SgiKind))
+    (scId : SeLe4n.SchedContextId)
+    (hRecv : endpointCallReceiver? st endpointId = some receiverTid)
+    (hWith : endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st = (stWith, .ok (summary, sgi)))
+    (hCallerV : SeLe4n.ThreadId.toValid? caller = some callerV)
+    (hRecvV : SeLe4n.ThreadId.toValid? receiverTid = some receiverV)
+    (hLinks : callRendezvousLinks st receiverTid payload = true)
+    (hSc : callDonationSchedContext? stWith callerV.val receiverV.val = some scId) :
+    endpointCallDispatchReplenishCores endpointId caller payload
+        executingCore st
+      = [determineTargetCore st caller, determineTargetCore st receiverTid] := by
+  have hRecv' : (match st.getEndpoint? endpointId with
+      | some ep => ep.receiveQ.head
+      | none => none) = some receiverTid := hRecv
+  unfold endpointCallDispatchReplenishCores
+  simp only [hWith, hRecv', hLinks, ↓reduceIte, hCallerV, hRecvV, hSc]
+
+/-- Where the guard declines, no core. -/
+theorem endpointCallDispatchReplenishCores_of_no_donation (endpointId : SeLe4n.ObjId)
+    (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st stWith : SystemState)
+    (receiverTid : SeLe4n.ThreadId) (callerV receiverV : SeLe4n.ValidThreadId)
+    (summary : CapTransferSummary) (sgi : Option (CoreId × SgiKind))
+    (hRecv : endpointCallReceiver? st endpointId = some receiverTid)
+    (hWith : endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st = (stWith, .ok (summary, sgi)))
+    (hCallerV : SeLe4n.ThreadId.toValid? caller = some callerV)
+    (hRecvV : SeLe4n.ThreadId.toValid? receiverTid = some receiverV)
+    (hLinks : callRendezvousLinks st receiverTid payload = true)
+    (hNone : callDonationSchedContext? stWith callerV.val receiverV.val = none) :
+    endpointCallDispatchReplenishCores endpointId caller payload
+        executingCore st = [] := by
+  have hRecv' : (match st.getEndpoint? endpointId with
+      | some ep => ep.receiveQ.head
+      | none => none) = some receiverTid := hRecv
+  unfold endpointCallDispatchReplenishCores
+  simp only [hWith, hRecv', hLinks, ↓reduceIte, hCallerV, hRecvV, hNone]
+
+/-- And with no receiver — the block path — none either, whatever the leg did. -/
+theorem endpointCallDispatchReplenishCores_of_no_receiver (endpointId : SeLe4n.ObjId)
+    (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hRecv : endpointCallReceiver? st endpointId = none) :
+    endpointCallDispatchReplenishCores endpointId caller payload
+        executingCore st = [] := by
+  have hRecv' : (match st.getEndpoint? endpointId with
+      | some ep => ep.receiveQ.head
+      | none => none) = none := hRecv
+  unfold endpointCallDispatchReplenishCores
+  cases endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st with
+  | mk st' res =>
+    cases res with
+    | error e => rfl
+    | ok pair => simp only [hRecv']
+
 /-- **WS-RR RR8.12 Cut C3a**: the scheduler-domain footprint of the live `.call`
 arm — the object-store table write lock, the run-queue write locks of every core
 the dispatch writes (the caller's own, the receiver's home on a rendezvous, and
@@ -514,6 +577,199 @@ def schedLockSet_endpointCallOnCore
 -- No `_write_only` / `_pairwise_le` restatement here, and that is deliberate: both
 -- are `schedFootprintOfCores_write_only` / `_pairwise_le` applied to this
 -- footprint's own arguments, so a consumer reaches for the shared lemma directly.
+
+/-- **WS-RR RR8.12 Cut C3a**: the caller's own core is a run-queue write member on
+both paths — it is descheduled there whether it rendezvouses or blocks. -/
+theorem schedLockSet_endpointCallOnCore_contains_executing_runQueue_write
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState) :
+    (LockKey.runQueue executingCore, Concurrency.AccessMode.write)
+      ∈ schedLockSet_endpointCallOnCore endpointId caller payload
+          executingCore st := by
+  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr ?_
+  unfold endpointCallDispatchWriteSet
+  exact List.mem_append.mpr
+    (Or.inl (executingCore_mem_endpointCallWriteSet st endpointId executingCore))
+
+/-- **WS-RR RR8.12 Cut C3a**: and with a receiver waiting, that receiver's home
+core — resolved through `endpointCallReceiver?`, the resolver the object-domain
+footprint's own receiver member comes from. -/
+theorem schedLockSet_endpointCallOnCore_contains_receiver_runQueue_write
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState) (receiver : SeLe4n.ThreadId)
+    (hRecv : endpointCallReceiver? st endpointId = some receiver) :
+    (LockKey.runQueue (determineTargetCore st receiver), Concurrency.AccessMode.write)
+      ∈ schedLockSet_endpointCallOnCore endpointId caller payload
+          executingCore st := by
+  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr ?_
+  unfold endpointCallDispatchWriteSet
+  rw [endpointCallWriteSet_of_receiver st endpointId executingCore receiver hRecv]
+  simp
+
+/-- **WS-RR RR8.12 Cut C3a (coverage)**: on the rendezvous arm whose donation
+resolves, the footprint covers `applyCallDonationOnCoreLockSet` member for
+member — at the two cores the dispatch hands the migration, which are the two the
+segment names — hence, through
+`applyCallDonationOnCoreLockSet_covers_migration`, the migration's two
+replenish-queue write locks.  Conditioned on the dispatch's own readings (the
+receiver it resolves, the WithCaps leg it runs, the guard it asks at that leg's
+post-state), because those are the only shape on which there is a migration to
+cover. -/
+theorem schedLockSet_endpointCallOnCore_covers_donation (endpointId : SeLe4n.ObjId)
+    (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st stWith : SystemState)
+    (receiverTid : SeLe4n.ThreadId) (callerV receiverV : SeLe4n.ValidThreadId)
+    (summary : CapTransferSummary) (sgi : Option (CoreId × SgiKind))
+    (scId : SeLe4n.SchedContextId)
+    (hRecv : endpointCallReceiver? st endpointId = some receiverTid)
+    (hWith : endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st = (stWith, .ok (summary, sgi)))
+    (hCallerV : SeLe4n.ThreadId.toValid? caller = some callerV)
+    (hRecvV : SeLe4n.ThreadId.toValid? receiverTid = some receiverV)
+    (hLinks : callRendezvousLinks st receiverTid payload = true)
+    (hSc : callDonationSchedContext? stWith callerV.val receiverV.val = some scId) :
+    ∀ p ∈ applyCallDonationOnCoreLockSet (determineTargetCore st caller)
+             (determineTargetCore st receiverTid),
+      p ∈ schedLockSet_endpointCallOnCore endpointId caller payload
+            executingCore st := by
+  have hSeg := endpointCallDispatchReplenishCores_of_donation endpointId caller payload
+    executingCore st stWith receiverTid callerV receiverV
+    summary sgi scId hRecv hWith hCallerV hRecvV hLinks hSc
+  unfold applyCallDonationOnCoreLockSet schedLockSet_endpointCallOnCore
+  rw [hSeg]
+  exact schedFootprintOfCores_subset (fun _ h => absurd h (by simp)) (fun _ h => h)
+
+/-- **WS-RR RR8.12 Cut C3a (the RR2.4 footprint is covered)**: on the same arm the
+derived footprint covers the parametric `endpointCallCrossCoreDispatchLockSet`
+at the resolved cores — the executing core and the receiver's home in its run
+segment, the caller's and receiver's homes in its replenish segment — and names in
+addition every chain member's home, which the parametric form leaves to the dynamic
+extension.  The RR2.4 lemmas are stated over the parametric shape; this is what
+carries them to the footprint the syscall resolver consumes. -/
+theorem schedLockSet_endpointCallOnCore_covers_parametric (endpointId : SeLe4n.ObjId)
+    (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st stWith : SystemState)
+    (receiverTid : SeLe4n.ThreadId) (callerV receiverV : SeLe4n.ValidThreadId)
+    (summary : CapTransferSummary) (sgi : Option (CoreId × SgiKind))
+    (scId : SeLe4n.SchedContextId)
+    (hRecv : endpointCallReceiver? st endpointId = some receiverTid)
+    (hWith : endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st = (stWith, .ok (summary, sgi)))
+    (hCallerV : SeLe4n.ThreadId.toValid? caller = some callerV)
+    (hRecvV : SeLe4n.ThreadId.toValid? receiverTid = some receiverV)
+    (hLinks : callRendezvousLinks st receiverTid payload = true)
+    (hSc : callDonationSchedContext? stWith callerV.val receiverV.val = some scId) :
+    ∀ p ∈ endpointCallCrossCoreDispatchLockSet executingCore
+             (determineTargetCore st receiverTid) (determineTargetCore st caller)
+             (determineTargetCore st receiverTid),
+      p ∈ schedLockSet_endpointCallOnCore endpointId caller payload
+            executingCore st := by
+  have hSeg := endpointCallDispatchReplenishCores_of_donation endpointId caller payload
+    executingCore st stWith receiverTid callerV receiverV
+    summary sgi scId hRecv hWith hCallerV hRecvV hLinks hSc
+  unfold endpointCallCrossCoreDispatchLockSet schedLockSet_endpointCallOnCore
+  rw [hSeg]
+  refine schedFootprintOfCores_subset (fun c hc => ?_) (fun _ h => h)
+  unfold endpointCallDispatchWriteSet
+  rw [endpointCallWriteSet_of_receiver st endpointId executingCore receiverTid hRecv]
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  simp only [List.mem_append, List.mem_cons]
+  rcases hc with h | h <;> simp [h]
+
+/-- **WS-RR RR8.12 Cut C3a (the empty segment, footprint side)**: where the guard
+declines the footprint names no replenish-queue lock — over-declaring is sound and
+not free (SM8.D's CC-5), and
+`endpointCallCrossCoreDispatch_replenishQueueOnCore_of_no_donation` is the licence
+that the transition writes none there either. -/
+theorem schedLockSet_endpointCallOnCore_no_replenishQueue_of_no_donation
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st stWith : SystemState) (receiverTid : SeLe4n.ThreadId)
+    (callerV receiverV : SeLe4n.ValidThreadId) (summary : CapTransferSummary)
+    (sgi : Option (CoreId × SgiKind))
+    (hRecv : endpointCallReceiver? st endpointId = some receiverTid)
+    (hWith : endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st = (stWith, .ok (summary, sgi)))
+    (hCallerV : SeLe4n.ThreadId.toValid? caller = some callerV)
+    (hRecvV : SeLe4n.ThreadId.toValid? receiverTid = some receiverV)
+    (hLinks : callRendezvousLinks st receiverTid payload = true)
+    (hNone : callDonationSchedContext? stWith callerV.val receiverV.val = none)
+    (c : CoreId) :
+    (LockKey.replenishQueue c, Concurrency.AccessMode.write)
+      ∉ schedLockSet_endpointCallOnCore endpointId caller payload
+          executingCore st := by
+  intro hMem
+  have := (mem_schedFootprintOfCores_replenishQueue_iff _ _ c).mp hMem
+  rw [endpointCallDispatchReplenishCores_of_no_donation endpointId caller payload
+    executingCore st stWith receiverTid callerV receiverV summary sgi hRecv
+    hWith hCallerV hRecvV hLinks hNone] at this
+  simp at this
+
+/-- **WS-RR RR8.12 Cut C3a**: and on the block path — no receiver, so no
+rendezvous and no donation — none either. -/
+theorem schedLockSet_endpointCallOnCore_no_replenishQueue_of_no_receiver
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hRecv : endpointCallReceiver? st endpointId = none) (c : CoreId) :
+    (LockKey.replenishQueue c, Concurrency.AccessMode.write)
+      ∉ schedLockSet_endpointCallOnCore endpointId caller payload
+          executingCore st := by
+  intro hMem
+  have := (mem_schedFootprintOfCores_replenishQueue_iff _ _ c).mp hMem
+  rw [endpointCallDispatchReplenishCores_of_no_receiver endpointId caller payload
+    executingCore st hRecv] at this
+  simp at this
+
+/-- **WS-RR RR8.12 Cut C3a (the empty segment, transition side)**: and where the
+guard declines on a rendezvous, the live dispatch writes no replenish queue either
+— the WithCaps leg never does
+(`endpointCallWithCapsOnCore_replenishQueueOnCore`), the donation's migration arm
+is not taken (`applyCallDonationOnCore_replenishQueueOnCore_of_no_donation`), and
+the chain walk re-buckets run queues alone
+(`propagatePipChainCrossCore_replenishQueueOnCore`).  So the empty segment is
+exact, not merely narrow: the footprint declares no replenish lock there, and the
+transition writes none. -/
+theorem endpointCallCrossCoreDispatch_replenishQueueOnCore_of_no_donation
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st stWith stDisp : SystemState)
+    (receiverTid : SeLe4n.ThreadId) (callerV receiverV : SeLe4n.ValidThreadId)
+    (summary : CapTransferSummary) (sgi : Option (CoreId × SgiKind))
+    (res : Except KernelError (CapTransferSummary × Option (CoreId × SgiKind)))
+    (hRecv : endpointCallReceiver? st endpointId = some receiverTid)
+    (hWith : endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st = (stWith, .ok (summary, sgi)))
+    (hCallerV : SeLe4n.ThreadId.toValid? caller = some callerV)
+    (hRecvV : SeLe4n.ThreadId.toValid? receiverTid = some receiverV)
+    (hLinks : callRendezvousLinks st receiverTid payload = true)
+    (hNone : callDonationSchedContext? stWith callerV.val receiverV.val = none)
+    (hDisp : endpointCallCrossCoreDispatch endpointId caller payload
+      executingCore st = (stDisp, res)) (c : CoreId) :
+    stDisp.scheduler.replenishQueueOnCore c = st.scheduler.replenishQueueOnCore c := by
+  have hRecv' : (match st.getEndpoint? endpointId with
+      | some ep => ep.receiveQ.head
+      | none => none) = some receiverTid := hRecv
+  have hWithRep : stWith.scheduler.replenishQueueOnCore c
+      = st.scheduler.replenishQueueOnCore c := by
+    have h := endpointCallWithCapsOnCore_replenishQueueOnCore endpointId caller payload
+      executingCore st c
+    rw [hWith] at h
+    exact h
+  unfold endpointCallCrossCoreDispatch at hDisp
+  simp only [hWith, hRecv', hLinks, ↓reduceIte, hCallerV, hRecvV] at hDisp
+  cases hDon : applyCallDonationOnCore stWith callerV receiverV
+      (determineTargetCore st caller) (determineTargetCore st receiverTid) with
+  | error e =>
+    rw [hDon] at hDisp
+    simp only [] at hDisp
+    rw [← (Prod.mk.inj hDisp).1]
+    exact hWithRep
+  | ok stDon =>
+    rw [hDon] at hDisp
+    simp only [] at hDisp
+    rw [← (Prod.mk.inj hDisp).1,
+      PriorityInheritance.propagatePipChainCrossCore_replenishQueueOnCore,
+      applyCallDonationOnCore_replenishQueueOnCore_of_no_donation stWith stDon callerV
+        receiverV _ _ hNone hDon c]
+    exact hWithRep
 
 /-- **WS-RR RR8.12 Cut C6c: the `.call` arm's exactness frame.**
 
@@ -638,6 +894,93 @@ def receiveTransferCapsPreservesCapabilityBundle
     receiveTransferCaps req endpointId target? stI = .ok (summary, stJ) →
     capabilityInvariantBundle stJ
 
+/-- **WS-RR RR8.16** (`v0.35.200`): the cross-core `Call` **with capability
+transfer** preserves the base SMP scheduler invariant.
+
+Two steps, two different arguments, and the difference is the point.  The bare
+leg is `kindPreservingWrite` and carries the invariant by
+`endpointCallOnCore_preserves_schedulerInvariantBase_smp`; `ipcUnwrapCaps` is
+**not** — it writes a CNode, and `kindPreservingWrite` excludes that kind
+outright — so it carries the invariant through the plain frame instead, from
+`receiveTransferCaps_scheduler_eq` and `receiveTransferCaps_getTcb?_eq`, which fixes
+the TCB projection off the threads' slot links because cap transfer writes only
+CNodes and slot links.
+
+`hNotCur` is the bare leg's own precondition, read at the pre-state and about the
+endpoint alone, so the capability transfer is invisible to it. -/
+theorem endpointCallWithCapsOnCore_preserves_schedulerInvariantBase_smp
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hObjInv : st.objects.invExt)
+    (hNotCur : ∀ ep, st.getEndpoint? endpointId = some ep →
+      ∀ r, ep.receiveQ.head = some r →
+        st.scheduler.currentOnCore (determineTargetCore st r) ≠ some r)
+    (h : schedulerInvariantBase_smp st) :
+    schedulerInvariantBase_smp (endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st).1 := by
+  have hBare := endpointCallOnCore_preserves_schedulerInvariantBase_smp endpointId caller
+    payload executingCore st hObjInv
+    hNotCur h
+  have hBareInv := endpointCallOnCore_preserves_objects_invExt endpointId caller
+    payload executingCore st hObjInv
+  unfold endpointCallWithCapsOnCore
+  cases hCall : endpointCallOnCore endpointId caller
+      payload executingCore st with
+  | mk stCall res =>
+    rw [hCall] at hBare hBareInv
+    cases res with
+    | error e => exact hBare
+    | ok sgi =>
+      simp only
+      repeat' split
+      all_goals first
+        | exact hBare
+        | (rename_i h
+           exact schedulerInvariantBase_smp_of_frame hBare
+             (by rw [receiveTransferCaps_scheduler_eq h])
+             (fun tid hSome => by
+               rw [TCB.isSome_of_map_withoutLinks_eq (receiveTransferCaps_getTcb?_eq tid hBareInv h)]
+               exact hSome))
+
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and the **capability invariant bundle**,
+which is where the two halves of the leg part company.
+
+The bare leg writes no CNode and neither CDT table, so it carries the bundle with
+no side condition at all (`endpointCallOnCore_preserves_capabilityInvariantBundle`).
+`ipcUnwrapCaps` is the one IPC step that writes a CNode *and* mints CDT
+derivations, so the whole leg's bundle **reduces** to that step's — which is why
+this theorem takes the reduction hypothesis and §11's reply-side twin takes
+nothing.  Where the send asks to transfer no capabilities the step is not
+reached at all, and `…_of_no_caps` below is unconditional. -/
+theorem endpointCallWithCapsOnCore_preserves_capabilityInvariantBundle
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hTransfer : receiveTransferCapsPreservesCapabilityBundle
+      (sendCapRequest st endpointId caller payload) endpointId)
+    (h : capabilityInvariantBundle st) :
+    capabilityInvariantBundle (endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st).1 := by
+  have hBare := endpointCallOnCore_preserves_capabilityInvariantBundle endpointId caller
+    payload executingCore st h
+  unfold endpointCallWithCapsOnCore
+  cases hCall : endpointCallOnCore endpointId caller
+      payload executingCore st with
+  | mk stCall res =>
+    rw [hCall] at hBare
+    cases res with
+    | error e => exact hBare
+    | ok sgi =>
+      simp only
+      repeat' split
+      all_goals first
+        | exact hBare
+        | (rename_i h; exact hTransfer _ stCall _ _ hBare h)
+
+-- **WS-RR RR8.16** (`v0.35.200`): relocated here from the staged
+-- `IPC/Invariant/FaultPreservation.lean`, so the production fault-path bundle
+-- lifts can cite it — it reads no staged surface, being a composition of each
+-- step's own `invExt` frame.
+
 -- **WS-RR RR8.16** (`v0.35.200`): relocated here from the staged
 -- `IPC/Invariant/FaultPreservation.lean`, so the production fault-path bundle
 -- lifts can cite it — it reads no staged surface, being a composition of each
@@ -675,6 +1018,204 @@ theorem endpointCallCrossCoreDispatch_preserves_objects_invExt
                   exact PriorityInheritance.propagatePipChainCrossCore_preserves_objects_invExt
                     _ _ _ _
                     (((applyCallDonationOnCore_preserves_objects_invExt _ _ _ _ _ _ hWc) hDon))
+              · exact hWc
+            · exact hWc
+          · exact hWc
+
+/-- **WS-RR RR8.16** (`v0.35.200`): the cross-core call **donation** preserves the
+base SMP scheduler invariant.
+
+Two steps, one citation each: the rebinding writes no scheduler state at all
+(`applyCallDonation_scheduler_eq`), and the SM5.H migration writes
+`replenishQueue` alone — which the base invariant does not read, so it takes the
+narrower field frame rather than whole-scheduler equality.  The `.reply` chain's
+counterpart is `applyReplyDonationOnCore_preserves_schedulerInvariantBase_smp`.
+
+**Placement**: the two bundle lifts for this operation live here rather than
+beside the bundles they are about, because `applyCallDonationOnCore` is declared
+in `IPC/Operations/Donation.lean` — above the scheduler-invariant layer, since it
+composes the priority-inheritance walk — so neither
+`Scheduler/Invariant/PerCore.lean` nor `Capability/Invariant/Authority.lean` can
+name it.  `returnDonatedSchedContext` sits *below* both and its lifts are
+therefore beside the bundles; the asymmetry is the import graph's, not a
+convention's. -/
+theorem applyCallDonationOnCore_preserves_schedulerInvariantBase_smp
+    (st st'' : SystemState) (callerVtid receiverVtid : SeLe4n.ValidThreadId)
+    (donorHome doneeHome : CoreId)
+    (hObjInv : st.objects.invExt)
+    (h : schedulerInvariantBase_smp st)
+    (hStep : applyCallDonationOnCore st callerVtid receiverVtid donorHome doneeHome = .ok st'') :
+    schedulerInvariantBase_smp st'' := by
+  obtain ⟨st1, hDon, harm⟩ := applyCallDonationOnCore_ok_decompose st st'' callerVtid receiverVtid
+    donorHome doneeHome hStep
+  have h1 : schedulerInvariantBase_smp st1 :=
+    schedulerInvariantBase_smp_of_frame h
+      (applyCallDonation_scheduler_eq st callerVtid receiverVtid st1 hDon)
+      (kindPreservingWrite.getTcb?_isSome
+        (applyCallDonation_kindPreservingWrite st st1 callerVtid receiverVtid hObjInv hDon))
+  rcases harm with ⟨_, hEq⟩ | ⟨scId, _, hEq⟩ <;> subst hEq
+  · exact h1
+  · exact migrateSchedContextReplenishment_preserves_schedulerInvariantBase_smp _ _ _ h1
+
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and the **capability invariant bundle**,
+with no side condition: the donation writes four kernel objects and rewrites
+`scThreadIndex`, none of them a CNode and neither CDT table, and the migration
+writes no object at all. -/
+theorem applyCallDonationOnCore_preserves_capabilityInvariantBundle
+    (st st'' : SystemState) (callerVtid receiverVtid : SeLe4n.ValidThreadId)
+    (donorHome doneeHome : CoreId)
+    (h : capabilityInvariantBundle st)
+    (hStep : applyCallDonationOnCore st callerVtid receiverVtid donorHome doneeHome = .ok st'') :
+    capabilityInvariantBundle st'' := by
+  have hObjInv : st.objects.invExt := h.objectsInvExt
+  have hCdt := applyCallDonationOnCore_cdt_eq st st'' callerVtid receiverVtid donorHome doneeHome
+    hStep
+  exact capabilityInvariantBundle_of_kindPreserving h hCdt
+    (applyCallDonationOnCore_preserves_objects_invExt st st'' callerVtid receiverVtid donorHome
+      doneeHome hObjInv hStep)
+    (applyCallDonationOnCore_kindPreservingWrite st st'' callerVtid receiverVtid donorHome
+      doneeHome hObjInv hStep)
+
+/-- **WS-RR RR8.16** (`v0.35.200`): **the live cross-core `.call` chain preserves
+the base SMP scheduler invariant** — the leg, the donation and the
+priority-inheritance walk, each by its own lift.
+
+`hNotCur` is the leg's own precondition and nothing else's: the donation moves no
+thread's placement and the chain walk re-buckets on each member's *home* core, so
+neither can make a woken receiver current where it was not. -/
+theorem endpointCallCrossCoreDispatch_preserves_schedulerInvariantBase_smp
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hObjInv : st.objects.invExt)
+    (hNotCur : ∀ ep, st.getEndpoint? endpointId = some ep →
+      ∀ r, ep.receiveQ.head = some r →
+        st.scheduler.currentOnCore (determineTargetCore st r) ≠ some r)
+    (h : schedulerInvariantBase_smp st) :
+    schedulerInvariantBase_smp (endpointCallCrossCoreDispatch endpointId caller payload
+      executingCore st).1 := by
+  have hWc := endpointCallWithCapsOnCore_preserves_schedulerInvariantBase_smp endpointId caller
+    payload executingCore st hObjInv hNotCur h
+  have hWcInv := endpointCallWithCapsOnCore_preserves_objects_invExt endpointId caller payload
+    executingCore st hObjInv
+  unfold endpointCallCrossCoreDispatch
+  cases hWcEq : endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st with
+  | mk stW resW =>
+      rw [hWcEq] at hWc hWcInv
+      simp only at hWc hWcInv ⊢
+      cases resW with
+      | error e => exact hWc
+      | ok r =>
+          obtain ⟨summaryW, sgiW⟩ := r
+          simp only
+          split
+          · split
+            · split
+              · split
+                · exact hWc
+                · rename_i stD hDon
+                  exact propagatePipChainCrossCore_preserves_schedulerInvariantBase_smp _ _ _ _
+                    (((applyCallDonationOnCore_preserves_objects_invExt _ _ _ _ _ _ hWcInv) hDon))
+                    (((applyCallDonationOnCore_preserves_schedulerInvariantBase_smp _ _ _ _ _ _
+                        hWcInv hWc) hDon))
+              · exact hWc
+            · exact hWc
+          · exact hWc
+
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and the **capability invariant bundle**,
+under the capability subsystem's own transfer premises and nothing else.
+
+The hypothesis reaches exactly one step of the chain — `receiveTransferCaps`, inside
+the leg — because the donation and the chain walk write no CNode and neither CDT
+table.  The `.reply` chain's counterpart
+(`endpointReplyCrossCoreDispatch_preserves_capabilityInvariantBundle`) takes
+nothing at all, which is the difference between a chain that installs
+capabilities and one that does not. -/
+theorem endpointCallCrossCoreDispatch_preserves_capabilityInvariantBundle
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hTransfer : receiveTransferCapsPreservesCapabilityBundle
+      (sendCapRequest st endpointId caller payload) endpointId)
+    (h : capabilityInvariantBundle st) :
+    capabilityInvariantBundle (endpointCallCrossCoreDispatch endpointId caller payload
+      executingCore st).1 := by
+  have hWc := endpointCallWithCapsOnCore_preserves_capabilityInvariantBundle endpointId caller
+    payload executingCore st hTransfer h
+  unfold endpointCallCrossCoreDispatch
+  cases hWcEq : endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st with
+  | mk stW resW =>
+      rw [hWcEq] at hWc
+      simp only at hWc ⊢
+      cases resW with
+      | error e => exact hWc
+      | ok r =>
+          obtain ⟨summaryW, sgiW⟩ := r
+          simp only
+          split
+          · split
+            · split
+              · split
+                · exact hWc
+                · rename_i stD hDon
+                  exact propagatePipChainCrossCore_preserves_capabilityInvariantBundle _ _ _ _
+                    (((applyCallDonationOnCore_preserves_capabilityInvariantBundle _ _ _ _ _ _
+                        hWc) hDon))
+              · exact hWc
+            · exact hWc
+          · exact hWc
+
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and when the send asks to transfer **no**
+capabilities the leg preserves the bundle outright.
+
+`endpointCallWithCapsOnCore` short-circuits on an empty request
+(`sendCapRequest`) *before* it reads the receiver's receive slot, so no
+capability is resolved or installed and the whole leg is the bare rendezvous.
+This is what makes the fault delivery's lift unconditional: a fault payload
+requests nothing (`sendCapRequest_fault`). -/
+theorem endpointCallWithCapsOnCore_preserves_capabilityInvariantBundle_of_no_caps
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hNoCaps : sendCapRequest st endpointId caller payload = none)
+    (h : capabilityInvariantBundle st) :
+    capabilityInvariantBundle (endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st).1 := by
+  have hBare := endpointCallOnCore_preserves_capabilityInvariantBundle endpointId caller
+    payload executingCore st h
+  rw [endpointCallWithCapsOnCore_no_caps _ _ _ _ _ hNoCaps]
+  exact hBare
+
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and the whole `.call` chain, same
+condition — the donation and the chain walk never reach a capability transfer. -/
+theorem endpointCallCrossCoreDispatch_preserves_capabilityInvariantBundle_of_no_caps
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hNoCaps : sendCapRequest st endpointId caller payload = none)
+    (h : capabilityInvariantBundle st) :
+    capabilityInvariantBundle (endpointCallCrossCoreDispatch endpointId caller payload
+      executingCore st).1 := by
+  have hWc := endpointCallWithCapsOnCore_preserves_capabilityInvariantBundle_of_no_caps
+    endpointId caller payload executingCore st hNoCaps h
+  unfold endpointCallCrossCoreDispatch
+  cases hWcEq : endpointCallWithCapsOnCore endpointId caller payload
+      executingCore st with
+  | mk stW resW =>
+      rw [hWcEq] at hWc
+      simp only at hWc ⊢
+      cases resW with
+      | error e => exact hWc
+      | ok r =>
+          obtain ⟨summaryW, sgiW⟩ := r
+          simp only
+          split
+          · split
+            · split
+              · split
+                · exact hWc
+                · rename_i stD hDon
+                  exact propagatePipChainCrossCore_preserves_capabilityInvariantBundle _ _ _ _
+                    (((applyCallDonationOnCore_preserves_capabilityInvariantBundle _ _ _ _ _ _
+                        hWc) hDon))
               · exact hWc
             · exact hWc
           · exact hWc

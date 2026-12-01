@@ -247,6 +247,41 @@ theorem schedContextBindingConsistent_of_objectsAgreeOffYield {st st' : SystemSt
   schedContextBindingConsistent_transfer (fun tid => hA.getTcb?_map _ (fun _ => rfl) tid)
     (fun scId => hA.getSchedContext?_map _ (fun _ => rfl) scId) h
 
+/-- ...and an unpaired retype target. -/
+theorem retypeTargetUnpaired_of_objectsAgreeOffYield {st st' : SystemState}
+    {target : SeLe4n.ObjId} (hA : st'.objectsAgreeOffYield st)
+    (h : retypeTargetUnpaired st target) : retypeTargetUnpaired st' target := by
+  have e := hA target
+  refine ⟨fun t hT => ?_, fun sc hS => ?_⟩
+  · rw [hT] at e
+    cases h0 : st.objects[target]? with
+    | none => rw [h0] at e; cases e
+    | some o =>
+      rw [h0] at e
+      cases o with
+      | tcb t0 =>
+        have hB : t.schedContextBinding = t0.schedContextBinding :=
+          congrArg (fun x => match x with
+            | some (.tcb u) => u.schedContextBinding | _ => .unbound) e
+        rw [hB]; exact h.1 t0 h0
+      | _ => simp [KernelObject.withoutYield] at e
+  · rw [hS] at e
+    cases h0 : st.objects[target]? with
+    | none => rw [h0] at e; cases e
+    | some o =>
+      rw [h0] at e
+      cases o with
+      | schedContext s0 =>
+        have hB : sc.boundThread = s0.boundThread :=
+          congrArg (fun x => match x with
+            | some (.schedContext u) => u.boundThread | _ => none) e
+        rw [hB]; exact h.2 s0 h0
+      | _ => simp [KernelObject.withoutYield] at e
+
+-- ============================================================================
+-- §2  The pre-retype cleanup
+-- ============================================================================
+
 -- ============================================================================
 -- §2  The pre-retype cleanup
 -- ============================================================================
@@ -636,5 +671,270 @@ is the same intermediate for both invariants, which is the measurement that it i
 the destroy path's own fact rather than one proof's scaffolding: the replenish
 half needs exactly the carve-out that says a surviving context names no thread at
 the destroyed key. -/
+
+/-- **WS-SX SX8: the donated arm leaves the target `.unbound`**: it is the
+in-place unbind on the owner-cleared record, which clears the stored record's
+two binding codes. -/
+theorem cancelDonatedDonationOnCore_target_unbound
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hLk : lookupTcb st tid = some tcb)
+    (hInv : st.objects.invExt)
+    (h : cancelDonatedDonationOnCore st tid tcb = .ok st')
+    (t : TCB) (hT : st'.getTcb? tid = some t) :
+    t.schedContextBinding = SchedContextBinding.unbound := by
+  obtain ⟨scId, _, -, hV, hB⟩ := cancelDonatedDonationOnCore_ok_view h
+  have hSelf := (cancelBoundDonationOnCore_getTcb? st st' tid _ scId hV hInv hB).1
+  rw [hT, getTcb?_of_lookupTcb st tid tcb hLk] at hSelf
+  rw [Option.some.inj hSelf]; rfl
+
+/-- **`v0.35.185`: and so does the reservation arm, on every binding.**
+
+`.unbound` is the identity, `.bound` is the unbind that clears it, `.donated` is
+the pop that unbinds the holder — and the holder is the target, because the arm
+is handed the target's own record. -/
+theorem cancelDonationArmOnCore_target_unbound
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hLk : lookupTcb st tid = some tcb)
+    (hInv : st.objects.invExt)
+    (h : cancelDonationArmOnCore st tid tcb = .ok st')
+    (t : TCB) (hT : st'.getTcb? tid = some t) :
+    t.schedContextBinding = SchedContextBinding.unbound := by
+  unfold cancelDonationArmOnCore at h
+  cases hB : tcb.schedContextBinding with
+  | unbound =>
+    rw [hB] at h; injection h with h; subst h
+    have hSame : tcb = t :=
+      Option.some.inj ((getTcb?_of_lookupTcb st tid tcb hLk).symm.trans hT)
+    rw [← hSame]; exact hB
+  | bound scId =>
+    rw [hB] at h
+    exact cancelBoundDonationOnCore_target_unbound st st' tid tcb
+      scId hB (getTcb?_of_lookupTcb st tid tcb hLk) hInv h t hT
+  | donated scId owner =>
+    rw [hB] at h
+    exact cancelDonatedDonationOnCore_target_unbound st st' tid tcb hLk hInv h t hT
+
+/-- **`v0.35.185`: and it never removes the TCB it is handed.**
+
+The sibling of the fact above, and what rules out the *other* half of an unpaired
+target: the arm writes a thread's binding, a scheduling context and scheduler
+state, so the key it operates on still holds a TCB — hence no scheduling
+context. -/
+theorem cancelDonationArmOnCore_target_isSome
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hLk : lookupTcb st tid = some tcb)
+    (hInv : st.objects.invExt)
+    (h : cancelDonationArmOnCore st tid tcb = .ok st') :
+    (st'.getTcb? tid).isSome := by
+  unfold cancelDonationArmOnCore at h
+  cases hB : tcb.schedContextBinding with
+  | unbound =>
+    rw [hB] at h; injection h with h; subst h
+    rw [getTcb?_of_lookupTcb st tid tcb hLk]; rfl
+  | bound scId =>
+    rw [hB] at h
+    have hSelf := (cancelBoundDonationOnCore_getTcb? st st' tid tcb
+      scId hB hInv h).1
+    rw [hSelf, getTcb?_of_lookupTcb st tid tcb hLk]; rfl
+  | donated scId owner =>
+    rw [hB] at h
+    obtain ⟨scId', _, -, hV, hBd⟩ := cancelDonatedDonationOnCore_ok_view h
+    have hSelf := (cancelBoundDonationOnCore_getTcb? st st' tid _ scId' hV hInv hBd).1
+    rw [hSelf, getTcb?_of_lookupTcb st tid tcb hLk]; rfl
+
+/-- **`v0.35.185` (register row 63): the pre-retype cleanup keeps the object
+table's extension invariant.**
+
+Six arms, and every one of them is a composition of steps whose own `invExt`
+preservation the tree already has: the `.tcb` arm's reservation step and
+reference sweep, the `.schedContext` arm's release, and the three arms that write
+no object at all.
+
+It lives here rather than beside the cleanup for the reason §2's header gives:
+its `.tcb` arm needs `cleanupTcbReferences_preserves_objects_invExt`, which §1
+could only state once the two sweeps' frames had been relocated. -/
+theorem lifecyclePreRetypeCleanup_preserves_objects_invExt
+    (st st' : SystemState) (target : SeLe4n.ObjId) (currentObj newObj : KernelObject)
+    (hInv : st.objects.invExt)
+    (h : lifecyclePreRetypeCleanup st target currentObj newObj = .ok st') :
+    st'.objects.invExt := by
+  unfold lifecyclePreRetypeCleanup at h
+  cases hC : currentObj with
+  | tcb tcb =>
+    subst hC; simp only at h
+    split at h
+    · exact absurd h (by simp)
+    · rename_i stArm hRun
+      have hArm : cancelDonationArmOnCore st tcb.tid tcb = .ok stArm := by
+        split at hRun
+        · exact absurd hRun (by simp)
+        · exact hRun
+      split at h
+      · exact absurd h (by simp)
+      · obtain rfl := Except.ok.inj h
+        exact (detachTcbSlots_agree (SystemState.cancelYieldTo_preserves_objects_invExt _ tcb.tid
+          (cleanupTcbReferences_preserves_objects_invExt _ tcb.tid
+            (SystemState.completeHeldYield_preserves_objects_invExt _ _
+              (cancelDonationArmOnCore_preserves_objects_invExt st stArm tcb.tid tcb hInv hArm))))
+          target).2
+  | endpoint ep =>
+    subst hC; simp only at h; injection h with h; subst h
+    exact hInv
+  | cnode cn =>
+    subst hC; simp only at h
+    split at h
+    · exact absurd h (by simp)
+    · injection h with h; subst h
+      exact (detachCNodeSlots_agree hInv target cn).2
+  | reply r =>
+    subst hC; simp only at h
+    split at h
+    · exact absurd h (by simp)
+    · injection h with h; subst h; exact hInv
+  | schedContext sc =>
+    subst hC; simp only at h
+    split at h
+    · exact absurd h (by simp)
+    · injection h with h; subst h
+      exact SystemState.completeYieldFrom_preserves_objects_invExt _ _
+        (releaseSchedContextBinding_preserves_objects_invExt _ _ sc hInv)
+  | frame _ | pageTable _ | untyped _ | vspaceRoot _ =>
+    -- WS-BP BP7.1: a frame target is refused — and since slice 4a (`v0.36.8`)
+    -- an untyped one — so there is no `.ok` post-state.
+    subst hC; simp at h
+  | _ =>
+    subst hC; simp only at h; injection h with h; subst h; exact hInv
+
+/-- An unpaired target stays unpaired across a run of derivation-link writes:
+a TCB's binding and a context's bound thread are not link words. -/
+private theorem retypeTargetUnpaired_of_agree {st st' : SystemState} {target : SeLe4n.ObjId}
+    (hA : SystemState.objectsAgreeOffDerivationLinks st' st)
+    (h : retypeTargetUnpaired st target) : retypeTargetUnpaired st' target :=
+  ⟨fun t hT => by
+    obtain ⟨t0, h0, e⟩ := hA.tcb_back hT
+    have hB : t.schedContextBinding = t0.schedContextBinding := Option.some.inj
+      (TCB.map_proj_of_map_withoutLinks_eq TCB.schedContextBinding
+        (o := some t0) (o' := some t) (by simp [e]))
+    rw [hB]; exact h.1 t0 h0,
+   fun sc hS => h.2 sc (hA.obj_back hS (fun _ e => KernelObject.noConfusion e))⟩
+
+/-- **`v0.35.185` (register row 63): the cleanup leaves the target unpaired.**
+
+Five of the six arms, and `hNotSc` is the sixth — excluded for the reason §3
+states and proves: `releaseSchedContextBinding` deliberately leaves the destroyed
+context's `boundThread` naming the thread it has just unbound, so that arm's
+post-state is not unpaired and its readiness has to be argued from the *pre*-state
+invariant instead.  It is free at the live call site, where
+`retypeTargetDetached`'s `notSc` excludes a SchedContext target outright.
+
+`hIdentity` is the one hypothesis this needs beyond §2's, and it binds on the
+`.tcb` arm alone (it is vacuous for every other `currentObj`).  The arm is handed
+`tcb` and operates on `tcb.tid`, while the store the retype performs is at
+`target`, so without it the cleanup can clear a binding at one key and leave the
+retype's own key paired — a state the store does not repair.  Three measurements
+place it: `PlatformConfig.wellFormed`'s `tcbIdentitiesMatchSlots` establishes it
+for every boot TCB; **no transition writes `TCB.tid`**; and the one path that
+installs a TCB, the carve (`carvedTcb`), sets it to the child's own id
+(`untypedRetypeObject_ok_tcb`).  So it holds of every state
+this kernel reaches — and is stated by no invariant, which is what keeps it a
+hypothesis here and a register row rather than a `hCons`-style premise. -/
+theorem lifecyclePreRetypeCleanup_targetUnpaired
+    (st st' : SystemState) (target : SeLe4n.ObjId) (currentObj newObj : KernelObject)
+    (hInv : st.objects.invExt)
+    (hStored : st.objects[target]? = some currentObj)
+    (hTcb : ∀ tcb : TCB, currentObj = .tcb tcb → lookupTcb st tcb.tid = some tcb)
+    (hIdentity : ∀ tcb : TCB, currentObj = .tcb tcb → tcb.tid.toObjId = target)
+    (hNotSc : ∀ sc, currentObj ≠ .schedContext sc)
+    (h : lifecyclePreRetypeCleanup st target currentObj newObj = .ok st') :
+    retypeTargetUnpaired st' target := by
+  unfold lifecyclePreRetypeCleanup at h
+  cases hC : currentObj with
+  | tcb tcb =>
+    -- The arm clears the target's own binding; the sweep frames it.
+    have hId : tcb.tid.toObjId = target := hIdentity tcb hC
+    subst hC
+    simp only at h
+    split at h
+    · exact absurd h (by simp)
+    · rename_i stArm hRun
+      have hArm : cancelDonationArmOnCore st tcb.tid tcb = .ok stArm := by
+        split at hRun
+        · exact absurd hRun (by simp)
+        · exact hRun
+      split at h
+      · exact absurd h (by simp)
+      · obtain rfl := Except.ok.inj h
+        have hArmInv : stArm.objects.invExt :=
+          cancelDonationArmOnCore_preserves_objects_invExt st stArm tcb.tid tcb hInv hArm
+        -- The held context's completion writes the yield writes alone, so its
+        -- state reads every binding the arm left (`objectsAgreeOffYield`).
+        have hHInv := SystemState.completeHeldYield_preserves_objects_invExt stArm
+          tcb.scBindingScCode hArmInv
+        have hHA := SystemState.completeHeldYield_objectsAgreeOffYield stArm
+          tcb.scBindingScCode hArmInv
+        have hCInv := cleanupTcbReferences_preserves_objects_invExt _ tcb.tid hHInv
+        -- The slot detach writes link words alone and the cancel the yield
+        -- writes alone, so the sweep's reading stands.
+        refine retypeTargetUnpaired_of_agree (detachTcbSlots_agree
+          (SystemState.cancelYieldTo_preserves_objects_invExt _ tcb.tid hCInv) target).1 ?_
+        refine retypeTargetUnpaired_of_objectsAgreeOffYield
+          (SystemState.cancelYieldTo_objectsAgreeOffYield _ tcb.tid hCInv) ?_
+        have hFrame := (cleanupTcbReferences_binding_frame _ tcb.tid hHInv tcb.tid).trans
+          (hHA.getTcb?_map (·.schedContextBinding) (fun _ => rfl) tcb.tid)
+        have hArmSome := cancelDonationArmOnCore_target_isSome st stArm tcb.tid tcb
+          (hTcb tcb rfl) hInv hArm
+        refine ⟨fun t hT => ?_, fun sc hS => ?_⟩
+        · -- The sweep frames the binding, so the reading is the arm's.
+          have hPost : (cleanupTcbReferences (completeHeldYield stArm tcb.scBindingScCode) tcb.tid).getTcb? tcb.tid = some t :=
+            (SystemState.getTcb?_eq_some_iff _ tcb.tid t).mpr (by rw [hId]; exact hT)
+          rw [hPost] at hFrame
+          cases hArmRead : stArm.getTcb? tcb.tid with
+          | none => rw [hArmRead] at hFrame; exact absurd hFrame (by simp)
+          | some tArm =>
+            rw [hArmRead] at hFrame
+            have hSame : t.schedContextBinding = tArm.schedContextBinding := by
+              simpa using hFrame
+            rw [hSame]
+            exact cancelDonationArmOnCore_target_unbound st stArm tcb.tid tcb
+              (hTcb tcb rfl) hInv hArm tArm hArmRead
+        · -- The key still holds a TCB, so it holds no scheduling context.
+          exfalso
+          have hNone : (cleanupTcbReferences (completeHeldYield stArm tcb.scBindingScCode) tcb.tid).getTcb? tcb.tid = none := by
+            unfold SystemState.getTcb?; rw [hId, hS]
+          rw [hNone] at hFrame
+          cases hArmRead : stArm.getTcb? tcb.tid with
+          | none => rw [hArmRead] at hArmSome; exact absurd hArmSome (by simp)
+          | some tArm => rw [hArmRead] at hFrame; exact absurd hFrame (by simp)
+  | schedContext sc => exact absurd hC (hNotSc sc)
+  | endpoint ep =>
+    subst hC; simp only at h; injection h with h; subst h
+    exact retypeTargetUnpaired_of_objects_eq rfl
+      ⟨fun t hT => by rw [hStored] at hT; exact absurd hT (by simp),
+       fun s0 hS => by rw [hStored] at hS; exact absurd hS (by simp)⟩
+  | cnode cn =>
+    subst hC; simp only at h
+    split at h
+    · exact absurd h (by simp)
+    · injection h with h; subst h
+      have hA := (detachCNodeSlots_agree hInv target cn).1
+      exact ⟨fun t hT => (hA.tcb_back hT).elim fun t0 h0 =>
+          absurd h0.1 (by rw [hStored]; simp),
+        fun s0 hS => absurd (hA.obj_back hS (fun _ h => KernelObject.noConfusion h))
+          (by rw [hStored]; simp)⟩
+  | reply r =>
+    subst hC; simp only at h
+    split at h
+    · exact absurd h (by simp)
+    · injection h with h; subst h
+      exact ⟨fun t hT => by rw [hStored] at hT; exact absurd hT (by simp),
+             fun s0 hS => by rw [hStored] at hS; exact absurd hS (by simp)⟩
+  | frame _ | pageTable _ | untyped _ | vspaceRoot _ =>
+    -- WS-BP BP7.1: a frame target is refused — and since slice 4a (`v0.36.8`)
+    -- an untyped one — so there is no `.ok` post-state.
+    subst hC; simp at h
+  | _ =>
+    subst hC; simp only at h; injection h with h; subst h
+    exact ⟨fun t hT => by rw [hStored] at hT; exact absurd hT (by simp),
+           fun s0 hS => by rw [hStored] at hS; exact absurd hS (by simp)⟩
 
 end SeLe4n.Kernel

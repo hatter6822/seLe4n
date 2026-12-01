@@ -139,6 +139,30 @@ def endpointReplyWithDonation
 -- AJ1-D (M-01): Decomposition lemmas for donation-aware wrappers
 -- ============================================================================
 
+/-- AJ1-D (M-01): `endpointReplyWithDonation` decomposes into the three-step
+sequence: `endpointReply` → `applyReplyDonation` → `revertPriorityInheritance`,
+gated by a `replier.toValid?` shim that AN10-residual-1 deep-audit added to
+satisfy the `applyReplyDonation` typed signature.  The `none` arm is
+structurally unreachable under the AL7 dispatch-gate validators on
+`replier`. -/
+theorem endpointReplyWithDonation_unfold
+    (replier target : SeLe4n.ThreadId) (msg : IpcMessage) (st : SystemState) :
+    endpointReplyWithDonation replier target msg st =
+    (match endpointReply replier target msg st with
+     | .error e => .error e
+     | .ok ((), st') =>
+       match SeLe4n.ThreadId.toValid? target with
+       | some targetVtid =>
+         match answeredReplyObject? st target with
+         | none => .ok ((), PriorityInheritance.revertPriorityInheritance st' replier)
+         | some rid =>
+           match applyReplyDonation st' rid targetVtid with
+           | .error e => .error e
+           | .ok st'' =>
+             .ok ((), PriorityInheritance.revertPriorityInheritance st'' replier)
+       | none => .error (.invalidArgument 0)) := by
+  rfl
+
 /-- **WS-OD / PR #895 review round 22: this composite REFUSES a delegated
 reply-cap holder, and the live `.reply` operation does not.**
 
@@ -430,6 +454,21 @@ def applyCallDonationOnCore
       | some scId => .ok (migrateSchedContextReplenishment st' scId donorHome doneeHome)
       | none      => .ok st'
 
+/-- WS-RR RR2.13 (bridge): when donor and donee share a home core — in
+particular in every single-core configuration — the cross-core call donation is
+**exactly** the single-core `applyCallDonation`. -/
+theorem applyCallDonationOnCore_eq_of_sharedHome
+    (st : SystemState) (callerVtid receiverVtid : SeLe4n.ValidThreadId) (c : CoreId) :
+    applyCallDonationOnCore st callerVtid receiverVtid c c
+      = applyCallDonation st callerVtid receiverVtid := by
+  unfold applyCallDonationOnCore
+  cases hDon : applyCallDonation st callerVtid receiverVtid with
+  | error e => rfl
+  | ok st' =>
+    cases hSc : callDonationSchedContext? st callerVtid.val receiverVtid.val with
+    | none => rfl
+    | some scId => simp only [migrateSchedContextReplenishment_noop]
+
 /-- **A call donation that lends nothing commits nothing**: where the call
 donates no context, the cross-core donation is the state it was handed. -/
 theorem applyCallDonationOnCore_ok_self_of_no_donation {st : SystemState}
@@ -500,6 +539,26 @@ theorem applyCallDonationOnCore_agree
   rcases harm with ⟨_, hEq⟩ | ⟨scId, _, hEq⟩ <;> subst hEq
   · exact .refl _
   · exact migrateSchedContextReplenishment_agree _ _ _ _
+
+/-- ...so its object store keeps the extension invariant whenever the
+single-core donation's does. -/
+theorem applyCallDonationOnCore_objects_invExt
+    (st st' st'' : SystemState) (callerVtid receiverVtid : SeLe4n.ValidThreadId)
+    (donorHome doneeHome : CoreId)
+    (hDon : applyCallDonation st callerVtid receiverVtid = .ok st')
+    (h : applyCallDonationOnCore st callerVtid receiverVtid donorHome doneeHome = .ok st'')
+    (hInv : st'.objects.invExt) : st''.objects.invExt := by
+  obtain ⟨st1, hDon1, harm⟩ := applyCallDonationOnCore_ok_decompose st st'' callerVtid receiverVtid
+    donorHome doneeHome h
+  have hSame : st1 = st' := Except.ok.inj (hDon1.symm.trans hDon)
+  subst hSame
+  rcases harm with ⟨_, hEq⟩ | ⟨scId, _, hEq⟩ <;> subst hEq
+  · exact hInv
+  · exact migrateSchedContextReplenishment_preserves_objects_invExt _ _ _ _ hInv
+
+-- ============================================================================
+-- WS-RR RR2.3 — the call path preserves the SM5.H affinity invariant
+-- ============================================================================
 
 -- ============================================================================
 -- WS-RR RR2.3 — the call path preserves the SM5.H affinity invariant
@@ -628,6 +687,30 @@ theorem applyCallDonationOnCore_preserves_replenishQueueAffinityConsistent_smp
 -- ============================================================================
 -- WS-RR RR2.20 — the PIP chain walk preserves the SM5.H affinity invariant
 -- ============================================================================
+
+/-- WS-RR RR2.20: **the cross-core priority-inheritance chain walk preserves
+replenish-queue affinity consistency.**
+
+Not because it re-establishes anything, but because it is a *frame*: the walk
+writes `pipBoost` on the chain's TCBs and re-keys their run-queue buckets, and
+the affinity invariant reads none of that — it reads core `c`'s replenish queue,
+`getSchedContext?` and `determineTargetCore`, all three of which
+`propagatePipChainCrossCore_replenish_readings` shows the walk leaves alone.
+
+This module is the composite's home because it is the only place in the tree
+that imports both `PriorityInheritance.Propagate` and
+`SchedContext.ReplenishAffinity`; adding either import to the other module
+closes a cycle through `IPC.Operations.Timeout`. -/
+theorem propagatePipChainCrossCore_preserves_replenishQueueAffinityConsistent_smp
+    (st : SystemState) (tid : SeLe4n.ThreadId) (ec : CoreId) (fuel : Nat)
+    (hObjInv : st.objects.invExt)
+    (hCons : replenishQueueAffinityConsistent_smp st) :
+    replenishQueueAffinityConsistent_smp
+      (PriorityInheritance.propagatePipChainCrossCore st tid ec fuel).1 := by
+  obtain ⟨hRepl, hSc, hTgt⟩ :=
+    PriorityInheritance.propagatePipChainCrossCore_replenish_readings st tid ec fuel hObjInv
+  intro c
+  exact (replenishQueueAffinityConsistentOnCore_congr (hRepl c) hSc hTgt).mpr (hCons c)
 
 /-- **WS-OD OD3.6: seL4-MCS's `maybeDonateSchedContext`, asked once.**
 
@@ -867,6 +950,15 @@ def rendezvousCallDonationReplenishCores (st : SystemState)
     rendezvousCallDonationReplenishCores st receiver donor = [] := by
   unfold rendezvousCallDonationReplenishCores; rw [h]
 
+/-- And where it resolves, the donor's home and the receiver's — the migration's
+own two endpoints (`applyRendezvousCallDonation_ok_migrates`). -/
+theorem rendezvousCallDonationReplenishCores_of_donation (st : SystemState)
+    (receiver donor : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
+    (h : callDonationSchedContext? st donor receiver = some scId) :
+    rendezvousCallDonationReplenishCores st receiver donor
+      = [determineTargetCore st donor, determineTargetCore st receiver] := by
+  unfold rendezvousCallDonationReplenishCores; rw [h]
+
 /-- **WS-RR RR8.12 Cut C3a (frame)**: where the donation's own resolver declines, a
 successful cross-core call donation moves no replenishment on any core — the
 single-core donation writes objects alone and the migration arm is not taken.  The
@@ -908,6 +1000,25 @@ theorem applyCallDonationOnCore_replenishQueueOnCore_ne
   · rw [hEq, migrateSchedContextReplenishment_replenishQueueOnCore_other st' scId donorHome
       doneeHome c (Ne.symm hFrom) (Ne.symm hTo),
       applyCallDonation_scheduler_eq st callerVtid receiverVtid st' hDon]; rfl
+
+/-- **WS-RR RR8.12 Cut C2 (the licence)**: a successful hand-off whose resolver
+answers `some` **is** the single-core donation followed by the SM5.H migration between
+exactly the two cores `rendezvousCallDonationReplenishCores` names — so a footprint
+declaring that pair declares the migration's own endpoints, not a proxy for them. -/
+theorem applyRendezvousCallDonation_ok_migrates
+    (st st'' : SystemState) (receiver donor : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
+    (hDon : callDonationSchedContext? st donor receiver = some scId)
+    (h : applyRendezvousCallDonation st receiver donor = .ok st'') :
+    ∃ st', st'' = migrateSchedContextReplenishment st' scId
+      (determineTargetCore st donor) (determineTargetCore st receiver) := by
+  obtain ⟨donorV, receiverV, hDv, hRv, hCore⟩ :=
+    applyRendezvousCallDonation_ok_decompose st st'' receiver donor h
+  obtain ⟨st', _, harm⟩ := applyCallDonationOnCore_ok_decompose st st'' donorV receiverV _ _ hCore
+  rw [hDv, hRv] at harm
+  rcases harm with ⟨hNone, _⟩ | ⟨scId', hSome, hEq⟩
+  · exact absurd (hDon.symm.trans hNone) (by simp)
+  · obtain rfl : scId' = scId := Option.some.inj (hSome.symm.trans hDon)
+    exact ⟨st', hEq⟩
 
 /-- **WS-RR RR8.12 Cut C2**: and where the resolver declines, a successful hand-off
 moves no replenishment on any core — the single-core donation writes objects only,
@@ -972,6 +1083,37 @@ theorem applyReceiveRendezvousDonation_replenishQueueOnCore_ne (st st'' : System
     exact applyRendezvousCallDonation_replenishQueueOnCore_ne st st'' receiver dequeued c hne h
   · rw [if_neg hCall] at h
     rw [(Except.ok.inj h).symm]
+
+/-- WS-OD OD3.6: the rendezvous hand-off keeps the SM5.H replenish-queue
+affinity, because the primitive it composes does and both home cores are read
+off the very state the donation runs on — the `rfl` instantiation of the
+primitive's two hypotheses. -/
+theorem applyRendezvousCallDonation_preserves_replenishQueueAffinityConsistent_smp
+    (st st'' : SystemState) (receiver donor : SeLe4n.ThreadId)
+    (hObjInv : st.objects.invExt)
+    (hCons : replenishQueueAffinityConsistent_smp st)
+    (h : applyRendezvousCallDonation st receiver donor = .ok st'') :
+    replenishQueueAffinityConsistent_smp st'' := by
+  obtain ⟨donorV, receiverV, hDv, hRv, hDon⟩ :=
+    applyRendezvousCallDonation_ok_decompose st st'' receiver donor h
+  exact applyCallDonationOnCore_preserves_replenishQueueAffinityConsistent_smp
+    st st'' donorV receiverV _ _ hObjInv hCons (by rw [hDv]) (by rw [hRv]) hDon
+
+/-- WS-OD OD3.6: and so does the guarded form, whose other arm changes nothing. -/
+theorem applyReceiveRendezvousDonation_preserves_replenishQueueAffinityConsistent_smp
+    (st st'' : SystemState) (receiver dequeued : SeLe4n.ThreadId)
+    (hObjInv : st.objects.invExt)
+    (hCons : replenishQueueAffinityConsistent_smp st)
+    (h : applyReceiveRendezvousDonation st receiver dequeued = .ok st'') :
+    replenishQueueAffinityConsistent_smp st'' := by
+  unfold applyReceiveRendezvousDonation at h
+  cases hCall : rendezvousDequeuedCall st dequeued with
+  | false => rw [hCall] at h; simp only [Bool.false_eq_true, if_false] at h; cases h; exact hCons
+  | true =>
+    rw [hCall] at h
+    simp only [if_true] at h
+    exact applyRendezvousCallDonation_preserves_replenishQueueAffinityConsistent_smp
+      st st'' receiver dequeued hObjInv hCons h
 
 /-- **WS-OD OD3.6**: the guard *is* the donation's caller-blocked obligation.
 
@@ -1097,6 +1239,18 @@ neither a donation nor a boost. -/
   rw [applyReceiveRendezvousDonation_of_no_call st receiver dequeued h]
   simp only [h, Bool.false_eq_true, if_false]
 
+/-- WS-OD OD3.14: and on a `Call` rendezvous it is OD3.6's donation followed by
+the chain walk from the receiver. -/
+theorem applyReceiveRendezvousHandoff_of_call (st stDon : SystemState)
+    (receiver dequeued : SeLe4n.ThreadId) (executingCore : CoreId)
+    (hCall : rendezvousDequeuedCall st dequeued = true)
+    (hDon : applyRendezvousCallDonation st receiver dequeued = .ok stDon) :
+    applyReceiveRendezvousHandoff st receiver dequeued executingCore =
+      .ok (applyReceiverPipHandoff stDon receiver executingCore) := by
+  unfold applyReceiveRendezvousHandoff
+  rw [applyReceiveRendezvousDonation_of_call st receiver dequeued hCall, hDon]
+  simp only [hCall, if_true]
+
 /-- **WS-OD OD3.14**: the hand-off decomposes into OD3.6's donation and the
 chain walk, so every consumer composes the two existing obligation sets rather
 than re-deriving either.
@@ -1118,6 +1272,32 @@ theorem applyReceiveRendezvousHandoff_ok_decompose (st st'' : SystemState)
       rw [hDon] at h
       simp only [Except.ok.injEq] at h
       exact ⟨stDon, rfl, h.symm⟩
+
+/-- WS-OD OD3.14: the hand-off keeps the SM5.H replenish-queue affinity — the
+donation does (OD3.6) and the chain walk is a frame over it (RR2.20).
+
+`hObjInvDon` is the object-store invariant *after* the donation; the walk's frame
+argument reads it, and `Donation.lean` sits below the module that proves the
+donation preserves it, so it is a hypothesis here and discharged at the composite
+in `IPC/Invariant/DonationPreservation.lean`. -/
+theorem applyReceiveRendezvousHandoff_preserves_replenishQueueAffinityConsistent_smp
+    (st st'' : SystemState) (receiver dequeued : SeLe4n.ThreadId) (executingCore : CoreId)
+    (hObjInv : st.objects.invExt)
+    (hObjInvDon : ∀ stDon, applyReceiveRendezvousDonation st receiver dequeued = .ok stDon →
+      stDon.objects.invExt)
+    (hCons : replenishQueueAffinityConsistent_smp st)
+    (h : applyReceiveRendezvousHandoff st receiver dequeued executingCore = .ok st'') :
+    replenishQueueAffinityConsistent_smp st'' := by
+  obtain ⟨stDon, hDon, hEq⟩ :=
+    applyReceiveRendezvousHandoff_ok_decompose st st'' receiver dequeued executingCore h
+  have hConsDon : replenishQueueAffinityConsistent_smp stDon :=
+    applyReceiveRendezvousDonation_preserves_replenishQueueAffinityConsistent_smp
+      st stDon receiver dequeued hObjInv hCons hDon
+  subst hEq
+  split
+  · exact propagatePipChainCrossCore_preserves_replenishQueueAffinityConsistent_smp
+      stDon receiver executingCore _ (hObjInvDon stDon hDon) hConsDon
+  · exact hConsDon
 
 /-- **WS-OD OD3.14: the receive leg's priority hand-off on an arm that has
 already walked from another thread.**
@@ -1166,6 +1346,26 @@ def receiveLegPipHandoffWriteSet (st : SystemState)
     pipChainWriteSet st receiver executingCore st.objects.size
   else []
 
+/-- WS-OD OD3.14: a **non-delegated** reply changes nothing — the arm's earlier
+walk started at the receiver, so this step is the identity and every result taken
+before OD3.14 survives verbatim on the states it held for. -/
+@[simp] theorem applyReceiveLegPipHandoff_of_not_delegated (st : SystemState)
+    (receiver dequeued : SeLe4n.ThreadId) (executingCore : CoreId) :
+    applyReceiveLegPipHandoff st receiver dequeued receiver executingCore = st := by
+  unfold applyReceiveLegPipHandoff
+  simp
+
+/-- WS-OD OD3.14: and so does a delegated reply whose receive leg dequeued no
+`Call` — there is no new waiter to carry. -/
+@[simp] theorem applyReceiveLegPipHandoff_of_no_call (st : SystemState)
+    (receiver dequeued alreadyWalked : SeLe4n.ThreadId) (executingCore : CoreId)
+    (h : rendezvousDequeuedCall st dequeued = false) :
+    applyReceiveLegPipHandoff st receiver dequeued alreadyWalked executingCore = st := by
+  unfold applyReceiveLegPipHandoff
+  split
+  · rfl
+  · simp only [h, Bool.false_eq_true, if_false]
+
 /-- WS-OD OD3.14: the step is either the identity or the chain walk from the
 receiver — the disjunction every consumer's frame argument splits on. -/
 theorem applyReceiveLegPipHandoff_cases (st : SystemState)
@@ -1179,5 +1379,20 @@ theorem applyReceiveLegPipHandoff_cases (st : SystemState)
   · split
     · exact Or.inr rfl
     · exact Or.inl rfl
+
+/-- WS-OD OD3.14: the receive leg's hand-off keeps SM5.H's replenish-queue
+affinity — the identity arm trivially, the walk arm by RR2.20's frame. -/
+theorem applyReceiveLegPipHandoff_preserves_replenishQueueAffinityConsistent_smp
+    (st : SystemState) (receiver dequeued alreadyWalked : SeLe4n.ThreadId)
+    (executingCore : CoreId)
+    (hObjInv : st.objects.invExt)
+    (hCons : replenishQueueAffinityConsistent_smp st) :
+    replenishQueueAffinityConsistent_smp
+      (applyReceiveLegPipHandoff st receiver dequeued alreadyWalked executingCore) := by
+  rcases applyReceiveLegPipHandoff_cases st receiver dequeued alreadyWalked executingCore with
+    hEq | hEq <;> rw [hEq]
+  · exact hCons
+  · exact propagatePipChainCrossCore_preserves_replenishQueueAffinityConsistent_smp
+      st receiver executingCore _ hObjInv hCons
 
 end SeLe4n.Kernel

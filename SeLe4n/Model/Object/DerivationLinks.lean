@@ -1313,6 +1313,21 @@ theorem unlinkChild_prev (L : LinkView) (n r : SlotRef) :
   · cases L n .prev <;> cases hnx : L n .next <;> cases L n .parent <;> simp [set, h] <;>
       simp only [@eq_comm _ r]
 
+/-- Unlinking names no slot the links did not name. -/
+theorem unlinkChild_target {L : LinkView} {n r : SlotRef} {f : LinkField} {x : SlotRef}
+    (h : L.unlinkChild n r f = some x) : ∃ v g, L v g = some x := by
+  cases f
+  · rw [unlinkChild_parent] at h; split at h
+    · cases h
+    · exact ⟨_, _, h⟩
+  · rw [unlinkChild_firstChild] at h; split at h <;> exact ⟨_, _, h⟩
+  · rw [unlinkChild_next] at h; split at h
+    · cases h
+    · split at h <;> exact ⟨_, _, h⟩
+  · rw [unlinkChild_prev] at h; split at h
+    · cases h
+    · split at h <;> exact ⟨_, _, h⟩
+
 /-- **Clear all four links of `n`.** -/
 def clearLinks (L : LinkView) (n : SlotRef) : LinkView :=
   (((L.set n .parent none).set n .firstChild none).set n .next none).set n .prev none

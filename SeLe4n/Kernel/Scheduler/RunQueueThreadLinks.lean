@@ -588,6 +588,12 @@ theorem link_of_mem (h : st.runQueueRefinedOnCore c) {t : SeLe4n.ThreadId}
   exact RunQueue.queuedLink_of_contains
     (((st.scheduler.runQueueOnCore c).mem_toList_iff_mem t).mp ht)
 
+/-- A thread on the queue is a TCB queued on this core. -/
+theorem tcb_of_contains (h : st.runQueueRefinedOnCore c) {t : SeLe4n.ThreadId}
+    (ht : (st.scheduler.runQueueOnCore c).contains t = true) :
+    ∃ tcb, st.getTcb? t = some tcb ∧ tcb.runCoreCode = c.val + 1 :=
+  (runLinkOn_queued_iff st c t).mp (by rw [h.contains]; exact ht)
+
 theorem head (h : st.runQueueRefinedOnCore c) :
     (st.scheduler.runQueueEndsOnCore c).head = (st.scheduler.runQueueOnCore c).head := by
   rw [h.1]; rfl
@@ -1129,6 +1135,23 @@ theorem runEnqueueOnCore_mem_runQueueOnCore_self {st : SystemState} {c : CoreId}
   split at h
   · rwa [runEnqueueAdmitted_runQueueOnCore_self, RunQueue.mem_insert] at h
   · exact Or.inl h
+
+/-- Under the link agreement an enqueue leaves a thread queued on some core: on
+`c` when admitted, and otherwise on the core its links already name. -/
+theorem runEnqueueOnCore_queued_somewhere {st : SystemState} {c : CoreId} {t : SeLe4n.ThreadId}
+    (p : SeLe4n.Priority) (hR : st.runQueueRefined) (hT : (st.getTcb? t).isSome)
+    (hI : Kernel.isIdleThreadId t = false) :
+    ∃ c', t ∈ (st.runEnqueueOnCore c t p).scheduler.runQueueOnCore c' := by
+  cases hA : st.runEnqueueAdmits c t
+  · rw [runEnqueueOnCore_of_not_admits p hA]
+    refine Classical.byContradiction fun hNo => ?_
+    have hAll : ∀ c', c' ≠ c → (st.scheduler.runQueueOnCore c').contains t = false :=
+      fun c' _ => Bool.eq_false_iff.mpr fun hc => hNo ⟨c', hc⟩
+    rw [runEnqueueAdmits_of_refined hR hT hAll hI] at hA
+    cases hA
+  · refine ⟨c, ?_⟩
+    rw [runEnqueueOnCore_runQueueOnCore_self p hA, RunQueue.mem_insert]
+    exact Or.inr rfl
 
 theorem runAppendLinks_objects_invExt (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) (hInv : st.objects.invExt) :
@@ -3271,6 +3294,13 @@ theorem RunQueueStage.of_link {st st' : SystemState} (hL : RunQueueLinkStage st 
     (hQ : ∀ c t, st'.queuedOn c t = true → st.queuedOn c t = true)
     (hM : StateMono st st') : RunQueueStage st st' :=
   ⟨hL, fun _ _ _ _ d => currentDequeuedUniqueExcept_of_shrink hC hQ hM d, fun _ _ => hM⟩
+
+/-- Under the link agreement, a thread its links queue on `c` is on `c`'s
+queue, and conversely. -/
+theorem mem_runQueueOnCore_of_queuedOn {st : SystemState} (hR : st.runQueueRefined)
+    {c : CoreId} {t : SeLe4n.ThreadId} (h : st.queuedOn c t = true) :
+    t ∈ st.scheduler.runQueueOnCore c := by
+  rw [(hR c).queuedOn] at h; exact RunQueue.mem_iff_contains.mpr h
 
 theorem queuedOn_of_mem_runQueueOnCore {st : SystemState} (hR : st.runQueueRefined)
     {c : CoreId} {t : SeLe4n.ThreadId} (h : t ∈ st.scheduler.runQueueOnCore c) :

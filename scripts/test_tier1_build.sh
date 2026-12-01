@@ -178,6 +178,12 @@ tier1_targets+=(SeLe4n.Testing.TaintReaderCompiledReachCensus)
 # once, resting on Lean's three axioms at most.
 tier1_targets+=(SeLe4n.Testing.SecurityTheoremCensus)
 
+# WS-SX SX49 (D76): the kernel's operation guarantees, by name.  A theorem that
+# states what a kernel operation guarantees is a claim; that nothing names it
+# says it has no root, not that it is dead, so it is rooted here.  Same check as
+# the security census: a theorem, listed once, Lean's three axioms at most.
+tier1_targets+=(SeLe4n.Testing.KernelGuaranteeCensus)
+
 run_check "BUILD" lake build "${tier1_targets[@]}"
 
 # WS-RR RR5.16: the archive a kernel image links must define every Lean kernel

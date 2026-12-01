@@ -366,6 +366,42 @@ theorem ipcBufferReadMr_ok_of_lookup
   · next hGe => exact absurd hGe (by omega)
   · simp only [hTcb, hBase]
 
+/-- AK4-A.1: Out-of-range index — reads above `maxOverflowSlots` fail. -/
+theorem ipcBufferReadMr_out_of_range
+    (st : SystemState) (tid : ThreadId) (idx : Nat)
+    (hGe : idx ≥ maxOverflowSlots) :
+    ipcBufferReadMr st tid idx = .error .overflowIndexOutOfRange := by
+  unfold ipcBufferReadMr
+  split
+  · rfl
+  · omega
+
+/-- AK4-A.1: Bounds — a successful read implies `idx < maxOverflowSlots`. -/
+theorem ipcBufferReadMr_ok_bound
+    (st : SystemState) (tid : ThreadId) (idx : Nat) (val : UInt64)
+    (hOk : ipcBufferReadMr st tid idx = .ok val) :
+    idx < maxOverflowSlots := by
+  unfold ipcBufferReadMr at hOk
+  split at hOk
+  · simp at hOk
+  · omega
+
+/-- AK4-A.1: A successful read implies the caller TCB exists in the object
+    store (substantive precondition — not a tautology). -/
+theorem ipcBufferReadMr_ok_implies_tcb
+    (st : SystemState) (tid : ThreadId) (idx : Nat) (val : UInt64)
+    (hOk : ipcBufferReadMr st tid idx = .ok val) :
+    ∃ tcb, st.objects[tid.toObjId]? = some (.tcb tcb) := by
+  -- AN10-B: post-migration `ipcBufferReadMr` reads via `getTcb?`; bridge
+  -- via the iff lemma so the existing post-condition (raw lookup) holds.
+  unfold ipcBufferReadMr at hOk
+  split at hOk
+  · simp at hOk
+  · split at hOk
+    · rename_i _ tcb hTcb
+      exact ⟨tcb, (SystemState.getTcb?_eq_some_iff st tid tcb).mp hTcb⟩
+    · simp at hOk
+
 /-- AK4-A.5 (NI): The read scope is exclusively the caller's own state.
     Formally, replacing any other object (one that is neither the caller's
     TCB nor the frame its buffer slot names) does not change the read result.
@@ -478,6 +514,32 @@ theorem ipcBufferReadMr_of_slotPAddr? (st : SystemState) (tid : ThreadId)
         · cases hPa
       · cases hPa
     · cases hPa
+  · cases hPa
+
+/-- An answered word is eight-byte aligned. -/
+theorem ipcBufferWordPAddrIn?_aligned (base? : Option PAddr)
+    (idx : Nat) (pa : PAddr)
+    (hPa : ipcBufferWordPAddrIn? base? idx = some pa) : pa.toNat % 8 = 0 := by
+  unfold ipcBufferWordPAddrIn? ipcBufferWordIn? at hPa
+  split at hPa
+  · split at hPa
+    · dsimp only at hPa
+      split at hPa
+      · rename_i hOk
+        cases hPa
+        simp only [beq_iff_eq] at hOk
+        exact hOk
+      · cases hPa
+    · cases hPa
+  · cases hPa
+
+/-- An answered slot is eight-byte aligned. -/
+theorem ipcBufferSlotPAddr?_aligned (st : SystemState) (tcb : SeLe4n.Model.TCB)
+    (idx : Nat) (isReceiver : Bool) (pa : PAddr)
+    (hPa : ipcBufferSlotPAddr? st tcb idx isReceiver = some pa) : pa.toNat % 8 = 0 := by
+  unfold ipcBufferSlotPAddr? at hPa
+  split at hPa
+  · exact ipcBufferWordPAddrIn?_aligned _ idx pa hPa
   · cases hPa
 
 /-- **How many overflow slots a `MessageInfo` word asks the decode to read**:
@@ -668,6 +730,8 @@ def expandRun (run : PAddr × Nat) : List PAddr :=
 /-- The addresses a list of runs names, in order. -/
 def expandRuns (runs : List (PAddr × Nat)) : List PAddr := runs.flatMap expandRun
 
+theorem PAddr.ofNat_toNat (a : PAddr) : PAddr.ofNat a.toNat = a := rfl
+
 /-- **WS-ZA ZA5.2: the first slot from `i` the resolver answers**, looking at
 `k` slots, or `i + k` when none does.  A scalar answer, so the entry's run loop
 builds nothing. -/
@@ -719,5 +783,100 @@ facts below can be stated: the runs are the slots the decode reads
 def overflowRuns (st : SystemState) (tcb : SeLe4n.Model.TCB) (stop : Nat) :
     List (PAddr × Nat) :=
   overflowRunsFrom st tcb stop stop 0
+
+/-- What `runExtent` consumes: the slots it takes resolve, in order, to the
+words after `base`'s `len`-th, all in `base`'s page; what it leaves is the
+rest of the slots. -/
+theorem runExtent_spec (st : SystemState) (tcb : SeLe4n.Model.TCB) (base : Nat) :
+    ∀ (k i len : Nat), len ≤ runExtent st tcb base i len k ∧
+      runExtent st tcb base i len k ≤ len + k ∧
+      (List.range' i k).filterMap (fun j => ipcBufferSlotPAddr? st tcb j false) =
+        (List.range (runExtent st tcb base i len k - len)).map
+            (fun j => PAddr.ofNat (base + 8 * (len + j))) ++
+          (List.range' (i + (runExtent st tcb base i len k - len))
+              (k - (runExtent st tcb base i len k - len))).filterMap
+            (fun j => ipcBufferSlotPAddr? st tcb j false) ∧
+      ∀ j, j < runExtent st tcb base i len k - len →
+        (base + 8 * (len + j)) / wordRunPageBytes = base / wordRunPageBytes
+  | 0, i, len => by simp [runExtent]
+  | k + 1, i, len => by
+    unfold runExtent
+    split
+    · rename_i pa hPa
+      split
+      · rename_i hNext
+        obtain ⟨h1, h2, h3, h4⟩ := runExtent_spec st tcb base k (i + 1) (len + 1)
+        generalize hr : runExtent st tcb base (i + 1) (len + 1) k = r at h1 h2 h3 h4
+        obtain ⟨m, rfl⟩ : ∃ m, r = len + 1 + m := ⟨r - (len + 1), by omega⟩
+        refine ⟨by omega, by omega, ?_, ?_⟩
+        · rw [show len + 1 + m - len = m + 1 by omega, List.range'_succ, List.filterMap_cons, hPa,
+            show len + 1 + m - (len + 1) = m by omega] at *
+          rw [List.range_succ_eq_map, List.map_cons, List.map_map, List.cons_append, h3,
+            show i + (m + 1) = i + 1 + m by omega, show k + 1 - (m + 1) = k - m by omega]
+          dsimp only
+          have hpa : pa = PAddr.ofNat (base + 8 * (len + 0)) := by
+            rw [← PAddr.ofNat_toNat pa, hNext.1, Nat.add_zero]
+          rw [← hpa]
+          congr 2
+          apply List.map_congr_left
+          intro j _
+          simp only [Function.comp]
+          congr 1
+          omega
+        · rw [show len + 1 + m - len = m + 1 by omega] at *
+          rw [show len + 1 + m - (len + 1) = m by omega] at h4
+          intro j hj
+          cases j with
+          | zero =>
+            simp only [Nat.add_zero]
+            rw [← hNext.1]
+            exact hNext.2
+          | succ j =>
+            have := h4 j (by omega)
+            rw [show len + (j + 1) = len + 1 + j by omega]
+            exact this
+      · refine ⟨Nat.le_refl _, by omega, ?_, by simp⟩
+        simp
+    · refine ⟨Nat.le_refl _, by omega, ?_, by simp⟩
+      simp
+
+/-- Each run of `overflowRunsFrom` starts at an answered slot and stays in its
+page: `base % 4096 + 8 · n ≤ 4096`, with `n ≥ 1`. -/
+theorem overflowRunsFrom_within_page (st : SystemState) (tcb : SeLe4n.Model.TCB) (stop : Nat) :
+    ∀ (fuel i : Nat) (run : PAddr × Nat), run ∈ overflowRunsFrom st tcb stop fuel i →
+      0 < run.2 ∧ run.1.toNat % wordRunPageBytes + 8 * run.2 ≤ wordRunPageBytes
+  | 0, _, _, h => by simp [overflowRunsFrom] at h
+  | fuel + 1, i, run, h => by
+    simp only [overflowRunsFrom] at h
+    split at h
+    · split at h
+      · rename_i pa hPa
+        rcases List.mem_cons.mp h with rfl | hMem
+        · obtain ⟨r1, r2, -, r4⟩ := runExtent_spec st tcb pa.toNat
+            (stop - (nextResolvedSlot st tcb i (stop - i) + 1))
+            (nextResolvedSlot st tcb i (stop - i) + 1) 1
+          generalize runExtent st tcb pa.toNat (nextResolvedSlot st tcb i (stop - i) + 1) 1
+            (stop - (nextResolvedSlot st tcb i (stop - i) + 1)) = len at r1 r2 r4
+          have hAl := ipcBufferSlotPAddr?_aligned st tcb _ false pa hPa
+          refine ⟨by omega, ?_⟩
+          by_cases hOne : len = 1
+          · subst hOne
+            simp only [wordRunPageBytes] at hAl ⊢
+            omega
+          · have hLast := r4 (len - 2) (by omega)
+            simp only [wordRunPageBytes] at hLast hAl ⊢
+            rw [show 1 + (len - 2) = len - 1 by omega] at hLast
+            omega
+        · exact overflowRunsFrom_within_page st tcb stop fuel _ run hMem
+      · simp at h
+    · simp at h
+
+/-- **The kernel never asks the HAL for a run it refuses**: every overflow run
+lies within its page — `base % 4096 + 8 · n ≤ 4096`, the bound
+`user_word_run_admissible` checks — and names at least one word. -/
+theorem overflowRuns_within_page (st : SystemState) (tcb : SeLe4n.Model.TCB) (stop : Nat)
+    (run : PAddr × Nat) (h : run ∈ overflowRuns st tcb stop) :
+    0 < run.2 ∧ run.1.toNat % wordRunPageBytes + 8 * run.2 ≤ wordRunPageBytes :=
+  overflowRunsFrom_within_page st tcb stop stop 0 run h
 
 end SeLe4n.Kernel.Architecture.IpcBufferRead

@@ -288,6 +288,55 @@ theorem timeoutBlockedThreads (st : SystemState) (scId : SeLe4n.SchedContextId) 
       · exact h
     · exact h
 
+theorem budgetExhaustOnCore (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId)
+    (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId)
+    (scId : SeLe4n.SchedContextId) (sc : SchedContext) (hSc : st.getSchedContext? scId = some sc)
+    (ticks : Nat) :
+    RecordsStage st (_root_.SeLe4n.Kernel.budgetExhaustOnCore st c tid k scId sc hSc ticks) :=
+  ((of_frameK (RecordsFrame.chain (RecordsFrame.spendBudgetOnCore st c tid scId sc hSc _ ticks)
+    (RecordsFrame.markKeyChangeFor _ tid k))).trans (timeoutBlockedThreads _ scId c)).trans
+    (of_frameK fun h => RecordsFrame.withScheduler _ _ h)
+
+/-- The tick's charge of a thread: a slice or budget step. -/
+theorem timerTickBudgetOnCore {st : SystemState} {c : CoreId} {tid : SeLe4n.ThreadId} {tcb : TCB}
+    {hTcb : st.getTcb? tid = some tcb} {r : SystemState × Bool}
+    (h : _root_.SeLe4n.Kernel.timerTickBudgetOnCore st c tid tcb hTcb = r) : RecordsStage st r.1 := by
+  subst h
+  unfold _root_.SeLe4n.Kernel.timerTickBudgetOnCore
+  split
+  · split
+    · exact of_frameK (RecordsFrame.sliceExpireOnCore st c tid tcb hTcb)
+    · exact of_frameK (RecordsFrame.rewriteObject_tcb hTcb _ (by rfl)
+        (SystemState.rewriteAdmissible_tcb hTcb _))
+  all_goals
+    split
+    · rename_i sc hSc _
+      dsimp only
+      split
+      · exact budgetExhaustOnCore st c tid _ _ sc hSc 1
+      · exact of_frameK (RecordsFrame.rewriteObject_schedContext hSc _
+          (SystemState.rewriteAdmissible_schedContext hSc _))
+    · exact RecordsStage.refl _
+
+/-- **The timer tick keeps the records**: the diagnostic clear, the
+replenishment drain, the charge (whose exhaustion times out the context's
+blocked thread), and the reschedule or the scheduling point. -/
+theorem timerTickOnCore (st : SystemState) (c : CoreId) :
+    RecordsStage st (_root_.SeLe4n.Kernel.timerTickOnCore st c) := by
+  have hP : RecordsStage st (timerTickOnCorePrepared st c) :=
+    of_frameK (RecordsFrame.chain (fun h => RecordsFrame.withScheduler st
+      (st.scheduler.setLastTimeoutErrorsOnCore c []) h)
+      (RecordsFrame.processReplenishmentsDueOnCore _ c st.machine.timer))
+  refine timerTickOnCore_of (P := RecordsStage st) st c hP ?_ ?_ ?_
+  · intro s hs
+    exact hs.trans (of_frameK fun h =>
+      RecordsFrame.handleRescheduleSgiOnCore h (handleRescheduleSgiOnCore_eq_state s c))
+  · intro s hs
+    exact hs.trans (of_frameK fun h =>
+      RecordsFrame.scheduleEffectiveOnCore h (scheduleEffectiveOnCore_eq_state s c))
+  · intro tid tcb hTcb st3 b hb
+    exact hP.trans (timerTickBudgetOnCore hb)
+
 end RecordsStage
 
 end SeLe4n.Kernel

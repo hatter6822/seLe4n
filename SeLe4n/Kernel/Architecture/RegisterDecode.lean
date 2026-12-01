@@ -94,6 +94,9 @@ open SeLe4n.Kernel.Architecture.SyscallArgDecode (truncationMinimum)
         extraCaps := ((w >>> 7) &&& 3).toNat,
         label := (w >>> 12).toNat, capsUnwrapped := ((w >>> 9) &&& 7).toNat }
 
+/-- Every register word decodes: seL4's `messageInfoFromWord` refuses nothing. -/
+theorem decodeMsgInfoWord_ok (w : UInt64) : ∃ mi, decodeMsgInfoWord w = .ok mi := ⟨_, rfl⟩
+
 theorem decodeMsgInfoWord_eq (w : UInt64) :
     decodeMsgInfoWord w = decodeMsgInfo ⟨w⟩ := by
   unfold decodeMsgInfoWord decodeMsgInfo MessageInfo.decode
@@ -349,6 +352,13 @@ def decodeSyscallArgsWith (opCode : Nat) (readOverflow : Nat → Except KernelEr
              inlineCount   := inlineSize,
              overflowCount := 0 }
 
+/-- WS-ZA ZA4.7: the live decode is `decodeSyscallArgsWith` over the live IPC
+buffer read. -/
+theorem decodeSyscallArgsFromState_eq_with (st : SystemState) (tid : ThreadId)
+    (layout : SyscallRegisterLayout) (regs : RegisterFile) (regCount : Nat) :
+    decodeSyscallArgsFromState opCode st tid layout regs regCount =
+      decodeSyscallArgsWith opCode (readOverflowWord st tid) layout regs regCount := rfl
+
 /-- Bound-checking the message registers in one `mapM` pass refuses with
     `.invalidRegister` exactly when some register is out of bounds, and
     otherwise reads them all. -/
@@ -554,8 +564,75 @@ theorem extractMessageRegisters_length (msgRegs : Array RegValue)
   simp [Array.size_extract]
   omega
 
+/-- An IpcMessage constructed from extracted registers satisfies
+    `IpcMessage.bounded`. -/
+theorem extractMessageRegisters_ipc_bounded (msgRegs : Array RegValue)
+    (info : MessageInfo) (badge : Option SeLe4n.Badge) :
+    IpcMessage.bounded {
+      registers := extractMessageRegisters msgRegs info,
+      badge := badge } :=
+  extractMessageRegisters_length msgRegs info
+
 -- ============================================================================
 -- Error exclusivity — each error variant maps to exactly one failure mode
+-- ============================================================================
+
+/-- S4-D: Round-trip — extracting message registers from an array whose size
+    matches the message info length recovers the original array, provided the
+    size is within bounds. -/
+theorem extractMessageRegisters_roundtrip
+    (vals : Array RegValue)
+    (info : MessageInfo)
+    (hLen : info.length = vals.size)
+    (hBound : vals.size ≤ maxMessageRegisters) :
+    extractMessageRegisters vals info = vals := by
+  unfold extractMessageRegisters
+  have hCount : min info.length (min maxMessageRegisters vals.size)
+      = vals.size := by omega
+  ext i
+  · simp [Array.size_extract]; omega
+  · simp [Array.getElem_extract]
+
+-- ============================================================================
+-- Error exclusivity — each error variant maps to exactly one failure mode
+-- ============================================================================
+
+/-- If decodeSyscallCode fails, the code names no operation. -/
+theorem decodeSyscallCode_error_iff (opCode : Nat) :
+    decodeSyscallCode opCode = .error .invalidSyscallNumber ↔
+    SyscallId.ofNat? opCode = none := by
+  simp [decodeSyscallCode]
+  constructor
+  · intro h; split at h <;> simp_all
+  · intro h; simp [h]
+
+/-- If decodeMsgInfo fails, the register value had invalid length or extraCaps. -/
+theorem decodeMsgInfo_error_iff (rv : RegValue) :
+    decodeMsgInfo rv = .error .invalidMessageInfo ↔
+    MessageInfo.decode rv.val = none := by
+  simp [decodeMsgInfo]
+  constructor
+  · intro h; split at h <;> simp_all
+  · intro h; simp [h]
+
+/-- Register bound validation succeeds iff the index is within bounds. -/
+theorem validateRegBound_ok_iff (r : RegName) (bound : Nat) :
+    validateRegBound r bound = .ok () ↔ r.val < bound := by
+  unfold validateRegBound
+  constructor
+  · intro h; split at h <;> simp_all
+  · intro h; simp [h]
+
+/-- Register bound validation fails iff the index is out of bounds. -/
+theorem validateRegBound_error_iff (r : RegName) (bound : Nat) :
+    validateRegBound r bound = .error .invalidRegister ↔ ¬(r.val < bound) := by
+  unfold validateRegBound
+  constructor
+  · intro h; split at h <;> simp_all
+  · intro h; simp at h; simp [h]
+
+-- ============================================================================
+-- Message register length invariant
 -- ============================================================================
 
 -- ============================================================================
@@ -585,6 +662,84 @@ private theorem list_mapM_except_length {α β ε : Type}
         rw [hEq, List.length_cons, List.length_cons]
         congr 1
         exact ih bs hbs
+
+/-- Helper: `Array.mapM` with `Except` preserves array size on success.
+    Proved via `List.mapM` length preservation and `Array.toList_mapM`. -/
+private theorem array_mapM_except_size {α β ε : Type}
+    (f : α → Except ε β) (arr : Array α) (result : Array β)
+    (h : arr.mapM f = Except.ok result) :
+    result.size = arr.size := by
+  have hList := Array.toList_mapM (f := f) (xs := arr)
+  rw [h] at hList
+  simp only [Functor.map, Except.map] at hList
+  have hLen := list_mapM_except_length f arr.toList result.toList hList.symm
+  rw [Array.size, Array.size]
+  exact hLen
+
+/-- When `decodeSyscallArgs` succeeds, the `msgRegs` array in the result has
+    the same size as the layout's `msgRegs` array. This guarantees that
+    per-syscall decode functions (WS-K-B) can rely on the array length matching
+    the platform convention (4 for ARM64). -/
+theorem decodeMsgRegs_length
+    (layout : SyscallRegisterLayout) (regs : RegisterFile) (regCount : Nat)
+    (decoded : SyscallDecodeResult)
+    (hOk : decodeSyscallArgs opCode layout regs regCount = .ok decoded) :
+    decoded.msgRegs.size = layout.msgRegs.size := by
+  unfold decodeSyscallArgs at hOk
+  simp only [bind, Except.bind] at hOk
+  -- Each `split at hOk` case-splits on a validateRegBound/mapM/decode result.
+  -- The `.error` branch contradicts `hOk = .ok decoded`.
+  split at hOk
+  · simp at hOk
+  · split at hOk
+    · simp at hOk
+    · split at hOk
+      · simp at hOk
+      · split at hOk
+        · simp at hOk
+        · rename_i msgRegVals hMapM
+          split at hOk
+          · simp at hOk
+          · split at hOk
+            · simp at hOk
+            · split at hOk
+              · simp at hOk
+              · simp only [pure, Except.pure] at hOk
+                have hEq := Except.ok.inj hOk
+                have hMsgRegs : decoded.msgRegs = msgRegVals :=
+                  (congrArg SyscallDecodeResult.msgRegs hEq).symm
+                rw [hMsgRegs]
+                exact array_mapM_except_size _ _ _ hMapM
+
+-- ============================================================================
+-- AK4-A.4 / AK4-A.5: State-aware decode correctness + NI properties
+-- ============================================================================
+
+/-- AK4-A.4: The failure-to-decode-base predicate — if the legacy register-only
+    `decodeSyscallArgs` fails, the state-aware wrapper propagates the same
+    error (IPC-buffer merge is never attempted before base decode succeeds). -/
+theorem decodeSyscallArgsFromState_base_error_propagates
+    (st : SystemState) (tid : ThreadId)
+    (layout : SyscallRegisterLayout) (regs : RegisterFile) (regCount : Nat)
+    (e : KernelError)
+    (hErr : decodeSyscallArgs opCode layout regs regCount = .error e) :
+    decodeSyscallArgsFromState opCode st tid layout regs regCount = .error e := by
+  unfold decodeSyscallArgsFromState
+  simp [bind, Except.bind, hErr]
+
+/-- AK4-A.4: Success implies base decode succeeded. The merge wrapper does
+    not create `ok` results from `error` bases. -/
+theorem decodeSyscallArgsFromState_ok_implies_base_ok
+    (st : SystemState) (tid : ThreadId)
+    (layout : SyscallRegisterLayout) (regs : RegisterFile) (regCount : Nat)
+    (decoded : SyscallDecodeResult)
+    (hOk : decodeSyscallArgsFromState opCode st tid layout regs regCount = .ok decoded) :
+    ∃ base, decodeSyscallArgs opCode layout regs regCount = .ok base := by
+  unfold decodeSyscallArgsFromState at hOk
+  simp only [bind, Except.bind] at hOk
+  cases hBase : decodeSyscallArgs opCode layout regs regCount with
+  | error e => rw [hBase] at hOk; simp at hOk
+  | ok base => exact ⟨base, rfl⟩
 
 -- ============================================================================
 -- AK4-A.4 / AK4-A.5: State-aware decode correctness + NI properties
@@ -619,6 +774,18 @@ theorem decodeSyscallArgsFromState_header_preserved
         subst hOk; exact ⟨rfl, .inr rfl, rfl⟩
     · simp only [pure, Except.pure, Except.ok.injEq] at hOk
       subst hOk; exact ⟨rfl, .inl rfl, rfl⟩
+
+/-- AK4-A.4: `msgInfo` is preserved through IPC-buffer merge. -/
+theorem decodeSyscallArgsFromState_msgInfo_eq
+    (st : SystemState) (tid : ThreadId)
+    (layout : SyscallRegisterLayout) (regs : RegisterFile) (regCount : Nat)
+    (decoded base : SyscallDecodeResult)
+    (hBase : decodeSyscallArgs opCode layout regs regCount = .ok base)
+    (hOk : decodeSyscallArgsFromState opCode st tid layout regs regCount = .ok decoded) :
+    decoded.msgInfo = base.msgInfo ∨
+      decoded.msgInfo = { base.msgInfo with length := base.msgRegs.size } :=
+  (decodeSyscallArgsFromState_header_preserved
+    st tid layout regs regCount decoded base hBase hOk).2.1
 
 /-- AK4-A.4: Size invariant — `msgRegs.size = inlineCount + overflowCount`
     on any successful state-aware decode. This is the downstream contract

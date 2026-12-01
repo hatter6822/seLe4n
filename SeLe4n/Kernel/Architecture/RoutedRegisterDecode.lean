@@ -855,6 +855,36 @@ theorem registerRoutedSyscall_send_length
         (rcases unroutedSyscall_eq h with h' | ⟨h', -⟩ <;> cases h'; done))
   · cases h
 
+/-- A routed call's message fits the layout's message registers. -/
+theorem registerRoutedSyscall_call_length
+    (layout : SyscallRegisterLayout) (regs : RegisterFile) (regCount : Nat)
+    (capAddr : CPtr) (msgInfo : MessageInfo)
+    (h : registerRoutedSyscall opCode layout regs regCount = .call capAddr msgInfo) :
+    msgInfo.length ≤ layout.msgRegs.size := by
+  unfold registerRoutedSyscall at h
+  split at h
+  · unfold registerRoutedSyscallOf at h
+    simp only [routedShortTail_eq, routedLongTail_eq, decodeMsgInfoWord_readReg] at h
+    rcases hM : decodeMsgInfo (readReg regs layout.msgInfoReg) with e | mi
+    · simp only [hM] at h; cases h
+    simp only [hM] at h
+    by_cases hLen : mi.length ≤ layout.msgRegs.size ∨
+        syscallNumberReadsOverflow opCode = false
+    · rw [if_pos hLen] at h
+      repeat' (first | (cases h; done) | split at h |
+        (rcases unroutedSyscall_eq h with h' | ⟨h', -⟩ <;> cases h'; done))
+      cases h
+      rcases hLen with hLen | hNo
+      · exact hLen
+      · simp only [‹opCode = SyscallId.call.toNat›,
+          syscallNumberReadsOverflow, SyscallId.ofNat_toNat, syscallReadsOverflow,
+          Bool.true_eq_false] at hNo
+    · rw [if_neg hLen] at h
+      replace hLen := (not_or.mp hLen).1
+      repeat' (first | (cases h; done) | split at h |
+        (rcases unroutedSyscall_eq h with h' | ⟨h', -⟩ <;> cases h'; done))
+  · cases h
+
 /-- The message info a route carries, if any. -/
 private def routeMsgInfo? : RegisterRoutedSyscall → Option MessageInfo
   | .send _ mi | .call _ mi | .reply _ mi | .replyRecv _ mi | .sendLong _ mi

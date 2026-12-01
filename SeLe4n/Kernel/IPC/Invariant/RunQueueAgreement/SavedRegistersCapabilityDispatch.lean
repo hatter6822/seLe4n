@@ -849,6 +849,17 @@ theorem applyPriorityChangeOnCore_schedPointPrefix {e : CoreId} {base st st' : S
   · rw [markKeyChangeFor_currentOnCore, migrateRunQueueBucketOnCore_currentOnCore, hU]
   · rw [markKeyChangeFor_machine, migrateRunQueueBucketOnCore_machine, hU]
 
+/-- WS-ZA ZA6.25: **a priority change writes no saved register but its
+scheduling point's**. -/
+theorem applyPriorityChangeOnCore_savedRegsWrittenFree {e : CoreId} {base st st' : SystemState}
+    {tid : SeLe4n.ThreadId} {tcb : TCB} {p : SeLe4n.Priority} {b : Bool}
+    {sgi? : Option (CoreId × Concurrency.SgiKind)} (hInv : st.objects.invExt)
+    (hFree : ∀ t, st.scheduler.currentOnCore e = some t → offCoreFree e base t)
+    (h : SchedContext.PriorityManagement.applyPriorityChangeOnCore st tid tcb p e b = .ok (st', sgi?)) :
+    savedRegsWrittenFree e base st st' := by
+  obtain ⟨_, P⟩ := applyPriorityChangeOnCore_schedPointPrefix (base := base) hInv h
+  exact P.writtenFree hFree
+
 /-- WS-ZA ZA6.28: **the priority write's prefix**: the checks read, then the
 priority change's. -/
 theorem setPriorityOnCore_schedPointPrefix {e : CoreId} {base st st' : SystemState}

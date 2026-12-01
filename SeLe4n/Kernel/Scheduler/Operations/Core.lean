@@ -1490,6 +1490,11 @@ theorem markRefillKeyChange_extract_frame {F : Type} (extract : SystemState → 
   markRefillKeyChange_extract_frame (fun s => s.scheduler.lastTimeoutErrorsOnCore c) pre st scId
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
+@[simp] theorem markRefillKeyChange_configDefaultTimeSlice (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
+    (markRefillKeyChange pre st scId).scheduler.configDefaultTimeSlice = st.scheduler.configDefaultTimeSlice :=
+  markRefillKeyChange_extract_frame (fun s => s.scheduler.configDefaultTimeSlice) pre st scId
+    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
+
 theorem markRefillKeyChange_reschedulePendingOnCore_mono (pre st : SystemState)
     (scId : SeLe4n.SchedContextId) (c : CoreId) (h : st.scheduler.reschedulePendingOnCore c = true) :
     (markRefillKeyChange pre st scId).scheduler.reschedulePendingOnCore c = true := by
@@ -1503,6 +1508,13 @@ theorem markRefillKeyChange_reschedulePendingOnCore_mono (pre st : SystemState)
       · simp [markReschedulePendingWhere_reschedulePendingOnCore, h]
     · exact h
   · exact h
+
+theorem markRefillKeyChange_eq_with_scheduler (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
+    markRefillKeyChange pre st scId =
+      { st with scheduler := (markRefillKeyChange pre st scId).scheduler } :=
+  markRefillKeyChange_extract_frame
+    (fun s => ({ s with scheduler := (markRefillKeyChange pre st scId).scheduler } : SystemState))
+    pre st scId (fun _ _ => rfl)
 
 theorem markRefillKeyChange_runQueueStage (pre post : SystemState) (scId : SeLe4n.SchedContextId) :
     SystemState.RunQueueStage post (markRefillKeyChange pre post scId) := by
@@ -3853,6 +3865,32 @@ def setThreadCpuAffinityOp (st : SystemState) (vTargetTid : ValidThreadId)
   match setThreadCpuAffinityOnCore st vTargetTid affinity bootCoreId with
   | .ok (st', _) => .ok st'
   | .error e => .error e
+
+/-- WS-SM SM8.B: the committed state does not depend on the executing core —
+`executingCore` reaches only the returned SGI.  This is what makes rerouting the
+live arm trace-safe, and it is a theorem rather than a reading of the body. -/
+theorem setThreadCpuAffinityOnCore_state_core_independent (st : SystemState)
+    (vTargetTid : ValidThreadId) (affinity : Option CoreId) (c₁ c₂ : CoreId) :
+    (setThreadCpuAffinityOnCore st vTargetTid affinity c₁).map Prod.fst
+      = (setThreadCpuAffinityOnCore st vTargetTid affinity c₂).map Prod.fst := by
+  unfold setThreadCpuAffinityOnCore setThreadCpuAffinityWithMigration
+  dsimp only
+  repeat' (first | rfl | split)
+
+/-- WS-SM SM8.B: and hence the retained boot-core op agrees with the per-core
+form on the state, at **every** executing core. -/
+theorem setThreadCpuAffinityOp_eq_onCore_state (st : SystemState)
+    (vTargetTid : ValidThreadId) (affinity : Option CoreId) (executingCore : CoreId) :
+    setThreadCpuAffinityOp st vTargetTid affinity
+      = (setThreadCpuAffinityOnCore st vTargetTid affinity executingCore).map Prod.fst := by
+  unfold setThreadCpuAffinityOp
+  rw [← setThreadCpuAffinityOnCore_state_core_independent st vTargetTid affinity
+        bootCoreId executingCore]
+  cases setThreadCpuAffinityOnCore st vTargetTid affinity bootCoreId <;> rfl
+
+-- ============================================================================
+-- WS-ZA ZA5.2: the affinity write in its slot
+-- ============================================================================
 
 -- ============================================================================
 -- WS-ZA ZA5.2: the affinity write in its slot

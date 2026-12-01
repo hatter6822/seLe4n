@@ -42,6 +42,22 @@ theorem contextMatchesCurrentOnCore_of_stepCovers_writtenFree {e : CoreId} {s0 s
     · exact x
     · exact absurd hT (x e (ne_otherCore e)).1
 
+/-- **A refused reply-receive keeps the executing core's bank match** (WS-SX
+SX34): every leg it ran before it stopped covers the other cores, and it writes
+only the answered caller's saved registers and the send queue's head's, which
+no other core held. -/
+theorem replyRecvTransferStoppedState_contextMatchesCurrentOnCore {epId : SeLe4n.ObjId}
+    {tid : SeLe4n.ThreadId} {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId} {label : Nat}
+    {msg : IpcMessage} {grant : Bool} {e : CoreId} {st : SystemState}
+    (hD : st.currentDequeuedUnique) (hQ : queueHeadBlockedConsistent st)
+    (hRT : st.residentsHaveTcbs) (hBNR : st.blockedNotResident)
+    (hInv : st.objects.invExt) (hM : contextMatchesCurrentOnCore st e) :
+    contextMatchesCurrentOnCore
+      (replyRecvTransferStoppedState epId tid rid prevCaller label msg grant e st) e :=
+  contextMatchesCurrentOnCore_of_stepCovers_writtenFree
+    (replyRecvTransferStoppedState_stepCovers (otherCore e) hInv).1
+    (replyRecvTransferStoppedState_savedRegsWrittenFree hD hQ hRT hBNR hInv).1 hM
+
 /-- WS-ZA ZA6.28: **the syscall dispatch leaves the executing core's bank
 matching after the commit's staging**: from a match before the dispatch and
 after the argument spill, each of the dispatch's arms keeps it (see the module

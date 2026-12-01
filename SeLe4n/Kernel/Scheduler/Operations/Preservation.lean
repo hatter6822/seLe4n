@@ -19,6 +19,20 @@ open SeLe4n.Kernel.Concurrency (bootCoreId)
 -- WS-H12b: All proofs updated for dequeue-on-dispatch semantics.
 -- ============================================================================
 
+/-- WS-H12b: `setCurrentThread` preserves `queueCurrentConsistent` under
+dequeue-on-dispatch: after removing `tid` from the run queue,
+`setCurrentThread (some tid)` establishes `tid ∉ runnable`. -/
+theorem setCurrentThread_preserves_queueCurrentConsistent
+    (st st' : SystemState)
+    (tid : SeLe4n.ThreadId)
+    (hNotMem : tid ∉ st.scheduler.runnable)
+    (hStep : setCurrentThread (some tid) st = .ok ((), st')) :
+    queueCurrentConsistent st'.scheduler := by
+  simp [setCurrentThread] at hStep
+  cases hStep
+  simpa only [queueCurrentConsistent, SchedulerState.setCurrentOnCore_currentOnCore_self,
+    SchedulerState.runnable, SchedulerState.setCurrentOnCore_runQueueOnCore] using hNotMem
+
 private theorem setCurrentThread_preserves_runQueueUnique
     (st st' : SystemState)
     (tid : Option SeLe4n.ThreadId)
@@ -36,6 +50,16 @@ private theorem setCurrentThread_none_preserves_currentThreadValid
   simp [setCurrentThread] at hStep
   cases hStep
   simp [currentThreadValid]
+
+theorem setCurrentThread_some_preserves_currentThreadValid
+    (st st' : SystemState)
+    (tid : SeLe4n.ThreadId)
+    (hObj : ∃ tcb : TCB, st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hStep : setCurrentThread (some tid) st = .ok ((), st')) :
+    currentThreadValid st' := by
+  simp [setCurrentThread] at hStep
+  cases hStep
+  simpa [currentThreadValid] using hObj
 
 theorem chooseThread_preserves_state
     (st st' : SystemState)
@@ -97,6 +121,13 @@ private theorem schedule_preserves_queueCurrentConsistent
                   | vspaceRoot root => simp [hChoose, hObj] at hStep
                   | untyped ut => simp [hChoose, hObj] at hStep
                   | schedContext _ | reply _ | frame _ | pageTable _ => simp [hChoose, hObj] at hStep
+
+/-- WS-H12b: `schedule` preserves `schedulerWellFormed`. -/
+theorem schedule_preserves_wellFormed
+    (st st' : SystemState)
+    (hStep : schedule st = .ok ((), st')) :
+    schedulerWellFormed st'.scheduler := by
+  exact schedule_preserves_queueCurrentConsistent st st' hStep
 
 private theorem chooseThread_preserves_queueCurrentConsistent
     (st st' : SystemState)
@@ -265,6 +296,54 @@ private theorem schedule_preserves_currentThreadValid
                   | untyped ut => simp [hChoose, hObj] at hStep
                   | schedContext _ | reply _ | frame _ | pageTable _ => simp [hChoose, hObj] at hStep
 
+private theorem schedule_preserves_currentThreadInActiveDomain
+    (st st' : SystemState)
+    (hObjInv : st.objects.invExt)
+    (hStep : schedule st = .ok ((), st')) :
+    currentThreadInActiveDomain st' := by
+  unfold schedule SystemState.getTcb? at hStep
+  cases hChoose : chooseThread st with
+  | error e => simp [hChoose] at hStep
+  | ok pick =>
+      cases pick with
+      | mk next stChoose =>
+          have hChooseState : stChoose = st :=
+            chooseThread_preserves_state st stChoose next hChoose
+          cases next with
+          | none =>
+              simp only [hChoose] at hStep
+              have hSet : setCurrentThread none (saveOutgoingContext stChoose) = .ok ((), st') := hStep
+              simp [setCurrentThread] at hSet
+              subst hSet
+              simp [currentThreadInActiveDomain]
+          | some tid =>
+              cases hObj : stChoose.objects[tid.toObjId]? with
+              | none => simp [hChoose, hObj] at hStep
+              | some obj =>
+                  cases obj with
+                  | tcb tcb =>
+                      by_cases hSchedOk : tid ∈ (stChoose.scheduler.runQueueOnCore bootCoreId) ∧ tcb.domain = (stChoose.scheduler.activeDomainOnCore bootCoreId)
+                      · simp only [hChoose, hObj, hSchedOk] at hStep
+                        have hSet := hStep
+                        simp [setCurrentThread] at hSet
+                        subst hSet
+                        have hObjInvChoose : stChoose.objects.invExt := hChooseState ▸ hObjInv
+                        obtain ⟨tcb', hTcb', hDomEq, _, _, _, _⟩ :=
+                          saveOutgoingContext_tcb_fields stChoose tid.toObjId tcb hObj hObjInvChoose
+                        simp only [currentThreadInActiveDomain, SchedulerState.setCurrentOnCore_currentOnCore_self,
+                          SchedulerState.setCurrentOnCore_activeDomainOnCore,
+                          SchedulerState.setRunQueueOnCore_activeDomainOnCore, hTcb', hDomEq]
+                        exact hSchedOk.2
+                      · have hSchedOk' : ¬((stChoose.scheduler.runQueueOnCore bootCoreId).contains tid = true ∧ tcb.domain = (stChoose.scheduler.activeDomainOnCore bootCoreId)) := by
+                          simpa [RunQueue.mem_iff_contains] using hSchedOk
+                        simp [hChoose, hObj, hSchedOk'] at hStep
+                  | endpoint ep => simp [hChoose, hObj] at hStep
+                  | notification ntfn => simp [hChoose, hObj] at hStep
+                  | cnode cn => simp [hChoose, hObj] at hStep
+                  | vspaceRoot root => simp [hChoose, hObj] at hStep
+                  | untyped ut => simp [hChoose, hObj] at hStep
+                  | schedContext _ | reply _ | frame _ | pageTable _ => simp [hChoose, hObj] at hStep
+
 /-- WS-H12b: `handleYield` preserves `queueCurrentConsistent`.
 Re-enqueue + schedule re-establishes the invariant. -/
 private theorem handleYield_preserves_queueCurrentConsistent
@@ -286,6 +365,12 @@ private theorem handleYield_preserves_queueCurrentConsistent
         simp only [hObj] at hStep
         exact schedule_preserves_queueCurrentConsistent _ st' hStep
       | endpoint _ | notification _ | cnode _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+
+theorem handleYield_preserves_wellFormed
+    (st st' : SystemState)
+    (hStep : handleYield st = .ok ((), st')) :
+    schedulerWellFormed st'.scheduler :=
+  handleYield_preserves_queueCurrentConsistent st st' hStep
 
 /-- WS-H12b / AN5-B (SCH-M02): Insert preserves `Nodup` when the element was
 not present. Like `remove_preserves_nodup`, this is a `private` run-queue
@@ -439,6 +524,69 @@ private theorem switchDomain_preserves_schedulerInvariantBundle
                 exact insert_preserves_nodup (st.scheduler.runQueueOnCore bootCoreId) curTid (curTcb.boostedPriority) hRQU hNotMem
               | endpoint _ | notification _ | cnode _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => exact hRQU
         · simp [currentThreadValid]
+
+/-- M-05/WS-E6: `scheduleDomain` preserves the active-domain current-thread
+obligation when it holds in the pre-state. -/
+theorem scheduleDomain_preserves_currentThreadInActiveDomain
+    (st st' : SystemState)
+    (hInv : currentThreadInActiveDomain st)
+    (hObjInv : st.objects.invExt)
+    (hStep : scheduleDomain st = .ok ((), st')) :
+    currentThreadInActiveDomain st' := by
+  unfold scheduleDomain at hStep
+  by_cases hExpire : (st.scheduler.domainTimeRemainingOnCore bootCoreId) ≤ 1
+  · simp [hExpire] at hStep
+    cases hSw : switchDomain st with
+    | error e => simp [hSw] at hStep
+    | ok pair =>
+        cases pair with
+        | mk _ stSw =>
+            have hSched : schedule stSw = .ok ((), st') := by simpa [hSw] using hStep
+            have hSwObjInv : stSw.objects.invExt :=
+              switchDomain_preserves_objects_invExt st stSw hObjInv (by simp [hSw])
+            exact schedule_preserves_currentThreadInActiveDomain stSw st' hSwObjInv hSched
+  · simp [hExpire] at hStep
+    cases hStep
+    simpa [currentThreadInActiveDomain] using hInv
+
+/-- M-05/WS-E6: `scheduleDomain` preserves the scheduler invariant bundle. -/
+theorem scheduleDomain_preserves_schedulerInvariantBundle
+    (st st' : SystemState)
+    (hInv : schedulerInvariantBundle st)
+    (hObjInv : st.objects.invExt)
+    (hStep : scheduleDomain st = .ok ((), st')) :
+    schedulerInvariantBundle st' := by
+  unfold scheduleDomain at hStep
+  by_cases hExpire : (st.scheduler.domainTimeRemainingOnCore bootCoreId) ≤ 1
+  · simp [hExpire] at hStep
+    cases hSw : switchDomain st with
+    | error e => simp [hSw] at hStep
+    | ok pair =>
+        cases pair with
+        | mk _ stSw =>
+            have hSched : schedule stSw = .ok ((), st') := by simpa [hSw] using hStep
+            have hSwInv : schedulerInvariantBundle stSw :=
+              switchDomain_preserves_schedulerInvariantBundle st stSw hInv (by simp [hSw])
+            have hSwObjInv : stSw.objects.invExt :=
+              switchDomain_preserves_objects_invExt st stSw hObjInv (by simp [hSw])
+            exact schedule_preserves_schedulerInvariantBundle stSw st' hSwInv hSwObjInv hSched
+  · simp [hExpire] at hStep
+    cases hStep
+    exact hInv
+
+/-- M-05/WS-E6: `chooseThreadInDomain` is a pure read — it does not modify state. -/
+theorem chooseThreadInDomain_preserves_state
+    (st st' : SystemState)
+    (next : Option SeLe4n.ThreadId)
+    (hStep : chooseThreadInDomain st = .ok (next, st')) :
+    st' = st := by
+  unfold chooseThreadInDomain at hStep
+  exact chooseThread_preserves_state st st' next hStep
+
+-- ============================================================================
+-- WS-F4/F-03: timerTick preservation theorems
+-- WS-H12b: Updated for re-enqueue on preemption.
+-- ============================================================================
 
 -- ============================================================================
 -- WS-F4/F-03: timerTick preservation theorems
@@ -662,6 +810,15 @@ private theorem setCurrentThread_preserves_timeSlicePositive
     (hStep : setCurrentThread tid st = .ok ((), st')) :
     timeSlicePositive st' := by
   simp [setCurrentThread] at hStep; cases hStep; exact hInv
+
+/-- WS-H6: `chooseThread` preserves `timeSlicePositive` — state unchanged. -/
+theorem chooseThread_preserves_timeSlicePositive
+    (st st' : SystemState)
+    (next : Option SeLe4n.ThreadId)
+    (hInv : timeSlicePositive st)
+    (hStep : chooseThread st = .ok (next, st')) :
+    timeSlicePositive st' := by
+  rcases chooseThread_preserves_state st st' next hStep with rfl; exact hInv
 
 /-- WS-H12b: Removing a thread from the run queue preserves `timeSlicePositive` —
 the surviving runnable threads are a subset of the original, and their objects are unchanged. -/
@@ -1832,6 +1989,29 @@ theorem switchDomain_preserves_schedulerInvariantBundleFull
          switchDomain_preserves_domainTimeRemainingPositive st st' hDTR hEntriesPos hStep,
          fun e hMem => hEntries e (switchDomain_preserves_domainSchedule st st' hStep ▸ hMem)⟩
 
+/-- WS-H6: `setCurrentThread (some tid)` preserves EDF when the selected thread
+satisfies the EDF deadline ordering among same-domain/same-priority candidates. -/
+theorem setCurrentThread_some_preserves_edfCurrentHasEarliestDeadline
+    (st st' : SystemState)
+    (tid : SeLe4n.ThreadId)
+    (tcbSel : TCB)
+    (hObj : st.objects[tid.toObjId]? = some (.tcb tcbSel))
+    (hEdfLocal : ∀ t, t ∈ st.scheduler.runnable →
+      match st.objects[t.toObjId]? with
+      | some (.tcb tcb) =>
+          tcb.domain = tcbSel.domain →
+          tcb.boostedPriority = tcbSel.boostedPriority →
+          tcb.priority = tcbSel.priority →
+          tcbSel.deadline.toNat = 0 ∨
+            (tcb.deadline.toNat = 0 ∨ tcbSel.deadline.toNat ≤ tcb.deadline.toNat)
+      | _ => True)
+    (hStep : setCurrentThread (some tid) st = .ok ((), st')) :
+    edfCurrentHasEarliestDeadline st' := by
+  unfold setCurrentThread at hStep
+  cases hStep
+  simpa only [edfCurrentHasEarliestDeadline, SchedulerState.setCurrentOnCore_currentOnCore_self,
+    SchedulerState.runnable, SchedulerState.setCurrentOnCore_runQueueOnCore, hObj] using hEdfLocal
+
 /-- WS-H6: If `chooseBestRunnableBy` returns `some (resTid, resPrio, resDl)`, then
 `objects resTid.toObjId = some (.tcb tcb)` for some TCB. -/
 theorem chooseBestRunnableBy_result_fields
@@ -2991,11 +3171,84 @@ theorem scheduleDomain_preserves_schedulerInvariantBundleFull
 
 -- Z4-R: Replenishment queue preservation.
 
+/-- Z4-R1: `popDueReplenishments` returns a sorted queue (prefix removal
+preserves sortedness). Delegates to Z3's `popDue_preserves_sorted`. -/
+theorem popDueReplenishments_sorted
+    (st : SystemState) (now : Nat)
+    (hSorted : replenishQueueSorted (st.scheduler.replenishQueueOnCore bootCoreId)) :
+    replenishQueueSorted (popDueReplenishments st now).1 := by
+  unfold popDueReplenishments
+  exact popDue_preserves_sorted hSorted
+
 -- Z4-S: Legacy path preserves new SchedContext invariants.
+
+/-- Z4-R2: `popDueReplenishments` preserves size consistency.
+Delegates to Z3's `popDue_sizeConsistent`. -/
+theorem popDueReplenishments_sizeConsistent
+    (st : SystemState) (now : Nat)
+    (hSize : replenishQueueSizeConsistent (st.scheduler.replenishQueueOnCore bootCoreId)) :
+    replenishQueueSizeConsistent (popDueReplenishments st now).1 := by
+  unfold popDueReplenishments
+  exact popDue_sizeConsistent hSize
+
+-- Z4-S: Legacy path preserves new SchedContext invariants.
+
+/-- Z4-S1: `refillSchedContext` is a no-op when the ObjId doesn't map to a
+SchedContext (defensive fallback). -/
+theorem refillSchedContext_noop
+    (st : SystemState) (scId : SeLe4n.SchedContextId) (now : Nat)
+    (hNone : ∀ sc, st.objects[scId.toObjId]? ≠ some (.schedContext sc)) :
+    refillSchedContext st scId now = st := by
+  -- The refill is a typed update, which is the identity exactly when the typed
+  -- lookup answers `none`; the raw hypothesis is what rules out its `some` arm.
+  have hNone' : st.getSchedContext? scId = none := by
+    cases h : st.getSchedContext? scId with
+    | none => rfl
+    | some sc =>
+      exact absurd ((SystemState.getSchedContext?_eq_some_iff st scId sc).mp h) (hNone sc)
+  unfold refillSchedContext
+  exact SystemState.updateSchedContext_eq_self_of_none hNone' _
+
+-- Z4-Q1 (substantive): Budget decrement preserves positivity.
 
 -- Z4-Q1 (substantive): Budget decrement preserves positivity.
 
 -- Z4-S1 (substantive): Unbound timerTickBudget preserves scheduler structure.
+
+/-- Z4-S1a: `timerTickBudget` unbound non-preempt inserts only a `.tcb` into the
+object store. All SchedContext objects are untouched because the unbound path
+only writes `.tcb tcb'`. The inserted key is `tid.toObjId`. -/
+theorem timerTickBudget_unbound_nopreempt_objects_key
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB) (st' : SystemState)
+    (hUnbound : tcb.schedContextBinding = .unbound)
+    (hNotExpired : ¬(tcb.timeSlice ≤ 1)) (hTcb : st.getTcb? tid = some tcb)
+    (hStep : timerTickBudget st tid tcb hTcb = .ok (st', false)) :
+    ∃ tcb', st'.objects = st.objects.insert tid.toObjId (.tcb tcb') := by
+  unfold timerTickBudget at hStep
+  rw [hUnbound, if_neg hNotExpired] at hStep
+  have hinj := Except.ok.inj hStep
+  have hfst := congrArg Prod.fst hinj
+  simp only at hfst
+  subst hfst
+  exact ⟨_, rfl⟩
+
+/-- Z4-S1b: `timerTickBudget` unbound preempt inserts only a `.tcb` into the
+object store. All SchedContext objects are untouched. -/
+theorem timerTickBudget_unbound_preempt_objects_key
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB) (st' : SystemState)
+    (hUnbound : tcb.schedContextBinding = .unbound)
+    (hExpired : tcb.timeSlice ≤ 1) (hTcb : st.getTcb? tid = some tcb)
+    (hStep : timerTickBudget st tid tcb hTcb = .ok (st', true)) :
+    ∃ tcb', st'.objects = st.objects.insert tid.toObjId (.tcb tcb') := by
+  unfold timerTickBudget at hStep
+  rw [hUnbound, if_pos hExpired] at hStep
+  have hinj := Except.ok.inj hStep
+  have hfst := congrArg Prod.fst hinj
+  simp only at hfst
+  subst hfst
+  exact ⟨_, rfl⟩
+
+-- Z4-S2 (substantive): the charge preserves per-SchedContext well-formedness.
 
 -- Z4-S2 (substantive): the charge preserves per-SchedContext well-formedness.
 
@@ -3010,6 +3263,35 @@ theorem chargeBudget_preserves_schedContextWellFormed_full
   chargeBudget_preserves_schedContextWellFormed sc start usage now h
 
 -- Z4-T: Selection correctness and dequeue preservation.
+
+/-- Z4-T1: `chooseThreadEffective` preserves state — re-export of the
+Selection.lean theorem for use in preservation proofs. -/
+theorem chooseThreadEffective_state_unchanged
+    (st : SystemState) (res : Option SeLe4n.ThreadId) (st' : SystemState)
+    (hStep : chooseThreadEffective st = .ok (res, st')) :
+    st' = st :=
+  chooseThreadEffective_preserves_state st st' res hStep
+
+/-- Z4-T2: Removing a thread from the runnable list preserves `budgetPositive`
+for remaining threads. Under dequeue-on-dispatch, the dequeued thread exits
+the ∀-quantifier domain, so the invariant holds for the smaller set. -/
+theorem budgetPositive_subset
+    (st : SystemState)
+    (hBp : budgetPositive st)
+    (tid : SeLe4n.ThreadId) :
+    ∀ tid', tid' ∈ st.scheduler.runnable → tid' ≠ tid →
+      match st.getTcb? tid' with
+      | some tcb =>
+        match tcb.schedContextBinding with
+        | .unbound => True
+        | .bound scId | .donated scId _ =>
+          match st.getSchedContext? scId with
+          | some sc => sc.budgetRemaining.val > 0
+          | none => True
+      | none => True :=
+  fun tid' hMem' _ => hBp tid' hMem'
+
+-- Z4-U: Backward compatibility and yield preservation.
 
 -- Z4-U: Backward compatibility and yield preservation.
 /-- Z4-U1: `effectiveSchedParams_unbound` — unbound threads resolve to TCB
@@ -3055,3 +3337,69 @@ post-pop pair-level witness is stronger than the post-tick requirement
 (remaining `eligibleAt > now → eligibleAt ≥ now + 1 = post-tick timer`
 only when the entry's `eligibleAt > now` strictly; if `eligibleAt = now`
 it was already popped). -/
+
+/-- AN5-B (SCH-M03): Under `pairwiseSortedBy`, every element of a list
+has `.2` ≥ the head's `.2`. Technical helper for the popDue-remaining
+witness. -/
+private theorem pairwiseSortedBy_head_le_all :
+    ∀ (id0 : SeLe4n.SchedContextId) (t0 : Nat)
+      (rest : List (SeLe4n.SchedContextId × Nat)),
+      pairwiseSortedBy ((id0, t0) :: rest) →
+      ∀ p ∈ rest, t0 ≤ p.2
+  | _id0, _t0, [], _h => by intro p hp; simp at hp
+  | id0, t0, (id1, t1) :: tl, h => by
+      intro p hp
+      have h1 : t0 ≤ t1 := pairwiseSortedBy_head_le_second h
+      have hTl : pairwiseSortedBy ((id1, t1) :: tl) := h.2
+      cases hp with
+      | head => exact h1
+      | tail _ hTail =>
+          have : t1 ≤ p.2 :=
+            pairwiseSortedBy_head_le_all id1 t1 tl hTl p hTail
+          exact Nat.le_trans h1 this
+
+/-- AN5-B (SCH-M03): After `popDue now`, every remaining entry has
+`eligibleAt > now`, under the sortedness precondition on the input
+queue. Direct consequence of `ReplenishQueue.splitDue`'s prefix-split
+semantics: the remaining suffix starts at the first entry whose
+`eligibleAt > now`, and under sortedness all subsequent entries also
+satisfy `eligibleAt > now`. -/
+theorem popDueReplenishments_remaining_gt_now
+    (st : SystemState) (now : Nat)
+    (hSorted : replenishQueueSorted (st.scheduler.replenishQueueOnCore bootCoreId))
+    (pair : SeLe4n.SchedContextId × Nat)
+    (hMem : pair ∈ (popDueReplenishments st now).1.entries) :
+    pair.2 > now := by
+  unfold popDueReplenishments at hMem
+  simp only [ReplenishQueue.popDue] at hMem
+  -- hMem : pair ∈ (splitDue entries now).2
+  -- hSorted : entries is pairwiseSortedBy (ascending on .2)
+  unfold replenishQueueSorted at hSorted
+  revert hMem hSorted
+  induction (st.scheduler.replenishQueueOnCore bootCoreId).entries with
+  | nil =>
+      intro _ hMem
+      simp [ReplenishQueue.splitDue] at hMem
+  | cons hd tl ih =>
+      intro hSort hMem
+      simp only [ReplenishQueue.splitDue] at hMem
+      split at hMem
+      · -- hd.2 ≤ now: dropped from remaining, recurse
+        rename_i _hHdLe
+        have hSortTl : pairwiseSortedBy tl :=
+          pairwiseSortedBy_tail hSort
+        exact ih hSortTl hMem
+      · -- hd.2 > now: remaining = hd :: tl
+        rename_i hHdGt
+        have hHd : hd.2 > now := Nat.lt_of_not_le hHdGt
+        simp only [List.mem_cons] at hMem
+        rcases hMem with hEq | hTailMem
+        · rw [hEq]; exact hHd
+        · -- Under sortedness, every element of tl has .2 ≥ hd.2 > now
+          match hd, hSort, hHd with
+          | (id0, t0), hSortCons, hHd0 =>
+              have hAll : ∀ p ∈ tl, t0 ≤ p.2 :=
+                pairwiseSortedBy_head_le_all id0 t0 tl hSortCons
+              have hTle : t0 ≤ pair.2 := hAll pair hTailMem
+              have hHdGt' : t0 > now := hHd0
+              omega

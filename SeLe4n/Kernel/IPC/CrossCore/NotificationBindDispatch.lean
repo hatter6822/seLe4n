@@ -249,6 +249,14 @@ theorem notificationWaitCrossCoreDispatch_preserves_objects_invExt
   notificationWaitOnCore_preserves_objects_invExt notificationId waiter
     executingCore st hObjInv
 
+/-- WS-SM SM6.B: the cross-core wait dispatch preserves `ipcInvariant`. -/
+theorem notificationWaitCrossCoreDispatch_preserves_ipcInvariant
+    (notificationId : SeLe4n.ObjId) (waiter : SeLe4n.ThreadId) (executingCore : CoreId) (st : SystemState)
+    (hInv : ipcInvariant st) (hObjInv : st.objects.invExt) :
+    ipcInvariant (notificationWaitCrossCoreDispatch notificationId waiter executingCore st).1 :=
+  notificationWaitOnCore_preserves_ipcInvariant notificationId waiter
+    executingCore st hInv hObjInv
+
 /-- WS-RR RR2 (closure audit): the live `.notificationWait` dispatch wrapper
 preserves the **whole** IPC invariant bundle — the wrapper is
 `notificationWaitOnCore` at the executing core and nothing else, so

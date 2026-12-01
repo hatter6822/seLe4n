@@ -227,6 +227,23 @@ def endpointReceiveDualWithCaps
         | .error e => .error e
         | .ok (summary, st'') => .ok ((senderId, summary), st'')
 
+/-- **M-D01 (PR #873 round 8): a receive that dequeued nothing transfers
+nothing.**
+
+`endpointReceiveDual`'s blocking branch returns the receiver's own id and leaves
+`pendingMessage` untouched, so deciding by that field alone re-transferred a
+message the receiver had been holding since a previous receive — an extra copy
+of authority installed with no sender. The gate is the endpoint's pre-state send
+queue, which is what the bare transition itself branches on. -/
+theorem endpointReceiveDualWithCaps_blocked_installs_nothing
+    (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.ThreadId)
+    (replyId : Option SeLe4n.ReplyId) (st st' : SystemState) (senderId : SeLe4n.ThreadId)
+    (hBlocked : receiveRendezvousSender? st endpointId = none)
+    (hRecv : endpointReceiveDual endpointId receiver replyId st = .ok (senderId, st')) :
+    endpointReceiveDualWithCaps endpointId receiver replyId st
+      = .ok ((senderId, { results := #[] }), st') := by
+  simp [endpointReceiveDualWithCaps, hRecv, hBlocked]
+
 /-- M-D01: Extended call with capability transfer. Same structure as
 `endpointSendDualWithCaps` but using `endpointCall` as the base operation. -/
 def endpointCallWithCaps

@@ -171,23 +171,184 @@ theorem handleRescheduleSgiOnCore {st st' : SystemState} {c : CoreId}
         · cases h; exact withScheduler _ _
     · cases h; exact withScheduler _ _
 
+theorem dispatchVacatedCore (st : SystemState) (c : CoreId) (hInv : st.objects.invExt) :
+    chainObjectsKept st (PriorityInheritance.dispatchVacatedCore st c) := by
+  unfold PriorityInheritance.dispatchVacatedCore
+  split
+  · exact refl _
+  · split
+    · rename_i st' h; exact handleRescheduleSgiOnCore hInv h
+    · exact refl _
+
+/-- The scheduling point's drop of a caller whose lent context went back
+(WS-SX SX36.2): a run-queue removal, or nothing. -/
+theorem dropReturnedContextCaller (returnable : Bool) (caller? : Option SeLe4n.ThreadId)
+    (st : SystemState) (c : CoreId) :
+    chainObjectsKept st (_root_.SeLe4n.Kernel.dropReturnedContextCaller returnable caller? st c) :=
+  dropReturnedContextCaller_induct (fun a b => chainObjectsKept a b) returnable caller? st c
+    (refl _) (fun t => removeRunnableOnCore st t c)
+
+theorem scheduleLocalSuccessorFrom (caller? : Option SeLe4n.ThreadId) (st : SystemState)
+    (c : CoreId) (hInv : st.objects.invExt) :
+    chainObjectsKept st (PriorityInheritance.scheduleLocalSuccessorFrom caller? st c) := by
+  unfold PriorityInheritance.scheduleLocalSuccessorFrom
+  split
+  · split
+    · rename_i st' h; exact handleRescheduleSgiOnCore hInv h
+    · exact refl _
+  · exact refl _
+
+theorem deferResidentElsewhere (st : SystemState) (c : CoreId) (hInv : st.objects.invExt) :
+    chainObjectsKept st (PriorityInheritance.deferResidentElsewhere st c) := by
+  unfold PriorityInheritance.deferResidentElsewhere
+  dsimp only
+  split
+  · split
+    · rename_i tid _ _
+      have h0 := restoreIncomingContextOnCore st c tid
+      have hI0 := (RecordsFrame.restoreIncomingContextOnCore st c tid hInv).invExt
+      split
+      · rename_i st' h; exact h0.trans (switchToThreadOnCore hI0 h)
+      · exact h0.trans (dropCurrentOnCore _ c hI0)
+    · exact refl _
+  · exact refl _
+
+theorem pokeReleasedResident (st : SystemState) (c : CoreId) (o n : Nat) :
+    chainObjectsKept st (PriorityInheritance.pokeReleasedResident st c o n) := by
+  rcases PriorityInheritance.pokeReleasedResident_cases st c o n with h | ⟨q, -, h⟩
+  · rw [h]; exact refl _
+  · rw [h]; exact withScheduler _ _
+
+theorem settleResidencyOnCore (st : SystemState) (c : CoreId) (hInv : st.objects.invExt) :
+    chainObjectsKept st (PriorityInheritance.settleResidencyOnCore st c) := by
+  unfold PriorityInheritance.settleResidencyOnCore
+  have F1 := RecordsFrame.dispatchVacatedCore st c hInv
+  have h2 := (dispatchVacatedCore st c hInv).trans (deferResidentElsewhere _ c F1.invExt)
+  exact (h2.trans (withMachine _ _)).trans (pokeReleasedResident _ c _ _)
+
 end chainObjectsKept
 
 /-! ### The yield's writes and the entry's tails -/
+
+theorem objStackViews_map_withoutYield (o? : Option KernelObject) :
+    objStackHead (o?.map KernelObject.withoutYield) = objStackHead o? ∧
+    objStackPrev (o?.map KernelObject.withoutYield) = objStackPrev o? ∧
+    objStackCaller (o?.map KernelObject.withoutYield) = objStackCaller o? := by
+  cases o? with
+  | none => exact ⟨rfl, rfl, rfl⟩
+  | some o => cases o <;> exact ⟨rfl, rfl, rfl⟩
+
+/-- **A write of the yield codes and the consumed count alone** (the yield
+link, `setConsumed`) is a frame of the three views. -/
+theorem contextStackViewsAgree_of_objectsAgreeOffYield {st st' : SystemState}
+    (h : st'.objectsAgreeOffYield st) : contextStackViewsAgree st st' := by
+  have key : ∀ x : SeLe4n.ObjId, objStackHead st'.objects[x]? = objStackHead st.objects[x]? ∧
+      objStackPrev st'.objects[x]? = objStackPrev st.objects[x]? ∧
+      objStackCaller st'.objects[x]? = objStackCaller st.objects[x]? := fun x => by
+    have a := objStackViews_map_withoutYield st'.objects[x]?
+    have b := objStackViews_map_withoutYield st.objects[x]?
+    rw [h x] at a
+    exact ⟨a.1.symm.trans b.1, a.2.1.symm.trans b.2.1, a.2.2.symm.trans b.2.2⟩
+  have keyB : ∀ o : Option KernelObject,
+      objBindingWords (o.map KernelObject.withoutYield) = objBindingWords o := by
+    intro o; cases o with
+    | none => rfl
+    | some o => cases o <;> rfl
+  refine ⟨fun s => ?_, fun r => ?_, fun r => ?_, fun x => ?_⟩
+  · rw [contextStackHead_eq_obj, contextStackHead_eq_obj]; exact (key _).1
+  · rw [replyStackPrev_eq_obj, replyStackPrev_eq_obj]; exact (key _).2.1
+  · rw [replyStackCaller_eq_obj, replyStackCaller_eq_obj]; exact (key _).2.2
+  · rw [← keyB st'.objects[x]?, ← keyB st.objects[x]?, h x]
 
 namespace chainObjectsKept
 
 open SeLe4n.Kernel.Concurrency (CoreId)
 
+theorem saveTrapFrameOnCore (st : SystemState) (c : CoreId) (rf : SeLe4n.RegisterFile)
+    (hInv : st.objects.invExt) : chainObjectsKept st (Architecture.saveTrapFrameOnCore st c rf) := by
+  unfold Architecture.saveTrapFrameOnCore
+  split
+  · split
+    · split
+      · rename_i tid _ _ _ _
+        exact (updateTcb st tid _ hInv).trans (withMachine _ _)
+      · exact refl _
+    · exact refl _
+  · exact refl _
+
+theorem saveVacatedFrameOnCore (st : SystemState) (c : CoreId) (rf saved : SeLe4n.RegisterFile)
+    (hInv : st.objects.invExt) :
+    chainObjectsKept st (Architecture.saveVacatedFrameOnCore st c rf saved) := by
+  unfold Architecture.saveVacatedFrameOnCore
+  split
+  · split
+    · split
+      · exact updateTcb st _ _ hInv
+      · exact refl _
+    · exact refl _
+  · exact refl _
+
+theorem saveCapturedTrapFrame (st : SystemState) (c : CoreId)
+    (frame : Option Architecture.InFlightContext) (hInv : st.objects.invExt) :
+    chainObjectsKept st (Architecture.saveCapturedTrapFrame st c frame) := by
+  cases frame with
+  | none => exact refl _
+  | some ic =>
+    exact (saveTrapFrameOnCore st c ic.snapshot hInv).trans (saveVacatedFrameOnCore _ c _ _
+      (RecordsFrame.saveTrapFrameOnCore st c ic.snapshot hInv).invExt)
+
+theorem saveCapturedSyscallFrame (st : SystemState) (c : CoreId)
+    (frame : Option Architecture.InFlightContext) (hInv : st.objects.invExt) :
+    chainObjectsKept st (Architecture.saveCapturedSyscallFrame st c frame) := by
+  cases frame with
+  | none => exact refl _
+  | some ic =>
+    exact (saveTrapFrameOnCore st c ic.snapshot hInv).trans (saveVacatedFrameOnCore _ c _ _
+      (RecordsFrame.saveTrapFrameOnCore st c ic.snapshot hInv).invExt)
+
+theorem syncUserWords (st : SystemState) (bytes : ByteArray) (n : Nat) :
+    chainObjectsKept st (Architecture.IpcBufferRead.syncUserWords st bytes n) := by
+  unfold Architecture.IpcBufferRead.syncUserWords
+  split <;> exact withMachine _ _
+
 theorem writeReturnFrameToTcb (st : SystemState) (t : SeLe4n.ThreadId)
     (f : Architecture.SyscallReturnFrame) (hInv : st.objects.invExt) :
     chainObjectsKept st (Architecture.writeReturnFrameToTcb st t f) := updateTcb st t _ hInv
+
+theorem stageCallerReturnFor (caller? : Option SeLe4n.ThreadId) (st : SystemState) (c : CoreId)
+    (o : Architecture.SyscallOutcome) (hInv : st.objects.invExt) :
+    chainObjectsKept st (Architecture.stageCallerReturnFor caller? st c o) := by
+  cases o with
+  | blocks => exact refl _
+  | faulted => exact refl _
+  | resumes => exact refl _
+  | returns f =>
+    cases caller? with
+    | none => exact refl _
+    | some tid =>
+      simp only [Architecture.stageCallerReturnFor]
+      have h := writeReturnFrameToTcb st tid f hInv
+      split
+      · exact h.trans (withMachine _ _)
+      · exact h
 
 end chainObjectsKept
 
 namespace LendersStage
 
 variable {ctx : LabelingContext}
+
+theorem activateThreadOnCore (st : SystemState) (c : Concurrency.CoreId)
+    (hInv : st.objects.invExt) : LendersStage ctx st (_root_.SeLe4n.Kernel.activateThreadOnCore st c) :=
+  of_viewsAgree (contextStackViewsAgree_of_objectsAgreeOffYield
+    (activateThreadOnCore_objectsAgreeOffYield st c hInv))
+
+theorem activateThreadAt (st : SystemState) (coreId : UInt64) (hInv : st.objects.invExt) :
+    LendersStage ctx st (_root_.SeLe4n.Kernel.activateThreadAt st coreId) := by
+  unfold _root_.SeLe4n.Kernel.activateThreadAt
+  split
+  · exact activateThreadOnCore st _ hInv
+  · exact refl _
 
 end LendersStage
 

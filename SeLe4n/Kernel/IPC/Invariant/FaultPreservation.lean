@@ -255,6 +255,33 @@ theorem faultDeliverOnCore_preserves_ipcInvariantFull
           (stageWokenDelivery_preserves_objects_invExt stC _ _ hCallObj)
           (stageWokenDelivery_preserves_ipcInvariantFull stC _ _ hCallObj hCall)
 
+/-- WS-RR RR4.17: and the delivery preserves the object-store invariant. -/
+theorem faultDeliverOnCore_preserves_objects_invExt
+    (st : SystemState) (tid : SeLe4n.ThreadId) (f : Fault) (ctx : FaultContext)
+    (c : CoreId) (hObjInv : st.objects.invExt) :
+    (faultDeliverOnCore st tid f ctx c).1.objects.invExt := by
+  rcases hRes : resolveFaultHandler st tid with e | tgt
+  · simp only [faultDeliverOnCore, hRes]
+    exact recordPendingFault_preserves_objects_invExt _ tid _
+      (faultSuspendOnCore_preserves_objects_invExt st tid c hObjInv)
+  · have hCallObj := endpointCallCrossCoreDispatch_preserves_objects_invExt tgt.endpoint tid
+      (SendPayload.fault f ctx tgt.cap.badge tgt.cap.canLinkReply)
+      c st hObjInv
+    rcases hStep : endpointCallCrossCoreDispatch tgt.endpoint tid
+        (SendPayload.fault f ctx tgt.cap.badge tgt.cap.canLinkReply) c st with ⟨stC, res⟩
+    rw [hStep] at hCallObj
+    simp only at hCallObj
+    cases res with
+    | error e =>
+        simp only [faultDeliverOnCore, hRes, hStep]
+        exact recordPendingFault_preserves_objects_invExt _ tid _
+          (faultSuspendOnCore_preserves_objects_invExt st tid c hObjInv)
+    | ok r =>
+        obtain ⟨summary, sgi?⟩ := r
+        simp only [faultDeliverOnCore, hRes, hStep]
+        exact recordPendingFault_preserves_objects_invExt _ tid _
+          (stageWokenDelivery_preserves_objects_invExt stC _ _ hCallObj)
+
 /-- WS-RR RR4.17/RR4.20: **the flow-checked delivery preserves the bundle.**
 
 The arm `Kernel/FaultEntry.lean` actually calls. It needs no hypothesis the
@@ -303,6 +330,31 @@ theorem faultDeliverOnCoreChecked_preserves_ipcInvariantFull
           hAllBudgetsNone hFreshCaller hSendTailFresh hCallerReady hNotSelf
       · simp only [Bool.not_eq_true] at hGate
         simpa only [hRes, hGate, Bool.false_eq_true, if_false] using hSusp
+
+/-- WS-RR RR4.20: and the flow-checked delivery preserves the object-store
+invariant, by the same two-arm split. -/
+theorem faultDeliverOnCoreChecked_preserves_objects_invExt
+    (lctx : LabelingContext) (st : SystemState) (tid : SeLe4n.ThreadId) (f : Fault)
+    (ctx : FaultContext) (c : CoreId) (hObjInv : st.objects.invExt) :
+    (faultDeliverOnCoreChecked lctx st tid f ctx c).1.objects.invExt := by
+  have hSusp : (recordPendingFault (faultSuspendOnCore st tid c) tid
+      { fault := f, context := ctx }).objects.invExt :=
+    recordPendingFault_preserves_objects_invExt _ tid _
+      (faultSuspendOnCore_preserves_objects_invExt st tid c hObjInv)
+  unfold faultDeliverOnCoreChecked
+  cases hRes : resolveFaultHandler st tid with
+  | error e => simpa only [hRes] using hSusp
+  | ok tgt =>
+      by_cases hGate : endpointFlowGate lctx tgt.endpoint (lctx.threadLabelOf tid)
+          (lctx.endpointLabelOf tgt.endpoint) = true
+      · simp only [hGate, if_true]
+        exact faultDeliverOnCore_preserves_objects_invExt st tid f ctx c hObjInv
+      · simp only [Bool.not_eq_true] at hGate
+        simpa only [hRes, hGate, Bool.false_eq_true, if_false] using hSusp
+
+-- ============================================================================
+-- §4 RR4.18 — the fault reply preserves the bundle
+-- ============================================================================
 
 -- ============================================================================
 -- §4 RR4.18 — the fault reply preserves the bundle

@@ -488,6 +488,174 @@ theorem mintReplyCapWithCdt_preserves_capabilityInvariantBundle
 -- WS-F4/F-06: cspaceMutate preservation
 -- ============================================================================
 
+/-- WS-SM SM6.D / PR #822 Phase H (#1.a): `cspaceMutate` preserves `capTargetKindBacked`.
+Mutate overwrites the target slot with a cap carrying new rights/badge but the **same target**
+(`{ cap with rights, badge }.target = cap.target` definitionally), so every slot's target is
+unchanged: the mutated slot inherits the pre-state slot's backing (via the read-only
+`cspaceLookupSlot` that resolved `cap`) and every other slot frames through the single CNode store
+(a CNode stored over a CNode, `capTargetKindBackedAt_storeObject_cnode`). -/
+theorem cspaceMutate_preserves_capTargetKindBacked
+    (st st' : SystemState) (addr : CSpaceAddr) (rights : AccessRightSet) (badge : Option SeLe4n.Badge)
+    (hRCPV : capTargetKindBacked st)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceMutate addr rights badge st = .ok ((), st')) :
+    capTargetKindBacked st' := by
+  unfold cspaceMutate SystemState.getCNode? at hStep
+  cases hLookup2 : cspaceLookupSlot addr st with
+  | error e => simp [hLookup2] at hStep
+  | ok pair =>
+    rcases pair with ⟨cap, st1⟩
+    have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 addr cap hLookup2; subst st1
+    by_cases hNull : cap.isNull
+    · simp [hLookup2, hNull] at hStep
+    by_cases hRights : rightsSubset rights cap.rights
+    · simp only [hLookup2, hNull, Bool.false_eq_true, ↓reduceIte, hRights] at hStep
+      cases hPre : st.objects[addr.cnode]? with
+      | none => simp_all
+      | some preObj =>
+        cases preObj with
+        | tcb _ | endpoint _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp_all
+        | cnode preCn =>
+          simp only [hPre] at hStep
+          cases hStore : storeObject addr.cnode (.cnode (preCn.insert addr.slot
+            ({ cap with rights := rights }.withBadge (badge.orElse (fun _ => cap.badge))))) st with
+          | error e => simp_all
+          | ok pair =>
+            obtain ⟨_, stMid⟩ := pair
+            simp only [hStore, Except.ok.injEq, Prod.mk.injEq] at hStep
+            obtain ⟨_, hStep⟩ := hStep
+            have hRefObj : st'.objects = stMid.objects := by rw [hStep]
+            have hMidSelf : stMid.objects[addr.cnode]? = some (.cnode (preCn.insert addr.slot
+                ({ cap with rights := rights }.withBadge (badge.orElse (fun _ => cap.badge))))) :=
+              storeObject_objects_eq st stMid addr.cnode _ hObjInv hStore
+            have hMidNe : ∀ oid, oid ≠ addr.cnode → stMid.objects[oid]? = st.objects[oid]? :=
+              fun oid h => storeObject_objects_ne st stMid addr.cnode oid _ h hObjInv hStore
+            have hKind : ∀ t, capTargetKindBackedAt st t → capTargetKindBackedAt st' t :=
+              fun t h => capTargetKindBackedAt_congr (SystemState.getReply?_frame hRefObj)
+                (fun cn => by unfold SystemState.getCNode?; rw [hRefObj]) t
+                (capTargetKindBackedAt_storeObject_cnode hObjInv hPre hStore t h)
+            have hPreLook : preCn.lookup addr.slot = some cap := by
+              have hLk := (cspaceLookupSlot_ok_iff_lookupSlotCap st addr cap).1 hLookup2
+              rw [SystemState.lookupSlotCap,
+                (SystemState.lookupCNode_eq_some_iff st addr.cnode preCn).2 hPre] at hLk
+              exact hLk
+            intro oid cn slot cap' hObj hLook
+            by_cases hc : oid = addr.cnode
+            · subst hc
+              rw [hRefObj, hMidSelf] at hObj
+              simp only [Option.some.injEq] at hObj
+              subst hObj
+              simp only [KernelObject.slotCap] at hLook
+              by_cases hs : slot = addr.slot
+              · rw [hs] at hLook
+                rw [CNode.lookup_insert_eq preCn addr.slot _ (CNode.slotsUnique_holds preCn)
+                  (CNode.slotAddressable_of_lookup_insert _ _ _ _ _ hLook)] at hLook
+                simp only [Option.some.injEq] at hLook
+                subst hLook
+                -- `{ cap with rights, badge }.target = cap.target` definitionally, so the
+                -- mutated reply cap's backing is the pre-state slot's backing.
+                exact hKind _ (hRCPV addr.cnode (.cnode preCn) addr.slot cap hPre hPreLook)
+              · rw [CNode.lookup_insert_ne preCn addr.slot slot _ (Ne.symm hs) (CNode.slotsUnique_holds preCn)] at hLook
+                exact hKind _ (hRCPV addr.cnode (.cnode preCn) slot cap' hPre hLook)
+            · rw [hRefObj, hMidNe oid hc] at hObj
+              exact hKind _ (hRCPV oid cn slot cap' hObj hLook)
+    · simp_all
+
+/-- WS-F4/F-06: cspaceMutate preserves capabilityInvariantBundle.
+Mutate composes cspaceLookupSlot (read-only) + cn.insert (which preserves
+slotsUnique) + storeObject. -/
+theorem cspaceMutate_preserves_capabilityInvariantBundle
+    (st st' : SystemState)
+    (addr : CSpaceAddr)
+    (rights : AccessRightSet)
+    (badge : Option SeLe4n.Badge)
+    (hInv : capabilityInvariantBundle st)
+    (hStep : cspaceMutate addr rights badge st = .ok ((), st')) :
+    capabilityInvariantBundle st' := by
+  rcases hInv with ⟨_hSound, hComp, hAcyclic, hDepthPre, hObjInv, hRCPV, hLinks, hShape⟩
+  -- WS-H4: cspaceMutate goes through storeObject(CNode.insert), same as insertSlot
+  have ⟨hComp', hAcyclic', hDepth', hObjInv', hLinks', hShape'⟩ :
+      cdtCompleteness st' ∧ cdtAcyclicity st' ∧
+        cnodeCapGeometry st' ∧ st'.objects.invExt ∧ cdtLinksAgree st' ∧
+        SystemState.CapTreeShape st' := by
+    unfold cspaceMutate SystemState.getCNode? at hStep
+    cases hLookup2 : cspaceLookupSlot addr st with
+    | error e => simp [hLookup2] at hStep
+    | ok pair =>
+      rcases pair with ⟨cap, st1⟩
+      have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 addr cap hLookup2; subst st1
+      -- AK8-K (C-L2): null-cap guard discharged first.
+      by_cases hNull : cap.isNull
+      · simp [hLookup2, hNull] at hStep
+      by_cases hRights : rightsSubset rights cap.rights
+      · simp only [hLookup2, hNull, Bool.false_eq_true, ↓reduceIte, hRights] at hStep
+        cases hPre : st.objects[addr.cnode]? with
+        | none => simp_all
+        | some preObj =>
+          cases preObj with
+          | tcb _ | endpoint _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp_all
+          | cnode preCn =>
+            simp only [hPre] at hStep
+            cases hStore : storeObject addr.cnode (.cnode (preCn.insert addr.slot
+              ({ cap with rights := rights }.withBadge (badge.orElse (fun _ => cap.badge))))) st with
+            | error e => simp_all
+            | ok pair =>
+              obtain ⟨_, stMid⟩ := pair
+              simp only [hStore, Except.ok.injEq, Prod.mk.injEq] at hStep
+              obtain ⟨_, hStep⟩ := hStep
+              have hRefCdt : st'.cdt = stMid.cdt := by rw [hStep]
+              have hRefObj : st'.objects = stMid.objects := by rw [hStep]
+              have hCompMid := cdtCompleteness_of_storeObject_cnode_mono st stMid addr.cnode preCn _ hComp
+                hObjInv hPre hStore fun s h => CNode.lookup_insert_ne_none preCn addr.slot s _ h
+              have hAcyclicMid := cdtAcyclicity_of_cdt_eq st stMid hAcyclic
+                (storeObject_cdt_eq st stMid addr.cnode _ hStore)
+              have hObjInvMid := storeObject_preserves_objects_invExt st stMid addr.cnode _ hObjInv hStore
+              have hCapPre := SystemState.slotCapAt_of_lookupSlotCap
+                ((cspaceLookupSlot_ok_iff_lookupSlotCap st addr cap).1 hLookup2)
+              have hLkPre : preCn.lookup addr.slot = some cap :=
+                (SystemState.slotCapAt_of_object hPre).symm.trans hCapPre
+              have hDepthMid := cnodeCapGeometry_of_storeObject_insertCNode
+                st stMid addr.cnode preCn addr.slot
+                ({ cap with rights := rights }.withBadge (badge.orElse (fun _ => cap.badge)))
+                hDepthPre hObjInv hPre hStore
+                (cnodeCapGeometryAt_of_fields (hDepthPre addr.cnode (.cnode preCn) addr.slot cap hPre hLkPre)
+                  rfl rfl rfl)
+              exact ⟨cdtCompleteness_of_objects_cdt_eq stMid st' hCompMid hRefObj hRefCdt,
+                cdtAcyclicity_of_cdt_eq stMid st' hAcyclicMid hRefCdt,
+                cnodeCapGeometry_of_objects_eq stMid st' hDepthMid hRefObj,
+                hRefObj ▸ hObjInvMid,
+                cdtLinksAgree_of_eq hLinks (hRefCdt.trans (storeObject_cdt_eq st stMid addr.cnode _ hStore))
+                  ((SystemState.slotLinkAt_eq_of_objects fun o => by rw [hRefObj]).trans
+                    (SystemState.slotLinkAt_storeObject_cnode hObjInv hPre (CNode.insert_links ..) hStore)),
+                hShape.rewrite (hRefCdt.trans (storeObject_cdt_eq st stMid addr.cnode _ hStore))
+                  hCapPre
+                  (by
+                    rw [SystemState.slotCapAt_eq_bind, hRefObj, ← SystemState.slotCapAt_eq_bind,
+                      SystemState.slotCapAt_of_object
+                        (storeObject_objects_eq st stMid addr.cnode _ hObjInv hStore)]
+                    exact CNode.lookup_insert_eq preCn addr.slot _ (CNode.slotsUnique_holds _)
+                      (CNode.slotAddressable_of_lookup _ _ _ hLkPre))
+                  (by simp) (by simp)
+                  (fun r hr => by
+                    rw [SystemState.slotCapAt_eq_bind, hRefObj, ← SystemState.slotCapAt_eq_bind]
+                    exact SystemState.slotCapAt_storeObject_ne hObjInv hPre hStore
+                      (fun s' hs => CNode.lookup_insert_ne preCn addr.slot s' _ (Ne.symm hs)
+                        (CNode.slotsUnique_holds _)) r hr)
+                  (fun o hp => SystemState.objectPresent_of_objects_cdt hRefObj hRefCdt o
+                    (SystemState.objectPresent_storeObject hObjInv hStore o hp))
+                  (funext fun o => by
+                    rw [SystemState.getUntyped?_eq_bind, hRefObj, ← SystemState.getUntyped?_eq_bind,
+                      SystemState.getUntyped?_storeObject_cnode hObjInv hPre hStore])⟩
+      · simp_all
+  exact ⟨cspaceLookupSound_holds st',
+    hComp', hAcyclic', hDepth', hObjInv',
+    cspaceMutate_preserves_capTargetKindBacked st st' addr rights badge hRCPV hObjInv hStep,
+    hLinks', hShape'⟩
+
+-- ============================================================================
+-- WS-BP BP7.1 (`v0.36.7`): the mapping record `.vspaceMap` writes
+-- ============================================================================
+
 -- ============================================================================
 -- WS-BP BP7.1 (`v0.36.7`): the mapping record `.vspaceMap` writes
 -- ============================================================================

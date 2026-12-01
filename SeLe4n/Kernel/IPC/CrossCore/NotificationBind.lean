@@ -332,6 +332,36 @@ theorem storeObject_tcb_preserves_ipcInvariant
     simp at hObj
   · exact hInv oid ntfn (by rwa [storeObject_objects_ne st st' tcbId.toObjId oid _ hNe hObjInv hStore] at hObj)
 
+/-- WS-SM SM6.B: `bindNotification` preserves `objects.invExt` (two `storeObject`
+steps). -/
+theorem bindNotification_preserves_objects_invExt
+    (notificationId : SeLe4n.ObjId) (tcbId : SeLe4n.ThreadId) (st st' : SystemState)
+    (hObjInv : st.objects.invExt)
+    (hStep : bindNotification notificationId tcbId st = .ok ((), st')) :
+    st'.objects.invExt := by
+  unfold bindNotification at hStep
+  cases hObjN : st.getNotification? notificationId with
+  | none => simp only [hObjN] at hStep; split at hStep <;> simp at hStep
+  | some ntfn =>
+    simp only [hObjN] at hStep
+    cases hLk : lookupTcb st tcbId with
+    | none => simp [hLk] at hStep
+    | some tcb =>
+      simp only [hLk] at hStep; revert hStep
+      split
+      · simp
+      · cases hS1 : storeObject notificationId _ st with
+        | error e => simp
+        | ok p1 =>
+          simp only []
+          have hInv1 := storeObject_preserves_objects_invExt' st notificationId _ p1 hObjInv hS1
+          cases hS2 : storeObject tcbId.toObjId _ p1.2 with
+          | error e => simp
+          | ok p2 =>
+            simp only [Except.ok.injEq, Prod.mk.injEq]
+            intro ⟨_, hEq⟩; subst hEq
+            exact storeObject_preserves_objects_invExt' p1.2 tcbId.toObjId _ p2 hInv1 hS2
+
 /-- WS-SM SM6.B: `bindNotification` preserves `ipcInvariant` — the notification
 write changes only `boundTCB` (not the queue/badge `notificationQueueWellFormed`
 reads), and the TCB write touches no notification. -/
@@ -367,6 +397,39 @@ theorem bindNotification_preserves_ipcInvariant
             simp only [Except.ok.injEq, Prod.mk.injEq]
             intro ⟨_, hEq⟩; subst hEq
             exact storeObject_tcb_preserves_ipcInvariant p1.2 p2.2 tcbId _ hInv1 hObjInv1 hS2
+
+/-- WS-SM SM6.B: `unbindNotification` preserves `objects.invExt`. -/
+theorem unbindNotification_preserves_objects_invExt
+    (tcbId : SeLe4n.ThreadId) (st st' : SystemState)
+    (hObjInv : st.objects.invExt)
+    (hStep : unbindNotification tcbId st = .ok ((), st')) :
+    st'.objects.invExt := by
+  unfold unbindNotification at hStep
+  cases hLk : lookupTcb st tcbId with
+  | none => simp [hLk] at hStep
+  | some tcb =>
+    simp only [hLk] at hStep
+    cases hBound : tcb.boundNotification with
+    | none => simp [hBound] at hStep
+    | some notificationId =>
+      simp only [hBound] at hStep; revert hStep
+      cases hS1 : storeObject tcbId.toObjId _ st with
+      | error e => simp
+      | ok p1 =>
+        simp only []
+        have hInv1 := storeObject_preserves_objects_invExt' st tcbId.toObjId _ p1 hObjInv hS1
+        cases hObjN : p1.2.getNotification? notificationId with
+        | none =>
+          simp only [Except.ok.injEq, Prod.mk.injEq]
+          intro ⟨_, hEq⟩; subst hEq; exact hInv1
+        | some ntfn =>
+          simp only []
+          cases hS2 : storeObject notificationId _ p1.2 with
+          | error e => simp
+          | ok p2 =>
+            simp only [Except.ok.injEq, Prod.mk.injEq]
+            intro ⟨_, hEq⟩; subst hEq
+            exact storeObject_preserves_objects_invExt' p1.2 notificationId _ p2 hInv1 hS2
 
 /-- WS-SM SM6.B: `unbindNotification` preserves `ipcInvariant`. -/
 theorem unbindNotification_preserves_ipcInvariant
@@ -558,5 +621,22 @@ def schedLockSet_notificationSignalBoundOnCore (st : SystemState)
   schedFootprintOfCores
     (notificationSignalBoundWriteSet st notificationId ++ signalWakeDonationCores st notificationId)
     (signalWakeDonationCores st notificationId)
+
+/-- **WS-RR RR8.12**: on the bound-delivery path the footprint names the bound
+TCB's home core — the one `wakeThread` writes under.
+
+The relation the live arm needs, and the one a footprint keyed on the *plain*
+signal's waiter set would fail: the bound path requires an empty waiter list, so
+`notificationSignalWriteSet` is `[]` there and the plain footprint would name no
+run queue at all. -/
+theorem schedLockSet_notificationSignalBoundOnCore_contains_bound_runQueue_write
+    (st : SystemState) (notificationId : SeLe4n.ObjId) (t : SeLe4n.ThreadId)
+    (epId : SeLe4n.ObjId) (hTarget : boundDeliveryTarget? st notificationId = some (t, epId)) :
+    (LockKey.runQueue (determineTargetCore st t), Concurrency.AccessMode.write)
+      ∈ schedLockSet_notificationSignalBoundOnCore st notificationId := by
+  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr (List.mem_append_left _ ?_)
+  unfold notificationSignalBoundWriteSet
+  rw [hTarget]
+  simp
 
 end SeLe4n.Kernel

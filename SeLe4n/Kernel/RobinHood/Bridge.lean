@@ -335,6 +335,16 @@ theorem RHTable.size_insert_le_of_get? [BEq α] [Hashable α] [LawfulBEq α]
 -- N3-B8: mem_iff_isSome_getElem?
 -- ============================================================================
 
+/-- N3-B8: Membership is equivalent to `get?` returning `some`. -/
+theorem RHTable.mem_iff_isSome_getElem? [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (k : α) :
+    (k ∈ t) ↔ (t.get? k).isSome = true := by
+  simp [Membership.mem, RHTable.contains]
+
+-- ============================================================================
+-- N3-B9: getElem?_eq_some_getElem
+-- ============================================================================
+
 -- ============================================================================
 -- N3-B9: getElem?_eq_some_getElem
 -- ============================================================================
@@ -446,6 +456,16 @@ def RHTable.ofList [BEq α] [Hashable α] [LawfulBEq α]
     (entries : List (α × β)) (cap : Nat := 16) (hCapGe4 : 4 ≤ cap := by omega)
     : RHTable α β :=
   entries.foldl (fun acc ⟨k, v⟩ => acc.insert k v) (RHTable.empty cap hCapGe4)
+
+-- ============================================================================
+-- N4 bridge: insert preserves size < capacity
+-- ============================================================================
+
+/-- The empty table satisfies the extended invariant. -/
+theorem RHTable.empty_invExt' [BEq α] [Hashable α] [LawfulBEq α]
+    (cap : Nat) (hCapGe4 : 4 ≤ cap) :
+    (RHTable.empty cap hCapGe4 : RHTable α β).invExt :=
+  RHTable.empty_invExt cap hCapGe4
 
 -- ============================================================================
 -- N4 bridge: insert preserves size < capacity
@@ -759,6 +779,25 @@ private theorem filter_fold_present [BEq α] [Hashable α] [LawfulBEq α]
     (if p < t.slots.size then result.get? k = some v else result.get? k = none) := hResult
   simp only [hpSlots, ite_true] at hR
   exact hR.2.2.2
+
+theorem RHTable.filter_preserves_key [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (f : α → β → Bool) (k : α)
+    (hTrue : ∀ (k' : α) (v : β), (k' == k) = true → f k' v = true)
+    (hExt : t.invExt) :
+    (t.filter f).get? k = t.get? k := by
+  cases hGet : t.get? k with
+  | none =>
+    have hAbsent := RHTable.get_none_no_matching_entry t k hExt hGet
+    exact filter_fold_absent t f k hExt hAbsent
+  | some v =>
+    have ⟨p, hp, e, hSlotP, hKeyE, hValE⟩ :=
+      RHTable.get_some_slot_entry t k v hGet
+    exact filter_fold_present t f k v hExt p hp e hSlotP hKeyE hValE
+      (hTrue e.key e.value hKeyE) hExt.2.2.1
+
+-- ============================================================================
+-- N4 bridge: fold property preservation
+-- ============================================================================
 
 -- ============================================================================
 -- N4 bridge: fold property preservation
@@ -1218,6 +1257,23 @@ theorem RHTable.filter_preserves_invExtK [BEq α] [Hashable α] [LawfulBEq α]
 -- ============================================================================
 -- X5-B (H-9): CNode capacity enforcement documentation
 -- ============================================================================
+
+/-- X5-B (H-9): All CNode tables are created with `RHTable.empty 16`
+    (Structures.lean:390), so the `4 ≤ capacity` precondition required by
+    `insert_size_lt_capacity` is always trivially satisfied.
+
+    **Enforcement chain**:
+    1. `CNode.empty` uses `RHTable.empty 16` → initial capacity = 16
+    2. `invExtK` bundles `4 ≤ capacity` as its third conjunct (line 858)
+    3. `insert_preserves_invExtK` preserves `4 ≤ capacity` through inserts
+       (capacity only grows via doubling on resize)
+    4. All call sites discharge `hCapGe4` via `(by omega)` or `invExtK_capacity_ge4`
+
+    This theorem witnesses step 1: the empty CNode's slot table satisfies
+    the minimum capacity requirement. -/
+theorem cnode_capacity_always_ge4 [BEq α] [Hashable α] [LawfulBEq α] :
+    4 ≤ (RHTable.empty 16 (by omega) : RHTable α β).capacity := by
+  simp [RHTable.empty]
 
 /-- WS-ZA ZA5.3: erasing a key lowers the size by at most one. -/
 theorem RHTable.size_le_size_erase_succ [BEq α] [Hashable α] [LawfulBEq α]

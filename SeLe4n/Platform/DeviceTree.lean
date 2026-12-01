@@ -392,6 +392,15 @@ where
         | _, _ => acc.reverse  -- Malformed read within bounds — reject entry
       else acc.reverse  -- V4-H: Truncated entry — stop parsing
 
+/-- V4-H: Truncated reg entries are rejected — a blob with fewer than 16 bytes
+    produces no regions. -/
+theorem extractMemoryRegions_truncated (blob : ByteArray) (h : blob.size < 16) :
+    extractMemoryRegions blob = [] := by
+  unfold extractMemoryRegions
+  have hFuel : blob.size / 16 = 0 := Nat.div_eq_of_lt h
+  rw [hFuel]
+  simp [extractMemoryRegions.go]
+
 /-- AK9-F (P-M04): Strict classification — requires a non-empty platform
     memory map AND a containing region. Returns `none` when the map is empty
     or the address is unmapped. Forces the caller to decide explicitly what
@@ -512,6 +521,20 @@ where
           .ok (String.ofList acc.reverse, aligned)
         else
           go blob (offset + 1) fuel' (Char.ofNat byte.toNat :: acc)
+
+/-- AK9-H: `readCStringChecked` on an out-of-bounds initial offset rejects
+    with `.malformedBlob`. -/
+theorem readCStringChecked_rejects_oob (blob : ByteArray) (offset fuel : Nat)
+    (hOob : offset ≥ blob.size) :
+    readCStringChecked blob offset fuel = .error .malformedBlob := by
+  simp [readCStringChecked, hOob]
+
+/-- AK9-H: `readCStringChecked` with fuel = 0 rejects with `.fuelExhausted`
+    (assuming the initial offset is in range so the bounds-check passes). -/
+theorem readCStringChecked_rejects_fuel_zero (blob : ByteArray) (offset : Nat)
+    (hInRange : offset < blob.size) :
+    readCStringChecked blob offset 0 = .error .fuelExhausted := by
+  simp [readCStringChecked, Nat.not_le.mpr hInRange, readCStringChecked.go]
 
 /-- **PR #892 review round 7**: a null-terminated string read inside an explicit
 exclusive `limit`.
@@ -1778,5 +1801,79 @@ def DeviceTree.fromDtbFull (blob : ByteArray) (physicalAddressWidth : Nat)
 -- ============================================================================
 -- V4-M5/L-PLAT-1: Correctness theorems
 -- ============================================================================
+
+/-- V4-M5/AJ3-A/AK9-F: If a blob has valid FDT magic and version, its structure
+    block parses **whole**, the tree carries an available top-level `/memory`
+    node with a `reg` property, and that `reg` yields at least one region, then
+    `fromDtbFull` returns `.ok`.
+
+    AK9-F (P-M07) update: the memory precondition was
+    `findMemoryRegPropertyChecked … = .ok result`.
+
+    **PR #892 review round 5**: it is now stated over the parsed tree, because
+    that is what `fromDtbFull` reads — one walk, one selector.  The old form is
+    still derivable through `findMemoryRegPropertyChecked_eq_memoryNodeReg?`
+    below, which says the standalone search answers exactly this. -/
+theorem parseFdtHeader_fromDtbFull_ok (blob : ByteArray)
+    (physicalAddressWidth : Nat)
+    (hdr : FdtHeader)
+    (hValid : parseAndValidateFdtHeader blob = some hdr)
+    (nodes : List FdtNode)
+    (hNodes : parseFdtNodes blob hdr = .ok nodes)
+    (root : FdtNode)
+    (hRoot : fdtRoot? nodes = some root)
+    (declaredRegions : List FdtMemoryRegion)
+    (hMem : memoryRegionsFromNodes root = some declaredRegions)
+    -- PR #892 review round 9: the regions the configuration is built from are
+    -- the declared ones **minus every reservation**, from both sources, so the
+    -- two hypotheses below are about that set rather than about what `/memory`
+    -- declares.  A board whose `/memory` aperture is entirely reserved has a
+    -- non-empty declared set and an empty available one, and does not boot.
+    -- RR7 audit round: the header's reservation block must read **whole**.
+    -- `fromDtbFull` refuses a blob whose §5.3 block has no zero terminator
+    -- inside its declared bound, so a `.ok` result now entails this, and the
+    -- hypothesis says so rather than the theorem quietly covering a blob the
+    -- function rejects.
+    (headerReservations : List (Nat × Nat))
+    (hHeaderRes : (FdtBlob.of? blob hdr).bind FdtBlob.reservations
+      = some headerReservations)
+    (nodeReservations : List (Nat × Nat))
+    (hNodeRes : fdtReservedRanges root = some nodeReservations)
+    (reservations : List (Nat × Nat))
+    (hRes : reservations = nodeReservations ++ headerReservations)
+    (hNonEmpty :
+      (fdtRegionsToMemoryRegions (subtractReservations declaredRegions reservations)).isEmpty
+        = false)
+    -- PR #892 review round 7: a successful parse now *establishes* the
+    -- invariant `DeviceTree`'s docstring states, so the hypothesis that the
+    -- constructed configuration is well formed is what the last step needs.
+    (hWf : ({ registerWidth := 64, virtualAddressWidth := 48,
+              physicalAddressWidth := physicalAddressWidth, pageSize := 4096,
+              maxASID := 65536,
+              memoryMap :=
+                fdtRegionsToMemoryRegions
+                  (subtractReservations declaredRegions reservations) } :
+                MachineConfig).wellFormed = true) :
+    ∃ dt, DeviceTree.fromDtbFull blob physicalAddressWidth = .ok dt := by
+  unfold DeviceTree.fromDtbFull
+  subst hRes
+  simp [hValid, hNodes, hRoot, hMem, hHeaderRes, hNodeRes, hNonEmpty,
+    DeviceTree.validate, hWf]
+
+/-- **PR #892 review round 5**: the standalone search and the boot path's
+selector are the same answer, by definition rather than by agreement.
+
+Stated so a caller holding a `findMemoryRegPropertyChecked` result can move to
+the tree form and back — and so a refactor that gave either one its own walk
+again has to break this. -/
+theorem findMemoryRegPropertyChecked_eq_memoryNodeReg? (blob : ByteArray) (hdr : FdtHeader)
+    (nodes : List FdtNode) (hNodes : parseFdtNodes blob hdr = .ok nodes)
+    (root : FdtNode) (hRoot : fdtRoot? nodes = some root) :
+    findMemoryRegPropertyChecked blob hdr
+      = (match memoryNodeReg? root with
+         | some regBytes => .ok { regPropertyBytes := regBytes }
+         | none => .error .malformedBlob) := by
+  unfold findMemoryRegPropertyChecked
+  simp [hNodes, hRoot]
 
 end SeLe4n.Platform

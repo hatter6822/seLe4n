@@ -250,6 +250,50 @@ def lookupExtraCaps (st : SystemState) (tcb : TCB) (count : Nat) :
     Except (SeLe4n.CPtr × LookupFault) (List (SlotRef × Option Capability)) :=
   lookupExtraCapsOf st tcb (senderExtraCapAddrs st tcb count).toList
 
+/-- Each entry is the slot its address resolves to, and that slot's capability. -/
+theorem lookupExtraCapsOf_getElem? {st : SystemState} {tcb : TCB} :
+    ∀ {addrs : List SeLe4n.CPtr} {refs : List (SlotRef × Option Capability)} {i : Nat}
+      {cptr : SeLe4n.CPtr},
+      lookupExtraCapsOf st tcb addrs = .ok refs → addrs[i]? = some cptr →
+      ∃ ref, lookupSlot tcb cptr st = .ok ref ∧ refs[i]? = some (ref, st.lookupSlotCap ref)
+  | [], _, _, _, _, h => by simp at h
+  | c :: rest, refs, i, cptr, h, hi => by
+    unfold lookupExtraCapsOf at h
+    split at h
+    · cases h
+    · next ref hL =>
+      split at h
+      · cases h
+      · next refs' hR =>
+        simp only [Except.ok.injEq] at h; subst h
+        cases i with
+        | zero =>
+          simp only [List.getElem?_cons_zero, Option.some.injEq] at hi; subst hi
+          exact ⟨ref, hL, rfl⟩
+        | succ j =>
+          simp only [List.getElem?_cons_succ] at hi ⊢
+          exact lookupExtraCapsOf_getElem? hR hi
+
+/-- A failed lookup names an address of the list and its fault. -/
+theorem lookupExtraCapsOf_error {st : SystemState} {tcb : TCB} :
+    ∀ {addrs : List SeLe4n.CPtr} {cptr : SeLe4n.CPtr} {f : LookupFault},
+      lookupExtraCapsOf st tcb addrs = .error (cptr, f) →
+      cptr ∈ addrs ∧ lookupSlot tcb cptr st = .error f
+  | [], _, _, h => by simp [lookupExtraCapsOf] at h
+  | c :: rest, cptr, f, h => by
+    unfold lookupExtraCapsOf at h
+    split at h
+    · next f' hL =>
+      simp only [Except.error.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨List.mem_cons_self .., hL⟩
+    · split at h
+      · next e hR =>
+        simp only [Except.error.injEq] at h; subst h
+        obtain ⟨hm, hf⟩ := lookupExtraCapsOf_error hR
+        exact ⟨List.mem_cons_of_mem _ hm, hf⟩
+      · cases h
+
 /-- A frame that names no extra capability looks none up. -/
 theorem lookupExtraCaps_zero (st : SystemState) (tcb : TCB) :
     lookupExtraCaps st tcb 0 = .ok [] := by
@@ -397,6 +441,26 @@ def extraCapsLookupFault? (st : SystemState) (tcb : TCB) (count : Nat) :
   match lookupExtraCaps st tcb count with
   | .error e => some e
   | .ok _ => none
+
+/-- The extra capabilities' lookups read only the CNodes and the slots. -/
+theorem lookupExtraCapsOf_congr (st₁ st₂ : SystemState)
+    (hCNode : ∀ id, st₁.getCNode? id = st₂.getCNode? id)
+    (hSlot : ∀ ref, st₁.lookupSlotCap ref = st₂.lookupSlotCap ref) (tcb : TCB) :
+    ∀ addrs, lookupExtraCapsOf st₁ tcb addrs = lookupExtraCapsOf st₂ tcb addrs
+  | [] => rfl
+  | cptr :: rest => by
+    simp only [lookupExtraCapsOf, lookupSlot_congr_getCNode? st₁ st₂ hCNode tcb cptr, hSlot,
+      lookupExtraCapsOf_congr st₁ st₂ hCNode hSlot tcb rest]
+
+/-- **A TLB fill leaves the extra capabilities' lookup alone**: it reads the
+objects and memory, never the per-core TLBs. -/
+theorem lookupExtraCaps_perCoreTlb (st : SystemState) (tcb : TCB) (n : Nat)
+    (t : Vector TlbState Concurrency.numCores) :
+    lookupExtraCaps { st with perCoreTlb := t } tcb n = lookupExtraCaps st tcb n := by
+  unfold lookupExtraCaps
+  rw [show senderExtraCapAddrs { st with perCoreTlb := t } tcb n = senderExtraCapAddrs st tcb n
+    from rfl]
+  exact lookupExtraCapsOf_congr { st with perCoreTlb := t } st (fun _ => rfl) (fun _ => rfl) tcb _
 
 /-- **The extra-capability lookup failure a caller's invocation raises**
 (`extraCapsLookupFault?`), read from the caller's TCB on the state the gate

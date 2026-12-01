@@ -770,6 +770,24 @@ theorem replyTransferOnCoreChecked_homeCoresKept {ctx : LabelingContext}
 
 /-! ### The notifications' context words across a reply -/
 
+/-- **A step that keeps, and creates, no notification keeps every context
+word.** -/
+theorem ntfnContextsAgree.of_notificationsAndBindingsKept {st st' : SystemState}
+    (h : notificationsAndBindingsKept st st') : ntfnContextsAgree st st' := by
+  intro oid
+  by_cases hN : ∃ n, st'.objects[oid]? = some (.notification n)
+  · obtain ⟨n, hn⟩ := hN
+    rw [hn, h.2.2 oid n hn]
+  · have hN' : ¬ ∃ m, st.objects[oid]? = some (.notification m) :=
+      fun ⟨m, hm⟩ => hN ⟨m, h.1 oid m hm⟩
+    have e : ∀ (o : Option KernelObject), (¬ ∃ m, o = some (.notification m)) →
+        ntfnContextOf o = none := by
+      intro o ho
+      cases o with
+      | none => rfl
+      | some o => cases o <;> first | rfl | exact absurd ⟨_, rfl⟩ ho
+    rw [e _ hN, e _ hN']
+
 /-- States agreeing on every context word name the same context for every
 notification. -/
 theorem notificationContext?_congr {st st' : SystemState} (h : ntfnContextsAgree st st')
@@ -833,6 +851,19 @@ donation guard read on the receive's entry state reads the same notification
 context as the guard read after the cancel. -/
 
 namespace ntfnContextsAgree
+
+theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
+    ntfnContextsAgree st st' := fun _ => by rw [h]
+
+theorem updateSchedContext (st : SystemState) (s : SeLe4n.SchedContextId)
+    (f : SchedContext → SchedContext) (hInv : st.objects.invExt) :
+    ntfnContextsAgree st (st.updateSchedContext s f) := by
+  cases hG : st.getSchedContext? s with
+  | none => rw [SystemState.updateSchedContext_eq_self_of_none hG]; exact refl st
+  | some x =>
+    rw [SystemState.updateSchedContext_eq_of_some hG]
+    have hPre := (SystemState.getSchedContext?_eq_some_iff st s x).mp hG
+    exact proj_insert_eq ntfnContextOf hInv (by rw [hPre]; rfl)
 
 theorem of_offRunLinks {st st' : SystemState} (h : st'.objectsAgreeOffRunLinks st) :
     ntfnContextsAgree st st' :=
@@ -965,6 +996,15 @@ theorem notificationSignalBoundOnCore_signalDonationCores_eq (n : SeLe4n.ObjId)
   unfold signalDonationCores
   rw [hG, (show schedAuxAgree st _ from F.aux).determineTargetCore_eq]
 
+theorem cancelRecvBusyReply_objects_invExt (ctx : LabelingContext)
+    (tid : SeLe4n.ThreadId) (gate : SyscallGate) (decoded : SyscallDecodeResult)
+    (ec : Concurrency.CoreId) (st : SystemState) (hInv : st.objects.invExt) :
+    (cancelRecvBusyReply ctx tid gate decoded ec st).objects.invExt := by
+  unfold cancelRecvBusyReply
+  split
+  · exact hInv
+  · exact cancelReplyHolder_objects_invExt st _ ec hInv
+
 /-! ### The notification a receive completes is the entry state's
 
 The busy-reply cancel writes no thread's bound-notification code: on every
@@ -978,6 +1018,20 @@ entry state (`receiverBoundNotification?`). -/
 thread. -/
 theorem boundNotificationCode_cancelBlind : TcbReadingCancelBlind TCB.boundNotificationCode :=
   ⟨fun _ _ _ _ _ _ => rfl, fun _ => rfl, fun _ => rfl, fun _ => rfl, fun _ _ => rfl⟩
+
+/-- **A receive's busy-reply cancel keeps the receiver's bound-notification
+code.** -/
+theorem cancelRecvBusyReply_boundNotificationCode (ctx : LabelingContext)
+    (tid : SeLe4n.ThreadId) (gate : SyscallGate) (decoded : SyscallDecodeResult)
+    (ec : Concurrency.CoreId) (st : SystemState) (hInv : st.objects.invExt) :
+    ((cancelRecvBusyReply ctx tid gate decoded ec st).getTcb? tid).map (·.boundNotificationCode) =
+      (st.getTcb? tid).map (·.boundNotificationCode) := by
+  unfold cancelRecvBusyReply
+  cases hk : recvBusyReplyHolderCode ctx tid gate decoded st with
+  | zero => rfl
+  | succ k =>
+    exact cancelReplyHolder_tcbReadingKeptExcept boundNotificationCode_cancelBlind st ⟨k⟩ ec hInv
+      tid (fun h => busyReplyHolder?_ne (recvBusyReplyHolderCode_succ hk) h.symm)
 
 /-- The syscall word a thread trapped with is a reading the cancel cannot move
 on another thread. -/

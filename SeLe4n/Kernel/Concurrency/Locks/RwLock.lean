@@ -7910,6 +7910,81 @@ theorem RwLockExecution.admissionStepAfter_characterization (e : RwLockExecution
   rw [Bool.and_eq_true] at h_eq
   exact ⟨of_decide_eq_true h_eq.1, of_decide_eq_true h_eq.2⟩
 
+/-- **WS-SM SM2.C-defer D-3.8**: a core queued at `kEnq` is not a holder there.
+INV-R4 (`waitersDisjointFromHolders`) in trace form — the fact that lets
+`admissionStepAfter` drop the transition-edge conjunct. -/
+theorem RwLockExecution.queued_not_holder (e : RwLockExecution) (c : CoreId)
+    (m : AccessMode) (k : Nat) (h_queued : (c, m) ∈ (e.stateAt k).waiters) :
+    ¬ e.holderAt k c := by
+  have h_disj := (e.stateAt k).wf_waitersDisjointFromHolders (e.stateAt_wf k) (c, m) h_queued
+  intro h_holder
+  rcases h_holder with h_read | h_write
+  · exact h_disj.1 h_read
+  · exact h_disj.2 h_write
+
+/-- **WS-SM SM2.C-defer D-3.8 (the substantive bound)**: a queued writer's
+**own** admission — the one following its enqueue — is within
+`writerWaitDepth × (maxDelay + 1)` steps of that enqueue.
+
+This is `rwLock_writer_liveness` read through `admissionStepAfter`, so unlike
+the `admissionStep` corollary it says something about *this* acquisition even
+when the core met the lock earlier in the execution. -/
+theorem rwLock_writer_admissionStepAfter_bounded
+    (e : RwLockExecution) (maxDelay : Nat) (h_fair : FairTrace e maxDelay)
+    (h_init : e.initial = RwLockState.unheld)
+    (c : CoreId) (k_enq : Nat)
+    (h_queued : (c, AccessMode.write) ∈ (e.stateAt k_enq).waiters)
+    (h_within : k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) <
+                e.ops.length)
+    (h_no_cancel : e.noCancelIn c k_enq
+      (k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) + 1)) :
+    ∃ a, e.admissionStepAfter c k_enq = some a ∧
+         k_enq < a ∧ a ≤ k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) := by
+  obtain ⟨k_admit, h_ge, h_le, h_held⟩ :=
+    rwLock_writer_liveness e maxDelay h_fair h_init c k_enq h_queued h_within
+      h_no_cancel
+  -- `k_admit` is strictly after the enqueue: the core is queued at `k_enq`, and a
+  -- queued core is not a holder there (INV-R4).
+  have h_holder_admit : e.holderAt k_admit c := Or.inr h_held
+  have h_ne : k_admit ≠ k_enq := by
+    intro h_eq
+    exact absurd (h_eq ▸ h_holder_admit) (e.queued_not_holder c AccessMode.write k_enq h_queued)
+  have h_gt : k_enq < k_admit := Nat.lt_of_le_of_ne h_ge (Ne.symm h_ne)
+  -- `find?` over the range returns the least satisfying step, which is ≤ k_admit.
+  have h_pred : (fun k => decide (k_enq < k) && decide (e.holderAt k c)) k_admit = true := by
+    simp [h_gt, h_holder_admit]
+  obtain ⟨a, h_eq, h_a_le⟩ :=
+    range_find?_le_of_satisfies e.ops.length
+      (fun k => decide (k_enq < k) && decide (e.holderAt k c)) k_admit (by omega) h_pred
+  refine ⟨a, h_eq, ?_, by omega⟩
+  exact (e.admissionStepAfter_characterization c k_enq a h_eq).1
+
+-- ============================================================================
+-- SM2.C-defer D-3.9 — the mode-generic queue-wait surface (WS-SM SM8.D)
+-- ============================================================================
+--
+-- `writerWaitDepth` and the D-3 liveness chain above are stated for a queued
+-- **writer**.  WS-SM SM8.D's lock-contention channel is about *any* contending
+-- core, so this section adds the pieces that generalise cheaply and states
+-- precisely which one does not.
+--
+-- What generalises here:
+--   * `queueWaitDepth` — the depth of a waiter at any access mode, with
+--     `writerWaitDepth` its `.write` instance definitionally;
+--   * `queueWaitDepth_bounded` — the D-2.3 tight `numCores - 1` cap, whose
+--     pigeonhole argument never mentions the waiter's mode;
+--   * `queued_persists_or_admitted` — the D-3 persistence step, which follows
+--     from the already mode-generic `leave_waiters_implies_holder`;
+--   * `reader_at_head_admitted_by_writer_release` — the operational content of
+--     "writer exclusion ends and the blocked reader is admitted", which is the
+--     scenario WS-SM SM8.D.3 is about.
+--
+-- The *trace-level* delay bound is **not** here: D-3.9 is the structural and
+-- single-step surface only.  It is in D-3.10 below, which generalises
+-- `writerWaitDepth_monotone_under_effective_release` and the liveness chain
+-- above it to an arbitrary access mode — so a queued **reader** has the same
+-- temporal bound a queued writer has, not merely a queue-position cap.
+
 -- ============================================================================
 -- SM2.C-defer D-3.9 — the mode-generic queue-wait surface (WS-SM SM8.D)
 -- ============================================================================
@@ -9020,6 +9095,28 @@ theorem rwLock_queued_liveness
           (h_nc.mono (by omega) (by omega))
       exact ⟨k_admit_ih, by omega, by omega, h_admitted_ih⟩
 
+/-- **WS-SM SM2.C-defer D-3.10**: the reader instance — a blocked reader's wait
+is bounded in **time**, not merely in queue position, and it is admitted **as a
+reader**.
+
+This is the theorem WS-SM SM8.D.3's contention-delay bound wanted and D-3.9
+could not supply.  With it, `lockContention_delay_bounded` holds of a reader's
+observation on the same terms as a writer's. -/
+theorem rwLock_reader_liveness
+    (e : RwLockExecution) (maxDelay : Nat) (h_fair : FairTrace e maxDelay)
+    (h_init : e.initial = RwLockState.unheld)
+    (c : CoreId) (k_enq : Nat)
+    (h_queued : (c, AccessMode.read) ∈ (e.stateAt k_enq).waiters)
+    (h_within : k_enq + readerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) <
+                e.ops.length)
+    (h_no_cancel : e.noCancelIn c k_enq
+      (k_enq + readerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) + 1)) :
+    ∃ k_admit, k_enq < k_admit ∧
+               k_admit ≤ k_enq + readerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) ∧
+               c ∈ (e.stateAt k_admit).readers :=
+  rwLock_queued_liveness e maxDelay h_fair h_init c AccessMode.read k_enq h_queued h_within
+    h_no_cancel
+
 /-- **WS-SM SM2.C-defer D-3.10 (the bound WS-SM SM8.D reads, mode-generic)**: a
 queued core's **own** admission — the one following its enqueue — is within
 `queueWaitDepth × (maxDelay + 1)` steps of that enqueue, at any access mode.
@@ -9049,6 +9146,51 @@ theorem rwLock_queued_admissionStepAfter_bounded
     range_find?_le_of_satisfies e.ops.length
       (fun k => decide (k_enq < k) && decide (e.holderAt k c)) k_admit (by omega) h_pred
   exact ⟨a, h_eq, (e.admissionStepAfter_characterization c k_enq a h_eq).1, by omega⟩
+
+/-- **WS-SM SM2.C-defer D-3.10**: the reader instance of the admission bound —
+the temporal half of WS-SM SM8.D.3's contention-delay claim for a **blocked
+reader**, on the same terms as the writer's. -/
+theorem rwLock_reader_admissionStepAfter_bounded
+    (e : RwLockExecution) (maxDelay : Nat) (h_fair : FairTrace e maxDelay)
+    (h_init : e.initial = RwLockState.unheld)
+    (c : CoreId) (k_enq : Nat)
+    (h_queued : (c, AccessMode.read) ∈ (e.stateAt k_enq).waiters)
+    (h_within : k_enq + readerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) <
+                e.ops.length)
+    (h_no_cancel : e.noCancelIn c k_enq
+      (k_enq + readerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) + 1)) :
+    ∃ a, e.admissionStepAfter c k_enq = some a ∧
+         k_enq < a ∧ a ≤ k_enq + readerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) :=
+  rwLock_queued_admissionStepAfter_bounded e maxDelay h_fair h_init c AccessMode.read k_enq
+    h_queued h_within h_no_cancel
+
+/-- **WS-SM SM2.C-defer D-3.10**: the `.write` instance of the mode-generic
+admission bound is `rwLock_writer_admissionStepAfter_bounded`.
+
+Stated so the generalisation is *checked* against the theorem it generalises: if
+the mode-generic chain ever drifted from the writer chain this would stop
+elaborating. -/
+theorem rwLock_queued_admissionStepAfter_bounded_write
+    (e : RwLockExecution) (maxDelay : Nat) (h_fair : FairTrace e maxDelay)
+    (h_init : e.initial = RwLockState.unheld)
+    (c : CoreId) (k_enq : Nat)
+    (h_queued : (c, AccessMode.write) ∈ (e.stateAt k_enq).waiters)
+    (h_within : k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) <
+                e.ops.length)
+    (h_no_cancel : e.noCancelIn c k_enq
+      (k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) + 1)) :
+    ∃ a, e.admissionStepAfter c k_enq = some a ∧
+         k_enq < a ∧ a ≤ k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) :=
+  rwLock_queued_admissionStepAfter_bounded e maxDelay h_fair h_init c AccessMode.write k_enq
+    h_queued h_within h_no_cancel
+
+-- ============================================================================
+-- Withdrawal: what a cancel buys, stated for callers
+-- ============================================================================
+
+-- ============================================================================
+-- Withdrawal: what a cancel buys, stated for callers
+-- ============================================================================
 
 -- ============================================================================
 -- Withdrawal: what a cancel buys, stated for callers

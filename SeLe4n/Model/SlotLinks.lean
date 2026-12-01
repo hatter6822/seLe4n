@@ -407,6 +407,16 @@ theorem setSlotLinkWords_of_not_slots {st : SystemState} {o : SeLe4n.ObjId}
   · next t hc => exact absurd (h _ hc) (by simp [KernelObject.holdsSlots])
   · rfl
 
+theorem setSlotLinkWords_of_not_cnode {st : SystemState} {o : SeLe4n.ObjId}
+    (h : ∀ cn, st.objects[o]? ≠ some (.cnode cn)) (ht : ∀ t, st.objects[o]? ≠ some (.tcb t))
+    (s : SeLe4n.Slot) (f : LinkField) (c w : Nat) :
+    st.setSlotLinkWords o s f c w = st :=
+  setSlotLinkWords_of_not_slots (fun ob hob => by
+    cases ob
+    case cnode cn => exact absurd hob (h cn)
+    case tcb t => exact absurd hob (ht t)
+    all_goals rfl) s f c w
+
 theorem setSlotLinkWords_objects {st : SystemState} (hInv : st.objects.invExt)
     {o : SeLe4n.ObjId} {ob : KernelObject} (h : st.objects[o]? = some ob)
     (s : SeLe4n.Slot) (f : LinkField) (c w : Nat) (x : SeLe4n.ObjId) :
@@ -1210,6 +1220,16 @@ theorem obj_slots_fwd {oid : SeLe4n.ObjId} {o : KernelObject} (hc : st.objects[o
     exact ⟨_, hb, funext fun s => TCB.proj_eq_of_withoutLinks_eq (·.spaceSlotCap s) hw,
       fun _ => .rfl⟩
 
+/-- Link writes keep every slot a slot of a live object, or not. -/
+theorem slotInObject_iff (r : SlotRef) : st'.slotInObject r ↔ st.slotInObject r := by
+  constructor
+  · rintro ⟨o', hc', hs⟩
+    obtain ⟨o, hc, -, hS⟩ := h.obj_slots_back hc'
+    exact ⟨o, hc, (hS _).mp hs⟩
+  · rintro ⟨o, hc, hs⟩
+    obtain ⟨o', hc', -, hS⟩ := h.obj_slots_fwd hc
+    exact ⟨o', hc', (hS _).mpr hs⟩
+
 theorem obj_back {oid : SeLe4n.ObjId} {o : KernelObject} (h' : st'.objects[oid]? = some o)
     (hn : ∀ cn, o ≠ .cnode cn) (ht : ∀ t, o ≠ .tcb t := by intro _ e; cases e) :
     st.objects[oid]? = some o :=
@@ -1710,6 +1730,11 @@ theorem slotLinkAt_eq_of_links {st st' : SystemState}
        simp only [KernelObject.linkAt_eq_linkWords, hr]; done)
     | (simp at hr)
     | rfl
+
+/-- The links read the same in two states with the same objects. -/
+theorem slotLinkAt_eq_of_objects {st st' : SystemState}
+    (h : ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]?) : st'.slotLinkAt = st.slotLinkAt :=
+  slotLinkAt_eq_of_links fun oid => by rw [h oid]
 
 /-- **A step that keeps every CNode, key by key, and every thread's slots keeps
 every slot's links**: no other object reads a link

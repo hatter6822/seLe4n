@@ -48,6 +48,49 @@ HAL owns the copy and hands its one reference over. -/
 def kernelMain (dtb : ByteArray) : BaseIO Unit :=
   Platform.FFI.bootAndInitialiseRPi5FromDtbOrHalt dtb rpi5InitialObjectsFor none
 
+/-- **WS-BP BP4.4**: a device tree the bridge refuses — unparseable, or a board
+that is not the one this image was built for — boots nothing: every PE halts. -/
+theorem kernelMain_refuses (dtb : ByteArray) (e : Platform.FFI.DeviceTreeBootRefusal)
+    (h : Platform.FFI.rpi5PlatformConfigFromDtb dtb rpi5InitialObjectsFor none =
+      .error e) :
+    kernelMain dtb = Platform.FFI.ffiFatalHaltAll :=
+  Platform.FFI.bootAndInitialiseRPi5FromDtbOrHalt_unparseable _ _ _ e h
+
+/-- **WS-BP BP4.4**: a device tree the bridge accepts installs the deployment's
+boot state on the variant the board's account selects, and the binding's
+labeling context, and nothing else — the physical writes the boot owes performed
+first and the state installed with its ledger drained (WS-SX SX5.3, D15) — the
+halting boot's halt arm is never taken
+on it (`bootAndInitialiseRPi5OrHalt_rpi5PlatformConfigFor`, over every
+account).  **WS-BP BP4.6**: first it maps that configuration's RAM outside the
+kernel's reserved extent (since BP7.10, the first gigabyte's part the firmware
+reported as well as the variant's above it) — the same configuration the
+installed state is of.  **WS-BP BP4.7**: and the installed state's objects are
+that configuration's too (`rpi5InitialObjectsFor`), so the RAM just mapped is
+the RAM the root task's untypeds describe (`rpi5RootTaskUntypeds_regions`,
+`rpi5DeploymentBootStateAt_untypedInstalled`). -/
+theorem kernelMain_installs (dtb : ByteArray) (config : Platform.Boot.PlatformConfig)
+    (h : Platform.FFI.rpi5PlatformConfigFromDtb dtb rpi5InitialObjectsFor none =
+      .ok config) :
+    kernelMain dtb =
+      (do
+        Platform.FFI.extendBootRamMap
+          (rpi5BootRamExtensions (rpi5VariantFor config.machineConfig))
+        Platform.FFI.completePhysicalWrites
+          (rpi5DeploymentBootStateAt (rpi5VariantFor config.machineConfig)).state.drainedPhysicalWrites
+        Platform.FFI.initialiseKernelState
+          (Platform.Boot.drainBootPhysicalWrites
+            (rpi5DeploymentBootStateAt (rpi5VariantFor config.machineConfig))).state
+        Platform.FFI.initialiseKernelLabelingContext
+          (PlatformBinding.labeling (platform := RPi5Platform))) := by
+  unfold kernelMain
+  rw [Platform.FFI.bootAndInitialiseRPi5FromDtbOrHalt_accepted _ _ _ config h,
+    rpi5PlatformConfigFromDtb_deployment_ok dtb config h,
+    bootAndInitialiseRPi5OrHalt_rpi5PlatformConfigFor]
+  have e : (rpi5PlatformConfigFor config.machineConfig).machineConfig = config.machineConfig := rfl
+  rw [e]
+  rfl
+
 /-- **WS-BP BP4.4**: ...and the state it installs satisfies the proof-layer
 invariant bundle, whichever variant the device tree selected. -/
 theorem kernelMain_installs_invariantBundle (config : Platform.Boot.PlatformConfig) :

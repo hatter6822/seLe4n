@@ -210,6 +210,21 @@ theorem replenishQueueAffinityConsistent_smp_congr {st st' : SystemState}
   ⟨fun h c => (replenishQueueAffinityConsistentOnCore_congr (hRepl c) hSc hTgt).mp (h c),
    fun h c => (replenishQueueAffinityConsistentOnCore_congr (hRepl c) hSc hTgt).mpr (h c)⟩
 
+/-- **`v0.35.166`: the SMP form's whole-store frame** — the per-core `_frame` at
+every core.
+
+The shape a step that writes *no object at all* and no replenish entry reaches
+for: a CDT detach, a service-registry revoke, a memory scrub.  `_smp_congr` would
+make each of those re-derive the two object-store readings from the same
+`objects` equality, which is what `_frame` exists to do once. -/
+theorem replenishQueueAffinityConsistent_smp_frame {st st' : SystemState}
+    (hRepl : ∀ c, st'.scheduler.replenishQueueOnCore c
+      = st.scheduler.replenishQueueOnCore c)
+    (hObj : st'.objects = st.objects) :
+    replenishQueueAffinityConsistent_smp st' ↔ replenishQueueAffinityConsistent_smp st :=
+  ⟨fun h c => (replenishQueueAffinityConsistentOnCore_frame (hRepl c) (.of_objects_eq hObj)).mp (h c),
+   fun h c => (replenishQueueAffinityConsistentOnCore_frame (hRepl c) (.of_objects_eq hObj)).mpr (h c)⟩
+
 /-- **`v0.35.185` (register row 63): the retype's store preserves the SM5.H
 replenish-affinity invariant.**
 
@@ -488,6 +503,12 @@ theorem migrateSchedContextReplenishment_preserves_objects_invExt (st : SystemSt
   split
   · exact h
   · exact migrate_linkStep_objects_invExt st scId fromCore toCore h
+
+/-- ...and the derivation tree itself (`v0.35.199`). -/
+@[simp] theorem migrateSchedContextReplenishment_cdt (st : SystemState)
+    (scId : SchedContextId) (fromCore toCore : CoreId) :
+    (migrateSchedContextReplenishment st scId fromCore toCore).cdt = st.cdt := by
+  rw [(migrateSchedContextReplenishment_releaseOnlyWrite st scId fromCore toCore).1]
 
 /-- WS-UC UC2: ...and none of the bookkeeping ghosts. -/
 @[simp] theorem migrateSchedContextReplenishment_lifecycle (st : SystemState)
@@ -875,5 +896,65 @@ theorem migrateSchedContextReplenishment_preserves_affinityConsistent_smp
           st scId fromCore toCore hEq hConsFrom
       · exact migrateSchedContextReplenishment_preserves_affinityConsistentOnCore_other
           st scId fromCore toCore c hFrom hTo (hConsOther c hFrom hTo)
+
+/-- **WS-RR RR8.11: migrating a rebound scheduling context to its own new home
+restores affinity consistency on every core.**
+
+The general form of what every rebinding-then-migrating transition owes, stated so
+the *destination* is `replenishHomeOfSchedContext` of the post-rebind state rather
+than a core the caller expects the rebind to produce.  Four things the rebinding
+step must supply, and none of them is "the rebind succeeded": that it wrote no
+replenish queue (`hRepl`), that it wrote no *other* scheduling context
+(`hOther`), that it moved no thread's home core (`hTgt`), and that the migration's
+**source** is where the invariant currently puts this context — spelled as the
+pre-state binding and its home (`hSrcGet` / `hSrcBound` / `hSrcHome`) rather than
+as an implication, because a context that resolves to nothing or is bound to no
+thread constrains no entry and so cannot locate the entries a migration would
+move.
+
+`hHome`, the obligation that the destination is right, is
+`replenishHomeOfSchedContext_spec` and costs nothing. -/
+theorem migrateSchedContextReplenishment_to_home_preserves_affinityConsistent_smp
+    (st st' : SystemState) (scId : SchedContextId) (fromCore : CoreId)
+    (srcSc : SeLe4n.Kernel.SchedContext) (srcTid : SeLe4n.ThreadId)
+    (hRepl : ∀ c, st'.scheduler.replenishQueueOnCore c
+      = st.scheduler.replenishQueueOnCore c)
+    (hOther : ∀ scId₀, scId₀ ≠ scId → st'.getSchedContext? scId₀ = st.getSchedContext? scId₀)
+    (hTgt : ∀ tid, determineTargetCore st' tid = determineTargetCore st tid)
+    (hSrcGet : st.getSchedContext? scId = some srcSc)
+    (hSrcBound : srcSc.boundThread = some srcTid)
+    (hSrcHome : determineTargetCore st srcTid = fromCore)
+    (hCons : replenishQueueAffinityConsistent_smp st) :
+    replenishQueueAffinityConsistent_smp
+      (migrateSchedContextReplenishment st' scId fromCore
+        (replenishHomeOfSchedContext st' scId fromCore)) := by
+  have hOtherCons : ∀ (c : CoreId) (scId₀ : SchedContextId) (t : Nat),
+      (scId₀, t) ∈ (st'.scheduler.replenishQueueOnCore c).entries → scId₀ ≠ scId →
+        ∀ sc₀, st'.getSchedContext? scId₀ = some sc₀ →
+          ∀ tid, sc₀.boundThread = some tid → determineTargetCore st' tid = c := by
+    intro c scId₀ t hMem hne sc₀ hSc₀ tid hB
+    rw [hRepl c] at hMem
+    rw [hOther scId₀ hne] at hSc₀
+    rw [hTgt tid]
+    exact hCons c scId₀ t hMem sc₀ hSc₀ tid hB
+  have hConfined : ∀ (c : CoreId) (t : Nat),
+      (scId, t) ∈ (st'.scheduler.replenishQueueOnCore c).entries → c = fromCore := by
+    intro c t hMem
+    rw [hRepl c] at hMem
+    rw [← hSrcHome]
+    exact (hCons c scId t hMem srcSc hSrcGet srcTid hSrcBound).symm
+  refine migrateSchedContextReplenishment_preserves_affinityConsistent_smp st' scId fromCore _
+    (fun c' hFrom _ => ?_) ?_ (fun scId₀ t hMem hne sc₀ hSc₀ tid hB =>
+      hOtherCons fromCore scId₀ t hMem hne sc₀ hSc₀ tid hB)
+    (replenishHomeOfSchedContext_spec st' scId fromCore)
+  · intro scId₀ t hMem sc₀ hSc₀ tid hB
+    by_cases hk : scId₀ = scId
+    · subst hk; exact absurd (hConfined c' t hMem) (fun hc => hFrom hc.symm)
+    · exact hOtherCons c' scId₀ t hMem hk sc₀ hSc₀ tid hB
+  · intro scId₀ t hMem sc₀ hSc₀ tid hB
+    by_cases hk : scId₀ = scId
+    · rw [hk] at hSc₀
+      exact replenishHomeOfSchedContext_spec st' scId fromCore sc₀ hSc₀ tid hB
+    · exact hOtherCons _ scId₀ t hMem hk sc₀ hSc₀ tid hB
 
 end SeLe4n.Kernel

@@ -137,6 +137,14 @@ theorem descheduleReturnedHolder_congr_field {α : Sort _} (f : SystemState → 
     f (descheduleReturnedHolder keepCurrent c st holder) = f st :=
   descheduleReturnedHolder_induct (fun a b => f b = f a) keepCurrent c st holder rfl hD
 
+/-- The reply return's holder deschedule writes no replenish queue. -/
+@[simp] theorem descheduleReturnedHolder_replenishQueueOnCore (keepCurrent : Bool) (c : CoreId)
+    (st : SystemState) (holder : SeLe4n.ThreadId) (c' : CoreId) :
+    (descheduleReturnedHolder keepCurrent c st holder).scheduler.replenishQueueOnCore c' =
+      st.scheduler.replenishQueueOnCore c' :=
+  descheduleReturnedHolder_congr_field (·.scheduler.replenishQueueOnCore c') keepCurrent c st
+    holder (descheduleAtPlacement_replenishQueueOnCore st holder c')
+
 /-- The reply return's holder deschedule writes objects only off their run links. -/
 theorem descheduleReturnedHolder_objectsAgreeOffRunLinks (keepCurrent : Bool) (c : CoreId)
     (st : SystemState) (holder : SeLe4n.ThreadId) :
@@ -285,6 +293,12 @@ theorem dropReturnedContextCallerOfCode_eq (returnable : Bool) (callerCode : Nat
       by_cases hC : post.scheduler.currentCode.get c = k + 1 <;>
         by_cases hU : threadUnboundAt post ⟨k⟩ = true <;> simp [hC, hU]
 
+/-- A closed gate drops nothing. -/
+theorem dropReturnedContextCaller_of_not_returnable (caller? : Option SeLe4n.ThreadId)
+    (post : SystemState) (c : CoreId) :
+    dropReturnedContextCaller false caller? post c = post := by
+  unfold dropReturnedContextCaller; rw [if_neg Bool.false_ne_true]
+
 /-- **One drop, either outcome**: a property the identity and the removal of a
 thread at core `c` both carry, the drop carries. -/
 theorem dropReturnedContextCaller_induct (P : SystemState → SystemState → Prop)
@@ -317,5 +331,23 @@ theorem dropReturnedContextCaller_objects_invExt (returnable : Bool)
     (dropReturnedContextCaller returnable caller? post c).objects.invExt :=
   dropReturnedContextCaller_induct (fun _ b => b.objects.invExt) returnable caller? post c hInv
     (fun t => removeRunnableOnCore_objects_invExt post t c hInv)
+
+/-- **No thread runs without a context it was lent** (temporal isolation at the
+scheduling point): after the drop, a caller that passed the entry's gate is not
+core `c`'s current thread while it holds no context. -/
+theorem dropReturnedContextCaller_not_current_unbound (caller : SeLe4n.ThreadId)
+    (post : SystemState) (c : CoreId) :
+    ¬ ((dropReturnedContextCaller true (some caller) post c).scheduler.currentOnCore c =
+        some caller ∧
+      threadUnboundAt (dropReturnedContextCaller true (some caller) post c) caller = true) := by
+  unfold dropReturnedContextCaller
+  rw [if_pos rfl]
+  dsimp only
+  by_cases hC : post.scheduler.currentOnCore c = some caller ∧ threadUnboundAt post caller = true
+  · rw [if_pos hC]
+    intro ⟨hCur, _⟩
+    rw [removeRunnableOnCore_scheduler] at hCur
+    simp [hC.1] at hCur
+  · rw [if_neg hC]; exact hC
 
 end SeLe4n.Kernel

@@ -491,6 +491,13 @@ instance : ToString InterfaceId where
 @[inline] def isReserved (id : InterfaceId) : Bool := id.val = 0
 @[inline] def sentinel : InterfaceId := ⟨0⟩
 
+/-- Round-trip: ofNat then toNat is identity. -/
+theorem toNat_ofNat (n : Nat) : (InterfaceId.ofNat n).toNat = n := rfl
+
+/-- Round-trip: toNat then ofNat is identity. -/
+theorem ofNat_toNat (id : InterfaceId) : InterfaceId.ofNat id.toNat = id := by
+  cases id; rfl
+
 end InterfaceId
 
 /-- Scheduling context identifier. SchedContexts are first-class kernel objects
@@ -542,6 +549,13 @@ instance : ToString SchedContextId where
   toString id := toString id.toNat
 
 @[inline] def sentinel : SchedContextId := ⟨0⟩
+
+/-- Round-trip: ofNat then toNat is identity. -/
+theorem toNat_ofNat (n : Nat) : (SchedContextId.ofNat n).toNat = n := rfl
+
+/-- Round-trip: toNat then ofNat is identity. -/
+theorem ofNat_toNat (id : SchedContextId) : SchedContextId.ofNat id.toNat = id := by
+  cases id; rfl
 
 /-- toObjId is injective. -/
 theorem toObjId_injective (a b : SchedContextId) (h : a.toObjId = b.toObjId) : a = b := by
@@ -656,6 +670,13 @@ instance : ToString ReplyId where
   toString id := toString id.toNat
 
 @[inline] def sentinel : ReplyId := ⟨0⟩
+
+/-- Round-trip: ofNat then toNat is identity. -/
+theorem toNat_ofNat (n : Nat) : (ReplyId.ofNat n).toNat = n := rfl
+
+/-- Round-trip: toNat then ofNat is identity. -/
+theorem ofNat_toNat (id : ReplyId) : ReplyId.ofNat id.toNat = id := by
+  cases id; rfl
 
 /-- toObjId is injective. -/
 theorem toObjId_injective (a b : ReplyId) (h : a.toObjId = b.toObjId) : a = b := by
@@ -1006,6 +1027,14 @@ theorem zero_valid : Badge.zero.valid := valid_of_word _
     from a `UInt64`). -/
 @[inline] def ofNat (n : Nat) (_h : n < machineWordMax := by decide) : Badge :=
   ⟨UInt64.ofNat n⟩
+
+/-- AN2-A / H-13: `Badge.ofNat n h` produces a badge whose underlying
+    value is exactly `n` (no masking). -/
+@[simp] theorem ofNat_toNat (n : Nat) (h : n < machineWordMax) :
+    (Badge.ofNat n h).toNat = n := by
+  unfold Badge.ofNat toNat val
+  rw [UInt64.toNat_ofNat']
+  exact Nat.mod_eq_of_lt (by simpa [machineWordMax, machineWordBits] using h)
 
 /-- AN2-A / H-13: `Badge.ofNat n h` is valid — the bound `h` is the
     witness. -/
@@ -1439,6 +1468,21 @@ instance : LawfulBEq ReplyId where
   eq_of_beq h := eq_of_beq h
   rfl := beq_self_eq_true _
 
+/-- WS-G8: Bridge lemma — `HashSet.contains` after `insert` characterization.
+`Std.HashSet.contains_insert` gives `(s.insert a).contains b = (a == b || s.contains b)`. -/
+theorem HashSet_contains_insert_iff {α : Type} [BEq α] [Hashable α] [LawfulBEq α] [LawfulHashable α]
+    (s : Std.HashSet α) (a b : α) :
+    (s.insert a).contains b = true ↔ b = a ∨ s.contains b = true := by
+  rw [Std.HashSet.contains_insert]
+  simp only [Bool.or_eq_true]
+  constructor
+  · rintro (h | h)
+    · left; exact (eq_of_beq h).symm
+    · right; exact h
+  · rintro (rfl | h)
+    · left; simp
+    · right; exact h
+
 
 -- ============================================================================
 -- Q2-A: RHTable bridge lemmas for universal migration
@@ -1503,6 +1547,17 @@ theorem RHTable_insert_preserves_invExt {α β : Type} [BEq α] [Hashable α] [L
     (t : RHTable α β) (k : α) (v : β) (hExt : t.invExt) :
     (t.insert k v).invExt :=
   t.insert_preserves_invExt k v hExt
+
+open SeLe4n.Kernel.RobinHood in
+/-- Q2-A: Empty table satisfies invExt. -/
+theorem RHTable_empty_invExt {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    (cap : Nat) (hCapGe4 : 4 ≤ cap) :
+    (RHTable.empty cap hCapGe4 : RHTable α β).invExt :=
+  RHTable.empty_invExt cap hCapGe4
+
+-- ============================================================================
+-- V3-B Phase 2: invExtK re-exports for kernel code
+-- ============================================================================
 
 -- ============================================================================
 -- V3-B Phase 2: invExtK re-exports for kernel code
@@ -1576,19 +1631,46 @@ theorem ObjId.ofNat_injective {n₁ n₂ : Nat} (h : ObjId.ofNat n₁ = ObjId.of
 theorem ObjId.ext {a b : ObjId} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
 
+/-- WS-H14d: ThreadId roundtrip — construct then project. -/
+theorem ThreadId.toNat_ofNat (n : Nat) : (ThreadId.ofNat n).toNat = n := rfl
+
 /-- WS-H14d: ThreadId roundtrip — project then reconstruct. -/
 theorem ThreadId.ofNat_toNat (id : ThreadId) : ThreadId.ofNat id.toNat = id := rfl
 /-- WS-H14d: ThreadId injectivity. -/
 theorem ThreadId.ofNat_injective {n₁ n₂ : Nat} (h : ThreadId.ofNat n₁ = ThreadId.ofNat n₂) : n₁ = n₂ := by
   cases h; rfl
 
+/-- WS-H14d: DomainId roundtrip — construct then project. -/
+theorem DomainId.toNat_ofNat (n : Nat) : (DomainId.ofNat n).toNat = n := rfl
+
+/-- WS-H14d: DomainId roundtrip — project then reconstruct. -/
+theorem DomainId.ofNat_toNat (id : DomainId) : DomainId.ofNat id.toNat = id := rfl
+
 /-- WS-H14d: DomainId extensionality. -/
 theorem DomainId.ext {a b : DomainId} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
 
+/-- WS-H14d: Priority roundtrip — construct then project. -/
+theorem Priority.toNat_ofNat (n : Nat) : (Priority.ofNat n).toNat = n := rfl
+
+/-- WS-H14d: Priority roundtrip — project then reconstruct. -/
+theorem Priority.ofNat_toNat (p : Priority) : Priority.ofNat p.toNat = p := rfl
+
 /-- WS-H14d: Priority extensionality. -/
 theorem Priority.ext {a b : Priority} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
+
+/-- WS-H14d: Deadline roundtrip — construct then project. -/
+theorem Deadline.toNat_ofNat (n : Nat) : (Deadline.ofNat n).toNat = n := rfl
+
+/-- WS-H14d: Deadline roundtrip — project then reconstruct. -/
+theorem Deadline.ofNat_toNat (d : Deadline) : Deadline.ofNat d.toNat = d := rfl
+
+/-- WS-H14d: Irq roundtrip — construct then project. -/
+theorem Irq.toNat_ofNat (n : Nat) : (Irq.ofNat n).toNat = n := rfl
+
+/-- WS-H14d: Irq roundtrip — project then reconstruct. -/
+theorem Irq.ofNat_toNat (irq : Irq) : Irq.ofNat irq.toNat = irq := rfl
 
 /-- WS-H14d: Irq extensionality. -/
 theorem Irq.ext {a b : Irq} (h : a.val = b.val) : a = b := by
@@ -1596,6 +1678,16 @@ theorem Irq.ext {a b : Irq} (h : a.val = b.val) : a = b := by
 
 /-- WS-H14d: ServiceId roundtrip — construct then project. -/
 theorem ServiceId.toNat_ofNat (n : Nat) : (ServiceId.ofNat n).toNat = n := rfl
+
+/-- WS-H14d: ServiceId roundtrip — project then reconstruct. -/
+theorem ServiceId.ofNat_toNat (id : ServiceId) : ServiceId.ofNat id.toNat = id := rfl
+
+/-- WS-H14d: CPtr roundtrip — construct then project, exact for a number
+    that fits a word (WS-ZA ZA4.8). -/
+theorem CPtr.toNat_ofNat {n : Nat} (h : n < machineWordMax) : (CPtr.ofNat n).toNat = n := by
+  unfold CPtr.ofNat CPtr.toNat CPtr.val
+  rw [UInt64.toNat_ofNat']
+  exact Nat.mod_eq_of_lt (by simpa [machineWordMax, machineWordBits] using h)
 
 /-- WS-ZA ZA4.8: an address's value fits a word. -/
 theorem CPtr.toNat_lt (ptr : CPtr) : ptr.toNat < machineWordMax := by
@@ -1605,6 +1697,10 @@ theorem CPtr.toNat_lt (ptr : CPtr) : ptr.toNat < machineWordMax := by
 @[simp] theorem CPtr.ofNat_toNat (ptr : CPtr) : CPtr.ofNat ptr.toNat = ptr := by
   unfold CPtr.ofNat CPtr.toNat CPtr.val
   rw [UInt64.ofNat_toNat]
+
+/-- WS-SX SX1.3: a capability address is the address of its word's value. -/
+@[simp] theorem CPtr.ofNat_word_toNat (ptr : CPtr) : CPtr.ofNat ptr.word.toNat = ptr :=
+  CPtr.ofNat_toNat ptr
 /-- WS-ZA ZA4.8: `ofWord` is `ofNat` of the word's value. -/
 theorem CPtr.ofWord_eq_ofNat (w : UInt64) : CPtr.ofWord w = CPtr.ofNat w.toNat := by
   unfold CPtr.ofWord CPtr.ofNat
@@ -1678,6 +1774,9 @@ level's guard. -/
 noncomputable def CPtr.guardBits (addr : CPtr) (s radix guard : Nat) : Nat :=
   (((addr.toNat % machineWordMax) >>> s) / 2 ^ radix) % 2 ^ guard
 
+theorem CPtr.slotBits_lt (addr : CPtr) (s radix : Nat) : addr.slotBits s radix < 2 ^ radix :=
+  Nat.mod_lt _ (Nat.two_pow_pos radix)
+
 /-- `CPtr.slotBits` on the word. -/
 def CPtr.slotBitsImpl (addr : CPtr) (s radix : Nat) : Nat :=
   (lowWord (shiftWord addr.word s) radix).toNat
@@ -1729,9 +1828,18 @@ theorem Badge.ext {a b : Badge} (h : a.val = b.val) : a = b := Badge.val_injecti
 
 /-- WS-H14d: ASID roundtrip — construct then project. -/
 theorem ASID.toNat_ofNat (n : Nat) : (ASID.ofNat n).toNat = n := rfl
+
+/-- WS-H14d: ASID roundtrip — project then reconstruct. -/
+theorem ASID.ofNat_toNat (asid : ASID) : ASID.ofNat asid.toNat = asid := rfl
 /-- WS-H14d: ASID extensionality. -/
 theorem ASID.ext {a b : ASID} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
+
+/-- WS-H14d: VAddr roundtrip — construct then project. -/
+theorem VAddr.toNat_ofNat (n : Nat) : (VAddr.ofNat n).toNat = n := rfl
+
+/-- WS-H14d: VAddr roundtrip — project then reconstruct. -/
+theorem VAddr.ofNat_toNat (addr : VAddr) : VAddr.ofNat addr.toNat = addr := rfl
 
 /-- WS-H14d: VAddr extensionality. -/
 theorem VAddr.ext {a b : VAddr} (h : a.val = b.val) : a = b := by
@@ -1739,6 +1847,9 @@ theorem VAddr.ext {a b : VAddr} (h : a.val = b.val) : a = b := by
 
 /-- WS-H14d: PAddr roundtrip — construct then project. -/
 theorem PAddr.toNat_ofNat (n : Nat) : (PAddr.ofNat n).toNat = n := rfl
+
+/-- WS-H14d: PAddr roundtrip — project then reconstruct. -/
+theorem PAddr.ofNat_toNat (addr : PAddr) : PAddr.ofNat addr.toNat = addr := rfl
 /-- WS-H14d: PAddr extensionality. -/
 theorem PAddr.ext {a b : PAddr} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
@@ -1991,6 +2102,13 @@ For brevity, we state the canonical pair `ThreadId`/`SchedContextId`
 (the pair cited in F-M04) explicitly and provide a general form keyed on
 the `kind` field. Users of the cascade can prove per-pair instances by
 unfolding and applying `ObjectKind.noConfusion`. -/
+
+/-- AK7-F.3 (F-M04): Two `KindedObjId`s with distinct kinds cannot be
+equal regardless of their numeric values. -/
+theorem KindedObjId.ne_of_kind_ne {a b : KindedObjId} (h : a.kind ≠ b.kind) :
+    a ≠ b := by
+  intro hEq
+  exact h (by rw [hEq])
 
 end SeLe4n
 

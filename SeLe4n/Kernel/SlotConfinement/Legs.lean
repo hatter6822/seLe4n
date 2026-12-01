@@ -1260,6 +1260,20 @@ theorem cancelIpcBlockingOnCore_confinedToCores (victim : SeLe4n.ThreadId) (tcb 
     rw [descheduleAtPlacementCores_eq_toList]
     exact Or.inr hd
 
+/-- `v0.35.158` (WS-OD OD1.7's wake until then): with no donation resolved the
+reclaim deschedules nobody, so the composite is confined to the victim's placed
+core exactly as it was before OD1.7 — which is every arm but a reply arm whose
+caller had donated. -/
+theorem cancelIpcBlockingOnCore_confinedToCores_of_no_donation (victim : SeLe4n.ThreadId)
+    (tcb : TCB) (executingCore : CoreId) (st : SystemState) (hInv : st.objects.invExt)
+    (h : Lifecycle.Suspend.cancelledCallerDonation? st victim tcb = none) :
+    observableSlotsConfinedToCores st
+      (cancelIpcBlockingOnCore victim tcb executingCore st).1
+      (descheduleAtPlacementCores st victim) := by
+  have hW := cancelIpcBlockingOnCore_confinedToCores victim tcb executingCore st hInv
+  rwa [cancelUnboundHolderCore?_of_no_donation _ _ victim tcb h, Option.toList,
+    List.nil_append] at hW
+
 /-- SM8.B.2: SchedContext donation is per-core silent — it rewrites bindings in
 the object store and, at most, the replenishment queue, which SM8.A's
 `onCore_perCore_independence` puts outside the observer's read set entirely. -/
@@ -1338,6 +1352,49 @@ def receiveRendezvousHandoffWriteSet (st : SystemState)
   if rendezvousDequeuedCall st dequeued then
     pipChainWriteSet chainState receiver executingCore chainState.objects.size
   else []
+
+/-- **WS-OD OD3.14**: the hand-off's per-core writes stay inside that set.
+
+Two legs composed, and nothing new: the donation is `[]`-confined (OD3.6) and
+the walk is confined to `pipChainWriteSet` at the state it runs on (SM8.B.2).
+The declared set is the walk's alone because widening `[]` into it is free
+(`observableSlotsConfinedToCores_mono`) — stating the union `[] ++ …` would
+declare the same cores in a shape every consumer would have to normalise. -/
+theorem applyReceiveRendezvousHandoff_confinedToCores (st stDon st' : SystemState)
+    (receiver dequeued : SeLe4n.ThreadId) (executingCore : CoreId)
+    (hDon : applyReceiveRendezvousDonation st receiver dequeued = .ok stDon)
+    (hStep : applyReceiveRendezvousHandoff st receiver dequeued executingCore = .ok st') :
+    observableSlotsConfinedToCores st st'
+      (receiveRendezvousHandoffWriteSet st receiver dequeued executingCore stDon) := by
+  obtain ⟨stDon', hDon', hEq⟩ :=
+    applyReceiveRendezvousHandoff_ok_decompose st st' receiver dequeued executingCore hStep
+  have hSame : stDon' = stDon := by rw [hDon'] at hDon; exact Except.ok.inj hDon
+  subst hSame
+  have hDonConf : observableSlotsConfinedToCores st stDon' [] :=
+    applyReceiveRendezvousDonation_confinedToCores st stDon' receiver dequeued hDon'
+  unfold receiveRendezvousHandoffWriteSet
+  cases hCall : rendezvousDequeuedCall st dequeued with
+  | false =>
+      rw [hCall] at hEq
+      simp only [Bool.false_eq_true, if_false] at hEq
+      subst hEq
+      simp only [Bool.false_eq_true, if_false]
+      exact hDonConf
+  | true =>
+      rw [hCall] at hEq
+      simp only [if_true] at hEq
+      subst hEq
+      simp only [if_true]
+      unfold applyReceiverPipHandoff
+      exact observableSlotsConfinedToCores_trans hDonConf
+        (propagatePipChainCrossCore_confinedToCores executingCore
+          stDon'.objects.size stDon' receiver)
+
+-- **WS-RR RR8.12 Cut 8b (`v0.35.145`)**: `receiveLegPipHandoffWriteSet` moved to `Kernel/IPC/Operations/Donation.lean`, beside the
+-- transition it describes.  A write set declared in a STAGED module is one the
+-- production scheduler footprint cannot read, which is the layering rule Cuts 5
+-- and 7 applied four times over.  The CONFINEMENT theorem stays here: it is an
+-- SM8.B claim about `observableSlotsConfinedToCores`, which is this module's.
 
 -- **WS-RR RR8.12 Cut 8b (`v0.35.145`)**: `receiveLegPipHandoffWriteSet` moved to `Kernel/IPC/Operations/Donation.lean`, beside the
 -- transition it describes.  A write set declared in a STAGED module is one the

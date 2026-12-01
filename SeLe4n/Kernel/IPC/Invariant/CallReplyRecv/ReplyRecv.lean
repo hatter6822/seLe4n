@@ -69,6 +69,19 @@ theorem ipcSchedulerContractPredicates_of_schedulerEq_of_tcbIpcState
     rw [hSched]
     exact hBlockNotif tid ty nid hSt (hIS ▸ hIpc)
 
+/-- PR #827 #3 fold: `consumeCallerReply` preserves `ipcSchedulerContractPredicates`
+— the runnable set is untouched (scheduler frame) and every TCB's `ipcState` is a
+preserved field, so all six coherence clauses transport. -/
+theorem consumeCallerReply_preserves_ipcSchedulerContractPredicates
+    (st st' : SystemState) (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
+    (hContract : ipcSchedulerContractPredicates st)
+    (hObjInv : st.objects.invExt)
+    (hStep : SystemState.consumeCallerReply caller rid st = .ok ((), st')) :
+    ipcSchedulerContractPredicates st' :=
+  ipcSchedulerContractPredicates_of_schedulerEq_of_tcbIpcState st st'
+    (SystemState.consumeCallerReply_scheduler_eq st st' caller rid hStep)
+    (SystemState.consumeCallerReply_tcb_forward st st' caller rid hObjInv hStep) hContract
+
 /-- **WS-RM (`v0.35.6`)**: and the removal preserves it — the splice it runs
 first writes only Reply objects, touching neither the scheduler nor a TCB. -/
 theorem removeCallerReplyFrame_preserves_ipcSchedulerContractPredicates
@@ -154,6 +167,148 @@ theorem endpointReplyRecv_preserves_ipcInvariant
       intro st3 hInv3 hObjInv3 stR hRecv
       exact endpointReceiveDual_preserves_ipcInvariant _ stR.2 endpointId receiver stR.1 replyId hInv3 hObjInv3 (by
         have : stR = (stR.1, stR.2) := Prod.ext rfl rfl; rw [this] at hRecv; exact hRecv)
+
+/-- WS-H12a: endpointReplyRecv preserves schedulerInvariantBundle.
+Chains storeTcbIpcStateAndMessage + ensureRunnable + endpointReceiveDual preservation. -/
+theorem endpointReplyRecv_preserves_schedulerInvariantBundle
+    (st st' : SystemState) (endpointId : SeLe4n.ObjId)
+    (receiver replyTarget : SeLe4n.ThreadId) (msg : IpcMessage)
+    (hInv : schedulerInvariantBundle st)
+    (hObjInv : st.objects.invExt)
+    (hCurrReady : currentThreadIpcReady st)
+    (hCurrNotHead : currentNotEndpointQueueHead st)
+    (replyId : Option SeLe4n.ReplyId)
+    (hStep : endpointReplyRecv endpointId receiver replyTarget msg replyId st = .ok ((), st')) :
+    schedulerInvariantBundle st' := by
+  unfold endpointReplyRecv at hStep
+  -- WS-H12d: Eliminate bounds-check if-branches (error cases contradict hStep : ... = .ok ...)
+  simp only [show ¬(maxMessageRegisters < msg.registers.size) from by
+    intro h; simp [h] at hStep, ↓reduceIte] at hStep
+  cases hLookup : lookupTcb st replyTarget with
+  | none => simp [hLookup] at hStep
+  | some tcb =>
+    simp only [hLookup] at hStep
+    rw [storeTcbIpcStateAndMessage_fromTcb_eq hLookup] at hStep
+    cases hIpc : tcb.ipcState with
+    | ready | blockedOnSend _ | blockedOnReceive _ | blockedOnNotification _ | blockedOnCall _ =>
+      simp [hIpc] at hStep
+    | blockedOnReply _ expectedReplier =>
+      simp only [hIpc] at hStep
+      -- Helper: any receive-leg input state carrying the bundle facts proves the goal
+      -- (PR #827 #3 fold: the leg's input is now the post-consume state).
+      suffices ∀ st3, schedulerInvariantBundle st3 → currentNotEndpointQueueHead st3 →
+          st3.objects.invExt →
+          (∀ stR, endpointReceiveDual endpointId receiver replyId st3 = .ok stR →
+            schedulerInvariantBundle stR.2) by
+        -- WS-ZA ZA6.34: a caller recording no server is answered too (seL4-MCS doReplyTransfer)
+        split at hStep
+        · revert hStep
+          cases hMsg : storeTcbIpcStateAndMessage st replyTarget .ready (some msg) with
+          | error e => simp
+          | ok st1 =>
+            simp only
+            obtain ⟨hQCC, hRQU, hCTV⟩ := hInv
+            have hSchedEq := storeTcbIpcStateAndMessage_scheduler_eq st st1 replyTarget .ready (some msg) hMsg
+            have hTargetTcbObj := lookupTcb_some_objects st replyTarget tcb hLookup
+            have hObjInv1 := storeTcbIpcStateAndMessage_preserves_objects_invExt st st1 replyTarget .ready (some msg) hObjInv hMsg
+            have hObjInvEns : (ensureRunnable st1 replyTarget).objects.invExt := ensureRunnable_objects_invExt _ _ (by assumption)
+            have hInvMid : schedulerInvariantBundle (ensureRunnable st1 replyTarget) := by
+              refine ⟨?_, ?_, ?_⟩
+              · unfold queueCurrentConsistent
+                rw [ensureRunnable_scheduler_current, hSchedEq]
+                cases hCurr : (st.scheduler.currentOnCore bootCoreId) with
+                | none => trivial
+                | some x =>
+                  have hNotMem : x ∉ st.scheduler.runnable := by
+                    have := hQCC; simp [queueCurrentConsistent, hCurr] at this; exact this
+                  have hNe : x ≠ replyTarget := by
+                    intro hEq
+                    have hObj := lookupTcb_some_objects st replyTarget tcb hLookup
+                    rw [hEq] at hCurr
+                    have hReady : tcb.ipcState = .ready := by
+                      simp [currentThreadIpcReady, hCurr] at hCurrReady; exact hCurrReady tcb hObj
+                    simp [hIpc] at hReady
+                  exact ensureRunnable_not_mem_of_not_mem st1 replyTarget x (hSchedEq ▸ hNotMem) hNe
+              · exact ensureRunnable_nodup st1 replyTarget (hSchedEq ▸ hRQU)
+              · show currentThreadValid (ensureRunnable st1 replyTarget)
+                unfold currentThreadValid
+                simp only [ensureRunnable_scheduler_current, (ensureRunnable_objectsAgreeOffRunLinks _ _).exists_tcb_iff, hSchedEq]
+                cases hCurr : (st.scheduler.currentOnCore bootCoreId) with
+                | none => simp
+                | some x =>
+                  simp only
+                  have hCTV' : ∃ tcb', st.objects[x.toObjId]? = some (.tcb tcb') := by
+                    simp [currentThreadValid, hCurr] at hCTV; exact hCTV
+                  by_cases hNeTid : x.toObjId = replyTarget.toObjId
+                  · have hTargetTcb : ∃ t, st.objects[replyTarget.toObjId]? = some (.tcb t) := hNeTid ▸ hCTV'
+                    have h := storeTcbIpcStateAndMessage_tcb_exists_at_target st st1 replyTarget .ready (some msg) hObjInv hMsg hTargetTcb
+                    rwa [← hNeTid] at h
+                  · rcases hCTV' with ⟨tcb', hTcbObj⟩
+                    exact ⟨tcb', (storeTcbIpcStateAndMessage_preserves_objects_ne st st1 replyTarget .ready (some msg) x.toObjId hNeTid hObjInv hMsg) ▸ hTcbObj⟩
+            have hCNHMid : currentNotEndpointQueueHead (ensureRunnable st1 replyTarget) := by
+              unfold currentNotEndpointQueueHead
+              rw [ensureRunnable_scheduler_current, hSchedEq]
+              cases hCurr' : (st.scheduler.currentOnCore bootCoreId) with
+              | none => trivial
+              | some tid =>
+                intro oid ep' hEp'
+                rw [(ensureRunnable_objectsAgreeOffRunLinks _ _).get_endpoint_iff] at hEp'
+                have hOidNe : oid ≠ replyTarget.toObjId := by
+                  intro h; subst h
+                  obtain ⟨tcb', hTcb'⟩ := storeTcbIpcStateAndMessage_tcb_exists_at_target st st1 replyTarget .ready (some msg) hObjInv hMsg ⟨tcb, hTargetTcbObj⟩
+                  rw [hTcb'] at hEp'; cases hEp'
+                have hEp'' : st.objects[oid]? = some (.endpoint ep') := by
+                  rwa [storeTcbIpcStateAndMessage_preserves_objects_ne st st1 replyTarget .ready (some msg) oid hOidNe hObjInv hMsg] at hEp'
+                have := hCurrNotHead; simp [currentNotEndpointQueueHead, hCurr'] at this
+                exact this oid ep' hEp''
+            -- PR #827 #3 fold: peel the atomic consume (no-op when unlinked).
+            cases hRO : tcb.replyObject with
+            | none =>
+              simp only
+              cases hRecv : endpointReceiveDual endpointId receiver replyId
+                  ((ensureRunnable st1 replyTarget).unlinkReplyWaiterOpt replyTarget expectedReplier) with
+              | error e => simp
+              | ok result =>
+                simp only [Except.ok.injEq, Prod.mk.injEq]
+                intro ⟨_, hEq⟩; subst hEq
+                exact this _ (schedulerInvariantBundle_of_objectsAgreeOffRunLinks (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks _ _ _) (SystemState.unlinkReplyWaiterOpt_scheduler _ _ _) hInvMid)
+                  (currentNotEndpointQueueHead_of_objectsAgreeOffRunLinks (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks _ _ _) (SystemState.unlinkReplyWaiterOpt_scheduler _ _ _) hCNHMid)
+                  (SystemState.unlinkReplyWaiterOpt_objects_invExt _ _ _ hObjInvEns) result hRecv
+            | some rid =>
+              cases hCons : removeCallerReplyFrame replyTarget rid (ensureRunnable st1 replyTarget) with
+              | error e => simp [hCons]
+              | ok p3 =>
+                obtain ⟨⟨⟩, st3⟩ := p3
+                simp only [hCons]
+                have hInv3 : schedulerInvariantBundle st3 :=
+                  removeCallerReplyFrame_preserves_schedulerInvariantBundle _ _ replyTarget rid hInvMid hObjInvEns hCons
+                have hCNH3 : currentNotEndpointQueueHead st3 := by
+                  have hNT := removeCallerReplyFrame_nonTcbNonReply_agree _ _ replyTarget rid hObjInvEns hCons
+                  have hSchedC := removeCallerReplyFrame_scheduler_eq _ _ replyTarget rid hCons
+                  unfold currentNotEndpointQueueHead at hCNHMid ⊢
+                  rw [hSchedC]
+                  cases hCurr2 : ((ensureRunnable st1 replyTarget).scheduler.currentOnCore bootCoreId) with
+                  | none => exact True.intro
+                  | some tid =>
+                    rw [hCurr2] at hCNHMid
+                    intro oid ep hEp
+                    exact hCNHMid oid ep ((hNT oid (.endpoint ep)
+                      (fun tt => by exact KernelObject.noConfusion)
+                      (fun rr => by exact KernelObject.noConfusion)).mp hEp)
+                have hObjInv3 := removeCallerReplyFrame_preserves_objects_invExt _ _ replyTarget rid hObjInvEns hCons
+                cases hRecv : endpointReceiveDual endpointId receiver replyId
+                    (st3.unlinkReplyWaiterOpt replyTarget expectedReplier) with
+                | error e => simp
+                | ok result =>
+                  simp only [Except.ok.injEq, Prod.mk.injEq]
+                  intro ⟨_, hEq⟩; subst hEq
+                  exact this _ (schedulerInvariantBundle_of_objectsAgreeOffRunLinks (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks _ _ _) (SystemState.unlinkReplyWaiterOpt_scheduler _ _ _) hInv3)
+                    (currentNotEndpointQueueHead_of_objectsAgreeOffRunLinks (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks _ _ _) (SystemState.unlinkReplyWaiterOpt_scheduler _ _ _) hCNH3)
+                    (SystemState.unlinkReplyWaiterOpt_objects_invExt _ _ _ hObjInv3) result hRecv
+        · simp_all
+      intro st3 hInv3 hCNH3 hObjInv3 stR hRecv
+      exact endpointReceiveDual_preserves_schedulerInvariantBundle _ stR.2 endpointId receiver stR.1 replyId hInv3 hCNH3 hObjInv3
+        (by have : stR = (stR.1, stR.2) := Prod.ext rfl rfl; rw [this] at hRecv; exact hRecv)
 
 /-- WS-H12a: endpointReplyRecv preserves ipcSchedulerContractPredicates.
 Chains storeTcbIpcStateAndMessage + ensureRunnable + endpointReceiveDual preservation. -/

@@ -416,6 +416,101 @@ theorem resolveAddressBits_result_valid_cnode
               · cases hOk; exact ⟨cn, hObj⟩
     · cases hOk
 
+/-- CSpace resolution reaches only addressable slots: the slot
+`resolveAddressBits` names is below its CNode's `2 ^ radixWidth` slots, so the
+insertion guard (`slotAddressable`) refuses exactly what no capability address
+can name. -/
+theorem resolveAddressBits_slotAddressable
+    (nodeCap : Capability) (cptr : SeLe4n.CPtr) (nBits : Nat) (st : SystemState)
+    (ref : SlotRef) (rem : Nat)
+    (hOk : resolveAddressBits nodeCap cptr nBits st = .ok (ref, rem)) :
+    ∃ cn : CNode, st.objects[ref.cnode]? = some (.cnode cn) ∧
+      cn.slotAddressable ref.slot = true := by
+  induction nBits using Nat.strongRecOn generalizing nodeCap with
+  | _ n ih =>
+    rw [resolveAddressBits] at hOk
+    split at hOk
+    · rename_i id _
+      cases hC : st.getCNode? id with
+      | none => rw [hC] at hOk; cases hOk
+      | some cn =>
+        rw [hC] at hOk
+        have hObj := (SystemState.getCNode?_eq_some_iff st id cn).mp hC
+        have hAddr : ∀ k, cn.slotAddressable
+            (SeLe4n.Slot.ofNat (cptr.slotBits k cn.radixWidth)) = true := fun k => by
+          simp only [CNode.slotAddressable, CNode.slotCount, SeLe4n.Slot.toNat,
+            SeLe4n.Slot.ofNat, decide_eq_true_eq]
+          exact SeLe4n.CPtr.slotBits_lt cptr k cn.radixWidth
+        simp only at hOk
+        split at hOk
+        · cases hOk
+        · split at hOk
+          · cases hOk
+          · split at hOk
+            · cases hOk; exact ⟨cn, hObj, hAddr _⟩
+            · split at hOk
+              · split at hOk
+                · exact ih _ (by omega) _ hOk
+                · cases hOk; exact ⟨cn, hObj, hAddr _⟩
+              · cases hOk; exact ⟨cn, hObj, hAddr _⟩
+    · cases hOk
+
+/-- A resolution of no bits fails: the first level's guard or depth refuses. -/
+theorem resolveAddressBits_zero_bits (nodeCap : Capability) (cptr : SeLe4n.CPtr)
+    (st : SystemState) : ∃ f, resolveAddressBits nodeCap cptr 0 st = .error f := by
+  rw [resolveAddressBits]
+  split
+  · split
+    · exact ⟨_, rfl⟩
+    · split
+      · exact ⟨_, rfl⟩
+      · rename_i h1
+        rw [dif_pos (by omega)]
+        exact ⟨_, rfl⟩
+  · exact ⟨_, rfl⟩
+
+/-- **WS-H13/H-01 (M-G01) guard correctness, reject half**: a CNode capability
+whose guard the address's top bits differ from refuses with seL4's guard
+mismatch, whatever the CNode holds. -/
+theorem resolveAddressBits_guard_reject
+    (nodeCap : Capability) (cptr : SeLe4n.CPtr) (nBits : Nat) (st : SystemState)
+    (id : SeLe4n.ObjId) (cn : CNode)
+    (hTarget : nodeCap.target = .object id)
+    (hObj : st.objects[id]? = some (.cnode cn))
+    (hBadGuard : cptr.guardWord (nBits - nodeCap.cnodeGuardSize.toNat) nodeCap.cnodeGuardSize.toNat ≠
+        nodeCap.cnodeGuard) :
+    resolveAddressBits nodeCap cptr nBits st =
+      .error (.guardMismatch nBits.toUInt8 nodeCap.cnodeGuard
+        nodeCap.cnodeGuardSize) := by
+  have hCN : st.getCNode? id = some cn := (SystemState.getCNode?_eq_some_iff st id cn).mpr hObj
+  rw [resolveAddressBits, hTarget]
+  simp only [hCN]
+  rw [if_pos (Or.inr hBadGuard)]
+
+/-- **Guard correctness, match half**: a resolution that succeeds passed the
+first level's guard: the address's top `cnodeGuardSize` bits are the guard. -/
+theorem resolveAddressBits_guard_match
+    (nodeCap : Capability) (cptr : SeLe4n.CPtr) (nBits : Nat) (st : SystemState)
+    (ref : SlotRef) (rem : Nat)
+    (hOk : resolveAddressBits nodeCap cptr nBits st = .ok (ref, rem)) :
+    nodeCap.cnodeGuardSize.toNat ≤ nBits ∧
+      cptr.guardWord (nBits - nodeCap.cnodeGuardSize.toNat) nodeCap.cnodeGuardSize.toNat =
+        nodeCap.cnodeGuard := by
+  rw [resolveAddressBits] at hOk
+  cases hT : nodeCap.target with
+  | object id =>
+    simp only [hT] at hOk
+    cases hC : st.getCNode? id with
+    | none => simp [hC] at hOk
+    | some cn =>
+      simp only [hC] at hOk
+      by_cases hG : nodeCap.cnodeGuardSize.toNat > nBits ∨
+          cptr.guardWord (nBits - nodeCap.cnodeGuardSize.toNat) nodeCap.cnodeGuardSize.toNat ≠
+            nodeCap.cnodeGuard
+      · rw [if_pos hG] at hOk; cases hOk
+      · exact ⟨by omega, Classical.byContradiction fun hne => hG (Or.inr hne)⟩
+  | _ => simp [hT] at hOk
+
 /-- A resolution that succeeds started at a CNode capability. -/
 theorem isCNodeCap_of_resolveAddressBits_ok {nodeCap : Capability} {cptr : SeLe4n.CPtr}
     {nBits : Nat} {st : SystemState} {r : SlotRef × Nat}
@@ -436,6 +531,15 @@ theorem isCNodeCap_of_resolveAddressBits_ok {nodeCap : Capability} {cptr : SeLe4
 obligation. -/
 def resolvedCnodeStillValid (st : SystemState) (resolvedRef : SlotRef) : Prop :=
   ∃ cn, st.objects[resolvedRef.cnode]? = some (.cnode cn)
+
+/-- AN4-D (H-05): on the single-core kernel a resolution that succeeds
+establishes `resolvedCnodeStillValid` at the same state. -/
+theorem resolvedCnodeStillValid_singleCore
+    (nodeCap : Capability) (cptr : SeLe4n.CPtr) (nBits : Nat) (st : SystemState)
+    (ref : SlotRef) (rem : Nat)
+    (hOk : resolveAddressBits nodeCap cptr nBits st = .ok (ref, rem)) :
+    resolvedCnodeStillValid st ref :=
+  resolveAddressBits_result_valid_cnode nodeCap cptr nBits st ref rem hOk
 
 /-- The slot `cptr` names from the root capability `root`, resolved at the
 word's 64 bits (`resolveAddressBits`): the walk may stop early, at a slot that
@@ -926,6 +1030,17 @@ theorem cspaceInsertSlot_ok_decompose
         simp only [Bool.not_false, if_true] at hStep
         cases hStep
 
+/-- **WS-RR RR8.16** (`v0.35.201`): the guard is the refusal, stated so a caller
+can see what it costs — an out-of-range destination is `.invalidArgument`, never
+an install. -/
+theorem cspaceInsertSlot_rejects_unaddressable_slot
+    (st : SystemState) (addr : CSpaceAddr) (cap : Capability) (cn : CNode)
+    (hObj : st.objects[addr.cnode]? = some (.cnode cn))
+    (hAddr : cn.slotAddressable addr.slot = false) :
+    cspaceInsertSlot addr cap st = .error (.invalidArgument 0) := by
+  unfold cspaceInsertSlot SystemState.getCNode?
+  simp [hObj, hAddr]
+
 theorem cspaceInsertSlot_preserves_scheduler
     (st st' : SystemState)
     (addr : CSpaceAddr)
@@ -983,6 +1098,21 @@ theorem cspaceInsertSlot_preserves_machine
     cspaceInsertSlot_ok_decompose st st' addr cap hStep
   exact storeObject_machine_eq _ _ _ _ hStore
 
+/-- WS-E4/C-03: `cspaceInsertSlot` preserves the CDT — it only calls
+`storeObject`, which touches objects, the lifecycle table and the object index
+and nothing else.
+
+Relocated here at `v0.35.201` from `Capability/Invariant/Preservation/Insert.lean`:
+a *frame over a primitive* belongs beside the primitive, so the CDT pair reads like the scheduler,
+machine and IRQ frames above rather than like an invariant argument. -/
+theorem cspaceInsertSlot_cdt_eq
+    (st st' : SystemState) (addr : CSpaceAddr) (cap : Capability)
+    (hStep : cspaceInsertSlot addr cap st = .ok ((), st')) :
+    st'.cdt = st.cdt := by
+  obtain ⟨cn, _, _, _, hStore⟩ :=
+    cspaceInsertSlot_ok_decompose st st' addr cap hStep
+  exact storeObject_cdt_eq _ _ _ _ hStore
+
 /-- WS-F3: `cspaceInsertSlot` preserves IRQ handler mappings. -/
 theorem cspaceInsertSlot_preserves_irqSignalLines
     (st st' : SystemState) (addr : CSpaceAddr) (cap : Capability)
@@ -991,6 +1121,17 @@ theorem cspaceInsertSlot_preserves_irqSignalLines
   obtain ⟨cn, _, _, _, hStore⟩ :=
     cspaceInsertSlot_ok_decompose st st' addr cap hStep
   exact storeObject_irqSignalLines_eq _ _ _ _ hStore
+
+/-- WS-E4/H-02: `cspaceInsertSlot` rejects occupied slots. -/
+theorem cspaceInsertSlot_rejects_occupied_slot
+    (st : SystemState) (addr : CSpaceAddr) (cap existingCap : Capability)
+    (cn : CNode)
+    (hObj : st.objects[addr.cnode]? = some (.cnode cn))
+    (hAddr : cn.slotAddressable addr.slot = true)
+    (hOccupied : cn.lookup addr.slot = some existingCap) :
+    cspaceInsertSlot addr cap st = .error .targetSlotOccupied := by
+  unfold cspaceInsertSlot SystemState.getCNode?
+  simp [hObj, hAddr, hOccupied]
 
 theorem cspaceLookupSlot_ok_iff_lookupSlotCap
     (st : SystemState)
@@ -1015,6 +1156,17 @@ theorem cspaceLookupSlot_ok_iff_lookupSlotCap
   · intro hCap
     unfold cspaceLookupSlot
     simp [hCap]
+
+/-- Successful lookup yields slot ownership by the containing CNode object id. -/
+theorem cspaceLookupSlot_ok_implies_ownsSlot
+    (st : SystemState)
+    (addr : CSpaceAddr)
+    (cap : Capability)
+    (hLookup : cspaceLookupSlot addr st = .ok (cap, st)) :
+    SystemState.ownsSlot st addr.cnode addr := by
+  have hCap : SystemState.lookupSlotCap st addr = some cap :=
+    (cspaceLookupSlot_ok_iff_lookupSlotCap st addr cap).1 hLookup
+  exact (SystemState.ownsSlot_iff st addr.cnode addr).2 ⟨rfl, ⟨cap, hCap⟩⟩
 
 /-- WS-F5/D2b: Requested rights must be contained in allowed rights.
     Checks each of the 5 possible rights via `AccessRight.all`. -/
@@ -1254,6 +1406,22 @@ def mintDerivedCapNonNull (parent : NonNullCap) (rights : AccessRightSet) (kind 
         mintDerivedCap_preserves_non_null parent rights kind badge child hMint
       .ok ⟨child, hNN⟩
 
+/-- AN4-E (H-06): Forward direction bridge — if `mintDerivedCapNonNull`
+returns a concrete `NonNullCap`, `mintDerivedCap` returns the same
+capability's raw `Capability` value. Used by the `cspaceMint` migration. -/
+theorem mintDerivedCapNonNull_ok_implies_mintDerivedCap_ok
+    (parent : NonNullCap) (rights : AccessRightSet) (kind : CapDataKind)
+    (badge : Option SeLe4n.Badge) (childNN : NonNullCap)
+    (hMintNN : mintDerivedCapNonNull parent rights kind badge = .ok childNN) :
+    mintDerivedCap parent rights kind badge = .ok childNN.val := by
+  unfold mintDerivedCapNonNull at hMintNN
+  split at hMintNN
+  · simp at hMintNN
+  · rename_i _child hMint
+    simp at hMintNN
+    subst hMintNN
+    exact hMint
+
 /-- Mint from source slot and insert into destination slot under attenuation checks.
 
 **CDT-untracked base operation (C-01)**: This function creates capabilities
@@ -1486,6 +1654,14 @@ theorem untypedSourceSetFull_of {P : SystemState → Prop} {st : SystemState} {s
     · exact h1 _
     · exact h0
   · exact h0
+
+/-- Setting the source full is the state itself or one free-index write at the
+source. -/
+theorem untypedSourceSetFull_cases (st : SystemState) (src : CSpaceAddr) (cap : Capability) :
+    untypedSourceSetFull st src cap = st ∨
+      ∃ idx, untypedSourceSetFull st src cap = setCapFreeIndex st src idx :=
+  untypedSourceSetFull_of (P := fun s => s = st ∨ ∃ idx, s = setCapFreeIndex st src idx)
+    (.inl rfl) (fun idx => .inr ⟨idx, rfl⟩)
 
 /-- Setting the source full leaves the scheduler. -/
 theorem untypedSourceSetFull_scheduler (st : SystemState) (src : CSpaceAddr) (cap : Capability) :
@@ -1758,6 +1934,20 @@ theorem spliceDeletedCdtNode_agree {st : SystemState} (hInv : st.objects.invExt)
     SystemState.objectsAgreeOffDerivationLinks (spliceDeletedCdtNode st ref) st ∧
       (spliceDeletedCdtNode st ref).objects.invExt :=
   ⟨(spliceDeletedCdtNode_reach st ref).agree hInv, (spliceDeletedCdtNode_reach st ref).invExt hInv⟩
+
+/-- A slot lookup reads no derivation link: it answers alike in two states whose
+objects agree off those links. -/
+theorem cspaceLookupSlot_of_agree {st st' : SystemState}
+    (h : SystemState.objectsAgreeOffDerivationLinks st' st) (addr : CSpaceAddr) :
+    cspaceLookupSlot addr st' = (cspaceLookupSlot addr st).map (fun p => (p.1, st')) := by
+  unfold cspaceLookupSlot
+  rw [h.lookupSlotCap addr]
+  cases SystemState.lookupSlotCap st addr with
+  | some cap => rfl
+  | none =>
+    have hG := h.getCNode?_isSome addr.cnode
+    cases e : st.getCNode? addr.cnode <;> cases e' : st'.getCNode? addr.cnode <;>
+      simp_all [Except.map]
 
 /-- **The delete's success shape**: the core delete succeeded and the deleted
 slot was spliced out of the tree. -/
@@ -2046,6 +2236,19 @@ def cspaceMove (src dst : CSpaceAddr) : Kernel Unit :=
                 | .error e => .error e
                 | .ok ((), st''') => .ok ((), st'''.cdtMove src dst)
 
+/-- WS-H13/A-21: `cspaceMove` error-path atomicity. On failure, no output
+state is produced — the `Except` error constructor carries only the error tag,
+not a modified `SystemState`. The caller's original `st` is therefore the only
+state reachable, satisfying "neither change occurs". This is definitional from
+the `Kernel` (`SystemState → Except KernelError (α × SystemState)`) type:
+`Except.error e` has no `SystemState` field. -/
+theorem cspaceMove_error_no_state
+    (src dst : CSpaceAddr) (st : SystemState) (e : KernelError)
+    (hErr : cspaceMove src dst st = .error e) :
+    ∀ st', cspaceMove src dst st ≠ .ok ((), st') := by
+  intro st' hContra
+  rw [hErr] at hContra; exact absurd hContra (by simp)
+
 /-- WS-H13/A-21: `cspaceMove` success-path atomicity. If the move succeeds,
 both the lookup and insert/delete composed correctly — the operation completed
 fully rather than partially. The result state `st'` incorporates the deletion
@@ -2059,6 +2262,27 @@ theorem cspaceLookupSlot_state_eq
   split at hStep
   · simp at hStep; exact hStep.2.symm
   · split at hStep <;> simp at hStep
+
+theorem cspaceMove_ok_implies_source_exists
+    (src dst : CSpaceAddr) (st st' : SystemState)
+    (hStep : cspaceMove src dst st = .ok ((), st')) :
+    ∃ (cap : Capability), SystemState.lookupSlotCap st src = some cap := by
+  unfold cspaceMove at hStep
+  -- AK8-K (C-L1): case-split on the self-move early-reject guard.
+  by_cases hSelf : src = dst
+  · simp [hSelf] at hStep
+  simp [hSelf] at hStep
+  cases hLkp : cspaceLookupSlot src st with
+  | error e => simp [hLkp] at hStep
+  | ok pair =>
+    rcases pair with ⟨cap, _⟩
+    refine ⟨cap, ?_⟩
+    unfold cspaceLookupSlot at hLkp
+    split at hLkp
+    · next cap' hCap =>
+      have : cap' = cap := by simp at hLkp; exact hLkp.1
+      rw [← this]; exact hCap
+    · split at hLkp <;> simp at hLkp
 
 /-- WS-E4/C-02: Mutate a capability's rights in place without creating a derivation.
 
@@ -3061,6 +3285,25 @@ silently widening this check. -/
 def cdtNodeIsRevocable (st : SystemState) (node : SlotRef) : Bool :=
   (SystemState.lookupSlotCap st node).isSome
 
+/-- **A successful local revoke witnesses an occupied slot.**
+
+`cspaceRevoke` opens with `cspaceLookupSlot`, whose `.ok` is exactly
+`lookupSlotCap = some`.  Stated separately because it is what makes
+`cdtNodeIsRevocable` revocation's own precondition rather than a second opinion
+about it. -/
+theorem cspaceRevoke_ok_implies_slot_occupied
+    (addr : CSpaceAddr) (st st' : SystemState)
+    (h : cspaceRevoke addr st = .ok ((), st')) :
+    (SystemState.lookupSlotCap st addr).isSome := by
+  cases hLk : SystemState.lookupSlotCap st addr with
+  | none =>
+    exfalso
+    unfold cspaceRevoke cspaceLookupSlot at h
+    cases hCn : st.getCNode? addr.cnode with
+    | none => simp [hLk, hCn] at h
+    | some _ => simp [hLk, hCn] at h
+  | some _ => simp
+
 /-- M-D01: **install one transferred capability in the receive slot** — the
 install step of seL4's `transferCaps` (`deriveCap`, then `cteInsert` into the
 receive slot `getReceiveSlots` named).
@@ -3207,6 +3450,28 @@ theorem ipcTransferSingleCap_ok_implies_cnode_at_dst
     ∃ cn, st.objects[dst.cnode]? = some (.cnode cn) := by
   obtain ⟨cn, _, hCn, -⟩ := ipcTransferSingleCap_ok_cases hStep
   exact ⟨cn, (SystemState.getCNode?_eq_some_iff st dst.cnode cn).mp hCn⟩
+
+/-- M3-E4 helper: the install preserves every TCB object off its space slots'
+derivation links (the edge can relink a thread slot that neighbours the new one
+in the tree); a TCB is not a CNode, so it is not the receive slot's. -/
+theorem ipcTransferSingleCap_preserves_tcb_objects
+    (cap : Capability) (srcNode : SlotRef) (dst : CSpaceAddr) (st st' : SystemState)
+    (oid : SeLe4n.ObjId) (tcb : TCB)
+    (hTcb : st.objects[oid]? = some (.tcb tcb)) (hObjInv : st.objects.invExt)
+    (hStep : ipcTransferSingleCap cap srcNode dst st = .ok ((), st')) :
+    ∃ tcb', st'.objects[oid]? = some (.tcb tcb') ∧ tcb'.withoutLinks = tcb.withoutLinks := by
+  by_cases hNe : oid = dst.cnode
+  · subst hNe
+    obtain ⟨cn, hCn⟩ := ipcTransferSingleCap_ok_implies_cnode_at_dst cap srcNode dst st st' hStep
+    rw [hTcb] at hCn; cases hCn
+  · exact (ipcTransferSingleCap_preserves_objects_ne cap srcNode dst st st' oid hNe hObjInv
+      hStep).tcb_fwd hTcb
+
+-- ============================================================================
+-- The rights a fault-handler capability carries (seL4's `sendFaultIPC` and
+-- `validFaultHandler`), read by `TCB_SetSpace` when it copies the capability
+-- into a thread's fault-handler slot and by the fault delivery that reads it
+-- ============================================================================
 
 -- ============================================================================
 -- The rights a fault-handler capability carries (seL4's `sendFaultIPC` and

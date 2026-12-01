@@ -96,6 +96,19 @@ namespace QueueLabelsStage
 
 variable {ctx : LabelingContext}
 
+/-- **A reply-receive admitted by its gate carries the waiters' labels**: the
+receive leg's gate, two-way, gives the server the endpoint's label. -/
+theorem replyRecvTransferOnCore {epId : SeLe4n.ObjId} {tid : SeLe4n.ThreadId}
+    {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId} {label : Nat} {msg : IpcMessage}
+    {grant : Bool} {c : CoreId} {st st' : SystemState} {summary : CapTransferSummary}
+    (hInv : st.objects.invExt)
+    (hGate : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = true)
+    (h : _root_.SeLe4n.Kernel.replyRecvTransferOnCore epId tid rid prevCaller label msg
+      grant c st = .ok (summary, st')) : QueueLabelsStage ctx st st' := by
+  replace h := (_root_.SeLe4n.Kernel.replyRecvTransferOnCore_ok h).2
+  exact (QueueLabelsGrowFrame.endpointReplyRecvAnsweringOnCore hInv h).stage
+    (endpointFlowGate_implies_eq ctx epId _ _ hGate).symm
+
 end QueueLabelsStage
 
 end SeLe4n.Kernel

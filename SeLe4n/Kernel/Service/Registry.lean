@@ -399,11 +399,49 @@ theorem revokeServiceByRecordedRegistration_revokeService {epId : SeLe4n.ObjId} 
   obtain ⟨_, _, _, h⟩ := revokeServiceByRecordedRegistration_ok h
   exact ⟨_, h⟩
 
+/-- Duplicate interface registration returns `illegalState`. -/
+theorem registerInterface_error_duplicate
+    (st : SystemState) (spec : InterfaceSpec)
+    (hDup : st.interfaceRegistry[spec.ifaceId]? ≠ none) :
+    registerInterface spec st = .error .illegalState := by
+  unfold registerInterface
+  simp [hDup]
+
+/-- Duplicate service registration returns `illegalState`. -/
+theorem registerService_error_duplicate
+    (st : SystemState) (reg : ServiceRegistration)
+    (hDup : st.serviceRegistry[reg.sid]? ≠ none) :
+    registerService reg st = .error .illegalState := by
+  have hP : recordedRegistrationPresent st (SeLe4n.ObjId.ofNat reg.sid.toNat) = true := by
+    rw [recordedRegistrationPresent_eq_isSome]
+    cases h : st.serviceRegistry[reg.sid]? with
+    | none => exact absurd h hDup
+    | some _ => rfl
+  unfold registerService
+  simp [hP]
+
 /-- No registration under a service id: its endpoint records none. -/
 theorem recordedRegistrationPresent_of_none {st : SystemState} {sid : ServiceId}
     (h : st.serviceRegistry[sid]? = none) :
     recordedRegistrationPresent st (SeLe4n.ObjId.ofNat sid.toNat) = false := by
   rw [recordedRegistrationPresent_eq_isSome, h]; rfl
+
+/-- Service registration with unknown interface returns `objectNotFound`. -/
+theorem registerService_error_unknown_interface
+    (st : SystemState) (reg : ServiceRegistration)
+    (hNoDup : st.serviceRegistry[reg.sid]? = none)
+    (hNoIface : st.interfaceRegistry[reg.iface.ifaceId]? = none) :
+    registerService reg st = .error .objectNotFound := by
+  unfold registerService
+  simp [recordedRegistrationPresent_of_none hNoDup, hNoIface]
+
+/-- Revoking a non-existent service returns `objectNotFound`. -/
+theorem revokeService_error_not_found
+    (st : SystemState) (sid : ServiceId)
+    (hMissing : st.serviceRegistry[sid]? = none) :
+    revokeService sid st = .error .objectNotFound := by
+  unfold revokeService
+  simp [recordedRegistrationPresent_of_none hMissing]
 
 /-- R4-C.1 (M-14): Service registration without Write right returns `illegalAuthority`
     when targeting an existing endpoint. -/
@@ -477,6 +515,20 @@ theorem registerService_preserves_machine
     st'.machine = st.machine := by
   obtain ⟨_, _, _, _, _, _, rfl⟩ := registerService_ok hStep; rfl
 
+/-- The clear's one write: the endpoint's record of the service, nothing more. -/
+theorem clearServiceRecord_cases (st : SystemState) (e : SeLe4n.ObjId) :
+    clearServiceRecord st e = st ∨
+    ∃ ep, st.objects[e]? = some (.endpoint ep) ∧ ep.serviceRegistered = true ∧
+      clearServiceRecord st e =
+        { st with objects := st.objects.insert e (.endpoint (ep.withService {})) } := by
+  unfold clearServiceRecord
+  split
+  · rename_i ep h
+    split
+    · rename_i hc; exact .inr ⟨ep, h, hc, rfl⟩
+    · exact .inl rfl
+  · exact .inl rfl
+
 /-- WS-ZA ZA5.4 part 30: **a successful revocation** finds a registration
 recorded on the endpoint with the service's id and clears that record — since
 WS-ZA ZA5.9 the one place the registration lived. -/
@@ -517,6 +569,11 @@ theorem revokeService_preserves_machine
     (hStep : revokeService sid st = .ok ((), st')) :
     st'.machine = st.machine := by
   obtain ⟨_, _, _, rfl⟩ := revokeService_ok hStep; rfl
+
+/-- The clear writes the object store alone. -/
+theorem clearServiceRecord_eq_withObjects (st : SystemState) (e : SeLe4n.ObjId) :
+    clearServiceRecord st e = { st with objects := (clearServiceRecord st e).objects } := by
+  rcases clearServiceRecord_cases st e with h | ⟨_, _, _, h⟩ <;> rw [h]
 
 /-- A successful revocation keeps every key present or absent. -/
 theorem revokeService_objects_none_iff {sid : ServiceId} {st st' : SystemState}
@@ -572,5 +629,12 @@ theorem ServiceRecordRewrite.invExt {o o'} (h : ServiceRecordRewrite o o') (hInv
   rcases h with rfl | ⟨e, ep, c, _, rfl⟩
   · exact hInv
   · exact o.insert_preserves_invExt e _ hInv
+
+theorem ServiceRecordRewrite.size_le {o o'} (h : ServiceRecordRewrite o o') (hInv : o.invExt) :
+    o'.size ≤ o.size := by
+  rcases h with rfl | ⟨e, ep, c, hE, rfl⟩
+  · exact Nat.le_refl _
+  · simp only [RHTable_getElem?_eq_get?] at hE
+    exact RHTable.size_insert_le_of_get? o e _ _ hInv hE
 
 end SeLe4n.Kernel

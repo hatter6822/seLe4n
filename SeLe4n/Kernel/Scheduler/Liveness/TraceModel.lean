@@ -168,6 +168,22 @@ def runnableAt (trace : SchedulerTrace) (k : Nat) (tid : ThreadId) : Prop :=
 -- D5-B5: unbound threads always pass the budget check
 -- ============================================================================
 
+/-- D5-B4: Selected thread is current, not in run queue. Follows from
+dequeue-on-dispatch: `queueCurrentConsistent` ensures the current thread
+has been removed from the run queue before execution begins. -/
+theorem selectedAt_implies_not_in_runQueue
+    (st : SystemState) (tid : ThreadId)
+    (hSel : (st.scheduler.currentOnCore bootCoreId) = some tid)
+    (hQCC : queueCurrentConsistent st.scheduler) :
+    tid ∉ st.scheduler.runnable := by
+  simp [queueCurrentConsistent] at hQCC
+  rw [hSel] at hQCC
+  exact hQCC
+
+-- ============================================================================
+-- D5-B5: unbound threads always pass the budget check
+-- ============================================================================
+
 /-- D5-B5: Unbound threads always pass the budget check, so they are always
 budget-eligible for scheduling. This follows directly from `hasSufficientBudget`
 returning `true` for unbound threads. -/

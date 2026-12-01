@@ -309,6 +309,17 @@ theorem PlatformBinding.labeling_admitted [PlatformBinding platform] :
   [(PlatformBinding.deploymentLabeling (platform := platform)).separatedLower,
    (PlatformBinding.deploymentLabeling (platform := platform)).separatedUpper]
 
+/-- **WS-BP BP7.11**: the started threads are exactly the labeling's declared
+    separation witnesses — definitional. -/
+theorem PlatformBinding.labeling_separatedThreads_initialThreads [PlatformBinding platform] :
+    (PlatformBinding.labeling (platform := platform)).separatedThreads =
+      some ((PlatformBinding.deploymentLabeling (platform := platform)).separatedLower,
+        (PlatformBinding.deploymentLabeling (platform := platform)).separatedUpper) ∧
+    PlatformBinding.initialThreads (platform := platform) =
+      [(PlatformBinding.deploymentLabeling (platform := platform)).separatedLower,
+       (PlatformBinding.deploymentLabeling (platform := platform)).separatedUpper] :=
+  ⟨rfl, rfl⟩
+
 /-- PR #889 review round 3: the cores the binding **declares**, as model core
     ids — the first `coreCount` of `allCores` (`cores` is the count itself).
     What the checked platform boot installs idle threads on
@@ -400,5 +411,13 @@ theorem PlatformBinding.witnesses_ne_bootVSpaceRoot [PlatformBinding platform]
   have hAll := PlatformBinding.witnessesOffBootVSpaceRoot (platform := platform)
   rw [h] at hAll
   simpa only [Option.all_some, Bool.and_eq_true, bne_iff_ne, ne_eq] using hAll
+
+/-- PR #889 review round 5: the witnesses the binding's labeling declares are
+    its source's — so a binding's witness obligation, stated on the source, is
+    a fact about what the boot installs. -/
+theorem PlatformBinding.labeling_separatedThreads [PlatformBinding platform] :
+    (PlatformBinding.labeling (platform := platform)).separatedThreads =
+      some ((PlatformBinding.deploymentLabeling (platform := platform)).separatedLower,
+        (PlatformBinding.deploymentLabeling (platform := platform)).separatedUpper) := rfl
 
 end SeLe4n.Platform

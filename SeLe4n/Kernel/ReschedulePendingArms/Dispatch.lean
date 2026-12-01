@@ -2207,6 +2207,12 @@ theorem dispatchWithCapChecked_stepCovers (e : CoreId) {ctx : LabelingContext}
 
 /-! ### The checked syscall dispatch -/
 
+theorem syscallResolveCap_state {gate : SyscallGate} {st st' : SystemState} {cap : Capability}
+    (h : syscallResolveCap gate st = .ok (cap, st')) : st' = st := by
+  unfold syscallResolveCap at h
+  repeat' split at h
+  all_goals first | (cases h; done) | (cases h; rfl)
+
 /-- **The checked dispatch covers** on the executing core: the capability
 resolution reads, the routed arm covers, and the taint pass writes the taint
 ledger alone.  The yield's charge may release a ready refill (WS-ZA ZA6.4), so it

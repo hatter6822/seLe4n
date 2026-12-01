@@ -590,6 +590,9 @@ variable (st : SystemState) (w s : ThreadId)
   (congrArg SystemState.scheduler (linkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem linkReplyWaiter_machine : (st.linkReplyWaiter w s).machine = st.machine :=
   (congrArg SystemState.machine (linkReplyWaiter_eq_objects st w s) :)
+
+@[simp] theorem linkReplyWaiter_cdt : (st.linkReplyWaiter w s).cdt = st.cdt :=
+  (congrArg SystemState.cdt (linkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem linkReplyWaiter_lifecycle : (st.linkReplyWaiter w s).lifecycle = st.lifecycle :=
   (congrArg SystemState.lifecycle (linkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem linkReplyWaiter_objectIndex : (st.linkReplyWaiter w s).objectIndex = st.objectIndex :=
@@ -631,6 +634,28 @@ theorem mapTcbInPlace_runQueueRefined_of_runLinks (st : SystemState) (t : Thread
       rw [runLinkOn_mapTcbInPlace_map st t g c id (fun tcb => hg tcb c) rfl x]
       try (split <;> rfl))
     rfl rfl h
+
+theorem updateTcbAtCode_runQueueRefined_of_runLinks (st : SystemState) (k : Nat)
+    {g : TCB → TCB} (hg : ∀ x c, (g x).runLinkOn c = x.runLinkOn c)
+    (h : st.runQueueRefined) : (st.updateTcbAtCode k g).runQueueRefined := by
+  unfold updateTcbAtCode; split
+  · exact h
+  · exact mapTcbInPlace_runQueueRefined_of_runLinks _ _ hg h
+
+theorem linkReplyWaiter_runQueueRefined (st : SystemState) (w s : ThreadId)
+    (h : st.runQueueRefined) : (st.linkReplyWaiter w s).runQueueRefined := by
+  unfold linkReplyWaiter; dsimp only
+  exact mapTcbInPlace_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl)
+    (updateTcbAtCode_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl)
+      (mapTcbInPlace_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl) h))
+
+theorem unlinkReplyWaiter_runQueueRefined (st : SystemState) (w s : ThreadId)
+    (h : st.runQueueRefined) : (st.unlinkReplyWaiter w s).runQueueRefined := by
+  unfold unlinkReplyWaiter; dsimp only
+  exact mapTcbInPlace_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl)
+    (mapTcbInPlace_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl)
+      (updateTcbAtCode_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl)
+        (updateTcbAtCode_runQueueRefined_of_runLinks _ _ (fun _ _ => rfl) h)))
 
 end SeLe4n.Model.SystemState
 

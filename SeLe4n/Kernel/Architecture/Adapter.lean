@@ -72,6 +72,42 @@ def adapterReadMemory
     else
       .error (mapAdapterError .unsupportedBinding)
 
+theorem adapterAdvanceTimer_error_invalidContext
+    (contract : RuntimeBoundaryContract)
+    (st : SystemState) :
+    adapterAdvanceTimer contract 0 st = .error (mapAdapterError .invalidContext) := by
+  simp [adapterAdvanceTimer]
+
+theorem adapterAdvanceTimer_error_unsupportedBinding
+    (contract : RuntimeBoundaryContract)
+    (ticks : Nat)
+    (st : SystemState)
+    (hTicks : ticks ≠ 0)
+    (hReject : ¬ contract.timerMonotonic st (advanceTimerState ticks st)) :
+    adapterAdvanceTimer contract ticks st = .error (mapAdapterError .unsupportedBinding) := by
+  simp [adapterAdvanceTimer, hTicks, hReject]
+
+theorem adapterWriteRegister_error_unsupportedBinding
+    (contract : RuntimeBoundaryContract)
+    (reg : SeLe4n.RegName)
+    (value : UInt64)
+    (st : SystemState)
+    (hReject : ¬ contract.registerContextStable st (writeRegisterState reg value st)) :
+    adapterWriteRegister contract reg value st = .error (mapAdapterError .unsupportedBinding) := by
+  simp [adapterWriteRegister, hReject]
+
+theorem adapterReadMemory_error_unsupportedBinding
+    (contract : RuntimeBoundaryContract)
+    (addr : SeLe4n.PAddr)
+    (st : SystemState)
+    (hDeny : ¬ contract.memoryAccessAllowed st addr) :
+    adapterReadMemory contract addr st = .error (mapAdapterError .unsupportedBinding) := by
+  simp [adapterReadMemory, hDeny]
+
+-- ============================================================================
+-- X1-F: Context-switch atomic operation
+-- ============================================================================
+
 -- ============================================================================
 -- X1-F: Context-switch atomic operation
 -- ============================================================================
@@ -136,5 +172,28 @@ def adapterContextSwitch
       .ok ((), st')
     else
       .error (mapAdapterError .unsupportedBinding)
+
+/-- X1-F: Context-switch error when contract rejects the transition. -/
+theorem adapterContextSwitch_error_unsupportedBinding
+    (contract : RuntimeBoundaryContract)
+    (newTid : SeLe4n.ThreadId) (newRegs : SeLe4n.RegisterFile)
+    (st : SystemState)
+    (hReject : ¬ contract.registerContextStable st (contextSwitchState newTid newRegs st)) :
+    adapterContextSwitch contract newTid newRegs st =
+      .error (mapAdapterError .unsupportedBinding) := by
+  simp [adapterContextSwitch, hReject]
+
+theorem adapterReadMemory_ok_returns_machine_byte
+    (contract : RuntimeBoundaryContract)
+    (addr : SeLe4n.PAddr)
+    (st st' : SystemState)
+    (byte : UInt8)
+    (hStep : adapterReadMemory contract addr st = .ok (byte, st')) :
+    st' = st ∧ byte = SeLe4n.readMem st.machine addr := by
+  by_cases hAllow : contract.memoryAccessAllowed st addr
+  · simp [adapterReadMemory, hAllow] at hStep
+    rcases hStep with ⟨hByte, hSt⟩
+    exact ⟨hSt.symm, hByte.symm⟩
+  · simp [adapterReadMemory, hAllow] at hStep
 
 end SeLe4n.Kernel.Architecture

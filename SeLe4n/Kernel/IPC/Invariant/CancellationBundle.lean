@@ -284,6 +284,59 @@ theorem cancelIpcBlocking_preserves_ipcInvariantFull
 -- §4  The lift to the cross-core composite
 -- ============================================================================
 
+/-- **WS-RR RR8.10 — the payoff**: the **cross-core** cancellation preserves
+`ipcInvariantFull`, on every arm.
+
+The transition the live `.tcbSuspend` dispatch runs, and the second half of the
+RR7.22 residual.  Its premises are the teardown's and nothing more: the three
+scheduler steps the composite adds over `cancelIpcBlocking` write only run-queue
+links in TCBs and scheduler state, and no conjunct of the bundle reads either
+(`v0.36.136` retired the one that read the boot core's run queue), so objects
+unchanged off the scheduler links (`cancelIpcBlockingOnCore_objectsAgreeOffSchedulerLinks`,
+which is where the three steps' object frames already compose) is the whole
+argument. -/
+theorem cancelIpcBlockingOnCore_preserves_ipcInvariantFull
+    (victim : SeLe4n.ThreadId) (tcb : TCB) (executingCore : CoreId) (st : SystemState)
+    (hObjInv : st.objects.invExt) (hLookup : lookupTcb st victim = some tcb)
+    (hBundle : ipcInvariantFull st) (hAllBudgetsNone : allTimeoutBudgetsNone st)
+    (hArms : cancelIpcBlockingArmPremises st victim tcb) :
+    ipcInvariantFull (cancelIpcBlockingOnCore victim tcb executingCore st).1 :=
+  ipcInvariantFull_of_objectsAgreeOffSchedulerLinks
+    (cancelIpcBlockingOnCore_objectsAgreeOffSchedulerLinks victim tcb executingCore st)
+    (cancelIpcBlocking_preserves_ipcInvariantFull st victim tcb hObjInv hLookup
+      hBundle hAllBudgetsNone hArms)
+
+-- ============================================================================
+-- §4  WS-RR RR8.11 — the composite establishes the SM5.H replenish-affinity
+--     invariant
+-- ============================================================================
+--
+-- **`v0.35.166`: seven of this section's frames moved out, and the reason is a
+-- layering fact rather than tidiness.**  This module is downstream of the
+-- destroy path (`Lifecycle/Operations/CleanupPreservation.lean`) *and* of the
+-- retype wrapper, so a frame written `private` here is invisible to the retype's
+-- own reservation theorems — which is precisely why register row 63 could not be
+-- stated until now.  Each one is public and beside the fact its proof rests on:
+--
+--   * `SystemState.getSchedContext?_eq_of_kind_iff` and
+--     `SystemState.map_tcbField_eq_of_refines` → `Model/State.lean`, beside
+--     `getSchedContext?_eq_some_iff` / `getTcb?_eq_some_iff`, whose unfolding is
+--     the whole of each proof.  Both are generic bridges between the kind
+--     biconditionals the store's frames produce and the typed readings the
+--     invariants read, so their owner is the accessor, not this bundle.
+--   * `spliceOutMidQueueNode_placement_frame` → `CleanupPreservation.lean`,
+--     beside `spliceOutMidQueueNode_tcb_lookup` / `_tcb_backward`.
+--   * `removeFromAllEndpointQueues_getSchedContext?_eq` / `_placement_frame` →
+--     `Lifecycle/Invariant/CancellationQueueShape.lean`, beside
+--     `removeFromAllEndpointQueues_nonEndpoint`.
+--   * `removeFromNotificationWaitQueue_getSchedContext?_eq` /
+--     `_placement_frame` (and the `Option`-level `_getTcb?_eq` the second is one
+--     consequence of) → `Lifecycle/Invariant/CancellationNotificationShape.lean`,
+--     beside `removeFromNotificationWaitQueue_nonNotification`.
+--
+-- Nothing below changed but the names; the frames this section keeps are the
+-- ones whose subjects are cancellation-path steps and have no second asker.
+
 -- ============================================================================
 -- §4  WS-RR RR8.11 — the composite establishes the SM5.H replenish-affinity
 --     invariant
@@ -1117,9 +1170,51 @@ theorem cancelIpcBlockingMigrated_establishes_replenishQueueAffinityConsistent_s
 -- the reclaim's deschedule step has the same frame beside its definition
 -- (`descheduleUnboundHolder_replenishQueueOnCore`, `Lifecycle/Suspend.lean`).
 
+/-- **WS-RR RR8.11: the cross-core cancellation composite establishes the SM5.H
+replenish-affinity invariant.**
+
+The lift adds nothing, for the same reason RR8.10's bundle lift adds no premise:
+the two scheduler steps the composite performs over the settled teardown — the
+reclaim's holder deschedule and the victim's placement removal — write run queues
+and current slots, which the invariant does not read, and no object at all, so
+all three of its readings are the settled teardown's. -/
+theorem cancelIpcBlockingOnCore_establishes_replenishQueueAffinityConsistent_smp
+    (victim : SeLe4n.ThreadId) (tcb : TCB) (executingCore : CoreId) (st : SystemState)
+    (hInv : st.objects.invExt) (hRef : st.releaseQueueRefined)
+    (hCons : replenishQueueAffinityConsistent_smp st) :
+    replenishQueueAffinityConsistent_smp
+      (cancelIpcBlockingOnCore victim tcb executingCore st).1 := by
+  have hBase := cancelIpcBlockingMigrated_establishes_replenishQueueAffinityConsistent_smp
+    victim tcb st hInv hRef hCons
+  rw [cancelIpcBlockingOnCore_state_eq]
+  unfold cancelIpcBlockingReclaimed
+  refine (replenishQueueAffinityConsistent_smp_congr (fun c => ?_) (fun scId₀ => ?_)
+    (fun tid => ?_)).mpr hBase
+  · rw [descheduleAtPlacement_replenishQueueOnCore,
+      descheduleUnboundHolder_replenishQueueOnCore]
+  · rw [(descheduleAtPlacement_objectsAgreeOffRunLinks _ _).getSchedContext?,
+      (descheduleUnboundHolder_objectsAgreeOffRunLinks _ _ _ _).getSchedContext?]
+  · rw [descheduleAtPlacement_determineTargetCore,
+      descheduleUnboundHolder_determineTargetCore]
+
 section SuspendPayoff
 open SeLe4n.Kernel.Concurrency
 open SeLe4n.Kernel.Lifecycle.Suspend
+
+/-- The suspend's teardown leaves an active victim runnable: the cancellation
+makes it `.ready` (`cancelIpcBlocking_victim_ready`) and blocks or suspends no
+thread, and the reclaim moves only run-queue links. -/
+theorem cancelIpcBlockingReclaimed_victim_runnable (st : SystemState) (v : SeLe4n.ThreadId)
+    (tcbV : TCB) (hInv : st.objects.invExt) (hNR : v.isReserved = false)
+    (hT : st.getTcb? v = some tcbV) (hA : tcbV.threadState ≠ .Inactive) :
+    (cancelIpcBlockingReclaimed v tcbV st).runnable v := by
+  have hLookup : lookupTcb st v = some tcbV := by simp [lookupTcb, hNR, hT]
+  obtain ⟨z, hz, hzA⟩ := (cancelIpcBlocking_stateMono st v tcbV hInv).activeAt ⟨tcbV, hT, hA⟩
+  have hzR := cancelIpcBlocking_victim_ready st v tcbV hInv hLookup z
+    ((SystemState.getTcb?_eq_some_iff _ _ _).mp hz)
+  exact (SystemState.StateMono.of_agreeOffRunLinks
+    (cancelIpcBlockingReclaimed_objectsAgreeOffRunLinks v tcbV st)).runnable
+    ⟨z, by rw [cancelIpcBlockingMigrated_getTcb?]; exact hz, hzR, hzA⟩
 
 end SuspendPayoff
 

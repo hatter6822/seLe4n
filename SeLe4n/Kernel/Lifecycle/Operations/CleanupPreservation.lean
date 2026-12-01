@@ -916,6 +916,49 @@ theorem spliceOutMidQueueNode_eq_self_of_lookupTcb_none
   unfold spliceOutMidQueueNode
   rw [h]
 
+/-- WS-SM SM6.E: the endpoint sweep never materialises a TCB at the swept
+thread's key — when the key holds no TCB before the sweep, it holds no TCB
+afterwards (the splice is guarded to the identity and every fold step writes
+an `.endpoint` value). -/
+theorem removeFromAllEndpointQueues_no_tcb
+    (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt)
+    (hNo : ∀ t : TCB, st.objects[tid.toObjId]? ≠ some (.tcb t)) :
+    (removeFromAllEndpointQueues st tid).objects.invExt
+    ∧ ∀ t : TCB,
+      (removeFromAllEndpointQueues st tid).objects[tid.toObjId]? ≠ some (.tcb t) := by
+  have hSplice : spliceOutMidQueueNode st tid = st :=
+    spliceOutMidQueueNode_eq_self_of_lookupTcb_none st tid
+      (lookupTcb_eq_none_of_no_tcb st tid hNo)
+  unfold removeFromAllEndpointQueues
+  rw [hSplice]
+  exact SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_lookup st.objects st _
+    (fun acc => acc.objects.invExt ∧ ∀ t : TCB,
+      acc.objects[tid.toObjId]? ≠ some (.tcb t))
+    hInv
+    ⟨hInv, hNo⟩
+    (fun acc x v _ hAcc => by
+      obtain ⟨hAccInv, hNoT⟩ := hAcc
+      split
+      · -- write-set-honest sweep (PR #831 review 4): the insert arm is
+        -- guarded; the untouched arm is the identity.
+        split
+        · split
+          · refine ⟨SystemState.rewriteObject_preserves_objects_invExt _ _ _ _ hAccInv,
+              fun t h => ?_⟩
+            by_cases hx : x = tid.toObjId
+            · -- The swept key itself is rewritten in its own kind — not to a TCB.
+              subst hx
+              have hclash := (SystemState.rewriteObject_objects_self
+                acc tid.toObjId _ _ hAccInv).symm.trans h
+              injection hclash with hclash
+              injection hclash
+            · exact hNoT t ((SystemState.rewriteObject_objects_ne
+                acc x tid.toObjId _ _ hx hAccInv).symm.trans h)
+          · exact ⟨hAccInv, hNoT⟩
+        · exact ⟨hAccInv, hNoT⟩
+      · exact ⟨hAccInv, hNoT⟩)
+
 /-- WS-SM SM6.E: the notification unlink never materialises a TCB at a key
 that held none — its TCB writes are in-place link rewrites. -/
 theorem removeFromNotificationWaitQueue_no_tcb
@@ -1071,6 +1114,29 @@ theorem spliceOutMidQueueNode_preserves_ipcInvariant
                case tcb nextTcb =>
                  exact ipcInvariant_insert_tcb st nextTid.toObjId _ hInv hIpc
                all_goals exact hIpc)
+
+/-- WS-SM SM6.E: the endpoint sweep preserves `ipcInvariant` — the splice
+writes `.tcb` values and every fold step writes an `.endpoint` value. -/
+theorem removeFromAllEndpointQueues_preserves_ipcInvariant
+    (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) (hIpc : ipcInvariant st) :
+    ipcInvariant (removeFromAllEndpointQueues st tid) := by
+  have hInvS := spliceOutMidQueueNode_preserves_objects_invExt st tid hInv
+  have hIpcS := spliceOutMidQueueNode_preserves_ipcInvariant st tid hInv hIpc
+  unfold removeFromAllEndpointQueues
+  exact (SeLe4n.Kernel.RobinHood.RHTable.fold_preserves
+    (spliceOutMidQueueNode st tid).objects (spliceOutMidQueueNode st tid) _
+    (fun acc => acc.objects.invExt ∧ ipcInvariant acc)
+    ⟨hInvS, hIpcS⟩
+    (fun acc _ _ hAcc => by
+      split
+      · split
+        · split
+          · exact ⟨SystemState.rewriteObject_preserves_objects_invExt _ _ _ _ hAcc.1,
+              ipcInvariant_insert_endpoint acc _ _ hAcc.1 hAcc.2⟩
+          · exact hAcc
+        · exact hAcc
+      · exact hAcc)).2
 
 /-- WS-SM SM6.E: the notification unlink preserves `ipcInvariant` — its one
 notification rewrite is well formed from the source's
@@ -1607,6 +1673,16 @@ theorem releaseSchedContextBinding_preserves_replenishQueueAffinityConsistent_sm
         dsimp only
         rw [SchedContextOps.purgeReplenishment_getTcb?]
 
+/-- After cleanup, the cleaned thread is not in the run queue (the sweep is the
+cleanup's first step, so the agreement is read on its input). -/
+theorem cleanupTcbReferences_removes_from_runnable
+    (st : SystemState) (tid : SeLe4n.ThreadId) (hR : st.runQueueRefined) :
+    ¬(tid ∈ ((cleanupTcbReferences st tid).scheduler.runQueueOnCore bootCoreId)) := by
+  unfold cleanupTcbReferences
+  rw [removeFromNotificationWaitQueue_scheduler_eq]
+  rw [removeFromAllEndpointQueues_scheduler_eq]
+  exact removeRunnableFromAllCores_not_mem st tid bootCoreId hR
+
 /-- WS-H2/A-11: Splice every slot of a CNode being replaced out of the
     derivation tree (`spliceDeletedCdtNode`, the delete's own tree step), so no
     edge outlives the CNode: each slot's children are derived from its parent
@@ -1984,6 +2060,28 @@ theorem lifecyclePreRetypeCleanup_reply_refuses_live_stack_frame
   unfold lifecyclePreRetypeCleanup
   simp only [hNotFree, Bool.not_false, Bool.true_or, if_true]
 
+/-- The linked forms of the guard: a `prev` link alone, or a `next` link alone,
+each refuses the retype. -/
+theorem lifecyclePreRetypeCleanup_reply_refuses_prev_link
+    (st : SystemState) (target : SeLe4n.ObjId) (r : Reply) (newObj : KernelObject)
+    (hPrev : r.prev.isSome = true) :
+    lifecyclePreRetypeCleanup st target (.reply r) newObj = .error .revocationRequired :=
+  lifecyclePreRetypeCleanup_reply_refuses_live_stack_frame st target r newObj (by
+    unfold Reply.isFree
+    cases hp : r.prev with
+    | none => rw [hp] at hPrev; cases hPrev
+    | some _ => simp)
+
+theorem lifecyclePreRetypeCleanup_reply_refuses_next_link
+    (st : SystemState) (target : SeLe4n.ObjId) (r : Reply) (newObj : KernelObject)
+    (hNext : r.next.isSome = true) :
+    lifecyclePreRetypeCleanup st target (.reply r) newObj = .error .revocationRequired :=
+  lifecyclePreRetypeCleanup_reply_refuses_live_stack_frame st target r newObj (by
+    unfold Reply.isFree
+    cases hn : r.next with
+    | none => rw [hn] at hNext; cases hNext
+    | some _ => simp)
+
 /-- **WS-OD OD5.4: a scheduling context that heads a reply stack cannot be
 retyped either.**
 
@@ -2031,6 +2129,16 @@ wrapper by `unfold`. -/
     lifecycleCleanupPipeline st target currentObj newObj
       = lifecyclePreRetypeCleanup st target currentObj newObj := rfl
 
+/-- Pre-retype cleanup only removes elements from the flat list, never adds. -/
+theorem cleanupTcbReferences_flat_subset
+    (st : SystemState) (tid x : SeLe4n.ThreadId)
+    (h : x ∈ ((cleanupTcbReferences st tid).scheduler.runQueueOnCore bootCoreId).toList) :
+    x ∈ (st.scheduler.runQueueOnCore bootCoreId).toList := by
+  unfold cleanupTcbReferences at h
+  rw [removeFromNotificationWaitQueue_scheduler_eq] at h
+  rw [removeFromAllEndpointQueues_scheduler_eq] at h
+  exact removeRunnableFromAllCores_toList_subset st tid x bootCoreId h
+
 /-- CDT cleanup preserves the scheduler. -/
 theorem detachCNodeSlots_scheduler_eq
     (st : SystemState) (cnodeId : SeLe4n.ObjId) (cn : CNode) :
@@ -2059,6 +2167,29 @@ theorem cleanupTcbReferences_scheduler_eq_removeRunnableFromAllCores
   rw [removeFromNotificationWaitQueue_scheduler_eq]
   exact removeFromAllEndpointQueues_scheduler_eq (removeRunnableFromAllCores st tid) tid
 
+/-- **WS-SM SM8.B (PR #861 review round 40): the destroyed-remote-current case
+is unreachable.**
+
+A separate finding asked for a `.reschedule` SGI when a retype destroys a TCB
+that is current on a **remote** core: the sweep clears that core's slot, the
+object then stops being a TCB, and `crossCoreSgiBody` — which opens by matching
+the post-state object against a TCB — re-derives nothing, leaving the remote
+processor running scrubbed storage.
+
+The round-39 guard closes it by construction rather than by adding a rule: the
+cleanup rejects a target current on **any** core, so no retype ever reaches a
+state in which a remote core's current slot held the destroyed thread.  Stated
+as a theorem because "unreachable" is exactly the kind of claim that rots — if
+the guard is ever narrowed to the executing core, this stops compiling. -/
+theorem lifecyclePreRetypeCleanup_rejects_current_anywhere
+    (st : SystemState) (target : SeLe4n.ObjId) (tcb : TCB) (newObj : KernelObject)
+    (c : SeLe4n.Kernel.Concurrency.CoreId)
+    (hCur : st.scheduler.currentOnCore c = some tcb.tid) :
+    lifecyclePreRetypeCleanup st target (.tcb tcb) newObj = .error .revocationRequired := by
+  unfold lifecyclePreRetypeCleanup
+  simp only []
+  rw [if_pos (by simp [threadHeldOnSomeCore, (threadCurrentOnSomeCore_iff st tcb.tid).mpr ⟨c, hCur⟩])]
+
 /-- WS-SM SM8.B.2: the TCB reference scrub writes no register bank.
 
 The `machine` companion of `cleanupTcbReferences_scheduler_eq_removeRunnableFromAllCores`.
@@ -2072,6 +2203,95 @@ theorem cleanupTcbReferences_machine_eq
   unfold cleanupTcbReferences
   rw [removeFromNotificationWaitQueue_machine_eq,
       removeFromAllEndpointQueues_machine_eq, removeRunnableFromAllCores_machine]
+
+/-- Pre-retype cleanup flat list subset: any element in the post-cleanup flat
+    list was in the pre-cleanup flat list. AJ1-A (M-14): conditional on `.ok`. -/
+theorem lifecyclePreRetypeCleanup_flat_subset
+    (st stClean : SystemState) (target : SeLe4n.ObjId)
+    (currentObj newObj : KernelObject) (x : SeLe4n.ThreadId)
+    (hOk : lifecyclePreRetypeCleanup st target currentObj newObj = .ok stClean)
+    (h : x ∈ (stClean.scheduler.runQueueOnCore bootCoreId).toList) :
+    x ∈ (st.scheduler.runQueueOnCore bootCoreId).toList := by
+  cases currentObj with
+  | tcb tcb =>
+    -- Unfold with known currentObj = .tcb tcb
+    simp only [lifecyclePreRetypeCleanup] at hOk
+    -- Round 39: the running-target rejection is vacuous on the `.ok` path.
+    rw [if_neg (by
+      intro hRun
+      rw [if_pos hRun] at hOk
+      exact absurd hOk (by simp))] at hOk
+    -- The inner match is the reservation arm; the outer match dispatches on
+    -- its result.
+    cases hArm : cancelDonationArmOnCore st tcb.tid tcb with
+    | error e => rw [hArm] at hOk; contradiction
+    | ok stArm =>
+      rw [hArm] at hOk
+      -- `v0.35.164`: the arm may purge or migrate a replenish queue, never a run
+      -- queue (`cancelDonationArmOnCore_runQueue_current_eq`), which is all the
+      -- boot-core flat list below reads.
+      have hArmRQ : stArm.scheduler.runQueueOnCore bootCoreId
+          = st.scheduler.runQueueOnCore bootCoreId :=
+        (cancelDonationArmOnCore_runQueue_current_eq st stArm tcb.tid tcb bootCoreId hArm).1
+      -- PR #822 review: with the reservation ended, the final `.tcb` arm rejects a
+      -- TCB still holding a reply link (`.error`, vacuous on `.ok`); reduce the
+      -- reject-`if` away on the `.ok` path and finish the cleanup-identity proof.
+      simp only [] at hOk
+      have hRO : (tcb.replyObject.isSome || tcb.replyWaitersHeadCode != 0) = false := by
+        cases hr : (tcb.replyObject.isSome || tcb.replyWaitersHeadCode != 0) with
+        | false => rfl
+        | true => rw [if_pos hr] at hOk; exact absurd hOk (by simp)
+      rw [if_neg (by simp only [hRO]; exact Bool.false_ne_true)] at hOk
+      injection hOk with hOk; subst hOk
+      rw [detachTcbSlots_scheduler_eq, SystemState.cancelYieldTo_scheduler,
+        cleanupTcbReferences_scheduler_eq_removeRunnableFromAllCores] at h
+      -- Take the sweep off first (it handles its own per-core guard), then
+      -- collapse the run-queue-preserving prefix.
+      have hSub := removeRunnableFromAllCores_toList_subset _ tcb.tid x bootCoreId h
+      rw [SystemState.completeHeldYield_scheduler, hArmRQ] at hSub
+      exact hSub
+  | cnode cn =>
+    simp only [lifecyclePreRetypeCleanup] at hOk
+    -- The guard rejects (vacuous on the `.ok` path); past it the state is the
+    -- detached one, whose scheduler is framed.
+    split at hOk
+    · exact absurd hOk (by simp)
+    · injection hOk with hOk; subst hOk
+      have hSched := detachCNodeSlots_scheduler_eq st target cn
+      rw [show ((detachCNodeSlots st target cn).scheduler.runQueueOnCore bootCoreId).toList =
+            (st.scheduler.runQueueOnCore bootCoreId).toList from by rw [hSched]] at h
+      exact h
+  | endpoint _ =>
+    simp only [lifecyclePreRetypeCleanup] at hOk
+    injection hOk with hOk; subst hOk; exact h
+  | notification _ =>
+    simp only [lifecyclePreRetypeCleanup] at hOk
+    injection hOk with hOk; subst hOk; exact h
+  | untyped _ | vspaceRoot _ =>
+    -- `v0.36.35`: a VSpace root is refused too (vacuous on `.ok`).
+    -- WS-BP BP7.1 slice 4: an untyped target is refused (vacuous on `.ok`).
+    simp [lifecyclePreRetypeCleanup] at hOk
+  | schedContext _ =>
+    -- WS-OD OD5.4: a context that heads a reply stack errors (vacuous on `.ok`).
+    -- `v0.35.165`: one that heads none releases the binding it still holds, and
+    -- that step writes one TCB, one core's replenish queue and the index — no
+    -- run queue on any core (`releaseSchedContextBinding_runQueueOnCore`).
+    simp only [lifecyclePreRetypeCleanup] at hOk
+    split at hOk
+    · cases hOk
+    · injection hOk with hOk; subst hOk
+      rw [SystemState.completeYieldFrom_scheduler, releaseSchedContextBinding_runQueueOnCore] at h
+      exact h
+  | reply r =>
+    -- WS-SM SM6.D (PR #822 review): an in-use reply errors (vacuous on `.ok`);
+    -- a free reply is a scheduler-identity cleanup like the kinds above.
+    simp only [lifecyclePreRetypeCleanup] at hOk
+    split at hOk
+    · cases hOk
+    · injection hOk with hOk; subst hOk; exact h
+  | frame _ | pageTable _ =>
+    -- WS-BP BP7.1: a frame target is refused (vacuous on `.ok`).
+    simp [lifecyclePreRetypeCleanup] at hOk
 
 /-- WS-SM SM7.B: the pre-retype cleanup pipeline never touches the
 TLB-shootdown state — every step (the reservation arm: an unbind or a
@@ -2294,6 +2514,17 @@ theorem queueNeighbourPatch_sameTaintWords (objs : RHTable SeLe4n.ObjId KernelOb
   · split
     · next t hAt => exact .insert_tcb hInv hAt (hU t)
     · exact .refl _
+
+/-- WS-ZA ZA5.11: the mid-queue splice keeps every slot's taint words. -/
+theorem spliceOutMidQueueNode_sameTaintWords (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) :
+    SameTaintWords st.objects (spliceOutMidQueueNode st tid).objects := by
+  rw [spliceOutMidQueueNode_eq_patches]
+  split
+  · exact .refl _
+  · rename_i tcb _
+    exact (queueNeighbourPatch_sameTaintWords _ _ _ hInv).trans
+      (queueNeighbourPatch_sameTaintWords _ _ _ (queueNeighbourPatch_invExt _ _ _ hInv))
 
 /-- A neighbour patch installs only TCBs, so a non-TCB reading is the input's,
 in both directions. -/
@@ -3491,5 +3722,18 @@ theorem removeFromBlockingEndpoint_tcb_source (st : SystemState) (tid : SeLe4n.T
       have := (SystemState.rewriteObject_objects_self _ e _ _ hExt).symm.trans h
       cases this
     · rwa [SystemState.rewriteObject_objects_ne _ _ _ _ _ hNe hExt] at h
+
+/-- An endpoint reading after the targeted dequeue had an endpoint at the same
+key before it. -/
+theorem removeFromBlockingEndpoint_endpoint_source (st : SystemState) (tid : SeLe4n.ThreadId)
+    (e : SeLe4n.ObjId) (hExt : (spliceOutMidQueueNode st tid).objects.invExt)
+    (k : SeLe4n.ObjId) (ep : Endpoint)
+    (h : (removeFromBlockingEndpoint st tid e).objects[k]? = some (.endpoint ep)) :
+    ∃ ep0, (spliceOutMidQueueNode st tid).objects[k]? = some (.endpoint ep0) := by
+  rcases removeFromBlockingEndpoint_cases st tid e with hc | ⟨ep1, hA, hE, hc⟩ <;> rw [hc] at h
+  · exact ⟨ep, h⟩
+  · by_cases hNe : e = k
+    · subst hNe; exact ⟨ep1, hE⟩
+    · rw [SystemState.rewriteObject_objects_ne _ _ _ _ _ hNe hExt] at h; exact ⟨ep, h⟩
 
 end SeLe4n.Kernel

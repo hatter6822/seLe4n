@@ -149,6 +149,12 @@ theorem resolveFaultHandler_none_of_noHandler (st : SystemState)
     resolveFaultHandler st tid = .error (.failedLookup false (.missingCapability 0)) := by
   simp [resolveFaultHandler, hTcb, hNone]
 
+/-- WS-RR RR4.10: nor does a thread that is not a TCB at all. -/
+theorem resolveFaultHandler_none_of_noThread (st : SystemState)
+    (tid : SeLe4n.ThreadId) (hNone : st.getTcb? tid = none) :
+    resolveFaultHandler st tid = .error .objectNotFound := by
+  simp [resolveFaultHandler, hNone]
+
 /-- WS-RR RR4.7/RR4.8 (**inversion**): everything a successful resolution
 guarantees, established once.  Stated over the *result* rather than over the
 branch that produced it, so a caller cannot reach a delivery through an arm
@@ -224,6 +230,27 @@ def recordPendingFault (st : SystemState) (tid : SeLe4n.ThreadId)
 -- that reads no staged surface belongs beside that transition, where the
 -- production bundle lifts can cite it.
 
+/-- WS-RR RR4.17: `recordPendingFault` preserves the object-store invariant —
+one `insert` of a well-typed TCB. -/
+theorem recordPendingFault_preserves_objects_invExt
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tf : ThreadFault)
+    (hObjInv : st.objects.invExt) :
+    (recordPendingFault st tid tf).objects.invExt := by
+  unfold recordPendingFault
+  exact SystemState.updateTcb_preserves_objects_invExt _ _ _ hObjInv
+
+/-- **WS-RR RR8.16** (`v0.35.200`): recording a fault is a `kindPreservingWrite`
+and writes neither derivation table — `updateTcb`'s own facts. -/
+theorem recordPendingFault_kindPreservingWrite (st : SystemState)
+    (tid : SeLe4n.ThreadId) (tf : ThreadFault) (hObjInv : st.objects.invExt) :
+    kindPreservingWrite st (recordPendingFault st tid tf) :=
+  SystemState.updateTcb_kindPreservingWrite st tid _ hObjInv
+
+theorem recordPendingFault_cdt_eq (st : SystemState) (tid : SeLe4n.ThreadId)
+    (tf : ThreadFault) :
+    (recordPendingFault st tid tf).cdt = st.cdt :=
+  SystemState.updateTcb_cdt st tid _
+
 /-- WS-RR RR4.17 (frame): recording a fault is a single TCB write — the
 scheduler is untouched, so a delivery's runnability statement reads through
 it. -/
@@ -286,6 +313,68 @@ def faultAbandon (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
   (removeRunnable st tid).updateTcb tid fun tcb =>
     { tcb.setPendingFault none with threadState := .Inactive }
 
+/-- WS-RR RR4.9 (frame): descheduling and marking a thread `.Inactive` writes
+the run queue and the current slot and nothing else in the scheduler — the
+`.Inactive` store is an object write. -/
+theorem faultSuspend_scheduler_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (faultSuspend st tid).scheduler = (removeRunnable st tid).scheduler := by
+  unfold faultSuspend
+  exact SystemState.updateTcb_scheduler _ _ _
+
+/-- WS-RR RR4.15 (frame): the same for the reply-declined disposition. -/
+theorem faultAbandon_scheduler_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (faultAbandon st tid).scheduler = (removeRunnable st tid).scheduler := by
+  unfold faultAbandon
+  exact SystemState.updateTcb_scheduler _ _ _
+
+/-- `removeRunnable` writes the boot core's run-queue slot to `remove tid`. -/
+@[simp] theorem removeRunnable_runQueueOnCore_self (st : SystemState)
+    (tid : SeLe4n.ThreadId) :
+    (removeRunnable st tid).scheduler.runQueueOnCore bootCoreId
+      = (st.scheduler.runQueueOnCore bootCoreId).remove tid := by
+  simp [removeRunnable]
+
+/-- `removeRunnable` clears the boot core's current slot when it held `tid`. -/
+theorem removeRunnable_currentOnCore_self (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (removeRunnable st tid).scheduler.currentOnCore bootCoreId
+      = if st.scheduler.currentOnCore bootCoreId = some tid then none
+        else st.scheduler.currentOnCore bootCoreId := by
+  simp [removeRunnable]
+
+/-- WS-RR RR4.9: **the suspended thread is out of the run queue and is not
+current** — the half that makes "cannot re-execute the faulting instruction"
+a fact rather than an intention.  Together with `faultSuspend_threadState`
+this is the whole no-handler policy: not runnable, and marked so. -/
+theorem faultSuspend_not_runnable (st : SystemState) (tid : SeLe4n.ThreadId) :
+    tid ∉ (faultSuspend st tid).scheduler.runQueueOnCore bootCoreId ∧
+    (faultSuspend st tid).scheduler.currentOnCore bootCoreId ≠ some tid := by
+  rw [faultSuspend_scheduler_eq]
+  refine ⟨?_, ?_⟩
+  · rw [removeRunnable_runQueueOnCore_self]
+    exact RunQueue.not_mem_remove_self _ tid
+  · rw [removeRunnable_currentOnCore_self]
+    split
+    · simp
+    · assumption
+
+/-- WS-RR RR4.15: and the reply-declined disposition leaves the thread just as
+unrunnable — a handler that says "do not continue" is obeyed. -/
+theorem faultAbandon_not_runnable (st : SystemState) (tid : SeLe4n.ThreadId) :
+    tid ∉ (faultAbandon st tid).scheduler.runQueueOnCore bootCoreId ∧
+    (faultAbandon st tid).scheduler.currentOnCore bootCoreId ≠ some tid := by
+  rw [faultAbandon_scheduler_eq]
+  refine ⟨?_, ?_⟩
+  · rw [removeRunnable_runQueueOnCore_self]
+    exact RunQueue.not_mem_remove_self _ tid
+  · rw [removeRunnable_currentOnCore_self]
+    split
+    · simp
+    · assumption
+
+-- ============================================================================
+-- §4  RR4.15/RR4.16 — installing a restart frame
+-- ============================================================================
+
 -- ============================================================================
 -- §4  RR4.15/RR4.16 — installing a restart frame
 -- ============================================================================
@@ -327,6 +416,11 @@ theorem applyFaultRestart_kindPreservingWrite (st : SystemState)
     (hObjInv : st.objects.invExt) :
     kindPreservingWrite st (applyFaultRestart st faulted frame) :=
   SystemState.updateTcb_kindPreservingWrite st faulted _ hObjInv
+
+theorem applyFaultRestart_cdt_eq (st : SystemState) (faulted : SeLe4n.ThreadId)
+    (frame : Architecture.FaultRestartFrame) :
+    (applyFaultRestart st faulted frame).cdt = st.cdt :=
+  SystemState.updateTcb_cdt st faulted _
 
 /-- WS-RR RR4.15 (frame): installing a restart frame never touches the
 scheduler — it decides *where the thread resumes*, not *whether* it is
@@ -605,6 +699,12 @@ delivery it precedes is what deschedules the thread. -/
     (tid : SeLe4n.ThreadId) (w : FaultRegisterWindow) :
     (writeFaultRegistersToTcb st tid w).scheduler = st.scheduler := by
   unfold writeFaultRegistersToTcb; exact SystemState.updateTcb_scheduler st tid _
+
+/-- A target that is not a TCB is left alone. -/
+theorem writeFaultRegistersToTcb_id_when_not_tcb (st : SystemState)
+    (tid : SeLe4n.ThreadId) (w : FaultRegisterWindow) (hNone : st.getTcb? tid = none) :
+    writeFaultRegistersToTcb st tid w = st := by
+  unfold writeFaultRegistersToTcb; exact SystemState.updateTcb_eq_self_of_none hNone _
 
 /-- The spilled thread's saved context is the spill of what it was. -/
 theorem writeFaultRegistersToTcb_getTcb? (st : SystemState) (tid : SeLe4n.ThreadId)

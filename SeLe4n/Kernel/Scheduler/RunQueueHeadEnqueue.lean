@@ -153,6 +153,21 @@ def runEnqueueHeadOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : SystemState :=
   if st.runEnqueueAdmits c t then st.runEnqueueHeadAdmitted c t p else st
 
+theorem runEnqueueHeadOnCore_of_admits {st : SystemState} {c : CoreId} {t : SeLe4n.ThreadId}
+    (p : SeLe4n.Priority) (h : st.runEnqueueAdmits c t = true) :
+    st.runEnqueueHeadOnCore c t p = st.runEnqueueHeadAdmitted c t p := by
+  unfold runEnqueueHeadOnCore; rw [if_pos h]
+
+theorem runEnqueueHeadOnCore_of_not_admits {st : SystemState} {c : CoreId} {t : SeLe4n.ThreadId}
+    (p : SeLe4n.Priority) (h : st.runEnqueueAdmits c t = false) :
+    st.runEnqueueHeadOnCore c t p = st := by
+  unfold runEnqueueHeadOnCore; rw [if_neg (by simp [h])]
+
+
+-- ============================================================================
+-- Frames
+-- ============================================================================
+
 -- ============================================================================
 -- Frames
 -- ============================================================================
@@ -166,6 +181,12 @@ theorem runPrependLinks_objects_invExt (st : SystemState) (c : CoreId) (t : SeLe
     (st.runPrependLinks c t p).objects.invExt :=
   updateTcbAtCode_objects_invExt _ _ _ (updateTcbAtCode_objects_invExt _ _ _
     (mapTcbInPlace_objects_invExt _ _ _ hInv))
+
+theorem runPrependLinks_objects_invExtK (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (hK : st.objects.invExtK) :
+    (st.runPrependLinks c t p).objects.invExtK :=
+  updateTcbAtCode_objects_invExtK _ _ _ (updateTcbAtCode_objects_invExtK _ _ _
+    (mapTcbInPlace_objects_invExtK _ _ _ hK))
 
 theorem runPrependLinks_objectsAgreeOffRunLinks (st : SystemState) (c : CoreId)
     (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) :
@@ -210,6 +231,15 @@ theorem runEnqueueHeadOnCore_objects_invExt (st : SystemState) (c : CoreId) (t :
     · exact hInv
     · exact runPrependLinks_objects_invExt _ _ _ _ hInv
   · exact hInv
+
+theorem runEnqueueHeadOnCore_objects_invExtK (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (hK : st.objects.invExtK) :
+    (st.runEnqueueHeadOnCore c t p).objects.invExtK := by
+  unfold runEnqueueHeadOnCore; split
+  · rw [runEnqueueHeadAdmitted_objects]; split
+    · exact hK
+    · exact runPrependLinks_objects_invExtK _ _ _ _ hK
+  · exact hK
 
 theorem runEnqueueHeadAdmitted_onlyObjectsSchedulerDiffer (st : SystemState) (c : CoreId)
     (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) :

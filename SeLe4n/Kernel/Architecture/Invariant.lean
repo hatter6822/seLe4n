@@ -260,6 +260,133 @@ structure AdapterProofHooks (contract : RuntimeBoundaryContract) where
       contract.registerContextStable st (contextSwitchState newTid newRegs st) →
       proofLayerInvariantBundle (contextSwitchState newTid newRegs st)
 
+theorem adapterAdvanceTimer_ok_preserves_proofLayerInvariantBundle
+    (contract : RuntimeBoundaryContract)
+    (hooks : AdapterProofHooks contract)
+    (ticks : Nat)
+    (st st' : SystemState)
+    (hInv : proofLayerInvariantBundle st)
+    (hStep : adapterAdvanceTimer contract ticks st = .ok ((), st')) :
+    proofLayerInvariantBundle st' := by
+  by_cases hTicks : ticks = 0
+  · have hErr := adapterAdvanceTimer_error_invalidContext contract st
+    subst ticks
+    rw [hErr] at hStep
+    simp at hStep
+  · by_cases hMono : contract.timerMonotonic st (advanceTimerState ticks st)
+    · simp [adapterAdvanceTimer, hTicks, hMono] at hStep
+      cases hStep
+      exact hooks.preserveAdvanceTimer ticks st hInv hMono hTicks
+    · have hErr :=
+        adapterAdvanceTimer_error_unsupportedBinding contract ticks st hTicks hMono
+      rw [hErr] at hStep
+      simp at hStep
+
+theorem adapterWriteRegister_ok_preserves_proofLayerInvariantBundle
+    (contract : RuntimeBoundaryContract)
+    (hooks : AdapterProofHooks contract)
+    (reg : SeLe4n.RegName)
+    (value : UInt64)
+    (st st' : SystemState)
+    (hInv : proofLayerInvariantBundle st)
+    (hStep : adapterWriteRegister contract reg value st = .ok ((), st')) :
+    proofLayerInvariantBundle st' := by
+  by_cases hStable : contract.registerContextStable st (writeRegisterState reg value st)
+  · simp [adapterWriteRegister, hStable] at hStep
+    cases hStep
+    exact hooks.preserveWriteRegister reg value st hInv hStable
+  · have hErr :=
+      adapterWriteRegister_error_unsupportedBinding contract reg value st hStable
+    rw [hErr] at hStep
+    simp at hStep
+
+theorem adapterReadMemory_ok_preserves_proofLayerInvariantBundle
+    (contract : RuntimeBoundaryContract)
+    (hooks : AdapterProofHooks contract)
+    (addr : SeLe4n.PAddr)
+    (st st' : SystemState)
+    (byte : UInt8)
+    (hInv : proofLayerInvariantBundle st)
+    (hStep : adapterReadMemory contract addr st = .ok (byte, st')) :
+    proofLayerInvariantBundle st' := by
+  rcases adapterReadMemory_ok_returns_machine_byte contract addr st st' byte hStep with ⟨hStEq, _⟩
+  subst st'
+  have hAllow : contract.memoryAccessAllowed st addr := by
+    by_cases hAllowed : contract.memoryAccessAllowed st addr
+    · exact hAllowed
+    · have hErr := adapterReadMemory_error_unsupportedBinding contract addr st hAllowed
+      rw [hErr] at hStep
+      simp at hStep
+  exact hooks.preserveReadMemory addr st hInv hAllow
+
+theorem adapterContextSwitch_ok_preserves_proofLayerInvariantBundle
+    (contract : RuntimeBoundaryContract)
+    (hooks : AdapterProofHooks contract)
+    (newTid : SeLe4n.ThreadId) (newRegs : SeLe4n.RegisterFile)
+    (st st' : SystemState)
+    (hInv : proofLayerInvariantBundle st)
+    (hStep : adapterContextSwitch contract newTid newRegs st = .ok ((), st')) :
+    proofLayerInvariantBundle st' := by
+  by_cases hStable : contract.registerContextStable st (contextSwitchState newTid newRegs st)
+  · simp [adapterContextSwitch, hStable] at hStep
+    cases hStep
+    exact hooks.preserveContextSwitch newTid newRegs st hInv hStable
+  · have hErr :=
+      adapterContextSwitch_error_unsupportedBinding contract newTid newRegs st hStable
+    rw [hErr] at hStep
+    simp at hStep
+
+theorem adapterContextSwitch_error_unsupportedBinding_preserves_proofLayerInvariantBundle
+    (contract : RuntimeBoundaryContract)
+    (newTid : SeLe4n.ThreadId) (newRegs : SeLe4n.RegisterFile)
+    (st : SystemState)
+    (hInv : proofLayerInvariantBundle st)
+    (_hReject : ¬ contract.registerContextStable st (contextSwitchState newTid newRegs st))
+    (_hErr : adapterContextSwitch contract newTid newRegs st =
+      .error (mapAdapterError .unsupportedBinding)) :
+    proofLayerInvariantBundle st :=
+  hInv
+
+theorem adapterAdvanceTimer_error_invalidContext_preserves_proofLayerInvariantBundle
+    (contract : RuntimeBoundaryContract)
+    (st : SystemState)
+    (hInv : proofLayerInvariantBundle st)
+    (_hErr : adapterAdvanceTimer contract 0 st = .error (mapAdapterError .invalidContext)) :
+    proofLayerInvariantBundle st :=
+  hInv
+
+theorem adapterAdvanceTimer_error_unsupportedBinding_preserves_proofLayerInvariantBundle
+    (contract : RuntimeBoundaryContract)
+    (ticks : Nat)
+    (st : SystemState)
+    (hInv : proofLayerInvariantBundle st)
+    (_hTicks : ticks ≠ 0)
+    (_hReject : ¬ contract.timerMonotonic st (advanceTimerState ticks st))
+    (_hErr : adapterAdvanceTimer contract ticks st = .error (mapAdapterError .unsupportedBinding)) :
+    proofLayerInvariantBundle st :=
+  hInv
+
+theorem adapterWriteRegister_error_unsupportedBinding_preserves_proofLayerInvariantBundle
+    (contract : RuntimeBoundaryContract)
+    (reg : SeLe4n.RegName)
+    (value : UInt64)
+    (st : SystemState)
+    (hInv : proofLayerInvariantBundle st)
+    (_hReject : ¬ contract.registerContextStable st (writeRegisterState reg value st))
+    (_hErr : adapterWriteRegister contract reg value st = .error (mapAdapterError .unsupportedBinding)) :
+    proofLayerInvariantBundle st :=
+  hInv
+
+theorem adapterReadMemory_error_unsupportedBinding_preserves_proofLayerInvariantBundle
+    (contract : RuntimeBoundaryContract)
+    (addr : SeLe4n.PAddr)
+    (st : SystemState)
+    (hInv : proofLayerInvariantBundle st)
+    (_hDeny : ¬ contract.memoryAccessAllowed st addr)
+    (_hErr : adapterReadMemory contract addr st = .error (mapAdapterError .unsupportedBinding)) :
+    proofLayerInvariantBundle st :=
+  hInv
+
 /-- WS-E3/H-07: Timer advancement preserves VSpace invariant bundle.
 Timer-only state changes do not affect the object store or ASID table. -/
 private theorem advanceTimerState_preserves_vspaceInvariantBundle
@@ -291,6 +418,22 @@ private theorem contextSwitchState_preserves_vspaceInvariantBundle
     vspaceInvariantBundle (contextSwitchState newTid newRegs st) := by
   rcases hInv with ⟨hUniq, hNonOverlap, hConsist, hWx, hBound, hCrossAsid, hCanonical, hMapWF⟩
   exact ⟨hUniq, hNonOverlap, hConsist, hWx, hBound, hCrossAsid, hCanonical, hMapWF⟩
+
+/-- X1-G: Context-switch preserves `contextMatchesCurrent` when the loaded
+    registers match the new thread's saved context.
+
+    This is the core theorem that makes the atomic context-switch sound: by
+    loading `tcb.registerContext` into `machine.regs` and setting
+    `scheduler.current := some newTid` simultaneously, the register file
+    equality `st'.machine.regs = tcb.registerContext` holds by construction. -/
+theorem contextSwitchState_preserves_contextMatchesCurrent
+    (st : SystemState) (newTid : SeLe4n.ThreadId) (newRegs : SeLe4n.RegisterFile)
+    (tcb : TCB)
+    (hLookup : st.objects[newTid.toObjId]? = some (.tcb tcb))
+    (hRegs : newRegs = tcb.registerContext) :
+    contextMatchesCurrent (contextSwitchState newTid newRegs st) := by
+  simp [contextMatchesCurrent, contextSwitchState,
+    SchedulerState.setCurrentOnCore_currentOnCore_self, hLookup, hRegs]
 
 /-- X1-G: Context-switch preserves `currentThreadValid` when the target
     thread has a valid TCB in the object store. -/
@@ -459,6 +602,12 @@ theorem proofLayerInvariantBundle.bookkeepingAgrees {st : SystemState}
     (h : proofLayerInvariantBundle st) : st.bookkeepingAgrees :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
 
+/-- WS-SX SX8.3: the bundle's 23rd component — a notification and its context
+name each other. -/
+theorem proofLayerInvariantBundle.notificationLinksAgree {st : SystemState}
+    (h : proofLayerInvariantBundle st) : SeLe4n.Kernel.notificationLinksAgree st :=
+  h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+
 /-- WS-UC UC3: in every state the bundle holds of, the object store and the
 ASID table are at least the boot capacity (`bootTableCapacity`): the bookkeeping
 agreement carries it, and no kernel write shrinks a table. -/
@@ -483,6 +632,13 @@ theorem proofLayerInvariantBundle.asidTable_insert_eq_insertNoResize {st : Syste
     (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) :
     st.asidTable.insert a oid = st.asidTable.insertNoResize a oid :=
   st.asidTable_insert_eq_insertNoResize h.tablesPresized hS a oid
+
+/-- **A live state holds at most `maxObjects` objects** (`objectCountBounded`):
+the bookkeeping agreement bounds the index, and the object table holds as many
+objects as the index lists. -/
+theorem proofLayerInvariantBundle.objectCountBounded {st : SystemState}
+    (h : proofLayerInvariantBundle st) : SeLe4n.Model.objectCountBounded st :=
+  h.bookkeepingAgrees.objects_size_le h.2.1.2.2.2.2.1
 
 -- ============================================================================
 -- WS-ZA ZA6.4: the refill guarantees, system-wide
@@ -758,6 +914,39 @@ an `iff`.  A `perCoreTlb` write can of course break that conjunct — proving it
 still holds is the writer's obligation, and the point of this lemma is that it
 is the writer's *only* obligation. -/
 
+/-- The nineteen-conjunct IPC bundle transports across a `perCoreTlb` write. -/
+private theorem ipcInvariantFull_setPerCoreTlb {st : SystemState}
+    {t : Vector TlbState Concurrency.numCores} (h : ipcInvariantFull st) :
+    ipcInvariantFull { st with perCoreTlb := t } := by
+  obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8, c9, c10,
+          c11, c12, c14, c15, c16, c17, c18, c19, c20⟩ := h
+  exact ⟨c1, dualQueueSystemInvariant_of_readViewAgreement (s1 := st)
+           (s2 := { st with perCoreTlb := t }) (.of_getElem_eq (fun _ => rfl)) c2,
+         c3, c4, c5, c6, c7, c8, c9, c10,
+         c11, c12, c14, c15, c16, c17, c18, c19, c20⟩
+
+/-- The cross-subsystem bundle transports; only the service graph and the
+    blocking-chain acyclicity need their congruences. -/
+private theorem crossSubsystemInvariant_setPerCoreTlb {st : SystemState}
+    {t : Vector TlbState Concurrency.numCores} (h : crossSubsystemInvariant st) :
+    crossSubsystemInvariant { st with perCoreTlb := t } := by
+  obtain ⟨d1, d2, d3, d4, d5, d6, d7, d8, d9, d10⟩ := h
+  exact ⟨d1, d2, d3, d4, d5, d6, d7,
+         PriorityInheritance.blockingAcyclic_frame st _ d8
+           (fun tid => PriorityInheritance.blockingServer_congr_objects _ _ tid rfl) rfl,
+         d9, d10⟩
+
+private theorem coreIpcInvariantBundle_setPerCoreTlb {st : SystemState}
+    {t : Vector TlbState Concurrency.numCores} (h : coreIpcInvariantBundle st) :
+    coreIpcInvariantBundle { st with perCoreTlb := t } :=
+  ⟨h.1, h.2.1, ipcInvariantFull_setPerCoreTlb h.2.2⟩
+
+private theorem ipcSchedulerCouplingInvariantBundle_setPerCoreTlb {st : SystemState}
+    {t : Vector TlbState Concurrency.numCores}
+    (h : ipcSchedulerCouplingInvariantBundle st) :
+    ipcSchedulerCouplingInvariantBundle { st with perCoreTlb := t } :=
+  ⟨coreIpcInvariantBundle_setPerCoreTlb h.1, h.2.1, h.2.2.1, h.2.2.2⟩
+
 /-! ### WS-SM SM8.C.8 — `proofLayerInvariantBundle` carriage across an audit-trail write
 
 The same five-lemma shape as the `perCoreTlb` layer above, and for the same
@@ -885,6 +1074,28 @@ theorem proofLayerInvariantBundle_setDeclassificationRefusals (st : SystemState)
          bLifecycle, bService, bVSpace,
          crossSubsystemInvariant_setDeclassificationRefusals bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := st) rfl bNtfn), bPending, bPerCoreTlb,
+         bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩, bNtfnLinks⟩
+
+/-- **WS-SM SM7.F.5**: `proofLayerInvariantBundle` carriage across a write to
+`perCoreTlb`.
+
+Every conjunct but the thirteenth is carried here; the thirteenth reads the
+field being written and is therefore the caller's obligation.  This is the
+general statement for *any* `perCoreTlb` writer — the SM7.F.4 mapping-seam fill
+and the SM7.F.5 access-time fill both discharge it the same way. -/
+theorem proofLayerInvariantBundle_setPerCoreTlb (st : SystemState)
+    (t : Vector TlbState Concurrency.numCores)
+    (h : proofLayerInvariantBundle st)
+    (hPerCoreTlbConsistent :
+      tlbInvalidationConsistent_perCore { st with perCoreTlb := t }) :
+    proofLayerInvariantBundle { st with perCoreTlb := t } := by
+  obtain ⟨bSched, bCap, bCoreIpc, bCoupling, bLifecycle, bService, bVSpace,
+          bCross, bTlb, bSchedExt, bNtfn, bPending, _bPerCoreTlbPre,
+          bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield, bBook, bNtfnLinks⟩ := h
+  exact ⟨bSched, bCap, coreIpcInvariantBundle_setPerCoreTlb bCoreIpc,
+         ipcSchedulerCouplingInvariantBundle_setPerCoreTlb bCoupling,
+         bLifecycle, bService, bVSpace, crossSubsystemInvariant_setPerCoreTlb bCross,
+         bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := st) rfl bNtfn), bPending, hPerCoreTlbConsistent,
          bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩, bNtfnLinks⟩
 
 theorem advanceTimerState_preserves_proofLayerInvariantBundle

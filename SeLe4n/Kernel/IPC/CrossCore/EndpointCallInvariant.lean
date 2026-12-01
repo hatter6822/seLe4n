@@ -314,6 +314,31 @@ open SeLe4n.Model.SystemState in
 -- (`blockedOnReplyHasTarget` / `pendingReceiveReplyWellFormed` / `donationOwnerUnique`).  These are
 -- consumed by the cross-core receive/reply bundles' Send-rendezvous (wake) and block (deschedule) legs.
 
+/-- `removeRunnableOnCore` preserves `pendingReceiveReplyWellFormed` (objects unchanged). -/
+theorem removeRunnableOnCore_preserves_pendingReceiveReplyWellFormed
+    (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId)
+    (h : pendingReceiveReplyWellFormed st) :
+    pendingReceiveReplyWellFormed (removeRunnableOnCore st tid c) :=
+  pendingReceiveReplyWellFormed_of_objectsAgreeOffRunLinks (removeRunnableOnCore_objectsAgreeOffRunLinks _ _ _) h
+
+/-- `removeRunnableOnCore` preserves `donationOwnerUnique` (objects unchanged). -/
+theorem removeRunnableOnCore_preserves_donationOwnerUnique
+    (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId)
+    (h : donationOwnerUnique st) :
+    donationOwnerUnique (removeRunnableOnCore st tid c) :=
+  donationOwnerUnique_of_readViewAgreement (.of_objectsAgreeOffRunLinks (removeRunnableOnCore_objectsAgreeOffRunLinks _ _ _)) h
+
+/-- The cross-core wake of an already-`.ready` thread preserves `donationOwnerUnique`
+(object-lookup-invisible re-insert — the §2 keystone — and the invariant reads only
+`objects[·.toObjId]?`). -/
+theorem wakeThread_preserves_donationOwnerUnique_of_ready
+    (st : SystemState) (wtid : SeLe4n.ThreadId) (ec : CoreId) (wtcb : TCB)
+    (hWGet : st.getTcb? wtid = some wtcb) (hWReady : wtcb.ipcState = .ready)
+    (hObjInv : st.objects.invExt) (hInv : donationOwnerUnique st) :
+    donationOwnerUnique (wakeThread st wtid ec).1 :=
+  donationOwnerUnique_of_readViewAgreement
+    (.of_objectsAgreeOffRunLinks (wakeThread_objectsAgreeOffRunLinks_of_ready st wtid ec wtcb hWGet hWReady hObjInv)) hInv
+
 /-! ### WS-RR RR8.16 (`v0.35.189`) — `wakeThread_sameSchedContextBindings_of_ready` moved
 
 The third frame this cut relocated, for the reason the two above name: it is a
@@ -1033,6 +1058,212 @@ theorem endpointCallOnCore_preserves_dualQueueSystemInvariant
 -- `removeRunnableOnCore`).  These reuse the single-core per-step lemmas + the
 -- cross-core scheduler-op frames above.
 -- ============================================================================
+
+set_option linter.unusedSimpArgs false in
+/-- Cross-core receive preserves `dualQueueSystemInvariant`. -/
+theorem endpointReceiveDualOnCore_preserves_dualQueueSystemInvariant
+    (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.ThreadId) (replyId : Option SeLe4n.ReplyId)
+    (executingCore : CoreId) (st : SystemState)
+    (hObjInv : st.objects.invExt) (hInv : dualQueueSystemInvariant st)
+    (hFreshReceiver : ∀ (epId : SeLe4n.ObjId) (ep : Endpoint),
+      st.objects[epId]? = some (.endpoint ep) →
+      ep.sendQ.head ≠ some receiver ∧ ep.sendQ.tail ≠ some receiver ∧
+      ep.receiveQ.head ≠ some receiver ∧ ep.receiveQ.tail ≠ some receiver)
+    (hRecvTailFresh : ∀ (ep : Endpoint) (tailTid : SeLe4n.ThreadId),
+      st.objects[endpointId]? = some (.endpoint ep) →
+      ep.receiveQ.tail = some tailTid →
+      ∀ (epId' : SeLe4n.ObjId) (ep' : Endpoint),
+        st.objects[epId']? = some (.endpoint ep') →
+        (epId' ≠ endpointId →
+          ep'.sendQ.tail ≠ some tailTid ∧ ep'.receiveQ.tail ≠ some tailTid) ∧
+        (epId' = endpointId →
+          ep'.sendQ.tail ≠ some tailTid)) :
+    dualQueueSystemInvariant (endpointReceiveDualOnCore endpointId receiver replyId executingCore st).1 := by
+  unfold endpointReceiveDualOnCore
+  cases hEp : st.getEndpoint? endpointId with
+  | none => simp only [hEp]; split <;> exact hInv
+  | some ep =>
+    simp only [hEp]
+    cases hHead : ep.sendQ.head with
+    | some sndr =>
+      simp only [hHead]
+      cases hPop : endpointQueuePopHead endpointId false st with
+      | error e => simp only [hPop]; exact hInv
+      | ok pair =>
+        simp only [hPop]
+        have hInv1 := endpointQueuePopHead_preserves_dualQueueSystemInvariant
+          _ _ _ _ _ hObjInv hPop hInv
+        have hObjInv1 := endpointQueuePopHead_preserves_objects_invExt
+          endpointId false st pair.2.2 pair.1 pair.2.1 hObjInv hPop
+        cases hSenderIpc : pair.2.1.ipcState with
+        | blockedOnCall epCall =>
+          simp only [hSenderIpc, ite_true]
+          by_cases hLk :
+            ((pair.2.1.ipcCanGrant || pair.2.1.ipcCanGrantReply) && replyId.isSome) = true
+          case neg =>
+            -- A `Call` that links no reply: the caller is completed `Inactive`.
+            rw [if_neg hLk]
+            cases hStore : storeTcbIpcStateAndMessage pair.2.2 pair.1 .ready none with
+            | error e => simp only [hStore]; exact hInv
+            | ok st2 =>
+              simp only [hStore]
+              have hObjInv2 := storeTcbIpcStateAndMessage_preserves_objects_invExt
+                pair.2.2 st2 pair.1 .ready none hObjInv1 hStore
+              have hInv2 := storeTcbIpcStateAndMessage_preserves_dualQueueSystemInvariant
+                pair.2.2 st2 pair.1 .ready none hObjInv1 hStore hInv1
+              have hInv3 := dualQueueSystemInvariant_of_readViewAgreement
+                (ipcReadViewAgreement.of_updateTcb_inactiveAfterCall st2 pair.1 true hObjInv2) hInv2
+              have hObjInv3 := SystemState.updateTcb_preserves_objects_invExt st2 pair.1
+                ((TCB.inactiveAfterCall true)) hObjInv2
+              cases hMsg : storeTcbIpcStateAndMessage
+                  (st2.updateTcb pair.1 (TCB.inactiveAfterCall true)) receiver .ready
+                  (some (blockedSenderMessage pair.2.2 pair.1 pair.2.1)) with
+              | error e => simp only [hMsg]; exact hInv
+              | ok st3 =>
+                simp only [hMsg]
+                exact storeTcbIpcStateAndMessage_preserves_dualQueueSystemInvariant
+                  _ _ receiver .ready _ hObjInv3 hMsg hInv3
+          rw [if_pos hLk]
+          cases hStore : storeTcbIpcStateAndMessage pair.2.2 pair.1
+              (.blockedOnReply endpointId (some receiver)) none with
+          | error e => simp only [hStore]; exact hInv
+          | ok st2 =>
+            simp only [hStore]
+            have hObjInv2 := storeTcbIpcStateAndMessage_preserves_objects_invExt
+              pair.2.2 st2 pair.1 (.blockedOnReply endpointId (some receiver)) none hObjInv1 hStore
+            have hInv2 := storeTcbIpcStateAndMessage_preserves_dualQueueSystemInvariant
+              pair.2.2 st2 pair.1 (.blockedOnReply endpointId (some receiver)) none hObjInv1 hStore hInv1
+            cases hReplyId : replyId with
+            | none => simp only [hReplyId]; exact hInv
+            | some rid =>
+              simp only [hReplyId]
+              cases hLink : SystemState.linkCallerReply pair.1 rid st2 with
+              | error e => simp only [hLink]; exact hInv
+              | ok pLink =>
+                obtain ⟨_, stLinked⟩ := pLink
+                simp only [hLink]
+                have hObjInvLink := linkCallerReply_preserves_objects_invExt st2 stLinked pair.1 rid hObjInv2 hLink
+                have hInvLink := linkCallerReply_preserves_dualQueueSystemInvariant
+                  st2 stLinked pair.1 rid hObjInv2 hLink hInv2
+                cases hMsg : storeTcbIpcStateAndMessage stLinked receiver .ready (some (blockedSenderMessage pair.2.2 pair.1 pair.2.1)) with
+                | error e => simp only [hMsg]; exact hInv
+                | ok st3 =>
+                  simp only [hMsg]
+                  exact dualQueueSystemInvariant_of_objectsAgreeOffRunLinks
+                    (SystemState.linkReplyWaiter_objectsAgreeOffRunLinks _ _ _)
+                    (storeTcbIpcStateAndMessage_preserves_dualQueueSystemInvariant
+                      stLinked _ receiver .ready (some (blockedSenderMessage pair.2.2 pair.1 pair.2.1)) hObjInvLink hMsg hInvLink)
+        | ready | blockedOnSend _ | blockedOnReceive _
+          | blockedOnReply _ _ | blockedOnNotification _ =>
+          simp only [hSenderIpc]
+          cases hStore : storeTcbIpcStateAndMessage pair.2.2 pair.1 .ready none with
+          | error e => simp only [hStore]; exact hInv
+          | ok st2 =>
+            simp only [hStore]
+            have hObjInv2 := storeTcbIpcStateAndMessage_preserves_objects_invExt
+              pair.2.2 st2 pair.1 .ready none hObjInv1 hStore
+            have hInv2 := storeTcbIpcStateAndMessage_preserves_dualQueueSystemInvariant
+              pair.2.2 st2 pair.1 .ready none hObjInv1 hStore hInv1
+            obtain ⟨tr, hTrGet, hTrReady⟩ :=
+              storeTcbIpcStateAndMessage_getTcb?_ipcState pair.2.2 st2 pair.1 .ready none hObjInv1 hStore
+            have hInvW := wakeThread_preserves_dualQueueSystemInvariant_of_ready
+              st2 pair.1 executingCore tr hTrGet hTrReady hObjInv2 hInv2
+            have hObjW := wakeThread_preserves_objects_invExt st2 pair.1 executingCore hObjInv2
+            cases hMsg : storeTcbIpcStateAndMessage (wakeThread st2 pair.1 executingCore).1 receiver .ready
+                (some (blockedSenderMessage pair.2.2 pair.1 pair.2.1)) with
+            | error e => simp only [hMsg]; exact hInv
+            | ok st4 =>
+              simp only [hMsg]
+              exact storeTcbIpcStateAndMessage_preserves_dualQueueSystemInvariant
+                (wakeThread st2 pair.1 executingCore).1 _ receiver .ready (some (blockedSenderMessage pair.2.2 pair.1 pair.2.1)) hObjW hMsg hInvW
+    | none =>
+      simp only [hHead]
+      cases hChecked : cleanupPreReceiveDonationMigrated st receiver with
+      | error _ => simp only [hChecked]; exact hInv
+      | ok stClean' =>
+        simp only [hChecked]
+        -- **`v0.35.161`**: the cross-core return is the pop followed by the
+        -- replenishment migration it owes.  The pop's object store is the bare
+        -- cleanup's, and the migration writes release-queue links alone, so
+        -- every object-level fact about `stClean'` is the bare cleanup's
+        -- transported through agreement off the scheduler links.
+        obtain ⟨stClean, hCheckedC, hMig⟩ := cleanupPreReceiveDonationMigrated_ok_decompose hChecked
+        have hBridge : stClean = cleanupPreReceiveDonation st receiver :=
+          (cleanupPreReceiveDonationChecked_ok_eq_cleanup st stClean receiver hCheckedC).symm
+        subst hBridge
+        have hAgree : stClean'.objectsAgreeOffSchedulerLinks (cleanupPreReceiveDonation st receiver) :=
+          .of_releaseLinks (by rw [hMig]; exact preReceiveReturnMigration_agree _ _ _)
+        have hObjInvClean : stClean'.objects.invExt :=
+          cleanupPreReceiveDonationMigrated_preserves_objects_invExt st stClean' receiver
+            hObjInv hChecked
+        have hInvClean : dualQueueSystemInvariant stClean' :=
+          dualQueueSystemInvariant_of_readViewAgreement (.of_objectsAgreeOffSchedulerLinks hAgree)
+            (cleanupPreReceiveDonation_preserves_dualQueueSystemInvariant st receiver hObjInv hInv)
+        have hFreshReceiverClean : ∀ (epId : SeLe4n.ObjId) (ep : Endpoint),
+            stClean'.objects[epId]? = some (.endpoint ep) →
+            ep.sendQ.head ≠ some receiver ∧ ep.sendQ.tail ≠ some receiver ∧
+            ep.receiveQ.head ≠ some receiver ∧ ep.receiveQ.tail ≠ some receiver :=
+          fun epId ep hEp =>
+            hFreshReceiver epId ep (cleanupPreReceiveDonation_endpoint_backward st receiver hObjInv
+              epId ep (hAgree.get_endpoint_iff.mp hEp))
+        have hRecvTailFreshClean : ∀ (ep : Endpoint) (tailTid : SeLe4n.ThreadId),
+            stClean'.objects[endpointId]? = some (.endpoint ep) →
+            ep.receiveQ.tail = some tailTid →
+            ∀ (epId' : SeLe4n.ObjId) (ep' : Endpoint),
+              stClean'.objects[epId']? = some (.endpoint ep') →
+              (epId' ≠ endpointId →
+                ep'.sendQ.tail ≠ some tailTid ∧ ep'.receiveQ.tail ≠ some tailTid) ∧
+              (epId' = endpointId →
+                ep'.sendQ.tail ≠ some tailTid) :=
+          fun ep tailTid hEp hTail epId' ep' hEp' =>
+            hRecvTailFresh ep tailTid
+              (cleanupPreReceiveDonation_endpoint_backward st receiver hObjInv endpointId ep
+                (hAgree.get_endpoint_iff.mp hEp)) hTail
+              epId' ep'
+              (cleanupPreReceiveDonation_endpoint_backward st receiver hObjInv epId' ep'
+                (hAgree.get_endpoint_iff.mp hEp'))
+        cases hEnq : endpointQueueEnqueue endpointId true receiver stClean' with
+        | error e => simp only [hEnq]; exact hInv
+        | ok st1 =>
+          simp only [hEnq]
+          have hInv1 := endpointQueueEnqueue_preserves_dualQueueSystemInvariant
+            endpointId true receiver stClean' st1 hEnq hInvClean hObjInvClean
+            hFreshReceiverClean hRecvTailFreshClean
+          have hObjInv1 := endpointQueueEnqueue_preserves_objects_invExt
+            endpointId true receiver stClean' st1 hObjInvClean hEnq
+          cases hStore : storeTcbIpcStateAndMessage st1 receiver (.blockedOnReceive endpointId) none with
+          | error e => simp only [hStore]; exact hInv
+          | ok st2 =>
+            simp only [hStore]
+            have hInv2 := storeTcbIpcStateAndMessage_preserves_dualQueueSystemInvariant st1 st2 receiver _ _ hObjInv1 hStore hInv1
+            have hObjInv2 := storeTcbIpcStateAndMessage_preserves_objects_invExt st1 st2 receiver _ _ hObjInv1 hStore
+            cases hGetR : st2.getTcb? receiver with
+            | none =>
+              simp only [hGetR]
+              exact removeRunnableOnCore_preserves_dualQueueSystemInvariant _ receiver executingCore hInv2
+            | some rTcb =>
+              simp only [hGetR]
+              -- WS-SM SM6.D (PR #827 review #6): the cross-core stash guard; the
+              -- invalid branch returns the pre-state (invariant carried by `hInv`).
+              split
+              · cases hStash : storeObject receiver.toObjId
+                    (.tcb { rTcb with pendingReceiveReplyCode := SeLe4n.ReplyId.optCode replyId })
+                    (st2.recordReplyStasher (SeLe4n.ReplyId.optCode replyId) receiver) with
+                | error e => simp only [hStash]; exact hInv
+                | ok pStash =>
+                  obtain ⟨_, stStashed⟩ := pStash
+                  simp only [hStash]
+                  have hTcbPre : (st2.recordReplyStasher (SeLe4n.ReplyId.optCode replyId)
+                      receiver).objects[receiver.toObjId]? = some (.tcb rTcb) :=
+                    (SystemState.getTcb?_eq_some_iff _ receiver rTcb).mp
+                      (by rw [SystemState.recordReplyStasher_getTcb? _ _ _ hObjInv2]; exact hGetR)
+                  exact removeRunnableOnCore_preserves_dualQueueSystemInvariant _ receiver executingCore
+                    (storeObject_tcb_preserves_dualQueueSystemInvariant_of_queueAgree
+                      _ stStashed receiver.toObjId rTcb
+                      { rTcb with pendingReceiveReplyCode := SeLe4n.ReplyId.optCode replyId } rfl rfl rfl
+                      hTcbPre (SystemState.recordReplyStasher_objects_invExt _ _ _ hObjInv2) hStash
+                      (recordReplyStasher_preserves_dualQueueSystemInvariant _ _ _ hObjInv2 hInv2))
+              · exact hInv
 
 /-- IPC de-threading D8: `removeRunnableOnCore` preserves `endpointQueueNoDup`
 (objects unchanged — pure scheduler op). -/

@@ -193,6 +193,37 @@ made a constructor, which is what lets a key have exactly one spelling. -/
 def ofLockId (l : LockId) : LockKey :=
   if l.kind = LockKind.objStore then .objStore else .object l
 
+@[simp] theorem ofLockId_objStore (oid : SeLe4n.ObjId) :
+    ofLockId ⟨LockKind.objStore, oid⟩ = .objStore := by
+  unfold ofLockId; rw [if_pos rfl]
+
+@[simp] theorem ofLockId_of_ne (l : LockId) (h : l.kind ≠ LockKind.objStore) :
+    ofLockId l = .object l := by
+  unfold ofLockId; rw [if_neg h]
+
+/-- A kind at level 0 is the table lock: the contrapositive of
+`LockKind.level_strictMono` at the bottom of the ladder. -/
+theorem _root_.SeLe4n.Kernel.Concurrency.LockKind.eq_objStore_of_level_eq_zero
+    (k : LockKind) (h : k.level = 0) : k = LockKind.objStore := by
+  cases k <;> first | rfl | exact absurd h (by decide)
+
+/-- **LS1.1**: the embedding is monotone, so `LockKey`'s order *extends*
+`LockId`'s: a footprint the object domain declared in ladder order is in
+ladder order here too, and the table lock — level 0 — stays first. -/
+theorem ofLockId_le_of_le {l₁ l₂ : LockId} (h : l₁ ≤ l₂) : ofLockId l₁ ≤ ofLockId l₂ := by
+  by_cases h₁ : l₁.kind = LockKind.objStore
+  · rw [show ofLockId l₁ = .objStore from by unfold ofLockId; rw [if_pos h₁]]
+    exact True.intro
+  · rw [ofLockId_of_ne l₁ h₁]
+    by_cases h₂ : l₂.kind = LockKind.objStore
+    · exfalso
+      have hz : l₂.kind.level = 0 := by rw [h₂]; rfl
+      rcases h with hLt | ⟨hEq, _⟩
+      · rw [hz] at hLt; exact Nat.not_lt_zero _ hLt
+      · exact h₁ (LockKind.eq_objStore_of_level_eq_zero _ (hEq.trans hz))
+    · rw [ofLockId_of_ne l₂ h₂]
+      exact h
+
 end LockKey
 
 -- ============================================================================
@@ -233,6 +264,17 @@ theorem lockAcquireSequence_perm (pairs : List (LockKey × AccessMode)) :
 @[simp] theorem mem_lockAcquireSequence (pairs : List (LockKey × AccessMode))
     (p : LockKey × AccessMode) : p ∈ lockAcquireSequence pairs ↔ p ∈ pairs := by
   simp only [lockAcquireSequence, List.mem_mergeSort]
+
+/-- **LS1.2**: a declaration already in ascending order is its own sequence —
+what makes the sort transparent for every statically declared footprint, each
+of which carries a `_pairwise_le` theorem.  Only a footprint resolved out of
+ladder order (the PIP chain walk) is acquired in an order other than the one
+it lists. -/
+theorem lockAcquireSequence_eq_of_pairwise_le (pairs : List (LockKey × AccessMode))
+    (h : (pairs.map (·.fst)).Pairwise (· ≤ ·)) :
+    lockAcquireSequence pairs = pairs := by
+  refine List.mergeSort_of_pairwise ?_
+  exact (List.pairwise_map.mp h).imp (fun hle => decide_eq_true hle)
 
 /-- Sorting keeps the keys distinct: the sequence of a duplicate-free footprint
 is duplicate-free, which `acquireAll_unheld_held` needs of what it folds. -/

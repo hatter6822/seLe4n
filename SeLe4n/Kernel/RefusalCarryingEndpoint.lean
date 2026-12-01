@@ -4647,6 +4647,14 @@ theorem resolveRecvReplyIdRootR_eq (st : SystemState) (tid : SeLe4n.ThreadId)
     subst hCaller hRoot
     rfl
 
+theorem resolveRecvReplyIdR_eq (st : SystemState) (tid : SeLe4n.ThreadId)
+    (gate : SyscallGate) (decoded : SyscallDecodeResult) (canReply : Bool) (replyAddr : SeLe4n.CPtr)
+    (hCaller : gate.callerId = tid)
+    (hRoot : gate.cspaceRootCap = callerCspaceRoot st tid)
+    (hNames : receiveReplyAddr? decoded = if canReply then some replyAddr else none) :
+    resolveRecvReplyIdR st tid canReply replyAddr = resolveRecvReplyId gate decoded st :=
+  resolveRecvReplyIdRootR_eq st tid _ gate decoded canReply replyAddr hCaller hRoot hNames
+
 /-- The reply capability a receive names, checked as `resolveRecvReplyIdR`
 checks it once its slot is found: present, not the idle thread's, carrying the
 write right, naming a reply object that is free of callers and not already
@@ -4730,6 +4738,14 @@ theorem resolveRecvReplyRootK_eq {α : Type} (st : SystemState) (tid : SeLe4n.Th
               simp only
               split <;> rfl
           · simp only [hIdle, hRight, ↓reduceIte, Bool.false_eq_true, Bool.not_false] <;> rfl
+
+theorem resolveRecvReplyK_eq {α : Type} (st : SystemState) (tid : SeLe4n.ThreadId)
+    (canReply : Bool) (replyAddr : SeLe4n.CPtr) (onErr : KernelError → α) (onOk : Nat → α) :
+    resolveRecvReplyK st tid canReply replyAddr onErr onOk =
+      match resolveRecvReplyIdR st tid canReply replyAddr with
+      | .error e => onErr e
+      | .ok r => onOk (SeLe4n.ReplyId.optCode r) :=
+  resolveRecvReplyRootK_eq st tid _ canReply replyAddr onErr onOk
 
 /-- The checked receive arm's rendezvous through the specification: the
 WithCaps receive, the rendezvous hand-off, then the receiver's message staged

@@ -343,6 +343,19 @@ theorem splitDue_length_additive
       -- Entry not due: entire list becomes remaining
       simp
 
+/-- popDue preserves size consistency. -/
+theorem popDue_sizeConsistent {rq : ReplenishQueue} {currentTime : Nat}
+    (h : replenishQueueSizeConsistent rq) :
+    replenishQueueSizeConsistent (rq.popDue currentTime).1 := by
+  simp [replenishQueueSizeConsistent, ReplenishQueue.popDue]
+  have hadd := splitDue_length_additive rq.entries currentTime
+  rw [h]
+  omega
+
+-- ============================================================================
+-- Z3-J: remove_preserves_sorted
+-- ============================================================================
+
 -- ============================================================================
 -- Z3-J: remove_preserves_sorted
 -- ============================================================================
@@ -421,6 +434,12 @@ theorem empty_sorted : replenishQueueSorted ReplenishQueue.empty := by
 /-- Empty queue has consistent size. -/
 theorem empty_sizeConsistent :
     replenishQueueSizeConsistent ReplenishQueue.empty := rfl
+
+/-- Empty queue is consistent with any lookup. -/
+theorem empty_consistent (lookup : SchedContextId → Option SchedContext) :
+    replenishQueueConsistent ReplenishQueue.empty lookup := by
+  intro _ _ h
+  simp [ReplenishQueue.empty] at h
 
 /-- insertSorted increases list length by exactly 1. -/
 theorem insertSorted_length (entries : List (SchedContextId × Nat))

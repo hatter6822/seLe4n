@@ -690,6 +690,276 @@ deliberately: a step that rewrites the current thread's own TCB (the reply leg's
 the common case, and demanding equality there would refuse exactly the steps the
 frame exists for. -/
 
+theorem schedulerInvariantBase_perCore_of_frame {st st' : SystemState} {c : CoreId}
+    (h : schedulerInvariantBase_perCore st c)
+    (hSched : st'.scheduler =
+      { st.scheduler with reschedulePending := st'.scheduler.reschedulePending })
+    (hTcb : ∀ tid : SeLe4n.ThreadId, (st.getTcb? tid).isSome → (st'.getTcb? tid).isSome) :
+    schedulerInvariantBase_perCore st' c := by
+  obtain ⟨hQCC, hRQU, hCTV⟩ := h
+  refine ⟨by rw [hSched]; exact hQCC, by rw [hSched]; exact hRQU, ?_⟩
+  unfold currentThreadValidOnCore at hCTV ⊢
+  rw [hSched, SchedulerState.withReschedulePending_currentOnCore]
+  cases hCur : st.scheduler.currentOnCore c with
+  | none => simp
+  | some tid =>
+      rw [hCur] at hCTV
+      obtain ⟨tcb, hTcbSome⟩ := hCTV
+      have : (st'.getTcb? tid).isSome := hTcb tid (by rw [hTcbSome]; rfl)
+      cases hPost : st'.getTcb? tid with
+      | none => rw [hPost] at this; exact absurd this (by simp)
+      | some tcb' => exact ⟨tcb', hPost⟩
+
+/-- WS-RR RR8.16 (`v0.35.197`): the system-wide instance — a step that frames the
+scheduler and removes no TCB carries the base invariant on **every** core, so a
+transition's lift is one application rather than one per core. -/
+theorem schedulerInvariantBase_smp_of_frame {st st' : SystemState}
+    (h : schedulerInvariantBase_smp st)
+    (hSched : st'.scheduler =
+      { st.scheduler with reschedulePending := st'.scheduler.reschedulePending })
+    (hTcb : ∀ tid : SeLe4n.ThreadId, (st.getTcb? tid).isSome → (st'.getTcb? tid).isSome) :
+    schedulerInvariantBase_smp st' :=
+  fun c => schedulerInvariantBase_perCore_of_frame (h c) hSched hTcb
+
+/-- WS-RR RR8.16 (`v0.35.199`): the frame stated over the shared object relation,
+which is what every IPC store chain supplies.
+
+`kindPreservingWrite`'s `getTcb?_isSome` reading IS this frame's `hTcb`, so a
+step that has the relation needs nothing further — and the relation composes by
+`.trans`, where a survival hypothesis restated per step does not. -/
+theorem schedulerInvariantBase_smp_of_kindPreserving {st st' : SystemState}
+    (h : schedulerInvariantBase_smp st)
+    (hSched : st'.scheduler = st.scheduler)
+    (hW : kindPreservingWrite st st') :
+    schedulerInvariantBase_smp st' :=
+  schedulerInvariantBase_smp_of_frame h (by rw [hSched])
+    (kindPreservingWrite.getTcb?_isSome hW)
+
+/-- WS-RR RR8.16 (`v0.35.199`): **the donation return preserves the base SMP
+scheduler invariant** — it writes no scheduler state but the reschedule flags
+(`returnDonatedSchedContext_scheduler_eq`), so the frame and the relation are the
+whole proof. -/
+theorem returnDonatedSchedContext_preserves_schedulerInvariantBase_smp
+    {st st' : SystemState} {serverTid : SeLe4n.ThreadId}
+    {scId : SeLe4n.SchedContextId} {originalOwner : SeLe4n.ThreadId}
+    {newOwner? : Option SeLe4n.ThreadId}
+    (hObjInv : st.objects.invExt)
+    (h : schedulerInvariantBase_smp st)
+    (hStep : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st') :
+    schedulerInvariantBase_smp st' :=
+  schedulerInvariantBase_smp_of_frame h
+    (returnDonatedSchedContext_scheduler_eq st st' serverTid scId originalOwner newOwner? hStep)
+    (kindPreservingWrite.getTcb?_isSome
+      (returnDonatedSchedContext_kindPreservingWrite hObjInv hStep))
+
+/-- WS-RR RR8.16 (`v0.35.197`): the frame at the **fields the invariant reads**,
+which is narrower than the whole scheduler and is what the SM5.H replenishment
+migration needs.
+
+`SchedulerState` has nine fields; the base invariant reads exactly two —
+`current` (all three conjuncts) and `runQueue` (the first two).  A step that
+moves a scheduling context's replenishments between cores writes
+`replenishQueue` and nothing else, so `st'.scheduler = st.scheduler` is false of
+it while the invariant is untouched.  Demanding whole-scheduler equality there
+would refuse a step the invariant provably does not see, which is the
+over-strong-hypothesis shape this project retires elsewhere. -/
+theorem schedulerInvariantBase_perCore_of_schedulerFields {st st' : SystemState}
+    {c : CoreId}
+    (h : schedulerInvariantBase_perCore st c)
+    (hCur : st'.scheduler.currentCode = st.scheduler.currentCode)
+    (hRq : st'.scheduler.runQueue = st.scheduler.runQueue)
+    (hTcb : ∀ tid : SeLe4n.ThreadId, (st.getTcb? tid).isSome → (st'.getTcb? tid).isSome) :
+    schedulerInvariantBase_perCore st' c := by
+  obtain ⟨hQCC, hRQU, hCTV⟩ := h
+  have hCurOn : ∀ d : CoreId, st'.scheduler.currentOnCore d = st.scheduler.currentOnCore d := by
+    intro d; unfold SchedulerState.currentOnCore; rw [hCur]
+  have hRqOn : ∀ d : CoreId, st'.scheduler.runQueueOnCore d = st.scheduler.runQueueOnCore d := by
+    intro d; unfold SchedulerState.runQueueOnCore; rw [hRq]
+  refine ⟨?_, ?_, ?_⟩
+  · unfold queueCurrentConsistentOnCore at hQCC ⊢
+    rw [hCurOn, hRqOn]; exact hQCC
+  · unfold runQueueUniqueOnCore at hRQU ⊢
+    rw [hRqOn]; exact hRQU
+  · unfold currentThreadValidOnCore at hCTV ⊢
+    rw [hCurOn]
+    cases hCurEq : st.scheduler.currentOnCore c with
+    | none => simp
+    | some tid =>
+        rw [hCurEq] at hCTV
+        obtain ⟨tcb, hTcbSome⟩ := hCTV
+        have hPostSome : (st'.getTcb? tid).isSome := hTcb tid (by rw [hTcbSome]; rfl)
+        cases hPost : st'.getTcb? tid with
+        | none => rw [hPost] at hPostSome; exact absurd hPostSome (by simp)
+        | some tcb' => exact ⟨tcb', hPost⟩
+
+/-- WS-RR RR8.16 (`v0.35.197`): **the SM5.H replenishment migration preserves the
+base SMP scheduler invariant** — vacuously, in the sense that matters: the
+migration writes `replenishQueue` and nothing else, and the base invariant reads
+`current`, `runQueue` and the object store.
+
+Stated per core off the migration's own two frames rather than through
+`_of_schedulerFields`, because those frames are `runQueueOnCore` / `currentOnCore`
+equalities at a core and the field frame wants the two `Vector`s -- the same
+split the walk's lift takes, and the reason the field frame exists at all is the
+*other* direction (a caller that has whole-field equality and would otherwise
+have to demand whole-scheduler equality). -/
+theorem migrateSchedContextReplenishment_preserves_schedulerInvariantBase_smp
+    {st : SystemState} (scId : SeLe4n.SchedContextId) (fromCore toCore : CoreId)
+    (h : schedulerInvariantBase_smp st) :
+    schedulerInvariantBase_smp (migrateSchedContextReplenishment st scId fromCore toCore) := by
+  intro c
+  obtain ⟨hQCC, hRQU, hCTV⟩ := h c
+  refine ⟨?_, ?_, ?_⟩
+  · unfold queueCurrentConsistentOnCore at hQCC ⊢
+    rw [(migrateSchedContextReplenishment_runQueue_current_eq st scId fromCore toCore c).2,
+      migrateSchedContextReplenishment_runQueueOnCore st scId fromCore toCore c]
+    exact hQCC
+  · unfold runQueueUniqueOnCore at hRQU ⊢
+    rw [migrateSchedContextReplenishment_runQueueOnCore st scId fromCore toCore c]
+    exact hRQU
+  · unfold currentThreadValidOnCore at hCTV ⊢
+    rw [(migrateSchedContextReplenishment_runQueue_current_eq st scId fromCore toCore c).2]
+    cases hCur : st.scheduler.currentOnCore c with
+    | none => simp
+    | some tid =>
+        rw [hCur] at hCTV
+        obtain ⟨tcb, hT⟩ := hCTV
+        exact ⟨tcb, by rw [migrateSchedContextReplenishment_getTcb?]; exact hT⟩
+
+/-- WS-RR RR8.16 (`v0.35.197`): **a placement removal preserves the base SMP
+scheduler invariant.**
+
+The other scheduler-writing step of the cross-core reply chain (the donation
+pop's deschedule), and of the cancellation teardown.  Every conjunct moves in the
+safe direction: the run queue only *loses* a member, so `Nodup` survives a
+sublist and a thread that was off it stays off; and the current slot either keeps
+its value or becomes `none`, which `currentThreadValidOnCore` answers vacuously.
+
+It lives here rather than beside `removeRunnableOnCore` because
+`Scheduler/Operations/Selection.lean` is upstream of the module that *defines*
+the three conjunct predicates, so it cannot name them.  That is the same split
+the walk's lift above takes, and the reason is the layering rather than a
+convention: a transition whose own module can see the predicate keeps its
+preservation lemma beside it (`PerCoreWake.lean` does). -/
+theorem removeRunnableOnCore_preserves_schedulerInvariantBase_smp {st : SystemState}
+    (tid : SeLe4n.ThreadId) (c : CoreId) (h : schedulerInvariantBase_smp st) :
+    schedulerInvariantBase_smp (removeRunnableOnCore st tid c) := by
+  intro c'
+  obtain ⟨hQCC, hRQU, hCTV⟩ := h c'
+  by_cases hcc : c = c'
+  · subst hcc
+    refine ⟨?_, ?_, ?_⟩
+    · unfold queueCurrentConsistentOnCore at hQCC ⊢
+      rw [removeRunnableOnCore_currentOnCore_self st tid c,
+        removeRunnableOnCore_runQueueOnCore_self st tid c]
+      by_cases hIs : st.scheduler.currentOnCore c = some tid
+      · rw [if_pos hIs]; simp
+      · rw [if_neg hIs]
+        cases hCur : st.scheduler.currentOnCore c with
+        | none => simp
+        | some x =>
+            rw [hCur] at hQCC
+            intro hMem
+            exact hQCC ((SeLe4n.Kernel.RunQueue.mem_toList_iff_mem _ x).mpr
+              ((SeLe4n.Kernel.RunQueue.mem_remove _ tid x).mp
+                ((SeLe4n.Kernel.RunQueue.mem_toList_iff_mem _ x).mp hMem)).1)
+    · unfold runQueueUniqueOnCore at hRQU ⊢
+      rw [removeRunnableOnCore_runQueueOnCore_self st tid c]
+      exact SeLe4n.Kernel.RunQueue.remove_preserves_toList_nodup _ tid hRQU
+    · unfold currentThreadValidOnCore at hCTV ⊢
+      rw [removeRunnableOnCore_currentOnCore_self st tid c]
+      by_cases hIs : st.scheduler.currentOnCore c = some tid
+      · rw [if_pos hIs]; simp
+      · rw [if_neg hIs]
+        cases hCur : st.scheduler.currentOnCore c with
+        | none => simp
+        | some x =>
+            rw [hCur] at hCTV
+            obtain ⟨tcb, hT⟩ := hCTV
+            exact Option.isSome_iff_exists.mp (by
+              rw [(removeRunnableOnCore_objectsAgreeOffRunLinks st tid c).getTcb?_isSome x, hT]; rfl)
+  · refine ⟨?_, ?_, ?_⟩
+    · unfold queueCurrentConsistentOnCore at hQCC ⊢
+      rw [removeRunnableOnCore_currentOnCore_ne st tid c c' hcc,
+        removeRunnableOnCore_runQueueOnCore_ne st tid c c' hcc]
+      exact hQCC
+    · unfold runQueueUniqueOnCore at hRQU ⊢
+      rw [removeRunnableOnCore_runQueueOnCore_ne st tid c c' hcc]
+      exact hRQU
+    · unfold currentThreadValidOnCore at hCTV ⊢
+      rw [removeRunnableOnCore_currentOnCore_ne st tid c c' hcc]
+      cases hCur : st.scheduler.currentOnCore c' with
+      | none => simp
+      | some x =>
+          rw [hCur] at hCTV
+          obtain ⟨tcb, hT⟩ := hCTV
+          exact Option.isSome_iff_exists.mp (by
+              rw [(removeRunnableOnCore_objectsAgreeOffRunLinks st tid c).getTcb?_isSome x, hT]; rfl)
+
+/-- WS-RR RR8.16 (`v0.35.197`): the state-resolved instance — the spelling every
+donation pop and every cancellation teardown calls. -/
+theorem descheduleAtPlacement_preserves_schedulerInvariantBase_smp {st : SystemState}
+    (tid : SeLe4n.ThreadId) (h : schedulerInvariantBase_smp st) :
+    schedulerInvariantBase_smp (descheduleAtPlacement st tid) := by
+  unfold descheduleAtPlacement descheduleAt
+  cases placedCoreOf? st tid with
+  | none => exact h
+  | some c => exact removeRunnableOnCore_preserves_schedulerInvariantBase_smp tid c h
+
+/-- WS-RR RR8.16 (`v0.35.197`): **the priority-inheritance chain walk preserves the
+base SMP scheduler invariant** — the first instance of the frames above, and the
+one both cross-core IPC chains need, since the walk is the one step of each that
+writes a run queue.
+
+It is *not* an application of either frame: the walk re-buckets, so neither
+`st'.scheduler = st.scheduler` nor the narrower field equality holds of it.  What
+it has instead is the three facts stated beside the transition —
+`_currentOnCore` (the current slot is fixed), `_mem_runQueueOnCore` (membership
+is fixed, so the current thread stays off its queue), `_runQueueUniqueOnCore`
+(the `remove`-then-`insert` keeps `Nodup`) and `_getTcb?_isSome` (the only object
+write is a TCB for a TCB).  It lives here rather than beside the walk because
+`Propagate.lean` is upstream of this module and cannot name the aggregate; the
+facts it composes are all beside the transition, which is the split this project
+uses wherever a predicate and a transition sit in different layers. -/
+theorem propagatePipChainCrossCore_preserves_schedulerInvariantBase_smp
+    (st : SystemState) (startTid : SeLe4n.ThreadId) (ec : CoreId) (fuel : Nat)
+    (hInv : st.objects.invExt) (h : schedulerInvariantBase_smp st) :
+    schedulerInvariantBase_smp
+      (PriorityInheritance.propagatePipChainCrossCore st startTid ec fuel).1 := by
+  intro c
+  obtain ⟨hQCC, hRQU, hCTV⟩ := h c
+  refine ⟨?_, ?_, ?_⟩
+  · unfold queueCurrentConsistentOnCore at hQCC ⊢
+    rw [PriorityInheritance.propagatePipChainCrossCore_currentOnCore fuel st startTid ec c]
+    cases hCur : st.scheduler.currentOnCore c with
+    | none => simp
+    | some tid =>
+        rw [hCur] at hQCC
+        intro hMem
+        exact hQCC ((SeLe4n.Kernel.RunQueue.mem_toList_iff_mem _ tid).mpr
+          ((PriorityInheritance.propagatePipChainCrossCore_mem_runQueueOnCore fuel st
+            startTid tid ec c).mp
+            ((SeLe4n.Kernel.RunQueue.mem_toList_iff_mem _ tid).mp hMem)))
+  · exact PriorityInheritance.propagatePipChainCrossCore_runQueueUniqueOnCore fuel st
+      startTid ec c hRQU
+  · unfold currentThreadValidOnCore at hCTV ⊢
+    rw [PriorityInheritance.propagatePipChainCrossCore_currentOnCore fuel st startTid ec c]
+    cases hCur : st.scheduler.currentOnCore c with
+    | none => simp
+    | some tid =>
+        rw [hCur] at hCTV
+        obtain ⟨tcb, hTcbSome⟩ := hCTV
+        have hPost := PriorityInheritance.propagatePipChainCrossCore_getTcb?_isSome fuel st
+          startTid ec hInv tid (by rw [hTcbSome]; rfl)
+        cases hP : (PriorityInheritance.propagatePipChainCrossCore st startTid ec fuel).1.getTcb?
+            tid with
+        | none => rw [hP] at hPost; exact absurd hPost (by simp)
+        | some tcb' => exact ⟨tcb', hP⟩
+
+-- ============================================================================
+-- §3.5  Extended per-core invariant (mirroring `schedulerInvariantBundleExtended`)
+-- ============================================================================
+
 -- ============================================================================
 -- §3.5  Extended per-core invariant (mirroring `schedulerInvariantBundleExtended`)
 -- ============================================================================
@@ -1798,6 +2068,15 @@ positive time slice.  The genuine global invariant behind the run-queue-scoped
 SM5 transition (only the budget tick writes `timeSlice`, and it stays `> 0`). -/
 def allThreadsTimeSlicePositive (st : SystemState) : Prop :=
   ∀ (tid : SeLe4n.ThreadId) (tcb : TCB), st.getTcb? tid = some tcb → tcb.timeSlice > 0
+
+/-- `allThreadsTimeSlicePositive` is an object-store property, so it is preserved
+by any transition leaving `objects` unchanged. -/
+theorem allThreadsTimeSlicePositive_of_objects_eq {st st' : SystemState}
+    (hObj : st'.objects = st.objects) (h : allThreadsTimeSlicePositive st) :
+    allThreadsTimeSlicePositive st' := by
+  intro tid tcb htcb
+  rw [getTcb?_congr_objects hObj] at htcb
+  exact h tid tcb htcb
 
 /-- WS-ZA ZA4.5: the same past the run-queue links — a slice is not a link. -/
 theorem allThreadsTimeSlicePositive_of_objectsAgreeOffRunLinks {st st' : SystemState}

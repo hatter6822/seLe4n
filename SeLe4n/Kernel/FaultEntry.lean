@@ -479,6 +479,14 @@ theorem faultEntryDeliver_vacated (lctx : LabelingContext) (st st' : SystemState
   rw [hVac]
   exact PriorityInheritance.dispatchVacatedCore_of_vacated st st' c hVac hR
 
+/-- WS-RR RR4.23: an out-of-range core id commits nothing — the FFI bound
+check, stated so a caller cannot mistake the inert arm for a delivery. -/
+theorem faultEntryStep_invalid_core (lctx : LabelingContext) (st : SystemState)
+    (ectx : ExceptionContext) (w : FaultRegisterWindow)
+    (coreId : UInt64) (h : ¬ coreId.toNat < numCores) :
+    faultEntryStep lctx st ectx w coreId = ([], st) := by
+  unfold faultEntryStep; rw [dif_neg h]
+
 /-- Review round (PR #887): **an exception taken from EL1 is never delivered as
 a user fault** — the entry is inert, and the trap layer halts.  Stated on the
 step so the property is a fact about what the seam commits, not about the
@@ -541,6 +549,17 @@ runs that arm and checks the decode word for word
             { x0 := c.x0, x1 := c.x1, x2 := c.x2, x3 := c.x3,
               x4 := c.x4, x5 := c.x5, x6 := c.x6, x7 := c.x7,
               sp := c.sp, lr := c.x30 })
+
+/-- The decode, word for word: the saved frame is the context itself,
+the exception context carries the trap's syndrome words beside the context's
+`ELR_EL1` and `SPSR_EL1`, and the window is `x0`–`x7`, `SP_EL0` and `x30`. -/
+theorem faultEntryFrame?_some (esr far : UInt64) (c : Architecture.InFlightContext) :
+    faultEntryFrame? esr far (some c) =
+      some (c,
+            { esr := esr, elr := c.pc, spsr := c.pstate, far := far },
+            { x0 := c.x0, x1 := c.x1, x2 := c.x2, x3 := c.x3,
+              x4 := c.x4, x5 := c.x5, x6 := c.x6, x7 := c.x7,
+              sp := c.sp, lr := c.x30 }) := rfl
 
 /-- …and the arm no hardware path reaches decodes nothing, so the entries
 commit nothing. -/
@@ -892,5 +911,67 @@ theorem unknownSyscallEntryStep_not_dispatchable (lctx : LabelingContext)
   unfold unknownSyscallEntryStep
   rw [dif_pos h, if_pos hEl0]
   exact faultEntryDeliver_not_dispatchable lctx st _ _ w _ tid hCur hNI hInv hR hAct hHeads
+
+/-- PR #887 review round 3: **the syscall seam's capability fault carries the
+same guarantee.**  `deliverSyscallCapFault` is the abort entry's delivery at
+the `SVC` seam — spill, context, flow-checked delivery — so whatever it
+commits, the thread whose capability lookup failed is not dispatchable on the
+executing core afterwards: it waits on its handler, or it took the fail-closed
+suspend, and either way the `SVC` is not re-issued until a reply restarts it. -/
+theorem syscallCapFault_not_dispatchable (lctx : LabelingContext) (st : SystemState)
+    (tid : SeLe4n.ThreadId) (f : Fault) (w : FaultRegisterWindow) (elr spsr : UInt64)
+    (c : CoreId) :
+    ¬ dispatchableOnCore (Platform.FFI.deliverSyscallCapFault lctx c st tid f w elr spsr) tid c := by
+  unfold Platform.FFI.deliverSyscallCapFault
+  exact faultDeliverOnCoreChecked_not_dispatchable lctx _ tid f _ c
+
+/-- PR #887 review round 3: the same statement one level up, at the typed ABI
+entry the hardware calls.  When `syscallDispatchFromAbi` takes the
+capability-fault arm (`syscallDispatchFromAbi_capFault_faulted`), the state it
+commits leaves the caller undispatchable on the executing core — the `.faulted`
+outcome the seam hands the Rust side (tag 2, on which the trap layer halts) is
+backed by a thread that is in fact descheduled, never one left runnable at the
+`SVC`. -/
+theorem syscallDispatchFromAbi_capFault_not_dispatchable
+    (ctx : LabelingContext) (executingCore : CoreId)
+    (syscallId : UInt32)
+    (x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64)
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (ke : KernelError) (fault : Fault)
+    (hCur : (st.scheduler.currentOnCore executingCore) = some tid)
+    (hNI : isIdleThreadId tid = false)
+    (hSyscall :
+      syscallEntryChecked ctx SeLe4n.arm64DefaultLayout executingCore 32
+          (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)
+        = Except.error ke)
+    (hCap : Platform.FFI.syscallCapFaultAt ctx SeLe4n.arm64DefaultLayout
+        (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)
+        (cancelReceiveBusyReply ctx executingCore
+          (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)) tid ke
+        = some fault)
+    (hCommit : Platform.FFI.syscallDispatchFromAbi ctx executingCore syscallId
+        x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st = Except.ok (.faulted, st')) :
+    ¬ dispatchableOnCore st' tid executingCore := by
+  -- WS-SX SX7.2: a faulted outcome never carries a dropped fault, an
+  -- invoke-phase fault of a non-blocking invocation
+  -- (`syscallDispatchFromAbi_invokeFault_dropped`)
+  have hDelivered : Platform.FFI.syscallDropsFault syscallId fault = false := by
+    cases hD : Platform.FFI.syscallDropsFault syscallId fault
+    · rfl
+    · rw [Platform.FFI.syscallDispatchFromAbi_invokeFault_dropped ctx executingCore syscallId
+        x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st tid ke fault hCur hNI hSyscall hCap
+        hD] at hCommit
+      simp at hCommit
+  rw [Platform.FFI.syscallDispatchFromAbi_capFault_faulted ctx executingCore syscallId
+    x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st tid ke fault hCur hNI hSyscall hCap
+    hDelivered] at hCommit
+  have hSt : st' = Platform.FFI.deliverSyscallCapFault ctx executingCore
+      (cancelReceiveBusyReply ctx executingCore
+        (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)) tid fault
+      (Platform.FFI.syscallWindow syscallId x0 x1 x2 x3 x4 x5 x6 spEl0 x30)
+      elr spsr := by
+    have := Except.ok.inj hCommit
+    exact (Prod.mk.inj this).2.symm
+  rw [hSt]
+  exact syscallCapFault_not_dispatchable ctx _ tid fault _ elr spsr executingCore
 
 end SeLe4n.Kernel

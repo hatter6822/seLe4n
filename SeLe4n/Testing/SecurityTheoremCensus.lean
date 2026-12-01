@@ -180,7 +180,33 @@ def noninterferenceTheorems : List Name := [
   ``SeLe4n.Kernel.unlinkNtfnNeighbours_preserves_projection_high,
   ``SeLe4n.Kernel.updateTcb_lowEquivalent_pair,
   ``SeLe4n.Kernel.updateTcb_preserves_projection_high,
-  ``SeLe4n.Kernel.writeDeliveredFrameToTcb_preserves_projection]
+  ``SeLe4n.Kernel.writeDeliveredFrameToTcb_preserves_projection,
+  ``SeLe4n.Kernel.activateThreadOnCore_preserves_projection,
+  ``SeLe4n.Kernel.applyCallDonation_preserves_projection,
+  ``SeLe4n.Kernel.cancelIpcBlockingOnCore_cancellation_NI,
+  ``SeLe4n.Kernel.cancelIpcBlockingOnCore_cancellation_NI_smp,
+  ``SeLe4n.Kernel.cancelIpcBlockingOnCore_ready_cancellation_NI,
+  ``SeLe4n.Kernel.cancelIpcBlockingOnCore_ready_cancellation_NI_smp,
+  ``SeLe4n.Kernel.chainArchivedVerdict_names_iff,
+  ``SeLe4n.Kernel.chooseThread_preserves_lowEquivalent,
+  ``SeLe4n.Kernel.copyThreadSpaces_preserves_projection,
+  ``SeLe4n.Kernel.cspaceRevoke_preserves_lowEquivalent,
+  ``SeLe4n.Kernel.descheduleThread_cancellation_NI_smp,
+  ``SeLe4n.Kernel.dispatchSyscallChecked_preserves_projection,
+  ``SeLe4n.Kernel.interruptEntry_commits,
+  ``SeLe4n.Kernel.lockContention_elapsed_at_unit_cost,
+  ``SeLe4n.Kernel.maybeDonateSchedContext_lowEquivalent_pair_deployment,
+  ``SeLe4n.Kernel.notificationWaitChecked_NI,
+  ``SeLe4n.Kernel.projectActiveDomainOnCore_bootCore,
+  ``SeLe4n.Kernel.projectDomainScheduleIndexOnCore_bootCore,
+  ``SeLe4n.Kernel.projectDomainTimeRemainingOnCore_bootCore,
+  ``SeLe4n.Kernel.projectKernelObject_schedContext_boundThread_invariant,
+  ``SeLe4n.Kernel.restoreToReady_preserves_projection_high,
+  ``SeLe4n.Kernel.resumeThread_frame_insert,
+  ``SeLe4n.Kernel.revokeServiceChecked_NI,
+  ``SeLe4n.Kernel.schedContextBind_frame_runQueue_rebucket,
+  ``SeLe4n.Kernel.sendDropsMessage_lowEquivalent,
+  ``SeLe4n.Kernel.serviceQueryStaged_NI]
 
 /-- Enforcement: a checked operation refuses the flows the policy forbids, leaves the state untouched when it does, and is the unchecked operation when the flow is allowed. -/
 def enforcementTheorems : List Name := [
@@ -253,7 +279,11 @@ def enforcementTheorems : List Name := [
   ``SeLe4n.Kernel.sendDropsMessage_false_of_flowDenied,
   ``SeLe4n.Kernel.syscallRecordsDeclassification_iff,
   ``SeLe4n.Kernel.taintPerKeyStore_blocks_fineLockDiscipline,
-  ``SeLe4n.Kernel.twoWayLabelGate_false_of_backward_false]
+  ``SeLe4n.Kernel.twoWayLabelGate_false_of_backward_false,
+  ``SeLe4n.Kernel.checkedDispatch_flowDenied_preserves_state,
+  ``SeLe4n.Kernel.checkedDispatch_receive_flow_denied_of_receiverAbove,
+  ``SeLe4n.Kernel.donationFlowFromBlockedDonor,
+  ``SeLe4n.Kernel.endpointSendDualChecked_flowDenied_of_endpointAbove]
 
 /-- The flow policy and the labelings: the lattice laws, the endpoint and two-way label gates, declassification authorisation, and the shipped labeling contexts. -/
 def policyTheorems : List Name := [
@@ -303,7 +333,27 @@ def policyTheorems : List Name := [
   ``SeLe4n.Kernel.isInsecureDefaultContext_false_implies_real_witness,
   ``SeLe4n.Kernel.securityLattice_reflexive,
   ``SeLe4n.Kernel.separationWitnessAdmissible_not_idle,
-  ``SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_donationOwnerFlowsToHolder]
+  ``SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreadsFor_donationOwnerFlowsToHolder,
+  ``SeLe4n.Kernel.Concurrency.lockSet_declassifySignal_originationKeys_write_mem,
+  ``SeLe4n.Kernel.Concurrency.lockSet_declassify_nonTarget_kinds,
+  ``SeLe4n.Kernel.Concurrency.lockSet_declassify_originationKeys_write_mem,
+  ``SeLe4n.Kernel.activateThreadOnCore_declassificationTaint,
+  ``SeLe4n.Kernel.checkedArmTaint_capacity,
+  ``SeLe4n.Kernel.checkedArmTaint_size,
+  ``SeLe4n.Kernel.declassifyBypassedTarget_of_untracked_kind,
+  ``SeLe4n.Kernel.declassifyStore_NI,
+  ``SeLe4n.Kernel.dispatchWithCapChecked_declassifySignal_badge_of_cap,
+  ``SeLe4n.Kernel.newlyRecordedEvents_auditDrain,
+  ``SeLe4n.Kernel.notificationSignalDeclassifiedCrossCoreDispatch_snd,
+  ``SeLe4n.Kernel.planOriginationTags_eq_of_no_events,
+  ``SeLe4n.Kernel.replyRecvOperandArmThenTaintR_refuses_unchanged,
+  ``SeLe4n.Kernel.retireFinalObject_taint_cleared,
+  ``SeLe4n.Kernel.spliceOutMidQueueNode_sameTaintWords,
+  ``SeLe4n.Kernel.syscallTaintPlan_originates,
+  ``SeLe4n.Kernel.taintWordsSaturate_over_approximates,
+  ``SeLe4n.Kernel.taintWriteKeys_disjoint_order_independent,
+  ``SeLe4n.Model.KernelError.ofDiscriminant?_retired_declassificationDeniedAtReceiver,
+  ``SeLe4n.Model.SystemState.objectsAgreeOffRunLinks.declassificationTaint]
 
 /-- Authority: a priority or MCP write never exceeds the caller's MCP, a registration needs the write right, and capability operations keep the capability invariant bundle. -/
 def authorityTheorems : List Name := [
@@ -320,7 +370,8 @@ def authorityTheorems : List Name := [
   ``SeLe4n.Kernel.queueOwnership_respected_by_tcbSetSpace,
   ``SeLe4n.Kernel.retypeFromUntyped_authority_untyped,
   ``SeLe4n.Kernel.retypeFromUntyped_lookupSlotCap_authority,
-  ``SeLe4n.Kernel.syscallLookupCap_illegalAuthority_of_resolved]
+  ``SeLe4n.Kernel.syscallLookupCap_illegalAuthority_of_resolved,
+  ``SeLe4n.Kernel.endpointReplyCrossCoreDispatch_preserves_capabilityInvariantBundle]
 
 /-- Address-space isolation: ASID reuse flushes, distinct ASIDs never share a translation, flushes restore TLB consistency, and a mapping is W^X. -/
 def addressSpaceTheorems : List Name := [
@@ -345,7 +396,10 @@ def addressSpaceTheorems : List Name := [
   ``SeLe4n.Kernel.Architecture.vspaceUnmapPageWithFlush_preserves_tlbConsistent,
   ``SeLe4n.Kernel.Architecture.vspaceUnmapPage_fullFlush_preserves_tlbConsistent,
   ``SeLe4n.Kernel.Architecture.vspaceUnmapPage_then_flush_preserves_tlbConsistent,
-  ``SeLe4n.Kernel.Architecture.wxInvariant_fourLayer_defense]
+  ``SeLe4n.Kernel.Architecture.wxInvariant_fourLayer_defense,
+  ``SeLe4n.Kernel.Architecture.hwDescriptor_wxCompliant_bridge,
+  ``SeLe4n.Kernel.Architecture.pageTableUnmap_preserves_tlbConsistent,
+  ``SeLe4n.Kernel.Architecture.tlbConsistent_of_objects_eq]
 
 /-- Observational atomicity: a cross-core operation under its declared lock footprint is invisible to an observer until it commits. -/
 def atomicityTheorems : List Name := [

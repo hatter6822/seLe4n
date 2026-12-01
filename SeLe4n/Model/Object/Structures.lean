@@ -102,6 +102,14 @@ theorem PagePermissions.table_get (n : Nat) (h : n < PagePermissions.table.size)
     PagePermissions.table[n] = PagePermissions.ofNat n := by
   simp [PagePermissions.table]
 
+/-- WS-K-D: Round-trip: encoding then decoding recovers the original. -/
+theorem PagePermissions.ofNat_toNat_roundtrip (p : PagePermissions) :
+    PagePermissions.ofNat (PagePermissions.toNat p) = p := by
+  simp only [PagePermissions.ofNat, PagePermissions.toNat]
+  cases p with
+  | mk r w e u c =>
+    cases r <;> cases w <;> cases e <;> cases u <;> cases c <;> decide
+
 /-- AK7-K (F-L5 / LOW): Reverse round-trip — decoding then re-encoding
 preserves the numeric value when the input lies in the 5-bit valid
 range. This completes the permission-encoding round-trip surface: the
@@ -556,6 +564,18 @@ theorem lookup_mapPage_eq
           exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self
             root.mappings vaddr (paddr, perms) hExt
 
+/-- WS-H11: After mapping vaddr→paddr with default perms, lookupAddr returns paddr.
+Requires `invExt` for RHTable correctness. -/
+theorem lookupAddr_mapPage_eq
+    (root root' : VSpaceRoot)
+    (vaddr : SeLe4n.VAddr)
+    (paddr : SeLe4n.PAddr)
+    (perms : PagePermissions)
+    (hExt : root.mappings.invExt)
+    (hMap : root.mapPage vaddr paddr perms = some root') :
+    root'.lookupAddr vaddr = some paddr := by
+  simp [lookupAddr, lookup_mapPage_eq root root' vaddr paddr perms hExt hMap]
+
 /-- F-08 helper: `mapPage` preserves the VSpace root ASID. -/
 theorem mapPage_asid_eq
     (root root' : VSpaceRoot)
@@ -601,6 +621,21 @@ theorem mapPage_noVirtualOverlap
   | some _ => simp [hLookup] at hMap
   | none =>
       simp [hLookup] at hMap; cases hMap
+      exact noVirtualOverlap_trivial _
+
+/-- WS-G6: A successful `unmapPage` preserves the no-virtual-overlap invariant.
+With HashMap-backed mappings, `noVirtualOverlap` is trivially true by key uniqueness. -/
+theorem unmapPage_noVirtualOverlap
+    (root root' : VSpaceRoot)
+    (vaddr : SeLe4n.VAddr)
+    (_hOverlap : noVirtualOverlap root)
+    (hUnmap : root.unmapPage vaddr = some root') :
+    noVirtualOverlap root' := by
+  unfold unmapPage at hUnmap
+  cases hLookup : root.mappings[vaddr]? with
+  | none => simp [hLookup] at hUnmap
+  | some _ =>
+      simp [hLookup] at hUnmap; cases hUnmap
       exact noVirtualOverlap_trivial _
 
 /-- TPI-001 helper: mapping vaddr does not affect lookup of a different vaddr'.
@@ -2037,6 +2072,62 @@ theorem lookup_remove_eq_none (node : CNode) (slot : SeLe4n.Slot)
   simp only [lookup, slots_remove, SeLe4n.UniqueSlotMap.get?, SeLe4n.UniqueSlotMap.erase]
   exact RHTable.getElem?_erase_self node.slots.table slot hUniq.1
 
+theorem lookup_revokeTargetLocal_source_eq_lookup
+    (node : CNode)
+    (sourceSlot : SeLe4n.Slot)
+    (target : CapTarget)
+    (hUniq : node.slotsUnique) :
+    (node.revokeTargetLocal sourceSlot target).lookup sourceSlot = node.lookup sourceSlot := by
+  simp only [revokeTargetLocal, lookup, slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
+    SeLe4n.UniqueSlotMap.filter]
+  exact RHTable.filter_preserves_key node.slots.table _ sourceSlot
+    (fun k' _ hBeq => by simp [eq_of_beq hBeq]) hUniq.1
+
+/-- WS-SM SM6.D / PR #822 Phase H (#1.a): `revokeTargetLocal` only *removes* slots (it filters
+the slot map), so any capability present after a revoke was already present before — the post-revoke
+lookups are a sub-relation of the pre-revoke ones.  Mirrors the private `revokeTargetLocal_slots_sub`
+at `lookup` level; used by reply-cap backing preservation across `cspaceRevoke`. -/
+theorem lookup_revokeTargetLocal_sub
+    (node : CNode)
+    (sourceSlot : SeLe4n.Slot)
+    (target : CapTarget)
+    (slot : SeLe4n.Slot)
+    (cap : Capability)
+    (hUniq : node.slotsUnique)
+    (hLookup : (node.revokeTargetLocal sourceSlot target).lookup slot = some cap) :
+    node.lookup slot = some cap := by
+  simp only [revokeTargetLocal, lookup, slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
+    SeLe4n.UniqueSlotMap.filter] at hLookup ⊢
+  exact RHTable.filter_get_subset node.slots.table _ slot cap hUniq.1 hLookup
+
+/-- ...a slot the revoke does not keep is emptied... -/
+theorem lookup_revokeTargetLocal_of_not_keeps
+    (node : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
+    (slot : SeLe4n.Slot) (cap : Capability) (hUniq : node.slotsUnique)
+    (hLookup : node.lookup slot = some cap)
+    (hKeeps : revokeTargetLocalKeeps sourceSlot target slot cap = false) :
+    (node.revokeTargetLocal sourceSlot target).lookup slot = none := by
+  cases h : (node.revokeTargetLocal sourceSlot target).lookup slot with
+  | none => rfl
+  | some v =>
+    have h1 := lookup_revokeTargetLocal_sub node sourceSlot target slot v hUniq h
+    rw [hLookup] at h1; cases h1
+    simp only [revokeTargetLocal, lookup, slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
+      SeLe4n.UniqueSlotMap.filter] at h
+    have h2 := (RHTable.filter_getElem?_iff _ _ _ _ hUniq.1).mp h
+    rw [hKeeps] at h2; cases h2.2
+
+/-- ...and a slot the revoke keeps keeps its capability. -/
+theorem lookup_revokeTargetLocal_of_keeps
+    (node : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
+    (slot : SeLe4n.Slot) (cap : Capability) (hUniq : node.slotsUnique)
+    (hLookup : node.lookup slot = some cap)
+    (hKeeps : revokeTargetLocalKeeps sourceSlot target slot cap = true) :
+    (node.revokeTargetLocal sourceSlot target).lookup slot = some cap := by
+  simp only [revokeTargetLocal, lookup, slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
+    SeLe4n.UniqueSlotMap.filter] at hLookup ⊢
+  exact RHTable.filter_getElem?_of_pred node.slots.table _ slot cap hUniq.1 hLookup hKeeps
+
 /-- WS-N4/WS-RC R4.A: The empty CNode's slots satisfy the slot invariant.
     Now trivial via `UniqueSlotMap.hWF`. -/
 theorem empty_slotsUnique : CNode.empty.slotsUnique :=
@@ -2050,6 +2141,16 @@ theorem insert_slotsUnique
     (_hUniq : cn.slotsUnique) :
     (cn.insert slot cap).slotsUnique :=
   (cn.insert slot cap).slots.hWF
+
+theorem revokeTargetLocal_slotsUnique
+    (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
+    (_hUniq : cn.slotsUnique) :
+    (cn.revokeTargetLocal sourceSlot target).slotsUnique :=
+  (cn.revokeTargetLocal sourceSlot target).slots.hWF
+
+-- ============================================================================
+-- WS-H4: Meaningful CNode slot-count bound predicate
+-- ============================================================================
 
 -- ============================================================================
 -- WS-H4: Meaningful CNode slot-count bound predicate
@@ -2358,6 +2459,9 @@ The tree itself (`withFreshIrqLines_eq`). -/
 def withFreshIrqLines (cdt : CapDerivationTree) : CapDerivationTree :=
   CapDerivationTree.mk cdt.edgesGhost cdt.rootChainsGhost cdt.edgeBound cdt.edges_le
     cdt.issuedIrqLines.fresh
+
+theorem withFreshIrqLines_eq (cdt : CapDerivationTree) : cdt.withFreshIrqLines = cdt := by
+  cases cdt; simp only [withFreshIrqLines, InterruptLineSet.fresh_eq]
 
 @[simp] theorem empty_rootChains : CapDerivationTree.empty.rootChains = [] := by
   simp [empty, rootChains]
@@ -3295,6 +3399,10 @@ def ofNat? : Nat → Option KernelObjectType
   | 8 => some .frame
   | 9 => some .pageTable
   | _ + 10 => none
+
+/-- R7-E/L-10: `ofNat?` is a left inverse of `toNat`. -/
+theorem ofNat_toNat (t : KernelObjectType) : ofNat? t.toNat = some t := by
+  cases t <;> rfl
 
 /-- **WS-BP BP7.1: the kinds a DEVICE untyped may back.**
 

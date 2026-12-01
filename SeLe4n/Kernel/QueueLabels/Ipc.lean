@@ -344,6 +344,18 @@ theorem endpointCallCrossCoreDispatchChecked {endpointId : SeLe4n.ObjId}
       (endpointFlowGate_implies_eq ctx endpointId _ _ hGate)
   · exact refl _
 
+/-- **A receive admitted by its gate carries the waiters' labels**: the gate,
+two-way, gives the receiver the endpoint's label. -/
+theorem endpointReceiveDualWithCapsOnCore {endpointId : SeLe4n.ObjId}
+    {receiver : SeLe4n.ThreadId} {replyId : Option SeLe4n.ReplyId} {c : CoreId} {st : SystemState}
+    (hInv : st.objects.invExt)
+    (hGate : endpointFlowGate ctx endpointId (ctx.endpointLabelOf endpointId)
+      (ctx.threadLabelOf receiver) = true) :
+    QueueLabelsStage ctx st (_root_.SeLe4n.Kernel.endpointReceiveDualWithCapsOnCore endpointId receiver
+      replyId c st).1 :=
+  (QueueLabelsGrowFrame.endpointReceiveDualWithCapsOnCore hInv).stage
+    (endpointFlowGate_implies_eq ctx endpointId _ _ hGate).symm
+
 end QueueLabelsStage
 
 end SeLe4n.Kernel

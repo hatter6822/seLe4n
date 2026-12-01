@@ -1,3 +1,48 @@
+## v0.37.81 — The anchor-only theorems deleted, and every deleted claim restored (WS-SX SX49)
+
+SX49 deletes the theorems only an anchor kept (D75), then, by the owner's
+decision D76 ("Restore claims"), audits again every theorem SX46–SX49
+deleted.  That nothing names a theorem says it has no root, not that it
+states nothing: the earlier waves had deleted theorems stating what kernel
+operations guarantee, among them
+`syscallEntryChecked_preserves_proofLayerInvariantBundle`, the checked
+syscall entry's invariant preservation.
+
+- **SX49.1 and SX49.2.** The anchor-only theorems deleted in two waves by
+  downstream importer count, and the 138 theorems the gate's `.ilean` fix
+  exposed decided.
+- **SX49.3, the re-audit.** 3,764 theorems deleted by SX46 (164), SX48
+  (2,303) and SX49 (1,297), re-derived from git, each with its verdict in
+  the audit: 1,494 claims restored, with the 256 helpers they use; 2,009
+  helper lemmas (frame, step, rewrite, equality and local facts) left
+  deleted; 3 left deleted as implied by a kept theorem, the implication
+  elaborated (`mmioRead`'s, through the retired alias); 2 retired with the
+  deprecated `classifyMemoryRegion`.  Every restored claim builds against
+  today's definitions under `warningAsError`, none weakened.  Every theorem
+  left deleted was also checked against the code map at `c6bc92402`: the
+  map and the gate agree on all but four, each a textual resolution the
+  elaborator does not make.
+- **`SeLe4n.Testing.KernelGuaranteeCensus`** (new, a Tier 1 target) roots
+  2,064 operation guarantees, grouped by subsystem: the restored claims and
+  the claims the pin file kept with a documentation or anchor reason.
+  `SeLe4n.Testing.SecurityTheoremCensus` gains 54 security results (351).
+  Each census checks every entry is a theorem, listed once, resting on
+  Lean's three axioms at most.  The pin file keeps the closed statements,
+  the kernel-image survivors and what a kept theorem names (1,018 to 281).
+- **The liveness gate decides nothing it cannot see.**  An unrooted or
+  anchor-only theorem is reported as needing a census entry if it states a
+  kernel guarantee, or a deletion with its reason, never as dead; no name
+  heuristic is added.  The census is the decision record.
+- The 47 shape anchors retired with a restored theorem are restored.  The
+  store-reader hygiene baseline is re-anchored over the restored theorems:
+  its seven raw-read sites returning (six VSpace lookup and unmap results,
+  one EDF preservation result) are the ones the pre-SX46 baseline held.
+  The compiled-reach pin file regains the two match splitters of restored
+  theorems that its pre-SX46 version pinned; the kernel image's reach is
+  unchanged (4,225 declarations from 16 roots).
+- The prose rewrite (formerly SX49.2) is its own row, SX51, after the
+  duplicate copies; SX51–SX74 are renumbered SX52–SX75.
+
 ## v0.37.80 — The unreferenced theorems deleted (WS-SX SX48)
 
 SX48 runs the deletion waves SX46.2 began.  Every theorem the

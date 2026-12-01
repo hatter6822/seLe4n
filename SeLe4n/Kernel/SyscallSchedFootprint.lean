@@ -324,6 +324,129 @@ way.  And **the scheduler domain needs the caller's TCB on one arm only**,
 capability transfer; the object domain needs it on all eight of its arms,
 because there every footprint names the caller's CNode. -/
 
+/-- `.notificationWait` declares unconditionally: its footprint is the executing
+core's run-queue lock and the donation's cores, a set nothing the state or the
+operands can withhold. -/
+@[simp] theorem schedLockSetForSyscall_notificationWait_isSome
+    (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState) :
+    (schedLockSetForSyscall .notificationWait ops executingCore st).isSome := by
+  simp [schedLockSetForSyscall, LockSet.ofList?, schedLockSet_notificationWaitOnCore,
+    schedFootprintOfCores_keys_nodup]
+
+/-- **WS-ZA ZA4.3**: `.yield` declares unconditionally, as `.notificationWait`
+does: it reads no operand and its footprint is fixed by the executing core. -/
+@[simp] theorem schedLockSetForSyscall_yield_isSome
+    (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState) :
+    (schedLockSetForSyscall .yield ops executingCore st).isSome := by
+  simp [schedLockSetForSyscall, LockSet.ofList?, schedLockSet_yieldOnCore,
+    schedFootprintOfCores_keys_nodup]
+
+/-- **WS-ZA ZA5.4 part 23**: the revocation declares unconditionally, as
+`.yield` does: it reads no operand, and its footprint is every core's run queue
+and replenish queue.  Part 26: and the space change, through the zombie delete. -/
+@[simp] theorem schedLockSetForSyscall_capabilityDestroy_isSome
+    (sid : SyscallId) (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState)
+    (h : sid = .cspaceRevoke ∨ sid = .tcbSetSpace) :
+    (schedLockSetForSyscall sid ops executingCore st).isSome := by
+  rcases h with rfl | rfl <;>
+    simp [schedLockSetForSyscall, LockSet.ofList?, schedLockSet_capabilityDestroyOnCore,
+      schedFootprintOfCores_keys_nodup]
+
+/-- **WS-ZA ZA6.37**: the delete declares exactly when the CNode and the slot it
+empties are supplied. -/
+theorem schedLockSetForSyscall_cspaceDelete_isSome_iff
+    (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState) :
+    (schedLockSetForSyscall .cspaceDelete ops executingCore st).isSome ↔
+      ops.targetObject.isSome ∧ ops.targetSlot.isSome := by
+  cases hO : ops.targetObject <;> cases hS : ops.targetSlot <;>
+    simp [schedLockSetForSyscall, hO, hS, LockSet.ofList?, schedLockSet_capabilityDestroyOnCore,
+      schedFootprintOfCores_keys_nodup]
+
+/-- WS-ZA ZA6.4: `.schedContextConfigure` declares exactly when the context and
+the control's core are supplied. -/
+theorem schedLockSetForSyscall_schedContextConfigure_isSome_iff (ops : SyscallLockOperands)
+    (executingCore : CoreId) (st : SystemState) :
+    (schedLockSetForSyscall .schedContextConfigure ops executingCore st).isSome ↔
+      ops.targetObject.isSome ∧ ops.controlCore.isSome := by
+  unfold schedLockSetForSyscall
+  cases ops.targetObject <;> cases ops.controlCore <;>
+    simp [LockSet.ofList?, schedLockSet_schedControlConfigure, schedFootprintOfCores_keys_nodup]
+
+/-- `.tcbSetAffinity` needs the destination core as well, and its outer `Option`
+is the one that says whether the caller supplied it at all. -/
+theorem schedLockSetForSyscall_tcbSetAffinity_isSome_iff
+    (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState) :
+    (schedLockSetForSyscall .tcbSetAffinity ops executingCore st).isSome
+      ↔ ops.targetThread.isSome ∧ ops.affinity.isSome := by
+  unfold schedLockSetForSyscall
+  cases ops.targetThread <;> cases ops.affinity <;>
+    simp [LockSet.ofList?, schedLockSet_setThreadCpuAffinityOnCore,
+      schedFootprintOfCores_keys_nodup]
+
+/-- The two thread-directed lifecycle arms need a target that is not the
+reserved sentinel — the same promotion the transitions themselves perform, so
+the footprint is declared exactly where the step can run. -/
+theorem schedLockSetForSyscall_lifecycle_isSome_iff
+    (sid : SyscallId) (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState)
+    (h : sid = .tcbSuspend ∨ sid = .tcbResume) :
+    (schedLockSetForSyscall sid ops executingCore st).isSome
+      ↔ ∃ t, ops.targetThread = some t ∧ t.toValid?.isSome := by
+  rcases h with rfl | rfl <;>
+    (unfold schedLockSetForSyscall
+     cases hT : ops.targetThread with
+     | none => simp
+     | some t =>
+        cases hV : t.toValid? <;>
+          simp [hV, LockSet.ofList?, schedLockSet_suspendThreadOnCore,
+            schedLockSet_restartThreadOnCore, schedFootprintOfCores_keys_nodup])
+
+/-- `.call` needs the endpoint and the payload; its write set re-runs the
+dispatch, which reads both. -/
+theorem schedLockSetForSyscall_call_isSome_iff
+    (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState) :
+    (schedLockSetForSyscall .call ops executingCore st).isSome
+      ↔ ops.targetObject.isSome ∧ ops.payload.isSome := by
+  unfold schedLockSetForSyscall
+  cases ops.targetObject <;> cases ops.payload <;>
+    simp [LockSet.ofList?, schedLockSet_endpointCallOnCore, schedFootprintOfCores_keys_nodup]
+
+/-- `.reply` needs the Reply object to resolve to an answered caller, and the
+message, `MessageInfo` and register payload `decodeFaultReply` reads. -/
+theorem schedLockSetForSyscall_reply_isSome_iff
+    (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState) :
+    (schedLockSetForSyscall .reply ops executingCore st).isSome
+      ↔ (∃ rid, ops.targetReply = some rid ∧ (replyAnsweredCaller? st rid).isSome) ∧
+        ops.message.isSome ∧ ops.replyMessageInfo.isSome ∧ ops.replyRegisters.isSome := by
+  unfold schedLockSetForSyscall
+  cases hR : ops.targetReply with
+  | none => simp
+  | some rid =>
+      cases hA : replyAnsweredCaller? st rid <;>
+        cases ops.message <;> cases ops.replyMessageInfo <;> cases ops.replyRegisters <;>
+          simp [hA, LockSet.ofList?, schedLockSet_replyTransferOnCore,
+            schedFootprintOfCores_keys_nodup]
+
+/-- `.replyRecv` needs both targets, the answered caller, the message, the
+`MessageInfo` whose label a faulted caller's answer decodes and the reply
+capability's grant right, which gates the reply leg's capability transfer. -/
+theorem schedLockSetForSyscall_replyRecv_isSome_iff
+    (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState) :
+    (schedLockSetForSyscall .replyRecv ops executingCore st).isSome
+      ↔ ops.targetObject.isSome ∧
+        (∃ rid, ops.targetReply = some rid ∧ (replyAnsweredCaller? st rid).isSome) ∧
+        ops.message.isSome ∧ ops.replyMessageInfo.isSome ∧ ops.replyGrant.isSome := by
+  unfold schedLockSetForSyscall
+  cases ops.targetObject with
+  | none => simp
+  | some _ =>
+      cases hR : ops.targetReply with
+      | none => simp
+      | some rid =>
+          cases hA : replyAnsweredCaller? st rid <;>
+            cases ops.message <;> cases ops.replyMessageInfo <;> cases ops.replyGrant <;>
+                simp [hA, LockSet.ofList?, schedLockSet_replyRecvArmOnCore,
+                  schedFootprintOfCores_keys_nodup]
+
 /-- **WS-LS LS2.3**: every scheduler footprint names the object-store table
 write lock — each of the twenty arms is `schedFootprintOfCores` of its own
 core lists, and that constructor leads with the table lock
@@ -399,6 +522,77 @@ def declaredSchedulerLockSetForAbiEntry (ctx : LabelingContext) (executingCore :
     (abiEntryLockOperands ctx decoded tid stSpilled).bind
       (fun ops => schedLockSetForSyscall (abiEntryFootprintId decoded tid stSpilled) ops executingCore stSpilled)
 
+/-- **Cut C4b**: an entry whose plan does not resolve declares nothing — the
+fail-closed direction the object domain's resolver takes for the same reason,
+and the one a bracket reads as "no exclusion established". -/
+@[simp] theorem declaredSchedulerLockSetForAbiEntry_of_no_plan (ctx : LabelingContext)
+    (executingCore : CoreId) (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UInt64)
+    (st : SystemState)
+    (h : abiEntryPlan ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st = none) :
+    declaredSchedulerLockSetForAbiEntry ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+      = none := by
+  unfold declaredSchedulerLockSetForAbiEntry
+  rw [h]
+
+/-- **Cut C4b**: and an entry whose decoded arm is undeclared declares nothing,
+whatever its operands resolve to.
+
+The seam-level reading of `schedLockSetForSyscall_undeclared_none`, and the
+statement a bracket needs: the twenty-four arms this workstream has not given a
+scheduler footprint fall back to the coarse serialisation rather than acquiring
+a footprint nobody proved covers them. -/
+theorem declaredSchedulerLockSetForAbiEntry_undeclared_none (ctx : LabelingContext)
+    (executingCore : CoreId) (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UInt64)
+    (st : SystemState) (tid : SeLe4n.ThreadId) (decoded : SyscallDecodeResult)
+    (stSpilled : SystemState)
+    (hPlan : abiEntryPlan ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+      = some (tid, decoded, stSpilled))
+    (h : declaredSchedFootprintSyscall (abiEntryFootprintId decoded tid stSpilled) = false) :
+    declaredSchedulerLockSetForAbiEntry ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+      = none := by
+  unfold declaredSchedulerLockSetForAbiEntry
+  rw [hPlan]
+  simp only
+  cases hOps : abiEntryLockOperands ctx decoded tid stSpilled with
+  | none => rfl
+  | some ops =>
+      simp only [Option.bind_some]
+      exact schedLockSetForSyscall_undeclared_none (abiEntryFootprintId decoded tid stSpilled) ops executingCore stSpilled h
+
+/-- **Cut C4b**: the two domains resolve ONE decode.
+
+Stated rather than left to be read off two definitions: both resolvers run
+`abiEntryPlan` and then `abiEntryLockOperands` on its answer, so the syscall id,
+the caller and the operands each domain's footprint is a function of are the same
+three values.  A decode resolved twice is the shape that lets one domain's
+footprint be acquired around the other domain's transition. -/
+theorem declaredSchedulerLockSetForAbiEntry_shares_decode (ctx : LabelingContext)
+    (executingCore : CoreId) (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UInt64)
+    (st : SystemState) (tid : SeLe4n.ThreadId) (decoded : SyscallDecodeResult)
+    (stSpilled : SystemState) (ops : SyscallLockOperands)
+    (hPlan : abiEntryPlan ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+      = some (tid, decoded, stSpilled))
+    (hOps : abiEntryLockOperands ctx decoded tid stSpilled = some ops) :
+    declaredLockSetForAbiEntry ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+        = lockSetForSyscall (abiEntryFootprintId decoded tid stSpilled) ops stSpilled ∧
+    declaredSchedulerLockSetForAbiEntry ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+        = schedLockSetForSyscall (abiEntryFootprintId decoded tid stSpilled) ops executingCore stSpilled := by
+  refine ⟨?_, ?_⟩
+  · unfold declaredLockSetForAbiEntry
+    rw [hPlan]
+    simp only
+    rw [hOps]
+    rfl
+  · unfold declaredSchedulerLockSetForAbiEntry
+    rw [hPlan]
+    simp only
+    rw [hOps]
+    rfl
+
+-- ============================================================================
+-- §3   The UNIFIED syscall footprint — one ladder over both domains
+-- ============================================================================
+
 -- ============================================================================
 -- §3   The UNIFIED syscall footprint — one ladder over both domains
 -- ============================================================================
@@ -453,6 +647,31 @@ def unifiedLockSetForSyscall (sid : SyscallId) (ops : Concurrency.SyscallLockOpe
            | none => S
            | some O => S.union O).insertOrMerge (LockKey.runQueue executingCore)
             Concurrency.AccessMode.write)
+
+/-- **Cut C6h**: an arm the scheduler domain does not declare yields no unified
+footprint (**WS-LS LS2.3**: whatever the object domain declares).
+
+The statement a bracket reads as "no exclusion established", and the one that
+makes the fallback arm reachable rather than notional. -/
+@[simp] theorem unifiedLockSetForSyscall_undeclared (sid : SyscallId)
+    (ops : Concurrency.SyscallLockOperands) (executingCore : CoreId) (st : SystemState)
+    (hSched : schedLockSetForSyscall sid ops executingCore st = none) :
+    unifiedLockSetForSyscall sid ops executingCore st = none := by
+  unfold unifiedLockSetForSyscall
+  rw [hSched]
+
+/-- **Cut C6h**: where only the scheduler domain declares, the unified footprint
+IS the scheduler footprint, plus the seam's own executing-core member
+(**WS-LS LS2.3**) — no reordering, definitionally. -/
+@[simp] theorem unifiedLockSetForSyscall_sched_only (sid : SyscallId)
+    (ops : Concurrency.SyscallLockOperands) (executingCore : CoreId) (st : SystemState)
+    (S : LockSet)
+    (hObj : Concurrency.lockSetForSyscall sid ops st = none)
+    (hSched : schedLockSetForSyscall sid ops executingCore st = some S) :
+    unifiedLockSetForSyscall sid ops executingCore st
+      = some (S.insertOrMerge (LockKey.runQueue executingCore) Concurrency.AccessMode.write) := by
+  unfold unifiedLockSetForSyscall
+  rw [hSched, hObj]
 
 /-- **WS-LS LS2.3**: a unified footprint is declared only over a scheduler one. -/
 theorem unifiedLockSetForSyscall_some_imp_sched (sid : SyscallId)
@@ -515,6 +734,34 @@ theorem mem_unifiedLockSetForSyscall_objStore (sid : SyscallId)
   exact mem_unifiedLockSetForSyscall_of_sched sid ops executingCore st S U _ hSched hU
     (schedLockSetForSyscall_contains_objStore_write sid ops executingCore st S hSched)
 
+/-- **Cut C6h**: and every member the OBJECT domain declared is in it, at its own
+mode or subsumed by a write.
+
+The merge is what makes the disjunction necessary: a key the scheduler footprint
+already names at `.write` keeps that mode (`LockSet.mem_union_of_mem_right`),
+and the executing core's run-queue key is raised to `.write` by the seam's own
+insertion (**WS-LS LS2.3**). -/
+theorem mem_unifiedLockSetForSyscall_of_object (sid : SyscallId)
+    (ops : Concurrency.SyscallLockOperands) (executingCore : CoreId) (st : SystemState)
+    (O U : LockSet) (l : LockKey) (m : Concurrency.AccessMode)
+    (hObj : Concurrency.lockSetForSyscall sid ops st = some O)
+    (hU : unifiedLockSetForSyscall sid ops executingCore st = some U)
+    (hp : (l, m) ∈ O.pairs) :
+    (l, m) ∈ U.pairs ∨
+      (l, Concurrency.AccessMode.write) ∈ U.pairs := by
+  unfold unifiedLockSetForSyscall at hU
+  cases hSched : schedLockSetForSyscall sid ops executingCore st with
+  | none => rw [hSched] at hU; cases hU
+  | some S =>
+      rw [hSched, hObj] at hU
+      rw [← Option.some.inj hU]
+      rcases LockSet.mem_union_of_mem_right S O l m hp with hIn | hIn
+      · by_cases hl : l = LockKey.runQueue executingCore
+        · subst hl
+          exact Or.inr (LockSet.mem_insertOrMerge_write_self _ _)
+        · exact Or.inl (LockSet.mem_insertOrMerge_of_mem_of_ne _ _ _ (l, m) hIn hl)
+      · exact Or.inr (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ l hIn)
+
 /-- **WS-RR RR8.12 Cut C6h: the arm's coverage claim reaches what the seam
 ACQUIRES.**
 
@@ -563,5 +810,64 @@ def declaredUnifiedLockSetForAbiEntry (ctx : LabelingContext) (executingCore : C
   | some (tid, decoded, stSpilled) =>
     (abiEntryLockOperands ctx decoded tid stSpilled).bind
       (fun ops => unifiedLockSetForSyscall (abiEntryFootprintId decoded tid stSpilled) ops executingCore stSpilled)
+
+/-- **Cut C6h**: an entry whose plan does not resolve declares nothing — the
+fail-closed direction both single-domain resolvers already take. -/
+@[simp] theorem declaredUnifiedLockSetForAbiEntry_of_no_plan (ctx : LabelingContext)
+    (executingCore : CoreId) (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UInt64)
+    (st : SystemState)
+    (h : abiEntryPlan ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st = none) :
+    declaredUnifiedLockSetForAbiEntry ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+      = none := by
+  unfold declaredUnifiedLockSetForAbiEntry
+  rw [h]
+
+/-- **Cut C6h**: an entry undeclared in the scheduler domain declares nothing
+(**WS-LS LS2.3**: whatever the object domain declares — a footprint without a
+scheduler answer has no coverage claim to make, so the seam declares none).
+
+The seam-level fallback condition. -/
+theorem declaredUnifiedLockSetForAbiEntry_undeclared (ctx : LabelingContext)
+    (executingCore : CoreId) (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UInt64)
+    (st : SystemState)
+    (hSched : declaredSchedulerLockSetForAbiEntry ctx executingCore syscallId
+      x0 x1 x2 x3 x4 x5 x6 st = none) :
+    declaredUnifiedLockSetForAbiEntry ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+      = none := by
+  unfold declaredUnifiedLockSetForAbiEntry
+  unfold declaredSchedulerLockSetForAbiEntry at hSched
+  rcases hPlan : abiEntryPlan ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st with
+    _ | ⟨tid, decoded, stSpilled⟩
+  · rfl
+  · rw [hPlan] at hSched
+    simp only at hSched ⊢
+    rcases hOps : abiEntryLockOperands ctx decoded tid stSpilled with _ | ops
+    · rfl
+    · rw [hOps] at hSched
+      simp only [Option.bind_some] at hSched ⊢
+      exact unifiedLockSetForSyscall_undeclared (abiEntryFootprintId decoded tid stSpilled) ops executingCore
+        stSpilled hSched
+
+/-- **Cut C6h**: the seam's unified footprint is the union of what the two
+single-domain resolvers declare, at the decode all three share.
+
+The relation that lets a claim stated over either single-domain footprint reach
+the set the bracket acquires — stated rather than left to be read off three
+definitions, which is the shape that lets one domain's footprint be acquired
+around the other domain's transition. -/
+theorem declaredUnifiedLockSetForAbiEntry_shares_decode (ctx : LabelingContext)
+    (executingCore : CoreId) (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UInt64)
+    (st : SystemState) (tid : SeLe4n.ThreadId) (decoded : SyscallDecodeResult)
+    (stSpilled : SystemState) (ops : Concurrency.SyscallLockOperands)
+    (hPlan : abiEntryPlan ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+      = some (tid, decoded, stSpilled))
+    (hOps : abiEntryLockOperands ctx decoded tid stSpilled = some ops) :
+    declaredUnifiedLockSetForAbiEntry ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+      = unifiedLockSetForSyscall (abiEntryFootprintId decoded tid stSpilled) ops executingCore stSpilled := by
+  unfold declaredUnifiedLockSetForAbiEntry
+  rw [hPlan]
+  simp only
+  rw [hOps]
+  rfl
 
 end SeLe4n.Kernel

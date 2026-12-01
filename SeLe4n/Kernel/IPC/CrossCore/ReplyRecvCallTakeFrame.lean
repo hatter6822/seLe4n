@@ -539,6 +539,14 @@ theorem lendSchedContextInPlace_noResizeDue (X : SystemState)
   migrateSchedContextReplenishment_noResizeDue _ scS donorHome doneeHome
     (donateSchedContextInPlace_noResizeDue X donor donee scS hNo)
 
+theorem lendSchedContextInPlace_ipcStateCarried (X : SystemState)
+    (donor donee : SeLe4n.ThreadId) (scS : SeLe4n.SchedContextId) (donorHome doneeHome : CoreId)
+    (hNo : X.objects.noResizeDue) :
+    ipcStateCarried X (lendSchedContextInPlace X donor donee scS donorHome doneeHome) := by
+  intro t x hx
+  obtain ⟨x1, hx1, e1⟩ := donateSchedContextInPlace_ipcStateCarried X donor donee scS hNo t x hx
+  exact ⟨x1, (migrateSchedContextReplenishment_getTcb? _ scS donorHome doneeHome t).trans hx1, e1⟩
+
 end LendInPlace
 
 section ReceiverFrame

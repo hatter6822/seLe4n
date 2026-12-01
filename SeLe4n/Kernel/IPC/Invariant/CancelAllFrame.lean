@@ -1147,6 +1147,61 @@ theorem finaliseReplyUnstash_closed (P : SystemState → Prop) (hSt : FinaliseUn
       · exact h
     · exact h
 
+/-- **The delete's unstash clears the thread the retired scan would find.**  On
+a state whose stashes are all recorded (`pendingReceiveReplyWellFormed`'s third
+clause), a thread that stashes the reply at `rid` is the one the Reply records,
+so the `O(1)` unstash (`finaliseReplyUnstash`, one field read and the named
+thread's stash re-checked) clears exactly that thread's stash, the one a scan
+of every thread for this stash would find (and the only one, by the second
+clause). -/
+theorem finaliseReplyUnstash_eq_of_stasher {st : SystemState}
+    (h : pendingReceiveReplyWellFormed st) {rid : SeLe4n.ReplyId} {r : Reply}
+    (hR : st.getReply? rid = some r) {tid : SeLe4n.ThreadId} {tcb : TCB}
+    (hT : st.getTcb? tid = some tcb) (hP : tcb.pendingReceiveReply = some rid) :
+    finaliseReplyUnstash st rid.toObjId r = st.updateTcb tid TCB.stashCleared := by
+  obtain ⟨r', hR', hS⟩ := h.2.2 tid tcb rid hT hP
+  rw [hR] at hR'; cases hR'
+  have hCode : tcb.pendingReceiveReplyCode = rid.val + 1 := by
+    have e := congrArg SeLe4n.ReplyId.optCode hP
+    simp only [TCB.pendingReceiveReply, SeLe4n.ReplyId.optCode_ofOptCode] at e
+    exact e
+  have hState : tcb.ipcStateCode = 1 := by
+    obtain ⟨ep, hEp⟩ := (h.1 tid tcb rid hT hP).1
+    have hs : tcb.ipcStateCode = tcb.ipcState.stateCode := by
+      unfold TCB.ipcState; rw [ThreadIpcState.stateCode_ofCodes]
+    rw [hs, hEp]; rfl
+  unfold finaliseReplyUnstash
+  rw [hS]
+  dsimp only
+  rw [show (⟨tid.val⟩ : SeLe4n.ThreadId) = tid from rfl, hT]
+  dsimp only
+  rw [if_pos (by rw [hCode, hState]; simp; rfl)]
+
+/-- **…and leaves the state when no thread stashes the reply**, as the scan
+finding no stasher would. -/
+theorem finaliseReplyUnstash_eq_self_of_no_stasher {st : SystemState}
+    {rid : SeLe4n.ReplyId} {r : Reply}
+    (hNone : ∀ (tid : SeLe4n.ThreadId) (tcb : TCB), st.getTcb? tid = some tcb →
+      tcb.pendingReceiveReply ≠ some rid) :
+    finaliseReplyUnstash st rid.toObjId r = st := by
+  unfold finaliseReplyUnstash
+  split
+  · rfl
+  · rename_i k _
+    split
+    · rename_i t hT
+      split
+      · rename_i hC
+        exfalso
+        apply hNone ⟨k⟩ t hT
+        have e : t.pendingReceiveReplyCode = rid.val + 1 := by
+          have := beq_iff_eq.mp ((Bool.and_eq_true _ _).mp hC).2
+          rw [this]; rfl
+        simp only [TCB.pendingReceiveReply, e]
+        rfl
+      · rfl
+    · rfl
+
 /-- **A property the reply cancel, the suspend and the stash clear keep holds
 after the reply finalisation.** -/
 theorem finaliseReply_closed (P : SystemState → Prop) (hRep : FinaliseReplyStep P)
@@ -2931,6 +2986,39 @@ pops (`FinaliseReplyStep`, `FinaliseUnheldStep`) hand a donated context back,
 writing binding words anew, and are read as labelled steps instead (WS-SX
 SX16). -/
 
+/-- **A thread's owner word cleared** takes the owner view away and keeps the
+rest. -/
+theorem bindingViewsShrink.ownerCleared (st : SystemState) (t : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) :
+    bindingViewsShrink st (st.updateTcb t fun x => { x with scBindingOwnerCode := 0 }) := by
+  cases hG : st.getTcb? t with
+  | none => rw [SystemState.updateTcb_eq_self_of_none hG]; exact .refl _
+  | some y =>
+    rw [SystemState.updateTcb_eq_of_some hG]
+    have hO := (SystemState.getTcb?_eq_some_iff st t y).mp hG
+    refine bindingViewsShrink_of_objects fun x => ?_
+    show objBindingShrink st.objects[x]? (st.objects.insert t.toObjId _)[x]?
+    rw [RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?] at *
+    by_cases hx : x = t.toObjId
+    · subst hx
+      rw [RobinHood.RHTable.getElem?_insert_self st.objects _ _ hInv, hO]
+      exact ⟨fun _ hk => hk, fun _ hk => hk, fun _ hk => hk,
+        fun _ _ _ ho => by simp [objBindingWords] at ho⟩
+    · rw [RobinHood.RHTable.getElem?_insert_ne st.objects _ x _
+        (by intro h; exact hx (eq_of_beq h).symm) hInv]
+      exact .of_eq rfl
+
+/-- One object stored, keeping or clearing its slot's binding words. -/
+theorem bindingWordsKeptOrCleared.storeObject {st st' : SystemState} {k : SeLe4n.ObjId}
+    {o o' : KernelObject} (hInv : st.objects.invExt) (hO : st.objects[k]? = some o)
+    (h : SeLe4n.Model.storeObject k o' st = .ok ((), st'))
+    (hW : objBindingWords (some o') = objBindingWords (some o) ∨
+      objBindingWords (some o') = (0, 0, 0, 0)) :
+    bindingWordsKeptOrCleared st st' := fun x => by
+  by_cases hx : x = k
+  · subst hx; rw [storeObject_objects_eq st st' x o' hInv h, hO]; exact hW
+  · exact .inl (by rw [storeObject_objects_ne st st' k x o' hx hInv h])
+
 /-- **The finalisation's binding shrink**: every binding view after the steps
 so far was there before them, the object table well formed. -/
 structure FinaliseBindingShrink (st st' : SystemState) : Prop where
@@ -3001,6 +3089,17 @@ theorem suspendStep (st : SystemState) : FinaliseSuspendStep (FinaliseBindingShr
 theorem releaseStep (st : SystemState) : FinaliseReleaseStep (FinaliseBindingShrink st) :=
   fun s t h => h.step (bindingWordsKeptOrCleared.releaseCores s t)
     (FinaliseFrame.releaseCores s t h.invExt).invExt
+
+/-- The head reply's upward link cleared, then the context's head: no binding
+word written. -/
+theorem unstackWrite {s s1 : SystemState} {rid : SeLe4n.ReplyId} {r : Reply}
+    (scId : SeLe4n.SchedContextId) (hInv : s.objects.invExt) (hR : s.getReply? rid = some r)
+    (hS : SeLe4n.Model.storeObject rid.toObjId (.reply { r with next := none }) s = .ok ((), s1)) :
+    bindingWordsKeptOrCleared s (s1.updateSchedContext scId fun sc => { sc with scReply := none }) :=
+  have hO := (SystemState.getReply?_eq_some_iff _ _ _).mp hR
+  (bindingWordsKeptOrCleared.storeObject hInv hO hS (.inl rfl)).trans
+    (bindingWordsKeptOrCleared.updateSchedContext _ _ _
+      (FinaliseFrameAny.storeObject hInv hO (finaliseWritableAny_reply r) hS rfl rfl).invExt)
 
 theorem unstashStep (st : SystemState) : FinaliseUnstashStep (FinaliseBindingShrink st) :=
   fun s _ _ tid _ h _ _ e => e ▸ h.step (bindingWordsKeptOrCleared.updateTcb s tid _ h.invExt)

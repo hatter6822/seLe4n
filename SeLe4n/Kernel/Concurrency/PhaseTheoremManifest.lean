@@ -134,6 +134,12 @@ def SmpCompletionPhase.all : List SmpCompletionPhase :=
     .perCoreState, .perCoreScheduler, .crossCoreIpc, .tlbShootdown,
     .informationFlow, .declassification, .releaseClosure ]
 
+/-- `all` is exhaustive: adding a constructor without extending `all` fails
+    this proof. -/
+theorem SmpCompletionPhase.mem_all (p : SmpCompletionPhase) :
+    p ∈ SmpCompletionPhase.all := by
+  cases p <;> decide
+
 /-- `all` lists no phase twice, so a per-phase count cannot be double-counted. -/
 theorem SmpCompletionPhase.all_nodup : SmpCompletionPhase.all.Nodup := by decide
 

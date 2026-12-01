@@ -131,6 +131,14 @@ and IPC hubs must keep them distinct. -/
 def blockingAcyclic (st : SystemState) : Prop :=
   ∀ tid : ThreadId, tid ∉ blockingChain st tid
 
+/-- D4-D3: Under blocking acyclicity, no thread appears in its own chain.
+    This is a direct restatement of `blockingAcyclic` — retained for
+    explicit naming in downstream proofs. -/
+theorem blockingChain_acyclic (st : SystemState)
+    (hAcyclic : blockingAcyclic st) (tid : ThreadId) :
+    tid ∉ blockingChain st tid :=
+  hAcyclic tid
+
 /-- D4-D: Helper — the blocking chain server lookup for a given thread. -/
 noncomputable def blockingServer (st : SystemState) (tid : ThreadId) : Option ThreadId :=
   (st.getTcb? tid).bind TCB.blockingServer?

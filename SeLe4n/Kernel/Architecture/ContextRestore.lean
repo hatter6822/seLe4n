@@ -190,6 +190,14 @@ def stageCallerReturn (pre post : SystemState) (c : CoreId) (o : SyscallOutcome)
 theorem stageCallerReturn_blocks (pre post : SystemState) (c : CoreId) :
     stageCallerReturn pre post c .blocks = post := rfl
 
+theorem stageCallerReturn_faulted (pre post : SystemState) (c : CoreId) :
+    stageCallerReturn pre post c .faulted = post := rfl
+
+/-- A caller that resumes unchanged (WS-SX SX7.2) stages nothing: its saved
+context keeps the registers it trapped with. -/
+theorem stageCallerReturn_resumes (pre post : SystemState) (c : CoreId) :
+    stageCallerReturn pre post c .resumes = post := rfl
+
 /-- **WS-LS LS2.3**: staging a caller's result writes a register context and
 the core's bank, never the scheduler — whichever caller the seam captured. -/
 theorem stageCallerReturnFor_scheduler (caller? : Option SeLe4n.ThreadId)

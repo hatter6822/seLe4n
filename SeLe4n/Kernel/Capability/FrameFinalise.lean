@@ -923,6 +923,22 @@ theorem vspaceUnmapFrameCap_closed {ec : Concurrency.CoreId} {addr : CSpaceAddr}
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases h
   exact hTrans _ _ _ (hUnmap _ _ hU) (hClear _ _ hC)
 
+/-- **The record clear keeps the teardown's state well formed**: it writes a
+CNode where a CNode stands, never an address-space root or the ASID table. -/
+theorem cspaceClearFrameMapping_preserves_teardownWellFormed {addr : CSpaceAddr}
+    {st st' : SystemState} (hW : teardownWellFormed st)
+    (h : cspaceClearFrameMapping addr st = .ok ((), st')) : teardownWellFormed st' := by
+  obtain ⟨cn, cap, hC, -, hS⟩ := cspaceClearFrameMapping_ok_decompose addr st st' h
+  have hO := (SystemState.getCNode?_eq_some_iff st addr.cnode cn).1 hC
+  refine teardownWellFormed_of_roots_eq
+    (storeObject_preserves_objects_invExt st _ _ _ hW.1 hS) ?_ (fun oid r => ?_) hW
+  · rw [storeObject_asidTable_non_vspaceRoot st _ _ _ (fun r h => by cases h) hS, hO]
+  · by_cases hK : oid = addr.cnode
+    · subst hK
+      rw [storeObject_objects_eq st _ _ _ hW.1 hS, hO]
+      simp
+    · rw [storeObject_objects_ne st _ _ oid _ hK hW.1 hS]
+
 /-- **A capability whose destruction finalises nothing**: it records no mapping
 and names no page table, so destroying it leaves every address space as it is
 (seL4's `finaliseCap` on such a capability does no work). -/
@@ -2508,6 +2524,31 @@ theorem cspaceRevokeCdtFinalising_of_admitted {ec : Concurrency.CoreId} {addr : 
   cases hL : SystemState.lookupSlotCap st addr with
   | none => rw [hL] at h; cases h
   | some _ => rfl
+
+/-- **A successful revocation witnesses an occupied source slot**: the tie that
+keeps `cdtNodeIsRevocable` revocation's own precondition rather than a second
+opinion about it. -/
+theorem cspaceRevokeCdtFinalising_ok_implies_slot_occupied {ec : Concurrency.CoreId}
+    {addr : CSpaceAddr} {st st' : SystemState}
+    (h : cspaceRevokeCdtFinalising ec addr st = .ok ((), st')) :
+    (SystemState.lookupSlotCap st addr).isSome := by
+  unfold cspaceRevokeCdtFinalising at h
+  split at h
+  · next hL => rw [hL]; rfl
+  · split at h <;> cases h
+
+/-- **A node `cdtNodeIsRevocable` refuses is a node no revocation can enter.**
+Were an IPC transfer to install beneath it anyway, the edge would hang beneath a
+slot that cannot be revoked, so nothing could destroy the installed
+capability. -/
+theorem cdtNodeIsRevocable_false_revoke_refuses (st : SystemState) (node : SlotRef)
+    (hNot : cdtNodeIsRevocable st node = false) (ec : Concurrency.CoreId)
+    (st' : SystemState) : cspaceRevokeCdtFinalising ec node st ≠ .ok ((), st') := by
+  intro hOk
+  have hOcc := cspaceRevokeCdtFinalising_ok_implies_slot_occupied hOk
+  unfold cdtNodeIsRevocable at hNot
+  rw [hOcc] at hNot
+  cases hNot
 
 /-- **What a successful finalising revocation is: a run of finalising
 deletes.** -/

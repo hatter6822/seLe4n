@@ -234,6 +234,16 @@ def hasSufficientBudget (st : SystemState) (tcb : TCB) : Bool :=
     | some sc => sc.budgetRemaining.isPositive
     | none    => false
 
+/-- Z4-C: Unbound threads always have sufficient budget. -/
+theorem hasSufficientBudget_unbound (st : SystemState) (tcb : TCB)
+    (h : tcb.schedContextBinding = .unbound) :
+    hasSufficientBudget st tcb = true := by
+  simp [hasSufficientBudget, h]
+
+-- ============================================================================
+-- Z4-D/E: SchedContext-aware scheduling selection
+-- ============================================================================
+
 -- ============================================================================
 -- Z4-D/E: SchedContext-aware scheduling selection
 -- ============================================================================
@@ -566,6 +576,11 @@ def chooseBestInWalksEffective
   | .ok none =>
     chooseBestRunnableInDomainEffective st all activeDomain none
 
+theorem chooseBestInBucketEffective_eq_walks (st : SystemState) (rq : RunQueue)
+    (activeDomain : SeLe4n.DomainId) :
+    chooseBestInBucketEffective st rq activeDomain =
+      chooseBestInWalksEffective st rq.maxPriorityBucket rq.toList activeDomain := rfl
+
 /-- WS-SM SM5.A.1: per-core thread selection (plan
 WS-SM SM5 §3.1).
 
@@ -701,6 +716,12 @@ def chooseThreadOnCoreByLinks (st : SystemState) (c : CoreId) :
   | .error e => .error e
   | .ok none => .ok none
   | .ok (some (tid, _, _)) => .ok (some tid)
+
+theorem chooseThreadOnCoreByLinks_eq {st : SystemState} {c : CoreId}
+    (hR : st.runQueueRefinedOnCore c) :
+    chooseThreadOnCoreByLinks st c = chooseThreadOnCore st c := by
+  unfold chooseThreadOnCoreByLinks chooseThreadOnCore chooseBestInBucket
+  rw [hR.runMaxBucketWalk_eq, hR.runQueueWalk_eq]
 
 /-- WS-ZA ZA4.5: **the selection scan with the best candidate in scalars.**
 `chooseBestRunnableEffective` carries the best candidate as an
@@ -891,6 +912,26 @@ theorem chooseThreadEffective_eq_chooseThreadEffectiveOnCore_bootCore (st : Syst
        | .error e => .error e
        | .ok result => .ok (result, st)) := rfl
 
+/-- Z4-D/E: `chooseThreadEffective` is read-only — preserves state. -/
+theorem chooseThreadEffective_preserves_state
+    (st st' : SystemState)
+    (next : Option SeLe4n.ThreadId)
+    (hStep : chooseThreadEffective st = .ok (next, st')) :
+    st' = st := by
+  unfold chooseThreadEffective chooseThreadEffectiveOnCore at hStep
+  cases hPick : chooseBestInWalksEffective st (st.runMaxBucketWalk bootCoreId)
+      (st.runQueueWalk bootCoreId) (st.scheduler.activeDomainOnCore bootCoreId) with
+  | error e => simp [hPick] at hStep
+  | ok best =>
+      cases best with
+      | none =>
+          rcases (by simpa [hPick] using hStep : none = next ∧ st = st') with ⟨_, hSt⟩
+          simpa using hSt.symm
+      | some triple =>
+          obtain ⟨tid, prio, dl⟩ := triple
+          rcases (by simpa [hPick] using hStep : some tid = next ∧ st = st') with ⟨_, hSt⟩
+          simpa using hSt.symm
+
 /-- WS-H12c/H-03/V5-D: Save the outgoing (current) thread's machine registers into
 its TCB `registerContext` field. If no thread is current, returns the state
 unchanged. This is an internal helper used inline by `schedule`.
@@ -1015,6 +1056,11 @@ theorem restoreIncomingContextOnCore_getTcb? (st : SystemState) (c : CoreId)
   · exact MachineState.setRegsOnCore_timer _ _ _
   · rfl
 
+/-- WS-SM SM5.I: at the boot core the per-core restore coincides with the
+single-core `restoreIncomingContext` (definitional bridge). -/
+theorem restoreIncomingContextOnCore_bootCore (st : SystemState) (tid : SeLe4n.ThreadId) :
+    restoreIncomingContextOnCore st bootCoreId tid = restoreIncomingContext st tid := rfl
+
 /-- WS-SM SM5.I (contextMatches establishment): after restoring `tid` (a TCB) on
 core `c`, core `c`'s register bank equals `tid`'s saved register context. -/
 theorem restoreIncomingContextOnCore_regsOnCore_self (st : SystemState) (c : CoreId)
@@ -1133,6 +1179,77 @@ theorem restoreIncomingContextOnCoreUnlessCurrent_regsOnCore_self_of_ne (st : Sy
     (restoreIncomingContextOnCoreUnlessCurrent st c tid).machine.regsOnCore c = tcb.registerContext := by
   rw [restoreIncomingContextOnCoreUnlessCurrent_of_ne st c tid hNe]
   exact restoreIncomingContextOnCore_regsOnCore_self st c tid tcb hTcb
+
+/-- Z4-D/E: For a system with all unbound threads, the effective selection
+reduces to the original selection. -/
+theorem chooseBestRunnableEffective_unbound_equiv
+    (st : SystemState)
+    (eligible : TCB → Bool)
+    (runnable : List SeLe4n.ThreadId)
+    (best : Option (SeLe4n.ThreadId × SeLe4n.Priority × SeLe4n.Deadline))
+    (hAllUnbound : ∀ tid ∈ runnable, ∀ tcb : TCB,
+      st.getTcb? tid = some tcb →
+      tcb.schedContextBinding = .unbound ∧ tcb.pipBoost = none) :
+    chooseBestRunnableEffective st eligible runnable best =
+    chooseBestRunnableBy st.getObject? eligible runnable best := by
+  induction runnable generalizing best with
+  | nil => simp [chooseBestRunnableEffective, chooseBestRunnableBy]
+  | cons tid rest ih =>
+    simp only [chooseBestRunnableEffective, chooseBestRunnableBy]
+    have hRest : ∀ t ∈ rest, ∀ tcb : TCB,
+        st.getTcb? t = some tcb →
+        tcb.schedContextBinding = .unbound ∧ tcb.pipBoost = none :=
+      fun t hMemRest => hAllUnbound t (List.mem_cons_of_mem _ hMemRest)
+    -- The two sides scrutinise different accessors — `getTcb?` on the left,
+    -- `getObject?` on the right — so the split is taken on the kind-agnostic
+    -- one and the typed reading is derived from it.  `getTcb?_eq_some_iff` is
+    -- what relates them, and the `_ => ` arms are where they agree by both
+    -- answering "not a TCB here".
+    cases hObj : st.getObject? tid.toObjId with
+    | none =>
+      have hT : st.getTcb? tid = none := by
+        unfold SeLe4n.Model.SystemState.getTcb?
+        rw [show st.objects[tid.toObjId]? = none from hObj]
+      rw [hT]; exact ih best hRest
+    | some obj =>
+      cases obj with
+      | tcb tcb =>
+        have hT : st.getTcb? tid = some tcb :=
+          (SeLe4n.Model.SystemState.getTcb?_eq_some_iff st tid tcb).mpr hObj
+        have hMem : tid ∈ tid :: rest := List.mem_cons_self ..
+        have ⟨hUnb, hNoPip⟩ := hAllUnbound tid hMem tcb hT
+        rw [hT]
+        simp [hasSufficientBudget_unbound st tcb hUnb, Bool.and_true,
+              resolveEffectivePrioDeadline, hNoPip]
+        apply ih
+        intro t hMemRest
+        exact hAllUnbound t (List.mem_cons_of_mem _ hMemRest)
+      | _ =>
+        all_goals (
+          first
+          | (have hT : st.getTcb? tid = none := by
+               unfold SeLe4n.Model.SystemState.getTcb?
+               rw [show st.objects[tid.toObjId]? = _ from hObj]
+             rw [hT]; exact ih best hRest))
+
+-- ============================================================================
+-- WS-SM SM5.B — Per-core context switch (`switchToThreadOnCore`)
+-- ============================================================================
+--
+-- The per-core analogue of seL4's `switchToThread`: dispatch a chosen thread
+-- `tid` on a specific core `c`.  Unlike the read-only `chooseThreadOnCore`
+-- (SM5.A), this is a state *transition* (it mutates the run queue, the current
+-- thread, and the machine register file), so its definition lives here in the
+-- production `Selection.lean` module alongside the other switch primitives
+-- (`saveOutgoingContext` / `restoreIncomingContext`).
+--
+-- The forward-looking SM5.B theorems (sets-current, preempts-previous,
+-- rejects-remote, run-queue-excludes-current, cross-core independence,
+-- lock-set, totality, decidability) live in the staged module
+-- `Scheduler.Operations.PerCoreSwitchToThread`, mirroring how SM5.A split the
+-- production `chooseThreadOnCore` (here) from its staged theorem collection
+-- (`PerCoreChooseThread`).  SM5.C's cross-core wake / SGI handler is the first
+-- runtime exerciser.
 
 -- ============================================================================
 -- WS-SM SM5.B — Per-core context switch (`switchToThreadOnCore`)
@@ -1712,6 +1829,24 @@ theorem enqueueRunnableOnCore_scheduler_cases (st : SystemState) (c : CoreId)
     · exact Or.inr ⟨_, _, by simp only [SystemState.runEnqueueAdmitted_scheduler]; rfl⟩
   · exact Or.inl rfl
 
+/-- SM6.D.2 micro-frame (cross-core): `enqueueRunnableOnCore` only *adds* `tid`
+to core `c`'s run queue — it never removes any thread from any core's queue.
+So every pre-state run-queue member is preserved. -/
+theorem enqueueRunnableOnCore_mem_old (st : SystemState) (c c' : CoreId)
+    (tid x : SeLe4n.ThreadId)
+    (hMem : x ∈ st.scheduler.runQueueOnCore c') :
+    x ∈ (enqueueRunnableOnCore st c tid).scheduler.runQueueOnCore c' := by
+  rcases enqueueRunnableOnCore_scheduler_cases st c tid with h | ⟨E, p, h⟩ <;> rw [h]
+  · exact hMem
+  · rw [SchedulerState.markReschedulePendingOnCore_runQueueOnCore]
+    by_cases hcc : c' = c
+    · subst hcc
+      rw [SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
+      exact (RunQueue.mem_insert _ _ _ _).mpr (Or.inl hMem)
+    · rw [SchedulerState.setRunQueueOnCore_runQueueOnCore_ne _ _ _ _ (Ne.symm hcc),
+        SchedulerState.setRunQueueEndsOnCore_runQueueOnCore]
+      exact hMem
+
 /-- WS-ZA ZA4.5: the wake moves no thread's run-queue membership but the woken
 one's, which it puts on `c` when it does not decline. -/
 theorem enqueueRunnableOnCore_queuedOn (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId)
@@ -1995,6 +2130,13 @@ theorem determineTargetCore_eq_of_homedOn {st : SystemState} {tid : SeLe4n.Threa
     determineTargetCore st tid = c := by
   have := h x hx
   unfold determineTargetCore; rw [hx]; cases hA : x.cpuAffinity <;> simp_all
+
+/-- WS-ZA ZA6.3: an active thread homed on `c` has `c` for its
+`determineTargetCore`. -/
+theorem determineTargetCore_eq_of_active_homedOn {st : SystemState} {tid : SeLe4n.ThreadId}
+    {c : CoreId} (ha : st.activeAt tid) (h : st.homedOn tid c) :
+    determineTargetCore st tid = c :=
+  let ⟨_, hx, _⟩ := ha; determineTargetCore_eq_of_homedOn hx h
 
 /-- WS-SM SM6.E (PR #831 review 4, P1): the core **actually running** `tid` —
 the first core whose current slot holds it (`none` when not current anywhere).
@@ -2399,6 +2541,20 @@ and the cancellation composite ends in this removal. -/
   determineTargetCore_of_objectsAgreeOffRunLinks
     (descheduleAtPlacement_objectsAgreeOffRunLinks st tid) x
 
+
+/-- **WS-RR RR8.12**: the bare removal moves no thread's home core either.
+
+`removeRunnableOnCore` writes only `scheduler`, and `determineTargetCore` reads
+`cpuAffinity` through the object store -- so a *pre-state* scheduler footprint
+may name a core that a deschedule-shaped step later writes at, rather than
+assuming the two coincide.  The sibling of
+`descheduleAtPlacement_determineTargetCore` above, at the primitive that one
+composes. -/
+@[simp] theorem removeRunnableOnCore_determineTargetCore (st : SystemState)
+    (tid x : SeLe4n.ThreadId) (c : CoreId) :
+    determineTargetCore (removeRunnableOnCore st tid c) x = determineTargetCore st x :=
+  determineTargetCore_of_objectsAgreeOffRunLinks
+    (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c) x
 
 /-- `placedCoreOf?` reads each thread's run-queue core (from its TCB) and each
 core's current slot, so a step that keeps every thread's run-queue core

@@ -1818,6 +1818,33 @@ theorem lockSet_cancelIpcBlocking_spliced_frame_above_write_mem
   simp only [lockSetExtendOpt, Option.map_some]
   exact self_write_mem_insertOrMerge _ (replyLock r)
 
+/-- **WS-HP HP3.1** (coverage): the **frame below the cut** — the one the splice
+re-links upward, in the same step as the frame above's rewrite — is a declared write.  The
+second half of the removal's write set; the first is the lemma above. -/
+theorem lockSet_cancelIpcBlocking_spliced_frame_below_write_mem
+    (victimTid : SeLe4n.ThreadId)
+    (blEp : Option SeLe4n.ObjId)
+    (blN : Option SeLe4n.ObjId)
+    (consumedReplyId : Option SeLe4n.ReplyId)
+    (rdSc : Option SeLe4n.SchedContextId)
+    (dhTid : Option SeLe4n.ThreadId)
+    (belowHeadReply? : Option SeLe4n.ReplyId)
+    (outerCaller? : Option SeLe4n.ThreadId)
+    (reclaimHead? : Option SeLe4n.ReplyId)
+    (frameAbove? : Option SeLe4n.ReplyId)
+    (r : SeLe4n.ReplyId) :
+    (replyLock r, AccessMode.write)
+      ∈ (lockSet_cancelIpcBlocking victimTid blEp blN consumedReplyId rdSc dhTid belowHeadReply? outerCaller? reclaimHead? frameAbove? (some r)).pairs := by
+  unfold lockSet_cancelIpcBlocking
+  iterate 1 apply mem_write_lockSetExtendOpt
+  simp only [lockSetExtendOpt, Option.map_some]
+  exact self_write_mem_insertOrMerge _ (replyLock r)
+
+-- The donation-cancellation tower, innermost first: the victim's TCB; the
+-- SchedContext; the donated arm's original owner; (WS-OD `v0.35.4`) the head
+-- the pop clears, the frame below it re-heads and the outer caller it reads;
+-- and the state-level lock outermost -- six extensions.
+
 -- The donation-cancellation tower, innermost first: the victim's TCB; the
 -- SchedContext; the donated arm's original owner; (WS-OD `v0.35.4`) the head
 -- the pop clears, the frame below it re-heads and the outer caller it reads;
@@ -1870,6 +1897,30 @@ theorem lockSet_cancelIpcBlockingOnCore_covers_blockedEndpoint (st : SystemState
   simp only [hE]
   iterate 3 apply mem_write_lockSetExtendOpt
   exact lockSet_cancelIpcBlocking_blocked_endpoint_write_mem _ _ _ _ _ _ _ _ _ _ _
+
+/-- WS-OD (`v0.35.4`): the blocked notification's, on the notification arm. -/
+theorem lockSet_cancelIpcBlockingOnCore_covers_blockedNotification (st : SystemState)
+    (victimTid : SeLe4n.ThreadId) (tcb : TCB) (n : SeLe4n.ObjId)
+    (hT : st.getTcb? victimTid = some tcb) (hN : cancelBlockedNotification? tcb = some n) :
+    (notificationLock n, AccessMode.write)
+      ∈ (lockSet_cancelIpcBlockingOnCore st victimTid).pairs := by
+  unfold lockSet_cancelIpcBlockingOnCore
+  rw [hT]
+  simp only [hN]
+  iterate 3 apply mem_write_lockSetExtendOpt
+  exact lockSet_cancelIpcBlocking_blocked_notification_write_mem _ _ _ _ _ _ _ _ _ _ _
+
+/-- WS-OD (`v0.35.4`): the consumed Reply's, on the reply arm. -/
+theorem lockSet_cancelIpcBlockingOnCore_covers_consumedReply (st : SystemState)
+    (victimTid : SeLe4n.ThreadId) (tcb : TCB) (r : SeLe4n.ReplyId)
+    (hT : st.getTcb? victimTid = some tcb) (hR : cancelConsumedReply? tcb = some r) :
+    (replyLock r, AccessMode.write)
+      ∈ (lockSet_cancelIpcBlockingOnCore st victimTid).pairs := by
+  unfold lockSet_cancelIpcBlockingOnCore
+  rw [hT]
+  simp only [hR]
+  iterate 3 apply mem_write_lockSetExtendOpt
+  exact lockSet_cancelIpcBlocking_consumed_reply_write_mem _ _ _ _ _ _ _ _ _ _ _
 
 /-- **WS-OD (`v0.35.4`)**: **the reclaim's writes are declared** — the context
 handed back, the holder it is taken from, the state-level lock the index
@@ -1926,6 +1977,58 @@ theorem lockSet_cancelIpcBlockingOnCore_covers_splicedFrameAbove (st : SystemSta
   simp only [hA]
   iterate 3 apply mem_write_lockSetExtendOpt
   exact lockSet_cancelIpcBlocking_spliced_frame_above_write_mem _ _ _ _ _ _ _ _ _ _ _
+
+/-- **WS-HP HP3.4**: and the frame the splice re-links *below* the cut is one too
+— the resolved coverage theorem this family carries for every member, tying the
+declared lock to the **resolver** the footprint reads it from rather than to a
+name.  `_correct` and `_size_le` do not stand in for it: one is about the kinds
+of the members present and the other about how many there are, and neither says
+that the object a resolver names is among them. -/
+theorem lockSet_cancelIpcBlockingOnCore_covers_splicedFrameBelow (st : SystemState)
+    (victimTid : SeLe4n.ThreadId) (tcb : TCB) (below : SeLe4n.ReplyId)
+    (hT : st.getTcb? victimTid = some tcb)
+    (hB : cancelCutFrameBelow? st tcb = some below) :
+    (replyLock below, AccessMode.write)
+      ∈ (lockSet_cancelIpcBlockingOnCore st victimTid).pairs := by
+  unfold lockSet_cancelIpcBlockingOnCore
+  rw [hT]
+  simp only [hB]
+  iterate 3 apply mem_write_lockSetExtendOpt
+  exact lockSet_cancelIpcBlocking_spliced_frame_below_write_mem _ _ _ _ _ _ _ _ _ _ _
+
+-- ============================================================================
+-- §7c  Coverage of the state-resolved donation-cancellation footprint
+-- ============================================================================
+-- Swept here at the WS-RM post-landing audit.  Every parametric member of
+-- the donation-cancellation footprint had its write-membership lemma and the
+-- per-core form had none, so nothing tied a member to the **resolver** the footprint reads it
+-- from -- which is the whole content of a resolved coverage theorem, and the
+-- shape `lockSet_cancelIpcBlockingOnCore` above and both reply footprints carry.
+-- `_correct` and `_size_le` do not stand in for it: one is about the *kinds* of
+-- the members present and the other about how many there are, and neither says
+-- that the object a resolver names is among them.
+
+-- ============================================================================
+-- §8  The `.tcbSuspend` footprint — rooted at the cancellation footprint
+-- ============================================================================
+-- Until WS-OD (`v0.35.4`) the syscall-level footprint was a separate parametric
+-- `lockSet_tcbSuspend` whose five optionals were resolved from the victim's
+-- **pre-state** fields, and this section proved it covered the two
+-- sub-operation footprints member by member.  That construction had two
+-- defects the doubly-linked reply stack made impossible to keep.  It resolved
+-- the donation cancellation's context from the victim's pre-state binding,
+-- while `suspendThreadOnCore` runs that cancellation on the **post-teardown**
+-- binding — the reclaim (v0.34.97) rebinds a cancelled caller *during* the
+-- teardown, so on the live seams the reclaim itself, and at depth ≥ 2 the second
+-- pop the rebinding provokes, wrote objects the footprint never named.  And it
+-- was a second answer to a question the sub-operation footprint already
+-- answered, so every member the cancellation gained had to be added twice.
+--
+-- The footprint is now *defined over* `lockSet_cancelIpcBlockingOnCore`: the
+-- teardown's writes are covered by construction and the coverage theorem is a
+-- one-line lift, and what this section declares is only what the pipeline adds
+-- — the caller's two read locks, the context the victim's binding names (the
+-- release removal's), and the context its yield link names.
 
 -- ============================================================================
 -- §7c  Coverage of the state-resolved donation-cancellation footprint
@@ -2082,6 +2185,21 @@ theorem lockSet_tcbSuspendOnCore_covers_victim (st : SystemState)
   lockSet_tcbSuspendOnCore_covers_cancelIpcBlockingOnCore st callerTid cnodeRootObjId
     targetTid _ (lockSet_cancelIpcBlockingOnCore_covers_victim st targetTid)
 
+/-- WS-ZA ZA6.6: **the yield-link cancel's context is declared** — the context
+the victim's yield link names, whose yield-from code the suspend's last write
+clears, is under a declared write lock (the victim's own TCB is
+`lockSet_tcbSuspendOnCore_covers_victim`). -/
+theorem lockSet_tcbSuspendOnCore_covers_yieldCancel (st : SystemState)
+    (callerTid : SeLe4n.ThreadId) (cnodeRootObjId : SeLe4n.ObjId)
+    (targetTid : SeLe4n.ThreadId) (sc : SeLe4n.SchedContextId)
+    (h : yieldToContextOf? st targetTid = some sc) :
+    (schedContextLock sc, AccessMode.write)
+      ∈ (lockSet_tcbSuspendOnCore st callerTid cnodeRootObjId targetTid).pairs := by
+  unfold lockSet_tcbSuspendOnCore
+  rw [h]
+  simp only [lockSetExtendOpt, Option.map_some]
+  exact self_write_mem_insertOrMerge _ (schedContextLock sc)
+
 /-- **The tail's member is declared in the mode it names it**: the context
 write. -/
 theorem lockSet_tcbSuspendOnCore_covers_tail (st : SystemState)
@@ -2220,6 +2338,64 @@ theorem cancelIpcBlockingOnCore_preserves_ipcInvariant
   ipcInvariant_of_objectsAgreeOffSchedulerLinks
     (cancelIpcBlockingOnCore_objectsAgreeOffSchedulerLinks victim tcb executingCore st)
     (cancelIpcBlocking_preserves_ipcInvariant st victim tcb hInv hIpc)
+
+/-- WS-SM SM6.E.3: `cancelBoundDonationOnCore` preserves `ipcInvariant` — the
+release-queue purge writes only release-queue links; the other object writes
+are the SchedContext deactivation and TCB unbind inserts, both
+non-notification. -/
+theorem cancelBoundDonationOnCore_preserves_ipcInvariant
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hInv : st.objects.invExt) (hIpc : ipcInvariant st)
+    (h : cancelBoundDonationOnCore st tid tcb = .ok st') :
+    ipcInvariant st' := by
+  cases hB : tcb.schedContextBinding with
+  | bound scId =>
+    -- Off the release-queue links the purge leaves (WS-ZA ZA6.3) the store is
+    -- two in-place rewrites, a SchedContext then a TCB — neither is a
+    -- notification, so the notification lookups are the pre-state's.
+    refine ipcInvariant_of_objectsAgreeOffSchedulerLinks
+      (.of_releaseLinks (cancelBoundDonationOnCore_objects st st' tid tcb scId hB hInv h)) ?_
+    have hInv1 : (st.updateSchedContext scId fun sc =>
+        { sc with boundThreadCode := 0, isActive := false }).objects.invExt :=
+      SystemState.updateSchedContext_preserves_objects_invExt _ _ _ hInv
+    have hIpc1 : ipcInvariant (st.updateSchedContext scId fun sc =>
+        { sc with boundThreadCode := 0, isActive := false }) := by
+      unfold SystemState.updateSchedContext
+      split
+      · intro oid ntfn hL
+        exact hIpc oid ntfn (notification_lookup_of_insert_no_notification
+          _ scId.toObjId _ hInv (fun _ hEq => KernelObject.noConfusion hEq) oid ntfn hL)
+      · exact hIpc
+    unfold SystemState.updateTcb
+    split
+    · intro oid ntfn hL
+      exact hIpc1 oid ntfn (notification_lookup_of_insert_no_notification
+        _ tid.toObjId _ hInv1 (fun _ hEq => KernelObject.noConfusion hEq) oid ntfn hL)
+    · exact ipcInvariant_of_objects_eq rfl hIpc1
+  | unbound =>
+    simp only [cancelBoundDonationOnCore, hB] at h
+    cases h
+  | donated _ _ =>
+    simp only [cancelBoundDonationOnCore, hB] at h
+    cases h
+
+/-- WS-SX SX8: the per-core donated arm preserves `ipcInvariant` — it is the
+bound arm on the owner-cleared record. -/
+theorem cancelDonatedDonationOnCore_preserves_ipcInvariant
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hInv : st.objects.invExt) (hIpc : ipcInvariant st)
+    (h : cancelDonatedDonationOnCore st tid tcb = .ok st') :
+    ipcInvariant st' :=
+  let ⟨_, _, _, _, hB⟩ := cancelDonatedDonationOnCore_ok_view h
+  cancelBoundDonationOnCore_preserves_ipcInvariant st st' tid _ hInv hIpc hB
+
+-- `v0.35.164`: `cancelBoundDonationOnCore_runQueue_current_eq`,
+-- `cancelBoundDonationOnCore_replenishQueue_purged` and
+-- `cancelBoundDonationOnCore_replenishQueue_ne` moved to
+-- `Lifecycle/Operations/CleanupPreservation.lean` with the definition.
+-- ============================================================================
+-- §11  SM6.E.5 — the cross-core cancellation flagship
+-- ============================================================================
 
 -- `v0.35.164`: `cancelBoundDonationOnCore_runQueue_current_eq`,
 -- `cancelBoundDonationOnCore_replenishQueue_purged` and
@@ -2377,6 +2553,15 @@ def descheduleThreadLockSet (placed : Option CoreId) :
      | some c => [(LockKey.runQueue c, .write)]
      | none => [])
 
+/-- WS-SM SM6.E: at a placed thread the deschedule footprint **is** the wake
+footprint at that core — the dual operations serialise on exactly the same two
+locks whenever the wake targets the placed core, and on the table lock always
+(see the docstring above), which is what makes a concurrent wake/cancel race on
+the same victim impossible under the `LockKey` bracket (the plan §7
+"cancellation interleaves with wake" risk row, scheduler-domain half). -/
+theorem descheduleThreadLockSet_eq_wakeThreadLockSet (c : CoreId) :
+    descheduleThreadLockSet (some c) = wakeThreadLockSet c := rfl
+
 /-- SM6.E: the deschedule footprint is the two-lock set at a placed thread... -/
 @[simp] theorem descheduleThreadLockSet_length_some (c : CoreId) :
     (descheduleThreadLockSet (some c)).length = 2 := rfl
@@ -2385,6 +2570,47 @@ def descheduleThreadLockSet (placed : Option CoreId) :
 @[simp] theorem descheduleThreadLockSet_none :
     descheduleThreadLockSet none
       = [(LockKey.objStore, Concurrency.AccessMode.write)] := rfl
+
+/-- SM6.E: every lock in the deschedule footprint is acquired in **write**
+mode. -/
+theorem descheduleThreadLockSet_write_only (placed : Option CoreId) :
+    ∀ p ∈ descheduleThreadLockSet placed, p.2 = Concurrency.AccessMode.write := by
+  intro p hp
+  cases placed with
+  | none =>
+    rw [descheduleThreadLockSet_none, List.mem_singleton] at hp
+    subst hp
+    rfl
+  | some c => exact wakeThreadLockSet_write_only c p hp
+
+/-- SM6.E: the object-store write lock is in the deschedule footprint. -/
+theorem descheduleThreadLockSet_contains_objStore_write (placed : Option CoreId) :
+    (LockKey.objStore, Concurrency.AccessMode.write)
+      ∈ descheduleThreadLockSet placed := by
+  unfold descheduleThreadLockSet
+  exact List.mem_cons.mpr (Or.inl rfl)
+
+/-- SM6.E: the placed core's run-queue write lock is in the deschedule
+footprint — it guards the dequeue and the current-slot clear. -/
+theorem descheduleThreadLockSet_contains_runQueue_write (c : CoreId) :
+    (LockKey.runQueue c, Concurrency.AccessMode.write)
+      ∈ descheduleThreadLockSet (some c) :=
+  wakeThreadLockSet_contains_runQueue_write c
+
+/-- SM6.E: the deschedule footprint's projected keys are duplicate-free. -/
+theorem descheduleThreadLockSet_keys_nodup (placed : Option CoreId) :
+    ((descheduleThreadLockSet placed).map (·.1)).Nodup := by
+  cases placed with
+  | none => simp [descheduleThreadLockSet_none]
+  | some c => exact wakeThreadLockSet_keys_nodup c
+
+/-- SM6.E: the deschedule footprint's keys form a `LockKey`-ascending
+acquisition sequence. -/
+theorem descheduleThreadLockSet_pairwise_le (placed : Option CoreId) :
+    ((descheduleThreadLockSet placed).map (·.1)).Pairwise (· ≤ ·) := by
+  cases placed with
+  | none => simp [descheduleThreadLockSet_none]
+  | some c => exact wakeThreadLockSet_pairwise_le c
 
 /-- WS-SM SM6.E, re-keyed at WS-RR RR8.6: the scheduler-domain footprint of
 `cancelIpcBlockingOnCore` — the deschedule footprint at the core the
@@ -2602,6 +2828,81 @@ def cancelBoundDonationOnCoreLockSet (purgeCore : CoreId) :
 @[simp] theorem cancelBoundDonationOnCoreLockSet_length (purgeCore : CoreId) :
     (cancelBoundDonationOnCoreLockSet purgeCore).length = 2 := rfl
 
+/-- SM6.E: every lock in the bound-arm footprint is acquired in **write**
+mode. -/
+theorem cancelBoundDonationOnCoreLockSet_write_only (purgeCore : CoreId) :
+    ∀ p ∈ cancelBoundDonationOnCoreLockSet purgeCore,
+      p.2 = Concurrency.AccessMode.write := by
+  intro p hp
+  simp only [cancelBoundDonationOnCoreLockSet, List.mem_cons,
+    List.not_mem_nil, or_false] at hp
+  rcases hp with h | h <;> subst h <;> rfl
+
+/-- SM6.E: the object-store write lock is in the bound-arm footprint. -/
+theorem cancelBoundDonationOnCoreLockSet_contains_objStore_write
+    (purgeCore : CoreId) :
+    (LockKey.objStore, Concurrency.AccessMode.write)
+      ∈ cancelBoundDonationOnCoreLockSet purgeCore := by
+  simp [cancelBoundDonationOnCoreLockSet]
+
+/-- SM6.E: the purge core's replenish-queue write lock is in the bound-arm
+footprint — it guards the SC-entry removal. -/
+theorem cancelBoundDonationOnCoreLockSet_contains_replenishQueue_write
+    (purgeCore : CoreId) :
+    (LockKey.replenishQueue purgeCore, Concurrency.AccessMode.write)
+      ∈ cancelBoundDonationOnCoreLockSet purgeCore := by
+  simp [cancelBoundDonationOnCoreLockSet]
+
+/-- SM6.E: the bound-arm footprint's projected keys are duplicate-free. -/
+theorem cancelBoundDonationOnCoreLockSet_keys_nodup (purgeCore : CoreId) :
+    ((cancelBoundDonationOnCoreLockSet purgeCore).map (·.1)).Nodup := by
+  simp [cancelBoundDonationOnCoreLockSet]
+
+/-- SM6.E: the bound-arm footprint's keys form a `LockKey`-ascending
+acquisition sequence (object < replenishQueue, plan §4.4). -/
+theorem cancelBoundDonationOnCoreLockSet_pairwise_le (purgeCore : CoreId) :
+    ((cancelBoundDonationOnCoreLockSet purgeCore).map (·.1)).Pairwise (· ≤ ·) := by
+  have hle : LockKey.objStore
+      ≤ LockKey.replenishQueue purgeCore :=
+    (LockKey.objStore_lt_replenishQueue _).1
+  simp only [cancelBoundDonationOnCoreLockSet, List.map_cons, List.map_nil]
+  exact List.Pairwise.cons
+    (fun a ha => by rcases List.mem_singleton.mp ha with rfl; exact hle)
+    (List.Pairwise.cons (fun a ha => by simp at ha) List.Pairwise.nil)
+
+/-- **WS-RR RR8.12**: the suspend pipeline's G3 **is** this dispatcher.
+
+G3 spells the three-way binding match out again rather than calling the
+dispatcher — a second spelling of one question, and the very shape that
+produced RR8.12's finding one level up: a step added to the dispatcher would
+not reach the live path.  The two cannot be
+collapsed without restating `cancelSuspendDonation_ipcInvariantStage` and every
+proof that splits on G3's match, so they are **pinned** instead, which is what
+this project prescribes when a second implementation must exist.
+
+`rfl`: a step added to either side fails to elaborate this, on the day it is
+written.
+
+**`v0.35.164`**: the three-way match has a name now — `cancelDonationArmOnCore`
+(`Lifecycle/Operations/Cleanup.lean`), the arm the destroy path runs — and
+`suspendDonationArm_eq_cancelDonationArmOnCore` is the direct pin. -/
+theorem suspendDonationArm_eq_cancelDonationArmOnCore (st : SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : TCB) :
+    (match tcb.schedContextBinding with
+     | .unbound => (Except.ok st : Except KernelError SystemState)
+     | .bound _ => cancelBoundDonationOnCore st tid tcb
+     | .donated _ _ => cancelDonatedDonationOnCore st tid tcb)
+      = cancelDonationArmOnCore st tid tcb := rfl
+
+-- WS-RR RR2.4 / RR2.10, superseded at WS-RR RR8.12: the sorted same-kind
+-- scheduler-lock segment lives in `Scheduler/Operations/PerCoreChooseThread.lean`,
+-- beside the `LockKey` order it is about, so the cross-core `.call` and
+-- `.reply` dispatch footprints (which sit below this module and cannot import
+-- it) share the one definition.  RR2.4 and RR2.10 relocated a two-endpoint and
+-- a three-endpoint spelling; RR8.12 replaced both with `schedCoreSegment`, which
+-- takes the *set* of cores, because a fourth arity was about to be needed and
+-- the arity was never the question.
+
 -- WS-RR RR2.4 / RR2.10, superseded at WS-RR RR8.12: the sorted same-kind
 -- scheduler-lock segment lives in `Scheduler/Operations/PerCoreChooseThread.lean`,
 -- beside the `LockKey` order it is about, so the cross-core `.call` and
@@ -2704,6 +3005,41 @@ def suspendThreadOnCoreLockSet
   schedFootprintOfCores ([placed.getD executingCore, executingCore] ++ holderPlaced.toList)
     ([home, ownerHome, outerHome] ++ reclaimReplenish)
 
+/-- **`v0.35.158`** (WS-RR RR8.12's wake member until then): the footprint holds
+the unbound holder's placed core's run-queue write lock.
+
+`cancelIpcBlockingOnCoreLockSet_contains_holder_runQueue_write`'s twin: a
+footprint that omits a written lock is false, and this member is the one the
+reclaim's holder deschedule writes (`descheduleUnboundHolder_runQueueOnCore_ne`
+says it writes no other). -/
+theorem suspendThreadOnCoreLockSet_contains_holder_runQueue_write
+    (home executingCore ownerHome outerHome : CoreId) (placed : Option CoreId) (c : CoreId)
+    (reclaimReplenish : List CoreId) :
+    (LockKey.runQueue c, Concurrency.AccessMode.write)
+      ∈ suspendThreadOnCoreLockSet home executingCore ownerHome outerHome placed (some c)
+          reclaimReplenish :=
+  (mem_schedFootprintOfCores_runQueue_iff _ _ c).mpr (by simp)
+
+/-- **WS-RR RR8.12**: ...and still holds the victim's placed core's, so widening
+the run-queue segment costs the placement removal's own coverage nothing. -/
+theorem suspendThreadOnCoreLockSet_contains_placed_runQueue_write
+    (home executingCore ownerHome outerHome : CoreId) (c : CoreId)
+    (holderPlaced : Option CoreId) (reclaimReplenish : List CoreId) :
+    (LockKey.runQueue c, Concurrency.AccessMode.write)
+      ∈ suspendThreadOnCoreLockSet home executingCore ownerHome outerHome (some c)
+          holderPlaced reclaimReplenish :=
+  (mem_schedFootprintOfCores_runQueue_iff _ _ c).mpr (by simp)
+
+/-- **WS-RR RR8.12**: ...and the executing core's, which the G7 local preemption
+gate writes on every arm. -/
+theorem suspendThreadOnCoreLockSet_contains_executing_runQueue_write
+    (home executingCore ownerHome outerHome : CoreId) (placed holderPlaced : Option CoreId)
+    (reclaimReplenish : List CoreId) :
+    (LockKey.runQueue executingCore, Concurrency.AccessMode.write)
+      ∈ suspendThreadOnCoreLockSet home executingCore ownerHome outerHome placed
+          holderPlaced reclaimReplenish :=
+  (mem_schedFootprintOfCores_runQueue_iff _ _ executingCore).mpr (by simp)
+
 /-- **`v0.35.170`: ...and the two replenish queues G2's reclaim MIGRATES
 between**, which the `[home, ownerHome, outerHome]` triple could not name.
 
@@ -2719,6 +3055,21 @@ theorem suspendThreadOnCoreLockSet_contains_reclaim_replenishQueue_writes
       ∈ suspendThreadOnCoreLockSet home executingCore ownerHome outerHome placed
           holderPlaced reclaimReplenish :=
   (mem_schedFootprintOfCores_replenishQueue_iff _ _ c).mpr (by simp [hc])
+
+/-- SM6.E: the suspend footprint's keys form a `LockKey`-ascending
+acquisition sequence — the full three-domain ladder
+`object < runQueue < replenishQueue` with each same-kind segment's endpoints
+in `CoreId`-ascending order. -/
+theorem suspendThreadOnCoreLockSet_pairwise_le
+    (home executingCore ownerHome outerHome : CoreId) (placed holderPlaced : Option CoreId)
+    (reclaimReplenish : List CoreId) :
+    ((suspendThreadOnCoreLockSet home executingCore ownerHome outerHome
+        placed holderPlaced reclaimReplenish).map (·.1)).Pairwise (· ≤ ·) :=
+  schedFootprintOfCores_pairwise_le _ _
+
+-- ============================================================================
+-- §13  SM6.E — the live per-core suspend (the `.tcbSuspend` dispatch target)
+-- ============================================================================
 
 -- ============================================================================
 -- §13  SM6.E — the live per-core suspend (the `.tcbSuspend` dispatch target)
@@ -3201,6 +3552,19 @@ theorem suspendThreadOnCore_local_no_sgi (st st' : SystemState)
     · exact suspendRescheduleOnCore_local_no_sgi _ _ _ _ _ _ _ hLocal h
   · cases h
 
+/-- WS-ZA ZA6.33: **the suspend is total**: a thread that is held is
+suspended, with no refusal after the checks, as seL4's `suspend` never fails
+(WS-SX SX4: one already `.Inactive` included, with nothing written). -/
+theorem suspendThreadOnCore_total (st : SystemState) (vtid : SeLe4n.ValidThreadId)
+    (ec : CoreId) (tcb : TCB) (hGet : st.getTcb? vtid.val = some tcb) :
+    ∃ st' sgi, suspendThreadOnCore st vtid ec = .ok (st', sgi) := by
+  by_cases hI : (tcb.threadState == .Inactive) = true
+  · exact ⟨st, none, by simp only [suspendThreadOnCore, hGet, hI, ↓reduceIte]⟩
+  have hb : (tcb.threadState == .Inactive) = false := by simpa using hI
+  simp only [suspendThreadOnCore, hGet, hb, Bool.false_eq_true, ↓reduceIte]
+  obtain ⟨sgi, h⟩ := suspendRescheduleOnCore_eq_state _ _ _ _ _
+  exact ⟨_, sgi, h⟩
+
 end Lifecycle.Suspend
 
 -- ============================================================================
@@ -3366,6 +3730,12 @@ theorem trans {st st' st'' : SystemState}
     IpcInvariantStage st st'' :=
   ⟨h2.invExt ∘ h1.invExt,
    fun hInv hIpc => h2.ipc (h1.invExt hInv) (h1.ipc hInv hIpc)⟩
+
+/-- A stage that leaves the object store alone. -/
+theorem of_objects_eq {st st' : SystemState} (hObjs : st'.objects = st.objects) :
+    IpcInvariantStage st st' :=
+  ⟨fun h => by rw [hObjs]; exact h,
+   fun _ h => ipcInvariant_of_objects_eq hObjs h⟩
 
 /-- A stage whose every object write stores a `.tcb`: it cannot invent a
 notification, so `ipcInvariant` transports backwards through its readings. -/
@@ -3605,5 +3975,73 @@ theorem suspendThreadOnCore_preserves_ipcInvariant
 -- `switchToThreadOnCore_preserves_threadPlacedOnSomeCore` stays, in
 -- `Scheduler/Operations/Core.lean`, where it states the side condition under
 -- which a dispatch keeps a placed thread placed.
+
+/-- The handler's drop of an out-of-domain incumbent places no thread: it
+re-queues the incumbent where it ran and clears the slot. -/
+theorem dropCurrentOnCore_preserves_unplaced (st : SystemState) (c : CoreId)
+    (u : SeLe4n.ThreadId) (hInv : st.objects.invExt) (h : threadPlacedOnSomeCore st u = false) :
+    threadPlacedOnSomeCore ((dropCurrentOnCore st c).clearReschedulePendingOnCore c) u = false := by
+  have hPre : threadPlacedOnSomeCore (preemptCurrentOnCore st c (idleThreadId c)) u = false := by
+    rw [preemptCurrentOnCore_threadPlacedOnSomeCore _ _ _ _ hInv]; exact h
+  cases hP : threadPlacedOnSomeCore
+      ((dropCurrentOnCore st c).clearReschedulePendingOnCore c) u with
+  | false => rfl
+  | true =>
+    exfalso
+    rcases (threadPlacedOnSomeCore_eq_true_iff _ u).mp hP with ⟨c', hc'⟩ | ⟨c', hq'⟩
+    · simp only [SystemState.clearReschedulePendingOnCore_scheduler,
+        SchedulerState.clearReschedulePendingOnCore_currentOnCore] at hc'
+      by_cases hcc : c = c'
+      · subst hcc; rw [dropCurrentOnCore_currentOnCore_self] at hc'; cases hc'
+      · rw [dropCurrentOnCore_currentOnCore_ne st c c' hcc,
+          ← preemptCurrentOnCore_currentOnCore st c (idleThreadId c) c'] at hc'
+        have := (threadPlacedOnSomeCore_eq_true_iff _ u).mpr (Or.inl ⟨c', hc'⟩)
+        rw [hPre] at this; cases this
+    · have hq0 : (preemptCurrentOnCore st c (idleThreadId c)).queuedOn c' u = true := hq'
+      have := (threadPlacedOnSomeCore_eq_true_iff _ u).mpr (Or.inr ⟨c', hq0⟩)
+      rw [hPre] at this; cases this
+
+/-- **`v0.35.158`**: the per-core scheduling point keeps an **unplaced** thread
+unplaced.  Its two non-identity arms dispatch a thread the chooser took out of
+the core's run queue (`chooseThreadEffectiveOnCore_some_mem_runQueueOnCore`,
+which is why the queue's agreement with the threads' links is a hypothesis:
+the chooser walks the links), and a thread in the
+queue is placed, hence not this one; the rest is the identity.  Beside the
+chooser's consumers rather than beside the switch
+(`switchToThreadOnCore_preserves_unplaced`), because the membership fact is the
+chooser's and `Scheduler/Operations/Core.lean` does not import it. -/
+theorem handleRescheduleSgiOnCore_preserves_unplaced
+    (st st' : SystemState) (c : CoreId) (u : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) (hR : st.runQueueRefinedOnCore c)
+    (hStep : handleRescheduleSgiOnCore st c = .ok st')
+    (h : threadPlacedOnSomeCore st u = false) :
+    threadPlacedOnSomeCore st' u = false := by
+  unfold handleRescheduleSgiOnCore at hStep
+  split at hStep
+  · exact absurd hStep (by simp)
+  · split at hStep
+    · rw [← Except.ok.inj hStep]; exact dropCurrentOnCore_preserves_unplaced st c u hInv h
+    · rw [← Except.ok.inj hStep]; exact h
+  · split at hStep
+    · rename_i tid hChoose _
+      have hMem : tid ∈ st.scheduler.runQueueOnCore c :=
+        (RunQueue.mem_toList_iff_mem _ tid).mp
+          (chooseThreadEffectiveOnCore_some_mem_runQueueOnCore st c tid hR hChoose)
+      have hu : u ≠ tid := by
+        intro hEq
+        subst hEq
+        have hPlaced : threadPlacedOnSomeCore st u = true :=
+          (threadPlacedOnSomeCore_eq_true_iff st u).mpr
+            (Or.inr ⟨c, by rw [hR.queuedOn]; exact RunQueue.mem_iff_contains.mp hMem⟩)
+        rw [h] at hPlaced
+        exact Bool.false_ne_true hPlaced
+      split at hStep
+      · rename_i sSw hSw
+        rw [Except.ok.injEq] at hStep; subst hStep
+        exact switchToThreadOnCore_preserves_unplaced st sSw c tid u hu hInv hSw h
+      · split at hStep
+        · rw [← Except.ok.inj hStep]; exact dropCurrentOnCore_preserves_unplaced st c u hInv h
+        · rw [← Except.ok.inj hStep]; exact h
+    · rw [← Except.ok.inj hStep]; exact h
 
 end SeLe4n.Kernel

@@ -379,6 +379,46 @@ theorem ipcReachable_default : ipcReachable (default : SystemState) := by
     rw [Architecture.default_objects_none] at hv
     cases hv
 
+/-- **WS-RR RR8.16 (`v0.35.196`)**: and the labelled pack is inhabited too, under
+**every** labelling.
+
+The three flow facts are all quantified over a *blocked* or *donating* thread and
+the empty boot store holds none, so each is vacuous rather than cheap — which is
+what makes the pack a bundle rather than an unsatisfiable conjunction, for the
+reason `ipcReachable_default` gives one level down.  Stated for an arbitrary `ctx`
+because the boot state's emptiness is what discharges it, not anything about the
+labelling: a deployment's own context is admitted by the boot's witness check
+(`isInsecureDefaultContext`), which is a different question from this one. -/
+theorem ipcReachableUnder_default (ctx : LabelingContext) :
+    ipcReachableUnder ctx (default : SystemState) := by
+  refine ⟨ipcReachable_default, ?_, ?_, ?_⟩
+  · refine blockedSenderLabelsEqual_of_none_blocked ?_
+    intro tid tcb epId hLook
+    rw [lookupTcb] at hLook
+    split at hLook
+    · cases hLook
+    · rw [SystemState.getTcb?, Architecture.default_objects_none] at hLook
+      cases hLook
+  · refine blockedReceiverLabelsEqual_of_none_blocked ?_
+    intro tid tcb epId hLook
+    rw [lookupTcb] at hLook
+    split at hLook
+    · cases hLook
+    · rw [SystemState.getTcb?, Architecture.default_objects_none] at hLook
+      cases hLook
+  · intro holder owner scId hRet
+    unfold replyDonationReturn? at hRet
+    rw [show lookupTcb (default : SystemState) holder = none from by
+          rw [lookupTcb]
+          split
+          · rfl
+          · rw [SystemState.getTcb?, Architecture.default_objects_none]] at hRet
+    exact absurd hRet (by simp)
+
+-- ============================================================================
+-- §5  WS-OD OD2.4 — the chain predicate decides rather than refuses
+-- ============================================================================
+
 -- ============================================================================
 -- §5  WS-OD OD2.4 — the chain predicate decides rather than refuses
 -- ============================================================================
@@ -759,6 +799,15 @@ theorem endpointSendDualWithCapsOnCore_preserves_replyWaitersConsistent_of_reach
     c st hReach.objects_invExt hReach.replyWaitersConsistent
     (serverFree_of_tcb hT (by simp only [TCB.blockingServer?, hReady]))
     (fun _ _ hE hH => receiveHead_serverFree hReach.ipcInvariantFull.queueHeadBlockedConsistent hE hH)
+
+/-- **Signal carries the reply-waiter queues**, its waiter read off the
+notification queue invariant. -/
+theorem notificationSignalOnCore_preserves_replyWaitersConsistent_of_reachable (nid : SeLe4n.ObjId)
+    (badge : SeLe4n.Badge) (c : CoreId) (st : SystemState) (hReach : ipcReachable st) :
+    (notificationSignalOnCore nid badge c st).1.replyWaitersConsistent :=
+  notificationSignalOnCore_preserves_replyWaitersConsistent nid badge c st hReach.objects_invExt
+    hReach.replyWaitersConsistent
+    (fun _ _ hG hH => notificationHead_serverFree hReach.notificationWaiterConsistent hG hH)
 
 end ReplyWaiters
 

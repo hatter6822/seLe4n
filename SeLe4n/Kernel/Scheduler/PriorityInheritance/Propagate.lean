@@ -173,6 +173,14 @@ theorem pipBoostWrite_eq_self_of_getTcb?_none (st : SystemState) (tid : ThreadId
   unfold pipBoostWrite
   rw [SystemState.getTcbWitnessed?_eq_none hNone]
 
+/-- The boost writes the object store alone. -/
+theorem pipBoostWrite_eq_objects (st : SystemState) (tid : ThreadId) :
+    pipBoostWrite st tid = { st with objects := (pipBoostWrite st tid).objects } := by
+  simp only [pipBoostWrite]
+  split
+  · split <;> rfl
+  · rfl
+
 theorem pipBoostWrite_objects_invExt (st : SystemState) (tid : ThreadId)
     (hInv : st.objects.invExt) : (pipBoostWrite st tid).objects.invExt := by
   simp only [pipBoostWrite]
@@ -401,6 +409,11 @@ def revertPriorityInheritance (st : SystemState) (tid : ThreadId)
 -- ============================================================================
 -- D4-J: Propagation correctness
 -- ============================================================================
+
+/-- D4-J: Propagation with zero fuel is identity. -/
+theorem propagate_zero (st : SystemState) (tid : ThreadId) :
+    propagatePriorityInheritance st tid 0 = st := by
+  rfl
 
 /-- D4-J: Propagation with nonzero fuel applies updatePipBoost first. -/
 theorem propagate_step (st : SystemState) (tid : ThreadId) (n : Nat) :
@@ -1037,6 +1050,15 @@ theorem updatePipBoostOnCore_tcb_backward (st : SystemState) (c : CoreId)
           (by simp only [beq_iff_eq]; exact fun e => hEq e.symm) hInv]
         exact h0
 
+/-- WS-RR RR8.16 (`v0.35.195`, an instance of the record frame since
+`v0.35.196`): the `ipcState` reading. -/
+theorem updatePipBoostOnCore_tcb_ipcState_backward (st : SystemState) (c : CoreId)
+    (tid : ThreadId) (hInv : st.objects.invExt) (t : ThreadId) (tcb' : TCB)
+    (h : (updatePipBoostOnCore st c tid).objects[t.toObjId]? = some (.tcb tcb')) :
+    ∃ tcb, st.objects[t.toObjId]? = some (.tcb tcb) ∧ tcb.ipcState = tcb'.ipcState := by
+  obtain ⟨tcb, p, hPre, hEq⟩ := updatePipBoostOnCore_tcb_backward st c tid hInv t tcb' h
+  exact ⟨tcb, hPre, (TCB.proj_eq_of_withoutRunLinks_eq TCB.ipcState hEq).symm⟩
+
 /-- **WS-RR RR8.16 (`v0.35.196`)**: the wake-surfacing form is the boost with an
 SGI computation beside it, so it frames the same thing. -/
 theorem pipBoostWithWake_tcb_backward (st : SystemState) (tid : ThreadId)
@@ -1045,6 +1067,15 @@ theorem pipBoostWithWake_tcb_backward (st : SystemState) (tid : ThreadId)
     ∃ tcb p, st.objects[t.toObjId]? = some (.tcb tcb) ∧
       tcb'.withoutRunLinks = { tcb with pipBoostCode := p }.withoutRunLinks :=
   updatePipBoostOnCore_tcb_backward st (determineTargetCore st tid) tid hInv t tcb' h
+
+/-- WS-RR RR8.16 (`v0.35.195`, an instance since `v0.35.196`): its `ipcState`
+reading. -/
+theorem pipBoostWithWake_tcb_ipcState_backward (st : SystemState) (tid : ThreadId)
+    (ec : CoreId) (hInv : st.objects.invExt) (t : ThreadId) (tcb' : TCB)
+    (h : (pipBoostWithWake st tid ec).1.objects[t.toObjId]? = some (.tcb tcb')) :
+    ∃ tcb, st.objects[t.toObjId]? = some (.tcb tcb) ∧ tcb.ipcState = tcb'.ipcState :=
+  updatePipBoostOnCore_tcb_ipcState_backward st (determineTargetCore st tid) tid hInv t
+    tcb' h
 
 /-- **WS-RR RR8.16 (`v0.35.196`)**: and the whole chain walk inherits it by
 induction on the fuel — the shape
@@ -1406,6 +1437,33 @@ theorem updatePipBoostOnCore_runQueueUniqueOnCore (st : SystemState)
         · rw [markKeyChangeFor_runQueueOnCore]; exact h
       · rw [markKeyChangeFor_runQueueOnCore]; exact h
   · exact h
+
+/-- WS-RR RR8.16 (`v0.35.197`): ...and so does the boost-with-wake step. -/
+theorem pipBoostWithWake_runQueueUniqueOnCore (st : SystemState)
+    (tid : ThreadId) (ec c' : CoreId)
+    (h : (st.scheduler.runQueueOnCore c').toList.Nodup) :
+    ((pipBoostWithWake st tid ec).1.scheduler.runQueueOnCore c').toList.Nodup := by
+  rw [pipBoostWithWake_state]
+  exact updatePipBoostOnCore_runQueueUniqueOnCore st _ tid c' h
+
+/-- WS-RR RR8.16 (`v0.35.197`): ...and the whole walk, by induction on its fuel. -/
+theorem propagatePipChainCrossCore_runQueueUniqueOnCore :
+    ∀ (fuel : Nat) (st : SystemState) (startTid : ThreadId) (ec c' : CoreId),
+      (st.scheduler.runQueueOnCore c').toList.Nodup →
+      ((propagatePipChainCrossCore st startTid ec fuel).1.scheduler.runQueueOnCore
+        c').toList.Nodup
+  | 0, st, startTid, ec, c', h => by
+      rw [propagatePipChainCrossCore_zero]; exact h
+  | n + 1, st, startTid, ec, c', h => by
+      rw [propagatePipChainCrossCore_step]
+      simp only
+      cases hb : blockingServer st startTid with
+      | none => simpa using pipBoostWithWake_runQueueUniqueOnCore st startTid ec c' h
+      | some nextServer =>
+          have hTail := propagatePipChainCrossCore_runQueueUniqueOnCore n
+            (pipBoostWithWake st startTid ec).1 nextServer ec c'
+            (pipBoostWithWake_runQueueUniqueOnCore st startTid ec c' h)
+          simpa using hTail
 
 /-- WS-RR RR8.16 (`v0.35.197`): ...and no derivation tree. -/
 theorem updatePipBoostOnCore_cdt (st : SystemState) (c : CoreId) (tid : ThreadId) :

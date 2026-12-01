@@ -95,6 +95,44 @@ reaches, which the next step's frame reads. -/
 
 /-! ### The syscall entry -/
 
+/-- **A refused receive's busy-reply cancel whose refusal raises a capability
+fault** (`cancelReceiveBusyReply_cases_of_fault`): nothing, a reply holder's
+cancel, or a reply-receive's after-reply stop where the fault fires
+(`ReplyRecvAfterReplyEntry.fault_stop`): the state handed in, the state the
+signal arm's reply left, or the nothing-received state after the reply step,
+each a chain of frames (WS-SX SX36.1). -/
+theorem QueueLabelsFrame.cancelReceiveBusyReply (ctx : LabelingContext) (e : CoreId)
+    (st : SystemState) (hInv : st.objects.invExt) {ke : KernelError} {t : SeLe4n.ThreadId}
+    {f : Fault} (hCur : st.scheduler.currentOnCore e = some t)
+    (hE : syscallEntryChecked ctx SeLe4n.arm64DefaultLayout e 32 st = .error ke)
+    (hF : Platform.FFI.syscallCapFaultAt ctx SeLe4n.arm64DefaultLayout st
+      (_root_.SeLe4n.Kernel.cancelReceiveBusyReply ctx e st) t ke = some f) :
+    QueueLabelsFrame st (_root_.SeLe4n.Kernel.cancelReceiveBusyReply ctx e st) := by
+  rcases cancelReceiveBusyReply_cases_of_fault hInv hCur hE hF with hE' | ⟨_, holder, -, -, hE'⟩ | hB
+  · rw [hE']; exact QueueLabelsFrame.refl hInv
+  · rw [hE']; exact QueueLabelsFrame.cancelReplyHolder st holder e hInv
+  rcases hB.fault_stop hInv hCur hE hF with ⟨s0, hTS, hS | ⟨prev, mi, regs, msg, grant, st1, hR,
+      hS⟩ | ⟨rid, prev, label, msg, grant, st1, popped, st1p, sgi, ret?, xs, hR, hPop, hX, hS⟩⟩ <;>
+    refine hTS (QueueLabelsFrame st) (fun _ _ x hx => hx.trans (.of_frame
+      (RecordsFrame.of_agreeOffTaint (applySyscallTaint_objectsAgreeOffTaint _ _ _)
+        (by rw [applySyscallTaint_frame]) (applySyscallTaint_invExt hx.invExt)
+        (by rw [applySyscallTaint_machine])))) ?_ <;> rw [hS]
+  · exact QueueLabelsFrame.refl hInv
+  · exact QueueLabelsFrame.replyTransferOnCoreChecked hInv hR
+  have F1 : QueueLabelsFrame st st1 := (QueueLabelsFrame.endpointReplyOnCore (replier := t)
+    (target := prev) (msg := replyRecvLegMessage (replyRecvCallerFaultAnswer? st prev label msg) msg)
+    (c := e) hInv).of_fst_eq hR
+  have F2 := F1.trans (QueueLabelsFrame.of_frame (RecordsFrame.replyRecvPopDonation F1.invExt hPop))
+  rw [replyRecvReplyTransfer_eq_receiveTransferCaps] at hX
+  have F3 := F2.trans (QueueLabelsFrame.of_frame (RecordsFrame.receiveTransferCaps F2.invExt hX))
+  have F4 : QueueLabelsFrame st (replyRecvAnswerCaller (replyRecvCallerFaultAnswer? st prev label msg)
+      st1p prev xs.capInfo) := by
+    refine F3.trans ?_
+    cases replyRecvCallerFaultAnswer? st prev label msg with
+    | none => exact .of_frame (RecordsFrame.stageDeliveredMessage st1p prev xs.capInfo F3.invExt)
+    | some o => exact QueueLabelsFrame.faultReplyApplyOnCore st1p prev o F3.invExt
+  exact F4.trans (.of_frame (RecordsFrame.replyRecvNothingReceived _ e ret? _ F4.invExt))
+
 /-- **A refused reply-receive blocks at most its server, on its endpoint**
 (WS-SX SX34): every leg it ran before it stopped is a frame but the receive,
 which blocks at most the server on the endpoint, whether it returned or

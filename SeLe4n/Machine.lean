@@ -133,6 +133,20 @@ instance : LawfulBEq RegValue where
 -- Roundtrip and injectivity proofs for RegName and RegValue
 -- ============================================================================
 
+/-- RegName roundtrip — construct then project. -/
+theorem RegName.toNat_ofNat (n : Nat) : (RegName.ofNat n).toNat = n := rfl
+
+/-- RegName roundtrip — project then reconstruct. -/
+theorem RegName.ofNat_toNat (r : RegName) : RegName.ofNat r.toNat = r := rfl
+
+/-- RegValue roundtrip — construct then project, for a number below `2^64`. -/
+theorem RegValue.toNat_ofNat {n : Nat} (h : n < 2 ^ 64) : (RegValue.ofNat n).toNat = n := by
+  exact RegValue.val_ofNat_of_lt h
+
+/-- RegValue roundtrip — project then reconstruct. -/
+theorem RegValue.ofNat_toNat (r : RegValue) : RegValue.ofNat r.toNat = r := by
+  cases r; simp only [RegValue.ofNat, RegValue.toNat, RegValue.val, UInt64.ofNat_toNat]
+
 /-- L-02/WS-E6: Byte-addressed memory store used by the abstract machine model.
 
 **Zero-default semantics:** The default `Memory` function returns `0 : UInt8` for
@@ -1296,6 +1310,9 @@ boot copied the set (one cell); `w0 ||| 0`, which the compiled kernel computes,
 makes the record built here the state's own (`fresh_eq`). -/
 @[noinline] def fresh (s : InterruptLineSet) : InterruptLineSet := { s with w0 := s.w0 ||| 0 }
 
+theorem fresh_eq (s : InterruptLineSet) : s.fresh = s := by
+  cases s; simp [fresh]
+
 end InterruptLineSet
 
 -- ============================================================================
@@ -1972,6 +1989,20 @@ def readMemChecked (ms : MachineState) (addr : PAddr) : Option UInt8 :=
 def writeMemChecked (ms : MachineState) (addr : PAddr) (value : UInt8) :
     Option MachineState :=
   if ms.addrInRange addr then some (writeMem ms addr value) else none
+
+/-- AK7-C: `writeMemChecked` delegates to `writeMem` on in-range addresses. -/
+theorem writeMemChecked_eq_writeMem_of_inRange
+    (ms : MachineState) (addr : PAddr) (value : UInt8)
+    (h : ms.addrInRange addr = true) :
+    writeMemChecked ms addr value = some (writeMem ms addr value) := by
+  simp [writeMemChecked, h]
+
+/-- AK7-C: `writeMemChecked` returns `none` for out-of-range addresses. -/
+theorem writeMemChecked_none_of_outRange
+    (ms : MachineState) (addr : PAddr) (value : UInt8)
+    (h : ms.addrInRange addr = false) :
+    writeMemChecked ms addr value = none := by
+  simp [writeMemChecked, h]
 
 def setPC (ms : MachineState) (pc : UInt64) : MachineState :=
   ms.setRegsOnCore bootCoreId { ms.regs with pc }

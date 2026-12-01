@@ -65,6 +65,64 @@ def rpi5RestrictiveAdapterProofHooks :
   preserveContextSwitch := fun _ _ _ _ hStable =>
     absurd hStable (by simp [rpi5RuntimeContractRestrictive])
 
+/-- WS-H15d/A-33: End-to-end timer advancement preservation for RPi5.
+Composes the restrictive proof hooks with the generic adapter preservation
+theorem. Since the restrictive contract rejects register writes, only
+timer and memory-read paths can succeed; the theorem is substantive for
+timer advancement. -/
+theorem rpi5Restrictive_adapterAdvanceTimer_preserves
+    (st st' : SystemState) (ticks : Nat)
+    (hInv : proofLayerInvariantBundle st)
+    (hOk : adapterAdvanceTimer rpi5RuntimeContractRestrictive ticks st = .ok ((), st')) :
+    proofLayerInvariantBundle st' :=
+  adapterAdvanceTimer_ok_preserves_proofLayerInvariantBundle
+    rpi5RuntimeContractRestrictive rpi5RestrictiveAdapterProofHooks
+    ticks st st' hInv hOk
+
+/-- WS-H15d/A-33: End-to-end register write preservation for RPi5 (vacuous).
+The restrictive contract rejects all register writes; the theorem is
+vacuously true because no successful write path exists. -/
+theorem rpi5Restrictive_adapterWriteRegister_preserves
+    (st st' : SystemState) (reg : SeLe4n.RegName) (value : UInt64)
+    (hInv : proofLayerInvariantBundle st)
+    (hOk : adapterWriteRegister rpi5RuntimeContractRestrictive reg value st = .ok ((), st')) :
+    proofLayerInvariantBundle st' :=
+  adapterWriteRegister_ok_preserves_proofLayerInvariantBundle
+    rpi5RuntimeContractRestrictive rpi5RestrictiveAdapterProofHooks
+    reg value st st' hInv hOk
+
+/-- WS-H15d/A-33: End-to-end memory read preservation for RPi5.
+Read operations are state-preserving — the pre-state invariant carries
+through directly. -/
+theorem rpi5Restrictive_adapterReadMemory_preserves
+    (st st' : SystemState) (addr : SeLe4n.PAddr) (byte : UInt8)
+    (hInv : proofLayerInvariantBundle st)
+    (hOk : adapterReadMemory rpi5RuntimeContractRestrictive addr st = .ok (byte, st')) :
+    proofLayerInvariantBundle st' :=
+  adapterReadMemory_ok_preserves_proofLayerInvariantBundle
+    rpi5RuntimeContractRestrictive rpi5RestrictiveAdapterProofHooks
+    addr st st' byte hInv hOk
+
+/-- X1-F: End-to-end context-switch preservation for RPi5 (vacuous).
+The restrictive contract rejects all register-context transitions, so
+`adapterContextSwitch` always fails — the theorem is vacuously true. -/
+theorem rpi5Restrictive_adapterContextSwitch_preserves
+    (st st' : SystemState) (newTid : SeLe4n.ThreadId) (newRegs : SeLe4n.RegisterFile)
+    (hInv : proofLayerInvariantBundle st)
+    (hOk : adapterContextSwitch rpi5RuntimeContractRestrictive newTid newRegs st = .ok ((), st')) :
+    proofLayerInvariantBundle st' :=
+  adapterContextSwitch_ok_preserves_proofLayerInvariantBundle
+    rpi5RuntimeContractRestrictive rpi5RestrictiveAdapterProofHooks
+    newTid newRegs st st' hInv hOk
+
+-- ============================================================================
+-- AG7-D: Production AdapterProofHooks for rpi5RuntimeContract
+-- ============================================================================
+
+-- ============================================================================
+-- AG7-D: Production AdapterProofHooks for rpi5RuntimeContract
+-- ============================================================================
+
 -- ============================================================================
 -- AG7-D: Production AdapterProofHooks for rpi5RuntimeContract
 -- ============================================================================
@@ -176,5 +234,42 @@ def rpi5ProductionAdapterProofHooks :
         hIpcReady hDeadline hBudgetPost
     | none =>
       simp [hTcb] at hStable
+
+/-- AG7-D/F: End-to-end context-switch preservation for RPi5 production contract.
+    When `adapterContextSwitch` succeeds under the production runtime contract,
+    the post-state satisfies `proofLayerInvariantBundle`. This is the key
+    theorem for hardware-binding correctness: the production contract's
+    substantive `registerContextStablePred` validates all 6 TCB conditions,
+    and the proof hooks compose them with the generic preservation lemma. -/
+theorem rpi5Production_adapterContextSwitch_preserves
+    (st st' : SystemState) (newTid : SeLe4n.ThreadId) (newRegs : SeLe4n.RegisterFile)
+    (hInv : proofLayerInvariantBundle st)
+    (hOk : adapterContextSwitch rpi5RuntimeContract newTid newRegs st = .ok ((), st')) :
+    proofLayerInvariantBundle st' :=
+  adapterContextSwitch_ok_preserves_proofLayerInvariantBundle
+    rpi5RuntimeContract rpi5ProductionAdapterProofHooks
+    newTid newRegs st st' hInv hOk
+
+/-- AG7-D: End-to-end timer preservation for RPi5 production contract. -/
+theorem rpi5Production_adapterAdvanceTimer_preserves
+    (st st' : SystemState) (ticks : Nat)
+    (hInv : proofLayerInvariantBundle st)
+    (hOk : adapterAdvanceTimer rpi5RuntimeContract ticks st = .ok ((), st')) :
+    proofLayerInvariantBundle st' :=
+  adapterAdvanceTimer_ok_preserves_proofLayerInvariantBundle
+    rpi5RuntimeContract rpi5ProductionAdapterProofHooks
+    ticks st st' hInv hOk
+
+/-- AG7-D: End-to-end register write preservation for RPi5 production contract.
+    Unlike the restrictive contract, the production contract permits register
+    writes when the post-state satisfies `registerContextStablePred`. -/
+theorem rpi5Production_adapterWriteRegister_preserves
+    (st st' : SystemState) (reg : SeLe4n.RegName) (value : UInt64)
+    (hInv : proofLayerInvariantBundle st)
+    (hOk : adapterWriteRegister rpi5RuntimeContract reg value st = .ok ((), st')) :
+    proofLayerInvariantBundle st' :=
+  adapterWriteRegister_ok_preserves_proofLayerInvariantBundle
+    rpi5RuntimeContract rpi5ProductionAdapterProofHooks
+    reg value st st' hInv hOk
 
 end SeLe4n.Platform.RPi5

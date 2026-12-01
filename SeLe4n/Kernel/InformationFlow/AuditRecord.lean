@@ -58,6 +58,12 @@ def lowest : SecurityDomain := ⟨0⟩
 instance : ToString SecurityDomain where
   toString d := s!"domain({d.id})"
 
+/-- WS-H14d: SecurityDomain roundtrip — construct then project. -/
+theorem toNat_ofNat (n : Nat) : (SecurityDomain.ofNat n).toNat = n := rfl
+
+/-- WS-H14d: SecurityDomain roundtrip — project then reconstruct. -/
+theorem ofNat_toNat (d : SecurityDomain) : SecurityDomain.ofNat d.toNat = d := rfl
+
 /-- WS-H14d: SecurityDomain extensionality. -/
 theorem ext {a b : SecurityDomain} (h : a.id = b.id) : a = b := by
   cases a; cases b; simp_all

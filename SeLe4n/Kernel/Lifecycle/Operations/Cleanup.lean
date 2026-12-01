@@ -783,6 +783,25 @@ theorem cancelBoundDonationOnCore_getSchedContext? (st st' : SystemState)
   · rw [hObjs.getSchedContext? s, SystemState.updateTcb_getSchedContext? _ _ _ hMid,
       SystemState.updateSchedContext_getSchedContext?_ne st scId _ hInv s (Ne.symm hNe)]
 
+/-- **`v0.35.185` (register row 63): the unbind leaves the target `.unbound`.**
+
+Read straight off the arm's own per-key characterisation: the pointwise reading
+at `tid` is the pre-state record with its binding cleared, which is what the
+`.bound` arm exists to do. -/
+theorem cancelBoundDonationOnCore_target_unbound (st st' : SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (scId : SeLe4n.SchedContextId) (hBinding : tcb.schedContextBinding = .bound scId)
+    (hTcb : st.getTcb? tid = some tcb)
+    (hInv : st.objects.invExt)
+    (h : cancelBoundDonationOnCore st tid tcb = .ok st')
+    (t : TCB) (hT : st'.getTcb? tid = some t) :
+    t.schedContextBinding = SchedContextBinding.unbound := by
+  have hSelf := (cancelBoundDonationOnCore_getTcb? st st' tid tcb scId hBinding hInv h).1
+  rw [hT, hTcb] at hSelf
+  have hEq : t = { tcb with scBindingScCode := 0, scBindingOwnerCode := 0 } :=
+    Option.some.inj hSelf
+  rw [hEq]; rfl
+
 /-- **`v0.35.183` (register row 63): the unbind preserves Z4-O.**
 
 It clears **both** sides of one reciprocal pair — the thread's binding and the
@@ -1103,6 +1122,17 @@ theorem releaseSchedContextBinding_of_bound (st : SystemState)
          tid (effectiveSchedParams st tcb)) := by
   simp only [releaseSchedContextBinding, hBound, hTcb]
 
+/-- `v0.35.165`: the release at a context whose bound thread the store has lost —
+the all-cores sweep, for the reason `schedContextUnbind`'s own `none` arm gives. -/
+theorem releaseSchedContextBinding_of_missing_tcb (st : SystemState)
+    (scId : SeLe4n.SchedContextId) (sc : SeLe4n.Kernel.SchedContext)
+    (tid : SeLe4n.ThreadId)
+    (hBound : sc.boundThread = some tid) (hTcb : st.getTcb? tid = none) :
+    releaseSchedContextBinding st scId sc =
+      (let st1 := SchedContextOps.purgeReplenishment st scId
+       st1) := by
+  simp only [releaseSchedContextBinding, hBound, hTcb]
+
 /-! ### Frames
 
 The release writes one TCB's `schedContextBinding`, one core's replenish queue
@@ -1200,6 +1230,19 @@ theorem releaseSchedContextBinding_objects_of_bound (st : SystemState)
   rw [releaseSchedContextBinding_of_bound st scId sc tid tcb hBound hTcb]
   exact SystemState.objectsAgreeOffReleaseLinks.congr (markKeyChangeFor_objects _ _ _)
     (SchedContextOps.purgeReplenishment_agree _ _)
+
+/-- **`v0.35.185`**: and the two arms that write no object off the release links —
+a context bound to nothing, and one whose bound thread the store has lost, where
+the whole of the release is the replenish purge and the index removal. -/
+theorem releaseSchedContextBinding_objects_of_no_tcb (st : SystemState)
+    (scId : SeLe4n.SchedContextId) (sc : SeLe4n.Kernel.SchedContext)
+    (h : ∀ tid, sc.boundThread = some tid → st.getTcb? tid = none) :
+    (releaseSchedContextBinding st scId sc).objectsAgreeOffReleaseLinks st := by
+  cases hB : sc.boundThread with
+  | none => rw [releaseSchedContextBinding_of_unbound st scId sc hB]; exact .refl _
+  | some tid =>
+    rw [releaseSchedContextBinding_of_missing_tcb st scId sc tid hB (h tid hB)]
+    exact SchedContextOps.purgeReplenishment_agree _ _
 
 /-- `v0.35.165`: the release keeps the object table's extension invariant — its
 one object write is the typed TCB rewrite. -/

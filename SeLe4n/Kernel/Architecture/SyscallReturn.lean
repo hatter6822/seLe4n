@@ -218,6 +218,13 @@ def ofRegs (a : Array UInt64) : SyscallReturnFrame :=
   { x0 := a[0]?.getD 0, x1 := a[1]?.getD 0, x2 := a[2]?.getD 0,
     x3 := a[3]?.getD 0, x4 := a[4]?.getD 0, x5 := a[5]?.getD 0 }
 
+/-- RA.A.4 — the round trip is lossless at full 64-bit width in every
+register.  Under the retired bit-63 protocol this was false for `x0`
+(`encodeOk` masked bit 63; `bit63Encoding_not_injective_on_badges`); the
+separation of the value and status channels is what makes it provable. -/
+theorem decodeReturnFrame_encodeReturnFrame (f : SyscallReturnFrame) :
+    ofRegs (toRegs f) = f := rfl
+
 /-- The unit frame is all zeroes, register for register. -/
 theorem returnFrame_unit_is_zero :
     zero.toRegs = #[0, 0, 0, 0, 0, 0] := rfl
@@ -504,6 +511,11 @@ theorem writeDeliveredFrameToTcb_kindPreservingWrite (st : SystemState)
     (tid : SeLe4n.ThreadId) (frame : SyscallReturnFrame) (hObjInv : st.objects.invExt) :
     SeLe4n.Model.kindPreservingWrite st (writeDeliveredFrameToTcb st tid frame) :=
   SystemState.updateTcb_kindPreservingWrite st tid _ hObjInv
+
+theorem writeDeliveredFrameToTcb_cdt_eq (st : SystemState) (tid : SeLe4n.ThreadId)
+    (frame : SyscallReturnFrame) :
+    (writeDeliveredFrameToTcb st tid frame).cdt = st.cdt :=
+  SystemState.updateTcb_cdt st tid _
 
 /-- WS-RA RA.B.2: read the staged return frame back out of a thread's
 register context — `Platform.FFI.readReturnValue` generalised to the
@@ -982,6 +994,37 @@ theorem stageDeliveredMessage_kindPreservingWrite (st : SystemState)
       · simp only [hReady, if_false]
         exact SeLe4n.Model.kindPreservingWrite.refl st
 
+/-- **WS-RR RR8.16** (`v0.35.200`): ...and writes neither derivation table. -/
+theorem stageDeliveredMessage_cdt_eq (st : SystemState) (tid : SeLe4n.ThreadId)
+    (capInfo : Nat) :
+    (stageDeliveredMessage st tid capInfo).cdt = st.cdt := by
+  unfold stageDeliveredMessage
+  cases st.getTcb? tid with
+  | none => all_goals rfl
+  | some tcb =>
+      by_cases hReady : tcb.ipcState = .ready
+      · simp only [hReady, if_pos]
+        cases tcb.pendingMessage with
+        | none => all_goals rfl
+        | some msg => exact writeDeliveredFrameToTcb_cdt_eq st tid _
+      · simp only [hReady, if_false]
+        all_goals rfl
+
+/-- **WS-RR RR8.16** (`v0.35.200`): and the woken-delivery stager inherits both. -/
+theorem stageWokenDelivery_kindPreservingWrite (st : SystemState)
+    (woken? : Option SeLe4n.ThreadId) (capInfo : Nat) (hObjInv : st.objects.invExt) :
+    SeLe4n.Model.kindPreservingWrite st (stageWokenDelivery st woken? capInfo) := by
+  cases woken? with
+  | none => exact SeLe4n.Model.kindPreservingWrite.refl st
+  | some tid => exact stageDeliveredMessage_kindPreservingWrite st tid capInfo hObjInv
+
+theorem stageWokenDelivery_cdt_eq (st : SystemState)
+    (woken? : Option SeLe4n.ThreadId) (capInfo : Nat) :
+    (stageWokenDelivery st woken? capInfo).cdt = st.cdt := by
+  cases woken? with
+  | none => all_goals rfl
+  | some tid => exact stageDeliveredMessage_cdt_eq st tid capInfo
+
 /-- RA.B.5b frame lemma: neither stager touches the machine. -/
 theorem stageWokenDelivery_machine_eq (st : SystemState)
     (woken? : Option SeLe4n.ThreadId) (capInfo : Nat) :
@@ -1103,6 +1146,17 @@ theorem errorLabel_zero_iff_success :
     exact KernelError.toDiscriminant_ofDiscriminant?.2
   · apply ofErrorLabel?_none_of_lt_base
     rw [errorLabelBase_eq]; decide
+
+/-- RA.A.6 — every status label fits the 52-bit `MessageInfo` label field:
+the range is sized so `errorLabelBase + 255 = maxLabel`, and every
+discriminant is below `KernelError.kernelErrorEncodingBound`. -/
+theorem kernelErrorFitsLabel (e : KernelError) :
+    errorLabel e ≤ MessageInfo.maxLabel := by
+  have h := KernelError.toDiscriminant_lt e
+  rw [show KernelError.kernelErrorEncodingBound = 61 from rfl] at h
+  unfold errorLabel
+  rw [errorLabelBase_eq, show MessageInfo.maxLabel = 0xFFFFFFFFFFFFF by decide]
+  omega
 
 /-- The status range is exactly the top of the field: the sentinel
 `maxLabel` is its last member. -/
@@ -1240,6 +1294,37 @@ exactly when `recordErrorOverflow` writes it. -/
     SyscallReturnFrame :=
   errorFrame e (errorOverflowPAddr? st tid e).isSome
 
+/-- An error whose payload fits the inline registers writes nothing. -/
+theorem recordErrorOverflow_of_le_four (st : SystemState) (tid : SeLe4n.ThreadId)
+    (e : KernelError) (h : e.payloadLength ≤ 4) : recordErrorOverflow st tid e = st := by
+  unfold recordErrorOverflow errorOverflowPAddr?
+  rw [if_pos h]
+
+/-- …and its frame is the one with no buffer to consult. -/
+theorem errorFrameFor_of_le_four (st : SystemState) (tid : SeLe4n.ThreadId)
+    (e : KernelError) (h : e.payloadLength ≤ 4) : errorFrameFor st tid e = errorFrame e false := by
+  unfold errorFrameFor errorOverflowPAddr?
+  rw [if_pos h]; rfl
+
+/-- **The error path's write** (RA.B.4, restated): it changes the state only by
+the one store of the caller's `msg[4]`, and only for a five-word payload whose
+buffer resolves; otherwise it changes nothing. -/
+theorem recordErrorOverflow_cases (st : SystemState) (tid : SeLe4n.ThreadId)
+    (e : KernelError) :
+    (errorOverflowPAddr? st tid e = none ∧ recordErrorOverflow st tid e = st) ∨
+      ∃ pa, errorOverflowPAddr? st tid e = some pa ∧ e.payloadLength = 5 ∧
+        recordErrorOverflow st tid e = st.recordPhysicalWrite (.storeUserWord pa (e.payloadWord 4)) := by
+  unfold recordErrorOverflow
+  cases hP : errorOverflowPAddr? st tid e with
+  | none => exact Or.inl ⟨rfl, rfl⟩
+  | some pa =>
+    refine Or.inr ⟨pa, rfl, ?_, rfl⟩
+    have h5 := KernelError.payloadLength_le e
+    unfold errorOverflowPAddr? at hP
+    split at hP
+    · cases hP
+    · omega
+
 /-- The error path's write touches only the physical-write ledger. -/
 theorem recordErrorOverflow_objects (st : SystemState) (tid : SeLe4n.ThreadId) (e : KernelError) :
     (recordErrorOverflow st tid e).objects = st.objects := by
@@ -1292,6 +1377,25 @@ and `stageTimeoutFrame_eq_withReturnFrame` below holds the two together so the
 two spellings cannot answer "what frame does a timeout owe" differently. -/
 def stageTimeoutFrame (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
   writeReturnFrameToTcb st tid timeoutFrame
+
+/-- **WS-RR RR7.14**: the state-level stager IS the TCB-level record update at
+the target, so a transition that folds the staging into a TCB record it is
+already writing commits exactly what the state-level stager would have. -/
+theorem stageTimeoutFrame_eq_withReturnFrame (st : SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : TCB) (hTcb : st.getTcb? tid = some tcb) :
+    stageTimeoutFrame st tid
+      = { st with
+          objects := st.objects.insert tid.toObjId
+              (.tcb (tcb.withReturnFrame timeoutFrame)) } := by
+  unfold stageTimeoutFrame writeReturnFrameToTcb
+  exact SystemState.updateTcb_eq_of_some hTcb _
+
+/-- **WS-RR RR7.14**: what a timed-out thread reads back is the timeout error,
+not its own stale request registers. -/
+theorem readReturnFrame_stageTimeoutFrame (st : SystemState) (tid : SeLe4n.ThreadId)
+    (tcb : TCB) (hTcb : st.getTcb? tid = some tcb) (hObjInv : st.objects.invExt) :
+    readReturnFrame (stageTimeoutFrame st tid) tid = timeoutFrame :=
+  readReturnFrame_writeReturnFrame st tid _ tcb hTcb hObjInv
 
 /-- **WS-RR RR7.14**: the timeout frame is not the success frame — a timed-out
 thread never reads back a `0` status label, which is what `x1 = 0` means on
@@ -1505,6 +1609,31 @@ def frameForShape (shape : ReturnShape) (staged : SyscallReturnFrame) :
   | .unit => emptyReplyFrame staged
   | _     => staged
 
+/-- The unit shape ignores the staged `x0` and `x1` — however corrupt or stale
+they are, a `Unit`-returning invocation reports `x0 = 0` and a success `x1` —
+and passes `x2`-`x5` through. -/
+theorem frameForShape_unit (staged : SyscallReturnFrame) :
+    frameForShape .unit staged = emptyReplyFrame staged := rfl
+
+/-- Value shapes pass the staged frame through unchanged. -/
+theorem frameForShape_value (shape : ReturnShape) (staged : SyscallReturnFrame)
+    (h : shape ≠ .unit) : frameForShape shape staged = staged := by
+  cases shape <;> simp_all [frameForShape]
+
+-- ============================================================================
+-- §6b  WS-RR RR4.16 — the fault-restart writeback
+-- ============================================================================
+--
+-- A fault reply restarts the faulted thread, and on two of the four fault
+-- kinds it installs registers the handler supplied (seL4's
+-- `copyMRsFaultReply` over `fault_messages[MessageID_Syscall]` /
+-- `[MessageID_Exception]`).  That is the *same* act as a syscall return
+-- writeback — a frame of words staged into a thread's saved register
+-- context — so it goes through the same mechanism rather than a second one:
+-- `stageRestartFrame` is defined *as* `stageReturnFrame` plus the three
+-- registers a restart reaches that a syscall return does not (`x6`/`x7`,
+-- `lr`), and `pc`/`sp`.
+
 -- ============================================================================
 -- §6b  WS-RR RR4.16 — the fault-restart writeback
 -- ============================================================================
@@ -1616,6 +1745,26 @@ since `v0.35.69`, to its primitive: the typed in-place rewrite
 def writeRestartFrameToTcb (st : SystemState) (tid : SeLe4n.ThreadId)
     (frame : FaultRestartFrame) : SystemState :=
   st.updateTcb tid (·.withRestartFrame frame)
+
+/-- WS-RR RR4.16: the restarted thread's saved `pc` is the frame's — the
+statement RR4.19's progress argument consumes, since "the thread does not
+re-execute the faulting instruction" is exactly "its saved `pc` is what the
+handler chose". -/
+theorem writeRestartFrameToTcb_pc
+    (st : SystemState) (tid : SeLe4n.ThreadId) (frame : FaultRestartFrame)
+    (tcb : TCB) (hTcb : st.getTcb? tid = some tcb)
+    (hObjInv : st.objects.invExt) :
+    (writeRestartFrameToTcb st tid frame).getTcb? tid
+      = some (tcb.withRestartFrame frame) ∧
+    (tcb.withRestartFrame frame).registerContext.pc = frame.pc := by
+  refine ⟨?_, rfl⟩
+  unfold writeRestartFrameToTcb
+  rw [SystemState.updateTcb_getTcb?_self st tid _ hObjInv, hTcb]
+  rfl
+
+-- ============================================================================
+-- §7  The ABI version pin (RA.A.7, plan §3.6)
+-- ============================================================================
 
 -- ============================================================================
 -- §7  The ABI version pin (RA.A.7, plan §3.6)

@@ -121,6 +121,14 @@ theorem trans {a b c : SystemState} {E : SeLe4n.ThreadId → Prop} (h₁ : Waite
     exact ⟨n, hn, km.trans kn⟩
   · exact h₂.reply k r (h₁.reply k r hk hn hc) hn hc
 
+theorem of_objects_eq {a b : SystemState} (E : SeLe4n.ThreadId → Prop)
+    (h : b.objects = a.objects) : WaiterFrame a b E := by
+  have hT : ∀ v, b.getTcb? v = a.getTcb? v := fun v => by unfold SystemState.getTcb?; rw [h]
+  have hO : ∀ k, b.getObject? k = a.getObject? k := fun k => by
+    unfold SystemState.getObject?; rw [h]
+  refine ⟨fun v t _ ht => ⟨t, (hT v).trans ht, .refl t, id⟩,
+    fun v t _ ht => ⟨t, (hT v).symm.trans ht, .refl t⟩, fun k r hk _ _ => (hO k).trans hk⟩
+
 /-- **A step agreeing off the reply-waiter links keeps every thread** (a
 reply-waiter unlink). -/
 theorem of_agreeOffReplyLinks {a b : SystemState} (E : SeLe4n.ThreadId → Prop)

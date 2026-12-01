@@ -577,12 +577,20 @@ runtime suite exercises and that SM5's genuine cross-core writes consume. -/
 @[simp] theorem setRunQueueOnCore_domainSchedule (s : SchedulerState) (c : CoreId) (v : SeLe4n.Kernel.RunQueue) :
     (s.setRunQueueOnCore c v).domainSchedule = s.domainSchedule := by
   simp [SchedulerState.setRunQueueOnCore]
+
+@[simp] theorem setRunQueueOnCore_configDefaultTimeSlice (s : SchedulerState) (c : CoreId) (v : SeLe4n.Kernel.RunQueue) :
+    (s.setRunQueueOnCore c v).configDefaultTimeSlice = s.configDefaultTimeSlice := by
+  simp [SchedulerState.setRunQueueOnCore]
 @[simp] theorem setActiveDomainOnCore_domainSchedule (s : SchedulerState) (c : CoreId) (v : SeLe4n.DomainId) :
     (s.setActiveDomainOnCore c v).domainSchedule = s.domainSchedule := by
   simp [SchedulerState.setActiveDomainOnCore]
 @[simp] theorem setDomainTimeRemainingOnCore_domainSchedule (s : SchedulerState) (c : CoreId) (v : Nat) :
     (s.setDomainTimeRemainingOnCore c v).domainSchedule = s.domainSchedule := by
   simp [SchedulerState.setDomainTimeRemainingOnCore]
+
+@[simp] theorem setLastTimeoutErrorsOnCore_configDefaultTimeSlice (s : SchedulerState) (c : CoreId) (v : List (SeLe4n.ThreadId × KernelError)) :
+    (s.setLastTimeoutErrorsOnCore c v).configDefaultTimeSlice = s.configDefaultTimeSlice := by
+  simp [SchedulerState.setLastTimeoutErrorsOnCore]
 /-! ### The reschedule-SGI accumulator's store/load algebra
 
 The same shape as the seven fields above: `_self`, the same-field cross-core
@@ -620,6 +628,10 @@ own reductions rather than asking `simp` to see through the definition. -/
   simp [SchedulerState.setReschedulePendingOnCore, SchedulerState.lastTimeoutErrorsOnCore]
 @[simp] theorem setReschedulePendingOnCore_domainSchedule (s : SchedulerState) (c : CoreId) (v : Bool) :
     (s.setReschedulePendingOnCore c v).domainSchedule = s.domainSchedule := by
+  simp [SchedulerState.setReschedulePendingOnCore]
+
+@[simp] theorem setReschedulePendingOnCore_configDefaultTimeSlice (s : SchedulerState) (c : CoreId) (v : Bool) :
+    (s.setReschedulePendingOnCore c v).configDefaultTimeSlice = s.configDefaultTimeSlice := by
   simp [SchedulerState.setReschedulePendingOnCore]
 /-- A flag-set replacement (the form the binding writers' scheduler frames
 state) leaves every other per-core slot alone. -/
@@ -685,6 +697,10 @@ state) leaves every other per-core slot alone. -/
 @[simp] theorem markReschedulePendingOnCore_domainSchedule (s : SchedulerState) (c : CoreId) :
     (s.markReschedulePendingOnCore c).domainSchedule = s.domainSchedule := by
   simp [SchedulerState.markReschedulePendingOnCore]
+
+@[simp] theorem markReschedulePendingOnCore_configDefaultTimeSlice (s : SchedulerState) (c : CoreId) :
+    (s.markReschedulePendingOnCore c).configDefaultTimeSlice = s.configDefaultTimeSlice := by
+  simp [SchedulerState.markReschedulePendingOnCore]
 @[simp] theorem clearReschedulePendingOnCore_reschedulePendingOnCore_self (s : SchedulerState) (c : CoreId) :
     (s.clearReschedulePendingOnCore c).reschedulePendingOnCore c = false := by
   simp [SchedulerState.clearReschedulePendingOnCore]
@@ -741,6 +757,10 @@ state) leaves every other per-core slot alone. -/
   simp [SchedulerState.markReschedulePendingOnCoreIf]
 @[simp] theorem markReschedulePendingOnCoreIf_domainSchedule (s : SchedulerState) (c : CoreId) (b : Bool) :
     (s.markReschedulePendingOnCoreIf c b).domainSchedule = s.domainSchedule := by
+  simp [SchedulerState.markReschedulePendingOnCoreIf]
+
+@[simp] theorem markReschedulePendingOnCoreIf_configDefaultTimeSlice (s : SchedulerState) (c : CoreId) (b : Bool) :
+    (s.markReschedulePendingOnCoreIf c b).configDefaultTimeSlice = s.configDefaultTimeSlice := by
   simp [SchedulerState.markReschedulePendingOnCoreIf]
 
 /-! ### WS-ZA ZA4.5: the run-queue ends' store/load algebra
@@ -880,6 +900,12 @@ per-core slot, and their own store-load algebra. -/
     (s.setReleaseHeadOnCore c v).releaseHeadOnCore c' = s.releaseHeadOnCore c' := by
   simp only [SchedulerState.setReleaseHeadOnCore, SchedulerState.releaseHeadOnCore]
   exact SeLe4n.PerCoreVector.get_set_ne _ c c' v h
+
+/-- Writing a core's slot back unchanged is the identity. -/
+@[simp] theorem setReleaseHeadOnCore_releaseHeadOnCore_get (s : SchedulerState) (c : CoreId) :
+    s.setReleaseHeadOnCore c (s.releaseHeadOnCore c) = s := by
+  unfold SchedulerState.setReleaseHeadOnCore SchedulerState.releaseHeadOnCore
+  cases s; simp [Vector.get]
 @[simp] theorem setReleaseCountOnCore_releaseCountOnCore_self (s : SchedulerState) (c : CoreId) (v : Nat) :
     (s.setReleaseCountOnCore c v).releaseCountOnCore c = v := by
   simp [SchedulerState.setReleaseCountOnCore, SchedulerState.releaseCountOnCore]
@@ -887,6 +913,12 @@ per-core slot, and their own store-load algebra. -/
     (s.setReleaseCountOnCore c v).releaseCountOnCore c' = s.releaseCountOnCore c' := by
   simp only [SchedulerState.setReleaseCountOnCore, SchedulerState.releaseCountOnCore]
   exact SeLe4n.PerCoreVector.get_set_ne _ c c' v h
+
+/-- Writing a core's slot back unchanged is the identity. -/
+@[simp] theorem setReleaseCountOnCore_releaseCountOnCore_get (s : SchedulerState) (c : CoreId) :
+    s.setReleaseCountOnCore c (s.releaseCountOnCore c) = s := by
+  unfold SchedulerState.setReleaseCountOnCore SchedulerState.releaseCountOnCore
+  cases s; simp [Vector.get]
 @[simp] theorem setReleaseHeadOnCore_releaseCountOnCore' (s : SchedulerState) (c c' : CoreId) (v : Nat) :
     (s.setReleaseHeadOnCore c v).releaseCountOnCore c' = s.releaseCountOnCore c' := rfl
 @[simp] theorem setReleaseCountOnCore_releaseHeadOnCore' (s : SchedulerState) (c c' : CoreId) (v : Nat) :
@@ -1638,6 +1670,10 @@ writes its slot in place.  The state itself (`withFreshRefusalLedger_eq`). -/
 def SystemState.withFreshRefusalLedger (st : SystemState) : SystemState :=
   { st with declassificationRefusals := st.declassificationRefusals.fresh }
 
+theorem SystemState.withFreshRefusalLedger_eq (st : SystemState) :
+    st.withFreshRefusalLedger = st := by
+  simp only [SystemState.withFreshRefusalLedger, SeLe4n.Kernel.RefusalLedger.fresh_eq]
+
 /-- A register file rebuilt through `opaqueWord`: its own cell. -/
 @[inline] def RegisterFile.fresh (rf : RegisterFile) : RegisterFile :=
   { rf with x0 := opaqueWord rf.x0 }
@@ -1713,6 +1749,11 @@ The ledger itself (`PhysicalWriteLedger.fresh_eq`). -/
     encodes := by rw [ByteArray.empty_append]; exact l.encodes
     room := by rw [ByteArray.empty_append]; exact l.room }
 
+theorem _root_.SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh_eq
+    (l : SeLe4n.Kernel.Architecture.PhysicalWriteLedger) : l.fresh = l := by
+  cases l
+  simp only [SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh, ByteArray.empty_append]
+
 /-- WS-ZA ZA6.32: **the physical-write ledger prepared at boot** — the installed
 state's ledger gets its own record and buffer
 (`PhysicalWriteLedger.fresh`), so the first write recorded after boot is stored
@@ -1720,12 +1761,21 @@ in place.  The state itself (`withFreshPhysicalWrites_eq`). -/
 def SystemState.withFreshPhysicalWrites (st : SystemState) : SystemState :=
   { st with physicalWrites := st.physicalWrites.fresh }
 
+theorem SystemState.withFreshPhysicalWrites_eq (st : SystemState) :
+    st.withFreshPhysicalWrites = st := by
+  simp only [SystemState.withFreshPhysicalWrites,
+    SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh_eq]
+
 /-- WS-ZA ZA6.32: **the issued-line set prepared at boot** — the installed
 state's derivation tree gets an issued-line set of its own
 (`CapDerivationTree.withFreshIrqLines`), so the first `seL4_IRQControl_Get`
 after boot writes it in place.  The state itself (`withFreshIrqLines_eq`). -/
 def SystemState.withFreshIrqLines (st : SystemState) : SystemState :=
   { st with cdt := st.cdt.withFreshIrqLines }
+
+theorem SystemState.withFreshIrqLines_eq (st : SystemState) :
+    st.withFreshIrqLines = st := by
+  simp only [SystemState.withFreshIrqLines, CapDerivationTree.withFreshIrqLines_eq]
 
 /-- WS-ZA ZA6.35: one spare TLB entry cell, its own: built out of line, its
 generation the cell's index, so no two cells are one constant. -/
@@ -1771,6 +1821,16 @@ def SystemState.withFreshCoreCaches (st : SystemState) : SystemState :=
       Quot.lift (β := Squash (List SeLe4n.Kernel.Architecture.ICacheInvalidation))
         (fun l => Squash.mk (SeLe4n.Kernel.Architecture.ICacheInvalidation.spareCell l.length :: l))
         (fun _ _ _ => Subsingleton.elim _ _) st.icacheLedgerSpare }
+
+theorem SystemState.withFreshCoreCaches_eq (st : SystemState) :
+    st.withFreshCoreCaches = st := by
+  have hT : (opaqueId : TlbState → TlbState) = id := rfl
+  have hI : (opaqueId : ICacheState → ICacheState) = id := rfl
+  unfold SystemState.withFreshCoreCaches
+  rw [hT, hI, Vector.map_id, Vector.map_id]
+  cases st
+  simp only [SystemState.mk.injEq, and_true, true_and]
+  exact ⟨Vector.ext fun _ _ => Subsingleton.elim _ _, Subsingleton.elim _ _⟩
 
 /-- **WS-BP BP7.2: the physical writes a committed transition owes**, in record
 order — the list the ledger's buffer encodes (`SystemState.physicalWrites`). -/
@@ -2720,6 +2780,69 @@ def storeObjectChecked (id : SeLe4n.ObjId) (obj : KernelObject) : Kernel Unit :=
     else
       storeObject id obj st
 
+/-- AC3-E: `storeObjectChecked` preserves `objectCountBounded` on success. -/
+theorem storeObjectChecked_preserves_objectCountBounded
+    (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
+    (hObjInv : st.objects.invExt)
+    (hBound : objectCountBounded st)
+    (hStore : storeObjectChecked id obj st = .ok ((), st')) :
+    objectCountBounded st' := by
+  unfold storeObjectChecked at hStore
+  unfold objectCountBounded at hBound ⊢
+  cases hO : st.objects[id]? with
+  | some w =>
+    rw [if_neg (by simp [storeIsFresh, hO])] at hStore
+    unfold storeObject at hStore; cases hStore
+    have := RHTable.size_insert_le_of_get? st.objects id obj w hObjInv
+      (by rw [← RHTable_getElem?_eq_get?]; exact hO)
+    exact Nat.le_trans this hBound
+  | none =>
+    by_cases hLt : st.objects.size < maxObjects
+    · rw [if_neg (by simp [storeIsFresh, hO]; omega)] at hStore
+      have := storeObject_objects_size_le st st' id obj hObjInv hStore
+      omega
+    · rw [if_pos (by simp [storeIsFresh, hO]; omega)] at hStore; cases hStore
+
+/-- AC3-E: `storeObjectChecked` delegates to `storeObject` when the object
+    already exists in the store (in-place update). This covers the common case
+    for IPC, scheduler, and capability operations that overwrite existing objects. -/
+theorem storeObjectChecked_existing_eq_storeObject
+    (st : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
+    (hExists : (st.objects[id]?).isSome = true) :
+    storeObjectChecked id obj st = storeObject id obj st := by
+  unfold storeObjectChecked
+  have : (st.objects[id]?).isNone = false := by
+    cases h : st.objects[id]? <;> simp_all
+  rw [if_neg (by simp [storeIsFresh, this])]
+
+/-- AC3-E: `storeObjectChecked` delegates to `storeObject` when the store has
+    capacity headroom (strictly less than `maxObjects`). This covers the case
+    for new object insertions within the capacity bound. -/
+theorem storeObjectChecked_headroom_eq_storeObject
+    (st : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
+    (hHeadroom : st.objects.size < maxObjects) :
+    storeObjectChecked id obj st = storeObject id obj st := by
+  unfold storeObjectChecked
+  rw [if_neg (by simp only [Bool.and_eq_true, decide_eq_true_eq]; omega)]
+
+-- ============================================================================
+-- WS-AL AL6 (cascades AK7-F): storeObject kind-guard wrapper.
+--
+-- The existing `storeObjectChecked` above is a capacity-only variant;
+-- it does not prevent a caller from overwriting a TCB stored at ObjId X
+-- with a SchedContext (or any other variant). AL6 adds a parallel
+-- `storeObjectKindChecked` wrapper that additionally rejects any write
+-- whose `KernelObject` variant disagrees with the variant already
+-- stored at the target id. Fresh allocations (`objects[id]? = none`)
+-- are accepted — the caller is assumed to hold a freshly-allocated
+-- ObjId, as enforced by `retypeFromUntyped_childId_fresh`.
+--
+-- Security impact: closes the silent cross-variant overwrite hole
+-- where `storeObject tid (.tcb t)` followed by
+-- `storeObject tid (.schedContext sc)` would change the stored kind
+-- without any invariant registering the change.
+-- ============================================================================
+
 -- ============================================================================
 -- WS-AL AL6 (cascades AK7-F): storeObject kind-guard wrapper.
 --
@@ -2775,6 +2898,40 @@ def storeObjectKindChecked (id : SeLe4n.ObjId) (obj : KernelObject) : Kernel Uni
           storeObject id obj st
         else
           .error .invalidObjectType
+
+/-- AL6-A: On a fresh id (no pre-state object), `storeObjectKindChecked`
+reduces to `storeObject`. -/
+theorem storeObjectKindChecked_fresh_eq_storeObject
+    (id : SeLe4n.ObjId) (obj : KernelObject) (st : SystemState)
+    (h : st.objects[id]? = none) :
+    storeObjectKindChecked id obj st = storeObject id obj st := by
+  unfold storeObjectKindChecked
+  simp [h]
+
+/-- AL6-A: When the pre-state object has the same `objectType` as the
+incoming one, `storeObjectKindChecked` reduces to `storeObject`. -/
+theorem storeObjectKindChecked_sameKind_eq_storeObject
+    (id : SeLe4n.ObjId) (obj existing : KernelObject) (st : SystemState)
+    (hExists : st.objects[id]? = some existing)
+    (hKind : existing.objectType = obj.objectType) :
+    storeObjectKindChecked id obj st = storeObject id obj st := by
+  unfold storeObjectKindChecked
+  rw [hExists]; simp [hKind]
+
+/-- AL6-A: Cross-variant writes are rejected. If the store already
+holds an object of a different variant, `storeObjectKindChecked`
+returns `.error .invalidObjectType` without mutating state. -/
+theorem storeObjectKindChecked_crossKind_rejected
+    (id : SeLe4n.ObjId) (obj existing : KernelObject) (st : SystemState)
+    (hExists : st.objects[id]? = some existing)
+    (hKindNe : existing.objectType ≠ obj.objectType) :
+    storeObjectKindChecked id obj st = .error .invalidObjectType := by
+  unfold storeObjectKindChecked
+  rw [hExists]; simp [hKindNe]
+
+-- ============================================================================
+-- AF2-A: Machine-checked storeObject capacity safety (AF-03)
+-- ============================================================================
 
 -- ============================================================================
 -- AF2-A: Machine-checked storeObject capacity safety (AF-03)
@@ -3722,6 +3879,24 @@ agreement at the thread's priority source. -/
 theorem threadBasePriority_congr {st st' : SystemState} (tcb : TCB) :
     st'.threadBasePriority tcb = st.threadBasePriority tcb := rfl
 
+/-- WS-RR RR8.16 (`v0.35.199`): **a thread that resolved still resolves.**
+
+The scheduler-side reading of `kindPreservingWrite`, and what
+`currentThreadValidOnCore` needs: the relation says a key keeps its kind, so a
+key holding a TCB still holds one.  It sits here rather than with the relation's
+other algebra because `getTcb?` is declared below that block. -/
+theorem _root_.SeLe4n.Model.kindPreservingWrite.getTcb?_isSome {st st' : SystemState}
+    (h : kindPreservingWrite st st') (t : SeLe4n.ThreadId)
+    (hSome : (st.getTcb? t).isSome) : (st'.getTcb? t).isSome := by
+  unfold SystemState.getTcb? at hSome ⊢
+  rcases h t.toObjId with e | ⟨pre, post, hp, hq, ht, _⟩
+  · rw [e]; exact hSome
+  · rw [hp] at hSome
+    rw [hq]
+    cases pre with
+    | tcb _ => cases post <;> simp [KernelObject.objectType] at ht ⊢
+    | _ => simp at hSome
+
 /-- WS-SM SM6.D: Read a Reply from the global object store. -/
 noncomputable def getReply? (st : SystemState) (replyId : SeLe4n.ReplyId)
     : Option SeLe4n.Kernel.Reply :=
@@ -4335,6 +4510,17 @@ theorem consumeReply_getReply?_caller_none (st : SystemState) (rid : SeLe4n.Repl
   rw [getReply?_eq_some_iff, RHTable_getElem?_eq_get?]
   exact hStore
 
+/-- The consumed record on a Reply carrying no links is the caller clear alone —
+the shape every consumer below the first donating `Call` sees. -/
+theorem consumeReply_getReply?_caller_none_of_unlinked (st : SystemState)
+    (rid : SeLe4n.ReplyId) (r : SeLe4n.Kernel.Reply) (hObjInv : st.objects.invExt)
+    (hGet : st.getReply? rid = some r) (hPrev : r.prev = none) (hNext : r.next = none) :
+    ∀ result, consumeReply rid st = .ok ((), result) →
+      result.getReply? rid = some { r with callerCode := 0 } := by
+  intro result hRun
+  rw [consumeReply_getReply?_caller_none st rid r hObjInv hGet result hRun,
+    SeLe4n.Kernel.Reply.consumed_of_unlinked r hPrev hNext]
+
 /-- WS-SM SM6.D: `linkReply` on a present, free reply sets its `caller`. -/
 theorem linkReply_getReply?_caller_some (st : SystemState) (rid : SeLe4n.ReplyId)
     (caller : SeLe4n.ThreadId) (r : SeLe4n.Kernel.Reply)
@@ -4361,6 +4547,17 @@ theorem linkReply_getReply?_caller_some (st : SystemState) (rid : SeLe4n.ReplyId
     (.reply { r with callerCode := SeLe4n.ThreadId.optCode (some caller) }) hObjInv result hRun
   rw [getReply?_eq_some_iff, RHTable_getElem?_eq_get?]
   exact hStore
+
+/-- WS-SM SM6.D: `linkReply` fails closed on an already-linked (in-use) reply. -/
+theorem linkReply_inUse_error (st : SystemState) (rid : SeLe4n.ReplyId)
+    (caller : SeLe4n.ThreadId) (r : SeLe4n.Kernel.Reply)
+    (hGet : st.getReply? rid = some r) (hInUse : r.caller ≠ none) :
+    linkReply rid caller st = .error .replyCapInvalid := by
+  have hNot : r.caller.isNone = false := by
+    cases hc : r.caller with
+    | none => exact absurd hc hInUse
+    | some _ => rfl
+  simp [linkReply, hGet, hNot, SeLe4n.Kernel.Reply.isFree]
 
 /-- WS-SM SM6.D (Reply-cap linkage, Call path): establish the bidirectional
 TCB↔Reply link that the `Call` syscall creates.  Sets `reply.caller := some
@@ -4611,6 +4808,17 @@ theorem recordReplyStasher_of_not_reply (st : SystemState) (k : Nat) (recv : SeL
   · next r hR => exact absurd ((getReply?_eq_some_iff _ _ _).mp hR) (h r)
   · rfl
 
+/-- The record writes no SchedContext: every context reads the same. -/
+theorem recordReplyStasher_getSchedContext? (st : SystemState) (code : Nat)
+    (recv : SeLe4n.ThreadId) (hObjInv : st.objects.invExt) (scId : SeLe4n.SchedContextId) :
+    (st.recordReplyStasher code recv).getSchedContext? scId = st.getSchedContext? scId := by
+  rcases recordReplyStasher_eq_or st code recv with h | ⟨rid, r, _, hR, hS⟩
+  · rw [h]
+  · unfold getSchedContext?
+    by_cases hEq : scId.toObjId = rid.toObjId
+    · rw [hEq, storeObject_objects_eq st _ _ _ hObjInv hS, hR]
+    · rw [storeObject_objects_ne st _ _ _ _ hEq hObjInv hS]
+
 theorem recordReplyStasher_scheduler (st : SystemState) (code : Nat) (recv : SeLe4n.ThreadId) :
     (st.recordReplyStasher code recv).scheduler = st.scheduler := by
   rcases recordReplyStasher_eq_or st code recv with h | ⟨rid, r, _, _, hS⟩
@@ -4641,6 +4849,18 @@ def replyStashValid (st : SystemState) (replyId : Option SeLe4n.ReplyId) : Bool 
       match st.getReply? rid with
       | some r => r.isFree && !st.replyStashedAt rid r
       | none => false
+
+/-- WS-SM SM6.D: `linkCallerReply` fails closed (`.replyCapInvalid`) on an
+already-linked (in-use) reply — it never touches the caller TCB.  Inherits
+`linkReply`'s single-use barrier: a second `Call` cannot re-bind a reply that
+already has a `caller`, so a reply capability authorizes at most one
+outstanding caller at a time. -/
+theorem linkCallerReply_inUse_error (st : SystemState) (rid : SeLe4n.ReplyId)
+    (caller : SeLe4n.ThreadId) (r : SeLe4n.Kernel.Reply)
+    (hGet : st.getReply? rid = some r) (hInUse : r.caller ≠ none) :
+    linkCallerReply caller rid st = .error .replyCapInvalid := by
+  unfold linkCallerReply
+  rw [linkReply_inUse_error st rid caller r hGet hInUse]
 
 /-- WS-SM SM6.D: `linkReply` preserves the object-store extensional invariant
 (its success path is a single `storeObject`). -/
@@ -5134,6 +5354,67 @@ theorem linkServerStashedReply_kindPreservingWrite (st st' : SystemState)
         exact hW1.trans (storeObject_kindPreservingWrite hInv1 hStep
           ((getTcb?_eq_some_iff st1 server sTcb).mp hT) rfl (by simp [KernelObject.objectType]))
 
+/-- **WS-RR RR8.16** (`v0.35.200`): none of the three link steps writes a CDT
+table — every one of their stores is a `storeObject`. -/
+theorem linkReply_cdt_eq (st st' : SystemState)
+    (rid : SeLe4n.ReplyId) (caller : SeLe4n.ThreadId)
+    (hStep : linkReply rid caller st = .ok ((), st')) :
+    st'.cdt = st.cdt := by
+  unfold linkReply at hStep
+  cases hGet : st.getReply? rid with
+  | none => rw [hGet] at hStep; simp at hStep
+  | some r =>
+    simp only [hGet] at hStep
+    cases hCond : r.isFree with
+    | true =>
+      rw [if_pos hCond] at hStep
+      exact storeObject_cdt_eq _ _ _ _ hStep
+    | false =>
+      rw [if_neg (by simp [hCond])] at hStep
+      simp at hStep
+
+theorem linkCallerReply_cdt_eq (st st' : SystemState)
+    (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
+    (hStep : linkCallerReply caller rid st = .ok ((), st')) :
+    st'.cdt = st.cdt := by
+  unfold linkCallerReply at hStep
+  cases hLink : linkReply rid caller st with
+  | error e => simp [hLink] at hStep
+  | ok p1 =>
+    obtain ⟨_, st1⟩ := p1
+    simp only [hLink] at hStep
+    have e1 := linkReply_cdt_eq st st1 rid caller hLink
+    cases hT : st1.getTcb? caller with
+    | none => simp [hT] at hStep
+    | some tcb =>
+      simp only [hT] at hStep
+      split at hStep
+      · exact (storeObject_cdt_eq _ _ _ _ hStep).trans e1
+      · simp at hStep
+
+theorem linkServerStashedReply_cdt_eq (st st' : SystemState)
+    (caller server : SeLe4n.ThreadId)
+    (hStep : linkServerStashedReply caller server st = .ok ((), st')) :
+    st'.cdt = st.cdt := by
+  unfold linkServerStashedReply at hStep
+  cases hStash : (st.getTcb? server).bind (·.pendingReceiveReply) with
+  | none => simp [hStash] at hStep
+  | some rid =>
+    simp only [hStash] at hStep
+    cases hLink : linkCallerReply caller rid st with
+    | error e => simp [hLink] at hStep
+    | ok p1 =>
+      obtain ⟨_, st1⟩ := p1
+      simp only [hLink] at hStep
+      have e1 := linkCallerReply_cdt_eq st st1 caller rid hLink
+      cases hT : st1.getTcb? server with
+      | none =>
+        simp only [hT, Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
+        rw [← hStep]; exact e1
+      | some sTcb =>
+        simp only [hT] at hStep
+        exact (storeObject_cdt_eq _ _ _ _ hStep).trans e1
+
 /-- **WS-RR RR8.16** (`v0.35.199`): `consumeReply` is a `kindPreservingWrite` —
 its one store replaces a Reply with that Reply's own consumed record. -/
 theorem consumeReply_kindPreservingWrite (st st' : SystemState) (rid : SeLe4n.ReplyId)
@@ -5473,6 +5754,47 @@ theorem consumeCallerReply_cdt_eq (st st' : SystemState)
       simp only [hT] at hStep
       rw [storeObject_cdt_eq st1 st' caller.toObjId _ hStep]; exact h1
 
+/-- PR #827 #3 fold: `consumeCallerReply` never removes an object — both legs
+overwrite existing slots, so object presence is preserved. -/
+theorem consumeCallerReply_objects_isSome (st st' : SystemState)
+    (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
+    (hObjInv : st.objects.invExt)
+    (hStep : consumeCallerReply caller rid st = .ok ((), st')) :
+    ∀ (x : SeLe4n.ObjId), st.objects[x]? ≠ none → st'.objects[x]? ≠ none := by
+  intro x hSome
+  unfold consumeCallerReply at hStep
+  cases hCons : consumeReply rid st with
+  | error e => simp [hCons] at hStep
+  | ok p1 =>
+    obtain ⟨_, st1⟩ := p1
+    simp only [hCons] at hStep
+    have hObjInv1 : st1.objects.invExt :=
+      consumeReply_preserves_objects_invExt st st1 rid hObjInv hCons
+    have hLeg1 : st1.objects[x]? ≠ none := by
+      unfold consumeReply at hCons
+      cases hGet : st.getReply? rid with
+      | none => rw [hGet] at hCons; cases hCons; exact hSome
+      | some r =>
+        rw [hGet] at hCons
+        by_cases hx : x = rid.toObjId
+        · subst hx
+          rw [storeObject_objects_eq st st1 rid.toObjId _ hObjInv hCons]
+          exact Option.some_ne_none _
+        · rw [storeObject_objects_ne st st1 rid.toObjId x _ hx hObjInv hCons]
+          exact hSome
+    cases hT : st1.getTcb? caller with
+    | none =>
+      simp only [hT, Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
+      rw [← hStep]; exact hLeg1
+    | some tcb =>
+      simp only [hT] at hStep
+      by_cases hx : x = caller.toObjId
+      · subst hx
+        rw [storeObject_objects_eq st1 st' caller.toObjId _ hObjInv1 hStep]
+        exact Option.some_ne_none _
+      · rw [storeObject_objects_ne st1 st' caller.toObjId x _ hx hObjInv1 hStep]
+        exact hLeg1
+
 /-- PR #827 #3 fold: `consumeCallerReply` keeps every present Reply object
 present — the consumed Reply's `caller` is cleared but the object itself
 survives, so reply capabilities stay backed (`replyCapPointsToValidReply`). -/
@@ -5691,6 +6013,14 @@ is the conjunct.  See `LifecycleMetadata`. -/
 def objectTypeMetadataConsistent (st : SystemState) : Prop :=
   ∀ oid, lookupObjectTypeMeta st oid = (st.objects[oid]?).map KernelObject.objectType
 
+theorem ownsSlot_iff
+    (st : SystemState)
+    (owner : CSpaceOwner)
+    (ref : SlotRef) :
+    ownsSlot st owner ref ↔
+      owner = ref.cnode ∧ ∃ cap, lookupSlotCap st ref = some cap := by
+  simp [ownsSlot, ownerOfSlot]
+
 end SystemState
 
 /-- **The service registry's view** (WS-ZA ZA5.9): a registration for each
@@ -5744,6 +6074,12 @@ theorem SystemState.serviceRegistry_getElem? (st : SystemState) (sid : ServiceId
   cases st.objects[SeLe4n.ObjId.ofNat sid.toNat]? with
   | none => rfl
   | some o => cases o <;> rfl
+
+/-- States with one object store have one registry. -/
+theorem SystemState.serviceRegistry_eq_of_objects {st st' : SystemState}
+    (h : st'.objects = st.objects) : st'.serviceRegistry = st.serviceRegistry :=
+  ServiceRegistryView.ext fun sid => by
+    rw [SystemState.serviceRegistry_getElem?, SystemState.serviceRegistry_getElem?, h]
 
 /-- **A store write away from a service's endpoint keeps its registry entry.** -/
 theorem SystemState.serviceRegistry_getElem?_insert_ne {st st' : SystemState}
@@ -5900,6 +6236,26 @@ theorem default_systemState_objectTypeMetadataConsistent :
 -- WS-H16/A-13: objectIndex liveness — index membership implies object existence
 -- ============================================================================
 
+/-- L-05/WS-E6: `storeObject` preserves existing objectIndex membership.
+Any ID present in the index before the store remains present after. This is
+the formal monotonicity guarantee documented on `SystemState.objectIndex`. -/
+theorem storeObject_objectIndex_monotone
+    (st st' : SystemState)
+    (oid : SeLe4n.ObjId)
+    (obj : KernelObject)
+    (id : SeLe4n.ObjId)
+    (hMem : id ∈ st.objectIndex)
+    (hStep : storeObject oid obj st = .ok ((), st')) :
+    id ∈ st'.objectIndex := by
+  rw [storeObject_objectIndex hStep]
+  split
+  · exact hMem
+  · exact List.mem_cons_of_mem _ hMem
+
+-- ============================================================================
+-- WS-H16/A-13: objectIndex liveness — index membership implies object existence
+-- ============================================================================
+
 /-- WS-H16/A-13: Every ID in `objectIndex` has a corresponding object in
 `objects`. Since `storeObject` always inserts into both `objects` and
 `objectIndex` (and no operation erases from `objects`), this property holds
@@ -5914,6 +6270,40 @@ def objectIndexLive (st : SystemState) : Prop :=
 theorem objectIndexLive_default : objectIndexLive default := by
   intro id hMem
   simp [default, Inhabited.default] at hMem
+
+/-- WS-H16/A-13: `storeObject` preserves `objectIndexLive`.
+
+After `storeObject oid obj st`, every ID in `st'.objectIndex` maps to a
+live object: the newly stored `oid` maps to `obj`, and all pre-existing
+IDs retain their objects because `HashMap.insert` does not erase other keys. -/
+theorem storeObject_preserves_objectIndexLive
+    (st st' : SystemState)
+    (oid : SeLe4n.ObjId)
+    (obj : KernelObject)
+    (hLive : objectIndexLive st)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeObject oid obj st = .ok ((), st')) :
+    objectIndexLive st' := by
+  have hIdx := storeObject_objectIndex hStep
+  unfold storeObject at hStep; cases hStep
+  intro id hMem
+  rw [hIdx] at hMem
+  simp only [RHTable_getElem?_eq_get?]
+  by_cases hEq : (oid == id) = true
+  · have : oid = id := eq_of_beq hEq; subst this
+    rw [RHTable.getElem?_insert_self _ _ _ hObjInv]; simp
+  · rw [RHTable.getElem?_insert_ne _ _ _ _ hEq hObjInv]
+    have hOld : id ∈ st.objectIndex := by
+      split at hMem
+      · exact hMem
+      · rcases List.mem_cons.mp hMem with h | h
+        · exact absurd (by rw [h]; exact beq_self_eq_true _) hEq
+        · exact h
+    simpa [RHTable_getElem?_eq_get?] using hLive id hOld
+
+-- ============================================================================
+-- WS-UC UC2: the ghost bookkeeping agrees with the object table
+-- ============================================================================
 
 -- ============================================================================
 -- WS-UC UC2: the ghost bookkeeping agrees with the object table
@@ -6002,6 +6392,22 @@ theorem SystemState.bootEmpty_bookkeepingAgreesUnbounded :
     SystemState.bookkeepingAgreesUnbounded (SystemState.bootEmpty ()) :=
   SystemState.bootEmpty_bookkeepingAgrees.toUnbounded
 
+/-- WS-UC UC2: **the index is as long as the object table is large** on a state
+whose bookkeeping agrees: what lets the capacity check and every fuel the
+specification took from the index's length read `objects.size`. -/
+theorem SystemState.bookkeepingAgreesUnbounded.objectIndex_length {st : SystemState}
+    (h : SystemState.bookkeepingAgreesUnbounded st)
+    (hK : st.objects.invExtK) : st.objectIndex.length = st.objects.size := by
+  apply Nat.le_antisymm
+  · exact RHTable.length_le_size_of_nodup_present st.objects hK.1 _ h.nodup
+      (fun k hk => by simpa [RHTable_getElem?_eq_get?] using (h.index k).mp hk)
+  · have hInj : ∀ a b : SeLe4n.ObjId, a.val = b.val → a = b := fun a b e => SeLe4n.ObjId.ext e
+    have hS := RHTable.size_le_length_of_keys_mem (fun o : SeLe4n.ObjId => o.val) hInj
+      (st.objectIndex.map (·.val)) (List.Pairwise.map _ (fun a b hab e => hab (hInj a b e)) h.nodup)
+      st.objects hK.1 hK.2.1 (fun k v hkv => List.mem_map.mpr
+        ⟨k, (h.index k).mpr (by simp [RHTable_getElem?_eq_get?, hkv]), rfl⟩)
+    simpa using hS
+
 /-- WS-UC UC2: **the bookkeeping still agrees after a step that keeps the ghosts
 and the stored IDs**, given the type table still agrees: what every in-place
 step (a thread write, a run-queue link, a taint word) discharges. -/
@@ -6063,6 +6469,13 @@ theorem SystemState.bookkeepingAgreesUnbounded.objects_size_eq {st : SystemState
     st.objects.size = st.objectIndex.length := by
   rw [← SeLe4n.Model.toList_length st.objects hInv, ← (h.objectIds_perm hInv).length_eq,
     SystemState.objectIds, List.length_map]
+
+/-- **The object table holds at most `maxObjects` objects** on a state whose
+bookkeeping agrees and is bounded (`objectCountBounded`). -/
+theorem SystemState.bookkeepingAgrees.objects_size_le {st : SystemState}
+    (h : SystemState.bookkeepingAgrees st) (hInv : st.objects.invExt) :
+    st.objects.size ≤ maxObjects :=
+  h.objects_size_eq hInv ▸ h.countBounded
 
 /-- WS-UC UC2: **a step that moves no bookkeeping** — it writes none of the
 three ghosts and keeps every slot's kind: an empty slot stays empty and a stored
@@ -6476,6 +6889,19 @@ theorem rewriteObject_preserves_objectIndexSetComplete (st : SystemState)
     obtain ⟨old, hOld, -, -⟩ := h
     exact hC id (by rw [hOld]; simp)
   · exact hC oid (by rwa [rewriteObject_objects_ne st id oid new h hEq hInv] at hNe)
+
+theorem rewriteObject_preserves_objectIndexLive (st : SystemState) (id : SeLe4n.ObjId)
+    (new : KernelObject) (h : st.rewriteAdmissible id new)
+    (hInv : st.objects.invExt) (hL : objectIndexLive st) :
+    objectIndexLive (st.rewriteObject id new h) := by
+  intro k hMem
+  have hMem' : k ∈ st.objectIndex := hMem
+  by_cases hEq : id = k
+  · subst hEq
+    rw [rewriteObject_objects_self st id new h hInv]
+    simp
+  · rw [rewriteObject_objects_ne st id k new h hEq hInv]
+    exact hL k hMem'
 
 theorem rewriteObject_preserves_objectTypeMetadataConsistent (st : SystemState)
     (id : SeLe4n.ObjId) (new : KernelObject) (h : st.rewriteAdmissible id new)
@@ -7206,6 +7632,13 @@ theorem updateTcb_preserves_objectIndexSetComplete (st : SystemState) (tid : SeL
   · exact rewriteObject_preserves_objectIndexSetComplete _ _ _ _ hInv hC
   · exact hC
 
+theorem updateTcb_preserves_objectIndexLive (st : SystemState) (tid : SeLe4n.ThreadId)
+    (f : TCB → TCB) (hInv : st.objects.invExt) (hL : objectIndexLive st) :
+    objectIndexLive (st.updateTcb tid f) := by
+  unfold updateTcb; split
+  · exact rewriteObject_preserves_objectIndexLive _ _ _ _ hInv hL
+  · exact hL
+
 theorem updateTcb_preserves_objectTypeMetadataConsistent (st : SystemState)
     (tid : SeLe4n.ThreadId) (f : TCB → TCB) (hInv : st.objects.invExt)
     (hC : objectTypeMetadataConsistent st) :
@@ -7325,6 +7758,15 @@ theorem updateSchedContext_preserves_objectIndexSetComplete (st : SystemState)
   · exact rewriteObject_preserves_objectIndexSetComplete _ _ _ _ hInv hC
   · exact hC
 
+theorem updateSchedContext_preserves_objectTypeMetadataConsistent (st : SystemState)
+    (scId : SeLe4n.SchedContextId)
+    (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) (hInv : st.objects.invExt)
+    (hC : objectTypeMetadataConsistent st) :
+    objectTypeMetadataConsistent (st.updateSchedContext scId f) := by
+  unfold updateSchedContext; split
+  · exact rewriteObject_preserves_objectTypeMetadataConsistent _ _ _ _ hInv hC
+  · exact hC
+
 /-- WS-UC UC2: a SchedContext rewrite moves no bookkeeping. -/
 theorem BookkeepingKept.updateSchedContext (st : SystemState) (scId : SeLe4n.SchedContextId)
     (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) (hInv : st.objects.invExt) :
@@ -7390,6 +7832,20 @@ theorem getNotificationWitnessed?_eq_some {st : SystemState} {id : SeLe4n.ObjId}
 -- ----------------------------------------------------------------------------
 -- What a rewrite of one kind does to the typed lookups (`v0.35.71`)
 -- ----------------------------------------------------------------------------
+
+/-- One key holds one object: the two typed witnesses a multi-object transition
+carries put their keys apart, with no invariant consulted — `objects[k]?` is a
+function.  The kind-disjointness of the store on a reachable state, read off the
+witnesses a site already holds rather than assumed of the state. -/
+theorem getTcb?_getSchedContext?_keys_distinct {st : SystemState} {tid : SeLe4n.ThreadId}
+    {t : TCB} {scId : SeLe4n.SchedContextId} {sc : SeLe4n.Kernel.SchedContext}
+    (hT : st.getTcb? tid = some t) (hS : st.getSchedContext? scId = some sc) :
+    tid.toObjId ≠ scId.toObjId := by
+  intro hEq
+  have hT' := (getTcb?_eq_some_iff st tid t).mp hT
+  have hS' := (getSchedContext?_eq_some_iff st scId sc).mp hS
+  rw [hEq, hS'] at hT'
+  exact absurd (Option.some.inj hT') (fun hx => KernelObject.noConfusion hx)
 
 /-- Rewriting a SchedContext in place is invisible to every TCB lookup: at another
 key by the frame, and at the key itself because the admissibility witness says
@@ -7602,6 +8058,25 @@ theorem withObjectStored_scheduler (st : SystemState) (id : SeLe4n.ObjId)
     (st.withObjectStored id obj).scheduler = st.scheduler :=
   storeObject_scheduler_eq st _ id obj (storeObject_eq_withObjectStored st id obj)
 
+theorem withObjectStored_preserves_objectIndexSet_invExt (st : SystemState) (id : SeLe4n.ObjId)
+    (obj : KernelObject) (hSetInv : st.objectIndexSet.table.invExt) :
+    (st.withObjectStored id obj).objectIndexSet.table.invExt :=
+  storeObject_preserves_objectIndexSet_invExt st _ id obj hSetInv
+    (storeObject_eq_withObjectStored st id obj)
+
+theorem withObjectStored_preserves_objectIndexSetComplete (st : SystemState) (id : SeLe4n.ObjId)
+    (obj : KernelObject) (hInv : st.objects.invExt) (hSetInv : st.objectIndexSet.table.invExt)
+    (hC : objectIndexSetComplete st) :
+    objectIndexSetComplete (st.withObjectStored id obj) :=
+  storeObject_preserves_objectIndexSetComplete st _ id obj hInv hSetInv hC
+    (storeObject_eq_withObjectStored st id obj)
+
+theorem withObjectStored_preserves_objectIndexLive (st : SystemState) (id : SeLe4n.ObjId)
+    (obj : KernelObject) (hInv : st.objects.invExt) (hL : objectIndexLive st) :
+    objectIndexLive (st.withObjectStored id obj) :=
+  storeObject_preserves_objectIndexLive st _ id obj hL hInv
+    (storeObject_eq_withObjectStored st id obj)
+
 theorem withObjectStored_preserves_objectTypeMetadataConsistent (st : SystemState)
     (id : SeLe4n.ObjId) (obj : KernelObject) (hInv : st.objects.invExt)
     (hObjTypesInv : st.lifecycle.objectTypes.invExt) (hC : objectTypeMetadataConsistent st) :
@@ -7661,6 +8136,50 @@ attribute [simp] updateTcb_asidTable
   · exact h
 
 attribute [simp] updateSchedContext_asidTable
+
+@[simp] theorem le_storeCNodeWith_objects_capacity {n : Nat} (st : SystemState) (id : SeLe4n.ObjId)
+    (f : CNode → CNode) (h : n ≤ st.objects.capacity) :
+    n ≤ (st.storeCNodeWith id f).objects.capacity := by
+  unfold storeCNodeWith; split
+  · split
+    · exact RHTable.le_capacity_modify _ _ _ h
+    · split
+      · next hS => exact Nat.le_trans h (storeObject_capacity_le hS).1
+      · exact h
+  · exact h
+
+@[simp] theorem le_storeCNodeWith_asidTable_capacity {n : Nat} (st : SystemState) (id : SeLe4n.ObjId)
+    (f : CNode → CNode) (h : n ≤ st.asidTable.capacity) :
+    n ≤ (st.storeCNodeWith id f).asidTable.capacity := by
+  unfold storeCNodeWith; split
+  · split
+    · exact h
+    · split
+      · next hS => exact Nat.le_trans h (storeObject_capacity_le hS).2
+      · exact h
+  · exact h
+
+@[simp] theorem le_storeVSpaceRootWith_objects_capacity {n : Nat} (st : SystemState)
+    (id : SeLe4n.ObjId) (f : VSpaceRoot → VSpaceRoot) (h : n ≤ st.objects.capacity) :
+    n ≤ (st.storeVSpaceRootWith id f).objects.capacity := by
+  unfold storeVSpaceRootWith; split
+  · split
+    · exact RHTable.le_capacity_modify _ _ _ h
+    · split
+      · next hS => exact Nat.le_trans h (storeObject_capacity_le hS).1
+      · exact h
+  · exact h
+
+@[simp] theorem le_storeVSpaceRootWith_asidTable_capacity {n : Nat} (st : SystemState)
+    (id : SeLe4n.ObjId) (f : VSpaceRoot → VSpaceRoot) (h : n ≤ st.asidTable.capacity) :
+    n ≤ (st.storeVSpaceRootWith id f).asidTable.capacity := by
+  unfold storeVSpaceRootWith; split
+  · split
+    · exact h
+    · split
+      · next hS => exact Nat.le_trans h (storeObject_capacity_le hS).2
+      · exact h
+  · exact h
 
 end SystemState
 

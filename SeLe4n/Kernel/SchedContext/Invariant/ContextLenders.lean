@@ -574,4 +574,10 @@ the lending labels together (`lendingLabelsEqual_of_grow`).  The stack half is
 the stack-only slot lemmas above (`contextStacksShrink_storeObject_other`,
 `contextStacksShrink_storeSchedContext`), which read no binding word. -/
 
+/-- Every slot but the stored one keeps its binding words. -/
+theorem objBindingWords_storeObject_ne {st st' : SystemState} {k : SeLe4n.ObjId}
+    {o : KernelObject} (hInv : st.objects.invExt) (h : storeObject k o st = .ok ((), st')) :
+    ∀ x, x ≠ k → objBindingWords st'.objects[x]? = objBindingWords st.objects[x]? :=
+  fun x hx => congrArg objBindingWords (storeObject_objects_ne st st' k x o hx hInv h)
+
 end SeLe4n.Kernel

@@ -31,6 +31,22 @@ open SeLe4n.Kernel.Architecture (faultContextOfThread faultOfExceptionContext)
 
 namespace chainObjectsKept
 
+theorem writeFaultRegistersToTcb (st : SystemState) (tid : SeLe4n.ThreadId)
+    (w : FaultRegisterWindow) (hInv : st.objects.invExt) :
+    chainObjectsKept st (_root_.SeLe4n.Kernel.writeFaultRegistersToTcb st tid w) :=
+  updateTcb st tid _ hInv
+
+theorem recordPendingFault (st : SystemState) (tid : SeLe4n.ThreadId) (tf : ThreadFault)
+    (hInv : st.objects.invExt) :
+    chainObjectsKept st (_root_.SeLe4n.Kernel.recordPendingFault st tid tf) :=
+  updateTcb st tid _ hInv
+
+theorem faultSuspendOnCore (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId)
+    (hInv : st.objects.invExt) :
+    chainObjectsKept st (_root_.SeLe4n.Kernel.faultSuspendOnCore st tid c) :=
+  (removeRunnableOnCore st tid c).trans
+    (updateTcb _ tid _ (removeRunnableOnCore_objects_invExt st tid c hInv))
+
 theorem stageDeliveredMessage (st : SystemState) (t : SeLe4n.ThreadId) (n : Nat)
     (hInv : st.objects.invExt) :
     chainObjectsKept st (Architecture.stageDeliveredMessage st t n) := by
@@ -51,6 +67,15 @@ theorem stageWokenDelivery (st : SystemState) (w? : Option SeLe4n.ThreadId) (n :
   · exact stageDeliveredMessage st _ n hInv
   · exact refl _
 
+/-- The suspension a fault falls back to: the thread descheduled, its fault
+recorded. -/
+theorem faultSuspended (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) (tf : ThreadFault)
+    (hInv : st.objects.invExt) :
+    chainObjectsKept st (_root_.SeLe4n.Kernel.recordPendingFault
+      (_root_.SeLe4n.Kernel.faultSuspendOnCore st tid c) tid tf) :=
+  (faultSuspendOnCore st tid c hInv).trans
+    (recordPendingFault _ tid tf (faultSuspendOnCore_preserves_objects_invExt st tid c hInv))
+
 end chainObjectsKept
 
 /-- **What a fault's delivery lends from**, at the state it runs from: the
@@ -65,6 +90,55 @@ structure FaultLendPremises (st : SystemState) (tid : SeLe4n.ThreadId)
     LendersPremises (endpointCallWithCapsOnCore tgt.endpoint tid
       (.fault f fctx tgt.cap.badge tgt.cap.canLinkReply) c st).1
 
+/-- **The fault delivery carries the lenders' flow**: a suspension writes the
+faulting thread's record, and a delivery is the handler Call, then the woken
+handler's frame and the recorded fault.  The Call's lend reads the blocked
+receivers' labels (`hW`). -/
+theorem faultDeliverOnCore_preserves_lendingLabelsEqual {ctx : LabelingContext}
+    (st : SystemState) (tid : SeLe4n.ThreadId) (f : Fault) (fctx : FaultContext) (c : CoreId)
+    (hP : FaultLendPremises st tid f fctx c) (hW : blockedReceiverLabelsEqual ctx st)
+    (hGate : ∀ tgt, resolveFaultHandler st tid = .ok tgt →
+      ctx.threadLabelOf tid = ctx.endpointLabelOf tgt.endpoint)
+    (hFlow : lendingLabelsEqual ctx st) :
+    lendingLabelsEqual ctx (faultDeliverOnCore st tid f fctx c).1 := by
+  unfold faultDeliverOnCore
+  split
+  · exact LendersStage.of_kept (chainObjectsKept.faultSuspended st tid c _ hP.invExt) hFlow
+  · rename_i tgt hRes
+    dsimp only
+    have hD := endpointCallCrossCoreDispatch_preserves_lendingLabelsEqual tgt.endpoint tid
+      (.fault f fctx tgt.cap.badge tgt.cap.canLinkReply) c st hP.invExt hP.chain
+      (hP.mid tgt hRes) hW hP.queueHeads (hGate tgt hRes) hFlow
+    have hI := endpointCallCrossCoreDispatch_preserves_objects_invExt tgt.endpoint tid
+      (.fault f fctx tgt.cap.badge tgt.cap.canLinkReply) c st hP.invExt
+    split
+    · exact LendersStage.of_kept (chainObjectsKept.faultSuspended st tid c _ hP.invExt) hFlow
+    · rename_i st' summary sgi? hEq
+      rw [hEq] at hD hI
+      simp only at hD hI
+      exact LendersStage.of_kept ((chainObjectsKept.stageWokenDelivery st' _ _ hI).trans
+        (chainObjectsKept.recordPendingFault _ tid _
+          (RecordsFrame.stageWokenDelivery st' _ _ hI).invExt)) hD
+
+/-- **The flow-checked delivery** the fault entries run: the admission is read
+on the state the delivery starts from. -/
+theorem faultDeliverOnCoreChecked_preserves_lendingLabelsEqual {ctx : LabelingContext}
+    (st : SystemState) (tid : SeLe4n.ThreadId) (f : Fault) (fctx : FaultContext) (c : CoreId)
+    (hP : FaultLendPremises st tid f fctx c) (hW : blockedReceiverLabelsEqual ctx st)
+    (hFlow : lendingLabelsEqual ctx st) :
+    lendingLabelsEqual ctx (faultDeliverOnCoreChecked ctx st tid f fctx c).1 := by
+  unfold faultDeliverOnCoreChecked
+  split
+  · exact LendersStage.of_kept (chainObjectsKept.faultSuspended st tid c _ hP.invExt) hFlow
+  · rename_i tgt hRes
+    split
+    · rename_i hG
+      refine faultDeliverOnCore_preserves_lendingLabelsEqual st tid f fctx c hP hW
+        (fun tgt' hR' => ?_) hFlow
+      rw [hRes] at hR'; cases hR'
+      exact endpointFlowGate_implies_eq ctx _ _ _ hG
+    · exact LendersStage.of_kept (chainObjectsKept.faultSuspended st tid c _ hP.invExt) hFlow
+
 /-- **What a fault entry's delivery lends from**: for the thread current on the
 core, the delivery's premises at the state its registers are spilled to, with
 the context read off the spilled registers (`faultDeliveredState`). -/
@@ -75,5 +149,83 @@ def FaultEntryLendPremises (st : SystemState) (f : Fault)
     FaultLendPremises (_root_.SeLe4n.Kernel.writeFaultRegistersToTcb st tid w) tid f
       (faultContextOfThread (_root_.SeLe4n.Kernel.writeFaultRegistersToTcb st tid w) tid
         ectx.elr ectx.spsr) c
+
+/-- The fault entries' delivery: the spill, then the checked delivery, the
+waiters carried across the spill. -/
+theorem LendersStage.faultDeliveredState {ctx : LabelingContext} (st : SystemState) (f : Fault)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (c : CoreId)
+    (tid : SeLe4n.ThreadId) (hInv : st.objects.invExt) (hW : endpointWaitersLabelsEqual ctx st)
+    (hP : FaultLendPremises (_root_.SeLe4n.Kernel.writeFaultRegistersToTcb st tid w) tid f
+      (faultContextOfThread (_root_.SeLe4n.Kernel.writeFaultRegistersToTcb st tid w) tid
+        ectx.elr ectx.spsr) c) :
+    LendersStage ctx st (_root_.SeLe4n.Kernel.faultDeliveredState ctx st f ectx w c tid) :=
+  fun hF => faultDeliverOnCoreChecked_preserves_lendingLabelsEqual _ tid f _ c hP
+    ((QueueLabelsFrame.writeFaultRegistersToTcb st tid w hInv).waiters hW).2
+    (LendersStage.of_kept (chainObjectsKept.writeFaultRegistersToTcb st tid w hInv) hF)
+
+/-- The delivery both fault entries share: a vacated core's dispatch, or the
+delivery and the core's own scheduling point. -/
+theorem LendersStage.faultEntryDeliver {ctx : LabelingContext} (st : SystemState) (f : Fault)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (c : CoreId)
+    (hInv : st.objects.invExt) (hW : endpointWaitersLabelsEqual ctx st)
+    (hP : FaultEntryLendPremises st f ectx w c) :
+    LendersStage ctx st (_root_.SeLe4n.Kernel.faultEntryDeliver ctx st f ectx w c).2 := by
+  unfold _root_.SeLe4n.Kernel.faultEntryDeliver
+  split
+  · exact of_kept (chainObjectsKept.dispatchVacatedCore st c hInv)
+  · rename_i tid hTid
+    dsimp only
+    split
+    · exact refl _
+    · have hI : (_root_.SeLe4n.Kernel.faultDeliveredState ctx st f ectx w c tid).objects.invExt :=
+        faultDeliverOnCoreChecked_preserves_objects_invExt ctx _ tid f _ c (hP tid hTid).invExt
+      exact (faultDeliveredState st f ectx w c tid hInv hW (hP tid hTid)).trans
+        (of_kept (chainObjectsKept.scheduleLocalSuccessorFrom _ _ c hI))
+
+/-- The shared delivery keeps the store's invariant. -/
+theorem faultEntryDeliver_invExt (ctx : LabelingContext) (st : SystemState) (f : Fault)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (c : CoreId)
+    (hInv : st.objects.invExt) :
+    (_root_.SeLe4n.Kernel.faultEntryDeliver ctx st f ectx w c).2.objects.invExt := by
+  unfold _root_.SeLe4n.Kernel.faultEntryDeliver
+  split
+  · exact (RecordsFrame.dispatchVacatedCore st c hInv).invExt
+  · rename_i tid _
+    dsimp only
+    split
+    · exact hInv
+    · have hI : (_root_.SeLe4n.Kernel.faultDeliveredState ctx st f ectx w c tid).objects.invExt :=
+        faultDeliverOnCoreChecked_preserves_objects_invExt ctx _ tid f _ c
+          (SystemState.updateTcb_preserves_objects_invExt _ _ _ hInv)
+      exact (RecordsFrame.scheduleLocalSuccessorFrom _ _ c hI).invExt
+
+theorem LendersStage.faultEntryStep {ctx : LabelingContext} (st : SystemState)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64)
+    (hInv : st.objects.invExt) (hW : endpointWaitersLabelsEqual ctx st)
+    (hP : ∀ (f : Fault) (c : CoreId), faultOfExceptionContext ectx = some f →
+      c.val = coreId.toNat → FaultEntryLendPremises st f ectx w c) :
+    LendersStage ctx st (_root_.SeLe4n.Kernel.faultEntryStep ctx st ectx w coreId).2 := by
+  unfold _root_.SeLe4n.Kernel.faultEntryStep
+  split
+  · split
+    · split
+      · exact refl _
+      · rename_i f hF
+        exact faultEntryDeliver st _ ectx w _ hInv hW (hP f _ hF rfl)
+    · exact refl _
+  · exact refl _
+
+theorem LendersStage.unknownSyscallEntryStep {ctx : LabelingContext} (st : SystemState)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64)
+    (hInv : st.objects.invExt) (hW : endpointWaitersLabelsEqual ctx st)
+    (hP : ∀ c : CoreId, c.val = coreId.toNat →
+      FaultEntryLendPremises st (.unknownSyscall (w.gprAt 7)) (unknownSyscallContext ectx) w c) :
+    LendersStage ctx st (_root_.SeLe4n.Kernel.unknownSyscallEntryStep ctx st ectx w coreId).2 := by
+  unfold _root_.SeLe4n.Kernel.unknownSyscallEntryStep
+  split
+  · split
+    · exact faultEntryDeliver st _ _ w _ hInv hW (hP _ rfl)
+    · exact refl _
+  · exact refl _
 
 end SeLe4n.Kernel

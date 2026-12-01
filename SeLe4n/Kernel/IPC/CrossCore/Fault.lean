@@ -146,6 +146,22 @@ theorem faultAbandonOnCore_preserves_objects_invExt
   exact SystemState.updateTcb_preserves_objects_invExt _ _ _
     (removeRunnableOnCore_objects_invExt st tid c hObjInv)
 
+/-- **WS-RR RR8.16** (`v0.35.200`): both fail-closed dispositions are
+`kindPreservingWrite`s — the deschedule writes only run-queue links and the
+`.Inactive` store is `updateTcb` — and neither touches a derivation table. -/
+theorem faultSuspendOnCore_kindPreservingWrite (st : SystemState) (tid : SeLe4n.ThreadId)
+    (c : CoreId) (hObjInv : st.objects.invExt) :
+    kindPreservingWrite st (faultSuspendOnCore st tid c) := by
+  unfold faultSuspendOnCore
+  exact (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c).kindPreserving.trans
+    (SystemState.updateTcb_kindPreservingWrite _ tid _
+      (removeRunnableOnCore_objects_invExt st tid c hObjInv))
+
+theorem faultSuspendOnCore_cdt_eq (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
+    (faultSuspendOnCore st tid c).cdt = st.cdt := by
+  unfold faultSuspendOnCore
+  exact (SystemState.updateTcb_cdt _ tid _).trans (removeRunnableOnCore_cdt st tid c)
+
 theorem faultAbandonOnCore_kindPreservingWrite (st : SystemState) (tid : SeLe4n.ThreadId)
     (c : CoreId) (hObjInv : st.objects.invExt) :
     kindPreservingWrite st (faultAbandonOnCore st tid c) := by
@@ -153,6 +169,11 @@ theorem faultAbandonOnCore_kindPreservingWrite (st : SystemState) (tid : SeLe4n.
   exact (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c).kindPreserving.trans
     (SystemState.updateTcb_kindPreservingWrite _ tid _
       (removeRunnableOnCore_objects_invExt st tid c hObjInv))
+
+theorem faultAbandonOnCore_cdt_eq (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
+    (faultAbandonOnCore st tid c).cdt = st.cdt := by
+  unfold faultAbandonOnCore
+  exact (SystemState.updateTcb_cdt _ tid _).trans (removeRunnableOnCore_cdt st tid c)
 
 /-- **WS-RR RR8.12 Cut C6d** (frame): and the machine mirror is the deschedule's
 — the `.Inactive`/`pendingFault := none` store writes the thread's TCB, never
@@ -172,6 +193,19 @@ theorem faultSuspendOnCore_not_runnable (st : SystemState) (tid : SeLe4n.ThreadI
   rw [faultSuspendOnCore_scheduler_eq]
   exact ⟨removeRunnableOnCore_not_mem_self st tid c,
          removeRunnableOnCore_currentOnCore_ne_self st tid c⟩
+
+/-- WS-RR RR4.12: and so is an abandoned one. -/
+theorem faultAbandonOnCore_not_runnable (st : SystemState) (tid : SeLe4n.ThreadId)
+    (c : CoreId) :
+    tid ∉ (faultAbandonOnCore st tid c).scheduler.runQueueOnCore c ∧
+    (faultAbandonOnCore st tid c).scheduler.currentOnCore c ≠ some tid := by
+  rw [faultAbandonOnCore_scheduler_eq]
+  exact ⟨removeRunnableOnCore_not_mem_self st tid c,
+         removeRunnableOnCore_currentOnCore_ne_self st tid c⟩
+
+-- ============================================================================
+-- §2  RR4.12 — the cross-core delivery transition
+-- ============================================================================
 
 -- ============================================================================
 -- §2  RR4.12 — the cross-core delivery transition
@@ -260,6 +294,62 @@ def faultDeliverOnCore (st : SystemState) (tid : SeLe4n.ThreadId) (f : Fault)
              tid tf,
            { disposition := .delivered tgt.endpoint, sgi := sgi? })
 
+/-- WS-RR RR4.10: a fault whose handler does not resolve — for any reason —
+takes the fail-closed path. -/
+theorem faultDeliverOnCore_suspends_on_unresolvable (st : SystemState)
+    (tid : SeLe4n.ThreadId) (f : Fault) (ctx : FaultContext) (c : CoreId)
+    (e : KernelError) (hErr : resolveFaultHandler st tid = .error e) :
+    faultDeliverOnCore st tid f ctx c =
+      (recordPendingFault (faultSuspendOnCore st tid c) tid { fault := f, context := ctx },
+       { disposition := .suspended }) := by
+  unfold faultDeliverOnCore; rw [hErr]
+
+/-- WS-RR RR4.10 (**the negative**): a thread whose fault-handler slot is empty suspends
+on its own core. -/
+theorem faultDeliverOnCore_suspends_without_handler (st : SystemState)
+    (tid : SeLe4n.ThreadId) (f : Fault) (ctx : FaultContext) (c : CoreId) (tcb : TCB)
+    (hTcb : st.getTcb? tid = some tcb) (hNone : tcb.faultHandlerCap = none) :
+    faultDeliverOnCore st tid f ctx c =
+      (recordPendingFault (faultSuspendOnCore st tid c) tid { fault := f, context := ctx },
+       { disposition := .suspended }) :=
+  faultDeliverOnCore_suspends_on_unresolvable st tid f ctx c _
+    (resolveFaultHandler_none_of_noHandler st tid tcb hTcb hNone)
+
+/-- WS-RR RR4.11: the disposition is binary — the delivery either reached an
+endpoint or suspended the thread.  There is no third outcome, and in
+particular none that leaves the thread where it was. -/
+theorem faultDeliverOnCore_disposition_total (st : SystemState)
+    (tid : SeLe4n.ThreadId) (f : Fault) (ctx : FaultContext) (c : CoreId) :
+    (∃ epId, (faultDeliverOnCore st tid f ctx c).2.disposition = .delivered epId) ∨
+    (faultDeliverOnCore st tid f ctx c).2.disposition = .suspended := by
+  cases h : (faultDeliverOnCore st tid f ctx c).2.disposition with
+  | delivered epId => exact Or.inl ⟨epId, rfl⟩
+  | suspended => exact Or.inr rfl
+
+/-- WS-RR RR4.11: a delivered fault went to the endpoint the thread's own
+`faultHandler` capability names, and the post-state is the Call chain's with
+the fault recorded.  The delivery adds nothing else — which is what lets
+`faultDeliverOnCore_preserves_ipcInvariantFull` be a composition rather than a
+re-proof. -/
+theorem faultDeliverOnCore_delivered_eq (st : SystemState) (tid : SeLe4n.ThreadId)
+    (f : Fault) (ctx : FaultContext) (c : CoreId) (tgt : FaultHandlerTarget)
+    (st' : SystemState) (summary : CapTransferSummary)
+    (sgi? : Option (CoreId × SgiKind))
+    (hRes : resolveFaultHandler st tid = .ok tgt)
+    (hCall : endpointCallCrossCoreDispatch tgt.endpoint tid
+        (.fault f ctx tgt.cap.badge tgt.cap.canLinkReply) c st = (st', .ok (summary, sgi?))) :
+    faultDeliverOnCore st tid f ctx c =
+      (recordPendingFault
+         (Architecture.stageWokenDelivery st'
+           ((st.getEndpoint? tgt.endpoint).bind (·.receiveQ.head)) summary.capInfo)
+         tid { fault := f, context := ctx },
+       { disposition := .delivered tgt.endpoint, sgi := sgi? }) := by
+  unfold faultDeliverOnCore; rw [hRes]; simp only; rw [hCall]
+
+-- ============================================================================
+-- §3  RR4.13–RR4.15 — the fault reply
+-- ============================================================================
+
 -- ============================================================================
 -- §3  RR4.13–RR4.15 — the fault reply
 -- ============================================================================
@@ -335,6 +425,105 @@ def faultReplyOnCore (replier faulted : SeLe4n.ThreadId) (mi : MessageInfo)
           | (_, .error e) => (st, .error e)
           | (st', .ok sgi?) =>
               (faultReplyApplyOnCore st' faulted outcome, .ok (outcome, sgi?))
+
+/-- WS-RR RR4.14: **a thread carrying no fault cannot be fault-replied to.**
+The negative that keeps a handler from using the fault path to move an
+arbitrary thread's program counter, and keeps a second reply from re-answering
+a fault the first already retired (`applyFaultRestart` clears it). -/
+theorem faultReplyOnCore_rejects_unfaulted (replier faulted : SeLe4n.ThreadId)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (c : CoreId)
+    (st : SystemState) (tcb : TCB)
+    (hTcb : st.getTcb? faulted = some tcb) (hNone : tcb.pendingFault = none) :
+    faultReplyOnCore replier faulted mi regs c st = (st, .error .illegalState) := by
+  simp [faultReplyOnCore, hTcb, hNone]
+
+/-- WS-RR RR4.14: and a thread that is not a TCB at all. -/
+theorem faultReplyOnCore_rejects_nonThread (replier faulted : SeLe4n.ThreadId)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (c : CoreId)
+    (st : SystemState) (hNone : st.getTcb? faulted = none) :
+    faultReplyOnCore replier faulted mi regs c st = (st, .error .objectNotFound) := by
+  simp [faultReplyOnCore, hNone]
+
+/-- WS-RR RR4.14: the outcome a `faultReplyOnCore` reports is exactly what the
+carried fault decodes the reply to — the reply semantics are the decoder's,
+and the transition adds nothing to them. -/
+theorem faultReplyOnCore_outcome_eq (replier faulted : SeLe4n.ThreadId)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (c : CoreId)
+    (st st' : SystemState) (tcb : TCB) (tf : ThreadFault)
+    (outcome : FaultReplyOutcome) (sgi? : Option (CoreId × SgiKind))
+    (hTcb : st.getTcb? faulted = some tcb) (hFault : tcb.pendingFault = some tf)
+    (hStep : faultReplyOnCore replier faulted mi regs c st = (st', .ok (outcome, sgi?))) :
+    outcome = decodeFaultReply tf.fault tf.context mi regs := by
+  unfold faultReplyOnCore at hStep
+  rw [hTcb] at hStep
+  simp only [hFault] at hStep
+  split at hStep
+  · exact absurd (congrArg Prod.snd hStep) (by simp)
+  · have := congrArg Prod.snd hStep
+    simp only at this
+    exact (congrArg Prod.fst (Except.ok.inj this)).symm
+
+/-- WS-RR RR4.14 (**resume**): a reply that overrides nothing restarts the
+thread at the instruction that faulted, with the registers it had.  This is the
+ordinary VM-fault answer: the handler mapped the page, the thread retries the
+access — and it is a *resume after handler action*, which is exactly what
+RR4.19 permits and the pre-RR4 abort path did without. -/
+theorem faultReplyOnCore_resume_restores_faultIP (replier faulted : SeLe4n.ThreadId)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (c : CoreId)
+    (st st' : SystemState) (tcb : TCB) (tf : ThreadFault)
+    (outcome : FaultReplyOutcome) (sgi? : Option (CoreId × SgiKind))
+    (hTcb : st.getTcb? faulted = some tcb) (hFault : tcb.pendingFault = some tf)
+    (hLabel : mi.label = 0) (hLen : mi.length = 0)
+    (hStep : faultReplyOnCore replier faulted mi regs c st = (st', .ok (outcome, sgi?))) :
+    outcome = .restart (faultRestartFrameOfContext tf.context) ∧
+    outcome.restartPC? = some tf.context.faultIP := by
+  have hOut := faultReplyOnCore_outcome_eq replier faulted mi regs c st st' tcb tf outcome
+    sgi? hTcb hFault hStep
+  rw [hOut, decodeFaultReply_resume_of_empty tf.fault tf.context mi regs hLabel hLen]
+  exact ⟨rfl, rfl⟩
+
+/-- WS-RR RR4.15 (**abandon**): a nonzero reply label on a register-carrying
+fault leaves the thread unrunnable — the handler's "do not continue", obeyed. -/
+theorem faultReplyOnCore_abandon_not_runnable (replier faulted : SeLe4n.ThreadId)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (c : CoreId)
+    (st st' : SystemState) (tcb : TCB) (tf : ThreadFault)
+    (outcome : FaultReplyOutcome) (sgi? : Option (CoreId × SgiKind))
+    (hTcb : st.getTcb? faulted = some tcb) (hFault : tcb.pendingFault = some tf)
+    (hLabel : mi.label ≠ 0)
+    (hArm : (∃ n, tf.fault = .unknownSyscall n) ∨
+            (∃ n c, tf.fault = .userException n c))
+    (hStep : faultReplyOnCore replier faulted mi regs c st = (st', .ok (outcome, sgi?))) :
+    outcome = .abandon ∧
+    ∃ home : CoreId,
+      faulted ∉ st'.scheduler.runQueueOnCore home ∧
+      st'.scheduler.currentOnCore home ≠ some faulted := by
+  have hOut := faultReplyOnCore_outcome_eq replier faulted mi regs c st st' tcb tf outcome
+    sgi? hTcb hFault hStep
+  have hAb : outcome = .abandon := by
+    rw [hOut]
+    exact decodeFaultReply_abandon_of_label tf.fault tf.context mi regs hLabel hArm
+  refine ⟨hAb, ?_⟩
+  unfold faultReplyOnCore at hStep
+  rw [hTcb] at hStep
+  simp only [hFault] at hStep
+  split at hStep
+  · exact absurd (congrArg Prod.snd hStep) (by simp)
+  · rename_i stR sgiR hReply
+    have hSt : faultReplyApplyOnCore stR faulted
+        (decodeFaultReply tf.fault tf.context mi regs) = st' :=
+      congrArg Prod.fst hStep
+    have hOutR : decodeFaultReply tf.fault tf.context mi regs = .abandon := by
+      rw [← hOut]; exact hAb
+    refine ⟨faultAbandonCore stR faulted, ?_, ?_⟩ <;>
+      · rw [← hSt]
+        simp only [faultReplyApplyOnCore, hOutR]
+        first
+          | exact (faultAbandonOnCore_not_runnable stR faulted _).1
+          | exact (faultAbandonOnCore_not_runnable stR faulted _).2
+
+-- ============================================================================
+-- §4  RR4.14/RR4.15 — the reply seam: seL4's `doReplyTransfer` branch
+-- ============================================================================
 
 -- ============================================================================
 -- §4  RR4.14/RR4.15 — the reply seam: seL4's `doReplyTransfer` branch
@@ -885,6 +1074,91 @@ def schedLockSet_replyTransferOnCore (replier callerTid : SeLe4n.ThreadId) (mi :
       = faultReplyWriteSet replier callerTid mi regs executingCore st := by
   simp [replyTransferWriteSet, h]
 
+@[simp] theorem replyTransferReplenishCores_of_no_fault (replier callerTid : SeLe4n.ThreadId)
+    (msg : IpcMessage) (executingCore : CoreId) (st : SystemState)
+    (h : threadHasPendingFault st callerTid = false) :
+    replyTransferReplenishCores replier callerTid msg executingCore st
+      = endpointReplyDispatchReplenishCores replier callerTid msg executingCore st := by
+  simp [replyTransferReplenishCores, h]
+
+@[simp] theorem replyTransferReplenishCores_of_fault (replier callerTid : SeLe4n.ThreadId)
+    (msg : IpcMessage) (executingCore : CoreId) (st : SystemState)
+    (h : threadHasPendingFault st callerTid = true) :
+    replyTransferReplenishCores replier callerTid msg executingCore st
+      = endpointReplyDispatchReplenishCores replier callerTid IpcMessage.empty executingCore st := by
+  simp [replyTransferReplenishCores, h]
+
+/-- The fault reply's write set once the seam has reached its dispatch: the
+dispatch's set at the empty message, then the outcome's at the dispatch's
+post-state. -/
+theorem faultReplyWriteSet_eq_of_dispatch (replier faulted : SeLe4n.ThreadId)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (executingCore : CoreId)
+    (st st' : SystemState) (tcb : TCB) (tf : ThreadFault) (sgi : Option (CoreId × SgiKind))
+    (hTcb : st.getTcb? faulted = some tcb) (hFault : tcb.pendingFault = some tf)
+    (hDisp : endpointReplyCrossCoreDispatch replier faulted IpcMessage.empty executingCore st
+      = (st', .ok sgi)) :
+    faultReplyWriteSet replier faulted mi regs executingCore st
+      = endpointReplyDispatchWriteSet replier faulted IpcMessage.empty executingCore st
+        ++ faultReplyApplyCores st' faulted (decodeFaultReply tf.fault tf.context mi regs) := by
+  unfold faultReplyWriteSet
+  simp only [hTcb, hFault, hDisp]
+
+/-- **WS-RR RR8.12 Cut C3a (coverage, the ordinary branch)**: on an unfaulted
+caller the arm's footprint **is** the dispatch's, segment for segment. -/
+theorem schedLockSet_replyTransferOnCore_covers_dispatch_of_no_fault
+    (replier callerTid : SeLe4n.ThreadId) (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
+    (msg : IpcMessage) (executingCore : CoreId) (st : SystemState)
+    (hNoFault : threadHasPendingFault st callerTid = false) :
+    ∀ p ∈ schedLockSet_endpointReplyOnCore replier callerTid msg executingCore st,
+      p ∈ schedLockSet_replyTransferOnCore replier callerTid mi regs msg executingCore st := by
+  unfold schedLockSet_replyTransferOnCore schedLockSet_endpointReplyOnCore
+  rw [replyTransferWriteSet_of_no_fault replier callerTid mi regs msg executingCore st hNoFault,
+    replyTransferReplenishCores_of_no_fault replier callerTid msg executingCore st hNoFault]
+  exact fun _ h => h
+
+/-- **WS-RR RR8.12 Cut C3a (coverage, the fault branch)**: on a faulted caller the
+arm's footprint covers the dispatch's at the empty message — the message the fault
+branch hands it — member for member, and names besides whatever the outcome writes. -/
+theorem schedLockSet_replyTransferOnCore_covers_dispatch_of_fault
+    (replier callerTid : SeLe4n.ThreadId) (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
+    (msg : IpcMessage) (executingCore : CoreId) (st st' : SystemState) (tcb : TCB)
+    (tf : ThreadFault) (sgi : Option (CoreId × SgiKind))
+    (hTcb : st.getTcb? callerTid = some tcb) (hFault : tcb.pendingFault = some tf)
+    (hDisp : endpointReplyCrossCoreDispatch replier callerTid IpcMessage.empty executingCore st
+      = (st', .ok sgi)) :
+    ∀ p ∈ schedLockSet_endpointReplyOnCore replier callerTid IpcMessage.empty executingCore st,
+      p ∈ schedLockSet_replyTransferOnCore replier callerTid mi regs msg executingCore st := by
+  have hHas : threadHasPendingFault st callerTid = true := by
+    simp [threadHasPendingFault, hTcb, hFault]
+  unfold schedLockSet_replyTransferOnCore schedLockSet_endpointReplyOnCore
+  rw [replyTransferWriteSet_of_fault replier callerTid mi regs msg executingCore st hHas,
+    replyTransferReplenishCores_of_fault replier callerTid msg executingCore st hHas,
+    faultReplyWriteSet_eq_of_dispatch replier callerTid mi regs executingCore st st' tcb tf sgi
+      hTcb hFault hDisp]
+  exact schedFootprintOfCores_subset (fun _ h => List.mem_append.mpr (Or.inl h)) (fun _ h => h)
+
+/-- **WS-RR RR8.12 Cut C3a (the abandon)**: on a faulted caller whose reply decodes
+to an abandon, the footprint names the run-queue write lock of the core the faulted
+thread is placed on at the dispatch's post-state (`faultAbandonCore`) — the core
+`faultAbandonOnCore` deschedules it on.  This is the member a footprint over the dispatch alone would have missed. -/
+theorem schedLockSet_replyTransferOnCore_contains_abandon_runQueue_write
+    (replier callerTid : SeLe4n.ThreadId) (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
+    (msg : IpcMessage) (executingCore : CoreId) (st st' : SystemState) (tcb : TCB)
+    (tf : ThreadFault) (sgi : Option (CoreId × SgiKind))
+    (hTcb : st.getTcb? callerTid = some tcb) (hFault : tcb.pendingFault = some tf)
+    (hDisp : endpointReplyCrossCoreDispatch replier callerTid IpcMessage.empty executingCore st
+      = (st', .ok sgi))
+    (hAbandon : decodeFaultReply tf.fault tf.context mi regs = .abandon) :
+    (LockKey.runQueue (faultAbandonCore st' callerTid), Concurrency.AccessMode.write)
+      ∈ schedLockSet_replyTransferOnCore replier callerTid mi regs msg executingCore st := by
+  have hHas : threadHasPendingFault st callerTid = true := by
+    simp [threadHasPendingFault, hTcb, hFault]
+  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr ?_
+  rw [replyTransferWriteSet_of_fault replier callerTid mi regs msg executingCore st hHas,
+    faultReplyWriteSet_eq_of_dispatch replier callerTid mi regs executingCore st st' tcb tf sgi
+      hTcb hFault hDisp, hAbandon]
+  simp [faultReplyApplyCores]
+
 /-- **WS-RR RR8.12 Cut C3a (frame)**: the outcome writes no replenish queue — a
 restart writes registers, an abandon deschedules. -/
 theorem faultReplyApplyOnCore_replenishQueueOnCore (st : SystemState)
@@ -897,6 +1171,64 @@ theorem faultReplyApplyOnCore_replenishQueueOnCore (st : SystemState)
     simp only [faultReplyApplyOnCore]
     rw [faultAbandonOnCore_scheduler_eq]
     exact removeRunnableOnCore_replenishQueueOnCore _ _ _ _
+
+/-- **WS-RR RR8.12 Cut C3a (the arm's replenish story is the dispatch's)**: whatever
+the dispatch's replenish-queue frame is on a given state, the arm's is the same —
+the staging (`stageDeliveredMessage`) and the outcome
+(`faultReplyApplyOnCore`) add no replenish write on either branch.  Compose with
+`endpointReplyCrossCoreDispatch_replenishQueueOnCore_of_no_head` for the empty
+segment's exactness on the arm, at whichever message the branch hands the dispatch. -/
+theorem replyTransferOnCore_replenishQueueOnCore_of_dispatch (replier callerTid : SeLe4n.ThreadId)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (msg : IpcMessage) (grant : Bool)
+    (executingCore : CoreId) (st stOut : SystemState) (c : CoreId)
+    (hDisp : ∀ (msg' : IpcMessage) (st' : SystemState) (sgi : Option (CoreId × SgiKind)),
+      endpointReplyCrossCoreDispatch replier callerTid msg' executingCore st = (st', .ok sgi) →
+      st'.scheduler.replenishQueueOnCore c = st.scheduler.replenishQueueOnCore c)
+    (hStep : replyTransferOnCore replier callerTid mi regs msg grant executingCore st = .ok ((), stOut)) :
+    stOut.scheduler.replenishQueueOnCore c = st.scheduler.replenishQueueOnCore c := by
+  unfold replyTransferOnCore at hStep
+  split at hStep
+  · unfold faultReplyOnCore at hStep
+    cases hTcb : st.getTcb? callerTid with
+    | none => rw [hTcb] at hStep; simp at hStep
+    | some tcb =>
+      rw [hTcb] at hStep
+      simp only [] at hStep
+      cases hF : tcb.pendingFault with
+      | none => rw [hF] at hStep; simp at hStep
+      | some tf =>
+        rw [hF] at hStep
+        simp only [] at hStep
+        cases hD : endpointReplyCrossCoreDispatch replier callerTid IpcMessage.empty
+            executingCore st with
+        | mk st' res =>
+          rw [hD] at hStep
+          cases res with
+          | error e => simp at hStep
+          | ok sgi =>
+            simp only [] at hStep
+            have hOut : stOut = faultReplyApplyOnCore st' callerTid
+                (decodeFaultReply tf.fault tf.context mi regs) :=
+              ((Prod.mk.inj (Except.ok.inj hStep)).2).symm
+            rw [hOut, faultReplyApplyOnCore_replenishQueueOnCore]
+            exact hDisp IpcMessage.empty st' sgi hD
+  · cases hD : endpointReplyCrossCoreDispatch replier callerTid msg executingCore st with
+    | mk st' res =>
+      rw [hD] at hStep
+      cases res with
+      | error e => simp at hStep
+      | ok sgi =>
+        simp only [] at hStep
+        cases hX : replyTransferCaps st replier callerTid grant st' with
+        | error e => rw [hX] at hStep; simp at hStep
+        | ok p =>
+          obtain ⟨summary, st''⟩ := p
+          rw [hX] at hStep
+          have hOut : stOut = Architecture.stageDeliveredMessage st'' callerTid summary.capInfo :=
+            ((Prod.mk.inj (Except.ok.inj hStep)).2).symm
+          rw [hOut, Architecture.stageDeliveredMessage_scheduler_eq,
+            receiveTransferCaps_scheduler_eq hX]
+          exact hDisp msg st' sgi hD
 
 /-- **WS-RR RR8.12 Cut C6c: the fault reply's exactness frame.**
 

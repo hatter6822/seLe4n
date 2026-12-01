@@ -484,6 +484,104 @@ theorem storeTcbIpcState_preserves_ipcStateQueueMembershipConsistent
         | .blockedOnReply _ _ => trivial
         | .blockedOnNotification _ => trivial
 
+/-- storeTcbIpcState general variant: preserves V3-J for blocking states
+when the thread has reachability evidence in the post-state. -/
+theorem storeTcbIpcState_general_preserves_ipcStateQueueMembershipConsistent
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (ipcState : ThreadIpcState)
+    (hInv : ipcStateQueueMembershipConsistent st)
+    (hObjInv : st.objects.invExt)
+    (hStore : storeTcbIpcState st tid ipcState = .ok st')
+    (hSendReach : ∀ epId, ipcState = .blockedOnSend epId →
+        ∃ ep, st'.objects[epId]? = some (KernelObject.endpoint ep) ∧
+          (ep.sendQ.head = some tid ∨
+           ∃ (prev : SeLe4n.ThreadId) (prevTcb : TCB),
+             st'.objects[prev.toObjId]? = some (KernelObject.tcb prevTcb) ∧
+             prevTcb.queueNext = some tid))
+    (hRecvReach : ∀ epId, ipcState = .blockedOnReceive epId →
+        ∃ ep, st'.objects[epId]? = some (KernelObject.endpoint ep) ∧
+          (ep.receiveQ.head = some tid ∨
+           ∃ (prev : SeLe4n.ThreadId) (prevTcb : TCB),
+             st'.objects[prev.toObjId]? = some (KernelObject.tcb prevTcb) ∧
+             prevTcb.queueNext = some tid))
+    (hCallReach : ∀ epId, ipcState = .blockedOnCall epId →
+        ∃ ep, st'.objects[epId]? = some (KernelObject.endpoint ep) ∧
+          (ep.sendQ.head = some tid ∨
+           ∃ (prev : SeLe4n.ThreadId) (prevTcb : TCB),
+             st'.objects[prev.toObjId]? = some (KernelObject.tcb prevTcb) ∧
+             prevTcb.queueNext = some tid)) :
+    ipcStateQueueMembershipConsistent st' := by
+  unfold storeTcbIpcState modifyTcb at hStore
+  cases hLookup : lookupTcb st tid with
+  | none => simp [hLookup] at hStore
+  | some tcb =>
+    simp only [hLookup] at hStore
+    cases hSt : storeObject tid.toObjId (.tcb (tcb.setIpcState ipcState)) st with
+    | error e => simp [hSt] at hStore
+    | ok pair =>
+      simp only [hSt, Except.ok.injEq] at hStore; subst hStore
+      have hFrame : ∀ x, x ≠ tid.toObjId → pair.2.objects[x]? = st.objects[x]? :=
+        fun x hNe => storeObject_objects_ne st pair.2 tid.toObjId x _ hNe hObjInv hSt
+      have hEqAt := storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hSt
+      have hTcbObj := lookupTcb_some_objects st tid tcb hLookup
+      have transferPrev : ∀ (tid2 prev : SeLe4n.ThreadId) (prevTcb : TCB),
+          st.objects[prev.toObjId]? = some (.tcb prevTcb) →
+          prevTcb.queueNext = some tid2 →
+          ∃ prevTcb', pair.2.objects[prev.toObjId]? = some (.tcb prevTcb') ∧
+            prevTcb'.queueNext = some tid2 := by
+        intro tid2 prev prevTcb hPrev hNext
+        by_cases hPrevEq : prev.toObjId = tid.toObjId
+        · rw [hPrevEq] at hPrev; rw [hTcbObj] at hPrev; cases hPrev
+          exact ⟨(tcb.setIpcState ipcState),
+            by rw [hPrevEq]; exact hEqAt, hNext⟩
+        · exact ⟨prevTcb, by rw [hFrame _ hPrevEq]; exact hPrev, hNext⟩
+      intro tid2 tcb2 hTcb2
+      by_cases hEq : tid2.toObjId = tid.toObjId
+      · have hTidEq := ThreadId.toObjId_injective tid2 tid hEq; subst hTidEq
+        rw [hEqAt] at hTcb2
+        simp only [Option.some.injEq, KernelObject.tcb.injEq] at hTcb2; subst hTcb2
+        simp only [TCB.ipcState_setIpcState]
+        match ipcState with
+        | .ready => trivial
+        | .blockedOnReply _ _ => trivial
+        | .blockedOnNotification _ => trivial
+        | .blockedOnSend epId => exact hSendReach epId rfl
+        | .blockedOnReceive epId => exact hRecvReach epId rfl
+        | .blockedOnCall epId => exact hCallReach epId rfl
+      · rw [hFrame tid2.toObjId hEq] at hTcb2
+        have hPre := hInv tid2 tcb2 hTcb2
+        match hIpc : tcb2.ipcState with
+        | .blockedOnSend epId =>
+          simp only [hIpc] at hPre; obtain ⟨ep, hEp, hReach⟩ := hPre
+          have hNeEp : epId ≠ tid.toObjId := by
+            intro h; subst h; rw [hTcbObj] at hEp; cases hEp
+          exact ⟨ep, by rw [hFrame epId hNeEp]; exact hEp,
+            hReach.elim Or.inl fun ⟨prev, prevTcb, hP, hN⟩ =>
+              let ⟨pt, hPt, hNt⟩ := transferPrev tid2 prev prevTcb hP hN
+              Or.inr ⟨prev, pt, hPt, hNt⟩⟩
+        | .blockedOnReceive epId =>
+          simp only [hIpc] at hPre; obtain ⟨ep, hEp, hReach⟩ := hPre
+          have hNeEp : epId ≠ tid.toObjId := by
+            intro h; subst h; rw [hTcbObj] at hEp; cases hEp
+          exact ⟨ep, by rw [hFrame epId hNeEp]; exact hEp,
+            hReach.elim Or.inl fun ⟨prev, prevTcb, hP, hN⟩ =>
+              let ⟨pt, hPt, hNt⟩ := transferPrev tid2 prev prevTcb hP hN
+              Or.inr ⟨prev, pt, hPt, hNt⟩⟩
+        | .blockedOnCall epId =>
+          simp only [hIpc] at hPre; obtain ⟨ep, hEp, hReach⟩ := hPre
+          have hNeEp : epId ≠ tid.toObjId := by
+            intro h; subst h; rw [hTcbObj] at hEp; cases hEp
+          exact ⟨ep, by rw [hFrame epId hNeEp]; exact hEp,
+            hReach.elim Or.inl fun ⟨prev, prevTcb, hP, hN⟩ =>
+              let ⟨pt, hPt, hNt⟩ := transferPrev tid2 prev prevTcb hP hN
+              Or.inr ⟨prev, pt, hPt, hNt⟩⟩
+        | .ready => trivial
+        | .blockedOnReply _ _ => trivial
+        | .blockedOnNotification _ => trivial
+
+-- ============================================================================
+-- Section 4: Per-operation preservation proofs
+-- ============================================================================
+
 -- ============================================================================
 -- Section 4: Per-operation preservation proofs
 -- ============================================================================
@@ -697,6 +795,21 @@ theorem removeCallerReplyFrame_preserves_ipcStateQueueMembershipConsistent
     (removeCallerReplyFrame_tcb_forward st st' caller rid hObjInv hStep)
     (removeCallerReplyFrame_tcb_backward st st' caller rid hObjInv hStep) hInv
 
+open SeLe4n.Model.SystemState in
+/-- PR #827 #3 fold: `consumeCallerReply` preserves
+`ipcStateQueueMembershipConsistent` — `ipcState`/`queueNext` are preserved TCB
+fields and endpoints are untouched, so both the head and the queue-predecessor
+membership witnesses transport. -/
+theorem consumeCallerReply_preserves_ipcStateQueueMembershipConsistent
+    (st st' : SystemState) (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
+    (hObjInv : st.objects.invExt) (hInv : ipcStateQueueMembershipConsistent st)
+    (hStep : consumeCallerReply caller rid st = .ok ((), st')) :
+    ipcStateQueueMembershipConsistent st' :=
+  ipcStateQueueMembershipConsistent_of_agree st st'
+    (consumeCallerReply_nonTcbNonReply_agree st st' caller rid hObjInv hStep)
+    (consumeCallerReply_tcb_forward st st' caller rid hObjInv hStep)
+    (consumeCallerReply_tcb_backward st st' caller rid hObjInv hStep) hInv
+
 /-- endpointReply preserves ipcStateQueueMembershipConsistent. -/
 theorem endpointReply_preserves_ipcStateQueueMembershipConsistent
     (st st' : SystemState) (replier target : SeLe4n.ThreadId) (msg : IpcMessage)
@@ -748,6 +861,107 @@ theorem endpointReply_preserves_ipcStateQueueMembershipConsistent
                   hObjInvMid hMid hRm
         · simp at hStep
       | _ => simp [hIpc] at hStep
+
+-- ============================================================================
+-- Section 6: General storeTcbIpcStateAndMessage for blocking transitions
+-- ============================================================================
+
+/-- V3-J-helper-3: storeTcbPendingMessage preserves ipcStateQueueMembershipConsistent.
+Only pendingMessage changes; ipcState and queueNext are preserved. -/
+theorem storeTcbPendingMessage_preserves_ipcStateQueueMembershipConsistent
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (msg : Option IpcMessage)
+    (hInv : ipcStateQueueMembershipConsistent st)
+    (hObjInv : st.objects.invExt)
+    (hStore : storeTcbPendingMessage st tid msg = .ok st') :
+    ipcStateQueueMembershipConsistent st' := by
+  unfold storeTcbPendingMessage modifyTcb at hStore
+  cases hLookup : lookupTcb st tid with
+  | none => simp [hLookup] at hStore
+  | some tcb =>
+    simp only [hLookup] at hStore
+    cases hSt : storeObject tid.toObjId (.tcb { tcb with pendingMessage := msg }) st with
+    | error e => simp [hSt] at hStore
+    | ok pair =>
+      simp only [hSt, Except.ok.injEq] at hStore; subst hStore
+      have hFrame : ∀ x, x ≠ tid.toObjId → pair.2.objects[x]? = st.objects[x]? :=
+        fun x hNe => storeObject_objects_ne st pair.2 tid.toObjId x _ hNe hObjInv hSt
+      have hEqAt := storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hSt
+      have hTcbObj := lookupTcb_some_objects st tid tcb hLookup
+      have transferPrev : ∀ (tid2 prev : SeLe4n.ThreadId) (prevTcb : TCB),
+          st.objects[prev.toObjId]? = some (.tcb prevTcb) →
+          prevTcb.queueNext = some tid2 →
+          ∃ prevTcb', pair.2.objects[prev.toObjId]? = some (.tcb prevTcb') ∧
+            prevTcb'.queueNext = some tid2 := by
+        intro tid2 prev prevTcb hPrev hNext
+        by_cases hPrevEq : prev.toObjId = tid.toObjId
+        · rw [hPrevEq] at hPrev; rw [hTcbObj] at hPrev; cases hPrev
+          exact ⟨{ tcb with pendingMessage := msg },
+            by rw [hPrevEq]; exact hEqAt, hNext⟩
+        · exact ⟨prevTcb, by rw [hFrame _ hPrevEq]; exact hPrev, hNext⟩
+      intro tid2 tcb2 hTcb2
+      by_cases hEq : tid2.toObjId = tid.toObjId
+      · rw [hEq, hEqAt] at hTcb2
+        simp only [Option.some.injEq, KernelObject.tcb.injEq] at hTcb2; subst hTcb2
+        -- ipcState unchanged; membership from pre-state
+        have hPre := hInv tid2 tcb (hEq ▸ hTcbObj)
+        match hIpc : tcb.ipcState with
+        | .blockedOnSend epId =>
+          simp only [hIpc] at hPre ⊢; obtain ⟨ep, hEp, hReach⟩ := hPre
+          have hNeEp : epId ≠ tid.toObjId := by
+            intro h; subst h; rw [hTcbObj] at hEp; cases hEp
+          exact ⟨ep, by rw [hFrame epId hNeEp]; exact hEp,
+            hReach.elim Or.inl fun ⟨prev, prevTcb, hP, hN⟩ =>
+              let ⟨pt, hPt, hNt⟩ := transferPrev tid2 prev prevTcb hP hN
+              Or.inr ⟨prev, pt, hPt, hNt⟩⟩
+        | .blockedOnReceive epId =>
+          simp only [hIpc] at hPre ⊢; obtain ⟨ep, hEp, hReach⟩ := hPre
+          have hNeEp : epId ≠ tid.toObjId := by
+            intro h; subst h; rw [hTcbObj] at hEp; cases hEp
+          exact ⟨ep, by rw [hFrame epId hNeEp]; exact hEp,
+            hReach.elim Or.inl fun ⟨prev, prevTcb, hP, hN⟩ =>
+              let ⟨pt, hPt, hNt⟩ := transferPrev tid2 prev prevTcb hP hN
+              Or.inr ⟨prev, pt, hPt, hNt⟩⟩
+        | .blockedOnCall epId =>
+          simp only [hIpc] at hPre ⊢; obtain ⟨ep, hEp, hReach⟩ := hPre
+          have hNeEp : epId ≠ tid.toObjId := by
+            intro h; subst h; rw [hTcbObj] at hEp; cases hEp
+          exact ⟨ep, by rw [hFrame epId hNeEp]; exact hEp,
+            hReach.elim Or.inl fun ⟨prev, prevTcb, hP, hN⟩ =>
+              let ⟨pt, hPt, hNt⟩ := transferPrev tid2 prev prevTcb hP hN
+              Or.inr ⟨prev, pt, hPt, hNt⟩⟩
+        | .ready => trivial
+        | .blockedOnReply _ _ => trivial
+        | .blockedOnNotification _ => trivial
+      · rw [hFrame tid2.toObjId hEq] at hTcb2
+        have hPre := hInv tid2 tcb2 hTcb2
+        match hIpc : tcb2.ipcState with
+        | .blockedOnSend epId =>
+          simp only [hIpc] at hPre; obtain ⟨ep, hEp, hReach⟩ := hPre
+          have hNeEp : epId ≠ tid.toObjId := by
+            intro h; subst h; rw [hTcbObj] at hEp; cases hEp
+          exact ⟨ep, by rw [hFrame epId hNeEp]; exact hEp,
+            hReach.elim Or.inl fun ⟨prev, prevTcb, hP, hN⟩ =>
+              let ⟨pt, hPt, hNt⟩ := transferPrev tid2 prev prevTcb hP hN
+              Or.inr ⟨prev, pt, hPt, hNt⟩⟩
+        | .blockedOnReceive epId =>
+          simp only [hIpc] at hPre; obtain ⟨ep, hEp, hReach⟩ := hPre
+          have hNeEp : epId ≠ tid.toObjId := by
+            intro h; subst h; rw [hTcbObj] at hEp; cases hEp
+          exact ⟨ep, by rw [hFrame epId hNeEp]; exact hEp,
+            hReach.elim Or.inl fun ⟨prev, prevTcb, hP, hN⟩ =>
+              let ⟨pt, hPt, hNt⟩ := transferPrev tid2 prev prevTcb hP hN
+              Or.inr ⟨prev, pt, hPt, hNt⟩⟩
+        | .blockedOnCall epId =>
+          simp only [hIpc] at hPre; obtain ⟨ep, hEp, hReach⟩ := hPre
+          have hNeEp : epId ≠ tid.toObjId := by
+            intro h; subst h; rw [hTcbObj] at hEp; cases hEp
+          exact ⟨ep, by rw [hFrame epId hNeEp]; exact hEp,
+            hReach.elim Or.inl fun ⟨prev, prevTcb, hP, hN⟩ =>
+              let ⟨pt, hPt, hNt⟩ := transferPrev tid2 prev prevTcb hP hN
+              Or.inr ⟨prev, pt, hPt, hNt⟩⟩
+        | .ready => trivial
+        | .blockedOnReply _ _ => trivial
+        | .blockedOnNotification _ => trivial
 
 -- ============================================================================
 -- Section 6: General storeTcbIpcStateAndMessage for blocking transitions

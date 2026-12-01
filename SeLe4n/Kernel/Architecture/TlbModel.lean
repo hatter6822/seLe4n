@@ -122,6 +122,24 @@ theorem vspaceUnmapPage_then_flush_preserves_tlbConsistent
 -- Per-ASID flush selectivity theorems
 -- ============================================================================
 
+/-- Per-ASID flush removes exactly the entries matching the given ASID. -/
+theorem adapterFlushTlbByAsid_removes_matching
+    (tlb : TlbState) (asid : ASID) (entry : TlbEntry)
+    (hMem : entry ∈ (adapterFlushTlbByAsid tlb asid).entries) :
+    entry.asid ≠ asid := by
+  unfold adapterFlushTlbByAsid at hMem
+  simp [List.mem_filter] at hMem
+  exact hMem.2
+
+/-- Per-ASID flush preserves all entries with a different ASID. -/
+theorem adapterFlushTlbByAsid_preserves_other
+    (tlb : TlbState) (asid : ASID) (entry : TlbEntry)
+    (hMem : entry ∈ tlb.entries) (hNe : entry.asid ≠ asid) :
+    entry ∈ (adapterFlushTlbByAsid tlb asid).entries := by
+  unfold adapterFlushTlbByAsid
+  simp [List.mem_filter]
+  exact ⟨hMem, hNe⟩
+
 /-- Sequential page table modifications followed by a single full flush restores
     TLB consistency. This covers the common pattern of batched mappings. -/
 theorem sequential_modifications_then_flush_preserves_tlbConsistent
@@ -154,6 +172,39 @@ theorem adapterFlushTlbByVAddr_removes_matching
   intro ⟨hA, hV⟩
   have := hMem.2
   simp [hA, hV] at this
+
+/-- Per-VAddr flush preserves entries with a different ASID or VAddr. -/
+theorem adapterFlushTlbByVAddr_preserves_other
+    (tlb : TlbState) (asid : ASID) (vaddr : VAddr) (entry : TlbEntry)
+    (hMem : entry ∈ tlb.entries) (hNe : ¬(entry.asid = asid ∧ entry.vaddr = vaddr)) :
+    entry ∈ (adapterFlushTlbByVAddr tlb asid vaddr).entries := by
+  unfold adapterFlushTlbByVAddr
+  simp only [List.mem_filter]
+  refine ⟨hMem, ?_⟩
+  simp only [Bool.not_eq_eq_eq_not, Bool.not_true]
+  by_cases hA : entry.asid == asid <;> by_cases hV : entry.vaddr == vaddr <;> simp_all [eq_of_beq]
+
+/-- After a per-VAddr flush following a per-ASID flush on the same ASID,
+    no entries for that ASID remain — the per-ASID flush already removed them all.
+    This means the double flush is strictly more conservative than needed,
+    eliminating any stale translations for the flushed ASID. -/
+theorem vaddrFlush_after_asidFlush_no_asid_entries
+    (tlb : TlbState) (asid : ASID) (vaddr : VAddr) (entry : TlbEntry)
+    (hMem : entry ∈ (adapterFlushTlbByVAddr (adapterFlushTlbByAsid tlb asid) asid vaddr).entries) :
+    entry.asid ≠ asid := by
+  unfold adapterFlushTlbByVAddr at hMem
+  simp only [List.mem_filter] at hMem
+  rcases hMem with ⟨hMemAsid, _⟩
+  unfold adapterFlushTlbByAsid at hMemAsid
+  simp only [List.mem_filter] at hMemAsid
+  rcases hMemAsid with ⟨_, hNotAsid⟩
+  intro hEq
+  rw [bne_iff_ne] at hNotAsid
+  exact hNotAsid hEq
+
+-- ============================================================================
+-- Cross-ASID isolation theorem (WS-H11 audit refinement)
+-- ============================================================================
 
 /-- Cross-ASID isolation: `vspaceMapPage` on one ASID does not affect TLB
     consistency of entries belonging to a *different* ASID, provided the page
@@ -296,6 +347,23 @@ def adapterFlushTlbByAsidHw (st : SystemState) (asid : ASID) : SystemState :=
 def adapterFlushTlbByVAddrHw (st : SystemState) (asid : ASID) (vaddr : VAddr) : SystemState :=
   { st with tlb := adapterFlushTlbByVAddr st.tlb asid vaddr }
 
+/-- AG6-F: Hardware full flush equals abstract flush at model level. -/
+theorem hardwareFlushAll_equiv_modelFlush (tlb : TlbState) :
+    adapterFlushTlb tlb = TlbState.empty := by
+  unfold adapterFlushTlb; rfl
+
+/-- AG6-F: Hardware per-ASID flush equals abstract per-ASID flush. -/
+theorem hardwareFlushByAsid_equiv_modelFlush (tlb : TlbState) (asid : ASID) :
+    adapterFlushTlbByAsid tlb asid =
+    { entries := tlb.entries.filter (fun e => e.asid != asid) } := by
+  unfold adapterFlushTlbByAsid; rfl
+
+/-- AG6-F: Hardware per-VAddr flush equals abstract per-VAddr flush. -/
+theorem hardwareFlushByVAddr_equiv_modelFlush (tlb : TlbState) (asid : ASID) (vaddr : VAddr) :
+    adapterFlushTlbByVAddr tlb asid vaddr =
+    { entries := tlb.entries.filter (fun e => !(e.asid == asid && e.vaddr == vaddr)) } := by
+  unfold adapterFlushTlbByVAddr; rfl
+
 /-- AG6-F: Hardware full flush preserves TLB consistency (restores it). -/
 theorem adapterFlushTlbHw_preserves_tlbConsistent (st : SystemState) :
     tlbConsistent (adapterFlushTlbHw st) (adapterFlushTlbHw st).tlb := by
@@ -436,6 +504,35 @@ def markTlbBarriered (st : SystemState) : SystemState :=
       tlbBarrierEmitted := true
       lastTlbBarrierKind := tlbBarrierBracketBitmask } }
 
+/-- AN9-B: substantive negative theorem — after `markTlbDirty`,
+    `tlbBarrierComplete` does NOT hold.  This is the operational
+    witness that the predicate has non-trivial content. -/
+theorem markTlbDirty_breaks_tlbBarrierComplete (st : SystemState) :
+    ¬ tlbBarrierComplete (markTlbDirty st) := by
+  unfold tlbBarrierComplete markTlbDirty
+  intro ⟨hBool, _⟩
+  -- The boolean field is `false` after `markTlbDirty`; the predicate
+  -- requires `true`.
+  simp at hBool
+
+/-- AN9-B: substantive positive theorem — after `markTlbBarriered`,
+    `tlbBarrierComplete` always holds, regardless of the input
+    state's previous witness. -/
+theorem markTlbBarriered_restores_tlbBarrierComplete (st : SystemState) :
+    tlbBarrierComplete (markTlbBarriered st) := by
+  unfold tlbBarrierComplete markTlbBarriered
+  refine ⟨rfl, ?_⟩
+  -- `lastTlbBarrierKind = tlbBarrierBracketBitmask = 0x05`, which
+  -- has both bit 0 (dsb ish) and bit 2 (isb) set, so
+  -- `0x05 &&& 0x05 = 0x05`.
+  show tlbBarrierBracketBitmask &&& 0x05 = 0x05
+  decide
+
+/-- AN9-B: round-trip — `dirty → barriered` restores the witness. -/
+theorem markTlbBarriered_after_markTlbDirty (st : SystemState) :
+    tlbBarrierComplete (markTlbBarriered (markTlbDirty st)) :=
+  markTlbBarriered_restores_tlbBarrierComplete _
+
 /-- AN9-B (DEF-A-M06): The default machine state satisfies
     `tlbBarrierComplete` because (i) the boolean is `true` at init
     (no stale TLB entries to be invalidated) and (ii) the default
@@ -473,6 +570,18 @@ theorem adapterFlushTlbHw_barrier_complete_default :
     tlbBarrierComplete (adapterFlushTlbHw (default : SystemState)) :=
   adapterFlushTlbHw_barrier_complete _ tlbBarrierComplete_default
 
+/-- AG6-G: Per-ASID flush barrier complete (substantive bridge). -/
+theorem adapterFlushTlbByAsidHw_barrier_complete (st : SystemState) (asid : ASID)
+    (h : tlbBarrierComplete st) :
+    tlbBarrierComplete (adapterFlushTlbByAsidHw st asid) := by
+  unfold tlbBarrierComplete adapterFlushTlbByAsidHw at *
+  exact h
+
+/-- AG6-G / AN9-B: Default-state corollary for per-ASID flush. -/
+theorem adapterFlushTlbByAsidHw_barrier_complete_default (asid : ASID) :
+    tlbBarrierComplete (adapterFlushTlbByAsidHw (default : SystemState) asid) :=
+  adapterFlushTlbByAsidHw_barrier_complete _ asid tlbBarrierComplete_default
+
 /-- AG6-G: Per-VAddr flush barrier complete (substantive bridge). -/
 theorem adapterFlushTlbByVAddrHw_barrier_complete
     (st : SystemState) (asid : ASID) (vaddr : VAddr)
@@ -480,6 +589,13 @@ theorem adapterFlushTlbByVAddrHw_barrier_complete
     tlbBarrierComplete (adapterFlushTlbByVAddrHw st asid vaddr) := by
   unfold tlbBarrierComplete adapterFlushTlbByVAddrHw at *
   exact h
+
+/-- AG6-G / AN9-B: Default-state corollary for per-VAddr flush. -/
+theorem adapterFlushTlbByVAddrHw_barrier_complete_default
+    (asid : ASID) (vaddr : VAddr) :
+    tlbBarrierComplete
+      (adapterFlushTlbByVAddrHw (default : SystemState) asid vaddr) :=
+  adapterFlushTlbByVAddrHw_barrier_complete _ asid vaddr tlbBarrierComplete_default
 
 /-- AG6-G / AN9-B: Combined theorem: hardware TLB flush preserves
     consistency AND completes barriers.  This is the single entry point

@@ -817,6 +817,33 @@ theorem enqueueShootdown_frame_ack {st st' : TlbShootdownState}
     simp
   · simp at h
 
+/-- **WS-SM SM7.F.3 (PR #854 review)**: the raw-generation form of the
+posting frame. -/
+theorem enqueueShootdown_frame_ackedGen {st st' : TlbShootdownState}
+    {target : CoreId} {d : TlbShootdownDescriptor}
+    (h : enqueueShootdown st target d = some st') (c : CoreId) :
+    st'.ackedGenOnCore c = st.ackedGenOnCore c := by
+  unfold enqueueShootdown at h
+  split at h
+  · injection h with h
+    subst h
+    simp [TlbShootdownState.ackedGenOnCore, TlbShootdownState.setPendingOnCore]
+  · simp at h
+
+/-- **WS-SM SM7.F.3**: posting a descriptor never allocates a round —
+the generation is allocated once, by the round open, and every
+descriptor of the round carries that same value. -/
+theorem enqueueShootdown_frame_roundGeneration {st st' : TlbShootdownState}
+    {target : CoreId} {d : TlbShootdownDescriptor}
+    (h : enqueueShootdown st target d = some st') :
+    st'.roundGeneration = st.roundGeneration := by
+  unfold enqueueShootdown at h
+  split at h
+  · injection h with h
+    subst h
+    rfl
+  · simp at h
+
 /-- **WS-SM SM7.A.6**: a successful enqueue preserves the capacity
 invariant — the target's post-length is `pre + 1 ≤ maxPendingPerCore`
 (success required `pre < maxPendingPerCore`), and every other queue is
@@ -1113,6 +1140,28 @@ theorem enqueueShootdownOrCoalesce_frame_ack (st : TlbShootdownState)
   next st' heq => exact enqueueShootdown_frame_ack heq c
   next heq => simp
 
+/-- **WS-SM SM7.F.3 (PR #854 review)**: the coalescing enqueue preserves
+well-formedness — it frames both the ack vector and the counter. -/
+theorem enqueueShootdownOrCoalesce_preserves_ackBounded
+    {st : TlbShootdownState} (hW : ackBounded st) (target : CoreId)
+    (d : TlbShootdownDescriptor) :
+    ackBounded (enqueueShootdownOrCoalesce st target d) := by
+  intro c
+  unfold enqueueShootdownOrCoalesce
+  split
+  next st' heq =>
+    rw [enqueueShootdown_frame_ackedGen heq c,
+      enqueueShootdown_frame_roundGeneration heq]
+    exact hW c
+  next heq =>
+    show _ ≤ st.roundGeneration
+    simpa [TlbShootdownState.ackedGenOnCore, TlbShootdownState.setPendingOnCore]
+      using hW c
+
+-- ============================================================================
+-- SM7.A.5 — drainShootdowns
+-- ============================================================================
+
 -- ============================================================================
 -- SM7.A.5 — drainShootdowns
 -- ============================================================================
@@ -1173,6 +1222,16 @@ theorem drainShootdowns_frame_ackedGen (st : TlbShootdownState)
     (drainShootdowns st c).2.ackedGenOnCore c' = st.ackedGenOnCore c' := by
   simp [drainShootdowns, TlbShootdownState.ackedGenOnCore,
     TlbShootdownState.setPendingOnCore]
+
+/-- **WS-SM SM7.F.3 (PR #854 review)**: draining preserves
+well-formedness — it touches neither the ack vector nor the counter. -/
+theorem drainShootdowns_preserves_ackBounded {st : TlbShootdownState}
+    (hW : ackBounded st) (c : CoreId) :
+    ackBounded (drainShootdowns st c).2 := by
+  intro c'
+  rw [drainShootdowns_frame_ackedGen]
+  show _ ≤ st.roundGeneration
+  exact hW c'
 
 /-- **WS-SM SM7.A.6**: draining preserves the capacity invariant (the
 drained queue drops to length `0`; the rest are framed). -/
@@ -1337,6 +1396,14 @@ theorem mem_drainShootdownsInWindow_fst_iff (st : TlbShootdownState)
       (d ∈ st.pendingOnCore c ∧ inRoundWindow lo hi d.generation = true) := by
   rw [drainShootdownsInWindow_fst, List.mem_filter]
 
+/-- **WS-SM SM7.F.3**: every drained descriptor was pending — the window
+drain never invents work. -/
+theorem mem_pending_of_mem_drainShootdownsInWindow_fst {st : TlbShootdownState}
+    {c : CoreId} {lo hi : Nat} {d : TlbShootdownDescriptor}
+    (h : d ∈ (drainShootdownsInWindow st c lo hi).1) :
+    d ∈ st.pendingOnCore c :=
+  ((mem_drainShootdownsInWindow_fst_iff st c lo hi d).mp h).1
+
 /-- **WS-SM SM7.F.3**: after the window drain, core `c`'s queue is
 exactly the out-of-window complement. -/
 @[simp] theorem drainShootdownsInWindow_pending_self (st : TlbShootdownState)
@@ -1387,6 +1454,22 @@ theorem drainShootdownsInWindow_frame_ackedGen (st : TlbShootdownState)
   simp [drainShootdownsInWindow, TlbShootdownState.ackedGenOnCore,
     TlbShootdownState.setPendingOnCore]
 
+/-- **WS-SM SM7.F.3**: the window drain never allocates a round. -/
+theorem drainShootdownsInWindow_frame_roundGeneration (st : TlbShootdownState)
+    (c : CoreId) (lo hi : Nat) :
+    (drainShootdownsInWindow st c lo hi).2.roundGeneration =
+      st.roundGeneration := rfl
+
+/-- **WS-SM SM7.F.3 (PR #854 review)**: the window drain preserves
+well-formedness — it touches neither the ack vector nor the counter. -/
+theorem drainShootdownsInWindow_preserves_ackBounded {st : TlbShootdownState}
+    (hW : ackBounded st) (c : CoreId) (lo hi : Nat) :
+    ackBounded (drainShootdownsInWindow st c lo hi).2 := by
+  intro c'
+  rw [drainShootdownsInWindow_frame_ackedGen]
+  show _ ≤ st.roundGeneration
+  exact hW c'
+
 /-- **WS-SM SM7.F.3**: the window drain preserves the capacity invariant
 — a filtered queue is never longer than the original. -/
 theorem drainShootdownsInWindow_preserves_pendingBounded
@@ -1420,6 +1503,20 @@ theorem drainShootdownsInWindow_eq_drainShootdowns {st : TlbShootdownState}
     refine List.filter_eq_nil_iff.mpr fun d hd => ?_
     simp [hall d hd]
   simp only [drainShootdownsInWindow, drainShootdowns, hself, hcomp]
+
+/-- **WS-SM SM7.F.3**: from a state whose queues hold only this commit's
+own rounds, the window drain is the wholesale drain on *every* core —
+the fold-level form of the bridge. -/
+theorem drainShootdownsInWindow_eq_drainShootdowns_of_all {st : TlbShootdownState}
+    {lo hi : Nat}
+    (hall : ∀ (c : CoreId), ∀ d ∈ st.pendingOnCore c,
+      inRoundWindow lo hi d.generation = true) (c : CoreId) :
+    drainShootdownsInWindow st c lo hi = drainShootdowns st c :=
+  drainShootdownsInWindow_eq_drainShootdowns (hall c)
+
+-- ============================================================================
+-- SM7.A.3 — Acknowledgment operations
+-- ============================================================================
 
 -- ============================================================================
 -- SM7.A.3 — Acknowledgment operations
@@ -1496,6 +1593,20 @@ theorem acknowledgeShootdown_preserves_pendingBounded {st : TlbShootdownState}
   intro c'
   rw [acknowledgeShootdown_frame_pending]
   exact hB c'
+
+/-- **WS-SM SM7.F.3**: acknowledging a generation the opener has already
+minted preserves well-formedness. -/
+theorem acknowledgeShootdown_preserves_ackBounded {st : TlbShootdownState}
+    (hW : ackBounded st) (c : CoreId) {g : Nat} (h : g ≤ st.roundGeneration) :
+    ackBounded (acknowledgeShootdown st c g) := by
+  intro c'
+  rw [acknowledgeShootdown_roundGeneration]
+  by_cases hc : c' = c
+  · subst hc
+    rw [acknowledgeShootdown_ackedGenOnCore_self]
+    exact Nat.max_le.mpr ⟨hW c', h⟩
+  · rw [acknowledgeShootdown_ackedGenOnCore_ne _ _ hc]
+    exact hW c'
 
 /-- **WS-SM SM7.A.3**: acknowledgments only accumulate — an acknowledged
 core stays acknowledged under further acknowledgments.  Monotonicity is
@@ -1631,6 +1742,24 @@ theorem beginShootdownRound_ackOnCore_iff (st : TlbShootdownState)
   · subst h
     simp
   · simp [beginShootdownRound_ackOnCore_target st hW h, h]
+
+/-- **WS-SM SM7.F.3**: opening a round preserves well-formedness — the
+initiator is written exactly the generation just minted and every other
+slot was already bounded by the smaller previous generation. -/
+theorem beginShootdownRound_preserves_ackBounded {st : TlbShootdownState}
+    (hW : ackBounded st) (initiator : CoreId) :
+    ackBounded (beginShootdownRound st initiator) := by
+  intro c
+  show _ ≤ st.roundGeneration + 1
+  by_cases h : c = initiator
+  · subst h
+    simp only [beginShootdownRound,
+      TlbShootdownState.setAckedGenOnCore_ackedGenOnCore_self]
+    exact Nat.le_refl _
+  · simp only [beginShootdownRound]
+    rw [TlbShootdownState.setAckedGenOnCore_ackedGenOnCore_ne _ _ _ _
+      (fun hEq => h hEq.symm)]
+    exact Nat.le_succ_of_le (hW c)
 
 /-- **WS-SM SM7.A.3**: opening a round never touches any pending queue
 (descriptors are posted by the subsequent per-target enqueues). -/
@@ -1864,6 +1993,19 @@ theorem beginShootdownRoundFor_frame_pending (st : TlbShootdownState)
       foldl_setAckedGen_pendingOnCore]
   rfl
 
+/-- **WS-SM SM7.F.3**: opening a masked round preserves
+well-formedness. -/
+theorem beginShootdownRoundFor_preserves_ackBounded {st : TlbShootdownState}
+    (hW : ackBounded st) (initiator : CoreId) (targets : List CoreId) :
+    ackBounded (beginShootdownRoundFor st initiator targets) := by
+  intro c
+  rw [beginShootdownRoundFor_gen, beginShootdownRoundFor_ackedGenOnCore]
+  by_cases h : c = initiator ∨ c ∉ targets
+  · rw [if_pos h]
+    exact Nat.le_refl _
+  · rw [if_neg h]
+    exact Nat.le_succ_of_le (hW c)
+
 /-- **WS-SM SM7.A (PR #838 review P1)**: opening a masked round
 preserves the capacity invariant. -/
 theorem beginShootdownRoundFor_preserves_pendingBounded
@@ -1996,6 +2138,17 @@ theorem completeShootdownOnCore_preserves_pendingBounded
   acknowledgeShootdown_preserves_pendingBounded
     (drainShootdowns_preserves_pendingBounded hB c) c _
 
+/-- **WS-SM SM7.F.3 (PR #854 review)**: the whole-queue round step
+preserves well-formedness — it acknowledges the round currently open,
+which is by definition not ahead of the counter. -/
+theorem completeShootdownOnCore_preserves_ackBounded {st : TlbShootdownState}
+    (hW : ackBounded st) (c : CoreId) :
+    ackBounded (completeShootdownOnCore st c) := by
+  rw [completeShootdownOnCore_eq]
+  exact acknowledgeShootdown_preserves_ackBounded
+    (drainShootdowns_preserves_ackBounded hW c) c
+    (Nat.le_of_eq (drainShootdowns_frame_roundGeneration st c).symm)
+
 /-- **WS-SM SM7.A**: a completed core's queue is empty. -/
 @[simp] theorem completeShootdownOnCore_pendingOnCore_self
     (st : TlbShootdownState) (c : CoreId) :
@@ -2116,6 +2269,24 @@ theorem completeShootdownOnCoreInWindow_not_acks_foreign
   rw [completeShootdownOnCoreInWindow_ackedGenOnCore_self]
   exact Nat.max_lt.mpr ⟨hW, hout⟩
 
+/-- **WS-SM SM7.F.3 (PR #854 review)**: the window round step preserves
+well-formedness, for a window that does not reach past the round counter.
+
+The hypothesis is the honest one and the live seam supplies it: the
+catch-up's window upper bound is the *post*-commit generation, and the
+catch-up runs on that post-state, so `hi ≤ roundGeneration` holds
+there.  A window claiming to discharge a round that has not been opened
+is exactly the state this invariant exists to exclude. -/
+theorem completeShootdownOnCoreInWindow_preserves_ackBounded
+    {st : TlbShootdownState} (hW : ackBounded st) (c : CoreId) {lo hi : Nat}
+    (hhi : hi ≤ st.roundGeneration) :
+    ackBounded (completeShootdownOnCoreInWindow st c lo hi) := by
+  rw [completeShootdownOnCoreInWindow_eq]
+  exact acknowledgeShootdown_preserves_ackBounded
+    (drainShootdownsInWindow_preserves_ackBounded hW c lo hi) c
+    (Nat.le_trans hhi
+      (Nat.le_of_eq (drainShootdownsInWindow_frame_roundGeneration st c lo hi).symm))
+
 /-- **WS-SM SM7.F.3**: the window round step frames every other core's
 queue. -/
 theorem completeShootdownOnCoreInWindow_frame_pending (st : TlbShootdownState)
@@ -2124,6 +2295,12 @@ theorem completeShootdownOnCoreInWindow_frame_pending (st : TlbShootdownState)
       st.pendingOnCore c' := by
   rw [completeShootdownOnCoreInWindow_eq, acknowledgeShootdown_frame_pending,
       drainShootdownsInWindow_frame_pending st h]
+
+/-- **WS-SM SM7.F.3**: the window round step never allocates a round. -/
+theorem completeShootdownOnCoreInWindow_frame_roundGeneration
+    (st : TlbShootdownState) (c : CoreId) (lo hi : Nat) :
+    (completeShootdownOnCoreInWindow st c lo hi).roundGeneration =
+      st.roundGeneration := rfl
 
 /-- **WS-SM SM7.F.3**: the window round step preserves the capacity
 invariant. -/

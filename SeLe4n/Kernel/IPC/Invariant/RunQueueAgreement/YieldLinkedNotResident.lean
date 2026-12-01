@@ -133,6 +133,11 @@ theorem yieldLinkedNotResident_of_live {pre post : SystemState}
     (hC : currentsRecordUnlinked post pre) : post.yieldLinkedNotResident :=
   yieldLinkedNotResident_of_liveOn hPre (hL.toOn fun _ => False) hC fun _ _ _ _ h => h.elim
 
+theorem currentsRecordUnlinked.clearLedgers {pre X : SystemState}
+    (h : currentsRecordUnlinked X pre) : currentsRecordUnlinked
+      (Architecture.clearIcacheMaintenance (Architecture.clearPhysicalWrites X)) pre :=
+  h.of_frame rfl rfl
+
 theorem currentsRecordUnlinked.clearLedgers' {pre X : SystemState}
     (h : currentsRecordUnlinked X pre) : currentsRecordUnlinked
       (Architecture.clearPhysicalWrites (Architecture.clearIcacheMaintenance X)) pre :=
@@ -151,6 +156,37 @@ theorem activateThreadOnCore_currentUnlinkedOn (st : SystemState) (c : CoreId)
     (hInv : st.objects.invExt) : currentUnlinkedOn (activateThreadOnCore st c) c :=
   activateThreadOnCore_current_unlinked st c hInv
 
+/-- The activation on core `e` after a step keeping every other core's current
+thread. -/
+theorem activateThreadOnCore_currentsRecordUnlinked {e : CoreId} {pre M : SystemState}
+    (hInvM : M.objects.invExt) (hK : currentKeptOffCore e pre M) :
+    currentsRecordUnlinked (activateThreadOnCore M e) pre :=
+  currentsRecordUnlinked_of_kept
+    (currentKeptOffCore_trans hK
+      (currentKeptOffCore_of_eq fun _ _ => by rw [activateThreadOnCore_scheduler]))
+    (activateThreadOnCore_currentUnlinkedOn M e hInvM)
+
+/-- The residency settle and the activation on core `e`. -/
+theorem settleThenActivateOnCore_currentsRecordUnlinked {e : CoreId} {pre M : SystemState}
+    (hInvM : M.objects.invExt) (hK : currentKeptOffCore e pre M) :
+    currentsRecordUnlinked
+      (activateThreadOnCore (PriorityInheritance.settleResidencyOnCore M e) e) pre :=
+  activateThreadOnCore_currentsRecordUnlinked (settleResidencyOnCore_preserves_objects_invExt e M hInvM)
+    (currentKeptOffCore_trans hK (settleResidencyOnCore_stepCovers e M hInvM).currentKept)
+
+/-- ...for a per-core entry's raw core id: on an id naming no core the entry
+wrote no scheduler state. -/
+theorem settleThenActivateAt_currentsRecordUnlinked {pre M : SystemState} {coreId : UInt64}
+    (hInvM : M.objects.invExt)
+    (hK : ∀ c, Concurrency.coreIdOfUInt64? coreId = some c → currentKeptOffCore c pre M)
+    (hN : Concurrency.coreIdOfUInt64? coreId = none → M.scheduler = pre.scheduler) :
+    currentsRecordUnlinked
+      (activateThreadAt (PriorityInheritance.settleResidencyAt M coreId) coreId) pre := by
+  unfold activateThreadAt PriorityInheritance.settleResidencyAt
+  cases hc : Concurrency.coreIdOfUInt64? coreId with
+  | none => exact currentsRecordUnlinked_of_scheduler_eq (hN hc)
+  | some c => exact settleThenActivateOnCore_currentsRecordUnlinked hInvM (hK c hc)
+
 theorem coreIdOfUInt64?_some {coreId : UInt64} {c : CoreId}
     (h : Concurrency.coreIdOfUInt64? coreId = some c) :
     ∃ hc : coreId.toNat < Concurrency.numCores, c = ⟨coreId.toNat, hc⟩ := by
@@ -164,5 +200,193 @@ theorem not_lt_of_coreIdOfUInt64?_none {coreId : UInt64}
   fun hc => by rw [Concurrency.coreIdOfUInt64?_eq_some coreId hc] at h; cases h
 
 /-! ### Every committing entry -/
+
+/-- **The timer entry keeps no linked thread current or resident.**  The tick
+reads its placement and coverage premises at the saved state, as its stage
+does (`perCoreTimerTickEntryState_runQueueEntryStage`). -/
+theorem perCoreTimerTickEntryState_preserves_yieldLinkedNotResident (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (st : SystemState)
+    (hInv0 : st.objects.invExt) (hR0 : st.runQueueRefined)
+    (hInv : (Concurrency.saveCapturedTrapFrameAt st coreId frame).objects.invExt)
+    (hRef : (Concurrency.saveCapturedTrapFrameAt st coreId frame).releaseQueueRefined)
+    (hD : (Concurrency.saveCapturedTrapFrameAt st coreId frame).currentDequeuedUnique)
+    (hBi : schedContextBindingBidirectional (Concurrency.saveCapturedTrapFrameAt st coreId frame))
+    (hAff : ∀ d, replenishQueueAffinityConsistentOnCore
+      (Concurrency.saveCapturedTrapFrameAt st coreId frame) d)
+    (hY : st.yieldLinkedNotResident) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        ((timerTickBracket coreId).run
+          (Concurrency.saveCapturedTrapFrameAt st coreId frame)).2 coreId) coreId))).yieldLinkedNotResident := by
+  have hSv := (saveCapturedTrapFrameAt_runQueueStage st coreId frame).1.links hInv0 hR0
+  have hInvM := ((perCoreTimerTickStep_runQueueEntryStage _ coreId hInv hRef hD hBi hAff).1.links
+    hInv hSv.2).1
+  refine yieldLinkedNotResident_of_live hY
+    ((perCoreTimerTickEntryState_runQueueEntryStage coreId frame st hInv hRef hD hBi hAff).1.live
+      hInv0 hR0) ?_
+  refine currentsRecordUnlinked.clearLedgers (settleThenActivateAt_currentsRecordUnlinked hInvM ?_ ?_)
+  · intro c hc
+    obtain ⟨h, rfl⟩ := coreIdOfUInt64?_some hc
+    exact currentKeptOffCore_trans
+      (currentKeptOffCore_of_eq fun _ _ => by rw [saveCapturedTrapFrameAt_scheduler])
+      (perCoreTimerTickStep_stepCovers _ coreId h hInv hBi hD).currentKept
+  · intro hc
+    show (perCoreTimerTickStep _ coreId).1.scheduler = _
+    rw [perCoreTimerTickStep_invalid_core _ coreId (not_lt_of_coreIdOfUInt64?_none hc),
+      saveCapturedTrapFrameAt_scheduler]
+
+/-- **The reschedule entry keeps no linked thread current or resident** (the
+secondary core's first entry is this one). -/
+theorem perCoreRescheduleEntryState_preserves_yieldLinkedNotResident (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (st : SystemState)
+    (hInv0 : st.objects.invExt) (hR0 : st.runQueueRefined) (hY : st.yieldLinkedNotResident) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        ((rescheduleBracket coreId).run
+          (Concurrency.saveCapturedTrapFrameAt st coreId frame)).2 coreId) coreId))).yieldLinkedNotResident := by
+  have hSv := (saveCapturedTrapFrameAt_runQueueStage st coreId frame).1.links hInv0 hR0
+  have hInvM := ((perCoreRescheduleStep_runQueueEntryStage _ coreId).1.links hSv.1 hSv.2).1
+  refine yieldLinkedNotResident_of_live hY
+    ((perCoreRescheduleEntryState_runQueueEntryStage coreId frame st).1.live hInv0 hR0) ?_
+  refine currentsRecordUnlinked.clearLedgers (settleThenActivateAt_currentsRecordUnlinked hInvM ?_ ?_)
+  · intro c hc
+    obtain ⟨h, rfl⟩ := coreIdOfUInt64?_some hc
+    refine currentKeptOffCore_trans (b := Concurrency.saveCapturedTrapFrameAt st coreId frame)
+      (currentKeptOffCore_of_eq fun _ _ => by rw [saveCapturedTrapFrameAt_scheduler]) ?_
+    show currentKeptOffCore _ _ (perCoreRescheduleStep _ coreId)
+    unfold perCoreRescheduleStep
+    rw [dif_pos h]
+    split
+    · rename_i st' h'
+      exact (handleRescheduleSgiOnCore_stepCovers _ _ st' hSv.1 h').currentKept
+    · exact currentKeptOffCore_refl _ _
+  · intro hc
+    show (perCoreRescheduleStep _ coreId).scheduler = _
+    rw [perCoreRescheduleStep_invalid_core _ coreId (not_lt_of_coreIdOfUInt64?_none hc),
+      saveCapturedTrapFrameAt_scheduler]
+
+/-- WS-ZA ZA6.32: **the interrupt entry keeps a yield-linked thread resident
+nowhere**: it links no thread, and its step moves no core's slot off the
+executing core. -/
+theorem interruptEntryState_preserves_yieldLinkedNotResident (coreId intId : UInt64)
+    (frame : Option Architecture.InFlightContext) (st : SystemState) (E : EntryPremises st)
+    (hBi : schedContextBindingBidirectional (Concurrency.saveCapturedTrapFrameAt st coreId frame))
+    (hInv0 : st.objects.invExt) (hR0 : st.runQueueRefined) (hY : st.yieldLinkedNotResident) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (interruptEntryStep (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId intId)
+        coreId) coreId))).yieldLinkedNotResident := by
+  have hSt := saveCapturedTrapFrameAt_runQueueStage st coreId frame
+  have hSv := hSt.1.links hInv0 hR0
+  have ES := E.of_ipcFrame hSt (saveCapturedTrapFrameAt_ipcFrame st coreId frame)
+  have hInvM := ((interruptEntryStep_runQueueStage _ coreId intId ES).1.links hSv.1 hSv.2).1
+  refine yieldLinkedNotResident_of_live hY
+    ((interruptEntryState_runQueueEntryStage coreId intId frame st E).1.live hInv0 hR0) ?_
+  refine currentsRecordUnlinked.clearLedgers (settleThenActivateAt_currentsRecordUnlinked hInvM ?_ ?_)
+  · intro c hc
+    exact currentKeptOffCore_trans (b := Concurrency.saveCapturedTrapFrameAt st coreId frame)
+      (currentKeptOffCore_of_eq fun _ _ => by rw [saveCapturedTrapFrameAt_scheduler])
+      (interruptEntryStep_stepCovers c _ coreId intId hSv.1 hBi).currentKept
+  · intro hc
+    rw [interruptEntryStep_invalid_core _ coreId intId hc, saveCapturedTrapFrameAt_scheduler]
+
+/-- **The fault entry keeps no linked thread current or resident.** -/
+theorem faultEntryState_preserves_yieldLinkedNotResident (lctx : LabelingContext) (coreId : UInt64)
+    (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
+    (w : FaultRegisterWindow) (st : SystemState) (E : EntryPremises st)
+    (hInv0 : st.objects.invExt) (hR0 : st.runQueueRefined) (hY : st.yieldLinkedNotResident) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (faultEntryStep lctx
+        (Concurrency.saveCapturedTrapFrameAt st coreId (some frame)) ectx w coreId).2
+        coreId) coreId))).yieldLinkedNotResident := by
+  have hS := saveCapturedTrapFrameAt_runQueueStage st coreId (some frame)
+  have hSv := hS.1.links hInv0 hR0
+  have hInvM := ((faultEntryStep_runQueueEntryStage lctx _ ectx w coreId
+    (E.of_ipcFrame hS (saveCapturedTrapFrameAt_ipcFrame st coreId _))).1.links hSv.1 hSv.2).1
+  refine yieldLinkedNotResident_of_live hY
+    ((faultEntryState_runQueueEntryStage lctx coreId frame ectx w st E).1.live hInv0 hR0) ?_
+  refine currentsRecordUnlinked.clearLedgers (settleThenActivateAt_currentsRecordUnlinked hInvM ?_ ?_)
+  · intro c hc
+    obtain ⟨h, rfl⟩ := coreIdOfUInt64?_some hc
+    refine currentKeptOffCore_trans (b := Concurrency.saveCapturedTrapFrameAt st coreId (some frame))
+      (currentKeptOffCore_of_eq fun _ _ => by rw [saveCapturedTrapFrameAt_scheduler]) ?_
+    unfold faultEntryStep
+    rw [dif_pos h]
+    split
+    · split
+      · exact currentKeptOffCore_refl _ _
+      · exact (faultEntryDeliver_stepCovers lctx _ _ ectx w _ hSv.1).currentKept
+    · exact currentKeptOffCore_refl _ _
+  · intro hc
+    unfold faultEntryStep
+    rw [dif_neg (not_lt_of_coreIdOfUInt64?_none hc), saveCapturedTrapFrameAt_scheduler]
+
+/-- **The unknown-syscall entry keeps no linked thread current or resident.** -/
+theorem unknownSyscallEntryState_preserves_yieldLinkedNotResident (lctx : LabelingContext)
+    (coreId : UInt64) (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
+    (w : FaultRegisterWindow) (st : SystemState) (E : EntryPremises st)
+    (hInv0 : st.objects.invExt) (hR0 : st.runQueueRefined) (hY : st.yieldLinkedNotResident) :
+    (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (unknownSyscallEntryStep lctx
+        (Concurrency.saveCapturedSyscallFrameAt st coreId (some frame)) ectx w coreId).2
+        coreId) coreId))).yieldLinkedNotResident := by
+  have hS := saveCapturedSyscallFrameAt_runQueueStage st coreId (some frame)
+  have hF : IpcFrame st (Concurrency.saveCapturedSyscallFrameAt st coreId (some frame)) := by
+    unfold Concurrency.saveCapturedSyscallFrameAt
+    split
+    · exact saveCapturedSyscallFrame_ipcFrame st _ _
+    · exact IpcFrame.refl _
+  have hSv := hS.1.links hInv0 hR0
+  have hInvM := ((unknownSyscallEntryStep_runQueueEntryStage lctx _ ectx w coreId
+    (E.of_ipcFrame hS hF)).1.links hSv.1 hSv.2).1
+  refine yieldLinkedNotResident_of_live hY
+    ((unknownSyscallEntryState_runQueueEntryStage lctx coreId frame ectx w st E).1.live hInv0 hR0) ?_
+  refine currentsRecordUnlinked.clearLedgers (settleThenActivateAt_currentsRecordUnlinked hInvM ?_ ?_)
+  · intro c hc
+    obtain ⟨h, rfl⟩ := coreIdOfUInt64?_some hc
+    refine currentKeptOffCore_trans
+      (b := Concurrency.saveCapturedSyscallFrameAt st coreId (some frame))
+      (currentKeptOffCore_of_eq fun _ _ => by rw [saveCapturedSyscallFrameAt_scheduler]) ?_
+    unfold unknownSyscallEntryStep
+    rw [dif_pos h]
+    split
+    · exact (faultEntryDeliver_stepCovers lctx _ _ (unknownSyscallContext ectx) w _ hSv.1).currentKept
+    · exact currentKeptOffCore_refl _ _
+  · intro hc
+    unfold unknownSyscallEntryStep
+    rw [dif_neg (not_lt_of_coreIdOfUInt64?_none hc), saveCapturedSyscallFrameAt_scheduler]
+
+/-- **The FP/SIMD entry keeps no linked thread current or resident.** -/
+theorem fpAccessEntryState_preserves_yieldLinkedNotResident (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (live : Option FpContext) (st : SystemState)
+    (hInv0 : st.objects.invExt) (hR0 : st.runQueueRefined) (hY : st.yieldLinkedNotResident) :
+    (activateThreadAt (PriorityInheritance.settleResidencyAt (fpAccessEntryStep
+      (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId live).2 coreId)
+        coreId).yieldLinkedNotResident := by
+  have hSv := (saveCapturedTrapFrameAt_runQueueStage st coreId frame).1.links hInv0 hR0
+  have hFp : ∀ c, (Architecture.fpAccessOnCore
+      (Concurrency.saveCapturedTrapFrameAt st coreId frame) c live).2.objects.invExt := fun c =>
+    ((fpAccessOnCore_runQueueStage _ c live).1.links hSv.1 hSv.2).1
+  have hInvM : (fpAccessEntryStep (Concurrency.saveCapturedTrapFrameAt st coreId frame)
+      coreId live).2.objects.invExt := by
+    unfold fpAccessEntryStep
+    split
+    · exact hSv.1
+    · exact dispatchVacatedCore_preserves_objects_invExt _ _ (hFp _)
+  refine yieldLinkedNotResident_of_live hY
+    ((fpAccessEntryState_runQueueEntryStage coreId frame live st).1.live hInv0 hR0)
+    (settleThenActivateAt_currentsRecordUnlinked hInvM ?_ ?_)
+  · intro c hc
+    unfold fpAccessEntryStep
+    rw [hc]
+    exact currentKeptOffCore_trans
+      (currentKeptOffCore_of_eq fun _ _ => by
+        rw [Architecture.fpAccessOnCore_scheduler, saveCapturedTrapFrameAt_scheduler])
+      (dispatchVacatedCore_stepCovers c _ (hFp c)).currentKept
+  · intro hc
+    unfold fpAccessEntryStep
+    rw [hc, saveCapturedTrapFrameAt_scheduler]
 
 end SeLe4n.Kernel

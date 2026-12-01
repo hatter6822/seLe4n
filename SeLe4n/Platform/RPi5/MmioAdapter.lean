@@ -540,6 +540,80 @@ def mmioRead64 (addr : PAddr) : Kernel UInt64 :=
     else
       .error .policyDenied
 
+/-- AK9-A: `mmioRead32` at an unaligned address is rejected with `.mmioUnaligned`. -/
+theorem mmioRead32_rejects_unaligned (addr : PAddr) (st : SystemState)
+    (hUnaligned : isAligned addr 4 = false) :
+    mmioRead32 addr st = .error .mmioUnaligned := by
+  simp [mmioRead32, hUnaligned]
+
+-- ============================================================================
+
+/-- AK9-A: `mmioRead64` at an unaligned address is rejected with `.mmioUnaligned`. -/
+theorem mmioRead64_rejects_unaligned (addr : PAddr) (st : SystemState)
+    (hUnaligned : isAligned addr 8 = false) :
+    mmioRead64 addr st = .error .mmioUnaligned := by
+  simp [mmioRead64, hUnaligned]
+
+/-- AK9-A: `mmioRead32` outside any device region is rejected with `.policyDenied`. -/
+theorem mmioRead32_rejects_out_of_region (addr : PAddr) (st : SystemState)
+    (hAligned : isAligned addr 4 = true)
+    (hOutside : isDeviceRangeWithinRegion addr 4 = false) :
+    mmioRead32 addr st = .error .policyDenied := by
+  simp [mmioRead32, hAligned, hOutside]
+
+/-- AK9-A: `mmioRead64` outside any device region is rejected with `.policyDenied`. -/
+theorem mmioRead64_rejects_out_of_region (addr : PAddr) (st : SystemState)
+    (hAligned : isAligned addr 8 = true)
+    (hOutside : isDeviceRangeWithinRegion addr 8 = false) :
+    mmioRead64 addr st = .error .policyDenied := by
+  simp [mmioRead64, hAligned, hOutside]
+
+/-- AK9-A: `mmioRead32` does not modify state (read-only). -/
+theorem mmioRead32_preserves_state (addr : PAddr) (st st' : SystemState) (v : UInt32)
+    (hOk : mmioRead32 addr st = .ok (v, st')) :
+    st' = st := by
+  unfold mmioRead32 at hOk
+  split at hOk
+  · cases hOk
+  · split at hOk
+    · cases hOk; rfl
+    · cases hOk
+
+/-- AK9-A: `mmioRead64` does not modify state (read-only). -/
+theorem mmioRead64_preserves_state (addr : PAddr) (st st' : SystemState) (v : UInt64)
+    (hOk : mmioRead64 addr st = .ok (v, st')) :
+    st' = st := by
+  unfold mmioRead64 at hOk
+  split at hOk
+  · cases hOk
+  · split at hOk
+    · cases hOk; rfl
+    · cases hOk
+
+/-- AK9-A: `mmioRead32` aligned AND region-locally bounded produces a
+    success outcome. Completes the read-side correctness triple alongside
+    `_rejects_unaligned`, `_rejects_out_of_region`, `_preserves_state`. -/
+theorem mmioRead32_alignedAndBounded_within_region
+    (addr : PAddr) (st : SystemState)
+    (hAligned : isAligned addr 4 = true)
+    (hInside : isDeviceRangeWithinRegion addr 4 = true) :
+    ∃ v, mmioRead32 addr st = .ok (v, st) := by
+  unfold mmioRead32
+  simp [hAligned, hInside]
+
+/-- AK9-A: `mmioRead64` aligned AND region-locally bounded produces a
+    success outcome. -/
+theorem mmioRead64_alignedAndBounded_within_region
+    (addr : PAddr) (st : SystemState)
+    (hAligned : isAligned addr 8 = true)
+    (hInside : isDeviceRangeWithinRegion addr 8 = true) :
+    ∃ v, mmioRead64 addr st = .ok (v, st) := by
+  unfold mmioRead64
+  simp [hAligned, hInside]
+-- ============================================================================
+
+-- ============================================================================
+-- V4-C/M-HW-2: Write-one-clear (W1C) semantics for GIC registers
 -- ============================================================================
 
 -- ============================================================================
@@ -595,6 +669,158 @@ def mmioWrite32W1C (addr : PAddr) (clearMask : UInt32) : Kernel Unit :=
     else
       .error .policyDenied
 
+/-- AK9-D bridge: if the base `addr` is not any device address, the range-
+    local check trivially fails because `findDeviceRegion` returns `none`. -/
+theorem isDeviceRangeWithinRegion_false_of_non_device (addr : PAddr) (n : Nat)
+    (hNonDevice : isDeviceAddress addr = false) :
+    isDeviceRangeWithinRegion addr n = false := by
+  -- `isDeviceAddress addr = false` ⟹ no region in memoryMap satisfies
+  -- the (.device ∧ contains addr) predicate ⟹ `find?` returns `none`.
+  let p : SeLe4n.MemoryRegion → Bool :=
+    fun region => region.kind == .device && region.contains addr
+  have hAnyFalse : rpi5MachineConfig.memoryMap.any p = false := hNonDevice
+  have hFindNone : findDeviceRegion addr = none := by
+    show rpi5MachineConfig.memoryMap.find? p = none
+    -- If find? returned `some r`, membership + predicate would imply .any = true.
+    rcases hFind : rpi5MachineConfig.memoryMap.find? p with _ | r
+    · rfl
+    · exfalso
+      have hMem : r ∈ rpi5MachineConfig.memoryMap :=
+        List.mem_of_find?_eq_some hFind
+      have hPred : p r = true := List.find?_some hFind
+      have hTrue : rpi5MachineConfig.memoryMap.any p = true :=
+        List.any_eq_true.mpr ⟨r, hMem, hPred⟩
+      rw [hTrue] at hAnyFalse
+      exact Bool.false_ne_true hAnyFalse.symm
+  simp [isDeviceRangeWithinRegion, hFindNone]
+
+/-- AK9-D: W1C write outside a single device region is rejected. Replaces the
+    former AF3-B per-endpoint rejection with the region-local check —
+    strictly stronger (covers boundary-splicing cases as well). -/
+theorem mmioWrite32W1C_rejects_out_of_region (addr : PAddr) (val : UInt32)
+    (st : SystemState)
+    (hAligned : isAligned addr 4 = true)
+    (hOutside : isDeviceRangeWithinRegion addr 4 = false) :
+    mmioWrite32W1C addr val st = .error .policyDenied := by
+  simp [mmioWrite32W1C, hAligned, hOutside]
+
+/-- AK9-D: W1C write at a non-device base address is rejected. -/
+theorem mmioWrite32W1C_rejects_non_device (addr : PAddr) (val : UInt32) (st : SystemState)
+    (hNonDevice : isDeviceAddress addr = false)
+    (hAligned : isAligned addr 4 = true) :
+    mmioWrite32W1C addr val st = .error .policyDenied :=
+  mmioWrite32W1C_rejects_out_of_region addr val st hAligned
+    (isDeviceRangeWithinRegion_false_of_non_device addr 4 hNonDevice)
+
+/-- V4-C: W1C write with unaligned address is rejected. -/
+theorem mmioWrite32W1C_rejects_unaligned (addr : PAddr) (val : UInt32) (st : SystemState)
+    (hUnaligned : isAligned addr 4 = false) :
+    mmioWrite32W1C addr val st = .error .mmioUnaligned := by
+  simp [mmioWrite32W1C, hUnaligned]
+
+-- ============================================================================
+-- V4-B: Alignment enforcement correctness properties
+-- ============================================================================
+
+/-- V4-B: MMIO 32-bit write with unaligned address is rejected. -/
+theorem mmioWrite32_rejects_unaligned (addr : PAddr) (val : UInt32) (st : SystemState)
+    (hUnaligned : isAligned addr 4 = false) :
+    mmioWrite32 addr val st = .error .mmioUnaligned := by
+  simp [mmioWrite32, hUnaligned]
+
+/-- V4-B: MMIO 64-bit write with unaligned address is rejected. -/
+theorem mmioWrite64_rejects_unaligned (addr : PAddr) (val : UInt64) (st : SystemState)
+    (hUnaligned : isAligned addr 8 = false) :
+    mmioWrite64 addr val st = .error .mmioUnaligned := by
+  simp [mmioWrite64, hUnaligned]
+
+-- ============================================================================
+-- T6-E: Correctness properties
+-- ============================================================================
+
+/-- AK9-A / T6-E: MMIO byte read at a non-device address is rejected. -/
+theorem mmioReadByte_rejects_non_device (addr : PAddr) (st : SystemState)
+    (hNonDevice : isDeviceAddress addr = false) :
+    mmioReadByte addr st = .error .policyDenied := by
+  simp [mmioReadByte, hNonDevice]
+
+/-- T6-E: MMIO write at a non-device address is rejected. -/
+theorem mmioWrite_rejects_non_device (addr : PAddr) (val : UInt8) (st : SystemState)
+    (hNonDevice : isDeviceAddress addr = false) :
+    mmioWrite addr val st = .error .policyDenied := by
+  simp [mmioWrite, hNonDevice]
+
+/-- AK9-A / T6-E: MMIO byte read does not modify state. -/
+theorem mmioReadByte_preserves_state (addr : PAddr) (st st' : SystemState) (v : UInt8)
+    (hOk : mmioReadByte addr st = .ok (v, st')) :
+    st' = st := by
+  unfold mmioReadByte at hOk
+  split at hOk
+  · cases hOk; rfl
+  · cases hOk
+
+/-- AK9-D (replaces AF3-B single-endpoint form): MMIO 32-bit write whose
+    4-byte range is not entirely within a single `.device` region is
+    rejected with `.policyDenied`. Strictly stronger than the prior
+    per-endpoint check — covers region-boundary splicing as well. -/
+theorem mmioWrite32_rejects_out_of_region (addr : PAddr) (val : UInt32)
+    (st : SystemState)
+    (hAligned : isAligned addr 4 = true)
+    (hOutside : isDeviceRangeWithinRegion addr 4 = false) :
+    mmioWrite32 addr val st = .error .policyDenied := by
+  simp [mmioWrite32, hAligned, hOutside]
+
+/-- U6-H/V4-B: MMIO 32-bit write at a non-device, aligned address is rejected.
+    AK9-D rewiring: derived from the stronger region-local rejection via
+    `isDeviceRangeWithinRegion_false_of_non_device`. -/
+theorem mmioWrite32_rejects_non_device (addr : PAddr) (val : UInt32) (st : SystemState)
+    (hNonDevice : isDeviceAddress addr = false)
+    (hAligned : isAligned addr 4 = true) :
+    mmioWrite32 addr val st = .error .policyDenied :=
+  mmioWrite32_rejects_out_of_region addr val st hAligned
+    (isDeviceRangeWithinRegion_false_of_non_device addr 4 hNonDevice)
+
+/-- AK9-D: MMIO 64-bit write whose 8-byte range is not entirely within a
+    single `.device` region is rejected. -/
+theorem mmioWrite64_rejects_out_of_region (addr : PAddr) (val : UInt64)
+    (st : SystemState)
+    (hAligned : isAligned addr 8 = true)
+    (hOutside : isDeviceRangeWithinRegion addr 8 = false) :
+    mmioWrite64 addr val st = .error .policyDenied := by
+  simp [mmioWrite64, hAligned, hOutside]
+
+/-- U6-H/V4-B: MMIO 64-bit write at a non-device, aligned address is rejected.
+    AK9-D rewiring: derived from the stronger region-local rejection. -/
+theorem mmioWrite64_rejects_non_device (addr : PAddr) (val : UInt64) (st : SystemState)
+    (hNonDevice : isDeviceAddress addr = false)
+    (hAligned : isAligned addr 8 = true) :
+    mmioWrite64 addr val st = .error .policyDenied :=
+  mmioWrite64_rejects_out_of_region addr val st hAligned
+    (isDeviceRangeWithinRegion_false_of_non_device addr 8 hNonDevice)
+
+/-- AK9-D (P-M02): MMIO 32-bit write ALIGNED AND region-locally BOUNDED
+    produces a success outcome. Positive correctness lemma: when alignment
+    holds AND the 4-byte range is within a single `.device` region, the
+    write proceeds to `.ok`. This is the new-world positive counterpart to
+    the negative `_rejects_*` theorems. -/
+theorem mmioWrite32_alignedAndBounded_within_region
+    (addr : PAddr) (val : UInt32) (st : SystemState)
+    (hAligned : isAligned addr 4 = true)
+    (hInside : isDeviceRangeWithinRegion addr 4 = true) :
+    ∃ st', mmioWrite32 addr val st = .ok ((), st') := by
+  -- Witness: the state produced by reducing the definition with the two guards true.
+  unfold mmioWrite32
+  simp [hAligned, hInside]
+
+/-- AK9-D: Positive correctness for 64-bit writes. -/
+theorem mmioWrite64_alignedAndBounded_within_region
+    (addr : PAddr) (val : UInt64) (st : SystemState)
+    (hAligned : isAligned addr 8 = true)
+    (hInside : isDeviceRangeWithinRegion addr 8 = true) :
+    ∃ st', mmioWrite64 addr val st = .ok ((), st') := by
+  unfold mmioWrite64
+  simp [hAligned, hInside]
+
 -- ============================================================================
 -- U6-B (U-M08): MMIO-aware proof guidance
 -- ============================================================================
@@ -604,6 +830,15 @@ def mmioWrite32W1C (addr : PAddr) (clearMask : UInt32) : Kernel Unit :=
     should carry this hypothesis for addresses that could be MMIO. -/
 def notInMmioRegion (addr : PAddr) : Prop :=
   inMmioRegion rpi5MmioRegionDescs addr = false
+
+/-- U6-B / AK9-A: MMIO byte read at a non-MMIO address returns the memory
+    function value, and this result IS idempotent (safe for proofs to
+    unfold). Renamed from `mmioRead_nonMmio_safe` in AK9-A. -/
+theorem mmioReadByte_nonMmio_safe (addr : PAddr) (st : SystemState)
+    (hDevice : isDeviceAddress addr = true)
+    (_hNotMmio : notInMmioRegion addr) :
+    mmioReadByte addr st = .ok (st.machine.memory addr, st) := by
+  simp [mmioReadByte, hDevice]
 
 -- ============================================================================
 -- AG8-C (H3-ARCH-08): Formal Memory Barrier Semantics

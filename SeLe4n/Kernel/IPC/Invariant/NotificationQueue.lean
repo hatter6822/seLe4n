@@ -426,6 +426,262 @@ theorem notificationWaiterConsistent_of_headPop {st st' : SystemState}
       · exact hP2 hs
       · exact (hP1 hs).trans hPx
 
+/-- A waiter appended at the tail (`notificationWait`'s block): the waiter was
+blocked on no notification and is now blocked on this one, linked in behind the
+old tail; the old tail's successor link names it; nothing else changed. -/
+theorem notificationWaiterConsistent_of_append {st st' : SystemState}
+    {nid : SeLe4n.ObjId} {ntfn : Notification} {w : SeLe4n.ThreadId} {wtcb : TCB}
+    (hInv : notificationWaiterConsistent st)
+    (hN : st.objects[nid]? = some (.notification ntfn))
+    (hW : st.objects[w.toObjId]? = some (.tcb wtcb))
+    (hWNB : ∀ oid, wtcb.ipcState ≠ .blockedOnNotification oid)
+    (hPostN : st'.objects[nid]? = some (.notification (ntfn.withWaiterAppended w)))
+    (hPostW : ∃ tw, st'.objects[w.toObjId]? = some (.tcb tw) ∧
+      tw.ipcState = .blockedOnNotification nid ∧ tw.ntfnPrev = ntfn.waitTail ∧
+      tw.ntfnNext = none)
+    (hPostT : ∀ (t : SeLe4n.ThreadId) (ttcb : TCB), ntfn.waitTail = some t →
+      st.objects[t.toObjId]? = some (.tcb ttcb) →
+      ∃ tt, st'.objects[t.toObjId]? = some (.tcb tt) ∧ tt.ipcState = ttcb.ipcState ∧
+        tt.ntfnPrev = ttcb.ntfnPrev ∧ tt.ntfnNext = some w)
+    (hPostO : ∀ x, x ≠ nid → x ≠ w.toObjId →
+      (∀ t, ntfn.waitTail = some t → x ≠ t.toObjId) →
+      (st'.objects[x]?).map KernelObject.withoutRunLinks =
+        (st.objects[x]?).map KernelObject.withoutRunLinks) :
+    notificationWaiterConsistent st' := by
+  obtain ⟨tw, hTw, hBw, hPw, hNw⟩ := hPostW
+  have hNotTcb : ∀ n : Notification, ∀ t, KernelObject.notification n ≠ .tcb t :=
+    fun _ _ e => KernelObject.noConfusion e
+  obtain ⟨hIff, hHeadC, hTailC⟩ := hInv.1 nid ntfn hN
+  have hNeW : ∀ (x : SeLe4n.ThreadId) (tx : TCB) (oid : SeLe4n.ObjId),
+      st.objects[x.toObjId]? = some (.tcb tx) → tx.ipcState = .blockedOnNotification oid →
+      x ≠ w := by
+    intro x tx oid hx hb e; subst e; rw [hW] at hx; cases hx; exact hWNB oid hb
+  have hInj : ∀ (x y : SeLe4n.ThreadId), x ≠ y → x.toObjId ≠ y.toObjId :=
+    fun x y hne e => hne (SeLe4n.ThreadId.toObjId_injective _ _ e)
+  -- Every thread but the waiter keeps its object; the old tail's successor link
+  -- is the one link that moves.
+  have hCorr : ∀ (x : SeLe4n.ThreadId) (tx : TCB), x ≠ w →
+      st.objects[x.toObjId]? = some (.tcb tx) →
+      ∃ t', st'.objects[x.toObjId]? = some (.tcb t') ∧ t'.ipcState = tx.ipcState ∧
+        t'.ntfnPrev = tx.ntfnPrev ∧
+        (ntfn.waitTail ≠ some x → t'.ntfnNext = tx.ntfnNext) ∧
+        (ntfn.waitTail = some x → t'.ntfnNext = some w) := by
+    intro x tx hxw hx
+    by_cases hxt : ntfn.waitTail = some x
+    · obtain ⟨tt, hTt, hI, hP, hNx⟩ := hPostT x tx hxt hx
+      exact ⟨tt, hTt, hI, hP, fun h => absurd hxt h, fun _ => hNx⟩
+    · have h1 : x.toObjId ≠ nid := by intro e; rw [e, hN] at hx; cases hx
+      have h3 : ∀ t, ntfn.waitTail = some t → x.toObjId ≠ t.toObjId := by
+        intro t ht; exact hInj x t (fun e => hxt (e ▸ ht))
+      obtain ⟨t', hT', ht⟩ := KernelObject.map_withoutRunLinks_tcb
+        (hPostO _ h1 (hInj x w hxw) h3) hx
+      exact ⟨t', hT', TCB.proj_eq_of_withoutRunLinks_eq TCB.ipcState ht,
+        TCB.proj_eq_of_withoutRunLinks_eq TCB.ntfnPrev ht,
+        fun _ => TCB.proj_eq_of_withoutRunLinks_eq TCB.ntfnNext ht, fun h => absurd h hxt⟩
+  have hBwd : ∀ (x : SeLe4n.ThreadId) (t' : TCB), x ≠ w →
+      st'.objects[x.toObjId]? = some (.tcb t') →
+      ∃ tx, st.objects[x.toObjId]? = some (.tcb tx) := by
+    intro x t' hxw hx
+    by_cases hxt : ntfn.waitTail = some x
+    · obtain ⟨tt, hTt, _, _⟩ := hTailC x hxt; exact ⟨tt, hTt⟩
+    · have h1 : x.toObjId ≠ nid := by intro e; rw [e, hPostN] at hx; cases hx
+      have h3 : ∀ t, ntfn.waitTail = some t → x.toObjId ≠ t.toObjId := by
+        intro t ht; exact hInj x t (fun e => hxt (e ▸ ht))
+      obtain ⟨tx, hTx, _⟩ := KernelObject.map_withoutRunLinks_tcb
+        (hPostO _ h1 (hInj x w hxw) h3).symm hx
+      exact ⟨tx, hTx⟩
+  have hTailNe : ∀ (x : SeLe4n.ThreadId) (tx : TCB) (oid : SeLe4n.ObjId),
+      st.objects[x.toObjId]? = some (.tcb tx) → tx.ipcState = .blockedOnNotification oid →
+      oid ≠ nid → ntfn.waitTail ≠ some x := by
+    intro x tx oid hx hb hne ht
+    obtain ⟨tt, hTt, hBt, _⟩ := hTailC x ht
+    rw [hx] at hTt; cases hTt; rw [hb] at hBt; cases hBt; exact hne rfl
+  refine ⟨fun oid n hPn => ?_, fun tid tcb oid hPt hB => ?_, fun tid tcb oid hPt hB => ?_,
+    fun oid n hd tcb hPn hHd hPt => ?_, fun tid tcb hPt hNB => ?_⟩
+  · by_cases hO : oid = nid
+    · subst hO
+      rw [hPostN] at hPn; cases hPn
+      refine ⟨by simp, fun x hx => ?_, fun x hx => ?_⟩
+      · rw [Notification.withWaiterAppended_waitHead] at hx
+        cases hh : ntfn.waitHead with
+        | none => rw [hh] at hx; cases hx; exact ⟨tw, hTw, hBw⟩
+        | some h =>
+          rw [hh] at hx; cases hx
+          obtain ⟨th, hTh, hBh⟩ := hHeadC h hh
+          obtain ⟨t', hT', hI, _⟩ := hCorr h th (hNeW h th _ hTh hBh) hTh
+          exact ⟨t', hT', hI.trans hBh⟩
+      · rw [Notification.withWaiterAppended_waitTail] at hx; cases hx
+        exact ⟨tw, hTw, hBw, hNw⟩
+    · have hOW : oid ≠ w.toObjId := by intro e; rw [e, hTw] at hPn; cases hPn
+      have hOT : ∀ t, ntfn.waitTail = some t → oid ≠ t.toObjId := by
+        intro t ht e
+        obtain ⟨tt, hTt, hBt, _⟩ := hTailC t ht
+        obtain ⟨t', hT', _⟩ := hCorr t tt (hNeW t tt nid hTt hBt) hTt
+        rw [e, hT'] at hPn; cases hPn
+      have hPn' : st.objects[oid]? = some (.notification n) := by
+        exact KernelObject.map_withoutRunLinks_of_not_tcb (hPostO oid hO hOW hOT).symm hPn
+          (hNotTcb n)
+      obtain ⟨hIff2, hH2, hT2⟩ := hInv.1 oid n hPn'
+      refine ⟨hIff2, fun x hx => ?_, fun x hx => ?_⟩
+      · obtain ⟨tx, hTx, hBx⟩ := hH2 x hx
+        obtain ⟨t', hT', hI, _⟩ := hCorr x tx (hNeW x tx oid hTx hBx) hTx
+        exact ⟨t', hT', hI.trans hBx⟩
+      · obtain ⟨tx, hTx, hBx, hNx⟩ := hT2 x hx
+        obtain ⟨t', hT', hI, _, hNe, _⟩ := hCorr x tx (hNeW x tx oid hTx hBx) hTx
+        exact ⟨t', hT', hI.trans hBx, (hNe (hTailNe x tx oid hTx hBx hO)).trans hNx⟩
+  · by_cases htw : tid = w
+    · subst htw
+      rw [hTw] at hPt; cases hPt
+      rw [hBw] at hB; cases hB
+      refine ⟨_, hPostN, ?_, fun _ => by simp, fun b hb => by rw [hNw] at hb; cases hb⟩
+      cases hh : ntfn.waitHead with
+      | none => exact Or.inl (by simp [hh])
+      | some h =>
+        have hts : ntfn.waitTail ≠ none := fun e => by rw [← hIff, hh] at e; cases e
+        obtain ⟨t, ht⟩ := Option.ne_none_iff_exists'.mp hts
+        obtain ⟨tt, hTt, hBt, _⟩ := hTailC t ht
+        obtain ⟨t', hT', hI, _, _, hNx⟩ := hCorr t tt (hNeW t tt nid hTt hBt) hTt
+        exact Or.inr ⟨t, t', by rw [hPw, ht], hT', hI.trans hBt, hNx ht⟩
+    · obtain ⟨tcb0, hPre⟩ := hBwd tid tcb htw hPt
+      obtain ⟨t', hT', hI, hP, hNeq, hNt⟩ := hCorr tid tcb0 htw hPre
+      rw [hPt] at hT'; cases hT'
+      have hB0 : tcb0.ipcState = .blockedOnNotification oid := hI ▸ hB
+      obtain ⟨n0, hN0, hPrev, hTailT, hNextT⟩ := hInv.2.1 tid tcb0 oid hPre hB0
+      by_cases hO : oid = nid
+      · subst hO
+        rw [hN] at hN0; cases hN0
+        refine ⟨_, hPostN, ?_, fun hnone => ?_, fun b hb => ?_⟩
+        · rcases hPrev with hh | ⟨a, ta, ha, hTa, hBa, hNa⟩
+          · exact Or.inl (by simp [hh])
+          · have haw := hNeW a ta _ hTa hBa
+            have hat : ntfn.waitTail ≠ some a := by
+              intro e; obtain ⟨tt, hTt, _, hNtt⟩ := hTailC a e
+              rw [hTa] at hTt; cases hTt; rw [hNa] at hNtt; cases hNtt
+            obtain ⟨a', hA', hAI, _, hANe, _⟩ := hCorr a ta haw hTa
+            exact Or.inr ⟨a, a', hP ▸ ha, hA', hAI.trans hBa, (hANe hat).trans hNa⟩
+        · by_cases hxt : ntfn.waitTail = some tid
+          · rw [hNt hxt] at hnone; cases hnone
+          · rw [hNeq hxt] at hnone; exact absurd (hTailT hnone) hxt
+        · rw [Notification.withWaiterAppended_waitHead]
+          by_cases hxt : ntfn.waitTail = some tid
+          · rw [hNt hxt] at hb; cases hb
+            refine ⟨?_, tw, hTw, hBw, by rw [hPw, hxt]⟩
+            cases hh : ntfn.waitHead with
+            | none => rw [hIff] at hh; rw [hh] at hxt; cases hxt
+            | some h =>
+              obtain ⟨th, hTh, hBh⟩ := hHeadC h hh
+              intro e; simp only [Option.getD_some, Option.some.injEq] at e
+              exact hNeW h th _ hTh hBh e
+          · rw [hNeq hxt] at hb
+            obtain ⟨hne, tb, hTb, hBb, hPb⟩ := hNextT b hb
+            have hbw := hNeW b tb _ hTb hBb
+            obtain ⟨b', hB', hBI, hBP, _⟩ := hCorr b tb hbw hTb
+            refine ⟨?_, b', hB', hBI.trans hBb, hBP.trans hPb⟩
+            cases hh : ntfn.waitHead with
+            | none => simp only [Option.getD_none, ne_eq, Option.some.injEq]; exact fun e => hbw e.symm
+            | some h => simp only [Option.getD_some]; rw [hh] at hne; exact hne
+      · have hON : oid ≠ nid := hO
+        have hOW : oid ≠ w.toObjId := by intro e; rw [e, hW] at hN0; cases hN0
+        have hOT : ∀ t, ntfn.waitTail = some t → oid ≠ t.toObjId := by
+          intro t ht e
+          obtain ⟨tt, hTt, _, _⟩ := hTailC t ht
+          rw [e, hTt] at hN0; cases hN0
+        refine ⟨n0, KernelObject.map_withoutRunLinks_of_not_tcb (hPostO oid hON hOW hOT) hN0
+          (hNotTcb n0), ?_, ?_, fun b hb => ?_⟩
+        · rcases hPrev with hh | ⟨a, ta, ha, hTa, hBa, hNa⟩
+          · exact Or.inl hh
+          · obtain ⟨a', hA', hAI, _, hANe, _⟩ := hCorr a ta (hNeW a ta oid hTa hBa) hTa
+            exact Or.inr ⟨a, a', hP ▸ ha, hA', hAI.trans hBa,
+              (hANe (hTailNe a ta oid hTa hBa hO)).trans hNa⟩
+        · intro hnone
+          exact hTailT ((hNeq (hTailNe tid tcb0 oid hPre hB0 hO)) ▸ hnone)
+        · rw [hNeq (hTailNe tid tcb0 oid hPre hB0 hO)] at hb
+          obtain ⟨hne, tb, hTb, hBb, hPb⟩ := hNextT b hb
+          obtain ⟨b', hB', hBI, hBP, _⟩ := hCorr b tb (hNeW b tb oid hTb hBb) hTb
+          exact ⟨hne, b', hB', hBI.trans hBb, hBP.trans hPb⟩
+  · -- A thread reached before is reached after: the head is kept (or the waiter
+    -- heads an empty queue), and only the old tail's link moves, to the waiter.
+    have hTransport : ∀ (u : SeLe4n.ThreadId) (o : SeLe4n.ObjId),
+        notificationQueueReaches st o u → notificationQueueReaches st' o u := by
+      intro u o hu
+      refine hu.transport (fun n1 h1 hN1 hH1 => ?_) (fun a _ ta hRa hTa hNx hRa' => ?_)
+      · by_cases hO : o = nid
+        · subst hO; rw [hN] at hN1; cases hN1
+          exact .head hPostN (by simp [hH1])
+        · have hOW : o ≠ w.toObjId := by intro e; rw [e, hW] at hN1; cases hN1
+          have hOT : ∀ t, ntfn.waitTail = some t → o ≠ t.toObjId := by
+            intro t ht e
+            obtain ⟨tt, hTt, _, _⟩ := hTailC t ht
+            rw [e, hTt] at hN1; cases hN1
+          exact .head (KernelObject.map_withoutRunLinks_of_not_tcb (hPostO o hO hOW hOT) hN1
+            (hNotTcb _)) hH1
+      · obtain ⟨ta', hTa', hBa⟩ := notificationQueueReaches_blocked hInv hRa
+        rw [hTa] at hTa'; cases hTa'
+        have hat : ntfn.waitTail ≠ some a := by
+          intro e; obtain ⟨tt, hTt, _, hNtt⟩ := hTailC a e
+          rw [hTa] at hTt; cases hTt; rw [hNx] at hNtt; cases hNtt
+        obtain ⟨a', hA', _, _, hANe, _⟩ := hCorr a ta (hNeW a ta _ hTa hBa) hTa
+        exact .next hRa' hA' ((hANe hat).trans hNx)
+    by_cases htw : tid = w
+    · subst htw
+      rw [hTw] at hPt; cases hPt
+      rw [hBw] at hB; cases hB
+      cases hh : ntfn.waitHead with
+      | none => exact .head hPostN (by simp [hh])
+      | some h =>
+        have hts : ntfn.waitTail ≠ none := fun e => by rw [← hIff, hh] at e; cases e
+        obtain ⟨t, ht⟩ := Option.ne_none_iff_exists'.mp hts
+        obtain ⟨tt, hTt, hBt, _⟩ := hTailC t ht
+        obtain ⟨t', hT', _, _, _, hNx⟩ := hCorr t tt (hNeW t tt nid hTt hBt) hTt
+        exact .next (hTransport t nid (hInv.2.2.1 t tt nid hTt hBt)) hT' (hNx ht)
+    · obtain ⟨tcb0, hPre⟩ := hBwd tid tcb htw hPt
+      obtain ⟨t', hT', hI, _⟩ := hCorr tid tcb0 htw hPre
+      rw [hPt] at hT'; cases hT'
+      exact hTransport tid oid (hInv.2.2.1 tid tcb0 oid hPre (hI ▸ hB))
+  -- The head has no predecessor: an empty queue's new head is the waiter, linked
+  -- behind the empty tail; any other head is unchanged.
+  · by_cases hO : oid = nid
+    · subst hO
+      rw [hPostN] at hPn; cases hPn
+      rw [Notification.withWaiterAppended_waitHead] at hHd
+      cases hh : ntfn.waitHead with
+      | none =>
+        rw [hh] at hHd; simp only [Option.getD_none, Option.some.injEq] at hHd; subst hHd
+        rw [hTw] at hPt; cases hPt
+        rw [hPw]; exact (hIff.mp hh)
+      | some h0 =>
+        rw [hh] at hHd; simp only [Option.getD_some, Option.some.injEq] at hHd; subst hHd
+        obtain ⟨th, hTh, hBh⟩ := hHeadC h0 hh
+        obtain ⟨t', hT', _, hP, _⟩ := hCorr h0 th (hNeW h0 th _ hTh hBh) hTh
+        rw [hPt] at hT'; cases hT'
+        exact hP.trans (hInv.headNoPrev hN hh hTh)
+    · have hOW : oid ≠ w.toObjId := by intro e; rw [e, hTw] at hPn; cases hPn
+      have hOT : ∀ t, ntfn.waitTail = some t → oid ≠ t.toObjId := by
+        intro t ht e
+        obtain ⟨tt, hTt, hBt, _⟩ := hTailC t ht
+        obtain ⟨t', hT', _⟩ := hCorr t tt (hNeW t tt nid hTt hBt) hTt
+        rw [e, hT'] at hPn; cases hPn
+      have hPn' : st.objects[oid]? = some (.notification n) :=
+        KernelObject.map_withoutRunLinks_of_not_tcb (hPostO oid hO hOW hOT).symm hPn (hNotTcb n)
+      obtain ⟨tx, hTx, hBx⟩ := (hInv.1 oid n hPn').2.1 hd hHd
+      obtain ⟨t', hT', _, hP, _⟩ := hCorr hd tx (hNeW hd tx oid hTx hBx) hTx
+      rw [hPt] at hT'; cases hT'
+      exact hP.trans (hInv.headNoPrev hPn' hHd hTx)
+  -- A thread off every queue is not the waiter and not the old tail, so it
+  -- keeps both (empty) links.
+  · have htw : tid ≠ w := by
+      intro e; subst e; rw [hTw] at hPt; cases hPt; exact hNB nid hBw
+    obtain ⟨tcb0, hPre⟩ := hBwd tid tcb htw hPt
+    obtain ⟨t', hT', hI, hP, hNeq, _⟩ := hCorr tid tcb0 htw hPre
+    rw [hPt] at hT'; cases hT'
+    have hNB0 : ∀ oid, tcb0.ipcState ≠ .blockedOnNotification oid :=
+      fun o e => hNB o (hI.trans e)
+    obtain ⟨hP0, hN0⟩ := hInv.unqueuedNoLinks hPre hNB0
+    have hxt : ntfn.waitTail ≠ some tid := by
+      intro ht; obtain ⟨tt, hTt, hBt, _⟩ := hTailC tid ht
+      rw [hPre] at hTt; cases hTt; exact hNB0 nid hBt
+    exact ⟨hP.trans hP0, (hNeq hxt).trans hN0⟩
+
 /-- A notification rewritten with the same queue ends, and nothing else changed
 (`notificationSignal`'s merge, `notificationWait` consuming a badge): the queues
 are untouched. -/
@@ -501,6 +757,13 @@ theorem notificationWaiterConsistent_of_queueEnds_write {st st' : SystemState}
       exact hInv.headNoPrev hN (hH ▸ hHd) (hTcbB _ _ hPt)
     · exact hInv.headNoPrev (by rwa [hO oid hO'] at hPn) hHd (hTcbB _ _ hPt)
   · exact hInv.unqueuedNoLinks (hTcbB _ _ hPt) hNB
+
+/-- A well-formed notification holding a pending badge has no waiters. -/
+theorem notificationQueueWellFormed_waitHead_of_pendingBadge {ntfn : Notification}
+    {b : SeLe4n.Badge} (hWF : notificationQueueWellFormed ntfn)
+    (hB : ntfn.pendingBadge = some b) : ntfn.waitHead = none := by
+  unfold notificationQueueWellFormed at hWF
+  cases hs : ntfn.state <;> rw [hs] at hWF <;> simp_all
 
 /-- **The notification-blocking frame**: notifications unchanged, and every TCB,
 read in either direction, keeps both notification-queue links and is blocked on

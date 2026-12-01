@@ -521,6 +521,17 @@ theorem resumeWakeMidState_objects_invExt (st : SystemState) (tid : ThreadId)
   exact SystemState.updateTcb_preserves_objects_invExt _ _ _
     (restoreToReady_objects_invExt st tid hInv)
 
+/-- WS-ZA ZA6.33: the gate's state reads every thread as the ready mid-state does. -/
+theorem resumeWakeMidState_getTcb? (st : SystemState) (tid : ThreadId)
+    (hInv : st.objects.invExt) (x : ThreadId) :
+    (resumeWakeMidState st tid).getTcb? x = (resumeReadyMidState st tid).getTcb? x := by
+  have hK : (markKeyChangeFrom st (resumeReadyMidState st tid) tid).objects.invExt := by
+    rw [markKeyChangeFrom_objects]; unfold resumeReadyMidState
+    exact SystemState.updateTcb_preserves_objects_invExt _ _ _
+      (restoreToReady_objects_invExt st tid hInv)
+  rw [resumeWakeMidState, Lifecycle.Suspend.resumeContext_getTcb? _ _ _ hK]
+  exact SystemState.getTcb?_congr_at (by rw [markKeyChangeFrom_objects])
+
 /-- WS-SM SM5.F.6: `restoreToReadyWithWake` preserves the object-store invariant —
 the ready mid-state (a single TCB `insert`), the context resume, and the per-core
 enqueue each preserve it. -/
@@ -1223,6 +1234,41 @@ theorem resumeThreadOnCore_remote_sgi (st : SystemState) (vtid : SeLe4n.ValidThr
   simp only [hb, hSched]
   exact ⟨_, rfl⟩
 
+/-- WS-SM SM5.F.6 (PR #811 P2-3): the cross-core resume wake leaves the resumed thread
+genuinely `.Restart` — it never enqueues / pokes a core for a still-`.Inactive` TCB.  The
+pure (state + SGI) analogue of `resumeThreadOnCore_sets_threadState`; the state path goes
+through `resumeReadyMidState` (which sets `.Restart`). -/
+theorem restoreToReadyWithWake_sets_threadState (st : SystemState) (tid : ThreadId) (ec : CoreId)
+    (tcb : TCB) (hGet : st.getTcb? tid = some tcb) (hInv : st.objects.invExt) :
+    ∃ t', (restoreToReadyWithWake st tid ec).1.getTcb? tid = some t' ∧ t'.threadState = .Restart := by
+  rw [restoreToReadyWithWake_state]
+  obtain ⟨tm, hmid0, hmidReady⟩ := resumeReadyMidState_getTcb?_restart st tid tcb hGet hInv
+  have hmid : (resumeWakeMidState st tid).getTcb? tid = some tm :=
+    (resumeWakeMidState_getTcb? st tid hInv tid).trans hmid0
+  have hmidInv := resumeWakeMidState_objects_invExt st tid hInv
+  split
+  · by_cases hRun : wakeDeclines (resumeWakeMidState st tid) (determineTargetCore st tid) tid = true
+    · rw [SeLe4n.Kernel.enqueueRunnableOnCore_eq_self_of_declines _ _ _ hRun]
+      exact ⟨tm, hmid, hmidReady⟩
+    · have hFresh : wakeDeclines (resumeWakeMidState st tid) (determineTargetCore st tid) tid = false := by
+        simpa using hRun
+      obtain ⟨t', h', ht⟩ := SeLe4n.Kernel.enqueueRunnableOnCore_makes_ready _ _ _ tm hmid hmidInv hFresh
+      exact ⟨t', h', (TCB.proj_eq_of_withoutRunLinks_eq TCB.threadState ht).trans hmidReady⟩
+  · exact ⟨tm, hmid, hmidReady⟩
+
+-- ============================================================================
+-- §12  SM5.F.4 — cross-core wake dispatch (the SM6 runtime firing layer)
+-- ============================================================================
+--
+-- The per-core PIP transitions (§3/§4/§5) return the set of cross-core
+-- `.reschedule` SGIs a boost warrants; SM5.I's runtime fires them.  This section is
+-- the **dispatch** that pulls that firing forward: `computeCrossCoreSgis` derives the
+-- SGIs from a transition's *state diff*.  Since KSC-1 PR C the commit seams fire the
+-- reschedule flags instead (`rescheduleSgisFromFlags`), and the diff is the
+-- specification the flags are proven to cover (`stepCovers`); the `BaseIO` combinator
+-- below commits nothing new but *fires* a surfaced SGI over the FFI
+-- (`Concurrency.fireCrossCoreSgis`).
+
 -- ============================================================================
 -- §12  SM5.F.4 — cross-core wake dispatch (the SM6 runtime firing layer)
 -- ============================================================================
@@ -1597,6 +1643,12 @@ def dispatchVacatedCoreImpl (st : SystemState) (c : CoreId) : SystemState :=
   cases st.scheduler.currentOnCore c with
   | some _ => rfl
   | none => simp only [handleRescheduleSgiOnCore_eq_state]
+
+/-- `v0.36.40`: the rule does nothing on a core that runs a thread. -/
+theorem dispatchVacatedCore_of_current (st : SystemState) (c : CoreId)
+    (tid : SeLe4n.ThreadId) (h : st.scheduler.currentOnCore c = some tid) :
+    dispatchVacatedCore st c = st := by
+  simp [dispatchVacatedCore, h]
 
 /-- `v0.36.40`: on a vacated core the rule **is** the core's reschedule. -/
 theorem dispatchVacatedCore_of_vacated (st st' : SystemState) (c : CoreId)
@@ -2361,6 +2413,59 @@ theorem waiterChainWriteSet_congr (a b : SystemState) (tid : ThreadId) (ec : Cor
   cases blockingServer b tid with
   | none => rfl
   | some server => exact pipChainWriteSet_congr ec _ a b server ha hb hHome hEdge
+
+/-- WS-ZA ZA6.4: **a chain walk over a state whose homes differ only by one
+core names that core and the other state's cores**: each step's home is either
+the other state's or the override, the boosts between steps move no home and no
+edge on either side, and the walk's state is independent of its executing core. -/
+theorem pipChainWriteSet_mem_of_homeOverride (c ec ec' : CoreId) :
+    ∀ (n : Nat) (a b : SystemState) (s : ThreadId),
+    a.objects.invExt → b.objects.invExt →
+    (∀ t, determineTargetCore a t = determineTargetCore b t ∨ determineTargetCore a t = c) →
+    (∀ t, blockingServer a t = blockingServer b t) →
+    ∀ d, d ∈ pipChainWriteSet a s ec n → d = c ∨ d ∈ pipChainWriteSet b s ec' n
+  | 0, _, _, _, _, _, _, _, _, hd => by simp [pipChainWriteSet] at hd
+  | n + 1, a, b, s, ha, hb, hHome, hEdge, d, hd => by
+      simp only [pipChainWriteSet] at hd ⊢
+      rw [hEdge s] at hd
+      rcases List.mem_cons.mp hd with hd | hd
+      · rcases hHome s with h | h
+        · exact .inr (List.mem_cons.mpr (.inl (hd.trans h)))
+        · exact .inl (hd.trans h)
+      · cases hB : blockingServer b s with
+        | none => rw [hB] at hd; simp at hd
+        | some next =>
+          rw [hB] at hd
+          simp only [] at hd ⊢
+          rcases pipChainWriteSet_mem_of_homeOverride c ec ec' n _ _ next
+            (pipBoostWithWake_preserves_objects_invExt a s ec ha)
+            (pipBoostWithWake_preserves_objects_invExt b s ec' hb)
+            (fun t => by
+              rw [pipBoostWithWake_state, pipBoostWithWake_state,
+                updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ ha,
+                updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ hb]
+              exact hHome t)
+            (fun t => by
+              rw [pipBoostWithWake_state, pipBoostWithWake_state,
+                updatePipBoostOnCore_preserves_blockingServer _ _ _ ha,
+                updatePipBoostOnCore_preserves_blockingServer _ _ _ hb, hEdge]) d hd with h | h
+          · exact .inl h
+          · exact .inr (List.mem_cons.mpr (.inr h))
+
+/-- The waiter-side write set under the same one-core override. -/
+theorem waiterChainWriteSet_mem_of_homeOverride (a b : SystemState) (tid : ThreadId)
+    (c ec ec' : CoreId) (fuel : Nat) (ha : a.objects.invExt) (hb : b.objects.invExt)
+    (hHome : ∀ t, determineTargetCore a t = determineTargetCore b t ∨ determineTargetCore a t = c)
+    (hEdge : ∀ t, blockingServer a t = blockingServer b t) (d : CoreId)
+    (hd : d ∈ waiterChainWriteSet a tid ec fuel) :
+    d = c ∨ d ∈ waiterChainWriteSet b tid ec' fuel := by
+  unfold waiterChainWriteSet at hd ⊢
+  rw [hEdge tid] at hd
+  cases hB : blockingServer b tid with
+  | none => rw [hB] at hd; simp at hd
+  | some server =>
+    rw [hB] at hd
+    exact pipChainWriteSet_mem_of_homeOverride c ec ec' _ a b server ha hb hHome hEdge d hd
 
 /-- Home cores and blocking edges read only a thread's affinity and IPC state:
 two states whose TCBs agree on those two fields agree on both. -/

@@ -352,6 +352,32 @@ theorem cspaceDeleteSlotFinalising_preserves_reachableDeleteBundle (ec : CoreId)
   exact retireFinalisedObject_preserves_reachableDeleteBundle ec _ _ st2
     (cspaceDeleteSlotTeardown_preserves_reachableDeleteBundle h hD hF)
 
+/-- `.cspaceRevoke`: **the finalising revocation keeps the reachable state and
+the bundle** — through every delete it runs and every finalisation. -/
+theorem cspaceRevokeCdtFinalising_preserves_reachableDeleteBundle (ec : CoreId)
+    (addr : CSpaceAddr) (st st' : SystemState) (h : reachableDeleteBundle st)
+    (hStep : cspaceRevokeCdtFinalising ec addr st = .ok ((), st')) :
+    reachableDeleteBundle st' :=
+  cspaceRevokeCdtFinalising_closed reachableDeleteBundle
+    (fun c s s' hQ hD => cspaceDeleteSlotFinalising_preserves_reachableDeleteBundle ec c s s' hQ hD)
+    (fun d s hQ => finaliseFinalObject_preserves_reachableDeleteBundle d s hQ)
+    h hStep
+
+/-- `.cspaceDelete`: **the zombie delete keeps the reachable state and the
+bundle** — a chain of finalising deletes and finalisations. -/
+theorem cspaceDeleteSlotZombie_preserves_reachableDeleteBundle (ec : CoreId)
+    (addr : CSpaceAddr) (st st' : SystemState) (h : reachableDeleteBundle st)
+    (hStep : cspaceDeleteSlotZombie ec addr st = .ok ((), st')) :
+    reachableDeleteBundle st' :=
+  cspaceDeleteSlotZombie_closed reachableDeleteBundle
+    (fun c s s' hQ hD => cspaceDeleteSlotFinalising_preserves_reachableDeleteBundle ec c s s' hQ hD)
+    (fun d s hQ => finaliseFinalObject_preserves_reachableDeleteBundle d s hQ)
+    h hStep
+
+-- ============================================================================
+-- §5  The set-space copy
+-- ============================================================================
+
 -- ============================================================================
 -- §5  The set-space copy
 -- ============================================================================

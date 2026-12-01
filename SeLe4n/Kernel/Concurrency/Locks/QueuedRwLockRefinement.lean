@@ -870,6 +870,25 @@ private theorem ledger_head?_cons {l : List (Nat × CoreId)} {t : Nat} {c : Core
   | nil => simp at h
   | cons hd tl => simp at h; exact ⟨tl, by rw [h]⟩
 
+/-- **WS-RR RR6.5**: one `pass_turn` advances `now_serving` by exactly
+one and retires exactly the head of the ledger. -/
+theorem QueuedRwLockConcrete.nowServing_pass_turn_step
+    {s : QueuedRwLockConcrete} (hWf : QueuedTicketWf s) {c : CoreId} {t : Nat}
+    (hEn : s.opEnabled (.nowServingFetchAdd c t)) :
+    (s.applyOp (.nowServingFetchAdd c t)).1.nowServing.toNat = s.nowServing.toNat + 1 ∧
+    (s.applyOp (.nowServingFetchAdd c t)).1.ledger = s.ledger.tail ∧
+    s.ledger.head? = some (t, c) := by
+  obtain ⟨hHead, hT, _hNotCancelled⟩ := hEn
+  obtain ⟨tl, hCons⟩ := ledger_head?_cons hHead
+  have hLen : 0 < s.ledger.length := by rw [hCons]; simp
+  have hLenEq := hWf.ledger_length
+  have hLt : s.nowServing.toNat < s.nextTicket.toNat := by omega
+  have hSize : s.nextTicket.toNat < UInt64.size := s.nextTicket.toNat_lt_size
+  have hNoWrap : s.nowServing.toNat + 1 < UInt64.size := by omega
+  refine ⟨?_, rfl, hHead⟩
+  show (s.nowServing + 1).toNat = s.nowServing.toNat + 1
+  exact uInt64_add_one_toNat _ hNoWrap
+
 /-- **WS-RR RR6.5**: the protocol invariant is preserved by every
 **enabled** operation.
 
@@ -1458,6 +1477,14 @@ theorem QueuedTicketWf.cancelled_nil_of_ledger_nil {s : QueuedRwLockConcrete}
     exfalso
     have hMem := hWf.cancelledOutstanding t (by rw [hC]; simp)
     rw [hNil] at hMem; simp at hMem
+
+/-- **WS-LC LC2.5**: with no withdrawal published, the live ledger is
+the ledger and the head is trivially live — so every statement about a
+withdrawal-free state is the pre-WS-LC statement verbatim. -/
+theorem liveLedger_of_cancelled_nil {s : QueuedRwLockConcrete}
+    (h : s.cancelled = []) : s.liveLedger = s.ledger := by
+  show liveOf s.cancelled s.ledger = _
+  rw [h]; exact liveOf_nil_cancelled _
 
 theorem queuedHeadLive_of_cancelled_nil {s : QueuedRwLockConcrete}
     (h : s.cancelled = []) : queuedHeadLive s := by

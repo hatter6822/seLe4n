@@ -5438,6 +5438,19 @@ theorem schedContextConfigure_preserves_projection
     projectState ctx observer st' = projectState ctx observer st :=
   hProjEq st' hStep
 
+/-- AK6-F.14 frame lemma: the runQueue re-bucket in `schedContextBind`'s
+    Z5-G3 phase preserves projection at thread-high threadId. Composed
+    from `runQueue_remove_insert_preserves_projection_at_high`. -/
+theorem schedContextBind_frame_runQueue_rebucket
+    (ctx : LabelingContext) (observer : IfObserver)
+    (st : SystemState) (threadId : SeLe4n.ThreadId) (pri : SeLe4n.Priority)
+    (hThreadHigh : threadObservable ctx observer threadId = false) :
+    projectState ctx observer
+      { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId (((st.scheduler.runQueueOnCore bootCoreId).remove threadId).insert threadId pri) } =
+    projectState ctx observer st :=
+  runQueue_remove_insert_preserves_projection_at_high ctx observer st threadId pri
+    hThreadHigh
+
 /-- AK6-F.15: `schedContextUnbind` preservation. Closure form; substantive
     discharge for a caller uses these pre-proven frame lemmas:
     - `projectState_scheduler_current_cleared_when_high` (optional H1 clear).
@@ -5504,6 +5517,20 @@ theorem suspendThread_preserves_projection
     (hStep : SeLe4n.Kernel.Lifecycle.Suspend.suspendThread st vtid = .ok st') :
     projectState ctx observer st' = projectState ctx observer st :=
   hProjEq st' hStep
+
+/-- AK6-F.19 frame lemma (substantive): `objects.insert tid.toObjId newTcb`
+    at a high tid.toObjId preserves projection. Used by caller to discharge
+    the `hProjEq` closure supplied to `resumeThread_preserves_projection`. -/
+theorem resumeThread_frame_insert
+    (ctx : LabelingContext) (observer : IfObserver)
+    (st : SystemState) (tid : SeLe4n.ThreadId) (newObj : KernelObject)
+    (hTidObjHigh : objectObservable ctx observer tid.toObjId = false)
+    (hObjInv : st.objects.invExt) :
+    projectState ctx observer
+      { st with objects := st.objects.insert tid.toObjId newObj } =
+    projectState ctx observer st :=
+  objects_insert_preserves_projection_high ctx observer st tid.toObjId newObj
+    hTidObjHigh hObjInv
 
 /-- AK6-F.19: `resumeThread` preservation. Closure-form theorem that
     takes `hProjEq` — the post-op projection equality. Callers can

@@ -1108,6 +1108,44 @@ theorem syscallDispatchCrossCoreEntry_def :
           (some (execCore, SeLe4n.ThreadId.ofOptCode rest.2.2.2.2.2.2.2))
         pure tag) := rfl
 
+/-- **WS-SM SM8.B** (PR #861 review rounds 39/41): the gating argument's
+"rejection, not misattribution" half, as a theorem rather than as prose.
+
+The gate that stood above until WS-BP BP7.6 was justified by a claim about what
+happens *next*: a transition that leaves `currentOnCore execCore = none` has the
+caller's next syscall **rejected** rather than attributed to some other thread.
+That claim was challenged twice on the review — both times asserting the
+opposite, that the next syscall silently falls back to `bootCoreId` — so it is
+stated here at the entry, over the state the entry commits.  With the dispatch
+live it covers a core whose run queue held no successor.
+
+The fallback the challenge describes belonged to a state-scanning
+executing-core resolver that IPC-8 (`v0.36.46`) deleted: the core is now
+threaded from this entry through the dispatcher, so no arm re-derives it and no
+fallback exists anywhere.  Resolution happens first, in
+`syscallDispatchFromAbi`, and it has no fallback: no current thread on the issuing core means `.illegalState` with the
+state returned unmodified.  A change that gave the entry a fallback core — the
+outcome the challenge fears — breaks this theorem. -/
+theorem vacatedCore_next_syscall_rejected
+    (ctx : LabelingContext) (execCore : CoreId)
+    (pre post : SystemState)
+    (syscallId : UInt32)
+    (x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64)
+    (hVacated :
+      (PriorityInheritance.scheduleLocalSuccessor pre post execCore).scheduler.currentOnCore
+        execCore = none) :
+    Platform.FFI.syscallDispatchFromAbi ctx execCore syscallId x0 x1 x2 x3 x4 x5
+        x6 elr spsr spEl0 x30
+        (PriorityInheritance.scheduleLocalSuccessor pre post execCore)
+      = Except.ok (.returns (Architecture.errorFrame .illegalState false),
+                   PriorityInheritance.scheduleLocalSuccessor pre post execCore) :=
+  Platform.FFI.syscallDispatchFromAbi_illegalState_when_no_current ctx execCore syscallId
+    x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 _ hVacated
+
+-- ============================================================================
+-- WS-ZA ZA6.27 — the syscall's number and arguments are the saved frame's
+-- ============================================================================
+
 -- ============================================================================
 -- WS-ZA ZA6.27 — the syscall's number and arguments are the saved frame's
 -- ============================================================================

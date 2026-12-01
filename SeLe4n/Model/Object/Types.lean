@@ -117,11 +117,37 @@ instance (s : AccessRightSet) : Decidable s.valid :=
     range. This is the safe constructor — it guarantees `valid` by construction. -/
 @[inline] def ofNat (n : Nat) : AccessRightSet := ⟨n % maxBits⟩
 
+/-- S1-G: `ofNat` always produces a valid rights set. -/
+theorem ofNat_valid (n : Nat) : (ofNat n).valid := by
+  simp [ofNat, valid, maxBits]
+  exact Nat.mod_lt n (by decide)
+
+/-- S1-G: `ofNat` is idempotent on valid inputs. -/
+theorem ofNat_idempotent (s : AccessRightSet) (h : s.valid) :
+    ofNat s.bits = s := by
+  simp [ofNat, maxBits, valid] at *
+  exact congrArg AccessRightSet.mk (Nat.mod_eq_of_lt h)
+
 /-- U2-K: Proof-carrying constructor — the caller must supply evidence that
     `bits < 2^5`. Prefer `ofNat` (auto-masked) or `ofList`/`singleton` for
     convenience; use `mk_checked` only when a raw literal needs an explicit
     validity witness. -/
 @[inline] def mk_checked (bits : Nat) (_h : bits < 2 ^ 5 := by decide) : AccessRightSet := ⟨bits⟩
+
+/-- U2-K: Every `AccessRightSet` created through the public API fits in
+    5 bits. This holds by construction for `mk_checked`, `ofNat`, `singleton`,
+    `empty`, and `ofList`. For `union`/`inter`/`diff` the caller should derive
+    validity from the inputs; this theorem serves as documentation of intent. -/
+theorem mk_checked_valid (bits : Nat) (h : bits < 2 ^ 5) :
+    (mk_checked bits h).valid := by
+  simp [mk_checked, valid, maxBits]; exact h
+
+/-- Y1-D: Eta reconstruction — `ofNat` on a value's bits recovers the
+    original when the value is already valid (bits < 32). For proof
+    contexts that need to reconstruct an `AccessRightSet` from its `.bits`
+    field. -/
+@[simp] theorem eta (s : AccessRightSet) (h : s.valid) : ofNat s.bits = s :=
+  ofNat_idempotent s h
 
 /-- The empty rights set (no permissions). -/
 @[inline] def empty : AccessRightSet := ⟨0⟩
@@ -161,6 +187,10 @@ theorem empty_valid : empty.valid := by decide
 /-- Construct a rights set from a single right. -/
 @[inline] def singleton (r : AccessRight) : AccessRightSet := ⟨1 <<< r.toBit⟩
 
+/-- U2-K: `singleton` is valid for all access rights. -/
+theorem singleton_valid (r : AccessRight) : (singleton r).valid := by
+  cases r <;> decide
+
 /-- WS-F5/D2a: Construct a rights set from a list of rights. Order-independent:
     `ofList [.read, .write] = ofList [.write, .read]`. -/
 @[inline] def ofList (rs : List AccessRight) : AccessRightSet :=
@@ -193,6 +223,20 @@ instance (r : AccessRight) (s : AccessRightSet) : Decidable (r ∈ s) :=
     clears any bit not set in both operands, so if the left operand is valid
     (`bits < 32`), the result is also valid (see `inter_valid`). -/
 @[inline] def inter (a b : AccessRightSet) : AccessRightSet := ⟨a.bits &&& b.bits⟩
+
+/-- U2-K: Union of two valid rights sets is valid (5-bit closure). -/
+theorem union_valid (a b : AccessRightSet) (ha : a.valid) (hb : b.valid) :
+    (union a b).valid := by
+  simp only [union, valid, maxBits] at *
+  exact Nat.or_lt_two_pow ha hb
+
+/-- U2-K/U-L03: Every `AccessRightSet` value constructed through `ofNat`, `ofList`,
+    `singleton`, `empty`, or `mk_checked` satisfies the 5-bit invariant.
+    This is the `isWord64` lemma requested by the workstream plan.
+    Note: values constructed via raw `.mk` may violate this — callers building
+    `AccessRightSet` directly from `Nat` should use `ofNat` (masked) or
+    `mk_checked` (proof-carrying) instead. -/
+theorem isWord5_of_valid (ars : AccessRightSet) (h : ars.valid) : ars.bits < 2 ^ 5 := h
 
 /-- WS-F5/D2a: Convert rights set to a list (canonical order). -/
 def toList (s : AccessRightSet) : List AccessRight :=
@@ -611,6 +655,10 @@ the flag, so a signal that reads them from the slot in place builds no
 @[inline] def withBadge (cap : Capability) (b : Option SeLe4n.Badge) : Capability :=
   { cap with badgeWord := SeLe4n.Badge.ofOption b, badged := b.isSome }
 
+@[simp] theorem withBadge_badge (cap : Capability) (b : Option SeLe4n.Badge) :
+    (cap.withBadge b).badge = b := by
+  cases b <;> rfl
+
 @[simp] theorem withCNodeGuard_badge (cap : Capability) (g : UInt64) (gs : UInt8) :
     (cap.withCNodeGuard g gs).badge = cap.badge := rfl
 
@@ -643,6 +691,12 @@ the flag, so a signal that reads them from the slot in place builds no
 @[simp] theorem ofWords_target (t : CapTarget) (r : AccessRightSet) (w : SeLe4n.Badge) (b : Bool)
     (m : Option FrameMapping) : (ofWords t r w b m).target = t := by cases m <;> rfl
 
+@[simp] theorem ofWords_rights (t : CapTarget) (r : AccessRightSet) (w : SeLe4n.Badge) (b : Bool)
+    (m : Option FrameMapping) : (ofWords t r w b m).rights = r := by cases m <;> rfl
+
+@[simp] theorem ofWords_mapping (t : CapTarget) (r : AccessRightSet) (w : SeLe4n.Badge) (b : Bool)
+    (m : Option FrameMapping) : (ofWords t r w b m).mapping = m := by cases m <;> rfl
+
 /-- The capability of the given target, rights, badge and mapping. -/
 @[inline] def ofParts (target : CapTarget) (rights : AccessRightSet)
     (badge : Option SeLe4n.Badge) (mapping : Option FrameMapping := none) : Capability :=
@@ -651,9 +705,27 @@ the flag, so a signal that reads them from the slot in place builds no
 @[simp] theorem ofParts_target (t : CapTarget) (r : AccessRightSet) (b : Option SeLe4n.Badge)
     (m : Option FrameMapping) : (ofParts t r b m).target = t := by simp [ofParts]
 
+@[simp] theorem ofParts_rights (t : CapTarget) (r : AccessRightSet) (b : Option SeLe4n.Badge)
+    (m : Option FrameMapping) : (ofParts t r b m).rights = r := by simp [ofParts]
+
 @[simp] theorem ofParts_badge (t : CapTarget) (r : AccessRightSet) (b : Option SeLe4n.Badge)
     (m : Option FrameMapping) : (ofParts t r b m).badge = b := by
   cases b <;> cases m <;> rfl
+
+@[simp] theorem ofParts_mapping (t : CapTarget) (r : AccessRightSet) (b : Option SeLe4n.Badge)
+    (m : Option FrameMapping) : (ofParts t r b m).mapping = m := by simp [ofParts]
+
+/-- Two capabilities are equal exactly when their parts are. -/
+theorem ofParts_inj {t t' : CapTarget} {r r' : AccessRightSet} {b b' : Option SeLe4n.Badge}
+    {m m' : Option FrameMapping} :
+    ofParts t r b m = ofParts t' r' b' m' ↔ t = t' ∧ r = r' ∧ b = b' ∧ m = m' := by
+  constructor
+  · intro h
+    have h1 := congrArg target h; have h2 := congrArg rights h
+    have h3 := congrArg badge h; have h4 := congrArg mapping h
+    simp only [ofParts_target, ofParts_rights, ofParts_badge, ofParts_mapping] at h1 h2 h3 h4
+    exact ⟨h1, h2, h3, h4⟩
+  · rintro ⟨rfl, rfl, rfl, rfl⟩; rfl
 
 /-- A capability of no badge has the `none` badge. -/
 @[simp] theorem badge_of_unbadged (cap : Capability) (h : cap.badged = false) :
@@ -1024,6 +1096,11 @@ def checkBounds (msg : IpcMessage) : Bool :=
 theorem empty_bounded : IpcMessage.empty.bounded := by
   unfold bounded empty maxMessageRegisters
   simp [Array.size]
+
+theorem checkBounds_iff_bounded (msg : IpcMessage) :
+    msg.checkBounds = true ↔ msg.bounded := by
+  unfold checkBounds bounded maxMessageRegisters
+  simp
 
 end IpcMessage
 
@@ -4095,6 +4172,10 @@ theorem Notification.waitHeadCode_eq_zero_iff (n : Notification) :
     cases hc : SeLe4n.ThreadId.ofOptCode n.waitHeadCode with
     | none => exact absurd hc h'
     | some t => rfl
+
+@[simp] theorem Notification.withWaiterAppended_waitTail (n : Notification)
+    (waiter : SeLe4n.ThreadId) : (n.withWaiterAppended waiter).waitTail = some waiter := by
+  simp [Notification.withWaiterAppended, Notification.waitTail]
 
 @[simp] theorem Notification.withWaiterAppended_state (n : Notification)
     (waiter : SeLe4n.ThreadId) : (n.withWaiterAppended waiter).state = .waiting := rfl

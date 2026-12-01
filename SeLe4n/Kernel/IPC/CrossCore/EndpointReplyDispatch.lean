@@ -197,6 +197,13 @@ def replyDonationReturnReplenishCores (st : SystemState) (rid : SeLe4n.ReplyId)
         [determineTargetCore st target]
     | none => []
 
+/-- A frame that heads nothing returns nothing, so there is nothing to migrate. -/
+@[simp] theorem replyDonationReturnReplenishCores_of_no_head (st : SystemState)
+    (rid : SeLe4n.ReplyId) (target : SeLe4n.ThreadId)
+    (h : replyFrameHeadContext? st rid = none) :
+    replyDonationReturnReplenishCores st rid target = [] := by
+  unfold replyDonationReturnReplenishCores; rw [replyFrameHeadHolder?_of_no_head st rid h, h]
+
 /-- On the unheld arm (WS-ZA ZA6.34): the purge's core and the answered
 caller's home, where the pop settles the context it hands over. -/
 theorem replyDonationReturnReplenishCores_of_unheld (st : SystemState) (rid : SeLe4n.ReplyId)
@@ -433,6 +440,32 @@ theorem applyReplyDonationOnCore_ok_decompose
         obtain ⟨n, hRes, hPop⟩ := returnDonatedSchedContextResolved_ok_decompose hR
         exact Or.inr (Or.inl ⟨scId, holderVtid, n, st', rfl, hRes, hPop, (Except.ok.inj h).symm⟩)
 
+/-- **WS-RR RR8.12 Cut C3a (the licence)**: a successful return whose frame heads a
+context **is** the pop, then the settle of that context on the destination it was
+handed (WS-ZA ZA6.33), then the holder's deschedule at its placement — so a
+footprint declaring `replyDonationReturnReplenishCores` names the settle's own
+cores, not a proxy for them.  Where the recipient holds a context of its own the
+return is the held pop instead, which settles nothing. -/
+theorem applyReplyDonationOnCore_ok_settles (st st'' : SystemState) (rid : SeLe4n.ReplyId)
+    (targetVtid : SeLe4n.ValidThreadId) (ownerHome : CoreId)
+    (scId : SeLe4n.SchedContextId) (holder : SeLe4n.ThreadId)
+    (hHead : replyFrameHeadHolder? st rid = some (scId, holder))
+    {keep : Bool} {executingCore : CoreId}
+    (h : applyReplyDonationOnCore st rid targetVtid ownerHome keep executingCore = .ok st'') :
+    (∃ st' newOwner?, returnDonatedSchedContext st holder scId
+        targetVtid.val newOwner? = .ok st' ∧
+      st'' = descheduleReturnedHolder keep executingCore
+        (SchedContextOps.settleReturnedContext st' ownerHome scId) holder) ∨
+    ∃ newOwner?, keepDonatedSchedContext st holder scId newOwner? = .ok st'' := by
+  rcases applyReplyDonationOnCore_ok_decompose st st'' rid targetVtid ownerHome h with
+    ⟨hNone, _⟩ | ⟨scId', holderVtid, n, st', hHead', _, hRet, hEq⟩ |
+      ⟨scId', holderVtid, n, hHead', -, -, hK⟩
+  · exact absurd (hHead.symm.trans hNone) (by simp)
+  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hHead'.symm.trans hHead))
+    exact .inl ⟨st', n, hRet, hEq⟩
+  · obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj (hHead'.symm.trans hHead))
+    exact .inr ⟨n, hK⟩
+
 /-- WS-ZA ZA6.33: the return keeps every release link, so the settle's purge
 reads the core the **pre**-state's link names — what lets a footprint resolved
 before the transition name it. -/
@@ -492,6 +525,35 @@ theorem returnUnheldSchedContext_getTcb?_placement_eq {st st' : SystemState}
         rw [(SystemState.getTcb?_eq_some_iff _ _ _).mpr
           (tBwd _ t e ((SystemState.getTcb?_eq_some_iff _ _ _).mp h2))] at h1
         cases h1
+
+/-- **The unheld pop plus its settle restores replenish-queue affinity**: the
+pop writes no replenish queue and no placement, and binds the context to
+`owner`, whose home is `ownerHome`, where the settle places it. -/
+theorem returnUnheldSchedContext_settle_preserves_replenishQueueAffinityConsistent_smp
+    {st st' : SystemState} {scId : SeLe4n.SchedContextId} {owner : SeLe4n.ThreadId}
+    {newOwner? : Option SeLe4n.ThreadId} {ownerHome : CoreId}
+    (hObjInv : st.objects.invExt) (hRef : st.releaseQueueRefined)
+    (hCons : replenishQueueAffinityConsistent_smp st)
+    (hOwner : determineTargetCore st owner = ownerHome)
+    (hRet : returnUnheldSchedContext st scId owner newOwner? = .ok st') :
+    replenishQueueAffinityConsistent_smp
+      (SchedContextOps.settleReturnedContext st' ownerHome scId) := by
+  have hHomeEq : ∀ tid, determineTargetCore st' tid = determineTargetCore st tid := fun tid =>
+    determineTargetCore_congr st st' tid
+      (TCB.map_cpuAffinity_of_placement (returnUnheldSchedContext_getTcb?_placement_eq hObjInv hRet tid))
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, cBwd, _⟩ :=
+    returnUnheldSchedContext_objects hObjInv hRet
+  refine settleReturnedContext_preserves_affinityConsistent_smp st' ownerHome scId
+    ((returnUnheldSchedContext_releaseStateAgree hObjInv hRet).refined hRef)
+    (fun sc hSc t hB => ?_) (fun c' s0 t0 hs hMem sc hSc t hB => ?_)
+  · rw [returnUnheldSchedContext_boundThread hObjInv hRet sc hSc] at hB; cases hB
+    rw [hHomeEq]; exact hOwner
+  · rw [returnUnheldSchedContext_replenishQueueOnCore hRet] at hMem
+    have hSc0 : st.getSchedContext? s0 = some sc :=
+      (SystemState.getSchedContext?_eq_some_iff _ _ _).mpr
+        (cBwd _ sc (fun e => hs (SeLe4n.SchedContextId.toObjId_injective _ _ e))
+          ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hSc))
+    rw [hHomeEq]; exact hCons c' s0 t0 hMem sc hSc0 t hB
 
 /-- **WS-RR RR8.12 Cut C3a (frame)**: and where the frame heads nothing the return
 writes no replenish queue, because it writes nothing at all. -/
@@ -629,6 +691,112 @@ theorem applyReplyDonationOnCore_objects_frame
 
 -- ============================================================================
 -- §1b  WS-RR RR2.9 — the reply path preserves the SM5.H affinity invariant
+-- ============================================================================
+
+/-- WS-RR RR2.9 / WS-RR RR2.20: **the donation return plus its settle restores
+replenish-queue affinity consistency on every core** (the settle replaced the
+replenishment migration at WS-ZA ZA6.33).
+
+The substance of both reply-side donation arms, factored out because two live
+paths perform exactly this pair: `applyReplyDonationOnCore` (which follows it
+with a deschedule) and `replyRecvPopDonation` (which does not, because the
+recorded server may immediately rendezvous with a queued `Call` -- the
+deschedule is `replyRecvPostReceiveDonation`'s, once the receive leg has said
+whether anything did).
+
+The return rebinds exactly one SchedContext — from the replier back to the
+original owner — and writes no replenish queue, no other SchedContext and no
+home core, so the invariant holds off the returned context; the settle purges
+that context's entries (refined queues hold them on the core its own link names)
+and places it on `ownerHome`, the home of the thread the return bound it to
+(`returnDonatedSchedContext_post_boundThread`). -/
+theorem returnDonatedSchedContext_settle_preserves_replenishQueueAffinityConsistent_smp
+    (st st' : SystemState) (replier : SeLe4n.ThreadId)
+    (scId : SeLe4n.SchedContextId) (owner : SeLe4n.ThreadId)
+    (ownerHome : CoreId)
+    (hObjInv : st.objects.invExt) (hRef : st.releaseQueueRefined)
+    (hCons : replenishQueueAffinityConsistent_smp st)
+    (hOwner : determineTargetCore st owner = ownerHome)
+    (newOwner? : Option SeLe4n.ThreadId)
+    (hRet : returnDonatedSchedContext st replier scId owner newOwner? = .ok st') :
+    replenishQueueAffinityConsistent_smp
+      (SchedContextOps.settleReturnedContext st' ownerHome scId) := by
+  have hSched :=
+    returnDonatedSchedContext_scheduler_eq st st' replier scId owner newOwner? hRet
+  have hHomeEq : ∀ tid, determineTargetCore st' tid = determineTargetCore st tid := fun tid =>
+    determineTargetCore_congr st st' tid
+      (TCB.map_cpuAffinity_of_placement (returnDonatedSchedContext_getTcb?_placement_eq st st'
+        replier scId owner hObjInv newOwner? hRet tid))
+  obtain ⟨scPost, hScPost, hScPostBound⟩ :=
+    returnDonatedSchedContext_post_boundThread st st' replier scId owner hObjInv newOwner? hRet
+  refine settleReturnedContext_preserves_affinityConsistent_smp st' ownerHome scId
+    ((returnDonatedSchedContext_releaseStateAgree hObjInv hRet).refined hRef)
+    (fun sc hSc t hB => ?_) (fun c' s0 t0 hs hMem sc hSc t hB => ?_)
+  · rw [hScPost] at hSc; cases hSc
+    rw [hScPostBound] at hB; cases hB
+    rw [hHomeEq]; exact hOwner
+  · have hQ : st'.scheduler.replenishQueueOnCore c' = st.scheduler.replenishQueueOnCore c' := by
+      rw [hSched]; rfl
+    rw [hQ] at hMem
+    rw [returnDonatedSchedContext_getSchedContext?_ne st st' replier scId s0 owner hs hObjInv
+      newOwner? hRet] at hSc
+    rw [hHomeEq]
+    exact hCons c' s0 t0 hMem sc hSc t hB
+
+/-- WS-RR RR2.9: **the cross-core donation return restores replenish-queue
+affinity consistency on every core** — the mirror of RR2.3's call-path theorem,
+and the reason the return settles its context (WS-ZA ZA6.33; the RR2.8
+migration before it).
+
+Two facts compose.  The substance is the shared return-plus-settle lemma
+above, whose confinement step is derived rather than assumed because RR2.8's
+`sc.boundThread = some serverTid` guard makes success witness the pre-state
+binding (`returnDonatedSchedContext_ok_implies_sc_bound`) — the same role
+`donateSchedContext`'s long-standing AUD-3b guard plays on the call side, and
+the reason the guards had to be symmetric before either theorem could be
+unconditional.  The final deschedule is then invisible to the invariant:
+`descheduleAtPlacement` writes a run queue and a current slot, never a replenish
+queue and never an object — at either of its branches, which is why both frames
+are proved at the step rather than per core here.
+
+The destination is the answered caller's home (`hOwnerHome`); the source needs
+no hypothesis since the settle purges off the context's own link. -/
+theorem applyReplyDonationOnCore_preserves_replenishQueueAffinityConsistent_smp
+    (st st'' : SystemState) (rid : SeLe4n.ReplyId) (targetVtid : SeLe4n.ValidThreadId)
+    (ownerHome : CoreId)
+    (hObjInv : st.objects.invExt) (hRef : st.releaseQueueRefined)
+    (hCons : replenishQueueAffinityConsistent_smp st)
+    (hOwnerHome : ∀ scId holder,
+        replyFrameHeadHolder? st rid = some (scId, holder) →
+        determineTargetCore st targetVtid.val = ownerHome)
+    (hUnheldHome : ∀ scId, replyFrameHeadHolder? st rid = none →
+        replyFrameHeadContext? st rid = some scId → determineTargetCore st targetVtid.val = ownerHome)
+    {keep : Bool} {executingCore : CoreId}
+    (h : applyReplyDonationOnCore st rid targetVtid ownerHome keep executingCore = .ok st'') :
+    replenishQueueAffinityConsistent_smp st'' := by
+  rcases applyReplyDonationOnCore_ok_decompose st st'' rid targetVtid ownerHome h with ⟨hNoH, hPop⟩ | ⟨scId, holderVtid, n, st', hRes, _, hRet, hEq⟩ | ⟨_, _, _, -, -, -, hK⟩
+  rotate_right
+  · exact keepDonatedSchedContext_preserves_replenishQueueAffinityConsistent_smp hObjInv hCons hK
+  · rcases popUnheldReplyHead_objects_frame hPop with ⟨_, rfl⟩ | ⟨scId, n, st1, hH, _, hP, rfl⟩ |
+        ⟨_, _, -, -, hS⟩
+    · exact hCons
+    rotate_left
+    · have F := SchedLinkFrame.severUnheldSchedContext hObjInv hS
+      exact replenishQueueAffinityConsistent_smp_of_frame F.binding F.aux F.replenish hCons
+    · exact returnUnheldSchedContext_settle_preserves_replenishQueueAffinityConsistent_smp
+        hObjInv hRef hCons (hUnheldHome scId hNoH hH) hP
+  · rw [hEq]
+    -- The deschedule is a frame for the invariant; the substance is the settle.
+    intro c
+    exact (replenishQueueAffinityConsistentOnCore_frame
+        (descheduleReturnedHolder_replenishQueueOnCore _ _ _ _ _)
+        (descheduleReturnedHolder_objectsAgreeOffRunLinks _ _ _ _)).mpr
+      (returnDonatedSchedContext_settle_preserves_replenishQueueAffinityConsistent_smp
+        st st' holderVtid.val scId targetVtid.val
+        ownerHome hObjInv hRef hCons (hOwnerHome scId holderVtid.val hRes) n hRet c)
+
+-- ============================================================================
+-- §2  SM6.C.3 — Donation-chain lock-set extension
 -- ============================================================================
 
 -- ============================================================================
@@ -1134,6 +1302,75 @@ def endpointReplyDispatchReplenishCores (replier target : SeLe4n.ThreadId) (msg 
               | .error _ => []
               | .ok _ => replyDonationReturnReplenishCores st1 rid target
 
+/-- The segment once the dispatch has reached its return: the return's own pair at
+the reply leg's post-state.  The one unfolding every consumer reads. -/
+theorem endpointReplyDispatchReplenishCores_eq_of_return (replier target : SeLe4n.ThreadId)
+    (msg : IpcMessage) (executingCore : CoreId) (st st1 st2 : SystemState)
+    (sgi : Option (CoreId × SgiKind)) (expected : SeLe4n.ThreadId)
+    (expectedV : SeLe4n.ValidThreadId) (rid : SeLe4n.ReplyId)
+    (targetV : SeLe4n.ValidThreadId)
+    (hReply : endpointReplyOnCore replier target msg executingCore st = (st1, .ok sgi))
+    (hSrv : recordedReplyServer? st target = some expected)
+    (hEV : SeLe4n.ThreadId.toValid? expected = some expectedV)
+    (hRid : answeredReplyObject? st target = some rid)
+    (hTV : SeLe4n.ThreadId.toValid? target = some targetV)
+    (hRet : applyReplyDonationOnCore st1 rid targetV
+      (determineTargetCore st1 target) = .ok st2) :
+    endpointReplyDispatchReplenishCores replier target msg executingCore st
+      = replyDonationReturnReplenishCores st1 rid target := by
+  unfold endpointReplyDispatchReplenishCores
+  simp only [hReply, hSrv, hEV, hRid, hTV, hRet]
+
+/-- Where the answered frame heads no context — no frame at all, or a frame with
+no `.head` link at the state the pop reads it — the segment is empty on every arm,
+whatever the dispatch's other readings answered. -/
+theorem endpointReplyDispatchReplenishCores_of_no_head (replier target : SeLe4n.ThreadId)
+    (msg : IpcMessage) (executingCore : CoreId) (st st1 : SystemState)
+    (sgi : Option (CoreId × SgiKind))
+    (hReply : endpointReplyOnCore replier target msg executingCore st = (st1, .ok sgi))
+    (hNoHead : ∀ rid, answeredReplyObject? st target = some rid →
+      replyFrameHeadContext? st1 rid = none) :
+    endpointReplyDispatchReplenishCores replier target msg executingCore st = [] := by
+  unfold endpointReplyDispatchReplenishCores
+  simp only [hReply]
+  cases hSrv : recordedReplyServer? st target with
+  | none =>
+    simp only []
+    cases hRid : answeredReplyObject? st target with
+    | none => rfl
+    | some rid =>
+      simp only []
+      cases hTV : SeLe4n.ThreadId.toValid? target with
+      | none => rfl
+      | some targetV =>
+        simp only []
+        cases hRet : applyReplyDonationOnCore st1 rid targetV
+            (determineTargetCore st1 target) with
+        | error e => rfl
+        | ok st2 =>
+          simp only []
+          exact replyDonationReturnReplenishCores_of_no_head st1 rid target (hNoHead rid hRid)
+  | some expected =>
+    simp only []
+    cases hEV : SeLe4n.ThreadId.toValid? expected with
+    | none => rfl
+    | some _ =>
+      simp only []
+      cases hRid : answeredReplyObject? st target with
+      | none => rfl
+      | some rid =>
+        simp only []
+        cases hTV : SeLe4n.ThreadId.toValid? target with
+        | none => rfl
+        | some targetV =>
+          simp only []
+          cases hRet : applyReplyDonationOnCore st1 rid targetV
+              (determineTargetCore st1 target) with
+          | error e => rfl
+          | ok st2 =>
+            simp only []
+            exact replyDonationReturnReplenishCores_of_no_head st1 rid target (hNoHead rid hRid)
+
 /-- **WS-RR RR8.12 Cut C3a**: the scheduler-domain footprint of the live `.reply`
 dispatch — the object-store table write lock, the run-queue write locks of every
 core the dispatch writes (the answered caller's home, the holder's placement when
@@ -1170,6 +1407,269 @@ def schedLockSet_endpointReplyOnCore (replier target : SeLe4n.ThreadId) (msg : I
 -- No `_write_only` / `_pairwise_le` restatement here, and that is deliberate: both
 -- are `schedFootprintOfCores_write_only` / `_pairwise_le` applied to this
 -- footprint's own arguments, so a consumer reaches for the shared lemma directly.
+
+/-- **WS-RR RR8.12 Cut C3a**: whenever the dispatch commits, the answered caller's
+home core is a run-queue write member — it is the head of the arm's own write set
+on both committing arms, since the reply leg wakes the caller there. -/
+theorem schedLockSet_endpointReplyOnCore_contains_target_runQueue_write
+    {keep : Bool}
+    (replier target : SeLe4n.ThreadId) (msg : IpcMessage) (executingCore : CoreId)
+    (st st' : SystemState) (sgi : Option (CoreId × SgiKind))
+    (hDisp : endpointReplyCrossCoreDispatch replier target msg executingCore st keep
+      = (st', .ok sgi)) :
+    (LockKey.runQueue (determineTargetCore st target), Concurrency.AccessMode.write)
+      ∈ schedLockSet_endpointReplyOnCore replier target msg executingCore st := by
+  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr ?_
+  unfold endpointReplyCrossCoreDispatch at hDisp
+  unfold endpointReplyDispatchWriteSet
+  cases hRep : endpointReplyOnCore replier target msg executingCore st with
+  | mk st1 res =>
+    rw [hRep] at hDisp
+    cases res with
+    | error e => simp at hDisp
+    | ok replySgi? =>
+      simp only [] at hDisp ⊢
+      cases hSrv : recordedReplyServer? st target with
+      | none =>
+        rw [hSrv] at hDisp
+        simp only [] at hDisp ⊢
+        cases hRid : answeredReplyObject? st target with
+        | none => simp
+        | some rid =>
+          rw [hRid] at hDisp
+          simp only [] at hDisp ⊢
+          cases hTV : SeLe4n.ThreadId.toValid? target with
+          | none => rw [hTV] at hDisp; simp at hDisp
+          | some targetV =>
+            rw [hTV] at hDisp
+            simp only [] at hDisp ⊢
+            cases hRet : applyReplyDonationOnCore st1 rid targetV
+                (determineTargetCore st1 target) keep executingCore with
+            | error e => rw [hRet] at hDisp; simp at hDisp
+            | ok st2 =>
+              have hB := applyReplyDonationOnCore_toBool_keep st1 rid targetV
+                (determineTargetCore st1 target) keep executingCore
+              cases hR0 : applyReplyDonationOnCore st1 rid targetV (determineTargetCore st1 target)
+              · rw [hRet, hR0] at hB; cases hB
+              · simp
+      | some expected =>
+        rw [hSrv] at hDisp
+        simp only [] at hDisp ⊢
+        cases hEV : SeLe4n.ThreadId.toValid? expected with
+        | none => rw [hEV] at hDisp; simp at hDisp
+        | some _ =>
+          rw [hEV] at hDisp
+          simp only [] at hDisp ⊢
+          cases hRid : answeredReplyObject? st target with
+          | none => simp
+          | some rid =>
+            rw [hRid] at hDisp
+            simp only [] at hDisp ⊢
+            cases hTV : SeLe4n.ThreadId.toValid? target with
+            | none => rw [hTV] at hDisp; simp at hDisp
+            | some targetV =>
+              rw [hTV] at hDisp
+              simp only [] at hDisp ⊢
+              cases hRet : applyReplyDonationOnCore st1 rid targetV
+                  (determineTargetCore st1 target) keep executingCore with
+              | error e => rw [hRet] at hDisp; simp at hDisp
+              | ok st2 =>
+                have hB := applyReplyDonationOnCore_toBool_keep st1 rid targetV
+                  (determineTargetCore st1 target) keep executingCore
+                cases hR0 : applyReplyDonationOnCore st1 rid targetV
+                    (determineTargetCore st1 target)
+                · rw [hRet, hR0] at hB; cases hB
+                · simp
+
+/-- **WS-RR RR8.12 Cut C3a (coverage, the deschedule)**: on the returning arm the
+footprint names the run-queue write lock of every core the pop's deschedule may
+write — `replyDonationDescheduleCores`, the holder's placement at the reply leg's
+post-state, read through the same trigger the step deschedules through. -/
+theorem schedLockSet_endpointReplyOnCore_covers_deschedule (replier target : SeLe4n.ThreadId)
+    (msg : IpcMessage) (executingCore : CoreId) (st st1 st2 : SystemState)
+    (sgi : Option (CoreId × SgiKind)) (expected : SeLe4n.ThreadId)
+    (expectedV : SeLe4n.ValidThreadId) (rid : SeLe4n.ReplyId)
+    (targetV : SeLe4n.ValidThreadId) (c : CoreId)
+    (hReply : endpointReplyOnCore replier target msg executingCore st = (st1, .ok sgi))
+    (hSrv : recordedReplyServer? st target = some expected)
+    (hEV : SeLe4n.ThreadId.toValid? expected = some expectedV)
+    (hRid : answeredReplyObject? st target = some rid)
+    (hTV : SeLe4n.ThreadId.toValid? target = some targetV)
+    (hRet : applyReplyDonationOnCore st1 rid targetV
+      (determineTargetCore st1 target) = .ok st2)
+    (hPlaced : c ∈ replyDonationDescheduleCores st1 rid) :
+    (LockKey.runQueue c, Concurrency.AccessMode.write)
+      ∈ schedLockSet_endpointReplyOnCore replier target msg executingCore st := by
+  refine (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr ?_
+  unfold endpointReplyDispatchWriteSet
+  simp only [hReply, hSrv, hEV, hRid, hTV, hRet]
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
+  exact Or.inl (Or.inr hPlaced)
+
+/-- **WS-RR RR8.12 Cut C3a (coverage, the settle)**: on the returning arm the
+footprint covers the replenish-queue write lock of every core the return's settle
+writes (WS-ZA ZA6.33) — the segment *is* `replyDonationReturnReplenishCores` there
+(`applyReplyDonationOnCore_ok_settles` is the licence that those are the settle's
+own cores).  Stated without a placement, because the settle happens whether or
+not the holder sits on a core. -/
+theorem schedLockSet_endpointReplyOnCore_covers_settle (replier target : SeLe4n.ThreadId)
+    (msg : IpcMessage) (executingCore : CoreId) (st st1 st2 : SystemState)
+    (sgi : Option (CoreId × SgiKind)) (expected : SeLe4n.ThreadId)
+    (expectedV : SeLe4n.ValidThreadId) (rid : SeLe4n.ReplyId)
+    (targetV : SeLe4n.ValidThreadId)
+    (hReply : endpointReplyOnCore replier target msg executingCore st = (st1, .ok sgi))
+    (hSrv : recordedReplyServer? st target = some expected)
+    (hEV : SeLe4n.ThreadId.toValid? expected = some expectedV)
+    (hRid : answeredReplyObject? st target = some rid)
+    (hTV : SeLe4n.ThreadId.toValid? target = some targetV)
+    (hRet : applyReplyDonationOnCore st1 rid targetV
+      (determineTargetCore st1 target) = .ok st2) :
+    ∀ c ∈ replyDonationReturnReplenishCores st1 rid target,
+      (LockKey.replenishQueue c, Concurrency.AccessMode.write)
+        ∈ schedLockSet_endpointReplyOnCore replier target msg executingCore st := by
+  intro c hc
+  have hSeg := endpointReplyDispatchReplenishCores_eq_of_return replier target msg executingCore
+    st st1 st2 sgi expected expectedV rid targetV hReply hSrv hEV hRid hTV hRet
+  refine (mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mpr ?_
+  rw [hSeg]; exact hc
+
+/-- **WS-RR RR8.12 Cut C3a (coverage, the RR2.10 shape)**: with the holder placed
+on a core, the footprint covers the RR2.10 donation-return footprint
+`applyReplyDonationOnCoreLockSet` at the resolved cores member for member —
+the deschedule's run-queue lock and the settle's replenish-queue locks —
+which is the relation `endpointReplyCrossCoreDispatchLockSet_covers_donation`
+states for the parametric form. -/
+theorem schedLockSet_endpointReplyOnCore_covers_donation (replier target : SeLe4n.ThreadId)
+    (msg : IpcMessage) (executingCore : CoreId) (st st1 st2 : SystemState)
+    (sgi : Option (CoreId × SgiKind)) (expected : SeLe4n.ThreadId)
+    (expectedV : SeLe4n.ValidThreadId) (rid : SeLe4n.ReplyId)
+    (targetV : SeLe4n.ValidThreadId) (c : CoreId)
+    (hReply : endpointReplyOnCore replier target msg executingCore st = (st1, .ok sgi))
+    (hSrv : recordedReplyServer? st target = some expected)
+    (hEV : SeLe4n.ThreadId.toValid? expected = some expectedV)
+    (hRid : answeredReplyObject? st target = some rid)
+    (hTV : SeLe4n.ThreadId.toValid? target = some targetV)
+    (hRet : applyReplyDonationOnCore st1 rid targetV
+      (determineTargetCore st1 target) = .ok st2)
+    (hPlaced : c ∈ replyDonationDescheduleCores st1 rid) :
+    ∀ p ∈ applyReplyDonationOnCoreLockSet c (replyDonationReturnReplenishCores st1 rid target),
+      p ∈ schedLockSet_endpointReplyOnCore replier target msg executingCore st := by
+  have hSeg := endpointReplyDispatchReplenishCores_eq_of_return replier target msg executingCore
+    st st1 st2 sgi expected expectedV rid targetV hReply hSrv hEV hRid hTV hRet
+  unfold applyReplyDonationOnCoreLockSet schedLockSet_endpointReplyOnCore
+  rw [hSeg]
+  refine schedFootprintOfCores_subset (fun c' hc' => ?_) (fun _ h => h)
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc'
+  subst hc'
+  unfold endpointReplyDispatchWriteSet
+  simp only [hReply, hSrv, hEV, hRid, hTV, hRet]
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
+  exact Or.inl (Or.inr hPlaced)
+
+/-- **WS-RR RR8.12 Cut C3a (the empty segment, footprint side)**: where the
+answered frame heads no context the footprint names no replenish-queue lock —
+over-declaring is sound and not free (SM8.D's CC-5), and
+`endpointReplyCrossCoreDispatch_replenishQueueOnCore_of_no_head` is the licence that
+the transition writes none there either. -/
+theorem schedLockSet_endpointReplyOnCore_no_replenishQueue_of_no_head
+    (replier target : SeLe4n.ThreadId) (msg : IpcMessage) (executingCore : CoreId)
+    (st st1 : SystemState) (sgi : Option (CoreId × SgiKind))
+    (hReply : endpointReplyOnCore replier target msg executingCore st = (st1, .ok sgi))
+    (hNoHead : ∀ rid, answeredReplyObject? st target = some rid →
+      replyFrameHeadContext? st1 rid = none) (c : CoreId) :
+    (LockKey.replenishQueue c, Concurrency.AccessMode.write)
+      ∉ schedLockSet_endpointReplyOnCore replier target msg executingCore st := by
+  intro hMem
+  have := (mem_schedFootprintOfCores_replenishQueue_iff _ _ c).mp hMem
+  rw [endpointReplyDispatchReplenishCores_of_no_head replier target msg executingCore st st1 sgi
+    hReply hNoHead] at this
+  simp at this
+
+/-- **WS-RR RR8.12 Cut C3a (the empty segment, transition side)**: and where the
+answered frame heads no context the live dispatch writes no replenish queue — the
+reply leg never does (`endpointReplyOnCore_replenishQueueOnCore`), the return is
+the identity there (`applyReplyDonationOnCore_replenishQueueOnCore_of_no_head`), and
+the reversion re-buckets run queues alone
+(`propagatePipChainCrossCore_replenishQueueOnCore`).  The refusal arms commit
+nothing.  So the empty segment is exact, not merely narrow. -/
+theorem endpointReplyCrossCoreDispatch_replenishQueueOnCore_of_no_head
+    {keep : Bool}
+    (replier target : SeLe4n.ThreadId) (msg : IpcMessage) (executingCore : CoreId)
+    (st st1 stDisp : SystemState) (sgi : Option (CoreId × SgiKind))
+    (res : Except KernelError (Option (CoreId × SgiKind)))
+    (hReply : endpointReplyOnCore replier target msg executingCore st = (st1, .ok sgi))
+    (hNoHead : ∀ rid, answeredReplyObject? st target = some rid →
+      replyFrameHeadContext? st1 rid = none)
+    (hDisp : endpointReplyCrossCoreDispatch replier target msg executingCore st keep
+      = (stDisp, res))
+    (c : CoreId) :
+    stDisp.scheduler.replenishQueueOnCore c = st.scheduler.replenishQueueOnCore c := by
+  have hLeg : st1.scheduler.replenishQueueOnCore c = st.scheduler.replenishQueueOnCore c := by
+    have h := endpointReplyOnCore_replenishQueueOnCore replier target msg executingCore st c
+    rw [hReply] at h
+    exact h
+  unfold endpointReplyCrossCoreDispatch at hDisp
+  simp only [hReply] at hDisp
+  cases hSrv : recordedReplyServer? st target with
+  | none =>
+    rw [hSrv] at hDisp; simp only [] at hDisp
+    cases hRid : answeredReplyObject? st target with
+    | none =>
+      rw [hRid] at hDisp; simp only [] at hDisp
+      rw [← (Prod.mk.inj hDisp).1]; exact hLeg
+    | some rid =>
+      rw [hRid] at hDisp; simp only [] at hDisp
+      cases hTV : SeLe4n.ThreadId.toValid? target with
+      | none =>
+        rw [hTV] at hDisp; simp only [] at hDisp
+        rw [← (Prod.mk.inj hDisp).1]
+      | some targetV =>
+        rw [hTV] at hDisp; simp only [] at hDisp
+        cases hRet : applyReplyDonationOnCore st1 rid targetV
+            (determineTargetCore st1 target) keep executingCore with
+        | error e =>
+          rw [hRet] at hDisp; simp only [] at hDisp
+          rw [← (Prod.mk.inj hDisp).1]
+        | ok st2 =>
+          rw [hRet] at hDisp; simp only [] at hDisp
+          rw [← (Prod.mk.inj hDisp).1,
+            applyReplyDonationOnCore_replenishQueueOnCore_of_no_head st1 st2 rid targetV _
+              (hNoHead rid hRid) hRet c]
+          exact hLeg
+  | some expected =>
+    rw [hSrv] at hDisp; simp only [] at hDisp
+    cases hEV : SeLe4n.ThreadId.toValid? expected with
+    | none =>
+      rw [hEV] at hDisp; simp only [] at hDisp
+      rw [← (Prod.mk.inj hDisp).1]
+    | some _ =>
+      rw [hEV] at hDisp; simp only [] at hDisp
+      cases hRid : answeredReplyObject? st target with
+      | none =>
+        rw [hRid] at hDisp; simp only [] at hDisp
+        rw [← (Prod.mk.inj hDisp).1,
+          PriorityInheritance.propagatePipChainCrossCore_replenishQueueOnCore]
+        exact hLeg
+      | some rid =>
+        rw [hRid] at hDisp; simp only [] at hDisp
+        cases hTV : SeLe4n.ThreadId.toValid? target with
+        | none =>
+          rw [hTV] at hDisp; simp only [] at hDisp
+          rw [← (Prod.mk.inj hDisp).1]
+        | some targetV =>
+          rw [hTV] at hDisp; simp only [] at hDisp
+          cases hRet : applyReplyDonationOnCore st1 rid targetV
+              (determineTargetCore st1 target) keep executingCore with
+          | error e =>
+            rw [hRet] at hDisp; simp only [] at hDisp
+            rw [← (Prod.mk.inj hDisp).1]
+          | ok st2 =>
+            rw [hRet] at hDisp; simp only [] at hDisp
+            rw [← (Prod.mk.inj hDisp).1,
+              PriorityInheritance.propagatePipChainCrossCore_replenishQueueOnCore,
+              applyReplyDonationOnCore_replenishQueueOnCore_of_no_head st1 st2 rid targetV _
+                (hNoHead rid hRid) hRet c]
+            exact hLeg
 
 /-- **WS-RR RR8.12 Cut C6c: the `.reply` dispatch's exactness frame.**
 

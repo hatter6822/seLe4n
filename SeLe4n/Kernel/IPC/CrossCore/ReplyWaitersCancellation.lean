@@ -217,4 +217,15 @@ theorem cancelIpcBlockingMigrated_replyViews_eq (victim : SeLe4n.ThreadId) (tcb 
   rcases cancelIpcBlockingMigrated_cases victim tcb st with h | ⟨_, _, _, _, h⟩ <;> rw [h]
   exact settleReturnedContext_replyViews_eq _ _ _
 
+/-- **The per-core cancellation keeps the reply-waiter queues consistent.** -/
+theorem cancelIpcBlockingOnCore_preserves_replyWaitersConsistent (victim : SeLe4n.ThreadId)
+    (tcb : TCB) (c : CoreId) (st : SystemState) (hT : st.getTcb? victim = some tcb)
+    (hInv : st.objects.invExt) (hC : st.replyWaitersConsistent) :
+    (cancelIpcBlockingOnCore victim tcb c st).1.replyWaitersConsistent := by
+  refine replyWaitersConsistent.of_views ?_
+    (cancelIpcBlocking_preserves_replyWaitersConsistent st victim tcb hT hInv hC)
+  unfold cancelIpcBlockingOnCore cancelIpcBlockingReclaimed
+  rw [descheduleThread_state_eq, descheduleAtPlacement_replyViews_eq,
+    descheduleUnboundHolder_replyViews_eq, cancelIpcBlockingMigrated_replyViews_eq]
+
 end SeLe4n.Kernel

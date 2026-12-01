@@ -206,6 +206,11 @@ def interruptEntryStep (st : SystemState) (coreId intId : UInt64) :
 
 /-! ### The step's shape -/
 
+/-- An id naming no core enters nothing. -/
+theorem interruptEntryStep_invalid_core (st : SystemState) (coreId intId : UInt64)
+    (h : Concurrency.coreIdOfUInt64? coreId = none) : interruptEntryStep st coreId intId = st := by
+  simp [interruptEntryStep, h]
+
 /-- A line that is no device line enters nothing. -/
 theorem interruptEntryStep_not_device (st : SystemState) (coreId intId : UInt64)
     (h : Architecture.deviceInterruptLine st intId.toNat = false) :

@@ -250,6 +250,17 @@ theorem getSchedContext? (scId : SeLe4n.SchedContextId) :
   · rw [ht, ht']
   · rw [hs, hs']; exact congrArg some e
 
+theorem getSchedContext?_some {s : SeLe4n.SchedContextId} {sc : SchedContext}
+    (hs : st.getSchedContext? s = some sc) :
+    ∃ sc', st'.getSchedContext? s = some sc' ∧ sc'.withoutRelease = sc.withoutRelease :=
+  SchedContext.map_withoutRelease_some (h.getSchedContext? s) hs
+
+theorem getSchedContext?_some' {s : SeLe4n.SchedContextId} {sc' : SchedContext}
+    (hs : st'.getSchedContext? s = some sc') :
+    ∃ sc, st.getSchedContext? s = some sc ∧ sc'.withoutRelease = sc.withoutRelease := by
+  obtain ⟨sc, e, hw⟩ := SchedContext.map_withoutRelease_some (h.getSchedContext? s).symm hs
+  exact ⟨sc, e, hw.symm⟩
+
 /-- Reply objects read the same in both stores. -/
 theorem getReply? (rid : SeLe4n.ReplyId) : st'.getReply? rid = st.getReply? rid := by
   unfold SystemState.getReply?

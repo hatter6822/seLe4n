@@ -209,4 +209,304 @@ def revokedLocalSlot (cnodeId : SeLe4n.ObjId) (cn : CNode) (sourceSlot : SeLe4n.
   ref.cnode = cnodeId ∧ ∃ c, cn.lookup ref.slot = some c ∧
     CNode.revokeTargetLocalKeeps sourceSlot target ref.slot c = false
 
+/-- **Detaching every sibling the local revoke empties restores the structural
+capability invariants**: each step writes only the tree, by a splice, which
+keeps it acyclic, names no new slot and takes its own slot out; so once every
+emptied slot is detached the tree is complete again. -/
+theorem detachRevokedSlots_preserves (st : SystemState) (cnodeId : SeLe4n.ObjId)
+    (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
+    (hComp : cdtCompletenessOff st (revokedLocalSlot cnodeId cn sourceSlot target))
+    (hAcyc : cdtAcyclicity st) (hDepth : cnodeCapGeometry st)
+    (hObjInv : st.objects.invExt) (hLinks : cdtLinksAgree st)
+    (hIn : ∀ r, st.cdt.mentions r → st.slotInObject r)
+    (cap₀ : SlotRef → Option Capability)
+    (hShape : SystemState.TreeShapeOver st.cdt cap₀ st.objectPresent st.getUntyped? (fun _ => False))
+    (hSub : ∀ r, st.slotCapAt r ≠ none → st.slotCapAt r = cap₀ r)
+    (hOrig : ∀ s c, cn.lookup s = some c →
+      CNode.revokeTargetLocalKeeps sourceSlot target s c = false → cap₀ ⟨cnodeId, s⟩ = some c)
+    (hGone : ∀ s c, cn.lookup s = some c → CNode.revokeTargetLocalKeeps sourceSlot target s c = false →
+      st.slotCapAt ⟨cnodeId, s⟩ = none) :
+    let st' := detachRevokedSlots st cnodeId cn sourceSlot target
+    cdtCompleteness st' ∧ cdtAcyclicity st' ∧
+      cnodeCapGeometry st' ∧ st'.objects.invExt ∧ cdtLinksAgree st' ∧
+      SystemState.CapTreeShape st' := by
+  classical
+  -- The shape is carried over the pre-revoke reading of every slot the tree
+  -- still names (`cap₀`): an emptied slot keeps what it held until its splice
+  -- takes it out of the tree, so each splice sees its slot's capability.
+  unfold detachRevokedSlots
+  obtain ⟨⟨h2, h3, h4, h5, h6, -, h8, h9⟩, hR⟩ := SeLe4n.Model.CNode.foldCells_preserves_visited cn st
+    (fun acc slot cap =>
+      if CNode.revokeTargetLocalKeeps sourceSlot target slot cap then acc
+      else spliceDeletedCdtNode acc { cnode := cnodeId, slot := slot })
+    (fun acc =>
+      cdtCompletenessOff acc (revokedLocalSlot cnodeId cn sourceSlot target) ∧
+      cdtAcyclicity acc ∧ cnodeCapGeometry acc ∧ acc.objects.invExt ∧
+      cdtLinksAgree acc ∧ (∀ r, acc.cdt.mentions r → acc.slotInObject r) ∧
+      SystemState.TreeShapeOver acc.cdt
+        (fun r => if acc.cdt.mentions r then cap₀ r else acc.slotCapAt r) acc.objectPresent
+        acc.getUntyped? (fun _ => False) ∧
+      ∀ r, acc.slotCapAt r = st.slotCapAt r)
+    (fun s acc => ∀ c, cn.lookup s = some c →
+      CNode.revokeTargetLocalKeeps sourceSlot target s c = false →
+      ¬ acc.cdt.mentions { cnode := cnodeId, slot := s })
+    ⟨hComp, hAcyc, hDepth, hObjInv, hLinks, hIn,
+      hShape.of_sub (fun r hr => by
+        split
+        · rfl
+        · next hm =>
+          rcases hr with hr | hr
+          · rw [if_neg hm] at hr; exact hSub r hr
+          · exact absurd hr hm) fun _ h => h,
+      fun _ => rfl⟩
+    (fun acc slot cap hLk h => by
+      simp only [] at h ⊢
+      split
+      · exact h
+      · rename_i hK
+        obtain ⟨g2, g3, g4, g5, g6, g7, g8, g9⟩ := h
+        obtain ⟨hA, hI⟩ := spliceDeletedCdtNode_agree g5 { cnode := cnodeId, slot := slot }
+        have hC := (spliceDeletedCdtNode_reach acc { cnode := cnodeId, slot := slot }).cdt
+        exact ⟨cdtCompletenessOff_of_agree (st := { acc with cdt := acc.cdt.spliceNode _ }) hA hC
+            (g2.of_cdt _ (CapDerivationTree.spliceNode_mentions acc.cdt _)),
+          by unfold cdtAcyclicity; rw [spliceDeletedCdtNode_cdt]
+             exact CapDerivationTree.spliceNode_edgeWellFounded _ _ g3,
+          cnodeCapGeometry_of_agree hA g4, hI,
+          SystemState.cdtSplice_agree g5 g6 g7 g3 _,
+          fun r hM => (hA.slotInObject_iff r).mpr (g7 r (CapDerivationTree.spliceNode_mentions _ _ _
+            (by rw [spliceDeletedCdtNode_cdt] at hM; exact hM))),
+          hA.getUntyped? ▸ g8.splice g6.childrenUnique g6.rootsParentless (g6.parentOf_ne_self_of_wf g3 _)
+            (spliceDeletedCdtNode_cdt _ _)
+            (by
+              have hNm : ¬ (spliceDeletedCdtNode acc ⟨cnodeId, slot⟩).cdt.mentions ⟨cnodeId, slot⟩ := by
+                rw [spliceDeletedCdtNode_cdt]
+                exact CapDerivationTree.spliceNode_not_mentions_self _ _ g3
+              simp only [if_neg hNm]
+              rw [hA.slotCapAt, g9]; exact hGone slot cap hLk (Bool.eq_false_iff.mpr hK))
+            (fun r _ hr => by
+              by_cases hm' : (spliceDeletedCdtNode acc ⟨cnodeId, slot⟩).cdt.mentions r
+              · have hm : acc.cdt.mentions r := by
+                  rw [spliceDeletedCdtNode_cdt] at hm'
+                  exact CapDerivationTree.spliceNode_mentions _ _ _ hm'
+                rw [if_pos hm', if_pos hm]
+              · have hr := hr.resolve_right hm'
+                rw [if_neg hm'] at hr ⊢
+                rw [hA.slotCapAt] at hr ⊢
+                split
+                · rw [g9] at hr ⊢; exact hSub r hr
+                · rfl)
+            (fun o hp => hA.present
+              (by rw [spliceDeletedCdtNode, SystemState.cdtSplice_irqSignalLines]) o hp)
+            (fun hc => by
+              have hm : acc.cdt.mentions ⟨cnodeId, slot⟩ :=
+                (CapDerivationTree.mentions_iff _ _).mpr (.inr (.inl hc))
+              simp only [if_pos hm]
+              rw [hOrig slot cap hLk (Bool.eq_false_iff.mpr hK)]; exact Option.some_ne_none _),
+          fun r => (hA.slotCapAt r).trans (g9 r)⟩)
+    (fun acc slot cap hL h c hL' hK => by
+      rw [hL] at hL'; cases hL'
+      simp only [] at h ⊢
+      split
+      · rename_i hT; rw [hK] at hT; cases hT
+      · rw [spliceDeletedCdtNode_cdt]
+        exact CapDerivationTree.spliceNode_not_mentions_self _ _ h.2.1)
+    (fun acc slot cap s' _ _ hRs c hL' hK hM => by
+      simp only [] at hRs hM
+      split at hM
+      · exact hRs c hL' hK hM
+      · rw [spliceDeletedCdtNode_cdt] at hM
+        exact hRs c hL' hK (CapDerivationTree.spliceNode_mentions _ _ _ hM))
+  have hCompF := h2.complete fun ref ⟨hc, c, hL, hK⟩ => by
+    obtain ⟨rc, rs⟩ := ref; simp only at hc hL hK; subst hc; exact hR rs c hL c hL hK
+  exact ⟨hCompF, h3, h4, h5, h6, h8.of_sub (fun r hr => by
+      have hr' := hr.elim id fun hm => hCompF.slotCapAt_ne_none hm
+      show _ = ite _ _ _
+      split
+      · rw [h9] at hr' ⊢; exact hSub r hr'
+      · rfl) fun _ h => h⟩
+
+/-- Detaching the revoked siblings names no slot the tree did not. -/
+theorem detachRevokedSlots_mentions_sub (st : SystemState) (cnodeId : SeLe4n.ObjId)
+    (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget) (ref : SlotRef)
+    (hM : (detachRevokedSlots st cnodeId cn sourceSlot target).cdt.mentions ref) :
+    st.cdt.mentions ref := by
+  unfold detachRevokedSlots at hM
+  refine SeLe4n.Model.CNode.foldCells_preserves cn st _
+    (fun acc => ∀ ref, acc.cdt.mentions ref → st.cdt.mentions ref) (fun _ h => h)
+    (fun acc slot cap _ h => ?_) ref hM
+  simp only []
+  split
+  · exact h
+  · exact fun r hR => h r (CapDerivationTree.spliceNode_mentions _ _ _
+      (by rw [spliceDeletedCdtNode_cdt] at hR; exact hR))
+
+/-- The local revoke names no slot the tree did not. -/
+theorem cspaceRevoke_mentions_sub (addr : CSpaceAddr) (st st' : SystemState)
+    (hStep : cspaceRevoke addr st = .ok ((), st')) (ref : SlotRef)
+    (hM : st'.cdt.mentions ref) : st.cdt.mentions ref := by
+  obtain ⟨_, _, stS, _, _, hS, rfl⟩ := cspaceRevoke_ok_decompose addr st st' hStep
+  have := detachRevokedSlots_mentions_sub _ _ _ _ _ ref hM
+  rwa [storeObject_cdt_eq st stS _ _ hS] at this
+
+/-- The delete names no slot the tree did not. -/
+theorem cspaceDeleteSlot_mentions_sub (addr : CSpaceAddr) (st st' : SystemState)
+    (hStep : cspaceDeleteSlot addr st = .ok ((), st')) (ref : SlotRef)
+    (hM : st'.cdt.mentions ref) : st.cdt.mentions ref := by
+  obtain ⟨stC, hCore, rfl⟩ := cspaceDeleteSlot_ok_decompose addr st st' hStep
+  rw [← cspaceDeleteSlotCore_cdt_eq st stC addr hCore]
+  rw [spliceDeletedCdtNode_cdt] at hM
+  exact CapDerivationTree.spliceNode_mentions _ _ _ hM
+
+/-- WS-SM SM6.D / PR #822 Phase H (#1.a): `cspaceRevoke` preserves `capTargetKindBacked`.
+Revoke only *removes* caps with the revoked target from the local CNode (`revokeTargetLocal`), so
+every cap surviving in the post-state was already present pre-revoke (backed by the pre-invariant),
+and `getReply?` and `getCNode?` frame through the single CNode store
+(`lookup_revokeTargetLocal_sub`). -/
+theorem cspaceRevoke_preserves_capTargetKindBacked
+    (st st' : SystemState) (addr : CSpaceAddr)
+    (hRCPV : capTargetKindBacked st)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceRevoke addr st = .ok ((), st')) :
+    capTargetKindBacked st' := by
+  unfold cspaceRevoke SystemState.getCNode? at hStep
+  cases hLookup2 : cspaceLookupSlot addr st with
+  | error e => simp [hLookup2] at hStep
+  | ok pair =>
+    rcases pair with ⟨parent, st1⟩
+    have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 addr parent hLookup2; subst st1
+    cases hPre : st.objects[addr.cnode]? with
+    | none => simp [hLookup2, hPre] at hStep
+    | some preObj =>
+      cases preObj with
+      | tcb _ | endpoint _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+          simp [hLookup2, hPre] at hStep
+      | cnode preCn =>
+        simp [hLookup2, hPre] at hStep
+        cases hStore : storeObject addr.cnode (.cnode (preCn.revokeTargetLocal addr.slot parent.target)) st with
+        | error e => simp [hStore] at hStep
+        | ok pair =>
+          obtain ⟨_, stMid⟩ := pair; simp [hStore] at hStep
+          -- `hStep : detachRevokedSlots stMid … = st'`, which frames the objects
+          have hInvMid := storeObject_preserves_objects_invExt st stMid addr.cnode _ hObjInv hStore
+          subst hStep
+          refine capTargetKindBacked_of_agree (detachRevokedSlots_agree hInvMid _ _ _ _).1 ?_
+          have hObjFrame : stMid.objects = stMid.objects := rfl
+          have hMidSelf : stMid.objects[addr.cnode]? = some (.cnode (preCn.revokeTargetLocal addr.slot parent.target)) :=
+            storeObject_objects_eq st stMid addr.cnode _ hObjInv hStore
+          have hMidNe : ∀ oid, oid ≠ addr.cnode → stMid.objects[oid]? = st.objects[oid]? :=
+            fun oid h => storeObject_objects_ne st stMid addr.cnode oid _ h hObjInv hStore
+          have hGetReply : ∀ rid : SeLe4n.ReplyId, stMid.getReply? rid = st.getReply? rid := by
+            intro rid
+            simp only [SystemState.getReply?]
+            by_cases hc : rid.toObjId = addr.cnode
+            · rw [hc, hMidSelf, hPre]
+            · rw [hMidNe rid.toObjId hc]
+          have hGetCNode : ∀ cn : SeLe4n.ObjId, st.getCNode? cn ≠ none → stMid.getCNode? cn ≠ none := by
+            intro cn hC
+            simp only [SystemState.getCNode?] at hC ⊢
+            by_cases hc : cn = addr.cnode
+            · rw [hc, hMidSelf]; simp
+            · rw [hMidNe cn hc]; exact hC
+          have hKind := capTargetKindBackedAt_mono (fun rid h => by rw [hGetReply]; exact h) hGetCNode
+          intro oid cn slot cap' hObj hLook
+          by_cases hc : oid = addr.cnode
+          · subst hc
+            rw [hObjFrame, hMidSelf] at hObj
+            simp only [Option.some.injEq] at hObj
+            subst hObj
+            have hLookPre : preCn.lookup slot = some cap' :=
+              CNode.lookup_revokeTargetLocal_sub preCn addr.slot parent.target slot cap'
+                (CNode.slotsUnique_holds preCn) hLook
+            exact hKind _ (hRCPV addr.cnode (.cnode preCn) slot cap' hPre hLookPre)
+          · rw [hObjFrame, hMidNe oid hc] at hObj
+            exact hKind _ (hRCPV oid cn slot cap' hObj hLook)
+
+/-- WS-E2 / H-01: Compositional preservation of `cspaceRevoke`.
+WS-RC R4.A close-out: slot-uniqueness is now carried structurally on
+`CNode.slots : UniqueSlotMap` (`UniqueSlotMap.hWF`); the historical
+state-level `cspaceSlotUnique` predicate is no longer threaded as a
+precondition. -/
+theorem cspaceRevoke_preserves_capabilityInvariantBundle
+    (st st' : SystemState)
+    (addr : CSpaceAddr)
+    (hInv : capabilityInvariantBundle st)
+    (hStep : cspaceRevoke addr st = .ok ((), st')) :
+    capabilityInvariantBundle st' := by
+  rcases hInv with ⟨_hSound, hComp, hAcyclic, hDepthPre, hObjInv, hRCPV, hLinks, hShape⟩
+  -- WS-H4: storeObject(CNode.revokeTargetLocal)
+  have ⟨hComp', hAcyclic', hDepth', hObjInv', hLinks', hShape'⟩ :
+      cdtCompleteness st' ∧ cdtAcyclicity st' ∧
+        cnodeCapGeometry st' ∧ st'.objects.invExt ∧ cdtLinksAgree st' ∧
+        SystemState.CapTreeShape st' := by
+    unfold cspaceRevoke SystemState.getCNode? at hStep
+    cases hLookup2 : cspaceLookupSlot addr st with
+    | error e => simp [hLookup2] at hStep
+    | ok pair =>
+      rcases pair with ⟨parent, st1⟩
+      have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 addr parent hLookup2; subst st1
+      cases hPre : st.objects[addr.cnode]? with
+      | none => simp [hLookup2, hPre] at hStep
+      | some preObj =>
+        cases preObj with
+        | tcb _ | endpoint _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hLookup2, hPre] at hStep
+        | cnode preCn =>
+          simp [hLookup2, hPre] at hStep
+          cases hStore : storeObject addr.cnode (.cnode (preCn.revokeTargetLocal addr.slot parent.target)) st with
+          | error e => simp [hStore] at hStep
+          | ok pair =>
+            obtain ⟨_, stMid⟩ := pair; simp [hStore] at hStep
+            have hCompMid := cdtCompletenessOff_of_storeObject_cnode st stMid addr.cnode preCn _
+              (revokedLocalSlot addr.cnode preCn addr.slot parent.target) hComp hObjInv hPre hStore
+              fun s hL hN => by
+                cases hc : preCn.lookup s with
+                | none => exact absurd hc hL
+                | some c =>
+                  refine ⟨rfl, c, hc, ?_⟩
+                  cases hK : CNode.revokeTargetLocalKeeps addr.slot parent.target s c
+                  · rfl
+                  · rw [CNode.lookup_revokeTargetLocal_of_keeps preCn addr.slot parent.target s c
+                      (CNode.slotsUnique_holds _) hc hK] at hN
+                    cases hN
+            have hAcyclicMid := cdtAcyclicity_of_cdt_eq st stMid hAcyclic
+              (storeObject_cdt_eq st stMid addr.cnode _ hStore)
+            have hDepthMid := cnodeCapGeometry_of_storeObject_cnode
+              st stMid addr.cnode preCn (preCn.revokeTargetLocal addr.slot parent.target)
+              hDepthPre hObjInv hPre hStore rfl
+              (fun s c hL => .inl (CNode.lookup_revokeTargetLocal_sub preCn addr.slot parent.target
+                s c (CNode.slotsUnique_holds _) hL))
+            have hObjInvMid := storeObject_preserves_objects_invExt st stMid addr.cnode _ hObjInv hStore
+            subst hStep
+            have hCdtMid := storeObject_cdt_eq st stMid addr.cnode _ hStore
+            exact detachRevokedSlots_preserves stMid addr.cnode preCn
+              addr.slot parent.target hCompMid hAcyclicMid hDepthMid hObjInvMid
+              (cdtLinksAgree_of_eq hLinks hCdtMid
+                (SystemState.slotLinkAt_storeObject_cnode hObjInv hPre (CNode.filterSlots_links ..) hStore))
+              (fun r hM => (SystemState.slotInObject_storeObject_cnode
+                (cn' := preCn.revokeTargetLocal addr.slot parent.target) hObjInv hPre rfl hStore r).mpr
+                (hComp.slotInObject (hCdtMid ▸ hM)))
+              st.slotCapAt
+              (by rw [hCdtMid, SystemState.getUntyped?_storeObject_cnode hObjInv hPre hStore]
+                  exact SystemState.TreeShapeOver.of_sub hShape (fun _ _ => rfl)
+                    (SystemState.objectPresent_storeObject hObjInv hStore))
+              (fun r hr => by
+                rw [SystemState.slotCapAt_storeObject hObjInv hStore] at hr ⊢
+                by_cases hc : r.cnode = addr.cnode
+                · rw [if_pos hc] at hr ⊢
+                  rw [SystemState.slotCapAt_eq_bind, hc, hPre]
+                  cases hl : (preCn.revokeTargetLocal addr.slot parent.target).lookup r.slot with
+                  | none => simp [KernelObject.slotCap, hl] at hr
+                  | some c =>
+                    have := CNode.lookup_revokeTargetLocal_sub preCn addr.slot parent.target r.slot c
+                      (CNode.slotsUnique_holds _) hl
+                    simp only [Option.bind_some, KernelObject.slotCap, hl, this]
+                · rw [if_neg hc])
+              (fun s c hL _ => (SystemState.slotCapAt_of_object (r := ⟨addr.cnode, s⟩) hPre).trans hL)
+              (fun s c hL hK => by
+                rw [SystemState.slotCapAt_storeObject hObjInv hStore, if_pos rfl]
+                exact CNode.lookup_revokeTargetLocal_of_not_keeps preCn addr.slot parent.target s c
+                  (CNode.slotsUnique_holds _) hL hK)
+  exact ⟨cspaceLookupSound_holds st',
+    hComp', hAcyclic', hDepth', hObjInv',
+    cspaceRevoke_preserves_capTargetKindBacked st st' addr hRCPV hObjInv hStep, hLinks', hShape'⟩
+
 end SeLe4n.Kernel

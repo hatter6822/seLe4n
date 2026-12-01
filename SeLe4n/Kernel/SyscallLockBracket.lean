@@ -735,6 +735,37 @@ def declaredLockSetForAbiEntry (ctx : LabelingContext) (executingCore : CoreId)
     (abiEntryLockOperands ctx decoded tid stSpilled).bind
       (fun ops => lockSetForSyscall (abiEntryFootprintId decoded tid stSpilled) ops stSpilled)
 
+/-- **WS-RR RR7.12 (the binding, as a theorem)**: a declared footprint is
+`lockSetForSyscall`'s output at the decode the dispatch runs, the caller the
+executing core is running, and that caller's own operands — at the state the
+dispatch runs on.
+
+Stated rather than left to a reader of the definition, so a future cut that
+reintroduces an independent argument has to break a proof to do it. -/
+theorem declaredLockSetForAbiEntry_binds_decode (ctx : LabelingContext)
+    (executingCore : CoreId) (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UInt64)
+    (st : SystemState) (S : LockSet)
+    (h : declaredLockSetForAbiEntry ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+          = some S) :
+    ∃ tid decoded stSpilled ops,
+      abiEntryPlan ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st
+        = some (tid, decoded, stSpilled) ∧
+      abiEntryLockOperands ctx decoded tid stSpilled = some ops ∧
+      lockSetForSyscall (abiEntryFootprintId decoded tid stSpilled) ops stSpilled = some S := by
+  unfold declaredLockSetForAbiEntry at h
+  cases hPlan : abiEntryPlan ctx executingCore syscallId x0 x1 x2 x3 x4 x5 x6 st with
+  | none => rw [hPlan] at h; exact absurd h (by simp)
+  | some triple =>
+    obtain ⟨tid, decoded, stSpilled⟩ := triple
+    rw [hPlan] at h
+    simp only at h
+    cases hOps : abiEntryLockOperands ctx decoded tid stSpilled with
+    | none => rw [hOps] at h; exact absurd h (by simp)
+    | some ops =>
+      rw [hOps] at h
+      simp only [Option.bind_some] at h
+      exact ⟨tid, decoded, stSpilled, ops, rfl, hOps, h⟩
+
 /-- A receive's declared operands read only the reply its decode names
 (`receiveReplyAddr?`). -/
 theorem receiveLockOperands_congr_names (gate : SyscallGate) {d d' : SyscallDecodeResult}

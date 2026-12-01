@@ -370,6 +370,21 @@ invoked capability, the extractor's refusal renumbered by `forArgumentCap`). -/
     | .error e => .error (e.forArgumentCap capNumber)
     | .ok p => .ok p
 
+/-- An argument capability resolves exactly when `syscallLookupCap` resolves it,
+to the same capability and state: the boundary renumbers refusals only. -/
+theorem syscallLookupArgumentCap_ok_iff (capNumber : UInt64) (gate : SyscallGate)
+    (st : SystemState) (p : Capability × SystemState) :
+    syscallLookupArgumentCap capNumber gate st = .ok p ↔ syscallLookupCap gate st = .ok p := by
+  unfold syscallLookupArgumentCap
+  cases syscallLookupCap gate st <;> simp
+
+/-- A refused argument capability is refused with `syscallLookupCap`'s refusal,
+renumbered. -/
+theorem syscallLookupArgumentCap_error (capNumber : UInt64) (gate : SyscallGate)
+    (st : SystemState) (e : KernelError) (h : syscallLookupCap gate st = .error e) :
+    syscallLookupArgumentCap capNumber gate st = .error (e.forArgumentCap capNumber) := by
+  unfold syscallLookupArgumentCap; rw [h]
+
 /-- **seL4-MCS's `lookupReply`** (`syscall.c`): the reply capability a receive
 names, looked up through `gate` (its `capAddr` the reply capability's address).
 A lookup that fails answers its own lookup fault; a slot that holds no reply
@@ -924,6 +939,29 @@ theorem clearWokenReceiverStash_preserves_ipcInvariantFull
         cases u
         exact storeObject_stashCleared_preserves_ipcInvariantFull st st' receiver rTcb hObjInv
           hInv hTcb hStep
+
+/-- WS-RR RR2.16: `clearWokenReceiverStash` preserves the Robin Hood object-store
+invariant — every arm is the identity or a single `storeObject`. -/
+theorem clearWokenReceiverStash_preserves_objects_invExt
+    (receiver? : Option SeLe4n.ThreadId) (st : SystemState) (pair : Unit × SystemState)
+    (hObjInv : st.objects.invExt)
+    (hStep : clearWokenReceiverStash receiver? st = .ok pair) :
+    pair.2.objects.invExt := by
+  unfold clearWokenReceiverStash at hStep
+  cases receiver? with
+  | none => cases hStep; exact hObjInv
+  | some receiver =>
+    simp only at hStep
+    cases hTcb : st.getTcb? receiver with
+    | none => rw [hTcb] at hStep; cases hStep; exact hObjInv
+    | some rTcb =>
+      rw [hTcb] at hStep
+      simp only at hStep
+      cases hStash : rTcb.pendingReceiveReply with
+      | none => rw [hStash] at hStep; cases hStep; exact hObjInv
+      | some rid =>
+        rw [hStash] at hStep
+        exact storeObject_preserves_objects_invExt' st _ _ pair hObjInv hStep
 
 /-- WS-SM SM6.D (faithful seL4-MCS `ReplyRecv`): resolve the server-supplied reply
 capability a reply-receive replies through to the `(ReplyId, prevCaller)` pair
@@ -1675,6 +1713,51 @@ theorem receiveReplyFaultsW_eq (gate : SyscallGate) (decoded : SyscallDecodeResu
       simp only [hk, hk', ↓reduceIte]
       split <;> rfl
 
+/-- A receive refused by its reply capability's resolution raises the
+capability fault: the refusal is `lookupReplyCap`'s failure at the address
+`receiveReplyAddr?` reads (seL4-MCS's `lookupReply`). -/
+theorem resolveRecvReplyId_failedLookup (gate : SyscallGate) (decoded : SyscallDecodeResult)
+    (st : SystemState) (w : Bool) (lf : LookupFault)
+    (h : resolveRecvReplyId gate decoded st = .error (.failedLookup w lf)) :
+    ∃ replyAddr, receiveReplyFaults gate decoded st (.failedLookup w lf) = some (replyAddr, lf) := by
+  unfold resolveRecvReplyId at h
+  unfold receiveReplyFaults receiveReplyFault?
+  cases hA : receiveReplyAddr? decoded with
+  | none => simp [hA] at h
+  | some replyAddr =>
+  simp only [hA] at h ⊢
+  cases hL : lookupReplyCap { gate with capAddr := replyAddr } st with
+  | error lf' =>
+    rw [hL] at h
+    simp only [Except.error.injEq, KernelError.failedLookup.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨replyAddr, by simp⟩
+  | ok p =>
+    rw [hL] at h
+    simp only at h
+    split at h <;> (try split at h) <;> cases h
+
+/-- A reply-receive refused by its reply capability's resolution likewise
+raises the capability fault. -/
+theorem resolveReplyRecvReply_failedLookup (gate : SyscallGate) (decoded : SyscallDecodeResult)
+    (st : SystemState) (w : Bool) (lf : LookupFault) (hSid : decoded.syscallId = .replyRecv)
+    (h : resolveReplyRecvReply gate decoded st = .error (.failedLookup w lf)) :
+    ∃ replyAddr, receiveReplyFaults gate decoded st (.failedLookup w lf) = some (replyAddr, lf) := by
+  unfold resolveReplyRecvReply at h
+  unfold receiveReplyFaults receiveReplyFault? receiveReplyAddr?
+  rw [hSid]
+  simp only
+  cases hL : lookupReplyCap { gate with capAddr := decoded.replyCPtr } st with
+  | error lf' =>
+    rw [hL] at h
+    simp only [Except.error.injEq, KernelError.failedLookup.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact ⟨decoded.replyCPtr, by simp⟩
+  | ok p =>
+    rw [hL] at h
+    simp only at h
+    split at h <;> cases h
+
 /-- A receive whose reply capability resolved raises no reply fault. -/
 theorem receiveReplyFault?_of_resolveRecvReplyId_ok (gate : SyscallGate)
     (decoded : SyscallDecodeResult) (st : SystemState) (r : Option SeLe4n.ReplyId)
@@ -1994,6 +2077,15 @@ theorem validateThreadIdArg_ok_not_reserved (tid : SeLe4n.ThreadId)
   · rename_i hIdle
     simpa using hIdle
 
+/-- **PR #889 review round 11**: and the refusal is `.invalidArgument` — the
+answer an out-of-range id gives, so it discloses nothing about the
+reservation. -/
+theorem validateThreadIdArg_idle_refused (tid : SeLe4n.ThreadId)
+    (h : SeLe4n.Kernel.isIdleThreadId tid = true) :
+    validateThreadIdArg tid = .error (.invalidArgument 0) := by
+  unfold validateThreadIdArg
+  simp [h]
+
 /-- **WS-LS LS2.3**: a validated thread operand is the one `ThreadId.toValid?`
 promotes — what ties an arm's `ValidThreadId` to the footprint resolver's,
 which promotes the same raw id through the same function. -/
@@ -2042,6 +2134,26 @@ the caller's extra capability 0 (`authCap?`, seL4's `excaprefs[0]`; none is
       match lookupSlot callerTcb cptr st with
       | .error f => .error (.failedLookup false f)
       | .ok src => priorityAuthorityAt st src.cnode src.slot
+
+/-- A resolved authority is a stored thread. -/
+theorem resolvePriorityAuthority_ok_tcb {st : SystemState} {callerTid : SeLe4n.ThreadId}
+    {authCap? : Option SeLe4n.CPtr} {vAuth : SeLe4n.ValidThreadId}
+    (h : resolvePriorityAuthority st callerTid authCap? = .ok vAuth) :
+    (st.getTcb? vAuth.val).isSome := by
+  unfold resolvePriorityAuthority at h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  unfold priorityAuthorityAt at h
+  split at h; · cases h
+  split at h
+  · split at h
+    · cases h
+    · rename_i hT
+      have hV := SeLe4n.ThreadId.toValid?_some_val_eq _ _
+        (validateThreadIdArg_ok_toValid? _ _ h)
+      rw [hV, hT]; rfl
+  · cases h
 
 /-- WS-AL AL7-A (cascades AK7-E): lift a raw `SchedContextId` to
 `ValidSchedContextId` at the dispatch boundary. Mirrors
@@ -4363,6 +4475,52 @@ theorem vspaceMapFromFrameCap_ok_inUserWindow (tid : SeLe4n.ThreadId) (executing
       · rw [hW] at h; simp at h
       · rfl
 
+/-- **WS-BP BP7.1 (`v0.36.7`): a successful mapping records itself on the
+capability that made it** — the slot the capability was resolved from now holds
+it with the mapping record `⟨asid, vaddr, epoch⟩`, so destroying it removes the
+mapping.  The epoch (PR #904 review, `v0.36.41`) is the one the address space's
+entry now carries, which is what makes the record this mapping's alone. -/
+theorem vspaceMapFromFrameCap_ok_records (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (args : VSpaceMapArgs)
+    (st st' : SystemState) (hObjInv : st.objects.invExt)
+    (h : vspaceMapFromFrameCap tid executingCore args st = .ok ((), st')) :
+    ∃ (frameSlot : CSpaceAddr) (frameCap : Capability) (epoch : Nat),
+      SystemState.lookupSlotCap st frameSlot = some frameCap ∧
+      SystemState.lookupSlotCap st' frameSlot =
+        some (frameCap.withMapping (some { asid := args.asid, vaddr := args.vaddr, epoch := epoch })) := by
+  obtain ⟨frameSlot, frameCap, frame, st1, hR, -, -, -, -, hMap, epoch, st2, hT, hRec⟩ :=
+    vspaceMapFromFrameCap_ok tid executingCore args st st' h
+  obtain ⟨_, _, _, _, _, _, -, hSlotCap⟩ :=
+    resolveVSpaceMapFrame_ok_authorised tid args st frameSlot frameCap frame hR
+  refine ⟨frameSlot, frameCap, epoch, hSlotCap, ?_⟩
+  obtain ⟨cn, cap, hCn, hLk, hStore⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
+  obtain ⟨hInv1, hW, -⟩ :=
+    vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame _ _ _ _ _ st st1 hObjInv hMap
+  obtain ⟨hInv2, -, -, hTagW⟩ := tagFrameMapping_ok_frame _ _ _ st1 st2 epoch hInv1 hT
+  have hAt := storeObject_objects_eq st2 st' frameSlot.cnode _ hInv2 hStore
+  -- The map writes VSpace roots only and the tag a root and a frame, so the slot
+  -- held the resolved capability at `st` too.
+  have hCn2 := (SystemState.getCNode?_eq_some_iff st2 frameSlot.cnode cn).mp hCn
+  have hCn1 : st1.objects[frameSlot.cnode]? = some (.cnode cn) := by
+    rcases hTagW frameSlot.cnode with e | ⟨-, ⟨r, hr⟩⟩ | ⟨-, ⟨g, hg⟩⟩
+    · rw [← e]; exact hCn2
+    · rw [hCn2] at hr; cases hr
+    · rw [hCn2] at hg; cases hg
+  have hCnPre : st.objects[frameSlot.cnode]? = some (.cnode cn) := by
+    rw [← hW.eq_of_not_root' (fun r hr => by rw [hCn1] at hr; cases hr)]
+    exact hCn1
+  have hCapEq : cap = frameCap := by
+    unfold SystemState.lookupSlotCap SystemState.lookupCNode at hSlotCap
+    rw [hCnPre] at hSlotCap
+    simp only at hSlotCap
+    rw [hLk] at hSlotCap
+    exact Option.some.inj hSlotCap
+  subst hCapEq
+  unfold SystemState.lookupSlotCap SystemState.lookupCNode
+  rw [hAt]
+  simp only
+  exact CNode.lookup_insert_eq cn frameSlot.slot _ (CNode.slotsUnique_holds cn)
+    (CNode.slotAddressable_of_lookup cn _ _ hLk)
+
 /-- **The remap's refusals, in seL4's order, read before any write.**  seL4's
 `decodeARMFrameInvocation` (`ARMPageMap`) decides every refusal of a remap
 before `performPageInvocationMap` writes anything: the address space the call
@@ -4478,6 +4636,53 @@ theorem resolvePageMapOperandsK_eq {α : Type} (tid : SeLe4n.ThreadId)
         split
         · rfl
         · cases vspaceMapArgsOfWords words (frameCap.hasRight .read) (frameCap.hasRight .write) root.asid frameCPtr <;> rfl
+
+/-- **What an admitted `seL4_ARM_Page_Map` front answers**: the root is one the
+caller holds a writable capability to, a VSpace root in the store, the one its
+own ASID resolves to (`vspaceCapAuthorizesAsid` holds of that capability and
+the operands' ASID), and the operands name the invoked frame capability. -/
+theorem resolvePageMapOperands_ok {tid : SeLe4n.ThreadId} {frameCPtr rootCPtr : SeLe4n.CPtr}
+    {frameCap : Capability} {words : PageMapArgs} {st : SystemState} {rootId : SeLe4n.ObjId} {args : VSpaceMapArgs}
+    (h : resolvePageMapOperands tid frameCPtr rootCPtr frameCap words st = .ok (rootId, args)) :
+    ∃ rootCap root,
+      resolveCallerCapObject tid rootCPtr (some .write) st = .ok (rootCap, rootId) ∧
+      st.getVSpaceRoot? rootId = some root ∧ args.asid = root.asid ∧
+      args.frame = frameCPtr ∧
+      ∃ r, Architecture.resolveAsidRoot st args.asid = some (rootId, r) := by
+  unfold resolvePageMapOperands at h
+  cases hR : resolveCallerCapObject tid rootCPtr (some .write) st with
+  | error e => rw [hR] at h; cases h
+  | ok p =>
+    obtain ⟨rootCap, rid⟩ := p
+    rw [hR] at h
+    simp only at h
+    cases hV : st.getVSpaceRoot? rid with
+    | none => rw [hV] at h; cases h
+    | some root =>
+      rw [hV] at h
+      simp only at h
+      cases hA : Architecture.resolveAsidRoot st root.asid with
+      | none => rw [hA] at h; cases h
+      | some pr =>
+        obtain ⟨boundId, r⟩ := pr
+        rw [hA] at h
+        simp only at h
+        split at h
+        · cases h
+        · rename_i hB
+          have hEq : boundId = rid := by simpa using hB
+          cases hW : vspaceMapArgsOfWords words (frameCap.hasRight .read) (frameCap.hasRight .write) root.asid frameCPtr with
+          | error e => rw [hW] at h; cases h
+          | ok a =>
+            rw [hW] at h
+            cases h
+            unfold vspaceMapArgsOfWords at hW
+            split at hW
+            · cases hW
+            · split at hW
+              · cases hW
+              · cases hW
+                exact ⟨rootCap, root, rfl, hV, rfl, rfl, r, by rw [hA, hEq]⟩
 
 /-- **`seL4_ARM_Page_Map` on a frame capability: a fresh mapping, or a remap.**
 seL4's `decodeARMFrameInvocation` takes a capability whose recorded mapping is
@@ -6012,6 +6217,20 @@ theorem dispatchCapabilityOnlyChecked_ok {ctx : LabelingContext} {decoded : Sysc
       · simp [serviceQueryStaged, lookupServiceChecked, hA] at h
   · exact tcbBindNotificationArm_ok_of_bind_ok (fun _ _ _ _ hB => bindNotificationChecked_ok hB) h
 
+/-- Every arm but the two service arms and the two binds is ungated. -/
+@[simp] theorem dispatchCapabilityOnlyChecked_of_not_service (ctx : LabelingContext) {sid : SyscallId}
+    (xc : Nat) (tid : SeLe4n.ThreadId) (cap : Capability) (k : Kernel Unit)
+    (hQ : sid ≠ .serviceQuery) (hR : sid ≠ .serviceRevoke) (hB : sid ≠ .schedContextBind)
+    (hN : sid ≠ .tcbBindNotification) :
+    dispatchCapabilityOnlyChecked ctx sid xc tid cap k = k := by
+  unfold dispatchCapabilityOnlyChecked
+  split
+  · exact absurd rfl hQ
+  · exact absurd rfl hR
+  · exact absurd rfl hN
+  · exact absurd rfl hB
+  · rfl
+
 /-! ### The non-blocking syscalls (WS-SX SX7.2)
 
 seL4's `handleSyscall` hands `isBlocking` down from the syscall number to
@@ -6300,6 +6519,21 @@ theorem completeSignalArm_consumes {ctx : LabelingContext} {tid : SeLe4n.ThreadI
         | some ntfn =>
           rw [hN] at hPend
           exact notificationWaitOnCore_not_blocked_of_pending hN hPend hI
+
+/-- **The completion's scheduler change is the donation's**: the wait's
+consumption keeps the scheduler (`notificationWaitOnCore_consumed_scheduler_eq`,
+which stays the wait's own statement) and so does the badge frame, so the arm's
+state is the donation (`maybeDonateSchedContext`) over a state
+whose scheduler is the entry state's.  Every scheduler write the arm makes is the
+bind's. -/
+theorem completeSignalArm_scheduler_of_donation {ctx : LabelingContext} {tid : SeLe4n.ThreadId}
+    {c : Concurrency.CoreId} {st st' : SystemState}
+    (hSig : receiveCompletesSignal ctx st tid = true)
+    (h : completeSignalArm ctx tid (receiverBoundNotification st tid) c st = .ok ((), st')) :
+    ∃ stD, stD.scheduler = st.scheduler ∧
+      st' = maybeDonateSchedContext stD (receiverBoundNotification st tid) tid := by
+  obtain ⟨st1, badge, -, hS, rfl⟩ := completeSignalArm_consumes hSig h
+  exact ⟨_, (Architecture.writeReturnFrameToTcb_scheduler_eq _ _ _).trans hS, rfl⟩
 
 /-- A receive whose notification → receiver flow is denied does not complete
 the signal, whatever the notification holds. -/
@@ -9150,6 +9384,20 @@ theorem dispatchWithCapChecked_serviceQuery_refuses_unreadable_endpoint
     hSyscall hTarget, serviceEndpointArm_of_resolved _ hRes]
   simp [serviceQueryStaged, lookupServiceChecked, hAdm]
 
+/-- **The revoke refuses an endpoint the caller may not write**, before reading
+what it records. -/
+theorem dispatchWithCapChecked_serviceRevoke_refuses_unwritable_endpoint
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
+    (gate : SyscallGate) (cap : Capability) (code : Nat) (epCap : Capability)
+    (epId : SeLe4n.ObjId) (st : SystemState)
+    (hSyscall : decoded.syscallId = .serviceRevoke) (hTarget : cap.target = .serviceRegistry code)
+    (hRes : resolveServiceEndpoint .serviceRevoke tid decoded.msgInfo.extraCaps st = .ok (epCap, epId))
+    (hAdm : serviceEndpointWriteAdmitted ctx tid epId = false) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error .flowDenied := by
+  rw [dispatchWithCapChecked_serviceRevoke_eq ctx decoded tid executingCore gate cap code
+    hSyscall hTarget, serviceEndpointArm_of_resolved _ hRes]
+  simp [revokeServiceChecked, hAdm]
+
 /-- **The revoke removes the registration the named endpoint records, and no
 other.**  The service is the one the endpoint records (`serviceRegistered`,
 under the endpoint's own id), never named by a caller-supplied word: the arm
@@ -9191,6 +9439,27 @@ theorem dispatchWithCapChecked_serviceRevoke_objectNotFound_of_unrecorded
   · rename_i ep hEp
     rw [hNone ep hEp]
   · rfl
+
+/-- **Registration refuses an endpoint the caller may not write**: the gate reads
+the endpoint's own label (`objectLabelOf`), so a caller cannot record a
+service on an endpoint above it whatever service id it would be given. -/
+theorem dispatchWithCapChecked_serviceRegister_refuses_unwritable_endpoint
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
+    (gate : SyscallGate) (cap : Capability) (code : Nat) (epCap : Capability)
+    (epId : SeLe4n.ObjId) (st : SystemState)
+    (args : Architecture.SyscallArgDecode.ServiceRegisterArgs)
+    (hSyscall : decoded.syscallId = .serviceRegister) (hTarget : cap.target = .serviceRegistry code)
+    (hArgs : Architecture.SyscallArgDecode.decodeServiceRegisterArgs decoded = .ok args)
+    (hRes : resolveServiceEndpoint .serviceRegister tid decoded.msgInfo.extraCaps st = .ok (epCap, epId))
+    (hAdm : serviceEndpointWriteAdmitted ctx tid epId = false) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error .flowDenied := by
+  obtain ⟨_, _, _, hTg, _, _⟩ := resolveServiceEndpoint_ok _ _ _ _ _ _ hRes
+  simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hTarget, hArgs,
+    serviceEndpointArm, hRes, registerServiceChecked, registrationWriteAdmitted, hTg, hAdm]
+
+-- ============================================================================
+-- AJ1-D (M-01): Reply/ReplyRecv conditional equivalence theorems
+-- ============================================================================
 
 /-- WS-SM SM6.D (PR #822 review, IF-ordering): a checked `.reply` whose replier→caller
 flow is **denied** returns `.replyCapInvalid` — the *same* error the `none`/unlinked
@@ -9238,6 +9507,22 @@ theorem checkedDispatch_receive_flow_denied
 -- AJ1-D (M-01): Reply/ReplyRecv conditional equivalence theorems
 -- ============================================================================
 
+/-- **A higher receiver on a lower endpoint is refused**: a checked `.receive`
+whose receiver's label does not flow to the endpoint's returns `.flowDenied` for
+every state, before anything is written — the receiver never joins the lower
+endpoint's receive queue, which the lower domain observes. -/
+theorem checkedDispatch_receive_flow_denied_of_receiverAbove
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
+    (gate : SyscallGate) (cap : Capability)
+    (hSyscall : decoded.syscallId = .receive)
+    (epId : SeLe4n.ObjId)
+    (hCap : cap.target = .object epId)
+    (st : SystemState)
+    (hAbove : securityFlowsTo (ctx.threadLabelOf tid) (ctx.endpointLabelOf epId) = false) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error .flowDenied := by
+  simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hCap,
+    endpointFlowGate_false_of_dstFlowsToSrc_false ctx epId _ _ hAbove]
+
 /-- WS-SM SM6.D (PR #822 review, IF-ordering): a checked `.replyRecv` whose receive-leg
 (endpoint→receiver) flow is **denied** returns `.flowDenied` *for every state and decode*
 — `resolveReplyRecvReply` never runs, so the denied receiver cannot probe whether the
@@ -9255,6 +9540,99 @@ theorem checkedDispatch_replyRecv_recv_flow_denied
     dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error .flowDenied := by
   simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hCap,
     endpointFlowGate_false_of_securityFlowsTo_false ctx epId _ _ hDenied]
+
+/-- **Today's order refuses wherever the entry refuses the receive capability**
+(WS-SX SX36.1): the `.replyRecv` gate and arm on the entry state
+(`syscallInvokeTyped` over `dispatchWithCapChecked`) refuse whenever the receive
+capability's resolution, kind, right or flow gate refuses there
+(`replyRecvReceiveEndpoint`), with nothing written.  Unconditional: no invariant
+of the state is read. -/
+theorem syscallInvokeTyped_replyRecv_refuses_of_endpoint {ctx : LabelingContext}
+    {decoded : SyscallDecodeResult} {tid : SeLe4n.ThreadId} {executingCore : Concurrency.CoreId}
+    {gate : SyscallGate} {st : SystemState} {e : KernelError}
+    (hSid : decoded.syscallId = .replyRecv)
+    (hE : replyRecvReceiveEndpoint ctx gate tid st = .error e) :
+    ∃ e', syscallInvokeTyped .replyRecv gate none
+      (dispatchWithCapChecked ctx decoded tid executingCore gate) st = .error e' := by
+  unfold replyRecvReceiveEndpoint at hE
+  unfold syscallInvokeTyped
+  cases hR : syscallResolveCap gate st with
+  | error e₀ => exact ⟨e₀, rfl⟩
+  | ok v =>
+    obtain ⟨cap, st'⟩ := v
+    have hSt : st' = st := by
+      unfold syscallResolveCap at hR
+      cases hL : gate.lookupSlot st with
+      | error f => rw [hL] at hR; cases hR
+      | ok ref =>
+        rw [hL] at hR
+        dsimp only at hR
+        cases hC : SystemState.lookupSlotCap st ref with
+        | none => rw [hC] at hR; cases hR
+        | some c =>
+          rw [hC] at hR
+          dsimp only at hR
+          by_cases hRes : SeLe4n.Kernel.capTargetsReservedKernelObject c = true
+          · rw [if_pos hRes] at hR; cases hR
+          · rw [if_neg hRes] at hR; cases hR; rfl
+    subst hSt
+    rw [hR] at hE
+    dsimp only at hE ⊢
+    cases hA : syscallTargetAccepted .replyRecv st' cap
+    · exact ⟨_, rfl⟩
+    · rw [hA] at hE
+      cases hRt : cap.admitsRight gate.requiredRight
+      · exact ⟨_, by simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]; rfl⟩
+      · rw [hRt] at hE
+        simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hE ⊢
+        cases hT : cap.target with
+        | object epId =>
+          rw [hT] at hE
+          dsimp only at hE
+          cases hF : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid)
+          · have hD : dispatchWithCapChecked ctx decoded tid executingCore gate cap st' =
+                .error .flowDenied := by
+              simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSid, hT, hF]
+            exact ⟨_, hD⟩
+          · rw [hF] at hE; cases hE
+        | _ =>
+          have hD : dispatchWithCapChecked ctx decoded tid executingCore gate cap st' =
+              .error (.invalidCapability 0) := by
+            simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSid, hT]
+          exact ⟨_, hD⟩
+
+
+-- ============================================================================
+-- WS-J1-C: Soundness theorems
+-- ============================================================================
+
+/-- AE1-D: Every `SyscallId` variant is handled by either `dispatchCapabilityOnly`
+    (returning `some`) or one of the 11 explicit match arms in
+    `dispatchWithCapChecked`. This proves the wildcard arm is unreachable:
+    the proof enumerates every `SyscallId` constructor, so a new constructor
+    that neither tier handles fails it. -/
+theorem dispatchWithCapChecked_wildcard_unreachable (sid : SyscallId) :
+    sid ∈ ([.send, .receive, .call, .reply, .cspaceMint, .cspaceCopy,
+            .cspaceMove, .cspaceDelete, .vspaceMap,
+            .vspaceUnmap, .serviceRegister, .serviceRevoke, .serviceQuery,
+            .notificationSignal, .notificationWait, .replyRecv,
+            .schedContextConfigure, .schedContextBind,
+            .schedContextUnbind, .tcbSuspend, .tcbResume,
+            .tcbSetPriority, .tcbSetMCPriority,
+            .tcbSetIPCBuffer, .tcbSetAffinity,
+            .tcbBindNotification, .tcbUnbindNotification, .mintReplyCap,
+            .vspaceUnifyInstruction, .declassify, .declassifySignal,
+            .auditRead, .auditDrain,
+            .cspaceRevoke, .untypedRetype, .tcbSetSpace,
+            .pageTableMap, .pageTableUnmap, .yield, .schedContextConsumed,
+            .schedContextYieldTo, .irqHandlerAck, .irqControlGet,
+            .irqHandlerSetNotification, .irqHandlerClear,
+            .schedContextUnbindObject] : List SyscallId) := by
+  cases sid <;> simp [List.mem_cons]
+
+-- ============================================================================
+-- WS-J1-C: Soundness theorems
+-- ============================================================================
 
 -- ============================================================================
 -- WS-J1-C: Soundness theorems
@@ -9314,6 +9692,69 @@ theorem syscallLookupCap_illegalAuthority_of_resolved (gate : SyscallGate)
 -- ============================================================================
 -- WS-K-C: CSpace dispatch delegation theorems
 -- ============================================================================
+
+/-- WS-K-C: When cspaceMint dispatch succeeds, the kernel-level `cspaceMintWithCdt`
+is invoked with the source and destination slots the arguments name
+(`resolveCNodeOpSlots`, seL4's CNode addressing, the source root extra
+capability 0), the requested rights masked
+by the source capability's (`mintMaskedRights`, seL4's `maskCapRights`) and
+the badge. CDT-tracked (C-01).  The arm first refuses with `.objectNotFound`
+unless the invoked object is a CNode (`cnodeInvoked`). -/
+theorem dispatchWithCapChecked_cspaceMint_delegates
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (gate : SyscallGate)
+    (cap : Capability) (cnodeId : SeLe4n.ObjId)
+    (args : Architecture.SyscallArgDecode.CSpaceMintArgs)
+    (hSyscall : decoded.syscallId = .cspaceMint)
+    (hTarget : cap.target = .object cnodeId)
+    (hDecode : decodeCSpaceMintArgs decoded = .ok args) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap =
+      fun st => if !cnodeInvoked cnodeId st then .error .objectNotFound else
+        match resolveCNodeOpSlots tid cap args.destIndex args.destDepth
+            (callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0) args.srcIndex args.srcDepth st with
+        | .error e => .error e
+        | .ok (src, dst) =>
+            let badge : Option SeLe4n.Badge :=
+              if args.badge.word = 0 then none else some args.badge
+            cspaceMintChecked ctx src dst (mintMaskedRights st src args.rights) badge st := by
+  simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hTarget, hDecode]
+
+/-- WS-K-C: When cspaceCopy dispatch succeeds, the kernel-level `cspaceCopy`
+is invoked with the source and destination slots the arguments name
+(`resolveCNodeOpSlots`, seL4's CNode addressing) and the rights mask, once the
+invoked object is a CNode (`cnodeInvoked`; `.objectNotFound` otherwise). -/
+theorem dispatchWithCapChecked_cspaceCopy_delegates
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (gate : SyscallGate)
+    (cap : Capability) (cnodeId : SeLe4n.ObjId)
+    (args : Architecture.SyscallArgDecode.CSpaceCopyArgs)
+    (hSyscall : decoded.syscallId = .cspaceCopy)
+    (hTarget : cap.target = .object cnodeId)
+    (hDecode : decodeCSpaceCopyArgs decoded = .ok args) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap =
+      fun st => if !cnodeInvoked cnodeId st then .error .objectNotFound else
+        match resolveCNodeOpSlots tid cap args.destIndex args.destDepth
+            (callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0) args.srcIndex args.srcDepth st with
+        | .error e => .error e
+        | .ok (src, dst) => cspaceCopyChecked ctx src dst args.rights st := by
+  simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hTarget, hDecode]
+
+/-- WS-K-C: When cspaceMove dispatch succeeds, the kernel-level `cspaceMove`
+is invoked with the source and destination slots the arguments name
+(`resolveCNodeOpSlots`, seL4's CNode addressing), once the invoked object is a
+CNode (`cnodeInvoked`; `.objectNotFound` otherwise). -/
+theorem dispatchWithCapChecked_cspaceMove_delegates
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (gate : SyscallGate)
+    (cap : Capability) (cnodeId : SeLe4n.ObjId)
+    (args : Architecture.SyscallArgDecode.CSpaceMoveArgs)
+    (hSyscall : decoded.syscallId = .cspaceMove)
+    (hTarget : cap.target = .object cnodeId)
+    (hDecode : decodeCSpaceMoveArgs decoded = .ok args) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap =
+      fun st => if !cnodeInvoked cnodeId st then .error .objectNotFound else
+        match resolveCNodeOpSlots tid cap args.destIndex args.destDepth
+            (callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0) args.srcIndex args.srcDepth st with
+        | .error e => .error e
+        | .ok (src, dst) => cspaceMoveChecked ctx src dst st := by
+  simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hTarget, hDecode]
 
 /-- WS-K-C / WS-BP BP7.1 (`v0.36.7`): When cspaceDelete dispatch succeeds, the
 **finalising** delete runs on the decoded target slot, with the invoking thread's
@@ -9484,6 +9925,36 @@ theorem dispatchWithCapChecked_vspaceMap_unauthorized
   simp [dispatchWithCapChecked, dispatchCapabilityOnly, dispatchCapabilityOnlyChecked, hSyscall,
     hTarget, hDecode, hRoot, hOps]
 
+/-- **WS-SX SX6.3 (D6)**: a root its own ASID does not resolve to — the ASID
+bound to another root, the `storeObject` rebinding SM7.F.4 names — is refused
+`invalidCapability 1`, seL4's `find_ret.vspace_root != vspaceRoot`: holding a
+capability to the *shadowed* root authorises nothing on the bound one. -/
+theorem resolvePageMapOperands_shadowed_root (tid : SeLe4n.ThreadId)
+    (frameCPtr rootCPtr : SeLe4n.CPtr) (frameCap : Capability) (words : PageMapArgs)
+    (st : SystemState)
+    (rootCap : Capability) (rootId boundId : SeLe4n.ObjId) (root bound : VSpaceRoot)
+    (hR : resolveCallerCapObject tid rootCPtr (some .write) st = .ok (rootCap, rootId))
+    (hV : st.getVSpaceRoot? rootId = some root)
+    (hA : Architecture.resolveAsidRoot st root.asid = some (boundId, bound))
+    (hNe : boundId ≠ rootId) :
+    resolvePageMapOperands tid frameCPtr rootCPtr frameCap words st =
+      .error (.invalidCapability pageMapVSpaceCapNumber) := by
+  simp [resolvePageMapOperands, hR, hV, hA, hNe]
+
+/-- **No extra capability, no mapping**: a `.vspaceMap` whose message names no
+address space is refused `.truncatedMessage`, as seL4 refuses a null
+`excaprefs[0]`. -/
+theorem dispatchWithCapChecked_vspaceMap_no_root
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (gate : SyscallGate)
+    (cap : Capability) (objId : SeLe4n.ObjId) (words : PageMapArgs) (st : SystemState)
+    (hSyscall : decoded.syscallId = .vspaceMap)
+    (hTarget : cap.target = .object objId)
+    (hDecode : decodePageMapArgs decoded = .ok words)
+    (hRoot : callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0 = none) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .error .truncatedMessage := by
+  simp [dispatchWithCapChecked, dispatchCapabilityOnly, dispatchCapabilityOnlyChecked, hSyscall,
+    hTarget, hDecode, hRoot]
+
 /-- **WS-BP BP7.1 (fail-closed, the vulnerability's closure)**: authority over
 the address space is not authority over the memory.  A caller whose extra
 capability names the address space still maps nothing unless the invoked
@@ -9576,6 +10047,97 @@ theorem dispatchWithCapChecked_vspaceUnifyInstruction_unauthorized
 -- ============================================================================
 -- WS-K-E: Service policy and IPC message population delegation theorems
 -- ============================================================================
+
+/-- WS-K-E/M-D01 / WS-SM SM6.A: When call dispatch is invoked, the IPC message
+includes resolved extra capabilities and routes through the **cross-core** call
+dispatch (`endpointCallCrossCoreDispatch` — the WithCaps call with home-core
+receiver wake + donation), at `executingCore` — the core the syscall trapped
+on, threaded from the entry. -/
+theorem dispatchWithCapChecked_call_uses_crossCoreDispatch
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (gate : SyscallGate)
+    (cap : Capability) (epId : SeLe4n.ObjId)
+    (hSyscall : decoded.syscallId = .call)
+    (hTarget : cap.target = .object epId) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap =
+      fun st =>
+        -- WS-ZA ZA4.7 (seL4 `sendIPC`): the send is handed only the badge and
+        -- the grant bit of the invoked capability.  The words are read from the
+        -- sender's own frame at delivery, and the extra capabilities are looked up
+        -- only on the arm that delivers (a send that blocks resolves none; its
+        -- receiver looks them up at the rendezvous).
+        let payload : SendPayload := .frame cap.badge (cap.rights.mem .grant) (cap.rights.mem .grantReply)
+        -- WS-SM SM6.D (#7.3b fold): server-first reply linkage is atomic with the
+        -- rendezvous inside `endpointCallOnCore` (`linkServerStashedReply`); no
+        -- separate post-dispatch link step.
+        -- WS-RA RA.B.5b: the woken receiver's staged frame rides in the RHS.
+        let wokenReceiver? := (st.getEndpoint? epId).bind (·.receiveQ.head)
+        match endpointCallCrossCoreDispatchChecked ctx epId tid payload executingCore st with
+        | (st', .ok (summary, _)) =>
+            .ok ((), Architecture.stageWokenDelivery st' wokenReceiver?
+                      summary.capInfo)
+        | (_, .error e) => .error e := by
+  simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hTarget]
+
+/-- WS-K-E / WS-SM SM6.D: When reply dispatch is invoked, the IPC message body is
+populated from decoded message registers via `extractMessageRegisters`; the reply
+cap's `ReplyId` is resolved to its recorded caller (`reply.caller`) and the reply is
+routed through the reply seam `replyTransferOnCore` (WS-RR RR4.14) at
+`executingCore` — the core the replier trapped on.  On an unfaulted caller
+that seam is the **cross-core** dispatch (`endpointReplyCrossCoreDispatch` — the
+caller woken on its home core, the donated SchedContext returned, and
+priority-inheritance reverted cross-core) plus the RA.B.5b delivered-message
+staging; on a faulted one it is the fault reply, decoding the handler's message
+against the fault the thread carries.  The single-use linkage consume is folded into
+`endpointReplyOnCore` (PR #827 review #3) — atomic with the delivery.  Fails
+closed on a dangling reply or an unlinked caller. -/
+theorem dispatchWithCapChecked_reply_populates_msg
+    (ctx : LabelingContext) (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (gate : SyscallGate)
+    (cap : Capability) (rid : SeLe4n.ReplyId)
+    (hSyscall : decoded.syscallId = .reply)
+    (hTarget : cap.target = .replyCap rid) :
+    dispatchWithCapChecked ctx decoded tid executingCore gate cap =
+      fun st =>
+        let body := extractMessageRegisters decoded.msgRegs decoded.msgInfo
+        -- WS-RR RR7.11: the answered thread is `replyAnsweredCaller?`, the
+        -- expression the declared footprint resolver reads.  The two-level
+        -- match this replaces collapsed a dangling reply and an unlinked one
+        -- onto the same error, so this is that arm verbatim with the
+        -- resolution named once.
+        match replyAnsweredCaller? st rid with
+        | none => .error .replyCapInvalid
+        | some callerTid =>
+            -- WS-RR RR4.14/RR4.15: seL4's `doReplyTransfer` branch on the
+            -- answered thread's `tcbFault`.  On an unfaulted caller this is the
+            -- pre-RR4 body verbatim — cross-core reply plus the RA.B.5b
+            -- delivered-message staging (`replyTransferOnCore_of_no_fault`).
+            if securityFlowsTo (ctx.threadLabelOf tid) (ctx.threadLabelOf callerTid) then
+              replyTransferOnCoreChecked ctx tid callerTid decoded.msgInfo decoded.msgRegs
+                { registers := body, badge := cap.badge } (cap.rights.mem .grant) executingCore st
+            else .error .replyCapInvalid := by
+  simp [dispatchWithCapChecked, dispatchCapabilityOnly, hSyscall, hTarget]
+
+-- ============================================================================
+-- WS-RA RA.B.8 — the arms and the return-shape classification cannot disagree
+-- ============================================================================
+--
+-- `syscallReturnShape` (RA.A.2) classifies the frame each syscall returns and
+-- the boundary composes frames by it (`frameForShape`).  The `.unit` half is
+-- **structural**: the boundary CONSTRUCTS unit frames (`frameForShape_unit`),
+-- never reading the staged registers, so no arm can leak stale content
+-- through a unit shape — the plan's draft phrasing ("a unit arm leaves the
+-- caller's staged frame untouched") is deliberately NOT the theorem, because
+-- it is false of any arm that context-switches (`saveOutgoingContext` writes
+-- `registerContext`) and unnecessary once the read is constructed.  What
+-- needs per-arm proof is the VALUE half: each value-shaped syscall's success
+-- path stages exactly the value its shape declares, so the boundary's
+-- pass-through read is of fresh data, never the caller's staged arguments.
+-- `syscallReturnShape_value_returning` pins the value surface at exactly
+-- {.receive, .call, .serviceQuery, .notificationWait, .replyRecv, .auditRead,
+-- .auditDrain}; the seven theorems below cover it (`.call` through the reply
+-- arm, per §3.5: a call never returns at its own boundary).  WS-SM SM9.A.10
+-- added the last two, and for them the staging step is not a refinement but
+-- the point: a reader that computes the right word and does not stage it hands
+-- back the caller's own preloaded `x0`.
 
 -- ============================================================================
 -- WS-RA RA.B.8 — the arms and the return-shape classification cannot disagree
@@ -9963,6 +10525,65 @@ theorem syscallLookupCap_preserves_state
   rcases syscallLookupCap_implies_capability_held gate st cap st' hOk with ⟨_, _, _, _, hEq⟩
   exact hEq
 
+/-- WS-J1-D: `lookupThreadRegisterContext` preserves `proofLayerInvariantBundle`
+because it is read-only. -/
+theorem lookupThreadRegisterContext_preserves_proofLayerInvariantBundle
+    (tid : SeLe4n.ThreadId) (st st' : SystemState)
+    (regs : SeLe4n.RegisterFile)
+    (hInv : Architecture.proofLayerInvariantBundle st)
+    (hOk : lookupThreadRegisterContext tid st = .ok (regs, st')) :
+    Architecture.proofLayerInvariantBundle st' := by
+  have hEq := lookupThreadRegisterContext_state_unchanged tid st regs st' hOk
+  subst hEq; exact hInv
+
+/-- WS-J1-D: a refused `syscallEntryChecked` commits no state, so the bundle the
+pre-state satisfied is the bundle the caller is left with. -/
+theorem syscallEntryChecked_error_preserves_proofLayerInvariantBundle
+    (ctx : LabelingContext) (layout : SeLe4n.SyscallRegisterLayout)
+    (executingCore : Concurrency.CoreId) (regCount : Nat)
+    (st : SystemState) (e : KernelError)
+    (hInv : Architecture.proofLayerInvariantBundle st)
+    (_hErr : syscallEntryChecked ctx layout executingCore regCount st = .error e) :
+    Architecture.proofLayerInvariantBundle st :=
+  hInv
+
+/-- WS-J1-D: the success path of the live syscall entry — if the pre-state
+satisfies `proofLayerInvariantBundle` and the flow-checked dispatcher preserves
+it, the post-state satisfies it.
+
+Compositional: the context check is state-free, the register lookup is
+read-only and the decode is pure, so the dispatcher is handed the entry's own
+state, which satisfies it.  The caller provides the
+dispatcher's preservation, which composes its per-arm results with the taint
+seam's (`applySyscallTaint_preserves_proofLayerInvariantBundle`). -/
+theorem syscallEntryChecked_preserves_proofLayerInvariantBundle
+    (ctx : LabelingContext) (layout : SeLe4n.SyscallRegisterLayout)
+    (executingCore : Concurrency.CoreId) (regCount : Nat)
+    (st st' : SystemState)
+    (hInv : Architecture.proofLayerInvariantBundle st)
+    (hOk : syscallEntryChecked ctx layout executingCore regCount st = .ok ((), st'))
+    (hDispatchPres : ∀ decoded tid stD stD',
+        Architecture.proofLayerInvariantBundle stD →
+        dispatchSyscallChecked ctx decoded tid executingCore stD = .ok ((), stD') →
+        Architecture.proofLayerInvariantBundle stD') :
+    Architecture.proofLayerInvariantBundle st' := by
+  unfold syscallEntryChecked at hOk
+  split at hOk
+  · exact absurd hOk (by simp)
+  · split at hOk
+    · exact absurd hOk (by simp)
+    · next tid _ =>
+      split at hOk
+      · exact absurd hOk (by simp)
+      · split at hOk
+        · exact absurd hOk (by simp)
+        · next decoded _ =>
+          exact hDispatchPres decoded tid _ st' hInv hOk
+
+-- ============================================================================
+-- WS-J1-D: Non-interference theorems for the syscall decode path
+-- ============================================================================
+
 -- ============================================================================
 -- WS-J1-D: Non-interference theorems for the syscall decode path
 -- ============================================================================
@@ -10017,6 +10638,38 @@ theorem syscallLookupCap_preserves_projection
 
 -- ============================================================================
 -- WS-K-F4: Dispatch decode purity and preservation composition
+-- ============================================================================
+
+/-- WS-K-F4: Layer 2 decode functions within `dispatchWithCapChecked` are pure —
+they operate on the `SyscallDecodeResult` value and never access or modify
+`SystemState`. This means any decode failure is a state-preserving error,
+and any decode success passes the original state unmodified to the delegated
+kernel operation.
+
+Proved by showing that two `SyscallDecodeResult` values with the same
+`msgRegs` field and the same message length produce identical decode results
+for all 6 structures — confirming that decode depends only on `msgRegs` and
+the length its truncation check reads (`requireMessageLength`), not on
+`capAddr`, the rest of `msgInfo`, or `syscallId`. -/
+theorem dispatchWithCapChecked_layer2_decode_pure
+    (d₁ d₂ : SyscallDecodeResult) (hRegs : d₁.msgRegs = d₂.msgRegs)
+    (hLen : d₁.msgInfo.length = d₂.msgInfo.length) :
+    (decodeCSpaceMintArgs d₁ = decodeCSpaceMintArgs d₂) ∧
+    (decodeCSpaceCopyArgs d₁ = decodeCSpaceCopyArgs d₂) ∧
+    (decodeCSpaceMoveArgs d₁ = decodeCSpaceMoveArgs d₂) ∧
+    (decodeCSpaceDeleteArgs d₁ = decodeCSpaceDeleteArgs d₂) ∧
+    (decodePageMapArgs d₁ = decodePageMapArgs d₂) ∧
+    -- AH3-C: a function equality (parameterized by maxASID)
+    (decodeVSpaceUnifyInstructionArgs d₁ = decodeVSpaceUnifyInstructionArgs d₂) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    (try simp only [decodeCSpaceMintArgs, decodeCSpaceCopyArgs, decodeCSpaceMoveArgs,
+      decodeCSpaceDeleteArgs, decodePageMapArgs, requireMessageLength, requireMsgReg, hRegs,
+      hLen]) <;>
+    (try funext maxASID; simp only [decodeVSpaceUnifyInstructionArgs,
+      requireMessageLength, requireMsgReg, hRegs, hLen])
+
+-- ============================================================================
+-- AK6-F (NI-H02): Composed projection preservation for dispatchCapabilityOnly
 -- ============================================================================
 
 -- ============================================================================

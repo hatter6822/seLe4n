@@ -241,6 +241,15 @@ theorem notificationContext?_of_signalDonationContext? {st : SystemState} {n : S
   · exact h
   · cases h
 
+/-- **Where the bind's checks also pass, the donation is the bind's ok-state**,
+so the bind's own family lemmas apply to it. -/
+theorem maybeDonateSchedContext_eq_bind {st : SystemState} {n : SeLe4n.ObjId}
+    {tid : SeLe4n.ThreadId} {vS : SeLe4n.ValidObjId} {vT : SeLe4n.ValidThreadId}
+    (h : maybeDonateSchedContext st n tid = SchedContextOps.schedContextBindPerform st vS vT)
+    (hA : SchedContextOps.schedContextDonateAdmitted st vS vT = true) :
+    SchedContextOps.schedContextBind vS vT st = .ok ((), maybeDonateSchedContext st n tid) := by
+  rw [h]; exact SchedContextOps.schedContextBind_of_admitted st vS vT hA
+
 /-- **The compiled donation**, the ids passed as their codes: seL4's guard
 (`schedContextDonateAdmitted`) asked before any write, then the bind's writes in
 place (`schedContextBindPerform`, compiled as its `Impl`).  A context code at or
@@ -1219,6 +1228,28 @@ def receiveReturnNotificationContext? (st : SystemState) (receiver : SeLe4n.Thre
     | none => none
   else none
 
+/-- The context a return writes is the notification context it may return. -/
+theorem receiveReturnNotificationContext?_of_receiveReturnContext? {st : SystemState}
+    {receiver : SeLe4n.ThreadId} {s : SeLe4n.SchedContextId}
+    (h : receiveReturnContext? st receiver = some s) :
+    receiveReturnNotificationContext? st receiver = some s := by
+  unfold receiveReturnContext? receiveReturnContextAt? at h
+  unfold receiveReturnNotificationContext?
+  split at h
+  · rename_i hB
+    simp only [hB, ↓reduceIte]
+    split at h
+    · split at h
+      · cases h
+      · rename_i h0
+        simp only [h0, ↓reduceIte]
+        unfold signalReturnContext? at h
+        split at h
+        · exact h
+        · cases h
+    · cases h
+  · cases h
+
 /-- **The return writes no scheduler field but a reschedule flag**: any
 projection of the scheduler that the flag write leaves alone, the return leaves
 alone. -/
@@ -1311,6 +1342,13 @@ theorem maybeReturnSchedContext_objects (st : SystemState) (n : SeLe4n.ObjId)
       (∃ sc sc', a.objects[oid]? = some (.schedContext sc) ∧
         b.objects[oid]? = some (.schedContext sc')))
     st n tid (Or.inl rfl) (fun vS _ _ _ => schedContextReturnPerform_objects st vS tid hInv oid)
+
+/-- **The return keeps the object store's integrity.** -/
+theorem maybeReturnSchedContext_objects_invExt (st : SystemState) (n : SeLe4n.ObjId)
+    (tid : SeLe4n.ThreadId) (hObjInv : st.objects.invExt) :
+    (maybeReturnSchedContext st n tid).objects.invExt :=
+  maybeReturnSchedContext_induct (fun _ b => b.objects.invExt) st n tid hObjInv
+    (fun vS _ _ _ => schedContextReturnPerform_preserves_objects_invExt st vS tid hObjInv)
 
 /-- **The return writes no scheduler field but a reschedule flag and the purged
 replenish queue.** -/
@@ -1451,6 +1489,14 @@ theorem receiveLegState_replenishQueueOnCore_ne (st : SystemState) (receiver : S
     (receiveLegState st receiver).scheduler.replenishQueueOnCore d =
       st.scheduler.replenishQueueOnCore d :=
   receiveReturnSchedContext_replenishQueueOnCore_ne _ st receiver hInv d h
+
+/-- A slot the receive's return finds a TCB in still holds a TCB. -/
+theorem receiveReturnSchedContext_objects_eq_of_tcb (blocks : Bool) (st : SystemState)
+    (tid : SeLe4n.ThreadId) (hInv : st.objects.invExt) {oid : SeLe4n.ObjId} {y : TCB}
+    (h : st.objects[oid]? = some (.tcb y)) :
+    ∃ x, (receiveReturnSchedContext blocks st tid).objects[oid]? = some (.tcb x) :=
+  let ⟨x, hx, _⟩ := receiveReturnSchedContext_tcb_fwd blocks st tid hInv oid y h
+  ⟨x, hx⟩
 
 /-- **The receive's return keeps every endpoint.** -/
 theorem receiveReturnSchedContext_getEndpoint? (blocks : Bool) (st : SystemState)

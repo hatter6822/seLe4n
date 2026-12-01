@@ -287,6 +287,15 @@ theorem mem_handleRescheduleSgiOnCoreLockSet_runQueue_iff (c d : CoreId) :
     · exact LockKey.runQueue.inj h
   · rintro rfl; exact Or.inr rfl
 
+/-- **WS-RR RR7.39**: the reschedule footprint names no replenish-queue lock —
+the step touches no replenishment at all. -/
+theorem not_mem_handleRescheduleSgiOnCoreLockSet_replenishQueue (c d : CoreId) :
+    (LockKey.replenishQueue d, AccessMode.write)
+      ∉ handleRescheduleSgiOnCoreLockSet c := by
+  simp only [handleRescheduleSgiOnCoreLockSet, switchToThreadOnCoreLockSet,
+    List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq, and_true]
+  rintro (h | h) <;> exact absurd h (by simp)
+
 /-- **WS-RR RR7.39**: the reschedule step is the identity, the core's own
 reschedule-pending clear, one switch (then that clear), or the drop of an
 out-of-domain incumbent (then that clear) on the decoded core.

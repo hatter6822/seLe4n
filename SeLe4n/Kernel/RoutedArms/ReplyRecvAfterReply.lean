@@ -618,6 +618,21 @@ theorem replyRecvRoutedRefusal_eq (ctx : LabelingContext)
     (replyRecvRoutedLookupRefusal ctx executingCore tid capWord rf root? long length extraCaps label)
     _ e s
 
+/-- The decoder on a refusal before the checked arm, its words `0`, is the
+operand route's report of the refusal on the state it carries. -/
+theorem replyRecvRoutedRefusal_zero (ctx : LabelingContext)
+    (executingCore : Concurrency.CoreId) (tid : SeLe4n.ThreadId) (capWord : UInt64)
+    (rf : SeLe4n.RegisterFile) (root? : Option Capability) (long : Bool)
+    (length extraCaps label : Nat)
+    (noCap : Bool) (e : KernelError) (s : SystemState) :
+    replyRecvRoutedRefusal ctx executingCore tid capWord rf root? long length extraCaps label
+        0 0 false 0 0 0 0 0 0 0 0 0 false 0 0 0 0 0 0 0 0 0 false noCap e s =
+      noCapRefusalW noCap (entryReportPushOk 1) (replyRecvRoutedArmErrW tid rf)
+        (replyRecvRoutedLookupRefusal ctx executingCore tid capWord rf root? long length extraCaps
+          label) (.error (e, s)) :=
+  replyRecvRoutedRefusal_eq ctx executingCore tid capWord rf root? long length extraCaps label
+    0 0 false 0 0 0 0 0 0 0 0 0 false 0 0 0 0 0 0 0 0 0 false noCap e s
+
 /-- **The routed reply-receive's operand arm**: the continuation-form arm
 (`replyRecvOperandArmThenTaintKE`) over the short or long checked arm
 `checked`, a

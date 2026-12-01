@@ -1487,6 +1487,16 @@ theorem replyRecvEntryRefusalTaint_self (ctx : LabelingContext) (tid : SeLe4n.Th
             (try rw [replyRecvReceiveLegRefusalTaint_self]) <;>
             unfold replyRecvRefusalTaint <;> rw [if_pos hW]
 
+/-- The compiled refusal step on the state handed in is that state. -/
+theorem replyRecvEntryRefusalStep_self (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
+    (xc : Nat) (w : UInt64) (cap : Capability) (st : SystemState) :
+    replyRecvEntryRefusalTaintStep (replyRecvAnsweringCallerCode ctx tid w xc st)
+        (receiveTaintSourceCode st cap)
+        (senderAwaitsReceiveOfCode st (receiveTaintSourceCode st cap)) tid
+        (st.taintWordsAt tid.toObjId)
+        (st.taintWordsAt (threadObjOfCode (receiveTaintSourceCode st cap))) st = st := by
+  rw [replyRecvEntryRefusalTaint_eq_step, replyRecvEntryRefusalTaint_self]
+
 theorem replyRecvOperandArmThenTaintR_eq (ctx : LabelingContext)
     (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId)
@@ -1601,6 +1611,135 @@ theorem dispatchReplyRecvCheckedR_eq (ctx : LabelingContext)
     simp only [hRR] at hArm ⊢
     exact hArm
   · exact fun tcb hTcb => Or.inr (hOrd tcb hTcb)
+
+/-- **The reply-receive's arm refuses a receive capability the entry refuses,
+on the state it was handed** (WS-SX SX36.1): its reserved-object, type and
+right checks and its flow gate (`endpointReplyRecvCheckedArmR`) all run before
+any write, so a capability one of them refuses comes back with the state
+unchanged.  Unconditional. -/
+theorem replyRecvOperandArmThenTaintR_refuses_unchanged (ctx : LabelingContext)
+    (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len extraCaps label : Nat)
+    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (cap : Capability)
+    (st : SystemState)
+    (hRef : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true ∨
+      syscallTargetAccepted .replyRecv st cap = false ∨
+      cap.admitsRight (syscallRequiredRight .replyRecv) = false ∨
+      ∀ epId, cap.target = .object epId →
+        endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = false) :
+    ∃ e, replyRecvOperandArmThenTaintR ctx layout rf len extraCaps label tid executingCore
+      (syscallRequiredRight .replyRecv) (some cap) st = .error (e, st) := by
+  unfold replyRecvOperandArmThenTaintR
+  dsimp only
+  by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true
+  · exact ⟨_, by rw [if_pos hIdle]⟩
+  rw [if_neg hIdle]
+  cases hA : syscallTargetAccepted .replyRecv st cap
+  · exact ⟨_, rfl⟩
+  simp -iota only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  cases hRt : cap.admitsRight (syscallRequiredRight .replyRecv)
+  · exact ⟨_, rfl⟩
+  have hFl : ∀ epId, cap.target = .object epId →
+      endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid) = false := by
+    rcases hRef with h | h | h | h
+    · exact absurd h hIdle
+    · rw [hA] at h; cases h
+    · rw [hRt] at h; cases h
+    · exact h
+  simp -iota only [↓reduceIte, withTaintWordsAt_eq, TaintWords.mk_fields,
+    replyRecvEntryRefusalStepW_fields]
+  unfold endpointReplyRecvCheckedArmR
+  cases hT : cap.target with
+  | object epId =>
+    dsimp only
+    rw [hFl epId hT]
+    simp -iota only [Bool.not_false, ↓reduceIte]
+    dsimp only
+    rw [replyRecvEntryRefusalStep_self]
+    exact ⟨_, rfl⟩
+  | _ =>
+    dsimp only
+    rw [replyRecvEntryRefusalStep_self]
+    exact ⟨_, rfl⟩
+
+/-- **Today's reply-receive route refuses wherever the after-reply route runs,
+on the state it was handed** (WS-SX SX36.1): where the reply answers and the
+entry refuses the receive capability (`replyRecvRefusedOnEntry?`), the operand
+route on the entry state (`dispatchOperandCheckedR` over the reply-receive's
+arm) refuses with nothing written: the operand's lookup, its empty slot, or
+the arm's reserved-object, type, right or flow refusal
+(`replyRecvOperandArmThenTaintR_refuses_unchanged`).  Unconditional: no
+invariant of the state is read. -/
+theorem dispatchOperandCheckedR_replyRecv_refuses_of_refusedOnEntry (ctx : LabelingContext)
+    (decoded : SyscallDecodeResult) (layout : SeLe4n.SyscallRegisterLayout)
+    (rf : SeLe4n.RegisterFile) (len extraCaps label : Nat) (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (xc : Nat) (st : SystemState)
+    (hSid : decoded.syscallId = .replyRecv) {q}
+    (h : replyRecvRefusedOnEntry? ctx decoded tid st = some q) :
+    ∃ e, dispatchOperandCheckedR decoded.capAddr tid executingCore xc
+      (replyRecvOperandArmThenTaintR ctx layout rf len extraCaps label tid executingCore
+        (syscallRequiredRight .replyRecv)) st = .error (e, st) := by
+  unfold dispatchOperandCheckedR
+  dsimp only
+  by_cases hC : (!(st.scheduler.currentOnCore executingCore).isEqSome tid) = true
+  · exact ⟨_, by rw [if_pos hC]⟩
+  rw [if_neg hC]
+  cases hT : st.getObject? tid.toObjId with
+  | none => exact ⟨_, rfl⟩
+  | some o =>
+    cases o with
+    | tcb tcb =>
+      dsimp only
+      have hE : ∃ e, replyRecvReceiveEndpoint ctx (replyRecvCallerGate decoded tid tcb) tid st =
+          .error e := by
+        unfold replyRecvRefusedOnEntry? at h
+        rw [hT] at h
+        dsimp only at h
+        cases hA : replyRecvAnsweringReply? ctx (replyRecvCallerGate decoded tid tcb) decoded tid st with
+        | none => rw [hA] at h; cases h
+        | some a =>
+          rw [hA] at h
+          obtain ⟨rid, pc, b, g⟩ := a
+          dsimp only at h
+          cases hR : replyRecvReceiveEndpoint ctx (replyRecvCallerGate decoded tid tcb) tid st with
+          | error e => exact ⟨e, rfl⟩
+          | ok _ => rw [hR] at h; cases h
+      obtain ⟨e, hE⟩ := hE
+      rw [lookupSlotK_eq]
+      unfold replyRecvReceiveEndpoint syscallResolveCap at hE
+      simp -iota only [replyRecvCallerGate, SyscallGate.lookupSlot_mk] at hE
+      cases hL : lookupSlot tcb decoded.capAddr st with
+      | error f => exact ⟨_, rfl⟩
+      | ok ref =>
+        dsimp only
+        rw [hL] at hE
+        dsimp only at hE
+        cases hX : extraCapsLookupFault? st tcb xc with
+        | some p => exact ⟨_, rfl⟩
+        | none =>
+          dsimp only
+          cases hS : SystemState.lookupSlotCap st ref with
+          | none => exact ⟨_, rfl⟩
+          | some cap =>
+            simp only [capHeldNone]
+            rw [hS] at hE
+            dsimp only at hE
+            by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true
+            · exact ⟨_, by rw [if_pos hIdle]⟩
+            rw [if_neg hIdle]
+            rw [if_neg hIdle] at hE
+            dsimp only at hE
+            apply replyRecvOperandArmThenTaintR_refuses_unchanged
+            cases hA : syscallTargetAccepted .replyRecv st cap
+            · exact .inr (.inl rfl)
+            rw [hA] at hE
+            cases hRt : cap.admitsRight (syscallRequiredRight .replyRecv)
+            · exact .inr (.inr (.inl rfl))
+            refine .inr (.inr (.inr fun epId hTg => ?_))
+            simp only [hSid, hRt, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hTg] at hE
+            cases hF : endpointFlowGate ctx epId (ctx.endpointLabelOf epId) (ctx.threadLabelOf tid)
+            · rfl
+            · rw [hF] at hE; cases hE
+    | _ => exact ⟨_, rfl⟩
 
 /-! ### The long reply-receive -/
 

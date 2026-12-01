@@ -347,6 +347,28 @@ theorem storeTcbSignalWoken_ready_preserves_queueNextBlockingConsistent
         · rw [hFrame b.toObjId hEqB] at hB
           exact hInv a b tcbA tcbB hA hB hN
 
+/-- When tid has queueNext = none and no predecessor, preservation is unconditional. -/
+theorem storeTcbIpcStateAndMessage_nolinks_preserves_queueNextBlockingConsistent
+    (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (ipcState : ThreadIpcState) (msg : Option IpcMessage)
+    (hInv : queueNextBlockingConsistent st)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbIpcStateAndMessage st tid ipcState msg = .ok st')
+    (hNoNext : ∀ (tcb : TCB), st.objects[tid.toObjId]? = some (.tcb tcb) →
+      tcb.queueNext = none)
+    (hNoPrev : ∀ (a : SeLe4n.ThreadId) (tcbA : TCB),
+      st.objects[a.toObjId]? = some (.tcb tcbA) →
+      tcbA.queueNext ≠ some tid) :
+    queueNextBlockingConsistent st' :=
+  storeTcbIpcStateAndMessage_preserves_queueNextBlockingConsistent
+    st st' tid ipcState msg hInv hObjInv hStep
+    (fun _ tcbTid _ hTid hQN _ => absurd (hNoNext tcbTid hTid ▸ hQN) (by simp))
+    (fun a tcbA _ hA hQN _ => absurd hQN (hNoPrev a tcbA hA))
+
+-- ============================================================================
+-- Section: queueHeadBlockedConsistent primitive preservation
+-- ============================================================================
+
 -- ============================================================================
 -- Section: queueHeadBlockedConsistent primitive preservation
 -- ============================================================================
@@ -468,6 +490,45 @@ theorem storeTcbIpcStateAndMessage_ready_preserves_queueHeadBlockedConsistent
     hObjInv hStep (fun epId ep hEp => ⟨fun hHd => ?_, fun hHd => ?_⟩)
   · have h := (hInv epId ep tid tcbTid hEp hMemTid).1 hHd; rw [hReady] at h; cases h
   · rcases (hInv epId ep tid tcbTid hEp hMemTid).2 hHd with h | h <;> rw [hReady] at h <;> cases h
+
+/-- storeTcbPendingMessage preserves queueHeadBlockedConsistent. -/
+theorem storeTcbPendingMessage_preserves_queueHeadBlockedConsistent
+    (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (msg : Option IpcMessage)
+    (hInv : queueHeadBlockedConsistent st)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbPendingMessage st tid msg = .ok st') :
+    queueHeadBlockedConsistent st' := by
+  unfold storeTcbPendingMessage modifyTcb at hStep
+  cases hLookup : lookupTcb st tid with
+  | none => simp [hLookup] at hStep
+  | some tcb =>
+    simp only [hLookup] at hStep
+    cases hSt : storeObject tid.toObjId
+        (.tcb { tcb with pendingMessage := msg }) st with
+    | error e => simp [hSt] at hStep
+    | ok pair =>
+      simp only [hSt, Except.ok.injEq] at hStep; subst hStep
+      have hFrame := fun x (h : x ≠ tid.toObjId) =>
+        storeObject_objects_ne st pair.2 tid.toObjId x _ h hObjInv hSt
+      have hEqAt := storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hSt
+      have hTcbObj := lookupTcb_some_objects st tid tcb hLookup
+      intro epId ep hd hdTcb hEp hTcb
+      have hNeEp : epId ≠ tid.toObjId := by
+        intro h; subst h; rw [hEqAt] at hEp; cases hEp
+      rw [hFrame epId hNeEp] at hEp
+      by_cases hHdEq : hd.toObjId = tid.toObjId
+      · -- hd = tid: pendingMessage changed but ipcState preserved
+        rw [hHdEq, hEqAt] at hTcb
+        simp only [Option.some.injEq, KernelObject.tcb.injEq] at hTcb
+        subst hTcb
+        exact hInv epId ep hd tcb hEp (by rw [hHdEq]; exact hTcbObj)
+      · rw [hFrame hd.toObjId hHdEq] at hTcb
+        exact hInv epId ep hd hdTcb hEp hTcb
+
+-- ============================================================================
+-- Section 8: storeTcbReceiveComplete / storeTcbPendingMessage frames
+-- ============================================================================
 
 -- ============================================================================
 -- Section 8: storeTcbReceiveComplete / storeTcbPendingMessage frames
@@ -699,6 +760,60 @@ theorem storeTcbSignalBoundWoken_preserves_endpointQueueTailBlockedConsistent
         exact ⟨fun h => absurd h hNR, fun h => absurd h hNS⟩
       · rw [hFrame tl.toObjId hTlEq] at hTcb
         exact hInv epId ep tl tlTcb hEp hTcb
+
+/-- `storeTcbPendingMessage` only writes `pendingMessage`; `ipcState` and
+`queueNext` are unchanged, so `queueNextBlockingConsistent` is preserved
+unconditionally. -/
+theorem storeTcbPendingMessage_preserves_queueNextBlockingConsistent
+    (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (msg : Option IpcMessage)
+    (hInv : queueNextBlockingConsistent st)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbPendingMessage st tid msg = .ok st') :
+    queueNextBlockingConsistent st' := by
+  unfold storeTcbPendingMessage modifyTcb at hStep
+  cases hLookup : lookupTcb st tid with
+  | none => simp [hLookup] at hStep
+  | some origTcb =>
+    simp only [hLookup] at hStep
+    cases hStore : storeObject tid.toObjId (.tcb { origTcb with pendingMessage := msg }) st with
+    | error e => simp [hStore] at hStep
+    | ok pair =>
+      simp only [hStore, Except.ok.injEq] at hStep; subst hStep
+      have hEqAt := storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hStore
+      have hOrigTcb := lookupTcb_some_objects st tid origTcb hLookup
+      have hFrame : ∀ x, x ≠ tid.toObjId → pair.2.objects[x]? = st.objects[x]? :=
+        fun x hNe => storeObject_objects_ne st pair.2 tid.toObjId x _ hNe hObjInv hStore
+      intro a b tcbA tcbB hA hB hN
+      -- The stored TCB keeps `ipcState` and `queueNext`; rewrite the post-state
+      -- reads back to pre-state reads (preserving those fields) and apply hInv.
+      by_cases hEqA : a.toObjId = tid.toObjId
+      · have hATid := SeLe4n.ThreadId.toObjId_injective a tid hEqA; subst hATid
+        rw [hEqAt] at hA
+        have hIpcA : tcbA.ipcState = origTcb.ipcState := by cases Option.some.inj hA; rfl
+        have hQNA : tcbA.queueNext = origTcb.queueNext := by cases Option.some.inj hA; rfl
+        by_cases hEqB : b.toObjId = a.toObjId
+        · rw [hEqB] at hB; rw [hEqAt] at hB
+          have hIpcB : tcbB.ipcState = origTcb.ipcState := by cases Option.some.inj hB; rfl
+          have hBeqA : b = a := SeLe4n.ThreadId.toObjId_injective b a hEqB
+          rw [hIpcA, hIpcB]; rw [hQNA] at hN; rw [hBeqA] at hN
+          exact hInv a a origTcb origTcb hOrigTcb hOrigTcb hN
+        · rw [hFrame b.toObjId hEqB] at hB
+          rw [hIpcA]; rw [hQNA] at hN
+          exact hInv a b origTcb tcbB hOrigTcb hB hN
+      · rw [hFrame a.toObjId hEqA] at hA
+        by_cases hEqB : b.toObjId = tid.toObjId
+        · rw [hEqB] at hB; rw [hEqAt] at hB
+          have hIpcB : tcbB.ipcState = origTcb.ipcState := by cases Option.some.inj hB; rfl
+          have hBTid := SeLe4n.ThreadId.toObjId_injective b tid hEqB; subst hBTid
+          rw [hIpcB]
+          exact hInv a b tcbA origTcb hA hOrigTcb hN
+        · rw [hFrame b.toObjId hEqB] at hB
+          exact hInv a b tcbA tcbB hA hB hN
+
+-- ============================================================================
+-- Section 9: endpointQueuePopHead / endpointQueueEnqueue frames
+-- ============================================================================
 
 -- ============================================================================
 -- Section 9: endpointQueuePopHead / endpointQueueEnqueue frames
@@ -942,6 +1057,20 @@ theorem storeTcbIpcState_preserves_queueNextBlockingConsistent_ready
   storeTcbIpcState_preserves_queueNextBlockingConsistent st st' tid .ready hInv hObjInv hStep
     (fun _ _ _ _ _ _ => queueNextBlockingMatch_ready_left _)
     (fun _ _ _ _ _ _ => queueNextBlockingMatch_ready_right _)
+
+/-- `storeTcbIpcState … (.blockedOnNotification _)` preserves
+`queueNextBlockingConsistent` unconditionally — a `.blockedOnNotification` thread
+is link-compatible with anything (notification queues use a separate list, not the
+`queueNext` chain). -/
+theorem storeTcbIpcState_blockedOnNotification_preserves_queueNextBlockingConsistent
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (nid : SeLe4n.ObjId)
+    (hObjInv : st.objects.invExt) (hInv : queueNextBlockingConsistent st)
+    (hStep : storeTcbIpcState st tid (.blockedOnNotification nid) = .ok st') :
+    queueNextBlockingConsistent st' :=
+  storeTcbIpcState_preserves_queueNextBlockingConsistent st st' tid (.blockedOnNotification nid)
+    hInv hObjInv hStep
+    (fun _ _ tcbB _ _ _ => by unfold queueNextBlockingMatch; cases tcbB.ipcState <;> exact True.intro)
+    (fun _ tcbA _ _ _ _ => by unfold queueNextBlockingMatch; cases tcbA.ipcState <;> exact True.intro)
 
 /-- WS-RR RR3.5: the `storeTcbIpcStateAndMessage` twin of the lemma above.
 `notificationWait`'s block path now clears `pendingMessage` atomically with the
@@ -1228,6 +1357,41 @@ theorem storeTcbSignalWoken_preserves_endpointQueueTailBlockedConsistent
       · have hTidEq := ThreadId.toObjId_injective tl tid hTlEq; subst hTidEq
         have ⟨hNR, hNS⟩ := hNotTail epId ep hEp
         exact ⟨fun h => absurd h hNR, fun h => absurd h hNS⟩
+      · rw [hFrame tl.toObjId hTlEq] at hTcb
+        exact hInv epId ep tl tlTcb hEp hTcb
+
+/-- `storeTcbPendingMessage` preserves `endpointQueueTailBlockedConsistent` (changes only
+`pendingMessage`, never `ipcState` or any endpoint tail). -/
+theorem storeTcbPendingMessage_preserves_endpointQueueTailBlockedConsistent
+    (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (msg : Option IpcMessage)
+    (hInv : endpointQueueTailBlockedConsistent st)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbPendingMessage st tid msg = .ok st') :
+    endpointQueueTailBlockedConsistent st' := by
+  unfold storeTcbPendingMessage modifyTcb at hStep
+  cases hLookup : lookupTcb st tid with
+  | none => simp [hLookup] at hStep
+  | some tcb =>
+    simp only [hLookup] at hStep
+    cases hSt : storeObject tid.toObjId
+        (.tcb { tcb with pendingMessage := msg }) st with
+    | error e => simp [hSt] at hStep
+    | ok pair =>
+      simp only [hSt, Except.ok.injEq] at hStep; subst hStep
+      have hFrame := fun x (h : x ≠ tid.toObjId) =>
+        storeObject_objects_ne st pair.2 tid.toObjId x _ h hObjInv hSt
+      have hEqAt := storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hSt
+      have hTcbObj := lookupTcb_some_objects st tid tcb hLookup
+      intro epId ep tl tlTcb hEp hTcb
+      have hNeEp : epId ≠ tid.toObjId := by
+        intro h; subst h; rw [hEqAt] at hEp; cases hEp
+      rw [hFrame epId hNeEp] at hEp
+      by_cases hTlEq : tl.toObjId = tid.toObjId
+      · rw [hTlEq, hEqAt] at hTcb
+        simp only [Option.some.injEq, KernelObject.tcb.injEq] at hTcb
+        subst hTcb
+        exact hInv epId ep tl tcb hEp (by rw [hTlEq]; exact hTcbObj)
       · rw [hFrame tl.toObjId hTlEq] at hTcb
         exact hInv epId ep tl tlTcb hEp hTcb
 
@@ -2209,6 +2373,32 @@ theorem storeTcbIpcStateAndMessage_tcb_queueNext_backward
       · rw [storeObject_objects_ne' st tid.toObjId y.toObjId _ pair hEqY hObjInv hStore] at hTcb'
         exact ⟨tcb', hTcb', rfl⟩
 
+/-- `storeTcbIpcState` leaves every TCB's `queueNext` untouched (it rewrites only `ipcState`). -/
+theorem storeTcbIpcState_tcb_queueNext_backward
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (ipcState : ThreadIpcState)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbIpcState st tid ipcState = .ok st')
+    (y : SeLe4n.ThreadId) (tcb' : TCB)
+    (hTcb' : st'.objects[y.toObjId]? = some (.tcb tcb')) :
+    ∃ tcb, st.objects[y.toObjId]? = some (.tcb tcb) ∧ tcb.queueNext = tcb'.queueNext := by
+  unfold storeTcbIpcState modifyTcb at hStep
+  cases hLookup : lookupTcb st tid with
+  | none => simp [hLookup] at hStep
+  | some origTcb =>
+    simp only [hLookup] at hStep
+    cases hStore : storeObject tid.toObjId (.tcb (origTcb.setIpcState ipcState)) st with
+    | error e => simp [hStore] at hStep
+    | ok pair =>
+      simp only [hStore] at hStep
+      have hEq := Except.ok.inj hStep; subst hEq
+      by_cases hEqY : y.toObjId = tid.toObjId
+      · rw [hEqY] at hTcb'
+        rw [storeObject_objects_eq' st tid.toObjId _ pair hObjInv hStore] at hTcb'
+        obtain rfl : ((origTcb.setIpcState ipcState) : TCB) = tcb' := by simpa using hTcb'
+        exact ⟨origTcb, by rw [hEqY]; exact lookupTcb_some_objects st tid origTcb hLookup, rfl⟩
+      · rw [storeObject_objects_ne' st tid.toObjId y.toObjId _ pair hEqY hObjInv hStore] at hTcb'
+        exact ⟨tcb', hTcb', rfl⟩
+
 /-- `endpointQueuePopHead` preserves `queueNextTargetBlocked`: the pop only *removes* the popped
 head's outgoing link (`headTid.queueNext := none`, a frame whose `hNewLink` is vacuous) and re-stores
 the new head's own `queueNext` unchanged (the relink, whose `hNewLink` is the pre-existing link
@@ -2416,6 +2606,71 @@ theorem storeTcbSignalBoundWoken_preserves_queueNextTargetBlocked
           exact absurd hN (hNoIncoming a tcbA hA)
         · rw [hFrame b.toObjId hEqB] at hB
           exact hInv a b tcbA tcbB hA hB hN
+
+/-- Generic transport of the "no thread's `queueNext` points to `t`" fact across any store that
+preserves every TCB's `queueNext` (supplied as a backward map). -/
+theorem queueNext_noIncoming_of_backward
+    (st st' : SystemState) (t : SeLe4n.ThreadId)
+    (hBack : ∀ (y : SeLe4n.ThreadId) (tcb' : TCB),
+      st'.objects[y.toObjId]? = some (.tcb tcb') →
+      ∃ tcb, st.objects[y.toObjId]? = some (.tcb tcb) ∧ tcb.queueNext = tcb'.queueNext)
+    (hNoInc : ∀ (a : SeLe4n.ThreadId) (tcbA : TCB),
+      st.objects[a.toObjId]? = some (.tcb tcbA) → tcbA.queueNext ≠ some t) :
+    ∀ (a : SeLe4n.ThreadId) (tcbA : TCB),
+      st'.objects[a.toObjId]? = some (.tcb tcbA) → tcbA.queueNext ≠ some t := by
+  intro a tcbA hA hAN
+  obtain ⟨tcb0, h0, hQN⟩ := hBack a tcbA hA
+  rw [← hQN] at hAN
+  exact hNoInc a tcb0 h0 hAN
+
+/-- `storeTcbIpcStateAndMessage` preserves "no thread links to `t`" (it never touches `queueNext`). -/
+theorem storeTcbIpcStateAndMessage_preserves_noIncoming
+    (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (ipcState : ThreadIpcState) (msg : Option IpcMessage) (t : SeLe4n.ThreadId)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbIpcStateAndMessage st tid ipcState msg = .ok st')
+    (hNoInc : ∀ (a : SeLe4n.ThreadId) (tcbA : TCB),
+      st.objects[a.toObjId]? = some (.tcb tcbA) → tcbA.queueNext ≠ some t) :
+    ∀ (a : SeLe4n.ThreadId) (tcbA : TCB),
+      st'.objects[a.toObjId]? = some (.tcb tcbA) → tcbA.queueNext ≠ some t :=
+  queueNext_noIncoming_of_backward st st' t
+    (fun y tcb' h => storeTcbIpcStateAndMessage_tcb_queueNext_backward st st' tid ipcState msg hObjInv hStep y tcb' h)
+    hNoInc
+
+/-- `ensureRunnable` preserves "no thread links to `t`" (objects unchanged). -/
+theorem ensureRunnable_preserves_noIncoming
+    (st : SystemState) (tid : SeLe4n.ThreadId) (t : SeLe4n.ThreadId)
+    (hNoInc : ∀ (a : SeLe4n.ThreadId) (tcbA : TCB),
+      st.objects[a.toObjId]? = some (.tcb tcbA) → tcbA.queueNext ≠ some t) :
+    ∀ (a : SeLe4n.ThreadId) (tcbA : TCB),
+      (ensureRunnable st tid).objects[a.toObjId]? = some (.tcb tcbA) → tcbA.queueNext ≠ some t :=
+  queueNext_noIncoming_of_backward st (ensureRunnable st tid) t
+    (fun _ _ h => let ⟨t, ht, e⟩ := (ensureRunnable_objectsAgreeOffRunLinks st tid).get_tcb' h
+      ⟨t, ht, (congrArg TCB.queueNext e).symm⟩) hNoInc
+
+/-- `storeObject` of a non-TCB object preserves "no thread links to `t`" (it never touches a TCB). -/
+theorem storeObject_nonTcb_preserves_noIncoming
+    (st st' : SystemState) (oid : SeLe4n.ObjId) (obj : KernelObject) (t : SeLe4n.ThreadId)
+    (hObjInv : st.objects.invExt)
+    (hNotTcb : ∀ tcb, obj ≠ .tcb tcb)
+    (hStep : storeObject oid obj st = .ok ((), st'))
+    (hNoInc : ∀ (a : SeLe4n.ThreadId) (tcbA : TCB),
+      st.objects[a.toObjId]? = some (.tcb tcbA) → tcbA.queueNext ≠ some t) :
+    ∀ (a : SeLe4n.ThreadId) (tcbA : TCB),
+      st'.objects[a.toObjId]? = some (.tcb tcbA) → tcbA.queueNext ≠ some t := by
+  refine queueNext_noIncoming_of_backward st st' t (fun y tcb' h => ?_) hNoInc
+  by_cases hEq : y.toObjId = oid
+  · rw [hEq, storeObject_objects_eq st st' oid obj hObjInv hStep] at h
+    exact absurd (Option.some.inj h) (hNotTcb tcb')
+  · rw [storeObject_objects_ne st st' oid y.toObjId obj hEq hObjInv hStep] at h
+    exact ⟨tcb', h, rfl⟩
+
+-- ============================================================================
+-- Section: frame family for `endpointQueueLinksOnlyBlocked`.
+-- The invariant reads one TCB at a time (its `ipcState` and its `queueNext`),
+-- so a write keeps it when every TCB it leaves either keeps both fields or is
+-- itself queued or unlinked.
+-- ============================================================================
 
 -- ============================================================================
 -- Section: frame family for `endpointQueueLinksOnlyBlocked`.

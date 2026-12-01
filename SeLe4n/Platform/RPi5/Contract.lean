@@ -272,6 +272,32 @@ theorem rpi5_deploymentLabeling_separatedThreads :
       some (⟨rpi5LowerWitnessIndex⟩, ⟨rpi5UpperDomainBase⟩) := by
   decide
 
+/-- **WS-RR RR5.1**: every entity the boot image creates is in the boot
+    domain — an index below `idleThreadIdBase` (where the canonical configs keep
+    their objects) carries `lowTrusted` under the RPi5 labeling. -/
+theorem rpi5_deploymentLabeling_boot_entities_lowTrusted (tid : SeLe4n.ThreadId)
+    (h : tid.toNat < SeLe4n.Kernel.idleThreadIdBase) :
+    (SeLe4n.Platform.PlatformBinding.labeling (platform := RPi5Platform)).threadLabelOf tid =
+      SeLe4n.Kernel.SecurityLabel.lowTrusted := by
+  rw [rpi5_deploymentLabeling, SeLe4n.Kernel.confinedLabelingContext]
+  apply SeLe4n.Kernel.indexPartitionedLabelingContext_threadLabel_below
+  simp only [SeLe4n.Kernel.separationBoundary, rpi5UpperDomainBase,
+    SeLe4n.Kernel.idleThreadIdBase] at h ⊢
+  omega
+
+/-- **WS-RR RR5.1**: the per-core idle threads are in the boot domain too. -/
+theorem rpi5_deploymentLabeling_idle_lowTrusted (c : SeLe4n.Kernel.Concurrency.CoreId) :
+    (SeLe4n.Platform.PlatformBinding.labeling (platform := RPi5Platform)).threadLabelOf
+        (SeLe4n.Kernel.idleThreadId c) =
+      SeLe4n.Kernel.SecurityLabel.lowTrusted := by
+  rw [rpi5_deploymentLabeling, SeLe4n.Kernel.confinedLabelingContext]
+  apply SeLe4n.Kernel.indexPartitionedLabelingContext_threadLabel_below
+  have hc := c.isLt
+  simp only [SeLe4n.Kernel.separationBoundary, rpi5UpperDomainBase, SeLe4n.Kernel.idleThreadId,
+    SeLe4n.Kernel.idleThreadIdBase, SeLe4n.ThreadId.toNat, SeLe4n.ThreadId.ofNat,
+    SeLe4n.Kernel.Concurrency.numCores] at hc ⊢
+  omega
+
 /-- **WS-SM SM0.E / SM0.G**: structural pinning of the
     `Concurrency.numCores` literal to the RPi5 binding's
     `coreCount` field.  Build-time `rfl` discharge — if either

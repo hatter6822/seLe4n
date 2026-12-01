@@ -2417,6 +2417,15 @@ theorem retireFinalisedObject_preserves_ipcReachable (ec : Concurrency.CoreId)
     (finaliseFinalObject_preserves_ipcReachable target h0.1 h0.2.1.2.2 h0.2.2)
 
 
+/-- **The compiled splice keeps the donation chain.**  The in-place form a final
+delete runs is `cutReplyFrameOutOrSelf` (`cutReplyFrameOutOrSelfInPlace_eq`),
+so it keeps `donationChainWellFormed` for the same reason. -/
+theorem cutReplyFrameOutOrSelfInPlace_preserves_donationChainWellFormed (st : SystemState)
+    (rid : SeLe4n.ReplyId) (hInv : st.objects.invExt) (hChain : donationChainWellFormed st) :
+    donationChainWellFormed (cutReplyFrameOutOrSelfInPlace st rid) := by
+  rw [cutReplyFrameOutOrSelfInPlace_eq]
+  exact cutReplyFrameOutOrSelf_preserves_donationChainWellFormed st rid hInv hChain
+
 /-- **The compiled consume keeps the donation chain** under the premises the
 link form needs: the reply heads no stack, no frame's `prev` names it, and its own `prev` is clear.  It is
 `consumeCallerReplyLink` (`consumeCallerReplyInPlace_eq`). -/

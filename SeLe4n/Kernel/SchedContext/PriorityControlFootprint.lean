@@ -147,4 +147,28 @@ def schedLockSet_priorityControlOnCore (st : SystemState) (tid : SeLe4n.ThreadId
     (executingCore : CoreId) : List (LockKey × Concurrency.AccessMode) :=
   schedFootprintOfCores (priorityControlWriteSet st tid executingCore) []
 
+/-- `v0.35.167`: the footprint holds the target's home core's run-queue write
+lock — the bucket migration's own. -/
+theorem schedLockSet_priorityControlOnCore_contains_home_runQueue_write (st : SystemState)
+    (tid : SeLe4n.ThreadId) (executingCore : CoreId) :
+    (LockKey.runQueue (determineTargetCore st tid), Concurrency.AccessMode.write)
+      ∈ schedLockSet_priorityControlOnCore st tid executingCore :=
+  (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr (by simp [priorityControlWriteSet])
+
+/-- `v0.35.167`: ...and the executing core's, which the demotion's local
+preemption point writes. -/
+theorem schedLockSet_priorityControlOnCore_contains_executing_runQueue_write (st : SystemState)
+    (tid : SeLe4n.ThreadId) (executingCore : CoreId) :
+    (LockKey.runQueue executingCore, Concurrency.AccessMode.write)
+      ∈ schedLockSet_priorityControlOnCore st tid executingCore :=
+  (mem_schedFootprintOfCores_runQueue_iff _ _ _).mpr (by simp [priorityControlWriteSet])
+
+/-- `v0.35.167`: and **no** replenish-queue lock, on any core. -/
+theorem schedLockSet_priorityControlOnCore_no_replenishQueue (st : SystemState)
+    (tid : SeLe4n.ThreadId) (executingCore c : CoreId) :
+    (LockKey.replenishQueue c, Concurrency.AccessMode.write)
+      ∉ schedLockSet_priorityControlOnCore st tid executingCore := by
+  intro hMem
+  exact absurd ((mem_schedFootprintOfCores_replenishQueue_iff _ _ _).mp hMem) (by simp)
+
 end SeLe4n.Kernel
