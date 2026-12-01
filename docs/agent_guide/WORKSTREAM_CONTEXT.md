@@ -584,7 +584,7 @@ Plan: [`KERNEL_IMAGE_PLAN.md`](../planning/KERNEL_IMAGE_PLAN.md).
 declaration of the kernel image is reached from its roots or is on a pin with
 its reason; the pins only shrink; and nothing the HAL names is excluded.
 
-### WS-VZ Hypervisor support, the kernel side of Odo — PLANNED (registered v0.37.77; opens after WS-FZ, the last in the queue, the owner's placement, 2026-11-30; an owner card on opening right after WS-SX is open)
+### WS-VZ Hypervisor support, the kernel side of Odo — PLANNED (registered v0.37.77; opens after WS-FZ, the last in the queue, the owner's placement, 2026-11-30, confirmed on the owner's card over opening right after WS-SX, 2026-12-01)
 
 The kernel leaves EL2 at boot and has no guest address space, virtual CPU,
 world switch, virtual interrupt interface or guest exit. WS-VZ adds exactly

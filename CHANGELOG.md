@@ -25,8 +25,8 @@ No kernel code, Lean or Rust changes.
   reasons (§8), among them two facts the tree has moved past
   (`exceptionLevelFromSpsr` is gone; the next label is 67) and the PSCI
   conduit row, whose EL1 remainder stays WS-BP BP8's.
-- **Queue.** After WS-FZ, the last in the queue; an owner card on opening
-  right after WS-SX instead is open.
+- **Queue.** After WS-FZ, the last in the queue: the owner's choice on a
+  card that also offered opening right after WS-SX (Odo's suggestion).
 - **Registered.** The workstream registry row and the table C row (the Lean
   runtime as a crate, VZ1.1, due before Odo's VM2.3); a table B row for the
   missing loader of separately built user programs (Odo X2), owned by SM10's

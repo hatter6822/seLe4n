@@ -1,14 +1,15 @@
 # WS-VZ — Hypervisor support: the kernel side of Odo
 
 > **Workstream**: WS-VZ (the kernel support the Odo virtual machine monitor
-> needs).
+> needs). Not WS-HV: the identifier-naming gate derives its families from the
+> workstream registry, and an `HV` family would claim the proof hypotheses
+> named `hv0` and `hv1` in seven existing modules.
 > **Status**: **PLANNED** — registered at `v0.37.77`, docs only. Nothing in
 > this plan has landed.
 > **Queue**: after WS-FZ, the last workstream in the queue (the owner's
 > request, 2026-11-30), so the queue is WS-SX, WS-KI, WS-PK, WS-CK, WS-CB,
-> WS-FZ, WS-VZ. Odo's plan suggests opening right after WS-SX instead; that
-> question is on an open owner card, and an answer moves only this line and
-> the registry rows.
+> WS-FZ, WS-VZ. Odo's plan suggests opening right after WS-SX instead; the
+> owner chose the end of the queue over it on a card (2026-12-01).
 > **Baseline**: `v0.37.75` (`e7aa16e`). Every `file:line` below was re-read
 > against it.
 > **Source**: Odo's WS-VM plan, `docs/planning/ODO_VMM_WORKSTREAM_PLAN.md` in
