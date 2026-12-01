@@ -80,6 +80,11 @@ theorem bankAgree_of_match {e : CoreId} {c0 : SeLe4n.ThreadId} {s : SystemState}
     cases hr
     rw [(RegisterFile.beq_iff_eq' _ _).mp h]
 
+/-- A core with no current thread agrees vacuously. -/
+theorem bankAgree_of_none {e : CoreId} {c0 : SeLe4n.ThreadId} {s : SystemState}
+    (h : s.scheduler.currentOnCore e = none) : bankAgree e c0 s := fun t ht => by
+  rw [h] at ht; cases ht
+
 /-- **Away from the caller the agreement is the match**: a current thread other
 than `c0` has nothing masked. -/
 theorem contextMatchesCurrentOnCore_of_bankAgree {e : CoreId} {c0 : SeLe4n.ThreadId}
@@ -253,6 +258,11 @@ theorem stageDeliveredMessage_caller {s : SystemState} (n : Nat) (hInv : s.objec
     · exact refl _
   · exact refl _
 
+/-- The caller's delivered message, when the arm names the caller. -/
+theorem stageWokenDelivery_caller {s : SystemState} (n : Nat) (hInv : s.objects.invExt) :
+    bankFrame e c0 s (Architecture.stageWokenDelivery s (some c0) n) :=
+  stageDeliveredMessage_caller n hInv
+
 end bankFrame
 
 /-! ### The scheduling points
@@ -337,6 +347,15 @@ theorem contextMatchesCurrentOnCore_setMachine (s : SystemState) (m : MachineSta
       rw [h t tcb ht hT]; exact RegisterFile.beq_self _
     · trivial
   · trivial
+
+/-- The match read off its parts. -/
+theorem contextMatchesCurrentOnCore_of_parts {s : SystemState} {e : CoreId}
+    {t : SeLe4n.ThreadId} {tcb : TCB} (hC : s.scheduler.currentOnCore e = some t)
+    (hT : s.getTcb? t = some tcb) (hB : s.machine.regsOnCore e = tcb.registerContext) :
+    contextMatchesCurrentOnCore s e := by
+  unfold contextMatchesCurrentOnCore
+  simp only [hC, hT, hB]
+  exact RegisterFile.beq_self _
 
 /-- **The commit's staging of a returning caller makes the agreement the
 match**: when the caller is still current its frame is staged into its context

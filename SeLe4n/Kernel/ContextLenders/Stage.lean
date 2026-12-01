@@ -226,6 +226,13 @@ theorem settleResidencyOnCore (st : SystemState) (c : CoreId) (hInv : st.objects
   have h2 := (dispatchVacatedCore st c hInv).trans (deferResidentElsewhere _ c F1.invExt)
   exact (h2.trans (withMachine _ _)).trans (pokeReleasedResident _ c _ _)
 
+theorem settleResidencyAt (st : SystemState) (coreId : UInt64) (hInv : st.objects.invExt) :
+    chainObjectsKept st (PriorityInheritance.settleResidencyAt st coreId) := by
+  unfold PriorityInheritance.settleResidencyAt
+  split
+  · exact settleResidencyOnCore st _ hInv
+  · exact refl _
+
 end chainObjectsKept
 
 /-! ### The yield's writes and the entry's tails -/
@@ -306,10 +313,25 @@ theorem saveCapturedSyscallFrame (st : SystemState) (c : CoreId)
     exact (saveTrapFrameOnCore st c ic.snapshot hInv).trans (saveVacatedFrameOnCore _ c _ _
       (RecordsFrame.saveTrapFrameOnCore st c ic.snapshot hInv).invExt)
 
+theorem saveCapturedTrapFrameAt (st : SystemState) (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (hInv : st.objects.invExt) :
+    chainObjectsKept st (Concurrency.saveCapturedTrapFrameAt st coreId frame) := by
+  unfold Concurrency.saveCapturedTrapFrameAt
+  split
+  · exact saveCapturedTrapFrame st _ frame hInv
+  · exact refl _
+
 theorem syncUserWords (st : SystemState) (bytes : ByteArray) (n : Nat) :
     chainObjectsKept st (Architecture.IpcBufferRead.syncUserWords st bytes n) := by
   unfold Architecture.IpcBufferRead.syncUserWords
   split <;> exact withMachine _ _
+
+theorem clearUserWords (st : SystemState) :
+    chainObjectsKept st (Architecture.IpcBufferRead.clearUserWords st) := syncUserWords st _ _
+
+theorem clearLedgers (st : SystemState) :
+    chainObjectsKept st (Architecture.clearIcacheMaintenance (Architecture.clearPhysicalWrites st)) :=
+  of_objects_eq rfl
 
 theorem writeReturnFrameToTcb (st : SystemState) (t : SeLe4n.ThreadId)
     (f : Architecture.SyscallReturnFrame) (hInv : st.objects.invExt) :
@@ -349,6 +371,16 @@ theorem activateThreadAt (st : SystemState) (coreId : UInt64) (hInv : st.objects
   split
   · exact activateThreadOnCore st _ hInv
   · exact refl _
+
+/-- **The settlement, the activation and the ledger drains** every committing
+entry ends with. -/
+theorem entryTail (st : SystemState) (coreId : UInt64) (hInv : st.objects.invExt) :
+    LendersStage ctx st (Architecture.clearIcacheMaintenance (Architecture.clearPhysicalWrites
+      (_root_.SeLe4n.Kernel.activateThreadAt
+        (PriorityInheritance.settleResidencyAt st coreId) coreId))) :=
+  ((of_kept (chainObjectsKept.settleResidencyAt st coreId hInv)).trans
+    (activateThreadAt _ coreId (RecordsFrame.settleResidencyAt st coreId hInv).invExt)).trans
+    (of_kept (chainObjectsKept.clearLedgers _))
 
 end LendersStage
 

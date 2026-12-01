@@ -185,6 +185,12 @@ instance qemuVirtPlatformBinding : SeLe4n.Platform.PlatformBinding QemuVirtPlatf
       qemuVirtLowerWitnessIndex_admissible qemuVirtLowerWitnessIndex_below_boundary
   witnessesOffBootVSpaceRoot := by decide
 
+/-- The binding installs its own machine configuration for every account — a
+    fixed configuration, so the account selects nothing. -/
+theorem qemuVirt_bindMachineConfig (board : SeLe4n.MachineConfig) :
+    SeLe4n.Platform.PlatformBinding.bindMachineConfig (platform := QemuVirtPlatform) board =
+      qemuVirtMachineConfig := rfl
+
 /-- The binding declares every model core. -/
 theorem qemuVirt_cores_eq_allCores :
     SeLe4n.Platform.PlatformBinding.declaredCores (platform := QemuVirtPlatform) =

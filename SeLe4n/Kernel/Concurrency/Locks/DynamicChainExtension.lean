@@ -357,10 +357,6 @@ the blocking graph. -/
 -- §5 — SM3.C.11.b — the chain's lock sequence
 -- ============================================================================
 
--- ============================================================================
--- §5 — SM3.C.11.b — the chain's lock sequence
--- ============================================================================
-
 /-- WS-SM SM3.C.11.b: the chain's per-TCB write-lock acquisition sequence over
 a terminated walk path — the footprint a discovered chain declares.
 
@@ -422,10 +418,6 @@ theorem chainLockSeq_lockAcquireSequence (path : PipChainPath)
     LockSet.lockAcquireSequence ⟨chainLockSeq path, hNodup⟩ = chainLockSeq path :=
   (LockSet.lockAcquireSequence_canonical ⟨chainLockSeq path, hNodup⟩ (chainLockSeq path)
     (List.Perm.refl _) (chainLockSeq_sorted path hAsc)).symm
-
--- ============================================================================
--- §6 — SM3.C.11.d — Deadlock-freedom for dynamic chain
--- ============================================================================
 
 -- ============================================================================
 -- §6 — SM3.C.11.d — Deadlock-freedom for dynamic chain
@@ -870,20 +862,6 @@ theorem walkAndAcquire_terminated_satisfies_path_structure
   ⟨walkAndAcquire_path_ascending_in_ObjId_if_terminated s startTid fuel path h,
    path.wf_head,
    walkAndAcquire_terminated_followsChain s startTid fuel path h⟩
-
--- ============================================================================
--- §9 — SM3.C.11.c — Walker's acquireAll establishes held-chain property 1
--- ============================================================================
---
--- The §8 theorems establish the three *path-structure* conjuncts (ascending,
--- starts-at-start, follows-blocking-graph) on the kernel state.  The remaining
--- conjunct — every chain TCB write-locked by the caller — is a property of the
--- ghost lock table produced by the `LockState.acquireAll` fold over
--- `chainLockSeq`, not of the walker's pure path discovery.  This section closes
--- that gap with the table's multi-lock establishment lemma.  The kernel state
--- is untouched by the fold, so the path-structure conjuncts need no transport
--- (WS-LS LS3.1 deleted the per-object transport section that the lock words
--- once required).
 
 -- ============================================================================
 -- §9 — SM3.C.11.c — Walker's acquireAll establishes held-chain property 1

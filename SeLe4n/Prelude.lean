@@ -116,6 +116,9 @@ cell. -/
   | 0 => none
   | k + 1 => some ⟨k⟩
 
+@[simp] theorem ofOptCode_optCode (o : Option ObjId) : ofOptCode (optCode o) = o := by
+  cases o <;> rfl
+
 @[simp] theorem optCode_ofOptCode (n : Nat) : optCode (ofOptCode n) = n := by
   cases n <;> rfl
 
@@ -254,6 +257,12 @@ Returns `none` for the reserved sentinel (value 0). -/
 @[inline] def toObjIdChecked (id : ThreadId) : Option ObjId :=
   if id.isReserved then .none else .some (id.toObjId)
 
+/-- L-04/WS-E6: `toObjIdChecked` agrees with `toObjId` on non-sentinel inputs. -/
+theorem toObjIdChecked_eq_some_of_not_reserved (id : ThreadId)
+    (hNotRes : id.isReserved = false) :
+    id.toObjIdChecked = some id.toObjId := by
+  simp [toObjIdChecked, hNotRes]
+
 /-- V5-J (L-FND-1): Store-aware checked variant of `toObjId`.
 
 Validates that:
@@ -285,6 +294,15 @@ Returns `some oid` on success, `none` on any validation failure.
   else
     let oid := id.toObjId
     if isTcb oid then some oid else none
+
+/-- V5-J: `toObjIdVerified` agrees with `toObjIdChecked` when `isTcb` returns
+    true for the target ObjId. -/
+theorem toObjIdVerified_eq_checked_when_isTcb (id : ThreadId)
+    (isTcb : ObjId → Bool)
+    (hNotRes : id.isReserved = false)
+    (hIsTcb : isTcb id.toObjId = true) :
+    id.toObjIdVerified isTcb = id.toObjIdChecked := by
+  simp [toObjIdVerified, toObjIdChecked, hNotRes, hIsTcb]
 
 end ThreadId
 
@@ -540,6 +558,12 @@ was stamped from. -/
 @[inline] def ofObjIdChecked (oid : ObjId) : Option SchedContextId :=
   if oid.toNat = 0 then .none else .some ⟨oid.toNat⟩
 
+/-- AF2-B: `ofObjIdChecked` agrees with `ofObjId` on non-sentinel inputs. -/
+theorem ofObjIdChecked_eq_some_of_nonzero (oid : ObjId)
+    (hNonZero : oid.toNat ≠ 0) :
+    ofObjIdChecked oid = some (ofObjId oid) := by
+  simp [ofObjIdChecked, ofObjId, hNonZero]
+
 /-- AF2-B: `ofObjIdChecked` rejects the sentinel (ObjId with value 0). -/
 theorem ofObjIdChecked_sentinel :
     ofObjIdChecked (ObjId.ofNat 0) = none := by
@@ -648,6 +672,9 @@ no cell. -/
   | zero => simp [ofOptCode]
   | succ k => cases r; simp [ofOptCode]
 
+theorem optCode_injective {a b : Option ReplyId} (h : optCode a = optCode b) : a = b := by
+  rw [← ofOptCode_optCode a, h, ofOptCode_optCode]
+
 /-- `v0.35.187`: `ofObjId` is a section of `toObjId` — the sibling of
 `ThreadId.toObjId_ofObjId`, stated so a stamped identity is provably the key it
 was stamped from. -/
@@ -660,6 +687,12 @@ was stamped from. -/
     by context. -/
 @[inline] def ofObjIdChecked (oid : ObjId) : Option ReplyId :=
   if oid.toNat = 0 then .none else .some ⟨oid.toNat⟩
+
+/-- `ofObjIdChecked` agrees with `ofObjId` on non-sentinel inputs. -/
+theorem ofObjIdChecked_eq_some_of_nonzero (oid : ObjId)
+    (hNonZero : oid.toNat ≠ 0) :
+    ofObjIdChecked oid = some (ofObjId oid) := by
+  simp [ofObjIdChecked, ofObjId, hNonZero]
 
 /-- `ofObjIdChecked` rejects the sentinel (ObjId with value 0). -/
 theorem ofObjIdChecked_sentinel :
@@ -709,6 +742,10 @@ def machineWordMax : Nat := 2 ^ machineWordBits
 /-- R7-C/L-03: Decidable `isWord64` check for runtime use. -/
 @[inline] def isWord64Dec (n : Nat) : Bool := n < machineWordMax
 
+/-- R7-C/L-03: `isWord64Dec` reflects `isWord64`. -/
+theorem isWord64Dec_iff (n : Nat) : isWord64Dec n = true ↔ isWord64 n := by
+  simp [isWord64Dec, isWord64]
+
 /-! ### A machine word against a number (WS-SX SX1.3)
 
 A register word compared with a `Nat` bound, decided on the word: the bound is
@@ -739,6 +776,13 @@ theorem wordLtNat_eq_decide (w : UInt64) (n : Nat) : wordLtNat w n = decide (w.t
 
 /-- `n ≤ w.toNat`, decided on the word. -/
 @[inline] def natLeWord (n : Nat) (w : UInt64) : Bool := !wordLtNat w n
+
+theorem natLeWord_eq_decide (n : Nat) (w : UInt64) : natLeWord n w = decide (n ≤ w.toNat) := by
+  unfold natLeWord
+  rw [wordLtNat_eq_decide]
+  by_cases h : w.toNat < n
+  · rw [decide_eq_true h, decide_eq_false (Nat.not_le.mpr h)]; rfl
+  · rw [decide_eq_false h, decide_eq_true (Nat.le_of_not_lt h)]; rfl
 
 /-- Capability-space pointer value.
 
@@ -935,6 +979,32 @@ theorem unpairWord_pairWords (a b : Nat) : unpairWord (pairWords a b) = (a, b) :
   unfold pairWords
   ext <;> simp <;> omega
 
+theorem pairWords_unpairWord (n : Nat) :
+    pairWords (unpairWord n).1 (unpairWord n).2 = n := by
+  obtain ⟨r1, r2⟩ := triRoot_spec n
+  rw [triNum_succ] at r2
+  simp only [unpairWord, pairWords]
+  have : triRoot n - (n - triNum (triRoot n)) + (n - triNum (triRoot n)) = triRoot n := by omega
+  rw [this]; omega
+
+theorem pairWords_inj {a b a' b' : Nat} (h : pairWords a b = pairWords a' b') : a = a' ∧ b = b' := by
+  have := congrArg unpairWord h
+  rw [unpairWord_pairWords, unpairWord_pairWords] at this
+  exact ⟨congrArg Prod.fst this, congrArg Prod.snd this⟩
+
+/-- AN2-F.1 / FND-M01: `CPtr.isWord64Bounded` reduces definitionally to
+    `isWord64Dec ptr.val` — `isWord64Bounded` is implemented as the
+    delegation itself (see `CPtr.isWord64Bounded` above). This theorem
+    records the equivalence for call sites that still want the explicit
+    rewrite form. -/
+theorem CPtr.isWord64Bounded_eq_isWord64Dec (ptr : CPtr) :
+    CPtr.isWord64Bounded ptr = isWord64Dec ptr.val := rfl
+
+/-- AN2-F.1 / FND-M01: `Slot.isWord64Bounded` reduces definitionally to
+    `isWord64Dec slot.val`. -/
+theorem Slot.isWord64Bounded_eq_isWord64Dec (slot : Slot) :
+    Slot.isWord64Bounded slot = isWord64Dec slot.val := rfl
+
 -- AN2-A / H-13: Badge constructor is `private` to force every external
 -- consumer through a smart constructor (`ofWord`, `ofNatMasked`, `ofNat`,
 -- `zero`, or `ofUInt64Pair`). Direct `Badge.mk` calls outside the `Badge`
@@ -1007,6 +1077,12 @@ capability's `badgeWord` holds it beside its `badged` flag. -/
   | some b => b
   | none => zero
 
+/-- The badge of value 0 is the zero badge. -/
+theorem eq_zero_of_val_eq_zero {b : Badge} (h : b.val = 0) : b = zero := by
+  obtain ⟨w⟩ := b
+  unfold val at h; unfold zero; congr
+  exact UInt64.toNat_inj.mp (by simpa using h)
+
 /-- AN2-A / H-13: `Badge.zero` is always valid. The zero badge is
     the canonical "no-badge" sentinel used by the kernel ABI when
     a capability is minted without a caller-supplied badge. -/
@@ -1061,6 +1137,11 @@ theorem ofWord_eq_ofNatMasked (w : UInt64) : ofWord w = ofNatMasked w.toNat := b
     values, the specification's form). -/
 @[inline] def bor (a b : Badge) : Badge := ⟨a.word ||| b.word⟩
 
+/-- WS-ZA ZA4.2: `bor` is the masked OR of the badges' values. -/
+theorem bor_eq_ofNatMasked (a b : Badge) : bor a b = ofNatMasked (a.val ||| b.val) := by
+  unfold bor ofNatMasked val
+  rw [← UInt64.toNat_or, UInt64.ofNat_toNat]
+
 /-- WS-F5/D1a: `ofNatMasked` always produces a valid badge. -/
 theorem ofNatMasked_valid (n : Nat) : (ofNatMasked n).valid := valid_of_word _
 
@@ -1068,10 +1149,31 @@ theorem ofNatMasked_valid (n : Nat) : (ofNatMasked n).valid := valid_of_word _
     is word-bounded. -/
 theorem bor_valid (a b : Badge) : (bor a b).valid := valid_of_word _
 
+/-- WS-F5/D1b: Badge OR is commutative. -/
+theorem bor_comm (a b : Badge) : bor a b = bor b a := by
+  unfold bor
+  rw [UInt64.or_comm]
+
+/-- WS-F5/D1b: Badge OR is idempotent. -/
+theorem bor_idempotent (a : Badge) : bor a a = ofNatMasked a.val := by
+  unfold bor ofNatMasked val
+  rw [UInt64.or_self, UInt64.ofNat_toNat]
+
+/-- R6-B: `ofNatMasked` with a small literal that fits in one word is
+    identity — the modulus is a no-op. -/
+theorem ofNatMasked_lt_eq {n : Nat} (h : n < machineWordMax) :
+    (ofNatMasked n).val = n := by
+  rw [ofNatMasked_val]
+  exact Nat.mod_eq_of_lt h
+
 /-- AN2-E / H-12: OR two `UInt64` values into a `Badge`: the OR is on the
     words, so the value never exceeds `2^64` (audit H-12). -/
 @[inline] def ofUInt64Pair (a b : UInt64) : Badge :=
   ⟨a ||| b⟩
+
+/-- AN2-E / H-12: `ofUInt64Pair` is valid by construction — no truncation
+    occurs. -/
+theorem ofUInt64Pair_valid (a b : UInt64) : (ofUInt64Pair a b).valid := valid_of_word _
 
 /-- AN2-E / H-12: `ofUInt64Pair` is commutative. -/
 theorem ofUInt64Pair_comm (a b : UInt64) :
@@ -1220,6 +1322,32 @@ def VAddr.pageBase (va : VAddr) : VAddr :=
     translation carries through unchanged from virtual to physical. -/
 def VAddr.pageOffset (va : VAddr) : Nat :=
   va.toNat % pageBytes
+
+/-- The page base is page-aligned — the property that makes it a legal
+    `VSpaceRoot.mappings` key, and (since `tlbEntryMatches` compares virtual
+    addresses for *equality*, not containment) the property that makes a TLB
+    entry keyed at it reachable by a page invalidation for the same page. -/
+theorem VAddr.pageBase_aligned (va : VAddr) :
+    (VAddr.pageBase va).toNat % pageBytes = 0 := by
+  simp [VAddr.pageBase, VAddr.ofNat, VAddr.toNat, pageBytes, Nat.mul_mod_left]
+
+/-- Splitting an address and recombining the halves is the identity: the page
+    base plus the intra-page offset is the original address. -/
+theorem VAddr.pageBase_add_pageOffset (va : VAddr) :
+    (VAddr.pageBase va).toNat + VAddr.pageOffset va = va.toNat := by
+  unfold VAddr.pageBase VAddr.pageOffset
+  simp only [VAddr.ofNat, VAddr.toNat]
+  exact Nat.div_add_mod' va.val pageBytes
+
+/-- An already-aligned address is its own page base — so a page-aligned IPC
+    buffer's slot 0 resolves exactly as it did before the split was
+    introduced (the compatibility direction for existing callers). -/
+theorem VAddr.pageBase_of_aligned {va : VAddr}
+    (h : va.toNat % pageBytes = 0) : VAddr.pageBase va = va := by
+  have harith : va.val / pageBytes * pageBytes = va.val :=
+    Nat.div_mul_cancel (Nat.dvd_of_mod_eq_zero h)
+  unfold VAddr.pageBase VAddr.ofNat VAddr.toNat
+  rw [harith]
 
 /-- Physical-memory address in the abstract model.
 
@@ -1484,6 +1612,12 @@ theorem HashSet_contains_insert_iff {α : Type} [BEq α] [Hashable α] [LawfulBE
     · right; exact h
 
 
+/-- WS-G8: `HashSet.insert` self-membership. -/
+theorem HashSet_contains_insert_self {α : Type} [BEq α] [Hashable α] [LawfulBEq α] [LawfulHashable α]
+    (s : Std.HashSet α) (a : α) :
+    (s.insert a).contains a = true := by
+  rw [Std.HashSet.contains_insert]; simp
+
 -- ============================================================================
 -- Q2-A: RHTable bridge lemmas for universal migration
 -- Re-export Bridge.lean theorems under naming conventions used by downstream
@@ -1505,6 +1639,13 @@ theorem RHTable_get?_insert_self {α β : Type} [BEq α] [Hashable α] [LawfulBE
   RHTable.getElem?_insert_self t k v hExt
 
 open SeLe4n.Kernel.RobinHood in
+/-- Q2-A: After erasing key `k`, lookup returns `none`. -/
+theorem RHTable_get?_erase_self {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (k : α) (hExt : t.invExt) :
+    (t.erase k).get? k = none :=
+  RHTable.getElem?_erase_self t k hExt
+
+open SeLe4n.Kernel.RobinHood in
 /-- Q2-A: Combined insert lookup characterization.
     Provides `if k == a then some v else t.get? a` for insert lookups. -/
 theorem RHTable_getElem?_insert {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
@@ -1516,6 +1657,20 @@ theorem RHTable_getElem?_insert {α β : Type} [BEq α] [Hashable α] [LawfulBEq
     exact RHTable.getElem?_insert_self t a v hExt
   · simp only [show (k == a) = false from Bool.eq_false_iff.mpr h]
     exact RHTable.getElem?_insert_ne t k a v h hExt
+
+open SeLe4n.Kernel.RobinHood in
+/-- Q2-A: Membership is equivalent to `get?` returning `some`. -/
+theorem RHTable_contains_iff_get_some {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (k : α) :
+    t.contains k = true ↔ (t.get? k).isSome = true := by
+  simp [RHTable.contains]
+
+open SeLe4n.Kernel.RobinHood in
+/-- Q2-A: Not contained iff get? returns none. -/
+theorem RHTable_not_contains_iff_get_none {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (k : α) :
+    t.contains k = false ↔ t.get? k = none := by
+  simp [RHTable.contains]
 
 open SeLe4n.Kernel.RobinHood in
 /-- Q2-A: Bracket notation `t[k]?` is definitionally `t.get? k` for RHTable.
@@ -1542,6 +1697,20 @@ theorem RHTable_getElem?_eq_get? {α β : Type} [BEq α] [Hashable α] [LawfulBE
    infrastructure that these theorems document. -/
 
 open SeLe4n.Kernel.RobinHood in
+/-- Q2-A: Contains after insert self. -/
+theorem RHTable_contains_insert_self {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (k : α) (v : β) (hExt : t.invExt) :
+    (t.insert k v).contains k = true := by
+  simp [RHTable.contains, RHTable_get?_insert_self t k v hExt]
+
+open SeLe4n.Kernel.RobinHood in
+/-- Q2-A: Contains after erase self. -/
+theorem RHTable_contains_erase_self {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (k : α) (hExt : t.invExt) :
+    (t.erase k).contains k = false := by
+  simp [RHTable.contains, RHTable_get?_erase_self t k hExt]
+
+open SeLe4n.Kernel.RobinHood in
 /-- Q2-A: Insert preserves invExt. -/
 theorem RHTable_insert_preserves_invExt {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k : α) (v : β) (hExt : t.invExt) :
@@ -1554,10 +1723,6 @@ theorem RHTable_empty_invExt {α β : Type} [BEq α] [Hashable α] [LawfulBEq α
     (cap : Nat) (hCapGe4 : 4 ≤ cap) :
     (RHTable.empty cap hCapGe4 : RHTable α β).invExt :=
   RHTable.empty_invExt cap hCapGe4
-
--- ============================================================================
--- V3-B Phase 2: invExtK re-exports for kernel code
--- ============================================================================
 
 -- ============================================================================
 -- V3-B Phase 2: invExtK re-exports for kernel code
@@ -1588,6 +1753,15 @@ theorem RHTable_insert_preserves_invExtK {α β : Type} [BEq α] [Hashable α] [
     (t : RHTable α β) (k : α) (v : β) (hK : t.invExtK) :
     (t.insert k v).invExtK :=
   t.insert_preserves_invExtK k v hK
+
+open SeLe4n.Kernel.RobinHood in
+/-- Q2-A: Fold preserves a property through all entries. -/
+theorem RHTable_fold_preserves {α β γ : Type} [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (init : γ) (f : γ → α → β → γ)
+    (P : γ → Prop) (hInit : P init)
+    (hStep : ∀ acc k v, P acc → P (f acc k v)) :
+    P (t.fold init f) :=
+  RHTable.fold_preserves t init f P hInit hStep
 
 -- ============================================================================
 -- H-06/WS-E3: Sentinel identity theorems
@@ -1646,6 +1820,10 @@ theorem DomainId.toNat_ofNat (n : Nat) : (DomainId.ofNat n).toNat = n := rfl
 /-- WS-H14d: DomainId roundtrip — project then reconstruct. -/
 theorem DomainId.ofNat_toNat (id : DomainId) : DomainId.ofNat id.toNat = id := rfl
 
+/-- WS-H14d: DomainId injectivity. -/
+theorem DomainId.ofNat_injective {n₁ n₂ : Nat} (h : DomainId.ofNat n₁ = DomainId.ofNat n₂) : n₁ = n₂ := by
+  cases h; rfl
+
 /-- WS-H14d: DomainId extensionality. -/
 theorem DomainId.ext {a b : DomainId} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
@@ -1656,8 +1834,20 @@ theorem Priority.toNat_ofNat (n : Nat) : (Priority.ofNat n).toNat = n := rfl
 /-- WS-H14d: Priority roundtrip — project then reconstruct. -/
 theorem Priority.ofNat_toNat (p : Priority) : Priority.ofNat p.toNat = p := rfl
 
+/-- WS-H14d: Priority injectivity. -/
+theorem Priority.ofNat_injective {n₁ n₂ : Nat} (h : Priority.ofNat n₁ = Priority.ofNat n₂) : n₁ = n₂ := by
+  cases h; rfl
+
 /-- WS-H14d: Priority extensionality. -/
 theorem Priority.ext {a b : Priority} (h : a.val = b.val) : a = b := by
+  cases a; cases b; simp_all
+
+/-- WS-H14d: Deadline injectivity. -/
+theorem Deadline.ofNat_injective {n₁ n₂ : Nat} (h : Deadline.ofNat n₁ = Deadline.ofNat n₂) : n₁ = n₂ := by
+  cases h; rfl
+
+/-- WS-H14d: Deadline extensionality. -/
+theorem Deadline.ext {a b : Deadline} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
 
 /-- WS-H14d: Deadline roundtrip — construct then project. -/
@@ -1672,12 +1862,24 @@ theorem Irq.toNat_ofNat (n : Nat) : (Irq.ofNat n).toNat = n := rfl
 /-- WS-H14d: Irq roundtrip — project then reconstruct. -/
 theorem Irq.ofNat_toNat (irq : Irq) : Irq.ofNat irq.toNat = irq := rfl
 
+/-- WS-H14d: Irq injectivity. -/
+theorem Irq.ofNat_injective {n₁ n₂ : Nat} (h : Irq.ofNat n₁ = Irq.ofNat n₂) : n₁ = n₂ := by
+  cases h; rfl
+
 /-- WS-H14d: Irq extensionality. -/
 theorem Irq.ext {a b : Irq} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
 
 /-- WS-H14d: ServiceId roundtrip — construct then project. -/
 theorem ServiceId.toNat_ofNat (n : Nat) : (ServiceId.ofNat n).toNat = n := rfl
+
+/-- WS-H14d: ServiceId injectivity. -/
+theorem ServiceId.ofNat_injective {n₁ n₂ : Nat} (h : ServiceId.ofNat n₁ = ServiceId.ofNat n₂) : n₁ = n₂ := by
+  cases h; rfl
+
+/-- WS-H14d: ServiceId extensionality. -/
+theorem ServiceId.ext {a b : ServiceId} (h : a.val = b.val) : a = b := by
+  cases a; cases b; simp_all
 
 /-- WS-H14d: ServiceId roundtrip — project then reconstruct. -/
 theorem ServiceId.ofNat_toNat (id : ServiceId) : ServiceId.ofNat id.toNat = id := rfl
@@ -1693,6 +1895,12 @@ theorem CPtr.toNat_ofNat {n : Nat} (h : n < machineWordMax) : (CPtr.ofNat n).toN
 theorem CPtr.toNat_lt (ptr : CPtr) : ptr.toNat < machineWordMax := by
   unfold CPtr.toNat CPtr.val machineWordMax machineWordBits
   exact ptr.word.toNat_lt
+
+/-- WS-ZA ZA4.8: the value of a constructed address is the number reduced to
+    a word. -/
+theorem CPtr.toNat_ofNat_mod (n : Nat) : (CPtr.ofNat n).toNat = n % machineWordMax := by
+  unfold CPtr.ofNat CPtr.toNat CPtr.val machineWordMax machineWordBits
+  exact UInt64.toNat_ofNat'
 /-- WS-H14d: CPtr roundtrip — project then reconstruct. -/
 @[simp] theorem CPtr.ofNat_toNat (ptr : CPtr) : CPtr.ofNat ptr.toNat = ptr := by
   unfold CPtr.ofNat CPtr.toNat CPtr.val
@@ -1706,6 +1914,11 @@ theorem CPtr.ofWord_eq_ofNat (w : UInt64) : CPtr.ofWord w = CPtr.ofNat w.toNat :
   unfold CPtr.ofWord CPtr.ofNat
   rw [UInt64.ofNat_toNat]
 @[simp] theorem CPtr.ofWord_toNat (w : UInt64) : (CPtr.ofWord w).toNat = w.toNat := rfl
+
+/-- WS-H14d: CPtr injectivity, on numbers that fit a word. -/
+theorem CPtr.ofNat_injective {n₁ n₂ : Nat} (h₁ : n₁ < machineWordMax) (h₂ : n₂ < machineWordMax)
+    (h : CPtr.ofNat n₁ = CPtr.ofNat n₂) : n₁ = n₂ := by
+  rw [← CPtr.toNat_ofNat h₁, ← CPtr.toNat_ofNat h₂, h]
 /-- WS-H14d: CPtr extensionality. -/
 theorem CPtr.ext {a b : CPtr} (h : a.val = b.val) : a = b := by
   cases a; cases b
@@ -1777,6 +1990,10 @@ noncomputable def CPtr.guardBits (addr : CPtr) (s radix guard : Nat) : Nat :=
 theorem CPtr.slotBits_lt (addr : CPtr) (s radix : Nat) : addr.slotBits s radix < 2 ^ radix :=
   Nat.mod_lt _ (Nat.two_pow_pos radix)
 
+theorem CPtr.guardBits_lt (addr : CPtr) (s radix guard : Nat) :
+    addr.guardBits s radix guard < 2 ^ guard :=
+  Nat.mod_lt _ (Nat.two_pow_pos guard)
+
 /-- `CPtr.slotBits` on the word. -/
 def CPtr.slotBitsImpl (addr : CPtr) (s radix : Nat) : Nat :=
   (lowWord (shiftWord addr.word s) radix).toNat
@@ -1801,6 +2018,13 @@ level's guard, compared with a capability's `UInt64` guard where it stands, so
 a 64-bit guard builds no heap number. -/
 @[inline] def CPtr.guardWord (addr : CPtr) (s guard : Nat) : UInt64 :=
   lowWord (shiftWord addr.word s) guard
+
+/-- The guard word's value is `guardBits`'s. -/
+theorem CPtr.toNat_guardWord (addr : CPtr) (s guard : Nat) :
+    (addr.guardWord s guard).toNat = addr.guardBits s 0 guard := by
+  rw [CPtr.guardBits_eq_impl]
+  unfold CPtr.guardWord CPtr.guardBitsImpl
+  rfl
 
 /-- WS-H14d: Slot roundtrip — construct then project. -/
 theorem Slot.toNat_ofNat (n : Nat) : (Slot.ofNat n).toNat = n := rfl
@@ -1831,6 +2055,10 @@ theorem ASID.toNat_ofNat (n : Nat) : (ASID.ofNat n).toNat = n := rfl
 
 /-- WS-H14d: ASID roundtrip — project then reconstruct. -/
 theorem ASID.ofNat_toNat (asid : ASID) : ASID.ofNat asid.toNat = asid := rfl
+
+/-- WS-H14d: ASID injectivity. -/
+theorem ASID.ofNat_injective {n₁ n₂ : Nat} (h : ASID.ofNat n₁ = ASID.ofNat n₂) : n₁ = n₂ := by
+  cases h; rfl
 /-- WS-H14d: ASID extensionality. -/
 theorem ASID.ext {a b : ASID} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
@@ -1841,6 +2069,10 @@ theorem VAddr.toNat_ofNat (n : Nat) : (VAddr.ofNat n).toNat = n := rfl
 /-- WS-H14d: VAddr roundtrip — project then reconstruct. -/
 theorem VAddr.ofNat_toNat (addr : VAddr) : VAddr.ofNat addr.toNat = addr := rfl
 
+/-- WS-H14d: VAddr injectivity. -/
+theorem VAddr.ofNat_injective {n₁ n₂ : Nat} (h : VAddr.ofNat n₁ = VAddr.ofNat n₂) : n₁ = n₂ := by
+  cases h; rfl
+
 /-- WS-H14d: VAddr extensionality. -/
 theorem VAddr.ext {a b : VAddr} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
@@ -1850,6 +2082,10 @@ theorem PAddr.toNat_ofNat (n : Nat) : (PAddr.ofNat n).toNat = n := rfl
 
 /-- WS-H14d: PAddr roundtrip — project then reconstruct. -/
 theorem PAddr.ofNat_toNat (addr : PAddr) : PAddr.ofNat addr.toNat = addr := rfl
+
+/-- WS-H14d: PAddr injectivity. -/
+theorem PAddr.ofNat_injective {n₁ n₂ : Nat} (h : PAddr.ofNat n₁ = PAddr.ofNat n₂) : n₁ = n₂ := by
+  cases h; rfl
 /-- WS-H14d: PAddr extensionality. -/
 theorem PAddr.ext {a b : PAddr} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
@@ -1947,6 +2183,17 @@ namespace ObjId
 performing a runtime sentinel check. Returns `none` for the sentinel. -/
 @[inline] def toValid? (o : ObjId) : Option ValidObjId :=
   if h : o = sentinel then none else some ⟨o, h⟩
+
+/-- AK7-E.2 (F-M03): Invariant-backed validity extraction. If an object
+exists at `o` in the object store, then `o` must not be the sentinel
+(the default store is empty so any `get? = some _` establishes
+non-sentinel-ness via object-presence witness). The callable form here
+is abstract over the lookup — specific store shapes provide concrete
+witnesses. -/
+theorem valid_of_ne_sentinel {o : ObjId} (h : o ≠ sentinel) : o.valid := by
+  simp only [valid]
+  intro hZero
+  exact h (by cases o; simp [sentinel]; exact hZero)
 
 end ObjId
 
@@ -2109,6 +2356,14 @@ theorem KindedObjId.ne_of_kind_ne {a b : KindedObjId} (h : a.kind ≠ b.kind) :
     a ≠ b := by
   intro hEq
   exact h (by rw [hEq])
+
+/-- AK7-F.3 (F-M04): Canonical `ThreadId`/`SchedContextId` disjointness —
+`t.toKinded` can never alias `s.toKinded` regardless of numeric values. -/
+theorem ThreadId.toKinded_ne_schedContext_toKinded
+    (t : ThreadId) (s : SchedContextId) :
+    t.toKinded ≠ s.toKinded :=
+  KindedObjId.ne_of_kind_ne (by
+    simp [ThreadId.toKinded, SchedContextId.toKinded])
 
 end SeLe4n
 

@@ -78,6 +78,25 @@ theorem TCB.eq_withRunLinks_of_withoutRunLinks_eq {t t' : TCB}
   simp only [TCB.withoutRunLinks, TCB.mk.injEq] at e ⊢
   simp only [e, and_self]
 
+/-- Two TCBs that agree off the run-queue links and the space-slot links: the
+first is the second with those fields rewritten. -/
+theorem TCB.eq_withRunAndSpaceLinks_of_eq {t t' : TCB}
+    (e : t'.withoutRunLinks.withoutLinks = t.withoutRunLinks.withoutLinks) :
+    t' = { t with runCoreCode := t'.runCoreCode, runPrio := t'.runPrio,
+                  runPrevCode := t'.runPrevCode, runNextCode := t'.runNextCode,
+                  runBucketPrevCode := t'.runBucketPrevCode,
+                  runBucketNextCode := t'.runBucketNextCode,
+                  replyWaiterPrevCode := t'.replyWaiterPrevCode,
+                  replyWaiterNextCode := t'.replyWaiterNextCode,
+                  replyWaitersHeadCode := t'.replyWaitersHeadCode,
+                  replyWaitersCount := t'.replyWaitersCount,
+                  ipcBadge := t'.ipcBadge, ipcBadged := t'.ipcBadged,
+                  ipcCanGrant := t'.ipcCanGrant, ipcCanGrantReply := t'.ipcCanGrantReply, ipcFaultSend := t'.ipcFaultSend,
+                  spaceLinks := t'.spaceLinks } := by
+  cases t; cases t'
+  simp only [TCB.withoutRunLinks, TCB.withoutLinks, TCB.mk.injEq] at e ⊢
+  simp only [e, and_self]
+
 /-- Two TCBs that agree off the run-queue links agree on anything that reads
 past those links.  Elaborated from `h`, not the expected type, so a field
 equality whose right side is defeq to the projection still checks. -/
@@ -350,6 +369,11 @@ theorem get_vspaceRoot_iff {x : SeLe4n.ObjId} {v : VSpaceRoot} :
   ⟨h.get_of_not_tcb' (fun _ e => KernelObject.noConfusion e),
    h.get_of_not_tcb (fun _ e => KernelObject.noConfusion e)⟩
 
+theorem get_untyped_iff {x : SeLe4n.ObjId} {u : UntypedObject} :
+    st'.objects[x]? = some (.untyped u) ↔ st.objects[x]? = some (.untyped u) :=
+  ⟨h.get_of_not_tcb' (fun _ e => KernelObject.noConfusion e),
+   h.get_of_not_tcb (fun _ e => KernelObject.noConfusion e)⟩
+
 theorem get_schedContext_iff {x : SeLe4n.ObjId} {sc : SeLe4n.Kernel.SchedContext} :
     st'.objects[x]? = some (.schedContext sc) ↔ st.objects[x]? = some (.schedContext sc) :=
   ⟨h.get_of_not_tcb' (fun _ e => KernelObject.noConfusion e),
@@ -357,6 +381,16 @@ theorem get_schedContext_iff {x : SeLe4n.ObjId} {sc : SeLe4n.Kernel.SchedContext
 
 theorem get_reply_iff {x : SeLe4n.ObjId} {r : SeLe4n.Kernel.Reply} :
     st'.objects[x]? = some (.reply r) ↔ st.objects[x]? = some (.reply r) :=
+  ⟨h.get_of_not_tcb' (fun _ e => KernelObject.noConfusion e),
+   h.get_of_not_tcb (fun _ e => KernelObject.noConfusion e)⟩
+
+theorem get_frame_iff {x : SeLe4n.ObjId} {f : FrameObject} :
+    st'.objects[x]? = some (.frame f) ↔ st.objects[x]? = some (.frame f) :=
+  ⟨h.get_of_not_tcb' (fun _ e => KernelObject.noConfusion e),
+   h.get_of_not_tcb (fun _ e => KernelObject.noConfusion e)⟩
+
+theorem get_pageTable_iff {x : SeLe4n.ObjId} {pt : PageTableObject} :
+    st'.objects[x]? = some (.pageTable pt) ↔ st.objects[x]? = some (.pageTable pt) :=
   ⟨h.get_of_not_tcb' (fun _ e => KernelObject.noConfusion e),
    h.get_of_not_tcb (fun _ e => KernelObject.noConfusion e)⟩
 
@@ -373,6 +407,15 @@ theorem slots_fwd {x : SeLe4n.ObjId} {o : KernelObject} (hx : st.objects[x]? = s
       (∀ s, o'.hasSlot s ↔ o.hasSlot s) := by
   obtain ⟨o', ho', he⟩ := KernelObject.map_withoutRunLinks_eq_some (h x).symm hx
   exact ⟨o', ho', KernelObject.slots_eq_of_withoutRunLinks_eq he.symm⟩
+
+/-- At every key the two stores hold the same link words. -/
+theorem linkWords (x : SeLe4n.ObjId) :
+    (st'.objects[x]?).map KernelObject.linkWords = (st.objects[x]?).map KernelObject.linkWords := by
+  cases hx : st.objects[x]? with
+  | none => rw [h.get_none_iff.mpr hx]
+  | some o =>
+    obtain ⟨o', ho', -, hw, -⟩ := h.slots_fwd hx
+    rw [ho']; simp only [Option.map_some, hw]
 
 /-- A TCB of `st'` is a TCB of `st` with its run-queue fields rewritten — the
 form a proof can `subst`, so every non-run field it reads off the post-state TCB
@@ -615,6 +658,14 @@ theorem StateMono.of_agreeOffRunLinks {st st' : SystemState} (h : objectsAgreeOf
     TCB.map_proj_eq_of_map_withoutRunLinks_eq (fun x => (x.ipcState, x.threadState, x.cpuAffinity))
       (h.getTcb? t)
 
+/-- A step that writes only run-queue links keeps every table back-link: a
+thread holds none. -/
+theorem TableReferenceFrame.of_agreeOffRunLinks {st st' : SystemState}
+    (h : objectsAgreeOffRunLinks st' st) :
+    TableReferenceFrame st st' :=
+  .of_map (g := KernelObject.withoutRunLinks) (fun o => by cases o <;> rfl) h
+
+
 -- ============================================================================
 -- Only the object store and the scheduler change
 -- ============================================================================
@@ -764,6 +815,13 @@ theorem runEnqueueOnCore_scheduler (st : SystemState) (c : CoreId) (t : SeLe4n.T
   unfold runEnqueueOnCore; split
   · exact runEnqueueAdmitted_scheduler st c t p
   · rfl
+
+theorem runEnqueueOnCore_scheduler_of_admits {st : SystemState} {c : CoreId}
+    {t : SeLe4n.ThreadId} (p : SeLe4n.Priority) (h : st.runEnqueueAdmits c t = true) :
+    (st.runEnqueueOnCore c t p).scheduler =
+      (st.scheduler.setRunQueueEndsOnCore c (st.runEnqueueEnds c t p)).setRunQueueOnCore c
+        ((st.scheduler.runQueueOnCore c).insert t p) := by
+  rw [runEnqueueOnCore_of_admits p h, runEnqueueAdmitted_scheduler]
 
 @[simp] theorem runRemoveOnCore_scheduler (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) :
     (st.runRemoveOnCore c t).scheduler =
@@ -1082,6 +1140,36 @@ other observable per-core slot reads through. -/
     (p : SeLe4n.Priority) (c' : CoreId) :
     (st.runEnqueueAdmitted c t p).scheduler.replenishQueueOnCore c' = st.scheduler.replenishQueueOnCore c' := by
   simp [runEnqueueAdmitted_scheduler]
+
+@[simp] theorem runRequeueOnCore_currentOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (c' : CoreId) :
+    (st.runRequeueOnCore c t p).scheduler.currentOnCore c' = st.scheduler.currentOnCore c' := by
+  simp [runRequeueOnCore_scheduler]
+
+@[simp] theorem runRequeueOnCore_activeDomainOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (c' : CoreId) :
+    (st.runRequeueOnCore c t p).scheduler.activeDomainOnCore c' = st.scheduler.activeDomainOnCore c' := by
+  simp [runRequeueOnCore_scheduler]
+
+@[simp] theorem runRequeueOnCore_domainTimeRemainingOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (c' : CoreId) :
+    (st.runRequeueOnCore c t p).scheduler.domainTimeRemainingOnCore c' = st.scheduler.domainTimeRemainingOnCore c' := by
+  simp [runRequeueOnCore_scheduler]
+
+@[simp] theorem runRequeueOnCore_domainScheduleIndexOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (c' : CoreId) :
+    (st.runRequeueOnCore c t p).scheduler.domainScheduleIndexOnCore c' = st.scheduler.domainScheduleIndexOnCore c' := by
+  simp [runRequeueOnCore_scheduler]
+
+@[simp] theorem runRequeueOnCore_reschedulePendingOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (c' : CoreId) :
+    (st.runRequeueOnCore c t p).scheduler.reschedulePendingOnCore c' = st.scheduler.reschedulePendingOnCore c' := by
+  simp [runRequeueOnCore_scheduler]
+
+theorem runRequeueOnCore_runQueueOnCore_ne (st : SystemState) (c c' : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (h : c ≠ c') :
+    (st.runRequeueOnCore c t p).scheduler.runQueueOnCore c' = st.scheduler.runQueueOnCore c' := by
+  simp [runRequeueOnCore_scheduler, SchedulerState.setRunQueueOnCore_runQueueOnCore_ne _ _ _ _ h]
 
 theorem runEnqueueAdmitted_getTcb?_isSome (st : SystemState) (c : CoreId) (t y : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) :

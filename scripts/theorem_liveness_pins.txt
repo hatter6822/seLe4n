@@ -92,7 +92,6 @@ SeLe4n.Kernel.storeObject_not_framed_from_registryInterfaceValid	a closed statem
 SeLe4n.Kernel.storeObject_preserves_capabilityInvariantBundle_of_kind	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Kernel.sumReplenishments_nil	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.syscallDelegates_irqControlGet	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.syscallWord_cancelBlind	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.bootTableCapacity_eq_pow	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.default_objectCount_le_maxObjects	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.default_pendingPhysicalWrites	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -251,9 +250,6 @@ SeLe4n.Kernel.Concurrency.SharingDomain.outer_toTag	a closed statement over conc
 SeLe4n.Kernel.RobinHood.RHTable.empty_vacant	named by the kept SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot_wellFormed
 SeLe4n.Model.SystemState.RunQueueLinkStage.of_framesWith	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Model.SystemState.TableReferenceFrame.mapTcbInPlace	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
-SeLe4n.Model.SystemState.TableReferenceFrame.tcb_over	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
-SeLe4n.Model.SystemState.TableReferenceFrame.trans	named by the kept _private.SeLe4n.Kernel.IPC.Invariant.CancellationBundle.0.SeLe4n.Kernel.tableReferenceFrame_updateTcb_step
-SeLe4n.Model.SystemState.TableReferenceFrame.updateTcb	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Model.SystemState.TableReferenceFrame.updateTcbAtCode	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Model.SystemState.bookkeepingAgrees.of_frame	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Model.SystemState.linksOnlyWrite.obj_back	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
@@ -271,11 +267,8 @@ SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot_paddrBounded	a closed stateme
 SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot_vaddrCanonical	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot_wellFormed	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot_wxCompliant	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Kernel.IPC.Invariant.CancellationBundle.0.SeLe4n.Kernel.tableReferenceFrame_updateTcb_step	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 _private.SeLe4n.Kernel.IPC.Invariant.DispatchPayoff.0.SeLe4n.Kernel.witnessKeysNe	a closed statement over concrete definitions: elaborating it is a build-time check
 _private.SeLe4n.Kernel.Scheduler.Operations.Preservation.0.SeLe4n.Kernel.saveOutgoingContext_effectiveBucketPriority_eq	named by docs/planning/CONTEXT_BY_VALUE_PLAN.md as evidence; no code consumes it yet
 _private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.gicCpuRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
 _private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.gicDistRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
 _private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.uartRegion_mem	a closed statement over concrete definitions: elaborating it is a build-time check
-_private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_step	named by the kept _private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_tcb_step
-_private.SeLe4n.Kernel.IPC.DualQueue.Core.0.SeLe4n.Kernel.BackLinksKept.insert_tcb_step	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image

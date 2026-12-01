@@ -1203,6 +1203,15 @@ theorem TCB.scBindingScCode_eq_of_binding {a b : TCB}
   unfold TCB.schedContextBinding at e
   rwa [SchedContextBinding.scCode_ofCodes, SchedContextBinding.scCode_ofCodes] at e
 
+/-- A thread a donation return rebinds holds that context's code. -/
+theorem TCB.scBindingScCode_of_returnBinding {a : TCB} {s : SeLe4n.SchedContextId}
+    {n : Option SeLe4n.ThreadId} (h : a.schedContextBinding = donationReturnBinding s n) :
+    a.scBindingScCode = s.val + 1 := by
+  have e := congrArg SchedContextBinding.scCode h
+  unfold TCB.schedContextBinding at e
+  rw [SchedContextBinding.scCode_ofCodes] at e
+  rw [e]; cases n <;> rfl
+
 /-- **What a reply-blocked caller's cancel leaves in the caller's binding**
 (WS-ZA ZA6.34): the object table stays well formed, and the caller keeps its
 context code — the head cut keeps every context with its holder, clearing an

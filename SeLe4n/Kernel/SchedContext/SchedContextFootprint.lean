@@ -158,10 +158,6 @@ theorem schedLockSet_schedContextBindOnCore_contains_home_replenishQueue_write (
 -- §6  The `.schedContextUnbind` arm
 -- ============================================================================
 
--- ============================================================================
--- §6  The `.schedContextUnbind` arm
--- ============================================================================
-
 /-- **The cores a `.schedContextUnbind` may write** — the subject's home core
 *and* the core actually running it.
 
@@ -248,26 +244,6 @@ theorem schedLockSet_schedContextUnbindOnCore_no_replenishQueue_of_unbound
   unfold schedContextUnbindReplenishCores at this
   rw [h] at this
   exact absurd this (by simp)
-
--- ============================================================================
--- §7  The exactness halves — what each SchedContext arm writes
--- ============================================================================
---
--- `observableSlotsConfinedToCores` covers six per-core slots and the replenish
--- queue is not one of them, so a write set says nothing about replenishments and
--- every segment above needs its own statement.  §5's is an absence, §4's and
--- §6's are frames: each arm writes the one replenish queue its own resolver
--- names, and no other.
-
--- ============================================================================
--- §7  The exactness halves — what each SchedContext arm writes
--- ============================================================================
---
--- `observableSlotsConfinedToCores` covers six per-core slots and the replenish
--- queue is not one of them, so a write set says nothing about replenishments and
--- every segment above needs its own statement.  §5's is an absence, §4's and
--- §6's are frames: each arm writes the one replenish queue its own resolver
--- names, and no other.
 
 -- ============================================================================
 -- §7  The exactness halves — what each SchedContext arm writes

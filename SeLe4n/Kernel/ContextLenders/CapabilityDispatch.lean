@@ -577,6 +577,20 @@ theorem dispatchCapabilityOnlyChecked_lendersStep (ctx : LabelingContext)
     (dispatchCapabilityOnlyChecked_ok hArm h) (dispatchCapabilityOnlyChecked_bindLabels h).1
     (dispatchCapabilityOnlyChecked_bindLabels h).2
 
+/-- **The capability dispatch keeps the lenders' flow**, given the waiters at
+the dispatcher's state. -/
+theorem dispatchWithCapChecked_lendersStage (ctx : LabelingContext)
+    (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (ec : CoreId) (gate : SyscallGate)
+    (cap : Capability) (st st' : SystemState)
+    (P : LendersDispatchPremises ctx decoded tid ec gate cap st) (hCaller : CallerReady st tid)
+    (hW : endpointWaitersLabelsEqual ctx st)
+    (hA : notificationLabelsAgree ctx st)
+    (h : dispatchWithCapChecked ctx decoded tid ec gate cap st = .ok ((), st')) :
+    LendersStage ctx st st' :=
+  dispatchWithCapChecked_lendersStage_of_capabilityOnly ctx decoded tid ec gate cap st st' P hCaller
+    hW hA (fun k hC hK => (dispatchCapabilityOnlyChecked_lendersStep ctx decoded cap tid ec k st st' hC
+      P.reach.objects_invExt hK).stage) h
+
 /-- **The checked syscall dispatch keeps the lenders' flow**, given the waiters
 at the dispatcher's state. -/
 theorem dispatchSyscallChecked_lendersStage (ctx : LabelingContext) (decoded : SyscallDecodeResult)

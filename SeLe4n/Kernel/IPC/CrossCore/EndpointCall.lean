@@ -272,6 +272,32 @@ def lockSet_endpointCallOnCore (st : SystemState) (endpointId : SeLe4n.ObjId)
     (ifCallLinks (endpointCallLinksReply st endpointId payload)
       ((endpointCallReceiver? st endpointId).bind (SystemState.replyWaitersHead? st)))
 
+/-- **WS-RR RR7.8**: the capless resolved call footprint is the pre-RR7.8 one
+(an ungranted frame names no destination, `rendezvousCapsDestination?_ungranted`),
+its link-dependent members declared exactly when the call links a reply. -/
+theorem lockSet_endpointCallOnCore_capless (st : SystemState)
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId)
+    (cnodeRootObjId : SeLe4n.ObjId) (badge : Option SeLe4n.Badge) (grantReply : Bool) :
+    lockSet_endpointCallOnCore st endpointId caller cnodeRootObjId
+        (.frame badge false grantReply)
+      = lockSet_endpointCall caller cnodeRootObjId endpointId
+          (endpointCallReceiver? st endpointId)
+          (ifCallLinks (endpointCallLinksReply st endpointId (.frame badge false grantReply))
+            (endpointCallDonatedSc? st endpointId caller))
+          (ifCallLinks (endpointCallLinksReply st endpointId (.frame badge false grantReply))
+            (endpointCallServerFirstReply? st endpointId)) none
+          -- **WS-OD OD3.11**: "capless" is about the *message*, not about the
+          -- queue.  A call that carries no capabilities still pops or enqueues,
+          -- so the neighbour member is resolved here rather than `none`.
+          (sendSideQueueStructureNeighbor? st endpointId)
+          -- **WS-OD (`v0.35.4`)**: and the old head, for the same reason.
+          (ifCallLinks (endpointCallLinksReply st endpointId (.frame badge false grantReply))
+            ((endpointCallDonatedSc? st endpointId caller).bind (replyStackHead? st)))
+          -- **WS-ZA ZA4.6**: and the reply-waiter head, for the same reason.
+          (ifCallLinks (endpointCallLinksReply st endpointId (.frame badge false grantReply))
+            ((endpointCallReceiver? st endpointId).bind (SystemState.replyWaitersHead? st))) := by
+  simp only [lockSet_endpointCallOnCore, rendezvousCapsDestination?_ungranted]
+
 /-- **WS-RR RR7.8**: the concrete lock-set a cross-core caps-carrying `.send`
 acquires. The send side had no resolved footprint at all — its capless shape
 needed none, since every member was an argument — and the capability-transfer
@@ -329,6 +355,24 @@ def lockSet_endpointCallWithCaps (callerTid : SeLe4n.ThreadId)
     (replyWaiterOldHead : Option SeLe4n.ThreadId := none) : LockSet :=
   lockSet_endpointCall callerTid cnodeRootObjId endpointObjId receiverTid donatedScId
     replyId (some destCnodeObjId) queueNeighbour donationOldHeadReplyId replyWaiterOldHead
+
+/-- **WS-RR RR7.7**: the caps footprint *is* the base footprint at `some`, by
+`rfl`. A refactor that reintroduces a second definition breaks this marker at
+elaboration rather than at the next audit. -/
+theorem lockSet_endpointCallWithCaps_eq_call_some (callerTid : SeLe4n.ThreadId)
+    (cnodeRootObjId destCnodeObjId endpointObjId : SeLe4n.ObjId)
+    (receiverTid : Option SeLe4n.ThreadId)
+    (donatedScId : Option SeLe4n.SchedContextId)
+    (replyId : Option SeLe4n.ReplyId)
+    (queueNeighbour : Option SeLe4n.ThreadId)
+    (donationOldHeadReplyId : Option SeLe4n.ReplyId)
+    (replyWaiterOldHead : Option SeLe4n.ThreadId) :
+    lockSet_endpointCallWithCaps callerTid cnodeRootObjId destCnodeObjId endpointObjId
+        receiverTid donatedScId replyId queueNeighbour donationOldHeadReplyId
+        replyWaiterOldHead
+      = lockSet_endpointCall callerTid cnodeRootObjId endpointObjId receiverTid
+          donatedScId replyId (some destCnodeObjId) queueNeighbour
+          donationOldHeadReplyId replyWaiterOldHead := rfl
 
 -- ============================================================================
 -- §4 The cross-core endpoint-call transition (plan §3.2)
@@ -719,10 +763,6 @@ theorem lockSet_endpointSendOnCore_correct
 -- §7b WS-RR RR7.8 — the capability transfer's write set is declared
 -- ============================================================================
 
--- ============================================================================
--- §7b WS-RR RR7.8 — the capability transfer's write set is declared
--- ============================================================================
-
 /-! ## What `ipcUnwrapCaps` writes, and where it is declared
 
 `ipcTransferSingleCap` — the one place an `.ipcTransfer` edge is made — writes
@@ -902,6 +942,33 @@ theorem lockSet_endpointCallOnCore_covers_replyWaiterOldHead
   rw [h2]
   exact lockSet_endpointCall_replyWaiterOldHead_write_mem _ _ _ _ _ _ _ _ _ _
 
+/-- **The footprint's link decision is the transition's**: on the endpoint the
+call meets a receiver at, `endpointCallLinksReply` is the `callRendezvousLinks`
+the rendezvous branches on, read from the same pre-state, so the members the
+footprint gates on it are declared exactly when the transition writes them. -/
+theorem endpointCallLinksReply_eq_of_head {st : SystemState} {endpointId : SeLe4n.ObjId}
+    {ep : Endpoint} {receiver : SeLe4n.ThreadId} (payload : SendPayload)
+    (hEp : st.getEndpoint? endpointId = some ep) (hHead : ep.receiveQ.head = some receiver) :
+    endpointCallLinksReply st endpointId payload = callRendezvousLinks st receiver payload := by
+  unfold endpointCallLinksReply endpointCallReceiver?
+  rw [hEp]
+  simp only [hHead]
+
+/-- **A call that links no reply declares none of the link's members**: no
+SchedContext, no Reply, no donation old head and no reply-waiter head — the
+writes its transition does not make (`endpointCallOnCore`'s no-link branch:
+the receive completion, the wake and the caller's deschedule and state). -/
+theorem lockSet_endpointCallOnCore_of_noLink (st : SystemState)
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId)
+    (cnodeRootObjId : SeLe4n.ObjId) (payload : SendPayload)
+    (hNo : endpointCallLinksReply st endpointId payload = false) :
+    lockSet_endpointCallOnCore st endpointId caller cnodeRootObjId payload
+      = lockSet_endpointCall caller cnodeRootObjId endpointId
+          (endpointCallReceiver? st endpointId) none none
+          (rendezvousCapsDestination? st endpointId caller payload)
+          (sendSideQueueStructureNeighbor? st endpointId) none none := by
+  simp only [lockSet_endpointCallOnCore, ifCallLinks, hNo, Bool.false_eq_true, ↓reduceIte]
+
 
 /-- **WS-RR RR8.16 (`v0.35.189`)**: the member is `none` on the arm that donates
 nothing because there is nobody to donate to.
@@ -934,6 +1001,33 @@ for a donation the transition declines. -/
   unfold endpointCallDonatedSc?
   rw [h]
   rfl
+
+/-- **WS-OD OD4.7**: and the resolver names the *effective* context at every
+depth, so the member above is the one a depth-≥ 2 push writes.
+
+The guard reads `SchedContextBinding.scId?`, which answers for a `.donated`
+caller exactly as it does for a `.bound` one.  Before OD4.2 it answered `none`
+there -- a footprint narrower than its transition, which is *false* -- so this is
+the statement that the two widened together.
+
+**WS-RR RR8.16 (`v0.35.189`)**: restated over the narrowed resolver, so it now
+carries the receiver premises too — the receiver must exist and be passive, which
+is what makes the declaration exact rather than merely wide.  It is
+`callDonationSchedContext?_of_donated_caller` at this arm's own receiver; the
+lookup moved from `getTcb?` to `lookupTcb`, which differs only on a reserved id,
+where the transition refuses. -/
+theorem endpointCallDonatedSc?_of_donated (st : SystemState)
+    (endpointId : SeLe4n.ObjId) (caller receiver : SeLe4n.ThreadId)
+    (tcb rTcb : TCB) (scId : SeLe4n.SchedContextId) (owner : SeLe4n.ThreadId)
+    (hRecv : endpointCallReceiver? st endpointId = some receiver)
+    (hR : lookupTcb st receiver = some rTcb)
+    (hRB : rTcb.schedContextBinding = .unbound)
+    (hT : lookupTcb st caller = some tcb)
+    (hB : tcb.schedContextBinding = .donated scId owner) :
+    endpointCallDonatedSc? st endpointId caller = some scId := by
+  rw [endpointCallDonatedSc?_of_receiver st endpointId caller receiver hRecv]
+  exact callDonationSchedContext?_of_donated_caller st caller receiver scId owner
+    tcb rTcb hR hRB hT hB
 
 /-- **WS-OD OD3.11**: and on the send arm -- the same two primitives, so the
 same neighbour and the same declaration. -/
@@ -1986,10 +2080,6 @@ theorem wakeThread_getSchedContext?_eq_of_ready (st : SystemState)
 -- §12 SM6.A.4 — Per-core caller blocking (plan §3.2 steps 5–6)
 -- ============================================================================
 
--- ============================================================================
--- §12 SM6.A.4 — Per-core caller blocking (plan §3.2 steps 5–6)
--- ============================================================================
-
 /-- WS-SM SM6.A.4 (`endpointCall_perCore_blocking`): on a rendezvous call, the
 caller is **blocked on its own core** — removed from `executingCore`'s run
 queue and cleared from `executingCore`'s current slot. The receiver wake
@@ -2864,18 +2954,6 @@ theorem endpointCallCrossCoreDispatchLockSet_covers_donation
       p ∈ endpointCallCrossCoreDispatchLockSet executingCore receiverHome donorHome doneeHome :=
   schedFootprintOfCores_subset (fun _ h => absurd h (by simp)) (fun _ h => h)
 
-
--- ============================================================================
--- WS-RR RR8.16 (`v0.35.200`) — the Call leg's two cross-subsystem bundles
--- ============================================================================
---
--- Register row 85's call half.  `v0.35.197` stated the two read sets as frames
--- and `v0.35.199` gave the store primitives the relation those frames consume;
--- here the Call leg composes them, as the reply leg does, and the asymmetry
--- between the two lifts is the same: the capability bundle reads the object
--- store and the two CDT tables, all of which the leg frames or writes
--- kind-preservingly, so it is **unconditional**; the scheduler bundle reads
--- `currentOnCore`, so it carries the wake's precondition.
 
 -- ============================================================================
 -- WS-RR RR8.16 (`v0.35.200`) — the Call leg's two cross-subsystem bundles

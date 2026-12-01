@@ -102,6 +102,14 @@ theorem getCNode?_eq_view (st : SystemState) (id : SeLe4n.ObjId) :
   | none => rfl
   | some o => cases o <;> rfl
 
+theorem getTcb?_buffer_eq_view (st : SystemState) (t : SeLe4n.ThreadId) :
+    (st.getTcb? t).map (fun tcb => (tcb.spaceCells[2], tcb.ipcBuffer)) =
+      viewBuffer ((st.objects[t.toObjId]?).bind ipcBufferViewOf) := by
+  unfold SystemState.getTcb?
+  cases st.objects[t.toObjId]? with
+  | none => rfl
+  | some o => cases o <;> rfl
+
 /-! ## What a read of a buffer's words reads -/
 
 /-- What a read of a thread's IPC-buffer words reads of an object: a thread's
@@ -230,6 +238,11 @@ theorem getFrame? (id : SeLe4n.ObjId) : st'.getFrame? id = st.getFrame? id := by
 /-- Every CNode is read alike, so every capability lookup is. -/
 theorem getCNode? (id : SeLe4n.ObjId) : st'.getCNode? id = st.getCNode? id := by
   rw [getCNode?_eq_view, getCNode?_eq_view, h.1]
+
+theorem getTcb?_buffer (t : SeLe4n.ThreadId) :
+    (st'.getTcb? t).map (fun tcb => (tcb.spaceCells[2], tcb.ipcBuffer)) =
+      (st.getTcb? t).map (fun tcb => (tcb.spaceCells[2], tcb.ipcBuffer)) := by
+  rw [getTcb?_buffer_eq_view, getTcb?_buffer_eq_view, h.1]
 
 /-- A read of a thread's IPC buffer reads the same word in both states. -/
 theorem ipcBufferReadMr (tid : SeLe4n.ThreadId) (i : Nat) :
@@ -398,6 +411,11 @@ theorem ipcWordReadsAgree.overflowWordAt {S S' : SystemState} (h : ipcWordReadsA
     SeLe4n.Kernel.overflowWordAt S' s i = SeLe4n.Kernel.overflowWordAt S s i := by
   rw [overflowWordAt_eq, overflowWordAt_eq, h.ipcBufferReadMr]
 
+theorem ipcBufferReadsAgree.overflowWordAt {S S' : SystemState} (h : ipcBufferReadsAgree S' S)
+    (s : SeLe4n.ThreadId) (i : Nat) :
+    SeLe4n.Kernel.overflowWordAt S' s i = SeLe4n.Kernel.overflowWordAt S s i :=
+  h.words.overflowWordAt s i
+
 /-- The registers `n` overflow slots of thread `s`'s buffer hold, from slot `i`. -/
 def overflowRegsFrom (S : SystemState) (s : SeLe4n.ThreadId) : Nat → Nat → List SeLe4n.RegValue
   | _, 0 => []
@@ -414,6 +432,11 @@ theorem ipcWordReadsAgree.overflowRegsFrom {S S' : SystemState} (h : ipcWordRead
   | _, 0 => rfl
   | i, n + 1 => by
     simp only [SeLe4n.Kernel.overflowRegsFrom, h.overflowWordAt, h.overflowRegsFrom s (i + 1) n]
+
+theorem ipcBufferReadsAgree.overflowRegsFrom {S S' : SystemState} (h : ipcBufferReadsAgree S' S)
+    (s : SeLe4n.ThreadId) (i n : Nat) :
+    SeLe4n.Kernel.overflowRegsFrom S' s i n = SeLe4n.Kernel.overflowRegsFrom S s i n :=
+  h.words.overflowRegsFrom s i n
 
 /-- **The sender's overflow words, copied into the receiver's buffer in
 place**: word `i` of thread `s`'s buffer recorded as a user-word store at

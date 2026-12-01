@@ -63,6 +63,45 @@ open SeLe4n.Kernel.Lifecycle.Suspend
 -- (`projectStateOnCore`) forms and the single-write ∀-core purge frame are
 -- new here — no per-core observable reads any replenish queue.
 
+/-- WS-SM SM6.E: writing *any* core's replenish queue preserves the low
+observer's projection — the ∀-core generalisation of the bootCore-pinned
+AK6-F.2a frame, covering the per-core bound arm's exact purge on whichever core
+its own link names. -/
+theorem setReplenishQueueOnCore_preserves_projection
+    (ctx : LabelingContext) (observer : IfObserver)
+    (st : SystemState) (c : CoreId) (rq : ReplenishQueue) :
+    projectState ctx observer
+      { st with scheduler := st.scheduler.setReplenishQueueOnCore c rq } =
+    projectState ctx observer st := by
+  simp only [projectState, projectRunnable, projectCurrent, projectActiveDomain,
+    projectDomainTimeRemaining, projectDomainScheduleIndex, projectMachineRegs,
+    SchedulerState.runnable,
+    SchedulerState.setReplenishQueueOnCore_runQueueOnCore,
+    SchedulerState.setReplenishQueueOnCore_currentOnCore,
+    SchedulerState.setReplenishQueueOnCore_activeDomainOnCore,
+    SchedulerState.setReplenishQueueOnCore_domainTimeRemainingOnCore,
+    SchedulerState.setReplenishQueueOnCore_domainScheduleIndexOnCore]
+  congr 1
+
+/-- WS-SM SM6.E: the per-core projection is likewise insensitive to *any*
+core's replenish queue — no per-core observable reads it. -/
+theorem setReplenishQueueOnCore_preserves_projectionOnCore
+    (ctx : LabelingContext) (observer : IfObserver)
+    (st : SystemState) (c : CoreId) (rq : ReplenishQueue) (cObs : CoreId) :
+    projectStateOnCore ctx observer
+      { st with scheduler := st.scheduler.setReplenishQueueOnCore c rq } cObs =
+    projectStateOnCore ctx observer st cObs :=
+  projectStateOnCore_congr ctx observer
+    (setReplenishQueueOnCore_preserves_projection ctx observer st c rq)
+    (SchedulerState.setReplenishQueueOnCore_runQueueOnCore st.scheduler c cObs rq)
+    (SchedulerState.setReplenishQueueOnCore_currentOnCore st.scheduler c cObs rq)
+    (SchedulerState.setReplenishQueueOnCore_activeDomainOnCore st.scheduler c cObs rq)
+    (SchedulerState.setReplenishQueueOnCore_domainTimeRemainingOnCore
+      st.scheduler c cObs rq)
+    (SchedulerState.setReplenishQueueOnCore_domainScheduleIndexOnCore
+      st.scheduler c cObs rq)
+    rfl
+
 /-- WS-ZA ZA6.33: the settle of a non-observable returned context preserves
 the per-core projection. -/
 theorem settleReturnedContext_preserves_projectionOnCore
@@ -137,10 +176,6 @@ theorem descheduleThread_cancellation_NI_smp
   rw [descheduleThread_state_eq]
   exact descheduleAtPlacement_preserves_projectionOnCore ctx observer st victim c
     hVictimHigh
-
--- ============================================================================
--- §3  The cancellation composite
--- ============================================================================
 
 -- ============================================================================
 -- §3  The cancellation composite
@@ -238,6 +273,18 @@ def descheduledHolderHigh (ctx : LabelingContext) (observer : IfObserver)
   ∀ holder : SeLe4n.ThreadId,
     cancelUnboundHolder? st (cancelIpcBlockingMigrated victim tcb st) victim tcb = some holder →
       threadObservable ctx observer holder = false
+
+/-- `v0.35.158`: with no donation resolved the deschedule never fires, so the
+obligation is vacuous — the step adds an obligation exactly where it adds a
+write, and nowhere else. -/
+theorem descheduledHolderHigh_of_no_donation (ctx : LabelingContext) (observer : IfObserver)
+    (st : SystemState) (victim : SeLe4n.ThreadId) (tcb : TCB)
+    (h : Lifecycle.Suspend.cancelledCallerDonation? st victim tcb = none) :
+    descheduledHolderHigh ctx observer st victim tcb := by
+  intro holder hW
+  rw [show cancelUnboundHolder? st (cancelIpcBlockingMigrated victim tcb st) victim tcb = none by
+    unfold cancelUnboundHolder?; rw [h]] at hW
+  exact absurd hW (by simp)
 
 /-- `v0.35.158`: under that obligation the deschedule preserves the projection. -/
 theorem descheduleUnboundHolder_preserves_projection (ctx : LabelingContext)

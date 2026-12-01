@@ -3113,4 +3113,31 @@ theorem endpointCallOnCore_preserves_ipcInvariantFull_perCore
 -- substantive form, at the observable the rendezvous actually writes.
 -- ============================================================================
 
+/-- **WS-RR RR7.4** (**WS-LS LS2.1**: over the pair, hypothesis-free): under its
+declared footprint the cross-core endpoint call is observationally atomic — the
+bracketed run shows every thread's IPC state exactly as the transition's own
+effect leaves it.  No partially-locked intermediate — a caller already blocked
+while the receiver has not yet been woken, say — is ever observable.
+
+Stated for **every** thread, so it covers the receiver (the decisive observer
+the finding names), the caller, and any bystander, without a judgement call
+about which participant the rendezvous's decisive observable is.
+
+The `invExt` hypothesis and the acquire-fold conjunct (the observer unchanged
+by the growing phase) are dropped because the growing phase no longer touches
+the kernel state — a strengthening (plan O6). -/
+theorem endpointCallOnCore_observer_atomic
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (cnRoot : SeLe4n.ObjId)
+    (receiver? : Option SeLe4n.ThreadId) (donatedSc? : Option SeLe4n.SchedContextId)
+    (replyId? : Option SeLe4n.ReplyId) (observed : SeLe4n.ThreadId)
+    (s : LockedSystemState) :
+    threadIpcStateObserver observed
+        (withLockSet (lockSet_endpointCall caller cnRoot endpointId receiver? donatedSc?
+            replyId?)
+          executingCore (endpointCallOnCore endpointId caller payload executingCore) s).1.kernel
+      = threadIpcStateObserver observed
+          (endpointCallOnCore endpointId caller payload executingCore s.kernel).1 :=
+  lockSet_observer_atomic _ executingCore _ s _
+
 end SeLe4n.Kernel

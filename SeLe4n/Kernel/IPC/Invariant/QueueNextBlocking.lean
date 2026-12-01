@@ -369,10 +369,6 @@ theorem storeTcbIpcStateAndMessage_nolinks_preserves_queueNextBlockingConsistent
 -- Section: queueHeadBlockedConsistent primitive preservation
 -- ============================================================================
 
--- ============================================================================
--- Section: queueHeadBlockedConsistent primitive preservation
--- ============================================================================
-
 /-- ensureRunnable preserves queueHeadBlockedConsistent (doesn't change objects). -/
 theorem ensureRunnable_preserves_queueHeadBlockedConsistent
     (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -525,10 +521,6 @@ theorem storeTcbPendingMessage_preserves_queueHeadBlockedConsistent
         exact hInv epId ep hd tcb hEp (by rw [hHdEq]; exact hTcbObj)
       · rw [hFrame hd.toObjId hHdEq] at hTcb
         exact hInv epId ep hd hdTcb hEp hTcb
-
--- ============================================================================
--- Section 8: storeTcbReceiveComplete / storeTcbPendingMessage frames
--- ============================================================================
 
 -- ============================================================================
 -- Section 8: storeTcbReceiveComplete / storeTcbPendingMessage frames
@@ -810,10 +802,6 @@ theorem storeTcbPendingMessage_preserves_queueNextBlockingConsistent
           exact hInv a b tcbA origTcb hA hOrigTcb hN
         · rw [hFrame b.toObjId hEqB] at hB
           exact hInv a b tcbA tcbB hA hB hN
-
--- ============================================================================
--- Section 9: endpointQueuePopHead / endpointQueueEnqueue frames
--- ============================================================================
 
 -- ============================================================================
 -- Section 9: endpointQueuePopHead / endpointQueueEnqueue frames
@@ -2672,13 +2660,6 @@ theorem storeObject_nonTcb_preserves_noIncoming
 -- itself queued or unlinked.
 -- ============================================================================
 
--- ============================================================================
--- Section: frame family for `endpointQueueLinksOnlyBlocked`.
--- The invariant reads one TCB at a time (its `ipcState` and its `queueNext`),
--- so a write keeps it when every TCB it leaves either keeps both fields or is
--- itself queued or unlinked.
--- ============================================================================
-
 /-- **The backward combinator**: every post-state TCB with a queue successor is
 waiting on an endpoint queue, or carries both fields from the pre-state. -/
 theorem endpointQueueLinksOnlyBlocked_of_tcb_backward
@@ -3237,6 +3218,25 @@ theorem endpointQueueLinksOnlyBlocked.not_ipcInvariantFull {st : SystemState}
     ¬ ipcInvariantFull st := fun hInv => by
   have := hInv.endpointQueueLinksOnlyBlocked p tcbP hP hNext
   rw [hNotQueued] at this; cases this
+
+/-- **The predecessor side of `endpointQueueLinksOnlyBlocked`**: a thread that
+waits on no endpoint queue has no queue predecessor either.  A predecessor
+names it back as its successor (`tcbQueueLinkIntegrity`), so the predecessor
+waits on an endpoint queue, and its blocking passes along the link
+(`queueNextTargetBlocked`). -/
+theorem endpointQueueLinksOnlyBlocked.queuePrev_none {st : SystemState}
+    (hInv : ipcInvariantFull st) {tid : SeLe4n.ThreadId} {tcb : TCB}
+    (hT : st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hNQ : ipcStateEndpointQueued tcb.ipcState = false) : tcb.queuePrev = none := by
+  cases hP : tcb.queuePrev with
+  | none => rfl
+  | some a =>
+    exfalso
+    obtain ⟨tcbA, hA, hAN⟩ := hInv.dualQueueSystemInvariant.linkIntegrity.2 tid tcb hT a hP
+    have hQ := hInv.endpointQueueLinksOnlyBlocked a tcbA hA (by rw [hAN]; simp)
+    have hTB := hInv.queueNextTargetBlocked a tid tcbA tcb hA hT hAN
+    revert hQ hTB hNQ
+    cases tcbA.ipcState <;> cases tcb.ipcState <;> simp [ipcStateEndpointQueued]
 
 /-- A thread in a **non-queue-blocking** state has no queue successor
 (`endpointQueueLinksOnlyBlocked`, read at that thread). -/

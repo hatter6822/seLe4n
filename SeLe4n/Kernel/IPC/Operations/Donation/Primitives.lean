@@ -359,10 +359,6 @@ theorem returnDonatedSchedContext_server_unbound
 -- AG8-G: Donation Atomicity Under Interrupt Disable (H3-IPC-04)
 -- ============================================================================
 
--- ============================================================================
--- AG8-G: Donation Atomicity Under Interrupt Disable (H3-IPC-04)
--- ============================================================================
-
 /-!
 ## AG8-G: Donation Atomicity Proof Obligation
 
@@ -455,10 +451,6 @@ theorem donateSchedContext_atomicRegion
 -- AG8-G.2: returnDonatedSchedContext machine state preservation
 -- ============================================================================
 
--- ============================================================================
--- AG8-G.2: returnDonatedSchedContext machine state preservation
--- ============================================================================
-
 /-- AG8-G.2: `returnDonatedSchedContext` preserves machine state.
 Symmetric coverage with `donateSchedContext_machine_eq`. The function
 performs 3 sequential `storeObject` calls and a reschedule-flag update,
@@ -499,10 +491,6 @@ theorem returnDonatedSchedContext_atomicRegion
   · exact hPre
   · have hMach := returnDonatedSchedContext_machine_eq st st' serverTid scId originalOwner newOwner? h
     rw [hMach]; exact hPre
-
--- ============================================================================
--- AG8-G: Wrapper function machine state preservation
--- ============================================================================
 
 -- ============================================================================
 -- AG8-G: Wrapper function machine state preservation
@@ -938,6 +926,14 @@ theorem returnDonatedSchedContext_ok_implies_sc_bound
         intro _
         exact ⟨sc, by unfold SystemState.getSchedContext?; rw [hObj], by simpa using hBne⟩
     | _ => simp only []; intro h; cases h
+
+/-- WS-ZA ZA6.33: the hand-back's context record keeps its refills
+(`SchedContext.refillsView`): it rebinds the context and rewrites its stack
+head. -/
+theorem donationReturnSchedContext_refillsView (sc : SchedContext)
+    (originalOwner : SeLe4n.ThreadId) (nextHead? : Option SeLe4n.ReplyId) :
+    (donationReturnSchedContext sc originalOwner nextHead?).refillsView =
+      sc.refillsView := rfl
 
 /-- WS-ZA ZA6.33: `returnDonatedSchedContext` keeps every context's refill view
 but the returned one's, which it rebinds, and every queue's entries: the head

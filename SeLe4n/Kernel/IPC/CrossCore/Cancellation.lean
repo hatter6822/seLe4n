@@ -483,6 +483,16 @@ theorem cancelIpcBlockingOnCore_state_eq (victim : SeLe4n.ThreadId) (tcb : TCB)
     (cancelIpcBlockingOnCore victim tcb executingCore st).1
       = descheduleAtPlacement (cancelIpcBlockingReclaimed victim tcb st) victim := rfl
 
+/-- WS-SM SM6.E, the pre-remediation shape: when the caller donated nothing —
+every arm but a reply arm whose caller had — the composite is exactly the
+single-core teardown followed by the placement removal. -/
+theorem cancelIpcBlockingOnCore_state_eq_of_no_donation (victim : SeLe4n.ThreadId) (tcb : TCB)
+    (executingCore : CoreId) (st : SystemState)
+    (h : Lifecycle.Suspend.cancelledCallerDonation? st victim tcb = none) :
+    (cancelIpcBlockingOnCore victim tcb executingCore st).1
+      = descheduleAtPlacement (cancelIpcBlocking st victim tcb) victim := by
+  rw [cancelIpcBlockingOnCore_state_eq, cancelIpcBlockingReclaimed_of_no_donation victim tcb st h]
+
 /-- WS-SM SM6.E: the cross-core cancellation's **object-level** effect is the
 single-core `cancelIpcBlocking`'s off the scheduler links — the deschedules
 write only the scheduler and the run-queue links (WS-ZA ZA4.5), and the
@@ -1165,6 +1175,22 @@ theorem cancelCutFrameBelow?_of_donation (st : SystemState)
   -- to the resolved donation.
   | _ => rfl
 
+/-- WS-HP HP3.1: the endpoint arms splice nothing. -/
+@[simp] theorem cancelCutFrameBelow?_of_blockedEndpoint (st : SystemState) (tcb : TCB)
+    (ep : SeLe4n.ObjId) (h : cancelBlockedEndpoint? tcb = some ep) :
+    cancelCutFrameBelow? st tcb = none := by
+  unfold cancelBlockedEndpoint? at h
+  unfold cancelCutFrameBelow?
+  cases hIp : tcb.ipcState <;> simp_all
+
+/-- WS-HP HP3.1: nor does the notification arm. -/
+@[simp] theorem cancelCutFrameBelow?_of_blockedNotification (st : SystemState) (tcb : TCB)
+    (n : SeLe4n.ObjId) (h : cancelBlockedNotification? tcb = some n) :
+    cancelCutFrameBelow? st tcb = none := by
+  unfold cancelBlockedNotification? at h
+  unfold cancelCutFrameBelow?
+  cases hIp : tcb.ipcState <;> simp_all
+
 /-- **WS-HP HP6.6: the cancellation path's lifting of the containment** -- the
 frame the victim's removal splices below the cut is the one this arm's footprint
 declares.
@@ -1188,6 +1214,35 @@ theorem cutFrameBelow?_mem_cancelCutFrameBelow? (st : SystemState) (tcb : TCB)
   rw [hIp, hRO]
   exact cutFrameBelow?_mem_replyFrameBelow? hR hAbove h
 
+/-- **...and the sever arm's lifting**: the frame below a victim's contextless
+stack top, which the removal cuts from it, is the member this arm's footprint
+declares. -/
+theorem severFrameBelow_mem_cancelCutFrameBelow? (st : SystemState) (tcb : TCB)
+    (ep : SeLe4n.ObjId) (rt : Option SeLe4n.ThreadId) (rid below : SeLe4n.ReplyId) (r : Reply)
+    (hIp : tcb.ipcState = .blockedOnReply ep rt)
+    (hRO : tcb.replyObject = some rid)
+    (hR : st.getReply? rid = some r) (hNext : r.next = none) (hPrev : r.prev = some below) :
+    cancelCutFrameBelow? st tcb = some below := by
+  unfold cancelCutFrameBelow?
+  rw [hIp, hRO]
+  exact severFrameBelow_mem_replyFrameBelow? hR hNext hPrev
+
+/-- WS-OD (`v0.35.4`): the endpoint arms splice nothing. -/
+@[simp] theorem cancelSplicedFrameAbove?_of_blockedEndpoint (st : SystemState) (tcb : TCB)
+    (ep : SeLe4n.ObjId) (h : cancelBlockedEndpoint? tcb = some ep) :
+    cancelSplicedFrameAbove? st tcb = none := by
+  unfold cancelBlockedEndpoint? at h
+  unfold cancelSplicedFrameAbove?
+  cases hIp : tcb.ipcState <;> simp_all
+
+/-- WS-OD (`v0.35.4`): nor does the notification arm. -/
+@[simp] theorem cancelSplicedFrameAbove?_of_blockedNotification (st : SystemState) (tcb : TCB)
+    (n : SeLe4n.ObjId) (h : cancelBlockedNotification? tcb = some n) :
+    cancelSplicedFrameAbove? st tcb = none := by
+  unfold cancelBlockedNotification? at h
+  unfold cancelSplicedFrameAbove?
+  cases hIp : tcb.ipcState <;> simp_all
+
 /-- WS-OD (`v0.35.4`): a resolved donation witnesses a `.blockedOnReply` victim —
 the shape fact every arm-exclusivity argument below rests on, stated once. -/
 theorem cancelledCallerDonation?_some_blockedOnReply
@@ -1198,6 +1253,25 @@ theorem cancelledCallerDonation?_some_blockedOnReply
   unfold Lifecycle.Suspend.cancelledCallerDonation? at h
   repeat' split at h
   all_goals simp_all
+
+/-- WS-OD (`v0.35.4`): and conversely, an endpoint-blocked victim resolves no
+donation — the reclaim is a reply-arm fact. -/
+theorem cancelledCallerDonation?_of_blockedEndpoint (st : SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : TCB) (ep : SeLe4n.ObjId)
+    (h : cancelBlockedEndpoint? tcb = some ep) :
+    Lifecycle.Suspend.cancelledCallerDonation? st tid tcb = none := by
+  unfold cancelBlockedEndpoint? at h
+  unfold Lifecycle.Suspend.cancelledCallerDonation?
+  cases hIp : tcb.ipcState <;> simp_all
+
+/-- WS-OD (`v0.35.4`): nor does a notification-blocked one. -/
+theorem cancelledCallerDonation?_of_blockedNotification (st : SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : TCB) (n : SeLe4n.ObjId)
+    (h : cancelBlockedNotification? tcb = some n) :
+    Lifecycle.Suspend.cancelledCallerDonation? st tid tcb = none := by
+  unfold cancelBlockedNotification? at h
+  unfold Lifecycle.Suspend.cancelledCallerDonation?
+  cases hIp : tcb.ipcState <;> simp_all
 
 /-- WS-SM SM6.E.1: the concrete lock-set a cross-core `cancelIpcBlockingOnCore`
 on state `st` acquires — the parametric footprint with the blocked-on object
@@ -1428,6 +1502,28 @@ def cancelDonationPopMembers? (st : SystemState) (tcb : TCB) :
       (replyStackHead? st scId, (replyStackBelowHead? st scId).1,
        (replyStackBelowHead? st scId).2)
   | _ => (none, none, none)
+
+/-- WS-OD (`v0.35.4`): the bound arm pops nothing. -/
+@[simp] theorem cancelDonationPopMembers?_of_bound (st : SystemState) (tcb : TCB)
+    (scId : SeLe4n.SchedContextId) (h : tcb.schedContextBinding = .bound scId) :
+    cancelDonationPopMembers? st tcb = (none, none, none) := by
+  unfold cancelDonationPopMembers?; rw [h]
+
+/-- WS-OD (`v0.35.4`): nor does an unbound victim. -/
+@[simp] theorem cancelDonationPopMembers?_of_unbound (st : SystemState) (tcb : TCB)
+    (h : tcb.schedContextBinding = .unbound) :
+    cancelDonationPopMembers? st tcb = (none, none, none) := by
+  unfold cancelDonationPopMembers?; rw [h]
+
+/-- WS-OD (`v0.35.4`): and the donated arm's three are the stack resolvers'
+answers on its own context. -/
+theorem cancelDonationPopMembers?_of_donated (st : SystemState) (tcb : TCB)
+    (scId : SeLe4n.SchedContextId) (owner : SeLe4n.ThreadId)
+    (h : tcb.schedContextBinding = .donated scId owner) :
+    cancelDonationPopMembers? st tcb
+      = (replyStackHead? st scId, (replyStackBelowHead? st scId).1,
+         (replyStackBelowHead? st scId).2) := by
+  unfold cancelDonationPopMembers?; rw [h]
 
 -- ============================================================================
 -- §6  Lock-set hierarchical correctness (SM3.B.4 discipline)
@@ -1845,11 +1941,6 @@ theorem lockSet_cancelIpcBlocking_spliced_frame_below_write_mem
 -- the pop clears, the frame below it re-heads and the outer caller it reads;
 -- and the state-level lock outermost -- six extensions.
 
--- The donation-cancellation tower, innermost first: the victim's TCB; the
--- SchedContext; the donated arm's original owner; (WS-OD `v0.35.4`) the head
--- the pop clears, the frame below it re-heads and the outer caller it reads;
--- and the state-level lock outermost -- six extensions.
-
 /-- **WS-OD OD3.5 / `v0.35.4`** (coverage): the **state-level lock** the reclaim's
 `scThreadIndex` maintenance takes is a declared write whenever a donation is
 resolved — the member OD3.5 declared and never gave a coverage theorem. -/
@@ -1963,6 +2054,21 @@ theorem lockSet_cancelIpcBlockingOnCore_covers_reclaim (st : SystemState)
     rw [hBelow]
     iterate 3 apply mem_write_lockSetExtendOpt
     exact lockSet_cancelIpcBlocking_below_head_write_mem _ _ _ _ _ _ _ _ _ _ _
+
+/-- WS-OD (`v0.35.4`): the outer caller the reclaim validates is a declared key. -/
+theorem lockSet_cancelIpcBlockingOnCore_covers_outerCaller_key (st : SystemState)
+    (victimTid : SeLe4n.ThreadId) (tcb : TCB) (scId : SeLe4n.SchedContextId)
+    (holder outer : SeLe4n.ThreadId)
+    (hT : st.getTcb? victimTid = some tcb)
+    (hRes : Lifecycle.Suspend.cancelledCallerDonation? st victimTid tcb = some (scId, holder))
+    (hOuter : (replyStackBelowHead? st scId).2 = some outer) :
+    (lockSet_cancelIpcBlockingOnCore st victimTid).containsKey (tcbLock outer) = true := by
+  unfold lockSet_cancelIpcBlockingOnCore
+  rw [hT]
+  simp only [hRes, Option.map_some, cancelBelowHeadReads?_of_donation st victimTid tcb scId holder hRes,
+    cancelReclaimHead?_of_donation st victimTid tcb scId holder hRes, hOuter]
+  iterate 3 apply containsKey_lockSetExtendOpt_of_containsKey
+  exact lockSet_cancelIpcBlocking_outer_caller_containsKey _ _ _ _ _ _ _ _ _ _ _
 
 /-- WS-OD (`v0.35.4`): the frame above the cut, which the splice rewrites, is a
 declared write. -/
@@ -2175,6 +2281,17 @@ theorem lockSet_tcbSuspendOnCore_covers_cancelIpcBlockingOnCore (st : SystemStat
   iterate 4 apply mem_write_lockSetExtendOpt
   exact hMem
 
+/-- WS-OD (`v0.35.4`): and a key the cancellation footprint holds, in any mode,
+is a key the suspend footprint holds. -/
+theorem lockSet_tcbSuspendOnCore_containsKey_of_cancelIpcBlockingOnCore (st : SystemState)
+    (callerTid : SeLe4n.ThreadId) (cnodeRootObjId : SeLe4n.ObjId)
+    (targetTid : SeLe4n.ThreadId) (l : LockKey)
+    (hKey : (lockSet_cancelIpcBlockingOnCore st targetTid).containsKey l = true) :
+    (lockSet_tcbSuspendOnCore st callerTid cnodeRootObjId targetTid).containsKey l = true := by
+  unfold lockSet_tcbSuspendOnCore
+  iterate 4 apply containsKey_lockSetExtendOpt_of_containsKey
+  exact hKey
+
 /-- WS-OD (`v0.35.4`): the victim's TCB write lock — the one member every
 `.tcbSuspend` needs — is declared, on every arm. -/
 theorem lockSet_tcbSuspendOnCore_covers_victim (st : SystemState)
@@ -2224,6 +2341,16 @@ theorem suspendDonationCancelTailOf?_of_scId (st : SystemState)
   unfold suspendDonationCancelTailOf? suspendDonationCancelTail?
   rw [hT]
   simp only [hS]
+
+/-- …and an unbound victim adds nothing. -/
+theorem suspendDonationCancelTailOf?_of_unbound (st : SystemState)
+    (victimTid : SeLe4n.ThreadId) (tcb : TCB)
+    (hT : st.getTcb? victimTid = some tcb)
+    (hU : tcb.schedContextBinding = .unbound) :
+    suspendDonationCancelTailOf? st victimTid = {} := by
+  unfold suspendDonationCancelTailOf? suspendDonationCancelTail?
+  rw [hT]
+  simp only [hU, SchedContextBinding.scId?]
 
 /-- **The release removal's context is declared**: a victim holding `scId`, own
 or on loan, has the context under a declared write lock (its own TCB is
@@ -2388,14 +2515,6 @@ theorem cancelDonatedDonationOnCore_preserves_ipcInvariant
     ipcInvariant st' :=
   let ⟨_, _, _, _, hB⟩ := cancelDonatedDonationOnCore_ok_view h
   cancelBoundDonationOnCore_preserves_ipcInvariant st st' tid _ hInv hIpc hB
-
--- `v0.35.164`: `cancelBoundDonationOnCore_runQueue_current_eq`,
--- `cancelBoundDonationOnCore_replenishQueue_purged` and
--- `cancelBoundDonationOnCore_replenishQueue_ne` moved to
--- `Lifecycle/Operations/CleanupPreservation.lean` with the definition.
--- ============================================================================
--- §11  SM6.E.5 — the cross-core cancellation flagship
--- ============================================================================
 
 -- `v0.35.164`: `cancelBoundDonationOnCore_runQueue_current_eq`,
 -- `cancelBoundDonationOnCore_replenishQueue_purged` and
@@ -2903,15 +3022,6 @@ theorem suspendDonationArm_eq_cancelDonationArmOnCore (st : SystemState)
 -- takes the *set* of cores, because a fourth arity was about to be needed and
 -- the arity was never the question.
 
--- WS-RR RR2.4 / RR2.10, superseded at WS-RR RR8.12: the sorted same-kind
--- scheduler-lock segment lives in `Scheduler/Operations/PerCoreChooseThread.lean`,
--- beside the `LockKey` order it is about, so the cross-core `.call` and
--- `.reply` dispatch footprints (which sit below this module and cannot import
--- it) share the one definition.  RR2.4 and RR2.10 relocated a two-endpoint and
--- a three-endpoint spelling; RR8.12 replaced both with `schedCoreSegment`, which
--- takes the *set* of cores, because a fourth arity was about to be needed and
--- the arity was never the question.
-
 /-- WS-SM SM6.E, re-keyed at WS-RR RR8.6: the scheduler-domain footprint of
 the cross-core suspend pipeline (`suspendThreadOnCore`, the G2..G7 composite):
 the object-store table write lock; the **run-queue** write locks of the core
@@ -3066,10 +3176,6 @@ theorem suspendThreadOnCoreLockSet_pairwise_le
     ((suspendThreadOnCoreLockSet home executingCore ownerHome outerHome
         placed holderPlaced reclaimReplenish).map (·.1)).Pairwise (· ≤ ·) :=
   schedFootprintOfCores_pairwise_le _ _
-
--- ============================================================================
--- §13  SM6.E — the live per-core suspend (the `.tcbSuspend` dispatch target)
--- ============================================================================
 
 -- ============================================================================
 -- §13  SM6.E — the live per-core suspend (the `.tcbSuspend` dispatch target)
@@ -3751,6 +3857,24 @@ theorem of_notification_backward {st st' : SystemState}
 end IpcInvariantStage
 
 
+/-- WS-RR RR2.17: the IPC teardown is a stage — SM6.E proved both halves. -/
+theorem cancelIpcBlocking_ipcInvariantStage (st : SystemState) (tid : SeLe4n.ThreadId)
+    (tcb : TCB) : IpcInvariantStage st (cancelIpcBlocking st tid tcb) :=
+  ⟨fun h => cancelIpcBlocking_preserves_objects_invExt st tid tcb h,
+   fun hInv hIpc => cancelIpcBlocking_preserves_ipcInvariant st tid tcb hInv hIpc⟩
+
+/-- **WS-RR RR8.12**: and so is the teardown with its reclaim completed — the
+reclaim's migration and holder deschedule write only scheduler state and the
+scheduler links (`cancelIpcBlockingReclaimed_objectsAgreeOffSchedulerLinks`), so the
+stage is the bare teardown's followed by one that keeps every notification. -/
+theorem cancelIpcBlockingReclaimed_ipcInvariantStage (st : SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : TCB) :
+    IpcInvariantStage st (cancelIpcBlockingReclaimed tid tcb st) :=
+  IpcInvariantStage.trans (cancelIpcBlocking_ipcInvariantStage st tid tcb)
+    ⟨cancelIpcBlockingReclaimed_objects_invExt tid tcb st,
+     fun _ h => ipcInvariant_of_objectsAgreeOffSchedulerLinks
+      (cancelIpcBlockingReclaimed_objectsAgreeOffSchedulerLinks tid tcb st) h⟩
+
 /-- WS-ZA ZA6.33: the suspend's IPC cancel is a stage. -/
 theorem cancelIpcKeepingContexts_ipcInvariantStage (st : SystemState) (tid : SeLe4n.ThreadId)
     (tcb : TCB) : IpcInvariantStage st (cancelIpcKeepingContexts st tid tcb) :=
@@ -3775,6 +3899,42 @@ theorem propagatePipChainCrossCore_ipcInvariantStage (st : SystemState)
     (fun oid ntfn hInv hObj =>
       PriorityInheritance.propagatePipChainCrossCore_notification_backward st serverId ec fuel
         hInv oid ntfn hObj)
+
+/-- WS-RR RR2.17: the donation-cancellation dispatcher is a stage on the arm that
+succeeds; on an error arm the composite never reaches the next stage. -/
+theorem cancelSuspendDonation_ipcInvariantStage (st st' : SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hStep : (match tcb.schedContextBinding with
+              | .unbound => (Except.ok st : Except KernelError SystemState)
+              | .bound _ => cancelBoundDonationOnCore st tid tcb
+              | .donated _ _ => cancelDonatedDonationOnCore st tid tcb) = .ok st') :
+    IpcInvariantStage st st' := by
+  revert hStep
+  cases hB : tcb.schedContextBinding with
+  | unbound =>
+      intro hStep
+      simp only [Except.ok.injEq] at hStep
+      exact hStep ▸ IpcInvariantStage.refl st
+  | bound scId =>
+      cases hE : cancelBoundDonationOnCore st tid tcb with
+      | error e => intro hStep; cases hStep
+      | ok stB =>
+        intro hStep
+        simp only [Except.ok.injEq] at hStep
+        exact hStep ▸ ⟨fun h => cancelBoundDonationOnCore_preserves_objects_invExt st stB tid
+            tcb h hE,
+          fun hInv hIpc => cancelBoundDonationOnCore_preserves_ipcInvariant st stB tid tcb
+            hInv hIpc hE⟩
+  | donated scId owner =>
+      cases hE : cancelDonatedDonationOnCore st tid tcb with
+      | error e => intro hStep; cases hStep
+      | ok stD =>
+        intro hStep
+        simp only [Except.ok.injEq] at hStep
+        exact hStep ▸ ⟨fun h => cancelDonatedDonationOnCore_preserves_objects_invExt st stD tid
+            tcb h hE,
+          fun hInv hIpc => cancelDonatedDonationOnCore_preserves_ipcInvariant st stD tid tcb
+            hInv hIpc hE⟩
 
 /-- WS-RR RR2.17: the per-core deschedule is a stage — it writes no object. -/
 theorem removeRunnableOnCore_ipcInvariantStage (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -3825,6 +3985,12 @@ theorem cancelYieldTo_ipcInvariantStage (st : SystemState) (tid : SeLe4n.ThreadI
     IpcInvariantStage st (cancelYieldTo st tid) :=
   .of_writesTcbScOnly (SystemState.cancelYieldTo_preserves_objects_invExt st tid)
     (SystemState.cancelYieldTo_writesTcbScOnly st tid)
+
+/-- WS-ZA ZA6.6: the completion of a context's recorded yield is a stage. -/
+theorem completeYieldFrom_ipcInvariantStage (st : SystemState) (s : SeLe4n.SchedContextId) :
+    IpcInvariantStage st (completeYieldFrom st s) :=
+  .of_writesTcbScOnly (SystemState.completeYieldFrom_preserves_objects_invExt st s)
+    (SystemState.completeYieldFrom_writesTcbScOnly st s)
 
 /-- WS-RR RR2.17 / WS-RR RR8.6: the placement removal is a stage on either
 arm — a `removeRunnableOnCore` at the resolved core, or the identity at
@@ -3963,6 +4129,47 @@ theorem suspendThreadOnCore_preserves_ipcInvariant
 -- **WS-RR RR8.12 (fifth cut)**: the lemmas that read the reclaim step's own
 -- guards live with the step, in `SeLe4n/Kernel/Lifecycle/Suspend.lean`.
 
+/-- **WS-RR RR8.12 (Cut 4)**: G2b — the priority-inheritance revert frames every
+thread's placement.  A boost migrates a run-queue *bucket* and writes no
+`current` slot, so the walk neither admits nor drops a member anywhere. -/
+theorem propagatePipChainCrossCore_threadPlacedOnSomeCore (st : SystemState)
+    (startTid u : SeLe4n.ThreadId) (ec : CoreId) (fuel : Nat) (hInv : st.objects.invExt) :
+    threadPlacedOnSomeCore
+        (PriorityInheritance.propagatePipChainCrossCore st startTid ec fuel).1 u
+      = threadPlacedOnSomeCore st u :=
+  threadPlacedOnSomeCore_congr_at st _ u
+    (fun c => by
+      rw [PriorityInheritance.propagatePipChainCrossCore_currentOnCore fuel st startTid ec c])
+    (fun c =>
+      PriorityInheritance.propagatePipChainCrossCore_queuedOn fuel st startTid u ec c hInv)
+
+/-- **WS-RR RR8.12 (Cut 4)**: G4 — the placement removal is about the **victim**,
+so it frames every other thread's placement.  `threadPlacedOnSomeCore_congr` will
+not serve here: the removal clears the victim's `current` slot, so the slots are
+not equal; what is equal is what they say **about `u`**. -/
+theorem descheduleAt_threadPlacedOnSomeCore_ne (st : SystemState)
+    (tid u : SeLe4n.ThreadId) (placed : Option CoreId) (hNe : u ≠ tid) :
+    threadPlacedOnSomeCore (descheduleAt st tid placed) u
+      = threadPlacedOnSomeCore st u := by
+  unfold descheduleAt
+  cases placed with
+  | none => rfl
+  | some c =>
+    refine threadPlacedOnSomeCore_congr_at st _ u ?_ ?_
+    · intro c'
+      by_cases hc : c' = c
+      · subst hc
+        rw [removeRunnableOnCore_currentOnCore_self]
+        split
+        · rename_i hCur
+          constructor
+          · intro hx; exact absurd hx (by simp)
+          · intro hx; rw [hCur] at hx; exact absurd (Option.some.inj hx).symm hNe
+        · exact Iff.rfl
+      · rw [removeRunnableOnCore_currentOnCore_ne _ _ _ _ (fun hEq => hc hEq.symm)]
+    · intro c'
+      rw [removeRunnableOnCore_queuedOn, if_neg (fun h => hNe h.1)]
+
 -- `v0.35.158`: `suspendRescheduleOnCore_preserves_threadPlacedOnSomeCore` (G7
 -- keeps a placed thread placed), `cancelBoundDonationOnCore_getTcb?_isSome`,
 -- `cancelDonatedDonationOnCore_getTcb?_isSome` and
@@ -4043,5 +4250,56 @@ theorem handleRescheduleSgiOnCore_preserves_unplaced
         · rw [← Except.ok.inj hStep]; exact dropCurrentOnCore_preserves_unplaced st c u hInv h
         · rw [← Except.ok.inj hStep]; exact h
     · rw [← Except.ok.inj hStep]; exact h
+
+/-- **`v0.35.158`**: G7 — the suspend's scheduling point keeps an unplaced
+thread unplaced.  Its identity arms are immediate and its three handler arms are
+`handleRescheduleSgiOnCore`, through the dichotomy the module already states. -/
+theorem suspendRescheduleOnCore_preserves_unplaced
+    (st st' : SystemState) (home ec : CoreId) (wc ld : Bool)
+    (sgi? : Option (CoreId × SgiKind)) (u : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) (hR : st.runQueueRefinedOnCore ec)
+    (hStep : suspendRescheduleOnCore st home ec wc ld = .ok (st', sgi?))
+    (h : threadPlacedOnSomeCore st u = false) :
+    threadPlacedOnSomeCore st' u = false := by
+  rcases suspendRescheduleOnCore_state_dichotomy st st' home ec wc ld sgi? hStep with
+    hEq | hH
+  · exact hEq ▸ h
+  · exact handleRescheduleSgiOnCore_preserves_unplaced st st' ec u hInv hR hH h
+
+/-- **WS-RR RR8.12 (Cut 4)**: G3 — the donation-cancellation dispatcher frames
+every thread's placement, on both arms.  Donation cancellation wakes nothing and
+deschedules nothing, which is the SM6.E.3 reading; this is that reading in the
+vocabulary the payoff composes. -/
+theorem cancelSuspendDonation_threadPlacedOnSomeCore (st st' : SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : TCB) (u : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt)
+    (hStep : (match tcb.schedContextBinding with
+              | .unbound => (Except.ok st : Except KernelError SystemState)
+              | .bound _ => cancelBoundDonationOnCore st tid tcb
+              | .donated _ _ => cancelDonatedDonationOnCore st tid tcb) = .ok st') :
+    threadPlacedOnSomeCore st' u = threadPlacedOnSomeCore st u := by
+  revert hStep
+  cases hB : tcb.schedContextBinding with
+  | unbound =>
+      intro hStep
+      rw [← Except.ok.inj hStep]
+  | bound scId =>
+      cases hE : cancelBoundDonationOnCore st tid tcb with
+      | error e => intro hStep; exact absurd hStep (by simp)
+      | ok stB =>
+        intro hStep
+        rw [← Except.ok.inj hStep]
+        exact threadPlacedOnSomeCore_congr st stB u
+          (fun c => (cancelBoundDonationOnCore_runQueue_current_eq st stB tid tcb c hE).2)
+          (fun c => (cancelBoundDonationOnCore_runCoresAgree hInv hE).queuedOn c u)
+  | donated scId owner =>
+      cases hE : cancelDonatedDonationOnCore st tid tcb with
+      | error e => intro hStep; exact absurd hStep (by simp)
+      | ok stD =>
+        intro hStep
+        rw [← Except.ok.inj hStep]
+        exact threadPlacedOnSomeCore_congr st stD u
+          (fun c => (cancelDonatedDonationOnCore_runQueue_current_eq st stD tid tcb c hE).2)
+          (fun c => (cancelDonatedDonationOnCore_runCoresAgree hInv hE).queuedOn c u)
 
 end SeLe4n.Kernel

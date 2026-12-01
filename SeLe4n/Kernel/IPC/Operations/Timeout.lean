@@ -431,6 +431,36 @@ theorem abortPendingIpcOnEndpoint_schedContext_backward
     (fun _ hc => by obtain ⟨_, hc⟩ := hc; cases hc)
     epId isReceiveQ tid st st' hInv h oid _ ⟨sc, rfl⟩ hPost
 
+/-- **The abort keeps or clears every slot's binding words** (WS-SX SX15.1):
+the sibling of the abort's backward frames, which read each kind apart; every
+thread, notification and context after it was there before it with the same
+words, and every other slot holds none. -/
+theorem abortPendingIpcOnEndpoint_bindingWordsKeptOrCleared
+    (epId : SeLe4n.ObjId) (isReceiveQ : Bool) (tid : SeLe4n.ThreadId)
+    (st st' : SystemState) (hInv : st.objects.invExt)
+    (h : abortPendingIpcOnEndpoint epId isReceiveQ tid st = .ok st') :
+    bindingWordsKeptOrCleared st st' := fun x => by
+  cases hx : st'.objects[x]? with
+  | none => exact .inr rfl
+  | some o =>
+    cases o with
+    | tcb t' =>
+      obtain ⟨t, ht, hb⟩ := abortPendingIpcOnEndpoint_scBindingWords_backward epId isReceiveQ tid
+        st st' hInv h x t' hx
+      refine .inl ?_
+      rw [ht]
+      show (t'.scBindingScCode, t'.scBindingOwnerCode, 0, 0) =
+        (t.scBindingScCode, t.scBindingOwnerCode, 0, 0)
+      obtain ⟨e1, e2⟩ := Prod.mk.inj hb
+      rw [e1, e2]
+    | notification n =>
+      exact .inl (by
+        rw [abortPendingIpcOnEndpoint_notification_backward epId isReceiveQ tid st st' hInv h x n hx])
+    | schedContext sc =>
+      exact .inl (by
+        rw [abortPendingIpcOnEndpoint_schedContext_backward epId isReceiveQ tid st st' hInv h x sc hx])
+    | _ => exact .inr rfl
+
 /-- WS-OD OD1.4: the abort writes only TCBs and one endpoint, so every object of
 any other kind carries across it **forwards** as well.
 

@@ -110,6 +110,21 @@ def setInterruptLineMask (st : SystemState) (line : Nat) (masked : Bool) : Syste
   recordPhysicalWrites { st with machine := st.machine.setIrqLineMask line masked }
     [.setInterruptMask line masked]
 
+/-- The mask reads back what was written. -/
+@[simp] theorem setInterruptLineMask_irqLineMasked (st : SystemState) (line : Nat)
+    (masked : Bool) :
+    (setInterruptLineMask st line masked).machine.irqLineMasked line = masked :=
+  MachineState.irqLineMasked_setIrqLineMask_self _ _ _
+
+/-- The write the controller is owed is recorded after the writes already owed. -/
+@[simp] theorem setInterruptLineMask_pendingPhysicalWrites (st : SystemState) (line : Nat)
+    (masked : Bool) :
+    (setInterruptLineMask st line masked).pendingPhysicalWrites =
+      st.pendingPhysicalWrites ++ [.setInterruptMask line masked] := by
+  unfold setInterruptLineMask
+  rw [recordPhysicalWrites_pending]
+  rfl
+
 /-- The mask writes no object. -/
 @[simp] theorem setInterruptLineMask_objects (st : SystemState) (line : Nat) (masked : Bool) :
     (setInterruptLineMask st line masked).objects = st.objects := rfl
@@ -122,6 +137,18 @@ def setInterruptLineMask (st : SystemState) (line : Nat) (masked : Bool) : Syste
 `IRQInactive`, and masked at the controller exactly when it is inactive. -/
 def setIrqLineSignal (st : SystemState) (line : Nat) (signal : Bool) : SystemState :=
   setInterruptLineMask { st with cdt := st.cdt.withIrqLineIssued line signal } line (!signal)
+
+/-- The line's state reads back what was written. -/
+@[simp] theorem setIrqLineSignal_mem (st : SystemState) {line : Nat} (signal : Bool)
+    (h : line < InterruptLineSet.capacity) :
+    (setIrqLineSignal st line signal).irqSignalLines.mem line = signal := by
+  simp [setIrqLineSignal, setInterruptLineMask, recordPhysicalWrites_irqSignalLines,
+    SystemState.irqSignalLines, h]
+
+/-- …and the mask is set exactly when the line goes inactive. -/
+@[simp] theorem setIrqLineSignal_irqLineMasked (st : SystemState) (line : Nat) (signal : Bool) :
+    (setIrqLineSignal st line signal).machine.irqLineMasked line = !signal := by
+  simp [setIrqLineSignal]
 
 /-- The state write writes no object. -/
 @[simp] theorem setIrqLineSignal_objects (st : SystemState) (line : Nat) (signal : Bool) :
@@ -155,6 +182,14 @@ naming one acknowledges nothing and writes nothing. -/
 def irqHandlerAck (line : Nat) : Kernel Unit := fun st =>
   if deviceInterruptLine st line then .ok ((), setInterruptLineMask st line false)
   else .error .invalidIrq
+
+/-- The acknowledge leaves the line unmasked. -/
+theorem irqHandlerAck_unmasks {line : Nat} {st st' : SystemState}
+    (h : irqHandlerAck line st = .ok ((), st')) : st'.machine.irqLineMasked line = false := by
+  unfold irqHandlerAck at h
+  split at h
+  · cases h; simp
+  · cases h
 
 /-- **A line the board does not have is refused**, and the state is not
 written: an acknowledge of a line at or past the board's line count is

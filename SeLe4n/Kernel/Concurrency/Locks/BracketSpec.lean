@@ -371,6 +371,10 @@ proven one.  `rfl`. -/
 theorem runGhost_kernel (b : BracketSpec α) (c : CoreId) (s : LockedSystemState) :
     (b.runGhost c s).2.kernel = (b.run s.kernel).2 := rfl
 
+/-- The value the proven bracket returns is the executed one's.  `rfl`. -/
+theorem runGhost_fst (b : BracketSpec α) (c : CoreId) (s : LockedSystemState) :
+    (b.runGhost c s).1 = (b.run s.kernel).1 := rfl
+
 /-- The lock half of the proven bracket's result is the declared trace. -/
 theorem runGhost_locks (b : BracketSpec α) (c : CoreId) (s : LockedSystemState) :
     (b.runGhost c s).2.locks = LockState.bracketDeclared c (b.declared s.kernel) s.locks := rfl

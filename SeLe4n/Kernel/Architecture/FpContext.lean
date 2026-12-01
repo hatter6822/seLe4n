@@ -336,6 +336,14 @@ theorem fpAccessOnCore_scheduler (st : SystemState) (c : CoreId) (live : Option 
         · rfl
         · split <;> simp [writeFpContextToTcb_scheduler]
 
+/-- **WS-BP BP7.9**: and neither does a release. -/
+theorem fpReleaseOnCore_scheduler (st : SystemState) (c : CoreId) (live : FpContext) :
+    (fpReleaseOnCore st c live).scheduler = st.scheduler := by
+  unfold fpReleaseOnCore
+  split
+  · simp [writeFpContextToTcb_scheduler]
+  · rfl
+
 -- ============================================================================
 -- What the transitions guarantee
 -- ============================================================================

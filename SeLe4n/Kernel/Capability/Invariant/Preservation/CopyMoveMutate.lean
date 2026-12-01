@@ -656,10 +656,6 @@ theorem cspaceMutate_preserves_capabilityInvariantBundle
 -- WS-BP BP7.1 (`v0.36.7`): the mapping record `.vspaceMap` writes
 -- ============================================================================
 
--- ============================================================================
--- WS-BP BP7.1 (`v0.36.7`): the mapping record `.vspaceMap` writes
--- ============================================================================
-
 /-- **WS-BP BP7.1 (`v0.36.7`): the mapping record preserves the capability
 bundle.**  `cspaceRecordFrameMapping` is an in-place rewrite of one occupied slot
 — the capability's `mapping` field set, its target, rights and badge kept. -/

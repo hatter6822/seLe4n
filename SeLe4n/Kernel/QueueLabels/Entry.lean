@@ -66,6 +66,35 @@ theorem perCoreTimerTickEntryState_queueLabelsStage (ctx : LabelingContext) (cor
     fun h => (QueueLabelsFrame.perCoreTimerTickStep _ coreId h).andThen fun h' =>
       QueueLabelsFrame.entryTail _ coreId h').stage
 
+/-- **The reschedule entry's committed state keeps the endpoint waiters'
+labels**: every step is a records' frame. -/
+theorem perCoreRescheduleEntryState_queueLabelsStage (ctx : LabelingContext) (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (st : SystemState) (hInv : st.objects.invExt) :
+    QueueLabelsStage ctx st (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        ((rescheduleBracket coreId).run
+          (Concurrency.saveCapturedTrapFrameAt st coreId frame)).2 coreId) coreId))) :=
+  ((QueueLabelsFrame.of_frame (RecordsFrame.saveCapturedTrapFrameAt st coreId frame hInv)).andThen
+    fun h => (QueueLabelsFrame.of_frame (RecordsFrame.perCoreRescheduleStep _ coreId h)).andThen
+      fun h' => QueueLabelsFrame.entryTail _ coreId h').stage
+
+/-- **The FP/SIMD entry's committed state keeps the endpoint waiters' labels.** -/
+theorem fpAccessEntryState_queueLabelsStage (ctx : LabelingContext) (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (live : Option FpContext)
+    (st : SystemState) (hInv : st.objects.invExt) :
+    QueueLabelsStage ctx st (activateThreadAt (PriorityInheritance.settleResidencyAt (fpAccessEntryStep
+      (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId live).2 coreId) coreId) := by
+  have F1 := RecordsFrame.saveCapturedTrapFrameAt st coreId frame hInv
+  have hStep : RecordsFrame (Concurrency.saveCapturedTrapFrameAt st coreId frame)
+      (fpAccessEntryStep (Concurrency.saveCapturedTrapFrameAt st coreId frame) coreId live).2 := by
+    unfold fpAccessEntryStep
+    split
+    · exact RecordsFrame.refl F1.invExt
+    · exact (RecordsFrame.fpAccessOnCore _ _ live F1.invExt).trans
+        (RecordsFrame.dispatchVacatedCore _ _ (RecordsFrame.fpAccessOnCore _ _ live F1.invExt).invExt)
+  have F3 := (F1.trans hStep).trans (RecordsFrame.settleResidencyAt _ coreId hStep.invExt)
+  exact (QueueLabelsFrame.of_frame (F3.trans (RecordsFrame.activateThreadAt _ coreId F3.invExt))).stage
+
 /-- The interrupt step: seL4's `sendSignal`, which blocks no thread on an
 endpoint, then the mask. -/
 theorem QueueLabelsFrame.interruptEntryStep (st : SystemState)
@@ -92,6 +121,91 @@ theorem interruptEntryState_queueLabelsStage (lctx : LabelingContext) (coreId in
 
 Each step is read as its stage with the store's invariant at the state it
 reaches, which the next step's frame reads. -/
+
+/-- **The register spill, then the flow-checked delivery**: the delivery's gate,
+two-way, gives the faulting thread its handler endpoint's label before the call
+can block it. -/
+theorem faultDeliveredState_queueLabelsStage (ctx : LabelingContext) (st : SystemState) (f : Fault)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (c : CoreId)
+    (tid : SeLe4n.ThreadId) (hInv : st.objects.invExt) :
+    QueueLabelsStage ctx st (faultDeliveredState ctx st f ectx w c tid) ∧
+      (faultDeliveredState ctx st f ectx w c tid).objects.invExt := by
+  have F := QueueLabelsFrame.writeFaultRegistersToTcb st tid w hInv
+  exact ⟨F.stage.trans (QueueLabelsStage.faultDeliverOnCoreChecked F.invExt),
+    faultDeliverOnCoreChecked_preserves_objects_invExt ctx _ tid f _ c F.invExt⟩
+
+/-- The fault delivery both fault entries share: a vacated core's dispatch, or
+the delivery and the core's own scheduling point. -/
+theorem faultEntryDeliver_queueLabelsStage (ctx : LabelingContext) (st : SystemState) (f : Fault)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (c : CoreId)
+    (hInv : st.objects.invExt) :
+    QueueLabelsStage ctx st (faultEntryDeliver ctx st f ectx w c).2 ∧
+      (faultEntryDeliver ctx st f ectx w c).2.objects.invExt := by
+  unfold faultEntryDeliver
+  split
+  · have F := RecordsFrame.dispatchVacatedCore st c hInv
+    exact ⟨(QueueLabelsFrame.of_frame F).stage, F.invExt⟩
+  · rename_i tid _
+    dsimp only
+    split
+    · exact ⟨.refl _, hInv⟩
+    · obtain ⟨S, hI⟩ := faultDeliveredState_queueLabelsStage ctx st f ectx w c tid hInv
+      have F := RecordsFrame.scheduleLocalSuccessorFrom (some tid) _ c hI
+      exact ⟨S.trans (QueueLabelsFrame.of_frame F).stage, F.invExt⟩
+
+theorem faultEntryStep_queueLabelsStage (ctx : LabelingContext) (st : SystemState)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64)
+    (hInv : st.objects.invExt) :
+    QueueLabelsStage ctx st (faultEntryStep ctx st ectx w coreId).2 ∧
+      (faultEntryStep ctx st ectx w coreId).2.objects.invExt := by
+  unfold faultEntryStep
+  split
+  · split
+    · split
+      · exact ⟨.refl _, hInv⟩
+      · exact faultEntryDeliver_queueLabelsStage ctx st _ ectx w _ hInv
+    · exact ⟨.refl _, hInv⟩
+  · exact ⟨.refl _, hInv⟩
+
+theorem unknownSyscallEntryStep_queueLabelsStage (ctx : LabelingContext) (st : SystemState)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64)
+    (hInv : st.objects.invExt) :
+    QueueLabelsStage ctx st (unknownSyscallEntryStep ctx st ectx w coreId).2 ∧
+      (unknownSyscallEntryStep ctx st ectx w coreId).2.objects.invExt := by
+  unfold unknownSyscallEntryStep
+  split
+  · split
+    · exact faultEntryDeliver_queueLabelsStage ctx st _ _ w _ hInv
+    · exact ⟨.refl _, hInv⟩
+  · exact ⟨.refl _, hInv⟩
+
+/-- **The fault entry's committed state keeps the endpoint waiters' labels.** -/
+theorem faultEntryState_queueLabelsStage (ctx : LabelingContext) (coreId : UInt64)
+    (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
+    (w : FaultRegisterWindow) (st : SystemState) (hInv : st.objects.invExt) :
+    QueueLabelsStage ctx st (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (faultEntryStep ctx (Concurrency.saveCapturedTrapFrameAt st coreId (some frame)) ectx w
+          coreId).2 coreId) coreId))) := by
+  have F1 := RecordsFrame.saveCapturedTrapFrameAt st coreId (some frame) hInv
+  obtain ⟨S, hI⟩ := faultEntryStep_queueLabelsStage ctx _ ectx w coreId F1.invExt
+  exact ((QueueLabelsFrame.of_frame F1).stage.trans S).trans
+    (QueueLabelsFrame.entryTail _ coreId hI).stage
+
+/-- **The unknown-syscall entry's committed state keeps the endpoint waiters'
+labels.** -/
+theorem unknownSyscallEntryState_queueLabelsStage (ctx : LabelingContext) (coreId : UInt64)
+    (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
+    (w : FaultRegisterWindow) (st : SystemState) (hInv : st.objects.invExt) :
+    QueueLabelsStage ctx st (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (unknownSyscallEntryStep ctx
+        (Concurrency.saveCapturedSyscallFrameAt st coreId (some frame)) ectx w coreId).2
+        coreId) coreId))) := by
+  have F1 := RecordsFrame.saveCapturedSyscallFrameAt st coreId (some frame) hInv
+  obtain ⟨S, hI⟩ := unknownSyscallEntryStep_queueLabelsStage ctx _ ectx w coreId F1.invExt
+  exact ((QueueLabelsFrame.of_frame F1).stage.trans S).trans
+    (QueueLabelsFrame.entryTail _ coreId hI).stage
 
 /-! ### The syscall entry -/
 

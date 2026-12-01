@@ -293,6 +293,10 @@ theorem _root_.SeLe4n.MachineState.modifyRegsOnCore_physicalAddressWidth (ms : M
     (c : Concurrency.CoreId) (f : RegisterFile → RegisterFile) :
     (ms.modifyRegsOnCore c f).physicalAddressWidth = ms.physicalAddressWidth := rfl
 
+theorem _root_.SeLe4n.MachineState.setRegsOnCore_physicalAddressWidth (ms : MachineState)
+    (c : Concurrency.CoreId) (r : RegisterFile) :
+    (ms.setRegsOnCore c r).physicalAddressWidth = ms.physicalAddressWidth := rfl
+
 -- ============================================================================
 -- §2  The frame
 -- ============================================================================
@@ -994,6 +998,20 @@ theorem of_coreFrame {st st' : SystemState} (F : RecordsCoreFrame st st') : Reco
 
 theorem of_frame {st st' : SystemState} (F : RecordsFrame st st') : RecordsStep st st' :=
   of_coreFrame F.core
+
+/-- A kind-preserving write keeps every root's address-space view. -/
+theorem rootViews_of_kindPreservingWrite {st st' : SystemState} (h : kindPreservingWrite st st') :
+    ∀ k : SeLe4n.ObjId, rootViewOf st'.objects[k]? = rootViewOf st.objects[k]? := fun k => by
+  rcases h k with e | ⟨pre, post, hp, hq, -, -, -, -, -, -, hm⟩
+  · rw [e]
+  · rw [hp, hq]; simp only [rootViewOf, Option.bind_some, hm]
+
+/-- A write that keeps every object's mapping facts keeps every root's view. -/
+theorem rootViews_of_mappingFactsKept {st st' : SystemState} (h : st.mappingFactsKept st') :
+    ∀ k : SeLe4n.ObjId, rootViewOf st'.objects[k]? = rootViewOf st.objects[k]? := fun k => by
+  rcases h k with e | ⟨pre, post, hp, hq, -, -, -, hm⟩
+  · rw [e]
+  · rw [hp, hq]; simp only [rootViewOf, Option.bind_some, hm]
 
 /-- The records carried across the step, given the reply-waiter queues. -/
 theorem preserves {st st' : SystemState} (S : RecordsStep st st')

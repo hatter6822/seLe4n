@@ -314,6 +314,20 @@ theorem startInitialThreadOnCore_runQueueOnCore_self {st : SystemState}
   rw [hE, SchedulerState.markReschedulePendingOnCore_runQueueOnCore]
   exact SchedulerState.setRunQueueOnCore_runQueueOnCore_self _ _ _
 
+/-- **WS-BP BP7.11**: where the start writes nothing to the scheduler — the
+thread resolves to nothing, or the enqueue declines it — every core's queue is
+as before. -/
+theorem startInitialThreadOnCore_runQueueOnCore_ne' (st : SystemState)
+    (tid : SeLe4n.ThreadId) (hInv : st.objects.invExt)
+    (h : st.getTcb? tid = none ∨ startFresh st tid = false) (c : CoreId) :
+    (startInitialThreadOnCore st tid).scheduler.runQueueOnCore c =
+      st.scheduler.runQueueOnCore c := by
+  rcases h with hT | hNR
+  · rw [startInitialThreadOnCore_eq_of_none hT]
+  · cases hT : st.getTcb? tid with
+    | none => rw [startInitialThreadOnCore_eq_of_none hT]
+    | some tcb => rw [startInitialThreadOnCore_eq_of_declined hT hNR hInv]
+
 /-- **WS-BP BP7.11** (cross-core frame): every other core's run queue is
 untouched. -/
 theorem startInitialThreadOnCore_runQueueOnCore_ne (st : SystemState)

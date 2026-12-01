@@ -56,6 +56,14 @@ open SeLe4n.Model
 -- Q4-C1: lookup_empty
 -- ============================================================================
 
+theorem extractBits_idx_eq (s : SeLe4n.Slot) (radixWidth : Nat) :
+    extractBits s.toNat 0 radixWidth = s.toNat % (2 ^ radixWidth) := by
+  simp [extractBits]
+
+-- ============================================================================
+-- Q4-C1: lookup_empty
+-- ============================================================================
+
 /-- Looking up any slot in an empty CNodeRadix returns `none`. -/
 theorem CNodeRadix.lookup_empty (rw : Nat) (slot : SeLe4n.Slot) :
     (CNodeRadix.empty rw).lookup slot = none := by
@@ -97,6 +105,17 @@ theorem CNodeRadix.lookup_erase_self (tree : CNodeRadix) (slot : SeLe4n.Slot) :
 -- Q4-C6: insert_idempotent
 -- ============================================================================
 
+/-- Erasing at slot `s` does not affect lookup at a different slot `s'`
+when `s` and `s'` map to different radix indices. -/
+theorem CNodeRadix.lookup_erase_ne (tree : CNodeRadix) (s s' : SeLe4n.Slot)
+    (hNe : extractBits s.toNat 0 tree.radixWidth ≠ extractBits s'.toNat 0 tree.radixWidth) :
+    (tree.erase s).lookup s' = tree.lookup s' := by
+  simp [CNodeRadix.lookup, CNodeRadix.erase, Array.getElem_set, hNe]
+
+-- ============================================================================
+-- Q4-C6: insert_idempotent
+-- ============================================================================
+
 /-- Inserting the same value at the same slot twice yields the same tree
 as inserting once. -/
 theorem CNodeRadix.insert_idempotent (tree : CNodeRadix) (slot : SeLe4n.Slot)
@@ -112,10 +131,35 @@ theorem CNodeRadix.insert_idempotent (tree : CNodeRadix) (slot : SeLe4n.Slot)
 def CNodeRadix.WF (tree : CNodeRadix) : Prop :=
   tree.slots.size = 2 ^ tree.radixWidth
 
+/-- Every CNodeRadix satisfies WF by construction (carried in `hSlotSize`). -/
+theorem CNodeRadix.wf_of_mk (tree : CNodeRadix) : tree.WF :=
+  tree.hSlotSize
+
 /-- Empty tree is well-formed. -/
 theorem CNodeRadix.empty_wf (rw : Nat) : (CNodeRadix.empty rw).WF := by
   simp [CNodeRadix.WF, CNodeRadix.empty, Array.size]
 
+/-- Insert preserves well-formedness. -/
+theorem CNodeRadix.insert_wf (tree : CNodeRadix) (slot : SeLe4n.Slot)
+    (cap : Capability) :
+    (tree.insert slot cap).WF := by
+  simp [CNodeRadix.WF, CNodeRadix.insert, Array.size_set, tree.hSlotSize]
+
+
+/-- Erase preserves well-formedness. -/
+theorem CNodeRadix.erase_wf (tree : CNodeRadix) (slot : SeLe4n.Slot) :
+    (tree.erase slot).WF := by
+  simp [CNodeRadix.WF, CNodeRadix.erase, Array.size_set, tree.hSlotSize]
+
+-- ============================================================================
+-- Q4-C8: erase then insert roundtrip
+-- ============================================================================
+
+/-- Erasing then inserting at the same slot yields the insert result. -/
+theorem CNodeRadix.insert_erase_cancel (tree : CNodeRadix) (slot : SeLe4n.Slot)
+    (cap : Capability) :
+    (tree.erase slot).insert slot cap = tree.insert slot cap := by
+  simp [CNodeRadix.insert, CNodeRadix.erase, Array.set_set]
 
 -- ============================================================================
 -- Q4-C9: insert preserves radix parameters
@@ -127,6 +171,10 @@ theorem CNodeRadix.insert_radixWidth (tree : CNodeRadix) (slot : SeLe4n.Slot)
     (cap : Capability) :
     (tree.insert slot cap).radixWidth = tree.radixWidth := rfl
 
+
+/-- Erase does not change radixWidth. -/
+theorem CNodeRadix.erase_radixWidth (tree : CNodeRadix) (slot : SeLe4n.Slot) :
+    (tree.erase slot).radixWidth = tree.radixWidth := rfl
 
 -- ============================================================================
 -- Q4-C10: empty tree size
@@ -165,6 +213,17 @@ private def countSome : List (Option α) → Nat
   | [] => 0
   | none :: rest => countSome rest
   | some _ :: rest => 1 + countSome rest
+
+/-- The foldl-based count equals the recursive count (generalized). -/
+theorem foldl_countSome_eq (l : List (Option α)) (n : Nat) :
+    List.foldl (fun acc (entry : Option α) =>
+      match entry with | none => acc | some _ => acc + 1) n l = n + countSome l := by
+  induction l generalizing n with
+  | nil => simp [countSome]
+  | cons hd tl ih =>
+    cases hd with
+    | none => simp [List.foldl_cons, countSome]; exact ih n
+    | some v => simp [List.foldl_cons, countSome]; rw [ih]; omega
 
 /-- `CNodeRadix.size` equals `countSome` of the slot list. -/
 private theorem size_eq_countSome (tree : CNodeRadix) :
@@ -334,6 +393,54 @@ theorem CNodeRadix.toList_complete (tree : CNodeRadix) (i : Nat) (hi : i < tree.
 
 -- ============================================================================
 -- Q4-C16: toList_complete
+-- ============================================================================
+
+/-- All keys in `collectEntries` have `toNat ≥ startIdx`. -/
+theorem collectEntries_keys_ge (slots : List (Option Capability)) (startIdx : Nat) :
+    ∀ pair ∈ collectEntries slots startIdx, pair.1.toNat ≥ startIdx := by
+  induction slots generalizing startIdx with
+  | nil => simp [collectEntries]
+  | cons hd tl ih =>
+    intro pair hMem
+    cases hd with
+    | none =>
+      simp only [collectEntries] at hMem
+      have := ih (startIdx + 1) pair hMem; omega
+    | some _ =>
+      simp only [collectEntries, List.mem_cons] at hMem
+      rcases hMem with heq | hTl
+      · rw [heq]; simp [SeLe4n.Slot.toNat_ofNat]
+      · have := ih (startIdx + 1) pair hTl; omega
+
+/-- Keys in `collectEntries` are duplicate-free. -/
+theorem collectEntries_noDup (slots : List (Option Capability)) (startIdx : Nat) :
+    (collectEntries slots startIdx |>.map Prod.fst).Nodup := by
+  induction slots generalizing startIdx with
+  | nil => simp [collectEntries]
+  | cons hd tl ih =>
+    cases hd with
+    | none =>
+      simp only [collectEntries]; exact ih (startIdx + 1)
+    | some _ =>
+      simp only [collectEntries, List.map_cons]
+      rw [List.nodup_cons]
+      refine ⟨?_, ih (startIdx + 1)⟩
+      intro hMem
+      rw [List.mem_map] at hMem
+      obtain ⟨pair, hPairMem, hPairEq⟩ := hMem
+      have hGe := collectEntries_keys_ge tl (startIdx + 1) pair hPairMem
+      have : (SeLe4n.Slot.ofNat startIdx).toNat ≥ startIdx + 1 := by
+        rw [← hPairEq]; exact hGe
+      simp only [SeLe4n.Slot.toNat_ofNat] at this; omega
+
+/-- `toList` produces no duplicate keys. -/
+theorem CNodeRadix.toList_noDup (tree : CNodeRadix) :
+    (tree.toList.map Prod.fst).Nodup := by
+  rw [toList_eq_collectEntries]
+  exact collectEntries_noDup tree.slots.toList 0
+
+-- ============================================================================
+-- Q4-C18: fold_visits_all (via toList completeness)
 -- ============================================================================
 
 /-- Fold visits every occupied slot: if `slots[i] = some cap`, the fold function

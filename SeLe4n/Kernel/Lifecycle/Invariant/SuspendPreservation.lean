@@ -235,6 +235,30 @@ theorem clearPendingState_scheduler_eq
 -- the values `storeObject` rewrites there are the ones already present — and
 -- that is a statement about `storeObject`, owed once, not about this arm.
 
+/-- D1-I: clearPendingState preserves lifecycle. -/
+theorem clearPendingState_lifecycle_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (clearPendingState st tid).lifecycle = st.lifecycle := by
+  unfold clearPendingState; exact SystemState.updateTcb_lifecycle _ _ _
+
+-- ============================================================================
+-- D1-I: Transport lemmas — lifecycle preservation (retired at WS-RR RR8.5)
+-- ============================================================================
+-- `cancelIpcBlocking_lifecycle_eq` is DELETED.  It said the cancellation leaves
+-- `lifecycle` definitionally unchanged when no donation is returned and no frame
+-- sits above the victim's, and both hypotheses existed for one reason: a
+-- `storeObject` on that arm rewrites the lifecycle bookkeeping at the key it
+-- stores (WS-RR RR7.22 residual; `v0.35.4`).  Since WS-RR RR8.5 the reply-link
+-- teardown is the reply path's own `consumeCallerReply`
+-- (`SystemState.consumeCallerReplyLink`) rather than a pair of raw inserts, so
+-- it runs through `storeObject` too, and the frame would need a third hypothesis
+-- — `tcb.replyObject = none` — which `blockedOnReplyHasReplyObject` refutes on
+-- every reachable `.blockedOnReply` state: the theorem could only hold
+-- vacuously.  Nothing consumed it (its own docstring said so).  A caller that
+-- needs the lifecycle metadata across a cancellation needs a *semantic* frame —
+-- the values `storeObject` rewrites there are the ones already present — and
+-- that is a statement about `storeObject`, owed once, not about this arm.
+
 -- ============================================================================
 -- R5.B (DEEP-SUSP-01): resumeThread PIP-readiness — structural witnesses
 -- ============================================================================

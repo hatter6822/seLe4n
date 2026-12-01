@@ -163,6 +163,24 @@ theorem faultReplyApplyOnCore_readyKeptStage {S : SeLe4n.ThreadId → Prop} (st 
   · unfold faultAbandonOnCore faultAbandonCore
     exact removeRunnableThenWrite_readyKeptStage _ _ _ _ fun _ h => h
 
+/-- The reply leg's answer to its caller links the run queues for any start:
+the ordinary staging and the restart are stages, the abandon a deschedule then
+an off-queue write. -/
+theorem replyRecvAnswerCaller_runQueueLinkStage (answer : Option Architecture.FaultReplyOutcome)
+    (st : SystemState) (prevCaller : SeLe4n.ThreadId) (capInfo : Nat) :
+    SystemState.RunQueueLinkStage st (replyRecvAnswerCaller answer st prevCaller capInfo) := by
+  cases answer with
+  | none => exact (stageDeliveredMessage_runQueueStage _ _ _).1
+  | some o =>
+    show SystemState.RunQueueLinkStage st (faultReplyApplyOnCore st prevCaller o)
+    unfold faultReplyApplyOnCore
+    split
+    · exact (SystemState.RunQueueStage.updateTcb
+        (f := fun tcb => ((tcb.withRestartFrame _).setPendingFault none)) _ _ (fun _ _ => rfl)).1
+    · unfold faultAbandonOnCore faultAbandonCore
+      exact (SystemState.RunQueueStage.runDescheduleOnCore _ _ _).1.trans
+        (SystemState.RunQueueLinkStage.updateTcb _ _ (fun _ _ => rfl))
+
 /-- The reply leg's answer blocks no thread. -/
 theorem replyRecvAnswerCaller_readyKeptStage {S : SeLe4n.ThreadId → Prop}
     (answer : Option Architecture.FaultReplyOutcome) (st : SystemState)
@@ -224,6 +242,29 @@ theorem replyTransferOnCoreChecked_readyKeptStage {S : SeLe4n.ThreadId → Prop}
         cases h
         exact .of_stage ((hE.trans (receiveTransferCaps_runQueueStage hX)).trans
           (stageDeliveredMessage_runQueueStage _ _ _))
+
+/-- **The reply step blocks no thread** (WS-SX SX32, the state a refused
+receive reports, WS-SX SX33): the reply leg, the pop and the transfer are
+stages, and the caller's answer blocks no thread. -/
+theorem replyRecvReplyStep_readyKeptStage {S : SeLe4n.ThreadId → Prop}
+    {answer : Option Architecture.FaultReplyOutcome}
+    {tid : SeLe4n.ThreadId} {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId}
+    {msg : IpcMessage} {grant : Bool} {c : CoreId} {st st1 : SystemState}
+    {sgi : Option (CoreId × Concurrency.SgiKind)}
+    {r : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)} {st1q : SystemState}
+    (hD : st.currentDequeuedUnique)
+    (hR : endpointReplyOnCore tid prevCaller msg c st = (st1, .ok sgi))
+    (hPop : replyRecvPopDonation rid prevCaller st1 = .ok (r, st1q)) :
+    readyKeptStage S st (replyRecvReplyStepState answer st tid grant rid prevCaller st1) := by
+  have hE := endpointReplyOnCore_runQueueStage tid prevCaller msg c st
+    (blockedCurrentNowhere_of_currentDequeuedUnique hD)
+  rw [hR] at hE
+  obtain ⟨⟨xs, st1p⟩, hX⟩ := replyRecvReplyTransfer_ok answer st tid prevCaller grant st1q
+  rw [replyRecvReplyStepState_eq_of_ok hPop hX]
+  rw [replyRecvReplyTransfer_eq_receiveTransferCaps] at hX
+  have P := hE.trans ((replyRecvPopDonation_runQueueStage hPop).trans
+    (receiveTransferCaps_runQueueStage hX))
+  exact (readyKeptStage.of_stage P).trans P.1 (replyRecvAnswerCaller_readyKeptStage answer _ prevCaller _)
 
 /-- `ReplyRecv` blocks only its caller: the reply, the donation pop and the reply
 leg's capability transfer are stages, and the receive half blocks the caller. -/

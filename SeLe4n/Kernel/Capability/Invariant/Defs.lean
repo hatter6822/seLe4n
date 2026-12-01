@@ -694,6 +694,16 @@ theorem capabilityInvariantBundle_objectCapsBacked {st : SystemState}
       by unfold Capability.namedObject; rw [hT]⟩
   exact (h.namedObjectPresent hN).1
 
+/-- The slot-reader form: a slot holding an `.object x` capability names a
+present `x`. -/
+theorem objectCapsBacked.slotCapAt {st : SystemState} (h : objectCapsBacked st)
+    {r : SlotRef} {cap : Capability} {x : SeLe4n.ObjId}
+    (hC : st.slotCapAt r = some cap) (hT : cap.target = .object x) : st.objects[x]? ≠ none := by
+  unfold SystemState.slotCapAt SystemState.getObject? at hC
+  cases hO : st.objects[r.cnode]? with
+  | none => rw [hO] at hC; cases hC
+  | some o => rw [hO] at hC; exact h r.cnode o r.slot cap x hO hC hT
+
 /-- The CNode-lookup form (`SystemState.lookupSlotCap`, what a decoder resolves
 through). -/
 theorem objectCapsBacked.lookupSlotCap {st : SystemState} (h : objectCapsBacked st)
@@ -1106,12 +1116,65 @@ theorem cdtAcyclicity_of_cdt_eq
   rw [hCdtEq]
   exact hAcyclic
 
+/-- WS-H4: storeTcbIpcState preserves CDT fields (delegates to storeObject). -/
+theorem storeTcbIpcState_cdt_eq
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (ipc : ThreadIpcState)
+    (hStep : storeTcbIpcState st tid ipc = .ok st') :
+    st'.cdt = st.cdt := by
+  unfold storeTcbIpcState modifyTcb at hStep
+  cases hTcb : lookupTcb st tid with
+  | none => simp [hTcb] at hStep
+  | some tcb =>
+    simp only [hTcb] at hStep
+    cases hStore : storeObject tid.toObjId (.tcb (tcb.setIpcState ipc)) st with
+    | error e => simp [hStore] at hStep
+    | ok pair =>
+      simp only [hStore] at hStep
+      have hEq := Except.ok.inj hStep; subst hEq
+      exact storeObject_cdt_eq st pair.2 tid.toObjId _ hStore
+
 -- **WS-RR RR8.16 (`v0.35.200`)**: the private `storeTcbIpcStateAndMessage_cdt_eq`
 -- is **deleted**.  It answered "does the delivery store write a CDT table" here,
 -- in a capability-invariant module, while the same question is now answered
 -- beside the primitive (`IPC/Operations/Endpoint.lean`), where the `.call` and
 -- `.reply` chains' bundle lifts read it.  Two answers to one question is what
 -- this project retires; the survivor is the one at the transition.
+
+/-- WS-H13: CNode.remove preserves radixWidth and has slot subset. -/
+theorem CNode.remove_radixWidth_eq (cn : CNode) (slot : SeLe4n.Slot) :
+    (cn.remove slot).radixWidth = cn.radixWidth := rfl
+
+-- **WS-RR RR8.16 (`v0.35.200`)**: the private `storeTcbIpcStateAndMessage_cdt_eq`
+-- is **deleted**.  It answered "does the delivery store write a CDT table" here,
+-- in a capability-invariant module, while the same question is now answered
+-- beside the primitive (`IPC/Operations/Endpoint.lean`), where the `.call` and
+-- `.reply` chains' bundle lifts read it.  Two answers to one question is what
+-- this project retires; the survivor is the one at the transition.
+
+theorem CNode.remove_slots_sub (cn : CNode) (slot : SeLe4n.Slot)
+    (hUniq : cn.slotsUnique) :
+    ∀ (s : SeLe4n.Slot) (cap : Capability),
+      (cn.remove slot).slots.get? s = some cap → cn.slots.get? s = some cap := by
+  intro s cap hLookup
+  simp only [CNode.slots_remove, SeLe4n.UniqueSlotMap.get?,
+    SeLe4n.UniqueSlotMap.erase] at hLookup
+  by_cases h : (slot == s) = true
+  · -- s = slot: erase returns none, contradicting some cap
+    have hEq : slot = s := eq_of_beq h
+    rw [← hEq] at hLookup
+    have := SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_self cn.slots.table slot hUniq.1
+    rw [this] at hLookup; exact absurd hLookup (by simp)
+  · -- s ≠ slot: erase preserves lookup
+    have hNe : slot ≠ s := fun heq => h (beq_iff_eq.mpr heq)
+    have := SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_ne_K cn.slots.table slot s
+      (fun hb => hNe (eq_of_beq hb)) hUniq
+    rw [this] at hLookup
+    show cn.slots.table.get? s = some cap
+    exact hLookup
+
+/-- WS-H13: CNode.revokeTargetLocal preserves radixWidth and has slot subset. -/
+theorem CNode.revokeTargetLocal_radixWidth_eq (cn : CNode) (slot : SeLe4n.Slot) (target : CapTarget) :
+    (cn.revokeTargetLocal slot target).radixWidth = cn.radixWidth := rfl
 
 /-- WS-H4: Transfer WS-H4 predicates through reply path.
 storeTcbIpcStateAndMessage → ensureRunnable preserves both. -/
@@ -1143,3 +1206,13 @@ theorem cdtPredicates_through_reply_path
   exact ⟨cdtCompleteness_of_objectsAgreeOffRunLinks
       (ensureRunnable_objectsAgreeOffRunLinks st1 target) hComp1 hEnsNS,
     cdtAcyclicity_of_cdt_eq st _ hAcyclic hEnsCdt⟩
+
+theorem CNode.revokeTargetLocal_slots_sub (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
+    (hUniq : cn.slotsUnique) :
+    ∀ (s : SeLe4n.Slot) (cap : Capability),
+      (cn.revokeTargetLocal sourceSlot target).slots.get? s = some cap →
+      cn.slots.get? s = some cap := by
+  intro s cap hLookup
+  simp only [CNode.revokeTargetLocal, CNode.slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
+    SeLe4n.UniqueSlotMap.filter] at hLookup
+  exact SeLe4n.Kernel.RobinHood.RHTable.filter_get_subset cn.slots.table _ s cap hUniq.1 hLookup

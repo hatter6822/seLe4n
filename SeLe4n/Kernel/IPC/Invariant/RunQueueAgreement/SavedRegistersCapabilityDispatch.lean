@@ -94,6 +94,12 @@ namespace savedRegsKeptExcept
 
 variable {W : SeLe4n.ThreadId → Prop}
 
+/-- A write of run-queue links and the scheduler alone. -/
+theorem of_runLinks_eq {pre post : SystemState}
+    (h : ∀ x, (post.getTcb? x).map TCB.withoutRunLinks = (pre.getTcb? x).map TCB.withoutRunLinks) :
+    savedRegsKeptExcept W pre post := fun t _ =>
+  TCB.map_proj_eq_of_map_withoutRunLinks_eq TCB.registerContext (h t)
+
 end savedRegsKeptExcept
 
 /-- **The preemption saves core `c`'s current thread alone**: the outgoing

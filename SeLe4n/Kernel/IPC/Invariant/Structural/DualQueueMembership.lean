@@ -5088,6 +5088,23 @@ theorem consumeCallerReply_objects_frame (st st' : SystemState) (caller : SeLe4n
       rw [storeObject_objects_ne st1 st' caller.toObjId x _ hxC hInv1 hStep, hFrame1]
 
 open SeLe4n.Model.SystemState in
+/-- **The removal's write set is four keys**: the consumed Reply, the answered
+caller's TCB, and the two frames the `reply_remove` splice repairs — the frame
+above the consumed Reply and the frame below it (WS-HP HP6.4; it was three while
+the removal severed and wrote only the frame above). -/
+theorem removeCallerReplyFrame_objects_frame (st st' : SystemState)
+    (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (hObjInv : st.objects.invExt)
+    (hStep : removeCallerReplyFrame caller rid st = .ok ((), st'))
+    (x : SeLe4n.ObjId) (hxR : x ≠ rid.toObjId) (hxC : x ≠ caller.toObjId)
+    (hxA : ∀ above, replyFrameAbove? st rid = some above → x ≠ above.toObjId)
+    (hxB : ∀ below, replyFrameBelow? st rid = some below → x ≠ below.toObjId) :
+    st'.objects[x]? = st.objects[x]? := by
+  rw [removeCallerReplyFrame_eq] at hStep
+  rw [consumeCallerReply_objects_frame _ st' caller rid
+      (cutReplyFrameOutOrSelf_preserves_objects_invExt st rid hObjInv) hStep x hxR hxC]
+  exact cutReplyFrameOutOrSelf_objects_ne st rid hObjInv x hxA hxB hxR
+
+open SeLe4n.Model.SystemState in
 /-- **WS-RM (`v0.35.6`)**: the removal's frame *up to the stack links the splice
 rewrites*.  Outside the consumed Reply and the answered caller every slot reads
 back to the pre-state, except at the frames either side of the cut — where each
@@ -5494,6 +5511,14 @@ theorem storeObject_preserves_blockedOnReplyHasReplyObject
     exact hNew tcb ep rt (Option.some.inj hTcb) hBlk
   · rw [storeObject_objects_ne st st' oid tid.toObjId o h hObjInv hStep] at hTcb
     exact hInv tid tcb ep rt hTcb hBlk
+
+/-- IPC de-threading D2: any object-store-preserving step frames the third clause. -/
+theorem blockedOnReplyHasReplyObject_of_objects_eq {st st' : SystemState}
+    (hObjs : st'.objects = st.objects) (h : blockedOnReplyHasReplyObject st) :
+    blockedOnReplyHasReplyObject st' := by
+  intro tid tcb ep rt hTcb hBlk
+  rw [hObjs] at hTcb
+  exact h tid tcb ep rt hTcb hBlk
 
 /-- WS-ZA ZA4.5: a step writing only run-queue links frames the third clause. -/
 theorem blockedOnReplyHasReplyObject_of_objectsAgreeOffRunLinks {st st' : SystemState}
@@ -7662,6 +7687,25 @@ theorem storeTcbIpcState_sameSchedContextBindings
         (tcb.setIpcState ipc) (lookupTcb_some_objects st tid tcb hL) rfl hObjInv hSO
 
 open SeLe4n.Model.SystemState in
+/-- D6: `storeTcbIpcState_fromTcb` preserves every TCB's binding (the pre-state slot
+holds the supplied `tcb`, supplied via `hOrig`). -/
+theorem storeTcbIpcState_fromTcb_sameSchedContextBindings
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB) (ipc : ThreadIpcState)
+    (hOrig : st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbIpcState_fromTcb st tid tcb ipc = .ok st') :
+    sameSchedContextBindings st st' := by
+  unfold storeTcbIpcState_fromTcb at hStep
+  cases hSO : storeObject tid.toObjId (.tcb (tcb.setIpcState ipc)) st with
+  | error e => simp [hSO] at hStep
+  | ok p =>
+    obtain ⟨_, st''⟩ := p
+    simp only [hSO, Except.ok.injEq] at hStep
+    subst hStep
+    exact storeObject_modifiedTcb_sameSchedContextBindings st st'' tid.toObjId tcb
+      (tcb.setIpcState ipc) hOrig rfl hObjInv hSO
+
+open SeLe4n.Model.SystemState in
 /-- WS-RR RR3.5: the `storeTcbIpcStateAndMessage_fromTcb` twin of the frame above —
 `schedContextBinding` is untouched by either written field. -/
 theorem storeTcbIpcStateAndMessage_fromTcb_sameSchedContextBindings
@@ -7971,6 +8015,26 @@ theorem storeObject_modifiedTcb_donationOwnerFrame
         hU, ⟨ep, rt, hRR⟩⟩
 
 open SeLe4n.Model.SystemState in
+/-- D6: `storeTcbIpcState_fromTcb` frames the owner side forward, given the rewritten
+thread's pre-state is not `.blockedOnReply` (`hPreNotReply`). -/
+theorem storeTcbIpcState_fromTcb_donationOwnerFrame
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB) (ipc : ThreadIpcState)
+    (hOrig : st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hPreNotReply : ∀ ep rt, tcb.ipcState ≠ .blockedOnReply ep rt)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbIpcState_fromTcb st tid tcb ipc = .ok st') :
+    donationOwnerFrame st st' := by
+  unfold storeTcbIpcState_fromTcb at hStep
+  cases hSO : storeObject tid.toObjId (.tcb (tcb.setIpcState ipc)) st with
+  | error e => simp [hSO] at hStep
+  | ok p =>
+    obtain ⟨_, st''⟩ := p
+    simp only [hSO, Except.ok.injEq] at hStep
+    subst hStep
+    exact storeObject_modifiedTcb_donationOwnerFrame st st'' tid.toObjId tcb
+      (tcb.setIpcState ipc) hOrig hPreNotReply hObjInv hSO
+
+open SeLe4n.Model.SystemState in
 /-- WS-RR RR3.5: the `storeTcbIpcStateAndMessage_fromTcb` twin of the frame above. -/
 theorem storeTcbIpcStateAndMessage_fromTcb_donationOwnerFrame
     (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB) (ipc : ThreadIpcState)
@@ -8209,6 +8273,24 @@ theorem storeTcbIpcState_timeoutBudgetFrame
       subst hStep
       exact storeObject_modifiedTcb_timeoutBudgetFrame st st'' tid0.toObjId tcb
         (tcb.setIpcState ipc) (lookupTcb_some_objects st tid0 tcb hL) rfl hObjInv hSO
+
+open SeLe4n.Model.SystemState in
+/-- D5: `storeTcbIpcState_fromTcb` frames `timeoutBudgetFrame`. -/
+theorem storeTcbIpcState_fromTcb_timeoutBudgetFrame
+    (st st' : SystemState) (tid0 : SeLe4n.ThreadId) (tcb : TCB) (ipc : ThreadIpcState)
+    (hOrig : st.objects[tid0.toObjId]? = some (.tcb tcb))
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbIpcState_fromTcb st tid0 tcb ipc = .ok st') :
+    timeoutBudgetFrame st st' := by
+  unfold storeTcbIpcState_fromTcb at hStep
+  cases hSO : storeObject tid0.toObjId (.tcb (tcb.setIpcState ipc)) st with
+  | error e => simp [hSO] at hStep
+  | ok p =>
+    obtain ⟨_, st''⟩ := p
+    simp only [hSO, Except.ok.injEq] at hStep
+    subst hStep
+    exact storeObject_modifiedTcb_timeoutBudgetFrame st st'' tid0.toObjId tcb
+      (tcb.setIpcState ipc) hOrig rfl hObjInv hSO
 
 open SeLe4n.Model.SystemState in
 /-- WS-RR RR3.5: the `storeTcbIpcStateAndMessage_fromTcb` twin of the frame above. -/
@@ -15676,18 +15758,6 @@ theorem consumeCallerReply_preserves_ipcInvariantCore
 -- theorems) to follow the establish theorems they depend on.
 -- ============================================================================
 
--- ============================================================================
--- IPC de-threading D2 — de-threaded `ipcInvariantFull` bundle theorems
---
--- `endpointReceiveDual` / `endpointCall` no longer thread the full
--- `replyCallerLinkage st'`. They thread only the reciprocal half
--- (`replyCallerLinkageReciprocal st'`, threaded pre-#7.4) and **establish** the third
--- clause (`blockedOnReplyHasReplyObject st'`) concretely from the pre-state via the
--- `*_establishes_blockedOnReplyHasReplyObject` theorems above — closing the #7.4 origin
--- gap at the transition boundary. Placed here (rather than next to the other bundle
--- theorems) to follow the establish theorems they depend on.
--- ============================================================================
-
 open SeLe4n.Model.SystemState in
 /-- IPC de-threading D3 (the establish): `endpointReceiveDual` **establishes**
 `pendingReceiveReplyWellFormed`.
@@ -22556,6 +22626,28 @@ theorem replyDelivery_objects_frame
         (hxR rid hRO) hxT with h | ⟨r, r', hr, hr', hRw⟩
     · exact Or.inl (h.trans (hMidNe x hxT))
     · exact Or.inr ⟨r, r', (hMidNe x hxT) ▸ hr, hr', hRw⟩
+
+open SeLe4n.Model.SystemState in
+/-- **WS-RM (`v0.35.6`)**: the frame above holds a *Reply*, so at a TCB key the
+reply delivery's frame is an equality — the projection every structural conjunct
+that reads a thread consumes. -/
+theorem replyDelivery_tcb_frame
+    (st stMid st' : SystemState) (target : SeLe4n.ThreadId) (tcb : TCB)
+    (hMidNe : ∀ x, x ≠ target.toObjId → stMid.objects[x]? = st.objects[x]?)
+    (hObjInvMid : stMid.objects.invExt)
+    (hCons : (match tcb.replyObject with
+        | some rid => removeCallerReplyFrame target rid stMid
+        | none => .ok ((), stMid)) = .ok ((), st')) :
+    ∀ (x : SeLe4n.ObjId) (t : TCB), x ≠ target.toObjId →
+      (∀ rid, tcb.replyObject = some rid → x ≠ rid.toObjId) →
+      (st'.objects[x]? = some (.tcb t) ↔ st.objects[x]? = some (.tcb t)) := by
+  intro x t hxT hxR
+  rcases replyDelivery_objects_frame st stMid st' target tcb hMidNe hObjInvMid hCons x hxT hxR
+    with h | ⟨r, r', hr, hr', _⟩
+  · rw [h]
+  · refine ⟨fun hT => ?_, fun hT => ?_⟩
+    · rw [hr'] at hT; cases hT
+    · rw [hr] at hT; cases hT
 
 open SeLe4n.Model.SystemState in
 /-- WS-RR RR3.8: the reply delivery preserves `st.objects.invExt`. -/

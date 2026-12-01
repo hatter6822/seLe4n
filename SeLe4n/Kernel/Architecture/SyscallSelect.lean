@@ -141,6 +141,12 @@ theorem invocationOperation_notification (base : SyscallId) (label : Nat) :
     invocationOperation base (some (.object (some .notification))) label =
       some .notificationSignal := rfl
 
+/-- `labelledOperationTakes` answers `false` on both IPC object kinds, so no
+labelled operation (model-only ones included) is ever selected on them. -/
+theorem labelledOperationTakes_ipc (sid : SyscallId) :
+    labelledOperationTakes sid (.object (some .endpoint)) = false ∧
+      labelledOperationTakes sid (.object (some .notification)) = false := ⟨rfl, rfl⟩
+
 /-- **seL4's `handleRecv` switch**: a notification is waited on; every other
 type, a failed lookup and an empty slot select the receive, whose gate faults
 on all but an endpoint. -/
@@ -168,6 +174,15 @@ def Syscall.selectOperation (sys : Syscall) (ty : Option CapType) (label : Nat) 
       match receiveOperation ty with
       | .receive => some .replyRecv
       | op => some op
+
+/-- On an endpoint or a notification capability the operation every syscall
+selects is independent of the label: Send/NBSend/Call send IPC, Send on a
+notification signals, and the receiving syscalls receive or wait. -/
+theorem selectOperation_label_independent_ipc (sys : Syscall) (k : KernelObjectType)
+    (hk : k = .endpoint ∨ k = .notification) (l₁ l₂ : Nat) :
+    sys.selectOperation (some (.object (some k))) l₁ =
+      sys.selectOperation (some (.object (some k))) l₂ := by
+  rcases hk with rfl | rfl <;> cases sys <;> rfl
 
 /-- **The capability type an address names** for the thread `tcb`: seL4's
 `lookupSlot` at 64 bits from the thread's CSpace root, then the slot's
@@ -206,6 +221,17 @@ object does not take (`seL4_IllegalOperation`). -/
   match selectedOperation st tcb layout regs with
   | some op => op.toNat
   | none => SyscallId.encodingBound
+
+/-- A selected code names the operation selected, and no code names an
+operation when none is selected. -/
+theorem ofNat?_selectedOperationCode (st : SystemState) (tcb : TCB)
+    (layout : SeLe4n.SyscallRegisterLayout) (regs : SeLe4n.RegisterFile) :
+    SyscallId.ofNat? (selectedOperationCode st tcb layout regs) =
+      selectedOperation st tcb layout regs := by
+  unfold selectedOperationCode
+  cases selectedOperation st tcb layout regs with
+  | some op => exact SyscallId.ofNat_toNat op
+  | none => rfl
 
 /-! ## The selection as compiled
 

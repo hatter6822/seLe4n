@@ -419,10 +419,6 @@ theorem ipcReachableUnder_default (ctx : LabelingContext) :
 -- §5  WS-OD OD2.4 — the chain predicate decides rather than refuses
 -- ============================================================================
 
--- ============================================================================
--- §5  WS-OD OD2.4 — the chain predicate decides rather than refuses
--- ============================================================================
-
 /-! **When this section was written** (OD2.4, `v0.34.125`)
 `donationChainWellFormed` was *vacuously* true of every state the tree reached:
 the one transition writing a Reply's stack links and

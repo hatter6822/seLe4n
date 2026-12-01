@@ -155,6 +155,14 @@ registers at the rendezvous whatever its capability now names). -/
   | some .call => SyscallId.call.toNat
   | _ => SyscallId.send.toNat
 
+/-- No number at or above `SyscallId.encodingBound` names a syscall. -/
+theorem syscallId_ofNat?_eq_none_of_ge {k : Nat} (hk : SyscallId.encodingBound ≤ k) :
+    SyscallId.ofNat? k = none := by
+  have h := SyscallId.ofNat?_isSome_iff k
+  simp only [show ¬ k < SyscallId.encodingBound from Nat.not_lt.mpr hk, decide_false,
+    Bool.false_and] at h
+  exact Option.not_isSome_iff_eq_none.mp (by simp [h])
+
 /-- Validate that a register name is within architectural bounds.
     Returns `invalidRegister` if the index exceeds `registerCount`. -/
 @[inline] def validateRegBound (r : RegName) (bound : Nat) : Except KernelError Unit :=
@@ -635,10 +643,6 @@ theorem validateRegBound_error_iff (r : RegName) (bound : Nat) :
 -- Message register length invariant
 -- ============================================================================
 
--- ============================================================================
--- Message register length invariant
--- ============================================================================
-
 /-- Helper: `List.mapM` with `Except` preserves list length on success. -/
 private theorem list_mapM_except_length {α β ε : Type}
     (f : α → Except ε β) (xs : List α) (ys : List β)
@@ -775,6 +779,17 @@ theorem decodeSyscallArgsFromState_header_preserved
     · simp only [pure, Except.pure, Except.ok.injEq] at hOk
       subst hOk; exact ⟨rfl, .inl rfl, rfl⟩
 
+/-- AK4-A.4: `capAddr` is preserved through IPC-buffer merge. -/
+theorem decodeSyscallArgsFromState_capAddr_eq
+    (st : SystemState) (tid : ThreadId)
+    (layout : SyscallRegisterLayout) (regs : RegisterFile) (regCount : Nat)
+    (decoded base : SyscallDecodeResult)
+    (hBase : decodeSyscallArgs opCode layout regs regCount = .ok base)
+    (hOk : decodeSyscallArgsFromState opCode st tid layout regs regCount = .ok decoded) :
+    decoded.capAddr = base.capAddr :=
+  (decodeSyscallArgsFromState_header_preserved
+    st tid layout regs regCount decoded base hBase hOk).1
+
 /-- AK4-A.4: `msgInfo` is preserved through IPC-buffer merge. -/
 theorem decodeSyscallArgsFromState_msgInfo_eq
     (st : SystemState) (tid : ThreadId)
@@ -786,6 +801,58 @@ theorem decodeSyscallArgsFromState_msgInfo_eq
       decoded.msgInfo = { base.msgInfo with length := base.msgRegs.size } :=
   (decodeSyscallArgsFromState_header_preserved
     st tid layout regs regCount decoded base hBase hOk).2.1
+
+/-- AK4-A.4: `syscallId` is preserved through IPC-buffer merge. -/
+theorem decodeSyscallArgsFromState_syscallId_eq
+    (st : SystemState) (tid : ThreadId)
+    (layout : SyscallRegisterLayout) (regs : RegisterFile) (regCount : Nat)
+    (decoded base : SyscallDecodeResult)
+    (hBase : decodeSyscallArgs opCode layout regs regCount = .ok base)
+    (hOk : decodeSyscallArgsFromState opCode st tid layout regs regCount = .ok decoded) :
+    decoded.syscallId = base.syscallId :=
+  (decodeSyscallArgsFromState_header_preserved
+    st tid layout regs regCount decoded base hBase hOk).2.2
+
+/-- AK4-A.5 (NI): The decode wrapper's read scope on `SystemState` is
+    exclusively what `ipcBufferReadMr` consults for each `tid`. If two
+    states agree on the caller's TCB (via `tid.toObjId`), the frame its
+    buffer slot names, the full memory function and the synced words, the decode result
+    is identical.
+
+    This is the top-level NI witness for Phase AK4 — it lifts the
+    `ipcBufferReadMr_reads_only_caller_tcb` witness from `IpcBufferRead.lean`
+    to the decode wrapper consumed by `syscallEntryChecked`. Together with the fact that `decodeSyscallArgs`
+    depends only on `regs`, this proves the decode path has no
+    cross-domain channel beyond the caller's own thread state. -/
+theorem decodeSyscallArgsFromState_reads_only_caller
+    (st st' : SystemState) (tid : ThreadId)
+    (layout : SyscallRegisterLayout) (regs : RegisterFile) (regCount : Nat)
+    (hTcb  : st'.objects[tid.toObjId]? = st.objects[tid.toObjId]?)
+    (hFrame : ∀ fr : SeLe4n.ObjId,
+              (st.objects[tid.toObjId]?).bind
+                 (fun o => match o with
+                   | .tcb t => some (TCB.spaceCellObject t.spaceCells[2]) | _ => none)
+                 = some fr →
+              st'.objects[fr]? = st.objects[fr]?)
+    (hMem  : st'.machine.memory = st.machine.memory)
+    (hBytes : st'.machine.entryWordBytes = st.machine.entryWordBytes)
+    (hCount : st'.machine.entryWordCount = st.machine.entryWordCount) :
+    decodeSyscallArgsFromState opCode st' tid layout regs regCount
+      = decodeSyscallArgsFromState opCode st tid layout regs regCount := by
+  -- The only places where `decodeSyscallArgsFromState` reads `SystemState`
+  -- are via `ipcBufferReadMr st tid i` calls inside the overflow branch.
+  -- Rewriting each such call to use `st` instead of `st'` makes the two
+  -- expressions definitionally equal.
+  have hRead : ∀ i,
+      SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferReadMr st' tid i
+        = SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferReadMr st tid i := by
+    intro i
+    exact SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferReadMr_reads_only_caller_tcb
+            st st' tid i hTcb hFrame hMem hBytes hCount
+  have hWord : readOverflowWord st' tid = readOverflowWord st tid := by
+    funext i; simp only [readOverflowWord, hRead]
+  unfold decodeSyscallArgsFromState
+  simp only [hWord]
 
 /-- AK4-A.4: Size invariant — `msgRegs.size = inlineCount + overflowCount`
     on any successful state-aware decode. This is the downstream contract
@@ -1193,6 +1260,24 @@ kernel entry would build it. -/
     else
       routedLongTail capAddr msgInfo.length layout.msgRegs.size
         opCode
+
+/-- Two numbers that name no syscall, nor any number below `SyscallId.encodingBound`,
+route alike. -/
+theorem registerRoutedSyscallOf_unnumbered (layout : SyscallRegisterLayout) (regs : RegisterFile)
+    {n m : Nat} (hn : SyscallId.encodingBound ≤ n) (hm : SyscallId.encodingBound ≤ m) :
+    registerRoutedSyscallOf n layout regs = registerRoutedSyscallOf m layout regs := by
+  have hOf : ∀ k, SyscallId.encodingBound ≤ k → SyscallId.ofNat? k = none := by
+    intro k hk
+    have h := SyscallId.ofNat?_isSome_iff k
+    simp only [show ¬ k < SyscallId.encodingBound from Nat.not_lt.mpr hk, decide_false,
+      Bool.false_and] at h
+    exact Option.not_isSome_iff_eq_none.mp (by simp [h])
+  have hNe : ∀ k j, SyscallId.encodingBound ≤ k → j < SyscallId.encodingBound → (k = j) = False :=
+    fun k j hk hj => eq_false (by omega)
+  have hSid : ∀ (sid : SyscallId), sid.toNat < SyscallId.encodingBound := by
+    intro sid; cases sid <;> decide
+  unfold registerRoutedSyscallOf routedShortTail routedLongTail syscallNumberReadsOverflow
+  simp only [hOf n hn, hOf m hm, hNe n _ hn (hSid _), hNe m _ hm (hSid _)]
 
 /-- The routed syscall a register file names, read straight from the
     registers: `signal`/`wait` only when the decode succeeds as that syscall

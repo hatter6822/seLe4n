@@ -766,6 +766,106 @@ theorem declaredLockSetForAbiEntry_binds_decode (ctx : LabelingContext)
       simp only [Option.bind_some] at h
       exact ⟨tid, decoded, stSpilled, ops, rfl, hOps, h⟩
 
+/-- **WS-RR RR7.12 (the sentinel guard, as a theorem)**: a capability naming the
+sentinel thread yields no operands, so no footprint is declared for it. -/
+theorem abiEntryLockOperands_tcbSuspend_target_valid {ctx : LabelingContext} (decoded : SyscallDecodeResult)
+    (tid : SeLe4n.ThreadId) (s : SystemState) (ops : SyscallLockOperands)
+    (t : SeLe4n.ThreadId)
+    (hSid : decoded.syscallId = .tcbSuspend)
+    (h : abiEntryLockOperands ctx decoded tid s = some ops)
+    (hT : ops.targetThread = some t) :
+    t ≠ SeLe4n.ThreadId.sentinel := by
+  unfold abiEntryLockOperands at h
+  rw [if_neg (by rw [hSid]; decide)] at h
+  split at h
+  · exact absurd h (by simp)
+  cases hGate : abiEntryGate decoded tid s with
+  | none => rw [hGate] at h; exact absurd h (by simp)
+  | some pair =>
+    obtain ⟨_, gate⟩ := pair
+    rw [hGate] at h
+    simp only at h
+    cases hLk : syscallLookupCap gate s with
+    | error e => rw [hLk] at h; exact absurd h (by simp)
+    | ok capPair =>
+      obtain ⟨cap, _⟩ := capPair
+      rw [hLk, hSid] at h
+      simp only [receiveGateRefuses, syscallReceivesOnCap, Bool.false_and, Bool.false_eq_true,
+        ↓reduceIte] at h
+      -- Only the `.object` arm survives: a suspend names a TCB object, and the
+      -- guard is `ThreadId.toValid?`, whose witness carries the refusal.
+      cases hTgt : cap.target with
+      | cnodeSlotWord _ => rw [hTgt] at h; exact absurd h (by simp)
+      | replyCap _ => rw [hTgt] at h; exact absurd h (by simp)
+      | auditTrail _ => rw [hTgt] at h; exact absurd h (by simp)
+      | schedControl _ => rw [hTgt] at h; exact absurd h (by simp)
+      | irqHandler _ => rw [hTgt] at h; exact absurd h (by simp)
+      | irqControl _ => rw [hTgt] at h; exact absurd h (by simp)
+      | serviceRegistry _ => rw [hTgt] at h; exact absurd h (by simp)
+      | object objId =>
+      rw [hTgt] at h
+      simp only at h
+      cases hV : (SeLe4n.ThreadId.ofNat objId.toNat).toValid? with
+      | none => rw [hV] at h; exact absurd h (by simp)
+      | some valid =>
+        rw [hV] at h
+        simp only [Option.some.injEq] at h
+        subst h
+        have ht : t = valid.val := by
+          simpa [SyscallLockOperands.ofThreadTarget] using hT.symm
+        rw [ht]
+        exact valid.property
+
+/-- A receive's operands name the receiving thread as the caller. -/
+theorem receiveLockOperands_caller {gate : SyscallGate} {decoded : SyscallDecodeResult}
+    {tid : SeLe4n.ThreadId} {epId : SeLe4n.ObjId} {s : SystemState}
+    {ops : SyscallLockOperands}
+    (h : receiveLockOperands gate decoded tid epId s = some ops) : ops.caller = tid := by
+  unfold receiveLockOperands at h
+  split at h
+  · dsimp only at h
+    split at h
+    · rw [← Option.some.inj h]
+    · cases h
+  · rw [← Option.some.inj h]
+
+/-- **WS-RR RR7.12**: the caller in the operands is the thread the executing core
+is running — not a value a caller supplied.
+
+The footprint's CNode member is that thread's CSpace root and its TCB member is
+that thread's TCB, so a caller field that could name anything else would declare
+a footprint for a different principal.  Trivial by construction, and stated
+because "by construction" is what a refactor removes. -/
+theorem abiEntryLockOperands_caller {ctx : LabelingContext} (decoded : SyscallDecodeResult)
+    (tid : SeLe4n.ThreadId) (s : SystemState) (ops : SyscallLockOperands)
+    (h : abiEntryLockOperands ctx decoded tid s = some ops) :
+    ops.caller = tid := by
+  unfold abiEntryLockOperands at h
+  split at h
+  · rw [← Option.some.inj h]
+  split at h
+  · exact absurd h (by simp)
+  cases hGate : abiEntryGate decoded tid s with
+  | none => rw [hGate] at h; exact absurd h (by simp)
+  | some pair =>
+    obtain ⟨_, gate⟩ := pair
+    rw [hGate] at h
+    simp only at h
+    cases hLk : syscallLookupCap gate s with
+    | error e => rw [hLk] at h; exact absurd h (by simp)
+    | ok capPair =>
+      obtain ⟨cap, _⟩ := capPair
+      rw [hLk] at h
+      simp only at h
+      repeat' split at h
+      all_goals
+        first
+          | exact receiveLockOperands_caller h
+          | (rw [← Option.some.inj h]; rfl)
+          | rw [← Option.some.inj h]
+          | exact absurd h (by simp)
+          | simp_all
+
 /-- A receive's declared operands read only the reply its decode names
 (`receiveReplyAddr?`). -/
 theorem receiveLockOperands_congr_names (gate : SyscallGate) {d d' : SyscallDecodeResult}

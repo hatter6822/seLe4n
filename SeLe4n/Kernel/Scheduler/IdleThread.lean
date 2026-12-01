@@ -177,6 +177,13 @@ def capTargetsReservedKernelObject (cap : SeLe4n.Model.Capability) : Bool :=
   | .serviceRegistry _ => false
   | .irqHandler _ => false
 
+/-- PR #889 review round 2: on an object capability the predicate is the idle
+    test of its target. -/
+theorem capTargetsReservedKernelObject_object (oid : SeLe4n.ObjId)
+    (rights : SeLe4n.Model.AccessRightSet) (badge : Option SeLe4n.Badge) :
+    capTargetsReservedKernelObject (SeLe4n.Model.Capability.ofParts (.object oid) rights badge) =
+      isReservedKernelObjId oid := rfl
+
 /-- WS-ZA ZA6.32: **no capability reaches an interrupt node** — a capability
     naming line `line`'s node, as the object or as a CNode to index into, is a
     reserved one, which the one resolution every invoked capability passes

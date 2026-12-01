@@ -503,6 +503,21 @@ theorem applyCallDonationOnCore_ok_decompose
       rw [hSc] at h
       exact ⟨st', rfl, Or.inr ⟨scId, rfl, (Except.ok.inj h).symm⟩⟩
 
+/-- WS-RR RR2.1 (frame): the cross-core call donation never advances the machine
+timer — the rebinding writes objects and the migration writes replenish-queue
+slots. -/
+theorem applyCallDonationOnCore_machine_eq
+    (st st'' : SystemState) (callerVtid receiverVtid : SeLe4n.ValidThreadId)
+    (donorHome doneeHome : CoreId)
+    (h : applyCallDonationOnCore st callerVtid receiverVtid donorHome doneeHome = .ok st'') :
+    st''.machine = st.machine := by
+  obtain ⟨st', hDon, harm⟩ := applyCallDonationOnCore_ok_decompose st st'' callerVtid receiverVtid
+    donorHome doneeHome h
+  have hM := applyCallDonation_machine_eq st callerVtid receiverVtid st' hDon
+  rcases harm with ⟨_, hEq⟩ | ⟨scId, _, hEq⟩ <;> subst hEq
+  · exact hM
+  · rw [migrateSchedContextReplenishment_machine]; exact hM
+
 /-- WS-RR RR2.1 (frame): the cross-core call donation never disturbs any core's
 run queue or current slot.  The rebinding preserves the whole scheduler
 (`applyCallDonation_scheduler_eq`) and the migration writes only replenish-queue
@@ -555,10 +570,6 @@ theorem applyCallDonationOnCore_objects_invExt
   rcases harm with ⟨_, hEq⟩ | ⟨scId, _, hEq⟩ <;> subst hEq
   · exact hInv
   · exact migrateSchedContextReplenishment_preserves_objects_invExt _ _ _ _ hInv
-
--- ============================================================================
--- WS-RR RR2.3 — the call path preserves the SM5.H affinity invariant
--- ============================================================================
 
 -- ============================================================================
 -- WS-RR RR2.3 — the call path preserves the SM5.H affinity invariant

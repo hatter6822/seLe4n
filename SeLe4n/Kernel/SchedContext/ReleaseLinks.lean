@@ -112,6 +112,34 @@ theorem mapSchedContextInPlace_getSchedContext?_ne (st : SystemState) (s : SeLe4
   rw [objects_mapSchedContextInPlace, if_neg (by
     simpa using fun e => hy (SeLe4n.SchedContextId.toObjId_injective _ _ e).symm)]
 
+/-- The in-place context write leaves every non-context object where it is. -/
+theorem mapSchedContextInPlace_getElem?_of_not_sc (st : SystemState) (s : SeLe4n.SchedContextId)
+    (g : SchedContext → SchedContext) (x : SeLe4n.ObjId)
+    (h : ∀ sc, st.objects[x]? ≠ some (.schedContext sc)) :
+    (st.mapSchedContextInPlace s g).objects[x]? = st.objects[x]? := by
+  rw [objects_mapSchedContextInPlace]
+  by_cases hk : (s.toObjId == x) = true
+  · rw [if_pos hk]
+    cases e : st.objects[x]? with
+    | none => rfl
+    | some o =>
+      cases o with
+      | schedContext sc => exact absurd e (h sc)
+      | _ => rfl
+  · rw [if_neg hk]
+
+theorem mapSchedContextInPlace_getTcb? (st : SystemState) (s : SeLe4n.SchedContextId)
+    (g : SchedContext → SchedContext) (t : SeLe4n.ThreadId) :
+    (st.mapSchedContextInPlace s g).getTcb? t = st.getTcb? t := by
+  unfold getTcb?
+  rw [objects_mapSchedContextInPlace]
+  by_cases hk : (s.toObjId == t.toObjId) = true
+  · rw [if_pos hk]
+    cases st.objects[t.toObjId]? with
+    | none => rfl
+    | some o => cases o <;> rfl
+  · rw [if_neg hk]
+
 theorem mapSchedContextInPlace_objects_invExt (st : SystemState) (s : SeLe4n.SchedContextId)
     (g : SchedContext → SchedContext) (hInv : st.objects.invExt) :
     (st.mapSchedContextInPlace s g).objects.invExt :=
@@ -642,6 +670,13 @@ theorem default_releaseQueueRefined : (default : SystemState).releaseQueueRefine
         simp only [RHTable_getElem?_eq_get?]; exact RHTable_get?_empty _ _
       unfold releaseQueuedOn getSchedContext?; rw [h])
 
+/-- ...in particular one that writes neither the objects nor the scheduler. -/
+theorem releaseQueueRefined_of_objects_scheduler_eq {st st' : SystemState}
+    (hO : st'.objects = st.objects) (hS : st'.scheduler = st.scheduler)
+    (h : st.releaseQueueRefined) : st'.releaseQueueRefined :=
+  releaseQueueRefined_of_frame (.of_objects_eq hO) (congrArg SchedulerState.replenishQueue hS)
+    (congrArg SchedulerState.releaseHeadCode hS) (congrArg SchedulerState.releaseCount hS) h
+
 /-- A context write that keeps the release fields keeps the agreement. -/
 theorem releaseQueueRefined_mapSchedContextInPlace {st : SystemState} (s : SeLe4n.SchedContextId)
     (g : SchedContext → SchedContext)
@@ -893,6 +928,10 @@ theorem releaseLinkOn_mapSchedContextInPlace_ne (st : SystemState) (s : SeLe4n.S
 /-- The link function a core's links read as. -/
 def nextOfLinks (L : SeLe4n.SchedContextId → Option (Nat × Nat)) (x : SeLe4n.SchedContextId) : Nat :=
   match L x with | some (n, _) => n | none => 0
+
+theorem releaseNextOn_eq_nextOfLinks (st : SystemState) (c : CoreId) :
+    st.releaseNextOn c = nextOfLinks (st.releaseLinkOn c) :=
+  funext fun s => releaseNextOn_eq st c s
 
 /-- A per-core frame: core `c`'s links, queue, head and count as they were keep
 core `c`'s agreement. -/
@@ -1768,6 +1807,14 @@ context's fields are read directly, so no refill list is built. -/
   if sc.budgetRemaining.val = 0 ∧ sc.refillHeadPresent = true then some sc.refillHeadEligibleAt
   else none
 
+/-- The place read as seL4-MCS states it: the first pending refill's release
+time, while the head is used up. -/
+theorem _root_.SeLe4n.Kernel.SchedContext.releaseKey?_eq_head (sc : SchedContext) :
+    sc.releaseKey? =
+      if sc.budgetRemaining.val = 0 then sc.replenishments.head?.map (·.eligibleAt) else none := by
+  unfold SchedContext.releaseKey? SchedContext.replenishments
+  by_cases hB : sc.budgetRemaining.val = 0 <;> cases hP : sc.refillHeadPresent <;> simp [hB]
+
 theorem _root_.SeLe4n.Kernel.SchedContext.releaseKey?_eq_some {sc : SchedContext} {t : Nat} :
     sc.releaseKey? = some t ↔
       sc.budgetRemaining.val = 0 ∧ sc.refillHeadPresent = true ∧ sc.refillHeadEligibleAt = t := by
@@ -1990,6 +2037,11 @@ theorem releaseRemoveAnywhere_entries_self (st : SystemState) (s : SeLe4n.SchedC
   rw [releaseRemoveAnywhere_replenishQueueOnCore, if_pos hc] at he
   have := (List.mem_filter.mp he).2
   simp [hs] at this
+
+/-- Removing a context's entries twice is removing them once. -/
+theorem _root_.SeLe4n.Kernel.ReplenishQueue.remove_remove (rq : ReplenishQueue)
+    (s : SeLe4n.SchedContextId) : (rq.remove s).remove s = rq.remove s := by
+  simp only [ReplenishQueue.remove, List.filter_filter, Bool.and_self]
 
 /-! ## Placing a context by its refills -/
 

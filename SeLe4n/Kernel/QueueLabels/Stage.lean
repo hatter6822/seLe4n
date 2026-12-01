@@ -406,6 +406,9 @@ namespace NtfnLabelsGrowAt
 
 variable {w : SeLe4n.ThreadId} {n : SeLe4n.ObjId}
 
+theorem trans_kept {a b c : SystemState} (h₁ : NtfnLabelsGrowAt w n a b) (h₂ : NtfnLabelsKept b c) :
+    NtfnLabelsGrowAt w n a c := fun ctx hG H => h₂ ctx (h₁ ctx hG H)
+
 end NtfnLabelsGrowAt
 
 namespace QueueLabelsStage
@@ -492,6 +495,9 @@ theorem of_endpointFrame {st st' : SystemState} (F : RecordsEndpointFrame st st'
     (hQ : EndpointQueueLabelsKept st st') : QueueLabelsFrame st st' :=
   of_coreFrame F.core (.of_endpointFrame F) hQ
 
+theorem of_eq {st st' : SystemState} (hInv : st.objects.invExt) (h : st' = st) :
+    QueueLabelsFrame st st' := by subst h; exact refl hInv
+
 theorem growAt {st st' : SystemState} (F : QueueLabelsFrame st st') (w : SeLe4n.ThreadId)
     (e : SeLe4n.ObjId) : QueueLabelsGrowFrame w e st st' :=
   ⟨F.shrink.growAt w e, F.ntfn, F.endpointQueue.growAt w e, F.invExt⟩
@@ -553,6 +559,15 @@ end QueueLabelsGrowFrame
 namespace QueueLabelsNtfnGrowFrame
 
 variable {w : SeLe4n.ThreadId} {n : SeLe4n.ObjId}
+
+theorem thenFrame {a b c : SystemState} (G : QueueLabelsNtfnGrowFrame w n a b) (F : QueueLabelsFrame b c) :
+    QueueLabelsNtfnGrowFrame w n a c :=
+  ⟨G.shrink.trans F.shrink, NtfnLabelsGrowAt.trans_kept G.ntfn F.ntfn,
+    G.endpointQueue.trans F.endpointQueue, F.invExt⟩
+
+theorem andThen {a b c : SystemState} (G : QueueLabelsNtfnGrowFrame w n a b)
+    (F : b.objects.invExt → QueueLabelsFrame b c) : QueueLabelsNtfnGrowFrame w n a c :=
+  G.thenFrame (F G.invExt)
 
 theorem refl {st : SystemState} (h : st.objects.invExt) : QueueLabelsNtfnGrowFrame w n st st :=
   (QueueLabelsFrame.refl h).ntfnGrowAt w n

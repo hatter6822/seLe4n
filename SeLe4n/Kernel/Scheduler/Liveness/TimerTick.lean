@@ -76,6 +76,21 @@ def maxPreemptionInterval (tcb : TCB) (sc? : Option SchedContext) : Nat :=
     Nat.min tcb.timeSlice sc.budgetRemaining.val
   | _, none => tcb.timeSlice
 
+/-- D5-F: `maxPreemptionInterval` for unbound threads equals `timeSlice`. -/
+theorem maxPreemptionInterval_unbound (tcb : TCB) (sc? : Option SchedContext)
+    (h : tcb.schedContextBinding = .unbound) :
+    maxPreemptionInterval tcb sc? = tcb.timeSlice := by
+  simp [maxPreemptionInterval, h]
+
+/-- D5-F: `maxPreemptionInterval` for bound threads with known SchedContext
+equals `min(timeSlice, budgetRemaining)`. -/
+theorem maxPreemptionInterval_bound (tcb : TCB) (sc : SchedContext)
+    (scId : SchedContextId)
+    (h : tcb.schedContextBinding = .bound scId) :
+    maxPreemptionInterval tcb (some sc) =
+    Nat.min tcb.timeSlice sc.budgetRemaining.val := by
+  simp [maxPreemptionInterval, h]
+
 /-- D5-F: `maxPreemptionInterval` is positive when both timeSlice and budget
 are positive. Required for WCRT progress argument. -/
 theorem maxPreemptionInterval_pos (tcb : TCB) (sc? : Option SchedContext)

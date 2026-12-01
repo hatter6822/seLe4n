@@ -101,6 +101,16 @@ theorem AccessMode.lub_assoc (m₁ m₂ m₃ : AccessMode) :
     m.lub AccessMode.write = .write := by
   cases m <;> rfl
 
+/-- WS-SM SM3.B: `read` is the bottom of the `AccessMode` lattice. -/
+@[simp] theorem AccessMode.lub_read_left (m : AccessMode) :
+    AccessMode.read.lub m = m := by
+  cases m <;> rfl
+
+/-- WS-SM SM3.B: `read` is the bottom of the `AccessMode` lattice (right-form). -/
+@[simp] theorem AccessMode.lub_read_right (m : AccessMode) :
+    m.lub AccessMode.read = m := by
+  cases m <;> rfl
+
 /-- WS-SM SM3.B: conflict relation per plan §3.3.
 
 Two access modes on the same lock conflict iff at least one is `write`.
@@ -123,6 +133,16 @@ theorem AccessMode.conflicts_symm (m₁ m₂ : AccessMode) :
 /-- WS-SM SM3.B: two read-mode acquires do not conflict. -/
 @[simp] theorem AccessMode.conflicts_read_read :
     AccessMode.read.conflicts .read = false := rfl
+
+/-- WS-SM SM3.B: write conflicts with anything. -/
+@[simp] theorem AccessMode.conflicts_write_left (m : AccessMode) :
+    AccessMode.write.conflicts m = true := by
+  cases m <;> rfl
+
+/-- WS-SM SM3.B: anything conflicts with write. -/
+@[simp] theorem AccessMode.conflicts_write_right (m : AccessMode) :
+    m.conflicts AccessMode.write = true := by
+  cases m <;> rfl
 
 -- ============================================================================
 -- SM3.B — LockSet structure with key-uniqueness invariant
@@ -248,6 +268,12 @@ instance : Membership (LockKey × AccessMode) LockSet := ⟨Mem⟩
 @[simp] theorem mem_empty (p : LockKey × AccessMode) : ¬ p ∈ empty := by
   intro h; cases h
 
+@[simp] theorem mem_singleton (l : LockKey) (m : AccessMode)
+    (p : LockKey × AccessMode) :
+    p ∈ singleton l m ↔ p = (l, m) := by
+  show p ∈ [(l, m)] ↔ p = (l, m)
+  simp
+
 /-- WS-SM SM3.B: size of a `LockSet` is the length of its underlying
 list (well-defined under `Nodup`-keyed pairs). -/
 def size (S : LockSet) : Nat := S.pairs.length
@@ -329,6 +355,35 @@ def insertOrMerge (l : LockKey) (m : AccessMode) (S : LockSet) : LockSet :=
           exact List.Pairwise.cons
             (fun a' ha' hEq => hNotMem (hEq ▸ ha')) S.hUniqueKeys
       }
+
+/-- **WS-OD OD3.7: extending with a key already present does not grow the set.**
+
+`insertOrMerge` maps over `pairs` when the key is present — same length, lub'd
+mode — and prepends only on a fresh key.  Trivial to prove and load-bearing for
+one thing: it is what lets a *resolved* footprint carry a bound strictly sharper
+than its parametric one.  A member whose resolver provably answers a key another
+member already holds costs nothing, so the ceiling a footprint is measured
+against (the union over *all* argument values) can exceed what any reachable
+state actually declares.
+
+Stated as an equation rather than `≤`: the merge changes the mode, never the
+cardinality, and a `≤` would leave "did it shrink?" unanswered. -/
+theorem size_insertOrMerge_of_containsKey (S : LockSet) (l : LockKey) (m : AccessMode)
+    (h : S.containsKey l = true) :
+    (S.insertOrMerge l m).size = S.size := by
+  unfold insertOrMerge size
+  split
+  · simp only [List.length_map]
+  · next heq => rw [h] at heq; exact absurd heq (by simp)
+
+/-- WS-OD OD3.7: and the complementary case — a fresh key adds exactly one. -/
+theorem size_insertOrMerge_of_not_containsKey (S : LockSet) (l : LockKey) (m : AccessMode)
+    (h : S.containsKey l = false) :
+    (S.insertOrMerge l m).size = S.size + 1 := by
+  unfold insertOrMerge size
+  split
+  · next heq => rw [h] at heq; exact absurd heq (by simp)
+  · simp only [List.length_cons]
 
 /-- WS-SM SM3.B: union of two `LockSet`s — fold `insertOrMerge` over
 the right-hand argument's pairs.
@@ -576,10 +631,6 @@ where
             | read => exact Or.inl (mem_union_fold_of_not_key rest _ _ hm' hNe)
             | write => exact Or.inr (mem_union_fold_of_not_key rest _ _ hm' hNe)
       · exact aux rest hNodup.2 _ l m hRest
-
--- ============================================================================
--- SM3.B.5..B.8 — canonical sort (`lockAcquireSequence`)
--- ============================================================================
 
 -- ============================================================================
 -- SM3.B.5..B.8 — canonical sort (`lockAcquireSequence`)

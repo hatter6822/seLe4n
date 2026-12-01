@@ -45,6 +45,12 @@ noncomputable def computeMaxWaiterPriority (st : SystemState) (tid : ThreadId)
       | some curMax => some ⟨Nat.max curMax.val prio.val⟩
     | none => acc) none
 
+/-- D4-F: computeMaxWaiterPriority of a thread with no waiters is none. -/
+theorem computeMaxWaiterPriority_no_waiters (st : SystemState) (tid : ThreadId)
+    (h : waitersOf st tid = []) :
+    computeMaxWaiterPriority st tid = none := by
+  simp [computeMaxWaiterPriority, h, SystemState.getTcb?]
+
 -- ============================================================================
 -- WS-RC R5.B.2 / Phase P1: computeMaxWaiterPriority frame lemma
 -- ============================================================================
@@ -774,6 +780,13 @@ theorem computeMaxWaiterPriorityOnCore_value (st : SystemState) (c : CoreId) (ti
   simp only [optPriorityVal_none]
 
 -- Monotonicity + membership lemmas for the per-core slice fold.
+
+theorem sliceBody_mono (st : SystemState) (c : CoreId) (w : ThreadId) {n n' : Nat}
+    (h : n ≤ n') : sliceBody st c n w ≤ sliceBody st c n' w := by
+  unfold sliceBody
+  split
+  · exact Nat.max_le.mpr ⟨Nat.le_trans h (Nat.le_max_left _ _), Nat.le_max_right _ _⟩
+  · exact h
 
 private theorem start_le_foldl_sliceBody (st : SystemState) (c : CoreId) :
     ∀ (l : List ThreadId) (s : Nat), s ≤ l.foldl (sliceBody st c) s := by

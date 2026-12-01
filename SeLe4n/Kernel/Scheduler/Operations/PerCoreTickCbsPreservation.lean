@@ -273,6 +273,14 @@ theorem timerTickOnCore_preserves_replenishQueueValidOnCore (st : SystemState) (
 --     global timer — the substrate for pipeline-order preservation)
 -- ============================================================================
 
+/-- WS-SM SM5.I: `ensureRunnable` leaves the machine unchanged (it writes only a
+run queue). -/
+theorem ensureRunnable_machine (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (ensureRunnable st tid).machine = st.machine := by
+  have h := ensureRunnable_onlyObjectsSchedulerDiffer st tid
+  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  rw [h]
+
 /-- WS-SM SM5.I: `saveOutgoingContextOnCore` leaves the machine unchanged (it saves
 the register context *into* the outgoing TCB; it reads `machine.regs` but writes
 only the object store). -/
@@ -281,6 +289,12 @@ theorem saveOutgoingContextOnCore_machine (st : SystemState) (c : CoreId) :
   unfold saveOutgoingContextOnCore; split
   · rfl
   · exact SystemState.updateTcb_machine _ _ _
+
+/-- WS-SM SM5.I: `restoreIncomingContext` leaves the machine **timer** unchanged — it
+writes only `machine.regs` (the register file), never the global timer. -/
+theorem restoreIncomingContext_machine_timer (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (restoreIncomingContext st tid).machine.timer = st.machine.timer := by
+  unfold restoreIncomingContext SystemState.getTcb?; split <;> rfl
 
 -- WS-OD OD1.4: `endpointQueueRemove_machine` moved to
 -- `SeLe4n/Kernel/IPC/DualQueue/Core.lean` and `abortPendingIpcOnEndpoint_machine`

@@ -43,6 +43,11 @@ theorem _root_.SeLe4n.Model.TCB.map_placement_of_linkFrame {o o' : Option TCB}
 def _root_.SeLe4n.Model.TCB.replyLinkCodes (t : TCB) : Nat × Nat × Nat × Nat :=
   (t.replyWaiterPrevCode, t.replyWaiterNextCode, t.replyWaitersHeadCode, t.replyWaitersCount)
 
+theorem _root_.SeLe4n.Model.TCB.map_replyLinkCodes_of_linkFrame {o o' : Option TCB}
+    (h : o.map TCB.linkFrame = o'.map TCB.linkFrame) :
+    o.map TCB.replyLinkCodes = o'.map TCB.replyLinkCodes := by
+  cases o <;> cases o' <;> simp_all [TCB.linkFrame, TCB.replyLinkCodes]
+
 /-- Two states whose lookups agree on `w`'s link frame agree on `w`'s
 reply-waiter neighbour codes. -/
 theorem _root_.SeLe4n.Model.SystemState.replyNeighbourCodes_of_linkFrame
@@ -175,6 +180,18 @@ theorem abortPendingIpcOnEndpoint_stateMono {epId : SeLe4n.ObjId} {isReceiveQ : 
   rw [lookupTcb_some_objects _ _ _ hLook]
   exact SystemState.objStateMono_tcb ⟨fun _ => rfl, fun h => by
     simpa [TCB.Active, TCB.withReturnFrame] using h, rfl⟩
+
+/-- The timeout's abort keeps the table references: the splice's frame, then a
+thread stored over the removed thread. -/
+theorem abortPendingIpcOnEndpoint_tableReferenceFrame {epId : SeLe4n.ObjId} {isReceiveQ : Bool}
+    {tid : SeLe4n.ThreadId} {st st' : SystemState} (hInv : st.objects.invExt)
+    (hA : abortPendingIpcOnEndpoint epId isReceiveQ tid st = .ok st') :
+    SystemState.TableReferenceFrame st st' := by
+  obtain ⟨st1, tcb1, hRem, hLook, hStore⟩ := abortPendingIpcOnEndpoint_shape hA
+  have hInv1 := endpointQueueRemove_preserves_objects_invExt _ _ _ _ _ hInv hRem
+  exact (endpointQueueRemove_tableReferenceFrame hInv hRem).trans
+    (.storeObject hInv1 hStore
+      (SystemState.TableReferenceFrame.tcb_over (lookupTcb_some_objects _ _ _ hLook)))
 
 /-- The timeout's abort holds the release queues: the splice's frame, then a
 thread stored over the removed thread. -/

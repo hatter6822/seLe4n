@@ -719,6 +719,21 @@ theorem schedLockSet_endpointCallOnCore_no_replenishQueue_of_no_receiver
     executingCore st hRecv] at this
   simp at this
 
+/-- **WS-RR RR8.12 Cut C3a (the empty segment, transition side)**: on the block
+path the live dispatch is the WithCaps leg alone
+(`endpointCallCrossCoreDispatch_no_receiver`), which writes no replenish queue. -/
+theorem endpointCallCrossCoreDispatch_replenishQueueOnCore_of_no_receiver
+    (endpointId : SeLe4n.ObjId) (caller : SeLe4n.ThreadId) (payload : SendPayload)
+    (executingCore : CoreId) (st : SystemState)
+    (hRecv : endpointCallReceiver? st endpointId = none) (c : CoreId) :
+    (endpointCallCrossCoreDispatch endpointId caller payload
+        executingCore st).1.scheduler.replenishQueueOnCore c
+      = st.scheduler.replenishQueueOnCore c := by
+  rw [endpointCallCrossCoreDispatch_no_receiver endpointId caller payload
+    executingCore st hRecv]
+  exact endpointCallWithCapsOnCore_replenishQueueOnCore endpointId caller payload
+    executingCore st c
+
 /-- **WS-RR RR8.12 Cut C3a (the empty segment, transition side)**: and where the
 guard declines on a rendezvous, the live dispatch writes no replenish queue either
 — the WithCaps leg never does
@@ -975,11 +990,6 @@ theorem endpointCallWithCapsOnCore_preserves_capabilityInvariantBundle
       all_goals first
         | exact hBare
         | (rename_i h; exact hTransfer _ stCall _ _ hBare h)
-
--- **WS-RR RR8.16** (`v0.35.200`): relocated here from the staged
--- `IPC/Invariant/FaultPreservation.lean`, so the production fault-path bundle
--- lifts can cite it — it reads no staged surface, being a composition of each
--- step's own `invExt` frame.
 
 -- **WS-RR RR8.16** (`v0.35.200`): relocated here from the staged
 -- `IPC/Invariant/FaultPreservation.lean`, so the production fault-path bundle

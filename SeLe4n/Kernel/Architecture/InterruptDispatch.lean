@@ -151,10 +151,6 @@ theorem ack_eoi_round_trip_empty (st : SystemState) (intId : InterruptId)
 -- AG3-D-iii: Interrupt handler dispatch
 -- ============================================================================
 
--- ============================================================================
--- AG3-D-iii: Interrupt handler dispatch
--- ============================================================================
-
 /-- AG3-D: Handle a single interrupt by ID on the executing core `c`, as the
 kernel's live entries do (WS-ZA ZA6.37):
     - Timer interrupt (PPI 30): the per-core tick (`timerTickOnCore`), the one

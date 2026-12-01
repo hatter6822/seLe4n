@@ -721,6 +721,19 @@ theorem schedulerInvariantBase_smp_of_frame {st st' : SystemState}
     schedulerInvariantBase_smp st' :=
   fun c => schedulerInvariantBase_perCore_of_frame (h c) hSched hTcb
 
+/-- WS-RR RR8.16 (`v0.35.197`): the degenerate instance, for a step that writes
+nothing the invariant reads.  Kept beside the frame rather than left to each
+caller to re-derive, since `st'.objects = st.objects` is the commonest shape a
+scheduler-framing step comes in. -/
+theorem schedulerInvariantBase_smp_of_objects_and_scheduler_eq {st st' : SystemState}
+    (h : schedulerInvariantBase_smp st)
+    (hSched : st'.scheduler = st.scheduler)
+    (hObjs : st'.objects = st.objects) :
+    schedulerInvariantBase_smp st' :=
+  schedulerInvariantBase_smp_of_frame h (by rw [hSched]) (fun tid hSome => by
+    unfold SystemState.getTcb? at hSome ⊢
+    rw [hObjs]; exact hSome)
+
 /-- WS-RR RR8.16 (`v0.35.199`): the frame stated over the shared object relation,
 which is what every IPC store chain supplies.
 
@@ -791,6 +804,15 @@ theorem schedulerInvariantBase_perCore_of_schedulerFields {st st' : SystemState}
         cases hPost : st'.getTcb? tid with
         | none => rw [hPost] at hPostSome; exact absurd hPostSome (by simp)
         | some tcb' => exact ⟨tcb', hPost⟩
+
+/-- WS-RR RR8.16 (`v0.35.197`): the system-wide instance of the field frame. -/
+theorem schedulerInvariantBase_smp_of_schedulerFields {st st' : SystemState}
+    (h : schedulerInvariantBase_smp st)
+    (hCur : st'.scheduler.currentCode = st.scheduler.currentCode)
+    (hRq : st'.scheduler.runQueue = st.scheduler.runQueue)
+    (hTcb : ∀ tid : SeLe4n.ThreadId, (st.getTcb? tid).isSome → (st'.getTcb? tid).isSome) :
+    schedulerInvariantBase_smp st' :=
+  fun c => schedulerInvariantBase_perCore_of_schedulerFields (h c) hCur hRq hTcb
 
 /-- WS-RR RR8.16 (`v0.35.197`): **the SM5.H replenishment migration preserves the
 base SMP scheduler invariant** — vacuously, in the sense that matters: the
@@ -955,10 +977,6 @@ theorem propagatePipChainCrossCore_preserves_schedulerInvariantBase_smp
             tid with
         | none => rw [hP] at hPost; exact absurd hPost (by simp)
         | some tcb' => exact ⟨tcb', hP⟩
-
--- ============================================================================
--- §3.5  Extended per-core invariant (mirroring `schedulerInvariantBundleExtended`)
--- ============================================================================
 
 -- ============================================================================
 -- §3.5  Extended per-core invariant (mirroring `schedulerInvariantBundleExtended`)

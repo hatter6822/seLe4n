@@ -82,6 +82,14 @@ theorem modifyTcb {st st' : SystemState} {t : SeLe4n.ThreadId} {f : TCB → TCB}
   obtain ⟨tcb, hL, hSt⟩ := modifyTcb_ok_decompose h
   exact storeObject hInv hSt H (hSelf tcb (lookupTcb_some_objects st t tcb hL))
 
+/-- A thread's share, with its link labels stated. -/
+theorem tcb_entry {oid : SeLe4n.ObjId} {y : TCB}
+    (hI : ∀ nid, y.ipcState = .blockedOnNotification nid →
+      notificationFlowGate ctx nid (SeLe4n.ThreadId.ofObjId oid) = true)
+    (hP : ∀ u, y.ntfnPrev = some u → ctx.threadLabelOf u = ctx.threadLabelOf (SeLe4n.ThreadId.ofObjId oid))
+    (hN : ∀ u, y.ntfnNext = some u → ctx.threadLabelOf u = ctx.threadLabelOf (SeLe4n.ThreadId.ofObjId oid)) :
+    notificationEntryLabelsAgree ctx oid (.tcb y) := ⟨hI, hP, hN⟩
+
 /-- **A thread's links rewritten**, its IPC state kept, each new neighbour of
 its label. -/
 theorem linksWrite {st : SystemState} {oid : SeLe4n.ObjId} {x : TCB} {p n : Nat}
@@ -173,6 +181,12 @@ theorem detachNtfnHead (st : SystemState) (h : SeLe4n.ThreadId) (next : Option S
   fun ctx H => notificationLabelsAgree.unlinkNtfnNeighbours
     (SystemState.updateTcb_preserves_objects_invExt _ _ _ hInv) (clearNtfnLinks st h hInv ctx H)
     (fun _ _ hp => by cases hp)
+
+theorem detachNtfnHeadCode (st : SystemState) (h : SeLe4n.ThreadId) (c : Nat)
+    (hInv : st.objects.invExt) :
+    NtfnLabelsKept st (_root_.SeLe4n.Kernel.detachNtfnHeadCode st h c) := by
+  have := detachNtfnHead st h (SeLe4n.ThreadId.ofOptCode c) hInv
+  rwa [detachNtfnHead_eq_code, SeLe4n.ThreadId.optCode_ofOptCode] at this
 
 end NtfnLabelsKept
 

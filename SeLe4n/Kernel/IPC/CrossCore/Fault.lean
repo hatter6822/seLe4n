@@ -207,10 +207,6 @@ theorem faultAbandonOnCore_not_runnable (st : SystemState) (tid : SeLe4n.ThreadI
 -- §2  RR4.12 — the cross-core delivery transition
 -- ============================================================================
 
--- ============================================================================
--- §2  RR4.12 — the cross-core delivery transition
--- ============================================================================
-
 /-- WS-RR RR4.12: what a cross-core fault delivery produces alongside the
 post-state — the disposition, and the optional SGI the runtime must fire once
 the state is committed (the handler's home core, when the handler was woken on
@@ -315,6 +311,13 @@ theorem faultDeliverOnCore_suspends_without_handler (st : SystemState)
   faultDeliverOnCore_suspends_on_unresolvable st tid f ctx c _
     (resolveFaultHandler_none_of_noHandler st tid tcb hTcb hNone)
 
+/-- WS-RR RR4.12: the fail-closed path fires no SGI — nothing was woken. -/
+theorem faultDeliverOnCore_suspended_no_sgi (st : SystemState)
+    (tid : SeLe4n.ThreadId) (f : Fault) (ctx : FaultContext) (c : CoreId)
+    (e : KernelError) (hErr : resolveFaultHandler st tid = .error e) :
+    (faultDeliverOnCore st tid f ctx c).2.sgi = none := by
+  rw [faultDeliverOnCore_suspends_on_unresolvable st tid f ctx c e hErr]
+
 /-- WS-RR RR4.11: the disposition is binary — the delivery either reached an
 endpoint or suspended the thread.  There is no third outcome, and in
 particular none that leaves the thread where it was. -/
@@ -345,10 +348,6 @@ theorem faultDeliverOnCore_delivered_eq (st : SystemState) (tid : SeLe4n.ThreadI
          tid { fault := f, context := ctx },
        { disposition := .delivered tgt.endpoint, sgi := sgi? }) := by
   unfold faultDeliverOnCore; rw [hRes]; simp only; rw [hCall]
-
--- ============================================================================
--- §3  RR4.13–RR4.15 — the fault reply
--- ============================================================================
 
 -- ============================================================================
 -- §3  RR4.13–RR4.15 — the fault reply
@@ -482,6 +481,23 @@ theorem faultReplyOnCore_resume_restores_faultIP (replier faulted : SeLe4n.Threa
   rw [hOut, decodeFaultReply_resume_of_empty tf.fault tf.context mi regs hLabel hLen]
   exact ⟨rfl, rfl⟩
 
+/-- WS-RR RR4.15 (**restart**): an unknown-syscall reply carrying a restart PC
+moves the thread there instead — the thread does **not** resume at the
+instruction that trapped. -/
+theorem faultReplyOnCore_restart_moves_pc (replier faulted : SeLe4n.ThreadId)
+    (n : UInt64) (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (c : CoreId)
+    (st st' : SystemState) (tcb : TCB) (tf : ThreadFault)
+    (outcome : FaultReplyOutcome) (sgi? : Option (CoreId × SgiKind))
+    (hTcb : st.getTcb? faulted = some tcb) (hFault : tcb.pendingFault = some tf)
+    (hKind : tf.fault = .unknownSyscall n)
+    (hLabel : mi.label = 0) (hLen : 8 < mi.length) (hArr : 8 < regs.size)
+    (hStep : faultReplyOnCore replier faulted mi regs c st = (st', .ok (outcome, sgi?))) :
+    outcome.restartPC? = some (wordAt regs 8) := by
+  have hOut := faultReplyOnCore_outcome_eq replier faulted mi regs c st st' tcb tf outcome
+    sgi? hTcb hFault hStep
+  rw [hOut, hKind]
+  exact decodeFaultReply_unknownSyscall_restartPC n tf.context mi regs hLabel hLen hArr
+
 /-- WS-RR RR4.15 (**abandon**): a nonzero reply label on a register-carrying
 fault leaves the thread unrunnable — the handler's "do not continue", obeyed. -/
 theorem faultReplyOnCore_abandon_not_runnable (replier faulted : SeLe4n.ThreadId)
@@ -525,10 +541,6 @@ theorem faultReplyOnCore_abandon_not_runnable (replier faulted : SeLe4n.ThreadId
 -- §4  RR4.14/RR4.15 — the reply seam: seL4's `doReplyTransfer` branch
 -- ============================================================================
 
--- ============================================================================
--- §4  RR4.14/RR4.15 — the reply seam: seL4's `doReplyTransfer` branch
--- ============================================================================
-
 /-- WS-RR RR4.14: does this thread have an unanswered fault?
 
 The predicate the reply path branches on.  It is exactly seL4's
@@ -552,6 +564,10 @@ reply's branch test builds no decoded record. -/
   cases st.getTcb? tid with
   | none => rfl
   | some t => exact TCB.pendingFault_isSome t
+
+@[simp] theorem threadHasPendingFault_of_none (st : SystemState) (tid : SeLe4n.ThreadId)
+    (h : st.getTcb? tid = none) : threadHasPendingFault st tid = false := by
+  simp [threadHasPendingFault, h]
 
 theorem threadHasPendingFault_eq_false_iff (st : SystemState) (tid : SeLe4n.ThreadId) :
     threadHasPendingFault st tid = false ↔
@@ -765,6 +781,35 @@ theorem replyTransferOnCore_of_fault (replier callerTid : SeLe4n.ThreadId)
        | (st', .ok _) => .ok ((), st')
        | (_, .error e) => .error e) := by
   simp [replyTransferOnCore, hFault]
+
+/-- WS-RR RR4.15: **a fault reply retires the fault it answered**, on both
+outcomes — so a second reply through this seam takes the *ordinary* branch, and
+`faultReplyOnCore_rejects_unfaulted` refuses it there.
+
+Stated at the transition level rather than re-derived here: the restart arm's
+clear is `applyFaultRestart_clears_pendingFault` and the abandon arm's is
+`faultAbandonOnCore_clears_pendingFault`, both of which need the answered
+thread's TCB and the object-store invariant at the *reply dispatch's* post-state
+— facts a caller has and this seam does not.  The composed statement is
+exercised end to end in `tests/FaultHandlingSuite.lean` §7 ("a second reply
+finds no outstanding fault to answer"). -/
+theorem replyTransferOnCore_fault_branch_applies (replier callerTid : SeLe4n.ThreadId)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (msg : IpcMessage) (grant : Bool)
+    (c : CoreId) (st stR st' : SystemState) (tcb : TCB) (tf : ThreadFault)
+    (sgi? : Option (CoreId × SgiKind))
+    (hTcb : st.getTcb? callerTid = some tcb)
+    (hFault : tcb.pendingFault = some tf)
+    (hRep : endpointReplyCrossCoreDispatch replier callerTid IpcMessage.empty c st
+      = (stR, .ok sgi?))
+    (hStep : replyTransferOnCore replier callerTid mi regs msg grant c st = .ok ((), st')) :
+    st' = faultReplyApplyOnCore stR callerTid (decodeFaultReply tf.fault tf.context mi regs) := by
+  have hHas : threadHasPendingFault st callerTid = true := by
+    simp [threadHasPendingFault, hTcb, hFault]
+  rw [replyTransferOnCore_of_fault replier callerTid mi regs msg grant c st hHas] at hStep
+  unfold faultReplyOnCore at hStep
+  rw [hTcb] at hStep
+  simp only [hFault, hRep] at hStep
+  exact (congrArg Prod.snd (Except.ok.inj hStep)).symm
 
 /-- WS-RR RR4.14/RR4.15: the flow-checked twin of the reply seam, for the
 `dispatchWithCapChecked` `.reply` arm.

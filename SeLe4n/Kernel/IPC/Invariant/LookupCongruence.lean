@@ -69,6 +69,40 @@ open SeLe4n.Kernel.Concurrency (CoreId bootCoreId)
 -- §1  Frame lemmas for single TCB rewrites
 -- ============================================================================
 
+/-- Pointwise object-lookup agreement lifts to `getTcb?` agreement. -/
+theorem getTcb?_congr_getElem {s1 s2 : SystemState}
+    (hEq : ∀ oid : SeLe4n.ObjId, s2.objects[oid]? = s1.objects[oid]?)
+    (tid : SeLe4n.ThreadId) : s2.getTcb? tid = s1.getTcb? tid := by
+  unfold SystemState.getTcb?; rw [hEq]
+
+/-- Pointwise object-lookup agreement lifts to `getReply?` agreement. -/
+theorem getReply?_congr_getElem {s1 s2 : SystemState}
+    (hEq : ∀ oid : SeLe4n.ObjId, s2.objects[oid]? = s1.objects[oid]?)
+    (rid : SeLe4n.ReplyId) : s2.getReply? rid = s1.getReply? rid := by
+  unfold SystemState.getReply?; rw [hEq]
+
+/-- Pointwise object-lookup agreement lifts to `getSchedContext?` agreement. -/
+theorem getSchedContext?_congr_getElem {s1 s2 : SystemState}
+    (hEq : ∀ oid : SeLe4n.ObjId, s2.objects[oid]? = s1.objects[oid]?)
+    (scId : SeLe4n.SchedContextId) : s2.getSchedContext? scId = s1.getSchedContext? scId := by
+  unfold SystemState.getSchedContext?; rw [hEq]
+
+/-- Pointwise object-lookup agreement lifts to `getNotification?` agreement. -/
+theorem getNotification?_congr_getElem {s1 s2 : SystemState}
+    (hEq : ∀ oid : SeLe4n.ObjId, s2.objects[oid]? = s1.objects[oid]?)
+    (oid : SeLe4n.ObjId) : s2.getNotification? oid = s1.getNotification? oid := by
+  unfold SystemState.getNotification?; rw [hEq]
+
+/-- Pointwise object-lookup agreement lifts to `getEndpoint?` agreement. -/
+theorem getEndpoint?_congr_getElem {s1 s2 : SystemState}
+    (hEq : ∀ oid : SeLe4n.ObjId, s2.objects[oid]? = s1.objects[oid]?)
+    (oid : SeLe4n.ObjId) : s2.getEndpoint? oid = s1.getEndpoint? oid := by
+  unfold SystemState.getEndpoint?; rw [hEq]
+
+-- ============================================================================
+-- §1  Frame lemmas for single TCB rewrites
+-- ============================================================================
+
 /-- **WS-LS LS2.3**: a TCB rewrite that keeps the thread's `ipcState` keeps
 every queue head consistent — the shape of the syscall seam's register spill,
 which rewrites the caller's register file before the dispatch runs. -/
@@ -255,6 +289,15 @@ theorem removeRunnable_offSchedulerAgrees (st : SystemState) (tid : SeLe4n.Threa
     OffSchedulerAgrees st (removeRunnable st tid) :=
   .of_runLinkStep (removeRunnable_onlyObjectsSchedulerDiffer st tid)
     (removeRunnable_objectsAgreeOffRunLinks st tid)
+
+/-- WS-ZA ZA4.6: joining a reply-waiter queue writes the object store alone,
+off the run-queue (and reply-waiter) links. -/
+theorem linkReplyWaiter_offSchedulerAgrees (st : SystemState) (w s : SeLe4n.ThreadId) :
+    OffSchedulerAgrees st (st.linkReplyWaiter w s) :=
+  .of_runLinkStep (by
+      unfold SystemState.onlyObjectsSchedulerDiffer
+      rw [SystemState.linkReplyWaiter_eq_objects st w s])
+    (SystemState.linkReplyWaiter_objectsAgreeOffRunLinks st w s)
 
 /-- WS-ZA ZA4.6: leaving a reply-waiter queue, likewise. -/
 theorem unlinkReplyWaiter_offSchedulerAgrees (st : SystemState) (w s : SeLe4n.ThreadId) :

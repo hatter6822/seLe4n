@@ -41,6 +41,14 @@ theorem bindPlacesParkedThread_runnable {s st : SystemState} {tid : SeLe4n.Threa
   simp only [Bool.and_eq_true] at h
   exact ⟨tcb, hT, TCB.runnable_of_isRunnable h.1.2⟩
 
+/-- A re-bucket of a thread its core's links queue (the guard the re-bucketing
+operations test, WS-ZA ZA4.5). -/
+theorem _root_.SeLe4n.Model.SystemState.RunQueueStage.runRequeueOnCore_of_queuedOn
+    (st : SystemState) (c : Concurrency.CoreId) (t : SeLe4n.ThreadId) (p : SeLe4n.Priority)
+    (h : st.queuedOn c t = true) : RunQueueStage st (st.runRequeueOnCore c t p) :=
+  SystemState.RunQueueStage.runRequeueOnCore _ _ _ _
+    ((SystemState.queuedOn_eq_runLinkOn _ _ _).symm.trans h)
+
 /-- The re-placement writes the contexts' release fields and the release
 queues alone. -/
 theorem releasePlace_runQueueFrameStage (st : SystemState) (c : Concurrency.CoreId)
@@ -358,6 +366,23 @@ theorem preemptCurrentOnCore_stateMono (st : SystemState) (c : Concurrency.CoreI
           (SystemState.StateMono.of_agreeOffRunLinks
             (SystemState.runEnqueueOnCore_objectsAgreeOffRunLinks _ _ _ _))
       · exact SystemState.StateMono.refl _
+
+/-- **The preemption opens core `c`'s preemption point**: it puts `c`'s outgoing
+thread back on `c`'s queue while that thread stays current. -/
+theorem preemptCurrentOnCore_runQueueWindowStage (st : SystemState) (c : Concurrency.CoreId)
+    (incoming : SeLe4n.ThreadId) :
+    SystemState.RunQueueWindowStage (.preempt c) st (preemptCurrentOnCore st c incoming) := by
+  unfold preemptCurrentOnCore
+  split
+  · exact SystemState.RunQueueWindowStage.refl _ _
+  · rename_i prev hCur
+    split
+    · exact SystemState.RunQueueWindowStage.refl _ _
+    · split
+      · rename_i prevTcb h _
+        exact ((RunQueueStage.rewriteObject_tcb h (fun _ => by rfl) _).window _).trans
+          (SystemState.RunQueueWindowStage.requeueCurrent _ c prev _ hCur)
+      · exact SystemState.RunQueueWindowStage.refl _ _
 
 /-- Clearing a core's reschedule flag writes neither objects nor run queues. -/
 theorem _root_.SeLe4n.Model.SystemState.RunQueueStage.clearReschedulePendingOnCore

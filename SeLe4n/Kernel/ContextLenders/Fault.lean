@@ -76,6 +76,14 @@ theorem faultSuspended (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) (
   (faultSuspendOnCore st tid c hInv).trans
     (recordPendingFault _ tid tf (faultSuspendOnCore_preserves_objects_invExt st tid c hInv))
 
+theorem saveCapturedSyscallFrameAt (st : SystemState) (coreId : UInt64)
+    (frame : Option Architecture.InFlightContext) (hInv : st.objects.invExt) :
+    chainObjectsKept st (Concurrency.saveCapturedSyscallFrameAt st coreId frame) := by
+  unfold Concurrency.saveCapturedSyscallFrameAt
+  split
+  · exact saveCapturedSyscallFrame st _ frame hInv
+  · exact refl _
+
 end chainObjectsKept
 
 /-- **What a fault's delivery lends from**, at the state it runs from: the
@@ -199,6 +207,30 @@ theorem faultEntryDeliver_invExt (ctx : LabelingContext) (st : SystemState) (f :
           (SystemState.updateTcb_preserves_objects_invExt _ _ _ hInv)
       exact (RecordsFrame.scheduleLocalSuccessorFrom _ _ c hI).invExt
 
+theorem faultEntryStep_invExt (ctx : LabelingContext) (st : SystemState)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64)
+    (hInv : st.objects.invExt) :
+    (_root_.SeLe4n.Kernel.faultEntryStep ctx st ectx w coreId).2.objects.invExt := by
+  unfold _root_.SeLe4n.Kernel.faultEntryStep
+  split
+  · split
+    · split
+      · exact hInv
+      · exact faultEntryDeliver_invExt ctx st _ ectx w _ hInv
+    · exact hInv
+  · exact hInv
+
+theorem unknownSyscallEntryStep_invExt (ctx : LabelingContext) (st : SystemState)
+    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64)
+    (hInv : st.objects.invExt) :
+    (_root_.SeLe4n.Kernel.unknownSyscallEntryStep ctx st ectx w coreId).2.objects.invExt := by
+  unfold _root_.SeLe4n.Kernel.unknownSyscallEntryStep
+  split
+  · split
+    · exact faultEntryDeliver_invExt ctx st _ _ w _ hInv
+    · exact hInv
+  · exact hInv
+
 theorem LendersStage.faultEntryStep {ctx : LabelingContext} (st : SystemState)
     (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64)
     (hInv : st.objects.invExt) (hW : endpointWaitersLabelsEqual ctx st)
@@ -227,5 +259,46 @@ theorem LendersStage.unknownSyscallEntryStep {ctx : LabelingContext} (st : Syste
     · exact faultEntryDeliver st _ _ w _ hInv hW (hP _ rfl)
     · exact refl _
   · exact refl _
+
+/-- **The fault entry's committed state keeps the lenders' flow**, from the
+delivery's premises at the state the trap frame is saved to, and the waiters at
+the entry's own state (`hW`), which the save keeps. -/
+theorem faultEntryState_lendersStage (ctx : LabelingContext) (coreId : UInt64)
+    (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
+    (w : FaultRegisterWindow) (st : SystemState) (hInv : st.objects.invExt)
+    (hW : endpointWaitersLabelsEqual ctx st)
+    (hP : ∀ (f : Fault) (c : CoreId), faultOfExceptionContext ectx = some f →
+      c.val = coreId.toNat →
+      FaultEntryLendPremises (Concurrency.saveCapturedTrapFrameAt st coreId (some frame)) f ectx w c) :
+    LendersStage ctx st (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (faultEntryStep ctx (Concurrency.saveCapturedTrapFrameAt st coreId (some frame)) ectx w
+          coreId).2 coreId) coreId))) := by
+  have F1 := RecordsFrame.saveCapturedTrapFrameAt st coreId (some frame) hInv
+  refine ((LendersStage.of_kept (chainObjectsKept.saveCapturedTrapFrameAt st coreId _ hInv)).trans
+    (LendersStage.faultEntryStep _ ectx w coreId F1.invExt
+      ((QueueLabelsFrame.of_frame F1).waiters hW) hP)).trans
+    (LendersStage.entryTail _ coreId ?_)
+  exact faultEntryStep_invExt ctx _ ectx w coreId F1.invExt
+
+/-- **The unknown-syscall entry's committed state keeps the lenders' flow.** -/
+theorem unknownSyscallEntryState_lendersStage (ctx : LabelingContext) (coreId : UInt64)
+    (frame : Architecture.InFlightContext) (ectx : Architecture.ExceptionContext)
+    (w : FaultRegisterWindow) (st : SystemState) (hInv : st.objects.invExt)
+    (hW : endpointWaitersLabelsEqual ctx st)
+    (hP : ∀ c : CoreId, c.val = coreId.toNat →
+      FaultEntryLendPremises (Concurrency.saveCapturedSyscallFrameAt st coreId (some frame))
+        (.unknownSyscall (w.gprAt 7)) (unknownSyscallContext ectx) w c) :
+    LendersStage ctx st (Architecture.clearIcacheMaintenance
+      (Architecture.clearPhysicalWrites (activateThreadAt (PriorityInheritance.settleResidencyAt
+        (unknownSyscallEntryStep ctx
+        (Concurrency.saveCapturedSyscallFrameAt st coreId (some frame)) ectx w coreId).2
+        coreId) coreId))) := by
+  have F1 := RecordsFrame.saveCapturedSyscallFrameAt st coreId (some frame) hInv
+  refine ((LendersStage.of_kept (chainObjectsKept.saveCapturedSyscallFrameAt st coreId _ hInv)).trans
+    (LendersStage.unknownSyscallEntryStep _ ectx w coreId F1.invExt
+      ((QueueLabelsFrame.of_frame F1).waiters hW) hP)).trans
+    (LendersStage.entryTail _ coreId ?_)
+  exact unknownSyscallEntryStep_invExt ctx _ ectx w coreId F1.invExt
 
 end SeLe4n.Kernel

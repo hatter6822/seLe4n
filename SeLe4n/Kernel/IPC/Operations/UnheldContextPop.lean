@@ -511,6 +511,20 @@ theorem severUnheldSchedContext_kindPreservingWrite {st st' : SystemState}
   exact hW1.trans (storeDonationHeadPop_kindPreservingWrite
     (storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1) hClear)
 
+/-- The sever holds the release queues: its context store keeps the release
+fields, and its other stores are replies'. -/
+theorem severUnheldSchedContext_releaseStateAgree {st st' : SystemState}
+    {scId : SeLe4n.SchedContextId} {newOwner? : Option SeLe4n.ThreadId}
+    (hObjInv : st.objects.invExt) (h : severUnheldSchedContext st scId newOwner? = .ok st') :
+    SystemState.releaseStateAgree st' st := by
+  obtain ⟨_, _, s1, hSc, _, _, h1, hClear⟩ := severUnheldSchedContext_ok_storeChain h
+  have i1 := storeObject_preserves_objects_invExt st s1 _ _ hObjInv h1
+  have a1 := SystemState.releaseStateAgree.storeObject hObjInv h1 fun _ => by rw [hSc]; rfl
+  have a2 : SystemState.releaseStateAgree st' s1 :=
+    .of_getSchedContext? (storeDonationHeadPop_getSchedContext?_eq i1 hClear)
+      (by rw [storeDonationHeadPop_scheduler_eq hClear])
+  exact a2.trans a1
+
 /-- **seL4-MCS's `reply_pop` at a reply heading a context no thread holds**,
 keyed on the reply `rid` and the caller `target` it answers (WS-ZA ZA6.34).  A
 server's finalisation unbinds the context it held and returns it to no one, so

@@ -68,6 +68,18 @@ private theorem getTcb?_congr_objects
     (tid : SeLe4n.ThreadId) : st'.getTcb? tid = st.getTcb? tid := by
   unfold SystemState.getTcb?; rw [h]
 
+/-- Local helper: object-store agreement lifts to `getEndpoint?` agreement. -/
+theorem getEndpoint?_congr_objects
+    {st st' : SystemState} (h : st'.objects = st.objects)
+    (oid : SeLe4n.ObjId) : st'.getEndpoint? oid = st.getEndpoint? oid := by
+  unfold SystemState.getEndpoint?; rw [h]
+
+/-- Local helper: object-store agreement lifts to `getNotification?` agreement. -/
+theorem getNotification?_congr_objects
+    {st st' : SystemState} (h : st'.objects = st.objects)
+    (oid : SeLe4n.ObjId) : st'.getNotification? oid = st.getNotification? oid := by
+  unfold SystemState.getNotification?; rw [h]
+
 -- ============================================================================
 -- §1  Per-core predicate forms (plan §3.4 migration pattern)
 -- ============================================================================
@@ -267,6 +279,42 @@ theorem runnableThreadIpcReady_perCore_frame {st st' : SystemState} {c : CoreId}
   unfold runnableThreadIpcReady_perCore
   simp only [getTcb?_congr_objects hObj, hRQ]
 
+theorem blockedOnSendNotRunnable_perCore_frame {st st' : SystemState} {c : CoreId}
+    (hObj : st'.objects = st.objects)
+    (hRQ : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c) :
+    blockedOnSendNotRunnable_perCore st' c ↔ blockedOnSendNotRunnable_perCore st c := by
+  unfold blockedOnSendNotRunnable_perCore
+  simp only [getTcb?_congr_objects hObj, hRQ]
+
+theorem blockedOnReceiveNotRunnable_perCore_frame {st st' : SystemState} {c : CoreId}
+    (hObj : st'.objects = st.objects)
+    (hRQ : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c) :
+    blockedOnReceiveNotRunnable_perCore st' c ↔ blockedOnReceiveNotRunnable_perCore st c := by
+  unfold blockedOnReceiveNotRunnable_perCore
+  simp only [getTcb?_congr_objects hObj, hRQ]
+
+theorem blockedOnCallNotRunnable_perCore_frame {st st' : SystemState} {c : CoreId}
+    (hObj : st'.objects = st.objects)
+    (hRQ : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c) :
+    blockedOnCallNotRunnable_perCore st' c ↔ blockedOnCallNotRunnable_perCore st c := by
+  unfold blockedOnCallNotRunnable_perCore
+  simp only [getTcb?_congr_objects hObj, hRQ]
+
+theorem blockedOnReplyNotRunnable_perCore_frame {st st' : SystemState} {c : CoreId}
+    (hObj : st'.objects = st.objects)
+    (hRQ : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c) :
+    blockedOnReplyNotRunnable_perCore st' c ↔ blockedOnReplyNotRunnable_perCore st c := by
+  unfold blockedOnReplyNotRunnable_perCore
+  simp only [getTcb?_congr_objects hObj, hRQ]
+
+theorem blockedOnNotificationNotRunnable_perCore_frame {st st' : SystemState} {c : CoreId}
+    (hObj : st'.objects = st.objects)
+    (hRQ : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c) :
+    blockedOnNotificationNotRunnable_perCore st' c ↔
+      blockedOnNotificationNotRunnable_perCore st c := by
+  unfold blockedOnNotificationNotRunnable_perCore
+  simp only [getTcb?_congr_objects hObj, hRQ]
+
 theorem currentThreadIpcReady_perCore_frame {st st' : SystemState} {c : CoreId}
     (hObj : st'.objects = st.objects)
     (hCur : st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c) :
@@ -276,6 +324,27 @@ theorem currentThreadIpcReady_perCore_frame {st st' : SystemState} {c : CoreId}
   cases st.scheduler.currentOnCore c with
   | none => exact Iff.rfl
   | some tid => simp only [getTcb?_congr_objects hObj]
+
+theorem currentNotEndpointQueueHead_perCore_frame {st st' : SystemState} {c : CoreId}
+    (hObj : st'.objects = st.objects)
+    (hCur : st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c) :
+    currentNotEndpointQueueHead_perCore st' c ↔ currentNotEndpointQueueHead_perCore st c := by
+  unfold currentNotEndpointQueueHead_perCore
+  rw [hCur]
+  cases st.scheduler.currentOnCore c with
+  | none => exact Iff.rfl
+  | some tid => simp only [getEndpoint?_congr_objects hObj]
+
+theorem currentNotOnNotificationWaitList_perCore_frame {st st' : SystemState} {c : CoreId}
+    (hObj : st'.objects = st.objects)
+    (hCur : st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c) :
+    currentNotOnNotificationWaitList_perCore st' c ↔
+      currentNotOnNotificationWaitList_perCore st c := by
+  unfold currentNotOnNotificationWaitList_perCore
+  rw [hCur]
+  cases st.scheduler.currentOnCore c with
+  | none => exact Iff.rfl
+  | some tid => simp only [getNotification?_congr_objects hObj]
 
 -- ============================================================================
 -- §4  Default-state: every core satisfies the per-core invariant at boot
@@ -296,6 +365,21 @@ private theorem default_currentOnCore_none (c : CoreId) :
 private theorem default_runQueueOnCore_empty (c : CoreId) :
     (default : SystemState).scheduler.runQueueOnCore c = RunQueue.empty :=
   (default_state_perCoreInitialized c).2.1
+
+/-- Local helper: the default system state's object store is empty (stated
+over a generic `ObjId` so the source carries no `tid`-keyed raw-lookup
+text). -/
+private theorem default_objects_getElem_none (oid : SeLe4n.ObjId) :
+    (default : SystemState).objects[oid]? = none := by
+  simp only [RHTable_getElem?_eq_get?]
+  exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid
+
+/-- Local helper: `getTcb?` is `none` for every thread on the default
+state (the object store is empty). -/
+theorem default_getTcb?_none (tid : SeLe4n.ThreadId) :
+    (default : SystemState).getTcb? tid = none := by
+  unfold SystemState.getTcb?
+  rw [default_objects_getElem_none]
 
 theorem default_runnableThreadIpcReady_perCore (c : CoreId) :
     runnableThreadIpcReady_perCore (default : SystemState) c := by

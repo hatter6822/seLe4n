@@ -151,6 +151,12 @@ theorem requireMessageLength_of_lt {decoded : SyscallDecodeResult} {n : Nat}
     requireMessageLength decoded n = .error .truncatedMessage := by
   unfold requireMessageLength; simp only [h, ↓reduceIte]
 
+/-- No invocation reads more than seven argument words (the untyped retype's,
+seL4's six and the model's object id word, the most a decode reads), so a
+message of seven words or more is never truncated. -/
+theorem truncationMinimum_le_seven (sid : SyscallId) : truncationMinimum sid ≤ 7 := by
+  cases sid <;> decide
+
 -- ============================================================================
 -- CSpace argument structures
 -- ============================================================================
@@ -183,6 +189,16 @@ hand the record to a join point, a heap cell per CNode operation. -/
 theorem cnodeDepthOfWord_of_le {w : UInt64} (h : w.toNat ≤ 64) : cnodeDepthOfWord w = w.toNat := by
   unfold cnodeDepthOfWord
   rw [if_pos (UInt64.le_iff_toNat_le.mpr (by simpa using h))]
+
+/-- A depth word reads as a depth in range exactly when it is one. -/
+theorem cnodeDepthOfWord_range (w : UInt64) :
+    (1 ≤ cnodeDepthOfWord w ∧ cnodeDepthOfWord w ≤ 64) ↔ (1 ≤ w.toNat ∧ w.toNat ≤ 64) := by
+  unfold cnodeDepthOfWord
+  by_cases h : w ≤ 64
+  · rw [if_pos h]
+  · rw [if_neg h]
+    have : ¬ w.toNat ≤ 64 := fun h' => h (UInt64.le_iff_toNat_le.mpr (by simpa using h'))
+    omega
 
 /-- A copy's or a mint's rights from the rights word: its rights bits, the
 others ignored, as seL4's `rightsFromWord` reads them. -/
@@ -862,10 +878,6 @@ theorem decodeVSpaceUnifyInstructionArgs_error_iff (d : SyscallDecodeResult) (ma
 -- Round-trip proofs: encode then decode recovers the original
 -- ============================================================================
 
--- ============================================================================
--- Round-trip proofs: encode then decode recovers the original
--- ============================================================================
-
 /-- Helper: a `SyscallDecodeResult` stub with given message registers.
     Used exclusively for round-trip proof statements. -/
 private def stubDecoded (regs : Array RegValue) : SyscallDecodeResult :=
@@ -1037,10 +1049,6 @@ theorem decodeVSpaceUnifyInstructionArgs_roundtrip (args : VSpaceUnifyInstructio
   simp [RegValue.val_ofNat_of_lt hAsidWord, RegValue.val_ofNat_of_lt hVW, requireMessageLength, truncationMinimum, decodeVSpaceUnifyInstructionArgs, encodeVSpaceUnifyInstructionArgs, stubDecoded,
     bind, Except.bind, requireMsgReg, ASID.ofNat_toNat, VAddr.ofNat_toNat,
     pure, Except.pure, hAsid, hVAddr]
-
--- ============================================================================
--- WS-Q1-D: Service argument structures
--- ============================================================================
 
 -- ============================================================================
 -- WS-Q1-D: Service argument structures
@@ -1228,10 +1236,6 @@ theorem decodeServiceRegisterArgs_roundtrip (args : ServiceRegisterArgs)
     simp [hMcFalse, hMmsFalse, hMrsFalse, RegValue.val_ofNat, Nat.mod_eq_of_lt hMcW,
       Nat.mod_eq_of_lt hMmsW, Nat.mod_eq_of_lt hMrsW, 
       wordLtNat_eq_decide, hIidB, hW]
-
--- ============================================================================
--- V2-I: Notification argument structures
--- ============================================================================
 
 -- ============================================================================
 -- V2-I: Notification argument structures
@@ -1518,10 +1522,6 @@ theorem decode_layer2_roundtrip_all (maxASID : Nat) :
 -- Z8-B: SchedContext error-exclusivity theorems
 -- ============================================================================
 
--- ============================================================================
--- Z8-B: SchedContext error-exclusivity theorems
--- ============================================================================
-
 /-- Z8-B: SchedContextConfigureArgs decode fails iff fewer than 5 message registers. -/
 theorem decodeSchedContextConfigureArgs_error_iff (d : SyscallDecodeResult) (hLen : truncationMinimum .schedContextConfigure ≤ d.msgInfo.length) :
     (∃ e, decodeSchedContextConfigureArgs d = .error e) ↔ d.msgRegs.size < 5 := by
@@ -1631,10 +1631,6 @@ theorem decodeSuspendArgs_roundtrip (args : SuspendArgs) :
 theorem decodeResumeArgs_roundtrip (args : ResumeArgs) :
     decodeResumeArgs (stubDecoded (encodeResumeArgs args)) = .ok args := by
   rcases args; rfl
-
--- ============================================================================
--- D2-C: Priority management argument structures
--- ============================================================================
 
 -- ============================================================================
 -- D2-C: Priority management argument structures
@@ -1830,10 +1826,6 @@ theorem decodeSetAffinityArgs_roundtrip (args : SetAffinityArgs) :
 -- WS-SM SM9.A.10: audit-trail read and drain arguments
 -- ============================================================================
 
--- ============================================================================
--- WS-SM SM9.A.10: audit-trail read and drain arguments
--- ============================================================================
-
 /-- WS-SM SM9.A.10: `auditRead` arguments.
     Register mapping: x2=opcode, x3=index, x4=chunk.
 
@@ -1940,10 +1932,6 @@ theorem decodeSetSpaceArgs_roundtrip (args : SetSpaceArgs) :
 -- WS-BP BP7.1 (`v0.36.12`): page-table install decode (`pageTableMap`)
 -- ============================================================================
 
--- ============================================================================
--- WS-BP BP7.1 (`v0.36.12`): page-table install decode (`pageTableMap`)
--- ============================================================================
-
 /-- WS-BP BP7.1 (`v0.36.12`): per-syscall argument structure for `pageTableMap`
     — seL4's `seL4_ARM_PageTable_Map`.  Register mapping: x2 (MR0) = a virtual
     address whose walk the table serves; x3 (MR1) = seL4's attributes word
@@ -1980,10 +1968,6 @@ theorem decodePageTableMapArgs_roundtrip (args : PageTableMapArgs)
   simp [requireMessageLength, truncationMinimum, decodePageTableMapArgs, encodePageTableMapArgs,
     stubDecoded, requireMsgReg, Bind.bind, Except.bind, Pure.pure, Except.pure,
     SeLe4n.VAddr.toNat, windowWordOf_of_lt hLt, hw, SeLe4n.VAddr.ofNat]
-
--- ============================================================================
--- WS-ZA ZA5.1: the decoders over the caller's register file
--- ============================================================================
 
 -- ============================================================================
 -- WS-ZA ZA5.1: the decoders over the caller's register file

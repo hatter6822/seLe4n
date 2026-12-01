@@ -82,10 +82,6 @@ theorem simRestrictive_adapterReadMemory_preserves
 -- S5-D: Substantive AdapterProofHooks for simRuntimeContractSubstantive
 -- ============================================================================
 
--- ============================================================================
--- S5-D: Substantive AdapterProofHooks for simRuntimeContractSubstantive
--- ============================================================================
-
 /-- S5-D: Concrete `AdapterProofHooks` for the simulation substantive runtime
 contract. Timer preservation uses the generic lemma (substantive, not vacuous);
 register write is vacuously satisfied (denied by contract); memory read is

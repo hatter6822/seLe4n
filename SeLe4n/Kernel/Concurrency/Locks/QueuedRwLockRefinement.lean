@@ -628,6 +628,10 @@ theorem ticketRange_concat (start n : Nat) :
     rw [ticketRange_succ start (k + 1), ih (start + 1), ticketRange_succ start k]
     simp [List.cons_append, Nat.add_comm, Nat.add_left_comm]
 
+/-- Retirement: the oldest ticket leaves the **head** of the interval. -/
+theorem ticketRange_tail (start n : Nat) :
+    (ticketRange start (n + 1)).tail = ticketRange (start + 1) n := rfl
+
 theorem ticketRange_head? (start n : Nat) (h : 0 < n) :
     (ticketRange start n).head? = some start := by
   cases n with
@@ -870,6 +874,63 @@ private theorem ledger_head?_cons {l : List (Nat × CoreId)} {t : Nat} {c : Core
   | nil => simp at h
   | cons hd tl => simp at h; exact ⟨tl, by rw [h]⟩
 
+/-- **WS-RR RR6.5**: `now_serving` moves **only** through `pass_turn`.
+
+Together with `nowServing_pass_turn_step` below this is the
+"advances exactly once per issued ticket" claim: nothing else touches
+the counter, and the one thing that does adds exactly one and consumes
+exactly one ledger entry.  The implementation's comment on `pass_turn`
+gives the reason `fetch_add` is used rather than a store of
+`ticket + 1` — a store could regress `now_serving` if the
+single-advancer assumption were ever broken, and a regressing
+`now_serving` admits two cores at once. -/
+theorem QueuedRwLockConcrete.nowServing_only_moves_by_pass_turn
+    (s : QueuedRwLockConcrete) (op : QueuedRwLockOp)
+    (h : ∀ c t, op ≠ .nowServingFetchAdd c t) :
+    (s.applyOp op).1.nowServing = s.nowServing := by
+  cases op with
+  | nowServingFetchAdd c t => exact absurd rfl (h c t)
+  | stateCasAcquireWrite c t =>
+    by_cases hZ : s.state = 0 <;> simp [QueuedRwLockConcrete.applyOp, hZ]
+  | cancelClaim c t =>
+    by_cases hC : t ∈ s.cancelled <;> simp [QueuedRwLockConcrete.applyOp, hC]
+  | heldStore c m => rcases m with _ | (_ | _) <;> rfl
+  | requestStore c m => rcases m with _ | _ <;> rfl
+  | _ => rfl
+
+/-- **WS-RR RR6.5**: `next_ticket` moves **only** through `take_ticket`. -/
+theorem QueuedRwLockConcrete.nextTicket_only_moves_by_take_ticket
+    (s : QueuedRwLockConcrete) (op : QueuedRwLockOp)
+    (h : ∀ c, op ≠ .nextTicketFetchAdd c) :
+    (s.applyOp op).1.nextTicket = s.nextTicket := by
+  cases op with
+  | nextTicketFetchAdd c => exact absurd rfl (h c)
+  | stateCasAcquireWrite c t =>
+    by_cases hZ : s.state = 0 <;> simp [QueuedRwLockConcrete.applyOp, hZ]
+  | cancelClaim c t =>
+    by_cases hC : t ∈ s.cancelled <;> simp [QueuedRwLockConcrete.applyOp, hC]
+  | heldStore c m => rcases m with _ | (_ | _) <;> rfl
+  | requestStore c m => rcases m with _ | _ <;> rfl
+  | _ => rfl
+
+/-- **WS-RR RR6.5**: the ledger moves **only** through the two ticket
+counters' own operations. -/
+theorem QueuedRwLockConcrete.ledger_only_moves_with_tickets
+    (s : QueuedRwLockConcrete) (op : QueuedRwLockOp)
+    (hIssue : ∀ c, op ≠ .nextTicketFetchAdd c)
+    (hRetire : ∀ c t, op ≠ .nowServingFetchAdd c t) :
+    (s.applyOp op).1.ledger = s.ledger := by
+  cases op with
+  | nextTicketFetchAdd c => exact absurd rfl (hIssue c)
+  | nowServingFetchAdd c t => exact absurd rfl (hRetire c t)
+  | stateCasAcquireWrite c t =>
+    by_cases hZ : s.state = 0 <;> simp [QueuedRwLockConcrete.applyOp, hZ]
+  | cancelClaim c t =>
+    by_cases hC : t ∈ s.cancelled <;> simp [QueuedRwLockConcrete.applyOp, hC]
+  | heldStore c m => rcases m with _ | (_ | _) <;> rfl
+  | requestStore c m => rcases m with _ | _ <;> rfl
+  | _ => rfl
+
 /-- **WS-RR RR6.5**: one `pass_turn` advances `now_serving` by exactly
 one and retires exactly the head of the ledger. -/
 theorem QueuedRwLockConcrete.nowServing_pass_turn_step
@@ -1027,6 +1088,18 @@ def queuedTraceEnabled : QueuedRwLockConcrete → List QueuedRwLockOp → Prop
   | _, [] => True
   | s, op :: rest => s.opEnabled op ∧ queuedTraceEnabled (s.applyOp op).1 rest
 
+/-- **WS-RR RR6.5**: the protocol invariant survives a whole enabled
+trace, not merely one step. -/
+theorem QueuedTicketWf.preserved_along {s : QueuedRwLockConcrete}
+    (hWf : QueuedTicketWf s) (ops : List QueuedRwLockOp)
+    (hEn : queuedTraceEnabled s ops) :
+    QueuedTicketWf (queuedFoldBlock s ops) := by
+  induction ops generalizing s with
+  | nil => exact hWf
+  | cons op rest ih =>
+    obtain ⟨hHead, hTail⟩ := hEn
+    exact ih (hWf.preserved op hHead) hTail
+
 /-- **WS-RR RR6.5 (mutual exclusion, the entitlement half)**: at most
 one core is entitled to enter at a time, and in at most one mode.
 
@@ -1066,6 +1139,20 @@ theorem queued_no_reader_entry_while_served {s : QueuedRwLockConcrete}
   rw [hHeadR] at hHead
   injection Option.some.inj hHead with hT hC
   exact ⟨hC, hT⟩
+
+/-- **WS-RR RR6.5 (writer admission is exclusive of readers)**: a
+writer's CAS succeeds only from `state = 0`, so no reader holds at the
+instant the writer bit is set.
+
+The CAS — rather than a `fetch_or` after a load — is what makes this a
+property of the *operation* instead of a property of a preceding
+observation. -/
+theorem queued_writer_admission_requires_empty_state
+    (s : QueuedRwLockConcrete) (c : CoreId) (t : Nat)
+    (h : (s.applyOp (.stateCasAcquireWrite c t)).2 = true) : s.state = 0 := by
+  by_cases hZ : s.state = 0
+  · exact hZ
+  · simp [QueuedRwLockConcrete.applyOp, hZ] at h
 
 /-- **WS-RR RR6.5 (the reader count strictly decreases on release)**:
 one `release_read` lowers the reader count by exactly one.
@@ -1125,6 +1212,11 @@ What the FIFO property is about — which core, in what order — is exactly
 what this list carries. -/
 def queuedLedgerCores (abs : RwLockState) : List CoreId :=
   (match abs.writerHeld with | some w => [w] | none => []) ++ abs.waiters.map Prod.fst
+
+@[simp] theorem queuedLedgerCores_length (abs : RwLockState) :
+    (queuedLedgerCores abs).length = queuedWriterOffset abs + abs.waiters.length := by
+  unfold queuedLedgerCores queuedWriterOffset
+  cases abs.writerHeld <;> simp <;> omega
 
 /-- **WS-LC LC2.5**: the ticket being served has not been withdrawn.
 
@@ -1633,6 +1725,35 @@ theorem queuedSim_liveCores_nodup {abs : RwLockState} {conc : QueuedRwLockConcre
     obtain ⟨e, heMem, heEq⟩ := List.mem_map.mp hMemW
     exact (hR4 e heMem).2 (by rw [hW, heEq])
 
+/-- **WS-RR RR6.6 / WS-LC LC2.5**: the number of **live** requests is the
+held writer plus the waiters.
+
+Read off conjunct 3 directly.  The *interval* width — `next_ticket -
+now_serving` — is no longer this number: it counts the withdrawn tickets
+too, which are outstanding until somebody passes them.  Stating the
+figure the spec is about, rather than the one the counters happen to
+give, is the whole content of the change. -/
+theorem queuedSim_outstanding {abs : RwLockState} {conc : QueuedRwLockConcrete}
+    (h : queuedSim abs conc) :
+    conc.liveLedger.length = queuedWriterOffset abs + abs.waiters.length := by
+  obtain ⟨_, _, hCores, _, _⟩ := h
+  have hLen := congrArg List.length hCores
+  simpa [queuedLedgerCores_length] using hLen
+
+/-- **WS-LC LC2.5**: and the interval is at least that wide — every live
+request holds an outstanding ticket, so the counters can only run
+*ahead* of the queue, never behind it. -/
+theorem queuedSim_outstanding_le {abs : RwLockState} {conc : QueuedRwLockConcrete}
+    (h : queuedSim abs conc) :
+    queuedWriterOffset abs + abs.waiters.length
+      ≤ conc.nextTicket.toNat - conc.nowServing.toNat := by
+  have hOut := queuedSim_outstanding h
+  obtain ⟨_, hWf, _, _, _⟩ := h
+  have hLive : conc.liveLedger.length ≤ conc.ledger.length :=
+    (liveOf_sublist _ _).length_le
+  rw [← hOut, ← hWf.ledger_length]
+  exact hLive
+
 /-- **WS-RR RR6.6 (unheld characterization)**: nothing is outstanding
 exactly when the spec has no writer and no waiters.
 
@@ -1711,6 +1832,54 @@ theorem queuedSim_writer_held {abs : RwLockState} {conc : QueuedRwLockConcrete}
   apply UInt64.toNat_inj.mp
   rw [this]
   decide
+
+/-- **WS-RR RR6.6 (readers-held characterization)**: with no writer, the
+packed word is exactly the reader count, and the **live** ledger's cores
+are the waiters. -/
+theorem queuedSim_no_writer {abs : RwLockState} {conc : QueuedRwLockConcrete}
+    (h : queuedSim abs conc) (hW : abs.writerHeld = none) :
+    conc.state.toNat = abs.readers.length ∧
+      conc.liveLedger.map Prod.snd = abs.waiters.map Prod.fst := by
+  obtain ⟨hState, _, hCores, _, _⟩ := h
+  refine ⟨?_, ?_⟩
+  · rw [hState, hW]; simp [encodeRwLock]
+  · rw [hCores]; unfold queuedLedgerCores; rw [hW]; simp
+
+/-- **WS-RR RR6.6 (head-waiter characterization)**: with no writer, the
+head of the queue holds the served ticket — so the core the spec would
+promote next is exactly the core the implementation admits next.
+
+This survives the withdrawal unchanged, and `queuedHeadLive` is why: the
+served ticket is never a tombstone, so the queue's head and the ledger's
+head are the same entry. -/
+theorem queuedSim_head_waiter {abs : RwLockState} {conc : QueuedRwLockConcrete}
+    (h : queuedSim abs conc) (hW : abs.writerHeld = none)
+    {c : CoreId} {m : AccessMode} {rest : List (CoreId × AccessMode)}
+    (hQ : abs.waiters = (c, m) :: rest) :
+    conc.ledger.head? = some (conc.nowServing.toNat, c) := by
+  obtain ⟨_, hWf, hCores, hHead, _⟩ := h
+  have hLiveHead : (conc.liveLedger.map Prod.snd).head? = some c := by
+    rw [hCores]; unfold queuedLedgerCores; rw [hW, hQ]; rfl
+  have hCoresHead : (conc.ledger.map Prod.snd).head? = some c := by
+    rw [List.head?_map] at hLiveHead ⊢
+    rw [← liveLedger_head?_eq hHead]; exact hLiveHead
+  exact ledger_head?_eq_of_core hWf hCoresHead
+
+/-- **Helper**: the interval's `i`-th ticket. -/
+theorem ticketRange_getElem? (start n i : Nat) :
+    (ticketRange start n)[i]? = if i < n then some (start + i) else none := by
+  induction n generalizing start i with
+  | zero => simp
+  | succ k ih =>
+    cases i with
+    | zero => simp [ticketRange]
+    | succ j =>
+      rw [ticketRange_succ, List.getElem?_cons_succ, ih (start + 1) j]
+      by_cases hLt : j < k
+      · rw [if_pos hLt, if_pos (by omega)]
+        congr 1
+        omega
+      · rw [if_neg hLt, if_neg (by omega)]
 
 /-- **Helper**: the writer part of `queuedLedgerCores` has length
 `queuedWriterOffset`. -/
@@ -2329,6 +2498,19 @@ theorem readerEnterOps_no_mode_store (x : CoreId) (t : Nat) :
   intro c m h
   simp [readerEnterOps] at h
 
+/-- A writer's entry stores no mode word. -/
+theorem writerEnterOps_no_mode_store (x : CoreId) (t : Nat) :
+    ∀ c m, QueuedRwLockOp.requestModeStore c m ∉ writerEnterOps x t := by
+  intro c m h
+  simp [writerEnterOps] at h
+
+/-- A stutter stores no mode word: the mode store is not an observation. -/
+theorem stutter_no_mode_store {ops : List QueuedRwLockOp} (h : QueuedStutter ops) :
+    ∀ c m, QueuedRwLockOp.requestModeStore c m ∉ ops := by
+  intro c m hm
+  have := h _ hm
+  simp [QueuedRwLockOp.isObservation] at this
+
 /-- The reader-run admission stores no mode word. -/
 theorem readerAdmitFrom_no_mode_store (conc : QueuedRwLockConcrete) (n : Nat) :
     ∀ c m, QueuedRwLockOp.requestModeStore c m ∉ readerAdmitFrom conc n := by
@@ -2470,6 +2652,20 @@ theorem readerAdmitFrom_spec :
       · intro x t'
         rw [hFold, hReqk x t', hReq₁, hTake, mem_filter_ne_core_fst]
         by_cases hxc : x = c <;> simp [hxc]
+
+/-- **Helper**: dropping the front of the interval. -/
+theorem ticketRange_drop (start n k : Nat) :
+    (ticketRange start n).drop k = ticketRange (start + k) (n - k) := by
+  induction k generalizing start n with
+  | zero => simp
+  | succ j ih =>
+    cases n with
+    | zero => simp [ticketRange]
+    | succ m =>
+      rw [ticketRange_succ, List.drop_succ_cons, ih (start + 1) m]
+      have h1 : start + 1 + j = start + (j + 1) := by omega
+      have h2 : m - j = m + 1 - (j + 1) := by omega
+      rw [h1, h2]
 
 /-- **Helper**: `map` commutes with `drop`. -/
 private theorem map_drop_comm {α β : Type} (f : α → β) (l : List α) (k : Nat) :

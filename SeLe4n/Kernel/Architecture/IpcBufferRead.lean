@@ -636,6 +636,17 @@ def _root_.SeLe4n.Model.SystemState.withKernelHeapFreeBytes (st : SystemState) (
 @[simp] theorem withKernelHeapFreeBytes_residentCode (st : SystemState) (free : Nat) :
     (st.withKernelHeapFreeBytes free).machine.residentCode = st.machine.residentCode := rfl
 
+/-- The refresh and the words' sync write disjoint fields, so either order
+commits the same state: an entry-state theorem stated over
+`syncUserWords st bytes n` covers the entry's refreshed state at
+`st.withKernelHeapFreeBytes free`. -/
+theorem withKernelHeapFreeBytes_syncUserWords (st : SystemState) (bytes : ByteArray) (n : Nat)
+    (free : Nat) :
+    (syncUserWords st bytes n).withKernelHeapFreeBytes free =
+      syncUserWords (st.withKernelHeapFreeBytes free) bytes n := by
+  unfold syncUserWords SystemState.withKernelHeapFreeBytes
+  split <;> rfl
+
 theorem byteArray_eq_empty_of_size {b : ByteArray} (h : b.size = 0) : b = ByteArray.empty := by
   cases b with
   | mk data =>
@@ -677,6 +688,12 @@ none writes nothing, so the common syscall rebuilds no record. -/
     (syncUserWords st bytes n).scheduler = st.scheduler := by
   unfold syncUserWords; split <;> rfl
 
+/-- **WS-ZA ZA5.2: the sync leaves memory as it was** — the property whose
+absence let a thread grow the kernel heap without bound. -/
+@[simp] theorem syncUserWords_memory (st : SystemState) (bytes : ByteArray) (n : Nat) :
+    (syncUserWords st bytes n).machine.memory = st.machine.memory := by
+  unfold syncUserWords; split <;> rfl
+
 /-- The sync touches nothing but the entry's words. -/
 theorem syncUserWords_eq_words (st : SystemState) (bytes : ByteArray) (n : Nat) :
     ∃ b c, syncUserWords st bytes n =
@@ -684,6 +701,13 @@ theorem syncUserWords_eq_words (st : SystemState) (bytes : ByteArray) (n : Nat) 
   unfold syncUserWords; split
   · exact ⟨_, _, rfl⟩
   · exact ⟨_, _, rfl⟩
+
+/-- Syncing twice keeps only the second entry's words: nothing accumulates. -/
+@[simp] theorem syncUserWords_syncUserWords (st : SystemState)
+    (bytes bytes' : ByteArray) (n n' : Nat) :
+    syncUserWords (syncUserWords st bytes n) bytes' n' = syncUserWords st bytes' n' := by
+  unfold syncUserWords
+  by_cases h : n = 0 <;> by_cases h' : n' = 0 <;> simp [h, h']
 
 /-- **WS-BP BP7.8: the sync is what the decode reads.**  After syncing words
 whose first pair is `w` at the address the resolver answers for slot `idx`,
@@ -784,6 +808,38 @@ def overflowRuns (st : SystemState) (tcb : SeLe4n.Model.TCB) (stop : Nat) :
     List (PAddr × Nat) :=
   overflowRunsFrom st tcb stop stop 0
 
+/-- What `nextResolvedSlot` skips resolves to nothing. -/
+theorem nextResolvedSlot_spec (st : SystemState) (tcb : SeLe4n.Model.TCB) :
+    ∀ (k i : Nat), i ≤ nextResolvedSlot st tcb i k ∧ nextResolvedSlot st tcb i k ≤ i + k ∧
+      (List.range' i k).filterMap (fun j => ipcBufferSlotPAddr? st tcb j false) =
+        (List.range' (nextResolvedSlot st tcb i k) (i + k - nextResolvedSlot st tcb i k)).filterMap
+          (fun j => ipcBufferSlotPAddr? st tcb j false)
+  | 0, i => by simp [nextResolvedSlot]
+  | k + 1, i => by
+    unfold nextResolvedSlot
+    split
+    · rename_i pa hPa
+      refine ⟨Nat.le_refl _, by omega, ?_⟩
+      rw [show i + (k + 1) - i = k + 1 by omega]
+    · rename_i hNone
+      obtain ⟨h1, h2, h3⟩ := nextResolvedSlot_spec st tcb k (i + 1)
+      refine ⟨by omega, by omega, ?_⟩
+      rw [List.range'_succ, List.filterMap_cons, hNone, h3,
+        show i + 1 + k = i + (k + 1) by omega]
+
+/-- The slot `nextResolvedSlot` stops at, short of its bound, resolves. -/
+theorem nextResolvedSlot_resolves (st : SystemState) (tcb : SeLe4n.Model.TCB) :
+    ∀ (k i : Nat), nextResolvedSlot st tcb i k < i + k →
+      ∃ pa, ipcBufferSlotPAddr? st tcb (nextResolvedSlot st tcb i k) false = some pa
+  | 0, i, h => by simp [nextResolvedSlot] at h
+  | k + 1, i, h => by
+    unfold nextResolvedSlot at h ⊢
+    split
+    · rename_i pa hPa; exact ⟨pa, hPa⟩
+    · rename_i hNone
+      rw [hNone] at h
+      exact nextResolvedSlot_resolves st tcb k (i + 1) (by simp only at h; omega)
+
 /-- What `runExtent` consumes: the slots it takes resolve, in order, to the
 words after `base`'s `len`-th, all in `base`'s page; what it leaves is the
 rest of the slots. -/
@@ -839,6 +895,58 @@ theorem runExtent_spec (st : SystemState) (tcb : SeLe4n.Model.TCB) (base : Nat) 
         simp
     · refine ⟨Nat.le_refl _, by omega, ?_, by simp⟩
       simp
+
+/-- **The runs are the slots the decode reads**: from slot `i`, with enough
+fuel, the runs name exactly the slots below `stop` the resolver answers, in
+order. -/
+theorem expandRuns_overflowRunsFrom (st : SystemState) (tcb : SeLe4n.Model.TCB) (stop : Nat) :
+    ∀ (fuel i : Nat), stop - i ≤ fuel →
+      expandRuns (overflowRunsFrom st tcb stop fuel i) =
+        (List.range' i (stop - i)).filterMap (fun j => ipcBufferSlotPAddr? st tcb j false)
+  | 0, i, h => by
+    simp only [overflowRunsFrom, expandRuns, List.flatMap_nil]
+    rw [show stop - i = 0 by omega]; rfl
+  | fuel + 1, i, h => by
+    obtain ⟨n1, n2, n3⟩ := nextResolvedSlot_spec st tcb (stop - i) i
+    simp only [overflowRunsFrom]
+    generalize hs : nextResolvedSlot st tcb i (stop - i) = s at n1 n2 n3
+    split
+    · rename_i hLt
+      obtain ⟨pa, hPa⟩ := nextResolvedSlot_resolves st tcb (stop - i) i (by omega)
+      rw [hs] at hPa
+      rw [hPa]
+      dsimp only
+      obtain ⟨r1, r2, r3, -⟩ := runExtent_spec st tcb pa.toNat (stop - (s + 1)) (s + 1) 1
+      generalize hlen : runExtent st tcb pa.toNat (s + 1) 1 (stop - (s + 1)) = len at r1 r2 r3
+      have ih := expandRuns_overflowRunsFrom st tcb stop fuel (s + len) (by omega)
+      simp only [expandRuns, List.flatMap_cons] at ih ⊢
+      rw [ih, n3, show i + (stop - i) - s = (stop - (s + 1)) + 1 by omega, List.range'_succ,
+        List.filterMap_cons, hPa, r3]
+      obtain ⟨m, rfl⟩ : ∃ m, len = m + 1 := ⟨len - 1, by omega⟩
+      simp only [expandRun, List.range_succ_eq_map, List.map_cons, List.map_map,
+        Nat.mul_zero, Nat.add_zero, PAddr.ofNat_toNat, List.cons_append,
+        show m + 1 - 1 = m by omega]
+      congr 1
+      rw [show s + 1 + m = s + (m + 1) by omega,
+        show stop - (s + 1) - m = stop - (s + (m + 1)) by omega, List.append_cancel_right_eq]
+      apply List.map_congr_left
+      intro j _
+      simp only [Function.comp]
+      congr 1
+      omega
+    · rename_i hGe
+      simp only [expandRuns, List.flatMap_nil]
+      rw [n3, show i + (stop - i) - s = 0 by omega]
+      rfl
+
+/-- **The runs are the slots the decode reads**: the overflow runs of a
+thread's slots `0 .. stop` name exactly the slots the resolver answers, in
+order — the words `callerOverflowAddrs` names and the decode reads. -/
+theorem expandRuns_overflowRuns (st : SystemState) (tcb : SeLe4n.Model.TCB) (stop : Nat) :
+    expandRuns (overflowRuns st tcb stop) =
+      (List.range stop).filterMap (fun j => ipcBufferSlotPAddr? st tcb j false) := by
+  rw [overflowRuns, expandRuns_overflowRunsFrom st tcb stop stop 0 (by omega),
+    List.range_eq_range', Nat.sub_zero]
 
 /-- Each run of `overflowRunsFrom` starts at an answered slot and stays in its
 page: `base % 4096 + 8 · n ≤ 4096`, with `n ≥ 1`. -/

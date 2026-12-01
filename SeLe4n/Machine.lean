@@ -51,6 +51,10 @@ def isValid (r : RegName) : Prop := r.val < arm64GPRCount
 /-- R7-B/L-02: Decidable validity check for runtime bounds checking. -/
 @[inline] def isValidDec (r : RegName) : Bool := r.val < arm64GPRCount
 
+/-- R7-B/L-02: `isValidDec` reflects `isValid`. -/
+theorem isValidDec_iff (r : RegName) : r.isValidDec = true ↔ r.isValid := by
+  simp [isValidDec, isValid]
+
 /-- Extensionality theorem for RegName. -/
 theorem ext {a b : RegName} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp_all
@@ -97,8 +101,19 @@ theorem val_ofNat (n : Nat) : (RegValue.ofNat n).val = n % 2 ^ 64 := by
 theorem val_ofNat_of_lt {n : Nat} (h : n < 2 ^ 64) : (RegValue.ofNat n).val = n := by
   rw [val_ofNat, Nat.mod_eq_of_lt h]
 
+/-- Every register value is below `2^64`. -/
+theorem val_lt (r : RegValue) : r.val < 2 ^ 64 := UInt64.toNat_lt_size r.word
+
 /-- R7-C/L-03: A register value is valid if it fits in one machine word. -/
 @[inline] def valid (r : RegValue) : Prop := isWord64 r.val
+
+/-- A register value read from a 64-bit word is valid. -/
+theorem valid_of_uint64 (x : UInt64) : RegValue.valid ⟨x⟩ :=
+  UInt64.toNat_lt_size x
+
+/-- A register value read from a 32-bit word is valid. -/
+theorem valid_of_uint32 (x : UInt32) : RegValue.valid ⟨x.toUInt64⟩ :=
+  UInt64.toNat_lt_size _
 
 instance : ToString RegValue where
   toString r := toString r.toNat
@@ -106,6 +121,10 @@ instance : ToString RegValue where
 /-- Extensionality theorem for RegValue: a word is determined by its value. -/
 theorem ext {a b : RegValue} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp only [val_mk] at h; rw [UInt64.toNat_inj.mp h]
+
+/-- Two register values are equal exactly when their values are. -/
+theorem eq_iff_val {a b : RegValue} : a = b ↔ a.val = b.val :=
+  ⟨fun h => h ▸ rfl, ext⟩
 
 end RegValue
 
@@ -139,6 +158,10 @@ theorem RegName.toNat_ofNat (n : Nat) : (RegName.ofNat n).toNat = n := rfl
 /-- RegName roundtrip — project then reconstruct. -/
 theorem RegName.ofNat_toNat (r : RegName) : RegName.ofNat r.toNat = r := rfl
 
+/-- RegName injectivity. -/
+theorem RegName.ofNat_injective {n₁ n₂ : Nat} (h : RegName.ofNat n₁ = RegName.ofNat n₂) : n₁ = n₂ := by
+  cases h; rfl
+
 /-- RegValue roundtrip — construct then project, for a number below `2^64`. -/
 theorem RegValue.toNat_ofNat {n : Nat} (h : n < 2 ^ 64) : (RegValue.ofNat n).toNat = n := by
   exact RegValue.val_ofNat_of_lt h
@@ -146,6 +169,11 @@ theorem RegValue.toNat_ofNat {n : Nat} (h : n < 2 ^ 64) : (RegValue.ofNat n).toN
 /-- RegValue roundtrip — project then reconstruct. -/
 theorem RegValue.ofNat_toNat (r : RegValue) : RegValue.ofNat r.toNat = r := by
   cases r; simp only [RegValue.ofNat, RegValue.toNat, RegValue.val, UInt64.ofNat_toNat]
+
+/-- RegValue injectivity, below `2^64`. -/
+theorem RegValue.ofNat_injective {n₁ n₂ : Nat} (h₁ : n₁ < 2 ^ 64) (h₂ : n₂ < 2 ^ 64)
+    (h : RegValue.ofNat n₁ = RegValue.ofNat n₂) : n₁ = n₂ := by
+  rw [← RegValue.toNat_ofNat h₁, ← RegValue.toNat_ofNat h₂, h]
 
 /-- L-02/WS-E6: Byte-addressed memory store used by the abstract machine model.
 
@@ -207,6 +235,10 @@ namespace MemoryRegion
 /-- Two regions overlap if their address ranges intersect. -/
 def overlaps (r₁ r₂ : MemoryRegion) : Bool :=
   r₁.base.toNat < r₂.endAddr && r₂.base.toNat < r₁.endAddr
+
+theorem contains_iff (r : MemoryRegion) (addr : PAddr) :
+    r.contains addr = true ↔ r.base.toNat ≤ addr.toNat ∧ addr.toNat < r.endAddr := by
+  simp [contains, endAddr]
 
 /-- WS-H11/A-05: A memory region is well-formed when its size is positive and its end
     address does not overflow the physical address space. This is a `Prop` proof
@@ -1192,6 +1224,42 @@ rewritten in place and no field but the masks is touched. -/
     irqMaskWord3 := irqMaskWordAt ms.irqMaskWord3 3 k n masked
     irqMaskWord4 := irqMaskWordPast ms.irqMaskWord4 k n masked }
 
+/-- Every line's bit is a set bit. -/
+theorem irqMaskBit_ne_zero_fin : ∀ k : Fin 64, (1 : UInt64) <<< k.val.toUInt64 ≠ 0 := by decide
+
+theorem irqMaskBit_ne_zero (n : Nat) : irqMaskBit n ≠ 0 :=
+  irqMaskBit_ne_zero_fin ⟨n % 64, Nat.mod_lt _ (by decide)⟩
+
+/-- A word with line `n`'s bit set reads that bit as set, and cleared as clear. -/
+theorem irqMaskWordWith_bit (w : UInt64) (n : Nat) (masked : Bool) :
+    (irqMaskWordWith w n masked &&& irqMaskBit n != 0) = masked := by
+  have hb := irqMaskBit_ne_zero n
+  unfold irqMaskWordWith
+  generalize irqMaskBit n = b at hb
+  cases masked
+  · have : w &&& ~~~b &&& b = 0 := by
+      apply UInt64.toBitVec_inj.mp
+      simp [BitVec.and_assoc]
+    simp [this]
+  · have : (w ||| b) &&& b = b := by
+      apply UInt64.toBitVec_inj.mp
+      apply BitVec.eq_of_getLsbD_eq; intro i _
+      simp only [UInt64.toBitVec_and, UInt64.toBitVec_or, BitVec.getLsbD_and, BitVec.getLsbD_or]
+      cases b.toBitVec.getLsbD i <;> simp
+    simp [this, hb]
+
+/-- **The mask reads back what was written**: after `setIrqLineMask n masked`,
+line `n` reads `masked`. -/
+@[simp] theorem MachineState.irqLineMasked_setIrqLineMask_self (ms : MachineState) (n : Nat)
+    (masked : Bool) : (ms.setIrqLineMask n masked).irqLineMasked n = masked := by
+  have : n / 64 = 0 ∨ n / 64 = 1 ∨ n / 64 = 2 ∨ n / 64 = 3 ∨ ∃ k, n / 64 = k + 4 := by
+    rcases Nat.lt_or_ge (n / 64) 4 with h | h
+    · omega
+    · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨n / 64 - 4, by omega⟩)))
+  rcases this with h | h | h | h | ⟨k, h⟩ <;>
+    simp only [MachineState.setIrqLineMask, MachineState.irqLineMasked, MachineState.irqMaskWord,
+      irqMaskWordAt, irqMaskWordPast, h] <;> simp [irqMaskWordWith_bit]
+
 /-- **A set of interrupt lines**, one bit per line in five words (the 320
 lines the model names), so a line is added or removed in place. -/
 structure InterruptLineSet where
@@ -1234,6 +1302,17 @@ def capacity : Nat := 320
 @[inline] def set (s : InterruptLineSet) (n : Nat) (b : Bool) : InterruptLineSet :=
   if n < capacity then s.setWord n b else s
 
+/-- The empty set holds no line. -/
+@[simp] theorem mem_default (n : Nat) : (default : InterruptLineSet).mem n = false := by
+  have h0 : ∀ x : UInt64, (0 : UInt64) &&& x = 0 := fun x => by
+    apply UInt64.toBitVec_inj.mp; simp
+  unfold mem word
+  split <;> simp [h0, show (default : InterruptLineSet).w0 = 0 from rfl,
+    show (default : InterruptLineSet).w1 = 0 from rfl,
+    show (default : InterruptLineSet).w2 = 0 from rfl,
+    show (default : InterruptLineSet).w3 = 0 from rfl,
+    show (default : InterruptLineSet).w4 = 0 from rfl]
+
 /-- A word with line `m`'s bit rewritten keeps line `n`'s bit when the two bits
 differ (`n % 64 ≠ m % 64`). -/
 theorem irqMaskWordWith_bit_ne (w : UInt64) (n m : Nat) (b : Bool) (h : n % 64 ≠ m % 64) :
@@ -1275,6 +1354,17 @@ theorem irqMaskWordWith_bit_ne (w : UInt64) (n m : Nat) (b : Bool) (h : n % 64 �
       cases hw : w.toBitVec.getLsbD i <;> cases hbm : bm.toBitVec.getLsbD i <;>
         cases hbn : bn.toBitVec.getLsbD i <;> simp_all
     simp [this]
+
+/-- **The set reads back what was written** at the line written. -/
+@[simp] theorem mem_set_self (s : InterruptLineSet) {n : Nat} (b : Bool) (hn : n < capacity) :
+    (s.set n b).mem n = b := by
+  simp only [set, hn, if_true, mem, decide_true, Bool.true_and]
+  have : n / 64 = 0 ∨ n / 64 = 1 ∨ n / 64 = 2 ∨ n / 64 = 3 ∨ ∃ k, n / 64 = k + 4 := by
+    rcases Nat.lt_or_ge (n / 64) 4 with h | h
+    · omega
+    · exact Or.inr (Or.inr (Or.inr (Or.inr ⟨n / 64 - 4, by omega⟩)))
+  rcases this with h | h | h | h | ⟨k, h⟩ <;>
+    simp only [setWord, word, irqMaskWordAt, irqMaskWordPast, h] <;> simp [irqMaskWordWith_bit]
 
 /-- **…and every other line as it was.** -/
 theorem mem_set_ne (s : InterruptLineSet) {n m : Nat} (b : Bool) (h : n ≠ m) :
@@ -1752,6 +1842,20 @@ theorem MachineState.releaseThread_releases (ms : MachineState) (tid : ThreadId)
     by_cases hO : ms.residentOnCore d = some tid <;>
       simp [hO, SeLe4n.Kernel.Concurrency.mem_allCores]
 
+/-- **The release keeps every other thread's hold**: a core's owner or resident
+that is not `tid` is kept. -/
+theorem MachineState.releaseThread_fpOwnerOnCore_of_ne (ms : MachineState) (tid : ThreadId)
+    (d : CoreId) (h : ms.fpOwnerOnCore d ≠ some tid) :
+    (ms.releaseThread tid).fpOwnerOnCore d = ms.fpOwnerOnCore d := by
+  unfold MachineState.releaseThread
+  rw [MachineState.releaseThreadOnCores_fpOwnerOnCore]; simp [h]
+
+theorem MachineState.releaseThread_residentOnCore_of_ne (ms : MachineState) (tid : ThreadId)
+    (d : CoreId) (h : ms.residentOnCore d ≠ some tid) :
+    (ms.releaseThread tid).residentOnCore d = ms.residentOnCore d := by
+  unfold MachineState.releaseThread
+  rw [MachineState.releaseThreadOnCores_residentOnCore]; simp [h]
+
 /-- **WS-BP BP7.9**: an owner write touches nothing but the owner table. -/
 @[simp] theorem MachineState.setFpOwnerOnCore_coreRegs (ms : MachineState) (c : CoreId)
     (t? : Option ThreadId) : (ms.setFpOwnerOnCore c t?).coreRegs = ms.coreRegs := rfl
@@ -1813,6 +1917,11 @@ def readReg (rf : RegisterFile) (r : RegName) : RegValue :=
 `RegValue` number — a word `≥ 2^63` as a number is a heap object. -/
 @[inline] def readRegWord (rf : RegisterFile) (r : RegName) : UInt64 :=
   if r.val < 31 then rf.word r.val else 0
+
+theorem readReg_val_eq_word (rf : RegisterFile) (r : RegName) :
+    (readReg rf r).val = (readRegWord rf r).toNat := by
+  unfold readReg readRegWord RegisterFile.gpr
+  split <;> rfl
 
 theorem readReg_eq_word (rf : RegisterFile) (r : RegName) :
     readReg rf r = ⟨readRegWord rf r⟩ := by
@@ -1927,6 +2036,11 @@ theorem writeReg_of_word_eq (rf : RegisterFile) (r : RegName) (v : UInt64)
   · next hc => rw [hc.1, h]
   · rfl
 
+/-- A write to the zero register, or past it, changes nothing. -/
+theorem writeReg_of_ge (rf : RegisterFile) (r : RegName) (v : UInt64) (h : ¬ r.val < 31) :
+    writeReg rf r v = rf := by
+  simp [writeReg, h]
+
 def readMem (ms : MachineState) (addr : PAddr) : UInt8 :=
   ms.memory addr
 
@@ -1990,6 +2104,18 @@ def writeMemChecked (ms : MachineState) (addr : PAddr) (value : UInt8) :
     Option MachineState :=
   if ms.addrInRange addr then some (writeMem ms addr value) else none
 
+/-- AK7-C: `readMemChecked` agrees with `readMem` on in-range addresses. -/
+theorem readMemChecked_eq_readMem_of_inRange
+    (ms : MachineState) (addr : PAddr) (h : ms.addrInRange addr = true) :
+    readMemChecked ms addr = some (readMem ms addr) := by
+  simp [readMemChecked, readMem, h]
+
+/-- AK7-C: `readMemChecked` returns `none` for out-of-range addresses. -/
+theorem readMemChecked_none_of_outRange
+    (ms : MachineState) (addr : PAddr) (h : ms.addrInRange addr = false) :
+    readMemChecked ms addr = none := by
+  simp [readMemChecked, h]
+
 /-- AK7-C: `writeMemChecked` delegates to `writeMem` on in-range addresses. -/
 theorem writeMemChecked_eq_writeMem_of_inRange
     (ms : MachineState) (addr : PAddr) (value : UInt8)
@@ -2003,6 +2129,26 @@ theorem writeMemChecked_none_of_outRange
     (h : ms.addrInRange addr = false) :
     writeMemChecked ms addr value = none := by
   simp [writeMemChecked, h]
+
+/-- AK7-C: A successful `writeMemChecked` preserves all non-memory fields. -/
+theorem writeMemChecked_preserves_regs
+    (ms ms' : MachineState) (addr : PAddr) (value : UInt8)
+    (h : writeMemChecked ms addr value = some ms') :
+    ms'.regs = ms.regs := by
+  unfold writeMemChecked at h
+  split at h
+  · cases h; rfl
+  · cases h
+
+/-- AK7-C: A successful `writeMemChecked` preserves the timer. -/
+theorem writeMemChecked_preserves_timer
+    (ms ms' : MachineState) (addr : PAddr) (value : UInt8)
+    (h : writeMemChecked ms addr value = some ms') :
+    ms'.timer = ms.timer := by
+  unfold writeMemChecked at h
+  split at h
+  · cases h; rfl
+  · cases h
 
 def setPC (ms : MachineState) (pc : UInt64) : MachineState :=
   ms.setRegsOnCore bootCoreId { ms.regs with pc }
@@ -2035,6 +2181,44 @@ def withInterruptsDisabled (f : MachineState → MachineState) (ms : MachineStat
   let result := f (disableInterrupts ms)
   { result with interruptsEnabled := saved }
 
+/-- AG5-G: `disableInterrupts` sets interruptsEnabled to false. -/
+theorem disableInterrupts_sets_false (ms : MachineState) :
+    (disableInterrupts ms).interruptsEnabled = false := rfl
+
+/-- AG5-G: `enableInterrupts` sets interruptsEnabled to true. -/
+theorem enableInterrupts_sets_true (ms : MachineState) :
+    (enableInterrupts ms).interruptsEnabled = true := rfl
+
+/-- AG5-G: `disableInterrupts` preserves all non-interrupt fields. -/
+theorem disableInterrupts_preserves_timer (ms : MachineState) :
+    (disableInterrupts ms).timer = ms.timer := rfl
+
+/-- AG5-G: `disableInterrupts` preserves registers. -/
+theorem disableInterrupts_preserves_regs (ms : MachineState) :
+    (disableInterrupts ms).regs = ms.regs := rfl
+
+/-- AG5-G: `disableInterrupts` preserves memory. -/
+theorem disableInterrupts_preserves_memory (ms : MachineState) :
+    (disableInterrupts ms).memory = ms.memory := rfl
+
+/-- AG5-G: `enableInterrupts` preserves timer. -/
+theorem enableInterrupts_preserves_timer (ms : MachineState) :
+    (enableInterrupts ms).timer = ms.timer := rfl
+
+/-- AG5-G: `enableInterrupts` preserves registers. -/
+theorem enableInterrupts_preserves_regs (ms : MachineState) :
+    (enableInterrupts ms).regs = ms.regs := rfl
+
+/-- AG5-G: `enableInterrupts` preserves memory. -/
+theorem enableInterrupts_preserves_memory (ms : MachineState) :
+    (enableInterrupts ms).memory = ms.memory := rfl
+
+/-- AG5-G: `withInterruptsDisabled` restores the original interrupt state.
+    This matches the Rust `with_interrupts_disabled()` DAIF save/restore. -/
+theorem withInterruptsDisabled_restores (f : MachineState → MachineState)
+    (ms : MachineState) :
+    (withInterruptsDisabled f ms).interruptsEnabled = ms.interruptsEnabled := rfl
+
 /-- AG5-G: `tick` preserves interrupt state. -/
 theorem tick_preserves_interruptsEnabled (ms : MachineState) :
     (tick ms).interruptsEnabled = ms.interruptsEnabled := rfl
@@ -2053,12 +2237,68 @@ theorem readReg_writeReg_ne (rf : RegisterFile) (r r' : RegName) (v : UInt64)
   have hv : r'.val ≠ r.val := fun h => hNe (RegName.ext h)
   simp [readReg, RegisterFile.gpr, word_writeReg, hv]
 
+theorem readMem_writeMem_eq (ms : MachineState) (addr : PAddr) (value : UInt8) :
+    readMem (writeMem ms addr value) addr = value := by
+  simp [readMem, writeMem]
+
+theorem readMem_writeMem_ne (ms : MachineState) (addr addr' : PAddr) (value : UInt8)
+    (hNe : addr' ≠ addr) :
+    readMem (writeMem ms addr value) addr' = readMem ms addr' := by
+  simp [readMem, writeMem, hNe]
+
+theorem writeReg_preserves_pc (rf : RegisterFile) (r : RegName) (v : UInt64) :
+    (writeReg rf r v).pc = rf.pc := by
+  have h := word_writeReg rf r v 32
+  rw [if_neg (by omega)] at h
+  exact h
+
+theorem writeReg_preserves_sp (rf : RegisterFile) (r : RegName) (v : UInt64) :
+    (writeReg rf r v).sp = rf.sp := by
+  have h := word_writeReg rf r v 31
+  rw [if_neg (by omega)] at h
+  exact h
+
+theorem writeReg_preserves_pstate (rf : RegisterFile) (r : RegName) (v : UInt64) :
+    (writeReg rf r v).pstate = rf.pstate := by
+  have h := word_writeReg rf r v 33
+  rw [if_neg (by omega)] at h
+  exact h
+
+theorem writeReg_preserves_tpidr (rf : RegisterFile) (r : RegName) (v : UInt64) :
+    (writeReg rf r v).tpidr = rf.tpidr := by
+  have h := word_writeReg rf r v 34
+  rw [if_neg (by omega)] at h
+  exact h
+
+theorem writeMem_preserves_regs (ms : MachineState) (addr : PAddr) (value : UInt8) :
+    (writeMem ms addr value).regs = ms.regs := rfl
+
+theorem writeMem_preserves_timer (ms : MachineState) (addr : PAddr) (value : UInt8) :
+    (writeMem ms addr value).timer = ms.timer := rfl
+
+theorem setPC_preserves_memory (ms : MachineState) (pc : UInt64) :
+    (setPC ms pc).memory = ms.memory := rfl
+
+theorem setPC_preserves_timer (ms : MachineState) (pc : UInt64) :
+    (setPC ms pc).timer = ms.timer := rfl
+
+theorem tick_preserves_regs (ms : MachineState) :
+    (tick ms).regs = ms.regs := rfl
+
+theorem tick_preserves_memory (ms : MachineState) :
+    (tick ms).memory = ms.memory := rfl
+
 theorem tick_timer_succ (ms : MachineState) :
     (tick ms).timer = ms.timer + 1 := rfl
 
 -- ============================================================================
 -- L-02/WS-E6: Default memory zero-initialization proofs
 -- ============================================================================
+
+/-- L-02/WS-E6: Default memory returns zero for all addresses.
+This formalizes the zero-initialization assumption documented on `Memory`. -/
+theorem default_memory_returns_zero (addr : PAddr) :
+    (default : MachineState).memory addr = 0 := rfl
 
 /-- L-02/WS-E6: Default register file has PC = 0.
 Combined with zero memory, this ensures the boot entry point is deterministic. -/
@@ -2111,6 +2351,35 @@ theorem zeroMemoryRange_establishes_memoryZeroed
   split
   · rfl
   · rename_i h; exact absurd ⟨hGe, hLt⟩ h
+
+/-- S6-C: `zeroMemoryRange` does not modify memory outside the zeroed range. -/
+theorem zeroMemoryRange_frame
+    (ms : MachineState) (base : PAddr) (size : Nat) (addr : PAddr)
+    (hOut : ¬(base.toNat ≤ addr.toNat ∧ addr.toNat < base.toNat + size)) :
+    (zeroMemoryRange ms base size).memory addr = ms.memory addr := by
+  simp only [zeroMemoryRange]
+  split
+  · rename_i h; exact absurd h hOut
+  · rfl
+
+/-- S6-C: `zeroMemoryRange` preserves register state. -/
+theorem zeroMemoryRange_preserves_regs
+    (ms : MachineState) (base : PAddr) (size : Nat) :
+    (zeroMemoryRange ms base size).regs = ms.regs := rfl
+
+/-- S6-C: `zeroMemoryRange` preserves timer state. -/
+theorem zeroMemoryRange_preserves_timer
+    (ms : MachineState) (base : PAddr) (size : Nat) :
+    (zeroMemoryRange ms base size).timer = ms.timer := rfl
+
+/-- S6-C: Zero-size scrub is a no-op (memory function unchanged). -/
+theorem zeroMemoryRange_zero_size_memory
+    (ms : MachineState) (base : PAddr) (addr : PAddr) :
+    (zeroMemoryRange ms base 0).memory addr = ms.memory addr := by
+  simp only [zeroMemoryRange]
+  split
+  · rename_i h; omega
+  · rfl
 
 /-- Whether the `n` bytes at `base, base + 1, …` all read zero.  A loop over the
 range's bytes that builds nothing. -/
@@ -2203,6 +2472,32 @@ def writeSystemRegister (ms : MachineState) (idx : SystemRegisterIndex)
     | .mair_el1  => { sr with mair_el1 := val }
     | .vbar_el1  => { sr with vbar_el1 := val }
   { ms with systemRegisters := sr' }
+
+/-- AG3-G: System register writes don't modify the object store or scheduler.
+    Frame lemma (a): preserves objects. Since MachineState doesn't contain
+    objects, this is expressed as preserving all non-systemRegisters fields. -/
+theorem writeSystemRegister_preserves_regs (ms : MachineState)
+    (idx : SystemRegisterIndex) (val : UInt64) :
+    (writeSystemRegister ms idx val).regs = ms.regs := by
+  cases idx <;> rfl
+
+/-- AG3-G: System register writes don't modify memory. -/
+theorem writeSystemRegister_preserves_memory (ms : MachineState)
+    (idx : SystemRegisterIndex) (val : UInt64) :
+    (writeSystemRegister ms idx val).memory = ms.memory := by
+  cases idx <;> rfl
+
+/-- AG3-G: System register writes don't modify the timer. -/
+theorem writeSystemRegister_preserves_timer (ms : MachineState)
+    (idx : SystemRegisterIndex) (val : UInt64) :
+    (writeSystemRegister ms idx val).timer = ms.timer := by
+  cases idx <;> rfl
+
+/-- AG3-G: Read-after-write returns the written value. -/
+theorem readSystemRegister_writeSystemRegister_eq (ms : MachineState)
+    (idx : SystemRegisterIndex) (val : UInt64) :
+    readSystemRegister (writeSystemRegister ms idx val) idx = val := by
+  cases idx <;> rfl
 
 /-- H3-prep: Platform-declared machine configuration parameters.
 

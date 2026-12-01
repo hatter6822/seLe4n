@@ -996,6 +996,43 @@ theorem replyRecvDonationCores_eq_home_of_completes {ctx : LabelingContext}
   rw [hT]
   simp only [hE, hc, ↓reduceIte]
 
+/-- **The reply-receive's donated context is in its object-domain footprint**:
+the context the completion's donation writes (`signalDonationContext?`, read on
+the state the completion hands it) is the context the receiver's bound
+notification names on the entry state (`boundSignalDonationContext?` with its
+guard read after the reply), which the footprint locks.  The reply creates,
+deletes and rewrites no notification (`notificationsAndBindingsKept`), and the
+consumption and the badge frame keep every notification's context word
+(`completeSignalArm_donationPre_ntfnContexts`). -/
+theorem replyRecvDonationContext_superset {ctx : LabelingContext}
+    {tid prevCaller : SeLe4n.ThreadId} {mi : MessageInfo} {regs : Array SeLe4n.RegValue}
+    {msg : IpcMessage} {grant : Bool} {c : CoreId} {st st1 st2 : SystemState}
+    {badge : SeLe4n.Badge} {s : SeLe4n.SchedContextId} (hObjInv : st.objects.invExt)
+    (hR : replyTransferOnCoreChecked ctx tid prevCaller mi regs msg grant c st = .ok ((), st1))
+    (hSig : receiveCompletesSignal ctx st1 tid = true)
+    (hW : notificationWaitCrossCoreDispatchChecked ctx (receiverBoundNotification st1 tid) tid c
+      st1 = (st2, .ok (some badge)))
+    (hD : signalDonationContext? (Architecture.writeReturnFrameToTcb st2 tid
+      (Architecture.badgeReturnFrame st2 tid badge)) (receiverBoundNotification st1 tid) tid
+        = some s) :
+    Concurrency.boundSignalDonationContext? st tid true = some s := by
+  have hK := notificationsAndBindingsKept.of_replyTransferOnCoreChecked hObjInv hR
+  have hObj1 := replyTransferOnCoreChecked_objects_invExt hObjInv hR
+  have hA := (ntfnContextsAgree.of_notificationsAndBindingsKept hK).trans
+    (completeSignalArm_donationPre_ntfnContexts hObj1
+      (notificationWaitCrossCoreDispatchChecked_ok_inner hW))
+  have hN := notificationContext?_of_signalDonationContext? hD
+  rw [notificationContext?_congr hA] at hN
+  obtain ⟨t, t1, hT, hT1, hE, hc⟩ := replyRecv_boundCode_of_completes hK hSig
+  unfold Concurrency.boundSignalDonationContext? Concurrency.receiverBoundNotification?
+  rw [hT]
+  unfold receiverBoundNotification at hN
+  rw [hT1] at hN
+  obtain ⟨k, hk⟩ := Nat.exists_eq_succ_of_ne_zero hc
+  simp only [Option.bind_some, TCB.boundNotification, hE, hk, SeLe4n.ObjId.ofOptCode,
+    ↓reduceIte] at hN ⊢
+  exact hN
+
 /-- The held pop keeps every notification and every binding code: it writes a
 context, the replies and one thread's scheduling-context binding. -/
 theorem notificationsAndBindingsKept_of_keepDonatedSchedContextResolved

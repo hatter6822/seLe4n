@@ -311,6 +311,11 @@ enumeration. -/
 theorem smpPhaseTheoremManifest_covers_all :
     SmpCompletionPhase.all.all (fun p => (smpPhaseEntry? p).isSome) := by decide
 
+/-- Every phase has an entry, in `∀` form. -/
+theorem smpPhaseTheoremManifest_covers (p : SmpCompletionPhase) :
+    (smpPhaseEntry? p).isSome := by
+  cases p <;> decide
+
 /-- No phase is registered twice, so no phase's theorems are double-counted. -/
 theorem smpPhaseTheoremManifest_phases_nodup :
     (smpPhaseTheoremManifest.map (·.phase)).Nodup := by decide

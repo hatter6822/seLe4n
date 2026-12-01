@@ -646,6 +646,9 @@ theorem receiveCompleteTcb_eq_slots (msg : IpcMessage) :
 
 theorem receiveReadyTcb_eq_slots : receiveReadyTcb = clearMessageSlots ∘ ipcReadyTcb := rfl
 
+theorem holdMessage_clearMessageSlots (msg : IpcMessage) :
+    holdMessage msg ∘ clearMessageSlots = receiveCompleteSlots msg := rfl
+
 /-- `storeSendRendezvous` with the receiver woken holding no message. -/
 @[noinline] def storeSendRendezvousReady (st : SystemState) (endpointId : SeLe4n.ObjId)
     (head : SeLe4n.ThreadId) (nextCode : Nat) : SystemState :=

@@ -1361,6 +1361,39 @@ theorem keeps {st st' : SystemState} (h : finaliseWrite st st') {oid : SeLe4n.Ob
   · rw [e]; exact hO
   · rw [hO] at hp; cases hp; exact absurd hw hN
 
+/-- …and an object present after a finalisation that it may not write was there
+before it. -/
+theorem keeps' {st st' : SystemState} (h : finaliseWrite st st') {oid : SeLe4n.ObjId}
+    {o : KernelObject} (hO : st'.objects[oid]? = some o) (hN : ¬ finaliseWritable o) :
+    st.objects[oid]? = some o := by
+  rcases h oid with e | ⟨pre, post, hp, hq, ht, -, -, hw⟩
+  · rw [← e]; exact hO
+  · rw [hO] at hq; cases hq
+    exact absurd (by unfold finaliseWritable; rw [ht]; exact hw) hN
+
+/-- **The finalisation writes no VSpace root.** -/
+theorem roots_iff {st st' : SystemState} (h : finaliseWrite st st') (oid : SeLe4n.ObjId)
+    (r : VSpaceRoot) :
+    st'.objects[oid]? = some (.vspaceRoot r) ↔ st.objects[oid]? = some (.vspaceRoot r) := by
+  have hN : ¬ finaliseWritable (.vspaceRoot r) := fun hw => hw.not_vspaceRoot rfl
+  exact ⟨fun hO => h.keeps' hO hN, fun hO => h.keeps hO hN⟩
+
+/-- **A write that keeps the kinds and every object it may not write is a
+finalisation write.** -/
+theorem of_kind_keeps {st st' : SystemState} (hK : kindPreservingWrite st st')
+    (hT : ∀ (oid : SeLe4n.ObjId) (o : KernelObject), st.objects[oid]? = some o →
+      ¬ finaliseWritable o → st'.objects[oid]? = some o)
+    (hH : ∀ (oid : SeLe4n.ObjId), schedContextStackHead? st'.objects[oid]? =
+      schedContextStackHead? st.objects[oid]?) :
+    finaliseWrite st st' := by
+  intro oid
+  rcases hK oid with e | ⟨pre, post, hp, hq, ht, -, hs, -⟩
+  · exact Or.inl e
+  · by_cases hw : finaliseWritable pre
+    · have := hH oid; rw [hp, hq] at this
+      exact Or.inr ⟨pre, post, hp, hq, ht, hs, this, hw⟩
+    · exact Or.inl ((hT oid pre hp hw).trans hp.symm)
+
 /-- **A store of a finalisation-writable object's like at its own key.** -/
 theorem of_insert {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObject}
     (hInv : st.objects.invExt) (hO : st'.objects = st.objects.insert k o')
@@ -1491,6 +1524,17 @@ theorem asidTable {st st' : SystemState} (h : FinaliseFrame st st') :
     st'.asidTable = st.asidTable := h.rest.asidTable
 
 theorem cdt {st st' : SystemState} (h : FinaliseFrame st st') : st'.cdt = st.cdt := h.rest.cdt
+
+/-- **The finalisation keeps every slot's capability**: it writes no CNode, and
+a thread it writes keeps its space slots. -/
+theorem slotCapAt {st st' : SystemState} (h : FinaliseFrame st st') (r : SlotRef) :
+    st'.slotCapAt r = st.slotCapAt r := by
+  rw [SystemState.slotCapAt_eq_bind, SystemState.slotCapAt_eq_bind]
+  rcases h.write r.cnode with e | ⟨pre, post, hp, hq, ht, hs, -, hw⟩
+  · rw [e]
+  · rw [hp, hq]
+    simp only [Option.bind_some,
+      (KernelObject.slots_eq_of_tcbSlots ht (ht ▸ hw.not_cnode) hs).1]
 
 /-- **The finalisation keeps every untyped record.** -/
 theorem getUntyped? {st st' : SystemState} (h : FinaliseFrame st st') :
@@ -3373,6 +3417,14 @@ theorem revokeService_back {sid : ServiceId} {st st' : SystemState}
   rcases (revokeService_serviceRecordRewrite h).lookup hInv k with e | ⟨ep, c, h0, h1⟩
   · rw [← e]; exact ho
   · rw [h1] at ho; cases ho; exact absurd rfl (hN _)
+
+theorem revokeService_fwd {sid : ServiceId} {st st' : SystemState}
+    (h : revokeService sid st = .ok ((), st')) (hInv : st.objects.invExt)
+    {k : SeLe4n.ObjId} {o : KernelObject} (ho : st.objects[k]? = some o)
+    (hN : ∀ ep, o ≠ .endpoint ep) : st'.objects[k]? = some o := by
+  rcases (revokeService_serviceRecordRewrite h).lookup hInv k with e | ⟨ep, c, h0, h1⟩
+  · rw [e]; exact ho
+  · rw [h0] at ho; cases ho; exact absurd rfl (hN _)
 
 /-- ...so it keeps every thread. -/
 theorem revokeService_getTcb? {sid : ServiceId} {st st' : SystemState}

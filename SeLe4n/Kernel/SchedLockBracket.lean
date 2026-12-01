@@ -179,6 +179,27 @@ theorem declaredLockSetForReschedule_invalid_core (coreId : UInt64) (st : System
   rw [dif_neg h]
   rfl
 
+/-- **WS-RR RR7.39 (the revalidation is trivial here, and that is a theorem)**:
+a scheduler entry's footprint does not depend on the state.
+
+Stated rather than left implicit, because the bracket's guard has two conjuncts
+and a reader is entitled to know which one is doing the work.  A syscall's
+footprint is resolved through a capability the pre-state holds, so its
+re-resolution can genuinely differ; a scheduler entry's is a function of the
+executing core alone, so the growing phase cannot move it.  What the guard
+decides here is the *other* conjunct — whether the footprint was granted or the
+growing phase merely queued on a contended member. -/
+theorem declaredLockSetForTimerTick_state_independent (coreId : UInt64)
+    (st₁ st₂ : SystemState) :
+    declaredLockSetForTimerTick coreId st₁
+      = declaredLockSetForTimerTick coreId st₂ := rfl
+
+/-- **WS-RR RR7.39**: likewise for the reschedule footprint. -/
+theorem declaredLockSetForReschedule_state_independent (coreId : UInt64)
+    (st₁ st₂ : SystemState) :
+    declaredLockSetForReschedule coreId st₁
+      = declaredLockSetForReschedule coreId st₂ := rfl
+
 -- ============================================================================
 -- §3  What the footprint must cover
 -- ============================================================================
@@ -549,5 +570,32 @@ theorem timerTickBracket_run (coreId : UInt64) (st : SystemState) :
 /-- **WS-LS LS2.2**: likewise for the reschedule entry. -/
 theorem rescheduleBracket_run (coreId : UInt64) (st : SystemState) :
     (rescheduleBracket coreId).run st = ((), perCoreRescheduleStep st coreId) := rfl
+
+/-- **WS-LS LS2.2**: on the proven path a valid core's tick advances the ghost
+table by the complete timer footprint and hands it back — the whole trace of
+the bracket, with the step's kernel half unchanged by it. -/
+theorem timerTickBracket_runGhost_locks (coreId : UInt64) (c : CoreId)
+    (s : Concurrency.LockedSystemState) (h : coreId.toNat < numCores) :
+    ((timerTickBracket coreId).runGhost c s).2.locks =
+      Concurrency.LockState.bracket c
+        ⟨timerTickOnCoreCompleteLockSet ⟨coreId.toNat, h⟩,
+          timerTickOnCoreCompleteLockSet_keys_nodup _⟩ s.locks := by
+  rw [BracketSpec.runGhost_locks]
+  show Concurrency.LockState.bracketDeclared c (declaredLockSetForTimerTick coreId s.kernel)
+    s.locks = _
+  rw [declaredLockSetForTimerTick_resolves coreId s.kernel h,
+    Concurrency.LockState.bracketDeclared_some]
+
+/-- **WS-LS LS2.2**: an out-of-range core id declares nothing, so the proven
+path leaves the ghost table alone — the fail-closed condition
+`perCoreTimerTickStep_invalid_core` reports on the step, read at the table. -/
+theorem timerTickBracket_runGhost_locks_invalid_core (coreId : UInt64) (c : CoreId)
+    (s : Concurrency.LockedSystemState) (h : ¬ coreId.toNat < numCores) :
+    ((timerTickBracket coreId).runGhost c s).2.locks = s.locks := by
+  rw [BracketSpec.runGhost_locks]
+  show Concurrency.LockState.bracketDeclared c (declaredLockSetForTimerTick coreId s.kernel)
+    s.locks = _
+  rw [declaredLockSetForTimerTick_invalid_core coreId s.kernel h,
+    Concurrency.LockState.bracketDeclared_none]
 
 end SeLe4n.Kernel

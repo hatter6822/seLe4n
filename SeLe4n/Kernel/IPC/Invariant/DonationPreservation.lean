@@ -2127,6 +2127,26 @@ theorem ipcInvariantFull_runEnqueueOnCore (S : SystemState) (c : CoreId)
   · exact ipcInvariantFull_runEnqueueAdmitted S c t p h0
   · exact h0
 
+/-- WS-RR RR3.12: `replyDonationReturn?` reads only the thread's
+`schedContextBinding`, so it agrees between two states whose TCB at that thread
+carries the same binding.
+
+The non-reservedness the second state's lookup needs comes from the first state's
+successful one — `lookupTcb`'s guard is a property of the tid, not of the state.
+This is what carries a *pre*-state donation-return fact across the reply that
+precedes the return in the composite reply transitions. -/
+theorem replyDonationReturn?_eq_of_binding_agree
+    {st st' : SystemState} {t : SeLe4n.ThreadId} {tcb tcb' : TCB}
+    (h : lookupTcb st t = some tcb)
+    (h' : st'.objects[t.toObjId]? = some (.tcb tcb'))
+    (hB : tcb'.schedContextBinding = tcb.schedContextBinding) :
+    replyDonationReturn? st' t = replyDonationReturn? st t := by
+  have h'' : lookupTcb st' t = some tcb' :=
+    lookupTcb_of_objects_of_not_reserved st' t tcb' h' (lookupTcb_some_not_reserved st t tcb h)
+  unfold replyDonationReturn?
+  rw [h, h'']
+  simp only [hB]
+
 /-- WS-RR RR2.6: `applyReplyDonation` preserves the object store's extended
 invariant — the return through `returnDonatedSchedContext`, the deschedule
 through `removeRunnable`, which writes no object. -/
@@ -2145,17 +2165,6 @@ theorem applyReplyDonation_preserves_objects_invExt
         targetVtid.val hObjInv newOwner? hR)
   · exact keepDonatedSchedContext_objects_invExt hObjInv hK
 
-
--- ============================================================================
--- §8  WS-RR RR2.6 — the cross-core priority-inheritance chain walk
--- ============================================================================
---
--- Moved here from the staged `IPC/CrossCore/DispatchInvariant.lean` during the
--- RR2 closure audit: nothing in these three theorems reads a staged surface —
--- the boost is `Scheduler/PriorityInheritance/Propagate.lean` and the driver is
--- §2's `ipcInvariantFull_of_tcbFieldUpdate` — so staging them was pinning
--- production-provable facts behind an import they never used.  Both dispatch
--- chains (`.call`, staged; `.reply`, production) end on this walk.
 
 -- ============================================================================
 -- §8  WS-RR RR2.6 — the cross-core priority-inheritance chain walk
@@ -3652,10 +3661,6 @@ theorem cancelledMiddleCaller_severs_at_cut
     returnDonatedSchedContext_getTcb?_char st st' serverTid scId originalOwner hObjInv hNe
       none hPopNone
   exact ⟨rfl, ⟨ownerTcb, hPre, by simpa [donationReturnBinding] using hPost⟩, hOther⟩
-
--- ============================================================================
--- WS-OD OD6.1 — the theorem the workstream exists to make true
--- ============================================================================
 
 -- ============================================================================
 -- WS-OD OD6.1 — the theorem the workstream exists to make true

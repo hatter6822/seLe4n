@@ -89,6 +89,12 @@ def syncExceptionClassTag : SynchronousExceptionClass → UInt32
   | .kernelAbort   => 6
   | .fpAccess      => 7
 
+/-- WS-RR RR4.25: the tags are pairwise distinct, so the Rust router's match
+on them is a total, unambiguous decoding of the Lean classification. -/
+theorem syncExceptionClassTag_injective (a b : SynchronousExceptionClass)
+    (h : syncExceptionClassTag a = syncExceptionClassTag b) : a = b := by
+  cases a <;> cases b <;> first | rfl | (exact absurd h (by decide))
+
 /-- WS-RR RR4.25 (**the export**): classify an `ESR_EL1` value.
 
 The Rust trap handler calls this on the hardware target rather than running
@@ -112,6 +118,12 @@ marker that a refactor cannot quietly replace the body with a second table. -/
 theorem classifySynchronousExceptionExport_def (esr : UInt64) :
     classifySynchronousExceptionExport esr =
       syncExceptionClassTag (classifySynchronousExceptionOfEsr esr) := rfl
+
+/-- The export classifies as the context form does on any context carrying the
+word: the routing decision and the delivery agree. -/
+theorem classifySynchronousExceptionExport_eq_context (ectx : ExceptionContext) :
+    classifySynchronousExceptionExport ectx.esr =
+      syncExceptionClassTag (classifySynchronousException ectx) := rfl
 
 /-- WS-RR RR4.25: classification reads the ESR alone — the other three
 syndrome words the export does not receive cannot change the answer, which is
@@ -268,6 +280,12 @@ its `ELR_EL1` replaced by the `SVC`'s own address (`Platform.FFI.svcFaultIP`),
 so the fault's restart PC is seL4's `FaultIP`. -/
 def unknownSyscallContext (ectx : ExceptionContext) : ExceptionContext :=
   { ectx with elr := Platform.FFI.svcFaultIP ectx.elr }
+
+theorem unknownSyscallContext_elr (ectx : ExceptionContext) :
+    (unknownSyscallContext ectx).elr = Platform.FFI.svcFaultIP ectx.elr := rfl
+
+theorem unknownSyscallContext_spsr (ectx : ExceptionContext) :
+    (unknownSyscallContext ectx).spsr = ectx.spsr := rfl
 
 /-- Review round (PR #887): **the unknown-syscall step.**  The syscall
 prefilter (`dispatch_svc`) rejects a syscall number outside `SyscallId`
@@ -699,6 +717,16 @@ crosses the commit with the tag and the loaded context, never an outcome. -/
 def applyFpAccessTag (tag : UInt8) (ctx : FpContext) : BaseIO Unit :=
   if tag == 2 then Platform.FFI.loadFpContext ctx else pure ()
 
+theorem applyFpAccessOutcome_ofTag (tag : UInt8) (ctx : FpContext) :
+    applyFpAccessOutcome (Architecture.FpAccessOutcome.ofTag tag ctx) = applyFpAccessTag tag ctx := by
+  unfold Architecture.FpAccessOutcome.ofTag applyFpAccessTag
+  by_cases h2 : (tag == 2) = true
+  · simp only [h2, if_true]; rfl
+  · simp only [h2, Bool.false_eq_true, if_false]
+    by_cases h1 : (tag == 1) = true
+    · simp only [h1, if_true]; rfl
+    · simp only [h1, Bool.false_eq_true, if_false]; rfl
+
 /-- WS-ZA ZA6.31: **the FP/SIMD step is its tag, its loaded context and its
 state** on the core the raw id names (`Architecture.fpAccessOnCore_eq_tagged`):
 what the entry crosses the commit with is the specification's outcome. -/
@@ -770,6 +798,37 @@ def fpAccessEntry (coreId : UInt64) : BaseIO Unit :=
     Platform.FFI.restoreTrapFrameParts kind context tableBase asid
     Concurrency.recordCommittedCurrentThreadHw (some (c, SeLe4n.ThreadId.ofOptCode code))
 
+/-- **WS-BP BP7.9** structural marker: the FP/SIMD access entry is the frame
+save, the owner capture, the lazy switch, the load it answers and the restore —
+pinned so a refactor that loads before committing, or restores without the
+switch, fails here.  Since WS-ZA ZA6.31 it also pins the one decode of the core
+id and the words the commit hands back. -/
+theorem fpAccessEntry_def (coreId : UInt64) :
+    fpAccessEntry coreId =
+      (        match Concurrency.coreIdOfUInt64? coreId with
+        | none => pure ()
+        | some c => do
+          let frame ← Platform.FFI.ffiTrapContext
+          let live ← Concurrency.captureOwnedFp coreId
+          let (tag, ctx, raised, kind, context, tableBase, asid, code) ←
+            Platform.FFI.modifyGetKernelState (fun st0 =>
+              let st := Architecture.saveCapturedTrapFrame st0 c frame
+              let tag := Architecture.fpAccessTagOnCore st c live
+              let switched := Architecture.fpAccessStateOnCore st c live
+              let ctx := Architecture.fpLoadedContext switched c
+              let mid := PriorityInheritance.dispatchVacatedCore switched c
+              let pending := mid.scheduler.reschedulePending
+              let post := activateThreadOnCore (PriorityInheritance.settleResidencyOnCore mid c) c
+              ((tag, ctx, pending.raised post.scheduler.reschedulePending,
+                Architecture.restoreCommitKindOnCore post c, Architecture.restoreContextOnCore post c,
+                Architecture.restoreTableBaseOnCore post c, Architecture.restoreAsidOnCore post c,
+                post.scheduler.currentCode.get c), post))
+          applyFpAccessTag tag ctx
+          Concurrency.fireRaisedReschedules raised
+          Concurrency.releaseSwitchedFpOwnerOnCore c
+          Platform.FFI.restoreTrapFrameParts kind context tableBase asid
+          Concurrency.recordCommittedCurrentThreadHw (some (c, SeLe4n.ThreadId.ofOptCode code))) := rfl
+
 /-- WS-ZA ZA6.31: **the state the FP/SIMD access entry writes back is the one
 its carries are stated over** — the entry decodes the raw core id once and runs
 the per-core forms, which on the core the id names are the raw-id composition
@@ -785,6 +844,23 @@ theorem fpAccessEntryCommitted_eq (st0 : SystemState) (coreId : UInt64) (c : Cor
         coreId) coreId := by
   simp only [Concurrency.saveCapturedTrapFrameAt, PriorityInheritance.settleResidencyAt,
     activateThreadAt, hc, fpAccessEntryStep_eq_tagged _ coreId c live hc]
+
+/-- **WS-BP BP7.9**: on a core that runs a thread, the FP/SIMD access schedules
+nothing — the step commits no scheduler change, so the core resumes the thread
+that trapped.  (Until `v0.36.40` this was stated for every core, and held only
+because a vacated core was left resuming nothing — see the next theorem.) -/
+theorem fpAccessEntryStep_scheduler (st : SystemState) (coreId : UInt64)
+    (live : Option FpContext) (c : CoreId) (tid : SeLe4n.ThreadId)
+    (hC : Concurrency.coreIdOfUInt64? coreId = some c)
+    (hCur : st.scheduler.currentOnCore c = some tid) :
+    (fpAccessEntryStep st coreId live).2.scheduler = st.scheduler := by
+  unfold fpAccessEntryStep
+  rw [hC]
+  dsimp only
+  have hS := Architecture.fpAccessOnCore_scheduler st c live
+  rw [PriorityInheritance.dispatchVacatedCore_of_current _ c tid
+    (by rw [hS]; exact hCur)]
+  exact hS
 
 /-- **`v0.36.40`**: on a core another core vacated, the FP/SIMD access
 dispatches the core's reschedule — the committed state is the reschedule's, so
@@ -803,6 +879,89 @@ theorem fpAccessEntryStep_vacated (st st' : SystemState) (coreId : UInt64)
     simp [Architecture.fpAccessOnCore, hVac]
   rw [hInert]
   exact PriorityInheritance.dispatchVacatedCore_of_vacated st st' c hVac hR
+
+/-- WS-RR RR4.23 structural marker: `faultEntry` unfolds to the atomic commit
+of the verified step followed by the SGI firing.
+
+Pins the entry's body shape so a refactor that drops the state commit, drops
+the SGI firing, drops the labeling-context read that makes the delivery
+flow-checked, drops the **WS-RR RR7.26** HAL current-thread record, or inserts
+a side effect the verified step does not describe breaks this marker at
+elaboration.  Combined with the `@[export]` attribute (which the Rust
+`lean_handle_fault` extern resolves against) and the `build.rs` trap-path
+scanner, the seam cannot regress silently — the discipline the timer and
+`.reschedule` entries already carry.
+
+The record matters here even though the trap layer halts after a delivered
+fault on a core with no restore staged: the delivery *vacates* this core, so leaving the HAL
+mirror naming the faulted thread would be a stale name pointing at a
+descheduled frame — exactly what RR7.26's clear-on-vacate exists to prevent.
+
+**`v0.36.47` audit**: the marker also pins that the entry reads the frame
+**once** — the window and the exception context are `faultEntryFrame?`'s
+decode of the one captured context, and the `none` arm commits nothing.
+
+**WS-ZA ZA6.31**: and that the core id is decoded once and the commit hands
+back words — the raised flags, the restore target's parts, the current-thread
+code and the two ledgers. -/
+theorem faultEntry_def (coreId esr far : UInt64) :
+    faultEntry coreId esr far =
+      (        match Concurrency.coreIdOfUInt64? coreId with
+        | none => pure ()
+        | some c => do
+          let lctx ← Platform.FFI.getKernelLabelingContext
+          match faultEntryFrame? esr far (← Platform.FFI.ffiTrapContext) with
+          | none => pure ()
+          | some (frame, ectx, w) =>
+            let (raised, kind, context, tableBase, asid, code, writes, icache) ←
+              Platform.FFI.modifyGetKernelState (fun st0 =>
+                let st := Architecture.saveCapturedTrapFrame st0 c (some frame)
+                let pending0 := reschedulePendingSnapshot st
+                let mid := faultEntryStepState lctx st ectx w coreId
+                let pending := mid.scheduler.reschedulePending
+                let post := activateThreadOnCore (PriorityInheritance.settleResidencyOnCore mid c) c
+                (((pending0.raised pending).union (pending.raised post.scheduler.reschedulePending),
+                  Architecture.restoreCommitKindOnCore post c, Architecture.restoreContextOnCore post c,
+                  Architecture.restoreTableBaseOnCore post c, Architecture.restoreAsidOnCore post c,
+                  post.scheduler.currentCode.get c, post.drainedPhysicalWrites,
+                  post.pendingIcacheMaintenance),
+                  Architecture.clearIcacheMaintenance (Architecture.clearPhysicalWrites post)))
+            Platform.FFI.completePhysicalWrites writes
+            Concurrency.fireRaisedReschedules raised
+            Platform.FFI.completeIcacheMaintenance icache
+            Concurrency.releaseSwitchedFpOwnerOnCore c
+            Platform.FFI.restoreTrapFrameParts kind context tableBase asid
+            Concurrency.recordCommittedCurrentThreadHw (some (c, SeLe4n.ThreadId.ofOptCode code))) := rfl
+
+/-- The same marker for the unknown-syscall seam. -/
+theorem unknownSyscallEntry_def (coreId esr far : UInt64) :
+    unknownSyscallEntry coreId esr far =
+      (        match Concurrency.coreIdOfUInt64? coreId with
+        | none => pure ()
+        | some c => do
+          let lctx ← Platform.FFI.getKernelLabelingContext
+          match faultEntryFrame? esr far (← Platform.FFI.ffiTrapContext) with
+          | none => pure ()
+          | some (frame, ectx, w) =>
+            let (raised, kind, context, tableBase, asid, code, writes, icache) ←
+              Platform.FFI.modifyGetKernelState (fun st0 =>
+                let st := Architecture.saveCapturedSyscallFrame st0 c (some frame)
+                let pending0 := reschedulePendingSnapshot st
+                let mid := unknownSyscallEntryStepState lctx st ectx w coreId
+                let pending := mid.scheduler.reschedulePending
+                let post := activateThreadOnCore (PriorityInheritance.settleResidencyOnCore mid c) c
+                (((pending0.raised pending).union (pending.raised post.scheduler.reschedulePending),
+                  Architecture.restoreCommitKindOnCore post c, Architecture.restoreContextOnCore post c,
+                  Architecture.restoreTableBaseOnCore post c, Architecture.restoreAsidOnCore post c,
+                  post.scheduler.currentCode.get c, post.drainedPhysicalWrites,
+                  post.pendingIcacheMaintenance),
+                  Architecture.clearIcacheMaintenance (Architecture.clearPhysicalWrites post)))
+            Platform.FFI.completePhysicalWrites writes
+            Concurrency.fireRaisedReschedules raised
+            Platform.FFI.completeIcacheMaintenance icache
+            Concurrency.releaseSwitchedFpOwnerOnCore c
+            Platform.FFI.restoreTrapFrameParts kind context tableBase asid
+            Concurrency.recordCommittedCurrentThreadHw (some (c, SeLe4n.ThreadId.ofOptCode code))) := rfl
 
 /-- WS-ZA ZA6.31: **the state the fault entry writes back is the one its
 carries are stated over.**  The entry decodes the raw core id once and runs
@@ -825,6 +984,16 @@ theorem faultEntryCommitted_eq (lctx : LabelingContext) (st0 : SystemState) (cor
   simp only [Concurrency.saveCapturedTrapFrameAt, PriorityInheritance.settleResidencyAt,
     activateThreadAt, hc]
 
+/-- …and the word of flags it fires from names the specification's SGIs: the
+step's list is the flags the step raised (`faultEntryStep_eq_state`), and the
+residency settle's are the second half of the union. -/
+theorem faultEntry_sgis_eq_raised (lctx : LabelingContext) (st : SystemState)
+    (ectx : ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64) :
+    (faultEntryStep lctx st ectx w coreId).1 =
+      sgisOfRaised ((reschedulePendingSnapshot st).raised
+        (faultEntryStepState lctx st ectx w coreId).scheduler.reschedulePending) := by
+  rw [faultEntryStep_eq_state]; rfl
+
 /-- The same two facts for the unknown-syscall entry, whose save rewinds a
 vacated core's frame to the `SVC`. -/
 theorem unknownSyscallEntryCommitted_eq (lctx : LabelingContext) (st0 : SystemState)
@@ -842,6 +1011,13 @@ theorem unknownSyscallEntryCommitted_eq (lctx : LabelingContext) (st0 : SystemSt
   rw [unknownSyscallEntryStep_eq_state]
   simp only [Concurrency.saveCapturedSyscallFrameAt, PriorityInheritance.settleResidencyAt,
     activateThreadAt, hc]
+
+theorem unknownSyscallEntry_sgis_eq_raised (lctx : LabelingContext) (st : SystemState)
+    (ectx : ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64) :
+    (unknownSyscallEntryStep lctx st ectx w coreId).1 =
+      sgisOfRaised ((reschedulePendingSnapshot st).raised
+        (unknownSyscallEntryStepState lctx st ectx w coreId).scheduler.reschedulePending) := by
+  rw [unknownSyscallEntryStep_eq_state]; rfl
 
 /-- The shared delivery inherits the progress guarantee: whatever it commits,
 the thread that was current on `c` is not dispatchable there afterwards.

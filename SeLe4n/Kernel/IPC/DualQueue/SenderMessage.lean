@@ -250,6 +250,21 @@ def lookupExtraCaps (st : SystemState) (tcb : TCB) (count : Nat) :
     Except (SeLe4n.CPtr × LookupFault) (List (SlotRef × Option Capability)) :=
   lookupExtraCapsOf st tcb (senderExtraCapAddrs st tcb count).toList
 
+/-- A looked-up list has one entry per address. -/
+theorem lookupExtraCapsOf_length {st : SystemState} {tcb : TCB} :
+    ∀ {addrs : List SeLe4n.CPtr} {refs : List (SlotRef × Option Capability)},
+      lookupExtraCapsOf st tcb addrs = .ok refs → refs.length = addrs.length
+  | [], refs, h => by simp only [lookupExtraCapsOf, Except.ok.injEq] at h; subst h; rfl
+  | cptr :: rest, refs, h => by
+    unfold lookupExtraCapsOf at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · next refs' hR =>
+        simp only [Except.ok.injEq] at h; subst h
+        simp only [List.length_cons, lookupExtraCapsOf_length hR]
+
 /-- Each entry is the slot its address resolves to, and that slot's capability. -/
 theorem lookupExtraCapsOf_getElem? {st : SystemState} {tcb : TCB} :
     ∀ {addrs : List SeLe4n.CPtr} {refs : List (SlotRef × Option Capability)} {i : Nat}
@@ -462,6 +477,11 @@ theorem lookupExtraCaps_perCoreTlb (st : SystemState) (tcb : TCB) (n : Nat)
     from rfl]
   exact lookupExtraCapsOf_congr { st with perCoreTlb := t } st (fun _ => rfl) (fun _ => rfl) tcb _
 
+theorem extraCapsLookupFault?_perCoreTlb (st : SystemState) (tcb : TCB) (n : Nat)
+    (t : Vector TlbState Concurrency.numCores) :
+    extraCapsLookupFault? { st with perCoreTlb := t } tcb n = extraCapsLookupFault? st tcb n := by
+  simp only [extraCapsLookupFault?, lookupExtraCaps_perCoreTlb]
+
 /-- **The extra-capability lookup failure a caller's invocation raises**
 (`extraCapsLookupFault?`), read from the caller's TCB on the state the gate
 runs on: the first of its `n` extra capabilities whose address does not
@@ -488,6 +508,12 @@ resolves. -/
     | some (.tcb tcb) => senderExtraCapAddr? st tcb i
     | _ => none
   else none
+
+/-- A message that names no extra capability names no address. -/
+theorem callerExtraCapAddr?_zero (st : SystemState) (tid : SeLe4n.ThreadId) (i : Nat) :
+    callerExtraCapAddr? st tid 0 i = none := by
+  unfold callerExtraCapAddr?
+  rw [Nat.zero_min, if_neg (Nat.not_lt_zero i)]
 
 /-- **Whether a caller's extra capabilities fail, in continuation form**
 (`callerExtraCapsFault?`, `callerExtraCapsFailK_eq`): `onFail` when one of the
@@ -747,6 +773,17 @@ def sendPayloadCapRequest (st : SystemState) (sender : SeLe4n.ThreadId) (tcb : T
     SendPayload → Option (Capability × Array SeLe4n.CPtr)
   | .frame _ g _ => senderFrameCapRequest st sender tcb g
   | .fault _ _ _ _ => none
+
+/-- WS-ZA ZA4.7: **both arrival orders deliver one message**: an ordinary send
+that blocks records its capability's badge and grant right (`TCB.setSendCap`),
+and the receive that takes it reads what the send to a waiting receiver
+delivers. -/
+theorem sendPayloadMessage_frame_eq_blockedSenderMessage (st : SystemState)
+    (sender : SeLe4n.ThreadId) (tcb : TCB) (badge : Option SeLe4n.Badge) (grant grantReply : Bool)
+    (hT : st.getTcb? sender = some tcb) :
+    blockedSenderMessageOf (tcb.setSendCap badge grant grantReply) (blockedSenderDecode st sender tcb) =
+      sendPayloadMessage st sender (.frame badge grant grantReply) := by
+  simp [blockedSenderMessageOf, sendPayloadMessage, senderFrameDecode, hT]
 
 /-- WS-ZA ZA4.7: and it is within the payload bound. -/
 theorem sendPayloadMessage_bounded (st : SystemState) (sender : SeLe4n.ThreadId)

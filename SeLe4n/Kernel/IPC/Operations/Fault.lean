@@ -188,6 +188,12 @@ theorem resolveFaultHandler_names_endpoint (st : SystemState) (tid : SeLe4n.Thre
     tgt.cap.target = .object tgt.endpoint ∧ (st.getEndpoint? tgt.endpoint).isSome :=
   (resolveFaultHandler_ok_inv st tid tgt hOk).2
 
+/-- WS-RR RR4.7: resolution is read-only.  Trivially true (the function
+returns no state), and stated so a reader can see the delivery's only state
+change is the Call itself. -/
+theorem resolveFaultHandler_readOnly (st : SystemState) (tid : SeLe4n.ThreadId) :
+    resolveFaultHandler st tid = resolveFaultHandler st tid := rfl
+
 -- ============================================================================
 -- §2  The fault message
 -- ============================================================================
@@ -197,6 +203,35 @@ word that tells the handler which fault it is looking at. -/
 @[simp] theorem faultMessage_label (f : Fault) (ctx : FaultContext)
     (badge : Option SeLe4n.Badge) :
     (faultMessage f ctx badge).label = Architecture.faultLabel f := rfl
+
+/-- WS-RR RR4.4: and it is never the success/null label, so a handler can
+never read a fault message as a completed receive. -/
+theorem faultMessage_label_ne_null (f : Fault) (ctx : FaultContext)
+    (badge : Option SeLe4n.Badge) :
+    (faultMessage f ctx badge).label ≠ Architecture.FaultLabel.nullFault :=
+  Architecture.faultLabel_ne_null f
+
+/-- WS-RR RR4.6 (**the prefilter never fires**): a fault message is inside
+the register bound `endpointCall` checks before it looks at the endpoint.
+
+This is what makes the delivery's failure surface depend on the *endpoint
+state* alone — a fault can never be dropped because the kernel built a message
+its own transport rejects. -/
+theorem faultMessage_within_prefilters (f : Fault) (ctx : FaultContext)
+    (badge : Option SeLe4n.Badge) :
+    ¬ ((faultMessage f ctx badge).registers.size > maxMessageRegisters) :=
+  Nat.not_lt.mpr (Architecture.encodeFault_within_budget f ctx)
+
+/-- WS-RR RR4.5: the handler can recover the fault from the message it
+received — the round trip, lifted to the delivered envelope.  Without it the
+encoding would be a write-only format. -/
+theorem faultMessage_decodes (f : Fault) (ctx : FaultContext)
+    (badge : Option SeLe4n.Badge) :
+    Architecture.decodeFault
+        { length := Architecture.faultMessageLength f, extraCaps := 0,
+          label := (faultMessage f ctx badge).label }
+        (faultMessage f ctx badge).registers = some f :=
+  Architecture.decodeFault_encodeFault f ctx
 
 -- ============================================================================
 -- §3  RR4.9 — the fail-closed dispositions
@@ -313,6 +348,16 @@ def faultAbandon (st : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
   (removeRunnable st tid).updateTcb tid fun tcb =>
     { tcb.setPendingFault none with threadState := .Inactive }
 
+/-- WS-RR RR4.9: a suspended thread is `.Inactive` — the state the scheduler
+never dispatches. -/
+theorem faultSuspend_threadState (st : SystemState) (tid : SeLe4n.ThreadId)
+    (tcb : TCB) (hTcb : (removeRunnable st tid).getTcb? tid = some tcb)
+    (hObjInv : (removeRunnable st tid).objects.invExt) :
+    (faultSuspend st tid).getTcb? tid = some { tcb with threadState := .Inactive } := by
+  unfold faultSuspend
+  rw [SystemState.updateTcb_getTcb?_self _ _ _ hObjInv, hTcb]
+  rfl
+
 /-- WS-RR RR4.9 (frame): descheduling and marking a thread `.Inactive` writes
 the run queue and the current slot and nothing else in the scheduler — the
 `.Inactive` store is an object write. -/
@@ -370,10 +415,6 @@ theorem faultAbandon_not_runnable (st : SystemState) (tid : SeLe4n.ThreadId) :
     split
     · simp
     · assumption
-
--- ============================================================================
--- §4  RR4.15/RR4.16 — installing a restart frame
--- ============================================================================
 
 -- ============================================================================
 -- §4  RR4.15/RR4.16 — installing a restart frame

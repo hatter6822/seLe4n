@@ -155,6 +155,31 @@ theorem of_replyWrite {st st' : SystemState}
     rw [hr, hr']; rfl
   · rw [hNR k (fun r e => h ⟨r, e⟩)]
 
+/-- A step keeping every notification and every context keeps the codes. -/
+theorem of_lookups_eq {st st' : SystemState}
+    (hN : ∀ n, st'.getNotification? n = st.getNotification? n)
+    (hS : ∀ s, st'.getSchedContext? s = st.getSchedContext? s) :
+    NotificationLinksKept st' st := fun k => by
+  have eN := hN k
+  have eS := hS (SeLe4n.SchedContextId.ofObjId k)
+  unfold SystemState.getNotification? at eN
+  unfold SystemState.getSchedContext? at eS
+  have e2 : (SeLe4n.SchedContextId.ofObjId k).toObjId = k := rfl
+  rw [e2] at eS
+  cases h1 : st'.objects[k]? with
+  | none =>
+    cases h2 : st.objects[k]? with
+    | none => rfl
+    | some o =>
+      rw [h1, h2] at eN eS
+      cases o <;> simp_all [objNotificationLinkCodes]
+  | some o' =>
+    cases h2 : st.objects[k]? with
+    | none => rw [h1, h2] at eN eS; cases o' <;> simp_all [objNotificationLinkCodes]
+    | some o =>
+      rw [h1, h2] at eN eS
+      cases o' <;> cases o <;> simp_all [objNotificationLinkCodes]
+
 /-- **The codes kept by a step that writes no notification and no context**:
 each of either state's notifications and contexts is the other's at its key. -/
 theorem of_kindFrames {st st' : SystemState}
@@ -350,6 +375,15 @@ theorem bindNotificationSchedLink_preserves_notificationLinksAgree (st : SystemS
     rw [hObj, objects_insert_ne _ _ (Ne.symm hkn) hI1,
       SystemState.updateSchedContext_objects_ne _ _ _ _ (Ne.symm hks) hInv]
 
+/-- **The bind on a notification capability keeps the agreement.** -/
+theorem schedContextBindNotification_preserves_notificationLinksAgree {st st' : SystemState}
+    {vScId : SeLe4n.ValidObjId} {n : SeLe4n.ObjId} (hInv : st.objects.invExt)
+    (hStep : schedContextBindNotification vScId n st = .ok ((), st'))
+    (h : notificationLinksAgree st) : notificationLinksAgree st' := by
+  obtain ⟨hA, rfl⟩ := schedContextBindNotification_ok_admitted hStep
+  obtain ⟨sc, ntfn, hS, hS0, hN, hN0⟩ := schedContextBindNotificationAdmitted_facts hA
+  exact bindNotificationSchedLink_preserves_notificationLinksAgree st _ n hInv hS hS0 hN hN0 h
+
 /-- **`schedContext_unbindNtfn` keeps the agreement**: under it, a context naming
 a notification is named back, so the unbind clears both ends. -/
 theorem unbindSchedContextNotification_preserves_notificationLinksAgree (st : SystemState)
@@ -402,5 +436,14 @@ theorem unbindSchedContextNotification_preserves_notificationLinksAgree (st : Sy
       · intro j hj1 hj2
         rw [hObj, objects_insert_ne _ _ (Ne.symm hj1) hI1,
           SystemState.updateSchedContext_objects_ne _ _ _ _ (Ne.symm hj2) hInv]
+
+/-- **`schedContext_maybeUnbindNtfn` keeps the agreement**: the unbind read from
+the notification's end is the context's end or nothing. -/
+theorem unbindNotificationSchedContext_preserves_notificationLinksAgree (st : SystemState)
+    (n : SeLe4n.ObjId) (hInv : st.objects.invExt) (h : notificationLinksAgree st) :
+    notificationLinksAgree (unbindNotificationSchedContext st n) := by
+  rcases unbindNotificationSchedContext_cases st n with e | ⟨c, e⟩ <;> rw [e]
+  · exact h
+  · exact unbindSchedContextNotification_preserves_notificationLinksAgree st c hInv h
 
 end SeLe4n.Kernel

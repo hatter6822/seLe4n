@@ -69,6 +69,11 @@ open SeLe4n.Kernel.Concurrency (CoreId)
 theorem recordPhysicalWrites_replyViews_eq (st : SystemState) (ws : List Architecture.PhysicalWrite) :
     (Architecture.recordPhysicalWrites st ws).replyViews = st.replyViews := rfl
 
+theorem writeReturnFrameToTcb_replyViews_eq (st : SystemState) (t : SeLe4n.ThreadId)
+    (fr : Architecture.SyscallReturnFrame) (hInv : st.objects.invExt) :
+    (Architecture.writeReturnFrameToTcb st t fr).replyViews = st.replyViews :=
+  replyViews_updateTcb_eq st t hInv (fun _ => rfl)
+
 theorem writeDeliveredFrameToTcb_replyViews_eq (st : SystemState) (t : SeLe4n.ThreadId)
     (fr : Architecture.SyscallReturnFrame) (hInv : st.objects.invExt) :
     (Architecture.writeDeliveredFrameToTcb st t fr).replyViews = st.replyViews :=
@@ -188,10 +193,36 @@ theorem applyRendezvousCallDonation_replyViews_eq {st st' : SystemState}
   · exact applyCallDonationOnCore_replyViews_eq hInv h
   · cases h
 
+theorem applyReceiveRendezvousDonation_replyViews_eq {st st' : SystemState}
+    {r d : SeLe4n.ThreadId} (hInv : st.objects.invExt)
+    (h : applyReceiveRendezvousDonation st r d = .ok st') : st'.replyViews = st.replyViews := by
+  unfold applyReceiveRendezvousDonation at h
+  split at h
+  · exact applyRendezvousCallDonation_replyViews_eq hInv h
+  · cases h; rfl
+
 theorem applyReceiverPipHandoff_replyViews_eq (st : SystemState) (r : SeLe4n.ThreadId)
     (c : CoreId) (hInv : st.objects.invExt) :
     (applyReceiverPipHandoff st r c).replyViews = st.replyViews :=
   propagatePipChainCrossCore_replyViews_eq _ _ _ _ hInv
+
+theorem applyReceiveRendezvousHandoff_replyViews_eq {st st' : SystemState}
+    {r d : SeLe4n.ThreadId} {c : CoreId} (hInv : st.objects.invExt)
+    (h : applyReceiveRendezvousHandoff st r d c = .ok st') : st'.replyViews = st.replyViews := by
+  unfold applyReceiveRendezvousHandoff at h
+  split at h
+  · cases h
+  · rename_i s1 h1
+    cases h
+    have hV := applyReceiveRendezvousDonation_replyViews_eq hInv h1
+    have hI1 : s1.objects.invExt := by
+      unfold applyReceiveRendezvousDonation at h1
+      split at h1
+      · exact applyRendezvousCallDonation_preserves_objects_invExt _ _ _ _ hInv h1
+      · cases h1; exact hInv
+    split
+    · rw [applyReceiverPipHandoff_replyViews_eq _ _ _ hI1, hV]
+    · exact hV
 
 theorem applyReceiveLegPipHandoff_replyViews_eq (st : SystemState) (r d w : SeLe4n.ThreadId)
     (c : CoreId) (hInv : st.objects.invExt) :

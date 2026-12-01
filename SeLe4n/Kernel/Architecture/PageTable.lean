@@ -303,6 +303,26 @@ theorem hwDescriptor_wxCompliant_bridge (attrs : PageAttributes)
 @[inline] def pageOffset (va : VAddr) : Nat :=
   va.toNat % 4096
 
+/-- L0 index is bounded by 512. -/
+theorem l0Index_lt (va : VAddr) : l0Index va < 512 := by
+  simp only [l0Index]; omega
+
+/-- L1 index is bounded by 512. -/
+theorem l1Index_lt (va : VAddr) : l1Index va < 512 := by
+  simp only [l1Index]; omega
+
+/-- L2 index is bounded by 512. -/
+theorem l2Index_lt (va : VAddr) : l2Index va < 512 := by
+  simp only [l2Index]; omega
+
+/-- L3 index is bounded by 512. -/
+theorem l3Index_lt (va : VAddr) : l3Index va < 512 := by
+  simp only [l3Index]; omega
+
+/-- Page offset is bounded by 4096. -/
+theorem pageOffset_lt (va : VAddr) : pageOffset va < 4096 := by
+  simp only [pageOffset]; omega
+
 -- ============================================================================
 -- AG6-B-ii: Memory read helper
 -- ============================================================================
@@ -381,6 +401,28 @@ theorem readUInt64_writeUInt64 (mem : Memory) (addr : PAddr) (w : UInt64) :
   simp only [readUInt64, writeUInt64, PAddr.toNat_ofNat]
   simp
   exact uint64_bytes_reassemble w
+
+/-- **WS-BP BP7.8**: a write leaves every byte outside its eight unchanged. -/
+theorem writeUInt64_apply_of_outside (mem : Memory) (a x : PAddr) (w : UInt64)
+    (h : x.toNat < a.toNat ∨ a.toNat + 8 ≤ x.toNat) :
+    writeUInt64 mem a w x = mem x := by
+  simp only [writeUInt64]
+  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega),
+    if_neg (by omega), if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+
+/-- **WS-BP BP7.8**: a write leaves every word it does not overlap unchanged. -/
+theorem readUInt64_writeUInt64_of_disjoint (mem : Memory) (a b : PAddr) (w : UInt64)
+    (h : b.toNat + 8 ≤ a.toNat ∨ a.toNat + 8 ≤ b.toNat) :
+    readUInt64 (writeUInt64 mem a w) b = readUInt64 mem b := by
+  simp only [readUInt64]
+  rw [writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
+    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
+    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
+    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
+    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
+    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
+    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega),
+    writeUInt64_apply_of_outside mem a _ w (by simp only [PAddr.toNat_ofNat]; omega)]
 
 /-- Read a page table descriptor from memory at `tableBase + index * 8`. -/
 def readDescriptor (mem : Memory) (tableBase : PAddr) (index : Nat) (level : PageTableLevel) : PageTableDescriptor :=

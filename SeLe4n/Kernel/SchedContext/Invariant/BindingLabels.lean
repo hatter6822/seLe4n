@@ -472,6 +472,32 @@ theorem objBindingWords_eq_of_map {g : KernelObject → KernelObject}
       rw [← hg x, ← hg y]
       exact congrArg (fun o => objBindingWords (some o)) (Option.some.inj h)
 
+/-- **A slot whose thread is rewritten keeping its binding words, and whose
+every other object is kept, keeps its binding words**: the reading a thread-link
+frame (a splice, a queue removal) gives at one slot. -/
+theorem objBindingWords_eq_of_tcbFrame {a b : Option KernelObject}
+    (fwd : ∀ t0, a = some (.tcb t0) → ∃ t', b = some (.tcb t') ∧
+      t'.scBindingScCode = t0.scBindingScCode ∧ t'.scBindingOwnerCode = t0.scBindingOwnerCode)
+    (bwd : ∀ t', b = some (.tcb t') → ∃ t0, a = some (.tcb t0))
+    (other : ∀ o, (∀ t, o ≠ .tcb t) → (b = some o ↔ a = some o)) :
+    objBindingWords b = objBindingWords a := by
+  cases a with
+  | none =>
+    cases b with
+    | none => rfl
+    | some o =>
+      by_cases hT : ∃ t, o = .tcb t
+      · obtain ⟨t, rfl⟩ := hT
+        obtain ⟨_, h0⟩ := bwd t rfl
+        cases h0
+      · cases (other o (fun t e => hT ⟨t, e⟩)).mp rfl
+  | some x =>
+    by_cases hT : ∃ t, x = .tcb t
+    · obtain ⟨t0, rfl⟩ := hT
+      obtain ⟨t', hb, e1, e2⟩ := fwd t0 rfl
+      rw [hb]; simp only [objBindingWords, e1, e2]
+    · rw [(other x (fun t e => hT ⟨t, e⟩)).mpr rfl]
+
 /-- **The off-taint agreement keeps every slot's binding words**: the sibling
 of `SystemState.objectsAgreeOffTaint`, which reads the objects up to their
 taint words. -/

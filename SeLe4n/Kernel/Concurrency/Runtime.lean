@@ -484,6 +484,15 @@ it is decoded and its `some` is never built (WS-ZA). -/
   | some tid => switchToThreadHw tid c
   | none     => clearCurrentThreadHw c
 
+/-- **WS-RR RR7.26**: the running case is the typed switch. -/
+theorem recordCurrentThreadHw_some (tid : SeLe4n.ThreadId) (c : CoreId) :
+    recordCurrentThreadHw (some tid) c = switchToThreadHw tid c := rfl
+
+/-- **WS-RR RR7.26**: the vacated case clears the mirror — it is **not** a
+no-op, which is the property the wiring depends on. -/
+theorem recordCurrentThreadHw_none (c : CoreId) :
+    recordCurrentThreadHw none c = clearCurrentThreadHw c := rfl
+
 /-- **WS-RR RR7.26**: the sentinel a cleared mirror carries is exactly the value
 `switchToThreadHw` refuses, so "no current thread" and "thread `u64::MAX`" can
 never be confused at the seam. -/
@@ -561,6 +570,36 @@ overwrites the slot, so the take is invisible to it
     | some t => (t.fpContext, st.mapTcbInPlace o fun t => { t with fpContext := default })
     | none => (default, st)
   | none => (default, st)
+
+/-- **The take is invisible to the release**: on a table with no resize due, the
+release after `fpTakeOwnerCell` commits exactly the state the release commits
+alone — the take changes neither the owner nor the current thread
+(`fpReleaseNeeded`), and the release's write of the slot overwrites the take's. -/
+theorem fpReleaseOnCore_fpTakeOwnerCell (st : SeLe4n.Model.SystemState) (c : CoreId)
+    (live : SeLe4n.FpContext) (hNo : st.objects.noResizeDue) :
+    Architecture.fpReleaseOnCore (fpTakeOwnerCell st c).2 c live =
+      Architecture.fpReleaseOnCore st c live := by
+  unfold fpTakeOwnerCell
+  cases hR : Architecture.fpReleaseNeeded st c with
+  | none => rfl
+  | some o =>
+    dsimp only
+    cases hT : st.getTcb? o with
+    | none => rfl
+    | some t =>
+      dsimp only
+      have hR' : Architecture.fpReleaseNeeded
+          (st.mapTcbInPlace o fun t => { t with fpContext := default }) c = some o := by
+        rw [← hR]; rfl
+      unfold Architecture.fpReleaseOnCore
+      rw [hR', hR]
+      unfold Architecture.writeFpContextToTcb
+      dsimp only
+      rw [SeLe4n.Model.SystemState.updateTcb_eq_mapTcbInPlace _ _ _
+          ((SeLe4n.Model.SystemState.mapTcbInPlace_noResizeDue _ _ _).mpr hNo),
+        SeLe4n.Model.SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo,
+        SeLe4n.Model.SystemState.mapTcbInPlace_mapTcbInPlace]
+      rfl
 
 /-- **WS-BP BP7.9: release a core's switched-out FP/SIMD owner.**
 
@@ -640,6 +679,33 @@ allocated (WS-ZA). -/
         pure ()
       else
         pure ()
+
+/-- **PR #892 review**: recording `none` never takes the fail-closed clear —
+`clearCurrentThreadHw` is the record in that case, so the guard cannot loop or
+double-write. -/
+theorem recordCommittedCurrentThreadHw_none_is_clear (c : CoreId) :
+    recordCommittedCurrentThreadHw (some (c, none)) =
+      (do
+        let status ← clearCurrentThreadHw c
+        if status == switchToThreadHwRejected then
+          let _ ← clearCurrentThreadHw c
+          pure ()
+        else
+          pure ()) := rfl
+
+/-- **PR #892 review**: an encodable thread takes the pass-through unchanged —
+the fail-closed clear is reached only on the refusal `switchToThreadHw` returns
+without touching the HAL. -/
+theorem recordCommittedCurrentThreadHw_some_is_switch
+    (c : CoreId) (tid : SeLe4n.ThreadId) :
+    recordCommittedCurrentThreadHw (some (c, some tid)) =
+      (do
+        let status ← switchToThreadHw tid c
+        if status == switchToThreadHwRejected then
+          let _ ← clearCurrentThreadHw c
+          pure ()
+        else
+          pure ()) := rfl
 
 -- ============================================================================
 -- WS-SM SM5.C.4 — Cross-core wake SGI-emission typed wrappers
@@ -954,6 +1020,17 @@ theorem stallsOn_of_taken (decided : Vector Nat numCores) (e c : CoreId)
     fun h => hTaken (SeLe4n.ThreadId.optCode_injective h).symm
   simp [hc, hne]
 
+/-- A core whose committed thread is the one it decided is not stalled. -/
+theorem stallsOn_of_unchanged (decided : Vector Nat numCores) (e c : CoreId)
+    (post : SeLe4n.Model.SystemState) (h : decided.get c = post.scheduler.currentCode.get c) :
+    stallsOn decided e post c = false := by
+  simp [stallsOn, h]
+
+/-- The executing core is never stalled. -/
+@[simp] theorem stallsOn_self (decided : Vector Nat numCores) (e : CoreId)
+    (post : SeLe4n.Model.SystemState) : stallsOn decided e post e = false := by
+  simp [stallsOn]
+
 -- ============================================================================
 -- WS-SM SM7.A.3 — Shootdown acknowledgment-flag typed wrappers
 -- ============================================================================
@@ -1164,6 +1241,34 @@ def perCoreStatsSelect (s : PerCoreStatsSnapshot) (selector : UInt64) : UInt64 :
   | 4 => if perCoreStatsPlausible s then 1 else 0
   | _ => perCoreStatsRefused
 
+theorem perCoreStatsSelect_irqs (s : PerCoreStatsSnapshot) :
+    perCoreStatsSelect s 0 = s.irqs := rfl
+
+theorem perCoreStatsSelect_timerTicks (s : PerCoreStatsSnapshot) :
+    perCoreStatsSelect s 1 = s.timerTicks := rfl
+
+theorem perCoreStatsSelect_sgis (s : PerCoreStatsSnapshot) :
+    perCoreStatsSelect s 2 = s.sgis := rfl
+
+theorem perCoreStatsSelect_syscalls (s : PerCoreStatsSnapshot) :
+    perCoreStatsSelect s 3 = s.syscalls := rfl
+
+theorem perCoreStatsSelect_plausible (s : PerCoreStatsSnapshot) :
+    perCoreStatsSelect s 4 = if perCoreStatsPlausible s then 1 else 0 := rfl
+
+/-- The verdict word is `1` exactly when the predicate holds of the snapshot —
+the relation the gate reads off the log, beside the words it was decided on. -/
+theorem perCoreStatsSelect_plausible_iff (s : PerCoreStatsSnapshot) :
+    perCoreStatsSelect s 4 = 1 ↔ perCoreStatsPlausible s = true := by
+  rw [perCoreStatsSelect_plausible]
+  cases perCoreStatsPlausible s <;> simp
+
+/-- A selector the seam does not define is refused, whatever the snapshot. -/
+theorem perCoreStatsSelect_refused (s : PerCoreStatsSnapshot) (selector : UInt64)
+    (h : 4 < selector.toNat) : perCoreStatsSelect s selector = perCoreStatsRefused := by
+  unfold perCoreStatsSelect
+  split <;> first | rfl | omega
+
 theorem perCoreStatsRefused_ne_zero : perCoreStatsRefused ≠ 0 := by decide
 
 theorem perCoreStatsRefused_ne_one : perCoreStatsRefused ≠ 1 := by decide
@@ -1176,6 +1281,18 @@ Rust-side counters tolerates, the counters being monotone. -/
 def perCoreStatsComponent (core : CoreId) (selector : UInt64) : BaseIO UInt64 := do
   let s ← perCoreStats core
   pure (perCoreStatsSelect s selector)
+
+/-- `perCoreStatsComponent` is one `perCoreStats` read projected, and nothing
+else: the marker a refactor cannot quietly replace the reader with a second
+table of accessors. -/
+theorem perCoreStatsComponent_def (core : CoreId) (selector : UInt64) :
+    perCoreStatsComponent core selector =
+      (do let s ← perCoreStats core; pure (perCoreStatsSelect s selector)) := rfl
+
+/-- The verdict word is the predicate, decided on one read. -/
+theorem perCoreStatsComponent_plausible (core : CoreId) :
+    perCoreStatsComponent core 4 =
+      (do let s ← perCoreStats core; pure (if perCoreStatsPlausible s then 1 else 0)) := rfl
 
 /-- **WS-BP BP8.5** (the export): `perCoreStatsComponent` at the core the raw
 id names, decoded as every per-core entry decodes it (`coreIdOfUInt64?`), or
@@ -1195,5 +1312,20 @@ def perCoreStatsComponentExport (coreId selector : UInt64) : BaseIO UInt64 :=
   match coreIdOfUInt64? coreId with
   | some core => perCoreStatsComponent core selector
   | none => pure perCoreStatsRefused
+
+/-- The export at a core the model has is the typed reader at that core. -/
+theorem perCoreStatsComponentExport_of_core (coreId selector : UInt64)
+    (h : coreId.toNat < numCores) :
+    perCoreStatsComponentExport coreId selector =
+      perCoreStatsComponent ⟨coreId.toNat, h⟩ selector := by
+  unfold perCoreStatsComponentExport
+  rw [coreIdOfUInt64?_eq_some coreId h]
+
+/-- …and at a core it does not have it reads nothing and refuses. -/
+theorem perCoreStatsComponentExport_refused (coreId selector : UInt64)
+    (h : ¬ coreId.toNat < numCores) :
+    perCoreStatsComponentExport coreId selector = pure perCoreStatsRefused := by
+  unfold perCoreStatsComponentExport
+  rw [coreIdOfUInt64?_eq_none coreId h]
 
 end SeLe4n.Kernel.Concurrency

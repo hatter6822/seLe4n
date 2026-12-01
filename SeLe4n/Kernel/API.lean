@@ -1624,6 +1624,15 @@ theorem callerExtraCapsFault?_of_tcb {st : SystemState} {tid : SeLe4n.ThreadId} 
     callerExtraCapsFault? st tid n = extraCapsLookupFault? st tcb n := by
   simp only [callerExtraCapsFault?, h]
 
+theorem callerExtraCapsFault?_perCoreTlb (st : SystemState) (tid : SeLe4n.ThreadId) (n : Nat)
+    (t : Vector TlbState Concurrency.numCores) :
+    callerExtraCapsFault? { st with perCoreTlb := t } tid n = callerExtraCapsFault? st tid n := by
+  have hObj : ({ st with perCoreTlb := t } : SystemState).getObject? tid.toObjId =
+      st.getObject? tid.toObjId := rfl
+  unfold callerExtraCapsFault?
+  rw [hObj]
+  split <;> simp only [extraCapsLookupFault?_perCoreTlb]
+
 /-- **The extra-capability failure a decoded syscall's gate refuses**: the
 caller's lookup of the extra capabilities the message info names, none on a
 receive-phase syscall (`syscallExtraCapCount`). -/
@@ -1977,6 +1986,20 @@ theorem syscallInvokeTyped_ok (sid : SyscallId) (gate : SyscallGate)
     · simp only [hT, Bool.not_false, ↓reduceIte] at hOk
       exact absurd hOk (by simp)
 
+/-- A successful typed gate met no extra-capability lookup failure. -/
+theorem syscallInvokeTyped_ok_extraCaps (sid : SyscallId) (gate : SyscallGate)
+    {xf : Option (SeLe4n.CPtr × LookupFault)}
+    (op : Capability → Kernel α) (st : SystemState) (a : α) (st' : SystemState)
+    (hOk : syscallInvokeTyped sid gate xf op st = .ok (a, st')) : xf = none := by
+  unfold syscallInvokeTyped at hOk
+  cases hR : syscallResolveCap gate st with
+  | error e => rw [hR] at hOk; cases xf <;> exact absurd hOk (by simp)
+  | ok p =>
+    rw [hR] at hOk
+    cases xf with
+    | some e => exact absurd hOk (by simp)
+    | none => rfl
+
 /-- The typed gate's success implies a resolved capability with the required
 right. -/
 theorem syscallInvokeTyped_requires_right (sid : SyscallId)
@@ -2008,6 +2031,21 @@ theorem resolveAddressBits_callers_check_rights (sid : SyscallId)
       SystemState.lookupSlotCap st ref = some cap ∧
       cap.admitsRight gate.requiredRight = true :=
   syscallInvokeTyped_requires_right sid gate op st a st' hOk
+
+/-- AN7-E (API-M01): the resolver on an empty address array resolves
+    nothing, granted or not. -/
+theorem resolveExtraCaps_empty
+    (root : Capability) (granted : Bool) (st : SystemState) :
+    resolveExtraCaps root #[] granted st = #[] := by
+  cases granted <;> rfl
+
+/-- **PR #873 round 14: a sender without Grant resolves nothing, whatever it
+asked for.**  The statement the gate is for: its addresses are not even looked
+up.  Stated over an arbitrary address array, so it is the resolver's contract
+rather than a fact about one input. -/
+theorem resolveExtraCaps_ungranted
+    (root : Capability) (capAddrs : Array SeLe4n.CPtr) (st : SystemState) :
+    resolveExtraCaps root capAddrs false st = #[] := rfl
 
 /-- WS-AL AL7-A (cascades AK7-E): lift a raw `ThreadId` to `ValidThreadId`
 at the dispatch boundary. Returns `.error .invalidArgument` if the id
@@ -2195,6 +2233,21 @@ theorem validateObjIdArg_ok_val (oid : SeLe4n.ObjId)
       · exact absurd hV (by simp)
       · injection hV with hV
         rw [← hV]
+
+/-- **PR #889 review round 11**: the object-operand sibling of
+`validateThreadIdArg_ok_not_reserved`.  Every live use of this validator today
+lifts an id taken from a resolved capability's target, which the chokepoint
+already refused; the refusal is here so that a *raw* object operand — the
+shape `.schedContextBind`'s thread operand had — is covered on the day it is
+written rather than on the day it is reviewed. -/
+theorem validateObjIdArg_ok_not_reserved (oid : SeLe4n.ObjId)
+    (void : SeLe4n.ValidObjId) (h : validateObjIdArg oid = .ok void) :
+    SeLe4n.Kernel.isIdleObjId oid = false := by
+  unfold validateObjIdArg at h
+  split at h
+  · exact absurd h (by simp)
+  · rename_i hIdle
+    simpa using hIdle
 
 /-- **Capability binding for the VSpace syscalls** (PR #845 review, P1).
 
@@ -6043,12 +6096,26 @@ theorem schedContextBindLabelAdmits_eq {ctx : LabelingContext} {scId : SeLe4n.Ob
     ctx.objectLabelOf scId = ctx.threadLabelOf t :=
   (twoWayLabelGate_iff_eq _ _).1 h
 
+/-- **...so the context's label flows to the bound thread**, the half D25's
+stack-head rule asked of a context heading a stack. -/
+theorem schedContextBindLabelAdmits_flows {ctx : LabelingContext} {scId : SeLe4n.ObjId}
+    {t : SeLe4n.ThreadId} (h : schedContextBindLabelAdmits ctx scId t = true) :
+    securityFlowsTo (ctx.objectLabelOf scId) (ctx.threadLabelOf t) = true :=
+  twoWayLabelGate_forward h
+
 /-- **...and the bound thread's label flows to the context's**: the holder's
 budget charges and pops land at a label the holder may write. -/
 theorem schedContextBindLabelAdmits_holderFlows {ctx : LabelingContext} {scId : SeLe4n.ObjId}
     {t : SeLe4n.ThreadId} (h : schedContextBindLabelAdmits ctx scId t = true) :
     securityFlowsTo (ctx.threadLabelOf t) (ctx.objectLabelOf scId) = true :=
   twoWayLabelGate_backward h
+
+/-- An admitted notification bind: the context's label and the notification's
+are equal. -/
+theorem schedContextBindNotificationLabelAdmits_eq {ctx : LabelingContext}
+    {scId n : SeLe4n.ObjId} (h : schedContextBindNotificationLabelAdmits ctx scId n = true) :
+    ctx.objectLabelOf scId = ctx.objectLabelOf n :=
+  (twoWayLabelGate_iff_eq _ _).1 h
 
 /-- **The bind under its label rule.**  Extra capability 0 names a
 notification or a thread; either is bound only where its label equals the
@@ -6254,6 +6321,11 @@ and learns nothing of it. -/
    | none => false) &&
   endpointFlowGate ctx epId (ctx.threadLabelOf tid) (ctx.endpointLabelOf epId)
 
+/-- A blocking send never drops its message. -/
+theorem sendDropsMessage_blocking (ctx : LabelingContext) (st : SystemState)
+    (tid : SeLe4n.ThreadId) (epId : SeLe4n.ObjId) :
+    sendDropsMessage ctx true st tid epId = false := rfl
+
 /-- An `NBSend` whose flow to the endpoint is denied drops nothing, whatever
 the endpoint's queue holds: it is refused by the send's own gate, so the
 sender learns nothing of whether a receiver waits. -/
@@ -6316,6 +6388,10 @@ waits on** (`doNBRecvFailedTransfer`). -/
    | some ep => ep.sendQ.head.isNone
    | none => false)
 
+/-- A blocking receive never takes the non-blocking failure. -/
+theorem receiveFindsNothing_blocking (st : SystemState) (epId : SeLe4n.ObjId) :
+    receiveFindsNothing true st epId = false := rfl
+
 /-- **seL4's `receiveSignal` with `isBlocking = false` on a notification with
 no pending signal** (`doNBRecvFailedTransfer`), asked once the wait's flow and
 binding checks have admitted it. -/
@@ -6327,6 +6403,11 @@ binding checks have admitted it. -/
    | none => false) &&
   notificationFlowGate ctx notifId tid &&
   !notificationBoundElsewhere st notifId tid
+
+/-- A blocking wait never takes the non-blocking failure. -/
+theorem waitFindsNothing_blocking (ctx : LabelingContext) (st : SystemState)
+    (tid : SeLe4n.ThreadId) (notifId : SeLe4n.ObjId) :
+    waitFindsNothing ctx true st tid notifId = false := rfl
 
 /-- A wait that consumed a badge was not the non-blocking failure: a badge is
 consumed only from a notification holding one. -/
@@ -6827,6 +6908,16 @@ theorem replyRecvCompletesSignalArm_split {ctx : LabelingContext}
     · rw [if_neg hSig] at h
       cases h
       exact .inl rfl
+
+/-- A reply-receive that completes its signal and succeeds found its caller
+waiting for the reply (`replyRecvCallerAwaitsReply`): its reply leg checks it. -/
+theorem replyRecvCallerAwaitsReply_of_replyRecvCompletesSignalArm_ok {ctx : LabelingContext}
+    {tid prevCaller : SeLe4n.ThreadId} {label : Nat} {msg : IpcMessage} {grant : Bool}
+    {c : Concurrency.CoreId} {st st' : SystemState}
+    (h : replyRecvCompletesSignalArm ctx tid prevCaller label msg grant c st = .ok ((), st')) :
+    replyRecvCallerAwaitsReply st prevCaller = true := by
+  obtain ⟨_, hR, -⟩ := replyRecvCompletesSignalArm_split h
+  exact replyRecvCallerAwaitsReply_of_replyTransferOnCoreChecked_ok hR
 
 /-- ...and the completion, when it runs, is the wait's consumption with the badge
 register written over it, moving no scheduler state. -/
@@ -7570,6 +7661,49 @@ theorem receiveTransferCaps_ok (req : Option (Capability × Array SeLe4n.CPtr))
       · obtain ⟨⟨s, Z'⟩, h⟩ := ipcUnwrapCapsLoop_ok (resolveExtraCaps root addrs true Z) ep rt
           (resolveExtraCaps root addrs true Z).size 0 slot? #[] Z
         exact ⟨s, Z', h⟩
+
+/-- **The per-core receive refuses on the state it was handed**: every one of
+its refusals, before or after the dequeue, returns its input. -/
+theorem endpointReceiveDualOnCore_error_state {endpointId : SeLe4n.ObjId}
+    {receiver : SeLe4n.ThreadId} {replyId : Option SeLe4n.ReplyId} {executingCore : Concurrency.CoreId}
+    {st s : SystemState} {e : KernelError}
+    (h : endpointReceiveDualOnCore endpointId receiver replyId executingCore st = (s, .error e)) :
+    s = st := by
+  unfold endpointReceiveDualOnCore at h
+  repeat' split at h
+  all_goals first
+    | (simp only [Prod.mk.injEq] at h; exact h.1.symm)
+    | (simp only [Prod.mk.injEq, reduceCtorEq, and_false] at h)
+    | skip
+
+/-- **A receive that refuses reports the state it was handed**, with its
+capability transfer: the transfer never refuses (`receiveTransferCaps_ok`).  So
+no refusal of the receive reports a sender dequeued without its message
+copied. -/
+theorem endpointReceiveDualWithCapsOnCore_error_state {endpointId : SeLe4n.ObjId}
+    {receiver : SeLe4n.ThreadId} {replyId : Option SeLe4n.ReplyId} {executingCore : Concurrency.CoreId}
+    {st s : SystemState} {e : KernelError}
+    (h : endpointReceiveDualWithCapsOnCore endpointId receiver replyId executingCore st =
+      (s, .error e)) : s = st := by
+  unfold endpointReceiveDualWithCapsOnCore at h
+  dsimp only at h
+  cases hR : endpointReceiveDualOnCore endpointId receiver replyId executingCore st with
+  | mk s1 r =>
+    rw [hR] at h
+    cases r with
+    | error e1 =>
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨rfl, -⟩ := h
+      exact endpointReceiveDualOnCore_error_state hR
+    | ok q =>
+      obtain ⟨sender, sgi⟩ := q
+      dsimp only at h
+      split at h
+      · simp only [Prod.mk.injEq, reduceCtorEq, and_false] at h
+      · obtain ⟨Z, Z', hOk⟩ := receiveTransferCaps_ok (receiveCapRequest st endpointId)
+          endpointId (receiverCapTarget? st receiver) s1
+        rw [hOk] at h
+        simp only [Prod.mk.injEq, reduceCtorEq, and_false] at h
 
 /-- The reply's capability transfer as its result: it never refuses
 (`receiveTransferCaps_ok`). -/
@@ -9634,10 +9768,6 @@ theorem dispatchWithCapChecked_wildcard_unreachable (sid : SyscallId) :
 -- WS-J1-C: Soundness theorems
 -- ============================================================================
 
--- ============================================================================
--- WS-J1-C: Soundness theorems
--- ============================================================================
-
 /-- WS-J1-C: `lookupThreadRegisterContext` does not modify kernel state. -/
 theorem lookupThreadRegisterContext_state_unchanged
     (tid : SeLe4n.ThreadId) (st : SystemState) (regs : SeLe4n.RegisterFile) (st' : SystemState)
@@ -10139,29 +10269,6 @@ theorem dispatchWithCapChecked_reply_populates_msg
 -- the point: a reader that computes the right word and does not stage it hands
 -- back the caller's own preloaded `x0`.
 
--- ============================================================================
--- WS-RA RA.B.8 — the arms and the return-shape classification cannot disagree
--- ============================================================================
---
--- `syscallReturnShape` (RA.A.2) classifies the frame each syscall returns and
--- the boundary composes frames by it (`frameForShape`).  The `.unit` half is
--- **structural**: the boundary CONSTRUCTS unit frames (`frameForShape_unit`),
--- never reading the staged registers, so no arm can leak stale content
--- through a unit shape — the plan's draft phrasing ("a unit arm leaves the
--- caller's staged frame untouched") is deliberately NOT the theorem, because
--- it is false of any arm that context-switches (`saveOutgoingContext` writes
--- `registerContext`) and unnecessary once the read is constructed.  What
--- needs per-arm proof is the VALUE half: each value-shaped syscall's success
--- path stages exactly the value its shape declares, so the boundary's
--- pass-through read is of fresh data, never the caller's staged arguments.
--- `syscallReturnShape_value_returning` pins the value surface at exactly
--- {.receive, .call, .serviceQuery, .notificationWait, .replyRecv, .auditRead,
--- .auditDrain}; the seven theorems below cover it (`.call` through the reply
--- arm, per §3.5: a call never returns at its own boundary).  WS-SM SM9.A.10
--- added the last two, and for them the staging step is not a refinement but
--- the point: a reader that computes the right word and does not stage it hands
--- back the caller's own preloaded `x0`.
-
 /-- **A donation leaves every return frame**: it writes no register
 (`maybeDonateSchedContext_registersAgree`). -/
 theorem readReturnFrame_maybeDonateSchedContext (st : SystemState) (n : SeLe4n.ObjId)
@@ -10584,10 +10691,6 @@ theorem syscallEntryChecked_preserves_proofLayerInvariantBundle
 -- WS-J1-D: Non-interference theorems for the syscall decode path
 -- ============================================================================
 
--- ============================================================================
--- WS-J1-D: Non-interference theorems for the syscall decode path
--- ============================================================================
-
 /-- WS-J1-D: `decodeSyscallArgs` is a pure function over the register file —
 it does not access or modify kernel state. Any two low-equivalent states remain
 low-equivalent regardless of the decode result, because decode operates on the
@@ -10667,10 +10770,6 @@ theorem dispatchWithCapChecked_layer2_decode_pure
       hLen]) <;>
     (try funext maxASID; simp only [decodeVSpaceUnifyInstructionArgs,
       requireMessageLength, requireMsgReg, hRegs, hLen])
-
--- ============================================================================
--- AK6-F (NI-H02): Composed projection preservation for dispatchCapabilityOnly
--- ============================================================================
 
 -- ============================================================================
 -- AK6-F (NI-H02): Composed projection preservation for dispatchCapabilityOnly
@@ -12466,6 +12565,24 @@ theorem dispatchCapabilityOnly_schedContextBind_eq
   rw [hSyscall, hTarget]
   simp only [Option.map_some, resolveSchedContextBindNotificationCode_eq_zero_of_thread hRes, hRes,
     hSc]
+
+/-- **The bind arm on a notification capability IS the notification bind**
+(seL4-MCS's `decodeSchedContext_Bind`, `cap_notification_cap`): under a
+SchedContext capability and extra capability 0 resolving to notification `n`,
+the arm's answer is `schedContextBindNotification` of the context and `n`. -/
+theorem dispatchCapabilityOnly_schedContextBind_notification_eq
+    (decoded : SyscallDecodeResult) (cap : Capability) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
+    (st : SystemState) (scId : SeLe4n.ObjId) (vScId : SeLe4n.ValidObjId) (k : Nat)
+    (hSyscall : decoded.syscallId = .schedContextBind)
+    (hTarget : cap.target = .object scId)
+    (hN : resolveSchedContextBindNotificationCode tid
+      (schedContextBindArgsOf st tid decoded.msgInfo.extraCaps) st = k + 1)
+    (hSc : validateObjIdArg scId = .ok vScId) :
+    (dispatchCapabilityOnly decoded cap tid executingCore).map (fun f => f st)
+      = some (schedContextBindNotification vScId ⟨k⟩ st) := by
+  unfold dispatchCapabilityOnly
+  rw [hSyscall, hTarget]
+  simp only [Option.map_some, hN, hSc]
 
 /-- **`v0.35.204`**: the dispatch-level consequence of the resolver's refusal —
 a `.schedContextBind` whose extra capability 0 is no notification capability

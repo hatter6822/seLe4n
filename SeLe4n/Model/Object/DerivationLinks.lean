@@ -41,6 +41,16 @@ def set (L : LinkView) (r : SlotRef) (f : LinkField) (v : Option SlotRef) : Link
 @[simp] theorem set_same (L : LinkView) (r : SlotRef) (f : LinkField) (v : Option SlotRef) :
     L.set r f v r f = v := by simp [set]
 
+theorem set_ne (L : LinkView) {r r' : SlotRef} {f f' : LinkField} (v : Option SlotRef)
+    (h : r' ≠ r ∨ f' ≠ f) : L.set r f v r' f' = L r' f' := by
+  unfold set; rw [if_neg]; rintro ⟨h1, h2⟩; rcases h with h | h <;> contradiction
+
+theorem set_ne_slot (L : LinkView) {r r' : SlotRef} (f f' : LinkField) (v : Option SlotRef)
+    (h : r' ≠ r) : L.set r f v r' f' = L r' f' := L.set_ne v (.inl h)
+
+theorem set_ne_field (L : LinkView) (r r' : SlotRef) {f f' : LinkField} (v : Option SlotRef)
+    (h : f' ≠ f) : L.set r f v r' f' = L r' f' := L.set_ne v (.inr h)
+
 end LinkView
 
 namespace LinkField
@@ -219,6 +229,30 @@ theorem succIn_cons (c : SlotRef) (l : List SlotRef) (w : SlotRef) :
 /-- The list without `n`. -/
 abbrev drop (l : List SlotRef) (n : SlotRef) : List SlotRef := l.filter (fun x => decide (x ≠ n))
 
+theorem drop_cons (a : SlotRef) (l : List SlotRef) (n : SlotRef) :
+    drop (a :: l) n = if a = n then drop l n else a :: drop l n := by
+  by_cases h : a = n <;> simp [drop, h]
+
+theorem drop_of_not_mem : ∀ {l : List SlotRef} {n : SlotRef}, n ∉ l → drop l n = l
+  | [], _, _ => rfl
+  | a :: l, n, h => by
+    have ha : a ≠ n := fun e => h (e ▸ List.mem_cons_self ..)
+    rw [drop_cons, if_neg ha, drop_of_not_mem (fun hm => h (List.mem_cons_of_mem _ hm))]
+
+/-- Unlinking `n` from a duplicate-free list: the head becomes `n`'s successor
+when `n` was the head. -/
+theorem head_drop {l : List SlotRef} {n : SlotRef} (hnd : l.Nodup) :
+    (drop l n).head? = if l.head? = some n then succIn l n else l.head? := by
+  cases l with
+  | nil => rfl
+  | cons a l =>
+    rw [drop_cons]
+    by_cases ha : a = n
+    · subst ha
+      simp only [if_true, List.head?_cons, succIn]
+      rw [drop_of_not_mem (List.nodup_cons.mp hnd).1]
+    · simp [ha]
+
 theorem succIn_mem : ∀ {l : List SlotRef} {w x : SlotRef}, succIn l w = some x → x ∈ l
   | [], _, _, h => by cases h
   | a :: l, w, x, h => by
@@ -228,6 +262,31 @@ theorem succIn_mem : ∀ {l : List SlotRef} {w x : SlotRef}, succIn l w = some x
       | nil => cases h
       | cons b l => simp at h; subst h; exact List.mem_cons_of_mem _ (List.mem_cons_self ..)
     · exact List.mem_cons_of_mem _ (succIn_mem h)
+
+/-- Unlinking `n`: the element whose successor was `n` takes `n`'s successor. -/
+theorem succIn_drop : ∀ {l : List SlotRef} {n w : SlotRef}, l.Nodup → w ≠ n →
+    succIn (drop l n) w = if succIn l w = some n then succIn l n else succIn l w
+  | [], _, _, _, _ => rfl
+  | a :: l, n, w, hnd, hw => by
+    have ⟨haL, hnd'⟩ := List.nodup_cons.mp hnd
+    rw [drop_cons]
+    by_cases ha : a = n
+    · subst ha
+      have hwl : succIn (a :: l) w = succIn l w := by simp [succIn, Ne.symm hw]
+      rw [if_pos rfl, hwl, succIn_drop hnd' hw]
+      simp only [succIn]
+      by_cases hs : succIn l w = some a
+      · exact absurd (succIn_mem hs) haL
+      · rw [if_neg hs, if_neg hs]
+    · rw [if_neg ha]
+      show (if a = w then (drop l n).head? else succIn (drop l n) w) =
+        if (if a = w then l.head? else succIn l w) = some n then
+          (if a = n then l.head? else succIn l n)
+        else (if a = w then l.head? else succIn l w)
+      rw [if_neg ha]
+      by_cases haw : a = w
+      · simp only [if_pos haw]; exact head_drop hnd'
+      · simp only [if_neg haw]; exact succIn_drop hnd' hw
 
 theorem predAux_mem : ∀ {l : List SlotRef} {prev : Option SlotRef} {w x : SlotRef},
     predAux prev l w = some x → some x = prev ∨ x ∈ l
@@ -239,6 +298,43 @@ theorem predAux_mem : ∀ {l : List SlotRef} {prev : Option SlotRef} {w x : Slot
     · rcases predAux_mem h with h' | h'
       · cases h'; exact .inr (List.mem_cons_self ..)
       · exact .inr (List.mem_cons_of_mem _ h')
+
+theorem predAux_drop : ∀ {l : List SlotRef} {prev : Option SlotRef} {n w : SlotRef},
+    l.Nodup → w ≠ n → prev ≠ some n →
+    predAux prev (drop l n) w =
+      if predAux prev l w = some n then predAux prev l n else predAux prev l w
+  | [], _, _, _, _, _, _ => rfl
+  | a :: l, prev, n, w, hnd, hw, hp => by
+    have ⟨haL, hnd'⟩ := List.nodup_cons.mp hnd
+    rw [drop_cons]
+    by_cases ha : a = n
+    · subst ha
+      rw [if_pos rfl, drop_of_not_mem haL]
+      simp only [predAux, if_neg (Ne.symm hw)]
+      by_cases hh : l.head? = some w
+      · cases l with
+        | nil => cases hh
+        | cons b l =>
+          simp at hh; subst hh
+          simp [predAux]
+      · have : predAux prev l w ≠ some a := fun e => by
+          rw [predAux_irrel (prev' := none) hh] at e
+          rcases predAux_mem e with e | e
+          · cases e
+          · exact haL e
+        rw [predAux_irrel (prev := some a) (prev' := prev) hh, if_neg this]
+    · rw [if_neg ha]
+      simp only [predAux]
+      by_cases haw : a = w
+      · simp only [if_pos haw, if_neg ha]
+        rw [if_neg hp]
+      · simp only [if_neg haw, if_neg ha]
+        exact predAux_drop hnd' hw (fun e => ha (Option.some.inj e))
+
+/-- Unlinking `n`: the element whose predecessor was `n` takes `n`'s predecessor. -/
+theorem predIn_drop {l : List SlotRef} {n w : SlotRef} (hnd : l.Nodup) (hw : w ≠ n) :
+    predIn (drop l n) w = if predIn l w = some n then predIn l n else predIn l w :=
+  predAux_drop hnd hw (by simp)
 
 theorem predIn_mem {l : List SlotRef} {w x : SlotRef} (h : predIn l w = some x) : x ∈ l := by
   rcases predAux_mem h with h | h
@@ -540,6 +636,10 @@ end CapDerivationTree
 
 
 namespace CapDerivationTree
+
+theorem childrenUnique_sublist {cdt cdt' : CapDerivationTree} (h : cdt.childrenUnique)
+    (hs : cdt'.edges.Sublist cdt.edges) : cdt'.childrenUnique :=
+  h.sublist (hs.map _)
 
 /-- Under unique children, the parent read is the edge relation. -/
 theorem parentOf_eq_some_iff {cdt : CapDerivationTree} (hU : cdt.childrenUnique) (p r : SlotRef) :
@@ -1985,6 +2085,21 @@ theorem spliceNode (h : LinksAgree L cdt) (n : SlotRef)
           hrS (List.mem_append_left _ (List.mem_append_right _ hk))
         rw [if_neg (fun e => hrK (hdK r e)),
           if_neg (fun e => hrS (List.mem_append_right _ (hnxB r e))), h.prev]
+
+/-- An acyclic tree has no node whose parent is a child of it. -/
+theorem parent_not_child_of_wf (h : LinksAgree L cdt) (hWF : cdt.edgeWellFounded) (n : SlotRef) :
+    ∀ c ∈ cdt.childrenOf n, cdt.parentOf n ≠ some c := fun c hc hp => by
+  obtain ⟨e₁, he₁, hp₁, hc₁⟩ := (mem_childrenOf cdt n c).mp hc
+  obtain ⟨e₂, he₂, hp₂, hc₂⟩ := (parentOf_eq_some_iff h.childrenUnique c n).mp hp
+  exact hWF n ⟨[n, c, n], by simp, rfl, rfl, fun i hi => by
+    match i, hi with
+    | 0, _ => exact ⟨e₁, he₁, hp₁, hc₁⟩
+    | 1, _ => exact ⟨e₂, he₂, hp₂, hc₂⟩⟩
+
+/-- **Splicing a node out of an acyclic tree** keeps the links agreeing. -/
+theorem spliceNode_of_wf (h : LinksAgree L cdt) (hWF : cdt.edgeWellFounded) (n : SlotRef) :
+    LinksAgree (L.spliceView n (cdt.childrenOf n)) (cdt.spliceNode n) :=
+  h.spliceNode n (h.parentOf_ne_self_of_wf hWF n)
 
 end LinksAgree
 

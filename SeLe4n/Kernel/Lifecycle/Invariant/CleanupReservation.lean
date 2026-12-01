@@ -282,10 +282,6 @@ theorem retypeTargetUnpaired_of_objectsAgreeOffYield {st st' : SystemState}
 -- §2  The pre-retype cleanup
 -- ============================================================================
 
--- ============================================================================
--- §2  The pre-retype cleanup
--- ============================================================================
-
 /-- **`v0.35.166`: the destroy path's pre-retype cleanup preserves the SM5.H
 replenish-affinity invariant.**
 

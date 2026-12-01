@@ -582,10 +582,6 @@ theorem storeTcbIpcState_general_preserves_ipcStateQueueMembershipConsistent
 -- Section 4: Per-operation preservation proofs
 -- ============================================================================
 
--- ============================================================================
--- Section 4: Per-operation preservation proofs
--- ============================================================================
-
 /-- notificationSignal preserves ipcStateQueueMembershipConsistent. -/
 theorem notificationSignal_preserves_ipcStateQueueMembershipConsistent
     (st st' : SystemState) (notificationId : SeLe4n.ObjId) (badge : SeLe4n.Badge)

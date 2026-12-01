@@ -91,6 +91,28 @@ structure InterruptBoundaryContract where
   irqLineSupportedDecidable : ∀ irq, Decidable (irqLineSupported irq)
   irqHandlerMappedDecidable : ∀ st irq, Decidable (irqHandlerMapped st irq)
 
+/-- WS-H15a/M-13: The `Decidable` instance for `irqLineSupported` agrees with
+the predicate: `decide` returns `true` if and only if the predicate holds. -/
+theorem irqLineSupported_decidable_consistent
+    (contract : InterruptBoundaryContract) (irq : SeLe4n.Irq) :
+    @decide (contract.irqLineSupported irq) (contract.irqLineSupportedDecidable irq) = true ↔
+    contract.irqLineSupported irq := by
+  letI := contract.irqLineSupportedDecidable irq
+  constructor
+  · intro h; exact of_decide_eq_true h
+  · intro h; exact decide_eq_true h
+
+/-- WS-H15a/M-13: The `Decidable` instance for `irqHandlerMapped` agrees with
+the predicate. -/
+theorem irqHandlerMapped_decidable_consistent
+    (contract : InterruptBoundaryContract) (st : SystemState) (irq : SeLe4n.Irq) :
+    @decide (contract.irqHandlerMapped st irq) (contract.irqHandlerMappedDecidable st irq) = true ↔
+    contract.irqHandlerMapped st irq := by
+  letI := contract.irqHandlerMappedDecidable st irq
+  constructor
+  · intro h; exact of_decide_eq_true h
+  · intro h; exact decide_eq_true h
+
 /-- Canonical WS-M6-A inventory list used by docs/tests for discoverability checks.
 
 **WS-SM SM0.B**: extended to 6 entries with `singleCoreOperation`
@@ -181,6 +203,15 @@ theorem architecture_assumptions_index :
     ∀ a : ArchAssumption, ∃ n : Lean.Name, archAssumptionConsumer a = n := by
   intro a
   cases a <;> exact ⟨_, rfl⟩
+
+/-- AN6-B: Inventory-vs-consumer-index agreement witness. Every entry of
+    `assumptionInventory` appears in `archAssumptionConsumer`'s domain
+    (trivially, since both are total over `ArchAssumption`). This is kept
+    as a documentation anchor; removing one list entry without the other
+    is still caught by `architecture_assumptions_index`. -/
+theorem archAssumptionConsumer_covers_inventory :
+    ∀ a ∈ assumptionInventory, ∃ n : Lean.Name, archAssumptionConsumer a = n :=
+  fun a _ => architecture_assumptions_index a
 
 /-- AN6-B: Full pairwise distinctness of the 5 consumer names — C(5,2) = 10
     inequalities — verifies no two `ArchAssumption` constructors map to

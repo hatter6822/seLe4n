@@ -249,6 +249,20 @@ theorem withoutSubtree_mappings_beneath {root : VSpaceRoot} {inst : PageTableIns
     (root.withoutSubtree inst table).mappings[v]? = none :=
   eraseBeneath_get?_beneath _ _ hv _ _ hK (Nat.le_refl _)
 
+/-- **No epoch beneath the unmapped table survives.** -/
+theorem withoutSubtree_mappingEpochs_beneath {root : VSpaceRoot} {inst : PageTableInstall}
+    {table : SeLe4n.ObjId} (hK : root.mappingEpochs.invExtK) {v : SeLe4n.VAddr}
+    (hv : addressBeneath inst.level inst.index v = true) :
+    (root.withoutSubtree inst table).mappingEpochs[v]? = none :=
+  eraseBeneath_get?_beneath _ _ hv _ _ hK (Nat.le_refl _)
+
+/-- Every translation outside the unmapped table stays. -/
+theorem withoutSubtree_mappings_of_not {root : VSpaceRoot} {inst : PageTableInstall}
+    {table : SeLe4n.ObjId} (hK : root.mappings.invExtK) {v : SeLe4n.VAddr}
+    (hv : addressBeneath inst.level inst.index v = false) :
+    (root.withoutSubtree inst table).mappings[v]? = root.mappings[v]? :=
+  eraseBeneath_get?_of_not _ _ hv _ _ hK
+
 /-- The unmap keeps the mapping tables well formed. -/
 theorem withoutSubtree_invExtK {root : VSpaceRoot} {inst : PageTableInstall}
     {table : SeLe4n.ObjId} (hK : root.mappings.invExtK ∧ root.mappingEpochs.invExtK) :

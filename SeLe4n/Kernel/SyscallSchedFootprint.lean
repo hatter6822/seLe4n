@@ -362,6 +362,21 @@ theorem schedLockSetForSyscall_cspaceDelete_isSome_iff
     simp [schedLockSetForSyscall, hO, hS, LockSet.ofList?, schedLockSet_capabilityDestroyOnCore,
       schedFootprintOfCores_keys_nodup]
 
+/-- The four object-directed arms declare exactly when the operand naming the
+object is supplied. -/
+theorem schedLockSetForSyscall_objectDirected_isSome_iff
+    (sid : SyscallId) (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState)
+    (h : sid = .schedContextUnbind ∨ sid = .schedContextYieldTo ∨ sid = .notificationSignal ∨
+      sid = .send) :
+    (schedLockSetForSyscall sid ops executingCore st).isSome ↔ ops.targetObject.isSome := by
+  rcases h with rfl | rfl | rfl | rfl <;>
+    (unfold schedLockSetForSyscall
+     cases ops.targetObject <;>
+       simp [LockSet.ofList?, schedLockSet_schedContextUnbindOnCore,
+         schedLockSet_schedContextYieldToOnCore,
+         schedLockSet_notificationSignalBoundOnCore, schedLockSet_endpointSendOnCore,
+         schedFootprintOfCores_keys_nodup])
+
 /-- WS-ZA ZA6.4: `.schedContextConfigure` declares exactly when the context and
 the control's core are supplied. -/
 theorem schedLockSetForSyscall_schedContextConfigure_isSome_iff (ops : SyscallLockOperands)
@@ -371,6 +386,31 @@ theorem schedLockSetForSyscall_schedContextConfigure_isSome_iff (ops : SyscallLo
   unfold schedLockSetForSyscall
   cases ops.targetObject <;> cases ops.controlCore <;>
     simp [LockSet.ofList?, schedLockSet_schedControlConfigure, schedFootprintOfCores_keys_nodup]
+
+/-- `.receive` needs the endpoint — **WS-LS LS2.3**: its footprint re-runs the
+receive leg, which reads the receive slot off the receiver's IPC buffer. -/
+theorem schedLockSetForSyscall_receive_isSome_iff
+    (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState) :
+    (schedLockSetForSyscall .receive ops executingCore st).isSome
+      ↔ ops.targetObject.isSome := by
+  unfold schedLockSetForSyscall
+  cases ops.targetObject with
+  | none => simp
+  | some epId =>
+    obtain ⟨run, repl, h⟩ := schedLockSet_receiveCancellingHolderOnCore_ofCores st epId
+      ops.caller ops.targetReply executingCore
+    simp [LockSet.ofList?, h, schedFootprintOfCores_keys_nodup]
+
+/-- The two thread-directed priority arms declare on the target alone. -/
+theorem schedLockSetForSyscall_priority_isSome_iff
+    (sid : SyscallId) (ops : SyscallLockOperands) (executingCore : CoreId) (st : SystemState)
+    (h : sid = .tcbSetPriority ∨ sid = .tcbSetMCPriority ∨ sid = .schedContextBind) :
+    (schedLockSetForSyscall sid ops executingCore st).isSome ↔ ops.targetThread.isSome := by
+  rcases h with rfl | rfl | rfl <;>
+    (unfold schedLockSetForSyscall
+     cases ops.targetThread <;>
+       simp [LockSet.ofList?, schedLockSet_priorityControlOnCore,
+         schedLockSet_schedContextBindOnCore, schedFootprintOfCores_keys_nodup])
 
 /-- `.tcbSetAffinity` needs the destination core as well, and its outer `Option`
 is the one that says whether the caller supplied it at all. -/
@@ -588,10 +628,6 @@ theorem declaredSchedulerLockSetForAbiEntry_shares_decode (ctx : LabelingContext
     simp only
     rw [hOps]
     rfl
-
--- ============================================================================
--- §3   The UNIFIED syscall footprint — one ladder over both domains
--- ============================================================================
 
 -- ============================================================================
 -- §3   The UNIFIED syscall footprint — one ladder over both domains

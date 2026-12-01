@@ -302,6 +302,23 @@ registers alone). -/
     label     := min msg.label (errorLabelBase - 1)
     capsUnwrapped := capInfo / 4 % 8 }
 
+/-- The window bound, stated: the returned length never exceeds the four inline
+message registers plus the overflow words the delivery wrote. -/
+theorem returnFrame_message_window (msg : IpcMessage) (capInfo overflow : Nat) :
+    (returnMessageInfo msg capInfo overflow).length ≤ 4 + overflow :=
+  Nat.le_trans (Nat.min_le_left _ _) (Nat.min_le_right _ _)
+
+/-- The synthesized word is well-formed for seL4's encoding:
+length ≤ 120, extraCaps ≤ 3, label ≤ 2^52 − 1, capsUnwrapped ≤ 7. -/
+theorem returnMessageInfo_wellFormed (msg : IpcMessage) (capInfo overflow : Nat) :
+    (returnMessageInfo msg capInfo overflow).wellFormed := by
+  refine ⟨Nat.min_le_right _ _, ?_, ?_, ?_⟩
+  · show capInfo % 4 ≤ Model.maxExtraCaps
+    unfold Model.maxExtraCaps; omega
+  · exact Nat.le_trans (Nat.min_le_right _ _) (by rw [errorLabelBase_eq]; decide)
+  · show capInfo / 4 % 8 ≤ MessageInfo.maxCapsUnwrapped
+    unfold MessageInfo.maxCapsUnwrapped; omega
+
 /-- **A delivered message never carries a status label** (ABI v3): the
 synthesized label is below `errorLabelBase`, so a receiver's decoder cannot
 read a delivery as a kernel error whatever the message's label was. -/
@@ -310,6 +327,24 @@ theorem returnMessageInfo_label_lt_errorLabelBase (msg : IpcMessage) (capInfo ov
   unfold returnMessageInfo
   have : errorLabelBase - 1 < errorLabelBase := by rw [errorLabelBase_eq]; decide
   exact Nat.lt_of_le_of_lt (Nat.min_le_right _ _) this
+
+/-- WS-RR RR4.4: the delivered label is the message's own whenever it is
+below the status range — the clamp above is the fail-closed guard for an
+out-of-range label, never a rewrite of a real one.  Every kernel-emitted label
+satisfies the hypothesis (`Architecture.faultLabel_lt_errorLabelBase` for a
+fault message; a user send carries label `0`), so on every live path this
+reads as the identity. -/
+@[simp] theorem returnMessageInfo_label_of_lt (msg : IpcMessage) (capInfo overflow : Nat)
+    (h : msg.label < errorLabelBase) :
+    (returnMessageInfo msg capInfo overflow).label = msg.label :=
+  Nat.min_eq_left (Nat.le_sub_one_of_lt h)
+
+/-- WS-RR RR4.4: a message carrying no label (the default, and every message
+built before RR4) delivers the `0` label the pre-RR4 synthesis hard-coded —
+the backward-compatibility bridge. -/
+@[simp] theorem returnMessageInfo_label_zero (msg : IpcMessage) (capInfo overflow : Nat)
+    (h : msg.label = 0) : (returnMessageInfo msg capInfo overflow).label = 0 := by
+  simp [returnMessageInfo, h]
 
 /-- The honesty bound (PR #866 round-2): the returned `extraCaps` never
 exceeds the transfer's report — in particular, a path that transferred
@@ -357,6 +392,69 @@ The dual of the argument spill's register writes. -/
 @[simp] theorem _root_.SeLe4n.RegisterFile.stageReturnFrame_sp
     (rf : SeLe4n.RegisterFile) (f : SyscallReturnFrame) :
     (rf.stageReturnFrame f).sp = rf.sp := rfl
+
+/-- Word `i` of a staged file: the frame's `x0`-`x5`, the file underneath
+everywhere else. -/
+theorem _root_.SeLe4n.RegisterFile.stageReturnFrame_word
+    (rf : SeLe4n.RegisterFile) (f : SyscallReturnFrame) (i : Nat) :
+    (rf.stageReturnFrame f).word i =
+      if i = 0 then f.x0 else if i = 1 then f.x1 else if i = 2 then f.x2
+      else if i = 3 then f.x3 else if i = 4 then f.x4 else if i = 5 then f.x5
+      else rf.word i := by
+  by_cases hi : i < SeLe4n.Kernel.Architecture.trapFrameWordCount
+  · match i, hi with
+    | 0, _ => rfl
+    | 1, _ => rfl
+    | 2, _ => rfl
+    | 3, _ => rfl
+    | 4, _ => rfl
+    | 5, _ => rfl
+    | 6, _ => rfl
+    | 7, _ => rfl
+    | 8, _ => rfl
+    | 9, _ => rfl
+    | 10, _ => rfl
+    | 11, _ => rfl
+    | 12, _ => rfl
+    | 13, _ => rfl
+    | 14, _ => rfl
+    | 15, _ => rfl
+    | 16, _ => rfl
+    | 17, _ => rfl
+    | 18, _ => rfl
+    | 19, _ => rfl
+    | 20, _ => rfl
+    | 21, _ => rfl
+    | 22, _ => rfl
+    | 23, _ => rfl
+    | 24, _ => rfl
+    | 25, _ => rfl
+    | 26, _ => rfl
+    | 27, _ => rfl
+    | 28, _ => rfl
+    | 29, _ => rfl
+    | 30, _ => rfl
+    | 31, _ => rfl
+    | 32, _ => rfl
+    | 33, _ => rfl
+    | 34, _ => rfl
+    | n + 35, h => exact absurd h (by unfold SeLe4n.Kernel.Architecture.trapFrameWordCount; omega)
+  · have h5 : 5 < i := by unfold SeLe4n.Kernel.Architecture.trapFrameWordCount at hi; omega
+    simp only [show i ≠ 0 by omega, show i ≠ 1 by omega, show i ≠ 2 by omega,
+      show i ≠ 3 by omega, show i ≠ 4 by omega, show i ≠ 5 by omega, if_false]
+    rw [SeLe4n.RegisterFile.word_of_ge _ i hi, SeLe4n.RegisterFile.word_of_ge _ i hi]
+
+/-- Registers outside the frame window are untouched — in particular `x7`
+(the staged syscall number) and the callee-saved range. -/
+theorem _root_.SeLe4n.RegisterFile.stageReturnFrame_gpr_high
+    (rf : SeLe4n.RegisterFile) (f : SyscallReturnFrame) (r : SeLe4n.RegName)
+    (h : 5 < r.val) : (rf.stageReturnFrame f).gpr r = rf.gpr r := by
+  unfold SeLe4n.RegisterFile.gpr
+  split
+  · rw [SeLe4n.RegisterFile.stageReturnFrame_word]
+    simp only [show r.val ≠ 0 by omega, show r.val ≠ 1 by omega, show r.val ≠ 2 by omega,
+      show r.val ≠ 3 by omega, show r.val ≠ 4 by omega, show r.val ≠ 5 by omega, if_false]
+  · rfl
 
 /-- The staged registers read back as the frame, register for register —
 the pure core of RA.B.2's `readReturnFrame_writeReturnFrame` round trip. -/
@@ -419,6 +517,19 @@ update in a join point, and the compiled writer rebuilt the whole TCB. -/
             x3 := if 1 < n then w3 else rf.x3,
             x4 := if 2 < n then w4 else rf.x4,
             x5 := if 3 < n then w5 else rf.x5 }
+
+/-- A delivery of at least four words stages the whole frame. -/
+theorem _root_.SeLe4n.RegisterFile.stageDeliveredWords_of_four (rf : SeLe4n.RegisterFile)
+    (f : SyscallReturnFrame) (h : 3 < deliveredWordCount f.x1) :
+    rf.stageDeliveredWords f.x0 f.x1 f.x2 f.x3 f.x4 f.x5 = rf.stageReturnFrame f := by
+  have h0 : (0 : UInt64) < deliveredWordCount f.x1 := by
+    simp only [UInt64.lt_iff_toNat_lt] at h ⊢; simp at h ⊢; omega
+  have h1 : (1 : UInt64) < deliveredWordCount f.x1 := by
+    simp only [UInt64.lt_iff_toNat_lt] at h ⊢; simp at h ⊢; omega
+  have h2 : (2 : UInt64) < deliveredWordCount f.x1 := by
+    simp only [UInt64.lt_iff_toNat_lt] at h ⊢; simp at h ⊢; omega
+  simp only [SeLe4n.RegisterFile.stageDeliveredWords, SeLe4n.RegisterFile.stageReturnFrame,
+    if_pos h0, if_pos h1, if_pos h2, if_pos h]
 
 /-- **WS-ZA ZA4.7**: stage a delivered message's frame and drop the message —
 seL4 keeps a delivered message only in the receiver's registers and IPC buffer,
@@ -596,6 +707,28 @@ theorem readReturnFrame_writeReturnFrame
   obtain ⟨h0, h1, h2, h3, h4, h5⟩ := hReads
   simp only [SeLe4n.Model.TCB.withReturnFrame_registerContext, h0, h1, h2, h3, h4, h5]
 
+/-- **Staging the registers a thread holds writes nothing**: the frame read
+back from `tid`'s context, staged into it, leaves every TCB as it was.  This
+is what a completed `Send`, `NBSend` or `Yield` is handed
+(`Platform.FFI.syscallSuccessOutcome`): seL4 writes no register of its caller. -/
+theorem writeReturnFrameToTcb_readReturnFrame_getTcb?
+    (st : SystemState) (tid : SeLe4n.ThreadId) (hObjInv : st.objects.invExt)
+    (t : SeLe4n.ThreadId) :
+    (writeReturnFrameToTcb st tid (readReturnFrame st tid)).getTcb? t = st.getTcb? t := by
+  unfold writeReturnFrameToTcb
+  by_cases hk : tid.toObjId = t.toObjId
+  · have hSame : ∀ s : SystemState, s.getTcb? t = s.getTcb? tid := fun s => by
+      unfold SystemState.getTcb?; rw [hk]
+    rw [hSame, hSame st, SystemState.updateTcb_getTcb?_self _ _ _ hObjInv]
+    cases hT : st.getTcb? tid with
+    | none => rfl
+    | some tcb =>
+      unfold readReturnFrame
+      rw [hT]
+      simp only [Option.map_some]
+      congr 1
+  · exact SystemState.updateTcb_getTcb?_ne _ _ _ hObjInv t hk
+
 /-- **The frame a delivery leaves in a register file `rf`**: the badge and the
 message info, and each message register `x2`-`x5` the frame's word below the
 delivered length (`deliveredWordCount`) and `rf`'s own past it — what the
@@ -628,6 +761,16 @@ theorem readReturnFrame_writeDeliveredFrame
   simp only [SeLe4n.Model.TCB.withDeliveredFrame_registerContext,
     SeLe4n.RegisterFile.stageDeliveredWords]
   split <;> split <;> split <;> split <;> rfl
+
+/-- **WS-ZA ZA4.7**: and leaves the thread holding no message. -/
+theorem writeDeliveredFrameToTcb_getTcb?_self
+    (st : SystemState) (tid : SeLe4n.ThreadId) (frame : SyscallReturnFrame)
+    (tcb : TCB) (hTcb : st.getTcb? tid = some tcb) (hObjInv : st.objects.invExt) :
+    (writeDeliveredFrameToTcb st tid frame).getTcb? tid
+      = some (tcb.withDeliveredFrame frame) := by
+  unfold writeDeliveredFrameToTcb
+  rw [SystemState.updateTcb_getTcb?_self st tid _ hObjInv, hTcb]
+  rfl
 
 /-- WS-RA RA.B.1 frame lemma: objects off the target are untouched. -/
 theorem writeReturnFrameToTcb_objects_ne
@@ -725,6 +868,32 @@ four words writes nothing, answered without listing its words. -/
     rfl
   · rfl
 
+/-- Every word a delivery writes is a user-word store. -/
+theorem overflowDeliveryWrites_storeUserWord (st : SystemState) (tcb : TCB) :
+    ∀ (ws : List SeLe4n.RegValue) (idx : Nat) (w : PhysicalWrite),
+      w ∈ overflowDeliveryWrites st tcb ws idx → ∃ pa v, w = .storeUserWord pa v
+  | [], _, _, h => by simp [overflowDeliveryWrites] at h
+  | x :: rest, idx, w, h => by
+      unfold overflowDeliveryWrites at h
+      split at h
+      · rename_i pa _
+        rcases List.mem_cons.mp h with h | h
+        · exact ⟨pa, _, h⟩
+        · exact overflowDeliveryWrites_storeUserWord st tcb rest (idx + 1) w h
+      · simp at h
+
+/-- A delivery writes no more words than the message carries past the fourth. -/
+theorem overflowDeliveryWrites_length_le (st : SystemState) (tcb : TCB) :
+    ∀ (ws : List SeLe4n.RegValue) (idx : Nat),
+      (overflowDeliveryWrites st tcb ws idx).length ≤ ws.length
+  | [], _ => by simp [overflowDeliveryWrites]
+  | x :: rest, idx => by
+      unfold overflowDeliveryWrites
+      split
+      · simp only [List.length_cons]
+        exact Nat.succ_le_succ (overflowDeliveryWrites_length_le st tcb rest (idx + 1))
+      · simp
+
 /-- WS-RA RA.B.6: stage the message a completed receive-shaped syscall
 delivered into the **caller's own** `pendingMessage` — the arm-level
 staging for the non-blocking consume paths (`.receive` / `.replyRecv`).
@@ -763,6 +932,19 @@ def stageDeliveredMessage (st : SystemState) (tid : SeLe4n.ThreadId)
         | none => st
       else st
   | none => st
+
+/-- **WS-RR RR8.16** (`v0.35.200`): staging a return frame is a
+`kindPreservingWrite` and writes neither derivation table — it is `updateTcb`,
+so both are that primitive's own facts rather than a re-derivation here. -/
+theorem writeReturnFrameToTcb_kindPreservingWrite (st : SystemState)
+    (tid : SeLe4n.ThreadId) (frame : SyscallReturnFrame) (hObjInv : st.objects.invExt) :
+    SeLe4n.Model.kindPreservingWrite st (writeReturnFrameToTcb st tid frame) :=
+  SystemState.updateTcb_kindPreservingWrite st tid _ hObjInv
+
+theorem writeReturnFrameToTcb_cdt_eq (st : SystemState) (tid : SeLe4n.ThreadId)
+    (frame : SyscallReturnFrame) :
+    (writeReturnFrameToTcb st tid frame).cdt = st.cdt :=
+  SystemState.updateTcb_cdt st tid _
 
 /-- RA.B.5b frame lemma: delivery staging never touches the scheduler —
 every arm is either `writeReturnFrameToTcb` (whose `_scheduler_eq` this
@@ -1096,6 +1278,10 @@ def ofErrorLabel? (label : Nat) : Option KernelError :=
 theorem errorLabel_never_zero (e : KernelError) : errorLabel e ≠ 0 := by
   unfold errorLabel; rw [errorLabelBase_eq]; omega
 
+/-- Every error's label is in the status range. -/
+theorem errorLabelBase_le_errorLabel (e : KernelError) : errorLabelBase ≤ errorLabel e :=
+  Nat.le_add_right _ _
+
 /-- The success label decodes as success. -/
 theorem ofErrorLabel?_zero : ofErrorLabel? 0 = none := by
   unfold ofErrorLabel?; rw [errorLabelBase_eq]; decide
@@ -1177,6 +1363,16 @@ field `0`, shifted as a machine word.  The label is in the top of the 52-bit
 range, so the shifted value is past `2^63` and a `Nat` encoding of it would be a
 heap number; the word is `MessageInfo.encode`'s (`errorLabelWord_eq_encode`). -/
 @[inline] def errorLabelWord (e : KernelError) : UInt64 := (errorLabel e).toUInt64 <<< 12
+
+theorem errorLabelWord_eq_encode (e : KernelError) :
+    errorLabelWord e =
+      (MessageInfo.encode { length := 0, extraCaps := 0, label := errorLabel e }).toUInt64 := by
+  have hLt := KernelError.toDiscriminant_lt e
+  unfold errorLabelWord errorLabel
+  generalize e.toDiscriminant = d at hLt ⊢
+  rw [show KernelError.kernelErrorEncodingBound = 61 from rfl] at hLt
+  revert d
+  decide
 
 /-- **An error's `x1` word with its message length**: the status label in bits
 12-63 and the length (at most five words) in bits 0-6, as seL4's
@@ -1413,6 +1609,13 @@ theorem timeoutFrame_decode :
   rw [errorFrame_x1_decodes]
   exact errorLabel_roundtrip _
 
+/-- **WS-RR RR7.14**: the stager touches no object but the thread's own. -/
+theorem stageTimeoutFrame_objects_ne (st : SystemState) (tid : SeLe4n.ThreadId)
+    (oid : SeLe4n.ObjId) (hNe : oid ≠ tid.toObjId) (hObjInv : st.objects.invExt) :
+    (stageTimeoutFrame st tid).objects[oid]? = st.objects[oid]? :=
+  writeReturnFrameToTcb_objects_ne st tid _ oid hNe hObjInv
+
+
 -- ============================================================================
 -- §6  SyscallOutcome — returns or blocks (RA.A.4, plan §3.5)
 -- ============================================================================
@@ -1467,11 +1670,22 @@ theorem tagWord_blocks_ne_returns (f : SyscallReturnFrame) :
     tagWord .blocks ≠ tagWord (.returns f) := by
   simp [tagWord]
 
+/-- …nor a faulted one for a frame delivery… -/
+theorem tagWord_faulted_ne_returns (f : SyscallReturnFrame) :
+    tagWord .faulted ≠ tagWord (.returns f) := by
+  simp [tagWord]
+
 /-- …nor a faulted one for a block: the trap layer's `Blocked` arm resumes
 the caller behind a sentinel and its `Faulted` arm halts wherever the context
 restore (WS-BP BP7.6) staged no successor, and the two must never be confused at the boundary. -/
 theorem tagWord_faulted_ne_blocks : tagWord .faulted ≠ tagWord .blocks := by
   simp [tagWord]
+
+/-- The four tags are pairwise distinct: an unchanged resume is never read as
+a frame delivery (which would write `x0`-`x5`), a block or a fault. -/
+theorem tagWord_resumes_ne {o : SyscallOutcome} (h : o ≠ .resumes) :
+    tagWord .resumes ≠ tagWord o := by
+  cases o <;> simp_all [tagWord]
 
 /-- The mailbox frame for an outcome: a blocked caller's mailbox stays
 zeroed (no return value exists for it — RA.C.9; its real frame is staged
@@ -1634,20 +1848,6 @@ theorem frameForShape_value (shape : ReturnShape) (staged : SyscallReturnFrame)
 -- registers a restart reaches that a syscall return does not (`x6`/`x7`,
 -- `lr`), and `pc`/`sp`.
 
--- ============================================================================
--- §6b  WS-RR RR4.16 — the fault-restart writeback
--- ============================================================================
---
--- A fault reply restarts the faulted thread, and on two of the four fault
--- kinds it installs registers the handler supplied (seL4's
--- `copyMRsFaultReply` over `fault_messages[MessageID_Syscall]` /
--- `[MessageID_Exception]`).  That is the *same* act as a syscall return
--- writeback — a frame of words staged into a thread's saved register
--- context — so it goes through the same mechanism rather than a second one:
--- `stageRestartFrame` is defined *as* `stageReturnFrame` plus the three
--- registers a restart reaches that a syscall return does not (`x6`/`x7`,
--- `lr`), and `pc`/`sp`.
-
 /-- WS-RR RR4.16: the register state a fault reply restarts a thread with.
 
 The union of seL4's two fault-reply register lists on AArch64:
@@ -1705,6 +1905,73 @@ a restart (`faultRestart_moves_pc` lifts this to the state). -/
     (rf : SeLe4n.RegisterFile) (f : FaultRestartFrame) :
     (rf.stageRestartFrame f).sp = f.sp := rfl
 
+/-- WS-RR RR4.16: the eight-register argument window and the link register
+read back as the frame — the property a handler emulating a trapped syscall
+relies on when it replies with the emulation's results. -/
+theorem _root_.SeLe4n.RegisterFile.stageRestartFrame_reads_back
+    (rf : SeLe4n.RegisterFile) (f : FaultRestartFrame) :
+    (rf.stageRestartFrame f).gpr ⟨0⟩ = ⟨f.x0⟩ ∧
+    (rf.stageRestartFrame f).gpr ⟨1⟩ = ⟨f.x1⟩ ∧
+    (rf.stageRestartFrame f).gpr ⟨2⟩ = ⟨f.x2⟩ ∧
+    (rf.stageRestartFrame f).gpr ⟨3⟩ = ⟨f.x3⟩ ∧
+    (rf.stageRestartFrame f).gpr ⟨4⟩ = ⟨f.x4⟩ ∧
+    (rf.stageRestartFrame f).gpr ⟨5⟩ = ⟨f.x5⟩ ∧
+    (rf.stageRestartFrame f).gpr ⟨6⟩ = ⟨f.x6⟩ ∧
+    (rf.stageRestartFrame f).gpr ⟨7⟩ = ⟨f.x7⟩ ∧
+    (rf.stageRestartFrame f).gpr ⟨30⟩ = ⟨f.lr⟩ :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- WS-RR RR4.16: registers outside the restart window survive — the
+callee-saved range `x8`-`x29` is the faulted thread's own, and a handler that
+did not ask to change it does not. -/
+theorem _root_.SeLe4n.RegisterFile.stageRestartFrame_gpr_untouched
+    (rf : SeLe4n.RegisterFile) (f : FaultRestartFrame) (r : SeLe4n.RegName)
+    (hLow : 7 < r.val) (hHigh : r.val ≠ 30) :
+    (rf.stageRestartFrame f).gpr r = rf.gpr r := by
+  have hw : ∀ i, 7 < i → i < 31 → i ≠ 30 →
+      (rf.stageRestartFrame f).word i = (rf.stageReturnFrame f.returnWindow).word i := by
+    intro i h7 hLt31 hNe30
+    match i, h7, hLt31, hNe30 with
+    | 0, h7, _, hNe30 => exact absurd h7 (by decide)
+    | 1, h7, _, hNe30 => exact absurd h7 (by decide)
+    | 2, h7, _, hNe30 => exact absurd h7 (by decide)
+    | 3, h7, _, hNe30 => exact absurd h7 (by decide)
+    | 4, h7, _, hNe30 => exact absurd h7 (by decide)
+    | 5, h7, _, hNe30 => exact absurd h7 (by decide)
+    | 6, h7, _, hNe30 => exact absurd h7 (by decide)
+    | 7, h7, _, hNe30 => exact absurd h7 (by decide)
+    | 8, h7, _, hNe30 => rfl
+    | 9, h7, _, hNe30 => rfl
+    | 10, h7, _, hNe30 => rfl
+    | 11, h7, _, hNe30 => rfl
+    | 12, h7, _, hNe30 => rfl
+    | 13, h7, _, hNe30 => rfl
+    | 14, h7, _, hNe30 => rfl
+    | 15, h7, _, hNe30 => rfl
+    | 16, h7, _, hNe30 => rfl
+    | 17, h7, _, hNe30 => rfl
+    | 18, h7, _, hNe30 => rfl
+    | 19, h7, _, hNe30 => rfl
+    | 20, h7, _, hNe30 => rfl
+    | 21, h7, _, hNe30 => rfl
+    | 22, h7, _, hNe30 => rfl
+    | 23, h7, _, hNe30 => rfl
+    | 24, h7, _, hNe30 => rfl
+    | 25, h7, _, hNe30 => rfl
+    | 26, h7, _, hNe30 => rfl
+    | 27, h7, _, hNe30 => rfl
+    | 28, h7, _, hNe30 => rfl
+    | 29, h7, _, hNe30 => rfl
+    | 30, h7, _, hNe30 => exact absurd rfl hNe30
+    | n + 31, _, h, _ => exact absurd h (by omega)
+  unfold SeLe4n.RegisterFile.gpr
+  split
+  · rename_i hr
+    rw [hw r.val hLow hr hHigh, SeLe4n.RegisterFile.stageReturnFrame_word]
+    simp only [show r.val ≠ 0 by omega, show r.val ≠ 1 by omega, show r.val ≠ 2 by omega,
+      show r.val ≠ 3 by omega, show r.val ≠ 4 by omega, show r.val ≠ 5 by omega, if_false]
+  · rfl
+
 /-- WS-RR RR4.16: stage a restart frame into a TCB's saved register context —
 the single record update the restart path goes through, mirroring
 `TCB.withReturnFrame`.  `registerContext` moves; every other TCB field is
@@ -1746,6 +2013,39 @@ def writeRestartFrameToTcb (st : SystemState) (tid : SeLe4n.ThreadId)
     (frame : FaultRestartFrame) : SystemState :=
   st.updateTcb tid (·.withRestartFrame frame)
 
+/-- WS-RR RR4.16 (frame): the restart writeback never touches the scheduler —
+restarting a thread installs registers; making it runnable again is the
+separate act the delivery's counterpart performs. -/
+@[simp] theorem writeRestartFrameToTcb_scheduler_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (frame : FaultRestartFrame) :
+    (writeRestartFrameToTcb st tid frame).scheduler = st.scheduler := by
+  unfold writeRestartFrameToTcb; exact SystemState.updateTcb_scheduler st tid _
+
+/-- WS-RR RR4.16 (frame): nor the machine mirror — same posture as
+`writeReturnFrameToTcb`, and for the same reason (the context restore (WS-BP BP7.6)
+owns that mirror). -/
+@[simp] theorem writeRestartFrameToTcb_machine_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (frame : FaultRestartFrame) :
+    (writeRestartFrameToTcb st tid frame).machine = st.machine := by
+  unfold writeRestartFrameToTcb; exact SystemState.updateTcb_machine st tid _
+
+/-- WS-RR RR4.16 (frame): nor the declassification audit trail. -/
+@[simp] theorem writeRestartFrameToTcb_declassificationAuditLog_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (frame : FaultRestartFrame) :
+    (writeRestartFrameToTcb st tid frame).declassificationAuditLog
+      = st.declassificationAuditLog := by
+  unfold writeRestartFrameToTcb; rw [SystemState.updateTcb_eq_objects_update]
+
+/-- WS-RR RR4.16 (frame): every object but the restarted thread's is
+untouched — the restart is a single-TCB write. -/
+theorem writeRestartFrameToTcb_objects_ne
+    (st : SystemState) (tid : SeLe4n.ThreadId) (frame : FaultRestartFrame)
+    (oid : SeLe4n.ObjId) (hNe : oid ≠ tid.toObjId)
+    (hObjInv : st.objects.invExt) :
+    (writeRestartFrameToTcb st tid frame).objects[oid]? = st.objects[oid]? := by
+  unfold writeRestartFrameToTcb
+  exact SystemState.updateTcb_objects_ne st tid _ oid (fun h => hNe h.symm) hObjInv
+
 /-- WS-RR RR4.16: the restarted thread's saved `pc` is the frame's — the
 statement RR4.19's progress argument consumes, since "the thread does not
 re-execute the faulting instruction" is exactly "its saved `pc` is what the
@@ -1761,10 +2061,6 @@ theorem writeRestartFrameToTcb_pc
   unfold writeRestartFrameToTcb
   rw [SystemState.updateTcb_getTcb?_self st tid _ hObjInv, hTcb]
   rfl
-
--- ============================================================================
--- §7  The ABI version pin (RA.A.7, plan §3.6)
--- ============================================================================
 
 -- ============================================================================
 -- §7  The ABI version pin (RA.A.7, plan §3.6)

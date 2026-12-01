@@ -945,6 +945,15 @@ theorem handleTlbShootdownReqOnCoreInWindow_tlb_eq (st : SystemState)
       applyTlbInvalidations st.tlb
         ((drainShootdownsInWindow st.tlbShootdown c lo hi).1.map (·.op)) := rfl
 
+/-- **WS-SM SM7.F.3**: the window handler touches only the TLB view and
+the shootdown state. -/
+theorem handleTlbShootdownReqOnCoreInWindow_frame (st : SystemState)
+    (c : CoreId) (lo hi : Nat) :
+    (handleTlbShootdownReqOnCoreInWindow st c lo hi).objects = st.objects ∧
+    (handleTlbShootdownReqOnCoreInWindow st c lo hi).scheduler = st.scheduler ∧
+    (handleTlbShootdownReqOnCoreInWindow st c lo hi).machine = st.machine :=
+  ⟨rfl, rfl, rfl⟩
+
 /-- **WS-SM SM7.F.3 (the bridge)**: on a core whose queue holds only this
 commit's own descriptors — the round-serialisation regime — the window
 handler **is** the SM7.B whole-queue handler.  Every round theorem stated

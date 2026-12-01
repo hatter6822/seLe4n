@@ -443,6 +443,40 @@ theorem faultReplyOnCore_runQueueEntryStage (replier faulted : SeLe4n.ThreadId) 
       (notIdle_of_blocked hD (getTcb?_of_lookupTcb _ _ _ hL)
         (by rw [hS]; exact fun h => by cases h)))
 
+theorem replyTransferOnCore_runQueueEntryStage {replier callerTid : SeLe4n.ThreadId}
+    {mi : MessageInfo} {regs : Array SeLe4n.RegValue} {msg : IpcMessage} {grant : Bool}
+    {c : Concurrency.CoreId} {st st' : SystemState}
+    (hInv : st.objects.invExt) (hD : st.currentDequeuedUnique) {keep : Bool}
+    (h : replyTransferOnCore replier callerTid mi regs msg grant c st keep = .ok ((), st')) :
+    SystemState.RunQueueEntryStage st st' := by
+  have hF := faultReplyOnCore_runQueueEntryStage replier callerTid mi regs c st hInv hD keep
+  have hE := endpointReplyCrossCoreDispatch_runQueueStage replier callerTid msg c st
+    (blockedCurrentNowhere_of_currentDequeuedUnique hD) keep
+  unfold replyTransferOnCore at h
+  split at h
+  · revert h hF
+    generalize faultReplyOnCore replier callerTid mi regs c st keep = r
+    obtain ⟨s, res⟩ := r
+    cases res with
+    | error _ => intro _ h; cases h
+    | ok _ => intro hF h; cases h; exact hF
+  · revert h hE
+    generalize endpointReplyCrossCoreDispatch replier callerTid msg c st keep = r
+    obtain ⟨s, res⟩ := r
+    cases res with
+    | error _ => intro _ h; cases h
+    | ok _ =>
+      intro hE h
+      simp only [] at h
+      cases hX : replyTransferCaps st replier callerTid grant s with
+      | error _ => rw [hX] at h; cases h
+      | ok p =>
+        obtain ⟨summary, sX⟩ := p
+        rw [hX] at h
+        cases h
+        exact ((hE.trans (receiveTransferCaps_runQueueStage hX)).trans
+          (stageDeliveredMessage_runQueueStage _ _ _)).entry
+
 theorem replyTransferOnCoreChecked_runQueueEntryStage {ctx : LabelingContext}
     {replier callerTid : SeLe4n.ThreadId} {mi : MessageInfo}
     {regs : Array SeLe4n.RegValue} {msg : IpcMessage} {grant : Bool} {c : Concurrency.CoreId}

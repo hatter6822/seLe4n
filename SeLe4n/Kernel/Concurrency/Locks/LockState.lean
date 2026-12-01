@@ -265,6 +265,16 @@ theorem applySeq_key (L : LockState) (ops : List (LockKey × RwLockOp)) (k : Loc
       rw [applySeq_cons, ih, keyOps_cons_self, List.foldl_cons, applyOp_self]
     · rw [applySeq_cons, ih, keyOps_cons_ne h, applyOp_ne L op (Ne.symm h)]
 
+/-- A key no op addresses is untouched. -/
+theorem applySeq_of_not_mem (L : LockState) (ops : List (LockKey × RwLockOp)) (k : LockKey)
+    (h : k ∉ ops.map (·.fst)) : L.applySeq ops k = L k := by
+  rw [applySeq_key]
+  have : keyOps k ops = [] := by
+    simp only [keyOps, List.map_eq_nil_iff, List.filter_eq_nil_iff, decide_eq_true_eq]
+    intro p hp hEq
+    exact h (List.mem_map.mpr ⟨p, hp, hEq⟩)
+  rw [this]; rfl
+
 -- ============================================================================
 -- §5  What the folds establish — the ghost forms of the per-object theorems
 -- ============================================================================

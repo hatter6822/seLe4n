@@ -2791,6 +2791,45 @@ no result record is built across the call. -/
     (declassifySignalRecord c tid actorDomain notifDomain nid hop
       (notificationSignalBoundOnCore nid badge c st).1)
 
+/-- A write that leaves a thread's taint words where they are reads the same
+words at every id. -/
+theorem taintWordsAt_mapTcbInPlace_withMessageSlots (X : SystemState) (w : SeLe4n.ThreadId)
+    (ρ : SeLe4n.RegisterFile → SeLe4n.RegisterFile) (μ : Option IpcMessage → Option IpcMessage)
+    (π : Nat → Nat) (k : SeLe4n.ObjId) :
+    (X.mapTcbInPlace w (TCB.withMessageSlots ρ μ π)).taintWordsAt k = X.taintWordsAt k := by
+  rw [SystemState.taintWordsAt_eq, SystemState.taintWordsAt_eq, SystemState.objects_mapTcbInPlace]
+  by_cases hw : (w.toObjId == k) = true
+  · rw [if_pos hw]
+    rcases X.objects[k]? with _ | o
+    · rfl
+    · cases o <;> rfl
+  · rw [if_neg hw]
+
+/-- The stored signal's record and a write to a waiter's message slots commute:
+the record reads the trail and the caller's words, which the write leaves. -/
+theorem declassifySignalRecord_mapTcbInPlace (c : Concurrency.CoreId) (tid : SeLe4n.ThreadId)
+    (actorDomain notifDomain : SecurityDomain) (nid : SeLe4n.ObjId) (hop : Bool)
+    (X : SystemState) (w : SeLe4n.ThreadId) (ρ : SeLe4n.RegisterFile → SeLe4n.RegisterFile)
+    (μ : Option IpcMessage → Option IpcMessage) (π : Nat → Nat) :
+    declassifySignalRecord c tid actorDomain notifDomain nid hop
+        (X.mapTcbInPlace w (TCB.withMessageSlots ρ μ π)) =
+      (declassifySignalRecord c tid actorDomain notifDomain nid hop X).mapTcbInPlace w
+        (TCB.withMessageSlots ρ μ π) := by
+  unfold declassifySignalRecord
+  split
+  · rw [withTaintWordsAt_eq, withTaintWordsAt_eq, taintWordsAt_mapTcbInPlace_withMessageSlots]
+    rfl
+  · rfl
+
+theorem declassifySignalRecord_objects (c : Concurrency.CoreId) (tid : SeLe4n.ThreadId)
+    (actorDomain notifDomain : SecurityDomain) (nid : SeLe4n.ObjId) (hop : Bool)
+    (X : SystemState) :
+    (declassifySignalRecord c tid actorDomain notifDomain nid hop X).objects = X.objects := by
+  unfold declassifySignalRecord
+  split
+  · rw [withTaintWordsAt_eq]; rfl
+  · rfl
+
 /-- A hop's authorization as the plan reads it: a downgrade, or an ordinary
 flow. -/
 @[inline] def hopAuthorizationOf (downgrade : Bool) : DeclassifiedHopAuthorization :=

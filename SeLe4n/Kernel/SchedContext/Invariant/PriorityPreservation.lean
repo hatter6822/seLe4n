@@ -25,6 +25,72 @@ open SeLe4n.Kernel
 -- D2-J: Authority non-escalation theorems
 -- ============================================================================
 
+theorem updatePrioritySource_scheduler_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (newPrio : SeLe4n.Priority) :
+    (updatePrioritySource st tid tcb newPrio).scheduler = st.scheduler := by
+  obtain ⟨_, h⟩ := updatePrioritySource_only_modifies_objects st tid tcb newPrio
+  rw [h]
+
+theorem updatePrioritySource_lifecycle_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (newPrio : SeLe4n.Priority) :
+    (updatePrioritySource st tid tcb newPrio).lifecycle = st.lifecycle := by
+  obtain ⟨_, h⟩ := updatePrioritySource_only_modifies_objects st tid tcb newPrio
+  rw [h]
+
+-- ============================================================================
+-- Transport lemmas — migrateRunQueueBucket
+-- ============================================================================
+
+theorem migrateRunQueueBucket_lifecycle_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (newPrio : SeLe4n.Priority) :
+    (migrateRunQueueBucket st tid newPrio).lifecycle = st.lifecycle := 
+  congrArg (·.lifecycle) (migrateRunQueueBucketOnCore_onlyObjectsSchedulerDiffer st tid newPrio Concurrency.bootCoreId)
+
+-- ============================================================================
+-- Transport lemmas — updatePrioritySource (additional fields)
+-- ============================================================================
+
+theorem updatePrioritySource_irqSignalLines_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (newPrio : SeLe4n.Priority) :
+    (updatePrioritySource st tid tcb newPrio).irqSignalLines = st.irqSignalLines := by
+  obtain ⟨_, h⟩ := updatePrioritySource_only_modifies_objects st tid tcb newPrio
+  rw [h]
+
+theorem updatePrioritySource_machine_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (newPrio : SeLe4n.Priority) :
+    (updatePrioritySource st tid tcb newPrio).machine = st.machine := by
+  obtain ⟨_, h⟩ := updatePrioritySource_only_modifies_objects st tid tcb newPrio
+  rw [h]
+
+theorem updatePrioritySource_objectIndex_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (newPrio : SeLe4n.Priority) :
+    (updatePrioritySource st tid tcb newPrio).objectIndex = st.objectIndex := by
+  obtain ⟨_, h⟩ := updatePrioritySource_only_modifies_objects st tid tcb newPrio
+  rw [h]
+
+-- ============================================================================
+-- Transport lemmas — migrateRunQueueBucket (additional fields)
+-- ============================================================================
+
+theorem migrateRunQueueBucket_irqSignalLines_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (newPrio : SeLe4n.Priority) :
+    (migrateRunQueueBucket st tid newPrio).irqSignalLines = st.irqSignalLines := 
+  congrArg (·.irqSignalLines) (migrateRunQueueBucketOnCore_onlyObjectsSchedulerDiffer st tid newPrio Concurrency.bootCoreId)
+
+theorem migrateRunQueueBucket_machine_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (newPrio : SeLe4n.Priority) :
+    (migrateRunQueueBucket st tid newPrio).machine = st.machine := 
+  congrArg (·.machine) (migrateRunQueueBucketOnCore_onlyObjectsSchedulerDiffer st tid newPrio Concurrency.bootCoreId)
+
+-- ============================================================================
+-- D2-J: Authority non-escalation theorems
+-- ============================================================================
+
 /-- D2-J: validatePriorityAuthority success implies the priority is bounded.
     AK8-D: With the extended check (`targetPriority ≤ maxHardwarePriority ∧
     targetPriority ≤ callerTcb.mcp`), success still implies the MCP bound

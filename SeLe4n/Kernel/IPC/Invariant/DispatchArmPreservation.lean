@@ -712,6 +712,22 @@ theorem updatePrioritySource_preserves_ipcInvariantFull
   exact insertObjects_tcbFieldUpdate_preserves_ipcInvariantFull st tid tcb
     { tcb with priority := p } hObjInv hInv hPre rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
+/-- The bucket re-key changes no thread's run-queue membership on any core. -/
+theorem migrateRunQueueBucketOnCore_mem_runQueueOnCore (st : SystemState)
+    (tid : SeLe4n.ThreadId) (p : SeLe4n.Priority) (c c' : CoreId) (x : SeLe4n.ThreadId) :
+    x ∈ (SchedContext.PriorityManagement.migrateRunQueueBucketOnCore
+          st tid p c).scheduler.runQueueOnCore c'
+      ↔ x ∈ st.scheduler.runQueueOnCore c' := by
+  simp only [SchedContext.PriorityManagement.migrateRunQueueBucketOnCore]
+  split
+  · rw [SystemState.runRequeueOnCore_scheduler]
+    by_cases hcc : c = c'
+    · subst hcc
+      rw [SchedulerState.setRunQueueOnCore_runQueueOnCore_self, RunQueue.mem_rekey]
+    · rw [SchedulerState.setRunQueueOnCore_runQueueOnCore_ne _ c c' _ hcc,
+        SchedulerState.setRunQueueEndsOnCore_runQueueOnCore]
+  · exact Iff.rfl
+
 /-- The bucket re-key repoints no core's `current` slot. -/
 theorem migrateRunQueueBucketOnCore_currentOnCore (st : SystemState)
     (tid : SeLe4n.ThreadId) (p : SeLe4n.Priority) (c c' : CoreId) :
@@ -4553,10 +4569,6 @@ theorem lifecyclePreRetypeCleanup_detached_frame
 -- §15  TCB lifecycle arms (`.tcbResume`, `.tcbSuspend`)
 -- ============================================================================
 
--- ============================================================================
--- §15  TCB lifecycle arms (`.tcbResume`, `.tcbSuspend`)
--- ============================================================================
-
 /-- The IPC-side quiescent shape a suspended thread is left in (and the shape
 the resume path re-enters from): `.ready`, no intrusive queue links, no
 stashed receive reply.  Pre-state facts, dischargeable before the step. -/
@@ -4971,6 +4983,20 @@ theorem threadSlotCopied_preserves_ipcInvariantFull {st : SystemState} {tid : Se
           exact .inr (badgeHeldIn_of_lookupSlotCap hCap hB)
         · exact .inl h')
 
+/-- A slot set from a filled source keeps the thread stored: its slot then
+holds a capability, so the retire after the copy cannot take the thread. -/
+theorem threadSlotSet_getTcb? (ec : Concurrency.CoreId) {st : SystemState}
+    {tid : SeLe4n.ThreadId} {t : TCB} (hObjInv : st.objects.invExt)
+    (hT : st.getTcb? tid = some t) {slot : SeLe4n.Slot} (hs : slot.toNat < 4)
+    (srcCNode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot) (rights : AccessRightSet) (data : UInt64) {cap : Capability}
+    (hL : SystemState.lookupSlotCap st { cnode := srcCNode, slot := srcSlot } = some cap) :
+    ((threadSlotSet ec st tid slot srcCNode srcSlot rights data).getTcb? tid).isSome := by
+  obtain ⟨-, hI1⟩ := threadSlotCopied_tcb hObjInv hT slot srcCNode srcSlot rights data
+  obtain ⟨t1, hT1, hF⟩ := threadSlotCopied_slotFilled hObjInv hT hs rights data hL
+  unfold threadSlotSet
+  dsimp only
+  rw [retireFinalObject_getTcb?_of_slotCap _ _ _ _ hI1 hT1 hF]; rfl
+
 /-- Cancelling IPC blocking on a `.ready` victim is the identity — there is
 nothing to cancel. -/
 private theorem cancelIpcBlocking_ready_id
@@ -4979,6 +5005,20 @@ private theorem cancelIpcBlocking_ready_id
     Lifecycle.Suspend.cancelIpcBlocking st tid tcb = st := by
   unfold Lifecycle.Suspend.cancelIpcBlocking
   rw [hReady]
+
+/-- **WS-RR RR8.12**: and so is the teardown with its reclaim completed — the
+form the suspend pipeline's G2 now reads.
+
+A quiescent victim is not `.blockedOnReply`, so the reclaim's trigger declines
+and both of its scheduler steps are the identity; the bare teardown's own
+`.ready` identity then finishes it. -/
+theorem cancelIpcBlockingReclaimed_ready_id
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hReady : tcb.ipcState = .ready) :
+    cancelIpcBlockingReclaimed tid tcb st = st := by
+  rw [cancelIpcBlockingReclaimed_of_no_donation tid tcb st
+        (Lifecycle.Suspend.cancelledCallerDonation?_of_ready st tid tcb hReady),
+    cancelIpcBlocking_ready_id st tid tcb hReady]
 
 /-- Descheduling a thread on one core preserves the bundle: it writes only
 run-queue links, which no conjunct reads. -/
@@ -5523,6 +5563,25 @@ theorem stageWokenDelivery_preserves_objects_invExt
   | some tid =>
       rw [Architecture.stageWokenDelivery_some]
       exact stageDeliveredMessage_objects_invExt st tid capInfo hObjInv
+
+/-- **WS-RM (`v0.35.6`)**: a return-frame writeback carries no chain data.  Its
+one write is a `.tcb` at a key that already held one (`getTcb?` is what selects
+the arm), so no Reply and no SchedContext is created, destroyed or rewritten. -/
+theorem writeReturnFrameToTcb_donationChainFrame
+    (st : SystemState) (tid : SeLe4n.ThreadId) (frame : Architecture.SyscallReturnFrame)
+    (hObjInv : st.objects.invExt) :
+    donationChainFrame st (Architecture.writeReturnFrameToTcb st tid frame) := by
+  cases hLk : st.getTcb? tid with
+  | none =>
+      rw [Architecture.writeReturnFrameToTcb_id_when_not_tcb st tid frame hLk]
+      exact donationChainFrame.refl st
+  | some tcb =>
+      unfold Architecture.writeReturnFrameToTcb
+      rw [SystemState.updateTcb_eq_of_some hLk]
+      exact donationChainFrame_of_objects_insert hObjInv
+        (by rw [(SystemState.getTcb?_eq_some_iff st tid tcb).mp hLk]; rfl)
+        (by rw [(SystemState.getTcb?_eq_some_iff st tid tcb).mp hLk]; rfl)
+        (fun _ h => by cases h)
 
 /-- **WS-ZA ZA4.7**: and so does the delivery write, a `.tcb` over a `.tcb`. -/
 theorem writeDeliveredFrameToTcb_donationChainFrame

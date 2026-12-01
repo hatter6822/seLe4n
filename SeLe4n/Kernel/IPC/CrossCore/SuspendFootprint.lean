@@ -113,10 +113,6 @@ theorem cancelIpcBlockingReclaimed_replenishQueueOnCore (st : SystemState)
 -- §11  The `.tcbSuspend` arm's footprint
 -- ============================================================================
 
--- ============================================================================
--- §11  The `.tcbSuspend` arm's footprint
--- ============================================================================
-
 /-- **The cores the live `.tcbSuspend` may write**, mirroring
 `suspendThreadOnCore`'s own control flow (WS-ZA ZA6.33, seL4's `suspend`):
 

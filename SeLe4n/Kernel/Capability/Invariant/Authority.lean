@@ -397,10 +397,6 @@ theorem cspaceMint_badge_override_safe
 -- WS-E2 / H-03: Badge/notification routing consistency
 -- ============================================================================
 
--- ============================================================================
--- WS-E2 / H-03: Badge/notification routing consistency
--- ============================================================================
-
 /-- (H-03) `mintDerivedCap` gives the derived capability the badge
 `updateCapData` gives (`mintedBadge`): the provided badge on an endpoint or
 notification capability, the parent's own on any other. -/
@@ -525,6 +521,14 @@ theorem badge_notification_routing_consistent
   cases hNtfn''Obj
   rw [hNtfn'Badge] at hNtfn''Badge
   exact (Option.some.inj hNtfn''Badge).symm
+
+/-- (H-03) Badge OR-merge is idempotent — signaling the same badge twice yields the same
+pending badge as signaling it once (since `b ||| b = b` for bitwise OR).
+WS-F5/D1c: Updated to use word-bounded `Badge.bor`. -/
+theorem badge_merge_idempotent
+    (badge : SeLe4n.Badge) :
+    SeLe4n.Badge.bor badge badge = SeLe4n.Badge.ofNatMasked badge.toNat := by
+  exact SeLe4n.Badge.bor_idempotent badge
 
 -- ============================================================================
 -- WS-E2 / C-01: Derivation infrastructure for reformulated invariants

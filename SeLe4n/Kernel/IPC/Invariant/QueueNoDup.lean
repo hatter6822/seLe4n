@@ -114,10 +114,6 @@ theorem storeObject_endpoint_preserves_endpointQueueNoDup
 -- Section 2: TCB store primitives + general transfer + scheduler helpers
 -- ============================================================================
 
--- ============================================================================
--- Section 2: TCB store primitives + general transfer + scheduler helpers
--- ============================================================================
-
 /-- Pointwise object equality implies endpointQueueNoDup transfer. -/
 theorem endpointQueueNoDup_of_objects_eq
     (st st' : SystemState)
@@ -377,10 +373,6 @@ theorem storeTcbPendingMessage_preserves_endpointQueueNoDup
         · rw [storeObject_objects_ne st pair.2 tid.toObjId tid'.toObjId _ hEq hObjInv hSt] at hTcb'
           exact hK1 tid' tcb' hTcb'
       · exact hK2
-
--- ============================================================================
--- Section 3: Per-operation preservation proofs
--- ============================================================================
 
 -- ============================================================================
 -- Section 3: Per-operation preservation proofs
@@ -853,5 +845,21 @@ theorem endpointQueuePopHead_preserves_endpointQueueNoDup
 -- remains to state is that the O(1) guard `notificationWait` runs — the
 -- waiter's `ipcState` is not `.blockedOnNotification` of this notification — is
 -- the right one: such a thread is neither end of the queue.
+
+/-- WS-RC R4.C (DEEP-IPC-01 closure), WS-ZA ZA4.4: under
+    `notificationWaiterConsistent`, a waiter whose TCB `ipcState` is **not**
+    `.blockedOnNotification notifId` is neither end of that notification's
+    queue, so appending it cannot alias an end.  A re-export of
+    `not_mem_queueEnds_of_ipcState_ne` under the discharge-index name. -/
+theorem notificationWait_runtime_check_implies_not_queued
+    (st : SystemState) (notifId : SeLe4n.ObjId) (ntfn : Notification)
+    (waiter : SeLe4n.ThreadId) (tcb : TCB)
+    (hConsist : notificationWaiterConsistent st)
+    (hNtfn : st.objects[notifId]? = some (KernelObject.notification ntfn))
+    (hTcb : st.getTcb? waiter = some tcb)
+    (hNotBlocked : tcb.ipcState ≠ .blockedOnNotification notifId) :
+    waiter ∉ ntfn.queueEnds :=
+  not_mem_queueEnds_of_ipcState_ne st notifId ntfn waiter tcb
+    hConsist hNtfn ((SystemState.getTcb?_eq_some_iff st waiter tcb).mp hTcb) hNotBlocked
 
 end SeLe4n.Kernel

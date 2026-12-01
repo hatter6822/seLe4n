@@ -539,6 +539,20 @@ theorem notificationWait_preserves_notificationWaiterConsistent
 -- import (Structural imports NotificationPreservation). The primitive helpers
 -- they depend on now live in WaitingThreadHelpers.lean, which both files can
 -- import, enabling these proofs to live in their semantic home.
+
+/-- V3-I (L-IPC-1): Before `notificationSignal` delivers a badge to a waiting
+    thread, the waiter's `pendingMessage` was `none`. Direct extraction from the
+    `blockedThreadsPendingMessageConsistent` invariant: any thread with
+    `ipcState = .blockedOnNotification _` has `pendingMessage = none`. -/
+theorem notificationWake_pendingMessage_was_none
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB) (nid : SeLe4n.ObjId)
+    (hInv : blockedThreadsPendingMessageConsistent st)
+    (hLookup : st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hBlocked : tcb.ipcState = .blockedOnNotification nid) :
+    tcb.pendingMessage = none := by
+  have h := hInv tid tcb hLookup
+  rw [hBlocked] at h
+  exact h
 -- These theorems were previously located in Structural.lean due to a circular
 -- import (Structural imports NotificationPreservation). The primitive helpers
 -- they depend on now live in WaitingThreadHelpers.lean, which both files can

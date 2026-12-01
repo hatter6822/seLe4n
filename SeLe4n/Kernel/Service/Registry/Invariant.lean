@@ -69,6 +69,13 @@ theorem default_registryInvariant :
 -- registryInterfaceValid: the one registry invariant a step keeps
 -- ============================================================================
 
+theorem registerInterface_st'_eq
+    (st : SystemState) (spec : InterfaceSpec)
+    (hNoDup : st.interfaceRegistry[spec.ifaceId]? = none) :
+    registerInterface spec st = .ok ((), { st with
+      interfaceRegistry := st.interfaceRegistry.insert spec.ifaceId spec }) := by
+  unfold registerInterface; simp [hNoDup]
+
 theorem registerInterface_preserves_registryInterfaceValid
     (st st' : SystemState) (spec : InterfaceSpec)
     (hStep : registerInterface spec st = .ok ((), st'))

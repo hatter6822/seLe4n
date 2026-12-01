@@ -1149,6 +1149,66 @@ private theorem resize_preserves_key_absence [BEq α] [Hashable α] [LawfulBEq �
           (idealIndex eOrig.key acc.capacity acc.hCapPos) eOrig.key eOrig.value 0
           acc.slots acc.capacity acc.hSlotsLen acc.hCapPos k' hOrigAbs hAcc j hj' e hSlot')
 
+/-- Every entry in the output of `insertLoop` either has (key = kIns, value = vIns)
+    or has the same key and value as some entry in the input slots.
+    (The `dist` field may differ due to Robin Hood displacement.) -/
+theorem insertLoop_output_source [BEq α] [Hashable α] [LawfulBEq α]
+    (fuel idx : Nat) (kIns : α) (vIns : β) (d : Nat)
+    (slots : Array (Option (RHEntry α β)))
+    (capacity : Nat) (hLen : slots.size = capacity) (hCapPos : 0 < capacity) :
+    ∀ j (hj : j < capacity) (e : RHEntry α β),
+      (insertLoop fuel idx kIns vIns d slots capacity hLen hCapPos).1[j]'(by
+        rw [insertLoop_preserves_len, hLen]; exact hj) = some e →
+      ((e.key == kIns) = true ∧ e.value = vIns) ∨
+      (∃ q, ∃ hq : q < capacity, ∃ eOrig : RHEntry α β,
+        slots[q]'(hLen ▸ hq) = some eOrig ∧ eOrig.key = e.key ∧ eOrig.value = e.value) := by
+  induction fuel generalizing idx kIns vIns d slots hLen with
+  | zero =>
+    intro j hj e hSlot; simp [insertLoop] at hSlot
+    exact Or.inr ⟨j, hj, e, hSlot, rfl, rfl⟩
+  | succ n ih =>
+    have hIdx : idx % capacity < slots.size := by rw [hLen]; exact Nat.mod_lt _ hCapPos
+    intro j hj e hSlotR
+    cases hSlot : slots[idx % capacity]'hIdx with
+    | none =>
+      simp only [insertLoop, hSlot] at hSlotR
+      simp only [Array.getElem_set] at hSlotR
+      split at hSlotR
+      · cases hSlotR; exact Or.inl ⟨BEq.refl kIns, rfl⟩
+      · exact Or.inr ⟨j, hj, e, hSlotR, rfl, rfl⟩
+    | some eOld =>
+      simp only [insertLoop, hSlot] at hSlotR
+      if hKey : eOld.key == kIns then
+        simp only [hKey, ite_true] at hSlotR
+        simp only [Array.getElem_set] at hSlotR
+        split at hSlotR
+        · -- Updated entry: key = eOld.key (== kIns), value = vIns
+          cases hSlotR
+          exact Or.inl ⟨hKey, rfl⟩
+        · exact Or.inr ⟨j, hj, e, hSlotR, rfl, rfl⟩
+      else if hRH : eOld.dist < d then
+        simp only [hKey, hRH, ite_true] at hSlotR
+        have hLen' : (slots.set (idx % capacity) (some ⟨kIns, vIns, d⟩) hIdx).size
+            = capacity := by rw [Array.size_set]; exact hLen
+        have hIH := ih (idx % capacity + 1) eOld.key eOld.value (eOld.dist + 1)
+          (slots.set (idx % capacity) (some ⟨kIns, vIns, d⟩) hIdx) hLen'
+          j hj e hSlotR
+        rcases hIH with ⟨hKeyE, hValE⟩ | ⟨q, hq, eOrig, hSlotQ, hKeyOrig, hValOrig⟩
+        · -- Entry has key == eOld.key and value == eOld.value.
+          -- eOld was in original slots at idx%cap — witness it.
+          exact Or.inr ⟨idx % capacity, Nat.mod_lt _ hCapPos, eOld, hSlot,
+            eq_of_beq hKeyE ▸ rfl, hValE ▸ rfl⟩
+        · -- Entry from slots' (set array). Check if q = idx%cap.
+          simp only [Array.getElem_set] at hSlotQ
+          split at hSlotQ
+          · -- q = idx%cap: eOrig = ⟨kIns, vIns, d⟩
+            cases hSlotQ; exact Or.inl ⟨hKeyOrig ▸ BEq.refl kIns, hValOrig ▸ rfl⟩
+          · -- q ≠ idx%cap: eOrig from original slots
+            exact Or.inr ⟨q, hq, eOrig, hSlotQ, hKeyOrig, hValOrig⟩
+      else
+        simp only [hKey, ite_false, hRH, ite_false] at hSlotR
+        exact ih (idx % capacity + 1) kIns vIns (d + 1) slots hLen j hj e hSlotR
+
 /-- If `get? k = none` under `invExt`, then key `k` is absent from all slots.
     Contrapositive: if any slot had `e.key == k`, then `getLoop_finds_present`
     would return `some`, contradicting `none`. -/

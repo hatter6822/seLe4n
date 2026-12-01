@@ -1157,10 +1157,6 @@ theorem rpi5PlatformConfigFromDtb_deployment_ok (blob : ByteArray) (config : Pla
 -- WS-BP BP4.7 — the RAM the boot maps is the RAM the root task owns
 -- ============================================================================
 
--- ============================================================================
--- WS-BP BP4.7 — the RAM the boot maps is the RAM the root task owns
--- ============================================================================
-
 /-- **WS-BP BP4.7 (the payoff), re-derived at BP7.10**: every address a board's
     configuration declares RAM, outside the kernel's reserved extent, lies in
     some untyped the deployment hands the root task — one per extension

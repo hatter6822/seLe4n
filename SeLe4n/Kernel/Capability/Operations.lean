@@ -385,6 +385,14 @@ theorem resolveAddressBits_congr_getCNode?
           | (exact ih _ (by omega) _)
     | _ => rfl
 
+/-- **WS-RR RR7.3**: the walk reads the object store and nothing else. -/
+theorem resolveAddressBits_congr_objects
+    (st₁ st₂ : SystemState) (hObjects : st₁.objects = st₂.objects) (cptr : SeLe4n.CPtr)
+    (nBits : Nat) (nodeCap : Capability) :
+    resolveAddressBits nodeCap cptr nBits st₁ = resolveAddressBits nodeCap cptr nBits st₂ :=
+  resolveAddressBits_congr_getCNode? st₁ st₂
+    (fun id => by simp only [SystemState.getCNode?, hObjects]) cptr nBits nodeCap
+
 /-- A resolution that succeeds names a slot of a CNode in the store: every
 answer is a slot of the CNode the level it stopped at indexes. -/
 theorem resolveAddressBits_result_valid_cnode
@@ -675,6 +683,19 @@ theorem lookupSlot_congr_getCNode?
   · rw [resolveAddressBits_congr_getCNode? st₁ st₂ hCNode]
   · rfl
 
+/-- A slot `lookupSlot` answers is a slot of a CNode in the store. -/
+theorem lookupSlot_result_valid_cnode {tcb : TCB} {cptr : SeLe4n.CPtr} {st : SystemState}
+    {ref : SlotRef} (h : lookupSlot tcb cptr st = .ok ref) :
+    ∃ cn : CNode, st.objects[ref.cnode]? = some (.cnode cn) := by
+  unfold lookupSlot lookupSlotFrom at h
+  split at h
+  · cases hR : resolveAddressBits _ cptr 64 st with
+    | error f => rw [hR] at h; cases h
+    | ok r =>
+      rw [hR] at h; cases h
+      exact resolveAddressBits_result_valid_cnode _ cptr 64 st r.1 r.2 hR
+  · cases h
+
 /-- **seL4's `lookupSlotForCNodeOp`** (`src/kernel/cspace.c`), the slot a
 CNode operation names by an index and a depth from the CNode capability
 `root`, in seL4's order: a `root` that is no CNode capability is
@@ -770,6 +791,14 @@ theorem lookupSlotForCNodeOp_ok_iff (isSource : Bool) (root : Capability) (cptr 
     intro _ h
     have := isCNodeCap_of_resolveAddressBits_ok h
     rw [hC] at this; cases this
+
+/-- A CNode operation's slot is a slot of a CNode in the store. -/
+theorem lookupSlotForCNodeOp_result_valid_cnode {isSource : Bool} {root : Capability}
+    {cptr : SeLe4n.CPtr} {depth : Nat} {st : SystemState} {ref : SlotRef}
+    (h : lookupSlotForCNodeOp isSource root cptr depth st = .ok ref) :
+    ∃ cn : CNode, st.objects[ref.cnode]? = some (.cnode cn) :=
+  resolveAddressBits_result_valid_cnode root cptr depth st ref 0
+    ((lookupSlotForCNodeOp_ok_iff isSource root cptr depth st ref).mp h).2
 
 /-- **The two slots of a CNode Copy, Mint or Move** (seL4's
 `decodeCNodeInvocation`), in seL4's order.  The destination is the slot the
@@ -1928,6 +1957,14 @@ theorem spliceDeletedCdtNode_fields (st : SystemState) (ref : SlotRef) :
     (spliceDeletedCdtNode st ref).machine = st.machine := by
   rw [spliceDeletedCdtNode_fields]
 
+@[simp] theorem spliceDeletedCdtNode_lifecycle (st : SystemState) (ref : SlotRef) :
+    (spliceDeletedCdtNode st ref).lifecycle = st.lifecycle := by
+  rw [spliceDeletedCdtNode_fields]
+
+@[simp] theorem spliceDeletedCdtNode_tlbShootdown (st : SystemState) (ref : SlotRef) :
+    (spliceDeletedCdtNode st ref).tlbShootdown = st.tlbShootdown := by
+  rw [spliceDeletedCdtNode_fields]
+
 /-- The splice changes objects only in their derivation links, and keeps the
 object table well formed. -/
 theorem spliceDeletedCdtNode_agree {st : SystemState} (hInv : st.objects.invExt) (ref : SlotRef) :
@@ -2078,6 +2115,26 @@ def cspaceRevoke (addr : CSpaceAddr) : Kernel Unit :=
     (detachRevokedSlots st cnodeId cn sourceSlot target).machine = st.machine := by
   obtain ⟨_, h⟩ := detachRevokedSlots_shape st cnodeId cn sourceSlot target; rw [h.fields]
 
+@[simp] theorem detachRevokedSlots_lifecycle (st : SystemState) (cnodeId : SeLe4n.ObjId)
+    (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget) :
+    (detachRevokedSlots st cnodeId cn sourceSlot target).lifecycle = st.lifecycle := by
+  obtain ⟨_, h⟩ := detachRevokedSlots_shape st cnodeId cn sourceSlot target; rw [h.fields]
+
+@[simp] theorem detachRevokedSlots_tlbShootdown (st : SystemState) (cnodeId : SeLe4n.ObjId)
+    (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget) :
+    (detachRevokedSlots st cnodeId cn sourceSlot target).tlbShootdown = st.tlbShootdown := by
+  obtain ⟨_, h⟩ := detachRevokedSlots_shape st cnodeId cn sourceSlot target; rw [h.fields]
+
+@[simp] theorem detachRevokedSlots_objectIndex (st : SystemState) (cnodeId : SeLe4n.ObjId)
+    (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget) :
+    (detachRevokedSlots st cnodeId cn sourceSlot target).objectIndex = st.objectIndex := by
+  obtain ⟨_, h⟩ := detachRevokedSlots_shape st cnodeId cn sourceSlot target; rw [h.fields]
+
+@[simp] theorem detachRevokedSlots_objectIndexSet (st : SystemState) (cnodeId : SeLe4n.ObjId)
+    (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget) :
+    (detachRevokedSlots st cnodeId cn sourceSlot target).objectIndexSet = st.objectIndexSet := by
+  obtain ⟨_, h⟩ := detachRevokedSlots_shape st cnodeId cn sourceSlot target; rw [h.fields]
+
 @[simp] theorem detachRevokedSlots_irqSignalLines (st : SystemState) (cnodeId : SeLe4n.ObjId)
     (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget) :
     (detachRevokedSlots st cnodeId cn sourceSlot target).irqSignalLines = st.irqSignalLines := by
@@ -2087,6 +2144,11 @@ def cspaceRevoke (addr : CSpaceAddr) : Kernel Unit :=
   split
   · exact hAcc
   · rw [spliceDeletedCdtNode, SystemState.cdtSplice_irqSignalLines]; exact hAcc
+
+@[simp] theorem detachRevokedSlots_asidTable (st : SystemState) (cnodeId : SeLe4n.ObjId)
+    (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget) :
+    (detachRevokedSlots st cnodeId cn sourceSlot target).asidTable = st.asidTable := by
+  obtain ⟨_, h⟩ := detachRevokedSlots_shape st cnodeId cn sourceSlot target; rw [h.fields]
 
 /-- **The local revoke's success shape**: the source resolved, its CNode was
 rewritten without the revoked siblings, and those siblings left the tree. -/
@@ -2398,12 +2460,23 @@ non-granting one. -/
   if parentRights.mem .grant then AccessRightSet.ofList [.write, .grant]
   else AccessRightSet.ofList [.write]
 
+/-- Every reply capability's rights carry `.write`. -/
+theorem replyCapRightsFrom_mem_write (r : AccessRightSet) :
+    (replyCapRightsFrom r).mem .write = true := by
+  unfold replyCapRightsFrom; split <;> decide
+
 /-- A minted reply capability grants exactly when its parent does. -/
 theorem replyCapRightsFrom_mem_grant (r : AccessRightSet) :
     (replyCapRightsFrom r).mem .grant = r.mem .grant := by
   unfold replyCapRightsFrom; split
   · next h => rw [h]; decide
   · next h => simp only [Bool.not_eq_true] at h; rw [h]; decide
+
+/-- A minted reply capability's rights attenuate its parent's `.grant`: it holds no
+right but `.write` and, where the parent has it, `.grant`. -/
+theorem replyCapRightsFrom_subset (r : AccessRightSet) :
+    (replyCapRightsFrom r).subset (AccessRightSet.ofList [.write, .grant]) = true := by
+  unfold replyCapRightsFrom; split <;> decide
 
 /-- WS-SM SM6.D (PR #822 review, Phase H): **mint a reply capability** from an
 `.object` capability that targets a `.reply` object.  The in-place retype retypes
@@ -3076,6 +3149,24 @@ refuses that slot itself. -/
 /-! Each install's checks admit only a destination in a CNode, so an admitted
 install's CNode invocation passes the CNode guard (`cnodeInvoked`). -/
 
+theorem cnodeInvoked_of_mintAdmitted {src dst : CSpaceAddr} {rights : AccessRightSet}
+    {w : UInt64} {st : SystemState}
+    (h : cspaceMintAdmitted src dst rights w st = true) : cnodeInvoked dst.cnode st = true := by
+  unfold cspaceMintAdmitted at h
+  exact cnodeInvoked_of_dstAdmitted (Bool.and_eq_true _ _ ▸ h).2
+
+theorem cnodeInvoked_of_copyAdmitted {src dst : CSpaceAddr} {mask : AccessRightSet}
+    {st : SystemState}
+    (h : cspaceCopyAdmitted src dst mask st = true) : cnodeInvoked dst.cnode st = true := by
+  unfold cspaceCopyAdmitted at h
+  exact cnodeInvoked_of_dstAdmitted (Bool.and_eq_true _ _ ▸ h).2
+
+theorem cnodeInvoked_of_moveAdmitted {src dst : CSpaceAddr} {st : SystemState}
+    (h : cspaceMoveAdmitted src dst st = true) : cnodeInvoked dst.cnode st = true := by
+  unfold cspaceMoveAdmitted at h
+  simp only [Bool.and_eq_true] at h
+  exact cnodeInvoked_of_dstAdmitted h.1.2
+
 theorem cnodeInvoked_of_mintReplyCapAdmitted {src dst : CSpaceAddr} {st : SystemState}
     (h : mintReplyCapAdmitted src dst st = true) : cnodeInvoked dst.cnode st = true := by
   unfold mintReplyCapAdmitted at h
@@ -3397,6 +3488,22 @@ theorem ipcTransferSingleCap_dst_stays_cnode
       dst.cnode).cnode_fwd hC2
   exact ⟨c3, hC3⟩
 
+/-- **No capability is ever installed beneath a source no revocation can reach.**
+
+The guarantee the whole revocation-precision series rests on, stated where the
+only `.ipcTransfer` edge is made rather than at any of the operations that can
+destroy a slot.  A revocation reaches a transferred capability by entering the
+source slot's node, and `cdtNodeIsRevocable_false_revoke_refuses` says a node
+this declines on is one no revocation can enter — so an install there would be
+authority nothing could destroy.  Because the install is the single creator of
+such an edge, this one statement covers every destroyer. -/
+theorem ipcTransferSingleCap_ok_implies_revocable_source
+    (cap : Capability) (srcNode : SlotRef) (dst : CSpaceAddr) (st st' : SystemState)
+    (hStep : ipcTransferSingleCap cap srcNode dst st = .ok ((), st')) :
+    cdtNodeIsRevocable st srcNode = true := by
+  obtain ⟨_, _, -, hSrc, -⟩ := ipcTransferSingleCap_ok_cases hStep
+  exact hSrc
+
 theorem ipcTransferSingleCap_preserves_scheduler
     (cap : Capability) (srcNode : SlotRef) (dst : CSpaceAddr) (st st' : SystemState)
     (hStep : ipcTransferSingleCap cap srcNode dst st = .ok ((), st')) :
@@ -3451,6 +3558,65 @@ theorem ipcTransferSingleCap_ok_implies_cnode_at_dst
   obtain ⟨cn, _, hCn, -⟩ := ipcTransferSingleCap_ok_cases hStep
   exact ⟨cn, (SystemState.getCNode?_eq_some_iff st dst.cnode cn).mp hCn⟩
 
+/-- M3-E4 helper: **an object that is not a CNode survives the install** —
+the install writes the receive slot's CNode, which a non-CNode object is not,
+and every other object up to derivation metadata, which only CNodes and threads
+carry.  The notification, endpoint, SchedContext and reply frames below are
+instances. -/
+theorem ipcTransferSingleCap_preserves_nonCNode
+    (cap : Capability) (srcNode : SlotRef) (dst : CSpaceAddr) (st st' : SystemState)
+    (oid : SeLe4n.ObjId) (o : KernelObject) (hNotCn : ∀ cn, o ≠ .cnode cn)
+    (hNoMeta : ∀ t, o ≠ .tcb t)
+    (hO : st.objects[oid]? = some o) (hObjInv : st.objects.invExt)
+    (hStep : ipcTransferSingleCap cap srcNode dst st = .ok ((), st')) :
+    st'.objects[oid]? = some o := by
+  by_cases hNe : oid = dst.cnode
+  · subst hNe
+    obtain ⟨cn, hCn⟩ := ipcTransferSingleCap_ok_implies_cnode_at_dst cap srcNode dst st st' hStep
+    rw [hO] at hCn
+    exact absurd (Option.some.inj hCn) (hNotCn cn)
+  · rcases ipcTransferSingleCap_preserves_objects_ne cap srcNode dst st st' oid hNe hObjInv hStep
+      with e | ⟨_, _, ha, _, _⟩ | ⟨_, _, ha, _, _⟩
+    · rw [e]; exact hO
+    · rw [hO] at ha; cases ha; exact absurd rfl (hNotCn _)
+    · rw [hO] at ha; cases ha; exact absurd rfl (hNoMeta _)
+
+theorem ipcTransferSingleCap_preserves_ntfn_objects
+    (cap : Capability) (srcNode : SlotRef) (dst : CSpaceAddr) (st st' : SystemState)
+    (oid : SeLe4n.ObjId) (ntfn : Notification)
+    (hNtfn : st.objects[oid]? = some (.notification ntfn)) (hObjInv : st.objects.invExt)
+    (hStep : ipcTransferSingleCap cap srcNode dst st = .ok ((), st')) :
+    st'.objects[oid]? = some (.notification ntfn) :=
+  ipcTransferSingleCap_preserves_nonCNode cap srcNode dst st st' oid _ (by intro _ h; cases h)
+    (by intro _ h; cases h) hNtfn hObjInv hStep
+
+theorem ipcTransferSingleCap_preserves_ep_objects
+    (cap : Capability) (srcNode : SlotRef) (dst : CSpaceAddr) (st st' : SystemState)
+    (oid : SeLe4n.ObjId) (ep : Endpoint)
+    (hEp : st.objects[oid]? = some (.endpoint ep)) (hObjInv : st.objects.invExt)
+    (hStep : ipcTransferSingleCap cap srcNode dst st = .ok ((), st')) :
+    st'.objects[oid]? = some (.endpoint ep) :=
+  ipcTransferSingleCap_preserves_nonCNode cap srcNode dst st st' oid _ (by intro _ h; cases h)
+    (by intro _ h; cases h) hEp hObjInv hStep
+
+theorem ipcTransferSingleCap_preserves_schedContext_objects
+    (cap : Capability) (srcNode : SlotRef) (dst : CSpaceAddr) (st st' : SystemState)
+    (oid : SeLe4n.ObjId) (sc : SchedContext)
+    (hSc : st.objects[oid]? = some (.schedContext sc)) (hObjInv : st.objects.invExt)
+    (hStep : ipcTransferSingleCap cap srcNode dst st = .ok ((), st')) :
+    st'.objects[oid]? = some (.schedContext sc) :=
+  ipcTransferSingleCap_preserves_nonCNode cap srcNode dst st st' oid _ (by intro _ h; cases h)
+    (by intro _ h; cases h) hSc hObjInv hStep
+
+theorem ipcTransferSingleCap_preserves_reply_objects
+    (cap : Capability) (srcNode : SlotRef) (dst : CSpaceAddr) (st st' : SystemState)
+    (oid : SeLe4n.ObjId) (r : SeLe4n.Kernel.Reply)
+    (hReply : st.objects[oid]? = some (.reply r)) (hObjInv : st.objects.invExt)
+    (hStep : ipcTransferSingleCap cap srcNode dst st = .ok ((), st')) :
+    st'.objects[oid]? = some (.reply r) :=
+  ipcTransferSingleCap_preserves_nonCNode cap srcNode dst st st' oid _ (by intro _ h; cases h)
+    (by intro _ h; cases h) hReply hObjInv hStep
+
 /-- M3-E4 helper: the install preserves every TCB object off its space slots'
 derivation links (the edge can relink a thread slot that neighbours the new one
 in the tree); a TCB is not a CNode, so it is not the receive slot's. -/
@@ -3466,12 +3632,6 @@ theorem ipcTransferSingleCap_preserves_tcb_objects
     rw [hTcb] at hCn; cases hCn
   · exact (ipcTransferSingleCap_preserves_objects_ne cap srcNode dst st st' oid hNe hObjInv
       hStep).tcb_fwd hTcb
-
--- ============================================================================
--- The rights a fault-handler capability carries (seL4's `sendFaultIPC` and
--- `validFaultHandler`), read by `TCB_SetSpace` when it copies the capability
--- into a thread's fault-handler slot and by the fault delivery that reads it
--- ============================================================================
 
 -- ============================================================================
 -- The rights a fault-handler capability carries (seL4's `sendFaultIPC` and

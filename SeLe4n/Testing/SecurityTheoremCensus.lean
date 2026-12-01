@@ -8,6 +8,7 @@ under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LI
 import Lean.Elab.Command
 import SeLe4n
 import SeLe4n.Platform.Staged
+import SeLe4n.Platform.Exerciser
 import SeLe4n.Testing.TheoremLiveness
 
 /-!
@@ -206,7 +207,28 @@ def noninterferenceTheorems : List Name := [
   ``SeLe4n.Kernel.revokeServiceChecked_NI,
   ``SeLe4n.Kernel.schedContextBind_frame_runQueue_rebucket,
   ``SeLe4n.Kernel.sendDropsMessage_lowEquivalent,
-  ``SeLe4n.Kernel.serviceQueryStaged_NI]
+  ``SeLe4n.Kernel.serviceQueryStaged_NI,
+  ``SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_reads_only_caller,
+  ``SeLe4n.Kernel.consumeCallerReply_preserves_projectionOnCore,
+  ``SeLe4n.Kernel.cspaceDeleteSlotFinalising_crossCoreNonInterference,
+  ``SeLe4n.Kernel.faultDeliverOnCoreChecked_denied_preserves_projection,
+  ``SeLe4n.Kernel.faultSuspendOnCore_preserves_projection,
+  ``SeLe4n.Kernel.insert_rq_preserves_projection,
+  ``SeLe4n.Kernel.lowEquivalentSliceOnCoreCheckWithRegsByLinks_eq,
+  ``SeLe4n.Kernel.onCoreByLinks_eq,
+  ``SeLe4n.Kernel.projectKernelObject_withTaintWords,
+  ``SeLe4n.Kernel.projectObjects_ext_objects,
+  ``SeLe4n.Kernel.projectStateByLinks_eq,
+  ``SeLe4n.Kernel.projectStateOnCoreByLinks_eq,
+  ``SeLe4n.Kernel.projectState_replenishQueue_eq,
+  ``SeLe4n.Kernel.recordPendingFault_preserves_projection,
+  ``SeLe4n.Kernel.replyRecvTransferOnCore_crossCoreNonInterference,
+  ``SeLe4n.Kernel.rotateToBack_preserves_projection,
+  ``SeLe4n.Kernel.runQueueOnCore_remove_insert_preserves_projection_at_high,
+  ``SeLe4n.Kernel.saveOutgoingContext_preserves_projectObjects,
+  ``SeLe4n.Kernel.setReplenishQueueOnCore_preserves_projection,
+  ``SeLe4n.Kernel.setReplenishQueueOnCore_preserves_projectionOnCore,
+  ``SeLe4n.Kernel.sliceOnCoreByLinks_eq]
 
 /-- Enforcement: a checked operation refuses the flows the policy forbids, leaves the state untouched when it does, and is the unchecked operation when the flow is allowed. -/
 def enforcementTheorems : List Name := [
@@ -283,7 +305,9 @@ def enforcementTheorems : List Name := [
   ``SeLe4n.Kernel.checkedDispatch_flowDenied_preserves_state,
   ``SeLe4n.Kernel.checkedDispatch_receive_flow_denied_of_receiverAbove,
   ``SeLe4n.Kernel.donationFlowFromBlockedDonor,
-  ``SeLe4n.Kernel.endpointSendDualChecked_flowDenied_of_endpointAbove]
+  ``SeLe4n.Kernel.endpointSendDualChecked_flowDenied_of_endpointAbove,
+  ``SeLe4n.Kernel.endpointFlowPolicyWellFormed_no_overrides,
+  ``SeLe4n.Kernel.schedContextBindLabelAdmits_flows]
 
 /-- The flow policy and the labelings: the lattice laws, the endpoint and two-way label gates, declassification authorisation, and the shipped labeling contexts. -/
 def policyTheorems : List Name := [
@@ -353,7 +377,77 @@ def policyTheorems : List Name := [
   ``SeLe4n.Kernel.taintWordsSaturate_over_approximates,
   ``SeLe4n.Kernel.taintWriteKeys_disjoint_order_independent,
   ``SeLe4n.Model.KernelError.ofDiscriminant?_retired_declassificationDeniedAtReceiver,
-  ``SeLe4n.Model.SystemState.objectsAgreeOffRunLinks.declassificationTaint]
+  ``SeLe4n.Model.SystemState.objectsAgreeOffRunLinks.declassificationTaint,
+  ``SeLe4n.Kernel.Architecture.withIcacheBroadcast_declassificationTaint,
+  ``SeLe4n.Kernel.Architecture.writeRestartFrameToTcb_declassificationAuditLog_eq,
+  ``SeLe4n.Kernel.AuditRing.epoch_foldl_append,
+  ``SeLe4n.Kernel.AuditRing.epoch_ofList,
+  ``SeLe4n.Kernel.AuditRing.length_append,
+  ``SeLe4n.Kernel.DeclassificationTaint.toWords_congr,
+  ``SeLe4n.Kernel.DeclassificationTaint.toWords_injective,
+  ``SeLe4n.Kernel.DeclassificationTaint.wordsAgree_iff,
+  ``SeLe4n.Kernel.RefusalSlot.view_ofView,
+  ``SeLe4n.Kernel.SecurityDomain.ofNat_injective,
+  ``SeLe4n.Kernel.TCB.scBindingScCode_of_returnBinding,
+  ``SeLe4n.Kernel.TaintWords.decode_singletonWordsFlat,
+  ``SeLe4n.Kernel.activateThreadAt_declassificationTaint,
+  ``SeLe4n.Kernel.applyTaintStep_taintHolderAt,
+  ``SeLe4n.Kernel.confinedLabelingContext_eq_deploymentLabelingContext,
+  ``SeLe4n.Kernel.declassifiedSignalPlan_error_refusal,
+  ``SeLe4n.Kernel.declassifyBypassedTargets_of_ne,
+  ``SeLe4n.Kernel.declassifySignalRecord_mapTcbInPlace,
+  ``SeLe4n.Kernel.declassifySignalRecord_objects,
+  ``SeLe4n.Kernel.faultContextOfThread_congr,
+  ``SeLe4n.Kernel.faultMessage_of_thread_congr,
+  ``SeLe4n.Kernel.joinTaintAt_toWords,
+  ``SeLe4n.Kernel.markCandidacyGainFor_declassificationAuditEpoch,
+  ``SeLe4n.Kernel.markCandidacyGainFor_declassificationAuditLog,
+  ``SeLe4n.Kernel.markCandidacyGainFor_declassificationRefusals,
+  ``SeLe4n.Kernel.markCandidacyGainFor_declassificationTaint,
+  ``SeLe4n.Kernel.markKeyChangeFor_declassificationAuditEpoch,
+  ``SeLe4n.Kernel.markKeyChangeFor_declassificationAuditLog,
+  ``SeLe4n.Kernel.markKeyChangeFor_declassificationRefusals,
+  ``SeLe4n.Kernel.markKeyChangeFor_declassificationTaint,
+  ``SeLe4n.Kernel.markKeyChangeFrom_declassificationAuditEpoch,
+  ``SeLe4n.Kernel.markKeyChangeFrom_declassificationAuditLog,
+  ``SeLe4n.Kernel.markKeyChangeFrom_declassificationRefusals,
+  ``SeLe4n.Kernel.markKeyChangeFrom_declassificationTaint,
+  ``SeLe4n.Kernel.markRefillKeyChange_declassificationAuditEpoch,
+  ``SeLe4n.Kernel.markRefillKeyChange_declassificationAuditLog,
+  ``SeLe4n.Kernel.markRefillKeyChange_declassificationRefusals,
+  ``SeLe4n.Kernel.markRefillKeyChange_declassificationTaint,
+  ``SeLe4n.Kernel.niStepCoverage_injective,
+  ``SeLe4n.Kernel.notificationSignalDeclassifiedCrossCoreDispatch_fst_of_error,
+  ``SeLe4n.Kernel.onCore_declassificationAudit,
+  ``SeLe4n.Kernel.onCore_pendingPhysicalWrites,
+  ``SeLe4n.Kernel.planOriginationTags_of_not_originates,
+  ``SeLe4n.Kernel.saveOutgoingContext_irqSignalLines,
+  ``SeLe4n.Kernel.saveOutgoingContext_machine,
+  ``SeLe4n.Kernel.separationWitnessAdmissible_not_reserved,
+  ``SeLe4n.Kernel.syscallTaintPlan_eq_inert,
+  ``SeLe4n.Kernel.taintOriginationKeys_nil_of_not_originates,
+  ``SeLe4n.Kernel.taintWordsAt_mapTcbInPlace_withMessageSlots,
+  ``SeLe4n.Kernel.two_le_separationBoundary,
+  ``SeLe4n.Model.KernelObject.joinTaintScalars_eq,
+  ``SeLe4n.Model.KernelObject.tableBackLinks_withTaintWords,
+  ``SeLe4n.Model.SystemState.cdtAddChild_declassificationAuditEpoch,
+  ``SeLe4n.Model.SystemState.cdtAddChild_declassificationAuditLog,
+  ``SeLe4n.Model.SystemState.cdtAddChild_declassificationRefusals,
+  ``SeLe4n.Model.SystemState.cdtMove_declassificationAuditEpoch,
+  ``SeLe4n.Model.SystemState.cdtMove_declassificationAuditLog,
+  ``SeLe4n.Model.SystemState.cdtMove_declassificationRefusals,
+  ``SeLe4n.Model.SystemState.cdtSplice_declassificationAuditEpoch,
+  ``SeLe4n.Model.SystemState.cdtSplice_declassificationAuditLog,
+  ``SeLe4n.Model.SystemState.cdtSplice_declassificationRefusals,
+  ``SeLe4n.Model.SystemState.declassificationTaint_congr,
+  ``SeLe4n.Model.SystemState.declassificationTaint_eq_of_objects,
+  ``SeLe4n.Model.SystemState.taintWordsAt_congr,
+  ``SeLe4n.Platform.Boot.applyMachineConfig_declassificationAuditEpoch_eq,
+  ``SeLe4n.Platform.Boot.bootFromPlatform_declassificationAuditEpoch_eq,
+  ``SeLe4n.Platform.Boot.foldInterfaces_declassificationAuditEpoch,
+  ``SeLe4n.Platform.Boot.foldInterfaces_declassificationTaint,
+  ``SeLe4n.Platform.Boot.foldObjects_declassificationAuditEpoch,
+  ``SeLe4n.Platform.Exerciser.declassificationPolicy_canDeclassify_iff]
 
 /-- Authority: a priority or MCP write never exceeds the caller's MCP, a registration needs the write right, and capability operations keep the capability invariant bundle. -/
 def authorityTheorems : List Name := [
@@ -399,7 +493,8 @@ def addressSpaceTheorems : List Name := [
   ``SeLe4n.Kernel.Architecture.wxInvariant_fourLayer_defense,
   ``SeLe4n.Kernel.Architecture.hwDescriptor_wxCompliant_bridge,
   ``SeLe4n.Kernel.Architecture.pageTableUnmap_preserves_tlbConsistent,
-  ``SeLe4n.Kernel.Architecture.tlbConsistent_of_objects_eq]
+  ``SeLe4n.Kernel.Architecture.tlbConsistent_of_objects_eq,
+  ``SeLe4n.Kernel.Architecture.vspaceUnifyInstructionPage_declassificationTaint]
 
 /-- Observational atomicity: a cross-core operation under its declared lock footprint is invisible to an observer until it commits. -/
 def atomicityTheorems : List Name := [
@@ -407,7 +502,8 @@ def atomicityTheorems : List Name := [
   ``SeLe4n.Kernel.notificationSignalOnCore_observer_atomic,
   ``SeLe4n.Kernel.notificationWaitOnCore_observer_atomic,
   ``SeLe4n.Kernel.notificationWaitOnCore_thread_observer_atomic,
-  ``SeLe4n.Kernel.endpointReplyRecvOnCore_observer_atomic]
+  ``SeLe4n.Kernel.endpointReplyRecvOnCore_observer_atomic,
+  ``SeLe4n.Kernel.endpointCallOnCore_observer_atomic]
 
 /-- Every entry, with the property it is listed under. -/
 def securityTheorems : List (String × Name) :=

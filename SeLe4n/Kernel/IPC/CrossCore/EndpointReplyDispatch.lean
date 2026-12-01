@@ -635,6 +635,30 @@ theorem applyReplyDonationOnCore_replenishQueueOnCore_of_not_mem (st st'' : Syst
     exact applyReplyDonationOnCore_replenishQueueOnCore_ne st st'' rid targetVtid _ c hObjInv
       (fun s hs => by rw [hHead] at hs; cases hs; exact hMem.1) hMem.2 h
 
+/-- WS-RR RR2.9 (frame): the cross-core donation return never advances the
+machine timer — the return writes objects, the settle writes release-queue
+state, and the deschedule writes run-queue slots.
+
+**WS-HP HP4.3**: re-keyed on the answered frame's head context, so the return's
+*source* is the holder the trigger resolves and its *destination* is the answered
+caller.  The frame statement is unchanged — which of the two threads the store
+names does not change what the store leaves alone. -/
+theorem applyReplyDonationOnCore_machine_eq
+    (st st'' : SystemState) (rid : SeLe4n.ReplyId) (targetVtid : SeLe4n.ValidThreadId)
+    (ownerHome : CoreId)
+    {keep : Bool} {executingCore : CoreId}
+    (h : applyReplyDonationOnCore st rid targetVtid ownerHome keep executingCore = .ok st'') :
+    st''.machine = st.machine := by
+  rcases applyReplyDonationOnCore_ok_decompose st st'' rid targetVtid ownerHome h with ⟨_, hPop⟩ | ⟨scId, holderVtid, n, st', _, _, hRet, hEq⟩ | ⟨_, _, _, -, -, -, hK⟩
+  rotate_right
+  · exact keepDonatedSchedContext_machine_eq hK
+  · exact popUnheldReplyHead_machine_eq hPop
+  · rw [hEq, descheduleReturnedHolder_congr_field (·.machine) keep executingCore _ _
+      (descheduleAtPlacement_machine_eq _ _)]
+    simp only [SchedContextOps.settleReturnedContext_machine]
+    exact returnDonatedSchedContext_machine_eq st st' holderVtid.val scId
+      targetVtid.val n hRet
+
 /-- WS-RR RR2.9 (frame): the cross-core donation return commits the
 single-core return's object store off the scheduler links — the settle
 writes only release-queue links (WS-ZA ZA6.33) and the deschedule only run-queue
@@ -794,10 +818,6 @@ theorem applyReplyDonationOnCore_preserves_replenishQueueAffinityConsistent_smp
       (returnDonatedSchedContext_settle_preserves_replenishQueueAffinityConsistent_smp
         st st' holderVtid.val scId targetVtid.val
         ownerHome hObjInv hRef hCons (hOwnerHome scId holderVtid.val hRes) n hRet c)
-
--- ============================================================================
--- §2  SM6.C.3 — Donation-chain lock-set extension
--- ============================================================================
 
 -- ============================================================================
 -- §2  SM6.C.3 — Donation-chain lock-set extension

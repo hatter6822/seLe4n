@@ -46,6 +46,14 @@ theorem keyInputsEq_of_vspaceRootOnlyWrite {st st' : SystemState}
   · rw [e]
   · rw [hr, hr']; rfl
 
+/-- A store of a CNode over a CNode feeds no key. -/
+theorem keyInputsEq_storeObject_cnode {st st' : SystemState} {oid : SeLe4n.ObjId}
+    {cn cn' : CNode} (hObjInv : st.objects.invExt)
+    (hPre : st.objects[oid]? = some (.cnode cn))
+    (hStore : storeObject oid (.cnode cn') st = .ok ((), st')) :
+    keyInputsEq st st' :=
+  keyInputsEq_storeObject hObjInv hStore (by rw [hPre]; rfl)
+
 /-! ### CSpace primitives -/
 
 theorem cspaceInsertSlot_keyInputsEq (st st' : SystemState) (addr : CSpaceAddr)
@@ -246,6 +254,24 @@ theorem finaliseDestroyedCapabilities_keyFrame (ec : CoreId) (named : List SeLe4
   obtain ⟨hExt, hW, hSched⟩ :=
     finaliseDestroyedCapabilities_ok_frame ec named pages st st' hObjInv hStep
   exact ⟨keyInputsEq_of_vspaceRootOnlyWrite hW, hSched, hExt⟩
+
+/-- **A write of the kinds a retire touches moves no key input**: none of those
+kinds feeds a key (`retireTouched`).  The final-delete retire is such a
+write. -/
+theorem capabilityKeyFrame_of_retireTouched {st st' : SystemState}
+    (hExt : st'.objects.invExt) (hSched : st'.scheduler = st.scheduler)
+    (hW : ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
+      (retireTouched st.objects[oid]? ∧ retireTouched st'.objects[oid]?)) :
+    capabilityKeyFrame st st' := by
+  have hT : ∀ o : Option KernelObject, retireTouched o → keyInputsOf o = none := by
+    intro o h
+    cases o with
+    | none => rfl
+    | some obj => cases obj <;> first | rfl | exact absurd h (by simp [retireTouched])
+  refine ⟨fun oid => ?_, hSched, hExt⟩
+  rcases hW oid with e | ⟨t1, t2⟩
+  · rw [e]
+  · rw [hT _ t1, hT _ t2]
 
 /-! ### VSpace and untyped -/
 

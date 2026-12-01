@@ -407,6 +407,29 @@ theorem registerInterface_error_duplicate
   unfold registerInterface
   simp [hDup]
 
+/-- Successful interface registration stores the spec in the registry. -/
+theorem registerInterface_success_stores
+    (st st' : SystemState) (spec : InterfaceSpec)
+    (hInvExt : st.interfaceRegistry.invExt)
+    (hStep : registerInterface spec st = .ok ((), st')) :
+    st'.interfaceRegistry[spec.ifaceId]? = some spec := by
+  unfold registerInterface at hStep
+  split at hStep
+  · cases hStep
+  · simp at hStep; cases hStep
+    simp only [RHTable_getElem?_eq_get?]
+    exact RHTable.getElem?_insert_self _ _ _ hInvExt
+
+/-- Interface registration preserves objects. -/
+theorem registerInterface_preserves_objects
+    (st st' : SystemState) (spec : InterfaceSpec)
+    (hStep : registerInterface spec st = .ok ((), st')) :
+    st'.objects = st.objects := by
+  unfold registerInterface at hStep
+  split at hStep
+  · cases hStep
+  · simp at hStep; cases hStep; rfl
+
 /-- Duplicate service registration returns `illegalState`. -/
 theorem registerService_error_duplicate
     (st : SystemState) (reg : ServiceRegistration)
@@ -529,6 +552,10 @@ theorem clearServiceRecord_cases (st : SystemState) (e : SeLe4n.ObjId) :
     · exact .inl rfl
   · exact .inl rfl
 
+theorem clearServiceRecord_scheduler (st : SystemState) (e : SeLe4n.ObjId) :
+    (clearServiceRecord st e).scheduler = st.scheduler := by
+  rcases clearServiceRecord_cases st e with h | ⟨_, _, _, h⟩ <;> rw [h]
+
 /-- WS-ZA ZA5.4 part 30: **a successful revocation** finds a registration
 recorded on the endpoint with the service's id and clears that record — since
 WS-ZA ZA5.9 the one place the registration lived. -/
@@ -556,6 +583,18 @@ theorem revokeService_ok {sid : ServiceId} {st st' : SystemState}
       · cases hP
   · cases hStep
 
+/-- The registry's entry under `sid` after a revocation of it: none. -/
+theorem revokeService_success_removes
+    (st st' : SystemState) (sid : ServiceId)
+    (hInv : st.objects.invExt)
+    (hStep : revokeService sid st = .ok ((), st')) :
+    st'.serviceRegistry[sid]? = none := by
+  obtain ⟨ep, _, _, rfl⟩ := revokeService_ok hStep
+  rw [SystemState.serviceRegistry_getElem?]
+  simp only [RHTable_getElem?_eq_get?]
+  rw [RHTable.getElem?_insert_self _ _ _ hInv]
+  simp
+
 /-- Revocation preserves scheduler state. -/
 theorem revokeService_preserves_scheduler
     (st st' : SystemState) (sid : ServiceId)
@@ -575,6 +614,21 @@ theorem clearServiceRecord_eq_withObjects (st : SystemState) (e : SeLe4n.ObjId) 
     clearServiceRecord st e = { st with objects := (clearServiceRecord st e).objects } := by
   rcases clearServiceRecord_cases st e with h | ⟨_, _, _, h⟩ <;> rw [h]
 
+/-- ...and keeps every key present or absent. -/
+theorem clearServiceRecord_objects_none_iff (st : SystemState) (e : SeLe4n.ObjId)
+    (hInv : st.objects.invExt) (k : SeLe4n.ObjId) :
+    (clearServiceRecord st e).objects[k]? = none ↔ st.objects[k]? = none := by
+  rcases clearServiceRecord_cases st e with h | ⟨ep, hE, _, h⟩
+  · rw [h]
+  · rw [h]
+    simp only [RHTable_getElem?_eq_get?]
+    by_cases hk : e = k
+    · subst hk
+      rw [RHTable.getElem?_insert_self _ _ _ hInv]
+      simp only [RHTable_getElem?_eq_get?] at hE
+      rw [hE]; simp
+    · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
+
 /-- A successful revocation keeps every key present or absent. -/
 theorem revokeService_objects_none_iff {sid : ServiceId} {st st' : SystemState}
     (hStep : revokeService sid st = .ok ((), st')) (hInv : st.objects.invExt)
@@ -582,6 +636,19 @@ theorem revokeService_objects_none_iff {sid : ServiceId} {st st' : SystemState}
   obtain ⟨ep, hE, _, rfl⟩ := revokeService_ok hStep
   simp only [RHTable_getElem?_eq_get?]
   by_cases hk : SeLe4n.ObjId.ofNat sid.toNat = k
+  · subst hk
+    rw [RHTable.getElem?_insert_self _ _ _ hInv]
+    simp only [RHTable_getElem?_eq_get?] at hE
+    rw [hE]; simp
+  · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
+
+/-- A successful registration keeps every key present or absent. -/
+theorem registerService_objects_none_iff {reg : ServiceRegistration} {st st' : SystemState}
+    (hStep : registerService reg st = .ok ((), st')) (hInv : st.objects.invExt)
+    (k : SeLe4n.ObjId) : st'.objects[k]? = none ↔ st.objects[k]? = none := by
+  obtain ⟨e, ep, _, hE, _, _, rfl⟩ := registerService_ok hStep
+  simp only [RHTable_getElem?_eq_get?]
+  by_cases hk : e = k
   · subst hk
     rw [RHTable.getElem?_insert_self _ _ _ hInv]
     simp only [RHTable_getElem?_eq_get?] at hE

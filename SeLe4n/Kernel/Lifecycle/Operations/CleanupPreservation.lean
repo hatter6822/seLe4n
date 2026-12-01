@@ -45,6 +45,18 @@ theorem spliceOutMidQueueNode_preserves
     (spliceOutMidQueueNode st tid).lifecycle = st.lifecycle := by
   refine ⟨?_, ?_⟩ <;> (unfold spliceOutMidQueueNode; split <;> rfl)
 
+/-- T5-E: spliceOutMidQueueNode preserves the scheduler. -/
+theorem spliceOutMidQueueNode_scheduler_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (spliceOutMidQueueNode st tid).scheduler = st.scheduler :=
+  (spliceOutMidQueueNode_preserves st tid).1
+
+/-- T5-E: spliceOutMidQueueNode preserves lifecycle metadata. -/
+theorem spliceOutMidQueueNode_lifecycle_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (spliceOutMidQueueNode st tid).lifecycle = st.lifecycle :=
+  (spliceOutMidQueueNode_preserves st tid).2
+
 /-- WS-SM SM7.B: spliceOutMidQueueNode only modifies `objects` — the
 TLB-shootdown state is framed (`pendingBounded` bundle-carriage leaf). -/
 theorem spliceOutMidQueueNode_tlbShootdown_eq
@@ -91,6 +103,12 @@ theorem removeFromAllEndpointQueues_scheduler_eq
     (st : SystemState) (tid : SeLe4n.ThreadId) :
     (removeFromAllEndpointQueues st tid).scheduler = st.scheduler :=
   (removeFromAllEndpointQueues_preserves st tid).1
+
+/-- R4-A.1 + T5-E: removeFromAllEndpointQueues preserves lifecycle metadata. -/
+theorem removeFromAllEndpointQueues_lifecycle_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (removeFromAllEndpointQueues st tid).lifecycle = st.lifecycle :=
+  (removeFromAllEndpointQueues_preserves st tid).2
 
 /-- WS-SM SM7.B: removeFromAllEndpointQueues only modifies `objects` — the
 TLB-shootdown state is framed.  Same fold-preservation argument as
@@ -176,6 +194,12 @@ theorem removeFromNotificationWaitQueue_scheduler_eq
     (st : SystemState) (tid : SeLe4n.ThreadId) :
     (removeFromNotificationWaitQueue st tid).scheduler = st.scheduler :=
   (removeFromNotificationWaitQueue_preserves st tid).1
+
+/-- R4-A.2: removeFromNotificationWaitQueue preserves lifecycle metadata. -/
+theorem removeFromNotificationWaitQueue_lifecycle_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (removeFromNotificationWaitQueue st tid).lifecycle = st.lifecycle :=
+  (removeFromNotificationWaitQueue_preserves st tid).2
 
 /-- WS-SM SM7.B: removeFromNotificationWaitQueue only modifies `objects`
 — the TLB-shootdown state is framed. -/
@@ -295,6 +319,16 @@ theorem removeFromBlockingEndpoint_preserves (st : SystemState) (tid : SeLe4n.Th
 theorem removeFromBlockingEndpoint_scheduler_eq (st : SystemState) (tid : SeLe4n.ThreadId)
     (e : SeLe4n.ObjId) : (removeFromBlockingEndpoint st tid e).scheduler = st.scheduler :=
   (removeFromBlockingEndpoint_preserves st tid e).1
+
+theorem removeFromBlockingEndpoint_lifecycle_eq (st : SystemState) (tid : SeLe4n.ThreadId)
+    (e : SeLe4n.ObjId) : (removeFromBlockingEndpoint st tid e).lifecycle = st.lifecycle :=
+  (removeFromBlockingEndpoint_preserves st tid e).2
+
+theorem removeFromBlockingEndpoint_tlbShootdown_eq (st : SystemState) (tid : SeLe4n.ThreadId)
+    (e : SeLe4n.ObjId) :
+    (removeFromBlockingEndpoint st tid e).tlbShootdown = st.tlbShootdown :=
+  removeFromBlockingEndpoint_preserves_of st tid e (fun s => s.tlbShootdown = st.tlbShootdown)
+    (spliceOutMidQueueNode_tlbShootdown_eq st tid) (fun _ _ _ _ h => h)
 
 theorem removeFromBlockingEndpoint_machine_eq (st : SystemState) (tid : SeLe4n.ThreadId)
     (e : SeLe4n.ObjId) : (removeFromBlockingEndpoint st tid e).machine = st.machine :=
@@ -1366,6 +1400,17 @@ theorem cancelDonationArmOnCore_runQueue_current_eq
   · exact cancelBoundDonationOnCore_runQueue_current_eq _ _ _ _ c h
   · exact cancelDonatedDonationOnCore_runQueue_current_eq _ _ _ _ c h
 
+/-- `v0.35.164`: the dispatcher writes no register bank. -/
+theorem cancelDonationArmOnCore_machine_eq
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (h : cancelDonationArmOnCore st tid tcb = .ok st') :
+    st'.machine = st.machine := by
+  unfold cancelDonationArmOnCore at h
+  split at h
+  · injection h with h; subst h; rfl
+  · exact cancelBoundDonationOnCore_machine_eq _ _ _ _ h
+  · exact cancelDonatedDonationOnCore_machine_eq _ _ _ _ h
+
 /-- `v0.35.164`: the dispatcher never touches the TLB-shootdown state. -/
 theorem cancelDonationArmOnCore_tlbShootdown_eq
     (st st' : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
@@ -1683,6 +1728,15 @@ theorem cleanupTcbReferences_removes_from_runnable
   rw [removeFromAllEndpointQueues_scheduler_eq]
   exact removeRunnableFromAllCores_not_mem st tid bootCoreId hR
 
+/-- Cleanup preserves lifecycle metadata. -/
+theorem cleanupTcbReferences_lifecycle_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (cleanupTcbReferences st tid).lifecycle = st.lifecycle := by
+  unfold cleanupTcbReferences
+  rw [removeFromNotificationWaitQueue_lifecycle_eq,
+    removeFromAllEndpointQueues_lifecycle_eq (removeRunnableFromAllCores st tid) tid]
+  exact removeRunnableFromAllCores_lifecycle st tid
+
 /-- WS-H2/A-11: Splice every slot of a CNode being replaced out of the
     derivation tree (`spliceDeletedCdtNode`, the delete's own tree step), so no
     edge outlives the CNode: each slot's children are derived from its parent
@@ -1709,6 +1763,12 @@ theorem detachCNodeSlots_agree {st : SystemState} (hInv : st.objects.invExt)
       (detachCNodeSlots st cnodeId cn).objects.invExt := by
   obtain ⟨_, h⟩ := detachCNodeSlots_shape st cnodeId cn
   exact ⟨h.agree hInv, h.invExt hInv⟩
+
+/-- `detachCNodeSlots` preserves lifecycle metadata (CDT-only operation). -/
+theorem detachCNodeSlots_lifecycle_eq
+    (st : SystemState) (cnodeId : SeLe4n.ObjId) (cn : CNode) :
+    (detachCNodeSlots st cnodeId cn).lifecycle = st.lifecycle := by
+  obtain ⟨_, h⟩ := detachCNodeSlots_shape st cnodeId cn; rw [h.fields]
 
 /-- **Splice a slot out of the derivation tree if it holds a capability**
 (`spliceDeletedCdtNode`).  An empty slot is outside the tree whenever the tree's
@@ -1773,6 +1833,11 @@ theorem detachTcbSlots_agree {st : SystemState} (hInv : st.objects.invExt)
       (detachTcbSlots st tcbId).objects.invExt := by
   obtain ⟨_, h⟩ := detachTcbSlots_shape st tcbId
   exact ⟨h.agree hInv, h.invExt hInv⟩
+
+/-- `detachTcbSlots` preserves lifecycle metadata. -/
+theorem detachTcbSlots_lifecycle_eq (st : SystemState) (tcbId : SeLe4n.ObjId) :
+    (detachTcbSlots st tcbId).lifecycle = st.lifecycle := by
+  obtain ⟨_, h⟩ := detachTcbSlots_shape st tcbId; rw [h.fields]
 
 /-- `detachTcbSlots` preserves the scheduler. -/
 theorem detachTcbSlots_scheduler_eq (st : SystemState) (tcbId : SeLe4n.ObjId) :
@@ -2753,6 +2818,19 @@ theorem spliceOutMidQueueNode_binding_frame (st : SystemState)
   spliceOutMidQueueNode_tcbField_frame (·.schedContextBinding) (fun _ _ _ _ _ _ => rfl)
     st tid hInv x
 
+/-- **The mid-queue splice keeps every slot's binding words** (WS-SX SX15.1):
+the slot-by-slot sibling of `spliceOutMidQueueNode_binding_frame`; it rewrites
+queue links of threads alone. -/
+theorem spliceOutMidQueueNode_objBindingWords (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) (k : SeLe4n.ObjId) :
+    objBindingWords (spliceOutMidQueueNode st tid).objects[k]? = objBindingWords st.objects[k]? :=
+  objBindingWords_eq_of_tcbFrame
+    (fun t0 h => by
+      obtain ⟨t', h', _, _, _, _, _, rfl⟩ := spliceOutMidQueueNode_tcb_lookup st tid k t0 hInv h
+      exact ⟨_, h', rfl, rfl⟩)
+    (fun t' h => let ⟨t0, h0, _⟩ := spliceOutMidQueueNode_tcb_backward st tid k t' hInv h; ⟨t0, h0⟩)
+    (fun o hT => spliceOutMidQueueNode_nonTcb st tid hInv k o hT)
+
 -- The precise per-key readings of the two neighbour patches: what the splice
 -- installs at each key it touches, and what it leaves at every key it does not.
 -- These are what the queue-shape conjuncts read; the `tcbQueueLinkRewrite`
@@ -3466,6 +3544,27 @@ theorem cancelBoundDonationOnCore_runQueueStage {st st' : SystemState}
       · rw [SystemState.updateSchedContext_getSchedContext?_self _ _ _ hI, hG] at ha
         cases ha; rfl
   · cases h
+
+/-- WS-SX SX8: the donation cancel of a destroyed or retyped holder is the
+in-place unbind on the owner-cleared record. -/
+theorem cancelDonatedDonationOnCore_runQueueStage {st st' : SystemState}
+    {tid : SeLe4n.ThreadId} {tcb : TCB}
+    (h : cancelDonatedDonationOnCore st tid tcb = .ok st') :
+    SystemState.RunQueueStage st st' :=
+  let ⟨_, _, _, _, hB⟩ := cancelDonatedDonationOnCore_ok_view h
+  cancelBoundDonationOnCore_runQueueStage hB
+
+/-- The retype's donation arm: the identity, or the in-place unbind on either
+binding. -/
+theorem cancelDonationArmOnCore_runQueueStage {st st' : SystemState}
+    {tid : SeLe4n.ThreadId} {tcb : TCB}
+    (h : cancelDonationArmOnCore st tid tcb = .ok st') :
+    SystemState.RunQueueStage st st' := by
+  unfold cancelDonationArmOnCore at h
+  split at h
+  · cases h; exact .refl st
+  · exact cancelBoundDonationOnCore_runQueueStage h
+  · exact cancelDonatedDonationOnCore_runQueueStage h
 
 /-- The in-place donation cancel moves no thread's run-queue core: a context
 write, the binding clear and the key flags. -/

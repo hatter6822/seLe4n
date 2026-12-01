@@ -101,6 +101,17 @@ def memoryRegionCovered (regions : List SeLe4n.MemoryRegion)
     r.endAddr ≤ q.endAddr) ||
   memoryRegionCoveredByUnion regions r
 
+/-- **WS-RR RR7.27**: a region is covered by a map that contains it verbatim —
+the reflexivity the coverage check needs to be satisfiable at all. -/
+theorem memoryRegionCovered_of_mem (regions : List SeLe4n.MemoryRegion)
+    (r : SeLe4n.MemoryRegion) (h : r ∈ regions) :
+    memoryRegionCovered regions r = true := by
+  unfold memoryRegionCovered
+  rw [Bool.or_eq_true]
+  refine Or.inl ?_
+  refine List.any_eq_true.mpr ⟨r, h, ?_⟩
+  simp
+
 /-- **PR #892 review round 2**: the maximum `coverStep` returns is attained by a
 region of the right kind that contains the cursor — the witness every step of
 the walk hands to the soundness argument. -/
@@ -325,6 +336,17 @@ def machineConfigCovers (board mc : SeLe4n.MachineConfig) : Bool :=
   mc.physicalAddressWidth ≤ board.physicalAddressWidth &&
   (mc.memoryMap.filter (fun r => r.kind == SeLe4n.MemoryKind.ram)).all
     (memoryRegionCovered board.memoryMap)
+
+/-- **PR #892 review round 2**: a configuration covers itself — the witness
+that the predicate is not vacuously false, and the shape a board matching its
+own binding produces. -/
+theorem machineConfigCovers_self (mc : SeLe4n.MachineConfig) :
+    machineConfigCovers mc mc = true := by
+  unfold machineConfigCovers
+  simp only [Bool.and_eq_true, decide_eq_true_eq, Nat.le_refl, true_and]
+  refine List.all_eq_true.mpr ?_
+  intro r hr
+  exact memoryRegionCovered_of_mem _ r (List.mem_filter.mp hr).1
 
 /-- **PR #892 review round 2**: what a `true` means — the physical address
 space is at least as wide, and every address of every RAM region `mc`

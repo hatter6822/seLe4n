@@ -65,6 +65,16 @@ def rendezvousCapsDestination? (st : SystemState) (endpointId : SeLe4n.ObjId)
   else (((st.getEndpoint? endpointId).bind (·.receiveQ.head)).bind
     (receiverCapSlot? st)).map (·.cnode)
 
+/-- WS-ZA ZA4.7: a frame sent without the grant right asks to transfer nothing,
+so it names no capability destination. -/
+theorem rendezvousCapsDestination?_ungranted (st : SystemState) (endpointId : SeLe4n.ObjId)
+    (sender : SeLe4n.ThreadId) (badge : Option SeLe4n.Badge) (grantReply : Bool) :
+    rendezvousCapsDestination? st endpointId sender (.frame badge false grantReply) = none := by
+  unfold rendezvousCapsDestination? sendCapRequest
+  split
+  · rfl
+  · split <;> rfl
+
 /-- WS-ZA ZA4.7: **resolve and transfer a rendezvous's capability request** —
 the capabilities a sender asked to transfer, looked up in its CSpace now
 (`resolveExtraCaps`, seL4's `lookupExtraCaps`: a capability revoked while the
@@ -293,6 +303,19 @@ theorem receiveTransferCaps_object_cases
       | some t =>
         obtain ⟨rtcb, slot?⟩ := t
         simpa using ipcUnwrapCaps_object_cases _ _ _ _ _ _ _ oid hObjInv h
+
+/-- **A transfer keeps every slot's binding words** (WS-SX SX15.1): the sibling
+of `receiveTransferCaps_object_cases`, which forgets them; the CNode it writes
+holds none, and a thread differs only in its links. -/
+theorem receiveTransferCaps_objBindingWords
+    {req : Option (Capability × Array SeLe4n.CPtr)} {endpointId : Option SeLe4n.ObjId}
+    {target? : Option (TCB × Option CSpaceAddr)} {st st' : SystemState}
+    {summary : CapTransferSummary} (oid : SeLe4n.ObjId) (hObjInv : st.objects.invExt)
+    (h : receiveTransferCaps req endpointId target? st = .ok (summary, st')) :
+    objBindingWords st'.objects[oid]? = objBindingWords st.objects[oid]? := by
+  rcases receiveTransferCaps_object_cases oid hObjInv h with hA | ⟨_, -, -, ⟨_, h1⟩, _, h2⟩
+  · exact hA.objBindingWords
+  · rw [h1, h2]; rfl
 
 /-- **WS-RR RR7.8**: the CNode a send's transfer writes is the one its lock
 footprint names: when the pre-state names a destination, the transfer writes

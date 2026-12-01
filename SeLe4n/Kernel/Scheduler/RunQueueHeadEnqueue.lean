@@ -168,13 +168,13 @@ theorem runEnqueueHeadOnCore_of_not_admits {st : SystemState} {c : CoreId} {t : 
 -- Frames
 -- ============================================================================
 
--- ============================================================================
--- Frames
--- ============================================================================
-
 theorem runPrependLinks_scheduler (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : (st.runPrependLinks c t p).scheduler = st.scheduler := by
   simp only [runPrependLinks, updateTcbAtCode_scheduler, mapTcbInPlace_scheduler]
+
+theorem runPrependLinks_machine (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) : (st.runPrependLinks c t p).machine = st.machine := by
+  unfold runPrependLinks updateTcbAtCode mapTcbInPlace; dsimp only; split <;> split <;> rfl
 
 theorem runPrependLinks_objects_invExt (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) (hInv : st.objects.invExt) :
@@ -564,6 +564,26 @@ theorem runEnqueueHeadOnCore_queuedOn (st : SystemState) (c : CoreId) (t : SeLe4
     · rw [if_neg hy, if_neg (fun h => hy h.1)]
   · next hA =>
     rw [if_neg (fun h => hA h.2)]
+
+/-- A head enqueue of `t` moves no other thread's core code. -/
+theorem runEnqueueHeadOnCore_runCoreCode_ne (st : SystemState) (c : CoreId) (t y : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (hy : y ≠ t) :
+    ((st.runEnqueueHeadOnCore c t p).getTcb? y).map TCB.runCoreCode =
+      (st.getTcb? y).map TCB.runCoreCode := by
+  unfold runEnqueueHeadOnCore; split
+  · exact runEnqueueHeadAdmitted_runCoreCode_ne st c t y p hy
+  · rfl
+
+theorem runEnqueueHeadAdmitted_runQueueOnCore_self (st : SystemState) (c : CoreId)
+    (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) :
+    (st.runEnqueueHeadAdmitted c t p).scheduler.runQueueOnCore c =
+      (st.scheduler.runQueueOnCore c).insertHead t p := by
+  unfold runEnqueueHeadAdmitted
+  dsimp only
+  rw [SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
+  split
+  · rfl
+  · rw [runPrependOnCore_runQueueOnCore]
 
 theorem runEnqueueHeadOnCore_runQueueOnCore_ne (st : SystemState) (c c' : CoreId)
     (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) (h : c ≠ c') :

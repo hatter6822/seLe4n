@@ -124,10 +124,6 @@ theorem foldBlock_stutter {S Op : Type} (step : S → Op → S) (obs : Op → Bo
 -- §2  A stutter cannot be a whole bridge
 -- ============================================================================
 
--- ============================================================================
--- §2  A stutter cannot be a whole bridge
--- ============================================================================
-
 /-- WS-RR RR7.24: **the negative the method needs.**
 
 If every operation in a block were an observation, the bridge would relate the
@@ -157,6 +153,21 @@ open SeLe4n.Kernel.Concurrency in
 theorem ticketFoldBlock_eq_foldBlock (conc : TicketLockConcrete)
     (blk : List ConcreteTicketLockOp) :
     ticketFoldBlock conc blk = foldBlock TicketLockConcrete.applyOp conc blk := rfl
+
+open SeLe4n.Kernel.Concurrency in
+/-- WS-RR RR7.24: the CAS-retry lock's block fold is the generic one. -/
+theorem concreteFoldBlock_eq_foldBlock (conc : UInt64)
+    (blk : List ConcreteRwLockOp) :
+    concreteFoldBlock conc blk
+      = foldBlock (fun s op => (concreteApplyOp s op).1) conc blk := rfl
+
+open SeLe4n.Kernel.Concurrency in
+/-- WS-RR RR7.24: the deployed ticket-FIFO lock's block fold is the generic
+one. -/
+theorem queuedFoldBlock_eq_foldBlock (conc : QueuedRwLockConcrete)
+    (blk : List QueuedRwLockOp) :
+    queuedFoldBlock conc blk
+      = foldBlock (fun s op => (s.applyOp op).1) conc blk := rfl
 
 -- ============================================================================
 -- §3  The three bridges' folds *are* this fold

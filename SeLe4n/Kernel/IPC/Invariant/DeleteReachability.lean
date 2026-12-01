@@ -378,10 +378,6 @@ theorem cspaceDeleteSlotZombie_preserves_reachableDeleteBundle (ec : CoreId)
 -- §5  The set-space copy
 -- ============================================================================
 
--- ============================================================================
--- §5  The set-space copy
--- ============================================================================
-
 /-- **A thread slot's copy keeps the reachable state**: the IPC bundle by its
 own theorem, the budgets by the scheduling-link frame, the queues by this
 module's frame. -/

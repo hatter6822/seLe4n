@@ -356,6 +356,15 @@ theorem removeRunnableStepOnCore_onlyObjectsSchedulerDiffer (tid : SeLe4n.Thread
   · exact SystemState.runDescheduleOnCore_onlyObjectsSchedulerDiffer _ _ _
   · exact .refl _
 
+/-- WS-UC UC3: one step of the sweep keeps the store's capacity. -/
+@[simp] theorem removeRunnableStepOnCore_objects_capacity (tid : SeLe4n.ThreadId)
+    (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId) :
+    (removeRunnableStepOnCore tid st c).objects.capacity = st.objects.capacity := by
+  unfold removeRunnableStepOnCore
+  split
+  · exact SystemState.runDescheduleOnCore_objects_capacity _ _ _
+  · rfl
+
 theorem removeRunnableStepOnCore_objectsAgreeOffRunLinks (tid : SeLe4n.ThreadId)
     (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId) :
     (removeRunnableStepOnCore tid st c).objectsAgreeOffRunLinks st := by
@@ -491,6 +500,11 @@ theorem removeRunnableFromAllCores_objects_invExt (st : SystemState)
     (removeRunnableFromAllCores st tid).objects.invExt :=
   (foldl_removeRunnableStepOnCore_frame _ tid st).2.2 hInv
 
+@[simp] theorem removeRunnableFromAllCores_lifecycle (st : SystemState)
+    (tid : SeLe4n.ThreadId) :
+    (removeRunnableFromAllCores st tid).lifecycle = st.lifecycle := by
+  rw [removeRunnableFromAllCores_onlyObjectsSchedulerDiffer st tid]
+
 @[simp] theorem removeRunnableFromAllCores_machine (st : SystemState)
     (tid : SeLe4n.ThreadId) :
     (removeRunnableFromAllCores st tid).machine = st.machine := by
@@ -500,6 +514,14 @@ theorem removeRunnableFromAllCores_objects_invExt (st : SystemState)
     (tid : SeLe4n.ThreadId) :
     (removeRunnableFromAllCores st tid).tlbShootdown = st.tlbShootdown := by
   rw [removeRunnableFromAllCores_onlyObjectsSchedulerDiffer st tid]
+
+/-- WS-SM SM7.B: `removeRunnable` is scheduler-only — the TLB-shootdown
+state is framed (`pendingBounded` bundle-carriage leaf). -/
+theorem removeRunnable_tlbShootdown_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (removeRunnable st tid).tlbShootdown = st.tlbShootdown := by
+  have h := SystemState.runDescheduleOnCore_onlyObjectsSchedulerDiffer st bootCoreId tid
+  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  unfold removeRunnable; rw [h]
 
 /-- AG8-G: `removeRunnable` preserves machine state. -/
 theorem removeRunnable_machine_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
@@ -1165,6 +1187,14 @@ theorem ntfnLinksRewritten.tcb_bwd {st s : SystemState} (h : ntfnLinksRewritten 
   · exact ⟨t', e.symm.trans hT, .refl t'⟩
   · rw [hT] at h1; cases h1; exact ⟨t0, h0, hR⟩
 
+/-- A key that held no TCB holds the same object. -/
+theorem ntfnLinksRewritten.non_tcb {st s : SystemState} (h : ntfnLinksRewritten st s)
+    {k : SeLe4n.ObjId} (hk : ∀ t, st.objects[k]? ≠ some (.tcb t)) :
+    s.objects[k]? = st.objects[k]? := by
+  rcases h.2.2 k with e | ⟨t0, _, h0, _, _⟩
+  · exact e
+  · exact absurd h0 (hk t0)
+
 theorem ntfnLinksRewritten.scheduler_eq {st s : SystemState} (h : ntfnLinksRewritten st s) :
     s.scheduler = st.scheduler := by rw [h.1]
 
@@ -1521,6 +1551,15 @@ theorem modifyTcbOpt_machine_eq {st st' : SystemState} {t? : Option SeLe4n.Threa
   · rfl
   · exact modifyTcb_machine_eq h
 
+theorem modifyTcbOpt_preserves_objects_ne {st st' : SystemState}
+    {t? : Option SeLe4n.ThreadId} {f : TCB → TCB} (oid : SeLe4n.ObjId)
+    (hNe : ∀ t, t? = some t → oid ≠ t.toObjId)
+    (hObjInv : st.objects.invExt) (h : modifyTcbOpt st t? f = .ok st') :
+    st'.objects[oid]? = st.objects[oid]? := by
+  rcases modifyTcbOpt_ok_cases h with ⟨_, rfl⟩ | ⟨t, ht, h⟩
+  · rfl
+  · exact modifyTcb_preserves_objects_ne oid (hNe t ht) hObjInv h
+
 theorem modifyTcbOpt_preserves_objects_invExt {st st' : SystemState}
     {t? : Option SeLe4n.ThreadId} {f : TCB → TCB}
     (hObjInv : st.objects.invExt) (h : modifyTcbOpt st t? f = .ok st') :
@@ -1538,6 +1577,15 @@ theorem modifyTcbOpt_preserves_notification {st st' : SystemState}
   · exact hNtfn
   · exact modifyTcb_preserves_notification oid ntfn hObjInv h hNtfn
 
+theorem modifyTcbOpt_notification_backward {st st' : SystemState}
+    {t? : Option SeLe4n.ThreadId} {f : TCB → TCB} (oid : SeLe4n.ObjId) (ntfn : Notification)
+    (hObjInv : st.objects.invExt) (h : modifyTcbOpt st t? f = .ok st')
+    (hNtfn : st'.objects[oid]? = some (.notification ntfn)) :
+    st.objects[oid]? = some (.notification ntfn) := by
+  rcases modifyTcbOpt_ok_cases h with ⟨_, rfl⟩ | ⟨_, _, h⟩
+  · exact hNtfn
+  · exact modifyTcb_notification_backward oid ntfn hObjInv h hNtfn
+
 theorem modifyTcbOpt_kindPreservingWrite {st st' : SystemState}
     {t? : Option SeLe4n.ThreadId} {f : TCB → TCB}
     (hObjInv : st.objects.invExt) (h : modifyTcbOpt st t? f = .ok st')
@@ -1549,6 +1597,13 @@ theorem modifyTcbOpt_kindPreservingWrite {st st' : SystemState}
   rcases modifyTcbOpt_ok_cases h with ⟨_, rfl⟩ | ⟨_, _, h⟩
   · exact kindPreservingWrite.refl _
   · exact modifyTcb_kindPreservingWrite hObjInv h hf hW
+
+theorem modifyTcbOpt_cdt_eq {st st' : SystemState} {t? : Option SeLe4n.ThreadId}
+    {f : TCB → TCB} (h : modifyTcbOpt st t? f = .ok st') :
+    st'.cdt = st.cdt := by
+  rcases modifyTcbOpt_ok_cases h with ⟨_, rfl⟩ | ⟨_, _, h⟩
+  · exact rfl
+  · exact modifyTcb_cdt_eq h
 
 /-- **WS-RR RR8.16** (`v0.35.200`): the resolving spelling of the delivery store
 is a `kindPreservingWrite` too — it looks the TCB up itself, so it needs no
@@ -1588,6 +1643,11 @@ theorem storeTcbSignalWoken_machine_eq (st st' : SystemState) (tid : SeLe4n.Thre
     st'.machine = st.machine :=
   modifyTcb_machine_eq hStore
 
+theorem storeTcbSignalWoken_cdt_eq (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (badge : SeLe4n.Badge) (hStore : storeTcbSignalWoken st tid badge = .ok st') :
+    st'.cdt = st.cdt :=
+  modifyTcb_cdt_eq hStore
+
 theorem storeTcbSignalWoken_preserves_objects_ne (st st' : SystemState) (tid : SeLe4n.ThreadId)
     (badge : SeLe4n.Badge) (oid : SeLe4n.ObjId) (hNe : oid ≠ tid.toObjId)
     (hObjInv : st.objects.invExt) (hStore : storeTcbSignalWoken st tid badge = .ok st') :
@@ -1623,6 +1683,11 @@ theorem storeTcbSignalBoundWoken_machine_eq (st st' : SystemState) (tid : SeLe4n
     (badge : SeLe4n.Badge) (hStore : storeTcbSignalBoundWoken st tid badge = .ok st') :
     st'.machine = st.machine :=
   modifyTcb_machine_eq hStore
+
+theorem storeTcbSignalBoundWoken_cdt_eq (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (badge : SeLe4n.Badge) (hStore : storeTcbSignalBoundWoken st tid badge = .ok st') :
+    st'.cdt = st.cdt :=
+  modifyTcb_cdt_eq hStore
 
 theorem storeTcbSignalBoundWoken_preserves_objects_ne (st st' : SystemState) (tid : SeLe4n.ThreadId)
     (badge : SeLe4n.Badge) (oid : SeLe4n.ObjId) (hNe : oid ≠ tid.toObjId)
@@ -1816,6 +1881,21 @@ theorem storeObject_replyAt_getTcb?_eq
   by_cases h : tid.toObjId = stored.toObjId
   · rw [h, storeObject_objects_eq st st' stored.toObjId _ hObjInv hStore, hRaw]
   · rw [storeObject_objects_ne st st' stored.toObjId tid.toObjId _ h hObjInv hStore]
+
+/-- WS-OD OD4.1 (frame): the SchedContext half of
+`storeObject_replyAt_getTcb?_eq`. -/
+theorem storeObject_replyAt_getSchedContext?_eq
+    (st st' : SystemState) (stored : SeLe4n.ReplyId) (rOld rNew : Reply)
+    (hOld : st.getReply? stored = some rOld)
+    (hObjInv : st.objects.invExt)
+    (hStore : storeObject stored.toObjId (.reply rNew) st = .ok ((), st'))
+    (scId : SeLe4n.SchedContextId) :
+    st'.getSchedContext? scId = st.getSchedContext? scId := by
+  have hRaw := (SystemState.getReply?_eq_some_iff st stored rOld).mp hOld
+  unfold SystemState.getSchedContext?
+  by_cases h : scId.toObjId = stored.toObjId
+  · rw [h, storeObject_objects_eq st st' stored.toObjId _ hObjInv hStore, hRaw]
+  · rw [storeObject_objects_ne st st' stored.toObjId scId.toObjId _ h hObjInv hStore]
 
 /-- WS-OD OD4.1 (frame): a Reply store leaves the raw TCB reading at every key
 alone, in both directions.  The raw-store form the read-agreement constructors
@@ -2253,6 +2333,18 @@ theorem storeDonationFramePush_getSchedContext?_eq
   · rw [storeDonationFramePush_non_reply_eq hObjInv hPushReply h sc.toObjId
       (fun r hr => hRep ⟨r, hr⟩)]
 
+theorem storeDonationFramePush_tcb_eq
+    {scId : SeLe4n.SchedContextId} {pushRid : SeLe4n.ReplyId} {pushReply : Reply}
+    {oldHead? : Option SeLe4n.ReplyId} {st st' : SystemState}
+    (hObjInv : st.objects.invExt)
+    (hPushReply : st.getReply? pushRid = some pushReply)
+    (h : storeDonationFramePush scId pushRid pushReply oldHead? st = .ok st')
+    (k : SeLe4n.ObjId) (t0 : TCB) (hk : st.objects[k]? = some (.tcb t0)) :
+    st'.objects[k]? = some (.tcb t0) := by
+  rw [storeDonationFramePush_non_reply_eq hObjInv hPushReply h k
+    (fun r hr => by rw [hk] at hr; cases hr)]
+  exact hk
+
 theorem storeDonationFramePush_getTcb?_eq
     {scId : SeLe4n.SchedContextId} {pushRid : SeLe4n.ReplyId} {pushReply : Reply}
     {oldHead? : Option SeLe4n.ReplyId} {st st' : SystemState}
@@ -2279,6 +2371,18 @@ theorem storeDonationFramePush_machine_eq
   rcases hRest with ⟨_, rfl⟩ | ⟨_, _, _, _, hS2⟩
   · exact e1
   · have e2 : st'.machine = s1.machine := by unfold storeObject at hS2; cases hS2; rfl
+    rw [e2, e1]
+
+theorem storeDonationFramePush_tlbShootdown_eq
+    {scId : SeLe4n.SchedContextId} {pushRid : SeLe4n.ReplyId} {pushReply : Reply}
+    {oldHead? : Option SeLe4n.ReplyId} {st st' : SystemState}
+    (h : storeDonationFramePush scId pushRid pushReply oldHead? st = .ok st') :
+    st'.tlbShootdown = st.tlbShootdown := by
+  obtain ⟨_, s1, hS1, hRest⟩ := storeDonationFramePush_cases h
+  have e1 : s1.tlbShootdown = st.tlbShootdown := by unfold storeObject at hS1; cases hS1; rfl
+  rcases hRest with ⟨_, rfl⟩ | ⟨_, _, _, _, hS2⟩
+  · exact e1
+  · have e2 : st'.tlbShootdown = s1.tlbShootdown := by unfold storeObject at hS2; cases hS2; rfl
     rw [e2, e1]
 
 theorem storeDonationFramePush_scheduler_eq
@@ -3157,6 +3261,11 @@ def replyFrameOnLiveStack (st : SystemState) (tcb : TCB) : Bool :=
         | none => false
         | some sc => sc.scReply == some rid
 
+/-- A thread holding no reply object is on no live stack. -/
+@[simp] theorem replyFrameOnLiveStack_of_no_reply (st : SystemState) (tcb : TCB)
+    (h : tcb.replyObject = none) : replyFrameOnLiveStack st tcb = false := by
+  unfold replyFrameOnLiveStack; rw [h]
+
 /-- **WS-HP HP4.6: the thread the pop hands the context TO holds none of its
 own.**
 
@@ -3212,6 +3321,12 @@ def donationRecipientAcceptable (st : SystemState) (originalOwner : SeLe4n.Threa
   | none => true
   | some tcb => tcb.schedContextBinding == .unbound
 
+/-- A recipient that does not resolve passes the guard. -/
+@[simp] theorem donationRecipientAcceptable_of_none (st : SystemState)
+    (originalOwner : SeLe4n.ThreadId) (h : lookupTcb st originalOwner = none) :
+    donationRecipientAcceptable st originalOwner = true := by
+  unfold donationRecipientAcceptable; rw [h]
+
 /-- And on one that does, the guard **is** the binding test. -/
 theorem donationRecipientAcceptable_eq_of_some (st : SystemState)
     (originalOwner : SeLe4n.ThreadId) (tcb : TCB)
@@ -3219,6 +3334,17 @@ theorem donationRecipientAcceptable_eq_of_some (st : SystemState)
     donationRecipientAcceptable st originalOwner
       = (tcb.schedContextBinding == .unbound) := by
   unfold donationRecipientAcceptable; rw [h]
+
+/-- WS-OD OD4.4: **neither arm of the widened binding is `.unbound`.**  The pop
+hands the context *back*, so the thread it rewrites always holds it afterwards —
+at the bottom of the stack as `.bound`, one level up as `.donated`.  Consumers
+used to get this by `cases` on a literal `.bound scId`; with the binding a match
+on the resolved owner that elimination no longer fires, and stating the fact once
+is what keeps it from being re-derived by a two-way case split at each site. -/
+@[simp] theorem donationReturnBinding_ne_unbound (scId : SeLe4n.SchedContextId)
+    (newOwner? : Option SeLe4n.ThreadId) :
+    donationReturnBinding scId newOwner? ≠ .unbound := by
+  cases newOwner? <;> simp [donationReturnBinding]
 
 /-- WS-OD OD3.1: **both arms of the return binding name the same context.**
 
@@ -3558,6 +3684,124 @@ def replyStackBelowHead? (st : SystemState) (scId : SeLe4n.SchedContextId) :
          | none => none
          | some b => if b.next != some (.frame headRid) then none else b.caller)
 
+/-- WS-OD OD3.7: **inert on every state this tree reaches.**
+
+A context heading no reply stack has nothing below its head, so both members are
+`none` and every footprint that gained them is definitionally the one it was
+before (`lockSetExtendOpt S none = S`).  This is what makes the row a
+declaration rather than a widening: the members become live exactly when OD4's
+push first writes a `scReply`. -/
+@[simp] theorem replyStackBelowHead?_of_no_stack (st : SystemState)
+    (scId : SeLe4n.SchedContextId) (sc : SchedContext)
+    (hSc : st.getSchedContext? scId = some sc) (hNoHead : sc.scReply = none) :
+    replyStackBelowHead? st scId = (none, none) := by
+  unfold replyStackBelowHead?
+  rw [hSc]
+  simp only [donationHeadOf?_of_no_stack st scId sc hNoHead]
+
+/-- WS-OD OD3.7: **the bottom of the stack reads nothing below it.**
+
+The depth-1 shape OD4's first push produces: a head with no `prev` is the last
+frame, so the pop reads no further and returns the context `.bound`.  Stated
+separately from `_of_no_stack` because the two are different states — no stack at
+all, versus a stack exactly one frame deep — and a reader checking that this
+footprint is inert at depth 1 needs the second. -/
+theorem replyStackBelowHead?_of_bottom_head (st : SystemState)
+    (scId : SeLe4n.SchedContextId) (sc : SchedContext) (rid : SeLe4n.ReplyId) (r : Reply)
+    (hSc : st.getSchedContext? scId = some sc)
+    (hHead : donationHeadOf? st scId sc = .ok (some (rid, r)))
+    (hBottom : r.prev = none) :
+    replyStackBelowHead? st scId = (none, none) := by
+  unfold replyStackBelowHead?
+  rw [hSc]
+  simp only [hHead, hBottom]
+
+/-- WS-OD OD3.7: **the declared caller is the resolver's answer.**
+
+The footprint's TCB member and `replyStackOuterCaller?`'s `some` answer are the
+same thread whenever the resolver succeeds — so the lock the footprint declares
+is a lock on the thread `outerCallerAcceptable` will actually read, not on one
+that merely happens to sit below the head.  Without this the two could drift,
+which is the shape OD3.5 spent a whole row closing on the delegated reply. -/
+theorem replyStackBelowHead?_snd_eq_outerCaller (st : SystemState)
+    (scId : SeLe4n.SchedContextId) (outer? : Option SeLe4n.ThreadId)
+    (h : replyStackOuterCaller? st scId = .ok outer?) :
+    (replyStackBelowHead? st scId).2 = outer? := by
+  unfold replyStackBelowHead?
+  unfold replyStackOuterCaller? at h
+  revert h
+  cases hSc : st.getSchedContext? scId with
+  | none => intro h; cases h
+  | some sc =>
+    simp only []
+    cases hHead : donationHeadOf? st scId sc with
+    | error e => intro h; cases h
+    | ok head? =>
+      cases head? with
+      | none => intro h; simp only []; exact Except.ok.inj h
+      | some pair =>
+        obtain ⟨rid, head⟩ := pair
+        simp only []
+        cases hPrev : head.prev with
+        | none => intro h; simp only []; exact Except.ok.inj h
+        | some below =>
+          simp only []
+          cases hBelow : st.getReply? below with
+          | none => intro h; cases h
+          | some b =>
+            simp only []
+            cases hLink : (b.next != some (.frame rid)) with
+            | true => simp only [if_true]; intro h; cases h
+            | false =>
+              simp only [Bool.false_eq_true, if_false]
+              cases hCaller : b.caller with
+              | none => intro h; cases h
+              | some outer' => intro h; exact Except.ok.inj h
+
+/-- **WS-HP HP10.6: the bottom of the stack reads and writes nothing below its
+head.**
+
+`replyStackOuterCaller?` answers `.ok none` in exactly two shapes: a context that
+heads no stack at all, and one whose head has no `prev`.  In both the pop stops at
+the head, so *both* components of `replyStackBelowHead?` are absent.  The two
+sharper facts beside it — `_of_no_stack` and `_of_bottom_head` — each cover one of
+the two shapes; this one is stated over the resolver so a caller that knows only
+"the pop is at the bottom" has it without re-deriving which shape it is in. -/
+theorem replyStackBelowHead?_of_outer_none (st : SystemState)
+    (scId : SeLe4n.SchedContextId)
+    (h : replyStackOuterCaller? st scId = .ok none) :
+    replyStackBelowHead? st scId = (none, none) := by
+  unfold replyStackBelowHead?
+  unfold replyStackOuterCaller? at h
+  revert h
+  cases hSc : st.getSchedContext? scId with
+  | none => intro hc; cases hc
+  | some sc =>
+    simp only []
+    cases hHead : donationHeadOf? st scId sc with
+    | error e => intro hc; cases hc
+    | ok head? =>
+      cases head? with
+      | none => intro _; rfl
+      | some pair =>
+        obtain ⟨rid, head⟩ := pair
+        simp only []
+        cases hPrev : head.prev with
+        | none => intro _; rfl
+        | some below =>
+          simp only []
+          cases hBelow : st.getReply? below with
+          | none => intro hc; cases hc
+          | some b =>
+            simp only []
+            cases hLink : (b.next != some (.frame rid)) with
+            | true => simp only [if_true]; intro hc; cases hc
+            | false =>
+              simp only [Bool.false_eq_true, if_false]
+              cases hCaller : b.caller with
+              | none => intro hc; cases hc
+              | some outer' => intro hc; cases hc
+
 /-- WS-OD (`v0.35.4`): **the frame a context heads**, read through the typed
 accessor -- `none` for a context that heads no stack or does not resolve.
 
@@ -3575,6 +3819,36 @@ coincide. -/
 def replyStackHead? (st : SystemState) (scId : SeLe4n.SchedContextId) :
     Option SeLe4n.ReplyId :=
   (st.getSchedContext? scId).bind (·.scReply)
+
+@[simp] theorem replyStackHead?_of_no_stack (st : SystemState)
+    (scId : SeLe4n.SchedContextId) (sc : SchedContext)
+    (hSc : st.getSchedContext? scId = some sc) (hNoHead : sc.scReply = none) :
+    replyStackHead? st scId = none := by
+  unfold replyStackHead?; rw [hSc]; simp [hNoHead]
+
+theorem replyStackHead?_eq (st : SystemState) (scId : SeLe4n.SchedContextId)
+    (sc : SchedContext) (hSc : st.getSchedContext? scId = some sc) :
+    replyStackHead? st scId = sc.scReply := by
+  unfold replyStackHead?; rw [hSc]; rfl
+
+@[simp] theorem replyStackHead?_of_none (st : SystemState) (scId : SeLe4n.SchedContextId)
+    (h : st.getSchedContext? scId = none) : replyStackHead? st scId = none := by
+  unfold replyStackHead?; rw [h]; rfl
+
+/-- **WS-RM (`v0.35.6`)**: a context that heads no stack has nothing below the
+head either — the resolver bottoms out at `donationHeadOf?`, which answers
+`.ok none` on a context with no `scReply` and is never reached when the context
+does not resolve at all. -/
+theorem replyStackBelowHead?_of_no_head (st : SystemState)
+    (scId : SeLe4n.SchedContextId) (h : replyStackHead? st scId = none) :
+    replyStackBelowHead? st scId = (none, none) := by
+  unfold replyStackBelowHead?
+  cases hSc : st.getSchedContext? scId with
+  | none => rfl
+  | some sc =>
+    have hNoHead : sc.scReply = none := by
+      rw [replyStackHead?_eq st scId sc hSc] at h; exact h
+    simp only [donationHeadOf?_of_no_stack st scId sc hNoHead]
 
 /-- WS-OD (`v0.35.4`): **the frame two below the head, and its caller** -- what
 the *second* pop of a suspend pipeline writes and reads.
@@ -3604,6 +3878,18 @@ def replyStackSecondBelowHead? (st : SystemState) (scId : SeLe4n.SchedContextId)
          match st.getReply? second with
          | none => none
          | some s => if s.next != some (.frame below) then none else s.caller)
+
+@[simp] theorem replyStackSecondBelowHead?_of_no_stack (st : SystemState)
+    (scId : SeLe4n.SchedContextId) (sc : SchedContext)
+    (hSc : st.getSchedContext? scId = some sc) (hNoHead : sc.scReply = none) :
+    replyStackSecondBelowHead? st scId = (none, none) := by
+  unfold replyStackSecondBelowHead?
+  rw [replyStackBelowHead?_of_no_stack st scId sc hSc hNoHead]
+
+theorem replyStackSecondBelowHead?_of_no_below (st : SystemState)
+    (scId : SeLe4n.SchedContextId) (h : (replyStackBelowHead? st scId).1 = none) :
+    replyStackSecondBelowHead? st scId = (none, none) := by
+  unfold replyStackSecondBelowHead?; rw [h]
 
 /-- WS-OD OD3.1: **the head clear, as one step whether or not there is a head.**
 
@@ -3732,6 +4018,15 @@ theorem storeDonationHeadClear_scheduler_eq
     {head? : Option SeLe4n.ReplyId} {st st' : SystemState}
     (h : storeDonationHeadClear head? st = .ok st') :
     st'.scheduler = st.scheduler := by
+  rcases storeDonationHeadClear_cases h with rfl | ⟨rid, r, _, _, hS⟩
+  · rfl
+  · unfold storeObject at hS; cases hS; rfl
+
+/-- WS-OD OD3.1: ...the TLB-shootdown half. -/
+theorem storeDonationHeadClear_tlbShootdown_eq
+    {head? : Option SeLe4n.ReplyId} {st st' : SystemState}
+    (h : storeDonationHeadClear head? st = .ok st') :
+    st'.tlbShootdown = st.tlbShootdown := by
   rcases storeDonationHeadClear_cases h with rfl | ⟨rid, r, _, _, hS⟩
   · rfl
   · unfold storeObject at hS; cases hS; rfl
@@ -3887,6 +4182,11 @@ theorem replyStackRewrite.caller_eq {a b : Reply} (h : replyStackRewrite a b) :
 theorem replyStackRewrite.stasherCode_eq {a b : Reply} (h : replyStackRewrite a b) :
     a.stasherCode = b.stasherCode := by obtain ⟨_, _, rfl⟩ := h; rfl
 
+/-- WS-OD OD3.2: a rewritten Reply keeps its identity. -/
+theorem replyStackRewrite.replyId_eq {a b : Reply} (h : replyStackRewrite a b) :
+    a.replyId = b.replyId := by obtain ⟨_, _, rfl⟩ := h; rfl
+
+
 -- ----------------------------------------------------------------------------
 -- WS-OD (`v0.35.4`): the re-head store — seL4's `prev->replyNext = head`
 -- ----------------------------------------------------------------------------
@@ -4024,6 +4324,15 @@ theorem storeReplyReHead_scheduler_eq
     {scId : SeLe4n.SchedContextId} {head? : Option SeLe4n.ReplyId} {st st' : SystemState}
     (h : storeReplyReHead scId head? st = .ok st') :
     st'.scheduler = st.scheduler := by
+  rcases storeReplyReHead_cases h with rfl | ⟨rid, r, _, _, hS⟩
+  · rfl
+  · unfold storeObject at hS; cases hS; rfl
+
+/-- WS-OD OD3.1: ...the TLB-shootdown half. -/
+theorem storeReplyReHead_tlbShootdown_eq
+    {scId : SeLe4n.SchedContextId} {head? : Option SeLe4n.ReplyId} {st st' : SystemState}
+    (h : storeReplyReHead scId head? st = .ok st') :
+    st'.tlbShootdown = st.tlbShootdown := by
   rcases storeReplyReHead_cases h with rfl | ⟨rid, r, _, _, hS⟩
   · rfl
   · unfold storeObject at hS; cases hS; rfl
@@ -4314,6 +4623,15 @@ theorem storeDonationHeadPop_scheduler_eq
   rcases storeDonationHeadPop_cases h with ⟨_, rfl⟩ | ⟨rid, r, s1, _, hClear, hReHead⟩
   · rfl
   · rw [storeReplyReHead_scheduler_eq hReHead, storeDonationHeadClear_scheduler_eq hClear]
+
+theorem storeDonationHeadPop_tlbShootdown_eq
+    {scId : SeLe4n.SchedContextId} {head? : Option (SeLe4n.ReplyId × Reply)}
+    {st st' : SystemState}
+    (h : storeDonationHeadPop scId head? st = .ok st') :
+    st'.tlbShootdown = st.tlbShootdown := by
+  rcases storeDonationHeadPop_cases h with ⟨_, rfl⟩ | ⟨rid, r, s1, _, hClear, hReHead⟩
+  · rfl
+  · rw [storeReplyReHead_tlbShootdown_eq hReHead, storeDonationHeadClear_tlbShootdown_eq hClear]
 
 theorem storeDonationHeadPop_machine_eq
     {scId : SeLe4n.SchedContextId} {head? : Option (SeLe4n.ReplyId × Reply)}
@@ -5004,6 +5322,57 @@ theorem cutReplyFrameStores_cdt_eq {st st' : SystemState}
   · exact ((storeObject_cdt_eq s2 st' _ _ hS3).trans
       (storeObject_cdt_eq s1 s2 _ _ hS2)).trans (storeObject_cdt_eq st s1 _ _ hS1)
 
+/-- A key holding no Reply is untouched. -/
+theorem cutReplyFrameStores_non_reply_eq {st st' : SystemState}
+    {rid above : SeLe4n.ReplyId} {r a : Reply} (hObjInv : st.objects.invExt)
+    (hR : st.getReply? rid = some r) (hN : r.next = some (.frame above))
+    (hA : st.getReply? above = some a) (hP : a.prev = some rid)
+    (h : cutReplyFrameStores st rid above r a = .ok st')
+    (k : SeLe4n.ObjId) (hNotReply : ∀ o : Reply, st.objects[k]? ≠ some (.reply o)) :
+    st'.objects[k]? = st.objects[k]? := by
+  rcases cutReplyFrameStores_objects_rewrite hObjInv hR hN hA hP h k with
+    hEq | ⟨o, _, hPre, _, _⟩
+  · exact hEq
+  · exact absurd hPre (hNotReply o)
+
+/-- Every Reply survives the composed step with at most its stack links moved. -/
+theorem cutReplyFrameStores_reply_rewrite {st st' : SystemState}
+    {rid above : SeLe4n.ReplyId} {r a : Reply} (hObjInv : st.objects.invExt)
+    (hR : st.getReply? rid = some r) (hN : r.next = some (.frame above))
+    (hA : st.getReply? above = some a) (hP : a.prev = some rid)
+    (h : cutReplyFrameStores st rid above r a = .ok st')
+    (oid : SeLe4n.ObjId) (o : Reply) (hReply : st.objects[oid]? = some (.reply o)) :
+    ∃ o', st'.objects[oid]? = some (.reply o') ∧ replyStackRewrite o' o := by
+  rcases cutReplyFrameStores_objects_rewrite hObjInv hR hN hA hP h oid with
+    hEq | ⟨o0, o', hPre, hPost, hRw⟩
+  · exact ⟨o, by rw [hEq]; exact hReply, replyStackRewrite.refl o⟩
+  · have hEq2 : o = o0 := KernelObject.reply.inj (Option.some.inj (hReply.symm.trans hPre))
+    subst hEq2
+    exact ⟨o', hPost, hRw⟩
+
+/-- A key that is none of the three the removal can write is untouched.  The
+`below` exclusion is stated over the cut frame's own `prev`, which
+over-approximates `cutFrameBelow?` — so a caller need not know whether the link
+validated. -/
+theorem cutReplyFrameStores_objects_ne {st st' : SystemState}
+    {rid above : SeLe4n.ReplyId} {r a : Reply} (hObjInv : st.objects.invExt)
+    (h : cutReplyFrameStores st rid above r a = .ok st')
+    (k : SeLe4n.ObjId) (hkAbove : k ≠ above.toObjId)
+    (hkBelow : ∀ below : SeLe4n.ReplyId, r.prev = some below → k ≠ below.toObjId)
+    (hkCut : k ≠ rid.toObjId) :
+    st'.objects[k]? = st.objects[k]? := by
+  rcases cutReplyFrameStores_cases h with ⟨t1, _, hT1, hT2⟩ |
+      ⟨below, b, s1, s2, hBelow, hS1, hS2, hS3⟩
+  · rw [storeObject_objects_ne t1 st' rid.toObjId k _ hkCut
+      (storeObject_preserves_objects_invExt st t1 _ _ hObjInv hT1) hT2]
+    exact storeObject_objects_ne st t1 above.toObjId k _ hkAbove hObjInv hT1
+  · obtain ⟨hPrev, _, _, _⟩ := cutFrameBelow?_eq_some hBelow
+    have hInv1 : s1.objects.invExt := storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1
+    have hInv2 : s2.objects.invExt := storeObject_preserves_objects_invExt s1 s2 _ _ hInv1 hS2
+    rw [storeObject_objects_ne s2 st' rid.toObjId k _ hkCut hInv2 hS3,
+      storeObject_objects_ne s1 s2 below.toObjId k _ (hkBelow below hPrev) hInv1 hS2,
+      storeObject_objects_ne st s1 above.toObjId k _ hkAbove hObjInv hS1]
+
 /-- **The frame above holds `a.unlinkedFrom rid`** — its `prev` cleared, and its
 `next` too where it named the cut frame — whether or not a frame below was cut
 as well: seL4's `reply_remove` breaks the chain on both sides. -/
@@ -5246,6 +5615,17 @@ theorem severReplyFrameBelowStores_cdt_eq {st st' : SystemState}
     (h : severReplyFrameBelowStores st rid below r b = .ok st') : st'.cdt = st.cdt := by
   obtain ⟨s1, hS1, hS2⟩ := severReplyFrameBelowStores_cases h
   exact (storeObject_cdt_eq s1 st' _ _ hS2).trans (storeObject_cdt_eq st s1 _ _ hS1)
+
+/-- A key that is neither the frame below nor the cut frame is untouched. -/
+theorem severReplyFrameBelowStores_objects_ne {st st' : SystemState}
+    {rid below : SeLe4n.ReplyId} {r b : Reply} (hObjInv : st.objects.invExt)
+    (h : severReplyFrameBelowStores st rid below r b = .ok st')
+    (k : SeLe4n.ObjId) (hkB : k ≠ below.toObjId) (hkR : k ≠ rid.toObjId) :
+    st'.objects[k]? = st.objects[k]? := by
+  obtain ⟨s1, hS1, hS2⟩ := severReplyFrameBelowStores_cases h
+  have hInv1 : s1.objects.invExt := storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1
+  rw [storeObject_objects_ne s1 st' rid.toObjId k _ hkR hInv1 hS2,
+    storeObject_objects_ne st s1 below.toObjId k _ hkB hObjInv hS1]
 
 /-- **The cut's store chain, once, for any predicate a stack-link `.reply` store
 carries**: two caller-preserving Reply stores, the second at a key the first
@@ -5517,11 +5897,21 @@ theorem replyFrameAbove?_eq_some {st : SystemState} {rid above : SeLe4n.ReplyId}
       | head _ => intro h; cases h
       | frame ab => intro h; exact ⟨r, rfl, by rw [hN, Option.some.inj h]⟩
 
+@[simp] theorem replyFrameAbove?_of_none (st : SystemState) (rid : SeLe4n.ReplyId)
+    (h : st.getReply? rid = none) : replyFrameAbove? st rid = none := by
+  unfold replyFrameAbove?; rw [h]
+
 /-- A head has no frame above it: its `next` is the context. -/
 theorem replyFrameAbove?_of_head (st : SystemState) (rid : SeLe4n.ReplyId) (r : Reply)
     (sc : SeLe4n.SchedContextId) (hR : st.getReply? rid = some r)
     (hHead : r.next = some (.head sc)) : replyFrameAbove? st rid = none := by
   simp [replyFrameAbove?, hR, hHead]
+
+/-- An unlinked frame has none either. -/
+theorem replyFrameAbove?_of_unlinked (st : SystemState) (rid : SeLe4n.ReplyId) (r : Reply)
+    (hR : st.getReply? rid = some r) (hNext : r.next = none) :
+    replyFrameAbove? st rid = none := by
+  simp [replyFrameAbove?, hR, hNext]
 
 theorem cutReplyFrameOut_of_absent (st : SystemState) (rid : SeLe4n.ReplyId)
     (hR : st.getReply? rid = none) :
@@ -5589,6 +5979,29 @@ theorem cutReplyFrameOut_getTcb?_eq {st st' : SystemState} {rid : SeLe4n.ReplyId
   rcases cutReplyFrameOut_objects_rewrite hObjInv h tid.toObjId with hEq | ⟨_, _, hPre, hPost, _⟩
   · rw [hEq]
   · rw [hPre, hPost]
+
+/-- The removal writes at most the frame above the cut, the frame below it, and
+the cut frame itself; every other key is untouched.  The `below` exclusion is
+stated over the cut frame's own `prev`, which over-approximates
+`cutFrameBelow?` — so a caller need not know whether the link validated — and
+the cut-frame exclusion is unconditional, which the one consumer has for free
+(the removal's frame theorem already excludes the consumed Reply).  WS-HP HP6.4. -/
+theorem cutReplyFrameOut_objects_ne {st st' : SystemState} {rid : SeLe4n.ReplyId}
+    (hObjInv : st.objects.invExt)
+    (h : cutReplyFrameOut st rid = .ok st') (k : SeLe4n.ObjId)
+    (hk : ∀ (r : Reply) (above : SeLe4n.ReplyId), st.getReply? rid = some r →
+      r.next = some (.frame above) → k ≠ above.toObjId)
+    (hkBelow : ∀ (r : Reply) (below : SeLe4n.ReplyId), st.getReply? rid = some r →
+      (∀ s, r.next ≠ some (.head s)) → r.prev = some below → k ≠ below.toObjId)
+    (hkCut : k ≠ rid.toObjId) :
+    st'.objects[k]? = st.objects[k]? := by
+  rcases cutReplyFrameOut_cases h with rfl | ⟨r, above, a, hR, hN, _, _, hS⟩ |
+      ⟨r, below, b, hR, hN, hP, _, _, hS⟩
+  · rfl
+  · exact cutReplyFrameStores_objects_ne hObjInv hS k (hk r above hR hN)
+      (fun below hPrev => hkBelow r below hR (fun s e => by rw [hN] at e; cases e) hPrev) hkCut
+  · exact severReplyFrameBelowStores_objects_ne hObjInv hS k
+      (hkBelow r below hR (fun s e => by rw [hN] at e; cases e) hP) hkCut
 
 theorem cutReplyFrameOut_tcb_eq {st st' : SystemState} {rid : SeLe4n.ReplyId}
     (hObjInv : st.objects.invExt)
@@ -5676,6 +6089,14 @@ theorem replyFrameBelow?_of_head (st : SystemState) (rid : SeLe4n.ReplyId) (r : 
     (hHead : r.next = some (.head sc)) : replyFrameBelow? st rid = none := by
   unfold replyFrameBelow?; rw [hR]; simp only [hHead]
 
+/-- A frame with nothing below it declares none. -/
+theorem replyFrameBelow?_of_no_prev (st : SystemState) (rid : SeLe4n.ReplyId) (r : Reply)
+    (hR : st.getReply? rid = some r) (hPrev : r.prev = none) : replyFrameBelow? st rid = none := by
+  unfold replyFrameBelow?; rw [hR]; dsimp only
+  split
+  · rfl
+  · exact hPrev
+
 /-- **WS-HP HP1: the resolver is characterised** -- a `some` answer is a
 resolving frame that heads no stack and whose own `prev` names the answer.
 The direction the splice's write-membership proof reads. -/
@@ -5718,6 +6139,16 @@ theorem cutFrameBelow?_mem_replyFrameBelow? {st : SystemState}
   rw [hR] at hR'; cases hR'
   rw [replyFrameBelow?_of_not_head st rid r hR (by rw [hN]; exact fun _ e => by cases e)]
   exact (cutFrameBelow?_eq_some h).1
+
+/-- **...and the sever arm's write is declared too**: a contextless stack top
+(`next = none`) whose `prev` names `below` declares `below`, which is the object
+`severReplyFrameBelowStores` clears the `next` of. -/
+theorem severFrameBelow_mem_replyFrameBelow? {st : SystemState}
+    {rid below : SeLe4n.ReplyId} {r : Reply}
+    (hR : st.getReply? rid = some r) (hNext : r.next = none) (hPrev : r.prev = some below) :
+    replyFrameBelow? st rid = some below := by
+  rw [replyFrameBelow?_of_not_head st rid r hR (by rw [hNext]; exact fun _ e => by cases e)]
+  exact hPrev
 
 /-- **...and the containment is strict.**  The declared member is the cut frame's
 `prev` *whatever the operation decides*, so on either refusal — a `prev` naming
@@ -5806,6 +6237,20 @@ theorem replyFrameHeadContext?_eq_some {st : SystemState} {rid : SeLe4n.ReplyId}
             have hEq : sc0 = scId := Option.some.inj h
             subst hEq
             exact ⟨r, sc, rfl, hN, hSc, by simpa using hRec⟩
+
+/-- ...and a thread whose frame heads a context is on one: the `.head` arm of the
+test is `replyFrameHeadContext?`'s own question, so a reciprocating head answers
+`true` here by that resolver's characterisation. -/
+theorem replyFrameOnLiveStack_of_head (st : SystemState) (tcb : TCB)
+    (rid : SeLe4n.ReplyId) (scId : SeLe4n.SchedContextId)
+    (hRO : tcb.replyObject = some rid) (hHead : replyFrameHeadContext? st rid = some scId) :
+    replyFrameOnLiveStack st tcb = true := by
+  obtain ⟨r, sc, hR, hN, hSc, hRec⟩ := replyFrameHeadContext?_eq_some hHead
+  simp only [replyFrameOnLiveStack, hRO, hR, hN, hSc, hRec, beq_self_eq_true]
+
+@[simp] theorem replyFrameHeadContext?_of_none (st : SystemState) (rid : SeLe4n.ReplyId)
+    (h : st.getReply? rid = none) : replyFrameHeadContext? st rid = none := by
+  unfold replyFrameHeadContext?; rw [h]
 
 /-- **WS-HP HP1.2: the resolver's constructor** -- a frame whose `next` names a
 context that names it back heads that context.  The direction HP2.2's converse
@@ -6009,6 +6454,12 @@ def answeredFrameHeadContext? (st : SystemState) (target : SeLe4n.ThreadId) :
   | none => none
   | some rid => replyFrameHeadHolder? st rid
 
+/-- A thread holding no reply object answers no head. -/
+@[simp] theorem answeredFrameHeadContext?_of_no_reply (st : SystemState)
+    (target : SeLe4n.ThreadId) (h : answeredReplyObject? st target = none) :
+    answeredFrameHeadContext? st target = none := by
+  unfold answeredFrameHeadContext?; rw [h]
+
 /-- The resolver, unfolded on a thread whose reply object resolves. -/
 theorem answeredFrameHeadContext?_eq (st : SystemState) (target : SeLe4n.ThreadId)
     (rid : SeLe4n.ReplyId) (h : answeredReplyObject? st target = some rid) :
@@ -6053,6 +6504,14 @@ would leave the unheld pop's writes undeclared. -/
 def answeredFrameHeadContextId? (st : SystemState) (target : SeLe4n.ThreadId) :
     Option SeLe4n.SchedContextId :=
   (answeredReplyObject? st target).bind (replyFrameHeadContext? st)
+
+/-- A held head names its context here too. -/
+theorem answeredFrameHeadContextId?_of_holder {st : SystemState} {target : SeLe4n.ThreadId}
+    {scId : SeLe4n.SchedContextId} {holder : SeLe4n.ThreadId}
+    (h : answeredFrameHeadContext? st target = some (scId, holder)) :
+    answeredFrameHeadContextId? st target = some scId := by
+  obtain ⟨rid, hRid, hHead, -⟩ := answeredFrameHeadContext?_eq_some h
+  unfold answeredFrameHeadContextId?; rw [hRid]; exact hHead
 
 /-- WS-RM (`v0.35.6`): **the splice folded to the identity on a refusal** — the
 one spelling of "take the frame above off this frame's stack, or leave the state
@@ -6542,6 +7001,23 @@ theorem cutReplyFrameOutOrSelf_objects_rewrite (st : SystemState)
   · exact Or.inl (by rw [h])
   · exact cutReplyFrameOut_objects_rewrite hInv h x
 
+/-- The fold writes at most the frame `replyFrameAbove?` names, the frame
+`replyFrameBelow?` names, and the cut frame itself (WS-HP HP6.4 — the splice
+writes all three). -/
+theorem cutReplyFrameOutOrSelf_objects_ne (st : SystemState) (rid : SeLe4n.ReplyId)
+    (hInv : st.objects.invExt) (k : SeLe4n.ObjId)
+    (hk : ∀ above, replyFrameAbove? st rid = some above → k ≠ above.toObjId)
+    (hkBelow : ∀ below, replyFrameBelow? st rid = some below → k ≠ below.toObjId)
+    (hkCut : k ≠ rid.toObjId) :
+    (cutReplyFrameOutOrSelf st rid).objects[k]? = st.objects[k]? := by
+  rcases cutReplyFrameOutOrSelf_cases st rid with h | h
+  · rw [h]
+  · refine cutReplyFrameOut_objects_ne hInv h k ?_ ?_ hkCut
+    · intro r above hR hN
+      exact hk above (by simp [replyFrameAbove?, hR, hN])
+    · intro r below hR hNotHead hPrev
+      exact hkBelow below (by rw [replyFrameBelow?_of_not_head st rid r hR hNotHead]; exact hPrev)
+
 theorem cutReplyFrameOutOrSelf_tcb_eq (st : SystemState) (rid : SeLe4n.ReplyId)
     (hInv : st.objects.invExt) (k : SeLe4n.ObjId) (t0 : TCB)
     (hk : st.objects[k]? = some (.tcb t0)) :
@@ -6585,6 +7061,15 @@ theorem cutReplyFrameOutOrSelf_non_reply_agree (st : SystemState) (rid : SeLe4n.
   · refine iff_of_false ?_ ?_
     · rw [hPost]; intro hx; exact hkR o' (Option.some.inj hx).symm
     · rw [hPre]; intro hx; exact hkR o (Option.some.inj hx).symm
+
+theorem cutReplyFrameOutOrSelf_notification_backward (st : SystemState)
+    (rid : SeLe4n.ReplyId) (hInv : st.objects.invExt)
+    (oid : SeLe4n.ObjId) (ntfn : Notification)
+    (hNtfn : (cutReplyFrameOutOrSelf st rid).objects[oid]? = some (.notification ntfn)) :
+    st.objects[oid]? = some (.notification ntfn) := by
+  rcases cutReplyFrameOutOrSelf_cases st rid with h | h
+  · rw [h] at hNtfn; exact hNtfn
+  · exact cutReplyFrameOut_notification_backward hInv h oid ntfn hNtfn
 
 /-- Every Reply survives the fold, with at most its stack links rewritten. -/
 theorem cutReplyFrameOutOrSelf_reply_rewrite (st : SystemState) (rid : SeLe4n.ReplyId)
@@ -7151,6 +7636,11 @@ of the same seL4 state. -/
 
 @[simp] theorem heldPopOwner?_unbound (newOwner? : Option SeLe4n.ThreadId) :
     heldPopOwner? .unbound newOwner? = none := rfl
+
+/-- The held pop's owner is the stack's answer or none. -/
+theorem heldPopOwner?_cases (b : SchedContextBinding) (newOwner? : Option SeLe4n.ThreadId) :
+    heldPopOwner? b newOwner? = newOwner? ∨ heldPopOwner? b newOwner? = none := by
+  unfold heldPopOwner?; split <;> simp
 
 /-- The owner the held pop records is one the stack answered. -/
 theorem heldPopOwner?_some {b : SchedContextBinding} {newOwner? : Option SeLe4n.ThreadId}
@@ -7905,6 +8395,11 @@ theorem keepDonatedSchedContextResolved_machine_eq
     st'.machine = st.machine :=
   keepDonatedSchedContextResolved_lift h fun _ _ hP => keepDonatedSchedContext_machine_eq hP
 
+/-- The resolved held pop writes no capability derivation edge. -/
+theorem keepDonatedSchedContextResolved_cdt_eq
+    (h : keepDonatedSchedContextResolved st holder scId = .ok st') : st'.cdt = st.cdt :=
+  keepDonatedSchedContextResolved_lift h fun _ _ hP => keepDonatedSchedContext_cdt_eq hP
+
 /-- The resolved held pop is a kind-preserving write. -/
 theorem keepDonatedSchedContextResolved_kindPreservingWrite (hObjInv : st.objects.invExt)
     (h : keepDonatedSchedContextResolved st holder scId = .ok st') : kindPreservingWrite st st' :=
@@ -8284,6 +8779,16 @@ def preReceiveDonation? (st : SystemState) (receiver : SeLe4n.ThreadId) :
       | _ => none
   | none => none
 
+/-- `v0.35.161`: the resolver at a receiver the store resolves as holding a loan. -/
+theorem preReceiveDonation?_of_donated (st : SystemState) (receiver : SeLe4n.ThreadId)
+    (recvTcb : TCB) (scId : SeLe4n.SchedContextId) (originalOwner : SeLe4n.ThreadId)
+    (hLk : lookupTcb st receiver = some recvTcb)
+    (hB : recvTcb.schedContextBinding = .donated scId originalOwner) :
+    preReceiveDonation? st receiver = some (scId, originalOwner) := by
+  unfold preReceiveDonation?
+  rw [hLk]
+  simp only [hB]
+
 /-- `v0.35.161`: and a `some` answer names a stored, `lookupTcb`-resolved TCB whose
 binding is that loan — the direction the migration's own proofs consume. -/
 theorem preReceiveDonation?_some_lookup (st : SystemState) (receiver : SeLe4n.ThreadId)
@@ -8435,6 +8940,14 @@ theorem cleanupPreReceiveDonationChecked_ok_eq_cleanup
       | ok st'' =>
         simp only [hRet] at h ⊢
         exact Except.ok.inj h
+
+/-- AK1-A (I-H01): Symmetric bridge — on `.ok`, `cleanupPreReceiveDonation`
+and the `Checked` variant agree. -/
+theorem cleanupPreReceiveDonation_eq_cleanupChecked_ok
+    (st st' : SystemState) (receiver : SeLe4n.ThreadId)
+    (h : cleanupPreReceiveDonationChecked st receiver = .ok st') :
+    st' = cleanupPreReceiveDonation st receiver :=
+  (cleanupPreReceiveDonationChecked_ok_eq_cleanup st st' receiver h).symm
 
 /-- **`v0.35.161`**: with no loan to return (`preReceiveDonation?` answers `none`),
 the checked cleanup is the identity — one of the two characterisations that hold
@@ -9100,6 +9613,9 @@ instance (o : KernelObject) : Decidable (donationReturnWritesKind o) := by
 @[simp] theorem donationReturnWritesKind_endpoint (e : Endpoint) :
     ¬ donationReturnWritesKind (.endpoint e) := id
 
+@[simp] theorem donationReturnWritesKind_cnode (c : CNode) :
+    ¬ donationReturnWritesKind (.cnode c) := id
+
 /-- WS-OD OD3.2: **the donation return moves only objects of the kinds it
 writes.**
 
@@ -9349,6 +9865,10 @@ theorem notification_forward (h : donationPopFrame st st') (oid : SeLe4n.ObjId)
     (n : Notification) (hN : st.objects[oid]? = some (.notification n)) :
     st'.objects[oid]? = some (.notification n) :=
   (h.kind oid _ (donationReturnWritesKind_notification n)).mpr hN
+
+theorem cnode_backward (h : donationPopFrame st st') (oid : SeLe4n.ObjId) (cn : CNode)
+    (hC : st'.objects[oid]? = some (.cnode cn)) : st.objects[oid]? = some (.cnode cn) :=
+  (h.kind oid _ (donationReturnWritesKind_cnode cn)).mp hC
 
 /-- A thread of the post-state is one of the pre-state with its queue links, IPC
 state and pending message unchanged. -/
@@ -9748,6 +10268,24 @@ theorem returnDonatedSchedContext_scheduler_eq
     storeDonationHeadPop_scheduler_eq hClear,
     SeLe4n.Model.storeObject_scheduler_eq st s1 _ _ h1]
 
+/-- **The donation return keeps the table back-links**: its store chain is a
+`kindPreservingWrite`, which keeps every object's back-links. -/
+theorem returnDonatedSchedContext_tableReferenceFrame
+    {st st' : SystemState} {serverTid : SeLe4n.ThreadId}
+    {scId : SeLe4n.SchedContextId} {originalOwner : SeLe4n.ThreadId}
+    {newOwner? : Option SeLe4n.ThreadId} (hObjInv : st.objects.invExt)
+    (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st') :
+    SystemState.TableReferenceFrame st st' :=
+  .of_kindPreservingWrite (returnDonatedSchedContext_kindPreservingWrite hObjInv h)
+
+/-- **The held pop keeps the table back-links**: a kind-preserving write. -/
+theorem keepDonatedSchedContext_tableReferenceFrame
+    {st st' : SystemState} {holder : SeLe4n.ThreadId} {scId : SeLe4n.SchedContextId}
+    {newOwner? : Option SeLe4n.ThreadId} (hObjInv : st.objects.invExt)
+    (h : keepDonatedSchedContext st holder scId newOwner? = .ok st') :
+    SystemState.TableReferenceFrame st st' :=
+  .of_kindPreservingWrite (keepDonatedSchedContext_kindPreservingWrite hObjInv h)
+
 /-- WS-ZA ZA6.3: the donation hand-back holds the release queues — its context
 store keeps the release fields, and its other stores are a reply's and two
 threads'. -/
@@ -9773,6 +10311,32 @@ theorem returnDonatedSchedContext_releaseStateAgree
   have a5 : SystemState.releaseStateAgree st' s4 :=
     .of_objects_eq (by rw [hEq]) (by rw [hEq]; rfl)
   exact a5.trans (a4.trans (a3.trans (a2.trans a1)))
+
+/-- WS-SM SM7.B: `returnDonatedSchedContext` only modifies `objects` and the
+reschedule flags — the TLB-shootdown state is framed.  Mirrors the proof
+structure of `returnDonatedSchedContext_scheduler_eq` (Z7-C); a link of
+the `pendingBounded` bundle-carriage chain through the retype cleanup
+pipeline. -/
+theorem returnDonatedSchedContext_tlbShootdown_eq
+    (st st' : SystemState)
+    (serverTid : SeLe4n.ThreadId)
+    (scId : SeLe4n.SchedContextId)
+    (originalOwner : SeLe4n.ThreadId)
+    (newOwner? : Option SeLe4n.ThreadId)
+    (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st') :
+    st'.tlbShootdown = st.tlbShootdown := by
+  -- WS-OD OD3.1: read off the operation's own decomposition rather than by a
+  -- fourth copy of its case analysis, which is what the store chain exists for
+  -- and what kept this frame from needing a fifth arm when the pop landed.
+  obtain ⟨_, _, _, _, s1, s2, s3, s4, _, _, _, _, h1, hClear, _, h3, _, h4, hEq⟩ :=
+    returnDonatedSchedContext_ok_storeChain st st' serverTid scId originalOwner newOwner? h
+  rw [hEq]
+  show s4.tlbShootdown = st.tlbShootdown
+  have hStore : ∀ (a b : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject),
+      storeObject id obj a = .ok ((), b) → b.tlbShootdown = a.tlbShootdown := by
+    intro a b id obj hS; unfold storeObject at hS; cases hS; rfl
+  rw [hStore s3 s4 _ _ h4, hStore s2 s3 _ _ h3,
+    storeDonationHeadPop_tlbShootdown_eq hClear, hStore st s1 _ _ h1]
 
 /-- Signal a notification: wake one waiter or mark one pending badge.
 
@@ -10024,12 +10588,6 @@ theorem storeTcbIpcState_preserves_notification
 -- with the block (see the transition), so the frames are needed *here* and were
 -- moved rather than duplicated.
 
--- WS-RR RR3.5: the `storeTcbIpcStateAndMessage` twins of the two frames above.
--- They used to live in `IPC/Operations/SchedulerLemmas.lean`, which imports this
--- module; `notificationWait`'s block path now clears `pendingMessage` atomically
--- with the block (see the transition), so the frames are needed *here* and were
--- moved rather than duplicated.
-
 open SeLe4n.Model.SystemState in
 /-- SM6.D transport helper: a post-`storeTcbIpcStateAndMessage` TCB lookup
 pulls back to a pre-state TCB agreeing on `pendingReceiveReply` and
@@ -10271,6 +10829,101 @@ theorem storeTcbIpcState_preserves_endpoint
     simp [hLookup] at hStep
   · rw [storeTcbIpcState_preserves_objects_ne st st' tid ipc epId hEq hObjInv hStep]
     exact hEp
+
+/-- WS-E3/H-09: `storeTcbIpcState` preserves CNode objects. -/
+theorem storeTcbIpcState_preserves_cnode
+    (st st' : SystemState)
+    (tid : SeLe4n.ThreadId)
+    (ipc : ThreadIpcState)
+    (cnodeId : SeLe4n.ObjId)
+    (cn : CNode)
+    (hCn : st.objects[cnodeId]? = some (.cnode cn))
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbIpcState st tid ipc = .ok st') :
+    st'.objects[cnodeId]? = some (.cnode cn) := by
+  by_cases hEq : cnodeId = tid.toObjId
+  · subst hEq
+    unfold storeTcbIpcState modifyTcb at hStep
+    have hLookup : lookupTcb st tid = none := by
+      unfold lookupTcb SystemState.getTcb?; simp [hCn]
+    simp [hLookup] at hStep
+  · rw [storeTcbIpcState_preserves_objects_ne st st' tid ipc cnodeId hEq hObjInv hStep]
+    exact hCn
+
+/-- WS-E3/H-09: `storeTcbIpcState` preserves VSpaceRoot objects. -/
+theorem storeTcbIpcState_preserves_vspaceRoot
+    (st st' : SystemState)
+    (tid : SeLe4n.ThreadId)
+    (ipc : ThreadIpcState)
+    (oid : SeLe4n.ObjId)
+    (vs : VSpaceRoot)
+    (hVs : st.objects[oid]? = some (.vspaceRoot vs))
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbIpcState st tid ipc = .ok st') :
+    st'.objects[oid]? = some (.vspaceRoot vs) := by
+  by_cases hEq : oid = tid.toObjId
+  · subst hEq
+    unfold storeTcbIpcState modifyTcb at hStep
+    have hLookup : lookupTcb st tid = none := by
+      unfold lookupTcb SystemState.getTcb?; simp [hVs]
+    simp [hLookup] at hStep
+  · rw [storeTcbIpcState_preserves_objects_ne st st' tid ipc oid hEq hObjInv hStep]
+    exact hVs
+
+/-- WS-E3/H-09: Backward CNode preservation: if post-state has a CNode, pre-state had it.
+`storeTcbIpcState` only writes TCBs, so it cannot create or modify CNode objects. -/
+theorem storeTcbIpcState_cnode_backward
+    (st st' : SystemState)
+    (tid : SeLe4n.ThreadId)
+    (ipc : ThreadIpcState)
+    (oid : SeLe4n.ObjId)
+    (cn : CNode)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbIpcState st tid ipc = .ok st')
+    (hCn : st'.objects[oid]? = some (.cnode cn)) :
+    st.objects[oid]? = some (.cnode cn) := by
+  by_cases hEq : oid = tid.toObjId
+  · subst hEq
+    unfold storeTcbIpcState modifyTcb at hStep
+    cases hLookup : lookupTcb st tid with
+    | none =>
+      simp [hLookup] at hStep;
+    | some tcb =>
+      simp only [hLookup] at hStep
+      cases hStore : storeObject tid.toObjId (.tcb (tcb.setIpcState ipc)) st with
+      | error e => simp [hStore] at hStep
+      | ok pair =>
+        simp only [hStore] at hStep
+        have := Except.ok.inj hStep; subst this
+        rw [storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hStore] at hCn; cases hCn
+  · rw [storeTcbIpcState_preserves_objects_ne st st' tid ipc oid hEq hObjInv hStep] at hCn; exact hCn
+
+/-- WS-E3/H-09: Backward endpoint preservation for `storeTcbIpcState`. -/
+theorem storeTcbIpcState_endpoint_backward
+    (st st' : SystemState)
+    (tid : SeLe4n.ThreadId)
+    (ipc : ThreadIpcState)
+    (oid : SeLe4n.ObjId)
+    (ep : Endpoint)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbIpcState st tid ipc = .ok st')
+    (hEp : st'.objects[oid]? = some (.endpoint ep)) :
+    st.objects[oid]? = some (.endpoint ep) := by
+  by_cases hEq : oid = tid.toObjId
+  · subst hEq
+    unfold storeTcbIpcState modifyTcb at hStep
+    cases hLookup : lookupTcb st tid with
+    | none =>
+      simp [hLookup] at hStep;
+    | some tcb =>
+      simp only [hLookup] at hStep
+      cases hStore : storeObject tid.toObjId (.tcb (tcb.setIpcState ipc)) st with
+      | error e => simp [hStore] at hStep
+      | ok pair =>
+        simp only [hStore] at hStep
+        have := Except.ok.inj hStep; subst this
+        rw [storeObject_objects_eq st pair.2 tid.toObjId _ hObjInv hStore] at hEp; cases hEp
+  · rw [storeTcbIpcState_preserves_objects_ne st st' tid ipc oid hEq hObjInv hStep] at hEp; exact hEp
 
 /-- WS-E3/H-09: Backward notification preservation for `storeTcbIpcState`. -/
 theorem storeTcbIpcState_notification_backward

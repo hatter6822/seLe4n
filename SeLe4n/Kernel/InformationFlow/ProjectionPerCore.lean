@@ -146,11 +146,26 @@ def projectStateOnCoreByLinks (ctx : LabelingContext) (observer : IfObserver)
     machineRegs := projectMachineRegsOnCore ctx observer st c
     memory := projectMemory ctx observer st }
 
+theorem projectStateOnCoreByLinks_eq (ctx : LabelingContext) (observer : IfObserver)
+    {st : SystemState} {c : CoreId} (h : st.runQueueRefinedOnCore c)
+    (hA : st.bookkeepingAgrees) (hInv : st.objects.invExt) :
+    projectStateOnCoreByLinks ctx observer st c = projectStateOnCore ctx observer st c := by
+  unfold projectStateOnCoreByLinks projectStateOnCore
+  rw [projectRunnableOnCoreByLinks_eq ctx observer h,
+    projectObjectIndexByTable_eq ctx observer hA hInv]
+  rfl
+
 /-- WS-ZA ZA4.5: the executable form of `projectState`, read along the boot
 core's run-queue links. -/
 def projectStateByLinks (ctx : LabelingContext) (observer : IfObserver)
     (st : SystemState) : ObservableState :=
   projectStateOnCoreByLinks ctx observer st bootCoreId
+
+theorem projectStateByLinks_eq (ctx : LabelingContext) (observer : IfObserver)
+    {st : SystemState} (h : st.runQueueRefinedOnCore bootCoreId)
+    (hA : st.bookkeepingAgrees) (hInv : st.objects.invExt) :
+    projectStateByLinks ctx observer st = projectState ctx observer st :=
+  projectStateOnCoreByLinks_eq ctx observer h hA hInv
 
 -- ============================================================================
 -- §2  Boot-core bridges (the non-orphan connection to the live surface)

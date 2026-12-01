@@ -1146,10 +1146,6 @@ theorem vacatedCore_next_syscall_rejected
 -- WS-ZA ZA6.27 — the syscall's number and arguments are the saved frame's
 -- ============================================================================
 
--- ============================================================================
--- WS-ZA ZA6.27 — the syscall's number and arguments are the saved frame's
--- ============================================================================
-
 /-- **The syscall entry's save puts the frame in its caller's context and its
 core's bank**: on a core with a current thread, a frame taken from EL0 becomes
 both that thread's saved context and the core's bank (the vacated-core path

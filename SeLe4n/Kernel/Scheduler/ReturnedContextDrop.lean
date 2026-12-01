@@ -194,6 +194,25 @@ theorem descheduleReturnedHolder_preserves_objects_invExt (keepCurrent : Bool) (
   descheduleReturnedHolder_congr_field (·.asidTable) keepCurrent c st holder
     (descheduleAtPlacement_asidTable st holder)
 
+@[simp] theorem descheduleReturnedHolder_machine_eq (keepCurrent : Bool) (c : CoreId)
+    (st : SystemState) (holder : SeLe4n.ThreadId) :
+    (descheduleReturnedHolder keepCurrent c st holder).machine = st.machine :=
+  descheduleReturnedHolder_congr_field (·.machine) keepCurrent c st holder
+    (descheduleAtPlacement_machine_eq st holder)
+
+@[simp] theorem descheduleReturnedHolder_releaseSlots (keepCurrent : Bool) (c : CoreId)
+    (st : SystemState) (holder : SeLe4n.ThreadId) :
+    (descheduleReturnedHolder keepCurrent c st holder).scheduler.releaseSlots = st.scheduler.releaseSlots :=
+  descheduleReturnedHolder_congr_field (·.scheduler.releaseSlots) keepCurrent c st holder
+    (descheduleAtPlacement_releaseSlots st holder)
+
+@[simp] theorem descheduleReturnedHolder_determineTargetCore (keepCurrent : Bool) (c : CoreId)
+    (st : SystemState) (holder x : SeLe4n.ThreadId) :
+    determineTargetCore (descheduleReturnedHolder keepCurrent c st holder) x =
+      determineTargetCore st x :=
+  descheduleReturnedHolder_congr_field (determineTargetCore · x) keepCurrent c st holder
+    (descheduleAtPlacement_determineTargetCore st holder x)
+
 /-- Does `t` hold a context on loan (a `.donated` binding)?  Read at the entry
 of a ReplyRecv, before the reply step can return the context. -/
 @[inline] def threadOnLoanAt (st : SystemState) (t : SeLe4n.ThreadId) : Bool :=
@@ -349,5 +368,18 @@ theorem dropReturnedContextCaller_not_current_unbound (caller : SeLe4n.ThreadId)
     rw [removeRunnableOnCore_scheduler] at hCur
     simp [hC.1] at hCur
   · rw [if_neg hC]; exact hC
+
+/-- **The drop vacates the slot it takes**, so the local successor rule
+(`PriorityInheritance.localSuccessorNeededFrom`, keyed on a vacated slot) chooses
+a successor. -/
+theorem dropReturnedContextCaller_currentOnCore_none (caller : SeLe4n.ThreadId)
+    (post : SystemState) (c : CoreId) (hCur : post.scheduler.currentOnCore c = some caller)
+    (hU : threadUnboundAt post caller = true) :
+    (dropReturnedContextCaller true (some caller) post c).scheduler.currentOnCore c = none := by
+  unfold dropReturnedContextCaller
+  rw [if_pos rfl]
+  dsimp only
+  rw [if_pos ⟨hCur, hU⟩, removeRunnableOnCore_scheduler]
+  simp [hCur]
 
 end SeLe4n.Kernel

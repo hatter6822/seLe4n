@@ -74,10 +74,6 @@ theorem not_runnable_membership_of_endpoint_store
 -- Endpoint / notification well-formedness definitions
 -- ============================================================================
 
--- ============================================================================
--- Endpoint / notification well-formedness definitions
--- ============================================================================
-
 def notificationQueueWellFormed (ntfn : Notification) : Prop :=
   match ntfn.state with
   | .idle => ntfn.waitHead = none ∧ ntfn.pendingBadge = none
@@ -986,6 +982,14 @@ convention. -/
 theorem allPendingMessagesBounded_iff_pendingMessagesSatisfy (st : SystemState) :
     allPendingMessagesBounded st ↔ pendingMessagesSatisfy IpcMessage.bounded st := Iff.rfl
 
+/-- WS-RR RR3.11: the in-flight family depends only on the object store. -/
+theorem pendingMessagesSatisfy_of_getElem_eq {P : IpcMessage → Prop} {s1 s2 : SystemState}
+    (hEq : ∀ oid : SeLe4n.ObjId, s2.objects[oid]? = s1.objects[oid]?)
+    (h : pendingMessagesSatisfy P s1) : pendingMessagesSatisfy P s2 := by
+  intro tid tcb msg hTcb hMsg
+  rw [hEq] at hTcb
+  exact h tid tcb msg hTcb hMsg
+
 -- ============================================================================
 -- WS-F5/D1d: Badge well-formedness invariant
 -- ============================================================================
@@ -1446,6 +1450,18 @@ theorem scheduler_unchanged_through_store_tcb_msg
   rw [storeTcbIpcStateAndMessage_scheduler_eq st1 st2 tid ipc msg hTcb,
       storeObject_scheduler_eq st st1 oid obj hStore]
 
+/-- Helper: TCB at tid.toObjId is preserved through storeObject (endpoint) if tid's TCB exists. -/
+theorem tcb_preserved_through_endpoint_store
+    (st st1 : SystemState) (endpointId : SeLe4n.ObjId) (obj : KernelObject) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hTcbExists : st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hEndpoint : ∃ ep, st.objects[endpointId]? = some (.endpoint ep))
+    (hObjInv : st.objects.invExt)
+    (hStore : storeObject endpointId obj st = .ok ((), st1)) :
+    st1.objects[tid.toObjId]? = some (.tcb tcb) := by
+  have hNe : tid.toObjId ≠ endpointId := by
+    rcases hEndpoint with ⟨ep, hObj⟩; intro h; rw [h] at hTcbExists; simp_all
+  rwa [storeObject_objects_ne st st1 endpointId tid.toObjId obj hNe hObjInv hStore]
+
 -- ============================================================================
 -- WS-G7/F-P11: Notification waiter consistency invariant
 -- ============================================================================
@@ -1566,6 +1582,16 @@ theorem not_mem_queueEnds_of_ipcState_ne
     rw [hTcb] at hTcb'; cases hTcb'; exact hNe hIpc'
   · obtain ⟨tcb', hTcb', hIpc', _⟩ := hTail tid h
     rw [hTcb] at hTcb'; cases hTcb'; exact hNe hIpc'
+
+/-- WS-ZA ZA4.4: the head of a notification's wait queue is a TCB blocked on it. -/
+theorem waitHead_blocked_of_notificationWaiterConsistent
+    {st : SystemState} {oid : SeLe4n.ObjId} {ntfn : Notification} {h : SeLe4n.ThreadId}
+    (hConsist : notificationWaiterConsistent st)
+    (hNtfn : st.objects[oid]? = some (.notification ntfn))
+    (hHead : ntfn.waitHead = some h) :
+    ∃ tcb, st.objects[h.toObjId]? = some (.tcb tcb) ∧
+      tcb.ipcState = .blockedOnNotification oid :=
+  (hConsist.1 oid ntfn hNtfn).2.1 h hHead
 
 /-- WS-ZA ZA4.4: every thread in a notification's wait queue is a TCB blocked
 on that notification, the converse of the membership clause. -/
@@ -2117,19 +2143,6 @@ theorem currentNotEndpointQueueHead_of_objectsAgreeOffRunLinks {st st' : SystemS
 -- rather than re-deriving the store semantics inline.
 -- ============================================================================
 
--- ============================================================================
--- WS-SM SM6.D (#7.1 fold): upstream reply-link / server-first-stash frames.
---
--- The #7 receive fold folds reply-linking into `endpointReceiveDual`: the Call
--- branch threads `SystemState.linkCallerReply` (a `.reply` write then a `.tcb`
--- `replyObject` write) and the no-sender branch writes the server-first stash
--- (a `.tcb` `pendingReceiveReply` write).  None of those fields is read by any
--- *structural* conjunct, so each new store frames every structural conjunct.
--- These bare frames live here (upstream of every per-conjunct preservation file)
--- so each consumer re-points its `endpointReceiveDual` proof to a named frame
--- rather than re-deriving the store semantics inline.
--- ============================================================================
-
 open SeLe4n.Model.SystemState in
 /-- WS-SM SM6.D (#7.1 fold): storing any object that is **not** a `.notification`
 preserves `ipcInvariant` (notification well-formedness reads only `.notification`
@@ -2536,11 +2549,6 @@ theorem ipcStateQueueConsistent_of_ntfnLinksRewritten {st st' : SystemState}
   all_goals first
     | trivial
     | (obtain ⟨ep, hEp⟩ := hPre; exact ⟨ep, hA.endpoint_iff.mpr hEp⟩)
-
--- ============================================================================
--- V3-G (M-PRF-5): blockedThreadsPendingMessageConsistent invariant
--- (Definition moved above ipcInvariantFull for forward-reference resolution)
--- ============================================================================
 
 -- ============================================================================
 -- V3-G (M-PRF-5): blockedThreadsPendingMessageConsistent invariant
@@ -3762,6 +3770,12 @@ theorem donationChainWalk_mono_le (st : SystemState)
     · subst hEq; exact h
     · exact donationChainWalk_mono st m expect rid? chain (ih (Nat.lt_succ_iff.mp hLt))
 
+theorem donationChainFrom_mono (st : SystemState) (scId : SeLe4n.SchedContextId) :
+    ∀ (fuel : Nat) (rid? : Option SeLe4n.ReplyId) (chain : List SeLe4n.ReplyId),
+      donationChainFrom st scId fuel rid? = some chain →
+      donationChainFrom st scId (fuel + 1) rid? = some chain :=
+  fun fuel rid? chain h => donationChainWalk_mono st fuel (.head scId) rid? chain h
+
 theorem donationChainFrom_mono_le (st : SystemState) (scId : SeLe4n.SchedContextId)
     {fuel : Nat} {rid? : Option SeLe4n.ReplyId} {chain : List SeLe4n.ReplyId}
     (h : donationChainFrom st scId fuel rid? = some chain) :
@@ -3990,6 +4004,30 @@ theorem donationChainFrom_congr {st st' : SystemState} (scId : SeLe4n.SchedConte
       donationChainFrom st' scId fuel rid? = donationChainFrom st scId fuel rid? :=
   fun fuel rid? => donationChainWalk_congr hLinks fuel (.head scId) rid?
 
+theorem donationChainWalk_length_le (st : SystemState) :
+    ∀ (fuel : Nat) (expect : ReplyStackLink) (rid? : Option SeLe4n.ReplyId)
+      (chain : List SeLe4n.ReplyId),
+      donationChainWalk st expect fuel rid? = some chain → chain.length ≤ fuel := by
+  intro fuel
+  induction fuel with
+  | zero =>
+    intro expect rid? chain h
+    cases rid? with
+    | none => simp at h; subst h; exact Nat.le_refl 0
+    | some _ => cases h
+  | succ n ih =>
+    intro expect rid? chain h
+    cases rid? with
+    | none => simp at h; subst h; exact Nat.zero_le _
+    | some rid =>
+      obtain ⟨r, tail, _, _, hRec, rfl⟩ := donationChainWalk_succ_some h
+      exact Nat.succ_le_succ (ih (.frame rid) r.prev tail hRec)
+
+theorem donationChainFrom_length_le (st : SystemState) (scId : SeLe4n.SchedContextId) :
+    ∀ (fuel : Nat) (rid? : Option SeLe4n.ReplyId) (chain : List SeLe4n.ReplyId),
+      donationChainFrom st scId fuel rid? = some chain → chain.length ≤ fuel :=
+  fun fuel rid? chain h => donationChainWalk_length_le st fuel (.head scId) rid? chain h
+
 /-- **A walk from a frame is a function of the frame alone**: whatever link it
 was expected to answer and whatever fuel sufficed, two successful walks from the
 same frame return the same chain.  The first step pins the expected link (the
@@ -4061,6 +4099,15 @@ theorem donationChainWalk_suffix_walk (st : SystemState) :
         subst hTail
         obtain ⟨f, e, hLe, hWalk⟩ := ih (.frame rid0) r.prev ps rid rest hRec
         exact ⟨f, e, Nat.le_succ_of_le hLe, hWalk⟩
+
+theorem donationChainFrom_suffix_walk (st : SystemState) (scId : SeLe4n.SchedContextId) :
+    ∀ (fuel : Nat) (rid? : Option SeLe4n.ReplyId) (pre : List SeLe4n.ReplyId)
+      (rid : SeLe4n.ReplyId) (rest : List SeLe4n.ReplyId),
+      donationChainFrom st scId fuel rid? = some (pre ++ rid :: rest) →
+      ∃ (f : Nat) (e : ReplyStackLink), f ≤ fuel ∧
+        donationChainWalk st e f (some rid) = some (rid :: rest) :=
+  fun fuel rid? pre rid rest h =>
+    donationChainWalk_suffix_walk st fuel (.head scId) rid? pre rid rest h
 
 /-- **Acyclicity is derived, not assumed.**  A frame never appears again below
 itself: the walk from its second occurrence would return a proper suffix of the
@@ -4251,6 +4298,24 @@ structure donationChainWellFormedExcept (st : SystemState) (rid : SeLe4n.ReplyId
   nextLinkReciprocal : ∀ (rid : SeLe4n.ReplyId) (r : Reply) (above : SeLe4n.ReplyId),
     st.objects[rid.toObjId]? = some (.reply r) → r.next = some (.frame above) →
     ∃ a : Reply, st.objects[above.toObjId]? = some (.reply a) ∧ a.prev = some rid
+
+/-- The whole invariant is the relaxed one plus well-formedness at the one key it
+relaxes — so a composite that later removes that frame discharges the transient
+by supplying exactly that fact. -/
+theorem donationChainWellFormed_of_except {st : SystemState} {rid : SeLe4n.ReplyId}
+    (h : donationChainWellFormedExcept st rid)
+    (hAt : ∀ r : Reply, st.objects[rid.toObjId]? = some (.reply r) → r.wellFormed) :
+    donationChainWellFormed st where
+  replyWellFormed := by
+    intro q r hq
+    by_cases hEq : q = rid
+    · subst hEq; exact hAt r hq
+    · exact h.replyWellFormedExcept q r hEq hq
+  headLinkReciprocal := h.headLinkReciprocal
+  headLinkResolves := h.headLinkResolves
+  prevLinkReciprocal := h.prevLinkReciprocal
+  headTerminates := h.headTerminates
+  nextLinkReciprocal := h.nextLinkReciprocal
 
 /-- **What `nextLinkReciprocal` refuses**: a frame naming a frame above whose
 `prev` does not name it back.  That is the state in which the frame above could
@@ -4646,6 +4711,72 @@ theorem donationChainFrame_of_storeObject_schedContext
   donationChainFrame_of_storeObject hObjInv hStore (by rw [hOld]; rfl)
     (by rw [hOld]; simp [hHeadEq]) (fun _ h => by cases h)
 
+/-- A Reply rewrite that keeps both stack links and consumes no caller frames the
+chain. -/
+theorem donationChainFrame_of_storeObject_reply
+    {st st' : SystemState} {rid : SeLe4n.ReplyId} {rOld r : Reply}
+    (hObjInv : st.objects.invExt)
+    (hOld : st.objects[rid.toObjId]? = some (.reply rOld))
+    (hPrevEq : r.prev = rOld.prev)
+    (hNextEq : r.next = rOld.next)
+    (hCaller : r.caller = none → rOld.caller = none)
+    (hStore : storeObject rid.toObjId (.reply r) st = .ok ((), st')) :
+    donationChainFrame st st' :=
+  donationChainFrame_of_storeObject hObjInv hStore (by rw [hOld]; simp [hPrevEq, hNextEq])
+    (by rw [hOld]; rfl)
+    (fun r' hEq hC => ⟨rOld, hOld, by
+      have hr : r' = r := KernelObject.reply.inj hEq.symm
+      subst hr; exact hCaller hC⟩)
+
+/-- `linkReply` frames the chain: it rewrites one Reply's `caller` from `none` to
+`some`, keeping both links, and consumes nothing. -/
+theorem linkReply_donationChainFrame (st st' : SystemState)
+    (rid : SeLe4n.ReplyId) (caller : SeLe4n.ThreadId)
+    (hObjInv : st.objects.invExt)
+    (hStep : SystemState.linkReply rid caller st = .ok ((), st')) :
+    donationChainFrame st st' := by
+  unfold SystemState.linkReply at hStep
+  revert hStep
+  cases hGet : st.getReply? rid with
+  | none => intro h; cases h
+  | some r =>
+    simp only
+    cases hFree : r.isFree with
+    | false => simp only [Bool.false_eq_true, if_false]; intro h; cases h
+    | true =>
+      simp only [if_true]
+      intro hStore
+      exact donationChainFrame_of_storeObject_reply (r := { r with callerCode := SeLe4n.ThreadId.optCode (some caller) })
+        hObjInv ((SystemState.getReply?_eq_some_iff _ _ _).mp hGet) rfl rfl
+        (fun h => by simp at h) hStore
+
+/-- `linkCallerReply` frames the chain: `linkReply` then a TCB store. -/
+theorem linkCallerReply_donationChainFrame (st st' : SystemState)
+    (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
+    (hObjInv : st.objects.invExt)
+    (hStep : SystemState.linkCallerReply caller rid st = .ok ((), st')) :
+    donationChainFrame st st' := by
+  unfold SystemState.linkCallerReply at hStep
+  revert hStep
+  cases hLink : SystemState.linkReply rid caller st with
+  | error _ => intro h; cases h
+  | ok p1 =>
+    obtain ⟨u, st1⟩ := p1; cases u
+    simp only
+    have hF1 := linkReply_donationChainFrame st st1 rid caller hObjInv hLink
+    have hInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+    cases hT : st1.getTcb? caller with
+    | none => intro h; cases h
+    | some tcb =>
+      simp only
+      cases hRO : tcb.replyObject.isNone with
+      | false => simp only [Bool.false_eq_true, if_false]; intro h; cases h
+      | true =>
+        simp only [if_true]
+        intro hStore
+        exact hF1.trans (donationChainFrame_of_tcb_rewrite hInv1
+          ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT) hStore)
+
 /-- WS-OD OD2.5: **the frame transports the whole predicate.**  Every field is
 stated over the two projections and the caller relation the frame preserves, so
 no case analysis on the step is needed. -/
@@ -4948,6 +5079,14 @@ theorem of_ntfnLinksRewritten {st st' : SystemState} (h : ntfnLinksRewritten st 
   · ntfn_links_fwd h at tcb hT
     exact ⟨_, hT, rfl, fun ep rt hb => ⟨ep, rt, hb⟩⟩
 
+/-- The pointwise form, for steps whose object map agrees key by key rather than
+definitionally. -/
+theorem of_getElem_eq {st st' : SystemState}
+    (hObjs : ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]?) :
+    replyLinkageFrame st st' :=
+  ⟨fun rid _ => by rw [hObjs], fun tid tcb' h => ⟨tcb', by rw [hObjs] at h; exact h, rfl⟩,
+   fun tid tcb _ h _ => ⟨tcb, by rw [hObjs]; exact h, rfl, fun ep rt hb => ⟨ep, rt, hb⟩⟩⟩
+
 /-- WS-RR RR3.7: unlinkedness transports forward across a frame — a slot whose
 pre-state thread carried no reply object still carries none, because the frame
 preserves `replyObject`.  The step every folded transition needs to state its
@@ -5012,10 +5151,6 @@ theorem donationChainAcyclic_of_no_donated
     donationChainAcyclic st := by
   intro tid1 tid2 tcb1 tcb2 scId1 scId2 h1 h2 hB1 _
   exact absurd hB1 (hNone tid1 tcb1 h1 scId1 tid2)
-
--- ============================================================================
--- AG8-F: Donation Chain Cycle Prevention (H3-PROOF-03)
--- ============================================================================
 
 -- ============================================================================
 -- AG8-F: Donation Chain Cycle Prevention (H3-PROOF-03)
@@ -5113,15 +5248,6 @@ theorem donationBudgetTransfer_of_no_shared
 -- ============================================================================
 -- IPC de-threading D6: SchedContext-binding frame for `donationBudgetTransfer`
 -- ============================================================================
-
--- `sameSchedContextBindings` and its `refl` / `trans` / `of_objects_eq` were declared
--- here from IPC de-threading D6 until WS-RR RR8.12 Cut C1 (`v0.35.160`), which moved
--- them to `IPC/Operations/Endpoint.lean`, beside the two primitives that write the
--- field they frame: `IPC/Operations/Donation.lean` needs the frame at the resolver
--- `callDonationSchedContext?` and could not import this module (register row 55).
--- The namespace is unchanged, so every citation resolves as before; the two
--- invariant consumers below stay here because they read `donationBudgetTransfer`
--- and `donationOwnerUnique`, which the operations layer does not know.
 
 -- `sameSchedContextBindings` and its `refl` / `trans` / `of_objects_eq` were declared
 -- here from IPC de-threading D6 until WS-RR RR8.12 Cut C1 (`v0.35.160`), which moved
@@ -5497,6 +5623,14 @@ theorem of_objectsAgreeOffRunLinks {st st' : SystemState} {woken : SeLe4n.Thread
   run_links_fwd h at tcb hT
   exact ⟨_, hT, rfl, Or.inr rfl⟩
 
+/-- The pointwise form: object lookups that agree everywhere frame trivially.  This
+is the shape a cross-core transition's `OffSchedulerAgrees` supplies. -/
+theorem of_getElem_eq {st st' : SystemState} {woken : SeLe4n.ThreadId}
+    (hEq : ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]?) :
+    donationOwnerFrameExcept st st' woken :=
+  ⟨fun _ sc h => ⟨sc, by rw [hEq]; exact h, rfl⟩,
+   fun _ tcb h => ⟨tcb, by rw [hEq]; exact h, rfl, Or.inr rfl⟩⟩
+
 /-- Every plain donation-owner frame whose TCB side is a pointwise forward map is
 also a relaxed frame — the shape a transition that touches no `ipcState` supplies
 (`consumeCallerReply`, the queue-link stores). -/
@@ -5642,6 +5776,16 @@ theorem of_storeObject_tcb {st st' : SystemState} {id : SeLe4n.ObjId} {t t' : TC
     sameNotificationBindings st st' :=
   of_storeObject hObjInv hStore (by rw [hOrig]; simp only [notificationBindingCodes, KernelObject.bindingCodes, hB])
 
+/-- A notification store keeping the notification's bound-thread code. -/
+theorem of_storeObject_notification {st st' : SystemState} {id : SeLe4n.ObjId}
+    {n n' : Notification}
+    (hObjInv : st.objects.invExt)
+    (hOrig : st.objects[id]? = some (.notification n))
+    (hB : n'.boundTCBCode = n.boundTCBCode)
+    (hStore : storeObject id (.notification n') st = .ok ((), st')) :
+    sameNotificationBindings st st' :=
+  of_storeObject hObjInv hStore (by rw [hOrig]; simp only [notificationBindingCodes, KernelObject.bindingCodes, hB])
+
 /-- A store over a slot that held no binding, of an object that holds none. -/
 theorem of_storeObject_unbound {st st' : SystemState} {id : SeLe4n.ObjId}
     {obj : KernelObject}
@@ -5652,12 +5796,30 @@ theorem of_storeObject_unbound {st st' : SystemState} {id : SeLe4n.ObjId}
     sameNotificationBindings st st' :=
   of_storeObject hObjInv hStore (hNew.trans hOld.symm)
 
+/-- An endpoint store over an endpoint. -/
+theorem of_storeObject_endpoint {st st' : SystemState} {id : SeLe4n.ObjId}
+    {ep ep' : Endpoint}
+    (hObjInv : st.objects.invExt)
+    (hOrig : st.objects[id]? = some (.endpoint ep))
+    (hStore : storeObject id (.endpoint ep') st = .ok ((), st')) :
+    sameNotificationBindings st st' :=
+  of_storeObject_unbound hObjInv (by rw [hOrig]; rfl) rfl hStore
+
 /-- A reply store over a reply. -/
 theorem of_storeObject_reply {st st' : SystemState} {id : SeLe4n.ObjId}
     {r r' : SeLe4n.Kernel.Reply}
     (hObjInv : st.objects.invExt)
     (hOrig : st.objects[id]? = some (.reply r))
     (hStore : storeObject id (.reply r') st = .ok ((), st')) :
+    sameNotificationBindings st st' :=
+  of_storeObject_unbound hObjInv (by rw [hOrig]; rfl) rfl hStore
+
+/-- A SchedContext store over a SchedContext. -/
+theorem of_storeObject_schedContext {st st' : SystemState} {id : SeLe4n.ObjId}
+    {sc sc' : SeLe4n.Kernel.SchedContext}
+    (hObjInv : st.objects.invExt)
+    (hOrig : st.objects[id]? = some (.schedContext sc))
+    (hStore : storeObject id (.schedContext sc') st = .ok ((), st')) :
     sameNotificationBindings st st' :=
   of_storeObject_unbound hObjInv (by rw [hOrig]; rfl) rfl hStore
 
@@ -5713,6 +5875,19 @@ theorem notification {st : SystemState} (h : notificationBindingReciprocal st)
   | some o =>
     cases o <;> intro hB <;> simp [notificationBindingCodes, KernelObject.bindingCodes] at hB
     exact ⟨_, rfl, hB⟩
+
+/-- **One write that keeps its slot's binding view** keeps every slot's. -/
+theorem codes_of_single_write {st st' : SystemState} {x : SeLe4n.ObjId}
+    {o : Option KernelObject}
+    (hAt : st'.objects[x]? = o)
+    (hNe : ∀ k : SeLe4n.ObjId, k ≠ x → st'.objects[k]? = st.objects[k]?)
+    (hC : notificationBindingCodes o = notificationBindingCodes st.objects[x]?) :
+    ∀ k : SeLe4n.ObjId,
+      notificationBindingCodes st'.objects[k]? = notificationBindingCodes st.objects[k]? := by
+  intro k
+  by_cases hk : k = x
+  · subst hk; rw [hAt]; exact hC
+  · rw [hNe k hk]
 
 /-- **Two stores that agree on every bound slot**: a slot that holds a binding
 code in either holds the same codes in both.  An unbound slot may change freely —
@@ -5949,6 +6124,11 @@ theorem objectStoreAgrees.trans {st st' st'' : SystemState}
     (h : objectStoreAgrees st st') (h' : objectStoreAgrees st' st'') :
     objectStoreAgrees st st'' :=
   fun k => (h' k).trans (h k)
+
+/-- WS-OD OD1.3: literal store equality is the special case. -/
+theorem objectStoreAgrees_of_objects_eq {st st' : SystemState}
+    (hObjs : st'.objects = st.objects) : objectStoreAgrees st st' :=
+  fun k => by rw [hObjs]
 
 theorem ipcInvariant_of_storeAgrees {st st' : SystemState}
     (hA : objectStoreAgrees st st') (h : ipcInvariant st) : ipcInvariant st' := by
@@ -6999,6 +7179,38 @@ theorem cleanupPreReceiveDonation_endpoint_backward
     st.objects[oid]? = some (.endpoint ep) :=
   (cleanupPreReceiveDonation_objects_iff_of_kind st receiver hObjInv oid _
     (donationReturnWritesKind_endpoint ep)).mp hEp
+
+/-- AI4-A: Backward transport — CNodes are unchanged by returnDonatedSchedContext.
+returnDonatedSchedContext stores 1 SchedContext + 2 TCBs. A CNode in the
+post-state must have been in the pre-state. -/
+theorem returnDonatedSchedContext_cnode_backward
+    (st st' : SystemState) (serverTid : SeLe4n.ThreadId)
+    (scId : SeLe4n.SchedContextId) (originalOwner : SeLe4n.ThreadId)
+    (hObjInv : st.objects.invExt)
+    (newOwner? : Option SeLe4n.ThreadId)
+    (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st')
+    (oid : SeLe4n.ObjId) (cn : CNode)
+    (hCn : st'.objects[oid]? = some (.cnode cn)) :
+    st.objects[oid]? = some (.cnode cn) :=
+  -- WS-OD OD3.2: an instance of the shared kind frame.
+  returnDonatedSchedContext_objects_backward_of_kind st st' serverTid scId originalOwner
+    newOwner? hObjInv h oid _ (donationReturnWritesKind_cnode cn) hCn
+
+/-- AI4-A: Forward transport — endpoints in pre-state exist identically in post-state
+of returnDonatedSchedContext. Since the function only stores TCB/SchedContext objects,
+endpoint objects at any ObjId are unchanged. -/
+theorem returnDonatedSchedContext_endpoint_forward
+    (st st' : SystemState) (serverTid : SeLe4n.ThreadId)
+    (scId : SeLe4n.SchedContextId) (originalOwner : SeLe4n.ThreadId)
+    (hObjInv : st.objects.invExt)
+    (newOwner? : Option SeLe4n.ThreadId)
+    (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st')
+    (oid : SeLe4n.ObjId) (ep : Endpoint)
+    (hEp : st.objects[oid]? = some (.endpoint ep)) :
+    st'.objects[oid]? = some (.endpoint ep) :=
+  -- WS-OD OD3.2: the forward half of the same shared kind frame.
+  returnDonatedSchedContext_objects_forward_of_kind st st' serverTid scId originalOwner
+    newOwner? hObjInv h oid _ (donationReturnWritesKind_endpoint ep) hEp
 
 /-- AI4-A: Forward transport — endpoints in pre-state exist identically in the
 cleaned state after cleanupPreReceiveDonation. -/

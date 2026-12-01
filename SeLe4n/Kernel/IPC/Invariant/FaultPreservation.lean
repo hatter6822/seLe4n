@@ -356,10 +356,6 @@ theorem faultDeliverOnCoreChecked_preserves_objects_invExt
 -- §4 RR4.18 — the fault reply preserves the bundle
 -- ============================================================================
 
--- ============================================================================
--- §4 RR4.18 — the fault reply preserves the bundle
--- ============================================================================
-
 /-- WS-RR RR4.18 (**the reply payoff**): `faultReplyOnCore` preserves
 `ipcInvariantFull` on both outcomes.
 

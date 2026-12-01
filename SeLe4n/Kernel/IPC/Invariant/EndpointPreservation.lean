@@ -308,6 +308,15 @@ theorem endpointReply_preserves_ipcInvariant
 -- WS-F1: Compositional ipcInvariant preservation helpers
 -- ============================================================================
 
+/-- storeTcbQueueLinks preserves ipcInvariant (pure backward transport). -/
+theorem storeTcbQueueLinks_preserves_ipcInvariant
+    (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (prev : Option SeLe4n.ThreadId) (pprev : Option QueuePPrev) (next : Option SeLe4n.ThreadId)
+    (hInv : ipcInvariant st) (hObjInv : st.objects.invExt)
+    (hStep : storeTcbQueueLinks st tid prev pprev next = .ok st') :
+    ipcInvariant st' := by
+  exact fun oid ntfn h => hInv oid ntfn (storeTcbQueueLinks_notification_backward st st' tid prev pprev next oid ntfn hObjInv hStep h)
+
 /-- Storing an endpoint preserves ipcInvariant (which only checks notifications).
     Endpoints are a different object kind, so storing an endpoint cannot affect notifications. -/
 theorem storeObject_endpoint_preserves_ipcInvariant
@@ -356,6 +365,13 @@ theorem storeTcbIpcState_preserves_ipcInvariant
     (hInv : ipcInvariant st) (hObjInv : st.objects.invExt) (hStep : storeTcbIpcState st tid ipc = .ok st') :
     ipcInvariant st' := by
   exact fun oid ntfn h => hInv oid ntfn (storeTcbIpcState_notification_backward st st' tid ipc oid ntfn hObjInv hStep h)
+
+/-- storeTcbPendingMessage preserves ipcInvariant (pure backward transport). -/
+theorem storeTcbPendingMessage_preserves_ipcInvariant
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (msg : Option IpcMessage)
+    (hInv : ipcInvariant st) (hObjInv : st.objects.invExt) (hStep : storeTcbPendingMessage st tid msg = .ok st') :
+    ipcInvariant st' := by
+  exact fun oid ntfn h => hInv oid ntfn (storeTcbPendingMessage_notification_backward st st' tid msg oid ntfn hObjInv hStep h)
 
 /-- endpointQueuePopHead preserves ipcInvariant. PopHead modifies only sendQ/receiveQ
     on the target endpoint and stores TCBs via storeTcbQueueLinks. ipcInvariant checks

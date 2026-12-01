@@ -56,6 +56,10 @@ def sumReplenishments : List ReplenishmentEntry → Nat
 
 theorem sumReplenishments_nil : sumReplenishments [] = 0 := rfl
 
+theorem sumReplenishments_cons (r : ReplenishmentEntry)
+    (rs : List ReplenishmentEntry) :
+    sumReplenishments (r :: rs) = r.amount.val + sumReplenishments rs := rfl
+
 theorem sumReplenishments_append (l₁ l₂ : List ReplenishmentEntry) :
     sumReplenishments (l₁ ++ l₂) = sumReplenishments l₁ + sumReplenishments l₂ := by
   induction l₁ with
@@ -138,6 +142,16 @@ theorem SchedContext.tailUsed_le (sc : SchedContext) : sc.tailUsed ≤ refillTai
 
 theorem SchedContext.refillTail_eq_tailUsed (sc : SchedContext) :
     sc.refillTail = (List.range sc.tailUsed).map sc.tailSlot := rfl
+
+/-- The tail read through slots that agree below `k`. -/
+theorem refillTail_congr {sc sc' : SchedContext} {k : Nat}
+    (hk : sc.tailUsed = k) (hk' : sc'.tailUsed = k)
+    (h : ∀ j, j < k → sc'.tailSlot j = sc.tailSlot j) : sc'.refillTail = sc.refillTail := by
+  rw [SchedContext.refillTail_eq_tailUsed, SchedContext.refillTail_eq_tailUsed, hk, hk']
+  apply List.ext_getElem (by simp)
+  intro j h1 _
+  simp only [List.getElem_map, List.getElem_range]
+  exact h j (by simpa using h1)
 
 -- ============================================================================
 -- The pending refills' edits, each a record update of the context's fields
@@ -449,6 +463,14 @@ theorem SchedContext.refillLimit_of_pendingErased {sc sc' : SchedContext}
 @[simp] theorem SchedContext.refillLimit_def (sc : SchedContext) :
     sc.refillLimit = min (max sc.refillMax 2) 8 := rfl
 
+@[simp] theorem SchedContext.refillPush_refillMax (sc : SchedContext) (a t : Nat) :
+    (sc.refillPush a t).refillMax = sc.refillMax :=
+  SchedContext.refillMax_of_pendingErased (sc.refillPush_pendingErased a t)
+
+@[simp] theorem SchedContext.refillSetLast_refillMax (sc : SchedContext) (a t : Nat) :
+    (sc.refillSetLast a t).refillMax = sc.refillMax :=
+  SchedContext.refillMax_of_pendingErased (sc.refillSetLast_pendingErased a t)
+
 @[simp] theorem SchedContext.refillPop_refillMax (sc : SchedContext) :
     sc.refillPop.refillMax = sc.refillMax :=
   SchedContext.refillMax_of_pendingErased sc.refillPop_pendingErased
@@ -492,6 +514,10 @@ refill released at `t` (`scheduleUsedList`, `scheduleUsed_replenishments`). -/
     · simp
     · split <;> simp
   · simp
+
+@[simp] theorem SchedContext.scheduleUsed_refillMax (sc : SchedContext) (a t : Nat) :
+    (sc.scheduleUsed a t).refillMax = sc.refillMax :=
+  SchedContext.refillMax_of_pendingErased (sc.scheduleUsed_pendingErased a t)
 
 theorem SchedContext.scheduleUsed_replenishments (sc : SchedContext) (a t : Nat) :
     (sc.scheduleUsed a t).replenishments =
@@ -917,6 +943,11 @@ theorem SchedContext.refillUnblockCheck_releaseNextCode (sc : SchedContext) (t :
 theorem SchedContext.refillUnblockCheck_releaseAt (sc : SchedContext) (t : Nat) :
     (sc.refillUnblockCheck t).releaseAt = sc.releaseAt :=
   by have h := congrArg (fun x : SchedContext => x.releaseAt) (sc.refillUnblockCheck_refillsErased t)
+     exact h
+
+theorem SchedContext.refillUnblockCheck_boundThread (sc : SchedContext) (t : Nat) :
+    (sc.refillUnblockCheck t).boundThread = sc.boundThread :=
+  by have h := congrArg (fun x : SchedContext => x.boundThread) (sc.refillUnblockCheck_refillsErased t)
      exact h
 
 /-- **The charge writes the refills alone.** -/
@@ -1941,6 +1972,10 @@ theorem SchedContext.refillNew_replenishments (sc : SchedContext) (budget now : 
     (sc.refillNew budget now).replenishments = [] := by
   simp [SchedContext.refillNew, SchedContext.replenishments, SchedContext.refillClear]
 
+theorem SchedContext.refillNew_budgetRemaining (sc : SchedContext) (budget now : Nat) :
+    (sc.refillNew budget now).budgetRemaining = ⟨budget⟩ ∧ (sc.refillNew budget now).periodStart = now :=
+  ⟨rfl, rfl⟩
+
 /-- The refills `refill_update` leaves, as a list: the head kept (made ready at
 `now` when released, trimmed to `nb`), and the rest of `nb` one period on. -/
 theorem SchedContext.refillUpdateFrom_parts (sc : SchedContext) (ha ht nb np now : Nat) :
@@ -2000,12 +2035,33 @@ theorem SchedContext.refillUpdateFrom_refillsFit (sc : SchedContext) (ha ht nb n
     unfold configureMinRefills at this
     simp only [List.length_cons, Nat.lt_irrefl, if_false]; omega
 
+/-- After `refill_update`, a used-up head means its refill is not yet released,
+and a head holding budget is released by `now`. -/
+theorem SchedContext.refillUpdateFrom_ready (sc : SchedContext) (ha ht nb np now : Nat)
+    (ha0 : 0 < ha) (hnb : 0 < nb) :
+    let s := sc.refillUpdateFrom ha ht nb np now
+    (0 < s.budgetRemaining.val → s.periodStart ≤ now) ∧
+      (s.budgetRemaining.val = 0 → ∀ r, s.replenishments.head? = some r → now < r.eligibleAt) := by
+  intro s
+  obtain ⟨h1, h2⟩ := SchedContext.refillUpdateFrom_parts sc ha ht nb np now
+  by_cases h : ht ≤ now
+  · obtain ⟨hB, hT, -⟩ := h1 h
+    refine ⟨fun _ => by simp only [s, hT]; exact Nat.le_refl _, fun h0 => ?_⟩
+    simp only [s] at h0; rw [hB] at h0; omega
+  · obtain ⟨hB, hR⟩ := h2 h
+    refine ⟨fun hp => by simp only [s] at hp; rw [hB] at hp; omega, fun _ r hr => ?_⟩
+    simp only [s] at hr; rw [hR] at hr; simp at hr; subst hr; simp only; omega
+
 /-! WS-ZA ZA6.6: the refill operations keep the context's
 end of the yield link. -/
 
 @[simp] theorem SchedContext.releaseReadyHead_yieldFromCode (sc : SchedContext) (now : Nat) :
     (sc.releaseReadyHead now).yieldFromCode = sc.yieldFromCode :=
   SchedContext.yieldFromCode_of_refillsErased (sc.releaseReadyHead_refillsErased now)
+
+@[simp] theorem SchedContext.releaseOne_yieldFromCode (sc : SchedContext) (now : Nat) :
+    (sc.releaseOne now).yieldFromCode = sc.yieldFromCode :=
+  SchedContext.yieldFromCode_of_refillsErased (sc.releaseOne_refillsErased now)
 
 @[simp] theorem SchedContext.refillNew_yieldFromCode (sc : SchedContext) (b now : Nat) :
     (sc.refillNew b now).yieldFromCode = sc.yieldFromCode :=
@@ -2014,6 +2070,10 @@ end of the yield link. -/
 @[simp] theorem SchedContext.refillUpdate_yieldFromCode (sc : SchedContext) (nb np now : Nat) :
     (sc.refillUpdate nb np now).yieldFromCode = sc.yieldFromCode :=
   SchedContext.yieldFromCode_of_refillsErased (sc.refillUpdate_refillsErased nb np now)
+
+@[simp] theorem SchedContext.refillBudgetCheck_yieldFromCode (sc : SchedContext) (u : Nat) :
+    (sc.refillBudgetCheck u).yieldFromCode = sc.yieldFromCode :=
+  SchedContext.yieldFromCode_of_refillsErased (sc.refillBudgetCheck_refillsErased u)
 
 @[simp] theorem SchedContext.refillUnblockCheck_yieldFromCode (sc : SchedContext) (t : Nat) :
     (sc.refillUnblockCheck t).yieldFromCode = sc.yieldFromCode :=
@@ -2030,6 +2090,10 @@ notification link. -/
     (sc.releaseReadyHead now).notificationCode = sc.notificationCode :=
   SchedContext.notificationCode_of_refillsErased (sc.releaseReadyHead_refillsErased now)
 
+@[simp] theorem SchedContext.releaseOne_notificationCode (sc : SchedContext) (now : Nat) :
+    (sc.releaseOne now).notificationCode = sc.notificationCode :=
+  SchedContext.notificationCode_of_refillsErased (sc.releaseOne_refillsErased now)
+
 @[simp] theorem SchedContext.refillNew_notificationCode (sc : SchedContext) (b now : Nat) :
     (sc.refillNew b now).notificationCode = sc.notificationCode :=
   SchedContext.notificationCode_of_refillsErased (sc.refillNew_refillsErased b now)
@@ -2037,6 +2101,10 @@ notification link. -/
 @[simp] theorem SchedContext.refillUpdate_notificationCode (sc : SchedContext) (nb np now : Nat) :
     (sc.refillUpdate nb np now).notificationCode = sc.notificationCode :=
   SchedContext.notificationCode_of_refillsErased (sc.refillUpdate_refillsErased nb np now)
+
+@[simp] theorem SchedContext.refillBudgetCheck_notificationCode (sc : SchedContext) (u : Nat) :
+    (sc.refillBudgetCheck u).notificationCode = sc.notificationCode :=
+  SchedContext.notificationCode_of_refillsErased (sc.refillBudgetCheck_refillsErased u)
 
 @[simp] theorem SchedContext.refillUnblockCheck_notificationCode (sc : SchedContext) (t : Nat) :
     (sc.refillUnblockCheck t).notificationCode = sc.notificationCode :=

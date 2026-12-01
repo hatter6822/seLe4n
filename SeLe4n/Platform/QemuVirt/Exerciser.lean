@@ -122,6 +122,18 @@ theorem qemuVirtExerciser_initialThreads :
     PlatformBinding.initialThreads (platform := QemuVirtExerciserPlatform) =
       PlatformBinding.initialThreads (platform := QemuVirtPlatform) := rfl
 
+/-- The exerciser's boot binds the shipped machine and boot root. -/
+theorem qemuVirtExerciser_bindMachineConfig (board : SeLe4n.MachineConfig) :
+    PlatformBinding.bindMachineConfig (platform := QemuVirtExerciserPlatform) board =
+      qemuVirtMachineConfig := rfl
+
+/-- WS-ZA ZA6.32: the exerciser's bound configuration serves `virt`'s lines,
+    `qemuVirtGicSpiCount + 32`, the count the interrupt entry and the
+    acknowledge refuse a line outside of. -/
+theorem qemuVirtExerciser_bound_interruptLineCount (board : SeLe4n.MachineConfig) :
+    (PlatformBinding.bindMachineConfig (platform := QemuVirtExerciserPlatform)
+      board).interruptLineCount = qemuVirtGicSpiCount + 32 := rfl
+
 /-- **WS-SX SX5.1**: on `virt` the root task's untyped runs from the kernel's
     extent's end to the root server's four pages, which end at the region map's
     base (`qemuVirtRegionMap_layout`); the frame's capability is at slot 32,

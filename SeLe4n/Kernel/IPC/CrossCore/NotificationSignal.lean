@@ -1061,10 +1061,6 @@ theorem schedLockSet_notificationSignalOnCore_contains_waiter_runQueue_write
 -- §3  Path reduction lemmas (full characterisation of each control path)
 -- ============================================================================
 
--- ============================================================================
--- §3  Path reduction lemmas (full characterisation of each control path)
--- ============================================================================
-
 /-- WS-SM SM6.B.1: full reduction of the **waiter** path (a waiter is blocked on
 the notification).  The post-state is the badge-delivered, waiter-woken
 (cross-core) state; the surfaced SGI is exactly the waiter wake's. -/
@@ -1449,10 +1445,6 @@ theorem lockSet_notificationSignalOnCore_successor_write_mem
   unfold lockSet_notificationSignal
   simp only [lockSetExtendOpt, Option.map_some, Option.map_none]
   exact self_write_mem_insertOrMerge _ (tcbLock succ)
-
--- ============================================================================
--- §7  SM6.B.5 — Per-core consistency of the signal wake
--- ============================================================================
 
 -- ============================================================================
 -- §7  SM6.B.5 — Per-core consistency of the signal wake

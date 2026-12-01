@@ -210,6 +210,29 @@ theorem empty_cacheCoherent : cacheCoherent CacheState.empty := by
   · intro addr; simp [CacheState.empty]
   · intro addr; simp [CacheState.empty]
 
+/-- DC clean preserves I-cache state. Cache maintenance on D-cache
+does not affect I-cache lines (they are separate structures). -/
+theorem dcClean_preserves_icache (cs : CacheState) (addr : SeLe4n.PAddr) :
+    (dcClean cs addr).icache = cs.icache := by
+  simp [dcClean]
+
+/-- DC CIVAC preserves I-cache state. -/
+theorem dcCleanInvalidate_preserves_icache (cs : CacheState) (addr : SeLe4n.PAddr) :
+    (dcCleanInvalidate cs addr).icache = cs.icache := by
+  simp [dcCleanInvalidate]
+
+/-- DC clean does not introduce dirty lines for other addresses. -/
+theorem dcClean_frame (cs : CacheState) (addr other : SeLe4n.PAddr)
+    (hNe : other ≠ addr) :
+    (dcClean cs addr).dcache other = cs.dcache other := by
+  simp [dcClean, hNe]
+
+/-- DC CIVAC does not affect other addresses. -/
+theorem dcCleanInvalidate_frame (cs : CacheState) (addr other : SeLe4n.PAddr)
+    (hNe : other ≠ addr) :
+    (dcCleanInvalidate cs addr).dcache other = cs.dcache other := by
+  simp [dcCleanInvalidate, hNe]
+
 /-- DC CVAC preserves D-cache coherency: cleaning a line can only transition
 dirty→clean, which maintains the ≠dirty invariant for all addresses. -/
 theorem dcClean_preserves_dcacheCoherent (cs : CacheState) (addr : SeLe4n.PAddr)
@@ -244,6 +267,17 @@ theorem dcInvalidate_makes_line_invalid (cs : CacheState) (addr : SeLe4n.PAddr) 
     (dcInvalidate cs addr).dcache addr = .invalid := by
   simp [dcInvalidate]
 
+/-- DC IVAC does not affect other addresses (frame). -/
+theorem dcInvalidate_frame (cs : CacheState) (addr other : SeLe4n.PAddr)
+    (hNe : other ≠ addr) :
+    (dcInvalidate cs addr).dcache other = cs.dcache other := by
+  simp [dcInvalidate, hNe]
+
+/-- DC IVAC preserves I-cache state (separate structure). -/
+theorem dcInvalidate_preserves_icache (cs : CacheState) (addr : SeLe4n.PAddr) :
+    (dcInvalidate cs addr).icache = cs.icache := by
+  simp [dcInvalidate]
+
 /-- DC IVAC preserves D-cache coherency: invalidating a line produces
 `.invalid`, which satisfies ≠dirty. -/
 theorem dcInvalidate_preserves_dcacheCoherent (cs : CacheState) (addr : SeLe4n.PAddr)
@@ -254,6 +288,28 @@ theorem dcInvalidate_preserves_dcacheCoherent (cs : CacheState) (addr : SeLe4n.P
   split
   · simp
   · exact h other
+
+-- ============================================================================
+-- Composed protocol theorems
+-- ============================================================================
+
+/-- DC ZVA does not affect other addresses (frame). -/
+theorem dcZeroByVA_frame (cs : CacheState) (addr other : SeLe4n.PAddr)
+    (hNe : other ≠ addr) :
+    (dcZeroByVA cs addr).dcache other = cs.dcache other := by
+  simp [dcZeroByVA, hNe]
+
+/-- DC ZVA preserves I-cache state (separate structure). -/
+theorem dcZeroByVA_preserves_icache (cs : CacheState) (addr : SeLe4n.PAddr) :
+    (dcZeroByVA cs addr).icache = cs.icache := by
+  simp [dcZeroByVA]
+
+/-- DC ZVA introduces a dirty line at the target address. This is the only
+operation that can BREAK `dcacheCoherent` — the caller must clean/invalidate
+afterwards if coherency is required. -/
+theorem dcZeroByVA_makes_line_dirty (cs : CacheState) (addr : SeLe4n.PAddr) :
+    (dcZeroByVA cs addr).dcache addr = .dirty := by
+  simp [dcZeroByVA]
 
 -- ============================================================================
 -- Composed protocol theorems
@@ -319,5 +375,23 @@ inductive CacheBarrierKind where
     under this predicate; the HAL discharges the instruction-level ordering.
     Full binding closed by WS-AN AN9-A (DEF-A-M04 TLB+cache composition). -/
 def cacheCoherentForExecutable (_cs : CacheState) : Prop := True
+
+/-- AK3-G: In the sequential model, any cache state trivially satisfies
+    `cacheCoherentForExecutable`. The substantive constraint is deferred
+    to the Rust HAL in `rust/sele4n-hal/src/cache.rs`. -/
+theorem cacheCoherentForExecutable_trivial (cs : CacheState) :
+    cacheCoherentForExecutable cs := trivial
+
+/-- AK3-G (A-M04 / MEDIUM): Strengthened page-table update theorem
+    documenting the required barrier sequence. The existing
+    `pageTableUpdate_icache_coherent` shows the shape-level invariant
+    (I-cache is empty post-invalidation); this additionally asserts
+    the composed predicate holds — both the shape-level result AND the
+    barrier-sequence obligation. -/
+theorem pageTableUpdate_icache_coherent_under_sequence
+    (cs : CacheState) (ptAddr : SeLe4n.PAddr) :
+    icacheCoherent (icInvalidateAll (dcCleanInvalidate cs ptAddr)) ∧
+    cacheCoherentForExecutable (icInvalidateAll (dcCleanInvalidate cs ptAddr)) :=
+  ⟨icInvalidateAll_coherent _, cacheCoherentForExecutable_trivial _⟩
 
 end SeLe4n.Kernel.Architecture

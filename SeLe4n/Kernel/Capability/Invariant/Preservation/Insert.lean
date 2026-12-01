@@ -583,4 +583,13 @@ theorem treeShape_addEdge_after_copy (st st1 : SystemState) (src dst : SlotRef)
     (.inl ⟨⟨cs, hS, Capability.namedObject_of_target hT, fun _ _ => by rw [hT]⟩,
       childrenOf_eq_nil_of_untypedDeriveRefused hL hS hRT hR⟩)
 
+/-- **A derived capability names what its source names**: the shape of every
+copy, mint and transfer, whose capability is the source's with its rights or
+badge changed. -/
+theorem namesAt_of_source {st : SystemState} {src : SlotRef} {c cap : Capability}
+    (hL : SystemState.lookupSlotCap st src = some c) (hObj : cap.namedObject = c.namedObject)
+    (o : SeLe4n.ObjId) (ho : cap.namedObject = some o) :
+    SystemState.namesAt st.slotCapAt src o :=
+  ⟨c, SystemState.slotCapAt_of_lookupSlotCap hL, hObj ▸ ho⟩
+
 end SeLe4n.Kernel

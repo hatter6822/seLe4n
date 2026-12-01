@@ -199,4 +199,34 @@ theorem sendSignalOnCore_preserves_objects_invExt
     (fun t _ _ _ => maybeDonateSchedContext_preserves_objects_invExt _ n t
       (notificationSignalBoundOnCore_preserves_objects_invExt n badge c st hInv))
 
+/-- **The thread a signal wakes is blocked on a receive or on the notification**,
+never on a reply, so it owns no donation. -/
+theorem signalWokenThread?_not_blockedOnReply {st : SystemState} {n : SeLe4n.ObjId}
+    {t : SeLe4n.ThreadId} (hNWC : notificationWaiterConsistent st)
+    (h : signalWokenThread? st n = some t) :
+    ∀ tcb, st.objects[t.toObjId]? = some (.tcb tcb) → ∀ ep rt,
+      tcb.ipcState ≠ .blockedOnReply ep rt := by
+  intro tcb hT ep rt hR
+  unfold signalWokenThread? at h
+  cases hB : boundDeliveryTarget? st n with
+  | some p =>
+    obtain ⟨t', e⟩ := p
+    rw [hB] at h
+    cases h
+    obtain ⟨tcb', hT', hI⟩ := boundDeliveryTarget?_some st n t e hB
+    rw [(SystemState.getTcb?_eq_some_iff _ _ _).mp hT'] at hT
+    cases hT
+    rw [hI] at hR; cases hR
+  | none =>
+    rw [hB] at h
+    cases hN : st.getNotification? n with
+    | none => rw [hN] at h; cases h
+    | some ntfn =>
+      rw [hN] at h
+      obtain ⟨tcb', hT', hI⟩ := (hNWC.1 n ntfn
+        ((SystemState.getNotification?_eq_some_iff _ _ _).mp hN)).2.1 t h
+      rw [hT'] at hT
+      cases hT
+      rw [hI] at hR; cases hR
+
 end SeLe4n.Kernel

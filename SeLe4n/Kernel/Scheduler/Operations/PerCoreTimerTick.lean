@@ -501,6 +501,13 @@ unchanged. -/
     (decrementDomainTimeOnCore st c).scheduler.currentOnCore c' = st.scheduler.currentOnCore c' := by
   simp [decrementDomainTimeOnCore]
 
+/-- WS-SM SM5.D.6: `decrementDomainTimeOnCore` leaves every core's replenish queue
+unchanged. -/
+@[simp] theorem decrementDomainTimeOnCore_replenishQueueOnCore (st : SystemState) (c c' : CoreId) :
+    (decrementDomainTimeOnCore st c).scheduler.replenishQueueOnCore c'
+      = st.scheduler.replenishQueueOnCore c' := by
+  simp [decrementDomainTimeOnCore]
+
 /-- WS-SM SM5.D.6: `decrementDomainTimeOnCore` leaves **every** core's active
 domain unchanged — the pure decrement never rotates (rotation is
 `scheduleDomainOnCore`'s atomic boundary branch). -/

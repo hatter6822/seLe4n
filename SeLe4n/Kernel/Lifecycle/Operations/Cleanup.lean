@@ -1211,6 +1211,14 @@ each use site, for the reason the purges' own frames give. -/
       rw [SystemState.updateTcb_eq_objects_update]
     · simp
 
+@[simp] theorem releaseSchedContextBinding_lifecycle (st : SystemState)
+    (scId : SeLe4n.SchedContextId) (sc : SeLe4n.Kernel.SchedContext) :
+    (releaseSchedContextBinding st scId sc).lifecycle = st.lifecycle := by
+  unfold releaseSchedContextBinding
+  split
+  · rfl
+  · split <;> simp [SystemState.updateTcb_lifecycle]
+
 /-- **`v0.35.185` (register row 63): what the release writes to the object table.**
 
 Its **one** object write off the release queue's links, on the arm that has one:

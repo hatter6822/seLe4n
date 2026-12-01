@@ -1269,19 +1269,6 @@ theorem restoreToReadyWithWake_sets_threadState (st : SystemState) (tid : Thread
 -- below commits nothing new but *fires* a surfaced SGI over the FFI
 -- (`Concurrency.fireCrossCoreSgis`).
 
--- ============================================================================
--- §12  SM5.F.4 — cross-core wake dispatch (the SM6 runtime firing layer)
--- ============================================================================
---
--- The per-core PIP transitions (§3/§4/§5) return the set of cross-core
--- `.reschedule` SGIs a boost warrants; SM5.I's runtime fires them.  This section is
--- the **dispatch** that pulls that firing forward: `computeCrossCoreSgis` derives the
--- SGIs from a transition's *state diff*.  Since KSC-1 PR C the commit seams fire the
--- reschedule flags instead (`rescheduleSgisFromFlags`), and the diff is the
--- specification the flags are proven to cover (`stepCovers`); the `BaseIO` combinator
--- below commits nothing new but *fires* a surfaced SGI over the FFI
--- (`Concurrency.fireCrossCoreSgis`).
-
 /-- WS-SM SM5.F.4 / SM6.B: the per-object body of the diff-based dispatch — emits a
 `.reschedule` SGI to a thread's *remote* home core iff its presence/bucket in that
 core's run queue *changed* across `pre → post`.  Two material cases:
@@ -1882,6 +1869,10 @@ settle raised (`settleRaisedOnCore`), fired together. -/
 def _root_.SeLe4n.Model.PerCoreFlags.union (a b : PerCoreFlags) : PerCoreFlags :=
   ⟨a.bits ||| b.bits⟩
 
+@[simp] theorem _root_.SeLe4n.Model.PerCoreFlags.get_union (a b : PerCoreFlags) (c : CoreId) :
+    (a.union b).get c = (a.get c || b.get c) := by
+  simp [PerCoreFlags.get, PerCoreFlags.union]
+
 /-- **PR #904 review (`v0.36.41`): settle what core `c` resumes, and record it.**
 
 The last step of every state-committing entry, after its transition and before
@@ -2031,6 +2022,13 @@ theorem deferResidentElsewhere_current_not_elsewhere (st : SystemState) (c : Cor
         rw [isIdleThreadId_idleThreadId] at hIdle; cases hIdle
       | error e =>
         rw [hS] at hCur; simp [dropCurrentOnCore] at hCur
+
+/-- The settle step writes the scheduler only through the reschedule and the
+switch; the record touches the machine's residency table alone. -/
+theorem settleResidencyOnCore_machine_regs (st : SystemState) (c : CoreId) :
+    (settleResidencyOnCore st c).machine.coreRegs =
+      (deferResidentElsewhere (dispatchVacatedCore st c) c).machine.coreRegs := by
+  simp [settleResidencyOnCore]
 
 -- WS-BP BP7.6 (v0.36.19): `scheduleLocalSuccessorLive` is retired.  It gated the
 -- vacated-core dispatch on the context-restore seam, because a successor the
@@ -2400,6 +2398,14 @@ theorem propagatePipChainCrossCore_determineTargetCore (ec : CoreId) :
         rw [propagatePipChainCrossCore_determineTargetCore ec n _ next
           (pipBoostWithWake_preserves_objects_invExt st s ec h) t, pipBoostWithWake_state,
           updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ h]
+
+/-- WS-ZA ZA6.4: the waiter-side re-walk moves no home core. -/
+theorem repropagateFromWaiter_determineTargetCore (st : SystemState) (tid : ThreadId)
+    (ec : CoreId) (fuel : Nat) (h : st.objects.invExt) (t : ThreadId) :
+    determineTargetCore (repropagateFromWaiter st tid ec fuel) t = determineTargetCore st t :=
+  repropagateFromWaiter_preserves (fun s => determineTargetCore s t = determineTargetCore st t)
+    st tid ec fuel (fun server _ => propagatePipChainCrossCore_determineTargetCore ec fuel st server h t)
+    rfl
 
 /-- The waiter-side write set under the same agreement. -/
 theorem waiterChainWriteSet_congr (a b : SystemState) (tid : ThreadId) (ec : CoreId)

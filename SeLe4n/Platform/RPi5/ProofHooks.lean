@@ -119,14 +119,6 @@ theorem rpi5Restrictive_adapterContextSwitch_preserves
 -- AG7-D: Production AdapterProofHooks for rpi5RuntimeContract
 -- ============================================================================
 
--- ============================================================================
--- AG7-D: Production AdapterProofHooks for rpi5RuntimeContract
--- ============================================================================
-
--- ============================================================================
--- AG7-D: Production AdapterProofHooks for rpi5RuntimeContract
--- ============================================================================
-
 open SeLe4n.Kernel in
 /-- AG7-D: Extract `contextMatchesCurrent` from the production contract's
     `registerContextStablePred` applied to `writeRegisterState`.

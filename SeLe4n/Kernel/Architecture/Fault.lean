@@ -179,10 +179,6 @@ theorem classifySynchronousException_total (ectx : ExceptionContext) :
 -- §3  RR4.3 — `ExceptionContext → Fault`
 -- ============================================================================
 
--- ============================================================================
--- §3  RR4.3 — `ExceptionContext → Fault`
--- ============================================================================
-
 /-- WS-RR RR4.3: classify a synchronous exception into the fault the kernel
 raises for it, reading the payload out of the syndrome registers.
 
@@ -213,12 +209,29 @@ def faultOfExceptionContext (ectx : ExceptionContext) : Option Fault :=
   -- thread asked for its FP context, and `Architecture.fpAccessOnCore` loads it.
   | .fpAccess     => none
 
+/-- WS-RR RR4.3 / review round: the SVC class and the kernel abort — and only
+they — yield no fault. -/
+theorem faultOfExceptionContext_eq_none_iff (ectx : ExceptionContext) :
+    faultOfExceptionContext ectx = none ↔
+      (classifySynchronousException ectx = .svc ∨
+        classifySynchronousException ectx = .kernelAbort ∨
+        classifySynchronousException ectx = .fpAccess) := by
+  unfold faultOfExceptionContext
+  cases h : classifySynchronousException ectx <;> simp
+
 /-- **WS-BP BP7.9**: EC `0x07` is the FP/SIMD access class. -/
 theorem classifySynchronousException_fpAccess (ectx : ExceptionContext)
     (h : extractExceptionClass ectx.esr = 0x07) :
     classifySynchronousException ectx = .fpAccess := by
   unfold classifySynchronousException classifySynchronousExceptionOfEsr
   simp [h]
+
+/-- **WS-BP BP7.9**: and an FP/SIMD access is never turned into a fault — the
+fault entry is inert on it, and the trap layer routes it to the lazy switch. -/
+theorem faultOfExceptionContext_fpAccess (ectx : ExceptionContext)
+    (h : classifySynchronousException ectx = .fpAccess) :
+    faultOfExceptionContext ectx = none := by
+  simp [faultOfExceptionContext, h]
 
 /-- Review round (PR #887): a kernel abort is never turned into a user fault. -/
 theorem faultOfExceptionContext_kernelAbort (ectx : ExceptionContext)
@@ -275,14 +288,6 @@ theorem faultOfExceptionContext_abort_prefetch_distinguishes
 -- `Model/Object/Types.lean`, so `TCB.pendingFault` can carry it).  What stays
 -- here is the reader that needs a `SystemState`.
 
--- ============================================================================
--- §4  Reading a fault context off a thread
--- ============================================================================
---
--- `FaultContext` itself lives in `SeLe4n/Model/Fault.lean` (below
--- `Model/Object/Types.lean`, so `TCB.pendingFault` can carry it).  What stays
--- here is the reader that needs a `SystemState`.
-
 /-- WS-RR RR4.4: build a fault context from a thread's TCB — the shape the
 delivery transition uses.  A missing TCB yields the syndrome words alone; the
 caller has already failed closed on the lookup before it gets here, so the
@@ -292,6 +297,17 @@ def faultContextOfThread (st : SystemState) (tid : SeLe4n.ThreadId)
   match st.getTcb? tid with
   | some tcb => FaultContext.ofRegisterFile tcb.registerContext faultIP spsr
   | none     => { faultIP := faultIP, spsr := spsr }
+
+/-- WS-RR RR4.4: the restart PC survives context construction on both arms —
+the word every one of the four fault messages carries. -/
+@[simp] theorem faultContextOfThread_faultIP (st : SystemState) (tid : SeLe4n.ThreadId)
+    (faultIP spsr : UInt64) : (faultContextOfThread st tid faultIP spsr).faultIP = faultIP := by
+  unfold faultContextOfThread; cases st.getTcb? tid <;> rfl
+
+/-- WS-RR RR4.4: and so does the saved PSTATE. -/
+@[simp] theorem faultContextOfThread_spsr (st : SystemState) (tid : SeLe4n.ThreadId)
+    (faultIP spsr : UInt64) : (faultContextOfThread st tid faultIP spsr).spsr = spsr := by
+  unfold faultContextOfThread; cases st.getTcb? tid <;> rfl
 
 -- ============================================================================
 -- §5  RR4.4 — the fault-message wire format
@@ -382,6 +398,25 @@ theorem faultLabel_ne_debugException (f : Fault) :
     faultLabel f ≠ FaultLabel.debugException := by
   cases f <;> simp [faultLabel, FaultLabel.debugException, FaultLabel.vmFault,
     FaultLabel.capFault, FaultLabel.unknownSyscall, FaultLabel.userException]
+
+/-- WS-RR RR4.4: a fault's label is never the success/null label, so a fault
+message can never be mistaken for a `seL4_Fault_NullFault` marker — nor, on
+the WS-RA return convention where label `0` means success, for a completed
+syscall. -/
+theorem faultLabel_ne_null (f : Fault) : faultLabel f ≠ FaultLabel.nullFault := by
+  cases f <;> simp [faultLabel, FaultLabel.nullFault, FaultLabel.vmFault,
+    FaultLabel.capFault, FaultLabel.unknownSyscall, FaultLabel.userException]
+
+/-- WS-RR RR4.4: distinct fault kinds carry distinct labels — the property a
+label-keyed decoder relies on. -/
+theorem faultLabel_injective_on_kinds (f g : Fault)
+    (h : faultLabel f = faultLabel g) :
+    (∃ a s p a' s' p', f = .vmFault a s p ∧ g = .vmFault a' s' p') ∨
+    (∃ a r e a' r' e', f = .capFault a r e ∧ g = .capFault a' r' e') ∨
+    (∃ n n', f = .unknownSyscall n ∧ g = .unknownSyscall n') ∨
+    (∃ n c n' c', f = .userException n c ∧ g = .userException n' c') := by
+  cases f <;> cases g <;> simp_all [faultLabel, FaultLabel.vmFault, FaultLabel.capFault,
+    FaultLabel.unknownSyscall, FaultLabel.userException]
 
 /-- WS-RR RR4.4: `Bool` → wire word, seL4's flag convention. -/
 @[inline] def encodeFlag (b : Bool) : UInt64 := if b then 1 else 0
@@ -517,6 +552,41 @@ theorem decodeFault_encodeFault (f : Fault) (ctx : FaultContext) :
         FaultLabel.vmFault, FaultLabel.capFault, FaultLabel.unknownSyscall,
         FaultLabel.userException]
 
+/-- WS-RR RR4.5 (corollary): the encoding is injective — two faults that
+encode to the same message under the same context are the same fault. -/
+theorem encodeFault_injective (f g : Fault) (ctx : FaultContext)
+    (h : encodeFault f ctx = encodeFault g ctx) : f = g := by
+  have hf := decodeFault_encodeFault f ctx
+  have hg := decodeFault_encodeFault g ctx
+  rw [h] at hf
+  exact Option.some.inj (hf.symm.trans hg)
+
+/-- WS-RR RR4.5: the restart PC reaches the handler on every fault kind — the
+word a handler needs to decide between resume and restart.  `unknownSyscall`
+carries it at MR8 (after the `x0`-`x7` window), every other kind at MR0. -/
+theorem encodeFault_carries_faultIP (f : Fault) (ctx : FaultContext) :
+    ∃ i, i < (encodeFault f ctx).2.size ∧
+      wordAt (encodeFault f ctx).2 i = ctx.faultIP := by
+  cases f with
+  | vmFault a s p => exact ⟨0, by simp [encodeFault], by simp [encodeFault, wordAt]⟩
+  | capFault a r e =>
+    exact ⟨0, by cases e <;> simp [encodeFault], by cases e <;> simp [encodeFault, wordAt]⟩
+  | unknownSyscall n => exact ⟨8, by simp [encodeFault], by simp [encodeFault, wordAt]⟩
+  | userException n c => exact ⟨0, by simp [encodeFault], by simp [encodeFault, wordAt]⟩
+
+-- ============================================================================
+-- §7  RR4.6 — the message-register budget
+-- ============================================================================
+
+/-- WS-RR RR4.6: the declared length is the real one — the encoder never
+declares a window it did not fill, which is what makes `decodeFault`'s
+`regs.size < mi.length` guard a check on the *sender* rather than a
+tautology. -/
+@[simp] theorem encodeFault_size_eq_length (f : Fault) (ctx : FaultContext) :
+    (encodeFault f ctx).2.size = (encodeFault f ctx).1.length := by
+  cases f <;> (try rename_i lf; try cases lf) <;>
+    simp [encodeFault, faultMessageLength, LookupFault.wordCount]
+
 -- ============================================================================
 -- §7  RR4.6 — the message-register budget
 -- ============================================================================
@@ -527,6 +597,11 @@ prefilter the delivery transition inherits from `endpointCall`. -/
 theorem encodeFault_within_budget (f : Fault) (ctx : FaultContext) :
     (encodeFault f ctx).2.size ≤ maxMessageRegisters := by
   cases f <;> (try rename_i lf; try cases lf) <;> simp [encodeFault, maxMessageRegisters]
+
+/-- WS-RR RR4.6: and it carries no capabilities, so the extra-cap prefilter is
+never tripped either. -/
+@[simp] theorem encodeFault_extraCaps (f : Fault) (ctx : FaultContext) :
+    (encodeFault f ctx).1.extraCaps = 0 := by cases f <;> rfl
 
 /-- WS-RR RR4.6: the encoded `MessageInfo` is well-formed — length, extraCaps
 and the 52-bit label all inside their seL4 bounds, so the word encodes and
@@ -596,6 +671,19 @@ program counter. -/
 def replyWordOr (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (i : Nat)
     (fallback : UInt64) : UInt64 :=
   if i < min mi.length regs.size then wordAt regs i else fallback
+
+/-- WS-RR RR4.15: a reply that declares no register payload overrides
+nothing — the fallback is returned for every index. -/
+@[simp] theorem replyWordOr_of_empty (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
+    (i : Nat) (fallback : UInt64) (h : mi.length = 0) :
+    replyWordOr mi regs i fallback = fallback := by
+  simp [replyWordOr, h]
+
+/-- WS-RR RR4.15: and one that does supply the word delivers it. -/
+theorem replyWordOr_of_covered (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
+    (i : Nat) (fallback : UInt64) (hLen : i < mi.length) (hArr : i < regs.size) :
+    replyWordOr mi regs i fallback = wordAt regs i := by
+  simp [replyWordOr, Nat.lt_min.mpr ⟨hLen, hArr⟩]
 
 /-- WS-RR RR4.14/RR4.15 (**the reply semantics**): decide what a handler's
 reply does to the faulted thread.
@@ -683,6 +771,28 @@ theorem decodeFaultReply_abandon_of_label (f : Fault) (ctx : FaultContext)
     decodeFaultReply f ctx mi regs = .abandon := by
   rcases hArm with ⟨n, rfl⟩ | ⟨n, c, rfl⟩ <;> simp [decodeFaultReply, hLabel]
 
+/-- WS-RR RR4.15 (**the restart**): an unknown-syscall reply carrying a
+restart PC moves the thread there.  This is the sub-task's content — the
+faulted thread does not resume at the instruction that trapped; it resumes
+where the handler said. -/
+theorem decodeFaultReply_unknownSyscall_restartPC (n : UInt64) (ctx : FaultContext)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
+    (hLabel : mi.label = 0) (hLen : 8 < mi.length) (hArr : 8 < regs.size) :
+    (decodeFaultReply (.unknownSyscall n) ctx mi regs).restartPC?
+      = some (wordAt regs 8) := by
+  simp [decodeFaultReply, FaultReplyOutcome.restartPC?, hLabel,
+    replyWordOr_of_covered mi regs 8 ctx.faultIP hLen hArr]
+
+/-- WS-RR RR4.15: a user-exception reply's restart PC is its MR0 — seL4's
+`fault_messages[MessageID_Exception][0] = FaultIP`. -/
+theorem decodeFaultReply_userException_restartPC (n c : UInt64) (ctx : FaultContext)
+    (mi : MessageInfo) (regs : Array SeLe4n.RegValue)
+    (hLabel : mi.label = 0) (hLen : 0 < mi.length) (hArr : 0 < regs.size) :
+    (decodeFaultReply (.userException n c) ctx mi regs).restartPC?
+      = some (wordAt regs 0) := by
+  simp [decodeFaultReply, FaultReplyOutcome.restartPC?, hLabel,
+    replyWordOr_of_covered mi regs 0 ctx.faultIP hLen hArr]
+
 /-- WS-RR RR4.14: a **payload-free** reply on either register-carrying arm is
 a plain resume — the whole saved context comes back unchanged, so the
 `length = 0` reply a handler sends after repairing state behaves exactly like
@@ -712,5 +822,18 @@ theorem decodeFaultReply_congr (f : Fault) (ctx : FaultContext) (mi₁ mi₂ : M
       hw 7 _ (by decide), hw 8 _ (by decide), hw 9 _ (by decide), hw 10 _ (by decide)]
   | userException _ _ =>
     simp only [decodeFaultReply, hl, hw 0 _ (by decide), hw 1 _ (by decide)]
+
+/-- WS-RR RR4.15: the outcome is total and binary — a fault reply either
+restarts the thread or abandons it.  There is no third disposition, and in
+particular none that leaves the thread runnable at the faulting instruction
+with no handler decision behind it (the RR4.19 progress argument consumes
+this exhaustiveness). -/
+theorem decodeFaultReply_total (f : Fault) (ctx : FaultContext) (mi : MessageInfo)
+    (regs : Array SeLe4n.RegValue) :
+    (∃ frame, decodeFaultReply f ctx mi regs = .restart frame) ∨
+    decodeFaultReply f ctx mi regs = .abandon := by
+  cases h : decodeFaultReply f ctx mi regs with
+  | restart frame => exact Or.inl ⟨frame, rfl⟩
+  | abandon => exact Or.inr rfl
 
 end SeLe4n.Kernel.Architecture

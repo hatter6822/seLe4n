@@ -85,6 +85,13 @@ def physicalAddressBound : Nat := 2^52
 def physicalAddressBoundForConfig (config : MachineConfig) : Nat :=
   2^config.physicalAddressWidth
 
+/-- U2-D: Well-formedness: platform PA width must not exceed ARM64 LPA maximum (52 bits). -/
+theorem physicalAddressBoundForConfig_le_default (config : MachineConfig)
+    (h : config.physicalAddressWidth ≤ 52) :
+    physicalAddressBoundForConfig config ≤ physicalAddressBound := by
+  unfold physicalAddressBoundForConfig physicalAddressBound
+  exact Nat.pow_le_pow_right (by omega) h
+
 /-- **WS-BP BP7.2**: a page mapping names a page-aligned physical and virtual
 address.  `VSpaceRoot.mapPage` refuses anything else; `vspaceMapPage` asks this
 first so the caller is answered `.alignmentError` rather than the
@@ -351,10 +358,6 @@ theorem checkedMapWrappers_reject_unaligned
 -- V4-J/M-DEF-8: Default permissions documentation
 -- ============================================================================
 
--- ============================================================================
--- V4-J/M-DEF-8: Default permissions documentation
--- ============================================================================
-
 /-- V4-J/M-DEF-8: All production VSpace map entry points accept an explicit
     `perms` parameter with `readOnly` as the default. The internal
     `vspaceMapPage` function's `readOnly` default is never invoked without
@@ -385,6 +388,23 @@ def tlbFlushByASID (asid : SeLe4n.ASID) : Kernel Unit :=
     Delegates to `Model.adapterFlushTlbByVAddr`. -/
 def tlbFlushByPage (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) : Kernel Unit :=
   fun st => .ok ((), { st with tlb := adapterFlushTlbByVAddr st.tlb asid vaddr })
+
+/-- T6-L: Per-ASID flush does not affect the non-TLB state. -/
+theorem tlbFlushByASID_state_frame (asid : SeLe4n.ASID) (st st' : SystemState)
+    (hStep : tlbFlushByASID asid st = .ok ((), st')) :
+    st'.objects = st.objects ∧ st'.scheduler = st.scheduler ∧
+    st'.machine = st.machine := by
+  unfold tlbFlushByASID at hStep
+  cases hStep; exact ⟨rfl, rfl, rfl⟩
+
+/-- T6-L: Per-page flush does not affect the non-TLB state. -/
+theorem tlbFlushByPage_state_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (st st' : SystemState)
+    (hStep : tlbFlushByPage asid vaddr st = .ok ((), st')) :
+    st'.objects = st.objects ∧ st'.scheduler = st.scheduler ∧
+    st'.machine = st.machine := by
+  unfold tlbFlushByPage at hStep
+  cases hStep; exact ⟨rfl, rfl, rfl⟩
 
 -- ============================================================================
 -- WS-SM SM7.B: TLB-shootdown frame lemmas for the VSpace transitions
@@ -590,6 +610,57 @@ theorem vspaceMapPageWithFlush_perCoreTlb_eq (asid : SeLe4n.ASID)
       intro hStep
       rw [← hStep.2]
       exact vspaceMapPage_perCoreTlb_eq asid vaddr paddr perms st pair.2 hBase
+
+/-- WS-SM SM7.D: `vspaceMapPage` frames the per-core instruction caches — a
+page map bottoms out in `storeObject`, which never touches `perCoreICache`. -/
+theorem vspaceMapPage_perCoreICache_eq (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (paddr : SeLe4n.PAddr) (perms : PagePermissions) (st st' : SystemState)
+    (hStep : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
+    st'.perCoreICache = st.perCoreICache := by
+  unfold vspaceMapPage at hStep
+  split at hStep
+  · cases hStep
+  · split at hStep
+    · cases hStep
+    · split at hStep
+      · cases hStep
+      · split at hStep
+        · cases hStep
+        · exact SeLe4n.Model.storeObject_perCoreICache_eq _ _ _ _ hStep
+
+/-- WS-SM SM7.D: `vspaceMapPageWithFlush` frames the per-core instruction
+caches. -/
+theorem vspaceMapPageWithFlush_perCoreICache_eq (asid : SeLe4n.ASID)
+    (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr) (perms : PagePermissions)
+    (st st' : SystemState)
+    (hStep : vspaceMapPageWithFlush asid vaddr paddr perms st = .ok ((), st')) :
+    st'.perCoreICache = st.perCoreICache := by
+  unfold vspaceMapPageWithFlush at hStep
+  revert hStep
+  cases hBase : vspaceMapPage asid vaddr paddr perms st with
+  | error e => intro hStep; cases hStep
+  | ok pair =>
+      simp only [Except.ok.injEq, Prod.mk.injEq]
+      intro hStep
+      rw [← hStep.2]
+      exact vspaceMapPage_perCoreICache_eq asid vaddr paddr perms st pair.2 hBase
+
+/-- WS-SM SM7.D: the state-aware bounds-checked map frames the per-core
+instruction caches. -/
+theorem vspaceMapPageCheckedWithFlushFromState_perCoreICache_eq
+    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
+    (perms : PagePermissions) (st st' : SystemState)
+    (hStep : vspaceMapPageCheckedWithFlushFromState asid vaddr paddr perms st
+      = .ok ((), st')) :
+    st'.perCoreICache = st.perCoreICache := by
+  unfold vspaceMapPageCheckedWithFlushFromState at hStep
+  split at hStep
+  · cases hStep
+  · split at hStep
+    · cases hStep
+    · split at hStep
+      · cases hStep
+      · exact vspaceMapPageWithFlush_perCoreICache_eq asid vaddr paddr perms st st' hStep
 
 /-- WS-SM SM7.F: the state-aware bounds-checked map frames the per-core TLB
 views — the initiator's own view change in

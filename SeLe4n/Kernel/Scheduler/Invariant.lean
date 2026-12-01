@@ -222,10 +222,6 @@ theorem replenishmentPipelineOrder_of_empty
 -- M-04/WS-E6: Time-slice positivity invariant
 -- ============================================================================
 
--- ============================================================================
--- M-04/WS-E6: Time-slice positivity invariant
--- ============================================================================
-
 /-- M-04/WS-E6: All runnable threads have a positive time-slice remaining.
 This ensures `timerTick` can always decrement without underflow, and that
 preemption only occurs when a thread has exhausted its quantum. -/
@@ -260,6 +256,13 @@ def currentTimeSlicePositive (st : SystemState) : Prop :=
 -- upstream of both, where the cycle objection never applied -- so both bodies
 -- and the pin are gone, and every site calls the accessor.  What stays here is
 -- the specialisation the scheduler's proofs consume.
+
+/-- AI3-A: For threads without PIP boost, effective priority equals base
+TCB priority. -/
+theorem boostedPriority_no_pip (tcb : TCB)
+    (hNoPip : tcb.pipBoost = none) :
+    tcb.boostedPriority = tcb.priority := by
+  simp [TCB.boostedPriority, hNoPip]
 
 /-- AK2-B (S-H04) helper: the bucket a thread is keyed by.
 
@@ -777,6 +780,13 @@ theorem retypeTargetUnpaired_of_objects_eq {st st' : SystemState}
     (h : retypeTargetUnpaired st target) :
     retypeTargetUnpaired st' target := by
   simp only [retypeTargetUnpaired, hObj]; exact h
+
+/-- **`v0.35.185`**: readiness reads the object table and nothing else. -/
+theorem schedContextBindingRetypeReady_of_objects_eq {st st' : SystemState}
+    {target : SeLe4n.ObjId} (hObj : st'.objects = st.objects)
+    (h : schedContextBindingRetypeReady st target) :
+    schedContextBindingRetypeReady st' target := by
+  simp only [schedContextBindingRetypeReady, hObj]; exact h
 
 /-- **`v0.35.185` (register row 63): the retype's store re-establishes Z4-O.**
 

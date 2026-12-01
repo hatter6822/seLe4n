@@ -1640,6 +1640,18 @@ theorem untypedRetypeObject_ok_admissible
   · simp only [hAdm, Bool.not_false, ↓reduceIte] at hStep; cases hStep
   · rfl
 
+/-- **A successful carve fit the kernel heap**: the request's bytes were within
+the heap's free bytes the entry read (`CarveRequest.heapAdmitted`). -/
+theorem untypedRetypeObject_ok_heapAdmitted
+    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
+    (st st' : SystemState)
+    (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
+    req.heapAdmitted st = true := by
+  unfold untypedRetypeObject at hStep
+  cases hHeap : req.heapAdmitted st
+  · simp only [hHeap, Bool.not_false, ↓reduceIte] at hStep; cases hStep
+  · rfl
+
 /-- **A carve the kernel heap cannot hold is refused first**, with
 `untypedRegionExhausted` (seL4's `seL4_NotEnoughMemory`), whatever the
 capability, the child id and the destination are: the check reads nothing the
@@ -1758,6 +1770,16 @@ theorem untypedNextVSpaceRoot_of_retype_ok
   · rcases hDev with h | h
     · exact h
     · simp [KernelObject.objectType, KernelObjectType.deviceBackable] at h
+
+/-- **WS-BP BP7.1**: the scrub moves no object. -/
+@[simp] theorem carveZeroFrame_objects (st : SystemState) (frame : FrameObject) :
+    (carveZeroFrame st frame).objects = st.objects := by
+  unfold carveZeroFrame; split <;> rfl
+
+/-- **WS-BP BP7.1**: ...and no scheduler state. -/
+@[simp] theorem carveZeroFrame_scheduler (st : SystemState) (frame : FrameObject) :
+    (carveZeroFrame st frame).scheduler = st.scheduler := by
+  unfold carveZeroFrame; split <;> rfl
 
 /-- **WS-BP BP7.1**: ...and every other field but `machine` and the physical-write
 ledger (WS-BP BP7.2) — the record is the input with the machine's memory

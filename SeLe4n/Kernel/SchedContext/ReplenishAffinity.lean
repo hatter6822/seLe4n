@@ -543,6 +543,13 @@ theorem migrateSchedContextReplenishment_preserves_objects_invExt (st : SystemSt
     (migrateSchedContextReplenishment st scId fromCore toCore).machine = st.machine :=
   (migrateSchedContextReplenishment_releaseOnlyWrite st scId fromCore toCore).machine
 
+/-- `v0.35.164`: the migration never touches the TLB-shootdown state either. -/
+@[simp] theorem migrateSchedContextReplenishment_tlbShootdown (st : SystemState)
+    (scId : SchedContextId) (fromCore toCore : CoreId) :
+    (migrateSchedContextReplenishment st scId fromCore toCore).tlbShootdown
+      = st.tlbShootdown := by
+  rw [(migrateSchedContextReplenishment_releaseOnlyWrite st scId fromCore toCore).1]
+
 /-- WS-SM SM5.H.4 (frame): the replenishment migration leaves **every** run-queue
 slot untouched. -/
 @[simp] theorem migrateSchedContextReplenishment_runQueueOnCore (st : SystemState)

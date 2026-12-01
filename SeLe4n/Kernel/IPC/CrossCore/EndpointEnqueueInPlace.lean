@@ -77,6 +77,10 @@ tail's successor link, the appended thread's own links. -/
   | 0 => { t with queuePrevCode := 0, queuePPrevCode := 1, queueNextCode := 0 }
   | c + 1 => { t with queuePrevCode := c + 1, queuePPrevCode := c + 2, queueNextCode := 0 }
 
+theorem enqueueLinksCode_eq (tailCode : Nat) :
+    enqueueLinksCode tailCode = enqueueLinks (SeLe4n.ThreadId.ofOptCode tailCode) := by
+  rcases tailCode with _ | c <;> rfl
+
 /-- `storeEndpointEnqueue` behind the queue's tail **code**, as a compiled
 block path holds it: the tail decoded by a match, so no `some` cell is built
 for a queue that already has a waiter (`storeEndpointEnqueueCode_eq`). -/

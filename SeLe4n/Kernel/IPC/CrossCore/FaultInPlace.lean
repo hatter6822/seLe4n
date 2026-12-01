@@ -913,6 +913,43 @@ message, the priority walk, then the fault delivered in place
       (storeCallRendezvousReady st endpointId caller r nextCode rid core) r core).1 r
     cap.badgeWord cap.badged k flag w0 w1 lk ip sp lr spsr x0 x1 x2 x3 x4 x5 x6 x7
 
+/-- The context words of a fault's words are its context's, whichever the fault. -/
+theorem ofFault_ip (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).ip = ctx.faultIP := by cases f <;> rfl
+
+theorem ofFault_sp (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).sp = ctx.sp := by cases f <;> rfl
+
+theorem ofFault_lr (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).lr = ctx.lr := by cases f <;> rfl
+
+theorem ofFault_spsr (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).spsr = ctx.spsr := by cases f <;> rfl
+
+theorem ofFault_x0 (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).x0 = ctx.x0 := by cases f <;> rfl
+
+theorem ofFault_x1 (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).x1 = ctx.x1 := by cases f <;> rfl
+
+theorem ofFault_x2 (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).x2 = ctx.x2 := by cases f <;> rfl
+
+theorem ofFault_x3 (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).x3 = ctx.x3 := by cases f <;> rfl
+
+theorem ofFault_x4 (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).x4 = ctx.x4 := by cases f <;> rfl
+
+theorem ofFault_x5 (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).x5 = ctx.x5 := by cases f <;> rfl
+
+theorem ofFault_x6 (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).x6 = ctx.x6 := by cases f <;> rfl
+
+theorem ofFault_x7 (f : Fault) (ctx : FaultContext) :
+    (ThreadFaultWords.ofFault f ctx).x7 = ctx.x7 := by cases f <;> rfl
+
 /-- **The delivered fault is the specification's delivery** of the message the
 fault and its context encode. -/
 theorem performFaultCallDelivered_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
@@ -1337,6 +1374,16 @@ theorem faultDeliverCheckedWords_eq (lctx : LabelingContext) (st : SystemState)
     split
     · exact faultDeliverHandledWords_eq st tid c f ctx tgt hRes
     · rfl
+
+/-- The words of a fault and a context are its own words beside the context's:
+the fault's part does not depend on the context. -/
+theorem ofFault_eq_words (f : Fault) (ctx : FaultContext) :
+    ThreadFaultWords.ofFault f ctx =
+      faultWordsOf (ThreadFaultWords.ofFault f {}).kind (ThreadFaultWords.ofFault f {}).flag
+        (ThreadFaultWords.ofFault f {}).word0 (ThreadFaultWords.ofFault f {}).word1
+        (ThreadFaultWords.ofFault f {}).lookup ctx.faultIP ctx.sp ctx.lr ctx.spsr
+        ctx.x0 ctx.x1 ctx.x2 ctx.x3 ctx.x4 ctx.x5 ctx.x6 ctx.x7 := by
+  cases f <;> rfl
 
 -- ============================================================================
 -- §3  The delivery from a trap's words

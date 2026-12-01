@@ -968,6 +968,14 @@ theorem chooseBestRunnableEffective_objects_congr (s₁ s₂ : SystemState)
         resolveEffectivePrioDeadline_objects_congr s₁ s₂ tcb h]
       exact ih _
 
+/-- SM5.A budget helper: the bucket-first effective selector is objects-only
+dependent. -/
+theorem chooseBestInBucketEffective_objects_congr (s₁ s₂ : SystemState)
+    (rq : RunQueue) (ad : SeLe4n.DomainId) (h : s₁.objects = s₂.objects) :
+    chooseBestInBucketEffective s₁ rq ad = chooseBestInBucketEffective s₂ rq ad := by
+  unfold chooseBestInBucketEffective chooseBestRunnableInDomainEffective
+  simp only [chooseBestRunnableEffective_objects_congr s₁ s₂ (fun tcb => tcb.domain == ad) h]
+
 /-- WS-SM SM5.A.3 (budget variant, frame form): `chooseThreadEffectiveOnCore`'s
 read footprint on core `c` is `(objects, runQueueOnCore c, activeDomainOnCore
 c)`.  Unlike the non-budget `chooseThreadOnCore_frame`, full `objects` equality
@@ -1393,8 +1401,6 @@ theorem chooseBestInBucketEffective_ok_of_allTcb
   | none =>
     exact chooseBestRunnableEffective_ok_of_allTcb st (fun tc => tc.domain == ad)
       rq.toList none hAll
-
--- ── Public budget-aware theorems. ──
 
 -- ── Public budget-aware theorems. ──
 

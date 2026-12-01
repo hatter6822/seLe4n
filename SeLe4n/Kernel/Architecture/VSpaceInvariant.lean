@@ -294,14 +294,6 @@ theorem vspaceUnmapPage_error_translationFault_preserves_vspaceInvariantBundle
 -- Helper lemmas for proof deduplication (WS-H11 audit refinement)
 -- ============================================================================
 
--- ============================================================================
--- Helper lemmas for proof deduplication (WS-H11 audit refinement)
--- ============================================================================
-
--- ============================================================================
--- Helper lemmas for proof deduplication (WS-H11 audit refinement)
--- ============================================================================
-
 /-- After a successful `mapPage`, the new root's mappings equal
     the old root's mappings with the new entry inserted. AK3-B: also
     discharges the wxCompliant guard branch. -/
@@ -695,10 +687,6 @@ theorem vspaceUnmapPage_success_preserves_vspaceInvariantBundle
                 SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_invExtK _ _ (hMapWF _ root hObjRoot).2⟩
             · rw [hObjNe oid hEq] at hObjR
               exact hMapWF oid r hObjR
-
--- ============================================================================
--- WS-ZA ZA5.3: storing a root that only lost entries
--- ============================================================================
 
 -- ============================================================================
 -- WS-ZA ZA5.3: storing a root that only lost entries

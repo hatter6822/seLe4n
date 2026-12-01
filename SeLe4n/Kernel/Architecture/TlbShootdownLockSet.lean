@@ -132,6 +132,20 @@ protected theorem le_trans {a b c : TlbShootdownLockId}
       | exact (h₁ : False).elim
       | exact (h₂ : False).elim
 
+/-- SM7.B.7: antisymmetry (the round arm collapses by uniqueness). -/
+protected theorem le_antisymm {a b : TlbShootdownLockId}
+    (h₁ : a ≤ b) (h₂ : b ≤ a) : a = b := by
+  cases a <;> cases b <;>
+    first
+      | exact congrArg TlbShootdownLockId.object
+          (Concurrency.LockId.le_antisymm _ _ h₁ h₂)
+      | exact congrArg TlbShootdownLockId.round
+          (ShootdownRoundLockId.singleton _ _)
+      | exact congrArg TlbShootdownLockId.queue
+          (ShootdownQueueLockId.le_antisymm h₁ h₂)
+      | exact (h₁ : False).elim
+      | exact (h₂ : False).elim
+
 /-- SM7.B.7: totality — any two locks in the footprint are comparable,
 so the acquisition sequence can always be sorted ascending. -/
 protected theorem le_total (a b : TlbShootdownLockId) : a ≤ b ∨ b ≤ a := by

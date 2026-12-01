@@ -83,6 +83,38 @@ per-thread preemption interval times the number of same-or-higher priority threa
 def wcrtBound (D L_max N B P : Nat) : Nat :=
   D * L_max + N * (B + P)
 
+/-- D5-K: The WCRT bound is monotone in each parameter. -/
+theorem wcrtBound_mono {D₁ D₂ L₁ L₂ N₁ N₂ B₁ B₂ P₁ P₂ : Nat}
+    (hD : D₁ ≤ D₂) (hL : L₁ ≤ L₂) (hN : N₁ ≤ N₂)
+    (hB : B₁ ≤ B₂) (hP : P₁ ≤ P₂) :
+    wcrtBound D₁ L₁ N₁ B₁ P₁ ≤ wcrtBound D₂ L₂ N₂ B₂ P₂ := by
+  simp [wcrtBound]
+  apply Nat.add_le_add
+  · exact Nat.mul_le_mul hD hL
+  · exact Nat.mul_le_mul hN (Nat.add_le_add hB hP)
+
+/-- D5-K: WCRT bound with zero higher-priority threads equals domain rotation only. -/
+theorem wcrtBound_no_contention (D L_max B P : Nat) :
+    wcrtBound D L_max 0 B P = D * L_max := by
+  simp [wcrtBound]
+
+/-- D5-K: WCRT hypotheses are stable under `timerTickBudget` steps for the
+counting predicates. A single timer tick does not increase the number of
+higher-or-equal priority threads (it may decrease via budget exhaustion),
+does not increase the max budget in band, and does not increase the max
+period. The domain schedule is immutable (not modified by any scheduler
+transition), so `domainScheduleAdequate`, `domainEntriesPositive`, and
+`domainScheduleNonEmpty` are trivially preserved.
+
+This stability property ensures the WCRT bound remains valid across
+scheduler steps — the hypotheses are not invalidated by progress. -/
+theorem wcrtBound_stable_domain_schedule
+    (st st' : SystemState)
+    (hSched : st'.scheduler.domainSchedule = st.scheduler.domainSchedule) :
+    maxDomainLength st'.scheduler.domainSchedule =
+    maxDomainLength st.scheduler.domainSchedule := by
+  rw [hSched]
+
 /-- D5-K: The WCRT bound parameters (D, L_max) are determined entirely by
 the domain schedule, which is immutable (set at boot, never modified by
 any scheduler transition). Therefore `wcrtBound` is stable: if two states

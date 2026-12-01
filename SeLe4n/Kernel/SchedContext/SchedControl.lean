@@ -329,6 +329,20 @@ theorem admissionSlotView_migrateSchedContextReplenishment (scId : SeLe4n.SchedC
     · rw [admissionSlotView_releaseInsertOn, admissionSlotView_releaseRemoveOn]
     · rfl
 
+theorem admissionSlotView_migrateRunQueueOnAffinityChange (tid : SeLe4n.ThreadId)
+    (fromCore toCore : Concurrency.CoreId) :
+    admissionSlotView (migrateRunQueueOnAffinityChange st tid fromCore toCore).objects =
+      admissionSlotView st.objects := by
+  unfold migrateRunQueueOnAffinityChange
+  split
+  · rfl
+  · split
+    · rfl
+    · split
+      · dsimp only
+        rw [admissionSlotView_runEnqueueAdmitted, admissionSlotView_runRemoveOnCore]
+      · rfl
+
 theorem admissionSlotView_requeueVacatedOnNewHome (tid : SeLe4n.ThreadId)
     (newCore : Concurrency.CoreId) (vacated : Bool) :
     admissionSlotView (requeueVacatedOnNewHome st tid newCore vacated).objects =

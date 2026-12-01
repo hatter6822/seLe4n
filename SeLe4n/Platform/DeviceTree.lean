@@ -414,6 +414,11 @@ def classifyMemoryRegionChecked (region : FdtMemoryRegion)
     | some r => some r.kind
     | none => none  -- AK9-F: reject unmapped, caller must decide
 
+/-- AK9-F: When the platform memory map is empty, the checked classifier
+    refuses to guess — returns `none`. -/
+theorem classifyMemoryRegionChecked_empty_none (region : FdtMemoryRegion) :
+    classifyMemoryRegionChecked region [] = none := rfl
+
 /-- AG3-A (P-01): Classify a raw physical address against a platform memory map.
     Standalone address classification for use outside FDT parsing contexts. -/
 def classifyAddress (addr : PAddr) (platformMemory : List MemoryRegion) : MemoryKind :=
@@ -433,6 +438,18 @@ def fdtRegionsToMemoryRegions (regions : List FdtMemoryRegion)
   regions.map fun r =>
     let kind := (classifyMemoryRegionChecked r platformMemory).getD .ram
     { base := (SeLe4n.PAddr.ofNat r.base), size := r.size, kind }
+
+/-- AG3-A: Unmapped addresses are classified as `.reserved`. -/
+theorem classifyAddress_unmapped (addr : PAddr) (pm : List MemoryRegion)
+    (hNone : pm.find? (fun r => r.contains addr) = none) :
+    classifyAddress addr pm = .reserved := by
+  simp [classifyAddress, hNone]
+
+/-- AG3-A: When a matching region is found, classification returns its kind. -/
+theorem classifyAddress_found (addr : PAddr) (pm : List MemoryRegion) (r : MemoryRegion)
+    (hFound : pm.find? (fun r => r.contains addr) = some r) :
+    classifyAddress addr pm = r.kind := by
+  simp [classifyAddress, hFound]
 
 /-- T6-M: Empty region bytes produce an empty memory map. -/
 theorem extractMemoryRegions_empty :
@@ -1678,6 +1695,12 @@ private def extractPeripheralsWalk : Nat → FdtAddressContext → List FdtNode 
 def extractPeripherals (nodes : List FdtNode) (fuel : Nat := 1024)
     : List DeviceEntry :=
   extractPeripheralsWalk fuel FdtAddressContext.cpuPhysical nodes
+
+/-- AN7-D.5 (PLT-M06): At `fuel = 0` the walk collapses to an empty
+    output regardless of the node list.  Substantive base case of the
+    termination contract. -/
+theorem extractPeripheralsWalk_zero_fuel (ctx : FdtAddressContext) (nodes : List FdtNode) :
+    extractPeripheralsWalk 0 ctx nodes = [] := rfl
 
 /-- AN7-D.5 (PLT-M06): On an empty node list the walk returns an empty
     device list for any fuel value.  Substantive vacuous case of the

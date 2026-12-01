@@ -142,6 +142,111 @@ def cspaceWalkPath (root : Capability) (addr : SeLe4n.CPtr) (nBits : Nat)
   | _ => []
   termination_by nBits
 
+/-- **PR #892 review round 4**: a walk from a capability naming an object
+begins at that object *whatever the key holds* — a CNode continues (or stops)
+there, a key holding no CNode records the key it read.  This is the shape the
+interior theorem below recurses on. -/
+theorem cspaceWalkPath_cons (root : Capability) (addr : SeLe4n.CPtr) (nBits : Nat)
+    (st : SystemState) (rootId : SeLe4n.ObjId) (hT : root.target = .object rootId) :
+    ∃ rest, cspaceWalkPath root addr nBits st = rootId :: rest := by
+  unfold cspaceWalkPath
+  rw [hT]
+  simp only
+  cases st.getCNode? rootId with
+  | none => exact ⟨[], rfl⟩
+  | some cn =>
+    simp only
+    split
+    · exact ⟨[], rfl⟩
+    · split
+      · exact ⟨[], rfl⟩
+      · split
+        · exact ⟨[], rfl⟩
+        · split
+          · split
+            · exact ⟨_, rfl⟩
+            · exact ⟨[], rfl⟩
+          · exact ⟨[], rfl⟩
+
+/-- **WS-RR RR7.41**: a walk from a capability naming an object begins at that
+object — so the footprint always names the CNode the caller supplied, and the
+existing root-only footprints are contained in this one. -/
+theorem cspaceWalkPath_head (root : Capability) (addr : SeLe4n.CPtr) (nBits : Nat)
+    (st : SystemState) (rootId : SeLe4n.ObjId) (hT : root.target = .object rootId) :
+    rootId ∈ cspaceWalkPath root addr nBits st := by
+  obtain ⟨rest, h⟩ := cspaceWalkPath_cons root addr nBits st rootId hT
+  rw [h]; exact List.mem_cons_self
+
+/-- **WS-RR RR7.41**: a capability naming no object reads no CNode and declares
+nothing — the `invalidRoot` arm `resolveAddressBits` takes first. -/
+theorem cspaceWalkPath_not_object (root : Capability) (addr : SeLe4n.CPtr) (nBits : Nat)
+    (st : SystemState) (h : ∀ id, root.target ≠ .object id) :
+    cspaceWalkPath root addr nBits st = [] := by
+  unfold cspaceWalkPath
+  split
+  · rename_i id hT; exact absurd hT (h id)
+  · rfl
+
+/-- **WS-RR RR7.41 / PR #892 review round 4**: an unresolvable root is still
+*read* — the `invalidRoot` arm looked the key up — so the walk names it and
+nothing else. -/
+theorem cspaceWalkPath_no_root (root : Capability) (addr : SeLe4n.CPtr) (nBits : Nat)
+    (st : SystemState) (rootId : SeLe4n.ObjId) (hT : root.target = .object rootId)
+    (h : st.getCNode? rootId = none) :
+    cspaceWalkPath root addr nBits st = [rootId] := by
+  unfold cspaceWalkPath
+  rw [hT]
+  simp only [h]
+
+/-- **PR #892 review round 4**: every key on the path **before the last** holds
+a CNode — the walk continued through it — so a key holding no CNode can only be
+the path's last key, the one the failed lookup read.  Two consequences the
+footprint rests on: a walk declares at most **one** state-level member, and the
+CNode read locks it declares are exactly the interior it passed through.  By
+strong induction on the bits remaining, which is what the walk recurses on. -/
+theorem cspaceWalkPath_dropLast_cnode (addr : SeLe4n.CPtr) (st : SystemState) :
+    ∀ (nBits : Nat) (root : Capability) (oid : SeLe4n.ObjId),
+      oid ∈ (cspaceWalkPath root addr nBits st).dropLast →
+      (st.getCNode? oid).isSome := by
+  intro nBits
+  induction nBits using Nat.strongRecOn with
+  | ind nBits ih =>
+  intro root oid hMem
+  rw [cspaceWalkPath] at hMem
+  split at hMem
+  · rename_i rootId hT
+    cases hRoot : st.getCNode? rootId with
+    | none =>
+      rw [hRoot] at hMem
+      simp at hMem
+    | some cn =>
+      rw [hRoot] at hMem
+      simp only at hMem
+      split at hMem
+      · simp at hMem
+      · split at hMem
+        · simp at hMem
+        · rename_i hL
+          split at hMem
+          · simp at hMem
+          · rename_i hEq
+            split at hMem
+            · rename_i cap _
+              split at hMem
+              · rename_i childId hC
+                obtain ⟨rest, hPath⟩ := cspaceWalkPath_cons cap addr
+                  (nBits - (root.cnodeGuardSize.toNat + cn.radixWidth)) st childId hC
+                rw [hPath] at hMem
+                simp only [List.dropLast, List.mem_cons] at hMem
+                rcases hMem with rfl | hMem
+                · rw [hRoot]; rfl
+                · rw [← hPath] at hMem
+                  exact ih (nBits - (root.cnodeGuardSize.toNat + cn.radixWidth))
+                    (by omega) cap oid hMem
+              · simp at hMem
+            · simp at hMem
+  · simp at hMem
+
 -- ============================================================================
 -- §2  The footprint
 -- ============================================================================
@@ -393,10 +498,6 @@ theorem declaredLockSetForCSpaceWalk_single_level (root : Capability)
 -- §4  The bracket
 -- ============================================================================
 
--- ============================================================================
--- §4  The bracket
--- ============================================================================
-
 /-- **WS-RR RR7.41 / WS-LS LS2.4**: a multi-level resolution inside the footprint
 its own walk declares, as a `BracketSpec`.
 
@@ -415,5 +516,14 @@ def cspaceWalkBracket (root : Capability) (addr : SeLe4n.CPtr) (nBits : Nat) :
   step := fun s => (resolveAddressBits root addr nBits s, s)
   inv := fun _ => True
   covers := fun st _ _ _ => footprintCoversWrites_refl _ st
+
+/-- **WS-RR RR7.41**: the bracket returns exactly the resolution
+`resolveAddressBits` computes — bracketing declares which locks the walk is
+under, never what the walk resolves to.  `rfl`, because `BracketSpec.run` is
+the step. -/
+theorem cspaceWalkBracket_run (root : Capability) (addr : SeLe4n.CPtr)
+    (nBits : Nat) (st : SystemState) :
+    (cspaceWalkBracket root addr nBits).run st
+      = (resolveAddressBits root addr nBits st, st) := rfl
 
 end SeLe4n.Kernel

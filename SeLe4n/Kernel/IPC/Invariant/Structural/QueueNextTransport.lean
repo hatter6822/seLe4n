@@ -55,7 +55,90 @@ theorem intrusiveQueueWellFormed_empty (st : SystemState) :
     intrusiveQueueWellFormed {} st := by
   refine ⟨Iff.rfl, ?_, ?_⟩ <;> (intro _ h; cases h)
 
+/-- WS-H5: tcbQueueLinkIntegrity for a state where no TCB has queue links. -/
+theorem tcbQueueLinkIntegrity_initial (st : SystemState)
+    (hNoLinks : ∀ (tid : SeLe4n.ThreadId) (tcb : TCB),
+      st.objects[tid.toObjId]? = some (.tcb tcb) →
+      tcb.queueNext = none ∧ tcb.queuePrev = none) :
+    tcbQueueLinkIntegrity st := by
+  constructor
+  · intro a tA hA b hN; have := (hNoLinks a tA hA).1; rw [this] at hN; cases hN
+  · intro b tB hB a hP; have := (hNoLinks b tB hB).2; rw [this] at hP; cases hP
+
+/-- WS-H5: Empty endpoint has well-formed dual queues. -/
+theorem dualQueueEndpointWellFormed_empty_endpoint
+    (epId : SeLe4n.ObjId) (st : SystemState) (ep : Endpoint)
+    (hObj : st.objects[epId]? = some (.endpoint ep))
+    (hSendEmpty : ep.sendQ = {}) (hRecvEmpty : ep.receiveQ = {}) :
+    dualQueueEndpointWellFormed epId st := by
+  simp only [dualQueueEndpointWellFormed, hObj, hSendEmpty, hRecvEmpty]
+  exact ⟨intrusiveQueueWellFormed_empty st, intrusiveQueueWellFormed_empty st⟩
+
+/-- WS-H5: Non-endpoint objects trivially satisfy dual-queue well-formedness. -/
+theorem dualQueueEndpointWellFormed_non_endpoint
+    (epId : SeLe4n.ObjId) (st : SystemState)
+    (hNoEp : ∀ ep, st.objects[epId]? ≠ some (.endpoint ep)) :
+    dualQueueEndpointWellFormed epId st := by
+  unfold dualQueueEndpointWellFormed
+  cases hObj : st.objects[epId]? with
+  | none => trivial
+  | some obj => cases obj with
+    | endpoint ep => exact absurd hObj (hNoEp ep)
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => trivial
+
 -- ---- A-23 / A-24 closure ----
+
+/-- WS-H5/A-23: Under tcbQueueLinkIntegrity, any TCB's queueNext link is safe
+to dereference — it points to a valid TCB with consistent back-pointer. -/
+theorem tcbQueueLink_forward_safe (st : SystemState)
+    (hInteg : tcbQueueLinkIntegrity st) (a : SeLe4n.ThreadId) (tcbA : TCB)
+    (hA : st.objects[a.toObjId]? = some (.tcb tcbA))
+    (b : SeLe4n.ThreadId) (hNext : tcbA.queueNext = some b) :
+    ∃ tcbB, st.objects[b.toObjId]? = some (.tcb tcbB) ∧ tcbB.queuePrev = some a :=
+  hInteg.1 a tcbA hA b hNext
+
+/-- WS-H5/A-23: Under tcbQueueLinkIntegrity, any TCB's queuePrev link
+is safe to dereference (symmetric direction). -/
+theorem tcbQueueLink_reverse_safe (st : SystemState)
+    (hInteg : tcbQueueLinkIntegrity st) (b : SeLe4n.ThreadId) (tcbB : TCB)
+    (hB : st.objects[b.toObjId]? = some (.tcb tcbB))
+    (a : SeLe4n.ThreadId) (hPrev : tcbB.queuePrev = some a) :
+    ∃ tcbA, st.objects[a.toObjId]? = some (.tcb tcbA) ∧ tcbA.queueNext = some b :=
+  hInteg.2 b tcbB hB a hPrev
+
+/-- WS-H5/A-24: Under intrusiveQueueWellFormed, the head of a non-empty queue
+always has a valid TCB. Closes finding A-24. -/
+theorem endpointQueuePopHead_sender_exists (q : IntrusiveQueue) (st : SystemState)
+    (hWf : intrusiveQueueWellFormed q st)
+    (hd : SeLe4n.ThreadId) (hHd : q.head = some hd) :
+    ∃ tcb, st.objects[hd.toObjId]? = some (.tcb tcb) := by
+  obtain ⟨_, hHead, _⟩ := hWf
+  obtain ⟨tcb, hTcb, _, _⟩ := hHead hd hHd
+  exact ⟨tcb, hTcb⟩
+
+/-- WS-H5/A-24: Under dualQueueEndpointWellFormed, the sender popped from
+sendQ is guaranteed to have a valid TCB. -/
+theorem endpointReceiveDual_sender_exists
+    (epId : SeLe4n.ObjId) (st : SystemState)
+    (hWf : dualQueueEndpointWellFormed epId st)
+    (ep : Endpoint) (hObj : st.objects[epId]? = some (.endpoint ep))
+    (hd : SeLe4n.ThreadId) (hHd : ep.sendQ.head = some hd) :
+    ∃ tcb, st.objects[hd.toObjId]? = some (.tcb tcb) := by
+  unfold dualQueueEndpointWellFormed at hWf; rw [hObj] at hWf
+  exact endpointQueuePopHead_sender_exists ep.sendQ st hWf.1 hd hHd
+
+/-- WS-H5/A-23: Under dualQueueSystemInvariant, popHead link dereference
+is safe — the head TCB's queueNext either is none or points to a valid TCB. -/
+theorem endpointQueuePopHead_link_safe (q : IntrusiveQueue) (st : SystemState)
+    (hInteg : tcbQueueLinkIntegrity st) (_hWf : intrusiveQueueWellFormed q st)
+    (hd : SeLe4n.ThreadId) (_hHd : q.head = some hd)
+    (tcb : TCB) (hTcb : st.objects[hd.toObjId]? = some (.tcb tcb)) :
+    match tcb.queueNext with
+    | none => True
+    | some next => ∃ nextTcb, st.objects[next.toObjId]? = some (.tcb nextTcb) := by
+  cases hNext : tcb.queueNext with
+  | none => trivial
+  | some next => exact let ⟨t, h, _⟩ := hInteg.1 hd tcb hTcb next hNext; ⟨t, h⟩
 
 -- ---- Helper: QueueNextPath transport across object equality ----
 
@@ -77,6 +160,22 @@ and cannot be fully reduced to the general helpers without threading
 additional preconditions -- the same Option-B reasoning as IPC-M05
 (see `IPC/Invariant/QueueMembership.lean` for the parallel
 discussion). -/
+
+/-- If two states have the same objects, QueueNextPath transfers between them. -/
+theorem QueueNextPath_of_objects_eq {st st' : SystemState}
+    (hObjs : st'.objects = st.objects) {a b : SeLe4n.ThreadId}
+    (hp : QueueNextPath st' a b) : QueueNextPath st a b := by
+  induction hp with
+  | single x y tcbA hObj hNext =>
+    exact .single x y tcbA (by rw [← hObjs]; exact hObj) hNext
+  | cons x y z tcbA hObj hNext _ ih =>
+    exact .cons x y z tcbA (by rw [← hObjs]; exact hObj) hNext ih
+
+/-- If objects are unchanged, tcbQueueChainAcyclic transfers to the new state. -/
+theorem tcbQueueChainAcyclic_of_objects_eq {st st' : SystemState}
+    (hObjs : st'.objects = st.objects) (hAcyclic : tcbQueueChainAcyclic st) :
+    tcbQueueChainAcyclic st' :=
+  fun tid hp => hAcyclic tid (QueueNextPath_of_objects_eq hObjs hp)
 
 /-- **WS-RR RR8.3**: the `objects_eq` sibling for the pairing conjunct.  A
 transition that leaves the object store equal preserves it outright — the
@@ -1152,13 +1251,6 @@ theorem storeTcbPendingMessage_preserves_dualQueueSystemInvariant
                      tid.toObjId tcb _ hPrev hPPrev hNext hTcbPre hObjInv hStore ep.sendQ hWfPre.1,
                    storeObject_tcb_preserves_intrusiveQueueWellFormed st pair.2
                      tid.toObjId tcb _ hPrev hPPrev hNext hTcbPre hObjInv hStore ep.receiveQ hWfPre.2⟩
-
--- ============================================================================
--- WS-H5 Part C: Preservation for the 7 dual-queue operations.
--- Strategy: endpointReply / endpointReplyRecv don't modify intrusive queues.
--- endpointSendDual / endpointReceiveDual / endpointCall compose
--- endpointQueueEnqueue/PopHead with state transition frame lemmas.
--- ============================================================================
 
 -- ============================================================================
 -- WS-H5 Part C: Preservation for the 7 dual-queue operations.

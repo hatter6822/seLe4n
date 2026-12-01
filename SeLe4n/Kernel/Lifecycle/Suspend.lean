@@ -206,6 +206,11 @@ theorem restoreToReady_lifecycle_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
     (restoreToReady st tid).lifecycle = st.lifecycle :=
   restoreToReadyStaging_lifecycle_eq st tid false
 
+/-- **WS-RR RR7.14**: and the cancellation spelling. -/
+theorem restoreToReadyCancelled_lifecycle_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (restoreToReadyCancelled st tid).lifecycle = st.lifecycle :=
+  restoreToReadyStaging_lifecycle_eq st tid _
+
 -- ============================================================================
 -- WS-SM SM5.F.5 / SM5.F.6: per-core restore-to-ready + PIP recomputation
 -- ============================================================================
@@ -369,6 +374,11 @@ theorem resumeContext_releaseOnlyWrite (st : SystemState) (tid : SeLe4n.ThreadId
 theorem resumeContext_currentOnCore (st : SystemState) (tid : SeLe4n.ThreadId) (home c : CoreId) :
     (resumeContext st tid home).scheduler.currentOnCore c = st.scheduler.currentOnCore c :=
   (resumeContext_releaseOnlyWrite st tid home).currentOnCore c
+
+/-- ...and the machine. -/
+theorem resumeContext_machine (st : SystemState) (tid : SeLe4n.ThreadId) (home : CoreId) :
+    (resumeContext st tid home).machine = st.machine :=
+  (resumeContext_releaseOnlyWrite st tid home).machine
 
 /-- WS-ZA ZA6.33: **the cores whose replenish queue `resumeContext` writes** —
 its purge's (`SchedContextOps.purgeReplenishCores`) and the home it places the
@@ -769,6 +779,12 @@ theorem replyRecordsCaller_eq_true_iff (st : SystemState) (rid : SeLe4n.ReplyId)
   cases st.getReply? rid with
   | none => simp
   | some r => simp [Reply.caller]
+
+/-- The recorded-caller test is a function of the reply it reads. -/
+theorem replyRecordsCaller_congr {s1 s2 : SystemState} (rid : SeLe4n.ReplyId)
+    (tid : SeLe4n.ThreadId) (h : s2.getReply? rid = s1.getReply? rid) :
+    replyRecordsCaller s2 rid tid = replyRecordsCaller s1 rid tid := by
+  unfold replyRecordsCaller; rw [h]
 
 /-- **WS-RR RR7.22 (residual, remediation)**: the donation a cancelled caller is
 owed back, resolved from the pre-state.
@@ -1968,6 +1984,14 @@ plain teardown's. -/
       = (cancelIpcBlocking st victim tcb).getTcb? x :=
   (cancelIpcBlockingMigrated_agree victim tcb st).getTcb? x
 
+/-- ...and hence every home-core resolution. -/
+@[simp] theorem cancelIpcBlockingMigrated_determineTargetCore (victim : SeLe4n.ThreadId)
+    (tcb : TCB) (st : SystemState) (x : SeLe4n.ThreadId) :
+    determineTargetCore (cancelIpcBlockingMigrated victim tcb st) x
+      = determineTargetCore (cancelIpcBlocking st victim tcb) x := by
+  unfold determineTargetCore
+  rw [cancelIpcBlockingMigrated_getTcb?]
+
 /-- The migration moves replenishments between cores and nothing else, so the
 current thread of every core is the plain teardown's. -/
 @[simp] theorem cancelIpcBlockingMigrated_currentOnCore (victim : SeLe4n.ThreadId)
@@ -2143,6 +2167,14 @@ theorem descheduleUnboundHolder_onlyObjectsSchedulerDiffer (stPre stPost : Syste
   split
   · exact .refl _
   · exact descheduleAtPlacement_onlyObjectsSchedulerDiffer _ _
+
+/-- WS-UC UC3: ...and keeps the store's capacity. -/
+@[simp] theorem descheduleUnboundHolder_objects_capacity (stPre stPost : SystemState)
+    (victim : SeLe4n.ThreadId) (tcb : TCB) :
+    (descheduleUnboundHolder stPre stPost victim tcb).objects.capacity =
+      stPost.objects.capacity := by
+  unfold descheduleUnboundHolder
+  split <;> simp
 
 theorem descheduleUnboundHolder_objects_invExt (stPre stPost : SystemState)
     (victim : SeLe4n.ThreadId) (tcb : TCB) (hInv : stPost.objects.invExt) :
@@ -2388,6 +2420,17 @@ theorem cancelIpcBlockingReclaimed_getTcb? (victim : SeLe4n.ThreadId) (tcb : TCB
       = ((Lifecycle.Suspend.cancelIpcBlocking st victim tcb).getTcb? x).map TCB.withoutRunLinks := by
   rw [(cancelIpcBlockingReclaimed_objectsAgreeOffRunLinks victim tcb st).getTcb? x,
     cancelIpcBlockingMigrated_getTcb?]
+
+/-- **WS-RR RR8.12 (Cut 4)**: the reclaim's trigger fires only on a victim
+blocked **on its reply** — the arm gate of `cancelledCallerDonation?`, as a
+theorem rather than as a sentence in `suspendThreadOnCore`'s G4 comment. -/
+theorem cancelledCallerDonation?_blockedOnReply (st : SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (r : SeLe4n.SchedContextId × SeLe4n.ThreadId)
+    (h : Lifecycle.Suspend.cancelledCallerDonation? st tid tcb = some r) :
+    ∃ ep rt, tcb.ipcState = ThreadIpcState.blockedOnReply ep rt := by
+  obtain ⟨scId, holder⟩ := r
+  exact (Lifecycle.Suspend.cancelledCallerDonation?_eq_some h).1
 
 -- `v0.35.158`: `cancelHolderBlockedEndpoint?_isSome_blocked`,
 -- `cancelAbortedHolderWake?_some_decompose` and `cancelAbortedHolderWake?_ne_victim`
@@ -2773,35 +2816,6 @@ theorem resumeThread_eq_of_unschedulable (st : SystemState) (vtid : SeLe4n.Valid
       .ok (resumeContext (resumeThreadReady st vtid.val tcb).2 vtid.val bootCoreId) := by
   unfold resumeThread
   simp only [hT, hI, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, hS, Bool.not_false]
-
--- ============================================================================
--- AN9-D (DEF-C-M04 — RESOLVED): suspendThread atomicity under FFI bracket
--- ============================================================================
---
--- Pre-AN9-D, the inline H3-ATOMICITY annotation in `suspendThread` documented
--- the requirement that the G2→G3→G4→G5→G6 sequence run with interrupts
--- disabled, but no theorem formalised the obligation.  AN9-D closes the
--- gap by:
---
---   1. Defining `suspendThread_transientWindowInvariant` — a predicate
---      that holds at every observable moment after `suspendThread` returns
---      `.ok` and witnesses the post-condition the FFI bracket guarantees.
---   2. Defining `suspendThread_atomicity_precondition` — the FFI-supplied
---      `interruptsEnabled = false` shape that real-hardware callers
---      always discharge: the live suspend is the syscall `.tcbSuspend` arm,
---      whose trap handler runs with IRQs masked.
---   3. Proving `suspendThread_atomicity_under_ffi_bracket_default` (the
---      substantive form) which UNFOLDS `suspendThread` and proves
---      `.error .invalidArgument` is the result on the empty default
---      state — a real claim, not a tautology.  Composed with
---      `suspendThread_atomicity_precondition_default` (the boot-state
---      precondition discharge) and re-exported as
---      `suspendThread_default_rejects_with_invalidArgument`.
---
--- The live suspend is the syscall `.tcbSuspend` arm: its trap handler runs
--- with IRQs masked until exception return (`rust/sele4n-hal/src/trap.rs`),
--- inside the kernel-entry bracket, so callers from real hardware always
--- discharge the precondition.
 
 -- ============================================================================
 -- AN9-D (DEF-C-M04 — RESOLVED): suspendThread atomicity under FFI bracket

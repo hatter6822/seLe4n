@@ -247,6 +247,31 @@ private theorem pairwiseSortedBy_head_le_all
     · have := pairwiseSortedBy_head_le_all htail e hmem
       exact Nat.le_trans hle this
 
+theorem insertSorted_head_ge
+    {entries : List (SchedContextId × Nat)}
+    {scId : SchedContextId} {eligibleAt : Nat}
+    {lb : Nat} (hle : lb ≤ eligibleAt)
+    (hall : ∀ e ∈ entries, lb ≤ e.2) :
+    ∀ e ∈ ReplenishQueue.insertSorted entries scId eligibleAt, lb ≤ e.2 := by
+  induction entries with
+  | nil =>
+    intro e he
+    simp [ReplenishQueue.insertSorted] at he
+    exact he ▸ hle
+  | cons hd tail ih =>
+    intro e he
+    obtain ⟨hId, hTime⟩ := hd
+    simp [ReplenishQueue.insertSorted] at he
+    split at he
+    case isTrue _ =>
+      rcases List.mem_cons.mp he with heq | hmem
+      · exact heq ▸ hle
+      · exact hall e hmem
+    case isFalse _ =>
+      rcases List.mem_cons.mp he with heq | hmem
+      · exact heq ▸ (hall (hId, hTime) (List.mem_cons_self ..))
+      · exact ih (fun e' he' => hall e' (List.mem_cons_of_mem _ he')) e hmem
+
 private theorem insertSorted_head_time_ge
     {entries : List (SchedContextId × Nat)}
     {scId : SchedContextId} {eligibleAt : Nat}
@@ -351,10 +376,6 @@ theorem popDue_sizeConsistent {rq : ReplenishQueue} {currentTime : Nat}
   have hadd := splitDue_length_additive rq.entries currentTime
   rw [h]
   omega
-
--- ============================================================================
--- Z3-J: remove_preserves_sorted
--- ============================================================================
 
 -- ============================================================================
 -- Z3-J: remove_preserves_sorted

@@ -752,8 +752,48 @@ theorem untypedRetypePerformCode_eq (src dst : CSpaceAddr) (childId : SeLe4n.Obj
     | _ => false
   | none => false
 
+theorem untypedRetypeAdmittedCode_eq (st : SystemState) (src dst : CSpaceAddr)
+    (childId : SeLe4n.ObjId) (dom0 : SeLe4n.DomainId) (core0 : SeLe4n.Kernel.Concurrency.CoreId)
+    (asid0 : SeLe4n.ASID) (req : CarveRequest) :
+    untypedRetypeAdmittedCode st src dst childId req.kindWord req.sizeWord (req.asidWord asid0) =
+      untypedRetypeAdmittedAt st src dst childId req := by
+  conv => rhs; rw [← CarveRequest.ofWords_words dom0 core0 asid0 req]
+  unfold untypedRetypeAdmittedCode untypedRetypeAdmittedAt
+  simp only [← CarveRequest.heapAdmittedW_eq req.kindWord req.sizeWord (req.domainWord dom0)
+      (req.coreWord core0) (req.asidWord asid0),
+    ← CarveRequest.admissibleW_eq req.kindWord req.sizeWord (req.domainWord dom0)
+      (req.coreWord core0) (req.asidWord asid0),
+    ← CarveRequest.objectTypeW_eq req.kindWord req.sizeWord (req.domainWord dom0)
+      (req.coreWord core0) (req.asidWord asid0),
+    ← CarveRequest.sizeW_eq req.kindWord req.sizeWord (req.domainWord dom0)
+      (req.coreWord core0) (req.asidWord asid0)]
+
 /-- **`untypedRetypeRefusalWith` read off the request's words.** -/
 @[inline] def untypedRetypeRefusalCode (st : SystemState) (src dst : CSpaceAddr)
     (childId : SeLe4n.ObjId) (k n : Nat) (asid : SeLe4n.ASID) : KernelError :=
   untypedRetypeRefusalWith st src dst childId (CarveRequest.heapAdmittedW st k n)
     (CarveRequest.admissibleW st k asid) (CarveRequest.objectTypeW k) (CarveRequest.sizeW k n)
+
+theorem untypedRetypeRefusalCode_eq (st : SystemState) (src dst : CSpaceAddr)
+    (childId : SeLe4n.ObjId) (dom0 : SeLe4n.DomainId) (core0 : SeLe4n.Kernel.Concurrency.CoreId)
+    (asid0 : SeLe4n.ASID) (req : CarveRequest) :
+    untypedRetypeRefusalCode st src dst childId req.kindWord req.sizeWord (req.asidWord asid0) =
+      untypedRetypeRefusalWith st src dst childId (req.heapAdmitted st) (req.admissible st)
+        req.objectType req.size := by
+  conv => rhs; rw [← CarveRequest.ofWords_words dom0 core0 asid0 req]
+  unfold untypedRetypeRefusalCode
+  rw [CarveRequest.heapAdmittedW_eq req.kindWord req.sizeWord (req.domainWord dom0)
+      (req.coreWord core0) (req.asidWord asid0),
+    CarveRequest.admissibleW_eq req.kindWord req.sizeWord (req.domainWord dom0)
+      (req.coreWord core0) (req.asidWord asid0),
+    CarveRequest.objectTypeW_eq req.kindWord req.sizeWord (req.domainWord dom0)
+      (req.coreWord core0) (req.asidWord asid0),
+    CarveRequest.sizeW_eq req.kindWord req.sizeWord (req.domainWord dom0)
+      (req.coreWord core0) (req.asidWord asid0)]
+
+/-- The carve's heap check, read off the request's words. -/
+theorem CarveRequest.heapAdmittedW_words (st : SystemState) (dom0 : SeLe4n.DomainId)
+    (core0 : SeLe4n.Kernel.Concurrency.CoreId) (asid0 : SeLe4n.ASID) (req : CarveRequest) :
+    CarveRequest.heapAdmittedW st req.kindWord req.sizeWord = req.heapAdmitted st := by
+  rw [CarveRequest.heapAdmittedW_eq req.kindWord req.sizeWord (req.domainWord dom0)
+    (req.coreWord core0) (req.asidWord asid0), CarveRequest.ofWords_words]

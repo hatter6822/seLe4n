@@ -1396,12 +1396,6 @@ theorem applyReceiveRendezvousHandoff_confinedToCores (st stDon st' : SystemStat
 -- and 7 applied four times over.  The CONFINEMENT theorem stays here: it is an
 -- SM8.B claim about `observableSlotsConfinedToCores`, which is this module's.
 
--- **WS-RR RR8.12 Cut 8b (`v0.35.145`)**: `receiveLegPipHandoffWriteSet` moved to `Kernel/IPC/Operations/Donation.lean`, beside the
--- transition it describes.  A write set declared in a STAGED module is one the
--- production scheduler footprint cannot read, which is the layering rule Cuts 5
--- and 7 applied four times over.  The CONFINEMENT theorem stays here: it is an
--- SM8.B claim about `observableSlotsConfinedToCores`, which is this module's.
-
 /-- **WS-OD OD3.14**: the receive leg's hand-off writes only inside that set —
 nothing at all on the two identity arms, and the chain walk's own cores on the
 third. -/

@@ -13,22 +13,35 @@ syscall entry's invariant preservation.
   exposed decided.
 - **SX49.3, the re-audit.** 3,764 theorems deleted by SX46 (164), SX48
   (2,303) and SX49 (1,297), re-derived from git, each with its verdict in
-  the audit: 1,494 claims restored, with the 256 helpers they use; 2,009
-  helper lemmas (frame, step, rewrite, equality and local facts) left
-  deleted; 3 left deleted as implied by a kept theorem, the implication
-  elaborated (`mmioRead`'s, through the retired alias); 2 retired with the
-  deprecated `classifyMemoryRegion`.  Every restored claim builds against
-  today's definitions under `warningAsError`, none weakened.  Every theorem
-  left deleted was also checked against the code map at `c6bc92402`: the
-  map and the gate agree on all but four, each a textual resolution the
-  elaborator does not make.
+  the audit.  A first pass restored 1,494 claims and the 256 helpers they
+  use, but called a theorem a helper mostly because its conclusion was an
+  equation, so a second pass (D77) classified the 2,009 it left deleted by
+  a rule read off each elaborated statement: a theorem whose type names a
+  SeLe4n definition that is not Prop-valued (an operation, a model
+  function, a state field or another accessor) is a guarantee; one whose
+  SeLe4n constants are all Prop-valued relations is a helper.  In all:
+  3,299 claims restored, with the 267 helpers and stated-elsewhere
+  theorems they use; 171 helpers left deleted; 24 left deleted as stated
+  by a kept theorem, each implication elaborated; 1 vacuous
+  (`mapPage_wxCompliant`, its conclusion its own hypothesis); 2 retired
+  with the deprecated `classifyMemoryRegion`.  Among the restored:
+  `handleTimerInterrupt_incrementsTickCount`,
+  `decodeSyscallArgsFromState_reads_only_caller` and
+  `hwLookupPage_refines`.  Every restored theorem builds against today's
+  definitions under `warningAsError`, none weakened; 52 private ones are
+  made public so a census can name them.  The restore tool's doubled
+  section and comment headers (228, some from the first pass) are
+  removed.  Every theorem left deleted was checked against the code map at
+  `c6bc92402`: the map and the gate agree on all but two, `.of_eq`
+  shorthands the map resolves by text.
 - **`SeLe4n.Testing.KernelGuaranteeCensus`** (new, a Tier 1 target) roots
-  2,064 operation guarantees, grouped by subsystem: the restored claims and
+  3,774 operation guarantees, grouped by subsystem: the restored claims and
   the claims the pin file kept with a documentation or anchor reason.
-  `SeLe4n.Testing.SecurityTheoremCensus` gains 54 security results (351).
+  `SeLe4n.Testing.SecurityTheoremCensus` gains 149 security results (446)
+  and imports `SeLe4n.Platform.Exerciser` for the deployment policy's.
   Each census checks every entry is a theorem, listed once, resting on
   Lean's three axioms at most.  The pin file keeps the closed statements,
-  the kernel-image survivors and what a kept theorem names (1,018 to 281).
+  the kernel-image survivors and what a kept theorem names (1,018 to 274).
 - **The liveness gate decides nothing it cannot see.**  An unrooted or
   anchor-only theorem is reported as needing a census entry if it states a
   kernel guarantee, or a deletion with its reason, never as dead; no name
@@ -40,8 +53,11 @@ syscall entry's invariant preservation.
   The compiled-reach pin file regains the two match splitters of restored
   theorems that its pre-SX46 version pinned; the kernel image's reach is
   unchanged (4,225 declarations from 16 roots).
-- The prose rewrite (formerly SX49.2) is its own row, SX51, after the
-  duplicate copies; SX51–SX74 are renumbered SX52–SX75.
+- The prose rewrite (formerly SX49.2) is its own row after the duplicate
+  copies, and a new row after SX50, SX51, makes the code map's `called`
+  resolution match Lean's (dot shorthands by expected type, private
+  declarations distinct per module; D77, measured).  SX51–SX74 are
+  renumbered SX53–SX76: the prose rewrite is SX52.
 
 ## v0.37.80 — The unreferenced theorems deleted (WS-SX SX48)
 

@@ -170,10 +170,6 @@ theorem pipChainSchedFootprint_length (s : SystemState) (visited : List SeLe4n.T
 -- §2  Ordering and uniqueness
 -- ============================================================================
 
--- ============================================================================
--- §2  Ordering and uniqueness
--- ============================================================================
-
 /-- **WS-RR RR7.40**: a footprint key is either a visited thread's TCB lock or a
 home core's run-queue lock — the case analysis every ordering and uniqueness
 proof below runs. -/
@@ -265,14 +261,6 @@ theorem pipChainSchedFootprint_pairwise_le (s : SystemState) (visited : List SeL
 -- §3  The walk visits along the blocking graph
 -- ============================================================================
 
--- ============================================================================
--- §3  The walk visits along the blocking graph
--- ============================================================================
-
--- ============================================================================
--- §3  The walk visits along the blocking graph
--- ============================================================================
-
 /-- **WS-RR RR7.40**: the threads the cross-core PIP walk visits, at a given
 fuel.
 
@@ -302,6 +290,21 @@ def pipChainVisited (s : SystemState) (tid : SeLe4n.ThreadId) : Nat → List SeL
       (match blockingServer s tid with
        | some next => tid :: pipChainVisited s next n
        | none => [tid]) := rfl
+
+/-- **WS-RR RR7.40**: the walk visits at most one thread per unit of fuel — the
+bound that makes the footprint finite, and the reason `MAX_PIP_RETRIES` rather
+than `maxLockSetSize` is what bounds it. -/
+theorem pipChainVisited_length_le (s : SystemState) (tid : SeLe4n.ThreadId) (n : Nat) :
+    (pipChainVisited s tid n).length ≤ n := by
+  induction n generalizing tid with
+  | zero => exact Nat.le_refl 0
+  | succ m ih =>
+      rw [pipChainVisited_succ]
+      cases hb : blockingServer s tid with
+      | none => simp
+      | some next =>
+          simp only [List.length_cons]
+          exact Nat.succ_le_succ (ih next)
 
 -- ============================================================================
 -- §4  The walk's writes are inside the footprint

@@ -306,6 +306,17 @@ fail-closed (return `false` when the expected TCB / binding / condition is
 missing).
 -/
 
+/-- AN7-C: When `scheduler.current = none`, the check returns `true` by
+    construction (no current thread means no register-context obligation).
+    This is the ONE vacuous-true branch and is semantically correct: there is
+    no thread whose register file must match. -/
+theorem registerContextStableCheck_none_current
+    (st st' : SeLe4n.Model.SystemState)
+    (hNone : (st'.scheduler.currentOnCore bootCoreId) = none) :
+    registerContextStableCheck st st' = true := by
+  unfold registerContextStableCheck SystemState.getTcb?
+  rw [hNone]
+
 /-- AN7-C: Conversely, when the check passes, either there is no current
     thread OR the current thread's ObjId resolves to a TCB (every other
     variant causes the raw check to fall to the `| _ => false` branch). -/
@@ -333,6 +344,21 @@ theorem registerContextStableCheck_implies_tcb_present
       | .vspaceRoot _, _, hStable => simp at hStable
       | .untyped _, _, hStable => simp at hStable
       | .schedContext _, _, hStable => simp at hStable
+
+/-- AN7-C: Register-context conjunct soundness — when the check passes for a
+    TCB-present state, the post-state register file **is** the TCB's stored
+    context.  `RegisterFile`'s `BEq` is `DecidableEq`'s, so the check's
+    `==` decides equality. -/
+theorem registerContextStableCheck_register_match
+    (st st' : SeLe4n.Model.SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : SeLe4n.Model.TCB)
+    (hCur : (st'.scheduler.currentOnCore bootCoreId) = some tid)
+    (hObj : st'.objects[tid.toObjId]? = some (.tcb tcb))
+    (hStable : registerContextStableCheck st st' = true) :
+    st'.machine.regs = tcb.registerContext := by
+  unfold registerContextStableCheck SystemState.getTcb? at hStable
+  simp only [hCur, hObj, Bool.and_eq_true] at hStable
+  exact beq_iff_eq.mp hStable.1.1.1.1.1
 
 /-- AN7-C: Dequeue-on-dispatch conjunct — when the check passes the current
     thread is NOT on the boot core's run queue, read from its own run-queue
@@ -362,5 +388,47 @@ theorem registerContextStableCheck_timeSlice_positive
   simp only [hCur, hObj, Bool.and_eq_true] at hStable
   have h := hStable.1.1.1.2
   exact decide_eq_true_eq.mp h
+
+/-- AN7-C: IPC readiness conjunct — the dispatched TCB's IPC state is
+    `.ready` (not blocked on any send/receive/reply). -/
+theorem registerContextStableCheck_ipcReady
+    (st st' : SeLe4n.Model.SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : SeLe4n.Model.TCB)
+    (hCur : (st'.scheduler.currentOnCore bootCoreId) = some tid)
+    (hObj : st'.objects[tid.toObjId]? = some (.tcb tcb))
+    (hStable : registerContextStableCheck st st' = true) :
+    tcb.ipcState = .ready := by
+  unfold registerContextStableCheck SystemState.getTcb? at hStable
+  simp only [hCur, hObj, Bool.and_eq_true] at hStable
+  have h := hStable.1.1.2
+  exact beq_iff_eq.mp (by simpa using h)
+
+/-- AN7-C: EDF compatibility conjunct — the dispatched TCB's deadline is
+    zero (trivially earliest among any EDF ordering). -/
+theorem registerContextStableCheck_edfCompatible
+    (st st' : SeLe4n.Model.SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : SeLe4n.Model.TCB)
+    (hCur : (st'.scheduler.currentOnCore bootCoreId) = some tid)
+    (hObj : st'.objects[tid.toObjId]? = some (.tcb tcb))
+    (hStable : registerContextStableCheck st st' = true) :
+    tcb.deadline.toNat = 0 := by
+  unfold registerContextStableCheck SystemState.getTcb? at hStable
+  simp only [hCur, hObj, Bool.and_eq_true] at hStable
+  have h := hStable.1.2
+  exact beq_iff_eq.mp h
+
+/-- AN7-C: Budget sufficiency conjunct — the dispatched TCB's
+    `budgetSufficientCheck` passes.  Combined with AK9-E, this fails closed
+    on missing/wrong-variant SchedContext bindings. -/
+theorem registerContextStableCheck_budget_conjunct
+    (st st' : SeLe4n.Model.SystemState)
+    (tid : SeLe4n.ThreadId) (tcb : SeLe4n.Model.TCB)
+    (hCur : (st'.scheduler.currentOnCore bootCoreId) = some tid)
+    (hObj : st'.objects[tid.toObjId]? = some (.tcb tcb))
+    (hStable : registerContextStableCheck st st' = true) :
+    budgetSufficientCheck st' tcb = true := by
+  unfold registerContextStableCheck SystemState.getTcb? at hStable
+  simp only [hCur, hObj, Bool.and_eq_true] at hStable
+  exact hStable.2
 
 end SeLe4n.Platform.RPi5

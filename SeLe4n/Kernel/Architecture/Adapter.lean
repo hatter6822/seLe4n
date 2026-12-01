@@ -108,10 +108,6 @@ theorem adapterReadMemory_error_unsupportedBinding
 -- X1-F: Context-switch atomic operation
 -- ============================================================================
 
--- ============================================================================
--- X1-F: Context-switch atomic operation
--- ============================================================================
-
 /-- X1-F: Atomic context-switch state transformation. Atomically:
     1. Loads `newRegs` (the incoming thread's saved register context) into
        the machine register file

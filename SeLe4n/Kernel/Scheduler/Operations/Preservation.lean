@@ -156,6 +156,15 @@ private theorem chooseThread_preserves_currentThreadValid
   rcases chooseThread_preserves_state st st' next hStep with rfl
   simpa using hValid
 
+theorem chooseThread_preserves_currentThreadInActiveDomain
+    (st st' : SystemState)
+    (next : Option SeLe4n.ThreadId)
+    (hInv : currentThreadInActiveDomain st)
+    (hStep : chooseThread st = .ok (next, st')) :
+    currentThreadInActiveDomain st' := by
+  rcases chooseThread_preserves_state st st' next hStep with rfl
+  simpa using hInv
+
 /-- WS-H12b / AN5-B (SCH-M02): Helper — removing a thread from the run queue
 preserves `Nodup`. This predicate is a `private` run-queue implementation
 helper — NOT a public invariant-bundle component. Consumers of the
@@ -440,6 +449,28 @@ private theorem handleYield_preserves_currentThreadValid
         exact hObjInv
       | endpoint _ | notification _ | cnode _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
 
+theorem handleYield_preserves_currentThreadInActiveDomain
+    (st st' : SystemState)
+    (hObjInv : st.objects.invExt)
+    (hStep : handleYield st = .ok ((), st')) :
+    currentThreadInActiveDomain st' := by
+  unfold handleYield SystemState.getTcb? at hStep
+  cases hCur : (st.scheduler.currentOnCore bootCoreId) with
+  | none =>
+    -- V5-F: handleYield now returns .error .invalidArgument when current = none
+    simp only [hCur] at hStep; cases hStep
+  | some tid =>
+    simp only [hCur] at hStep
+    cases hObj : st.objects[tid.toObjId]? with
+    | none => simp [hObj] at hStep
+    | some obj =>
+      cases obj with
+      | tcb tcb =>
+        simp only [hObj] at hStep
+        apply schedule_preserves_currentThreadInActiveDomain _ st' _ hStep
+        exact hObjInv
+      | endpoint _ | notification _ | cnode _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+
 theorem chooseThread_preserves_schedulerInvariantBundle
     (st st' : SystemState)
     (next : Option SeLe4n.ThreadId)
@@ -582,11 +613,6 @@ theorem chooseThreadInDomain_preserves_state
     st' = st := by
   unfold chooseThreadInDomain at hStep
   exact chooseThread_preserves_state st st' next hStep
-
--- ============================================================================
--- WS-F4/F-03: timerTick preservation theorems
--- WS-H12b: Updated for re-enqueue on preemption.
--- ============================================================================
 
 -- ============================================================================
 -- WS-F4/F-03: timerTick preservation theorems
@@ -1553,6 +1579,46 @@ theorem timerTick_preserves_runnableThreadsAreTCBs
                 · simp [hEqId]
                 · simp [hEqId]; exact ⟨tcbT, hTcbT⟩
 
+/-- AK2-B helper: `saveOutgoingContext` modifies only ONE object at
+`outTid.toObjId` (updating its registerContext field). For any other ObjId,
+the lookup is literally unchanged. -/
+theorem saveOutgoingContext_preserves_lookup_of_ne
+    (st : SystemState) (oid : SeLe4n.ObjId)
+    (hNe : ∀ outTid, (st.scheduler.currentOnCore bootCoreId) = some outTid → outTid.toObjId ≠ oid)
+    (hObjInv : st.objects.invExt) :
+    (saveOutgoingContext st).objects[oid]? = st.objects[oid]? := by
+  unfold saveOutgoingContext
+  cases hCur : (st.scheduler.currentOnCore bootCoreId) with
+  | none => rfl
+  | some outTid =>
+      dsimp only
+      exact SystemState.updateTcb_objects_ne _ _ _ _ (hNe outTid hCur) hObjInv
+
+/-- AK2-B helper: `saveOutgoingContext` preserves SchedContext lookups.
+Used to discharge the SchedContext arm of the weak frame lemma. -/
+theorem saveOutgoingContext_preserves_schedContext_lookup
+    (st : SystemState) (scId : SchedContextId) (sc : SchedContext)
+    (hSc : st.objects[scId.toObjId]? = some (.schedContext sc))
+    (hObjInv : st.objects.invExt) :
+    (saveOutgoingContext st).objects[scId.toObjId]? = some (.schedContext sc) := by
+  unfold saveOutgoingContext
+  cases hCur : (st.scheduler.currentOnCore bootCoreId) with
+  | none => exact hSc
+  | some outTid =>
+      dsimp only
+      by_cases hEq : outTid.toObjId = scId.toObjId
+      · -- The rewrite fires only where the key holds a TCB, and this key holds
+        -- a SchedContext — so on this branch the update is the identity.
+        cases hOut : st.getTcb? outTid with
+        | none => rw [SystemState.updateTcb_eq_self_of_none hOut]; exact hSc
+        | some outTcb =>
+            exfalso
+            have hRaw := (SystemState.getTcb?_eq_some_iff st outTid outTcb).mp hOut
+            rw [hEq, hSc] at hRaw
+            cases hRaw
+      · rw [SystemState.updateTcb_objects_ne _ _ _ _ hEq hObjInv]
+        exact hSc
+
 /-- AK2-B: `saveOutgoingContext` preserves `effectiveBucketPriority` for any
 TCB — it only modifies the outgoing TCB's registerContext, which
 `effectiveBucketPriority` doesn't inspect.
@@ -1882,6 +1948,13 @@ private theorem saveOutgoingContext_preserves_domainSchedule
   cases (st.scheduler.currentOnCore bootCoreId) with
   | none => rfl
   | some outTid => dsimp only; rw [SystemState.updateTcb_scheduler]
+
+/-- X2-C: `restoreIncomingContext` preserves `domainSchedule`. -/
+theorem restoreIncomingContext_preserves_domainSchedule
+    (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (restoreIncomingContext st tid).scheduler.domainSchedule = st.scheduler.domainSchedule := by
+  unfold restoreIncomingContext SystemState.getTcb?
+  split <;> simp
 
 /-- X2-C: `chooseThread` preserves `domainSchedule`. -/
 private theorem chooseThread_preserves_domainSchedule
@@ -2743,6 +2816,49 @@ private theorem timerTick_preserves_contextMatchesCurrent
           simp only [contextMatchesCurrent, hCur, hRaw] at hInv
           simp only [tick]; exact beq_iff_eq.mp hInv
 
+/-- WS-H12c: Frame theorem for `contextMatchesCurrent`. If a state transition
+preserves `machine.regs`, `scheduler.current`, and the object at the current
+thread's ID, then `contextMatchesCurrent` is preserved. This is the primary
+mechanism for proving IPC and capability operations preserve the invariant:
+they never modify register context or machine registers. -/
+theorem contextMatchesCurrent_frame
+    (st st' : SystemState)
+    (hInv : contextMatchesCurrent st)
+    (hMachine : st'.machine.regs = st.machine.regs)
+    (hCurrent : (st'.scheduler.currentOnCore bootCoreId) = (st.scheduler.currentOnCore bootCoreId))
+    (hObjects : ∀ tid, (st.scheduler.currentOnCore bootCoreId) = some tid →
+      st'.objects[tid.toObjId]? = st.objects[tid.toObjId]?) :
+    contextMatchesCurrent st' := by
+  simp only [contextMatchesCurrent]
+  cases hCur : (st.scheduler.currentOnCore bootCoreId) with
+  | none =>
+    have : (st'.scheduler.currentOnCore bootCoreId) = none := by rw [hCurrent, hCur]
+    simp [this]
+  | some tid =>
+    have hCur' : (st'.scheduler.currentOnCore bootCoreId) = some tid := by rw [hCurrent, hCur]
+    have hObjEq := hObjects tid hCur
+    -- Extract the content of hInv before simp modifies it
+    simp only [contextMatchesCurrent, hCur] at hInv
+    simp only [hCur']
+    rw [hObjEq]
+    cases hObj : st.objects[tid.toObjId]? with
+    | none => simp
+    | some obj =>
+      cases obj with
+      | tcb tcb =>
+        simp only [hObj] at hInv
+        simp only
+        rw [hMachine]; exact hInv
+      | _ => simp
+
+-- ============================================================================
+-- R6-D: schedulerPriorityMatch preservation lemmas
+-- ============================================================================
+
+-- ============================================================================
+-- R6-D: schedulerPriorityMatch preservation lemmas (schedule, handleYield, timerTick)
+-- ============================================================================
+
 -- ============================================================================
 -- R6-D: schedulerPriorityMatch preservation lemmas
 -- ============================================================================
@@ -3169,6 +3285,26 @@ theorem scheduleDomain_preserves_schedulerInvariantBundleFull
 -- object and machine timer. The scheduler's runQueue, replenishQueue, and all
 -- SchedContext objects are unchanged (frame reasoning).
 
+/-- Z4-Q1: `timerTickBudget` unbound non-preempt preserves scheduler fields. -/
+theorem timerTickBudget_unbound_nopreempt_scheduler_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB) (st' : SystemState)
+    (hUnbound : tcb.schedContextBinding = .unbound)
+    (hNotExpired : ¬(tcb.timeSlice ≤ 1)) (hTcb : st.getTcb? tid = some tcb)
+    (hStep : timerTickBudget st tid tcb hTcb = .ok (st', false)) :
+    st'.scheduler = st.scheduler := by
+  simp [timerTickBudget, hUnbound, hNotExpired, SystemState.rewriteObject] at hStep
+  cases hStep; rfl
+
+/-- Z4-Q2: `timerTickBudget` unbound preempt preserves replenishQueue. -/
+theorem timerTickBudget_unbound_preempt_replenishQueue_eq
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB) (st' : SystemState)
+    (hUnbound : tcb.schedContextBinding = .unbound)
+    (hExpired : tcb.timeSlice ≤ 1) (hTcb : st.getTcb? tid = some tcb)
+    (hStep : timerTickBudget st tid tcb hTcb = .ok (st', true)) :
+    (st'.scheduler.replenishQueueOnCore bootCoreId) = (st.scheduler.replenishQueueOnCore bootCoreId) := by
+  simp [timerTickBudget, hUnbound, hExpired, SystemState.rewriteObject] at hStep
+  cases hStep; rfl
+
 -- Z4-R: Replenishment queue preservation.
 
 /-- Z4-R1: `popDueReplenishments` returns a sorted queue (prefix removal
@@ -3211,7 +3347,14 @@ theorem refillSchedContext_noop
 
 -- Z4-Q1 (substantive): Budget decrement preserves positivity.
 
--- Z4-Q1 (substantive): Budget decrement preserves positivity.
+/-- Z4-Q2 (substantive): a tick that does not use the head up
+(`SchedContext.tickExhausts`) leaves the SchedContext with `budgetRemaining > 0`
+(WS-ZA ZA6.4: the charge is seL4-MCS's `refill_budget_check`).  Proves the CBS
+budget accounting maintains the `budgetPositive` invariant through normal ticks. -/
+theorem chargeBudget_positive_of_not_exhausted (sc : SchedContext) (start now : Nat)
+    (h : sc.tickExhausts start = false) :
+    (sc.chargeBudget start 1 now).budgetRemaining.val > 0 :=
+  sc.chargeBudget_tick_pos start now h
 
 -- Z4-S1 (substantive): Unbound timerTickBudget preserves scheduler structure.
 
@@ -3247,8 +3390,6 @@ theorem timerTickBudget_unbound_preempt_objects_key
   simp only at hfst
   subst hfst
   exact ⟨_, rfl⟩
-
--- Z4-S2 (substantive): the charge preserves per-SchedContext well-formedness.
 
 -- Z4-S2 (substantive): the charge preserves per-SchedContext well-formedness.
 
@@ -3290,8 +3431,6 @@ theorem budgetPositive_subset
           | none => True
       | none => True :=
   fun tid' hMem' _ => hBp tid' hMem'
-
--- Z4-U: Backward compatibility and yield preservation.
 
 -- Z4-U: Backward compatibility and yield preservation.
 /-- Z4-U1: `effectiveSchedParams_unbound` — unbound threads resolve to TCB

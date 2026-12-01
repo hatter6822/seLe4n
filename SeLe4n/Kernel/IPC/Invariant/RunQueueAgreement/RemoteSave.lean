@@ -105,6 +105,29 @@ theorem saveCapturedSyscallFrame_saves_resident (st : SystemState) (d : CoreId)
   rw [Architecture.saveTrapFrameOnCore_of_idle st d _ hCur]
   exact Architecture.saveVacatedFrameOnCore_saves st d _ _ t tcb hEl0 hCur hRes hTcb hInv
 
+/-- The per-core entries' raw-id form of the save. -/
+theorem saveCapturedTrapFrameAt_saves_resident (st : SystemState) (coreId : UInt64) (d : CoreId)
+    (hd : Concurrency.coreIdOfUInt64? coreId = some d)
+    (ic : Architecture.InFlightContext) (t : SeLe4n.ThreadId) (tcb : TCB)
+    (hEl0 : Architecture.trapFromEl0 ic.snapshot = true)
+    (hCur : st.scheduler.currentOnCore d = none) (hRes : st.machine.residentOnCore d = some t)
+    (hTcb : st.getTcb? t = some tcb) (hInv : st.objects.invExt) :
+    (Concurrency.saveCapturedTrapFrameAt st coreId (some ic)).getTcb? t =
+      some { tcb with registerContext := ic.snapshot } := by
+  simp only [Concurrency.saveCapturedTrapFrameAt, hd]
+  exact saveCapturedTrapFrame_saves_resident st d ic t tcb hEl0 hCur hRes hTcb hInv
+
+theorem saveCapturedSyscallFrameAt_saves_resident (st : SystemState) (coreId : UInt64)
+    (d : CoreId) (hd : Concurrency.coreIdOfUInt64? coreId = some d)
+    (ic : Architecture.InFlightContext) (t : SeLe4n.ThreadId) (tcb : TCB)
+    (hEl0 : Architecture.trapFromEl0 ic.snapshot = true)
+    (hCur : st.scheduler.currentOnCore d = none) (hRes : st.machine.residentOnCore d = some t)
+    (hTcb : st.getTcb? t = some tcb) (hInv : st.objects.invExt) :
+    (Concurrency.saveCapturedSyscallFrameAt st coreId (some ic)).getTcb? t =
+      some { tcb with registerContext := Architecture.restartAtSvc ic.snapshot } := by
+  simp only [Concurrency.saveCapturedSyscallFrameAt, hd]
+  exact saveCapturedSyscallFrame_saves_resident st d ic t tcb hEl0 hCur hRes hTcb hInv
+
 /-! ### The target's tail: it holds no registers but its current thread's -/
 
 /-- **Core `c` holds no thread's live registers but its current thread's**:

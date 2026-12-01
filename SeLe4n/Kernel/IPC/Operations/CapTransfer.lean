@@ -564,6 +564,17 @@ theorem ipcUnwrapCaps_ntfn_backward (caps : Array TransferCap)
   ipcUnwrapCaps_nonCNode_backward _ _ _ _ _ _ _ oid (by intro _ e; cases e) (by intro _ e; cases e) hN'
     hObjInv h
 
+/-- A post-state scheduling context was there before. -/
+theorem ipcUnwrapCaps_schedContext_backward (caps : Array TransferCap)
+    (endpointId : Option SeLe4n.ObjId) (rtcb : TCB) (slot? : Option CSpaceAddr)
+    (st st' : SystemState) (summary : CapTransferSummary) (oid : SeLe4n.ObjId)
+    (sc : SchedContext) (hObjInv : st.objects.invExt)
+    (h : ipcUnwrapCaps caps endpointId rtcb slot? st = .ok (summary, st'))
+    (hS' : st'.objects[oid]? = some (.schedContext sc)) :
+    st.objects[oid]? = some (.schedContext sc) :=
+  ipcUnwrapCaps_nonCNode_backward _ _ _ _ _ _ _ oid (by intro _ e; cases e) (by intro _ e; cases e) hS'
+    hObjInv h
+
 /-- A post-state reply object was there before. -/
 theorem ipcUnwrapCaps_reply_backward (caps : Array TransferCap)
     (endpointId : Option SeLe4n.ObjId) (rtcb : TCB) (slot? : Option CSpaceAddr)

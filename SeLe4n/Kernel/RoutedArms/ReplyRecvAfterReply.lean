@@ -134,6 +134,25 @@ theorem replyRecvReceiveEndpoint_callerGate (ctx : LabelingContext)
       · rw [if_neg hR, if_neg hR]
         rfl
 
+/-- Where the receive's endpoint is refused on the entry state, the after-reply
+route runs exactly where the reply answers. -/
+theorem replyRecvRefusedOnEntry?_isSome_of_refused {ctx : LabelingContext}
+    {decoded : SyscallDecodeResult} {tid : SeLe4n.ThreadId} {tcb : TCB} {st : SystemState}
+    (hT : st.getObject? tid.toObjId = some (.tcb tcb)) {e : KernelError}
+    (hE : replyRecvReceiveEndpoint ctx (replyRecvCallerGate decoded tid tcb) tid st = .error e) :
+    (replyRecvRefusedOnEntry? ctx decoded tid st).isSome =
+      (replyRecvAnsweringReply? ctx (replyRecvCallerGate decoded tid tcb) decoded tid st).isSome := by
+  unfold replyRecvRefusedOnEntry?
+  rw [hT]
+  dsimp only
+  cases replyRecvAnsweringReply? ctx (replyRecvCallerGate decoded tid tcb) decoded tid st with
+  | none => rfl
+  | some q =>
+    obtain ⟨rid, c, b, g⟩ := q
+    dsimp only
+    rw [hE]
+    rfl
+
 /-- Where the receive's endpoint passes on the entry state, the after-reply
 route does not run. -/
 theorem replyRecvRefusedOnEntry?_of_ok {ctx : LabelingContext}

@@ -67,6 +67,24 @@ theorem ensureRunnable_scheduler_current
       · rfl
     · rfl
 
+theorem ensureRunnable_mem_self
+    (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hTcb : ∃ tcb, st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hAdm : st.runEnqueueAdmits bootCoreId tid = true) :
+    (ensureRunnable st tid).queuedOn bootCoreId tid = true := by
+  obtain ⟨tcb, hTcb⟩ := hTcb
+  -- AN10-B: post-migration `ensureRunnable` reads via `getTcb?`; bridge
+  -- from the raw lookup hypothesis via the iff lemma.
+  have hTcbTyped : st.getTcb? tid = some tcb :=
+    (SystemState.getTcb?_eq_some_iff st tid tcb).mpr hTcb
+  unfold ensureRunnable
+  split
+  · assumption
+  · simp only [hTcbTyped]
+    show (st.runEnqueueAdmitted bootCoreId tid tcb.boostedPriority).queuedOn bootCoreId tid = true
+    rw [SystemState.runEnqueueAdmitted_queuedOn, if_pos rfl, hTcbTyped]
+    simp
+
 theorem ensureRunnable_mem_old
     (st : SystemState) (tid x : SeLe4n.ThreadId)
     (hMem : x ∈ (st.scheduler.runQueueOnCore bootCoreId)) :
@@ -122,6 +140,48 @@ theorem ensureRunnable_nodup
 theorem threadId_toObjId_injective {a b : SeLe4n.ThreadId}
     (h : a.toObjId = b.toObjId) : a = b :=
   SeLe4n.ThreadId.toObjId_injective a b h
+
+/-- AK1-E (I-M03): `ensureRunnable` inserts `tid` at its PIP-effective
+    priority — i.e., `tcb.boostedPriority`, which is
+    `max tcb.priority (tcb.pipBoost.getD 0)`. For threads without a PIP
+    boost this equals `tcb.priority`; for PIP-boosted threads it uses
+    the boosted priority. This is the operational witness that wake
+    paths (notification signal, endpoint rendezvous, reply wake) honor
+    priority inheritance — matching the AI3-A pattern for
+    yield/timer/switch. -/
+theorem ensureRunnable_inserts_at_effective_priority
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hNotQ : st.queuedOn bootCoreId tid = false)
+    (hTcb : st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hAdm : st.runEnqueueAdmits bootCoreId tid = true) :
+    ((ensureRunnable st tid).scheduler.runQueueOnCore bootCoreId) =
+      (st.scheduler.runQueueOnCore bootCoreId).insert tid tcb.boostedPriority := by
+  -- AN10-B: post-migration `ensureRunnable` reads via `getTcb?`.
+  have hTcbTyped : st.getTcb? tid = some tcb :=
+    (SystemState.getTcb?_eq_some_iff st tid tcb).mpr hTcb
+  unfold ensureRunnable
+  rw [if_neg (by simp [hNotQ])]
+  simp only [hTcbTyped, hAdm, if_true, SchedulerState.markReschedulePendingOnCore_runQueueOnCore, SystemState.runEnqueueAdmitted_scheduler, SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
+
+/-- AK1-E (I-M03): PIP-boosted threads are inserted at their boosted
+    priority (not their base priority) when awakened via `ensureRunnable`.
+    This is the corollary of `ensureRunnable_inserts_at_effective_priority`
+    specialised to the case where `tcb.pipBoost = some boost ∧ tcb.priority < boost`. -/
+theorem ensureRunnable_honors_pipBoost
+    (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hNotQ : st.queuedOn bootCoreId tid = false)
+    (hTcb : st.objects[tid.toObjId]? = some (.tcb tcb))
+    (hAdm : st.runEnqueueAdmits bootCoreId tid = true)
+    (boost : SeLe4n.Priority)
+    (hBoost : tcb.pipBoost = some boost) :
+    ((ensureRunnable st tid).scheduler.runQueueOnCore bootCoreId) =
+      (st.scheduler.runQueueOnCore bootCoreId).insert tid ⟨Nat.max tcb.priority.val boost.val⟩ := by
+  rw [ensureRunnable_inserts_at_effective_priority st tid tcb hNotQ hTcb hAdm]
+  congr 1
+  -- Since `v0.35.28` the reading goes through `TCB.boostedPriority` and
+  -- `Priority.raisedBy`, both transparent to `simp`, so the boost hypothesis
+  -- reduces it exactly as `rw [hBoost]` reduced the inline `match`.
+  simp [hBoost]
 
 /-- WS-E3/H-09: If `storeTcbIpcState st tid ipc` succeeds and the post-state has a TCB
     at `tid.toObjId`, then that TCB has `ipcState = ipc`. Covers both the case where
@@ -221,14 +281,6 @@ theorem storeTcbIpcState_tcb_exists_at_target
 -- ============================================================================
 -- WS-F1: Supporting lemmas for storeTcbIpcStateAndMessage / storeTcbPendingMessage
 -- ============================================================================
-
--- WS-RR RR3.5: `storeTcbIpcStateAndMessage_preserves_objects_ne` and
--- `storeTcbIpcStateAndMessage_preserves_notification` moved UP to
--- `IPC/Operations/Endpoint.lean`, beside their `storeTcbIpcState` twins.
--- `notificationWait`'s block path now clears `pendingMessage` atomically with
--- the block, so `Endpoint.lean` itself needs the frames and cannot reach a
--- module that imports it.  Every consumer here resolves them through that
--- import unchanged.
 
 -- WS-RR RR3.5: `storeTcbIpcStateAndMessage_preserves_objects_ne` and
 -- `storeTcbIpcStateAndMessage_preserves_notification` moved UP to
@@ -466,6 +518,16 @@ theorem storeTcbSignalWoken_tcb_exists_at_target
   obtain ⟨t0, _, _, hAt, _⟩ := modifyTcb_objects hObjInv hStep
   exact ⟨_, hAt⟩
 
+/-- The thread a signal wakes is stored `.ready` (`TCB.signalBoundWoken`). -/
+theorem storeTcbSignalBoundWoken_ipcState_eq
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (badge : SeLe4n.Badge)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbSignalBoundWoken st tid badge = .ok st')
+    (tcb : TCB) (hTcb : st'.objects[tid.toObjId]? = some (.tcb tcb)) :
+    tcb.ipcState = .ready := by
+  obtain ⟨t0, _, _, hAt, _⟩ := modifyTcb_objects hObjInv hStep
+  rw [hAt] at hTcb; cases hTcb; rfl
+
 /-- The thread a signal wakes is still a TCB after its store. -/
 theorem storeTcbSignalBoundWoken_tcb_exists_at_target
     (st st' : SystemState) (tid : SeLe4n.ThreadId) (badge : SeLe4n.Badge)
@@ -506,6 +568,14 @@ theorem storeTcbPendingMessage_preserves_objects_ne
     st'.objects[oid]? = st.objects[oid]? :=
   modifyTcb_preserves_objects_ne oid hNe hObjInv hStep
 
+/-- WS-F1: `storeTcbPendingMessage` does not modify the scheduler. -/
+theorem storeTcbPendingMessage_scheduler_eq
+    (st st' : SystemState) (tid : SeLe4n.ThreadId)
+    (msg : Option IpcMessage)
+    (hStep : storeTcbPendingMessage st tid msg = .ok st') :
+    st'.scheduler = st.scheduler :=
+  modifyTcb_scheduler_eq hStep
+
 /-- WS-F1: `storeTcbPendingMessage` preserves endpoint objects. -/
 theorem storeTcbPendingMessage_preserves_endpoint
     (st st' : SystemState) (tid : SeLe4n.ThreadId)
@@ -519,6 +589,38 @@ theorem storeTcbPendingMessage_preserves_endpoint
     have hLookup : lookupTcb st tid = none := by unfold lookupTcb SystemState.getTcb?; simp [hEp]
     simp [hLookup] at hStep
   · rw [storeTcbPendingMessage_preserves_objects_ne st st' tid msg epId hEq hObjInv hStep]; exact hEp
+
+/-- WS-F1: Backward endpoint preservation for `storeTcbPendingMessage`. -/
+theorem storeTcbPendingMessage_endpoint_backward
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (msg : Option IpcMessage)
+    (oid : SeLe4n.ObjId) (ep : Endpoint)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbPendingMessage st tid msg = .ok st')
+    (hEp : st'.objects[oid]? = some (.endpoint ep)) :
+    st.objects[oid]? = some (.endpoint ep) := by
+  by_cases hEq : oid = tid.toObjId
+  · subst hEq; unfold storeTcbPendingMessage modifyTcb at hStep
+    cases hLookup : lookupTcb st tid with
+    | none => simp [hLookup] at hStep
+    | some tcb =>
+      simp only [hLookup] at hStep
+      cases hStore : storeObject tid.toObjId (.tcb { tcb with pendingMessage := msg }) st with
+      | error e => simp [hStore] at hStep
+      | ok pair =>
+        simp only [hStore] at hStep
+        have := Except.ok.inj hStep; subst this
+        rw [storeObject_objects_eq' st tid.toObjId _ pair hObjInv hStore] at hEp; cases hEp
+  · rw [storeTcbPendingMessage_preserves_objects_ne st st' tid msg oid hEq hObjInv hStep] at hEp; exact hEp
+
+/-- WS-F1: Backward notification preservation for `storeTcbPendingMessage`. -/
+theorem storeTcbPendingMessage_notification_backward
+    (st st' : SystemState) (tid : SeLe4n.ThreadId) (msg : Option IpcMessage)
+    (oid : SeLe4n.ObjId) (ntfn : Notification)
+    (hObjInv : st.objects.invExt)
+    (hStep : storeTcbPendingMessage st tid msg = .ok st')
+    (hNtfn : st'.objects[oid]? = some (.notification ntfn)) :
+    st.objects[oid]? = some (.notification ntfn) :=
+  modifyTcb_notification_backward oid ntfn hObjInv hStep hNtfn
 
 /-- AK1-D: storeTcbIpcStateAndMessage forward-preserves TCB existence.
     Mirrors `storeTcbPendingMessage_tcb_forward`: a TCB at any `oid` in the
@@ -589,10 +691,6 @@ theorem storeTcbPendingMessage_tcb_ipcState_backward
         exact ⟨origTcb, hEq ▸ lookupTcb_some_objects st tid origTcb hLookup, rfl⟩
   · rw [storeTcbPendingMessage_preserves_objects_ne st st' tid msg anyTid.toObjId hEq hObjInv hStep] at hTcb'
     exact ⟨tcb', hTcb', rfl⟩
-
--- ============================================================================
--- Objects invariant preservation for TCB store operations
--- ============================================================================
 
 -- ============================================================================
 -- Objects invariant preservation for TCB store operations
@@ -744,5 +842,63 @@ theorem donateSchedContext_ok_server_donated
 -- ============================================================================
 -- AK1-E (I-M03): notificationSignal respects PIP boost
 -- ============================================================================
+
+/-- AK1-E (I-M03 / MEDIUM): When `notificationSignal` successfully wakes a
+    queued waiter, that waiter is queued on the boot core in the post-state:
+    its own run-queue links place it there (WS-ZA ZA4.5).
+    Combined with `ensureRunnable_inserts_at_effective_priority`, this
+    ensures the waiter is inserted at its PIP-effective priority — i.e.,
+    `tcb.boostedPriority`. This is the correctness witness
+    that the notification wake path does not regress a PIP-boosted
+    server to its base priority bucket until the next scheduler tick,
+    matching the AI3-A fix pattern for yield/timer/switch. -/
+theorem notificationSignal_respects_pipBoost
+    (notificationId : SeLe4n.ObjId) (badge : SeLe4n.Badge)
+    (st st' : SystemState)
+    (waiter : SeLe4n.ThreadId)
+    (ntfn : Notification)
+    (hObjInv : st.objects.invExt)
+    (hNtfn : st.objects[notificationId]? = some (.notification ntfn))
+    (hHead : ntfn.waitHead = some waiter)
+    (hAdm : st.runEnqueueAdmits bootCoreId waiter = true)
+    (hStep : notificationSignal notificationId badge st = .ok ((), st')) :
+    st'.queuedOn bootCoreId waiter = true := by
+  -- The transition reads through the kind-agnostic accessor; this proof works
+  -- in store terms, so it is unfolded once here.
+  unfold notificationSignal SystemState.getObject? at hStep
+  simp only [hNtfn, hHead] at hStep
+  split at hStep
+  · cases hStep
+  · next st1 hStore =>
+    split at hStep
+    · cases hStep
+    · next st3 hMsg =>
+      simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
+      obtain ⟨_, rfl⟩ := hStep
+      -- storeTcbIpcStateAndMessage .ok ⇒ the waiter's key holds a TCB after it.
+      obtain ⟨tcb, hLk, hS⟩ := modifyTcb_ok_decompose hMsg
+      have hInv1 := storeObject_preserves_objects_invExt st st1 _ _ hObjInv hStore
+      have h3 := storeObject_objects_eq st1 st3 waiter.toObjId _ hInv1 hS
+      -- The pop's link writes rewrite the waiter's notification links only.
+      have hR := detachNtfnHead_linksRewritten st3 waiter (ntfnSuccessor? st waiter)
+        (storeObject_preserves_objects_invExt _ _ _ _ hInv1 hS)
+      obtain ⟨t4, h4, ⟨np, nn, hT4⟩⟩ := hR.tcb_fwd h3
+      refine ensureRunnable_mem_self _ _ ⟨_, h4⟩ ?_
+      -- Admission reads only the waiter's placement code, which neither store
+      -- changes: the notification store is at another key (the waiter's key
+      -- holds a TCB in `st1`), and the waiter store rewrites its IPC fields.
+      have h1 := lookupTcb_some_objects st1 waiter tcb hLk
+      have hNe : waiter.toObjId ≠ notificationId := by
+        intro hEq
+        have h1' := h1
+        rw [hEq, storeObject_objects_eq st st1 notificationId _ hObjInv hStore] at h1'
+        cases h1'
+      have h0 : st.objects[waiter.toObjId]? = some (.tcb tcb) := by
+        rw [← storeObject_objects_ne st st1 notificationId waiter.toObjId _ hNe hObjInv hStore]
+        exact h1
+      unfold SystemState.runEnqueueAdmits SystemState.runLinksAdmit at hAdm ⊢
+      rw [(SystemState.getTcb?_eq_some_iff _ _ _).mpr h0] at hAdm
+      rw [(SystemState.getTcb?_eq_some_iff _ _ _).mpr h4, hT4]
+      exact hAdm
 
 end SeLe4n.Kernel

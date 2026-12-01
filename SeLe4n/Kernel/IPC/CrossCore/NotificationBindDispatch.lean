@@ -331,6 +331,43 @@ theorem notificationLabelsCoherent_entry {st : SystemState} {ctx : LabelingConte
   SeLe4n.Kernel.RobinHood.RHTable.fold_and_true_of_get? st.objects
     (notificationEntryLabelsCoherent ctx) h hObj
 
+/-- What coherence says of a stored notification. -/
+theorem notificationLabelsCoherent_notification {st : SystemState} {ctx : LabelingContext}
+    (h : notificationLabelsCoherent st ctx = true) {nid : SeLe4n.ObjId} {ntfn : Notification}
+    (hN : st.getNotification? nid = some ntfn) :
+    (∀ t, ntfn.boundTCB = some t → notificationFlowGate ctx nid t = true) ∧
+      (∀ t, ntfn.waitHead = some t → notificationFlowGate ctx nid t = true) ∧
+      (∀ t, ntfn.waitTail = some t → notificationFlowGate ctx nid t = true) := by
+  have hObj : st.objects[nid]? = some (.notification ntfn) := by
+    unfold SystemState.getNotification? at hN
+    split at hN
+    · next hEq => cases hN; exact hEq
+    · cases hN
+  have hE := notificationLabelsCoherent_entry h hObj
+  simp only [notificationEntryLabelsCoherent, Bool.and_eq_true, Option.all_eq_true] at hE
+  obtain ⟨⟨hB, hH⟩, hT⟩ := hE
+  exact ⟨fun t ht => hB t ht, fun t ht => hH t ht, fun t ht => hT t ht⟩
+
+/-- What coherence says of a thread blocked on a notification: it meets the
+notification, and so does each of its queue neighbours. -/
+theorem notificationLabelsCoherent_blocked {st : SystemState} {ctx : LabelingContext}
+    (h : notificationLabelsCoherent st ctx = true) {tid : SeLe4n.ThreadId} {tcb : TCB}
+    {nid : SeLe4n.ObjId} (hT : st.getTcb? tid = some tcb)
+    (hIpc : tcb.ipcState = .blockedOnNotification nid) :
+    notificationFlowGate ctx nid tid = true ∧
+      (∀ u, tcb.ntfnPrev = some u → notificationFlowGate ctx nid u = true) ∧
+      (∀ u, tcb.ntfnNext = some u → notificationFlowGate ctx nid u = true) := by
+  have hObj : st.objects[tid.toObjId]? = some (.tcb tcb) := by
+    unfold SystemState.getTcb? at hT
+    split at hT
+    · next hEq => cases hT; exact hEq
+    · cases hT
+  have hE := notificationLabelsCoherent_entry h hObj
+  simp only [notificationEntryLabelsCoherent, hIpc, Bool.and_eq_true,
+    Option.all_eq_true] at hE
+  obtain ⟨⟨hSelf, hP⟩, hN⟩ := hE
+  exact ⟨hSelf, fun u hu => hP u hu, fun u hu => hN u hu⟩
+
 -- ============================================================================
 -- Notification label agreement: the label part of coherence, carried per entry
 -- ============================================================================

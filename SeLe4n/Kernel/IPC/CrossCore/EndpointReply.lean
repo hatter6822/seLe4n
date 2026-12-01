@@ -415,6 +415,13 @@ theorem preReceiveReturnMigration_releaseOnlyWrite (st stClean : SystemState)
     (preReceiveReturnMigration st stClean receiver).machine = stClean.machine := by
   unfold preReceiveReturnMigration; split <;> simp
 
+/-- The migration writes only replenish-queue slots: every run queue is untouched. -/
+@[simp] theorem preReceiveReturnMigration_runQueueOnCore (st stClean : SystemState)
+    (receiver : SeLe4n.ThreadId) (c : CoreId) :
+    (preReceiveReturnMigration st stClean receiver).scheduler.runQueueOnCore c
+      = stClean.scheduler.runQueueOnCore c := by
+  unfold preReceiveReturnMigration; split <;> simp
+
 /-- ...and every current slot. -/
 @[simp] theorem preReceiveReturnMigration_currentOnCore (st stClean : SystemState)
     (receiver : SeLe4n.ThreadId) (c : CoreId) :
@@ -424,6 +431,27 @@ theorem preReceiveReturnMigration_releaseOnlyWrite (st stClean : SystemState)
   split
   · exact (migrateSchedContextReplenishment_runQueue_current_eq _ _ _ _ c).2
   · rfl
+
+/-- The migration frames every TCB resolution. -/
+theorem preReceiveReturnMigration_getTcb? (st stClean : SystemState)
+    (receiver x : SeLe4n.ThreadId) :
+    (preReceiveReturnMigration st stClean receiver).getTcb? x = stClean.getTcb? x :=
+  (preReceiveReturnMigration_agree st stClean receiver).getTcb? x
+
+/-- ...every SchedContext resolution off its release fields... -/
+theorem preReceiveReturnMigration_getSchedContext? (st stClean : SystemState)
+    (receiver : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId) :
+    ((preReceiveReturnMigration st stClean receiver).getSchedContext? scId).map
+        SchedContext.withoutRelease
+      = (stClean.getSchedContext? scId).map SchedContext.withoutRelease :=
+  (preReceiveReturnMigration_agree st stClean receiver).getSchedContext? scId
+
+/-- ...and every thread's home core. -/
+theorem preReceiveReturnMigration_determineTargetCore (st stClean : SystemState)
+    (receiver x : SeLe4n.ThreadId) :
+    determineTargetCore (preReceiveReturnMigration st stClean receiver) x
+      = determineTargetCore stClean x := by
+  unfold determineTargetCore; rw [preReceiveReturnMigration_getTcb?]
 
 /-- The migration keeps the object store well-formed. -/
 theorem preReceiveReturnMigration_preserves_objects_invExt (st stClean : SystemState)
@@ -539,6 +567,16 @@ theorem cleanupPreReceiveDonationMigrated_objects_capacity_le (st st' : SystemSt
   split
   · exact Nat.le_trans hK (migrateSchedContextReplenishment_releaseOnlyWrite _ _ _ _).objectsCapacity
   · exact hK
+
+/-- The migrated cleanup writes no run queue: the pop writes objects alone and the
+migration writes replenish queues alone. -/
+theorem cleanupPreReceiveDonationMigrated_runQueueOnCore (st st' : SystemState)
+    (receiver : SeLe4n.ThreadId)
+    (h : cleanupPreReceiveDonationMigrated st receiver = .ok st') (c : CoreId) :
+    st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c := by
+  obtain ⟨stClean, hC, rfl⟩ := cleanupPreReceiveDonationMigrated_ok_decompose h
+  rw [preReceiveReturnMigration_runQueueOnCore,
+    cleanupPreReceiveDonationChecked_scheduler_eq st stClean receiver hC]; rfl
 
 /-- ...and no current slot... -/
 theorem cleanupPreReceiveDonationMigrated_currentOnCore (st st' : SystemState)
@@ -1210,6 +1248,16 @@ theorem replyAnsweredCaller?_of_none (st : SystemState)
   rw [h]
   rfl
 
+/-- **WS-RR RR7.11**: the resolver is the two-level match it replaced, so the
+live arms' behaviour is pinned rather than described. -/
+theorem replyAnsweredCaller?_eq_match (st : SystemState) (rid : SeLe4n.ReplyId) :
+    replyAnsweredCaller? st rid
+      = (match st.getReply? rid with
+         | some reply => reply.caller
+         | none => none) := by
+  unfold replyAnsweredCaller?
+  cases st.getReply? rid <;> rfl
+
 /-- WS-SM SM6.D (PR #822 review): the **recorded server** of a `blockedOnReply`
 caller — the thread that received the original `Call` (recorded as `some expected`
 in `caller.ipcState = .blockedOnReply ep (some expected)`) and therefore holds any
@@ -1277,6 +1325,12 @@ def answeredReplyFrameAbove? (st : SystemState) (target : SeLe4n.ThreadId) :
     answeredReplyFrameAbove? st target = none := by
   unfold answeredReplyFrameAbove?; rw [h]; rfl
 
+/-- The resolver, unfolded on a thread whose reply object resolves. -/
+theorem answeredReplyFrameAbove?_eq (st : SystemState) (target : SeLe4n.ThreadId)
+    (rid : SeLe4n.ReplyId) (h : (st.getTcb? target).bind (·.replyObject) = some rid) :
+    answeredReplyFrameAbove? st target = replyFrameAbove? st rid := by
+  unfold answeredReplyFrameAbove?; rw [h]; rfl
+
 -- ============================================================================
 -- WS-HP HP1.1: the head-driven donation-pop trigger, at the answered caller
 -- ============================================================================
@@ -1297,6 +1351,12 @@ read one answer to "which frame sits below the cut". -/
 def answeredReplyFrameBelow? (st : SystemState) (target : SeLe4n.ThreadId) :
     Option SeLe4n.ReplyId :=
   (answeredReplyObject? st target).bind (replyFrameBelow? st)
+
+/-- A thread holding no reply object has no frame below one. -/
+@[simp] theorem answeredReplyFrameBelow?_of_no_reply (st : SystemState)
+    (target : SeLe4n.ThreadId) (h : answeredReplyObject? st target = none) :
+    answeredReplyFrameBelow? st target = none := by
+  unfold answeredReplyFrameBelow?; rw [h]; rfl
 
 /-- The resolver, unfolded on a thread whose reply object resolves. -/
 theorem answeredReplyFrameBelow?_eq (st : SystemState) (target : SeLe4n.ThreadId)
@@ -1326,6 +1386,33 @@ theorem cutFrameBelow?_mem_answeredReplyFrameBelow? (st : SystemState)
   rw [answeredReplyFrameAbove?_eq_bind, hRid] at hAbove
   exact hAbove
 
+/-- **...and the sever arm's lifting**: the frame below a contextless stack top,
+which the removal cuts from it, is the member this arm's footprint declares. -/
+theorem severFrameBelow_mem_answeredReplyFrameBelow? (st : SystemState)
+    (target : SeLe4n.ThreadId) (rid below : SeLe4n.ReplyId) (r : Reply)
+    (hRid : answeredReplyObject? st target = some rid)
+    (hR : st.getReply? rid = some r) (hNext : r.next = none) (hPrev : r.prev = some below) :
+    answeredReplyFrameBelow? st target = some below := by
+  rw [answeredReplyFrameBelow?_eq st target rid hRid]
+  exact severFrameBelow_mem_replyFrameBelow? hR hNext hPrev
+
+/-- **WS-HP HP1.2: the pop's trigger and the splice's member are mutually
+exclusive.**  A frame with a frame above it heads nothing, so no reply both pops a
+donation and splices -- the exclusion that keeps the *reachable* footprint bound
+where HP3 raises the declared ceiling. -/
+theorem answeredFrameHeadContext?_none_of_frameAbove (st : SystemState)
+    (target : SeLe4n.ThreadId) (above : SeLe4n.ReplyId)
+    (hAbove : answeredReplyFrameAbove? st target = some above) :
+    answeredFrameHeadContext? st target = none := by
+  rw [answeredReplyFrameAbove?_eq_bind] at hAbove
+  cases hRid : answeredReplyObject? st target with
+  | none => exact answeredFrameHeadContext?_of_no_reply st target hRid
+  | some rid =>
+    rw [hRid] at hAbove
+    rw [answeredFrameHeadContext?_eq st target rid hRid]
+    exact replyFrameHeadHolder?_of_no_head st rid
+      (replyFrameHeadContext?_of_frameAbove st rid above hAbove)
+
 /-- And the converse exclusion, at the member HP3 declares: a reply whose frame
 heads a context -- held or not -- splices nothing. -/
 theorem answeredReplyFrameBelow?_none_of_headContext (st : SystemState)
@@ -1353,6 +1440,21 @@ theorem answeredReplyFrameAbove?_none_of_headContext (st : SystemState)
     rw [hRid] at h
     rw [answeredReplyFrameAbove?_eq_bind, hRid]
     exact replyFrameAbove?_of_headContext st rid scId h
+
+/-- **WS-HP HP1.2: the trigger is a function of the store projections it reads** --
+the answered caller's TCB, every Reply and every SchedContext.  The frame lemma
+every step that writes no chain object crosses. -/
+theorem answeredFrameHeadContext?_congr {s1 s2 : SystemState} (target : SeLe4n.ThreadId)
+    (hTcb : s2.getTcb? target = s1.getTcb? target)
+    (hReply : ∀ rid : SeLe4n.ReplyId, s2.getReply? rid = s1.getReply? rid)
+    (hSc : ∀ scId : SeLe4n.SchedContextId,
+      s2.getSchedContext? scId = s1.getSchedContext? scId) :
+    answeredFrameHeadContext? s2 target = answeredFrameHeadContext? s1 target := by
+  unfold answeredFrameHeadContext? answeredReplyObject?
+  rw [hTcb]
+  cases (s1.getTcb? target).bind (·.replyObject) with
+  | none => rfl
+  | some rid => exact replyFrameHeadHolder?_congr rid (hReply rid) hSc
 
 /-- **The CNode a reply's capability install writes**: the answered caller's
 receive slot's CNode, read from the pre-state through the expression the
@@ -1552,6 +1654,23 @@ def receiveRendezvousLinkedCaller? (st : SystemState) (endpointId : SeLe4n.ObjId
   (receiveRendezvousSender? st endpointId).bind fun sender =>
     if rendezvousSenderIsCall st sender && rendezvousSenderGrantsReply st sender && suppliesReply
     then some sender else none
+
+/-- **WS-RR RR8.12**: it narrows `receiveRendezvousSender?` and never names another
+thread -- the two resolvers agree about *which* thread whenever this one answers. -/
+theorem receiveRendezvousLinkedCaller?_eq_sender (st : SystemState)
+    (endpointId : SeLe4n.ObjId) (suppliesReply : Bool) (sender : SeLe4n.ThreadId)
+    (h : receiveRendezvousLinkedCaller? st endpointId suppliesReply = some sender) :
+    receiveRendezvousSender? st endpointId = some sender := by
+  unfold receiveRendezvousLinkedCaller? at h
+  cases hS : receiveRendezvousSender? st endpointId with
+  | none => rw [hS] at h; exact absurd h (by simp)
+  | some s =>
+    -- `cases hS :` has already substituted the resolver's value in the GOAL, so
+    -- only `h` still mentions it.
+    simp only [hS, Option.bind_some] at h
+    split at h
+    · exact congrArg some (Option.some.inj h)
+    · exact absurd h (by simp)
 
 /-- **WS-RR RR8.12**: `none` when the endpoint has no queued sender at all -- the
 block path, where the arm donates nothing. -/
@@ -2520,6 +2639,23 @@ theorem lockSet_endpointReplyRecvOnCore_covers_replyWaiters
       _ _ _ _ _ _ _ _
   · exact mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| mem_write_lockSetExtendOpt _ _ _ <| lockSet_replyRecv_replyWaiterOldHead_write_mem _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
       _ _ _ _ _ _ _ _ _ _
+
+/-- **WS-ZA ZA4.7**: the resolved `.replyRecv` footprint holds the CSpace root
+of the sender its receive leg dequeues, whenever that sender asks for a
+capability transfer -- the CNode `receiveTransferCaps` reads, resolved by the
+same `receiveCapRequest` the transition installs from. -/
+theorem lockSet_endpointReplyRecvOnCore_covers_senderCapLookup
+    (st : SystemState) (replier : SeLe4n.ThreadId) (cnodeRootObjId : SeLe4n.ObjId)
+    (target : SeLe4n.ThreadId) (endpointObjId : SeLe4n.ObjId)
+    (req : Capability × Array SeLe4n.CPtr) (root : SeLe4n.ObjId)
+    (hReq : receiveCapRequest st endpointObjId = some req)
+    (hRoot : req.1.namedObject = some root) :
+    (lockSet_endpointReplyRecvOnCore st replier cnodeRootObjId target
+        endpointObjId).containsKey (cnodeLock root) = true := by
+  unfold lockSet_endpointReplyRecvOnCore
+  rw [hReq, Option.bind_some, hRoot]
+  exact containsKey_lockSetExtendOpt_of_containsKey _ _ _ <| containsKey_lockSetExtendOpt_of_containsKey _ _ _ <| containsKey_lockSetExtendOpt_of_containsKey _ _ _ <| containsKey_lockSetExtendOpt_of_containsKey _ _ _ <| lockSet_replyRecv_senderRoot_mem _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+    _ _ _
 
 /-- WS-SM SM6.C.5: the **state-resolved** replyRecv lock-set is hierarchically
 correct — the form the runtime acquisition consumes. -/
@@ -3848,21 +3984,6 @@ theorem endpointReplyCrossCoreDispatchLockSet_covers_donation
 -- segment `CoreId`-ascending, so the list *is* the SM3.D acquisition sequence).
 -- Inert until the bracket cut wires `schedLockSetForSyscall`.
 
--- ============================================================================
--- §11 WS-RR RR8.12 — the scheduler-domain footprint of the cross-core `.receive`
--- ============================================================================
---
--- `lockSet_endpointReceive` is an object-domain `LockSet` and cannot name a
--- per-core run-queue or replenish-queue slot at all, so
--- `UncoveredLockDomain.syscallSeamSchedulerDomain` recorded the live `.receive`
--- arm's scheduler writes as outside the footprint the RR7.12 seam acquired (that
--- entry is retired at Cut C6h, `v0.35.181`, where the seam's bracket moved onto
--- the scheduler domain).
--- This section declares them, in the same cross-domain `LockKey` order every
--- sibling footprint uses (`object < runQueue < replenishQueue`, each same-kind
--- segment `CoreId`-ascending, so the list *is* the SM3.D acquisition sequence).
--- Inert until the bracket cut wires `schedLockSetForSyscall`.
-
 /-- SM8.B.2, relocated to production at **WS-RR RR8.12**: **the cores a
 cross-core endpoint receive may write** — the woken sender's home core on a
 rendezvous, the receiver's own core when it blocks.
@@ -4464,6 +4585,40 @@ theorem endpointReceiveDualOnCore_getSchedContext?_eq_of_rendezvous
                 dsimp only
                 exact (storeTcbIpcStateAndMessage_getSchedContext?_eq _ st3 receiver .ready
                   (some (blockedSenderMessage st1 popTid popTcb)) scId hIW hS3).trans hFW
+
+/-- **`v0.35.161` (frame)**: and installing the parked send's capabilities resolves
+every SchedContext as before too — `ipcUnwrapCaps_getSchedContext?_eq` on the one
+branch that installs, the bare leg's own post-state on every other. -/
+theorem endpointReceiveDualWithCapsOnCore_getSchedContext?_eq_of_rendezvous
+    (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.ThreadId)
+    (replyId : Option SeLe4n.ReplyId)
+    (executingCore : CoreId) (st : SystemState)
+    (ep : Endpoint) (sender : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
+    (hObjInv : st.objects.invExt)
+    (hEp : st.getEndpoint? endpointId = some ep) (hHead : ep.sendQ.head = some sender) :
+    (endpointReceiveDualWithCapsOnCore endpointId receiver replyId executingCore st).1.getSchedContext? scId
+      = st.getSchedContext? scId := by
+  have hLeg := endpointReceiveDualOnCore_getSchedContext?_eq_of_rendezvous endpointId
+    receiver replyId executingCore st ep sender scId hObjInv hEp hHead
+  have hLegInv :
+      ((endpointReceiveDualOnCore endpointId receiver replyId executingCore st).1).objects.invExt :=
+    endpointReceiveDualOnCore_preserves_objects_invExt endpointId receiver replyId executingCore
+      st hObjInv
+  unfold endpointReceiveDualWithCapsOnCore
+  cases hRecv : endpointReceiveDualOnCore endpointId receiver replyId executingCore st with
+  | mk stRecv res =>
+      rw [hRecv] at hLeg hLegInv
+      cases res with
+      | error e => simpa using hLeg
+      | ok pair =>
+          obtain ⟨senderId, sgi⟩ := pair
+          simp only []
+          repeat' split
+          all_goals first
+            | simpa using hLeg
+            | (rename_i hUnwrap
+               rw [receiveTransferCaps_getSchedContext?_eq scId hLegInv hUnwrap]
+               simpa using hLeg)
 
 /-- **WS-RR RR8.12 Cut C1 (register row 55, frame)**: a cross-core receive that
 **rendezvouses** writes no thread's `schedContextBinding`.
@@ -5201,6 +5356,22 @@ def receiveRendezvousDonatingSender? (st : SystemState) (endpointId : SeLe4n.Obj
     (receiver : SeLe4n.ThreadId) (suppliesReply : Bool) : Option SeLe4n.ThreadId :=
   (receiveRendezvousLinkedCaller? st endpointId suppliesReply).bind fun sender =>
     if (callDonationSchedContext? st sender receiver).isSome then some sender else none
+
+/-- **WS-RR RR8.12 Cut C1**: it narrows `receiveRendezvousLinkedCaller?` and never names
+another thread. -/
+theorem receiveRendezvousDonatingSender?_eq_callSender (st : SystemState)
+    (endpointId : SeLe4n.ObjId) (receiver : SeLe4n.ThreadId) (suppliesReply : Bool)
+    (sender : SeLe4n.ThreadId)
+    (h : receiveRendezvousDonatingSender? st endpointId receiver suppliesReply = some sender) :
+    receiveRendezvousLinkedCaller? st endpointId suppliesReply = some sender := by
+  unfold receiveRendezvousDonatingSender? at h
+  cases hS : receiveRendezvousLinkedCaller? st endpointId suppliesReply with
+  | none => rw [hS] at h; exact absurd h (by simp)
+  | some s =>
+    simp only [hS, Option.bind_some] at h
+    split at h
+    · exact congrArg some (Option.some.inj h)
+    · exact absurd h (by simp)
 
 /-- **WS-RR RR8.12 Cut C1**: `none` wherever the `Call`-narrowed resolver is — the
 block path and the plain-`Send` rendezvous inherit their readings. -/

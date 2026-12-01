@@ -190,6 +190,19 @@ def fromPagePermissions (perms : PagePermissions) : Option PageAttributes :=
         dirty      := perms.write
       }
 
+/-- AK3-B.1: Successful `fromPagePermissions` excludes W+X. -/
+theorem fromPagePermissions_wx_excludes_W_and_X
+    (perms : PagePermissions) (hw : PageAttributes)
+    (h : fromPagePermissions perms = some hw) :
+    ¬ (perms.write = true ∧ perms.execute = true) := by
+  unfold fromPagePermissions at h
+  split at h
+  · simp at h
+  · rename_i hNot
+    intro ⟨hw', hx⟩
+    apply hNot
+    simp [hw', hx]
+
 /-- **The staged backend's memory type is the live one's**: a page the backend
 encodes carries `userPageAttrIndex`'s MAIR index, the index the live
 descriptor (`userPageAttributes`) carries, so a non-cacheable page is
@@ -453,6 +466,16 @@ instance armv8VSpaceBackend : VSpaceBackend ARMv8VSpace where
     by the lockstep shadow+hardware update design in mapPage/unmapPage. -/
 def simulationRelation (hw : ARMv8VSpace) : Prop :=
   ∀ va, hw.hwLookupPage va = hw.shadow.lookup va
+
+/-- Lookup refinement: under simulation, hardware lookup equals shadow lookup. -/
+theorem hwLookupPage_refines (hw : ARMv8VSpace) (hSim : simulationRelation hw) (va : VAddr) :
+    hw.hwLookupPage va = hw.shadow.lookup va :=
+  hSim va
+
+/-- Hardware lookupAddr refinement. -/
+theorem hwLookupAddr_refines (hw : ARMv8VSpace) (hSim : simulationRelation hw) (va : VAddr) :
+    hw.hwLookupAddr va = hw.shadow.lookupAddr va := by
+  simp [ARMv8VSpace.hwLookupAddr, VSpaceRoot.lookupAddr, hSim va]
 
 /-- Master invariant transfer: any property of the shadow's lookup function
     also holds for the hardware lookup function under simulation.

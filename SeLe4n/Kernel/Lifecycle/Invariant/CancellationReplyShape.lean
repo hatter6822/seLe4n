@@ -862,10 +862,6 @@ theorem cancelIpcBlocking_reply_arm_below_the_cut
 -- WS-OD OD5.3 — the reclaim can leave the victim `.donated`
 -- ============================================================================
 
--- ============================================================================
--- WS-OD OD5.3 — the reclaim can leave the victim `.donated`
--- ============================================================================
-
 /-- **WS-OD OD5.3: at call depth ≥ 2 the reclaim leaves the victim holding a
 donation, which is what makes the suspend pipeline pop a second time.**
 

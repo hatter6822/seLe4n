@@ -1522,6 +1522,20 @@ theorem bootAndInitialisePlatform_checked_interruptLineCount (platform : Type)
   rw [linkBootCapabilities_machine, installRootServer_machine, installIrqNodes_machine, startInitialThreads_machine _ _ _ hStart,
     bootFromPlatformCheckedWithIdleThreadsFor_interruptLineCount _ _ _ hBase]
 
+/-- **WS-ZA ZA5.5**: the bound configuration installs the binding's service
+    interfaces. -/
+theorem bindPlatformConfig_initialInterfaces (platform : Type) [PlatformBinding platform]
+    (config : PlatformConfig) :
+    (bindPlatformConfig platform config).initialInterfaces =
+      PlatformBinding.serviceInterfaces (platform := platform) := rfl
+
+/-- **WS-BP BP7.11**: the bound configuration starts the binding's labeling's
+two separation witnesses. -/
+theorem bindPlatformConfig_initialThreads (platform : Type) [PlatformBinding platform]
+    (config : PlatformConfig) :
+    (bindPlatformConfig platform config).initialThreads =
+      PlatformBinding.initialThreads (platform := platform) := rfl
+
 theorem bindPlatformConfig_bootVSpaceRoot (platform : Type) [PlatformBinding platform]
     (config : PlatformConfig) :
     (bindPlatformConfig platform config).bootVSpaceRoot =
@@ -2029,6 +2043,30 @@ theorem bootAndInitialiseRPi5_bound_config_mem_family (config : PlatformConfig) 
         SeLe4n.Platform.RPi5.rpi5MachineConfigForVariant v :=
   SeLe4n.Platform.RPi5.rpi5BoundMachineConfig_mem_family config.machineConfig
 
+/-- **PR #892 review round 2**: a caller describing the canonical 4 GiB board
+boots the canonical configuration — the pre-round behaviour on the account
+every existing caller passes, kept. -/
+theorem bootAndInitialiseRPi5_bound_config_canonical (config : PlatformConfig)
+    (h : config.machineConfig = SeLe4n.Platform.RPi5.rpi5MachineConfig) :
+    (bindPlatformConfig SeLe4n.Platform.RPi5.RPi5Platform config).machineConfig =
+        SeLe4n.Platform.RPi5.rpi5MachineConfig := by
+  rw [bindPlatformConfig_machineConfig, SeLe4n.Platform.RPi5.rpi5_bindMachineConfig, h]
+  exact SeLe4n.Platform.RPi5.rpi5BoundMachineConfig_rpi5MachineConfig
+
+/-- **PR #892 review round 2**: the bound configuration's PE count is the
+BCM2712's four on every account — `bindPlatformConfig_declaredCoreCount` at the
+hardware binding, which is what makes the round-20 affinity refusal read the
+right number on every RPi5 variant. -/
+theorem bootAndInitialiseRPi5_bound_config_declaredCoreCount (config : PlatformConfig) :
+    (bindPlatformConfig SeLe4n.Platform.RPi5.RPi5Platform config).machineConfig.declaredCoreCount
+      = 4 := rfl
+
+/-- WS-ZA ZA6.32: the bound configuration's interrupt-line count is the
+GIC-400's, `gicSpiCount + 32`, on every account and every RPi5 variant. -/
+theorem bootAndInitialiseRPi5_bound_config_interruptLineCount (config : PlatformConfig) :
+    (bindPlatformConfig SeLe4n.Platform.RPi5.RPi5Platform config).machineConfig.interruptLineCount
+      = SeLe4n.Platform.RPi5.gicSpiCount + 32 := rfl
+
 /-- WS-RC R2.B.1 helper: Write the FFI-passed register values into the
     given thread's TCB register file.
 
@@ -2395,6 +2433,15 @@ theorem blockingArm_returns_no_frame
   rw [syscallReturnOutcome_blocks_of_not_runnable syscallId st tid tcb hTcb hStop] at h
   exact absurd h (by simp)
 
+/-- **The id-independence half, stated on its own** (§3.5): two *different*
+syscalls whose callers end unanswered get the same outcome. -/
+theorem syscallReturnOutcome_blocked_independent_of_id
+    (sid₁ sid₂ : UInt32) (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
+    (hTcb : st.getTcb? tid = some tcb) (hStop : tcb.isRunnable = false) :
+    syscallReturnOutcome sid₁ st tid = syscallReturnOutcome sid₂ st tid := by
+  rw [syscallReturnOutcome_blocks_of_not_runnable sid₁ st tid tcb hTcb hStop,
+      syscallReturnOutcome_blocks_of_not_runnable sid₂ st tid tcb hTcb hStop]
+
 /-- **The staged registers are not consulted on the unanswered arm.**  Whatever
 the caller's saved `x0`-`x5` hold — its own argument spill — the outcome is the
 same.  Stated by *varying the register context* and fixing everything else,
@@ -2448,6 +2495,12 @@ def syscallSuccessOutcome (syscallNum opCode : UInt32) (st : SystemState)
     | .blocks => .blocks
     | _ => .returns (Architecture.readReturnFrame st tid)
   else syscallReturnOutcome opCode st tid
+
+/-- A syscall that replies or receives answers the operation's outcome. -/
+theorem syscallSuccessOutcome_of_replies (syscallNum opCode : UInt32) (st : SystemState)
+    (tid : SeLe4n.ThreadId) (h : Syscall.numberReturnsNothing syscallNum = false) :
+    syscallSuccessOutcome syscallNum opCode st tid = syscallReturnOutcome opCode st tid := by
+  simp [syscallSuccessOutcome, h]
 
 /-- **A completed `Send`, `NBSend` or `Yield` writes no register**: its caller
 is handed back its own registers, or blocks. -/
@@ -2516,6 +2569,26 @@ theorem syscallSuccessOutcome_returns_runnable
             at h
           cases h
       | true => exact ⟨tcb, rfl, (Architecture.isRunnable_eq_true_iff tcb).mp hR⟩
+
+/-- …and the outcome is `.blocks` only for a blocked caller. -/
+theorem syscallSuccessOutcome_blocks_iff
+    (syscallNum opCode : UInt32) (st : SystemState) (tid : SeLe4n.ThreadId) :
+    syscallSuccessOutcome syscallNum opCode st tid = .blocks ↔
+      syscallReturnOutcome opCode st tid = .blocks := by
+  unfold syscallSuccessOutcome
+  split
+  · split <;> simp_all
+  · exact Iff.rfl
+
+/-- `.faulted` is outside this function's range, as it is outside
+`syscallReturnOutcome`'s. -/
+theorem syscallSuccessOutcome_ne_faulted
+    (syscallNum opCode : UInt32) (st : SystemState) (tid : SeLe4n.ThreadId) :
+    syscallSuccessOutcome syscallNum opCode st tid ≠ .faulted := by
+  unfold syscallSuccessOutcome
+  split
+  · split <;> simp
+  · exact syscallReturnOutcome_ne_faulted opCode st tid
 
 -- ============================================================================
 -- WS-SM SM9.B.9 — the refusal seam
@@ -3276,6 +3349,13 @@ theorem syscallCapFaultAt_none_of_lookup_ok (ctx : LabelingContext)
     syscallCapFaultAt ctx layout st s tid ke = none := by
   simp [syscallCapFaultAt, receiveReplyFaults, hTcb, hDec, hIpc, hLookup, hReply]
 
+/-- The syscalls whose type and right the fault's lookup checks are the ones
+that fault in the receive phase: `syscallReceivesOnCap` and
+`capFaultReceivePhase?` answer one question. -/
+theorem syscallReceivesOnCap_iff_receivePhase (sid : SyscallId) :
+    syscallReceivesOnCap sid = true ↔ capFaultReceivePhase? sid = some true := by
+  cases sid <;> decide
+
 /-- **The operation the spilled frame selects, as the seam reads it** (WS-SX
 SX7.2): the seam takes seL4's syscall number, and the operation the
 refusal record and the return shape are keyed on is the one the selection
@@ -3343,6 +3423,16 @@ theorem recordDroppedFault_objects_eq (ctx : LabelingContext)
     rw [recordDroppedFault_capFault]; exact recordSyscallRefusal_objects_eq _ _ _ _ _ _ _
   | _ => rfl
 
+/-- A dropped fault's record leaves the scheduler as it stands. -/
+theorem recordDroppedFault_scheduler_eq (ctx : LabelingContext)
+    (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (opCode : UInt32)
+    (tid : SeLe4n.ThreadId) (x0 : UInt64) (fault : Fault) (s : SystemState) :
+    (recordDroppedFault ctx executingCore opCode tid x0 fault s).scheduler = s.scheduler := by
+  cases fault with
+  | capFault a r lf =>
+    rw [recordDroppedFault_capFault]; exact recordSyscallRefusal_scheduler_eq _ _ _ _ _ _ _
+  | _ => rfl
+
 /-- `recordDroppedFault` of the capability fault a refusal's words name
 (`KernelError.capFaultLookup`), on the words: the lookup fault's words are the
 refusal's own payload words when it is a failed lookup, and
@@ -3370,6 +3460,28 @@ theorem recordDroppedLookupW_eq (ctx : LabelingContext)
   cases e with
   | failedLookup w f => rfl
   | _ => simp [KernelError.toDiscriminant, KernelError.capFaultLookup, KernelError.payloadWord]
+
+/-- A receive-phase fault is never dropped, whatever the syscall. -/
+theorem syscallDropsCapFault_recv (syscallId : UInt32) :
+    syscallDropsCapFault syscallId true = false := rfl
+
+/-- A blocking invocation's fault is never dropped: `Call` and `Send` run
+`handleInvocation` with `isBlocking`. -/
+theorem syscallDropsCapFault_blocking (s : Syscall) (inRecv : Bool)
+    (h : s.invocationBlocks = true) :
+    syscallDropsCapFault s.number.toUInt32 inRecv = false := by
+  unfold syscallDropsCapFault
+  rw [Syscall.numberDropsInvocationFault_number]
+  cases s <;> simp_all [Syscall.invocationBlocks, Syscall.dropsInvocationFault]
+
+/-- An invoke-phase fault of `NBSend`, or of the invoke phase of `ReplyRecv`,
+`NBSendRecv` or `NBSendWait`, is dropped. -/
+theorem syscallDropsCapFault_nonBlocking (s : Syscall)
+    (h : s.dropsInvocationFault = true) :
+    syscallDropsCapFault s.number.toUInt32 false = true := by
+  unfold syscallDropsCapFault
+  rw [Syscall.numberDropsInvocationFault_number, h]
+  rfl
 
 /-- WS-RC R2.B.1 (restated at the WS-RA type): the pure typed-ABI entry
     point behind the `lean_syscall_dispatch_cross_core` export
@@ -3858,6 +3970,11 @@ outcome, so a refused syscall allocates neither (`errorOutcomeWords_eq`). -/
     UInt64 × UInt64 × UInt64 × UInt64 × UInt64 × UInt64 × UInt64 :=
   (0, 0, Architecture.errorInfoWord ke (ke.messageLength overflowWritten),
     ke.payloadWord 0, ke.payloadWord 1, ke.payloadWord 2, ke.payloadWord 3)
+
+theorem errorOutcomeWords_eq (ke : KernelError) (w : Bool) :
+    errorOutcomeWords ke w =
+      (Architecture.SyscallOutcome.returns (Architecture.errorFrame ke w)).words :=
+  rfl
 
 /-- A refusal answered to `tid` in `s`: on a `Call` (`syscallId`, seL4's
 number), its words, with the fifth payload word written to the caller's IPC
@@ -4442,6 +4559,14 @@ def performPhysicalWrites (owed : List Architecture.PhysicalWrite) : BaseIO Unit
 /-- **WS-BP BP7.2**: a commit that recorded no physical write performs none. -/
 theorem performPhysicalWrites_nil : performPhysicalWrites [] = pure () := rfl
 
+/-- **WS-BP BP7.2**: the seam performs **every** recorded write, in record
+order — pinned so a refactor that keeps only the last one (the descriptor store
+of a detach, say, and not the zeroing of the pages beneath it) fails here. -/
+theorem performPhysicalWrites_cons (w : Architecture.PhysicalWrite)
+    (rest : List Architecture.PhysicalWrite) :
+    performPhysicalWrites (w :: rest) =
+      (do physicalWriteApply w; performPhysicalWrites rest) := rfl
+
 theorem applyLedgerFrom_eq (b : ByteArray) :
     ∀ (i k : Nat), applyLedgerFrom b i k =
       (Architecture.decodeLedgerFrom b i k).forM fun e => ffiApplyPhysicalWrite e.1 e.2.1 e.2.2
@@ -4599,6 +4724,26 @@ its siblings), so no target crosses the commit as a heap cell (WS-ZA ZA3.1);
   else do
     ffiRestoreStageContext ctx
     ffiRestoreCommit kind tableBase asid
+
+theorem restoreTrapFrameParts_eq (t : SeLe4n.Kernel.Architecture.RestoreTarget) :
+    restoreTrapFrameParts t.commitKind t.context t.tableBase t.asid = restoreTrapFrame t := by
+  cases t with
+  | user ctx tableBase asid fpLive => cases fpLive <;> rfl
+  | idle => rfl
+  | none => rfl
+
+/-- `restoreTrapFrame` of the target the committed state names for core `c`,
+from its parts read off that state. -/
+theorem restoreTrapFrameParts_onCore (st : SystemState) (c : Concurrency.CoreId) :
+    restoreTrapFrameParts (SeLe4n.Kernel.Architecture.restoreCommitKindOnCore st c)
+        (SeLe4n.Kernel.Architecture.restoreContextOnCore st c)
+        (SeLe4n.Kernel.Architecture.restoreTableBaseOnCore st c)
+        (SeLe4n.Kernel.Architecture.restoreAsidOnCore st c) =
+      restoreTrapFrame (SeLe4n.Kernel.Architecture.restoreTargetOnCore st c) := by
+  rw [SeLe4n.Kernel.Architecture.restoreCommitKindOnCore_eq,
+    SeLe4n.Kernel.Architecture.restoreContextOnCore_eq,
+    SeLe4n.Kernel.Architecture.restoreTableBaseOnCore_eq,
+    SeLe4n.Kernel.Architecture.restoreAsidOnCore_eq, restoreTrapFrameParts_eq]
 
 -- ============================================================================
 -- WS-BP BP7.9 — the lazy FP/SIMD switch
@@ -5069,6 +5214,44 @@ theorem recordDroppedFault_frame (ctx : LabelingContext)
     exact recordSyscallRefusal_frame ctx executingCore opCode tid _ x0 st
   | _ => exact ⟨st.declassificationRefusals, rfl⟩
 
+/-- **A dropped fault is invisible to its caller**: the state the seam commits
+for it gives every thread the return frame the spilled state gave it, so the
+caller resumes with the registers it trapped with, as seL4's dropped fault
+leaves them, though the refusal is recorded in the ledger. -/
+theorem syscallDispatchFromAbi_invokeFault_dropped_frame
+    (ctx : LabelingContext)
+    (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
+    (syscallId : UInt32)
+    (x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64)
+    (st : SystemState) (tid : SeLe4n.ThreadId) (ke : KernelError) (fault : Fault)
+    (hCur : (st.scheduler.currentOnCore executingCore) = some tid)
+    (hNI : SeLe4n.Kernel.isIdleThreadId tid = false)
+    (hSyscall :
+      syscallEntryChecked ctx SeLe4n.arm64DefaultLayout executingCore 32
+          (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)
+        = Except.error ke)
+    (hCap : syscallCapFaultAt ctx SeLe4n.arm64DefaultLayout
+        (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)
+        (cancelReceiveBusyReply ctx executingCore
+          (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6))
+          tid ke = some fault)
+    (hDrop : syscallDropsFault syscallId fault = true) :
+    ∃ post : SystemState,
+      syscallDispatchFromAbi ctx executingCore syscallId x0 x1 x2 x3 x4 x5
+          x6 elr spsr spEl0 x30 st = Except.ok (.resumes, post) ∧
+      (∀ t, Architecture.readReturnFrame post t =
+        Architecture.readReturnFrame (cancelReceiveBusyReply ctx executingCore
+          (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)) t) := by
+  refine ⟨_, syscallDispatchFromAbi_invokeFault_dropped ctx executingCore syscallId
+    x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st tid ke fault hCur hNI hSyscall hCap hDrop, ?_⟩
+  intro t
+  obtain ⟨L, hL⟩ := recordDroppedFault_frame ctx executingCore
+    (seamOperationCode (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6) tid)
+    tid x0 fault (cancelReceiveBusyReply ctx executingCore
+      (writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6))
+  rw [hL]
+  rfl
+
 /-- **A dropped fault of a recording syscall lands in the ledger**: the
 record names the caller, its domain, the invoked operation, the operand word
 and, as its reason, seL4's failed lookup carrying the fault's lookup fault. -/
@@ -5361,5 +5544,28 @@ theorem writeFfiRegistersToTcb_id_when_not_tcb
       | reply _ | frame _ | pageTable _ => rfl
   unfold writeFfiRegistersToTcb
   exact SystemState.updateTcb_eq_self_of_none hNone _
+
+/-- WS-RC R2.B.5: `readReturnValue` is total — it reads `0` whenever
+    the target object is not a TCB (or absent).  Used by callers that
+    need to reason about the post-error encoded UInt64 without having
+    to case-split on TCB presence. -/
+theorem readReturnValue_zero_when_not_tcb
+    (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hNotTcb : ∀ tcb : TCB, st.objects[tid.toObjId]? ≠ some (.tcb tcb)) :
+    readReturnValue st tid = 0 := by
+  unfold readReturnValue SystemState.getTcb?
+  cases h : st.objects[tid.toObjId]? with
+  | none => rfl
+  | some obj =>
+    cases obj with
+    | tcb tcb =>
+      exact absurd h (hNotTcb tcb)
+    | endpoint _ => rfl
+    | notification _ => rfl
+    | cnode _ => rfl
+    | vspaceRoot _ => rfl
+    | untyped _ => rfl
+    | schedContext _ => rfl
+    | reply _ | frame _ | pageTable _ => rfl
 
 end SeLe4n.Platform.FFI

@@ -1440,10 +1440,6 @@ theorem schedLockSet_replyRecvTransferOnCore_of_no_fault (endpointId : SeLe4n.Ob
 -- are `schedFootprintOfCores_write_only` / `_pairwise_le` applied to this
 -- footprint's own arguments, so a consumer reaches for the shared lemma directly.
 
--- No `_write_only` / `_pairwise_le` restatement here, and that is deliberate: both
--- are `schedFootprintOfCores_write_only` / `_pairwise_le` applied to this
--- footprint's own arguments, so a consumer reaches for the shared lemma directly.
-
 
 /-- **The core a reply-receive's signal completion may donate on**, read on the
 entry state: the receiver's home core, when it holds a bound notification;

@@ -317,4 +317,135 @@ structure SyscallAbiLendPremises (ctx : LabelingContext) (e : CoreId) (syscallId
     FaultLendPremises stW tid f
       (Architecture.faultContextOfThread stW tid (Platform.FFI.svcFaultIP elr) spsr) e
 
+/-- **The ABI dispatch keeps the lenders' flow**: the argument spill, then the
+checked entry, or the busy-reply cancel and a dropped fault's record, a
+capability fault's delivery or the refusal's record.  The waiters (`hW`) are
+carried across the spill, and across the cancel and the fault-register spill to
+the delivery. -/
+theorem syscallDispatchFromAbi_lendersStage {ctx : LabelingContext} {e : CoreId}
+    {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
+    {st st' : SystemState} {outcome : Architecture.SyscallOutcome} (hInv : st.objects.invExt)
+    (P : SyscallAbiLendPremises ctx e syscallId x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st)
+    (hR : CurrentReady st) (hW : endpointWaitersLabelsEqual ctx st)
+    (hA : notificationLabelsAgree ctx st)
+    (h : Platform.FFI.syscallDispatchFromAbi ctx e syscallId x0 x1 x2 x3 x4 x5
+      x6 elr spsr spEl0 x30 st = .ok (outcome, st')) :
+    LendersStage ctx st st' := by
+  unfold Platform.FFI.syscallDispatchFromAbi at h
+  split at h
+  · cases h; exact LendersStage.refl _
+  rename_i tid hCur
+  split at h
+  · cases h; exact LendersStage.refl _
+  have F1 : LendersFrame st
+      (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6) := by
+    unfold Platform.FFI.writeFfiRegistersToTcb
+    exact LendersFrame.updateTcb st tid _ hInv
+  have hR1 := hR.writeFfiRegistersToTcb tid syscallId x0 x1 x2 x3 x4 x5 x6 hInv
+  have W1 : QueueLabelsFrame st
+      (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6) := by
+    unfold Platform.FFI.writeFfiRegistersToTcb
+    exact QueueLabelsFrame.updateTcb st tid hInv fun _ => TcbWaitsKept.of_ipc rfl
+  dsimp only at h
+  split at h
+  · rename_i ke hE
+    have F := (LendersStep.of_frame (ctx := ctx) F1).andThen fun hI =>
+      LendersStep.cancelReceiveBusyReply ctx e _ hI (P.entry tid hCur)
+    split at h
+    · rename_i fault hF
+      split at h
+      · cases h
+        obtain ⟨L, hL⟩ := Platform.FFI.recordDroppedFault_frame ctx e _ tid x0 _
+          (_root_.SeLe4n.Kernel.cancelReceiveBusyReply ctx e
+            (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6))
+        rw [hL]
+        exact F.stage.trans (LendersStage.of_kept (chainObjectsKept.of_objects_eq rfl))
+      · cases h
+        unfold Platform.FFI.deliverSyscallCapFault
+        have W := (W1.andThen fun hI => QueueLabelsFrame.cancelReceiveBusyReply ctx e _ hI
+            (by rw [Platform.FFI.writeFfiRegistersToTcb_scheduler]; exact hCur) hE hF).andThen
+          fun hI => QueueLabelsFrame.writeFaultRegistersToTcb _ tid
+            (Platform.FFI.syscallWindow syscallId x0 x1 x2 x3 x4 x5 x6 spEl0 x30) hI
+        exact F.stage.trans fun hFl => faultDeliverOnCoreChecked_preserves_lendingLabelsEqual _ tid _ _
+          e (P.capFault tid _ hCur) (W.waiters hW).2
+          (LendersStage.of_kept (chainObjectsKept.writeFaultRegistersToTcb _ tid _ F.invExt) hFl)
+    · split at h
+      · cases h
+        exact F.stage.trans (LendersStage.of_kept (chainObjectsKept.of_objects_eq
+          ((Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _).trans
+            (Architecture.recordErrorOverflow_objects _ _ _))))
+      · cases h
+        exact F.stage.trans (LendersStage.of_kept (chainObjectsKept.of_objects_eq
+          (Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _)))
+  · rename_i hE
+    cases h
+    exact F1.stage.trans (syscallEntryChecked_lendersStage F1.invExt (P.entry tid hCur) hR1
+      (W1.waiters hW) (W1.ntfn ctx hA) hE)
+
+/-- **The syscall step keeps the lenders' flow**: the ABI dispatch, the
+caller's return staging, the local scheduling point, the residency settlement,
+the activation and the ledger drains.  The store's invariant after the dispatch
+is the records' own (`syscallDispatchFromAbi_recordsStage`); the waiters are the
+step's own state's. -/
+theorem syscallDispatchCrossCoreStep_lendersStage {ctx : LabelingContext} {e : CoreId}
+    {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
+    {st : SystemState} (hK : st.kernelRecordsSound) (PR : RecordsArmPremises st)
+    (P : SyscallAbiLendPremises ctx e syscallId x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st)
+    (hR : CurrentReady st) (hW : endpointWaitersLabelsEqual ctx st)
+    (hA : notificationLabelsAgree ctx st) :
+    LendersStage ctx st (syscallDispatchCrossCoreStep ctx e syscallId x0 x1 x2 x3 x4 x5
+      x6 elr spsr spEl0 x30 st).2 := by
+  obtain ⟨outcome, st', hD⟩ := Platform.FFI.syscallDispatchFromAbi_total ctx e syscallId
+    x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st
+  rw [syscallDispatchCrossCoreStep_of_ok hD]
+  have hI := KernelRecords.objects_invExt (syscallDispatchFromAbi_recordsStage PR hR hD hK)
+  have F0 := RecordsFrame.stageCallerReturnFor (st.scheduler.currentOnCore e) _ e outcome hI
+  have F1 := F0.trans (RecordsFrame.dropReturnedContextCaller
+    (contextReturnableAtEntry (syscallNumberIsReplyRecv syscallId) st (st.scheduler.currentOnCore e))
+    (st.scheduler.currentOnCore e) _ e F0.invExt)
+  have F2 := F1.trans (RecordsFrame.scheduleLocalSuccessorFrom (st.scheduler.currentOnCore e) _ e F1.invExt)
+  have F3 := F2.trans (RecordsFrame.settleResidencyOnCore _ e F2.invExt)
+  exact (syscallDispatchFromAbi_lendersStage (KernelRecords.objects_invExt hK) P hR hW hA hD).trans
+    (((((LendersStage.of_kept (chainObjectsKept.stageCallerReturnFor _ _ e outcome hI)).trans
+      (LendersStage.of_kept (chainObjectsKept.dropReturnedContextCaller _ _ _ e))).trans
+      (LendersStage.of_kept (chainObjectsKept.scheduleLocalSuccessorFrom _ _ e F1.invExt))).trans
+      (LendersStage.of_kept (chainObjectsKept.settleResidencyOnCore _ e F2.invExt))).trans
+      ((LendersStage.activateThreadOnCore _ e F3.invExt).trans
+        (LendersStage.of_kept (chainObjectsKept.clearLedgers _))))
+
+/-- **The syscall entry's committed state keeps the lenders' flow**: the
+trap-frame save, the entry's IPC-buffer words handed to the state, the step,
+and the committed state dropping the words.  The premises are read off the
+state the step runs from; the waiters are the entry's own state's (`hW`), beside
+the records, and the save and the words keep them. -/
+theorem syscallDispatchEntryState_lendersStage (ctx : LabelingContext) (e : CoreId)
+    (trapped : Architecture.InFlightContext)
+    (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
+    (st : SystemState) (hK : st.kernelRecordsSound) (hW : endpointWaitersLabelsEqual ctx st)
+    (hA : notificationLabelsAgree ctx st)
+    (PR : RecordsArmPremises (Architecture.IpcBufferRead.syncUserWords
+      (Architecture.saveCapturedSyscallFrame st e frame) bytes n))
+    (P : ∀ syscallId x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30,
+      SyscallAbiLendPremises ctx e syscallId x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30
+        (Architecture.IpcBufferRead.syncUserWords
+          (Architecture.saveCapturedSyscallFrame st e frame) bytes n))
+    (hR : CurrentReady (Architecture.IpcBufferRead.syncUserWords
+      (Architecture.saveCapturedSyscallFrame st e frame) bytes n)) :
+    LendersStage ctx st (Architecture.IpcBufferRead.clearUserWords
+      (syscallDispatchCrossCoreBracketedStepWords ctx e trapped
+        (Architecture.IpcBufferRead.syncUserWords
+          (Architecture.saveCapturedSyscallFrame st e frame) bytes n)).2) := by
+  have hI := KernelRecords.objects_invExt hK
+  have hK1 := (RecordsStage.of_frameK fun hI =>
+    let F := RecordsFrame.saveCapturedSyscallFrame st e frame hI
+    F.trans (RecordsFrame.syncUserWords _ bytes n F.invExt)) hK
+  have hS := (LendersStage.of_kept (ctx := ctx)
+    ((chainObjectsKept.saveCapturedSyscallFrame st e frame hI).trans
+      (chainObjectsKept.syncUserWords _ bytes n)))
+  have W := (RecordsFrame.saveCapturedSyscallFrame st e frame hI).trans
+    (RecordsFrame.syncUserWords _ bytes n (RecordsFrame.saveCapturedSyscallFrame st e frame hI).invExt)
+  exact (hS.trans (syscallDispatchCrossCoreStep_lendersStage hK1 PR (P _ _ _ _ _ _ _ _ _ _ _ _) hR
+    ((QueueLabelsFrame.of_frame W).waiters hW) ((QueueLabelsFrame.of_frame W).ntfn ctx hA))).trans
+    (LendersStage.of_kept (chainObjectsKept.clearUserWords _))
+
 end SeLe4n.Kernel

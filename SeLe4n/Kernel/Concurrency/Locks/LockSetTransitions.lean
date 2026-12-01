@@ -3754,6 +3754,34 @@ theorem lockSet_replyRecv_replyWaiterOldHead_write_mem (callerTid : ThreadId)
   refine mem_write_lockSetExtendOpt _ _ _ ?_
   exact LockSet.mem_insertOrMerge_write_self _ _
 
+/-- **WS-ZA ZA4.7**: and so does `.replyRecv`'s receive leg -- the same
+transition, so the same read. -/
+theorem lockSet_replyRecv_senderRoot_mem (callerTid : ThreadId)
+    (cnodeRootObjId : ObjId) (replyTargetTid : ThreadId) (endpointObjId : ObjId)
+    (newSenderTid : Option ThreadId) (donatedScId : Option SchedContextId)
+    (donatedScHolderTid : Option ThreadId) (replyId : Option ReplyId)
+    (installsCaps : Bool) (donationServerTid : Option ThreadId)
+    (redonatedScId : Option SchedContextId) (belowHeadReplyId : Option ReplyId)
+    (outerCallerTid : Option ThreadId) (queueNeighbour : Option ThreadId)
+    (redonationOldHeadReplyId : Option ReplyId) (donatedHeadReplyId : Option ReplyId)
+    (preReturnScId : Option SchedContextId) (preReturnOwnerTid : Option ThreadId)
+    (preReturnHeadReplyId : Option ReplyId) (preReturnBelowHeadReplyId : Option ReplyId)
+    (preReturnOuterCallerTid : Option ThreadId)
+    (answeredFrameAbove : Option ReplyId) (answeredFrameBelow : Option ReplyId)
+    (replyWaiterPrevTid replyWaiterNextTid replyWaiterOldHead : Option ThreadId)
+    (root : ObjId) :
+    (lockSet_replyRecv callerTid cnodeRootObjId replyTargetTid endpointObjId
+        newSenderTid donatedScId donatedScHolderTid replyId installsCaps
+        donationServerTid redonatedScId belowHeadReplyId outerCallerTid
+        queueNeighbour redonationOldHeadReplyId donatedHeadReplyId
+        preReturnScId preReturnOwnerTid preReturnHeadReplyId
+        preReturnBelowHeadReplyId preReturnOuterCallerTid answeredFrameAbove
+        answeredFrameBelow
+        replyWaiterPrevTid replyWaiterNextTid replyWaiterOldHead (some root)).containsKey
+      (cnodeLock root) = true := by
+  unfold lockSet_replyRecv
+  exact containsKey_insertOrMerge_self _ _ _
+
 /-- **WS-RR RR7.11, the capstone: no two capability-installing IPC arms are
 ever disjoint.**
 

@@ -328,10 +328,6 @@ theorem endpointSendDualOnCore_preserves_ipcInvariantFull_perCore
 -- §5 RR2.14 / RR2.15 — the capability-carrying live `.send` arm
 -- ============================================================================
 
--- ============================================================================
--- §5 RR2.14 / RR2.15 — the capability-carrying live `.send` arm
--- ============================================================================
-
 open SeLe4n.Model.SystemState in
 /-- **WS-RR RR2.14 (the live arm)**: `endpointSendDualWithCapsOnCore` — the
 transition `API.dispatchWithCapChecked`'s `.send` arm really calls — preserves

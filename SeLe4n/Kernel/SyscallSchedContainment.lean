@@ -739,17 +739,6 @@ theorem not_footprintCoversWrites_of_replenish_moved (S : LockSet)
 -- consumer would then have to case-split to reach, which is the duplication this
 -- family exists to avoid.
 
--- ============================================================================
--- §8  The SchedContext arms
--- ============================================================================
---
--- The first arms whose replenish segment names a core, so the clause is an
--- **exactness** claim rather than a whole-state frame.  Each is one application
--- of the bridge, because RR8.12's own `_ne` frames are keyed on the footprint's
--- segment: a resolution-keyed frame answers a different question that every
--- consumer would then have to case-split to reach, which is the duplication this
--- family exists to avoid.
-
 /-- WS-ZA ZA6.4: **the live `.schedContextConfigure` arm's footprint covers its
 writes** — the configure through core `core`'s control, with the move of a
 thread homed elsewhere to that core (`schedControlConfigure_confinedToCores`,

@@ -147,6 +147,10 @@ protected theorem le_total (a b : LockKey) : a ≤ b ∨ b ≤ a := by
       | exact LockId.le_total _ _
       | exact Nat.le_total _ _
 
+/-- **LS1.1**: strictness of `<` is decidable irreflexivity — stated as the
+`lt` the sorts and the 2PL theorems use. -/
+theorem lt_iff (a b : LockKey) : a < b ↔ a ≤ b ∧ a ≠ b := Iff.rfl
+
 /-- **LS1.2**: the strict order is irreflexive, transitive and asymmetric —
 `LockId.lt_irrefl` / `lt_trans` / `lt_asymm` for keys, which is what the
 deadlock-freedom ladder (`Deadlock.lean`) reads once executions hold keys. -/
@@ -158,6 +162,14 @@ theorem lt_trans (a b c : LockKey) (h₁ : a < b) (h₂ : b < c) : a < c :=
 
 theorem lt_asymm (a b : LockKey) (h₁ : a < b) (h₂ : b < a) : False :=
   LockKey.lt_irrefl a (LockKey.lt_trans a b a h₁ h₂)
+
+/-- **LS1.2**: the cross-arm edges of the ladder, in the strict form the
+scheduler footprints' ordering proofs read: the table lock precedes every other
+key, every object lock precedes every scheduler lock, and every run-queue lock
+precedes every replenish-queue lock (`LockKey.object_lt_runQueue` and its
+siblings until this row). -/
+theorem objStore_lt_object (l : LockId) : LockKey.objStore < LockKey.object l :=
+  ⟨True.intro, LockKey.noConfusion⟩
 
 theorem objStore_lt_runQueue (c : CoreId) : LockKey.objStore < LockKey.runQueue c :=
   ⟨True.intro, LockKey.noConfusion⟩
@@ -180,6 +192,9 @@ theorem runQueue_lt_replenishQueue (c d : CoreId) :
 /-- **LS1.2**: within one scheduler arm the order is the core order. -/
 @[simp] theorem runQueue_le_runQueue_iff (c d : CoreId) :
     LockKey.runQueue c ≤ LockKey.runQueue d ↔ c.val ≤ d.val := Iff.rfl
+
+@[simp] theorem replenishQueue_le_replenishQueue_iff (c d : CoreId) :
+    LockKey.replenishQueue c ≤ LockKey.replenishQueue d ↔ c.val ≤ d.val := Iff.rfl
 
 -- ----------------------------------------------------------------------------
 -- The embedding of the object domain
@@ -223,6 +238,18 @@ theorem ofLockId_le_of_le {l₁ l₂ : LockId} (h : l₁ ≤ l₂) : ofLockId l�
       · exact h₁ (LockKind.eq_objStore_of_level_eq_zero _ (hEq.trans hz))
     · rw [ofLockId_of_ne l₂ h₂]
       exact h
+
+/-- **LS1.1**: the embedding is injective off the table lock, which is all
+the uniqueness a footprint's keys need: two modeled `LockId`s that map to one
+key are one `LockId`. -/
+theorem ofLockId_inj {l₁ l₂ : LockId} (h₁ : l₁.kind ≠ LockKind.objStore)
+    (h : ofLockId l₁ = ofLockId l₂) : l₁ = l₂ := by
+  rw [ofLockId_of_ne l₁ h₁] at h
+  by_cases h₂ : l₂.kind = LockKind.objStore
+  · rw [show ofLockId l₂ = .objStore from by unfold ofLockId; rw [if_pos h₂]] at h
+    exact absurd h (by simp)
+  · rw [ofLockId_of_ne l₂ h₂] at h
+    exact LockKey.object.inj h
 
 end LockKey
 

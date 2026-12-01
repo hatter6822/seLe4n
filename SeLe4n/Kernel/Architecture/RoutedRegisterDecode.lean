@@ -1336,4 +1336,26 @@ theorem registerRoutedSyscall_code_of_transferring {opCode : Nat}
     opCode = sid.toNat :=
   (registerRoutedSyscall_code h).2.2.2.2.2.2.2.2 _ _ _ rfl
 
+/-- **A routed reply was routed under the reply's code**, short or long: the
+replier's own frame names the reply whatever a blocked sender's word would. -/
+theorem registerRoutedSyscall_code_of_reply {opCode : Nat} {layout : SyscallRegisterLayout}
+    {regs : RegisterFile} {regCount : Nat} {capAddr : CPtr} {msgInfo : MessageInfo}
+    (h : registerRoutedSyscall opCode layout regs regCount = .reply capAddr msgInfo ∨
+      registerRoutedSyscall opCode layout regs regCount = .replyLong capAddr msgInfo) :
+    opCode = SyscallId.reply.toNat := by
+  rcases h with h | h
+  · exact (registerRoutedSyscall_code h).2.2.2.2.1 _ _ rfl
+  · exact (registerRoutedSyscall_code h).2.2.2.2.2.1 _ _ rfl
+
+/-- **A routed reply-receive was routed under the reply-receive's code**, short
+or long. -/
+theorem registerRoutedSyscall_code_of_replyRecv {opCode : Nat} {layout : SyscallRegisterLayout}
+    {regs : RegisterFile} {regCount : Nat} {capAddr : CPtr} {msgInfo : MessageInfo}
+    (h : registerRoutedSyscall opCode layout regs regCount = .replyRecv capAddr msgInfo ∨
+      registerRoutedSyscall opCode layout regs regCount = .replyRecvLong capAddr msgInfo) :
+    opCode = SyscallId.replyRecv.toNat := by
+  rcases h with h | h
+  · exact (registerRoutedSyscall_code h).2.2.2.2.2.2.1 _ _ rfl
+  · exact (registerRoutedSyscall_code h).2.2.2.2.2.2.2.1 _ _ rfl
+
 end SeLe4n.Kernel.Architecture.RegisterDecode

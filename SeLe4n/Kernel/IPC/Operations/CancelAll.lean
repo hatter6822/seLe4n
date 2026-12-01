@@ -1380,10 +1380,6 @@ theorem cancelDonationArmOnCore_of_codes (st : SystemState) (tid : SeLe4n.Thread
 -- §4b  A reply's finalisation
 -- ============================================================================
 
--- ============================================================================
--- §4b  A reply's finalisation
--- ============================================================================
-
 /-- **A thread's reply stash, cleared.** -/
 @[inline] def TCB.stashCleared (t : TCB) : TCB := { t with pendingReceiveReplyCode := 0 }
 
@@ -1889,6 +1885,18 @@ no derivation edge.** -/
 @[simp] theorem retireIrqNode_asidTable (st : SystemState) (x : SeLe4n.ObjId) :
     (retireIrqNode st x).asidTable = st.asidTable :=
   Architecture.setIrqLineSignal_asidTable st _ false
+
+@[simp] theorem retireIrqNode_objectIndex (st : SystemState) (x : SeLe4n.ObjId) :
+    (retireIrqNode st x).objectIndex = st.objectIndex :=
+  Architecture.setIrqLineSignal_objectIndex st _ false
+
+@[simp] theorem retireIrqNode_lifecycle (st : SystemState) (x : SeLe4n.ObjId) :
+    (retireIrqNode st x).lifecycle = st.lifecycle :=
+  Architecture.setIrqLineSignal_lifecycle st _ false
+
+@[simp] theorem retireIrqNode_getObject? (st : SystemState) (x o : SeLe4n.ObjId) :
+    (retireIrqNode st x).getObject? o = st.getObject? o := by
+  simp [SystemState.getObject?]
 
 @[simp] theorem retireIrqNode_slotCapAt (st : SystemState) (x : SeLe4n.ObjId) :
     (retireIrqNode st x).slotCapAt = st.slotCapAt := by

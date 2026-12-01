@@ -500,6 +500,74 @@ private theorem remove_rq_preserves_projection
   simp only [projectRunnable, SchedulerState.runnable, SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
   exact RunQueue.toList_filter_remove_neg _ tid _ hTidHigh
 
+/-- WS-H12b: Inserting a non-observable thread into the run queue preserves projection,
+provided the thread was not already in the queue. -/
+theorem insert_rq_preserves_projection
+    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
+    (tid : SeLe4n.ThreadId) (prio : Priority)
+    (hTidHigh : threadObservable ctx observer tid = false)
+    (hNotMem : ¬(tid ∈ (st.scheduler.runQueueOnCore bootCoreId))) :
+    projectState ctx observer
+        { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId ((st.scheduler.runQueueOnCore bootCoreId).insert tid prio) }
+      = projectState ctx observer st := by
+  simp only [projectState, projectCurrent, projectActiveDomain, projectDomainTimeRemaining,
+    projectDomainScheduleIndex, projectMachineRegs,
+    SchedulerState.setRunQueueOnCore_currentOnCore, SchedulerState.setRunQueueOnCore_activeDomainOnCore,
+    SchedulerState.setRunQueueOnCore_domainTimeRemainingOnCore,
+    SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore]
+  congr 1
+  simp only [projectRunnable, SchedulerState.runnable, SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
+  exact RunQueue.toList_filter_insert_neg _ _ _ _ hTidHigh hNotMem
+
+/-- WS-H12c: saveOutgoingContext produces a state whose non-objects, non-scheduler
+fields are identical to the original. -/
+theorem saveOutgoingContext_machine (st : SystemState) :
+    (saveOutgoingContext st).machine = st.machine := by
+  unfold saveOutgoingContext
+  split
+  · rfl
+  · exact SystemState.updateTcb_machine _ _ _
+
+theorem saveOutgoingContext_irqSignalLines (st : SystemState) :
+    (saveOutgoingContext st).irqSignalLines = st.irqSignalLines := by
+  unfold saveOutgoingContext
+  split
+  · rfl
+  · rw [SystemState.updateTcb_eq_objects_update]
+
+/-- WS-H12c: saveOutgoingContext preserves projectObjects because
+projectKernelObject strips registerContext from TCBs. -/
+theorem saveOutgoingContext_preserves_projectObjects
+    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState) (oid : SeLe4n.ObjId)
+    (hObjInv : st.objects.invExt) :
+    projectObjects ctx observer (saveOutgoingContext st) oid =
+    projectObjects ctx observer st oid := by
+  simp only [projectObjects, SystemState.getObject?]
+  split
+  · next hObs =>
+      unfold saveOutgoingContext
+      cases hCur : (st.scheduler.currentOnCore bootCoreId) with
+      | none => rfl
+      | some outTid =>
+          simp only
+          cases hOutT : st.getTcb? outTid with
+          | none => rw [SystemState.updateTcb_eq_self_of_none hOutT]
+          | some outTcb =>
+              have hOut : st.objects[outTid.toObjId]? = some (.tcb outTcb) :=
+                (SystemState.getTcb?_eq_some_iff st outTid outTcb).mp hOutT
+              rw [SystemState.updateTcb_eq_of_some hOutT]
+              dsimp only
+              simp only [Option.map]
+              simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+              by_cases hEq : outTid.toObjId == oid
+              · simp only [hEq, ↓reduceIte, projectKernelObject]
+                have hEq' := beq_iff_eq.mp hEq
+                subst hEq'
+                have : st.objects.get? outTid.toObjId = st.objects[outTid.toObjId]? := (RHTable_getElem?_eq_get? st.objects outTid.toObjId).symm
+                rw [this]; simp only [hOut]
+              · simp [hEq]
+  · rfl
+
 /-- WS-H12c: saveOutgoingContext preserves the information-flow projection.
 The context save only modifies `registerContext` in one TCB. Since
 `projectKernelObject` strips `registerContext` (replacing it with `default`),
@@ -702,6 +770,14 @@ private theorem restoreIncomingContext_preserves_projection
       | vspaceRoot _ => simp_all
       | untyped _ => simp_all
       | schedContext _ | reply _ | frame _ | pageTable _ => simp_all
+
+/-- WS-H12c: projectObjects depends only on the objects field. -/
+theorem projectObjects_ext_objects
+    (ctx : LabelingContext) (observer : IfObserver) (s₁ s₂ : SystemState)
+    (hObjs : s₁.objects = s₂.objects) :
+    (fun oid => projectObjects ctx observer s₁ oid) =
+    (fun oid => projectObjects ctx observer s₂ oid) := by
+  ext oid; simp only [projectObjects, hObjs, SystemState.getObject?]
 
 /-- WS-H12c: saveOutgoingContext with a scheduler override preserves projection
 relative to the same scheduler override on the original state. -/
@@ -2977,6 +3053,25 @@ theorem endpointReplyRecv_preserves_lowEquivalent
 -- WS-H9: Scheduler compound operation NI proofs
 -- ============================================================================
 
+/-- WS-H9: rotateToBack a non-observable thread preserves projection.
+`rotateToBack` changes run queue ordering but `projectRunnable` filters by
+`threadObservable`, so non-observable threads are invisible in the projected list. -/
+theorem rotateToBack_preserves_projection
+    (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
+    (tid : SeLe4n.ThreadId)
+    (hTidHigh : threadObservable ctx observer tid = false) :
+    projectState ctx observer
+        { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId ((st.scheduler.runQueueOnCore bootCoreId).rotateToBack tid) }
+      = projectState ctx observer st := by
+  simp only [projectState, projectCurrent, projectActiveDomain, projectDomainTimeRemaining,
+    projectDomainScheduleIndex, projectMachineRegs,
+    SchedulerState.setRunQueueOnCore_currentOnCore, SchedulerState.setRunQueueOnCore_activeDomainOnCore,
+    SchedulerState.setRunQueueOnCore_domainTimeRemainingOnCore,
+    SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore]
+  congr 1
+  simp only [projectRunnable, SchedulerState.runnable, SchedulerState.setRunQueueOnCore_runQueueOnCore_self,
+    RunQueue.toList_filter_rotateToBack_neg _ _ _ hTidHigh]
+
 /-- WS-H9: handleYield with non-observable current thread preserves projection.
 handleYield = rotateToBack (non-obs thread filtered out of projection) + schedule. -/
 theorem handleYield_preserves_projection
@@ -4242,6 +4337,31 @@ theorem migrateRunQueueBucket_preserves_projection
     projectState ctx observer st :=
   migrateRunQueueBucketOnCore_preserves_projection ctx observer st tid newPriority
     bootCoreId hTidHigh
+
+/-- A remove-then-insert of a high thread on **any** core's run queue preserves
+the projection: on the boot core it is the pre-SMP argument, and every other
+core's queue is invisible to `projectState`. -/
+theorem runQueueOnCore_remove_insert_preserves_projection_at_high
+    (ctx : LabelingContext) (observer : IfObserver)
+    (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId) (tid : SeLe4n.ThreadId)
+    (prio : SeLe4n.Priority)
+    (hTidHigh : threadObservable ctx observer tid = false) :
+    projectState ctx observer
+      { st with scheduler := (st.scheduler.setRunQueueOnCore c
+          (((st.scheduler.runQueueOnCore c).remove tid).insert tid prio)) } =
+    projectState ctx observer st := by
+  by_cases hc : c = bootCoreId
+  · subst hc
+    exact runQueue_remove_insert_preserves_projection_at_high ctx observer st tid _ hTidHigh
+  · simp only [projectState, projectRunnable, projectCurrent, projectActiveDomain,
+      projectDomainTimeRemaining, projectDomainScheduleIndex, projectMachineRegs,
+      SchedulerState.runnable,
+      SchedulerState.setRunQueueOnCore_currentOnCore,
+      SchedulerState.setRunQueueOnCore_activeDomainOnCore,
+      SchedulerState.setRunQueueOnCore_domainTimeRemainingOnCore,
+      SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore,
+      SchedulerState.setRunQueueOnCore_runQueueOnCore_ne _ _ _ _ hc]
+    rfl
 
 /-- The per-core boost of a **high** thread preserves the projection: it writes
 the thread's TCB, re-buckets it on its home core and may raise a reschedule
