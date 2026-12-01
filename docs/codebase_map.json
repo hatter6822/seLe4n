@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "tier3-snippets-module",
-      "commit_sha": "cd4e6a4276bfcf12c183587f461dce710245e88e",
-      "tree_sha": "166c9e4f0d93b3e5cfaddee05ea9913442b2f23d",
-      "committed_at_utc": "2026-12-01T01:57:50+00:00"
+      "commit_sha": "f1d4bd70920fbb461887beb6e8b2ecb3f62f3bc0",
+      "tree_sha": "918e343c856e72644e6ccfcb15b57329184c99e2",
+      "committed_at_utc": "2026-12-01T02:38:17+00:00"
     }
   },
   "source_sync": {
@@ -24,7 +24,7 @@
     "declaration_count": 40905
   },
   "readme_sync": {
-    "version": "0.37.77",
+    "version": "0.37.79",
     "lean_toolchain": "v4.28.0",
     "production_files": 727,
     "production_loc": 716577,
