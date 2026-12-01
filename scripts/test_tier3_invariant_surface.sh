@@ -20001,6 +20001,8 @@ run_check "INVARIANT" rg -n '^theorem capabilityInvariantBundle_of_objects_and_c
 # The store-level instance is what every IPC step's chain is built from: it
 # takes the PRE-state object and the kind equality, so a store that changes an
 # object's kind -- or writes a CNode -- does not reach it.
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem storeObject_preserves_capabilityInvariantBundle_of_kind[^\n]*(\n([ \t][^\n]*)?)*hKind : obj\.objectType = pre\.objectType" SeLe4n/Kernel/Capability/Invariant/Authority.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem storeObject_preserves_capabilityInvariantBundle_of_kind[^\n]*(\n([ \t][^\n]*)?)*hNotCnode : obj\.objectType . KernelObjectType\.cnode" SeLe4n/Kernel/Capability/Invariant/Authority.lean'
 # The three shared steps' lifts.  The walk is NOT an application of either
 # frame -- it re-buckets, so neither whole-scheduler nor field equality holds of
 # it -- and its four facts live beside the transition.

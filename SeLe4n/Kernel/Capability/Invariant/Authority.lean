@@ -706,6 +706,39 @@ theorem capabilityInvariantBundle_of_kindPreserving {st st' : SystemState}
     capabilityInvariantBundle st' :=
   capabilityInvariantBundle_of_kindPreservingUpToBindings h hCdt hObjInv hAt.upToBindings
 
+/-- WS-RR RR8.16 (`v0.35.197`): **a kind-preserving `storeObject` preserves the
+capability invariant bundle** — the instance every IPC step's store chain is
+built from.
+
+`storeObject` writes `objects`, the two indices, the lifecycle table and the ASID
+table, and **not the CDT** (`storeObject_cdt_eq`);
+so of the frame's five hypotheses, three are that lemma and the `invExt`
+frame, and what is left is the store's own key.  A store that replaces an object
+with one of the same kind — which is what every IPC transition's writes are, a
+TCB for a TCB, a Reply for a Reply, a SchedContext for a SchedContext — leaves
+that key non-CNode and present, so the kind-preserving instance applies
+pointwise.
+
+The `cnode` exclusion is what a CNode-writing step (`ipcTransferSingleCap`,
+`cspaceInsertSlot`) must not take: those have their own bundle lemmas, because
+rewriting a CNode changes exactly the value three of the bundle's conjuncts read. -/
+theorem storeObject_preserves_capabilityInvariantBundle_of_kind
+    {st st' : SystemState} {oid : SeLe4n.ObjId} {obj pre : KernelObject}
+    (h : capabilityInvariantBundle st)
+    (hStore : storeObject oid obj st = .ok ((), st'))
+    (hPre : st.objects[oid]? = some pre)
+    (hKind : obj.objectType = pre.objectType)
+    (hNotCnode : obj.objectType ≠ KernelObjectType.cnode)
+    (hSlots : obj.tcbSlots = pre.tcbSlots)
+    (hUntyped : obj.untyped? = pre.untyped? := by rfl) :
+    capabilityInvariantBundle st' := by
+  have hObjInv : st.objects.invExt := h.2.2.2.2.1
+  exact capabilityInvariantBundle_of_kindPreservingUpToBindings h
+    (storeObject_cdt_eq st st' oid obj hStore)
+    (storeObject_preserves_objects_invExt st st' oid obj hObjInv hStore)
+    (storeObject_kindPreservingWriteUpToBindings hObjInv hStore hPre hKind hNotCnode hSlots
+      hUntyped)
+
 /-- WS-RR RR8.16 (`v0.35.199`): the walk's own `kindPreservingWrite`, so a chain
 that ends in it is a `.trans` rather than a second pointwise argument. -/
 theorem propagatePipChainCrossCore_kindPreservingWrite (st : SystemState)

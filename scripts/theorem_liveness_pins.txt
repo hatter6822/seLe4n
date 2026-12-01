@@ -121,6 +121,7 @@ SeLe4n.Kernel.donationChainFrom_mono_le	a claim: named by docs/spec/SELE4N_SPEC.
 SeLe4n.Kernel.donationFlowFromBlockedDonor	security-relevant (information flow); only a Tier 3 anchor roots it
 SeLe4n.Kernel.donationPushFrame?_ok_of_linked	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.effectiveBucketPriority_eq_resolveEffective	a claim: named by docs/CLAIM_EVIDENCE_INDEX.md; only a Tier 3 anchor roots it
+SeLe4n.Kernel.effectiveSchedParams_unbound_legacy	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Kernel.embedLegacyLabel_kernelTrusted	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.embedLegacyLabel_preserves_flow	named by docs/INFORMATION_FLOW_ROADMAP.md as evidence; no code consumes it yet
 SeLe4n.Kernel.embedLegacyLabel_public	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -362,6 +363,7 @@ SeLe4n.Kernel.startInitialThreadOnCore_preserves_threadStateConsistent	a claim: 
 SeLe4n.Kernel.storeObjectKindChecked_preserves_lifecycleObjectTypeLockstep	named by tests/ModelIntegritySuite.lean as the statement its runtime witnesses complement; no code consumes it yet
 SeLe4n.Kernel.storeObject_establishes_schedContextBindingConsistent	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.storeObject_not_framed_from_registryInterfaceValid	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Kernel.storeObject_preserves_capabilityInvariantBundle_of_kind	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Kernel.storeObject_preserves_lifecycleObjectTypeLockstep	named by tests/ModelIntegritySuite.lean as the statement its runtime witnesses complement; no code consumes it yet
 SeLe4n.Kernel.storeObject_preserves_replenishQueueAffinityConsistent_smp	a claim: named by docs/spec/SELE4N_SPEC.md; only a Tier 3 anchor roots it
 SeLe4n.Kernel.storeTcbReceiveComplete_preserves_endpoint	named by the kept SeLe4n.Kernel.storeTcbReceiveComplete_preserves_ipcStateQueueConsistent
@@ -426,6 +428,7 @@ SeLe4n.Model.mkEmptyIntermediateState_valid	a closed statement over concrete def
 SeLe4n.Model.objTableBackLinks_eq_map	named by the kept SeLe4n.Model.SystemState.TableReferenceFrame.of_kindPreservingWrite
 SeLe4n.Model.storeObject_capacity_safe_of_existing	named by docs/planning/HIERARCHICAL_CBS_PLAN.md as evidence; no code consumes it yet
 SeLe4n.Model.storeObject_existing_preserves_objectIndex_length	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
+SeLe4n.Model.storeObject_kindPreservingWriteUpToBindings	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.ObjId.default_eq_sentinel	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.ObjId.sentinel_isReserved	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.ObjId.sentinel_not_valid	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -948,6 +951,7 @@ SeLe4n.Model.SystemState.TableReferenceFrame.trans	named by the kept _private.Se
 SeLe4n.Model.SystemState.TableReferenceFrame.updateSchedContext	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Model.SystemState.TableReferenceFrame.updateTcb	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Model.SystemState.TableReferenceFrame.updateTcbAtCode	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
+SeLe4n.Model.SystemState.bookkeepingAgrees.of_frame	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Model.SystemState.kindPreservingWrite.present	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.linksOnlyWrite.fields	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Model.SystemState.linksOnlyWrite.obj_back	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image

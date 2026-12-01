@@ -3376,6 +3376,25 @@ theorem storeObject_kindPreservingWrite
       hBindings, hBackLinks, hMapping⟩
   · exact Or.inl (storeObject_objects_ne st st' oid k obj hEq hObjInv hStore)
 
+/-- A kind-preserving `storeObject` that may move the binding codes: the
+capability-side frame of the bind and unbind stores. -/
+theorem storeObject_kindPreservingWriteUpToBindings
+    {st st' : SystemState} {oid : SeLe4n.ObjId} {obj pre : KernelObject}
+    (hObjInv : st.objects.invExt)
+    (hStore : storeObject oid obj st = .ok ((), st'))
+    (hPre : st.objects[oid]? = some pre)
+    (hKind : obj.objectType = pre.objectType)
+    (hNotCnode : obj.objectType ≠ KernelObjectType.cnode)
+    (hSlots : obj.tcbSlots = pre.tcbSlots := by rfl)
+    (hUntyped : obj.untyped? = pre.untyped? := by rfl) :
+    kindPreservingWriteUpToBindings st st' := by
+  intro k
+  by_cases hEq : k = oid
+  · subst hEq
+    exact Or.inr ⟨pre, obj, hPre,
+      storeObject_objects_eq st st' k obj hObjInv hStore, hKind, hNotCnode, hSlots, hUntyped⟩
+  · exact Or.inl (storeObject_objects_ne st st' oid k obj hEq hObjInv hStore)
+
 -- ============================================================================
 -- WS-G3/F-P06: storeObject ASID table maintenance lemmas
 -- ============================================================================
@@ -6004,6 +6023,21 @@ theorem SystemState.bookkeepingAgreesUnbounded.of_frame {st st' : SystemState}
   indexSetInv := hS ▸ h.indexSetInv
   typesInv := hTI ▸ h.typesInv
   presized := ⟨Nat.le_trans h.presized.objectsBootSized hOC, Nat.le_trans h.presized.asidBootSized hAC⟩
+
+/-- The agreement and its count bound after a step that keeps the ghosts and
+the stored IDs: the index is the pre-state's, so the bound is too. -/
+theorem SystemState.bookkeepingAgrees.of_frame {st st' : SystemState}
+    (h : SystemState.bookkeepingAgrees st)
+    (hI : st'.objectIndex = st.objectIndex) (hS : st'.objectIndexSet = st.objectIndexSet)
+    (hP : ∀ x : SeLe4n.ObjId, (st'.objects[x]?).isSome = (st.objects[x]?).isSome)
+    (hT : SystemState.objectTypeMetadataConsistent st')
+    (hTI : st'.lifecycle.objectTypes = st.lifecycle.objectTypes := by first | rfl | assumption)
+    (hOC : st.objects.capacity ≤ st'.objects.capacity := by capacity_kept)
+    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept) :
+    SystemState.bookkeepingAgrees st' :=
+  { toUnbounded :=
+      h.toUnbounded.of_frame hI hS hP hT hTI hOC hAC
+    countBounded := hI ▸ h.countBounded }
 
 /-- WS-UC UC2: **the stored object IDs, read from the object table** — the
 executable reading of the ghost index, in the table's slot order.  On a state

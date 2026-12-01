@@ -3012,6 +3012,17 @@ theorem chargeBudget_preserves_schedContextWellFormed_full
 -- Z4-T: Selection correctness and dequeue preservation.
 
 -- Z4-U: Backward compatibility and yield preservation.
+/-- Z4-U1: `effectiveSchedParams_unbound` — unbound threads resolve to TCB
+    fields.  This confirms the backward-compatibility guarantee.
+
+    WS-RC R5.C.1 (DEEP-SCH-02): Migrated from `effectivePriority` (Option) to
+    `effectiveSchedParams` (total).  The total form returns the same triple
+    on unbound threads without PIP boost. -/
+theorem effectiveSchedParams_unbound_legacy
+    (st : SystemState) (tcb : TCB)
+    (hNoPip : tcb.pipBoost = none := by rfl) :
+    effectiveSchedParams st tcb = (tcb.priority, tcb.deadline, tcb.domain) := by
+  simp [effectiveSchedParams, hNoPip]
 
 -- ============================================================================
 -- AN5-B (SCH-M03): Replenishment pipeline ordering preservation

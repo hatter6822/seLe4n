@@ -614,6 +614,7 @@ section CoreInvariantSurface
 #check @SeLe4n.Kernel.timerTickBudget
 #check @SeLe4n.Kernel.scheduleEffective
 #check @SeLe4n.Kernel.handleYieldWithBudget
+#check @SeLe4n.Kernel.effectiveSchedParams_unbound_legacy
 -- D5: Bounded Latency Theorem surface anchors
 #check @SeLe4n.Kernel.Liveness.WCRTHypotheses
 #check @SeLe4n.Kernel.Liveness.wcrtBound
