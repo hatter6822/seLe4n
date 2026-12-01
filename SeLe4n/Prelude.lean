@@ -1625,27 +1625,6 @@ theorem HashSet_contains_insert_self {α : Type} [BEq α] [Hashable α] [LawfulB
 -- ============================================================================
 
 open SeLe4n.Kernel.RobinHood in
-/-- Q2-A: Lookup in empty RHTable returns none. -/
-theorem RHTable_get?_empty {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (cap : Nat) (hCapGe4 : 4 ≤ cap) {a : α} :
-    (RHTable.empty cap hCapGe4 : RHTable α β).get? a = none :=
-  RHTable.getElem?_empty cap hCapGe4 a
-
-open SeLe4n.Kernel.RobinHood in
-/-- Q2-A: After inserting key `k` with value `v`, lookup returns `some v`. -/
-theorem RHTable_get?_insert_self {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (v : β) (hExt : t.invExt) :
-    (t.insert k v).get? k = some v :=
-  RHTable.getElem?_insert_self t k v hExt
-
-open SeLe4n.Kernel.RobinHood in
-/-- Q2-A: After erasing key `k`, lookup returns `none`. -/
-theorem RHTable_get?_erase_self {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (hExt : t.invExt) :
-    (t.erase k).get? k = none :=
-  RHTable.getElem?_erase_self t k hExt
-
-open SeLe4n.Kernel.RobinHood in
 /-- Q2-A: Combined insert lookup characterization.
     Provides `if k == a then some v else t.get? a` for insert lookups. -/
 theorem RHTable_getElem?_insert {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
@@ -1654,9 +1633,9 @@ theorem RHTable_getElem?_insert {α β : Type} [BEq α] [Hashable α] [LawfulBEq
   by_cases h : (k == a) = true
   · simp only [h, ite_true]
     have hka : a = k := (eq_of_beq h).symm; subst hka
-    exact RHTable.getElem?_insert_self t a v hExt
+    exact Kernel.RobinHood.RHTable.get_after_insert_eq t a v hExt
   · simp only [show (k == a) = false from Bool.eq_false_iff.mpr h]
-    exact RHTable.getElem?_insert_ne t k a v h hExt
+    exact Kernel.RobinHood.RHTable.get_after_insert_ne t k a v h hExt
 
 open SeLe4n.Kernel.RobinHood in
 /-- Q2-A: Membership is equivalent to `get?` returning `some`. -/
@@ -1701,39 +1680,18 @@ open SeLe4n.Kernel.RobinHood in
 theorem RHTable_contains_insert_self {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k : α) (v : β) (hExt : t.invExt) :
     (t.insert k v).contains k = true := by
-  simp [RHTable.contains, RHTable_get?_insert_self t k v hExt]
+  simp [RHTable.contains, Kernel.RobinHood.RHTable.get_after_insert_eq t k v hExt]
 
 open SeLe4n.Kernel.RobinHood in
 /-- Q2-A: Contains after erase self. -/
 theorem RHTable_contains_erase_self {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k : α) (hExt : t.invExt) :
     (t.erase k).contains k = false := by
-  simp [RHTable.contains, RHTable_get?_erase_self t k hExt]
-
-open SeLe4n.Kernel.RobinHood in
-/-- Q2-A: Insert preserves invExt. -/
-theorem RHTable_insert_preserves_invExt {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (v : β) (hExt : t.invExt) :
-    (t.insert k v).invExt :=
-  t.insert_preserves_invExt k v hExt
-
-open SeLe4n.Kernel.RobinHood in
-/-- Q2-A: Empty table satisfies invExt. -/
-theorem RHTable_empty_invExt {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (cap : Nat) (hCapGe4 : 4 ≤ cap) :
-    (RHTable.empty cap hCapGe4 : RHTable α β).invExt :=
-  RHTable.empty_invExt cap hCapGe4
+  simp [RHTable.contains, Kernel.RobinHood.RHTable.get_after_erase_eq t k hExt]
 
 -- ============================================================================
 -- V3-B Phase 2: invExtK re-exports for kernel code
 -- ============================================================================
-
-open SeLe4n.Kernel.RobinHood in
-/-- V3-B: Erase preserves invExtK. -/
-theorem RHTable_erase_preserves_invExtK {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (hK : t.invExtK) :
-    (t.erase k).invExtK :=
-  t.erase_preserves_invExtK k hK
 
 open SeLe4n.Kernel.RobinHood in
 /-- V3-B: Combined erase lookup characterization (invExtK API). -/
@@ -1743,16 +1701,9 @@ theorem RHTable_getElem?_erase_K {α β : Type} [BEq α] [Hashable α] [LawfulBE
   by_cases h : (k == a) = true
   · simp only [h, ite_true]
     have hka : a = k := (eq_of_beq h).symm; subst hka
-    exact RHTable.getElem?_erase_self t a hK.1
+    exact Kernel.RobinHood.RHTable.get_after_erase_eq t a hK.1
   · simp only [show (k == a) = false from Bool.eq_false_iff.mpr h]
     exact RHTable.getElem?_erase_ne_K t k a h hK
-
-open SeLe4n.Kernel.RobinHood in
-/-- V3-B: Insert preserves invExtK. -/
-theorem RHTable_insert_preserves_invExtK {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (v : β) (hK : t.invExtK) :
-    (t.insert k v).invExtK :=
-  t.insert_preserves_invExtK k v hK
 
 open SeLe4n.Kernel.RobinHood in
 /-- Q2-A: Fold preserves a property through all entries. -/
@@ -2047,8 +1998,6 @@ theorem Badge.ofNatMasked_toNat (b : Badge) (_h : b.valid) :
 /-- WS-H14d: Badge injectivity (val-level). -/
 theorem Badge.val_injective {a b : Badge} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp only [Badge.val] at h; rw [UInt64.toNat_inj.mp h]
-/-- WS-H14d: Badge extensionality. -/
-theorem Badge.ext {a b : Badge} (h : a.val = b.val) : a = b := Badge.val_injective h
 
 /-- WS-H14d: ASID roundtrip — construct then project. -/
 theorem ASID.toNat_ofNat (n : Nat) : (ASID.ofNat n).toNat = n := rfl

@@ -83,14 +83,6 @@ theorem getSchedContext?_frame
   -- suite's `#check` anchor names, not a second proof of it.
   SystemState.getSchedContext?_frame hObjects scId
 
-/-- WS-RC R5.B.2 / Phase P1: `effectiveSchedParams` is invariant under an
-    operation that preserves the object table.  The helper reads only
-    `tcb` fields (passed by value) and `st.getSchedContext?` which reads
-    `st.objects` exclusively. -/
-theorem effectiveSchedParams_frame
-    (st st' : SystemState) (tcb : TCB) :
-    effectiveSchedParams st' tcb = effectiveSchedParams st tcb := rfl
-
 /-- Helper for `computeMaxWaiterPriority_frame`: a pointwise-equal closure
     produces equal folds.  Used after the waiter list is shown equal.
 
@@ -119,7 +111,7 @@ private theorem cmwpFoldBody_frame
   rw [SystemState.getTcb?_frame hObjects]
   cases hObj : st.getTcb? waiterTid with
   | none => rfl
-  | some tc => simp only [effectiveSchedParams_frame st st' tc]
+  | some tc => simp only [effectiveSchedParams_of_objectsAgreeOffRunLinks st st' tc]
 
 private theorem computeMaxWaiterPriority_foldBody_frame
     (st st' : SystemState) (ws : List ThreadId)
@@ -346,16 +338,6 @@ theorem blockingServer_of_objectsAgreeOffRunLinks
 -- `schedule_preserves_computeMaxWaiterPriority` (Phase Q2), where the
 -- only modification is to `registerContext`.
 
-/-- WS-RC R5.B.2 / Phase P1: A TCB-only rewrite at `oid` that preserves
-    every field read by `effectiveSchedParams`/`waitersOf` preserves
-    `effectiveSchedParams` for any TCB.  Specifically: if the new TCB at
-    `oid` shares `(priority, deadline, domain, pipBoost, schedContextBinding)`
-    with the old one, and SCs are unchanged, then `effectiveSchedParams`
-    on any TCB is invariant. -/
-theorem effectiveSchedParams_frame_per_field
-    (st st' : SystemState) (tcb : TCB) :
-    effectiveSchedParams st' tcb = effectiveSchedParams st tcb := rfl
-
 -- ============================================================================
 -- WS-RC R5.B.2 / Phase P1: Per-field frame for waitersOf
 -- ============================================================================
@@ -417,7 +399,7 @@ private theorem cmwpFoldBody_frame_per_field
         | none => rfl
         | some waiterTcb =>
           simp only
-          rw [effectiveSchedParams_frame_per_field st st' waiterTcb]
+          rw [effectiveSchedParams_of_objectsAgreeOffRunLinks st st' waiterTcb]
       · have hPreA : st.getTcb? head = some tcb := by
           unfold SystemState.getTcb?; rw [hPre]
         have hPostA : st'.getTcb? head = some tcb' := by
@@ -430,7 +412,7 @@ private theorem cmwpFoldBody_frame_per_field
         -- Show this by transitivity through `effectiveSchedParams st tcb'`.
         have hESP : effectiveSchedParams st' tcb' = effectiveSchedParams st tcb := by
           have h1 : effectiveSchedParams st' tcb' = effectiveSchedParams st tcb' :=
-            effectiveSchedParams_frame_per_field st st' tcb'
+            effectiveSchedParams_of_objectsAgreeOffRunLinks st st' tcb'
           have h2 : effectiveSchedParams st tcb' = effectiveSchedParams st tcb := by
             unfold effectiveSchedParams
             -- The boost is applied through `TCB.boostedPriority` /

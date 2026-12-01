@@ -95,7 +95,7 @@ open SeLe4n.Kernel.Lifecycle.Suspend (restoreToReady restoreToReadyOnCore restor
 -- SM5.F.5 / SM5.F.6 restoreToReadyOnCore / restoreToReadyWithWake:
 #check @restoreToReadyOnCore
 #check @restoreToReadyWithWake
-#check @restoreToReady_objects_invExt
+#check @Lifecycle.Suspend.restoreToReady_invExt
 #check @restoreToReadyOnCore_preserves_objects_invExt
 #check @restoreToReadyOnCore_currentOnCore
 #check @restoreToReadyOnCore_runQueueOnCore_ne
@@ -133,7 +133,7 @@ open SeLe4n.Kernel.Lifecycle.Suspend (restoreToReady restoreToReadyOnCore restor
 -- SM5.F.2/3 home-core stability + post-boost dominance:
 #check @updatePipBoostOnCore_getTcb?_cpuAffinity
 #check @updatePipBoostOnCore_eq_self_of_getTcb?_none
-#check @updatePipBoostOnCore_preserves_determineTargetCore
+#check @updatePipBoostOnCore_determineTargetCore
 #check @updatePipBoostOnCore_establishes_perCore_dominance
 -- SM5.F.4 C9 runnability gate:
 #check @pipBoostWithWake_no_sgi_if_not_runnable
@@ -141,13 +141,13 @@ open SeLe4n.Kernel.Lifecycle.Suspend (restoreToReady restoreToReadyOnCore restor
 #check @propagatePipChainCrossCore_head_emission_mem
 #check @propagatePipChainCrossCore_tail_sgis_mem
 #check @propagatePipChainCrossCore_sgis_all_reschedule
-#check @propagatePipChainCrossCore_sgi_length_le_fuel
+#check @endpointReply_donation_chain_length_bounded
 #check @propagatePipChainCrossCore_second_link_sgi_remote
 #check @propagatePipChainCrossCore_singleCore_no_sgis
 #check @propagatePipChainCrossCoreState_singleCore_eq_propagate
 -- SM5.F.4 memory-model happens-before:
-#check @pipBoostOrdering_synchronizesWith
-#check @pipBoostOrdering_happensBefore
+#check @wakeOrdering_synchronizesWith
+#check @wakeOrdering_happensBefore
 -- SM5.F.6 complete per-core resume:
 #check @resumeReadyMidState_getTcb?_restart
 #check @resumeReadyMidState_objects_invExt
@@ -258,7 +258,7 @@ example (st : SystemState) (tid : SeLe4n.ThreadId) (ec : CoreId)
 -- SM5.F.4: home-core stability — a boost never changes any thread's home core.
 example (st : SystemState) (c : CoreId) (tid t : SeLe4n.ThreadId) (hInv : st.objects.invExt) :
     determineTargetCore (updatePipBoostOnCore st c tid) t = determineTargetCore st t :=
-  updatePipBoostOnCore_preserves_determineTargetCore st c tid t hInv
+  updatePipBoostOnCore_determineTargetCore st c tid t hInv
 
 -- SM5.F.6 (F13): every successful complete per-core resume leaves the resumed thread
 -- `.Restart` — including the PR #811 P2-5 inline local reschedule (which frames out the
@@ -292,7 +292,7 @@ example (pre post : SystemState)
 example (boostCore homeCore : CoreId) (loc : AtomicLocation) (v : Nat) :
     happensBefore (wakeOrderingTrace boostCore homeCore loc v)
       (wakeReleaseEvent boostCore loc v) (wakeAcquireEvent homeCore loc v) :=
-  pipBoostOrdering_happensBefore boostCore homeCore loc v
+  wakeOrdering_happensBefore boostCore homeCore loc v
 
 -- ============================================================================
 -- §3  Runtime assertions (Tier-2): concrete cross-core blocking scenario
@@ -402,8 +402,8 @@ private def runResumeChecks : IO Unit := do
 /-- §3.5: SM5.F inventory partition counts. -/
 private def runInventoryChecks : IO Unit := do
   IO.println "--- §3.5 SM5.F theorem inventory ---"
-  assertBool "inventory has 95 entries"
-    (decide (perCorePipTheorems.length = 95))
+  assertBool "inventory has 93 entries"
+    (decide (perCorePipTheorems.length = 93))
   assertBool "compute category has 8 entries"
     (decide ((perCorePipTheorems.filter (fun t => t.category == .compute)).length = 8))
   assertBool "updateBoost category has 14 entries"
@@ -416,8 +416,8 @@ private def runInventoryChecks : IO Unit := do
     (decide ((perCorePipTheorems.filter (fun t => t.category == .resume)).length = 24))
   assertBool "blockingGraph category has 10 entries"
     (decide ((perCorePipTheorems.filter (fun t => t.category == .blockingGraph)).length = 10))
-  assertBool "memoryModel category has 2 entries"
-    (decide ((perCorePipTheorems.filter (fun t => t.category == .memoryModel)).length = 2))
+  assertBool "memoryModel category has 0 entries"
+    (decide ((perCorePipTheorems.filter (fun t => t.category == .memoryModel)).length = 0))
   assertBool "dispatch category has 4 entries"
     (decide ((perCorePipTheorems.filter (fun t => t.category == .dispatch)).length = 4))
   assertBool "inventory identifiers are duplicate-free"

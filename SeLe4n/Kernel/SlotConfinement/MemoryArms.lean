@@ -47,15 +47,6 @@ open SeLe4n.Kernel.PriorityInheritance
 -- same "reports coverage it does not have" failure that retired
 -- `crossCoreRemoteWriterPendingAudit` earlier in this PR.
 
-/-- SM8.B.2: caching a per-core TLB view writes no scheduler slot. -/
-@[simp] theorem setTlbOnCore_scheduler (st : SystemState) (c : CoreId)
-    (t : TlbState) :
-    (Architecture.setTlbOnCore st c t).scheduler = st.scheduler := rfl
-
-@[simp] theorem setTlbOnCore_machine (st : SystemState) (c : CoreId)
-    (t : TlbState) :
-    (Architecture.setTlbOnCore st c t).machine = st.machine := rfl
-
 /-- SM8.B.2: the initiator's own TLB drain is likewise scheduler-silent. -/
 @[simp] theorem drainInitiatorPerCoreView_scheduler (st : SystemState) (c : CoreId)
     (ops : List Architecture.TlbInvalidation) :
@@ -269,8 +260,8 @@ theorem vspaceMapFromFrameCap_confinedToCores
   -- none writes the scheduler or the machine.
   obtain ⟨_, _, _, _, hStore⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   obtain ⟨hTS, hTM⟩ := tagFrameMapping_scheduler_machine _ _ _ st1 st2 epoch hT
-  exact observableSlotsConfinedToCores_trans
-    (observableSlotsConfinedToCores_trans
+  exact observableSlotsConfinedToCores.append
+    (observableSlotsConfinedToCores.append
       (vspaceMapPageCheckedWithShootdownFromStatePerCore_confinedToCores _ _ _
         frame.base _ st st1 hMap)
       (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq hTS hTM))
@@ -338,7 +329,7 @@ theorem vspaceMapOrRemapFromFrameCap_confinedToCores
     (fun s s' h => vspaceMapFromFrameCap_confinedToCores tid executingCore args s s' h)
     (fun s s' h => vspaceUnmapPageWithShootdownAndIcacheBroadcast_confinedToCores
       executingCore args.asid args.vaddr s s' h)
-    (fun _ _ _ h₁ h₂ => by simpa using observableSlotsConfinedToCores_trans h₁ h₂) hStep
+    (fun _ _ _ h₁ h₂ => by simpa using observableSlotsConfinedToCores.append h₁ h₂) hStep
 
 /-- WS-BP BP7.1: the page teardown (`unmapLivePages`, run when a frame
 capability is destroyed) is a sequence of the `.vspaceUnmap`
@@ -737,17 +728,17 @@ theorem lifecyclePreRetypeCleanup_confinedToCores
         threadOccupiedCores_congr_of_runCores_current tcb.tid
           (SystemState.completeHeldYield_objectsAgreeOffYield stArm _ hInvArm).runCoresAgree
           (fun c => by rw [SystemState.completeHeldYield_scheduler])
-      have hTrans := observableSlotsConfinedToCores_trans
-        (observableSlotsConfinedToCores_trans
+      have hTrans := observableSlotsConfinedToCores.append
+        (observableSlotsConfinedToCores.append
           (cancelDonationArmOnCore_confinedToCores st stArm tcb.tid tcb hArm) hC)
         (cleanupTcbReferences_confinedToCores stC tcb.tid)
       -- The suspend's yield cancel (seL4-MCS's `suspend`) writes objects alone.
-      have hTrans' := observableSlotsConfinedToCores_trans hTrans
+      have hTrans' := observableSlotsConfinedToCores.append hTrans
         (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
           (SystemState.cancelYieldTo_scheduler (cleanupTcbReferences stC tcb.tid) tcb.tid)
           (SystemState.cancelYieldTo_machine (cleanupTcbReferences stC tcb.tid) tcb.tid))
       -- The slot detach writes link words alone: no scheduler, no machine.
-      have hTrans'' := observableSlotsConfinedToCores_trans hTrans'
+      have hTrans'' := observableSlotsConfinedToCores.append hTrans'
         (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
           (detachTcbSlots_scheduler_eq (cancelYieldTo (cleanupTcbReferences stC tcb.tid) tcb.tid)
             target)
@@ -793,7 +784,7 @@ theorem lifecyclePreRetypeCleanup_confinedToCores
     · cases hOk
     · injection hOk with hOk; subst hOk
       -- WS-ZA ZA6.6: then the yield it records completed, objects alone.
-      simpa only [List.append_nil] using observableSlotsConfinedToCores_trans
+      simpa only [List.append_nil] using observableSlotsConfinedToCores.append
         (releaseSchedContextBinding_confinedToCores _ _ _)
         (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
           (SystemState.completeYieldFrom_scheduler _ _)

@@ -65,47 +65,38 @@ open SeLe4n.Kernel.Concurrency (CoreId bootCoreId)
 -- §1  Shared frame helpers
 -- ============================================================================
 
-/-- The reschedule-pending flags (the KSC-1 accumulator) are read by no conjunct
-of the bundle: a write that moves nothing but them — and leaves every object,
-run queue and current slot in place — carries it whole. -/
-theorem ipcInvariantFull_of_flagOnlyWrite {s1 s2 : SystemState}
-    (hObj : s2.objects = s1.objects)
-    (h : ipcInvariantFull s1) : ipcInvariantFull s2 :=
-  ipcInvariantFull_of_getElem_eq (fun oid => by rw [hObj])
-    h
-
 /-- The key-change hook writes a flag or nothing. -/
 theorem markKeyChangeFor_preserves_ipcInvariantFull (st : SystemState)
     (tid : SeLe4n.ThreadId) (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId)
     (h : ipcInvariantFull st) : ipcInvariantFull (markKeyChangeFor st tid k) :=
-  ipcInvariantFull_of_flagOnlyWrite (markKeyChangeFor_objects _ _ _)
+  ipcInvariantFull_of_objects_eq (markKeyChangeFor_objects _ _ _)
     h
 
 /-- The candidacy hook writes a flag or nothing. -/
 theorem markCandidacyGainFor_preserves_ipcInvariantFull (st : SystemState)
     (tid : SeLe4n.ThreadId) (b : Bool)
     (h : ipcInvariantFull st) : ipcInvariantFull (markCandidacyGainFor st tid b) :=
-  ipcInvariantFull_of_flagOnlyWrite (markCandidacyGainFor_objects _ _ _)
+  ipcInvariantFull_of_objects_eq (markCandidacyGainFor_objects _ _ _)
     h
 
 /-- A reschedule-pending mark writes a flag and nothing else. -/
 theorem markReschedulePendingOnCore_preserves_ipcInvariantFull (st : SystemState)
     (c : CoreId) (h : ipcInvariantFull st) :
     ipcInvariantFull (st.markReschedulePendingOnCore c) :=
-  ipcInvariantFull_of_flagOnlyWrite (s1 := st) rfl h
+  ipcInvariantFull_of_objects_eq (st := st) rfl h
 
 /-- The pre-state form of the hook writes a flag or nothing. -/
 theorem markKeyChangeFrom_preserves_ipcInvariantFull (pre st : SystemState)
     (tid : SeLe4n.ThreadId) (h : ipcInvariantFull st) :
     ipcInvariantFull (markKeyChangeFrom pre st tid) :=
-  ipcInvariantFull_of_flagOnlyWrite (markKeyChangeFrom_objects _ _ _)
+  ipcInvariantFull_of_objects_eq (markKeyChangeFrom_objects _ _ _)
     h
 
 /-- A scheduling point's closing clear writes a flag and nothing else. -/
 theorem clearReschedulePendingOnCore_preserves_ipcInvariantFull (st : SystemState)
     (c : CoreId) (h : ipcInvariantFull st) :
     ipcInvariantFull (st.clearReschedulePendingOnCore c) :=
-  ipcInvariantFull_of_flagOnlyWrite (s1 := st) rfl h
+  ipcInvariantFull_of_objects_eq (st := st) rfl h
 
 -- ============================================================================
 -- §2  Service-registry arms (`.serviceRegister`, `.serviceRevoke`)
@@ -215,7 +206,7 @@ theorem writeReturnFrameToTcb_preserves_ipcInvariantFull
           = some (.tcb (tcb.withReturnFrame frame)) := by
         unfold Architecture.writeReturnFrameToTcb
         rw [SystemState.updateTcb_eq_of_some hT]
-        exact RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hObjInv
+        exact RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hObjInv
       have hFrame : ∀ oid : SeLe4n.ObjId, oid ≠ tid.toObjId →
           (Architecture.writeReturnFrameToTcb st tid frame).objects[oid]? = st.objects[oid]? :=
         fun oid hNe => Architecture.writeReturnFrameToTcb_objects_ne st tid frame oid hNe hObjInv
@@ -251,7 +242,7 @@ theorem writeDeliveredFrameToTcb_preserves_ipcInvariantFull
           = some (.tcb (tcb.withDeliveredFrame frame)) := by
         unfold Architecture.writeDeliveredFrameToTcb
         rw [SystemState.updateTcb_eq_of_some hT]
-        exact RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hObjInv
+        exact RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hObjInv
       have hFrame : ∀ oid : SeLe4n.ObjId, oid ≠ tid.toObjId →
           (Architecture.writeDeliveredFrameToTcb st tid frame).objects[oid]? = st.objects[oid]? :=
         fun oid hNe => Architecture.writeDeliveredFrameToTcb_objects_ne st tid frame oid hNe hObjInv
@@ -489,7 +480,7 @@ theorem insertObjects_getElem_self (st : SystemState) (k : SeLe4n.ObjId)
     (v : KernelObject) (hObjInv : st.objects.invExt) :
     ({ st with objects := st.objects.insert k v } : SystemState).objects[k]? = some v := by
   simp only [RHTable_getElem?_eq_get?]
-  exact RobinHood.RHTable.getElem?_insert_self st.objects k v hObjInv
+  exact RobinHood.RHTable.get_after_insert_eq st.objects k v hObjInv
 
 /-- Off-key lookups on the raw record update are untouched. -/
 theorem insertObjects_getElem_ne (st : SystemState) (k : SeLe4n.ObjId)
@@ -498,7 +489,7 @@ theorem insertObjects_getElem_ne (st : SystemState) (k : SeLe4n.ObjId)
     ({ st with objects := st.objects.insert k v } : SystemState).objects[oid]?
       = st.objects[oid]? := by
   simp only [RHTable_getElem?_eq_get?]
-  exact RobinHood.RHTable.getElem?_insert_ne st.objects k oid v
+  exact RobinHood.RHTable.get_after_insert_ne st.objects k oid v
     (by simp only [beq_iff_eq]; exact fun h => hNe h.symm) hObjInv
 
 /-- WS-RR RR2.16 (helper): a TCB store that leaves `replyObject` and `ipcState`
@@ -1797,7 +1788,7 @@ theorem ipcInvariantFull_of_schedBindingRewrite
         · intro hx; cases hx
       · rw [hFrame _ hT hS]
   have hAgree : donationReadAgreement st st' := by
-    refine ⟨?_, ?_, ?_, replyCallerAgree_of_objectAgree hRA,
+    refine ⟨?_, ?_, ?_, replyLinkageFrame.callerAgree_of_objectAgree hRA,
       replyStasherAgree_of_objectAgree hRA, ?_, ?_, ?_⟩
     · intro oid tx hx
       obtain ⟨ty, hy, h1, h2, h3, h4, h5, h6, h7, h8, _⟩ := hBwd oid tx hx
@@ -2001,24 +1992,24 @@ theorem schedContextBindPerform_preserves_ipcInvariantFull
       = some (.schedContext { sc.releaseReadyHead st.machine.timer with boundThreadCode := SeLe4n.ThreadId.optCode (some vThreadId.val) }) := by
     have h1 : (st.objects.insert vScId.val (.schedContext { sc.releaseReadyHead st.machine.timer with boundThreadCode := SeLe4n.ThreadId.optCode (some vThreadId.val) }))[(⟨vScId.val.toNat⟩ : SeLe4n.SchedContextId).toObjId]? = some (.schedContext { sc.releaseReadyHead st.machine.timer with boundThreadCode := SeLe4n.ThreadId.optCode (some vThreadId.val) }) := by
       simp only [RHTable_getElem?_eq_get?]
-      exact RobinHood.RHTable.getElem?_insert_self st.objects _ _ hObjInv
+      exact RobinHood.RHTable.get_after_insert_eq st.objects _ _ hObjInv
     simp only [RHTable_getElem?_eq_get?] at h1 ⊢
-    rw [RobinHood.RHTable.getElem?_insert_ne _ vThreadId.val.toObjId _ _
+    rw [RobinHood.RHTable.get_after_insert_ne _ vThreadId.val.toObjId _ _
       (by simp only [beq_iff_eq]; exact hNeIds) hObjInv1]
     exact h1
   have hAtT2 : (( { st with objects := (st.objects.insert vScId.val (.schedContext { sc.releaseReadyHead st.machine.timer with boundThreadCode := SeLe4n.ThreadId.optCode (some vThreadId.val) })).insert vThreadId.val.toObjId (.tcb { tcb with scBindingScCode := SeLe4n.Kernel.SchedContextBinding.scCode (.bound ⟨vScId.val.toNat⟩), scBindingOwnerCode := 0 }) } : SystemState)).objects[vThreadId.val.toObjId]?
       = some (.tcb { tcb with scBindingScCode := SeLe4n.Kernel.SchedContextBinding.scCode (.bound ⟨vScId.val.toNat⟩), scBindingOwnerCode := 0 }) := by
     simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.getElem?_insert_self _ _ _ hObjInv1
+    exact RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv1
   have hFrame2 : ∀ oid : SeLe4n.ObjId, oid ≠ vThreadId.val.toObjId →
       oid ≠ (⟨vScId.val.toNat⟩ : SeLe4n.SchedContextId).toObjId →
       (( { st with objects := (st.objects.insert vScId.val (.schedContext { sc.releaseReadyHead st.machine.timer with boundThreadCode := SeLe4n.ThreadId.optCode (some vThreadId.val) })).insert vThreadId.val.toObjId (.tcb { tcb with scBindingScCode := SeLe4n.Kernel.SchedContextBinding.scCode (.bound ⟨vScId.val.toNat⟩), scBindingOwnerCode := 0 }) } : SystemState)).objects[oid]?
         = st.objects[oid]? := by
     intro oid hNeT hNeS
     simp only [RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.getElem?_insert_ne _ vThreadId.val.toObjId oid _
+    rw [RobinHood.RHTable.get_after_insert_ne _ vThreadId.val.toObjId oid _
       (by simp only [beq_iff_eq]; exact fun h => hNeT h.symm) hObjInv1]
-    rw [RobinHood.RHTable.getElem?_insert_ne st.objects vScId.val oid _
+    rw [RobinHood.RHTable.get_after_insert_ne st.objects vScId.val oid _
       (by simp only [beq_iff_eq]; exact fun h => hNeS (h.symm.trans rfl)) hObjInv]
   have hNoOther : ∀ (t' : SeLe4n.ThreadId) (tcb2 : TCB), t' ≠ vThreadId.val →
       st.objects[t'.toObjId]? = some (.tcb tcb2) →
@@ -2344,7 +2335,7 @@ private theorem insertObjects_schedContextClear_preserves_ipcInvariantFull
     · rw [hNe _ h]
   have hAgree : donationReadAgreement st
       { st with objects := st.objects.insert scObj (.schedContext sc') } := by
-    refine ⟨?_, ?_, ?_, replyCallerAgree_of_objectAgree hRA,
+    refine ⟨?_, ?_, ?_, replyLinkageFrame.callerAgree_of_objectAgree hRA,
       replyStasherAgree_of_objectAgree hRA, ?_, ?_, ?_⟩
     · intro oid tx hx
       exact ⟨tx, (hTcbEq oid tx).mp hx, rfl, pendingMessageReadAgrees_refl _, rfl, rfl, rfl, rfl, rfl, rfl⟩
@@ -2424,19 +2415,19 @@ theorem schedContextUnbindTail_preserves_ipcInvariantFull
     exact absurd (Option.some.inj hPreT) (fun hx => KernelObject.noConfusion hx)
   have hAtS3 : (({ { stA with objects := (stA.objects.insert scObj (.schedContext sc')) } with objects := ((stA.objects.insert scObj (.schedContext sc'))).insert tid.toObjId (.tcb { tcb with scBindingScCode := 0, scBindingOwnerCode := 0 }) } : SystemState)).objects[scObj]? = some (.schedContext sc') := by
     simp only [RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.getElem?_insert_ne _ tid.toObjId scObj _
+    rw [RobinHood.RHTable.get_after_insert_ne _ tid.toObjId scObj _
       (by simp only [beq_iff_eq]; exact hNeIds) hObjInv2]
-    exact RobinHood.RHTable.getElem?_insert_self stA.objects scObj _ hObjInvA
+    exact RobinHood.RHTable.get_after_insert_eq stA.objects scObj _ hObjInvA
   have hAtT3 : (({ { stA with objects := (stA.objects.insert scObj (.schedContext sc')) } with objects := ((stA.objects.insert scObj (.schedContext sc'))).insert tid.toObjId (.tcb { tcb with scBindingScCode := 0, scBindingOwnerCode := 0 }) } : SystemState)).objects[tid.toObjId]? = some (.tcb { tcb with scBindingScCode := 0, scBindingOwnerCode := 0 }) := by
     simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.getElem?_insert_self _ _ _ hObjInv2
+    exact RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv2
   have hFrame3 : ∀ oid : SeLe4n.ObjId, oid ≠ tid.toObjId → oid ≠ scObj →
       (({ { stA with objects := (stA.objects.insert scObj (.schedContext sc')) } with objects := ((stA.objects.insert scObj (.schedContext sc'))).insert tid.toObjId (.tcb { tcb with scBindingScCode := 0, scBindingOwnerCode := 0 }) } : SystemState)).objects[oid]? = stA.objects[oid]? := by
     intro oid hNeT hNeS
     simp only [RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.getElem?_insert_ne _ tid.toObjId oid _
+    rw [RobinHood.RHTable.get_after_insert_ne _ tid.toObjId oid _
       (by simp only [beq_iff_eq]; exact fun h => hNeT h.symm) hObjInv2]
-    rw [RobinHood.RHTable.getElem?_insert_ne stA.objects scObj oid _
+    rw [RobinHood.RHTable.get_after_insert_ne stA.objects scObj oid _
       (by simp only [beq_iff_eq]; exact fun h => hNeS h.symm) hObjInvA]
   have hPreS' : stA.objects[(⟨scObj.toNat⟩ : SeLe4n.SchedContextId).toObjId]?
       = some (.schedContext sc) := hPreS
@@ -4615,18 +4606,12 @@ private theorem restoreToReady_getElem_eq_of_quiescent
       by_cases hK : oid = tid.toObjId
       · subst hK
         simp only [RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hObjInv]
+        rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hObjInv]
         rw [← RHTable_getElem?_eq_get?]
         exact hPre.symm
       · simp only [RHTable_getElem?_eq_get?]
-        exact RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId oid _
+        exact RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId oid _
           (by simp; exact fun h => hK h.symm) hObjInv
-
-private theorem restoreToReady_objects_invExt (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt) :
-    (Lifecycle.Suspend.restoreToReady st tid).objects.invExt := by
-  unfold Lifecycle.Suspend.restoreToReady Lifecycle.Suspend.restoreToReadyStaging
-  exact SystemState.updateTcb_preserves_objects_invExt _ _ _ hObjInv
 
 /-- The resume mid-state — IPC-field restore plus the `threadState`/`pipBoost`
 store, neither field bundle-read — preserves the bundle from a quiescent
@@ -4639,7 +4624,7 @@ private theorem resumeReadyMidState_preserves_ipcInvariantFull
     (hInv : ipcInvariantFull st) :
     ipcInvariantFull (Lifecycle.Suspend.resumeReadyMidState st tid) := by
   have hEq := restoreToReady_getElem_eq_of_quiescent st tid hObjInv hQ hNoFault
-  have hObjInv1 := restoreToReady_objects_invExt st tid hObjInv
+  have hObjInv1 := Lifecycle.Suspend.restoreToReady_invExt st tid hObjInv
   have hInv1 : ipcInvariantFull (Lifecycle.Suspend.restoreToReady st tid) :=
     ipcInvariantFull_of_getElem_eq hEq hInv
   unfold Lifecycle.Suspend.resumeReadyMidState
@@ -4677,12 +4662,12 @@ theorem enqueueRunnableOnCore_preserves_ipcInvariantFull
         (hReady tcb hLk) hObjInv
       exact ipcInvariantFull_of_objectsAgreeOffRunLinks hA hInv
 
-private theorem resumeReadyMidState_objects_invExt
+theorem resumeReadyMidState_objects_invExt
     (st : SystemState) (tid : SeLe4n.ThreadId) (hObjInv : st.objects.invExt) :
     (Lifecycle.Suspend.resumeReadyMidState st tid).objects.invExt := by
   unfold Lifecycle.Suspend.resumeReadyMidState
   exact SystemState.updateTcb_preserves_objects_invExt _ _ _
-    (restoreToReady_objects_invExt st tid hObjInv)
+    (Lifecycle.Suspend.restoreToReady_invExt st tid hObjInv)
 
 private theorem resumeReadyMidState_getTcb_ready
     (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -4693,7 +4678,7 @@ private theorem resumeReadyMidState_getTcb_ready
       tcb.ipcState = .ready := by
   intro tcb hT
   have hEq := restoreToReady_getElem_eq_of_quiescent st tid hObjInv hQ hNoFault
-  have hObjInv1 := restoreToReady_objects_invExt st tid hObjInv
+  have hObjInv1 := Lifecycle.Suspend.restoreToReady_invExt st tid hObjInv
   unfold Lifecycle.Suspend.resumeReadyMidState at hT
   dsimp only at hT
   cases hLk : (Lifecycle.Suspend.restoreToReady st tid).getTcb? tid with
@@ -4706,7 +4691,7 @@ private theorem resumeReadyMidState_getTcb_ready
       dsimp only at hTobj
       have hAt : ((Lifecycle.Suspend.restoreToReady st tid).objects.insert tid.toObjId (KernelObject.tcb { t with threadState := .Restart, pipBoostCode := SeLe4n.Priority.optCode (SeLe4n.Kernel.PriorityInheritance.computeMaxWaiterPriority (Lifecycle.Suspend.restoreToReady st tid) tid) }))[tid.toObjId]? = some (KernelObject.tcb { t with threadState := .Restart, pipBoostCode := SeLe4n.Priority.optCode (SeLe4n.Kernel.PriorityInheritance.computeMaxWaiterPriority (Lifecycle.Suspend.restoreToReady st tid) tid) }) := by
         simp only [RHTable_getElem?_eq_get?]
-        exact RobinHood.RHTable.getElem?_insert_self _ _ _ hObjInv1
+        exact RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv1
       rw [hAt] at hTobj
       obtain rfl : ({ t with threadState := .Restart, pipBoostCode := SeLe4n.Priority.optCode (SeLe4n.Kernel.PriorityInheritance.computeMaxWaiterPriority (Lifecycle.Suspend.restoreToReady st tid) tid) } : TCB) = tcb := by
         simpa using hTobj
@@ -5056,11 +5041,11 @@ private theorem clearPendingState_getElem_eq_of_quiescent
       by_cases hK : oid = tid.toObjId
       · subst hK
         simp only [RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hObjInv]
+        rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hObjInv]
         rw [← RHTable_getElem?_eq_get?]
         exact hPre.symm
       · simp only [RHTable_getElem?_eq_get?]
-        exact RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId oid _
+        exact RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId oid _
           (by simp; exact fun h => hK h.symm) hObjInv
 
 /-- The suspend-tail scheduling point: at most one reschedule handler run. -/
@@ -5131,14 +5116,14 @@ theorem cancelBoundDonationOnCore_view_preserves_ipcInvariantFull
         cases hStored
       have hObjInv1 : (st.objects.insert scId.toObjId
           (KernelObject.schedContext { sc with boundThreadCode := 0, isActive := false })).invExt :=
-        RHTable_insert_preserves_invExt _ _ _ hObjInv
+        RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv
       -- The purge writes release links alone: the bundle reads the store
       -- off them, so it is read on the store without the purge.
       have hT2 : ({ st with objects := st.objects.insert scId.toObjId (KernelObject.schedContext { sc with boundThreadCode := 0, isActive := false }) } : SystemState).getTcb? tid = some tcb := by
         refine (SystemState.getTcb?_eq_some_iff _ tid tcb).mpr ?_
         show (st.objects.insert scId.toObjId (KernelObject.schedContext { sc with boundThreadCode := 0, isActive := false }))[tid.toObjId]? = some (.tcb tcb)
         simp only [RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects scId.toObjId tid.toObjId _
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects scId.toObjId tid.toObjId _
           (by simp; exact fun h => hNeTS h.symm) hObjInv]
         rw [← RHTable_getElem?_eq_get?]
         exact hStored
@@ -5155,18 +5140,18 @@ theorem cancelBoundDonationOnCore_view_preserves_ipcInvariantFull
         rfl rfl rfl rfl rfl rfl rfl rfl (Or.inr ⟨rfl, hScBack, rfl⟩)
       · show ((st.objects.insert scId.toObjId (KernelObject.schedContext { sc with boundThreadCode := 0, isActive := false })).insert tid.toObjId (KernelObject.tcb { tcb with scBindingScCode := 0, scBindingOwnerCode := 0 }))[tid.toObjId]? = some (KernelObject.tcb { tcb with scBindingScCode := 0, scBindingOwnerCode := 0 })
         simp only [RHTable_getElem?_eq_get?]
-        exact RobinHood.RHTable.getElem?_insert_self _ _ _ hObjInv1
+        exact RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv1
       · show ((st.objects.insert scId.toObjId (KernelObject.schedContext { sc with boundThreadCode := 0, isActive := false })).insert tid.toObjId (KernelObject.tcb { tcb with scBindingScCode := 0, scBindingOwnerCode := 0 }))[scId.toObjId]? = some (KernelObject.schedContext { sc with boundThreadCode := 0, isActive := false })
         simp only [RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne _ tid.toObjId scId.toObjId _
+        rw [RobinHood.RHTable.get_after_insert_ne _ tid.toObjId scId.toObjId _
           (by simp; exact fun h => hNeTS h) hObjInv1]
-        exact RobinHood.RHTable.getElem?_insert_self _ _ _ hObjInv
+        exact RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv
       · intro oid hNeT hNeS
         show ((st.objects.insert scId.toObjId (KernelObject.schedContext { sc with boundThreadCode := 0, isActive := false })).insert tid.toObjId (KernelObject.tcb { tcb with scBindingScCode := 0, scBindingOwnerCode := 0 }))[oid]? = st.objects[oid]?
         simp only [RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne _ tid.toObjId oid _
+        rw [RobinHood.RHTable.get_after_insert_ne _ tid.toObjId oid _
           (by simp; exact fun h => hNeT h.symm) hObjInv1]
-        rw [RobinHood.RHTable.getElem?_insert_ne _ scId.toObjId oid _
+        rw [RobinHood.RHTable.get_after_insert_ne _ scId.toObjId oid _
           (by simp; exact fun h => hNeS h.symm) hObjInv]
 
 /-- The bound-donation cancel on the stored TCB itself
@@ -5215,7 +5200,7 @@ private theorem suspendClearStore_preserves_ipcInvariantFull
           { tcb2 with threadState := .Inactive } hObjInvC hInvC
           ((SystemState.getTcb?_eq_some_iff _ tid tcb2).mp hLkC)
           rfl rfl rfl rfl rfl rfl rfl rfl rfl
-      · exact RHTable_insert_preserves_invExt _ _ _ hObjInvC
+      · exact RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInvC
 
 /-- WS-RR RR8.6: descheduling a thread at a pre-resolved placement preserves
 the bundle — the one-core removal at `some c`, nothing at `none`. -/

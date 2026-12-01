@@ -94,7 +94,7 @@ theorem resumeThreadOnCore_replenishQueueOnCore (st st' : SystemState)
       st.scheduler.replenishQueueOnCore c := by
     rw [Lifecycle.Suspend.resumeContext_replenishQueueOnCore _ _ _ _
       (by rw [markKeyChangeFrom_objects]
-          exact PriorityInheritance.resumeReadyMidState_objects_invExt st vtid.val hInv)
+          exact resumeReadyMidState_objects_invExt st vtid.val hInv)
       (by rw [resumeThreadOnCoreReplenishCores_mid st vtid hInv]; exact hc),
       markKeyChangeFrom_replenishQueueOnCore, PriorityInheritance.resumeReadyMidState_scheduler_eq]
   unfold Lifecycle.Suspend.resumeThreadOnCore at h

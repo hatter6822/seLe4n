@@ -245,7 +245,7 @@ theorem createEntries_objects_ne (objs : List ObjectEntry) (ist : IntermediateSt
       show (createEntries rest (createObject ist e.id e.obj e.hSlots e.hMappings)).state.objects[oid]? = _
       rw [ih _ (fun e' hMem => h e' (List.mem_cons_of_mem _ hMem)), createObject_objects]
       have hNe : ¬((e.id == oid) = true) := fun hEq => h e List.mem_cons_self (eq_of_beq hEq)
-      exact RHTable.getElem?_insert_ne _ _ _ _ hNe ist.hAllTables.objects.1
+      exact RHTable.get_after_insert_ne _ _ _ _ hNe ist.hAllTables.objects.1
 
 /-- What the installs store at their ids, when the ids are distinct. -/
 theorem createEntries_objects_of_mem (objs : List ObjectEntry) (ist : IntermediateState)
@@ -259,7 +259,7 @@ theorem createEntries_objects_of_mem (objs : List ObjectEntry) (ist : Intermedia
       rcases List.mem_cons.mp hMem with rfl | hRest
       · rw [createEntries_objects_ne _ _ _ (fun e' hE' => (hUniq.1 e' hE').symm),
           createObject_objects]
-        exact RHTable.getElem?_insert_self _ _ _ ist.hAllTables.objects.1
+        exact RHTable.get_after_insert_eq _ _ _ ist.hAllTables.objects.1
       · exact ih _ hUniq.2 hRest
 
 /-- A field every `createObject` keeps, the installs keep. -/
@@ -908,10 +908,10 @@ theorem rootServerVSpace_mappingsSafe {r : RootServerReservation} {vs : VSpaceRo
   change (vs.mappings.insert r.bufferVAddr (r.pageAddr 0, rootServerBufferPerms)).get? v = _ at hm
   by_cases hv : r.bufferVAddr = v
   · subst hv
-    rw [RHTable.getElem?_insert_self _ _ _ hvs] at hm
+    rw [RHTable.get_after_insert_eq _ _ _ hvs] at hm
     cases hm
     exact ⟨by decide, hP, hC⟩
-  · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun h => hv (eq_of_beq h)) hvs] at hm
+  · rw [RHTable.get_after_insert_ne _ _ _ _ (fun h => hv (eq_of_beq h)) hvs] at hm
     exact hM v p perms hm
 
 /-- **The root CNode keeps its shape**: the four capabilities it gains carry no
@@ -1120,16 +1120,16 @@ theorem installRootServer_liveMappingsRecorded {config : PlatformConfig} {ist : 
       change (vs.mappingEpochs.insert r.bufferVAddr 0).get? v = _ at hE
       by_cases hv : r.bufferVAddr = v
       · subst hv
-        rw [RHTable.getElem?_insert_self _ _ _ hvs] at hM
-        rw [RHTable.getElem?_insert_self _ _ _ ((hShape _ _ hV).1.2.2.2.2.1 vs rfl).2.2.2.1] at hE
+        rw [RHTable.get_after_insert_eq _ _ _ hvs] at hM
+        rw [RHTable.get_after_insert_eq _ _ _ ((hShape _ _ hV).1.2.2.2.2.1 vs rfl).2.2.2.1] at hE
         cases hM; cases hE
         refine ⟨⟨t.cspaceRoot, r.cnodeSlot 0⟩, rootServerFrameCap r vs.asid, r.objId 0,
           rootServerFrame r, ?_, rfl, ?_, rfl, ⟨fun _ => ⟨rfl, rfl⟩, fun h => nomatch h⟩, rfl⟩
         · rw [SystemState.slotCapAt_eq_bind, hO, rootServerObjects_cnode hT hC hV hI]
           exact rootServerCNode_lookup_frame r vs.asid cn hIn
         · rw [hO, rootServerObjects_frame]
-      · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun h => hv (eq_of_beq h)) hvs] at hM
-        rw [RHTable.getElem?_insert_ne _ _ _ _ (fun h => hv (eq_of_beq h))
+      · rw [RHTable.get_after_insert_ne _ _ _ _ (fun h => hv (eq_of_beq h)) hvs] at hM
+        rw [RHTable.get_after_insert_ne _ _ _ _ (fun h => hv (eq_of_beq h))
           ((hShape _ _ hV).1.2.2.2.2.1 vs rfl).2.2.2.1] at hE
         exact hKept _ _ _ _ _ (hMaps.1 _ vs v p perms ep hV hM hE)
     split at hR
@@ -1530,10 +1530,10 @@ theorem createObject_objects_ne_none (ist : IntermediateState) (id : SeLe4n.ObjI
   by_cases hk : id = k
   · subst hk
     have e : (ist.state.objects.insert id obj)[id]? = some obj :=
-      RHTable.getElem?_insert_self _ _ _ ist.hAllTables.objects.1
+      RHTable.get_after_insert_eq _ _ _ ist.hAllTables.objects.1
     rw [e]; exact fun h => nomatch h
   · have e : (ist.state.objects.insert id obj)[k]? = ist.state.objects[k]? :=
-      RHTable.getElem?_insert_ne _ _ _ _ (fun e => hk (eq_of_beq e)) ist.hAllTables.objects.1
+      RHTable.get_after_insert_ne _ _ _ _ (fun e => hk (eq_of_beq e)) ist.hAllTables.objects.1
     rw [e]; exact h
 
 @[simp] theorem recordBootPhysicalWrites_objectIndex (ist : IntermediateState) (ws : List PhysicalWrite) :

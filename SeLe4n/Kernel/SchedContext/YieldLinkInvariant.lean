@@ -127,10 +127,10 @@ theorem insert {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     by_cases hx : x = k
     · subst hx
       have e : (st.objects.insert x o)[x]? = some o :=
-        RobinHood.RHTable.getElem?_insert_self st.objects x o hInv
+        RobinHood.RHTable.get_after_insert_eq st.objects x o hInv
       rw [e]; exact h
     · have e : (st.objects.insert k o)[x]? = st.objects[x]? :=
-        RobinHood.RHTable.getElem?_insert_ne st.objects k x o
+        RobinHood.RHTable.get_after_insert_ne st.objects k x o
           (by intro h'; exact hx (eq_of_beq h').symm) hInv
       rw [e]
 
@@ -435,7 +435,7 @@ theorem _root_.SeLe4n.Model.SystemState.default_yieldLinkedNotResident :
     (default : SystemState).yieldLinkedNotResident :=
   SystemState.yieldLinkedNotResident_of_codesClear fun k => by
     have e : (default : SystemState).objects[k]? = none := by
-      simp only [RHTable_getElem?_eq_get?]; exact RHTable_get?_empty _ _
+      simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.getElem?_empty _ _ _
     rw [e]; rfl
 
 end SeLe4n.Kernel
@@ -567,7 +567,7 @@ theorem yieldLinksAgree_of_clear {st : SystemState}
 theorem default_yieldLinksAgree : (default : SystemState).yieldLinksAgree :=
   yieldLinksAgree_of_clear fun k => by
     have e : (default : SystemState).objects[k]? = none := by
-      simp only [RHTable_getElem?_eq_get?]; exact RHTable_get?_empty _ _
+      simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.getElem?_empty _ _ _
     rw [e]; rfl
 
 /-- **Clearing both ends of one link keeps the agreement**: when the slot `a`

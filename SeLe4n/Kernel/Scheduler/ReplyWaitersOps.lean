@@ -489,15 +489,6 @@ theorem unlinkReplyWaiter_objectsAgreeOffRunLinks (st : SystemState) (w s : Thre
       (.trans (updateTcbAtCode_objectsAgreeOffRunLinks _ _ (fun _ => rfl))
         (updateTcbAtCode_objectsAgreeOffRunLinks _ _ (fun _ => rfl))))
 
-/-- A thread's TCB carries across any write that agrees off run-queue (and
-reply-waiter) links, equal up to those links. -/
-theorem getTcb?_of_objectsAgreeOffRunLinks {st st' : SystemState}
-    (h : objectsAgreeOffRunLinks st' st) {t : ThreadId} {tc : TCB}
-    (hT : st.getTcb? t = some tc) :
-    ∃ tc', st'.getTcb? t = some tc' ∧ tc'.withoutRunLinks = tc.withoutRunLinks := by
-  obtain ⟨tc', h', e⟩ := h.get_tcb ((getTcb?_eq_some_iff _ t tc).mp hT)
-  exact ⟨tc', (getTcb?_eq_some_iff _ t tc').mpr h', e⟩
-
 /-- `w`'s predecessor code, read through its TCB lookup. -/
 theorem replyPrevCode_eq_getTcb? (st : SystemState) (w : ThreadId) :
     st.replyPrevCode w = ((st.getTcb? w).map TCB.replyWaiterPrevCode).getD 0 := by

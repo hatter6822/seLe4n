@@ -106,7 +106,7 @@
         {
           "name": "perCorePipTheorems",
           "module": "SeLe4n/Kernel/Scheduler/PriorityInheritance/PerCoreInventory.lean",
-          "count": 95
+          "count": 93
         },
         {
           "name": "perCoreDomainTheorems",
@@ -116,21 +116,21 @@
         {
           "name": "perCoreCbsTheorems",
           "module": "SeLe4n/Kernel/Scheduler/Operations/PerCoreCbsInventory.lean",
-          "count": 114
+          "count": 111
         },
         {
           "name": "perCoreInvariantSuiteTheorems",
           "module": "SeLe4n/Kernel/Scheduler/Invariant/PerCoreInvariantSuiteInventory.lean",
-          "count": 93
+          "count": 92
         },
         {
           "name": "perCoreWcrtTheorems",
           "module": "SeLe4n/Kernel/Scheduler/Operations/PerCoreWcrtInventory.lean",
-          "count": 42
+          "count": 41
         }
       ],
-      "entryCount": 649,
-      "theoremCount": 579
+      "entryCount": 642,
+      "theoremCount": 572
     },
     {
       "phase": "SM6",
@@ -178,10 +178,10 @@
       "theoremCount": 0
     }
   ],
-  "entryTotal": 950,
-  "theoremTotal": 769,
+  "entryTotal": 943,
+  "theoremTotal": 762,
   "ledgerEntryTotal": 14,
-  "registeredEntryTotal": 964,
+  "registeredEntryTotal": 957,
   "theoremInventoryCount": 12,
   "ledgerInventoryCount": 2
 }

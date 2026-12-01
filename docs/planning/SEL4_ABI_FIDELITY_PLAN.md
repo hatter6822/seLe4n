@@ -1032,7 +1032,7 @@ A different answer changes only the rows that cite it.
   path keeps (the coordinator's ruling, 2026-11-26).* The admission
   implies the pop on the leg's state only under `objects.invExt`, because
   every read across a store at another key needs it
-  (`RHTable.getElem?_insert_ne`), and `invExt` is a proposition the code
+  (`RHTable.get_after_insert_ne`), and `invExt` is a proposition the code
   cannot test. So the composite keeps its post-leg pop `.error` arm and its
   leg `.error` arm, and they run only on a state whose object table fails
   `invExt`: defensive checks, as SX29's fallbacks are. The fast forms' in-place
@@ -2899,11 +2899,11 @@ An anchor that pins a theorem nothing else uses is circular: it keeps the theore
 
 ### SX50 — Duplicate copies deleted, their referrers repointed (D74, D75)
 
-Measured at `v0.37.78`: 261 copies in 198 groups (equal types up to bound and universe names). 89 are unrooted and go with SX48, 13 are anchor-only and go with SX49, and 159 are live copies of a live theorem. Those 159 have 2,166 use sites in 1,635 declarations across 333 modules (the modules' `.ilean` references); 153 of them have a use. The `*_crossSubsystemInvariant_bridge` copies in `Kernel/CrossSubsystem.lean` are among them. Consumes SX49.1.
+Measured at `v0.37.78`: 261 copies in 198 groups (equal types up to bound and universe names). 89 are unrooted and go with SX48, 13 are anchor-only and go with SX49, and 159 are live copies of a live theorem. Those 159 have 2,166 use sites in 1,635 declarations across 333 modules (the modules' `.ilean` references); 153 of them have a use. The `*_crossSubsystemInvariant_bridge` copies in `Kernel/CrossSubsystem.lean` are among them. Consumes SX49.1. Measured again at `v0.37.81`, after SX49.3's restorations: 246 copies in 187 groups, 243 in 184 outside the frozen stack (236 live copies of a live theorem, 7 unrooted), with 2,832 use sites in 1,280 declarations across 274 modules; 61 copies were census entries. Three groups lie in the frozen stack and are exempt.
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX50.1 | Each live copy's referrers repointed to the theorem it copies, and the copy deleted; where the copy is the better-placed name, the theorem is moved there and the other deleted. | The repointed referrers | The gate's duplicate report empty; the module list built |
+| SX50.1 | **LANDED at `v0.37.82`** (239 copies in 181 groups deleted, each after `example : <copy type> := @<kept>` elaborated; 2,520 use sites in 272 files repointed, census entries listed once (54 removed, 13 replaced), seven inventory rows that became a second registration of their theorem removed with their size witnesses, five theorems moved to the module their users share and eleven made public; the gate fails on a copy, with the frozen stack's three groups exempt by name and reason. Three groups, four copies, are kept for a decision: `nonInterference_perCore_syscallDispatch` and `_endpointReplyWithReversion`, which `niStepCoverage_perCore_injective` needs distinct, and `rwLock_bounded_wait_write` and `rwLock_release_acquire_pairing_write`, which `lockPrimitives` and the Rust `LOCK_THEOREM_COUNT` count; the gate reports them.) Each live copy's referrers repointed to the theorem it copies, and the copy deleted; where the copy is the better-placed name, the theorem is moved there and the other deleted. | The repointed referrers | The gate's duplicate report empty; the module list built |
 
 **Acceptance:** the gate reports no duplicate theorem outside the frozen stack.
 

@@ -44,10 +44,10 @@ theorem insert {st : SystemState} {k : SeLe4n.ObjId} {o : KernelObject} (hInv : 
   of_slot H (fun j hj => by
       show (st.objects.insert k o)[j]? = _
       simp only [RHTable_getElem?_eq_get?]
-      exact RobinHood.RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hj (eq_of_beq hb).symm) hInv)
+      exact RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hj (eq_of_beq hb).symm) hInv)
     fun o' hO => by
       have : (st.objects.insert k o)[k]? = some o := by
-        simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.getElem?_insert_self _ _ _ hInv
+        simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
       rw [show ({ st with objects := st.objects.insert k o } : SystemState).objects[k]? = _ from this] at hO
       cases hO; exact hSelf
 
@@ -129,12 +129,6 @@ namespace notificationLabelsAgree
 
 variable {ctx : LabelingContext}
 
-theorem modifyTcb_invExt {st st' : SystemState} {t : SeLe4n.ThreadId} {f : TCB → TCB}
-    (hInv : st.objects.invExt) (h : _root_.SeLe4n.Kernel.modifyTcb st t f = .ok st') :
-    st'.objects.invExt := by
-  obtain ⟨_, _, hSt⟩ := modifyTcb_ok_decompose h
-  exact storeObject_preserves_objects_invExt st st' _ _ hInv hSt
-
 /-- **The neighbours spliced**: the predecessor's successor and the
 successor's predecessor rewritten, where the two carry one label. -/
 theorem unlinkNtfnNeighbours {st : SystemState} {prev next : Option SeLe4n.ThreadId}
@@ -205,7 +199,7 @@ theorem linkNtfnWaiter {st st' : SystemState} {w : SeLe4n.ThreadId} {tail : Opti
   | error _ => rw [h3] at h; cases h
   | ok st3 =>
     rw [h3] at h
-    have I3 := modifyTcb_invExt hInv h3
+    have I3 := modifyTcb_preserves_objects_invExt hInv h3
     have H3 : notificationLabelsAgree ctx st3 := modifyTcb hInv h3 H fun _ hx =>
       linksWrite H hx (fun u hu => by simpa using hL u (by simpa using hu)) (by simp)
     unfold relinkNtfnNext modifyTcbOpt at h
@@ -272,8 +266,8 @@ theorem removeFromNotificationWaitQueue (st : SystemState) (t : SeLe4n.ThreadId)
                 · rw [if_neg hc2] at hu; exact gP u hu))
         exact notificationLabelsAgree.unlinkNtfnNeighbours
           (SystemState.updateTcb_preserves_objects_invExt _ _ _
-            (RHTable_insert_preserves_invExt _ _ _ hInv))
-          (clearNtfnLinks _ t (RHTable_insert_preserves_invExt _ _ _ hInv) ctx H1) fun p n hp hn => by
+            (RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv))
+          (clearNtfnLinks _ t (RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv) ctx H1) fun p n hp hn => by
             have hn' : ctx.threadLabelOf n = ctx.threadLabelOf t := hNx n hn
             split at hp
             · cases hp

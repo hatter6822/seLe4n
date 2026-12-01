@@ -415,7 +415,7 @@ open SeLe4n.Kernel.Concurrency
 #check @roundLockTryAcquire_after_release
 #check @shootdownRoundLockReleaseStore
 #check @shootdownRoundLockAcquireCas
-#check @shootdownRoundLock_release_acquire
+#check @shootdownAck_release_acquire
 #check @shootdownRoundLock_release_acquire_witness
 #check @shootdownAck_release_acquire_multi_pair_witness
 

@@ -8719,24 +8719,6 @@ theorem endpointQueueEnqueue_donationOwnerFrame
                     exact (hF1.trans hF2).trans (storeTcbQueueLinks_donationOwnerFrame _ _ tid _ _ _ hInv2 hStep)
 
 open SeLe4n.Model.SystemState in
-open SeLe4n.Model.SystemState in
-open SeLe4n.Model.SystemState in
-/-- D6: `linkReply` preserves `objects.invExt` (it stores a single `.reply` object). -/
-theorem linkReply_preserves_objects_invExt
-    (st st' : SystemState) (rid : SeLe4n.ReplyId) (caller : SeLe4n.ThreadId)
-    (hObjInv : st.objects.invExt)
-    (hStep : SystemState.linkReply rid caller st = .ok ((), st')) :
-    st'.objects.invExt := by
-  unfold SystemState.linkReply at hStep
-  cases hR : st.getReply? rid with
-  | none => simp [hR] at hStep
-  | some r =>
-    simp only [hR] at hStep
-    split at hStep
-    · exact storeObject_preserves_objects_invExt st st' rid.toObjId _ hObjInv hStep
-    · simp at hStep
-
-open SeLe4n.Model.SystemState in
 /-- D6: `linkReply` preserves every TCB's binding (it stores a `.reply` object — non-TCB). -/
 theorem linkReply_sameSchedContextBindings
     (st st' : SystemState) (rid : SeLe4n.ReplyId) (caller : SeLe4n.ThreadId)
@@ -8767,7 +8749,7 @@ theorem linkCallerReply_sameSchedContextBindings
     obtain ⟨_, st1⟩ := p1
     simp only [hLink] at hStep
     have hS1 := linkReply_sameSchedContextBindings st st1 rid caller hObjInv hLink
-    have hObjInv1 := linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+    have hObjInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
     cases hT : st1.getTcb? caller with
     | none => simp [hT] at hStep
     | some tcb =>
@@ -8836,7 +8818,7 @@ theorem linkCallerReply_timeoutBudgetFrame
     obtain ⟨_, st1⟩ := p1
     simp only [hLink] at hStep
     have hS1 := linkReply_timeoutBudgetFrame st st1 rid caller hObjInv hLink
-    have hObjInv1 := linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+    have hObjInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
     cases hT : st1.getTcb? caller with
     | none => simp [hT] at hStep
     | some tcb =>
@@ -8922,7 +8904,7 @@ theorem linkCallerReply_donationOwnerFrame
     obtain ⟨_, st1⟩ := p1
     simp only [hLink] at hStep
     have hF1 := linkReply_donationOwnerFrame st st1 rid caller hObjInv hLink
-    have hObjInv1 := linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+    have hObjInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
     cases hT : st1.getTcb? caller with
     | none => simp [hT] at hStep
     | some tcb =>
@@ -13414,7 +13396,7 @@ theorem linkCallerReply_preserves_pendingReceiveReplyWellFormed
     obtain ⟨_, st1⟩ := p1
     simp only [hLink] at hStep
     have hObjInv1 : st1.objects.invExt :=
-      linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+      SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
     -- C1/C2 preserved through the `.reply` link.
     have hInv1 : pendingReceiveReplyWellFormed st1 :=
       linkReply_preserves_pendingReceiveReplyWellFormed st st1 rid caller hObjInv hInv
@@ -13586,7 +13568,7 @@ theorem linkServerStashedReply_preserves_pendingReceiveReplyWellFormed
           obtain ⟨_, stLR⟩ := pLR
           simp only [hLR] at hLink
           have hObjInvLR : stLR.objects.invExt :=
-            linkReply_preserves_objects_invExt st stLR rid caller hObjInv hLR
+            SystemState.linkReply_preserves_objects_invExt st stLR rid caller hObjInv hLR
           -- `linkReply` is a single `storeObject` at `rid.toObjId` (its success branch).
           have hLRstore : storeObject rid.toObjId (.reply { r0 with callerCode := SeLe4n.ThreadId.optCode (some caller) }) st
               = .ok ((), stLR) := by
@@ -14783,7 +14765,7 @@ theorem linkCallerReply_endpoint_backward
   | error e' => simp [hLink] at hStep
   | ok p =>
     obtain ⟨⟨⟩, st1⟩ := p
-    have hObjInv1 := linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+    have hObjInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
     simp only [hLink] at hStep
     cases hT : st1.getTcb? caller with
     | none => simp [hT] at hStep
@@ -14829,7 +14811,7 @@ theorem linkCallerReply_preserves_endpointQueueTailBlockedConsistent
   | ok p =>
     obtain ⟨⟨⟩, st1⟩ := p
     have hInv1 := linkReply_preserves_endpointQueueTailBlockedConsistent st st1 rid caller hObjInv hInv hLink
-    have hObjInv1 := linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+    have hObjInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
     simp only [hLink] at hStep
     cases hT : st1.getTcb? caller with
     | none => simp [hT] at hStep
@@ -15027,7 +15009,7 @@ theorem linkCallerReply_preserves_queueNextTargetBlocked
   | ok p =>
     obtain ⟨⟨⟩, st1⟩ := p
     have hInv1 := linkReply_preserves_queueNextTargetBlocked st st1 rid caller hObjInv hInv hLink
-    have hObjInv1 := linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+    have hObjInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
     simp only [hLink] at hStep
     cases hT : st1.getTcb? caller with
     | none => simp [hT] at hStep
@@ -15055,7 +15037,7 @@ theorem linkCallerReply_preserves_endpointQueueLinksOnlyBlocked
   | ok p =>
     obtain ⟨⟨⟩, st1⟩ := p
     have hInv1 := linkReply_preserves_endpointQueueLinksOnlyBlocked st st1 rid caller hObjInv hInv hLink
-    have hObjInv1 := linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+    have hObjInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
     simp only [hLink] at hStep
     cases hT : st1.getTcb? caller with
     | none => simp [hT] at hStep
@@ -15216,7 +15198,7 @@ theorem linkCallerReply_preserves_ipcInvariantFull
       obtain ⟨_, st1⟩ := p1
       simp only [hLink] at hStep
       have hObjInv1 : st1.objects.invExt :=
-        linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+        SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
       have hCore1 : ipcInvariantCore st1 := by
         unfold linkReply at hLink
         cases hGetR : st.getReply? rid with
@@ -16336,7 +16318,7 @@ theorem linkCallerReply_preserves_queueNextBlockingConsistent
   | ok p =>
     obtain ⟨⟨⟩, st1⟩ := p
     have hInv1 := linkReply_preserves_queueNextBlockingConsistent st st1 rid caller hObjInv hInv hLink
-    have hObjInv1 := linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+    have hObjInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
     simp only [hLink] at hStep
     cases hT : st1.getTcb? caller with
     | none => simp [hT] at hStep
@@ -18251,7 +18233,7 @@ theorem linkCallerReply_preserves_queueHeadBlockedConsistent
   | ok p =>
     obtain ⟨⟨⟩, st1⟩ := p
     have hInv1 := linkReply_preserves_queueHeadBlockedConsistent st st1 rid caller hObjInv hInv hLink
-    have hObjInv1 := linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
+    have hObjInv1 := SystemState.linkReply_preserves_objects_invExt st st1 rid caller hObjInv hLink
     simp only [hLink] at hStep
     cases hT : st1.getTcb? caller with
     | none => simp [hT] at hStep

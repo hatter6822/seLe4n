@@ -688,7 +688,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
               (none : Option SeLe4n.ThreadId) = none ∧
                 (none : Option QueuePPrev) = some .endpointHead := by
           intro qq hNe hd hHd hOid
-          rw [threadId_toObjId_injective hOid] at hHd
+          rw [(@ThreadId.toObjId_injective _ _) hOid] at hHd
           exact absurd hHd hNe
         cases hPPrev : tcb.queuePPrev with
         | none => simp [hPPrev] at hStep
@@ -1002,7 +1002,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                 ∀ tl, qq.tail = some tl → tl.toObjId = nextTid.toObjId →
                                 nextTcb.queueNext = none := by
                               intro qq hWfQQ tl hTl hEq
-                              have hTlEq := threadId_toObjId_injective hEq; rw [hTlEq] at hTl
+                              have hTlEq := (@ThreadId.toObjId_injective _ _) hEq; rw [hTlEq] at hTl
                               obtain ⟨_, hT, hN⟩ := hWfQQ.2.2 nextTid hTl
                               rw [hNextTcbSt] at hT; cases hT; exact hN
                             -- **PR #897 review (`v0.35.106`)**: the clear of `tid` may
@@ -1105,11 +1105,11 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                   · intro tl hTl
                                     obtain ⟨tOrig, hTOrig, hTNextOrig⟩ := hTlBnd tl hTl
                                     by_cases htT : tl.toObjId = tid.toObjId
-                                    · have := threadId_toObjId_injective htT; subst this
+                                    · have := (@ThreadId.toObjId_injective _ _) htT; subst this
                                       rw [hTcbObj] at hTOrig; cases hTOrig
                                       rw [hNext] at hTNextOrig; exact absurd hTNextOrig (by simp)
                                     · by_cases htN : tl.toObjId = nextTid.toObjId
-                                      · have := threadId_toObjId_injective htN; subst this
+                                      · have := (@ThreadId.toObjId_injective _ _) htN; subst this
                                         rw [hNextTcbSt] at hTOrig; cases hTOrig
                                         exact ⟨_, hNextSt4, by simp [tcbWithQueueLinks]; exact hTNextOrig⟩
                                       · exact ⟨tOrig, hFwdOther tl tOrig htT htN hTOrig, hTNextOrig⟩
@@ -1143,20 +1143,20 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                     simp [tcbWithQueueLinks] at hNxt
                                     obtain ⟨tcbB, hB, hP⟩ := hLink.1 nextTid nextTcb hNextTcbSt b hNxt
                                     have hbT : b.toObjId ≠ tid.toObjId := by
-                                      intro hh; have := threadId_toObjId_injective hh; subst this
+                                      intro hh; have := (@ThreadId.toObjId_injective _ _) hh; subst this
                                       rw [hTcbObj] at hB; cases hB; rw [hPrevNone] at hP; exact absurd hP (by simp)
                                     have hbN : b.toObjId ≠ nextTid.toObjId := by
-                                      intro hh; have hbEq := threadId_toObjId_injective hh
+                                      intro hh; have hbEq := (@ThreadId.toObjId_injective _ _) hh
                                       rw [hbEq, hNextTcbSt] at hB; cases hB; rw [hNextPrevB] at hP
                                       exact absurd (congrArg ThreadId.toObjId (Option.some.inj hP)) hNeHN
-                                    exact ⟨tcbB, hFwdOther b tcbB hbT hbN hB, (threadId_toObjId_injective haN) ▸ hP⟩
+                                    exact ⟨tcbB, hFwdOther b tcbB hbT hbN hB, ((@ThreadId.toObjId_injective _ _) haN) ▸ hP⟩
                                   · have hA' := hBackOther a tcbA haT haN hA
                                     obtain ⟨tcbB, hB, hP⟩ := hLink.1 a tcbA hA' b hNxt
                                     have hbT : b.toObjId ≠ tid.toObjId := by
-                                      intro hh; have := threadId_toObjId_injective hh; subst this
+                                      intro hh; have := (@ThreadId.toObjId_injective _ _) hh; subst this
                                       rw [hTcbObj] at hB; cases hB; rw [hPrevNone] at hP; exact absurd hP (by simp)
                                     have hbN : b.toObjId ≠ nextTid.toObjId := by
-                                      intro hh; have hbEq := threadId_toObjId_injective hh
+                                      intro hh; have hbEq := (@ThreadId.toObjId_injective _ _) hh
                                       rw [hbEq, hNextTcbSt] at hB; cases hB; rw [hNextPrevB] at hP
                                       exact absurd (congrArg ThreadId.toObjId (Option.some.inj hP).symm) haT
                                     exact ⟨tcbB, hFwdOther b tcbB hbT hbN hB, hP⟩
@@ -1169,11 +1169,11 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                   · have hB' := hBackOther b tcbB hbT hbN hB
                                     obtain ⟨tcbA, hA, hNxt⟩ := hLink.2 b tcbB hB' a hPrv
                                     by_cases haT : a.toObjId = tid.toObjId
-                                    · have haEq := threadId_toObjId_injective haT
+                                    · have haEq := (@ThreadId.toObjId_injective _ _) haT
                                       rw [haEq, hTcbObj] at hA; cases hA; rw [hNext] at hNxt
                                       exact absurd (congrArg ThreadId.toObjId (Option.some.inj hNxt).symm) hbN
                                     · by_cases haN : a.toObjId = nextTid.toObjId
-                                      · have := threadId_toObjId_injective haN; subst this
+                                      · have := (@ThreadId.toObjId_injective _ _) haN; subst this
                                         rw [hNextTcbSt] at hA; cases hA
                                         exact ⟨_, hNextSt4, by simp [tcbWithQueueLinks]; exact hNxt⟩
                                       · exact ⟨tcbA, hFwdOther a tcbA haT haN hA, hNxt⟩
@@ -1314,7 +1314,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                     stPrev pair3.2 endpointId _ hObjInv1 hStoreEpC hPreEpSt1 qq
                                     (storeTcbQueueLinks_preserves_iqwf st stPrev prevTid _ _ _ hObjInv hLinkP qq hWfQQ
                                       (fun hd hhd heq => by
-                                        have hEq := threadId_toObjId_injective heq
+                                        have hEq := (@ThreadId.toObjId_injective _ _) heq
                                         rw [hEq] at hhd
                                         obtain ⟨_, hT, hP, hPPp⟩ := hWfQQ.2.1 prevTid hhd
                                         rw [hPrevTcbObj] at hT
@@ -1386,7 +1386,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                         rw [← this, hPrevNextTid] at hNxt
                                         exact absurd (congrArg ThreadId.toObjId (Option.some.inj hNxt)) hNePrevTid.symm
                                       exact ⟨tcbA, hTransportC a tcbA haT haP hA,
-                                        hNxt.trans (congrArg some (threadId_toObjId_injective hbP).symm)⟩
+                                        hNxt.trans (congrArg some ((@ThreadId.toObjId_injective _ _) hbP).symm)⟩
                                     · have hB' := hBackTransportC b tcbB hbT hbP hB
                                       obtain ⟨tcbA, hA, hNxt⟩ := hLink.2 b tcbB hB' a hPrv
                                       by_cases haT : a.toObjId = tid.toObjId
@@ -1466,9 +1466,9 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                   · intro hd hHdEq
                                     obtain ⟨tHd, hTHd, hPHd⟩ := hHdBnd hd hHdEq
                                     by_cases hdT : hd.toObjId = tid.toObjId
-                                    · exact absurd hHdEq (by rw [threadId_toObjId_injective hdT]; exact hQHeadNeTid)
+                                    · exact absurd hHdEq (by rw [(@ThreadId.toObjId_injective _ _) hdT]; exact hQHeadNeTid)
                                     · by_cases hdP : hd.toObjId = prevTid.toObjId
-                                      · have := threadId_toObjId_injective hdP; subst this
+                                      · have := (@ThreadId.toObjId_injective _ _) hdP; subst this
                                         exact ⟨_, hPrevSt4, by simp [tcbWithQueueLinks]; rw [hPrevTcbObj] at hTHd; cases hTHd; exact hPHd⟩
                                       · exact ⟨tHd, hTransportC hd tHd hdT hdP hTHd, hPHd⟩
                                   · intro tl hTl; cases hTl
@@ -1517,12 +1517,12 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                   -- === PATH D KEY FACTS ===
                                   have hNePrevTid : prevTid.toObjId ≠ tid.toObjId := by
                                     intro h; apply hAcyclic prevTid
-                                    have hPEq := threadId_toObjId_injective h
+                                    have hPEq := (@ThreadId.toObjId_injective _ _) h
                                     exact .single prevTid prevTid prevTcb hPrevTcbObj (hPEq ▸ hPrevNextTid)
                                   -- prevTid ≠ nextTid from acyclicity
                                   have hNePrevNext : prevTid.toObjId ≠ nextTid.toObjId := by
                                     intro h
-                                    have hEq : nextTid = prevTid := (threadId_toObjId_injective h).symm
+                                    have hEq : nextTid = prevTid := ((@ThreadId.toObjId_injective _ _) h).symm
                                     apply hAcyclic tid
                                     have hObj1 : st.objects[nextTid.toObjId]? = some (.tcb prevTcb) := by
                                       rw [← h]; exact hPrevTcbObj
@@ -1537,7 +1537,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                   have hNeNextTid : nextTid.toObjId ≠ tid.toObjId := by
                                     intro h
                                     -- nextTid = tid creates a self-loop
-                                    have hEq := threadId_toObjId_injective h
+                                    have hEq := (@ThreadId.toObjId_injective _ _) h
                                     apply hAcyclic tid
                                     exact .single tid tid tcb hTcbObj (hEq ▸ hNext)
                                   -- nextTcb.queuePrev = some tid (from link integrity)
@@ -1686,7 +1686,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                           -- b = nextTid, need stF[nextTid] with queuePrev = some prevTid
                                           refine ⟨_, hNextStF, ?_⟩
                                           simp [tcbWithQueueLinks]
-                                          exact (threadId_toObjId_injective haP.symm)
+                                          exact ((@ThreadId.toObjId_injective _ _) haP.symm)
                                         · by_cases haN : a.toObjId = nextTid.toObjId
                                           · -- a = nextTid: queueNext = nextTcb.queueNext (unchanged)
                                             rw [haN] at hA; rw [hNextStF] at hA; cases hA
@@ -1706,17 +1706,17 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                                 have hTcbBEq := KernelObject.tcb.inj (Option.some.inj hBP)
                                                 refine ⟨_, hbP ▸ hPrevStF, ?_⟩
                                                 simp [tcbWithQueueLinks]
-                                                rw [hTcbBEq, show a = nextTid from threadId_toObjId_injective haN]
+                                                rw [hTcbBEq, show a = nextTid from (@ThreadId.toObjId_injective _ _) haN]
                                                 exact hP
                                               · by_cases hbN : b.toObjId = nextTid.toObjId
                                                 · -- b = nextTid → nextTcb.queueNext = some nextTid → self-loop
                                                   have hBN : st.objects[nextTid.toObjId]? = some (.tcb tcbB) := hbN ▸ hB
                                                   rw [hNextTcbSt] at hBN; cases hBN
                                                   -- nextTcb.queueNext = some nextTid → self-loop → contradiction
-                                                  rw [show b = nextTid from threadId_toObjId_injective hbN] at hNxt
+                                                  rw [show b = nextTid from (@ThreadId.toObjId_injective _ _) hbN] at hNxt
                                                   exact absurd (.single nextTid nextTid nextTcb hNextTcbSt hNxt) (hAcyclic nextTid)
                                                 · exact ⟨tcbB, hFwdOtherD b tcbB hbT hbP hbN hB,
-                                                    hP.trans (congrArg some (threadId_toObjId_injective haN).symm)⟩
+                                                    hP.trans (congrArg some ((@ThreadId.toObjId_injective _ _) haN).symm)⟩
                                           · -- a = other: back-transport to st, use original link, forward-transport
                                             have hA' := hBackOtherD a tcbA haT haP haN hA
                                             obtain ⟨tcbB, hB, hP⟩ := hLink.1 a tcbA hA' b hNxt
@@ -1770,9 +1770,9 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                                 rw [hNextTcbSt] at hAN; cases hAN
                                                 refine ⟨_, haN ▸ hNextStF, ?_⟩
                                                 simp [tcbWithQueueLinks]
-                                                exact hNxt.trans (congrArg some (threadId_toObjId_injective hbP).symm)
+                                                exact hNxt.trans (congrArg some ((@ThreadId.toObjId_injective _ _) hbP).symm)
                                               · exact ⟨tcbA, hFwdOtherD a tcbA haT haP haN hA,
-                                                  hNxt.trans (congrArg some (threadId_toObjId_injective hbP).symm)⟩
+                                                  hNxt.trans (congrArg some ((@ThreadId.toObjId_injective _ _) hbP).symm)⟩
                                         · by_cases hbN : b.toObjId = nextTid.toObjId
                                           · -- b = nextTid: queuePrev = some prevTid, so a = prevTid
                                             have hBN : stF.objects[nextTid.toObjId]? = some (.tcb tcbB) := hbN ▸ hB
@@ -1784,7 +1784,7 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                             -- need stF[prevTid].queueNext = some nextTid
                                             refine ⟨_, hPrevStF, ?_⟩
                                             simp [tcbWithQueueLinks]
-                                            rw [hNext]; exact congrArg some (threadId_toObjId_injective hbN.symm)
+                                            rw [hNext]; exact congrArg some ((@ThreadId.toObjId_injective _ _) hbN.symm)
                                           · -- b = other: back-transport to st, use original link, forward-transport
                                             have hB' := hBackOtherD b tcbB hbT hbP hbN hB
                                             obtain ⟨tcbA, hA, hNxt⟩ := hLink.2 b tcbB hB' a hPrv
@@ -1815,24 +1815,24 @@ theorem endpointQueueRemoveDual_preserves_dualQueueSystemInvariant
                                         (storeTcbQueueLinks_preserves_iqwf stPrev stNext nextTid _ _ _ hObjInv1 hStN qq
                                           (storeTcbQueueLinks_preserves_iqwf st stPrev prevTid _ _ _ hObjInv hLinkP qq hWfQQ
                                             (fun hd hhd heq => by
-                                              rw [(threadId_toObjId_injective heq)] at hhd
+                                              rw [((@ThreadId.toObjId_injective _ _) heq)] at hhd
                                               obtain ⟨_, hT, hP⟩ := hWfQQ.2.1 prevTid hhd
                                               rw [hPrevTcbObj] at hT
                                               have := KernelObject.tcb.inj (Option.some.inj hT); rw [this]; exact hP)
                                             (fun tl htl heq => by
-                                              rw [(threadId_toObjId_injective heq)] at htl
+                                              rw [((@ThreadId.toObjId_injective _ _) heq)] at htl
                                               obtain ⟨_, hT, hN⟩ := hWfQQ.2.2 prevTid htl
                                               rw [hPrevTcbObj] at hT
                                               have := KernelObject.tcb.inj (Option.some.inj hT)
                                               rw [← this] at hN; rw [hPrevNextTid] at hN; exact absurd hN (by simp)))
                                           (fun hd hhd heq => by
-                                            rw [(threadId_toObjId_injective heq)] at hhd
+                                            rw [((@ThreadId.toObjId_injective _ _) heq)] at hhd
                                             obtain ⟨_, hT, hP⟩ := hWfQQ.2.1 nextTid hhd
                                             rw [hNextTcbSt] at hT
                                             have hEq := KernelObject.tcb.inj (Option.some.inj hT)
                                             rw [← hEq] at hP; rw [hNextPrev] at hP; exact absurd hP (by simp))
                                           (fun tl htl heq => by
-                                            rw [(threadId_toObjId_injective heq)] at htl
+                                            rw [((@ThreadId.toObjId_injective _ _) heq)] at htl
                                             obtain ⟨_, hT, hN⟩ := hWfQQ.2.2 nextTid htl
                                             rw [hNextTcbSt] at hT
                                             have := KernelObject.tcb.inj (Option.some.inj hT); rw [this]; exact hN)))

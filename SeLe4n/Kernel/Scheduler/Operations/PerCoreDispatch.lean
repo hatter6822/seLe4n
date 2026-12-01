@@ -160,34 +160,6 @@ theorem scheduleEffectiveOnCore_currentNone_imp_chooseEffectiveNone (st : System
       · exact absurd hEff (by simp)
     · exact absurd hEff (by simp)
 
-/-- WS-SM SM5.E (the strong no-starvation property for the production dispatcher,
-addressing the "idle below same-priority user threads" concern): the precondition
-under which the folded dispatcher reaches its idle path is exactly
-`chooseThreadEffectiveOnCore st c = .ok none` (the budget-aware selector found
-nothing dispatchable — see the headline `scheduleOrIdleOnCore_runs_idle`).  Under
-that precondition **every** thread in core `c`'s run queue is either out of the
-active domain or out of budget.
-
-Whether the dispatcher then *runs* the idle thread (`current = some (idleThreadId
-c)`, idle installed + dispatchable) or falls back to the legacy `current = none`
-(no idle installed), it does so **only when no in-domain, budget-eligible thread is
-runnable at all** — so it never preempts a runnable user thread of *any* priority,
-including priority `0`.  This is strictly stronger than `idleThread_no_starvation`
-(which only rules out *higher*-priority threads).  Unlike the run-queue-resident
-form (`storeIdleThreadOnCore` + `chooseThreadOnCore`, where idle is a priority-`0`
-peer and FIFO could pick it over a same-priority-`0` user thread), the production
-dispatcher never makes that mistake.
-
-The selector walks the threads' run-queue links (WS-ZA ZA4.5), so the statement
-about the queue's members holds where the queue agrees with those links (`hR`). -/
-theorem scheduleOrIdleOnCore_idle_starves_no_eligible_thread (st : SystemState) (c : CoreId)
-    (hR : st.runQueueRefinedOnCore c)
-    (hChoose : chooseThreadEffectiveOnCore st c = .ok none) :
-    ∀ tid ∈ (st.scheduler.runQueueOnCore c).toList, ∀ tcb : TCB,
-      st.getTcb? tid = some tcb →
-      ¬(tcb.domain = st.scheduler.activeDomainOnCore c ∧ hasSufficientBudget st tcb = true) :=
-  chooseThreadEffectiveOnCore_none_no_eligible st c hR hChoose
-
 -- ============================================================================
 -- §4  The folded idle dispatch is reachable on the live per-core tick path
 -- ============================================================================

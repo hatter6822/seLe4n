@@ -39,7 +39,7 @@ theorem cspaceMint_ok_decompose (src dst : CSpaceAddr) (rights : AccessRightSet)
   | error e => simp [hL] at h
   | ok pr =>
     obtain ⟨parent, stL⟩ := pr
-    have hEq := cspaceLookupSlot_preserves_state st stL src parent hL; subst hEq
+    have hEq := cspaceLookupSlot_state_eq st stL src parent hL; subst hEq
     simp only [hL] at h
     cases hNN : parent.toNonNull? with
     | none => simp [hNN] at h
@@ -67,7 +67,7 @@ theorem mintReplyCap_ok_decompose (src dst : CSpaceAddr) (st st1 : SystemState)
   | error e => simp [hL] at h
   | ok pr =>
     obtain ⟨parent, stL⟩ := pr
-    have hEq := cspaceLookupSlot_preserves_state st stL src parent hL; subst hEq
+    have hEq := cspaceLookupSlot_state_eq st stL src parent hL; subst hEq
     simp only [hL] at h
     split at h
     · next t hT =>
@@ -305,7 +305,7 @@ theorem cspaceMove_preserves_capabilityInvariantBundle
   | error e => simp [hSrc] at hStep
   | ok pair =>
       rcases pair with ⟨cap, st1⟩
-      have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 src cap hSrc
+      have hSt1 : st1 = st := cspaceLookupSlot_state_eq st st1 src cap hSrc
       subst st1
       -- AL1b (AK7-I.cascade): promote cap via toNonNull?.
       have hNotNull : cap.isNull = false := by
@@ -505,7 +505,7 @@ theorem cspaceMutate_preserves_capTargetKindBacked
   | error e => simp [hLookup2] at hStep
   | ok pair =>
     rcases pair with ⟨cap, st1⟩
-    have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 addr cap hLookup2; subst st1
+    have hSt1 : st1 = st := cspaceLookupSlot_state_eq st st1 addr cap hLookup2; subst st1
     by_cases hNull : cap.isNull
     · simp [hLookup2, hNull] at hStep
     by_cases hRights : rightsSubset rights cap.rights
@@ -583,7 +583,7 @@ theorem cspaceMutate_preserves_capabilityInvariantBundle
     | error e => simp [hLookup2] at hStep
     | ok pair =>
       rcases pair with ⟨cap, st1⟩
-      have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 addr cap hLookup2; subst st1
+      have hSt1 : st1 = st := cspaceLookupSlot_state_eq st st1 addr cap hLookup2; subst st1
       -- AK8-K (C-L2): null-cap guard discharged first.
       by_cases hNull : cap.isNull
       · simp [hLookup2, hNull] at hStep

@@ -592,17 +592,6 @@ theorem kernelWait_le_WCRT_lockSet_of_length_eq
   rw [WCRT_lockSet_eq_totalWaitCost_of_length_eq ls op.lockSet tCs hlen]
   exact Concurrency.WCRT_le_totalWaitCost e c op tCs
 
-/-- WS-SM SM5.J.2 (honest grounding — C8): the WCRT bound `≤ maxLockSetSize · 3 ·
-tCs` is grounded **purely in the core count** (`numCores − 1 = 3` on RPi5, pinned
-to `coreCount` by `numCores_eq_rpi5_coreCount`), *independent of the
-`DeploymentSchedulingConfig`*.  This is the config-free form of `wcrt_bound_rpi5_smp`
-(whose `config = rpi5CanonicalConfig` hypothesis adds only the orthogonal
-`config.wellFormed` deployment-identity conjunct, not the bound itself). -/
-theorem wcrt_bound_smp (lockSet : List (LockKey × AccessMode)) (tCs : Nat)
-    (hSize : lockSet.length ≤ maxLockSetSize) :
-    WCRT_lockSet lockSet tCs ≤ maxLockSetSize * (3 * tCs) :=
-  wcrt_op_bounded_of_size lockSet tCs hSize
-
 /-- WS-SM SM5.J.2 (cycle-commensurate combined bound — C9): the unit-explicit form
 of `WCRT_smp`.  R5's `wcrtBound` is in *scheduler ticks* and `WCRT_lockSet` is in
 *per-lock critical-section costs* (`tCs`); converting both to a common base —

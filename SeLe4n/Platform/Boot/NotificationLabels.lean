@@ -96,9 +96,9 @@ theorem NotificationInertObjects.insert {st : SystemState} (hExt : st.objects.in
   simp only [RHTable_getElem?_eq_get?] at hk'
   by_cases hEq : k = k'
   · subst hEq
-    rw [RHTable.getElem?_insert_self _ _ _ hExt] at hk'
+    rw [RHTable.get_after_insert_eq _ _ _ hExt] at hk'
     cases hk'; exact hv
-  · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hEq (eq_of_beq hb)) hExt] at hk'
+  · rw [RHTable.get_after_insert_ne _ _ _ _ (fun hb => hEq (eq_of_beq hb)) hExt] at hk'
     exact h k' o (by simpa only [RHTable_getElem?_eq_get?] using hk')
 
 /-- Inertness transfers across a step that writes only run-queue fields. -/
@@ -194,7 +194,7 @@ theorem startInitialThreadOnCore_notificationInertObjects (st : SystemState)
         exact ⟨⟨rfl, hTcb.1.2⟩, hTcb.2⟩
       refine NotificationInertObjects.of_agreeOffRunLinks
         (startInitialThreadOnCore_objectsAgree hT hF hExt) ?_
-      exact (h.insert hExt hReady).insert (RHTable_insert_preserves_invExt _ _ _ hExt) hStarted
+      exact (h.insert hExt hReady).insert (RHTable.insert_preserves_invExt _ _ _ hExt) hStarted
 
 /-- Starting the initial threads keeps every object inert. -/
 theorem foldl_startInitialThread_notificationInertObjects (L : List SeLe4n.ThreadId)

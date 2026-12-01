@@ -35,7 +35,7 @@ private theorem saveUpdate_at (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : 
     (st.updateTcb tid fun t => { t with registerContext := rf }).objects[tid.toObjId]? =
       some (.tcb { tcb with registerContext := rf }) := by
   rw [SystemState.updateTcb_eq_of_some hTcb]
-  exact RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv
+  exact RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv
 
 /-- **The save preserves the IPC bundle**: it rewrites a field no conjunct
 reads, on one TCB, and a register bank. -/

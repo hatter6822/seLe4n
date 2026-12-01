@@ -81,9 +81,9 @@ open SeLe4n.Testing
 
 -- §4 suite index (SM5.I.1–I.7/I.9):
 #check @currentOnCore_validThreadIfSome
-#check @schedContextRunQueueConsistent_perCore_of_crossSubsystem
-#check @priorityInheritance_perCore_iff_blockingAcyclic
-#check @schedulerInvariant_smp_dominates_structural
+#check @crossSubsystemInvariant_perCore_to_schedContextRunQueueConsistent
+#check @priorityInheritance_perCore_iff
+#check @schedulerInvariant_smp_to_structural
 #check @schedulerInvariantStructural_perCore_pairwise
 #check @schedulerInvariantStructural_perCore_pairwise_iff
 #check @crossSubsystemInvariant_smp_dominates_structural
@@ -208,7 +208,7 @@ example (st st' : SystemState) (c₀ : CoreId)
 
 /-- The full SM4.C aggregate dominates the structural suite (SM5.I.5/I.7 bridge). -/
 example (st : SystemState) (h : schedulerInvariant_smp st) :
-    schedulerInvariantStructural_smp st := schedulerInvariant_smp_dominates_structural h
+    schedulerInvariantStructural_smp st := schedulerInvariant_smp_to_structural h
 
 /-- SM5.I.6 structural cross-core independence is applicable. -/
 example (st : SystemState) (c₁ c₂ : CoreId) (hne : c₁ ≠ c₂)
@@ -410,14 +410,14 @@ private def runMultiCoreRegisterBankChecks : IO Unit := do
 /-- §3.4: the SM5.I inventory partition counts. -/
 private def runInventoryChecks : IO Unit := do
   IO.println "--- §3.4 SM5.I inventory partition counts ---"
-  assertBool "inventory has 93 entries"
-    (decide (perCoreInvariantSuiteTheorems.length = 93))
+  assertBool "inventory has 92 entries"
+    (decide (perCoreInvariantSuiteTheorems.length = 92))
   assertBool "structural category has 13 entries"
     (decide ((perCoreInvariantSuiteTheorems.filter (fun t => t.category == .structural)).length = 13))
   assertBool "preservation category has 18 entries"
     (decide ((perCoreInvariantSuiteTheorems.filter (fun t => t.category == .preservation)).length = 18))
-  assertBool "suite category has 7 entries"
-    (decide ((perCoreInvariantSuiteTheorems.filter (fun t => t.category == .suite)).length = 7))
+  assertBool "suite category has 6 entries"
+    (decide ((perCoreInvariantSuiteTheorems.filter (fun t => t.category == .suite)).length = 6))
   assertBool "registerBank category has 39 entries (SM4.B payoff)"
     (decide ((perCoreInvariantSuiteTheorems.filter (fun t => t.category == .registerBank)).length = 39))
   assertBool "budgetClosure category has 16 entries (SM5.I.8 / SM5.F gap closure)"

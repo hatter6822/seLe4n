@@ -2877,7 +2877,7 @@ theorem suspendThread_transientWindowInvariant_default
   -- so the lookup returns `none` and the match falls into the
   -- catch-all `_ => True` branch.
   have hLookup : (default : SystemState).objects[tid.toObjId]? = none :=
-    RHTable_get?_empty _ _
+    RobinHood.RHTable.getElem?_empty _ _ _
   rw [hLookup]
   trivial
 
@@ -2919,7 +2919,7 @@ theorem suspendThread_atomicity_under_ffi_bracket_default
   -- The default state's objects table is empty, so the outer
   -- `match st.objects[tid.toObjId]?` falls into the `_` arm.
   have hLookup : (default : SystemState).objects[vtid.val.toObjId]? = none :=
-    RHTable_get?_empty _ _
+    RobinHood.RHTable.getElem?_empty _ _ _
   simp [hLookup]
 
 /-- AN9-D: The default state satisfies the FFI atomicity precondition

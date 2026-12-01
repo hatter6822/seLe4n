@@ -872,23 +872,10 @@ theorem ipcInvariantFull_smp_iff_full (st : SystemState) :
 -- §6  Default-state witness: every core's bundle view holds at boot
 -- ============================================================================
 
-/-- Local helper (mirrors the SM4.D private helper): the default system
-state's object store is empty. -/
-private theorem default_objects_getElem_none' (oid : SeLe4n.ObjId) :
-    (default : SystemState).objects[oid]? = none := by
-  simp only [RHTable_getElem?_eq_get?]
-  exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid
-
-/-- Local helper: `getTcb?` is `none` for every thread on the default state. -/
-private theorem default_getTcb?_none' (tid : SeLe4n.ThreadId) :
-    (default : SystemState).getTcb? tid = none := by
-  unfold SystemState.getTcb?
-  rw [default_objects_getElem_none']
-
 /-- Local helper: no TCB lookup succeeds on the default state. -/
 private theorem default_no_tcb {tid : SeLe4n.ThreadId} {tcb : TCB}
     (h : (default : SystemState).getTcb? tid = some tcb) : False := by
-  rw [default_getTcb?_none'] at h
+  rw [default_getTcb?_none] at h
   cases h
 
 /-- WS-SM SM6.D: the freshly-booted (empty) system satisfies every core's
@@ -897,9 +884,9 @@ not merely preservable. -/
 theorem default_ipcInvariantFull_perCore (c : CoreId) :
     ipcInvariantFull_perCore (default : SystemState) c where
   ipcInvariant := fun oid ntfn h => by
-    rw [default_objects_getElem_none'] at h; cases h
+    rw [default_objects_getElem_none] at h; cases h
   dualQueueSystemInvariant :=
-    ⟨fun epId ep h => (by rw [default_objects_getElem_none'] at h; cases h),
+    ⟨fun epId ep h => (by rw [default_objects_getElem_none] at h; cases h),
      ⟨fun a tcbA hA _ b _ => absurd hA default_no_tcb,
       fun b tcbB hB _ a _ => absurd hB default_no_tcb⟩,
      fun tid tcb hTcb _ _ => default_no_tcb hTcb,
@@ -908,17 +895,17 @@ theorem default_ipcInvariantFull_perCore (c : CoreId) :
      -- **PR #897 review**: ...and the fifth conjunct is vacuous for the dual
      -- reason — the boot state holds no *endpoint* either.
      fun epA _ eA _ _ _ _ hEpA _ _ _ => by
-       rw [default_objects_getElem_none'] at hEpA; cases hEpA⟩
+       rw [default_objects_getElem_none] at hEpA; cases hEpA⟩
   allPendingMessagesBounded := fun tid tcb msg hTcb _ _ => absurd hTcb default_no_tcb
   badgeWellFormed :=
-    ⟨fun oid ntfn badge h _ => (by rw [default_objects_getElem_none'] at h; cases h),
-     fun oid cn slot cap badge h _ _ => (by rw [default_objects_getElem_none'] at h; cases h)⟩
+    ⟨fun oid ntfn badge h _ => (by rw [default_objects_getElem_none] at h; cases h),
+     fun oid cn slot cap badge h _ _ => (by rw [default_objects_getElem_none] at h; cases h)⟩
   blockedThreadsPendingMessageConsistent := fun tid tcb hTcb _ => absurd hTcb default_no_tcb
-  endpointQueueNoDup := fun oid ep h => by rw [default_objects_getElem_none'] at h; cases h
+  endpointQueueNoDup := fun oid ep h => by rw [default_objects_getElem_none] at h; cases h
   ipcStateQueueMembershipConsistent := fun tid tcb hTcb _ => absurd hTcb default_no_tcb
   queueNextBlockingConsistent := fun a b tcbA tcbB hA _ _ _ => absurd hA default_no_tcb
   queueHeadBlockedConsistent := fun epId ep hd tcb hEp _ _ => by
-    rw [default_objects_getElem_none'] at hEp; cases hEp
+    rw [default_objects_getElem_none] at hEp; cases hEp
   blockedThreadTimeoutConsistent := fun tid tcb scId hTcb _ _ => absurd hTcb default_no_tcb
   donationChainAcyclic := fun tid1 tid2 tcb1 tcb2 scId1 scId2 h1 _ _ _ _ =>
     default_no_tcb h1
@@ -928,7 +915,7 @@ theorem default_ipcInvariantFull_perCore (c : CoreId) :
   replyCallerLinkage :=
     ⟨⟨fun tid tcb rid hTcb _ _ => absurd hTcb default_no_tcb,
       fun rid r tid hRep _ => (by
-        rw [SystemState.getReply?_eq_some_iff _ rid r, default_objects_getElem_none'] at hRep
+        rw [SystemState.getReply?_eq_some_iff _ rid r, default_objects_getElem_none] at hRep
         cases hRep)⟩,
      fun tid tcb ep rt hTcb _ _ => absurd hTcb default_no_tcb⟩
   pendingReceiveReplyWellFormed :=
@@ -938,9 +925,9 @@ theorem default_ipcInvariantFull_perCore (c : CoreId) :
   donationOwnerUnique := fun tid1 tid2 tcb1 tcb2 scId1 scId2 owner h1 _ _ _ _ =>
     absurd h1 default_no_tcb
   endpointQueueTailBlockedConsistent := fun epId ep tl tcb hEp _ _ => by
-    rw [default_objects_getElem_none'] at hEp; cases hEp
+    rw [default_objects_getElem_none] at hEp; cases hEp
   queueNextTargetBlocked := fun a b tcbA tcbB hA _ _ _ => absurd hA default_no_tcb
-  notificationBindingReciprocal := .of_objects_none default_objects_getElem_none'
+  notificationBindingReciprocal := .of_objects_none default_objects_getElem_none
   endpointQueueLinksOnlyBlocked := fun _ _ hT _ => absurd ((SystemState.getTcb?_eq_some_iff _ _ _).mpr hT) default_no_tcb
 
 /-- WS-SM SM6.D: the default state satisfies the ∀-core SMP aggregate. -/

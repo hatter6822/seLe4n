@@ -1952,7 +1952,7 @@ theorem beginShootdownRoundFor_ackedGenOnCore (st : TlbShootdownState)
     · rw [if_pos (by simpa using hct), if_pos (Or.inr hct)]
 
 /-- **WS-SM SM7.F.3**: opening a masked round advances the generation. -/
-theorem beginShootdownRoundFor_gen (st : TlbShootdownState)
+@[simp] theorem beginShootdownRoundFor_roundGeneration (st : TlbShootdownState)
     (initiator : CoreId) (targets : List CoreId) :
     (beginShootdownRoundFor st initiator targets).roundGeneration =
       st.roundGeneration + 1 := by
@@ -1971,7 +1971,7 @@ theorem beginShootdownRoundFor_ackOnCore_of_born (st : TlbShootdownState)
     (initiator : CoreId) (targets : List CoreId) {c : CoreId}
     (h : c = initiator ∨ c ∉ targets) :
     (beginShootdownRoundFor st initiator targets).ackOnCore c = true := by
-  simp only [TlbShootdownState.ackOnCore, beginShootdownRoundFor_gen,
+  simp only [TlbShootdownState.ackOnCore, beginShootdownRoundFor_roundGeneration,
     beginShootdownRoundFor_ackedGenOnCore, decide_eq_true_eq, if_pos h]
   exact Nat.le_refl _
 
@@ -1988,7 +1988,7 @@ theorem beginShootdownRoundFor_ackOnCore_iff (st : TlbShootdownState)
     (c : CoreId) :
     (beginShootdownRoundFor st initiator targets).ackOnCore c = true ↔
       (c = initiator ∨ c ∉ targets) := by
-  simp only [TlbShootdownState.ackOnCore, beginShootdownRoundFor_gen,
+  simp only [TlbShootdownState.ackOnCore, beginShootdownRoundFor_roundGeneration,
     beginShootdownRoundFor_ackedGenOnCore, decide_eq_true_eq]
   by_cases h : c = initiator ∨ c ∉ targets
   · rw [if_pos h]
@@ -2013,7 +2013,7 @@ theorem beginShootdownRoundFor_preserves_ackBounded {st : TlbShootdownState}
     (hW : ackBounded st) (initiator : CoreId) (targets : List CoreId) :
     ackBounded (beginShootdownRoundFor st initiator targets) := by
   intro c
-  rw [beginShootdownRoundFor_gen, beginShootdownRoundFor_ackedGenOnCore]
+  rw [beginShootdownRoundFor_roundGeneration, beginShootdownRoundFor_ackedGenOnCore]
   by_cases h : c = initiator ∨ c ∉ targets
   · rw [if_pos h]
     exact Nat.le_refl _
@@ -2029,17 +2029,6 @@ theorem beginShootdownRoundFor_preserves_pendingBounded
   intro c
   rw [beginShootdownRoundFor_frame_pending]
   exact hB c
-
-/-- **WS-SM SM7.F.3**: opening a masked round allocates the next
-generation, exactly as the unmasked form does — the mask decides who is
-waited on, not which round this is. -/
-@[simp] theorem beginShootdownRoundFor_roundGeneration (st : TlbShootdownState)
-    (initiator : CoreId) (targets : List CoreId) :
-    (beginShootdownRoundFor st initiator targets).roundGeneration =
-      st.roundGeneration + 1 := by
-  unfold beginShootdownRoundFor
-  rw [TlbShootdownState.setAckedGenOnCore_roundGeneration,
-      foldl_setAckedGen_roundGeneration]
 
 /-- **WS-SM SM7.F.3**: the generation a masked round mints is strictly
 above every generation the pre-state could hold — the freshness fact

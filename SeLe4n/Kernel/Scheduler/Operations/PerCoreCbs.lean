@@ -517,7 +517,7 @@ theorem setThreadCpuAffinity_getSchedContext? (st : SystemState)
     have hPostNone : st'.getSchedContext? scId'' = none := by
       apply SystemState.getSchedContext?_none_of_tcb _ scId'' { tcb with cpuAffinity := affinity }
       rw [RHTable_getElem?_eq_get?, hObjEq, hKey]
-      exact RobinHood.RHTable.getElem?_insert_self st.objects targetTid.toObjId _ hInv
+      exact RobinHood.RHTable.get_after_insert_eq st.objects targetTid.toObjId _ hInv
     have hPreNone : st.getSchedContext? scId'' = none := by
       apply SystemState.getSchedContext?_none_of_tcb _ scId'' tcb
       rw [RHTable_getElem?_eq_get?, hKey]; exact hTcbGet
@@ -525,7 +525,7 @@ theorem setThreadCpuAffinity_getSchedContext? (st : SystemState)
   · -- different object id: the lookup is framed (`.get?` method form).
     have hframe : (st.objects.insert targetTid.toObjId (.tcb { tcb with cpuAffinity := affinity })).get? scId''.toObjId
         = st.objects.get? scId''.toObjId :=
-      RobinHood.RHTable.getElem?_insert_ne st.objects targetTid.toObjId scId''.toObjId _
+      RobinHood.RHTable.get_after_insert_ne st.objects targetTid.toObjId scId''.toObjId _
         (fun he => hKey (eq_of_beq he).symm) hInv
     unfold SystemState.getSchedContext?
     rw [hObjEq]
@@ -1380,15 +1380,6 @@ theorem spentSchedContext_releaseKey_gt (sc : SchedContext) (now : Nat) :
   intro t ht
   exact sc.chargeBudget_releaseKey_gt _ _ now t ht
 
-/-- **A refilled context's place is in the future**: the release at `now` takes
-every pending refill released by `now` while the head is used up. -/
-theorem refilledSchedContext_releaseKey_gt (sc : SchedContext) (now : Nat) :
-    ∀ t, ((sc.releaseReadyHead now)).releaseKey? = some t →
-      t > now := by
-  intro t ht
-  exact sc.releaseReadyHead_releaseKey_gt now t ht
-
-
 /-- WS-SM SM5.H.2 (A2, the production bridge): in the budget-**exhausted** branch the
 live per-core timer tick's replenish-queue write on **every** core is exactly the
 abstract `replenishOnCore` primitive's, over the store holding the charged
@@ -1562,35 +1553,6 @@ theorem timerTickBudgetOnCore_preserves_replenishQueueValidOnCore
 -- placement rather than a wake's run-queue insertion).
 -- ============================================================================
 
-/-- WS-SM SM5.H.4 (memory-model synchronizes-with): the migrating (executing) core's
-release-store of the re-homed thread's new run-queue bucket **synchronizes-with** the
-new home core's acquire-load when it services the migration's `.reschedule` SGI — the
-ARM ARM B2.3.7 release/acquire edge the `dsb ish`-before-`GICD_SGIR` discipline
-(SM1.F.8) establishes.  Lifts `wakeOrdering_synchronizesWith` (same trace shape). -/
-theorem affinityMigrationOrdering_synchronizesWith
-    (execCore newHomeCore : SeLe4n.Kernel.Concurrency.CoreId)
-    (loc : SeLe4n.Kernel.Concurrency.AtomicLocation) (v : Nat) :
-    SeLe4n.Kernel.Concurrency.synchronizesWith
-      (SeLe4n.Kernel.Concurrency.wakeOrderingTrace execCore newHomeCore loc v)
-      (SeLe4n.Kernel.Concurrency.wakeReleaseEvent execCore loc v)
-      (SeLe4n.Kernel.Concurrency.wakeAcquireEvent newHomeCore loc v) :=
-  SeLe4n.Kernel.Concurrency.wakeOrdering_synchronizesWith execCore newHomeCore loc v
-
-/-- WS-SM SM5.H.4 (memory-model headline HB): the migration's re-homing publication
-**happens-before** the new home core observes it on the `.reschedule` SGI.  When the
-new home core services the SGI and re-runs `handleRescheduleSgiOnCore`, the migrated
-thread's run-queue + replenish-queue placement is *guaranteed visible* — the
-machine-checked statement of the migration's BKL ordering ("emit the SGI after the
-re-homing is visible"), the affinity-migration analogue of `wakeOrdering_happensBefore`. -/
-theorem affinityMigrationOrdering_happensBefore
-    (execCore newHomeCore : SeLe4n.Kernel.Concurrency.CoreId)
-    (loc : SeLe4n.Kernel.Concurrency.AtomicLocation) (v : Nat) :
-    SeLe4n.Kernel.Concurrency.happensBefore
-      (SeLe4n.Kernel.Concurrency.wakeOrderingTrace execCore newHomeCore loc v)
-      (SeLe4n.Kernel.Concurrency.wakeReleaseEvent execCore loc v)
-      (SeLe4n.Kernel.Concurrency.wakeAcquireEvent newHomeCore loc v) :=
-  SeLe4n.Kernel.Concurrency.wakeOrdering_happensBefore execCore newHomeCore loc v
-
 -- ============================================================================
 -- §16  SM5.H.4 (D15) — the run-queue migration preserves the SM4.C scheduler
 --      invariant `schedContextRunQueueConsistent_perCore` (run-queue membership
@@ -1687,21 +1649,6 @@ theorem migrateRunQueueOnAffinityChange_preserves_schedContextRunQueueConsistent
 -- consumes.
 -- ============================================================================
 
-/-- WS-SM SM5.H.4 (frame): `setThreadCpuAffinity targetTid` reads back the
-target's TCB with only `cpuAffinity` rewritten — its `schedContextBinding`,
-`priority`, run-queue membership, etc. are untouched.  AK7-clean. -/
-theorem setThreadCpuAffinity_getTcb?_self (st : SystemState)
-    (targetTid : SeLe4n.ThreadId) (affinity : Option CoreId) (st' : SystemState)
-    (tcb : TCB) (hTcb : st.getTcb? targetTid = some tcb) (hInv : st.objects.invExt)
-    (h : setThreadCpuAffinity st targetTid affinity = .ok st') :
-    st'.getTcb? targetTid = some { tcb with cpuAffinity := affinity } := by
-  unfold setThreadCpuAffinity at h
-  rw [SystemState.getTcbWitnessed?_eq_some hTcb] at h
-  simp only [Except.ok.injEq] at h
-  subst h
-  simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?, SystemState.rewriteObject_objects]
-  rw [RobinHood.RHTable.getElem?_insert_self st.objects targetTid.toObjId _ hInv]
-
 /-- WS-SM SM5.H.4 (D15 helper): the affinity write preserves the SM4.C per-core
 run-queue↔budget consistency.  It touches only the target TCB's `cpuAffinity`
 (leaving every binding and every SchedContext budget intact) and no run queue, so
@@ -1728,7 +1675,7 @@ theorem setThreadCpuAffinity_preserves_schedContextRunQueueConsistent_perCore
   rw [hSched] at hxMem
   by_cases hx : x = targetTid
   · rw [hx] at hxMem hTcb'
-    rw [setThreadCpuAffinity_getTcb?_self st targetTid affinity st' tcbT hTcbT hInv h] at hTcb'
+    rw [setThreadCpuAffinity_sets_affinity st targetTid affinity st' tcbT hTcbT hInv h] at hTcb'
     injection hTcb' with hEq
     subst hEq
     -- `{tcbT with cpuAffinity := _}.schedContextBinding = tcbT.schedContextBinding`
@@ -1861,7 +1808,7 @@ theorem setThreadCpuAffinityWithMigration_preserves_schedContextRunQueueConsiste
   have hScSet : ∀ s, stSet.getSchedContext? s = st.getSchedContext? s := fun s => by
     rw [setThreadCpuAffinity_getSchedContext? _ targetTid affinity stSet tcb hTV hInvV hSet s,
       vacateForAffinityChange_getSchedContext?]
-  have hTSet := setThreadCpuAffinity_getTcb?_self _ targetTid affinity stSet tcb hTV hInvV hSet
+  have hTSet := setThreadCpuAffinity_sets_affinity _ targetTid affinity stSet tcb hTV hInvV hSet
   cases hb : tcb.schedContextBinding.scId? with
   | none =>
     dsimp only
@@ -1981,7 +1928,7 @@ theorem setThreadCpuAffinityWithMigration_sgi_happensBefore
     · simp only [Option.some.injEq, Prod.mk.injEq] at hEmit
       obtain ⟨hHome, hK⟩ := hEmit
       subst hHome; subst hK
-      exact ⟨rfl, rfl, affinityMigrationOrdering_happensBefore executingCore _ loc v⟩
+      exact ⟨rfl, rfl, Concurrency.wakeOrdering_happensBefore executingCore _ loc v⟩
     · exact absurd hEmit (by simp)
 
 end SeLe4n.Kernel

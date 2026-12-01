@@ -754,8 +754,6 @@ def expandRun (run : PAddr × Nat) : List PAddr :=
 /-- The addresses a list of runs names, in order. -/
 def expandRuns (runs : List (PAddr × Nat)) : List PAddr := runs.flatMap expandRun
 
-theorem PAddr.ofNat_toNat (a : PAddr) : PAddr.ofNat a.toNat = a := rfl
-
 /-- **WS-ZA ZA5.2: the first slot from `i` the resolver answers**, looking at
 `k` slots, or `i + k` when none does.  A scalar answer, so the entry's run loop
 builds nothing. -/

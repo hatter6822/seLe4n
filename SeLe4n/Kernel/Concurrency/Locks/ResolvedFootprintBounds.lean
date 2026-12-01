@@ -129,9 +129,6 @@ theorem lockSet_endpointReplyRecvOnCore_size_le (st : SystemState)
     (Nat.succ_le_succ (Nat.succ_le_succ (Nat.succ_le_succ (lockSetExtendOpt_size_le _ _)))) ?_
   exact lockSet_replyRecv_size_add_four_le ..
 
-/-- WS-OD OD1.5: `none` extends nothing. -/
-private theorem extendOpt_none (S : LockSet) : lockSetExtendOpt S none = S := rfl
-
 -- ----------------------------------------------------------------------------
 -- WS-HP HP7 (`v0.35.46`): the retired binding-driven trigger's scaffolding
 -- ----------------------------------------------------------------------------
@@ -513,7 +510,7 @@ theorem lockSet_cancelIpcBlocking_reply_size_le (victimTid : SeLe4n.ThreadId)
         donationHolderTid belowHeadReplyId outerCallerTid reclaimHeadReplyId
         splicedFrameAboveReplyId splicedFrameBelowReplyId).size ≤ 10 := by
   unfold lockSet_cancelIpcBlocking
-  simp only [Option.map_none, extendOpt_none]
+  simp only [Option.map_none, lockSetExtendOpt_none]
   refine Nat.le_trans (size_le_9 _ _ _ _ _ _ _ _ _ _) ?_
   simp only [List.length_cons, List.length_nil]
   omega
@@ -532,7 +529,7 @@ theorem lockSet_cancelIpcBlocking_noDonation_size_le (victimTid : SeLe4n.ThreadI
         consumedReplyId none none none none none
         splicedFrameAboveReplyId splicedFrameBelowReplyId).size ≤ 6 := by
   unfold lockSet_cancelIpcBlocking
-  simp only [Option.map_none, extendOpt_none]
+  simp only [Option.map_none, lockSetExtendOpt_none]
   refine Nat.le_trans (size_le_5 _ _ _ _ _ _) ?_
   simp only [List.length_cons, List.length_nil]
   omega

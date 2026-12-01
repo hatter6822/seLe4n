@@ -1324,19 +1324,6 @@ theorem unbindQueueStage_slots (S : SystemState)
     · exact runEnqueueMark_slots S home c tid p
     · exact Or.inr ⟨fun _ h => h, rfl⟩
 
-/-- WS-ZA ZA6.8: the unbind's run-queue stage keeps every core's current slot. -/
-theorem unbindQueueStage_currentOnCore (S : SystemState)
-    (home : CoreId) (tid : SeLe4n.ThreadId) (p : SeLe4n.Priority) (wasCurrent : Bool)
-    (c : CoreId) :
-    (SchedContextOps.schedContextUnbindQueueStage S home tid p wasCurrent).scheduler.currentOnCore c =
-      S.scheduler.currentOnCore c := by
-  unfold SchedContextOps.schedContextUnbindQueueStage
-  split
-  · simp [SystemState.runRequeueOnCore_scheduler]
-  · split
-    · simp [SystemState.markReschedulePendingOnCore]
-    · rfl
-
 /-- The unbind's run-queue stage moves no run-queue core but `tid`'s. -/
 theorem unbindQueueStage_runCoreCode_ne (S : SystemState)
     (home : CoreId) (tid : SeLe4n.ThreadId) (p : SeLe4n.Priority) (wasCurrent : Bool)
@@ -1448,7 +1435,7 @@ theorem unbindTail_stepCovers (e : CoreId) (st1 : SystemState) (vScId : SeLe4n.V
     exact unbindQueueStage_flag_mono _ _ _ _ _ c
       (by simp only [SystemState.updateTcb_scheduler, SystemState.rewriteObject_scheduler]; exact hF)
   · rw [markKeyChangeFrom_currentOnCore, SchedContextOps.purgeReplenishment_currentOnCore,
-      unbindQueueStage_currentOnCore]
+      SchedContextOps.schedContextUnbindQueueStage_currentOnCore]
     simp only [SystemState.updateTcb_scheduler, SystemState.rewriteObject_scheduler]
 
 /-- **Unbind covers.**  The running core's slot clear and the home-core

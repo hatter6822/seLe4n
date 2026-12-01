@@ -740,7 +740,7 @@ theorem installBootVSpaceRoot_objects_lookup
   show (ist.state.objects.insert id (KernelObject.vspaceRoot vsr))[id]? =
     some (KernelObject.vspaceRoot vsr)
   have hObjK : ist.state.objects.invExtK := ist.hAllTables.objects
-  exact RHTable.getElem?_insert_self ist.state.objects id _ hObjK.1
+  exact RHTable.get_after_insert_eq ist.state.objects id _ hObjK.1
 
 /-- **WS-RR RR5.13** (PR #889 review): `installBootVSpaceRoot` frames every
     *other* object-store slot — the companion of `installBootVSpaceRoot_objects_lookup`
@@ -753,7 +753,7 @@ theorem installBootVSpaceRoot_objects_ne
   show (ist.state.objects.insert id (KernelObject.vspaceRoot vsr))[oid]? = _
   have hObjK : ist.state.objects.invExtK := ist.hAllTables.objects
   have hNe : ¬((id == oid) = true) := fun heq => h (eq_of_beq heq)
-  exact RHTable.getElem?_insert_ne ist.state.objects id oid _ hNe hObjK.1
+  exact RHTable.get_after_insert_ne ist.state.objects id oid _ hNe hObjK.1
 
 /-- **WS-RC R3**: `installBootVSpaceRoot` registers the VSpaceRoot's
     ASID in `asidTable` at the boot root's ObjId.  Witnesses the
@@ -767,7 +767,7 @@ theorem installBootVSpaceRoot_asidTable_lookup
   -- post-state asidTable is `ist.state.asidTable.insert vsr.asid id`.
   show (ist.state.asidTable.insert vsr.asid id)[vsr.asid]? = some id
   have hAsidK : ist.state.asidTable.invExtK := ist.hAllTables.asidTable
-  exact RHTable.getElem?_insert_self _ vsr.asid id hAsidK.1
+  exact RHTable.get_after_insert_eq _ vsr.asid id hAsidK.1
 
 /-- Q3-C: Construct an `IntermediateState` from platform configuration.
 
@@ -3380,8 +3380,6 @@ or satisfy the boot preconditions.
     (createObject ist id obj hS hM).state.machine = ist.state.machine := rfl
 @[simp] private theorem createObject_irqSignalLines (ist : IntermediateState) id obj hS hM :
     (createObject ist id obj hS hM).state.irqSignalLines = ist.state.irqSignalLines := rfl
-@[simp] private theorem createObject_objects (ist : IntermediateState) id obj hS hM :
-    (createObject ist id obj hS hM).state.objects = ist.state.objects.insert id obj := rfl
 
 -- Step 2b (WS-BP BP3.2): per-field preservation for `createBootObject` — every
 -- field but `asidTable` is `createObject`'s, and that one is `bootEntryAsidTable`.
@@ -3676,7 +3674,7 @@ theorem installIdleThread_objects_self (ist : IntermediateState)
       some (KernelObject.tcb (createIdleThread c)) := by
   rw [installIdleThread_objects]
   have hObjK : ist.state.objects.invExtK := ist.hAllTables.objects
-  exact RHTable.getElem?_insert_self ist.state.objects (idleThreadId c).toObjId _ hObjK.1
+  exact RHTable.get_after_insert_eq ist.state.objects (idleThreadId c).toObjId _ hObjK.1
 
 /-- **WS-SM SM4.G**: installing core `c`'s idle thread frames the object-store
     slot of any *distinct* ObjId. -/
@@ -3687,7 +3685,7 @@ theorem installIdleThread_objects_ne (ist : IntermediateState)
   rw [installIdleThread_objects]
   have hObjK : ist.state.objects.invExtK := ist.hAllTables.objects
   have hNe : ¬(((idleThreadId c).toObjId == oid) = true) := fun heq => h (eq_of_beq heq)
-  exact RHTable.getElem?_insert_ne ist.state.objects (idleThreadId c).toObjId oid _ hNe hObjK.1
+  exact RHTable.get_after_insert_ne ist.state.objects (idleThreadId c).toObjId oid _ hNe hObjK.1
 
 /-- **WS-SM SM4.G** (plan §3.7): the SMP boot path — `bootFromPlatform`
     followed by installing a per-core idle thread on every core in
@@ -5840,10 +5838,10 @@ private theorem foldObjects_objects_bootSafe
       simp only [createBootObject_objects, RHTable_getElem?_eq_get?] at hLookup₂
       by_cases hEq : e.id = oid₂
       · subst hEq
-        rw [RHTable.getElem?_insert_self ist.state.objects e.id e.obj hObjInvExt] at hLookup₂
+        rw [RHTable.get_after_insert_eq ist.state.objects e.id e.obj hObjInvExt] at hLookup₂
         cases hLookup₂; exact heSafe
       · have hNe : ¬((e.id == oid₂) = true) := by intro heq; exact hEq (eq_of_beq heq)
-        rw [RHTable.getElem?_insert_ne ist.state.objects e.id oid₂ e.obj hNe hObjInvExt] at hLookup₂
+        rw [RHTable.get_after_insert_ne ist.state.objects e.id oid₂ e.obj hNe hObjInvExt] at hLookup₂
         exact hBase oid₂ obj₂ (by simp only [RHTable_getElem?_eq_get?]; exact hLookup₂)
     exact ih (createBootObject ist e) hNewBase hRestSafe
 
@@ -5858,7 +5856,7 @@ private theorem bootFromPlatform_objects_bootSafe
   · -- Base: mkEmpty objects = empty → vacuous
     intro oid obj hLookup
     have hEmpty : (mkEmptyIntermediateState ()).state.objects[oid]? = none := by
-      rw [mkEmpty_state_eq_bootEmpty]; exact RHTable_get?_empty _ _
+      rw [mkEmpty_state_eq_bootEmpty]; exact RHTable.getElem?_empty _ _ _
     rw [hEmpty] at hLookup; exact absurd hLookup (by simp)
   · exact hSafe
 
@@ -5888,11 +5886,11 @@ private theorem foldObjects_objects_reachable
       simp only [createBootObject_objects, RHTable_getElem?_eq_get?] at hBase
       by_cases hEq : e.id = oid
       · subst hEq
-        rw [RHTable.getElem?_insert_self ist.state.objects e.id e.obj hInvExt] at hBase
+        rw [RHTable.get_after_insert_eq ist.state.objects e.id e.obj hInvExt] at hBase
         cases hBase; exact Or.inl ⟨e, List.mem_cons_self .., rfl, rfl⟩
       · have hNe : ¬((e.id == oid) = true) := by
           intro heq; exact hEq (eq_of_beq heq)
-        rw [RHTable.getElem?_insert_ne ist.state.objects e.id oid e.obj hNe hInvExt] at hBase
+        rw [RHTable.get_after_insert_ne ist.state.objects e.id oid e.obj hNe hInvExt] at hBase
         exact Or.inr (by simp only [RHTable_getElem?_eq_get?]; exact hBase)
 
 /-- **WS-SM SM4.G** (plan §3.7): canonical-platform discharge of
@@ -5932,7 +5930,7 @@ theorem idleSlotsFreshAt_of_initialObjects_below_base
     · -- The base (the empty intermediate state) has no objects.
       have hEmpty : (mkEmptyIntermediateState ()).state.objects[(idleThreadId c).toObjId]? = none := by
         rw [mkEmpty_state_eq_bootEmpty]; simp only [RHTable_getElem?_eq_get?]
-        exact RHTable_get?_empty _ _
+        exact RHTable.getElem?_empty _ _ _
       rw [hEmpty] at hBase
       simp at hBase
 
@@ -5962,7 +5960,7 @@ theorem idleSlotsFreshAt_of_idleSlotsReserved
     · exact idleThreadId_toObjId_ne_of_not_isIdleObjId e.id (hObjs e hMem) c hId.symm
     · have hEmpty : (mkEmptyIntermediateState ()).state.objects[(idleThreadId c).toObjId]? = none := by
         rw [mkEmpty_state_eq_bootEmpty]; simp only [RHTable_getElem?_eq_get?]
-        exact RHTable_get?_empty _ _
+        exact RHTable.getElem?_empty _ _ _
       rw [hEmpty] at hBase
       simp at hBase
 
@@ -5998,11 +5996,11 @@ private theorem bootFromPlatform_untypedRegionsDisjoint
       exact hUntypedDisj e₁ e₂ ut₁ ut₂ hMem₁ hMem₂ hIdNe hObj₁ hObj₂ hChildrenE₁ hChildrenE₂
     · -- oid₂ in the empty base — impossible.
       have hEmpty : (mkEmptyIntermediateState ()).state.objects[oid₂]? = none := by
-        rw [mkEmpty_state_eq_bootEmpty]; exact RHTable_get?_empty _ _
+        rw [mkEmpty_state_eq_bootEmpty]; exact RHTable.getElem?_empty _ _ _
       rw [hEmpty] at hBase₂; exact absurd hBase₂ (by simp)
   · -- oid₁ in the empty base — impossible.
     have hEmpty : (mkEmptyIntermediateState ()).state.objects[oid₁]? = none := by
-      rw [mkEmpty_state_eq_bootEmpty]; exact RHTable_get?_empty _ _
+      rw [mkEmpty_state_eq_bootEmpty]; exact RHTable.getElem?_empty _ _ _
     rw [hEmpty] at hBase₁; exact absurd hBase₁ (by simp)
 
 -- ============================================================================
@@ -6792,7 +6790,7 @@ theorem foldObjects_objects_ne (objs : List ObjectEntry) (ist : IntermediateStat
       show (foldObjects rest (createBootObject ist e)).state.objects[oid]? = _
       rw [ih _ (fun e' hMem => h e' (List.mem_cons_of_mem _ hMem)), createBootObject_objects]
       have hNe : ¬((e.id == oid) = true) := fun hEq => h e List.mem_cons_self (eq_of_beq hEq)
-      exact RHTable.getElem?_insert_ne _ _ _ _ hNe ist.hAllTables.objects.1
+      exact RHTable.get_after_insert_ne _ _ _ _ hNe ist.hAllTables.objects.1
 
 /-- **WS-BP BP3.3**: over entries with pairwise-distinct ids, the object fold
     leaves every entry at its own id. -/
@@ -6807,7 +6805,7 @@ theorem foldObjects_objects_of_mem (objs : List ObjectEntry) (ist : Intermediate
       rcases List.mem_cons.mp hMem with rfl | hRest
       · rw [foldObjects_objects_ne _ _ _ (fun e' hE' => (hUniq.1 e' hE').symm),
           createBootObject_objects]
-        exact RHTable.getElem?_insert_self _ _ _ ist.hAllTables.objects.1
+        exact RHTable.get_after_insert_eq _ _ _ ist.hAllTables.objects.1
       · exact ih _ hUniq.2 hRest
 
 /-- **WS-BP BP3.3**: a successful checked boot rejected no colliding boot root
@@ -6966,7 +6964,7 @@ theorem bootFromPlatformChecked_ok_tcb_bootSafeFields (config : PlatformConfig)
     exact (bootSafeObjectCheck_sound _ hCheck).2.2.2.1 tcb rfl
   · have hEmpty : (mkEmptyIntermediateState ()).state.objects[oid]? = none := by
       rw [mkEmpty_state_eq_bootEmpty]; simp only [RHTable_getElem?_eq_get?]
-      exact RHTable_get?_empty _ _
+      exact RHTable.getElem?_empty _ _ _
     rw [hEmpty] at hBase
     simp at hBase
 
@@ -7061,7 +7059,7 @@ theorem bootFromPlatformChecked_ok_tcb_not_idle (config : PlatformConfig)
     exact this
   · have hEmpty : (mkEmptyIntermediateState ()).state.objects[oid]? = none := by
       rw [mkEmpty_state_eq_bootEmpty]; simp only [RHTable_getElem?_eq_get?]
-      exact RHTable_get?_empty _ _
+      exact RHTable.getElem?_empty _ _ _
     rw [hEmpty] at hBase
     simp at hBase
 
@@ -7674,10 +7672,10 @@ private theorem createBootObject_preserves_asidTableConsistent (ist : Intermedia
       (createBootObject ist e).state.objects[oid]? = ist.state.objects[oid]? := by
     intro oid hNe
     rw [createBootObject_objects]
-    exact RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hNe (eq_of_beq hb)) hObjK
+    exact RHTable.get_after_insert_ne _ _ _ _ (fun hb => hNe (eq_of_beq hb)) hObjK
   have hObjSelf : (createBootObject ist e).state.objects[e.id]? = some e.obj := by
     rw [createBootObject_objects]
-    exact RHTable.getElem?_insert_self _ _ _ hObjK
+    exact RHTable.get_after_insert_eq _ _ _ hObjK
   have hPreSound : ∀ asid oid, ist.state.asidTable[asid]? = some oid →
       ∃ root, (createBootObject ist e).state.objects[oid]? =
         some (KernelObject.vspaceRoot root) ∧
@@ -7729,11 +7727,11 @@ private theorem createBootObject_preserves_asidTableConsistent (ist : Intermedia
       rw [hTbl] at hL
       by_cases hA : r.asid = asid
       · subst hA
-        rw [RHTable_getElem?_eq_get?, RHTable.getElem?_insert_self _ _ _ hAsidK] at hL
+        rw [RHTable_getElem?_eq_get?, RHTable.get_after_insert_eq _ _ _ hAsidK] at hL
         cases hL
         exact ⟨r, hObjSelf.trans (by rw [hr]), rfl⟩
       · rw [RHTable_getElem?_eq_get?,
-          RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hA (eq_of_beq hb)) hAsidK] at hL
+          RHTable.get_after_insert_ne _ _ _ _ (fun hb => hA (eq_of_beq hb)) hAsidK] at hL
         exact hPreSound asid oid hL
     · intro oid root hObj
       rw [hTbl]
@@ -7741,13 +7739,13 @@ private theorem createBootObject_preserves_asidTableConsistent (ist : Intermedia
       · subst hId
         rw [hObjSelf, hr] at hObj
         cases hObj
-        exact RHTable.getElem?_insert_self _ _ _ hAsidK
+        exact RHTable.get_after_insert_eq _ _ _ hAsidK
       · rw [hObjNe oid hId] at hObj
         have hPre := hComplete oid root hObj
         have hA : r.asid ≠ root.asid := by
           intro hEq; rw [← hEq, hNew] at hPre; cases hPre
         rw [RHTable_getElem?_eq_get?,
-          RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hA (eq_of_beq hb)) hAsidK]
+          RHTable.get_after_insert_ne _ _ _ _ (fun hb => hA (eq_of_beq hb)) hAsidK]
         exact hPre
 
 /-- **WS-BP BP3.5**: folding boot installs over entries with distinct ids and
@@ -7792,12 +7790,12 @@ private theorem foldObjects_preserves_asidTableConsistent (objs : List ObjectEnt
           rw [hEq]
           exact List.mem_filterMap.mpr ⟨e', hMem, ha⟩
         rw [RHTable_getElem?_eq_get?,
-          RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hNe (eq_of_beq hb)) hAsidK]
+          RHTable.get_after_insert_ne _ _ _ _ (fun hb => hNe (eq_of_beq hb)) hAsidK]
         exact hPre
       · exact hPre
     · intro e' hMem
       rw [createBootObject_objects, RHTable_getElem?_eq_get?,
-        RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hIds.1 e' hMem (eq_of_beq hb)) hObjK]
+        RHTable.get_after_insert_ne _ _ _ _ (fun hb => hIds.1 e' hMem (eq_of_beq hb)) hObjK]
       exact hFresh e' (List.mem_cons_of_mem _ hMem)
 
 /-- **WS-BP BP3.5**: the plain boot's ASID table is consistent with its roots
@@ -7810,12 +7808,12 @@ private theorem bootFromPlatform_asidTableConsistent (config : PlatformConfig)
       (mkEmptyIntermediateState ()).state.objects[oid]? = none := by
     intro oid
     rw [mkEmpty_state_eq_bootEmpty]
-    exact RHTable_get?_empty _ _
+    exact RHTable.getElem?_empty _ _ _
   have hEmptyAsid : ∀ a : SeLe4n.ASID,
       (mkEmptyIntermediateState ()).state.asidTable[a]? = none := by
     intro a
     rw [mkEmpty_state_eq_bootEmpty]
-    exact RHTable_get?_empty _ _
+    exact RHTable.getElem?_empty _ _ _
   have hBaseCons : Architecture.asidTableConsistent
       (mkEmptyIntermediateState ()).state := by
     constructor
@@ -7851,7 +7849,7 @@ private theorem bootFromPlatform_asidTable_configured (config : PlatformConfig)
     exact congrArg some hRA
   · have hEmpty : (mkEmptyIntermediateState ()).state.objects[oid]? = none := by
       rw [mkEmpty_state_eq_bootEmpty]; simp only [RHTable_getElem?_eq_get?]
-      exact RHTable_get?_empty _ _
+      exact RHTable.getElem?_empty _ _ _
     rw [hEmpty] at hBase
     cases hBase
 
@@ -7900,7 +7898,7 @@ theorem bootFromPlatformChecked_ok_asidTableConsistent (config : PlatformConfig)
             exact hDist e hMem hId
           · have hEmpty : (mkEmptyIntermediateState ()).state.objects[entry.id]? = none := by
               rw [mkEmpty_state_eq_bootEmpty]; simp only [RHTable_getElem?_eq_get?]
-              exact RHTable_get?_empty _ _
+              exact RHTable.getElem?_empty _ _ _
             rw [hEmpty] at hB
             cases hB
       · -- The binding's root ASID is no configured root's.
@@ -8033,7 +8031,7 @@ theorem bootFromPlatform_objects_of_config (config : PlatformConfig) (oid : SeLe
   · exact hE
   · have hEmpty : (mkEmptyIntermediateState ()).state.objects[oid]? = none := by
       rw [mkEmpty_state_eq_bootEmpty]; simp only [RHTable_getElem?_eq_get?]
-      exact RHTable_get?_empty _ _
+      exact RHTable.getElem?_empty _ _ _
     rw [hEmpty] at hE; cases hE
 
 /-- **WS-ZA ZA5.4**: **every object the checked boot holds that holds a

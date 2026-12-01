@@ -363,20 +363,20 @@ theorem ipcReachable_default : ipcReachable (default : SystemState) := by
     SystemState.replyWaitersConsistent_of_idle fun k v hv => ?_⟩
   · exact default_allTablesInvExtK.1.1
   · intro tid tcb hTcb
-    rw [Architecture.default_objects_none] at hTcb
+    rw [default_objects_getElem_none] at hTcb
     cases hTcb
   · -- WS-OD OD2.6: the empty boot store holds no Reply and no SchedContext, so
     -- the chain invariant holds with nothing to walk.
     refine donationChainWellFormed_of_no_reply_or_schedContext _ ?_ ?_
     · intro rid r hR
-      rw [Architecture.default_objects_none] at hR
+      rw [default_objects_getElem_none] at hR
       cases hR
     · intro scId sc hSc
-      rw [Architecture.default_objects_none] at hSc
+      rw [default_objects_getElem_none] at hSc
       cases hSc
   · -- WS-ZA ZA4.6: the empty boot store holds no thread, so no view.
     unfold SystemState.replyViews SystemState.getObject? at hv
-    rw [Architecture.default_objects_none] at hv
+    rw [default_objects_getElem_none] at hv
     cases hv
 
 /-- **WS-RR RR8.16 (`v0.35.196`)**: and the labelled pack is inhabited too, under
@@ -397,14 +397,14 @@ theorem ipcReachableUnder_default (ctx : LabelingContext) :
     rw [lookupTcb] at hLook
     split at hLook
     · cases hLook
-    · rw [SystemState.getTcb?, Architecture.default_objects_none] at hLook
+    · rw [SystemState.getTcb?, default_objects_getElem_none] at hLook
       cases hLook
   · refine blockedReceiverLabelsEqual_of_none_blocked ?_
     intro tid tcb epId hLook
     rw [lookupTcb] at hLook
     split at hLook
     · cases hLook
-    · rw [SystemState.getTcb?, Architecture.default_objects_none] at hLook
+    · rw [SystemState.getTcb?, default_objects_getElem_none] at hLook
       cases hLook
   · intro holder owner scId hRet
     unfold replyDonationReturn? at hRet
@@ -412,7 +412,7 @@ theorem ipcReachableUnder_default (ctx : LabelingContext) :
           rw [lookupTcb]
           split
           · rfl
-          · rw [SystemState.getTcb?, Architecture.default_objects_none]] at hRet
+          · rw [SystemState.getTcb?, default_objects_getElem_none]] at hRet
     exact absurd hRet (by simp)
 
 -- ============================================================================
@@ -510,7 +510,7 @@ def donationChainWitness : SystemState :=
   chainWitnessSt2.withObjectStored donationChainWitnessInner.toObjId
     (.reply witnessChainInnerReply)
 
-private theorem chainWitnessObjInv0 : (default : SystemState).objects.invExt :=
+theorem chainWitnessObjInv0 : (default : SystemState).objects.invExt :=
   default_allTablesInvExtK.1.1
 
 private theorem chainWitnessObjInv1 : chainWitnessSt1.objects.invExt :=
@@ -528,7 +528,7 @@ private theorem chainWitnessSt1_lookup (oid : SeLe4n.ObjId) :
     RHTable_getElem?_insert _ _ _ chainWitnessObjInv0]
   split
   · rfl
-  · rw [← RHTable_getElem?_eq_get?, Architecture.default_objects_none]
+  · rw [← RHTable_getElem?_eq_get?, default_objects_getElem_none]
 
 private theorem chainWitnessSt2_lookup (oid : SeLe4n.ObjId) :
     chainWitnessSt2.objects[oid]?

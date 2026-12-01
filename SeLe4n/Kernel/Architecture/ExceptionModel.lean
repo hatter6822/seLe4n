@@ -535,14 +535,6 @@ theorem chooseThread_preserves_interruptsEnabled (st : SystemState) :
   unfold chooseThread at hStep
   split at hStep <;> simp_all
 
-/-- AG5-G: `setCurrentThread` preserves `interruptsEnabled` (unwrapped form).
-    Unlike the `Kernel`-monad form, this extracts the preservation directly. -/
-private theorem setCurrentThread_preserves_ie
-    (tid : Option SeLe4n.ThreadId) (st : SystemState) (st' : SystemState)
-    (h : setCurrentThread tid st = .ok ((), st')) :
-    st'.machine.interruptsEnabled = st.machine.interruptsEnabled := by
-  unfold setCurrentThread at h; simp at h; rw [← h]
-
 /-- AG5-G: `schedule` preserves `interruptsEnabled`.
     `schedule` composes `chooseThread` (state unchanged), `saveOutgoingContext`
     (preserves), struct updates to `scheduler` (preserves), `restoreIncomingContext`
@@ -559,7 +551,7 @@ theorem schedule_preserves_interruptsEnabled (st : SystemState) :
   · -- chooseThread returned (none, st₁)
     rename_i st₁ _
     -- Path: saveOutgoingContext st₁ → setCurrentThread none
-    have hIE := setCurrentThread_preserves_ie none (saveOutgoingContext st₁) st' hStep
+    have hIE := setCurrentThread_preserves_interruptsEnabled none (saveOutgoingContext st₁) st' hStep
     rw [hIE, saveOutgoingContext_preserves_interruptsEnabled]
     exact (chooseThread_preserves_interruptsEnabled st none st₁ (by assumption)).symm ▸ rfl
   · -- chooseThread returned (some tid, st₁)
@@ -570,7 +562,7 @@ theorem schedule_preserves_interruptsEnabled (st : SystemState) :
       · -- Domain check passed: saveOutgoing → dequeue → restoreIncoming → setCurrentThread
         -- The state chain preserves machine.interruptsEnabled at each step
         -- since only scheduler.runQueue and objects are modified
-        have hIE := setCurrentThread_preserves_ie (some tid) _ st' hStep
+        have hIE := setCurrentThread_preserves_interruptsEnabled (some tid) _ st' hStep
         rw [hIE]
         simp [restoreIncomingContext_preserves_interruptsEnabled,
               saveOutgoingContext_preserves_interruptsEnabled]

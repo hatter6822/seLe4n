@@ -235,7 +235,7 @@ Seven pure builder operations (`Model/Builder.lean`) each take and return
 `IntermediateState`, threading proof witnesses through every mutation. The key
 proof pattern is by-cases on id equality: when inserting or deleting an object,
 the per-object invariants for all *other* objects are unchanged (via
-`RHTable.getElem?_insert_ne` / `_erase_ne`), and the modified object's
+`RHTable.get_after_insert_ne` / `get_after_erase_ne`), and the modified object's
 invariant is proved from the operation's preconditions.
 
 ### Boot sequence

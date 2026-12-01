@@ -1089,7 +1089,7 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
                                   rw [hTcb2] at hClear
                                   simp only at hClear
                                   split at hClear <;> cases hClear
-                                  · exact RHTable_insert_preserves_invExt _ _ _ hObjInv1
+                                  · exact RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv1
                                   · exact hObjInv1
                         rw [← hStep]
                         exact stageWokenDelivery_preserves_ipcInvariantFull pair2.2 _ _
@@ -1658,11 +1658,8 @@ private def witnessSt2 : SystemState :=
 private theorem witnessKeysNe : witnessTid.toObjId ≠ witnessScId.toObjId := by
   decide
 
-private theorem witnessObjInv0 : (default : SystemState).objects.invExt :=
-  default_allTablesInvExtK.1.1
-
 private theorem witnessObjInv1 : witnessSt1.objects.invExt :=
-  SystemState.withObjectStored_preserves_objects_invExt _ _ _ witnessObjInv0
+  SystemState.withObjectStored_preserves_objects_invExt _ _ _ chainWitnessObjInv0
 
 private theorem witnessObjInv2 : witnessSt2.objects.invExt :=
   SystemState.withObjectStored_preserves_objects_invExt _ _ _ witnessObjInv1
@@ -1672,10 +1669,10 @@ private theorem witnessSt1_lookup (oid : SeLe4n.ObjId) :
       = if witnessTid.toObjId == oid then some (.tcb witnessTcbFresh) else none := by
   unfold witnessSt1
   rw [SystemState.withObjectStored_objects, RHTable_getElem?_eq_get?,
-    RHTable_getElem?_insert _ _ _ witnessObjInv0]
+    RHTable_getElem?_insert _ _ _ chainWitnessObjInv0]
   split
   · rfl
-  · rw [← RHTable_getElem?_eq_get?, Architecture.default_objects_none]
+  · rw [← RHTable_getElem?_eq_get?, default_objects_getElem_none]
 
 private theorem witnessSt2_lookup (oid : SeLe4n.ObjId) :
     witnessSt2.objects[oid]?
@@ -1713,8 +1710,8 @@ private def witnessSt3 : SystemState :=
       witnessScBound)
 
 private theorem witnessObjInv3 : witnessSt3.objects.invExt :=
-  RHTable_insert_preserves_invExt _ _ _
-    (RHTable_insert_preserves_invExt _ _ _ witnessObjInv2)
+  RobinHood.RHTable.insert_preserves_invExt _ _ _
+    (RobinHood.RHTable.insert_preserves_invExt _ _ _ witnessObjInv2)
 
 private theorem witnessSt3_lookup (oid : SeLe4n.ObjId) :
     witnessSt3.objects[oid]?
@@ -1725,7 +1722,7 @@ private theorem witnessSt3_lookup (oid : SeLe4n.ObjId) :
       (.tcb witnessTcbBound)).insert witnessScId.toObjId
         (.schedContext witnessScBound)))[oid]? = _
   rw [RHTable_getElem?_eq_get?,
-    RHTable_getElem?_insert _ _ _ (RHTable_insert_preserves_invExt _ _ _ witnessObjInv2)]
+    RHTable_getElem?_insert _ _ _ (RobinHood.RHTable.insert_preserves_invExt _ _ _ witnessObjInv2)]
   split
   · rfl
   · rw [RHTable_getElem?_insert _ _ _ witnessObjInv2]
@@ -1739,7 +1736,7 @@ private theorem witnessSt3_lookup (oid : SeLe4n.ObjId) :
 /-- Nothing references any target in the empty boot store. -/
 private theorem retypeTargetDetached_default (target : SeLe4n.ObjId) :
     retypeTargetDetached (default : SystemState) target := by
-  constructor <;> (intros; simp_all [Architecture.default_objects_none, notificationBindingCodes])
+  constructor <;> (intros; simp_all [default_objects_getElem_none, notificationBindingCodes])
 
 /-- The fresh-TCB state references nothing at the SchedContext's slot: the
 one stored thread is fully detached by construction. -/
@@ -1759,7 +1756,7 @@ private theorem witnessInv1 : ipcInvariantFull witnessSt1 := by
     (retypeTargetDetached_default _) Architecture.default_ipcInvariantFull
   · rw [witnessSt1_lookup]; simp
   · intro oid hNe
-    rw [witnessSt1_lookup, Architecture.default_objects_none]
+    rw [witnessSt1_lookup, default_objects_getElem_none]
     simp [show (witnessTid.toObjId == oid) = false from by
       simp [beq_eq_false_iff_ne]; exact fun h => hNe h.symm]
   · simp [witnessTcbFresh, retypeReplacementFresh, TCB.spaceSlotCaps, TCB.spaceCellsOf,

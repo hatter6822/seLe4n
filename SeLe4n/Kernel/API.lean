@@ -1182,7 +1182,7 @@ theorem syscallResolveCap_congr_objects (gate : SyscallGate) (st₁ st₂ : Syst
   | ok ref =>
     rw [hRef] at h
     simp only at h ⊢
-    rw [lookupSlotCap_congr_objects st₁ st₂ ref hObj] at h
+    rw [SystemState.lookupSlotCap_eq_of_objects_eq st₁ st₂ ref hObj] at h
     cases hLk : SystemState.lookupSlotCap st₂ ref with
     | none => rw [hLk] at h; exact absurd h (by simp)
     | some cap' =>
@@ -1855,7 +1855,7 @@ theorem receiveReplyFault?_congr_objects (gate : SyscallGate) (decoded : Syscall
       | error e => rfl
       | ok ref =>
         dsimp only
-        rw [lookupSlotCap_congr_objects st₁ st₂ ref hObj]
+        rw [SystemState.lookupSlotCap_eq_of_objects_eq st₁ st₂ ref hObj]
         cases SystemState.lookupSlotCap st₂ ref with
         | none => rfl
         | some c =>
@@ -2014,23 +2014,6 @@ theorem syscallInvokeTyped_requires_right (sid : SyscallId)
   obtain ⟨ref, hRes, hSlot, hRight, _⟩ :=
     syscallLookupCap_implies_capability_held gate st cap st hL
   exact ⟨cap, ref, hRes, hSlot, hRight⟩
-
-/-- V3-F (M-PRF-3): All callers of `resolveAddressBits` perform post-resolution
-    rights checks. Any successful `syscallInvokeTyped` — the sole gateway used
-    by `dispatchSyscallChecked` — implies the
-    resolved capability holds the required access right. The gate composes
-    `lookupSlot` (`resolveAddressBits` at 64 bits) → `lookupSlotCap` → the
-    type → `hasRight` before any operation is executed. -/
-theorem resolveAddressBits_callers_check_rights (sid : SyscallId)
-    (gate : SyscallGate) {xf : Option (SeLe4n.CPtr × LookupFault)}
-    (op : Capability → Kernel α)
-    (st : SystemState) (a : α) (st' : SystemState)
-    (hOk : syscallInvokeTyped sid gate xf op st = .ok (a, st')) :
-    ∃ cap ref,
-      gate.lookupSlot st = .ok ref ∧
-      SystemState.lookupSlotCap st ref = some cap ∧
-      cap.admitsRight gate.requiredRight = true :=
-  syscallInvokeTyped_requires_right sid gate op st a st' hOk
 
 /-- AN7-E (API-M01): the resolver on an empty address array resolves
     nothing, granted or not. -/

@@ -144,7 +144,7 @@ theorem abortPendingIpcOnEndpoint_preserves_objects_invExt
       split at hStep <;>
         · simp only [Except.ok.injEq] at hStep
           subst hStep
-          exact RHTable_insert_preserves_invExt st1.objects _ _ hInv1
+          exact RobinHood.RHTable.insert_preserves_invExt st1.objects _ _ hInv1
 
 /-- WS-OD OD1.2: **the abort writes no scheduler state.**  This is the property
 the cancellation reclaim is built on — `returnDonationToCancelledCaller` writes

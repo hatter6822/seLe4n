@@ -52,7 +52,7 @@ open SeLe4n.Kernel.Concurrency
 #check @writerWaitDepth_simp
 #check @writerWaitDepth_bounded
 #check @writerWaitDepth_componentBounded
-#check @rwLock_bounded_wait_write_distinct_weak
+#check @writerWaitDepth_bounded
 
 -- D-2.4 effective release predicate + counter
 #check @RwLockState.isEffectiveRelease
@@ -90,14 +90,14 @@ open SeLe4n.Kernel.Concurrency
 -- §4.5 FairTrace + D-3 liveness building blocks
 #check @FairTrace
 #check @MAX_RELEASE_DELAY
-#check @rwLock_writer_no_starvation_step
+#check @rwLock_no_writer_starvation
 #check @writer_at_head_promoted
 #check @reader_at_head_promoted
 #check @promote_noop_on_empty_waiters
 
 -- D-3.6 foundations (NEW — strict-FIFO closure)
 #check @writerWaitDepth_non_increase_step_queued
-#check @writerWaitDepth_strict_decrease_under_effective_release
+#check @writerWaitDepth_monotone_under_effective_release
 #check @queued_writer_persists_or_admitted
 
 -- D-3.6 main numerical bound (NEW)
@@ -171,9 +171,9 @@ open SeLe4n.Kernel.Concurrency
 #check @ListCorresponds
 #check @rustImplementsRwLock
 #check @rust_rwLock_refines_lean_nil
-#check @concreteApplyOp_load_preserves_state
-#check @concreteApplyOp_wfeWait_preserves_state
-#check @concreteApplyOp_sev_preserves_state
+#check @concreteApplyOp_preserves_sim_load
+#check @concreteApplyOp_preserves_sim_wfe
+#check @concreteApplyOp_preserves_sim_sev
 #check @concreteApplyOp_fetch_sub_no_underflow
 #check @rwLockSim_preserved_by_direct_acquire_read
 #check @rwLockSim_preserved_by_direct_acquire_write

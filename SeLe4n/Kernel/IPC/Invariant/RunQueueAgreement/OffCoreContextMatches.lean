@@ -199,17 +199,6 @@ theorem settleResidencyOnCore_savedRegs (st : SystemState) (c : CoreId)
     deferResidentElsewhere_savedRegs _ c (dispatchVacatedCore_preserves_objects_invExt c st hInv) t,
     dispatchVacatedCore_savedRegs st c hInv t]
 
-/-- `setConsumed` writes the saved registers of the thread it names alone. -/
-theorem setConsumed_savedRegsKeptExcept {callOnly : Bool} (st : SystemState) (s : SeLe4n.SchedContextId)
-    (y : SeLe4n.ThreadId) (hInv : st.objects.invExt) :
-    savedRegsKeptExcept (· = y) st (setConsumed st s y callOnly) := by
-  unfold setConsumed
-  split
-  · exact (savedRegsKeptExcept.updateSchedContext st s _ hInv).trans
-      (.updateTcb_written _ y _ (SystemState.updateSchedContext_preserves_objects_invExt _ _ _ hInv)
-        rfl)
-  · exact .refl _
-
 /-- The yield completion writes the saved registers of its yielder alone. -/
 theorem completeYieldTo_savedRegsKeptExcept (st : SystemState) (y : SeLe4n.ThreadId)
     (hInv : st.objects.invExt) : savedRegsKeptExcept (· = y) st (completeYieldTo st y) := by
@@ -217,7 +206,7 @@ theorem completeYieldTo_savedRegsKeptExcept (st : SystemState) (y : SeLe4n.Threa
   split
   · split
     · exact .refl _
-    · exact (setConsumed_savedRegsKeptExcept st _ y hInv).trans
+    · exact (setConsumed_savedRegsKeptExceptThread st _ y hInv).trans
         (cancelYieldTo_savedRegsKeptExcept _ y
           (SystemState.setConsumed_preserves_objects_invExt _ _ _ hInv))
   · exact .refl _
@@ -682,7 +671,7 @@ theorem fpAccessEntryState_preserves_contextMatchesCurrentOffCore (coreId : UInt
   have hSv := saveCapturedTrapFrame_preserves_objects_invExt st ⟨coreId.toNat, hlt⟩ frame hInv
   have hSc := saveCapturedTrapFrame_contextMatchesCurrentOffCore st _ frame hInv hU0 hN d hd h
   generalize Architecture.saveCapturedTrapFrame st ⟨coreId.toNat, hlt⟩ frame = S at hSv hSc hUf
-  have hFI := fpAccessOnCore_preserves_objects_invExt S ⟨coreId.toNat, hlt⟩ live hSv
+  have hFI := fpAccessOnCore_invExt S ⟨coreId.toNat, hlt⟩ live hSv
   have hFc := fpAccessOnCore_contextMatchesCurrentOnCore_any S ⟨coreId.toNat, hlt⟩ live hSv d hSc
   generalize (Architecture.fpAccessOnCore S ⟨coreId.toNat, hlt⟩ live).2 = F at hFI hFc hUf
   exact settleThenActivateOnCore_contextMatchesCurrentOffCore

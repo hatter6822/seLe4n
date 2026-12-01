@@ -822,7 +822,7 @@ theorem endpointReplyOnCore_tcb_backward
   · rw [hEq] at hTcb'
     exact ⟨tcb', hTcb', rfl, rfl, Or.inr ⟨rfl, rfl⟩⟩
   · rw [hPost] at hTcb'
-    obtain ⟨tcb', hTcb', hEp⟩ := SystemState.getTcb?_of_objectsAgreeOffRunLinks (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks pre target server).symm hTcb'
+    obtain ⟨tcb', hTcb', hEp⟩ := SystemState.objectsAgreeOffRunLinks.getTcb?_some (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks pre target server).symm hTcb'
     rw [← TCB.proj_eq_of_withoutRunLinks_eq TCB.pendingReceiveReply hEp,
       ← TCB.proj_eq_of_withoutRunLinks_eq TCB.timeoutBudget hEp,
       ← TCB.proj_eq_of_withoutRunLinks_eq TCB.ipcState hEp,

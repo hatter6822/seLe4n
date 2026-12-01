@@ -1082,7 +1082,7 @@ theorem resumeReadyMidState_savedRegsKeptExcept {W : SeLe4n.ThreadId → Prop} (
     savedRegsKeptExcept W st (Lifecycle.Suspend.resumeReadyMidState st tid) :=
   (show savedRegsKeptExcept W st (Lifecycle.Suspend.restoreToReady st tid) from
     savedRegsKeptExcept.updateTcb st tid _ hInv (fun _ => rfl)).trans
-    (.updateTcb _ tid _ (PriorityInheritance.restoreToReady_objects_invExt st tid hInv) (fun _ => rfl))
+    (.updateTcb _ tid _ (Lifecycle.Suspend.restoreToReady_invExt st tid hInv) (fun _ => rfl))
 
 /-- WS-ZA ZA6.28: **the resume writes no saved register, slot or bank before
 its scheduling point**: the restore keeps the resumed thread's window, the key
@@ -1098,7 +1098,7 @@ theorem resumeThreadOnCore_schedPointPrefix {e : CoreId} {base st st' : SystemSt
   split at h
   · split at h
     · cases h
-    have hMid := PriorityInheritance.resumeReadyMidState_objects_invExt st vtid.val hInv
+    have hMid := resumeReadyMidState_objects_invExt st vtid.val hInv
     have h1Inv : (markKeyChangeFrom st (Lifecycle.Suspend.resumeReadyMidState st vtid.val)
         vtid.val).objects.invExt := by rw [markKeyChangeFrom_objects]; exact hMid
     have hCInv := Lifecycle.Suspend.resumeContext_objects_invExt _ vtid.val
@@ -1145,7 +1145,7 @@ theorem resumeThreadOnCore_schedPointPrefix {e : CoreId} {base st st' : SystemSt
         hKC.trans (.of_offCore fun e' => enqueueRunnableOnCore_currentKept e' _ _ _)
       have hB : (enqueueRunnableOnCore sC (determineTargetCore st vtid.val)
           vtid.val).machine.regsOnCore e = st.machine.regsOnCore e := by
-        rw [enqueueRunnableOnCore_machine_eq, hMC]
+        rw [enqueueRunnableOnCore_machineEq, hMC]
       have h2Inv := enqueueRunnableOnCore_preserves_objects_invExt _
         (determineTargetCore st vtid.val) vtid.val hCInv
       split at h
@@ -1234,19 +1234,6 @@ theorem cancelIpcKeepingContexts_savedRegsWrittenFree {e : CoreId} {st : SystemS
       (cancelIpcBlocking_savedRegsKeptExcept _ v tcb
         (Lifecycle.Suspend.cutCancelledCallerHead_preserves_objects_invExt st tcb hInv)))
       (fun _ ht => ht ▸ offCoreFree_of_blocked hB hBN hT hS)
-
-/-- A suspend's scheduling point is the identity or the executing core's
-reschedule. -/
-theorem suspendRescheduleOnCore_state_cases {st st' : SystemState} {runningCore e : CoreId}
-    {wc ld : Bool} {sgi? : Option (CoreId × Concurrency.SgiKind)}
-    (h : Lifecycle.Suspend.suspendRescheduleOnCore st runningCore e wc ld = .ok (st', sgi?)) :
-    st' = st ∨ handleRescheduleSgiOnCore st e = .ok st' := by
-  unfold Lifecycle.Suspend.suspendRescheduleOnCore at h
-  repeat' split at h
-  all_goals first
-    | (cases h; done)
-    | (cases h; exact .inl rfl)
-    | (rename_i st4 hH; cases h; exact .inr hH)
 
 /-- WS-ZA ZA6.28: **the suspend's prefix writes no saved register but a blocked
 victim's, and not the executing core's slot or bank.**  The IPC cancel writes the
@@ -1350,7 +1337,7 @@ theorem suspendThreadOnCore_schedPointPrefix {e : CoreId} {st st' : SystemState}
         rw [SystemState.cancelYieldTo_machine]
         exact ((hR.1.banksKept e (ne_otherCore e)).trans hB6).trans hB1
       exact ⟨_, fun e' => (hW1 e').trans (.of_kept k (fun _ h => h.elim)), hK, hBk, h6bInv,
-        suspendRescheduleOnCore_state_cases h⟩
+        (@Lifecycle.Suspend.suspendRescheduleOnCore_state_dichotomy _ _ _ _ _ _ _) h⟩
   · cases h
 
 /-- WS-ZA ZA6.25: **the suspend writes no saved register but a blocked victim's

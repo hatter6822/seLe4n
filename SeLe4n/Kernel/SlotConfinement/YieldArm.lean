@@ -79,7 +79,7 @@ theorem yieldOnCore_confinedToCores (st st' : SystemState) (c : CoreId)
   · split at h
     · cases h
     · rename_i st1 hCharge
-      have h2 := observableSlotsConfinedToCores_trans
+      have h2 := observableSlotsConfinedToCores.append
         (yieldChargeOnCore_confinedToCores st st1 c _ hCharge)
         (scheduleEffectiveOnCore_confinedToCores st1 st' c h)
       exact observableSlotsConfinedToCores_mono (by simp) h2

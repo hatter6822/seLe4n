@@ -462,7 +462,7 @@ theorem untypedRetypeFromCap_crossCoreNonInterference
     (untypedRetypeFromCap_chain hStep).rel (P := fun s => s.objects.invExt)
       (R := fun a b => observableSlotsConfinedToCores a b [])
       (fun s => observableSlotsConfinedToCores_refl s [])
-      (fun h1 h2 => observableSlotsConfinedToCores_trans h1 h2)
+      (fun h1 h2 => observableSlotsConfinedToCores.append h1 h2)
       (fun hP hC => untypedRetypeObject_preserves_objects_invExt hP hC)
       (fun hP hC => untypedRetypeObject_confinedToCores _ _ _ _ _ _ hP hC) hInv
   exact crossCoreNonInterference_ofCores ctx observer (by simp) hConf hShared
@@ -548,7 +548,7 @@ theorem irqHandlerSetNotificationFromCap_crossCoreNonInterference
         (cspaceCopyPerform_scheduler _ _ _ _) (cspaceCopyPerform_machine _ _ _ _)
   exact crossCoreNonInterference_ofCores ctx observer
     (by simpa using hne)
-    (observableSlotsConfinedToCores_trans
+    (observableSlotsConfinedToCores.append
       (cspaceDeleteSlotZombie_confinedToCores executingCore _ st st1 hInv hZ) hK) hShared
 
 -- ============================================================================
@@ -708,7 +708,7 @@ theorem receiveWithReturn_crossCoreNonInterference (ctx : LabelingContext)
       = projectStateOnCore ctx observer st c :=
   crossCoreNonInterference_ofCores ctx observer (cs := [] ++ _)
     (by simpa only [List.nil_append] using hne)
-    (observableSlotsConfinedToCores_trans
+    (observableSlotsConfinedToCores.append
       (receiveReturnSchedContext_confinedToCores blocks st receiver)
       (endpointReceiveDualWithCapsOnCore_confinedToCores endpointId receiver replyId executingCore
         _ (receiveReturnSchedContext_objects_invExt blocks st receiver hObjInv)))
@@ -1062,7 +1062,7 @@ theorem declassifiedSignalDispatch_confinedToCores
           (signalDonationCores stD notificationId t) :=
         (maybeDonateSchedContext_confinedToCores stD notificationId t hInvD)
       rw [hC] at h2
-      refine observableSlotsConfinedToCores_mono ?_ (observableSlotsConfinedToCores_trans h1 h2)
+      refine observableSlotsConfinedToCores_mono ?_ (observableSlotsConfinedToCores.append h1 h2)
       intro x hx
       rcases List.mem_append.mp hx with hx | hx
       · exact hx
@@ -1121,7 +1121,7 @@ theorem sendSignalOnCore_confinedToCores
     simp [signalWakeDonationCores, hT]
   unfold sendSignalWriteSet
   rw [hE]
-  exact observableSlotsConfinedToCores_trans hW h2
+  exact observableSlotsConfinedToCores.append hW h2
 
 /-- WS-SX SX8.2 (**the inventory's citation for the live `.notificationSignal`
 arm**): seL4's `sendSignal`, which the arm runs
@@ -1184,7 +1184,7 @@ theorem completeSignalArm_confinedToCores (ctx : LabelingContext) (tid : SeLe4n.
     rw [completeSignalArm_signalDonationCores_eq n hObjInv hW'] at hD
     have hPend := notificationWaitOnCore_notificationPending hW'
     simp only [Option.isSome_some] at hPend
-    refine hJoin (observableSlotsConfinedToCores_trans
+    refine hJoin (observableSlotsConfinedToCores.append
       (observableSlotsConfinedToCores_mono (fun x hx => ?_) hFr)
       (observableSlotsConfinedToCores_mono (fun x hx => ?_) hD))
     · rw [List.mem_singleton] at hx; subst hx; exact hE
@@ -1198,7 +1198,7 @@ theorem completeSignalArm_confinedToCores (ctx : LabelingContext) (tid : SeLe4n.
     have hWait := notificationWaitOnCore_confinedToCores n tid executingCore st
     simp only [hW'] at hWait
     have hR := maybeReturnSchedContext_confinedToCores st1 n tid
-    refine hJoin (observableSlotsConfinedToCores_trans
+    refine hJoin (observableSlotsConfinedToCores.append
       (observableSlotsConfinedToCores_mono (fun x hx => ?_) hWait)
       (observableSlotsConfinedToCores_mono (fun x hx => ?_) hR))
     · rw [List.mem_singleton] at hx; subst hx; exact hE

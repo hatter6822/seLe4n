@@ -177,7 +177,7 @@ theorem setSlotLinkWords_tablesGrow {s : SystemState} (hInv : s.objects.invExt) 
   | some ob =>
     rcases SystemState.setSlotLinkWords_of_object hob sl f c w with e | ⟨_, e⟩
     · rw [e]
-      exact ⟨RHTable_insert_preserves_invExt _ _ _ hInv,
+      exact ⟨RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv,
         Nat.le_trans (RobinHood.RHTable.size_insert_le_of_get? s.objects o _ ob hInv
           (by rw [← RHTable_getElem?_eq_get?]; exact hob)) (by omega),
         RobinHood.RHTable.capacity_le_insert _ _ _, Nat.le_refl _, rfl, rfl, rfl⟩
@@ -354,19 +354,6 @@ theorem hasCdtChildren_cdtAddChild {s : SystemState} (hInv : s.objects.invExt) {
     · exact (step _ _ _ _ _ _ q3.1 q3.2).1
     · exact (step _ _ _ _ _ _ q3.1 q3.2).2
 
-/-- An occupied slot is a slot of a CNode the store holds. -/
-theorem lookupSlotCap_some {s : SystemState} {r : SlotRef} {cap : Capability}
-    (h : SystemState.lookupSlotCap s r = some cap) :
-    ∃ cn, s.objects[r.cnode]? = some (.cnode cn) ∧ cn.lookup r.slot = some cap := by
-  unfold SystemState.lookupSlotCap SystemState.lookupCNode at h
-  revert h
-  cases hO : s.objects[r.cnode]? with
-  | none => simp
-  | some o =>
-    cases o
-    case cnode cn => exact fun h => ⟨cn, rfl, h⟩
-    all_goals simp
-
 /-- **A carve's writes, step by step**: the untyped's record, the new object,
 the invoked capability's free index, the scrub, the destination's capability
 and the derivation edge. -/
@@ -418,7 +405,7 @@ theorem untypedRetypePerformAt_frame {src dst : CSpaceAddr} {childId U : SeLe4n.
   rw [untypedRetypePerformAt_eq hL hT hU]
   -- The keys the carve writes, and what each held.
   have hObjU : s.objects[U]? = some (.untyped ut) := (SystemState.getUntyped?_eq_some_iff s U ut).mp hU
-  obtain ⟨cnS, hObjS, hLkS⟩ := lookupSlotCap_some hL
+  obtain ⟨cnS, hObjS, hLkS⟩ := SystemState.lookupSlotCap_cnode hL
   obtain ⟨cnD, hObjD, hAddrD, hEmptyD⟩ : ∃ cnD, s.objects[dst.cnode]? = some (.cnode cnD) ∧
       cnD.slotAddressable dst.slot = true ∧ cnD.lookup dst.slot = none := by
     unfold cspaceDstAdmitted at hD
@@ -493,7 +480,7 @@ theorem untypedRetypePerformAt_frame {src dst : CSpaceAddr} {childId U : SeLe4n.
     ?_, ?_, ?_⟩
   · rw [lookupSlotCap_of_agreeAt (hAg src.cnode)]; exact hES
   · apply hasCdtChildren_cdtAddChild gE.objInv
-    obtain ⟨cn, h, hLk⟩ := lookupSlotCap_some hES
+    obtain ⟨cn, h, hLk⟩ := SystemState.lookupSlotCap_cnode hES
     refine ⟨_, h, ?_⟩
     have := CNode.slotAddressable_of_lookup _ _ _ hLk
     simpa [CNode.slotAddressable, CNode.slotCount, KernelObject.hasSlot] using this
@@ -864,7 +851,7 @@ theorem RetypeWindowFrame.step {st s : SystemState} {src dst : CSpaceAddr}
       rw [hAsid']
       cases hr : req.atState s
       case vspaceRoot a =>
-        exact RobinHood.RHTable.getElem?_insert_ne _ _ _ _
+        exact RobinHood.RHTable.get_after_insert_ne _ _ _ _
           (fun h => hx a hr (eq_of_beq h).symm) F.asidInv
       all_goals rfl
     refine
@@ -874,7 +861,7 @@ theorem RetypeWindowFrame.step {st s : SystemState} {src dst : CSpaceAddr}
         grow := F.grow.trans g, asidSize := ?_, asids := ?_ }
     · rw [hAsid']
       cases req.atState s
-      case vspaceRoot a => exact RHTable_insert_preserves_invExt _ _ _ F.asidInv
+      case vspaceRoot a => exact RobinHood.RHTable.insert_preserves_invExt _ _ _ F.asidInv
       all_goals exact F.asidInv
     · unfold retypeResetAdmitted; rw [hC']; rfl
     · unfold retypeFreeIndex; rw [hC']

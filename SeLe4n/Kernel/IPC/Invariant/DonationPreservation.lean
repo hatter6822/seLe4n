@@ -818,17 +818,6 @@ theorem donationReadAgreement_of_tcbBindingStore
     rfl rfl rfl rfl rfl rfl rfl rfl
 
 
-/-- WS-OD OD3.2: the caller-level Reply agreement from **exact** Reply agreement —
-the shape every transition but the donation return has. -/
-theorem replyCallerAgree_of_objectAgree {st st' : SystemState}
-    (h : ∀ (rid : SeLe4n.ReplyId) (r : Reply),
-      st'.objects[rid.toObjId]? = some (.reply r) ↔ st.objects[rid.toObjId]? = some (.reply r)) :
-    ∀ (rid : SeLe4n.ReplyId) (caller : Option SeLe4n.ThreadId),
-      (∃ r : Reply, st'.objects[rid.toObjId]? = some (.reply r) ∧ r.caller = caller) ↔
-      (∃ r : Reply, st.objects[rid.toObjId]? = some (.reply r) ∧ r.caller = caller) :=
-  fun rid _ => ⟨fun ⟨r, hr, hc⟩ => ⟨r, (h rid r).mp hr, hc⟩,
-                fun ⟨r, hr, hc⟩ => ⟨r, (h rid r).mpr hr, hc⟩⟩
-
 /-- …and the stasher-level one. -/
 theorem replyStasherAgree_of_objectAgree {st st' : SystemState}
     (h : ∀ (rid : SeLe4n.ReplyId) (r : Reply),

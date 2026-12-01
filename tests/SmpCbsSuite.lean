@@ -171,7 +171,7 @@ example (oldCore newCore : SeLe4n.Kernel.Concurrency.CoreId) :
 
 -- SM5.H.4 (D15 composite, §17) the full affinity composite preserves SM4.C
 -- run-queue↔budget consistency on every core:
-#check @setThreadCpuAffinity_getTcb?_self
+#check @setThreadCpuAffinity_sets_affinity
 #check @setThreadCpuAffinity_preserves_schedContextRunQueueConsistent_perCore
 #check @migrateSchedContextReplenishment_preserves_schedContextRunQueueConsistent_perCore
 #check @setThreadCpuAffinityWithMigration_preserves_schedContextRunQueueConsistent_perCore
@@ -187,8 +187,8 @@ example (oldCore newCore : SeLe4n.Kernel.Concurrency.CoreId) :
 #check @timerTickBudgetOnCore_preserves_replenishQueueValidOnCore
 
 -- SM5.H.4 (C10, §15) the migration's cross-core memory-model HB:
-#check @affinityMigrationOrdering_synchronizesWith
-#check @affinityMigrationOrdering_happensBefore
+#check @wakeOrdering_synchronizesWith
+#check @wakeOrdering_happensBefore
 
 -- SM5.H.4 the `tcbSetAffinity` syscall wiring (production-reached):
 #check @setThreadCpuAffinityOp
@@ -726,8 +726,8 @@ private def runLiveTickScenarios : IO Unit := do
 /-- §3.8: the SM5.H theorem-inventory partition counts (compiled-`decide` guards). -/
 private def runInventoryChecks : IO Unit := do
   IO.println "--- §3.7 SM5.H inventory partition counts ---"
-  assertBool "inventory has 114 entries"
-    (decide (perCoreCbsTheorems.length = 114))
+  assertBool "inventory has 111 entries"
+    (decide (perCoreCbsTheorems.length = 111))
   assertBool "predicate category has 6 entries"
     (decide ((perCoreCbsTheorems.filter (fun t => t.category == .predicate)).length = 6))
   assertBool "replenish category has 14 entries"
@@ -736,8 +736,8 @@ private def runInventoryChecks : IO Unit := do
     (decide ((perCoreCbsTheorems.filter (fun t => t.category == .preservation)).length = 8))
   assertBool "migration category has 25 entries"
     (decide ((perCoreCbsTheorems.filter (fun t => t.category == .migration)).length = 25))
-  assertBool "affinityWrite category has 4 entries"
-    (decide ((perCoreCbsTheorems.filter (fun t => t.category == .affinityWrite)).length = 4))
+  assertBool "affinityWrite category has 3 entries"
+    (decide ((perCoreCbsTheorems.filter (fun t => t.category == .affinityWrite)).length = 3))
   assertBool "consistency category has 20 entries"
     (decide ((perCoreCbsTheorems.filter (fun t => t.category == .consistency)).length = 20))
   assertBool "budget category has 6 entries"
@@ -746,8 +746,8 @@ private def runInventoryChecks : IO Unit := do
     (decide ((perCoreCbsTheorems.filter (fun t => t.category == .lockSet)).length = 20))
   assertBool "liveTick category has 8 entries"
     (decide ((perCoreCbsTheorems.filter (fun t => t.category == .liveTick)).length = 8))
-  assertBool "memoryModel category has 3 entries"
-    (decide ((perCoreCbsTheorems.filter (fun t => t.category == .memoryModel)).length = 3))
+  assertBool "memoryModel category has 1 entry"
+    (decide ((perCoreCbsTheorems.filter (fun t => t.category == .memoryModel)).length = 1))
 
 /-- §3.8 (SM5.H.4 §17/§18): the D15 composite + the cross-core SGI characterisation
 on real states.  Exercises the new completion theorems' content non-vacuously: the

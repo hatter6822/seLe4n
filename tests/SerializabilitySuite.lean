@@ -120,7 +120,7 @@ open SeLe4n.Kernel.Concurrency
 #check @serializability_under_2pl_of_conflicts_ordered
 
 /-! ## SM3.E.6 — Single-core proof preservation -/
-#check @singleCore_invariant_preservation
+#check @withLockSet_invariant_preserved
 #check @singleCore_proof_preservation
 
 /-! ## SM3.E.2 — Atomicity bridge (applySequential models the bracketed execution;
@@ -290,7 +290,7 @@ example (core : CoreId) (op : SystemState → SystemState × Unit) (s : SystemSt
     (hwf : s.objects.invExt)
     (hAction : ∀ s', s'.objects.invExt → (op s').1.objects.invExt) :
     (withLockSet lsW5 core op ⟨s, LockState.unheld⟩).1.kernel.objects.invExt :=
-  singleCore_invariant_preservation lsW5 core op ⟨s, LockState.unheld⟩
+  withLockSet_invariant_preserved lsW5 core op ⟨s, LockState.unheld⟩
     (fun st => st.objects.invExt) hwf hAction
 
 -- The pre→post form on a real postcondition: the action's write is what the

@@ -2766,16 +2766,6 @@ theorem endpointCallOnCore_reply_linkage_under_lockSet
 -- §14 SM6.A.6 — the caller-TCB write lock IS in the footprint (membership)
 -- ============================================================================
 
-/-- Forward `insertOrMerge` membership: a pair already present under a key
-distinct from `l` survives the insert (it is neither replaced nor merged). -/
-theorem mem_insertOrMerge_of_mem_of_ne (S : LockSet) (l : LockKey) (m : AccessMode)
-    (p : LockKey × AccessMode) (hp : p ∈ S.pairs) (hne : p.fst ≠ l) :
-    p ∈ (S.insertOrMerge l m).pairs := by
-  unfold LockSet.insertOrMerge
-  split
-  · exact List.mem_map.mpr ⟨p, hp, by simp [hne]⟩
-  · exact List.mem_cons_of_mem _ hp
-
 /-- Forward `insertOrMerge` membership: a fresh key's pair is in the result. -/
 theorem self_mem_insertOrMerge_of_not_containsKey (S : LockSet) (l : LockKey)
     (m : AccessMode) (h : LockSet.containsKey l S = false) :

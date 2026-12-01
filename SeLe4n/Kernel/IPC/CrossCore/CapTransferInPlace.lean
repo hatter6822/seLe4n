@@ -516,14 +516,6 @@ theorem senderExtraCapAddrs_three (st : SystemState) (tcb : TCB) (c : Nat) :
   cases senderExtraCapAddr? st tcb 0 <;> cases senderExtraCapAddr? st tcb 1 <;>
     cases senderExtraCapAddr? st tcb 2 <;> rfl
 
-theorem receiveTransferCaps_no_target (req : Option (Capability × Array SeLe4n.CPtr))
-    (ep : Option SeLe4n.ObjId) (st : SystemState) :
-    receiveTransferCaps req ep none st = .ok ({ results := #[] }, st) := by
-  unfold receiveTransferCaps
-  split
-  · rfl
-  · dsimp only; split <;> rfl
-
 /-- The specification's transfer of a request whose addresses resolve to the
 slots `refs`, to a receiver with a buffer. -/
 theorem receiveTransferCaps_some (root : Capability) (addrs : Array SeLe4n.CPtr)
@@ -700,7 +692,7 @@ theorem capTransferK_eq_at {α : Type} (st : SystemState) (ep : SeLe4n.ObjId) (u
   rw [show hasBufferOf st rt.spaceCells[2] rt.ipcBuffer = receiverHasBuffer st rt from rfl]
   cases hB : receiverHasBuffer st rt with
   | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte, receiveTransferCaps_no_target]
+    simp only [Bool.false_eq_true, ↓reduceIte, receiveTransferCaps_of_noTarget]
     rfl
   | true =>
   simp only [↓reduceIte]

@@ -835,30 +835,6 @@ theorem currentOnCore_validThreadIfSome {st : SystemState} {c : CoreId}
     ∃ tcb : TCB, st.getTcb? tid = some tcb := by
   unfold currentThreadValidOnCore at h; rw [hcur] at h; exact h
 
-/-- WS-SM SM5.I.3 (`schedContextRunQueueConsistent_perCore`): the SchedContext ↔
-run-queue per-core coherence predicate is carried by the cross-subsystem per-core
-invariant (SM4.D); projected here as the SM5.I suite anchor. -/
-theorem schedContextRunQueueConsistent_perCore_of_crossSubsystem {st : SystemState} {c : CoreId}
-    (h : crossSubsystemInvariant_perCore st c) :
-    schedContextRunQueueConsistent_perCore st c :=
-  crossSubsystemInvariant_perCore_to_schedContextRunQueueConsistent h
-
-/-- WS-SM SM5.I.4 (`priorityInheritance_perCore`): the per-core priority-inheritance
-acyclicity predicate (SM4.C, `= PriorityInheritance.blockingAcyclic`); recapped as
-the suite anchor.  (It is core-independent — the blocking graph is global — so the
-`c` argument is structural metadata for the SM5 migration seam.) -/
-theorem priorityInheritance_perCore_iff_blockingAcyclic (st : SystemState) (c : CoreId) :
-    priorityInheritance_perCore st c ↔ PriorityInheritance.blockingAcyclic st := Iff.rfl
-
-/-- WS-SM SM5.I.5/I.7: the full SM4.C per-core aggregate (`schedulerInvariant_perCore`)
-and the system-wide `schedulerInvariant_smp` exist and dominate the structural
-suite — every full witness yields the structural one (`…_to_structural`), and the
-structural one is the register-bank-free core that survives genuine multi-core
-dispatch. -/
-theorem schedulerInvariant_smp_dominates_structural {st : SystemState}
-    (h : schedulerInvariant_smp st) : schedulerInvariantStructural_smp st :=
-  schedulerInvariant_smp_to_structural h
-
 /-- WS-SM SM5.I.6: **structural cross-core independence** (the structural analogue
 of SM4.C's `schedulerInvariant_perCore_pairwise`).  Overwriting a *different*
 core's `current` and `runQueue` slots leaves this core's structural invariant
@@ -1201,7 +1177,7 @@ theorem enqueueRunnableOnCore_preserves_schedulerInvariantStructuralReg_smp
       (fun c => (hPre c).1)) ?_
   intro c'
   refine contextMatchesCurrentOnCore_of_machine_eq_and_regContext
-    (enqueueRunnableOnCore_machine_eq st c₀ tid)
+    (enqueueRunnableOnCore_machineEq st c₀ tid)
     (enqueueRunnableOnCore_currentOnCore st c₀ tid c') ?_ (hPre c').1.2.1 (hPre c').2
   intro t tcb ht; exact enqueueRunnableOnCore_getTcb?_regContext st c₀ tid t tcb hInv ht
 
@@ -1290,35 +1266,6 @@ theorem storeIdleThreadOnCore_preserves_schedulerInvariantStructuralReg_smp
 -- structurally (`insert` guards on `contains`, `remove` filters), so every SM5
 -- per-core transition preserves it, through
 -- `RunQueue.{insert,remove}_preserves_toList_nodup`.
-
-/-- WS-SM SM5.I: the idle fallback preserves core `c`'s run-queue `Nodup` (idle arm
-`remove`s, `none` arm frames). -/
-theorem idleFallbackOnCore_preserves_runQueueUniqueOnCore_self (st : SystemState) (c : CoreId)
-    (hN : (st.scheduler.runQueueOnCore c).toList.Nodup) :
-    ((idleFallbackOnCore st c).scheduler.runQueueOnCore c).toList.Nodup := by
-  unfold idleFallbackOnCore
-  split
-  · rw [dispatchIdleOnCore_runQueueOnCore]
-    exact RunQueue.remove_preserves_toList_nodup _ _ hN
-  · simpa [SchedulerState.setCurrentOnCore_runQueueOnCore] using hN
-
-/-- WS-SM SM5.I: the preempt preserves core `c`'s run-queue `Nodup` (the re-enqueue
-is a `RunQueue.insert`). -/
-theorem preemptCurrentOnCore_preserves_runQueueUniqueOnCore_self (st : SystemState)
-    (c : CoreId) (incoming : SeLe4n.ThreadId)
-    (hN : (st.scheduler.runQueueOnCore c).toList.Nodup) :
-    ((preemptCurrentOnCore st c incoming).scheduler.runQueueOnCore c).toList.Nodup := by
-  unfold preemptCurrentOnCore
-  split
-  · exact hN
-  · split
-    · exact hN
-    · split
-      · rw [SystemState.runEnqueueOnCore_runQueueOnCore_self_eq]
-        split
-        · exact RunQueue.insert_preserves_toList_nodup _ _ _ hN
-        · exact hN
-      · exact hN
 
 /-- WS-SM SM5.I: the register-bank-and-Nodup-extended structural per-core
 invariant — the five `…Reg` conjuncts plus `runQueueUniqueOnCore`. -/
@@ -1686,8 +1633,8 @@ theorem scheduleEffectiveOnCore_preserves_schedulerInvariantStructuralRegNodup_s
     cases res with
     | none =>
       simp only [Except.ok.injEq] at hStep; subst hStep
-      apply idleFallbackOnCore_preserves_runQueueUniqueOnCore_self
-      rw [saveOutgoingContextOnCore_scheduler_eq]; exact (hPre c₀).2
+      apply idleFallbackOnCore_preserves_runQueueOnCore_nodup
+      rw [saveOutgoingContextOnCore_scheduler]; exact (hPre c₀).2
     | some tid =>
       cases hTcb : st.getTcb? tid with
       | none => simp [hTcb] at hStep
@@ -1699,7 +1646,7 @@ theorem scheduleEffectiveOnCore_preserves_schedulerInvariantStructuralRegNodup_s
             SchedulerState.setCurrentOnCore_runQueueOnCore,
             restoreIncomingContextOnCore_scheduler, SystemState.runRemoveOnCore_scheduler,
             SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
-          rw [saveOutgoingContextOnCore_scheduler_eq]
+          rw [saveOutgoingContextOnCore_scheduler]
           exact RunQueue.remove_preserves_toList_nodup _ tid (hPre c₀).2
         · simp at hStep
 
@@ -1736,7 +1683,7 @@ theorem switchToThreadOnCore_preserves_schedulerInvariantStructuralRegNodup_smp
         restoreIncomingContextOnCoreUnlessCurrent_scheduler, SystemState.runRemoveOnCore_scheduler,
         SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
       exact RunQueue.remove_preserves_toList_nodup _ tid
-        (preemptCurrentOnCore_preserves_runQueueUniqueOnCore_self st c₀ tid (hPre c₀).2)
+        (preemptCurrentOnCore_preserves_runQueueOnCore_nodup st c₀ tid (hPre c₀).2)
     · rw [if_neg hAff] at h; simp at h
 
 /-- The drop preserves the Nodup-extended invariant: the preempt's re-queue keeps
@@ -1751,7 +1698,7 @@ theorem dropCurrentOnCore_preserves_schedulerInvariantStructuralRegNodup_smp
   refine runQueueUniqueOnCore_smp_of_operated_and_frame (c₀ := c₀) (fun c => (hPre c).2) ?_ ?_
   · unfold runQueueUniqueOnCore
     rw [dropCurrentOnCore_runQueueOnCore]
-    exact preemptCurrentOnCore_preserves_runQueueUniqueOnCore_self st c₀ _ (hPre c₀).2
+    exact preemptCurrentOnCore_preserves_runQueueOnCore_nodup st c₀ _ (hPre c₀).2
   · exact fun c' hc => (dropCurrentOnCore_runQueueOnCore st c₀ c').trans
       (preemptCurrentOnCore_runQueueOnCore_ne st c₀ _ c' hc)
 
@@ -1952,22 +1899,6 @@ theorem switchDomainOnCore_operated_runQueue_props (st : SystemState) (c : CoreI
                 · obtain ⟨tcb, htcb⟩ := hRAT tid htid
                   exact hgoal tid (by rw [htcb]; rfl)
 
-/-- `switchDomainOnCore` leaves the machine register banks unchanged (its only
-object write is the outgoing-context save, which reads `regsOnCore c₀` and writes
-a TCB; it never writes `machine.coreRegs`). -/
-theorem switchDomainOnCore_machine_eq (st : SystemState) (c : CoreId)
-    (st' : SystemState) (h : switchDomainOnCore st c = .ok st') :
-    st'.machine = st.machine := by
-  unfold switchDomainOnCore at h
-  cases hcase : st.scheduler.domainSchedule with
-  | nil => rw [hcase] at h; simp only [Except.ok.injEq] at h; subst h; rfl
-  | cons hd tl =>
-    rw [hcase] at h; dsimp only at h
-    split at h
-    · simp at h
-    · simp only [Except.ok.injEq] at h; subst h
-      exact (requeueOutgoingOnCore_machine st c).trans (saveOutgoingContextOnCore_machine st c)
-
 /-- `switchDomainOnCore`'s only `registerContext` write is the outgoing-context
 save: a thread's saved context is left unchanged, or — when it is core `c₀`'s
 outgoing current — set to `regsOnCore c₀`.  (Lifts `saveOutgoingContextOnCore_getTcb?_regContext`
@@ -2006,7 +1937,7 @@ theorem switchDomainOnCore_preserves_contextMatchesCurrentOnCore_sibling
     contextMatchesCurrentOnCore st' c' := by
   refine contextMatchesCurrentOnCore_frame_at
     (switchDomainOnCore_currentOnCore_ne st c₀ c' st' hc h) ?_ ?_ hValid hCtx'
-  · rw [switchDomainOnCore_machine_eq st c₀ st' h]
+  · rw [switchDomainOnCore_machine st c₀ st' h]
   · intro tid tcb hcur' htcb
     obtain ⟨tcb', htcb', hrc⟩ :=
       switchDomainOnCore_getTcb?_regContext st c₀ st' tid tcb hInv h htcb
@@ -2142,18 +2073,6 @@ theorem refillSchedContext_preserves_schedulerInvariantStructuralRegNodup_smp
       exact ⟨tcb, by rw [hgt tid]; exact htcb, RegisterFile.beq_self _⟩
   · exact (runQueueUniqueOnCore_frame (by rw [hsch])).mpr (hPre c).2
 
-/-- From a failed single-placement guard: a thread not running on *any* core is
-not the current thread of *any* core (in particular its wake target). -/
-theorem currentOnCore_ne_of_not_runningOnSomeCore {st : SystemState}
-    {tid : SeLe4n.ThreadId} (h : runningOnSomeCore st tid = false) (c : CoreId) :
-    st.scheduler.currentOnCore c ≠ some tid := by
-  intro hc
-  have hrun : runningOnSomeCore st tid = true := by
-    unfold runningOnSomeCore
-    rw [List.any_eq_true]
-    exact ⟨c, List.mem_finRange c, by simp [hc]⟩
-  rw [hrun] at h; exact absurd h (by simp)
-
 /-- A write that moves neither the store, the machine, nor any core's current
 thread or run queue — a reschedule-flag write, say — keeps the base safety
 invariant. -/
@@ -2198,7 +2117,7 @@ theorem processOneReplenishmentOnCore_preserves_schedulerInvariantStructuralRegN
         (fun _ => SchedulerState.markReschedulePendingOnCoreIf_runQueueOnCore _ _ _ _) ?_
       exact wakeThread_preserves_schedulerInvariantStructuralRegNodup_smp
         (refillSchedContext st scId now) tid execCore hRefillInv
-        (currentOnCore_ne_of_not_runningOnSomeCore (by simpa using hr) _) hRefillPre
+        (runningOnSomeCore_eq_false_currentOnCore_ne (by simpa using hr) _) hRefillPre
   · exact hRefillPre
 
 /-- WS-ZA ZA6.3 (tick phase 1 drain): a property every replenishment keeps under
@@ -2348,12 +2267,12 @@ theorem objects_insert_tcb_sameReg_preserves_schedulerInvariantStructuralRegNodu
   -- getTcb? at the inserted key, and the frame for every other key.
   have hself : ({ st with objects := st.objects.insert tid.toObjId (.tcb tcb') } : SystemState).getTcb? tid = some tcb' := by
     simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+    rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
   have hne : ∀ x : SeLe4n.ThreadId, x ≠ tid → ({ st with objects := st.objects.insert tid.toObjId (.tcb tcb') } : SystemState).getTcb? x = st.getTcb? x := by
     intro x hx
     have hNe : ¬ (tid.toObjId == x.toObjId) = true := fun h => hx (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq h)).symm
     simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
+    rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
   have hSome : ∀ x : SeLe4n.ThreadId, (st.getTcb? x).isSome → (({ st with objects := st.objects.insert tid.toObjId (.tcb tcb') } : SystemState).getTcb? x).isSome := by
     intro x hx
     by_cases hEq : x = tid
@@ -2449,12 +2368,12 @@ theorem updatePipBoost_preserves_schedulerInvariantStructuralRegNodup_smp
           -- getTcb? facts for `st'` (the objects insert).
           have hself : ({ st with objects := st.objects.insert tid.toObjId (.tcb tcb') } : SystemState).getTcb? tid = some tcb' := by
             simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-            rw [RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+            rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
           have hne : ∀ x : SeLe4n.ThreadId, x ≠ tid → ({ st with objects := st.objects.insert tid.toObjId (.tcb tcb') } : SystemState).getTcb? x = st.getTcb? x := by
             intro x hx
             have hNe : ¬ (tid.toObjId == x.toObjId) = true := fun h => hx (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq h)).symm
             simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-            rw [RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
+            rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
           -- The rebucket: remove tid then re-insert at the new priority; the
           -- KSC-1 key-change flag wraps the write.
           refine markKeyChangeFor_preserves_schedulerInvariantStructuralRegNodup_smp _ _ _ ?_
@@ -2586,11 +2505,11 @@ theorem storeObject_tcb_preserves_schedulerInvariantStructuralRegNodup_smp
     by_cases hEq : x = tid
     · subst hEq
       simp only [SystemState.getTcb?, hobj, RHTable_getElem?_eq_get?]
-      rw [RobinHood.RHTable.getElem?_insert_self st.objects x.toObjId _ hInv]; rfl
+      rw [RobinHood.RHTable.get_after_insert_eq st.objects x.toObjId _ hInv]; rfl
     · have hNe : ¬ (tid.toObjId == x.toObjId) = true := fun h =>
         hEq (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq h)).symm
       simp only [SystemState.getTcb?, hobj, RHTable_getElem?_eq_get?]
-      rw [RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
+      rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
       simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
   · intro c x txcb hcur htcb
     by_cases hEq : x = tid
@@ -2604,12 +2523,12 @@ theorem storeObject_tcb_preserves_schedulerInvariantStructuralRegNodup_smp
       have hxt : txcb = tcb := (Option.some.injEq _ _).mp htcb.symm
       refine ⟨tcb', ?_, by rw [hEqReg, hxt]⟩
       simp only [SystemState.getTcb?, hobj, RHTable_getElem?_eq_get?]
-      rw [RobinHood.RHTable.getElem?_insert_self st.objects x.toObjId _ hInv]
+      rw [RobinHood.RHTable.get_after_insert_eq st.objects x.toObjId _ hInv]
     · have hNe : ¬ (tid.toObjId == x.toObjId) = true := fun h =>
         hEq (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq h)).symm
       refine ⟨txcb, ?_, rfl⟩
       simp only [SystemState.getTcb?, hobj, RHTable_getElem?_eq_get?]
-      rw [RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
+      rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
       simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using htcb
 
 /-- WS-SM SM5.I.8 (IPC dual-queue atom): a *conditional* TCB link-patch — insert
@@ -2938,11 +2857,11 @@ theorem getTcb?_isSome_insert_tcb (st : SystemState) (tid : SeLe4n.ThreadId) (v 
   by_cases hxt : x = tid
   · rw [hxt]
     simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?,
-      RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv, Option.isSome_some]
+      RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv, Option.isSome_some]
   · have hNe : ¬ (tid.toObjId == x.toObjId) = true :=
       fun hh => hxt (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq hh)).symm
     simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
+    rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
     exact hx
 
 /-- WS-SM SM5.I.8 (general run-queue frame): if core `c`'s run queue is unchanged
@@ -3347,10 +3266,10 @@ private theorem tsAgree_insert_tcb {base T : RobinHood.RHTable SeLe4n.ObjId Kern
   by_cases hkK : (K == k) = true
   · have hKk : K = k := eq_of_beq hkK
     subst hKk
-    rw [RobinHood.RHTable.getElem?_insert_self T K (.tcb v) hInvT] at hk
+    rw [RobinHood.RHTable.get_after_insert_eq T K (.tcb v) hInvT] at hk
     simp only [Option.some.injEq, KernelObject.tcb.injEq] at hk
     exact ⟨t0, hbase, by rw [← hk]; exact hv⟩
-  · rw [RobinHood.RHTable.getElem?_insert_ne T K k (.tcb v) hkK hInvT] at hk
+  · rw [RobinHood.RHTable.get_after_insert_ne T K k (.tcb v) hkK hInvT] at hk
     exact hA k t hk
 
 private theorem tsAgree_insert_nontcb {base T : RobinHood.RHTable SeLe4n.ObjId KernelObject}
@@ -3361,10 +3280,10 @@ private theorem tsAgree_insert_nontcb {base T : RobinHood.RHTable SeLe4n.ObjId K
   by_cases hkK : (K == k) = true
   · have hKk : K = k := eq_of_beq hkK
     subst hKk
-    rw [RobinHood.RHTable.getElem?_insert_self T K V hInvT] at hk
+    rw [RobinHood.RHTable.get_after_insert_eq T K V hInvT] at hk
     simp only [Option.some.injEq] at hk
     exact absurd hk (hV t)
-  · rw [RobinHood.RHTable.getElem?_insert_ne T K k V hkK hInvT] at hk
+  · rw [RobinHood.RHTable.get_after_insert_ne T K k V hkK hInvT] at hk
     exact hA k t hk
 
 /-- Peel `endpointQueueRemove`'s two outer (unconditional) inserts — the endpoint
@@ -3649,10 +3568,10 @@ private theorem allThreadsTimeSlicePositive_of_insert_pos {st result : SystemSta
   intro x t hx
   rw [SystemState.getTcb?_eq_some_iff, hobj, RHTable_getElem?_eq_get?] at hx
   by_cases hxtid : x.toObjId = tid.toObjId
-  · rw [hxtid, RobinHood.RHTable.getElem?_insert_self _ _ _ hInv] at hx
+  · rw [hxtid, RobinHood.RHTable.get_after_insert_eq _ _ _ hInv] at hx
     simp only [Option.some.injEq, KernelObject.tcb.injEq] at hx
     rw [← hx]; exact hpos
-  · rw [RobinHood.RHTable.getElem?_insert_ne _ _ _ _
+  · rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _
         (by intro he; exact hxtid (eq_of_beq he).symm) hInv] at hx
     exact h x t (by rw [SystemState.getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]; exact hx)
 
@@ -3821,7 +3740,7 @@ theorem timerTickBudgetOnCore_preserves_runQueueSafetyOnCore
       have hself : ({ st with objects := st.objects.insert tid.toObjId (.tcb tcbR) }
           : SystemState).getTcb? tid = some tcbR := by
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+        rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
       exact runEnqueueOnCore_preserves_runQueueSafetyOnCore _ c tid _ tcbR hself hst'
     · -- case #2: not preempted, decrement time-slice (object insert only)
       simp only [Prod.mk.injEq] at hStep
@@ -4077,7 +3996,7 @@ theorem enqueueRunnableOnCore_preserves_contextMatchesCurrentOnCore_anyCore (st 
     (h : contextMatchesCurrentOnCore st c') :
     contextMatchesCurrentOnCore (enqueueRunnableOnCore st c tid) c' := by
   unfold contextMatchesCurrentOnCore at h ⊢
-  rw [enqueueRunnableOnCore_currentOnCore st c tid c', enqueueRunnableOnCore_machine_eq]
+  rw [enqueueRunnableOnCore_currentOnCore st c tid c', enqueueRunnableOnCore_machineEq]
   cases hCur : st.scheduler.currentOnCore c' with
   | none => exact True.intro
   | some cur =>
@@ -4428,7 +4347,7 @@ theorem saveOutgoingContextOnCore_preserves_allThreadsTimeSlicePositive (st : Sy
                 = some { outTcb with registerContext := st.machine.regsOnCore c₀ } := by
               simp only [saveOutgoingContextOnCore, hcur, SystemState.updateTcb_eq_of_some hout]
               simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-              rw [RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+              rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
             rw [hpost, Option.some.injEq] at htcb'
             refine ⟨outTcb, hout, ?_⟩
             rw [← htcb']
@@ -4437,7 +4356,7 @@ theorem saveOutgoingContextOnCore_preserves_allThreadsTimeSlicePositive (st : Sy
             have hpost : (saveOutgoingContextOnCore st c₀).getTcb? tid = st.getTcb? tid := by
               simp only [saveOutgoingContextOnCore, hcur, SystemState.updateTcb_eq_of_some hout]
               simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-              rw [RobinHood.RHTable.getElem?_insert_ne st.objects outTid.toObjId tid.toObjId
+              rw [RobinHood.RHTable.get_after_insert_ne st.objects outTid.toObjId tid.toObjId
                 _ hNeO hInv]
             rw [hpost] at htcb'
             exact ⟨tcb', htcb', rfl⟩

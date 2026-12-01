@@ -2412,29 +2412,14 @@ theorem endpointReplyOnCore_not_blocked_no_sgi
 -- §5  SM6.C.1/.5 — Lock-set correctness (`.reply` / `.replyRecv`)
 -- ============================================================================
 
-/-- A **write**-mode `insertOrMerge` always leaves its key write-locked
-(write is the `AccessMode.lub` top).  (Local private copy of the SM6.B structural
-fact, kept private so the reply module needs no import of the notification
-module.) -/
-private theorem self_write_mem_insertOrMerge (S : LockSet) (l : LockKey) :
-    (l, AccessMode.write) ∈ (S.insertOrMerge l AccessMode.write).pairs := by
-  unfold LockSet.insertOrMerge
-  split
-  · rename_i hc
-    rw [LockSet.containsKey, List.any_eq_true] at hc
-    obtain ⟨p, hpmem, hpfst⟩ := hc
-    have hEq : p.fst = l := of_decide_eq_true hpfst
-    exact List.mem_map.mpr ⟨p, hpmem, by rw [if_pos hEq, AccessMode.lub_write_right]⟩
-  · exact List.mem_cons.mpr (Or.inl rfl)
-
 /-- An existing write-lock survives *any* further write `insertOrMerge`: a
 distinct key leaves it untouched; the same key merges write+write = write. -/
 private theorem write_mem_insertOrMerge_of_write_mem (S : LockSet) (l k : LockKey)
     (h : (l, AccessMode.write) ∈ S.pairs) :
     (l, AccessMode.write) ∈ (S.insertOrMerge k AccessMode.write).pairs := by
   by_cases hEq : k = l
-  · rw [hEq]; exact self_write_mem_insertOrMerge S l
-  · exact mem_insertOrMerge_of_mem_of_ne S k AccessMode.write (l, AccessMode.write) h
+  · rw [hEq]; exact LockSet.mem_insertOrMerge_write_self S l
+  · exact LockSet.mem_insertOrMerge_of_mem_of_ne S k AccessMode.write (l, AccessMode.write) h
       (fun hh => hEq hh.symm)
 
 /-- An existing write-lock survives `lockSetExtendOpt` with a *write*-mode
@@ -2751,7 +2736,7 @@ theorem endpointReplyOnCore_perCore_delivery
   | none =>
       rw [endpointReplyOnCore_reply_eq replier target msg executingCore st st' tcb ep server?
             hSz1 hLk hIpc hStore hRO]
-      obtain ⟨tU, hU, hUE⟩ := SystemState.getTcb?_of_objectsAgreeOffRunLinks
+      obtain ⟨tU, hU, hUE⟩ := SystemState.objectsAgreeOffRunLinks.getTcb?_some
         (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks _ target server?) hWake
       exact ⟨tU, hU, (TCB.proj_eq_of_withoutRunLinks_eq TCB.ipcState hUE).trans hWIpc,
         (TCB.proj_eq_of_withoutRunLinks_eq TCB.pendingMessage hUE).trans hWMsg⟩
@@ -2767,7 +2752,7 @@ theorem endpointReplyOnCore_perCore_delivery
         removeCallerReplyFrame_tcb_backward
           (wakeThread st' target executingCore).1 st'' target rid hInvW hCons
           target.toObjId tW hObjW
-      obtain ⟨tU, hU, hUE⟩ := SystemState.getTcb?_of_objectsAgreeOffRunLinks
+      obtain ⟨tU, hU, hUE⟩ := SystemState.objectsAgreeOffRunLinks.getTcb?_some
         (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks st'' target server?)
         ((SystemState.getTcb?_eq_some_iff st'' target tx).mpr hTx)
       exact ⟨tU, hU, (TCB.proj_eq_of_withoutRunLinks_eq TCB.ipcState hUE).trans (by rw [hIpcEq, hWIpc]),
@@ -2919,7 +2904,7 @@ theorem lockSet_endpointReply_reply_write_mem
   -- `v0.35.6`), the returned context's head (WS-OD `v0.35.4`), WS-OD OD3.7's
   -- two below-head members and the state-level lock.
   iterate 8 apply mem_write_lockSetExtendOpt
-  exact self_write_mem_insertOrMerge _ (replyLock rid)
+  exact LockSet.mem_insertOrMerge_write_self _ (replyLock rid)
 
 /-- WS-SM SM6.D (PR #822 review 6J-NL9): the per-object reply **write** lock is a
 declared member of the `.receive` lock-set footprint once the linked reply object
@@ -2955,7 +2940,7 @@ theorem lockSet_endpointReceive_reply_write_mem
   -- pre-receive-return members -- nine layers in all.  WS-ZA ZA4.6/ZA4.7: and
   -- the reply-waiter old head and the sender's CSpace root above those.
   iterate 11 apply mem_write_lockSetExtendOpt
-  exact self_write_mem_insertOrMerge _ (replyLock rid)
+  exact LockSet.mem_insertOrMerge_write_self _ (replyLock rid)
 
 /-- **WS-SM SM3.B (PR #873 round 8): a capability-installing receive holds the
 receiver's CSpace root in WRITE mode.**

@@ -480,15 +480,15 @@ theorem ntfnUnlinkReach_updateTcb {st s : SystemState} (h : ntfnUnlinkReach st s
   | some t =>
     rw [SystemState.updateTcb_eq_of_some hG]
     have hT := (SystemState.getTcb?_eq_some_iff s p t).mp hG
-    refine ⟨RHTable_insert_preserves_invExt _ _ _ hInv, fun k => ?_⟩
+    refine ⟨RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv, fun k => ?_⟩
     simp only [RHTable_getElem?_eq_get?] at hT ⊢
     by_cases hk : p.toObjId = k
     · subst hk
-      rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hInv]
+      rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hInv]
       have := hRel p.toObjId
       simp only [RHTable_getElem?_eq_get?, hT] at this
       exact this.trans (Or.inr (Or.inr ⟨t, f t, rfl, rfl, hf t⟩))
-    · rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _
+    · rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _
         (fun hb => hk (eq_of_beq hb)) hInv]
       simpa only [RHTable_getElem?_eq_get?] using hRel k
 
@@ -688,10 +688,10 @@ theorem insert_tcb_rewrite_lookup {motive : TCB → TCB → Prop}
       injection h with h
       exact h.symm
     subst hpt
-    exact ⟨q, SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hInv, hRel⟩
+    exact ⟨q, SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hInv, hRel⟩
   · refine ⟨t0, ?_, hRefl t0⟩
     show (objs.insert nid (.tcb q)).get? k = some (.tcb t0)
-    rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _
       (fun hbeq => hK (eq_of_beq hbeq)) hInv]
     exact hPre
 
@@ -1030,11 +1030,11 @@ theorem notification_lookup_of_insert_no_notification
   by_cases hx : (nid == oid) = true
   · have hk : nid = oid := eq_of_beq hx
     subst hk
-    have hclash := (SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self
+    have hclash := (SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq
       objs nid v hInv).symm.trans hL
     injection hclash with hclash
     exact absurd hclash (hV ntfn)
-  · exact (SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne
+  · exact (SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne
       objs nid oid v hx hInv).symm.trans hL
 
 /-- WS-SM SM6.E: inserting a non-notification value preserves `ipcInvariant`
@@ -2610,7 +2610,7 @@ theorem queueNeighbourPatch_nonTcb (objs : RHTable SeLe4n.ObjId KernelObject)
         · intro h
           have h' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? nid.toObjId
               = some o := h
-          rw [RHTable.getElem?_insert_self objs nid.toObjId (.tcb (upd t)) hInv] at h'
+          rw [RHTable.get_after_insert_eq objs nid.toObjId (.tcb (upd t)) hInv] at h'
           exact absurd (Option.some.inj h').symm (hNotTcb (upd t))
         · intro h
           rw [hRead] at h
@@ -2618,11 +2618,11 @@ theorem queueNeighbourPatch_nonTcb (objs : RHTable SeLe4n.ObjId KernelObject)
       · constructor
         · intro h
           have h' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? k = some o := h
-          rwa [RHTable.getElem?_insert_ne objs nid.toObjId k (.tcb (upd t))
+          rwa [RHTable.get_after_insert_ne objs nid.toObjId k (.tcb (upd t))
             (fun hbeq => hK (eq_of_beq hbeq)) hInv] at h'
         · intro h
           show (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? k = some o
-          rw [RHTable.getElem?_insert_ne objs nid.toObjId k (.tcb (upd t))
+          rw [RHTable.get_after_insert_ne objs nid.toObjId k (.tcb (upd t))
             (fun hbeq => hK (eq_of_beq hbeq)) hInv]
           exact h
     · exact Iff.rfl
@@ -2645,12 +2645,12 @@ theorem queueNeighbourPatch_backward (objs : RHTable SeLe4n.ObjId KernelObject)
       · subst hK
         have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? nid.toObjId
             = some (KernelObject.tcb t') := hPost
-        rw [RHTable.getElem?_insert_self objs nid.toObjId (.tcb (upd t)) hInv] at hPost'
+        rw [RHTable.get_after_insert_eq objs nid.toObjId (.tcb (upd t)) hInv] at hPost'
         obtain rfl : upd t = t' := KernelObject.tcb.inj (Option.some.inj hPost')
         exact ⟨t, hRead, hUpd t⟩
       · have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? k
             = some (KernelObject.tcb t') := hPost
-        rw [RHTable.getElem?_insert_ne objs nid.toObjId k (.tcb (upd t))
+        rw [RHTable.get_after_insert_ne objs nid.toObjId k (.tcb (upd t))
           (fun hbeq => hK (eq_of_beq hbeq)) hInv] at hPost'
         exact ⟨t', hPost', tcbQueueLinkRewrite.refl t'⟩
     · exact ⟨t', hPost, tcbQueueLinkRewrite.refl t'⟩
@@ -2683,12 +2683,12 @@ theorem queueNeighbourPatch_preserves_queuePPrevAgreesWithPrev
       · subst hK
         have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? nid.toObjId
             = some (KernelObject.tcb t') := hPost
-        rw [RHTable.getElem?_insert_self objs nid.toObjId (.tcb (upd t)) hInv] at hPost'
+        rw [RHTable.get_after_insert_eq objs nid.toObjId (.tcb (upd t)) hInv] at hPost'
         obtain rfl : upd t = t' := KernelObject.tcb.inj (Option.some.inj hPost')
         exact hUpd t (hPre _ t hRead)
       · have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? k
             = some (KernelObject.tcb t') := hPost
-        rw [RHTable.getElem?_insert_ne objs nid.toObjId k (.tcb (upd t))
+        rw [RHTable.get_after_insert_ne objs nid.toObjId k (.tcb (upd t))
           (fun hbeq => hK (eq_of_beq hbeq)) hInv] at hPost'
         exact hPre k t' hPost'
     · exact hPre k t' hPost
@@ -2843,7 +2843,7 @@ theorem queueNeighbourPatch_at_self (objs : RHTable SeLe4n.ObjId KernelObject)
   unfold queueNeighbourPatch
   simp only
   rw [hk]
-  exact RHTable.getElem?_insert_self objs nid.toObjId (.tcb (upd t0)) hInv
+  exact RHTable.get_after_insert_eq objs nid.toObjId (.tcb (upd t0)) hInv
 
 theorem queueNeighbourPatch_at_other (objs : RHTable SeLe4n.ObjId KernelObject)
     (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB) (hInv : objs.invExt)
@@ -2857,7 +2857,7 @@ theorem queueNeighbourPatch_at_other (objs : RHTable SeLe4n.ObjId KernelObject)
     split
     · rename_i t hRead
       show (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? k = objs[k]?
-      exact RHTable.getElem?_insert_ne objs nid.toObjId k _ (by simpa using hn) hInv
+      exact RHTable.get_after_insert_ne objs nid.toObjId k _ (by simpa using hn) hInv
     · rfl
 
 /-- **WS-RR RR7.22 (residual)**: the splice does not touch the swept thread's own

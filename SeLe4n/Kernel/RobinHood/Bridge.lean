@@ -196,43 +196,17 @@ theorem RHTable.getElem?_empty [BEq α] [Hashable α] [LawfulBEq α]
 -- N3-B1: getElem?_insert_self
 -- ============================================================================
 
-/-- N3-B1: After inserting key `k` with value `v`, looking up `k` returns `some v`. -/
-theorem RHTable.getElem?_insert_self [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (v : β) (hExt : t.invExt) :
-    (t.insert k v).get? k = some v :=
-  t.get_after_insert_eq k v hExt
-
 -- ============================================================================
 -- N3-B2: getElem?_insert_ne
 -- ============================================================================
-
-/-- N3-B2: Inserting key `k` does not affect lookups of other keys. -/
-theorem RHTable.getElem?_insert_ne [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k k' : α) (v : β) (hNe : ¬(k == k') = true)
-    (hExt : t.invExt) :
-    (t.insert k v).get? k' = t.get? k' :=
-  t.get_after_insert_ne k k' v hNe hExt
 
 -- ============================================================================
 -- N3-B3: getElem?_erase_self
 -- ============================================================================
 
-/-- N3-B3: After erasing key `k`, looking up `k` returns `none`. -/
-theorem RHTable.getElem?_erase_self [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (hExt : t.invExt) :
-    (t.erase k).get? k = none :=
-  t.get_after_erase_eq k hExt
-
 -- ============================================================================
 -- N3-B4: getElem?_erase_ne
 -- ============================================================================
-
-/-- N3-B4: Erasing key `k` does not affect lookups of other keys. -/
-theorem RHTable.getElem?_erase_ne [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k k' : α) (hNe : ¬(k == k') = true)
-    (hExt : t.invExt) (hSize : t.size < t.capacity) :
-    (t.erase k).get? k' = t.get? k' :=
-  t.get_after_erase_ne k k' hNe hExt hSize
 
 -- ============================================================================
 -- N3-B6: size_erase_le
@@ -476,12 +450,6 @@ def RHTable.ofList [BEq α] [Hashable α] [LawfulBEq α]
 -- ============================================================================
 -- N4 bridge: insert preserves size < capacity
 -- ============================================================================
-
-/-- The empty table satisfies the extended invariant. -/
-theorem RHTable.empty_invExt' [BEq α] [Hashable α] [LawfulBEq α]
-    (cap : Nat) (hCapGe4 : 4 ≤ cap) :
-    (RHTable.empty cap hCapGe4 : RHTable α β).invExt :=
-  RHTable.empty_invExt cap hCapGe4
 
 -- ============================================================================
 -- N4 bridge: insert preserves size < capacity
@@ -803,7 +771,7 @@ theorem RHTable.filter_preserves_key [BEq α] [Hashable α] [LawfulBEq α]
     (t.filter f).get? k = t.get? k := by
   cases hGet : t.get? k with
   | none =>
-    have hAbsent := RHTable.get_none_no_matching_entry t k hExt hGet
+    have hAbsent := get_none_implies_absent t k hExt hGet
     exact filter_fold_absent t f k hExt hAbsent
   | some v =>
     have ⟨p, hp, e, hSlotP, hKeyE, hValE⟩ :=
@@ -991,7 +959,7 @@ theorem RHTable.filter_get_subset [BEq α] [Hashable α] [LawfulBEq α]
     t.get? k = some v := by
   cases hOrig : t.get? k with
   | none =>
-    have hAbsent := RHTable.get_none_no_matching_entry t k hExt hOrig
+    have hAbsent := get_none_implies_absent t k hExt hOrig
     have := filter_fold_absent t f k hExt hAbsent
     rw [this] at hGet; exact absurd hGet (by simp)
   | some v' =>
@@ -1095,7 +1063,7 @@ theorem RHTable.filter_filter_getElem? [BEq α] [Hashable α] [LawfulBEq α]
   | none =>
     -- If t.filter f has no entry for k, then (t.filter f).filter f can't either
     have hExtF := t.filter_preserves_invExt f hExt
-    have hAbsent := RHTable.get_none_no_matching_entry (t.filter f) k hExtF hGet
+    have hAbsent := get_none_implies_absent (t.filter f) k hExtF hGet
     exact filter_fold_absent (t.filter f) f k hExtF hAbsent
   | some v =>
     -- t.filter f has (k, v). By filter_get_pred, f k v = true.
@@ -1199,7 +1167,7 @@ theorem RHTable.vacant_invExtK [BEq α] [Hashable α] [LawfulBEq α] (t : RHTabl
 -- ============================================================================
 
 /-- Erase preserves capacity (erase does not change capacity). -/
-private theorem RHTable.erase_capacity_eq [BEq α] [Hashable α] [LawfulBEq α]
+@[simp] private theorem RHTable.erase_capacity_eq [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k : α) :
     (t.erase k).capacity = t.capacity := by
   unfold RHTable.erase; simp only []; split <;> rfl
@@ -1244,7 +1212,7 @@ theorem RHTable.getElem?_erase_ne_K [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k k' : α) (hNe : ¬(k == k') = true)
     (hK : t.invExtK) :
     (t.erase k).get? k' = t.get? k' :=
-  t.getElem?_erase_ne k k' hNe hK.1 hK.2.1
+  t.get_after_erase_ne k k' hNe hK.1 hK.2.1
 
 -- ============================================================================
 -- V3-B Phase 1: filter_preserves_invExtK
@@ -1429,10 +1397,6 @@ table write, so `simp` closes a floor goal on a chain of writes
     {n : Nat} (t : RHTable α β) (k : α) (v : β) (h : n ≤ t.capacity) :
     n ≤ (t.insert k v).capacity :=
   Nat.le_trans h (t.capacity_le_insert k v)
-
-@[simp] theorem RHTable.erase_capacity [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) : (t.erase k).capacity = t.capacity :=
-  t.erase_capacity_eq k
 
 @[simp] theorem RHTable.le_capacity_modify [BEq α] [Hashable α] [LawfulBEq α]
     {n : Nat} (t : RHTable α β) (k : α) (f : β → β) (h : n ≤ t.capacity) :

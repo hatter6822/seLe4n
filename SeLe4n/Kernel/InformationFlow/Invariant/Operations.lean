@@ -484,7 +484,7 @@ theorem setCurrentThread_preserves_projection
 /-- WS-H12b: Removing a non-observable thread from the run queue preserves projection.
 The `RunQueue.remove` operation only drops the given thread; since it's non-observable,
 the filtered `projectRunnable` list is unchanged. -/
-private theorem remove_rq_preserves_projection
+theorem runQueue_remove_preserves_projection_at_high
     (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
     (tid : SeLe4n.ThreadId)
     (hTidHigh : threadObservable ctx observer tid = false) :
@@ -877,7 +877,7 @@ theorem schedule_preserves_projection
                 simp only [stDequeued, stSaved, hSavedSched]
               rw [hDeqEq]
               exact (saveOutgoingContext_with_sched_preserves_projection ctx observer st _ hObjInv).trans
-                (remove_rq_preserves_projection ctx observer st tid hTidHigh)
+                (runQueue_remove_preserves_projection_at_high ctx observer st tid hTidHigh)
             exact hSetProj.trans (hRestoreProj.trans hDeqProj)
           · simp at hStep
         | _ => simp [hObj] at hStep
@@ -1316,7 +1316,7 @@ theorem cspaceMove_preserves_projection
   | error e => simp [hLookup] at hStep
   | ok pair =>
     rcases pair with ⟨cap, stL⟩
-    have hStEq := cspaceLookupSlot_preserves_state st stL src cap hLookup
+    have hStEq := cspaceLookupSlot_state_eq st stL src cap hLookup
     simp only [hLookup] at hStep
     rw [hStEq] at hStep
     -- AL1b (AK7-I.cascade): promote cap via toNonNull?.
@@ -3115,7 +3115,7 @@ theorem handleYield_preserves_projection
         have hAllRunnableIR : ∀ t, t ∈ stIR.scheduler.runnable →
             threadObservable ctx observer t = false := by
           intro t hMem'; simp only [stIR, SchedulerState.runnable, SchedulerState.setRunQueueOnCore_runQueueOnCore_self] at hMem'
-          have hMemRot := (RunQueue.rotateToBack_mem_iff _ _ t).mp
+          have hMemRot := (RunQueue.mem_rotateToBack _ _ t).mp
             ((RunQueue.mem_toList_iff_mem _ t).mp hMem')
           rcases (RunQueue.mem_insert _ _ _ t).mp hMemRot with hOrig | hEq
           · exact hAllRunnable t ((RunQueue.mem_toList_iff_mem _ t).mpr hOrig)
@@ -3232,7 +3232,7 @@ theorem timerTick_preserves_projection
         have hSchedStep : schedule stInsert = .ok ((), st') := by
           -- AI3-A: timerTick now uses TCB.boostedPriority
           simpa [stInsert, stIT, hCur, hTcbEq] using hStep
-        have hObjInvInsert : stInsert.objects.invExt := RHTable_insert_preserves_invExt st.objects _ _ hObjInv
+        have hObjInvInsert : stInsert.objects.invExt := RobinHood.RHTable.insert_preserves_invExt st.objects _ _ hObjInv
         rw [schedule_preserves_projection ctx observer stInsert st' hCurSched hAllRunnableSched hObjInvInsert hSchedStep,
             hInsertRqProj, hInsertTickProj]
       · -- Time-slice not expired: insert + tick
@@ -3555,16 +3555,6 @@ parameter is discharged at the API dispatch level by composing:
 
 See `endpointCallWithDonationHigh` constructor for usage. -/
 theorem endpointCallWithDonation_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hProj₁ : projectState ctx observer s₁' = projectState ctx observer s₁)
-    (hProj₂ : projectState ctx observer s₂' = projectState ctx observer s₂) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [hProj₁, hProj₂]; exact hLow
-
-/-- AE1-F6: Composed reply-with-reversion path preserves NI low-equivalence. -/
-theorem endpointReplyWithReversion_preserves_lowEquivalent
     (ctx : LabelingContext) (observer : IfObserver)
     (s₁ s₂ s₁' s₂' : SystemState)
     (hLow : lowEquivalent ctx observer s₁ s₂)
@@ -4199,30 +4189,6 @@ theorem declassificationTaint_write_preserves_projection
       · rfl)
     rfl
 
-/-- AK6-F Step 1 (helper): `scheduler.runQueue` is read by `projectState`
-    only through `scheduler.runnable` (an abbrev for `runQueue.toList`)
-    which is filtered by `threadObservable` in `projectRunnable`. All
-    other projections don't read runQueue. So modifying runQueue via
-    `remove tid` when `tid` is non-observable preserves projection — the
-    filtered toList is equal by `toList_filter_remove_neg`. -/
-theorem runQueue_remove_preserves_projection_at_high
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hTidHigh : threadObservable ctx observer tid = false) :
-    projectState ctx observer
-      { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId ((st.scheduler.runQueueOnCore bootCoreId).remove tid) } =
-    projectState ctx observer st := by
-  -- setRunQueueOnCore frames every projection except projectRunnable.
-  simp only [projectState, projectCurrent, projectActiveDomain, projectDomainTimeRemaining,
-    projectDomainScheduleIndex, projectMachineRegs,
-    SchedulerState.setRunQueueOnCore_currentOnCore, SchedulerState.setRunQueueOnCore_activeDomainOnCore,
-    SchedulerState.setRunQueueOnCore_domainTimeRemainingOnCore,
-    SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore]
-  congr 1
-  simp only [projectRunnable, SchedulerState.runnable, SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
-  exact SeLe4n.Kernel.RunQueue.toList_filter_remove_neg
-    (st.scheduler.runQueueOnCore bootCoreId) tid (threadObservable ctx observer) hTidHigh
-
 /-- AK6-F Step 1: Same as `runQueue_remove_preserves_projection_at_high`
     for `insert` — uses `toList_filter_insert_neg'`. -/
 theorem runQueue_insert_preserves_projection_at_high
@@ -4746,10 +4712,10 @@ theorem objects_insert_preserves_projection_of_proj_eq
       simp only [RHTable_getElem?_eq_get?]
       by_cases hEq : oid = o
       · subst hEq
-        rw [RobinHood.RHTable.getElem?_insert_self st.objects oid obj hObjInv]
+        rw [RobinHood.RHTable.get_after_insert_eq st.objects oid obj hObjInv]
         rw [RHTable_getElem?_eq_get?] at hProjEq
         exact hProjEq.symm
-      · rw [RobinHood.RHTable.getElem?_insert_ne st.objects oid o obj
+      · rw [RobinHood.RHTable.get_after_insert_ne st.objects oid o obj
           (fun hb => hEq (eq_of_beq hb)) hObjInv]
     | false => rfl
   show (ObservableState.mk (projectObjects ctx observer
@@ -5557,19 +5523,6 @@ theorem schedContextConfigure_preserves_projection
                 vScId budget period extraRefills badge flags st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st :=
   hProjEq st' hStep
-
-/-- AK6-F.14 frame lemma: the runQueue re-bucket in `schedContextBind`'s
-    Z5-G3 phase preserves projection at thread-high threadId. Composed
-    from `runQueue_remove_insert_preserves_projection_at_high`. -/
-theorem schedContextBind_frame_runQueue_rebucket
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (threadId : SeLe4n.ThreadId) (pri : SeLe4n.Priority)
-    (hThreadHigh : threadObservable ctx observer threadId = false) :
-    projectState ctx observer
-      { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId (((st.scheduler.runQueueOnCore bootCoreId).remove threadId).insert threadId pri) } =
-    projectState ctx observer st :=
-  runQueue_remove_insert_preserves_projection_at_high ctx observer st threadId pri
-    hThreadHigh
 
 /-- AK6-F.15: `schedContextUnbind` preservation. Closure form; substantive
     discharge for a caller uses these pre-proven frame lemmas:

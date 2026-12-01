@@ -672,14 +672,6 @@ private theorem lastExtension_facts (v : BCM2712Config) (hv : v.Admissible) (e :
   obtain ⟨⟨⟨⟨⟨_, hBase⟩, hEnd⟩, _⟩, _⟩, _⟩ := hAcc
   exact ⟨_, hlen, by omega, hEq, hMem, hFit, hBase, hEnd⟩
 
-/-- **WS-SX SX5.1**: the root server's pages are placed on every admissible
-    configuration — whole pages inside the RAM region its extension was cut
-    from, directly above the last untyped and below that extension's region
-    map, so clear of every untyped (the others are other extensions, which do
-    not overlap), of the kernel's extent and devices, and of every region map.
-    Decided over the structure, as the untyped placement is. -/
-private theorem paddr_toNat_ofNat (n : Nat) : (SeLe4n.PAddr.ofNat n).toNat = n := rfl
-
 private theorem rootServerMemoryPlaced_over (v : BCM2712Config) (hv : v.Admissible)
     (c : PlatformConfig) (hMap : c.machineConfig.memoryMap = rpi5MemoryMapForConfig v)
     (hRes : c.machineConfig.kernelReserved = rpi5KernelReserved)
@@ -783,7 +775,7 @@ theorem rpi5BoundPlatformConfigAt_rootServerMemoryPlaced (v : BCM2712Config) (hv
       rw [hL, Option.map_some] at h
       have h' := Option.some.inj h
       exact rootServerMemoryPlaced_over v hv _ rfl rfl rfl rfl rs e hL
-        (by rw [← h', paddr_toNat_ofNat]) (by rw [← h'])
+        (by rw [← h', PAddr.toNat_ofNat]) (by rw [← h'])
 
 /-- **WS-BP BP3.3, BP7.10**: the bound configuration is well-formed on every
     admissible configuration — the extent-free conjuncts because the
@@ -1209,7 +1201,7 @@ theorem rpi5InitialObjectsFor_covers_ram (v : BCM2712Config)
         unfold rpi5RootServerAt rootServerReservationOf
         rw [hL, Option.map_some]
       have hNot := hRoot _ (by rw [hRS]; exact rfl)
-      rw [paddr_toNat_ofNat] at hNot
+      rw [PAddr.toNat_ofNat] at hNot
       unfold untypedExtentBelowRootServerOf rootServerBaseOf at *
       unfold regionMapBaseOf at hBelow hNot
       simp only at hNot ⊢

@@ -77,7 +77,7 @@ private theorem restoreToReadyStaging_linkFrame_frame (st : SystemState)
         rw [restoreToReadyStaging_eq]
         simp only [hT]
         exact (SystemState.getTcb?_eq_some_iff _ x _).mpr
-          (SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self st.objects x.toObjId _ hInv)
+          (SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects x.toObjId _ hInv)
       rw [hPost, hT]
       cases restart with
       | false => simp [restoredTcb, TCB.placement, TCB.linkFrame]

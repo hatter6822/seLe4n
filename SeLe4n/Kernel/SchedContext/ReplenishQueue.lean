@@ -232,7 +232,7 @@ theorem pairwiseSortedBy_cons
 -- ============================================================================
 
 /-- Helper: all times in a sorted list starting with (_, t) have time ≥ t. -/
-private theorem pairwiseSortedBy_head_le_all
+theorem pairwiseSortedBy_head_le_all
     {id : SchedContextId} {t : Nat} {rest : List (SchedContextId × Nat)}
     (h : pairwiseSortedBy ((id, t) :: rest)) :
     ∀ e ∈ rest, t ≤ e.2 := by

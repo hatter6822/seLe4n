@@ -144,7 +144,7 @@ def lockPrimitives : List LockPrimitiveTheorem := [
     identifier  := `SeLe4n.Kernel.Concurrency.ticketLock_mutex,
     category    := .ticketLock },
   { description := "TicketLock FIFO: earlier capture → smaller ticket",
-    identifier  := `SeLe4n.Kernel.Concurrency.ticketLock_fifo,
+    identifier  := `SeLe4n.Kernel.Concurrency.TicketLockState.applyOp_nextTicket_monotone,
     category    := .ticketLock },
   { description := "TicketLock bounded wait: WCRT ≤ (N-1) × T_cs",
     identifier  := `SeLe4n.Kernel.Concurrency.ticketLock_bounded_wait,
@@ -160,7 +160,7 @@ def lockPrimitives : List LockPrimitiveTheorem := [
     category    := .ticketLock },
   -- RwLock (11) — see `SeLe4n.Kernel.Concurrency.Locks.RwLock`
   { description := "RwLock writer-readers exclusion (INV-R1)",
-    identifier  := `SeLe4n.Kernel.Concurrency.rwLock_writer_readers_exclusion,
+    identifier  := `SeLe4n.Kernel.Concurrency.RwLockState.wf_writerReadersExclusion,
     category    := .rwLock },
   { description := "RwLock reader multiplicity (∃ state with ≥ 2 readers)",
     identifier  := `SeLe4n.Kernel.Concurrency.rwLock_reader_multiplicity,

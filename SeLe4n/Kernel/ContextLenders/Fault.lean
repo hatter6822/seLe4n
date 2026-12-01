@@ -11,6 +11,7 @@ import SeLe4n.Kernel.ContextLenders.Call
 import SeLe4n.Kernel.FaultEntry
 import SeLe4n.Kernel.IPC.Invariant.FaultPreservation
 import SeLe4n.Kernel.QueueLabels.ThreadLifecycle
+import SeLe4n.Kernel.IPC.Invariant.RunQueueAgreement.EntryContextMatches
 
 /-! # The fault and unknown-syscall entries keep the lenders' flow
 
@@ -190,23 +191,6 @@ theorem LendersStage.faultEntryDeliver {ctx : LabelingContext} (st : SystemState
       exact (faultDeliveredState st f ectx w c tid hInv hW (hP tid hTid)).trans
         (of_kept (chainObjectsKept.scheduleLocalSuccessorFrom _ _ c hI))
 
-/-- The shared delivery keeps the store's invariant. -/
-theorem faultEntryDeliver_invExt (ctx : LabelingContext) (st : SystemState) (f : Fault)
-    (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (c : CoreId)
-    (hInv : st.objects.invExt) :
-    (_root_.SeLe4n.Kernel.faultEntryDeliver ctx st f ectx w c).2.objects.invExt := by
-  unfold _root_.SeLe4n.Kernel.faultEntryDeliver
-  split
-  · exact (RecordsFrame.dispatchVacatedCore st c hInv).invExt
-  · rename_i tid _
-    dsimp only
-    split
-    · exact hInv
-    · have hI : (_root_.SeLe4n.Kernel.faultDeliveredState ctx st f ectx w c tid).objects.invExt :=
-        faultDeliverOnCoreChecked_preserves_objects_invExt ctx _ tid f _ c
-          (SystemState.updateTcb_preserves_objects_invExt _ _ _ hInv)
-      exact (RecordsFrame.scheduleLocalSuccessorFrom _ _ c hI).invExt
-
 theorem faultEntryStep_invExt (ctx : LabelingContext) (st : SystemState)
     (ectx : Architecture.ExceptionContext) (w : FaultRegisterWindow) (coreId : UInt64)
     (hInv : st.objects.invExt) :
@@ -216,7 +200,7 @@ theorem faultEntryStep_invExt (ctx : LabelingContext) (st : SystemState)
   · split
     · split
       · exact hInv
-      · exact faultEntryDeliver_invExt ctx st _ ectx w _ hInv
+      · exact faultEntryDeliver_preserves_objects_invExt ctx st _ ectx w _ hInv
     · exact hInv
   · exact hInv
 
@@ -227,7 +211,7 @@ theorem unknownSyscallEntryStep_invExt (ctx : LabelingContext) (st : SystemState
   unfold _root_.SeLe4n.Kernel.unknownSyscallEntryStep
   split
   · split
-    · exact faultEntryDeliver_invExt ctx st _ _ w _ hInv
+    · exact faultEntryDeliver_preserves_objects_invExt ctx st _ _ w _ hInv
     · exact hInv
   · exact hInv
 

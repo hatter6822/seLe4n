@@ -184,15 +184,6 @@ theorem selectedAt_implies_not_in_runQueue
 -- D5-B5: unbound threads always pass the budget check
 -- ============================================================================
 
-/-- D5-B5: Unbound threads always pass the budget check, so they are always
-budget-eligible for scheduling. This follows directly from `hasSufficientBudget`
-returning `true` for unbound threads. -/
-theorem budget_always_available_unbound
-    (st : SystemState) (tcb : TCB)
-    (hUnbound : tcb.schedContextBinding = .unbound) :
-    hasSufficientBudget st tcb = true := by
-  simp [hasSufficientBudget, hUnbound]
-
 /-- D5-B5: A thread with positive SchedContext budget passes the budget check.
 This connects the concrete budget value to the scheduling eligibility predicate. -/
 theorem budget_available_when_positive

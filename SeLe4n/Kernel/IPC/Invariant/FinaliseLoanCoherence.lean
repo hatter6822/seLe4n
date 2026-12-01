@@ -787,7 +787,7 @@ theorem finaliseUnstack_keepsLentContextHeads {s s1 : SystemState} {x : SeLe4n.O
     | some y =>
       rw [SystemState.updateSchedContext_eq_of_some hG] at e
       dsimp only at e
-      rw [hX, RHTable_getElem?_eq_get?, RobinHood.RHTable.getElem?_insert_self _ _ _ hI1] at e
+      rw [hX, RHTable_getElem?_eq_get?, RobinHood.RHTable.get_after_insert_eq _ _ _ hI1] at e
       cases e
   generalize s1.updateSchedContext ⟨x.val⟩ (fun sc => { sc with scReply := none }) = s2 at hCtx hAtX
   have hOff : ∀ k, k ≠ x → k ≠ rid.toObjId → s2.objects[k]? = s.objects[k]? := fun k h1 h2 =>

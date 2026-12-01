@@ -357,7 +357,7 @@ private theorem RHTable_lookup_of_erase_lookup
   by_cases hV : vaddr = v
   · subst hV
     simp only [RHTable_getElem?_eq_get?] at hErase
-    rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_self mappings vaddr hK.1] at hErase
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq mappings vaddr hK.1] at hErase
     exact absurd hErase (by simp)
   · have hBeq : ¬((vaddr == v) = true) := by intro h; exact hV (eq_of_beq h)
     simp only [RHTable_getElem?_eq_get?] at hErase ⊢
@@ -471,11 +471,11 @@ theorem vspaceMapPage_success_preserves_vspaceInvariantBundle
                 by_cases hV : v = vaddr
                 · subst hV
                   simp only [RHTable_getElem?_eq_get?] at hMap
-                  rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hMappingsInv] at hMap
+                  rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hMappingsInv] at hMap
                   cases hMap; exact hWx
                 · have hBeq : ¬((vaddr == v) = true) := by intro h; exact hV (eq_of_beq h).symm
                   simp only [RHTable_getElem?_eq_get?] at hMap
-                  rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _ hBeq hMappingsInv] at hMap
+                  rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ hBeq hMappingsInv] at hMap
                   rw [← RHTable_getElem?_eq_get?] at hMap
                   exact hWxInv _ root v p pm hObjRoot hMap
               · rw [hObjNe oid hEq] at hObjR
@@ -489,11 +489,11 @@ theorem vspaceMapPage_success_preserves_vspaceInvariantBundle
                 by_cases hV : v = vaddr
                 · subst hV
                   simp only [RHTable_getElem?_eq_get?] at hMap
-                  rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hMappingsInv] at hMap
+                  rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hMappingsInv] at hMap
                   cases hMap; exact hBound
                 · have hBeq : ¬((vaddr == v) = true) := by intro h; exact hV (eq_of_beq h).symm
                   simp only [RHTable_getElem?_eq_get?] at hMap
-                  rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _ hBeq hMappingsInv] at hMap
+                  rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ hBeq hMappingsInv] at hMap
                   rw [← RHTable_getElem?_eq_get?] at hMap
                   exact hBoundInv _ root v p pm hObjRoot hMap
               · rw [hObjNe oid hEq] at hObjR
@@ -527,11 +527,11 @@ theorem vspaceMapPage_success_preserves_vspaceInvariantBundle
                 by_cases hV : v = vaddr
                 · subst hV
                   simp only [RHTable_getElem?_eq_get?] at hMap
-                  rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hMappingsInv] at hMap
+                  rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hMappingsInv] at hMap
                   cases hMap; exact hCanonical
                 · have hBeq : ¬((vaddr == v) = true) := by intro h; exact hV (eq_of_beq h).symm
                   simp only [RHTable_getElem?_eq_get?] at hMap
-                  rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _ hBeq hMappingsInv] at hMap
+                  rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ hBeq hMappingsInv] at hMap
                   rw [← RHTable_getElem?_eq_get?] at hMap
                   exact hCanonicalInv _ root v p pm hObjRoot hMap
               · rw [hObjNe oid hEq] at hObjR
@@ -713,7 +713,7 @@ theorem VSpaceRoot.unmapPage_mappingEpochs_sub (root root' : VSpaceRoot) (vaddr 
   by_cases hV : vaddr = v
   · subst hV
     simp only [RHTable_getElem?_eq_get?] at hE
-    rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_self _ vaddr hK.1] at hE
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq _ vaddr hK.1] at hE
     exact absurd hE (by simp)
   · have hBeq : ¬((vaddr == v) = true) := by intro h; exact hV (eq_of_beq h)
     simp only [RHTable_getElem?_eq_get?] at hE ⊢

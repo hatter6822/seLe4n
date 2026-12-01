@@ -107,4 +107,13 @@ def libraryExampleValue (n : Nat) : Nat := if n = n then n else 0
 -- and no source names.
 example (n : Nat) : libraryExampleValue n = n := by simp
 
+/-- The duplicate check's witnesses (WS-SX SX50): `dupWitnessLeft` and
+`dupWitnessRight` differ only in bound-variable and universe names, so they are
+one group; `dupWitnessNear` differs by `Type` for `Sort`, so it is no copy. -/
+theorem dupWitnessLeft.{u} {α : Sort u} (a : α) : a = a := rfl
+
+theorem dupWitnessRight.{v} {β : Sort v} (b : β) : b = b := rfl
+
+theorem dupWitnessNear.{u} {α : Type u} (a : α) : a = a := rfl
+
 end SeLe4n.Testing.TheoremLivenessWitnesses

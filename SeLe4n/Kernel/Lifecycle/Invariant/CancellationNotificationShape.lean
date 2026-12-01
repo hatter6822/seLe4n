@@ -366,7 +366,7 @@ theorem purgedAndRestored_dualQueueSystemInvariant
       obtain ⟨t0, h0, hp, hpp⟩ := hq.2.1 hd hHd
       have hNeV : hd.toObjId ≠ v.toObjId := by
         intro hEq
-        rw [threadId_toObjId_injective hEq] at hHd
+        rw [(@ThreadId.toObjId_injective _ _) hEq] at hHd
         exact absurd hHd hqHead
       obtain ⟨tA, hA, hpA, _⟩ :=
         purgedAndRestored_tcb_links_forward st v restart tcbV hInv hLookup hOff hd.toObjId t0 h0

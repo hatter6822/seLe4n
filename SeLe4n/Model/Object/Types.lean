@@ -123,7 +123,7 @@ theorem ofNat_valid (n : Nat) : (ofNat n).valid := by
   exact Nat.mod_lt n (by decide)
 
 /-- S1-G: `ofNat` is idempotent on valid inputs. -/
-theorem ofNat_idempotent (s : AccessRightSet) (h : s.valid) :
+@[simp] theorem ofNat_idempotent (s : AccessRightSet) (h : s.valid) :
     ofNat s.bits = s := by
   simp [ofNat, maxBits, valid] at *
   exact congrArg AccessRightSet.mk (Nat.mod_eq_of_lt h)
@@ -141,13 +141,6 @@ theorem ofNat_idempotent (s : AccessRightSet) (h : s.valid) :
 theorem mk_checked_valid (bits : Nat) (h : bits < 2 ^ 5) :
     (mk_checked bits h).valid := by
   simp [mk_checked, valid, maxBits]; exact h
-
-/-- Y1-D: Eta reconstruction — `ofNat` on a value's bits recovers the
-    original when the value is already valid (bits < 32). For proof
-    contexts that need to reconstruct an `AccessRightSet` from its `.bits`
-    field. -/
-@[simp] theorem eta (s : AccessRightSet) (h : s.valid) : ofNat s.bits = s :=
-  ofNat_idempotent s h
 
 /-- The empty rights set (no permissions). -/
 @[inline] def empty : AccessRightSet := ⟨0⟩

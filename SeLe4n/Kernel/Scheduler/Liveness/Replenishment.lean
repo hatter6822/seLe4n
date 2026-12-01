@@ -61,13 +61,6 @@ theorem chargeBudget_head_le_refillTotal (sc : SchedContext) (start usage now : 
   unfold SchedContext.refillTotal
   omega
 
-/-- D5-E: The replenishment queue sorted insertion preserves sorted order. -/
-theorem replenishQueue_insert_sorted
-    (rq : ReplenishQueue) (scId : SchedContextId) (eligibleAt : Nat)
-    (hSorted : replenishQueueSorted rq) :
-    replenishQueueSorted (rq.insert scId eligibleAt) :=
-  insert_preserves_sorted hSorted
-
 /-- D5-E: a refill released one period after the head it was used from leaves
 a dead time of exactly one period: the maximum delay before the context regains
 that budget. -/

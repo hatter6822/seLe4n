@@ -267,12 +267,6 @@ theorem SchedContext.refillTail_getElem (sc : SchedContext) (j : Nat)
 theorem SchedContext.refillTail_length' (sc : SchedContext) :
     sc.refillTail.length = sc.tailUsed := by simp [SchedContext.refillTail, SchedContext.tailUsed]
 
-theorem SchedContext.replenishments_of_present' {sc : SchedContext}
-    (hp : sc.refillHeadPresent = true) :
-    sc.replenishments =
-      { amount := ⟨sc.refillHeadAmount⟩, eligibleAt := sc.refillHeadEligibleAt } :: sc.refillTail := by
-  simp [SchedContext.replenishments, hp]
-
 theorem SchedContext.refillPush_replenishments (sc : SchedContext) (a t : Nat)
     (h : sc.replenishments.length < maxReplenishments) :
     (sc.refillPush a t).replenishments =
@@ -282,7 +276,7 @@ theorem SchedContext.refillPush_replenishments (sc : SchedContext) (a t : Nat)
   by_cases hP : sc.refillHeadPresent = true
   · have hu : sc.tailUsed < refillTailCapacity := by
       rw [if_pos hP] at h; unfold refillTailCapacity; omega
-    rw [if_pos hP, if_pos hu, SchedContext.replenishments_of_present' hP, List.cons_append]
+    rw [if_pos hP, if_pos hu, SchedContext.replenishments_of_present hP, List.cons_append]
     have hk : (sc.appendTailRecord sc.tailUsed a t).tailUsed = sc.tailUsed + 1 := by
       simp only [SchedContext.tailUsed, SchedContext.appendTailRecord]
       unfold SchedContext.tailUsed at hu; omega
@@ -306,7 +300,7 @@ theorem SchedContext.refillSetLast_replenishments (sc : SchedContext) (a t : Nat
       else sc.replenishments.dropLast ++ [{ amount := ⟨a⟩, eligibleAt := t }] := by
   unfold SchedContext.refillSetLast
   by_cases hP : sc.refillHeadPresent = true
-  · rw [if_pos hP, SchedContext.replenishments_of_present' hP,
+  · rw [if_pos hP, SchedContext.replenishments_of_present hP,
       if_neg (List.cons_ne_nil _ _)]
     by_cases h0 : sc.tailUsed = 0
     · rw [if_pos h0]
@@ -347,7 +341,7 @@ theorem SchedContext.refillPop_replenishments (sc : SchedContext) :
   unfold SchedContext.refillPop
   by_cases h : sc.refillHeadPresent = true ∧ 0 < sc.tailUsed
   · obtain ⟨hP, hk⟩ := h
-    rw [if_pos (by simp [hP, hk]), SchedContext.replenishments_of_present' hP, List.tail_cons]
+    rw [if_pos (by simp [hP, hk]), SchedContext.replenishments_of_present hP, List.tail_cons]
     obtain ⟨k, hk'⟩ : ∃ k, sc.tailUsed = k + 1 := ⟨sc.tailUsed - 1, by omega⟩
     have hT : sc.refillTail = sc.tailSlot 0 :: (List.range k).map (fun j => sc.tailSlot (j + 1)) := by
       rw [SchedContext.refillTail_eq_tailUsed, hk', List.range_succ_eq_map]; simp
@@ -366,7 +360,7 @@ theorem SchedContext.refillPop_replenishments (sc : SchedContext) :
     by_cases hP : sc.refillHeadPresent = true
     · have hk : sc.tailUsed = 0 := by
         exact Classical.byContradiction fun hc => h ⟨hP, Nat.pos_of_ne_zero hc⟩
-      rw [SchedContext.replenishments_of_present' hP]
+      rw [SchedContext.replenishments_of_present hP]
       have hT : sc.refillTail = [] := by rw [← List.length_eq_zero_iff, sc.refillTail_length', hk]
       simp [hT, SchedContext.replenishments]
     · simp only [Bool.not_eq_true] at hP
@@ -376,7 +370,7 @@ theorem SchedContext.lastRefill_eq (sc : SchedContext) (r : ReplenishmentEntry)
     (h : sc.replenishments.getLast? = some r) :
     r.amount.val = sc.lastRefillAmount ∧ r.eligibleAt = sc.lastRefillAt := by
   by_cases hP : sc.refillHeadPresent = true
-  · rw [SchedContext.replenishments_of_present' hP] at h
+  · rw [SchedContext.replenishments_of_present hP] at h
     unfold SchedContext.lastRefillAmount SchedContext.lastRefillAt
     by_cases h0 : sc.tailUsed = 0
     · have hT : sc.refillTail = [] := by rw [← List.length_eq_zero_iff, sc.refillTail_length', h0]
@@ -530,7 +524,7 @@ theorem SchedContext.scheduleUsed_replenishments (sc : SchedContext) (a t : Nat)
   unfold SchedContext.scheduleUsed scheduleUsedList
   by_cases hP : sc.refillHeadPresent = true
   · rw [if_pos hP]
-    have hne : sc.replenishments ≠ [] := by rw [sc.replenishments_of_present' hP]; simp
+    have hne : sc.replenishments ≠ [] := by rw [sc.replenishments_of_present hP]; simp
     obtain ⟨l, hl⟩ : ∃ l, sc.replenishments.getLast? = some l :=
       ⟨_, List.getLast?_eq_some_getLast hne⟩
     obtain ⟨hla, hlt⟩ := sc.lastRefill_eq l hl
@@ -1101,7 +1095,7 @@ theorem SchedContext.releaseOne_refillTotal (sc : SchedContext) (now : Nat) :
     obtain ⟨hB, hP, -⟩ := h
     unfold SchedContext.refillTotal
     show sc.refillHeadAmount + sumReplenishments sc.refillPop.replenishments = _
-    rw [sc.refillPop_replenishments, sc.replenishments_of_present' hP, hB]
+    rw [sc.refillPop_replenishments, sc.replenishments_of_present hP, hB]
     simp [sumReplenishments]
   · rfl
 
@@ -1121,7 +1115,7 @@ theorem SchedContext.mergeOverlapping_refillTotal :
       unfold SchedContext.refillTotal
       show sc.budgetRemaining.val + sc.refillHeadAmount +
         sumReplenishments sc.refillPop.replenishments = _
-      rw [sc.refillPop_replenishments, sc.replenishments_of_present' h.1]
+      rw [sc.refillPop_replenishments, sc.replenishments_of_present h.1]
       simp [sumReplenishments]; omega
     · rfl
 
@@ -1300,7 +1294,7 @@ theorem SchedContext.releaseOne_refillsFit (sc : SchedContext) (now : Nat)
     obtain ⟨hB, hP, -⟩ := h
     rw [SchedContext.refillSize_eq] at hf ⊢
     show _ + sc.refillPop.replenishments.length ≤ _
-    rw [sc.refillPop_replenishments, sc.replenishments_of_present' hP] at *
+    rw [sc.refillPop_replenishments, sc.replenishments_of_present hP] at *
     rw [hB] at hf; simp at hf ⊢; split <;> omega
   · exact hf
 
@@ -1374,7 +1368,7 @@ theorem SchedContext.mergeOverlapping_refillsFit :
       unfold SchedContext.refillsFit at hf ⊢
       rw [SchedContext.refillSize_eq] at hf ⊢
       show _ + sc.refillPop.replenishments.length ≤ _
-      rw [sc.refillPop_replenishments, sc.replenishments_of_present' h.1] at *
+      rw [sc.refillPop_replenishments, sc.replenishments_of_present h.1] at *
       simp at hf ⊢; rw [if_pos hB] at hf; rw [if_pos (by omega)]; omega
     · exact ⟨hf, hB⟩
 
@@ -1530,7 +1524,7 @@ theorem SchedContext.releaseOne_tokensBefore (sc : SchedContext) (now x : Nat) :
     unfold SchedContext.tokensBefore
     show min sc.refillHeadAmount (x - sc.refillHeadEligibleAt) +
       refillsTokens x sc.refillPop.replenishments = _
-    rw [sc.refillPop_replenishments, sc.replenishments_of_present' hP, hB]
+    rw [sc.refillPop_replenishments, sc.replenishments_of_present hP, hB]
     simp [refillsTokens, refillTokens]
   · rfl
 
@@ -1553,7 +1547,7 @@ theorem SchedContext.mergeOverlapping_tokensBefore :
         refillsTokens x sc.refillPop.replenishments ≤ _
       obtain ⟨-, -, -, -, -, -, -, hT, -⟩ := SchedContext.fields_of_pendingErased
         sc.refillPop_pendingErased
-      rw [hT, sc.refillPop_replenishments, sc.replenishments_of_present' h.1]
+      rw [hT, sc.refillPop_replenishments, sc.replenishments_of_present h.1]
       have := h.2
       simp only [List.tail_cons, refillsTokens, refillTokens]; omega
     · exact Nat.le_refl _

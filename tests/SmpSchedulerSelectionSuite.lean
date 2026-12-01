@@ -58,7 +58,7 @@ open SeLe4n.Testing
 #check @chooseThreadOnCoreLockSet_read_only
 #check @chooseThreadOnCoreLockSet_contains_objStore_read
 #check @chooseThreadOnCoreLockSet_contains_runQueue_read
-#check @chooseThreadOnCoreLockSet_object_before_runQueue
+#check @LockKey.objStore_lt_runQueue
 #check @chooseThreadOnCoreLockSet_keys_nodup
 
 -- SM5.A.3 per-core independence:

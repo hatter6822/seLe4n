@@ -1,0 +1,5 @@
+SeLe4n.Kernel.FrozenOps.frozenLookupObject_read_only	frozen stack: states frozenLookupObject_state_unchanged's type; the frozen stack is kept whole, not dead code
+SeLe4n.Kernel.FrozenOps.frozenLookupObject_state_unchanged	frozen stack: states frozenLookupObject_read_only's type; the frozen stack is kept whole, not dead code
+SeLe4n.Model.freezeMap_get?_eq	frozen stack: states frozen_lookup_transfer's type; the frozen stack is kept whole, not dead code
+SeLe4n.Model.frozen_lookup_transfer	frozen stack: states freezeMap_get?_eq's type; the frozen stack is kept whole, not dead code
+SeLe4n.Model.freezeMap_no_duplicates	frozen stack: states toList_noDupKeys's type over the table the freeze reads; the frozen stack keeps its own statement and does not import the live module's

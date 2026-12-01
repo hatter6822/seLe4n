@@ -115,23 +115,6 @@ theorem cspaceRevoke_local_target_reduction
             · exfalso
               simp [hSlot, hTarget] at hPredTrue
 
-theorem cspaceLookupSlot_preserves_state
-    (st st' : SystemState)
-    (addr : CSpaceAddr)
-    (cap : Capability)
-    (hStep : cspaceLookupSlot addr st = .ok (cap, st')) :
-    st' = st := by
-  unfold cspaceLookupSlot at hStep
-  cases hLookup : SystemState.lookupSlotCap st addr with
-  | none =>
-      -- AN10-residual (R1): destructure on the typed helper.
-      cases hCN : st.getCNode? addr.cnode with
-      | none => simp [hLookup, hCN] at hStep
-      | some _ => simp [hLookup, hCN] at hStep
-  | some foundCap =>
-      simp [hLookup] at hStep
-      exact hStep.2.symm
-
 private theorem cspaceInsertSlot_lookup_eq
     (st st' : SystemState)
     (addr : CSpaceAddr)
@@ -204,7 +187,7 @@ theorem cspaceRevoke_preserves_source
   | error e => simp [hLookup] at hStep
   | ok pair =>
       rcases pair with ⟨parent, st1⟩
-      have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 addr parent hLookup
+      have hSt1 : st1 = st := cspaceLookupSlot_state_eq st st1 addr parent hLookup
       subst st1
       cases hObj : st.objects[addr.cnode]? with
       | none => simp [hLookup, hObj] at hStep
@@ -347,7 +330,7 @@ theorem cspaceMint_child_attenuates
   | error e => simp [hSrc] at hStep
   | ok pair =>
       rcases pair with ⟨parent, st1⟩
-      have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 src parent hSrc
+      have hSt1 : st1 = st := cspaceLookupSlot_state_eq st st1 src parent hSrc
       subst st1
       -- AL1b (AK7-I.cascade): cspaceMint promotes parent via `toNonNull?`.
       -- From the `.ok` outcome we derive `parent.isNull = false` and thus
@@ -428,7 +411,7 @@ theorem cspaceMint_child_badge_preserved
   | error e => simp [hSrc] at hStep
   | ok pair =>
       rcases pair with ⟨parent, st1⟩
-      have hSt1 := cspaceLookupSlot_preserves_state st st1 src parent hSrc
+      have hSt1 := cspaceLookupSlot_state_eq st st1 src parent hSrc
       subst st1
       have hK := hKind parent hSrc
       have hNotNull : parent.isNull = false := by

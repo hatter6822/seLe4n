@@ -804,7 +804,7 @@ theorem timerTickBudgetOnCore_preserves_objects_invExt (st : SystemState) (c : C
       exact sliceExpireOnCore_objects_invExt st c tid tcb hW hInv
     · simp only [Prod.mk.injEq] at hStep
       obtain ⟨hst, _⟩ := hStep; subst hst
-      exact RHTable_insert_preserves_invExt st.objects _ _ hInv
+      exact RobinHood.RHTable.insert_preserves_invExt st.objects _ _ hInv
   all_goals
     -- bound + donated (identical: SchedContext insert, exhausted ⇒ + timeout);
     -- a context the store does not hold is charged nothing
@@ -817,7 +817,7 @@ theorem timerTickBudgetOnCore_preserves_objects_invExt (st : SystemState) (c : C
         exact spendBudgetOnCore_objects_invExt _ _ _ _ _ _ _ _ hInv
       · simp only [Prod.mk.injEq] at hStep
         obtain ⟨hst, _⟩ := hStep; subst hst
-        exact RHTable_insert_preserves_invExt st.objects _ _ hInv
+        exact RobinHood.RHTable.insert_preserves_invExt st.objects _ _ hInv
     · simp only [Prod.mk.injEq] at hStep
       obtain ⟨hst, _⟩ := hStep; subst hst
       exact hInv
@@ -909,12 +909,6 @@ theorem requeueOutgoingOnCore_objects_invExt (st : SystemState) (c : CoreId)
       · exact SystemState.runEnqueueAdmitted_objects_invExt _ _ _ _ hS
       · exact hS
     · exact hS
-
-/-- WS-SM SM5.D.5 (local helper): `restoreIncomingContext` writes only the machine
-register file, so the object store is unchanged. -/
-theorem restoreIncomingContext_objects_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (restoreIncomingContext st tid).objects = st.objects := by
-  unfold restoreIncomingContext SystemState.getTcb?; split <;> rfl
 
 -- ============================================================================
 -- WS-SM SM5.E (folded idle): `idleFallbackOnCore` invariant lemmas.  These
@@ -1153,14 +1147,6 @@ theorem scheduleDomainOnCore_preserves_objects_invExt (st : SystemState) (c : Co
 --    machine, and clears (never spuriously re-sets) core `c`'s timeout-error
 --    diagnostic on the idle path. ──
 
-/-- WS-SM SM5.C: `enqueueRunnableOnCore` leaves the machine state unchanged
-(it writes only the object store and the scheduler). -/
-@[simp] theorem enqueueRunnableOnCore_machine_eq (st : SystemState) (c : CoreId)
-    (tid : SeLe4n.ThreadId) : (enqueueRunnableOnCore st c tid).machine = st.machine := by
-  have h := enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
-  rw [h]
-
 /-- WS-SM SM5.C: `enqueueRunnableOnCore` leaves every core's `lastTimeoutErrors`
 slot unchanged. -/
 theorem enqueueRunnableOnCore_lastTimeoutErrorsOnCore (st : SystemState) (c : CoreId)
@@ -1182,7 +1168,7 @@ theorem processOneReplenishmentOnCore_machine_eq (st : SystemState) (ec : CoreId
   · split
     · rw [refillSchedContext_machine_eq]
     · dsimp only
-      rw [wakeThread_state_eq_enqueue, enqueueRunnableOnCore_machine_eq, refillSchedContext_machine_eq]
+      rw [wakeThread_state_eq_enqueue, enqueueRunnableOnCore_machineEq, refillSchedContext_machine_eq]
   · rw [refillSchedContext_machine_eq]
 
 /-- WS-SM SM5.D.4: `processOneReplenishmentOnCore` leaves every core's
@@ -1538,15 +1524,6 @@ theorem decrementDomainTimeOnCore_preserves_runnableThreadsAreTCBsOnCore
     decrementDomainTimeOnCore_objects_eq] at h ⊢
   exact h
 
-/-- WS-SM SM5.D.5 (frame): the per-core register-context save touches only the
-object store; the scheduler is unchanged. -/
-theorem saveOutgoingContextOnCore_scheduler_eq (st : SystemState) (c : CoreId) :
-    (saveOutgoingContextOnCore st c).scheduler = st.scheduler := by
-  unfold saveOutgoingContextOnCore
-  split
-  · rfl
-  · exact SystemState.updateTcb_scheduler _ _ _
-
 /-- WS-SM SM5.I (frame helper): the idle fallback frames every *sibling* core's
 `current` slot — both arms (idle dispatch / `current = none`) write only core
 `c`'s slot. -/
@@ -1597,10 +1574,10 @@ theorem scheduleEffectiveOnCore_independent_of_other_core (st : SystemState)
       refine ⟨?_, ?_⟩
       · rw [SystemState.clearReschedulePendingOnCore_scheduler,
           SchedulerState.clearReschedulePendingOnCore_currentOnCore,
-          idleFallbackOnCore_currentOnCore_ne _ c c' hcc, saveOutgoingContextOnCore_scheduler_eq]
+          idleFallbackOnCore_currentOnCore_ne _ c c' hcc, saveOutgoingContextOnCore_scheduler]
       · rw [SystemState.clearReschedulePendingOnCore_scheduler,
           SchedulerState.clearReschedulePendingOnCore_runQueueOnCore,
-          idleFallbackOnCore_runQueueOnCore_ne _ c c' hcc, saveOutgoingContextOnCore_scheduler_eq]
+          idleFallbackOnCore_runQueueOnCore_ne _ c c' hcc, saveOutgoingContextOnCore_scheduler]
     | some tid =>
       cases hTcb : st.getTcb? tid with
       | none => simp [hTcb] at hStep
@@ -1614,13 +1591,13 @@ theorem scheduleEffectiveOnCore_independent_of_other_core (st : SystemState)
               restoreIncomingContextOnCore_scheduler, SystemState.runRemoveOnCore_scheduler,
       SchedulerState.setRunQueueEndsOnCore_currentOnCore, 
       SchedulerState.setRunQueueOnCore_currentOnCore,
-              saveOutgoingContextOnCore_scheduler_eq]
+              saveOutgoingContextOnCore_scheduler]
           · simp only [SchedulerState.clearReschedulePendingOnCore_runQueueOnCore,
               SchedulerState.setCurrentOnCore_runQueueOnCore,
               restoreIncomingContextOnCore_scheduler, SystemState.runRemoveOnCore_scheduler,
       SchedulerState.setRunQueueEndsOnCore_runQueueOnCore,
               SchedulerState.setRunQueueOnCore_runQueueOnCore_ne _ _ _ _ hcc,
-              saveOutgoingContextOnCore_scheduler_eq]
+              saveOutgoingContextOnCore_scheduler]
         · simp at hStep
 
 /-- WS-SM SM5.D.5 (frame): the per-core register-context save preserves
@@ -1644,13 +1621,13 @@ theorem saveOutgoingContextOnCore_getTcb?_isSome (st : SystemState) (c : CoreId)
         refine ⟨{ outTcb with registerContext := st.machine.regsOnCore c }, ?_⟩
         simp only [saveOutgoingContextOnCore, hcur, SystemState.updateTcb_eq_of_some hout]
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+        rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
       · refine ⟨t, ?_⟩
         have hNeO : ¬ (outTid.toObjId == tid.toObjId) = true := fun he =>
           hEq (ThreadId.toObjId_injective _ _ (by simpa using he)).symm
         simp only [saveOutgoingContextOnCore, hcur, SystemState.updateTcb_eq_of_some hout]
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects outTid.toObjId tid.toObjId
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects outTid.toObjId tid.toObjId
           _ hNeO hInv]
         simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using ht
 
@@ -1685,14 +1662,14 @@ theorem saveOutgoingContextOnCore_getTcb?_regContext (st : SystemState) (c₀ : 
             refine ⟨{ outTcb with registerContext := st.machine.regsOnCore c₀ }, ?_, ?_⟩
             · simp only [saveOutgoingContextOnCore, hcur, SystemState.updateTcb_eq_of_some hout]
               simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-              rw [RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+              rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
             · exact Or.inr ⟨rfl, rfl⟩
           · refine ⟨tcb, ?_, Or.inl rfl⟩
             have hNeO : ¬ (outTid.toObjId == tid.toObjId) = true := fun he =>
               hEq (ThreadId.toObjId_injective _ _ (by simpa using he)).symm
             simp only [saveOutgoingContextOnCore, hcur, SystemState.updateTcb_eq_of_some hout]
             simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-            rw [RobinHood.RHTable.getElem?_insert_ne st.objects outTid.toObjId tid.toObjId
+            rw [RobinHood.RHTable.get_after_insert_ne st.objects outTid.toObjId tid.toObjId
               _ hNeO hInv]
             simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using htcb
 
@@ -1828,7 +1805,7 @@ theorem scheduleEffectiveOnCore_establishes_queueCurrentConsistentOnCore (st : S
             SchedulerState.setCurrentOnCore_currentOnCore_self,
             SchedulerState.setCurrentOnCore_runQueueOnCore, restoreIncomingContextOnCore_scheduler, SystemState.runRemoveOnCore_scheduler,
             SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
-          rw [saveOutgoingContextOnCore_scheduler_eq]
+          rw [saveOutgoingContextOnCore_scheduler]
           exact RunQueue.not_mem_remove_toList _ tid
         · simp at hStep
 
@@ -1921,7 +1898,7 @@ theorem scheduleEffectiveOnCore_runQueue_toList_subset (st : SystemState) (c : C
       simp only [Except.ok.injEq] at hStep; subst hStep
       rw [RunQueue.mem_toList_iff_mem] at hx ⊢
       have hm := idleFallbackOnCore_runQueueOnCore_mem _ c x hx
-      rwa [saveOutgoingContextOnCore_scheduler_eq] at hm
+      rwa [saveOutgoingContextOnCore_scheduler] at hm
     | some tid =>
       cases hTcb : st.getTcb? tid with
       | none => simp [hTcb] at hStep
@@ -1933,7 +1910,7 @@ theorem scheduleEffectiveOnCore_runQueue_toList_subset (st : SystemState) (c : C
             SchedulerState.setCurrentOnCore_runQueueOnCore,
             restoreIncomingContextOnCore_scheduler, SystemState.runRemoveOnCore_scheduler,
       SchedulerState.setRunQueueOnCore_runQueueOnCore_self] at hx
-          rw [saveOutgoingContextOnCore_scheduler_eq] at hx
+          rw [saveOutgoingContextOnCore_scheduler] at hx
           rw [RunQueue.mem_toList_iff_mem] at hx ⊢
           exact (RunQueue.mem_remove _ tid x |>.mp hx).1
         · simp at hStep
@@ -2020,7 +1997,7 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_tid (st : SystemState) (c : C
     · simp only [timerTickBudgetOnCore, SystemState.rewriteObject, hb, if_neg hsl, Prod.mk.injEq] at hStep
       rw [← hStep.1]
       simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?,
-        RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+        RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
       exact ⟨_, rfl⟩
   | bound scId =>
     cases hSc : st.getSchedContext? scId with
@@ -2036,7 +2013,7 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_tid (st : SystemState) (c : C
         refine ⟨tcb, ?_⟩
         rw [← hStep.1]
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects scId.toObjId tid.toObjId _
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects scId.toObjId tid.toObjId _
           (hDisj scId ⟨sc, hSc⟩) hInv]
         simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hCur
   | donated scId orig =>
@@ -2053,7 +2030,7 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_tid (st : SystemState) (c : C
         refine ⟨tcb, ?_⟩
         rw [← hStep.1]
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects scId.toObjId tid.toObjId _
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects scId.toObjId tid.toObjId _
           (hDisj scId ⟨sc, hSc⟩) hInv]
         simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hCur
 
@@ -2233,13 +2210,13 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_forward (st : SystemState) (c
       by_cases hxt : x = tid
       · subst hxt
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?,
-          RobinHood.RHTable.getElem?_insert_self st.objects x.toObjId _ hInv]
+          RobinHood.RHTable.get_after_insert_eq st.objects x.toObjId _ hInv]
         exact ⟨_, rfl⟩
       · have hNe : ¬ (tid.toObjId == x.toObjId) = true := fun he =>
           hxt (ThreadId.toObjId_injective _ _ (eq_of_beq he)).symm
         refine ⟨t, ?_⟩
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
         simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
   | bound scId =>
     cases hSc : st.getSchedContext? scId with
@@ -2255,7 +2232,7 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_forward (st : SystemState) (c
         refine ⟨t, ?_⟩
         rw [← hStep.1]
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects scId.toObjId x.toObjId _
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects scId.toObjId x.toObjId _
           (hDisj scId ⟨sc, hSc⟩) hInv]
         simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
   | donated scId orig =>
@@ -2272,7 +2249,7 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_forward (st : SystemState) (c
         refine ⟨t, ?_⟩
         rw [← hStep.1]
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects scId.toObjId x.toObjId _
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects scId.toObjId x.toObjId _
           (hDisj scId ⟨sc, hSc⟩) hInv]
         simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
 
@@ -2401,7 +2378,7 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_tid_reg (st : SystemState) (c
     · simp only [timerTickBudgetOnCore, SystemState.rewriteObject, hb, if_neg hsl, Prod.mk.injEq] at hStep
       rw [← hStep.1]
       simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?,
-        RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+        RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
       exact ⟨_, rfl, rfl⟩
   | bound scId =>
     cases hSc : st.getSchedContext? scId with
@@ -2417,7 +2394,7 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_tid_reg (st : SystemState) (c
         refine ⟨tcb, ?_, rfl⟩
         rw [← hStep.1]
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects scId.toObjId tid.toObjId _
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects scId.toObjId tid.toObjId _
           (hDisj scId ⟨sc, hSc⟩) hInv]
         simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hTcb
   | donated scId orig =>
@@ -2434,7 +2411,7 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_tid_reg (st : SystemState) (c
         refine ⟨tcb, ?_, rfl⟩
         rw [← hStep.1]
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects scId.toObjId tid.toObjId _
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects scId.toObjId tid.toObjId _
           (hDisj scId ⟨sc, hSc⟩) hInv]
         simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hTcb
 
@@ -2517,7 +2494,7 @@ theorem scheduleEffectiveOnCore_preserves_runQueueOnCore_nodup (st : SystemState
     | none =>
       simp only [Except.ok.injEq] at hStep; subst hStep
       apply idleFallbackOnCore_preserves_runQueueOnCore_nodup
-      rw [saveOutgoingContextOnCore_scheduler_eq]; exact hnd
+      rw [saveOutgoingContextOnCore_scheduler]; exact hnd
     | some tid =>
       cases hTcb : st.getTcb? tid with
       | none => simp [hTcb] at hStep
@@ -2529,7 +2506,7 @@ theorem scheduleEffectiveOnCore_preserves_runQueueOnCore_nodup (st : SystemState
             SchedulerState.setCurrentOnCore_runQueueOnCore,
             restoreIncomingContextOnCore_scheduler, SystemState.runRemoveOnCore_scheduler,
       SchedulerState.setRunQueueOnCore_runQueueOnCore_self]
-          rw [saveOutgoingContextOnCore_scheduler_eq]
+          rw [saveOutgoingContextOnCore_scheduler]
           exact RunQueue.remove_preserves_toList_nodup _ tid hnd
         · simp at hStep
 
@@ -2629,14 +2606,14 @@ theorem saveOutgoingContextOnCore_getTcb?_domain (st : SystemState) (c : CoreId)
         refine ⟨{ outTcb with registerContext := st.machine.regsOnCore c }, ?_, ?_⟩
         · simp only [saveOutgoingContextOnCore, hc, SystemState.updateTcb_eq_of_some ho]
           simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-          rw [RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+          rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
         · rw [hCur] at ho; have he : tcb = outTcb := Option.some.inj ho; rw [he]
       · have hNeO : ¬ (outTid.toObjId == tid.toObjId) = true := fun he =>
           heq (ThreadId.toObjId_injective _ _ (by simpa using he)).symm
         refine ⟨tcb, ?_, rfl⟩
         simp only [saveOutgoingContextOnCore, hc, SystemState.updateTcb_eq_of_some ho]
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects outTid.toObjId tid.toObjId _ hNeO hInv]
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects outTid.toObjId tid.toObjId _ hNeO hInv]
         simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hCur
 
 
@@ -2678,7 +2655,7 @@ theorem scheduleEffectiveOnCore_establishes_currentThreadInActiveDomainOnCore (s
               SchedulerState.setCurrentOnCore_activeDomainOnCore, restoreIncomingContextOnCore_scheduler, SystemState.runRemoveOnCore_scheduler,
       SchedulerState.setRunQueueEndsOnCore_activeDomainOnCore,
               SchedulerState.setRunQueueOnCore_activeDomainOnCore]
-            rw [saveOutgoingContextOnCore_scheduler_eq]
+            rw [saveOutgoingContextOnCore_scheduler]
           obtain ⟨tcb', hg, hdom⟩ := scheduleEffectiveOnCore_getTcb?_domain st c st' tid tcb hInv hCopy hTcb
           simp only [currentThreadInActiveDomainOnCore, hcur, hg, hact, hdom]
           exact hcond
@@ -2709,7 +2686,7 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_domain (st : SystemState) (c 
     · simp only [timerTickBudgetOnCore, SystemState.rewriteObject, hb, if_neg hsl, Prod.mk.injEq] at hStep
       rw [← hStep.1]
       simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?,
-        RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+        RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
       exact ⟨_, rfl, rfl⟩
   | bound scId =>
     cases hSc : st.getSchedContext? scId with
@@ -2725,7 +2702,7 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_domain (st : SystemState) (c 
         refine ⟨tcb, ?_, rfl⟩
         rw [← hStep.1]
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects scId.toObjId tid.toObjId _
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects scId.toObjId tid.toObjId _
           (hDisj scId ⟨sc, hSc⟩) hInv]
         simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hCur
   | donated scId orig =>
@@ -2742,7 +2719,7 @@ theorem timerTickBudgetOnCore_notPreempted_getTcb?_domain (st : SystemState) (c 
         refine ⟨tcb, ?_, rfl⟩
         rw [← hStep.1]
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects scId.toObjId tid.toObjId _
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects scId.toObjId tid.toObjId _
           (hDisj scId ⟨sc, hSc⟩) hInv]
         simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hCur
 

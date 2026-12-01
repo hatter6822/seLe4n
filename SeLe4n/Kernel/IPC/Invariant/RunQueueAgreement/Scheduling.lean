@@ -49,17 +49,6 @@ theorem _root_.SeLe4n.Model.SystemState.RunQueueStage.runRequeueOnCore_of_queued
   SystemState.RunQueueStage.runRequeueOnCore _ _ _ _
     ((SystemState.queuedOn_eq_runLinkOn _ _ _).symm.trans h)
 
-/-- The re-placement writes the contexts' release fields and the release
-queues alone. -/
-theorem releasePlace_runQueueFrameStage (st : SystemState) (c : Concurrency.CoreId)
-    (s : SeLe4n.SchedContextId) :
-    SystemState.RunQueueFrameStage (· = s) st (st.releasePlace c s) :=
-  .of_releaseOnlyWrite (SystemState.releasePlace_releaseOnlyWrite st c s)
-    (SystemState.releasePlace_agree st c s) (SystemState.releasePlace_objects_invExt st c s)
-    (fun _ h => SystemState.releasePlace_refined h c s)
-    (fun _ hS _ hq r => SystemState.releasePlace_refillsSoundExcept hq c s
-      (fun hs => absurd (hS s rfl) hs) r)
-
 /-- WS-ZA ZA6.4: **a write to context `s` closed by its placement**: a frame
 stage off `s` up to `X`, in which `s` is free for core `c`, well formed, bound
 while it has a place and bound wherever it is queued, is a stage up to `s`
@@ -76,7 +65,7 @@ theorem _root_.SeLe4n.Model.SystemState.RunQueueFrameStage.closePlace {st X : Sy
       (∀ c e, e ∈ (X.scheduler.replenishQueueOnCore c).entries → e.1 = s →
         ∃ a, X.getSchedContext? e.1 = some a ∧ a.boundThread.isSome = true)) :
     RunQueueStage st (X.releasePlace c s) :=
-  have hT := hF.trans (releasePlace_runQueueFrameStage X c s)
+  have hT := hF.trans (SchedContextOps.releasePlace_runQueueFrameStage' X c s)
   ⟨⟨hT.1.links, hT.1.release, fun S hI hR hQ hS => by
     by_cases hs : S s
     · exact hT.1.refills S (fun x hx => hx ▸ hs) hI hR hQ hS
@@ -945,7 +934,7 @@ theorem resumeThreadOnCore_runQueueEntryStage {st st' : SystemState}
           (markKeyChangeFrom st (resumeReadyMidState st vtid.val) vtid.val).objects.invExt :=
         fun hInv => by
           rw [markKeyChangeFrom_objects]
-          exact PriorityInheritance.resumeReadyMidState_objects_invExt st _ hInv
+          exact resumeReadyMidState_objects_invExt st _ hInv
       have hSB := resumeContext_runQueueStage (determineTargetCore st vtid.val) hFA hH hT hAI
         (fun hInv => by
           rw [markKeyChangeFrom_getTcb?, resumeReadyMidState_binding st _ hInv, hT]; rfl)
@@ -1852,7 +1841,7 @@ theorem processOneReplenishmentOnCore_runQueueFrameStage (st : SystemState)
     · rename_i hRun
       refine hRefill.trans (SystemState.RunQueueStage.toFrame
         ((wakeThread_runQueueStage _ _ c
-          (currentNowhere_of_runningOnSomeCore_false (Bool.eq_false_iff.mpr hRun))
+          (runningOnSomeCore_eq_false_currentOnCore_ne (Bool.eq_false_iff.mpr hRun))
           (replenishWakeTarget_runnable hW).activeAt).trans ?_) _)
       exact RunQueueStage.of_frame rfl rfl rfl
   · exact hRefill

@@ -1082,14 +1082,14 @@ theorem updateObjectAt_get? (s : SystemState) (oid k : SeLe4n.ObjId)
     | none => simp [hg]
     | some o =>
         show (s.objects.insert k (f o)).get? k = (some o).map f
-        rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self s.objects k (f o) hExt]
+        rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq s.objects k (f o) hExt]
         rfl
   · rw [if_neg hk]
     cases hg : s.objects.get? oid with
     | none => rfl
     | some o =>
         show (s.objects.insert oid (f o)).get? k = s.objects.get? k
-        exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne s.objects oid k (f o)
+        exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne s.objects oid k (f o)
           (by simp [Ne.symm hk]) hExt
 
 /-- WS-SM SM3.E.5: `updateObjectAt` preserves the RHTable extension invariant
@@ -1150,19 +1150,6 @@ theorem updateObjectAt_objStoreEquiv_comm (s : SystemState)
 -- mutates the footprint while the step runs — is the bracket's guard
 -- (`BracketSpec.guard`), established under the entry lock by
 -- `BracketSpec.guard_of_unheld` and otherwise the HAL's to establish.
-
-/-- WS-SM SM3.E.6 (Corollary 2.1.11, invariant form; **WS-LS LS2.1**: over
-the pair, strengthened): a single-core invariant preserved by a transition's
-action is preserved by the transition's bracketed SMP form.  This is the
-SM3.C.8 `withLockSet_invariant_preserved` lever re-stated as the SM3.E.6
-deliverable: the single-core preservation proof (`hAction`) transfers
-verbatim. -/
-theorem singleCore_invariant_preservation {α : Type} (S : LockSet) (core : CoreId)
-    (action : SystemState → SystemState × α) (s : LockedSystemState)
-    (inv : SystemState → Prop) (hPre : inv s.kernel)
-    (hAction : ∀ s', inv s' → inv (action s').1) :
-    inv (withLockSet S core action s).1.kernel :=
-  withLockSet_invariant_preserved S core action s inv hPre hAction
 
 /-- WS-SM SM3.E.6 (Corollary 2.1.11, **pre→post** meta-theorem — the general
 form; **WS-LS LS2.1**: over the pair, strengthened): if a single-core

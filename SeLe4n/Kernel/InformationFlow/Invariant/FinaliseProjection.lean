@@ -205,7 +205,7 @@ theorem updateSchedContext (s : SystemState) (c : SeLe4n.SchedContextId)
       have hO := (SystemState.getSchedContext?_eq_some_iff _ _ _).mp hS
       rw [SystemState.updateSchedContext_eq_of_some hS]
       have e : (s.objects.insert c.toObjId (.schedContext (f x)))[c.toObjId]? =
-          some (.schedContext (f x)) := RobinHood.RHTable.getElem?_insert_self s.objects _ _ hInv
+          some (.schedContext (f x)) := RobinHood.RHTable.get_after_insert_eq s.objects _ _ hInv
       show ((s.objects.insert c.toObjId _)[c.toObjId]?).map _ = _
       rw [e, hO]
       exact congrArg some (hf x)
@@ -263,7 +263,7 @@ theorem unbindSchedContextNotification (s : SystemState) (c : SeLe4n.SchedContex
             have e2 : (s1.objects.insert ⟨k⟩
                 (KernelObject.notification { ntfn with schedContextCode := 0 }))[(⟨k⟩ : SeLe4n.ObjId)]? =
                 some (KernelObject.notification { ntfn with schedContextCode := 0 }) :=
-              RobinHood.RHTable.getElem?_insert_self _ _ _ hInv1
+              RobinHood.RHTable.get_after_insert_eq _ _ _ hInv1
             have hCh : objectObservable ctx observer c.toObjId = false := by
               rcases hH with h | h
               · exact h
@@ -279,7 +279,7 @@ theorem unbindSchedContextNotification (s : SystemState) (c : SeLe4n.SchedContex
             try rfl
           · have e2 : (s1.objects.insert ⟨k⟩
                 (KernelObject.notification { ntfn with schedContextCode := 0 }))[j]? = s1.objects[j]? :=
-              RobinHood.RHTable.getElem?_insert_ne _ _ _ _ (fun h => hk (eq_of_beq h)) hInv1
+              RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun h => hk (eq_of_beq h)) hInv1
             rw [e2]
 
 /-- The thread's yield link cancelled: both ends are erased by the projection. -/
@@ -848,7 +848,7 @@ theorem cancelIpcBlocking_replyArm_objectIndexFacts (st : SystemState) (c : SeLe
     | none => exact hS0
     | some rid => exact cutReplyFrameOutOrSelf_preserves_objectIndexSet_invExt s0 rid hS0
   let s2 := Lifecycle.Suspend.restoreToReadyCancelled s1 c
-  have hI2 : s2.objects.invExt := restoreToReadyCancelled_preserves_objects_invExt s1 c hI1
+  have hI2 : s2.objects.invExt := Lifecycle.Suspend.restoreToReadyCancelled_invExt s1 c hI1
   have hC2 : SeLe4n.Model.objectIndexSetComplete s2 :=
     Lifecycle.Suspend.restoreToReadyCancelled_preserves_objectIndexSetComplete s1 c hI1 hC1
   have hS2 : s2.objectIndexSet.table.invExt := by
@@ -1186,16 +1186,6 @@ theorem sameSchedContextBindings_of_objectsAgreeOffReplyLinks {a b : SystemState
       have := congrArg TCB.schedContextBinding ht
       simpa [TCB.withoutReplyLinks, TCB.schedContextBinding] using this⟩
 
-/-- **...and so does the priority-inheritance walk**, which rewrites boosts and
-run-queue links alone. -/
-theorem propagatePipChainCrossCore_sameSchedContextBindings' (st : SystemState)
-    (tid : SeLe4n.ThreadId) (ec : CoreId) (fuel : Nat) (hInv : st.objects.invExt) :
-    sameSchedContextBindings st (PriorityInheritance.propagatePipChainCrossCore st tid ec fuel).1 := by
-  intro t t' h
-  obtain ⟨t0, p, h0, e⟩ :=
-    PriorityInheritance.propagatePipChainCrossCore_tcb_backward st tid ec fuel hInv t t' h
-  exact ⟨t0, h0, (TCB.proj_eq_of_withoutRunLinks_eq TCB.schedContextBinding e).symm⟩
-
 /-- Two threads with one binding hold the same context code. -/
 theorem TCB.scBindingScCode_eq_of_binding {a b : TCB}
     (h : a.schedContextBinding = b.schedContextBinding) : a.scBindingScCode = b.scBindingScCode := by
@@ -1257,7 +1247,7 @@ theorem finaliseReplyCallerCancel_binding {s : SystemState} {c : SeLe4n.ThreadId
   let s1 := cutThreadReplyFrameOut S t1
   have hI1 : s1.objects.invExt := cutThreadReplyFrameOut_preserves_objects_invExt S t1 hIS
   let s2 := Lifecycle.Suspend.restoreToReadyCancelled s1 c
-  have hI2 : s2.objects.invExt := restoreToReadyCancelled_preserves_objects_invExt s1 c hI1
+  have hI2 : s2.objects.invExt := Lifecycle.Suspend.restoreToReadyCancelled_invExt s1 c hI1
   let s3 := Lifecycle.Suspend.consumeReplyLink s2 c t1
   have hArm : Lifecycle.Suspend.cancelIpcBlocking S c t1 =
       s3.unlinkReplyWaiterOpt c t1.blockingServer? := by
@@ -1275,7 +1265,7 @@ theorem finaliseReplyCallerCancel_binding {s : SystemState} {c : SeLe4n.ThreadId
     unfold finaliseReplyRevert
     cases t1.blockingServer? with
     | none => exact hSame
-    | some sv => exact hSame.trans (propagatePipChainCrossCore_sameSchedContextBindings' _ _ _ _ hIc)
+    | some sv => exact hSame.trans (propagatePipChainCrossCore_sameSchedContextBindings _ _ _ _ hIc)
   refine ⟨(FinaliseFrame.finaliseReplyRevert _ _ hIc).invExt, ?_⟩
   -- The caller is still a thread after the cancel.
   obtain ⟨tv, hTv⟩ : ∃ tv, (finaliseReplyRevert (Lifecycle.Suspend.cancelIpcBlocking S c t1)

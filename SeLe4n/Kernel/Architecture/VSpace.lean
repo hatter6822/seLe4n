@@ -358,19 +358,6 @@ theorem checkedMapWrappers_reject_unaligned
 -- V4-J/M-DEF-8: Default permissions documentation
 -- ============================================================================
 
-/-- V4-J/M-DEF-8: All production VSpace map entry points accept an explicit
-    `perms` parameter with `readOnly` as the default. The internal
-    `vspaceMapPage` function's `readOnly` default is never invoked without
-    an explicit caller-supplied permission — all production dispatch paths
-    (`dispatchWithCapChecked`) decode permissions from
-    the syscall's register file via `SyscallArgDecode.decodePageMapArgs` and
-    `SyscallArgDecode.pagePermissionsOfWords`.
-
-    This theorem documents that the default is `readOnly` (least privilege)
-    and is W^X compliant. -/
-theorem vspaceMapPageCheckedWithFlush_default_is_readOnly :
-    (PagePermissions.readOnly).wxCompliant = true := by rfl
-
 -- ============================================================================
 -- T6-L/M-ARCH-4: Targeted TLB flush operations
 -- ============================================================================
@@ -796,29 +783,6 @@ theorem vspaceUnmapPage_tlb_eq
 -- AJ4-B (M-06): Frame lemmas for targeted TLB flush correctness
 -- ============================================================================
 
-/-- AJ4-B helper: Extract all facts from a successful `resolveAsidRoot`. -/
-private theorem resolveAsidRoot_some_facts
-    (st : SystemState) (asid : SeLe4n.ASID) (rootId : SeLe4n.ObjId) (root : VSpaceRoot)
-    (h : resolveAsidRoot st asid = some (rootId, root)) :
-    st.asidTable[asid]? = some rootId ∧
-    st.objects[rootId]? = some (.vspaceRoot root) ∧
-    root.asid = asid := by
-  unfold resolveAsidRoot SystemState.getVSpaceRoot? at h
-  cases hA : st.asidTable[asid]? with
-  | none => simp [hA] at h
-  | some oid =>
-    simp [hA] at h
-    cases hO : st.objects[oid]? with
-    | none => simp [hO] at h
-    | some obj =>
-      cases obj with
-      | vspaceRoot root' =>
-        simp [hO] at h
-        obtain ⟨hEq, hId, hRoot⟩ := h
-        subst hId; subst hRoot
-        exact ⟨rfl, hO, hEq⟩
-      | _ => simp [hO] at h
-
 /-- AJ4-B (M-06): After `vspaceMapPage`, any TLB entry not matching `(asid, vaddr)`
     remains consistent with the post-state.
 
@@ -846,7 +810,7 @@ theorem vspaceMapPage_entry_consistent_frame
   | none => rw [hRes] at hStep; simp at hStep
   | some val =>
     obtain ⟨rootId₀, root₀⟩ := val
-    have ⟨hAsidTbl, hObjRoot, hRootAsidEq⟩ := resolveAsidRoot_some_facts st asid rootId₀ root₀ hRes
+    have ⟨hAsidTbl, hObjRoot, hRootAsidEq⟩ := resolveAsidRoot_some_implies_obj st asid rootId₀ root₀ hRes
     rw [hRes] at hStep; simp at hStep
     split at hStep
     · simp at hStep
@@ -898,7 +862,7 @@ theorem vspaceMapPage_entry_consistent_frame
                 · simp at hMapPage
                 · simp at hMapPage; subst hMapPage
                   simp only [RHTable_getElem?_eq_get?]
-                  exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _
+                  exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _
                     (by intro h; exact hVaddrNe (eq_of_beq h).symm)
                     (hMappingsWF rootId₀ root₀ hObjRoot)
           rw [hLookupFrame]
@@ -960,7 +924,7 @@ theorem vspaceUnmapPage_entry_consistent_frame
   | none => rw [hRes] at hStep; simp at hStep
   | some val =>
     obtain ⟨rootId₀, root₀⟩ := val
-    have ⟨hAsidTbl, hObjRoot, hRootAsidEq⟩ := resolveAsidRoot_some_facts st asid rootId₀ root₀ hRes
+    have ⟨hAsidTbl, hObjRoot, hRootAsidEq⟩ := resolveAsidRoot_some_implies_obj st asid rootId₀ root₀ hRes
     rw [hRes] at hStep; simp at hStep
     cases hUnmapPage : root₀.unmapPage vaddr with
     | none => rw [hUnmapPage] at hStep; simp at hStep
@@ -998,7 +962,7 @@ theorem vspaceUnmapPage_entry_consistent_frame
           · simp at hUnmapPage
           · simp at hUnmapPage; subst hUnmapPage
             simp only [RHTable_getElem?_eq_get?]
-            exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_ne _ _ _
+            exact SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_ne _ _ _
               (by intro h; exact hVaddrNe (eq_of_beq h).symm)
               (hMappingsWF rootId₀ root₀ hObjRoot)
               (hMappingsSize rootId₀ root₀ hObjRoot)
@@ -1050,7 +1014,7 @@ theorem vspaceUnmapPage_resolveAsidRoot_isSome
   | none => rw [hRes] at hStep; simp at hStep
   | some val =>
     obtain ⟨rootId₀, root₀⟩ := val
-    have ⟨hAsidTbl, hObjRoot, hRootAsidEq⟩ := resolveAsidRoot_some_facts st asid rootId₀ root₀ hRes
+    have ⟨hAsidTbl, hObjRoot, hRootAsidEq⟩ := resolveAsidRoot_some_implies_obj st asid rootId₀ root₀ hRes
     rw [hRes] at hStep; simp at hStep
     cases hUnmapPage : root₀.unmapPage vaddr with
     | none => rw [hUnmapPage] at hStep; simp at hStep
@@ -1120,7 +1084,7 @@ theorem vspaceMapPage_resolveAsidRoot_isSome
   | none => rw [hRes] at hStep; simp at hStep
   | some val =>
     obtain ⟨rootId₀, root₀⟩ := val
-    have ⟨hAsidTbl, hObjRoot, hRootAsidEq⟩ := resolveAsidRoot_some_facts st asid rootId₀ root₀ hRes
+    have ⟨hAsidTbl, hObjRoot, hRootAsidEq⟩ := resolveAsidRoot_some_implies_obj st asid rootId₀ root₀ hRes
     rw [hRes] at hStep; simp at hStep
     split at hStep
     · simp at hStep

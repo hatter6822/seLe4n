@@ -2330,27 +2330,6 @@ theorem declassifyObjectFromCore_preserves_trailActors
   · rcases List.mem_singleton.mp hNew with rfl
     rfl
 
-/-- WS-SM SM9.A.3 (PR #870 round 3, **the capstone aligning the audit view with
-the projection**): a visible entry's target object is one whose **own domain
-flows to the reader** — the same condition `capTargetObservable` applies before
-revealing an object identity in the projected state.
-
-This is the "structurally establish every exported field is classified by a
-dominated domain" closure: an audit reader can never use the trail to recover an
-object identity its own projection redacts.
-
-**WS-SM SM9.C.1 — now unconditional.**  Round 3 derived it from the destination
-conjunct plus the producer invariant `dstDomain = objectDomainOf targetObject`,
-which the declassified signal's second hop falsified until `v0.37.37` deleted
-it.  The object-identity conjunct is in the filter itself, so
-the capstone needs no hypothesis about the trail at all — a strengthening, and
-the reason the retired invariant is not merely weakened but replaced. -/
-theorem auditVisibleEntry_target_domain_flows (ctx : GenericLabelingContext)
-    (reader : SecurityDomain) (log : DeclassificationAuditLog)
-    {e : DeclassificationEvent} (h : e ∈ auditLogVisibleTo ctx reader log) :
-    ctx.policy.canFlow (ctx.objectDomainOf e.targetObject) reader = true :=
-  auditLogVisibleTo_cleared_target ctx reader log h
-
 /-- WS-SM SM9.A.3 (**the practically satisfiable dominance obligation**): the
 configured monitor clearance dominates every domain the *labeling* can assign to
 a subject.
@@ -2834,31 +2813,6 @@ theorem auditOccupancy_alphabet_bounded (st : SystemState)
   unfold auditLogBounded at hBounded
   omega
 
-/-- PR #870 round 7 (CC-8, **the receiver's read**): at a full trail, a
-policy-authorized declassification with a resolved subject and a present
-target is refused with `.auditLogCapacityExceeded` — the outcome through which
-an authorized declassifier observes occupancy.  The forward half of the flip
-witness below. -/
-theorem declassify_capacity_refusal_of_full
-    (ctx : GenericLabelingContext) (declPolicy : DeclassificationPolicy)
-    (c : CoreId) (targetId : SeLe4n.ObjId) (st : SystemState)
-    (tid : SeLe4n.ThreadId) (ty : SeLe4n.Model.KernelObjectType)
-    (hCur : st.scheduler.currentOnCore c = some tid)
-    (hType : st.getObjectType? targetId = some ty)
-    (hDec : declassificationDecision ctx declPolicy (ctx.threadDomainOf tid)
-      (ctx.objectDomainOf targetId) = .ok ())
-    (hFull : maxDeclassificationAuditEntries ≤ st.declassificationAuditLog.length) :
-    declassifyObjectFromCore ctx declPolicy c targetId st
-      = .error .auditLogCapacityExceeded := by
-  rw [declassifyObjectFromCore_eq_onCore ctx declPolicy c targetId st tid ty hCur hType]
-  unfold authorizeDeclassificationOnCore
-  rw [hDec]
-  have hNone : recordDeclassificationChecked st.declassificationAudit
-      (declassifyStoreEvent c (declassificationActorOf ctx tid) (ctx.threadDomainOf tid) (ctx.objectDomainOf targetId)
-        targetId st) = none :=
-    recordDeclassificationChecked_eq_none _ _ hFull
-  rw [hNone]
-
 /-- PR #870 round 7 (CC-8, **the flip witness**): a monitor's drain changes a
 lower subject's declassification outcome.
 
@@ -2905,7 +2859,7 @@ theorem auditDrain_flips_declassify_outcome
       obtain ⟨-, -, hDec⟩ := authorizeDeclassificationOnCore_frame ctx declPolicy cObs
         (declassificationActorOf ctx tid) (ctx.threadDomainOf tid) (ctx.objectDomainOf targetId)
         targetId st' st'' hOk
-      exact declassify_capacity_refusal_of_full ctx declPolicy cObs targetId st tid ty
+      exact declassifyObjectFromCore_audit_log_full ctx declPolicy cObs targetId st tid ty
         hCur hType hDec hFull
 
 -- ============================================================================
@@ -3782,22 +3736,5 @@ theorem auditReadFromCore_bracketed_detects_drain_u64 (ctx : GenericLabelingCont
     hReader₂ hStep₂
   exact auditRead_bracketed_detects_drain ctx monitorClearance reader st₁ st₂
     hBounded₁ hBounded₂ (by rw [hv₁, hv₂, hEq])
-
-/-- WS-SM SM9.B.10: **the ledger's reads reach only the deployment's monitor**,
-at the live entry point.
-
-The entry refuses every non-monitor before any sub-operation runs (PR #870
-round 6), so the ledger's model-level gate and the live gate agree — the ledger
-never had a partial-reader class to lose.  Stated so a cut that re-admits
-partial readers to the live entry has to confront the ledger's own eviction
-channel rather than inheriting an exemption. -/
-theorem refusalRead_requires_monitor_at_entry (ctx : GenericLabelingContext)
-    (m : SecurityDomain) (c : CoreId) (op : AuditReadOp) (st : SystemState)
-    (reader : SecurityDomain)
-    (hReader : auditReaderDomain ctx st c = some reader)
-    (hPartial : auditMonitorAuthorized ctx (some m) reader = false) :
-    auditReadFromCore ctx (some m) c op st = .error .illegalAuthority :=
-  auditReadFromCore_partial_reader_denied ctx m c op st reader hReader hPartial
-
 
 end SeLe4n.Kernel

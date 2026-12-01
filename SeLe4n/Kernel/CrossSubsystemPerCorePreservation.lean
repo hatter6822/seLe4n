@@ -333,7 +333,7 @@ theorem timerTick_preserves_schedContextRunQueueConsistent_smp
     (hNonBootIdle : ∀ c, c ≠ bootCoreId → (st'.scheduler.runQueueOnCore c).toList = []) :
     ∀ c : CoreId, schedContextRunQueueConsistent_perCore st' c :=
   schedContextRunQueueConsistent_smp_of_singleCore_and_idle
-    (timerTick_preserves_schedContextRunQueueConsistent st st' hRunnable hObjects hInv)
+    (schedContextRunQueueConsistent_frame st st' hRunnable hObjects hInv)
     hNonBootIdle
 
 end SeLe4n.Kernel

@@ -2941,7 +2941,7 @@ theorem storeObject_inserted_object_lookup (st : SystemState)
   intro result hRun
   unfold storeObject at hRun
   cases hRun
-  exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self st.objects id obj
+  exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects id obj
     hObjInv
 
 /-- WS-UC UC2: **the index ghost after a store**: a stored ID leaves it, a new ID
@@ -2961,8 +2961,8 @@ theorem storeObject_objects_isSome_of_isSome {st st' : SystemState} {id k : SeLe
   simp only [RHTable_getElem?_eq_get?] at hk ⊢
   by_cases h : (id == k) = true
   · have := eq_of_beq h; subst this
-    rw [RHTable.getElem?_insert_self _ _ _ hInv]; rfl
-  · rw [RHTable.getElem?_insert_ne _ _ _ _ h hInv]; exact hk
+    rw [RHTable.get_after_insert_eq _ _ _ hInv]; rfl
+  · rw [RHTable.get_after_insert_ne _ _ _ _ h hInv]; exact hk
 
 /-- A store over a stored key does not grow the object table. -/
 theorem storeObject_size_le_of_some {st st' : SystemState} {id : SeLe4n.ObjId}
@@ -3224,7 +3224,7 @@ theorem storeObject_objects_eq'
     (hStore : storeObject id obj st = .ok pair) :
     pair.2.objects[id]? = some obj := by
   unfold storeObject at hStore; cases hStore
-  exact RHTable.getElem?_insert_self _ _ _ hObjInv
+  exact RHTable.get_after_insert_eq _ _ _ hObjInv
 
 /-- WS-SM SM7.B: `storeObject` only touches the object store and lifecycle
 metadata — the TLB-shootdown state is framed.  Leaf lemma of the
@@ -3372,7 +3372,7 @@ theorem storeObject_objects_ne'
     pair.2.objects[oid]? = st.objects[oid]? := by
   unfold storeObject at hStore; cases hStore
   have hNeBeq : ¬((id == oid) = true) := by intro heq; exact hNe (eq_of_beq heq).symm
-  exact RHTable.getElem?_insert_ne _ _ _ _ hNeBeq hObjInv
+  exact RHTable.get_after_insert_ne _ _ _ _ hNeBeq hObjInv
 
 theorem storeObject_objects_ne
     (st st' : SystemState)
@@ -3393,7 +3393,7 @@ theorem storeObject_preserves_objects_invExt'
     (hStore : storeObject id obj st = .ok pair) :
     pair.2.objects.invExt := by
   unfold storeObject at hStore; cases hStore
-  exact RHTable_insert_preserves_invExt st.objects id obj hObjInv
+  exact RHTable.insert_preserves_invExt st.objects id obj hObjInv
 
 theorem storeObject_scheduler_eq
     (st st' : SystemState)
@@ -3857,7 +3857,7 @@ theorem storeObject_asidTable_vspaceRoot
     simp only [storeKeepsAsid, Bool.and_eq_true] at hK
     exact RHTable.get?_of_holds _ _ _ hK.2
   · rw [if_neg hK]
-    exact RHTable.getElem?_insert_self _ _ _ hAsidInv
+    exact RHTable.get_after_insert_eq _ _ _ hAsidInv
 
 /-- WS-G3: After storing a VSpaceRoot, a different ASID's table entry is unchanged
     unless it was the old root's ASID that got erased. -/
@@ -3896,16 +3896,16 @@ theorem storeObject_asidTable_vspaceRoot_ne
   cases hOld : st.objects[id]? with
   | none =>
     simp only [hOld, RHTable_getElem?_eq_get?] at hAsidInv ⊢
-    rw [RHTable.getElem?_insert_ne _ _ _ _ hNeBeq hAsidInv]
+    rw [RHTable.get_after_insert_ne _ _ _ _ hNeBeq hAsidInv]
   | some obj =>
     cases obj with
     | vspaceRoot oldRoot =>
       simp only [hOld, RHTable_getElem?_eq_get?] at hAsidInv ⊢
-      rw [RHTable.getElem?_insert_ne _ _ _ _ hNeBeq hAsidInv]
+      rw [RHTable.get_after_insert_ne _ _ _ _ hNeBeq hAsidInv]
     | tcb _ | cnode _ | endpoint _ | notification _ | untyped _
     | schedContext _ | reply _ | frame _ | pageTable _ =>
       simp only [hOld, RHTable_getElem?_eq_get?] at hAsidInv ⊢
-      rw [RHTable.getElem?_insert_ne _ _ _ _ hNeBeq hAsidInv]
+      rw [RHTable.get_after_insert_ne _ _ _ _ hNeBeq hAsidInv]
 
 /-- WS-G3: After storing a non-VSpaceRoot, the ASID table only changes if the old
     object was a VSpaceRoot (in which case the old ASID is erased). -/
@@ -3966,7 +3966,7 @@ theorem storeObject_preserves_objectIndexSetComplete
     · exact RHSet.contains_insert_self st.objectIndexSet id hObjSetInv
   · have hO : st.objects[oid]? ≠ none := by
       rwa [show (st.objects.insert id obj)[oid]? = st.objects[oid]? from
-        RHTable.getElem?_insert_ne st.objects id oid obj hEq hObjInv] at hNe
+        RHTable.get_after_insert_ne st.objects id oid obj hEq hObjInv] at hNe
     split
     · exact hComplete oid hO
     · rw [RHSet.contains_insert_ne st.objectIndexSet id oid hEq hObjSetInv]
@@ -4003,7 +4003,7 @@ theorem storeObject_updates_objectTypeMeta
     | some o =>
       rw [hO] at hK
       rw [hKind o hO]; simpa using hK
-  · simp only [RHTable_getElem?_eq_get?]; rw [RHTable.getElem?_insert_self _ _ _ hObjTypesInv]
+  · simp only [RHTable_getElem?_eq_get?]; rw [RHTable.get_after_insert_eq _ _ _ hObjTypesInv]
 
 namespace SystemState
 
@@ -6609,7 +6609,7 @@ theorem SystemState.serviceRegistry_getElem?_insert_ne {st st' : SystemState}
     st'.serviceRegistry[sid]? = st.serviceRegistry[sid]? := by
   rw [SystemState.serviceRegistry_getElem?, SystemState.serviceRegistry_getElem?, hO]
   simp only [RHTable_getElem?_eq_get?]
-  rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne st.objects _ _ _
+  rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects _ _ _
     (fun hb => h (eq_of_beq hb)) hInv]
 
 /-- **An endpoint written into the store answers the registry at its own id**
@@ -6624,7 +6624,7 @@ theorem SystemState.serviceRegistry_getElem?_insert_endpoint {st st' : SystemSta
     | some (.endpoint ep) => if ep.serviceRegistered then some (ep.service.registrationAt e) else none
     | _ => none) = _
   simp only [RHTable_getElem?_eq_get?]
-  rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self st.objects _ _ hInv]
+  rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects _ _ hInv]
 
 
 theorem storeObject_preserves_objectTypeMetadataConsistent
@@ -6649,14 +6649,14 @@ theorem storeObject_preserves_objectTypeMetadataConsistent
   · subst hEq
     rw [hU]
     simp only [RHTable_getElem?_eq_get?]
-    rw [RHTable.getElem?_insert_self _ _ _ hObjInv]; simp
+    rw [RHTable.get_after_insert_eq _ _ _ hObjInv]; simp
   · have h1 : ¬((oid == oid') = true) := by intro heq; exact hEq (eq_of_beq heq).symm
     rw [hT]
     simp only [RHTable_getElem?_eq_get?]
-    rw [RHTable.getElem?_insert_ne _ _ _ _ h1 hObjInv]
+    rw [RHTable.get_after_insert_ne _ _ _ _ h1 hObjInv]
     split
     · simpa [RHTable_getElem?_eq_get?] using hConsistent oid'
-    · rw [RHTable.getElem?_insert_ne _ _ _ _ h1 hObjTypesInv]
+    · rw [RHTable.get_after_insert_ne _ _ _ _ h1 hObjTypesInv]
       simpa [RHTable_getElem?_eq_get?] using hConsistent oid'
 
 -- ============================================================================
@@ -6830,8 +6830,8 @@ theorem storeObject_preserves_objectIndexLive
   simp only [RHTable_getElem?_eq_get?]
   by_cases hEq : (oid == id) = true
   · have : oid = id := eq_of_beq hEq; subst this
-    rw [RHTable.getElem?_insert_self _ _ _ hObjInv]; simp
-  · rw [RHTable.getElem?_insert_ne _ _ _ _ hEq hObjInv]
+    rw [RHTable.get_after_insert_eq _ _ _ hObjInv]; simp
+  · rw [RHTable.get_after_insert_ne _ _ _ _ hEq hObjInv]
     have hOld : id ∈ st.objectIndex := by
       split at hMem
       · exact hMem
@@ -7123,8 +7123,8 @@ theorem storeObject_preserves_bookkeepingAgreesUnbounded
     simp only [RHTable_getElem?_eq_get?]
     by_cases hk : (id == k) = true
     · have := eq_of_beq hk; subst this
-      rw [RHTable.getElem?_insert_self _ _ _ hObjInv]; simp
-    · rw [RHTable.getElem?_insert_ne _ _ _ _ hk hObjInv]
+      rw [RHTable.get_after_insert_eq _ _ _ hObjInv]; simp
+    · rw [RHTable.get_after_insert_ne _ _ _ _ hk hObjInv]
       have : k ≠ id := fun e => hk (by rw [e]; exact beq_self_eq_true _)
       simp [this]
   refine ⟨fun k => ?_, ?_, fun k => ?_, hTypes, ?_, ?_,
@@ -7168,7 +7168,7 @@ theorem storeObject_preserves_bookkeepingAgreesUnbounded
     · exact RHSet.insert_preserves_invExtK _ _ h.indexSetInv
   · rw [storeObject_objectTypes hStore]; split
     · exact h.typesInv
-    · exact RHTable_insert_preserves_invExtK _ _ _ h.typesInv
+    · exact RHTable.insert_preserves_invExtK _ _ _ h.typesInv
 
 /-- `storeObject` keeps the bookkeeping in agreement and within its bound, for a
 store over a stored key or one with room left: a store over a stored key keeps
@@ -7212,10 +7212,10 @@ theorem SystemState.BookkeepingKept.storeObject_sameKind {st st' : SystemState} 
   simp only [RHTable_getElem?_eq_get?]
   by_cases hx : (id == x) = true
   · have := eq_of_beq hx; subst this
-    rw [RHTable.getElem?_insert_self _ _ _ hObjInv]
+    rw [RHTable.get_after_insert_eq _ _ _ hObjInv]
     simp only [RHTable_getElem?_eq_get?] at hOld
     rw [hOld]; simp [hK]
-  · rw [RHTable.getElem?_insert_ne _ _ _ _ hx hObjInv]
+  · rw [RHTable.get_after_insert_ne _ _ _ _ hx hObjInv]
 
 -- ============================================================================
 -- The in-place rewrite — a store write that carries no bookkeeping, by proof
@@ -7386,21 +7386,21 @@ theorem rewriteObject_asidTable (st : SystemState) (id : SeLe4n.ObjId) (new : Ke
 theorem rewriteObject_preserves_objects_invExt (st : SystemState) (id : SeLe4n.ObjId)
     (new : KernelObject) (h : st.rewriteAdmissible id new) (hInv : st.objects.invExt) :
     (st.rewriteObject id new h).objects.invExt :=
-  RHTable_insert_preserves_invExt st.objects id new hInv
+  RHTable.insert_preserves_invExt st.objects id new hInv
 
 theorem rewriteObject_objects_self (st : SystemState) (id : SeLe4n.ObjId) (new : KernelObject)
     (h : st.rewriteAdmissible id new) (hInv : st.objects.invExt) :
     (st.rewriteObject id new h).objects[id]? = some new := by
   unfold rewriteObject
   simp only [RHTable_getElem?_eq_get?]
-  exact RHTable.getElem?_insert_self st.objects id new hInv
+  exact RHTable.get_after_insert_eq st.objects id new hInv
 
 theorem rewriteObject_objects_ne (st : SystemState) (id k : SeLe4n.ObjId) (new : KernelObject)
     (h : st.rewriteAdmissible id new) (hNe : id ≠ k) (hInv : st.objects.invExt) :
     (st.rewriteObject id new h).objects[k]? = st.objects[k]? := by
   unfold rewriteObject
   simp only [RHTable_getElem?_eq_get?]
-  exact RHTable.getElem?_insert_ne st.objects id k new (fun hb => hNe (eq_of_beq hb)) hInv
+  exact RHTable.get_after_insert_ne st.objects id k new (fun hb => hNe (eq_of_beq hb)) hInv
 
 /-- **WS-RR RR8.16** (`v0.35.199`): **every `rewriteObject` is a
 `kindPreservingWrite`, with no side condition at all.**
@@ -8203,7 +8203,7 @@ theorem updateTcb_getTcb?_self (st : SystemState) (tid : SeLe4n.ThreadId) (f : T
   | some t =>
       rw [updateTcb_eq_of_some hT]
       simp only [getTcb?, RHTable_getElem?_eq_get?]
-      rw [RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+      rw [RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
       rfl
 
 theorem updateTcb_objects_ne (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB)
@@ -8229,7 +8229,7 @@ theorem updateTcb_objects_size (st : SystemState) (tid : SeLe4n.ThreadId) (f : T
     | some t =>
       rw [updateTcb_eq_of_some hT f, (getTcb?_eq_some_iff st tid t).mp hT]
       simp only [RHTable_getElem?_eq_get?]
-      rw [RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+      rw [RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
       simp
   · rw [updateTcb_objects_ne st tid f k hk hInv]
 
@@ -8242,10 +8242,10 @@ theorem objects_size_insert_of_present (st : SystemState) (k : SeLe4n.ObjId) (o 
   by_cases hk : (k == x) = true
   · have hk' : k = x := beq_iff_eq.mp hk
     subst hk'
-    rw [RHTable.getElem?_insert_self st.objects k _ hInv]
+    rw [RHTable.get_after_insert_eq st.objects k _ hInv]
     simp only [ne_eq, reduceCtorEq, not_false_eq_true, true_iff]
     exact h
-  · rw [RHTable.getElem?_insert_ne st.objects k x _ hk hInv]
+  · rw [RHTable.get_after_insert_ne st.objects k x _ hk hInv]
 
 theorem updateTcb_preserves_objectIndexSetComplete (st : SystemState) (tid : SeLe4n.ThreadId)
     (f : TCB → TCB) (hInv : st.objects.invExt) (hC : objectIndexSetComplete st) :
@@ -8596,7 +8596,7 @@ theorem updateSchedContext_getSchedContext?_self (st : SystemState)
   | some sc =>
       rw [updateSchedContext_eq_of_some hS]
       simp only [getSchedContext?, RHTable_getElem?_eq_get?]
-      rw [RHTable.getElem?_insert_self st.objects scId.toObjId _ hInv]
+      rw [RHTable.get_after_insert_eq st.objects scId.toObjId _ hInv]
       rfl
 
 -- ----------------------------------------------------------------------------

@@ -132,7 +132,7 @@ theorem updatePipBoostOnCore_getTcb?_pipBoost (st : SystemState) (c : CoreId) (t
     refine ⟨{ tcb with pipBoostCode := SeLe4n.Priority.optCode (computeMaxWaiterPriority st tid) }, ?_,
       SeLe4n.Priority.ofOptCode_optCode _⟩
     rw [SystemState.getTcb?_eq_some_iff]
-    exact RHTable_get?_insert_self st.objects tid.toObjId
+    exact RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId
       (.tcb { tcb with pipBoostCode := SeLe4n.Priority.optCode (computeMaxWaiterPriority st tid) }) hInv
 
 -- ============================================================================
@@ -383,14 +383,6 @@ theorem propagatePipChainCrossCore_head_sgi_remote (st : SystemState) (tid : Thr
 -- §5  SM5.F.5 / SM5.F.6 — restoreToReadyOnCore / restoreToReadyWithWake
 -- ============================================================================
 
-/-- WS-SM SM5.F.5 (helper): `restoreToReady` preserves the object-store invariant
-(it `insert`s a single TCB with cleared IPC fields). -/
-theorem restoreToReady_objects_invExt (st : SystemState) (tid : ThreadId)
-    (hInv : st.objects.invExt) :
-    (restoreToReady st tid).objects.invExt := by
-  unfold restoreToReady restoreToReadyStaging
-  exact SystemState.updateTcb_preserves_objects_invExt _ _ _ hInv
-
 /-- WS-SM SM5.F.5: `restoreToReadyOnCore` preserves the object-store invariant —
 each of the three steps (restore IPC clear, pipBoost recompute insert, per-core
 enqueue) is an `invExt`-preserving `RHTable.insert` (or identity). -/
@@ -401,7 +393,7 @@ theorem restoreToReadyOnCore_preserves_objects_invExt (st : SystemState) (c : Co
   apply enqueueRunnableOnCore_preserves_objects_invExt
   unfold restoreToReadyMidState
   exact SystemState.updateTcb_preserves_objects_invExt _ _ _
-    (restoreToReady_objects_invExt st tid hInv)
+    (Lifecycle.Suspend.restoreToReady_invExt st tid hInv)
 
 /-- WS-SM SM5.F.5 (frame): `restoreToReadyOnCore` on core `c` never writes any
 core's `current` slot — the restore + pipBoost recompute touch only objects, the
@@ -519,7 +511,7 @@ theorem resumeWakeMidState_objects_invExt (st : SystemState) (tid : ThreadId)
   rw [markKeyChangeFrom_objects]
   unfold resumeReadyMidState
   exact SystemState.updateTcb_preserves_objects_invExt _ _ _
-    (restoreToReady_objects_invExt st tid hInv)
+    (Lifecycle.Suspend.restoreToReady_invExt st tid hInv)
 
 /-- WS-ZA ZA6.33: the gate's state reads every thread as the ready mid-state does. -/
 theorem resumeWakeMidState_getTcb? (st : SystemState) (tid : ThreadId)
@@ -528,7 +520,7 @@ theorem resumeWakeMidState_getTcb? (st : SystemState) (tid : ThreadId)
   have hK : (markKeyChangeFrom st (resumeReadyMidState st tid) tid).objects.invExt := by
     rw [markKeyChangeFrom_objects]; unfold resumeReadyMidState
     exact SystemState.updateTcb_preserves_objects_invExt _ _ _
-      (restoreToReady_objects_invExt st tid hInv)
+      (Lifecycle.Suspend.restoreToReady_invExt st tid hInv)
   rw [resumeWakeMidState, Lifecycle.Suspend.resumeContext_getTcb? _ _ _ hK]
   exact SystemState.getTcb?_congr_at (by rw [markKeyChangeFrom_objects])
 
@@ -694,16 +686,6 @@ theorem updatePipBoostOnCore_getTcb?_cpuAffinity (st : SystemState) (c : CoreId)
   obtain ⟨p, t', h', hE⟩ := updatePipBoostOnCore_objects_at st c tid tcb hTcb hInv
   exact ⟨t', h', TCB.proj_eq_of_withoutRunLinks_eq TCB.cpuAffinity hE⟩
 
-/-- WS-SM SM5.F.4 (cpuAffinity-stability / home-core stability): a PIP boost
-preserves *every* thread's home core (`determineTargetCore`).  `determineTargetCore`
-reads only `cpuAffinity`, which the boost never changes — so the cross-core chain
-walk's home-core decisions are stable as the boosts accumulate.  This is the
-invariant the single-core bridge and the deadlock-freedom argument rest on. -/
-theorem updatePipBoostOnCore_preserves_determineTargetCore (st : SystemState) (c : CoreId)
-    (tid t : ThreadId) (hInv : st.objects.invExt) :
-    determineTargetCore (updatePipBoostOnCore st c tid) t = determineTargetCore st t :=
-  updatePipBoostOnCore_determineTargetCore st c tid t hInv
-
 /-- WS-SM SM5.F.3 (plan §3.6, post-boost dominance): after a cross-core PIP boost,
 the boosted holder's effective priority bounds *every* core's pre-state waiter slice
 — premise-free (it does not assume PIP-consistency; the boost *establishes* it).
@@ -795,30 +777,6 @@ theorem propagatePipChainCrossCore_sgis_all_reschedule (st : SystemState) (tid :
         · rw [hHead]; exact hsk
         · exact ih (pipBoostWithWake st tid ec).1 nextServer p hTail
 
-/-- WS-SM SM5.F.4 (bounded emission, SM5.C.11 latency parity): the chain SGI list has
-length ≤ fuel — one SGI per visited link at most, never an SGI storm. -/
-theorem propagatePipChainCrossCore_sgi_length_le_fuel (st : SystemState) (tid : ThreadId)
-    (ec : CoreId) (fuel : Nat) :
-    (propagatePipChainCrossCore st tid ec fuel).2.length ≤ fuel := by
-  induction fuel generalizing st tid with
-  | zero => simp [propagatePipChainCrossCore]
-  | succ n ih =>
-    rw [propagatePipChainCrossCore_step]
-    cases hsgi : (pipBoostWithWake st tid ec).2 with
-    | none =>
-      cases hbs : blockingServer st tid with
-      | none => simp [hsgi]
-      | some nextServer =>
-        simp only [hsgi]
-        exact Nat.le_trans (by simpa using ih (pipBoostWithWake st tid ec).1 nextServer)
-          (Nat.le_succ n)
-    | some s =>
-      cases hbs : blockingServer st tid with
-      | none => simp only [hsgi]; exact Nat.succ_le_succ (Nat.zero_le n)
-      | some nextServer =>
-        simp only [hsgi, List.singleton_append, List.length_cons]
-        exact Nat.succ_le_succ (ih (pipBoostWithWake st tid ec).1 nextServer)
-
 /-- WS-SM SM5.F.4 (depth-2 completeness witness): when the chain continues past the
 head (`blockingServer st tid = some nextServer`) and the *second* link's boost is
 remote and material, the second link's `.reschedule` SGI is in the root list —
@@ -869,7 +827,7 @@ theorem propagatePipChainCrossCore_singleCore_no_sgis (st : SystemState) (tid : 
       pipBoostWithWake_preserves_objects_invExt st tid bootCoreId hInv
     have hStBoot : ∀ t, determineTargetCore (pipBoostWithWake st tid bootCoreId).1 t = bootCoreId := by
       intro t
-      rw [pipBoostWithWake_state, updatePipBoostOnCore_preserves_determineTargetCore st _ tid t hInv]
+      rw [pipBoostWithWake_state, updatePipBoostOnCore_determineTargetCore st _ tid t hInv]
       exact hAllBoot t
     cases hbs : blockingServer st tid with
     | none => simp [hHeadNone]
@@ -900,7 +858,7 @@ theorem propagatePipChainCrossCoreState_singleCore_eq_propagate (st : SystemStat
     have hStBoot : ∀ t, determineTargetCore (updatePipBoost st tid) t = bootCoreId := by
       intro t
       rw [updatePipBoost_eq_updatePipBoostOnCore_bootCore,
-          updatePipBoostOnCore_preserves_determineTargetCore st bootCoreId tid t hInv]
+          updatePipBoostOnCore_determineTargetCore st bootCoreId tid t hInv]
       exact hAllBoot t
     rw [hSt']
     cases hbs : blockingServer st tid with
@@ -921,36 +879,6 @@ theorem propagatePipChainCrossCoreState_singleCore_eq_propagate (st : SystemStat
 -- the verified `wakeOrdering_*` memory-model results rather than re-deriving them —
 -- the events differ only in *meaning* (`loc`/`v` carry the pipBoost bucket rather than
 -- the run-queue insertion), which the parameters and docstrings record.
-
-/-- WS-SM SM5.F.4 (memory-model synchronizes-with): the boosting core's release-store
-of the holder's new run-queue bucket **synchronizes-with** the home core's acquire-load
-when it services the `.reschedule` SGI — the ARM ARM B2.3.7 release/acquire edge the
-`dsb ish`-before-`GICD_SGIR` discipline (SM1.F.8) establishes for the cross-core PIP
-boost.  Lifts `wakeOrdering_synchronizesWith` (same trace shape). -/
-theorem pipBoostOrdering_synchronizesWith (boostCore homeCore : SeLe4n.Kernel.Concurrency.CoreId)
-    (loc : SeLe4n.Kernel.Concurrency.AtomicLocation) (v : Nat) :
-    SeLe4n.Kernel.Concurrency.synchronizesWith
-      (SeLe4n.Kernel.Concurrency.wakeOrderingTrace boostCore homeCore loc v)
-      (SeLe4n.Kernel.Concurrency.wakeReleaseEvent boostCore loc v)
-      (SeLe4n.Kernel.Concurrency.wakeAcquireEvent homeCore loc v) :=
-  SeLe4n.Kernel.Concurrency.wakeOrdering_synchronizesWith boostCore homeCore loc v
-
-/-- WS-SM SM5.F.4 (memory-model headline HB): the cross-core PIP boost's run-queue
-publication **happens-before** the home core observes it on the `.reschedule` SGI.
-
-In the verified operational memory model, the boosting core's release of the holder's
-new effective-priority bucket happens-before the home core's acquire of it — so when
-the home core services the SGI and re-runs `handleRescheduleSgiOnCore`, the boosted
-holder's raised priority is *guaranteed visible* in its run queue.  This is the
-machine-checked statement of the boost's BKL ordering ("emit the SGI after the boost
-is visible"), the PIP-boost analogue of `wakeOrdering_happensBefore`. -/
-theorem pipBoostOrdering_happensBefore (boostCore homeCore : SeLe4n.Kernel.Concurrency.CoreId)
-    (loc : SeLe4n.Kernel.Concurrency.AtomicLocation) (v : Nat) :
-    SeLe4n.Kernel.Concurrency.happensBefore
-      (SeLe4n.Kernel.Concurrency.wakeOrderingTrace boostCore homeCore loc v)
-      (SeLe4n.Kernel.Concurrency.wakeReleaseEvent boostCore loc v)
-      (SeLe4n.Kernel.Concurrency.wakeAcquireEvent homeCore loc v) :=
-  SeLe4n.Kernel.Concurrency.wakeOrdering_happensBefore boostCore homeCore loc v
 
 -- ============================================================================
 -- §10  SM5.F.9 — priorityInheritance_perCore_witness_full (with decomposition)
@@ -996,7 +924,7 @@ the run-queue enqueue. -/
 theorem resumeReadyMidState_getTcb?_restart (st : SystemState) (tid : ThreadId) (tcb : TCB)
     (hGet : st.getTcb? tid = some tcb) (hInv : st.objects.invExt) :
     ∃ tm, (resumeReadyMidState st tid).getTcb? tid = some tm ∧ tm.threadState = .Restart := by
-  have hst1Inv : (restoreToReady st tid).objects.invExt := restoreToReady_objects_invExt st tid hInv
+  have hst1Inv : (restoreToReady st tid).objects.invExt := Lifecycle.Suspend.restoreToReady_invExt st tid hInv
   have hst1 : (restoreToReady st tid).getTcb? tid
       = some tcb.restoredToReady := by
     unfold restoreToReady restoreToReadyStaging
@@ -1012,7 +940,7 @@ theorem resumeReadyMidState_getTcb?_affinity (st : SystemState) (tid : ThreadId)
     (hGet : st.getTcb? tid = some tcb) (hInv : st.objects.invExt) :
     ∃ tm, (resumeReadyMidState st tid).getTcb? tid = some tm ∧
       tm.cpuAffinity = tcb.cpuAffinity := by
-  have hst1Inv : (restoreToReady st tid).objects.invExt := restoreToReady_objects_invExt st tid hInv
+  have hst1Inv : (restoreToReady st tid).objects.invExt := Lifecycle.Suspend.restoreToReady_invExt st tid hInv
   have hst1 : (restoreToReady st tid).getTcb? tid
       = some tcb.restoredToReady := by
     unfold restoreToReady restoreToReadyStaging
@@ -1021,15 +949,6 @@ theorem resumeReadyMidState_getTcb?_affinity (st : SystemState) (tid : ThreadId)
   simp only [resumeReadyMidState]
   rw [SystemState.updateTcb_getTcb?_self _ _ _ hst1Inv, hst1]
   exact ⟨_, rfl, rfl⟩
-
-/-- WS-SM SM5.F.6 (helper): the resume "ready mid-state" preserves the object-store
-invariant (`restoreToReady` then a single TCB `insert`). -/
-theorem resumeReadyMidState_objects_invExt (st : SystemState) (tid : ThreadId)
-    (hInv : st.objects.invExt) :
-    (resumeReadyMidState st tid).objects.invExt := by
-  have hst1Inv : (restoreToReady st tid).objects.invExt := restoreToReady_objects_invExt st tid hInv
-  unfold resumeReadyMidState
-  exact SystemState.updateTcb_preserves_objects_invExt _ _ _ hst1Inv
 
 /-- WS-SM SM5.F.6 (helper, PR #811 P2-5): the resume "ready mid-state" leaves the
 scheduler untouched — `restoreToReady` and the single TCB `insert` write only the
@@ -2374,8 +2293,8 @@ theorem pipChainWriteSet_congr (ec : CoreId) : ∀ (n : Nat) (a b : SystemState)
           (pipBoostWithWake_preserves_objects_invExt a s ec ha)
           (pipBoostWithWake_preserves_objects_invExt b s ec hb) (fun t => ?_) (fun t => ?_)
         · rw [pipBoostWithWake_state, pipBoostWithWake_state,
-            updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ ha,
-            updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ hb, hHome]
+            updatePipBoostOnCore_determineTargetCore _ _ _ _ ha,
+            updatePipBoostOnCore_determineTargetCore _ _ _ _ hb, hHome]
         · rw [pipBoostWithWake_state, pipBoostWithWake_state,
             updatePipBoostOnCore_preserves_blockingServer _ _ _ ha,
             updatePipBoostOnCore_preserves_blockingServer _ _ _ hb, hEdge]
@@ -2392,12 +2311,12 @@ theorem propagatePipChainCrossCore_determineTargetCore (ec : CoreId) :
       cases blockingServer st s with
       | none =>
         simp only []
-        rw [pipBoostWithWake_state, updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ h]
+        rw [pipBoostWithWake_state, updatePipBoostOnCore_determineTargetCore _ _ _ _ h]
       | some next =>
         simp only []
         rw [propagatePipChainCrossCore_determineTargetCore ec n _ next
           (pipBoostWithWake_preserves_objects_invExt st s ec h) t, pipBoostWithWake_state,
-          updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ h]
+          updatePipBoostOnCore_determineTargetCore _ _ _ _ h]
 
 /-- WS-ZA ZA6.4: the waiter-side re-walk moves no home core. -/
 theorem repropagateFromWaiter_determineTargetCore (st : SystemState) (tid : ThreadId)
@@ -2448,8 +2367,8 @@ theorem pipChainWriteSet_mem_of_homeOverride (c ec ec' : CoreId) :
             (pipBoostWithWake_preserves_objects_invExt b s ec' hb)
             (fun t => by
               rw [pipBoostWithWake_state, pipBoostWithWake_state,
-                updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ ha,
-                updatePipBoostOnCore_preserves_determineTargetCore _ _ _ _ hb]
+                updatePipBoostOnCore_determineTargetCore _ _ _ _ ha,
+                updatePipBoostOnCore_determineTargetCore _ _ _ _ hb]
               exact hHome t)
             (fun t => by
               rw [pipBoostWithWake_state, pipBoostWithWake_state,

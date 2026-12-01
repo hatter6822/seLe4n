@@ -140,15 +140,15 @@ theorem insert {k : SeLe4n.ObjId} {obj pre : KernelObject}
     (hSlots : obj.tcbSlots = pre.tcbSlots := by rfl)
     (hMapping : obj.mappingView = pre.mappingView := by rfl)
     (hG : ghostsKept st' st := by ghosts_kept) : MappingStage st st' :=
-  of_mappingFactsKept (fun h => hO ▸ RHTable_insert_preserves_invExt st.objects k obj h)
+  of_mappingFactsKept (fun h => hO ▸ Kernel.RobinHood.RHTable.insert_preserves_invExt st.objects k obj h)
     (fun h j => by
       rw [hO]; simp only [RHTable_getElem?_eq_get?]
       by_cases hj : k = j
       · subst hj
-        refine .inr ⟨pre, obj, ?_, SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self st.objects k obj h,
+        refine .inr ⟨pre, obj, ?_, SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects k obj h,
           hKind, hNotCnode, hSlots, hMapping⟩
         rw [← RHTable_getElem?_eq_get?]; exact hPre
-      · exact .inl (SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne st.objects k j obj
+      · exact .inl (SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects k j obj
           (fun hb => hj (eq_of_beq hb)) h)) hG
 
 /-- A witnessed in-place rewrite (`rewriteObject`: same kind, never a CNode)

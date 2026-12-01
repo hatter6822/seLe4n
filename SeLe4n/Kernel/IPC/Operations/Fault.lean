@@ -372,20 +372,6 @@ theorem faultAbandon_scheduler_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
   unfold faultAbandon
   exact SystemState.updateTcb_scheduler _ _ _
 
-/-- `removeRunnable` writes the boot core's run-queue slot to `remove tid`. -/
-@[simp] theorem removeRunnable_runQueueOnCore_self (st : SystemState)
-    (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).scheduler.runQueueOnCore bootCoreId
-      = (st.scheduler.runQueueOnCore bootCoreId).remove tid := by
-  simp [removeRunnable]
-
-/-- `removeRunnable` clears the boot core's current slot when it held `tid`. -/
-theorem removeRunnable_currentOnCore_self (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).scheduler.currentOnCore bootCoreId
-      = if st.scheduler.currentOnCore bootCoreId = some tid then none
-        else st.scheduler.currentOnCore bootCoreId := by
-  simp [removeRunnable]
-
 /-- WS-RR RR4.9: **the suspended thread is out of the run queue and is not
 current** — the half that makes "cannot re-execute the faulting instruction"
 a fact rather than an intention.  Together with `faultSuspend_threadState`
@@ -395,9 +381,9 @@ theorem faultSuspend_not_runnable (st : SystemState) (tid : SeLe4n.ThreadId) :
     (faultSuspend st tid).scheduler.currentOnCore bootCoreId ≠ some tid := by
   rw [faultSuspend_scheduler_eq]
   refine ⟨?_, ?_⟩
-  · rw [removeRunnable_runQueueOnCore_self]
+  · rw [removeRunnable_runQueueOnCore]
     exact RunQueue.not_mem_remove_self _ tid
-  · rw [removeRunnable_currentOnCore_self]
+  · rw [removeRunnable_scheduler_current]
     split
     · simp
     · assumption
@@ -409,9 +395,9 @@ theorem faultAbandon_not_runnable (st : SystemState) (tid : SeLe4n.ThreadId) :
     (faultAbandon st tid).scheduler.currentOnCore bootCoreId ≠ some tid := by
   rw [faultAbandon_scheduler_eq]
   refine ⟨?_, ?_⟩
-  · rw [removeRunnable_runQueueOnCore_self]
+  · rw [removeRunnable_runQueueOnCore]
     exact RunQueue.not_mem_remove_self _ tid
-  · rw [removeRunnable_currentOnCore_self]
+  · rw [removeRunnable_scheduler_current]
     split
     · simp
     · assumption

@@ -4,6 +4,7 @@ Released under GPL-3.0-or-later license as described in the file LICENSE.
 -/
 import SeLe4n.Kernel.IPC.Invariant.RunQueueAgreement.CurrentNotResidentElsewhere
 import SeLe4n.Kernel.Architecture.TrapFrameSaveInvariant
+import SeLe4n.Kernel.ContextLenders.Entry
 
 /-!
 # The executing core's bank is its current thread's context after the settle
@@ -292,16 +293,6 @@ theorem writeFpContextToTcb_registerContext_back (st : SystemState) (o : SeLe4n.
   updateTcb_registerContext_back st o (fun t => { t with fpContext := ctx }) hInv (fun _ => rfl)
     tid tcb' h
 
-/-- The FP/SIMD switch keeps the store's table invariant. -/
-theorem fpAccessOnCore_preserves_objects_invExt (st : SystemState) (c : CoreId)
-    (live : Option FpContext) (hInv : st.objects.invExt) :
-    (Architecture.fpAccessOnCore st c live).2.objects.invExt := by
-  unfold Architecture.fpAccessOnCore
-  repeat' split
-  all_goals first
-    | exact hInv
-    | exact SystemState.updateTcb_preserves_objects_invExt _ _ _ hInv
-
 /-- **The FP/SIMD switch keeps the core's match**: it writes a thread's FP/SIMD
 context and the core's FP owner, never a saved register or a bank. -/
 theorem fpAccessOnCore_preserves_contextMatchesCurrentOnCore (st : SystemState) (c : CoreId)
@@ -333,7 +324,7 @@ theorem fpAccessEntryState_preserves_contextMatchesCurrentOnCore (coreId : UInt6
   have hSv := saveCapturedTrapFrame_preserves_objects_invExt st c frame hInv
   have hSc := saveCapturedTrapFrame_preserves_contextMatchesCurrentOnCore st c frame hInv h
   generalize Architecture.saveCapturedTrapFrame st c frame = S at hSv hSc
-  have hFI := fpAccessOnCore_preserves_objects_invExt S c live hSv
+  have hFI := fpAccessOnCore_invExt S c live hSv
   have hF := fpAccessOnCore_preserves_contextMatchesCurrentOnCore S c live hSv hSc
   generalize (Architecture.fpAccessOnCore S c live).2 = F at hFI hF
   have hDI := dispatchVacatedCore_preserves_objects_invExt c F hFI

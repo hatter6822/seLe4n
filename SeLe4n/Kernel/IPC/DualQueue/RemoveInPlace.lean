@@ -120,15 +120,6 @@ building neither the queue record nor any `some` to compare. -/
     | .endpointHead => headCode == tid.val + 1 && tcb.queuePrevCode == 0
     | .tcbNext p => !(headCode == tid.val + 1) && tcb.queuePrevCode == p.val + 1
 
-/-- A code is a thread's exactly when it decodes to that thread. -/
-theorem ofOptCode_eq_some_iff (c : Nat) (t : SeLe4n.ThreadId) :
-    SeLe4n.ThreadId.ofOptCode c = some t ↔ c = t.val + 1 := by
-  cases c with
-  | zero => simp [SeLe4n.ThreadId.ofOptCode]
-  | succ k =>
-    cases t with
-    | mk v => simp [SeLe4n.ThreadId.ofOptCode]
-
 theorem dualQueueRemovalEnabled_ofCodes (headCode tailCode : Nat) (tid : SeLe4n.ThreadId)
     (tcb : TCB) (pprev : QueuePPrev) :
     dualQueueRemovalEnabled (IntrusiveQueue.mk (SeLe4n.ThreadId.ofOptCode headCode)
@@ -140,7 +131,7 @@ theorem dualQueueRemovalEnabled_ofCodes (headCode tailCode : Nat) (tid : SeLe4n.
       decide (SeLe4n.ThreadId.ofOptCode c = some t) = (c == t.val + 1) := by
     intro c t
     rw [Bool.eq_iff_iff, decide_eq_true_iff, beq_iff_eq]
-    exact ofOptCode_eq_some_iff c t
+    exact ThreadId.ofOptCode_eq_some_iff c t
   unfold dualQueueRemovalEnabled dualQueueRemovalGuard queueTailPairAgrees queueBoundariesEmpty
     dualQueueRemovalEnabledCode
   simp only [hN, TCB.queueNext, TCB.queuePrev]
@@ -185,7 +176,7 @@ codes, so the check builds no queue record and no `some`. -/
     simp only [bne, TCB.queuePrev]
     congr 1
     rw [Bool.eq_iff_iff, beq_iff_eq, beq_iff_eq]
-    exact ofOptCode_eq_some_iff _ n
+    exact ThreadId.ofOptCode_eq_some_iff _ n
   unfold queueRemoveInPlace queueRemoveInPlaceImpl
   simp only [hQ, dualQueueRemovalEnabled_ofCodes, hP]
 

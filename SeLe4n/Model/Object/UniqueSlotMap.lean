@@ -140,15 +140,15 @@ theorem get?_insert (u : UniqueSlotMap V) (k s : SeLe4n.Slot) (c : V) :
     (u.insert k c).get? s = if k = s then some c else u.get? s := by
   by_cases h : k = s
   · subst h; simp only [if_true]
-    exact RHTable.getElem?_insert_self _ _ _ u.hWF.1
+    exact RHTable.get_after_insert_eq _ _ _ u.hWF.1
   · simp only [h, if_false]
-    exact RHTable.getElem?_insert_ne _ _ _ _ (by simpa using h) u.hWF.1
+    exact RHTable.get_after_insert_ne _ _ _ _ (by simpa using h) u.hWF.1
 
 theorem get?_erase (u : UniqueSlotMap V) (k s : SeLe4n.Slot) :
     (u.erase k).get? s = if k = s then none else u.get? s := by
   by_cases h : k = s
   · subst h; simp only [if_true]
-    exact RHTable.getElem?_erase_self _ _ u.hWF.1
+    exact RHTable.get_after_erase_eq _ _ u.hWF.1
   · simp only [h, if_false]
     exact RHTable.getElem?_erase_ne_K _ _ _ (by simpa using h) u.hWF
 
@@ -200,7 +200,6 @@ end SeLe4n
 
 namespace SeLe4n.Kernel
 
-theorem uniqueSlotMap_module_ready : True := trivial
 -- Cross-reference: docs/audits/AUDIT_v0.30.11_WORKSTREAM_PLAN.md §8.3 (Track A)
 
 end SeLe4n.Kernel

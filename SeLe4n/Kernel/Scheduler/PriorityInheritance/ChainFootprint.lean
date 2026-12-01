@@ -399,7 +399,7 @@ theorem propagatePipChainCrossCore_coversWrites (s : SystemState)
               determineTargetCore (pipBoostWithWake s tid ec).1 t = determineTargetCore s t := by
             intro t
             rw [pipBoostWithWake_state]
-            exact updatePipBoostOnCore_preserves_determineTargetCore s
+            exact updatePipBoostOnCore_determineTargetCore s
               (determineTargetCore s tid) tid t hInv
           have hMemHead : tid ∈ pipChainVisited s tid (m + 1) := by
             rw [pipChainVisited_succ, hb]; exact List.mem_cons_self

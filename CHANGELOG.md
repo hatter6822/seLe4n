@@ -1,3 +1,41 @@
+## v0.37.82 — The duplicate theorem copies deleted, and the gate fails on a copy (WS-SX SX50)
+
+SX50 deletes the theorems whose elaborated type equals another theorem's up to
+bound-variable and universe names (D74, D75), repoints every referrer to the
+theorem kept, and makes the liveness gate fail on such a copy.
+
+- **Measured** at `v0.37.81`: 246 copies in 187 groups, 243 in 184 outside the
+  frozen stack (236 live copies of a live theorem, 7 unrooted), with 2,832 use
+  sites in 1,280 declarations across 274 modules; 61 copies were census
+  entries.
+- **Deleted**: 239 copies in 181 groups, each only after
+  `example : <copy type> := @<kept>` elaborated.  The kept name is the
+  better-placed one (the lower module, the proof-holder rather than an alias,
+  the public name); five theorems moved to the module their users share
+  (`Concurrency.Types`, `IPC.Invariant.Defs`) and eleven private ones were made
+  public.  2,520 use sites in 272 files repointed, the binder kinds of the kept
+  theorem honoured at each site; `simp` attributes carried to the kept
+  theorem where the copy had one.
+- **By-name consumers**: the censuses list each theorem once (54 entries
+  removed, 13 replaced); seven inventory rows that became a second
+  registration of their theorem removed with their size witnesses and the
+  SM5 manifest totals (950 to 943 entries, 769 to 762 theorems); the Tier 3
+  anchors of deleted copies repointed (5) or retired where the kept theorem is
+  anchored (7); seven liveness pins removed; two theorems a deleted copy alone
+  used rooted in `KernelGuaranteeCensus`.
+- **Gate**: `SeLe4n.Testing.TheoremLiveness.duplicateGroups` groups the
+  population by normalized type, and `duplicateFailures` fails on every copy.
+  A frozen-stack member is exempt only by name and reason in
+  `scripts/theorem_duplicate_exemptions.txt` (five, three groups), and a stale
+  exemption fails.  Witness theorems pin the equality (binder and universe
+  names ignored, a different universe level kept apart).
+- **Kept for a decision** (the gate reports them): three groups whose names a
+  consumer treats as distinct claims, `nonInterference_perCore_syscallDispatch`
+  and `_endpointReplyWithReversion` (`niStepCoverage_perCore_injective`), and
+  `rwLock_bounded_wait_write` and `rwLock_release_acquire_pairing_write`
+  (`lockPrimitives`, the Rust `LOCK_THEOREM_COUNT`).
+- The store-reader hygiene baseline re-derived over the smaller tree.
+
 ## v0.37.81 — The anchor-only theorems deleted, and every deleted claim restored (WS-SX SX49)
 
 SX49 deletes the theorems only an anchor kept (D75), then, by the owner's

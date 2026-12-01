@@ -175,7 +175,7 @@ open SeLe4n.Kernel.Concurrency
 
 -- "Sufficient idle" + SMP-preservation composition (§11):
 #check @schedulerInvariant_perCore_holds_if_idle
-#check @schedulerInvariant_perCore_idle_on_post_state
+#check @schedulerInvariant_perCore_holds_if_idle
 #check @schedulerInvariant_smp_of_bootCore_preservation
 #check @schedulerInvariant_smp_extended_of_bootCore_preservation
 

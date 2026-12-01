@@ -734,12 +734,6 @@ theorem scheduleEffectiveOnCore_preserves_replenishQueueAffinityConsistentOnCore
   · intro scId; exact scheduleEffectiveOnCore_boundThread st c st' hInv hStep scId
   · exact hCons
 
-/-- WS-SM SM5.I: the prepared phase preserves the object-store invariant. -/
-theorem timerTickOnCorePrepared_preserves_objects_invExt (st : SystemState) (c : CoreId)
-    (hInv : st.objects.invExt) : (timerTickOnCorePrepared st c).objects.invExt := by
-  simp only [timerTickOnCorePrepared]
-  exact processReplenishmentsDueOnCore_preserves_objects_invExt _ c _ hInv
-
 /-- WS-SM (PR #880 round 7): the `.reschedule` receiver decision — which the
 round-7 tick invokes for a local replenish wake — preserves replenish-queue
 affinity-consistency on every core: it frames every replenish queue and
@@ -811,7 +805,7 @@ theorem timerTickOnCore_preserves_replenishQueueAffinityConsistentOnCore (st : S
     (hCurrent : currentBoundHomedOnCore (timerTickOnCorePrepared st c) c) :
     replenishQueueAffinityConsistentOnCore (timerTickOnCore st c) c' := by
   have hPrepInv : (timerTickOnCorePrepared st c).objects.invExt :=
-    timerTickOnCorePrepared_preserves_objects_invExt st c hInv
+    timerTickOnCorePrepared_objects_invExt st c hInv
   have hPrep : replenishQueueAffinityConsistentOnCore (timerTickOnCorePrepared st c) c' :=
     timerTickOnCorePrepared_preserves_replenishQueueAffinityConsistentOnCore st c hInv hRef hCons c'
   rcases timerTickOnCore_cases st c with ⟨_, h⟩ | ⟨_, _, _, h⟩ | ⟨tid, tcb, hTcb, st3, hCur, hB, h⟩ |

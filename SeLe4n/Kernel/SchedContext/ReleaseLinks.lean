@@ -565,10 +565,10 @@ theorem ReleaseLinksAgree.insert {st st' : SystemState} {k : SeLe4n.ObjId} {o : 
     by_cases hx : x = k
     · subst hx
       have e : (st.objects.insert x o)[x]? = some o :=
-        RobinHood.RHTable.getElem?_insert_self st.objects x o hInv
+        RHTable.get_after_insert_eq st.objects x o hInv
       rw [e]; exact h c
     · have e : (st.objects.insert k o)[x]? = st.objects[x]? :=
-        RobinHood.RHTable.getElem?_insert_ne st.objects k x o
+        RHTable.get_after_insert_ne st.objects k x o
           (by intro h'; exact hx (eq_of_beq h').symm) hInv
       rw [e]
 
@@ -667,7 +667,7 @@ theorem default_releaseQueueRefined : (default : SystemState).releaseQueueRefine
     (fun c => PerCoreVector.replicate_get _ _ c)
     (fun c s => by
       have h : (default : SystemState).objects[s.toObjId]? = none := by
-        simp only [RHTable_getElem?_eq_get?]; exact RHTable_get?_empty _ _
+        simp only [RHTable_getElem?_eq_get?]; exact RHTable.getElem?_empty _ _ _
       unfold releaseQueuedOn getSchedContext?; rw [h])
 
 /-- ...in particular one that writes neither the objects nor the scheduler. -/

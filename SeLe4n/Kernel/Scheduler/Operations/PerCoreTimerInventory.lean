@@ -211,8 +211,8 @@ def perCoreTimerTheorems : List PerCoreTimerTheorem :=
       timerTickBudgetOnCore_donated_preempts .budget,
     pctt! "saveOutgoingContextOnCore_preserves_objects_invExt: context save preserves object-store invariant"
       saveOutgoingContextOnCore_preserves_objects_invExt .budget,
-    pctt! "restoreIncomingContext_objects_eq: context restore is object-neutral"
-      restoreIncomingContext_objects_eq .budget,
+    pctt! "restoreIncomingContext_objects: context restore is object-neutral"
+      restoreIncomingContext_objects .budget,
     pctt! "scheduleEffectiveOnCore_preserves_objects_invExt: SM5.D.5 reschedule preserves object-store invariant"
       scheduleEffectiveOnCore_preserves_objects_invExt .budget,
     -- ── .tick ──
@@ -261,8 +261,8 @@ def perCoreTimerTheorems : List PerCoreTimerTheorem :=
       decrementDomainTimeOnCore_preserves_queueCurrentConsistentOnCore .preservation,
     pctt! "decrementDomainTimeOnCore_preserves_runnableThreadsAreTCBsOnCore: B1: domain decrement preserves runnable-threads-are-TCBs"
       decrementDomainTimeOnCore_preserves_runnableThreadsAreTCBsOnCore .preservation,
-    pctt! "saveOutgoingContextOnCore_scheduler_eq: context save frames the scheduler"
-      saveOutgoingContextOnCore_scheduler_eq .preservation,
+    pctt! "saveOutgoingContextOnCore_scheduler: context save frames the scheduler"
+      saveOutgoingContextOnCore_scheduler .preservation,
     pctt! "saveOutgoingContextOnCore_getTcb?_isSome: context save preserves TCB-resolvability"
       saveOutgoingContextOnCore_getTcb?_isSome .preservation,
     pctt! "scheduleEffectiveOnCore_objectsAgreeOffRunLinks: reschedule object write is the context save"

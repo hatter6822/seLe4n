@@ -1155,19 +1155,19 @@ theorem ntfnLinksRewritten.updateTcb {st s : SystemState} (h : ntfnLinksRewritte
   | some t =>
     rw [SystemState.updateTcb_eq_of_some hG]
     have hT := (SystemState.getTcb?_eq_some_iff s p t).mp hG
-    refine ⟨?_, RHTable_insert_preserves_invExt _ _ _ hInv, fun k => ?_⟩
+    refine ⟨?_, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv, fun k => ?_⟩
     · generalize s.objects.insert p.toObjId (.tcb (f t)) = O
       rw [hEq]
     simp only [RHTable_getElem?_eq_get?] at hT ⊢
     by_cases hk : p.toObjId = k
     · subst hk
-      rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hInv]
+      rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hInv]
       have := hRel p.toObjId
       simp only [RHTable_getElem?_eq_get?, hT] at this
       rcases this with h | ⟨t0, t1, h0, h1, hR⟩
       · exact Or.inr ⟨t, f t, h.symm, rfl, hf t⟩
       · cases h1; exact Or.inr ⟨t0, f t, h0, rfl, (hf t).trans hR⟩
-    · rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _
+    · rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _
         (fun hb => hk (eq_of_beq hb)) hInv]
       simpa only [RHTable_getElem?_eq_get?] using hRel k
 
@@ -10727,9 +10727,6 @@ theorem ensureRunnable_onlyObjectsSchedulerDiffer (st : SystemState) (tid : SeLe
 @[simp] theorem ensureRunnable_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId) :
     (ensureRunnable st tid).objectIndex = st.objectIndex :=
   (congrArg SystemState.objectIndex (ensureRunnable_onlyObjectsSchedulerDiffer st tid) :)
-@[simp] theorem ensureRunnable_objectIndexSet (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (ensureRunnable st tid).objectIndexSet = st.objectIndexSet :=
-  (congrArg SystemState.objectIndexSet (ensureRunnable_onlyObjectsSchedulerDiffer st tid) :)
 @[simp] theorem ensureRunnable_asidTable (st : SystemState) (tid : SeLe4n.ThreadId) :
     (ensureRunnable st tid).asidTable = st.asidTable :=
   (congrArg SystemState.asidTable (ensureRunnable_onlyObjectsSchedulerDiffer st tid) :)
@@ -10772,7 +10769,7 @@ theorem ensureRunnable_objects_invExt (st : SystemState) (tid : SeLe4n.ThreadId)
     · exact hInv
 
 /-- TPI-D1: ensureRunnable preserves objectIndexSet (only modifies scheduler). -/
-theorem ensureRunnable_preserves_objectIndexSet
+@[simp] theorem ensureRunnable_preserves_objectIndexSet
     (st : SystemState) (tid : SeLe4n.ThreadId) :
     (ensureRunnable st tid).objectIndexSet = st.objectIndexSet := by
   rw [ensureRunnable_onlyObjectsSchedulerDiffer st tid]
@@ -11033,7 +11030,7 @@ theorem notificationWaitPark_badge_path_notification
               storeObject_objects_eq st pair.2 notifId (.notification newNtfn) hObjInv hStore
             have hPairObjInv : pair.2.objects.invExt := by
               unfold storeObject at hStore; cases hStore
-              exact RHTable_insert_preserves_invExt _ _ _ hObjInv
+              exact RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv
             have hNtfnPreserved : st2.objects[notifId]? = some (.notification newNtfn) :=
               storeTcbIpcState_preserves_notification pair.2 st2 waiter .ready notifId newNtfn hNtfnStored hPairObjInv hTcb
             exact ⟨newNtfn, hNtfnPreserved, rfl⟩

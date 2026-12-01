@@ -159,7 +159,7 @@ private theorem get_ne_none_of_slot_occupied
     (hSlot : t.slots[i]'(t.hSlotsLen ▸ hi) = some e) :
     t.get? e.key ≠ none := by
   intro hNone
-  have := RHTable.get_none_no_matching_entry t e.key hExt hNone i hi e hSlot
+  have := get_none_implies_absent t e.key hExt hNone i hi e hSlot
   simp [BEq.beq] at this
 
 /-- List.foldl preserves `tree.lookup slot = none` when every occupied entry

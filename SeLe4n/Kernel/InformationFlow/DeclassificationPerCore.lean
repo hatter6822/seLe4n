@@ -1572,16 +1572,6 @@ theorem liveEndpointOverride_is_not_a_declassification_basis
   simp [DeclassificationPolicy.isDeclassificationAuthorized, liftLegacyContext,
     legacyLattice_canFlow_embed, hFlow]
 
-/-- WS-SM SM8.C.6 (Rule 3, live, **the fail-closed direction**): whatever an
-override admits, the live gate still demands the global check — so a deployment
-cannot open a downgrade path by configuring one.  The contrapositive an operator
-reads: a denied global flow stays denied at every endpoint. -/
-theorem liveEndpointGate_denied_when_global_denied
-    (ctx : LabelingContext) (endpointId : SeLe4n.ObjId) (srcLabel dstLabel : SecurityLabel)
-    (hDenied : securityFlowsTo srcLabel dstLabel = false) :
-    endpointFlowGate ctx endpointId srcLabel dstLabel = false :=
-  endpointFlowGate_false_of_securityFlowsTo_false ctx endpointId srcLabel dstLabel hDenied
-
 /-- WS-SM SM8.C.6 (Rule 4 — **the core dimension is audit, not authority**):
 the state a declassification commits does not depend on which core ran it; the
 two runs differ in exactly one field of exactly one audit event.
@@ -2035,24 +2025,6 @@ theorem declassifyObjectFromCore_recorded_in_own_view
   show _ ∈ (AuditRing.toList _)
   rw [declassifyStoreTrail_toList _ _ _ _ _ _ hRoom]
   exact recordDeclassification_contains_new _ _
-
-/-- WS-SM SM8.C.9 / SM9.A.1a: the live declassification preserves the trail's
-timestamp discipline **at the mounted epoch**, so the total order holds of every
-trail a running system can produce — starting, by
-`default_declassificationTrailWellFormed`, from the empty one at boot, and
-surviving the drain SM9.A.3 adds.
-
-The staged surface for the production theorem
-`declassifyObjectFromCore_preserves_trailWellFormed`: the per-core theory's
-consumers (`declassifyRun_preserves_wellFormed` below) fold it, so it is named
-here as well as proved there. -/
-theorem declassifyObjectFromCore_preserves_wellFormed
-    (ctx : GenericLabelingContext) (declPolicy : DeclassificationPolicy)
-    (c : CoreId) (targetId : SeLe4n.ObjId) (st st' : SystemState)
-    (hWF : declassificationTrailWellFormed st = true)
-    (hStep : declassifyObjectFromCore ctx declPolicy c targetId st = .ok ((), st')) :
-    declassificationTrailWellFormed st' = true :=
-  declassifyObjectFromCore_preserves_trailWellFormed ctx declPolicy c targetId st st' hWF hStep
 
 /-- WS-SM SM8.C.5: **`authorizationBasis_perCore` at the live entry point.**  If
 every event recorded so far passes the kernel's own check, then after any live
@@ -2517,7 +2489,7 @@ theorem declassifyRun_preserves_wellFormed (ctx : GenericLabelingContext)
     | ok pair =>
       obtain ⟨u, stMid⟩ := pair
       cases u
-      exact ih stMid st' (declassifyObjectFromCore_preserves_wellFormed ctx declPolicy r.core
+      exact ih stMid st' (declassifyObjectFromCore_preserves_trailWellFormed ctx declPolicy r.core
         r.targetId st stMid hWF hRes) h
 
 /-- WS-SM SM8.C: **a run writes only the trail** — the object store, the

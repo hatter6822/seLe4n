@@ -299,18 +299,6 @@ theorem archAssumptionConsumer_distinct_6 :
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_,
           ?_, ?_, ?_, ?_, ?_⟩ <;> decide
 
-/-- **WS-SM SM0.B**: total mapping witness over 6 cases.  Replaces
-    the legacy `architecture_assumptions_index` for tier-3 surface
-    anchoring; the legacy theorem is retained for backward
-    compatibility (a 5-way `cases` covers the original 5
-    constructors and Lean's exhaustivity check forces the new 6th
-    case into a separate proof site).  The extra arm here makes
-    the 6-way variant unambiguous in surface-anchor searches. -/
-theorem architecture_assumptions_index_total_6 :
-    ∀ a : ArchAssumption, ∃ n : Lean.Name, archAssumptionConsumer a = n := by
-  intro a
-  cases a <;> exact ⟨_, rfl⟩
-
 -- ============================================================================
 -- M-08/WS-E6: Assumption consumption documentation
 -- ============================================================================

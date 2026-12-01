@@ -139,7 +139,7 @@ theorem toList_absent_of_get_none [BEq κ] [Hashable κ] [LawfulBEq κ]
   · cases h
   · -- e is in slots.toList with e.key = k
     -- This contradicts get_none_no_matching_entry
-    have hAbsent := RHTable.get_none_no_matching_entry rt k hExt hNone
+    have hAbsent := get_none_implies_absent rt k hExt hNone
     -- Find the slot index for e
     have ⟨p, hP⟩ := List.mem_iff_getElem.mp hE
     have hLen : p < rt.slots.toList.length := hP.1

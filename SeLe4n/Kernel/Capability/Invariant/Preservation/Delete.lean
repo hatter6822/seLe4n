@@ -43,16 +43,10 @@ theorem capabilityInvariantBundle.off {st : SystemState} (h : capabilityInvarian
     (gone : SlotRef → Prop) : capabilityInvariantBundleOff st gone :=
   h.offCoverage.off gone
 
-/-- A slot the tree names holds a capability. -/
-theorem cdtCompleteness.slotCapAt_ne_none {st : SystemState} (h : cdtCompleteness st)
-    {r : SlotRef} (hM : st.cdt.mentions r) : st.slotCapAt r ≠ none := by
-  obtain ⟨o, hO, hL⟩ := h r hM
-  rw [SystemState.slotCapAt_of_object hO]; exact hL
-
 /-- A slot with children holds a capability. -/
 theorem cdtCompleteness.slotCapAt_of_children {st : SystemState} (h : cdtCompleteness st)
     {r : SlotRef} (hC : st.cdt.childrenOf r ≠ []) : st.slotCapAt r ≠ none :=
-  h.slotCapAt_ne_none ((CapDerivationTree.mentions_iff st.cdt r).mpr (.inr (.inl hC)))
+  h.slotCapAt _ ((CapDerivationTree.mentions_iff st.cdt r).mpr (.inr (.inl hC)))
 
 /-- The core delete keeps every object in the store. -/
 theorem cspaceDeleteSlotCore_objectPresent {st st' : SystemState} {addr : SlotRef}
@@ -319,7 +313,7 @@ theorem detachRevokedSlots_preserves (st : SystemState) (cnodeId : SeLe4n.ObjId)
   have hCompF := h2.complete fun ref ⟨hc, c, hL, hK⟩ => by
     obtain ⟨rc, rs⟩ := ref; simp only at hc hL hK; subst hc; exact hR rs c hL c hL hK
   exact ⟨hCompF, h3, h4, h5, h6, h8.of_sub (fun r hr => by
-      have hr' := hr.elim id fun hm => hCompF.slotCapAt_ne_none hm
+      have hr' := hr.elim id fun hm => hCompF.slotCapAt _ hm
       show _ = ite _ _ _
       split
       · rw [h9] at hr' ⊢; exact hSub r hr'
@@ -373,7 +367,7 @@ theorem cspaceRevoke_preserves_capTargetKindBacked
   | error e => simp [hLookup2] at hStep
   | ok pair =>
     rcases pair with ⟨parent, st1⟩
-    have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 addr parent hLookup2; subst st1
+    have hSt1 : st1 = st := cspaceLookupSlot_state_eq st st1 addr parent hLookup2; subst st1
     cases hPre : st.objects[addr.cnode]? with
     | none => simp [hLookup2, hPre] at hStep
     | some preObj =>
@@ -443,7 +437,7 @@ theorem cspaceRevoke_preserves_capabilityInvariantBundle
     | error e => simp [hLookup2] at hStep
     | ok pair =>
       rcases pair with ⟨parent, st1⟩
-      have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 addr parent hLookup2; subst st1
+      have hSt1 : st1 = st := cspaceLookupSlot_state_eq st st1 addr parent hLookup2; subst st1
       cases hPre : st.objects[addr.cnode]? with
       | none => simp [hLookup2, hPre] at hStep
       | some preObj =>

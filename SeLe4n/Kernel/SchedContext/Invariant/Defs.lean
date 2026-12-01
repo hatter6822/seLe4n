@@ -194,7 +194,7 @@ theorem refillUpdate_schedContextWellFormed (sc : SchedContext) (now : Nat)
         SchedContext.refillUpdateFrom_refillsFit _ _ _ _ _ _⟩
     · split
       · rename_i _ hp
-        have := hPos _ (by rw [sc.replenishments_of_present' hp]; exact List.mem_cons_self ..)
+        have := hPos _ (by rw [sc.replenishments_of_present hp]; exact List.mem_cons_self ..)
         exact ⟨SchedContext.refillUpdateFrom_refillsPositive _ _ _ _ _ _ this h0,
           SchedContext.refillUpdateFrom_refillsFit _ _ _ _ _ _⟩
       · refine ⟨fun r hr => by rw [SchedContext.refillNew_replenishments] at hr; simp at hr, ?_⟩

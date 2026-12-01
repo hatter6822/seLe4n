@@ -155,7 +155,7 @@ theorem processOneReplenishmentOnCore_releaseKeyOf_gt (st : SystemState) (ec : C
   | none => rw [h] at ht; cases ht
   | some sc =>
     rw [h] at ht
-    exact refilledSchedContext_releaseKey_gt sc now t ht
+    exact SchedContext.releaseReadyHead_releaseKey_gt sc now t ht
 
 /-- WS-SM SM5.I / WS-ZA ZA6.3: every *other* core's replenish queue is unchanged by
 `processReplenishmentsDueOnCore`: each refill writes no queue and each
@@ -202,7 +202,7 @@ theorem scheduleEffectiveOnCore_replenishQueueOnCore (st : SystemState) (c : Cor
       simp only [Except.ok.injEq] at hStep; subst hStep
       rw [SystemState.clearReschedulePendingOnCore_scheduler,
         SchedulerState.clearReschedulePendingOnCore_replenishQueueOnCore,
-        idleFallbackOnCore_replenishQueueOnCore, saveOutgoingContextOnCore_scheduler_eq]
+        idleFallbackOnCore_replenishQueueOnCore, saveOutgoingContextOnCore_scheduler]
     | some tid =>
       cases hTcb : st.getTcb? tid with
       | none => simp [hTcb] at hStep
@@ -215,7 +215,7 @@ theorem scheduleEffectiveOnCore_replenishQueueOnCore (st : SystemState) (c : Cor
             SchedulerState.setCurrentOnCore_replenishQueueOnCore,
             restoreIncomingContextOnCore_scheduler, SchedulerState.setRunQueueOnCore_replenishQueueOnCore,
     SystemState.runRemoveOnCore_scheduler, SchedulerState.setRunQueueEndsOnCore_replenishQueueOnCore]
-          rw [saveOutgoingContextOnCore_scheduler_eq]
+          rw [saveOutgoingContextOnCore_scheduler]
         · simp at hStep
 
 /-- WS-SM SM5.I (validity, item 4): `processReplenishmentsDueOnCore` preserves
@@ -328,7 +328,7 @@ theorem timeoutThread_machine (epId : SeLe4n.ObjId) (isReceiveQ : Bool)
           | rw [PriorityInheritance.revert_preserves_machine]
           | skip
         try rw [SystemState.unlinkReplyWaiter_machine]
-        rw [wakeThread_state_eq_enqueue, enqueueRunnableOnCore_machine_eq]
+        rw [wakeThread_state_eq_enqueue, enqueueRunnableOnCore_machineEq]
         show st2.machine = st.machine
         rw [hMach2]
 

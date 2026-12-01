@@ -284,13 +284,13 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
       simp only [RHTable_getElem?_eq_get?] at hM hE'
       by_cases hv : v = args.vaddr
       · subst hv
-        rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hMI] at hM
-        rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hEI] at hE'
+        rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hMI] at hM
+        rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hEI] at hE'
         cases hM; cases hE'
         exact .inl ⟨hAsid, rfl, rfl, rfl, rfl⟩
       · have hne : ¬(args.vaddr == v) = true := fun hb => hv (eq_of_beq hb).symm
-        rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _ hne hMI] at hM
-        rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _ hne hEI] at hE'
+        rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ hne hMI] at hM
+        rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ hne hEI] at hE'
         exact .inr ⟨root, hRoot, rfl, by rw [RHTable_getElem?_eq_get?]; exact hM,
           by rw [RHTable_getElem?_eq_get?]; exact hE'⟩
     · rw [if_neg h3] at hR'

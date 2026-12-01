@@ -57,7 +57,7 @@ open SeLe4n.Testing
 #check @wakeThreadLockSet_write_only
 #check @wakeThreadLockSet_contains_objStore_write
 #check @wakeThreadLockSet_contains_runQueue_write
-#check @wakeThreadLockSet_object_before_runQueue
+#check @LockKey.objStore_lt_runQueue
 #check @wakeThreadLockSet_keys_nodup
 #check @wakeThreadLockSet_pairwise_le
 #check @handleRescheduleSgiOnCoreLockSet
@@ -115,7 +115,7 @@ open SeLe4n.Testing
 -- SM5.C.11 SGI delivery latency bound:
 #check @wakeSgiCount
 #check @wakeThread_emits_at_most_one_sgi
-#check @rescheduleSgi_intid_eq_zero
+#check @SgiKind.reschedule_intid
 #check @rescheduleSgi_lowest_intid
 #check @sgiDeliveryLatencyBound
 #check @sgiDeliveryLatencyBound_eq_zero
@@ -264,7 +264,7 @@ example (st : SystemState) (targetTid : SeLe4n.ThreadId) (c : CoreId) (st' : Sys
 example (target : CoreId) :
     LockKey.objStore
       < LockKey.runQueue target :=
-  wakeThreadLockSet_object_before_runQueue target
+  LockKey.objStore_lt_runQueue target
 
 /-- SM5.C.11: a wake emits at most one SGI. -/
 example (st : SystemState) (tid : SeLe4n.ThreadId) (executingCore : CoreId) :

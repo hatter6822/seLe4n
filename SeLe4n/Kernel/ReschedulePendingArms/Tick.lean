@@ -605,7 +605,7 @@ theorem timerTickOnCore_stepCovers (st : SystemState) (c : CoreId)
     (hD : st.currentDequeuedUnique) :
     stepCovers c st (timerTickOnCore st c) := by
   obtain ⟨hP, hPBi⟩ := timerTickOnCorePrepared_stepCovers st c hInv hBi
-  have hPInv := timerTickOnCorePrepared_preserves_objects_invExt st c hInv
+  have hPInv := timerTickOnCorePrepared_objects_invExt st c hInv
   -- The charged thread, current on `c`, was on no queue before the tick
   -- (`currentDequeuedUnique`), so on no unflagged remote queue after the drain.
   have hAway : ∀ tid, (timerTickOnCorePrepared st c).scheduler.currentOnCore c = some tid →

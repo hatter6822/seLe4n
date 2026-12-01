@@ -19,6 +19,9 @@ D74) with its inputs derived from the tree.
   `tests.` roots with others, or names its modules by `globs`, is refused:
   its snippet modules could not be told from the rest.
 * `--pins`: `scripts/theorem_liveness_pins.txt`.
+* `--duplicate-exemptions`: `scripts/theorem_duplicate_exemptions.txt`, the
+  frozen-stack theorems kept although another theorem states the same type
+  (WS-SX SX50).
 
 Every module is built first, so the gate reads current `.olean`s and
 `.ilean`s.  An empty derivation is refused.  `--print` passes through.
@@ -32,6 +35,7 @@ import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PINS = "scripts/theorem_liveness_pins.txt"
+DUPLICATE_EXEMPTIONS = "scripts/theorem_duplicate_exemptions.txt"
 
 
 def library_modules():
@@ -94,7 +98,8 @@ def main(argv):
             return 1
         gate = ["lake", "env", ".lake/build/bin/theorem_liveness_gate",
                 "--mods", paths["mods"], "--tests", paths["tests"],
-                "--anchors", paths["anchors"], "--snippets", paths["snippets"], "--pins", PINS, *argv]
+                "--anchors", paths["anchors"], "--snippets", paths["snippets"], "--pins", PINS,
+                "--duplicate-exemptions", DUPLICATE_EXEMPTIONS, *argv]
         return subprocess.run(gate, cwd=ROOT, check=False).returncode
 
 

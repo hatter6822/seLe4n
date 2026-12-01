@@ -400,10 +400,10 @@ theorem proj_insert_eq {α : Sort _} (f : Option KernelObject → α) {st : Syst
   by_cases h : oid = k
   · subst h
     have e : (st.objects.insert oid o)[oid]? = some o :=
-      RobinHood.RHTable.getElem?_insert_self st.objects oid o hInv
+      RobinHood.RHTable.get_after_insert_eq st.objects oid o hInv
     rw [e]; exact hk
   · have e : (st.objects.insert k o)[oid]? = st.objects[oid]? :=
-      RobinHood.RHTable.getElem?_insert_ne st.objects k oid o
+      RobinHood.RHTable.get_after_insert_ne st.objects k oid o
         (by intro h'; exact h (eq_of_beq h').symm) hInv
     rw [e]
 
@@ -602,7 +602,7 @@ theorem modifyObject_preserves_objects_invExt {st : SystemState} {k : SeLe4n.Obj
   | some o =>
     show (st.objects.modify k f).invExt
     rw [RobinHood.RHTable.modify_of_get? hG]
-    exact RHTable_insert_preserves_invExt _ _ _ hInv
+    exact RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv
 
 namespace SchedLinkFrame
 
@@ -1632,10 +1632,10 @@ theorem ownerCleared_preserves_schedContextLinkInvariant (s : SystemState)
   have hPre := (SystemState.getTcb?_eq_some_iff s holder ht).mp hT
   have hAt : (s.objects.insert holder.toObjId (.tcb { ht with scBindingOwnerCode := 0 }))[holder.toObjId]? =
       some (.tcb { ht with scBindingOwnerCode := 0 }) :=
-    RobinHood.RHTable.getElem?_insert_self s.objects _ _ hInv
+    RobinHood.RHTable.get_after_insert_eq s.objects _ _ hInv
   have hNe : ∀ k : SeLe4n.ObjId, k ≠ holder.toObjId →
       (s.objects.insert holder.toObjId (.tcb { ht with scBindingOwnerCode := 0 }))[k]? = s.objects[k]? :=
-    fun k hk => RobinHood.RHTable.getElem?_insert_ne s.objects _ k _
+    fun k hk => RobinHood.RHTable.get_after_insert_ne s.objects _ k _
       (fun e => hk (eq_of_beq e).symm) hInv
   have hAux : schedAuxAgree s { s with objects := (s.objects.insert holder.toObjId
       (.tcb { ht with scBindingOwnerCode := 0 })) } :=

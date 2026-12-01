@@ -1162,7 +1162,7 @@ theorem CNode.remove_slots_sub (cn : CNode) (slot : SeLe4n.Slot)
   · -- s = slot: erase returns none, contradicting some cap
     have hEq : slot = s := eq_of_beq h
     rw [← hEq] at hLookup
-    have := SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_self cn.slots.table slot hUniq.1
+    have := SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq cn.slots.table slot hUniq.1
     rw [this] at hLookup; exact absurd hLookup (by simp)
   · -- s ≠ slot: erase preserves lookup
     have hNe : slot ≠ s := fun heq => h (beq_iff_eq.mpr heq)

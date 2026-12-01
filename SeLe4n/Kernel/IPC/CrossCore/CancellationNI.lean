@@ -400,11 +400,6 @@ theorem cancelIpcBlockingOnCore_ready_cancellation_NI_smp
 -- question with only one of them importable.  Found while RR8.10's production
 -- composite reached for it; the two spellings below now read the production one.
 
-theorem restoreToReady_preserves_objects_invExt (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hInv : st.objects.invExt) :
-    (Lifecycle.Suspend.restoreToReady st tid).objects.invExt :=
-  Lifecycle.Suspend.restoreToReadyStaging_invExt st tid false hInv
-
 -- WS-RR RR8.10: `restoreToReadyStaging_preserves_objects_invExt` is **deleted**.
 -- It was a byte-for-byte duplicate of the production
 -- `Lifecycle.Suspend.restoreToReadyStaging_invExt`
@@ -413,12 +408,6 @@ theorem restoreToReady_preserves_objects_invExt (st : SystemState) (tid : SeLe4n
 -- the fact could not reach this copy and the tree carried two answers to one
 -- question with only one of them importable.  Found while RR8.10's production
 -- composite reached for it; the two spellings below now read the production one.
-
-/-- **WS-RR RR7.14**: the cancellation spelling. -/
-theorem restoreToReadyCancelled_preserves_objects_invExt (st : SystemState)
-    (tid : SeLe4n.ThreadId) (hInv : st.objects.invExt) :
-    (Lifecycle.Suspend.restoreToReadyCancelled st tid).objects.invExt :=
-  Lifecycle.Suspend.restoreToReadyStaging_invExt st tid _ hInv
 
 /-- WS-RR RR2.18: `restoreToReady` at a high thread is invisible.
 
@@ -614,7 +603,7 @@ theorem cancelIpcBlocking_blockedOnReply_preserves_projection
           (cutThreadReplyFrameOut
             (Lifecycle.Suspend.returnDonationToCancelledCaller st victim tcb) tcb) victim) :=
     consumeReplyLink_preserves_projection_high ctx observer _ victim tcb hObjHigh
-      (restoreToReadyCancelled_preserves_objects_invExt _ victim hInvD)
+      (restoreToReadyCancelled_invExt _ victim hInvD)
   -- WS-ZA ZA4.6: the arm's last write unlinks the victim from its server's
   -- reply-waiter queue, which the projection erases.
   refine (unlinkReplyWaiterOpt_preserves_projection ctx observer _ victim _).trans ?_
@@ -655,16 +644,6 @@ theorem objectHigh_of_threadLabel_eq {ctx : LabelingContext} {observer : IfObser
     objectObservable ctx observer u.toObjId = false :=
   hValid.coherenceImpliesObjectHigh observer u (by
     unfold threadObservable at hVictimHigh ⊢; rw [h]; exact hVictimHigh)
-
-/-- **A thread rewritten at a hidden TCB** is invisible. -/
-theorem updateTcb_preserves_projection_high (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (t : SeLe4n.ThreadId) (f : TCB → TCB)
-    (hHigh : objectObservable ctx observer t.toObjId = false) (hObjInv : st.objects.invExt) :
-    projectState ctx observer (st.updateTcb t f) = projectState ctx observer st := by
-  unfold SystemState.updateTcb
-  split
-  · exact objects_insert_preserves_projection_high ctx observer st t.toObjId _ hHigh hObjInv
-  · rfl
 
 /-- **The mid-queue splice of a hidden thread** is invisible: both neighbours
 it patches carry the thread's label. -/
@@ -736,14 +715,14 @@ theorem unlinkNtfnNeighbours_preserves_projection_high (ctx : LabelingContext)
   | none =>
     cases next with
     | none => rfl
-    | some n => exact updateTcb_preserves_projection_high ctx observer _ n _ (hN n rfl) hObjInv
+    | some n => exact updateTcb_high_preserves_projection ctx observer _ n _ (hN n rfl) hObjInv
   | some p =>
     cases next with
-    | none => exact updateTcb_preserves_projection_high ctx observer _ p _ (hP p rfl) hObjInv
+    | none => exact updateTcb_high_preserves_projection ctx observer _ p _ (hP p rfl) hObjInv
     | some n =>
-      exact (updateTcb_preserves_projection_high ctx observer _ n _ (hN n rfl)
+      exact (updateTcb_high_preserves_projection ctx observer _ n _ (hN n rfl)
         (SystemState.updateTcb_preserves_objects_invExt _ _ _ hObjInv)).trans
-        (updateTcb_preserves_projection_high ctx observer _ p _ (hP p rfl) hObjInv)
+        (updateTcb_high_preserves_projection ctx observer _ p _ (hP p rfl) hObjInv)
 
 /-- **A hidden thread taken out of its notification queue** is invisible: the
 notification it waited on admitted it, and its two neighbours carry its label. -/
@@ -769,9 +748,9 @@ theorem removeFromNotificationWaitQueue_preserves_projection_high (ctx : Labelin
         refine (unlinkNtfnNeighbours_preserves_projection_high ctx observer _ _ _
           (fun p hp => ?_) (fun n hn => objectHigh_of_threadLabel_eq hValid hVictimHigh (hNx n hn))
           (SystemState.updateTcb_preserves_objects_invExt _ _ _
-            (RHTable_insert_preserves_invExt _ _ _ hObjInv))).trans
-          ((updateTcb_preserves_projection_high ctx observer _ victim _ hObjHigh
-            (RHTable_insert_preserves_invExt _ _ _ hObjInv)).trans
+            (RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv))).trans
+          ((updateTcb_high_preserves_projection ctx observer _ victim _ hObjHigh
+            (RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv)).trans
             (objects_insert_preserves_projection_high ctx observer st oid _ hOHigh hObjInv))
         split at hp
         · cases hp

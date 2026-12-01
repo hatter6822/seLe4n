@@ -35,7 +35,10 @@ result), is a closed statement, or is named by a kept theorem
 uses is no root.  `--print` lists, with each one's module and
 source lines, the unrooted theorems, those live only through an anchor (a
 matched line or a snippet module's name), and each exact copy of another classified theorem (its type
-equal up to universe names) beside the theorem it copies.
+equal up to bound and universe names) beside the theorem it copies.  The
+gate fails on each such copy outside the frozen stack, and on a frozen-stack
+copy the duplicate-exemption file (`--duplicate-exemptions`) does not name
+with its reason (`duplicateFailures`, WS-SX SX50).
 
 `scanModule` runs in a process of its own per module (`--scan M`, this
 executable), several at once: every test and snippet module, every library
@@ -149,6 +152,20 @@ def runWitnesses (env : Environment) (csimp : NameHashSet) (consts : Array (Name
     out := out.push s!"anchor-only witness: {r}"
   unless (readPins "a\t").toOption.isNone && (readPins "a").toOption.isNone do
     out := out.push "readPins accepted a pin without a reason"
+  -- exact copies: equal up to bound and universe names, and nothing coarser
+  let dg := duplicateGroups env #[w "dupWitnessLeft", w "dupWitnessRight", w "dupWitnessNear"]
+  unless dg == #[#[w "dupWitnessLeft", w "dupWitnessRight"]] do
+    out := out.push s!"duplicate witness: {dg}"
+  -- a frozen-stack copy is set aside only by its exemption, and the exemptions only shrink
+  let fz (n : Name) : Bool := n == w "a"
+  let r := duplicateFailures #[#[w "a", w "b"], #[w "c", w "d"]] fz
+    #[(toString (w "a"), "kept"), (toString (w "e"), "kept")]
+  unless r.size == 2 && r[0]!.startsWith s!"DUPLICATE THEOREM {w "d"}:" &&
+      r[1]!.startsWith s!"STALE DUPLICATE EXEMPTION {w "e"}:" do
+    out := out.push s!"duplicate exemption witness: {r}"
+  let r := duplicateFailures #[#[w "a", w "b"]] fz #[]
+  unless r.size == 1 && r[0]!.startsWith s!"UNEXEMPTED FROZEN DUPLICATE {w "a"}:" do
+    out := out.push s!"unexempted frozen duplicate witness: {r}"
   return out
 
 /-- What a module scan returns, read back through `index`: the `example` roots
@@ -196,10 +213,11 @@ def main (args : List String) : IO UInt32 := do
     for x in ex do IO.println s!"E\t{x}"
     for (d, x) in named do IO.println s!"S\t{d}\t{x}"
     return 0
-  let (some modsF, some testsF, some anchorsF, some snippetsF, some pinsF) :=
+  let (some modsF, some testsF, some anchorsF, some snippetsF, some pinsF, some dupExemptF) :=
       (argOf args "--mods", argOf args "--tests", argOf args "--anchors", argOf args "--snippets",
-        argOf args "--pins")
-    | IO.eprintln "usage: theorem_liveness_gate --mods F --tests F --anchors F --snippets F --pins F [--print]"
+        argOf args "--pins", argOf args "--duplicate-exemptions")
+    | IO.eprintln "usage: theorem_liveness_gate --mods F --tests F --anchors F --snippets F --pins F \
+        --duplicate-exemptions F [--print]"
       return 2
   initSearchPath (← findSysroot)
   let mods := (← nonEmptyLines modsF).map String.toName
@@ -248,6 +266,7 @@ def main (args : List String) : IO UInt32 := do
   let census (m : Name) : Bool := censusPrefix.isPrefixOf m || m == `Main
   let print := args.contains "--print"
   let pins ← IO.ofExcept (readPins (← IO.FS.readFile pinsF))
+  let exempt ← IO.ofExcept (readPins (← IO.FS.readFile dupExemptF))
   let act : CoreM (Array String × Array Name × Verdict × Array Name × Array String) := do
     let pop ← population env csimp consts fun m => m.getRoot == `SeLe4n && !census m && !frozen m
     let censusRoots := consts.filterMap fun (n, _) =>
@@ -281,6 +300,11 @@ def main (args : List String) : IO UInt32 := do
     -- the anchor-only rule: kept only as a claim, a closed statement or a
     -- security-relevant result, or as what one of those names
     let ws := ws ++ anchorOnlyUnkept env fwd v.unrooted anchorOnly pins
+    -- exact copies, over the population and the frozen stack (WS-SX SX50)
+    let dupPop ← population env csimp consts fun m => m.getRoot == `SeLe4n && !census m
+    let groups := duplicateGroups env dupPop
+    let ws := ws ++ duplicateFailures groups
+      (fun n => (moduleOf env n).map frozen |>.getD false) exempt
     let mut report := #[]
     if print then
       let row (tag : String) (n : Name) (extra : String) : CoreM String := do
@@ -300,25 +324,10 @@ def main (args : List String) : IO UInt32 := do
         let names := (fwd.getD n #[]).filter anchorOnly.contains
         let closed := !((env.find? n).map (·.type.isForall) |>.getD true)
         report := report.push (← row "ANCHORONLY" n s!"{",".intercalate (names.toList.map toString)}\t{if closed then "closed" else "open"}")
-      -- exact copies: equal types up to universe parameter names
-      let mut byType : Std.HashMap UInt64 (Array (Name × Expr)) := {}
-      for n in pop do
-        let some ci := env.find? n | continue
-        let lps := ci.levelParams
-        let ty := ci.type.instantiateLevelParams lps
-          ((List.range lps.length).map fun i => mkLevelParam (Name.mkSimple s!"u{i}"))
-        byType := byType.alter ty.hash fun x => some ((x.getD #[]).push (n, ty))
-      let mut dups := #[]
-      for (_, grp) in byType.toList do
-        let grp := grp.qsort fun a b =>
-          (!v.unrooted.contains a.1 && v.unrooted.contains b.1) ||
-          (v.unrooted.contains a.1 == v.unrooted.contains b.1 && Name.lt a.1 b.1)
-        for i in [1:grp.size] do
-          if let some rep := (grp.extract 0 i).find? (·.2 == grp[i]!.2) then
-            dups := dups.push (grp[i]!.1, rep.1)
-      -- in name order, not the hash map's
-      for (n, rep) in dups.qsort (fun a b => Name.lt a.1 b.1) do
-        report := report.push (← row "DUPLICATE" n (toString rep))
+      -- exact copies, each beside the first member of its group
+      for g in groups do
+        for n in g[1:] do
+          report := report.push (← row "DUPLICATE" n (toString g[0]!))
     return (ws, pop, v, anchorOnly, report)
   let ((ws, pop, v, anchorOnly, report), _) ← act.toIO coreCtx { env }
   failures := failures ++ ws

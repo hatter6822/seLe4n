@@ -923,7 +923,7 @@ theorem scheduleEffectiveOnCore_domainSchedule (st : SystemState) (c : CoreId)
       simp only [Except.ok.injEq] at hStep; subst hStep
       rw [SystemState.clearReschedulePendingOnCore_scheduler,
         SchedulerState.clearReschedulePendingOnCore_domainSchedule,
-        idleFallbackOnCore_domainSchedule, saveOutgoingContextOnCore_scheduler_eq]
+        idleFallbackOnCore_domainSchedule, saveOutgoingContextOnCore_scheduler]
     | some tid =>
       cases hTcb : st.getTcb? tid with
       | none => simp [hTcb] at hStep
@@ -936,7 +936,7 @@ theorem scheduleEffectiveOnCore_domainSchedule (st : SystemState) (c : CoreId)
             SchedulerState.setCurrentOnCore, SchedulerState.setRunQueueOnCore,
             restoreIncomingContextOnCore_scheduler, SystemState.runRemoveOnCore_scheduler,
             SchedulerState.setRunQueueEndsOnCore_domainSchedule]
-          rw [saveOutgoingContextOnCore_scheduler_eq]
+          rw [saveOutgoingContextOnCore_scheduler]
         · simp at hStep
 
 /-- WS-SM SM5.G.3 helper: `switchDomainOnCore` frames the domain schedule (it advances

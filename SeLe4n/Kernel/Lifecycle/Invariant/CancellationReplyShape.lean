@@ -673,10 +673,10 @@ theorem endpointQueueRemove_objects_ne
       tcb.queueNext (queueUnlinkSuccessor tcb)).invExt :=
     queueNeighbourPatch_invExt _ _ _ hI1
   simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.getElem?_insert_ne _ tid.toObjId k _
+  rw [RHTable.get_after_insert_ne _ tid.toObjId k _
     (by simpa using fun h => hkTid h.symm)
     (RHTable.insert_preserves_invExt _ _ _ hI2)]
-  rw [RHTable.getElem?_insert_ne _ endpointId k _
+  rw [RHTable.get_after_insert_ne _ endpointId k _
     (by simpa using fun h => hkEp h.symm) hI2]
   rw [← RHTable_getElem?_eq_get?, ← RHTable_getElem?_eq_get?]
   rw [queueNeighbourPatch_at_other _ tcb.queueNext _ hI1 k
@@ -2451,7 +2451,7 @@ theorem restoreToReadyStaging_dualQueueSystemInvariant (st : SystemState)
       obtain ⟨t0, h0, hp, hpp⟩ := hq.2.1 hd hHd
       have hNeV : hd.toObjId ≠ v.toObjId := by
         intro hEq
-        rw [threadId_toObjId_injective hEq] at hHd
+        rw [(@ThreadId.toObjId_injective _ _) hEq] at hHd
         exact absurd hHd hqHead
       obtain ⟨tA, hA, hpA, _⟩ :=
         restoreToReadyStaging_tcb_links_forward st v restart tcbV hInv hLookup hOff

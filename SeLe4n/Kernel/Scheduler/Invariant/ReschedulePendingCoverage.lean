@@ -267,13 +267,6 @@ theorem banksKeptOffCore_trans {e : CoreId} {a b d : SystemState}
     (h₁ : banksKeptOffCore e a b) (h₂ : banksKeptOffCore e b d) : banksKeptOffCore e a d :=
   fun c hc => (h₂ c hc).trans (h₁ c hc)
 
-/-- The residency-record and FP-owner writes leave every bank alone
-(`bank_frame` closes the banks' equation through them by `simp`). -/
-@[simp] theorem MachineState.setResidentOnCore_coreRegs (ms : MachineState) (c : CoreId)
-    (t? : Option SeLe4n.ThreadId) : (ms.setResidentOnCore c t?).coreRegs = ms.coreRegs := rfl
-@[simp] theorem MachineState.setFpOwnerOnCore_coreRegs (ms : MachineState) (c : CoreId)
-    (t? : Option SeLe4n.ThreadId) : (ms.setFpOwnerOnCore c t?).coreRegs = ms.coreRegs := rfl
-
 @[simp] theorem saveOutgoingContextOnCore_coreRegs (st : SystemState) (c : CoreId) :
     (saveOutgoingContextOnCore st c).machine.coreRegs = st.machine.coreRegs := by
   unfold saveOutgoingContextOnCore; split
@@ -326,12 +319,6 @@ dispatch, and no other. -/
     (dispatchIdleOnCore st c).machine.regsOnCore d = st.machine.regsOnCore d := by
   simp only [dispatchIdleOnCore]
   rw [restoreIncomingContextOnCore_regsOnCore_ne _ c d _ h, SystemState.runRemoveOnCore_machine]
-
-@[simp] theorem idleFallbackOnCore_regsOnCore_ne (st : SystemState) (c d : CoreId) (h : c ≠ d) :
-    (idleFallbackOnCore st c).machine.regsOnCore d = st.machine.regsOnCore d := by
-  unfold idleFallbackOnCore; split
-  · exact dispatchIdleOnCore_regsOnCore_ne st c d h
-  · rfl
 
 /-- Closes `banksKeptOffCore e pre post` for a step that writes no core's bank
 (`bank_frame` on the banks' equation), or only the executing core's (`simp`

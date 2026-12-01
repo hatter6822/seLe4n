@@ -776,7 +776,7 @@ theorem schedContextYieldToOnCore_readyKeptStage {S : SeLe4n.ThreadId → Prop}
   obtain ⟨caller, -, t, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ :=
     SchedContextOps.schedContextYieldToOnCore_ok h
   have h1 := SystemState.completeYieldFrom_runQueueStage st s
-  have h2 := releasePlace_runQueueFrameStage (completeYieldFrom st s)
+  have h2 := SchedContextOps.releasePlace_runQueueFrameStage' (completeYieldFrom st s)
     (determineTargetCore (completeYieldFrom st s) t) s
   have hK : readyKeptStage S st ((completeYieldFrom st s).releasePlace
       (determineTargetCore (completeYieldFrom st s) t) s) :=

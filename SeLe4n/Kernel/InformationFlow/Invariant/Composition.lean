@@ -513,7 +513,7 @@ theorem step_preserves_projection
     | error e => simp [hL] at hOp
     | ok p =>
       rcases p with ⟨cap, stL⟩
-      have hStEq := cspaceLookupSlot_preserves_state st stL addr cap hL
+      have hStEq := cspaceLookupSlot_state_eq st stL addr cap hL
       subst stL
       simp only [hL] at hOp
       -- AK8-K (C-L2): null-cap guard discharged first.
@@ -697,24 +697,6 @@ theorem composedNI_two_steps
       hIdxComplete₁ hIdxComplete₂ hObjSetInv₁ hObjSetInv₂ hBind₁ hBind₂ hStep₁)
     hObjInvMid₁ hObjInvMid₂ hIdxCompleteMid₁ hIdxCompleteMid₂ hObjSetInvMid₁ hObjSetInvMid₂
     hBindMid₁ hBindMid₂ hStep₂
-
-/-- AE1-G2: If an operation preserves the observer's projection on both runs,
-then low-equivalence is preserved. This is the shared compositional pattern
-for all capability-only dispatch arms and any other projection-preserving
-operation.
-
-This generalizes `composedNonInterference_step` by not requiring
-`NonInterferenceStep` constructors — only one-sided projection preservation
-on each run is needed. -/
-theorem projPreserving_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hProj₁ : projectState ctx observer s₁' = projectState ctx observer s₁)
-    (hProj₂ : projectState ctx observer s₂' = projectState ctx observer s₂) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  unfold lowEquivalent; rw [hProj₁, hProj₂]; exact hLow
-
 
 -- ============================================================================
 -- V6-D (M-IF-2): NI deployment requirements — LabelingContextValid

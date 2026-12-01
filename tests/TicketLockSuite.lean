@@ -132,7 +132,7 @@ open SeLe4n.Kernel.Concurrency
 #check @SeLe4n.Kernel.Concurrency.TicketLockState.promotePending_nextTicket_eq
 #check @SeLe4n.Kernel.Concurrency.TicketLockState.releaseAndPromote_nextTicket_eq
 #check @SeLe4n.Kernel.Concurrency.TicketLockState.applyOp_tryAcquire_captures
-#check @SeLe4n.Kernel.Concurrency.ticketLock_fifo
+#check @SeLe4n.Kernel.Concurrency.TicketLockState.applyOp_nextTicket_monotone
 #check @SeLe4n.Kernel.Concurrency.ticketLock_fifo_trace
 #check @SeLe4n.Kernel.Concurrency.ticketLock_fifo_strict
 
@@ -158,8 +158,8 @@ open SeLe4n.Kernel.Concurrency
 #check @SeLe4n.Kernel.Concurrency.ticketLock_promotePending_deterministic
 
 /-! ## SM2.B.15 — closure-form aliases -/
-#check @SeLe4n.Kernel.Concurrency.ticketLock_acquire_preserves_wf
-#check @SeLe4n.Kernel.Concurrency.ticketLock_release_preserves_wf
+#check @SeLe4n.Kernel.Concurrency.ticketLock_tryAcquire_preserves_wf
+#check @SeLe4n.Kernel.Concurrency.ticketLock_releaseAndPromote_preserves_wf
 
 -- ============================================================================
 -- §2 — Decidable examples: behavioural pinning for canonical states

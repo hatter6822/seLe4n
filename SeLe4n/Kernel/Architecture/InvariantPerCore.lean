@@ -44,15 +44,6 @@ open SeLe4n.Model
 open SeLe4n.Kernel.Concurrency (CoreId bootCoreId)
 open SeLe4n.Kernel
 
-/-- Local helper: if two `SystemState`s agree on `objects`, every `getTcb?`
-query agrees too (mirrors the SM4.C private helper of the same name).  Used
-by the frame lemma to thread the `objects` hypothesis through the typed
-accessor. -/
-private theorem getTcb?_congr_objects
-    {st st' : SystemState} (h : st'.objects = st.objects)
-    (tid : SeLe4n.ThreadId) : st'.getTcb? tid = st.getTcb? tid := by
-  unfold SystemState.getTcb?; rw [h]
-
 -- ============================================================================
 -- §1  Per-core predicate form
 -- ============================================================================
@@ -83,7 +74,7 @@ theorem registerDecodeConsistent_perCore_frame {st st' : SystemState} {c : CoreI
     (hCur : st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c) :
     registerDecodeConsistent_perCore st' c ↔ registerDecodeConsistent_perCore st c := by
   unfold registerDecodeConsistent_perCore
-  simp only [hCur, getTcb?_congr_objects hObj]
+  simp only [hCur, SystemState.getTcb?_frame hObj]
 
 -- ============================================================================
 -- §4  Default-state

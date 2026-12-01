@@ -140,13 +140,6 @@ theorem adapterFlushTlbByAsid_preserves_other
   simp [List.mem_filter]
   exact ⟨hMem, hNe⟩
 
-/-- Sequential page table modifications followed by a single full flush restores
-    TLB consistency. This covers the common pattern of batched mappings. -/
-theorem sequential_modifications_then_flush_preserves_tlbConsistent
-    (st : SystemState) (tlb : TlbState) :
-    tlbConsistent st (adapterFlushTlb tlb) :=
-  adapterFlushTlb_restores_tlbConsistent st tlb
-
 -- ============================================================================
 -- Per-VAddr flush theorems (WS-H11 audit refinement)
 -- ============================================================================

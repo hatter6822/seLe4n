@@ -1411,7 +1411,7 @@ theorem retireCarvedObject_objects_ne (st : SystemState) (id oid : SeLe4n.ObjId)
   unfold retireCarvedObject
   split
   · have hNe : ¬(id == oid) = true := by intro h; exact hK (eq_of_beq h).symm
-    exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_ne st.objects id oid hNe hInv hSz
+    exact SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_ne st.objects id oid hNe hInv hSz
   · rfl
 
 theorem retireCarvedObject_scheduler_machine_cdt (st : SystemState) (id : SeLe4n.ObjId) :
@@ -1563,7 +1563,7 @@ theorem retireCarvedObject_resolveAsidRoot_ne (st : SystemState) (id : SeLe4n.Ob
       unfold SystemState.getVSpaceRoot?
       dsimp only
       rw [show (st.objects.erase id)[id]? = none from
-        RHTable.getElem?_erase_self st.objects id hInv]
+        RobinHood.RHTable.get_after_erase_eq st.objects id hInv]
     · right; rfl
   unfold Architecture.resolveAsidRoot
   rw [hA]
@@ -1716,9 +1716,9 @@ theorem eraseRetiredObject_frame (st : SystemState) (x : SeLe4n.ObjId)
     refine ⟨SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_invExt st.objects x hInv hSz,
       SeLe4n.Kernel.RobinHood.RHTable.erase_size_lt_capacity st.objects x hSz, rfl, rfl, rfl, rfl,
       fun oid hK => ?_,
-      .inr ⟨hP, SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_self st.objects x hInv⟩⟩
+      .inr ⟨hP, SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq st.objects x hInv⟩⟩
     have hNe : ¬(x == oid) = true := by intro h; exact hK (eq_of_beq h).symm
-    exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_ne st.objects x oid hNe hInv hSz
+    exact SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_ne st.objects x oid hNe hInv hSz
   · rw [eraseRetiredObject_of_not st x hP]
     exact ⟨hInv, hSz, rfl, rfl, rfl, rfl, fun _ _ => rfl, .inl rfl⟩
 
@@ -2385,7 +2385,7 @@ theorem eraseRetiredObject_self {st : SystemState} {x : SeLe4n.ObjId}
     (eraseRetiredObject st x).objects[x]? = none := by
   rw [eraseRetiredObject_eq]
   rw [if_pos ((erasableKindAt_iff st x).mpr hP)]
-  exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_self st.objects x hInv
+  exact SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq st.objects x hInv
 
 /-- **After the passive erase no passive object stands at `x`.** -/
 theorem eraseRetiredObject_not_passive (st : SystemState) (x : SeLe4n.ObjId)
@@ -2628,14 +2628,14 @@ theorem retireCarvedObject_preserves_teardownWellFormed (st : SystemState) (x : 
     · rw [hA] at hT
       by_cases ha : a = r0.asid
       · subst ha
-        have := RHTable.getElem?_erase_self st.asidTable r0.asid hK.1
+        have := RobinHood.RHTable.get_after_erase_eq st.asidTable r0.asid hK.1
         rw [show (st.asidTable.erase r0.asid)[r0.asid]? = (st.asidTable.erase r0.asid).get? r0.asid
           from rfl, this] at hT
         cases hT
       · have hNeK : ¬(r0.asid == a) = true := by
           intro h; exact ha (eq_of_beq h).symm
         rw [show (st.asidTable.erase r0.asid)[a]? = (st.asidTable.erase r0.asid).get? a from rfl,
-          RHTable.getElem?_erase_ne st.asidTable r0.asid a hNeK hK.1 hK.2.1] at hT
+          RobinHood.RHTable.get_after_erase_ne st.asidTable r0.asid a hNeK hK.1 hK.2.1] at hT
         obtain ⟨r, hr, hra⟩ := c3a a o hT
         have hox : o ≠ x := by
           intro e; subst e; rw [hX] at hr; cases hr; exact ha hra.symm
@@ -2646,7 +2646,7 @@ theorem retireCarvedObject_preserves_teardownWellFormed (st : SystemState) (x : 
       have hNeK : ¬(r0.asid == r.asid) = true := by
         intro h; exact hAs (eq_of_beq h).symm
       rw [hA, show (st.asidTable.erase r0.asid)[r.asid]? = (st.asidTable.erase r0.asid).get? r.asid
-        from rfl, RHTable.getElem?_erase_ne st.asidTable r0.asid r.asid hNeK hK.1 hK.2.1]
+        from rfl, RobinHood.RHTable.get_after_erase_ne st.asidTable r0.asid r.asid hNeK hK.1 hK.2.1]
       exact c3b o r hr
 
 /-- **The recorded retire keeps the teardown's state well formed and only
@@ -2816,7 +2816,7 @@ theorem retireFinalObject_target_taint_empty (ec : Concurrency.CoreId) (recorder
     · next hK =>
       have : (st.objects.erase x)[x]? = none := by
         simp only [RHTable_getElem?_eq_get?]
-        exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_self st.objects x hInv
+        exact SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq st.objects x hInv
       simp only [this]; rfl
     · next hK =>
       have hNot : ¬ erasableKernelObject st.objects[x]? :=

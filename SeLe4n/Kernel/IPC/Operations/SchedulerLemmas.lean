@@ -136,11 +136,6 @@ theorem ensureRunnable_nodup
       · exact hNodup
     · exact hNodup
 
-/-- Alias referencing the canonical `ThreadId.toObjId_injective` in Prelude. -/
-theorem threadId_toObjId_injective {a b : SeLe4n.ThreadId}
-    (h : a.toObjId = b.toObjId) : a = b :=
-  SeLe4n.ThreadId.toObjId_injective a b h
-
 /-- AK1-E (I-M03): `ensureRunnable` inserts `tid` at its PIP-effective
     priority — i.e., `tcb.boostedPriority`, which is
     `max tcb.priority (tcb.pipBoost.getD 0)`. For threads without a PIP

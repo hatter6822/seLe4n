@@ -291,7 +291,7 @@ example (st : SystemState) (c : CoreId) (hR : st.runQueueRefinedOnCore c)
     (tid : SeLe4n.ThreadId) (htid : tid ∈ (st.scheduler.runQueueOnCore c).toList)
     (tcb : TCB) (htcb : st.getTcb? tid = some tcb) :
     ¬(tcb.domain = st.scheduler.activeDomainOnCore c ∧ hasSufficientBudget st tcb = true) :=
-  scheduleOrIdleOnCore_idle_starves_no_eligible_thread st c hR hChoose tid htid tcb htcb
+  chooseThreadEffectiveOnCore_none_no_eligible st c hR hChoose tid htid tcb htcb
 
 -- SM5.E (live-wiring witness, review #4 closure; restated for inert
 -- single-domain mode at PR #880 round 4): the folded idle dispatch is

@@ -528,22 +528,6 @@ theorem endpointSendDual_preserves_ipcInvariant
             have hInv2 := storeTcbIpcStateAndMessage_preserves_ipcInvariant st1 st2 sender (.blockedOnSend endpointId) none hInv1 hObjInv1 hMsg
             exact fun oid ntfn h => hInv2 oid ntfn ((removeRunnable_objectsAgreeOffRunLinks _ _).get_notification_iff.mp h)
 
-/-- WS-H12d/A-09, restated by WS-ZA ZA4.7: the message `endpointSendDual`
-delivers satisfies the payload bounds.  The send carries no message of its own
-to check; what it delivers is the sender's frame cut to its declared length, or
-a fault encoded inside the budget (`sendPayloadMessage_bounded`). -/
-theorem endpointSendDual_message_bounded
-    (st : SystemState) (sender : SeLe4n.ThreadId) (payload : SendPayload) :
-    (sendPayloadMessage st sender payload).bounded :=
-  sendPayloadMessage_bounded st sender payload
-
-/-- WS-H12d/A-09, restated by WS-ZA ZA4.7: the message `endpointCall`
-delivers satisfies the payload bounds. -/
-theorem endpointCall_message_bounded
-    (st : SystemState) (caller : SeLe4n.ThreadId) (payload : SendPayload) :
-    (sendPayloadMessage st caller payload).bounded :=
-  sendPayloadMessage_bounded st caller payload
-
 /-- WS-H12d/A-09: If `endpointReply` succeeds, the reply message satisfies payload bounds. -/
 theorem endpointReply_message_bounded
     (st st' : SystemState) (replier target : SeLe4n.ThreadId)
@@ -687,7 +671,7 @@ theorem endpointSendDual_preserves_schedulerInvariantBundle
                     simp [currentThreadValid, hCurr] at hCTV; exact hCTV
                   rcases hCTV' with ⟨tcbX, hTcbX⟩
                   obtain ⟨tcb1, hTcb1⟩ := endpointQueueEnqueue_tcb_forward endpointId false sender st st1 x.toObjId tcbX hObjInv hEnq hTcbX
-                  have hNeTid : x.toObjId ≠ sender.toObjId := fun h => hEq' (threadId_toObjId_injective h)
+                  have hNeTid : x.toObjId ≠ sender.toObjId := fun h => hEq' ((@ThreadId.toObjId_injective _ _) h)
                   exact ⟨tcb1, (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 sender (.blockedOnSend endpointId) none x.toObjId hNeTid hObjInv1 hMsg) ▸ hTcb1⟩
 
 /-- **A receiver completed by a delivered message and woken keeps the
@@ -876,7 +860,7 @@ theorem endpointSendDual_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = sender
               · subst hNe; exact absurd hRun' (removeRunnable_not_mem_self st2 _)
-              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 sender _ none tid.toObjId hNeObjId hObjInv1 hMsg).symm.trans hTcb'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 sender tid).mp hRun'
                 exact hReady' tid tcb' hTcbPre (show tid ∈ st1.scheduler.runnable by rwa [← hSchedMsg])
@@ -885,7 +869,7 @@ theorem endpointSendDual_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = sender
               · subst hNe; exact removeRunnable_not_mem_self st2 _
-              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 sender _ none tid.toObjId hNeObjId hObjInv1 hMsg).symm.trans hTcb'
                 intro hRun'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 sender tid).mp hRun'
@@ -895,7 +879,7 @@ theorem endpointSendDual_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = sender
               · subst hNe; exact removeRunnable_not_mem_self st2 _
-              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 sender _ none tid.toObjId hNeObjId hObjInv1 hMsg).symm.trans hTcb'
                 intro hRun'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 sender tid).mp hRun'
@@ -905,7 +889,7 @@ theorem endpointSendDual_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = sender
               · subst hNe; exact removeRunnable_not_mem_self st2 _
-              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 sender _ none tid.toObjId hNeObjId hObjInv1 hMsg).symm.trans hTcb'
                 intro hRun'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 sender tid).mp hRun'
@@ -915,7 +899,7 @@ theorem endpointSendDual_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = sender
               · subst hNe; exact removeRunnable_not_mem_self st2 _
-              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 sender _ none tid.toObjId hNeObjId hObjInv1 hMsg).symm.trans hTcb'
                 intro hRun'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 sender tid).mp hRun'
@@ -925,7 +909,7 @@ theorem endpointSendDual_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = sender
               · subst hNe; exact removeRunnable_not_mem_self st2 _
-              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ sender.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 sender _ none tid.toObjId hNeObjId hObjInv1 hMsg).symm.trans hTcb'
                 intro hRun'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 sender tid).mp hRun'
@@ -1610,7 +1594,7 @@ theorem endpointReceiveDual_preserves_schedulerInvariantBundle
                   cleanupPreReceiveDonation_tcb_forward st receiver x hObjInv ⟨tcbX, hTcbX⟩
                 obtain ⟨tcbClean, hTcbClean'⟩ := hTcbClean
                 obtain ⟨tcb1, hTcb1⟩ := endpointQueueEnqueue_tcb_forward endpointId true receiver (cleanupPreReceiveDonation st receiver) st1 x.toObjId tcbClean hObjInvClean hEnq hTcbClean'
-                have hNeTid : x.toObjId ≠ receiver.toObjId := fun h => hEq' (threadId_toObjId_injective h)
+                have hNeTid : x.toObjId ≠ receiver.toObjId := fun h => hEq' ((@ThreadId.toObjId_injective _ _) h)
                 exact ⟨tcb1, (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 receiver _ _ x.toObjId hNeTid hObjInvEnq hIpc) ▸ hTcb1⟩
               -- WS-SM SM6.D (#7.1 fold): server-first stash store on the blocked receiver.
               -- Generalise over the final state `S` (`st2` or the stash store), proving
@@ -1648,7 +1632,7 @@ theorem endpointReceiveDual_preserves_schedulerInvariantBundle
                         SystemState.recordReplyStasher_scheduler]; exact hSchedEq
                     refine hGoal stStashed hSchedStash (fun x hEq' hCurr => ?_) hEq.symm
                     obtain ⟨tcbS2, hTcbS2⟩ := hTcbInSt2 x hEq' hCurr
-                    have hNeTid : x.toObjId ≠ receiver.toObjId := fun h => hEq' (threadId_toObjId_injective h)
+                    have hNeTid : x.toObjId ≠ receiver.toObjId := fun h => hEq' ((@ThreadId.toObjId_injective _ _) h)
                     exact ⟨tcbS2, (storeObject_objects_ne _ stStashed receiver.toObjId x.toObjId _ hNeTid
                       (SystemState.recordReplyStasher_objects_invExt _ _ _ hObjInvIpc) hStash).trans
                       ((SystemState.recordReplyStasher_getElem?_tcb_iff _ _ _ hObjInvIpc).mpr hTcbS2)⟩
@@ -2070,7 +2054,7 @@ theorem endpointReceiveDual_preserves_ipcSchedulerContractPredicates
                     refine hGoal stStashed ((storeObject_scheduler_eq _ stStashed receiver.toObjId _ hStash).trans
                       (SystemState.recordReplyStasher_scheduler _ _ _))
                       (fun tid tcb hNe hT => ?_) hEq.symm
-                    have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe (threadId_toObjId_injective h)
+                    have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                     rw [storeObject_objects_ne _ stStashed receiver.toObjId tid.toObjId _ hNeObjId
                       (SystemState.recordReplyStasher_objects_invExt _ _ _ hObjInvIpc) hStash] at hT
                     exact (SystemState.recordReplyStasher_getElem?_tcb_iff _ _ _ hObjInvIpc).mp hT
@@ -2083,7 +2067,7 @@ theorem endpointReceiveDual_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNe : tid = receiver
                 · subst hNe; exact absurd hRun' (removeRunnable_not_mem_self Sbase _)
-                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe (threadId_toObjId_injective h)
+                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                   have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 receiver _ _ tid.toObjId hNeObjId hObjInvEnq2 hIpc).symm.trans (hObjBase tid tcb' hNe hTcb')
                   have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem Sbase receiver tid).mp hRun'
                   exact hReady' tid tcb' hTcbPre (show tid ∈ st1.scheduler.runnable by rwa [← hSchedBaseEq])
@@ -2092,7 +2076,7 @@ theorem endpointReceiveDual_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNe : tid = receiver
                 · subst hNe; exact removeRunnable_not_mem_self Sbase _
-                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe (threadId_toObjId_injective h)
+                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                   have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 receiver _ _ tid.toObjId hNeObjId hObjInvEnq2 hIpc).symm.trans (hObjBase tid tcb' hNe hTcb')
                   intro hRun'
                   have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem Sbase receiver tid).mp hRun'
@@ -2102,7 +2086,7 @@ theorem endpointReceiveDual_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNe : tid = receiver
                 · subst hNe; exact removeRunnable_not_mem_self Sbase _
-                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe (threadId_toObjId_injective h)
+                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                   have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 receiver _ _ tid.toObjId hNeObjId hObjInvEnq2 hIpc).symm.trans (hObjBase tid tcb' hNe hTcb')
                   intro hRun'
                   have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem Sbase receiver tid).mp hRun'
@@ -2112,7 +2096,7 @@ theorem endpointReceiveDual_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNe : tid = receiver
                 · subst hNe; exact removeRunnable_not_mem_self Sbase _
-                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe (threadId_toObjId_injective h)
+                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                   have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 receiver _ _ tid.toObjId hNeObjId hObjInvEnq2 hIpc).symm.trans (hObjBase tid tcb' hNe hTcb')
                   intro hRun'
                   have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem Sbase receiver tid).mp hRun'
@@ -2122,7 +2106,7 @@ theorem endpointReceiveDual_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNe : tid = receiver
                 · subst hNe; exact removeRunnable_not_mem_self Sbase _
-                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe (threadId_toObjId_injective h)
+                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                   have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 receiver _ _ tid.toObjId hNeObjId hObjInvEnq2 hIpc).symm.trans (hObjBase tid tcb' hNe hTcb')
                   intro hRun'
                   have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem Sbase receiver tid).mp hRun'
@@ -2132,7 +2116,7 @@ theorem endpointReceiveDual_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNe : tid = receiver
                 · subst hNe; exact removeRunnable_not_mem_self Sbase _
-                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe (threadId_toObjId_injective h)
+                · have hNeObjId : tid.toObjId ≠ receiver.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                   have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 receiver _ _ tid.toObjId hNeObjId hObjInvEnq2 hIpc).symm.trans (hObjBase tid tcb' hNe hTcb')
                   intro hRun'
                   have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem Sbase receiver tid).mp hRun'

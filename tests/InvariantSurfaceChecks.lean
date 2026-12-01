@@ -678,7 +678,7 @@ section ConcurrencyFoundation
 #check @SeLe4n.Kernel.Architecture.ArchAssumption
 #check @SeLe4n.Kernel.Architecture.assumptionInventory_count
 #check @SeLe4n.Kernel.Architecture.archAssumptionConsumer_distinct_6
-#check @SeLe4n.Kernel.Architecture.architecture_assumptions_index_total_6
+#check @SeLe4n.Kernel.Architecture.architecture_assumptions_index
 -- SM0.C/D — AN12-B inventory hardening
 #check @SeLe4n.Kernel.Concurrency.smpLatentInventory_identifiers_nodup
 #check @SeLe4n.Kernel.Concurrency.smpLatentInventory_sourceTheorems_nodup
@@ -958,7 +958,7 @@ section MemoryModel
 #check @SeLe4n.Kernel.Concurrency.synchronizesWith_implies_happensBefore
 #check @SeLe4n.Kernel.Concurrency.MemoryTrace.wellFormed.nodup
 #check @SeLe4n.Kernel.Concurrency.MemoryTrace.wellFormed.pairwise
-#check @SeLe4n.Kernel.Concurrency.happensBefore_eventPos_lt
+#check @SeLe4n.Kernel.Concurrency.happensBefore_strict_positional
 #check @SeLe4n.Kernel.Concurrency.happensBefore_endpoints_in_trace_with_pos
 -- SM2.A operational-semantics base case + inductive step
 #check @SeLe4n.Kernel.Concurrency.MemoryTrace.singleton_wellFormed
@@ -1019,7 +1019,7 @@ section TicketLock
 #check @SeLe4n.Kernel.Concurrency.TicketLockState.promotePending_nextTicket_eq
 #check @SeLe4n.Kernel.Concurrency.TicketLockState.releaseAndPromote_nextTicket_eq
 #check @SeLe4n.Kernel.Concurrency.TicketLockState.applyOp_tryAcquire_captures
-#check @SeLe4n.Kernel.Concurrency.ticketLock_fifo
+#check @SeLe4n.Kernel.Concurrency.TicketLockState.applyOp_nextTicket_monotone
 #check @SeLe4n.Kernel.Concurrency.ticketLock_fifo_trace
 #check @SeLe4n.Kernel.Concurrency.ticketLock_fifo_strict
 -- SM2.B.11 — bounded wait
@@ -1040,8 +1040,8 @@ section TicketLock
 #check @SeLe4n.Kernel.Concurrency.ticketLock_applyOp_deterministic
 #check @SeLe4n.Kernel.Concurrency.ticketLock_promotePending_deterministic
 -- SM2.B.15 — closure-form preservation aliases
-#check @SeLe4n.Kernel.Concurrency.ticketLock_acquire_preserves_wf
-#check @SeLe4n.Kernel.Concurrency.ticketLock_release_preserves_wf
+#check @SeLe4n.Kernel.Concurrency.ticketLock_tryAcquire_preserves_wf
+#check @SeLe4n.Kernel.Concurrency.ticketLock_releaseAndPromote_preserves_wf
 end TicketLock
 
 /-! ## `RwLock` -/
@@ -1082,14 +1082,14 @@ section RwLock
 #check @SeLe4n.Kernel.Concurrency.RwLockState.promoteWaitersOnWriterRelease
 #check @SeLe4n.Kernel.Concurrency.RwLockState.promoteWaitersIfReadersEmpty
 -- SM2.C.5..6 — Exclusion + reader multiplicity
-#check @SeLe4n.Kernel.Concurrency.rwLock_writer_readers_exclusion
+#check @SeLe4n.Kernel.Concurrency.RwLockState.wf_writerReadersExclusion
 #check @SeLe4n.Kernel.Concurrency.rwLock_reader_multiplicity
 -- SM2.C.7 — FIFO admission (substantive drop-prefix claim)
 #check @SeLe4n.Kernel.Concurrency.rwLock_fifo_admission
 #check @SeLe4n.Kernel.Concurrency.rwLock_fifo_admission_readers_empty
 #check @SeLe4n.Kernel.Concurrency.rwLock_promote_subset_of_waiters
 #check @SeLe4n.Kernel.Concurrency.rwLock_promote_is_sublist_of_waiters
-#check @SeLe4n.Kernel.Concurrency.rwLock_promote_preserves_order
+#check @SeLe4n.Kernel.Concurrency.rwLock_promote_pair_in_drop
 -- SM2.C.8..9 — Bounded wait
 #check @SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_read
 #check @SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_write
@@ -1118,10 +1118,10 @@ section RwLock
 #check @SeLe4n.Kernel.Concurrency.rwLock_promoteWaitersOnWriterRelease_deterministic
 #check @SeLe4n.Kernel.Concurrency.rwLock_promoteWaitersIfReadersEmpty_deterministic
 -- SM2.C.15 — Closure-form preservation aliases
-#check @SeLe4n.Kernel.Concurrency.rwLock_tryAcquireRead_preserves_wf_alias
-#check @SeLe4n.Kernel.Concurrency.rwLock_releaseRead_preserves_wf_alias
-#check @SeLe4n.Kernel.Concurrency.rwLock_tryAcquireWrite_preserves_wf_alias
-#check @SeLe4n.Kernel.Concurrency.rwLock_releaseWrite_preserves_wf_alias
+#check @SeLe4n.Kernel.Concurrency.rwLock_tryAcquireRead_preserves_wf
+#check @SeLe4n.Kernel.Concurrency.rwLock_releaseRead_preserves_wf
+#check @SeLe4n.Kernel.Concurrency.rwLock_tryAcquireWrite_preserves_wf
+#check @SeLe4n.Kernel.Concurrency.rwLock_releaseWrite_preserves_wf
 -- SM2.C.16..18 — Bit-packed encoding
 #check @SeLe4n.Kernel.Concurrency.RwLockEncoded
 #check @SeLe4n.Kernel.Concurrency.writerBitPos
@@ -1156,7 +1156,7 @@ section RwLockRefinement
 #check @SeLe4n.Kernel.Concurrency.writerWaitDepth
 #check @SeLe4n.Kernel.Concurrency.writerWaitDepth_bounded
 #check @SeLe4n.Kernel.Concurrency.writerWaitDepth_componentBounded
-#check @SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_write_distinct_weak
+#check @SeLe4n.Kernel.Concurrency.writerWaitDepth_bounded
 #check @SeLe4n.Kernel.Concurrency.tryAcquireRead_waiters_append_or_noop
 #check @SeLe4n.Kernel.Concurrency.tryAcquireWrite_waiters_append_or_noop
 #check @SeLe4n.Kernel.Concurrency.releaseRead_waiters_sublist
@@ -1184,7 +1184,7 @@ section RwLockRefinement
 #check @SeLe4n.Kernel.Concurrency.rwLockSim_preserved_by_noop_chain
 -- D-3.6 strict-FIFO foundations and bound (NEW)
 #check @SeLe4n.Kernel.Concurrency.writerWaitDepth_non_increase_step_queued
-#check @SeLe4n.Kernel.Concurrency.writerWaitDepth_strict_decrease_under_effective_release
+#check @SeLe4n.Kernel.Concurrency.writerWaitDepth_monotone_under_effective_release
 #check @SeLe4n.Kernel.Concurrency.queued_writer_persists_or_admitted
 #check @SeLe4n.Kernel.Concurrency.rwLock_writer_liveness_existence
 #check @SeLe4n.Kernel.Concurrency.rwLock_writer_liveness_count_bound
@@ -1299,8 +1299,8 @@ section RwLockRefinement
 #check @SeLe4n.Kernel.Concurrency.RwLockExecution.holderAt_succ_of_cancel
 #check @SeLe4n.Kernel.Concurrency.RwLockExecution.admitted_by_cancel
 -- What a withdrawal buys, in the form a two-phase-locking unwind cites.
-#check @SeLe4n.Kernel.Concurrency.rwLock_cancel_removes_request
-#check @SeLe4n.Kernel.Concurrency.rwLock_cancel_leaves_other_requests
+#check @SeLe4n.Kernel.Concurrency.RwLockState.not_mem_applyOp_cancel_waiters
+#check @SeLe4n.Kernel.Concurrency.RwLockState.mem_applyOp_cancel_waiters
 #check @SeLe4n.Kernel.Concurrency.rwLock_cancel_preserves_waiter_order
 #check @SeLe4n.Kernel.Concurrency.rwLock_cancel_admits_only_the_head_reader_run
 #check @SeLe4n.Kernel.Concurrency.rwLock_cancel_nonhead_admits_no_one
@@ -2152,7 +2152,7 @@ section SerializabilityInventory
 #check @SeLe4n.Kernel.Concurrency.outOfOrderCommute_of_conflictsCommitOrdered
 #check @SeLe4n.Kernel.Concurrency.serializability_under_2pl_of_conflicts_ordered
 -- SM3.E.6: single-core proof preservation (Corollary 2.1.11).
-#check @SeLe4n.Kernel.Concurrency.singleCore_invariant_preservation
+#check @SeLe4n.Kernel.Concurrency.withLockSet_invariant_preserved
 #check @SeLe4n.Kernel.Concurrency.singleCore_proof_preservation
 -- The atomicity bridge of the ghost-bracket cut: over the pair, hypothesis-free, and
 -- as a kernel-state equality (`applySequentialWithLockSet_kernel`).
@@ -2397,7 +2397,7 @@ open SeLe4n.Kernel
 #check @default_schedulerInvariant_smp_crossSubsystem
 -- SM4.C §11 "sufficient idle" + SMP-preservation composition.
 #check @schedulerInvariant_perCore_holds_if_idle
-#check @schedulerInvariant_perCore_idle_on_post_state
+#check @schedulerInvariant_perCore_holds_if_idle
 #check @schedulerInvariant_smp_of_bootCore_preservation
 #check @schedulerInvariant_smp_extended_of_bootCore_preservation
 end PerCoreSchedulerInvariant
@@ -2607,7 +2607,7 @@ open SeLe4n.Kernel
 #check @chooseThreadOnCoreLockSet_read_only
 #check @chooseThreadOnCoreLockSet_contains_objStore_read
 #check @chooseThreadOnCoreLockSet_contains_runQueue_read
-#check @chooseThreadOnCoreLockSet_object_before_runQueue
+#check @Concurrency.LockKey.objStore_lt_runQueue
 #check @chooseThreadOnCoreLockSet_keys_nodup
 
 -- SM5.A.3 — per-core-independence frame + corollaries.
@@ -2683,7 +2683,7 @@ open SeLe4n.Kernel.Concurrency
 #check @switchToThreadOnCoreLockSet_write_only
 #check @switchToThreadOnCoreLockSet_contains_objStore_write
 #check @switchToThreadOnCoreLockSet_contains_runQueue_write
-#check @switchToThreadOnCoreLockSet_object_before_runQueue
+#check @LockKey.objStore_lt_runQueue
 #check @switchToThreadOnCoreLockSet_keys_nodup
 
 -- §2/§2b preempt frame + preservation + unreachability lemmas.
@@ -2847,7 +2847,7 @@ open SeLe4n.Kernel.Concurrency
 #check @wakeThreadLockSet_write_only
 #check @wakeThreadLockSet_contains_objStore_write
 #check @wakeThreadLockSet_contains_runQueue_write
-#check @wakeThreadLockSet_object_before_runQueue
+#check @LockKey.objStore_lt_runQueue
 #check @wakeThreadLockSet_keys_nodup
 #check @wakeThreadLockSet_pairwise_le
 #check @handleRescheduleSgiOnCoreLockSet
@@ -2918,7 +2918,7 @@ open SeLe4n.Kernel.Concurrency
 -- SM5.C.11 SGI delivery latency bound.
 #check @wakeSgiCount
 #check @wakeThread_emits_at_most_one_sgi
-#check @rescheduleSgi_intid_eq_zero
+#check @SgiKind.reschedule_intid
 #check @rescheduleSgi_lowest_intid
 #check @sgiDeliveryLatencyBound
 #check @sgiDeliveryLatencyBound_eq_zero
@@ -3123,7 +3123,7 @@ open SeLe4n.Kernel
 #check @decrementDomainTimeOnCore_preserves_currentThreadValidOnCore
 #check @decrementDomainTimeOnCore_preserves_queueCurrentConsistentOnCore
 #check @decrementDomainTimeOnCore_preserves_runnableThreadsAreTCBsOnCore
-#check @saveOutgoingContextOnCore_scheduler_eq
+#check @saveOutgoingContextOnCore_scheduler
 #check @saveOutgoingContextOnCore_getTcb?_isSome
 #check @scheduleEffectiveOnCore_establishes_currentThreadValidOnCore
 #check @scheduleEffectiveOnCore_establishes_queueCurrentConsistentOnCore
@@ -3228,7 +3228,7 @@ example (config : SeLe4n.Platform.Boot.PlatformConfig) (ist : SeLe4n.Model.Inter
 #check @dispatchIdleOnCore_objectsAgreeOffRunLinks
 #check @dispatchIdleOnCore_runQueueOnCore
 #check @scheduleEffectiveOnCore_currentNone_imp_chooseEffectiveNone
-#check @scheduleOrIdleOnCore_idle_starves_no_eligible_thread
+#check @chooseThreadEffectiveOnCore_none_no_eligible
 #check @scheduleDomainOnCore_runs_idle
 -- SM5.E inventory witnesses.
 #check @perCoreIdleTheorems_count
@@ -3285,7 +3285,7 @@ open SeLe4n.Kernel.Lifecycle.Suspend (restoreToReadyOnCore restoreToReadyWithWak
 -- SM5.F.5/.6 restoreToReadyOnCore / restoreToReadyWithWake.
 #check @restoreToReadyOnCore
 #check @restoreToReadyWithWake
-#check @restoreToReady_objects_invExt
+#check @SeLe4n.Kernel.Lifecycle.Suspend.restoreToReady_invExt
 #check @restoreToReadyOnCore_preserves_objects_invExt
 #check @restoreToReadyOnCore_currentOnCore
 #check @restoreToReadyOnCore_runQueueOnCore_ne
@@ -3319,20 +3319,20 @@ open SeLe4n.Kernel.Lifecycle.Suspend (restoreToReadyOnCore restoreToReadyWithWak
 #check @computeMaxWaiterPriorityOnCore_value
 #check @updatePipBoostOnCore_getTcb?_cpuAffinity
 #check @updatePipBoostOnCore_eq_self_of_getTcb?_none
-#check @updatePipBoostOnCore_preserves_determineTargetCore
+#check @updatePipBoostOnCore_determineTargetCore
 #check @updatePipBoostOnCore_establishes_perCore_dominance
 #check @pipBoostWithWake_no_sgi_if_not_runnable
 #check @propagatePipChainCrossCore_head_emission_mem
 #check @propagatePipChainCrossCore_tail_sgis_mem
 #check @propagatePipChainCrossCore_sgis_all_reschedule
-#check @propagatePipChainCrossCore_sgi_length_le_fuel
+#check @SeLe4n.Kernel.endpointReply_donation_chain_length_bounded
 #check @propagatePipChainCrossCore_second_link_sgi_remote
 #check @propagatePipChainCrossCore_singleCore_no_sgis
 #check @propagatePipChainCrossCoreState_singleCore_eq_propagate
-#check @pipBoostOrdering_synchronizesWith
-#check @pipBoostOrdering_happensBefore
+#check @SeLe4n.Kernel.Concurrency.wakeOrdering_synchronizesWith
+#check @SeLe4n.Kernel.Concurrency.wakeOrdering_happensBefore
 #check @resumeReadyMidState_getTcb?_restart
-#check @resumeReadyMidState_objects_invExt
+#check @SeLe4n.Kernel.resumeReadyMidState_objects_invExt
 #check @resumeReadyMidState_scheduler_eq
 #check @SeLe4n.Kernel.preemptCurrentOnCore_getTcb?_ne_current
 #check @SeLe4n.Kernel.switchToThreadOnCore_getTcb?_ne_current
@@ -3531,11 +3531,11 @@ open SeLe4n.Kernel
 #check @timerTickBudgetOnCore_bound_exhausted_replenish_eq
 #check @timerTickBudgetOnCore_preserves_replenishQueueValidOnCore
 -- SM5.H.4 (C10, the migration cross-core memory-model HB).
-#check @affinityMigrationOrdering_synchronizesWith
-#check @affinityMigrationOrdering_happensBefore
+#check @Concurrency.wakeOrdering_synchronizesWith
+#check @Concurrency.wakeOrdering_happensBefore
 -- SM5.H.4 audit-pass-2 (D15 composite, §17): the full affinity composite preserves
 -- SM4.C run-queue↔budget consistency on every core.
-#check @setThreadCpuAffinity_getTcb?_self
+#check @setThreadCpuAffinity_sets_affinity
 #check @setThreadCpuAffinity_preserves_schedContextRunQueueConsistent_perCore
 #check @migrateSchedContextReplenishment_preserves_schedContextRunQueueConsistent_perCore
 #check @setThreadCpuAffinityWithMigration_preserves_schedContextRunQueueConsistent_perCore
@@ -3643,9 +3643,9 @@ open SeLe4n.Kernel
 #check @decrementDomainTimeOnCore_preserves_schedulerInvariantStructural_smp
 -- §4 suite index (SM5.I.1–I.4/I.6/I.9).
 #check @currentOnCore_validThreadIfSome
-#check @schedContextRunQueueConsistent_perCore_of_crossSubsystem
-#check @priorityInheritance_perCore_iff_blockingAcyclic
-#check @schedulerInvariant_smp_dominates_structural
+#check @crossSubsystemInvariant_perCore_to_schedContextRunQueueConsistent
+#check @priorityInheritance_perCore_iff
+#check @schedulerInvariant_smp_to_structural
 #check @schedulerInvariantStructural_perCore_pairwise
 #check @crossSubsystemInvariant_smp_dominates_structural
 -- SM5.I.8 / SM5.F budget-tick closure: the qcc-free run-queue safety sub-bundle

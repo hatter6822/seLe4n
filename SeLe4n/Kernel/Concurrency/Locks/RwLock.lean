@@ -1025,21 +1025,6 @@ theorem RwLockState.wf_calm_iff_waiters_empty {s : RwLockState} (h : s.wf)
 -- SM2.C.5 — rwLock_writer_readers_exclusion
 -- ============================================================================
 
-/-- **Theorem 3.3.5.1 (SM2.C.5): writer-readers exclusion.**
-
-For any wf RwLockState `s`, if `s.writerHeld = some c`, then
-`s.readers = []`.  This is the foundational mutex property between
-the writer and the reader pool.
-
-Proof: direct extraction from INV-R1.
-
-This is the surface anchor SM3 per-object lock proofs cite when
-arguing that a writer-protected object's reader-protected fields are
-inaccessible during writer-held intervals. -/
-theorem rwLock_writer_readers_exclusion (s : RwLockState) (h : s.wf) :
-    ∀ c, s.writerHeld = some c → s.readers = [] :=
-  s.wf_writerReadersExclusion h
-
 -- ============================================================================
 -- SM2.C.6 — rwLock_reader_multiplicity
 -- ============================================================================
@@ -2168,30 +2153,6 @@ theorem rwLock_wf_invariant (s : RwLockState) (h : s.wf) :
 -- SM2.C.15 — Closure-form preservation aliases
 -- ============================================================================
 
-/-- **SM2.C.15 (closure-form)**: `tryAcquireRead core` preserves wf. -/
-theorem rwLock_tryAcquireRead_preserves_wf_alias
-    (s : RwLockState) (core : CoreId) (h : s.wf) :
-    (s.applyOp (.tryAcquireRead core)).wf :=
-  rwLock_tryAcquireRead_preserves_wf s core h
-
-/-- **SM2.C.15 (closure-form)**: `releaseRead core` preserves wf. -/
-theorem rwLock_releaseRead_preserves_wf_alias
-    (s : RwLockState) (core : CoreId) (h : s.wf) :
-    (s.applyOp (.releaseRead core)).wf :=
-  rwLock_releaseRead_preserves_wf s core h
-
-/-- **SM2.C.15 (closure-form)**: `tryAcquireWrite core` preserves wf. -/
-theorem rwLock_tryAcquireWrite_preserves_wf_alias
-    (s : RwLockState) (core : CoreId) (h : s.wf) :
-    (s.applyOp (.tryAcquireWrite core)).wf :=
-  rwLock_tryAcquireWrite_preserves_wf s core h
-
-/-- **SM2.C.15 (closure-form)**: `releaseWrite core` preserves wf. -/
-theorem rwLock_releaseWrite_preserves_wf_alias
-    (s : RwLockState) (core : CoreId) (h : s.wf) :
-    (s.applyOp (.releaseWrite core)).wf :=
-  rwLock_releaseWrite_preserves_wf s core h
-
 -- ============================================================================
 -- SM2.C.14 — Determinism
 -- ============================================================================
@@ -2353,57 +2314,9 @@ theorem rwLock_promote_pair_in_drop
   · rw [← h_drop]; exact h_in₁
   · rw [← h_drop]; exact h_in₂
 
-/-- **Backwards-compat alias** for the previous (audit-pass-1)
-theorem name.  The current honest name is
-`rwLock_promote_pair_in_drop`; the new substantive order-preservation
-theorem is `rwLock_promote_is_sublist_of_waiters`. -/
-theorem rwLock_promote_preserves_order
-    (s : RwLockState) (w₁ w₂ : CoreId × AccessMode)
-    (h_in₁ : w₁ ∈ s.promoteWaitersOnWriterRelease.waiters)
-    (h_in₂ : w₂ ∈ s.promoteWaitersOnWriterRelease.waiters) :
-    ∃ k, w₁ ∈ s.waiters.drop k ∧ w₂ ∈ s.waiters.drop k :=
-  rwLock_promote_pair_in_drop s w₁ w₂ h_in₁ h_in₂
-
 -- ============================================================================
 -- SM2.C.8 — rwLock_bounded_wait_read
 -- ============================================================================
-
-/-- **File-local helper**: a Nodup list `l₁` contained in another list `l₂`
-has length at most `l₂.length`.  (Identical to TicketLock's helper; we
-re-prove here to keep modules independent.) -/
-private theorem nodup_subset_length_le {α : Type _} [DecidableEq α] :
-    ∀ (l₁ l₂ : List α), l₁.Nodup → (∀ x ∈ l₁, x ∈ l₂) →
-      l₁.length ≤ l₂.length := by
-  intro l₁
-  induction l₁ with
-  | nil => intros; simp
-  | cons x rest ih =>
-    intro l₂ h_nodup h_sub
-    rw [List.nodup_cons] at h_nodup
-    obtain ⟨h_x_not_in_rest, h_rest_nodup⟩ := h_nodup
-    have h_x_in_l₂ : x ∈ l₂ := h_sub x List.mem_cons_self
-    have h_rest_sub_erase : ∀ y ∈ rest, y ∈ l₂.erase x := by
-      intro y hy
-      have h_y_in_l₂ : y ∈ l₂ := h_sub y (List.mem_cons_of_mem _ hy)
-      have h_y_ne_x : y ≠ x := fun h_eq => h_x_not_in_rest (h_eq ▸ hy)
-      exact (List.mem_erase_of_ne h_y_ne_x).mpr h_y_in_l₂
-    have h_rest_bound := ih (l₂.erase x) h_rest_nodup h_rest_sub_erase
-    have h_erase_len : (l₂.erase x).length = l₂.length - 1 :=
-      List.length_erase_of_mem h_x_in_l₂
-    have h_l₂_pos : l₂.length ≥ 1 := List.length_pos_of_mem h_x_in_l₂
-    simp [List.length_cons]
-    omega
-
-/-- **File-local helper**: a Nodup list over `CoreId = Fin numCores`
-has length at most `numCores`. -/
-private theorem nodup_corelist_length_bound
-    (l : List CoreId) (h : l.Nodup) : l.length ≤ numCores := by
-  have h_sub : ∀ x ∈ l, x ∈ List.finRange numCores :=
-    fun x _ => List.mem_finRange x
-  have h_len_le : l.length ≤ (List.finRange numCores).length :=
-    nodup_subset_length_le l (List.finRange numCores) h h_sub
-  rw [List.length_finRange] at h_len_le
-  exact h_len_le
 
 /-- **File-local helper**: in a wf state with writerHeld = some c, c is
 not in waiters' cores (INV-R4 says writerHeld ≠ some w.1). -/
@@ -2472,29 +2385,6 @@ theorem rwLock_bounded_wait_read (s : RwLockState) (h : s.wf) :
       nodup_corelist_length_bound _ h_combined_nodup
     simp only [List.length_cons, List.length_map] at h_bound
     omega
-
-/-- **Theorem 3.3.8.2 (SM2.C.9): bounded wait for writers (alias of
-SM2.C.8).**
-
-The structural bound on the total in-flight count is the SAME for
-writers as for readers: `readers + waiters + writer-bit ≤ numCores`.
-This theorem is an alias of `rwLock_bounded_wait_read` exposed at a
-writer-named API for SM3 consumers.
-
-Per M-1 audit honesty: the plan §5.3 lists SM2.C.8 and SM2.C.9 as
-separate sub-tasks, but they share the same structural argument
-(pigeonhole on the Nodup CoreId combined list).  An alias is
-defensible because the operational semantics treats readers and
-writers symmetrically at the "queue-occupancy" level; a meaningful
-writer-specific bound would require additional assumptions about
-critical-section duration (which is a runtime concern, not a Lean
-spec concern at v1.0.0).  The "10 substantive theorems" listed in
-the docstring is therefore 9 distinct propositions plus this
-named-API alias. -/
-theorem rwLock_bounded_wait_write (s : RwLockState) (h : s.wf) :
-    s.readers.length + s.waiters.length +
-      (if s.writerHeld.isSome then 1 else 0) ≤ numCores :=
-  rwLock_bounded_wait_read s h
 
 -- ============================================================================
 -- SM2.C.10/11 — Release-acquire pairing
@@ -2575,6 +2465,29 @@ theorem rwLock_release_acquire_happensBefore_read
     (rwLock_release_acquire_pairing_read t base release_event acquire_event
       h_release_in h_acquire_in h_release_loc h_acquire_loc h_release_write
       h_release_order h_acquire_load h_acquire_order h_value_match h_pos)
+
+/-- **Theorem 3.3.8.2 (SM2.C.9): bounded wait for writers (alias of
+SM2.C.8).**
+
+The structural bound on the total in-flight count is the SAME for
+writers as for readers: `readers + waiters + writer-bit ≤ numCores`.
+This theorem is an alias of `rwLock_bounded_wait_read` exposed at a
+writer-named API for SM3 consumers.
+
+Per M-1 audit honesty: the plan §5.3 lists SM2.C.8 and SM2.C.9 as
+separate sub-tasks, but they share the same structural argument
+(pigeonhole on the Nodup CoreId combined list).  An alias is
+defensible because the operational semantics treats readers and
+writers symmetrically at the "queue-occupancy" level; a meaningful
+writer-specific bound would require additional assumptions about
+critical-section duration (which is a runtime concern, not a Lean
+spec concern at v1.0.0).  The "10 substantive theorems" listed in
+the docstring is therefore 9 distinct propositions plus this
+named-API alias. -/
+theorem rwLock_bounded_wait_write (s : RwLockState) (h : s.wf) :
+    s.readers.length + s.waiters.length +
+      (if s.writerHeld.isSome then 1 else 0) ≤ numCores :=
+  rwLock_bounded_wait_read s h
 
 -- ============================================================================
 -- SM2.C.13 — Reader batching
@@ -4329,7 +4242,7 @@ theorem releaseRead_effective_post (s : RwLockState) (c : CoreId)
 
 /-- **WS-SM SM2.C-defer helper**: characterization of release-read
 post-state when `c ∉ readers` (the no-op branch). -/
-private theorem releaseRead_noop_post (s : RwLockState) (c : CoreId)
+theorem RwLockState.applyOp_noop_releaseRead {s : RwLockState} {c : CoreId}
     (h_not_in : c ∉ s.readers) :
     s.applyOp (.releaseRead c) = s := by
   unfold RwLockState.applyOp; simp [h_not_in]
@@ -4345,7 +4258,7 @@ private theorem releaseWrite_effective_post (s : RwLockState) (c : CoreId)
 
 /-- **WS-SM SM2.C-defer helper**: characterization of release-write
 post-state when `writerHeld ≠ some c` (the no-op branch). -/
-private theorem releaseWrite_noop_post (s : RwLockState) (c : CoreId)
+theorem RwLockState.applyOp_noop_releaseWrite {s : RwLockState} {c : CoreId}
     (h_ne : s.writerHeld ≠ some c) :
     s.applyOp (.releaseWrite c) = s := by
   unfold RwLockState.applyOp; simp [h_ne]
@@ -4599,7 +4512,7 @@ theorem queued_writer_persists_or_admitted
            readers := s.readers.filter (· ≠ c'),
            waiters := s.waiters }) c h_queued)
     · refine Or.inr (Or.inl ?_)
-      rw [releaseRead_noop_post s c' h_in]
+      rw [@RwLockState.applyOp_noop_releaseRead s c' h_in]
       exact h_queued
   | releaseWrite c' =>
     by_cases h_eq : s.writerHeld = some c'
@@ -4608,7 +4521,7 @@ theorem queued_writer_persists_or_admitted
       exact Or.imp_right Or.inl (promoteOnWriterRelease_persistence
         ({ writerHeld := none, readers := s.readers, waiters := s.waiters }) c h_queued)
     · refine Or.inr (Or.inl ?_)
-      rw [releaseWrite_noop_post s c' h_eq]
+      rw [@RwLockState.applyOp_noop_releaseWrite s c' h_eq]
       exact h_queued
   | cancel c' =>
     -- The one operation that CAN make a queued writer vanish, and only when
@@ -4683,21 +4596,6 @@ theorem writerWaitDepth_non_increase_step_queued
       RwLockState.applyOp_cancel_waiters]
     omega
 
-/-- **WS-SM SM2.C-defer D-3.6 (foundation lemma — strict decrease under
-effective release)**: under wf + strict-FIFO + queued-preservation,
-an effective release strictly decreases depth by ≥ 1.
-
-This is a clean restatement of `writerWaitDepth_monotone_under_effective_release`
-for the strict-FIFO-aware liveness chain. -/
-theorem writerWaitDepth_strict_decrease_under_effective_release
-    (s : RwLockState) (h_wf : s.wf)
-    (c : CoreId) (h_queued_pre : (c, AccessMode.write) ∈ s.waiters)
-    (op : RwLockOp)
-    (h_eff : s.isEffectiveRelease op)
-    (h_queued_post : (c, AccessMode.write) ∈ (s.applyOp op).waiters) :
-    writerWaitDepth (s.applyOp op) c + 1 ≤ writerWaitDepth s c :=
-  writerWaitDepth_monotone_under_effective_release s h_wf c h_queued_pre op h_eff h_queued_post
-
 /-- **WS-SM SM2.C-defer D-1.8**: for ANY single op, the relative order
 of two waiters present in both the pre- and post-state is preserved.
 
@@ -4751,7 +4649,7 @@ theorem applyOp_preserves_waiter_order
       have h₂ := drop_idxOf_eq_of_nodup s.waiters h_nodup k w₂ h_in₂_post
       omega
     · -- No-op path.
-      rw [releaseRead_noop_post s c h_in]; exact h_order
+      rw [@RwLockState.applyOp_noop_releaseRead s c h_in]; exact h_order
   | releaseWrite c =>
     by_cases h_eq : s.writerHeld = some c
     · rw [releaseWrite_effective_post s c h_eq] at h_in₁_post h_in₂_post ⊢
@@ -4765,7 +4663,7 @@ theorem applyOp_preserves_waiter_order
       have h₁ := drop_idxOf_eq_of_nodup s.waiters h_nodup k w₁ h_in₁_post
       have h₂ := drop_idxOf_eq_of_nodup s.waiters h_nodup k w₂ h_in₂_post
       omega
-    · rw [releaseWrite_noop_post s c h_eq]; exact h_order
+    · rw [@RwLockState.applyOp_noop_releaseWrite s c h_eq]; exact h_order
   | cancel c' =>
     -- Filtering re-indexes the queue but never reorders it, and dropping the
     -- uncovered run from the head shifts every survivor by the same amount:
@@ -4864,19 +4762,6 @@ theorem rwLock_fifo_admission_temporal_structural
 -- SM2.C-defer D-2.5 — Bounded admission via effective-release events
 -- ============================================================================
 
-/-- **WS-SM SM2.C-defer D-2.5 (corollary, weak form)**: every queued
-writer's wait-depth is bounded by `numCores - 1` (independent of the
-trace), via `writerWaitDepth_bounded` (D-2.3).
-
-This is the structural bound that D-3 (liveness) consumes: under any
-fairness assumption with a `maxDelay` parameter, the writer is admitted
-within `(numCores - 1) × maxDelay` steps. -/
-theorem rwLock_bounded_wait_write_distinct_weak
-    (s : RwLockState) (h_wf : s.wf)
-    (c : CoreId) (h_queued : (c, AccessMode.write) ∈ s.waiters) :
-    writerWaitDepth s c ≤ numCores - 1 :=
-  writerWaitDepth_bounded s h_wf c h_queued
-
 /-- **WS-RR RR6.23 (helper)**: an empty window counts no releases. -/
 @[simp] theorem RwLockExecution.countEffectiveReleases_self
     (e : RwLockExecution) (k : Nat) : e.countEffectiveReleases k k = 0 := by
@@ -4941,7 +4826,7 @@ theorem writerWaitDepth_release_count_bound_offset
     have hSuccIdx : k₀ + (d + 1) = k₀ + d + 1 := by omega
     rw [hSuccIdx, hCount]
     by_cases hEff : (e.stateAt (k₀ + d)).isEffectiveRelease (e.ops[k₀ + d]'hStepInRange)
-    · have hStrict := writerWaitDepth_strict_decrease_under_effective_release
+    · have hStrict := writerWaitDepth_monotone_under_effective_release
         (e.stateAt (k₀ + d)) hWf c hQueuedAtD (e.ops[k₀ + d]'hStepInRange) hEff hQueuedPost
       rw [hSucc]
       have hAt : e.isEffectiveReleaseAt (k₀ + d) = true := by
@@ -5128,21 +5013,6 @@ theorem releaseBudgetCycles_bounds_elapsed (e : RwLockExecution) (maxDelay tCs :
 @[simp] theorem releaseBudgetCycles_unit (maxDelay : Nat) :
     releaseBudgetCycles maxDelay 1 = maxDelay := Nat.mul_one maxDelay
 
-/-- **WS-SM SM2.C-defer D-3 (single-step safety / building block)**:
-under a wf state where a writer `c` is queued, a tryAcquireRead from a
-different non-involved core does NOT promote `c` out of waiters.
-
-This is the v1.0.0 baseline single-step safety claim that the v1.0.0
-`rwLock_no_writer_starvation` already provides at the wf level — we
-restate here in the deferred-completion namespace for compositional
-reasoning with `FairTrace`. -/
-theorem rwLock_writer_no_starvation_step
-    (s : RwLockState) (_h_wf : s.wf)
-    (c_w : CoreId) (h_w_waiting : (c_w, AccessMode.write) ∈ s.waiters)
-    (c_r : CoreId) (h_r_not_inv : ¬ s.coreInvolved c_r) :
-    (c_w, AccessMode.write) ∈ (s.applyOp (.tryAcquireRead c_r)).waiters :=
-  rwLock_writer_safety_under_reader_acquire s c_w h_w_waiting c_r h_r_not_inv
-
 /-- **WS-SM SM2.C-defer D-3.5 (head-of-queue writer admission)**: when
 a writer is at the head of the wait queue AND no holder exists, the
 next call to `promoteWaitersOnWriterRelease` admits the writer to
@@ -5195,16 +5065,6 @@ theorem RwLockState.applyOp_noop_acquireRead {abs : RwLockState} {c : CoreId}
 theorem RwLockState.applyOp_noop_acquireWrite {abs : RwLockState} {c : CoreId}
     (h : abs.coreInvolved c) : abs.applyOp (.tryAcquireWrite c) = abs := by
   unfold RwLockState.applyOp; simp [h]
-
-theorem RwLockState.applyOp_noop_releaseRead {abs : RwLockState} {c : CoreId}
-    (h : c ∉ abs.readers) : abs.applyOp (.releaseRead c) = abs := by
-  unfold RwLockState.applyOp; simp [h]
-
-theorem RwLockState.applyOp_noop_releaseWrite {abs : RwLockState} {c : CoreId}
-    (h : abs.writerHeld ≠ some c) : abs.applyOp (.releaseWrite c) = abs := by
-  unfold RwLockState.applyOp; simp [h]
-
-
 
 /-- **WS-RR RR6.16**: the abstract reader-release promotion does not fire
 while holders remain. -/
@@ -7425,7 +7285,7 @@ theorem writerHeld_transition_implies_releaseWrite
         simp only [h_w_some, ↓reduceIte]
         exact h_pre
     · -- No-op: writerHeld unchanged.
-      rw [releaseRead_noop_post s c' h_in]; exact h_pre
+      rw [@RwLockState.applyOp_noop_releaseRead s c' h_in]; exact h_pre
   | releaseWrite c' =>
     -- This is the only candidate.  Show c' = c_h.
     by_cases h_eq : c' = c_h
@@ -7441,7 +7301,7 @@ theorem writerHeld_transition_implies_releaseWrite
         rw [h_pre]; intro h_some
         injection h_some with h_eq'
         exact h_eq h_eq'.symm
-      rw [releaseWrite_noop_post s c' h_ne]
+      rw [@RwLockState.applyOp_noop_releaseWrite s c' h_ne]
       exact h_pre
   | cancel c' =>
     -- A withdrawal does not write `writerHeld`, so it cannot end a write hold.
@@ -7562,7 +7422,7 @@ theorem reader_transition_implies_releaseRead
         -- After simp, the goal should be `c_h ∈ s.readers ∧ ¬ c_h = c'`.
         exact ⟨h_pre, fun heq => h_eq heq.symm⟩
       · -- No-op: readers unchanged.
-        rw [releaseRead_noop_post s c' h_in]; exact h_pre
+        rw [@RwLockState.applyOp_noop_releaseRead s c' h_in]; exact h_pre
   | releaseWrite c' =>
     exfalso
     apply h_post
@@ -7582,7 +7442,7 @@ theorem reader_transition_implies_releaseRead
                         (fun w => w.2 = AccessMode.read)).map Prod.fst ++ s.readers
           exact List.mem_append_right _ h_pre
     · -- No-op: readers unchanged.
-      rw [releaseWrite_noop_post s c' h_eq]; exact h_pre
+      rw [@RwLockState.applyOp_noop_releaseWrite s c' h_eq]; exact h_pre
   | cancel c' =>
     -- A withdrawal only ever adds readers, so it cannot end a read hold.
     exfalso
@@ -7986,43 +7846,6 @@ theorem RwLockExecution.queued_not_holder (e : RwLockExecution) (c : CoreId)
   rcases h_holder with h_read | h_write
   · exact h_disj.1 h_read
   · exact h_disj.2 h_write
-
-/-- **WS-SM SM2.C-defer D-3.8 (the substantive bound)**: a queued writer's
-**own** admission — the one following its enqueue — is within
-`writerWaitDepth × (maxDelay + 1)` steps of that enqueue.
-
-This is `rwLock_writer_liveness` read through `admissionStepAfter`, so unlike
-the `admissionStep` corollary it says something about *this* acquisition even
-when the core met the lock earlier in the execution. -/
-theorem rwLock_writer_admissionStepAfter_bounded
-    (e : RwLockExecution) (maxDelay : Nat) (h_fair : FairTrace e maxDelay)
-    (h_init : e.initial = RwLockState.unheld)
-    (c : CoreId) (k_enq : Nat)
-    (h_queued : (c, AccessMode.write) ∈ (e.stateAt k_enq).waiters)
-    (h_within : k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) <
-                e.ops.length)
-    (h_no_cancel : e.noCancelIn c k_enq
-      (k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) + 1)) :
-    ∃ a, e.admissionStepAfter c k_enq = some a ∧
-         k_enq < a ∧ a ≤ k_enq + writerWaitDepth (e.stateAt k_enq) c * (maxDelay + 1) := by
-  obtain ⟨k_admit, h_ge, h_le, h_held⟩ :=
-    rwLock_writer_liveness e maxDelay h_fair h_init c k_enq h_queued h_within
-      h_no_cancel
-  -- `k_admit` is strictly after the enqueue: the core is queued at `k_enq`, and a
-  -- queued core is not a holder there (INV-R4).
-  have h_holder_admit : e.holderAt k_admit c := Or.inr h_held
-  have h_ne : k_admit ≠ k_enq := by
-    intro h_eq
-    exact absurd (h_eq ▸ h_holder_admit) (e.queued_not_holder c AccessMode.write k_enq h_queued)
-  have h_gt : k_enq < k_admit := Nat.lt_of_le_of_ne h_ge (Ne.symm h_ne)
-  -- `find?` over the range returns the least satisfying step, which is ≤ k_admit.
-  have h_pred : (fun k => decide (k_enq < k) && decide (e.holderAt k c)) k_admit = true := by
-    simp [h_gt, h_holder_admit]
-  obtain ⟨a, h_eq, h_a_le⟩ :=
-    range_find?_le_of_satisfies e.ops.length
-      (fun k => decide (k_enq < k) && decide (e.holderAt k c)) k_admit (by omega) h_pred
-  refine ⟨a, h_eq, ?_, by omega⟩
-  exact (e.admissionStepAfter_characterization c k_enq a h_eq).1
 
 -- ============================================================================
 -- SM2.C-defer D-3.9 — the mode-generic queue-wait surface (WS-SM SM8.D)
@@ -9261,20 +9084,6 @@ Together these are the contract that makes a cancel a *safe* unwind: it
 releases nothing, so it cannot break exclusion, and it costs the waiters
 behind it nothing — since PR #890 review round 5 it hands the head's turn on
 to them, as the deployed lock always did. -/
-
-/-- **The point of the operation**: after `c` withdraws, `c` has no queued
-request at either mode. -/
-theorem rwLock_cancel_removes_request (s : RwLockState) (c : CoreId) (m : AccessMode) :
-    (c, m) ∉ (s.applyOp (.cancel c)).waiters :=
-  RwLockState.not_mem_applyOp_cancel_waiters s c m
-
-/-- **A withdrawal is private to the withdrawer, up to the turn it hands on**:
-every other core's queued request survives it at its own mode — or, when it
-was in the reader run the withdrawal uncovered, has been admitted as a reader. -/
-theorem rwLock_cancel_leaves_other_requests {s : RwLockState} {c c' : CoreId}
-    {m : AccessMode} (h_ne : c' ≠ c) (h_in : (c', m) ∈ s.waiters) :
-    (c', m) ∈ (s.applyOp (.cancel c)).waiters ∨ c' ∈ (s.applyOp (.cancel c)).readers :=
-  RwLockState.mem_applyOp_cancel_waiters h_ne h_in
 
 /-- **A withdrawal does not reorder the queue**: two requests that both survive
 keep the order they had, so the FIFO discipline is untouched. -/

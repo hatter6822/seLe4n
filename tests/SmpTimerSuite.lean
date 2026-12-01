@@ -153,7 +153,7 @@ open SeLe4n.Testing
 #check @decrementDomainTimeOnCore_preserves_currentThreadValidOnCore
 #check @decrementDomainTimeOnCore_preserves_queueCurrentConsistentOnCore
 #check @decrementDomainTimeOnCore_preserves_runnableThreadsAreTCBsOnCore
-#check @saveOutgoingContextOnCore_scheduler_eq
+#check @saveOutgoingContextOnCore_scheduler
 #check @saveOutgoingContextOnCore_getTcb?_isSome
 #check @scheduleEffectiveOnCore_objectsAgreeOffRunLinks
 #check @scheduleEffectiveOnCore_getTcb?_isSome
