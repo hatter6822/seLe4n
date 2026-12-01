@@ -269,15 +269,21 @@ def readPins (text : String) : Except String (Array (String × String)) := do
   return out
 
 /-- Both directions: an unrooted theorem the pins do not name is new, and a pin
-that names no unrooted theorem is stale (the pins only shrink). -/
-def reconcile (unrooted : Array Name) (pins : Array (String × String)) : Array String := Id.run do
+that names no unrooted theorem is stale (the pins only shrink).  A pin may also
+name an `anchorOnly` theorem, one live only through an anchor, which the
+anchor-only rule has still to decide (WS-SX SX49); such a pin goes stale once
+the theorem is gone or a code root reaches it. -/
+def reconcile (unrooted : Array Name) (pins : Array (String × String))
+    (anchorOnly : Array Name := #[]) : Array String := Id.run do
   let pinned : Std.HashSet String := pins.foldl (fun s p => s.insert p.1) {}
-  let found : Std.HashSet String := unrooted.foldl (fun s n => s.insert (toString n)) {}
+  let found : Std.HashSet String :=
+    (unrooted ++ anchorOnly).foldl (fun s n => s.insert (toString n)) {}
   let mut out := #[]
   for n in unrooted do
     unless pinned.contains (toString n) do out := out.push s!"UNROOTED THEOREM {n}: nothing live names it"
   for (n, _) in pins do
-    unless found.contains n do out := out.push s!"STALE PIN {n}: it is live or gone; remove the pin"
+    unless found.contains n do
+      out := out.push s!"STALE PIN {n}: it is gone or a code root reaches it; remove the pin"
   return out
 
 end SeLe4n.Testing.TheoremLiveness

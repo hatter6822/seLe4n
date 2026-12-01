@@ -122,7 +122,6 @@ SeLe4n.Kernel.activateThreadOnCore_of_noLinks	unrooted: deleted in a later wave
 SeLe4n.Kernel.activateThreadOnCore_preserves_yieldLinksAgree	unrooted: deleted in a later wave
 SeLe4n.Kernel.activateThreadOnCore_tlbShootdown	unrooted: deleted in a later wave
 SeLe4n.Kernel.activateThreadOnCore_writesTcbScOnly	unrooted: deleted in a later wave
-SeLe4n.Kernel.advanceDomainOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.advanceDomainOnCore_preserves_schedulerInvariantStructuralExtended_smp	unrooted: deleted in a later wave
 SeLe4n.Kernel.answerGuardFrame_of_offRunLinks	unrooted: deleted in a later wave
 SeLe4n.Kernel.answeredFrameHeadContext?_congr	unrooted: deleted in a later wave
@@ -266,8 +265,6 @@ SeLe4n.Kernel.chooseThread_preserves_timeSlicePositive	unrooted: deleted in a la
 SeLe4n.Kernel.classifySynchronousExceptionExport_def	unrooted: deleted in a later wave
 SeLe4n.Kernel.classifySynchronousExceptionExport_eq_context	unrooted: deleted in a later wave
 SeLe4n.Kernel.classifySynchronousException_depends_only_on_esr	unrooted: deleted in a later wave
-SeLe4n.Kernel.cleanupNoStaleSchedRef_smp_aggregateForall	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.cleanupNoStaleSchedRef_smp_at	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.cleanupPreReceiveDonationChecked_never_errors_under_ipcInvariantFull	unrooted: deleted in a later wave
 SeLe4n.Kernel.cleanupPreReceiveDonationChecked_ok_of_non_donated	unrooted: deleted in a later wave
 SeLe4n.Kernel.cleanupPreReceiveDonationMigrated_runQueueOnCore	unrooted: deleted in a later wave
@@ -349,11 +346,6 @@ SeLe4n.Kernel.crossCoreWakeTheorems_target_count	a closed statement over concret
 SeLe4n.Kernel.crossCoreWakeTheorems_wake_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.crossSubsystemInvariant_composition_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.crossSubsystemInvariant_objects_frame	unrooted: deleted in a later wave
-SeLe4n.Kernel.crossSubsystemInvariant_smp_aggregateForall	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.crossSubsystemInvariant_smp_at	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.crossSubsystemSchedulerContract_perCore_to_currentThreadDequeueCoherent	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.crossSubsystemSchedulerContract_perCore_to_ipcSchedulerContractPredicates	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.crossSubsystemSchedulerContract_perCore_to_schedContextRunQueueConsistent	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.crossSubsystem_pairwise_coverage_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.cspaceClearFrameMapping_preserves_teardownWellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceCopyChecked_denied_preserves_state	unrooted: deleted in a later wave
@@ -389,7 +381,6 @@ SeLe4n.Kernel.cspaceRevoke_preserves_ipcInvariantFull	unrooted: deleted in a lat
 SeLe4n.Kernel.cspaceRevoke_preserves_lowEquivalent	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceRevoke_preserves_source	unrooted: deleted in a later wave
 SeLe4n.Kernel.cspaceWalkPath_head	unrooted: deleted in a later wave
-SeLe4n.Kernel.cspaceWalkPath_no_root	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.cspaceWalkPath_not_object	unrooted: deleted in a later wave
 SeLe4n.Kernel.currentNotEndpointQueueHead_perCore_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.currentNotOnNotificationWaitList_perCore_frame	unrooted: deleted in a later wave
@@ -414,7 +405,6 @@ SeLe4n.Kernel.cutThreadReplyFrameOut_eq_self_of_no_frame_above	unrooted: deleted
 SeLe4n.Kernel.cutThreadReplyFrameOut_tableReferenceFrame	unrooted: deleted in a later wave
 SeLe4n.Kernel.declaredLockSetForAbiEntry_binds_decode	unrooted: deleted in a later wave
 SeLe4n.Kernel.declaredLockSetForCSpaceWalk_of_le	unrooted: deleted in a later wave
-SeLe4n.Kernel.declaredLockSetForCSpaceWalk_single_level	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.declaredLockSetForReschedule_state_independent	unrooted: deleted in a later wave
 SeLe4n.Kernel.declaredLockSetForTimerTick_state_independent	unrooted: deleted in a later wave
 SeLe4n.Kernel.declaredUnifiedLockSetForAbiEntry_of_no_plan	unrooted: deleted in a later wave
@@ -433,7 +423,6 @@ SeLe4n.Kernel.declassifyStore_denied_no_state_change	unrooted: deleted in a late
 SeLe4n.Kernel.declassifyStore_error_when_declass_denied	unrooted: deleted in a later wave
 SeLe4n.Kernel.declassifyStore_error_when_normal_allowed	unrooted: deleted in a later wave
 SeLe4n.Kernel.decrementDomainTimeOnCore_preserves_allThreadsTimeSlicePositive	unrooted: deleted in a later wave
-SeLe4n.Kernel.decrementDomainTimeOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.decrementDomainTimeOnCore_replenishQueueOnCore	unrooted: deleted in a later wave
 SeLe4n.Kernel.defaultConfigInvariant	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.defaultLabelingContext_all_threads_observable	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -471,7 +460,6 @@ SeLe4n.Kernel.dispatchSyscallChecked_extraCaps_before_type	named by docs/spec/SE
 SeLe4n.Kernel.dispatchWithCapChecked_cspaceCopy_delegates	unrooted: deleted in a later wave
 SeLe4n.Kernel.dispatchWithCapChecked_cspaceMint_delegates	unrooted: deleted in a later wave
 SeLe4n.Kernel.dispatchWithCapChecked_cspaceMove_delegates	unrooted: deleted in a later wave
-SeLe4n.Kernel.dispatchWithCapChecked_lendersStage	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_eq	named by the kept SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_refuses_unreadable_endpoint
 SeLe4n.Kernel.dispatchWithCapChecked_serviceQuery_refuses_unreadable_endpoint	named by docs/CLAIM_EVIDENCE_INDEX.md as evidence; no code consumes it yet
 SeLe4n.Kernel.dispatchWithCapChecked_serviceRegister_refuses_unwritable_endpoint	unrooted: deleted in a later wave
@@ -593,7 +581,6 @@ SeLe4n.Kernel.enforcement_sufficiency_registerService	unrooted: deleted in a lat
 SeLe4n.Kernel.enforcement_sufficiency_revokeService	unrooted: deleted in a later wave
 SeLe4n.Kernel.enqueueLinksCode_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.enqueueRunnableOnCore_mem_old	unrooted: deleted in a later wave
-SeLe4n.Kernel.enqueueRunnableOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.ensureRunnable_honors_pipBoost	unrooted: deleted in a later wave
 SeLe4n.Kernel.ensureRunnable_inserts_at_effective_priority	unrooted: deleted in a later wave
 SeLe4n.Kernel.ensureRunnable_mem_old	unrooted: deleted in a later wave
@@ -635,7 +622,6 @@ SeLe4n.Kernel.faultSuspend_scheduler_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.faultSuspend_threadState	unrooted: deleted in a later wave
 SeLe4n.Kernel.finaliseReplyUnstash_eq_self_of_no_stasher	unrooted: deleted in a later wave
 SeLe4n.Kernel.footprintCoversWrites_of_table	unrooted: deleted in a later wave
-SeLe4n.Kernel.fpAccessEntryState_lendersStage	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.fpAccessEntryStep_scheduler	unrooted: deleted in a later wave
 SeLe4n.Kernel.fpAccessOnCore_invExt	unrooted: deleted in a later wave
 SeLe4n.Kernel.getEndpoint?_congr_getElem	unrooted: deleted in a later wave
@@ -646,8 +632,6 @@ SeLe4n.Kernel.getTcb?_buffer_eq_view	unrooted: deleted in a later wave
 SeLe4n.Kernel.getTcb?_congr_getElem	unrooted: deleted in a later wave
 SeLe4n.Kernel.handleInterrupt_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.handleRescheduleSgiOnCore_drops_when_none	unrooted: deleted in a later wave
-SeLe4n.Kernel.handleRescheduleSgiOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.handleRescheduleSgiOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.handleYield_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.handleYield_preserves_lowEquivalent	unrooted: deleted in a later wave
 SeLe4n.Kernel.handleYield_preserves_wellFormed	unrooted: deleted in a later wave
@@ -670,7 +654,6 @@ SeLe4n.Kernel.integrityFlowsTo_antisymm	unrooted: deleted in a later wave
 SeLe4n.Kernel.integrityFlowsTo_denies_write_up_biba_allows	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.integrityFlowsTo_is_not_biba	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.integrityFlowsTo_prevents_escalation	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.interruptEntryState_lendersStage	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.ipcCall_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.ipcInvariantFull_compositional	unrooted: deleted in a later wave
 SeLe4n.Kernel.ipcReceive_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
@@ -935,7 +918,6 @@ SeLe4n.Kernel.perCoreInvariantSuiteTheorems_descriptions_nodup	a closed statemen
 SeLe4n.Kernel.perCoreInvariantSuiteTheorems_preservation_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreInvariantSuiteTheorems_structural_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreInvariantSuiteTheorems_suite_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.perCoreRescheduleEntryState_lendersStage	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.perCoreTimerTheorems_budget_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreTimerTheorems_decidability_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -965,11 +947,9 @@ SeLe4n.Kernel.preReceiveReturnMigration_getSchedContext?	unrooted: deleted in a 
 SeLe4n.Kernel.preReceiveReturnMigration_getTcb?	unrooted: deleted in a later wave
 SeLe4n.Kernel.preReceiveReturnMigration_releaseOnlyWrite	unrooted: deleted in a later wave
 SeLe4n.Kernel.preReceiveReturnMigration_runQueueOnCore	unrooted: deleted in a later wave
-SeLe4n.Kernel.preemptCurrentOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.priorityRescheduleOnCore_invExt	unrooted: deleted in a later wave
 SeLe4n.Kernel.processOneReplenishmentOnCore_preserves_allThreadsTimeSlicePositive	unrooted: deleted in a later wave
 SeLe4n.Kernel.processOneReplenishmentOnCore_preserves_schedulerInvariantStructuralRegNodup_smp	unrooted: deleted in a later wave
-SeLe4n.Kernel.processReplenishmentsDueOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.processReplenishmentsDueOnCore_preserves_schedulerInvariantStructuralRegNodup_smp	unrooted: deleted in a later wave
 SeLe4n.Kernel.projPreserving_preserves_lowEquivalent	unrooted: deleted in a later wave
 SeLe4n.Kernel.projectActiveDomainOnCore_bootCore	unrooted: deleted in a later wave
@@ -1066,7 +1046,6 @@ SeLe4n.Kernel.removeRunnable_runQueueOnCore_self	unrooted: deleted in a later wa
 SeLe4n.Kernel.removeRunnable_tlbShootdown_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.rendezvousCapsDestination?_ungranted	unrooted: deleted in a later wave
 SeLe4n.Kernel.replenishOnCore_preserves_allThreadsTimeSlicePositive	unrooted: deleted in a later wave
-SeLe4n.Kernel.replenishOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.replenishOnCore_preserves_schedulerInvariantStructuralExtended_smp	unrooted: deleted in a later wave
 SeLe4n.Kernel.replenishmentPipelineOrder_of_empty	unrooted: deleted in a later wave
 SeLe4n.Kernel.replyAnsweredCaller?_eq_match	unrooted: deleted in a later wave
@@ -1180,7 +1159,6 @@ SeLe4n.Kernel.runUnlinkMaxCode_answer	unrooted: deleted in a later wave
 SeLe4n.Kernel.runUnlinkMaxCode_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.runnableOnSomeCore_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.saveOutgoingContextChecked_fst_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.saveOutgoingContextOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.saveOutgoingContext_always_succeeds_under_currentThreadValid	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedContextBindLabelAdmits_holderFlows	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedContextBindNotificationLabelAdmits_eq	unrooted: deleted in a later wave
@@ -1237,17 +1215,11 @@ SeLe4n.Kernel.schedLockSet_schedContextYieldToOnCore_contains_home_write	unroote
 SeLe4n.Kernel.schedLockSet_schedControlConfigure_contains_control_runQueue_write	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedLockSet_schedControlConfigure_contains_home_runQueue_write	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedLockSet_schedControlConfigure_no_replenishQueue_of_absent	unrooted: deleted in a later wave
-SeLe4n.Kernel.scheduleDomainOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.scheduleDomainOnCore_preserves_replenishmentPipelineOrderOnCore	unrooted: deleted in a later wave
-SeLe4n.Kernel.scheduleDomainOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.scheduleDomainOnCore_preserves_schedulerInvariantStructuralRegNodup_smp	unrooted: deleted in a later wave
 SeLe4n.Kernel.scheduleDomain_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.scheduleDomain_preserves_currentThreadInActiveDomain	unrooted: deleted in a later wave
 SeLe4n.Kernel.scheduleDomain_preserves_schedulerInvariantBundle	unrooted: deleted in a later wave
-SeLe4n.Kernel.scheduleEffectiveOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.scheduleEffectiveOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.scheduleOrIdleOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.scheduleOrIdleOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.schedule_preserves_wellFormed	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedulerInvariantBase_perCore_aggregateForall	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedulerInvariantBase_smp_of_objects_and_scheduler_eq	unrooted: deleted in a later wave
@@ -1257,8 +1229,6 @@ SeLe4n.Kernel.schedulerInvariantBundleFull_to_base	unrooted: deleted in a later 
 SeLe4n.Kernel.schedulerInvariantBundleFull_to_domainScheduleEntriesPositive	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedulerInvariantBundleFull_to_domainTimeRemainingPositive	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedulerInvariantBundleFull_to_priorityMatch	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariantStrong_smp_to_allThreads	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.schedulerInvariantStrong_smp_to_regNodup_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.schedulerInvariantStructuralExtended_perCore_aggregateForall	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedulerInvariantStructuralExtended_perCore_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedulerInvariantStructuralExtended_perCore_to_currentTimeSlicePositive	unrooted: deleted in a later wave
@@ -1271,7 +1241,6 @@ SeLe4n.Kernel.schedulerInvariantStructuralRegNodup_perCore_to_runQueueUnique	unr
 SeLe4n.Kernel.schedulerInvariantStructuralRegNodup_smp_of_frame	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedulerInvariantStructuralReg_perCore_to_contextMatches	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedulerInvariantStructuralReg_perCore_to_structural	unrooted: deleted in a later wave
-SeLe4n.Kernel.schedulerInvariant_smp_and_allThreads_to_strong	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.schedulerWellFormed_iff_queueCurrentConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.schedulingCovertChannel_bounded_width	unrooted: deleted in a later wave
 SeLe4n.Kernel.securityFlowsTo_antisymm	unrooted: deleted in a later wave
@@ -1317,8 +1286,6 @@ SeLe4n.Kernel.stepCovers_of_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeDonationFramePush_getReply?_old	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeDonationFramePush_tcb_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeDonationFramePush_tlbShootdown_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.storeIdleThreadOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.storeIdleThreadOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.storeObjectKindChecked_preserves_lifecycleObjectTypeLockstep	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeObject_endpoint_preserves_endpointQueueNoDup	unrooted: deleted in a later wave
 SeLe4n.Kernel.storeObject_not_framed_from_registryInterfaceValid	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -1395,15 +1362,11 @@ SeLe4n.Kernel.switchDomainOnCore_getTcb?_regContext	unrooted: deleted in a later
 SeLe4n.Kernel.switchDomainOnCore_machine_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.switchDomainOnCore_operated_currentOnCore_none	unrooted: deleted in a later wave
 SeLe4n.Kernel.switchDomainOnCore_operated_runQueue_props	unrooted: deleted in a later wave
-SeLe4n.Kernel.switchDomainOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.switchDomainOnCore_preserves_contextMatchesCurrentOnCore_sibling	unrooted: deleted in a later wave
-SeLe4n.Kernel.switchDomainOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.switchDomainOnCore_preserves_schedulerInvariantStructuralRegNodup_smp	unrooted: deleted in a later wave
 SeLe4n.Kernel.switchDomainOnCore_runQueueOnCore_ne	unrooted: deleted in a later wave
 SeLe4n.Kernel.switchDomain_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.switchDomain_index_lookup_isSome	unrooted: deleted in a later wave
-SeLe4n.Kernel.switchToThreadOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.switchToThreadOnCore_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.syncExceptionClassTag_injective	unrooted: deleted in a later wave
 SeLe4n.Kernel.syscallDelegates_irqControlGet	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.syscallDispatchCrossCoreStep_restoreTarget	unrooted: deleted in a later wave
@@ -1433,14 +1396,11 @@ SeLe4n.Kernel.timerTickBracket_runGhost_locks_invalid_core	unrooted: deleted in 
 SeLe4n.Kernel.timerTickBudgetOnCore_notPreempted_getTcb?_forward	unrooted: deleted in a later wave
 SeLe4n.Kernel.timerTickBudgetOnCore_notPreempted_preserves_runQueueOnCore_nodup	unrooted: deleted in a later wave
 SeLe4n.Kernel.timerTickBudgetOnCore_notPreempted_preserves_runnableThreadsAreTCBsOnCore	unrooted: deleted in a later wave
-SeLe4n.Kernel.timerTickBudgetOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.timerTickBudget_unbound_nopreempt_objects_key	unrooted: deleted in a later wave
 SeLe4n.Kernel.timerTickBudget_unbound_nopreempt_scheduler_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.timerTickBudget_unbound_preempt_objects_key	unrooted: deleted in a later wave
 SeLe4n.Kernel.timerTickBudget_unbound_preempt_replenishQueue_eq	unrooted: deleted in a later wave
-SeLe4n.Kernel.timerTickOnCorePrepared_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.timerTickOnCore_establishes_replenishmentPipelineOrderOnCore_self	unrooted: deleted in a later wave
-SeLe4n.Kernel.timerTickOnCore_preserves_allThreadsTimeSlicePositive	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.timerTick_crossSubsystemInvariant_bridge	unrooted: deleted in a later wave
 SeLe4n.Kernel.timerTick_preserves_schedContextNotDualBound	unrooted: deleted in a later wave
 SeLe4n.Kernel.timerTick_preserves_schedContextStoreConsistent	unrooted: deleted in a later wave
@@ -1476,7 +1436,6 @@ SeLe4n.Kernel.waitFindsNothing_blocking	unrooted: deleted in a later wave
 SeLe4n.Kernel.waitHead_blocked_of_notificationWaiterConsistent	unrooted: deleted in a later wave
 SeLe4n.Kernel.wakeDeclines_msg	unrooted: deleted in a later wave
 SeLe4n.Kernel.wakeDeclines_of_refined	unrooted: deleted in a later wave
-SeLe4n.Kernel.wakeThread_preserves_schedulerInvariantStrong_smp	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.writeReturnFrameToTcb_donationChainFrame	unrooted: deleted in a later wave
 SeLe4n.Kernel.writeReturnFrameToTcb_replyViews_eq	unrooted: deleted in a later wave
 SeLe4n.KindedObjId.ne_of_kind_ne	unrooted: deleted in a later wave
@@ -1762,8 +1721,6 @@ SeLe4n.Kernel.Architecture.recordErrorOverflow_cases	unrooted: deleted in a late
 SeLe4n.Kernel.Architecture.recordErrorOverflow_of_le_four	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.recordPhysicalWrites_pending	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.regMessageBody_eq_extract	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Architecture.registerDecodeConsistent_smp_aggregateForall	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.Architecture.registerDecodeConsistent_smp_at	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.Architecture.replyWordOr_of_covered	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.replyWordOr_of_empty	unrooted: deleted in a later wave
 SeLe4n.Kernel.Architecture.restartAtSvc_pc_toNat	unrooted: deleted in a later wave
@@ -1862,8 +1819,6 @@ SeLe4n.Kernel.Concurrency.censusInventoryNamesNodup	a closed statement over conc
 SeLe4n.Kernel.Concurrency.chainFollowsBlockingServer_singleton	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.chainLockSeq_acquire_establishes_pathHeld	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.chainLockSeq_keys_nodup	named by the kept SeLe4n.Kernel.Concurrency.chainLockSeq_acquire_establishes_pathHeld
-SeLe4n.Kernel.Concurrency.chainLockSeq_lockAcquireSequence	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.Concurrency.chainLockSeq_sorted	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.Concurrency.deadlockTheorems_boundedWait_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.deadlockTheorems_deadlock_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.deadlockTheorems_grounding_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -1943,9 +1898,7 @@ SeLe4n.Kernel.Concurrency.perCoreStatsSelect_sgis	unrooted: deleted in a later w
 SeLe4n.Kernel.Concurrency.perCoreStatsSelect_syscalls	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.perCoreStatsSelect_timerTicks	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.queuedLedgerCores_length	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.queuedSim_head_waiter	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.Concurrency.queuedSim_no_writer	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.queuedSim_outstanding	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.Concurrency.queuedSim_outstanding_le	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.queued_writer_admission_requires_empty_state	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.recordCommittedCurrentThreadHw_none_is_clear	unrooted: deleted in a later wave
@@ -1956,7 +1909,6 @@ SeLe4n.Kernel.Concurrency.releaseBudgetTicks_rpi5_phase_witness	named by docs/CL
 SeLe4n.Kernel.Concurrency.releaseBudgetTicks_rpi5_range	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.rwLockSim_preserved_by_load	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.rwLock_queued_admissionStepAfter_bounded_write	unrooted: deleted in a later wave
-SeLe4n.Kernel.Concurrency.rwLock_refinement_preservation_noop	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_acyclicity_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_atomicityBridge_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_commutativity_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -1967,7 +1919,6 @@ SeLe4n.Kernel.Concurrency.serializabilityTheorems_observational_count	a closed s
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_preservation_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_serializability_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.serializabilityTheorems_strict2pl_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_covers	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_covers_all	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_length	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.smpPhaseTheoremManifest_phases_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -1991,11 +1942,8 @@ SeLe4n.Kernel.Concurrency.ticketRange_getElem?	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.ticketRange_tail	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.walkAndAcquireAux_terminated_length_le	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
 SeLe4n.Kernel.Concurrency.walkAndAcquire_path_ascending_in_ObjId_if_terminated	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_followsChain	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_length_bounded	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.walkAndAcquire_terminated_satisfies_path_structure	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.Concurrency.walkAndAcquire_total	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.walkStep_extended_blockingServer	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.Concurrency.walkStep_extended_increases_objId	named by the kept _private.SeLe4n.Kernel.Concurrency.Locks.DynamicChainExtension.0.SeLe4n.Kernel.Concurrency.walkStep_preserves_ascending
 SeLe4n.Kernel.Concurrency.withLockSet_computation	unrooted: deleted in a later wave
 SeLe4n.Kernel.Concurrency.withLockSet_empty	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
@@ -3199,10 +3147,7 @@ SeLe4n.Kernel.Concurrency.SharingDomain.inner_toTag	a closed statement over conc
 SeLe4n.Kernel.Concurrency.SharingDomain.outer_toTag	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SmpCompletionPhase.all_length	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SmpCompletionPhase.all_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.SmpCompletionPhase.mem_all	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.Concurrency.TicketLockState.release_noop	named by docs/spec/SELE4N_SPEC.md; no code consumes it yet
-SeLe4n.Kernel.Concurrency.TicketLockState.tryAcquire_noop_of_held	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
-SeLe4n.Kernel.Concurrency.TicketLockState.tryAcquire_noop_of_pending	named by a Tier 3 Lean snippet (`lake env lean --stdin`), which the gate does not read
 SeLe4n.Kernel.Lifecycle.Suspend.clearPendingState_lifecycle_eq	unrooted: deleted in a later wave
 SeLe4n.Kernel.Lifecycle.Suspend.replyRecordsCaller_congr	unrooted: deleted in a later wave
 SeLe4n.Kernel.Lifecycle.Suspend.restartThreadOnCore_of_getTcb?_none	unrooted: deleted in a later wave
