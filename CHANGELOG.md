@@ -1,3 +1,51 @@
+## v0.37.77 — Tier 3 Lean snippets become a module the liveness gate reads (WS-SX SX47)
+
+SX47 moves Tier 3's Lean checks out of shell heredocs and into one Lake-built
+module.  The theorem-liveness gate reads that module's names as anchors
+(D75).  Separately, the owner asked for a check on the archive build's
+dropped C temporaries, and the build now proves each one holds no heap
+object.
+
+- **`tests/InvariantSurfaceChecks.lean`** (library `InvariantSurfaceChecks`)
+  holds the 51 Lean snippets Tier 3 elaborated: the 40
+  `lake env lean --stdin` heredocs, and 11 more that were written to `/tmp`
+  files and run by `lake env lean`.  Each snippet is kept verbatim as one
+  named section, and together they `#check` 2,977 distinct names and hold
+  24 `example`s.  The module builds warning-free under `warningAsError`.
+  Tier 3 builds it once at its start, and each former heredoc is now a
+  comment naming its section.  The 43 `lake build` checks that existed only
+  to give a probe its `.olean`s are gone, because the module imports those
+  modules.  No anchor read a snippet's output, and no snippet expected an
+  error or used `#guard_msgs`.
+- **The liveness gate reads the module as anchors** (`--snippets`: the roots
+  of the `lakefile.toml` libraries rooted under `tests/`), never as code
+  roots.  The planted witness `snippetNamedWitness` is live, and it is
+  unrooted without the anchor roots.  A pin may now name an anchor-only
+  theorem, and that pin goes stale once a code root reaches the theorem or
+  the theorem is gone.  The 55 snippet-reason pins leave.  The same 55 return
+  as anchor-only, beside 167 pins of the unrooted class that the module's
+  names now reach, each kept until the anchor-only rule (SX49) decides it.
+  The pin count is 3,401: 3,054 unrooted and 347 anchor-only.
+- **Dropped values in the archive's C**
+  (`build_lean_aarch64_archive.py`, `check_dropped_values`).  The census
+  used to accept every `variable 'x_N' set but not used` by its message,
+  trusting a comment that each one holds `lean_box(0)`.  Each instance is
+  now classified from clang's AST of its C (`-ast-dump=json`, the compile's
+  own flags: the variable's C type and every value assigned to it) and from
+  the IR the C was generated from (`declMapExt`, the binding's IR type and
+  each callee's result type).  An instance is accepted only as one of:
+  - a C scalar;
+  - a `lean_object*` only ever assigned `lean_box(...)`;
+  - a `lean_object*` whose IR type is `tagged`, `void` or `◾` and whose
+    callees all return such a type, or which takes a closure application or
+    a join point's argument under that IR type;
+  - `Init.Prelude`'s never-assigned `res`.
+  Anything else is refused, including an owned object a call returns.
+  Self-tests cover each class and each refusal, and a fixture compiled by
+  the toolchain's clang drops an owned call result, which the check
+  refuses.  With the message kept, giving the variable a heap type flips the
+  verdict.  On the kernel archive: 146 scalar, 0 boxed, 272 unboxed-call, 12 unboxed-binding, 1 unset.  None is a heap object, so nothing leaks.
+
 ## v0.37.76 — Theorem-liveness gate and the first deletion wave (WS-SX SX46, wrapped)
 
 SX46 adds a Tier 2 gate that holds every hand-written theorem to a root taken
