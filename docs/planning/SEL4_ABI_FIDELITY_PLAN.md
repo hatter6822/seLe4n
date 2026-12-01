@@ -2809,7 +2809,7 @@ Measured at `v0.37.78`: 2,658 pinned theorems, 2,171 named by nothing and 487 re
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX48.1 | The waves SX46.2 began, by downstream importer count (51–300 importers, then the rest), each wave building the module list before the next starts, and each theorem a Tier 3 anchor names deleted with that anchor. The pin shrinks by each wave's deletions. | none | The gate's pin shrunk; the anchor sweep over every touched file; the module list built |
+| SX48.1 | **LANDED at `v0.37.80`** (2,446 deleted: 503 in the 99 modules with at most 300 importers, then 1,943 in the 182 with more, each count including the theorems the deletions left unrooted; the pin from 3,401 entries to 1,011, none with the later-wave reason. Kept beside the claim-index, spec and closed classes, each with its reason: what a document or a test names as evidence, the reply chain's capability lift a negative anchor pins, and the ten theorems whose autoParam auxiliaries the kernel image links. Compiled-reach and state-hold sets unchanged; the store-reader baseline re-anchored.) The waves SX46.2 began, by downstream importer count (51–300 importers, then the rest), each wave building the module list before the next starts, and each theorem a Tier 3 anchor names deleted with that anchor. The pin shrinks by each wave's deletions. | none | The gate's pin shrunk; the anchor sweep over every touched file; the module list built |
 
 **Acceptance:** the pin holds no theorem with the reason "deleted in a later wave".
 
@@ -2820,6 +2820,7 @@ An anchor that pins a theorem nothing else uses is circular: it keeps the theore
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
 | SX49.1 | The 3,373 deleted in waves as SX48.1's, each with every anchor whose matches all fall in deleted theorems; an anchor that also matches a kept declaration is narrowed to it. The kept anchor-only theorems are listed by class in the gate's pin, each with its reason. SX47's snippet names are classified by the same rule. | none | The anchor sweep, every retired anchor checked to match only deleted text; the gate's anchor-only set at the kept classes; the module list built |
+| SX49.2 | The docstrings and comments that name a theorem SX48.1 or SX49.1 deleted are rewritten to state what the kept code proves, or retired with the theorem they described. Measured at `v0.37.80`, after SX48.1: 272 backticked mentions in 101 files name a deleted theorem that no remaining declaration carries. Consumes SX49.1, so one pass covers both rows' deletions. | none | A one-off scan of the tree for each deleted name, empty; review holds the prose (no gate reads comments) |
 
 **Acceptance:** every anchor-only theorem the gate reports is a claim, a closed check or security-relevant, and carries that reason.
 

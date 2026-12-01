@@ -1,3 +1,52 @@
+## v0.37.80 — The unreferenced theorems deleted (WS-SX SX48)
+
+SX48 runs the deletion waves SX46.2 began.  Every theorem the
+theorem-liveness gate pinned with the reason "deleted in a later wave" is
+now deleted or kept with its own reason, and the pin holds no theorem with
+that reason.
+
+- **Wave 1**, the 99 modules with at most 300 downstream importers: 503
+  theorems (493 pinned, 10 that the deletions left unrooted).
+- **Wave 2**, the 182 modules with more: 1,943 theorems (1,886 pinned, 57
+  left unrooted by the deletions, found over three gate runs).
+- **In all, 2,446 theorems are deleted.**  The gate classifies 24,347
+  theorems (26,793 at `v0.37.79`), and the pin falls from 3,401 entries to
+  1,011.  Section headers left covering nothing are removed with them.
+- **Kept, each pinned with its reason:**
+  - what the claim index or the spec names;
+  - the closed statements, which are build-time checks;
+  - what a document names as evidence: the security advisory, the
+    deployment guide, the information-flow roadmap, the debt register, the
+    gitbook, the plans, hardware validation, and the audits' security rows;
+  - what the HAL's parity test or a test suite names as the statement it
+    witnesses;
+  - the reply chain's unconditional capability lift, whose shape a Tier 3
+    negative anchor pins;
+  - the ten theorems whose autoParam auxiliaries are compiled into the
+    kernel image (`scripts/kernel_image_survivors.json`), so the image does
+    not change;
+  - and what a kept theorem names.
+- **A test `example`'s proof is not kept, so the gate cannot see its uses.**
+  Two `@[simp]` lemmas that only `simp` in an example of
+  `tests/PerCoreSchedulerStateSuite.lean` used were deleted, and that test
+  module stopped building.  The lemmas are restored, and the example is now
+  the named theorem `setterChain_readsBack_and_frames`, which roots them.
+- **The gate's `.ilean` attribution moves when neighbours are deleted.**
+  After each deletion, some theorems that were live became unrooted and
+  some pinned ones became live.  Each case was deleted, kept or unpinned
+  by the same rules.  Three `@[ext]` lemmas (`Priority.ext`, `Deadline.ext`,
+  `ServiceId.ext`) changed liveness between runs.
+- **Compiled code is unchanged.**  The compiled-reach gate still reaches
+  4,225 declarations from the image's 16 roots, and the state-hold gate
+  still finds 4,030 holds in 1,106 entries.  The compiled-reach pin loses
+  three splitters of deleted private theorems, and no survivor pin moves.
+- **The store-reader baseline is re-anchored**, as its gate prescribes for a
+  deletion.  `GETCNODE_ADOPTION` fell from 209 to 206.  No raw-read site was
+  added or grew, and the pinned sites fell from 27 to 25.
+- **Remainder.**  Docstrings and comments still name a deleted theorem 272 times,
+  in 101 files.  Rewriting them is the new SX49.2, after SX49.1's
+  deletions.
+
 ## v0.37.79 — Tier 3 Lean snippets become a module the liveness gate reads (WS-SX SX47)
 
 SX47 moves Tier 3's Lean checks out of shell heredocs and into one Lake-built
