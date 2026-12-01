@@ -16,6 +16,12 @@ replaced (`rg --json`, `grep -nH`).  Only `.lean` files under `SeLe4n/` and
 `tests/` and `Main.lean` are kept.  Output: one `path<TAB>first<TAB>last` per
 match, 1-based lines.
 
+Every search runs in the comment-free code view the anchors themselves run in
+(`lean_code_view.overlay`, the overlay `test_lib.sh`'s `_run_with_view` builds
+at the same path), so a pattern that matches only inside a comment or a
+docstring is no evidence that a declaration is live.  The view keeps every
+line where it was, so its line numbers are the source's.
+
 A search that errors (exit status 2), an option neither table knows, or a tree
 whose anchors match no Lean line fails the run: a derivation that found nothing
 decided nothing.
@@ -29,6 +35,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_anchor_consistency as anchors  # noqa: E402
+import lean_code_view  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -115,9 +122,15 @@ def rerun_argv(argv: list[str]):
     return head + out + ["--"] + targets
 
 
-def matches(cmd: list[str]) -> list[tuple[str, int, int]]:
-    """The `(path, first, last)` of each Lean line span the search matches."""
-    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
+#: The code view's directory, the one `test_lib.sh`'s `_ensure_lean_code_view`
+#: builds, so the gate and the anchors read one overlay.
+CODE_VIEW = os.path.join(ROOT, ".lake", "build", "leancodeview")
+
+
+def matches(view: str, cmd: list[str]) -> list[tuple[str, int, int]]:
+    """The `(path, first, last)` of each Lean line span the search matches in
+    the code view `view`."""
+    r = subprocess.run(cmd, cwd=view, capture_output=True, text=True, check=False)
     if r.returncode not in (0, 1):
         raise RuntimeError(f"search failed ({r.returncode}): {cmd}: {r.stderr.strip()}")
     out = []
@@ -160,9 +173,10 @@ def searches() -> list[list[str]]:
 
 def main() -> int:
     cmds = searches()
+    view = lean_code_view.overlay(CODE_VIEW)
     spans = set()
     with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
-        for got in pool.map(matches, cmds):
+        for got in pool.map(lambda c: matches(view, c), cmds):
             spans.update(got)
     if not cmds or not spans:
         print("theorem_anchor_lines: no positive anchor matched a Lean line", file=sys.stderr)

@@ -15,6 +15,9 @@ module's definitions as the only constant roots, beside the real test-module
 and anchor roots, and requires each verdict the name states:
 
 * `unreferencedWitness`: named by nothing, so unrooted;
+* `eq_handWrittenWitness`: named by nothing, so unrooted; its name begins
+  `eq_` like a generated equation lemma's, and it is still classified, since
+  generated status is read from the environment, not the name;
 * `chainedWitness`: named only by `chainReferrer`, itself unrooted, so both are
   unrooted although `chainedWitness` has a referrer;
 * `referencedWitness`: named by the definition `witnessUser`, so live;
@@ -25,6 +28,10 @@ and anchor roots, and requires each verdict the name states:
 * `snippetNamedWitness`: named only by a `#check` in the Tier 3 Lean surface
   module (`tests/InvariantSurfaceChecks.lean`), so live, and live only as an
   anchor: without the anchor roots it is unrooted;
+* `commentNamedWitness`: its body holds a comment naming
+  `commentOnlyAnchorMarker`, which a Tier 3 anchor matches at the marker's
+  definition; the anchors are re-run on the comment-free code view, so the
+  comment is no evidence and the witness is unrooted and unreferenced;
 * `sourceNamedWitness`: named in a `simp only` list of `sourceNamer` that never
   fires, so live through the module's `.ilean` though no proof term names it;
 * `rflSimpWitness`: a `@[simp]` lemma that holds by `rfl`, named by nothing,
@@ -36,6 +43,8 @@ and anchor roots, and requires each verdict the name states:
 namespace SeLe4n.Testing.TheoremLivenessWitnesses
 
 theorem unreferencedWitness : True := trivial
+
+theorem eq_handWrittenWitness : True := trivial
 
 theorem chainedWitness : True := trivial
 
@@ -56,6 +65,14 @@ theorem testRootedWitness : True := trivial
 theorem anchoredWitness : True := trivial
 
 theorem snippetNamedWitness : True := trivial
+
+/-- The code a Tier 3 anchor matches; `commentNamedWitness` repeats the name in
+a comment only. -/
+def commentOnlyAnchorMarker : Nat := 0
+
+theorem commentNamedWitness : True := by
+  -- commentOnlyAnchorMarker
+  trivial
 
 theorem sourceNamedWitness : (0 : Nat) + 0 = 0 := rfl
 

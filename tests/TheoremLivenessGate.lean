@@ -63,7 +63,7 @@ def constantRoots (env : Environment) (csimp : NameHashSet) (consts : Array (Nam
     Array Name := Id.run do
   let mut out := #[]
   for (n, _) in consts do
-    let o := owner n
+    let o := owner env n
     let thm := (env.find? o).any isTheoremInfo
     if !thm || csimp.contains o || Meta.isInstanceCore env o then out := out.push o
   return out
@@ -80,11 +80,13 @@ def runWitnesses (env : Environment) (csimp : NameHashSet) (consts : Array (Name
   let frozen := (· == frozenWitnessModule)
   let pop ← population env csimp mine fun m => !frozen m
   let codeRoots := constantRoots env csimp mine ++ testNames ++ (← implicitSimpRoots pop)
-  let v := classify fwd pop (codeRoots ++ (← anchoredAmong env spans pop) ++ snippetNames)
-  let codeOnly := classify fwd pop codeRoots
+  let v := classify env fwd pop (codeRoots ++ (← anchoredAmong env spans pop) ++ snippetNames)
+  let codeOnly := classify env fwd pop codeRoots
   let mut out := #[]
   let w (s : String) : Name := W ++ s.toName
   for (s, unrooted, unreferenced) in [("unreferencedWitness", true, true),
+      ("eq_handWrittenWitness", true, true),
+      ("commentNamedWitness", true, true),
       ("chainedWitness", true, false), ("chainReferrer", true, true),
       ("referencedWitness", false, false), ("quotedWitness", false, false),
       ("testRootedWitness", false, false), ("anchoredWitness", false, false),
@@ -135,7 +137,7 @@ def main (args : List String) : IO UInt32 := do
     (moduleOf env n).map packageModule |>.getD false
   let index := stringIndex consts
   let mut fwd ← buildGraph env consts
-  for m in mods do fwd := addEdges fwd (← sourceEdges index m)
+  for m in mods do fwd := addEdges fwd (← sourceEdges env index m)
   let csimp := csimpTheorems env
   let spans ← IO.ofExcept (readSpans (← IO.FS.readFile anchorsF))
   if spans.isEmpty then failures := failures.push "no anchor span derived"
@@ -155,12 +157,12 @@ def main (args : List String) : IO UInt32 := do
     let ws ← runWitnesses env csimp consts fwd testNames snippetNames spans
     let pop ← population env csimp consts fun m => m.getRoot == `SeLe4n && !census m && !frozen m
     let censusRoots := consts.filterMap fun (n, _) =>
-      if (moduleOf env n).map census |>.getD false then some (owner n) else none
+      if (moduleOf env n).map census |>.getD false then some (owner env n) else none
     let anchored := (← anchoredAmong env spans pop) ++ snippetNames
     let codeRoots := constantRoots env csimp consts ++ censusRoots ++ testNames ++ (← implicitSimpRoots pop)
-    let v := classify fwd pop (codeRoots ++ anchored)
+    let v := classify env fwd pop (codeRoots ++ anchored)
     -- live only through an anchor: a matched line or a snippet module's name
-    let unanchored := classify fwd pop codeRoots
+    let unanchored := classify env fwd pop codeRoots
     let anchorOnly := unanchored.unrooted.filter (!v.unrooted.contains ·)
     let mut report := #[]
     if print then

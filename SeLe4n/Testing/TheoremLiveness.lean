@@ -18,8 +18,9 @@ frozen stack that the pin file does not name.
 * **The graph** is read from the built environment: each constant names what
   `Expr.getUsedConstants` finds in its type and value, and what a definition
   names by a quoted name (`` `n ``), the census lists' form.  Generated
-  children (`proof_N`, `match_N`, `eq_N`, ...) fold into the declaration that
-  owns them.
+  children (an abstracted `_proof_N`, a matcher, an equation lemma, ...), each
+  identified from the environment's records (`generated`), fold into the
+  declaration that owns them.
 * **The roots** are taken from code alone: every package constant that is not a
   theorem (each definition, structure and inductive), every instance and
   `@[csimp]` theorem, every constant of a `SeLe4n.Testing` module (the
@@ -35,17 +36,31 @@ open Lean
 
 namespace SeLe4n.Testing.TheoremLiveness
 
-/-- A name component the elaborator or compiler generates beneath its owner. -/
-def auxComponent (s : String) : Bool :=
-  s.startsWith "_" || s.startsWith "match_" || s.startsWith "proof_" ||
-  s.startsWith "eq_" || s == "splitter" || s == "induct" || s == "mutual_induct" ||
-  s == "induct_unfolding" || s == "fun_cases" || s == "fun_cases_unfolding"
+/-- Whether the elaborator or compiler generated `n` beneath the declaration
+its name extends, decided from the environment's own records, never from the
+spelling of a name component: an auxiliary recursor (`casesOn`, `recOn`,
+`brecOn`, `below`, a constructor's `elim`), a `noConfusion`, a matcher or a
+match equation, a declaration beneath a matcher (its equations and splitter),
+a reserved name (the equation lemmas `eq_N`, `eq_def` and `eq_unfold`, the
+functional induction and case principles, `congr_simp`, `else_eq`, which Lean
+realises on demand and forbids a user to declare), or a name with a component
+the frontend never accepts from a user: one that begins with `_` (an
+abstracted `_proof_N`, a compiler stage, a `_private` prefix's inside aside)
+or is numeric.  A hand-written theorem whose name merely begins `eq_` or
+`match_` is none of these.  Anything this cannot identify is kept as a
+declaration of its own and classified, so a generated kind it misses is
+classified, never hidden (fail closed). -/
+def generated (env : Environment) (n : Name) : Bool :=
+  let user := (privateToUserName? n).getD n
+  isAuxRecursor env n || isNoConfusion env n || Meta.isMatcherCore env n ||
+    Meta.Match.isMatchEqnTheorem env n || Meta.isMatcherCore env n.getPrefix ||
+    isReservedName env n || user.isInternal ||
+    (match user with | .num .. => true | _ => false)
 
-/-- The declaration a generated constant belongs to. -/
-partial def owner : Name → Name
-  | n@(.str p s) => if p != .anonymous && auxComponent s then owner p else n
-  | n@(.num p _) => if p != .anonymous then owner p else n
-  | .anonymous => .anonymous
+/-- The declaration a generated constant belongs to: the nearest prefix of its
+name that is not `generated`. -/
+partial def owner (env : Environment) (n : Name) : Name :=
+  if n.getPrefix != .anonymous && generated env n then owner env n.getPrefix else n
 
 /-- The name an expression quotes, when it is one built by `ToExpr Name`
 (`Name.mkStrN`, `Name.str`, `Name.num`, `Name.anonymous`). -/
@@ -110,10 +125,10 @@ def buildGraph (env : Environment) (consts : Array (Name × ConstantInfo)) :
     IO (Std.HashMap Name (Array Name)) := do
   let mut fwd : Std.HashMap Name (Array Name) := {}
   for (n, ci) in consts do
-    let o := owner n
+    let o := owner env n
     let mut seen : Std.HashSet Name := {}
     for r in ← namesOf env ci do
-      let ro := owner r
+      let ro := owner env r
       if ro == o || seen.contains ro then continue
       if !((moduleOf env ro).map packageModule |>.getD false) then continue
       seen := seen.insert ro
@@ -121,9 +136,10 @@ def buildGraph (env : Environment) (consts : Array (Name × ConstantInfo)) :
   return fwd
 
 /-- Everything the roots reach. -/
-def closure (fwd : Std.HashMap Name (Array Name)) (roots : Array Name) : NameHashSet := Id.run do
+def closure (env : Environment) (fwd : Std.HashMap Name (Array Name)) (roots : Array Name) :
+    NameHashSet := Id.run do
   let mut live : NameHashSet := {}
-  let mut stack := roots.map owner
+  let mut stack := roots.map (owner env)
   while h : stack.size > 0 do
     let x := stack.back
     stack := stack.pop
@@ -162,7 +178,8 @@ def testModuleNames (env : Environment) (index : Std.HashMap String Name) (m : N
 module's `.ilean`: a use inside a declaration is an edge from that declaration,
 so a lemma a `simp only [...]` list names without firing is still named.  A
 module whose `.ilean` is absent is refused. -/
-def sourceEdges (index : Std.HashMap String Name) (m : Name) : IO (Array (Name × Name)) := do
+def sourceEdges (env : Environment) (index : Std.HashMap String Name) (m : Name) :
+    IO (Array (Name × Name)) := do
   let ilean := (← findOLean m).withExtension "ilean"
   unless ← ilean.pathExists do throw (IO.userError s!"{m}: no .ilean; build it first")
   let il ← Server.Ilean.load ilean
@@ -171,7 +188,7 @@ def sourceEdges (index : Std.HashMap String Name) (m : Name) : IO (Array (Name �
     if let .const _ s := ident then
       let some x := index.get? s | continue
       for u in info.usages do
-        if let some p := index.get? u.parentDecl then out := out.push (owner p, owner x)
+        if let some p := index.get? u.parentDecl then out := out.push (owner env p, owner env x)
   return out
 
 /-- Add edges to the graph. -/
@@ -199,7 +216,7 @@ structure projection. -/
 def classifiable (env : Environment) (csimp : NameHashSet) (n : Name) : CoreM Bool := do
   let some ci := env.find? n | return false
   unless isTheoremInfo ci do return false
-  if owner n != n || csimp.contains n || Meta.isInstanceCore env n then return false
+  if owner env n != n || csimp.contains n || Meta.isInstanceCore env n then return false
   if (env.getProjectionFnInfo? n).isSome then return false
   return (← findDeclarationRanges? n).isSome
 
@@ -249,8 +266,9 @@ structure Verdict where
   unreferenced : NameHashSet
 
 /-- Classify `population` against `roots` over the graph `fwd`. -/
-def classify (fwd : Std.HashMap Name (Array Name)) (population roots : Array Name) : Verdict :=
-  let live := closure fwd roots
+def classify (env : Environment) (fwd : Std.HashMap Name (Array Name)) (population roots : Array Name) :
+    Verdict :=
+  let live := closure env fwd roots
   let referenced : NameHashSet := fwd.fold (fun s _ ys => ys.foldl (·.insert ·) s) {}
   let unrooted := (population.filter (!live.contains ·)).qsort Name.lt
   { unrooted, unreferenced := unrooted.foldl (fun s n => if referenced.contains n then s else s.insert n) {} }
