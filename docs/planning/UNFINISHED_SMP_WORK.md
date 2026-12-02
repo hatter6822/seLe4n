@@ -432,8 +432,11 @@ every member's, which the endpoint is and a member's own TCB is not, so the
 closure is **non-intrusive endpoint queues**, registered in
 `docs/REGISTERED_DEBT.md` table C with its measurement.  Until it lands, v1.0.0
 must not claim that a low observer cannot learn a high thread's identity from
-endpoint queue state — and `suspendThread_preserves_projection` still returns its
-own premise, as this finding says.
+endpoint queue state.  The closure form `suspendThread_preserves_projection`,
+which returned its own premise as this finding says, was retired at `v0.37.89`
+(WS-SX SX52 part 6) for the step-stated `suspendThreadOnCore_preserves_projection`
+over the live `.tcbSuspend` arm, which takes the endpoint and notification queue
+label invariants as premises.
 
 #### 3. Platform/FFI.lean asserts an unqualified boot identity-map that the boot page tables do not provide above 3 GiB
 

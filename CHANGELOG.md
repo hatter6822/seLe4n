@@ -1,3 +1,45 @@
+## v0.37.89 — The suspend and resume arms' projection over their operation (WS-SX SX52, part 6)
+
+The sixth part of SX52 (D78, D80). The `.tcbSuspend` and `.tcbResume` arms
+now each have a projection theorem over the operation the arm calls. That
+takes the arms with a step-stated projection theorem from 27 of 46 to 29.
+
+- **The suspend.** `suspendThreadOnCore_preserves_projection` covers the live
+  `.tcbSuspend` arm. It takes the victim hidden, along with its blocking
+  chain and the head of its reply stack. It also takes the queue,
+  notification and binding labels, the executing core's hidden scheduling
+  point, and `runQueueRefined`. Two facts from part 5 now carry across the
+  IPC teardown:
+  - The binding labels: `LendersFrame.suspendThreadOnCore` shows that the
+    teardown only shrinks the lender links. So `bindingLabelsEqual` still
+    hides the context that the release-queue removal edits.
+  - The executing core's scheduling point: `schedulingPointShrink` relates
+    each step, because the core's queue and current thread only lose
+    threads. With `schedulingPointHidden.of_shrink`, the reschedule
+    (`suspendRescheduleState`) runs at a hidden scheduling point.
+- **The resume.** `resumeThreadOnCore_preserves_projection` covers the resume
+  of a hidden thread, under `holdersNameTheirContexts`.
+  `restartThreadOnCore_preserves_projection` covers the live `.tcbResume`
+  arm in each of its three cases: the resume after the retire; the suspend,
+  then the retire, then the resume; and the identity.
+- **Closure forms retired.** The closure-form
+  `suspendThread_preserves_projection` and `resumeThread_preserves_projection`
+  are deleted, along with their helper `resumeThread_frame_insert`. Those
+  theorems named the boot-core model operations, which no arm calls. An
+  `example` checks each closure shape over the live operation.
+
+The theorems are in the staged, proof-only module
+`InformationFlow/SuspendResumeNonInterference.lean`. The security census adds
+the three arm-level theorems and removes the three retired ones, so it stays
+at 485. Four lifts are left in SX52.1:
+- `.tcbSetSpace`, which waits on `.cspaceDelete`'s projection;
+- `.receive`;
+- `.call`;
+- `.reply`.
+
+The capability-only arms' premises are still hidden targets, pending the
+owner's ruling on D81.
+
 ## v0.37.88 — The page unmap and the signal arms' projection over their operation (WS-SX SX52, part 5)
 
 The fifth part of SX52 (D78, D80). Two more of the arms whose projection
