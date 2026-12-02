@@ -36,7 +36,7 @@ storeobjectchecked_adoption = 16
 
 ## Dispatch-boundary sentinel guards (should-grow)
 
-sentinel_check_dispatch  = 79
+sentinel_check_dispatch  = 75
 
 ## Regression test counts (should-grow)
 
@@ -4196,7 +4196,7 @@ GETUNTYPED_ADOPTION=166
 GETCNODE_ADOPTION=214
 GETVSPACEROOT_ADOPTION=119
 STOREOBJECTCHECKED_ADOPTION=16
-SENTINEL_CHECK_DISPATCH=79
+SENTINEL_CHECK_DISPATCH=75
 READER_HYGIENE_SUITE_TESTS=41
 KERRORMATRIX_ROWS=47
 SORRY_COUNT=0

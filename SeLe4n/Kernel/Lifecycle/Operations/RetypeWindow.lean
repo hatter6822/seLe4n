@@ -227,24 +227,25 @@ theorem retypeWindowSlotsRefusal_eq (st : SystemState) (dst : CSpaceAddr) (i k :
       | .ok () => retypeWindowSlotsRefusal st dst.cnode dst.slot (i + 1) k := by
   rw [retypeWindowSlotsRefusal, untypedRetypeDstRefusal_eq]; rfl
 
-/-- **The first refusal of the window's object ids** `ids i, ids (i + 1), …`
-(`k` of them), `retypeFromUntyped`'s checks of each: not the untyped's own id,
+/-- **The first refusal of the window's object ids** — the draws
+`windowObjId st.idPools untypedId i`, `… (i + 1)`, … (`k` of them) — `retypeFromUntyped`'s checks of each: not the untyped's own id,
 held by no object, no interrupt node's reserved id, no child the untyped
 records and no reserved id (an idle thread's, or the sentinel), and inside the
 machine's physical address space.  The ids are the kernel's own draws
 (`windowObjId`); these checks stand until the pools' freshness is proved. -/
 def retypeWindowIdsRefusal (st : SystemState) (untypedId : SeLe4n.ObjId)
-    (ids : Nat → SeLe4n.ObjId) (ut : UntypedObject) : Nat → Nat → Option KernelError
+    (ut : UntypedObject) : Nat → Nat → Option KernelError
   | _, 0 => none
   | i, k + 1 =>
-    if ids i = untypedId then some .childIdSelfOverwrite
-    else if (st.getObject? (ids i)).isSome ||
-        isIrqNodeObjId InterruptLineSet.capacity (ids i) ||
-        !childrenNameNone (ids i) ut.children ||
-        isIdleObjId (ids i) || (ids i).toNat == 0 then some .childIdCollision
-    else if !objectIdInAddressSpace st.machine (ids i) then
+    if windowObjId st.idPools untypedId i = untypedId then some .childIdSelfOverwrite
+    else if (st.getObject? (windowObjId st.idPools untypedId i)).isSome ||
+        isIrqNodeObjId InterruptLineSet.capacity (windowObjId st.idPools untypedId i) ||
+        !childrenNameNone (windowObjId st.idPools untypedId i) ut.children ||
+        isIdleObjId (windowObjId st.idPools untypedId i) ||
+        (windowObjId st.idPools untypedId i).toNat == 0 then some .childIdCollision
+    else if !objectIdInAddressSpace st.machine (windowObjId st.idPools untypedId i) then
       some .addressOutOfBounds
-    else retypeWindowIdsRefusal st untypedId ids ut (i + 1) k
+    else retypeWindowIdsRefusal st untypedId ut (i + 1) k
 
 /-- **Every refusal of a window of `count` objects of kind `ty` and `size`
 bytes**, read from the state it is handed, before any write: the invoked
@@ -282,7 +283,7 @@ ASIDs (`asidsOk`) and the kernel heap for all of them (`heapOk`).
           else if drawableObjIds st.idPools untypedId < count then
             some .objectStoreCapacityExceeded
           else
-            match retypeWindowIdsRefusal st untypedId (windowObjId st.idPools untypedId) ut 0
+            match retypeWindowIdsRefusal st untypedId ut 0
                 count with
             | some e => some e
             | none =>
@@ -416,18 +417,6 @@ theorem untypedRetypePerformAt_idPools (src dst : CSpaceAddr) (childId : SeLe4n.
     · rfl
   · rfl
 
-/-- **The window's carves leave the id pools as they were.** -/
-theorem untypedRetypeWindowWrites_idPools (src dst : CSpaceAddr) (ids : Nat → SeLe4n.ObjId)
-    (req : CarveRequest) : ∀ (i k : Nat) (st : SystemState),
-    (untypedRetypeWindowWrites src dst ids req i k st).idPools = st.idPools
-  | _, 0, _ => rfl
-  | i, k + 1, st => by
-    unfold untypedRetypeWindowWrites
-    split
-    · rw [untypedRetypeWindowWrites_idPools src dst ids req (i + 1) k,
-        untypedRetypePerformAt_idPools]
-    · rfl
-
 /-- **A chain of successful carves** from one state to another: what a window
 writes (`untypedRetypeWindowWrites_chain`).  An invariant every single carve
 keeps is kept by the chain (`RetypeCarveChain.preserves`). -/
@@ -556,46 +545,52 @@ theorem untypedRetypeAdmittedCode_eq_ofWords (st : SystemState) (src dst : CSpac
   rw [CarveRequest.heapAdmittedW_eq k n dom core asid, CarveRequest.admissibleW_eq k n dom core asid,
     CarveRequest.objectTypeW_eq k n dom core asid, CarveRequest.sizeW_eq k n dom core asid]
 
-/-- **The window's carves as compiled**: `untypedRetypeWindowWrites` read off
-the request's words — the kind `k`, the size `n`, a thread's domain and core
-and a root's ASID word — with each slot as words, each id the `i`-th free id of
-the range the untyped `untypedId` lies in, read from the pools of the state the
+/-- **The window as compiled**: `untypedRetypeWindowWrites` read off the
+request's words — the kind `k`, the size `n`, a thread's domain and core and a
+root's ASID word — with each slot as words, each id the `i`-th free id of the
+range the untyped `untypedId` lies in, read from the pools of the state the
 carve is made in (no carve changes them, `untypedRetypePerformAt_idPools`),
 each carve's admission and writes the single carve's compiled forms
 (`untypedRetypeAdmittedCode`, `untypedRetypePerformCode`), and a root's ASID
-the least free one at the state it is carved in (`CarveRequest.asidAtW`).  It
-builds no request, slot reference or list: each carve allocates only what its
-own object and capability take (`untypedRetypeWindowCode_eq`).  The carve's
+the least free one at the state it is carved in (`CarveRequest.asidAtW`); where
+the carves stop, the draw of the window's `count` ids from those pools, popped
+in place.  The draw is made here, at the end of the carves, so that no value
+read from the state the carves start from is held across them.  It builds no
+request, slot reference or list: each carve allocates only what its own object
+and capability take (`untypedRetypeWindowCode_eq_ofWords`).  The carve's
 admission it reads is never false behind an admitted window on a store whose
 tables are well formed (`untypedRetypeWindow_admitsEveryCarve`); it is read so
-that this form is the window's writes on every state, which is what lets the
+that this form is the window's result on every state, which is what lets the
 dispatch use it without a proof of those invariants in hand. -/
 def untypedRetypeWindowCode (srcCnode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
     (dstCnode : SeLe4n.ObjId) (dstSlot : SeLe4n.Slot) (untypedId : SeLe4n.ObjId)
     (k n : Nat) (dom : SeLe4n.DomainId) (core : SeLe4n.Kernel.Concurrency.CoreId)
-    (asid : SeLe4n.ASID) : Nat → Nat → SystemState → SystemState
-  | _, 0, st => st
+    (asid : SeLe4n.ASID) (count : Nat) : Nat → Nat → SystemState → SystemState
+  | _, 0, st => { st with idPools := drawObjIds st.idPools untypedId count }
   | i, c + 1, st =>
     if untypedRetypeAdmittedCode st ⟨srcCnode, srcSlot⟩
         ⟨dstCnode, SeLe4n.Slot.ofNat (dstSlot.toNat + i)⟩ (windowObjId st.idPools untypedId i)
         k n (CarveRequest.asidAtW st k asid) then
       untypedRetypeWindowCode srcCnode srcSlot dstCnode dstSlot untypedId k n dom core asid
-        (i + 1) c
+        count (i + 1) c
         (untypedRetypePerformCode srcCnode srcSlot dstCnode (SeLe4n.Slot.ofNat (dstSlot.toNat + i))
           (windowObjId st.idPools untypedId i) k n dom core (CarveRequest.asidAtW st k asid) st)
-    else st
+    else { st with idPools := drawObjIds st.idPools untypedId count }
 
-/-- **The compiled carves are the window's**, at the pools of the state the
-window starts in. -/
+/-- **The compiled window is the window's carves and draw**, at the pools of
+the state the window starts in. -/
 theorem untypedRetypeWindowCode_eq_ofWords (src dst : CSpaceAddr) (untypedId : SeLe4n.ObjId)
     (k n : Nat) (dom : SeLe4n.DomainId) (core : SeLe4n.Kernel.Concurrency.CoreId)
-    (asid : SeLe4n.ASID) (pools : Array ObjIdPool) : ∀ (i c : Nat) (st : SystemState),
-    st.idPools = pools →
-    untypedRetypeWindowCode src.cnode src.slot dst.cnode dst.slot untypedId k n dom core asid i c
-        st =
-      untypedRetypeWindowWrites src dst (windowObjId pools untypedId)
-        (CarveRequest.ofWords k n dom core asid) i c st
-  | _, 0, _, _ => rfl
+    (asid : SeLe4n.ASID) (pools : Array ObjIdPool) (count : Nat) :
+    ∀ (i c : Nat) (st : SystemState), st.idPools = pools →
+    untypedRetypeWindowCode src.cnode src.slot dst.cnode dst.slot untypedId k n dom core asid
+        count i c st =
+      { untypedRetypeWindowWrites src dst (windowObjId pools untypedId)
+          (CarveRequest.ofWords k n dom core asid) i c st with
+        idPools := drawObjIds pools untypedId count }
+  | _, 0, st, hP => by
+    unfold untypedRetypeWindowCode untypedRetypeWindowWrites
+    rw [hP]
   | i, c + 1, st, hP => by
     unfold untypedRetypeWindowCode untypedRetypeWindowWrites
     rw [hP]
@@ -611,22 +606,19 @@ theorem untypedRetypeWindowCode_eq_ofWords (src dst : CSpaceAddr) (untypedId : S
     simp only [retypeChildSlot] at hW
     rw [hA, hPf, ← hW]
     split
-    · exact untypedRetypeWindowCode_eq_ofWords src dst untypedId k n dom core asid pools (i + 1) c _
-        (by rw [untypedRetypePerformAt_idPools]; exact hP)
+    · exact untypedRetypeWindowCode_eq_ofWords src dst untypedId k n dom core asid pools count
+        (i + 1) c _ (by rw [untypedRetypePerformAt_idPools]; exact hP)
     · rfl
 
-/-- **An admitted window as compiled**: its carves (`untypedRetypeWindowCode`)
-at the untyped the invoked capability names, then the draw of their ids, read
-off the pools the carves leave (the ones they were handed), so a uniquely held
-state's pools are popped in place. -/
+/-- **An admitted window as compiled**: the compiled window
+(`untypedRetypeWindowCode`, its carves and then their ids' draw) at the
+untyped the invoked capability names. -/
 @[inline] def untypedRetypeWindowResultCode (srcCnode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
     (dstCnode : SeLe4n.ObjId) (dstSlot : SeLe4n.Slot) (k n : Nat) (dom : SeLe4n.DomainId)
     (core : SeLe4n.Kernel.Concurrency.CoreId) (asid : SeLe4n.ASID) (count : Nat)
     (st : SystemState) : SystemState :=
-  let untypedId := windowUntypedId st ⟨srcCnode, srcSlot⟩
-  let s := untypedRetypeWindowCode srcCnode srcSlot dstCnode dstSlot untypedId k n dom core asid 0
-    count st
-  { s with idPools := drawObjIds s.idPools untypedId count }
+  untypedRetypeWindowCode srcCnode srcSlot dstCnode dstSlot
+    (windowUntypedId st ⟨srcCnode, srcSlot⟩) k n dom core asid count 0 count st
 
 /-- **The compiled window is the window's result**, at a request's own words. -/
 theorem untypedRetypeWindowResultCode_eq (src dst : CSpaceAddr)
@@ -637,11 +629,10 @@ theorem untypedRetypeWindowResultCode_eq (src dst : CSpaceAddr)
       untypedRetypeWindowResult src dst req count st := by
   unfold untypedRetypeWindowResultCode untypedRetypeWindowResult
   have hW := untypedRetypeWindowCode_eq_ofWords src dst (windowUntypedId st src) req.kindWord
-    req.sizeWord (req.domainWord dom0) (req.coreWord core0) (req.asidWord asid0) st.idPools 0
-    count st rfl
+    req.sizeWord (req.domainWord dom0) (req.coreWord core0) (req.asidWord asid0) st.idPools
+    count 0 count st rfl
   rw [CarveRequest.ofWords_words] at hW
-  simp only
-  rw [hW, untypedRetypeWindowWrites_idPools]
+  exact hW
 
 /-- **The compiled refusal is the window's**, at a request's own words. -/
 theorem untypedRetypeWindowRefusalCode_eq_req (st : SystemState) (src dst : CSpaceAddr)

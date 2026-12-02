@@ -422,14 +422,56 @@ theorem linkBootSlots_irqSignalLines (st : SystemState) (rs : List SlotRef) :
           simp only [SystemState.irqSignalLines, (SystemState.cdtAppendRoot_reach a.st a.last r).cdt,
             CapDerivationTree.appendRoot_issuedIrqLines]
 
+/-- **Whether the boot holds `x`**: an object of `st` is stored there, or it is an
+idle thread's, an interrupt node's or the sentinel's reserved id. -/
+@[inline] def bootIdTaken (st : SystemState) (x : SeLe4n.ObjId) : Bool :=
+  (st.getObject? x).isSome || isIdleObjId x || x.toNat == 0 ||
+    isIrqNodeObjId InterruptLineSet.capacity x
+
+/-- The free ids of `[base, base + i)` pushed onto `acc`, highest first, so the
+stack's top is the lowest: `ObjIdPool.rangeFreeIds` over `bootIdTaken`
+(`bootFreeIdsInto_eq`), built by a loop that reads `st` and captures it in no
+closure. -/
+def bootFreeIdsInto (st : SystemState) (base : Nat) :
+    Nat → Array SeLe4n.ObjId → Array SeLe4n.ObjId
+  | 0, acc => acc
+  | i + 1, acc =>
+    bootFreeIdsInto st base i
+      (if bootIdTaken st (SeLe4n.ObjId.ofNat (base + i)) then acc
+       else acc.push (SeLe4n.ObjId.ofNat (base + i)))
+
+theorem bootFreeIdsInto_eq (st : SystemState) (base : Nat) :
+    ∀ (i : Nat) (acc : Array SeLe4n.ObjId),
+      bootFreeIdsInto st base i acc =
+        acc ++ (ObjIdPool.rangeFreeIds base i (bootIdTaken st)).toArray
+  | 0, acc => by simp [bootFreeIdsInto, ObjIdPool.rangeFreeIds]
+  | i + 1, acc => by
+    rw [bootFreeIdsInto, bootFreeIdsInto_eq st base i]
+    by_cases h : bootIdTaken st (SeLe4n.ObjId.ofNat (base + i)) <;>
+      simp [h, ObjIdPool.rangeFreeIds, List.range_succ]
+
+/-- **The boot's pool of the range `r`**: its free ids those no boot object or
+reserved id takes (`bootIdTaken`), the lowest on top. -/
+def bootIdPool (st : SystemState) (r : Nat × Nat) : ObjIdPool where
+  base := r.1
+  size := r.2
+  free := bootFreeIdsInto st r.1 r.2 #[]
+  inRange x hx := ObjIdPool.rangeFreeIds_inRange (present := bootIdTaken st)
+    (by simpa [bootFreeIdsInto_eq] using hx)
+  nodup := by
+    simpa [bootFreeIdsInto_eq] using ObjIdPool.rangeFreeIds_nodup r.1 r.2 (bootIdTaken st)
+
+/-- The pools of `ranges` pushed onto `acc`, in order. -/
+def bootIdPoolsInto (st : SystemState) : List (Nat × Nat) → Array ObjIdPool → Array ObjIdPool
+  | [], acc => acc
+  | r :: rs, acc => bootIdPoolsInto st rs (acc.push (bootIdPool st r))
+
 /-- **WS-SX SX53.1 (D87): the boot's id pools**, one per configured range
 (`PlatformConfig.objIdRanges`), in order: every id of the range free that no
 object of `st` holds and that is no idle thread's, no interrupt node's and not
-the sentinel, the lowest on top. -/
+the sentinel (`bootIdTaken`), the lowest on top. -/
 def bootIdPools (ranges : List (Nat × Nat)) (st : SystemState) : Array ObjIdPool :=
-  (ranges.map fun r => ObjIdPool.ofRange r.1 r.2 fun x =>
-    (st.getObject? x).isSome || isIdleObjId x || x.toNat == 0 ||
-      isIrqNodeObjId InterruptLineSet.capacity x).toArray
+  bootIdPoolsInto st ranges #[]
 
 /-- **WS-ZA ZA5.4**: the boot stage that links the configuration's
 capabilities (`bootCapabilitySlots`) into the derivation tree, its four
@@ -438,8 +480,9 @@ the last stage, so it also builds the id pools a retype draws from
 (`bootIdPools`), once every boot object is stored. -/
 def linkBootCapabilities (config : PlatformConfig) (ist : IntermediateState) :
     IntermediateState where
-  state := { linkBootSlots ist.state (bootLinkOrder config ist.state) with
-    idPools := bootIdPools config.objIdRanges ist.state }
+  state :=
+    let pools := bootIdPools config.objIdRanges ist.state
+    { linkBootSlots ist.state (bootLinkOrder config ist.state) with idPools := pools }
   hAllTables :=
     (linkBootSlots_reach ist.state (bootLinkOrder config ist.state)).allTablesInvExtK ist.hAllTables
   hPerObjectSlots := perObjectSlotsInvariant_holds _

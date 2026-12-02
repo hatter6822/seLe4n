@@ -3766,7 +3766,7 @@ run_check "INVARIANT" rg -n '^    rootServer := PlatformBinding\.rootServerFor \
 # WS-SX SX53.1 (D87): the binding's object-id ranges reach the boot
 # configuration, and the last boot stage builds the pools a retype draws from.
 run_check "INVARIANT" rg -n '^    objIdRanges := PlatformBinding\.objIdRanges \(platform := platform\) \}$' SeLe4n/Platform/FFI.lean
-run_check "INVARIANT" rg -n -U '^  state := \{ linkBootSlots ist\.state \(bootLinkOrder config ist\.state\) with\n    idPools := bootIdPools config\.objIdRanges ist\.state \}$' SeLe4n/Platform/Boot/CapabilityLinks.lean
+run_check "INVARIANT" rg -n -U '^  state :=\n    let pools := bootIdPools config\.objIdRanges ist\.state\n    \{ linkBootSlots ist\.state \(bootLinkOrder config ist\.state\) with idPools := pools \}$' SeLe4n/Platform/Boot/CapabilityLinks.lean
 run_check "INVARIANT" rg -n '^  rootServerFor := fun _ => qemuVirtRootServerAt qemuVirtRootServerFrameSlot$' SeLe4n/Platform/QemuVirt/Contract.lean
 run_check "INVARIANT" rg -n '^    rootServerFor := fun _ => Exerciser\.rootServer qemuVirtBootRamExtensions$' SeLe4n/Platform/QemuVirt/Exerciser.lean
 run_check "INVARIANT" rg -n '^    rootServerFor := fun board => Exerciser\.rootServer \(rpi5BootRamExtensions \(rpi5VariantFor board\)\)$' SeLe4n/Platform/RPi5/Exerciser.lean

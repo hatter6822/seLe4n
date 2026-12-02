@@ -69,14 +69,14 @@ theorem retypeWindowSlotsRefusal_none {st : SystemState} {dst : CSpaceAddr} :
         rwa [show i + 1 + m = i + (m + 1) by omega] at this
 
 theorem retypeWindowIdsRefusal_none {st : SystemState} {untypedId : SeLe4n.ObjId}
-    {ids : Nat → SeLe4n.ObjId} {ut : UntypedObject} :
-    ∀ {i k : Nat}, retypeWindowIdsRefusal st untypedId ids ut i k = none →
+    {ut : UntypedObject} :
+    ∀ {i k : Nat}, retypeWindowIdsRefusal st untypedId ut i k = none →
       ∀ m, m < k →
-        ids (i + m) ≠ untypedId ∧
-        st.objects[ids (i + m)]? = none ∧
-        isIrqNodeObjId InterruptLineSet.capacity (ids (i + m)) = false ∧
-        childrenNameNone (ids (i + m)) ut.children = true ∧
-        objectIdInAddressSpace st.machine (ids (i + m)) = true
+        windowObjId st.idPools untypedId (i + m) ≠ untypedId ∧
+        st.objects[windowObjId st.idPools untypedId (i + m)]? = none ∧
+        isIrqNodeObjId InterruptLineSet.capacity (windowObjId st.idPools untypedId (i + m)) = false ∧
+        childrenNameNone (windowObjId st.idPools untypedId (i + m)) ut.children = true ∧
+        objectIdInAddressSpace st.machine (windowObjId st.idPools untypedId (i + m)) = true
   | _, 0, _, m, hm => absurd hm (Nat.not_lt_zero m)
   | i, k + 1, h, m, hm => by
     unfold retypeWindowIdsRefusal at h
@@ -978,7 +978,7 @@ theorem untypedRetypeWindowRefusal_none_frame {st : SystemState} {src dst : CSpa
           · cases h
           next hPool =>
           have hPool' : count ≤ drawableObjIds st.idPools U := by simpa using hPool
-          cases hId : retypeWindowIdsRefusal st U (windowObjId st.idPools U) ut 0 count with
+          cases hId : retypeWindowIdsRefusal st U ut 0 count with
           | some e => rw [hId] at h; simp at h
           | none =>
             rw [hId] at h

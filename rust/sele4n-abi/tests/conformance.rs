@@ -295,7 +295,11 @@ fn xval_009_untyped_retype_kernel_object() {
         num_objects: 1,
     };
     let e = args.encode();
-    assert_eq!(&e[4..], &[7, 1], "MR4..MR5 = offset, count (seL4's six words)");
+    assert_eq!(
+        &e[4..],
+        &[7, 1],
+        "MR4..MR5 = offset, count (seL4's six words)"
+    );
     let req = SyscallRequest {
         cap_addr: CPtr::from(900u64),
         msg_info: MessageInfo::new(6, 1, 0).unwrap(),
@@ -2770,8 +2774,7 @@ fn wrappers_name_their_syscalls() {
         "untyped_retype (untyped_retype_endpoint)",
         SyscallId::UntypedRetype,
     );
-    let _ =
-        sele4n_sys::lifecycle::untyped_retype_notification(cap, dst, &mut buf);
+    let _ = sele4n_sys::lifecycle::untyped_retype_notification(cap, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_notification)",
         SyscallId::UntypedRetype,
@@ -2786,12 +2789,7 @@ fn wrappers_name_their_syscalls() {
         "untyped_retype (untyped_retype_reply)",
         SyscallId::UntypedRetype,
     );
-    let _ = sele4n_sys::lifecycle::untyped_retype_sched_context(
-        cap,
-        8,
-        dst,
-        &mut buf,
-    );
+    let _ = sele4n_sys::lifecycle::untyped_retype_sched_context(cap, 8, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_sched_context)",
         SyscallId::UntypedRetype,
@@ -2801,14 +2799,12 @@ fn wrappers_name_their_syscalls() {
         "untyped_retype (untyped_retype_frame)",
         SyscallId::UntypedRetype,
     );
-    let _ =
-        sele4n_sys::lifecycle::untyped_retype_untyped(cap, 21, dst, &mut buf);
+    let _ = sele4n_sys::lifecycle::untyped_retype_untyped(cap, 21, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_untyped)",
         SyscallId::UntypedRetype,
     );
-    let _ =
-        sele4n_sys::lifecycle::untyped_retype_vspace_root(cap, dst, &mut buf);
+    let _ = sele4n_sys::lifecycle::untyped_retype_vspace_root(cap, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_vspace_root)",
         SyscallId::UntypedRetype,

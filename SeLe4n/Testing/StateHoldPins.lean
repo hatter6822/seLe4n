@@ -1803,7 +1803,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "state", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
       callee := "«a closure»", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowedRoutedArm",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 15 }
+      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 14 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowedRoutedArm",
       callee := "SeLe4n.Kernel.SchedContextOps.schedControlConfigure", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowedRoutedArm",

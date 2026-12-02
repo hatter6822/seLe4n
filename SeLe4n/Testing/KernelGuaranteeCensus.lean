@@ -3704,6 +3704,7 @@ def modelGuarantees : List Name := [
   ``SeLe4n.Model.storeObject_reschedulePendingOnCore_eq,
   ``SeLe4n.Model.tcbWithQueueLinks_queuePPrev,
   ``SeLe4n.Model.toList_all_iff_forall_get_some,
+  ``SeLe4n.ObjId.ofNat_injective,
   ``SeLe4n.ObjId.ofOptCode_optCode,
   ``SeLe4n.ObjId.valid_iff_not_reserved,
   ``SeLe4n.ObjId.valid_of_ne_sentinel,

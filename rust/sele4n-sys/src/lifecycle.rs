@@ -172,14 +172,7 @@ pub fn untyped_retype_untyped(
     dst: RetypeDestination,
     buf: &mut IpcBuffer,
 ) -> KernelResult<SyscallResponse> {
-    untyped_retype(
-        untyped_cap,
-        TypeTag::Untyped,
-        size_bits,
-        dst,
-        1,
-        buf,
-    )
+    untyped_retype(untyped_cap, TypeTag::Untyped, size_bits, dst, 1, buf)
 }
 
 /// Convenience: carve a CNode of `2^radix_bits` empty slots out of
@@ -193,14 +186,7 @@ pub fn untyped_retype_cnode(
     dst: RetypeDestination,
     buf: &mut IpcBuffer,
 ) -> KernelResult<SyscallResponse> {
-    untyped_retype(
-        untyped_cap,
-        TypeTag::CNode,
-        radix_bits,
-        dst,
-        1,
-        buf,
-    )
+    untyped_retype(untyped_cap, TypeTag::CNode, radix_bits, dst, 1, buf)
 }
 
 /// Convenience: carve a scheduling context of `2^size_bits` bytes, with no
@@ -214,12 +200,5 @@ pub fn untyped_retype_sched_context(
     dst: RetypeDestination,
     buf: &mut IpcBuffer,
 ) -> KernelResult<SyscallResponse> {
-    untyped_retype(
-        untyped_cap,
-        TypeTag::SchedContext,
-        size_bits,
-        dst,
-        1,
-        buf,
-    )
+    untyped_retype(untyped_cap, TypeTag::SchedContext, size_bits, dst, 1, buf)
 }

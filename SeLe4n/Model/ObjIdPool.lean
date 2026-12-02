@@ -68,14 +68,6 @@ def popN (p : ObjIdPool) : Nat → ObjIdPool
   | 0 => p
   | n + 1 => (p.pop).popN n
 
-/-- The pool of an empty range. -/
-def empty (base : Nat) : ObjIdPool where
-  base := base
-  size := 0
-  free := #[]
-  inRange x hx := by simp at hx
-  nodup := List.nodup_nil
-
 /-- The ids of `[base, base + size)` that `present` does not hold, highest
 first, so the stack's top is the lowest. -/
 def rangeFreeIds (base size : Nat) (present : SeLe4n.ObjId → Bool) : List SeLe4n.ObjId :=
@@ -115,24 +107,6 @@ def ofRange (base size : Nat) (present : SeLe4n.ObjId → Bool) : ObjIdPool wher
 @[simp] theorem pop_size (p : ObjIdPool) : p.pop.size = p.size := rfl
 @[simp] theorem pop_free (p : ObjIdPool) : p.pop.free = p.free.pop := rfl
 
-theorem available_pop (p : ObjIdPool) : p.pop.available = p.available - 1 := by
-  simp [available]
-
-/-- A drawn id is one of the free ids. -/
-theorem peek_mem {p : ObjIdPool} {i : Nat} {x : SeLe4n.ObjId} (h : p.peek i = some x) :
-    x ∈ p.free.toList := by
-  unfold peek at h
-  split at h
-  · rw [Array.getElem?_eq_getElem (by omega)] at h
-    cases h
-    exact Array.mem_toList_iff.mpr (Array.getElem_mem _)
-  · cases h
-
-/-- A drawn id lies inside the range. -/
-theorem peek_inRange {p : ObjIdPool} {i : Nat} {x : SeLe4n.ObjId} (h : p.peek i = some x) :
-    p.base ≤ x.toNat ∧ x.toNat < p.base + p.size :=
-  p.inRange x (peek_mem h)
-
 private theorem peek_injective_aux {p : ObjIdPool} {i j : Nat} {x : SeLe4n.ObjId}
     (hI : i < p.free.size) (hJ : j < p.free.size)
     (hi : p.free[p.free.size - 1 - i]? = some x) (hj : p.free[p.free.size - 1 - j]? = some x) :
@@ -161,32 +135,6 @@ theorem peek_injective {p : ObjIdPool} {i j : Nat} {x : SeLe4n.ObjId}
       exact peek_injective_aux hI hJ hi hj
     · rw [if_neg hJ] at hj; cases hj
   · rw [if_neg hI] at hi; cases hi
-
-/-- Popping moves every draw up one position. -/
-theorem peek_pop (p : ObjIdPool) (i : Nat) : p.pop.peek i = p.peek (i + 1) := by
-  unfold peek
-  simp only [pop_free, Array.size_pop]
-  by_cases h : i + 1 < p.free.size
-  · rw [if_pos (by omega), if_pos h, Array.getElem?_pop]
-    rw [if_pos (by omega)]
-    congr 1; omega
-  · rw [if_neg (by omega), if_neg h]
-
-/-- Drawing `n` ids moves every draw up `n` positions. -/
-theorem peek_popN (p : ObjIdPool) (n i : Nat) : (p.popN n).peek i = p.peek (n + i) := by
-  induction n generalizing p with
-  | zero => simp [popN]
-  | succ n ih => rw [popN, ih, peek_pop]; congr 1; omega
-
-@[simp] theorem popN_base (p : ObjIdPool) (n : Nat) : (p.popN n).base = p.base := by
-  induction n generalizing p with
-  | zero => rfl
-  | succ n ih => rw [popN, ih, pop_base]
-
-@[simp] theorem popN_size (p : ObjIdPool) (n : Nat) : (p.popN n).size = p.size := by
-  induction n generalizing p with
-  | zero => rfl
-  | succ n ih => rw [popN, ih, pop_size]
 
 end ObjIdPool
 

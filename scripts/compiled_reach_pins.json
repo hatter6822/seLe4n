@@ -1062,6 +1062,7 @@
   "SeLe4n.Kernel.StateField.ctorElim",
   "SeLe4n.Kernel.StateField.declassificationAudit.elim",
   "SeLe4n.Kernel.StateField.declassificationRefusals.elim",
+  "SeLe4n.Kernel.StateField.idPools.elim",
   "SeLe4n.Kernel.StateField.interfaceRegistry.elim",
   "SeLe4n.Kernel.StateField.lifecycle.elim",
   "SeLe4n.Kernel.StateField.machine.elim",
@@ -6797,6 +6798,10 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.untypedRetypeWindowResult",
+   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
    "constant": "SeLe4n.Kernel.untypedRetypeWindowWrites",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -7031,6 +7036,14 @@
   {
    "constant": "SeLe4n.Model.Notification.queueEnds",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Model.ObjIdPool.ofRange",
+   "reason": "a range's pool over a caller's presence test, built by the test state builder (`StateBuilder.withNextObjId`); the boot builds its pools without a closure (`bootIdPool`)"
+  },
+  {
+   "constant": "SeLe4n.Model.ObjIdPool.rangeFreeIds",
+   "reason": "a range's free ids over a caller's presence test: the specification `bootIdPool`'s loop is proved equal to (`bootFreeIdsInto_eq`), compiled only for the test state builder's pool (`ObjIdPool.ofRange`)"
   },
   {
    "constant": "SeLe4n.Model.PagePermissions.readOnly",
