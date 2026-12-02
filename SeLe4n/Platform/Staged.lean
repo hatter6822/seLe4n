@@ -704,6 +704,9 @@ import SeLe4n.Kernel.InformationFlow.FinalisingDeleteNonInterference
 -- WS-SX SX52: the receive arm (the busy reply's cancel, then seL4-MCS
 -- `receiveIPC`), over its operation.
 import SeLe4n.Kernel.InformationFlow.ReceiveNonInterference
+-- WS-SX SX52: the call arm (the checked cross-core call, then the woken
+-- receiver's staged delivery), over its operation.
+import SeLe4n.Kernel.InformationFlow.CallNonInterference
 -- WS-SX SX9.1: two runs, one write: the pair lemmas for the notification
 -- lend's five writes (`rewriteObject_lowEquivalent_pair` and its siblings).
 import SeLe4n.Kernel.InformationFlow.LowEquivalencePairs
