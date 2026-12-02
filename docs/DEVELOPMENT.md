@@ -585,6 +585,15 @@ theorem nothing roots is deleted, or kept in
 A theorem that states a security property is never left to a pin: name it in
 `SeLe4n/Testing/SecurityTheoremCensus.lean`.
 
+A listed claim must state its subject (Tier 1,
+`lake build SeLe4n.Testing.ClaimSubjectCensus`): every theorem a census or an
+inventory lists must mention, in its type, the constant its inventory category
+or its name says it is about — `cspaceCopy_preserves_lowEquivalent` must
+mention `cspaceCopy`.  A name that puts its subject after a property word
+(`enforcementSoundness_cspaceCopyChecked`) takes a pin in the census; a
+statement that does not mention its subject is restated (or renamed), and is
+otherwise in the census's class ledger, which only shrinks.
+
 The gate elaborates `example`s itself: it runs `scanModule` in a process of
 its own for each test, snippet and example-holding module (the gate's
 `--scan M`), because an `example` leaves no constant and its `.ilean` holds

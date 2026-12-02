@@ -1,3 +1,61 @@
+## v0.37.83 — Every listed claim states its subject, gated (WS-SX SX51)
+
+SX50 found theorems named for an operation or a lock whose statement never
+mentions it. SX51 gates the class (D80): every theorem a census or an inventory
+lists must mention its subject in its type. The row wrapped after the gate
+(D32); the non-interference restatement it was opened for is now SX52,
+widened to the hypotheses it rests on.
+
+- **The gate.** `SeLe4n.Testing.ClaimSubjectCensus` (Tier 1), with its
+  machinery in `SeLe4n.Testing.ClaimSubject`, reads every theorem the security
+  census, the kernel-guarantee census, the twelve SMP inventories and the
+  assumption ledgers list. Each one's subject comes from its inventory category
+  where the category names a constant (`LockPrimitiveCategory.subject?`: the
+  lock's state, or happens-before), else from its name read as Lean reads it,
+  else from a pin. The subject must be among the constants of the theorem's
+  type, with no definition unfolded. The gate fails closed: an entry with no
+  subject fails, and so does an absent subject that the shrink-only class
+  ledger does not record. A stale ledger entry or pin fails too.
+- **Measured before any fix:** 418 of 4,933 listings fail. Class (a), a
+  statement over an arbitrary post-state: 1. Class (b), a generic definition
+  instance: 3, two of them the lock pairing theorems. Class (d): 414. No entry
+  fails as class (c). The two bounded-wait inventory entries mention their
+  lock's state, but their descriptions claim a bound the statements do not
+  state.
+- **Fixed here.** `decodeSyscallArgs_preserves_lowEquivalent` was the identity
+  on `lowEquivalent` and is deleted, with its security-census entry, its Tier 3
+  anchor and its `#check`. 63 names that put their subject after a property
+  word are pinned (`enforcementSoundness_cspaceCopyChecked`).
+- **Projection hypotheses listed.** The security census now lists the 15
+  theorems whose projection-equality hypothesis stands in for a named
+  operation's step and that no census listed: the four catch-all
+  `nonInterference_perCore_*` theorems, `dispatchCapabilityOnly_preserves_projection`,
+  the checked entry's projection theorems (`syscallEntryChecked_*`,
+  `syscallEntryUnderLockSet_preserves_projectionOnCore*`) and the three
+  priority theorems with a reschedule premise. The four catch-alls name no
+  subject they state and are class (a); `handleInterrupt`'s is pinned.
+- **Registered.** The ledger holds 350 entries:
+  - (a) 5, for SX52;
+  - (b) 2, plus 38 lock-module statements, for SX53;
+  - (d) 305, for the new SX54. Of these, 116 spell out a kernel entry's
+    committed state and 189 do not mention what their name gives.
+- **D80 (the owner's ruling).** Each lock's ordering becomes a theorem over its
+  operations, distinct lock instances are proved disjoint, and the pairing
+  lemma is kept once. All three are added to the lock row, SX53.
+- **Rows renumbered.** By the owner thread's ordering, the non-interference
+  row runs before the lock rows: it is SX52, and the lock admission bounds
+  became SX53. The ledger's other statements are the new SX54, and SX53–SX78
+  became SX55–SX80.
+- **SX52 widened and measured.** `dispatchSyscallChecked_preserves_projection`
+  takes every arm's projection as a hypothesis, and the checked entry's
+  theorems take the dispatch's; nothing discharges them. SX52 discharges them
+  arm by arm, states the entry's theorem without the hypothesis, and then
+  restates the catch-alls. Of the 46 arms, 8 have a projection theorem over
+  their operation, 2 have one with a sub-step premise, 14 have one only below
+  their operation, 13 have only the set-of-cores statement, and 9 have none.
+- The manifest's census resolver (`censusInventories`, `censusResolve`) is
+  public, so the gate reads the inventories as the manifest counts them.
+
 ## v0.37.82 — The duplicate theorem copies deleted, and the gate fails on a copy (WS-SX SX50)
 
 SX50 deletes the theorems whose elaborated type equals another theorem's up to

@@ -105,6 +105,19 @@ inductive LockPrimitiveCategory where
   | refinement   -- §3.4 — Lean ↔ Rust refinement (4 theorems)
   deriving Repr, DecidableEq, Inhabited
 
+/-- The constant a category's claims are about: the memory model's
+    happens-before relation, or the lock's own state.  A theorem listed under
+    `.ticketLock` claims something of the ticket lock, so its statement must
+    mention `TicketLockState`; the claim-subject census
+    (`SeLe4n.Testing.ClaimSubjectCensus`) checks that it does.  A refinement
+    entry is about two models, so it has no one subject here and its own name
+    gives it. -/
+def LockPrimitiveCategory.subject? : LockPrimitiveCategory → Option Lean.Name
+  | .memoryModel => some ``happensBefore
+  | .ticketLock  => some ``TicketLockState
+  | .rwLock      => some ``RwLockState
+  | .refinement  => none
+
 /-- **WS-SM SM2.D.7**: a single entry in the lock-primitive
     theorem inventory.
 

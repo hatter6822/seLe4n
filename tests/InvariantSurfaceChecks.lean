@@ -526,7 +526,6 @@ section CoreInvariantSurface
 #check @SeLe4n.Kernel.composedNonInterference_step
 -- WS-J1-D: New decode/dispatch NI theorems
 #check @SeLe4n.Kernel.Architecture.registerDecodeConsistent
-#check @SeLe4n.Kernel.decodeSyscallArgs_preserves_lowEquivalent
 #check @SeLe4n.Kernel.lookupThreadRegisterContext_preserves_lowEquivalent
 #check @SeLe4n.Kernel.syscallLookupCap_preserves_projection
 -- WS-K-A: Message register extraction theorems

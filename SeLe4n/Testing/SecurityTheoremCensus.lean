@@ -110,7 +110,6 @@ def noninterferenceTheorems : List Name := [
   ``SeLe4n.Kernel.cspaceMint_preserves_lowEquivalent,
   ``SeLe4n.Kernel.cutCancelledCallerHead_hidden,
   ``SeLe4n.Kernel.cutThreadReplyFrameOut_preserves_projection,
-  ``SeLe4n.Kernel.decodeSyscallArgs_preserves_lowEquivalent,
   ``SeLe4n.Kernel.descheduleAtPlacement_preserves_projection,
   ``SeLe4n.Kernel.descheduleAtPlacement_preserves_projectionOnCore,
   ``SeLe4n.Kernel.descheduleUnboundHolder_preserves_projection,
@@ -225,7 +224,22 @@ def noninterferenceTheorems : List Name := [
   ``SeLe4n.Kernel.saveOutgoingContext_preserves_projectObjects,
   ``SeLe4n.Kernel.setReplenishQueueOnCore_preserves_projection,
   ``SeLe4n.Kernel.setReplenishQueueOnCore_preserves_projectionOnCore,
-  ``SeLe4n.Kernel.sliceOnCoreByLinks_eq]
+  ``SeLe4n.Kernel.sliceOnCoreByLinks_eq,
+  ``SeLe4n.Kernel.dispatchCapabilityOnly_preserves_projection,
+  ``SeLe4n.Kernel.nonInterference_perCore_syscallDispatch,
+  ``SeLe4n.Kernel.nonInterference_perCore_endpointCallWithDonation,
+  ``SeLe4n.Kernel.nonInterference_perCore_endpointReplyWithReversion,
+  ``SeLe4n.Kernel.nonInterference_perCore_handleInterrupt,
+  ``SeLe4n.Kernel.priorityRescheduleOnCore_preserves_projection,
+  ``SeLe4n.Kernel.setPriorityOnCore_preserves_projection,
+  ``SeLe4n.Kernel.setMCPriorityOnCore_preserves_projection,
+  ``SeLe4n.Kernel.syscallEntryChecked_preserves_projection,
+  ``SeLe4n.Kernel.syscallEntryChecked_preserves_projectionOnCore,
+  ``SeLe4n.Kernel.syscallEntryChecked_success_perCore_NI,
+  ``SeLe4n.Kernel.syscallEntryChecked_success_yields_NI_step,
+  ``SeLe4n.Kernel.syscallEntryUnderLockSet_preserves_projectionOnCore,
+  ``SeLe4n.Kernel.syscallEntryUnderLockSet_preserves_projectionOnCore_atCore,
+  ``SeLe4n.Kernel.syscallEntryUnderLockSet_preserves_projectionOnCore_of_entry]
 
 /-- Enforcement: a checked operation refuses the flows the policy forbids, leaves the state untouched when it does, and is the unchecked operation when the flow is allowed. -/
 def enforcementTheorems : List Name := [

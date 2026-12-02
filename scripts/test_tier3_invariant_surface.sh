@@ -12518,7 +12518,6 @@ run_check "INVARIANT" rg -n '^theorem advanceTimerState_preserves_registerDecode
 run_check "INVARIANT" rg -n '^theorem writeRegisterState_preserves_registerDecodeConsistent($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/Invariant.lean
 # WS-J1-D: syscall entry invariant preservation and NI theorems (API.lean;
 # the entry-level NI bridges sit beside its projection witness in FineLockFlow).
-run_check "INVARIANT" rg -n '^theorem decodeSyscallArgs_preserves_lowEquivalent($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^theorem lookupThreadRegisterContext_preserves_lowEquivalent($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^theorem syscallLookupCap_preserves_projection($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^theorem syscallEntryChecked_error_yields_NI_step($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/FineLockFlow.lean
