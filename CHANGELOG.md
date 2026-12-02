@@ -3,7 +3,8 @@
 SX50 found theorems named for an operation or a lock whose statement never
 mentions it. SX51 gates the class (D80): every theorem a census or an inventory
 lists must mention its subject in its type. The row wrapped after the gate
-(D32); the non-interference restatement it was opened for is now SX53.
+(D32); the non-interference restatement it was opened for is now SX52,
+widened to the hypotheses it rests on.
 
 - **The gate.** `SeLe4n.Testing.ClaimSubjectCensus` (Tier 1), with its
   machinery in `SeLe4n.Testing.ClaimSubject`, reads every theorem the security
@@ -25,16 +26,33 @@ lists must mention its subject in its type. The row wrapped after the gate
   on `lowEquivalent` and is deleted, with its security-census entry, its Tier 3
   anchor and its `#check`. 63 names that put their subject after a property
   word are pinned (`enforcementSoundness_cspaceCopyChecked`).
-- **Registered.** The ledger holds 346 entries:
-  - (a) 1, for SX53;
-  - (b) 2, plus 38 lock-module statements, for SX52;
+- **Projection hypotheses listed.** The security census now lists the 15
+  theorems whose projection-equality hypothesis stands in for a named
+  operation's step and that no census listed: the four catch-all
+  `nonInterference_perCore_*` theorems, `dispatchCapabilityOnly_preserves_projection`,
+  the checked entry's projection theorems (`syscallEntryChecked_*`,
+  `syscallEntryUnderLockSet_preserves_projectionOnCore*`) and the three
+  priority theorems with a reschedule premise. The four catch-alls name no
+  subject they state and are class (a); `handleInterrupt`'s is pinned.
+- **Registered.** The ledger holds 350 entries:
+  - (a) 5, for SX52;
+  - (b) 2, plus 38 lock-module statements, for SX53;
   - (d) 305, for the new SX54. Of these, 116 spell out a kernel entry's
     committed state and 189 do not mention what their name gives.
 - **D80 (the owner's ruling).** Each lock's ordering becomes a theorem over its
   operations, distinct lock instances are proved disjoint, and the pairing
-  lemma is kept once. All three are added to SX52.
-- **Rows renumbered.** The non-interference restatement is the new SX53 and the
-  ledger's other statements are the new SX54, so SX53–SX78 became SX55–SX80.
+  lemma is kept once. All three are added to the lock row, SX53.
+- **Rows renumbered.** By the owner thread's ordering, the non-interference
+  row runs before the lock rows: it is SX52, and the lock admission bounds
+  became SX53. The ledger's other statements are the new SX54, and SX53–SX78
+  became SX55–SX80.
+- **SX52 widened and measured.** `dispatchSyscallChecked_preserves_projection`
+  takes every arm's projection as a hypothesis, and the checked entry's
+  theorems take the dispatch's; nothing discharges them. SX52 discharges them
+  arm by arm, states the entry's theorem without the hypothesis, and then
+  restates the catch-alls. Of the 46 arms, 8 have a projection theorem over
+  their operation, 2 have one with a sub-step premise, 14 have one only below
+  their operation, 13 have only the set-of-cores statement, and 9 have none.
 - The manifest's census resolver (`censusInventories`, `censusResolve`) is
   public, so the gate reads the inventories as the manifest counts them.
 

@@ -51,7 +51,7 @@ enforcement, and scheduling.
 |-----------|-------|
 | **Package version** | `0.37.83` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 720,099 across 731 Lean files |
+| **Production LoC** | 720,119 across 731 Lean files |
 | **Test LoC** | 96,376 across 75 Lean test suites |
 | **Proved declarations** | 26,985 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |

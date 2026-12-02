@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "claims-state-their-subject",
-      "commit_sha": "20eff97ef902bf64df711f88379f05053295bfa2",
-      "tree_sha": "b8184727148d548a27c77b1ef8eec3106ab6eed8",
-      "committed_at_utc": "2026-12-02T03:54:33+00:00"
+      "commit_sha": "d5bfab34c2cc9ad0d41a884aeca8fc4b184d2b90",
+      "tree_sha": "199f6095383405878a730ff6a2c4f67ff6b7ce39",
+      "committed_at_utc": "2026-12-02T03:55:41+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "d9938a85d94396e5391b02d5a78a58733df93cfea65dd253f30875786ba7e14d"
+    "source_digest": "40c4fc2f8c6adfd95637cf0747d7b24165a4d0d59be97ce5a96e9c0f70b8e9a9"
   },
   "summary": {
     "module_count": 806,
@@ -27,7 +27,7 @@
     "version": "0.37.83",
     "lean_toolchain": "v4.28.0",
     "production_files": 731,
-    "production_loc": 720099,
+    "production_loc": 720119,
     "test_files": 75,
     "test_loc": 96376,
     "proved_theorem_lemma_decls": 26985,
@@ -582820,6 +582820,7 @@
             "SeLe4n.Kernel.Architecture.foldlM_enqueueShootdown_preserves_ackBounded",
             "SeLe4n.Kernel.Architecture.foldl_enqueueShootdownOrCoalesce_preserves_ackBounded",
             "SeLe4n.Kernel.Architecture.foldl_handleTlbShootdownReqOnCorePerCoreInWindow_preserves_ackBounded",
+            "SeLe4n.Kernel.Architecture.handleInterrupt",
             "SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCorePerCoreInWindow",
             "SeLe4n.Kernel.Architecture.length_decodeLedger",
             "SeLe4n.Kernel.Architecture.mem_pending_of_mem_drainShootdownsInWindow_fst",
@@ -582878,6 +582879,7 @@
             "SeLe4n.Kernel.lockSet_endpointReceive_capsInstall_write_mem",
             "SeLe4n.Kernel.lockSet_replyRecv_capsInstall_write_mem",
             "SeLe4n.Kernel.lookupServiceChecked",
+            "SeLe4n.Kernel.nonInterference_perCore_handleInterrupt",
             "SeLe4n.Kernel.notificationSignal",
             "SeLe4n.Kernel.notificationSignalChecked",
             "SeLe4n.Kernel.notificationWaitChecked",
@@ -582925,16 +582927,20 @@
           "kind": "def",
           "name": "operationOverArbitraryState",
           "full_name": "SeLe4n.Testing.ClaimSubjectCensus.operationOverArbitraryState",
-          "line": 150,
+          "line": 151,
           "called": [
-            "SeLe4n.Kernel.endpointCallWithDonation_preserves_lowEquivalent"
+            "SeLe4n.Kernel.endpointCallWithDonation_preserves_lowEquivalent",
+            "SeLe4n.Kernel.nonInterference_perCore_endpointCallWithDonation",
+            "SeLe4n.Kernel.nonInterference_perCore_endpointReplyWithReversion",
+            "SeLe4n.Kernel.nonInterference_perCore_handleInterrupt",
+            "SeLe4n.Kernel.nonInterference_perCore_syscallDispatch"
           ]
         },
         {
           "kind": "def",
           "name": "genericDefinitionInstances",
           "full_name": "SeLe4n.Testing.ClaimSubjectCensus.genericDefinitionInstances",
-          "line": 154,
+          "line": 159,
           "called": [
             "SeLe4n.Kernel.Concurrency.rwLock_release_acquire_pairing_read",
             "SeLe4n.Kernel.Concurrency.ticketLock_release_acquire_pairing"
@@ -582944,7 +582950,7 @@
           "kind": "def",
           "name": "committedStateSpelledOut",
           "full_name": "SeLe4n.Testing.ClaimSubjectCensus.committedStateSpelledOut",
-          "line": 159,
+          "line": 164,
           "called": [
             "SeLe4n.Kernel.entryTailAt_cleared_holdsOnlyCurrentOn",
             "SeLe4n.Kernel.entryTailAt_holdsOnlyCurrentOn",
@@ -583058,7 +583064,7 @@
           "kind": "def",
           "name": "lockStatementsUnstated",
           "full_name": "SeLe4n.Testing.ClaimSubjectCensus.lockStatementsUnstated",
-          "line": 278,
+          "line": 283,
           "called": [
             "SeLe4n.Kernel.Concurrency.boundedWait_under_2pl",
             "SeLe4n.Kernel.Concurrency.capabilityOps_footprints_share_serialization",
@@ -583104,7 +583110,7 @@
           "kind": "def",
           "name": "otherStatementsUnstated",
           "full_name": "SeLe4n.Testing.ClaimSubjectCensus.otherStatementsUnstated",
-          "line": 319,
+          "line": 324,
           "called": [
             "SeLe4n.HashSet_contains_insert_iff",
             "SeLe4n.Kernel.Architecture.IpcBufferValidation.ipcBuffer_within_page",
@@ -583298,7 +583304,7 @@
           "kind": "def",
           "name": "unstatedSubjects",
           "full_name": "SeLe4n.Testing.ClaimSubjectCensus.unstatedSubjects",
-          "line": 513,
+          "line": 518,
           "called": [
             "SeLe4n.Testing.ClaimSubject.censusFailures",
             "SeLe4n.Testing.ClaimSubjectCensus.committedStateSpelledOut",
@@ -591511,6 +591517,7 @@
             "SeLe4n.Kernel.descheduleThread_cancellation_NI_smp",
             "SeLe4n.Kernel.descheduleUnboundHolder_preserves_projection",
             "SeLe4n.Kernel.descheduleUnboundHolder_preserves_projectionOnCore",
+            "SeLe4n.Kernel.dispatchCapabilityOnly_preserves_projection",
             "SeLe4n.Kernel.dispatchSyscallArmChecked_preserves_projection",
             "SeLe4n.Kernel.dispatchSyscallChecked_preserves_projection",
             "SeLe4n.Kernel.endpointCallWithDonation_preserves_lowEquivalent",
@@ -591553,12 +591560,17 @@
             "SeLe4n.Kernel.migrateRunQueueBucket_preserves_projection",
             "SeLe4n.Kernel.niStepCoverage_operational",
             "SeLe4n.Kernel.nonInterferenceStep_of_notificationWaitChecked",
+            "SeLe4n.Kernel.nonInterference_perCore_endpointCallWithDonation",
+            "SeLe4n.Kernel.nonInterference_perCore_endpointReplyWithReversion",
+            "SeLe4n.Kernel.nonInterference_perCore_handleInterrupt",
+            "SeLe4n.Kernel.nonInterference_perCore_syscallDispatch",
             "SeLe4n.Kernel.notificationWaitChecked_NI",
             "SeLe4n.Kernel.notificationWait_preserves_lowEquivalent",
             "SeLe4n.Kernel.notificationWaiterCancel_hidden",
             "SeLe4n.Kernel.onCoreByLinks_eq",
             "SeLe4n.Kernel.orphanReplyWaiter_hidden",
             "SeLe4n.Kernel.pendingPhysicalWrites_write_preserves_projection",
+            "SeLe4n.Kernel.priorityRescheduleOnCore_preserves_projection",
             "SeLe4n.Kernel.projectActiveDomainOnCore_bootCore",
             "SeLe4n.Kernel.projectDomainScheduleIndexOnCore_bootCore",
             "SeLe4n.Kernel.projectDomainTimeRemainingOnCore_bootCore",
@@ -591618,7 +591630,9 @@
             "SeLe4n.Kernel.serviceQueryStaged_answer_lowEquivalent",
             "SeLe4n.Kernel.setIPCBufferOp_preserves_projection",
             "SeLe4n.Kernel.setIrqLineSignal_preserves_projection",
+            "SeLe4n.Kernel.setMCPriorityOnCore_preserves_projection",
             "SeLe4n.Kernel.setMCPriorityOp_preserves_projection",
+            "SeLe4n.Kernel.setPriorityOnCore_preserves_projection",
             "SeLe4n.Kernel.setPriorityOp_preserves_projection",
             "SeLe4n.Kernel.setReplenishQueueOnCore_preserves_projection",
             "SeLe4n.Kernel.setReplenishQueueOnCore_preserves_projectionOnCore",
@@ -591638,6 +591652,13 @@
             "SeLe4n.Kernel.storeUnbindNotification_hidden",
             "SeLe4n.Kernel.suspendThread_preserves_projection",
             "SeLe4n.Kernel.syscallEntryChecked_error_yields_NI_step",
+            "SeLe4n.Kernel.syscallEntryChecked_preserves_projection",
+            "SeLe4n.Kernel.syscallEntryChecked_preserves_projectionOnCore",
+            "SeLe4n.Kernel.syscallEntryChecked_success_perCore_NI",
+            "SeLe4n.Kernel.syscallEntryChecked_success_yields_NI_step",
+            "SeLe4n.Kernel.syscallEntryUnderLockSet_preserves_projectionOnCore",
+            "SeLe4n.Kernel.syscallEntryUnderLockSet_preserves_projectionOnCore_atCore",
+            "SeLe4n.Kernel.syscallEntryUnderLockSet_preserves_projectionOnCore_of_entry",
             "SeLe4n.Kernel.syscallLookupCap_preserves_projection",
             "SeLe4n.Kernel.syscallNI_coverage_witness",
             "SeLe4n.Kernel.timerTick_preserves_lowEquivalent",
@@ -591659,7 +591680,7 @@
           "kind": "def",
           "name": "enforcementTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.enforcementTheorems",
-          "line": 230,
+          "line": 245,
           "called": [
             "SeLe4n.Kernel.bindNotificationChecked_denied_preserves_state",
             "SeLe4n.Kernel.bindNotificationChecked_flowDenied_of_threadAbove",
@@ -591743,7 +591764,7 @@
           "kind": "def",
           "name": "policyTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.policyTheorems",
-          "line": 309,
+          "line": 324,
           "called": [
             "SeLe4n.Kernel.Architecture.withIcacheBroadcast_declassificationTaint",
             "SeLe4n.Kernel.Architecture.writeRestartFrameToTcb_declassificationAuditLog_eq",
@@ -591888,7 +591909,7 @@
           "kind": "def",
           "name": "authorityTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.authorityTheorems",
-          "line": 449,
+          "line": 464,
           "called": [
             "SeLe4n.Kernel.SchedContext.PriorityManagement.setMCPriority_authority_bounded",
             "SeLe4n.Kernel.SchedContext.PriorityManagement.setPriority_authority_bounded",
@@ -591911,7 +591932,7 @@
           "kind": "def",
           "name": "addressSpaceTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.addressSpaceTheorems",
-          "line": 467,
+          "line": 482,
           "called": [
             "SeLe4n.Kernel.Architecture.AsidPool.allocate_reuse_requires_flush",
             "SeLe4n.Kernel.Architecture.AsidPool.allocate_rollover_requires_flush",
@@ -591944,7 +591965,7 @@
           "kind": "def",
           "name": "atomicityTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.atomicityTheorems",
-          "line": 495,
+          "line": 510,
           "called": [
             "SeLe4n.Kernel.endpointCallOnCore_observer_atomic",
             "SeLe4n.Kernel.endpointReplyOnCore_observer_atomic",
@@ -591958,7 +591979,7 @@
           "kind": "def",
           "name": "securityTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.securityTheorems",
-          "line": 504,
+          "line": 519,
           "called": [
             "SeLe4n.Testing.SecurityTheoremCensus.addressSpaceTheorems",
             "SeLe4n.Testing.SecurityTheoremCensus.atomicityTheorems",
@@ -591972,7 +591993,7 @@
           "kind": "def",
           "name": "permittedAxioms",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.permittedAxioms",
-          "line": 513,
+          "line": 528,
           "called": [
             "SeLe4n.Testing.SecurityTheoremCensus.securityTheorems",
             "SeLe4n.Testing.TheoremLiveness.isTheoremInfo"

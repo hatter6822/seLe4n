@@ -21,7 +21,7 @@ D74) with its inputs derived from the tree.
 * `--pins`: `scripts/theorem_liveness_pins.txt`.
 * `--duplicate-exemptions`: `scripts/theorem_duplicate_exemptions.txt`, the
   theorems kept although another theorem states the same type: frozen-stack
-  copies, and copies a plan row is to restate (WS-SX SX50, SX53).
+  copies, and copies a plan row is to restate (WS-SX SX50, SX52).
 
 Every module is built first, so the gate reads current `.olean`s and
 `.ilean`s.  An empty derivation is refused.  `--print` passes through.

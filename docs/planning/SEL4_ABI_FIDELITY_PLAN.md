@@ -156,8 +156,9 @@
 > closure SX78).
 > SX51 gated the class SX50 found, every listed claim stating its subject, and
 > wrapped after the gate (D80): its non-interference restatement is the new
-> SX53, the claims restated over their subject a new SX54, and SX53–SX78
-> became SX55–SX80 (the lock-set ceiling SX79, the closure SX80).
+> SX52, ahead of the lock admission bounds, which became SX53 (the owner
+> thread's ordering); the claims restated over their subject are a new SX54,
+> and SX53–SX78 became SX55–SX80 (the lock-set ceiling SX79, the closure SX80).
 > **Baseline**: the tree at `v0.37.18` (WS-UC UC5). Every `file:line` below was
 > read against it.
 > **Rows**: SX1–SX80, numbered in the order they are implemented, one PR each.
@@ -1992,28 +1993,41 @@ A different answer changes only the rows that cite it.
   ticket lock's admission bound under a fairness assumption in steps and in
   cycles, as the writer's is, inventories it with the RwLock reader's, and
   describes the occupancy entries as what they state. The ruling said no
-  theorem bounded the reader side's admission; SX52's measurement found
+  theorem bounded the reader side's admission; the row's measurement found
   `rwLock_reader_liveness` and the mode-generic cycle bound already proved,
-  so the reader half is an instance and the inventory entries. SX52–SX77
-  became SX53–SX78; live citations moved with them as under D75. The same
-  question trimmed the inventory in SX50: the three happens-before components
-  are one entry, the partial order that states them together.
+  so the reader half is an instance and the inventory entries (the row is
+  SX53 since D80). SX52–SX77 became SX53–SX78; live citations moved with
+  them as under D75. The same question trimmed the inventory in SX50: the
+  three happens-before components are one entry, the partial order that
+  states them together.
 
 - **D80. Each lock's ordering is a theorem over its operations.** *The owner's
   ruling during SX51 (2026-12-02): "Yes implement the fix, but this seems to be
   a recurring class of issues."* `ticketLock_release_acquire_pairing` and
   `rwLock_release_acquire_pairing_read` are the definition of
   `synchronizesWith` at a lock location: neither mentions a lock operation, so
-  neither says that a lock orders its critical sections. SX52 proves, per
+  neither says that a lock orders its critical sections. SX53 proves, per
   lock, that the release's event is a release store to the lock's location and
   the next holder's admitting load reads it, proves distinct lock instances'
   locations disjoint, and keeps the generic pairing lemma once in
   `MemoryModel`, retiring the two lock-named copies once the ordering lands.
   The class is gated (SX51): every listed claim must mention its subject in its
   type, or sit in the claim-subject ledger with its class and its row. SX51
-  wrapped after the gate (D32): its non-interference restatement became SX53,
-  and the ledger's remainder outside the lock modules a new SX54; SX53–SX78
-  became SX55–SX80; live citations moved with them as under D75.
+  wrapped after the gate (D32): its non-interference restatement became a new
+  row, and the ledger's remainder outside the lock modules a new SX54;
+  SX53–SX78 became SX55–SX80. The owner thread's ordering (2026-12-02):
+  number is order, so the non-interference row runs before the lock rows and
+  is SX52, and the lock admission bounds became SX53. The non-interference
+  row is widened to the real gap: `dispatchSyscallChecked_preserves_projection`
+  takes every arm's projection as a hypothesis and the checked entry takes the
+  dispatch's, and nothing discharges them, so SX52 discharges them for every
+  arm (the cross-core arms through the set-of-cores statement), states the
+  entry's theorem without the hypothesis, and only then restates the
+  catch-alls over it. Every security theorem whose projection-equality
+  hypothesis stands in for a named operation's step is in the security
+  census, and each that does not state its subject is class (a) in the
+  claim-subject ledger, owned by SX52. Live citations moved with them as
+  under D75.
 
 ## 4. Rows
 
@@ -2964,24 +2978,45 @@ Measured at `v0.37.78`: 261 copies in 198 groups (equal types up to bound and un
 |---|---|---|---|
 | SX50.1 | **LANDED at `v0.37.82`** (241 copies in 183 groups deleted, each after `example : <copy type> := @<kept>` elaborated; 2,520 use sites in 272 files repointed, census entries listed once (54 removed, 13 replaced), seven inventory rows that became a second registration of their theorem removed with their size witnesses, five theorems moved to the module their users share and eleven made public; the gate fails on a copy, with the frozen stack's three groups exempt by name and reason. `rwLock_bounded_wait_write` and `rwLock_release_acquire_pairing_write`, the reader theorems under a second name, are among them, with their `lockPrimitives` entries, and the three happens-before components leave the inventory, the partial-order entry stating them together (D79): the inventory is 25 and the Rust `LOCK_THEOREM_COUNT` with it. One group of two copies, `nonInterference_perCore_syscallDispatch` and `_endpointReplyWithReversion`, which `niStepCoverage_perCore_injective` needs distinct, is exempted until SX51 states them over their operation (D78).) Each live copy's referrers repointed to the theorem it copies, and the copy deleted; where the copy is the better-placed name, the theorem is moved there and the other deleted. | The repointed referrers | The gate's duplicate report empty; the module list built |
 
-**Acceptance:** the gate reports no duplicate theorem; the exemptions name only the frozen stack's three groups and the group SX51 restates (D78).
+**Acceptance:** the gate reports no duplicate theorem; the exemptions name only the frozen stack's three groups and the group SX52 restates (D78).
 
 ### SX51 — Every listed claim states its subject (D78, widened)
 
 SX50 found theorems named for an operation or lock whose statement never mentions it: the catch-all `nonInterference_perCore_*` theorems and their `…High` constructors, `endpointCallWithDonation_preserves_lowEquivalent`, the two lock "pairing" theorems (the definition of `synchronizesWith` at a lock location) and the "bounded wait WCRT" inventory entries (queue occupancy only). The owner widened the row to the class (2026-12-02: "this seems to be a recurring class of issues"): every listed claim states its subject, gated, before the non-interference restatement.
 
-**WRAPPED at `v0.37.83`** after SX51.1 (D32): SX51.2, the non-interference restatement, is SX53, and the measured remainder of the class is SX52 (lock statements) and SX54 (the rest).
+**WRAPPED at `v0.37.83`** after SX51.1 (D32): SX51.2, the non-interference restatement, is SX52, widened to discharge the dispatch and entry hypotheses it rests on, and the measured remainder of the class is SX53 (lock statements) and SX54 (the rest).
 
-Measured at `v0.37.82` plus the gate, before any fix (`SeLe4n.Testing.ClaimSubjectCensus` with no pin and an empty ledger): of 4,933 listings (the security census, the kernel-guarantee census, the twelve SMP inventories' theorems and the assumption ledgers' anchors; 181 inventory definitions set apart), **418 fail**: class (a) 1, (b) 3, (c) 0 failing (the two bounded-wait entries mention the lock's state; their descriptions claim the bound they do not state, SX52), (d) 414. Of the 414 (d): 63 name their subject after a property word (`enforcementSoundness_cspaceCopyChecked`, `rpi5Restrictive_adapterReadMemory_preserves`) and are pinned; 116 state a kernel entry's committed state by spelling the composition out, with no constant naming it (`faultEntryState_preserves_residentsHaveTcbs`, `RunQueueAgreement/ResidentsHaveTcbs.lean` 316; the `interruptEntryState_*` family states the unfolded body of `interruptEntryState`, `PerCoreSchedulerNonInterference.lean` 2052); 38 are lock theorems; 189 others; and 8 (`descendantsOf_go_*`) were the name reading's own miss, read correctly once it took a declaration local to its subject (`descendantsOf.go`). The ledger holds 346: (a) 1, (b) 2, (d) 343.
+Measured at `v0.37.82` plus the gate, before any fix (`SeLe4n.Testing.ClaimSubjectCensus` with no pin and an empty ledger): of 4,933 listings (the security census, the kernel-guarantee census, the twelve SMP inventories' theorems and the assumption ledgers' anchors; 181 inventory definitions set apart), **418 fail**: class (a) 1, (b) 3, (c) 0 failing (the two bounded-wait entries mention the lock's state; their descriptions claim the bound they do not state, SX53), (d) 414. Of the 414 (d): 63 name their subject after a property word (`enforcementSoundness_cspaceCopyChecked`, `rpi5Restrictive_adapterReadMemory_preserves`) and are pinned; 116 state a kernel entry's committed state by spelling the composition out, with no constant naming it (`faultEntryState_preserves_residentsHaveTcbs`, `RunQueueAgreement/ResidentsHaveTcbs.lean` 316; the `interruptEntryState_*` family states the unfolded body of `interruptEntryState`, `PerCoreSchedulerNonInterference.lean` 2052); 38 are lock theorems; 189 others; and 8 (`descendantsOf_go_*`) were the name reading's own miss, read correctly once it took a declaration local to its subject (`descendantsOf.go`). The ledger held 346: (a) 1, (b) 2, (d) 343. The security census then listed the 15 theorems whose projection-equality hypothesis stands in for a named operation's step and that no census listed (the four catch-alls, `dispatchCapabilityOnly_preserves_projection`, the checked entry's seven and the three priority theorems with a reschedule premise); the four catch-alls name no subject they state, so the ledger holds 350: (a) 5, (b) 2, (d) 343.
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
 | SX51.1 | **LANDED at `v0.37.83`.** `SeLe4n.Testing.ClaimSubjectCensus` (machinery in `SeLe4n.Testing.ClaimSubject`): every listed theorem's subject — from its inventory category (`LockPrimitiveCategory.subject?`), else from its name read as Lean reads it, else a pin — must be among the constants of its type, no definition unfolded. Fails closed: no subject fails, an absent subject fails unless the class ledger records it, and a stale ledger entry or pin fails. `decodeSyscallArgs_preserves_lowEquivalent` (the identity on `lowEquivalent`, in the security census) deleted with its census entry, anchor and `#check`. | — | The census in Tier 1; tested by a planted entry whose subject is absent (it fails; not committed); the two pairing theorems fail on their category's subject (`TicketLockState`, `RwLockState`) |
-| SX51.2 | Moved to SX53 (D32): the catch-all constructors and per-core theorems restated over the operation's step. | — | — |
+| SX51.2 | Moved to SX52 (D32): the catch-all constructors and per-core theorems restated over the operation's step, after the dispatch and entry hypotheses are discharged. | — | — |
 
 **Acceptance:** every listed claim states its subject or is in the claim-subject ledger with its class, and the ledger names a row for each class.
 
-### SX52 — Lock admission bounds for the ticket lock and RwLock readers (D79)
+### SX52 — Non-interference stated over the operation: the dispatch and entry hypotheses discharged, then the catch-alls (D78, D80)
+
+Moved from SX51.2 (D32), and placed before the lock rows by the owner thread's ordering (D80). SX50 found `nonInterference_perCore_syscallDispatch`, `nonInterference_perCore_endpointCallWithDonation` and `nonInterference_perCore_endpointReplyWithReversion` to be one statement (D78). Each takes `hProj : projectState ctx observer st' = projectState ctx observer st` for an arbitrary `st'`, so none of them names its operation, and `nonInterference_perCore_handleInterrupt` has the same shape. Their `NonInterferenceStep` constructors (`Kernel/InformationFlow/Invariant/Composition.lean`: `syscallDispatchHigh` 292, `endpointCallWithDonationHigh` 335, `endpointReplyWithReversionHigh` 344, `handleInterrupt` 352) carry the whole-state projection hypothesis instead of the operation's step, and each per-core lift (`Kernel/InformationFlow/NonInterferencePerCore.lean`, "The four catch-all constructors", 2172; the theorems at 2182, 2195, 2208, 2221) takes the confinement premise `observableSlotsConfinedToCore st st' bootCoreId`; `perCoreConfinementDerived_count` (2351) records the four. `endpointCallWithDonation_preserves_lowEquivalent` (`Kernel/InformationFlow/Invariant/Operations.lean` 3546) has the same shape.
+
+The gap is below the catch-alls. `dispatchSyscallChecked_preserves_projection` (`Kernel/API.lean` 11004) takes `hInnerProj` (every arm's projection, over the resolve that admitted it) and `hYieldProj` (the yield's), and `syscallEntryChecked_preserves_projection` and `…OnCore` (`Kernel/InformationFlow/FineLockFlow.lean` 1501, 1590) take `hDispatchProj` (the checked dispatch's projection over every decoded syscall); nothing discharges them. The same hypothesis is carried by `syscallEntryChecked_success_yields_NI_step`, `syscallEntryChecked_success_perCore_NI` and `syscallEntryUnderLockSet_preserves_projectionOnCore` (`…_atCore` and `…_of_entry` take the entry's projection itself), by `dispatchCapabilityOnly_preserves_projection` (`API.lean` 10867, `hArmProj`), and, for a sub-step, by `setPriorityOnCore_preserves_projection`, `setMCPriorityOnCore_preserves_projection` and `priorityRescheduleOnCore_preserves_projection` (`hReschedProj`). All of these are in the security census at `v0.37.83`; the four catch-alls are class (a) in the claim-subject ledger, the rest state their subject.
+
+Measured at `v0.37.83`, the 46 arms of `dispatchWithCapChecked` (`API.lean` 6958; the capability-only arms through `dispatchCapabilityOnly`, 4861, and `dispatchCapabilityOnlyChecked`, 6180; the yield's through `dispatchYield`, 7464), each against the projection theorems that exist for the operation it calls:
+- **8 have one, over the arm's operation, with no projection premise:** `.serviceRevoke` (`revokeServiceChecked_preserves_projection`, `InformationFlow/Invariant/Operations.lean` 5302), `.serviceQuery` (`serviceQueryStaged_preserves_projection` 5337), `.serviceRegister` (`registerServiceChecked_preserves_projection` 5264), `.tcbSetIPCBuffer` (`setIPCBufferOp_preserves_projection` 5756), `.tcbSetAffinity` (`setThreadCpuAffinityOnCore_preserves_projection` 4803), `.schedContextYieldTo` (`schedContextYieldToOnCore_lowEquivalent`, `PerCoreSchedulerNonInterference.lean` 1574), `.auditRead` (`auditReadFromCore_perCore_NI`, `DeclassificationPerCore.lean` 3441, with `writeCallReturnWord_preserves_projection`, `Operations.lean` 662) and `.yield` (`yieldOnCore_lowEquivalent`, `PerCoreSchedulerNonInterference.lean` 1195).
+- **2 have one that takes a projection premise for a sub-step:** `.tcbSetPriority` (`setPriorityOnCore_preserves_projection`, `Operations.lean` 4943) and `.tcbSetMCPriority` (`setMCPriorityOnCore_preserves_projection` 5080), each `hReschedProj` for the reschedule.
+- **14 have one only for a below-API, inner or pre-SMP operation, or in two-run form:** `.vspaceUnmap` (`vspaceUnmapPage_preserves_projection` 1039; the arm calls `vspaceUnmapFrameCap`), `.tcbResume` (`resumeThread_preserves_projection` 5625, closure form; the arm calls `restartThreadOnCore`), `.tcbSuspend` (`suspendThread_preserves_projection` 5583, closure form; the arm calls `suspendThreadOnCore`), `.schedContextConfigure` (`schedContextConfigure_preserves_projection` 5513, closure form; the arm calls `schedControlConfigure`), `.schedContextUnbind` (`schedContextUnbind_preserves_projection` 5534, closure form; the arm calls `schedContextUnbindAllOnCore`), `.schedContextBind` (`schedContextBind_preserves_projection`, `PerCoreSchedulerNonInterference.lean` 1944, the thread branch only), `.tcbSetSpace` (`copyThreadSpaces_preserves_projection` 5852; the arm calls `copyThreadSpacesZombie`), `.cspaceMint`, `.cspaceCopy`, `.cspaceMove` (`cspaceMintChecked_NI` 219, `cspaceCopyChecked_NI` 407, `cspaceMoveChecked_NI` 424, two-run, the last two with a projection premise), `.receive` (`endpointReceiveDual_preserves_projection` 2061; the arm calls `receiveResolvedArm`), `.call` (`endpointCallOnCore_call_path_NI_smp`, `IPC/CrossCore/EndpointCallNiPerCore.lean` 377; the arm calls `endpointCallCrossCoreDispatchChecked`), `.reply` (`endpointReplyOnCore_reply_path_NI_smp`, `IPC/CrossCore/EndpointReplyNI.lean` 123; the arm calls `replyTransferOnCoreChecked`) and `.notificationSignal` (`notificationSignalBoundOnCore_bound_path_NI_smp`, `IPC/CrossCore/NotificationSignalNI.lean` 633; the arm calls `notificationSignalBoundCrossCoreDispatchChecked`).
+- **13 have only the set-of-cores statement** (`…_crossCoreNonInterference`, `InformationFlow/NonInterferenceCrossCore.lean`: a core outside the operation's write set sees nothing, given the shared-view premise), which does not give the projection: `.cspaceDelete` (423), `.cspaceRevoke` (439), `.untypedRetype` (453), `.vspaceMap` (380), `.schedContextConsumed` (612), `.schedContextUnbindObject` (317, the thread branch), `.irqHandlerSetNotification` (532), `.irqHandlerClear` (517), `.send` (198), `.notificationWait` (`completeSignalArm`, 1212), `.replyRecv` (`replyRecvTransferOnCore`, 134), `.declassify` (1266) and `.auditDrain` (1335).
+- **9 have none:** `.mintReplyCap`, `.vspaceUnifyInstruction`, `.irqHandlerAck`, `.irqControlGet`, `.tcbBindNotification`, `.tcbUnbindNotification`, `.pageTableMap`, `.pageTableUnmap` and `.declassifySignal`.
+
+| Sub-task | Change | Proofs | Gates and fixtures |
+|---|---|---|---|
+| SX52.1 | **Every arm's projection.** For each of the 46 arms, the projection theorem over the operation the arm calls, from its step and the arm's hiddenness premises, with no projection premise: the 8 used as they are; the 2 with their reschedule discharged; the 14 lifted from their below-API, inner or two-run theorem to the arm's operation; the 13 and the 9 proved. The cross-core arms (those whose `…_confinedToCores` write set is more than the executing core: `.send`, `.call`, `.reply`, `.notificationSignal`, `.declassifySignal`, `.tcbSuspend`'s deschedule) state the shared view and take each core's view from the set-of-cores statement. The closure-form theorems the lifts replace (`resumeThread_`, `suspendThread_`, `schedContextConfigure_`, `schedContextUnbind_preserves_projection`) restated over their step or retired | 46 arm projections | Each in the security census, stating its subject |
+| SX52.2 | **The dispatch and entry without the hypothesis.** `hInnerProj` and `hYieldProj` discharged from SX52.1 and dropped from `dispatchSyscallChecked_preserves_projection`, `hArmProj` from `dispatchCapabilityOnly_preserves_projection`, and `hDispatchProj` from `syscallEntryChecked_preserves_projection`, `…OnCore`, `…_success_yields_NI_step`, `…_success_perCore_NI` and `syscallEntryUnderLockSet_preserves_projectionOnCore`; each premise that remains is a hiddenness premise of the caller and the arm's targets. `hReschedProj` discharged the same way for the two priority theorems and `priorityRescheduleOnCore_preserves_projection` | The entry's projection from its step | No theorem in the security census takes a projection-equality premise for a named operation's step |
+| SX52.3 | **The catch-alls over the operation.** Each of the four constructors and its per-core theorem restated with `st'` the operation's result (`hStep : op … st = .ok (_, st')`), the projection from SX52.2 and the per-core confinement from the operation's semantics, the cross-core wake's remote write included; `endpointCallWithDonation_preserves_lowEquivalent` restated the same way, with a theorem for the reply-with-reversion path beside it. The constructors' whole-state projection hypothesis and the confinement premise retired once derived, and `perCoreConfinementDerived_count` updated | The projection and confinement of each operation | The four statements distinct, so the two exemptions SX50 added to `scripts/theorem_duplicate_exemptions.txt` for this group are removed and the gate passes without them; `niStepCoverage_perCore_injective` kept; the claim-subject ledger's class (a) empty; the module list built |
+
+**Acceptance:** every dispatch arm has a projection theorem over its operation's step; `dispatchSyscallChecked_preserves_projection` and the entry's theorems take no projection hypothesis; no `NonInterferenceStep` constructor and no per-core non-interference theorem for a kernel operation takes a projection-equality hypothesis in place of the operation's step; and `scripts/theorem_duplicate_exemptions.txt` no longer names `nonInterference_perCore_syscallDispatch` or `nonInterference_perCore_endpointReplyWithReversion`.
+
+### SX53 — Lock admission bounds for the ticket lock and RwLock readers (D79)
 
 `lockPrimitives` describes `ticketLock_bounded_wait` and `rwLock_bounded_wait_read` as "WCRT ≤ (N-1) × T_cs", but each bounds queue occupancy only: `s.nextTicket ≤ s.serving + numCores` (`Kernel/Concurrency/Locks/TicketLock.lean` 1610) and `readers + waiters + writer ≤ numCores` (`Locks/RwLock.lean` 2346). The inventory's only admission bound is the writer's, under `FairTrace` (`rwLock_writer_liveness` 7595, in steps; `rwLock_writer_admitted_within_cycle_budget` 9128, in cycles; `rwLock_writer_cycle_budget_at_unit_cost` 9183).
 
@@ -2991,26 +3026,14 @@ Measured at `v0.37.82`:
 
 | Sub-task | Change | Proofs | Gates and fixtures |
 |---|---|---|---|
-| SX52.1 | The ticket lock's execution and `FairTrace`; a core that captured ticket `t` holds the lock within `(t - serving) × (maxDelay + 1)` steps, at most `(numCores - 1) × (maxDelay + 1)`, and within that many critical sections in cycles, with the unit-cost refinement | Ticket-lock admission in steps and cycles, `≤ (N-1)` critical sections | The suites' executions of the ticket lock carry a declared step cost |
-| SX52.2 | The RwLock reader instance of the cycle bound and its unit-cost refinement; the ticket-lock and reader admission theorems added to `lockPrimitives` (six, the writer's three per lock), and `LOCK_THEOREM_COUNT` with it; the two occupancy entries described as what they state (queue occupancy, not a wait time) | The reader cycle bound | `lockPrimitives_count` and the Rust count, their size witnesses and suite assertions |
+| SX53.1 | The ticket lock's execution and `FairTrace`; a core that captured ticket `t` holds the lock within `(t - serving) × (maxDelay + 1)` steps, at most `(numCores - 1) × (maxDelay + 1)`, and within that many critical sections in cycles, with the unit-cost refinement | Ticket-lock admission in steps and cycles, `≤ (N-1)` critical sections | The suites' executions of the ticket lock carry a declared step cost |
+| SX53.2 | The RwLock reader instance of the cycle bound and its unit-cost refinement; the ticket-lock and reader admission theorems added to `lockPrimitives` (six, the writer's three per lock), and `LOCK_THEOREM_COUNT` with it; the two occupancy entries described as what they state (queue occupancy, not a wait time) | The reader cycle bound | `lockPrimitives_count` and the Rust count, their size witnesses and suite assertions |
 
-| SX52.3 | **A real ordering guarantee for each lock (D80).** For the ticket lock and the RwLock, the release operation's trace event is a release store to the lock's location, and the next holder's admitting load reads it, so consecutive critical sections are happens-before ordered; stated over the lock's operations and its trace, not over two arbitrary events at its location. Measured first: what `rust_ticketLock_refines_lean`, `rust_rwLock_refines_lean_honest` and `queuedRwLock_refines_rwLockSpec` already give about the events a release and an admission emit | Consecutive critical sections ordered, per lock | The two ordering theorems join `lockPrimitives` |
-| SX52.4 | **Distinct lock instances never alias (D80).** The base assignment of lock locations (`AtomicLocation.servingOf`, `AtomicLocation.rwLockStateOf` and the instances' bases) proven disjoint between distinct instances | Base assignment disjoint | — |
-| SX52.5 | **The pairing lemma kept once (D80).** The generic release-acquire pairing kept once in `MemoryModel`; `ticketLock_release_acquire_pairing` and `rwLock_release_acquire_pairing_read` (class (b) in the claim-subject ledger, `genericDefinitionInstances`) retired once SX52.3 lands, with their `lockPrimitives` entries, `LOCK_THEOREM_COUNT`, size witnesses and suite assertions. The ledger's 38 lock-module entries (`lockStatementsUnstated`: the serializability, deadlock and lock-set theorems whose name's first word is not a lock constant, the two refinement theorems with `rust_` names, `queuedRwLock_*`, `rwLock_reader_liveness`) restated over their lock or renamed | — | The claim-subject ledger's class (b) and `lockStatementsUnstated` empty |
+| SX53.3 | **A real ordering guarantee for each lock (D80).** For the ticket lock and the RwLock, the release operation's trace event is a release store to the lock's location, and the next holder's admitting load reads it, so consecutive critical sections are happens-before ordered; stated over the lock's operations and its trace, not over two arbitrary events at its location. Measured first: what `rust_ticketLock_refines_lean`, `rust_rwLock_refines_lean_honest` and `queuedRwLock_refines_rwLockSpec` already give about the events a release and an admission emit | Consecutive critical sections ordered, per lock | The two ordering theorems join `lockPrimitives` |
+| SX53.4 | **Distinct lock instances never alias (D80).** The base assignment of lock locations (`AtomicLocation.servingOf`, `AtomicLocation.rwLockStateOf` and the instances' bases) proven disjoint between distinct instances | Base assignment disjoint | — |
+| SX53.5 | **The pairing lemma kept once (D80).** The generic release-acquire pairing kept once in `MemoryModel`; `ticketLock_release_acquire_pairing` and `rwLock_release_acquire_pairing_read` (class (b) in the claim-subject ledger, `genericDefinitionInstances`) retired once SX53.3 lands, with their `lockPrimitives` entries, `LOCK_THEOREM_COUNT`, size witnesses and suite assertions. The ledger's 38 lock-module entries (`lockStatementsUnstated`: the serializability, deadlock and lock-set theorems whose name's first word is not a lock constant, the two refinement theorems with `rust_` names, `queuedRwLock_*`, `rwLock_reader_liveness`) restated over their lock or renamed | — | The claim-subject ledger's class (b) and `lockStatementsUnstated` empty |
 
 **Acceptance:** each lock's waiter has an inventoried admission bound under `FairTrace`, in steps and in cycles, and no inventory entry describes an occupancy bound as a wait time; each lock's consecutive critical sections are ordered by a theorem over its operations, distinct lock instances provably do not alias, and the claim-subject ledger has no class (b) or lock-module entry.
-
-### SX53 — Non-interference stated over the operation for the four catch-all constructors (D78)
-
-Moved from SX51.2 (D32). SX50 found `nonInterference_perCore_syscallDispatch`, `nonInterference_perCore_endpointCallWithDonation` and `nonInterference_perCore_endpointReplyWithReversion` to be one statement (D78). Each takes `hProj : projectState ctx observer st' = projectState ctx observer st` for an arbitrary `st'`, so none of them names its operation, and `nonInterference_perCore_handleInterrupt` has the same shape. Their `NonInterferenceStep` constructors (`Kernel/InformationFlow/Invariant/Composition.lean`: `syscallDispatchHigh` 292, `endpointCallWithDonationHigh` 335, `endpointReplyWithReversionHigh` 344, `handleInterrupt` 352) carry the whole-state projection hypothesis instead of the operation's step, and each per-core lift (`Kernel/InformationFlow/NonInterferencePerCore.lean`, "The four catch-all constructors", 2172; the theorems at 2182, 2195, 2208, 2221) takes the confinement premise `observableSlotsConfinedToCore st st' bootCoreId`; `perCoreConfinementDerived_count` (2351) records the four. `endpointCallWithDonation_preserves_lowEquivalent` (`Kernel/InformationFlow/Invariant/Operations.lean` 3546) has the same shape; it is class (a) in the SX51 ledger.
-
-Measured at SX51: none of the four operations has a projection theorem to derive the step from. `syscallEntryChecked_preserves_projection` (`FineLockFlow.lean` 1501) itself takes the dispatch's projection as a hypothesis over every decoded syscall, so the syscall catch-all needs the checked dispatch's non-interference over every arm; the call-with-donation and reply-with-reversion paths have no operation constant (the donation and the priority-inheritance chain are composed inside the live `.call` and `.reply` arms), and `handleInterrupt`'s device path signals a notification the constructor does not require hidden. The 23 projection-hypothesis theorems SX50 measured are unchanged.
-
-| Sub-task | Change | Proofs | Gates and fixtures |
-|---|---|---|---|
-| SX53.1 | Each of the four constructors and its per-core theorem restated with `st'` the operation's result (`hStep : op … st = .ok (_, st')`), and the projection equality and the per-core confinement proved from the operation's semantics, the cross-core wake's remote write included; `endpointCallWithDonation_preserves_lowEquivalent` restated the same way, with a theorem for the reply-with-reversion path beside it. The constructors' whole-state projection hypothesis and the confinement premise retired once derived, and `perCoreConfinementDerived_count` updated. | The projection and confinement of each operation | The four statements distinct, so the two exemptions SX50 added to `scripts/theorem_duplicate_exemptions.txt` for this group are removed and the gate passes without them; `niStepCoverage_perCore_injective` kept; the claim-subject ledger's class (a) empty; the module list built |
-
-**Acceptance:** no `NonInterferenceStep` constructor and no per-core non-interference theorem for a kernel operation takes a projection-equality hypothesis in place of the operation's step, and `scripts/theorem_duplicate_exemptions.txt` no longer names `nonInterference_perCore_syscallDispatch` or `nonInterference_perCore_endpointReplyWithReversion`.
 
 ### SX54 — Listed claims restated over their subject (SX51's class (d))
 
@@ -3287,8 +3310,8 @@ before the closure (SX80).
 | SX49 | 2.5–3 (measured, D75) |
 | SX50 | 2–3 (measured, D75) |
 | SX51 | 3–4 (estimated from the measured list, D78; widened to the gate, wrapped after it, ran about 1.5, D80) |
-| SX52 | 2.5–3.5 (measured, D79), plus 2–3 for D80's ordering, disjointness and the lock ledger |
-| SX53 | 3–5 (moved from SX51, D78, D80) |
+| SX52 | 8–12 (moved from SX51, D78; widened to the 46 dispatch arms and the entry, measured at SX51, D80) |
+| SX53 | 2.5–3.5 (measured, D79), plus 2–3 for D80's ordering, disjointness and the lock ledger |
 | SX54 | 3–4 (measured at SX51: 305 statements, by `show` or rename, D80) |
 | SX55 | 0.5–1 (measured, D77) |
 | SX56 | 1–1.5 (moved out of SX49, D76) |
@@ -3328,7 +3351,7 @@ module rebuilt (1.5–2), the copies' referrers repointed (0.5) and the gate
 (1–1.5); SX47–SX50's are measured at `v0.37.78` (D75) from the gate's sets, the deletions at SX46's rate and SX50's repointing at about 0.1 sessions per 100 use sites, a rename between equal types; SX57's is about 430 referrers repointed at the re-proof rate, with
 the reads-only proofs as new theorems.
 
-About 194–237 sessions in all. The largest risks:
+About 199–244 sessions in all. The largest risks:
 - the boot base case (SX5.3);
 - the IPC-buffer read path (SX6.6);
 - keeping refusals at 0 heap cells (D2b).

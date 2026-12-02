@@ -144,13 +144,18 @@ def pinnedSubjects : List (Name × Name) := [
   (``SeLe4n.Platform.Sim.simSubstantive_adapterAdvanceTimer_preserves, ``SeLe4n.Kernel.Architecture.adapterAdvanceTimer),
   (``SeLe4n.Platform.Sim.simSubstantive_adapterReadMemory_preserves, ``SeLe4n.Kernel.Architecture.adapterReadMemory),
   (``SeLe4n.Platform.Sim.simSubstantive_adapterWriteRegister_preserves, ``SeLe4n.Kernel.Architecture.adapterWriteRegister),
-  (``SeLe4n.Platform.parseFdtHeader_fromDtbFull_ok, ``SeLe4n.Platform.DeviceTree.fromDtbFull)]
+  (``SeLe4n.Platform.parseFdtHeader_fromDtbFull_ok, ``SeLe4n.Platform.DeviceTree.fromDtbFull),
+  (``SeLe4n.Kernel.nonInterference_perCore_handleInterrupt, ``SeLe4n.Kernel.Architecture.handleInterrupt)]
 
-/-- Class (a): named for an operation, stated over a post-state the operation should produce but the statement leaves arbitrary.  WS-SX SX53 restates it over the operation (D78). -/
+/-- Class (a): named for an operation, stated over a post-state the operation should produce but the statement leaves arbitrary — a projection-equality hypothesis stands in for the operation's step.  WS-SX SX52 discharges the dispatch and entry hypotheses and restates these over the operation (D78, D80). -/
 def operationOverArbitraryState : List (Name × String) := [
-  (``SeLe4n.Kernel.endpointCallWithDonation_preserves_lowEquivalent, "(a)")]
+  (``SeLe4n.Kernel.endpointCallWithDonation_preserves_lowEquivalent, "(a)"),
+  (``SeLe4n.Kernel.nonInterference_perCore_syscallDispatch, "(a)"),
+  (``SeLe4n.Kernel.nonInterference_perCore_endpointCallWithDonation, "(a)"),
+  (``SeLe4n.Kernel.nonInterference_perCore_endpointReplyWithReversion, "(a)"),
+  (``SeLe4n.Kernel.nonInterference_perCore_handleInterrupt, "(a)")]
 
-/-- Class (b): a lock-named statement that is an instance of the generic synchronizes-with definition at the lock's location, with no lock operation in it.  WS-SX SX52 proves the lock's real ordering guarantee and retires them (D80). -/
+/-- Class (b): a lock-named statement that is an instance of the generic synchronizes-with definition at the lock's location, with no lock operation in it.  WS-SX SX53 proves the lock's real ordering guarantee and retires them (D80). -/
 def genericDefinitionInstances : List (Name × String) := [
   (``SeLe4n.Kernel.Concurrency.rwLock_release_acquire_pairing_read, "(b)"),
   (``SeLe4n.Kernel.Concurrency.ticketLock_release_acquire_pairing, "(b)")]
@@ -274,7 +279,7 @@ def committedStateSpelledOut : List (Name × String) := [
   (``SeLe4n.Kernel.perCoreRescheduleEntryState_queueLabelsStage, "(d)"),
   (``SeLe4n.Kernel.fpAccessEntryState_queueLabelsStage, "(d)")]
 
-/-- Class (d): lock theorems whose statement does not mention the lock their name gives.  WS-SX SX52 restates them. -/
+/-- Class (d): lock theorems whose statement does not mention the lock their name gives.  WS-SX SX53 restates them. -/
 def lockStatementsUnstated : List (Name × String) := [
   (``SeLe4n.Kernel.Concurrency.lockSetTransitions_within_bound, "(d)"),
   (``SeLe4n.Kernel.Concurrency.ladder_of_2pl_and_order, "(d)"),
