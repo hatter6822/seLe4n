@@ -714,6 +714,11 @@ import SeLe4n.Kernel.InformationFlow.ReplyNonInterference
 -- WS-SX SX52: the declassify, audit-drain, context-consumed, context-unbind and
 -- frame-map arms, over their operations.
 import SeLe4n.Kernel.InformationFlow.ArmOperationNonInterference
+-- WS-SX SX52: the retype arm (the window, carve by carve) and the send arm
+-- (the checked cross-core send, the stash clear and the staged delivery),
+-- over their operations.
+import SeLe4n.Kernel.InformationFlow.RetypeNonInterference
+import SeLe4n.Kernel.InformationFlow.SendNonInterference
 -- WS-SX SX9.1: two runs, one write: the pair lemmas for the notification
 -- lend's five writes (`rewriteObject_lowEquivalent_pair` and its siblings).
 import SeLe4n.Kernel.InformationFlow.LowEquivalencePairs
