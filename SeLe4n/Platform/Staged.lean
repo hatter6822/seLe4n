@@ -688,6 +688,8 @@ import SeLe4n.Kernel.InformationFlow.PerCoreSchedulerNonInterference
 -- WS-SX SX52: the per-core priority operations under the projection, their
 -- reschedule discharged from the hidden scheduling point it reads.
 import SeLe4n.Kernel.InformationFlow.PriorityNonInterference
+-- WS-SX SX52: the notification bind and unbind arms under the projection.
+import SeLe4n.Kernel.InformationFlow.NotificationBindNonInterference
 -- WS-SX SX9.1: two runs, one write: the pair lemmas for the notification
 -- lend's five writes (`rewriteObject_lowEquivalent_pair` and its siblings).
 import SeLe4n.Kernel.InformationFlow.LowEquivalencePairs

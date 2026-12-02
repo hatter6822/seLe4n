@@ -4,10 +4,10 @@
     "name": "hatter6822/seLe4n",
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
-      "branch": "noninterference-over-operation",
-      "commit_sha": "cf4605ee0fc2cef34d7a86b860f2322997fc9b37",
-      "tree_sha": "5916173ede01269235104624b6d4e31036dd30f5",
-      "committed_at_utc": "2026-12-02T05:16:39+00:00"
+      "branch": "noninterference-notification-bind",
+      "commit_sha": "41a348dcf4586f74545c2f69483ec04cb5e33e83",
+      "tree_sha": "bf178b9943a8c485e89450fb8e4739ae8b050c20",
+      "committed_at_utc": "2026-12-02T05:57:24+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "f239b03333d39c5a000d7aee24f6ce339a45242f5eb7ca65a5144ee9b7a30307"
+    "source_digest": "42d20c2bf6adc2eb072901a9386356bce19ab2c396105b5cb92015ce6cea4032"
   },
   "summary": {
-    "module_count": 807,
-    "declaration_count": 40703
+    "module_count": 808,
+    "declaration_count": 40707
   },
   "readme_sync": {
-    "version": "0.37.84",
+    "version": "0.37.85",
     "lean_toolchain": "v4.28.0",
-    "production_files": 732,
-    "production_loc": 720166,
+    "production_files": 733,
+    "production_loc": 720315,
     "test_files": 75,
     "test_loc": 96379,
-    "proved_theorem_lemma_decls": 26989,
+    "proved_theorem_lemma_decls": 26993,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -316342,6 +316342,88 @@
       ]
     },
     {
+      "module": "SeLe4n.Kernel.InformationFlow.NotificationBindNonInterference",
+      "path": "SeLe4n/Kernel/InformationFlow/NotificationBindNonInterference.lean",
+      "declaration_count": 4,
+      "declarations": [
+        {
+          "kind": "theorem",
+          "name": "unbindNotification_preserves_projection",
+          "full_name": "SeLe4n.Kernel.unbindNotification_preserves_projection",
+          "line": 38,
+          "called": [
+            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
+            "SeLe4n.Kernel.lookupTcb",
+            "SeLe4n.Kernel.objectObservable",
+            "SeLe4n.Kernel.projectState",
+            "SeLe4n.Kernel.storeObject_preserves_projection",
+            "SeLe4n.Kernel.unbindNotification",
+            "SeLe4n.Model.SystemState",
+            "SeLe4n.Model.storeObject_preserves_objects_invExt'",
+            "SeLe4n.ThreadId",
+            "SeLe4n.ThreadId.toObjId"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bindNotification_preserves_projection",
+          "full_name": "SeLe4n.Kernel.bindNotification_preserves_projection",
+          "line": 69,
+          "called": [
+            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
+            "SeLe4n.Kernel.bindNotification",
+            "SeLe4n.Kernel.objectObservable",
+            "SeLe4n.Kernel.projectState",
+            "SeLe4n.Kernel.storeObject_preserves_projection",
+            "SeLe4n.Model.SystemState",
+            "SeLe4n.Model.storeObject_preserves_objects_invExt'",
+            "SeLe4n.ObjId",
+            "SeLe4n.ThreadId",
+            "SeLe4n.ThreadId.toObjId"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "bindNotificationChecked_preserves_projection",
+          "full_name": "SeLe4n.Kernel.bindNotificationChecked_preserves_projection",
+          "line": 97,
+          "called": [
+            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
+            "SeLe4n.Kernel.bindNotificationChecked",
+            "SeLe4n.Kernel.bindNotification_preserves_projection",
+            "SeLe4n.Kernel.notificationObjectHigh_of_admittedThreadHigh",
+            "SeLe4n.Kernel.objectObservable",
+            "SeLe4n.Kernel.projectState",
+            "SeLe4n.Kernel.threadObservable",
+            "SeLe4n.Model.SystemState",
+            "SeLe4n.ObjId",
+            "SeLe4n.ThreadId",
+            "SeLe4n.ThreadId.toObjId"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "tcbBindNotificationArm_checked_preserves_projection",
+          "full_name": "SeLe4n.Kernel.tcbBindNotificationArm_checked_preserves_projection",
+          "line": 115,
+          "called": [
+            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
+            "SeLe4n.Kernel.bindNotificationChecked",
+            "SeLe4n.Kernel.bindNotificationChecked_preserves_projection",
+            "SeLe4n.Kernel.objectObservable",
+            "SeLe4n.Kernel.projectState",
+            "SeLe4n.Kernel.tcbBindNotificationArm",
+            "SeLe4n.Kernel.threadObservable",
+            "SeLe4n.Model.SystemState",
+            "SeLe4n.ObjId",
+            "SeLe4n.ThreadId",
+            "SeLe4n.ThreadId.ofNat",
+            "SeLe4n.ThreadId.toObjId"
+          ]
+        }
+      ]
+    },
+    {
       "module": "SeLe4n.Kernel.InformationFlow.NotificationLendTwoRun",
       "path": "SeLe4n/Kernel/InformationFlow/NotificationLendTwoRun.lean",
       "declaration_count": 41,
@@ -591559,6 +591641,9 @@
             "SeLe4n.Kernel.activateThreadOnCore_preserves_projection",
             "SeLe4n.Kernel.applyCallDonation_preserves_projection",
             "SeLe4n.Kernel.applyPriorityChangeOnCore_preserves_projection",
+            "SeLe4n.Kernel.auditReadFromCore_perCore_NI",
+            "SeLe4n.Kernel.bindNotificationChecked_preserves_projection",
+            "SeLe4n.Kernel.bindNotification_preserves_projection",
             "SeLe4n.Kernel.bindTail_lowEquivalent_pair",
             "SeLe4n.Kernel.cancelBoundDonationOnCore_hidden",
             "SeLe4n.Kernel.cancelDonatedDonationOnCore_hidden",
@@ -591673,6 +591758,7 @@
             "SeLe4n.Kernel.queueNeighbourPatch_preserves_projection_high",
             "SeLe4n.Kernel.receiveCompletesSignal_lowEquivalent",
             "SeLe4n.Kernel.recordPendingFault_preserves_projection",
+            "SeLe4n.Kernel.registerServiceChecked_preserves_projection",
             "SeLe4n.Kernel.releasePlace_lowEquivalent_pair",
             "SeLe4n.Kernel.removeFromBlockingEndpoint_preserves_projection_high",
             "SeLe4n.Kernel.removeFromNotificationWaitQueue_preserves_projection_high",
@@ -591689,6 +591775,7 @@
             "SeLe4n.Kernel.retypeFromUntyped_preserves_lowEquivalent",
             "SeLe4n.Kernel.revertPIP_preserves_projection",
             "SeLe4n.Kernel.revokeServiceChecked_NI",
+            "SeLe4n.Kernel.revokeServiceChecked_preserves_projection",
             "SeLe4n.Kernel.rewriteObject_lowEquivalent_pair",
             "SeLe4n.Kernel.rotateToBack_preserves_projection",
             "SeLe4n.Kernel.runEnqueueOnCore_lowEquivalent_pair",
@@ -591703,9 +591790,11 @@
             "SeLe4n.Kernel.schedContextConfigure_preserves_projection",
             "SeLe4n.Kernel.schedContextUnbindReply_hidden",
             "SeLe4n.Kernel.schedContextUnbind_preserves_projection",
+            "SeLe4n.Kernel.schedContextYieldToOnCore_lowEquivalent",
             "SeLe4n.Kernel.sendDropsMessage_lowEquivalent",
             "SeLe4n.Kernel.serviceQueryStaged_NI",
             "SeLe4n.Kernel.serviceQueryStaged_answer_lowEquivalent",
+            "SeLe4n.Kernel.serviceQueryStaged_preserves_projection",
             "SeLe4n.Kernel.setIPCBufferOp_preserves_projection",
             "SeLe4n.Kernel.setIrqLineSignal_preserves_projection",
             "SeLe4n.Kernel.setMCPriorityOnCore_preserves_projection",
@@ -591714,6 +591803,7 @@
             "SeLe4n.Kernel.setPriorityOp_preserves_projection",
             "SeLe4n.Kernel.setReplenishQueueOnCore_preserves_projection",
             "SeLe4n.Kernel.setReplenishQueueOnCore_preserves_projectionOnCore",
+            "SeLe4n.Kernel.setThreadCpuAffinityOnCore_preserves_projection",
             "SeLe4n.Kernel.settleReturnedContext_preserves_projection",
             "SeLe4n.Kernel.settleReturnedContext_preserves_projectionOnCore",
             "SeLe4n.Kernel.severUnheldSchedContext_preserves_projection",
@@ -591739,7 +591829,9 @@
             "SeLe4n.Kernel.syscallEntryUnderLockSet_preserves_projectionOnCore_of_entry",
             "SeLe4n.Kernel.syscallLookupCap_preserves_projection",
             "SeLe4n.Kernel.syscallNI_coverage_witness",
+            "SeLe4n.Kernel.tcbBindNotificationArm_checked_preserves_projection",
             "SeLe4n.Kernel.timerTick_preserves_lowEquivalent",
+            "SeLe4n.Kernel.unbindNotification_preserves_projection",
             "SeLe4n.Kernel.unlinkNtfnNeighbours_hidden",
             "SeLe4n.Kernel.unlinkNtfnNeighbours_preserves_projection_high",
             "SeLe4n.Kernel.updatePipBoost_preserves_projection",
@@ -591751,14 +591843,16 @@
             "SeLe4n.Kernel.vspaceUnmapPageWithFlush_preserves_projection",
             "SeLe4n.Kernel.vspaceUnmapPage_preserves_lowEquivalent",
             "SeLe4n.Kernel.vspaceUnmapPage_preserves_lowEquivalent_memoryOwnedHigh",
-            "SeLe4n.Kernel.writeDeliveredFrameToTcb_preserves_projection"
+            "SeLe4n.Kernel.writeCallReturnWord_preserves_projection",
+            "SeLe4n.Kernel.writeDeliveredFrameToTcb_preserves_projection",
+            "SeLe4n.Kernel.yieldOnCore_lowEquivalent"
           ]
         },
         {
           "kind": "def",
           "name": "enforcementTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.enforcementTheorems",
-          "line": 246,
+          "line": 258,
           "called": [
             "SeLe4n.Kernel.bindNotificationChecked_denied_preserves_state",
             "SeLe4n.Kernel.bindNotificationChecked_flowDenied_of_threadAbove",
@@ -591842,7 +591936,7 @@
           "kind": "def",
           "name": "policyTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.policyTheorems",
-          "line": 325,
+          "line": 337,
           "called": [
             "SeLe4n.Kernel.Architecture.withIcacheBroadcast_declassificationTaint",
             "SeLe4n.Kernel.Architecture.writeRestartFrameToTcb_declassificationAuditLog_eq",
@@ -591987,7 +592081,7 @@
           "kind": "def",
           "name": "authorityTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.authorityTheorems",
-          "line": 465,
+          "line": 477,
           "called": [
             "SeLe4n.Kernel.SchedContext.PriorityManagement.setMCPriority_authority_bounded",
             "SeLe4n.Kernel.SchedContext.PriorityManagement.setPriority_authority_bounded",
@@ -592010,7 +592104,7 @@
           "kind": "def",
           "name": "addressSpaceTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.addressSpaceTheorems",
-          "line": 483,
+          "line": 495,
           "called": [
             "SeLe4n.Kernel.Architecture.AsidPool.allocate_reuse_requires_flush",
             "SeLe4n.Kernel.Architecture.AsidPool.allocate_rollover_requires_flush",
@@ -592043,7 +592137,7 @@
           "kind": "def",
           "name": "atomicityTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.atomicityTheorems",
-          "line": 511,
+          "line": 523,
           "called": [
             "SeLe4n.Kernel.endpointCallOnCore_observer_atomic",
             "SeLe4n.Kernel.endpointReplyOnCore_observer_atomic",
@@ -592057,7 +592151,7 @@
           "kind": "def",
           "name": "securityTheorems",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.securityTheorems",
-          "line": 520,
+          "line": 532,
           "called": [
             "SeLe4n.Testing.SecurityTheoremCensus.addressSpaceTheorems",
             "SeLe4n.Testing.SecurityTheoremCensus.atomicityTheorems",
@@ -592071,7 +592165,7 @@
           "kind": "def",
           "name": "permittedAxioms",
           "full_name": "SeLe4n.Testing.SecurityTheoremCensus.permittedAxioms",
-          "line": 529,
+          "line": 541,
           "called": [
             "SeLe4n.Testing.SecurityTheoremCensus.securityTheorems",
             "SeLe4n.Testing.TheoremLiveness.isTheoremInfo"
