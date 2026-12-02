@@ -1174,6 +1174,52 @@ theorem receiveResolvedArm_afterBusyReplyCancel_preserves_projection {decoded : 
     (cancelRecvBusyReply_preserves_projection hValid hBlockingChainHigh hReceiverHigh hRh hQ hN
       hIdx hSet hObjInv)
 
+/-- A signal completion that succeeded ran at a notification carrying the
+receiver's label: the checked wait admitted it. -/
+theorem completeSignalArm_label_of_ok {tid : SeLe4n.ThreadId} {n : SeLe4n.ObjId} {c : CoreId}
+    {st st' : SystemState} (h : completeSignalArm ctx tid n c st = .ok ((), st')) :
+    ctx.threadLabelOf tid = ctx.objectLabelOf n := by
+  unfold completeSignalArm at h
+  split at h
+  · rename_i hW
+    exact notificationWaitCrossCoreDispatchChecked_label_of_ok hW
+  · rename_i hW
+    exact notificationWaitCrossCoreDispatchChecked_label_of_ok hW
+  · cases h
+
+/-- **The `.notificationWait` arm's operation is invisible** at a hidden
+waiter: a non-blocking wait that finds nothing writes only the waiter's return
+frame; otherwise the signal completion
+(`completeSignalArm_preserves_projection`), whose notification carries the
+waiter's label (the checked wait admitted it), so under the notifications'
+labels (`notificationLabelsAgree`) the thread at its wait queue's tail carries
+it too and is hidden. -/
+theorem completeSignalArm_unlessWaitFindsNothing_preserves_projection {tid : SeLe4n.ThreadId}
+    {n : SeLe4n.ObjId} {c : CoreId} {blocks : Bool} {st st' : SystemState}
+    (hValid : LabelingContextValid ctx)
+    (hWaiterHigh : threadObservable ctx observer tid = false)
+    (hN : notificationLabelsAgree ctx st)
+    (hObjInv : st.objects.invExt) (hBind : bindingLabelsEqual ctx st)
+    (h : (if waitFindsNothing ctx blocks st tid n then
+        Except.ok ((), Architecture.nbRecvFailedTransfer st tid)
+      else completeSignalArm ctx tid n c st) = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  split at h
+  · simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
+    subst h
+    unfold Architecture.nbRecvFailedTransfer
+    exact writeReturnFrameToTcb_preserves_projection ctx observer st tid _ hObjInv
+  · have hL := completeSignalArm_label_of_ok h
+    refine completeSignalArm_preserves_projection hValid hWaiterHigh ?_ hObjInv hBind h
+    intro ntfn t hNt _ hT
+    have hG := (notificationLabelsAgree_notification hN hNt).2.2 t hT
+    unfold notificationFlowGate at hG
+    have hE := (twoWayLabelGate_iff_eq _ _).mp hG
+    refine hValid.coherenceImpliesObjectHigh observer t ?_
+    unfold threadObservable at hWaiterHigh ⊢
+    rw [← hE, ← hL]
+    exact hWaiterHigh
+
 end ReceiveProjection
 
 end SeLe4n.Kernel
