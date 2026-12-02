@@ -1,3 +1,59 @@
+## v0.37.95 — The retype and send arms' projections over their operations (WS-SX SX52, part 12)
+
+The twelfth part of SX52 (D78, D80, D81). The `.untypedRetype` and `.send`
+arms now have projection theorems over their operations, with hidden-target
+premises only. Arms with a step-stated projection theorem: 40 of 46.
+
+- **`.untypedRetype`.** `untypedRetypeFromCap_preserves_projection` covers the
+  arm when the window it resolves writes only hidden state
+  (`untypedRetypeWindowHidden`). That means hidden:
+  - the CNode holding the untyped capability, and the destination CNode;
+  - every child id of the window;
+  - the untyped itself, and every byte of its region.
+
+  The child ids are premises, so SX53's question about a child's label at a
+  fresh id is not needed.
+  - `untypedRetypeWindow_preserves_projection` handles the window. A refused
+    window writes nothing. An admitted window runs its carves
+    (`untypedRetypeWindowWrites_eq_carves_of_frame`), starting from the frame
+    its checks establish.
+  - `untypedRetypeWindowCarves_preserves_projection` goes carve by carve
+    through the window's frame (`RetypeWindowFrame`). Carve `j` writes inside
+    the region at index `a0 + j * size`, so its bytes are hidden memory.
+  - `untypedRetypePerformAt_preserves_projection` covers one carve, step by
+    step: the untyped's record, the new object, the capability's free index,
+    the scrub, the destination's capability, and the derivation edge.
+  - The scrub (`CarveRequest.scrub_preserves_projection`,
+    `zeroMemoryRange_preserves_projection`) zeroes a frame's, a VSpace root's
+    or a table's page. That page is the carved object, inside the region.
+- **`.send`.** `endpointSendCrossCoreDispatchChecked_staged_preserves_projection`
+  covers the arm at a hidden sender. The endpoint gate is two-way, so the
+  endpoint carries the sender's label. Under `endpointQueueLabelsAgree`, so does
+  every thread the send writes besides the sender, so those are derived, not
+  premises.
+  - `endpointSendDualOnCore_preserves_projection` covers the rendezvous (pop the
+    receiver, complete its receive, wake it) or the block (enqueue the sender,
+    write its state, remove it from the core, record its send capability).
+  - `endpointSendDualWithCapsOnCore_preserves_projection` adds the capability
+    transfer, whose CNodes are taken hidden (`capTransferHidden`, as the
+    `.call` arm takes them).
+  - `clearWokenReceiverStash_preserves_projection` covers the woken receiver's
+    stash clear.
+  - The staged delivery adds nothing visible.
+  - A non-blocking send that drops its message writes nothing.
+
+The theorems are in two staged, proof-only modules:
+`InformationFlow/RetypeNonInterference.lean` (8 theorems) and
+`InformationFlow/SendNonInterference.lean` (6). The security census goes from
+506 to 512.
+
+No premise found a real flow. Six arms remain in SX52.1.
+- `.replyRecv` needs only hidden-target premises and is the next part.
+- `.irqHandlerSetNotification` and `.irqHandlerClear` take the IRQ-node
+  invariant next (owner ruling).
+- `.tcbSetSpace`, `.cspaceDelete` beyond a leaf and `.cspaceRevoke` wait on
+  SX53.5.
+
 ## v0.37.94 — Five more arms' projections over their operations (WS-SX SX52, part 11)
 
 The eleventh part of SX52 (D78, D80, D81). The ten arms that had only the
