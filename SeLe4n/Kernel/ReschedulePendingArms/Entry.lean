@@ -64,12 +64,6 @@ theorem writeFaultRegistersToTcb_machine (st : SystemState) (tid : SeLe4n.Thread
     (w : FaultRegisterWindow) : (writeFaultRegistersToTcb st tid w).machine = st.machine :=
   SystemState.updateTcb_machine _ _ _
 
-theorem writeFfiRegistersToTcb_machine (st : SystemState) (tid : SeLe4n.ThreadId)
-    (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UInt64) :
-    (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6).machine =
-      st.machine := by
-  rw [Platform.FFI.writeFfiRegistersToTcb_eq_updateTcb, SystemState.updateTcb_machine]
-
 /-- The activation writes core `c`'s bank at most: no residency record moves. -/
 theorem activateThreadOnCore_residentCode (st : SystemState) (c : CoreId) :
     (activateThreadOnCore st c).machine.residentCode = st.machine.residentCode := by
@@ -81,7 +75,7 @@ macro_rules | `(tactic| machine_chain) => `(tactic|
 macro_rules | `(tactic| machine_chain) => `(tactic|
   (with_reducible refine (writeFaultRegistersToTcb_machine _ _ _).trans ?_; machine_chain))
 macro_rules | `(tactic| machine_chain) => `(tactic|
-  (with_reducible refine (writeFfiRegistersToTcb_machine _ _ _ _ _ _ _ _ _ _).trans ?_;
+  (with_reducible refine (Platform.FFI.writeFfiRegistersToTcb_machine _ _ _ _ _ _ _ _ _ _).trans ?_;
    machine_chain))
 macro_rules | `(tactic| machine_chain) => `(tactic|
   ((first

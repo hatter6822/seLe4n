@@ -418,7 +418,7 @@ theorem registerInterface_success_stores
   · cases hStep
   · simp at hStep; cases hStep
     simp only [RHTable_getElem?_eq_get?]
-    exact RHTable.getElem?_insert_self _ _ _ hInvExt
+    exact RHTable.get_after_insert_eq _ _ _ hInvExt
 
 /-- Interface registration preserves objects. -/
 theorem registerInterface_preserves_objects
@@ -592,7 +592,7 @@ theorem revokeService_success_removes
   obtain ⟨ep, _, _, rfl⟩ := revokeService_ok hStep
   rw [SystemState.serviceRegistry_getElem?]
   simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.getElem?_insert_self _ _ _ hInv]
+  rw [RHTable.get_after_insert_eq _ _ _ hInv]
   simp
 
 /-- Revocation preserves scheduler state. -/
@@ -624,10 +624,10 @@ theorem clearServiceRecord_objects_none_iff (st : SystemState) (e : SeLe4n.ObjId
     simp only [RHTable_getElem?_eq_get?]
     by_cases hk : e = k
     · subst hk
-      rw [RHTable.getElem?_insert_self _ _ _ hInv]
+      rw [RHTable.get_after_insert_eq _ _ _ hInv]
       simp only [RHTable_getElem?_eq_get?] at hE
       rw [hE]; simp
-    · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
+    · rw [RHTable.get_after_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
 
 /-- A successful revocation keeps every key present or absent. -/
 theorem revokeService_objects_none_iff {sid : ServiceId} {st st' : SystemState}
@@ -637,10 +637,10 @@ theorem revokeService_objects_none_iff {sid : ServiceId} {st st' : SystemState}
   simp only [RHTable_getElem?_eq_get?]
   by_cases hk : SeLe4n.ObjId.ofNat sid.toNat = k
   · subst hk
-    rw [RHTable.getElem?_insert_self _ _ _ hInv]
+    rw [RHTable.get_after_insert_eq _ _ _ hInv]
     simp only [RHTable_getElem?_eq_get?] at hE
     rw [hE]; simp
-  · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
+  · rw [RHTable.get_after_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
 
 /-- A successful registration keeps every key present or absent. -/
 theorem registerService_objects_none_iff {reg : ServiceRegistration} {st st' : SystemState}
@@ -650,10 +650,10 @@ theorem registerService_objects_none_iff {reg : ServiceRegistration} {st st' : S
   simp only [RHTable_getElem?_eq_get?]
   by_cases hk : e = k
   · subst hk
-    rw [RHTable.getElem?_insert_self _ _ _ hInv]
+    rw [RHTable.get_after_insert_eq _ _ _ hInv]
     simp only [RHTable_getElem?_eq_get?] at hE
     rw [hE]; simp
-  · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
+  · rw [RHTable.get_after_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
 
 /-- The one object write the registry makes: an endpoint's service record (its
 flag and the registration's words, `Endpoint.withService`), every other field —
@@ -686,9 +686,9 @@ theorem ServiceRecordRewrite.lookup {o o'} (h : ServiceRecordRewrite o o') (hInv
   · simp only [RHTable_getElem?_eq_get?] at hE ⊢
     by_cases hk : e = k
     · subst hk
-      rw [RHTable.getElem?_insert_self _ _ _ hInv]
+      rw [RHTable.get_after_insert_eq _ _ _ hInv]
       exact .inr ⟨ep, c, hE, rfl⟩
-    · rw [RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
+    · rw [RHTable.get_after_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
       exact .inl rfl
 
 theorem ServiceRecordRewrite.invExt {o o'} (h : ServiceRecordRewrite o o') (hInv : o.invExt) :

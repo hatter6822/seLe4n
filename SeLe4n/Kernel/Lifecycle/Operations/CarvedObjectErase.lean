@@ -101,8 +101,8 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
     show (st.objects.erase id)[k]? = _
     simp only [RHTable_getElem?_eq_get?]
     split
-    · next e => subst e; exact RHTable.getElem?_erase_self _ _ hInv
-    · next e => exact RHTable.getElem?_erase_ne _ _ _ (fun hb => e (eq_of_beq hb)) hInv hSz
+    · next e => subst e; exact RobinHood.RHTable.get_after_erase_eq _ _ hInv
+    · next e => exact RobinHood.RHTable.get_after_erase_ne _ _ _ (fun hb => e (eq_of_beq hb)) hInv hSz
   have hI : (withObjectErased st id).objectIndex = st.objectIndex.filter (· != id) := by
     simp [withObjectErased]
   have hS : (withObjectErased st id).objectIndexSet = st.objectIndexSet.erase id := by
@@ -132,7 +132,7 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
       unfold SystemState.lookupObjectTypeMeta at this
       simpa only [RHTable_getElem?_eq_get?] using this
   · rw [hS]; exact RHSet.erase_preserves_invExtK _ _ h.indexSetInv
-  · rw [hT]; exact RHTable_erase_preserves_invExtK _ _ h.typesInv
+  · rw [hT]; exact RobinHood.RHTable.erase_preserves_invExtK _ _ h.typesInv
   · exact ⟨by simpa [withObjectErased] using h.presized.objectsBootSized, h.presized.asidBootSized⟩
   · rw [hI]; exact Nat.le_trans (List.length_filter_le _ _) h.countBounded
 
@@ -270,7 +270,7 @@ theorem retireCarvedObject_frame (st : SystemState) (id : SeLe4n.ObjId)
   · rw [if_pos hC]
     have hAt := (retireCarvedObject_guard_iff st id).mp hC
     have hSelf : (st.objects.erase id)[id]? = none :=
-      SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_self st.objects id hObjInv
+      SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq st.objects id hObjInv
     refine ⟨SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_invExt st.objects id hObjInv hSize,
       SeLe4n.Kernel.RobinHood.RHTable.erase_size_lt_capacity st.objects id hSize, rfl,
       fun oid => ?_, fun _ => hSelf⟩
@@ -278,7 +278,7 @@ theorem retireCarvedObject_frame (st : SystemState) (id : SeLe4n.ObjId)
     · subst hK; exact Or.inr ⟨hAt, hSelf⟩
     · have hNe : ¬(id == oid) = true := by
         intro h; exact hK (eq_of_beq h).symm
-      exact Or.inl (SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_ne st.objects id oid hNe
+      exact Or.inl (SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_ne st.objects id oid hNe
         hObjInv hSize)
   · rw [if_neg hC]
     refine ⟨hObjInv, hSize, rfl, fun _ => Or.inl rfl, ?_⟩

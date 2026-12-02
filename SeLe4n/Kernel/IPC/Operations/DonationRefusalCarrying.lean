@@ -678,13 +678,6 @@ theorem storeDonationFramePushR_noTcb {S S2 : SystemState} {scId : SeLe4n.SchedC
       exact withObjectStored_noTcb (SystemState.withObjectStored_preserves_objects_invExt _ _ _ hInv)
         (fun _ h' => by cases h') hA
 
-/-- A key holding no thread looks no thread up. -/
-theorem lookupTcb_none_of_noTcb {S : SystemState} {tid : SeLe4n.ThreadId}
-    (h : ∀ t, S.objects[tid.toObjId]? ≠ some (KernelObject.tcb t)) : lookupTcb S tid = none := by
-  cases hL : lookupTcb S tid with
-  | none => rfl
-  | some t => exact absurd (lookupTcb_some_objects S tid t hL) (h t)
-
 /-- **The admission refuses exactly where the checks after the stores would**
 (WS-SX SX34, D62's converse): on a well-formed object table, where the donation's
 checks before the admission pass and the admission refuses, the donation as it was
@@ -781,7 +774,7 @@ theorem donationPushRefusal?_some_exact {clientTid serverTid : SeLe4n.ThreadId}
       have h1 : ∀ t, S1.objects[serverTid.toObjId]? ≠ some (KernelObject.tcb t) := by
         rw [← hS1]; exact withObjectStored_noTcb hInv (fun _ h' => by cases h') h0
       have h2 := storeDonationFramePushR_noTcb hInv1 hP h1
-      apply lookupTcb_none_of_noTcb
+      apply (@lookupTcb_eq_none_of_no_tcb _ _)
       intro t
       rw [withObjectStored_get_eq hInv2, if_neg hne]
       exact h2 t

@@ -821,7 +821,7 @@ theorem finaliseFinalObject_savedRegsWrittenFree {e : CoreId} {st s : SystemStat
     exact step h (readyEntry_stage R ((storeObject_replyOver_runQueueStage hR hS).trans
         (updateSchedContext_runQueueStage s1 ⟨x.val⟩ _)))
       ⟨hI.1, hI.2, finaliseUnstack_keepsLentContextHeads L.2.1 L.1.donationOwnerValid L.2.2 hSc
-        (finaliseSchedContextUnbind_unbound h₀.2.1.2.1 hA (hS₀ ▸ hSc)) hR hN hS⟩
+        (finaliseSchedContextUnbind_released h₀.2.1.2.1 hA (hS₀ ▸ hSc)) hR hN hS⟩
       ((savedRegsKeptExcept.storeObject_replyOver L.2.1 hR hS).trans
         (.updateSchedContext s1 _ _ (storeObject_preserves_objects_invExt s s1 _ _ L.2.1 hS))) none
   · intro s x r c t h hO hC hT hF

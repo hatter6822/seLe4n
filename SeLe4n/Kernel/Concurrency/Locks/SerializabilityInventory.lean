@@ -278,8 +278,8 @@ def serializabilityTheorems : List SerializabilityTheorem :=
     -- and hypothesis-free; the §8b/§8c non-vacuity witnesses for the dropped
     -- lock-insensitivity hypotheses are gone with them, and (LS3.1) the two
     -- word-level entries with the lock words.
-    serlt! "singleCore_invariant_preservation — SM3.E.6 Cor 2.1.11 invariant form (over the pair)"
-      singleCore_invariant_preservation .preservation,
+    serlt! "withLockSet_invariant_preserved — SM3.E.6 Cor 2.1.11 invariant form (over the pair)"
+      withLockSet_invariant_preserved .preservation,
     serlt! "singleCore_proof_preservation — SM3.E.6 Cor 2.1.11 pre→post meta-theorem (over the pair)"
       singleCore_proof_preservation .preservation,
     -- §9 atomicityBridge (4) — WS-LS LS2.1: over the pair, hypothesis-free

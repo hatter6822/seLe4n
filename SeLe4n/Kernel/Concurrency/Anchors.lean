@@ -115,7 +115,7 @@ example : True := by
   -- alongside the inventory references so the 6-way variant of the
   -- consumer index is wired through the same build-time gate.
   let _ := @SeLe4n.Kernel.Architecture.archAssumptionConsumer_distinct_6
-  let _ := @SeLe4n.Kernel.Architecture.architecture_assumptions_index_total_6
+  let _ := @SeLe4n.Kernel.Architecture.architecture_assumptions_index
   let _ := @SeLe4n.Kernel.Architecture.assumptionInventory_count
   -- WS-SM SM0.D: surface-anchor the NoDup witnesses too.
   let _ := @SeLe4n.Kernel.Concurrency.smpLatentInventory_identifiers_nodup

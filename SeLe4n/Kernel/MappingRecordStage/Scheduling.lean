@@ -863,7 +863,7 @@ theorem endpointQueueRemove_mappingStage {endpointId : SeLe4n.ObjId} {isReceiveQ
   have hS2 : t2.spaceCells = tcb.spaceCells ∧ t2.spaceLinks = tcb.spaceLinks := by
     rcases e1 with rfl | rfl <;> rcases e2 with rfl | rfl <;> exact ⟨rfl, rfl⟩
   have hT3 : (A2.insert endpointId (.endpoint ep'))[tid.toObjId]? = some (.tcb t2) :=
-    (SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _ hNe hI2).trans h2
+    (SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ hNe hI2).trans h2
   have s1 : MappingStage st { st with objects := A2 } :=
     (queueNeighbourPatch_mappingStage st tcb.queuePrev (queueUnlinkPredecessor tcb)
       fun _ => ⟨rfl, rfl⟩).trans (queueNeighbourPatch_mappingStage _ tcb.queueNext

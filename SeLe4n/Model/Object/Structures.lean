@@ -550,7 +550,7 @@ theorem lookup_unmapPage_eq_none
       simp [hLookup] at hUnmap
       cases hUnmap
       simp only [lookup]
-      exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_self root.mappings vaddr hExt
+      exact SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq root.mappings vaddr hExt
 
 /-- WS-G6/WS-H11: After mapping vaddr→paddr with perms, lookup returns the entry.
 Maps to `RHTable.getElem?_insert_self`. Requires `invExt` for RHTable correctness. -/
@@ -575,7 +575,7 @@ theorem lookup_mapPage_eq
           simp [hLookup] at hMap
           cases hMap
           simp only [lookup]
-          exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self
+          exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq
             root.mappings vaddr (paddr, perms) hExt
 
 /-- WS-H11: After mapping vaddr→paddr with default perms, lookupAddr returns paddr.
@@ -698,7 +698,7 @@ theorem lookup_mapPage_ne
       | none =>
           simp [hLookup] at hMap; cases hMap
           simp only [lookup]
-          exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne root.mappings vaddr vaddr'
+          exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne root.mappings vaddr vaddr'
             (paddr, perms) (fun h => hNe (eq_of_beq h)) hExt
 
 /-- TPI-001 helper: unmapPage at vaddr does not affect lookup of a different vaddr'.
@@ -2093,13 +2093,6 @@ def slotsUnique (cn : CNode) : Prop := cn.slots.table.invExtK
     `UniqueSlotMap.hWF`. -/
 theorem slotsUnique_holds (cn : CNode) : cn.slotsUnique := cn.slots.hWF
 
-/-- WS-RC R4.A / DEEP-MODEL-01: plan-named alias for the structural
-    CNode-level uniqueness witness.  Identical to `slotsUnique_holds`;
-    retained under the canonical plan name (`cnode_slots_unique`) so the
-    discharge-index reachability gate can locate it by the same identifier
-    used in the close-out plan. -/
-theorem cnode_slots_unique (cn : CNode) : cn.slotsUnique := slotsUnique_holds cn
-
 /-- WS-G5: After removing a slot, lookup returns `none`.
 Maps directly to `RHTable.getElem?_erase_self`. Requires slot invariant
 (invExt) to guarantee erase+lookup correctness. -/
@@ -2108,7 +2101,7 @@ theorem lookup_remove_eq_none (node : CNode) (slot : SeLe4n.Slot)
     (hUniq : node.slotsUnique) :
     (node.remove slot).lookup slot = none := by
   simp only [lookup, slots_remove, SeLe4n.UniqueSlotMap.get?, SeLe4n.UniqueSlotMap.erase]
-  exact RHTable.getElem?_erase_self node.slots.table slot hUniq.1
+  exact RHTable.get_after_erase_eq node.slots.table slot hUniq.1
 
 theorem lookup_mem_of_some (node : CNode) (slot : SeLe4n.Slot) (cap : Capability)
     (h : node.lookup slot = some cap) : slot ∈ node.slots.table := by
@@ -2303,7 +2296,7 @@ theorem lookup_insert_eq
     (hUniq : cn.slotsUnique) (hAddr : cn.slotAddressable slot) :
     (cn.insert slot cap).lookup slot = some cap := by
   simp only [lookup, insert_slots_of_addressable cn slot cap hAddr]
-  exact RHTable.getElem?_insert_self cn.slots slot cap hUniq.1
+  exact RHTable.get_after_insert_eq cn.slots slot cap hUniq.1
 
 /-- WS-G5: Insert at a different slot does not affect lookup.
 Maps directly to `RHTable.getElem?_insert_ne`. -/
@@ -2315,7 +2308,7 @@ theorem lookup_insert_ne
     (cn.insert slot cap).lookup slot' = cn.lookup slot' := by
   by_cases hAddr : cn.slotAddressable slot
   · simp only [lookup, insert_slots_of_addressable cn slot cap hAddr]
-    exact RHTable.getElem?_insert_ne cn.slots slot slot' cap
+    exact RHTable.get_after_insert_ne cn.slots slot slot' cap
       (fun h => hNe (eq_of_beq h)) hUniq.1
   · rw [insert_eq_self_of_not_addressable cn slot cap hAddr]
 
@@ -3016,7 +3009,7 @@ def reparentEdges (p : SlotRef) (l : List CapDerivationEdge) : List CapDerivatio
 theorem reparentEdges_length (p : SlotRef) (l : List CapDerivationEdge) :
     (reparentEdges p l).length = l.length := List.length_map ..
 
-private theorem filter_not_and_length_add {α : Type} (p q : α → Bool) :
+theorem filter_not_and_length_add {α : Type} (p q : α → Bool) :
     ∀ (l : List α), (l.filter (fun e => !p e && !q e)).length + (l.filter p).length ≤ l.length
   | [] => by simp
   | x :: xs => by
@@ -3621,42 +3614,6 @@ theorem descendantsOf_fuel_bound
   rw [hk]
   exact descendantsOf_go_children_found cdt k [] {} [] root c hChild
     (fun h => nomatch h) (fun x => Iff.intro (fun h => nomatch h) (fun h => by simp at h))
-
-/-- T4-G (M-CAP-2): `descendantsOf` with the default fuel (`edges.length`)
-discovers all direct children of the root, provided the CDT has at least one
-edge. Combined with `descendantsOf_go_fuel_mono` (fuel monotonicity) and
-`descendantsOf_go_acc_subset` (accumulator monotonicity), this provides the
-key ingredient for revocation completeness: every direct child of a revoked
-capability is included in the revocation set.
-
-**Scope note:** This theorem proves discovery of *direct* children (depth 1).
-The full multi-level fuel sufficiency (all transitive descendants via
-`CdtChildReachable` found with fuel = `edges.length`) requires a CDT acyclicity
-witness and an edge-counting argument showing that the BFS processes all
-non-leaf queue entries.  The U4-N infrastructure (`go_queue_pos_children_found`,
-`go_mem_children_found`) establishes the positional queue lemma: if a node is
-anywhere in the BFS queue and fuel exceeds its position, every child of that
-node appears in the result.  Combined with the existing BFS monotonicity
-lemmas, this reduces the transitive closure to a queue-exhaustion argument
-on acyclic CDTs.  The complete transitive closure proof (connecting
-`CdtChildReachable` depth to BFS fuel bounds) is deferred to the
-hardware-binding phase where concrete CDT size bounds are available.
-
-AI6-D (M-21): See TPI-DOC for full fuel sufficiency formal bridge
-(recorded as a post-1.0 hardening candidate; registered in
-`docs/REGISTERED_DEBT.md`, Registered debt index, C.1).
-`edgeWellFounded` (Model/Object/Structures.lean:1058)
-provides the inductive well-foundedness foundation: CDT edges form a
-well-founded relation on `SlotRef`, ensuring termination of any
-traversal. The depth-1 proof here is the base case; the inductive step
-connecting `CdtChildReachable` transitivity to BFS fuel bounds requires
-composing `edgeWellFounded` with the U4-N positional queue lemmas. -/
-theorem descendantsOf_fuel_sufficiency
-    (cdt : CapDerivationTree) (root : SlotRef)
-    (c : SlotRef) (hChild : c ∈ cdt.childrenOf root)
-    (hEdges : cdt.edges.length > 0) :
-    c ∈ cdt.descendantsOf root :=
-  descendantsOf_children_subset cdt root c hChild hEdges
 
 -- ============================================================================
 -- U4-N: descendantsOf transitive closure infrastructure

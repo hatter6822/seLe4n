@@ -1513,19 +1513,6 @@ theorem TicketLockState.applyOp_tryAcquire_captures
   · rw [if_pos hcond]
   · rw [if_neg hcond]
 
-/-- **Theorem 3.2.7.1 (SM2.B.10, single-step FIFO)**: `applyOp` is
-monotone on `nextTicket`, and successful `tryAcquire` strictly
-increments it.
-
-This is the structural foundation of FIFO ordering: between two
-successful captures (each grows `nextTicket` by 1), `nextTicket`
-strictly increases.  The multi-step FIFO theorem
-`ticketLock_fifo_trace` below folds this over a list of operations
-to recover the standard "earlier capture → smaller ticket" claim. -/
-theorem ticketLock_fifo (s : TicketLockState) (op : TicketLockOp) :
-    s.nextTicket ≤ (s.applyOp op).nextTicket :=
-  s.applyOp_nextTicket_monotone op
-
 /-- **SM2.B.10 (multi-step FIFO)**: under a sequence of operations
 starting from any state `s`, `nextTicket` is monotone non-decreasing.
 
@@ -1542,7 +1529,7 @@ theorem ticketLock_fifo_trace (s : TicketLockState) (ops : List TicketLockOp) :
     -- Reduce (op :: rest).foldl applyOp s to rest.foldl applyOp (s.applyOp op).
     show s.nextTicket ≤ (rest.foldl TicketLockState.applyOp (s.applyOp op)).nextTicket
     have h_step : s.nextTicket ≤ (s.applyOp op).nextTicket :=
-      ticketLock_fifo s op
+      TicketLockState.applyOp_nextTicket_monotone s op
     have h_rest := ih (s.applyOp op)
     omega
 
@@ -1601,51 +1588,6 @@ theorem ticketLock_fifo_strict
 -- ============================================================================
 -- SM2.B.11 — ticketLock_bounded_wait (WCRT bound)
 -- ============================================================================
-
-/-- **File-local helper**: a Nodup list `l₁` contained in another
-list `l₂` has length at most `l₂.length`.
-
-This is a pigeonhole-style lemma — the Nodup-ness of `l₁` plus the
-membership relation `l₁ ⊆ l₂` bounds `l₁`'s length by `l₂`'s.
-Inductive proof: each element of `l₁` "consumes" one element of
-`l₂` (via `List.erase`), and the remaining `l₂.erase x` is one
-shorter. -/
-private theorem nodup_subset_length_le {α : Type _} [DecidableEq α] :
-    ∀ (l₁ l₂ : List α), l₁.Nodup → (∀ x ∈ l₁, x ∈ l₂) →
-      l₁.length ≤ l₂.length := by
-  intro l₁
-  induction l₁ with
-  | nil => intros; simp
-  | cons x rest ih =>
-    intro l₂ h_nodup h_sub
-    rw [List.nodup_cons] at h_nodup
-    obtain ⟨h_x_not_in_rest, h_rest_nodup⟩ := h_nodup
-    have h_x_in_l₂ : x ∈ l₂ := h_sub x List.mem_cons_self
-    have h_rest_sub_erase : ∀ y ∈ rest, y ∈ l₂.erase x := by
-      intro y hy
-      have h_y_in_l₂ : y ∈ l₂ := h_sub y (List.mem_cons_of_mem _ hy)
-      have h_y_ne_x : y ≠ x := fun h_eq => h_x_not_in_rest (h_eq ▸ hy)
-      exact (List.mem_erase_of_ne h_y_ne_x).mpr h_y_in_l₂
-    have h_rest_bound := ih (l₂.erase x) h_rest_nodup h_rest_sub_erase
-    have h_erase_len : (l₂.erase x).length = l₂.length - 1 :=
-      List.length_erase_of_mem h_x_in_l₂
-    have h_l₂_pos : l₂.length ≥ 1 := List.length_pos_of_mem h_x_in_l₂
-    simp [List.length_cons]
-    omega
-
-/-- **File-local helper**: a Nodup list over `CoreId = Fin numCores`
-has length at most `numCores`.
-
-Pigeonhole instantiation of `nodup_subset_length_le` with
-`l₂ := List.finRange numCores`. -/
-private theorem nodup_corelist_length_bound
-    (l : List CoreId) (h : l.Nodup) : l.length ≤ numCores := by
-  have h_sub : ∀ x ∈ l, x ∈ List.finRange numCores :=
-    fun x _ => List.mem_finRange x
-  have h_len_le : l.length ≤ (List.finRange numCores).length :=
-    nodup_subset_length_le l (List.finRange numCores) h h_sub
-  rw [List.length_finRange] at h_len_le
-  exact h_len_le
 
 /-- **Theorem 3.2.8.1 (SM2.B.11): WCRT bound on captured tickets.**
 
@@ -1823,26 +1765,5 @@ theorem ticketLock_reachability : ∀ s, Reachable s → s.wf := by
 -- ============================================================================
 -- SM2.B.15 — Closure-form preservation aliases
 -- ============================================================================
-
-/-- **SM2.B.15 (closure-form)**: `acquire core` preserves wf.
-
-Named alias for `ticketLock_tryAcquire_preserves_wf` matching the
-kernel-facing API name.  SM3 ladder-acquisition proofs cite this
-name when reasoning about per-object lock acquisition. -/
-theorem ticketLock_acquire_preserves_wf
-    (s : TicketLockState) (core : CoreId) (h : s.wf) :
-    (s.applyOp (.tryAcquire core)).wf :=
-  ticketLock_tryAcquire_preserves_wf s core h
-
-/-- **SM2.B.15 (closure-form)**: `release core` (composed with the
-implicit promotion) preserves wf.
-
-Named alias for `ticketLock_releaseAndPromote_preserves_wf` matching
-the kernel-facing API name.  SM3 ladder-acquisition proofs cite this
-name when reasoning about per-object lock release. -/
-theorem ticketLock_release_preserves_wf
-    (s : TicketLockState) (core : CoreId) (h : s.wf) :
-    (s.releaseAndPromote core).wf :=
-  ticketLock_releaseAndPromote_preserves_wf s core h
 
 end SeLe4n.Kernel.Concurrency

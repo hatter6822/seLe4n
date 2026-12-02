@@ -3141,10 +3141,10 @@ theorem objects_insert_tcb_frame (st : SystemState) (k : SeLe4n.ObjId)
   have hObj' : (st.objects.insert k (.tcb saved)).get? oid = some (.tcb tcb') := hObj
   by_cases hOid : oid = k
   · subst hOid
-    rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hObjInv] at hObj'
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv] at hObj'
     cases hObj'
     exact ⟨prev, hPrev, hState, hIpc⟩
-  · rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _
+  · rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _
       (fun hEq => hOid (eq_of_beq hEq).symm) hObjInv] at hObj'
     exact ⟨tcb', hObj', rfl, rfl⟩
 
@@ -3177,7 +3177,7 @@ theorem threadPlacedOnSomeCore_save_and_reenqueue
     have hNe : ¬ (prevTid.toObjId == u.toObjId) = true :=
       fun hh => hu (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq hh)).symm
     simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.getElem?_insert_ne st.objects prevTid.toObjId u.toObjId _ hNe hObjInv]
+    rw [RobinHood.RHTable.get_after_insert_ne st.objects prevTid.toObjId u.toObjId _ hNe hObjInv]
 
 /-- The shape a context-switch preempt leaves: the outgoing thread's TCB is
 rewritten with a new register context only, and it is re-enqueued on the core it

@@ -95,7 +95,7 @@ theorem finaliseSchedContextUnbind_keeps {s : SystemState} {x : SeLe4n.ObjId}
       SystemState.updateSchedContext_eq_of_some hG']
     dsimp only
     rw [show (⟨x.val⟩ : SeLe4n.SchedContextId).toObjId = x from rfl,
-      RHTable_getElem?_eq_get?, RobinHood.RHTable.getElem?_insert_self _ _ _ hInv]
+      RHTable_getElem?_eq_get?, RobinHood.RHTable.get_after_insert_eq _ _ _ hInv]
   obtain ⟨sc', h1, e⟩ := hObj.getSchedContext?_some (s := ⟨x.val⟩)
     ((SystemState.getSchedContext?_eq_some_iff _ _ _).mpr hMidX)
   refine ⟨⟨sc', (SystemState.getSchedContext?_eq_some_iff _ _ _).mp h1,
@@ -167,7 +167,7 @@ theorem schedContextRecordReleased.unbindSchedContextNotification {s : SystemSta
         have hSraw := (SystemState.getSchedContext?_eq_some_iff s c sc0).mp hG
         rw [hSraw] at hO; cases hO
         rw [SystemState.updateSchedContext_eq_of_some hG]
-        exact ⟨_, RobinHood.RHTable.getElem?_insert_self _ _ _ hInv, h1, h2, h3⟩
+        exact ⟨_, RobinHood.RHTable.get_after_insert_eq _ _ _ hInv, h1, h2, h3⟩
     · exact ⟨sc, (SystemState.updateSchedContext_objects_ne _ _ _ _ hx hInv).trans hO,
         h1, h2, h3⟩
   rcases unbindSchedContextNotification_shape s c hInv with e | ⟨-, -, e | ⟨n, ntfn, hN, e⟩⟩
@@ -176,7 +176,7 @@ theorem schedContextRecordReleased.unbindSchedContextNotification {s : SystemSta
   · rw [e]
     obtain ⟨sc', hO', a, b, c'⟩ := hSc
     have hne : n ≠ x := by intro hn; rw [hn, hO'] at hN; cases hN
-    exact ⟨sc', (RobinHood.RHTable.getElem?_insert_ne _ _ _ _ (fun h => hne (eq_of_beq h))
+    exact ⟨sc', (RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun h => hne (eq_of_beq h))
       hInv1).trans hO', a, b, c'⟩
 
 /-- **A finalised scheduling context's own record is released**
@@ -268,7 +268,7 @@ theorem finaliseSchedContext_releases (x : SeLe4n.ObjId) (st : SystemState)
   rw [SystemState.updateSchedContext_eq_of_some hG3]
   dsimp only
   rw [show (⟨x.val⟩ : SeLe4n.SchedContextId).toObjId = x from rfl,
-    RHTable_getElem?_eq_get?, RobinHood.RHTable.getElem?_insert_self _ _ _ hInv3]
+    RHTable_getElem?_eq_get?, RobinHood.RHTable.get_after_insert_eq _ _ _ hInv3]
 
 -- ============================================================================
 -- §2  The thread

@@ -233,26 +233,6 @@ theorem observableSlotsConfinedToCores_mono {st st' : SystemState} {cs cs' : Lis
    fun c hc => h.domainScheduleIndex c (fun hm => hc (hsub c hm)),
    fun c hc => h.regs c (fun hm => hc (hsub c hm))⟩
 
-/-- SM8.B.2: **composition accumulates write sets.**  A two-step transition
-writing `cs₁` then `cs₂` writes `cs₁ ++ cs₂` — the rule that assembles a
-cross-core IPC transition (store the objects, wake on the receiver's home core,
-deschedule on the caller's) from its primitive frames. -/
-theorem observableSlotsConfinedToCores_trans {st stMid st' : SystemState}
-    {cs₁ cs₂ : List CoreId}
-    (h₁ : observableSlotsConfinedToCores st stMid cs₁)
-    (h₂ : observableSlotsConfinedToCores stMid st' cs₂) :
-    observableSlotsConfinedToCores st st' (cs₁ ++ cs₂) :=
-  have hl : ∀ {c : CoreId}, c ∉ cs₁ ++ cs₂ → c ∉ cs₁ :=
-    fun hc hm => hc (List.mem_append.mpr (Or.inl hm))
-  have hr : ∀ {c : CoreId}, c ∉ cs₁ ++ cs₂ → c ∉ cs₂ :=
-    fun hc hm => hc (List.mem_append.mpr (Or.inr hm))
-  ⟨fun c hc => (h₂.runQueue c (hr hc)).trans (h₁.runQueue c (hl hc)),
-   fun c hc => (h₂.current c (hr hc)).trans (h₁.current c (hl hc)),
-   fun c hc => (h₂.activeDomain c (hr hc)).trans (h₁.activeDomain c (hl hc)),
-   fun c hc => (h₂.domainTimeRemaining c (hr hc)).trans (h₁.domainTimeRemaining c (hl hc)),
-   fun c hc => (h₂.domainScheduleIndex c (hr hc)).trans (h₁.domainScheduleIndex c (hl hc)),
-   fun c hc => (h₂.regs c (hr hc)).trans (h₁.regs c (hl hc))⟩
-
 /-- SM8.B.2: a step touching neither the scheduler (the reschedule flags aside:
 no observable slot is a flag) nor any register bank is confined to the **empty**
 write set — the strongest confinement statement there is, and the one every
@@ -304,15 +284,6 @@ theorem observableSlotsConfinedToCores_widen_cons {st stMid st' : SystemState} {
     (h₂ : observableSlotsConfinedToCores stMid st' [c]) :
     observableSlotsConfinedToCores st st' [c] :=
   observableSlotsConfinedToCores_mono (fun _ hm => hm)
-    (List.nil_append [c] ▸ observableSlotsConfinedToCores_trans h₁ h₂)
-
-/-- SM8.B.2: a transition that writes no core at all is confined to *any*
-declared set — the arm every fail-closed or wake-free path of a cross-core
-transition takes.  A synonym for `_widen` with the argument order the pipeline
-proofs read more naturally. -/
-theorem observableSlotsConfinedToCores_widen_any {st st' : SystemState} {cs : List CoreId}
-    (h : observableSlotsConfinedToCores st st' []) :
-    observableSlotsConfinedToCores st st' cs :=
-  observableSlotsConfinedToCores_widen h
+    (List.nil_append [c] ▸ observableSlotsConfinedToCores.append h₁ h₂)
 
 end SeLe4n.Kernel

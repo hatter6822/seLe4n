@@ -165,18 +165,6 @@ theorem chooseThread_preserves_currentThreadInActiveDomain
   rcases chooseThread_preserves_state st st' next hStep with rfl
   simpa using hInv
 
-/-- WS-H12b / AN5-B (SCH-M02): Helper — removing a thread from the run queue
-preserves `Nodup`. This predicate is a `private` run-queue implementation
-helper — NOT a public invariant-bundle component. Consumers of the
-scheduler invariant bundle (`schedulerInvariantBundle`,
-`schedulerInvariantBundleFull`) project `runQueueUnique`, not this
-element-level lemma. -/
-private theorem remove_preserves_nodup (rq : RunQueue) (tid : SeLe4n.ThreadId)
-    (hNodup : rq.toList.Nodup) :
-    (rq.remove tid).toList.Nodup := by
-  rw [RunQueue.toList_remove]
-  exact hNodup.sublist List.filter_sublist
-
 /-
 AN5-B (SCH-M01) — TCB case-dispatch factoring.
 
@@ -246,7 +234,7 @@ private theorem schedule_preserves_runQueueUnique
                       · simp only [hChoose, hObj, hSchedOk] at hStep
                         have hRemovedUnique : runQueueUnique (stChoose.scheduler.setRunQueueOnCore bootCoreId ((stChoose.scheduler.runQueueOnCore bootCoreId).remove tid)) := by
                           simp [runQueueUnique, SchedulerState.runnable]
-                          exact remove_preserves_nodup (stChoose.scheduler.runQueueOnCore bootCoreId) tid hUniqueChoose
+                          exact RunQueue.remove_preserves_toList_nodup (stChoose.scheduler.runQueueOnCore bootCoreId) tid hUniqueChoose
                         have hSet := hStep
                         simp [setCurrentThread] at hSet
                         subst hSet
@@ -653,7 +641,7 @@ theorem timerTick_preserves_schedulerInvariantBundle
             insert_preserves_nodup (st.scheduler.runQueueOnCore bootCoreId) tid (tcb.boostedPriority) hRQU hNotMem
           -- The intermediate state has (st.objects.insert ...).invExt
           have hObjInv' : (st.objects.insert tid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice })).invExt :=
-            RHTable_insert_preserves_invExt st.objects tid.toObjId _ hObjInv
+            RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId _ hObjInv
           -- Compose individual preservation theorems (intermediate state violates QCC)
           exact ⟨
             schedule_preserves_queueCurrentConsistent _ st' hStep,
@@ -1054,7 +1042,7 @@ private theorem timerTick_preserves_timeSlicePositive
         by_cases hExpire : tcb.timeSlice ≤ 1
         · -- Time-slice expired: reset to configDefaultTimeSlice, insert, reschedule
           rw [if_pos hExpire] at hStep
-          have hObjInv' := RHTable_insert_preserves_invExt st.objects tid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
+          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           have hInvMid : timeSlicePositive
               { st with
                 objects := st.objects.insert tid.toObjId (.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice })
@@ -1270,7 +1258,7 @@ private theorem timerTick_preserves_currentTimeSlicePositive
                 exact hTS t (by simp [SchedulerState.runnable]; exact (RunQueue.mem_toList_iff_mem _ t).mpr hOld)
             | inr hEq =>
               subst hEq; simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp; exact hConfigTS
-          have hObjInv' := RHTable_insert_preserves_invExt st.objects tid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
+          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           exact schedule_preserves_currentTimeSlicePositive _ st' hInvMid hObjInv' hStep
         · -- Not expired: decrement, current stays as tid
           rw [if_neg hExpire] at hStep
@@ -1548,7 +1536,7 @@ theorem timerTick_preserves_runnableThreadsAreTCBs
               by_cases hExp : tcb.timeSlice ≤ 1
               · -- Time-slice expired: reset TCB, re-enqueue, schedule
                 rw [if_pos hExp] at hStep
-                have hObjInv' := RHTable_insert_preserves_invExt st.objects curTid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
+                have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects curTid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
                 apply schedule_preserves_runnableThreadsAreTCBs _ st' _ hObjInv' hStep
                 intro t hMem
                 simp [SchedulerState.runnable] at hMem
@@ -1879,7 +1867,7 @@ theorem timerTick_preserves_domainTimeRemainingPositive
         by_cases hExpire : tcb.timeSlice ≤ 1
         · -- Time-slice expired: schedule on modified state
           simp only [hExpire, ite_true] at hStep
-          have hObjInv' := RHTable_insert_preserves_invExt st.objects tid.toObjId
+          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId
             (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           apply schedule_preserves_domainTimeRemainingPositive _ st' _ hObjInv' hStep
           -- domainTimeRemainingPositive of intermediate state: scheduler unchanged
@@ -2666,7 +2654,7 @@ private theorem timerTick_preserves_edfCurrentHasEarliestDeadline
             | inr hEq =>
               subst hEq
               simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp
-          have hObjInv' := RHTable_insert_preserves_invExt st.objects curTid.toObjId (KernelObject.tcb { curTcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
+          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects curTid.toObjId (KernelObject.tcb { curTcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           let st_mid : SystemState := { st with
               objects := st.objects.insert curTid.toObjId (.tcb { curTcb with timeSlice := st.scheduler.configDefaultTimeSlice })
               machine := tick st.machine
@@ -2803,7 +2791,7 @@ private theorem timerTick_preserves_contextMatchesCurrent
         by_cases hExpire : tcb.timeSlice ≤ 1
         · -- Time slice expired → re-enqueue + schedule
           simp only [hExpire, ite_true] at hStep
-          have hObjInv' := RHTable_insert_preserves_invExt st.objects curTid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
+          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects curTid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           exact schedule_preserves_contextMatchesCurrent _ st' hObjInv' hStep
         · -- Time slice not expired → inline state construction
           simp only [hExpire, ite_false, Except.ok.injEq, Prod.mk.injEq] at hStep
@@ -3085,7 +3073,7 @@ private theorem timerTick_preserves_schedulerPriorityMatch
         by_cases hExp : curTcb.timeSlice ≤ 1
         · -- Expire: reset timeSlice, insert, schedule
           rw [if_pos hExp] at hStep
-          have hObjInv' := RHTable_insert_preserves_invExt st.objects curTid.toObjId
+          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects curTid.toObjId
             (KernelObject.tcb { curTcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           apply schedule_preserves_schedulerPriorityMatch _ st' _ _ hObjInv' hStep
           · -- schedulerPriorityMatch on intermediate state (after insert into runQueue + objects)
@@ -3393,16 +3381,6 @@ theorem timerTickBudget_unbound_preempt_objects_key
 
 -- Z4-S2 (substantive): the charge preserves per-SchedContext well-formedness.
 
-/-- Z4-S2: the charge (`SchedContext.chargeBudget`: the timer tick's and the
-yield's, WS-ZA ZA6.4) preserves the full `schedContextWellFormed`, the refills'
-conservation among it.  Re-export of `chargeBudget_preserves_schedContextWellFormed`
-for the scheduler's preservation proofs. -/
-theorem chargeBudget_preserves_schedContextWellFormed_full
-    (sc : SchedContext) (start usage now : Nat)
-    (h : schedContextWellFormed sc) :
-    schedContextWellFormed (sc.chargeBudget start usage now) :=
-  chargeBudget_preserves_schedContextWellFormed sc start usage now h
-
 -- Z4-T: Selection correctness and dequeue preservation.
 
 /-- Z4-T1: `chooseThreadEffective` preserves state — re-export of the
@@ -3477,26 +3455,6 @@ post-pop pair-level witness is stronger than the post-tick requirement
 only when the entry's `eligibleAt > now` strictly; if `eligibleAt = now`
 it was already popped). -/
 
-/-- AN5-B (SCH-M03): Under `pairwiseSortedBy`, every element of a list
-has `.2` ≥ the head's `.2`. Technical helper for the popDue-remaining
-witness. -/
-private theorem pairwiseSortedBy_head_le_all :
-    ∀ (id0 : SeLe4n.SchedContextId) (t0 : Nat)
-      (rest : List (SeLe4n.SchedContextId × Nat)),
-      pairwiseSortedBy ((id0, t0) :: rest) →
-      ∀ p ∈ rest, t0 ≤ p.2
-  | _id0, _t0, [], _h => by intro p hp; simp at hp
-  | id0, t0, (id1, t1) :: tl, h => by
-      intro p hp
-      have h1 : t0 ≤ t1 := pairwiseSortedBy_head_le_second h
-      have hTl : pairwiseSortedBy ((id1, t1) :: tl) := h.2
-      cases hp with
-      | head => exact h1
-      | tail _ hTail =>
-          have : t1 ≤ p.2 :=
-            pairwiseSortedBy_head_le_all id1 t1 tl hTl p hTail
-          exact Nat.le_trans h1 this
-
 /-- AN5-B (SCH-M03): After `popDue now`, every remaining entry has
 `eligibleAt > now`, under the sortedness precondition on the input
 queue. Direct consequence of `ReplenishQueue.splitDue`'s prefix-split
@@ -3538,7 +3496,7 @@ theorem popDueReplenishments_remaining_gt_now
           match hd, hSort, hHd with
           | (id0, t0), hSortCons, hHd0 =>
               have hAll : ∀ p ∈ tl, t0 ≤ p.2 :=
-                pairwiseSortedBy_head_le_all id0 t0 tl hSortCons
+                @pairwiseSortedBy_head_le_all id0 t0 tl hSortCons
               have hTle : t0 ≤ pair.2 := hAll pair hTailMem
               have hHdGt' : t0 > now := hHd0
               omega

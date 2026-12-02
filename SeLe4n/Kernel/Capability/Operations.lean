@@ -125,13 +125,6 @@ theorem lookupSlotCap_congr_getCNode?
   simp only [SystemState.getCNode?] at h
   simp only [SystemState.lookupSlotCap, SystemState.lookupCNode, h]
 
-/-- **WS-RR RR7.3**: `lookupSlotCap` reads the object store and nothing else. -/
-theorem lookupSlotCap_congr_objects
-    (st₁ st₂ : SystemState) (ref : SlotRef)
-    (hObjects : st₁.objects = st₂.objects) :
-    SystemState.lookupSlotCap st₁ ref = SystemState.lookupSlotCap st₂ ref := by
-  simp only [SystemState.lookupSlotCap, SystemState.lookupCNode, hObjects]
-
 -- ============================================================================
 -- WS-SX SX2: seL4's `resolveAddressBits` (`src/kernel/cspace.c`)
 -- ============================================================================

@@ -125,8 +125,8 @@ def crossCoreWakeTheorems : List CrossCoreWakeTheorem :=
       wakeThreadLockSet_contains_objStore_write .lockSet,
     ccwt! "wakeThreadLockSet_contains_runQueue_write: target run-queue write lock present"
       wakeThreadLockSet_contains_runQueue_write .lockSet,
-    ccwt! "wakeThreadLockSet_object_before_runQueue: §4.4 object-before-run-queue order"
-      wakeThreadLockSet_object_before_runQueue .lockSet,
+    ccwt! "objStore_lt_runQueue: §4.4 object-before-run-queue order"
+      LockKey.objStore_lt_runQueue .lockSet,
     ccwt! "wakeThreadLockSet_keys_nodup: footprint keys are duplicate-free"
       wakeThreadLockSet_keys_nodup .lockSet,
     ccwt! "wakeThreadLockSet_pairwise_le: canonical LockKey-ascending acquisition order"

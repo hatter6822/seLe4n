@@ -652,20 +652,6 @@ theorem blockedReaderContention_delay_bounded (e : SeLe4n.Kernel.Concurrency.RwL
   lockContention_delay_bounded e maxDelay hFair hInit c AccessMode.read kEnq hQueued hWithin
     hNoCancel
 
-/-- SM8.D.3 (**the reader's structural bound**): at most `numCores - 1` cores
-can be ahead of a blocked reader.
-
-The mode-generic depth cap (SM2.C-defer D-3.9): the pigeonhole argument counts
-distinct cores and never mentions the waiter's own access mode.  It bounds *how
-much* has to drain before the reader is admitted; the per-unit cost that turns it
-into a temporal figure is D-3.10's mode-generic liveness chain, so
-`blockedReaderContention_delay_bounded` composes the two exactly as the writer
-instance does. -/
-theorem readerContentionDepth_bounded (l : RwLockState) (hWf : l.wf) (c : CoreId)
-    (hQueued : (c, AccessMode.read) ∈ l.waiters) :
-    SeLe4n.Kernel.Concurrency.readerWaitDepth l c ≤ numCores - 1 :=
-  SeLe4n.Kernel.Concurrency.readerWaitDepth_bounded l hWf c hQueued
-
 /-- SM8.D.3 (**the CC-5 alphabet bound**): one contention observation therefore
 carries at most `log₂(lockContentionAlphabet maxDelay)` bits.
 
@@ -1614,7 +1600,7 @@ theorem syscallEntryChecked_preserves_projectionOnCore (ctx : LabelingContext)
               st)
     (hConfined : observableSlotsConfinedToCore st st' bootCoreId) :
     lowEquivalent_smp ctx observer st' st :=
-  lowEquivalent_smp_of_projection_and_confinement ctx observer
+  lowEquivalent_smp_of_projection_and_confinement_eq_atCore ctx observer
     (syscallEntryChecked_preserves_projection ctx observer layout executingCore regCount
       st st' hOk hDispatchProj)
     hConfined
@@ -1654,7 +1640,7 @@ theorem syscallEntryChecked_error_perCore_NI (ctx : LabelingContext)
     (executingCore : CoreId) (regCount : Nat) (st : SystemState) (e : KernelError)
     (_hErr : syscallEntryChecked ctx layout executingCore regCount st = .error e) :
     lowEquivalent_smp ctx observer st st :=
-  lowEquivalent_smp_of_projection_and_confinement ctx observer rfl
+  lowEquivalent_smp_of_projection_and_confinement_eq_atCore ctx observer rfl
     (observableSlotsConfinedToCore_refl st bootCoreId)
 
 -- ============================================================================
@@ -2015,7 +2001,7 @@ theorem syscallEntryUnderLockSet_preserves_projectionOnCore_of_entry (ctx : Labe
       (syscallEntryUnderLockSet ctx S lockCore layout executingCore regCount s).1.kernel
       s.kernel := by
   rw [syscallEntryUnderLockSet_fst, commitKernelAction_ok _ _ _ _ hOk]
-  exact lowEquivalent_smp_of_projection_and_confinement ctx observer hProj hConfined
+  exact lowEquivalent_smp_of_projection_and_confinement_eq_atCore ctx observer hProj hConfined
 
 -- ----------------------------------------------------------------------------
 -- SM8.D.5 — at the one footprint SM3.C.9 has declared
@@ -2608,7 +2594,7 @@ theorem queueOwner_mem_write_of_extendOpt (S : LockSet)
         (SeLe4n.Kernel.Concurrency.queueOwnerMember (some o))).pairs := by
   simp only [SeLe4n.Kernel.Concurrency.lockSetExtendOpt,
     SeLe4n.Kernel.Concurrency.queueOwnerMember, Option.map_some]
-  exact SeLe4n.Kernel.self_write_mem_insertOrMerge _ o.lock
+  exact SeLe4n.Kernel.Concurrency.LockSet.mem_insertOrMerge_write_self _ o.lock
 
 /-- **WS-RR RR7.38 (the domain, closed)**: every footprint that can write a
 *queued* TCB respects the queue-ownership protocol.

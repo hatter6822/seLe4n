@@ -36,8 +36,8 @@ theorem replyViews_storeObject {st st' : SystemState} {k : ObjId} {obj : KernelO
   unfold replyViews getObject?
   simp only [RHTable_getElem?_eq_get?]
   split
-  · rename_i hx; subst hx; rw [RHTable.getElem?_insert_self _ _ _ hInv]
-  · rename_i hx; rw [RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb)) hInv]
+  · rename_i hx; subst hx; rw [RHTable.get_after_insert_eq _ _ _ hInv]
+  · rename_i hx; rw [RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb)) hInv]
 
 /-- **A TCB stored over a TCB maps that thread's view.** -/
 theorem replyViews_storeObject_tcb {st st' : SystemState} {t : ThreadId} {old new : TCB}
@@ -274,20 +274,6 @@ theorem linkCallerReply_replyViews_eq {st st' : SystemState} {c : ThreadId} {rid
         exact (replyViews_storeTcb_eq hI1 hT h rfl).trans (linkReply_replyViews_eq hInv h1)
       · cases h
 
-theorem linkCallerReply_objects_invExt {st st' : SystemState} {c : ThreadId} {rid : ReplyId}
-    (hInv : st.objects.invExt) (h : linkCallerReply c rid st = .ok ((), st')) :
-    st'.objects.invExt := by
-  unfold linkCallerReply at h
-  split at h
-  · cases h
-  · rename_i st1 h1
-    have hI1 := linkReply_preserves_objects_invExt _ _ _ _ hInv h1
-    split at h
-    · cases h
-    · split at h
-      · exact storeObject_preserves_objects_invExt _ _ _ _ hI1 h
-      · cases h
-
 theorem linkServerStashedReply_replyViews_eq {st st' : SystemState} {c s : ThreadId}
     (hInv : st.objects.invExt) (h : linkServerStashedReply c s st = .ok ((), st')) :
     st'.replyViews = st.replyViews := by
@@ -297,7 +283,7 @@ theorem linkServerStashedReply_replyViews_eq {st st' : SystemState} {c s : Threa
   · split at h
     · cases h
     · rename_i st1 h1
-      have hI1 := linkCallerReply_objects_invExt hInv h1
+      have hI1 := (@linkCallerReply_preserves_objects_invExt _ _ _ _) hInv h1
       have hV1 := linkCallerReply_replyViews_eq hInv h1
       split at h
       · cases h; exact hV1

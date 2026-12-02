@@ -156,7 +156,7 @@ theorem applyPriorityChangeOnCore_confinedToCores (base st' : SystemState)
   rw [hW] at hB
   have hC := priorityRescheduleOnCore_confinedToCores _ st' _ executingCore shouldPreempt sgi hStep
   refine observableSlotsConfinedToCores_mono ?_
-    (observableSlotsConfinedToCores_trans (observableSlotsConfinedToCores_trans hA hB) hC)
+    (observableSlotsConfinedToCores.append (observableSlotsConfinedToCores.append hA hB) hC)
   intro c hc
   simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc ⊢
   rcases hc with (hc | hc) | hc
@@ -268,7 +268,7 @@ theorem setMCPriorityOnCore_confinedToCores (st st' : SystemState)
             exact PriorityInheritance.waiterChainWriteSet_congr _ st vTargetTid.val ec fuel
               hInvR hObjInv hH hE
           refine observableSlotsConfinedToCores_mono ?_
-            (observableSlotsConfinedToCores_trans (hSilent _ ?_ ?_)
+            (observableSlotsConfinedToCores.append (hSilent _ ?_ ?_)
               (applyPriorityChangeOnCore_confinedToCores _ st' vTargetTid.val _ newMCP
                 executingCore true sgi
                 (SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv) hStep))
@@ -287,7 +287,7 @@ theorem setMCPriorityOnCore_confinedToCores (st st' : SystemState)
         · rw [Except.ok.injEq, Prod.mk.injEq] at hStep
           obtain ⟨hs, -⟩ := hStep
           subst hs
-          exact observableSlotsConfinedToCores_widen_any (hSilent _ rfl rfl)
+          exact observableSlotsConfinedToCores_widen (hSilent _ rfl rfl)
       · exact absurd hStep (by simp)
   · exact absurd hStep (by simp)
 

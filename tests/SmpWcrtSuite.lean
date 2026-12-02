@@ -73,7 +73,7 @@ open SeLe4n.Testing
 #check @WCRT_smp_r5_component_le
 #check @WCRT_smp_lockSet_component_le
 #check @wcrt_smp_bound_rpi5
-#check @wcrt_bound_smp
+#check @wcrt_op_bounded_of_size
 #check @WCRT_smp_cycles
 #check @WCRT_smp_cycles_one
 #check @WCRT_smp_cycles_decomposition
@@ -424,12 +424,12 @@ private def runRefinementChecks : IO Unit := do
 /-- §3.6: the SM5.J theorem-inventory partition counts (compiled-`decide` guards). -/
 private def runInventoryChecks : IO Unit := do
   IO.println "--- §3.6 SM5.J inventory partition counts ---"
-  assertBool "inventory has 42 entries"
-    (decide (perCoreWcrtTheorems.length = 42))
+  assertBool "inventory has 41 entries"
+    (decide (perCoreWcrtTheorems.length = 41))
   assertBool "lockSetWcrt category has 10 entries"
     (decide ((perCoreWcrtTheorems.filter (fun t => t.category == .lockSetWcrt)).length = 10))
-  assertBool "rpi5Bound category has 10 entries"
-    (decide ((perCoreWcrtTheorems.filter (fun t => t.category == .rpi5Bound)).length = 10))
+  assertBool "rpi5Bound category has 9 entries"
+    (decide ((perCoreWcrtTheorems.filter (fun t => t.category == .rpi5Bound)).length = 9))
   assertBool "perOp category has 14 entries"
     (decide ((perCoreWcrtTheorems.filter (fun t => t.category == .perOp)).length = 14))
   assertBool "executionBridge category has 2 entries"

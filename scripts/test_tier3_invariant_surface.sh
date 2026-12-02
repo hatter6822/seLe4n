@@ -326,7 +326,6 @@ run_check "INVARIANT" rg -n '^theorem capabilityInvariantBundle_of_components($|
 # deleted along with the `cspaceSlotUnique` predicate.  Per-CNode discharge
 # is direct via `slotsUnique_holds`.
 run_check "INVARIANT" rg -n '^theorem slotsUnique_holds($|[ ({:\[\]])' SeLe4n/Model/Object/Structures.lean
-run_check "INVARIANT" rg -n '^theorem cnode_slots_unique($|[ ({:\[\]])' SeLe4n/Model/Object/Structures.lean
 # H-03 remediation: badge/notification routing consistency chain.
 run_check "INVARIANT" rg -n '^theorem mintDerivedCap_badge_propagated($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Authority.lean
 # seL4's updateCapData under Mint: the data word is taken by the parent's kind
@@ -1885,7 +1884,6 @@ run_negative_check "INVARIANT" rg -n 'theorem returnDonatedSchedContext_preserve
 # (`replyCallerLinkageReciprocal`) reads only `caller`.
 run_check "INVARIANT" rg -n '^  replyCallerAgree : ∀ \(rid : SeLe4n\.ReplyId\)' SeLe4n/Kernel/IPC/Invariant/Defs.lean
 run_check "INVARIANT" rg -n '^theorem callerAgree_of_objectAgree($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/Defs.lean
-run_check "INVARIANT" rg -n '^theorem replyCallerAgree_of_objectAgree($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/DonationPreservation.lean
 # The head validation's own obligation is NAMED and has both discharges: the
 # chain invariant itself, and any step writing no chain object.
 run_check "INVARIANT" rg -n '^def donationHeadResolves($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/Defs.lean
@@ -4294,7 +4292,7 @@ run_check "INVARIANT" rg -n '^def lentContextHeadsLenderFrame($|[ ({:\[\]])' SeL
 run_check "INVARIANT" rg -n '^theorem lentContextHeadsLenderFrame\.of_loanWrite($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/LoanCoherence.lean
 run_check "INVARIANT" rg -n '^theorem lentContextHeadsLenderFrame\.of_loanWriteOff($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/LoanCoherence.lean
 run_check "INVARIANT" rg -n '^  loan : loanWrite st st.$' SeLe4n/Kernel/IPC/Invariant/CancelAllFrame.lean
-run_check "INVARIANT" rg -n '^theorem finaliseSchedContextUnbind_unbound($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/CancelAllFrame.lean
+run_check "INVARIANT" rg -n '^theorem finaliseSchedContextUnbind_released($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/CancelAllFrame.lean
 run_check "INVARIANT" rg -n '^theorem replyCaller_lendsNone($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/FinaliseLoanCoherence.lean
 run_check "INVARIANT" rg -n '^theorem finaliseReplyStep_keepsLentContextHeads($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/FinaliseLoanCoherence.lean
 run_check "INVARIANT" rg -n '^theorem finaliseUnstack_keepsLentContextHeads($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/FinaliseLoanCoherence.lean
@@ -6979,7 +6977,6 @@ run_check "INVARIANT" rg -n '^def collapseShootdownOps($|[ ({:\[\]])' SeLe4n/Ker
 run_check "INVARIANT" rg -n '^theorem collapseShootdownOps_effect_eq($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownProtocol.lean
 run_check "INVARIANT" rg -n '^theorem waitAllAckedBounded_least($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownWait.lean
 run_check "INVARIANT" rg -n '^theorem roundLockTryAcquire_mutex($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownWait.lean
-run_check "INVARIANT" rg -n '^theorem shootdownRoundLock_release_acquire($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownWait.lean
 run_check "INVARIANT" rg -n '^theorem shootdownAck_release_acquire_multi_pair_witness($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownWait.lean
 run_check "INVARIANT" rg -n '^theorem storeObject_tlbShootdown_eq($|[ ({:\[\]])' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatform_tlbShootdown_eq($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
@@ -7766,7 +7763,7 @@ run_check "INVARIANT" rg -n '^theorem crossCoreNonInterference($|[ ({:\[\]])' Se
 run_check "INVARIANT" rg -n '^theorem crossCoreNonInterference_onCore($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem crossCoreNonInterference_observer($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem crossCoreNonInterference_of_state_frames($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
-run_check "INVARIANT" rg -n '^theorem lowEquivalent_smp_of_projection_and_confinement($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
+run_check "INVARIANT" rg -n '^theorem lowEquivalent_smp_of_projection_and_confinement_eq_atCore($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem nonInterference_perCore($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem nonInterference_perCore_observer($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem composedNonInterference_step_perCore($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
@@ -7993,7 +7990,6 @@ run_check "INVARIANT" rg -n '^theorem endpointPolicyRestricted_perCore_is_necess
 run_check "INVARIANT" rg -n '^theorem syscallEntryChecked_preserves_projectionOnCore($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/FineLockFlow.lean
 run_check "INVARIANT" rg -n '^theorem syscallEntryChecked_success_perCore_NI($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/FineLockFlow.lean
 run_check "INVARIANT" rg -n '^theorem syscallEntryChecked_error_perCore_NI($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/FineLockFlow.lean
-run_check "INVARIANT" rg -n '^theorem nonInterference_release_of_perCore($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
 run_check "INVARIANT" rg -n '^theorem nonInterference_release_of_perCore_observer($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
 # The confinement premise of the four catch-all NI constructors must stay an
 # explicit argument: deriving it would be *false* (the live cross-core dispatch
@@ -8035,7 +8031,7 @@ run_check "INVARIANT" rg -n '^structure observableSlotsConfinedToCores($|[ ({:\[
 run_check "INVARIANT" rg -n '^theorem crossCoreNonInterference_of_agreeOn($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem crossCoreNonInterference_ofCores($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem observableSlotsConfinedToCores_mono($|[ ({:\[\]])' SeLe4n/Kernel/SlotConfinement/Predicate.lean
-run_check "INVARIANT" rg -n '^theorem observableSlotsConfinedToCores_trans($|[ ({:\[\]])' SeLe4n/Kernel/SlotConfinement/Predicate.lean
+run_check "INVARIANT" rg -n '^theorem observableSlotsConfinedToCores\.append($|[ ({:\[\]])' SeLe4n/Kernel/SlotConfinement/Predicate.lean
 # `v0.35.104`: the five anchors above were repointed from
 # `InformationFlow/NonInterferenceCrossCore.lean` to
 # `IPC/CrossCore/EndpointCall.lean` when the home-core frame layer moved into
@@ -8780,7 +8776,6 @@ run_check "INVARIANT" rg -n '^theorem lockContentionAlphabet_at_release_budget($
 run_check "INVARIANT" rg -n '^theorem queueWaitDepth_bounded($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/RwLock.lean
 run_check "INVARIANT" rg -n '^theorem readerWaitDepth_bounded($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/RwLock.lean
 run_check "INVARIANT" rg -n '^theorem reader_at_head_admitted_by_writer_release($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/RwLock.lean
-run_check "INVARIANT" rg -n '^theorem readerContentionDepth_bounded($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/FineLockFlow.lean
 run_check "INVARIANT" rg -n '^theorem blockedReader_admitted_by_writer_release($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/FineLockFlow.lean
 # The mode-generic liveness chain: the keystone, its `.write` instance (which
 # checks the generalisation against the theorem it generalises), the mode-exact
@@ -9333,7 +9328,7 @@ run_check "INVARIANT" rg -n '^def auditEntryVisibleTo($|[ ({:\[\]])' SeLe4n/Kern
 run_check "INVARIANT" rg -n '^theorem auditLogVisibleTo_cleared_dst($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
 run_check "INVARIANT" rg -n '^theorem auditLogVisibleTo_hides_undominated_destination($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
 run_check "INVARIANT" rg -n '^theorem incomparableDowngrade_hidden_from_source_reader($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
-run_check "INVARIANT" rg -n '^theorem auditVisibleEntry_target_domain_flows($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
+run_check "INVARIANT" rg -n '^theorem auditLogVisibleTo_cleared_target($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
 run_check "INVARIANT" rg -n '^theorem auditDrain_requires_full_dominance_of_labeling($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
 run_check "INVARIANT" rg -n '^theorem validatedAuditMonitorClearance_dominates_objects($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
 run_negative_check "INVARIANT" rg -n 'auditDrain_requires_full_dominance_of_subjects' SeLe4n/Kernel/InformationFlow/AuditRead.lean
@@ -9528,7 +9523,7 @@ run_check "INVARIANT" rg -n '^theorem auditReadFromCore_crossCoreNonInterference
 run_check "INVARIANT" rg -n '^def acceptedCovertChannel_auditOccupancy($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
 run_check "INVARIANT" rg -n '^theorem acceptedCovertChannel_auditOccupancy_capacity_gates($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
 run_check "INVARIANT" rg -n '^theorem auditOccupancy_alphabet_bounded($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
-run_check "INVARIANT" rg -n '^theorem declassify_capacity_refusal_of_full($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
+run_check "INVARIANT" rg -n '^theorem declassifyObjectFromCore_audit_log_full($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Declassification.lean
 run_check "INVARIANT" rg -n '^theorem auditDrain_flips_declassify_outcome($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
 run_check "INVARIANT" rg -n '^theorem acceptedCovertChannel_auditOccupancy_bounded($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/DeclassificationPerCore.lean
 # (P2) The state-level serialization subject: the SM3.A.10 `.objStore`
@@ -10302,7 +10297,7 @@ run_check "INVARIANT" rg -n '^  hLifecycleConsistent := SystemState\.bootEmpty_b
 # passed its capacity check, and the boot bundle takes the started boot's bound.
 run_check "INVARIANT" rg -n -U '^structure SystemState\.bookkeepingAgrees \(st : SystemState\) : Prop\n    extends toUnbounded : SystemState\.bookkeepingAgreesUnbounded st where\n  countBounded : st\.objectIndex\.length ≤ maxObjects$' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n -U '^theorem storeObject_preserves_bookkeepingAgrees\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n    \(hFit : \(st\.objects\[id\]\?\)\.isSome ∨ st\.objectIndex\.length < maxObjects\)' SeLe4n/Model/State.lean
-run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_ok_size_lt($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_capacity_gated($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_objectIndex_length_le($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
 run_check "INVARIANT" rg -n 'hRefill, hYield, ⟨ist\.hLifecycleConsistent, hCount⟩, hNtfnLinks⟩' SeLe4n/Platform/Boot.lean
 run_negative_check "INVARIANT" rg -n -U 'theorem proofLayerInvariantBundle\.objects_noResizeDue[^\n]*\n[^\n]*hS' SeLe4n/Kernel/Architecture/Invariant.lean
@@ -10521,7 +10516,6 @@ run_check "INVARIANT" rg -n '^theorem refusalLedger_requires_full_dominance($|[ 
 run_check "INVARIANT" rg -n '^theorem refusalLedger_partial_reader_learns_nothing($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
 run_check "INVARIANT" rg -n '^theorem refusalLedger_gate_is_configuration_derived($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
 run_check "INVARIANT" rg -n '^theorem refusalLedger_records_gate_unsound($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
-run_check "INVARIANT" rg -n '^theorem refusalRead_requires_monitor_at_entry($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/AuditRead.lean
 # The ABI mirror, both sides.  The count is the decoder's boundary in opcode
 # slots, not the number of `AuditReadOp` constructors — several carry an index
 # and a chunk — so it is pinned as a number against both sides rather than
@@ -13859,7 +13853,7 @@ run_check "INVARIANT" rg -n '\(d\) CONTROL: on a context bound to nothing the tw
 # rather than the arm having been the identity: the release writes none of the six
 # `observableSlotsConfinedToCores` slots, the replenish queue not being one.
 run_check "INVARIANT" rg -n '^theorem releaseSchedContextBinding_confinedToCores \(' SeLe4n/Kernel/SlotConfinement/IpcArms.lean
-run_check "INVARIANT" bash -lc 'rg -U -n "\| schedContext _ =>[^\n]*(\n([ \t][^\n]*)?)*observableSlotsConfinedToCores_trans\n *\(releaseSchedContextBinding_confinedToCores _ _ _\)" SeLe4n/Kernel/SlotConfinement/MemoryArms.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "\| schedContext _ =>[^\n]*(\n([ \t][^\n]*)?)*observableSlotsConfinedToCores\.append\n *\(releaseSchedContextBinding_confinedToCores _ _ _\)" SeLe4n/Kernel/SlotConfinement/MemoryArms.lean'
 
 # ---------------------------------------------------------------------------
 # `v0.35.166` (register row 63's LAYERING half): the destroy path's cleanup gets

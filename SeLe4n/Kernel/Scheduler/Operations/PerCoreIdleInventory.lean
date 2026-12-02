@@ -242,8 +242,8 @@ def perCoreIdleTheorems : List PerCoreIdleTheorem :=
       scheduleOrIdleOnCore_preserves_runnableThreadsAreTCBsOnCore .dispatch,
     pcit! "scheduleEffectiveOnCore_currentNone_imp_chooseEffectiveNone: current=none ⟹ selector found nothing"
       scheduleEffectiveOnCore_currentNone_imp_chooseEffectiveNone .dispatch,
-    pcit! "scheduleOrIdleOnCore_idle_starves_no_eligible_thread: dispatcher runs idle only when nothing eligible (strong no-starvation)"
-      scheduleOrIdleOnCore_idle_starves_no_eligible_thread .dispatch,
+    pcit! "chooseThreadEffectiveOnCore_none_no_eligible: dispatcher runs idle only when nothing eligible (strong no-starvation)"
+      chooseThreadEffectiveOnCore_none_no_eligible .dispatch,
     pcit! "scheduleDomainOnCore_runs_idle: the folded idle dispatch is reachable on the live per-core domain-tick path (review #4 closure)"
       scheduleDomainOnCore_runs_idle .dispatch]
 

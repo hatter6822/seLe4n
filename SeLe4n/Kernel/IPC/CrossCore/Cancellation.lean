@@ -1706,7 +1706,7 @@ theorem lockSet_cancelIpcBlocking_victim_tcb_write_mem
   iterate 11 apply mem_write_lockSetExtendOpt
   show (tcbLock victimTid, AccessMode.write)
     ∈ ((LockSet.empty.insertOrMerge (tcbLock victimTid) AccessMode.write)).pairs
-  exact self_write_mem_insertOrMerge _ (tcbLock victimTid)
+  exact LockSet.mem_insertOrMerge_write_self _ (tcbLock victimTid)
 
 /-- WS-SM SM6.E.1 (coverage): the **blocked-on endpoint write lock** — under
 which the cancellation dequeues the victim and patches its queue neighbours —
@@ -1729,7 +1729,7 @@ theorem lockSet_cancelIpcBlocking_blocked_endpoint_write_mem
   unfold lockSet_cancelIpcBlocking
   iterate 10 apply mem_write_lockSetExtendOpt
   simp only [lockSetExtendOpt, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (endpointLock ep)
+  exact LockSet.mem_insertOrMerge_write_self _ (endpointLock ep)
 
 /-- WS-SM SM6.E.1 (coverage): the **blocked-on notification write lock** —
 under which the cancellation drops the victim's waiter-list entry — is a
@@ -1752,7 +1752,7 @@ theorem lockSet_cancelIpcBlocking_blocked_notification_write_mem
   unfold lockSet_cancelIpcBlocking
   iterate 9 apply mem_write_lockSetExtendOpt
   simp only [lockSetExtendOpt, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (notificationLock n)
+  exact LockSet.mem_insertOrMerge_write_self _ (notificationLock n)
 
 /-- WS-SM SM6.E.1 (coverage): the **consumed Reply object write lock** — under
 which the cancellation severs the single-use `reply.caller` back-link — is a
@@ -1775,7 +1775,7 @@ theorem lockSet_cancelIpcBlocking_consumed_reply_write_mem
   unfold lockSet_cancelIpcBlocking
   iterate 8 apply mem_write_lockSetExtendOpt
   simp only [lockSetExtendOpt, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (replyLock r)
+  exact LockSet.mem_insertOrMerge_write_self _ (replyLock r)
 
 /-- **WS-RR RR7.22 (residual, remediation)**: the **returned SchedContext write
 lock** — under which the reply arm rebinds `boundThread` back to the cancelled
@@ -1798,7 +1798,7 @@ theorem lockSet_cancelIpcBlocking_returned_donation_sc_write_mem
   unfold lockSet_cancelIpcBlocking
   iterate 7 apply mem_write_lockSetExtendOpt
   simp only [lockSetExtendOpt, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (schedContextLock sc)
+  exact LockSet.mem_insertOrMerge_write_self _ (schedContextLock sc)
 
 /-- **WS-RR RR7.22 (residual, remediation)**: the **donation holder's TCB write
 lock** — under which the reply arm clears the server's `.donated` binding — is a
@@ -1821,7 +1821,7 @@ theorem lockSet_cancelIpcBlocking_donation_holder_tcb_write_mem
   unfold lockSet_cancelIpcBlocking
   iterate 6 apply mem_write_lockSetExtendOpt
   simp only [lockSetExtendOpt, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (tcbLock h)
+  exact LockSet.mem_insertOrMerge_write_self _ (tcbLock h)
 
 /-- **WS-OD (`v0.35.4`)** (coverage): the **frame below the reply-stack head**
 is a declared **write** — the reclaim's pop re-heads it (`storeReplyReHead`).
@@ -1844,7 +1844,7 @@ theorem lockSet_cancelIpcBlocking_below_head_write_mem
   unfold lockSet_cancelIpcBlocking
   iterate 5 apply mem_write_lockSetExtendOpt
   simp only [lockSetExtendOpt, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (replyLock r)
+  exact LockSet.mem_insertOrMerge_write_self _ (replyLock r)
 
 /-- **WS-OD (`v0.35.4`)** (coverage): the **outer caller's TCB** is a declared
 key — the pop reads it (`outerCallerAcceptable`) and the suspend pipeline's
@@ -1891,7 +1891,7 @@ theorem lockSet_cancelIpcBlocking_reclaim_head_write_mem
   unfold lockSet_cancelIpcBlocking
   iterate 3 apply mem_write_lockSetExtendOpt
   simp only [lockSetExtendOpt, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (replyLock r)
+  exact LockSet.mem_insertOrMerge_write_self _ (replyLock r)
 
 /-- **WS-OD (`v0.35.4`)** (coverage): the **frame above the cancelled caller's
 own** — the one `cutThreadReplyFrameOut` unlinks — is a declared write. -/
@@ -1912,7 +1912,7 @@ theorem lockSet_cancelIpcBlocking_spliced_frame_above_write_mem
   unfold lockSet_cancelIpcBlocking
   iterate 2 apply mem_write_lockSetExtendOpt
   simp only [lockSetExtendOpt, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (replyLock r)
+  exact LockSet.mem_insertOrMerge_write_self _ (replyLock r)
 
 /-- **WS-HP HP3.1** (coverage): the **frame below the cut** — the one the splice
 re-links upward, in the same step as the frame above's rewrite — is a declared write.  The
@@ -1934,7 +1934,7 @@ theorem lockSet_cancelIpcBlocking_spliced_frame_below_write_mem
   unfold lockSet_cancelIpcBlocking
   iterate 1 apply mem_write_lockSetExtendOpt
   simp only [lockSetExtendOpt, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (replyLock r)
+  exact LockSet.mem_insertOrMerge_write_self _ (replyLock r)
 
 -- The donation-cancellation tower, innermost first: the victim's TCB; the
 -- SchedContext; the donated arm's original owner; (WS-OD `v0.35.4`) the head
@@ -2315,7 +2315,7 @@ theorem lockSet_tcbSuspendOnCore_covers_yieldCancel (st : SystemState)
   unfold lockSet_tcbSuspendOnCore
   rw [h]
   simp only [lockSetExtendOpt, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (schedContextLock sc)
+  exact LockSet.mem_insertOrMerge_write_self _ (schedContextLock sc)
 
 /-- **The tail's member is declared in the mode it names it**: the context
 write. -/
@@ -2330,7 +2330,7 @@ theorem lockSet_tcbSuspendOnCore_covers_tail (st : SystemState)
   rw [h]
   apply mem_write_lockSetExtendOpt
   simp only [lockSetExtendOpt, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (schedContextLock sc)
+  exact LockSet.mem_insertOrMerge_write_self _ (schedContextLock sc)
 
 /-- The tail on a victim holding a context, own or on loan, is that context. -/
 theorem suspendDonationCancelTailOf?_of_scId (st : SystemState)
@@ -3512,9 +3512,9 @@ theorem tcbInsert_notification_backward (st : SystemState) (tid : SeLe4n.ThreadI
   by_cases hEq : (tid.toObjId == oid) = true
   · exfalso
     obtain rfl : tid.toObjId = oid := eq_of_beq hEq
-    rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv] at h
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv] at h
     cases h
-  · rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId oid _
+  · rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId oid _
       hEq hInv] at h
     exact h
 
@@ -3957,7 +3957,7 @@ theorem tcbStore_ipcInvariantStage (st st' : SystemState) (tid : SeLe4n.ThreadId
     IpcInvariantStage st st' := by
   subst hEq
   exact IpcInvariantStage.of_notification_backward
-    (fun h => RHTable_insert_preserves_invExt st.objects tid.toObjId _ h)
+    (fun h => RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId _ h)
     (fun oid ntfn hInv hObj => tcbInsert_notification_backward st tid t hInv oid ntfn hObj)
 
 /-- WS-RR RR2.17: the suspend's local scheduling point is a stage. -/

@@ -95,7 +95,7 @@ open SeLe4n.Kernel.Concurrency
 #check @SeLe4n.Kernel.Concurrency.RwLockState.promoteWaitersIfReadersEmpty
 
 /-! ## SM2.C.5..6 — Exclusion + reader multiplicity -/
-#check @SeLe4n.Kernel.Concurrency.rwLock_writer_readers_exclusion
+#check @SeLe4n.Kernel.Concurrency.RwLockState.wf_writerReadersExclusion
 #check @SeLe4n.Kernel.Concurrency.rwLock_reader_multiplicity
 
 /-! ## SM2.C.7 — FIFO admission (substantive drop-prefix claim) -/
@@ -103,15 +103,13 @@ open SeLe4n.Kernel.Concurrency
 #check @SeLe4n.Kernel.Concurrency.rwLock_fifo_admission_readers_empty
 #check @SeLe4n.Kernel.Concurrency.rwLock_promote_subset_of_waiters
 #check @SeLe4n.Kernel.Concurrency.rwLock_promote_is_sublist_of_waiters
-#check @SeLe4n.Kernel.Concurrency.rwLock_promote_preserves_order
+#check @SeLe4n.Kernel.Concurrency.rwLock_promote_pair_in_drop
 
 /-! ## SM2.C.8..9 — Bounded wait -/
 #check @SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_read
-#check @SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_write
 
 /-! ## SM2.C.10..11 — RA pairing -/
 #check @SeLe4n.Kernel.Concurrency.rwLock_release_acquire_pairing_read
-#check @SeLe4n.Kernel.Concurrency.rwLock_release_acquire_pairing_write
 #check @SeLe4n.Kernel.Concurrency.rwLock_release_acquire_happensBefore_read
 
 /-! ## SM2.C.12 — wf invariant -/
@@ -143,10 +141,10 @@ retained for backwards compatibility. -/
 #check @SeLe4n.Kernel.Concurrency.rwLock_promoteWaitersIfReadersEmpty_deterministic
 
 /-! ## SM2.C.15 — Closure-form aliases -/
-#check @SeLe4n.Kernel.Concurrency.rwLock_tryAcquireRead_preserves_wf_alias
-#check @SeLe4n.Kernel.Concurrency.rwLock_releaseRead_preserves_wf_alias
-#check @SeLe4n.Kernel.Concurrency.rwLock_tryAcquireWrite_preserves_wf_alias
-#check @SeLe4n.Kernel.Concurrency.rwLock_releaseWrite_preserves_wf_alias
+#check @SeLe4n.Kernel.Concurrency.rwLock_tryAcquireRead_preserves_wf
+#check @SeLe4n.Kernel.Concurrency.rwLock_releaseRead_preserves_wf
+#check @SeLe4n.Kernel.Concurrency.rwLock_tryAcquireWrite_preserves_wf
+#check @SeLe4n.Kernel.Concurrency.rwLock_releaseWrite_preserves_wf
 
 /-! ## SM2.C.16..18 — Bit-packed encoding -/
 #check @SeLe4n.Kernel.Concurrency.RwLockEncoded

@@ -74,10 +74,6 @@ end schedContextBindingPair
 
 namespace bindingLinksAgree
 
-theorem of_offRunLinks {st st' : SystemState} (h : st'.objectsAgreeOffRunLinks st) :
-    bindingLinksAgree st st' :=
-  fun o => proj_eq_of_map_eq _ _ schedBindingLinksOf_withoutRunLinks (h o)
-
 theorem of_offSchedulerLinks {st st' : SystemState} (h : st'.objectsAgreeOffSchedulerLinks st) :
     bindingLinksAgree st st' :=
   fun o => proj_eq_of_map_eq _ _ (fun x => by cases x <;> rfl) (h o)
@@ -266,7 +262,7 @@ theorem endpointReply_bindingLinksAgree
           simp only [hMsg] at hStep
           have h2 : bindingLinksAgree st (ensureRunnable st'' target) :=
             bindingLinksAgree.trans (SchedLinkFrame.storeTcbIpcStateAndMessage hObjInv hMsg).binding
-              (bindingLinksAgree.of_offRunLinks (ensureRunnable_objectsAgreeOffRunLinks st'' target))
+              (bindingLinksAgree.of_agreeOffRunLinks (ensureRunnable_objectsAgreeOffRunLinks st'' target))
           have hObjInvMid : (ensureRunnable st'' target).objects.invExt := by
             apply ensureRunnable_objects_invExt
             exact storeTcbIpcStateAndMessage_preserves_objects_invExt st st'' target .ready
@@ -275,13 +271,13 @@ theorem endpointReply_bindingLinksAgree
           | none =>
             simp only [hRO, Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
             rw [← hStep]
-            exact h2.trans (bindingLinksAgree.of_offRunLinks
+            exact h2.trans (bindingLinksAgree.of_agreeOffRunLinks
               (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks _ _ _))
           | some rid =>
             simp only [hRO] at hStep
             obtain ⟨st2, hRm, rfl⟩ := removeCallerReplyFrame_unlink_ok hStep
             exact (h2.trans (SchedLinkFrame.removeCallerReplyFrame hObjInvMid hRm).binding).trans
-              (bindingLinksAgree.of_offRunLinks
+              (bindingLinksAgree.of_agreeOffRunLinks
                 (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks _ _ _))
       · simp at hStep
 
@@ -409,7 +405,7 @@ theorem faultReplyApplyOnCore_scIdLinksAgree (st : SystemState) (faulted : SeLe4
   | abandon =>
     show scIdLinksAgree st (faultAbandonOnCore st faulted _)
     unfold faultAbandonOnCore
-    exact (scIdLinksAgree.of_bindingLinksAgree (bindingLinksAgree.of_offRunLinks
+    exact (scIdLinksAgree.of_bindingLinksAgree (bindingLinksAgree.of_agreeOffRunLinks
       (removeRunnableOnCore_objectsAgreeOffRunLinks st faulted _))).trans
       (scIdLinksAgree.updateTcb _ faulted _
         (removeRunnableOnCore_objects_invExt st faulted _ hObjInv) (fun _ => rfl))

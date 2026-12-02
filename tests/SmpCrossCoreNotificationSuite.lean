@@ -67,7 +67,7 @@ open SeLe4n.Testing
 #check @notificationWaitOnCore_lockSet_correct
 
 -- SM6.B.6 notification ↔ TCB binding under lock-set (both ends write-locked):
-#check @self_write_mem_insertOrMerge
+#check @LockSet.mem_insertOrMerge_write_self
 #check @lockSet_notificationSignal_notification_write_mem
 #check @lockSet_notificationSignal_waiter_tcb_write_mem
 -- WS-SM SM6.D (PR #822 Codex review): the canonical `.notificationSignal` footprint

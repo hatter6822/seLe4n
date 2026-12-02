@@ -15,11 +15,6 @@ namespace SeLe4n.Kernel.RobinHood
 -- N2-E: Lookup Correctness
 -- ============================================================================
 
-/-- Array access depends only on the index, not the bound proof. -/
-private theorem getElem_idx_eq (slots : Array (Option (RHEntry α β)))
-    {i j : Nat} (hi : i < slots.size) (hj : j < slots.size) (heq : i = j) :
-    slots[i]'hi = slots[j]'hj := by subst heq; rfl
-
 /-- `(a % n + b) % n = (a + b) % n` — modular addition absorbs inner mod. -/
 private theorem mod_add_mod_eq (a b n : Nat) :
     (a % n + b) % n = (a + b) % n := by
@@ -370,76 +365,6 @@ private theorem displacement_roundtrip'
     rw [hval, show h + (p + cap - h) = p + cap from by omega,
         Nat.add_mod_right, Nat.mod_eq_of_lt hp]
 
-/-- If `(h + d1) % cap = (h + d2) % cap` with `d1 < cap` and `d2 < cap`,
-    then `d1 = d2`. -/
-private theorem offset_injective'
-    (h cap d1 d2 : Nat) (_hCapPos : 0 < cap) (hd1 : d1 < cap) (hd2 : d2 < cap)
-    (hEq : (h + d1) % cap = (h + d2) % cap) :
-    d1 = d2 := by
-  have hm : h % cap < cap := Nat.mod_lt h _hCapPos
-  conv at hEq => lhs; rw [Nat.add_mod, Nat.mod_eq_of_lt hd1]
-  conv at hEq => rhs; rw [Nat.add_mod, Nat.mod_eq_of_lt hd2]
-  by_cases h1 : h % cap + d1 < cap <;> by_cases h2 : h % cap + d2 < cap
-  · rw [Nat.mod_eq_of_lt h1, Nat.mod_eq_of_lt h2] at hEq; omega
-  · simp only [Nat.not_lt] at h2
-    have hb : h % cap + d2 - cap < cap := by omega
-    rw [Nat.mod_eq_of_lt h1,
-        show h % cap + d2 = (h % cap + d2 - cap) + cap from by omega,
-        Nat.add_mod_right, Nat.mod_eq_of_lt hb] at hEq; omega
-  · simp only [Nat.not_lt] at h1
-    have hb : h % cap + d1 - cap < cap := by omega
-    rw [Nat.mod_eq_of_lt h2,
-        show h % cap + d1 = (h % cap + d1 - cap) + cap from by omega,
-        Nat.add_mod_right, Nat.mod_eq_of_lt hb] at hEq; omega
-  · simp only [Nat.not_lt] at h1 h2
-    have hb1 : h % cap + d1 - cap < cap := by omega
-    have hb2 : h % cap + d2 - cap < cap := by omega
-    rw [show h % cap + d1 = (h % cap + d1 - cap) + cap from by omega,
-        Nat.add_mod_right, Nat.mod_eq_of_lt hb1,
-        show h % cap + d2 = (h % cap + d2 - cap) + cap from by omega,
-        Nat.add_mod_right, Nat.mod_eq_of_lt hb2] at hEq; omega
-
-/-- Displacement step: `d + 1 = ((idx + 1) % cap + cap - h) % cap`
-    given `d = (idx + cap - h) % cap`, `idx < cap`, `d + 1 < cap`. -/
-private theorem disp_step'
-    (idx h cap : Nat) (hCapPos : 0 < cap) (hIdx : idx < cap)
-    (hh : h < cap) (d : Nat) (hD : d = (idx + cap - h) % cap)
-    (hSmall : d + 1 < cap) :
-    d + 1 = ((idx + 1) % cap + cap - h) % cap := by
-  -- Key idea: (h + d) % cap = idx (by roundtrip), so (h + (d+1)) % cap = (idx+1) % cap
-  -- and d+1 < cap, so d+1 is the unique displacement from h to (idx+1)%cap.
-  have hRound := displacement_roundtrip' idx h cap hCapPos hIdx hh d hD (by omega)
-  -- We need: d + 1 = ((idx+1)%cap + cap - h) % cap
-  -- Equivalently: (h + (d+1)) % cap = (idx+1) % cap  (and d+1 < cap)
-  -- This follows from: (h + (d+1)) = (h + d) + 1, and (h + d) % cap = idx
-  suffices hGoal : (h + (d + 1)) % cap = (idx + 1) % cap by
-    -- Now we have (h + (d+1)) % cap = (idx+1) % cap
-    -- and d+1 < cap. We need d+1 = ((idx+1)%cap + cap - h) % cap.
-    -- This is the "inverse" of displacement_roundtrip', i.e.,
-    -- if (h + x) % cap = y % cap and x < cap, then x = (y%cap + cap - h) % cap.
-    have hNxt := Nat.mod_lt (idx + 1) hCapPos
-    by_cases hge : (idx + 1) % cap ≥ h
-    · have hb1 : (idx + 1) % cap - h < cap := by omega
-      rw [show (idx + 1) % cap + cap - h = ((idx + 1) % cap - h) + cap from by omega,
-          Nat.add_mod_right, Nat.mod_eq_of_lt hb1]
-      by_cases hlt : h + (d + 1) < cap
-      · rw [Nat.mod_eq_of_lt hlt] at hGoal; omega
-      · simp only [Nat.not_lt] at hlt
-        have hb2 : h + (d + 1) - cap < cap := by omega
-        rw [show h + (d + 1) = (h + (d + 1) - cap) + cap from by omega,
-            Nat.add_mod_right, Nat.mod_eq_of_lt hb2] at hGoal; omega
-    · simp only [Nat.not_le] at hge
-      have hb1 : (idx + 1) % cap + cap - h < cap := by omega
-      rw [Nat.mod_eq_of_lt hb1]
-      by_cases hlt : h + (d + 1) < cap
-      · rw [Nat.mod_eq_of_lt hlt] at hGoal; omega
-      · simp only [Nat.not_lt] at hlt
-        have hb2 : h + (d + 1) - cap < cap := by omega
-        rw [show h + (d + 1) = (h + (d + 1) - cap) + cap from by omega,
-            Nat.add_mod_right, Nat.mod_eq_of_lt hb2] at hGoal; omega
-  conv => lhs; rw [show h + (d + 1) = (h + d) + 1 from by omega, Nat.add_mod, hRound]
-  conv => rhs; rw [Nat.add_mod, Nat.mod_eq_of_lt hIdx]
-
 /-- If a table satisfies `distCorrect`, `PCD`, and `noDupKeys`, and there exists
     a position `p` with `slots[p] = some e` where `e.key == k = true` and
     `e.value = v`, then `getLoop fuel idx k d` returns `some v` whenever
@@ -524,7 +449,7 @@ private theorem getLoop_finds_present [BEq α] [Hashable α] [LawfulBEq α]
       -- Recursive case with advanced position
       have hD' : d + 1 = ((idx % capacity + 1) % capacity + capacity -
           idealIndex k capacity hCapPos) % capacity :=
-        disp_step' (idx % capacity) (idealIndex k capacity hCapPos) capacity
+        dist_step_mod (idx % capacity) (idealIndex k capacity hCapPos) capacity
           hCapPos hIdxMod (idealIndex_lt k capacity hCapPos) d hD (by omega)
       exact ih (idx % capacity + 1) (d + 1) hD' (by omega) (by omega)
 
@@ -1212,7 +1137,7 @@ theorem insertLoop_output_source [BEq α] [Hashable α] [LawfulBEq α]
 /-- If `get? k = none` under `invExt`, then key `k` is absent from all slots.
     Contrapositive: if any slot had `e.key == k`, then `getLoop_finds_present`
     would return `some`, contradicting `none`. -/
-private theorem get_none_implies_absent [BEq α] [Hashable α] [LawfulBEq α]
+theorem get_none_implies_absent [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k : α) (hExt : t.invExt) (hNone : t.get? k = none) :
     ∀ j (hj : j < t.capacity) (e : RHEntry α β),
       t.slots[j]'(t.hSlotsLen ▸ hj) = some e → (e.key == k) = false := by
@@ -1419,7 +1344,7 @@ private theorem insertLoop_preserves_ne_entry_new [BEq α] [Hashable α] [Lawful
             have hChainNe : ∀ dd', dd' < d →
                 (idealIndex kIns capacity hCapPos + dd') % capacity ≠ idx % capacity := by
               intro dd' hdd' hEq'
-              exact absurd (offset_injective' (idealIndex kIns capacity hCapPos) capacity
+              exact absurd (offset_injective (idealIndex kIns capacity hCapPos) capacity
                 dd' d hCapPos (by omega) (by omega) (hEq'.trans hRtD.symm)) (by omega)
             have hPCD' : probeChainDominant
                 (slots.set (idx % capacity) (some ⟨kIns, vIns, d⟩) hIdx) capacity hLen' hCapPos := by
@@ -1448,7 +1373,7 @@ private theorem insertLoop_preserves_ne_entry_new [BEq α] [Hashable α] [Lawful
             -- hD' for displaced entry
             have hEdist := hDistC _ hIdxCap eOld hSlotCase
             have hSmall : eOld.dist + 1 < capacity := by omega
-            have hD' := disp_step' _ _ _ hCapPos hIdxCap
+            have hD' := dist_step_mod _ _ _ hCapPos hIdxCap
               (idealIndex_lt eOld.key capacity hCapPos) eOld.dist hEdist hSmall
             -- hNotFound' for displaced entry
             have hNotFound' : ∀ d', d' < eOld.dist + 1 →
@@ -1553,7 +1478,7 @@ private theorem insertLoop_preserves_ne_entry_new [BEq α] [Hashable α] [Lawful
             exact hRoomNone
           have hSmallC : d + 1 < capacity := by
             have : ¬ eOld.dist < d := hRH; have := hDistC _ hIdxCap eOld hSlotCase; omega
-          have hD'C := disp_step' _ _ _ hCapPos hIdxCap
+          have hD'C := dist_step_mod _ _ _ hCapPos hIdxCap
             (idealIndex_lt kIns capacity hCapPos) d hD hSmallC
           have hChainOK'C : ∀ d', d' < d + 1 →
               ∃ eC, slots[(idealIndex kIns capacity hCapPos + d') % capacity]'(by
@@ -2165,11 +2090,6 @@ theorem RHTable.get_after_erase_ne [BEq α] [Hashable α] [LawfulBEq α]
 -- ============================================================================
 
 -- If get? returns none, no slot has a matching key.
-theorem RHTable.get_none_no_matching_entry [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (hExt : t.invExt) (hNone : t.get? k = none) :
-    ∀ j (hj : j < t.capacity) (e : RHEntry α β),
-      t.slots[j]'(t.hSlotsLen ▸ hj) = some e → (e.key == k) = false :=
-  get_none_implies_absent t k hExt hNone
 
 -- If get? returns some, there is a slot with a matching entry.
 theorem RHTable.get_some_slot_entry [BEq α] [Hashable α] [LawfulBEq α]

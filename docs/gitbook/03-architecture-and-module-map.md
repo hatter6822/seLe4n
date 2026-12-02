@@ -163,11 +163,12 @@ inventory was written:
   TPI-D items complete, ~4,655 LoC, zero sorry.
   Re-export hub: `SeLe4n/Kernel/RobinHood/Invariant.lean`.
 - `SeLe4n/Kernel/RobinHood/Bridge.lean` — kernel API bridge (WS-N3, v0.17.3):
-  `Inhabited`/`BEq` typeclass instances, 12 bridge lemmas (`getElem?_empty`,
-  `getElem?_insert_self/ne`, `getElem?_erase_self/ne`, `size_insert_le`,
-  `size_erase_le`, `mem_iff_isSome_getElem?`, `getElem?_eq_some_getElem`,
+  `Inhabited`/`BEq` typeclass instances, bridge lemmas (`getElem?_empty`,
+  `size_insert_le`, `size_erase_le`, `mem_iff_isSome_getElem?`, `getElem?_eq_some_getElem`,
   `fold_eq_slots_foldl`), `filter` support with 2 size theorems, `ofList`
-  constructor, `get_after_erase_ne` proof in Lookup.lean. ~358 LoC in
+  constructor; lookups after an insert or erase use Lookup.lean's
+  `get_after_insert_eq/ne` and `get_after_erase_eq/ne` (their bridge copies
+  were deleted in WS-SX SX50). ~358 LoC in
   Bridge.lean + ~247 LoC additions to Lookup.lean. Zero sorry/axiom.
 - `SeLe4n/Kernel/RadixTree/` — verified flat radix tree for CNode slots (WS-Q4, v0.17.10):
   - `Core.lean` — `extractBits` bit extraction helper, `CNodeRadix` structure

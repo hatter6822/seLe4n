@@ -65,12 +65,6 @@ theorem rpi5BootContract_objectStoreEmptyAtBoot_holds :
   show ({} : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject).size = 0
   rfl
 
-/-- AK9-B: Backwards-compat alias preserving the prior theorem name. -/
-@[deprecated rpi5BootContract_objectStoreEmptyAtBoot_holds (since := "0.30.4")]
-theorem rpi5BootContract_objectStoreNonEmpty_holds :
-    rpi5BootContract.objectStoreEmptyAtBoot :=
-  rpi5BootContract_objectStoreEmptyAtBoot_holds
-
 /-- AJ3-D: RPi5 boot contract irqRangeValid holds. -/
 theorem rpi5BootContract_irqRangeValid_holds :
     rpi5BootContract.irqRangeValid := by

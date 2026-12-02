@@ -19,33 +19,6 @@ open SeLe4n.Kernel.Concurrency (bootCoreId)
 -- Generic store/lookup transport lemmas
 -- ============================================================================
 
-theorem storeObject_objects_eq
-    (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
-    (hObjInv : st.objects.invExt)
-    (hStore : storeObject id obj st = .ok ((), st')) :
-    st'.objects[id]? = some obj := by
-  unfold storeObject at hStore; cases hStore
-  simp only [RHTable_getElem?_eq_get?]
-  exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hObjInv
-
-theorem storeObject_objects_ne
-    (st st' : SystemState) (id oid : SeLe4n.ObjId) (obj : KernelObject)
-    (hNe : oid ≠ id)
-    (hObjInv : st.objects.invExt)
-    (hStore : storeObject id obj st = .ok ((), st')) :
-    st'.objects[oid]? = st.objects[oid]? := by
-  unfold storeObject at hStore; cases hStore
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable_getElem?_insert st.objects id obj hObjInv]
-  have : ¬((id == oid) = true) := by intro heq; exact hNe (eq_of_beq heq).symm
-  simp [this]
-
-theorem storeObject_scheduler_eq
-    (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
-    (hStore : storeObject id obj st = .ok ((), st')) :
-    st'.scheduler = st.scheduler := by
-  unfold storeObject at hStore; cases hStore; rfl
-
 theorem tcb_lookup_of_endpoint_store
     (st st' : SystemState) (endpointId tid : SeLe4n.ObjId) (tcb : TCB) (ep' : Endpoint)
     (hObjInv : st.objects.invExt)
@@ -2399,7 +2372,7 @@ theorem default_notificationWaiterConsistent :
     notificationWaiterConsistent (default : SystemState) := by
   have h : ∀ oid : SeLe4n.ObjId, (default : SystemState).objects[oid]? = none := by
     intro oid
-    simp only [RHTable_getElem?_eq_get?]; exact RHTable_get?_empty _ _
+    simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.getElem?_empty _ _ _
   refine ⟨fun oid ntfn hObj => ?_, fun tid tcb _ hObj _ => ?_, fun tid tcb _ hObj _ => ?_,
     fun oid _ _ _ hObj _ _ => ?_, fun tid tcb hObj _ => ?_⟩
   all_goals (rw [h] at hObj; exact absurd hObj (by simp))
@@ -4656,9 +4629,9 @@ theorem donationChainFrame_of_objects_insert
     by_cases hk : k = k0
     · subst hk
       rw [if_pos rfl]
-      exact RobinHood.RHTable.getElem?_insert_self st.objects k obj hInv
+      exact RobinHood.RHTable.get_after_insert_eq st.objects k obj hInv
     · rw [if_neg hk]
-      exact RobinHood.RHTable.getElem?_insert_ne st.objects k0 k obj
+      exact RobinHood.RHTable.get_after_insert_ne st.objects k0 k obj
         (by simpa using fun h => hk h.symm) hInv
   refine ⟨fun k => ?_, fun k => ?_, fun k r' hR hC => ?_⟩
   · show replyStackLinks? ((st.objects.insert k0 obj)[k]?) = _
@@ -8810,5 +8783,20 @@ theorem cleanupPreReceiveDonationChecked_never_errors_under_ipcInvariantFull
           (by rw [hBind]; rfl) hSc hScB
           (by rw [heldPopOuter?_of_donated (lookupTcb_some_objects st receiver recvTcb hLk) hBind]
               exact outerCallerAcceptable_self_of hOuter.1)
+
+/-- Local helper: the default system state's object store is empty (stated
+over a generic `ObjId` so the source carries no `tid`-keyed raw-lookup
+text). -/
+theorem default_objects_getElem_none (oid : SeLe4n.ObjId) :
+    (default : SystemState).objects[oid]? = none := by
+  simp only [RHTable_getElem?_eq_get?]
+  exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid
+
+/-- Local helper: `getTcb?` is `none` for every thread on the default
+state (the object store is empty). -/
+theorem default_getTcb?_none (tid : SeLe4n.ThreadId) :
+    (default : SystemState).getTcb? tid = none := by
+  unfold SystemState.getTcb?
+  rw [default_objects_getElem_none]
 
 end SeLe4n.Kernel

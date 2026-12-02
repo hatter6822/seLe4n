@@ -390,4 +390,58 @@ theorem dsbStForSharing_injective :
   intro d₁ d₂ h
   cases d₁ <;> cases d₂ <;> simp_all <;> decide
 
+/-- A Nodup list `l₁` contained in another list `l₂` has length at most
+`l₂.length` (the ticket and reader-writer locks' bounded-wait helper).
+
+This is a pigeonhole-style lemma — the Nodup-ness of `l₁` plus the
+membership relation `l₁ ⊆ l₂` bounds `l₁`'s length by `l₂`'s.
+Inductive proof: each element of `l₁` "consumes" one element of
+`l₂` (via `List.erase`), and the remaining `l₂.erase x` is one
+shorter. -/
+theorem nodup_subset_length_le {α : Type _} [DecidableEq α] :
+    ∀ (l₁ l₂ : List α), l₁.Nodup → (∀ x ∈ l₁, x ∈ l₂) →
+      l₁.length ≤ l₂.length := by
+  intro l₁
+  induction l₁ with
+  | nil => intros; simp
+  | cons x rest ih =>
+    intro l₂ h_nodup h_sub
+    rw [List.nodup_cons] at h_nodup
+    obtain ⟨h_x_not_in_rest, h_rest_nodup⟩ := h_nodup
+    have h_x_in_l₂ : x ∈ l₂ := h_sub x List.mem_cons_self
+    have h_rest_sub_erase : ∀ y ∈ rest, y ∈ l₂.erase x := by
+      intro y hy
+      have h_y_in_l₂ : y ∈ l₂ := h_sub y (List.mem_cons_of_mem _ hy)
+      have h_y_ne_x : y ≠ x := fun h_eq => h_x_not_in_rest (h_eq ▸ hy)
+      exact (List.mem_erase_of_ne h_y_ne_x).mpr h_y_in_l₂
+    have h_rest_bound := ih (l₂.erase x) h_rest_nodup h_rest_sub_erase
+    have h_erase_len : (l₂.erase x).length = l₂.length - 1 :=
+      List.length_erase_of_mem h_x_in_l₂
+    have h_l₂_pos : l₂.length ≥ 1 := List.length_pos_of_mem h_x_in_l₂
+    simp [List.length_cons]
+    omega
+
+/-- A Nodup list over `CoreId = Fin numCores` has length at most
+`numCores`.
+
+Pigeonhole instantiation of `nodup_subset_length_le` with
+`l₂ := List.finRange numCores`. -/
+theorem nodup_corelist_length_bound
+    (l : List CoreId) (h : l.Nodup) : l.length ≤ numCores := by
+  have h_sub : ∀ x ∈ l, x ∈ List.finRange numCores :=
+    fun x _ => List.mem_finRange x
+  have h_len_le : l.length ≤ (List.finRange numCores).length :=
+    nodup_subset_length_le l (List.finRange numCores) h h_sub
+  rw [List.length_finRange] at h_len_le
+  exact h_len_le
+
+/-- **Helper**: `UInt64` increment is `Nat` increment below the wrap
+boundary.  The side condition is stated over `UInt64.size` so callers
+discharge it from the lock protocol's invariant in the same form. -/
+theorem uInt64_add_one_toNat (x : UInt64) (h : x.toNat + 1 < UInt64.size) :
+    (x + 1).toNat = x.toNat + 1 := by
+  rw [UInt64.toNat_add]
+  have hOne : (1 : UInt64).toNat = 1 := by decide
+  rw [hOne, Nat.mod_eq_of_lt h]
+
 end SeLe4n.Kernel.Concurrency

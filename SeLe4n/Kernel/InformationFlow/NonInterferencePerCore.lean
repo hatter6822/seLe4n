@@ -305,25 +305,6 @@ theorem crossCoreNonInterference_of_state_frames (ctx : LabelingContext)
 -- §3  SM8.B.1 — `nonInterference_perCore` (the single-core surface, generalised)
 -- ============================================================================
 
-/-- SM8.B.1 (the reusable core): whole-projection preservation plus boot-core
-confinement gives per-core preservation on **every** core.
-
-Factored out of `nonInterference_perCore` because the same two premises are what
-the SM3 lock bracket (§6) and the release-grade dispatch bridge (§7) supply —
-neither of those is a `NonInterferenceStep`. -/
-theorem lowEquivalent_smp_of_projection_and_confinement (ctx : LabelingContext)
-    (observer : IfObserver) {st st' : SystemState}
-    (hProj : projectState ctx observer st' = projectState ctx observer st)
-    (hConfined : observableSlotsConfinedToCore st st' bootCoreId) :
-    lowEquivalent_smp ctx observer st' st := by
-  intro c
-  show projectStateOnCore ctx observer st' c = projectStateOnCore ctx observer st c
-  by_cases hc : c = bootCoreId
-  · cases hc
-    exact hProj
-  · exact crossCoreNonInterference ctx observer hc hConfined
-      (sharedViewUnchanged_of_globalProjection ctx observer hProj)
-
 /-- SM8.B.2: the shared half of a view is **core-independent**, so per-core
 projection equality at *any* single core already pins it.
 
@@ -412,7 +393,7 @@ theorem nonInterference_perCore (ctx : LabelingContext) (observer : IfObserver)
     (hStep : NonInterferenceStep ctx observer st st')
     (hConfined : observableSlotsConfinedToCore st st' bootCoreId) :
     lowEquivalent_smp ctx observer st' st :=
-  lowEquivalent_smp_of_projection_and_confinement ctx observer
+  lowEquivalent_smp_of_projection_and_confinement_eq_atCore ctx observer
     (step_preserves_projection ctx observer st st' hObjInv hIdxComplete hObjSetInv hBind hStep)
     hConfined
 
@@ -1429,7 +1410,7 @@ theorem cdtMove_confinedToCore (st : SystemState) (old new : SlotRef) (c₀ : Co
 theorem cspaceLookupSlot_confinedToCore (st st' : SystemState) (addr : CSpaceAddr)
     (cap : Capability) (c₀ : CoreId) (hStep : cspaceLookupSlot addr st = .ok (cap, st')) :
     observableSlotsConfinedToCore st st' c₀ :=
-  observableSlotsConfinedToCore_of_eq c₀ (cspaceLookupSlot_preserves_state st st' addr cap hStep)
+  observableSlotsConfinedToCore_of_eq c₀ (cspaceLookupSlot_state_eq st st' addr cap hStep)
 
 theorem cspaceInsertSlot_confinedToCore (st st' : SystemState) (dst : CSpaceAddr)
     (cap : Capability) (c₀ : CoreId) (hStep : cspaceInsertSlot dst cap st = .ok ((), st')) :
@@ -1478,7 +1459,7 @@ theorem cspaceMove_confinedToCore (st st' : SystemState) (src dst : CSpaceAddr) 
     | error e => simp [hL] at hStep
     | ok pair =>
       obtain ⟨cap, stL⟩ := pair
-      have hEqL : stL = st := cspaceLookupSlot_preserves_state st stL src cap hL
+      have hEqL : stL = st := cspaceLookupSlot_state_eq st stL src cap hL
       subst stL
       simp only [hL] at hStep
       cases hNN : cap.toNonNull? with
@@ -1513,7 +1494,7 @@ theorem cspaceMint_confinedToCore (st st' : SystemState) (src dst : CSpaceAddr)
   | error e => simp [hL] at hStep
   | ok pair =>
     obtain ⟨parent, stL⟩ := pair
-    have hEqL : stL = st := cspaceLookupSlot_preserves_state st stL src parent hL
+    have hEqL : stL = st := cspaceLookupSlot_state_eq st stL src parent hL
     subst stL
     simp only [hL] at hStep
     cases hNN : parent.toNonNull? with
@@ -1547,7 +1528,7 @@ theorem cspaceMutate_confinedToCore (st st' : SystemState) (addr : CSpaceAddr)
   | error e => simp [hL] at hStep
   | ok pair =>
     obtain ⟨cap, stL⟩ := pair
-    have hEqL : stL = st := cspaceLookupSlot_preserves_state st stL addr cap hL
+    have hEqL : stL = st := cspaceLookupSlot_state_eq st stL addr cap hL
     subst stL
     simp only [hL] at hStep
     split at hStep
@@ -2506,7 +2487,7 @@ theorem nonInterference_perCore_underLockSet {α : Type} (ctx : LabelingContext)
     (hActionConfined : observableSlotsConfinedToCore s.kernel (action s.kernel).1 bootCoreId) :
     lowEquivalent_smp ctx observer
       (SeLe4n.Kernel.Concurrency.withLockSet S core action s).1.kernel s.kernel :=
-  lowEquivalent_smp_of_projection_and_confinement ctx observer
+  lowEquivalent_smp_of_projection_and_confinement_eq_atCore ctx observer
     (withLockSet_preserves_projection ctx observer S core action s hActionProj)
     (withLockSet_confinedToCore S core action s bootCoreId hActionConfined)
 

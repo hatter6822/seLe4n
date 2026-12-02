@@ -345,12 +345,12 @@ theorem replyRecvTransferStoppedState_confinedToCores (epId : SeLe4n.ObjId)
     have hXc : observableSlotsConfinedToCores popped st1p [] :=
       observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
         (receiveTransferCaps_scheduler_eq hXo) (receiveTransferCaps_preserves_machine hXo)
-    simpa using observableSlotsConfinedToCores_trans hQ hXc
+    simpa using observableSlotsConfinedToCores.append hQ hXc
   have hInv1p : st1p.objects.invExt := receiveTransferCaps_objects_invExt hInvP hXo
   have hAnsConf := replyRecvAnswerCaller_confinedToCores a st1p prevCaller xs.capInfo
   have hInv1a := replyRecvAnswerCaller_preserves_objects_invExt a st1p prevCaller xs.capInfo
     hInv1p
-  have hPopAns := observableSlotsConfinedToCores_trans hPopConf hAnsConf
+  have hPopAns := observableSlotsConfinedToCores.append hPopConf hAnsConf
   simp only [List.nil_append] at hPopAns
   generalize replyRecvAnswerCaller a st1p prevCaller xs.capInfo = st1a at hAnsConf hInv1a hPopAns hB ⊢
   have hRetConf := receiveReturnSchedContext_confinedToCores true st1a tid
@@ -359,7 +359,7 @@ theorem replyRecvTransferStoppedState_confinedToCores (epId : SeLe4n.ObjId)
     (receiveReturnSchedContext true st1a tid) hInv1r
   have hInv2 := endpointReceiveDualWithCapsOnCore_preserves_objects_invExt epId tid (some rid)
     core _ hInv1r
-  have hRetRecv := observableSlotsConfinedToCores_trans hRetConf hRecvConf
+  have hRetRecv := observableSlotsConfinedToCores.append hRetConf hRecvConf
   simp only [List.nil_append] at hRetRecv
   generalize hV : endpointReceiveDualWithCapsOnCore epId tid (some rid) core
     (receiveReturnSchedContext true st1a tid) = V at hB hRetRecv hInv2 ⊢
@@ -368,8 +368,8 @@ theorem replyRecvTransferStoppedState_confinedToCores (epId : SeLe4n.ObjId)
   | error e2 =>
     cases hB
     dsimp only
-    exact observableSlotsConfinedToCores_trans hConfR (observableSlotsConfinedToCores_trans hPopAns
-      (observableSlotsConfinedToCores_trans hRetRecv
+    exact observableSlotsConfinedToCores.append hConfR (observableSlotsConfinedToCores.append hPopAns
+      (observableSlotsConfinedToCores.append hRetRecv
         (replyRecvNothingReceived_confinedToCores rs core ret? st2)))
   | ok v =>
   obtain ⟨next, summary, sgi'⟩ := v
@@ -393,9 +393,9 @@ theorem replyRecvTransferStoppedState_confinedToCores (epId : SeLe4n.ObjId)
         subst hS4
         simp only [replyRecvPostReceiveDonation, replyRecvRendezvousChainCores, hCall, if_true,
           hSpec, List.append_nil]
-        exact observableSlotsConfinedToCores_trans hConfR
-          (observableSlotsConfinedToCores_trans hPopAns
-          (observableSlotsConfinedToCores_trans hRetRecv
+        exact observableSlotsConfinedToCores.append hConfR
+          (observableSlotsConfinedToCores.append hPopAns
+          (observableSlotsConfinedToCores.append hRetRecv
             (replyRecvNothingReceived_confinedToCores rs core none s4)))
     · rw [if_neg hCall] at hB; cases hB
   | some p =>
@@ -420,10 +420,10 @@ theorem replyRecvTransferStoppedState_confinedToCores (epId : SeLe4n.ObjId)
         subst hS4
         simp only [replyRecvPostReceiveDonation, replyRecvRendezvousChainCores, hCall, if_true,
           hSpec, List.append_nil]
-        exact observableSlotsConfinedToCores_trans hConfR
-          (observableSlotsConfinedToCores_trans hPopAns
-          (observableSlotsConfinedToCores_trans hRetRecv
-            (observableSlotsConfinedToCores_trans
+        exact observableSlotsConfinedToCores.append hConfR
+          (observableSlotsConfinedToCores.append hPopAns
+          (observableSlotsConfinedToCores.append hRetRecv
+            (observableSlotsConfinedToCores.append
               (replyRecvHolderDeschedule_confinedToCores tid holder st2)
               (replyRecvNothingReceived_confinedToCores rs core (some (sc, holder)) _))))
     · rw [if_neg hCall] at hB; cases hB
@@ -689,14 +689,14 @@ theorem replyRecvTransferThenR_refused_confinedToCores
     have hXc : observableSlotsConfinedToCores popped st1p [] :=
       observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
         (receiveTransferCaps_scheduler_eq hXo) (receiveTransferCaps_preserves_machine hXo)
-    simpa using observableSlotsConfinedToCores_trans hQ hXc
+    simpa using observableSlotsConfinedToCores.append hQ hXc
   have hAnsConf := replyRecvAnswerCaller_confinedToCores a st1p prevCaller xs.capInfo
-  have hPopAns := observableSlotsConfinedToCores_trans hPopConf hAnsConf
+  have hPopAns := observableSlotsConfinedToCores.append hPopConf hAnsConf
   simp only [List.nil_append] at hPopAns
   obtain ⟨eR, hER⟩ := hEp _ (replyRecvReplyStep_cnodeSlotsKept (answer := a) hInv hR hPop hXo)
   rw [hER]
   dsimp only
-  exact observableSlotsConfinedToCores_trans hConfR (observableSlotsConfinedToCores_trans hPopAns
+  exact observableSlotsConfinedToCores.append hConfR (observableSlotsConfinedToCores.append hPopAns
     (replyRecvNothingReceived_confinedToCores rs core ret? _))
 
 /-- **A reply-receive whose receive is refused after its reply writes no

@@ -1251,23 +1251,6 @@ theorem notificationWaitOnCore_lockSet_correct
 -- §6  SM6.B.6 — Notification ↔ TCB binding under the lock-set (membership)
 -- ============================================================================
 
-/-- A **write**-mode `insertOrMerge` always leaves its key write-locked: on the
-fresh branch the `(l, .write)` pair is prepended; on the merge branch the
-existing entry is replaced by `(l, oldMode.lub .write) = (l, .write)` (write is
-the `AccessMode.lub` top).  So `(l, .write)` is a member of the result
-unconditionally — the structural fact behind "both ends of the signal binding are
-write-locked". -/
-theorem self_write_mem_insertOrMerge (S : LockSet) (l : LockKey) :
-    (l, AccessMode.write) ∈ (S.insertOrMerge l AccessMode.write).pairs := by
-  unfold LockSet.insertOrMerge
-  split
-  · rename_i hc
-    rw [LockSet.containsKey, List.any_eq_true] at hc
-    obtain ⟨p, hpmem, hpfst⟩ := hc
-    have hEq : p.fst = l := of_decide_eq_true hpfst
-    exact List.mem_map.mpr ⟨p, hpmem, by rw [if_pos hEq, AccessMode.lub_write_right]⟩
-  · exact List.mem_cons.mpr (Or.inl rfl)
-
 /-- WS-SM SM6.B.6 (binding under lock-set, notification end): the **notification
 write lock** — under which the signal mutates the notification's waiter list /
 pending badge — is a declared member of the `notificationSignal` lock-set
@@ -1353,7 +1336,7 @@ theorem lockSet_notificationSignal_bound_tcb_write_mem
   simp only [lockSetExtendOpt, Option.map_some]
   exact mem_write_lockSetExtendOpt _ _ _
     (mem_write_lockSetExtendOpt _ _ _
-      (self_write_mem_insertOrMerge _ (tcbLock bt)))
+      (LockSet.mem_insertOrMerge_write_self _ (tcbLock bt)))
 
 /-- WS-SM SM6.B/SM6.D (PR #822 Codex review): the bound-delivery **endpoint write
 lock** — under which `notificationSignalBoundOnCore` dequeues the bound TCB from its
@@ -1372,8 +1355,8 @@ theorem lockSet_notificationSignal_bound_endpoint_write_mem
   simp only [lockSetExtendOpt, Option.map_some]
   refine mem_write_lockSetExtendOpt _ _ _
     (mem_write_lockSetExtendOpt _ _ _ ?_)
-  refine mem_insertOrMerge_of_mem_of_ne _ _ _ _ ?_ ?_
-  · exact self_write_mem_insertOrMerge _ (endpointLock ep)
+  refine LockSet.mem_insertOrMerge_of_mem_of_ne _ _ _ _ ?_ ?_
+  · exact LockSet.mem_insertOrMerge_write_self _ (endpointLock ep)
   · show endpointLock ep ≠ tcbLock bt
     intro h; simp [endpointLock, tcbLock] at h
 
@@ -1404,11 +1387,11 @@ theorem lockSet_notificationSignalOnCore_splice_prev_write_mem
   unfold lockSet_notificationSignal
   simp only [lockSetExtendOpt, hPrev, Option.map_some]
   cases tcb.queueNext with
-  | none => simp only [Option.map_none]; exact self_write_mem_insertOrMerge _ (tcbLock prevTid)
+  | none => simp only [Option.map_none]; exact LockSet.mem_insertOrMerge_write_self _ (tcbLock prevTid)
   | some nx =>
       simp only [Option.map_some]
       exact LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
-        (self_write_mem_insertOrMerge _ (tcbLock prevTid))
+        (LockSet.mem_insertOrMerge_write_self _ (tcbLock prevTid))
 
 /-- **WS-OD OD3.10**: and the successor. -/
 theorem lockSet_notificationSignalOnCore_splice_next_write_mem
@@ -1426,7 +1409,7 @@ theorem lockSet_notificationSignalOnCore_splice_next_write_mem
   rw [notificationSignalSpliceNeighbors?_of_target st notificationId t epId tcb hTarget hTcb]
   unfold lockSet_notificationSignal
   simp only [lockSetExtendOpt, hNext, Option.map_some]
-  exact self_write_mem_insertOrMerge _ (tcbLock nextTid)
+  exact LockSet.mem_insertOrMerge_write_self _ (tcbLock nextTid)
 
 /-- WS-ZA ZA4.4: a signal that wakes the head of the wait queue declares the
 TCB write lock of the head's successor, whose predecessor link the wake clears
@@ -1444,7 +1427,7 @@ theorem lockSet_notificationSignalOnCore_successor_write_mem
   rw [notificationSignalSpliceNeighbors?_of_no_target st notificationId hNone, hSucc]
   unfold lockSet_notificationSignal
   simp only [lockSetExtendOpt, Option.map_some, Option.map_none]
-  exact self_write_mem_insertOrMerge _ (tcbLock succ)
+  exact LockSet.mem_insertOrMerge_write_self _ (tcbLock succ)
 
 -- ============================================================================
 -- §7  SM6.B.5 — Per-core consistency of the signal wake

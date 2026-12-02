@@ -63,7 +63,7 @@ open SeLe4n.Model
 #check @chargeBudget_tick_refillTotal
 #check @maxPreemptionInterval
 #check @maxPreemptionInterval_pos
-#check @budget_always_available_unbound
+#check @SeLe4n.Kernel.hasSufficientBudget_unbound
 #check @budget_available_when_positive
 
 -- ============================================================================
@@ -73,7 +73,7 @@ open SeLe4n.Model
 #check @refillBudgetCheck_schedules_used_one_period_on
 #check @releaseReadyHead_budget_ge
 #check @chargeBudget_head_le_refillTotal
-#check @replenishQueue_insert_sorted
+#check @SeLe4n.Kernel.insert_preserves_sorted
 #check @replenishment_within_period
 #check @scheduleUsed_bounded
 
@@ -81,7 +81,7 @@ open SeLe4n.Model
 -- Surface anchor: Yield/FIFO theorems
 -- ============================================================================
 
-#check @rotateToBack_preserves_contains
+#check @SeLe4n.Kernel.RunQueue.contains_rotateToBack
 #check @yield_preserves_membership
 #check @fifoProgressBound
 #check @fifoProgressBound_mono
@@ -112,7 +112,7 @@ open SeLe4n.Model
 #check @maxDomainLength
 #check @maxDomainLength_ge_each
 #check @domainRotationTotal_le_bound
-#check @switchDomain_index_advances
+#check @SeLe4n.Kernel.switchDomain_index_in_bounds
 
 -- ============================================================================
 -- Surface anchor: WCRT theorem (the crown jewel)
@@ -145,7 +145,7 @@ open SeLe4n.Model
 #check @WCRTHypotheses.toOnCore
 #check @wcrtBound_unfold_onCore
 #check @bounded_scheduling_latency_exists_onCore
-#check @bounded_scheduling_latency_exists_of_onCore
+#check @bounded_scheduling_latency_exists
 #check @eventuallyExits_of_exit_indexOnCore
 #check @CanonicalDeploymentProgressOnCore
 #check @rpi5_canonicalConfig_eventuallyExitsOnCore
@@ -188,14 +188,14 @@ open SeLe4n.Model
 #check @SeLe4n.Kernel.Lifecycle.Suspend.restoreToReady_invExt
 #check @SeLe4n.Kernel.Lifecycle.Suspend.restoreToReady_blockingServer_subgraph
 #check @SeLe4n.Kernel.Lifecycle.Suspend.restoreToReady_preserves_blockingAcyclic
-#check @SeLe4n.Kernel.Lifecycle.Suspend.ensureRunnable_objectIndex_eq
+#check @SeLe4n.Kernel.ensureRunnable_objectIndex
 #check @SeLe4n.Kernel.Lifecycle.Suspend.ensureRunnable_blockingServer_eq
 #check @SeLe4n.Kernel.Lifecycle.Suspend.ensureRunnable_preserves_computeMaxWaiterPriority
 #check @SeLe4n.Kernel.Lifecycle.Suspend.resumeThread_postState_shape
 #check @SeLe4n.Kernel.Lifecycle.Suspend.resumeThread_preserves_blockingAcyclic
 #check @SeLe4n.Kernel.Lifecycle.Suspend.resumeThread_pipBoost_consistent_with_blocking_graph
 -- Phase Q2.A deferred completion: schedule frame lemmas
-#check @SeLe4n.Kernel.Lifecycle.Suspend.restoreIncomingContext_objects_eq
+#check @SeLe4n.Kernel.restoreIncomingContext_objects
 #check @SeLe4n.Kernel.Lifecycle.Suspend.restoreIncomingContext_objectIndex_eq
 #check @SeLe4n.Kernel.Lifecycle.Suspend.saveOutgoingContext_lookup_equiv
 #check @SeLe4n.Kernel.Lifecycle.Suspend.saveOutgoingContext_getSchedContext?_eq
@@ -210,8 +210,8 @@ open SeLe4n.Model
 #check @SeLe4n.Kernel.PriorityInheritance.blockingChain_subgraph_prefix
 #check @SeLe4n.Kernel.PriorityInheritance.computeMaxWaiterPriority_frame
 #check @SeLe4n.Kernel.PriorityInheritance.waitersOf_frame
-#check @SeLe4n.Kernel.PriorityInheritance.effectiveSchedParams_frame
-#check @SeLe4n.Kernel.PriorityInheritance.effectiveSchedParams_frame_per_field
+#check @SeLe4n.Kernel.effectiveSchedParams_of_objectsAgreeOffRunLinks
+#check @SeLe4n.Kernel.effectiveSchedParams_of_objectsAgreeOffRunLinks
 #check @SeLe4n.Kernel.PriorityInheritance.getSchedContext?_frame
 -- R5.C (DEEP-SCH-02): total effectiveSchedParams.
 -- R5.C.1 full deprecation: the partial `effectivePriority` + bridge witness

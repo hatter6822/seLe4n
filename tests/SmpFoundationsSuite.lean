@@ -116,7 +116,7 @@ open SeLe4n.Platform.RPi5
 #check @SeLe4n.Kernel.Architecture.assumptionInventory_count
 #check @SeLe4n.Kernel.Architecture.archAssumptionConsumer
 #check @SeLe4n.Kernel.Architecture.archAssumptionConsumer_distinct_6
-#check @SeLe4n.Kernel.Architecture.architecture_assumptions_index_total_6
+#check @SeLe4n.Kernel.Architecture.architecture_assumptions_index
 
 /-! ## SM0.C/SM0.D — AN12-B inventory hardening -/
 #check @SeLe4n.Kernel.Concurrency.smpLatentInventory_count

@@ -54,7 +54,7 @@ theorem scheduleEffectiveOnCore_activeDomainOnCore (st : SystemState) (c : CoreI
       simp only [Except.ok.injEq] at hStep; subst hStep
       rw [SystemState.clearReschedulePendingOnCore_scheduler,
         SchedulerState.clearReschedulePendingOnCore_activeDomainOnCore,
-        idleFallbackOnCore_activeDomainOnCore, saveOutgoingContextOnCore_scheduler_eq]
+        idleFallbackOnCore_activeDomainOnCore, saveOutgoingContextOnCore_scheduler]
     | some tid =>
       cases hTcb : st.getTcb? tid with
       | none => simp [hTcb] at hStep
@@ -67,7 +67,7 @@ theorem scheduleEffectiveOnCore_activeDomainOnCore (st : SystemState) (c : CoreI
             SchedulerState.setCurrentOnCore_activeDomainOnCore, restoreIncomingContextOnCore_scheduler, SystemState.runRemoveOnCore_scheduler,
       SchedulerState.setRunQueueEndsOnCore_activeDomainOnCore,
             SchedulerState.setRunQueueOnCore_activeDomainOnCore]
-          rw [saveOutgoingContextOnCore_scheduler_eq]
+          rw [saveOutgoingContextOnCore_scheduler]
         · simp at hStep
 
 /-- WS-SM SM5.G.2 helper: the idle fallback frames every core's schedule index. -/
@@ -98,7 +98,7 @@ theorem scheduleEffectiveOnCore_domainScheduleIndexOnCore (st : SystemState) (c 
       simp only [Except.ok.injEq] at hStep; subst hStep
       rw [SystemState.clearReschedulePendingOnCore_scheduler,
         SchedulerState.clearReschedulePendingOnCore_domainScheduleIndexOnCore,
-        idleFallbackOnCore_domainScheduleIndexOnCore, saveOutgoingContextOnCore_scheduler_eq]
+        idleFallbackOnCore_domainScheduleIndexOnCore, saveOutgoingContextOnCore_scheduler]
     | some tid =>
       cases hTcb : st.getTcb? tid with
       | none => simp [hTcb] at hStep
@@ -111,7 +111,7 @@ theorem scheduleEffectiveOnCore_domainScheduleIndexOnCore (st : SystemState) (c 
             SchedulerState.setCurrentOnCore_domainScheduleIndexOnCore, restoreIncomingContextOnCore_scheduler, SystemState.runRemoveOnCore_scheduler,
       SchedulerState.setRunQueueEndsOnCore_domainScheduleIndexOnCore,
             SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore]
-          rw [saveOutgoingContextOnCore_scheduler_eq]
+          rw [saveOutgoingContextOnCore_scheduler]
         · simp at hStep
 
 /-- The idle fallback frames every core's domain time. -/
@@ -140,7 +140,7 @@ theorem scheduleEffectiveOnCore_domainTimeRemainingOnCore (st : SystemState) (c 
       simp only [Except.ok.injEq] at hStep; subst hStep
       rw [SystemState.clearReschedulePendingOnCore_scheduler,
         SchedulerState.clearReschedulePendingOnCore_domainTimeRemainingOnCore,
-        idleFallbackOnCore_domainTimeRemainingOnCore, saveOutgoingContextOnCore_scheduler_eq]
+        idleFallbackOnCore_domainTimeRemainingOnCore, saveOutgoingContextOnCore_scheduler]
     | some tid =>
       cases hTcb : st.getTcb? tid with
       | none => simp [hTcb] at hStep
@@ -154,13 +154,13 @@ theorem scheduleEffectiveOnCore_domainTimeRemainingOnCore (st : SystemState) (c 
             restoreIncomingContextOnCore_scheduler, SystemState.runRemoveOnCore_scheduler,
       SchedulerState.setRunQueueEndsOnCore_domainTimeRemainingOnCore,
             SchedulerState.setRunQueueOnCore_domainTimeRemainingOnCore]
-          rw [saveOutgoingContextOnCore_scheduler_eq]
+          rw [saveOutgoingContextOnCore_scheduler]
         · simp at hStep
 
 /-- WS-SM SM5.I (register-bank sibling frame): the idle fallback on core `c` leaves
 every *sibling* core's register bank untouched — both arms write at most core
 `c`'s bank (`dispatchIdle`'s restore) or nothing (`current = none`). -/
-theorem idleFallbackOnCore_machine_regsOnCore_ne (st : SystemState) (c c' : CoreId)
+@[simp] theorem idleFallbackOnCore_machine_regsOnCore_ne (st : SystemState) (c c' : CoreId)
     (h : c ≠ c') :
     (idleFallbackOnCore st c).machine.regsOnCore c' = st.machine.regsOnCore c' := by
   unfold idleFallbackOnCore

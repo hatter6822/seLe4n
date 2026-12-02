@@ -265,7 +265,7 @@ theorem unbindSchedContextNotification_objects_back (st : SystemState)
         rw [SystemState.updateSchedContext_eq_of_some hG] at h
         have e : (st.objects.insert s.toObjId (.schedContext { sc with notificationCode := 0 }))[s.toObjId]? =
             some (.schedContext { sc with notificationCode := 0 }) :=
-          RobinHood.RHTable.getElem?_insert_self _ _ _ hInv
+          RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
         dsimp only at h
         rw [e] at h
         cases h
@@ -291,7 +291,7 @@ theorem unbindSchedContextNotification_objects_back (st : SystemState)
       have e2 : (s1.objects.insert n
           (KernelObject.notification { ntfn with schedContextCode := 0 }))[n]? =
           some (KernelObject.notification { ntfn with schedContextCode := 0 }) :=
-        RobinHood.RHTable.getElem?_insert_self _ _ _ hInv1
+        RobinHood.RHTable.get_after_insert_eq _ _ _ hInv1
       rw [e2] at h
       cases h
       obtain ⟨o0, h0, r | ⟨sc, -, r⟩⟩ := hSc _ hN
@@ -299,7 +299,7 @@ theorem unbindSchedContextNotification_objects_back (st : SystemState)
       · cases r
     · have e2 : (s1.objects.insert n
           (KernelObject.notification { ntfn with schedContextCode := 0 }))[k]? = s1.objects[k]? :=
-        RobinHood.RHTable.getElem?_insert_ne _ _ _ _ (fun h => hk (eq_of_beq h)) hInv1
+        RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun h => hk (eq_of_beq h)) hInv1
       rw [e2] at h
       obtain ⟨o0, h0, r | r⟩ := hSc o h
       · exact ⟨o0, h0, Or.inl r⟩
@@ -315,7 +315,7 @@ theorem unbindSchedContextNotification_preserves_objects_invExt (st : SystemStat
   rcases unbindSchedContextNotification_shape st s hInv with h | ⟨_, _, h | ⟨n, ntfn, _, h⟩⟩
   · rw [h]; exact hInv
   · rw [h]; exact h1
-  · rw [h]; exact RHTable_insert_preserves_invExt _ _ _ h1
+  · rw [h]; exact RobinHood.RHTable.insert_preserves_invExt _ _ _ h1
 
 /-- The notification unbind read from the context's end writes the object
 store alone. -/

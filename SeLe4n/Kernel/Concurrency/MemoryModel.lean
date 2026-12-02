@@ -909,15 +909,6 @@ theorem MemoryTrace.wellFormed.pairwise {t : MemoryTrace}
       (fun e₁ e₂ => e₁.core = e₂.core → e₁.seqNum ≤ e₂.seqNum)
       t.events := h_wf.2
 
-/-- Surface anchor: positional ordering between two `happensBefore`-
-related events strictly increases.  Convenience form of
-`happensBefore_strict_positional` for downstream consumers that
-prefer the named theorem over the inductive proof. -/
-theorem happensBefore_eventPos_lt {t : MemoryTrace} (h_wf : t.wellFormed)
-    {e₁ e₂ : MemoryEvent} (h : happensBefore t e₁ e₂) :
-    t.eventPos e₁ < t.eventPos e₂ :=
-  happensBefore_strict_positional h_wf h
-
 /-- Surface anchor: positional ordering implies trace membership
 through `happensBefore_in_trace` plus `eventPos_lt_length`.
 Convenience form for SM2.B/C proofs that need both facts at once.

@@ -264,7 +264,7 @@ theorem endpointCall_preserves_schedulerInvariantBundle
                   simp [currentThreadValid, hCurr] at hCTV; exact hCTV
                 rcases hCTV' with ⟨tcbX, hTcbX⟩
                 obtain ⟨tcb1, hTcb1⟩ := endpointQueuePopHead_tcb_forward endpointId true st pair.2.2 pair.1 x.toObjId tcbX hObjInv hPop hTcbX
-                have hNeCaller : x.toObjId ≠ caller.toObjId := fun h => hEq' (threadId_toObjId_injective h)
+                have hNeCaller : x.toObjId ≠ caller.toObjId := fun h => hEq' ((@ThreadId.toObjId_injective _ _) h)
                 have hTcb2 : ∃ tcb2, st2.objects[x.toObjId]? = some (.tcb tcb2) := by
                   by_cases hNeTid : x.toObjId = pair.1.toObjId
                   · have hTargetTcb : ∃ t, pair.2.2.objects[pair.1.toObjId]? = some (.tcb t) := hNeTid ▸ ⟨tcb1, hTcb1⟩
@@ -383,7 +383,7 @@ theorem endpointCall_preserves_schedulerInvariantBundle
                     simp [currentThreadValid, hCurr] at hCTV; exact hCTV
                   rcases hCTV' with ⟨tcbX, hTcbX⟩
                   obtain ⟨tcb1, hTcb1⟩ := endpointQueueEnqueue_tcb_forward endpointId false caller st st1 x.toObjId tcbX hObjInv hEnq hTcbX
-                  have hNeTid : x.toObjId ≠ caller.toObjId := fun h => hEq' (threadId_toObjId_injective h)
+                  have hNeTid : x.toObjId ≠ caller.toObjId := fun h => hEq' ((@ThreadId.toObjId_injective _ _) h)
                   exact ⟨tcb1, (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 caller (.blockedOnCall endpointId) none x.toObjId hNeTid hObjInv1 hMsg) ▸ hTcb1⟩
 
 /-- WS-F1/TPI-D09: endpointCall preserves ipcSchedulerContractPredicates. -/
@@ -497,7 +497,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNeCaller : tid = caller
                 · subst hNeCaller; exact absurd hRun' (removeRunnable_not_mem_self st4 _)
-                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller (threadId_toObjId_injective h)
+                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller ((@ThreadId.toObjId_injective _ _) h)
                   rw [storeTcbIpcStateAndMessage_preserves_objects_ne _ st4 caller _ none tid.toObjId hNeCallerObjId hObjInvEns hIpc] at hTcb'
                   run_links_back (ensureRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                   by_cases hNeRecv : tid.toObjId = pair.1.toObjId
@@ -514,7 +514,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNeCaller : tid = caller
                 · subst hNeCaller; exact removeRunnable_not_mem_self st4 _
-                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller (threadId_toObjId_injective h)
+                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller ((@ThreadId.toObjId_injective _ _) h)
                   rw [storeTcbIpcStateAndMessage_preserves_objects_ne _ st4 caller _ none tid.toObjId hNeCallerObjId hObjInvEns hIpc] at hTcb'
                   run_links_back (ensureRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                   by_cases hNeRecv : tid.toObjId = pair.1.toObjId
@@ -533,7 +533,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNeCaller : tid = caller
                 · subst hNeCaller; exact removeRunnable_not_mem_self st4 _
-                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller (threadId_toObjId_injective h)
+                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller ((@ThreadId.toObjId_injective _ _) h)
                   rw [storeTcbIpcStateAndMessage_preserves_objects_ne _ st4 caller _ none tid.toObjId hNeCallerObjId hObjInvEns hIpc] at hTcb'
                   run_links_back (ensureRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                   by_cases hNeRecv : tid.toObjId = pair.1.toObjId
@@ -552,7 +552,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNeCaller : tid = caller
                 · subst hNeCaller; exact removeRunnable_not_mem_self st4 _
-                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller (threadId_toObjId_injective h)
+                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller ((@ThreadId.toObjId_injective _ _) h)
                   rw [storeTcbIpcStateAndMessage_preserves_objects_ne _ st4 caller _ none tid.toObjId hNeCallerObjId hObjInvEns hIpc] at hTcb'
                   run_links_back (ensureRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                   by_cases hNeRecv : tid.toObjId = pair.1.toObjId
@@ -571,7 +571,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNeCaller : tid = caller
                 · subst hNeCaller; exact removeRunnable_not_mem_self st4 _
-                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller (threadId_toObjId_injective h)
+                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller ((@ThreadId.toObjId_injective _ _) h)
                   rw [storeTcbIpcStateAndMessage_preserves_objects_ne _ st4 caller _ none tid.toObjId hNeCallerObjId hObjInvEns hIpc] at hTcb'
                   run_links_back (ensureRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                   by_cases hNeRecv : tid.toObjId = pair.1.toObjId
@@ -590,7 +590,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
                 run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                 by_cases hNeCaller : tid = caller
                 · subst hNeCaller; exact removeRunnable_not_mem_self st4 _
-                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller (threadId_toObjId_injective h)
+                · have hNeCallerObjId : tid.toObjId ≠ caller.toObjId := fun h => hNeCaller ((@ThreadId.toObjId_injective _ _) h)
                   rw [storeTcbIpcStateAndMessage_preserves_objects_ne _ st4 caller _ none tid.toObjId hNeCallerObjId hObjInvEns hIpc] at hTcb'
                   run_links_back (ensureRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
                   by_cases hNeRecv : tid.toObjId = pair.1.toObjId
@@ -628,7 +628,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = caller
               · subst hNe; exact absurd hRun' (removeRunnable_not_mem_self st2 _)
-              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 caller _ none tid.toObjId hNeObjId hObjInvEnq hMsg).symm.trans hTcb'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 caller tid).mp hRun'
                 exact hReady' tid tcb' hTcbPre (show tid ∈ st1.scheduler.runnable by rwa [← hSchedMsg])
@@ -636,7 +636,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = caller
               · subst hNe; exact removeRunnable_not_mem_self st2 _
-              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 caller _ none tid.toObjId hNeObjId hObjInvEnq hMsg).symm.trans hTcb'
                 intro hRun'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 caller tid).mp hRun'
@@ -645,7 +645,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = caller
               · subst hNe; exact removeRunnable_not_mem_self st2 _
-              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 caller _ none tid.toObjId hNeObjId hObjInvEnq hMsg).symm.trans hTcb'
                 intro hRun'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 caller tid).mp hRun'
@@ -654,7 +654,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = caller
               · subst hNe; exact removeRunnable_not_mem_self st2 _
-              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 caller _ none tid.toObjId hNeObjId hObjInvEnq hMsg).symm.trans hTcb'
                 intro hRun'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 caller tid).mp hRun'
@@ -663,7 +663,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = caller
               · subst hNe; exact removeRunnable_not_mem_self st2 _
-              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 caller _ none tid.toObjId hNeObjId hObjInvEnq hMsg).symm.trans hTcb'
                 intro hRun'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 caller tid).mp hRun'
@@ -673,7 +673,7 @@ theorem endpointCall_preserves_ipcSchedulerContractPredicates
               run_links_back (removeRunnable_objectsAgreeOffRunLinks _ _) at tcb' hTcb'
               by_cases hNe : tid = caller
               · subst hNe; exact removeRunnable_not_mem_self st2 _
-              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe (threadId_toObjId_injective h)
+              · have hNeObjId : tid.toObjId ≠ caller.toObjId := fun h => hNe ((@ThreadId.toObjId_injective _ _) h)
                 have hTcbPre := (storeTcbIpcStateAndMessage_preserves_objects_ne st1 st2 caller _ none tid.toObjId hNeObjId hObjInvEnq hMsg).symm.trans hTcb'
                 intro hRun'
                 have ⟨hRunSt2, _⟩ := (removeRunnable_runnable_mem st2 caller tid).mp hRun'

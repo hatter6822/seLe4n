@@ -133,7 +133,7 @@ theorem setLink_invExtK {links : RHTable ThreadId RunQueueLink} (h : links.invEx
   unfold setLink
   split
   · exact ⟨RHTable.mapValueAt_invExt _ _ _ h.1, h.2.1, h.2.2⟩
-  · exact RHTable_insert_preserves_invExtK _ _ _ h
+  · exact RHTable.insert_preserves_invExtK _ _ _ h
 
 /-- The forward links of a links table. -/
 @[inline] def nextOf (links : RHTable ThreadId RunQueueLink) (t : ThreadId) : Nat :=
@@ -239,7 +239,7 @@ namespace RunQueue
 theorem layout_empty_tables :
     Layout (RHTable.empty 16 (by omega)) bucketTableEmpty 0 0 0 0 [] := by
   have hl : ∀ t, linkOf (RHTable.empty 16 (by omega) : RHTable ThreadId RunQueueLink) t = {} := by
-    intro t; unfold linkOf; rw [RHTable_get?_empty]; rfl
+    intro t; unfold linkOf; rw [RHTable.getElem?_empty]; rfl
   have he : ∀ p, endsOf bucketTableEmpty p = {} := by
     intro p; unfold endsOf bucketTableEmpty
     rw [Array.getD_eq_getD_getElem?, Array.getElem?_replicate]; split <;> rfl
@@ -1626,9 +1626,6 @@ theorem toList_rotateToBack_nodup (rq : RunQueue) (tid : ThreadId)
 theorem remove_toList_of_not_mem (rq : RunQueue) (tid : ThreadId) (h : tid ∉ rq) :
     (rq.remove tid).toList = rq.toList := by rw [remove_of_not_mem rq tid h]
 
-theorem rotateToBack_mem_iff (rq : RunQueue) (tid t : ThreadId) :
-    t ∈ rq.rotateToBack tid ↔ t ∈ rq := mem_rotateToBack rq tid t
-
 /-- WS-H6: a thread in the max-priority bucket is a member of the run queue. -/
 theorem maxPriorityBucket_subset (rq : RunQueue) (t : ThreadId)
     (ht : t ∈ rq.maxPriorityBucket) : t ∈ rq := by
@@ -1709,7 +1706,7 @@ theorem foldl_insert_invExtK {α β : Type} [BEq α] [Hashable α] [LawfulBEq α
     ∀ (l : List ThreadId) (acc : RHTable α β), acc.invExtK →
       (l.foldl (fun t tid => t.insert (f t tid).1 (f t tid).2) acc).invExtK
   | [], _, h => h
-  | _ :: r, _, h => foldl_insert_invExtK f r _ (RHTable_insert_preserves_invExtK _ _ _ h)
+  | _ :: r, _, h => foldl_insert_invExtK f r _ (RHTable.insert_preserves_invExtK _ _ _ h)
 
 theorem threadPriorityTable_invExtK (rq : RunQueue) : rq.threadPriorityTable.invExtK :=
   show (threadPriorityTableOf _ _).invExtK from foldl_insert_invExtK (fun _ tid => (tid, (linkOf rq.links tid).prio)) _ _
@@ -1728,7 +1725,7 @@ theorem foldl_insert_get_key {β : Type} (g : ThreadId → β) (x : ThreadId) :
         if x ∈ l then some (g x) else acc.get? x
   | [], _, _ => by simp
   | y :: r, acc, h => by
-    rw [List.foldl_cons, foldl_insert_get_key g x r _ (RHTable_insert_preserves_invExtK _ _ _ h),
+    rw [List.foldl_cons, foldl_insert_get_key g x r _ (RHTable.insert_preserves_invExtK _ _ _ h),
       RHTable_getElem?_insert _ _ _ h.1]
     by_cases hx : x ∈ r
     · simp [hx]
@@ -1740,7 +1737,7 @@ theorem threadPriorityTable_get? (rq : RunQueue) (tid : ThreadId) :
     rq.threadPriorityTable.get? tid = rq.priorityOf tid := by
   unfold threadPriorityTable threadPriorityTableOf
   rw [foldl_insert_get_key (fun tid => (linkOf rq.links tid).prio) tid _ _
-    (RHTable.empty_invExtK 16 (by omega)), RHTable_get?_empty]
+    (RHTable.empty_invExtK 16 (by omega)), RHTable.getElem?_empty]
   unfold priorityOf
   by_cases h : rq.contains tid
   · simp [h, (rq.mem_toList_iff_mem tid).mpr h]
@@ -1750,7 +1747,7 @@ theorem membershipTable_get? (rq : RunQueue) (tid : ThreadId) :
     rq.membershipTable.get? tid = if rq.contains tid then some () else none := by
   unfold membershipTable membershipTableOf
   rw [foldl_insert_get_key (fun _ => ()) tid _ _ (RHTable.empty_invExtK 16 (by omega)),
-    RHTable_get?_empty]
+    RHTable.getElem?_empty]
   by_cases h : rq.contains tid
   · simp [h, (rq.mem_toList_iff_mem tid).mpr h]
   · simp [h, show tid ∉ rq.toList from fun h' => h ((rq.mem_toList_iff_mem tid).mp h')]
@@ -1768,14 +1765,14 @@ theorem byPriorityTable_get? (rq : RunQueue) (p : Priority) :
     | nil => intro acc _; simp
     | cons y r ih =>
       intro acc h
-      rw [List.foldl_cons, ih _ (RHTable_insert_preserves_invExtK _ _ _ h)]
+      rw [List.foldl_cons, ih _ (RHTable.insert_preserves_invExtK _ _ _ h)]
       rw [RHTable_getElem?_insert _ _ _ h.1]
       by_cases e : (linkOf rq.links y).prio = p
       · subst e; simp
       · have e' : ((linkOf rq.links y).prio == p) = false := by simp [e]
         simp only [e', List.filter_cons, Bool.false_eq_true, ↓reduceIte]
   unfold byPriorityTable byPriorityTableOf
-  rw [key _ _ (RHTable.empty_invExtK 16 (by omega)), RHTable_get?_empty, atPriority_eq]
+  rw [key _ _ (RHTable.empty_invExtK 16 (by omega)), RHTable.getElem?_empty, atPriority_eq]
   split <;> simp
 
 -- ============================================================================

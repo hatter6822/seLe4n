@@ -91,7 +91,7 @@ theorem endpointCallWithCapsOnCore_confinedToCores (endpointId : SeLe4n.ObjId)
       (endpointCallWithCapsOnCore endpointId caller payload
         executingCore st).1
       (endpointCallWriteSet st endpointId executingCore) := by
-  have h := observableSlotsConfinedToCores_trans
+  have h := observableSlotsConfinedToCores.append
     (endpointCallOnCore_confinedToCores endpointId caller payload executingCore st hObjInv)
     (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
       (endpointCallWithCapsOnCore_scheduler_eq endpointId caller payload
@@ -283,9 +283,9 @@ theorem applyReplyDonationOnCore_confinedToCores (st st' : SystemState)
       rw [placedCoreOf?_congr_of_scheduler_eq _ hRetSched
         (returnDonatedSchedContext_runCoresAgree st stRet _ _ _ hObjInv _ hRet)]
     rw [hEq, hList, ← hCores]
-    exact observableSlotsConfinedToCores_trans
+    exact observableSlotsConfinedToCores.append
       (by
-        simpa using observableSlotsConfinedToCores_trans
+        simpa using observableSlotsConfinedToCores.append
           (observableSlotsConfinedToCores_nil_of_scheduler_regs_eq hRetSched
             (fun _ => by rw [returnDonatedSchedContext_machine_eq st stRet _ _ _ n hRet]))
           (settleReturnedContext_confinedToCores stRet ownerHome scId))
@@ -582,7 +582,7 @@ theorem endpointReplyCrossCoreDispatch_confinedToCores (replier target : SeLe4n.
               cases hR0 : applyReplyDonationOnCore st1 rid targetV (determineTargetCore st1 target)
               · rw [hDon, hR0] at hB; cases hB
               simp only []
-              exact observableSlotsConfinedToCores_trans hReply
+              exact observableSlotsConfinedToCores.append hReply
                 (applyReplyDonationOnCore_confinedToCores st1 st2 rid targetV
                   (determineTargetCore st1 target)
                   (by
@@ -598,7 +598,7 @@ theorem endpointReplyCrossCoreDispatch_confinedToCores (replier target : SeLe4n.
           cases hRid : answeredReplyObject? st target with
           | none =>
             simp only []
-            exact observableSlotsConfinedToCores_trans hReply
+            exact observableSlotsConfinedToCores.append hReply
               (propagatePipChainCrossCore_confinedToCores executingCore
                 st1.objects.size st1 expected)
           | some rid =>
@@ -625,8 +625,8 @@ theorem endpointReplyCrossCoreDispatch_confinedToCores (replier target : SeLe4n.
                 -- The declared chain walk is read at the plain return's state; the
                 -- keep return's names the same cores (§5b-bis).
                 rw [applyReplyDonationOnCore_keep_pipChainWriteSet hInv1 hDon hR0]
-                exact observableSlotsConfinedToCores_trans
-                  (observableSlotsConfinedToCores_trans hReply
+                exact observableSlotsConfinedToCores.append
+                  (observableSlotsConfinedToCores.append hReply
                     (applyReplyDonationOnCore_confinedToCores st1 st2 rid targetV
                       (determineTargetCore st1 target) hInv1 hDon))
                   (propagatePipChainCrossCore_confinedToCores executingCore
@@ -685,7 +685,7 @@ theorem faultAbandonOnCore_confinedToCores (st : SystemState) (tid : SeLe4n.Thre
     (cc : CoreId) :
     observableSlotsConfinedToCores st (faultAbandonOnCore st tid cc) [cc] :=
   observableSlotsConfinedToCores_mono (fun _ hm => by simpa using hm)
-    (observableSlotsConfinedToCores_trans
+    (observableSlotsConfinedToCores.append
       (removeRunnableOnCore_confinedToCores st tid cc)
       (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
         (faultAbandonOnCore_scheduler_eq st tid cc)
@@ -747,7 +747,7 @@ theorem faultReplyOnCore_confinedToCores (replier faulted : SeLe4n.ThreadId)
           -- The outcome's core is read at the plain dispatch's state; the keep
           -- dispatch's is that one or a core the dispatch's own set names (§5b-bis).
           refine observableSlotsConfinedToCores_mono (fun x hx => ?_)
-            (observableSlotsConfinedToCores_trans hDispatch
+            (observableSlotsConfinedToCores.append hDispatch
               (faultReplyApplyOnCore_confinedToCores stDisp faulted
                 (Architecture.decodeFaultReply tf.fault tf.context mi regs)))
           rcases List.mem_append.mp hx with hx | hx
@@ -817,14 +817,14 @@ theorem replyTransferOnCore_confinedToCores (replier callerTid : SeLe4n.ThreadId
           have hEq : Architecture.stageDeliveredMessage stX callerTid summary.capInfo = st' :=
             congrArg Prod.snd (Except.ok.inj hStep)
           subst hEq
-          have hX := observableSlotsConfinedToCores_trans hDispatch
+          have hX := observableSlotsConfinedToCores.append hDispatch
             (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
               (receiveTransferCaps_scheduler_eq hU) (receiveTransferCaps_preserves_machine hU))
           have hX' := observableSlotsConfinedToCores_mono
             (cs' := endpointReplyDispatchWriteSet replier callerTid msg executingCore st)
             (fun _ hm => by simpa using hm) hX
           exact observableSlotsConfinedToCores_mono (fun _ hm => by simpa using hm)
-            (observableSlotsConfinedToCores_trans hX'
+            (observableSlotsConfinedToCores.append hX'
               (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
                 (Architecture.stageDeliveredMessage_scheduler_eq stX callerTid _)
                 (Architecture.stageDeliveredMessage_machine_eq stX callerTid _)))
@@ -861,7 +861,7 @@ theorem replyRecvDescheduleAndWalk_confinedToCores (holder recordedServer : SeLe
         recordedServer serverCore
         (descheduleAtPlacement st holder).objects.size).1
       (replyRecvDescheduleAndWalkWriteSet holder recordedServer serverCore st) :=
-  observableSlotsConfinedToCores_trans
+  observableSlotsConfinedToCores.append
     (descheduleAtPlacement_confinedToCores st holder)
     (propagatePipChainCrossCore_confinedToCores serverCore
       (descheduleAtPlacement st holder).objects.size
@@ -925,7 +925,7 @@ theorem replyRecvPopDonation_confinedToCores (rid : SeLe4n.ReplyId)
               = st' :=
             (by simpa using hStep : some (oldScId, holder) = returned? ∧ _).2
           rw [← hEq]
-          simpa using observableSlotsConfinedToCores_trans hReturn
+          simpa using observableSlotsConfinedToCores.append hReturn
             (settleReturnedContext_confinedToCores st1' _ oldScId)
 
 -- **WS-RR RR8.12 Cut 8b (`v0.35.145`)**: `replyRecvHolderDescheduleWriteSet` moved out of this module,
@@ -987,7 +987,7 @@ theorem replyRecvPostReceiveDonation_confinedToCores
       | ok st2 =>
         simp only [hDon] at hStep
         rw [← hOkInj hStep]
-        exact observableSlotsConfinedToCores_trans
+        exact observableSlotsConfinedToCores.append
           (applyRendezvousCallDonation_confinedToCores _ st2 _ _ hDon)
           (propagatePipChainCrossCore_confinedToCores serverCore
             st2.objects.size st2 recordedServer)
@@ -1012,9 +1012,9 @@ theorem replyRecvPostReceiveDonation_confinedToCores
         -- Associated to the RIGHT so the declared set is `desched ++ ([] ++ pip)`,
         -- which is `desched ++ pip` definitionally; the left association would
         -- need `List.append_nil`.
-        exact observableSlotsConfinedToCores_trans
+        exact observableSlotsConfinedToCores.append
           (replyRecvHolderDeschedule_confinedToCores tid holder st)
-          (observableSlotsConfinedToCores_trans
+          (observableSlotsConfinedToCores.append
             (applyRendezvousCallDonation_confinedToCores _ st2 _ _ hDon)
             (propagatePipChainCrossCore_confinedToCores serverCore
               st2.objects.size st2 recordedServer))
@@ -1120,7 +1120,7 @@ theorem endpointReceiveDualWithCapsOnCore_confinedToCores (endpointId : SeLe4n.O
     observableSlotsConfinedToCores st
       (endpointReceiveDualWithCapsOnCore endpointId receiver replyId executingCore st).1
       (endpointReceiveDualWriteSet st endpointId executingCore) := by
-  have h := observableSlotsConfinedToCores_trans
+  have h := observableSlotsConfinedToCores.append
     (endpointReceiveDualOnCore_confinedToCores endpointId receiver replyId executingCore st
       hObjInv)
     (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
@@ -1266,7 +1266,7 @@ theorem handleRescheduleSgiOnCore_confinedToCores (st st' : SystemState) (c : Co
         (dropCurrentOnCore_confinedToCores st c)
         (clearReschedulePendingOnCore_confinedToCores _ c)
     · rw [Except.ok.injEq] at h; subst h
-      exact observableSlotsConfinedToCores_widen_any (clearReschedulePendingOnCore_confinedToCores st c)
+      exact observableSlotsConfinedToCores_widen (clearReschedulePendingOnCore_confinedToCores st c)
   · split at h
     · split at h
       · rename_i sSw hSw
@@ -1280,9 +1280,9 @@ theorem handleRescheduleSgiOnCore_confinedToCores (st st' : SystemState) (c : Co
             (dropCurrentOnCore_confinedToCores st c)
             (clearReschedulePendingOnCore_confinedToCores _ c)
         · rw [Except.ok.injEq] at h; subst h
-          exact observableSlotsConfinedToCores_widen_any (clearReschedulePendingOnCore_confinedToCores st c)
+          exact observableSlotsConfinedToCores_widen (clearReschedulePendingOnCore_confinedToCores st c)
     · rw [Except.ok.injEq] at h; subst h
-      exact observableSlotsConfinedToCores_widen_any (clearReschedulePendingOnCore_confinedToCores st c)
+      exact observableSlotsConfinedToCores_widen (clearReschedulePendingOnCore_confinedToCores st c)
 
 /-- SM8.B.2: the suspend pipeline's G7 scheduling point writes at most the
 **executing** core. Its remote leg is an SGI *return value*, not a state
@@ -1524,13 +1524,13 @@ theorem cutCancelledCallerHead_confinedToCores (s : SystemState) (tcb : TCB) :
       (SystemState.updateSchedContext_machine x1 scId
         fun sc => { sc with scReply := none })
     simpa only [List.nil_append] using
-      observableSlotsConfinedToCores_trans (observableSlotsConfinedToCores_trans hx h1) h2
+      observableSlotsConfinedToCores.append (observableSlotsConfinedToCores.append hx h1) h2
   · intro x scId holder ht o hx _ _ _
     have h1 := observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
       (SystemState.updateTcb_scheduler x holder fun t => { t with scBindingOwnerCode := 0 })
       (SystemState.updateTcb_machine x holder fun t => { t with scBindingOwnerCode := 0 })
     simpa only [List.nil_append] using
-      observableSlotsConfinedToCores_trans (observableSlotsConfinedToCores_trans hx h1)
+      observableSlotsConfinedToCores.append (observableSlotsConfinedToCores.append hx h1)
         (markKeyChangeFrom_confinedToCores x _ holder)
 
 /-- WS-ZA ZA6.33: the suspend's IPC cancel (`cancelIpcKeepingContexts`): the
@@ -1538,7 +1538,7 @@ head cut, then the teardown, both per-core silent. -/
 theorem cancelIpcKeepingContexts_confinedToCores (s : SystemState) (tid : SeLe4n.ThreadId)
     (tcb : TCB) :
     observableSlotsConfinedToCores s (Lifecycle.Suspend.cancelIpcKeepingContexts s tid tcb) [] := by
-  simpa only [List.nil_append] using observableSlotsConfinedToCores_trans
+  simpa only [List.nil_append] using observableSlotsConfinedToCores.append
     (cutCancelledCallerHead_confinedToCores s tcb) (cancelIpcBlocking_confinedToCores _ tid tcb)
 
 /-- WS-ZA ZA6.33: `tcbReleaseRemove` is per-core silent: the replenish queue is
@@ -1555,8 +1555,8 @@ theorem suspendInactiveTail_confinedToCores (s : SystemState) (tid : SeLe4n.Thre
     observableSlotsConfinedToCores s
       (cancelYieldTo (Lifecycle.Suspend.releaseRemoveThread
         (s.updateTcb tid fun t => { t with threadState := .Inactive }) tid) tid) [] := by
-  simpa only [List.nil_append] using observableSlotsConfinedToCores_trans
-    (observableSlotsConfinedToCores_trans (suspendInactiveStore_confinedToCores s tid)
+  simpa only [List.nil_append] using observableSlotsConfinedToCores.append
+    (observableSlotsConfinedToCores.append (suspendInactiveStore_confinedToCores s tid)
       (releaseRemoveThread_confinedToCores _ tid)) (cancelYieldTo_confinedToCores _ tid)
 
 /-- SM8.B.2: whichever donation-cancellation arm the victim's binding selects,
@@ -1648,7 +1648,7 @@ theorem suspendThreadOnCore_confinedToCores (st st' : SystemState)
         cases hSrv : PriorityInheritance.blockingServer st vtid.val with
         | none => exact hCancel
         | some serverId =>
-          simpa only [List.nil_append] using observableSlotsConfinedToCores_trans hCancel
+          simpa only [List.nil_append] using observableSlotsConfinedToCores.append hCancel
             (propagatePipChainCrossCore_confinedToCores executingCore _ _ serverId)
       have hD : observableSlotsConfinedToCores
           (match PriorityInheritance.blockingServer st vtid.val with
@@ -1665,10 +1665,10 @@ theorem suspendThreadOnCore_confinedToCores (st st' : SystemState)
           (descheduleAtPlacementCores st vtid.val) :=
         descheduleAtPlacementCores_eq_toList st vtid.val ▸
           descheduleAt_confinedToCores _ vtid.val (placedCoreOf? st vtid.val)
-      have hAll := observableSlotsConfinedToCores_trans
-          (observableSlotsConfinedToCores_trans
-            (observableSlotsConfinedToCores_trans
-              (observableSlotsConfinedToCores_trans hPre hD)
+      have hAll := observableSlotsConfinedToCores.append
+          (observableSlotsConfinedToCores.append
+            (observableSlotsConfinedToCores.append
+              (observableSlotsConfinedToCores.append hPre hD)
               (clearPendingState_confinedToCores _ vtid.val))
             (suspendInactiveTail_confinedToCores _ vtid.val))
           (suspendRescheduleOnCore_confinedToCores _ st' _ executingCore _ _ sgi hStep)
@@ -1738,7 +1738,7 @@ theorem resumeThreadOnCore_confinedToCores (st st' : SystemState)
           (Lifecycle.Suspend.resumeContext
             (markKeyChangeFrom st (resumeReadyMidState st vtid.val) vtid.val) vtid.val
             (determineTargetCore st vtid.val)) [] := by
-        simpa only [List.nil_append] using observableSlotsConfinedToCores_trans
+        simpa only [List.nil_append] using observableSlotsConfinedToCores.append
           (observableSlotsConfinedToCores_then_flagOnly
             (resumeReadyMidState_confinedToCores st vtid.val)
             (markKeyChangeFrom_confinedToCores st _ vtid.val))
@@ -1766,7 +1766,7 @@ theorem resumeThreadOnCore_confinedToCores (st st' : SystemState)
           rw [Except.ok.injEq, Prod.mk.injEq] at hStep
           obtain ⟨hs, -⟩ := hStep
           subst hs
-          exact observableSlotsConfinedToCores_trans hPre
+          exact observableSlotsConfinedToCores.append hPre
             (handleRescheduleSgiOnCore_confinedToCores _ st4 executingCore hResched)
         · exact absurd hStep (by simp)
       · -- REMOTE: the SGI is returned, not applied, so only the home core moves.
@@ -1831,8 +1831,8 @@ theorem endpointSendDualOnCore_confinedToCores (endpointId : SeLe4n.ObjId)
         split
         · exact observableSlotsConfinedToCores_of_eq _ rfl
         · next st2 hMsg =>
-          exact observableSlotsConfinedToCores_trans
-            (observableSlotsConfinedToCores_trans
+          exact observableSlotsConfinedToCores.append
+            (observableSlotsConfinedToCores.append
               (endpointQueueEnqueue_confinedToCores endpointId false sender st st1 hEnq)
               (storeTcbIpcStateAndMessage_confinedToCores st1 st2 sender _ _ hMsg))
             (removeRunnableOnCoreThenRecordSendCap_confinedToCores st2 sender executingCore
@@ -1868,7 +1868,7 @@ theorem endpointSendDualOnCore_confinedToCores (endpointId : SeLe4n.ObjId)
             storeTcbReceiveComplete_determineTargetCore_eq st1 st2 recvTid
               (some (sendPayloadMessage st sender payload)) recvTid hInv1 hMsgR
           have hChain := observableSlotsConfinedToCores_widen_cons
-            (observableSlotsConfinedToCores_trans
+            (observableSlotsConfinedToCores.append
               (endpointQueuePopHead_confinedToCores endpointId true st st1 recvTid hPop)
               (storeTcbReceiveComplete_confinedToCores st1 st2 recvTid (some (sendPayloadMessage st sender payload)) hMsgR))
             (wakeThread_confinedToCores st2 recvTid executingCore)
@@ -1927,7 +1927,7 @@ theorem endpointSendDualWithCapsOnCore_confinedToCores (endpointId : SeLe4n.ObjI
       (endpointSendDualWithCapsOnCore endpointId sender payload
         executingCore st).1
       (endpointSendWriteSet st endpointId executingCore) := by
-  have h := observableSlotsConfinedToCores_trans
+  have h := observableSlotsConfinedToCores.append
     (endpointSendDualOnCore_confinedToCores endpointId sender payload executingCore st hObjInv)
     (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
       (endpointSendDualWithCapsOnCore_scheduler_eq endpointId sender payload

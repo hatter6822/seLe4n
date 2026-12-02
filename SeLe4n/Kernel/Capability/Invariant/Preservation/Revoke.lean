@@ -552,13 +552,6 @@ theorem cspaceDeleteSlotZombie_preserves_capabilityInvariantBundle
 -- §3  The revocation is complete
 -- ============================================================================
 
-private theorem filter_neither_length_add_le {α : Type} (p q : α → Bool) :
-    ∀ (l : List α), (l.filter (fun e => !p e && !q e)).length + (l.filter p).length ≤ l.length
-  | [] => by simp
-  | x :: xs => by
-    have ih := filter_neither_length_add_le p q xs
-    cases hp : p x <;> cases hq : q x <;> simp [hp, hq] <;> omega
-
 /-- **A splice of a node with a parent edge takes an edge out**: the node's
 edges go and only its child edges are re-made, so its parent edge is the one
 lost.  (A parent edge from the node to itself would be re-made too; an acyclic
@@ -576,8 +569,8 @@ theorem spliceEdges_length_lt_of_parent {es : List CapDerivationEdge} {node : Sl
   rw [he, CapDerivationTree.spliceEdgesFrom_split node _ pre up post hpre' huc]
   simp only [List.length_append, CapDerivationTree.reparentEdges_length, List.filter_append,
     List.filter_cons, hup, Bool.false_eq_true, if_false, List.length_cons]
-  have h1 := filter_neither_length_add_le (·.isParentOf node) (·.isChildOf node) pre
-  have h2 := filter_neither_length_add_le (·.isParentOf node) (·.isChildOf node) post
+  have h1 := CapDerivationTree.filter_not_and_length_add (·.isParentOf node) (·.isChildOf node) pre
+  have h2 := CapDerivationTree.filter_not_and_length_add (·.isParentOf node) (·.isChildOf node) post
   unfold CapDerivationTree.withoutNodeEdges
   omega
 
@@ -744,19 +737,11 @@ theorem CdtAvoids.childless {cdt : CapDerivationTree} {a : SlotRef} (h : CdtAvoi
   intro e he
   simpa [CapDerivationEdge.isParentOf] using (h e he).1
 
-theorem mem_childrenOf_iff {cdt : CapDerivationTree} {p c : SlotRef} :
-    c ∈ cdt.childrenOf p ↔ ∃ e ∈ cdt.edges, e.parent = p ∧ e.child = c := by
-  unfold CapDerivationTree.childrenOf
-  simp only [List.mem_map, List.mem_filter, CapDerivationEdge.isParentOf, decide_eq_true_eq]
-  constructor
-  · rintro ⟨e, ⟨he, hp⟩, hc⟩; exact ⟨e, he, hp, hc⟩
-  · rintro ⟨e, he, hp, hc⟩; exact ⟨e, ⟨he, hp⟩, hc⟩
-
 /-- **A splice of any other slot keeps a child its parent's**. -/
 theorem mem_childrenOf_splice {cdt : CapDerivationTree} {p c x : SlotRef}
     (h : c ∈ cdt.childrenOf p) (hp : x ≠ p) (hc : x ≠ c) : c ∈ (cdt.spliceNode x).childrenOf p := by
-  obtain ⟨e, he, rfl, rfl⟩ := mem_childrenOf_iff.1 h
-  refine mem_childrenOf_iff.2 ⟨e, ?_, rfl, rfl⟩
+  obtain ⟨e, he, rfl, rfl⟩ := (CapDerivationTree.mem_childrenOf _ _ _).1 h
+  refine (CapDerivationTree.mem_childrenOf _ _ _).2 ⟨e, ?_, rfl, rfl⟩
   rw [CapDerivationTree.spliceNode_edges_eq]
   exact spliceEdgesFrom_keeps x _ (Ne.symm hp) (Ne.symm hc) _ he
 
@@ -825,7 +810,7 @@ theorem cspaceDeleteFinalisingAdmitted_of_child {st : SystemState} {p c : SlotRe
     (hInv : capabilityInvariantBundle st) (hm : c ∈ st.cdt.childrenOf p) :
     cspaceDeleteFinalisingAdmitted c st = true := by
   have hMent : st.cdt.mentions c := by
-    obtain ⟨e, he, -, hc⟩ := mem_childrenOf_iff.1 hm
+    obtain ⟨e, he, -, hc⟩ := (CapDerivationTree.mem_childrenOf _ _ _).1 hm
     exact .inl ⟨e, he, .inr hc⟩
   obtain ⟨o, hO, hL⟩ := hInv.2.1 _ hMent
   unfold cspaceDeleteFinalisingAdmitted SystemState.getObject?

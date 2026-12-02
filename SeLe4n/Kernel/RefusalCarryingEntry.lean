@@ -3067,12 +3067,6 @@ theorem receiveReplyAddr?_of_receive_none (decoded : SyscallDecodeResult)
     receiveReplyAddr? decoded = none := by
   simp [receiveReplyAddr?, hSid, hCan]
 
-/-- A reply-receive names the reply capability its reply register holds. -/
-theorem receiveReplyAddr?_of_replyRecv (decoded : SyscallDecodeResult)
-    (hSid : decoded.syscallId = .replyRecv) :
-    receiveReplyAddr? decoded = some decoded.replyCPtr := by
-  simp [receiveReplyAddr?, hSid]
-
 /-- A receive route's operand dispatch, its reply capability's failed lookup
 told apart, and its share of `syscallEntryCheckedK_spec`. -/
 theorem entryOperandOutcome_of_replyDispatch {β : Type} (ctx : LabelingContext)
@@ -3257,7 +3251,7 @@ theorem replyRecv_entryOperandOutcome {β : Type} (ctx : LabelingContext)
     decoded _ _ hCur hObj hDec hSid hRArm (fun hFl hR => entryOperandOutcome_of_replyDispatch ctx
       executingCore st kGen kRes kLook tid tcb decoded _ _ true
       (replyRecvReplyAddr tcb.registerContext) (hFl := hFl) hCur hObj hDec hSid hR
-      (fun _ => by rw [receiveReplyAddr?_of_replyRecv decoded hSid, hReply]; rfl)
+      (fun _ => by rw [@receiveReplyAddr?_of_replyRecv' decoded hSid, hReply]; rfl)
       (fun h => nomatch h)))
 
 /-- The long reply-receive route's operand dispatch, once its caller's TCB is
@@ -3322,7 +3316,7 @@ theorem replyRecvLong_entryOperandOutcome {β : Type} (ctx : LabelingContext)
       executingCore st kGen kRes kLook tid tcb
       (clampedFrameDecode .replyRecv tcb.registerContext capAddr msgInfo) .replyRecv _ true
       (replyRecvReplyAddr tcb.registerContext) (hFl := hFl) hCur hObj hD rfl hR
-      (fun _ => receiveReplyAddr?_of_replyRecv _ rfl) (fun h => nomatch h))
+      (fun _ => @receiveReplyAddr?_of_replyRecv' _ rfl) (fun h => nomatch h))
   | ok w0 =>
     dsimp only
     have hRead := SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferOverflowReadable hn ⟨w0, hR0⟩
@@ -3355,7 +3349,7 @@ theorem replyRecvLong_entryOperandOutcome {β : Type} (ctx : LabelingContext)
         msgInfo.extraCaps msgInfo.label tid executingCore
         (syscallRequiredRight .replyRecv))
       (replyRecvReplyAddr tcb.registerContext) (hFl := hFl) hCur hObj hDec rfl rfl hR
-      (receiveReplyAddr?_of_replyRecv _ rfl))
+      (@receiveReplyAddr?_of_replyRecv' _ rfl))
 
 /-- **What `syscallEntryCheckedK` hands on**: `syscallEntryCheckedR`'s result to
 `kGen`, or, on a call routed to an operand dispatch whose caller's TCB, decode

@@ -116,10 +116,10 @@ def createObject (ist : IntermediateState)
     simp only [RHTable_getElem?_eq_get?] at hObj
     by_cases hEq : id = oid
     · subst hEq
-      rw [RHTable.getElem?_insert_self ist.state.objects id obj hObjK.1] at hObj
+      rw [RHTable.get_after_insert_eq ist.state.objects id obj hObjK.1] at hObj
       cases hObj; exact hMappings vs rfl
     · have hNe : ¬((id == oid) = true) := by intro heq; exact hEq (eq_of_beq heq)
-      rw [RHTable.getElem?_insert_ne ist.state.objects id oid obj hNe hObjK.1] at hObj
+      rw [RHTable.get_after_insert_ne ist.state.objects id oid obj hNe hObjK.1] at hObj
       exact ist.hPerObjectMappings oid vs (by simp only [RHTable_getElem?_eq_get?]; exact hObj)
   hLifecycleConsistent := by
     obtain ⟨st', hS⟩ := storeObject_isOk ist.state id obj

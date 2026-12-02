@@ -457,10 +457,10 @@ theorem setSlotLinkWords_objects {st : SystemState} (hInv : st.objects.invExt)
   · rw [e]
     simp only
     split
-    · next hx => subst hx; exact RHTable.getElem?_insert_self _ _ _ hInv
+    · next hx => subst hx; exact RHTable.get_after_insert_eq _ _ _ hInv
     · next hx =>
       have hNe : ¬((o == x) = true) := by intro heq; exact hx (eq_of_beq heq).symm
-      exact RHTable.getElem?_insert_ne _ _ _ _ hNe hInv
+      exact RHTable.get_after_insert_ne _ _ _ _ hNe hInv
   · rw [e, KernelObject.setLinkWords_of_not_holdsSlots hn]
     split
     · next hx => subst hx; exact h
@@ -474,7 +474,7 @@ theorem setSlotLinkWords_invExt {st : SystemState} (hInv : st.objects.invExt)
     rw [setSlotLinkWords_of_not_slots (fun ob h => by rw [hob] at h; cases h)]; exact hInv
   | some ob =>
     rcases setSlotLinkWords_of_object hob s f c w with e | ⟨_, e⟩
-    · rw [e]; exact RHTable_insert_preserves_invExt _ _ _ hInv
+    · rw [e]; exact RHTable.insert_preserves_invExt _ _ _ hInv
     · rw [e]; exact hInv
 
 theorem setSlotLinkWords_linksOnlyWrite {st : SystemState} (hInv : st.objects.invExt)

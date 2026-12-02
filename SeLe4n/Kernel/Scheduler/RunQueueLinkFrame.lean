@@ -1206,9 +1206,9 @@ theorem objectsAgreeOffRunLinks.withObjectStored {a b : SystemState}
   simp only [RHTable_getElem?_eq_get?]
   by_cases hx : k = x
   · subst hx
-    rw [RHTable.getElem?_insert_self _ _ _ ha, RHTable.getElem?_insert_self _ _ _ hb]
+    rw [RHTable.get_after_insert_eq _ _ _ ha, RHTable.get_after_insert_eq _ _ _ hb]
   · have hNe : ¬((k == x) = true) := fun e => hx (eq_of_beq e)
-    rw [RHTable.getElem?_insert_ne _ _ _ _ hNe ha, RHTable.getElem?_insert_ne _ _ _ _ hNe hb]
+    rw [RHTable.get_after_insert_ne _ _ _ _ hNe ha, RHTable.get_after_insert_ne _ _ _ _ hNe hb]
     have := h x
     simp only [RHTable_getElem?_eq_get?] at this
     exact this

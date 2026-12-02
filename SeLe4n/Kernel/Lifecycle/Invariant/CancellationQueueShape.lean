@@ -378,7 +378,7 @@ theorem restoreToReadyStaging_objects_self (st : SystemState) (tid : SeLe4n.Thre
     (Lifecycle.Suspend.restoreToReadyStaging st tid restart).objects[tid.toObjId]?
       = some (.tcb (restoredTcb tcb restart)) := by
   rw [restoreToReadyStaging_eq, hTcb]
-  exact RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv
+  exact RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv
 
 theorem restoreToReadyStaging_objects_ne (st : SystemState) (tid : SeLe4n.ThreadId)
     (restart : Bool) (k : SeLe4n.ObjId)
@@ -390,7 +390,7 @@ theorem restoreToReadyStaging_objects_ne (st : SystemState) (tid : SeLe4n.Thread
   | some tcb =>
     show (st.objects.insert tid.toObjId (KernelObject.tcb (restoredTcb tcb restart))).get? k
         = st.objects[k]?
-    exact RHTable.getElem?_insert_ne st.objects tid.toObjId k _
+    exact RHTable.get_after_insert_ne st.objects tid.toObjId k _
       (by simpa using fun h => hNe h.symm) hInv
 
 /-- **WS-RR RR8.7: a thread that is not blocked on an endpoint queue bounds no

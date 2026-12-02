@@ -278,16 +278,4 @@ theorem withLockSet_satisfies_strict_2PL (S : LockSet) :
     (releaseOrder S).Pairwise (· ≥ ·) :=
   ⟨lockSet_acquired_in_order S, lockSet_released_in_reverse S⟩
 
-/-- WS-SM SM3.C aggregate (**WS-LS LS2.1**: over the pair): the bracket
-produces the action's kernel state beside the bracket's lock trace.
-
-This is the canonical "what does the bracket compute" witness —
-useful for SM3.E.3's serializability proof's serial-equivalent
-construction. -/
-theorem withLockSet_computation {α : Type} (S : LockSet) (core : CoreId)
-    (action : SystemState → SystemState × α) (s : LockedSystemState) :
-    withLockSet S core action s =
-      (⟨(action s.kernel).1, LockState.bracket core S s.locks⟩, (action s.kernel).2) :=
-  withLockSet_eq_decomposition S core action s
-
 end SeLe4n.Kernel.Concurrency

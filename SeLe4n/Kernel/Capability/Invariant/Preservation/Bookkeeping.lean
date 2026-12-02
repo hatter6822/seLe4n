@@ -129,7 +129,7 @@ theorem cspaceMove_preserves_bookkeepingAgrees {src dst : CSpaceAddr} {st st' : 
   | error e => rw [hSrc] at h; cases h
   | ok pair =>
     obtain ⟨cap, st1⟩ := pair
-    have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 src cap hSrc
+    have hSt1 : st1 = st := cspaceLookupSlot_state_eq st st1 src cap hSrc
     subst hSt1
     rw [hSrc] at h
     simp only at h
@@ -173,7 +173,7 @@ theorem mintReplyCapWithCdt_preserves_bookkeepingAgrees {src dst : CSpaceAddr}
     | error e => rw [hLk] at hM; cases hM
     | ok pair =>
       obtain ⟨parent, st0⟩ := pair
-      have hSt0 : st0 = st := cspaceLookupSlot_preserves_state st st0 src parent hLk
+      have hSt0 : st0 = st := cspaceLookupSlot_state_eq st st0 src parent hLk
       subst hSt0
       rw [hLk] at hM
       simp only at hM

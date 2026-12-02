@@ -206,7 +206,7 @@ theorem endpointQueueRemove {st st' : SystemState} {e : SeLe4n.ObjId} {q : Bool}
       (queueRemoveBoundary_labelled (endsOf H hEo q) hP hN))
     have hC : endpointQueueEntryLabelsAgree ctx t.toObjId (.tcb (tcbWithQueueLinks tcb none none none)) :=
       tcb_entry (fun u hu => by simp at hu) (fun u hu => by simp at hu)
-    have H3 := insert (RHTable_insert_preserves_invExt _ _ _ I1) H2 hC
+    have H3 := insert (RobinHood.RHTable.insert_preserves_invExt _ _ _ I1) H2 hC
     exact H3
 
 /-- **A queue read through `removeThreadFromQueue`** keeps its ends labelled. -/
@@ -306,9 +306,9 @@ theorem removeFromNotificationWaitQueue (st : SystemState) (t : SeLe4n.ThreadId)
     · split
       · dsimp only
         exact (insert (o := .notification _) hInv fun _ _ => trivial).trans ((updateTcb _ t
-          (RHTable_insert_preserves_invExt _ _ _ hInv) (by tcb_endpoint_links_kept)).trans
+          (RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv) (by tcb_endpoint_links_kept)).trans
           (unlinkNtfnNeighbours _ (SystemState.updateTcb_preserves_objects_invExt _ _ _
-            (RHTable_insert_preserves_invExt _ _ _ hInv)) _ _))
+            (RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv)) _ _))
       · exact refl _
     · exact refl _
   · exact refl _

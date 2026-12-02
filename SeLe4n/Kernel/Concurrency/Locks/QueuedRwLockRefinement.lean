@@ -841,15 +841,6 @@ theorem QueuedTicketWf.await_turn_depth {s : QueuedRwLockConcrete}
   exact ⟨hRange.1, by omega, by omega⟩
 
 
-/-- **Helper**: `UInt64` increment is `Nat` increment below the wrap
-boundary.  Every use below discharges the side condition from the
-protocol invariant rather than assuming it. -/
-private theorem uInt64_add_one_toNat (x : UInt64) (h : x.toNat + 1 < UInt64.size) :
-    (x + 1).toNat = x.toNat + 1 := by
-  rw [UInt64.toNat_add]
-  have hOne : (1 : UInt64).toNat = 1 := by decide
-  rw [hOne, Nat.mod_eq_of_lt h]
-
 /-- **Helper**: `UInt64` decrement is `Nat` decrement above zero. -/
 private theorem uInt64_sub_one_toNat' (x : UInt64) (h : 1 ≤ x.toNat) :
     (x - 1).toNat = x.toNat - 1 := by

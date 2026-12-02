@@ -253,9 +253,9 @@ theorem replyLinkCodes_insert_tcb (st : SystemState) (hInv : st.objects.invExt)
   by_cases h : k = j
   · subst h
     change replyLinkCodes (objReplyView ((st.objects.insert k _).get? k)) = _
-    rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hInv, hOld]; exact hc
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hInv, hOld]; exact hc
   · change replyLinkCodes (objReplyView ((st.objects.insert k _).get? j)) = _
-    rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _ (by simpa using h) hInv]; rfl
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ (by simpa using h) hInv]; rfl
 
 /-- WS-ZA ZA4.6: the start keeps every slot's reply-waiter link codes. -/
 theorem startInitialThreadOnCore_replyLinkCodes (st : SystemState)
@@ -295,10 +295,10 @@ theorem sameNotificationBindings_insert_tcb (st : SystemState) (hInv : st.object
   by_cases h : k = j
   · subst h
     show notificationBindingCodes ((st.objects.insert k _).get? k) = _
-    rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hInv, hOld]
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hInv, hOld]
     simp only [notificationBindingCodes, KernelObject.bindingCodes, hc]
   · show notificationBindingCodes ((st.objects.insert k _).get? j) = _
-    rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne _ _ _ _ (by simpa using h) hInv]; rfl
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ (by simpa using h) hInv]; rfl
 
 /-- WS-ZA ZA5.4 part 27: the start keeps every slot's notification-binding
 codes — it writes the thread's state, its IPC state and its run links. -/

@@ -344,18 +344,12 @@ def perCoreCbsTheorems : List PerCoreCbsTheorem :=
     pccbst! "timerTickBudgetOnCore_preserves_replenishQueueValidOnCore: A4 — the live budget tick preserves replenish-queue validity on every core"
       timerTickBudgetOnCore_preserves_replenishQueueValidOnCore .liveTick,
     -- ── SM5.H.4 (C10, §15) the migration's cross-core memory-model HB (.memoryModel) ──
-    pccbst! "affinityMigrationOrdering_synchronizesWith: the migration's release→acquire synchronizes-with edge"
-      affinityMigrationOrdering_synchronizesWith .memoryModel,
-    pccbst! "affinityMigrationOrdering_happensBefore: the migration's re-homing happens-before the new home observes the SGI (C10 headline)"
-      affinityMigrationOrdering_happensBefore .memoryModel,
     -- ── SM5.H.4 (D15) the run-queue migration preserves SM4.C run-queue↔budget (.consistency) ──
     pccbst! "migrateRunQueueOnAffinityChange_getTcb?: the run-queue migration frames every TCB resolution"
       migrateRunQueueOnAffinityChange_getTcb? .consistency,
     pccbst! "migrateRunQueueOnAffinityChange_preserves_schedContextRunQueueConsistent_perCore: D15 — the run-queue migration preserves SM4.C run-queue↔budget consistency on every core"
       migrateRunQueueOnAffinityChange_preserves_schedContextRunQueueConsistent_perCore .consistency,
     -- ── SM5.H.4 (D15 composite, §17) the FULL affinity composite preserves SM4.C run-queue↔budget ──
-    pccbst! "setThreadCpuAffinity_getTcb?_self: the affinity write reads back the target's TCB with only cpuAffinity rewritten"
-      setThreadCpuAffinity_getTcb?_self .affinityWrite,
     pccbst! "setThreadCpuAffinity_preserves_schedContextRunQueueConsistent_perCore: D15 helper — the affinity write preserves SM4.C run-queue↔budget consistency"
       setThreadCpuAffinity_preserves_schedContextRunQueueConsistent_perCore .consistency,
     pccbst! "migrateSchedContextReplenishment_preserves_schedContextRunQueueConsistent_perCore: D15 helper — the replenishment migration preserves SM4.C run-queue↔budget consistency"
@@ -373,11 +367,15 @@ def perCoreCbsTheorems : List PerCoreCbsTheorem :=
     pccbst! "setThreadCpuAffinityWithMigration_sgi_happensBefore: the composite's emitted SGI targets the new home, is a .reschedule, and the state write happens-before the new home observes it"
       setThreadCpuAffinityWithMigration_sgi_happensBefore .memoryModel]
 
-/-- WS-SM SM5.H: the inventory has 114 substantive entries (audit-pass-2: +8 for
+/-- WS-SM SM5.H: the inventory has 111 substantive entries (audit-pass-2: +8 for
 the SM5.H.4 D15 composite + the §18 SGI characterisation + the tightened C10 HB).
 A regression that adds a new SM5.H theorem without registering it fails this count
-witness at the Tier-3 surface check. -/
-theorem perCoreCbsTheorems_count : perCoreCbsTheorems.length = 114 := by decide
+witness at the Tier-3 surface check.  Three left when the migration's
+happens-before pair and the affinity write's read-back, copies of
+`wakeOrdering_synchronizesWith`, `wakeOrdering_happensBefore` and
+`setThreadCpuAffinity_sets_affinity`, were deleted: the wake's inventory
+registers them. -/
+theorem perCoreCbsTheorems_count : perCoreCbsTheorems.length = 111 := by decide
 
 /-- WS-SM SM5.H: 6 entries in the `predicate` category. -/
 theorem perCoreCbsTheorems_predicate_count :
@@ -395,9 +393,9 @@ theorem perCoreCbsTheorems_preservation_count :
 theorem perCoreCbsTheorems_migration_count :
     (perCoreCbsTheorems.filter (fun t => t.category == .migration)).length = 25 := by decide
 
-/-- WS-SM SM5.H: 4 entries in the `affinityWrite` category. -/
+/-- WS-SM SM5.H: 3 entries in the `affinityWrite` category. -/
 theorem perCoreCbsTheorems_affinityWrite_count :
-    (perCoreCbsTheorems.filter (fun t => t.category == .affinityWrite)).length = 4 := by decide
+    (perCoreCbsTheorems.filter (fun t => t.category == .affinityWrite)).length = 3 := by decide
 
 /-- WS-SM SM5.H: 20 entries in the `consistency` category. -/
 theorem perCoreCbsTheorems_consistency_count :
@@ -415,9 +413,9 @@ theorem perCoreCbsTheorems_lockSet_count :
 theorem perCoreCbsTheorems_liveTick_count :
     (perCoreCbsTheorems.filter (fun t => t.category == .liveTick)).length = 8 := by decide
 
-/-- WS-SM SM5.H: 3 entries in the `memoryModel` category. -/
+/-- WS-SM SM5.H: 1 entry in the `memoryModel` category. -/
 theorem perCoreCbsTheorems_memoryModel_count :
-    (perCoreCbsTheorems.filter (fun t => t.category == .memoryModel)).length = 3 := by decide
+    (perCoreCbsTheorems.filter (fun t => t.category == .memoryModel)).length = 1 := by decide
 
 /-- WS-SM SM5.H: per-category counts sum to the total. -/
 theorem perCoreCbsTheorems_partition_sum :

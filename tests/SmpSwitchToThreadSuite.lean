@@ -60,7 +60,7 @@ open SeLe4n.Testing
 #check @switchToThreadOnCoreLockSet_write_only
 #check @switchToThreadOnCoreLockSet_contains_objStore_write
 #check @switchToThreadOnCoreLockSet_contains_runQueue_write
-#check @switchToThreadOnCoreLockSet_object_before_runQueue
+#check @LockKey.objStore_lt_runQueue
 #check @switchToThreadOnCoreLockSet_keys_nodup
 
 -- §2/§2b preempt frame + preservation + unreachability lemmas:
@@ -188,7 +188,7 @@ example (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) (st' : SystemSta
 /-- SM5.B.2: the lock-set acquires the object lock before the run-queue lock. -/
 example (c : CoreId) :
     LockKey.objStore < LockKey.runQueue c :=
-  switchToThreadOnCoreLockSet_object_before_runQueue c
+  LockKey.objStore_lt_runQueue c
 
 /-- SM5.B.2: the lock-set's keys form a `LockKey`-ascending acquisition sequence. -/
 example (c : CoreId) :

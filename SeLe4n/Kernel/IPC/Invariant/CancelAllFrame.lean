@@ -793,19 +793,9 @@ theorem finaliseSchedContextUnbind_released {st : SystemState} {x : SeLe4n.ObjId
     SystemState.updateSchedContext_eq_of_some hG] at hSc₁
   dsimp only at hSc₁
   rw [show (⟨x.val⟩ : SeLe4n.SchedContextId).toObjId = x from rfl,
-    RHTable_getElem?_eq_get?, RobinHood.RHTable.getElem?_insert_self _ _ _ hInv1] at hSc₁
+    RHTable_getElem?_eq_get?, RobinHood.RHTable.get_after_insert_eq _ _ _ hInv1] at hSc₁
   cases hSc₁
   exact SchedContext.proj_eq_of_withoutRelease_eq (·.boundThreadCode) hE
-
-/-- **An admitted context is bound to no thread once its holder is unbound**
-(`finaliseSchedContextUnbind_released`). -/
-theorem finaliseSchedContextUnbind_unbound {st : SystemState} {x : SeLe4n.ObjId}
-    (hInv : st.objects.invExt) (hA : schedContextFinaliseAdmitted st x = true)
-    {sc : SchedContext}
-    (hSc : (finaliseSchedContextUnbind (finaliseSchedContextDeschedule st x) x).getSchedContext?
-      ⟨x.val⟩ = some sc) :
-    sc.boundThreadCode = 0 :=
-  finaliseSchedContextUnbind_released hInv hA hSc
 
 /-- **A property the deschedule, the release and the unstack keep holds after
 the scheduling-context finalisation.** -/
@@ -1406,9 +1396,9 @@ theorem of_insert {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObject
   rw [hO]
   by_cases e : oid = k
   · subst e
-    exact Or.inr ⟨o, o', hPre, RobinHood.RHTable.getElem?_insert_self st.objects oid o' hInv,
+    exact Or.inr ⟨o, o', hPre, RobinHood.RHTable.get_after_insert_eq st.objects oid o' hInv,
       hT, hS, hH, hW⟩
-  · exact Or.inl (RobinHood.RHTable.getElem?_insert_ne st.objects k oid o'
+  · exact Or.inl (RobinHood.RHTable.get_after_insert_ne st.objects k oid o'
       (by intro h; exact e (eq_of_beq h).symm) hInv)
 
 /-- **Writes off the run-queue links are finalisation writes**: they rewrite
@@ -1785,7 +1775,7 @@ theorem updateTcb (st : SystemState) (t : SeLe4n.ThreadId) (f : TCB → TCB)
   | some x =>
     rw [SystemState.updateTcb_eq_of_some hG]
     have hPre := (SystemState.getTcb?_eq_some_iff st t x).mp hG
-    exact ⟨rfl, RHTable_insert_preserves_invExt _ _ _ hInv,
+    exact ⟨rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv,
       finaliseWrite.of_insert hInv rfl hPre
         (finaliseWritable_tcb x) rfl (by simp only [KernelObject.tcbSlots, (hf x).1, (hf x).2]),
       loanWrite.of_insert hInv rfl hPre (objectLoanKept_tcb (hL x)),
@@ -1852,12 +1842,12 @@ theorem modifyObject (st : SystemState) (k : SeLe4n.ObjId) (f : KernelObject →
       have hK : ∀ oid : SeLe4n.ObjId, (st.objects.insert k o)[oid]? = st.objects[oid]? := by
         intro oid
         by_cases h : oid = k
-        · subst h; exact (RobinHood.RHTable.getElem?_insert_self st.objects oid o hInv).trans hG.symm
-        · exact RobinHood.RHTable.getElem?_insert_ne st.objects k oid o
+        · subst h; exact (RobinHood.RHTable.get_after_insert_eq st.objects oid o hInv).trans hG.symm
+        · exact RobinHood.RHTable.get_after_insert_ne st.objects k oid o
             (by intro h'; exact h (eq_of_beq h').symm) hInv
-      exact ⟨rfl, RHTable_insert_preserves_invExt _ _ _ hInv, fun oid => Or.inl (hK oid),
+      exact ⟨rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv, fun oid => Or.inl (hK oid),
         fun oid => Or.inl (hK oid), RobinHood.RHTable.capacity_le_insert _ _ _⟩
-    · refine ⟨rfl, RHTable_insert_preserves_invExt _ _ _ hInv,
+    · refine ⟨rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv,
         finaliseWrite.of_insert hInv rfl hG hW hT hS hH, loanWrite.of_insert hInv rfl hG ?_,
         RobinHood.RHTable.capacity_le_insert _ _ _⟩
       refine objectLoanKept_of_inert (fun t e => hNT ?_) (fun r e => ?_)
@@ -2033,7 +2023,7 @@ theorem updateSchedContext (st : SystemState) (scId : SeLe4n.SchedContextId)
   | some x =>
     rw [SystemState.updateSchedContext_eq_of_some hG]
     have hPre := (SystemState.getSchedContext?_eq_some_iff st scId x).mp hG
-    exact ⟨rfl, RHTable_insert_preserves_invExt _ _ _ hInv,
+    exact ⟨rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv,
       finaliseWrite.of_insert hInv rfl hPre
         (finaliseWritable_schedContext x) rfl rfl (by simp [schedContextStackHead?, hf x]),
       loanWrite.of_insert hInv rfl hPre
@@ -2232,8 +2222,8 @@ theorem of_insert {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObject
   rw [RHTable_getElem?_eq_get?] at hO
   simp only [RHTable_getElem?_eq_get?]
   by_cases hx : x = k
-  · subst hx; rw [RobinHood.RHTable.getElem?_insert_self st.objects x o' hInv, hO]; exact hW
-  · rw [RobinHood.RHTable.getElem?_insert_ne st.objects k x o'
+  · subst hx; rw [RobinHood.RHTable.get_after_insert_eq st.objects x o' hInv, hO]; exact hW
+  · rw [RobinHood.RHTable.get_after_insert_ne st.objects k x o'
       (by intro h; exact hx (eq_of_beq h).symm) hInv]
     exact .inl rfl
 
@@ -2359,7 +2349,7 @@ theorem storePopHead (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiveQ 
           (popEndpoint isReceiveQ (SeLe4n.ThreadId.optCode next)) = st.objects := by
         unfold RobinHood.RHTable.modify; rw [← RHTable_getElem?_eq_get?, hG]
       rw [e]; exact hInv
-    | some o => rw [RobinHood.RHTable.modify_of_get? hG]; exact RHTable_insert_preserves_invExt _ _ _ hInv
+    | some o => rw [RobinHood.RHTable.modify_of_get? hG]; exact RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv
   cases next with
   | none =>
     simp only [SeLe4n.Kernel.storePopHead]
@@ -2879,13 +2869,13 @@ theorem unstack {s s1 : SystemState} {x : SeLe4n.ObjId}
   | some y =>
     rw [SystemState.updateSchedContext_eq_of_some hG]
     have hI := f1.invExt
-    exact ⟨rfl, rfl, RHTable_insert_preserves_invExt _ _ _ hI,
+    exact ⟨rfl, rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hI,
       finaliseWriteAny.of_insert (o' := .schedContext { y with scReply := none })
         ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
         (Or.inl (finaliseWritable_schedContext y)) rfl rfl
         (by dsimp only; rw [RHTable_getElem?_eq_get?]
-            exact RobinHood.RHTable.getElem?_insert_self s1.objects _ _ hI)
-        (fun oid hne => RobinHood.RHTable.getElem?_insert_ne s1.objects _ oid _
+            exact RobinHood.RHTable.get_after_insert_eq s1.objects _ _ hI)
+        (fun oid hne => RobinHood.RHTable.get_after_insert_ne s1.objects _ oid _
           (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, Nat.le_refl _⟩⟩
 
 /-- **A thread's owner code cleared names no loan**: its binding is its own
@@ -2912,14 +2902,14 @@ theorem cutUnstack {s s1 : SystemState} {scId : SeLe4n.SchedContextId}
   | some y =>
     rw [SystemState.updateSchedContext_eq_of_some hG]
     have hI := f1.invExt
-    exact ⟨rfl, rfl, RHTable_insert_preserves_invExt _ _ _ hI,
+    exact ⟨rfl, rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hI,
       finaliseWriteAny.of_insert
         (o' := .schedContext { y with scReply := none })
         ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
         (Or.inl (finaliseWritable_schedContext y)) rfl rfl
         (by dsimp only; rw [RHTable_getElem?_eq_get?]
-            exact RobinHood.RHTable.getElem?_insert_self s1.objects _ _ hI)
-        (fun oid hne => RobinHood.RHTable.getElem?_insert_ne s1.objects _ oid _
+            exact RobinHood.RHTable.get_after_insert_eq s1.objects _ _ hI)
+        (fun oid hne => RobinHood.RHTable.get_after_insert_ne s1.objects _ oid _
           (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, Nat.le_refl _⟩⟩
 
 /-- The thread-side cut (seL4-MCS `reply_remove_tcb`): the unstack, then a
@@ -3045,10 +3035,10 @@ theorem bindingViewsShrink.ownerCleared (st : SystemState) (t : SeLe4n.ThreadId)
     rw [RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?] at *
     by_cases hx : x = t.toObjId
     · subst hx
-      rw [RobinHood.RHTable.getElem?_insert_self st.objects _ _ hInv, hO]
+      rw [RobinHood.RHTable.get_after_insert_eq st.objects _ _ hInv, hO]
       exact ⟨fun _ hk => hk, fun _ hk => hk, fun _ hk => hk,
         fun _ _ _ ho => by simp [objBindingWords] at ho⟩
-    · rw [RobinHood.RHTable.getElem?_insert_ne st.objects _ x _
+    · rw [RobinHood.RHTable.get_after_insert_ne st.objects _ x _
         (by intro h; exact hx (eq_of_beq h).symm) hInv]
       exact .of_eq rfl
 

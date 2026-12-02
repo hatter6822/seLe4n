@@ -139,13 +139,6 @@ theorem chooseThreadOnCoreLockSet_contains_runQueue_read (c : CoreId) :
       ∈ chooseThreadOnCoreLockSet c := by
   simp [chooseThreadOnCoreLockSet]
 
-/-- SM5.A.2 (plan §4.4): inside the footprint the object-store lock is
-acquired *before* the run-queue lock — the cross-domain ascending order. -/
-theorem chooseThreadOnCoreLockSet_object_before_runQueue (c : CoreId) :
-    LockKey.objStore
-      < LockKey.runQueue c :=
-  LockKey.objStore_lt_runQueue _
-
 /-- SM5.A.2: the footprint's projected keys are duplicate-free — the
 object-store lock and the run-queue lock are distinct (different
 constructors), mirroring the SM3.B `LockSet.hUniqueKeys` invariant. -/

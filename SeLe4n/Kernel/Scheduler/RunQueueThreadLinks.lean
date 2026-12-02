@@ -1503,7 +1503,7 @@ theorem default_runQueueRefined : (default : SystemState).runQueueRefined := by
   have hNone : (default : SystemState).getTcb? t = none := by
     unfold getTcb?
     simp only [RHTable_getElem?_eq_get?]
-    rw [show (default : SystemState).objects = RHTable.empty 16 from rfl, RHTable_get?_empty 16 (by omega)]
+    rw [show (default : SystemState).objects = RHTable.empty 16 from rfl, RHTable.getElem?_empty 16 (by omega) _]
   unfold runLinkOn
   rw [hNone]
   rfl
@@ -1573,7 +1573,7 @@ theorem withObjectStored_tcb_runQueueRefined {st : SystemState} {tid : SeLe4n.Th
   · unfold runLinkOn getTcb?
     rw [withObjectStored_objects]
     simp only [RHTable_getElem?_eq_get?]
-    rw [RHTable.getElem?_insert_ne st.objects _ _ _
+    rw [RHTable.get_after_insert_ne st.objects _ _ _
       (fun hb => hx (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq hb).symm)) hInv]
 
 /-- A state whose queues and ends are the default ones and none of whose
@@ -2484,9 +2484,9 @@ theorem StateMono.insert {st st' : SystemState} {k : SeLe4n.ObjId} {obj : Kernel
     rw [getTcb?_eq_objTcb?, getTcb?_eq_objTcb?, hO]
     simp only [RHTable_getElem?_eq_get?]
     split
-    · rename_i hk; subst hk; rw [RHTable.getElem?_insert_self st.objects _ obj hInv]
+    · rename_i hk; subst hk; rw [RHTable.get_after_insert_eq st.objects _ obj hInv]
     · rename_i hk
-      rw [RHTable.getElem?_insert_ne st.objects _ _ obj (fun hb => hk (eq_of_beq hb)) hInv]
+      rw [RHTable.get_after_insert_ne st.objects _ _ obj (fun hb => hk (eq_of_beq hb)) hInv]
   have hold : ∀ t, k = t.toObjId → st.getTcb? t = objTcb? st.objects[k]? := fun t hk => by
     rw [getTcb?_eq_objTcb?, hk]
   refine StateMono.of_pointwise (fun t x hx => ?_) (fun t x' hx' hc => ?_)
@@ -3746,9 +3746,9 @@ theorem currentDequeuedUniqueExcept_insert_offTcb {st st' : SystemState}
     rw [getTcb?_eq_objTcb?, getTcb?_eq_objTcb?, hO]
     simp only [RHTable_getElem?_eq_get?]
     split
-    · rename_i hk; subst hk; rw [RHTable.getElem?_insert_self st.objects _ obj hInv]
+    · rename_i hk; subst hk; rw [RHTable.get_after_insert_eq st.objects _ obj hInv]
     · rename_i hk
-      rw [RHTable.getElem?_insert_ne st.objects _ _ obj (fun hb => hk (eq_of_beq hb)) hInv]
+      rw [RHTable.get_after_insert_ne st.objects _ _ obj (fun hb => hk (eq_of_beq hb)) hInv]
   have hNe : ∀ u, u ≠ x.tid → st'.getTcb? u = st.getTcb? u := fun u hu => by
     rw [key, if_neg (fun h => hu (ThreadId.toObjId_injective _ _ (hk.trans h)).symm)]
   refine currentDequeuedUniqueExcept_of_offWrite hD hNC hNQ hC hL hNI (fun u hu => ?_)
@@ -3828,10 +3828,10 @@ theorem runLinkOn_insert {st st' : SystemState} {k : SeLe4n.ObjId} {obj : Kernel
   by_cases hk : k = t.toObjId
   · subst hk
     simp only [RHTable_getElem?_eq_get?] at h ⊢
-    rw [RHTable.getElem?_insert_self st.objects _ obj hInv]
+    rw [RHTable.get_after_insert_eq st.objects _ obj hInv]
     exact h c
   · simp only [RHTable_getElem?_eq_get?]
-    rw [RHTable.getElem?_insert_ne st.objects _ _ obj (fun hb => hk (eq_of_beq hb)) hInv]
+    rw [RHTable.get_after_insert_ne st.objects _ _ obj (fun hb => hk (eq_of_beq hb)) hInv]
 
 /-- The link half of a one-object write giving the same run-queue entries, and
 no run queue or end — whatever the object's state fields, so it holds of a
@@ -3850,7 +3850,7 @@ theorem RunQueueLinkStage.insert {st st' : SystemState} {k : SeLe4n.ObjId}
     (hS : st'.scheduler.releaseSlots = st.scheduler.releaseSlots := by release_frame)
     (hRes : st'.machine.residentCode = st.machine.residentCode := by resident_frame) :
     RunQueueLinkStage st st' :=
-  ⟨fun hInv r => ⟨hO ▸ RHTable_insert_preserves_invExt st.objects k obj hInv,
+  ⟨fun hInv r => ⟨hO ▸ RHTable.insert_preserves_invExt st.objects k obj hInv,
     runQueueRefined_of_frame (runLinkOn_insert hInv hO h) hQ hE r⟩,
     fun hInv _ q => (show releaseStateAgree st' st from ⟨.insert hInv hO hR, hS⟩).refined q,
     fun _ hInv _ q s => refillsSoundExcept_of_kept (.insert hInv hO hV)
@@ -3902,7 +3902,7 @@ theorem RunQueueFrameStage.insert {st st' : SystemState} {k : SeLe4n.ObjId} {obj
       ∃ y, st.objects[k]? = some (.tcb y) ∧ y.threadState ≠ .Inactive := by
       intro _ h; cases h) :
     RunQueueFrameStage (· = SeLe4n.SchedContextId.ofObjId k) st st' :=
-  ⟨⟨fun hInv r => ⟨hO ▸ RHTable_insert_preserves_invExt st.objects k obj hInv,
+  ⟨⟨fun hInv r => ⟨hO ▸ RHTable.insert_preserves_invExt st.objects k obj hInv,
       runQueueRefined_of_frame (runLinkOn_insert hInv hO h) hQ hE r⟩,
     fun hInv _ q => (show releaseStateAgree st' st from ⟨.insert hInv hO hR, hS⟩).refined q,
     fun S hP hInv _ q x => refillsSoundExcept_of_keptOff
@@ -3958,7 +3958,7 @@ theorem RunQueueStage.insert_freshContext {st st' : SystemState} {k : SeLe4n.Obj
     fun _ _ hI _ hRel _ _ _ h4 => refillsSoundExcept_close_unbound h4
       (fun a ha => by
         have e : (st.objects.insert k (.schedContext u))[k]? = some (.schedContext u) :=
-          RobinHood.RHTable.getElem?_insert_self st.objects k _ hI
+          RHTable.get_after_insert_eq st.objects k _ hI
         rw [getSchedContext?_eq_some_iff, SeLe4n.SchedContextId.toObjId_ofObjId, hO, e] at ha
         cases ha; rfl)
       hU hWF (fun c e he hs => by
@@ -4062,7 +4062,7 @@ theorem RunQueueLinkStage.storeObject {st st' : SystemState} {k : SeLe4n.ObjId}
       by ntfn_link_codes) :
     RunQueueLinkStage st st' := by
   unfold SeLe4n.Model.storeObject at hS; cases hS
-  exact .of_frames (fun hInv r => ⟨RHTable_insert_preserves_invExt st.objects k obj hInv,
+  exact .of_frames (fun hInv r => ⟨RHTable.insert_preserves_invExt st.objects k obj hInv,
     runQueueRefined_of_frame (runLinkOn_insert hInv rfl h) rfl rfl r⟩)
     (fun hInv => ⟨.insert hInv rfl hR, rfl⟩)
     (fun hInv => .insert hInv rfl hV) (fun hInv => .insert hInv rfl hY) fun hInv => .insert hInv rfl hN
@@ -4118,7 +4118,7 @@ theorem RunQueueWindowStage.storeObject_block {st st' : SystemState} {c : CoreId
   have hRaw : st.objects[t.toObjId]? = some (.tcb old) := (getTcb?_eq_some_iff st t old).mp hOld
   have hLk : ∀ c, objRunLinkOn (some (KernelObject.tcb new)) c =
       objRunLinkOn st.objects[t.toObjId]? c := fun c => by rw [hRaw]; exact h c
-  refine ⟨.of_frames (fun hInv r => ⟨hO ▸ RHTable_insert_preserves_invExt st.objects _ _ hInv,
+  refine ⟨.of_frames (fun hInv r => ⟨hO ▸ RHTable.insert_preserves_invExt st.objects _ _ hInv,
     runQueueRefined_of_frame (runLinkOn_insert hInv hO hLk) (by rw [hSc]) (by rw [hSc]) r⟩)
     (fun hInv => ⟨.insert hInv hO (fun _ => by rw [hRaw]; rfl), by rw [hSc]⟩)
     (fun hInv => .insert hInv hO (by rw [hRaw]; simp only [objRefillView, Kernel.tcbRefillView, hT]))
@@ -4130,9 +4130,9 @@ theorem RunQueueWindowStage.storeObject_block {st st' : SystemState} {c : CoreId
     rw [getTcb?_eq_objTcb?, getTcb?_eq_objTcb? st u, hO]
     simp only [RHTable_getElem?_eq_get?]
     split
-    · rename_i hu; subst hu; rw [RHTable.getElem?_insert_self st.objects _ _ hInv]; rfl
+    · rename_i hu; subst hu; rw [RHTable.get_after_insert_eq st.objects _ _ hInv]; rfl
     · rename_i hu
-      rw [RHTable.getElem?_insert_ne st.objects _ _ _ (fun hb => hu
+      rw [RHTable.get_after_insert_ne st.objects _ _ _ (fun hb => hu
         (ThreadId.toObjId_injective _ _ (eq_of_beq hb)).symm) hInv]
   refine currentDequeuedUniqueExcept_of_block d hCur (by rw [hSc]) (runLinkOn_insert hInv hO hLk)
     hNI (fun u hu => ?_) (fun u c' hh y hy => ?_) ?_

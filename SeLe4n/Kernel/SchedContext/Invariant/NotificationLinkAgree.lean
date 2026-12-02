@@ -94,10 +94,10 @@ theorem insert {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
   by_cases hx : x = k
   · subst hx
     have e : (st.objects.insert x o)[x]? = some o :=
-      RobinHood.RHTable.getElem?_insert_self st.objects x o hInv
+      RobinHood.RHTable.get_after_insert_eq st.objects x o hInv
     rw [e]; exact h
   · have e : (st.objects.insert k o)[x]? = st.objects[x]? :=
-      RobinHood.RHTable.getElem?_insert_ne st.objects k x o
+      RobinHood.RHTable.get_after_insert_ne st.objects k x o
         (by intro h'; exact hx (eq_of_beq h').symm) hInv
     rw [e]
 
@@ -232,7 +232,7 @@ theorem notificationLinksAgree_of_clear {st : SystemState}
 theorem default_notificationLinksAgree : notificationLinksAgree (default : SystemState) :=
   notificationLinksAgree_of_clear fun k => by
     have e : (default : SystemState).objects[k]? = none := by
-      simp only [RHTable_getElem?_eq_get?]; exact RHTable_get?_empty _ _
+      simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.getElem?_empty _ _ _
     rw [e]; rfl
 
 /-- **A link set between two clear ends keeps the agreement**: slot `a`'s
@@ -340,12 +340,12 @@ private theorem objects_withObjects (st : SystemState) (O : RobinHood.RHTable Se
 
 private theorem objects_insert_self (t : RobinHood.RHTable SeLe4n.ObjId KernelObject)
     (k : SeLe4n.ObjId) (v : KernelObject) (h : t.invExt) : (t.insert k v)[k]? = some v :=
-  RobinHood.RHTable.getElem?_insert_self t k v h
+  RobinHood.RHTable.get_after_insert_eq t k v h
 
 private theorem objects_insert_ne (t : RobinHood.RHTable SeLe4n.ObjId KernelObject)
     {k k' : SeLe4n.ObjId} (v : KernelObject) (hNe : k ≠ k') (h : t.invExt) :
     (t.insert k v)[k']? = t[k']? :=
-  RobinHood.RHTable.getElem?_insert_ne t k k' v (fun e => hNe (eq_of_beq e)) h
+  RobinHood.RHTable.get_after_insert_ne t k k' v (fun e => hNe (eq_of_beq e)) h
 
 /-- **`schedContext_bindNtfn` keeps the agreement**: it links a context bound to
 no notification and a notification bound to no context. -/

@@ -31,13 +31,6 @@ def domainRotationTotal : List DomainScheduleEntry → Nat
   | [] => 0
   | e :: rest => DomainScheduleEntry.length e + domainRotationTotal rest
 
-/-- D5-J: `switchDomain` advances the domain index. Re-export. -/
-theorem switchDomain_index_advances
-    (schedule : List DomainScheduleEntry)
-    (idx : Nat) (hNe : schedule ≠ []) :
-    ((idx + 1) % schedule.length) < schedule.length :=
-  switchDomain_index_in_bounds schedule idx hNe
-
 /-- D5-J: Domain rotation bound is monotone. -/
 theorem domainRotationBound_mono {D₁ D₂ L₁ L₂ : Nat}
     (hD : D₁ ≤ D₂) (hL : L₁ ≤ L₂) :

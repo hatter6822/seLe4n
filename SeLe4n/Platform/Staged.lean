@@ -129,8 +129,7 @@ import SeLe4n.Kernel.Concurrency.Locks.Refinement
 -- locks are the first runtime exercisers.
 import SeLe4n.Kernel.Concurrency.LockBridge
 -- WS-SM SM2.D.7: lock-primitive theorem inventory.  Aggregates the
--- 22 substantive SM2 theorems (4 memory-model + 6 TicketLock + 10
--- RwLock + 2 refinement) with a `lockPrimitives.length = 22` size
+-- substantive SM2 theorems, with a `lockPrimitives_count` size
 -- witness.  Used by the cross-language symmetry script
 -- `scripts/check_lock_ffi_symmetry.sh`.
 import SeLe4n.Kernel.Concurrency.LockPrimitives

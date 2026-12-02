@@ -467,7 +467,7 @@ theorem restoreToReady_blockingServer_subgraph
         rw [SystemState.updateTcb_eq_of_some hPre]
         show (st.objects.insert tid.toObjId _).get? t.toObjId = _
         rw [hEq]
-        exact RobinHood.RHTable.getElem?_insert_self _ tid.toObjId _ hObjInv
+        exact RobinHood.RHTable.get_after_insert_eq _ tid.toObjId _ hObjInv
       -- `blockingServer` discriminates through `getTcb?`; this hypothesis is a
       -- *value* at one key rather than a state-to-state congruence, so it
       -- crosses to accessor form through `getTcb?_eq_some_iff`.
@@ -499,15 +499,6 @@ theorem restoreToReady_preserves_blockingAcyclic
   · unfold restoreToReady restoreToReadyStaging
     exact SystemState.updateTcb_objects_size _ _ _ hObjInv
 
-/-- WS-RC R5.B.2 / Phase Q1: `ensureRunnable` preserves the object index. -/
-theorem ensureRunnable_objectIndex_eq
-    (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (ensureRunnable st tid).objectIndex = st.objectIndex :=
-  by
-  have h := ensureRunnable_onlyObjectsSchedulerDiffer st tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
-  rw [h]
-
 /-- WS-RC R5.B.2 / Phase Q1: `ensureRunnable` preserves `blockingServer` at
     every thread — it writes only run-queue links, and a blocking edge is read
     from the thread's IPC state. -/
@@ -536,17 +527,6 @@ theorem ensureRunnable_preserves_computeMaxWaiterPriority
 -- ============================================================================
 -- WS-RC R5.B.2 / Phase Q2: restoreIncomingContext helper frames
 -- ============================================================================
-
-/-- WS-RC R5.B.2 / Phase Q2: `restoreIncomingContext` doesn't touch the
-    `objects` table — it only writes to `machine.regs`. -/
-theorem restoreIncomingContext_objects_eq
-    (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (restoreIncomingContext st tid).objects = st.objects := by
-  unfold restoreIncomingContext SystemState.getTcb?
-  split
-  · rfl
-  · rename_i obj _
-    cases obj <;> rfl
 
 /-- WS-RC R5.B.2 / Phase Q2: `restoreIncomingContext` preserves
     `objectIndex`. -/
@@ -609,7 +589,7 @@ theorem saveOutgoingContext_lookup_equiv
           have hLookPost : stPost.objects[objId]? = some (.tcb outTcbNew) := by
             show (st.objects.insert outTid.toObjId (.tcb outTcbNew)).get? objId = _
             rw [hEq]
-            exact RobinHood.RHTable.getElem?_insert_self _ outTid.toObjId _ hObjInv
+            exact RobinHood.RHTable.get_after_insert_eq _ outTid.toObjId _ hObjInv
           refine ⟨outTcb, outTcbNew, hLookPre, hLookPost, rfl, rfl, rfl, rfl, rfl, rfl⟩
         · -- objId ≠ outTid.toObjId: lookup unchanged.
           left
@@ -617,7 +597,7 @@ theorem saveOutgoingContext_lookup_equiv
             show (st.objects.insert outTid.toObjId (.tcb outTcbNew)).get? objId = _
             have hNe : ¬(outTid.toObjId == objId) = true := by
               intro h; apply hEq; exact (beq_iff_eq.mp h).symm
-            exact RobinHood.RHTable.getElem?_insert_ne _ outTid.toObjId objId _ hNe hObjInv
+            exact RobinHood.RHTable.get_after_insert_ne _ outTid.toObjId objId _ hNe hObjInv
           exact hLookPost
 
 /-- WS-RC R5.B.2 / Phase Q2: `saveOutgoingContext` preserves the
@@ -647,7 +627,7 @@ theorem saveOutgoingContext_getSchedContext?_eq
           have hLookPost : stPost.objects[scId.toObjId]? = some (.tcb outTcbNew) := by
             show (st.objects.insert outTid.toObjId (.tcb outTcbNew)).get? scId.toObjId = _
             rw [hScEq]
-            exact RobinHood.RHTable.getElem?_insert_self _ outTid.toObjId _ hObjInv
+            exact RobinHood.RHTable.get_after_insert_eq _ outTid.toObjId _ hObjInv
           have hLookPre : st.objects[scId.toObjId]? = some (.tcb outTcb) := by
             rw [hScEq]; exact hOut
           rw [hLookPost, hLookPre]
@@ -655,7 +635,7 @@ theorem saveOutgoingContext_getSchedContext?_eq
             show (st.objects.insert outTid.toObjId (.tcb outTcbNew)).get? scId.toObjId = _
             have hNe : ¬(outTid.toObjId == scId.toObjId) = true := by
               intro h; apply hScEq; exact (beq_iff_eq.mp h).symm
-            exact RobinHood.RHTable.getElem?_insert_ne _ outTid.toObjId scId.toObjId _ hNe hObjInv
+            exact RobinHood.RHTable.get_after_insert_ne _ outTid.toObjId scId.toObjId _ hNe hObjInv
           rw [hLookPost]
 
 /-- WS-RC R5.B.2 / Phase Q2: `saveOutgoingContext` preserves
@@ -741,7 +721,7 @@ theorem schedule_lookup_equiv
                       tid)).objects[objId]?
                 = (saveOutgoingContext st).objects[objId]? := by
               rw [show (restoreIncomingContext _ tid).objects =
-                       _ from restoreIncomingContext_objects_eq _ tid]
+                       _ from restoreIncomingContext_objects _ tid]
             rw [hObjEq]
             exact hSave
           · cases hOk
@@ -790,7 +770,7 @@ theorem schedule_getSchedContext?_eq
                       tid)).objects[scId.toObjId]?
                 = (saveOutgoingContext st).objects[scId.toObjId]? := by
               rw [show (restoreIncomingContext _ tid).objects =
-                       _ from restoreIncomingContext_objects_eq _ tid]
+                       _ from restoreIncomingContext_objects _ tid]
             rw [hObjEq]
             have := saveOutgoingContext_getSchedContext?_eq st scId hObjInv
             unfold SystemState.getSchedContext? at this

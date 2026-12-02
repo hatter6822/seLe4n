@@ -202,10 +202,10 @@ theorem insert_tcb {a : RHTable SeLe4n.ObjId KernelObject} {k : SeLe4n.ObjId} {t
   by_cases hj : k = j
   · subst hj
     simp only [RHTable_getElem?_eq_get?] at hAt ⊢
-    rw [RHTable.getElem?_insert_self a _ _ hInv, hAt]
+    rw [RHTable.get_after_insert_eq a _ _ hInv, hAt]
     simp only [objTableBackLinks_some, KernelObject.tableBackLinks, hW]
   · simp only [RHTable_getElem?_eq_get?]
-    rw [RHTable.getElem?_insert_ne a _ _ _ (fun hb => hj (eq_of_beq hb)) hInv]
+    rw [RHTable.get_after_insert_ne a _ _ _ (fun hb => hj (eq_of_beq hb)) hInv]
 
 /-- An object written over one holding the same taint words. -/
 theorem insert {a : RHTable SeLe4n.ObjId KernelObject} {k : SeLe4n.ObjId} {o : KernelObject}
@@ -214,10 +214,10 @@ theorem insert {a : RHTable SeLe4n.ObjId KernelObject} {k : SeLe4n.ObjId} {o : K
   by_cases hj : k = j
   · subst hj
     simp only [RHTable_getElem?_eq_get?] at hW ⊢
-    rw [RHTable.getElem?_insert_self a _ _ hInv]
+    rw [RHTable.get_after_insert_eq a _ _ hInv]
     exact hW
   · simp only [RHTable_getElem?_eq_get?]
-    rw [RHTable.getElem?_insert_ne a _ _ _ (fun hb => hj (eq_of_beq hb)) hInv]
+    rw [RHTable.get_after_insert_ne a _ _ _ (fun hb => hj (eq_of_beq hb)) hInv]
 
 end SameTaintWords
 
@@ -274,10 +274,10 @@ theorem insert {st st' : SystemState} {k : SeLe4n.ObjId} {obj : KernelObject}
     by_cases hj : k = j
     · subst hj
       simp only [RHTable_getElem?_eq_get?] at hB ⊢
-      rw [RHTable.getElem?_insert_self st.objects _ obj hInv]
+      rw [RHTable.get_after_insert_eq st.objects _ obj hInv]
       exact hB
     · simp only [RHTable_getElem?_eq_get?]
-      rw [RHTable.getElem?_insert_ne st.objects _ _ obj (fun hb => hj (eq_of_beq hb)) hInv]
+      rw [RHTable.get_after_insert_ne st.objects _ _ obj (fun hb => hj (eq_of_beq hb)) hInv]
 
 /-- **Stores that agree up to a view keeping the back-links**: a step whose
 every slot maps, under `g`, to what the old slot maps to, where `g` keeps every

@@ -461,13 +461,6 @@ theorem CdtChildReachable.not_of_childless {cdt : CapDerivationTree} {a b : Slot
     (h : cdt.childrenOf a = []) : ¬ CdtChildReachable cdt a b := fun r => by
   obtain ⟨c, hc, -⟩ := r.first; rw [h] at hc; cases hc
 
-/-- A slot the tree does not name has no children. -/
-theorem childrenOf_eq_nil_of_not_mentions {cdt : CapDerivationTree} {a : SlotRef}
-    (h : ¬ cdt.mentions a) : cdt.childrenOf a = [] := by
-  cases hc : cdt.childrenOf a with
-  | nil => rfl
-  | cons c _ => exact absurd (mentions_of_mem_childrenOf (hc ▸ List.mem_cons_self ..)).1 h
-
 /-- A slot a descent reaches is one the tree names. -/
 theorem CdtChildReachable.mentions_end {cdt : CapDerivationTree} {a b : SlotRef}
     (h : CdtChildReachable cdt a b) : cdt.mentions b := by
@@ -481,7 +474,7 @@ theorem CdtChildReachable.of_addEdge {cdt : CapDerivationTree} {p c : SlotRef} {
     (hc : ¬ cdt.mentions c) (hpc : p ≠ c) {a b : SlotRef}
     (h : CdtChildReachable (cdt.addEdge p c op) a b) :
     CdtChildReachable cdt a b ∨ ((a = p ∨ CdtChildReachable cdt a p) ∧ b = c) := by
-  have hcc : cdt.childrenOf c = [] := childrenOf_eq_nil_of_not_mentions hc
+  have hcc : cdt.childrenOf c = [] := childrenOf_of_not_mentions hc
   have hstep : ∀ {q x}, x ∈ (cdt.addEdge p c op).childrenOf q →
       x ∈ cdt.childrenOf q ∨ (q = p ∧ x = c) := by
     intro q x hx
@@ -924,7 +917,7 @@ theorem addChild (h : TreeShapeOver cdt cap present ut (fun _ => False)) {src ds
   have hNotDst : ∀ {a}, ¬ CdtChildReachable cdt a dst := fun r => hDst r.mentions_end
   have hDstLeaf : ∀ {b}, ¬ CdtChildReachable (cdt.addEdge src dst op) dst b := fun r =>
     CdtChildReachable.not_of_childless (by
-      rw [hChNe (Ne.symm hsd)]; exact CapDerivationTree.childrenOf_eq_nil_of_not_mentions hDst) r
+      rw [hChNe (Ne.symm hsd)]; exact childrenOf_of_not_mentions hDst) r
   have hLeaf : ∀ u, untypedCapAt cap ut src u → ∀ r, CdtChildReachable cdt src r →
       ¬ untypedCapAt cap ut r u := by
     rcases hNew with ⟨-, -, hL⟩ | ⟨hL, -, -, -⟩

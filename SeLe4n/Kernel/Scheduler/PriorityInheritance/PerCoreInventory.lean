@@ -155,8 +155,8 @@ def perCorePipTheorems : List PerCorePipTheorem :=
       updatePipBoostOnCore_getTcb?_cpuAffinity .updateBoost,
     ppit! "updatePipBoostOnCore_eq_self_of_getTcb?_none: a boost of a non-TCB is the identity"
       updatePipBoostOnCore_eq_self_of_getTcb?_none .updateBoost,
-    ppit! "updatePipBoostOnCore_preserves_determineTargetCore: home-core stability (cpuAffinity unchanged) (SM5.F.4)"
-      updatePipBoostOnCore_preserves_determineTargetCore .updateBoost,
+    ppit! "updatePipBoostOnCore_determineTargetCore: home-core stability (cpuAffinity unchanged) (SM5.F.4)"
+      updatePipBoostOnCore_determineTargetCore .updateBoost,
     ppit! "updatePipBoostOnCore_establishes_perCore_dominance: post-boost holder dominates every core's slice (SM5.F.3)"
       updatePipBoostOnCore_establishes_perCore_dominance .updateBoost,
     -- ── SM5.F.3 pipBoost_perCore_consistent (.consistent) ──
@@ -216,8 +216,8 @@ def perCorePipTheorems : List PerCorePipTheorem :=
       propagatePipChainCrossCore_tail_sgis_mem .chain,
     ppit! "propagatePipChainCrossCore_sgis_all_reschedule: every chain SGI is a .reschedule (well-formed)"
       propagatePipChainCrossCore_sgis_all_reschedule .chain,
-    ppit! "propagatePipChainCrossCore_sgi_length_le_fuel: the SGI list is bounded by fuel (no storm)"
-      propagatePipChainCrossCore_sgi_length_le_fuel .chain,
+    ppit! "endpointReply_donation_chain_length_bounded: the SGI list is bounded by fuel (no storm)"
+      endpointReply_donation_chain_length_bounded .chain,
     ppit! "propagatePipChainCrossCore_second_link_sgi_remote: a remote second link contributes its SGI (depth-2)"
       propagatePipChainCrossCore_second_link_sgi_remote .chain,
     ppit! "propagatePipChainCrossCore_singleCore_no_sgis: single-core walk fires no SGI (no spurious IPI)"
@@ -229,8 +229,8 @@ def perCorePipTheorems : List PerCorePipTheorem :=
       SeLe4n.Kernel.Lifecycle.Suspend.restoreToReadyOnCore .resume,
     ppit! "restoreToReadyWithWake: cross-core resume wake (state + optional SGI) (SM5.F.6)"
       SeLe4n.Kernel.Lifecycle.Suspend.restoreToReadyWithWake .resume,
-    ppit! "restoreToReady_objects_invExt: restoreToReady preserves the object-store invariant"
-      restoreToReady_objects_invExt .resume,
+    ppit! "restoreToReady_invExt: restoreToReady preserves the object-store invariant"
+      Lifecycle.Suspend.restoreToReady_invExt .resume,
     ppit! "restoreToReadyOnCore_preserves_objects_invExt: per-core resume preserves invExt"
       restoreToReadyOnCore_preserves_objects_invExt .resume,
     ppit! "restoreToReadyOnCore_currentOnCore: per-core resume never writes a current slot"
@@ -299,11 +299,6 @@ def perCorePipTheorems : List PerCorePipTheorem :=
       priorityInheritance_perCore_witness .witness,
     ppit! "priorityInheritance_perCore_witness_full: aggregate witness + exact decomposition (SM5.F.9 completeness)"
       priorityInheritance_perCore_witness_full .witness,
-    -- ── SM5.F.4 memory-model happens-before (.memoryModel) ──
-    ppit! "pipBoostOrdering_synchronizesWith: the boost release synchronizes-with the home-core acquire (SM5.F.4)"
-      pipBoostOrdering_synchronizesWith .memoryModel,
-    ppit! "pipBoostOrdering_happensBefore: the boost publication happens-before the home core observes it (SM5.F.4)"
-      pipBoostOrdering_happensBefore .memoryModel,
     -- ── SM5.F.4 cross-core wake dispatch (.dispatch) ──
     ppit! "computeCrossCoreSgis: diff-based cross-core SGI dispatch decision (SM5.F.4)"
       computeCrossCoreSgis .dispatch,
@@ -314,7 +309,7 @@ def perCorePipTheorems : List PerCorePipTheorem :=
     ppit! "emitBoostWakeSgi: the single-SGI boost/resume dispatch (lifts emitWakeSgi)"
       emitBoostWakeSgi .dispatch]
 
-/-- WS-SM SM5.F: the inventory has 95 substantive entries (61 at the SM5.F landing +
+/-- WS-SM SM5.F: the inventory has 93 substantive entries (61 at the SM5.F landing +
 34 from the completion pass: full per-core decomposition, post-boost dominance, chain
 SGI completeness, the runnability-gate, memory-model HB, the complete `resumeThreadOnCore`,
 and the cross-core wake dispatch; +4 at the PR #811 P2-5 closure: the inline-local-
@@ -323,8 +318,10 @@ reschedule frame lemmas `preemptCurrentOnCore_getTcb?_ne_current` /
 and the `resumeReadyMidState_scheduler_eq` frame).  A regression that adds a new SM5.F
 theorem without registering it fails this count witness at the Tier-3 surface check.
 KSC-1 PR C retired four: the unwired `BaseIO` diff wrappers and their single-core
-lemmas. -/
-theorem perCorePipTheorems_count : perCorePipTheorems.length = 95 := by decide
+lemmas.  Two more left when the boost's happens-before pair, copies of the wake's
+`wakeOrdering_synchronizesWith` / `wakeOrdering_happensBefore`, was deleted: the
+wake's inventory registers them. -/
+theorem perCorePipTheorems_count : perCorePipTheorems.length = 93 := by decide
 
 /-- WS-SM SM5.F: 8 entries in the `compute` category (SM5.F.1). -/
 theorem perCorePipTheorems_compute_count :
@@ -359,9 +356,10 @@ theorem perCorePipTheorems_blockingGraph_count :
 theorem perCorePipTheorems_witness_count :
     (perCorePipTheorems.filter (fun t => t.category == .witness)).length = 2 := by decide
 
-/-- WS-SM SM5.F: 2 entries in the `memoryModel` category (SM5.F.4 happens-before). -/
+/-- WS-SM SM5.F: no entry in the `memoryModel` category: the boost's happens-before
+is the wake's (`wakeOrdering_happensBefore`), registered by the wake's inventory. -/
 theorem perCorePipTheorems_memoryModel_count :
-    (perCorePipTheorems.filter (fun t => t.category == .memoryModel)).length = 2 := by decide
+    (perCorePipTheorems.filter (fun t => t.category == .memoryModel)).length = 0 := by decide
 
 /-- WS-SM SM5.F: 4 entries in the `dispatch` category (SM5.F.4 cross-core wake firing; the
 two unwired `BaseIO` diff wrappers and their single-core lemmas retired at KSC-1 PR C). -/

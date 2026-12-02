@@ -49,7 +49,7 @@ theorem bindNotificationSchedLink_runQueueStage {st : SystemState}
       (.notificationCodeWrite hS _ hInv)
   · rw [hEq]; exact SystemState.updateSchedContext_scheduler st s _
   · rw [hEq]; exact SystemState.updateSchedContext_machine st s _
-  · rw [hEq]; exact RHTable_insert_preserves_invExt _ _ _ (hI1 hInv)
+  · rw [hEq]; exact RobinHood.RHTable.insert_preserves_invExt _ _ _ (hI1 hInv)
 
 theorem schedContextBindNotification_runQueueStage {vScId : SeLe4n.ValidObjId}
     {n : SeLe4n.ObjId} {st st' : SystemState}

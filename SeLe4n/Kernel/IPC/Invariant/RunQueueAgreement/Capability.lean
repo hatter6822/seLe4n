@@ -21,11 +21,6 @@ namespace SeLe4n.Kernel
 open SeLe4n.Model
 open SeLe4n.Model.SystemState (RunQueueStage)
 
-/-- A stage may assume the pre-state's store invariant. -/
-theorem _root_.SeLe4n.Model.SystemState.RunQueueStage.of_inv {st st' : SystemState}
-    (h : st.objects.invExt → RunQueueStage st st') : RunQueueStage st st' :=
-  RunQueueStage.of_invExt h
-
 /-- A step whose every object slot gives the run-queue entries it gave and is
 rewritten monotonely, and which writes no run queue and no end. -/
 theorem _root_.SeLe4n.Model.SystemState.RunQueueStage.of_slots {st st' : SystemState}
@@ -369,7 +364,7 @@ theorem tagFrameMapping_runQueueStage {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr
   obtain ⟨f, rootId, root, st1, hF, hR, -, h1, h2⟩ := tagFrameMapping_ok asid vaddr frameId st st' e h
   have hRootPre := (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR).2.1
   have hFramePre := (SystemState.getFrame?_eq_some_iff st frameId f).mp hF
-  refine RunQueueStage.of_inv fun hInv => ?_
+  refine RunQueueStage.of_invExt fun hInv => ?_
   have hNe : frameId ≠ rootId := by
     intro hEq; rw [hEq, hRootPre] at hFramePre; cases hFramePre
   have hFrame1 : st1.objects[frameId]? = some (.frame f) := by
@@ -548,7 +543,7 @@ theorem copyThreadSpaces_runQueueStage {ec : Concurrency.CoreId} {st st' : Syste
     {vtid : SeLe4n.ValidThreadId}
     {cnSrc vrSrc : CSpaceAddr} {cnData : UInt64} {fhSrc : CSpaceAddr} (h : copyThreadSpaces ec st vtid cnSrc vrSrc cnData fhSrc = .ok st') :
     RunQueueStage st st' := by
-  refine RunQueueStage.of_inv fun hInv => ?_
+  refine RunQueueStage.of_invExt fun hInv => ?_
   obtain ⟨tcb, t1, t2, hT, -, -, -, hT1, -, hT2, -, rfl⟩ := copyThreadSpaces_ok_steps hInv h
   exact ((threadSlotSet_runQueueStage ec hT _ _ _ _ _).trans
     (threadSlotSet_runQueueStage ec hT1 _ _ _ _ _)).trans
@@ -557,7 +552,7 @@ theorem copyThreadSpaces_runQueueStage {ec : Concurrency.CoreId} {st st' : Syste
 theorem bindNotification_runQueueStage {st st' : SystemState} {nid : SeLe4n.ObjId}
     {tcbId : SeLe4n.ThreadId} (h : bindNotification nid tcbId st = .ok ((), st')) :
     RunQueueStage st st' := by
-  refine RunQueueStage.of_inv fun hInv => ?_
+  refine RunQueueStage.of_invExt fun hInv => ?_
   unfold bindNotification at h
   split at h
   · rename_i ntfn hN
@@ -586,7 +581,7 @@ theorem bindNotification_runQueueStage {st st' : SystemState} {nid : SeLe4n.ObjI
 
 theorem unbindNotification_runQueueStage {st st' : SystemState} {tcbId : SeLe4n.ThreadId}
     (h : unbindNotification tcbId st = .ok ((), st')) : RunQueueStage st st' := by
-  refine RunQueueStage.of_inv fun hInv => ?_
+  refine RunQueueStage.of_invExt fun hInv => ?_
   unfold unbindNotification at h
   split at h
   · contradiction
@@ -617,7 +612,7 @@ theorem wakeCancelledWaiter_runQueueStage (st : SystemState) (t : SeLe4n.ThreadI
     (hRun : runningOnSomeCore st t = false) (hA : st.activeAt t) :
     RunQueueStage st (wakeCancelledWaiter st t) :=
   enqueueRunnableOnCore_runQueueStage st _ t
-    (fun c => currentNowhere_of_runningOnSomeCore_false hRun c) hA (homedOn_determineTargetCore _ _)
+    (fun c => runningOnSomeCore_eq_false_currentOnCore_ne hRun c) hA (homedOn_determineTargetCore _ _)
 
 /-- **An endpoint waiter's cancel is a stage**: the head pop
 (`endpointQueuePopHead_runQueueStage`, through `popHead_inPlace`), the waiter's
@@ -653,7 +648,7 @@ theorem storeEndpointWaiterRestarted_runQueueStage (st : SystemState)
   · have hR : runningOnSomeCore (s1.updateTcb t cancelledEndpointWaiterTcb) t =
         runningOnSomeCore st t := by
       unfold runningOnSomeCore; rw [SystemState.updateTcb_scheduler, hS1]
-    exact currentNowhere_of_runningOnSomeCore_false (hR.trans hW.2) c
+    exact runningOnSomeCore_eq_false_currentOnCore_ne (hR.trans hW.2) c
   · exact ⟨cancelledEndpointWaiterTcb (tcbOffQueue tcb),
       by rw [SystemState.updateTcb_getTcb?_self _ _ _ hI1, hFr.head_tcb]; rfl,
       (TCB.restartState_ne_inactive_iff _).2 hW.1⟩
@@ -705,7 +700,7 @@ theorem storeEndpointWaiterFaulted_runQueueEntryStage (st : SystemState)
     (fun c => ?_) ?_ (fun _ _ => rfl) (fun x _ => .inl (faultedEndpointWaiterTcb_ipcState x))
   · have hR : runningOnSomeCore s1 t = runningOnSomeCore st t := by
       unfold runningOnSomeCore; rw [hS1]
-    exact currentNowhere_of_runningOnSomeCore_false (hR.trans hW.2) c
+    exact runningOnSomeCore_eq_false_currentOnCore_ne (hR.trans hW.2) c
   · cases hq : s1.queuedOn c t
     · rfl
     · exact absurd (d.queuedRunnable c t hq) hNotRunnable
@@ -737,7 +732,7 @@ theorem endpointQueueRemoveDual_runQueueStage {endpointId : SeLe4n.ObjId} {isRec
     {tid : SeLe4n.ThreadId} {st st' : SystemState}
     (h : endpointQueueRemoveDual endpointId isReceiveQ tid st = .ok ((), st')) :
     RunQueueStage st st' := by
-  refine RunQueueStage.of_inv fun hInv => ?_
+  refine RunQueueStage.of_invExt fun hInv => ?_
   cases endpointQueueRemoveDual_shape st st' endpointId isReceiveQ tid h with
   | headLast ep tcb s1 s2 hEp _ _ _ _ _ _ hS1 hS2 hClear =>
     exact ((storeObject_endpoint_runQueueStage hEp hS1).trans
@@ -1008,10 +1003,10 @@ theorem insert {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
   by_cases hx : x = k
   · subst hx
     have e : (st.objects.insert x o)[x]? = some o :=
-      RobinHood.RHTable.getElem?_insert_self st.objects x o hInv
+      RobinHood.RHTable.get_after_insert_eq st.objects x o hInv
     rw [e]; exact h
   · have e : (st.objects.insert k o)[x]? = st.objects[x]? :=
-      RobinHood.RHTable.getElem?_insert_ne st.objects k x o
+      RobinHood.RHTable.get_after_insert_ne st.objects k x o
         (by intro h'; exact hx (eq_of_beq h').symm) hInv
     rw [e]
 
@@ -1099,7 +1094,7 @@ theorem unbindSchedContextNotification_runQueueStage (st : SystemState)
     rcases unbindSchedContextNotification_shape st s hInv with h | ⟨sc, hS, h | ⟨n, ntfn, h1, h⟩⟩
     · rw [h]; exact hInv
     · rw [h]; exact hI1
-    · rw [h]; exact RHTable_insert_preserves_invExt _ _ _ hI1
+    · rw [h]; exact RobinHood.RHTable.insert_preserves_invExt _ _ _ hI1
 
 /-- **The finalisation is a kernel entry's worth of run-queue steps**, every
 step of it (`finaliseFinalObject_closed`): each cancel's and each unbind's
@@ -1214,13 +1209,6 @@ theorem cspaceDeleteSlotZombie_runQueueEntryStage {ec : Concurrency.CoreId}
 
 /-! ### Page tables and the untyped carve -/
 
-theorem recordPhysicalWrites_runQueueStage' (st : SystemState)
-    (ws : List Architecture.PhysicalWrite) :
-    RunQueueStage st (Architecture.recordPhysicalWrites st ws) :=
-  RunQueueStage.of_frame (Architecture.recordPhysicalWrites_objects _ _)
-    (by rw [Architecture.recordPhysicalWrites_scheduler])
-    (by rw [Architecture.recordPhysicalWrites_scheduler])
-
 /-- An ASID invalidation writes the TLB views alone. -/
 theorem tlbInvalidateAsidBroadcast_runQueueStage (st : SystemState) (asid : SeLe4n.ASID) :
     RunQueueStage st (Architecture.tlbInvalidateAsidBroadcast st asid) :=
@@ -1231,7 +1219,7 @@ theorem tlbInvalidateAsidBroadcast_runQueueStage (st : SystemState) (asid : SeLe
 theorem pageTableMap_runQueueStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     RunQueueStage st st' := by
-  refine RunQueueStage.of_inv fun hInv => ?_
+  refine RunQueueStage.of_invExt fun hInv => ?_
   obtain ⟨table, root, level, st1, hT, hR, -, -, -, -, hS1, hS2⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' h
   have hT' := (SystemState.getPageTable?_eq_some_iff st tableId table).mp hT
@@ -1243,12 +1231,12 @@ theorem pageTableMap_runQueueStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe
     rw [Architecture.recordPhysicalWrites_objects, storeObject_objects_ne _ _ _ _ _ hNe hInv hS1]
     exact hR'
   exact ((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
-    (recordPhysicalWrites_runQueueStage' _ _)).trans
+    (recordPhysicalWrites_runQueueStage _ _)).trans
     (storeObject_inert_runQueueStage hS2 (hR1 _) (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
 
 theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemState}
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : RunQueueStage st st' := by
-  refine RunQueueStage.of_inv fun hInv => ?_
+  refine RunQueueStage.of_invExt fun hInv => ?_
   unfold Architecture.pageTableUnmap at h
   cases hT : st.getPageTable? tableId with
   | none => rw [hT] at h; cases h
@@ -1283,7 +1271,7 @@ theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemSt
                 storeObject_objects_ne _ _ _ _ _ hNe hInv hS1]
               exact hR'
             exact (((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
-              (recordPhysicalWrites_runQueueStage' _ _)).trans
+              (recordPhysicalWrites_runQueueStage _ _)).trans
               (tlbInvalidateAsidBroadcast_runQueueStage _ _)).trans
               (storeObject_inert_runQueueStage h (hR1 _) (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
         · exact storeObject_inert_runQueueStage h hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)
@@ -1291,7 +1279,7 @@ theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemSt
 theorem untypedRetypeObject_runQueueStage {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     {req : CarveRequest} {st st' : SystemState}
     (h : untypedRetypeObject src childId dst req st = .ok ((), st')) : RunQueueStage st st' := by
-  refine RunQueueStage.of_inv fun hInv => ?_
+  refine RunQueueStage.of_invExt fun hInv => ?_
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
     untypedRetypeObject_ok_decompose src dst childId req st st' hInv h
   have hFresh := retypeFromUntyped_childId_fresh src untypedId childId _ _ st st1 hRt

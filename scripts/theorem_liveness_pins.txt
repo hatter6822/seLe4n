@@ -6,7 +6,6 @@ SeLe4n.CPtr.default_eq_sentinel	a closed statement over concrete definitions: el
 SeLe4n.CPtr.sentinel_isReserved	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.CPtr.sentinel_not_valid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.checkedDispatchEnforcementCoverage_complete	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.closureForm_discharge_index_documented	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.crossSubsystemFieldSets_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.crossSubsystemInvariant_composition_complete	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.crossSubsystem_pairwise_coverage_complete	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -27,7 +26,6 @@ SeLe4n.Kernel.harnessLabelingContext_valid	a closed statement over concrete defi
 SeLe4n.Kernel.integrityFlowsTo_denies_write_up_biba_allows	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.integrityFlowsTo_is_not_biba	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.integrityFlowsTo_prevents_escalation	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.lifecycleObjectTypeLockstep_schema	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreCbsTheorems_affinityWrite_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreCbsTheorems_budget_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.perCoreCbsTheorems_consistency_count	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -158,7 +156,6 @@ SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_resume_count	a closed state
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_updateBoost_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_wake_count	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.PriorityInheritance.perCorePipTheorems_witness_count	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.RobinHood.RHTable_BEq_requires_lawfulBEq_of_value	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.SchedLinkFrame.yieldStep	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.UncoveredLockDomain.all_nodup	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.AccessRightSet.empty_valid	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -171,7 +168,6 @@ SeLe4n.Model.Capability.serviceRegistry_not_null	a closed statement over concret
 SeLe4n.Model.Capability.toNonNull?_null	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.KernelError.ofDiscriminant?_retired_mappingConflict	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.KernelObjectType.variants_count_exactly_ten	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Model.PagePermissions.readOnly_wxCompliant	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.SchedulerState.default_replenishQueueOnCore	named by the kept SeLe4n.Kernel.default_replenishmentPipelineOrder
 SeLe4n.Model.SyscallId.all_length	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.SyscallId.ofNat?_retired	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -209,7 +205,6 @@ SeLe4n.Platform.QemuVirt.qemuVirtUpperDomainBase_clears_boot	a closed statement 
 SeLe4n.Platform.RPi5.bcm2712DefaultConfig_mem_rpi5Variants	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.mmioRegionsPairwiseDisjoint_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5BootContract_irqRangeValid_holds	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.RPi5.rpi5BootContract_objectStoreNonEmpty_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5BootContract_objectType_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5DeviceTree_valid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5ExerciserMeasured_extensions	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -221,7 +216,6 @@ SeLe4n.Platform.RPi5.rpi5Exerciser_validatedAuditMonitorClearance	a closed state
 SeLe4n.Platform.RPi5.rpi5FirstGigabyteTop_eq_smallest	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.rpi5Variants_head	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootContract_irqRangeValid_holds	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.Sim.simBootContract_objectStoreNonEmpty_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootContract_objectType_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootVSpaceRoot_asid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootVSpaceRoot_bootSafe	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -242,7 +236,6 @@ SeLe4n.Kernel.Architecture.TlbInvalidation.vmalle1_opTag	a closed statement over
 SeLe4n.Kernel.Architecture.TlbInvalidation.vmalle1_zero_operands	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SgiKind.cacheBroadcast_intid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SgiKind.haltAll_intid	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Concurrency.SgiKind.reschedule_intid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SgiKind.tlbShootdownAck_intid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SgiKind.tlbShootdownReq_intid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Concurrency.SharingDomain.inner_toTag	a closed statement over concrete definitions: elaborating it is a build-time check

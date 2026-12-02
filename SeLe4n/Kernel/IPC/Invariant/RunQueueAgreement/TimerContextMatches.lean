@@ -346,7 +346,7 @@ theorem timerTickOnCore_savedRegsKeptExcept (st : SystemState) (c : CoreId)
     (hInv : st.objects.invExt) (hBi : schedContextBindingBidirectional st) :
     savedRegsKeptExcept (fun t => st.scheduler.currentOnCore c = some t) st (timerTickOnCore st c) := by
   have hP := timerTickOnCorePrepared_savedRegs st c hInv
-  have hPInv := timerTickOnCorePrepared_preserves_objects_invExt st c hInv
+  have hPInv := timerTickOnCorePrepared_objects_invExt st c hInv
   have hPBi := (timerTickOnCorePrepared_stepCovers st c hInv hBi).2
   have hPcur : (timerTickOnCorePrepared st c).scheduler.currentOnCore c =
       st.scheduler.currentOnCore c := by

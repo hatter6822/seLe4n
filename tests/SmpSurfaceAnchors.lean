@@ -562,8 +562,8 @@ example (abs : SeLe4n.Kernel.Concurrency.RwLockState)
 #check @SeLe4n.Kernel.Concurrency.RwLockExecution.holderAt_succ_of_cancel
 #check @SeLe4n.Kernel.Concurrency.RwLockExecution.admitted_by_cancel
 -- What a withdrawal buys, in the form a two-phase-locking unwind cites.
-#check @SeLe4n.Kernel.Concurrency.rwLock_cancel_removes_request
-#check @SeLe4n.Kernel.Concurrency.rwLock_cancel_leaves_other_requests
+#check @SeLe4n.Kernel.Concurrency.RwLockState.not_mem_applyOp_cancel_waiters
+#check @SeLe4n.Kernel.Concurrency.RwLockState.mem_applyOp_cancel_waiters
 #check @SeLe4n.Kernel.Concurrency.rwLock_cancel_preserves_waiter_order
 #check @SeLe4n.Kernel.Concurrency.rwLock_cancel_admits_only_the_head_reader_run
 #check @SeLe4n.Kernel.Concurrency.rwLock_cancel_nonhead_admits_no_one
@@ -648,11 +648,11 @@ example : 0 < SeLe4n.Kernel.Concurrency.staticRwLockPoolSize := by decide
 
 /-! ## Aggregator structure (SM2.D.7) -/
 
-example : SeLe4n.Kernel.Concurrency.lockPrimitives.length = 30 := by decide
+example : SeLe4n.Kernel.Concurrency.lockPrimitives.length = 25 := by decide
 
 example :
     (SeLe4n.Kernel.Concurrency.lockPrimitives.filter
-      (·.category = SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.memoryModel)).length = 4 := by
+      (·.category = SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.memoryModel)).length = 1 := by
   decide
 
 example :
@@ -662,7 +662,7 @@ example :
 
 example :
     (SeLe4n.Kernel.Concurrency.lockPrimitives.filter
-      (·.category = SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.rwLock)).length = 16 := by
+      (·.category = SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.rwLock)).length = 14 := by
   decide
 
 example :
@@ -766,12 +766,12 @@ def runSmpSurfaceAnchorChecks : IO Unit := do
 
   IO.println "--- §3 Aggregator size + per-category counts ---"
   assertBool "the lock inventory has its full entry count"
-    (decide (SeLe4n.Kernel.Concurrency.lockPrimitives.length = 30))
-  assertBool "memory-model count = 4"
+    (decide (SeLe4n.Kernel.Concurrency.lockPrimitives.length = 25))
+  assertBool "memory-model count = 1"
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter
         (·.category =
-          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.memoryModel)).length = 4))
+          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.memoryModel)).length = 1))
   assertBool "TicketLock count = 6"
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter
@@ -781,7 +781,7 @@ def runSmpSurfaceAnchorChecks : IO Unit := do
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter
         (·.category =
-          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.rwLock)).length = 16))
+          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.rwLock)).length = 14))
   assertBool "refinement count = 4"
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter
@@ -1012,7 +1012,7 @@ def runSmpSurfaceAnchorChecks : IO Unit := do
      have _o := @SeLe4n.Kernel.lockContentionObservation_is_own_acquisition
      have _t := @SeLe4n.Kernel.lockContentionChannel_observation_rate_bounded
      have _f := @SeLe4n.Kernel.lockContention_unbounded_without_fairness
-     have _k := @SeLe4n.Kernel.readerContentionDepth_bounded
+     have _k := @SeLe4n.Kernel.Concurrency.readerWaitDepth_bounded
      have _h := @SeLe4n.Kernel.blockedReader_admitted_by_writer_release
      have _rt := @SeLe4n.Kernel.blockedReaderContention_delay_bounded
      have _wt := @SeLe4n.Kernel.writerContention_delay_bounded
@@ -1111,7 +1111,7 @@ def runSmpSurfaceAnchorChecks : IO Unit := do
      have _cc := @SeLe4n.Kernel.acceptedCovertChannel_auditOccupancy
      have _cg := @SeLe4n.Kernel.acceptedCovertChannel_auditOccupancy_capacity_gates
      have _ab := @SeLe4n.Kernel.auditOccupancy_alphabet_bounded
-     have _cr := @SeLe4n.Kernel.declassify_capacity_refusal_of_full
+     have _cr := @SeLe4n.Kernel.declassifyObjectFromCore_audit_log_full
      have _fl := @SeLe4n.Kernel.auditDrain_flips_declassify_outcome
      have _bd := @SeLe4n.Kernel.acceptedCovertChannel_auditOccupancy_bounded
      -- (P2) The state-level serialization subject: the SM3.A.10 `.objStore`
@@ -1132,7 +1132,7 @@ def runSmpSurfaceAnchorChecks : IO Unit := do
      have _dv := @SeLe4n.Kernel.auditEntryVisibleTo
      have _dh := @SeLe4n.Kernel.auditLogVisibleTo_hides_undominated_destination
      have _di := @SeLe4n.Kernel.incomparableDowngrade_hidden_from_source_reader
-     have _dt := @SeLe4n.Kernel.auditVisibleEntry_target_domain_flows
+     have _dt := @SeLe4n.Kernel.auditLogVisibleTo_cleared_target
      -- PR #870 round 4: the cross-core inventory's audit entries map to the
      -- DISPATCH-level composition (transition plus return-frame staging);
      -- those theorems live in `NonInterferenceCrossCore`, outside this file's

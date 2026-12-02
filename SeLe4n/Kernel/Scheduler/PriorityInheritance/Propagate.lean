@@ -187,7 +187,7 @@ theorem pipBoostWrite_objects_invExt (st : SystemState) (tid : ThreadId)
   split
   · split
     · exact hInv
-    · exact RHTable_insert_preserves_invExt st.objects tid.toObjId _ hInv
+    · exact RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId _ hInv
   · exact hInv
 
 /-- The boost leaves every other key's object alone. -/
@@ -198,7 +198,7 @@ theorem pipBoostWrite_objects_ne (st : SystemState) (tid : ThreadId) (oid : ObjI
   split
   · split
     · rfl
-    · exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId oid _ hNe hInv
+    · exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId oid _ hNe hInv
   · rfl
 
 /-- The boost rewrites the thread's TCB in `pipBoost` and nothing else. -/
@@ -209,7 +209,7 @@ theorem pipBoostWrite_objects_at (st : SystemState) (tid : ThreadId) (tcb : TCB)
   simp only [pipBoostWrite, SystemState.getTcbWitnessed?_eq_some hTcb]
   split
   · exact ⟨tcb.pipBoostCode, (SystemState.getTcb?_eq_some_iff st tid tcb).mp hTcb⟩
-  · exact ⟨_, SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv⟩
+  · exact ⟨_, SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv⟩
 
 /-- WS-UC UC2: the boost adds and removes no object, so the store's size (the
 PIP fuel) is unchanged. -/
@@ -311,9 +311,9 @@ theorem updatePipBoostOnCore_preserves_objects_invExt (st : SystemState) (c : Co
       · split
         · rw [markKeyChangeFor_objects]
           exact SystemState.runRequeueOnCore_objects_invExt _ _ _ _
-            (RHTable_insert_preserves_invExt st.objects tid.toObjId _ hInv)
-        · rw [markKeyChangeFor_objects]; exact RHTable_insert_preserves_invExt st.objects tid.toObjId _ hInv
-      · rw [markKeyChangeFor_objects]; exact RHTable_insert_preserves_invExt st.objects tid.toObjId _ hInv
+            (RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId _ hInv)
+        · rw [markKeyChangeFor_objects]; exact RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId _ hInv
+      · rw [markKeyChangeFor_objects]; exact RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId _ hInv
   · exact hInv
 
 /-- WS-ZA ZA4.5: the boost keeps the run queues in agreement with the links.  Its

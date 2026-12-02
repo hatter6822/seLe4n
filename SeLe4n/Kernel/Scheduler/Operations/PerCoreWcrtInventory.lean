@@ -140,8 +140,6 @@ def perCoreWcrtTheorems : List PerCoreWcrtTheorem :=
       WCRT_smp_lockSet_component_le .rpi5Bound,
     pcwt! "wcrt_smp_bound_rpi5: the full extends-R5 bound (R5 latency + maxLockSetSize · 3 · tCs)"
       wcrt_smp_bound_rpi5 .rpi5Bound,
-    pcwt! "wcrt_bound_smp: the honest config-free numCores-grounded bound (C8)"
-      wcrt_bound_smp .rpi5Bound,
     pcwt! "WCRT_smp_cycles: the cycle-commensurate combined bound (cyclesPerTick·wcrtBound + WCRT_lockSet) (C9)"
       WCRT_smp_cycles .rpi5Bound,
     pcwt! "WCRT_smp_cycles_one: WCRT_smp is the cyclesPerTick = 1 instance"
@@ -196,22 +194,24 @@ def perCoreWcrtTheorems : List PerCoreWcrtTheorem :=
     pcwt! "r5_latency_within_smp_bound: single-core R5 selection within the combined SMP bound"
       r5_latency_within_smp_bound .liveness]
 
-/-- WS-SM SM5.J: the inventory has 42 substantive entries (32 at the SM5.J initial
+/-- WS-SM SM5.J: the inventory has 41 substantive entries (32 at the SM5.J initial
 landing + 12 from the completion pass: the genuine per-core eventually-scheduled
 liveness, the execution-sensitive bridge, the cycle-commensurate units, the honest
 config-free grounding, the access-mode-soundness, and the SGI-handler /
 complete-timer per-op bounds; less two when the no-stall surface was restated
-over the selection fallback, idle off the run queues).  A regression that adds a new SM5.J theorem without
+over the selection fallback, idle off the run queues; less one when the
+config-free bound `wcrt_bound_smp`, the generic per-op bound restated, was
+deleted as a copy of `wcrt_op_bounded_of_size`).  A regression that adds a new SM5.J theorem without
 registering it fails this count witness at the Tier-3 surface check. -/
-theorem perCoreWcrtTheorems_count : perCoreWcrtTheorems.length = 42 := by decide
+theorem perCoreWcrtTheorems_count : perCoreWcrtTheorems.length = 41 := by decide
 
 /-- WS-SM SM5.J: 10 entries in the `lockSetWcrt` category (+1: access-mode soundness). -/
 theorem perCoreWcrtTheorems_lockSetWcrt_count :
     (perCoreWcrtTheorems.filter (fun t => t.category == .lockSetWcrt)).length = 10 := by decide
 
-/-- WS-SM SM5.J: 10 entries in the `rpi5Bound` category (+4: config-free bound + cycle units). -/
+/-- WS-SM SM5.J: 9 entries in the `rpi5Bound` category (+3: cycle units). -/
 theorem perCoreWcrtTheorems_rpi5Bound_count :
-    (perCoreWcrtTheorems.filter (fun t => t.category == .rpi5Bound)).length = 10 := by decide
+    (perCoreWcrtTheorems.filter (fun t => t.category == .rpi5Bound)).length = 9 := by decide
 
 /-- WS-SM SM5.J: 14 entries in the `perOp` category (+2: SGI handler + complete timer). -/
 theorem perCoreWcrtTheorems_perOp_count :

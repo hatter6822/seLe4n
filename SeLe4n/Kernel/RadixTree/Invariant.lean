@@ -443,12 +443,4 @@ theorem CNodeRadix.toList_noDup (tree : CNodeRadix) :
 -- Q4-C18: fold_visits_all (via toList completeness)
 -- ============================================================================
 
-/-- Fold visits every occupied slot: if `slots[i] = some cap`, the fold function
-is called with `(Slot.ofNat i, cap)`. Stated via `toList` membership, which
-is the fold instantiation for list collection. -/
-theorem CNodeRadix.fold_visits_all (tree : CNodeRadix) (i : Nat) (hi : i < tree.slots.size)
-    (cap : Capability) (h : tree.slots[i] = some cap) :
-    (SeLe4n.Slot.ofNat i, cap) ∈ tree.toList :=
-  tree.toList_complete i hi cap h
-
 end SeLe4n.Kernel.RadixTree

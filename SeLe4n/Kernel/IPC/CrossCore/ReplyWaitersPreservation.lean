@@ -229,7 +229,7 @@ theorem endpointReceiveDualOnCore_preserves_replyWaitersConsistent (endpointId :
                 split
                 · exact hC
                 · rename_i stL hL
-                  have hIL := linkCallerReply_objects_invExt hI2 hL
+                  have hIL := (@linkCallerReply_preserves_objects_invExt _ _ _ _) hI2 hL
                   have hVL := (linkCallerReply_replyViews_eq hI2 hL).trans hV2
                   split
                   · rename_i st3 hR

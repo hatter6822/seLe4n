@@ -76,17 +76,6 @@ theorem recordPendingFault_preserves_ipcInvariantFull
         ((SystemState.getTcb?_eq_some_iff st tid tcb).mp hT)
         rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
-/-- WS-RR RR4.9/RR4.17: the deschedule half of the fail-closed dispositions
-preserves the bundle.  `removeRunnableOnCore` agrees with its pre-state off
-the run links, and no conjunct reads the scheduler, so the whole bundle
-transports with no side condition on the descheduled thread. -/
-private theorem removeRunnableOnCore_preserves_bundle
-    (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId)
-    (hInv : ipcInvariantFull st) :
-    ipcInvariantFull (removeRunnableOnCore st tid c) :=
-  ipcInvariantFull_of_objectsAgreeOffRunLinks (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c)
-    hInv
-
 /-- WS-RR RR4.9/RR4.17: **the fail-closed suspend preserves the bundle.**
 
 The deschedule transports by the lemma above; the `.Inactive` store rewrites
@@ -102,7 +91,7 @@ theorem faultSuspendOnCore_preserves_ipcInvariantFull
     (hInv : ipcInvariantFull st) :
     ipcInvariantFull (faultSuspendOnCore st tid c) := by
   have hInvR : ipcInvariantFull (removeRunnableOnCore st tid c) :=
-    removeRunnableOnCore_preserves_bundle st tid c hInv
+    removeRunnableOnCore_preserves_ipcInvariantFull st tid c hInv
   unfold faultSuspendOnCore
   cases hT : (removeRunnableOnCore st tid c).getTcb? tid with
   | none => rw [SystemState.updateTcb_eq_self_of_none hT]; exact hInvR
@@ -123,7 +112,7 @@ theorem faultAbandonOnCore_preserves_ipcInvariantFull
     (hInv : ipcInvariantFull st) :
     ipcInvariantFull (faultAbandonOnCore st tid c) := by
   have hInvR : ipcInvariantFull (removeRunnableOnCore st tid c) :=
-    removeRunnableOnCore_preserves_bundle st tid c hInv
+    removeRunnableOnCore_preserves_ipcInvariantFull st tid c hInv
   unfold faultAbandonOnCore
   cases hT : (removeRunnableOnCore st tid c).getTcb? tid with
   | none => rw [SystemState.updateTcb_eq_self_of_none hT]; exact hInvR

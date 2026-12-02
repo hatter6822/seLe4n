@@ -278,14 +278,6 @@ def effectiveParamsMatchRunQueueOnCore (st : SystemState) (c : CoreId) : Prop :=
 -- §1.5  Object-accessor congruence helpers (frame-lemma plumbing)
 -- ============================================================================
 
-/-- A private helper for the frame lemma below: if two `SystemState`s
-agree on `objects`, every `getTcb?` query agrees too. -/
-private theorem getTcb?_congr_objects
-    {st st' : SystemState} (h : st'.objects = st.objects)
-    (tid : SeLe4n.ThreadId) : st'.getTcb? tid = st.getTcb? tid := by
-  unfold SystemState.getTcb?; rw [h]
-
-
 -- ============================================================================
 -- §2  Boot-core bridges (the non-orphan connection to the live surface)
 -- ============================================================================
@@ -1240,15 +1232,6 @@ theorem default_schedulerInvariant_smp_extended :
 -- with `getTcb?_congr_objects` / `getSchedContext?_congr_objects`
 -- bridging the typed-accessor reads through the `objects` hypothesis.
 
-/-- Local helper: SchedContext congruence under object equality, mirroring
-`getTcb?_congr_objects`.  Used by the SC-dependent per-conjunct frame
-lemmas below. -/
-private theorem getSchedContext?_congr_objects
-    {st st' : SystemState} (h : st'.objects = st.objects)
-    (scId : SeLe4n.SchedContextId) :
-    st'.getSchedContext? scId = st.getSchedContext? scId := by
-  unfold SystemState.getSchedContext?; rw [h]
-
 theorem queueCurrentConsistentOnCore_frame {s s' : SchedulerState} {c : CoreId}
     (hCur : s'.currentOnCore c = s.currentOnCore c)
     (hRQ : s'.runQueueOnCore c = s.runQueueOnCore c) :
@@ -1264,7 +1247,7 @@ theorem currentThreadValidOnCore_frame {st st' : SystemState} {c : CoreId}
     (hCur : st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c)
     (hObj : st'.objects = st.objects) :
     currentThreadValidOnCore st' c ↔ currentThreadValidOnCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   unfold currentThreadValidOnCore; simp only [hCur, hTcb]
 
 theorem currentThreadInActiveDomainOnCore_frame {st st' : SystemState} {c : CoreId}
@@ -1272,21 +1255,21 @@ theorem currentThreadInActiveDomainOnCore_frame {st st' : SystemState} {c : Core
     (hAD : st'.scheduler.activeDomainOnCore c = st.scheduler.activeDomainOnCore c)
     (hObj : st'.objects = st.objects) :
     currentThreadInActiveDomainOnCore st' c ↔ currentThreadInActiveDomainOnCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   unfold currentThreadInActiveDomainOnCore; simp only [hCur, hAD, hTcb]
 
 theorem timeSlicePositiveOnCore_frame {st st' : SystemState} {c : CoreId}
     (hRQ : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c)
     (hObj : st'.objects = st.objects) :
     timeSlicePositiveOnCore st' c ↔ timeSlicePositiveOnCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   unfold timeSlicePositiveOnCore; simp only [hRQ, hTcb]
 
 theorem currentTimeSlicePositiveOnCore_frame {st st' : SystemState} {c : CoreId}
     (hCur : st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c)
     (hObj : st'.objects = st.objects) :
     currentTimeSlicePositiveOnCore st' c ↔ currentTimeSlicePositiveOnCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   unfold currentTimeSlicePositiveOnCore; simp only [hCur, hTcb]
 
 theorem edfCurrentHasEarliestDeadlineOnCore_frame {st st' : SystemState} {c : CoreId}
@@ -1294,7 +1277,7 @@ theorem edfCurrentHasEarliestDeadlineOnCore_frame {st st' : SystemState} {c : Co
     (hRQ : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c)
     (hObj : st'.objects = st.objects) :
     edfCurrentHasEarliestDeadlineOnCore st' c ↔ edfCurrentHasEarliestDeadlineOnCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   unfold edfCurrentHasEarliestDeadlineOnCore; simp only [hCur, hRQ, hTcb]
 
 theorem contextMatchesCurrentOnCore_frame {st st' : SystemState} {c : CoreId}
@@ -1302,21 +1285,21 @@ theorem contextMatchesCurrentOnCore_frame {st st' : SystemState} {c : CoreId}
     (hRegs : st'.machine.regsOnCore c = st.machine.regsOnCore c)
     (hObj : st'.objects = st.objects) :
     contextMatchesCurrentOnCore st' c ↔ contextMatchesCurrentOnCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   unfold contextMatchesCurrentOnCore; simp only [hCur, hRegs, hTcb]
 
 theorem runnableThreadsAreTCBsOnCore_frame {st st' : SystemState} {c : CoreId}
     (hRQ : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c)
     (hObj : st'.objects = st.objects) :
     runnableThreadsAreTCBsOnCore st' c ↔ runnableThreadsAreTCBsOnCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   unfold runnableThreadsAreTCBsOnCore; simp only [hRQ, hTcb]
 
 theorem schedulerPriorityMatchOnCore_frame {st st' : SystemState} {c : CoreId}
     (hRQ : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c)
     (hObj : st'.objects = st.objects) :
     schedulerPriorityMatchOnCore st' c ↔ schedulerPriorityMatchOnCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   unfold schedulerPriorityMatchOnCore; simp only [hRQ, hTcb]
 
 theorem domainTimeRemainingPositiveOnCore_frame {st st' : SystemState} {c : CoreId}
@@ -1328,18 +1311,18 @@ theorem currentBudgetPositiveOnCore_frame {st st' : SystemState} {c : CoreId}
     (hCur : st'.scheduler.currentOnCore c = st.scheduler.currentOnCore c)
     (hObj : st'.objects = st.objects) :
     currentBudgetPositiveOnCore st' c ↔ currentBudgetPositiveOnCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   have hSc : ∀ scId, st'.getSchedContext? scId = st.getSchedContext? scId :=
-    getSchedContext?_congr_objects hObj
+    SystemState.getSchedContext?_frame hObj
   unfold currentBudgetPositiveOnCore; simp only [hCur, hTcb, hSc]
 
 theorem budgetPositiveOnCore_frame {st st' : SystemState} {c : CoreId}
     (hRQ : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c)
     (hObj : st'.objects = st.objects) :
     budgetPositiveOnCore st' c ↔ budgetPositiveOnCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   have hSc : ∀ scId, st'.getSchedContext? scId = st.getSchedContext? scId :=
-    getSchedContext?_congr_objects hObj
+    SystemState.getSchedContext?_frame hObj
   unfold budgetPositiveOnCore; simp only [hRQ, hTcb, hSc]
 
 theorem replenishmentPipelineOrderOnCore_frame {st st' : SystemState} {c : CoreId}
@@ -1361,7 +1344,7 @@ theorem effectiveParamsMatchRunQueueOnCore_frame {st st' : SystemState} {c : Cor
     (hRQ : st'.scheduler.runQueueOnCore c = st.scheduler.runQueueOnCore c)
     (hObj : st'.objects = st.objects) :
     effectiveParamsMatchRunQueueOnCore st' c ↔ effectiveParamsMatchRunQueueOnCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   unfold effectiveParamsMatchRunQueueOnCore; simp only [hRQ, hTcb]
 
 -- ============================================================================
@@ -1390,7 +1373,7 @@ theorem schedulerInvariant_perCore_frame {st st' : SystemState} {c : CoreId}
   -- `getSchedContext?` — none of the 10 conjuncts in the aggregate look
   -- up SchedContext objects); `hTcb` is the only object-store congruence
   -- needed.  `hObj` flows in through `getTcb?_congr_objects`.
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   simp only [schedulerInvariant_perCore, queueCurrentConsistentOnCore, runQueueUniqueOnCore,
     currentThreadValidOnCore, timeSlicePositiveOnCore, currentTimeSlicePositiveOnCore,
     edfCurrentHasEarliestDeadlineOnCore, contextMatchesCurrentOnCore,
@@ -1513,7 +1496,7 @@ theorem schedulerInvariant_perCore_frame_idle {st st' : SystemState} {c : CoreId
     (hDTR : st'.scheduler.domainTimeRemainingOnCore c = st.scheduler.domainTimeRemainingOnCore c)
     (hObj : st'.objects = st.objects) :
     schedulerInvariant_perCore st' c ↔ schedulerInvariant_perCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   simp only [schedulerInvariant_perCore, queueCurrentConsistentOnCore, runQueueUniqueOnCore,
     currentThreadValidOnCore, timeSlicePositiveOnCore, currentTimeSlicePositiveOnCore,
     edfCurrentHasEarliestDeadlineOnCore, contextMatchesCurrentOnCore,
@@ -1755,9 +1738,9 @@ theorem schedContextRunQueueConsistent_perCore_frame {st st' : SystemState} {c :
     (hObj : st'.objects = st.objects) :
     schedContextRunQueueConsistent_perCore st' c ↔
     schedContextRunQueueConsistent_perCore st c := by
-  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := getTcb?_congr_objects hObj
+  have hTcb : ∀ tid, st'.getTcb? tid = st.getTcb? tid := SystemState.getTcb?_frame hObj
   have hSc : ∀ scId, st'.getSchedContext? scId = st.getSchedContext? scId :=
-    getSchedContext?_congr_objects hObj
+    SystemState.getSchedContext?_frame hObj
   unfold schedContextRunQueueConsistent_perCore
   simp only [hRQ, hTcb, hSc]
 
@@ -1939,19 +1922,6 @@ theorem schedulerInvariant_perCore_holds_if_idle (st : SystemState) (c : CoreId)
   · intro tid hMem; exact absurd hMem (hNotMem tid)
   · exact hDTRPos
 
-/-- Strong-idle variant of §6's `schedulerInvariant_perCore_frame_idle`:
-when core `c`'s scheduler slots are *all* in the idle shape (no current,
-empty run queue, positive DTR) on the post-state, the per-core invariant
-holds at `c` regardless of any state change.  This bypasses the
-`objects` / `regs` frame hypotheses entirely — for an idle core,
-neither matters. -/
-theorem schedulerInvariant_perCore_idle_on_post_state {st' : SystemState} {c : CoreId}
-    (hCurNone : st'.scheduler.currentOnCore c = none)
-    (hRQEmpty : (st'.scheduler.runQueueOnCore c).toList = [])
-    (hDTRPos : st'.scheduler.domainTimeRemainingOnCore c > 0) :
-    schedulerInvariant_perCore st' c :=
-  schedulerInvariant_perCore_holds_if_idle st' c hCurNone hRQEmpty hDTRPos
-
 /-- Convenience form of `schedulerInvariant_perCore_holds_if_idle` taking
 `runQueueOnCore c = RunQueue.empty` instead of `toList = []` (derived by
 `RunQueue.toList_empty`), the shape non-boot cores have at boot. -/
@@ -2019,19 +1989,6 @@ theorem schedulerInvariant_smp_extended_of_bootCore_preservation
 -- §9  Default-state helpers and cross-core current uniqueness
 -- ============================================================================
 
-/-- Local helper: the default object store is empty, so every `ObjId` lookup is
-`none`.  Stated over a generic `ObjId` (no `tid`-keyed raw-lookup text). -/
-private theorem default_objects_getElem_none (oid : SeLe4n.ObjId) :
-    (default : SystemState).objects[oid]? = none := by
-  simp only [RHTable_getElem?_eq_get?]
-  exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid
-
-/-- Local helper: `getTcb?` is `none` for every thread on the default state. -/
-private theorem default_getTcb?_none (tid : SeLe4n.ThreadId) :
-    (default : SystemState).getTcb? tid = none := by
-  unfold SystemState.getTcb?
-  rw [default_objects_getElem_none]
-
 /-- Audit closure (PR #831 review 4 follow-up): **a thread is current on at
 most one core**.  The per-core dispatch discipline maintains this by
 construction (a core's current slot is written only by that core's own
@@ -2093,7 +2050,7 @@ theorem allThreadsTimeSlicePositive_of_objects_eq {st st' : SystemState}
     (hObj : st'.objects = st.objects) (h : allThreadsTimeSlicePositive st) :
     allThreadsTimeSlicePositive st' := by
   intro tid tcb htcb
-  rw [getTcb?_congr_objects hObj] at htcb
+  rw [SystemState.getTcb?_frame hObj] at htcb
   exact h tid tcb htcb
 
 /-- WS-ZA ZA4.5: the same past the run-queue links — a slice is not a link. -/

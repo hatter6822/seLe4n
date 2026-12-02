@@ -9,6 +9,7 @@
 
 import SeLe4n.Machine
 import SeLe4n.Model.Object
+import SeLe4n.Kernel.Architecture.LittleEndianWords
 
 /-!
 # ARMv8 Page Table Descriptor Format and Walk (AG6-A/AG6-B)
@@ -356,51 +357,12 @@ def writeUInt64 (mem : Memory) (addr : PAddr) (w : UInt64) : Memory := fun a =>
   else if a.toNat = addr.toNat + 7 then (w >>> 56).toUInt8
   else mem a
 
-private theorem umod256_getLsbD (x : BitVec 64) (j : Nat) :
-    (x % 256#64).getLsbD j = (decide (j < 8) && x.getLsbD j) := by
-  simp only [BitVec.getLsbD, BitVec.toNat_umod]
-  have : (256#64).toNat = 2 ^ 8 := by decide
-  rw [this, Nat.testBit_mod_two_pow]
-
-/-- The eight little-endian bytes of a word reassemble into the word. -/
-private theorem uint64_bytes_reassemble (w : UInt64) :
-    (w.toUInt8.toUInt64 ||| ((w >>> 8).toUInt8.toUInt64 <<< 8) |||
-      ((w >>> 16).toUInt8.toUInt64 <<< 16) ||| ((w >>> 24).toUInt8.toUInt64 <<< 24) |||
-      ((w >>> 32).toUInt8.toUInt64 <<< 32) ||| ((w >>> 40).toUInt8.toUInt64 <<< 40) |||
-      ((w >>> 48).toUInt8.toUInt64 <<< 48) ||| ((w >>> 56).toUInt8.toUInt64 <<< 56)) = w := by
-  apply UInt64.eq_of_toBitVec_eq
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp [BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft, umod256_getLsbD, BitVec.getLsbD_ushiftRight]
-  have e8 : i ≥ 8 → 8 + (i - 8) = i := by omega
-  have e16 : i ≥ 16 → 16 + (i - 16) = i := by omega
-  have e24 : i ≥ 24 → 24 + (i - 24) = i := by omega
-  have e32 : i ≥ 32 → 32 + (i - 32) = i := by omega
-  have e40 : i ≥ 40 → 40 + (i - 40) = i := by omega
-  have e48 : i ≥ 48 → 48 + (i - 48) = i := by omega
-  have e56 : i ≥ 56 → 56 + (i - 56) = i := by omega
-  by_cases hLt : i < 8
-  · simp [show i < 8 by omega, show i < 16 by omega, show i < 24 by omega, show i < 32 by omega, show i < 40 by omega, show i < 48 by omega, show i < 56 by omega, show i < 64 by omega]
-  by_cases hLt : i < 16
-  · simp [show ¬ i < 8 by omega, show i < 16 by omega, show i < 24 by omega, show i < 32 by omega, show i < 40 by omega, show i < 48 by omega, show i < 56 by omega, show i < 64 by omega, show i - 8 < 8 by omega, e8 (by omega)]
-  by_cases hLt : i < 24
-  · simp [show ¬ i < 8 by omega, show ¬ i < 16 by omega, show i < 24 by omega, show i < 32 by omega, show i < 40 by omega, show i < 48 by omega, show i < 56 by omega, show i < 64 by omega, show ¬ i - 8 < 8 by omega, show i - 16 < 8 by omega, e16 (by omega)]
-  by_cases hLt : i < 32
-  · simp [show ¬ i < 8 by omega, show ¬ i < 16 by omega, show ¬ i < 24 by omega, show i < 32 by omega, show i < 40 by omega, show i < 48 by omega, show i < 56 by omega, show i < 64 by omega, show ¬ i - 8 < 8 by omega, show ¬ i - 16 < 8 by omega, show i - 24 < 8 by omega, e24 (by omega)]
-  by_cases hLt : i < 40
-  · simp [show ¬ i < 8 by omega, show ¬ i < 16 by omega, show ¬ i < 24 by omega, show ¬ i < 32 by omega, show i < 40 by omega, show i < 48 by omega, show i < 56 by omega, show i < 64 by omega, show ¬ i - 8 < 8 by omega, show ¬ i - 16 < 8 by omega, show ¬ i - 24 < 8 by omega, show i - 32 < 8 by omega, e32 (by omega)]
-  by_cases hLt : i < 48
-  · simp [show ¬ i < 8 by omega, show ¬ i < 16 by omega, show ¬ i < 24 by omega, show ¬ i < 32 by omega, show ¬ i < 40 by omega, show i < 48 by omega, show i < 56 by omega, show i < 64 by omega, show ¬ i - 8 < 8 by omega, show ¬ i - 16 < 8 by omega, show ¬ i - 24 < 8 by omega, show ¬ i - 32 < 8 by omega, show i - 40 < 8 by omega, e40 (by omega)]
-  by_cases hLt : i < 56
-  · simp [show ¬ i < 8 by omega, show ¬ i < 16 by omega, show ¬ i < 24 by omega, show ¬ i < 32 by omega, show ¬ i < 40 by omega, show ¬ i < 48 by omega, show i < 56 by omega, show i < 64 by omega, show ¬ i - 8 < 8 by omega, show ¬ i - 16 < 8 by omega, show ¬ i - 24 < 8 by omega, show ¬ i - 32 < 8 by omega, show ¬ i - 40 < 8 by omega, show i - 48 < 8 by omega, e48 (by omega)]
-  · simp [show ¬ i < 8 by omega, show ¬ i < 16 by omega, show ¬ i < 24 by omega, show ¬ i < 32 by omega, show ¬ i < 40 by omega, show ¬ i < 48 by omega, show ¬ i < 56 by omega, show i < 64 by omega, show ¬ i - 8 < 8 by omega, show ¬ i - 16 < 8 by omega, show ¬ i - 24 < 8 by omega, show ¬ i - 32 < 8 by omega, show ¬ i - 40 < 8 by omega, show ¬ i - 48 < 8 by omega, show i - 56 < 8 by omega, e56 (by omega)]
-
 /-- **WS-BP BP7.8**: reading back a written word yields the word. -/
 theorem readUInt64_writeUInt64 (mem : Memory) (addr : PAddr) (w : UInt64) :
     readUInt64 (writeUInt64 mem addr w) addr = w := by
   simp only [readUInt64, writeUInt64, PAddr.toNat_ofNat]
   simp
-  exact uint64_bytes_reassemble w
+  exact le64_bytes w
 
 /-- **WS-BP BP7.8**: a write leaves every byte outside its eight unchanged. -/
 theorem writeUInt64_apply_of_outside (mem : Memory) (a x : PAddr) (w : UInt64)

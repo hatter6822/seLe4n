@@ -3100,7 +3100,7 @@ theorem shootdownPostedTargets_coalescing_of_quiescent
     show (postShootdownRoundCoalescing st.tlbShootdown initiator
       (shootdownTargets initiator) op).roundGeneration = _
     unfold postShootdownRoundCoalescing
-    rw [foldl_enqueueShootdownOrCoalesce_roundGeneration, beginShootdownRoundFor_gen]
+    rw [foldl_enqueueShootdownOrCoalesce_roundGeneration, beginShootdownRoundFor_roundGeneration]
   have hpt : ∀ c ∈ allCores,
       holdsWindowWork st.tlbShootdown.roundGeneration
         (tlbShootdownBroadcastCoalescing st initiator

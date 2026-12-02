@@ -79,13 +79,6 @@ theorem simBootContract_objectStoreEmptyAtBoot_holds :
   show ({} : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject).size = 0
   rfl
 
-/-- AK9-B: Backwards-compat alias preserving the prior theorem name for any
-    out-of-tree references. Delegates to the renamed theorem. -/
-@[deprecated simBootContract_objectStoreEmptyAtBoot_holds (since := "0.30.4")]
-theorem simBootContract_objectStoreNonEmpty_holds :
-    simBootContract.objectStoreEmptyAtBoot :=
-  simBootContract_objectStoreEmptyAtBoot_holds
-
 /-- AJ3-D: Simulation boot contract irqRangeValid holds. -/
 theorem simBootContract_irqRangeValid_holds :
     simBootContract.irqRangeValid := by

@@ -1963,7 +1963,7 @@ theorem enqueueRunnableOnCore_queuedOn (st : SystemState) (c : CoreId) (tid : Se
         have hNe : ¬ (tid.toObjId == y.toObjId) = true :=
           fun hh => hy (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq hh)).symm
         simp only [SystemState.rewriteObject, SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId y.toObjId _ hNe hInv]
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId y.toObjId _ hNe hInv]
     · rw [if_pos rfl, if_neg (fun h => Bool.noConfusion h.2)]
 
 /-- WS-ZA ZA4.5: on a thread that resolves to a TCB and is not yet runnable, the
@@ -2829,7 +2829,7 @@ theorem enqueueRunnableOnCore_domainScheduleIndexOnCore (st : SystemState) (c : 
     SchedulerState.setRunQueueOnCore_domainScheduleIndexOnCore, SchedulerState.setRunQueueEndsOnCore_domainScheduleIndexOnCore]
 
 /-- `enqueueRunnableOnCore` leaves the machine registers untouched. -/
-theorem enqueueRunnableOnCore_machineEq (st : SystemState) (c : CoreId)
+@[simp] theorem enqueueRunnableOnCore_machineEq (st : SystemState) (c : CoreId)
     (tid : SeLe4n.ThreadId) : (enqueueRunnableOnCore st c tid).machine = st.machine := by
   have h := enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid
   unfold SystemState.onlyObjectsSchedulerDiffer at h

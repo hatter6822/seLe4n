@@ -156,14 +156,6 @@ theorem switchToThreadOnCoreLockSet_contains_runQueue_write (c : CoreId) :
       ∈ switchToThreadOnCoreLockSet c := by
   simp [switchToThreadOnCoreLockSet]
 
-/-- SM5.B.2 (plan §4.4): inside the footprint the object-store lock is acquired
-*before* the run-queue lock — the cross-domain ascending order that, with the
-SM0.I within-domain order, gives the SM3.D deadlock-freedom argument. -/
-theorem switchToThreadOnCoreLockSet_object_before_runQueue (c : CoreId) :
-    LockKey.objStore
-      < LockKey.runQueue c :=
-  LockKey.objStore_lt_runQueue _
-
 /-- SM5.B.2: the footprint's projected keys are duplicate-free (object lock vs
 run-queue lock are distinct constructors), mirroring SM3.B's
 `LockSet.hUniqueKeys`. -/
@@ -233,7 +225,7 @@ theorem preemptCurrentOnCore_preserves_objects_invExt (st : SystemState)
     · exact hInv
     · split
       · exact SystemState.runEnqueueOnCore_objects_invExt _ _ _ _
-          (RHTable_insert_preserves_invExt st.objects _ _ hInv)
+          (RobinHood.RHTable.insert_preserves_invExt st.objects _ _ hInv)
       · exact hInv
 
 /-- WS-SM SM5.B.3 (defense-in-depth, the SM5.B.4 audit closure): under
@@ -288,7 +280,7 @@ theorem preemptCurrentOnCore_getTcb?_incoming (st : SystemState) (c : CoreId)
         have hNeO : ¬ (prevTid.toObjId == incoming.toObjId) = true := fun he =>
           hNeT (ThreadId.toObjId_injective _ _ (by simpa using he))
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?, SystemState.rewriteObject_objects]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects prevTid.toObjId
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects prevTid.toObjId
           incoming.toObjId _ hNeO hInv]
       · rfl
 
@@ -327,7 +319,7 @@ theorem preemptCurrentOnCore_getTcb?_regContext (st : SystemState) (c : CoreId)
                   (.tcb { prevTcb with registerContext := st.machine.regsOnCore c }) } : SystemState
               ).getTcb? tid = some { prevTcb with registerContext := st.machine.regsOnCore c } := by
             simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-            rw [RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+            rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
           obtain ⟨t', h', e⟩ := hA.getTcb?_some h1
           exact ⟨t', h', Or.inr ⟨by first | rfl | exact hcur,
             TCB.proj_eq_of_withoutRunLinks_eq TCB.registerContext e⟩⟩
@@ -338,7 +330,7 @@ theorem preemptCurrentOnCore_getTcb?_regContext (st : SystemState) (c : CoreId)
                   (.tcb { prevTcb with registerContext := st.machine.regsOnCore c }) } : SystemState
               ).getTcb? tid = some tcb := by
             simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-            rw [RobinHood.RHTable.getElem?_insert_ne st.objects prevTid.toObjId tid.toObjId
+            rw [RobinHood.RHTable.get_after_insert_ne st.objects prevTid.toObjId tid.toObjId
               _ hNeO hInv]
             simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using ht
           obtain ⟨t', h', e⟩ := hA.getTcb?_some h1
@@ -620,7 +612,7 @@ theorem preemptCurrentOnCore_getTcb?_ne_current (st : SystemState) (c : CoreId)
         have hNeO : ¬ (prevTid.toObjId == tid.toObjId) = true := fun he =>
           hNeT (ThreadId.toObjId_injective _ _ (by simpa using he))
         simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?, SystemState.rewriteObject_objects]
-        rw [RobinHood.RHTable.getElem?_insert_ne st.objects prevTid.toObjId
+        rw [RobinHood.RHTable.get_after_insert_ne st.objects prevTid.toObjId
           tid.toObjId _ hNeO hInv]
       · rfl
 
@@ -650,10 +642,10 @@ theorem preemptCurrentOnCore_notification_backward (st : SystemState) (c : CoreI
         by_cases hEq : (prevTid.toObjId == oid) = true
         · exfalso
           obtain rfl : prevTid.toObjId = oid := eq_of_beq hEq
-          rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self st.objects prevTid.toObjId
+          rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects prevTid.toObjId
             _ hInv] at h
           cases h
-        · rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne st.objects prevTid.toObjId oid
+        · rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects prevTid.toObjId oid
             _ hEq hInv] at h
           exact h
       · exact id
@@ -960,13 +952,13 @@ theorem preemptCurrentOnCore_getTcb?_isSome (st : SystemState) (c : CoreId)
                 · subst hT
                   refine ⟨{ prevTcb with registerContext := st.machine.regsOnCore c }, ?_⟩
                   simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-                  rw [RobinHood.RHTable.getElem?_insert_self st.objects t.toObjId _ hInv]
+                  rw [RobinHood.RHTable.get_after_insert_eq st.objects t.toObjId _ hInv]
                 · obtain ⟨x, hx⟩ := h
                   refine ⟨x, ?_⟩
                   have hNeO : ¬ (prevTid.toObjId == t.toObjId) = true := fun he =>
                     hT (ThreadId.toObjId_injective _ _ (by simpa using he)).symm
                   simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-                  rw [RobinHood.RHTable.getElem?_insert_ne st.objects prevTid.toObjId t.toObjId
+                  rw [RobinHood.RHTable.get_after_insert_ne st.objects prevTid.toObjId t.toObjId
                     _ hNeO hInv]
                   simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
               obtain ⟨x, hx⟩ := hS
@@ -1176,12 +1168,12 @@ theorem preemptCurrentOnCore_getTcb?_domain (st : SystemState) (c : CoreId)
             have he : tcb = prevTcb := Option.some.inj (ht.symm.trans hPrev)
             refine ⟨{ prevTcb with registerContext := st.machine.regsOnCore c }, ?_, by rw [he]⟩
             simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-            rw [RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hInv]
+            rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
           · have hNeO : ¬ (prevTid.toObjId == tid.toObjId) = true := fun heb =>
               hEq (ThreadId.toObjId_injective _ _ (by simpa using heb)).symm
             refine ⟨tcb, ?_, rfl⟩
             simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-            rw [RobinHood.RHTable.getElem?_insert_ne st.objects prevTid.toObjId tid.toObjId
+            rw [RobinHood.RHTable.get_after_insert_ne st.objects prevTid.toObjId tid.toObjId
               _ hNeO hInv]
             simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using ht
         obtain ⟨t1, h1, hd⟩ := hS

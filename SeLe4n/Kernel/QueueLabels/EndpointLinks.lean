@@ -44,10 +44,10 @@ theorem insert {st : SystemState} {k : SeLe4n.ObjId} {o : KernelObject} (hInv : 
   of_slot H (fun j hj => by
       show (st.objects.insert k o)[j]? = _
       simp only [RHTable_getElem?_eq_get?]
-      exact RobinHood.RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hj (eq_of_beq hb).symm) hInv)
+      exact RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hj (eq_of_beq hb).symm) hInv)
     fun o' hO => by
       have : (st.objects.insert k o)[k]? = some o := by
-        simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.getElem?_insert_self _ _ _ hInv
+        simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
       rw [show ({ st with objects := st.objects.insert k o } : SystemState).objects[k]? = _ from this] at hO
       cases hO; exact hSelf
 

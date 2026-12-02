@@ -449,25 +449,12 @@ theorem contextSwitchState_preserves_currentThreadValid
 -- L-06/WS-E3: Default SystemState initialization proofs
 -- ============================================================================
 
-/-- W6-E (L-11): Helper — the default state's objects table has no entries.
-    Extracted to eliminate 24+ identical `RHTable_get?_empty _ _` calls
-    across the default-state proof section. All default-state proofs for
-    object-quantified predicates follow the same pattern: assume an object exists,
-    derive a contradiction from `default_objects_none`.
-
-    WS-RR RR3.13 made it public, alongside `default_ipcInvariantFull` and for the
-    same reason: the reachability bundle's own conjuncts are discharged by it,
-    and an inhabitation witness is worth nothing if only this module can use it. -/
-theorem default_objects_none (oid : SeLe4n.ObjId) :
-    (default : SystemState).objects[oid]? = none :=
-  RHTable_get?_empty _ _
-
 /-- W6-E: Helper — vacuous discharge for default-state proofs. When a hypothesis
     `hObj : (default : SystemState).objects[oid]? = some _` is present, this
     derives a contradiction since the empty state has no objects. -/
 private theorem default_objects_absurd {α : Prop} {oid : SeLe4n.ObjId} {v : KernelObject}
     (hObj : (default : SystemState).objects[oid]? = some v) : α := by
-  rw [default_objects_none] at hObj; exact absurd hObj (by simp)
+  rw [default_objects_getElem_none] at hObj; exact absurd hObj (by simp)
 
 /-- SM4.B: the default state's boot-core `current` is `none`, via the per-core
 initialization witness.  Reused across the default-state proofs below (the
@@ -568,15 +555,15 @@ private theorem default_pendingReceiveReplyWellFormed :
   refine ⟨?_, ?_, ?_⟩
   · intro tid tcb rid h _
     unfold SystemState.getTcb? at h
-    rw [default_objects_none] at h
+    rw [default_objects_getElem_none] at h
     simp at h
   · intro tid₁ tid₂ tcb₁ tcb₂ rid h₁ _ _ _
     unfold SystemState.getTcb? at h₁
-    rw [default_objects_none] at h₁
+    rw [default_objects_getElem_none] at h₁
     simp at h₁
   · intro tid tcb rid h _
     unfold SystemState.getTcb? at h
-    rw [default_objects_none] at h
+    rw [default_objects_getElem_none] at h
     simp at h
 
 /-- WS-RR RR3.13: the boot state satisfies the whole IPC bundle.  Public because
@@ -594,7 +581,7 @@ theorem default_ipcInvariantFull :
    default_replyCallerLinkage,
    default_pendingReceiveReplyWellFormed, default_donationOwnerUnique,
    default_endpointQueueTailBlockedConsistent, default_queueNextTargetBlocked,
-   .of_objects_none default_objects_none, fun _ _ hT _ => default_objects_absurd hT⟩
+   .of_objects_none default_objects_getElem_none, fun _ _ hT _ => default_objects_absurd hT⟩
 
 /-- WS-UC UC2: the bundle's 22nd component — the bookkeeping agrees with the
 object store. -/

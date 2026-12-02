@@ -389,11 +389,6 @@ theorem irqHandlerSetNotification_inPlace_copy {line : Nat} {src : CSpaceAddr}
   obtain ⟨hL', hU, hD, -⟩ := irqHandlerSetNotification_deleteCopyAdmitted hInv hL hA hS hSA
   exact cspaceCopy_of_admitted (cspaceCopyAdmitted_of_parts hL' hNN hU hD)
 
-/-- The line signal's write keeps the object table. -/
-theorem setIrqLineSignal_objects (st : SystemState) (line : Nat) (signal : Bool) :
-    (Architecture.setIrqLineSignal st line signal).objects = st.objects := by
-  simp [Architecture.setIrqLineSignal, Architecture.setInterruptLineMask]
-
 /-- **The retire after a final delete keeps the copy's parts**: the source's
 capability, that it names no untyped, and the destination's admission, when the
 retired object is not the destination's CNode.  The node line's retire writes no
@@ -411,7 +406,7 @@ theorem retireFinalisedObject_copyParts (ec : Concurrency.CoreId) (T R : Nat)
       cspaceDstAdmitted dst (retireFinalisedObject ec T R st) = true := by
   rcases retireFinalisedObject_cases ec T R st with ⟨-, hR⟩ | ⟨-, hR⟩
   · rw [hR]
-    have hO := setIrqLineSignal_objects st ((SeLe4n.ObjId.ofNat (T - 1)).toNat - irqNodeIdBase) false
+    have hO := Architecture.setIrqLineSignal_objects st ((SeLe4n.ObjId.ofNat (T - 1)).toNat - irqNodeIdBase) false
     unfold retireIrqNode
     refine ⟨?_, fun n hn => ?_, ?_⟩
     · unfold SystemState.lookupSlotCap SystemState.lookupCNode at hL ⊢; rw [hO]; exact hL

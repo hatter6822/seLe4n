@@ -157,12 +157,6 @@ theorem transferFrame_setSlotLinkWords (s : SystemState) (o : SeLe4n.ObjId) (sl 
   rw [setSlotLinkWords_eq_modifyObject _ _ _ _ _ _ hNo]
   exact transferFrame_modifyObject s o _ hNo (fun x => transferView_setLinkWords x _ _ _ _)
 
-theorem setSlotLinkWords_noResizeDue' (s : SystemState) (o : SeLe4n.ObjId) (sl : SeLe4n.Slot)
-    (f : LinkField) (c w : Nat) (hNo : s.objects.noResizeDue) :
-    (s.setSlotLinkWords o sl f c w).objects.noResizeDue := by
-  rw [setSlotLinkWords_eq_modifyObject _ _ _ _ _ _ hNo, SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
-  exact (RHTable.noResizeDue_mapValueAt _ _ _).mpr hNo
-
 theorem transferFrame_linkAddChild (s : SystemState) (p c : SlotRef)
     (hNo : s.objects.noResizeDue) :
     transferFrame (s.linkAddChild p c) s ∧ (s.linkAddChild p c).objects.noResizeDue := by
@@ -173,7 +167,7 @@ theorem transferFrame_linkAddChild (s : SystemState) (p c : SlotRef)
       transferFrame (t.setSlotLinkWords o sl f c w) s ∧
         (t.setSlotLinkWords o sl f c w).objects.noResizeDue :=
     fun t o sl f c w h hN => ⟨(transferFrame_setSlotLinkWords t o sl f c w hN).trans h,
-      setSlotLinkWords_noResizeDue' t o sl f c w hN⟩
+      setSlotLinkWords_noResizeDue t o sl f c w hN⟩
   obtain ⟨h1, n1⟩ := step _ _ _ _ _ _ (transferFrame.refl s) hNo
   obtain ⟨h2, n2⟩ := step _ _ _ _ _ _ h1 n1
   obtain ⟨h3, n3⟩ := step _ _ _ _ _ _ h2 n2

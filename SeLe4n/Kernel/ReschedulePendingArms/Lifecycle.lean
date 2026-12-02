@@ -81,7 +81,7 @@ theorem resumeThreadOnCore_stepCovers (st st' : SystemState) (vtid : SeLe4n.Vali
   · rename_i tcb hT
     split at hStep
     · contradiction
-    have hMidInv := PriorityInheritance.resumeReadyMidState_objects_invExt st vtid.val hInv
+    have hMidInv := resumeReadyMidState_objects_invExt st vtid.val hInv
     have h1 : stepCovers e st (markKeyChangeFrom st
         (Lifecycle.Suspend.resumeReadyMidState st vtid.val) vtid.val) := by
       have hS := PriorityInheritance.resumeReadyMidState_scheduler_eq st vtid.val

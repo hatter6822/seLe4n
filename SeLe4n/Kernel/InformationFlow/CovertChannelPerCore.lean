@@ -805,16 +805,6 @@ theorem acceptedCovertChannel_tcbMetadata_is_model_visible (ctx : LabelingContex
   rw [if_pos hObservable, (SystemState.getTcb?_eq_some_iff s tid tcb).mp hLookup]
   exact ⟨_, rfl, rfl, rfl⟩
 
-/-- SM8.B.8 (the CC-3 component identity): the observer's `objects` view *is* the
-label-filtered object store.  Kept as its own statement — it is true and used —
-but it is deliberately no longer the channel's witness, because it holds
-independently of which TCB fields survive projection. -/
-theorem onCore_objects_eq_projectObjects (ctx : LabelingContext)
-    (c : CoreId) (L : SecurityLabel) (s : SystemState) :
-    (ObservableState.onCore ctx c L s).objects
-      = projectObjects ctx (IfObserver.ofLabel L) s :=
-  onCore_objects ctx c L s
-
 /-- SM8.B.8 (the CC-4 witness): object-store metadata is registered
 `modelVisible := true`, and `onCore_objectIndex` is why — the label-filtered
 object index is a component of the observer's view, so the observable object
@@ -1750,18 +1740,6 @@ theorem endpointPolicyRestricted_perCore_is_necessary :
 --   * **down** — the per-core statement *implies* the release-grade one
 --     (instantiate at `bootCoreId`), so SM8.B strengthens the release surface
 --     rather than running beside it.
-
-/-- SM8.B.12 (down): the per-core statement implies the release-grade one.
-
-Instantiating at `bootCoreId` and using SM8.A's `onCore_bootCore` bridge (which
-is `rfl`) recovers exactly `lowEquivalent`, the relation the release-grade
-theorems are stated in.  So the SM8.B surface is a strengthening of the release
-surface: anything the release gate checks, the per-core theorems already
-imply. -/
-theorem nonInterference_release_of_perCore (ctx : LabelingContext) (observer : IfObserver)
-    (st st' : SystemState) (h : lowEquivalent_smp ctx observer st' st) :
-    lowEquivalent ctx observer st' st :=
-  lowEquivalent_smp_to_singleCore ctx observer st' st h
 
 /-- SM8.B.12 (down, observer form): and therefore for the boot-core observer at
 any clearance — the form the release-gate documentation quotes. -/

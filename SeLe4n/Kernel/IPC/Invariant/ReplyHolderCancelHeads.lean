@@ -147,7 +147,7 @@ theorem updateSchedContext_objects_back_nonSc {st : SystemState}
       rw [SystemState.updateSchedContext_eq_of_some hS] at h
       have e : (st.objects.insert scId.toObjId (.schedContext (f sc)))[scId.toObjId]? =
           some (.schedContext (f sc)) :=
-        SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self _ _ _ hInv
+        SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
       simp only at h
       rw [e] at h
       exact absurd (Option.some.inj h).symm (ho _)

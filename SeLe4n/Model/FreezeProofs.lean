@@ -74,7 +74,7 @@ private theorem freezeMap_indexMap_absent [BEq κ] [Hashable κ] [LawfulBEq κ]
       fun p hp => hAbsent p (.tail _ hp)
     have hInsInv := init.insert_preserves_invExt hd.1 n hInitInv
     have hInsAbsent : (init.insert hd.1 n).get? k = none :=
-      RHTable.getElem?_insert_ne init hd.1 k n hNe hInitInv
+      RHTable.get_after_insert_ne init hd.1 k n hNe hInitInv
         ▸ hInitAbsent
     exact ih (init.insert hd.1 n) (n + 1) hInsInv hInsAbsent hTlAbsent
 
@@ -96,7 +96,7 @@ private theorem freezeMap_indexMap_head [BEq κ] [Hashable κ] [LawfulBEq κ]
   -- After inserting k → n, the new table has get? k = some n
   have hInsInv := init.insert_preserves_invExt k n hInitInv
   have hInsGet : (init.insert k n).get? k = some n :=
-    RHTable.getElem?_insert_self init k n hInitInv
+    RHTable.get_after_insert_eq init k n hInitInv
   -- Now we fold over tl, inserting keys that are ≠ k
   -- So k stays at value n
   suffices h : (tl.foldl (fun (acc, j) (k', _) => (acc.insert k' j, j + 1))
@@ -121,7 +121,7 @@ where
       have hNe : ¬(hd.1 == k) = true := hAbsent hd (.head _)
       have hInsInv := init.insert_preserves_invExt hd.1 n hInitInv
       have hInsGet : (init.insert hd.1 n).get? k = some val := by
-        rw [RHTable.getElem?_insert_ne init hd.1 k n hNe hInitInv]
+        rw [RHTable.get_after_insert_ne init hd.1 k n hNe hInitInv]
         exact hInitGet
       exact ih (init.insert hd.1 n) (n + 1) hInsInv hInsGet
         (fun p hp => hAbsent p (.tail _ hp))
@@ -196,7 +196,7 @@ private theorem freezeMap_indexMap_at_pos [BEq κ] [Hashable κ] [LawfulBEq κ]
           intro hBeq
           have ⟨j, hj, hjEq⟩ := List.mem_iff_getElem.mp hP
           exact noDup_head_tail j hj (by rw [hjEq]; exact hBeq)
-        rw [RHTable.getElem?_insert_ne init hd.1 p.1 n hPNe hInitInv]
+        rw [RHTable.get_after_insert_ne init hd.1 p.1 n hPNe hInitInv]
         exact hInitAbsent p (.tail _ hP)
       have ⟨pos, hPos, hEntry, hIdx⟩ := ih hTlMem hTlNoDup
         (init.insert hd.1 n) (n + 1) hInsInv hInsAbsent
@@ -789,9 +789,9 @@ private theorem freezeMap_foldl_values_bounded [BEq κ] [Hashable κ] [LawfulBEq
       by_cases hEq : (hd.1 == k') = true
       · have hEq' : hd.1 = k' := eq_of_beq hEq
         subst hEq'
-        rw [RHTable.getElem?_insert_self init hd.1 n hExt] at hGet'
+        rw [RHTable.get_after_insert_eq init hd.1 n hExt] at hGet'
         cases hGet'; omega
-      · rw [RHTable.getElem?_insert_ne init hd.1 k' n hEq hExt] at hGet'
+      · rw [RHTable.get_after_insert_ne init hd.1 k' n hEq hExt] at hGet'
         have := hInitBound k' idx' hGet'
         omega
     have hRec := ih (init.insert hd.1 n) (n + 1) k idx hInsExt hNextBound hGet
@@ -1213,7 +1213,7 @@ theorem freezeMap_store_commutes_at_key [BEq κ] [Hashable κ] [LawfulBEq κ]
     (_hExists : rt.get? k ≠ none) :
     (freezeMap (rt.insert k v)).get? k = some v := by
   rw [← freezeMap_get?_eq (rt.insert k v) k (rt.insert_preserves_invExt k v hExt)]
-  exact RHTable.getElem?_insert_self rt k v hExt
+  exact RHTable.get_after_insert_eq rt k v hExt
 
 /-- Store commutativity for the frozen path at the target key: if `k` exists
 in the source table, then `FrozenMap.set k v` succeeds and the result maps
@@ -1245,7 +1245,7 @@ theorem freezeMap_store_commutes_other_key [BEq κ] [Hashable κ] [LawfulBEq κ]
     (hNe : ¬(k == q) = true) :
     (freezeMap (rt.insert k v)).get? q = (freezeMap rt).get? q := by
   rw [← freezeMap_get?_eq (rt.insert k v) q (rt.insert_preserves_invExt k v hExt),
-      RHTable.getElem?_insert_ne rt k q v hNe hExt,
+      RHTable.get_after_insert_ne rt k q v hNe hExt,
       freezeMap_get?_eq rt q hExt]
 
 /-- Store commutativity (combined): for an existing key `k`, both the builder
@@ -1295,7 +1295,7 @@ theorem thread_store_commutes_at_key (ist : IntermediateState)
     (ist.state.objects.insert tid.toObjId (KernelObject.tcb tcb))
     freezeObject tid.toObjId
     (ist.state.objects.insert_preserves_invExt tid.toObjId _ ist.hAllTables.objects.1)]
-  rw [RHTable.getElem?_insert_self ist.state.objects tid.toObjId _ ist.hAllTables.objects.1]
+  rw [RHTable.get_after_insert_eq ist.state.objects tid.toObjId _ ist.hAllTables.objects.1]
   simp [freezeObject]
 
 /-- Thread store preserves non-object fields: modifying the objects table

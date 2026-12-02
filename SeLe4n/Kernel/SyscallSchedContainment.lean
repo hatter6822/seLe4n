@@ -589,12 +589,12 @@ theorem schedLockSet_endpointReceiveOnCore_coversWrites (endpointId : SeLe4n.Obj
     subst hEq
     cases hCall : rendezvousDequeuedCall st1 dequeued
     · simp only [Bool.false_eq_true, if_false]
-      exact observableSlotsConfinedToCores_trans hLegConf hDonConf
+      exact observableSlotsConfinedToCores.append hLegConf hDonConf
     · simp only [if_true]
       unfold applyReceiverPipHandoff
-      exact observableSlotsConfinedToCores_trans hLegConf
+      exact observableSlotsConfinedToCores.append hLegConf
         (observableSlotsConfinedToCores_mono (fun _ hm => hm)
-          (observableSlotsConfinedToCores_trans hDonConf
+          (observableSlotsConfinedToCores.append hDonConf
             (propagatePipChainCrossCore_confinedToCores executingCore
               stDon.objects.size stDon receiver)))
   · intro d hd

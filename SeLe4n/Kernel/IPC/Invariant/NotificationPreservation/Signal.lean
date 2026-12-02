@@ -414,7 +414,7 @@ theorem notificationWaitPark_preserves_schedulerInvariantBundle
                         storeObject_preserves_objects_invExt' st notificationId _ pair hObjInv hStore
                       have hTcb1 : pair.2.objects[x.toObjId]? = some (.tcb tcbX) := by
                         rw [storeObject_objects_ne st pair.2 notificationId x.toObjId _ hNeNotif hObjInv hStore]; exact hTcbX
-                      have hNeTid : x.toObjId ≠ waiter.toObjId := fun h => hEq' (threadId_toObjId_injective h)
+                      have hNeTid : x.toObjId ≠ waiter.toObjId := fun h => hEq' ((@ThreadId.toObjId_injective _ _) h)
                       exact ⟨tcbX, (storeTcbIpcStateAndMessage_preserves_objects_ne pair.2 st'' waiter (.blockedOnNotification notificationId) none x.toObjId hNeTid hObjInv1 hTcb) ▸ hTcb1⟩
 
 /-- WS-F4/R3-A: notificationSignal preserves ipcSchedulerContractPredicates.
@@ -762,7 +762,7 @@ theorem notificationWaitPark_preserves_ipcSchedulerContractPredicates
                   rw [removeRunnable_runnable_mem] at hRun'
                   have ⟨hMem, hNeTid⟩ := hRun'
                   have hNe : tid.toObjId ≠ waiter.toObjId :=
-                    fun h => hNeTid (threadId_toObjId_injective h)
+                    fun h => hNeTid ((@ThreadId.toObjId_injective _ _) h)
                   have hTcbMid := (storeTcbIpcStateAndMessage_preserves_objects_ne pair.2 st'' waiter
                       (.blockedOnNotification notificationId) none tid.toObjId hNe hObjInv1 hTcb).symm.trans hTcb'
                   have hNeNotif : tid.toObjId ≠ notificationId := by

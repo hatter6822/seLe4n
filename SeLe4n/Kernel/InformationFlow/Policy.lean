@@ -2023,16 +2023,6 @@ design choice: configuring a `DomainFlowPolicy` with BIBA-standard integrity
 is straightforward via a `linearOrder` policy. Production deployments should
 select the appropriate policy for their threat model. -/
 
-/-- WS-H10/A-34: The legacy lattice is a valid (non-standard) security lattice.
-Reflexivity and transitivity hold, making it a valid pre-order. -/
-theorem securityLattice_reflexive : ∀ l : SecurityLabel, securityFlowsTo l l = true :=
-  securityFlowsTo_refl
-
-theorem securityLattice_transitive :
-    ∀ a b c : SecurityLabel, securityFlowsTo a b = true → securityFlowsTo b c = true →
-      securityFlowsTo a c = true :=
-  securityFlowsTo_trans
-
 -- `DeclassificationBasis`, `DeclassificationEvent`, `DeclassificationAuditLog`,
 -- `recordDeclassification` and the SM8.C.8 capacity bound live in
 -- `SeLe4n.Kernel.InformationFlow.AuditRecord`, below `Model.State`, because

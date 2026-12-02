@@ -88,10 +88,10 @@ theorem teardownWellFormed_storeFreshRoot {st st' : SystemState} {k : SeLe4n.Obj
     simp only [hk, hNone, Bool.false_eq_true, ↓reduceIte]
   have hLkSelf : st'.asidTable[r.asid]? = some k := by
     rw [hA]; simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.getElem?_insert_self _ _ _ hAK.1
+    exact RobinHood.RHTable.get_after_insert_eq _ _ _ hAK.1
   have hLkNe : ∀ a : SeLe4n.ASID, a ≠ r.asid → st'.asidTable[a]? = st.asidTable[a]? := fun a h => by
     rw [hA]; simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.getElem?_insert_ne _ _ _ _ (fun hb => h (eq_of_beq hb).symm) hAK.1
+    exact RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => h (eq_of_beq hb).symm) hAK.1
   have hOld : ∀ (oid : SeLe4n.ObjId) (q : VSpaceRoot), st.objects[oid]? = some (.vspaceRoot q) → q.asid ≠ r.asid :=
     fun oid q hq he => by
       have := hB.2.2.1.2 oid q hq

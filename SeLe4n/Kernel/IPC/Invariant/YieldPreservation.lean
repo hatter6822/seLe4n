@@ -90,7 +90,7 @@ theorem saveOutgoingContextOnCore_preserves_ipcInvariantFull (st : SystemState) 
           { t with registerContext := st.machine.regsOnCore c }).objects[outTid.toObjId]? =
           some (.tcb { tcb with registerContext := st.machine.regsOnCore c }) := by
         rw [SystemState.updateTcb_eq_of_some hT]
-        exact RobinHood.RHTable.getElem?_insert_self st.objects outTid.toObjId _ hObjInv
+        exact RobinHood.RHTable.get_after_insert_eq st.objects outTid.toObjId _ hObjInv
       have hFrame : ∀ oid : SeLe4n.ObjId, oid ≠ outTid.toObjId →
           (st.updateTcb outTid fun t =>
             { t with registerContext := st.machine.regsOnCore c }).objects[oid]? =

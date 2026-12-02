@@ -270,7 +270,7 @@ set_option maxRecDepth 8192
 #check @crossCoreNonInterference_onCore
 #check @crossCoreNonInterference_observer
 #check @crossCoreNonInterference_of_state_frames
-#check @lowEquivalent_smp_of_projection_and_confinement
+#check @lowEquivalent_smp_of_projection_and_confinement_eq_atCore
 #check @nonInterference_perCore
 #check @nonInterference_perCore_observer
 #check @composedNonInterference_step_perCore
@@ -431,7 +431,7 @@ set_option maxRecDepth 8192
 #check @endpointCallWriteSet
 #check @endpointCallOnCore_confinedToCores
 #check @endpointReplyOnCore_confinedToCores
-#check @cancellationCrossCore_confinedToCores
+#check @descheduleThread_confinedToCores
 #check @notificationSignalOnCore_crossCoreNonInterference
 #check @notificationWaitOnCore_crossCoreNonInterference
 #check @completeSignalArm_confinedToCores
@@ -532,7 +532,7 @@ set_option maxRecDepth 8192
 #check @suspendThreadOnCore_confinedToCores
 #check @suspendThreadOnCore_crossCoreNonInterference
 #check @SeLe4n.Kernel.cancelDonatedDonationOnCore_machine_eq
-#check @onCore_objects_eq_projectObjects
+#check @onCore_objects
 
 -- §1.7  SM8.B — the enforcement boundary and the covert-channel inventory
 -- (CovertChannelPerCore.lean).
@@ -818,7 +818,7 @@ set_option maxRecDepth 8192
 #check @syscallEntryChecked_preserves_projectionOnCore
 #check @syscallEntryChecked_success_perCore_NI
 #check @syscallEntryChecked_error_perCore_NI
-#check @nonInterference_release_of_perCore
+#check @nonInterference_perCore_to_singleCore
 #check @nonInterference_release_of_perCore_observer
 
 -- §1.9  WS-SM SM8.C — the per-core declassification audit
@@ -1009,7 +1009,7 @@ set_option maxRecDepth 8192
 #check @authorizeDeclassificationOnCore_preserves_projectionOnCore
 #check @authorizeDeclassificationOnCore_perCore_NI
 #check @declassifyObjectFromCore_recorded_in_own_view
-#check @declassifyObjectFromCore_preserves_wellFormed
+#check @declassifyObjectFromCore_preserves_trailWellFormed
 #check @declassifyObjectFromCore_authorizationBasis_perCore
 #check @declassifyObjectFromCore_confinedToCores
 #check @declassifyObjectFromCore_crossCoreNonInterference
@@ -1076,7 +1076,7 @@ set_option maxRecDepth 8192
 #check @enforcementSoundness_endpointReceiveDualChecked_gate
 #check @enforcementSoundness_endpointCallChecked_gate
 #check @liveEndpointOverride_is_not_a_declassification_basis
-#check @liveEndpointGate_denied_when_global_denied
+#check @endpointFlowGate_false_of_securityFlowsTo_false
 
 -- SM8.C.6 — the rule inventory as data
 #check DeclassificationRuleId
@@ -1135,7 +1135,7 @@ set_option maxRecDepth 8192
 #check @lockContentionAlphabet_at_release_budget
 #check @lockContentionObservation_is_own_acquisition
 #check @blockedReader_admitted_by_writer_release
-#check @readerContentionDepth_bounded
+#check @Concurrency.readerWaitDepth_bounded
 #check @starvingExecution
 #check @starvingExecution_queued
 #check @lockContention_unbounded_without_fairness
@@ -1370,7 +1370,7 @@ set_option maxRecDepth 8192
 #check @declassifyObjectFromCore_preserves_trailActors
 #check @auditLogVisibleTo_cleared_actor
 #check @auditLogVisibleTo_cleared_target
-#check @auditVisibleEntry_target_domain_flows
+#check @auditLogVisibleTo_cleared_target
 #check @auditMonitorDominatesSubjects
 #check @auditMonitorDominatesObjects
 #check @auditMonitorAuthorized_dominates_objects
@@ -1556,7 +1556,7 @@ set_option maxRecDepth 8192
 #check @acceptedCovertChannel_auditOccupancy
 #check @acceptedCovertChannel_auditOccupancy_capacity_gates
 #check @auditOccupancy_alphabet_bounded
-#check @declassify_capacity_refusal_of_full
+#check @declassifyObjectFromCore_audit_log_full
 #check @auditDrain_flips_declassify_outcome
 #check @acceptedCovertChannel_auditOccupancy_bounded
 
@@ -1695,7 +1695,7 @@ set_option maxRecDepth 8192
 #check @auditStatus_does_not_detect_refusal_write
 #check @refusalStatus_detects_refusal_write
 #check @refusalSlotField_reconstructs
-#check @refusalRead_requires_monitor_at_entry
+#check @auditReadFromCore_partial_reader_denied
 
 -- SM9.B.10 — the rule retirement, and the per-core carriage the seam owes.
 #check @declassifyStoreOnCore_refusal_has_no_post_state
@@ -2666,7 +2666,7 @@ example (e : SeLe4n.Kernel.Concurrency.RwLockExecution) (maxDelay : Nat)
 example (l : SeLe4n.Kernel.Concurrency.RwLockState) (hWf : l.wf) (c : CoreId)
     (hQueued : (c, SeLe4n.Kernel.Concurrency.AccessMode.read) ∈ l.waiters) :
     SeLe4n.Kernel.Concurrency.readerWaitDepth l c ≤ SeLe4n.Kernel.Concurrency.numCores - 1 :=
-  readerContentionDepth_bounded l hWf c hQueued
+  Concurrency.readerWaitDepth_bounded l hWf c hQueued
 
 -- SM8.D.4: the 2PL bracket makes no write standard BIBA forbids, whenever its
 -- guarded action makes none.
@@ -5671,7 +5671,7 @@ private def runPolicyAndReleaseBridgeChecks : IO Unit := do
     (have _h : ∀ st st' : SystemState,
         lowEquivalent_smp niLabeling niLowObserver st' st →
         lowEquivalent niLabeling niLowObserver st' st :=
-      fun st st' h => nonInterference_release_of_perCore niLabeling niLowObserver st st' h
+      fun st st' h => nonInterference_perCore_to_singleCore niLabeling niLowObserver st st' h
      true)
 
 -- ============================================================================
@@ -7014,7 +7014,7 @@ private def runBlockedReaderChecks : IO Unit := do
      decide (SeLe4n.Kernel.Concurrency.readerWaitDepth blockedReaderLock c0
        ≤ SeLe4n.Kernel.Concurrency.numCores - 1))
   assertBool "…and the bound is the theorem, not the fixture (theorem)"
-    (have _h := readerContentionDepth_bounded blockedReaderLock (by decide) c0 (by decide)
+    (have _h := Concurrency.readerWaitDepth_bounded blockedReaderLock (by decide) c0 (by decide)
      true)
   -- The operational content of D.3: the release admits it immediately.
   assertBool "the release that ends the exclusion admits the reader at once"

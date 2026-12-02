@@ -300,13 +300,13 @@ theorem contextStackLinksShrink_insert {st : SystemState} {k : SeLe4n.ObjId}
         | (apply objBindingShrink.ofSchedContext (by assumption); exact .inr rfl)) :
     contextStackLinksShrink st { st with objects := st.objects.insert k o } := by
   have hEq : (st.objects.insert k o)[k]? = some o := by
-    simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.getElem?_insert_self _ _ _ hInv
+    simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
   refine contextStackLinksShrink_of_slot (st' := { st with objects := st.objects.insert k o }) k
     (fun x hx => ?_) (fun s r hk hr => hHead s r hk (hEq ▸ hr)) (fun x hx => hPrev x (hEq ▸ hx))
     (fun l hl => hCaller l (hEq ▸ hl)) (by show objBindingShrink _ (st.objects.insert k o)[k]?; rw [hEq]; exact hBind)
   show (st.objects.insert k o)[x]? = _
   simp only [RHTable_getElem?_eq_get?]
-  exact RobinHood.RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb).symm) hInv
+  exact RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb).symm) hInv
 
 /-- An in-place write of an object that is neither a context nor a reply
 object. -/

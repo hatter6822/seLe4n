@@ -72,7 +72,7 @@ theorem updateTcb (P : MappingArmPremises st) (tid : SeLe4n.ThreadId) (f : TCB â
     | some t =>
       rw [SystemState.updateTcb_eq_of_some hT, (SystemState.getTcb?_eq_some_iff st tid t).mp hT]
       simp only [RHTable_getElem?_eq_get?]
-      rw [SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId _ hI]
+      rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hI]
       constructor <;> intro e <;> cases e
   Â· rw [SystemState.updateTcb_objects_ne _ _ _ _ hk hI]
 

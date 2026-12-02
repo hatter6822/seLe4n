@@ -158,13 +158,6 @@ theorem wakeThreadLockSet_contains_runQueue_write (target : CoreId) :
       ∈ wakeThreadLockSet target := by
   simp [wakeThreadLockSet]
 
-/-- SM5.C.3 (plan §4.4): inside the wake footprint the object-store lock is
-acquired *before* the run-queue lock — the cross-domain ascending order. -/
-theorem wakeThreadLockSet_object_before_runQueue (target : CoreId) :
-    LockKey.objStore
-      < LockKey.runQueue target :=
-  LockKey.objStore_lt_runQueue _
-
 /-- SM5.C.3: the wake footprint's projected keys are duplicate-free. -/
 theorem wakeThreadLockSet_keys_nodup (target : CoreId) :
     ((wakeThreadLockSet target).map (·.1)).Nodup := by
@@ -307,7 +300,7 @@ theorem enqueueRunnableOnCore_makes_ready (st : SystemState) (c : CoreId)
       (.tcb (tcb.setIpcState .ready))) } : SystemState).getTcb? tid
         = some (tcb.setIpcState .ready) := by
     simp only [SystemState.getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]
-    exact RHTable_get?_insert_self st.objects tid.toObjId _ hInv
+    exact RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv
   have h := (enqueueRunnableOnCore_objectsAgree_marked st c tid tcb hTcb hFresh).getTcb? tid
   rw [hM] at h
   cases e : (enqueueRunnableOnCore st c tid).getTcb? tid with
@@ -384,7 +377,7 @@ theorem enqueueRunnableOnCore_getTcb?_ne (st : SystemState) (c : CoreId)
       have hNeO : ¬ (tid.toObjId == other.toObjId) = true := fun he =>
         hNe (ThreadId.toObjId_injective _ _ (by simpa using he)).symm
       simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-      rw [RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId other.toObjId _ hNeO hInv]
+      rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId other.toObjId _ hNeO hInv]
     · simp only [enqueueRunnableOnCore, SystemState.getTcbWitnessed?_eq_some hTcb, hR, if_true]
 
 /-- WS-ZA ZA4.5: a thread other than the woken one that resolves after the
@@ -576,9 +569,9 @@ theorem enqueueRunnableOnCore_objectsAgreeOffRunLinks_of_ready
     · subst hEq
       rw [hObjTcb]
       simp only [RHTable_getElem?_eq_get?]
-      exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_self st.objects tid.toObjId (.tcb tcb) hInv
+      exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId (.tcb tcb) hInv
     · simp only [RHTable_getElem?_eq_get?]
-      exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_insert_ne st.objects tid.toObjId oid (.tcb tcb)
+      exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId oid (.tcb tcb)
         (by simp only [beq_iff_eq]; exact fun h => hEq h.symm) hInv
 
 /-- WS-SM SM6.A/SM6.B (keystone, wake form): the cross-core `wakeThread` of an
@@ -1411,9 +1404,6 @@ theorem wakeThread_emits_at_most_one_sgi (st : SystemState) (tid : SeLe4n.Thread
   unfold wakeSgiCount
   cases (wakeThread st tid executingCore).2 <;> simp
 
-/-- WS-SM SM5.C.11: the `.reschedule` SGI maps to INTID `0`. -/
-theorem rescheduleSgi_intid_eq_zero : SgiKind.reschedule.toIntid.val = 0 := rfl
-
 /-- WS-SM SM5.C.11: among the kernel-reserved SGIs, `.reschedule` has the
 *lowest* INTID — and on the GIC a lower INTID is a higher delivery priority.  So
 a pending `.reschedule` SGI is serviced before any concurrently-pending
@@ -1494,7 +1484,7 @@ theorem setThreadCpuAffinity_sets_affinity (st : SystemState)
   subst h
   simp only [SystemState.getTcb?_eq_some_iff, RHTable_getElem?_eq_get?,
     SystemState.rewriteObject_objects]
-  exact RHTable_get?_insert_self st.objects targetTid.toObjId _ hInv
+  exact RobinHood.RHTable.get_after_insert_eq st.objects targetTid.toObjId _ hInv
 
 /-- WS-SM SM5.C.8 (preservation): `setThreadCpuAffinity` preserves the RobinHood
 object-store invariant — its only write is the target TCB's `cpuAffinity` save
@@ -1545,7 +1535,7 @@ theorem setThreadCpuAffinity_getTcb?_ne (st : SystemState)
       have hNeO : ¬ (targetTid.toObjId == other.toObjId) = true := fun he =>
         hNeT (ThreadId.toObjId_injective _ _ (by simpa using he))
       simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?, SystemState.rewriteObject_objects]
-      rw [RobinHood.RHTable.getElem?_insert_ne st.objects targetTid.toObjId
+      rw [RobinHood.RHTable.get_after_insert_ne st.objects targetTid.toObjId
         other.toObjId _ hNeO hInv]
 
 /-- WS-SM SM5.C.8 (composition with the wake target): after binding `targetTid`

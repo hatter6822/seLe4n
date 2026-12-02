@@ -96,7 +96,7 @@ theorem threadSlotFilled_preserves_capabilityInvariantBundle
   have hAt : (st.updateTcb tid (·.insertSpaceCap slot c)).objects[tid.toObjId]? =
       some (.tcb (t.insertSpaceCap slot c)) := by
     rw [SystemState.updateTcb_eq_of_some hT]
-    exact RobinHood.RHTable.getElem?_insert_self _ _ _ hObjInv
+    exact RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv
   have hNe : ∀ k, tid.toObjId ≠ k →
       (st.updateTcb tid (·.insertSpaceCap slot c)).objects[k]? = st.objects[k]? :=
     fun k h => SystemState.updateTcb_objects_ne st tid _ k h hObjInv

@@ -137,7 +137,7 @@ open SeLe4n.Kernel.Concurrency
 #check @SeLe4n.Kernel.Concurrency.synchronizesWith_implies_happensBefore
 #check @SeLe4n.Kernel.Concurrency.MemoryTrace.wellFormed.nodup
 #check @SeLe4n.Kernel.Concurrency.MemoryTrace.wellFormed.pairwise
-#check @SeLe4n.Kernel.Concurrency.happensBefore_eventPos_lt
+#check @SeLe4n.Kernel.Concurrency.happensBefore_strict_positional
 #check @SeLe4n.Kernel.Concurrency.happensBefore_endpoints_in_trace_with_pos
 
 -- ============================================================================

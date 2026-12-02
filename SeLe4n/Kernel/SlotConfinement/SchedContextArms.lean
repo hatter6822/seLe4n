@@ -362,7 +362,7 @@ theorem endpointReplyRecvOnCore_confinedToCores (endpointId : SeLe4n.ObjId)
           have hXc : observableSlotsConfinedToCores st1q st1p [] :=
             observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
               (receiveTransferCaps_scheduler_eq hX) (receiveTransferCaps_preserves_machine hX)
-          simpa using observableSlotsConfinedToCores_trans hQ hXc
+          simpa using observableSlotsConfinedToCores.append hQ hXc
         have hInv1p : st1p.objects.invExt :=
           replyRecvReplyTransfer_objects_invExt
             (replyRecvPopDonation_preserves_objects_invExt
@@ -427,14 +427,14 @@ theorem endpointReplyRecvOnCore_confinedToCores (endpointId : SeLe4n.ObjId)
                       ((recordedReplyServer? st prevCaller).getD receiver) executingCore := by
                   unfold replyRecvPostDonationTailCores; rw [hDon]
                 rw [hTail]
-                exact observableSlotsConfinedToCores_trans hConf hPip
-              have hRetRecv := observableSlotsConfinedToCores_trans hRetConf hRecv
+                exact observableSlotsConfinedToCores.append hConf hPip
+              have hRetRecv := observableSlotsConfinedToCores.append hRetConf hRecv
               simp only [List.nil_append] at hRetRecv
-              have hPopAns := observableSlotsConfinedToCores_trans hPopConf hAnsConf
+              have hPopAns := observableSlotsConfinedToCores.append hPopConf hAnsConf
               simp only [List.nil_append] at hPopAns
-              exact observableSlotsConfinedToCores_trans hReply
-                (observableSlotsConfinedToCores_trans hPopAns
-                  (observableSlotsConfinedToCores_trans hRetRecv hStaged))
+              exact observableSlotsConfinedToCores.append hReply
+                (observableSlotsConfinedToCores.append hPopAns
+                  (observableSlotsConfinedToCores.append hRetRecv hStaged))
 
 /-- SM8.B.2: the affinity write touches the object store only. -/
 theorem setThreadCpuAffinity_scheduler_machine_eq (st stSet : SystemState)
@@ -668,7 +668,7 @@ theorem schedContextConfigure_confinedToCores (vScId : SeLe4n.ValidObjId)
             rw [Except.ok.injEq, Prod.mk.injEq] at hStep
             obtain ⟨-, hs⟩ := hStep
             subst hs
-            exact observableSlotsConfinedToCores_trans
+            exact observableSlotsConfinedToCores.append
               (purgeReplenishment_confinedToCores st _)
               (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
                 (storeObject_scheduler_eq _ _ _ _ hStore)
@@ -703,7 +703,7 @@ theorem schedContextConfigure_confinedToCores (vScId : SeLe4n.ValidObjId)
                 (by exact hInvP) (by exact hStore) t).trans
                 (SchedContextOps.purgeReplenishment_getTcb? st _ t)
             have hStoredConf0 : observableSlotsConfinedToCores st stStored [] :=
-              observableSlotsConfinedToCores_trans
+              observableSlotsConfinedToCores.append
                 (purgeReplenishment_confinedToCores st _)
                 (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
                   (storeObject_scheduler_eq _ _ _ _ hStore)
@@ -723,7 +723,7 @@ theorem schedContextConfigure_confinedToCores (vScId : SeLe4n.ValidObjId)
               (determineTargetCore_congr _ _ x (by rw [hAgP.getTcb? x])).trans (hHomeStored0 x)
             have hStoredConf : observableSlotsConfinedToCores st
                 (stStored.releasePlace (determineTargetCore st boundTid) ⟨vScId.val.toNat⟩) [] :=
-              observableSlotsConfinedToCores_trans hStoredConf0
+              observableSlotsConfinedToCores.append hStoredConf0
                 (releasePlace_confinedToCores _ _ _)
             clear hGetSt0 hHomeStored0 hStoredConf0 hInvStored0 hAgP
             generalize stStored.releasePlace (determineTargetCore st boundTid) ⟨vScId.val.toNat⟩ =
@@ -750,7 +750,7 @@ theorem schedContextConfigure_confinedToCores (vScId : SeLe4n.ValidObjId)
                     (hStoredConf.domainScheduleIndex c hc),
                   fun c hc => by rw [markCandidacyGainFor_machine]; exact hStoredConf.regs c hc⟩
               refine observableSlotsConfinedToCores_mono (fun c hc => ?_)
-                (observableSlotsConfinedToCores_trans hMark
+                (observableSlotsConfinedToCores.append hMark
                   (configureResumeBound_confinedToCores _ boundTid _))
               simp only [List.nil_append, List.mem_singleton] at hc
               rw [hc, determineTargetCore_congr_getTcb?
@@ -764,7 +764,7 @@ theorem schedContextConfigure_confinedToCores (vScId : SeLe4n.ValidObjId)
               rw [Except.ok.injEq, Prod.mk.injEq] at hStep
               obtain ⟨-, hs⟩ := hStep
               subst hs
-              refine observableSlotsConfinedToCores_widen_any ?_
+              refine observableSlotsConfinedToCores_widen ?_
               exact hStoredConf
       · exact absurd hStep (by simp)
     · exact absurd hStep (by simp)
@@ -791,7 +791,7 @@ theorem schedControlConfigure_confinedToCores (core : CoreId) (vScId : SeLe4n.Va
   · rw [(schedControlConfigureWriteSet_of_move hSc hB hNe).1]
     have hInvM := setThreadCpuAffinityWithMigration_preserves_objects_invExt _ _ _ _ hObjInv _ hM
     refine observableSlotsConfinedToCores_mono (fun d hd => ?_)
-      (observableSlotsConfinedToCores_trans
+      (observableSlotsConfinedToCores.append
         (setThreadCpuAffinityWithMigration_confinedToCores st stM t (some core) core sgi hM)
         (schedContextConfigure_confinedToCores vScId _ _ _ _ _ stM st' hInvM h))
     rcases List.mem_append.mp hd with hd | hd
@@ -840,7 +840,7 @@ theorem schedContextUnbindAllOnCore_confinedToCores (vScId : SeLe4n.ValidObjId)
   · obtain ⟨rfl, -⟩ := hU
     exact observableSlotsConfinedToCores_mono (fun _ h => by simp at h) (hN _)
   · exact observableSlotsConfinedToCores_mono (fun _ h => by simpa using h)
-      (observableSlotsConfinedToCores_trans
+      (observableSlotsConfinedToCores.append
         (schedContextUnbindOnCore_confinedToCores vScId executingCore st stU sgi hU) (hN stU))
 
 /-- WS-SX SX8.3 (**the live `.schedContextUnbindObject` bound, thread path**):
@@ -909,7 +909,7 @@ theorem yieldToRequeue_confinedToCores (S : SystemState) (home : CoreId) (t : Se
   unfold SchedContextOps.yieldToRequeue
   split
   · exact observableSlotsConfinedToCores_refl S _
-  · have h := observableSlotsConfinedToCores_trans (runRemoveOnCore_confinedToCores S home t)
+  · have h := observableSlotsConfinedToCores.append (runRemoveOnCore_confinedToCores S home t)
       (runEnqueueHeadOnCore_confinedToCores _ home t p)
     refine observableSlotsConfinedToCores_mono (fun c hc => by simpa using hc)
       (observableSlotsConfinedToCores_then_flagOnly h ?_)
@@ -925,10 +925,10 @@ theorem yieldToLink_confinedToCores (S : SystemState) (c : CoreId) (s : SeLe4n.S
   have h0 : observableSlotsConfinedToCores S (setYieldLink S s caller) [] :=
     observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
       (SystemState.setYieldLink_scheduler S s caller) (SystemState.setYieldLink_machine S s caller)
-  have h1 := observableSlotsConfinedToCores_trans
-    (observableSlotsConfinedToCores_trans
-      (observableSlotsConfinedToCores_trans
-        (observableSlotsConfinedToCores_trans
+  have h1 := observableSlotsConfinedToCores.append
+    (observableSlotsConfinedToCores.append
+      (observableSlotsConfinedToCores.append
+        (observableSlotsConfinedToCores.append
           (runRemoveOnCore_confinedToCores (setYieldLink S s caller) c t)
           (runDescheduleOnCore_confinedToCores _ c caller))
         (runEnqueueHeadOnCore_confinedToCores _ c caller pC))
@@ -983,7 +983,7 @@ theorem schedContextYieldToOnCore_confinedToCores (scObjId : SeLe4n.ObjId) (e : 
   dsimp only
   have hPrefix : observableSlotsConfinedToCores st
       ((completeYieldFrom st s).releasePlace (determineTargetCore (completeYieldFrom st s) t) s) [] :=
-    List.nil_append [] ▸ observableSlotsConfinedToCores_trans
+    List.nil_append [] ▸ observableSlotsConfinedToCores.append
       (observableSlotsConfinedToCores_nil_of_scheduler_machine_eq
         (SystemState.completeYieldFrom_scheduler st s) (by rw [SystemState.completeYieldFrom_eq_objects]))
       (releasePlace_confinedToCores _ _ s)
@@ -993,7 +993,7 @@ theorem schedContextYieldToOnCore_confinedToCores (scObjId : SeLe4n.ObjId) (e : 
       observableSlotsConfinedToCores st (setConsumed X s caller true) [e, home] := fun X hX =>
     observableSlotsConfinedToCores_then_flagOnly
       (observableSlotsConfinedToCores_mono (fun d hd => by simpa using hd)
-        (observableSlotsConfinedToCores_trans hPrefix hX))
+        (observableSlotsConfinedToCores.append hPrefix hX))
       (by rw [SystemState.setConsumed_eq_objects]
           exact observableSlotsConfinedToCores_nil_of_scheduler_machine_eq rfl rfl)
   have hNone := hSet st2 (observableSlotsConfinedToCores_refl st2 _)
@@ -1001,7 +1001,7 @@ theorem schedContextYieldToOnCore_confinedToCores (scObjId : SeLe4n.ObjId) (e : 
       (SchedContextOps.yieldToLink st2 e s caller t pC pT) [e, home] := fun pC pT =>
     observableSlotsConfinedToCores_mono
       (fun d hd => by simp only [List.nil_append, List.mem_singleton] at hd; simp [hd])
-      (observableSlotsConfinedToCores_trans hPrefix (yieldToLink_confinedToCores st2 e s caller t pC pT))
+      (observableSlotsConfinedToCores.append hPrefix (yieldToLink_confinedToCores st2 e s caller t pC pT))
   split
   · exact hNone
   · split

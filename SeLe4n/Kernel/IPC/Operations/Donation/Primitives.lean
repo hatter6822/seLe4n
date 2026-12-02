@@ -285,27 +285,6 @@ def applyReplyDonation (st : SystemState) (rid : SeLe4n.ReplyId)
 -- to the Z8 API Surface phase, which will connect the full proof chain.
 -- ============================================================================
 
-/-- Z7-J1: After donateSchedContext, the server's binding is correctly set to .donated.
-This establishes the server-side of the bidirectional donation reference. -/
-theorem donateSchedContext_server_binding
-    (st st' : SystemState)
-    (clientTid serverTid : SeLe4n.ThreadId)
-    (clientScId : SeLe4n.SchedContextId)
-    (hObjInv : st.objects.invExt)
-    (h : donateSchedContext st clientTid serverTid clientScId = .ok st') :
-    ∃ tcb', st'.objects[serverTid.toObjId]? = some (.tcb tcb') ∧
-      tcb'.schedContextBinding = .donated clientScId clientTid := by
-  obtain ⟨_, _, _, serverTcb, _, _, s1, s2, s3, s4, _, _, _, _, hS1, hS2, _, hS3, _, hS4,
-      hEq⟩ :=
-    donateSchedContext_ok_storeChain st st' clientTid serverTid clientScId h
-  have hInv1 : s1.objects.invExt := storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1
-  have hInv2 : s2.objects.invExt := storeDonationFramePush_preserves_objects_invExt hInv1 hS2
-  have hInv3 : s3.objects.invExt := storeObject_preserves_objects_invExt s2 s3 _ _ hInv2 hS3
-  refine ⟨{ serverTcb with scBindingScCode := SeLe4n.Kernel.SchedContextBinding.scCode (.donated clientScId clientTid), scBindingOwnerCode := SeLe4n.Kernel.SchedContextBinding.ownerCode (.donated clientScId clientTid) }, ?_, rfl⟩
-  rw [hEq]
-  show s4.objects[serverTid.toObjId]? = _
-  exact storeObject_objects_eq s3 s4 serverTid.toObjId _ hInv3 hS4
-
 /-- Z7-K2: After returnDonatedSchedContext, the server's binding is .unbound. -/
 theorem returnDonatedSchedContext_server_unbound
     (st st' : SystemState)
@@ -685,21 +664,6 @@ private theorem storeObject_tcbAt_getTcb?_map_eq {β : Type} (p : TCB → β)
     simp [hAff]
   · rw [storeObject_objects_ne st st' stored.toObjId tid.toObjId _ h hObjInv hStore]
 
-/-- WS-RR RR2.3 (frame helper): a `storeObject` that replaces one TCB with
-another leaves every SchedContext resolution unchanged. -/
-private theorem storeObject_tcbAt_getSchedContext?_eq
-    (st st' : SystemState) (stored : SeLe4n.ThreadId) (tOld tNew : TCB)
-    (hOld : st.getTcb? stored = some tOld)
-    (hObjInv : st.objects.invExt)
-    (hStore : storeObject stored.toObjId (.tcb tNew) st = .ok ((), st'))
-    (scId : SeLe4n.SchedContextId) :
-    st'.getSchedContext? scId = st.getSchedContext? scId := by
-  have hRaw := (SystemState.getTcb?_eq_some_iff st stored tOld).mp hOld
-  unfold SystemState.getSchedContext?
-  by_cases h : scId.toObjId = stored.toObjId
-  · rw [h, storeObject_objects_eq st st' stored.toObjId _ hObjInv hStore, hRaw]
-  · rw [storeObject_objects_ne st st' stored.toObjId scId.toObjId _ h hObjInv hStore]
-
 /-- WS-RR RR2.3 (frame helper): a `storeObject` writing a SchedContext leaves
 every **other** SchedContext's resolution unchanged. -/
 private theorem storeObject_schedContext_getSchedContext?_ne
@@ -829,9 +793,9 @@ theorem donateSchedContext_getSchedContext?_ne
   have e1 := storeObject_schedContext_getSchedContext?_ne st s1 clientScId scId _
     hNe hObjInv hS1
   have e2 := storeDonationFramePush_getSchedContext?_eq hInv1 hRep1 hS2 scId
-  have e3 := storeObject_tcbAt_getSchedContext?_eq s2 s3 clientTid clientTcb
+  have e3 := storeObject_tcbAt_getSchedContext?_eq_donation s2 s3 clientTid clientTcb
     _ hRaw1 hInv2 hS3 scId
-  have e4 := storeObject_tcbAt_getSchedContext?_eq s3 s4 serverTid serverTcb
+  have e4 := storeObject_tcbAt_getSchedContext?_eq_donation s3 s4 serverTid serverTcb
     { serverTcb with scBindingScCode := SeLe4n.Kernel.SchedContextBinding.scCode (.donated clientScId clientTid), scBindingOwnerCode := SeLe4n.Kernel.SchedContextBinding.ownerCode (.donated clientScId clientTid) }
     hRaw2 hInv3 hS4 scId
   rw [hEq]
@@ -881,9 +845,9 @@ theorem donateSchedContext_post_boundThread
     rw [SystemState.getSchedContext?_eq_some_iff,
       storeObject_objects_eq st s1 clientScId.toObjId _ hObjInv hS1]
   have e2 := storeDonationFramePush_getSchedContext?_eq hInv1 hRep1 hS2 clientScId
-  have e3 := storeObject_tcbAt_getSchedContext?_eq s2 s3 clientTid clientTcb
+  have e3 := storeObject_tcbAt_getSchedContext?_eq_donation s2 s3 clientTid clientTcb
     _ hRaw1 hInv2 hS3 clientScId
-  have e4 := storeObject_tcbAt_getSchedContext?_eq s3 s4 serverTid serverTcb
+  have e4 := storeObject_tcbAt_getSchedContext?_eq_donation s3 s4 serverTid serverTcb
     { serverTcb with scBindingScCode := SeLe4n.Kernel.SchedContextBinding.scCode (.donated clientScId clientTid), scBindingOwnerCode := SeLe4n.Kernel.SchedContextBinding.ownerCode (.donated clientScId clientTid) }
     hRaw2 hInv3 hS4 clientScId
   refine ⟨{ sc with boundThreadCode := SeLe4n.ThreadId.optCode (some serverTid), scReply := some pushRid }, ?_, rfl⟩
@@ -1215,10 +1179,10 @@ theorem returnDonatedSchedContext_getSchedContext?_ne
     getTcb?_of_lookupTcb s3 serverTid serverTcb hL2
   have e1 := storeObject_schedContext_getSchedContext?_ne st s1 scId scId' _ hNe hObjInv hS1
   have e2 := storeDonationHeadPop_getSchedContext?_eq hInv1 hClear scId'
-  have e3 := storeObject_tcbAt_getSchedContext?_eq s2 s3 originalOwner clientTcb
+  have e3 := storeObject_tcbAt_getSchedContext?_eq_donation s2 s3 originalOwner clientTcb
     { clientTcb with scBindingScCode := SeLe4n.Kernel.SchedContextBinding.scCode (donationReturnBinding scId newOwner?), scBindingOwnerCode := SeLe4n.Kernel.SchedContextBinding.ownerCode (donationReturnBinding scId newOwner?) }
     hRaw1 hInv2 hS3 scId'
-  have e4 := storeObject_tcbAt_getSchedContext?_eq s3 s4 serverTid serverTcb
+  have e4 := storeObject_tcbAt_getSchedContext?_eq_donation s3 s4 serverTid serverTcb
     { serverTcb with scBindingScCode := 0, scBindingOwnerCode := 0 } hRaw2 hInv3 hS4 scId'
   have hGet : st'.getSchedContext? scId' = s4.getSchedContext? scId' := by rw [hEq]; rfl
   rw [hGet, e4, e3, e2, e1]

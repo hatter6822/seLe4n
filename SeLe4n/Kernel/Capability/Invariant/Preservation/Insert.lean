@@ -51,7 +51,7 @@ theorem cspaceLookupSlot_preserves_capabilityInvariantBundle
     (hInv : capabilityInvariantBundle st)
     (hStep : cspaceLookupSlot addr st = .ok (cap, st')) :
     capabilityInvariantBundle st' := by
-  have hEq : st' = st := cspaceLookupSlot_preserves_state st st' addr cap hStep
+  have hEq : st' = st := cspaceLookupSlot_state_eq st st' addr cap hStep
   subst hEq
   simpa using hInv
 
@@ -253,7 +253,7 @@ theorem cspaceMint_preserves_capabilityBundleOffCoverage
   | error e => simp [hSrc] at hStep
   | ok pair =>
       rcases pair with ⟨parent, st1⟩
-      have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 src parent hSrc
+      have hSt1 : st1 = st := cspaceLookupSlot_state_eq st st1 src parent hSrc
       subst st1
       -- AL1b (AK7-I.cascade): promote parent via toNonNull?; non-null derives from success.
       have hNotNull : parent.isNull = false := by
@@ -294,7 +294,7 @@ theorem mintReplyCap_preserves_capabilityBundleOffCoverage
   | error e => simp [hSrc] at hStep
   | ok pair =>
       rcases pair with ⟨parent, st1⟩
-      have hSt1 : st1 = st := cspaceLookupSlot_preserves_state st st1 src parent hSrc
+      have hSt1 : st1 = st := cspaceLookupSlot_state_eq st st1 src parent hSrc
       subst st1
       cases hTgt : parent.target with
       | object target =>

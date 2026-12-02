@@ -776,13 +776,13 @@ theorem schedContextReturnLinks_objects (st : SystemState) (vS : SeLe4n.ValidObj
   simp only [RHTable_getElem?_eq_get?] at hScRaw hTRaw ⊢
   by_cases hT0 : tid.toObjId = oid
   · subst hT0
-    exact Or.inr (Or.inl ⟨tcb, hTRaw, RobinHood.RHTable.getElem?_insert_self _ _ _ hInv1⟩)
-  rw [RobinHood.RHTable.getElem?_insert_ne _ tid.toObjId oid _
+    exact Or.inr (Or.inl ⟨tcb, hTRaw, RobinHood.RHTable.get_after_insert_eq _ _ _ hInv1⟩)
+  rw [RobinHood.RHTable.get_after_insert_ne _ tid.toObjId oid _
     (by simp only [beq_iff_eq]; exact hT0) hInv1]
   by_cases hS0 : vS.val = oid
   · subst hS0
-    exact Or.inr (Or.inr ⟨sc, hScRaw, RobinHood.RHTable.getElem?_insert_self _ _ _ hInv⟩)
-  rw [RobinHood.RHTable.getElem?_insert_ne _ vS.val oid _
+    exact Or.inr (Or.inr ⟨sc, hScRaw, RobinHood.RHTable.get_after_insert_eq _ _ _ hInv⟩)
+  rw [RobinHood.RHTable.get_after_insert_ne _ vS.val oid _
     (by simp only [beq_iff_eq]; exact hS0) hInv]
   exact Or.inl rfl
 

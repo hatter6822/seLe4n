@@ -150,7 +150,7 @@ because no untyped objects exist. -/
 theorem default_systemState_untypedMemoryInvariant :
     untypedMemoryInvariant (default : SystemState) := by
   have hNone : ∀ oid : SeLe4n.ObjId, (default : SystemState).objects[oid]? = none :=
-    fun _ => RHTable_get?_empty _ _
+    fun _ => RobinHood.RHTable.getElem?_empty _ _ _
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · intro _ _ oid _ _ _ hObj; rw [hNone] at hObj; cases hObj
   · intro _ _ oid _ _ _ hObj; rw [hNone] at hObj; cases hObj
@@ -191,7 +191,7 @@ theorem storeObject_preserves_objectTypes_invExt {st st' : SystemState} {id : Se
   rw [storeObject_objectTypes h]
   split
   · exact hT
-  · exact RHTable_insert_preserves_invExt st.lifecycle.objectTypes _ _ hT
+  · exact RobinHood.RHTable.insert_preserves_invExt st.lifecycle.objectTypes _ _ hT
 
 /-- WS-F2: `retypeFromUntyped` preserves lifecycle metadata consistency.
 Both `storeObject` calls and the free-index write maintain metadata. -/

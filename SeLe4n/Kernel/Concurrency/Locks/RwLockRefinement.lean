@@ -308,26 +308,6 @@ theorem rust_rwLock_refines_lean_nil
     rwLockSim (([] : List RwLockOp).foldl RwLockState.applyOp initial_abs) initial_conc := by
   simp; exact h_sim_init
 
-/-- **WS-SM SM2.C-defer D-4 (state-preserving sub-ops)**: load, wfeWait,
-and sev all preserve concrete state.
-
-These are the "observation" ops in `opCorresponds` — they appear at
-the head of CAS-retry / park-retry sequences before the state-changing
-CAS or fetch_*.  Their state-preservation underpins the inductive
-bisimulation: a long CAS-retry prefix preserves both abstract and
-concrete states, so the simulation φ is preserved across the prefix. -/
-theorem concreteApplyOp_load_preserves_state (state : UInt64) (c : CoreId) :
-    (concreteApplyOp state (.load c)).1 = state := by
-  unfold concreteApplyOp; rfl
-
-theorem concreteApplyOp_wfeWait_preserves_state (state : UInt64) (c : CoreId) :
-    (concreteApplyOp state (.wfeWait c)).1 = state := by
-  unfold concreteApplyOp; rfl
-
-theorem concreteApplyOp_sev_preserves_state (state : UInt64) (c : CoreId) :
-    (concreteApplyOp state (.sev c)).1 = state := by
-  unfold concreteApplyOp; rfl
-
 /-- **WS-SM SM2.C-defer D-4 (simulation preservation under state-preserving ops)**:
 a state-preserving concrete op preserves the simulation relation.
 
@@ -1020,16 +1000,6 @@ theorem concreteFoldBlock_casPromoteReaderOps (conc : UInt64) (cores : List Core
     rw [concreteFoldBlock] at hTail
     rw [hTail]
     rfl
-
-/-- **Helper**: `UInt64` increment is `Nat` increment below the wrap
-boundary.  The side condition is stated over `UInt64.size` rather than
-its numeral so callers can discharge it from a hypothesis in the same
-form — `omega` treats the two as unrelated atoms. -/
-private theorem uInt64_add_one_toNat (x : UInt64) (h : x.toNat + 1 < UInt64.size) :
-    (x + 1).toNat = x.toNat + 1 := by
-  rw [UInt64.toNat_add]
-  have hOne : (1 : UInt64).toNat = 1 := by decide
-  rw [hOne, Nat.mod_eq_of_lt h]
 
 theorem casPromotePost_toNat (conc : UInt64) (n : Nat)
     (h : conc.toNat + n < UInt64.size) :

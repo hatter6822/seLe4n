@@ -630,7 +630,7 @@ theorem insertLoop_preserves_distCorrect [BEq α] [Hashable α] [LawfulBEq α]
 
 /-- Two offsets from the same base that are both < cap and produce the same
     position modulo cap must be equal. -/
-private theorem offset_injective (h cap d1 d2 : Nat) (hCapPos : 0 < cap)
+theorem offset_injective (h cap d1 d2 : Nat) (hCapPos : 0 < cap)
     (hd1 : d1 < cap) (hd2 : d2 < cap)
     (hEq : (h + d1) % cap = (h + d2) % cap) : d1 = d2 := by
   have hr := Nat.mod_lt h hCapPos
@@ -653,7 +653,7 @@ private theorem offset_injective (h cap d1 d2 : Nat) (hCapPos : 0 < cap)
   · rw [red d1 hd1 (by omega), red d2 hd2 (by omega)] at hEq; omega
 
 /-- Array access depends only on the index, not the bound proof. -/
-private theorem getElem_idx_eq (slots : Array (Option (RHEntry α β)))
+theorem getElem_idx_eq (slots : Array (Option (RHEntry α β)))
     {i j : Nat} (hi : i < slots.size) (hj : j < slots.size) (heq : i = j) :
     slots[i]'hi = slots[j]'hj := by subst heq; rfl
 

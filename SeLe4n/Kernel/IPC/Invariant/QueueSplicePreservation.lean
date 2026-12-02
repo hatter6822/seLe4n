@@ -10,6 +10,7 @@
 import SeLe4n.Kernel.IPC.Invariant.EndpointPreservation
 import SeLe4n.Kernel.IPC.Invariant.Structural.PerOperation
 import SeLe4n.Kernel.IPC.Invariant.Structural.DualQueueMembership
+import SeLe4n.Kernel.IPC.DualQueue.RemoveInPlace
 
 /-!
 # WS-RR RR7.22 — the endpoint queue splice, decomposed once
@@ -508,14 +509,6 @@ theorem tcbWithQueueLinks_eq_queueUnlinkSuccessor (removed next : TCB) :
   simp only [tcbWithQueueLinks, queueUnlinkSuccessor, TCB.optCode_queuePrev,
     TCB.optCode_queuePPrev, TCB.optCode_queueNext]
 
-/-- **WS-OD OD3.9**: and the write it makes to its predecessor is
-`queueUnlinkPredecessor`. -/
-theorem tcbWithQueueLinks_eq_queueUnlinkPredecessor (removed prev : TCB) :
-    tcbWithQueueLinks prev prev.queuePrev prev.queuePPrev removed.queueNext
-      = queueUnlinkPredecessor removed prev := by
-  simp only [tcbWithQueueLinks, queueUnlinkPredecessor, TCB.optCode_queuePrev,
-    TCB.optCode_queuePPrev, TCB.optCode_queueNext]
-
 /-- **WS-OD OD3.9: the dual removal stores the shared successor update.**
 
 `endpointQueueRemove` and `spliceOutMidQueueNode` name `queueUnlinkSuccessor`
@@ -594,7 +587,7 @@ theorem endpointQueueRemoveDual_stores_queueUnlinkPredecessor
       refine ⟨s1, prevTcb, hPrevTcb, ?_⟩
       have hStore := storeTcbQueueLinks_as_storeObject st s1 prevTid prevTcb
         prevTcb.queuePrev prevTcb.queuePPrev none hPrevTcb hRelink
-      rw [← hNext, tcbWithQueueLinks_eq_queueUnlinkPredecessor] at hStore
+      rw [← hNext, tcbWithQueueLinks_predecessor] at hStore
       exact hStore
   | midMore _ tcb₀ prevTcb _ prevTid₀ nextTid s1 _ _ _ hTcb₀ _ hPrev₀ _ _ _
       hNext hPrevTcb _ hRelinkPrev _ _ _ _ =>
@@ -605,7 +598,7 @@ theorem endpointQueueRemoveDual_stores_queueUnlinkPredecessor
       refine ⟨s1, prevTcb, hPrevTcb, ?_⟩
       have hStore := storeTcbQueueLinks_as_storeObject st s1 prevTid prevTcb
         prevTcb.queuePrev prevTcb.queuePPrev (some nextTid) hPrevTcb hRelinkPrev
-      rw [← hNext, tcbWithQueueLinks_eq_queueUnlinkPredecessor] at hStore
+      rw [← hNext, tcbWithQueueLinks_predecessor] at hStore
       exact hStore
 
 /-- WS-RR RR7.22: the carrier, applied straight to the operation. -/
@@ -3177,9 +3170,9 @@ theorem objects_insert_lookup {t : RHTable SeLe4n.ObjId KernelObject}
   by_cases hx : x = k
   · subst hx
     rw [if_pos rfl]
-    exact RHTable.getElem?_insert_self t x v hExt
+    exact RobinHood.RHTable.get_after_insert_eq t x v hExt
   · rw [if_neg hx]
-    exact RHTable.getElem?_insert_ne t k x v
+    exact RobinHood.RHTable.get_after_insert_ne t k x v
       (by intro h; exact hx (eq_of_beq h).symm) hExt
 
 open SeLe4n.Kernel.RobinHood in

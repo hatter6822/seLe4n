@@ -78,7 +78,7 @@ theorem RHSet.contains_insert_self [BEq κ] [Hashable κ] [LawfulBEq κ]
     (s : RHSet κ) (k : κ) (hExt : s.table.invExt) :
     (s.insert k).contains k = true := by
   simp [RHSet.contains, RHSet.insert, RHTable.contains,
-        RHTable.getElem?_insert_self s.table k () hExt]
+        RHTable.get_after_insert_eq s.table k () hExt]
 
 /-- Q2-B: Inserting `k` does not affect containment of other keys. -/
 theorem RHSet.contains_insert_ne [BEq κ] [Hashable κ] [LawfulBEq κ]
@@ -86,14 +86,14 @@ theorem RHSet.contains_insert_ne [BEq κ] [Hashable κ] [LawfulBEq κ]
     (hExt : s.table.invExt) :
     (s.insert k).contains k' = s.contains k' := by
   simp [RHSet.contains, RHSet.insert, RHTable.contains,
-        RHTable.getElem?_insert_ne s.table k k' () hNe hExt]
+        RHTable.get_after_insert_ne s.table k k' () hNe hExt]
 
 /-- Q2-B: After erasing `k`, the set does not contain `k`. -/
 theorem RHSet.contains_erase_self [BEq κ] [Hashable κ] [LawfulBEq κ]
     (s : RHSet κ) (k : κ) (hExt : s.table.invExt) :
     (s.erase k).contains k = false := by
   simp [RHSet.contains, RHSet.erase, RHTable.contains,
-        RHTable.getElem?_erase_self s.table k hExt]
+        RHTable.get_after_erase_eq s.table k hExt]
 
 /-- Q2-B: Erasing `k` does not affect containment of other keys. -/
 theorem RHSet.contains_erase_ne [BEq κ] [Hashable κ] [LawfulBEq κ]
@@ -101,7 +101,7 @@ theorem RHSet.contains_erase_ne [BEq κ] [Hashable κ] [LawfulBEq κ]
     (hExt : s.table.invExt) (hSize : s.table.size < s.table.capacity) :
     (s.erase k).contains k' = s.contains k' := by
   simp [RHSet.contains, RHSet.erase, RHTable.contains,
-        RHTable.getElem?_erase_ne s.table k k' hNe hExt hSize]
+        RHTable.get_after_erase_ne s.table k k' hNe hExt hSize]
 
 /-- Q2-B: Insert preserves invExt. -/
 theorem RHSet.insert_preserves_invExt [BEq κ] [Hashable κ] [LawfulBEq κ]
@@ -119,7 +119,7 @@ theorem RHSet.erase_preserves_invExt [BEq κ] [Hashable κ] [LawfulBEq κ]
 /-- Q2-B: Empty set satisfies invExt. -/
 theorem RHSet.empty_invExt [BEq κ] [Hashable κ] [LawfulBEq κ] :
     (RHSet.empty : RHSet κ).table.invExt :=
-  RHTable.empty_invExt' 16 (by omega)
+  RHTable.empty_invExt 16 (by omega)
 
 -- ============================================================================
 -- V3-B Phase 2: invExtK wrappers for RHSet

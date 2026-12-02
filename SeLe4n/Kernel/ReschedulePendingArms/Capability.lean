@@ -615,12 +615,12 @@ capability key frame. -/
 theorem capabilityKeyFrame_insert {st : SystemState} {k : SeLe4n.ObjId} {obj : KernelObject}
     (hInv : st.objects.invExt) (hK : keyInputsOf (some obj) = keyInputsOf st.objects[k]?) :
     capabilityKeyFrame st { st with objects := st.objects.insert k obj } := by
-  refine ⟨fun oid => ?_, rfl, RHTable_insert_preserves_invExt _ _ _ hInv⟩
+  refine ⟨fun oid => ?_, rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv⟩
   show keyInputsOf (st.objects.insert k obj)[oid]? = _
   simp only [RHTable_getElem?_eq_get?] at hK ⊢
   by_cases hx : k = oid
-  · subst hx; rw [RobinHood.RHTable.getElem?_insert_self _ _ _ hInv]; exact hK
-  · rw [RobinHood.RHTable.getElem?_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb)) hInv]
+  · subst hx; rw [RobinHood.RHTable.get_after_insert_eq _ _ _ hInv]; exact hK
+  · rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb)) hInv]
 
 /-- **The bind keeps every scheduling key**: a context's key input is the sign of
 its budget, and a notification has none. -/

@@ -463,35 +463,4 @@ theorem bounded_scheduling_latency_exists_onCore
               simp [wcrtBound, domainRotationBound, bandExhaustionBound],
       hSelected⟩
 
-/-- WS-SM SM5.J.4: the single-core `bounded_scheduling_latency_exists` is the
-`c := bootCoreId` instance of the per-core bound — the boot-core latency is
-recovered from the per-core theorem via `WCRTHypotheses.toOnCore`.  (Honest
-direction note: the two are inter-derivable; this corollary witnesses that the
-generalisation strictly *subsumes* the single-core R5 result.) -/
-theorem bounded_scheduling_latency_exists_of_onCore
-    (st : SystemState) (tid : ThreadId)
-    (trace : SchedulerTrace)
-    (hyp : WCRTHypotheses st tid)
-    (hValid : ValidTrace st trace)
-    (hDomainActiveRunnable : ∃ k₁, k₁ ≤ domainRotationBound
-        st.scheduler.domainSchedule.length
-        (maxDomainLength st.scheduler.domainSchedule) ∧
-      match traceStateAt trace k₁ with
-      | some st₁ => (st₁.scheduler.activeDomainOnCore bootCoreId) = hyp.targetDomain ∧
-                     (st₁.scheduler.runQueueOnCore bootCoreId).contains tid = true
-      | none => False)
-    (hBandProgress : ∀ k₁ st₁,
-      traceStateAt trace k₁ = some st₁ →
-      (st₁.scheduler.activeDomainOnCore bootCoreId) = hyp.targetDomain →
-      (st₁.scheduler.runQueueOnCore bootCoreId).contains tid = true →
-      ∃ k₂, k₂ ≤ bandExhaustionBound hyp.N hyp.B hyp.P ∧
-        selectedAt trace (k₁ + k₂) tid) :
-    ∃ k, k ≤ wcrtBound
-              st.scheduler.domainSchedule.length
-              (maxDomainLength st.scheduler.domainSchedule)
-              hyp.N hyp.B hyp.P ∧
-      selectedAt trace k tid :=
-  bounded_scheduling_latency_exists_onCore st tid bootCoreId trace hyp.toOnCore hValid
-    hDomainActiveRunnable hBandProgress
-
 end SeLe4n.Kernel.Liveness
