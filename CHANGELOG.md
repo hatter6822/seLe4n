@@ -1,3 +1,28 @@
+## v0.37.85 — The notification bind and unbind arms' projection over their step (WS-SX SX52, part 2)
+
+The second part of SX52 (D78, D80). The two notification-binding arms had no
+projection theorem. They now have one over their step, and the eight arms
+whose operation already had one are listed in the security census.
+
+- **The unbind.** `unbindNotification_preserves_projection`: the
+  `.tcbUnbindNotification` arm's operation is invisible when the target's TCB
+  and the notification it is bound to are hidden. The arm is unchecked, so
+  both are premises.
+- **The bind.** `bindNotification_preserves_projection` covers a hidden
+  notification and a hidden TCB. `bindNotificationChecked_preserves_projection`
+  needs only the target thread hidden, its identity and its TCB: the bind's
+  two-way gate admits a notification only at the thread's label
+  (`notificationObjectHigh_of_admittedThreadHigh`). `tcbBindNotificationArm_checked_preserves_projection`
+  lifts this to the live `.tcbBindNotification` arm.
+- **Census.** These four, and the eight arm-operation theorems SX51 measured
+  as already stated over the arm's operation, are in the security census:
+  `revokeServiceChecked_`, `serviceQueryStaged_`, `registerServiceChecked_`,
+  `setThreadCpuAffinityOnCore_` and `writeCallReturnWord_preserves_projection`,
+  `schedContextYieldToOnCore_lowEquivalent`, `yieldOnCore_lowEquivalent` and
+  `auditReadFromCore_perCore_NI`. The census holds 469 theorems.
+- The theorems live in the new staged module
+  `SeLe4n.Kernel.InformationFlow.NotificationBindNonInterference`.
+
 ## v0.37.84 — The priority arms' projection over their step (WS-SX SX52, part 1)
 
 The first part of SX52 (D78, D80): the two priority arms' projection theorems
