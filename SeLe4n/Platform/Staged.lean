@@ -719,6 +719,9 @@ import SeLe4n.Kernel.InformationFlow.ArmOperationNonInterference
 -- over their operations.
 import SeLe4n.Kernel.InformationFlow.RetypeNonInterference
 import SeLe4n.Kernel.InformationFlow.SendNonInterference
+-- WS-SX SX52: the reply-receive arm (the reply step, the receive leg, the
+-- post-receive donation and the priority hand-off), over its operation.
+import SeLe4n.Kernel.InformationFlow.ReplyRecvNonInterference
 -- WS-SX SX9.1: two runs, one write: the pair lemmas for the notification
 -- lend's five writes (`rewriteObject_lowEquivalent_pair` and its siblings).
 import SeLe4n.Kernel.InformationFlow.LowEquivalencePairs
