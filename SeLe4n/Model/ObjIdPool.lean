@@ -147,6 +147,46 @@ boot checks that the ranges are disjoint, so the only one. -/
 @[inline] def poolIndexOf? (pools : Array ObjIdPool) (id : SeLe4n.ObjId) : Option Nat :=
   pools.findIdx? (·.holds id)
 
+/-- **`poolIndexOf?` as compiled**: an explicit walk over the indices from `i`,
+at most `fuel` of them.  `Array.findIdx?`'s predicate captures `id`, so it
+allocates a closure on every call; this loop reads each pool's range in place
+and allocates nothing (`poolIndexOf?_eq_code`). -/
+def poolIndexLoop (pools : Array ObjIdPool) (id : SeLe4n.ObjId) : Nat → Nat → Option Nat
+  | 0, _ => none
+  | fuel + 1, i =>
+    if h : i < pools.size then
+      if pools[i].holds id then some i else poolIndexLoop pools id fuel (i + 1)
+    else none
+
+/-- The compiled form of `poolIndexOf?`: the walk over every index. -/
+def poolIndexOfCode (pools : Array ObjIdPool) (id : SeLe4n.ObjId) : Option Nat :=
+  poolIndexLoop pools id pools.size 0
+
+theorem poolIndexLoop_eq (l : List ObjIdPool) (id : SeLe4n.ObjId) :
+    ∀ fuel i, fuel + i = l.length →
+      poolIndexLoop l.toArray id fuel i = ((l.drop i).findIdx? (·.holds id)).map (· + i)
+  | 0, i, h => by simp [poolIndexLoop, show i = l.length by omega]
+  | fuel + 1, i, h => by
+    have hi : i < l.length := by omega
+    unfold poolIndexLoop
+    rw [dif_pos (by simpa using hi), List.drop_eq_getElem_cons hi, List.findIdx?_cons]
+    simp only [List.getElem_toArray]
+    split
+    · simp
+    · rw [poolIndexLoop_eq l id fuel (i + 1) (by omega), Option.map_map]
+      congr 1; funext j; simp only [Function.comp_apply]; omega
+
+/-- **The closure-free walk is `poolIndexOf?`**, so the compiler runs the walk
+wherever the specification reads `poolIndexOf?` (`drawnObjId?`,
+`drawableObjIds`, `drawObjIds`). -/
+@[csimp] theorem poolIndexOf?_eq_code : @poolIndexOf? = @poolIndexOfCode := by
+  funext pools id
+  rcases pools with ⟨l⟩
+  have h := poolIndexLoop_eq l id l.length 0 (by simp)
+  unfold poolIndexOfCode
+  rw [show (⟨l⟩ : Array ObjIdPool) = l.toArray from rfl, List.size_toArray, h]
+  simp [poolIndexOf?]
+
 /-- **The id object `i` of a window carved out of the untyped `untypedId`
 draws**: entry `i` below the top of the pool whose range holds the untyped's
 id, or `none` when no range holds it or the pool has fewer than `i + 1` free
