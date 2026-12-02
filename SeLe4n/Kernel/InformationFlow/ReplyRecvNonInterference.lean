@@ -425,6 +425,189 @@ theorem endpointReplyRecvAnsweringOnCore_preserves_projection
     · rfl
   rw [hP4, hP3, hP2, hPR, hPA, hPp, hPq, hP1]
 
+/-- **The `.replyRecv` arm's transition (`replyRecvTransferOnCore`) is
+invisible**: a refused pop admission writes nothing; otherwise the composite at
+the answer the caller's fault record selects
+(`endpointReplyRecvAnsweringOnCore_preserves_projection`). -/
+theorem replyRecvTransferOnCore_preserves_projection {epId : SeLe4n.ObjId}
+    {tid : SeLe4n.ThreadId} {rid : SeLe4n.ReplyId} {prevCaller : SeLe4n.ThreadId} {label : Nat}
+    {msg : IpcMessage} {grant : Bool} {c : CoreId} {st st' : SystemState}
+    {summary : CapTransferSummary} (hValid : LabelingContextValid ctx)
+    (hBlockingChainHigh : ∀ (s : SystemState) (t server : SeLe4n.ThreadId),
+      threadObservable ctx observer t = false →
+      PriorityInheritance.blockingServer s t = some server →
+      threadObservable ctx observer server = false)
+    (hReceiverHigh : threadObservable ctx observer tid = false)
+    (hG : ctx.threadLabelOf tid = ctx.endpointLabelOf epId)
+    (hFlow : securityFlowsTo (ctx.threadLabelOf tid) (ctx.threadLabelOf prevCaller) = true)
+    (hC : replyAnsweredCaller? st rid = some prevCaller)
+    (hReplyTransfer : ∀ s, CNodeSlotsKept st s → capTransferHidden ctx observer
+      (replyCapRequest st tid grant) (receiverCapTarget? st prevCaller) s)
+    (hLegH : replyRecvReceiveLegHidden ctx observer
+      (replyRecvCallerFaultAnswer? st prevCaller label msg) st epId tid rid prevCaller
+      (replyRecvLegMessage (replyRecvCallerFaultAnswer? st prevCaller label msg) msg) grant c)
+    (hQ : endpointQueueLabelsAgree ctx st) (hLend : lendingLabelsEqual ctx st)
+    (hObjInv : st.objects.invExt) (hIdx : objectIndexSetComplete st)
+    (hSet : st.objectIndexSet.table.invExt)
+    (h : replyRecvTransferOnCore epId tid rid prevCaller label msg grant c st =
+      .ok (summary, st')) :
+    projectState ctx observer st' = projectState ctx observer st :=
+  endpointReplyRecvAnsweringOnCore_preserves_projection hValid hBlockingChainHigh hReceiverHigh
+    hG hFlow hC hReplyTransfer hLegH hQ hLend hObjInv hIdx hSet (replyRecvTransferOnCore_ok h).2
+
+/-- **The reply-receive that completes a signal (`replyRecvCompletesSignalArm`)
+is invisible** at a hidden receiver the reply gate admitted to the caller: the
+`.reply` arm's transition (`replyTransferOnCoreChecked_preserves_projection`,
+keeping the core's current thread), then, when the receive completes the bound
+notification on the state it left, `completeSignalArm_preserves_projection`,
+whose wait-queue tail is never read (the notification holds a word), under
+the equal binding labels the reply carries. -/
+theorem replyRecvCompletesSignalArm_preserves_projection {tid prevCaller : SeLe4n.ThreadId}
+    {label : Nat} {msg : IpcMessage} {grant : Bool} {c : CoreId} {st st' : SystemState}
+    (hValid : LabelingContextValid ctx)
+    (hBlockingChainHigh : ∀ (s : SystemState) (t server : SeLe4n.ThreadId),
+      threadObservable ctx observer t = false →
+      PriorityInheritance.blockingServer s t = some server →
+      threadObservable ctx observer server = false)
+    (hReceiverHigh : threadObservable ctx observer tid = false)
+    (hFlow : securityFlowsTo (ctx.threadLabelOf tid) (ctx.threadLabelOf prevCaller) = true)
+    (hTransfer : ∀ s, CNodeSlotsKept st s → capTransferHidden ctx observer
+      (replyCapRequest st tid grant) (receiverCapTarget? st prevCaller) s)
+    (hObjInv : st.objects.invExt) (hIdx : objectIndexSetComplete st)
+    (hSet : st.objectIndexSet.table.invExt) (hLend : lendingLabelsEqual ctx st)
+    (hLink : replyCallerLinkageReciprocal st)
+    (h : replyRecvCompletesSignalArm ctx tid prevCaller label msg grant c st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  obtain ⟨st1, h1, h2⟩ := replyRecvCompletesSignalArm_split h
+  have hP1 := replyTransferOnCoreChecked_preserves_projection hValid hBlockingChainHigh
+    hReceiverHigh hFlow hTransfer hObjInv hIdx hSet hLend hLink h1
+  have L := LendersStep.replyTransferOnCoreChecked (ctx := ctx) hObjInv hLink h1
+  rcases h2 with rfl | ⟨hSig, -, h3⟩
+  · exact hP1
+  · refine (completeSignalArm_preserves_projection hValid hReceiverHigh
+      (fun ntfn _ hN hPB _ => by
+        have := receiveCompletesSignal_pendingBadge hSig ntfn hN
+        rw [hPB] at this
+        cases this)
+      L.invExt (L.stage hLend).2 h3).trans hP1
+
+/-- **What the checked `.replyRecv` arm reads beyond its receiver, read at the
+states its steps run from**: for the receive run alone (a skipped or refused
+reply), part of the `.receive` arm's reading (the busy holder's reply-frame
+context, the object index at the cancelled state, `receiveLegHidden` at the
+leg's state); for an answered reply, the reply transfer's CNodes and
+`replyRecvReceiveLegHidden` at the reply-receive's leg state.  Every premise is
+a hidden-target or object-index fact; none is a projection equation. -/
+structure ReplyRecvArmHidden (ctx : LabelingContext) (observer : IfObserver)
+    (decoded : SyscallDecodeResult) (gate : SyscallGate) (tid : SeLe4n.ThreadId)
+    (epId : SeLe4n.ObjId) (ec : CoreId) (st : SystemState) : Prop where
+  busyReply : ∀ k tcb, recvBusyReplyHolderCode ctx tid gate decoded st = k + 1 →
+    st.getTcb? ⟨k⟩ = some tcb → replyHeadContextHidden ctx observer st tcb
+  cancelledIndex : objectIndexSetComplete (cancelRecvBusyReply ctx tid gate decoded ec st)
+  cancelledIndexSet : (cancelRecvBusyReply ctx tid gate decoded ec st).objectIndexSet.table.invExt
+  receiveLeg : receiveLegHidden ctx observer
+    (receiveReturnSchedContext
+      (Syscall.wordReceiveBlocks
+        (callerSyscallWord (cancelRecvBusyReply ctx tid gate decoded ec st) tid))
+      (cancelRecvBusyReply ctx tid gate decoded ec st) tid)
+    epId tid
+  replyTransfer : ∀ rid prevCaller b g,
+    resolveReplyRecvReply gate decoded st = .ok (some (rid, prevCaller, b, g)) →
+    ∀ s, CNodeSlotsKept st s → capTransferHidden ctx observer
+      (replyCapRequest st tid g) (receiverCapTarget? st prevCaller) s
+  replyRecvLeg : ∀ rid prevCaller b g,
+    resolveReplyRecvReply gate decoded st = .ok (some (rid, prevCaller, b, g)) →
+    replyRecvReceiveLegHidden ctx observer
+      (replyRecvCallerFaultAnswer? st prevCaller decoded.msgInfo.label
+        { registers := Architecture.RegisterDecode.extractMessageRegisters decoded.msgRegs
+            decoded.msgInfo, badge := b })
+      st epId tid rid prevCaller
+      (replyRecvLegMessage (replyRecvCallerFaultAnswer? st prevCaller decoded.msgInfo.label
+        { registers := Architecture.RegisterDecode.extractMessageRegisters decoded.msgRegs
+            decoded.msgInfo, badge := b })
+        { registers := Architecture.RegisterDecode.extractMessageRegisters decoded.msgRegs
+            decoded.msgInfo, badge := b }) g ec
+
+/-- **The checked `.replyRecv` arm's operation is invisible** at a hidden
+receiver (seL4-MCS `handleReplyRecv`, the arm `dispatchWithCapChecked` runs on
+a `.replyRecv` whose capability names an object): a denied receive writes
+nothing; a skipped or refused reply runs the receive alone
+(`receiveResolvedArm_afterBusyReplyCancel_preserves_projection`); an answered
+reply runs the reply-receive that completes a signal
+(`replyRecvCompletesSignalArm_preserves_projection`) or the reply-receive
+(`replyRecvTransferOnCore_preserves_projection`) with the delivered message
+staged.  The receive gate is two-way, so the endpoint carries the receiver's
+label; the reply gate (`replyRecvReplyAnswers`) is one-way, so the answered
+caller is hidden with the receiver. -/
+theorem dispatchWithCapChecked_replyRecv_preserves_projection {decoded : SyscallDecodeResult}
+    {tid : SeLe4n.ThreadId} {ec : CoreId} {gate : SyscallGate} {cap : Capability}
+    {epId : SeLe4n.ObjId} {st st' : SystemState} (hValid : LabelingContextValid ctx)
+    (hBlockingChainHigh : ∀ (s : SystemState) (t server : SeLe4n.ThreadId),
+      threadObservable ctx observer t = false →
+      PriorityInheritance.blockingServer s t = some server →
+      threadObservable ctx observer server = false)
+    (hId : decoded.syscallId = .replyRecv) (hT : cap.target = .object epId)
+    (hReceiverHigh : threadObservable ctx observer tid = false)
+    (H : ReplyRecvArmHidden ctx observer decoded gate tid epId ec st)
+    (hQ : endpointQueueLabelsAgree ctx st) (hN : notificationLabelsAgree ctx st)
+    (hLend : lendingLabelsEqual ctx st) (hLink : replyCallerLinkageReciprocal st)
+    (hObjInv : st.objects.invExt) (hIdx : objectIndexSetComplete st)
+    (hSet : st.objectIndexSet.table.invExt)
+    (h : dispatchWithCapChecked ctx decoded tid ec gate cap st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  have hNone : dispatchCapabilityOnly decoded cap tid ec = none := by
+    unfold dispatchCapabilityOnly; rw [hId]
+  unfold dispatchWithCapChecked at h
+  rw [hNone] at h
+  dsimp only at h
+  rw [hId] at h
+  dsimp only at h
+  rw [hT] at h
+  dsimp only at h
+  have hAlone : receiveResolvedArm ctx decoded gate tid epId ec
+      (cancelRecvBusyReply ctx tid gate decoded ec st) = .ok ((), st') →
+      projectState ctx observer st' = projectState ctx observer st := fun hR => by
+    split at h
+    · cases h
+    rename_i hGate
+    exact receiveResolvedArm_afterBusyReplyCancel_preserves_projection hValid hBlockingChainHigh
+      hReceiverHigh (endpointFlowGate_implies_eq ctx epId _ _ (by simpa using hGate)).symm
+      H.busyReply hQ hN hObjInv hIdx hSet hLend H.cancelledIndex H.cancelledIndexSet H.receiveLeg hR
+  split at h
+  · cases h
+  rename_i hGate
+  have hG : ctx.threadLabelOf tid = ctx.endpointLabelOf epId :=
+    (endpointFlowGate_implies_eq ctx epId _ _ (by simpa using hGate)).symm
+  split at h
+  · exact hAlone h
+  split at h
+  · cases h
+  · exact hAlone h
+  rename_i rid prevCaller replyBadge replyGrant hRes
+  split at h
+  · rename_i hAns
+    have hFlow : securityFlowsTo (ctx.threadLabelOf tid) (ctx.threadLabelOf prevCaller) = true := by
+      unfold replyRecvReplyAnswers at hAns
+      simp only [Bool.and_eq_true] at hAns
+      exact hAns.1
+    split at h
+    · exact replyRecvCompletesSignalArm_preserves_projection hValid hBlockingChainHigh
+        hReceiverHigh hFlow (H.replyTransfer rid prevCaller replyBadge replyGrant hRes) hObjInv hIdx
+        hSet hLend hLink h
+    · split at h
+      · rename_i summary stX hX
+        simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
+        subst h
+        have hI := endpointReplyRecvOnCore_preserves_objects_invExt _ _ _ _ _ _ _ _ _ _ hObjInv
+          (replyRecvTransferOnCore_ok hX).2
+        rw [stageDeliveredMessage_preserves_projection ctx observer stX tid _ hI]
+        exact replyRecvTransferOnCore_preserves_projection hValid hBlockingChainHigh hReceiverHigh
+          hG hFlow (resolveReplyRecvReply_answered _ _ _ _ _ _ _ hRes)
+          (H.replyTransfer rid prevCaller replyBadge replyGrant hRes)
+          (H.replyRecvLeg rid prevCaller replyBadge replyGrant hRes) hQ hLend hObjInv hIdx hSet hX
+      · cases h
+  · exact hAlone h
+
 end ReplyRecvProjection
 
 end SeLe4n.Kernel
