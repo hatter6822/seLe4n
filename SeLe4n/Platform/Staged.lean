@@ -711,6 +711,9 @@ import SeLe4n.Kernel.InformationFlow.CallNonInterference
 -- the cross-core reply with its donation return, inheritance revert and
 -- capability transfer), over its operation.
 import SeLe4n.Kernel.InformationFlow.ReplyNonInterference
+-- WS-SX SX52: the declassify, audit-drain, context-consumed, context-unbind and
+-- frame-map arms, over their operations.
+import SeLe4n.Kernel.InformationFlow.ArmOperationNonInterference
 -- WS-SX SX9.1: two runs, one write: the pair lemmas for the notification
 -- lend's five writes (`rewriteObject_lowEquivalent_pair` and its siblings).
 import SeLe4n.Kernel.InformationFlow.LowEquivalencePairs
