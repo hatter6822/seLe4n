@@ -155,12 +155,12 @@ def operationOverArbitraryState : List (Name × String) := [
   (``SeLe4n.Kernel.nonInterference_perCore_endpointReplyWithReversion, "(a)"),
   (``SeLe4n.Kernel.nonInterference_perCore_handleInterrupt, "(a)")]
 
-/-- Class (b): a lock-named statement that is an instance of the generic synchronizes-with definition at the lock's location, with no lock operation in it.  WS-SX SX53 proves the lock's real ordering guarantee and retires them (D80). -/
+/-- Class (b): a lock-named statement that is an instance of the generic synchronizes-with definition at the lock's location, with no lock operation in it.  WS-SX SX55 proves the lock's real ordering guarantee and retires them (D80). -/
 def genericDefinitionInstances : List (Name × String) := [
   (``SeLe4n.Kernel.Concurrency.rwLock_release_acquire_pairing_read, "(b)"),
   (``SeLe4n.Kernel.Concurrency.ticketLock_release_acquire_pairing, "(b)")]
 
-/-- Class (d): a statement about a kernel entry's committed state that spells the composition out, with no constant naming it (the `…EntryState` and `…EntryCommitted` families and the settle-and-activate tail).  WS-SX SX54 gives each entry's committed state a definition and restates them over it. -/
+/-- Class (d): a statement about a kernel entry's committed state that spells the composition out, with no constant naming it (the `…EntryState` and `…EntryCommitted` families and the settle-and-activate tail).  WS-SX SX56 gives each entry's committed state a definition and restates them over it. -/
 def committedStateSpelledOut : List (Name × String) := [
   (``SeLe4n.Kernel.fpAccessEntryState_lendersStage, "(d)"),
   (``SeLe4n.Kernel.perCoreRescheduleEntryState_lendersStage, "(d)"),
@@ -279,7 +279,7 @@ def committedStateSpelledOut : List (Name × String) := [
   (``SeLe4n.Kernel.perCoreRescheduleEntryState_queueLabelsStage, "(d)"),
   (``SeLe4n.Kernel.fpAccessEntryState_queueLabelsStage, "(d)")]
 
-/-- Class (d): lock theorems whose statement does not mention the lock their name gives.  WS-SX SX53 restates them. -/
+/-- Class (d): lock theorems whose statement does not mention the lock their name gives.  WS-SX SX55 restates them. -/
 def lockStatementsUnstated : List (Name × String) := [
   (``SeLe4n.Kernel.Concurrency.lockSetTransitions_within_bound, "(d)"),
   (``SeLe4n.Kernel.Concurrency.ladder_of_2pl_and_order, "(d)"),
@@ -320,7 +320,7 @@ def lockStatementsUnstated : List (Name × String) := [
   (``SeLe4n.Kernel.Concurrency.serializability_under_2pl_of_conflicts_ordered, "(d)"),
   (``SeLe4n.Kernel.Concurrency.rust_ticketLock_refines_lean, "(d)")]
 
-/-- Class (d): a statement that does not mention the operation or function its name gives — the name abbreviates it, or the statement is about a neighbouring definition.  WS-SX SX54 restates or renames each. -/
+/-- Class (d): a statement that does not mention the operation or function its name gives — the name abbreviates it, or the statement is about a neighbouring definition.  WS-SX SX56 restates or renames each. -/
 def otherStatementsUnstated : List (Name × String) := [
   (``SeLe4n.Kernel.dispatchWithCapChecked_layer2_decode_pure, "(d)"),
   (``SeLe4n.Kernel.checkedDispatch_reply_flow_denied_collapses, "(d)"),
