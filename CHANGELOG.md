@@ -1,3 +1,33 @@
+## v0.37.88 — The page unmap and the signal arms' projection over their operation (WS-SX SX52, part 5)
+
+The fifth part of SX52 (D78, D80). Two more of the arms whose projection
+theorem covered only an inner operation, or a two-state path, now have one
+over the operation the arm calls. That takes the arms with a step-stated
+projection theorem from 25 of 46 to 27.
+
+- **The page unmap.** `vspaceUnmapFrameCap_preserves_projection` covers the
+  live `.vspaceUnmap` arm. It takes the CNode holding the frame capability
+  hidden, and the root of the page the capability records. The capability
+  records at most one page. While that page is still live, its teardown is
+  `unmapPageState`: the root is stored without the page, then the TLB flush,
+  the shootdown round, the initiator's drain and the instruction-cache
+  broadcast run, and no view shows any of those
+  (`unmapPageState_preserves_projection`). The record's clear is a store of
+  the CNode.
+- **The signal.** `notificationSignalBoundCrossCoreDispatchChecked_lowEquivalent`
+  covers the live `.notificationSignal` arm's checked dispatch on every core;
+  `…_preserves_projection` is its boot-core reading. It takes the ordinary
+  signal's `boundSignalHidden`. Each gate refuses in the state it was handed,
+  and a passed gate runs seL4's `sendSignal` (`sendSignalOnCore_lowEquivalent`).
+
+The theorems are in the staged, proof-only module
+`InformationFlow/OperationLiftNonInterference.lean`. The three arm-level
+theorems are in the security census, which goes from 482 to 485. The six
+lifts left (`.tcbResume`, `.tcbSuspend`, `.tcbSetSpace`, `.receive`, `.call`,
+`.reply`) stay in SX52.1. The plan's SX52 row records what each one still
+needs. The capability-only arms' premises are still hidden targets, pending
+the owner's ruling on D81.
+
 ## v0.37.87 — Six dispatch arms' projection lifted to their operation (WS-SX SX52, part 4)
 
 The fourth part of SX52 (D78, D80). Six of the 14 arms whose projection
