@@ -29,11 +29,19 @@ theorem kept, and makes the liveness gate fail on such a copy.
   `scripts/theorem_duplicate_exemptions.txt` (five, three groups), and a stale
   exemption fails.  Witness theorems pin the equality (binder and universe
   names ignored, a different universe level kept apart).
-- **Kept for a decision** (the gate reports them): three groups whose names a
-  consumer treats as distinct claims, `nonInterference_perCore_syscallDispatch`
-  and `_endpointReplyWithReversion` (`niStepCoverage_perCore_injective`), and
+- **Kept** (the gate reports them): three groups whose names a consumer
+  treats as distinct claims, `nonInterference_perCore_syscallDispatch` and
+  `_endpointReplyWithReversion` (`niStepCoverage_perCore_injective`), and
   `rwLock_bounded_wait_write` and `rwLock_release_acquire_pairing_write`
-  (`lockPrimitives`, the Rust `LOCK_THEOREM_COUNT`).
+  (`lockPrimitives`, the Rust `LOCK_THEOREM_COUNT`), the lock pair open for
+  the owner's ruling.
+- **Plan (D78, the owner's decision)**: a new SX51 states the four catch-all
+  constructors' non-interference over their operation (the post-state the
+  operation's result, the projection and the per-core confinement proved from
+  its semantics, the whole-state projection hypothesis and the confinement
+  premise retired), measured: 23 theorems and constructors take a projection
+  equality, nine of them an operation's in place of its step.  SX51–SX76
+  renumbered SX52–SX77.  Docs only.
 - The store-reader hygiene baseline re-derived over the smaller tree.
 
 ## v0.37.81 — The anchor-only theorems deleted, and every deleted claim restored (WS-SX SX49)

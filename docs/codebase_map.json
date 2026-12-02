@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "duplicate-theorems-deleted",
-      "commit_sha": "4df69b141382a2b369b03e1fb8b71fd1ffe40fc2",
-      "tree_sha": "5efe7d8a03c853fb31810ae55dcd8269c728e9d9",
-      "committed_at_utc": "2026-12-01T16:15:45-05:00"
+      "commit_sha": "33679e6c651c17daacd227428256b45f3b89ddea",
+      "tree_sha": "07c4b13a8e9359957e19d5313486e3ce373a0769",
+      "committed_at_utc": "2026-12-01T23:25:39+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "31abc0ffd28a6de54a630cde6f79a235b7a4f350bd6177071abca598ba7b0770"
+    "source_digest": "a4869f2047d4640250ef573c326a1113f8717811e9ad31b9d85a8fbb90cc20dc"
   },
   "summary": {
     "module_count": 804,
