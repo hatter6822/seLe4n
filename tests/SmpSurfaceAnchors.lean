@@ -648,11 +648,11 @@ example : 0 < SeLe4n.Kernel.Concurrency.staticRwLockPoolSize := by decide
 
 /-! ## Aggregator structure (SM2.D.7) -/
 
-example : SeLe4n.Kernel.Concurrency.lockPrimitives.length = 30 := by decide
+example : SeLe4n.Kernel.Concurrency.lockPrimitives.length = 25 := by decide
 
 example :
     (SeLe4n.Kernel.Concurrency.lockPrimitives.filter
-      (·.category = SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.memoryModel)).length = 4 := by
+      (·.category = SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.memoryModel)).length = 1 := by
   decide
 
 example :
@@ -662,7 +662,7 @@ example :
 
 example :
     (SeLe4n.Kernel.Concurrency.lockPrimitives.filter
-      (·.category = SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.rwLock)).length = 16 := by
+      (·.category = SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.rwLock)).length = 14 := by
   decide
 
 example :
@@ -766,12 +766,12 @@ def runSmpSurfaceAnchorChecks : IO Unit := do
 
   IO.println "--- §3 Aggregator size + per-category counts ---"
   assertBool "the lock inventory has its full entry count"
-    (decide (SeLe4n.Kernel.Concurrency.lockPrimitives.length = 30))
-  assertBool "memory-model count = 4"
+    (decide (SeLe4n.Kernel.Concurrency.lockPrimitives.length = 25))
+  assertBool "memory-model count = 1"
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter
         (·.category =
-          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.memoryModel)).length = 4))
+          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.memoryModel)).length = 1))
   assertBool "TicketLock count = 6"
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter
@@ -781,7 +781,7 @@ def runSmpSurfaceAnchorChecks : IO Unit := do
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter
         (·.category =
-          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.rwLock)).length = 16))
+          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.rwLock)).length = 14))
   assertBool "refinement count = 4"
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter

@@ -307,7 +307,7 @@ is a constant's `toString` (a private one keeps its `_private` prefix). -/
 def readPins (text : String) : Except String (Array (String × String)) := do
   let mut out := #[]
   for line in text.splitOn "\n" do
-    if line.isEmpty then continue
+    if line.isEmpty || line.startsWith "#" then continue
     match line.splitOn "\t" with
     | [n, r] =>
       if r.trimAscii.isEmpty then throw s!"pin without a reason: {n}"
@@ -535,7 +535,8 @@ one of them is a copy that adds no claim (WS-SX SX50, D74).  The check runs
 over the classifiable theorems outside the census modules, the frozen stack
 included: a copy inside the frozen stack, or of a frozen-stack theorem, is kept
 (the frozen stack is not dead code, WS-FZ) only while the exemption file names
-it with its reason. -/
+it with its reason, and so is a copy outside it that a row of the plan is to
+restate (WS-SX SX51, D78). -/
 
 /-- A theorem's type with its universe parameters renamed `u0`, `u1`, ... by
 position. -/
@@ -562,12 +563,12 @@ def duplicateGroups (env : Environment) (thms : Array Name) : Array (Array Name)
       if ns.size ≥ 2 then out := out.push (ns.qsort Name.lt)
   return out.qsort fun a b => Name.lt a[0]! b[0]!
 
-/-- The failures the duplicate groups give.  A frozen-stack member the
-exemption file names (`name<TAB>reason`) is set aside; a group that still has
-two members is a copy to delete, its referrers repointed to the kept theorem.
-An unnamed frozen-stack member of a group needs an exemption with its reason,
-and is reported as that alone rather than also counted as a copy; an exemption that names no frozen-stack member of a group is stale (the
-exemptions only shrink). -/
+/-- The failures the duplicate groups give.  A member the exemption file
+names (`name<TAB>reason`) is set aside; a group that still has two members is
+a copy to delete, its referrers repointed to the kept theorem.  An unnamed
+frozen-stack member of a group needs an exemption with its reason, and is
+reported as that alone rather than also counted as a copy; an exemption that
+names no member of a group is stale (the exemptions only shrink). -/
 def duplicateFailures (groups : Array (Array Name)) (frozen : Name → Bool)
     (exempt : Array (String × String)) : Array String := Id.run do
   let named : Std.HashSet String := exempt.foldl (fun s p => s.insert p.1) {}
@@ -576,8 +577,8 @@ def duplicateFailures (groups : Array (Array Name)) (frozen : Name → Bool)
   for g in groups do
     let mut rest := #[]
     for n in g do
+      if named.contains (toString n) then used := used.insert (toString n); continue
       if frozen n then
-        if named.contains (toString n) then used := used.insert (toString n); continue
         out := out.push s!"UNEXEMPTED FROZEN DUPLICATE {n}: its type equals {g.filter (· != n)}; \
           exempt it with its reason, or delete the copy"
         continue
@@ -587,7 +588,7 @@ def duplicateFailures (groups : Array (Array Name)) (frozen : Name → Bool)
         universe names; delete one copy and repoint its referrers to the theorem kept"
   for (n, _) in exempt do
     unless used.contains n do
-      out := out.push s!"STALE DUPLICATE EXEMPTION {n}: it is no frozen-stack theorem with a copy; \
+      out := out.push s!"STALE DUPLICATE EXEMPTION {n}: it names no theorem with a copy; \
         remove the exemption"
   return out
 

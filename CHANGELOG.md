@@ -8,7 +8,7 @@ theorem kept, and makes the liveness gate fail on such a copy.
   frozen stack (236 live copies of a live theorem, 7 unrooted), with 2,832 use
   sites in 1,280 declarations across 274 modules; 61 copies were census
   entries.
-- **Deleted**: 239 copies in 181 groups, each only after
+- **Deleted**: 241 copies in 183 groups, each only after
   `example : <copy type> := @<kept>` elaborated.  The kept name is the
   better-placed one (the lower module, the proof-holder rather than an alias,
   the public name); five theorems moved to the module their users share
@@ -19,7 +19,8 @@ theorem kept, and makes the liveness gate fail on such a copy.
 - **By-name consumers**: the censuses list each theorem once (54 entries
   removed, 13 replaced); seven inventory rows that became a second
   registration of their theorem removed with their size witnesses and the
-  SM5 manifest totals (950 to 943 entries, 769 to 762 theorems); the Tier 3
+  SM5 manifest totals (950 to 943 entries, 769 to 762 theorems, before the
+  lock pair below); the Tier 3
   anchors of deleted copies repointed (5) or retired where the kept theorem is
   anchored (7); seven liveness pins removed; two theorems a deleted copy alone
   used rooted in `KernelGuaranteeCensus`.
@@ -29,12 +30,30 @@ theorem kept, and makes the liveness gate fail on such a copy.
   `scripts/theorem_duplicate_exemptions.txt` (five, three groups), and a stale
   exemption fails.  Witness theorems pin the equality (binder and universe
   names ignored, a different universe level kept apart).
-- **Kept** (the gate reports them): three groups whose names a consumer
-  treats as distinct claims, `nonInterference_perCore_syscallDispatch` and
-  `_endpointReplyWithReversion` (`niStepCoverage_perCore_injective`), and
-  `rwLock_bounded_wait_write` and `rwLock_release_acquire_pairing_write`
-  (`lockPrimitives`, the Rust `LOCK_THEOREM_COUNT`), the lock pair open for
-  the owner's ruling.
+- **The lock pair**: `rwLock_bounded_wait_write` and
+  `rwLock_release_acquire_pairing_write` were each proved as the `_read`
+  theorem, and their statements never name the mode, so both are deleted
+  with the rest (the `_read` names are kept).  `lockPrimitives` loses their
+  two entries (30 to 28, RwLock 16 to 14) with its size witnesses and suite
+  assertions.
+- **The lock inventory trimmed** (the owner's question whether it had other
+  copies): `happens_before_partial_order` is the conjunction of
+  `happensBefore_irreflexive`, `_transitive` and `_antisymmetric`, so the
+  three component entries leave `lockPrimitives` (28 to 25, memory model 4
+  to 1); the three theorems stay, as the aggregate's proof.  Every ordered pair of
+  the 28 entries was checked for an implication by elaboration (the theorem
+  applied, its hypotheses closed by assumption, or a conjunct of it); one
+  holds and is kept, reported for a decision: `ticketLock_release_acquire_pairing`
+  is `rwLock_release_acquire_pairing_read` at base `base + 1`, since
+  `servingOf base` and `rwLockStateOf (base + 1)` are one location.  The Rust `LOCK_THEOREM_COUNT` is 25, with
+  its test, the `build.rs` declaration check and its doc comment; the SM2
+  phase of the theorem manifest is 25 (938 entries, 757 theorems).
+- **Exempted until SX51** (D78): `nonInterference_perCore_syscallDispatch` and
+  `_endpointReplyWithReversion`, which `niStepCoverage_perCore_injective`
+  needs distinct, are named in the exemption file with that reason; SX51's
+  acceptance removes the two entries.  The exemption now sets aside a named
+  member outside the frozen stack too (witnessed), and the file carries a
+  header stating that it only shrinks (`readPins` skips `#` lines).
 - **Plan (D78, the owner's decision)**: a new SX51 states the four catch-all
   constructors' non-interference over their operation (the post-state the
   operation's result, the projection and the per-core confinement proved from
@@ -42,6 +61,12 @@ theorem kept, and makes the liveness gate fail on such a copy.
   premise retired), measured: 23 theorems and constructors take a projection
   equality, nine of them an operation's in place of its step.  SX51–SX76
   renumbered SX52–SX77.  Docs only.
+- **Plan (D79)**: a new SX52 proves the ticket lock's admission bound under
+  a fairness assumption, in steps and cycles, inventories it with the RwLock
+  reader's (already proved, `rwLock_reader_liveness` and the mode-generic
+  cycle bound), and describes `ticketLock_bounded_wait` and
+  `rwLock_bounded_wait_read` as the occupancy bounds they are, premises
+  measured.  SX52–SX77 renumbered SX53–SX78.  Docs only.
 - The store-reader hygiene baseline re-derived over the smaller tree.
 
 ## v0.37.81 — The anchor-only theorems deleted, and every deleted claim restored (WS-SX SX49)

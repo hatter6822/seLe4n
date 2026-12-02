@@ -36,11 +36,11 @@
         {
           "name": "lockPrimitives",
           "module": "SeLe4n/Kernel/Concurrency/LockPrimitives.lean",
-          "count": 30
+          "count": 25
         }
       ],
-      "entryCount": 30,
-      "theoremCount": 30
+      "entryCount": 25,
+      "theoremCount": 25
     },
     {
       "phase": "SM3",
@@ -178,10 +178,10 @@
       "theoremCount": 0
     }
   ],
-  "entryTotal": 943,
-  "theoremTotal": 762,
+  "entryTotal": 938,
+  "theoremTotal": 757,
   "ledgerEntryTotal": 14,
-  "registeredEntryTotal": 957,
+  "registeredEntryTotal": 952,
   "theoremInventoryCount": 12,
   "ledgerInventoryCount": 2
 }

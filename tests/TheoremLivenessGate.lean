@@ -36,9 +36,9 @@ uses is no root.  `--print` lists, with each one's module and
 source lines, the unrooted theorems, those live only through an anchor (a
 matched line or a snippet module's name), and each exact copy of another classified theorem (its type
 equal up to bound and universe names) beside the theorem it copies.  The
-gate fails on each such copy outside the frozen stack, and on a frozen-stack
-copy the duplicate-exemption file (`--duplicate-exemptions`) does not name
-with its reason (`duplicateFailures`, WS-SX SX50).
+gate fails on each such copy the duplicate-exemption file
+(`--duplicate-exemptions`) does not name with its reason, and on a
+frozen-stack copy it does not name (`duplicateFailures`, WS-SX SX50).
 
 `scanModule` runs in a process of its own per module (`--scan M`, this
 executable), several at once: every test and snippet module, every library
@@ -152,6 +152,8 @@ def runWitnesses (env : Environment) (csimp : NameHashSet) (consts : Array (Name
     out := out.push s!"anchor-only witness: {r}"
   unless (readPins "a\t").toOption.isNone && (readPins "a").toOption.isNone do
     out := out.push "readPins accepted a pin without a reason"
+  unless (readPins "# a header line\na\tr\n").toOption == some #[("a", "r")] do
+    out := out.push "readPins did not skip a comment line"
   -- exact copies: equal up to bound and universe names, and nothing coarser
   let dg := duplicateGroups env #[w "dupWitnessLeft", w "dupWitnessRight", w "dupWitnessNear"]
   unless dg == #[#[w "dupWitnessLeft", w "dupWitnessRight"]] do
@@ -166,6 +168,11 @@ def runWitnesses (env : Environment) (csimp : NameHashSet) (consts : Array (Name
   let r := duplicateFailures #[#[w "a", w "b"]] fz #[]
   unless r.size == 1 && r[0]!.startsWith s!"UNEXEMPTED FROZEN DUPLICATE {w "a"}:" do
     out := out.push s!"unexempted frozen duplicate witness: {r}"
+  -- an exemption sets aside the member it names outside the frozen stack too,
+  -- and only that member: a third copy in the group is still reported
+  let r := duplicateFailures #[#[w "c", w "d", w "e"]] fz #[(toString (w "d"), "kept")]
+  unless r.size == 1 && r[0]!.startsWith s!"DUPLICATE THEOREM {w "e"}:" do
+    out := out.push s!"exempted live duplicate witness: {r}"
   return out
 
 /-- What a module scan returns, read back through `index`: the `example` roots

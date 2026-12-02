@@ -43,10 +43,10 @@ The ten substantive theorems exported by this module are:
   simultaneously (a reachable state has ≥ 2 readers).
 * `rwLock_fifo_admission` — earlier waiters are admitted before later
   ones (writers are FIFO-ordered).
-* `rwLock_bounded_wait_read` — `WCRT(tryAcquireRead) ≤ (N-1) × T_cs`.
-* `rwLock_bounded_wait_write` — `WCRT(tryAcquireWrite) ≤ (N-1) × T_cs`.
-* `rwLock_release_acquire_pairing_read` — reader release-acquire pair.
-* `rwLock_release_acquire_pairing_write` — writer release-acquire pair.
+* `rwLock_bounded_wait_read` — `WCRT ≤ (N-1) × T_cs` for a reader or a
+  writer (the bound is on the queue, which the two modes share).
+* `rwLock_release_acquire_pairing_read` — release-acquire pair on the
+  lock word, for a reader or a writer (both use the one packed word).
 * `rwLock_wf_invariant` — every operation preserves the five conjuncts
   of `RwLockState.wf` (INV-R1..R5).
 * `rwLock_reader_batching` — contiguous reader waiters are batch-promoted
@@ -2422,30 +2422,6 @@ theorem rwLock_release_acquire_pairing_read
           h_acquire_load, h_acquire_order, ?_, h_value_match, h_pos⟩
   rw [h_release_loc, h_acquire_loc]
 
-/-- **Theorem 3.3.9.2 (SM2.C.11): release-acquire pairing for RwLock writers.**
-
-The same structure as the reader pairing (3.3.9.1).  The Rust impl uses
-the same atomic `state` field for both reader and writer operations
-(the packed `AtomicU64`), so the location-based pairing applies
-uniformly. -/
-theorem rwLock_release_acquire_pairing_write
-    (t : MemoryTrace) (base : Nat)
-    (release_event acquire_event : MemoryEvent)
-    (h_release_in : release_event ∈ t.events)
-    (h_acquire_in : acquire_event ∈ t.events)
-    (h_release_loc : release_event.loc = AtomicLocation.rwLockStateOf base)
-    (h_acquire_loc : acquire_event.loc = AtomicLocation.rwLockStateOf base)
-    (h_release_write : release_event.isWrite = true)
-    (h_release_order : release_event.order.isRelease = true)
-    (h_acquire_load : acquire_event.isWrite = false)
-    (h_acquire_order : acquire_event.order.isAcquire = true)
-    (h_value_match : release_event.value = acquire_event.value)
-    (h_pos : t.eventPos release_event < t.eventPos acquire_event) :
-    synchronizesWith t release_event acquire_event :=
-  rwLock_release_acquire_pairing_read t base release_event acquire_event
-    h_release_in h_acquire_in h_release_loc h_acquire_loc h_release_write
-    h_release_order h_acquire_load h_acquire_order h_value_match h_pos
-
 /-- **Corollary**: the release-acquire pairing lifts to `happensBefore`. -/
 theorem rwLock_release_acquire_happensBefore_read
     (t : MemoryTrace) (base : Nat)
@@ -2465,29 +2441,6 @@ theorem rwLock_release_acquire_happensBefore_read
     (rwLock_release_acquire_pairing_read t base release_event acquire_event
       h_release_in h_acquire_in h_release_loc h_acquire_loc h_release_write
       h_release_order h_acquire_load h_acquire_order h_value_match h_pos)
-
-/-- **Theorem 3.3.8.2 (SM2.C.9): bounded wait for writers (alias of
-SM2.C.8).**
-
-The structural bound on the total in-flight count is the SAME for
-writers as for readers: `readers + waiters + writer-bit ≤ numCores`.
-This theorem is an alias of `rwLock_bounded_wait_read` exposed at a
-writer-named API for SM3 consumers.
-
-Per M-1 audit honesty: the plan §5.3 lists SM2.C.8 and SM2.C.9 as
-separate sub-tasks, but they share the same structural argument
-(pigeonhole on the Nodup CoreId combined list).  An alias is
-defensible because the operational semantics treats readers and
-writers symmetrically at the "queue-occupancy" level; a meaningful
-writer-specific bound would require additional assumptions about
-critical-section duration (which is a runtime concern, not a Lean
-spec concern at v1.0.0).  The "10 substantive theorems" listed in
-the docstring is therefore 9 distinct propositions plus this
-named-API alias. -/
-theorem rwLock_bounded_wait_write (s : RwLockState) (h : s.wf) :
-    s.readers.length + s.waiters.length +
-      (if s.writerHeld.isSome then 1 else 0) ≤ numCores :=
-  rwLock_bounded_wait_read s h
 
 -- ============================================================================
 -- SM2.C.13 — Reader batching
@@ -2592,8 +2545,7 @@ Specifically NOT proven (deferred to post-1.0 temporal reasoning):
 * after reaching the head, it is eventually promoted,
 * the wait time is bounded under fairness assumptions.
 
-The bounded-wait theorem (`rwLock_bounded_wait_write` /
-`rwLock_bounded_wait_read`) gives a structural bound on the wait queue
+The bounded-wait theorem (`rwLock_bounded_wait_read`) gives a structural bound on the wait queue
 size (`≤ numCores`), which combined with bounded-critical-section
 assumptions in the runtime is the v1.0.0 substitute for full
 starvation freedom.

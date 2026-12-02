@@ -1,5 +1,17 @@
+# Theorems kept although another classified theorem states the same type
+# (equal up to bound and universe names), one `name<TAB>reason` per line;
+# a line starting with `#` is a comment.  Read by the theorem-liveness gate
+# (`scripts/check_theorem_liveness.py`, `duplicateFailures`).
+#
+# This file only shrinks, like `theorem_liveness_pins.txt`: the gate fails on
+# an entry that names no theorem with a copy, so an entry is removed when its
+# copy is deleted or restated.  An entry is added only by a recorded decision
+# (a plan decision or row), with that decision cited in its reason; never to
+# make a new copy pass.
 SeLe4n.Kernel.FrozenOps.frozenLookupObject_read_only	frozen stack: states frozenLookupObject_state_unchanged's type; the frozen stack is kept whole, not dead code
 SeLe4n.Kernel.FrozenOps.frozenLookupObject_state_unchanged	frozen stack: states frozenLookupObject_read_only's type; the frozen stack is kept whole, not dead code
 SeLe4n.Model.freezeMap_get?_eq	frozen stack: states frozen_lookup_transfer's type; the frozen stack is kept whole, not dead code
 SeLe4n.Model.frozen_lookup_transfer	frozen stack: states freezeMap_get?_eq's type; the frozen stack is kept whole, not dead code
 SeLe4n.Model.freezeMap_no_duplicates	frozen stack: states toList_noDupKeys's type over the table the freeze reads; the frozen stack keeps its own statement and does not import the live module's
+SeLe4n.Kernel.nonInterference_perCore_endpointReplyWithReversion	per-operation names restated over each operation's step by the plan row decision D78 adds (non-interference stated over the operation); `niStepCoverage_perCore_injective` needs them distinct
+SeLe4n.Kernel.nonInterference_perCore_syscallDispatch	per-operation names restated over each operation's step by the plan row decision D78 adds (non-interference stated over the operation); `niStepCoverage_perCore_injective` needs them distinct

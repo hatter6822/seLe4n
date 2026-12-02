@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "duplicate-theorems-deleted",
-      "commit_sha": "33679e6c651c17daacd227428256b45f3b89ddea",
-      "tree_sha": "07c4b13a8e9359957e19d5313486e3ce373a0769",
-      "committed_at_utc": "2026-12-01T23:25:39+00:00"
+      "commit_sha": "422644bdd51a279db6c0427dbba68d65ad1429b0",
+      "tree_sha": "6286982be990653ea42f76d9ff72dc693858ff87",
+      "committed_at_utc": "2026-12-02T00:12:06+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a4869f2047d4640250ef573c326a1113f8717811e9ad31b9d85a8fbb90cc20dc"
+    "source_digest": "dee40e92a555d7bb30636a6aa954d9714d253ef9283c6ae52890a422cc295a26"
   },
   "summary": {
     "module_count": 804,
-    "declaration_count": 40679
+    "declaration_count": 40677
   },
   "readme_sync": {
     "version": "0.37.82",
     "lean_toolchain": "v4.28.0",
     "production_files": 729,
-    "production_loc": 719389,
+    "production_loc": 719334,
     "test_files": 75,
-    "test_loc": 96374,
-    "proved_theorem_lemma_decls": 26988,
+    "test_loc": 96377,
+    "proved_theorem_lemma_decls": 26986,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -64317,14 +64317,14 @@
           "kind": "inductive",
           "name": "LockPrimitiveCategory",
           "full_name": "SeLe4n.Kernel.Concurrency.LockPrimitiveCategory",
-          "line": 98,
+          "line": 101,
           "called": []
         },
         {
           "kind": "structure",
           "name": "LockPrimitiveTheorem",
           "full_name": "SeLe4n.Kernel.Concurrency.LockPrimitiveTheorem",
-          "line": 113,
+          "line": 116,
           "called": [
             "SeLe4n.Kernel.Concurrency.LockPrimitiveCategory"
           ]
@@ -64333,7 +64333,7 @@
           "kind": "def",
           "name": "lockPrimitives",
           "full_name": "SeLe4n.Kernel.Concurrency.lockPrimitives",
-          "line": 128,
+          "line": 131,
           "called": [
             "SeLe4n.Kernel.Concurrency.LockPrimitiveTheorem"
           ]
@@ -64342,7 +64342,7 @@
           "kind": "theorem",
           "name": "lockPrimitives_count",
           "full_name": "SeLe4n.Kernel.Concurrency.lockPrimitives_count",
-          "line": 234,
+          "line": 224,
           "called": [
             "SeLe4n.Kernel.Concurrency.lockPrimitives"
           ]
@@ -64351,7 +64351,7 @@
           "kind": "theorem",
           "name": "lockPrimitives_memoryModel_count",
           "full_name": "SeLe4n.Kernel.Concurrency.lockPrimitives_memoryModel_count",
-          "line": 239,
+          "line": 230,
           "called": [
             "SeLe4n.Kernel.Concurrency.lockPrimitives"
           ]
@@ -64360,7 +64360,7 @@
           "kind": "theorem",
           "name": "lockPrimitives_ticketLock_count",
           "full_name": "SeLe4n.Kernel.Concurrency.lockPrimitives_ticketLock_count",
-          "line": 245,
+          "line": 236,
           "called": [
             "SeLe4n.Kernel.Concurrency.lockPrimitives"
           ]
@@ -64369,7 +64369,7 @@
           "kind": "theorem",
           "name": "lockPrimitives_rwLock_count",
           "full_name": "SeLe4n.Kernel.Concurrency.lockPrimitives_rwLock_count",
-          "line": 256,
+          "line": 249,
           "called": [
             "SeLe4n.Kernel.Concurrency.lockPrimitives"
           ]
@@ -64378,7 +64378,7 @@
           "kind": "theorem",
           "name": "lockPrimitives_refinement_count",
           "full_name": "SeLe4n.Kernel.Concurrency.lockPrimitives_refinement_count",
-          "line": 264,
+          "line": 257,
           "called": [
             "SeLe4n.Kernel.Concurrency.lockPrimitives"
           ]
@@ -64387,7 +64387,7 @@
           "kind": "theorem",
           "name": "lockPrimitives_partition_sum",
           "full_name": "SeLe4n.Kernel.Concurrency.lockPrimitives_partition_sum",
-          "line": 271,
+          "line": 264,
           "called": [
             "SeLe4n.Kernel.Concurrency.lockPrimitives"
           ]
@@ -64396,7 +64396,7 @@
           "kind": "theorem",
           "name": "lockPrimitives_identifiers_nodup",
           "full_name": "SeLe4n.Kernel.Concurrency.lockPrimitives_identifiers_nodup",
-          "line": 290,
+          "line": 283,
           "called": [
             "SeLe4n.Kernel.Concurrency.lockPrimitives"
           ]
@@ -64405,7 +64405,7 @@
           "kind": "theorem",
           "name": "lockPrimitives_descriptions_nodup",
           "full_name": "SeLe4n.Kernel.Concurrency.lockPrimitives_descriptions_nodup",
-          "line": 299,
+          "line": 292,
           "called": [
             "SeLe4n.Kernel.Concurrency.lockPrimitives"
           ]
@@ -78997,7 +78997,7 @@
     {
       "module": "SeLe4n.Kernel.Concurrency.Locks.RwLock",
       "path": "SeLe4n/Kernel/Concurrency/Locks/RwLock.lean",
-      "declaration_count": 334,
+      "declaration_count": 332,
       "declarations": [
         {
           "kind": "def",
@@ -80157,25 +80157,9 @@
         },
         {
           "kind": "theorem",
-          "name": "rwLock_release_acquire_pairing_write",
-          "full_name": "SeLe4n.Kernel.Concurrency.rwLock_release_acquire_pairing_write",
-          "line": 2431,
-          "called": [
-            "SeLe4n.Kernel.Concurrency.AtomicLocation.rwLockStateOf",
-            "SeLe4n.Kernel.Concurrency.MemoryEvent",
-            "SeLe4n.Kernel.Concurrency.MemoryOrder.isAcquire",
-            "SeLe4n.Kernel.Concurrency.MemoryOrder.isRelease",
-            "SeLe4n.Kernel.Concurrency.MemoryTrace",
-            "SeLe4n.Kernel.Concurrency.MemoryTrace.eventPos",
-            "SeLe4n.Kernel.Concurrency.rwLock_release_acquire_pairing_read",
-            "SeLe4n.Kernel.Concurrency.synchronizesWith"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "rwLock_release_acquire_happensBefore_read",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_release_acquire_happensBefore_read",
-          "line": 2450,
+          "line": 2426,
           "called": [
             "SeLe4n.Kernel.Concurrency.AtomicLocation.rwLockStateOf",
             "SeLe4n.Kernel.Concurrency.MemoryEvent",
@@ -80190,21 +80174,9 @@
         },
         {
           "kind": "theorem",
-          "name": "rwLock_bounded_wait_write",
-          "full_name": "SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_write",
-          "line": 2487,
-          "called": [
-            "SeLe4n.Kernel.Concurrency.RwLockState",
-            "SeLe4n.Kernel.Concurrency.RwLockState.wf",
-            "SeLe4n.Kernel.Concurrency.numCores",
-            "SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_read"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "rwLock_reader_batching",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_reader_batching",
-          "line": 2508,
+          "line": 2461,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80216,7 +80188,7 @@
           "kind": "theorem",
           "name": "rwLock_reader_batching_admits_at_least_one",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_reader_batching_admits_at_least_one",
-          "line": 2531,
+          "line": 2484,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80229,7 +80201,7 @@
           "kind": "theorem",
           "name": "rwLock_reader_batching_exact_count",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_reader_batching_exact_count",
-          "line": 2556,
+          "line": 2509,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80242,7 +80214,7 @@
           "kind": "theorem",
           "name": "rwLock_writer_safety_under_reader_acquire",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_writer_safety_under_reader_acquire",
-          "line": 2608,
+          "line": 2560,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80255,7 +80227,7 @@
           "kind": "theorem",
           "name": "rwLock_no_writer_starvation",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_no_writer_starvation",
-          "line": 2635,
+          "line": 2587,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80270,21 +80242,21 @@
           "kind": "abbrev",
           "name": "RwLockEncoded",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockEncoded",
-          "line": 2667,
+          "line": 2619,
           "called": []
         },
         {
           "kind": "def",
           "name": "writerBitPos",
           "full_name": "SeLe4n.Kernel.Concurrency.writerBitPos",
-          "line": 2670,
+          "line": 2622,
           "called": []
         },
         {
           "kind": "def",
           "name": "writerBit",
           "full_name": "SeLe4n.Kernel.Concurrency.writerBit",
-          "line": 2673,
+          "line": 2625,
           "called": [
             "SeLe4n.Kernel.Concurrency.writerBitPos"
           ]
@@ -80293,7 +80265,7 @@
           "kind": "def",
           "name": "readerMask",
           "full_name": "SeLe4n.Kernel.Concurrency.readerMask",
-          "line": 2676,
+          "line": 2628,
           "called": [
             "SeLe4n.Kernel.Concurrency.writerBit"
           ]
@@ -80302,7 +80274,7 @@
           "kind": "def",
           "name": "encodeRwLock",
           "full_name": "SeLe4n.Kernel.Concurrency.encodeRwLock",
-          "line": 2681,
+          "line": 2633,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockEncoded",
             "SeLe4n.Kernel.Concurrency.writerBit"
@@ -80312,7 +80284,7 @@
           "kind": "def",
           "name": "decodeRwLock",
           "full_name": "SeLe4n.Kernel.Concurrency.decodeRwLock",
-          "line": 2688,
+          "line": 2640,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockEncoded",
             "SeLe4n.Kernel.Concurrency.writerBit"
@@ -80322,7 +80294,7 @@
           "kind": "theorem",
           "name": "rwLock_encode_decode_roundtrip",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_encode_decode_roundtrip",
-          "line": 2700,
+          "line": 2652,
           "called": [
             "SeLe4n.Kernel.Concurrency.decodeRwLock",
             "SeLe4n.Kernel.Concurrency.encodeRwLock",
@@ -80333,7 +80305,7 @@
           "kind": "theorem",
           "name": "rwLock_decode_encode_roundtrip",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_decode_encode_roundtrip",
-          "line": 2720,
+          "line": 2672,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockEncoded",
             "SeLe4n.Kernel.Concurrency.decodeRwLock",
@@ -80345,7 +80317,7 @@
           "kind": "theorem",
           "name": "rwLock_encode_writer_bit_set",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_encode_writer_bit_set",
-          "line": 2731,
+          "line": 2683,
           "called": [
             "SeLe4n.Kernel.Concurrency.encodeRwLock",
             "SeLe4n.Kernel.Concurrency.writerBit"
@@ -80355,7 +80327,7 @@
           "kind": "theorem",
           "name": "rwLock_encode_writer_bit_clear",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_encode_writer_bit_clear",
-          "line": 2739,
+          "line": 2691,
           "called": [
             "SeLe4n.Kernel.Concurrency.encodeRwLock",
             "SeLe4n.Kernel.Concurrency.writerBit"
@@ -80365,7 +80337,7 @@
           "kind": "theorem",
           "name": "rwLock_reader_count_no_overflow_under_numCores",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_reader_count_no_overflow_under_numCores",
-          "line": 2759,
+          "line": 2711,
           "called": [
             "SeLe4n.Kernel.Concurrency.numCores",
             "SeLe4n.Kernel.Concurrency.writerBit",
@@ -80376,7 +80348,7 @@
           "kind": "inductive",
           "name": "RwLockKernelStep",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockKernelStep",
-          "line": 2790,
+          "line": 2742,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -80387,7 +80359,7 @@
           "kind": "inductive",
           "name": "RwLockReachable",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockReachable",
-          "line": 2814,
+          "line": 2766,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockKernelStep",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -80398,7 +80370,7 @@
           "kind": "theorem",
           "name": "rwLock_reader_multiplicity_reachable",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_reader_multiplicity_reachable",
-          "line": 2832,
+          "line": 2784,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockReachable",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -80412,7 +80384,7 @@
           "kind": "theorem",
           "name": "RwLockReachable_implies_wf",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockReachable_implies_wf",
-          "line": 2846,
+          "line": 2798,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockReachable",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -80429,7 +80401,7 @@
           "kind": "structure",
           "name": "RwLockExecution",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution",
-          "line": 2868,
+          "line": 2820,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockOp",
             "SeLe4n.Kernel.Concurrency.RwLockReachable",
@@ -80440,14 +80412,14 @@
           "kind": "def",
           "name": "elapsedBetween",
           "full_name": "SeLe4n.Kernel.Concurrency.elapsedBetween",
-          "line": 2908,
+          "line": 2860,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "elapsedBetween_le",
           "full_name": "SeLe4n.Kernel.Concurrency.elapsedBetween_le",
-          "line": 2917,
+          "line": 2869,
           "called": [
             "SeLe4n.Kernel.Concurrency.elapsedBetween"
           ]
@@ -80456,7 +80428,7 @@
           "kind": "theorem",
           "name": "elapsedBetween_ge",
           "full_name": "SeLe4n.Kernel.Concurrency.elapsedBetween_ge",
-          "line": 2944,
+          "line": 2896,
           "called": [
             "SeLe4n.Kernel.Concurrency.elapsedBetween"
           ]
@@ -80465,7 +80437,7 @@
           "kind": "def",
           "name": "RwLockExecution.elapsed",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.elapsed",
-          "line": 2970,
+          "line": 2922,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.elapsedBetween"
@@ -80475,7 +80447,7 @@
           "kind": "def",
           "name": "RwLockExecution.BoundedCriticalSection",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.BoundedCriticalSection",
-          "line": 2981,
+          "line": 2933,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution"
           ]
@@ -80484,7 +80456,7 @@
           "kind": "def",
           "name": "RwLockExecution.CostedCriticalSection",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.CostedCriticalSection",
-          "line": 2987,
+          "line": 2939,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution"
           ]
@@ -80493,7 +80465,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.elapsed_le",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.elapsed_le",
-          "line": 2992,
+          "line": 2944,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.BoundedCriticalSection",
@@ -80505,7 +80477,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.elapsed_ge",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.elapsed_ge",
-          "line": 2998,
+          "line": 2950,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.CostedCriticalSection",
@@ -80517,7 +80489,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.elapsed_unit_cost",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.elapsed_unit_cost",
-          "line": 3008,
+          "line": 2960,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.elapsed",
@@ -80529,7 +80501,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.initial_wf",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.initial_wf",
-          "line": 3020,
+          "line": 2972,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockReachable_implies_wf",
@@ -80540,7 +80512,7 @@
           "kind": "def",
           "name": "RwLockExecution.stateAt",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt",
-          "line": 3025,
+          "line": 2977,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -80551,7 +80523,7 @@
           "kind": "def",
           "name": "RwLockExecution.finalState",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.finalState",
-          "line": 3029,
+          "line": 2981,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt",
@@ -80562,7 +80534,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.stateAt_zero",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt_zero",
-          "line": 3034,
+          "line": 2986,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt"
@@ -80572,7 +80544,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.stateAt_length",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt_length",
-          "line": 3039,
+          "line": 2991,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.finalState",
@@ -80583,7 +80555,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.stateAt_of_ge_length",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt_of_ge_length",
-          "line": 3047,
+          "line": 2999,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.finalState",
@@ -80594,7 +80566,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.stateAt_succ",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt_succ",
-          "line": 3058,
+          "line": 3010,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt"
@@ -80604,7 +80576,7 @@
           "kind": "def",
           "name": "RwLockExecution.noCancelIn",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.noCancelIn",
-          "line": 3082,
+          "line": 3034,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -80615,7 +80587,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.noCancelIn.not_cancel_at",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.noCancelIn.not_cancel_at",
-          "line": 3088,
+          "line": 3040,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -80627,7 +80599,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.noCancelIn.mono",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.noCancelIn.mono",
-          "line": 3096,
+          "line": 3048,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -80638,7 +80610,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.noCancelIn_self",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.noCancelIn_self",
-          "line": 3102,
+          "line": 3054,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -80649,7 +80621,7 @@
           "kind": "def",
           "name": "RwLockExecution.cancelFree",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.cancelFree",
-          "line": 3114,
+          "line": 3066,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution"
           ]
@@ -80658,14 +80630,14 @@
           "kind": "instance",
           "name": "",
           "full_name": null,
-          "line": 3117,
+          "line": 3069,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "RwLockExecution.cancelFree.noCancelIn",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.cancelFree.noCancelIn",
-          "line": 3121,
+          "line": 3073,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -80678,7 +80650,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.stateAt_reachable",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt_reachable",
-          "line": 3133,
+          "line": 3085,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt",
@@ -80692,7 +80664,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.stateAt_wf",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt_wf",
-          "line": 3161,
+          "line": 3113,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt",
@@ -80704,7 +80676,7 @@
           "kind": "theorem",
           "name": "idxOf_cons_of_ne",
           "full_name": "SeLe4n.Kernel.Concurrency.idxOf_cons_of_ne",
-          "line": 3181,
+          "line": 3133,
           "called": [],
           "private": true
         },
@@ -80712,7 +80684,7 @@
           "kind": "theorem",
           "name": "idxOf_filter_le",
           "full_name": "SeLe4n.Kernel.Concurrency.idxOf_filter_le",
-          "line": 3193,
+          "line": 3145,
           "called": [
             "SeLe4n.Kernel.Concurrency.idxOf_cons_of_ne"
           ],
@@ -80722,7 +80694,7 @@
           "kind": "theorem",
           "name": "idxOf_filter_lt",
           "full_name": "SeLe4n.Kernel.Concurrency.idxOf_filter_lt",
-          "line": 3220,
+          "line": 3172,
           "called": [
             "SeLe4n.Kernel.Concurrency.idxOf_cons_of_ne"
           ],
@@ -80732,7 +80704,7 @@
           "kind": "def",
           "name": "writerWaitDepth",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth",
-          "line": 3271,
+          "line": 3223,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80743,7 +80715,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_simp",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_simp",
-          "line": 3281,
+          "line": 3233,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80755,7 +80727,7 @@
           "kind": "instance",
           "name": "instDecidableEqRwLockState_1",
           "full_name": "SeLe4n.Kernel.Concurrency.instDecidableEqRwLockState_1",
-          "line": 3297,
+          "line": 3249,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockState"
           ]
@@ -80764,7 +80736,7 @@
           "kind": "theorem",
           "name": "idxOf_le_length_sub_one_pair",
           "full_name": "SeLe4n.Kernel.Concurrency.idxOf_le_length_sub_one_pair",
-          "line": 3304,
+          "line": 3256,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId"
@@ -80775,7 +80747,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_bounded",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_bounded",
-          "line": 3335,
+          "line": 3287,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80792,7 +80764,7 @@
           "kind": "def",
           "name": "RwLockState.isEffectiveRelease",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.isEffectiveRelease",
-          "line": 3373,
+          "line": 3325,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockOp",
             "SeLe4n.Kernel.Concurrency.RwLockState"
@@ -80802,7 +80774,7 @@
           "kind": "instance",
           "name": "RwLockState.decidableIsEffectiveRelease",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.decidableIsEffectiveRelease",
-          "line": 3382,
+          "line": 3334,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockOp",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -80813,7 +80785,7 @@
           "kind": "def",
           "name": "RwLockExecution.isEffectiveReleaseAt",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.isEffectiveReleaseAt",
-          "line": 3391,
+          "line": 3343,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt"
@@ -80823,7 +80795,7 @@
           "kind": "def",
           "name": "RwLockExecution.countEffectiveReleases",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.countEffectiveReleases",
-          "line": 3403,
+          "line": 3355,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.isEffectiveReleaseAt"
@@ -80833,7 +80805,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.countEffectiveReleases_le_window",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.countEffectiveReleases_le_window",
-          "line": 3408,
+          "line": 3360,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.countEffectiveReleases",
@@ -80844,7 +80816,7 @@
           "kind": "theorem",
           "name": "waiters_nonempty_of_mem",
           "full_name": "SeLe4n.Kernel.Concurrency.waiters_nonempty_of_mem",
-          "line": 3423,
+          "line": 3375,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80855,7 +80827,7 @@
           "kind": "theorem",
           "name": "wf_queued_writer_implies_holder",
           "full_name": "SeLe4n.Kernel.Concurrency.wf_queued_writer_implies_holder",
-          "line": 3432,
+          "line": 3384,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80869,7 +80841,7 @@
           "kind": "theorem",
           "name": "nodup_of_nodup_map_fst_local",
           "full_name": "SeLe4n.Kernel.Concurrency.nodup_of_nodup_map_fst_local",
-          "line": 3446,
+          "line": 3398,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId"
@@ -80880,7 +80852,7 @@
           "kind": "theorem",
           "name": "waiters_nodup_of_wf",
           "full_name": "SeLe4n.Kernel.Concurrency.waiters_nodup_of_wf",
-          "line": 3462,
+          "line": 3414,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockState",
             "SeLe4n.Kernel.Concurrency.RwLockState.wf",
@@ -80893,14 +80865,14 @@
           "kind": "theorem",
           "name": "filter_ne_length_of_nodup",
           "full_name": "SeLe4n.Kernel.Concurrency.filter_ne_length_of_nodup",
-          "line": 3472,
+          "line": 3424,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "promote_readers_empty_writer_head",
           "full_name": "SeLe4n.Kernel.Concurrency.promote_readers_empty_writer_head",
-          "line": 3512,
+          "line": 3464,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80912,7 +80884,7 @@
           "kind": "theorem",
           "name": "promote_readers_empty_noop_readers_nonempty",
           "full_name": "SeLe4n.Kernel.Concurrency.promote_readers_empty_noop_readers_nonempty",
-          "line": 3523,
+          "line": 3475,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockState",
             "SeLe4n.Kernel.Concurrency.RwLockState.promoteWaitersIfReadersEmpty"
@@ -80923,7 +80895,7 @@
           "kind": "theorem",
           "name": "releaseRead_post_no_promote",
           "full_name": "SeLe4n.Kernel.Concurrency.releaseRead_post_no_promote",
-          "line": 3536,
+          "line": 3488,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -80939,7 +80911,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_releaseRead_no_promote_decreases",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_releaseRead_no_promote_decreases",
-          "line": 3565,
+          "line": 3517,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -80957,7 +80929,7 @@
           "kind": "theorem",
           "name": "releaseRead_post_with_promote_setup",
           "full_name": "SeLe4n.Kernel.Concurrency.releaseRead_post_with_promote_setup",
-          "line": 3586,
+          "line": 3538,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -80973,7 +80945,7 @@
           "kind": "theorem",
           "name": "releaseWrite_post_with_promote_setup",
           "full_name": "SeLe4n.Kernel.Concurrency.releaseWrite_post_with_promote_setup",
-          "line": 3608,
+          "line": 3560,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -80987,7 +80959,7 @@
           "kind": "theorem",
           "name": "idxOf_cons_neq",
           "full_name": "SeLe4n.Kernel.Concurrency.idxOf_cons_neq",
-          "line": 3625,
+          "line": 3577,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId"
@@ -80998,7 +80970,7 @@
           "kind": "theorem",
           "name": "idxOf_eq_takeWhile_length_plus_dropWhile",
           "full_name": "SeLe4n.Kernel.Concurrency.idxOf_eq_takeWhile_length_plus_dropWhile",
-          "line": 3645,
+          "line": 3597,
           "called": [],
           "private": true
         },
@@ -81006,7 +80978,7 @@
           "kind": "theorem",
           "name": "not_mem_takeWhile_of_pred_false",
           "full_name": "SeLe4n.Kernel.Concurrency.not_mem_takeWhile_of_pred_false",
-          "line": 3662,
+          "line": 3614,
           "called": [
             "SeLe4n.Kernel.Concurrency.mem_takeWhile_implies_pred"
           ],
@@ -81016,7 +80988,7 @@
           "kind": "theorem",
           "name": "queued_writer_at_head_or_in_rest",
           "full_name": "SeLe4n.Kernel.Concurrency.queued_writer_at_head_or_in_rest",
-          "line": 3675,
+          "line": 3627,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81030,7 +81002,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_monotone_under_effective_release",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_monotone_under_effective_release",
-          "line": 3738,
+          "line": 3690,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81057,7 +81029,7 @@
           "kind": "def",
           "name": "RwLockExecution.waiterAt",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.waiterAt",
-          "line": 3957,
+          "line": 3909,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81069,7 +81041,7 @@
           "kind": "instance",
           "name": "RwLockExecution.decidableWaiterAt",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.decidableWaiterAt",
-          "line": 3962,
+          "line": 3914,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81081,7 +81053,7 @@
           "kind": "def",
           "name": "RwLockExecution.holderAt",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.holderAt",
-          "line": 3970,
+          "line": 3922,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -81092,7 +81064,7 @@
           "kind": "instance",
           "name": "RwLockExecution.decidableHolderAt",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.decidableHolderAt",
-          "line": 3974,
+          "line": 3926,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -81103,7 +81075,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.holderAt_succ_of_cancel",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.holderAt_succ_of_cancel",
-          "line": 3982,
+          "line": 3934,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -81118,7 +81090,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.admitted_by_cancel",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.admitted_by_cancel",
-          "line": 3998,
+          "line": 3950,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81137,7 +81109,7 @@
           "kind": "def",
           "name": "RwLockExecution.enqueueStep",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.enqueueStep",
-          "line": 4021,
+          "line": 3973,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81149,7 +81121,7 @@
           "kind": "def",
           "name": "RwLockExecution.admissionStep",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.admissionStep",
-          "line": 4031,
+          "line": 3983,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -81160,7 +81132,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.enqueueStep_characterization",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.enqueueStep_characterization",
-          "line": 4043,
+          "line": 3995,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81173,7 +81145,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.admissionStep_characterization",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.admissionStep_characterization",
-          "line": 4058,
+          "line": 4010,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -81185,7 +81157,7 @@
           "kind": "theorem",
           "name": "tryAcquireRead_waiters_append_or_noop",
           "full_name": "SeLe4n.Kernel.Concurrency.tryAcquireRead_waiters_append_or_noop",
-          "line": 4079,
+          "line": 4031,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81198,7 +81170,7 @@
           "kind": "theorem",
           "name": "tryAcquireWrite_waiters_append_or_noop",
           "full_name": "SeLe4n.Kernel.Concurrency.tryAcquireWrite_waiters_append_or_noop",
-          "line": 4094,
+          "line": 4046,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81211,7 +81183,7 @@
           "kind": "theorem",
           "name": "releaseRead_waiters_sublist",
           "full_name": "SeLe4n.Kernel.Concurrency.releaseRead_waiters_sublist",
-          "line": 4112,
+          "line": 4064,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81223,7 +81195,7 @@
           "kind": "theorem",
           "name": "releaseWrite_waiters_sublist",
           "full_name": "SeLe4n.Kernel.Concurrency.releaseWrite_waiters_sublist",
-          "line": 4133,
+          "line": 4085,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81235,7 +81207,7 @@
           "kind": "theorem",
           "name": "release_waiters_sublist",
           "full_name": "SeLe4n.Kernel.Concurrency.release_waiters_sublist",
-          "line": 4149,
+          "line": 4101,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockOp",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81248,7 +81220,7 @@
           "kind": "theorem",
           "name": "acquire_waiters_super_or_eq",
           "full_name": "SeLe4n.Kernel.Concurrency.acquire_waiters_super_or_eq",
-          "line": 4163,
+          "line": 4115,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.RwLockOp",
@@ -81260,7 +81232,7 @@
           "kind": "theorem",
           "name": "idxOf_append_of_mem",
           "full_name": "SeLe4n.Kernel.Concurrency.idxOf_append_of_mem",
-          "line": 4185,
+          "line": 4137,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId"
@@ -81271,7 +81243,7 @@
           "kind": "theorem",
           "name": "drop_idxOf_eq_of_nodup",
           "full_name": "SeLe4n.Kernel.Concurrency.drop_idxOf_eq_of_nodup",
-          "line": 4197,
+          "line": 4149,
           "called": [],
           "private": true
         },
@@ -81279,7 +81251,7 @@
           "kind": "def",
           "name": "nodup_of_nodup_map_fst",
           "full_name": "SeLe4n.Kernel.Concurrency.nodup_of_nodup_map_fst",
-          "line": 4228,
+          "line": 4180,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81291,7 +81263,7 @@
           "kind": "theorem",
           "name": "releaseRead_effective_post",
           "full_name": "SeLe4n.Kernel.Concurrency.releaseRead_effective_post",
-          "line": 4234,
+          "line": 4186,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81303,7 +81275,7 @@
           "kind": "theorem",
           "name": "RwLockState.applyOp_noop_releaseRead",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.applyOp_noop_releaseRead",
-          "line": 4245,
+          "line": 4197,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81314,7 +81286,7 @@
           "kind": "theorem",
           "name": "releaseWrite_effective_post",
           "full_name": "SeLe4n.Kernel.Concurrency.releaseWrite_effective_post",
-          "line": 4252,
+          "line": 4204,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81327,7 +81299,7 @@
           "kind": "theorem",
           "name": "RwLockState.applyOp_noop_releaseWrite",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.applyOp_noop_releaseWrite",
-          "line": 4261,
+          "line": 4213,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81338,7 +81310,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_unchanged_under_tryAcquireRead_queued",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_unchanged_under_tryAcquireRead_queued",
-          "line": 4282,
+          "line": 4234,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81354,7 +81326,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_unchanged_under_tryAcquireWrite_queued",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_unchanged_under_tryAcquireWrite_queued",
-          "line": 4310,
+          "line": 4262,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81370,7 +81342,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_unchanged_under_noneffective_release",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_unchanged_under_noneffective_release",
-          "line": 4342,
+          "line": 4294,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockOp",
@@ -81385,7 +81357,7 @@
           "kind": "theorem",
           "name": "mem_dropWhile_of_not_pred",
           "full_name": "SeLe4n.Kernel.Concurrency.mem_dropWhile_of_not_pred",
-          "line": 4373,
+          "line": 4325,
           "called": [],
           "private": true
         },
@@ -81393,7 +81365,7 @@
           "kind": "theorem",
           "name": "queued_writer_head_or_rest_basic",
           "full_name": "SeLe4n.Kernel.Concurrency.queued_writer_head_or_rest_basic",
-          "line": 4405,
+          "line": 4357,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId"
@@ -81404,7 +81376,7 @@
           "kind": "theorem",
           "name": "promoteOnWriterRelease_persistence",
           "full_name": "SeLe4n.Kernel.Concurrency.promoteOnWriterRelease_persistence",
-          "line": 4418,
+          "line": 4370,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81418,7 +81390,7 @@
           "kind": "theorem",
           "name": "promoteIfReadersEmpty_persistence",
           "full_name": "SeLe4n.Kernel.Concurrency.promoteIfReadersEmpty_persistence",
-          "line": 4446,
+          "line": 4398,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81432,7 +81404,7 @@
           "kind": "theorem",
           "name": "queued_writer_persists_or_admitted",
           "full_name": "SeLe4n.Kernel.Concurrency.queued_writer_persists_or_admitted",
-          "line": 4488,
+          "line": 4440,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81455,7 +81427,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_non_increase_step_queued",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_non_increase_step_queued",
-          "line": 4550,
+          "line": 4502,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81484,7 +81456,7 @@
           "kind": "theorem",
           "name": "applyOp_preserves_waiter_order",
           "full_name": "SeLe4n.Kernel.Concurrency.applyOp_preserves_waiter_order",
-          "line": 4606,
+          "line": 4558,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81510,7 +81482,7 @@
           "kind": "theorem",
           "name": "rwLock_fifo_admission_temporal_structural",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_fifo_admission_temporal_structural",
-          "line": 4698,
+          "line": 4650,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81525,7 +81497,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.countEffectiveReleases_self",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.countEffectiveReleases_self",
-          "line": 4766,
+          "line": 4718,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.countEffectiveReleases"
@@ -81535,7 +81507,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.countEffectiveReleases_succ",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.countEffectiveReleases_succ",
-          "line": 4773,
+          "line": 4725,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.countEffectiveReleases",
@@ -81546,7 +81518,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_release_count_bound_offset",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_release_count_bound_offset",
-          "line": 4801,
+          "line": 4753,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81566,7 +81538,7 @@
           "kind": "theorem",
           "name": "rwLock_bounded_wait_write_distinct",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_write_distinct",
-          "line": 4861,
+          "line": 4813,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81583,7 +81555,7 @@
           "kind": "theorem",
           "name": "rwLock_writer_admitted_within_release_budget",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_writer_admitted_within_release_budget",
-          "line": 4882,
+          "line": 4834,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81599,7 +81571,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_componentBounded",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_componentBounded",
-          "line": 4911,
+          "line": 4863,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81615,7 +81587,7 @@
           "kind": "structure",
           "name": "FairTrace",
           "full_name": "SeLe4n.Kernel.Concurrency.FairTrace",
-          "line": 4952,
+          "line": 4904,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt"
@@ -81625,21 +81597,21 @@
           "kind": "def",
           "name": "MAX_RELEASE_DELAY",
           "full_name": "SeLe4n.Kernel.Concurrency.MAX_RELEASE_DELAY",
-          "line": 4990,
+          "line": 4942,
           "called": []
         },
         {
           "kind": "def",
           "name": "releaseBudgetCycles",
           "full_name": "SeLe4n.Kernel.Concurrency.releaseBudgetCycles",
-          "line": 4999,
+          "line": 4951,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "releaseBudgetCycles_bounds_elapsed",
           "full_name": "SeLe4n.Kernel.Concurrency.releaseBudgetCycles_bounds_elapsed",
-          "line": 5007,
+          "line": 4959,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.BoundedCriticalSection",
@@ -81652,7 +81624,7 @@
           "kind": "theorem",
           "name": "releaseBudgetCycles_unit",
           "full_name": "SeLe4n.Kernel.Concurrency.releaseBudgetCycles_unit",
-          "line": 5013,
+          "line": 4965,
           "called": [
             "SeLe4n.Kernel.Concurrency.releaseBudgetCycles"
           ]
@@ -81661,7 +81633,7 @@
           "kind": "theorem",
           "name": "writer_at_head_promoted",
           "full_name": "SeLe4n.Kernel.Concurrency.writer_at_head_promoted",
-          "line": 5024,
+          "line": 4976,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81673,7 +81645,7 @@
           "kind": "theorem",
           "name": "RwLockState.applyOp_preserves_wf",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.applyOp_preserves_wf",
-          "line": 5048,
+          "line": 5000,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockOp",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81686,7 +81658,7 @@
           "kind": "theorem",
           "name": "RwLockState.applyOp_noop_acquireRead",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.applyOp_noop_acquireRead",
-          "line": 5061,
+          "line": 5013,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81698,7 +81670,7 @@
           "kind": "theorem",
           "name": "RwLockState.applyOp_noop_acquireWrite",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.applyOp_noop_acquireWrite",
-          "line": 5065,
+          "line": 5017,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81710,7 +81682,7 @@
           "kind": "theorem",
           "name": "promoteWaitersIfReadersEmpty_noop",
           "full_name": "SeLe4n.Kernel.Concurrency.promoteWaitersIfReadersEmpty_noop",
-          "line": 5071,
+          "line": 5023,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockState",
             "SeLe4n.Kernel.Concurrency.RwLockState.promoteWaitersIfReadersEmpty"
@@ -81720,7 +81692,7 @@
           "kind": "theorem",
           "name": "promoteIfReadersEmpty_eq_onWriterRelease",
           "full_name": "SeLe4n.Kernel.Concurrency.promoteIfReadersEmpty_eq_onWriterRelease",
-          "line": 5092,
+          "line": 5044,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockState",
             "SeLe4n.Kernel.Concurrency.RwLockState.promoteWaitersIfReadersEmpty",
@@ -81731,7 +81703,7 @@
           "kind": "inductive",
           "name": "ConcreteRwLockOp",
           "full_name": "SeLe4n.Kernel.Concurrency.ConcreteRwLockOp",
-          "line": 5122,
+          "line": 5074,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId"
           ]
@@ -81740,7 +81712,7 @@
           "kind": "def",
           "name": "concreteApplyOp",
           "full_name": "SeLe4n.Kernel.Concurrency.concreteApplyOp",
-          "line": 5150,
+          "line": 5102,
           "called": [
             "SeLe4n.Kernel.Concurrency.ConcreteRwLockOp",
             "SeLe4n.Kernel.Concurrency.readerMask",
@@ -81751,7 +81723,7 @@
           "kind": "inductive",
           "name": "AdmissionSequence",
           "full_name": "SeLe4n.Kernel.Concurrency.AdmissionSequence",
-          "line": 5170,
+          "line": 5122,
           "called": [
             "SeLe4n.Kernel.Concurrency.ConcreteRwLockOp",
             "SeLe4n.Kernel.Concurrency.CoreId"
@@ -81761,7 +81733,7 @@
           "kind": "inductive",
           "name": "opCorresponds",
           "full_name": "SeLe4n.Kernel.Concurrency.opCorresponds",
-          "line": 5209,
+          "line": 5161,
           "called": [
             "SeLe4n.Kernel.Concurrency.AdmissionSequence",
             "SeLe4n.Kernel.Concurrency.ConcreteRwLockOp",
@@ -81773,7 +81745,7 @@
           "kind": "theorem",
           "name": "concreteApplyOp_preserves_sim_load",
           "full_name": "SeLe4n.Kernel.Concurrency.concreteApplyOp_preserves_sim_load",
-          "line": 5323,
+          "line": 5275,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.concreteApplyOp"
@@ -81783,7 +81755,7 @@
           "kind": "theorem",
           "name": "concreteApplyOp_preserves_sim_wfe",
           "full_name": "SeLe4n.Kernel.Concurrency.concreteApplyOp_preserves_sim_wfe",
-          "line": 5333,
+          "line": 5285,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.concreteApplyOp"
@@ -81793,7 +81765,7 @@
           "kind": "theorem",
           "name": "concreteApplyOp_preserves_sim_sev",
           "full_name": "SeLe4n.Kernel.Concurrency.concreteApplyOp_preserves_sim_sev",
-          "line": 5342,
+          "line": 5294,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.concreteApplyOp"
@@ -81803,7 +81775,7 @@
           "kind": "theorem",
           "name": "concreteApplyOp_preserves_sim_cas_acquire_read_fail",
           "full_name": "SeLe4n.Kernel.Concurrency.concreteApplyOp_preserves_sim_cas_acquire_read_fail",
-          "line": 5354,
+          "line": 5306,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.concreteApplyOp"
@@ -81813,7 +81785,7 @@
           "kind": "theorem",
           "name": "concreteApplyOp_cas_acquire_read_success",
           "full_name": "SeLe4n.Kernel.Concurrency.concreteApplyOp_cas_acquire_read_success",
-          "line": 5366,
+          "line": 5318,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.concreteApplyOp"
@@ -81823,7 +81795,7 @@
           "kind": "theorem",
           "name": "concreteApplyOp_preserves_sim_cas_acquire_write_fail",
           "full_name": "SeLe4n.Kernel.Concurrency.concreteApplyOp_preserves_sim_cas_acquire_write_fail",
-          "line": 5375,
+          "line": 5327,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.concreteApplyOp"
@@ -81833,7 +81805,7 @@
           "kind": "theorem",
           "name": "concreteApplyOp_cas_acquire_write_success",
           "full_name": "SeLe4n.Kernel.Concurrency.concreteApplyOp_cas_acquire_write_success",
-          "line": 5384,
+          "line": 5336,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.concreteApplyOp",
@@ -81844,7 +81816,7 @@
           "kind": "theorem",
           "name": "encodeRwLock_at_least_one_when_reader",
           "full_name": "SeLe4n.Kernel.Concurrency.encodeRwLock_at_least_one_when_reader",
-          "line": 5396,
+          "line": 5348,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81855,7 +81827,7 @@
           "kind": "theorem",
           "name": "reader_at_head_promoted",
           "full_name": "SeLe4n.Kernel.Concurrency.reader_at_head_promoted",
-          "line": 5415,
+          "line": 5367,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81867,7 +81839,7 @@
           "kind": "theorem",
           "name": "promote_noop_on_empty_waiters",
           "full_name": "SeLe4n.Kernel.Concurrency.promote_noop_on_empty_waiters",
-          "line": 5438,
+          "line": 5390,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockState",
             "SeLe4n.Kernel.Concurrency.RwLockState.promoteWaitersOnWriterRelease"
@@ -81877,7 +81849,7 @@
           "kind": "theorem",
           "name": "tryAcquireRead_direct_acquire_shape",
           "full_name": "SeLe4n.Kernel.Concurrency.tryAcquireRead_direct_acquire_shape",
-          "line": 5458,
+          "line": 5410,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81889,7 +81861,7 @@
           "kind": "theorem",
           "name": "tryAcquireWrite_direct_acquire_shape",
           "full_name": "SeLe4n.Kernel.Concurrency.tryAcquireWrite_direct_acquire_shape",
-          "line": 5487,
+          "line": 5439,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -81901,7 +81873,7 @@
           "kind": "theorem",
           "name": "find_smallest_le",
           "full_name": "SeLe4n.Kernel.Concurrency.find_smallest_le",
-          "line": 5515,
+          "line": 5467,
           "called": [],
           "private": true
         },
@@ -81909,7 +81881,7 @@
           "kind": "theorem",
           "name": "range_find?_le_of_satisfies",
           "full_name": "SeLe4n.Kernel.Concurrency.range_find?_le_of_satisfies",
-          "line": 5534,
+          "line": 5486,
           "called": [
             "SeLe4n.Kernel.Concurrency.find_smallest_le"
           ],
@@ -81919,7 +81891,7 @@
           "kind": "theorem",
           "name": "holderAt_zero_false",
           "full_name": "SeLe4n.Kernel.Concurrency.holderAt_zero_false",
-          "line": 5564,
+          "line": 5516,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -81933,7 +81905,7 @@
           "kind": "theorem",
           "name": "admissionStep_le_of_holder",
           "full_name": "SeLe4n.Kernel.Concurrency.admissionStep_le_of_holder",
-          "line": 5572,
+          "line": 5524,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -81949,7 +81921,7 @@
           "kind": "theorem",
           "name": "leave_waiters_implies_holder",
           "full_name": "SeLe4n.Kernel.Concurrency.leave_waiters_implies_holder",
-          "line": 5641,
+          "line": 5593,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -81970,7 +81942,7 @@
           "kind": "theorem",
           "name": "idxOf_lt_of_not_mem_drop",
           "full_name": "SeLe4n.Kernel.Concurrency.idxOf_lt_of_not_mem_drop",
-          "line": 5820,
+          "line": 5772,
           "called": [],
           "private": true
         },
@@ -81978,7 +81950,7 @@
           "kind": "theorem",
           "name": "promote_prefix_inclusion",
           "full_name": "SeLe4n.Kernel.Concurrency.promote_prefix_inclusion",
-          "line": 5848,
+          "line": 5800,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82005,7 +81977,7 @@
           "kind": "theorem",
           "name": "c_in_waiters_through_admission",
           "full_name": "SeLe4n.Kernel.Concurrency.c_in_waiters_through_admission",
-          "line": 6024,
+          "line": 5976,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82031,7 +82003,7 @@
           "kind": "theorem",
           "name": "rwLock_fifo_admission_temporal",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_fifo_admission_temporal",
-          "line": 6178,
+          "line": 6130,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82064,7 +82036,7 @@
           "kind": "theorem",
           "name": "queued_implies_holder_at_step",
           "full_name": "SeLe4n.Kernel.Concurrency.queued_implies_holder_at_step",
-          "line": 6536,
+          "line": 6488,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82079,7 +82051,7 @@
           "kind": "theorem",
           "name": "find_latest_writer_non_holder",
           "full_name": "SeLe4n.Kernel.Concurrency.find_latest_writer_non_holder",
-          "line": 6554,
+          "line": 6506,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -82091,7 +82063,7 @@
           "kind": "theorem",
           "name": "fair_writer_release_witness",
           "full_name": "SeLe4n.Kernel.Concurrency.fair_writer_release_witness",
-          "line": 6602,
+          "line": 6554,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.FairTrace",
@@ -82107,7 +82079,7 @@
           "kind": "theorem",
           "name": "find_latest_reader_non_member",
           "full_name": "SeLe4n.Kernel.Concurrency.find_latest_reader_non_member",
-          "line": 6666,
+          "line": 6618,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -82119,7 +82091,7 @@
           "kind": "theorem",
           "name": "fair_reader_release_witness",
           "full_name": "SeLe4n.Kernel.Concurrency.fair_reader_release_witness",
-          "line": 6699,
+          "line": 6651,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.FairTrace",
@@ -82135,7 +82107,7 @@
           "kind": "theorem",
           "name": "fair_release_witness_in_window",
           "full_name": "SeLe4n.Kernel.Concurrency.fair_release_witness_in_window",
-          "line": 6764,
+          "line": 6716,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82153,7 +82125,7 @@
           "kind": "theorem",
           "name": "rwLock_writer_liveness_existence",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_writer_liveness_existence",
-          "line": 6808,
+          "line": 6760,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82170,7 +82142,7 @@
           "kind": "theorem",
           "name": "rwLock_writer_liveness_count_bound",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_writer_liveness_count_bound",
-          "line": 6851,
+          "line": 6803,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82186,7 +82158,7 @@
           "kind": "theorem",
           "name": "queued_writer_persists_across_window",
           "full_name": "SeLe4n.Kernel.Concurrency.queued_writer_persists_across_window",
-          "line": 6877,
+          "line": 6829,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82202,7 +82174,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_non_increase_across_offset",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_non_increase_across_offset",
-          "line": 6950,
+          "line": 6902,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82219,7 +82191,7 @@
           "kind": "theorem",
           "name": "writerWaitDepth_non_increase_across_window",
           "full_name": "SeLe4n.Kernel.Concurrency.writerWaitDepth_non_increase_across_window",
-          "line": 6998,
+          "line": 6950,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82233,7 +82205,7 @@
           "kind": "theorem",
           "name": "rwLock_writer_liveness_bound_under_fairness",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_writer_liveness_bound_under_fairness",
-          "line": 7031,
+          "line": 6983,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82253,7 +82225,7 @@
           "kind": "def",
           "name": "fairTraceReaderBody",
           "full_name": "SeLe4n.Kernel.Concurrency.fairTraceReaderBody",
-          "line": 7067,
+          "line": 7019,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -82264,7 +82236,7 @@
           "kind": "instance",
           "name": "fairTraceReaderBody.decidable",
           "full_name": "SeLe4n.Kernel.Concurrency.fairTraceReaderBody.decidable",
-          "line": 7077,
+          "line": 7029,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -82275,7 +82247,7 @@
           "kind": "def",
           "name": "fairTraceWriterBody",
           "full_name": "SeLe4n.Kernel.Concurrency.fairTraceWriterBody",
-          "line": 7084,
+          "line": 7036,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -82286,7 +82258,7 @@
           "kind": "instance",
           "name": "fairTraceWriterBody.decidable",
           "full_name": "SeLe4n.Kernel.Concurrency.fairTraceWriterBody.decidable",
-          "line": 7094,
+          "line": 7046,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -82297,7 +82269,7 @@
           "kind": "def",
           "name": "fairTraceBoundedProp",
           "full_name": "SeLe4n.Kernel.Concurrency.fairTraceBoundedProp",
-          "line": 7114,
+          "line": 7066,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -82309,7 +82281,7 @@
           "kind": "instance",
           "name": "fairTraceBoundedProp.decidable",
           "full_name": "SeLe4n.Kernel.Concurrency.fairTraceBoundedProp.decidable",
-          "line": 7120,
+          "line": 7072,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.fairTraceBoundedProp"
@@ -82319,7 +82291,7 @@
           "kind": "theorem",
           "name": "fairTrace_iff_bounded",
           "full_name": "SeLe4n.Kernel.Concurrency.fairTrace_iff_bounded",
-          "line": 7133,
+          "line": 7085,
           "called": [
             "SeLe4n.Kernel.Concurrency.FairTrace",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -82333,7 +82305,7 @@
           "kind": "instance",
           "name": "FairTrace.decidable",
           "full_name": "SeLe4n.Kernel.Concurrency.FairTrace.decidable",
-          "line": 7200,
+          "line": 7152,
           "called": [
             "SeLe4n.Kernel.Concurrency.FairTrace",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -82344,7 +82316,7 @@
           "kind": "theorem",
           "name": "writerHeld_transition_implies_releaseWrite",
           "full_name": "SeLe4n.Kernel.Concurrency.writerHeld_transition_implies_releaseWrite",
-          "line": 7225,
+          "line": 7177,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockOp",
@@ -82363,7 +82335,7 @@
           "kind": "theorem",
           "name": "reader_transition_implies_releaseRead",
           "full_name": "SeLe4n.Kernel.Concurrency.reader_transition_implies_releaseRead",
-          "line": 7342,
+          "line": 7294,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82385,7 +82357,7 @@
           "kind": "theorem",
           "name": "release_transition_implies_effective_release_at_step",
           "full_name": "SeLe4n.Kernel.Concurrency.release_transition_implies_effective_release_at_step",
-          "line": 7460,
+          "line": 7412,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.RwLockExecution.stateAt",
@@ -82398,7 +82370,7 @@
           "kind": "theorem",
           "name": "fair_progress_one_step",
           "full_name": "SeLe4n.Kernel.Concurrency.fair_progress_one_step",
-          "line": 7498,
+          "line": 7450,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82425,7 +82397,7 @@
           "kind": "theorem",
           "name": "rwLock_writer_liveness",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_writer_liveness",
-          "line": 7643,
+          "line": 7595,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82445,7 +82417,7 @@
           "kind": "theorem",
           "name": "rwLock_writer_admissionStep_bounded",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_writer_admissionStep_bounded",
-          "line": 7772,
+          "line": 7724,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82466,7 +82438,7 @@
           "kind": "def",
           "name": "RwLockExecution.admissionStepAfter",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.admissionStepAfter",
-          "line": 7822,
+          "line": 7774,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -82477,7 +82449,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.admissionStepAfter_characterization",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.admissionStepAfter_characterization",
-          "line": 7829,
+          "line": 7781,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
@@ -82489,7 +82461,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.queued_not_holder",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.queued_not_holder",
-          "line": 7841,
+          "line": 7793,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82503,7 +82475,7 @@
           "kind": "def",
           "name": "queueWaitDepth",
           "full_name": "SeLe4n.Kernel.Concurrency.queueWaitDepth",
-          "line": 7878,
+          "line": 7830,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82514,7 +82486,7 @@
           "kind": "theorem",
           "name": "queueWaitDepth_write",
           "full_name": "SeLe4n.Kernel.Concurrency.queueWaitDepth_write",
-          "line": 7881,
+          "line": 7833,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82527,7 +82499,7 @@
           "kind": "def",
           "name": "readerWaitDepth",
           "full_name": "SeLe4n.Kernel.Concurrency.readerWaitDepth",
-          "line": 7886,
+          "line": 7838,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82539,7 +82511,7 @@
           "kind": "theorem",
           "name": "readerWaitDepth_simp",
           "full_name": "SeLe4n.Kernel.Concurrency.readerWaitDepth_simp",
-          "line": 7889,
+          "line": 7841,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82551,7 +82523,7 @@
           "kind": "theorem",
           "name": "queueWaitDepth_bounded",
           "full_name": "SeLe4n.Kernel.Concurrency.queueWaitDepth_bounded",
-          "line": 7899,
+          "line": 7851,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82568,7 +82540,7 @@
           "kind": "theorem",
           "name": "readerWaitDepth_bounded",
           "full_name": "SeLe4n.Kernel.Concurrency.readerWaitDepth_bounded",
-          "line": 7925,
+          "line": 7877,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82583,7 +82555,7 @@
           "kind": "theorem",
           "name": "queued_persists_or_admitted",
           "full_name": "SeLe4n.Kernel.Concurrency.queued_persists_or_admitted",
-          "line": 7940,
+          "line": 7892,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82597,7 +82569,7 @@
           "kind": "theorem",
           "name": "reader_at_head_admitted_by_writer_release",
           "full_name": "SeLe4n.Kernel.Concurrency.reader_at_head_admitted_by_writer_release",
-          "line": 7961,
+          "line": 7913,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82611,7 +82583,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.distinct_steps_length_le",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.distinct_steps_length_le",
-          "line": 7978,
+          "line": 7930,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockExecution",
             "SeLe4n.Kernel.Concurrency.nodup_subset_length_le"
@@ -82621,7 +82593,7 @@
           "kind": "theorem",
           "name": "writer_at_head_admitted_by_writer_release",
           "full_name": "SeLe4n.Kernel.Concurrency.writer_at_head_admitted_by_writer_release",
-          "line": 7990,
+          "line": 7942,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82635,7 +82607,7 @@
           "kind": "theorem",
           "name": "not_mem_takeWhile_of_mem_dropWhile",
           "full_name": "SeLe4n.Kernel.Concurrency.not_mem_takeWhile_of_mem_dropWhile",
-          "line": 8039,
+          "line": 7991,
           "called": [],
           "private": true
         },
@@ -82643,7 +82615,7 @@
           "kind": "theorem",
           "name": "idxOf_cons_ne_mode",
           "full_name": "SeLe4n.Kernel.Concurrency.idxOf_cons_ne_mode",
-          "line": 8049,
+          "line": 8001,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId"
@@ -82654,7 +82626,7 @@
           "kind": "theorem",
           "name": "queued_at_head_or_in_rest",
           "full_name": "SeLe4n.Kernel.Concurrency.queued_at_head_or_in_rest",
-          "line": 8067,
+          "line": 8019,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82668,7 +82640,7 @@
           "kind": "theorem",
           "name": "queueWaitDepth_releaseRead_no_promote_decreases",
           "full_name": "SeLe4n.Kernel.Concurrency.queueWaitDepth_releaseRead_no_promote_decreases",
-          "line": 8097,
+          "line": 8049,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82686,7 +82658,7 @@
           "kind": "theorem",
           "name": "queueWaitDepth_monotone_under_effective_release",
           "full_name": "SeLe4n.Kernel.Concurrency.queueWaitDepth_monotone_under_effective_release",
-          "line": 8134,
+          "line": 8086,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82712,7 +82684,7 @@
           "kind": "theorem",
           "name": "queueWaitDepth_unchanged_under_acquire_queued",
           "full_name": "SeLe4n.Kernel.Concurrency.queueWaitDepth_unchanged_under_acquire_queued",
-          "line": 8291,
+          "line": 8243,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82728,7 +82700,7 @@
           "kind": "theorem",
           "name": "queueWaitDepth_unchanged_under_noneffective_release",
           "full_name": "SeLe4n.Kernel.Concurrency.queueWaitDepth_unchanged_under_noneffective_release",
-          "line": 8342,
+          "line": 8294,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82744,7 +82716,7 @@
           "kind": "theorem",
           "name": "queueWaitDepth_non_increase_step_queued",
           "full_name": "SeLe4n.Kernel.Concurrency.queueWaitDepth_non_increase_step_queued",
-          "line": 8363,
+          "line": 8315,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82771,7 +82743,7 @@
           "kind": "theorem",
           "name": "waiters_mode_unique",
           "full_name": "SeLe4n.Kernel.Concurrency.waiters_mode_unique",
-          "line": 8407,
+          "line": 8359,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId"
@@ -82782,7 +82754,7 @@
           "kind": "theorem",
           "name": "promoteIfReadersEmpty_writerHeld_ne",
           "full_name": "SeLe4n.Kernel.Concurrency.promoteIfReadersEmpty_writerHeld_ne",
-          "line": 8426,
+          "line": 8378,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82795,7 +82767,7 @@
           "kind": "theorem",
           "name": "promoteOnWriterRelease_writerHeld_ne",
           "full_name": "SeLe4n.Kernel.Concurrency.promoteOnWriterRelease_writerHeld_ne",
-          "line": 8451,
+          "line": 8403,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82808,7 +82780,7 @@
           "kind": "theorem",
           "name": "queued_reader_not_write_holder_after_step",
           "full_name": "SeLe4n.Kernel.Concurrency.queued_reader_not_write_holder_after_step",
-          "line": 8479,
+          "line": 8431,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82829,7 +82801,7 @@
           "kind": "theorem",
           "name": "mem_promoted_reader_prefix",
           "full_name": "SeLe4n.Kernel.Concurrency.mem_promoted_reader_prefix",
-          "line": 8529,
+          "line": 8481,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82841,7 +82813,7 @@
           "kind": "theorem",
           "name": "promoteIfReadersEmpty_readers_ne",
           "full_name": "SeLe4n.Kernel.Concurrency.promoteIfReadersEmpty_readers_ne",
-          "line": 8543,
+          "line": 8495,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82855,7 +82827,7 @@
           "kind": "theorem",
           "name": "promoteOnWriterRelease_readers_ne",
           "full_name": "SeLe4n.Kernel.Concurrency.promoteOnWriterRelease_readers_ne",
-          "line": 8569,
+          "line": 8521,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82869,7 +82841,7 @@
           "kind": "theorem",
           "name": "queued_writer_not_reader_after_step",
           "full_name": "SeLe4n.Kernel.Concurrency.queued_writer_not_reader_after_step",
-          "line": 8595,
+          "line": 8547,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82891,7 +82863,7 @@
           "kind": "def",
           "name": "RwLockState.admits",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.admits",
-          "line": 8657,
+          "line": 8609,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82902,7 +82874,7 @@
           "kind": "theorem",
           "name": "RwLockState.admits_read",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.admits_read",
-          "line": 8662,
+          "line": 8614,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82914,7 +82886,7 @@
           "kind": "theorem",
           "name": "RwLockState.admits_write",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.admits_write",
-          "line": 8665,
+          "line": 8617,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82926,7 +82898,7 @@
           "kind": "def",
           "name": "RwLockExecution.admittedAt",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.admittedAt",
-          "line": 8669,
+          "line": 8621,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82938,7 +82910,7 @@
           "kind": "theorem",
           "name": "RwLockExecution.holderAt_of_admittedAt",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockExecution.holderAt_of_admittedAt",
-          "line": 8674,
+          "line": 8626,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82952,7 +82924,7 @@
           "kind": "theorem",
           "name": "queued_persists_or_admitted_at_mode",
           "full_name": "SeLe4n.Kernel.Concurrency.queued_persists_or_admitted_at_mode",
-          "line": 8687,
+          "line": 8639,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82969,7 +82941,7 @@
           "kind": "theorem",
           "name": "queued_persists_across_window_mode",
           "full_name": "SeLe4n.Kernel.Concurrency.queued_persists_across_window_mode",
-          "line": 8706,
+          "line": 8658,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -82987,7 +82959,7 @@
           "kind": "theorem",
           "name": "queueWaitDepth_non_increase_across_offset",
           "full_name": "SeLe4n.Kernel.Concurrency.queueWaitDepth_non_increase_across_offset",
-          "line": 8760,
+          "line": 8712,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83004,7 +82976,7 @@
           "kind": "theorem",
           "name": "fair_release_witness_in_window_mode",
           "full_name": "SeLe4n.Kernel.Concurrency.fair_release_witness_in_window_mode",
-          "line": 8799,
+          "line": 8751,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83024,7 +82996,7 @@
           "kind": "theorem",
           "name": "fair_progress_one_step_mode",
           "full_name": "SeLe4n.Kernel.Concurrency.fair_progress_one_step_mode",
-          "line": 8842,
+          "line": 8794,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83048,7 +83020,7 @@
           "kind": "theorem",
           "name": "queueWaitDepth_pos_of_queued",
           "full_name": "SeLe4n.Kernel.Concurrency.queueWaitDepth_pos_of_queued",
-          "line": 8904,
+          "line": 8856,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83063,7 +83035,7 @@
           "kind": "theorem",
           "name": "rwLock_queued_liveness",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_queued_liveness",
-          "line": 8932,
+          "line": 8884,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83083,7 +83055,7 @@
           "kind": "theorem",
           "name": "rwLock_reader_liveness",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_reader_liveness",
-          "line": 8985,
+          "line": 8937,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83101,7 +83073,7 @@
           "kind": "theorem",
           "name": "rwLock_queued_admissionStepAfter_bounded",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_queued_admissionStepAfter_bounded",
-          "line": 9008,
+          "line": 8960,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83124,7 +83096,7 @@
           "kind": "theorem",
           "name": "rwLock_reader_admissionStepAfter_bounded",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_reader_admissionStepAfter_bounded",
-          "line": 9033,
+          "line": 8985,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83143,7 +83115,7 @@
           "kind": "theorem",
           "name": "rwLock_queued_admissionStepAfter_bounded_write",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_queued_admissionStepAfter_bounded_write",
-          "line": 9053,
+          "line": 9005,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83162,7 +83134,7 @@
           "kind": "theorem",
           "name": "rwLock_cancel_preserves_waiter_order",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_cancel_preserves_waiter_order",
-          "line": 9090,
+          "line": 9042,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83176,7 +83148,7 @@
           "kind": "theorem",
           "name": "rwLock_cancel_admits_only_the_head_reader_run",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_cancel_admits_only_the_head_reader_run",
-          "line": 9112,
+          "line": 9064,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -83190,7 +83162,7 @@
           "kind": "theorem",
           "name": "rwLock_cancel_nonhead_admits_no_one",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_cancel_nonhead_admits_no_one",
-          "line": 9123,
+          "line": 9075,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -83205,7 +83177,7 @@
           "kind": "theorem",
           "name": "rwLock_cancel_does_not_increase_wait_depth",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_cancel_does_not_increase_wait_depth",
-          "line": 9137,
+          "line": 9089,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83220,7 +83192,7 @@
           "kind": "theorem",
           "name": "rwLock_cancel_not_effective_release",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_cancel_not_effective_release",
-          "line": 9148,
+          "line": 9100,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -83231,7 +83203,7 @@
           "kind": "theorem",
           "name": "rwLock_writer_admitted_within_cycle_budget",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_writer_admitted_within_cycle_budget",
-          "line": 9176,
+          "line": 9128,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83253,7 +83225,7 @@
           "kind": "theorem",
           "name": "rwLock_queued_admitted_within_cycle_budget",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_queued_admitted_within_cycle_budget",
-          "line": 9203,
+          "line": 9155,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83275,7 +83247,7 @@
           "kind": "theorem",
           "name": "rwLock_writer_cycle_budget_at_unit_cost",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_writer_cycle_budget_at_unit_cost",
-          "line": 9231,
+          "line": 9183,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83295,7 +83267,7 @@
           "kind": "def",
           "name": "AccessMode.toAcquireOp",
           "full_name": "SeLe4n.Kernel.Concurrency.AccessMode.toAcquireOp",
-          "line": 9263,
+          "line": 9215,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83306,7 +83278,7 @@
           "kind": "def",
           "name": "AccessMode.toReleaseOp",
           "full_name": "SeLe4n.Kernel.Concurrency.AccessMode.toReleaseOp",
-          "line": 9272,
+          "line": 9224,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83317,7 +83289,7 @@
           "kind": "def",
           "name": "AccessMode.toCancelOp",
           "full_name": "SeLe4n.Kernel.Concurrency.AccessMode.toCancelOp",
-          "line": 9289,
+          "line": 9241,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83328,7 +83300,7 @@
           "kind": "theorem",
           "name": "AccessMode.toCancelOp_eq_cancel",
           "full_name": "SeLe4n.Kernel.Concurrency.AccessMode.toCancelOp_eq_cancel",
-          "line": 9298,
+          "line": 9250,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.AccessMode.toCancelOp",
@@ -83339,7 +83311,7 @@
           "kind": "def",
           "name": "RwLockState.coreHolds",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.coreHolds",
-          "line": 9306,
+          "line": 9258,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83350,7 +83322,7 @@
           "kind": "instance",
           "name": "RwLockState.coreHolds_decidable",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.coreHolds_decidable",
-          "line": 9313,
+          "line": 9265,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -83362,7 +83334,7 @@
           "kind": "theorem",
           "name": "RwLockState.unheld_acquire_grants",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.unheld_acquire_grants",
-          "line": 9322,
+          "line": 9274,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.AccessMode.toAcquireOp",
@@ -83377,7 +83349,7 @@
           "kind": "theorem",
           "name": "RwLockState.unheld_acquire_release_roundtrip",
           "full_name": "SeLe4n.Kernel.Concurrency.RwLockState.unheld_acquire_release_roundtrip",
-          "line": 9340,
+          "line": 9292,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.AccessMode.toAcquireOp",
@@ -83394,7 +83366,7 @@
           "kind": "theorem",
           "name": "rwLock_cancel_not_queued",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_cancel_not_queued",
-          "line": 9366,
+          "line": 9318,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -83406,7 +83378,7 @@
           "kind": "theorem",
           "name": "rwLock_release_preserves_not_queued",
           "full_name": "SeLe4n.Kernel.Concurrency.rwLock_release_preserves_not_queued",
-          "line": 9380,
+          "line": 9332,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.AccessMode.toReleaseOp",
@@ -595269,14 +595241,14 @@
           "kind": "def",
           "name": "normalizedType",
           "full_name": "SeLe4n.Testing.TheoremLiveness.normalizedType",
-          "line": 542,
+          "line": 543,
           "called": []
         },
         {
           "kind": "def",
           "name": "duplicateGroups",
           "full_name": "SeLe4n.Testing.TheoremLiveness.duplicateGroups",
-          "line": 549,
+          "line": 550,
           "called": [
             "SeLe4n.Testing.TheoremLiveness.normalizedType"
           ]
@@ -595285,7 +595257,7 @@
           "kind": "def",
           "name": "duplicateFailures",
           "full_name": "SeLe4n.Testing.TheoremLiveness.duplicateFailures",
-          "line": 571,
+          "line": 572,
           "called": []
         }
       ]
@@ -609065,14 +609037,21 @@
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1477,
+          "line": 1475,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1482,
+          "line": 1480,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 1556,
           "called": []
         },
         {
@@ -609086,147 +609065,140 @@
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1560,
+          "line": 1561,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1563,
+          "line": 1602,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1604,
+          "line": 1606,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1608,
+          "line": 1610,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1612,
+          "line": 1615,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1617,
+          "line": 1620,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1622,
+          "line": 1626,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1628,
+          "line": 1632,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1634,
+          "line": 1635,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1637,
+          "line": 1639,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1641,
+          "line": 1644,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1646,
+          "line": 1653,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1655,
+          "line": 1656,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1658,
+          "line": 1672,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1674,
+          "line": 1679,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1681,
+          "line": 1705,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1707,
+          "line": 1709,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1711,
+          "line": 1713,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1715,
+          "line": 1718,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 1720,
-          "called": []
-        },
-        {
-          "kind": "example",
-          "name": "",
-          "full_name": null,
-          "line": 3191,
+          "line": 3189,
           "called": []
         }
       ]
@@ -622213,6 +622185,20 @@
           "kind": "example",
           "name": "",
           "full_name": null,
+          "line": 176,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 177,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
           "line": 178,
           "called": []
         },
@@ -622220,21 +622206,21 @@
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 179,
+          "line": 181,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 180,
+          "line": 185,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 183,
+          "line": 186,
           "called": []
         },
         {
@@ -622248,14 +622234,14 @@
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 188,
+          "line": 191,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 189,
+          "line": 192,
           "called": []
         },
         {
@@ -622269,175 +622255,175 @@
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 194,
+          "line": 196,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 195,
+          "line": 200,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 198,
+          "line": 205,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 202,
+          "line": 212,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 207,
+          "line": 215,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 214,
+          "line": 218,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 217,
+          "line": 223,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 220,
+          "line": 228,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 225,
+          "line": 235,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 230,
+          "line": 240,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 237,
+          "line": 247,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 242,
+          "line": 252,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 249,
+          "line": 259,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 254,
+          "line": 264,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 261,
+          "line": 271,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 266,
+          "line": 275,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 273,
+          "line": 281,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 277,
+          "line": 290,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 283,
+          "line": 298,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 292,
+          "line": 308,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 300,
+          "line": 316,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 310,
+          "line": 325,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 318,
+          "line": 336,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 327,
+          "line": 343,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 338,
+          "line": 344,
           "called": []
         },
         {
@@ -622465,21 +622451,14 @@
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 348,
+          "line": 351,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 349,
-          "called": []
-        },
-        {
-          "kind": "example",
-          "name": "",
-          "full_name": null,
-          "line": 353,
+          "line": 352,
           "called": []
         },
         {
@@ -622493,21 +622472,14 @@
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 356,
-          "called": []
-        },
-        {
-          "kind": "example",
-          "name": "",
-          "full_name": null,
-          "line": 363,
+          "line": 361,
           "called": []
         },
         {
           "kind": "def",
           "name": "assertBool",
           "full_name": "SeLe4n.Testing.RwLockSuite.assertBool",
-          "line": 372,
+          "line": 370,
           "called": [],
           "private": true
         },
@@ -622515,7 +622487,7 @@
           "kind": "def",
           "name": "runUnheldChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runUnheldChecks",
-          "line": 379,
+          "line": 377,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -622530,7 +622502,7 @@
           "kind": "def",
           "name": "runSingleReaderChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runSingleReaderChecks",
-          "line": 391,
+          "line": 389,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockState",
             "SeLe4n.Kernel.Concurrency.RwLockState.applyOp",
@@ -622545,7 +622517,7 @@
           "kind": "def",
           "name": "runMultipleReadersChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runMultipleReadersChecks",
-          "line": 402,
+          "line": 400,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -622561,7 +622533,7 @@
           "kind": "def",
           "name": "runWriterChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runWriterChecks",
-          "line": 413,
+          "line": 411,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -622577,7 +622549,7 @@
           "kind": "def",
           "name": "runReaderBatchingChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runReaderBatchingChecks",
-          "line": 430,
+          "line": 428,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -622594,7 +622566,7 @@
           "kind": "def",
           "name": "runWriterPromotionChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runWriterPromotionChecks",
-          "line": 447,
+          "line": 445,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -622610,7 +622582,7 @@
           "kind": "def",
           "name": "runFifoChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runFifoChecks",
-          "line": 461,
+          "line": 459,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -622627,7 +622599,7 @@
           "kind": "def",
           "name": "runNoOpChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runNoOpChecks",
-          "line": 475,
+          "line": 473,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockState.applyOp",
             "SeLe4n.Kernel.Concurrency.RwLockState.unheld",
@@ -622640,7 +622612,7 @@
           "kind": "def",
           "name": "runEncodingChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runEncodingChecks",
-          "line": 488,
+          "line": 486,
           "called": [
             "SeLe4n.Kernel.Concurrency.decodeRwLock",
             "SeLe4n.Kernel.Concurrency.encodeRwLock",
@@ -622653,7 +622625,7 @@
           "kind": "def",
           "name": "runRefinementChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runRefinementChecks",
-          "line": 512,
+          "line": 510,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState.unheld",
@@ -622668,7 +622640,7 @@
           "kind": "def",
           "name": "runDeterminismChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runDeterminismChecks",
-          "line": 530,
+          "line": 528,
           "called": [
             "SeLe4n.Kernel.Concurrency.RwLockState.applyOp",
             "SeLe4n.Kernel.Concurrency.RwLockState.unheld",
@@ -622681,7 +622653,7 @@
           "kind": "def",
           "name": "runBoundedWaitShapeChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runBoundedWaitShapeChecks",
-          "line": 538,
+          "line": 536,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.RwLockState",
@@ -622698,7 +622670,7 @@
           "kind": "def",
           "name": "runAuditFixesChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runAuditFixesChecks",
-          "line": 557,
+          "line": 555,
           "called": [
             "SeLe4n.Kernel.Concurrency.AccessMode",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -622715,7 +622687,7 @@
           "kind": "def",
           "name": "runRwLockChecks",
           "full_name": "SeLe4n.Testing.RwLockSuite.runRwLockChecks",
-          "line": 620,
+          "line": 618,
           "called": [
             "SeLe4n.Testing.RwLockSuite.runAuditFixesChecks",
             "SeLe4n.Testing.RwLockSuite.runBoundedWaitShapeChecks",
@@ -622736,7 +622708,7 @@
           "kind": "def",
           "name": "main",
           "full_name": "main",
-          "line": 641,
+          "line": 639,
           "called": [
             "SeLe4n.Testing.RwLockSuite.runRwLockChecks"
           ]
@@ -658983,14 +658955,14 @@
           "kind": "structure",
           "name": "Scanned",
           "full_name": "Scanned",
-          "line": 173,
+          "line": 180,
           "called": []
         },
         {
           "kind": "def",
           "name": "scanAll",
           "full_name": "scanAll",
-          "line": 179,
+          "line": 186,
           "called": [
             "Scanned",
             "SeLe4n.Testing.TheoremLiveness.owner"
@@ -659000,7 +658972,7 @@
           "kind": "def",
           "name": "main",
           "full_name": "main",
-          "line": 208,
+          "line": 215,
           "called": [
             "SeLe4n.Testing.TheoremLiveness.Verdict",
             "SeLe4n.Testing.TheoremLiveness.addEdges",

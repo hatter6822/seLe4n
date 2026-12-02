@@ -21,12 +21,15 @@ import SeLe4n.Kernel.Concurrency.Locks.QueuedRwLockRefinement
 /-!
 # WS-SM SM2.D.7 — Lock-primitive theorem inventory
 
-This module aggregates the 30 substantive lock-primitive theorems
-(4 memory model + 6 TicketLock + 16 RwLock + 4 refinement) into a
-single typed inventory with a size witness `lockPrimitives.length = 30`.
+This module aggregates the 25 substantive lock-primitive theorems
+(1 memory model + 6 TicketLock + 14 RwLock + 4 refinement) into a
+single typed inventory with a size witness `lockPrimitives.length = 25`.
 The RwLock category was 11 at WS-RR RR6 (inventory 25); WS-LC LC1 added
 the withdrawal's three payoff entries (28) and WS-LC LC5 the two
-cycle-denominated admission bounds (30).
+cycle-denominated admission bounds (30). WS-SX SX50 removed the
+writer-named bounded-wait and release-acquire entries, each the reader's
+theorem under a second name (28), and the three happens-before components,
+which the partial-order entry states together (25).
 
 **WS-RR RR6.9 / RR6.19 / RR6.24 repointed two entries and added three.**
 
@@ -63,7 +66,7 @@ The inventory serves three purposes:
    regression that renames or removes a theorem fails the surface
    check.
 3. **Cross-language symmetry** (`scripts/check_lock_ffi_symmetry.sh`):
-   the Rust-side `LOCK_THEOREM_COUNT = 30` constant in
+   the Rust-side `LOCK_THEOREM_COUNT = 25` constant in
    `lock_bridge.rs` is cross-checked against `lockPrimitives.length`
    in this module.  A regression on either side without updating the
    other fails the symmetry script.
@@ -119,24 +122,17 @@ structure LockPrimitiveTheorem where
   category    : LockPrimitiveCategory
   deriving Repr, Inhabited
 
-/-- **WS-SM SM2.D.7 / WS-RR RR6 / WS-LC**: the inventory of 30
+/-- **WS-SM SM2.D.7 / WS-RR RR6 / WS-LC**: the inventory of 25
     substantive lock-primitive theorems.
 
     The order is canonical: memory model → TicketLock → RwLock →
     refinement.  Each entry maps to a `Lean.Name` that resolves at
     elaboration time (verified by `scripts/test_tier3_invariant_surface.sh`). -/
 def lockPrimitives : List LockPrimitiveTheorem := [
-  -- Memory model (4) — see `SeLe4n.Kernel.Concurrency.MemoryModel`
-  { description := "happens-before is irreflexive on well-formed traces",
-    identifier  := `SeLe4n.Kernel.Concurrency.happensBefore_irreflexive,
-    category    := .memoryModel },
-  { description := "happens-before is transitive (immediate by ctor)",
-    identifier  := `SeLe4n.Kernel.Concurrency.happensBefore_transitive,
-    category    := .memoryModel },
-  { description := "happens-before is antisymmetric on distinct events",
-    identifier  := `SeLe4n.Kernel.Concurrency.happensBefore_antisymmetric,
-    category    := .memoryModel },
-  { description := "happens-before is a partial order (aggregate)",
+  -- Memory model (1) — see `SeLe4n.Kernel.Concurrency.MemoryModel`.  The
+  -- partial order is the conjunction of irreflexivity, transitivity and
+  -- antisymmetry, so it is the one entry; the three are its proof's parts.
+  { description := "happens-before is a partial order: irreflexive, transitive and antisymmetric",
     identifier  := `SeLe4n.Kernel.Concurrency.happens_before_partial_order,
     category    := .memoryModel },
   -- TicketLock (6) — see `SeLe4n.Kernel.Concurrency.Locks.TicketLock`
@@ -158,7 +154,7 @@ def lockPrimitives : List LockPrimitiveTheorem := [
   { description := "TicketLock reachable states satisfy wf",
     identifier  := `SeLe4n.Kernel.Concurrency.ticketLock_reachability,
     category    := .ticketLock },
-  -- RwLock (11) — see `SeLe4n.Kernel.Concurrency.Locks.RwLock`
+  -- RwLock (14) — see `SeLe4n.Kernel.Concurrency.Locks.RwLock`
   { description := "RwLock writer-readers exclusion (INV-R1)",
     identifier  := `SeLe4n.Kernel.Concurrency.RwLockState.wf_writerReadersExclusion,
     category    := .rwLock },
@@ -171,14 +167,8 @@ def lockPrimitives : List LockPrimitiveTheorem := [
   { description := "RwLock bounded wait for read: WCRT ≤ (N-1) × T_cs",
     identifier  := `SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_read,
     category    := .rwLock },
-  { description := "RwLock bounded wait for write: WCRT ≤ (N-1) × T_cs",
-    identifier  := `SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_write,
-    category    := .rwLock },
   { description := "RwLock release-acquire pairing for read",
     identifier  := `SeLe4n.Kernel.Concurrency.rwLock_release_acquire_pairing_read,
-    category    := .rwLock },
-  { description := "RwLock release-acquire pairing for write",
-    identifier  := `SeLe4n.Kernel.Concurrency.rwLock_release_acquire_pairing_write,
     category    := .rwLock },
   { description := "RwLock wf invariant preserved by every applyOp",
     identifier  := `SeLe4n.Kernel.Concurrency.rwLock_wf_invariant,
@@ -225,19 +215,20 @@ def lockPrimitives : List LockPrimitiveTheorem := [
 ]
 
 /-- **WS-SM SM2.D.7**: size witness — the inventory contains exactly
-    30 substantive lock-primitive theorems.
+    25 substantive lock-primitive theorems.
 
-    The Rust-side `LOCK_THEOREM_COUNT = 30` constant in
+    The Rust-side `LOCK_THEOREM_COUNT = 25` constant in
     `rust/sele4n-hal/src/lock_bridge.rs` mirrors this value; the
     cross-language symmetry script (`scripts/check_lock_ffi_symmetry.sh`)
     verifies both sides agree. -/
-theorem lockPrimitives_count : lockPrimitives.length = 30 := by
+theorem lockPrimitives_count : lockPrimitives.length = 25 := by
   unfold lockPrimitives; decide
 
 /-- **WS-SM SM2.D.7**: count of memory-model theorems.  Pins the
-    SM2.A.1..A.12 portion of the inventory at 4. -/
+    SM2.A.1..A.12 portion of the inventory at 1: the partial order, whose
+    three components it states together (WS-SX SX50). -/
 theorem lockPrimitives_memoryModel_count :
-    (lockPrimitives.filter (·.category = .memoryModel)).length = 4 := by
+    (lockPrimitives.filter (·.category = .memoryModel)).length = 1 := by
   unfold lockPrimitives; decide
 
 /-- **WS-SM SM2.D.7**: count of TicketLock theorems.  Pins the SM2.B
@@ -247,14 +238,16 @@ theorem lockPrimitives_ticketLock_count :
   unfold lockPrimitives; decide
 
 /-- **WS-SM SM2.D.7**: count of RwLock theorems.  Pins the SM2.C
-    portion at 16 — ten originally, plus the writer-safety theorem the
+    portion at 14 — ten originally, plus the writer-safety theorem the
     liveness entry used to stand in for (WS-RR RR6.24), plus the three
     withdrawal theorems (WS-LC LC1): safety, exclusion, and fairness to
     the waiters behind the core that gives up; plus the two denomination
     theorems (WS-LC LC5): the admission bound in cycles, and its collapse
-    back to the step bound at unit cost. -/
+    back to the step bound at unit cost; less the two writer-named copies of
+    the bounded-wait and release-acquire theorems (WS-SX SX50), each the
+    reader's statement under a second name. -/
 theorem lockPrimitives_rwLock_count :
-    (lockPrimitives.filter (·.category = .rwLock)).length = 16 := by
+    (lockPrimitives.filter (·.category = .rwLock)).length = 14 := by
   unfold lockPrimitives; decide
 
 /-- **WS-SM SM2.D.7**: count of refinement theorems.  Pins the

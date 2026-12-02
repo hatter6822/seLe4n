@@ -1092,10 +1092,8 @@ section RwLock
 #check @SeLe4n.Kernel.Concurrency.rwLock_promote_pair_in_drop
 -- SM2.C.8..9 — Bounded wait
 #check @SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_read
-#check @SeLe4n.Kernel.Concurrency.rwLock_bounded_wait_write
 -- SM2.C.10..11 — Release-acquire pairing
 #check @SeLe4n.Kernel.Concurrency.rwLock_release_acquire_pairing_read
-#check @SeLe4n.Kernel.Concurrency.rwLock_release_acquire_pairing_write
 #check @SeLe4n.Kernel.Concurrency.rwLock_release_acquire_happensBefore_read
 -- SM2.C.12 — wf preservation (per-op + aggregate)
 #check @SeLe4n.Kernel.Concurrency.rwLock_tryAcquireRead_preserves_wf

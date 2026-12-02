@@ -234,13 +234,13 @@ def runLockBridgeChecks : IO Unit := do
 
   IO.println "--- §4 Aggregator size verification ---"
   assertBool "the lock inventory has its full entry count"
-    (decide (SeLe4n.Kernel.Concurrency.lockPrimitives.length = 30))
+    (decide (SeLe4n.Kernel.Concurrency.lockPrimitives.length = 25))
   -- The partition, so a miscategorised entry cannot hide behind the total.
-  assertBool "memory-model count = 4"
+  assertBool "memory-model count = 1"
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter
         (·.category =
-          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.memoryModel)).length = 4))
+          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.memoryModel)).length = 1))
   assertBool "TicketLock count = 6"
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter
@@ -250,7 +250,7 @@ def runLockBridgeChecks : IO Unit := do
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter
         (·.category =
-          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.rwLock)).length = 16))
+          SeLe4n.Kernel.Concurrency.LockPrimitiveCategory.rwLock)).length = 14))
   assertBool "refinement count = 4"
     (decide
       ((SeLe4n.Kernel.Concurrency.lockPrimitives.filter
