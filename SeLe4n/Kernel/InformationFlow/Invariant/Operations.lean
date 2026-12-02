@@ -29,71 +29,27 @@ namespace SeLe4n.Kernel
 open SeLe4n.Model
 open SeLe4n.Kernel.Concurrency (bootCoreId)
 
-/-! ### AN6-A.1 (H-07): Shared closure-form proof-sketch recipe
+/-! ### AN6-A.1 (H-07): the closure forms, retired
 
-Two capability-only dispatch arms still ship as *closure-form*
-`_preserves_projection` theorems — the theorem takes `hProjEq : ∀
-stFinal, op = .ok stFinal → projectState stFinal = projectState st` and
-its body is `hProjEq st' hStep`. The closure form provides a *stable
-interface* for callers but requires them to discharge the projection
-preservation themselves using this file's named frame lemmas.
+The capability-only dispatch arms once shipped *closure-form*
+`_preserves_projection` theorems, each taking the projection result as a
+premise (`hProjEq`) with the body `hProjEq st' hStep`.  WS-SX SX52 retired the
+last of them; each arm's theorem is now stated over the operation the arm calls:
 
-`schedContextConfigure_preserves_projection` (AK6F.13) and
-`schedContextUnbind_preserves_projection` (AK6F.15) are stated over their step
-in `InformationFlow/OperationLiftNonInterference.lean` (WS-SX SX52), beside the
-live arms' `schedControlConfigure_preserves_projection` and
-`schedContextUnbindAllOnCore_preserves_projection`; and
-`schedContextBind_preserves_projection` (AK6F.14) is proven outright from the
-bind's per-core frame in `InformationFlow/PerCoreSchedulerNonInterference.lean`.
-The two closure-form arms left, in stabilising-recipe order:
+* `schedContextConfigure_preserves_projection` (AK6F.13) and
+  `schedContextUnbind_preserves_projection` (AK6F.15), over their step, beside
+  the live arms' `schedControlConfigure_preserves_projection` and
+  `schedContextUnbindAllOnCore_preserves_projection`
+  (`InformationFlow/OperationLiftNonInterference.lean`);
+* `schedContextBind_preserves_projection` (AK6F.14), from the bind's per-core
+  frame (`InformationFlow/PerCoreSchedulerNonInterference.lean`);
+* the suspend and the resume (AK6F.18/19), over the live arms' operations:
+  `suspendThreadOnCore_preserves_projection` and
+  `restartThreadOnCore_preserves_projection`
+  (`InformationFlow/SuspendResumeNonInterference.lean`).
 
-  1. `tcbResume_preserves_projection` = `resumeThread_preserves_projection`
-     (AK6F.19) — uses the substantive frame lemmas
-     `resumeThread_frame_insert` and `resumeThread_frame_ensureRunnable`
-     from this file (both proven).
-  2. `tcbSuspend_preserves_projection` = `suspendThread_preserves_projection`
-     (AK6F.18) — hardest: 9-phase PIP-revert + IPC cleanup + donation
-     cancel + TCB-state transition + optional schedule.
-
-**Shared proof-sketch template** (apply per arm):
-
-  1. `intro` the observability hypotheses (e.g. `hScIdHigh`, `hTidHigh`)
-     and the `.ok` step hypothesis `hStep`.
-  2. `unfold` the operation. This exposes the nested `match` structure
-     of the operation's success arms.
-  3. For each atomic state-update phase, introduce a named intermediate
-     `have hP_i : projectState stP_i = projectState stP_{i-1}` by
-     applying a frame lemma (e.g. `objects_insert_preserves_projection_high`
-     at the non-observable target, or a named `_frame_*` helper from
-     this file's AK6-F block).
-  4. Compose via `Eq.trans` in sequence: `hP_n.trans (hP_{n-1}.trans
-     (... hP_1 ...))`.
-  5. If the operation has an optional tail phase (scheduler preemption,
-     optional TCB propagation), case-split with `by_cases` on the
-     guarding condition and discharge the optional branch via an
-     external theorem (e.g. `schedule_preserves_projection`).
-
-**Toolchain considerations (Lean 4.28.0 — AK6F.20b)**: `split` and
-`split_ifs` on `Except.ok`-wrapped match conditions with 4+ nested
-levels do not reliably destructure inside a `by` block — the
-elaborator produces metavariable leaks. The escalation ladder for
-such arms (per the v0.30.6 workstream plan §2.4 risk register):
-
-  1. Manual `rcases hOp : op ... <;> …` with `Except.ok_eq_iff_get?`
-     rewrites that bypass `split`'s non-determinism.
-  2. `Classical.byContradiction` + `decide` on the boolean skeleton
-     obtained by collapsing the match conditions into a single `Prop`.
-  3. Hand-unfolded structural proof using explicit `Except.bind_eq_ok`
-     rewrites (≈100-200 LOC per arm, factored into a dedicated helper
-     file `Operations/<ArmName>ProjHelpers.lean`).
-
-Callers invoking the closure-form theorems today discharge `hProjEq`
-with the recipe above; the interface is stable across the toolchain
-workarounds, so substantive discharge lands as future commits without
-touching the call sites. The AN6-A.2..A.7 follow-up workstream (per
-WS-AN AN6-F; historical record in CHANGELOG.md) retires the
-closure form arm-by-arm, replacing each with the recipe above, once the
-Lean toolchain ergonomics stabilise.
+Each retirement carries an `example` deriving the closure form's shape from the
+step-stated theorem.
 -/
 
 /-! ### WS-F3/K-F5: Capability CRUD and Lifecycle NI proofs — all completed
@@ -5339,98 +5295,8 @@ theorem serviceQueryStaged_answer_lowEquivalent
       subst hA
       exact .inr ⟨r₁.sid.val.toUInt64, rfl, rfl⟩
 
-/-- AK6-F.18: `suspendThread` preservation. Closure form; this is the
-    HARDEST per-op preservation theorem (9 sequential phases). Substantive
-    discharge for a caller:
-    - **G1 lookup**: none/non-TCB ⇒ error path, trivial.
-    - **G2 PIP revert** (`revertPriorityInheritance`): walks blocking
-      chain updating `pipBoost` on each visited TCB. Preserves projection
-      under `hChainHigh` (∀ t ∈ blockingChain st tid, t is high). Proven
-      by induction on `blockingChain st tid`.
-    - **G3 `cancelIpcBlocking`**: the victim-TCB writes are covered by the
-      high-victim OBJECT gate (`projectKernelObject` does NOT strip
-      `ipcState` — the audit-corrected sketch: a high victim's whole object
-      is elided, which is what covers its field rewrites). The
-      **endpoint-queue splice** rewrites the victim's queue-NEIGHBOUR TCBs'
-      `queuePrev`/`queueNext`, and queue-link fields survive projection; WS-SX
-      SX24 closes it from the state invariant that carries the label
-      uniformity across every entry (`endpointQueueLabelsAgree`: each link of
-      a thread names a thread of its label, each queue end one of its
-      endpoint's), so a hidden victim's neighbours are hidden and the endpoint
-      object is too (`endpointObjectHigh_of_admittedThreadHigh`).  The SM6.E
-      cancellation-NI module discharges the teardown on every arm
-      (`cancelIpcBlocking_preserves_projection_high`).
-    - **G4 re-lookup**: no state change.
-    - **G5 the donation arm** (`cancelDonationArmOnCore`, WS-RC R5.A
-      split): dispatches on `schedContextBinding`:
-      `.unbound` → identity (no projection obligation);
-      `.bound _` / `.donated _ _` → the in-place unbind
-      (`cancelBoundDonationOnCore` / `cancelDonatedDonationOnCore`) of the
-      high victim's context, discharged by the caller as G3 is.
-    - **G6 `removeRunnable`**: `removeRunnable_preserves_projection`
-      at thread-high tid.
-    - **G7 `clearPendingState`**: `storeObject` at high TCB; `projectKernelObject`
-      already strips `pendingMessage` and `timedOut` (AK6-G).
-    - **G8 set `.Inactive`**: `storeObject_preserves_projection` at high TCB.
-    - **G9 conditional schedule**: `schedule_preserves_projection` via
-      `hSchedProj` closure (external call).
-    Typical discharge: ≈100 LOC. -/
-theorem suspendThread_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st st' : SystemState) (vtid : SeLe4n.ValidThreadId)
-    (hProjEq :
-        ∀ stFinal,
-          SeLe4n.Kernel.Lifecycle.Suspend.suspendThread st vtid = .ok stFinal →
-          projectState ctx observer stFinal = projectState ctx observer st)
-    (hStep : SeLe4n.Kernel.Lifecycle.Suspend.suspendThread st vtid = .ok st') :
-    projectState ctx observer st' = projectState ctx observer st :=
-  hProjEq st' hStep
-
-/-- AK6-F.19 frame lemma (substantive): `objects.insert tid.toObjId newTcb`
-    at a high tid.toObjId preserves projection. Used by caller to discharge
-    the `hProjEq` closure supplied to `resumeThread_preserves_projection`. -/
-theorem resumeThread_frame_insert
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (tid : SeLe4n.ThreadId) (newObj : KernelObject)
-    (hTidObjHigh : objectObservable ctx observer tid.toObjId = false)
-    (hObjInv : st.objects.invExt) :
-    projectState ctx observer
-      { st with objects := st.objects.insert tid.toObjId newObj } =
-    projectState ctx observer st :=
-  objects_insert_preserves_projection_high ctx observer st tid.toObjId newObj
-    hTidObjHigh hObjInv
-
-/-- AK6-F.19: `resumeThread` preservation. Closure-form theorem that
-    takes `hProjEq` — the post-op projection equality. Callers can
-    substantively discharge `hProjEq` in ≈25 LOC using the three
-    exposed frame lemmas:
-    - `resumeThread_frame_insert` (the H3 objects.insert at high tid.toObjId),
-    - `resumeThread_frame_ensureRunnable` (the H4 ensureRunnable at thread-high tid),
-    - `schedule_preserves_projection` (the optional H5 preemption).
-
-    The closure form is retained at the top level because Lean 4.28.0's
-    `split`/`split_ifs`/`generalize` on the deeply-nested
-    `match`-based `needsReschedule` Bool (itself built from two nested
-    matches over `scheduler.current` and `st.objects[curTid.toObjId]?`)
-    does not reliably destructure inside an `Except.ok` hypothesis,
-    producing metavariable leaks (unresolved-hole style placeholders
-    visible in the generalize output). The frame lemmas above cover
-    every non-trivial phase; the closure form exposes exactly what a
-    caller must prove to connect them. -/
-theorem resumeThread_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (st st' : SystemState) (vtid : SeLe4n.ValidThreadId)
-    (hProjEq :
-        ∀ stFinal,
-          SeLe4n.Kernel.Lifecycle.Suspend.resumeThread st vtid = .ok stFinal →
-          projectState ctx observer stFinal = projectState ctx observer st)
-    (hStep : SeLe4n.Kernel.Lifecycle.Suspend.resumeThread st vtid = .ok st') :
-    projectState ctx observer st' = projectState ctx observer st :=
-  hProjEq st' hStep
-
-
 -- ============================================================================
--- AK6-F.14: schedContextBind preservation (closure form + frame lemmas)
+-- AK6-F.14, F.18, F.19: the bind, the suspend and the resume
 -- ============================================================================
 
 /- AK6-F.14's `schedContextBind_preserves_projection` is proven, not a closure:
@@ -5438,11 +5304,11 @@ it lives beside the bind's per-core frame in
 `InformationFlow/PerCoreSchedulerNonInterference.lean`, which this module sits
 below. -/
 
-
--- ============================================================================
--- AK6-F.19: resumeThread preservation (closure form, with substantive
--- frame lemmas pre-proven for caller use)
--- ============================================================================
+/- AK6-F.18/F.19: the suspend and the resume are stated over the operations the
+`.tcbSuspend` and `.tcbResume` arms call (`suspendThreadOnCore_preserves_projection`,
+`restartThreadOnCore_preserves_projection`) in
+`InformationFlow/SuspendResumeNonInterference.lean` (WS-SX SX52), which this
+module sits below. -/
 
 /-- **A thread space slot's copy is invisible to an observer the thread is
 hidden from**: the slot's delete is the slot delete at that thread

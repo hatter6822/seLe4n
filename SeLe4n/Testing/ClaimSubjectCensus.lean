@@ -399,7 +399,6 @@ def otherStatementsUnstated : List (Name × String) := [
   (``SeLe4n.Kernel.composedNI_withSwitchDomain, "(d)"),
   (``SeLe4n.Kernel.composedNI_two_steps, "(d)"),
   (``SeLe4n.Kernel.endpointObjectHigh_of_admittedReceiverHigh, "(d)"),
-  (``SeLe4n.Kernel.resumeThread_frame_insert, "(d)"),
   (``SeLe4n.Kernel.bindTail_lowEquivalent_pair, "(d)"),
   (``SeLe4n.Kernel.endpointAdmissionUniform, "(d)"),
   (``SeLe4n.Kernel.endpointAdmissionRefusesMixedLabels, "(d)"),

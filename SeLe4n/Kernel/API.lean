@@ -10763,9 +10763,8 @@ theorem dispatchWithCapChecked_layer2_decode_pure
 
     **Closure status (v0.29.12, post-audit classification):** `hArmProj`
     remains externally-supplied, BUT every cap-only arm now has a NAMED
-    per-op preservation theorem in `InformationFlow/Invariant/Operations.lean`
-    that the caller can directly reference. The 14 arms fall into THREE
-    substantiveness tiers:
+    per-op preservation theorem that the caller can directly reference. The
+    14 arms fall into THREE substantiveness tiers:
 
     **Fully substantive (6/14)** — proof uses only observability
     hypotheses, store invariants and pre-proven frame lemmas; NO abstract
@@ -10804,7 +10803,7 @@ theorem dispatchWithCapChecked_layer2_decode_pure
       SM8.B; same reroute), through the shared
       `applyPriorityChangeOnCore_preserves_projection`.
 
-    **Substantive over the live arm's step (3/14)** — WS-SX SX52
+    **Substantive over the live arm's step (5/14)** — WS-SX SX52
     (`InformationFlow/OperationLiftNonInterference.lean`):
     - `.vspaceUnmap` → `vspaceUnmapFrameCap_preserves_projection`, at a hidden
       CNode holding the frame capability and a hidden root for the page it
@@ -10814,31 +10813,21 @@ theorem dispatchWithCapChecked_layer2_decode_pure
       through the step-stated `schedContextUnbind_preserves_projection` (AK6F.15).
     - `.schedContextConfigure` → `schedControlConfigure_preserves_projection`,
       through the step-stated `schedContextConfigure_preserves_projection` (AK6F.13).
+    The thread arms, at a hidden target with the context its reply frame
+    heads, the executing core's scheduling point hidden, and the entry's
+    queue, notification and binding labels in agreement
+    (`InformationFlow/SuspendResumeNonInterference.lean`):
+    - `.tcbSuspend` → `suspendThreadOnCore_preserves_projection` (AK6F.18):
+      the IPC cancel with the head cut, the inheritance revert, the
+      deschedule, the state writes, the release removal, the yield-link
+      cancel and the scheduling point.
+    - `.tcbResume` → `restartThreadOnCore_preserves_projection` (AK6F.19):
+      the fault retire and the resume, after the suspend for a thread blocked
+      in an IPC.
 
-    **Closure-form (3/14)** — theorem takes `hProjEq` abstract closure;
-    body is `hProjEq st' hStep`. NOT tautological for callers — each has
-    DOCUMENTED FRAME LEMMAS letting a caller discharge `hProjEq` in
-    ≈25-60 LOC using substantively-proven building blocks. Listed here
-    WITH their discharge recipes:
-    - `.tcbSuspend` → `suspendThread_preserves_projection` (AK6F.18);
-      hardest discharge (9 phases): `storeObject_preserves_projection` × 3 +
-      `removeRunnable_preserves_projection` + `cancelDonation_preserves_projection`
-      + `schedule_preserves_projection` (via `hSchedProj`).
-    - `.tcbResume` → `resumeThread_preserves_projection` (AK6F.19);
-      discharge via `resumeThread_frame_insert` + `resumeThread_frame_ensureRunnable`
-      + `schedule_preserves_projection` (via `hSchedProj`).
-
-    Plus helper: `cancelDonation_preserves_projection` (AK6F.17) — closure
-    form, 3-arm discharge (`.unbound` trivial, `.bound` via
-    `objects_insert_preserves_projection_high`, `.donated` via
-    `returnDonatedSchedContext` preservation).
-
-    Substantive closure of the 3 closure-form theorems is estimated at
-    ≈300 LOC aggregate, tracked as continuation work AK6F.20b. Lean
-    4.28.0's `split`/`split_ifs` interaction with `Except.ok` on
-    deeply-nested `match`-based Bool conditions currently prevents clean destructuring; the frame lemmas above are
-    the building blocks that a future patch will compose once a stable
-    destructuring idiom is available.
+    No arm's theorem is a closure form: the last two
+    (`suspendThread_preserves_projection`, `resumeThread_preserves_projection`)
+    are retired.
 
     **Per-arm discharge table** (for callers constructing `hArmProj`):
 
@@ -10854,7 +10843,7 @@ theorem dispatchWithCapChecked_layer2_decode_pure
     | `.tcbSetIPCBuffer` | **`setIPCBufferOp_preserves_projection`** (Operations.lean — AK6-F.2b, v0.29.10) |
     | `.tcbSetPriority/SetMCPriority` | `objects_insert_preserves_projection_high` at non-observable TCB/SC — uses the universal direct-insert frame lemma (Operations.lean — AK6-F Step A, v0.29.10) |
     | `.tcbSetAffinity` | **`setThreadCpuAffinityOnCore_preserves_projection`** (Operations.lean — WS-SM SM8.B, review round 42) at non-observable target — the **live** wrapper, which round 37 rerouted this arm to; the boot-core `setThreadCpuAffinityOp_preserves_projection` (SM5.H.4) is its `bootCoreId` instance, reachable through `setThreadCpuAffinityOp_eq_onCore_state` but not needed here.  The affinity write is `cpuAffinity`-erased (invisible); the run-queue migration's write, at the executing core rather than a pinned boot core, preserves the filtered `projectRunnable` for a high thread (`migrateRunQueueOnAffinityChange_preserves_projection`); the replenishment migration is invisible when the target's bound context is non-observable (`migrateSchedContextReplenishment_preserves_projection`; the projection keeps each context's release core, WS-ZA ZA6.30). |
-    | `.tcbSuspend/Resume` | `storeObject_preserves_projection` at non-observable TCB target; the review-round retire prefix is `applyFaultRestart`, a register + `pendingFault` write on the same target |
+    | `.tcbSuspend/Resume` | **`suspendThreadOnCore_preserves_projection`** / **`restartThreadOnCore_preserves_projection`** (SuspendResumeNonInterference.lean), at a hidden target; the resume's fault retire is a register and `pendingFault` write on the same target |
 
     **New AK6-F building blocks in v0.29.10:**
     - `objects_insert_preserves_projection_high` — universal direct-insert

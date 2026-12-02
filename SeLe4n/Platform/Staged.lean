@@ -615,8 +615,8 @@ import SeLe4n.Kernel.IPC.CrossCore.EndpointReplyNI
 -- the ∀-core replenish-queue / migration projection frames.  Every SM6.E-new state
 -- effect (placement deschedule, exact link-core purge, replenishment
 -- migration) is discharged substantively; the composites consume the
--- single-core teardown/return projection obligations that the production
--- closure forms (`suspendThread_preserves_projection` G3/G5) document.
+-- single-core teardown/return projection obligations, which the suspend's
+-- step-stated theorem (`suspendThreadOnCore_preserves_projection`) discharges.
 import SeLe4n.Kernel.IPC.CrossCore.CancellationNI
 -- WS-RR RR2.6 / RR2.11: the two live cross-core dispatch chains preserve
 -- `ipcInvariantFull` — `endpointCallCrossCoreDispatch` (WithCaps → SchedContext
@@ -695,6 +695,9 @@ import SeLe4n.Kernel.InformationFlow.CapabilityArmNonInterference
 -- WS-SX SX52: dispatch arms lifted from an inner or pre-SMP operation's
 -- projection theorem to the operation the arm calls.
 import SeLe4n.Kernel.InformationFlow.OperationLiftNonInterference
+-- WS-SX SX52: the suspend and the restart, over the operations the
+-- `.tcbSuspend` and `.tcbResume` arms call.
+import SeLe4n.Kernel.InformationFlow.SuspendResumeNonInterference
 -- WS-SX SX9.1: two runs, one write: the pair lemmas for the notification
 -- lend's five writes (`rewriteObject_lowEquivalent_pair` and its siblings).
 import SeLe4n.Kernel.InformationFlow.LowEquivalencePairs
