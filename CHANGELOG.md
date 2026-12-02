@@ -1,3 +1,43 @@
+## v0.37.92 — The call arm's projection over its operation (WS-SX SX52, part 9)
+
+The ninth part of SX52 (D78, D80). The `.call` arm now has a projection
+theorem over its operation: the checked cross-core call, then the woken
+receiver's staged delivery, at a hidden caller. Arms with a step-stated
+projection theorem: 31 of 46.
+
+- **The leg.** `endpointCallOnCore_preserves_projection` covers the three
+  paths of the per-core call: the linking rendezvous
+  (`endpointCallOnCore_call_path_NI`), the non-linking one (the receiver's
+  receive completed and woken, the caller left `Inactive`), and the block
+  (the caller enqueued on the send queue, its state written, removed from
+  the executing core, its send capability recorded).
+- **The labels, derived.** The call gate is two-way, so the endpoint carries
+  the caller's label and is hidden through `endpointObjectCoherence`. Under
+  `endpointQueueLabelsAgree`, a state invariant the kernel carries, the
+  receive queue's head, its successor and the send queue's tail carry the
+  endpoint's label, so they are hidden too. None of them is a premise.
+- **The transfer.** `endpointCallWithCapsOnCore_preserves_projection` runs
+  `receiveTransferCaps_preserves_projection` at the state the leg leaves. Its
+  CNodes are the pre-state's, since the leg is a kind-preserving write. The
+  transfer's CNodes are taken hidden (`capTransferHidden`, the hidden-target
+  kind SX53.5 derives, D81).
+- **The donation.** `endpointCallCrossCoreDispatch_preserves_projection` lends
+  the caller's own context to the hidden receiver. The context is hidden
+  under equal binding labels, read back across the leg, which keeps every
+  binding. Then the inheritance walk from the receiver.
+- **The gate and the arm.**
+  `endpointCallCrossCoreDispatchChecked_preserves_projection` adds the gate,
+  and `endpointCallCrossCoreDispatchChecked_staged_preserves_projection` the
+  staged delivery, which is outside the projection.
+
+The theorems are in the staged, proof-only module
+`InformationFlow/CallNonInterference.lean` (6 theorems). The security census
+goes from 490 to 493.
+
+No premise found a real flow. `.reply` remains in SX52.1; the plan row records
+what it needs. Every piece has a projection lemma, and four compositions are
+left.
+
 ## v0.37.91 — The receive arm's projection over its operation (WS-SX SX52, part 8)
 
 The eighth part of SX52 (D78, D80). The `.receive` arm now has a projection
