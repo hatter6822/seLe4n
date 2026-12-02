@@ -1,3 +1,40 @@
+## v0.37.86 — Seven dispatch arms' projection over their step (WS-SX SX52, part 3)
+
+The third part of SX52 (D78, D80). The seven arms that SX51 measured with no
+projection theorem now have one, each stated over the operation the arm
+calls. That takes the arms with a step-stated projection theorem from 12 of 46
+to 19.
+
+- **No premise.** `irqHandlerAck_preserves_projection` and
+  `vspaceUnifyInstructionPage_preserves_projection`. The acknowledge writes
+  only the controller's mask word. The unify writes only the instruction-cache
+  views and the maintenance ledger. No view shows any of these.
+- **The page tables.** `pageTableMap_preserves_projection` takes the table and
+  the address space hidden. `pageTableUnmap_preserves_projection` takes the
+  table hidden, and the address space its record names. The detach's ledger
+  and TLB writes are no view's (`performDetachWrites_preserves_projection`).
+- **Capability installs.** `mintReplyCapWithCdt_preserves_projection` takes
+  the destination CNode hidden. `irqControlGet_preserves_projection` and the
+  arm's `irqControlGetFromCap_preserves_projection` also take the line's
+  interrupt node hidden, the node through which the projection shows the
+  line's state.
+- **The declassifying signal.**
+  `notificationSignalDeclassifiedCrossCoreDispatch_lowEquivalent` holds on
+  every core under the ordinary signal's `boundSignalHidden`. The declassifying
+  signal is the ordinary bound-aware signal, then an audit record no view
+  shows, then the donation. `…_preserves_projection` is its boot-core reading.
+- **D81.** The plan records the session lead's ruling. The dispatch and entry
+  theorem will derive each capability-only arm's target hiddenness from a hidden
+  caller and a capability-authority invariant (seL4's `pas_refined`), not
+  from its caller. Measured here: no such invariant exists, the CNode
+  copy, mint and move gates never read the label of the object a capability
+  names, IPC transfer reads no label, and 26 of the 30 capability-only arms run
+  no flow gate. The mechanism awaits the owner's ruling. Until then these
+  theorems take the arms' targets hidden.
+- The theorems live in the new staged module
+  `SeLe4n.Kernel.InformationFlow.CapabilityArmNonInterference`. The nine arm
+  theorems are in the security census, which now holds 478 theorems.
+
 ## v0.37.85 — The notification bind and unbind arms' projection over their step (WS-SX SX52, part 2)
 
 The second part of SX52 (D78, D80). The two notification-binding arms had no
