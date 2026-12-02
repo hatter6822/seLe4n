@@ -522,7 +522,7 @@ open Lean Elab Command Meta
     `full` is the inventory constant's own fully-qualified name, so the
     published label and the namespace are computed from it rather than written
     beside it. -/
-private def censusEntryOf (full : Name) (ids : List String) :
+def censusEntryOf (full : Name) (ids : List String) :
     String × Name × List String :=
   (full.getString!, full.getPrefix, ids)
 
@@ -563,7 +563,7 @@ macro "census_entry_named " x:ident : term =>
     A `String` in `PhaseTheoremEntry.inventories` cannot be dereferenced, so
     the bridge from a published name to the list it names has to be written by
     hand — but each row is now a single token, not a pairing. -/
-private def censusInventories : List (String × Name × List String) :=
+def censusInventories : List (String × Name × List String) :=
   [ census_entry SeLe4n.Kernel.Concurrency.lockSetTheorems
   , census_entry SeLe4n.Kernel.Concurrency.deadlockTheorems
   , census_entry SeLe4n.Kernel.Concurrency.serializabilityTheorems
@@ -631,7 +631,7 @@ run_cmd liftTermElabM censusNamespacesResolve
     (`SeLe4n.Kernel.schedulerInvariantStructural_perCore`).  Matching on the
     final component alone makes `TCB.lock` ambiguous across ten structures, so
     the whole stored suffix has to match. -/
-private def censusNameMatches (want n : Name) : Bool :=
+def censusNameMatches (want n : Name) : Bool :=
   let wc := want.components
   let nc := n.components
   wc.length ≤ nc.length && (nc.drop (nc.length - wc.length)) == wc
@@ -650,7 +650,7 @@ private def censusNameMatches (want n : Name) : Bool :=
     Ambiguity and absence are both hard errors: the census exists to make a
     number trustworthy, and a resolver that picked a winner among candidates
     would defeat that. -/
-private def censusResolve (idx : Std.HashMap String (List Name)) (ns : Name)
+def censusResolve (idx : Std.HashMap String (List Name)) (ns : Name)
     (ident : String) : MetaM (Name × Bool) := do
   let env ← getEnv
   let want := ident.toName
@@ -682,7 +682,7 @@ private def censusResolve (idx : Std.HashMap String (List Name)) (ns : Name)
     | cs  => throwError "propositionality census: '{ident}' is ambiguous ({cs})"
 
 /-- Index every `SeLe4n.*` constant by its final name component. -/
-private def censusIndex : MetaM (Std.HashMap String (List Name)) := do
+def censusIndex : MetaM (Std.HashMap String (List Name)) := do
   let env ← getEnv
   let mut m : Std.HashMap String (List Name) := {}
   for (n, _) in env.constants.toList do

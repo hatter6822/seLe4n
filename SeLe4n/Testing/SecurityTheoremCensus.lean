@@ -110,7 +110,6 @@ def noninterferenceTheorems : List Name := [
   ``SeLe4n.Kernel.cspaceMint_preserves_lowEquivalent,
   ``SeLe4n.Kernel.cutCancelledCallerHead_hidden,
   ``SeLe4n.Kernel.cutThreadReplyFrameOut_preserves_projection,
-  ``SeLe4n.Kernel.decodeSyscallArgs_preserves_lowEquivalent,
   ``SeLe4n.Kernel.descheduleAtPlacement_preserves_projection,
   ``SeLe4n.Kernel.descheduleAtPlacement_preserves_projectionOnCore,
   ``SeLe4n.Kernel.descheduleUnboundHolder_preserves_projection,

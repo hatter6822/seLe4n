@@ -10674,18 +10674,6 @@ theorem syscallEntryChecked_preserves_proofLayerInvariantBundle
 -- WS-J1-D: Non-interference theorems for the syscall decode path
 -- ============================================================================
 
-/-- WS-J1-D: `decodeSyscallArgs` is a pure function over the register file —
-it does not access or modify kernel state. Any two low-equivalent states remain
-low-equivalent regardless of the decode result, because decode operates on the
-register file (a `RegisterFile` value, not part of `SystemState`) and produces
-a `SyscallDecodeResult` without state side-effects. -/
-theorem decodeSyscallArgs_preserves_lowEquivalent
-    (ctx : LabelingContext) (observer : IfObserver)
-    (s₁ s₂ : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂) :
-    lowEquivalent ctx observer s₁ s₂ :=
-  hLow
-
 /-- WS-J1-D: `lookupThreadRegisterContext` is read-only and preserves
 the observer's projection. -/
 theorem lookupThreadRegisterContext_preserves_projection

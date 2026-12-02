@@ -184,6 +184,12 @@ tier1_targets+=(SeLe4n.Testing.SecurityTheoremCensus)
 # the security census: a theorem, listed once, Lean's three axioms at most.
 tier1_targets+=(SeLe4n.Testing.KernelGuaranteeCensus)
 
+# WS-SX SX51: every listed claim states its subject.  Each theorem the security
+# census, the kernel-guarantee census and the SMP inventories list must mention,
+# in its type, the operation or lock its listing or its name says it is about;
+# one that does not is in the census's class ledger, which only shrinks.
+tier1_targets+=(SeLe4n.Testing.ClaimSubjectCensus)
+
 run_check "BUILD" lake build "${tier1_targets[@]}"
 
 # WS-RR RR5.16: the archive a kernel image links must define every Lean kernel

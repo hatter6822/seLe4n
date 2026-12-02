@@ -536,7 +536,7 @@ over the classifiable theorems outside the census modules, the frozen stack
 included: a copy inside the frozen stack, or of a frozen-stack theorem, is kept
 (the frozen stack is not dead code, WS-FZ) only while the exemption file names
 it with its reason, and so is a copy outside it that a row of the plan is to
-restate (WS-SX SX51, D78). -/
+restate (WS-SX SX53, D78). -/
 
 /-- A theorem's type with its universe parameters renamed `u0`, `u1`, ... by
 position. -/
