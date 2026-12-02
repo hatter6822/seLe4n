@@ -1,3 +1,50 @@
+## v0.37.91 — The receive arm's projection over its operation (WS-SX SX52, part 8)
+
+The eighth part of SX52 (D78, D80). The `.receive` arm now has a projection
+theorem over its operation: the busy reply's holder cancelled, then the
+resolved receive (`receiveResolvedArm`), at a hidden receiver the endpoint
+admitted. Arms with a step-stated projection theorem: 30 of 46.
+
+- **The cancel.** `cancelRecvBusyReply_preserves_projection`: the holder a
+  receive cancels is one the receiver flows to (`recvBusyReplyHolderCode_flows`),
+  so it is hidden with the receiver. Its cancel
+  (`cancelReplyHolder_preserves_projection`) is the suspend's IPC teardown and
+  inheritance revert, then the `Inactive` write in the holder's slot.
+- **The bound notification.** `completeSignalArm_preserves_projection`: the
+  checked wait runs at a notification carrying the receiver's label
+  (`notificationWaitCrossCoreDispatchChecked_preserves_projection`, over the
+  per-core wait). Then the badge register, and the lend or return of the
+  notification's context, which carries the notification's label under equal
+  binding labels.
+- **The rendezvous.** seL4-MCS's return of the receiver's lent context
+  (`receiveReturnSchedContext_preserves_projection`), the per-core leg with its
+  capability transfer (`endpointReceiveDualWithCapsOnCore_preserves_projection`),
+  the hand-off (`applyReceiveRendezvousHandoff_preserves_projection`) and the
+  staged message. The call donation lends the dequeued sender's own context,
+  hidden under equal binding labels (`callDonationSchedContext?_hidden`).
+- **The arm.** `receiveResolvedArm_preserves_projection` covers the three
+  cases (completed notification, non-blocking miss, rendezvous), and
+  `receiveResolvedArm_afterBusyReplyCancel_preserves_projection` composes it with the
+  cancel. The equal binding labels are carried across the cancel and the
+  return by `LendersStep`, and the object index across the return
+  (`receiveReturnSchedContext_objectIndexSet`, `_objectIndexSetComplete`).
+
+Premises are read at the states the steps run from, as
+`ReceiveLendersPremises` reads them. `receiveLegHidden`, at the leg's state,
+takes the send queue's head and its successor, the receive queue's tail, and
+the transfer's CNodes (`capTransferHidden`) hidden. The transfer writes
+CNodes with no flow gate of its own, the hidden-target kind SX53.5 derives
+(D81). The object index is taken at the cancelled state.
+
+The theorems are in the staged, proof-only module
+`InformationFlow/ReceiveNonInterference.lean` (28 theorems, 2 definitions).
+The security census goes from 487 to 490.
+
+No premise found a real flow: the receive and wait gates are two-way, so the
+endpoint, the notification and the contexts they lend carry the receiver's
+label. `.call` and `.reply` remain in SX52.1; the plan row records what each
+needs.
+
 ## v0.37.90 — The finalising delete's projection over its operation (WS-SX SX52, part 7)
 
 The seventh part of SX52 (D78, D80). The finalising delete
