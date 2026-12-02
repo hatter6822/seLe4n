@@ -1,3 +1,31 @@
+## v0.37.84 — The priority arms' projection over their step (WS-SX SX52, part 1)
+
+The first part of SX52 (D78, D80): the two priority arms' projection theorems
+no longer take the projection of the reschedule they may run as a premise.
+
+- **The reschedule discharged.** `setPriorityOnCore_preserves_projection` and
+  `setMCPriorityOnCore_preserves_projection` took `hReschedProj`, the
+  projection of every `handleRescheduleSgiOnCore` step, from the caller.
+  They now take what that step reads, hidden: the executing core's scheduling
+  point (`schedulingPointHidden`: its run queue, its current thread and its
+  idle thread, with the store's table invariant) and the run queues' agreement
+  with the links (`runQueueRefined`). The priority write, the re-bucket, the
+  key hook and the inheritance re-walk keep every core's run-queue membership
+  and `current` slot, so the scheduling point is as hidden after them as
+  before (`schedulingPointHidden_of_frame`,
+  `repropagateFromWaiter_mem_runQueueOnCore`,
+  `repropagateFromWaiter_currentOnCore`).
+- **The shared effect.** `applyPriorityChangeOnCore_preserves_projection` is
+  the priority ops' shared write, re-bucket, re-walk and preemption seam, over
+  its step; both arms' theorems go through it.
+- **The seam on every core.** `priorityRescheduleOnCore_lowEquivalent`
+  replaces `priorityRescheduleOnCore_preserves_projection`: the seam leaves
+  every core's view unchanged when the executing core's scheduling point is
+  hidden. Its boot-core reading is the projection.
+- The theorems live in the new staged module
+  `SeLe4n.Kernel.InformationFlow.PriorityNonInterference`, above the per-core
+  scheduler steps they use, and are in the security census.
+
 ## v0.37.83 — Every listed claim states its subject, gated (WS-SX SX51)
 
 SX50 found theorems named for an operation or a lock whose statement never

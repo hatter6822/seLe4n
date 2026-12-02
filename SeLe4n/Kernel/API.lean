@@ -10791,19 +10791,19 @@ theorem dispatchWithCapChecked_layer2_decode_pure
     - `.vspaceMap` → `vspaceMapPageCheckedWithFlushFromState_preserves_projection`
     - `.vspaceUnmap` → `vspaceUnmapPageWithFlush_preserves_projection`
 
-    **Hybrid substantive + legitimate closure (2/14)** — proof body
-    uses frame lemmas for most phases but takes ONE closure over an
-    external call (the schedule) whose preservation depends on
-    invariants varying per caller:
+    **Substantive over the step, scheduling point hidden (2/14)** — the
+    priority arms' theorems (`InformationFlow/PriorityNonInterference.lean`,
+    WS-SX SX52) discharge the optional local preemption from the executing
+    core's scheduling point, hidden (`schedulingPointHidden`), with the run
+    queues refined; the priority write, the re-bucket and the inheritance
+    re-walk keep that point's queue membership and `current` slot:
     - `.tcbSetPriority` → `setPriorityOnCore_preserves_projection` (WS-SM SM8.B;
       the arm was rerouted off the boot-pinned `setPriorityOp` in PR #861 review
       round 12, and `setPriorityOp_preserves_projection` (v0.29.10) remains the
-      statement for the pre-SMP operation) body uses
-      `updatePrioritySource_preserves_projection` +
-      `migrateRunQueueBucketOnCore_preserves_projection`; takes `hReschedProj`
-      for the optional local preemption branch.
+      statement for the pre-SMP operation).
     - `.tcbSetMCPriority` → `setMCPriorityOnCore_preserves_projection` (WS-SM
-      SM8.B; same reroute) mirror structure to setPriorityOnCore.
+      SM8.B; same reroute), through the shared
+      `applyPriorityChangeOnCore_preserves_projection`.
 
     **Closure-form (5/14)** — theorem takes `hProjEq` abstract closure;
     body is `hProjEq st' hStep`. NOT tautological for callers — each has
