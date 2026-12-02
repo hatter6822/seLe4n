@@ -1,3 +1,40 @@
+## v0.37.87 — Six dispatch arms' projection lifted to their operation (WS-SX SX52, part 4)
+
+The fourth part of SX52 (D78, D80). Six of the 14 arms whose projection
+theorem covered only an inner or pre-SMP operation, or two runs, now have one
+over the operation the arm calls. That takes the arms with a step-stated
+projection theorem from 19 of 46 to 25.
+
+- **The CNode copy, mint and move.** `cspaceCopyChecked_preserves_projection`,
+  `cspaceMintChecked_preserves_projection` and
+  `cspaceMoveChecked_preserves_projection` are stated over the checked step
+  the arm runs. Each takes the two CNodes hidden. The gate admits a source
+  below its destination, and the move and an untyped source's set-full write
+  the source. The two-run `cspaceCopyChecked_NI`, `cspaceMintChecked_NI` and
+  `cspaceMoveChecked_NI` are retired; an `example` beside each step form
+  derives the retired statement from it.
+- **The context bind.** `schedContextBindLabelGate_preserves_projection`
+  covers the whole `.schedContextBind` arm under its label gate. The notification
+  branch goes through the new `schedContextBindNotification_preserves_projection`.
+  The gate's label equality hides the notification or the thread with the
+  context.
+- **The context configure and unbind.** `schedControlConfigure_preserves_projection`
+  (the affinity move, then the configure) and
+  `schedContextUnbindAllOnCore_preserves_projection` (the thread unbind, then
+  the notification's and the reply stack's) take the context and its bound
+  thread hidden. They go through `schedContextConfigure_preserves_projection`
+  and `schedContextUnbind_preserves_projection`, now stated over their step.
+  Their closure forms are retired, each implied by the step form, checked by
+  an `example`. The configure's resume tail is invisible on every core
+  (`configureResumeBound_lowEquivalent`).
+
+New staged, proof-only module `InformationFlow/OperationLiftNonInterference.lean`.
+The seven arm-level theorems are in the security census, which goes from 478 to
+482 with the three two-run pairs removed. The eight lifts left (`.vspaceUnmap`,
+`.tcbResume`, `.tcbSuspend`, `.tcbSetSpace`, `.receive`, `.call`, `.reply`,
+`.notificationSignal`) stay in SX52.1. The capability-only arms' premises are
+still hidden targets, pending the owner's ruling on D81.
+
 ## v0.37.86 — Seven dispatch arms' projection over their step (WS-SX SX52, part 3)
 
 The third part of SX52 (D78, D80). The seven arms that SX51 measured with no

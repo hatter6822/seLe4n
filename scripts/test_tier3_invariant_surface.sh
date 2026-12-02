@@ -588,7 +588,7 @@ run_check "INVARIANT" rg -n '^theorem notificationWait_preserves_lowEquivalent($
 run_check "INVARIANT" rg -n '^theorem cspaceInsertSlot_preserves_lowEquivalent($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Invariant/Helpers.lean
 # Enforcement-NI bridge (F-20/Q1: serviceRestartChecked removed):
 run_check "INVARIANT" rg -n '^theorem endpointSendDualChecked_NI($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean
-run_check "INVARIANT" rg -n '^theorem cspaceMintChecked_NI($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean
+run_check "INVARIANT" rg -n '^theorem cspaceMintChecked_preserves_projection($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean
 # Composed NI framework (H-05):
 run_check "INVARIANT" rg -n '^inductive NonInterferenceStep($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean
 run_check "INVARIANT" rg -n '^theorem composedNonInterference_trace($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean

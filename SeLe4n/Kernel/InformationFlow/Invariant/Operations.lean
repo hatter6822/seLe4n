@@ -31,31 +31,27 @@ open SeLe4n.Kernel.Concurrency (bootCoreId)
 
 /-! ### AN6-A.1 (H-07): Shared closure-form proof-sketch recipe
 
-Four capability-only dispatch arms currently ship as *closure-form*
+Two capability-only dispatch arms still ship as *closure-form*
 `_preserves_projection` theorems — the theorem takes `hProjEq : ∀
 stFinal, op = .ok stFinal → projectState stFinal = projectState st` and
 its body is `hProjEq st' hStep`. The closure form provides a *stable
 interface* for callers but requires them to discharge the projection
 preservation themselves using this file's named frame lemmas.
 
-The four closure-form arms, in stabilising-recipe order (the fifth,
-`schedContextBind_preserves_projection` (AK6F.14), is proven outright from the
-bind's per-core frame in `InformationFlow/PerCoreSchedulerNonInterference.lean`):
+`schedContextConfigure_preserves_projection` (AK6F.13) and
+`schedContextUnbind_preserves_projection` (AK6F.15) are stated over their step
+in `InformationFlow/OperationLiftNonInterference.lean` (WS-SX SX52), beside the
+live arms' `schedControlConfigure_preserves_projection` and
+`schedContextUnbindAllOnCore_preserves_projection`; and
+`schedContextBind_preserves_projection` (AK6F.14) is proven outright from the
+bind's per-core frame in `InformationFlow/PerCoreSchedulerNonInterference.lean`.
+The two closure-form arms left, in stabilising-recipe order:
 
-  1. `schedContextConfigure_preserves_projection` (AK6F.13) — baseline
-     recipe: two `storeObject` updates at non-observable target + a
-     single `replenQueue` field change + optional `boundThread` TCB
-     update. Discharge combines `objects_insert_preserves_projection_high`
-     × 2 with `projectState_replenishQueue_eq` + (optional)
-     `schedContextBind_frame_runQueue_rebucket`.
-  2. `tcbResume_preserves_projection` = `resumeThread_preserves_projection`
+  1. `tcbResume_preserves_projection` = `resumeThread_preserves_projection`
      (AK6F.19) — uses the substantive frame lemmas
      `resumeThread_frame_insert` and `resumeThread_frame_ensureRunnable`
      from this file (both proven).
-  3. `schedContextUnbind_preserves_projection` (AK6F.15) — five-phase
-     teardown: `scheduler.current` clear, runQueue remove, SC+TCB
-     updates, replenQueue remove.
-  4. `tcbSuspend_preserves_projection` = `suspendThread_preserves_projection`
+  2. `tcbSuspend_preserves_projection` = `suspendThread_preserves_projection`
      (AK6F.18) — hardest: 9-phase PIP-revert + IPC cleanup + donation
      cancel + TCB-state transition + optional schedule.
 
@@ -149,7 +145,7 @@ with CDT-specific frame lemmas.
   scheduling-transparency design trades off timing side channels against
   auditability.
 
-- **NI-L4** `cspaceMintChecked_NI` takes `badge` as an opaque parameter —
+- **NI-L4** `cspaceMintChecked_preserves_projection` takes `badge` as an opaque parameter —
   any badge value is permitted because badge content is caller-supplied
   (untrusted). The NI theorem does NOT need to hypothesize badge
   well-formedness because `cspaceMintChecked` executes `cspaceMintWithCdt`
@@ -209,54 +205,6 @@ theorem untypedSourceSetFull_preserves_projection (ctx : LabelingContext)
     projectState ctx observer (untypedSourceSetFull st src cap) = projectState ctx observer st :=
   untypedSourceSetFull_of (P := fun s => projectState ctx observer s = projectState ctx observer st)
     rfl fun idx => setCapFreeIndex_preserves_projection ctx observer st src idx hHigh hObjInv
-
--- ============================================================================
--- WS-F3/F-20: Enforcement-NI bridge theorems
--- ============================================================================
-
-/-- WS-F3/F-20: If cspaceMintChecked succeeds, the resulting state transition
-preserves low-equivalence. -/
-theorem cspaceMintChecked_NI
-    (ctx : LabelingContext) (observer : IfObserver)
-    (src dst : CSpaceAddr) (rights : AccessRightSet) (badge : Option SeLe4n.Badge)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hSrcHigh : objectObservable ctx observer src.cnode = false)
-    (hDstHigh : objectObservable ctx observer dst.cnode = false)
-    (hObjInv₁ : s₁.objects.invExt)
-    (hObjInv₂ : s₂.objects.invExt)
-    (hStep₁ : cspaceMintChecked ctx src dst rights badge s₁ = .ok ((), s₁'))
-    (hStep₂ : cspaceMintChecked ctx src dst rights badge s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  have hFlow₁ : securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) = true := by
-    cases h : securityFlowsTo (ctx.objectLabelOf src.cnode) (ctx.objectLabelOf dst.cnode) with
-    | false =>
-      have := cspaceMintChecked_flowDenied ctx src dst rights badge s₁ h
-      rw [this] at hStep₁; simp at hStep₁
-    | true => rfl
-  rw [cspaceMintChecked_eq_cspaceMintWithCdt_when_allowed ctx src dst rights badge s₁ hFlow₁] at hStep₁
-  rw [cspaceMintChecked_eq_cspaceMintWithCdt_when_allowed ctx src dst rights badge s₂ hFlow₁] at hStep₂
-  -- WS-ZA ZA5.4: the mint, its edge, and the source set full when it names an
-  -- untyped — each at a non-observable CNode or the tree alone.
-  obtain ⟨parent₁, m₁, hMint₁, hL₁, -, rfl⟩ := cspaceMintWithCdt_ok_decompose hStep₁
-  obtain ⟨parent₂, m₂, hMint₂, hL₂, -, rfl⟩ := cspaceMintWithCdt_ok_decompose hStep₂
-  have hMintLow := cspaceMint_preserves_lowEquivalent ctx observer src dst rights badge
-    s₁ s₂ m₁ m₂ hLow hSrcHigh hDstHigh hObjInv₁ hObjInv₂ hMint₁ hMint₂
-  have hInvOf : ∀ s s' : SystemState, s.objects.invExt →
-      cspaceMint src dst rights badge s = .ok ((), s') → s'.objects.invExt := by
-    intro s s' hI h
-    obtain ⟨_, _, _, hIns, -⟩ := cspaceMint_ok_decompose src dst rights badge s s' h
-    exact cspaceInsertSlot_preserves_objects_invExt s s' dst _ hI hIns
-  have hTail : ∀ (s : SystemState) (p : Capability), s.objects.invExt →
-      projectState ctx observer (untypedSourceSetFull (s.cdtAddChild src dst .mint) src p) =
-        projectState ctx observer s := by
-    intro s p hI
-    rw [untypedSourceSetFull_preserves_projection ctx observer _ src p hSrcHigh
-      ((SystemState.cdtAddChild_agreeObjects hI src dst .mint).2),
-      projectState_cdtAddChild ctx observer _ _ _ _ hI]
-  unfold lowEquivalent at hMintLow ⊢
-  rw [hTail _ _ (hInvOf _ _ hObjInv₁ hMint₁), hTail _ _ (hInvOf _ _ hObjInv₂ hMint₂)]
-  exact hMintLow
 
 -- ============================================================================
 -- WS-H8/H-07: Enforcement-NI bridge theorems for new wrappers
@@ -401,40 +349,6 @@ theorem notificationWaitChecked_NI
     (notificationObjectHigh_of_admittedThreadHigh ctx observer notificationId waiter hGate
       hWaiterHigh)
     hWaiterHigh hWaiterObjHigh hTailHigh₁ hTailHigh₂ hObjInv₁ hObjInv₂ hStep₁ hStep₂
-
-/-- R5-A/M-01: cspaceCopyChecked NI — projection-based (internalized).
-Replaces the prior hypothesis-accepting version. -/
-theorem cspaceCopyChecked_NI
-    (ctx : LabelingContext) (observer : IfObserver)
-    (src dst : CSpaceAddr) (mask : AccessRightSet)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hProjection : ∀ t t', cspaceCopy src dst mask t = .ok ((), t') →
-        projectState ctx observer t' = projectState ctx observer t)
-    (hStep₁ : cspaceCopyChecked ctx src dst mask s₁ = .ok ((), s₁'))
-    (hStep₂ : cspaceCopyChecked ctx src dst mask s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  have hFlow := enforcementSoundness_cspaceCopyChecked ctx src dst mask s₁ s₁' hStep₁
-  rw [cspaceCopyChecked_eq_cspaceCopy_when_allowed ctx src dst mask s₁ hFlow] at hStep₁
-  rw [cspaceCopyChecked_eq_cspaceCopy_when_allowed ctx src dst mask s₂ hFlow] at hStep₂
-  unfold lowEquivalent; rw [hProjection s₁ s₁' hStep₁, hProjection s₂ s₂' hStep₂]; exact hLow
-
-/-- R5-A/M-01: cspaceMoveChecked NI — projection-based (internalized).
-Replaces the prior hypothesis-accepting version. -/
-theorem cspaceMoveChecked_NI
-    (ctx : LabelingContext) (observer : IfObserver)
-    (src dst : CSpaceAddr)
-    (s₁ s₂ s₁' s₂' : SystemState)
-    (hLow : lowEquivalent ctx observer s₁ s₂)
-    (hProjection : ∀ t t', cspaceMove src dst t = .ok ((), t') →
-        projectState ctx observer t' = projectState ctx observer t)
-    (hStep₁ : cspaceMoveChecked ctx src dst s₁ = .ok ((), s₁'))
-    (hStep₂ : cspaceMoveChecked ctx src dst s₂ = .ok ((), s₂')) :
-    lowEquivalent ctx observer s₁' s₂' := by
-  have hFlow := enforcementSoundness_cspaceMoveChecked ctx src dst s₁ s₁' hStep₁
-  rw [cspaceMoveChecked_eq_cspaceMove_when_allowed ctx src dst s₁ hFlow] at hStep₁
-  rw [cspaceMoveChecked_eq_cspaceMove_when_allowed ctx src dst s₂ hFlow] at hStep₂
-  unfold lowEquivalent; rw [hProjection s₁ s₁' hStep₁, hProjection s₂ s₂' hStep₂]; exact hLow
 
 -- ============================================================================
 -- WS-H9: Scheduler NI proofs (Part A)
@@ -1361,6 +1275,120 @@ theorem cspaceMove_preserves_lowEquivalent
   unfold lowEquivalent; rw [
     cspaceMove_preserves_projection ctx observer src dst s₁ s₁' hSrcHigh hDstHigh hObjInv₁ hStep₁,
     cspaceMove_preserves_projection ctx observer src dst s₂ s₂' hSrcHigh hDstHigh hObjInv₂ hStep₂]
+  exact hLow
+
+-- ============================================================================
+-- WS-SX SX52: the checked CNode copy, mint and move over their step
+-- ============================================================================
+
+/-- **`.cspaceCopy` preserves the projection, over the checked copy the arm
+calls.**  An admitted copy runs `cspaceCopy`
+(`cspaceCopyChecked_eq_cspaceCopy_when_allowed`), whose writes are the
+destination slot, the derivation tree and, for an untyped source, the source
+slot. -/
+theorem cspaceCopyChecked_preserves_projection
+    (ctx : LabelingContext) (observer : IfObserver)
+    (src dst : CSpaceAddr) (mask : AccessRightSet) (st st' : SystemState)
+    (hSrcHigh : objectObservable ctx observer src.cnode = false)
+    (hDstHigh : objectObservable ctx observer dst.cnode = false)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceCopyChecked ctx src dst mask st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  rw [cspaceCopyChecked_eq_cspaceCopy_when_allowed ctx src dst mask st
+    (enforcementSoundness_cspaceCopyChecked ctx src dst mask st st' hStep)] at hStep
+  exact cspaceCopy_preserves_projection ctx observer src dst mask st st' hSrcHigh hDstHigh
+    hObjInv hStep
+
+/-- The retired two-run `cspaceCopyChecked_NI` follows from the step form, with
+its closure premise discharged. -/
+example (ctx : LabelingContext) (observer : IfObserver)
+    (src dst : CSpaceAddr) (mask : AccessRightSet) (s₁ s₂ s₁' s₂' : SystemState)
+    (hLow : lowEquivalent ctx observer s₁ s₂)
+    (hSrcHigh : objectObservable ctx observer src.cnode = false)
+    (hDstHigh : objectObservable ctx observer dst.cnode = false)
+    (hObjInv₁ : s₁.objects.invExt) (hObjInv₂ : s₂.objects.invExt)
+    (hStep₁ : cspaceCopyChecked ctx src dst mask s₁ = .ok ((), s₁'))
+    (hStep₂ : cspaceCopyChecked ctx src dst mask s₂ = .ok ((), s₂')) :
+    lowEquivalent ctx observer s₁' s₂' := by
+  unfold lowEquivalent
+  rw [cspaceCopyChecked_preserves_projection ctx observer src dst mask s₁ s₁' hSrcHigh hDstHigh
+      hObjInv₁ hStep₁,
+    cspaceCopyChecked_preserves_projection ctx observer src dst mask s₂ s₂' hSrcHigh hDstHigh
+      hObjInv₂ hStep₂]
+  exact hLow
+
+/-- **`.cspaceMove` preserves the projection, over the checked move the arm
+calls.**  An admitted move runs `cspaceMove`, which writes the two slots and
+the derivation tree. -/
+theorem cspaceMoveChecked_preserves_projection
+    (ctx : LabelingContext) (observer : IfObserver)
+    (src dst : CSpaceAddr) (st st' : SystemState)
+    (hSrcHigh : objectObservable ctx observer src.cnode = false)
+    (hDstHigh : objectObservable ctx observer dst.cnode = false)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceMoveChecked ctx src dst st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  rw [cspaceMoveChecked_eq_cspaceMove_when_allowed ctx src dst st
+    (enforcementSoundness_cspaceMoveChecked ctx src dst st st' hStep)] at hStep
+  exact cspaceMove_preserves_projection ctx observer src dst st st' hSrcHigh hDstHigh hObjInv hStep
+
+/-- The retired two-run `cspaceMoveChecked_NI` follows from the step form, with
+its closure premise discharged. -/
+example (ctx : LabelingContext) (observer : IfObserver)
+    (src dst : CSpaceAddr) (s₁ s₂ s₁' s₂' : SystemState)
+    (hLow : lowEquivalent ctx observer s₁ s₂)
+    (hSrcHigh : objectObservable ctx observer src.cnode = false)
+    (hDstHigh : objectObservable ctx observer dst.cnode = false)
+    (hObjInv₁ : s₁.objects.invExt) (hObjInv₂ : s₂.objects.invExt)
+    (hStep₁ : cspaceMoveChecked ctx src dst s₁ = .ok ((), s₁'))
+    (hStep₂ : cspaceMoveChecked ctx src dst s₂ = .ok ((), s₂')) :
+    lowEquivalent ctx observer s₁' s₂' := by
+  unfold lowEquivalent
+  rw [cspaceMoveChecked_preserves_projection ctx observer src dst s₁ s₁' hSrcHigh hDstHigh
+      hObjInv₁ hStep₁,
+    cspaceMoveChecked_preserves_projection ctx observer src dst s₂ s₂' hSrcHigh hDstHigh
+      hObjInv₂ hStep₂]
+  exact hLow
+
+/-- **`.cspaceMint` preserves the projection, over the checked mint the arm
+calls.**  An admitted mint runs `cspaceMintWithCdt`: the minted slot at the
+destination, the derivation edge, and the source set full when it names an
+untyped. -/
+theorem cspaceMintChecked_preserves_projection
+    (ctx : LabelingContext) (observer : IfObserver)
+    (src dst : CSpaceAddr) (rights : AccessRightSet) (badge : Option SeLe4n.Badge)
+    (st st' : SystemState)
+    (hSrcHigh : objectObservable ctx observer src.cnode = false)
+    (hDstHigh : objectObservable ctx observer dst.cnode = false)
+    (hObjInv : st.objects.invExt)
+    (hStep : cspaceMintChecked ctx src dst rights badge st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  rw [cspaceMintChecked_eq_cspaceMintWithCdt_when_allowed ctx src dst rights badge st
+    (enforcementSoundness_cspaceMintChecked ctx src dst rights badge st st' hStep)] at hStep
+  obtain ⟨parent, st1, hMint, -, -, rfl⟩ := cspaceMintWithCdt_ok_decompose hStep
+  obtain ⟨_, child, -, hIns, -⟩ := cspaceMint_ok_decompose src dst rights badge st st1 hMint
+  have hInv1 := cspaceInsertSlot_preserves_objects_invExt st st1 dst child hObjInv hIns
+  rw [untypedSourceSetFull_preserves_projection ctx observer _ src parent hSrcHigh
+      ((SystemState.cdtAddChild_agreeObjects hInv1 src dst .mint).2),
+    projectState_cdtAddChild ctx observer _ _ _ _ hInv1,
+    cspaceInsertSlot_preserves_projection ctx observer dst child st st1 hDstHigh hObjInv hIns]
+
+/-- The retired two-run `cspaceMintChecked_NI` follows from the step form. -/
+example (ctx : LabelingContext) (observer : IfObserver)
+    (src dst : CSpaceAddr) (rights : AccessRightSet) (badge : Option SeLe4n.Badge)
+    (s₁ s₂ s₁' s₂' : SystemState)
+    (hLow : lowEquivalent ctx observer s₁ s₂)
+    (hSrcHigh : objectObservable ctx observer src.cnode = false)
+    (hDstHigh : objectObservable ctx observer dst.cnode = false)
+    (hObjInv₁ : s₁.objects.invExt) (hObjInv₂ : s₂.objects.invExt)
+    (hStep₁ : cspaceMintChecked ctx src dst rights badge s₁ = .ok ((), s₁'))
+    (hStep₂ : cspaceMintChecked ctx src dst rights badge s₂ = .ok ((), s₂')) :
+    lowEquivalent ctx observer s₁' s₂' := by
+  unfold lowEquivalent
+  rw [cspaceMintChecked_preserves_projection ctx observer src dst rights badge s₁ s₁' hSrcHigh
+      hDstHigh hObjInv₁ hStep₁,
+    cspaceMintChecked_preserves_projection ctx observer src dst rights badge s₂ s₂' hSrcHigh
+      hDstHigh hObjInv₂ hStep₂]
   exact hLow
 
 -- ============================================================================
@@ -5310,50 +5338,6 @@ theorem serviceQueryStaged_answer_lowEquivalent
       simp only [Except.map, Except.ok.injEq] at hA
       subst hA
       exact .inr ⟨r₁.sid.val.toUInt64, rfl, rfl⟩
-
-/-- AK6-F.13: `schedContextConfigure` preservation. Closure form;
-    substantive discharge for a caller uses these pre-proven frame lemmas:
-    - `projectState_replenishQueue_eq` (queue purge phase, AK2-G).
-    - `objects_insert_preserves_projection_high` at high scId (SC update).
-    - `objects_insert_preserves_projection_high` at high boundTid.toObjId
-      (optional bound-TCB priority propagation, AK2-B).
-    - `schedContextBind_frame_runQueue_rebucket` at thread-high boundTid
-      (optional RunQueue re-bucket, AK2-B follow-up).
-    All frame lemmas already proven in v0.29.10/v0.29.11. Typical
-    discharge: ≈40 LOC given the 6-phase body of `schedContextConfigure`. -/
-theorem schedContextConfigure_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (vScId : SeLe4n.ValidObjId) (budget period : Nat) (extraRefills badge flags : UInt64)
-    (st st' : SystemState)
-    (hProjEq :
-        ∀ stFinal,
-          SeLe4n.Kernel.SchedContextOps.schedContextConfigure
-            vScId budget period extraRefills badge flags st = .ok ((), stFinal) →
-          projectState ctx observer stFinal = projectState ctx observer st)
-    (hStep : SeLe4n.Kernel.SchedContextOps.schedContextConfigure
-                vScId budget period extraRefills badge flags st = .ok ((), st')) :
-    projectState ctx observer st' = projectState ctx observer st :=
-  hProjEq st' hStep
-
-/-- AK6-F.15: `schedContextUnbind` preservation. Closure form; substantive
-    discharge for a caller uses these pre-proven frame lemmas:
-    - `projectState_scheduler_current_cleared_when_high` (optional H1 clear).
-    - `removeRunnable_preserves_projection` (optional H2 runQueue-remove).
-    - `objects_insert_preserves_projection_high` × 2 (SC and TCB updates).
-    - `projectState_replenishQueue_eq` (H3 replenQueue-remove).
-    Typical discharge: ≈30 LOC. -/
-theorem schedContextUnbind_preserves_projection
-    (ctx : LabelingContext) (observer : IfObserver)
-    (vScId : SeLe4n.ValidObjId) (st st' : SystemState)
-    (hProjEq :
-        ∀ stFinal,
-          SeLe4n.Kernel.SchedContextOps.schedContextUnbind vScId st
-            = .ok ((), stFinal) →
-          projectState ctx observer stFinal = projectState ctx observer st)
-    (hStep : SeLe4n.Kernel.SchedContextOps.schedContextUnbind vScId st
-              = .ok ((), st')) :
-    projectState ctx observer st' = projectState ctx observer st :=
-  hProjEq st' hStep
 
 /-- AK6-F.18: `suspendThread` preservation. Closure form; this is the
     HARDEST per-op preservation theorem (9 sequential phases). Substantive
