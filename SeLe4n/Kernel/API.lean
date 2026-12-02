@@ -10767,7 +10767,7 @@ theorem dispatchWithCapChecked_layer2_decode_pure
     that the caller can directly reference. The 14 arms fall into THREE
     substantiveness tiers:
 
-    **Fully substantive (7/14)** — proof uses only observability
+    **Fully substantive (6/14)** — proof uses only observability
     hypotheses, store invariants and pre-proven frame lemmas; NO abstract
     closures:
     - `.schedContextBind` → `schedContextBind_preserves_projection` (AK6F.14,
@@ -10789,7 +10789,6 @@ theorem dispatchWithCapChecked_layer2_decode_pure
        registration.  Paired NI: `serviceQueryStaged_NI`.
     - `.tcbSetIPCBuffer` → `setIPCBufferOp_preserves_projection`
     - `.vspaceMap` → `vspaceMapPageCheckedWithFlushFromState_preserves_projection`
-    - `.vspaceUnmap` → `vspaceUnmapPageWithFlush_preserves_projection`
 
     **Substantive over the step, scheduling point hidden (2/14)** — the
     priority arms' theorems (`InformationFlow/PriorityNonInterference.lean`,
@@ -10805,9 +10804,12 @@ theorem dispatchWithCapChecked_layer2_decode_pure
       SM8.B; same reroute), through the shared
       `applyPriorityChangeOnCore_preserves_projection`.
 
-    **Substantive over the live arm's step (2/14)** — WS-SX SX52
-    (`InformationFlow/OperationLiftNonInterference.lean`), at a hidden
-    context and bound thread:
+    **Substantive over the live arm's step (3/14)** — WS-SX SX52
+    (`InformationFlow/OperationLiftNonInterference.lean`):
+    - `.vspaceUnmap` → `vspaceUnmapFrameCap_preserves_projection`, at a hidden
+      CNode holding the frame capability and a hidden root for the page it
+      records, through `unmapPageState_preserves_projection`.
+    The scheduling-context arms, at a hidden context and bound thread:
     - `.schedContextUnbind` → `schedContextUnbindAllOnCore_preserves_projection`,
       through the step-stated `schedContextUnbind_preserves_projection` (AK6F.15).
     - `.schedContextConfigure` → `schedControlConfigure_preserves_projection`,
@@ -10844,7 +10846,7 @@ theorem dispatchWithCapChecked_layer2_decode_pure
     |-----|-----------|
     | `.cspaceDelete` | `cspaceDeleteSlot_preserves_projection` (Operations.lean:969) |
     | `.vspaceMap` | `vspaceMapPage_preserves_projection` (Operations.lean:753); requires `hRootHigh` via ASID resolution |
-    | `.vspaceUnmap` | `vspaceUnmapPage_preserves_projection` (Operations.lean:797) |
+    | `.vspaceUnmap` | **`vspaceUnmapFrameCap_preserves_projection`** (OperationLiftNonInterference.lean), at a hidden CNode and a hidden root for the recorded page |
     | `.serviceRevoke` | reduces to `cspaceRevoke_preserves_projection` (Operations.lean:1000) through the orchestrator |
     | `.serviceQuery` | read-only (`lookupServiceByRecordedRegistration` does not mutate state) |
     | `.schedContextBind` | **`schedContextBind_preserves_projection`** (PerCoreSchedulerNonInterference.lean), at a hidden context and thread |

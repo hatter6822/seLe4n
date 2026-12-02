@@ -23,6 +23,15 @@ pre-SMP operation, each restated over the operation the arm calls
   notification branch (`schedContextBindNotification`) is covered here, and the
   arm as a whole, the label gate deciding the bound object's label.
 
+* `.vspaceUnmap` (`vspaceUnmapFrameCap`): the inner `vspaceUnmapPage` was
+  covered; the arm's teardown of the page its frame capability records
+  (`unmapPageState`, with the shootdown round and the instruction-cache
+  broadcast) and the record's clear are covered here.
+* `.notificationSignal` (`notificationSignalBoundCrossCoreDispatchChecked`): the
+  bound-delivery path was covered in two-state form
+  (`notificationSignalBoundOnCore_bound_path_NI_smp`); the checked dispatch the
+  arm calls, gates and donation included, is covered here on every core.
+
 The capability-only arms run no flow gate on their target, so each theorem
 takes the objects the arm writes hidden (D81).
 -/
@@ -351,6 +360,92 @@ theorem schedContextUnbindAllOnCore_preserves_projection {st st' : SystemState}
   exact (schedContextUnbindReply_hidden ctx observer hInvN hScHigh).trans
     (((projectedObjectsWrite.unbindSchedContextNotification _ _ hPU.2
       (Or.inl hScHigh)).projection).trans hPU.1)
+
+/-- **One page's unmap is invisible** when the root its ASID resolves to is
+hidden: the root is stored without the page in its hidden slot; the
+physical-write ledger, the TLB, the shootdown round, the initiator's drain and
+the instruction-cache broadcast write state no view shows. -/
+theorem unmapPageState_preserves_projection (ec : CoreId) (asid : SeLe4n.ASID)
+    (vaddr : SeLe4n.VAddr) (st : SystemState) (hObjInv : st.objects.invExt)
+    (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
+      objectObservable ctx observer rootId = false) :
+    projectState ctx observer (unmapPageState ec asid vaddr st) = projectState ctx observer st := by
+  cases hR : Architecture.resolveAsidRoot st asid with
+  | none => unfold unmapPageState; rw [hR]
+  | some p =>
+    obtain ⟨rootId, root⟩ := p
+    cases hU : root.unmapPage vaddr with
+    | none => unfold unmapPageState; rw [hR]; simp only [hU]
+    | some root' =>
+      have hS := storeObject_preserves_projection ctx observer
+        (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st root' vaddr).toList) _
+        rootId (.vspaceRoot root') (hRootHigh rootId root hR) (by simpa using hObjInv)
+        (storeObject_eq_storeObjectState _ _ _)
+      refine Eq.trans ?_ (hS.trans rfl)
+      unfold unmapPageState
+      rw [hR]
+      simp only [hU]
+      cases Architecture.unmapIcacheOperand st asid vaddr <;> rfl
+
+/-- **The live `.vspaceUnmap` arm (`vspaceUnmapFrameCap`) preserves the
+projection** when the CNode holding the frame capability is hidden, and the
+root the recorded page's ASID resolves to: the capability records at most one
+page (`slotMappedPages`), whose unmap, when it is still live, is
+`unmapPageState_preserves_projection`; the record's clear is a store of the
+hidden CNode. -/
+theorem vspaceUnmapFrameCap_preserves_projection {ec : CoreId} {addr : CSpaceAddr}
+    {st st' : SystemState}
+    (hCNodeHigh : objectObservable ctx observer addr.cnode = false)
+    (hRootHigh : ∀ p ∈ slotMappedPages st addr, ∀ rootId root,
+      Architecture.resolveAsidRoot st p.asid = some (rootId, root) →
+        objectObservable ctx observer rootId = false)
+    (hObjInv : st.objects.invExt)
+    (hStep : vspaceUnmapFrameCap ec addr st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases hStep
+  have hInv1 := (unmapLivePages_ok_frame ec _ st st1 hObjInv hU).1
+  obtain ⟨_, _, -, -, hS⟩ := cspaceClearFrameMapping_ok_decompose addr st1 st' hC
+  refine (storeObject_preserves_projection ctx observer st1 st' _ _ hCNodeHigh hInv1 hS).trans ?_
+  rw [unmapLivePages_eq_ok_state] at hU
+  cases hU
+  have hOne : slotMappedPages st addr = [] ∨ ∃ p, slotMappedPages st addr = [p] := by
+    unfold slotMappedPages
+    cases (st.slotCapAt addr).bind (capabilityMappedPage st) with
+    | none => exact .inl rfl
+    | some p => exact .inr ⟨p, rfl⟩
+  rcases hOne with h0 | ⟨p, h1⟩
+  · rw [h0]; rfl
+  · have hP := hRootHigh p (by rw [h1]; exact List.mem_singleton_self p)
+    rw [h1]
+    unfold unmapLivePagesState
+    split
+    · exact unmapPageState_preserves_projection ec p.asid p.vaddr st hObjInv hP
+    · rfl
+
+/-- **The live `.notificationSignal` arm's transition
+(`notificationSignalBoundCrossCoreDispatchChecked`) is invisible on every
+core** when what the signal writes is hidden (`boundSignalHidden`): each gate
+refuses in the state it was handed, and a passed gate runs seL4's `sendSignal`
+(`sendSignalOnCore_lowEquivalent`), the wake and the donation to the thread it
+woke. -/
+theorem notificationSignalBoundCrossCoreDispatchChecked_lowEquivalent (n : SeLe4n.ObjId)
+    (signaler : SeLe4n.ThreadId) (badge : SeLe4n.Badge) (c : CoreId) (st : SystemState)
+    (hInv : st.objects.invExt) (h : boundSignalHidden ctx observer st n) :
+    lowEquivalent_smp ctx observer
+      (notificationSignalBoundCrossCoreDispatchChecked ctx n signaler badge c st).1 st :=
+  notificationSignalBoundCrossCoreDispatchChecked_induct
+    (fun s => lowEquivalent_smp ctx observer s st) ctx n signaler badge c st
+    (lowEquivalent_smp_refl st) (sendSignalOnCore_lowEquivalent n badge c st hInv h)
+
+/-- The boot core's reading of the checked signal's every-core statement. -/
+theorem notificationSignalBoundCrossCoreDispatchChecked_preserves_projection
+    (n : SeLe4n.ObjId) (signaler : SeLe4n.ThreadId) (badge : SeLe4n.Badge) (c : CoreId)
+    (st : SystemState) (hInv : st.objects.invExt) (h : boundSignalHidden ctx observer st n) :
+    projectState ctx observer
+        (notificationSignalBoundCrossCoreDispatchChecked ctx n signaler badge c st).1 =
+      projectState ctx observer st :=
+  notificationSignalBoundCrossCoreDispatchChecked_lowEquivalent n signaler badge c st hInv h
+    bootCoreId
 
 end OperationLiftProjection
 
