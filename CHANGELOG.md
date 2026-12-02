@@ -1,3 +1,80 @@
+## v0.37.90 — The finalising delete's projection over its operation (WS-SX SX52, part 7)
+
+The seventh part of SX52 (D78, D80). The finalising delete
+(`cspaceDeleteSlotFinalising`) now has a projection theorem over its
+operation. It is the step that `.cspaceDelete`, `.cspaceRevoke` and
+`.tcbSetSpace` all run. `.cspaceDelete` is covered on a leaf; the loops that
+run the step many times are measured and left open.
+
+- **The teardown.** `cspaceDeleteSlotTeardown_preserves_projection` covers the
+  page and table teardown after a slot delete. The table detach stores each
+  orphaned table's root, and the page teardown stores the root each recorded
+  page's ASID resolves to. Both roots are hidden. The shootdown, the
+  physical-write ledger and the instruction-cache writes are no view's. The
+  roots are named before the delete and carried across it: every root after a
+  step was a root before it, under the same ASID
+  (`resolveAsidRoot_back_of_shrink`).
+- **The retire's premises.** `retireHidden` bundles what
+  `retireFinalisedObject_preserves_projection` takes. `spaceRootWrite` is a
+  write of CNodes, threads' space slots and roots that keeps the object index.
+  The slot delete and the teardown are each one, so the retire's premises,
+  read before the delete, hold at the retire.
+- **The step.** `cspaceDeleteSlotFinalising_preserves_projection` takes these
+  premises: the CNode holding the slot hidden; the roots of the tables and
+  pages the capability records hidden; and `retireHidden` for the object it
+  was the final capability to. It also takes the delete chain's own
+  invariants (`reachableDeleteBundle`, `teardownWellFormed`), the object
+  index and `donationOwnerFlowsToHolder`.
+- **The `.cspaceDelete` arm on a leaf.**
+  `cspaceDeleteSlotZombie_leaf_preserves_projection` covers the live arm when
+  the slot names no object left holding a capability. In that case the zombie
+  loop makes no pass.
+
+The theorems are in the staged, proof-only module
+`InformationFlow/FinalisingDeleteNonInterference.lean`. The security census
+goes from 485 to 487.
+
+Measured and left open, the delete chains. The zombie loop's passes
+(`.cspaceDelete` on an object holding capabilities, `.tcbSetSpace`) and the
+revocation's loop (`.cspaceRevoke`) run finalising deletes at slots the loop
+chooses. So each step's premises must hold at the state the loop reaches.
+Two things are missing:
+- a hidden-closure predicate preserved by the finalisation and the
+  finalising delete: every slot the loop can reach from a hidden slot, and
+  what each retire writes, hidden. This is the restriction of D81's
+  capability-authority invariant to the hidden objects, so its form waits on
+  the owner's ruling on D81.
+- a preservation lemma for `donationOwnerFlowsToHolder` over those steps.
+
+No premise found a real flow. The capability-only arms' premises are still
+hidden targets. `.receive`, `.call` and `.reply` remain in SX52.1.
+
+**The owner's ruling on D81, recorded in the plan (docs only).** D81 is seL4's
+authority policy: the authority graph, `policyWellformed` (closure under
+Grant, Control implying the same label, Call/Reply symmetry), the
+`pasRefined` invariant preserved by every transition that creates or moves a
+capability, a check of the booted state at `bootFromPlatformCheckedStartedFor`,
+and a lemma linking the policy to the flow relation. There is no new runtime
+refusal path and no ABI change. It builds on the N-domain flow policy: the
+authority policy is stated over the existing labels, the link lemma derives
+its well-formedness from the N-domain policy, and the flow gates,
+declassification, the audit ledger and the service registry stay. Any
+conflict with seL4's `pas_refined` shape goes to the owner.
+
+The plan is reordered so nothing depends backwards:
+- SX52 keeps the arm lifts. It is done when every arm has a step-stated
+  theorem; hidden-target premises are allowed.
+- The new SX53 is the authority policy and `pas_refined`, sized at 6–9
+  sessions from the part 3 measurement. Its sub-tasks are the policy and
+  its well-formedness, the invariant and its preservation, the boot check,
+  the link lemma, and the capability-only arms' target hiddenness derived.
+- The new SX54 takes the former SX52.2 and SX52.3: the dispatch and entry
+  theorems with no projection hypothesis, then the catch-alls.
+- SX53–SX80 became SX55–SX82. The live citations moved with them: the plan,
+  `REGISTERED_DEBT.md`, `WORKSTREAM_CONTEXT.md`, the context-by-value plan,
+  the seL4 conformance table's row references and the claim-subject
+  ledger's docstrings.
+
 ## v0.37.89 — The suspend and resume arms' projection over their operation (WS-SX SX52, part 6)
 
 The sixth part of SX52 (D78, D80). The `.tcbSuspend` and `.tcbResume` arms

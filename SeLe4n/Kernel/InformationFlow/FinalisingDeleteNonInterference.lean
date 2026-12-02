@@ -1,0 +1,571 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+/-
+  seLe4n  - A Lean Microkernel
+  Copyright (C) 2026  Adam Hall
+  This program comes with ABSOLUTELY NO WARRANTY.
+  This is free software, and you are welcome to redistribute it
+  under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
+-/
+
+import SeLe4n.Kernel.InformationFlow.OperationLiftNonInterference
+import SeLe4n.Kernel.IPC.Invariant.DeleteReachability
+
+/-!
+# The finalising delete, stated over its operation
+
+The projection of one finalising delete (`cspaceDeleteSlotFinalising`, seL4's
+`cteDelete` of a slot whose capability is a leaf), the step that `.cspaceDelete`,
+`.cspaceRevoke` and `.tcbSetSpace` all run (WS-SX SX52, D78/D80):
+
+* **The teardown** (`finaliseDestroyedCapabilities`): the table detach stores
+  each orphaned table's root, and the page teardown each recorded page's root
+  (`unmapPageState`); each root is hidden, and the shootdown, the ledger and
+  the instruction-cache writes are no view's.  The roots are named at the state
+  before the delete and carried across it: every root after a step was a root
+  before it, under the same ASID (`vspaceRootsShrink`).
+* **The retire** (`retireFinalisedObject`): `retireFinalisedObject_preserves_projection`
+  at the state after the teardown, its premises read at the state before the
+  delete and carried across the delete and the teardown, which write only
+  CNodes, the space slots of threads, and roots (`spaceRootWrite`).
+* **The delete itself** stores the hidden CNode and splices the derivation tree.
+
+The capability-only arms run no flow gate on their target, so the theorem takes
+the objects the delete writes hidden (D81).
+-/
+
+namespace SeLe4n.Kernel
+
+open SeLe4n.Model
+open SeLe4n.Kernel.Concurrency
+
+section FinalisingDeleteProjection
+
+variable {ctx : LabelingContext} {observer : IfObserver}
+
+-- ============================================================================
+-- §1  The teardown
+-- ============================================================================
+
+/-- **A root an ASID resolves to after a shrinking step is the one it resolved
+to before it**: the roots keep their ASIDs, and a well-formed table names each
+root under its own. -/
+theorem resolveAsidRoot_back_of_shrink {st s : SystemState} (hW : teardownWellFormed st)
+    (hS : vspaceRootsShrink st s) {asid : SeLe4n.ASID} {rid : SeLe4n.ObjId} {r' : VSpaceRoot}
+    (h : Architecture.resolveAsidRoot s asid = some (rid, r')) :
+    ∃ r, Architecture.resolveAsidRoot st asid = some (rid, r) := by
+  obtain ⟨-, hObj', hAsid'⟩ := Architecture.resolveAsidRoot_some_implies_obj s asid rid r' h
+  obtain ⟨r, hObj, hAsid, -⟩ := hS rid r' hObj'
+  have hR0 := resolveAsidRoot_of_root hW hObj
+  rw [← hAsid, hAsid'] at hR0
+  exact ⟨r, hR0⟩
+
+/-- **The page teardown is invisible** when the root each listed page's ASID
+resolves to is hidden: each unmap stores its hidden root
+(`unmapPageState_preserves_projection`), and the roots each later page's ASID
+resolves to were those roots before the earlier unmaps. -/
+theorem unmapLivePagesState_preserves_projection (ec : CoreId) :
+    ∀ (ps : List MappedPage) (st : SystemState), teardownWellFormed st →
+      (∀ p ∈ ps, ∀ rid r, Architecture.resolveAsidRoot st p.asid = some (rid, r) →
+        objectObservable ctx observer rid = false) →
+      projectState ctx observer (unmapLivePagesState ec ps st) = projectState ctx observer st
+  | [], _, _, _ => rfl
+  | p :: rest, st, hW, hP => by
+    unfold unmapLivePagesState
+    split
+    · next hL =>
+      obtain ⟨rid, root, root', hR, hU⟩ := mappedPageLive_unmapPage hL
+      obtain ⟨hW1, hS1, -⟩ := unmapPageState_wellFormed (ec := ec) hW hR hU
+      refine (unmapLivePagesState_preserves_projection ec rest _ hW1 ?_).trans
+        (unmapPageState_preserves_projection ec p.asid p.vaddr st hW.1
+          (hP p List.mem_cons_self))
+      intro q hq rid' r' hR'
+      obtain ⟨r, hR0⟩ := resolveAsidRoot_back_of_shrink hW hS1 hR'
+      exact hP q (List.mem_cons_of_mem _ hq) rid' r hR0
+    · exact unmapLivePagesState_preserves_projection ec rest st hW
+        (fun q hq => hP q (List.mem_cons_of_mem _ hq))
+
+/-- **The table detach is invisible** when each orphan's root is hidden: one
+store per orphan, to its root, over the physical-write ledger no view shows. -/
+theorem detachPageTablesState_preserves_projection :
+    ∀ (os : List (SeLe4n.ObjId × PageTableInstall)) (st : SystemState), st.objects.invExt →
+      (∀ o ∈ os, objectObservable ctx observer o.2.root = false) →
+      projectState ctx observer (detachPageTablesState os st) = projectState ctx observer st
+  | [], _, _, _ => rfl
+  | o :: rest, st, hInv, hO => by
+    unfold detachPageTablesState
+    split
+    · exact detachPageTablesState_preserves_projection rest st hInv
+        (fun q hq => hO q (List.mem_cons_of_mem _ hq))
+    · next root _ =>
+      have hS := storeObject_preserves_projection ctx observer
+        (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _
+        o.2.root (.vspaceRoot (root.withoutTablesBeneath o.2 o.1)) (hO o List.mem_cons_self)
+        (by rw [Architecture.recordPhysicalWrites_objects]; exact hInv)
+        (storeObject_eq_storeObjectState _ _ _)
+      have hInv1 := storeObject_preserves_objects_invExt _ _ _ _
+        (by rw [Architecture.recordPhysicalWrites_objects]; exact hInv)
+        (storeObject_eq_storeObjectState o.2.root (.vspaceRoot (root.withoutTablesBeneath o.2 o.1))
+          (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)))
+      exact (detachPageTablesState_preserves_projection rest _ hInv1
+        (fun q hq => hO q (List.mem_cons_of_mem _ hq))).trans (hS.trans rfl)
+
+-- ============================================================================
+-- §2  What the delete and the teardown write
+-- ============================================================================
+
+/-- **A write of CNodes, the space slots of threads, and roots**: the object
+index kept, and each key keeps its object, or holds a CNode, a thread or a root
+before and after, a thread differing only in its space slots and their links.
+What the slot delete and the page teardown write (`spaceRootWrite.cspaceDeleteSlot`,
+`spaceRootWrite.finaliseDestroyedCapabilities`). -/
+def spaceRootWrite (st st' : SystemState) : Prop :=
+  st'.objectIndexSet = st.objectIndexSet ∧
+  ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
+    (∃ cn cn' : CNode, st.objects[oid]? = some (.cnode cn) ∧
+      st'.objects[oid]? = some (.cnode cn')) ∨
+    (∃ t t' : TCB, st.objects[oid]? = some (.tcb t) ∧ st'.objects[oid]? = some (.tcb t') ∧
+      t' = { t with spaceCells := t'.spaceCells, spaceLinks := t'.spaceLinks }) ∨
+    (∃ r r' : VSpaceRoot, st.objects[oid]? = some (.vspaceRoot r) ∧
+      st'.objects[oid]? = some (.vspaceRoot r'))
+
+/-- A thread whose links alone differ from another's differs in its space
+slots alone. -/
+theorem TCB.eq_withSpaces_of_withoutLinks {t t' : TCB} (h : t'.withoutLinks = t.withoutLinks) :
+    t' = { t with spaceCells := t'.spaceCells, spaceLinks := t'.spaceLinks } := by
+  have hC : t'.spaceCells = t.spaceCells := by
+    rw [← TCB.withoutLinks_spaceCells t', h, TCB.withoutLinks_spaceCells]
+  calc t' = { t'.withoutLinks with spaceLinks := t'.spaceLinks } := rfl
+    _ = { t.withoutLinks with spaceLinks := t'.spaceLinks } := by rw [h]
+    _ = { t with spaceCells := t'.spaceCells, spaceLinks := t'.spaceLinks } := by rw [hC]; rfl
+
+namespace spaceRootWrite
+
+theorem trans {a b c : SystemState} (h₁ : spaceRootWrite a b) (h₂ : spaceRootWrite b c) :
+    spaceRootWrite a c := by
+  refine ⟨h₂.1.trans h₁.1, fun oid => ?_⟩
+  rcases h₂.2 oid with e₂ | ⟨cn, cn', p₂, q₂⟩ | ⟨t, t', p₂, q₂, w₂⟩ | ⟨r, r', p₂, q₂⟩
+  · rcases h₁.2 oid with e₁ | ⟨dn, dn', p₁, q₁⟩ | ⟨u, u', p₁, q₁, w₁⟩ | ⟨s, s', p₁, q₁⟩
+    · exact .inl (e₂.trans e₁)
+    · exact .inr (.inl ⟨_, _, p₁, by rw [e₂]; exact q₁⟩)
+    · exact .inr (.inr (.inl ⟨_, _, p₁, by rw [e₂]; exact q₁, w₁⟩))
+    · exact .inr (.inr (.inr ⟨_, _, p₁, by rw [e₂]; exact q₁⟩))
+  · rcases h₁.2 oid with e₁ | ⟨dn, dn', p₁, q₁⟩ | ⟨u, u', p₁, q₁, w₁⟩ | ⟨s, s', p₁, q₁⟩
+    · exact .inr (.inl ⟨_, _, by rw [← e₁]; exact p₂, q₂⟩)
+    · exact .inr (.inl ⟨_, _, p₁, q₂⟩)
+    · rw [q₁] at p₂; cases p₂
+    · rw [q₁] at p₂; cases p₂
+  · rcases h₁.2 oid with e₁ | ⟨dn, dn', p₁, q₁⟩ | ⟨u, u', p₁, q₁, w₁⟩ | ⟨s, s', p₁, q₁⟩
+    · exact .inr (.inr (.inl ⟨_, _, by rw [← e₁]; exact p₂, q₂, w₂⟩))
+    · rw [q₁] at p₂; cases p₂
+    · rw [q₁] at p₂; cases p₂
+      exact .inr (.inr (.inl ⟨_, _, p₁, q₂, w₂.trans (by rw [w₁])⟩))
+    · rw [q₁] at p₂; cases p₂
+  · rcases h₁.2 oid with e₁ | ⟨dn, dn', p₁, q₁⟩ | ⟨u, u', p₁, q₁, w₁⟩ | ⟨s, s', p₁, q₁⟩
+    · exact .inr (.inr (.inr ⟨_, _, by rw [← e₁]; exact p₂, q₂⟩))
+    · rw [q₁] at p₂; cases p₂
+    · rw [q₁] at p₂; cases p₂
+    · exact .inr (.inr (.inr ⟨_, _, p₁, q₂⟩))
+
+/-- A thread after the write is the thread before it, but for its space slots. -/
+theorem tcb_back {st st' : SystemState} (h : spaceRootWrite st st') {k : SeLe4n.ObjId}
+    {t' : TCB} (hk : st'.objects[k]? = some (.tcb t')) :
+    ∃ t, st.objects[k]? = some (.tcb t) ∧
+      t' = { t with spaceCells := t'.spaceCells, spaceLinks := t'.spaceLinks } := by
+  rcases h.2 k with e | ⟨cn, cn', -, q⟩ | ⟨t, t'', p, q, w⟩ | ⟨r, r', -, q⟩
+  · exact ⟨t', by rw [← e]; exact hk, rfl⟩
+  · rw [q] at hk; cases hk
+  · rw [q] at hk; cases hk; exact ⟨t, p, w⟩
+  · rw [q] at hk; cases hk
+
+/-- Any object after the write that is not a CNode, a thread or a root is the
+one before it. -/
+theorem back {st st' : SystemState} (h : spaceRootWrite st st') {k : SeLe4n.ObjId}
+    {o : KernelObject} (hk : st'.objects[k]? = some o)
+    (hN : ∀ cn, o ≠ .cnode cn) (hT : ∀ t, o ≠ .tcb t) (hR : ∀ r, o ≠ .vspaceRoot r) :
+    st.objects[k]? = some o := by
+  rcases h.2 k with e | ⟨cn, cn', -, q⟩ | ⟨t, t', -, q, -⟩ | ⟨r, r', -, q⟩
+  · rw [← e]; exact hk
+  · rw [q] at hk; cases hk; exact absurd rfl (hN _)
+  · rw [q] at hk; cases hk; exact absurd rfl (hT _)
+  · rw [q] at hk; cases hk; exact absurd rfl (hR _)
+
+/-- A key present after the write was present before it. -/
+theorem present {st st' : SystemState} (h : spaceRootWrite st st') {k : SeLe4n.ObjId}
+    (hk : st'.objects[k]? ≠ none) : st.objects[k]? ≠ none := by
+  rcases h.2 k with e | ⟨cn, cn', p, -⟩ | ⟨t, t', p, -, -⟩ | ⟨r, r', p, -⟩
+  · rwa [← e]
+  all_goals (rw [p]; exact fun h => by cases h)
+
+/-- A link write is one. -/
+theorem of_agree {st st' : SystemState} (hA : SystemState.objectsAgreeOffDerivationLinks st' st)
+    (hS : st'.objectIndexSet = st.objectIndexSet) : spaceRootWrite st st' := by
+  refine ⟨hS, fun oid => ?_⟩
+  rcases hA oid with e | ⟨cn, cn', p, q, -⟩ | ⟨t, t', p, q, w⟩
+  · exact .inl e
+  · exact .inr (.inl ⟨cn, cn', p, q⟩)
+  · exact .inr (.inr (.inl ⟨t, t', p, q, TCB.eq_withSpaces_of_withoutLinks w⟩))
+
+/-- A root-only write that keeps the ghosts is one. -/
+theorem of_vspaceRootOnlyWrite {st st' : SystemState} (hW : vspaceRootOnlyWrite st st')
+    (hS : st'.objectIndexSet = st.objectIndexSet) : spaceRootWrite st st' := by
+  refine ⟨hS, fun oid => ?_⟩
+  rcases hW oid with e | ⟨⟨r, p⟩, ⟨r', q⟩⟩
+  · exact .inl e
+  · exact .inr (.inr (.inr ⟨r, r', p, q⟩))
+
+/-- **The slot delete is one**: the slot emptied in its CNode or thread, then
+the derivation links spliced. -/
+theorem cspaceDeleteSlot {addr : CSpaceAddr} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : SeLe4n.Kernel.cspaceDeleteSlot addr st = .ok ((), st')) : spaceRootWrite st st' := by
+  obtain ⟨stC, hC, rfl⟩ := cspaceDeleteSlot_ok_decompose addr st st' h
+  obtain ⟨o, hO, hH, hS⟩ := cspaceDeleteSlotCore_ok hC
+  have hIC := storeObject_preserves_objects_invExt _ _ _ _ hInv hS
+  have hCore : spaceRootWrite st stC := by
+    refine ⟨by rw [storeObject_objectIndexSet hS, hO]; rfl, fun oid => ?_⟩
+    by_cases hK : oid = addr.cnode
+    · subst hK
+      rw [storeObject_objects_eq st _ _ _ hInv hS, hO]
+      cases o with
+      | cnode cn => exact .inr (.inl ⟨cn, _, rfl, rfl⟩)
+      | tcb t => exact .inr (.inr (.inl ⟨t, _, rfl, rfl, rfl⟩))
+      | _ => simp [KernelObject.holdsSlots] at hH
+    · exact .inl (storeObject_objects_ne st _ _ oid _ hK hInv hS)
+  have hSp := spliceDeletedCdtNode_agree hIC addr
+  have hIdx : (spliceDeletedCdtNode stC addr).objectIndexSet = stC.objectIndexSet := by
+    rw [spliceDeletedCdtNode_fields]
+  exact hCore.trans (of_agree hSp.1 hIdx)
+
+/-- **The teardown is one**: it writes roots as roots and keeps the ghosts. -/
+theorem finaliseDestroyedCapabilities {ec : CoreId} {named : List SeLe4n.ObjId}
+    {pages : List MappedPage} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : SeLe4n.Kernel.finaliseDestroyedCapabilities ec named pages st = .ok ((), st')) :
+    spaceRootWrite st st' := by
+  obtain ⟨-, hW, -⟩ := finaliseDestroyedCapabilities_ok_frame ec named pages st st' hInv h
+  rw [finaliseDestroyedCapabilities_eq_ok_state] at h
+  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
+  subst h
+  refine of_vspaceRootOnlyWrite hW ?_
+  unfold finaliseDestroyedCapabilitiesState
+  exact ((unmapLivePagesState_ghostsKept ec _ _).trans
+    (detachPageTablesState_ghostsKept _ st)).indexSet
+
+end spaceRootWrite
+
+-- ============================================================================
+-- §3  The tables and pages the teardown reaches
+-- ============================================================================
+
+/-- Every page beneath an install is a page of the install's root's ASID. -/
+theorem asid_of_mem_pageTableMappingsBeneath {root : VSpaceRoot} {inst : PageTableInstall}
+    {p : MappedPage} (h : p ∈ Architecture.pageTableMappingsBeneath root inst) :
+    p.asid = root.asid := by
+  unfold Architecture.pageTableMappingsBeneath at h
+  exact SeLe4n.Kernel.RobinHood.RHTable.fold_preserves root.mappings []
+    (fun acc vaddr e => if PageTableSlot.indexOf inst.level vaddr == inst.index then
+      { asid := root.asid, vaddr := vaddr, paddr := e.1 } :: acc else acc)
+    (fun acc => ∀ q ∈ acc, q.asid = root.asid) (fun _ h => by cases h)
+    (fun acc k v hA => by
+      dsimp only
+      split
+      · intro q hq
+        rcases List.mem_cons.mp hq with rfl | hq
+        · rfl
+        · exact hA q hq
+      · exact hA) p h
+
+/-- Every orphan is a named table, with the install its record holds. -/
+theorem mem_pageTablesOrphaned {named : List SeLe4n.ObjId} {s : SystemState}
+    {o : SeLe4n.ObjId × PageTableInstall} (h : o ∈ pageTablesOrphaned named s) :
+    o.1 ∈ named ∧ ∃ pt, s.getPageTable? o.1 = some pt ∧ pt.installedIn = some o.2 := by
+  unfold pageTablesOrphaned at h
+  suffices hS : ∀ (l : List SeLe4n.ObjId) (acc : List (SeLe4n.ObjId × PageTableInstall)),
+      (∀ x ∈ l, x ∈ named) →
+      (∀ q ∈ acc, q.1 ∈ named ∧ ∃ pt, s.getPageTable? q.1 = some pt ∧ pt.installedIn = some q.2) →
+      ∀ q ∈ l.foldl (fun acc id =>
+        if acc.any (·.1 == id) then acc
+        else
+          match s.getPageTable? id with
+          | some p =>
+            match p.installedIn with
+            | some inst => if Architecture.pageTableInstallLive s id then (id, inst) :: acc else acc
+            | none => acc
+          | none => acc) acc,
+        q.1 ∈ named ∧ ∃ pt, s.getPageTable? q.1 = some pt ∧ pt.installedIn = some q.2 from
+    hS named [] (fun _ hx => hx) (fun _ h => by cases h) o h
+  intro l
+  induction l with
+  | nil => intro acc _ hA; exact hA
+  | cons id rest ih =>
+    intro acc hL hA
+    simp only [List.foldl_cons]
+    refine ih _ (fun x hx => hL x (List.mem_cons_of_mem _ hx)) ?_
+    split
+    · exact hA
+    · split
+      · next p hp =>
+        split
+        · next inst hi =>
+          split
+          · intro q hq
+            rcases List.mem_cons.mp hq with rfl | hq
+            · exact ⟨hL _ List.mem_cons_self, p, hp, hi⟩
+            · exact hA q hq
+          · exact hA
+        · exact hA
+      · exact hA
+
+/-- **The teardown after a slot delete is invisible** when the roots it writes
+are hidden: each table the deleted capability named, installed, has its
+install's root hidden, and so does the root each recorded page's ASID resolves
+to, all read at the state before the delete. -/
+theorem cspaceDeleteSlotTeardown_preserves_projection {ec : CoreId} {addr : CSpaceAddr}
+    {named : List SeLe4n.ObjId} {pages : List MappedPage} {st st1 st2 : SystemState}
+    (hW : teardownWellFormed st)
+    (hTables : ∀ id ∈ named, ∀ pt inst, st.getPageTable? id = some pt →
+      pt.installedIn = some inst → objectObservable ctx observer inst.root = false)
+    (hPages : ∀ p ∈ pages, ∀ rid r, Architecture.resolveAsidRoot st p.asid = some (rid, r) →
+      objectObservable ctx observer rid = false)
+    (hD : cspaceDeleteSlot addr st = .ok ((), st1))
+    (hF : finaliseDestroyedCapabilities ec named pages st1 = .ok ((), st2)) :
+    projectState ctx observer st2 = projectState ctx observer st1 := by
+  have hW1 := cspaceDeleteSlot_preserves_teardownWellFormed hW hD
+  have hS1 := cspaceDeleteSlot_shrinks hW hD
+  have hFr := spaceRootWrite.cspaceDeleteSlot hW.1 hD
+  rw [finaliseDestroyedCapabilities_eq_ok_state] at hF
+  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hF
+  subst hF
+  unfold finaliseDestroyedCapabilitiesState
+  dsimp only
+  -- Each orphan's root is hidden: an orphan is a named table whose record, the
+  -- delete's, is the pre-state's.
+  have hOrph : ∀ o ∈ pageTablesOrphaned named st1, objectObservable ctx observer o.2.root = false := by
+    intro o ho
+    obtain ⟨hn, pt, hpt, hi⟩ := mem_pageTablesOrphaned ho
+    refine hTables o.1 hn pt o.2 ?_ hi
+    rw [SystemState.getPageTable?_eq_some_iff] at hpt ⊢
+    exact hFr.back hpt (fun _ e => by cases e) (fun _ e => by cases e) (fun _ e => by cases e)
+  obtain ⟨hWd, hSd, -⟩ := detachPageTablesState_wellFormed (pageTablesOrphaned named st1) st1 hW1
+  refine (unmapLivePagesState_preserves_projection ec _ _ hWd ?_).trans
+    (detachPageTablesState_preserves_projection _ st1 hW1.1 hOrph)
+  intro p hp rid r hR
+  obtain ⟨r0, hR0⟩ := resolveAsidRoot_back_of_shrink hW (hS1.trans hSd) hR
+  rcases List.mem_append.mp hp with hp | hp
+  · exact hPages p hp rid r0 hR0
+  · unfold orphanedTableMappings at hp
+    obtain ⟨o, ho, hpo⟩ := List.mem_flatMap.mp hp
+    split at hpo
+    · next root hRoot =>
+      have hA := asid_of_mem_pageTableMappingsBeneath hpo
+      have hR1 := resolveAsidRoot_of_root hW1
+        ((SystemState.getVSpaceRoot?_eq_some_iff _ _ _).mp hRoot)
+      obtain ⟨r1, hR1'⟩ := resolveAsidRoot_back_of_shrink hW hS1 hR1
+      rw [← hA, hR0] at hR1'
+      cases hR1'
+      exact hOrph o ho
+    · cases hpo
+
+-- ============================================================================
+-- §4  The retire's premises, carried across the delete and the teardown
+-- ============================================================================
+
+/-- **What the retire of a final capability's object writes is hidden**
+(`retireFinalisedObject_preserves_projection`'s premises, for `target`): the
+object, the threads waiting on it, the thread a notification is bound to, what
+a thread's, a context's or a reply's finalisation writes, and the untypeds
+recording the object and the children it records. -/
+def retireHidden (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
+    (target : Nat) : Prop :=
+  target ≠ 0 →
+    objectObservable ctx observer (SeLe4n.ObjId.ofNat (target - 1)) = false ∧
+    waitersHidden ctx observer (SeLe4n.ObjId.ofNat (target - 1)) st ∧
+    (∀ (ntfn : Notification) (t : SeLe4n.ThreadId),
+      st.getNotification? (SeLe4n.ObjId.ofNat (target - 1)) = some ntfn →
+      ntfn.boundTCB = some t → objectObservable ctx observer t.toObjId = false) ∧
+    threadFinaliseHidden ctx observer st (SeLe4n.ObjId.ofNat (target - 1)) ∧
+    schedContextFinaliseHidden ctx observer st (SeLe4n.ObjId.ofNat (target - 1)) ∧
+    replyFinaliseHidden ctx observer st (SeLe4n.ObjId.ofNat (target - 1)) ∧
+    (∀ w, untypedRecordsChild st w (SeLe4n.ObjId.ofNat (target - 1)) = true →
+      objectObservable ctx observer w = false) ∧
+    (∀ y, untypedRecordsChild st (SeLe4n.ObjId.ofNat (target - 1)) y = true →
+      objectObservable ctx observer y = false)
+
+namespace spaceRootWrite
+
+variable {st s : SystemState}
+
+theorem getUntyped? (h : spaceRootWrite st s) (w : SeLe4n.ObjId) :
+    s.getUntyped? w = st.getUntyped? w := by
+  rw [SystemState.getUntyped?_eq_bind, SystemState.getUntyped?_eq_bind]
+  rcases h.2 w with e | ⟨c1, c2, p1, q1⟩ | ⟨u1, u2, p2, q2, -⟩ | ⟨r1, r2, p3, q3⟩
+  · rw [e]
+  · rw [p1, q1]; rfl
+  · rw [p2, q2]; rfl
+  · rw [p3, q3]; rfl
+
+theorem untypedRecordsChild (h : spaceRootWrite st s) (w x : SeLe4n.ObjId) :
+    SeLe4n.Kernel.untypedRecordsChild s w x = SeLe4n.Kernel.untypedRecordsChild st w x := by
+  unfold SeLe4n.Kernel.untypedRecordsChild; rw [h.getUntyped? w]
+
+theorem waitersHidden (h : spaceRootWrite st s) {x : SeLe4n.ObjId}
+    (hW : SeLe4n.Kernel.waitersHidden ctx observer x st) :
+    SeLe4n.Kernel.waitersHidden ctx observer x s := by
+  intro t tcb ht hw
+  obtain ⟨t0, h0, hE⟩ := h.tcb_back ht
+  have e : tcb.ipcState = t0.ipcState := by rw [hE]
+  exact hW t t0 h0 (e ▸ hw)
+
+theorem threadFinaliseHidden (h : spaceRootWrite st s) {x : SeLe4n.ObjId}
+    (hT : SeLe4n.Kernel.threadFinaliseHidden ctx observer st x) :
+    SeLe4n.Kernel.threadFinaliseHidden ctx observer s x := by
+  intro t ht
+  rw [SystemState.getObject?_eq_getElem] at ht
+  obtain ⟨t0, h0, hE⟩ := h.tcb_back ht
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ :=
+    hT t0 (by rw [SystemState.getObject?_eq_getElem]; exact h0)
+  rw [hE]
+  refine ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, fun r sc hr hn => a10 r sc ?_ hn⟩
+  rw [SystemState.getObject?_eq_getElem] at hr ⊢
+  exact h.back hr (fun _ e => by cases e) (fun _ e => by cases e) (fun _ e => by cases e)
+
+theorem schedContextFinaliseHidden (h : spaceRootWrite st s) {x : SeLe4n.ObjId}
+    (hS : SeLe4n.Kernel.schedContextFinaliseHidden ctx observer st x) :
+    SeLe4n.Kernel.schedContextFinaliseHidden ctx observer s x := by
+  intro sc hs h0
+  rw [SystemState.getObject?_eq_getElem] at hs
+  exact hS sc (by
+    rw [SystemState.getObject?_eq_getElem]
+    exact h.back hs (fun _ e => by cases e) (fun _ e => by cases e) (fun _ e => by cases e)) h0
+
+theorem replyFinaliseHidden (h : spaceRootWrite st s) {x : SeLe4n.ObjId}
+    (hR : SeLe4n.Kernel.replyFinaliseHidden ctx observer st x) :
+    SeLe4n.Kernel.replyFinaliseHidden ctx observer s x := by
+  have hBack : ∀ k r, s.getObject? k = some (.reply r) → st.getObject? k = some (.reply r) :=
+    fun k r hr => by
+      rw [SystemState.getObject?_eq_getElem] at hr ⊢
+      exact h.back hr (fun _ e => by cases e) (fun _ e => by cases e) (fun _ e => by cases e)
+  refine ⟨fun r hr hc => hR.1 r (hBack _ r hr) hc, fun tid t ht hp => ?_,
+    fun r sc hr hn => hR.2.2 r sc (hBack _ r hr) hn⟩
+  rw [SystemState.getTcb?_eq_some_iff] at ht
+  obtain ⟨t0, h0, hE⟩ := h.tcb_back ht
+  have e : t.pendingReceiveReplyCode = t0.pendingReceiveReplyCode := by rw [hE]
+  exact hR.2.1 tid t0 ((SystemState.getTcb?_eq_some_iff _ _ _).mpr h0) (e ▸ hp)
+
+theorem retireHidden (h : spaceRootWrite st s) {target : Nat}
+    (hH : SeLe4n.Kernel.retireHidden ctx observer st target) :
+    SeLe4n.Kernel.retireHidden ctx observer s target := by
+  intro h0
+  obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8⟩ := hH h0
+  refine ⟨b1, h.waitersHidden b2, fun ntfn t hN hB => b3 ntfn t ?_ hB,
+    h.threadFinaliseHidden b4, h.schedContextFinaliseHidden b5, h.replyFinaliseHidden b6,
+    fun w hw => b7 w (by rw [← h.untypedRecordsChild]; exact hw),
+    fun y hy => b8 y (by rw [← h.untypedRecordsChild]; exact hy)⟩
+  rw [SystemState.getNotification?_eq_some_iff] at hN ⊢
+  exact h.back hN (fun _ e => by cases e) (fun _ e => by cases e) (fun _ e => by cases e)
+
+theorem donationOwnerFlowsToHolder (h : spaceRootWrite st s)
+    (hF : SeLe4n.Kernel.donationOwnerFlowsToHolder ctx st) :
+    SeLe4n.Kernel.donationOwnerFlowsToHolder ctx s := by
+  intro holder owner scId hD
+  refine hF holder owner scId ?_
+  unfold replyDonationReturn? at hD ⊢
+  cases hl : lookupTcb s holder with
+  | none => rw [hl] at hD; cases hD
+  | some t =>
+    rw [hl] at hD
+    unfold lookupTcb at hl
+    split at hl
+    · cases hl
+    · next hr =>
+      obtain ⟨t0, h0, hE⟩ := h.tcb_back ((SystemState.getTcb?_eq_some_iff _ _ _).mp hl)
+      have hl0 : lookupTcb st holder = some t0 := by
+        unfold lookupTcb; rw [if_neg hr]; exact (SystemState.getTcb?_eq_some_iff _ _ _).mpr h0
+      rw [hl0]
+      have e : t.schedContextBinding = t0.schedContextBinding := by rw [hE]
+      simp only at hD ⊢
+      rw [← e]; exact hD
+
+theorem objectIndexFacts (h : spaceRootWrite st s) (hIdx : SeLe4n.Model.objectIndexSetComplete st)
+    (hSet : st.objectIndexSet.table.invExt) :
+    SeLe4n.Model.objectIndexSetComplete s ∧ s.objectIndexSet.table.invExt :=
+  ⟨fun k hk => by rw [h.1]; exact hIdx k (h.present hk), by rw [h.1]; exact hSet⟩
+
+end spaceRootWrite
+
+-- ============================================================================
+-- §5  The finalising delete
+-- ============================================================================
+
+/-- **One finalising delete is invisible** (`cspaceDeleteSlotFinalising`, the
+step `.cspaceDelete`, `.cspaceRevoke` and `.tcbSetSpace` run) when what it writes
+is hidden: the CNode holding the slot; the root of each table the capability
+named, installed, and of each page it recorded (the teardown,
+`cspaceDeleteSlotTeardown_preserves_projection`); and what the retire of the
+object it was the final capability to writes (`retireHidden`, carried to the
+retire across the delete and the teardown, which write only CNodes, the space
+slots of threads and roots, `spaceRootWrite`).  The kernel invariants are the
+delete chain's own (`reachableDeleteBundle`, `teardownWellFormed`), the object
+index, and the donation flow the finalisations read. -/
+theorem cspaceDeleteSlotFinalising_preserves_projection {ec : CoreId} {addr : CSpaceAddr}
+    {st st' : SystemState}
+    (hCNodeHigh : objectObservable ctx observer addr.cnode = false)
+    (hTables : ∀ id ∈ slotPageTables st addr, ∀ pt inst, st.getPageTable? id = some pt →
+      pt.installedIn = some inst → objectObservable ctx observer inst.root = false)
+    (hPages : ∀ p ∈ slotMappedPages st addr, ∀ rid r,
+      Architecture.resolveAsidRoot st p.asid = some (rid, r) →
+        objectObservable ctx observer rid = false)
+    (hRet : retireHidden ctx observer st (slotRetireTarget st addr.cnode addr.slot))
+    (hW : teardownWellFormed st) (hB : reachableDeleteBundle st)
+    (hFlow : donationOwnerFlowsToHolder ctx st) (hValid : LabelingContextValid ctx)
+    (hIdx : SeLe4n.Model.objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hBlockingChainHigh : ∀ (s : SystemState) (t server : SeLe4n.ThreadId),
+      threadObservable ctx observer t = false →
+      PriorityInheritance.blockingServer s t = some server →
+      threadObservable ctx observer server = false)
+    (hStep : cspaceDeleteSlotFinalising ec addr st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  obtain ⟨st1, st2, hD, hF, rfl⟩ := cspaceDeleteSlotFinalising_ok ec addr st st' hStep
+  have hI1 := cspaceDeleteSlot_preserves_objects_invExt st st1 addr hW.1 hD
+  have hFr := (spaceRootWrite.cspaceDeleteSlot hW.1 hD).trans
+    (spaceRootWrite.finaliseDestroyedCapabilities hI1 hF)
+  have hB2 := cspaceDeleteSlotTeardown_preserves_reachableDeleteBundle hB hD hF
+  have hR2 := hFr.retireHidden hRet
+  obtain ⟨hIdx2, hSet2⟩ := hFr.objectIndexFacts hIdx hSet
+  rw [retireFinalisedObject_preserves_projection ctx observer ec _ _ hB2.1 hB2.2.1.2.2
+      (fun h0 => (hR2 h0).1) (fun h0 => (hR2 h0).2.1) (fun h0 => (hR2 h0).2.2.1)
+      (fun h0 => (hR2 h0).2.2.2.1) (fun h0 => (hR2 h0).2.2.2.2.1)
+      (fun h0 => (hR2 h0).2.2.2.2.2.1) (hFr.donationOwnerFlowsToHolder hFlow) hValid hIdx2 hSet2
+      hBlockingChainHigh (fun h0 => (hR2 h0).2.2.2.2.2.2.1) (fun h0 => (hR2 h0).2.2.2.2.2.2.2),
+    cspaceDeleteSlotTeardown_preserves_projection hW hTables hPages hD hF]
+  exact cspaceDeleteSlot_preserves_projection ctx observer addr st st1 hCNodeHigh hW.1 hD
+
+/-- **The `.cspaceDelete` arm's zombie delete of a leaf is invisible**: when the
+slot names no object left holding a capability (`zombieSlotClass` is `0`: the
+capability is not final, or what it retires holds no capability), the zombie
+loop makes no pass and the arm is one finalising delete
+(`cspaceDeleteSlotZombie_of_class_zero`). -/
+theorem cspaceDeleteSlotZombie_leaf_preserves_projection {ec : CoreId} {addr : CSpaceAddr}
+    {st st' : SystemState}
+    (hLeaf : zombieSlotClass st addr.cnode addr.slot addr.cnode addr.slot = 0)
+    (hCNodeHigh : objectObservable ctx observer addr.cnode = false)
+    (hTables : ∀ id ∈ slotPageTables st addr, ∀ pt inst, st.getPageTable? id = some pt →
+      pt.installedIn = some inst → objectObservable ctx observer inst.root = false)
+    (hPages : ∀ p ∈ slotMappedPages st addr, ∀ rid r,
+      Architecture.resolveAsidRoot st p.asid = some (rid, r) →
+        objectObservable ctx observer rid = false)
+    (hRet : retireHidden ctx observer st (slotRetireTarget st addr.cnode addr.slot))
+    (hW : teardownWellFormed st) (hB : reachableDeleteBundle st)
+    (hFlow : donationOwnerFlowsToHolder ctx st) (hValid : LabelingContextValid ctx)
+    (hIdx : SeLe4n.Model.objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hBlockingChainHigh : ∀ (s : SystemState) (t server : SeLe4n.ThreadId),
+      threadObservable ctx observer t = false →
+      PriorityInheritance.blockingServer s t = some server →
+      threadObservable ctx observer server = false)
+    (hStep : cspaceDeleteSlotZombie ec addr st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  rw [cspaceDeleteSlotZombie_of_class_zero hLeaf] at hStep
+  exact cspaceDeleteSlotFinalising_preserves_projection hCNodeHigh hTables hPages hRet hW hB hFlow
+    hValid hIdx hSet hBlockingChainHigh hStep
+
+end FinalisingDeleteProjection
+
+end SeLe4n.Kernel

@@ -698,6 +698,9 @@ import SeLe4n.Kernel.InformationFlow.OperationLiftNonInterference
 -- WS-SX SX52: the suspend and the restart, over the operations the
 -- `.tcbSuspend` and `.tcbResume` arms call.
 import SeLe4n.Kernel.InformationFlow.SuspendResumeNonInterference
+-- WS-SX SX52: the finalising delete, the step the `.cspaceDelete`, `.cspaceRevoke`
+-- and `.tcbSetSpace` arms run, over its operation.
+import SeLe4n.Kernel.InformationFlow.FinalisingDeleteNonInterference
 -- WS-SX SX9.1: two runs, one write: the pair lemmas for the notification
 -- lend's five writes (`rewriteObject_lowEquivalent_pair` and its siblings).
 import SeLe4n.Kernel.InformationFlow.LowEquivalencePairs

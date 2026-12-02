@@ -240,6 +240,8 @@ def noninterferenceTheorems : List Name := [
   ``SeLe4n.Kernel.suspendThreadOnCore_preserves_projection,
   ``SeLe4n.Kernel.resumeThreadOnCore_preserves_projection,
   ``SeLe4n.Kernel.restartThreadOnCore_preserves_projection,
+  ``SeLe4n.Kernel.cspaceDeleteSlotFinalising_preserves_projection,
+  ``SeLe4n.Kernel.cspaceDeleteSlotZombie_leaf_preserves_projection,
   ``SeLe4n.Kernel.irqHandlerAck_preserves_projection,
   ``SeLe4n.Kernel.vspaceUnifyInstructionPage_preserves_projection,
   ``SeLe4n.Kernel.pageTableMap_preserves_projection,

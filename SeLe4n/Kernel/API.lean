@@ -10773,7 +10773,9 @@ theorem dispatchWithCapChecked_layer2_decode_pure
        `InformationFlow/PerCoreSchedulerNonInterference.lean`): the bind's
        per-core frame `schedContextBind_lowEquivalent` read at the boot core,
        whose view is the single-core projection.
-    - `.cspaceDelete` → `cspaceDeleteSlot_preserves_projection`
+    - `.cspaceDelete`, the slot delete alone →
+       `cspaceDeleteSlot_preserves_projection`.  The arm runs the zombie
+       delete (`cspaceDeleteSlotZombie`); see the step-stated forms below.
     - `.serviceRevoke` → `revokeServiceChecked_preserves_projection`; the
        admitted revoke removes the registration the invoked endpoint records
        (`revokeServiceByRecordedRegistration_preserves_projection`), which the
@@ -10825,6 +10827,16 @@ theorem dispatchWithCapChecked_layer2_decode_pure
       the fault retire and the resume, after the suspend for a thread blocked
       in an IPC.
 
+    The finalising delete, the step `.cspaceDelete`, `.cspaceRevoke` and
+    `.tcbSetSpace` run, at a hidden CNode, hidden roots for the tables and
+    pages its capability records, and a hidden object to retire
+    (`retireHidden`) (`InformationFlow/FinalisingDeleteNonInterference.lean`):
+    - `.cspaceDelete` on a leaf (the slot names no object left holding a
+      capability, so the zombie loop makes no pass) →
+      `cspaceDeleteSlotZombie_leaf_preserves_projection`, through
+      `cspaceDeleteSlotFinalising_preserves_projection`.  The zombie loop's
+      passes are not yet covered (`docs/REGISTERED_DEBT.md`).
+
     No arm's theorem is a closure form: the last two
     (`suspendThread_preserves_projection`, `resumeThread_preserves_projection`)
     are retired.
@@ -10833,7 +10845,7 @@ theorem dispatchWithCapChecked_layer2_decode_pure
 
     | Arm | Discharge |
     |-----|-----------|
-    | `.cspaceDelete` | `cspaceDeleteSlot_preserves_projection` (Operations.lean:969) |
+    | `.cspaceDelete` | **`cspaceDeleteSlotZombie_leaf_preserves_projection`** (FinalisingDeleteNonInterference.lean) on a leaf, through **`cspaceDeleteSlotFinalising_preserves_projection`**; the zombie loop's passes are not yet covered |
     | `.vspaceMap` | `vspaceMapPage_preserves_projection` (Operations.lean:753); requires `hRootHigh` via ASID resolution |
     | `.vspaceUnmap` | **`vspaceUnmapFrameCap_preserves_projection`** (OperationLiftNonInterference.lean), at a hidden CNode and a hidden root for the recorded page |
     | `.serviceRevoke` | reduces to `cspaceRevoke_preserves_projection` (Operations.lean:1000) through the orchestrator |
