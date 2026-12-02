@@ -2838,9 +2838,11 @@ private def chain28SyscallVSpaceOps : IO Unit := do
 /-- WS-ZA ZA5.4 part 14: a carve via `syscallEntryChecked` (syscall 36), and the retired
 number 8 refused at decode.  seL4's words (WS-SX SX6.3, D9): x2 = the type
 (notification, 2), x3 = the size bits (0), x4 and x5 = the node index and depth
-(0: the destination is the root itself), then the window's offset (slot 2), its
-object count (1) and the model's object id word (801) in the IPC buffer's
-overflow slots; the root, extra capability 0, is the caller's root at slot 1. -/
+(0: the destination is the root itself), then the window's offset (slot 2) and
+its object count (1) in the IPC buffer's overflow slots; the root, extra
+capability 0, is the caller's root at slot 1.  The kernel draws the child's id
+(WS-SX SX53.1): the lowest free id of the range `[800, 816)` the untyped's id
+lies in, `801`. -/
 private def chain29SyscallCarve : IO Unit := do
   let utId : SeLe4n.ObjId := ⟨800⟩
   let child : SeLe4n.ObjId := ⟨801⟩
@@ -2852,8 +2854,9 @@ private def chain29SyscallCarve : IO Unit := do
     [(2, 2), (3, 0), (4, 0), (5, 0)]
     [(utId, .untyped)]
     [(1, rootCap)]
-    (overflowWords := [2, 1, 801])
+    (overflowWords := [2, 1])
     (extraCapWords := [1])
+  let st0 := { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(800, 16)] st0 }
   match syscallEntryOnBoot st0 with
   | .ok (_, stAfter) =>
     match stAfter.objects[child]? with

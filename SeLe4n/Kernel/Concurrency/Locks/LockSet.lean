@@ -1159,8 +1159,8 @@ def retypeBaseLocks : Nat := 6
 
 /-- **seL4's fan-out limit** (`CONFIG_RETYPE_FAN_OUT_LIMIT`, a build-time
 configuration option): the most objects one `seL4_Untyped_Retype` creates.  A
-carve names one write lock per child (`carvedObjectLock`, which serialises two
-carves racing for a child id and a carve against an operation naming the id), so
+carve names one write lock per child (`carvedObjectLock`, which serialises a
+carve against an operation naming the id), so
 its footprint is `retypeBaseLocks` plus the count, and the configuration is the
 largest count that keeps it within `maxLockSetSize`: `32 - 6 = 26`.  Derived
 rather than stated, so raising the base footprint lowers the limit instead of

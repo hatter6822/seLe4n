@@ -1,3 +1,47 @@
+## v0.37.97 — Retype ids drawn from the untyped's id range (WS-SX SX53.1, part 1)
+
+The first part of SX53.1 (D82, D87). `seL4_Untyped_Retype` takes seL4's six
+words: the caller no longer names the new objects' ids. Each object's id is
+drawn from the id range the untyped's own id lies in. Before this, a caller
+could pick any free id, including one the labelling marks low from a high
+thread, and could learn whether an id was occupied.
+
+- **The ABI.** The retype reads six words (`truncationMinimum .untypedRetype =
+  6`); `UntypedRetypeArgs.childId` and its decode are removed, with the
+  overflowed route's third overflow word. In Rust, `UntypedRetypeArgs` encodes
+  six words, and the `sele4n-sys` retype calls take no `ObjId`.
+  `truncationMinimum_le_seven` is now `truncationMinimum_le_six`.
+- **The ranges.** `SystemState.idPools` holds one `ObjIdPool` per configured
+  range: a stack of free ids in a fixed-size array. The platform binding
+  supplies the ranges (`PlatformBinding.objIdRanges`, `confinedObjIdRanges` on
+  QEMU and RPi5) through `PlatformConfig.objIdRanges`. The last boot stage
+  builds the pools once every boot object is stored (`bootIdPools` in
+  `linkBootCapabilities`).
+- **The window.** Object `i` takes entry `i` below the top of the pool whose
+  range holds the untyped's id (`windowObjId`), read from the state the carves
+  start from. The result pops those ids in place (`untypedRetypeWindowResult`,
+  `drawObjIds`), so the draw allocates nothing. A range with fewer free ids
+  than the window is `objectStoreCapacityExceeded`. The chain is
+  `RetypeWindowSteps` (the carves, then the draw); every consumer of
+  `untypedRetypeFromCap_chain` discharges the draw. The lock footprint is
+  stated over the drawn ids (`carvedChildLocks`, `lockSet_untypedRetype` over
+  `Nat → ObjId`).
+- **The compiled arm.** `dispatchRetypeByR` reads six words and calls
+  `untypedRetypeWindowResultCode`, equal to the specification by
+  `untypedRetypeWindowResultCode_eq`.
+- **The conformance table.** Label 1 (`UntypedRetype`) is implemented as seL4
+  states it; the SX80.1 deviation row is closed.
+- **Tests.** The decode suites use six words. The dispatch suites seed a range
+  (`bootIdPools`) or the next id (`withNextObjId`, `SeLe4n/Testing/StateBuilder.lean`).
+  SD-062 now compares a fresh range with an exhausted one. The hardware
+  exercisers' carves are `[type, root, slot]`, and the wide child-id refusal
+  case is removed with the word.
+- **Not yet.** A delete does not return its id yet, so deleted ids are not
+  reused until part 2. The boot checks of the ranges, the global `maxObjects`
+  refusal and the collision refusals are part 2. The projection theorem keeps
+  its child-ids-hidden premise, over the drawn ids, until part 3. The exerciser
+  images have no upper-domain untyped, registered in `docs/REGISTERED_DEBT.md`.
+
 ## v0.37.96 — The reply-receive arm's projection over its operation (WS-SX SX52, part 13)
 
 The thirteenth part of SX52 (D78, D80, D81). The `.replyRecv` arm now has a

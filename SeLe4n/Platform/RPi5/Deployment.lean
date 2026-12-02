@@ -422,6 +422,7 @@ def rpi5BoundPlatformConfigAt (v : BCM2712Config) : PlatformConfig :=
     bootVSpaceRoot := PlatformBinding.bootVSpaceRoot (platform := RPi5Platform)
     initialThreads := PlatformBinding.initialThreads (platform := RPi5Platform)
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := RPi5Platform)
+    objIdRanges := PlatformBinding.objIdRanges (platform := RPi5Platform)
     rootServer := rpi5RootServerAt v }
 
 /-- **WS-BP BP4.4**: binding a board account is choosing a variant — the bound

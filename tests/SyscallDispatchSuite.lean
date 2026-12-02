@@ -2457,9 +2457,10 @@ seL4 creates every object with `seL4_Untyped_Retype`; since this cut so does
 this kernel, and the in-place retype (syscall 8) is gone — its number stays
 reserved, so it decodes to no syscall at all.  Through `dispatchSyscallChecked`, from
 one untyped at `0x100000`: a TCB, an endpoint, a notification, a two-slot CNode,
-a 128-byte scheduling context and a reply are each carved at a fresh child id,
-the child holds the requested kind, and the destination slot holds a capability
-to it.  NEGATIVE: a `.retype`-bearing capability to a frame is not an untyped and
+a 128-byte scheduling context and a reply are each carved at the id the
+kernel draws (WS-SX SX53.1: the lowest free id of the range the untyped's id
+lies in, here `[90, 154)`, so `91`), the child holds the requested kind, and
+the destination slot holds a capability to it.  NEGATIVE: a `.retype`-bearing capability to a frame is not an untyped and
 carves nothing, and an untyped capability without `.retype` is refused at the
 gate. -/
 private def sd061_every_kind_is_carved : IO Unit := do
@@ -2482,18 +2483,20 @@ private def sd061_every_kind_is_carved : IO Unit := do
              (SeLe4n.Slot.ofNat 2, capTo frObj [.read, .retype]),
              (SeLe4n.Slot.ofNat 3, capTo utObj [.read, .write])]))) ] }
   -- The destination root, the CSpace root at slot 1, is extra capability 0.
-  let st : SystemState := withSenderCapAddrs builder.buildChecked caller #[SeLe4n.CPtr.ofNat 1]
+  let st0 : SystemState := withSenderCapAddrs builder.buildChecked caller #[SeLe4n.CPtr.ofNat 1]
+  -- The id range the untyped's id lies in, its free ids drawn lowest first.
+  let st : SystemState := { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(90, 64)] st0 }
+  let child := 91
   -- seL4's six words (type, size, node index, node depth 0 — the root itself —
-  -- the window's offset and one object) and the model's object id word.
-  let carve (utSlot typeWord child dstSlot : Nat) : SyscallDecodeResult :=
+  -- the window's offset and one object); the kernel draws the object's id.
+  let carve (utSlot typeWord dstSlot : Nat) : SyscallDecodeResult :=
     { capAddr := SeLe4n.CPtr.ofNat utSlot,
-      msgInfo := { length := 7, extraCaps := 1, label := 0 },
+      msgInfo := { length := 6, extraCaps := 1, label := 0 },
       syscallId := .untypedRetype,
       msgRegs := #[SeLe4n.RegValue.ofNat (typeWord % 256), SeLe4n.RegValue.ofNat (typeWord / 256),
                    SeLe4n.RegValue.ofNat 0, SeLe4n.RegValue.ofNat 0,
-                   SeLe4n.RegValue.ofNat dstSlot, SeLe4n.RegValue.ofNat 1,
-                   SeLe4n.RegValue.ofNat child],
-      inlineCount := 4, overflowCount := 3 }
+                   SeLe4n.RegValue.ofNat dstSlot, SeLe4n.RegValue.ofNat 1],
+      inlineCount := 4, overflowCount := 2 }
   let kindAt (s : SystemState) (o : Nat) : Option KernelObjectType :=
     (s.getObject? (SeLe4n.ObjId.ofNat o)).map KernelObject.objectType
   -- Each kind as `tag + sizeBits * 256`, split into the type and size words.
@@ -2501,9 +2504,8 @@ private def sd061_every_kind_is_carved : IO Unit := do
     [("tcb", 0, .tcb), ("endpoint", 1, .endpoint), ("notification", 2, .notification),
      ("cnode", 3 + 1 * 256, .cnode), ("schedContext", 6 + 7 * 256, .schedContext),
      ("reply", 7, .reply)]
-  let mut child := 100
   for (name, word, ty) in kinds do
-    match dispatchSyscallAsCurrent (carve 0 word child 4) caller bootCoreId st with
+    match dispatchSyscallAsCurrent (carve 0 word 4) caller bootCoreId st with
     | .ok ((), st') =>
         let cap := SystemState.lookupSlotCap st' { cnode := cnId, slot := SeLe4n.Slot.ofNat 4 }
         expect s!"sd061_carve_{name}"
@@ -2512,18 +2514,17 @@ private def sd061_every_kind_is_carved : IO Unit := do
           s!"the carve of a {name} must store one at the child and a capability to it"
     | .error e =>
         failLine s!"sd061_carve_{name}" s!"unexpected refusal: {repr e}"
-    child := child + 1
   -- NEGATIVE: a frame is not an untyped, whatever rights its capability holds.
   expect "sd061_frame_source_refused"
-    (match dispatchSyscallAsCurrent (carve 2 1 120 4) caller bootCoreId st with
-     | .error _ => kindAt st 120 == none && kindAt st frObj.toNat == some .frame
+    (match dispatchSyscallAsCurrent (carve 2 1 4) caller bootCoreId st with
+     | .error _ => kindAt st child == none && kindAt st frObj.toNat == some .frame
      | .ok _ => false)
     "a carve through a capability to a frame must be refused and carve nothing"
   -- The untyped without `.retype` carves all the same (WS-SX SX44): seL4's
   -- `decodeUntypedInvocation` asks no right of the untyped capability.
   expect "sd061_untyped_without_retype_admitted"
-    (match dispatchSyscallAsCurrent (carve 3 1 121 4) caller bootCoreId st with
-     | .ok ((), st') => kindAt st' 121 == some .endpoint
+    (match dispatchSyscallAsCurrent (carve 3 1 4) caller bootCoreId st with
+     | .ok ((), st') => kindAt st' child == some .endpoint
      | .error _ => false)
     "an untyped capability without .retype must carve, as seL4 asks no right of it"
   -- The retired numbers decode to no syscall (34 since WS-SX SX6.5, whose
@@ -2538,10 +2539,10 @@ depend on the untyped capability's rights.**
 
 seL4's `decodeUntypedInvocation` (`src/object/untyped.c`) asks no right of the
 untyped capability, so neither does the carve: through an untyped capability
-without `.retype`, a fresh id, an occupied id and the untyped's own id draw
-exactly the answers they draw through the capability with `.retype`, on both
-dispatchers — the fresh id commits and the occupied ones are refused for a
-reason other than authority, so the fixture tells the ids apart. -/
+without `.retype`, a carve from an id range with free ids and one from an
+exhausted range draw exactly the answers they draw through the capability with
+`.retype`, on both dispatchers — the first commits and the second is refused
+for a reason other than authority, so the fixture tells the two apart. -/
 private def carveAnswerIgnoresUntypedRights : IO Unit := do
   let caller : SeLe4n.ThreadId := ⟨1⟩
   let cnId  : SeLe4n.ObjId := ⟨50⟩
@@ -2558,38 +2559,38 @@ private def carveAnswerIgnoresUntypedRights : IO Unit := do
             [(SeLe4n.Slot.ofNat 0, capTo utObj [.read, .write, .retype]),
              (SeLe4n.Slot.ofNat 1, capTo cnId [.read, .write]),
              (SeLe4n.Slot.ofNat 3, capTo utObj [.read, .write])]))) ] }
-  let st : SystemState := withSenderCapAddrs builder.buildChecked caller #[SeLe4n.CPtr.ofNat 1]
-  let carve (utSlot child : Nat) : SyscallDecodeResult :=
+  let st0 : SystemState := withSenderCapAddrs builder.buildChecked caller #[SeLe4n.CPtr.ofNat 1]
+  -- The untyped's id range: with free ids, and with none (only the untyped's own).
+  let states : List (String × SystemState) :=
+    [("fresh", { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(90, 64)] st0 }),
+     ("exhausted", { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(90, 1)] st0 })]
+  let carve (utSlot : Nat) : SyscallDecodeResult :=
     { capAddr := SeLe4n.CPtr.ofNat utSlot,
-      msgInfo := { length := 7, extraCaps := 1, label := 0 },
+      msgInfo := { length := 6, extraCaps := 1, label := 0 },
       syscallId := .untypedRetype,
       msgRegs := #[SeLe4n.RegValue.ofNat 2, SeLe4n.RegValue.ofNat 0, SeLe4n.RegValue.ofNat 0,
-                   SeLe4n.RegValue.ofNat 0, SeLe4n.RegValue.ofNat 4, SeLe4n.RegValue.ofNat 1,
-                   SeLe4n.RegValue.ofNat child],
-      inlineCount := 4, overflowCount := 3 }
-  let children : List (String × Nat) :=
-    [("fresh", 130), ("endpoint", epObj.toNat), ("untyped", utObj.toNat)]
+                   SeLe4n.RegValue.ofNat 0, SeLe4n.RegValue.ofNat 4, SeLe4n.RegValue.ofNat 1],
+      inlineCount := 4, overflowCount := 2 }
   let answerOf (r : Except KernelError (Unit × SystemState)) : Option KernelError :=
     match r with
     | .ok _ => none
     | .error e => some e
-  let answer (slot child : Nat) : Option KernelError :=
-    answerOf (dispatchSyscallAsCurrent (carve slot child) caller bootCoreId st)
-  let answerChecked (slot child : Nat) : Option KernelError :=
+  let answer (slot : Nat) (st : SystemState) : Option KernelError :=
+    answerOf (dispatchSyscallAsCurrent (carve slot) caller bootCoreId st)
+  let answerChecked (slot : Nat) (st : SystemState) : Option KernelError :=
     answerOf (dispatchSyscallCheckedAsCurrent SeLe4n.Kernel.defaultLabelingContext
-      (carve slot child) caller bootCoreId st)
-  for (name, child) in children do
-    expect s!"sd062_{name}_child_same_answer_without_retype"
-      (answer 3 child == answer 0 child)
-      s!"a carve at the {name} id must answer the same with or without .retype"
-    expect s!"sd062_{name}_child_same_answer_without_retype_checked"
-      (answerChecked 3 child == answerChecked 0 child)
-      s!"the checked dispatch must answer the {name} id the same with or without .retype"
-  let named := children.map fun (_, c) => answer 3 c
-  expect "sd062_answers_distinguish_ids"
-    (named.head? == some none && !(named.drop 1).any (· == some .illegalAuthority) &&
-      (named.drop 1).all Option.isSome)
-    s!"without .retype the fresh id must commit and the occupied ids be refused otherwise: {repr named}"
+      (carve slot) caller bootCoreId st)
+  for (name, st) in states do
+    expect s!"sd062_{name}_range_same_answer_without_retype"
+      (answer 3 st == answer 0 st)
+      s!"a carve from the {name} range must answer the same with or without .retype"
+    expect s!"sd062_{name}_range_same_answer_without_retype_checked"
+      (answerChecked 3 st == answerChecked 0 st)
+      s!"the checked dispatch must answer the {name} range the same with or without .retype"
+  let named := states.map fun (_, st) => answer 3 st
+  expect "sd062_answers_distinguish_ranges"
+    (named == [none, some .objectStoreCapacityExceeded])
+    s!"without .retype the fresh range must commit and the exhausted one be refused otherwise: {repr named}"
 
 /-- SD-051: faithful seL4-MCS receive linkage, folded into `endpointReceiveDual`
     itself (#7.2; formerly the separate `linkReceivedCaller` `.receive`-arm step).

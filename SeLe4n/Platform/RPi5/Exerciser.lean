@@ -77,6 +77,7 @@ def rpi5ExerciserBoundPlatformConfigAt (v : BCM2712Config) : PlatformConfig :=
     bootVSpaceRoot := PlatformBinding.bootVSpaceRoot (platform := RPi5ExerciserPlatform)
     initialThreads := PlatformBinding.initialThreads (platform := RPi5ExerciserPlatform)
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := RPi5ExerciserPlatform)
+    objIdRanges := PlatformBinding.objIdRanges (platform := RPi5ExerciserPlatform)
     rootServer := Exerciser.rootServer (rpi5BootRamExtensions v) }
 
 /-- **The configuration the exerciser measures on**: rpi5_machine's `raspi5b`

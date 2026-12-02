@@ -146,8 +146,9 @@ theorem settleThenActivateOnCore_preserves_contextMatchesCurrentOnCore (M : Syst
   have hA := activateThreadOnCore_preserves_contextMatchesCurrentOnCore _ c
     (settleResidencyOnCore_preserves_objects_invExt c M hInv)
     (settleResidencyOnCore_preserves_contextMatchesCurrentOnCore M c hInv h)
+  generalize activateThreadOnCore (settleResidencyOnCore M c) c = X at hA ⊢
   obtain ⟨hO, -, hS, hM, -⟩ := Architecture.clearIcacheMaintenance_frame
-    (Architecture.clearPhysicalWrites (activateThreadOnCore (settleResidencyOnCore M c) c))
+    (Architecture.clearPhysicalWrites X)
   exact (contextMatchesCurrentOnCore_frame (by rw [hS]; rfl) (by rw [hM]; rfl)
     (by rw [hO]; rfl)).mpr hA
 

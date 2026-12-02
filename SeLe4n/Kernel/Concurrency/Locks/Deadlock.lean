@@ -1486,7 +1486,7 @@ theorem lockSet_cspaceDelete_size_le (a : ThreadId) (b c : ObjId)
   exact Nat.le_trans (size_le_1 _ _) (by size_bound)
 
 /-- **WS-BP BP7.1**: the carve's footprint is within the ceiling. -/
-theorem lockSet_untypedRetype_size_le (a : ThreadId) (b c d e g : ObjId)
+theorem lockSet_untypedRetype_size_le (a : ThreadId) (b c d : ObjId) (e : Nat → ObjId) (g : ObjId)
     (f : KernelObjectType) (n : Nat) :
     (lockSet_untypedRetype a b c d e g f n).size ≤ maxLockSetSize := by
   unfold lockSet_untypedRetype

@@ -422,23 +422,42 @@ theorem linkBootSlots_irqSignalLines (st : SystemState) (rs : List SlotRef) :
           simp only [SystemState.irqSignalLines, (SystemState.cdtAppendRoot_reach a.st a.last r).cdt,
             CapDerivationTree.appendRoot_issuedIrqLines]
 
+/-- **WS-SX SX53.1 (D87): the boot's id pools**, one per configured range
+(`PlatformConfig.objIdRanges`), in order: every id of the range free that no
+object of `st` holds and that is no idle thread's, no interrupt node's and not
+the sentinel, the lowest on top. -/
+def bootIdPools (ranges : List (Nat × Nat)) (st : SystemState) : Array ObjIdPool :=
+  (ranges.map fun r => ObjIdPool.ofRange r.1 r.2 fun x =>
+    (st.getObject? x).isSome || isIdleObjId x || x.toNat == 0 ||
+      isIrqNodeObjId InterruptLineSet.capacity x).toArray
+
 /-- **WS-ZA ZA5.4**: the boot stage that links the configuration's
 capabilities (`bootCapabilitySlots`) into the derivation tree, its four
-structural witnesses carried through the link writes. -/
+structural witnesses carried through the link writes; and (WS-SX SX53.1, D87)
+the last stage, so it also builds the id pools a retype draws from
+(`bootIdPools`), once every boot object is stored. -/
 def linkBootCapabilities (config : PlatformConfig) (ist : IntermediateState) :
     IntermediateState where
-  state := linkBootSlots ist.state (bootLinkOrder config ist.state)
-  hAllTables := (linkBootSlots_reach _ _).allTablesInvExtK ist.hAllTables
+  state := { linkBootSlots ist.state (bootLinkOrder config ist.state) with
+    idPools := bootIdPools config.objIdRanges ist.state }
+  hAllTables :=
+    (linkBootSlots_reach ist.state (bootLinkOrder config ist.state)).allTablesInvExtK ist.hAllTables
   hPerObjectSlots := perObjectSlotsInvariant_holds _
-  hPerObjectMappings := linkReach_perObjectMappingsInvariant (linkBootSlots_reach _ _) ist.hAllTables.objects.1
-    ist.hPerObjectMappings
-  hLifecycleConsistent := (linkBootSlots_reach _ _).bookkeepingAgreesUnbounded
-    ist.hAllTables.objects.1
-    (ist.hLifecycleConsistent.of_frame rfl rfl (fun _ => rfl) ist.hLifecycleConsistent.types)
+  hPerObjectMappings :=
+    have h := linkReach_perObjectMappingsInvariant
+      (linkBootSlots_reach ist.state (bootLinkOrder config ist.state))
+      ist.hAllTables.objects.1 ist.hPerObjectMappings
+    h
+  hLifecycleConsistent :=
+    have h := (linkBootSlots_reach ist.state (bootLinkOrder config ist.state)).bookkeepingAgreesUnbounded
+      ist.hAllTables.objects.1
+      (ist.hLifecycleConsistent.of_frame rfl rfl (fun _ => rfl) ist.hLifecycleConsistent.types)
+    h.of_frame rfl rfl (fun _ => rfl) h.types
 
 theorem linkBootCapabilities_state (config : PlatformConfig) (ist : IntermediateState) :
     (linkBootCapabilities config ist).state =
-      linkBootSlots ist.state (bootLinkOrder config ist.state) := rfl
+      { linkBootSlots ist.state (bootLinkOrder config ist.state) with
+        idPools := bootIdPools config.objIdRanges ist.state } := rfl
 
 
 
@@ -465,8 +484,11 @@ theorem runLinkOn_of_agree {st st' : SystemState}
 theorem linkBootCapabilities_fields (config : PlatformConfig) (ist : IntermediateState) :
     (linkBootCapabilities config ist).state =
       { ist.state with objects := (linkBootCapabilities config ist).state.objects,
-                       cdt := (linkBootCapabilities config ist).state.cdt } :=
-  (linkBootSlots_reach _ _).fields
+                       cdt := (linkBootCapabilities config ist).state.cdt,
+                       idPools := (linkBootCapabilities config ist).state.idPools } := by
+  have h := (linkBootSlots_reach ist.state (bootLinkOrder config ist.state)).fields
+  rw [linkBootCapabilities_state]
+  conv => lhs; rw [h]
 
 /-- The linked state's objects agree with the linked state's off their links. -/
 theorem linkBootCapabilities_agree (config : PlatformConfig) (ist : IntermediateState) :
@@ -545,7 +567,9 @@ theorem linkBootCapabilities_bootLinkedShape (config : PlatformConfig) (ist : In
     fun r u hr hu => ?_, fun Q hQ o => ?_⟩, capTargetKindBacked_of_agree hA hKinds,
       cnodeCapGeometry_of_agree hA hGeom⟩,
     .of_codes (.of_objectsAgreeOffDerivationLinks hA) hBindings,
-    SystemState.liveMappingsRecorded.of_linkReach (linkBootSlots_reach _ _) hInv₀ hMaps⟩
+    (have h := SystemState.liveMappingsRecorded.of_linkReach
+      (linkBootSlots_reach ist.state (bootLinkOrder config ist.state)) hInv₀ hMaps
+     h)⟩
   · have e := (hA oid).map_withoutLinks
     rw [hO] at e
     cases h0 : ist.state.objects[oid]? with

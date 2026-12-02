@@ -137,6 +137,16 @@ structure PlatformConfig where
       the root task's IPC buffer (`Boot.installRootServer`).  `none` by default,
       so every configuration that predates the field boots exactly as it did. -/
   rootServer : Option RootServerReservation := none
+  /-- **WS-SX SX53.1 (D87): the object-id range of each label**, as
+      `(base, size)`: the ids `[base, base + size)`.  A retype takes its
+      objects' ids from the range its untyped's own id lies in
+      (`Kernel.windowObjId`), so a range's size is its label's quota of objects
+      and no caller names an id.  The boot's last stage builds each range's pool
+      of free ids (`Boot.bootIdPools`, in `linkBootCapabilities`): every id of
+      it that no boot object holds and that is no idle thread's, no interrupt
+      node's and not the sentinel.  Empty by default: a configuration with no
+      range admits no retype. -/
+  objIdRanges : List (Nat × Nat) := []
 
 -- V7-I: O(n) duplicate detection via HashSet accumulation.
 -- Replaces the O(n²) per-element `List.any` scan with a single-pass fold.

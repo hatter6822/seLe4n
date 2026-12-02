@@ -236,4 +236,48 @@ theorem drawnObjId?_injective {pools : Array ObjIdPool} {untypedId x : SeLe4n.Ob
       simp only [*] at hj
       exact ObjIdPool.peek_injective hi hj
 
+/-- **How many ids a window carved out of `untypedId` can draw**: the free ids
+of the pool whose range holds the untyped's id, `0` when no range holds it. -/
+def drawableObjIds (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) : Nat :=
+  match poolIndexOf? pools untypedId with
+  | none => 0
+  | some k => match pools[k]? with
+    | none => 0
+    | some p => p.available
+
+/-- **The id object `i` of a window carved out of `untypedId` takes**: its draw
+(`drawnObjId?`), read only below `drawableObjIds`, where it is always some id
+(`drawnObjId?_eq_windowObjId`). -/
+@[inline] def windowObjId (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) (i : Nat) :
+    SeLe4n.ObjId :=
+  (drawnObjId? pools untypedId i).getD SeLe4n.ObjId.sentinel
+
+/-- Below `drawableObjIds`, a window's draw is some id: `windowObjId`'s. -/
+theorem drawnObjId?_eq_windowObjId {pools : Array ObjIdPool} {untypedId : SeLe4n.ObjId}
+    {i : Nat} (h : i < drawableObjIds pools untypedId) :
+    drawnObjId? pools untypedId i = some (windowObjId pools untypedId i) := by
+  unfold windowObjId
+  unfold drawableObjIds at h
+  unfold drawnObjId?
+  split
+  · rename_i hk; rw [hk] at h; exact absurd h (Nat.not_lt_zero _)
+  · rename_i k hk
+    rw [hk] at h
+    simp only at h ⊢
+    split
+    · rename_i hp; rw [hp] at h; exact absurd h (Nat.not_lt_zero _)
+    · rename_i p hp
+      rw [hp] at h
+      simp only [ObjIdPool.available] at h
+      unfold ObjIdPool.peek
+      rw [if_pos h, Array.getElem?_eq_getElem (by omega)]
+      rfl
+
+/-- **A window's ids are distinct** below `drawableObjIds`. -/
+theorem windowObjId_injective {pools : Array ObjIdPool} {untypedId : SeLe4n.ObjId}
+    {i j : Nat} (hi : i < drawableObjIds pools untypedId) (hj : j < drawableObjIds pools untypedId)
+    (h : windowObjId pools untypedId i = windowObjId pools untypedId j) : i = j :=
+  drawnObjId?_injective (drawnObjId?_eq_windowObjId hi)
+    ((drawnObjId?_eq_windowObjId hj).trans (congrArg some h.symm))
+
 end SeLe4n.Model

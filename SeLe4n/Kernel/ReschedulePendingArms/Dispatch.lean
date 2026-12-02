@@ -939,8 +939,9 @@ theorem untypedRetypeFromCap_stepCovers (e : CoreId) {tid : SeLe4n.ThreadId}
   have hP0 : st.objects.invExt ∧ boundSchedContextsPresent st ∧ placedThreadsHaveTcbs st :=
     ⟨hInv, hBi.boundSchedContextsPresent, hPlaced⟩
   exact ⟨hChain.rel (stepCovers_refl e) stepCovers_trans hKeep
-      (fun hP hC => (untypedRetypeObject_stepCovers e hP.1 hP.2.1 hP.2.2 hC).1) hP0,
-    (hChain.preserves hKeep hP0).1⟩
+      (fun hP hC => (untypedRetypeObject_stepCovers e hP.1 hP.2.1 hP.2.2 hC).1)
+      (fun {s} _ _ => { stepCovers_refl e s with }) hP0,
+    (hChain.preserves hKeep (fun _ hP => hP) hP0).1⟩
 
 /-! ### The finalising destroyers -/
 

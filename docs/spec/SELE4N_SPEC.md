@@ -49,7 +49,7 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.96` (`lakefile.toml`) |
+| **Package version** | `0.37.97` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
 | **Production LoC** | 726,210 across 744 Lean files |
 | **Test LoC** | 96,379 across 75 Lean test suites |
@@ -6262,7 +6262,8 @@ before they write, through out-of-line reads (`occupiedAt`, `fillOccOf`,
 `.retype` — **before** it reads the child id, the destination or the untyped's
 contents, so an admissible request through a capability without `.retype` is
 `.illegalAuthority` whatever the object, the child id and the destination are
-(`untypedRetypeObject_unauthorized`).  Witness:
+(`untypedRetypeObject_unauthorized`).  Since `v0.37.97` the caller names no
+child id at all (§8.6.2); the single carve's id is the window's draw.  Witness:
 `tests/SyscallDispatchSuite.lean` SD-062
 (`sd062_carve_checks_authority_before_child`, on both dispatchers).  The
 in-place retype's `v0.36.123` refusal order, and its CSpaceAddr family that
@@ -6277,15 +6278,29 @@ up to the build-time option `CONFIG_RETYPE_FAN_OUT_LIMIT` (WS-SX SX6.3, D9).
 The model configures it at 26 and derives it from the lock ceiling: the carve
 takes six base locks and one write lock per child (`carvedChildLocks`), so
 `retypeFanOutLimit := maxLockSetSize - retypeBaseLocks` (32 − 6), and the two
-cannot drift.  Object `i` of a window takes id `childId + i` and the
-destination slot `offset + i` (`retypeChildId`, `retypeChildSlot`,
-`Lifecycle/Operations/RetypeWindow.lean`).
+cannot drift.  Object `i` of a window goes to the destination slot
+`offset + i` (`retypeChildSlot`, `Lifecycle/Operations/RetypeWindow.lean`).
+
+**The window's ids are the kernel's (`v0.37.97`, WS-SX SX53.1, D82/D87).**  As
+seL4's `seL4_Untyped_Retype`, the call reads six words and names no object
+id.  Each label owns a fixed range of object ids, configured by the platform
+binding (`PlatformBinding.objIdRanges`, `PlatformConfig.objIdRanges`), and the
+state keeps each range's free ids as a stack in a fixed-size array
+(`SystemState.idPools`, `ObjIdPool`, `Model/ObjIdPool.lean`).  The last boot
+stage builds the pools once every boot object is stored (`bootIdPools`,
+`linkBootCapabilities`).  Object `i` of a window takes entry `i` below the top
+of the pool whose range holds the untyped's own id (`windowObjId`), read from
+the state the carves start from; the window's result pops those ids in place
+(`untypedRetypeWindowResult`, `drawObjIds`), so a draw allocates nothing.  A
+range with fewer free ids than the window is `objectStoreCapacityExceeded`,
+checked after the type and size checks and before the ids' own checks.  The
+collision and reserved-id refusals still run on the drawn ids; their
+unreachability, a delete returning its id to the range, and the boot checks of
+the ranges are SX53.1's second part (`docs/planning/SEL4_ABI_FIDELITY_PLAN.md`).
 
 Every word the retype reads is read as a word (`windowWordOf`, a `wordLtNat`
-test before any `Nat`): the offset, the count and the object id, so a word at
-or above `2^63` builds no heap number; an object id past the machine's
-physical address space is `AddressOutOfBounds` (the QEMU heap gate's
-`untyped-retype-wide-child-id`).  IRQControl_Get's line and PageTable_Map's
+test before any `Nat`): the offset and the count, so a word at or above `2^63`
+builds no heap number.  IRQControl_Get's line and PageTable_Map's
 address are read the same way, and SetIPCBuffer's address through
 `ipcBufferAddrOfWord`, which keeps the word's zero-ness and page offset, the
 only parts the kernel reads.  A line past the board's last is seL4's
@@ -8687,7 +8702,7 @@ a null `excaprefs[0]`.
 | `cspaceCopy` | 5 | `decodeCNodeInvocation`, Copy `length < 5` |
 | `cspaceMove` | 4 | `decodeCNodeInvocation`, Move `length < 4` |
 | `cspaceDelete`, `cspaceRevoke` | 1 | `decodeCNodeInvocation`, `length < 2` |
-| `untypedRetype` | 7 | `decodeUntypedInvocation`, `length < 6`, then the model's object id word |
+| `untypedRetype` | 6 | `decodeUntypedInvocation`, `length < 6` |
 | `vspaceMap` | 3 | `decodeARMFrameInvocation`, Map `length < 3` or no extra capability |
 | `vspaceUnmap`, `vspaceUnifyInstruction` | 2 | `decodeARMFrameInvocation`, Unify `length < 2` |
 | `pageTableMap` | 2 | `decodeARMPageTableInvocation`, `length < 2` or no extra capability |

@@ -464,7 +464,8 @@ theorem untypedRetypeFromCap_crossCoreNonInterference
       (fun s => observableSlotsConfinedToCores_refl s [])
       (fun h1 h2 => observableSlotsConfinedToCores.append h1 h2)
       (fun hP hC => untypedRetypeObject_preserves_objects_invExt hP hC)
-      (fun hP hC => untypedRetypeObject_confinedToCores _ _ _ _ _ _ hP hC) hInv
+      (fun hP hC => untypedRetypeObject_confinedToCores _ _ _ _ _ _ hP hC)
+      (fun {s} _ _ => { observableSlotsConfinedToCores_refl s [] with }) hInv
   exact crossCoreNonInterference_ofCores ctx observer (by simp) hConf hShared
 
 /-- WS-ZA ZA5.4 part 26 (**the live `.tcbSetSpace` arm, through the zombie

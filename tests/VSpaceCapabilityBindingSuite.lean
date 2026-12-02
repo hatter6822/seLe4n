@@ -718,24 +718,38 @@ private def carveScenario : SystemState :=
   let m1 := SeLe4n.writeMem st.machine (SeLe4n.PAddr.ofNat carveUtBase) 0xAB
   { st with machine := SeLe4n.writeMem m1 (SeLe4n.PAddr.ofNat carveDevBase) 0xCD }
 
-/-- seL4's six retype words and the model's object id word (WS-SX SX6.3, D9),
+/-- An invocation, and for a carve the id its untyped's range is seeded to
+draw next (`withNextObjId`): the fixture names each child's id. -/
+private structure SeededCall where
+  d : SyscallDecodeResult
+  seed : Option Nat := none
+
+instance : Coe SyscallDecodeResult SeededCall := ⟨fun d => { d }⟩
+
+/-- The shared dispatch, the call's seed installed first. -/
+private def dispatchSyscallAsCurrent (c : SeededCall) (tid : SeLe4n.ThreadId)
+    (core : Concurrency.CoreId) (st : SystemState) : Except KernelError (Unit × SystemState) :=
+  SeLe4n.Testing.dispatchSyscallAsCurrent c.d tid core
+    (match c.seed with | some n => withNextObjId st n | none => st)
+
+/-- seL4's six retype words (WS-SX SX6.3, D9; SX53.1: no object id word),
 invoked on the capability at `utSlot`: `tag` the kind's tag plus its size bits
 times 256, split into the type and size words; the destination the CNode reached
 from the owner's root — extra capability 0, the grant-bearing root the buffer
 names — by `index` at `depth` (seL4's `lookupTargetSlot`; at depth 0 the root
-itself); the window one object at `dstSlot`. -/
-private def decodeCarveAt (utSlot tag child index depth dstSlot : Nat) : SyscallDecodeResult :=
-  { capAddr   := SeLe4n.CPtr.ofNat utSlot
-  , msgInfo   := { length := 7, extraCaps := 1, label := 0 }
-  , syscallId := .untypedRetype
-  , msgRegs   := #[SeLe4n.RegValue.ofNat (tag % 256), SeLe4n.RegValue.ofNat (tag / 256),
-                   SeLe4n.RegValue.ofNat index, SeLe4n.RegValue.ofNat depth,
-                   SeLe4n.RegValue.ofNat dstSlot, SeLe4n.RegValue.ofNat 1,
-                   SeLe4n.RegValue.ofNat child]
-  , inlineCount := 4, overflowCount := 3 }
+itself); the window one object at `dstSlot`, the kernel drawing `child`. -/
+private def decodeCarveAt (utSlot tag child index depth dstSlot : Nat) : SeededCall :=
+  { d := { capAddr   := SeLe4n.CPtr.ofNat utSlot
+         , msgInfo   := { length := 6, extraCaps := 1, label := 0 }
+         , syscallId := .untypedRetype
+         , msgRegs   := #[SeLe4n.RegValue.ofNat (tag % 256), SeLe4n.RegValue.ofNat (tag / 256),
+                          SeLe4n.RegValue.ofNat index, SeLe4n.RegValue.ofNat depth,
+                          SeLe4n.RegValue.ofNat dstSlot, SeLe4n.RegValue.ofNat 1]
+         , inlineCount := 4, overflowCount := 2 }
+    seed := some child }
 
 /-- `decodeCarveAt` into the owner's root itself (depth 0). -/
-private def decodeCarve (utSlot tag child dstSlot : Nat) : SyscallDecodeResult :=
+private def decodeCarve (utSlot tag child dstSlot : Nat) : SeededCall :=
   decodeCarveAt utSlot tag child 0 0 dstSlot
 
 private def frameTag : Nat := 8
@@ -880,10 +894,6 @@ private def runCarveChecks : IO Unit := do
     (isErr .childIdCollision
       (dispatchSyscallAsCurrent (decodeCarve slotUtRetype frameTag carveVsp.toNat slotCarved)
         carveOwner Concurrency.bootCoreId st))
-  assertBool "the reserved sentinel as a child id is refused (invalidArgument 6, the child id's word)"
-    (isErr (.invalidArgument 6)
-      (dispatchSyscallAsCurrent (decodeCarve slotUtRetype frameTag 0 slotCarved)
-        carveOwner Concurrency.bootCoreId st))
   -- The syscall gate checks the capability's type before its right (seL4
   -- dispatches on the cap type first), so a VSpace-root cap is refused there.
   assertBool "a `.retype` capability to a non-untyped object is refused on its type (invalidCapability)"
@@ -986,14 +996,15 @@ private def setSpaceAs (tcbSlot cnSlot vrSlot : Nat) (rootData : Nat := 0) (st :
 /-- One step of `runAll`: an invocation run as decoded, or a SetSpace whose
 roots `setSpaceAs` stages as extra capabilities. -/
 private inductive OwnerStep where
-  | call (d : SyscallDecodeResult)
+  | call (d : SeededCall)
   | setSpace (tcbSlot cnSlot vrSlot : Nat)
   /-- The page-table entry at `vaddr` in the owner's address space is removed
   by the address space's own unmap transition, leaving every capability's
   record as it was — a record made stale without its capability. -/
   | staleEntry (vaddr : Nat)
 
-instance : Coe SyscallDecodeResult OwnerStep := ⟨OwnerStep.call⟩
+instance : Coe SeededCall OwnerStep := ⟨OwnerStep.call⟩
+instance : Coe SyscallDecodeResult OwnerStep := ⟨fun d => OwnerStep.call d⟩
 
 /-- The SetSpace step on the TCB capability at `tcbSlot`. -/
 private def decodeSetSpace (tcbSlot cnSlot vrSlot : Nat) : OwnerStep :=
@@ -1015,8 +1026,8 @@ private def runAll (st : SystemState) :
   | .call d :: ds =>
     -- WS-SX SX6.3 (D6): a map names the owner's address space as extra
     -- capability 0.
-    let r := match d.syscallId with
-      | .vspaceMap => ownerStaged d slotOwnVsp st
+    let r := match d.d.syscallId with
+      | .vspaceMap => ownerStaged d.d slotOwnVsp st
       | _ => dispatchSyscallAsCurrent d carveOwner Concurrency.bootCoreId st
     match r with
     | .error e => .error e
@@ -1715,14 +1726,14 @@ private def runSetSpaceChecks : IO Unit := do
       (isErr .illegalState
         (setSpaceAs slotWorkerTcb slotOwnCnGrant slotUtRetype 0 st1))
     assertBool "one message register is refused"
-      (isErr .truncatedMessage (dispatchSyscallAsCurrent { setSpaceDecoded slotWorkerTcb with
+      (isErr .truncatedMessage (dispatchSyscallAsCurrent ({ setSpaceDecoded slotWorkerTcb with
           msgInfo := { length := 1, extraCaps := 3, label := 0 },
-          msgRegs := #[SeLe4n.RegValue.ofNat 0] } carveOwner Concurrency.bootCoreId
+          msgRegs := #[SeLe4n.RegValue.ofNat 0] } : SyscallDecodeResult) carveOwner Concurrency.bootCoreId
           (SeLe4n.Testing.withSenderCapAddrs st1 carveOwner
             #[SeLe4n.CPtr.ofNat slotNoFaultHandler, SeLe4n.CPtr.ofNat slotOwnCnGrant, SeLe4n.CPtr.ofNat 12])))
     assertBool "two extra capabilities are refused (truncatedMessage)"
-      (isErr .truncatedMessage (dispatchSyscallAsCurrent { setSpaceDecoded slotWorkerTcb with
-          msgInfo := { length := 2, extraCaps := 2, label := 0 } } carveOwner Concurrency.bootCoreId
+      (isErr .truncatedMessage (dispatchSyscallAsCurrent ({ setSpaceDecoded slotWorkerTcb with
+          msgInfo := { length := 2, extraCaps := 2, label := 0 } } : SyscallDecodeResult) carveOwner Concurrency.bootCoreId
           (SeLe4n.Testing.withSenderCapAddrs st1 carveOwner
             #[SeLe4n.CPtr.ofNat slotNoFaultHandler, SeLe4n.CPtr.ofNat slotOwnCnGrant])))
     -- The decisive case: the running owner's stored flag is the default

@@ -82,9 +82,9 @@ counterparts, and their checks:
   root is extra capability 0, a missing one refused `.truncatedMessage` as
   seL4 refuses a null `excaprefs[0]` (`resolveCNodeOpSlots`);
   `cspaceDelete` `cspaceRevoke` 1 (`length < 2`);
-* `untypedRetype` 7 (`decodeUntypedInvocation`, `length < 6`: the type, the
+* `untypedRetype` 6 (`decodeUntypedInvocation`, `length < 6`: the type, the
   size, the destination node's index and depth, the offset and the object
-  count, then the model's object id word after seL4's six; the root is extra
+  count; the kernel chooses each object's id (WS-SX SX53.1); the root is extra
   capability 0, a missing one refused `.truncatedMessage` as seL4 refuses a
   null `excaprefs[0]`);
 * `vspaceMap` 3 (`decodeARMFrameInvocation`, Map `length < 3`: the address,
@@ -123,7 +123,6 @@ calls it, and fails the build otherwise.
 Every other syscall reads no argument word, or is an IPC or a signal, for
 which seL4 checks no length (`notificationSignal` included). -/
 def truncationMinimum : SyscallId → Nat
-  | .untypedRetype => 7
   | .cspaceMove => 4
   | .vspaceMap | .irqControlGet | .auditRead => 3
   | .mintReplyCap | .vspaceUnifyInstruction
@@ -132,7 +131,7 @@ def truncationMinimum : SyscallId → Nat
   | .tcbSetPriority | .tcbSetMCPriority | .tcbSetIPCBuffer | .tcbSetAffinity
   | .auditDrain => 1
   | .schedContextConfigure | .serviceRegister | .cspaceCopy => 5
-  | .cspaceMint => 6
+  | .cspaceMint | .untypedRetype => 6
   | _ => 0
 
 /-- **The truncation check** (`truncationMinimum`): a message shorter than
@@ -151,10 +150,10 @@ theorem requireMessageLength_of_lt {decoded : SyscallDecodeResult} {n : Nat}
     requireMessageLength decoded n = .error .truncatedMessage := by
   unfold requireMessageLength; simp only [h, ↓reduceIte]
 
-/-- No invocation reads more than seven argument words (the untyped retype's,
-seL4's six and the model's object id word, the most a decode reads), so a
-message of seven words or more is never truncated. -/
-theorem truncationMinimum_le_seven (sid : SyscallId) : truncationMinimum sid ≤ 7 := by
+/-- No invocation reads more than six argument words (seL4's most: the untyped
+retype's and the CNode mint's), so a message of six words or more is never
+truncated. -/
+theorem truncationMinimum_le_six (sid : SyscallId) : truncationMinimum sid ≤ 6 := by
   cases sid <;> decide
 
 -- ============================================================================
@@ -259,9 +258,9 @@ capability.  **WS-SX SX6.3 (D9)**: the words are seL4's, in its order
 (`decodeUntypedInvocation`): MR0 the object type, MR1 the size (`size_bits`),
 MR2 and MR3 the index and depth of the destination CNode under the root, MR4 the
 offset of the first destination slot in it and MR5 the object count
-(`node_window`); the root is extra capability 0.  The model's object id word
-follows seL4's six as MR6 (`childId`, the id the carved object takes), a stated
-model-only operand.  `newType` is typed at the decode boundary; the arm carves
+(`node_window`); the root is extra capability 0.  The id each object takes is
+the kernel's, drawn from the id range of the untyped's label (WS-SX SX53.1,
+D87), so no word names it.  `newType` is typed at the decode boundary; the arm carves
 every kind (WS-ZA ZA5.4 part 14), each at the size `carveRequestOf?` decodes: a
 fixed-size kind with `sizeBits = 0`, a child untyped, CNode or scheduling
 context at the size `sizeBits` names.
@@ -277,12 +276,7 @@ structure UntypedRetypeArgs where
   nodeDepth  : Nat
   nodeOffset : Nat
   numObjects : Nat
-  childId    : ObjId
   deriving Repr, DecidableEq
-
-/-- The message word a retype's child id is read from (MR6), the word a child
-id the kernel refuses names (`invalidArgument`). -/
-def UntypedRetypeArgs.childIdWord : UInt64 := 6
 
 /-- A bit count read from a word: the word up to 64 and 65 past it, which every
 size bound refuses as it refuses the word (`carveRequestOf?`), so a full-width
@@ -518,8 +512,8 @@ def decodeCSpaceDeleteArgs (decoded : SyscallDecodeResult)
 -- ============================================================================
 
 /-- **WS-BP BP7.1; WS-SX SX6.3 (D9)**: decode untyped-retype arguments from
-message registers.  Requires seven: seL4's six and the model's object id word;
-an unrecognised type tag is `.invalidTypeTag`. -/
+message registers.  Requires seL4's six; an unrecognised type tag is
+`.invalidTypeTag`. -/
 def decodeUntypedRetypeArgs (decoded : SyscallDecodeResult)
     : Except KernelError UntypedRetypeArgs := do
   requireMessageLength decoded (truncationMinimum .untypedRetype)
@@ -529,7 +523,6 @@ def decodeUntypedRetypeArgs (decoded : SyscallDecodeResult)
   let r3 ← requireMsgReg decoded.msgRegs 3
   let r4 ← requireMsgReg decoded.msgRegs 4
   let r5 ← requireMsgReg decoded.msgRegs 5
-  let r6 ← requireMsgReg decoded.msgRegs 6
   match KernelObjectType.ofNat? (bitCountOfWord r0.word) with
   | some objType =>
     pure { newType    := objType
@@ -537,8 +530,7 @@ def decodeUntypedRetypeArgs (decoded : SyscallDecodeResult)
            nodeIndex  := CPtr.ofWord r2.word
            nodeDepth  := cnodeDepthOfWord r3.word
            nodeOffset := windowWordOf r4.word
-           numObjects := windowWordOf r5.word
-           childId    := ObjId.ofNat (windowWordOf r6.word) }
+           numObjects := windowWordOf r5.word }
   | none => .error .invalidTypeTag
 
 /-- **WS-SX SX6.3 (D6): decode `seL4_ARM_Page_Map`'s three words** — the
@@ -694,12 +686,12 @@ theorem validateVSpaceMapPermsForMemoryKind_ok_eq
   #[RegValue.ofNat (args.targetSlot.toNat)]
 
 /-- **WS-BP BP7.1; WS-SX SX6.3 (D9)**: encode untyped-retype arguments into
-    message registers, seL4's six words and the object id word.  Inverse of
+    message registers, seL4's six words.  Inverse of
     `decodeUntypedRetypeArgs`. -/
 @[inline] def encodeUntypedRetypeArgs (args : UntypedRetypeArgs) : Array RegValue :=
   #[RegValue.ofNat args.newType.toNat, RegValue.ofNat args.sizeBits, ⟨args.nodeIndex.word⟩,
     RegValue.ofNat args.nodeDepth, RegValue.ofNat args.nodeOffset,
-    RegValue.ofNat args.numObjects, RegValue.ofNat args.childId.toNat]
+    RegValue.ofNat args.numObjects]
 
 /-- Encode `seL4_ARM_Page_Map`'s three words.  Inverse of `decodePageMapArgs`. -/
 @[inline] def encodePageMapArgs (args : PageMapArgs) : Array RegValue :=
@@ -772,15 +764,15 @@ theorem decodeCSpaceDeleteArgs_error_iff (d : SyscallDecodeResult) (hLen : trunc
     simp only [decodeCSpaceDeleteArgs, hL, bind, Except.bind]
     rw [requireMsgReg_unfold_err _ _ (by omega)]
 
-/-- **WS-BP BP7.1; WS-SX SX6.3**: untyped-retype decode fails if fewer than 7
+/-- **WS-BP BP7.1; WS-SX SX6.3**: untyped-retype decode fails if fewer than 6
 message registers. -/
 theorem decodeUntypedRetypeArgs_error_of_insufficient_regs (d : SyscallDecodeResult) (hLen : truncationMinimum .untypedRetype ≤ d.msgInfo.length)
-    (h : d.msgRegs.size < 7) :
+    (h : d.msgRegs.size < 6) :
     ∃ e, decodeUntypedRetypeArgs d = .error e := by
   have hL := requireMessageLength_of_le hLen
   refine ⟨.invalidMessageInfo, ?_⟩
   simp only [decodeUntypedRetypeArgs, hL, bind, Except.bind]
-  have key : ∀ i, i < 7 → ¬ i < d.msgRegs.size →
+  have key : ∀ i, i < 6 → ¬ i < d.msgRegs.size →
       requireMsgReg d.msgRegs i = .error .invalidMessageInfo := fun i _ hi =>
     requireMsgReg_unfold_err _ _ hi
   by_cases h0 : 0 < d.msgRegs.size
@@ -793,10 +785,7 @@ theorem decodeUntypedRetypeArgs_error_of_insufficient_regs (d : SyscallDecodeRes
         · rw [requireMsgReg_unfold_ok _ _ h3]; simp only
           by_cases h4 : 4 < d.msgRegs.size
           · rw [requireMsgReg_unfold_ok _ _ h4]; simp only
-            by_cases h5 : 5 < d.msgRegs.size
-            · rw [requireMsgReg_unfold_ok _ _ h5]; simp only
-              rw [key 6 (by omega) (by omega)]
-            · rw [key 5 (by omega) h5]
+            rw [key 5 (by omega) (by omega)]
           · rw [key 4 (by omega) h4]
         · rw [key 3 (by omega) h3]
       · rw [key 2 (by omega) h2]
@@ -987,14 +976,13 @@ theorem decodeCSpaceDeleteArgs_roundtrip (args : CSpaceDeleteArgs)
 /-- **WS-BP BP7.1; WS-SX SX6.3**: round-trip for UntypedRetypeArgs — the type
 tag's `ofNat?` and `toNat` are inverses per variant, and every other word reads
 back whole below the bound its decode holds it at (a size and a depth up to 64,
-an offset, a count and the child below `windowWordBound`). -/
+an offset and a count below `windowWordBound`). -/
 theorem decodeUntypedRetypeArgs_roundtrip (args : UntypedRetypeArgs)
     (hSize : args.sizeBits ≤ 64) (hDepth : args.nodeDepth ≤ 64)
-    (hOff : args.nodeOffset < windowWordBound) (hNum : args.numObjects < windowWordBound)
-    (hChild : args.childId.toNat < windowWordBound) :
+    (hOff : args.nodeOffset < windowWordBound) (hNum : args.numObjects < windowWordBound) :
     decodeUntypedRetypeArgs (stubDecoded (encodeUntypedRetypeArgs args)) = .ok args := by
-  rcases args with ⟨t, b, ni, nd, no, nn, c⟩
-  simp only at hSize hDepth hOff hNum hChild
+  rcases args with ⟨t, b, ni, nd, no, nn⟩
+  simp only at hSize hDepth hOff hNum
   have hB : windowWordBound < 2 ^ 64 := by decide
   have hLt : t.toNat ≤ 64 := by cases t <;> decide
   have hWord : ∀ n, n < 2 ^ 64 → (RegValue.ofNat n).word.toNat = n := fun n hn => by
@@ -1003,28 +991,24 @@ theorem decodeUntypedRetypeArgs_roundtrip (args : UntypedRetypeArgs)
   have hTag : KernelObjectType.ofNat? (bitCountOfWord (RegValue.ofNat t.toNat).word) = some t := by
     rw [bitCountOfWord_of_le (by rw [hWord _ (by omega)]; exact hLt), hWord _ (by omega)]
     exact KernelObjectType.ofNat_toNat t
-  have hStep : ∀ a0 a1 a2 a3 a4 a5 a6 : RegValue,
-      decodeUntypedRetypeArgs (stubDecoded #[a0, a1, a2, a3, a4, a5, a6]) =
+  have hStep : ∀ a0 a1 a2 a3 a4 a5 : RegValue,
+      decodeUntypedRetypeArgs (stubDecoded #[a0, a1, a2, a3, a4, a5]) =
         match KernelObjectType.ofNat? (bitCountOfWord a0.word) with
         | some objType =>
           .ok { newType := objType, sizeBits := bitCountOfWord a1.word,
                 nodeIndex := CPtr.ofWord a2.word, nodeDepth := cnodeDepthOfWord a3.word,
-                nodeOffset := windowWordOf a4.word, numObjects := windowWordOf a5.word,
-                childId := ObjId.ofNat (windowWordOf a6.word) }
-        | none => .error .invalidTypeTag := fun _ _ _ _ _ _ _ => rfl
-  rw [show encodeUntypedRetypeArgs ⟨t, b, ni, nd, no, nn, c⟩ = #[RegValue.ofNat t.toNat,
-    RegValue.ofNat b, ⟨ni.word⟩, RegValue.ofNat nd, RegValue.ofNat no, RegValue.ofNat nn,
-    RegValue.ofNat c.toNat] from rfl, hStep, hTag]
+                nodeOffset := windowWordOf a4.word, numObjects := windowWordOf a5.word }
+        | none => .error .invalidTypeTag := fun _ _ _ _ _ _ => rfl
+  rw [show encodeUntypedRetypeArgs ⟨t, b, ni, nd, no, nn⟩ = #[RegValue.ofNat t.toNat,
+    RegValue.ofNat b, ⟨ni.word⟩, RegValue.ofNat nd, RegValue.ofNat no, RegValue.ofNat nn]
+    from rfl, hStep, hTag]
   simp only [bitCountOfWord_of_le (show (RegValue.ofNat b).word.toNat ≤ 64 by
       rw [hWord _ (by omega)]; exact hSize), hWord _ (show b < 2 ^ 64 by omega),
     cnodeDepthOfWord_ofNat hDepth,
     windowWordOf_of_lt (show (RegValue.ofNat no).word.toNat < windowWordBound by
       rw [hWord _ (by omega)]; exact hOff), hWord _ (show no < 2 ^ 64 by omega),
     windowWordOf_of_lt (show (RegValue.ofNat nn).word.toNat < windowWordBound by
-      rw [hWord _ (by omega)]; exact hNum), hWord _ (show nn < 2 ^ 64 by omega),
-    windowWordOf_of_lt (show (RegValue.ofNat c.toNat).word.toNat < windowWordBound by
-      rw [hWord _ (by omega)]; exact hChild), hWord _ (show c.toNat < 2 ^ 64 by omega),
-    ObjId.ofNat_toNat]
+      rw [hWord _ (by omega)]; exact hNum), hWord _ (show nn < 2 ^ 64 by omega)]
   rfl
 
 /-- `decodePageMapArgs` reads back the words `encodePageMapArgs` wrote: the
@@ -1490,7 +1474,6 @@ theorem decode_layer2_roundtrip_all (maxASID : Nat) :
       decodeCSpaceDeleteArgs (stubDecoded (encodeCSpaceDeleteArgs args)) = .ok args) ∧
     (∀ args : UntypedRetypeArgs, args.sizeBits ≤ 64 → args.nodeDepth ≤ 64 →
       args.nodeOffset < windowWordBound → args.numObjects < windowWordBound →
-      args.childId.toNat < windowWordBound →
       decodeUntypedRetypeArgs (stubDecoded (encodeUntypedRetypeArgs args)) = .ok args) ∧
     (∀ args, decodePageMapArgs (stubDecoded (encodePageMapArgs args)) = .ok args) ∧
     (∀ args, args.asid.isValidForConfig maxASID = true → args.vaddr.isCanonical = true →
@@ -2329,53 +2312,8 @@ theorem decodeCSpaceMintArgs_eq_by (layout : SyscallRegisterLayout)
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;> cases g 4 <;> cases g 5 <;>
     simp [Except.map, bind, Except.bind, pure, Except.pure]
 
-/-- A reader over the layout's message registers, read from the file, then
-three overflow words (slots 0, 1 and 2 of the caller's IPC buffer, at the
-entry): an untyped retype's fifth, sixth and seventh. -/
-@[inline] def msgRegOfFileThenThree (layout : SyscallRegisterLayout) (regs : RegisterFile)
-    (w0 w1 w2 : UInt64) : MsgRegReader :=
-  fun i => if h : i < layout.msgRegs.size then .ok (readRegWord regs layout.msgRegs[i])
-    else if i = layout.msgRegs.size then .ok w0
-    else if i = layout.msgRegs.size + 1 then .ok w1
-    else if i = layout.msgRegs.size + 2 then .ok w2
-    else .error .invalidMessageInfo
-
-/-- A decode whose message registers are the layout's, read from the file, then
-three overflow words, reads each as the number of its word. -/
-theorem requireMsgReg_map_readReg_push_three (layout : SyscallRegisterLayout)
-    (regs : RegisterFile) (w0 w1 w2 : UInt64) (i : Nat) :
-    requireMsgReg (layout.msgRegs.map (readReg regs) ++
-        #[(⟨w0⟩ : RegValue), ⟨w1⟩, ⟨w2⟩]) i =
-      (msgRegOfFileThenThree layout regs w0 w1 w2 i).map (fun w => (⟨w⟩ : RegValue)) := by
-  unfold requireMsgReg msgRegOfFileThenThree
-  by_cases hi : i < layout.msgRegs.size
-  · have hi' : i < (layout.msgRegs.map (readReg regs) ++
-        #[(⟨w0⟩ : RegValue), ⟨w1⟩, ⟨w2⟩]).size := by
-      simp only [Array.size_append, Array.size_map, List.size_toArray, List.length_cons,
-        List.length_nil]
-      omega
-    simp only [hi, hi', ↓reduceDIte, Except.map]
-    rw [Array.getElem_append_left (by simpa using hi)]
-    simp only [Array.getElem_map, readReg_eq_word]
-  · by_cases hEq : i = layout.msgRegs.size
-    · subst hEq
-      simp [Except.map]
-    · by_cases hEq1 : i = layout.msgRegs.size + 1
-      · subst hEq1
-        simp [Except.map, show ¬ layout.msgRegs.size + 1 < layout.msgRegs.size by omega]
-      · by_cases hEq2 : i = layout.msgRegs.size + 2
-        · subst hEq2
-          simp [Except.map, show ¬ layout.msgRegs.size + 2 < layout.msgRegs.size by omega]
-        · have hi' : ¬ i < (layout.msgRegs.map (readReg regs) ++
-              #[(⟨w0⟩ : RegValue), ⟨w1⟩, ⟨w2⟩]).size := by
-            simp only [Array.size_append, Array.size_map, List.size_toArray, List.length_cons,
-              List.length_nil]
-            omega
-          simp only [hi, hi', hEq, hEq1, hEq2, ↓reduceDIte, ↓reduceIte, Except.map]
-
 /-- **WS-SX SX6.3 (D9)**: `decodeUntypedRetypeArgs` over a reader: seL4's six
-words and the object id word, the last three the caller's overflow slots 0–2
-(at the entry). -/
+words, the last two the caller's overflow slots 0 and 1 (at the entry). -/
 @[inline] def decodeUntypedRetypeArgsBy (get : MsgRegReader)
     : Except KernelError UntypedRetypeArgs := do
   let r0 ← get 0
@@ -2384,7 +2322,6 @@ words and the object id word, the last three the caller's overflow slots 0–2
   let r3 ← get 3
   let r4 ← get 4
   let r5 ← get 5
-  let r6 ← get 6
   match KernelObjectType.ofNat? (bitCountOfWord r0) with
   | some objType =>
     pure { newType    := objType
@@ -2392,25 +2329,24 @@ words and the object id word, the last three the caller's overflow slots 0–2
            nodeIndex  := CPtr.ofWord r2
            nodeDepth  := cnodeDepthOfWord r3
            nodeOffset := windowWordOf r4
-           numObjects := windowWordOf r5
-           childId    := ObjId.ofNat (windowWordOf r6) }
+           numObjects := windowWordOf r5 }
   | none => .error .invalidTypeTag
 
 theorem decodeUntypedRetypeArgs_eq_by (layout : SyscallRegisterLayout)
-    (regs : RegisterFile) (w0 w1 w2 : UInt64) (decoded : SyscallDecodeResult)
+    (regs : RegisterFile) (w0 w1 : UInt64) (decoded : SyscallDecodeResult)
     (h : MsgRegsAgreeBelow decoded.msgRegs
-      (layout.msgRegs.map (readReg regs) ++ #[(⟨w0⟩ : RegValue), ⟨w1⟩, ⟨w2⟩]) 7)
+      (layout.msgRegs.map (readReg regs) ++ #[(⟨w0⟩ : RegValue), ⟨w1⟩]) 6)
     (hLen : truncationMinimum .untypedRetype ≤ decoded.msgInfo.length) :
     decodeUntypedRetypeArgs decoded =
-      decodeUntypedRetypeArgsBy (msgRegOfFileThenThree layout regs w0 w1 w2) := by
+      decodeUntypedRetypeArgsBy (msgRegOfFileThenTwo layout regs w0 w1) := by
   unfold decodeUntypedRetypeArgs decodeUntypedRetypeArgsBy
   rw [requireMessageLength_of_le hLen]
   unfold MsgRegsAgreeBelow at h
   simp (disch := decide) only [h]
-  simp only [requireMsgReg_map_readReg_push_three]
-  generalize msgRegOfFileThenThree layout regs w0 w1 w2 = g
+  simp only [requireMsgReg_map_readReg_push_two]
+  generalize msgRegOfFileThenTwo layout regs w0 w1 = g
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;> cases g 4 <;> cases g 5 <;>
-    cases g 6 <;> simp [Except.map, bind, Except.bind, pure, Except.pure]
+    simp [Except.map, bind, Except.bind, pure, Except.pure]
 
 /-- WS-ZA ZA5.5: `decodeServiceRegisterArgs` over a reader, each check in the
 decode's order. -/

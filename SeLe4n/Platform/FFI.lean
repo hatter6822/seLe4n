@@ -1473,7 +1473,8 @@ def bindPlatformConfig (platform : Type) [PlatformBinding platform]
     bootVSpaceRoot := PlatformBinding.bootVSpaceRoot (platform := platform)
     initialThreads := PlatformBinding.initialThreads (platform := platform)
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := platform)
-    rootServer := PlatformBinding.rootServerFor (platform := platform) config.machineConfig }
+    rootServer := PlatformBinding.rootServerFor (platform := platform) config.machineConfig
+    objIdRanges := PlatformBinding.objIdRanges (platform := platform) }
 
 theorem bindPlatformConfig_machineConfig (platform : Type) [PlatformBinding platform]
     (config : PlatformConfig) :

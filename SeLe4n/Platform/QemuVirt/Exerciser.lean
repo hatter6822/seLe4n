@@ -64,6 +64,7 @@ def qemuVirtExerciserBoundPlatformConfig : PlatformConfig :=
     bootVSpaceRoot := PlatformBinding.bootVSpaceRoot (platform := QemuVirtExerciserPlatform)
     initialThreads := PlatformBinding.initialThreads (platform := QemuVirtExerciserPlatform)
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := QemuVirtExerciserPlatform)
+    objIdRanges := PlatformBinding.objIdRanges (platform := QemuVirtExerciserPlatform)
     rootServer := Exerciser.rootServer qemuVirtBootRamExtensions }
 
 -- ============================================================================

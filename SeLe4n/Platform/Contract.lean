@@ -56,6 +56,19 @@ and test harnesses instantiate a concrete platform.
 
 namespace SeLe4n.Platform
 
+/-- **WS-SX SX53.1 (D87): the object-id quota of each label of a confined
+deployment**: `0x7000` ids each, so the two labels' ranges, the idle threads,
+the interrupt nodes and the boot objects stay within the object table's
+`maxObjects` slots. -/
+def confinedObjIdRangeSize : Nat := 0x7000
+
+/-- **WS-SX SX53.1 (D87): the id ranges of a confined two-label deployment**:
+the lower label's from its first object id (`lowerBase`, the lower separation
+witness, below its boot untyped's id) and the upper label's from the labeling's
+boundary (`upperBase`), `confinedObjIdRangeSize` ids each. -/
+def confinedObjIdRanges (lowerBase upperBase : Nat) : List (Nat × Nat) :=
+  [(lowerBase, confinedObjIdRangeSize), (upperBase, confinedObjIdRangeSize)]
+
 open SeLe4n.Kernel.Architecture
 open SeLe4n.Model
 
@@ -128,6 +141,13 @@ class PlatformBinding (platform : Type) where
       (`rootServerReservationOf`).  `none` by default: a binding without one
       boots no root server. -/
   rootServerFor : SeLe4n.MachineConfig → Option RootServerReservation := fun _ => none
+  /-- **WS-SX SX53.1 (D87)**: the object-id range of each label of the
+      binding's labeling, as `(base, size)` (`PlatformConfig.objIdRanges`,
+      which `bindPlatformConfig` sets from this): a retype takes its objects'
+      ids from the range its untyped's id lies in, so a range's size is its
+      label's quota of objects.  Empty by default: a binding without ranges
+      admits no retype. -/
+  objIdRanges : List (Nat × Nat) := []
   /-- **WS-SM SM0.G**: number of cores the platform exposes.
 
       Multi-core (SMP) coordination in WS-SM SM1..SM10

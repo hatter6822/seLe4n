@@ -281,6 +281,7 @@ def qemuVirtBoundPlatformConfig : PlatformConfig :=
     bootVSpaceRoot := PlatformBinding.bootVSpaceRoot (platform := QemuVirtPlatform)
     initialThreads := PlatformBinding.initialThreads (platform := QemuVirtPlatform)
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := QemuVirtPlatform)
+    objIdRanges := PlatformBinding.objIdRanges (platform := QemuVirtPlatform)
     rootServer := qemuVirtRootServerAt qemuVirtRootServerFrameSlot }
 
 /-- Binding any account yields the one bound configuration. -/

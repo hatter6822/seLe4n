@@ -18,7 +18,9 @@ each carve's stores (the untyped's record, the new object, the capability's
 free index, the destination's capability), its scrub of the carved page and its
 derivation edge, carve by carve through the window's frame
 (`RetypeWindowFrame`), at a hidden untyped whose region is hidden memory, hidden
-source and destination CNodes, and hidden child ids.
+source and destination CNodes, and hidden child ids — the ids the kernel draws
+from the untyped's id range (`windowObjId`, WS-SX SX53.1); the draw itself
+writes only the pools, which the projection does not read yet.
 -/
 
 namespace SeLe4n.Kernel
@@ -28,14 +30,15 @@ open SeLe4n.Kernel.Concurrency
 
 /-- **What a retype window writes, hidden**: the CNode holding the untyped
 capability (its free index), the destination CNode (the new capabilities), every
-child id of the window, and the untyped the capability names with every byte of
+id the window draws for its objects (`windowObjId`), and the untyped the capability names with every byte of
 its region (the record of its children, and the pages a frame, a VSpace root or
 a table zeroes). -/
 def untypedRetypeWindowHidden (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (count : Nat) : Prop :=
+    (st : SystemState) (src dst : CSpaceAddr) (count : Nat) : Prop :=
   objectObservable ctx observer src.cnode = false ∧
   objectObservable ctx observer dst.cnode = false ∧
-  (∀ m, m < count → objectObservable ctx observer (retypeChildId childId m) = false) ∧
+  (∀ m, m < count → objectObservable ctx observer
+    (windowObjId st.idPools (windowUntypedId st src) m) = false) ∧
   ∀ cap U ut, SystemState.lookupSlotCap st src = some cap → cap.target = .object U →
     st.getUntyped? U = some ut →
     objectObservable ctx observer U = false ∧
@@ -168,19 +171,19 @@ frame: carve `j` runs at the untyped the window named, whose region is the one
 it started with, at index `a0 + j * size` inside it, so its object's bytes are
 hidden memory when the region is. -/
 theorem untypedRetypeWindowCarves_preserves_projection {st : SystemState}
-    {src dst : CSpaceAddr} {childId U : SeLe4n.ObjId} {req : CarveRequest} {count : Nat}
-    {ut0 : UntypedObject} {a0 : Nat}
-    (C : RetypeWindowChecks st childId U req count ut0 a0)
+    {src dst : CSpaceAddr} {ids : Nat → SeLe4n.ObjId} {U : SeLe4n.ObjId} {req : CarveRequest}
+    {count : Nat} {ut0 : UntypedObject} {a0 : Nat}
+    (C : RetypeWindowChecks st ids U req count ut0 a0)
     (hUHigh : objectObservable ctx observer U = false)
     (hSrcHigh : objectObservable ctx observer src.cnode = false)
     (hDstHigh : objectObservable ctx observer dst.cnode = false)
-    (hKids : ∀ m, m < count → objectObservable ctx observer (retypeChildId childId m) = false)
+    (hKids : ∀ m, m < count → objectObservable ctx observer (ids m) = false)
     (hMem : ∀ a : SeLe4n.PAddr, ut0.regionBase.toNat ≤ a.toNat →
       a.toNat < ut0.regionBase.toNat + ut0.regionSize →
       memoryAddressObservable ctx observer a = false) :
     ∀ (k j : Nat) (s : SystemState) (cap : Capability) (ut : UntypedObject), j + k = count →
-      RetypeWindowFrame st src dst childId U req count ut0 a0 j s cap ut → s.objects.invExt →
-      projectState ctx observer (untypedRetypeWindowCarves src dst childId req j k s) =
+      RetypeWindowFrame st src dst ids U req count ut0 a0 j s cap ut → s.objects.invExt →
+      projectState ctx observer (untypedRetypeWindowCarves src dst ids req j k s) =
         projectState ctx observer s
   | 0, _, _, _, _, _, _, _ => rfl
   | k + 1, j, s, cap, ut, hjk, F, hInv => by
@@ -192,7 +195,7 @@ theorem untypedRetypeWindowCarves_preserves_projection {st : SystemState}
       rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ (by omega)
     have hFits := C.fits
     have hP := untypedRetypePerformAt_preserves_projection (ctx := ctx) (observer := observer)
-      (req := req.atState s) (dst := retypeChildSlot dst j) (childId := retypeChildId childId j)
+      (req := req.atState s) (dst := retypeChildSlot dst j) (childId := ids j)
       F.lookup F.target F.untyped hInv hUHigh (hKids j (by omega)) hSrcHigh hDstHigh (by
         intro a h1 h2
         rw [hIdx] at h1 h2
@@ -211,24 +214,21 @@ theorem untypedRetypeWindowCarves_preserves_projection {st : SystemState}
 one is its carves (`untypedRetypeWindowWrites_eq_carves_of_frame`), from the
 frame its checks establish (`untypedRetypeWindowRefusal_none_frame`). -/
 theorem untypedRetypeWindow_preserves_projection {src dst : CSpaceAddr}
-    {childId : SeLe4n.ObjId} {req : CarveRequest} {count : Nat} {st st' : SystemState}
+    {req : CarveRequest} {count : Nat} {st st' : SystemState}
     (hInv : st.objects.invExt) (hAsid : st.asidTable.invExt)
-    (hHidden : untypedRetypeWindowHidden ctx observer st src dst childId count)
-    (h : untypedRetypeWindow src childId dst req count st = .ok ((), st')) :
+    (hHidden : untypedRetypeWindowHidden ctx observer st src dst count)
+    (h : untypedRetypeWindow src dst req count st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
-  unfold untypedRetypeWindow at h
-  cases hR : untypedRetypeWindowRefusal st src dst childId req count with
-  | some e => rw [hR] at h; cases h
-  | none =>
-    rw [hR] at h
-    simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
-    subst h
-    obtain ⟨U, ut0, cap, a0, C, F⟩ := untypedRetypeWindowRefusal_none_frame hInv hAsid hR
-    obtain ⟨hS, hD, hK, hUt⟩ := hHidden
-    obtain ⟨hUH, hM⟩ := hUt cap U ut0 F.lookup F.target F.untyped
-    rw [untypedRetypeWindowWrites_eq_carves_of_frame C count 0 st cap ut0 (by omega) F]
-    exact untypedRetypeWindowCarves_preserves_projection C hUH hS hD hK hM count 0 st cap ut0
-      (by omega) F hInv
+  obtain ⟨hR, rfl⟩ := untypedRetypeWindow_ok h
+  obtain ⟨U, ut0, cap, a0, hU, C, F⟩ := untypedRetypeWindowRefusal_none_frame hInv hAsid hR
+  obtain ⟨hS, hD, hK, hUt⟩ := hHidden
+  rw [hU] at hK
+  obtain ⟨hUH, hM⟩ := hUt cap U ut0 F.lookup F.target F.untyped
+  show projectState ctx observer (untypedRetypeWindowWrites src dst
+      (windowObjId st.idPools (windowUntypedId st src)) req 0 count st) = _
+  rw [hU, untypedRetypeWindowWrites_eq_carves_of_frame C count 0 st cap ut0 (by omega) F]
+  exact untypedRetypeWindowCarves_preserves_projection C hUH hS hD hK hM count 0 st cap ut0
+    (by omega) F hInv
 
 /-- **The `.untypedRetype` arm's operation (`untypedRetypeFromCap`) is
 invisible** when the window it resolves writes only hidden state
@@ -239,11 +239,10 @@ theorem untypedRetypeFromCap_preserves_projection {tid : SeLe4n.ThreadId} {ec : 
     {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError Architecture.SyscallArgDecode.UntypedRetypeArgs} {st st' : SystemState}
     (hInv : st.objects.invExt) (hAsid : st.asidTable.invExt)
-    (hHidden : ∀ rootAddr args vChild src dst, root? = some rootAddr → args? = .ok args →
-      validateObjIdArg args.childId = .ok vChild →
+    (hHidden : ∀ rootAddr args src dst, root? = some rootAddr → args? = .ok args →
       resolveRetypeSlots tid srcAddr rootAddr args.nodeIndex args.nodeDepth args.nodeOffset
         args.numObjects st = .ok (src, dst) →
-      untypedRetypeWindowHidden ctx observer st src dst vChild.val args.numObjects)
+      untypedRetypeWindowHidden ctx observer st src dst args.numObjects)
     (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
   unfold untypedRetypeFromCap at h
@@ -261,22 +260,15 @@ theorem untypedRetypeFromCap_preserves_projection {tid : SeLe4n.ThreadId} {ec : 
       | ok req =>
         rw [hReq] at h
         simp only at h
-        cases hV : validateObjIdArg args.childId with
-        | error e => rw [hV] at h; cases h
-        | ok vChild =>
-          rw [hV] at h
+        cases hS : resolveRetypeSlots tid srcAddr rootAddr args.nodeIndex args.nodeDepth
+            args.nodeOffset args.numObjects st with
+        | error e => rw [hS] at h; cases h
+        | ok pr =>
+          obtain ⟨src, dst⟩ := pr
+          rw [hS] at h
           simp only at h
-          cases hS : resolveRetypeSlots tid srcAddr rootAddr args.nodeIndex args.nodeDepth
-              args.nodeOffset args.numObjects st with
-          | error e => rw [hS] at h; cases h
-          | ok pr =>
-            obtain ⟨src, dst⟩ := pr
-            rw [hS] at h
-            simp only at h
-            split at h
-            · cases h
-            · exact untypedRetypeWindow_preserves_projection hInv hAsid
-                (hHidden rootAddr args vChild src dst hRoot hArgs hV hS) h
+          exact untypedRetypeWindow_preserves_projection hInv hAsid
+            (hHidden rootAddr args src dst hRoot hArgs hS) h
 
 end RetypeProjection
 

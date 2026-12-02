@@ -8,16 +8,17 @@
 //! [`UntypedRetypeArgs`], and number 8 stays reserved.
 
 use super::type_tag::TypeTag;
-use sele4n_types::{CPtr, KernelError, KernelResult, ObjId};
+use sele4n_types::{CPtr, KernelError, KernelResult};
 
 /// Arguments for `untypedRetype` (syscall 36) — seL4's `seL4_Untyped_Retype`.
 /// Message registers, in seL4's `decodeUntypedInvocation` order: 0=type,
 /// 1=`size_bits`, 2=node index and 3=node depth of the destination CNode under
 /// the root, 4=node offset (the first destination slot), 5=object count
-/// (`node_window`); 6=child id, the model's object id word after seL4's six.
-/// The root is not a word: it is the message's extra capability 0, named in
-/// the IPC buffer's `caps_or_badges[0]` (WS-SX SX6.3, D9).  Words 4–6 are the
-/// IPC buffer's overflow words.
+/// (`node_window`) — seL4's six words.  The kernel chooses each object's id,
+/// from the id range of the untyped's label (WS-SX SX53.1, D87), so no word
+/// names it.  The root is not a word: it is the message's extra capability 0,
+/// named in the IPC buffer's `caps_or_badges[0]` (WS-SX SX6.3, D9).  Words 4
+/// and 5 are the IPC buffer's overflow words.
 ///
 /// Lean: `UntypedRetypeArgs` (SyscallArgDecode.lean), decoded by
 /// `decodeUntypedRetypeArgs`.  The syscall is invoked on the **untyped**
@@ -41,7 +42,6 @@ pub struct UntypedRetypeArgs {
     pub node_depth: u64,
     pub node_offset: u64,
     pub num_objects: u64,
-    pub child_id: ObjId,
 }
 
 /// seL4's `CONFIG_RETYPE_FAN_OUT_LIMIT` in the model's configuration: the
@@ -69,9 +69,9 @@ pub const MAX_CNODE_RADIX_BITS: u64 = MAX_UNTYPED_SIZE_BITS - CNODE_SLOT_BITS;
 pub const MIN_SCHED_CONTEXT_SIZE_BITS: u64 = 7;
 
 impl UntypedRetypeArgs {
-    /// Encode into message registers (the fifth to seventh go to the IPC
+    /// Encode into message registers (the fifth and sixth go to the IPC
     /// buffer).
-    pub const fn encode(&self) -> [u64; 7] {
+    pub const fn encode(&self) -> [u64; 6] {
         [
             self.new_type.to_u64(),
             self.size_bits,
@@ -79,15 +79,14 @@ impl UntypedRetypeArgs {
             self.node_depth,
             self.node_offset,
             self.num_objects,
-            self.child_id.raw(),
         ]
     }
 
-    /// Decode from message registers. Requires 7 registers; `regs[0]` must be
+    /// Decode from message registers. Requires 6 registers; `regs[0]` must be
     /// a valid type tag (`InvalidTypeTag` otherwise), as the Lean decoder
     /// requires.
     pub fn decode(regs: &[u64]) -> KernelResult<Self> {
-        if regs.len() < 7 {
+        if regs.len() < 6 {
             return Err(KernelError::InvalidMessageInfo);
         }
         let new_type = TypeTag::from_u64(regs[0])?;
@@ -98,7 +97,6 @@ impl UntypedRetypeArgs {
             node_depth: regs[3],
             node_offset: regs[4],
             num_objects: regs[5],
-            child_id: ObjId::from(regs[6]),
         })
     }
 }
@@ -116,14 +114,13 @@ mod tests {
             node_depth: 0,
             node_offset: 12,
             num_objects: 1,
-            child_id: ObjId::from(77u64),
         };
         assert_eq!(UntypedRetypeArgs::decode(&args.encode()).unwrap(), args);
         // seL4's word order: the type, then the size, each a word of its own.
         assert_eq!(args.encode()[0], TypeTag::Frame.to_u64());
         assert_eq!(args.encode()[4], 12);
         assert_eq!(args.encode()[5], 1);
-        assert_eq!(args.encode()[6], 77);
+        assert_eq!(args.encode().len(), 6);
         let child = UntypedRetypeArgs {
             new_type: TypeTag::Untyped,
             size_bits: 21,
@@ -137,11 +134,11 @@ mod tests {
     #[test]
     fn untyped_retype_insufficient_regs_and_bad_tag() {
         assert_eq!(
-            UntypedRetypeArgs::decode(&[8, 0, 0, 0, 1, 1]),
+            UntypedRetypeArgs::decode(&[8, 0, 0, 0, 1]),
             Err(KernelError::InvalidMessageInfo)
         );
         assert_eq!(
-            UntypedRetypeArgs::decode(&[10, 0, 0, 0, 1, 1, 3]),
+            UntypedRetypeArgs::decode(&[10, 0, 0, 0, 1, 1]),
             Err(KernelError::InvalidTypeTag)
         );
     }
@@ -157,7 +154,6 @@ mod tests {
             node_depth: 64,
             node_offset: 4,
             num_objects: RETYPE_FAN_OUT_LIMIT,
-            child_id: ObjId::from(42u64),
         };
         assert_eq!(base.encode()[1], 3);
         assert_eq!(UntypedRetypeArgs::decode(&base.encode()).unwrap(), base);
@@ -177,7 +173,7 @@ mod tests {
         // WS-BP BP7.1: 10 is the first invalid tag (PageTable = 9).
         for tag in [10u64, 100, 0xFF] {
             assert_eq!(
-                UntypedRetypeArgs::decode(&[tag, 0, 2, 3, 4, 1, 6]),
+                UntypedRetypeArgs::decode(&[tag, 0, 2, 3, 4, 1]),
                 Err(KernelError::InvalidTypeTag)
             );
         }
@@ -186,7 +182,7 @@ mod tests {
     #[test]
     fn all_valid_type_tags() {
         for i in 0..=9u64 {
-            let args = UntypedRetypeArgs::decode(&[i, 0, 2, 3, 4, 1, 6]).unwrap();
+            let args = UntypedRetypeArgs::decode(&[i, 0, 2, 3, 4, 1]).unwrap();
             assert_eq!(args.new_type.to_u64(), i);
         }
     }

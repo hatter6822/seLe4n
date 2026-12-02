@@ -263,8 +263,7 @@ def sel4LabelRowsCore : List LabelRow := [
   unitRow 1 "UntypedRetype" (src "decodeUntypedInvocation" "object/untyped.c" 26) (obj .untyped)
     6 1 [illegalOperation, truncatedMessage, invalidArgument, rangeError, failedLookup,
       deleteFirst, notEnoughMemory]
-    (.deviation .untypedRetype "SX80.1" (some 7)
-      "seLe4n reads a seventh word, the carved object's id (MR6); seL4 places the object at the untyped's free index"),
+    (.implemented .untypedRetype),
   { label := 2, name := "TCBReadRegisters",
     decode := src "decodeReadRegisters" "object/tcb.c" 1001, capType := obj .tcb,
     minLength := 2, extraCaps := 0, returns := .message,

@@ -1092,7 +1092,9 @@ theorem untypedRetypeFromCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     (fun h1 h2 hI => (h1 hI).andThen h2)
     (fun hP hC => untypedRetypeObject_preserves_objects_invExt hP hC)
     (fun hP hC _ => ⟨untypedRetypeObject_linksShrink hP hC,
-      untypedRetypeObject_preserves_objects_invExt hP hC⟩) hInv hInv
+      untypedRetypeObject_preserves_objects_invExt hP hC⟩)
+    (fun _ _ hI => .of_views (contextStackViewsAgree_of_objects (fun _ => rfl) (fun _ => rfl)
+      (fun _ => rfl)) hI) hInv hInv
 
 end LendersFrame
 

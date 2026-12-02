@@ -227,6 +227,7 @@ instance rpi5PlatformBinding : SeLe4n.Platform.PlatformBinding RPi5Platform wher
   -- WS-SX SX5.1: the root server's pages, cut from the RAM the boot maps for
   -- the variant the account selects.
   rootServerFor := fun board => rpi5RootServerAt (rpi5VariantFor board)
+  objIdRanges := confinedObjIdRanges rpi5LowerWitnessIndex rpi5UpperDomainBase
   bootCoreId := ⟨0, by decide⟩
   sharingDomain := .inner
   -- WS-RR RR5.1: the production labeling — two mutually isolated domains

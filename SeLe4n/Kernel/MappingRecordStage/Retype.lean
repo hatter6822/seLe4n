@@ -112,6 +112,7 @@ theorem untypedRetypeFromCap_mappingStage {tid : SeLe4n.ThreadId}
     MappingStage st st' :=
   (untypedRetypeFromCap_chain h).rel (P := fun _ => True) MappingStage.refl
     (fun h1 h2 => h1.trans h2) (fun _ _ => trivial)
-    (fun _ hC => untypedRetypeObject_mappingStage hC) trivial
+    (fun _ hC => untypedRetypeObject_mappingStage hC)
+    (fun _ _ => MappingStage.of_objects_eq rfl) trivial
 
 end SeLe4n.Kernel

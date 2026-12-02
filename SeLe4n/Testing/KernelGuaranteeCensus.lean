@@ -2212,7 +2212,7 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.Architecture.SyscallArgDecode.maskedPageMapRights_write,
   ``SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg_error_iff,
   ``SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg_ok_iff,
-  ``SeLe4n.Kernel.Architecture.SyscallArgDecode.truncationMinimum_le_seven,
+  ``SeLe4n.Kernel.Architecture.SyscallArgDecode.truncationMinimum_le_six,
   ``SeLe4n.Kernel.Architecture.SyscallArgDecode.validateVSpaceMapPermsForMemoryKind_device_noexec,
   ``SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord_blocks_ne_returns,
   ``SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord_faulted_ne_returns,

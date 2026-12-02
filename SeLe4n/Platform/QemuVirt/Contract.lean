@@ -173,6 +173,7 @@ instance qemuVirtPlatformBinding : SeLe4n.Platform.PlatformBinding QemuVirtPlatf
   bootVSpaceRoot := some qemuVirtBootVSpaceRootEntry
   serviceInterfaces := [qemuVirtExerciserInterface]
   rootServerFor := fun _ => qemuVirtRootServerAt qemuVirtRootServerFrameSlot
+  objIdRanges := confinedObjIdRanges qemuVirtLowerWitnessIndex qemuVirtUpperDomainBase
   coreCount := 4
   coreCountPos := by decide
   coreCountLe := by decide
