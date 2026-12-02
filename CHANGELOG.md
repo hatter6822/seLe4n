@@ -1,3 +1,59 @@
+## v0.37.96 — The reply-receive arm's projection over its operation (WS-SX SX52, part 13)
+
+The thirteenth part of SX52 (D78, D80, D81). The `.replyRecv` arm now has a
+projection theorem over its operation, with hidden-target premises only. Arms
+with a step-stated projection theorem: 41 of 46.
+
+- **The arm.** `dispatchWithCapChecked_replyRecv_preserves_projection` covers
+  the live arm at a hidden receiver.
+  - A denied receive writes nothing.
+  - A skipped or refused reply runs the receive alone, which part 8's
+    `receiveResolvedArm_afterBusyReplyCancel_preserves_projection` covers.
+  - An answered reply whose receive completes a signal runs the `.reply` arm's
+    transition, then the signal completion
+    (`replyRecvCompletesSignalArm_preserves_projection`).
+  - Any other answered reply runs the reply-receive
+    (`replyRecvTransferOnCore_preserves_projection`), then stages the delivered
+    message.
+
+  The receive gate is two-way, so the endpoint carries the receiver's label.
+  The reply gate is one-way, so the answered caller is hidden with the
+  receiver.
+- **The composite.** `endpointReplyRecvAnsweringOnCore_preserves_projection`
+  runs these steps in order:
+  - the reply leg;
+  - the pop (`replyRecvPopDonation_preserves_projection`);
+  - the reply's capability transfer and the caller's answer;
+  - seL4-MCS's return;
+  - the receive leg with its transfer;
+  - the post-receive donation
+    (`replyRecvPostReceiveDonation_preserves_projection`);
+  - the priority hand-off.
+- **Derived, not assumed.**
+  - The context the answered frame heads carries the answered caller's label
+    (`calledFrame_labelEq`). Its holder is hidden under equal binding labels.
+  - The recorded server is the answered caller's blocking server, hidden by
+    the blocking-chain labelling.
+  - The receive leg's queue neighbours carry the endpoint's label under
+    `endpointQueueLabelsAgree`, which the reply step's frames carry to the
+    leg's state (`receiveLegNeighboursHidden`).
+  - The dequeued thread is the receiver or the send queue's head. The context
+    it lends is its own, read back across the leg.
+- **Premises.**
+  - The two transfers' CNodes (`capTransferHidden`, which SX53.5 derives).
+  - The object index at the receive leg's state (`replyRecvReceiveLegHidden`).
+  - For the receive run alone, part 8's premises (`ReplyRecvArmHidden`).
+
+The theorems are in the staged, proof-only module
+`InformationFlow/ReplyRecvNonInterference.lean` (8 theorems). The security
+census goes from 512 to 516.
+
+No premise found a real flow. Five arms remain in SX52.1.
+- `.irqHandlerSetNotification` and `.irqHandlerClear` take the IRQ-node
+  invariant next (owner ruling).
+- `.tcbSetSpace`, `.cspaceDelete` beyond a leaf and `.cspaceRevoke` wait on
+  SX53.5.
+
 ## v0.37.95 — The retype and send arms' projections over their operations (WS-SX SX52, part 12)
 
 The twelfth part of SX52 (D78, D80, D81). The `.untypedRetype` and `.send`
