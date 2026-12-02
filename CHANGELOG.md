@@ -1,3 +1,61 @@
+## v0.37.93 — The reply and wait arms' projections over their operations (WS-SX SX52, part 10)
+
+The tenth part of SX52 (D78, D80). The `.reply` and `.notificationWait` arms
+now have projection theorems over their operations. Arms with a step-stated
+projection theorem: 33 of 46.
+
+- **The reply leg.** `endpointReplyOnCore_preserves_projection` covers the
+  reply leg at a hidden caller, for both cases of the server the caller
+  records. The leg delivers to the caller and wakes it, takes the answered
+  frame off its reply stack, and unlinks the caller from its server's
+  reply-waiter queue. `endpointReplyOnCore_reply_path_NI` covered only a
+  recorded server. `endpointReplyOnCore_objectIndex` carries the object index
+  across the leg.
+- **The donation return.** `applyReplyDonationOnCore_preserves_projection`
+  needs the context the answered frame heads to be hidden.
+  `endpointReplyCrossCoreDispatch_preserves_projection` derives that: the
+  answered caller lent the context, and a lender carries its context's label
+  (`answeredFrame_labelEq`, read across the leg's links shrink, under
+  `replyCallerLinkageReciprocal`). The thread holding the context is hidden
+  under equal binding labels (`replyFrameHeadHolder?_holderHidden`). The
+  return then has three cases:
+  - a frame heading an unheld context pops it or severs it;
+  - a held context is returned from its holder, settled, and the holder
+    descheduled;
+  - or the holder keeps it.
+- **The inheritance revert.** The walk starts at the recorded server, which is
+  the caller's blocking server (`recordedReplyServer?_blockingServer`), so the
+  blocking-chain labelling hides it.
+- **The fault branch.** `faultReplyOnCore_preserves_projection` runs the
+  cross-core reply with the empty message, then the restart frame or the
+  abandon (`faultReplyApplyOnCore_preserves_projection`). Both are writes of
+  the hidden caller.
+- **The arm.** `replyTransferOnCoreChecked_preserves_projection` covers the
+  live `.reply` arm at a hidden replier the gate admitted. The gate is
+  one-way, from the replier to the caller, so the caller is hidden with the
+  replier. The reply's capability transfer runs at the state the dispatch
+  leaves, whose CNodes are the pre-state's
+  (`endpointReplyCrossCoreDispatch_cnodeSlotsKept`). The transfer's CNodes are
+  taken hidden (`capTransferHidden`, the hidden-target kind SX53.5 derives,
+  D81).
+- **The wait arm.**
+  `completeSignalArm_unlessWaitFindsNothing_preserves_projection` covers the
+  live `.notificationWait` arm. The non-blocking miss writes only the waiter's
+  return frame. Otherwise the signal completion runs at a notification
+  carrying the waiter's label (`completeSignalArm_label_of_ok`), so under
+  `notificationLabelsAgree` the thread at its queue's tail is hidden too. The
+  tail is derived, not a premise.
+
+The reply theorems are in the staged, proof-only module
+`InformationFlow/ReplyNonInterference.lean` (9 theorems). The wait arm's two
+theorems are in `InformationFlow/ReceiveNonInterference.lean`. The security
+census goes from 493 to 499.
+
+No premise found a real flow. Thirteen arms remain in SX52.1, and the plan row
+records them. Three of them need SX53.5's hidden closure across the
+delete-chain loops: `.cspaceDelete` beyond a leaf, `.cspaceRevoke` and
+`.tcbSetSpace`.
+
 ## v0.37.92 — The call arm's projection over its operation (WS-SX SX52, part 9)
 
 The ninth part of SX52 (D78, D80). The `.call` arm now has a projection
