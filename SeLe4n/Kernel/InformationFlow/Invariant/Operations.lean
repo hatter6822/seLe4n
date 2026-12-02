@@ -852,15 +852,17 @@ theorem switchDomain_preserves_lowEquivalent
 -- WS-H9: VSpace NI proofs (Part D)
 -- ============================================================================
 
-/-- WS-H9: vspaceMapPage at a non-observable VSpace root preserves projection. -/
+/-- WS-H9: vspaceMapPage at a non-observable VSpace root preserves projection,
+at every permission set the map admits (the refused ones write nothing). -/
 theorem vspaceMapPage_preserves_projection
     (ctx : LabelingContext) (observer : IfObserver)
     (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
+    {perms : PagePermissions}
     (st st' : SystemState)
     (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
         objectObservable ctx observer rootId = false)
     (hObjInv : st.objects.invExt)
-    (hStep : Architecture.vspaceMapPage asid vaddr paddr default st = .ok ((), st')) :
+    (hStep : Architecture.vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
   unfold Architecture.vspaceMapPage at hStep
   cases hResolve : Architecture.resolveAsidRoot st asid with
@@ -868,22 +870,21 @@ theorem vspaceMapPage_preserves_projection
   | some pair =>
     rcases pair with ⟨rootId, root⟩
     simp only [hResolve] at hStep
-    simp only [PagePermissions.default_wxCompliant, Bool.not_true] at hStep
-    cases hMap : root.mapPage vaddr paddr default with
-    | none =>
-      rw [hMap] at hStep
-      split at hStep
-      · simp at hStep
-      · split at hStep <;> simp at hStep
-    | some root' =>
-      -- PR #845 review (P2), WS-BP BP7.2: a successful `mapPage` witnesses that
-      -- both addresses are page-aligned, which discharges the guard the
-      -- transition checks before delegating.
-      simp only [hMap, Architecture.pageMappingAligned_of_mapPage hMap, Bool.not_true,
-        Bool.false_eq_true, ↓reduceIte] at hStep
-      have hHigh := hRootHigh rootId root hResolve
-      exact storeObject_preserves_projection ctx observer
-        (Architecture.recordPhysicalWrites st _) st' rootId _ hHigh hObjInv hStep
+    split at hStep
+    · cases hStep
+    · cases hMap : root.mapPage vaddr paddr perms with
+      | none =>
+        rw [hMap] at hStep
+        split at hStep <;> simp at hStep
+      | some root' =>
+        -- PR #845 review (P2), WS-BP BP7.2: a successful `mapPage` witnesses that
+        -- both addresses are page-aligned, which discharges the guard the
+        -- transition checks before delegating.
+        simp only [hMap, Architecture.pageMappingAligned_of_mapPage hMap, Bool.not_true,
+          Bool.false_eq_true, ↓reduceIte] at hStep
+        have hHigh := hRootHigh rootId root hResolve
+        exact storeObject_preserves_projection ctx observer
+          (Architecture.recordPhysicalWrites st _) st' rootId _ hHigh hObjInv hStep
 
 /-- WS-H9: vspaceMapPage preserves low-equivalence. -/
 theorem vspaceMapPage_preserves_lowEquivalent
@@ -3902,8 +3903,7 @@ theorem vspaceMapPageCheckedWithFlushFromState_preserves_projection
         objectObservable ctx observer rootId = false)
     (hObjInv : st.objects.invExt)
     (hStep : Architecture.vspaceMapPageCheckedWithFlushFromState asid vaddr paddr perms st
-              = .ok ((), st'))
-    (hDefault : perms = default) :
+              = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
   unfold Architecture.vspaceMapPageCheckedWithFlushFromState at hStep
   split at hStep
@@ -3921,7 +3921,6 @@ theorem vspaceMapPageCheckedWithFlushFromState_preserves_projection
           simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
           obtain ⟨_, hStEq⟩ := hStep
           subst hStEq
-          subst hDefault
           -- Existing theorem: vspaceMapPage preserves projection
           have hProj : projectState ctx observer pair.2 = projectState ctx observer st := by
             obtain ⟨_, stInner⟩ := pair

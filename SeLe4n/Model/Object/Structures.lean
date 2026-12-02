@@ -53,10 +53,6 @@ def PagePermissions.readOnly : PagePermissions :=
 def PagePermissions.wxCompliant (p : PagePermissions) : Bool :=
   !(p.write && p.execute)
 
-/-- WS-H11: Default permissions are W^X compliant (read-only, non-executable). -/
-theorem PagePermissions.default_wxCompliant : (default : PagePermissions).wxCompliant = true := by
-  rfl
-
 /-- T6-A: readOnly permissions are W^X compliant. -/
 theorem PagePermissions.readOnly_wxCompliant : PagePermissions.readOnly.wxCompliant = true := by
   rfl

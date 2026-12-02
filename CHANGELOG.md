@@ -1,3 +1,69 @@
+## v0.37.94 — Five more arms' projections over their operations (WS-SX SX52, part 11)
+
+The eleventh part of SX52 (D78, D80, D81). The ten arms that had only the
+set-of-cores statement are now measured against their operations, and the five
+cheapest are lifted. Arms with a step-stated projection theorem: 38 of 46.
+
+- **The measurement.** Each of the ten was read against the operation its arm
+  calls, and the plan row records the result.
+  - `.declassify` and `.auditDrain` need no premise. Each writes only the audit
+    trail, plus the returned count for the drain, and no view reads either.
+  - `.schedContextConsumed`, `.schedContextUnbindObject` and `.vspaceMap` need
+    only hidden-target premises.
+  - `.untypedRetype`, `.send` and `.replyRecv` also need only hidden-target
+    premises, but each is large, so they are left for later parts.
+    `.untypedRetype` takes its untyped, its window's child ids, its
+    destination CNode and the pages a frame carve zeroes hidden.
+  - `.irqHandlerSetNotification` and `.irqHandlerClear` delete the IRQ node's
+    slot (`cspaceDeleteSlotZombie`). On a leaf, part 7's theorem covers that
+    delete. The general case needs SX53.5's hidden closure, or a new invariant
+    that an IRQ node slot holds only a notification capability.
+- **`.declassify`.** `declassifyObjectFromCore_preserves_projection` has no
+  premise: an authorised declassification writes only the audit trail.
+- **`.auditDrain`.** `auditDrainVisiblePrefix_preserves_projection` has no
+  premise either: the drain shortens the audit trail, and the count goes into
+  the caller's return word.
+- **`.schedContextConsumed`.** `schedContextConsumedOnCore_preserves_projection`
+  covers it at a hidden context and a hidden caller. The context's consumed
+  reading is reset, and the caller's message word is written.
+- **`.schedContextUnbindObject`.**
+  `schedContextUnbindNotificationObject_preserves_projection` covers the
+  notification branch at a hidden context.
+  `schedContextUnbindThreadObjectOnCore_preserves_projection` covers the thread
+  branch. Its bound thread is derived hidden from the context under
+  `bindingLabelsEqual`, so it is not a premise.
+- **`.vspaceMap`.** `vspaceMapOrRemapFromFrameCap_preserves_projection` covers
+  it when every root of the call's ASID is hidden, and so are the CNode
+  holding the frame capability and the frame it names.
+  - A fresh mapping (`vspaceMapFromFrameCap_preserves_projection`) is the map,
+    the frame's epoch tag and the record on the capability. The map rewrites
+    the root (`vspaceMapPageCheckedWithShootdownFromStatePerCore_preserves_projection`).
+    The tag rewrites the root and the frame (`tagFrameMapping_preserves_projection`).
+    The record rewrites the CNode (`cspaceRecordFrameMapping_preserves_projection`).
+  - A remap first unmaps the recorded address
+    (`vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_projection`).
+    The unmap rewrites one root of the ASID and keeps every thread, CNode and
+    frame (`vspaceRootOnlyWrite_keepsSlotsAndFrames`), so the capability
+    resolves after it as before.
+  - The map and the unmap each rewrite one root, the one the ASID resolves to,
+    so every root of the ASID stays hidden after them (`…_keepsRootsHidden`).
+- **Two statements strengthened.** `vspaceMapPage_preserves_projection` now
+  holds at every permission set, not only the default one.
+  `vspaceMapPageCheckedWithFlushFromState_preserves_projection` drops its
+  `perms = default` premise. `PagePermissions.default_wxCompliant`, which only
+  the default-permission proof used, is removed.
+
+The theorems are in the staged, proof-only module
+`InformationFlow/ArmOperationNonInterference.lean` (19 theorems). The security
+census goes from 499 to 506.
+
+No premise found a real flow. Eight arms remain in SX52.1.
+- `.untypedRetype`, `.send` and `.replyRecv` need only hidden-target premises.
+- `.tcbSetSpace`, `.cspaceDelete` beyond a leaf and `.cspaceRevoke` wait on
+  SX53.5's hidden closure.
+- `.irqHandlerSetNotification` and `.irqHandlerClear` wait on SX53.5 beyond a
+  leaf, unless an IRQ-node invariant is added.
+
 ## v0.37.93 — The reply and wait arms' projections over their operations (WS-SX SX52, part 10)
 
 The tenth part of SX52 (D78, D80). The `.reply` and `.notificationWait` arms
