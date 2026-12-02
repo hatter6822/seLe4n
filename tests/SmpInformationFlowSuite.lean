@@ -14,6 +14,7 @@ import SeLe4n.Kernel.InformationFlow.NonInterferenceCrossCore
 import SeLe4n.Kernel.InformationFlow.DeclassificationPerCore
 import SeLe4n.Kernel.InformationFlow.FineLockFlow
 import SeLe4n.Kernel.InformationFlow.PerCoreSchedulerNonInterference
+import SeLe4n.Kernel.InformationFlow.PriorityNonInterference
 import SeLe4n.Testing.StateBuilder
 -- WS-SM SM9.B.9: the refusal seam.  §10 exercises `recordSyscallRefusal` and
 -- the boundary that calls it, which is where a refused declassification's
@@ -614,6 +615,8 @@ set_option maxRecDepth 8192
 #check @migrateRunQueueBucketOnCore_preserves_projection
 #check @setPriorityOnCore_preserves_projection
 #check @setMCPriorityOnCore_preserves_projection
+#check @applyPriorityChangeOnCore_preserves_projection
+#check @priorityRescheduleOnCore_lowEquivalent
 #check @SeLe4n.Kernel.dispatchWithCapChecked_tcbSetPriority_delegates
 #check @SeLe4n.Kernel.dispatchWithCapChecked_tcbSetMCPriority_delegates
 #check @SeLe4n.Kernel.syscallDelegates_tcbSetPriority

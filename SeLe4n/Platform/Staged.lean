@@ -685,6 +685,9 @@ import SeLe4n.Kernel.InformationFlow.NonInterferencePerCore
 -- reschedule SGI, the reschedule entry, the secondary-core entry and the
 -- residency settle (`PerCoreNonInterferenceStep`, `niStepCoverage_perCore_count`).
 import SeLe4n.Kernel.InformationFlow.PerCoreSchedulerNonInterference
+-- WS-SX SX52: the per-core priority operations under the projection, their
+-- reschedule discharged from the hidden scheduling point it reads.
+import SeLe4n.Kernel.InformationFlow.PriorityNonInterference
 -- WS-SX SX9.1: two runs, one write: the pair lemmas for the notification
 -- lend's five writes (`rewriteObject_lowEquivalent_pair` and its siblings).
 import SeLe4n.Kernel.InformationFlow.LowEquivalencePairs

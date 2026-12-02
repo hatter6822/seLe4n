@@ -18,7 +18,7 @@ raw_match_vspaceroot     = 13
 raw_match_total          = 30
 raw_match_unclassified   = 5
 store_read_spec          = 10040 (diagnostic)
-store_write_spec         = 543 (diagnostic)
+store_write_spec         = 542 (diagnostic)
 
 ## Typed-helper adoption (should-grow)
 
@@ -4010,7 +4010,6 @@ STORE_WRITE_SPEC_SITE=SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean|in
 STORE_WRITE_SPEC_SITE=SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean|objects_insert_preserves_projection_high|3
 STORE_WRITE_SPEC_SITE=SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean|objects_insert_preserves_projection_of_proj_eq|3
 STORE_WRITE_SPEC_SITE=SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean|resumeThread_frame_insert|1
-STORE_WRITE_SPEC_SITE=SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean|setMCPriorityOnCore_preserves_projection|1
 STORE_WRITE_SPEC_SITE=SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean|setMCPriorityOp_preserves_projection|1
 STORE_WRITE_SPEC_SITE=SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean|timerTick_preserves_projection|1
 STORE_WRITE_SPEC_SITE=SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean|updateTcb_high_preserves_projection|1
@@ -4189,7 +4188,7 @@ RAW_MATCH_UNCLASSIFIED=5
 STORE_READ_CODE=0
 STORE_READ_SPEC=10040
 STORE_WRITE_CODE=0
-STORE_WRITE_SPEC=543
+STORE_WRITE_SPEC=542
 GETTCB_ADOPTION=5155
 GETSCHEDCTX_ADOPTION=1433
 GETENDPOINT_ADOPTION=401
