@@ -231,7 +231,7 @@ Delivered (WS-F3 closeout):
 **F-20 — Enforcement-NI bridge** (`Invariant.lean`):
 
 - `endpointSendChecked_NI` — bridges checked send to NI domain-separation,
-- `cspaceMintChecked_NI` — bridges checked mint to NI domain-separation,
+- `cspaceMintChecked_preserves_projection` — the checked mint's projection over its step (WS-SX SX52; replaces the two-run `cspaceMintChecked_NI`),
 - `registerServiceChecked_NI` — bridges checked service registration to NI domain-separation.
 *(WS-Q1: replaces `serviceRestartChecked_NI`.)*
 

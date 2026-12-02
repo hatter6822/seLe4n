@@ -692,6 +692,9 @@ import SeLe4n.Kernel.InformationFlow.PriorityNonInterference
 import SeLe4n.Kernel.InformationFlow.NotificationBindNonInterference
 -- WS-SX SX52: seven dispatch arms with no projection theorem, over their step.
 import SeLe4n.Kernel.InformationFlow.CapabilityArmNonInterference
+-- WS-SX SX52: dispatch arms lifted from an inner or pre-SMP operation's
+-- projection theorem to the operation the arm calls.
+import SeLe4n.Kernel.InformationFlow.OperationLiftNonInterference
 -- WS-SX SX9.1: two runs, one write: the pair lemmas for the notification
 -- lend's five writes (`rewriteObject_lowEquivalent_pair` and its siblings).
 import SeLe4n.Kernel.InformationFlow.LowEquivalencePairs

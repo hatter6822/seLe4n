@@ -10805,19 +10805,19 @@ theorem dispatchWithCapChecked_layer2_decode_pure
       SM8.B; same reroute), through the shared
       `applyPriorityChangeOnCore_preserves_projection`.
 
-    **Closure-form (5/14)** — theorem takes `hProjEq` abstract closure;
+    **Substantive over the live arm's step (2/14)** — WS-SX SX52
+    (`InformationFlow/OperationLiftNonInterference.lean`), at a hidden
+    context and bound thread:
+    - `.schedContextUnbind` → `schedContextUnbindAllOnCore_preserves_projection`,
+      through the step-stated `schedContextUnbind_preserves_projection` (AK6F.15).
+    - `.schedContextConfigure` → `schedControlConfigure_preserves_projection`,
+      through the step-stated `schedContextConfigure_preserves_projection` (AK6F.13).
+
+    **Closure-form (3/14)** — theorem takes `hProjEq` abstract closure;
     body is `hProjEq st' hStep`. NOT tautological for callers — each has
     DOCUMENTED FRAME LEMMAS letting a caller discharge `hProjEq` in
     ≈25-60 LOC using substantively-proven building blocks. Listed here
     WITH their discharge recipes:
-    - `.schedContextUnbind` → `schedContextUnbind_preserves_projection` (AK6F.15);
-      discharge via `projectState_scheduler_current_cleared_when_high` +
-      `removeRunnable_preserves_projection` + `objects_insert_preserves_projection_high` × 2 +
-      `projectState_replenishQueue_eq`.
-    - `.schedContextConfigure` → `schedContextConfigure_preserves_projection` (AK6F.13);
-      discharge via `projectState_replenishQueue_eq` +
-      `objects_insert_preserves_projection_high` × 2 +
-      `schedContextBind_frame_runQueue_rebucket`.
     - `.tcbSuspend` → `suspendThread_preserves_projection` (AK6F.18);
       hardest discharge (9 phases): `storeObject_preserves_projection` × 3 +
       `removeRunnable_preserves_projection` + `cancelDonation_preserves_projection`
@@ -10831,7 +10831,7 @@ theorem dispatchWithCapChecked_layer2_decode_pure
     `objects_insert_preserves_projection_high`, `.donated` via
     `returnDonatedSchedContext` preservation).
 
-    Substantive closure of the 5 closure-form theorems is estimated at
+    Substantive closure of the 3 closure-form theorems is estimated at
     ≈300 LOC aggregate, tracked as continuation work AK6F.20b. Lean
     4.28.0's `split`/`split_ifs` interaction with `Except.ok` on
     deeply-nested `match`-based Bool conditions currently prevents clean destructuring; the frame lemmas above are
@@ -10848,7 +10848,7 @@ theorem dispatchWithCapChecked_layer2_decode_pure
     | `.serviceRevoke` | reduces to `cspaceRevoke_preserves_projection` (Operations.lean:1000) through the orchestrator |
     | `.serviceQuery` | read-only (`lookupServiceByRecordedRegistration` does not mutate state) |
     | `.schedContextBind` | **`schedContextBind_preserves_projection`** (PerCoreSchedulerNonInterference.lean), at a hidden context and thread |
-    | `.schedContextConfigure/Unbind` | `storeObject_preserves_projection` / `objects_insert_preserves_projection_high` (Operations.lean) at non-observable SchedContext target + TCB/RunQueue field preservation |
+    | `.schedContextConfigure/Unbind` | **`schedControlConfigure_preserves_projection`** / **`schedContextUnbindAllOnCore_preserves_projection`** (OperationLiftNonInterference.lean), at a hidden context and bound thread |
     | `.tcbSetIPCBuffer` | **`setIPCBufferOp_preserves_projection`** (Operations.lean — AK6-F.2b, v0.29.10) |
     | `.tcbSetPriority/SetMCPriority` | `objects_insert_preserves_projection_high` at non-observable TCB/SC — uses the universal direct-insert frame lemma (Operations.lean — AK6-F Step A, v0.29.10) |
     | `.tcbSetAffinity` | **`setThreadCpuAffinityOnCore_preserves_projection`** (Operations.lean — WS-SM SM8.B, review round 42) at non-observable target — the **live** wrapper, which round 37 rerouted this arm to; the boot-core `setThreadCpuAffinityOp_preserves_projection` (SM5.H.4) is its `bootCoreId` instance, reachable through `setThreadCpuAffinityOp_eq_onCore_state` but not needed here.  The affinity write is `cpuAffinity`-erased (invisible); the run-queue migration's write, at the executing core rather than a pinned boot core, preserves the filtered `projectRunnable` for a high thread (`migrateRunQueueOnAffinityChange_preserves_projection`); the replenishment migration is invisible when the target's bound context is non-observable (`migrateSchedContextReplenishment_preserves_projection`; the projection keeps each context's release core, WS-ZA ZA6.30). |
