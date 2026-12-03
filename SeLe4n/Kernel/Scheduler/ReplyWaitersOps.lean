@@ -609,9 +609,6 @@ variable (st : SystemState) (w s : ThreadId)
 @[simp] theorem unlinkReplyWaiter_objectIndexSet :
     (st.unlinkReplyWaiter w s).objectIndexSet = st.objectIndexSet :=
   (congrArg SystemState.objectIndexSet (unlinkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem unlinkReplyWaiter_idPools :
-    (st.unlinkReplyWaiter w s).idPools = st.idPools :=
-  (congrArg SystemState.idPools (unlinkReplyWaiter_eq_objects st w s) :)
 
 @[simp] theorem unlinkReplyWaiter_asidTable :
     (st.unlinkReplyWaiter w s).asidTable = st.asidTable :=

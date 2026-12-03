@@ -29,8 +29,6 @@ theorem mapTcbObject_eq_mapTcb (f : TCB → TCB) : mapTcbObject f = KernelObject
 
 theorem mapTcbInPlace_objectIndex (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB) :
     (st.mapTcbInPlace t g).objectIndex = st.objectIndex := rfl
-theorem mapTcbInPlace_idPools (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB) :
-    (st.mapTcbInPlace t g).idPools = st.idPools := rfl
 
 theorem mapTcbInPlace_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (f g : TCB → TCB) :
     (st.mapTcbInPlace t f).mapTcbInPlace t g = st.mapTcbInPlace t (g ∘ f) := by

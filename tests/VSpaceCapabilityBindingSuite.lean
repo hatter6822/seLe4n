@@ -837,10 +837,12 @@ private def runCarveChecks : IO Unit := do
     | .ok ((), st3) =>
       assertBool "a second carve takes the next page of the untyped"
         (frameAt st3 951 == some { base := SeLe4n.PAddr.ofNat (carveUtBase + SeLe4n.pageBytes) })
-    -- The child id is now taken; reusing it is refused.
-    assertBool "reusing a child id that holds an object is refused (childIdCollision)"
-      (isErr .childIdCollision
-        (dispatchSyscallAsCurrent (decodeCarve slotUtRetype frameTag 950 9) carveOwner Concurrency.bootCoreId st1))
+    -- The carve drew its id out of the range, so the range holds no free id
+    -- and the id is never drawn again while the frame holds it.
+    assertBool "a carve takes its id out of the range (objectStoreCapacityExceeded once it was the last)"
+      (isErr .objectStoreCapacityExceeded
+        (dispatchSyscallAsCurrent (decodeCarve slotUtRetype frameTag 950 9).d carveOwner
+          Concurrency.bootCoreId st1))
   -- A device untyped yields a DEVICE frame, which is left unscrubbed.
   match dispatchSyscallAsCurrent (decodeCarve slotDevUt frameTag 952 slotCarved)
       carveOwner Concurrency.bootCoreId st with
@@ -890,8 +892,8 @@ private def runCarveChecks : IO Unit := do
     (isErr .targetSlotOccupied
       (dispatchSyscallAsCurrent (decodeCarve slotUtRetype frameTag 953 slotOwnVsp)
         carveOwner Concurrency.bootCoreId st))
-  assertBool "a child id that already holds an object is refused (childIdCollision)"
-    (isErr .childIdCollision
+  assertBool "an id an object holds is never free, so nothing is drawn (objectStoreCapacityExceeded)"
+    (isErr .objectStoreCapacityExceeded
       (dispatchSyscallAsCurrent (decodeCarve slotUtRetype frameTag carveVsp.toNat slotCarved)
         carveOwner Concurrency.bootCoreId st))
   -- The syscall gate checks the capability's type before its right (seL4
@@ -1237,9 +1239,9 @@ private def runChildUntypedChecks : IO Unit := do
     assertBool "the destination holds a read/write/retype capability to the child"
       (SystemState.lookupSlotCap st1 { cnode := carveCn, slot := SeLe4n.Slot.ofNat 12 }
         == some (untypedCapability (SeLe4n.ObjId.ofNat 970)))
-    assertBool "a second carve at the child's id is refused (childIdCollision): nothing overwrites it"
-      (isErr .childIdCollision (dispatchSyscallAsCurrent
-        (decodeCarve slotUtRetype frameTag 970 13) carveOwner Concurrency.bootCoreId st1))
+    assertBool "the child's id left the range with the carve, so nothing overwrites it (objectStoreCapacityExceeded)"
+      (isErr .objectStoreCapacityExceeded (dispatchSyscallAsCurrent
+        (decodeCarve slotUtRetype frameTag 970 13).d carveOwner Concurrency.bootCoreId st1))
     match runAll st1
         [decodeCarve 12 frameTag 971 13,
          decodeOwnMap 0x60000 13 permsRWUC] with

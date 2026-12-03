@@ -1889,9 +1889,6 @@ no derivation edge.** -/
 @[simp] theorem retireIrqNode_objectIndex (st : SystemState) (x : SeLe4n.ObjId) :
     (retireIrqNode st x).objectIndex = st.objectIndex :=
   Architecture.setIrqLineSignal_objectIndex st _ false
-@[simp] theorem retireIrqNode_idPools (st : SystemState) (x : SeLe4n.ObjId) :
-    (retireIrqNode st x).idPools = st.idPools :=
-  Architecture.setIrqLineSignal_idPools st _ false
 
 @[simp] theorem retireIrqNode_lifecycle (st : SystemState) (x : SeLe4n.ObjId) :
     (retireIrqNode st x).lifecycle = st.lifecycle :=

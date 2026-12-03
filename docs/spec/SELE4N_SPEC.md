@@ -6293,7 +6293,7 @@ of the pool whose range holds the untyped's own id (`windowObjId`), read from
 the state the carves start from; the window's result pops those ids in place
 (`untypedRetypeWindowResult`, `drawObjIds`), so a draw allocates nothing.  A
 range with fewer free ids than the window is `objectStoreCapacityExceeded`,
-checked after the type and size checks and before the ids' own checks.  A
+checked after the type and size checks and before the ids' address check.  A
 delete that retires an object pushes its id back onto the pool whose range
 holds it (`returnObjId`), in constant time: each pool keeps a byte per id of
 its range (`ObjIdPool.member`), so a push skips an id outside the range or
@@ -6316,8 +6316,28 @@ split each board's untyped memory between the two domains
 an untyped in each: the boot domain's at its usual ids, the untrusted domain's
 at the upper range's base + 3.  RPi5 decides both conjuncts structurally at
 every admissible first-gigabyte top (`rpi5BoundPlatformConfigAt_untypedsLabelled`).
-The collision and reserved-id refusals still run on the drawn ids; their
-unreachability and the free list's invariants are SX53.1's second part
+**The pools are sound, and the window trusts them (`v0.37.98`, SX53.1 part
+2).**  The store's bookkeeping (`SystemState.bookkeepingAgrees`) carries two
+more facts: every free id of every pool is held by no object
+(`SystemState.idPoolsFresh`), and the pools' ranges are pairwise disjoint,
+clear of the sentinel and of every interrupt node's id (`idPoolsPlaced`).  The
+boot establishes both from `objIdRangesPlaced`, which also bounds each range's
+end by the physical address space over the largest object
+(`2 ^ physicalAddressWidth / maxObjectAllocSize`); a window keeps them through
+its draw (the carves store only the drawn ids, which the draw pops), and a
+delete through its return.  Each deployment's labeling is constant on each of
+its ranges (`PlatformBinding.labelingConstant`, `labelingConstantOnRanges`,
+proved for QEMU, RPi5 and both exercisers by
+`confinedObjIdRanges_labelingConstant`), so an id drawn from a range carries
+that range's label.  The window no longer checks its ids for the untyped's own
+id, an occupied id, an interrupt node's, an idle thread's or the sentinel: its
+admission (`untypedRetypeWindowRefusal_none_frame`,
+`untypedRetypeWindow_admitsEveryCarve`) takes the bookkeeping and the
+derivation tree's shape (`CapTreeShape`: every child an untyped records is in
+the store) in their place (`windowObjId_admissible`).  It keeps its
+address-space check (`retypeWindowAddressRefusal`) and the global `maxObjects`
+refusal, and each carve keeps its own collision checks, until part 3 replaces
+the global refusal by per-label exhaustion and removes the per-carve checks
 (`docs/planning/SEL4_ABI_FIDELITY_PLAN.md`).
 
 Every word the retype reads is read as a word (`windowWordOf`, a `wordLtNat`

@@ -187,6 +187,8 @@ instance qemuVirtPlatformBinding : SeLe4n.Platform.PlatformBinding QemuVirtPlatf
   deploymentLabeling :=
     SeLe4n.Kernel.confinedDeploymentLabeling qemuVirtUpperDomainBase qemuVirtLowerWitnessIndex
       qemuVirtLowerWitnessIndex_admissible qemuVirtLowerWitnessIndex_below_boundary
+  labelingConstant := SeLe4n.Platform.confinedObjIdRanges_labelingConstant
+    (b := qemuVirtUpperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
   witnessesOffBootVSpaceRoot := by decide
 
 /-- The binding installs its own machine configuration for every account — a

@@ -7524,9 +7524,6 @@ theorem rewriteObject_objectIndex (st : SystemState) (id : SeLe4n.ObjId) (new : 
 theorem rewriteObject_objectIndexSet (st : SystemState) (id : SeLe4n.ObjId)
     (new : KernelObject) (h : st.rewriteAdmissible id new) :
     (st.rewriteObject id new h).objectIndexSet = st.objectIndexSet := rfl
-theorem rewriteObject_idPools (st : SystemState) (id : SeLe4n.ObjId)
-    (new : KernelObject) (h : st.rewriteAdmissible id new) :
-    (st.rewriteObject id new h).idPools = st.idPools := rfl
 
 theorem rewriteObject_asidTable (st : SystemState) (id : SeLe4n.ObjId) (new : KernelObject)
     (h : st.rewriteAdmissible id new) :
@@ -8294,9 +8291,6 @@ theorem updateTcb_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId) (f : TC
 theorem updateTcb_objectIndexSet (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
     (st.updateTcb tid f).objectIndexSet = st.objectIndexSet := by
   unfold updateTcb; split <;> rfl
-theorem updateTcb_idPools (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
-    (st.updateTcb tid f).idPools = st.idPools := by
-  unfold updateTcb; split <;> rfl
 
 theorem updateTcb_asidTable (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
     (st.updateTcb tid f).asidTable = st.asidTable := by
@@ -8512,10 +8506,6 @@ theorem updateSchedContext_objectIndex (st : SystemState) (scId : SeLe4n.SchedCo
 theorem updateSchedContext_objectIndexSet (st : SystemState) (scId : SeLe4n.SchedContextId)
     (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) :
     (st.updateSchedContext scId f).objectIndexSet = st.objectIndexSet := by
-  unfold updateSchedContext; split <;> rfl
-theorem updateSchedContext_idPools (st : SystemState) (scId : SeLe4n.SchedContextId)
-    (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) :
-    (st.updateSchedContext scId f).idPools = st.idPools := by
   unfold updateSchedContext; split <;> rfl
 
 theorem updateSchedContext_asidTable (st : SystemState) (scId : SeLe4n.SchedContextId)
