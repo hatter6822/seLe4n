@@ -1310,7 +1310,7 @@ theorem embeddedIdentitiesMatchSlots_iff (config : PlatformConfig) :
     bounded that: a config with 65 533 objects and a boot root satisfies every
     other conjunct, boots, and the idle fold takes the object index to 65 537,
     past `maxObjects` — so a *successful production boot* produced a state
-    violating `objectCountBounded`, the invariant `retypeFromUntyped` enforces
+    violating `objectCountBounded`, the invariant the carve (`untypedRetypeObject`) enforces
     at every later allocation.  The headroom is `numCores`, not the binding's
     `coreCount`: the idle slots are reserved model-wide, so the budget must
     hold for any binding this config could boot on.  WS-ZA ZA6.32 adds the
@@ -5058,7 +5058,7 @@ theorem bootFromPlatformChecked_ok_shape (config : PlatformConfig)
 
 /-! ### The object-capacity invariant of a successful boot (PR #889 review round 18)
 
-`objectCountBounded` is the allocation-boundary invariant `retypeFromUntyped`
+`objectCountBounded` is the allocation-boundary invariant the carve (`untypedRetypeObject`)
 enforces, and nothing in the boot path established it: the checked boot did not
 bound the object count, and the idle fold — live since WS-RR RR5.13 — adds one
 entry per core on top of whatever the config brought.  The chain below derives

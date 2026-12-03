@@ -13,7 +13,7 @@ import SeLe4n.Kernel.Lifecycle.Operations.ScrubAndUntyped
 /-!
 The capability bundle across the untyped carve (WS-ZA ZA5.4 part 17).
 
-`retypeFromUntyped` makes three writes: the untyped's child record (an untyped
+the carve (`untypedRetypeObject`) makes three writes: the untyped's child record (an untyped
 for an untyped, so no slot and no CNode changes), the carved object at an id
 that held nothing, and the invoked capability's free index (an in-place rewrite
 of an occupied slot that keeps its target).  The carved object holds no
@@ -233,7 +233,7 @@ theorem untypedStage_authority_noUntypedBelow
       rw [hasCdtChildren_eq_tree hInv.2.2.2.2.2.2.1] at hC; simpa using hC
     exact CapDerivationTree.CdtChildReachable.not_of_childless hNil hr
 
-/-- **`retypeFromUntyped` preserves the capability bundle** when the object it
+/-- **The carve's untyped stage (`UntypedStage`) preserves the capability bundle** when the object it
 carves holds no capability and no link, records no child if it is an untyped
 (a fresh object no capability names): the untyped's record gains the
 child (`TreeShapeOver.carveRecord`), the object lands at an id that held nothing

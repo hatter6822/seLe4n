@@ -193,7 +193,7 @@ theorem storeObject_preserves_objectTypes_invExt {st st' : SystemState} {id : Se
   · exact hT
   · exact RobinHood.RHTable.insert_preserves_invExt st.lifecycle.objectTypes _ _ hT
 
-/-- WS-F2: `retypeFromUntyped` preserves lifecycle metadata consistency.
+/-- WS-F2: The carve's untyped stage (`UntypedStage`) preserves lifecycle metadata consistency.
 Both `storeObject` calls and the free-index write maintain metadata. -/
 theorem untypedStage_preserves_objectTypeMetadataConsistent
     (st st' : SystemState)
@@ -222,7 +222,7 @@ theorem untypedStage_preserves_objectTypeMetadataConsistent
     (storeObject_preserves_objects_invExt _ _ _ _ hObjInvUt hStoreChild)
     (storeObject_preserves_objectTypes_invExt hObjTypesInvUt hStoreChild)
 
-/-- WS-F2: `retypeFromUntyped` preserves the full lifecycle invariant bundle. -/
+/-- WS-F2: The carve's untyped stage (`UntypedStage`) preserves the full lifecycle invariant bundle. -/
 theorem untypedStage_preserves_lifecycleInvariantBundle
     (st st' : SystemState)
     (authority : CSpaceAddr)
@@ -265,7 +265,7 @@ theorem untypedOthersFull_of_childless {st : SystemState} {src : SlotRef} {cap :
   · exact hShape.notFullLeaf r c u0 ut0 id hP hTc hU hlt _ e hUs
   · exact CapDerivationTree.CdtChildReachable.not_of_childless hNil e
 
-/-- WS-F2 / WS-ZA ZA5.4 part 13: `retypeFromUntyped` preserves the untyped
+/-- WS-F2 / WS-ZA ZA5.4 part 13: The carve's untyped stage (`UntypedStage`) preserves the untyped
 memory invariant.  The carve starts at an index below which no child lies, so
 the new child overlaps none; the authority's index is advanced past it; and
 every other capability naming the untyped is full, so the new child lies below
@@ -481,7 +481,7 @@ theorem untypedStage_preserves_untypedMemoryInvariant
         (hUI untypedId ut hObj) (hFresh ut hObj) hAlloc
     · exact hUI oid u hPre
 
-/-- WS-H2/B-5: If `retypeFromUntyped` succeeds, then `childId ≠ untypedId`.
+/-- WS-H2/B-5: Across the carve's untyped stage, `childId ≠ untypedId`.
 The self-overwrite guard (H-06) returns `childIdSelfOverwrite` when
 `childId = untypedId`, so success implies they are distinct. -/
 theorem untypedStage_ok_childId_ne
@@ -495,7 +495,7 @@ theorem untypedStage_ok_childId_ne
   obtain ⟨_, _, _, _, hA, _⟩ := hStep
   exact (untypedStageAdmitted_parts hA).1
 
-/-- WS-H2/B-5: If `retypeFromUntyped` succeeds, the childId is fresh among
+/-- WS-H2/B-5: Across the carve's untyped stage, the childId is fresh among
 the source untyped's existing children. The A-27 collision guard returns
 `childIdCollision` when any existing child shares the childId, so success
 implies freshness. This eliminates the manual `hFresh` proof obligation. -/
@@ -523,7 +523,7 @@ theorem untypedStage_ok_childId_fresh
 /-- WS-H2/B-5: Auto-derivation variant of
 `untypedStage_preserves_untypedMemoryInvariant` that eliminates the
 manual `hNe` and `hFresh` proof obligations. Both conditions are derived
-from the success of `retypeFromUntyped` via the H-06 self-overwrite guard
+from the carve's untyped stage via the H-06 self-overwrite guard
 and A-27 child-collision guard respectively. Callers need only supply the
 invariant precondition, the new-object well-formedness hypothesis, and the
 success hypothesis (and the two facts about the new object's capabilities). -/

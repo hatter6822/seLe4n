@@ -14,7 +14,7 @@ import SeLe4n.Model.Object.Unshare
 AN4-G.5 (LIF-M05) child module extracted from
 `SeLe4n.Kernel.Lifecycle.Operations`. Contains the untyped-memory model
 (`objectTypeAllocSize`, `requiresPageAlignment`, `allocationBasePageAligned`),
-the object-identifier address-space guard, the `retypeFromUntyped`
+the object-identifier address-space guard, the carve (`untypedRetypeObject`)
 definition, and the complete preservation / soundness theorem cluster
 that witnesses its capacity-gated, fresh-id-allocating, and
 sequentially-atomic behaviour.
@@ -25,11 +25,11 @@ namespace SeLe4n.Kernel
 open SeLe4n.Model
 
 -- ============================================================================
--- WS-F2: Untyped Memory Model — retypeFromUntyped
+-- WS-F2: Untyped Memory Model — the carve's untyped stage
 -- ============================================================================
 
 /-- WS-F2: The smallest allocation a kernel object type can be carved in — the
-floor `retypeFromUntyped` holds every carve to (`untypedAllocSizeTooSmall`).
+floor the carve (`untypedRetypeObject`) holds every carve to (`untypedAllocSizeTooSmall`).
 
 WS-ZA ZA5.4 part 14: the kernel kinds are seL4's AArch64 MCS object sizes
 (`getObjectSize`, `libsel4/sel4_arch_include/aarch64/sel4/sel4_arch/constants.h`):
@@ -308,7 +308,7 @@ theorem childrenNameNone_eq (childId : SeLe4n.ObjId) (cs : List UntypedChild) :
     · simp [h]
     · simp [h, ih]
 
-/-- WS-ZA ZA5.4: **`retypeFromUntyped`'s refusals** for an untyped `ut` at
+/-- WS-ZA ZA5.4: **the carve's refusals** for an untyped `ut` at
 `untypedId`, the authority capability `authCap` already read from the slot
 `authCnode`/`authSlot`, read before any write; the carve is at the index it
 starts from (`retypeFreeIndex`: `authCap`'s free index, or 0 through a slot with
@@ -330,7 +330,7 @@ def untypedStageAdmitted (st : SystemState) (authCnode : SeLe4n.ObjId)
   ut.canAllocate (alignedCarveIndex ty size ut
     (retypeFreeIndex st { cnode := authCnode, slot := authSlot } authCap)) size
 
-/-- WS-ZA ZA5.4: **`retypeFromUntyped`'s writes**: the child recorded in the
+/-- WS-ZA ZA5.4: **the carve's writes**: the child recorded in the
 untyped at free index `idx`, the new object stored at its id, and the authority
 capability's free index advanced past it in its slot. -/
 @[inline] def untypedStageWrites (authority : CSpaceAddr) (idx : Nat)
@@ -449,7 +449,7 @@ theorem untypedStage_ok_decompose
     storeObject_eq_storedState _ _ _, storeObject_eq_storedState _ _ _, rfl⟩
 
 /-- AN4-G.4 (LIF-M04): **retype atomicity under sequential semantics.**
-The `retypeFromUntyped` primitive performs three mutations back-to-back: the
+The carve's untyped stage performs three mutations back-to-back: the
 child's record in the parent (`storeObject untypedId (.untyped ut')`), the
 fresh-object store (`storeObject childId newObj`) that materialises the child,
 and the advance of the authority capability's free index
@@ -461,7 +461,7 @@ atomic at the model layer.
 This witness discharges the "retype atomicity" obligation at the
 sequential semantic level. On real hardware (SMP / preemption-capable
 AArch64) the same atomicity must be re-established by a critical section
-around `retypeFromUntyped`; the obligation is tracked for AN9-D (HAL
+around the carve; the obligation is tracked for AN9-D (HAL
 bracket) and AN12-B (SMP inventory confirmation — recorded as a post-1.0
 hardening candidate; registered in `docs/REGISTERED_DEBT.md`
 (Registered debt index, C.1)). -/
@@ -525,7 +525,7 @@ theorem cspaceLookupSlot_ok_state_eq
 
 
 
-/-- WS-ZA ZA5.4 part 13: **a successful `retypeFromUntyped` as three stores**
+/-- WS-ZA ZA5.4 part 13: **the carve's untyped stage as three stores**
 from the state it was handed — the untyped's record, the child, and the
 authority's CNode with the capability holding its advanced free index — for the
 proofs that carry an invariant store by store.  The authority's CNode is the one
@@ -652,7 +652,7 @@ bytes would be.**
 The region at free index `idx` — `[regionBase + idx,
 regionBase + idx + 2 ^ sizeBits)` — of the parent's memory kind, with its
 **parent stamped** (`parent := some parentId`) and nothing carved from it yet.
-The stamp is what `retypeFromUntyped`'s AN6-C.2 contract asks every caller
+The stamp is what the carve's AN6-C.2 contract asks every caller
 carving an `.untyped` child to perform, and what the transitive
 `untypedAncestorRegionsDisjoint` walk reads.  The carve is the only way a
 live state acquires a child untyped, so this is the only child untyped a live
@@ -1034,7 +1034,7 @@ def CarveRequest.scrub (st : SystemState) (ut : UntypedObject) (idx : Nat) :
 /-- WS-ZA ZA5.4 part 14: **the free index a request is carved at**: the index
 `idx` the carve starts from (`retypeFreeIndex`, part 41) rounded up to the request's boundary
 (`alignedCarveIndex` at the request's kind and size).  The object is built at
-it, the scrub zeroes from it, and `retypeFromUntyped` records the child at it. -/
+it, the scrub zeroes from it, and the untyped stage records the child at it. -/
 def CarveRequest.carveIndex (req : CarveRequest) (ut : UntypedObject) (idx : Nat) : Nat :=
   alignedCarveIndex req.objectType req.size ut idx
 
@@ -1178,7 +1178,7 @@ theorem untypedRetypeDstRefusal_eq (dst : CSpaceAddr) (st : SystemState) :
 /-- **The refusal `untypedRetypeObject` answers**, read from the checks'
 results in the specification's order, without building the request or
 running the carve: the heap's (`heapOk`), the request's (`admissibleOk`), the
-issuing slot's, the destination's, then `retypeFromUntyped`'s.  Every result
+issuing slot's, the destination's, then the untyped stage's.  Every result
 is a word or a shared constant.  An admitted carve has no refusal, and reads
 `illegalState` here (`untypedRetypeObject_refused` holds only for a refused
 one). -/
@@ -1224,7 +1224,7 @@ First, the kernel heap must hold what the carve makes
 (`CarveRequest.heapAdmitted`; `untypedRegionExhausted` otherwise, seL4's
 `seL4_NotEnoughMemory`).  Then four steps, and every refusal commits nothing:
 
-1. **The carve** is `retypeFromUntyped` at `req.object untypedId childId ut idx` and
+1. **The carve** is the untyped stage (`untypedStageAdmitted`, `untypedStageWrites`) at `req.object untypedId childId ut idx` and
    `req.size` bytes, where `idx` is the index the carve starts from
    (`retypeFreeIndex`: the invoked capability's free index while its slot has a
    derivation child, and 0 otherwise, as seL4's `decodeUntypedInvocation`
@@ -1782,7 +1782,7 @@ theorem untypedRetypeObject_ok_carved
     rw [CarveRequest.scrub_objects]; exact hInv1
   obtain ⟨cn, hCnPre, hCnPost⟩ := cspaceInsertSlot_objects_eq _ _ _ _ hInvZ hIns
   -- The destination CNode existed before the carve, and the child id held
-  -- nothing (`retypeFromUntyped`'s collision guard): they are two keys.
+  -- nothing (the carve's collision guard): they are two keys.
   have hNe : childId ≠ dst.cnode := by
     intro h
     have hFr := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt

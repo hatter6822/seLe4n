@@ -90,7 +90,7 @@ Written as `callerCode := SeLe4n.ThreadId.optCode c`. -/
   rfl
 
 /-- Default Reply: the given id, no caller, no stack links, lock unheld.  Used by
-`retypeFromUntyped` when creating a new Reply object. -/
+the carve (`untypedRetypeObject`) when creating a new Reply object. -/
 def empty (rid : SeLe4n.ReplyId) : Reply := { replyId := rid }
 
 /-- Default instance uses the sentinel id and an empty linkage. -/

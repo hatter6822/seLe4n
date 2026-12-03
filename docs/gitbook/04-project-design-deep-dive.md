@@ -340,10 +340,10 @@ with triple bound (`info.length`, `maxMessageRegisters`, `msgRegs.size`); `.send
 and NI integration. 7 encode functions + 7 round-trip theorems close the layer-2
 decode contract. `extractMessageRegisters_roundtrip` closes the layer-1 extraction
 gap. `dispatchWithCapChecked_layer2_decode_pure` proves decode depends only on `msgRegs`.
-`retypeFromUntyped_preserves_lowEquivalent` completes the last deferred NI proof.
+`untypedStage_preserves_lowEquivalent` completes the last deferred NI proof.
 **Layer 7 (completed, K-G v0.16.7):** Lifecycle NI proof completion.
 `lifecycleRevokeDeleteRetype_preserves_lowEquivalent` completes the deferred
-composed lifecycle NI proof. `NonInterferenceStep` extended to 34 constructors (36 since v0.36.146, with the checked service revoke and query).
+composed lifecycle NI proof. `NonInterferenceStep` extended to 34 constructors (36 since v0.36.146, with the checked service revoke and query; 35 since v0.37.100, the standalone retype step retired into the carve).
 `syscallNI_coverage_witness` confirms all 35 NI constructors are exhaustive. See
 [`AUDIT_v0.15.10_SYSCALL_COMPLETION_WORKSTREAM_PLAN.md`](../dev_history/audits/AUDIT_v0.15.10_SYSCALL_COMPLETION_WORKSTREAM_PLAN.md).
 

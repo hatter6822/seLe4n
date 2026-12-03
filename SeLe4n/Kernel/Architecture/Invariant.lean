@@ -19,7 +19,7 @@ import SeLe4n.Kernel.Capability.Invariant
 import SeLe4n.Kernel.Service.Invariant
 import SeLe4n.Kernel.CrossSubsystem
 import SeLe4n.Kernel.IPC.Invariant.LookupCongruence
--- AK8-A audit remediation: retype preservation needs `retypeFromUntyped`
+-- AK8-A audit remediation: retype preservation needs the carve (`untypedRetypeObject`)
 -- definition + structural field-preservation facts from Lifecycle.
 import SeLe4n.Kernel.Lifecycle.Invariant
 import SeLe4n.Model.MappingRecords
@@ -1584,7 +1584,7 @@ theorem writeRegisterState_preserves_registerDecodeConsistent
 This section closes a gap discovered during the end-to-end Phase AK8 audit:
 `untypedStage_crossSubsystemInvariant_bridge` plumbs
 `hUntypedDisj : untypedRegionsDisjoint st'` as a hypothesis, but no theorem
-**proves** that `retypeFromUntyped` actually preserves the invariant. The
+**proves** that the carve (`untypedRetypeObject`) actually preserves the invariant. The
 theorems below fill that gap with substantive proofs.
 
 **`untypedStage_preserves_untypedRegionsDisjoint_nonUntypedChild`**: the
@@ -1611,11 +1611,11 @@ The `untypedStage_preserves_untypedRegionsDisjoint_nonUntypedChild`
 theorem below covers every carve but a child untyped's
 (`untypedStage_carve_preserves_untypedRegionsDisjoint`). -/
 
-/-- AK8-A (WS-AK / C-M01): `retypeFromUntyped` preserves `untypedRegionsDisjoint`
+/-- AK8-A (WS-AK / C-M01): The carve's untyped stage (`UntypedStage`) preserves `untypedRegionsDisjoint`
 under the primary API dispatch precondition that `newObj.objectType ≠ .untyped`.
 
 **Proof sketch:**
-1. Decompose the `retypeFromUntyped` success via `untypedStage_ok_decompose`
+1. Decompose the carve's success via `untypedStage_ok_decompose`
    into the chain: cspaceLookupSlot, allocate, storeObject (parent update),
    storeObject (child creation).
 2. The state-preservation lemma for `cspaceLookupSlot` gives `stLookup = st`.

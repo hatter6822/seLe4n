@@ -559,7 +559,7 @@ structure Capability where
       names — the byte offset in its region where the next carve through this
       capability starts — meaningful only for an untyped target, as seL4's
       `capFreeIndex`.  The carve reads it and advances it in this capability's
-      own slot (`retypeFromUntyped`); a copy, mint or transfer of an untyped
+      own slot (`untypedRetypeObject`); a copy, mint or transfer of an untyped
       capability hands the source's index to the new capability and sets the
       source's to full (`untypedSourceSetFull`, seL4's `setUntypedCapAsFull`),
       so only the newest one carves.  A plain word, never an `Option`. -/
@@ -4605,7 +4605,7 @@ structure UntypedChild where
 /-- WS-F2: Untyped memory object — the foundational seL4 memory safety mechanism.
 
 Models a contiguous region of physical memory `[regionBase, regionBase + regionSize)`
-from which typed kernel objects are carved via `retypeFromUntyped`.
+from which typed kernel objects are carved by `untypedRetypeObject`.
 
 **WS-ZA ZA5.4 part 13: the free index is not the object's.**  As in seL4, where
 the free pointer is the capability's `capFreeIndex`, the offset of the next carve
@@ -4630,7 +4630,7 @@ structure UntypedObject where
   isDevice : Bool := false
   /-- AN6-C.1 (H-09): parent ObjId for transitive ancestor tracking.
       `none` for top-level (boot-allocated) untypeds; `some parentId` for
-      untypeds carved out by a `retypeFromUntyped` call with `.untyped`
+      untypeds carved out by a carve (`untypedRetypeObject`) with `.untyped`
       target. Enables the transitive `untypedAncestorRegionsDisjoint`
       invariant (AN6-C.4 in `CrossSubsystem.lean`) to walk ancestor
       chains and avoid false-overlap reports for grandparent-grandchild
@@ -4945,7 +4945,7 @@ end UntypedObject
 
     Current state (AN2-landed subset): the subtype is defined and a
     convenience `UntypedObjectValid.empty` smart constructor is provided.
-    Tightening `allocate` / `retypeFromUntyped` entry signatures to take
+    Tightening `allocate` / the carve (`untypedRetypeObject`) entry signatures to take
     `UntypedObjectValid` (instead of a bare `UntypedObject`) is tracked
     as an AN2-continuation cascade — each caller needs to produce the
     `.wellFormed` witness locally, which typically reduces to the

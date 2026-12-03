@@ -3260,7 +3260,7 @@ theorem timerTick_preserves_lowEquivalent
 -- WS-K-F5: Lifecycle NI proofs — completing deferred proof list
 -- ============================================================================
 
-/-- WS-K-F5: `retypeFromUntyped` at non-observable targets preserves
+/-- WS-K-F5: the carve (`untypedRetypeObject`) at non-observable targets preserves
 low-equivalence. The operation decomposes (via `untypedStage_ok_stores`)
 into a read-only `cspaceLookupSlot` followed by three stores — the child's
 record in the untyped, the new child, and (WS-ZA ZA5.4 part 13) the authority

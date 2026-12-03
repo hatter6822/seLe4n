@@ -189,7 +189,7 @@ theorem capTargetsReservedKernelObject_object (oid : SeLe4n.ObjId)
     reserved one, which the one resolution every invoked capability passes
     through refuses (`syscallResolveCap_ok_not_reserved`), the boot refuses in a
     configuration (`cnodeReferencesReservedIdleSlot`), and retype never creates
-    (`retypeFromUntyped`'s node-id refusal). -/
+    (the carve's node-id refusal). -/
 theorem capTargetsReservedKernelObject_irqNode (cap : SeLe4n.Model.Capability) {line : Nat}
     (hLine : line < SeLe4n.InterruptLineSet.capacity)
     (hNames : cap.target = .object (SeLe4n.Model.irqNodeId line) ∨

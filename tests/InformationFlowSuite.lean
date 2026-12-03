@@ -850,7 +850,7 @@ def runInformationFlowChecks : IO Unit := do
   -- finalising loop `cspaceRevokeCdtFinalising`, already on the list.
   -- WS-ZA ZA5.4 part 14: `lifecycleRetypeObject` and
   -- `lifecycleRevokeDeleteRetype` left with the in-place retype; every object
-  -- is carved, through `retypeFromUntyped`, already on the list.
+  -- is carved, through `untypedRetypeObject`, already on the list.
   -- WS-ZA ZA6.9: `schedContextConsumedOnCore` joined, capability-only, and
   -- WS-ZA ZA6.29 `schedContextYieldToOnCore`, capability-only; WS-ZA ZA6.32
   -- the interrupt acknowledge, issue, bind and unbind, capability-only.

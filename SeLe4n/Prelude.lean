@@ -47,7 +47,7 @@ identifiers. Specifically:
 
 **Internal kernel trust**: Operations that derive new identifiers from existing
 (validated) ones are trusted. For example, `storeObject` with an `ObjId` from
-`retypeFromUntyped` inherits the source's validity.
+the carve (`untypedRetypeObject`) inherits the source's validity.
 
 **Hardware deployment contract**: For ARM64 targets, the `isWord64` / `isWord64Dec`
 predicates (defined below at `machineWordMax := 2^64`) must be enforced at every

@@ -4253,7 +4253,7 @@ theorem CarveRequest.object_replacementFresh (untypedId childId : SeLe4n.ObjId)
 /-- **WS-BP BP7.1, every kind since WS-ZA ZA5.4 part 14**: a carve out of an
 untyped preserves the bundle: the child's record rewrites an untyped in place,
 the fresh object — pristine whatever its kind (`CarveRequest.object_replacementFresh`)
-— lands at a key that held nothing (`retypeFromUntyped`'s collision guard), so
+— lands at a key that held nothing (the carve's collision guard), so
 nothing the bundle reads names it (`retypeTargetDetached_of_absent`), and the
 authority's free index is rewritten in its slot, its badge kept. -/
 theorem untypedStage_carve_preserves_ipcInvariantFull

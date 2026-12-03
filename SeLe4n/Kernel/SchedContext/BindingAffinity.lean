@@ -36,7 +36,7 @@ This module states that discipline as an invariant and closes the gap:
 
   The invariant's existence clause is sound against the object lifecycle by
   construction: no deletion primitive exists in the model, and allocation
-  freshness (`retypeFromUntyped`'s occupied-slot guard, AJ2-D/M-09) means a
+  freshness (the carve's occupied-slot guard, AJ2-D/M-09) means a
   SchedContext is never created at an ObjId a stale entry could already name.
 
 * §2 — the queue primitives preserve orphan-freedom: the purge

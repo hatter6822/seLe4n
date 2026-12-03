@@ -49,11 +49,11 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.99` (`lakefile.toml`) |
+| **Package version** | `0.37.100` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 728,649 across 745 Lean files |
-| **Test LoC** | 96,507 across 75 Lean test suites |
-| **Proved declarations** | 27,274 theorem/lemma declarations (zero sorry/axiom) |
+| **Production LoC** | 728,176 across 745 Lean files |
+| **Test LoC** | 96,496 across 75 Lean test suites |
+| **Proved declarations** | 27,269 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
 | **Active workstream** | **WS-BP (the bare-metal boot path)** — SM10.1's content, unblocked at v0.35.203; **BP0 (cross-implementation agreement) landed at v0.36.2** (§6.2.2), and **BP1 (aarch64 Lean object code) at v0.36.2** (§6.2.3), **BP2.1 (the Lean heap)** at v0.36.2 (§6.2.4), **BP2.2 (the kernel's Lean runtime, in Rust)** at v0.36.2 (§6.2.5), **BP2.3/BP2.4 (the library initializer, failing closed)** at v0.36.2 (§6.2.6), **BP2.6 (the boot map built from constants)** at v0.36.2 (§6.2.7), and **BP3 (the RPi5 deployment, which boots, and the proof-layer bundle of the state it installs)** at v0.36.2 (§6.2.8, §8.14.2), and **BP4.1/BP4.2 (the `lean_kernel_main` entry, and the install ordered before the secondaries by a type)** at v0.36.2 (§6.2.9), and **BP4.3/BP4.4 (the firmware's device tree reaching Lean, and the entry booting the deployment on the variant it describes)** at v0.36.2 (§6.2.10), and **BP4.5 (the image's loaded bytes cleaned to the Point of Unification before any thread can fetch)** at v0.36.2 (§6.2.11), and **BP4.6 (the verified board's RAM outside the kernel's extent mapped, and the boot map sealed before any secondary is released)** and **BP4.7 (that RAM handed to the root task as untypeds)** at v0.36.2 (§6.2.12), and **BP5.1 (the kernel image, a bare-metal binary entered at `_start` under `link.ld`)** and **BP5.2 (the Lean kernel linked into it, under `--gc-sections` from the archive lane's roots)** and **BP5.3 (the firmware's boot files, `kernel8.img` and `config.txt`, cut from that image and checked against it)** and **BP5.4 (its size and section map published with every CI run)** at v0.36.2 (§6.2.13), and **BP5.5 (the firmware's EL2 entry dropped to EL1, with the PSCI conduit following the entry level)** at v0.36.2 (§6.2.15), and **BP6 (every PE marks itself ready after its own per-PE runtime handshake and before it unmasks IRQs, and the boot halts unless every declared PE serves the kernel)** at v0.36.2 (§6.2.16), and **BP7.10 (the first gigabyte's RAM read off the firmware's account, and the constant boot map shrunk to the kernel's reserved extent)** at v0.36.3 (§6.2.17), and **BP7.1 slices 1–3 (frame capabilities, the untyped carve that mints them, and the untyped reset that returns their memory)** at v0.36.4, v0.36.5 and v0.36.6, slice 4a (child untypeds and subtree resets) at v0.36.8, the in-place VSpace-root refusal at v0.36.9, and slice 4b's VSpace-root carve at v0.36.10, `.tcbSetSpace` (a thread runs in a carved address space) at v0.36.11, intermediate page tables at v0.36.12, and every configured address space owning a table page at v0.36.13, which completes BP7.1 (§8.10.2a); BP7.2's user window and 16-bit hardware ASIDs at v0.36.14 and its physical-write ledger and translation install at v0.36.15; BP7.3–BP7.9 at v0.36.16–v0.36.22 (the whole trap frame saved, per-core restore staging, unblock-frame delivery, the live context restore, the delivered declassified badge, overflow message registers, lazily switched FP/SIMD state); and BP7.11 (the boot starts both initial threads, one per domain) at v0.36.23, which completes BP7; BP8.1's first slice (the image built for QEMU's `virt` — its device map from `src/board.rs`, its link script derived from `link.ld`, an arm64 Image header on `_start` — booted there at EL1 and at EL2 by `scripts/test_qemu.sh`) at v0.36.24, and its second (the Lean `virt` binding `SeLe4n/Platform/QemuVirt/` — its board check the RPi5 bridge's own coverage predicates, the RPi5 deployment's layout on it with every boot gate decided, and its own boot entry `lean_kernel_main_qemu_virt`, held by the boot-entry contract's table to its own approved call) at v0.36.25, and its third (the Lean-linked image booted by `scripts/test_qemu.sh --lean-kernel` on four PEs at EL1 and EL2 to every core's first idle dispatch, on every PR — §6.2.18) at v0.36.26, completing BP8.1, and BP8.2 (the four-PE bring-up gate, executed on every PR — §6.2.18) at v0.36.27. **WS-RR (SMP release readiness)** is complete (v0.34.26 → v0.35.203, RR0–RR8). SM10 (release closure → v1.0.0) follows WS-BP. See [`REGISTERED_DEBT.md`](../REGISTERED_DEBT.md) |
@@ -5284,7 +5284,7 @@ hardware requires word-aligned access for register-width loads/stores:
 
 ### 8.4 Carve Alignment
 
-`retypeFromUntyped` places every carve on its own boundary by rounding the
+The carve (`untypedRetypeObject`) places every carve on its own boundary by rounding the
 free index up to it, as seL4's `decodeUntypedInvocation` does with
 `alignUp(freeRef, objectSize)`; a misaligned free index is skipped over, never
 refused (`v0.36.125`).
@@ -5302,8 +5302,8 @@ refused (`v0.36.125`).
   the capacity check is made at it and the free index advances past it.
 - **Theorems**: `carveBaseAligned_alignedCarveIndex` (the rounded index is on
   the boundary), `le_alignedCarveIndex` (it never moves backwards),
-  `retypeFromUntyped_ok_aligned`, `retypeFromUntyped_ok_pageAligned` and
-  `retypeFromUntyped_ok_sizeAligned` (every carve that succeeds is on its
+  `untypedStage_ok_aligned`, `untypedStage_ok_pageAligned` and
+  `untypedStage_ok_sizeAligned` (every carve that succeeds is on its
   boundary).
 - **Error code 37 is retired**: the `allocationMisaligned` variant the carve
   returned before is deleted, and its discriminant is reserved
@@ -5404,7 +5404,7 @@ final delete), and is zeroed when it is carved again:
   range of physical memory addresses.  Its compiled form
   (`zeroMemoryRangeImpl`, equal by `zeroMemoryRange_eq_impl`) returns the
   machine state unchanged when every byte of the range already reads zero.
-- **`objectIdInAddressSpace`** (`ScrubAndUntyped.lean`): `retypeFromUntyped`
+- **`objectIdInAddressSpace`** (`ScrubAndUntyped.lean`): the carve's untyped stage
   refuses a child identifier whose extent at the largest kind (a page) ends
   past `2 ^ physicalAddressWidth`, with `addressOutOfBounds`
   (`objectIdInAddressSpace_extent`).
@@ -5429,7 +5429,7 @@ carries every right but `.retype` (`CarveRequest.capability_eq`).  Theorems:
 `untypedRetypeObject_ok_carved`, `untypedRetypeObject_ok_kernelCapability`,
 `untypedRetypeObject_ok_tcb_notQueued`, `untypedRetypeObject_ok_notification`,
 `untypedRetypeObject_ok_reply`, `untypedRetypeObject_ok_schedContext`,
-`retypeFromUntyped_carve_preserves_untypedRegionsDisjoint`.  Witnesses:
+`untypedStage_carve_preserves_untypedRegionsDisjoint`.  Witnesses:
 `tests/SyscallDispatchSuite.lean` SD-061 (`sd061_every_kind_is_carved`),
 `tests/ModelIntegritySuite.lean`, `tests/OperationChainSuite.lean`
 (`chain29SyscallCarve`).  The QEMU exerciser scenarios for the kernel kinds
@@ -5439,13 +5439,13 @@ is finalised); the untyped-reset plan schedules them there.
 **The carve keeps the capability bundle** (`v0.36.128`).  All eight conjuncts
 of `capabilityInvariantBundle` hold after a carve
 (`untypedRetypeObject_preserves_capabilityInvariantBundle`,
-`Capability/Invariant/Preservation/Carve.lean`).  `retypeFromUntyped` rewrites
+`Capability/Invariant/Preservation/Carve.lean`).  The carve's untyped stage rewrites
 the untyped's record in kind, stores the object at an id that held nothing —
 every carved object holds no capability and no derivation link
 (`CarveRequest.object_slotCap`, `CarveRequest.object_linkAt`), so no slot,
 link or tree node moves (`storeObject_absent_preserves_capabilityBundleOffLinks`)
 — and advances the invoked capability's free index in its occupied slot
-(`retypeFromUntyped_preserves_capabilityInvariantBundle`).  The install of the
+(`untypedStage_preserves_capabilityInvariantBundle`).  The install of the
 new capability into the empty destination and its edge under the invoked slot
 (`cdtAddChild src dst .retype`) are a copy's.  A carved CNode resolves its radix
 bits and no more than `maxCSpaceDepth`: a CNode request carries that bound as
@@ -5524,9 +5524,9 @@ child, as seL4's `ensureNoChildren`, and setting it full
 bundle.  A free-index write takes the premise that the slot has no strict
 descendant naming its untyped (`setCapFreeIndex_preserves_capabilityInvariantBundle`).
 The carve keeps every fact: its authority was not full, so nothing below it
-names the untyped (`retypeFromUntyped_authority_leaf`); the new capability's
+names the untyped (`untypedStage_authority_leaf`); the new capability's
 object is recorded by the authority's untyped alone and lies below every
-capability to an untyped it is carved from (`retypeFromUntyped_fresh_child`);
+capability to an untyped it is carved from (`untypedStage_fresh_child`);
 and a carved untyped records no child (`CarveRequest.object_untyped_children`).
 A thread space copy's source names a CNode or a VSpace root, never an untyped.
 The boot establishes them: the configuration names each boot untyped from one
@@ -6335,7 +6335,7 @@ admission (`untypedRetypeWindowRefusal_none_frame`,
 derivation tree's shape (`CapTreeShape`: every child an untyped records is in
 the store) in their place (`windowObjId_admissible`).  It keeps its
 address-space check (`retypeWindowAddressRefusal`); each carve keeps its own
-collision checks until part 4 removes them
+collision checks until part 5 removes them
 (`docs/planning/SEL4_ABI_FIDELITY_PLAN.md`).
 
 Since `v0.37.99` (SX53.1 part 3) no global count refuses a carve: a range
@@ -6352,6 +6352,16 @@ placed ranges (`bootFromPlatformCheckedStartedFor_idPoolsCounted`): each
 range's free ids and the objects inside it fit the range, and every object
 outside every range is an idle thread, an interrupt node or the boot VSpace
 root, for which the placement check's sum leaves room.
+
+Since `v0.37.100` (SX53.1 part 4) no transition takes a caller's object id.
+`retypeFromUntyped` is retired; its checks and its three writes are the
+carve's untyped stage (`untypedStageAdmitted`, `untypedStageWrites`), and
+`untypedRetypeObject` is one admission check (`untypedRetypeAdmittedAt`)
+followed by the writes (`untypedRetypePerformAt`) or the refusal
+(`untypedRetypeRefusalWith`).  The stage's theorems are stated over the
+`UntypedStage` relation, its admission and writes over one step.  The
+non-interference composition has no step of its own for the stage: the
+carve's projection is the window's (`untypedRetypeWindow_preserves_projection`).
 
 Every word the retype reads is read as a word (`windowWordOf`, a `wordLtNat`
 test before any `Nat`): the offset and the count, so a word at or above `2^63`
@@ -7763,7 +7773,7 @@ seL4's memory-as-authority kind: `FrameObject` (`base : PAddr`, `isDevice`,
   reset, below), as in seL4.
 - **The untyped carve** (`v0.36.5`, `.untypedRetype`, syscall 36): the one
   source of frames.  `untypedRetypeObject` (at `.frame`) carves the next page of an untyped
-  the caller holds `.retype` on — `retypeFromUntyped` at
+  the caller holds `.retype` on — its untyped stage (`UntypedStage`) at
   `untypedNextFrame ut idx` (the base is the untyped's own region base plus
   the invoked capability's free index `idx`, so the frame lies inside the
   untyped's memory and is
@@ -7773,7 +7783,7 @@ seL4's memory-as-authority kind: `FrameObject` (`base : PAddr`, `isDevice`,
   read/write/grant frame capability in an empty slot of a CNode the caller
   holds `.write` on, and records a `.retype` derivation edge from the
   untyped's slot, so revoking the untyped reaches the frame capability.
-  `retypeFromUntyped` admits a device untyped for memory-backed kinds only.
+  The carve admits a device untyped for memory-backed kinds only.
   The arm preserves `ipcInvariantFull`
   (`untypedRetypeObject_preserves_ipcInvariantFull`) and declares a
   seven-member lock footprint (`lockSet_untypedRetype`: the new object's key
@@ -7848,14 +7858,14 @@ seL4's memory-as-authority kind: `FrameObject` (`base : PAddr`, `isDevice`,
   list still records a carved object is not carved from 0 over it.  The
   decision is one read of the slot's first-child word and one of the untyped's
   child list, made with the carve's other checks before any write
-  (`retypeFromUntypedAdmitted`, `untypedRetypeObject_of_admitted`).  Through a
+  (`untypedStageAdmitted`, `untypedRetypeObject_of_admitted`).  Through a
   childless capability the carve is therefore the reset's rewind followed by
   the carve.  The carve's theorems are stated over that index
-  (`retypeFromUntyped_ok_decompose`, `retypeFromUntyped_ok_resetAdmitted`,
-  `retypeFreeIndex_cases`); `retypeFromUntyped_preserves_untypedMemoryInvariant`
+  (`untypedStage_ok_decompose`, `untypedStage_ok_resetAdmitted`,
+  `retypeFreeIndex_cases`); `untypedStage_preserves_untypedMemoryInvariant`
   reads the derivation tree's shape for the reset case
   (`untypedOthersFull_of_childless`, shared with the reset), and the capability
-  bundle's preservation reads `retypeFromUntyped_authority_noUntypedBelow`.
+  bundle's preservation reads `untypedStage_authority_noUntypedBelow`.
 - **A frame capability owns the mapping it made** (`v0.36.7`, closing the
   divergence slice 3 registered: a revoked frame capability's mapping used to
   persist until the reset).  `Capability.mapping : Option FrameMapping` is
@@ -8204,8 +8214,8 @@ seL4's memory-as-authority kind: `FrameObject` (`base : PAddr`, `isDevice`,
   capability to the context.  `PerCoreNonInterferenceStep` takes every
   `KernelOperation` lift and one constructor per scheduler step
   (`perCoreNonInterferenceStep_sound`), and `niStepCoverage_perCore_count`
-  counts 50 distinct theorems over `PerCoreOperation` (36 kernel operations,
-  14 scheduler steps).  Because release cores are projected, the affinity
+  counts 50 distinct theorems over `PerCoreOperation` (35 kernel operations,
+  15 scheduler steps).  Because release cores are projected, the affinity
   change's and the reply cancellation's replenishment migrations take the
   migrated context hidden (`setThreadCpuAffinityWithMigration_preserves_projection`,
   `cancelledDonationContextHigh`, `cancelledDonationContextHigh_of_replyHeadHidden`).
@@ -12277,7 +12287,7 @@ upper bits exist. `AccessRightSet.ofNat` masks inputs to the valid 5-bit range.
 
 ### 11.2 Information Flow and Non-Interference Boundary
 The kernel's non-interference (NI) guarantees cover all kernel-primitive
-transitions via 36 `NonInterferenceStep` constructors in
+transitions via 35 `NonInterferenceStep` constructors in
 `SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean`. These include IPC
 (with SchedContext donation and priority inheritance protocol propagation),
 scheduling (including domain rotation via `ComposedNonInterferenceStep`),
