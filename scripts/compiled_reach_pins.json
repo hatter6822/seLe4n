@@ -2071,6 +2071,7 @@
   "SeLe4n.Model.drawableObjIds",
   "SeLe4n.Model.drawnObjId?",
   "SeLe4n.Model.freezeMap_empty._auto_3",
+  "SeLe4n.Model.idPoolsFreeCount",
   "SeLe4n.Model.instBEqFault",
   "SeLe4n.Model.instBEqICacheLine",
   "SeLe4n.Model.instBEqTlbEntry",
