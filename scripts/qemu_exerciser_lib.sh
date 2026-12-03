@@ -1028,10 +1028,10 @@ for driver in drivers:
             "window-three-delete-0", "window-three-delete-1", "window-three-delete-2",
             "untyped-retype-window-full",
             # WS-SX SX6.3/SX6.6: argument words at or above 2^63 read on the
-            # word -- a retype's object id, an interrupt line, a page table's
-            # address and an IPC buffer's address -- each refused as seL4
-            # refuses it; the page table carved for the address and deleted.
-            "untyped-retype-wide-child-id", "irq-control-get-wide-line",
+            # word -- an interrupt line, a page table's address and an IPC
+            # buffer's address -- each refused as seL4 refuses it; the page
+            # table carved for the address and deleted.
+            "irq-control-get-wide-line",
             "untyped-retype-wide-table", "page-table-map-wide-vaddr",
             "wide-table-delete",
             "tcb-set-ipc-buffer-wide-unaligned",

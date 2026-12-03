@@ -66,7 +66,10 @@ thread, and could learn whether an id was occupied.
   case is removed with the word. A read-only Lean seam
   (`lean_retyped_object_id`) answers the id the kernel gave a carved object;
   the heap exerciser logs it, so the carve-retirement gate compares real ids
-  across its first and steady-state runs. The exerciser's upper-domain carves
+  across its first and steady-state runs. The read is the exerciser's own, so
+  the owned-CNode window takes its cells out of its reading (each read
+  allocates and frees the same cells, or the window fails), and the gate's
+  scenario set drops the removed wide child-id case. The exerciser's upper-domain carves
   (the declassification notification, the bound scenario's thread, the
   after-reply flow's endpoint) retype from the upper-domain untyped again.
   `boot_untypeds_are_labelled` (`tests/Ak9PlatformSuite.lean`) checks both
