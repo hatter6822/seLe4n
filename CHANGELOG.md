@@ -39,7 +39,9 @@ word changes.
   checks that no `def retypeFromUntyped` exists. The compiled-reach pins drop
   the retired variant: `cspaceDstRefusal`, reached only through the retired
   operation's census arm, is pinned as unreached. The kernel-image survivors
-  drop `retypeFromUntyped`.
+  drop `retypeFromUntyped` and, on both boards, now list the inline
+  `untypedRetypeRefusalCode`, which the linked image keeps as its own
+  symbol.
 - **Plan.** The later parts are renumbered.
   - Part 5 removes the per-carve collision checks and the two error words. 24
     and 25 become retired holes in `retiredDiscriminants`, and no other word
