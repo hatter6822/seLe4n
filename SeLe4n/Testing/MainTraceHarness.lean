@@ -834,20 +834,39 @@ private def runIpcMessageBoundsTrace (counter : IO.Ref Nat) (st1 : SystemState) 
 -- WS-F2: Untyped memory model trace scenarios
 -- ============================================================================
 
-/-- WS-F2 test: the untyped carve (`untypedRetypeObject`): success, free-index
-advance in the authority capability (WS-ZA ZA5.4), region-exhausted error,
-type-mismatch error, device restriction error.  WS-ZA ZA5.4 part 41: the
-success path runs the live carve (`untypedRetypeObject`), which records each
-carved capability as a derivation child of the authority's; a second carve
-through a capability with no child would reset it and, with a carved object
-still recorded, be refused. -/
-private def runUntypedMemoryTrace (counter : IO.Ref Nat) (st1 : SystemState) : IO Unit := do
+/-- **The trace's id range** (WS-SX SX53.1, D87): one range `[0, 64)`, which
+holds every fixture object's id, its free ids those no object holds, drawn
+lowest first (`bootIdPools`, the boot's own construction).  A carve in the
+trace names no object id: the kernel draws it from this range. -/
+private def withTraceIdRange (st : SystemState) : SystemState :=
+  { st with idPools := SeLe4n.Platform.Boot.bootIdPools [(0, 64)] st }
+
+/-- **One object carved through the retype's own transition**: seL4's
+`seL4_Untyped_Retype` with a count of one (`untypedRetypeWindow`), the id the
+kernel's, read back from the capability the carve stores at `dst`. -/
+private def carveOne (src dst : SeLe4n.Kernel.CSpaceAddr) (req : SeLe4n.Kernel.CarveRequest)
+    (st : SystemState) : Except KernelError (SeLe4n.ObjId × SystemState) :=
+  match SeLe4n.Kernel.untypedRetypeWindow src dst req 1 st with
+  | .error e => .error e
+  | .ok ((), st') =>
+      match SystemState.lookupSlotCap st' dst with
+      | some { target := .object id, .. } => .ok (id, st')
+      | _ => .error .objectNotFound
+
+/-- WS-F2 test: the untyped carve through the retype's own transition
+(`untypedRetypeWindow`, one object, its id drawn from the untyped's range):
+success, free-index advance in the authority capability (WS-ZA ZA5.4),
+region-exhausted error, type-mismatch error, device restriction error.  WS-ZA
+ZA5.4 part 41: the carve records each carved capability as a derivation child
+of the authority's; a second carve through a capability with no child would
+reset it and, with a carved object still recorded, be refused. -/
+private def runUntypedMemoryTrace (counter : IO.Ref Nat) (st0 : SystemState) : IO Unit := do
+  let st1 := withTraceIdRange st0
   -- F2-01: Successful retype from untyped — carve a new endpoint from the untyped region
-  let childEp : SeLe4n.ObjId := ⟨50⟩
   let carveDst (n : Nat) : SeLe4n.Kernel.CSpaceAddr := { cnode := ⟨10⟩, slot := SeLe4n.Slot.ofNat n }
-  match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot childEp (carveDst 1) .endpoint st1 with
+  match carveOne untypedAuthSlot (carveDst 1) .endpoint st1 with
   | .error err => IO.println s!"[UMT-001] retype-from-untyped success path error: {reprStr err}"
-  | .ok (_, stRetyped) =>
+  | .ok (childEp, stRetyped) =>
       IO.println s!"[UMT-002] retype-from-untyped success object kind: {reprStr <| stRetyped.getObjectType? childEp}"
       -- Check the authority capability's free index advanced
       match stRetyped.getUntyped? demoUntyped, stRetyped.lookupSlotCap untypedAuthSlot with
@@ -858,8 +877,7 @@ private def runUntypedMemoryTrace (counter : IO.Ref Nat) (st1 : SystemState) : I
       -- F2-02: Retype a second object from the same untyped.  WS-ZA ZA5.4
       -- part 14: a second endpoint, since a kernel object is carved on a
       -- multiple of its own size and the free index now sits at 16.
-      let childEp2 : SeLe4n.ObjId := ⟨51⟩
-      match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot childEp2 (carveDst 2) .endpoint stRetyped with
+      match carveOne untypedAuthSlot (carveDst 2) .endpoint stRetyped with
       | .error err => IO.println s!"[UMT-006] retype-from-untyped second alloc error: {reprStr err}"
       | .ok (_, stRetyped2) =>
           match stRetyped2.lookupSlotCap untypedAuthSlot with
@@ -867,32 +885,32 @@ private def runUntypedMemoryTrace (counter : IO.Ref Nat) (st1 : SystemState) : I
               IO.println s!"[UMT-007] untyped free index after second retype: {cap2.freeIndex}"
           | none => IO.println "[UMT-008] untyped object missing after second retype"
   -- T7-B: Post-mutation invariant check after double retype from untyped
-  match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot ⟨50⟩ (carveDst 1) .endpoint st1 with
+  match carveOne untypedAuthSlot (carveDst 1) .endpoint st1 with
   | .ok (_, stRet1) =>
-    match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot ⟨51⟩ (carveDst 2) .endpoint stRet1 with
+    match carveOne untypedAuthSlot (carveDst 2) .endpoint stRet1 with
     | .ok (_, stRet2) => checkInvariants counter "post-untyped-double-retype-mutated" stRet2
     | .error _ => pure ()
   | .error _ => pure ()
   checkInvariants counter "post-untyped-retype-success-path" st1
   -- F2-03: Type mismatch — carve through a capability to a TCB (not an untyped)
-  match SeLe4n.Kernel.untypedRetypeObject lifecycleAuthSlot ⟨50⟩ (carveDst 3) .endpoint st1 with
+  match carveOne lifecycleAuthSlot (carveDst 3) .endpoint st1 with
   | .error err => IO.println s!"[UMT-009] retype-from-untyped type-mismatch branch: {reprStr err}"
   | .ok _ => IO.println "[UMT-010] unexpected retype-from-untyped success on non-untyped object"
   -- F2-04: Region exhausted — try to allocate more than available.  WS-ZA
   -- ZA5.4 part 14: a size the region base is aligned to, so the refusal is the
   -- region's and not the alignment's.
-  match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot ⟨52⟩ (carveDst 3) (.untyped 15) st1 with
+  match carveOne untypedAuthSlot (carveDst 3) (.untyped 15) st1 with
   | .error err => IO.println s!"[UMT-011] retype-from-untyped region-exhausted branch: {reprStr err}"
   | .ok _ => IO.println "[UMT-012] unexpected retype-from-untyped success with oversized allocation"
   -- F2-05: Object not found — carve through a slot of a CNode that does not exist
-  match SeLe4n.Kernel.untypedRetypeObject { cnode := ⟨999⟩, slot := SeLe4n.Slot.ofNat 0 } ⟨50⟩
-      (carveDst 3) .endpoint st1 with
+  match carveOne { cnode := ⟨999⟩, slot := SeLe4n.Slot.ofNat 0 } (carveDst 3) .endpoint st1 with
   | .error err => IO.println s!"[UMT-013] retype-from-untyped not-found branch: {reprStr err}"
   | .ok _ => IO.println "[UMT-014] unexpected retype-from-untyped success on missing object"
   -- F2-06: Device restriction — create a device untyped and try to carve an endpoint from it
   let deviceUntypedId : SeLe4n.ObjId := ⟨41⟩
-  let stDevice : SystemState :=
-    st1.withObjectStored deviceUntypedId (.untyped {
+  -- The range is seeded after the device untyped is stored, so its id is not free.
+  let stDevice : SystemState := withTraceIdRange <|
+    st0.withObjectStored deviceUntypedId (.untyped {
           regionBase := (SeLe4n.PAddr.ofNat 0x200000), regionSize := 8192,
           children := [], isDevice := true })
         -- WS-RR RR8.16 (`v0.35.201`): eight addressable slots — this variant
@@ -903,11 +921,11 @@ private def runUntypedMemoryTrace (counter : IO.Ref Nat) (st1 : SystemState) : I
             (SeLe4n.Slot.ofNat 6, { target := .object demoUntyped, rights := AccessRightSet.ofList [.read, .write, .retype] }),
             (SeLe4n.Slot.ofNat 7, { target := .object deviceUntypedId, rights := AccessRightSet.ofList [.read, .write, .retype] }) ])))
   let devAuthSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := ⟨10⟩, slot := SeLe4n.Slot.ofNat 7 }
-  match SeLe4n.Kernel.untypedRetypeObject devAuthSlot ⟨53⟩ (carveDst 1) .endpoint stDevice with
+  match carveOne devAuthSlot (carveDst 1) .endpoint stDevice with
   | .error err => IO.println s!"[UMT-015] retype-from-untyped device-restriction branch: {reprStr err}"
   | .ok _ => IO.println "[UMT-016] unexpected retype-from-untyped success on device untyped"
   -- F2-08: Alloc size too small — a child untyped of 2^10 bytes (needs a page)
-  match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot ⟨55⟩ (carveDst 3) (.untyped 10) st1 with
+  match carveOne untypedAuthSlot (carveDst 3) (.untyped 10) st1 with
   | .error err => IO.println s!"[UMT-019] retype-from-untyped alloc-size-too-small branch: {reprStr err}"
   | .ok _ => IO.println "[UMT-020] unexpected retype-from-untyped success with undersized allocation"
   checkInvariants counter "post-untyped-retype-guards" st1
@@ -1152,7 +1170,8 @@ private def runSyscallGateTrace (counter : IO.Ref Nat) (st1 : SystemState) : IO 
   | .ok _ => IO.println "[SGT-007] H15e syscall gate send (missing cap): unexpected ok"
   | .error e => IO.println s!"[SGT-008] H15e syscall gate send (missing cap): {reprStr e}"
   -- Case 5: a carve through the gate — the capability in slot 2 names the demo
-  -- untyped, and an endpoint is carved from it into slot 3.  The gate asks no
+  -- untyped, and an endpoint is carved from it into slot 3, its id the kernel's
+  -- (`untypedRetypeWindow`, the trace's id range).  The gate asks no
   -- right of it (`syscallRequiredRight .untypedRetype = none`, as seL4).
   let retypeGate : SeLe4n.Kernel.SyscallGate := {
     callerId := callerId, cspaceRootCap := some (cnodeCapOf cnodeId 0 60),
@@ -1162,8 +1181,8 @@ private def runSyscallGateTrace (counter : IO.Ref Nat) (st1 : SystemState) : IO 
   let dstSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := cnodeId, slot := SeLe4n.Slot.ofNat 3 }
   match SeLe4n.Kernel.syscallInvokeTyped .untypedRetype { retypeGate with requiredRight := some .retype } none
       (fun cap => match cap.target with
-        | .object _ => SeLe4n.Kernel.untypedRetypeObject authSlot ⟨60⟩ dstSlot .endpoint
-        | _ => fun _ => .error (.invalidCapability 0)) stLocal with
+        | .object _ => SeLe4n.Kernel.untypedRetypeWindow authSlot dstSlot .endpoint 1
+        | _ => fun _ => .error (.invalidCapability 0)) (withTraceIdRange stLocal) with
   | .ok _ => IO.println "[SGT-009] H15e syscall gate retype: ok"
   | .error e => IO.println s!"[SGT-010] H15e syscall gate retype: {reprStr e}"
   checkInvariants counter "post-syscall-gate-cap-checks" st1
@@ -1445,9 +1464,9 @@ private def runSyscallDispatchTrace (counter : IO.Ref Nat) (st1 : SystemState) :
   -- words are seL4's six (type, size, node index, node depth, node offset,
   -- object count): a notification (tag 2, size 0), carved from the demo
   -- untyped (slot 6 of CNode 10) into the root CNode's empty slot 3 (the
-  -- window's offset).  The decode names no object id; the carve below is the
-  -- single-object operation, given object 602 directly.
-  let ksdCarveChild : SeLe4n.ObjId := ⟨602⟩
+  -- window's offset).  The decode names no object id, and neither does the
+  -- carve: the retype's own transition (`untypedRetypeWindow`) draws it from
+  -- the trace's id range.
   let carveDecoded : SyscallDecodeResult := {
     capAddr := SeLe4n.CPtr.ofNat 6
     msgInfo := { length := 6, extraCaps := 1, label := 0 }
@@ -1461,10 +1480,10 @@ private def runSyscallDispatchTrace (counter : IO.Ref Nat) (st1 : SystemState) :
       | .error e => IO.println s!"[KSD-004] untypedRetype request error: {reprStr e}"
       | .ok req =>
           let dst : SeLe4n.Kernel.CSpaceAddr := { cnode := ⟨10⟩, slot := SeLe4n.Slot.ofNat carveArgs.nodeOffset }
-          match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot ksdCarveChild dst req st1 with
+          match carveOne untypedAuthSlot dst req (withTraceIdRange st1) with
           | .error e => IO.println s!"[KSD-004] untypedRetype carve error: {reprStr e}"
-          | .ok (_, stCarved) =>
-            let objKind := stCarved.getObjectType? ksdCarveChild
+          | .ok (child, stCarved) =>
+            let objKind := stCarved.getObjectType? child
             IO.println s!"[KSD-004] untyped carve via decoded regs new type: {reprStr objKind}"
 
   -- KSD-005: VSpace map via decoded registers — success path.

@@ -1,3 +1,36 @@
+## v0.37.104 — The main trace carves through the retype's transition, naming no child id (WS-SX SX53.1, part 8)
+
+The eighth and last part of SX53.1 (D82, D87): the fixtures, the pins and the
+image re-pin. No kernel transition, theorem or ABI word changes.
+
+- **The main trace.** Every carve in `SeLe4n/Testing/MainTraceHarness.lean`
+  called the single-object primitive `untypedRetypeObject` with an object id
+  the trace chose (50 to 55, 60 and 602). Each now runs the retype's own
+  transition, `untypedRetypeWindow` with a count of one (`carveOne`), and
+  reads the carved id back from the capability the carve stores. The ids are
+  drawn from the trace's id range (`withTraceIdRange`: `[0, 64)`, built by the
+  boot's own `bootIdPools`). This covers the untyped-memory scenarios
+  (UMT-001 to UMT-020), the syscall gate's carve (SGT-009) and the
+  decoded-register carve (KSD-004). The device scenario seeds its range after
+  storing the device untyped, so the untyped's id is not free.
+- **Fixtures.** The trace's output is unchanged, so `main_trace_smoke.expected`
+  and its checksum stay as they are. The scenario registry's UMT-003, UMT-007
+  and KSD-004 descriptions are brought up to the trace's lines (the free
+  index, not the retired watermark; the carve, not the retired in-place
+  retype).
+- **Gates.** Tier 3 anchors `carveOne` on `untypedRetypeWindow` and the
+  trace's range on `bootIdPools`, and refuses `untypedRetypeObject` anywhere
+  in the trace harness's code. The decode suites already decode seL4's six
+  words and refuse five, and the existing negative check already keeps a
+  child-id word out of the decode and the Rust arguments.
+- **Image pins.** `kernel_image_survivors.json` and `compiled_reach_pins.json`
+  were re-pinned as parts 4 to 7 landed. Both are checked against the RPi5 and
+  QEMU `virt` images at this head, with no change.
+- **Housekeeping.** The staged-module allowlist's note on
+  `RetypeNonInterference` no longer says the child ids are a premise.
+- **Plan.** SX53.1 is complete; SX53.2 (ASID pools, D84) is next.
+- **Deleted theorems (D76).** None.
+
 ## v0.37.103 — The retype's projection without a child-id premise; free ids in the view (WS-SX SX53.1, part 7)
 
 The seventh part of SX53.1 (D82, D87). The projection now shows each observable
