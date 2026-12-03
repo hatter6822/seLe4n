@@ -1129,6 +1129,12 @@
   "SeLe4n.Kernel._aux_SeLe4n_Kernel_IPC_Invariant_RunQueueAgreement_Ipc___macroRules_SeLe4n_Kernel_tacticRun_queue_stage_step_5",
   "SeLe4n.Kernel._aux_SeLe4n_Kernel_IPC_Operations_Endpoint___macroRules_SeLe4n_Kernel_ntfnLinksBack_1",
   "SeLe4n.Kernel._aux_SeLe4n_Kernel_IPC_Operations_Endpoint___macroRules_SeLe4n_Kernel_ntfnLinksFwd_1",
+  "SeLe4n.Kernel._aux_SeLe4n_Kernel_InformationFlow_Invariant_Helpers___macroRules_SeLe4n_Kernel_tacticFree_ids_pools_1",
+  "SeLe4n.Kernel._aux_SeLe4n_Kernel_InformationFlow_Projection___macroRules_SeLe4n_Kernel_tacticFree_ids_close_1",
+  "SeLe4n.Kernel._aux_SeLe4n_Kernel_InformationFlow_Projection___macroRules_SeLe4n_Kernel_tacticFree_ids_pools_1",
+  "SeLe4n.Kernel._aux_SeLe4n_Kernel_InformationFlow_Projection___macroRules_SeLe4n_Kernel_tacticFree_ids_pools_2",
+  "SeLe4n.Kernel._aux_SeLe4n_Kernel_InformationFlow_Projection___macroRules_SeLe4n_Kernel_tacticFree_ids_pools_3",
+  "SeLe4n.Kernel._aux_SeLe4n_Kernel_InformationFlow_Projection___macroRules_SeLe4n_Kernel_tacticFree_ids_pools_4",
   "SeLe4n.Kernel.allocationBasePageAligned",
   "SeLe4n.Kernel.answerReadsOf",
   "SeLe4n.Kernel.applyCallDonationOnCoreLockSet",
@@ -1503,6 +1509,8 @@
   "SeLe4n.Kernel.storeTcbPendingMessage",
   "SeLe4n.Kernel.sweptAndRestored",
   "SeLe4n.Kernel.syscallNamesReply",
+  "SeLe4n.Kernel.tacticFree_ids_close",
+  "SeLe4n.Kernel.tacticFree_ids_pools",
   "SeLe4n.Kernel.tacticRun_queue_blocked",
   "SeLe4n.Kernel.tacticRun_queue_current_nowhere",
   "SeLe4n.Kernel.tacticRun_queue_current_nowhere_step",
@@ -5924,6 +5932,10 @@
   },
   {
    "constant": "SeLe4n.Kernel.projectDomainSchedule",
+   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Kernel.projectFreeIds",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
