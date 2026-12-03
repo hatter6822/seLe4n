@@ -146,7 +146,7 @@ def noninterferenceTheorems : List Name := [
   ``SeLe4n.Kernel.retireFinalisedObject_preserves_projection,
   ``SeLe4n.Kernel.returnDonationToCancelledCaller_preserves_projection,
   ``SeLe4n.Kernel.returnUnheldSchedContext_preserves_projection,
-  ``SeLe4n.Kernel.retypeFromUntyped_preserves_lowEquivalent,
+  ``SeLe4n.Kernel.untypedStage_preserves_lowEquivalent,
   ``SeLe4n.Kernel.revertPIP_preserves_projection,
   ``SeLe4n.Kernel.rewriteObject_lowEquivalent_pair,
   ``SeLe4n.Kernel.runEnqueueOnCore_lowEquivalent_pair,
@@ -533,8 +533,8 @@ def authorityTheorems : List Name := [
   ``SeLe4n.Kernel.lifecycleAuthorityMonotonicity_holds,
   ``SeLe4n.Kernel.mintDerivedCap_rights_attenuated_with_badge_override,
   ``SeLe4n.Kernel.queueOwnership_respected_by_tcbSetSpace,
-  ``SeLe4n.Kernel.retypeFromUntyped_authority_untyped,
-  ``SeLe4n.Kernel.retypeFromUntyped_lookupSlotCap_authority,
+  ``SeLe4n.Kernel.untypedStage_authority_untyped,
+  ``SeLe4n.Kernel.untypedStage_lookupSlotCap_authority,
   ``SeLe4n.Kernel.syscallLookupCap_illegalAuthority_of_resolved,
   ``SeLe4n.Kernel.endpointReplyCrossCoreDispatch_preserves_capabilityInvariantBundle]
 

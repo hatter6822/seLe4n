@@ -22,8 +22,8 @@ through retype and scrub.
 
 **Substantive preservation theorems** (high assurance — prove invariant preservation
 over *changed* state after a *successful* operation):
-- `retypeFromUntyped_preserves_lifecycleInvariantBundle`
-- `retypeFromUntyped_preserves_untypedMemoryInvariant`
+- `untypedStage_preserves_lifecycleInvariantBundle`
+- `untypedStage_preserves_untypedMemoryInvariant`
 
 ## `v0.35.78`: the capability-reference family is retired
 
@@ -195,7 +195,7 @@ theorem storeObject_preserves_objectTypes_invExt {st st' : SystemState} {id : Se
 
 /-- WS-F2: `retypeFromUntyped` preserves lifecycle metadata consistency.
 Both `storeObject` calls and the free-index write maintain metadata. -/
-theorem retypeFromUntyped_preserves_objectTypeMetadataConsistent
+theorem untypedStage_preserves_objectTypeMetadataConsistent
     (st st' : SystemState)
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
@@ -204,9 +204,9 @@ theorem retypeFromUntyped_preserves_objectTypeMetadataConsistent
     (hMeta : SystemState.objectTypeMetadataConsistent st)
     (hObjInv : st.objects.invExt)
     (hObjTypesInv : st.lifecycle.objectTypes.invExt)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     SystemState.objectTypeMetadataConsistent st' := by
-  rcases retypeFromUntyped_ok_decompose st st' authority untypedId childId newObj allocSize hStep with
+  rcases untypedStage_ok_decompose st st' authority untypedId childId newObj allocSize hStep with
     ⟨_ut, ut', _cap, stLookup, stUt, _offset, stCh, _hObj, _hNotDev, _hAllocSz,
      hLookup, _hAuth, _hAlloc, hStoreUt, hStoreChild, rfl⟩
   have hLookupSt : stLookup = st :=
@@ -223,7 +223,7 @@ theorem retypeFromUntyped_preserves_objectTypeMetadataConsistent
     (storeObject_preserves_objectTypes_invExt hObjTypesInvUt hStoreChild)
 
 /-- WS-F2: `retypeFromUntyped` preserves the full lifecycle invariant bundle. -/
-theorem retypeFromUntyped_preserves_lifecycleInvariantBundle
+theorem untypedStage_preserves_lifecycleInvariantBundle
     (st st' : SystemState)
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
@@ -232,9 +232,9 @@ theorem retypeFromUntyped_preserves_lifecycleInvariantBundle
     (hInv : lifecycleInvariantBundle st)
     (hObjInv : st.objects.invExt)
     (hObjTypesInv : st.lifecycle.objectTypes.invExt)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     lifecycleInvariantBundle st' :=
-  retypeFromUntyped_preserves_objectTypeMetadataConsistent
+  untypedStage_preserves_objectTypeMetadataConsistent
     st st' authority untypedId childId newObj allocSize hInv hObjInv hObjTypesInv hStep
 
 /-- WS-ZA ZA5.4 parts 36 and 41: **a capability to an untyped whose slot has no
@@ -278,7 +278,7 @@ child, and the others are full because the slot has no child
 (`untypedOthersFull_of_childless`, which reads the derivation tree's shape).  The new object holds no capability (`hNewSlots`) and no capability
 names its id yet (`hChildUnnamed`), so it is named by no capability after the
 carve; if it is itself an untyped, it must be well-formed. -/
-theorem retypeFromUntyped_preserves_untypedMemoryInvariant
+theorem untypedStage_preserves_untypedMemoryInvariant
     (st st' : SystemState)
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
@@ -293,14 +293,14 @@ theorem retypeFromUntyped_preserves_untypedMemoryInvariant
         ∀ c ∈ ut.children, c.objId ≠ childId)
     (hObjInv : st.objects.invExt)
     (hShape : SystemState.CapTreeShape st) (hLinks : LinksAgree st.slotLinkAt st.cdt)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     untypedMemoryInvariant st' := by
-  have hResetOk := retypeFromUntyped_ok_resetAdmitted st st' authority untypedId childId newObj
+  have hResetOk := untypedStage_ok_resetAdmitted st st' authority untypedId childId newObj
     allocSize hStep
   rcases hInv with ⟨hFI, hCB, hSC, hNO, hUI⟩
-  have hFreshId := retypeFromUntyped_childId_fresh authority untypedId childId newObj allocSize
+  have hFreshId := untypedStage_childId_fresh authority untypedId childId newObj allocSize
     st st' hStep
-  rcases retypeFromUntyped_ok_decompose st st' authority untypedId childId newObj allocSize hStep with
+  rcases untypedStage_ok_decompose st st' authority untypedId childId newObj allocSize hStep with
     ⟨ut, ut', cap, stLookup, stUt, offset, stCh, hObj, _hNotDev, _hAllocSz,
      hLookup, hAuth, hAlloc, hStoreUt, hStoreChild, rfl⟩
   have hLookupSt : stLookup = st :=
@@ -484,69 +484,50 @@ theorem retypeFromUntyped_preserves_untypedMemoryInvariant
 /-- WS-H2/B-5: If `retypeFromUntyped` succeeds, then `childId ≠ untypedId`.
 The self-overwrite guard (H-06) returns `childIdSelfOverwrite` when
 `childId = untypedId`, so success implies they are distinct. -/
-theorem retypeFromUntyped_ok_childId_ne
+theorem untypedStage_ok_childId_ne
     (st st' : SystemState)
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject)
     (allocSize : Nat)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     childId ≠ untypedId := by
-  intro h
-  unfold retypeFromUntyped SystemState.getObject? at hStep
-  cases hObj : st.objects[untypedId]? with
-  | none => simp [hObj] at hStep
-  | some obj =>
-      cases obj with
-      | tcb _ | endpoint _ | notification _ | cnode _ | vspaceRoot _ | schedContext _ | reply _ | frame _ | pageTable _ =>
-          simp [hObj] at hStep
-      | untyped _ =>
-          simp only [hObj] at hStep
-          -- Self-overwrite guard fires: childId = untypedId → .error
-          simp [h] at hStep
+  obtain ⟨_, _, _, _, hA, _⟩ := hStep
+  exact (untypedStageAdmitted_parts hA).1
 
 /-- WS-H2/B-5: If `retypeFromUntyped` succeeds, the childId is fresh among
 the source untyped's existing children. The A-27 collision guard returns
 `childIdCollision` when any existing child shares the childId, so success
 implies freshness. This eliminates the manual `hFresh` proof obligation. -/
-theorem retypeFromUntyped_ok_childId_fresh
+theorem untypedStage_ok_childId_fresh
     (st st' : SystemState)
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject)
     (allocSize : Nat)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     ∀ ut, st.objects[untypedId]? = some (.untyped ut) →
       ∀ c ∈ ut.children, c.objId ≠ childId := by
   intro ut hObj c hMem hEq
-  have hNe : childId ≠ untypedId :=
-    retypeFromUntyped_ok_childId_ne st st' authority untypedId childId newObj allocSize hStep
-  have hStep' := hStep
-  unfold retypeFromUntyped SystemState.getObject? at hStep'
-  simp only [hObj] at hStep'
-  have hCollF : st.objects[childId]?.isSome = false := by
-    cases h : st.objects[childId]?.isSome
-    · rfl
-    · simp only [hNe, ↓reduceIte, h, ↓reduceIte] at hStep'
-      simp at hStep'
-  have hFrF : (ut.children.any fun c => c.objId == childId) = false := by
-    cases h : ut.children.any (fun c => c.objId == childId)
-    · rfl
-    · simp only [hNe, ↓reduceIte, hCollF, ↓reduceIte, h, ↓reduceIte] at hStep'
-      simp at hStep'
-  have hAny : (ut.children.any fun c' => c'.objId == childId) = true :=
+  obtain ⟨_, ut₀, _, hUt, hA, _⟩ := hStep
+  have hU : ut₀ = ut := by
+    have h := hUt.symm.trans hObj
+    cases h; rfl
+  subst hU
+  have hFrF := (untypedStageAdmitted_parts hA).2.2.2.1
+  have hAny : (ut₀.children.any fun c' => c'.objId == childId) = true :=
     List.any_eq_true.mpr ⟨c, hMem, by simp [hEq]⟩
   rw [hAny] at hFrF
-  simp at hFrF
+  cases hFrF
 
 /-- WS-H2/B-5: Auto-derivation variant of
-`retypeFromUntyped_preserves_untypedMemoryInvariant` that eliminates the
+`untypedStage_preserves_untypedMemoryInvariant` that eliminates the
 manual `hNe` and `hFresh` proof obligations. Both conditions are derived
 from the success of `retypeFromUntyped` via the H-06 self-overwrite guard
 and A-27 child-collision guard respectively. Callers need only supply the
 invariant precondition, the new-object well-formedness hypothesis, and the
 success hypothesis (and the two facts about the new object's capabilities). -/
-theorem retypeFromUntyped_preserves_untypedMemoryInvariant_auto
+theorem untypedStage_preserves_untypedMemoryInvariant_auto
     (st st' : SystemState)
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
@@ -558,13 +539,13 @@ theorem retypeFromUntyped_preserves_untypedMemoryInvariant_auto
     (hChildUnnamed : ∀ r cap, st.slotCapAt r = some cap → cap.target ≠ .object childId)
     (hObjInv : st.objects.invExt)
     (hShape : SystemState.CapTreeShape st) (hLinks : LinksAgree st.slotLinkAt st.cdt)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     untypedMemoryInvariant st' :=
-  retypeFromUntyped_preserves_untypedMemoryInvariant
+  untypedStage_preserves_untypedMemoryInvariant
     st st' authority untypedId childId newObj allocSize hInv
-    (retypeFromUntyped_ok_childId_ne st st' authority untypedId childId newObj allocSize hStep)
+    (untypedStage_ok_childId_ne st st' authority untypedId childId newObj allocSize hStep)
     hNewObjWF hNewSlots hChildUnnamed
-    (retypeFromUntyped_ok_childId_fresh st st' authority untypedId childId newObj allocSize hStep)
+    (untypedStage_ok_childId_fresh st st' authority untypedId childId newObj allocSize hStep)
     hObjInv hShape hLinks
     hStep
 

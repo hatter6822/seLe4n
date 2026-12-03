@@ -211,10 +211,14 @@ private def f2UntypedState : SystemState :=
       children := []
       isDevice := false
     })
-    |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 0 (SeLe4n.UniqueSlotMap.ofListWF [
+    |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
         (SeLe4n.Slot.ofNat 0, {
           target := .object f2UntypedObjId
           rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
+        }),
+        (SeLe4n.Slot.ofNat 1, {
+          target := .object f2UntypedAuthCnode
+          rights := AccessRightSet.ofList [.read]
         })
       ])))
     |>.withLifecycleObjectType f2UntypedObjId .untyped
@@ -222,6 +226,10 @@ private def f2UntypedState : SystemState :=
     |>.buildChecked)
 
 private def f2DeviceUntypedId : SeLe4n.ObjId := ⟨83⟩
+
+/-- The empty slot the f2 carves write their capability into. -/
+private def f2CarveDst : SeLe4n.Kernel.CSpaceAddr :=
+  { cnode := f2UntypedAuthCnode, slot := SeLe4n.Slot.ofNat 2 }
 
 private def f2DeviceState : SystemState :=
   (BootstrapBuilder.empty
@@ -231,7 +239,7 @@ private def f2DeviceState : SystemState :=
       children := []
       isDevice := true
     })
-    |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 0 (SeLe4n.UniqueSlotMap.ofListWF [
+    |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
         (SeLe4n.Slot.ofNat 0, {
           target := .object f2DeviceUntypedId
           rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
@@ -913,41 +921,35 @@ private def runDualQueueEndpointFifoNegativeChecks : IO Unit := do
     Extracted from `runNegativeChecks` (Phase 1; was lines 1093-1163). -/
 private def runUntypedF2NegativeChecks : IO Unit := do
   -- ── WS-F2: Untyped memory negative tests ──────────────────────────
-  -- F2-NEG-01: retype from non-existent object
-  expectErr "F2 retype from non-existent object"
-    (SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot ⟨999⟩ f2UntypedChildId
-      (.endpoint {}) 64 f2UntypedState)
+  -- F2-NEG-01: a carve through a slot of a CNode that does not exist
+  expectErr "F2 carve through a missing CNode"
+    (SeLe4n.Kernel.untypedRetypeObject { cnode := ⟨999⟩, slot := SeLe4n.Slot.ofNat 0 }
+      f2UntypedChildId f2CarveDst .endpoint f2UntypedState)
     .objectNotFound
 
-  -- F2-NEG-02: retype from non-untyped object (type mismatch)
-  expectErr "F2 retype from cnode (type mismatch)"
-    (SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot f2UntypedAuthCnode f2UntypedChildId
-      (.endpoint {}) 64 f2UntypedState)
+  -- F2-NEG-02: a carve through a capability to a CNode (type mismatch)
+  expectErr "F2 carve from cnode (type mismatch)"
+    (SeLe4n.Kernel.untypedRetypeObject { cnode := f2UntypedAuthCnode, slot := SeLe4n.Slot.ofNat 1 }
+      f2UntypedChildId f2CarveDst .endpoint f2UntypedState)
     .untypedTypeMismatch
 
-  -- F2-NEG-03: retype exhausts region; seL4's `memoryLeft` is the region's 256
-  -- free bytes.
-  expectErr "F2 retype region exhausted (oversized)"
-    (SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot f2UntypedObjId f2UntypedChildId
-      (.endpoint {}) 512 f2UntypedState)
+  -- F2-NEG-03: a carve exhausts the region; seL4's `memoryLeft` is the region's
+  -- 256 free bytes.
+  expectErr "F2 carve region exhausted (oversized)"
+    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedChildId f2CarveDst
+      (.schedContext 9) f2UntypedState)
     (.untypedRegionExhausted 256)
 
   -- F2-NEG-04: device restriction (non-untyped child from device untyped)
   expectErr "F2 device untyped restricts non-untyped child"
-    (SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot f2DeviceUntypedId f2UntypedChildId
-      (.endpoint {}) 64 f2DeviceState)
+    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedChildId f2CarveDst
+      .endpoint f2DeviceState)
     .untypedDeviceRestriction
 
-  -- F2-NEG-05: wrong authority (lookup from bad slot)
-  expectErr "F2 retype wrong authority"
-    (SeLe4n.Kernel.retypeFromUntyped { cnode := ⟨999⟩, slot := SeLe4n.Slot.ofNat 0 } f2UntypedObjId f2UntypedChildId
-      (.endpoint {}) 64 f2UntypedState)
-    .objectNotFound
-
-  -- F2-NEG-06: allocSize too small for object type (endpoint needs 64, giving 1)
-  expectErr "F2 retype allocSize too small"
-    (SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot f2UntypedObjId f2UntypedChildId
-      (.endpoint {}) 1 f2UntypedState)
+  -- F2-NEG-06: allocSize too small for object type (a child untyped needs a page)
+  expectErr "F2 carve allocSize too small"
+    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedChildId f2CarveDst
+      (.untyped 4) f2UntypedState)
     .untypedAllocSizeTooSmall
 
   -- S5-G-NEG: page-alignment check — misaligned base for VSpace root
@@ -959,7 +961,7 @@ private def runUntypedF2NegativeChecks : IO Unit := do
         children := []
         isDevice := false
       })
-      |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 0 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
           (SeLe4n.Slot.ofNat 0, {
             target := .object f2UntypedObjId
             rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
@@ -972,9 +974,8 @@ private def runUntypedF2NegativeChecks : IO Unit := do
   -- misaligned base is rounded up to the next page, not refused: the root's page
   -- is `[0x11000, 0x12000)`, so the capability's index lands at `0x2000 - 1`.
   expectCond "S5-G" "a misaligned base for a VSpace root is rounded up to the next page"
-    (match SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot f2UntypedObjId f2UntypedChildId
-      (.vspaceRoot { asid := ⟨0⟩, mappings := SeLe4n.Kernel.RobinHood.RHTable.empty 16 }) 4096
-        f2MisalignedState with
+    (match SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedChildId f2CarveDst
+      (.vspaceRoot (SeLe4n.ASID.ofNat 1)) f2MisalignedState with
      | .ok ((), st') =>
        (SystemState.lookupSlotCap st' f2UntypedAuthSlot).map (·.freeIndex) == some (0x1FFF)
      | .error _ => false)
@@ -1670,14 +1671,14 @@ private def runNegativeChecks : IO Unit := do
 private def runH2NegativeChecks : IO Unit := do
   -- H2-NEG-01: childId self-overwrite — childId = untypedId
   expectErr "H2 childId self-overwrite guard"
-    (SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot f2UntypedObjId f2UntypedObjId
-      (.endpoint {}) 64 f2UntypedState)
+    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedObjId f2CarveDst
+      .endpoint f2UntypedState)
     .childIdSelfOverwrite
 
   -- H2-NEG-02: childId collision with existing object
   expectErr "H2 childId collision with existing object"
-    (SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot f2UntypedObjId f2UntypedAuthCnode
-      (.endpoint {}) 64 f2UntypedState)
+    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedAuthCnode f2CarveDst
+      .endpoint f2UntypedState)
     .childIdCollision
 
   -- H2-NEG-03: childId collision with existing untyped child
@@ -1689,7 +1690,7 @@ private def runH2NegativeChecks : IO Unit := do
         children := [{ objId := ⟨60⟩, offset := 0, size := 64 }]
         isDevice := false
       })
-      |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 0 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
           (SeLe4n.Slot.ofNat 0, {
             target := .object f2UntypedObjId
             rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
@@ -1700,8 +1701,8 @@ private def runH2NegativeChecks : IO Unit := do
       |>.withLifecycleObjectType f2UntypedAuthCnode .cnode
       |>.buildChecked)
   expectErr "H2 childId collision with untyped child"
-    (SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot f2UntypedObjId ⟨60⟩
-      (.endpoint {}) 64 h2UntypedWithChild)
+    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot ⟨60⟩ f2CarveDst
+      .endpoint h2UntypedWithChild)
     .childIdCollision
 
   IO.println "lifecycle safety guards negative checks passed"
@@ -2354,7 +2355,7 @@ def runObjectStoreCapacityBoundaryChecks : IO Unit := do
        | .ok _ => false)
 
 /-- WS-H16/M-18: Lifecycle operations negative tests — the error branches of
-the untyped carve (`untypedRetypeObject`, `retypeFromUntyped`). -/
+the untyped carve (`untypedRetypeObject`). -/
 def runWSH16LifecycleChecks : IO Unit := do
   IO.println "=== WS-H16/M-18 lifecycle negative checks ==="
 
@@ -2362,7 +2363,7 @@ def runWSH16LifecycleChecks : IO Unit := do
   let h16TargetId : SeLe4n.ObjId := ⟨150⟩
   let h16CnodeId : SeLe4n.ObjId := ⟨151⟩
   let h16TcbId : SeLe4n.ObjId := ⟨152⟩
-  let h16AuthSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := h16CnodeId, slot := SeLe4n.Slot.ofNat 0 }
+  let endpointAuthSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := h16CnodeId, slot := SeLe4n.Slot.ofNat 0 }
 
   let h16State : SystemState :=
     (BootstrapBuilder.empty
@@ -2520,7 +2521,7 @@ def runWSH16LifecycleChecks : IO Unit := do
     expectCond "H16-NEG-06" "a 2^14-byte child untyped after an endpoint lands on its own size (0x44000, index 32768)"
       (indexOf s1 == some 16 && childBase s2 == some 0x44000 && indexOf s2 == some 32768)
 
-  -- H16-NEG-07: retypeFromUntyped with exhausted untyped (the authority capability's free index at the region boundary) → regionExhausted.
+  -- H16-NEG-07: a carve from an exhausted untyped (the authority capability's free index at the region boundary) → regionExhausted.
   -- The region holds one endpoint, and carving it leaves the capability's free
   -- index at the region's end with a child; a childless capability would be
   -- reset to 0 instead (seL4's `ensureNoChildren`), so exhaustion needs a child.
@@ -2535,7 +2536,7 @@ def runWSH16LifecycleChecks : IO Unit := do
         children := []
         isDevice := false
       })
-      |>.withObject fullRegionCnodeId (.cnode (CNode.ofList 1 [
+      |>.withObject fullRegionCnodeId (.cnode (CNode.ofList 2 [
           (SeLe4n.Slot.ofNat 0, {
             target := .object fullRegionUntypedId
             rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
@@ -2551,44 +2552,44 @@ def runWSH16LifecycleChecks : IO Unit := do
     expectCond "H16-NEG-07" "the carve leaves the free index at the region's end, with a child"
       ((SystemState.lookupSlotCap fullRegionState fullRegionAuthSlot).map (·.freeIndex) == some 16 &&
         SeLe4n.Kernel.hasCdtChildren fullRegionState fullRegionAuthSlot)
-    expectErr "H16 retypeFromUntyped exhausted untyped"
-      (SeLe4n.Kernel.retypeFromUntyped fullRegionAuthSlot fullRegionUntypedId ⟨162⟩
-        (.endpoint {}) 16 fullRegionState)
+    expectErr "H16 carve from an exhausted untyped"
+      (SeLe4n.Kernel.untypedRetypeObject fullRegionAuthSlot ⟨162⟩
+        { cnode := fullRegionCnodeId, slot := SeLe4n.Slot.ofNat 2 } .endpoint fullRegionState)
       (.untypedRegionExhausted 0)
 
-  -- H16-NEG-08: retypeFromUntyped with non-untyped source → untypedTypeMismatch
-  -- Plan REQ: "retypeFromUntyped with invalid object type → expect error"
-  -- The source is an endpoint, not an untyped, triggering the type mismatch guard.
-  expectErr "H16 retypeFromUntyped non-untyped source"
-    (SeLe4n.Kernel.retypeFromUntyped h16AuthSlot h16TargetId ⟨162⟩
-      (.endpoint {}) 64 h16State)
+  -- H16-NEG-08: a carve through a capability to a non-untyped → untypedTypeMismatch
+  -- The capability names an endpoint, not an untyped, triggering the type
+  -- mismatch guard.
+  expectErr "H16 carve from a non-untyped source"
+    (SeLe4n.Kernel.untypedRetypeObject endpointAuthSlot ⟨162⟩
+      { endpointAuthSlot with slot := SeLe4n.Slot.ofNat 1 } .endpoint h16State)
     .untypedTypeMismatch
 
-  -- H16-NEG-09: retypeFromUntyped with device untyped → untypedDeviceRestriction
+  -- H16-NEG-09: a carve from a device untyped → untypedDeviceRestriction
   -- Device untypeds cannot back typed kernel objects (except other untypeds).
-  let h16DeviceUntypedId : SeLe4n.ObjId := ⟨163⟩
-  let h16DeviceCnodeId : SeLe4n.ObjId := ⟨164⟩
-  let h16DeviceAuthSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := h16DeviceCnodeId, slot := SeLe4n.Slot.ofNat 0 }
-  let h16DeviceState : SystemState :=
+  let deviceUntypedId : SeLe4n.ObjId := ⟨163⟩
+  let deviceCnodeId : SeLe4n.ObjId := ⟨164⟩
+  let deviceAuthSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := deviceCnodeId, slot := SeLe4n.Slot.ofNat 0 }
+  let deviceState : SystemState :=
     (BootstrapBuilder.empty
-      |>.withObject h16DeviceUntypedId (.untyped {
+      |>.withObject deviceUntypedId (.untyped {
         regionBase := (SeLe4n.PAddr.ofNat 0x20000)
         regionSize := 8192
         children := []
         isDevice := true     -- device untyped
       })
-      |>.withObject h16DeviceCnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 0 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject deviceCnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
           (SeLe4n.Slot.ofNat 0, {
-            target := .object h16DeviceUntypedId
+            target := .object deviceUntypedId
             rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
           })
         ])))
-      |>.withLifecycleObjectType h16DeviceUntypedId .untyped
-      |>.withLifecycleObjectType h16DeviceCnodeId .cnode
+      |>.withLifecycleObjectType deviceUntypedId .untyped
+      |>.withLifecycleObjectType deviceCnodeId .cnode
       |>.buildChecked)
-  expectErr "H16 retypeFromUntyped device untyped restriction"
-    (SeLe4n.Kernel.retypeFromUntyped h16DeviceAuthSlot h16DeviceUntypedId ⟨165⟩
-      (.endpoint {}) 1024 h16DeviceState)
+  expectErr "H16 carve from a device untyped restriction"
+    (SeLe4n.Kernel.untypedRetypeObject deviceAuthSlot ⟨165⟩
+      { deviceAuthSlot with slot := SeLe4n.Slot.ofNat 1 } .endpoint deviceState)
     .untypedDeviceRestriction
 
   IO.println "all WS-H16/M-18 lifecycle negative checks passed"
@@ -3802,39 +3803,33 @@ private def runS2GCapabilityErrorTests : IO Unit := do
 -- S2-H: Lifecycle error-path coverage tests
 -- ============================================================================
 
-/-- S2-H: Additional lifecycle operation error-path tests covering:
-    - retypeFromUntyped with allocSize too small
-    - retypeFromUntyped with device untyped → TCB rejection
-    - retypeFromUntyped with non-untyped source object
-    - retypeFromUntyped with region exhausted
-    - retypeFromUntyped with childId collision -/
+/-- S2-H: Additional lifecycle operation error-path tests, each through the
+    untyped carve (`untypedRetypeObject`):
+    - a request smaller than its kind's minimum
+    - a device untyped refusing a kernel object
+    - a capability to a non-untyped source object
+    - a region exhausted
+    - a childId collision -/
 private def runS2HLifecycleErrorTests : IO Unit := do
-  -- S2-H-01: retypeFromUntyped with very small untyped (allocSize too small)
-  -- The f2UntypedState has a 256-byte untyped; try to retype with tiny allocSize
-  expectErr "retypeFromUntyped allocSize too small"
-    (SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot f2UntypedObjId ⟨90⟩
-      (.tcb { tid := ⟨90⟩, priority := ⟨10⟩, domain := ⟨0⟩,
-              spaceCells := SeLe4n.Model.TCB.spaceCellsOf cnodeId ⟨20⟩,
-              ipcBuffer := (SeLe4n.VAddr.ofNat 0) }) 0 f2UntypedState)
+  -- S2-H-01: a scheduling context of 2^4 bytes (allocSize too small)
+  expectErr "carve allocSize too small"
+    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot ⟨90⟩ f2CarveDst
+      (.schedContext 4) f2UntypedState)
     .untypedAllocSizeTooSmall
 
-  -- S2-H-02: retypeFromUntyped with device untyped → TCB rejection
-  -- f2DeviceState has isDevice=true; attempt to create a TCB (not untyped)
-  expectErr "retypeFromUntyped device untyped TCB rejection"
-    (SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot f2DeviceUntypedId ⟨91⟩
-      (.tcb { tid := ⟨91⟩, priority := ⟨10⟩, domain := ⟨0⟩,
-              spaceCells := SeLe4n.Model.TCB.spaceCellsOf cnodeId ⟨20⟩,
-              ipcBuffer := (SeLe4n.VAddr.ofNat 0) }) 64 f2DeviceState)
+  -- S2-H-02: a device untyped refuses a notification (a kernel object)
+  expectErr "carve from a device untyped refuses a kernel object"
+    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot ⟨91⟩ f2CarveDst
+      .notification f2DeviceState)
     .untypedDeviceRestriction
 
-  -- S2-H-03: retypeFromUntyped targeting non-untyped object → typeMismatch
-  -- Use endpointId (which is an endpoint, not untyped) as the source
-  expectErr "retypeFromUntyped non-untyped source"
-    (SeLe4n.Kernel.retypeFromUntyped slot0 endpointId ⟨92⟩
-      (.endpoint {}) 64 baseState)
+  -- S2-H-03: a carve through a capability to a CNode → typeMismatch
+  expectErr "carve from a non-untyped source"
+    (SeLe4n.Kernel.untypedRetypeObject { cnode := f2UntypedAuthCnode, slot := SeLe4n.Slot.ofNat 1 }
+      ⟨92⟩ f2CarveDst .endpoint f2UntypedState)
     .untypedTypeMismatch
 
-  -- S2-H-04: retypeFromUntyped with insufficient untyped capacity (region exhausted)
+  -- S2-H-04: a carve with insufficient untyped capacity (region exhausted)
   -- An endpoint fills the untyped's region, leaving its authority capability's
   -- free index at the end of the region with a child; a childless capability
   -- would be reset to 0 instead (seL4's `ensureNoChildren`).
@@ -3850,7 +3845,7 @@ private def runS2HLifecycleErrorTests : IO Unit := do
         children := []
         isDevice := false
       })
-      |>.withObject exhaustedAuthCnode (.cnode (CNode.ofList 1 [
+      |>.withObject exhaustedAuthCnode (.cnode (CNode.ofList 2 [
           (SeLe4n.Slot.ofNat 0, {
             target := .object exhaustedUntypedId
             rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
@@ -3862,16 +3857,16 @@ private def runS2HLifecycleErrorTests : IO Unit := do
   let (_, exhaustedState) ← expectOkSt "an endpoint filling the region is carved"
     (SeLe4n.Kernel.untypedRetypeObject exhaustedAuthSlot ⟨94⟩
       { cnode := exhaustedAuthCnode, slot := SeLe4n.Slot.ofNat 1 } .endpoint exhaustedFresh)
-  expectErr "retypeFromUntyped region exhausted"
-    (SeLe4n.Kernel.retypeFromUntyped exhaustedAuthSlot exhaustedUntypedId ⟨93⟩
-      (.endpoint {}) 16 exhaustedState)
+  expectErr "carve region exhausted"
+    (SeLe4n.Kernel.untypedRetypeObject exhaustedAuthSlot ⟨93⟩
+      { cnode := exhaustedAuthCnode, slot := SeLe4n.Slot.ofNat 2 } .endpoint exhaustedState)
     (.untypedRegionExhausted 0)
 
-  -- S2-H-05: retypeFromUntyped with childId that collides with existing object
+  -- S2-H-05: a carve at a childId that collides with an existing object
   -- Use f2UntypedAuthCnode as the childId — it already exists in f2UntypedState
-  expectErr "retypeFromUntyped childId collision"
-    (SeLe4n.Kernel.retypeFromUntyped f2UntypedAuthSlot f2UntypedObjId f2UntypedAuthCnode
-      (.endpoint {}) 64 f2UntypedState)
+  expectErr "carve childId collision"
+    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedAuthCnode f2CarveDst
+      .endpoint f2UntypedState)
     .childIdCollision
 
   IO.println "all S2-H lifecycle error-path tests passed"

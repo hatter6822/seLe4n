@@ -438,7 +438,7 @@ theorem untypedRetypeObject {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
     untypedRetypeObject_ok_decompose src dst childId req st st' hInv h
   obtain ⟨ut₀, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, _, _, _, hLk, _, _, hStUt, hStCh, hOCh,
-    hStIdx⟩ := retypeFromUntyped_ok_stores st st1 src untypedId childId _ _ hInv hRt
+    hStIdx⟩ := untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
   have F1 := storeObject_other hInv hStUt (fun _ e => by cases e)
   have F2 := F1.andThen fun hI => storeObject_noWait hI hStCh (fun t ht e => by
     cases req <;> simp only [CarveRequest.object, KernelObject.tcb.injEq, reduceCtorEq] at ht

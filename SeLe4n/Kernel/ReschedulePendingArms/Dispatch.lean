@@ -802,7 +802,7 @@ theorem untypedRetypeObject_residentCode {src dst : CSpaceAddr} {childId : SeLe4
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
     untypedRetypeObject_ok_decompose src dst childId req st st' hInv h
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hStUt, hStCh, _, hStIdx⟩ :=
-    retypeFromUntyped_ok_stores st st1 src untypedId childId _ _ hInv hRt
+    untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
   rw [SystemState.cdtAddChild_machine, cspaceInsertSlot_preserves_machine _ _ _ _ hIns,
     CarveRequest.scrub_residentCode, storeObject_machine_eq _ _ _ _ hStIdx,
     storeObject_machine_eq _ _ _ _ hStCh, storeObject_machine_eq _ _ _ _ hStUt]
@@ -821,7 +821,7 @@ theorem untypedRetypeObject_coreRegs {src dst : CSpaceAddr} {childId : SeLe4n.Ob
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
     untypedRetypeObject_ok_decompose src dst childId req st st' hInv h
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hStUt, hStCh, _, hStIdx⟩ :=
-    retypeFromUntyped_ok_stores st st1 src untypedId childId _ _ hInv hRt
+    untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
   rw [SystemState.cdtAddChild_machine, cspaceInsertSlot_preserves_machine _ _ _ _ hIns,
     CarveRequest.scrub_coreRegs, storeObject_machine_eq _ _ _ _ hStIdx,
     storeObject_machine_eq _ _ _ _ hStCh, storeObject_machine_eq _ _ _ _ hStUt]

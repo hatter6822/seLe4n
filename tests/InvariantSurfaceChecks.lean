@@ -569,7 +569,7 @@ section CoreInvariantSurface
 -- WS-K-F3: Layer 1 extraction round-trip
 -- WS-K-F4: Dispatch decode purity
 -- WS-K-F5: Lifecycle NI proofs
-#check @SeLe4n.Kernel.retypeFromUntyped_preserves_lowEquivalent
+#check @SeLe4n.Kernel.untypedStage_preserves_lowEquivalent
 -- WS-K-F6: NI coverage verification
 #check @SeLe4n.Kernel.syscallNI_coverage_witness
 -- WS-K-G (v0.16.7): Lifecycle NI composition

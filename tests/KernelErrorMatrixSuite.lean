@@ -874,13 +874,13 @@ private def row_endpointQueueEmpty_pop_empty : KernelErrorRejection :=
           (.endpoint ep) }
       runUnit (SeLe4n.Kernel.endpointQueuePopHead endpointId false st) }
 
-/-- Row: `retypeFromUntyped` on a non-untyped source returns
+/-- Row: the untyped carve (`untypedRetypeObject`) on a non-untyped source returns
 `.untypedTypeMismatch`. -/
 private def row_untypedTypeMismatch : KernelErrorRejection :=
-  { syscall       := "retypeFromUntyped"
+  { syscall       := "untypedRetypeObject"
     expectedError := .untypedTypeMismatch
     scenarioTag   := "AN11A.6.untypedTypeMismatch.source_not_untyped"
-    scenarioDesc  := "WS-F2: retypeFromUntyped rejects when the source" ++
+    scenarioDesc  := "WS-F2: the carve rejects when its capability's" ++
                      " object is present but is not an UntypedObject"
     runScenario   := fun _ =>
       let untypedId : ObjId := ObjId.ofNat 1000
@@ -896,17 +896,16 @@ private def row_untypedTypeMismatch : KernelErrorRejection :=
       let st : SystemState := { (default : SystemState) with
         objects := ((default : SystemState).objects.insert untypedId
           (.notification n)).insert cnodeId (.cnode cn) }
-      let newObj : KernelObject := .endpoint {}
-      runUnit (SeLe4n.Kernel.retypeFromUntyped
-        ⟨cnodeId, SeLe4n.Slot.ofNat 0⟩ untypedId childId newObj 256 st) }
+      runUnit (SeLe4n.Kernel.untypedRetypeObject ⟨cnodeId, SeLe4n.Slot.ofNat 0⟩ childId
+        ⟨cnodeId, SeLe4n.Slot.ofNat 1⟩ .endpoint st) }
 
-/-- Row: `retypeFromUntyped` with childId == untypedId returns
+/-- Row: the untyped carve (`untypedRetypeObject`) with childId == untypedId returns
 `.childIdSelfOverwrite`. -/
 private def row_childIdSelfOverwrite : KernelErrorRejection :=
-  { syscall       := "retypeFromUntyped"
+  { syscall       := "untypedRetypeObject"
     expectedError := .childIdSelfOverwrite
     scenarioTag   := "AN11A.6.childIdSelfOverwrite.same_id"
-    scenarioDesc  := "WS-H2/H-06: retypeFromUntyped rejects when the" ++
+    scenarioDesc  := "WS-H2/H-06: the carve rejects when the" ++
                      " childId equals the untypedId — would overwrite the" ++
                      " parent untyped with the new child object"
     runScenario   := fun _ =>
@@ -925,18 +924,17 @@ private def row_childIdSelfOverwrite : KernelErrorRejection :=
       let st : SystemState := { (default : SystemState) with
         objects := ((default : SystemState).objects.insert untypedId
           (.untyped ut)).insert cnodeId (.cnode cn) }
-      let newObj : KernelObject := .endpoint {}
       -- childId == untypedId — must be rejected.
-      runUnit (SeLe4n.Kernel.retypeFromUntyped
-        ⟨cnodeId, SeLe4n.Slot.ofNat 0⟩ untypedId untypedId newObj 256 st) }
+      runUnit (SeLe4n.Kernel.untypedRetypeObject ⟨cnodeId, SeLe4n.Slot.ofNat 0⟩ untypedId
+        ⟨cnodeId, SeLe4n.Slot.ofNat 1⟩ .endpoint st) }
 
-/-- Row: `retypeFromUntyped` with a child whose extent lies past the machine's
-physical address width returns `.addressOutOfBounds`. -/
+/-- Row: the untyped carve (`untypedRetypeObject`) with a child whose extent
+lies past the machine's physical address width returns `.addressOutOfBounds`. -/
 private def row_addressOutOfBounds_childExtent : KernelErrorRejection :=
-  { syscall       := "retypeFromUntyped"
+  { syscall       := "untypedRetypeObject"
     expectedError := .addressOutOfBounds
     scenarioTag   := "ZA5.4.addressOutOfBounds.child_extent_over_width"
-    scenarioDesc  := "retypeFromUntyped rejects a child identifier whose" ++
+    scenarioDesc  := "the carve rejects a child identifier whose" ++
                      " largest extent (id x page) ends past" ++
                      " 2^physicalAddressWidth, so no object's scrub, now or" ++
                      " after an in-place retype, names an address no memory has"
@@ -960,14 +958,13 @@ private def row_addressOutOfBounds_childExtent : KernelErrorRejection :=
       let st : SystemState := { (default : SystemState) with
         objects := ((default : SystemState).objects.insert untypedId
           (.untyped ut)).insert cnodeId (.cnode cn) }
-      let newObj : KernelObject := .endpoint {}
-      runUnit (SeLe4n.Kernel.retypeFromUntyped
-        ⟨cnodeId, SeLe4n.Slot.ofNat 0⟩ untypedId childId newObj 256 st) }
+      runUnit (SeLe4n.Kernel.untypedRetypeObject ⟨cnodeId, SeLe4n.Slot.ofNat 0⟩ childId
+        ⟨cnodeId, SeLe4n.Slot.ofNat 1⟩ .endpoint st) }
 
-/-- Row: `retypeFromUntyped` from a device untyped to a non-untyped
+/-- Row: the untyped carve (`untypedRetypeObject`) from a device untyped to a non-untyped
 target returns `.untypedDeviceRestriction`. -/
 private def row_untypedDeviceRestriction : KernelErrorRejection :=
-  { syscall       := "retypeFromUntyped"
+  { syscall       := "untypedRetypeObject"
     expectedError := .untypedDeviceRestriction
     scenarioTag   := "AN11A.6.untypedDeviceRestriction.device_to_typed"
     scenarioDesc  := "WS-F2: device untyped regions cannot back typed" ++
@@ -990,10 +987,9 @@ private def row_untypedDeviceRestriction : KernelErrorRejection :=
       let st : SystemState := { (default : SystemState) with
         objects := ((default : SystemState).objects.insert untypedId
           (.untyped ut)).insert cnodeId (.cnode cn) }
-      -- Try to retype to an Endpoint — forbidden from a device untyped.
-      let newObj : KernelObject := .endpoint {}
-      runUnit (SeLe4n.Kernel.retypeFromUntyped
-        ⟨cnodeId, SeLe4n.Slot.ofNat 0⟩ untypedId childId newObj 256 st) }
+      -- Carve an Endpoint — forbidden from a device untyped.
+      runUnit (SeLe4n.Kernel.untypedRetypeObject ⟨cnodeId, SeLe4n.Slot.ofNat 0⟩ childId
+        ⟨cnodeId, SeLe4n.Slot.ofNat 1⟩ .endpoint st) }
 
 -- ============================================================================
 -- The matrix

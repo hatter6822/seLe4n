@@ -3777,7 +3777,7 @@ private theorem retypeOrEraseWrite_preserves_ipcInvariantFull
 /-- The retype write — one arbitrary-kind object replaced by a pristine one at
 a fully detached slot — preserves the whole `ipcInvariantFull` bundle.  This is
 the storeObject-shape core the carve's payoff composes
-(`retypeFromUntyped_carve_preserves_ipcInvariantFull`). -/
+(`untypedStage_carve_preserves_ipcInvariantFull`). -/
 theorem retypeWrite_preserves_ipcInvariantFull
     {st st' : SystemState} {target : SeLe4n.ObjId} {newObj : KernelObject}
     (hAt : st'.objects[target]? = some newObj)
@@ -4256,18 +4256,18 @@ the fresh object — pristine whatever its kind (`CarveRequest.object_replacemen
 — lands at a key that held nothing (`retypeFromUntyped`'s collision guard), so
 nothing the bundle reads names it (`retypeTargetDetached_of_absent`), and the
 authority's free index is rewritten in its slot, its badge kept. -/
-theorem retypeFromUntyped_carve_preserves_ipcInvariantFull
+theorem untypedStage_carve_preserves_ipcInvariantFull
     (st st' : SystemState) (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId) (ut₀ : UntypedObject) (idx : Nat) (req : CarveRequest)
     (allocSize : Nat)
     (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
-    (hStep : retypeFromUntyped authority untypedId childId (req.object untypedId childId ut₀ idx)
-      allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId (req.object untypedId childId ut₀ idx)
+      allocSize st st') :
     ipcInvariantFull st' ∧ st'.objects.invExt := by
-  have hFresh := retypeFromUntyped_childId_fresh authority untypedId childId
+  have hFresh := untypedStage_childId_fresh authority untypedId childId
     _ _ st st' hStep
   obtain ⟨ut, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, _, _, _, hLkA, _, _, hStUt, hStCh, hOCh,
-    hStIdx⟩ := retypeFromUntyped_ok_stores st st' authority untypedId childId _ _ hObjInv hStep
+    hStIdx⟩ := untypedStage_ok_stores st st' authority untypedId childId _ _ hObjInv hStep
   have hNe : childId ≠ untypedId := by
     intro h; rw [h, hUt] at hFresh; simp at hFresh
   have hInvUt := storeObject_inertNonCNode_preserves_ipcInvariantFull st stUt untypedId
@@ -4301,7 +4301,7 @@ theorem untypedRetypeObject_preserves_ipcInvariantFull
     ipcInvariantFull st' := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
     untypedRetypeObject_ok_decompose src dst childId req st st' hObjInv hStep
-  obtain ⟨hInv1, hObjInv1⟩ := retypeFromUntyped_carve_preserves_ipcInvariantFull st st1 src
+  obtain ⟨hInv1, hObjInv1⟩ := untypedStage_carve_preserves_ipcInvariantFull st st1 src
     untypedId childId ut _ req _ hObjInv hInv hRt
   have hInvZ : ipcInvariantFull (req.scrub st1 ut (req.carveIndex ut (retypeFreeIndex st src utCap))) :=
     ipcInvariantFull_of_objects_eq (CarveRequest.scrub_objects _ _ _ _) hInv1

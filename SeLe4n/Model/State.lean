@@ -3040,7 +3040,7 @@ theorem storeObject_objects_size_le
 -- whose `KernelObject` variant disagrees with the variant already
 -- stored at the target id. Fresh allocations (`objects[id]? = none`)
 -- are accepted — the caller is assumed to hold a freshly-allocated
--- ObjId, as enforced by `retypeFromUntyped_childId_fresh`.
+-- ObjId, as enforced by `untypedStage_childId_fresh`.
 --
 -- Security impact: closes the silent cross-variant overwrite hole
 -- where `storeObject tid (.tcb t)` followed by

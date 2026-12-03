@@ -1415,19 +1415,18 @@ def nonExecutedTransitionsPlain : List Name :=
   -- code form the dispatch runs off the request's words
   -- (`untypedRetypePerformCode_eq`, `CarveRequest.scrubAtW_eq`).  The
   -- statement over a built request (`untypedRetypePerformAt`) and its
-  -- untyped-record step (`retypeFromUntypedWrites`) are reached since
+  -- untyped-record step (`untypedStageWrites`) are reached since
   -- WS-SX SX6.3: the retype window runs them carve by carve.
   , `SeLe4n.Kernel.untypedRetypePerformWords
   , `SeLe4n.Kernel.CarveRequest.scrubAt
   -- WS-SX SX6.3: the single carve, checks and writes together
-  -- (`untypedRetypeObject`, its carve `retypeFromUntyped`), is the statement
+  -- (`untypedRetypeObject`, its untyped stage `UntypedStage`), is the statement
   -- the window's carve chain is stated over (`RetypeCarveChain`,
   -- `untypedRetypeWindow_ok`); the window runs its refusal once
   -- (`untypedRetypeWindowRefusal`) and then each carve's writes.  The
   -- unguarded loop `untypedRetypeWindowCarves` is the admission theorem's
   -- right-hand side (`untypedRetypeWindow_admitsEveryCarve`).
   , `SeLe4n.Kernel.untypedRetypeObject
-  , `SeLe4n.Kernel.retypeFromUntyped
   , `SeLe4n.Kernel.untypedRetypeWindowCarves
   , `SeLe4n.Kernel.switchDomain
   -- WS-ZA ZA6.2: the rotation's `Except` statement, proven equal to the form the

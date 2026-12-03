@@ -1582,12 +1582,12 @@ theorem writeRegisterState_preserves_registerDecodeConsistent
 /-! ### AK8-A (WS-AK / C-M01) — Retype preservation proofs
 
 This section closes a gap discovered during the end-to-end Phase AK8 audit:
-`retypeFromUntyped_crossSubsystemInvariant_bridge` plumbs
+`untypedStage_crossSubsystemInvariant_bridge` plumbs
 `hUntypedDisj : untypedRegionsDisjoint st'` as a hypothesis, but no theorem
 **proves** that `retypeFromUntyped` actually preserves the invariant. The
 theorems below fill that gap with substantive proofs.
 
-**`retypeFromUntyped_preserves_untypedRegionsDisjoint_nonUntypedChild`**: the
+**`untypedStage_preserves_untypedRegionsDisjoint_nonUntypedChild`**: the
 common case where the retype target is NOT a `.untyped` variant (e.g., TCB,
 endpoint, CNode, SchedContext). In this case the post-state untyped set is
 exactly the pre-state untyped set plus the parent's updated `ut'` (with a
@@ -1607,15 +1607,15 @@ obligation is recorded here as a post-1.0 hardening candidate — transitive
 multi-level untyped nesting would require a richer invariant
 (root-restricted disjointness or transitive-ancestor exclusion).  The
 full-coverage proof is registered in the *Registered debt index* (table C.1) in `docs/REGISTERED_DEBT.md`, row 24.
-The `retypeFromUntyped_preserves_untypedRegionsDisjoint_nonUntypedChild`
+The `untypedStage_preserves_untypedRegionsDisjoint_nonUntypedChild`
 theorem below covers every carve but a child untyped's
-(`retypeFromUntyped_carve_preserves_untypedRegionsDisjoint`). -/
+(`untypedStage_carve_preserves_untypedRegionsDisjoint`). -/
 
 /-- AK8-A (WS-AK / C-M01): `retypeFromUntyped` preserves `untypedRegionsDisjoint`
 under the primary API dispatch precondition that `newObj.objectType ≠ .untyped`.
 
 **Proof sketch:**
-1. Decompose the `retypeFromUntyped` success via `retypeFromUntyped_ok_decompose`
+1. Decompose the `retypeFromUntyped` success via `untypedStage_ok_decompose`
    into the chain: cspaceLookupSlot, allocate, storeObject (parent update),
    storeObject (child creation).
 2. The state-preservation lemma for `cspaceLookupSlot` gives `stLookup = st`.
@@ -1635,7 +1635,7 @@ under the primary API dispatch precondition that `newObj.objectType ≠ .untyped
 
 The proof is fully machine-checked and requires no placeholder / admitted
 goal (no forbidden markers). -/
-theorem retypeFromUntyped_preserves_untypedRegionsDisjoint_nonUntypedChild
+theorem untypedStage_preserves_untypedRegionsDisjoint_nonUntypedChild
     (st st' : SystemState)
     (authority : Kernel.CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
@@ -1644,14 +1644,13 @@ theorem retypeFromUntyped_preserves_untypedRegionsDisjoint_nonUntypedChild
     (hNotUntypedChild : ∀ childUt, newObj ≠ .untyped childUt)
     (hPre : Kernel.untypedRegionsDisjoint st)
     (hObjInv : st.objects.invExt)
-    (hStep : Kernel.retypeFromUntyped authority untypedId childId newObj allocSize st
-      = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     Kernel.untypedRegionsDisjoint st' := by
   -- Step 1: Decompose the successful retype into its constituent operations.
   -- (the lookup returns the state it was handed, so the stores start at `st`)
   obtain ⟨ut, ut', cap, stUt, offset, stCh, _cn, hLookupObj, _hDevOk, _hAlloc,
       _hCspaceOk, _hAuth, hAllocate, _, _, _, _, hStoreParent, hStoreChild, _, hStoreIdx⟩ :=
-    Kernel.retypeFromUntyped_ok_stores st st' authority untypedId childId
+    Kernel.untypedStage_ok_stores st st' authority untypedId childId
       newObj allocSize hObjInv hStep
   -- Step 3: Region preservation facts from allocate.
   obtain ⟨hBaseEq, hSizeEq⟩ := SeLe4n.Model.UntypedObject.allocate_preserves_region
@@ -1683,15 +1682,15 @@ root preserves `untypedRegionsDisjoint`** — the carve is the one way any of th
 is made, and its object (`CarveRequest.object`) is an untyped only for an
 untyped request.  The child-untyped carve is `untypedNextChild`'s, with its
 parent stamped, and is covered by its own row of `docs/REGISTERED_DEBT.md`. -/
-theorem retypeFromUntyped_carve_preserves_untypedRegionsDisjoint
+theorem untypedStage_carve_preserves_untypedRegionsDisjoint
     (st st' : SystemState) (authority : Kernel.CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId) (req : Kernel.CarveRequest) (ut : UntypedObject)
     (idx allocSize : Nat) (hKind : ∀ b, req ≠ .untyped b)
     (hPre : Kernel.untypedRegionsDisjoint st) (hObjInv : st.objects.invExt)
-    (hStep : Kernel.retypeFromUntyped authority untypedId childId
-      (req.object untypedId childId ut idx) allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId
+      (req.object untypedId childId ut idx) allocSize st st') :
     Kernel.untypedRegionsDisjoint st' := by
-  apply retypeFromUntyped_preserves_untypedRegionsDisjoint_nonUntypedChild
+  apply untypedStage_preserves_untypedRegionsDisjoint_nonUntypedChild
     st st' authority untypedId childId _ allocSize _ hPre hObjInv hStep
   intro childUt hEq
   cases req with

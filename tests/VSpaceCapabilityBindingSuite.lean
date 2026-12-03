@@ -147,8 +147,8 @@ open SeLe4n.Kernel.Architecture
 #check @SeLe4n.Kernel.untypedRetypeObject_ok_notification
 #check @SeLe4n.Kernel.untypedRetypeObject_ok_reply
 #check @SeLe4n.Kernel.untypedRetypeObject_ok_schedContext
-#check @SeLe4n.Kernel.retypeFromUntyped_ok_aligned
-#check @SeLe4n.Kernel.retypeFromUntyped_ok_sizeAligned
+#check @SeLe4n.Kernel.untypedStage_ok_aligned
+#check @SeLe4n.Kernel.untypedStage_ok_sizeAligned
 #check @SeLe4n.Kernel.objectIdInAddressSpace_extent
 #check @SeLe4n.Kernel.untypedNextFrame_of_retype_ok
 #check @SeLe4n.Kernel.untypedNextChild_of_retype_ok
@@ -156,7 +156,7 @@ open SeLe4n.Kernel.Architecture
 #check @SeLe4n.Kernel.carveRequestOf?_ok
 #check @SeLe4n.Kernel.untypedRetypeObject_preserves_ipcInvariantFull
 #check @SeLe4n.Kernel.retypeFreeIndex
-#check @SeLe4n.Kernel.retypeFromUntyped_ok_resetAdmitted
+#check @SeLe4n.Kernel.untypedStage_ok_resetAdmitted
 
 -- ============================================================================
 -- Scenario fixture

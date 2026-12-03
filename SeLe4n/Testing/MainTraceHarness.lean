@@ -834,8 +834,8 @@ private def runIpcMessageBoundsTrace (counter : IO.Ref Nat) (st1 : SystemState) 
 -- WS-F2: Untyped memory model trace scenarios
 -- ============================================================================
 
-/-- WS-F2 test: retypeFromUntyped success, free-index advance in the authority
-capability (WS-ZA ZA5.4), region-exhausted error,
+/-- WS-F2 test: the untyped carve (`untypedRetypeObject`): success, free-index
+advance in the authority capability (WS-ZA ZA5.4), region-exhausted error,
 type-mismatch error, device restriction error.  WS-ZA ZA5.4 part 41: the
 success path runs the live carve (`untypedRetypeObject`), which records each
 carved capability as a derivation child of the authority's; a second carve
@@ -844,8 +844,6 @@ still recorded, be refused. -/
 private def runUntypedMemoryTrace (counter : IO.Ref Nat) (st1 : SystemState) : IO Unit := do
   -- F2-01: Successful retype from untyped — carve a new endpoint from the untyped region
   let childEp : SeLe4n.ObjId := ⟨50⟩
-  let newEp : KernelObject := .endpoint {}
-  let epAllocSize : Nat := SeLe4n.Kernel.objectTypeAllocSize .endpoint
   let carveDst (n : Nat) : SeLe4n.Kernel.CSpaceAddr := { cnode := ⟨10⟩, slot := SeLe4n.Slot.ofNat n }
   match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot childEp (carveDst 1) .endpoint st1 with
   | .error err => IO.println s!"[UMT-001] retype-from-untyped success path error: {reprStr err}"
@@ -876,22 +874,22 @@ private def runUntypedMemoryTrace (counter : IO.Ref Nat) (st1 : SystemState) : I
     | .error _ => pure ()
   | .error _ => pure ()
   checkInvariants counter "post-untyped-retype-success-path" st1
-  -- F2-03: Type mismatch — try retypeFromUntyped on a TCB (not an untyped)
-  match SeLe4n.Kernel.retypeFromUntyped lifecycleAuthSlot ⟨12⟩ ⟨50⟩ newEp epAllocSize st1 with
+  -- F2-03: Type mismatch — carve through a capability to a TCB (not an untyped)
+  match SeLe4n.Kernel.untypedRetypeObject lifecycleAuthSlot ⟨50⟩ (carveDst 3) .endpoint st1 with
   | .error err => IO.println s!"[UMT-009] retype-from-untyped type-mismatch branch: {reprStr err}"
   | .ok _ => IO.println "[UMT-010] unexpected retype-from-untyped success on non-untyped object"
   -- F2-04: Region exhausted — try to allocate more than available.  WS-ZA
   -- ZA5.4 part 14: a size the region base is aligned to, so the refusal is the
   -- region's and not the alignment's.
-  let hugeAllocSize : Nat := 32768
-  match SeLe4n.Kernel.retypeFromUntyped untypedAuthSlot demoUntyped ⟨52⟩ newEp hugeAllocSize st1 with
+  match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot ⟨52⟩ (carveDst 3) (.untyped 15) st1 with
   | .error err => IO.println s!"[UMT-011] retype-from-untyped region-exhausted branch: {reprStr err}"
   | .ok _ => IO.println "[UMT-012] unexpected retype-from-untyped success with oversized allocation"
-  -- F2-05: Object not found — try retypeFromUntyped on nonexistent ObjId
-  match SeLe4n.Kernel.retypeFromUntyped untypedAuthSlot ⟨999⟩ ⟨50⟩ newEp epAllocSize st1 with
+  -- F2-05: Object not found — carve through a slot of a CNode that does not exist
+  match SeLe4n.Kernel.untypedRetypeObject { cnode := ⟨999⟩, slot := SeLe4n.Slot.ofNat 0 } ⟨50⟩
+      (carveDst 3) .endpoint st1 with
   | .error err => IO.println s!"[UMT-013] retype-from-untyped not-found branch: {reprStr err}"
   | .ok _ => IO.println "[UMT-014] unexpected retype-from-untyped success on missing object"
-  -- F2-06: Device restriction — create a device untyped and try to retype a TCB from it
+  -- F2-06: Device restriction — create a device untyped and try to carve an endpoint from it
   let deviceUntypedId : SeLe4n.ObjId := ⟨41⟩
   let stDevice : SystemState :=
     st1.withObjectStored deviceUntypedId (.untyped {
@@ -905,27 +903,19 @@ private def runUntypedMemoryTrace (counter : IO.Ref Nat) (st1 : SystemState) : I
             (SeLe4n.Slot.ofNat 6, { target := .object demoUntyped, rights := AccessRightSet.ofList [.read, .write, .retype] }),
             (SeLe4n.Slot.ofNat 7, { target := .object deviceUntypedId, rights := AccessRightSet.ofList [.read, .write, .retype] }) ])))
   let devAuthSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := ⟨10⟩, slot := SeLe4n.Slot.ofNat 7 }
-  let devTcb : KernelObject := .tcb {
-    tid := ⟨53⟩, priority := ⟨50⟩, domain := ⟨0⟩,
-    spaceCells := SeLe4n.Model.TCB.spaceCellsOf ⟨10⟩ ⟨20⟩, ipcBuffer := (SeLe4n.VAddr.ofNat 16384)
-    }
-  match SeLe4n.Kernel.retypeFromUntyped devAuthSlot deviceUntypedId ⟨53⟩ devTcb 1024 stDevice with
+  match SeLe4n.Kernel.untypedRetypeObject devAuthSlot ⟨53⟩ (carveDst 1) .endpoint stDevice with
   | .error err => IO.println s!"[UMT-015] retype-from-untyped device-restriction branch: {reprStr err}"
   | .ok _ => IO.println "[UMT-016] unexpected retype-from-untyped success on device untyped"
-  -- F2-07: Wrong authority — use a cap that targets the wrong object
-  match SeLe4n.Kernel.retypeFromUntyped rootSlot demoUntyped ⟨54⟩ newEp epAllocSize st1 with
-  | .error err => IO.println s!"[UMT-017] retype-from-untyped wrong-authority branch: {reprStr err}"
-  | .ok _ => IO.println "[UMT-018] unexpected retype-from-untyped success with wrong authority"
-  -- F2-08: Alloc size too small — try allocSize=1 for an endpoint (needs 64)
-  match SeLe4n.Kernel.retypeFromUntyped untypedAuthSlot demoUntyped ⟨55⟩ newEp 1 st1 with
+  -- F2-08: Alloc size too small — a child untyped of 2^10 bytes (needs a page)
+  match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot ⟨55⟩ (carveDst 3) (.untyped 10) st1 with
   | .error err => IO.println s!"[UMT-019] retype-from-untyped alloc-size-too-small branch: {reprStr err}"
   | .ok _ => IO.println "[UMT-020] unexpected retype-from-untyped success with undersized allocation"
   -- F2-09: WS-H2/H-06 childId self-overwrite guard — childId = untypedId
-  match SeLe4n.Kernel.retypeFromUntyped untypedAuthSlot demoUntyped demoUntyped newEp epAllocSize st1 with
+  match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot demoUntyped (carveDst 3) .endpoint st1 with
   | .error err => IO.println s!"[UMT-021] retype-from-untyped childId self-overwrite guard: {reprStr err}"
   | .ok _ => IO.println "[UMT-022] unexpected retype-from-untyped success with childId = untypedId"
   -- F2-10: WS-H2/A-26 childId collision — childId collides with existing object
-  match SeLe4n.Kernel.retypeFromUntyped untypedAuthSlot demoUntyped ⟨1⟩ newEp epAllocSize st1 with
+  match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot ⟨1⟩ (carveDst 3) .endpoint st1 with
   | .error err => IO.println s!"[UMT-023] retype-from-untyped childId collision guard: {reprStr err}"
   | .ok _ => IO.println "[UMT-024] unexpected retype-from-untyped success with childId collision"
   checkInvariants counter "post-untyped-retype-guards" st1

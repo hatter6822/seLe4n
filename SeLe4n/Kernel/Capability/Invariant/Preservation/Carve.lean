@@ -29,12 +29,12 @@ empty, so it did not (`cdt_addEdge_after_insert`, `treeShape_addEdge_after_fresh
 
 The untyped facts (WS-ZA ZA5.4 part 19) the carve keeps by its order.  The
 invoked capability was not full (`canAllocate` asks for room), so by (b) nothing
-below it names its untyped (`retypeFromUntyped_authority_leaf`); the child
+below it names its untyped (`untypedStage_authority_leaf`); the child
 record is new, names a fresh object and the untyped keeps its region
 (`TreeShapeOver.carveRecord`); and the free-index write only raises the index.
 The new capability names an object no slot named, recorded by the authority's
 untyped alone, so every capability to an untyped it is carved from is the
-authority or lies above it (`retypeFromUntyped_fresh_child`), and a carved
+authority or lies above it (`untypedStage_fresh_child`), and a carved
 untyped records no child (the request's `CarveRequest.object_untyped_children`).
 -/
 
@@ -145,7 +145,7 @@ theorem storeObject_untyped_preserves_capabilityBundleOffLinks
 tree and every slot are kept, every object stays in the store and the carved one
 joins it, and the untyped records are the pre-state's but for the parent, which
 records the carved object, and the carved object's own (if it is an untyped). -/
-theorem retypeFromUntyped_stores_shape
+theorem untypedStage_stores_shape
     {st stUt stCh : SystemState} {untypedId childId : SeLe4n.ObjId} {ut ut' : UntypedObject}
     {newObj : KernelObject} {idx size offset : Nat}
     (hShape : SystemState.CapTreeShape st) (hObjInv : st.objects.invExt)
@@ -202,16 +202,16 @@ starts at the authority's own index, so the authority was not full (the carve
 fit after it) and has no capability to its untyped below it
 (`TreeShapeOver.notFullLeaf`); through a slot with none, the carve resets and
 the slot has no descendant at all. -/
-theorem retypeFromUntyped_authority_noUntypedBelow
+theorem untypedStage_authority_noUntypedBelow
     (st st' : SystemState) (authority : CSpaceAddr) (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject) (allocSize : Nat) (hInv : capabilityInvariantBundle st)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     ∀ r, CapDerivationTree.CdtChildReachable st.cdt authority r →
       ¬ SystemState.untypedCapAt st.slotCapAt st.getUntyped? r untypedId := by
   have hObjInv := hInv.2.2.2.2.1
   obtain ⟨ut, _, cap, _, _, _, _, hUt, _, _, _, hAuth, hAlloc, hPreA, hLkA, _, _, _, _, _, _⟩ :=
-    retypeFromUntyped_ok_stores st st' authority untypedId childId _ _ hObjInv hStep
-  obtain ⟨utR, hUtR, hReset⟩ := retypeFromUntyped_ok_resetAdmitted st st' authority untypedId
+    untypedStage_ok_stores st st' authority untypedId childId _ _ hObjInv hStep
+  obtain ⟨utR, hUtR, hReset⟩ := untypedStage_ok_resetAdmitted st st' authority untypedId
     childId newObj allocSize hStep
   rw [hUt] at hUtR; cases hUtR
   intro r hr hru
@@ -241,19 +241,19 @@ child (`TreeShapeOver.carveRecord`), the object lands at an id that held nothing
 occupied slot, its target kept.  The authority was not full (the carve fit), so
 it had no strict descendant to its untyped, and a lower index owes (b) nothing
 more (WS-ZA ZA5.4 part 19). -/
-theorem retypeFromUntyped_preserves_capabilityInvariantBundle
+theorem untypedStage_preserves_capabilityInvariantBundle
     (st st' : SystemState) (authority : CSpaceAddr) (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject) (allocSize : Nat)
     (hInv : capabilityInvariantBundle st)
     (hCaps : ∀ s, newObj.slotCap s = none) (hLinks : ∀ s f, newObj.linkAt s f = none)
     (hKids : ∀ W, newObj.untyped? = some W → W.children = [])
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     capabilityInvariantBundle st' := by
   have hObjInv := hInv.2.2.2.2.1
-  have hFresh := retypeFromUntyped_childId_fresh authority untypedId childId newObj allocSize
+  have hFresh := untypedStage_childId_fresh authority untypedId childId newObj allocSize
     st st' hStep
   obtain ⟨ut, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, hAuth, hAlloc, hPreA, hLkA, _, _, hStUt,
-    hStCh, hOCh, hStIdx⟩ := retypeFromUntyped_ok_stores st st' authority untypedId childId _ _
+    hStCh, hOCh, hStIdx⟩ := untypedStage_ok_stores st st' authority untypedId childId _ _
       hObjInv hStep
   have hNe : childId ≠ untypedId := by
     intro h; rw [h, hUt] at hFresh; simp at hFresh
@@ -274,8 +274,8 @@ theorem retypeFromUntyped_preserves_capabilityInvariantBundle
     exact capabilityInvariantBundle_objectCapsBacked hInv oid o' slot c childId hO hL hT hChild
   obtain ⟨hBCh, hLCh⟩ := storeObject_absent_preserves_capabilityBundleOffLinks hBUt hLUt hChildUt
     hStCh hLinks hUnnamed hCaps
-  have hShapeCh := retypeFromUntyped_stores_shape hInv.treeShape hObjInv hUt hChild hNe
-    (retypeFromUntyped_childId_notIrqNode authority untypedId childId newObj allocSize st st' hStep)
+  have hShapeCh := untypedStage_stores_shape hInv.treeShape hObjInv hUt hChild hNe
+    (untypedStage_childId_notIrqNode authority untypedId childId newObj allocSize st st' hStep)
     hAlloc hStUt hStCh hCaps hKids
   have hCdtCh : stCh.cdt = st.cdt :=
     (storeObject_cdt_eq _ _ _ _ hStCh).trans (storeObject_cdt_eq _ _ _ _ hStUt)
@@ -290,7 +290,7 @@ theorem retypeFromUntyped_preserves_capabilityInvariantBundle
     unfold lifecycleRetypeAuthority at hAuth; simpa using hAuth
   have hUtSt : st.getUntyped? untypedId = some ut := by
     rw [SystemState.getUntyped?_eq_bind, hUt]; rfl
-  have hBelow := retypeFromUntyped_authority_noUntypedBelow st st' authority untypedId childId
+  have hBelow := untypedStage_authority_noUntypedBelow st st' authority untypedId childId
     newObj allocSize hInv hStep
   refine storeObject_capRewrite_restores_capabilityInvariantBundle stCh st' authority cn cap _
     hBCh hLCh hShapeCh (fun _ _ h => h) hOCh hLkA (Capability.withFreeIndex_target _ _)
@@ -305,19 +305,19 @@ theorem retypeFromUntyped_preserves_capabilityInvariantBundle
 /-- **After a carve the authority has no strict descendant holding a
 capability to its untyped**: the carve keeps the tree and every slot's target,
 and before it the authority was not full. -/
-theorem retypeFromUntyped_authority_leaf
+theorem untypedStage_authority_leaf
     (st st' : SystemState) (authority : CSpaceAddr) (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject) (allocSize : Nat) (hInv : capabilityInvariantBundle st)
     (hCaps : ∀ s, newObj.slotCap s = none)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     ∀ u, SystemState.untypedCapAt st'.slotCapAt st'.getUntyped? authority u →
       ∀ r, CapDerivationTree.CdtChildReachable st'.cdt authority r →
         ¬ SystemState.untypedCapAt st'.slotCapAt st'.getUntyped? r u := by
   have hObjInv := hInv.2.2.2.2.1
-  have hFresh := retypeFromUntyped_childId_fresh authority untypedId childId newObj allocSize
+  have hFresh := untypedStage_childId_fresh authority untypedId childId newObj allocSize
     st st' hStep
   obtain ⟨ut, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, hAuth, hAlloc, hPreA, hLkA, _, _, hStUt,
-    hStCh, hOCh, hStIdx⟩ := retypeFromUntyped_ok_stores st st' authority untypedId childId _ _
+    hStCh, hOCh, hStIdx⟩ := untypedStage_ok_stores st st' authority untypedId childId _ _
       hObjInv hStep
   have hNe : childId ≠ untypedId := by
     intro h; rw [h, hUt] at hFresh; simp at hFresh
@@ -342,7 +342,7 @@ theorem retypeFromUntyped_authority_leaf
   have hSrc : st.slotCapAt authority = some cap := (SystemState.slotCapAt_of_object hPreA).trans hLkA
   have hUtSt : st.getUntyped? untypedId = some ut := by
     rw [SystemState.getUntyped?_eq_bind, hUt]; rfl
-  have hBelow := retypeFromUntyped_authority_noUntypedBelow st st' authority untypedId childId
+  have hBelow := untypedStage_authority_noUntypedBelow st st' authority untypedId childId
     newObj allocSize hInv hStep
   -- every slot of the post-state holds a capability with a pre-state slot's target
   have hBack : ∀ r c', st'.slotCapAt r = some c' → ∃ c, st.slotCapAt r = some c ∧ c'.target = c.target := by
@@ -372,15 +372,15 @@ theorem retypeFromUntyped_authority_leaf
 /-- **The carve's authority still holds an untyped capability to its untyped**:
 the authority's capability keeps its target, and the untyped's record is
 rewritten in place, not removed. -/
-theorem retypeFromUntyped_authority_untyped
+theorem untypedStage_authority_untyped
     (st st' : SystemState) (authority : CSpaceAddr) (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject) (allocSize : Nat) (hObjInv : st.objects.invExt)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     SystemState.untypedCapAt st'.slotCapAt st'.getUntyped? authority untypedId := by
-  have hFresh := retypeFromUntyped_childId_fresh authority untypedId childId newObj allocSize
+  have hFresh := untypedStage_childId_fresh authority untypedId childId newObj allocSize
     st st' hStep
   obtain ⟨ut, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, hAuth, _, _, hLkA, hAU, _, hStUt,
-    hStCh, _, hStIdx⟩ := retypeFromUntyped_ok_stores st st' authority untypedId childId _ _
+    hStCh, _, hStIdx⟩ := untypedStage_ok_stores st st' authority untypedId childId _ _
       hObjInv hStep
   have hNe : childId ≠ untypedId := by
     intro h; rw [h, hUt] at hFresh; simp at hFresh
@@ -404,22 +404,22 @@ untyped, records nothing, and every capability to an untyped the carved object
 is carved from is the authority or lies above it — the carved object's one
 recorder is the authority's untyped (`TreeShapeOver.carvedFrom_last`), whose
 capabilities form one chain the authority, not full before the carve, ends. -/
-theorem retypeFromUntyped_fresh_child
+theorem untypedStage_fresh_child
     (st st' : SystemState) (authority : CSpaceAddr) (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject) (allocSize : Nat)
     (hInv : capabilityInvariantBundle st)
     (hCaps : ∀ s, newObj.slotCap s = none) (hLinks : ∀ s f, newObj.linkAt s f = none)
     (hKids : ∀ W, newObj.untyped? = some W → W.children = [])
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     (∀ U, st'.getUntyped? childId = some U → U.children = []) ∧
     (∀ t, SystemState.CarvedFrom st'.getUntyped? t childId →
       ∀ p, SystemState.untypedCapAt st'.slotCapAt st'.getUntyped? p t →
         p = authority ∨ CapDerivationTree.CdtChildReachable st'.cdt p authority) := by
   have hObjInv := hInv.2.2.2.2.1
-  have hFresh := retypeFromUntyped_childId_fresh authority untypedId childId newObj allocSize
+  have hFresh := untypedStage_childId_fresh authority untypedId childId newObj allocSize
     st st' hStep
   obtain ⟨ut, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, hAuth, hAlloc, _, hLkA, hAU, hAC, hStUt,
-    hStCh, hOCh, hStIdx⟩ := retypeFromUntyped_ok_stores st st' authority untypedId childId _ _
+    hStCh, hOCh, hStIdx⟩ := untypedStage_ok_stores st st' authority untypedId childId _ _
       hObjInv hStep
   have hNe : childId ≠ untypedId := by
     intro h; rw [h, hUt] at hFresh; simp at hFresh
@@ -444,9 +444,9 @@ theorem retypeFromUntyped_fresh_child
     rw [SystemState.slotCapAt_of_object (storeObject_objects_eq _ _ _ _ hInvCh hStIdx)]
     exact CNode.lookup_insert_eq cn authority.slot _ (CNode.slotsUnique_holds _)
       (CNode.slotAddressable_of_lookup _ _ _ hLkA)
-  have h' := (retypeFromUntyped_preserves_capabilityInvariantBundle st st' authority untypedId
+  have h' := (untypedStage_preserves_capabilityInvariantBundle st st' authority untypedId
     childId newObj allocSize hInv hCaps hLinks hKids hStep).treeShape
-  have hLeaf := retypeFromUntyped_authority_leaf st st' authority untypedId childId newObj
+  have hLeaf := untypedStage_authority_leaf st st' authority untypedId childId newObj
     allocSize hInv hCaps hStep
   refine ⟨fun U hU => hKids U (by rw [SystemState.getUntyped?_eq_bind, hObjCh] at hU; exact hU),
     fun t hx p hp => ?_⟩
@@ -459,13 +459,13 @@ theorem retypeFromUntyped_fresh_child
   · exact .inr (h'.carvedBelow t untypedId ht p authority hp hSrcU.namesAt)
 
 /-- A carve leaves the carved object at its id. -/
-theorem retypeFromUntyped_child_object
+theorem untypedStage_child_object
     (st st' : SystemState) (authority : CSpaceAddr) (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject) (allocSize : Nat) (hObjInv : st.objects.invExt)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     st'.objects[childId]? = some newObj := by
   obtain ⟨_, _, _, stUt, _, _, _, _, _, _, _, _, _, _, _, _, hAC, hStUt,
-    hStCh, _, hStIdx⟩ := retypeFromUntyped_ok_stores st st' authority untypedId childId _ _
+    hStCh, _, hStIdx⟩ := untypedStage_ok_stores st st' authority untypedId childId _ _
       hObjInv hStep
   have hInvUt := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hStUt
   have hInvCh := storeObject_preserves_objects_invExt _ _ _ _ hInvUt hStCh
@@ -484,17 +484,17 @@ theorem CarveRequest.object_radix_le (untypedId childId : SeLe4n.ObjId)
 /-- **A carve names nothing new in the slots, and its object is in the store**:
 the untyped's record and the carved object hold no capability, and the free-index
 write keeps the invoked capability's target. -/
-theorem retypeFromUntyped_namesAt
+theorem untypedStage_namesAt
     (st st' : SystemState) (authority : CSpaceAddr) (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject) (allocSize : Nat) (hObjInv : st.objects.invExt)
     (hCaps : ∀ s, newObj.slotCap s = none)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     (∀ r o, SystemState.namesAt st'.slotCapAt r o → SystemState.namesAt st.slotCapAt r o) ∧
       st'.objectPresent childId := by
-  have hFresh := retypeFromUntyped_childId_fresh authority untypedId childId newObj allocSize
+  have hFresh := untypedStage_childId_fresh authority untypedId childId newObj allocSize
     st st' hStep
   obtain ⟨ut, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, _, _, _, hLkA, _, _, hStUt, hStCh, hOCh,
-    hStIdx⟩ := retypeFromUntyped_ok_stores st st' authority untypedId childId _ _ hObjInv hStep
+    hStIdx⟩ := untypedStage_ok_stores st st' authority untypedId childId _ _ hObjInv hStep
   have hNe : childId ≠ untypedId := by
     intro h; rw [h, hUt] at hFresh; simp at hFresh
   have hInvUt := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hStUt
@@ -520,17 +520,17 @@ theorem retypeFromUntyped_namesAt
     exact (SystemState.namesAt_of_eq ((hB r).trans (hA r))).mp h'
   · refine ⟨?_, fun hN => ?_⟩
     · rw [storeObject_objects_eq _ _ _ _ hInvUt hStCh]; exact Option.some_ne_none _
-    · rw [retypeFromUntyped_childId_notIrqNode _ _ _ _ _ _ _ hStep] at hN; cases hN
+    · rw [untypedStage_childId_notIrqNode _ _ _ _ _ _ _ hStep] at hN; cases hN
 
 /-- After a carve the authority's slot still holds a capability: its free index
 was advanced in place. -/
-theorem retypeFromUntyped_lookupSlotCap_authority
+theorem untypedStage_lookupSlotCap_authority
     (st st' : SystemState) (authority : CSpaceAddr) (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject) (allocSize : Nat) (hObjInv : st.objects.invExt)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     (SystemState.lookupSlotCap st' authority).isSome := by
   obtain ⟨_, _, _, _, _, _, cn, _, _, _, _, _, _, _, hLkA, _, _, hStUt, hStCh, _,
-    hStIdx⟩ := retypeFromUntyped_ok_stores st st' authority untypedId childId _ _ hObjInv hStep
+    hStIdx⟩ := untypedStage_ok_stores st st' authority untypedId childId _ _ hObjInv hStep
   have hInvCh := storeObject_preserves_objects_invExt _ _ _ _
     (storeObject_preserves_objects_invExt _ _ _ _ hObjInv hStUt) hStCh
   have hO := storeObject_objects_eq _ _ _ _ hInvCh hStIdx
@@ -582,7 +582,7 @@ theorem CarveRequest.object_untyped_children (untypedId childId : SeLe4n.ObjId)
   subst hW; rfl
 
 /-- **The untyped carve preserves the capability bundle** (WS-ZA ZA5.4 part 17),
-all eight conjuncts: the carve itself (`retypeFromUntyped_preserves_capabilityInvariantBundle`,
+all eight conjuncts: the carve itself (`untypedStage_preserves_capabilityInvariantBundle`,
 over a carved object that holds no capability and no link), a scrub of machine
 memory, the install of the new capability into the empty destination, and its
 edge under the invoked slot, `cdtAddChild src dst .retype`, as a copy's.  The
@@ -598,16 +598,16 @@ theorem untypedRetypeObject_preserves_capabilityInvariantBundle
     untypedRetypeObject_ok_decompose src dst childId req st st' hInv.2.2.2.2.1 hStep
   have hKids := CarveRequest.object_untyped_children untypedId childId ut
     (req.carveIndex ut (retypeFreeIndex st src utCap)) req
-  have hInv1 := retypeFromUntyped_preserves_capabilityInvariantBundle st st1 src untypedId
+  have hInv1 := untypedStage_preserves_capabilityInvariantBundle st st1 src untypedId
     childId _ _ hInv (CarveRequest.object_slotCap _ _ _ _ req)
     (CarveRequest.object_linkAt _ _ _ _ req)
     hKids hRt
-  have hLeaf1 := retypeFromUntyped_authority_leaf st st1 src untypedId childId _ _ hInv
+  have hLeaf1 := untypedStage_authority_leaf st st1 src untypedId childId _ _ hInv
     (CarveRequest.object_slotCap _ _ _ _ req) hRt
-  obtain ⟨hKids1, hBelow1⟩ := retypeFromUntyped_fresh_child st st1 src untypedId childId _ _ hInv
+  obtain ⟨hKids1, hBelow1⟩ := untypedStage_fresh_child st st1 src untypedId childId _ _ hInv
     (CarveRequest.object_slotCap _ _ _ _ req) (CarveRequest.object_linkAt _ _ _ _ req)
     hKids hRt
-  have hSrc1 := retypeFromUntyped_lookupSlotCap_authority st st1 src untypedId childId _ _
+  have hSrc1 := untypedStage_lookupSlotCap_authority st st1 src untypedId childId _ _
     hInv.2.2.2.2.1 hRt
   have hObjZ := CarveRequest.scrub_objects st1 ut (req.carveIndex ut (retypeFreeIndex st src utCap)) req
   have hCdtZ := CarveRequest.scrub_cdt st1 ut (req.carveIndex ut (retypeFreeIndex st src utCap)) req
@@ -623,15 +623,15 @@ theorem untypedRetypeObject_preserves_capabilityInvariantBundle
       (by rw [CarveRequest.capability_eq]) fun id cn hT hC => by
         rw [CarveRequest.capability_eq] at hT; cases hT
         rw [SystemState.getCNode?_eq_some_iff, hObjZ,
-          retypeFromUntyped_child_object st st1 src untypedId childId _ _ hInv.2.2.2.2.1 hRt] at hC
+          untypedStage_child_object st st1 src untypedId childId _ _ hInv.2.2.2.2.1 hRt] at hC
         exact CarveRequest.object_radix_le untypedId childId ut _ req cn (Option.some.inj hC))
     hIns
   have hCdt := cdt_addEdge_after_insert _ st2 src dst _ .retype hInvZ.2.1 hInvZ.2.2.1 hObjInvZ
     hSrc hIns hInvZ.linksAgree
   -- The carved object's id held nothing, so no slot named it (`live`), and the
   -- carve names nothing new: the new capability is the only slot naming it.
-  have hFresh := retypeFromUntyped_childId_fresh src untypedId childId _ _ st st1 hRt
-  obtain ⟨hNm1, hPres1⟩ := retypeFromUntyped_namesAt st st1 src untypedId childId _ _
+  have hFresh := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt
+  obtain ⟨hNm1, hPres1⟩ := untypedStage_namesAt st st1 src untypedId childId _ _
     hInv.2.2.2.2.1 (CarveRequest.object_slotCap _ _ _ _ req) hRt
   have hCapZ : (req.scrub st1 ut (req.carveIndex ut (retypeFreeIndex st src utCap))).slotCapAt =
       st1.slotCapAt := funext fun r => by
@@ -643,7 +643,7 @@ theorem untypedRetypeObject_preserves_capabilityInvariantBundle
     hInvZ.2.1 hObjInvZ hSrc hIns (by rw [hCapZ, hUtZ, hCdtZ]; exact hLeaf1)
     ⟨untypedId, by
       rw [hCapZ, hUtZ]
-      exact retypeFromUntyped_authority_untyped st st1 src untypedId childId _ _
+      exact untypedStage_authority_untyped st st1 src untypedId childId _ _
         hInv.2.2.2.2.1 hRt⟩
     (fun u hu _ => by
       rw [CarveRequest.capability_eq] at hu ⊢
@@ -661,7 +661,7 @@ theorem untypedRetypeObject_preserves_capabilityInvariantBundle
         | some _ => rw [h] at hFresh; simp at hFresh
       · refine ⟨?_, fun hN => ?_⟩
         · rw [hObjZ]; exact hPres1.1
-        · rw [retypeFromUntyped_childId_notIrqNode _ _ _ _ _ _ _ hRt] at hN; cases hN
+        · rw [untypedStage_childId_notIrqNode _ _ _ _ _ _ _ hRt] at hN; cases hN
   rcases hBundle2 with ⟨⟨_, _, _, hDepth2, hObjInv2, hRCPV2⟩, -, -⟩
   have hObjFinal : ({ st2 with cdt := st2.cdt.addEdge src dst .retype }).objects = st2.objects := rfl
   exact capabilityInvariantBundle_of_linkReach

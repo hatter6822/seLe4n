@@ -54,7 +54,7 @@ that decomposition applied to a different premise:
   the shared fragment of the global projection
   (`onCore_sharedFragment_eq_globalProjection`).  The boot core is the global
   projection itself; every other core is §2 at `c' = bootCoreId`.
-* §4 lifts all thirty-six `KernelOperation` variants.
+* §4 lifts all thirty-five `KernelOperation` variants.
 * §6 carries the result through the SM3 two-phase-locking bracket.
 
 ## On the plan's proof sketch
@@ -459,7 +459,7 @@ theorem trace_preserves_projectionOnCore (ctx : LabelingContext) (observer : IfO
 
 
 -- ============================================================================
--- §4  SM8.B.3 — the thirty-six per-operation lifts
+-- §4  SM8.B.3 — the thirty-five per-operation lifts
 -- ============================================================================
 --
 -- §4a proves the confinement premise of §3 for each kernel operation the
@@ -1545,20 +1545,6 @@ theorem cspaceMutate_confinedToCore (st st' : SystemState) (addr : CSpaceAddr)
           | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
       · simp at hStep
 
-/-- WS-ZA ZA5.4 part 14: the carve writes only the object store — the untyped's
-record, the child and the authority's CNode, three `storeObject`s. -/
-theorem retypeFromUntyped_confinedToCore (st st' : SystemState) (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject) (allocSize : Nat)
-    (c₀ : CoreId) (hObjInv : st.objects.invExt)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
-    observableSlotsConfinedToCore st st' c₀ := by
-  obtain ⟨_, _, _, stUt, _, stCh, _, _, _, _, _, _, _, _, _, _, _, hStoreUt,
-    hStoreChild, _, hStoreIdx⟩ :=
-    retypeFromUntyped_ok_stores st st' authority untypedId childId newObj allocSize hObjInv hStep
-  exact observableSlotsConfinedToCore_trans (storeObject_confinedToCore _ _ _ _ c₀ hStoreUt)
-    (observableSlotsConfinedToCore_trans (storeObject_confinedToCore _ _ _ _ c₀ hStoreChild)
-      (storeObject_confinedToCore _ _ _ _ c₀ hStoreIdx))
-
 /-- SM8.B.3: `vspaceMapPage` writes only the VSpace root object. -/
 theorem vspaceMapPage_confinedToCore (st st' : SystemState) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr) (perms : PagePermissions) (c₀ : CoreId)
@@ -1670,7 +1656,7 @@ theorem serviceQueryStaged_confinedToCore (ctx : LabelingContext) (st st' : Syst
   · cases hStep
 
 
-/-! ### §4b  The thirty-six per-operation non-interference theorems
+/-! ### §4b  The thirty-five per-operation non-interference theorems
 
 One theorem per `KernelOperation` variant.  Each takes exactly the hypotheses
 its `NonInterferenceStep` constructor takes — no more — and concludes
@@ -1749,23 +1735,6 @@ theorem nonInterference_perCore_cspaceRevoke (ctx : LabelingContext) (observer :
   nonInterference_perCore ctx observer st st' hObjInv hIdxComplete hObjSetInv hBind
     (.cspaceRevoke addr hAddrHigh hStep)
     (cspaceRevoke_confinedToCore st st' addr bootCoreId hStep)
-
-theorem nonInterference_perCore_retypeFromUntyped (ctx : LabelingContext)
-    (observer : IfObserver) (st st' : SystemState) (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject) (allocSize : Nat)
-    (hObjInv : st.objects.invExt) (hIdxComplete : objectIndexSetComplete st)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
-    (hBind : bindingLabelsEqual ctx st)
-    (hUntypedHigh : objectObservable ctx observer untypedId = false)
-    (hChildHigh : objectObservable ctx observer childId = false)
-    (hAuthorityHigh : objectObservable ctx observer authority.cnode = false)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
-    lowEquivalent_smp ctx observer st' st :=
-  nonInterference_perCore ctx observer st st' hObjInv hIdxComplete hObjSetInv hBind
-    (.retypeFromUntyped authority untypedId childId newObj allocSize hUntypedHigh hChildHigh
-      hAuthorityHigh hStep)
-    (retypeFromUntyped_confinedToCore st st' authority untypedId childId newObj allocSize
-      bootCoreId hObjInv hStep)
 
 theorem nonInterference_perCore_notificationSignal (ctx : LabelingContext) (observer : IfObserver)
     (st st' : SystemState) (notificationId : SeLe4n.ObjId) (badge : SeLe4n.Badge)
@@ -2177,7 +2146,7 @@ projection hypothesis instead of an operational one, so nothing about their
 per-core write set can be derived — and under SMP the dispatch they stand for
 genuinely writes a remote core (the cross-core wake).  Each therefore takes the
 confinement premise; `perCoreConfinementDerived_count` records that this
-is exactly four of the thirty-six. -/
+is exactly four of the thirty-five. -/
 
 theorem nonInterference_perCore_syscallDispatch (ctx : LabelingContext) (observer : IfObserver)
     (st st' : SystemState)
@@ -2265,7 +2234,7 @@ The match is exhaustive, so a new `KernelOperation` variant fails to compile
 until it is given a per-core theorem — the same tripwire the single-core
 mapping carries, one layer up.  `niStepCoverage_perCore_injective` makes the
 correspondence 1:1; the coverage count over the whole per-core taxonomy, these
-thirty-six and the per-core scheduler steps beside them, is
+thirty-five and the per-core scheduler steps beside them, is
 `niStepCoverage_perCore_count` in `PerCoreSchedulerNonInterference.lean`
 (WS-ZA ZA6.30). -/
 def kernelOperationPerCoreNiTheorem : KernelOperation → String
@@ -2273,7 +2242,6 @@ def kernelOperationPerCoreNiTheorem : KernelOperation → String
   | .endpointSendDual               => niName! nonInterference_perCore_endpointSendDual
   | .cspaceMint                     => niName! nonInterference_perCore_cspaceMint
   | .cspaceRevoke                   => niName! nonInterference_perCore_cspaceRevoke
-  | .retypeFromUntyped              => niName! nonInterference_perCore_retypeFromUntyped
   | .notificationSignal             => niName! nonInterference_perCore_notificationSignal
   | .notificationWait               => niName! nonInterference_perCore_notificationWait
   | .cspaceInsertSlot               => niName! nonInterference_perCore_cspaceInsertSlot
@@ -2324,13 +2292,13 @@ hypothesis and no operational one.
 silently classified any future `KernelOperation` variant as "derived" — a
 wildcard cannot be an exhaustiveness tripwire, and only
 `perCoreConfinementDerived_count` breaking would have caught it, one step
-removed from the cause.  Spelling all thirty-six arms out makes a new variant a
+removed from the cause.  Spelling all thirty-five arms out makes a new variant a
 *compile* error here, at the table that would have mis-described it. -/
 def perCoreConfinementDerived : KernelOperation → Bool
   | .syscallDispatchHigh | .endpointCallWithDonationHigh
   | .endpointReplyWithReversionHigh | .handleInterrupt => false
   | .chooseThread | .endpointSendDual | .cspaceMint | .cspaceRevoke
-  | .retypeFromUntyped | .notificationSignal
+  | .notificationSignal
   | .notificationWait | .cspaceInsertSlot | .schedule | .vspaceMapPage
   | .vspaceUnmapPage | .vspaceLookup | .cspaceCopy | .cspaceMove
   | .cspaceDeleteSlot | .endpointReply | .endpointReceiveDualHigh
@@ -2340,16 +2308,16 @@ def perCoreConfinementDerived : KernelOperation → Bool
   | .cspaceMutateHigh | .handleYield | .timerTick | .syscallDecodeError
   | .registerServiceChecked | .revokeServiceChecked | .serviceQueryChecked => true
 
-/-- SM8.B.5: thirty-two of the thirty-six operations discharge the confinement
+/-- SM8.B.5: thirty-one of the thirty-five operations discharge the confinement
 premise from their own semantics; exactly four — the catch-alls — do not.
 
 **Stated over `KernelOperation.all`** (WS-SM SM8.E.2), as the coverage count
-is over its enumeration: the thirty-five-element literal this replaced could
-not notice a thirty-sixth operation.  The complement is stated
+is over its enumeration: the literal this replaced could
+not notice an operation added to the type.  The complement is stated
 too, so the two numbers are checked against the same enumeration rather than
 against each other's arithmetic. -/
 theorem perCoreConfinementDerived_count :
-    (KernelOperation.all.filter perCoreConfinementDerived).length = 32 := by decide
+    (KernelOperation.all.filter perCoreConfinementDerived).length = 31 := by decide
 
 /-- SM8.B.5: …and exactly four do not, so the split is total over the
 enumeration.  A future operation added to `KernelOperation.all` without a
@@ -2366,7 +2334,7 @@ post-state is `lowEquivalent_smp` to the pre-state.
 Like its single-core counterpart `niStepConstructorCoverage`, this witnesses
 *discoverability* over the operation taxonomy, not per-op semantics: the
 universal witness is the state-identity step.  The per-op semantic content is
-§4b's thirty-six theorems, indexed by `kernelOperationPerCoreNiTheorem`.  The
+§4b's thirty-five theorems, indexed by `kernelOperationPerCoreNiTheorem`.  The
 exhaustive match is the tripwire — a new `KernelOperation` variant makes this
 proof non-exhaustive and the build fails. -/
 theorem niStepCoverage_perCore (ctx : LabelingContext) (observer : IfObserver)
@@ -2378,7 +2346,7 @@ theorem niStepCoverage_perCore (ctx : LabelingContext) (observer : IfObserver)
         bindingLabelsEqual ctx st → lowEquivalent_smp ctx observer st' st) := by
   intro
     | .chooseThread | .endpointSendDual | .cspaceMint | .cspaceRevoke
-    | .retypeFromUntyped | .notificationSignal
+    | .notificationSignal
     | .notificationWait | .cspaceInsertSlot | .schedule | .vspaceMapPage
     | .vspaceUnmapPage | .vspaceLookup | .cspaceCopy | .cspaceMove
     | .cspaceDeleteSlot | .endpointReply | .endpointReceiveDualHigh

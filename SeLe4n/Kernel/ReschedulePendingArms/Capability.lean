@@ -369,9 +369,9 @@ theorem untypedRetypeObject_keyFrameOffChild (src dst : CSpaceAddr) (childId : S
     st'.scheduler = st.scheduler ∧ st'.objects.invExt := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
     untypedRetypeObject_ok_decompose src dst childId req st st' hObjInv hStep
-  have hFresh := retypeFromUntyped_childId_fresh src untypedId childId _ _ st st1 hRt
+  have hFresh := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt
   obtain ⟨ut₀, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, _, _, _, _, _, _, hStUt, hStCh, hOCh,
-    hStIdx⟩ := retypeFromUntyped_ok_stores st st1 src untypedId childId _ _ hObjInv hRt
+    hStIdx⟩ := untypedStage_ok_stores st st1 src untypedId childId _ _ hObjInv hRt
   have k1 := storeObject_inert_keyFrame hObjInv hStUt (by rw [hUt]; rfl) rfl
   have hNe : childId ≠ untypedId := by
     intro h; rw [h, hUt] at hFresh; simp at hFresh

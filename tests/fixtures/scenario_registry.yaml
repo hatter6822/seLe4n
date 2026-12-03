@@ -453,11 +453,6 @@ scenarios:
     function: runUntypedMemoryTrace
     subsystem: Lifecycle
     description: "retype-from-untyped device-restriction branch: SeLe4n.Model.KernelError.untypedD"
-  UMT-017:
-    source: SeLe4n/Testing/MainTraceHarness.lean
-    function: runUntypedMemoryTrace
-    subsystem: Lifecycle
-    description: "retype-from-untyped wrong-authority branch: SeLe4n.Model.KernelError.illegalAuth"
   UMT-019:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runUntypedMemoryTrace

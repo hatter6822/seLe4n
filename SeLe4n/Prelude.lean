@@ -215,7 +215,7 @@ rejects the sentinel value (ID 0).
 `ObjId` namespace with `SchedContextId.toObjId` — both map their `.val` to the
 same `ObjId` space. A `ThreadId(5)` and `SchedContextId(5)` produce the same
 `ObjId(5)`. The object store (a functional map) prevents aliasing: each ObjId
-maps to exactly one `KernelObject` variant. `retypeFromUntyped_childId_fresh`
+maps to exactly one `KernelObject` variant. `untypedStage_childId_fresh`
 (Lifecycle/Operations.lean) ensures all new allocations target fresh ObjIds.
 See `typedIdDisjointness` (CrossSubsystem.lean) for the formal statement. -/
 @[inline] def toObjId (id : ThreadId) : ObjId := ObjId.ofNat id.toNat
@@ -539,7 +539,7 @@ namespace SchedContextId
     both use identity mappings. The object store's functional-map property
     guarantees that each ObjId maps to at most one `KernelObject` variant,
     preventing type confusion. See `typedIdDisjointness` (CrossSubsystem.lean)
-    and `retypeFromUntyped_childId_fresh` (Lifecycle/Operations.lean). -/
+    and `untypedStage_childId_fresh` (Lifecycle/Operations.lean). -/
 @[inline] def toObjId (id : SchedContextId) : ObjId := ObjId.ofNat id.toNat
 
 /-- Convert ObjId to SchedContextId. -/

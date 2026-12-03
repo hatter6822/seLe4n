@@ -63,7 +63,7 @@ follow from compositional reasoning over `storeObject`-level primitives.
 - `cspaceMove_preserves_lowEquivalent` — line 1158
 
 **Lifecycle operations (completed WS-K-F5):**
-- `retypeFromUntyped_preserves_lowEquivalent` — end of this file
+- `untypedStage_preserves_lowEquivalent` — end of this file
 
 The pattern for each is identical: all mutations happen at non-observable
 targets via `storeObject`, and CDT/lifecycle metadata is not part of
@@ -3261,12 +3261,12 @@ theorem timerTick_preserves_lowEquivalent
 -- ============================================================================
 
 /-- WS-K-F5: `retypeFromUntyped` at non-observable targets preserves
-low-equivalence. The operation decomposes (via `retypeFromUntyped_ok_stores`)
+low-equivalence. The operation decomposes (via `untypedStage_ok_stores`)
 into a read-only `cspaceLookupSlot` followed by three stores — the child's
 record in the untyped, the new child, and (WS-ZA ZA5.4 part 13) the authority
 capability's advanced free index in its CNode. All three targets are
 non-observable, so each store preserves low-equivalence. -/
-theorem retypeFromUntyped_preserves_lowEquivalent
+theorem untypedStage_preserves_lowEquivalent
     (ctx : LabelingContext) (observer : IfObserver)
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
@@ -3278,16 +3278,16 @@ theorem retypeFromUntyped_preserves_lowEquivalent
     (hAuthorityHigh : objectObservable ctx observer authority.cnode = false)
     (hObjInv₁ : s₁.objects.invExt)
     (hObjInv₂ : s₂.objects.invExt)
-    (hStep₁ : retypeFromUntyped authority untypedId childId newObj allocSize s₁ = .ok ((), s₁'))
-    (hStep₂ : retypeFromUntyped authority untypedId childId newObj allocSize s₂ = .ok ((), s₂')) :
+    (hStep₁ : UntypedStage authority untypedId childId newObj allocSize s₁ s₁')
+    (hStep₂ : UntypedStage authority untypedId childId newObj allocSize s₂ s₂') :
     lowEquivalent ctx observer s₁' s₂' := by
   -- Decompose each step into constituent storeObject calls
   obtain ⟨ut₁, ut₁', _, stUt₁, _, stCh₁, _, _, _, _, _, _, _, _, _, _, _, hStoreUt₁,
     hStoreChild₁, _, hStoreIdx₁⟩ :=
-    retypeFromUntyped_ok_stores s₁ s₁' authority untypedId childId newObj allocSize hObjInv₁ hStep₁
+    untypedStage_ok_stores s₁ s₁' authority untypedId childId newObj allocSize hObjInv₁ hStep₁
   obtain ⟨ut₂, ut₂', _, stUt₂, _, stCh₂, _, _, _, _, _, _, _, _, _, _, _, hStoreUt₂,
     hStoreChild₂, _, hStoreIdx₂⟩ :=
-    retypeFromUntyped_ok_stores s₂ s₂' authority untypedId childId newObj allocSize hObjInv₂ hStep₂
+    untypedStage_ok_stores s₂ s₂' authority untypedId childId newObj allocSize hObjInv₂ hStep₂
   -- First storeObject (untyped update) at non-observable untypedId
   have hMid := storeObject_at_unobservable_preserves_lowEquivalent
     ctx observer untypedId (.untyped ut₁') (.untyped ut₂') s₁ s₂ stUt₁ stUt₂
