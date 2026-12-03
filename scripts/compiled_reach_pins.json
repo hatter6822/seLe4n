@@ -2061,6 +2061,9 @@
   "SeLe4n.Model._aux_SeLe4n_Model_Object_Types___macroRules_SeLe4n_Model_tacticYield_code_kept_1",
   "SeLe4n.Model._aux_SeLe4n_Model_State___macroRules_SeLe4n_Model_tacticCapacity_kept_1",
   "SeLe4n.Model._aux_SeLe4n_Model_State___macroRules_SeLe4n_Model_tacticGhosts_kept_1",
+  "SeLe4n.Model.drawObjIds",
+  "SeLe4n.Model.drawableObjIds",
+  "SeLe4n.Model.drawnObjId?",
   "SeLe4n.Model.freezeMap_empty._auto_3",
   "SeLe4n.Model.instBEqFault",
   "SeLe4n.Model.instBEqICacheLine",
@@ -2183,6 +2186,7 @@
   "SeLe4n.Model.kindPreservingWrite.of_objects_eq._auto_1",
   "SeLe4n.Model.maxCdtDepth",
   "SeLe4n.Model.objReplyView",
+  "SeLe4n.Model.returnObjId",
   "SeLe4n.Model.selectionCode",
   "SeLe4n.Model.storeObjectChecked",
   "SeLe4n.Model.storeObject_kindPreservingWrite._auto_1",
@@ -2196,6 +2200,7 @@
   "SeLe4n.Model.tacticGhosts_kept",
   "SeLe4n.Model.tacticTaint_words_kept",
   "SeLe4n.Model.tacticYield_code_kept",
+  "SeLe4n.Model.windowObjId",
   "SeLe4n.ObjectKind.cnode.elim",
   "SeLe4n.ObjectKind.ctorElim",
   "SeLe4n.ObjectKind.endpoint.elim",
@@ -2453,8 +2458,6 @@
   "SeLe4n.instInhabitedIrq.default",
   "SeLe4n.instInhabitedKindedObjId",
   "SeLe4n.instInhabitedKindedObjId.default",
-  "SeLe4n.instInhabitedObjId",
-  "SeLe4n.instInhabitedObjId.default",
   "SeLe4n.instInhabitedObjectKind",
   "SeLe4n.instInhabitedObjectKind.default",
   "SeLe4n.instInhabitedRegName",
@@ -6326,10 +6329,6 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
-   "constant": "SeLe4n.Kernel.resolveRetypeSlots",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
    "constant": "SeLe4n.Kernel.resolveSchedControlConfigureTarget",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -6351,10 +6350,6 @@
   },
   {
    "constant": "SeLe4n.Kernel.resumeThreadOnCoreWriteSet",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.retypeDestinationCNode",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
@@ -7044,6 +7039,10 @@
   {
    "constant": "SeLe4n.Model.ObjIdPool.rangeFreeIds",
    "reason": "a range's free ids over a caller's presence test: the specification `bootIdPool`'s loop is proved equal to (`bootFreeIdsInto_eq`), compiled only for the test state builder's pool (`ObjIdPool.ofRange`)"
+  },
+  {
+   "constant": "SeLe4n.Model.ObjIdPool.rangeMember",
+   "reason": "a range's membership bytes over a caller's presence test, built for the test state builder's pool (`ObjIdPool.ofRange`); the boot fills its bytes by a closure-free loop (`bootMemberInto`)"
   },
   {
    "constant": "SeLe4n.Model.PagePermissions.readOnly",

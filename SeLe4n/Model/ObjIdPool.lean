@@ -135,13 +135,37 @@ held pool is popped in place. -/
 @[simp] theorem pop_size (p : ObjIdPool) : p.pop.size = p.size := rfl
 @[simp] theorem pop_free (p : ObjIdPool) : p.pop.free = p.free.pop := rfl
 
+/-- **`pop` as compiled**: the top read before the stack is popped, so the pop
+is the stack's last reader and `Array.pop` shrinks it in place (read after,
+the top would keep the stack shared across the pop, which then copies it). -/
+@[inline] def popCode (p : ObjIdPool) : ObjIdPool :=
+  let top := p.free.back!
+  { base := p.base
+    size := p.size
+    free := p.free.pop
+    member := p.member.set! (top.toNat - p.base) 0
+    inRange := p.pop.inRange
+    nodup := p.pop.nodup
+    memberSize := p.pop.memberSize
+    memberAgrees := p.pop.memberAgrees }
+
+@[csimp] theorem pop_eq_code : @pop = @popCode := rfl
+
+/-- **`x` can be returned to the pool**: its range holds it and its byte says it
+is not free.  Out of line, so the push's fields are read from the pool only
+once it is handed over, and its stack and bytes are written in place. -/
+@[noinline] def pushable (p : ObjIdPool) (x : SeLe4n.ObjId) : Bool :=
+  decide (p.base ≤ x.toNat ∧ x.toNat < p.base + p.size ∧ p.member.get! (x.toNat - p.base) ≠ 1)
+
 /-- **Return `x` to the pool**: pushed onto the stack with its byte set, when
 the range holds it and it is not already free (its byte, read in constant
 time); the pool as it was otherwise.  `Array.push` within the stack's storage
-and `ByteArray.set!` write in place. -/
-@[inline] def push (p : ObjIdPool) (x : SeLe4n.ObjId) : ObjIdPool :=
-  if h : p.base ≤ x.toNat ∧ x.toNat < p.base + p.size ∧
-      p.member.get! (x.toNat - p.base) ≠ 1 then
+and `ByteArray.set!` write in place.  Out of line, so the pool it is handed
+is its own parameter, taken out of the pools array (`Array.modify`), as
+`popN` is. -/
+@[noinline] def push (p : ObjIdPool) (x : SeLe4n.ObjId) : ObjIdPool :=
+  if hp : p.pushable x then
+    have h := of_decide_eq_true hp
     { base := p.base
       size := p.size
       free := p.free.push x
@@ -480,7 +504,7 @@ the top read in place, the sentinel past either end (`windowObjId_eq_code`). -/
   · simp only [if_neg hk, dif_neg hk]
 
 /-- **`drawObjIds` as compiled.** -/
-@[inline] def drawObjIdsCode (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) (n : Nat) :
+@[noinline] def drawObjIdsCode (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) (n : Nat) :
     Array ObjIdPool :=
   let k := poolIndexWord pools untypedId pools.size 0
   if k < pools.size then pools.modify k (·.popN n) else pools
@@ -494,7 +518,7 @@ the top read in place, the sentinel past either end (`windowObjId_eq_code`). -/
   · simp only [if_neg hk]
 
 /-- **`returnObjId` as compiled.** -/
-@[inline] def returnObjIdCode (pools : Array ObjIdPool) (x : SeLe4n.ObjId) : Array ObjIdPool :=
+@[noinline] def returnObjIdCode (pools : Array ObjIdPool) (x : SeLe4n.ObjId) : Array ObjIdPool :=
   let k := poolIndexWord pools x pools.size 0
   if k < pools.size then pools.modify k (·.push x) else pools
 

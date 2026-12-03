@@ -32,7 +32,7 @@ built over it).
 namespace SeLe4n.Testing.StateHoldPins
 open SeLe4n.Testing.StateHoldAnalysis
 
-/-- 4030 holds in 1106 entries. -/
+/-- 4030 holds in 1107 entries. -/
 def pinnedHolds : Array PinnedHold := #[
   { kind := "alias", caller := "Array.append._redArg",
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Array.append.spec_0._redArg", count := 2 }
@@ -654,6 +654,8 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.serviceEndpointWriteAdmitted", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
       callee := "SeLe4n.Kernel.setAffinityPerformImpl", count := 1 }
+  , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
+      callee := "SeLe4n.Kernel.untypedRetypeWindowCode", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
       callee := "SeLe4n.Model.SystemState.releasePlaceImpl", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
