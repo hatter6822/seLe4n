@@ -83,6 +83,13 @@ theorem updatePipBoost_preserves_machine (st : SystemState) (tid : ThreadId) :
   updatePipBoost_frame (fun s => s.machine) st tid
     (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
 
+/-- `updatePipBoost` leaves the object-id pools alone: it rewrites one
+TCB's boost and the run queue, never an id pool. -/
+@[simp] theorem updatePipBoost_preserves_idPools (st : SystemState) (tid : ThreadId) :
+    (updatePipBoost st tid).idPools = st.idPools :=
+  updatePipBoost_frame (fun s => s.idPools) st tid
+    (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
+
 /-- D4-P: `updatePipBoost` preserves the `lifecycle` field. -/
 theorem updatePipBoost_preserves_lifecycle (st : SystemState) (tid : ThreadId) :
     (updatePipBoost st tid).lifecycle = st.lifecycle :=

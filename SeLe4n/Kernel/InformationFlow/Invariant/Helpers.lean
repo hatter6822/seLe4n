@@ -162,6 +162,16 @@ theorem storeObject_at_unobservable_preserves_lowEquivalent
     exact hMemLow
   unfold lowEquivalent
   simp [projectState, hObj', hRun', hCur', hDom', hIrq', hIdx', hDTR, hDS, hDSI, hMR, hMem]
+  free_ids_close
+
+/-- WS-SX SX53.1 part 7: **an insert into a slot keeps the pools** — it is one
+store. -/
+theorem cspaceInsertSlot_idPools {st st' : SystemState} {addr : CSpaceAddr} {cap : Capability}
+    (hStep : cspaceInsertSlot addr cap st = .ok ((), st')) : st'.idPools = st.idPools := by
+  obtain ⟨_, _, _, _, hStore⟩ := cspaceInsertSlot_ok_decompose st st' addr cap hStep
+  exact storeObject_idPools hStore
+
+macro_rules | `(tactic| free_ids_pools) => `(tactic| exact cspaceInsertSlot_idPools (by assumption))
 
 -- ============================================================================
 -- WS-E3/H-09: Multi-step operation helpers for non-interference
@@ -480,6 +490,8 @@ theorem removeRunnable_preserves_projection
       projectMemory ctx observer st :=
     projectMemory_eq_of_memory_eq ctx observer (removeRunnable st tid) st (by rw [hD])
   simp only [projectState, hObj, hRun, hCur, hDom, hIrq, hIdx, hDTR, hDS, hDSI, hMR, hMem]
+  congr 1
+  free_ids_close
 
 /-- Adding a non-observable thread to runnable preserves low-equivalence projection. -/
 theorem ensureRunnable_preserves_projection
@@ -573,6 +585,7 @@ theorem storeTcbIpcState_preserves_projection
               storeObject_machine_eq st pair.2 tid.toObjId _ hStore]
       · -- R5-C.1: memory
         exact storeObject_preserves_projectMemory ctx observer st pair.2 tid.toObjId _ hStore
+      free_ids_close
 
 /-- WS-H9: storeTcbPendingMessage at a non-observable object preserves projection. -/
 theorem storeTcbPendingMessage_preserves_projection
@@ -611,6 +624,7 @@ theorem storeTcbPendingMessage_preserves_projection
               storeObject_machine_eq st pair.2 tid.toObjId _ hStore]
       · -- R5-C.1: memory
         exact storeObject_preserves_projectMemory ctx observer st pair.2 tid.toObjId _ hStore
+      free_ids_close
 
 /-- WS-H9: storeTcbIpcStateAndMessage at a non-observable object preserves projection. -/
 theorem storeTcbIpcStateAndMessage_preserves_projection
@@ -651,6 +665,7 @@ theorem storeTcbIpcStateAndMessage_preserves_projection
               storeObject_machine_eq st pair.2 tid.toObjId _ hStore]
       · -- R5-C.1: memory
         exact storeObject_preserves_projectMemory ctx observer st pair.2 tid.toObjId _ hStore
+      free_ids_close
 
 /-- `storeTcbIpcStateAndMessage_preserves_projection` for the store of a thread a signal wakes (`storeTcbSignalWoken`). -/
 theorem storeTcbSignalWoken_preserves_projection
@@ -691,6 +706,7 @@ theorem storeTcbSignalWoken_preserves_projection
               storeObject_machine_eq st pair.2 tid.toObjId _ hStore]
       · -- R5-C.1: memory
         exact storeObject_preserves_projectMemory ctx observer st pair.2 tid.toObjId _ hStore
+      free_ids_close
 
 /-- A kernel state whose object store is `st`'s with one extra insert at a
 **non-observable** id has the same observable object projection as `st`. -/
@@ -739,6 +755,7 @@ theorem storeObject_preserves_projection
           storeObject_machine_eq st st' oid obj hStore]
   · -- R5-C.1: memory
     exact storeObject_preserves_projectMemory ctx observer st st' oid obj hStore
+  free_ids_close
 
 /-- Finding F-1: `storeTcbReceiveComplete` at a non-observable object preserves
 projection.  The store touches only the (non-observable) target TCB; the extra
@@ -832,6 +849,7 @@ theorem storeObject_projectionStable_preserves_projection
   · simp [projectMachineRegs, storeObject_scheduler_eq st st' oid _ hStore,
           storeObject_machine_eq st st' oid _ hStore]
   · exact storeObject_preserves_projectMemory ctx observer st st' oid _ hStore
+  free_ids_close
 
 /-- WS-OD OD3.2: **the donation return's reply-stack head clear is invisible to
 every observer.**
@@ -1375,6 +1393,7 @@ theorem cspaceMint_preserves_lowEquivalent
             projectMemory_eq_of_memory_eq ctx observer s₂' s₂
               (by rw [cspaceInsertSlot_preserves_machine s₂ s₂' dst c₂ hInsert₂])]
         exact congrArg ObservableState.memory hLow
+      free_ids_close
 
 -- ============================================================================
 -- Non-interference theorem #4: cspaceRevoke (WS-D2, F-05, TPI-D02)
@@ -1529,6 +1548,7 @@ theorem cspaceRevoke_preserves_lowEquivalent
   · -- R5-C.1: memory
     funext paddr; simp only [projectMemory]
     exact congrFun (congrArg ObservableState.memory hLow) paddr
+  free_ids_close
 
 -- ============================================================================
 -- WS-F3/F-21: notificationSignal non-interference
@@ -1816,5 +1836,6 @@ theorem cspaceInsertSlot_preserves_lowEquivalent
         projectMemory_eq_of_memory_eq ctx observer s₂' s₂
           (by rw [cspaceInsertSlot_preserves_machine s₂ s₂' dst cap hStep₂])]
     exact congrArg ObservableState.memory hLow
+  free_ids_close
 
 

@@ -1287,6 +1287,80 @@ theorem retireUnrecord_fields (recorder : Nat) (x : SeLe4n.ObjId) (st : SystemSt
       (SeLe4n.ObjId.ofNat (recorder - 1)) _
     exact ⟨a'.trans a, b'.trans b, d'.trans d⟩
 
+/-- **A store of an untyped writes no id pool.** -/
+theorem storeUntypedWith_idPools (st : SystemState) (w : SeLe4n.ObjId)
+    (f : UntypedObject → UntypedObject) : (st.storeUntypedWith w f).idPools = st.idPools := by
+  cases hW : st.objects[w]? with
+  | none => unfold SystemState.storeUntypedWith; rw [hW]
+  | some o =>
+    cases o with
+    | untyped U => exact storeObject_idPools (SystemState.storeObject_untyped_eq_storeUntypedWith hW f)
+    | _ => all_goals (unfold SystemState.storeUntypedWith; rw [hW])
+
+/-- **Taking `x` out of the records writes no id pool.** -/
+theorem retireUnrecord_idPools (recorder : Nat) (x : SeLe4n.ObjId) (st : SystemState) :
+    (retireUnrecord recorder x st).idPools = st.idPools := by
+  have hR : ∀ kids st, (reparentChildren recorder kids st).idPools = st.idPools := by
+    intro kids
+    induction kids with
+    | nil => intro st; rfl
+    | cons c rest ih =>
+      intro st
+      simp only [reparentChildren]
+      exact (ih _).trans (storeUntypedWith_idPools _ _ _)
+  unfold retireUnrecord adoptChildren
+  dsimp only
+  split
+  · exact hR _ _
+  · exact (storeUntypedWith_idPools _ _ _).trans (hR _ _)
+
+/-- **The final-delete retire returns only its target's id**: every pool write
+it makes is the return of `ofNat (target - 1)` (`returnObjId`, by the passive
+erase and by the carved erase), so any property of the pools a return of that
+id keeps, the retire keeps. -/
+theorem retireFinalObject_idPools_of_return (ec : Concurrency.CoreId) (target recorder : Nat)
+    (st : SystemState) (Q : Array ObjIdPool → Prop) (h0 : Q st.idPools)
+    (hStep : target ≠ 0 → ∀ P, Q P → Q (returnObjId P (SeLe4n.ObjId.ofNat (target - 1)))) :
+    Q (retireFinalObject ec target recorder st).idPools := by
+  have hE : ∀ (s : SystemState) (y : SeLe4n.ObjId),
+      (eraseRetiredObject s y).idPools = s.idPools ∨
+        (eraseRetiredObject s y).idPools = returnObjId s.idPools y := by
+    intro s y; rw [eraseRetiredObject_eq]; split
+    · exact .inr rfl
+    · exact .inl rfl
+  have hC : ∀ (s : SystemState) (y : SeLe4n.ObjId),
+      (retireCarvedObject s y).idPools = s.idPools ∨
+        (retireCarvedObject s y).idPools = returnObjId s.idPools y := by
+    intro s y; unfold retireCarvedObject; split
+    · exact .inr rfl
+    · exact .inl rfl
+  have hQ : target ≠ 0 → ∀ (s : SystemState) (y : SeLe4n.ObjId),
+      y = SeLe4n.ObjId.ofNat (target - 1) →
+      Q s.idPools → Q (retireRecordedObject ec recorder y s).idPools := by
+    intro ht s y hy hs
+    have hU := retireUnrecord_idPools recorder y s
+    have hQ1 : Q (retireCarvedObject (retireUnrecord recorder y s) y).idPools := by
+      rcases hC (retireUnrecord recorder y s) y with h | h <;> rw [h, hU]
+      · exact hs
+      · subst hy; exact hStep ht _ hs
+    unfold retireRecordedObject; dsimp only
+    split
+    · exact hQ1
+    · exact hQ1
+  unfold retireFinalObject
+  split
+  · exact h0
+  next ht =>
+  split
+  · dsimp only
+    split
+    · refine hQ ht _ _ rfl ?_
+      rcases hE st (SeLe4n.ObjId.ofNat (target - 1)) with h | h <;> rw [h]
+      · exact h0
+      · exact hStep ht _ h0
+    · exact h0
+  · exact h0
+
 theorem storeUntypedWith_tables (st : SystemState) (w : SeLe4n.ObjId)
     (f : UntypedObject → UntypedObject) (p : SeLe4n.ObjId → Bool) :
     (st.storeUntypedWith w f).irqSignalLines = st.irqSignalLines ∧

@@ -297,6 +297,26 @@ theorem finaliseDestroyedCapabilities_preserves_bookkeepingAgrees (ec : Concurre
     exact (unmapLivePagesState_ghostsKept ec _ _).trans (detachPageTablesState_ghostsKept _ _)
   exact ⟨hI', hB.of_vspaceRootOnlyWrite hV hG⟩
 
+/-- **The slot delete writes no id pool**: it empties the slot and splices its
+derivation node out. -/
+theorem cspaceDeleteSlot_idPools {addr : CSpaceAddr} {st st' : SystemState}
+    (h : cspaceDeleteSlot addr st = .ok ((), st')) : st'.idPools = st.idPools := by
+  obtain ⟨stC, hC, rfl⟩ := cspaceDeleteSlot_ok_decompose addr st st' h
+  obtain ⟨_, _, _, hS⟩ := cspaceDeleteSlotCore_ok hC
+  unfold spliceDeletedCdtNode; rw [SystemState.cdtSplice_fields]
+  exact (storeObject_idPools hS : stC.idPools = st.idPools)
+
+/-- **The page teardown writes no id pool.** -/
+theorem finaliseDestroyedCapabilities_idPools (ec : Concurrency.CoreId)
+    (named : List SeLe4n.ObjId) (pages : List MappedPage) {st st' : SystemState}
+    (h : finaliseDestroyedCapabilities ec named pages st = .ok ((), st')) :
+    st'.idPools = st.idPools := by
+  rw [finaliseDestroyedCapabilities_eq_ok_state] at h
+  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
+  subst h
+  unfold finaliseDestroyedCapabilitiesState
+  exact ((unmapLivePagesState_ghostsKept ec _ _).trans (detachPageTablesState_ghostsKept _ _)).pools
+
 /-! ### The retire -/
 
 theorem storeUntypedWith_preserves_bookkeepingAgrees (st : SystemState) (w : SeLe4n.ObjId)

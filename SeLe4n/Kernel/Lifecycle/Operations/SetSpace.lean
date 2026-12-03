@@ -157,6 +157,33 @@ theorem threadSlotCopied_cases (st : SystemState) (tid : SeLe4n.ThreadId) (slot 
   · next h => exact .inl ⟨h, rfl⟩
   · next cap h => exact .inr ⟨cap, h, rfl⟩
 
+/-- **A store of a thread writes no id pool.** -/
+theorem storeTcbWith_idPools (st : SystemState) (id : SeLe4n.ObjId) (f : TCB → TCB) :
+    (st.storeTcbWith id f).idPools = st.idPools := by
+  cases hW : st.objects[id]? with
+  | none => unfold SystemState.storeTcbWith; rw [hW]
+  | some o =>
+    cases o with
+    | tcb t => exact storeObject_idPools (SystemState.storeObject_tcb_eq_storeTcbWith hW f)
+    | _ => all_goals (unfold SystemState.storeTcbWith; rw [hW])
+
+/-- **A slot copy writes no id pool**: it clears, splices and fills a thread
+slot, and adds a derivation edge. -/
+theorem threadSlotCopied_idPools (st : SystemState) (tid : SeLe4n.ThreadId) (slot : SeLe4n.Slot)
+    (srcCNode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot) (rights : AccessRightSet) (data : UInt64) :
+    (threadSlotCopied st tid slot srcCNode srcSlot rights data).idPools = st.idPools := by
+  have hD : (spliceDeletedCdtNode (threadSlotCleared tid.toObjId slot st)
+      { cnode := tid.toObjId, slot := slot }).idPools = st.idPools := by
+    unfold spliceDeletedCdtNode threadSlotCleared
+    rw [SystemState.cdtSplice_fields]; exact storeTcbWith_idPools _ _ _
+  unfold threadSlotCopied; dsimp only
+  split
+  · exact hD
+  · rw [SystemState.cdtAddChild_fields]; dsimp only
+    unfold SystemState.updateTcb; split
+    · exact hD
+    · exact hD
+
 /-- **A slot copy keeps the thread stored** and the object table well formed. -/
 theorem threadSlotCopied_tcb {st : SystemState} {tid : SeLe4n.ThreadId} {t : TCB}
     (hObjInv : st.objects.invExt) (hT : st.getTcb? tid = some t) (slot : SeLe4n.Slot)

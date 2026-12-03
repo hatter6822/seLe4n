@@ -419,6 +419,7 @@ theorem step_preserves_projection
       · -- R5-C.1: memory
         exact projectMemory_eq_of_memory_eq ctx observer st' st
           (by rw [cspaceInsertSlot_preserves_machine st st' dst c hInsert])
+      free_ids_close
   | cspaceRevoke addr hAddrH hOp =>
     exact cspaceRevoke_preserves_projection ctx observer addr st st' hAddrH hObjInv hOp
   | notificationSignal ntfnId badge hNH hCo hWD hSH hOp =>
@@ -449,6 +450,7 @@ theorem step_preserves_projection
     · -- R5-C.1: memory
       exact projectMemory_eq_of_memory_eq ctx observer st' st
         (by rw [cspaceInsertSlot_preserves_machine st st' dst cap hOp])
+    free_ids_close
   | schedule hCurH hAllR hOp =>
     exact schedule_preserves_projection ctx observer st st' hCurH hAllR hObjInv hOp
   | vspaceMapPage asid vaddr paddr hRH hOp =>

@@ -4013,6 +4013,19 @@ run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_refused_allocSizeTooSm
 run_check "INVARIANT" rg -n '^theorem untypedRetypeWindowCode_eq_ofWords($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeWindowResultCode_eq($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeWindow_admitsEveryCarve($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindowAdmission.lean
+# WS-SX SX53.1 part 7: the projection shows each observable range's free ids;
+# the retype's hidden-write premise names no child id (its third conjunct is the
+# untyped's), and the window's theorem takes the ranges' labelling, from which
+# the drawn ids are hidden and the draw is invisible.
+run_check "INVARIANT" rg -n '^  freeIds : Nat → Option \(Nat × Nat × List SeLe4n\.ObjId\)$' SeLe4n/Kernel/InformationFlow/Projection.lean
+run_check "INVARIANT" rg -n -U '^    memory := projectMemory ctx observer st\n    freeIds := projectFreeIds ctx observer st$' SeLe4n/Kernel/InformationFlow/Projection.lean
+run_check "INVARIANT" rg -n -U '^def untypedRetypeWindowHidden \(ctx : LabelingContext\) \(observer : IfObserver\)\n    \(st : SystemState\) \(src dst : CSpaceAddr\) : Prop :=\n  objectObservable ctx observer src\.cnode = false ∧\n  objectObservable ctx observer dst\.cnode = false ∧\n  ∀ cap U ut,' SeLe4n/Kernel/InformationFlow/RetypeNonInterference.lean
+run_check "INVARIANT" rg -n -U '^    \(hLabelled : idPoolsLabelled ctx st\)\n    \(hHidden : untypedRetypeWindowHidden ctx observer st src dst\)\n    \(h : untypedRetypeWindow src dst req count st = \.ok \(\(\), st.\)\) :$' SeLe4n/Kernel/InformationFlow/RetypeNonInterference.lean
+run_check "INVARIANT" rg -n '^theorem windowObjId_hidden($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/RetypeNonInterference.lean
+run_check "INVARIANT" rg -n '^theorem projectFreeIds_drawObjIds($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Projection.lean
+run_check "INVARIANT" rg -n '^theorem projectFreeIds_returnObjId($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Projection.lean
+run_check "INVARIANT" rg -n '^theorem idPoolsLabelled_deployment($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Projection.lean
+run_check "INVARIANT" rg -n -U '^  memory : projectMemory ctx observer st. = projectMemory ctx observer st\n  freeIds : projectFreeIds ctx observer st. = projectFreeIds ctx observer st$' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 # WS-SX SX53.1 part 2 (D87): the window checks its ids only for the address
 # space; its admission takes the pools' soundness and the tree's shape in place
 # of the self, collision, interrupt-node, idle and sentinel checks.
