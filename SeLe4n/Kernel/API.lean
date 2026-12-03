@@ -3925,17 +3925,6 @@ theorem carveRequestWordsK_eq {α : Type} (st : SystemState) (executingCore : Co
     simp only [carveRequestWordsK, carveRequestOf?]
     split <;> rfl
 
-/-- **WS-SX SX6.3 (D9): the ids of a window's objects `i, i + 1, …`** (`k` of
-them), each a raw operand the first object's id names (`retypeChildId`), so each
-passes `validateObjIdArg` as the first does — no reserved idle object — and is
-refused with the same error, at the id's argument word. -/
-def retypeChildIdsRefusal (childId : SeLe4n.ObjId) : Nat → Nat → Option KernelError
-  | _, 0 => none
-  | i, k + 1 =>
-    match validateObjIdArg (retypeChildId childId i) with
-    | .error e => some (e.forArgumentWord UntypedRetypeArgs.childIdWord)
-    | .ok _ => retypeChildIdsRefusal childId (i + 1) k
-
 /-- **WS-BP BP7.1 (`v0.36.5`, child untypeds at slice 4, `v0.36.8`): the live
 `.untypedRetype` arm's transition** — seL4's `seL4_Untyped_Retype`, at every
 object kind since WS-ZA ZA5.4 part 14.
@@ -3945,15 +3934,13 @@ The destination root first, the caller's extra capability 0 (`root?`; none is
 `decodeUntypedInvocation` checks it — WS-SX SX6.3, D9), then the arm's decode of
 the message registers (`args?`), then the carve request (`carveRequestOf?`: each kind at its size
 bounds, a VSpace root under a fresh ASID and a thread in the creating core's
-domain — anything else `.invalidArgument`).  The child id is a raw operand, so it
-passes `validateObjIdArg` — no reserved idle object and not the sentinel —
-before anything is resolved.  Then the two slots (`resolveRetypeSlots`: the
-invoked capability's own slot, and the window's first slot in the CNode the root,
-index and depth name, in range and with a count of 1 to seL4's fan-out limit),
-then the ids of the window's other objects, `childId + 1` onward
-(`retypeChildIdsRefusal`, WS-SX SX6.3), then the window (`untypedRetypeWindow`):
-every refusal before any write, then one carve per object, object `i` at id
-`childId + i` into slot `offset + i`. -/
+domain — anything else `.invalidArgument`).  Then the two slots
+(`resolveRetypeSlots`: the invoked capability's own slot, and the window's first
+slot in the CNode the root, index and depth name, in range and with a count of 1
+to seL4's fan-out limit), then the window (`untypedRetypeWindow`): every refusal
+before any write, then one carve per object, object `i` into slot
+`offset + i` at the `i`-th free id of the id range the untyped lies in — the
+kernel chooses every id, so the call is seL4's six words (WS-SX SX53.1, D87). -/
 def untypedRetypeFromCap (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
     (srcAddr : SeLe4n.CPtr) (root? : Option SeLe4n.CPtr)
     (args? : Except KernelError UntypedRetypeArgs) : Kernel Unit :=
@@ -3967,16 +3954,10 @@ def untypedRetypeFromCap (tid : SeLe4n.ThreadId) (executingCore : Concurrency.Co
       match carveRequestOf? st executingCore args.newType args.sizeBits with
       | .error e => .error e
       | .ok req =>
-        match validateObjIdArg args.childId with
-        | .error e => .error (e.forArgumentWord UntypedRetypeArgs.childIdWord)
-        | .ok vChild =>
-          match resolveRetypeSlots tid srcAddr rootAddr args.nodeIndex args.nodeDepth
-              args.nodeOffset args.numObjects st with
-          | .error e => .error e
-          | .ok (src, dst) =>
-            match retypeChildIdsRefusal vChild.val 1 (args.numObjects - 1) with
-            | some e => .error e
-            | none => untypedRetypeWindow src vChild.val dst req args.numObjects st
+        match resolveRetypeSlots tid srcAddr rootAddr args.nodeIndex args.nodeDepth
+            args.nodeOffset args.numObjects st with
+        | .error e => .error e
+        | .ok (src, dst) => untypedRetypeWindow src dst req args.numObjects st
 
 /-- A retype whose message is short is `seL4_TruncatedMessage` whether or not it
 names its root: seL4 answers both with the one error. -/
@@ -4088,8 +4069,7 @@ theorem irqHandlerSetNotificationFromCap_ok (tid : SeLe4n.ThreadId)
       exact ⟨args, src, rfl, h⟩
 
 /-- **WS-BP BP7.1**: what a successful `.untypedRetype` consists of — the typed
-decode, the carve request, the validated child id, the resolved slots, the
-window's other ids, and the window (WS-SX SX6.3: every refusal before any
+decode, the carve request, the resolved slots and the window (WS-SX SX6.3: every refusal before any
 write, then the carves).  The case analysis has one owner, so the invariant and
 non-interference proofs read these equations. -/
 theorem untypedRetypeFromCap_ok (tid : SeLe4n.ThreadId) (ec : Concurrency.CoreId)
@@ -4097,14 +4077,12 @@ theorem untypedRetypeFromCap_ok (tid : SeLe4n.ThreadId) (ec : Concurrency.CoreId
     (args? : Except KernelError UntypedRetypeArgs) (st st' : SystemState)
     (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     ∃ (args : UntypedRetypeArgs) (rootAddr : SeLe4n.CPtr) (req : CarveRequest)
-      (vChild : SeLe4n.ValidObjId) (src dst : CSpaceAddr),
+      (src dst : CSpaceAddr),
       args? = .ok args ∧ root? = some rootAddr ∧
       carveRequestOf? st ec args.newType args.sizeBits = .ok req ∧
-      validateObjIdArg args.childId = .ok vChild ∧
       resolveRetypeSlots tid srcAddr rootAddr args.nodeIndex args.nodeDepth args.nodeOffset
         args.numObjects st = .ok (src, dst) ∧
-      retypeChildIdsRefusal vChild.val 1 (args.numObjects - 1) = none ∧
-      untypedRetypeWindow src vChild.val dst req args.numObjects st = .ok ((), st') := by
+      untypedRetypeWindow src dst req args.numObjects st = .ok ((), st') := by
   unfold untypedRetypeFromCap at h
   cases hRt : root? with
   | none => rw [hRt] at h; cases h
@@ -4121,35 +4099,28 @@ theorem untypedRetypeFromCap_ok (tid : SeLe4n.ThreadId) (ec : Concurrency.CoreId
     | ok req =>
       rw [hQ] at h
       simp only at h
-      cases hV : validateObjIdArg args.childId with
-      | error e => rw [hV] at h; cases h
-      | ok vChild =>
-        rw [hV] at h
+      cases hR : resolveRetypeSlots tid srcAddr rootAddr args.nodeIndex args.nodeDepth
+          args.nodeOffset args.numObjects st with
+      | error e => rw [hR] at h; cases h
+      | ok pr =>
+        obtain ⟨src, dst⟩ := pr
+        rw [hR] at h
         simp only at h
-        cases hR : resolveRetypeSlots tid srcAddr rootAddr args.nodeIndex args.nodeDepth
-            args.nodeOffset args.numObjects st with
-        | error e => rw [hR] at h; cases h
-        | ok pr =>
-          obtain ⟨src, dst⟩ := pr
-          rw [hR] at h
-          simp only at h
-          cases hI : retypeChildIdsRefusal vChild.val 1 (args.numObjects - 1) with
-          | some e => rw [hI] at h; cases h
-          | none =>
-            rw [hI] at h
-            exact ⟨args, rootAddr, req, vChild, src, dst, rfl, rfl, hQ, hV, hR, hI, h⟩
+        exact ⟨args, rootAddr, req, src, dst, rfl, rfl, hQ, hR, h⟩
 
-/-- **A successful `.untypedRetype` is a chain of successful carves**
-(`untypedRetypeWindow_ok`): every invariant a single carve keeps, the arm keeps
-(`RetypeCarveChain.preserves`, `RetypeCarveChain.rel`). -/
+/-- **A successful `.untypedRetype` is a chain of successful carves and a draw
+of their ids** (`untypedRetypeWindow_ok`): every invariant a single carve and
+the draw keep, the arm keeps (`RetypeWindowSteps.preserves`,
+`RetypeWindowSteps.rel`). -/
 theorem untypedRetypeFromCap_chain {tid : SeLe4n.ThreadId} {ec : Concurrency.CoreId}
     {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError UntypedRetypeArgs} {st st' : SystemState}
     (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
-    RetypeCarveChain st st' := by
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, hW⟩ :=
+    RetypeWindowSteps st st' := by
+  obtain ⟨_, _, _, _, _, _, _, _, _, hW⟩ :=
     untypedRetypeFromCap_ok tid ec srcAddr root? args? st st' h
-  exact (untypedRetypeWindow_ok hW).2
+  rw [(untypedRetypeWindow_ok hW).2]
+  exact untypedRetypeWindowResult_steps _ _ _ _ _
 
 /-- **WS-ZA ZA5.4 part 17: the `.untypedRetype` arm preserves the capability
 bundle** — every carve of the window keeps every conjunct
@@ -4161,7 +4132,8 @@ theorem untypedRetypeFromCap_preserves_capabilityInvariantBundle (tid : SeLe4n.T
     (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     capabilityInvariantBundle st' :=
   (untypedRetypeFromCap_chain h).preserves
-    (fun hP hC => untypedRetypeObject_preserves_capabilityInvariantBundle _ _ _ _ _ _ hP hC) hInv
+    (fun hP hC => untypedRetypeObject_preserves_capabilityInvariantBundle _ _ _ _ _ _ hP hC)
+    (fun _ hP => hP) hInv
 
 /-- **WS-BP BP7.1 (the authority fact)**: a frame the resolver answers is one the
 caller holds a **readable capability** to, found at MR2's address in the caller's
@@ -5557,6 +5529,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
         (P := fun s => s.objects.invExt ∧ ipcInvariantFull s)
         (fun hP hC => ⟨untypedRetypeObject_preserves_objects_invExt hP.1 hC,
           untypedRetypeObject_preserves_ipcInvariantFull _ _ _ _ _ _ hP.1 hP.2 hC⟩)
+        (fun {s} _ hP => ⟨hP.1, ipcInvariantFull_of_objects_eq (st := s) rfl hP.2⟩)
         ⟨hObjInv, hInv⟩).2
     all_goals try cases hStep
   case vspaceMap =>

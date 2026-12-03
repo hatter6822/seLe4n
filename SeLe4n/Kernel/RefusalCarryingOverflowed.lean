@@ -236,7 +236,7 @@ a syscall that reads its overflow words is routed past the inline registers
 A specification: the compiled entry runs the routed arm
 (`RoutedArms.Overflowed`). -/
 noncomputable def dispatchOverflowedCheckedR (ctx : LabelingContext) (sid : SyscallId)
-    (capAddr : SeLe4n.CPtr) (rf : SeLe4n.RegisterFile) (w w1 w2 : UInt64) (len : Nat)
+    (capAddr : SeLe4n.CPtr) (rf : SeLe4n.RegisterFile) (w w1 : UInt64) (len : Nat)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (xc : Nat) : RefusalCarrying Unit :=
   match sid with
   | .schedContextConfigure => dispatchConfigureCheckedR capAddr rf w tid executingCore xc
@@ -246,7 +246,7 @@ noncomputable def dispatchOverflowedCheckedR (ctx : LabelingContext) (sid : Sysc
   | .untypedRetype =>
     if len < truncationMinimum .untypedRetype then
       dispatchShortArgsCheckedR .untypedRetype capAddr tid executingCore xc
-    else dispatchRetypeCheckedR capAddr rf w w1 w2 tid executingCore xc
+    else dispatchRetypeCheckedR capAddr rf w w1 tid executingCore xc
   | _ => fun st => .error (.illegalState, st)
 
 /-- The syscalls `routedOverflowOne` admits: the invocations past the inline
@@ -261,7 +261,7 @@ runs behind the operand check (`dispatchOverflowedCheckedR_eq_operand`).  A
 specification: the compiled entry runs it out of line
 (`RoutedArms.Overflowed`). -/
 noncomputable def overflowedArmOf (ctx : LabelingContext) (sid : SyscallId)
-    (rf : SeLe4n.RegisterFile) (w w1 w2 : UInt64) (len : Nat) (tid : SeLe4n.ThreadId)
+    (rf : SeLe4n.RegisterFile) (w w1 : UInt64) (len : Nat) (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId) (capAddr : SeLe4n.CPtr) (xc : Nat) :
     Option Capability → RefusalCarrying Unit :=
   match sid with
@@ -271,17 +271,17 @@ noncomputable def overflowedArmOf (ctx : LabelingContext) (sid : SyscallId)
   | .cspaceMint => mintOperandArmR ctx tid xc rf w w1
   | .untypedRetype =>
     if len < truncationMinimum .untypedRetype then shortArgsOperandArmR .untypedRetype
-    else retypeOperandArmR tid executingCore capAddr xc rf w w1 w2
+    else retypeOperandArmR tid executingCore capAddr xc rf w w1
   | _ => fun _ st => .error (.invalidCapability 0, st)
 
 /-- Every overflowed call is the operand dispatch of its arm. -/
 theorem dispatchOverflowedCheckedR_eq_operand (ctx : LabelingContext) (sid : SyscallId)
-    (capAddr : SeLe4n.CPtr) (rf : SeLe4n.RegisterFile) (w w1 w2 : UInt64) (len : Nat)
+    (capAddr : SeLe4n.CPtr) (rf : SeLe4n.RegisterFile) (w w1 : UInt64) (len : Nat)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (xc : Nat)
     (h : routedOverflowOne sid = true) :
-    dispatchOverflowedCheckedR ctx sid capAddr rf w w1 w2 len tid executingCore xc =
+    dispatchOverflowedCheckedR ctx sid capAddr rf w w1 len tid executingCore xc =
       dispatchOperandCheckedR capAddr tid executingCore xc
-        (overflowedArmOf ctx sid rf w w1 w2 len tid executingCore capAddr xc) := by
+        (overflowedArmOf ctx sid rf w w1 len tid executingCore capAddr xc) := by
   rcases routedOverflowOne_cases h with rfl | rfl | rfl | rfl | rfl
   any_goals rfl
   simp only [dispatchOverflowedCheckedR, overflowedArmOf]
@@ -318,39 +318,6 @@ theorem overflowedDecode_agree_two (S : SystemState) (tid : SeLe4n.ThreadId)
     obtain rfl | rfl : i = 4 ∨ i = 5 := by omega
     all_goals simp [hSz]
 
-/-- An overflowed decode past seven words reads as the inline words and then
-slots 0, 1 and 2's words below seven. -/
-theorem overflowedDecode_agree_three (S : SystemState) (tid : SeLe4n.ThreadId)
-    (rf : SeLe4n.RegisterFile) (sid : SyscallId) (capAddr : SeLe4n.CPtr) (mi : MessageInfo)
-    (hLen : 6 < mi.length) :
-    MsgRegsAgreeBelow (overflowedDecode S tid rf sid capAddr mi).msgRegs
-        (SeLe4n.arm64DefaultLayout.msgRegs.map (readReg rf) ++
-          #[(⟨overflowWordAt S tid 0⟩ : RegValue), ⟨overflowWordAt S tid 1⟩,
-            ⟨overflowWordAt S tid 2⟩]) 7 := by
-  obtain ⟨m, hm⟩ : ∃ m, mi.length - 4 = m + 3 := ⟨mi.length - 7, by omega⟩
-  intro i hi
-  unfold requireMsgReg
-  have hSz : (Architecture.regMessageRegs SeLe4n.arm64DefaultLayout rf).size = 4 := by
-    simp [Architecture.regMessageRegs, SeLe4n.arm64DefaultLayout]
-  have hA : Architecture.regMessageRegs SeLe4n.arm64DefaultLayout rf =
-      SeLe4n.arm64DefaultLayout.msgRegs.map (readReg rf) := rfl
-  simp only [overflowedDecode, hm, overflowRegsFrom, ← hA]
-  have h1 : i < (Architecture.regMessageRegs SeLe4n.arm64DefaultLayout rf ++
-      ((⟨overflowWordAt S tid 0⟩ : RegValue) :: (⟨overflowWordAt S tid 1⟩ : RegValue) ::
-        (⟨overflowWordAt S tid 2⟩ : RegValue) :: overflowRegsFrom S tid 3 m).toArray).size := by
-    simp only [Array.size_append, List.size_toArray, List.length_cons, hSz]; omega
-  have h2 : i < (Architecture.regMessageRegs SeLe4n.arm64DefaultLayout rf ++
-      #[(⟨overflowWordAt S tid 0⟩ : RegValue), ⟨overflowWordAt S tid 1⟩,
-        ⟨overflowWordAt S tid 2⟩]).size := by
-    simp only [Array.size_append, List.size_toArray, List.length_cons, List.length_nil, hSz]
-    omega
-  rw [dif_pos h1, dif_pos h2]
-  by_cases hl : i < 4
-  · rw [Array.getElem_append_left (by omega), Array.getElem_append_left (by omega)]
-  · rw [Array.getElem_append_right (by omega), Array.getElem_append_right (by omega)]
-    obtain rfl | rfl | rfl : i = 4 ∨ i = 5 ∨ i = 6 := by omega
-    all_goals simp [hSz]
-
 theorem overflowedDecode_agree (S : SystemState) (tid : SeLe4n.ThreadId)
     (rf : SeLe4n.RegisterFile) (sid : SyscallId) (capAddr : SeLe4n.CPtr) (mi : MessageInfo)
     (hLen : 4 < mi.length) :
@@ -375,7 +342,7 @@ theorem dispatchOverflowedCheckedR_eq (ctx : LabelingContext) (S : SystemState)
     (mi : MessageInfo) (executingCore : Concurrency.CoreId)
     (hRt : routedOverflowOne sid = true) (hLen : 5 < mi.length) (st : SystemState) :
     dispatchOverflowedCheckedR ctx sid capAddr rf (overflowWordAt S tid 0)
-        (overflowWordAt S tid 1) (overflowWordAt S tid 2) mi.length tid executingCore
+        (overflowWordAt S tid 1) mi.length tid executingCore
         (syscallExtraCapCount sid mi.extraCaps) st =
       RefusalCarrying.ofKernel
         (dispatchSyscallChecked ctx (overflowedDecode S tid rf sid capAddr mi) tid executingCore)
@@ -398,17 +365,15 @@ theorem dispatchOverflowedCheckedR_eq (ctx : LabelingContext) (S : SystemState)
       exact dispatchShortArgsCheckedR_eq ctx (overflowedDecode S tid rf _ capAddr mi) tid
         executingCore rfl hT
     · next hT =>
-      exact dispatchRetypeCheckedR_eq ctx (overflowedDecode S tid rf _ capAddr mi) rf _ _ _ tid
-        executingCore rfl (overflowedDecode_agree_three S tid rf _ capAddr mi
-          (by simp only [truncationMinimum] at hT; omega))
-        (by simp only [truncationMinimum] at hT; show 7 ≤ mi.length; omega)
+      exact dispatchRetypeCheckedR_eq ctx (overflowedDecode S tid rf _ capAddr mi) rf _ _ tid
+        executingCore rfl hA6 (by simp only [truncationMinimum] at hT; show 6 ≤ mi.length; omega)
 
 /-! ## The one-overflow-word invocations
 
 The register route's `overflowOne` arm names one of `routedOverflowOne`, its
 fifth word `w`: the configure, the service register and the CNode copy, whose
-fifth argument it is, and the CNode mint and the untyped retype, whose six and
-seven words a five-word message falls short of, so each is refused `.truncatedMessage` once its operand is found
+fifth argument it is, and the CNode mint and the untyped retype, whose six
+words a five-word message falls short of, so each is refused `.truncatedMessage` once its operand is found
 and checked (`dispatchShortArgsCheckedR`). -/
 
 /-- `dispatchSyscallChecked` for a one-overflow-word invocation `sid` whose

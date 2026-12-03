@@ -427,6 +427,14 @@ def dispatchSyscallAsCurrent (decoded : SyscallDecodeResult) (tid : SeLe4n.Threa
     Except KernelError (Unit × SystemState) :=
   dispatchSyscallCheckedAsCurrent SeLe4n.Kernel.harnessLabelingContext decoded tid core st
 
+/-- **Seed the object-id ranges so the next carve draws `id`** (WS-SX SX53.1,
+D87): one range `[0, bound)`, which holds every fixture untyped's id, whose
+only free id is `id`.  A retype draws its ids from the range its untyped's id
+lies in, so a fixture that asserts on a child's id names it here; the kernel's
+own checks on the drawn id (an occupied id, a reserved one) still run. -/
+def withNextObjId (st : SystemState) (id : Nat) (bound : Nat := 0x1_0000) : SystemState :=
+  { st with idPools := #[SeLe4n.Model.ObjIdPool.ofRange 0 bound fun x => x.toNat != id] }
+
 /-- Queue `entries` on core `c`, in order, through the kernel's own enqueue
 (`runEnqueueOnCore`): each thread's TCB carries the run-queue links the kernel
 reads (WS-ZA ZA4.5), so a fixture built this way is one the kernel could have

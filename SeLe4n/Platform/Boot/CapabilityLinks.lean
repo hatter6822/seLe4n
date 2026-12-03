@@ -422,23 +422,116 @@ theorem linkBootSlots_irqSignalLines (st : SystemState) (rs : List SlotRef) :
           simp only [SystemState.irqSignalLines, (SystemState.cdtAppendRoot_reach a.st a.last r).cdt,
             CapDerivationTree.appendRoot_issuedIrqLines]
 
+/-- **Whether the boot holds `x`**: an object of `st` is stored there, or it is an
+idle thread's, an interrupt node's or the sentinel's reserved id. -/
+@[inline] def bootIdTaken (st : SystemState) (x : SeLe4n.ObjId) : Bool :=
+  (st.getObject? x).isSome || isIdleObjId x || x.toNat == 0 ||
+    isIrqNodeObjId InterruptLineSet.capacity x
+
+/-- The free ids of `[base, base + i)` pushed onto `acc`, highest first, so the
+stack's top is the lowest: `ObjIdPool.rangeFreeIds` over `bootIdTaken`
+(`bootFreeIdsInto_eq`), built by a loop that reads `st` and captures it in no
+closure. -/
+def bootFreeIdsInto (st : SystemState) (base : Nat) :
+    Nat → Array SeLe4n.ObjId → Array SeLe4n.ObjId
+  | 0, acc => acc
+  | i + 1, acc =>
+    bootFreeIdsInto st base i
+      (if bootIdTaken st (SeLe4n.ObjId.ofNat (base + i)) then acc
+       else acc.push (SeLe4n.ObjId.ofNat (base + i)))
+
+theorem bootFreeIdsInto_eq (st : SystemState) (base : Nat) :
+    ∀ (i : Nat) (acc : Array SeLe4n.ObjId),
+      bootFreeIdsInto st base i acc =
+        acc ++ (ObjIdPool.rangeFreeIds base i (bootIdTaken st)).toArray
+  | 0, acc => by simp [bootFreeIdsInto, ObjIdPool.rangeFreeIds]
+  | i + 1, acc => by
+    rw [bootFreeIdsInto, bootFreeIdsInto_eq st base i]
+    by_cases h : bootIdTaken st (SeLe4n.ObjId.ofNat (base + i)) <;>
+      simp [h, ObjIdPool.rangeFreeIds, List.range_succ]
+
+/-- The bytes of `[base + i, base + i + n)` pushed onto `acc`, in order: `1`
+for an id the boot leaves free, `0` for one it takes (`bootIdTaken`) —
+`ObjIdPool.rangeMember` over `bootIdTaken` (`bootMemberInto_eq`), built by a
+loop that captures `st` in no closure. -/
+def bootMemberInto (st : SystemState) (base : Nat) : Nat → Nat → ByteArray → ByteArray
+  | 0, _, acc => acc
+  | n + 1, i, acc =>
+    bootMemberInto st base n (i + 1)
+      (acc.push (if bootIdTaken st (SeLe4n.ObjId.ofNat (base + i)) then 0 else 1))
+
+theorem bootMemberInto_eq (st : SystemState) (base : Nat) :
+    ∀ (n i : Nat) (acc : ByteArray),
+      (bootMemberInto st base n i acc).data = acc.data ++
+        ((List.range' i n).map fun j =>
+          if bootIdTaken st (SeLe4n.ObjId.ofNat (base + j)) then (0 : UInt8) else 1).toArray
+  | 0, _, acc => by simp [bootMemberInto]
+  | n + 1, i, acc => by
+    rw [bootMemberInto, bootMemberInto_eq st base n (i + 1), ByteArray.data_push,
+      List.range'_succ]
+    simp
+
+/-- **The boot's pool of the range `r`**: its free ids those no boot object or
+reserved id takes (`bootIdTaken`), the lowest on top, and a byte per id of the
+range, each built by a loop into storage the size of the range, so every id
+the range holds can later be returned to the stack in place
+(`ObjIdPool.push`). -/
+def bootIdPool (st : SystemState) (r : Nat × Nat) : ObjIdPool :=
+  ObjIdPool.ofRangeWith r.1 r.2 (bootIdTaken st)
+    (bootFreeIdsInto st r.1 r.2 (Array.mkEmpty r.2))
+    (bootMemberInto st r.1 r.2 0 (ByteArray.emptyWithCapacity r.2))
+    (by rw [bootFreeIdsInto_eq, Array.mkEmpty_eq]; simp)
+    (by
+      cases hM : bootMemberInto st r.1 r.2 0 (ByteArray.emptyWithCapacity r.2) with
+      | mk d =>
+        have h := bootMemberInto_eq st r.1 r.2 0 (ByteArray.emptyWithCapacity r.2)
+        rw [hM] at h
+        simp only [ObjIdPool.rangeMember, List.range_eq_range']
+        congr 1
+        rw [show d = (ByteArray.mk d).data from rfl, h]
+        show #[] ++ _ = _
+        exact Array.empty_append)
+
+/-- The pools of `ranges` pushed onto `acc`, in order. -/
+def bootIdPoolsInto (st : SystemState) : List (Nat × Nat) → Array ObjIdPool → Array ObjIdPool
+  | [], acc => acc
+  | r :: rs, acc => bootIdPoolsInto st rs (acc.push (bootIdPool st r))
+
+/-- **WS-SX SX53.1 (D87): the boot's id pools**, one per configured range
+(`PlatformConfig.objIdRanges`), in order: every id of the range free that no
+object of `st` holds and that is no idle thread's, no interrupt node's and not
+the sentinel (`bootIdTaken`), the lowest on top. -/
+def bootIdPools (ranges : List (Nat × Nat)) (st : SystemState) : Array ObjIdPool :=
+  bootIdPoolsInto st ranges #[]
+
 /-- **WS-ZA ZA5.4**: the boot stage that links the configuration's
 capabilities (`bootCapabilitySlots`) into the derivation tree, its four
-structural witnesses carried through the link writes. -/
+structural witnesses carried through the link writes; and (WS-SX SX53.1, D87)
+the last stage, so it also builds the id pools a retype draws from
+(`bootIdPools`), once every boot object is stored. -/
 def linkBootCapabilities (config : PlatformConfig) (ist : IntermediateState) :
     IntermediateState where
-  state := linkBootSlots ist.state (bootLinkOrder config ist.state)
-  hAllTables := (linkBootSlots_reach _ _).allTablesInvExtK ist.hAllTables
+  state :=
+    let pools := bootIdPools config.objIdRanges ist.state
+    { linkBootSlots ist.state (bootLinkOrder config ist.state) with idPools := pools }
+  hAllTables :=
+    (linkBootSlots_reach ist.state (bootLinkOrder config ist.state)).allTablesInvExtK ist.hAllTables
   hPerObjectSlots := perObjectSlotsInvariant_holds _
-  hPerObjectMappings := linkReach_perObjectMappingsInvariant (linkBootSlots_reach _ _) ist.hAllTables.objects.1
-    ist.hPerObjectMappings
-  hLifecycleConsistent := (linkBootSlots_reach _ _).bookkeepingAgreesUnbounded
-    ist.hAllTables.objects.1
-    (ist.hLifecycleConsistent.of_frame rfl rfl (fun _ => rfl) ist.hLifecycleConsistent.types)
+  hPerObjectMappings :=
+    have h := linkReach_perObjectMappingsInvariant
+      (linkBootSlots_reach ist.state (bootLinkOrder config ist.state))
+      ist.hAllTables.objects.1 ist.hPerObjectMappings
+    h
+  hLifecycleConsistent :=
+    have h := (linkBootSlots_reach ist.state (bootLinkOrder config ist.state)).bookkeepingAgreesUnbounded
+      ist.hAllTables.objects.1
+      (ist.hLifecycleConsistent.of_frame rfl rfl (fun _ => rfl) ist.hLifecycleConsistent.types)
+    h.of_frame rfl rfl (fun _ => rfl) h.types
 
 theorem linkBootCapabilities_state (config : PlatformConfig) (ist : IntermediateState) :
     (linkBootCapabilities config ist).state =
-      linkBootSlots ist.state (bootLinkOrder config ist.state) := rfl
+      { linkBootSlots ist.state (bootLinkOrder config ist.state) with
+        idPools := bootIdPools config.objIdRanges ist.state } := rfl
 
 
 
@@ -465,8 +558,11 @@ theorem runLinkOn_of_agree {st st' : SystemState}
 theorem linkBootCapabilities_fields (config : PlatformConfig) (ist : IntermediateState) :
     (linkBootCapabilities config ist).state =
       { ist.state with objects := (linkBootCapabilities config ist).state.objects,
-                       cdt := (linkBootCapabilities config ist).state.cdt } :=
-  (linkBootSlots_reach _ _).fields
+                       cdt := (linkBootCapabilities config ist).state.cdt,
+                       idPools := (linkBootCapabilities config ist).state.idPools } := by
+  have h := (linkBootSlots_reach ist.state (bootLinkOrder config ist.state)).fields
+  rw [linkBootCapabilities_state]
+  conv => lhs; rw [h]
 
 /-- The linked state's objects agree with the linked state's off their links. -/
 theorem linkBootCapabilities_agree (config : PlatformConfig) (ist : IntermediateState) :
@@ -545,7 +641,9 @@ theorem linkBootCapabilities_bootLinkedShape (config : PlatformConfig) (ist : In
     fun r u hr hu => ?_, fun Q hQ o => ?_⟩, capTargetKindBacked_of_agree hA hKinds,
       cnodeCapGeometry_of_agree hA hGeom⟩,
     .of_codes (.of_objectsAgreeOffDerivationLinks hA) hBindings,
-    SystemState.liveMappingsRecorded.of_linkReach (linkBootSlots_reach _ _) hInv₀ hMaps⟩
+    (have h := SystemState.liveMappingsRecorded.of_linkReach
+      (linkBootSlots_reach ist.state (bootLinkOrder config ist.state)) hInv₀ hMaps
+     h)⟩
   · have e := (hA oid).map_withoutLinks
     rw [hO] at e
     cases h0 : ist.state.objects[oid]? with

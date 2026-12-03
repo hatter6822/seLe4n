@@ -259,7 +259,8 @@ theorem untypedRetypeFromCap_savedRegsKept {tid : SeLe4n.ThreadId} {ec : CoreId}
   exact (untypedRetypeFromCap_chain hStep).rel (P := fun s => s.objects.invExt)
     savedRegsKept.refl (fun h1 h2 => h1.trans h2)
     (fun hP hC => untypedRetypeObject_preserves_objects_invExt hP hC)
-    (fun hP hC => untypedRetypeObject_savedRegsKept hP hC) hInv
+    (fun hP hC => untypedRetypeObject_savedRegsKept hP hC)
+    (fun {s} _ _ => savedRegsKept.refl s) hInv
 
 /-! ### The VSpace arms -/
 

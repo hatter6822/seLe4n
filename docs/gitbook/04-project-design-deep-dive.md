@@ -71,7 +71,7 @@ The syscall boundary uses a two-layer decode architecture that converts raw ARM6
 | CSpace copy | `CSpaceCopyArgs` | 2 | srcSlot, dstSlot |
 | CSpace move | `CSpaceMoveArgs` | 2 | srcSlot, dstSlot |
 | CSpace delete | `CSpaceDeleteArgs` | 1 | targetSlot |
-| Untyped retype (carve) | `UntypedRetypeArgs` | 4 | newType + sizeBits, childId, dstCNode, dstSlot |
+| Untyped retype (carve) | `UntypedRetypeArgs` | 6 | newType, sizeBits, nodeIndex, nodeDepth, nodeOffset, numObjects (seL4's six; the kernel draws each object's id) |
 | VSpace map | `VSpaceMapArgs` | 4 | asid, vaddr, frame (a frame-capability address — never a physical address, since v0.36.4), perms |
 | VSpace unmap | `VSpaceUnmapArgs` | 2 | asid, vaddr |
 | Service register | `ServiceRegisterArgs` | 5 | interfaceId, methodCount, maxMessageSize, maxResponseSize, requiresGrant |

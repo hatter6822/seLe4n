@@ -472,7 +472,8 @@ theorem untypedRetypeFromCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     (R := fun a b => a.objects.invExt → QueueLabelsFrame a b) (fun _ => refl)
     (fun h1 h2 hI => (h1 hI).andThen h2)
     (fun hP hC => untypedRetypeObject_preserves_objects_invExt hP hC)
-    (fun hP hC _ => untypedRetypeObject hP hC) hInv hInv
+    (fun hP hC _ => untypedRetypeObject hP hC)
+    (fun {s} _ _ hI => { (refl hI : QueueLabelsFrame s s) with }) hInv hInv
 
 /-- **The retire of what a final delete destroyed**: a node's line, or the
 registration's release, the finalisation and the object's retire. -/

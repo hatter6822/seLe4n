@@ -60,6 +60,7 @@ noncomputable def retireCarvedObject (st : SystemState) (id : SeLe4n.ObjId) : Sy
         objectIndexGhost := st.objectIndexGhost.map (·.filter (· != id))
         objectIndexSetGhost := st.objectIndexSetGhost.map (·.erase id)
         lifecycle := { objectTypesGhost := st.lifecycle.objectTypesGhost.map (·.erase id) }
+        idPools := returnObjId st.idPools id
         asidTable :=
           match st.getVSpaceRoot? id with
           | some root => st.asidTable.erase root.asid
@@ -86,7 +87,8 @@ writes compute nothing and the table erase is the whole of the compiled work. -/
       objects := st.objects.erase id
       objectIndexGhost := st.objectIndexGhost.map (·.filter (· != id))
       objectIndexSetGhost := st.objectIndexSetGhost.map (·.erase id)
-      lifecycle := { objectTypesGhost := st.lifecycle.objectTypesGhost.map (·.erase id) } }
+      lifecycle := { objectTypesGhost := st.lifecycle.objectTypesGhost.map (·.erase id) }
+      idPools := returnObjId st.idPools id }
 
 open SeLe4n.Kernel.RobinHood in
 /-- WS-UC UC2: **the erase keeps the bookkeeping in agreement**: the key leaves

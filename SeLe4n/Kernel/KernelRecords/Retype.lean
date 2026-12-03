@@ -261,7 +261,8 @@ theorem untypedRetypeFromCap {tid : SeLe4n.ThreadId} {ec : Concurrency.CoreId}
     RecordsStage st st' :=
   (untypedRetypeFromCap_chain h).rel (P := fun _ => True) RecordsStage.refl
     (fun h1 h2 => h1.trans h2) (fun _ _ => trivial)
-    (fun _ hC => untypedRetypeObject hC) trivial
+    (fun _ hC => untypedRetypeObject hC)
+    (fun {s} _ _ => RecordsStage.refl s) trivial
 
 end RecordsStage
 

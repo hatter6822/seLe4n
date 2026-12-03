@@ -137,6 +137,24 @@ structure PlatformConfig where
       the root task's IPC buffer (`Boot.installRootServer`).  `none` by default,
       so every configuration that predates the field boots exactly as it did. -/
   rootServer : Option RootServerReservation := none
+  /-- **WS-SX SX53.1 (D87): the object-id range of each label**, as
+      `(base, size)`: the ids `[base, base + size)`.  A retype takes its
+      objects' ids from the range its untyped's own id lies in
+      (`Kernel.windowObjId`), so a range's size is its label's quota of objects
+      and no caller names an id.  The boot's last stage builds each range's pool
+      of free ids (`Boot.bootIdPools`, in `linkBootCapabilities`): every id of
+      it that no boot object holds and that is no idle thread's, no interrupt
+      node's and not the sentinel.  Empty by default: a configuration with no
+      range admits no retype. -/
+  objIdRanges : List (Nat × Nat) := []
+  /-- **WS-SX SX53.1 (D87): the memory of each label**, by the index of its
+      id range in `objIdRanges`: the physical extents `(base, size)` its
+      boot untypeds may cover.  A boot untyped's label is the range its id
+      lies in, and the boot refuses one whose region is not inside an extent
+      of that label, or two labels whose extents meet
+      (`bootUntypedsLabelled`), so the RAM a confined deployment hands out is
+      split between its labels.  Empty by default. -/
+  memoryPartitions : List (List (Nat × Nat)) := []
 
 -- V7-I: O(n) duplicate detection via HashSet accumulation.
 -- Replaces the O(n²) per-element `List.any` scan with a single-pass fold.
@@ -1842,6 +1860,88 @@ def rootServerPlacementBootError : String :=
     "the kernel and every region map, names no configured thread able to take a buffer, " ++
     "reuses an object id, or names a buffer address outside the user window (WS-SX SX5.1)"
 
+/-- **WS-SX SX53.1 (D87)**: id `x` lies in the range `r`, `[r.1, r.1 + r.2)`. -/
+def objIdInRange (r : Nat × Nat) (x : Nat) : Bool :=
+  decide (r.1 ≤ x) && decide (x < r.1 + r.2)
+
+/-- Two extents (`(base, size)`) share no point. -/
+def extentsDisjoint (a b : Nat × Nat) : Bool :=
+  decide (a.1 + a.2 ≤ b.1) || decide (b.1 + b.2 ≤ a.1)
+
+/-- Every two positions of `l` hold disjoint extents. -/
+def extentsPairwiseDisjoint : List (Nat × Nat) → Bool
+  | [] => true
+  | r :: rest => rest.all (extentsDisjoint r) && extentsPairwiseDisjoint rest
+
+/-- The extents' sizes added up, walked without building a list. -/
+def extentsTotalSize : List (Nat × Nat) → Nat
+  | [] => 0
+  | r :: rest => r.2 + extentsTotalSize rest
+
+/-- The ids the boot gives a label's objects: every configured object's and the
+    root server's four.  The boot VSpace root is the kernel's own, like the
+    idle threads, and is kept out of every range instead. -/
+def labelledBootObjIds (config : PlatformConfig) : List Nat :=
+  config.initialObjects.map (·.id.toNat) ++
+    match config.rootServer with
+    | none => []
+    | some r => (List.range rootServerPages).map fun i => (r.objId i).toNat
+
+/-- **WS-SX SX53.1 (D87): the seventeenth `wellFormed` conjunct — the id ranges
+    are placed.**  No two ranges meet; the ranges, the idle threads and the
+    interrupt nodes fit the object table (`maxObjects`); no range holds the
+    sentinel, an idle thread's id, an interrupt node's or the boot VSpace
+    root's; and, where ranges are configured, every object the boot gives a
+    label lies in one of them.  A configuration with no range admits no
+    retype, so its objects need none. -/
+def objIdRangesPlaced (config : PlatformConfig) : Bool :=
+  extentsPairwiseDisjoint config.objIdRanges &&
+    decide (extentsTotalSize config.objIdRanges + SeLe4n.Kernel.Concurrency.numCores +
+      InterruptLineSet.capacity ≤ maxObjects) &&
+    config.objIdRanges.all (fun r =>
+      decide (0 < r.1) &&
+        extentsDisjoint r (idleThreadIdBase, SeLe4n.Kernel.Concurrency.numCores) &&
+        extentsDisjoint r (irqNodeIdBase, InterruptLineSet.capacity) &&
+        config.bootVSpaceRoot.all (fun v => !objIdInRange r v.id.toNat)) &&
+    (config.objIdRanges.isEmpty ||
+      (labelledBootObjIds config).all fun x => config.objIdRanges.any fun r => objIdInRange r x)
+
+/-- The seventeenth conjunct's diagnostic. -/
+def objIdRangePlacementBootError : String :=
+  "boot: two object-id ranges meet, the ranges do not fit the object table, a range " ++
+    "holds a reserved id, or a boot object lies outside every range (WS-SX SX53.1)"
+
+/-- Every extent of one label is disjoint from every extent of another. -/
+def partitionsDisjoint : List (List (Nat × Nat)) → Bool
+  | [] => true
+  | p :: rest =>
+    rest.all (fun q => p.all fun a => q.all fun b => extentsDisjoint a b) &&
+      partitionsDisjoint rest
+
+/-- **A boot untyped is labelled**: its id lies in a configured range and its
+    region inside an extent of that range's label's memory. -/
+def untypedLabelled (config : PlatformConfig) (id : SeLe4n.ObjId) (ut : UntypedObject) : Bool :=
+  (config.objIdRanges.zip config.memoryPartitions).any fun rp =>
+    objIdInRange rp.1 id.toNat && rp.2.any fun e =>
+      decide (e.1 ≤ ut.regionBase.toNat) && decide (ut.regionBase.toNat + ut.regionSize ≤ e.1 + e.2)
+
+/-- **WS-SX SX53.1 (D87): the eighteenth `wellFormed` conjunct — the boot
+    untypeds are labelled.**  No two labels' memory meets, and, where ranges are
+    configured, every boot untyped's id lies in its label's range and its region
+    in that label's memory (`untypedLabelled`), so a retype from it draws its
+    ids from that label's range and carves that label's memory. -/
+def bootUntypedsLabelled (config : PlatformConfig) : Bool :=
+  partitionsDisjoint config.memoryPartitions &&
+    (config.objIdRanges.isEmpty || config.initialObjects.all fun e =>
+      match e.obj with
+      | .untyped ut => untypedLabelled config e.id ut
+      | _ => true)
+
+/-- The eighteenth conjunct's diagnostic. -/
+def bootUntypedLabelBootError : String :=
+  "boot: two labels' memory meets, or a boot untyped's id or region lies outside its " ++
+    "label's range or memory (WS-SX SX53.1)"
+
 /-- U6-E/F: A well-formed PlatformConfig has unique IRQs, unique object IDs,
     (WS-RR RR5.13, PR #889 review) keeps the per-core idle slots free,
     (PR #889 review rounds 7 and 8) stores every TCB, SchedContext and Reply
@@ -1865,7 +1965,7 @@ def PlatformConfig.wellFormed (config : PlatformConfig) : Bool :=
     bootCapabilitiesNameInstalledObjects config && bootCapabilitiesNameObjectsOfTheirKind config &&
     bootNotificationBindingsReciprocal config && bootInterfacesWellFormed config &&
     irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&
-    rootServerPlaced config
+    rootServerPlaced config && objIdRangesPlaced config && bootUntypedsLabelled config
 
 /-- **WS-ZA ZA5.5**: a well-formed config installs service interfaces with
     distinct, non-sentinel ids. -/
@@ -1986,7 +2086,9 @@ def wellFormedConjuncts (config : PlatformConfig) : List (Bool × String) :=
    (bootInterfacesWellFormed config, bootInterfaceBootError),
    (irqNodeIdsReserved config, irqNodeIdReservationBootError),
    (bootCapabilitiesHaveCNodeGeometry config, bootCapabilityGeometryBootError),
-   (rootServerPlaced config, rootServerPlacementBootError)]
+   (rootServerPlaced config, rootServerPlacementBootError),
+   (objIdRangesPlaced config, objIdRangePlacementBootError),
+   (bootUntypedsLabelled config, bootUntypedLabelBootError)]
 
 /-- The first conjunct `config` fails, reported in its own words. -/
 def wellFormedDiagnostic (config : PlatformConfig) : String :=
@@ -4354,13 +4456,15 @@ def ObjectEntry.withoutUntypedExtent (e : ObjectEntry) : ObjectEntry where
   hMappings := fun vs h => e.hMappings vs (objectWithoutUntypedExtent_eq_vspaceRoot h)
 
 /-- **WS-BP BP7.10**: a configuration with every untyped's extent and the
-memory map forgotten (and, WS-SX SX5.1, the root server's pages).
+memory map forgotten (and, WS-SX SX5.1, the root server's pages; WS-SX
+SX53.1, the labels' memory partitions).
 
-What it is for: every gate of the checked boot but two reads a configuration
+What it is for: every gate of the checked boot but four reads a configuration
 only through this projection — the object ids, kinds and non-extent fields,
-the IRQ table, the boot root, the PE count and the address width.  The three
+the IRQ table, the boot root, the PE count and the address width.  The four
 that read what it forgets are the untyped placement (`untypedPlacementRespected`),
-the root server's memory placement (`rootServerMemoryPlaced`) and the machine
+the root server's memory placement (`rootServerMemoryPlaced`), the boot
+untypeds' labels (`bootUntypedsLabelled`) and the machine
 configuration's own well-formedness.  So a deployment whose
 untyped extents and memory map are read off a board's account passes every
 other gate on every account exactly when it passes them on one — which is how
@@ -4371,6 +4475,7 @@ def PlatformConfig.withoutExtents (c : PlatformConfig) : PlatformConfig :=
   { c with
     initialObjects := c.initialObjects.map ObjectEntry.withoutUntypedExtent
     machineConfig := { c.machineConfig with memoryMap := [] }
+    memoryPartitions := []
     rootServer := c.rootServer.map RootServerReservation.withoutMemory }
 
 @[simp] theorem ObjectEntry.withoutUntypedExtent_id (e : ObjectEntry) :
@@ -4622,16 +4727,27 @@ theorem rootServerPlaced_of_withoutExtents (c c' : PlatformConfig)
     one on everything but its extents is well-formed exactly when its own
     untypeds and (WS-SX SX5.1) its root server's pages, which lie in that RAM,
     are placed. -/
+theorem objIdRangesPlaced_withoutExtents (c : PlatformConfig) :
+    objIdRangesPlaced c.withoutExtents = objIdRangesPlaced c := by
+  unfold objIdRangesPlaced labelledBootObjIds PlatformConfig.withoutExtents
+  cases c.rootServer <;>
+    simp only [List.map_map, Function.comp_def, ObjectEntry.withoutUntypedExtent_id,
+      Option.map_some, Option.map_none, RootServerReservation.withoutMemory,
+      RootServerReservation.objId]
+
 theorem PlatformConfig.wellFormed_of_withoutExtents (c c' : PlatformConfig)
     (hEq : c.withoutExtents = c'.withoutExtents) (hWf : c'.wellFormed = true)
     (hPlace : untypedPlacementRespected c = true)
-    (hRootMem : c.rootServer.all (rootServerMemoryPlaced c) = true) :
+    (hRootMem : c.rootServer.all (rootServerMemoryPlaced c) = true)
+    (hLabels : bootUntypedsLabelled c = true) :
     c.wellFormed = true := by
   have hRoot : rootServerPlaced c = true :=
     rootServerPlaced_of_withoutExtents c c' hEq (by
       unfold PlatformConfig.wellFormed at hWf
       simp only [Bool.and_eq_true] at hWf
-      exact hWf.2) hRootMem
+      exact hWf.1.1.2) hRootMem
+  have hRanges := objIdRangesPlaced_withoutExtents c
+  rw [hEq, objIdRangesPlaced_withoutExtents] at hRanges
   have h7 := bootRootTablesPlaced_withoutExtents c
   rw [hEq, bootRootTablesPlaced_withoutExtents] at h7
   have h2 := objectIdsUnique_withoutExtents c
@@ -4663,11 +4779,11 @@ theorem PlatformConfig.wellFormed_of_withoutExtents (c c' : PlatformConfig)
   rw [hEq, irqNodeIdsReserved_withoutExtents] at hNodes
   have hGeo := bootCapabilitiesHaveCNodeGeometry_withoutExtents c
   rw [hEq, bootCapabilitiesHaveCNodeGeometry_withoutExtents] at hGeo
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨w2, w3⟩, w4⟩, w5⟩, w6⟩, _⟩, w7⟩, w8⟩, wLines⟩, w9⟩, wKinds⟩, wRecip⟩, wIf⟩,
-    wNodes⟩, wGeo⟩, _⟩ := hWf
-  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h2 ▸ w2, h3 ▸ w3⟩, h4 ▸ w4⟩, h5 ▸ w5⟩, h6 ▸ w6⟩, hPlace⟩, h7 ▸ w7⟩,
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨w2, w3⟩, w4⟩, w5⟩, w6⟩, _⟩, w7⟩, w8⟩, wLines⟩, w9⟩, wKinds⟩, wRecip⟩,
+    wIf⟩, wNodes⟩, wGeo⟩, _⟩, wRanges⟩, _⟩ := hWf
+  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h2 ▸ w2, h3 ▸ w3⟩, h4 ▸ w4⟩, h5 ▸ w5⟩, h6 ▸ w6⟩, hPlace⟩, h7 ▸ w7⟩,
     h8 ▸ w8⟩, hLines ▸ wLines⟩, h9 ▸ w9⟩, hKinds ▸ wKinds⟩, hRecip ▸ wRecip⟩, hIfaces ▸ wIf⟩,
-    hNodes ▸ wNodes⟩, hGeo ▸ wGeo⟩, hRoot⟩
+    hNodes ▸ wNodes⟩, hGeo ▸ wGeo⟩, hRoot⟩, hRanges ▸ wRanges⟩, hLabels⟩
 
 /-- PR #889 review round 3: the idle store over a **declared** core list — the
     cores a platform binding says exist (`PlatformBinding.declaredCores`), rather than

@@ -64,6 +64,9 @@ def qemuVirtExerciserBoundPlatformConfig : PlatformConfig :=
     bootVSpaceRoot := PlatformBinding.bootVSpaceRoot (platform := QemuVirtExerciserPlatform)
     initialThreads := PlatformBinding.initialThreads (platform := QemuVirtExerciserPlatform)
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := QemuVirtExerciserPlatform)
+    objIdRanges := PlatformBinding.objIdRanges (platform := QemuVirtExerciserPlatform)
+    memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := QemuVirtExerciserPlatform)
+      qemuVirtMachineConfig
     rootServer := Exerciser.rootServer qemuVirtBootRamExtensions }
 
 -- ============================================================================
@@ -134,10 +137,12 @@ theorem qemuVirtExerciser_bound_interruptLineCount (board : SeLe4n.MachineConfig
     (PlatformBinding.bindMachineConfig (platform := QemuVirtExerciserPlatform)
       board).interruptLineCount = qemuVirtGicSpiCount + 32 := rfl
 
-/-- **WS-SX SX5.1**: on `virt` the root task's untyped runs from the kernel's
-    extent's end to the root server's four pages, which end at the region map's
-    base (`qemuVirtRegionMap_layout`); the frame's capability is at slot 32,
-    the objects from id 11, the buffer at `2 <<< 39`. -/
+/-- **WS-SX SX5.1**: on `virt` the root task's untypeds — the boot domain's,
+    then (WS-SX SX53.1) the untrusted domain's, each over the shipped
+    deployment's — run from the kernel's extent's end to the root server's four
+    pages, which end at the region map's base (`qemuVirtRegionMap_layout`); the
+    frame's capability is at slot 32, the objects from id 11, the buffer at
+    `2 <<< 39`. -/
 theorem qemuVirtExerciserRootServer_layout :
     (Exerciser.rootServer qemuVirtBootRamExtensions).map
         (fun r => (r.base.toNat, r.frameSlot.toNat, r.firstObjId.toNat, r.bufferVAddr.toNat)) =
@@ -145,7 +150,12 @@ theorem qemuVirtExerciserRootServer_layout :
     (Exerciser.rootTaskUntyped qemuVirtBootRamExtensions).regionBase.toNat =
       qemuVirtRootTaskUntyped.regionBase.toNat ∧
     (Exerciser.rootTaskUntyped qemuVirtBootRamExtensions).regionBase.toNat +
-        (Exerciser.rootTaskUntyped qemuVirtBootRamExtensions).regionSize = 0x7FE7_C000 := by
+        (Exerciser.rootTaskUntyped qemuVirtBootRamExtensions).regionSize =
+      qemuVirtUpperUntyped.regionBase.toNat ∧
+    (Exerciser.upperUntyped qemuVirtBootRamExtensions).regionBase.toNat =
+      qemuVirtUpperUntyped.regionBase.toNat ∧
+    (Exerciser.upperUntyped qemuVirtBootRamExtensions).regionBase.toNat +
+        (Exerciser.upperUntyped qemuVirtBootRamExtensions).regionSize = 0x7FE7_C000 := by
   decide
 
 -- ============================================================================

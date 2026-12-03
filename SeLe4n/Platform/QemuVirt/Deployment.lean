@@ -61,7 +61,8 @@ def qemuVirtRootTaskCNodeId : SeLe4n.ObjId := ⟨3⟩
 def qemuVirtRootTaskVSpaceId : SeLe4n.ObjId := ⟨4⟩
 /-- The notification the root task binds its interrupt handlers to. -/
 def qemuVirtInterruptNotificationId : SeLe4n.ObjId := ⟨5⟩
-/-- The root task's untyped over the RAM outside the kernel's extent. -/
+/-- The root task's untyped over the boot domain's half of the RAM outside the
+    kernel's extent (`qemuVirtRootTaskUntyped`). -/
 def qemuVirtRootTaskUntypedId : SeLe4n.ObjId := ⟨6⟩
 /-- **WS-ZA ZA4.1**: a second boot-domain thread for the allocation exerciser.
     The root task cannot make a thread, an endpoint or a reply object itself
@@ -86,6 +87,10 @@ def qemuVirtUntrustedTcbId : SeLe4n.ObjId := ⟨qemuVirtUpperDomainBase⟩
 def qemuVirtUntrustedCNodeId : SeLe4n.ObjId := ⟨qemuVirtUpperDomainBase + 1⟩
 /-- Its VSpace. -/
 def qemuVirtUntrustedVSpaceId : SeLe4n.ObjId := ⟨qemuVirtUpperDomainBase + 2⟩
+/-- **WS-SX SX53.1 (D87)**: the root task's untyped over the untrusted
+    domain's half of the RAM (`qemuVirtUpperUntyped`), at an id of that
+    domain's range, so a retype from it draws that domain's ids. -/
+def qemuVirtUpperUntypedId : SeLe4n.ObjId := ⟨qemuVirtUpperDomainBase + 3⟩
 
 /-- The core the untrusted thread is pinned to — core 1, as on the RPi5, so the
     two domains' threads start on two cores. -/
@@ -102,19 +107,37 @@ def qemuVirtInitialVSpace (asid : SeLe4n.ASID) (page : Nat) : VSpaceRoot :=
   { asid := asid, mappings := SeLe4n.Kernel.RobinHood.RHTable.empty 16
     tableBase := some (qemuVirtBootTablePage page) }
 
-/-- The root task's untyped — the one extension the boot maps, below the
-    region map's reservation at its top (WS-UC UC5) and the root server's
-    reservation below that (WS-SX SX5.1): its part of `untypedExtentsOf`. -/
-def qemuVirtRootTaskUntyped : UntypedObject :=
-  rpi5InitialUntyped qemuVirtKernelReservedEnd
-    (untypedSizeOf (qemuVirtRamTop - qemuVirtKernelReservedEnd) - rootServerReserveBytes)
+/-- The untyped part of the one extension the boot maps — below the region
+    map's reservation at its top (WS-UC UC5) and the root server's reservation
+    below that (WS-SX SX5.1): its part of `untypedExtentsOf`. -/
+def qemuVirtUntypedExtent : Nat × Nat :=
+  (qemuVirtKernelReservedEnd,
+    untypedSizeOf (qemuVirtRamTop - qemuVirtKernelReservedEnd) - rootServerReserveBytes)
 
-/-- The untyped's region is exactly the untyped part of the extension the boot
-    maps (`untypedExtentsOf`). -/
-theorem qemuVirtRootTaskUntyped_region :
-    [(qemuVirtRootTaskUntyped.regionBase.toNat, qemuVirtRootTaskUntyped.regionSize)] =
-      untypedExtentsOf qemuVirtBootRamExtensions := by
-  unfold qemuVirtBootRamExtensions untypedExtentsOf untypedExtentBelowRootServerOf
+/-- **WS-SX SX53.1 (D87)**: the root task's boot-domain untyped — the lower
+    label's part of the untyped extent (`lowerLabelPartOf`). -/
+def qemuVirtRootTaskUntyped : UntypedObject :=
+  rpi5InitialUntyped (lowerLabelPartOf qemuVirtUntypedExtent).1
+    (lowerLabelPartOf qemuVirtUntypedExtent).2
+
+/-- **WS-SX SX53.1 (D87)**: the root task's untrusted-domain untyped — the
+    upper label's part of the untyped extent (`upperLabelPartOf`). -/
+def qemuVirtUpperUntyped : UntypedObject :=
+  rpi5InitialUntyped (upperLabelPartOf qemuVirtUntypedExtent).1
+    (upperLabelPartOf qemuVirtUntypedExtent).2
+
+/-- The two untypeds' regions are exactly the two labels' memory
+    (`confinedMemoryPartitions` over `untypedExtentsOf`), the boot domain's then
+    the untrusted domain's. -/
+theorem qemuVirtUntypeds_regions :
+    [[(qemuVirtRootTaskUntyped.regionBase.toNat, qemuVirtRootTaskUntyped.regionSize)],
+      [(qemuVirtUpperUntyped.regionBase.toNat, qemuVirtUpperUntyped.regionSize)]] =
+      confinedMemoryPartitions (untypedExtentsOf qemuVirtBootRamExtensions) := by
+  -- The extent is exactly the untyped part of the extension the boot maps.
+  have hExtent : [qemuVirtUntypedExtent] = untypedExtentsOf qemuVirtBootRamExtensions := by
+    unfold qemuVirtBootRamExtensions untypedExtentsOf untypedExtentBelowRootServerOf
+    rfl
+  rw [← hExtent]
   rfl
 
 /-- **WS-UC UC5, WS-SX SX5.1**: the extension holds the region map and the root
@@ -127,6 +150,8 @@ theorem qemuVirtRegionMap_layout :
       qemuVirtBootRamExtensions.map (fun e => regionMapReserveBytes e.2) = [0x18_0000] ∧
       qemuVirtBootRamExtensions.map rootServerBaseOf = [0x7FE7_C000] ∧
       qemuVirtRootTaskUntyped.regionBase.toNat + qemuVirtRootTaskUntyped.regionSize =
+        qemuVirtUpperUntyped.regionBase.toNat ∧
+      qemuVirtUpperUntyped.regionBase.toNat + qemuVirtUpperUntyped.regionSize =
         0x7FE7_C000 ∧
       (qemuVirtRootServerAt qemuVirtRootServerFrameSlot).map (·.base.toNat) =
         some 0x7FE7_C000 := by
@@ -165,6 +190,12 @@ def qemuVirtIrqControlSlot : Nat := 20
     interrupt control (`Capability.serviceRegistry`). -/
 def qemuVirtServiceRegistrySlot : Nat := 21
 
+/-- **WS-SX SX53.1 (D87)**: the root task's slot of its untrusted-domain
+    untyped, above the service registry.  The root task holds both domains'
+    untypeds, as seL4's initial thread holds every untyped, and hands them out
+    at user level. -/
+def qemuVirtUpperUntypedSlot : Nat := 22
+
 /-- The root task's boot capabilities, by slot: its own TCB, CNode and VSpace,
     the interrupt notification, the untyped, and the allocation exerciser's
     partner thread, endpoint and reply object, and in slot 0 the exerciser's
@@ -173,7 +204,8 @@ def qemuVirtServiceRegistrySlot : Nat := 21
     and carves), (WS-ZA ZA6.4) each core's scheduling control from
     `qemuVirtSchedControlSlotBase`, (WS-ZA ZA6.32) the interrupt control
     at `qemuVirtIrqControlSlot`, and (WS-SX SX6.7) the service registry at
-    `qemuVirtServiceRegistrySlot`. -/
+    `qemuVirtServiceRegistrySlot`, and (WS-SX SX53.1) the untrusted domain's
+    untyped at `qemuVirtUpperUntypedSlot`. -/
 def qemuVirtRootTaskCNodeSlots : List (SeLe4n.Slot × Capability) :=
   [ (SeLe4n.Slot.ofNat 1, rpi5InitialCap qemuVirtRootTaskTcbId [.read, .write, .grant, .grantReply])
   , (SeLe4n.Slot.ofNat 2, rpi5InitialCap qemuVirtRootTaskCNodeId [.read, .write, .grant, .grantReply]
@@ -186,7 +218,9 @@ def qemuVirtRootTaskCNodeSlots : List (SeLe4n.Slot × Capability) :=
   , (SeLe4n.Slot.ofNat 8, rpi5InitialCap qemuVirtExerciserReplyId [.read, .write, .grant])
   , (SeLe4n.Slot.ofNat 0, rpi5InitialCap qemuVirtExerciserSchedContextId [.read, .write])
   , (SeLe4n.Slot.ofNat qemuVirtIrqControlSlot, Capability.irqControl)
-  , (SeLe4n.Slot.ofNat qemuVirtServiceRegistrySlot, Capability.serviceRegistry) ] ++
+  , (SeLe4n.Slot.ofNat qemuVirtServiceRegistrySlot, Capability.serviceRegistry)
+  , (SeLe4n.Slot.ofNat qemuVirtUpperUntypedSlot,
+      rpi5InitialCap qemuVirtUpperUntypedId [.read, .write, .retype]) ] ++
   SeLe4n.Platform.RPi5.schedControlBootSlots qemuVirtSchedControlSlotBase
 
 /-- The root task's CNode: its boot capabilities (`qemuVirtRootTaskCNodeSlots`)
@@ -265,7 +299,8 @@ def qemuVirtInitialObjects : List ObjectEntry :=
   , schedContextEntry qemuVirtExerciserSchedContextId
   , tcbEntry qemuVirtUntrustedTcbId qemuVirtUntrustedThread
   , cnodeEntry qemuVirtUntrustedCNodeId qemuVirtUntrustedCNode
-  , vspaceEntry qemuVirtUntrustedVSpaceId (SeLe4n.ASID.ofNat 2) 1 ]
+  , vspaceEntry qemuVirtUntrustedVSpaceId (SeLe4n.ASID.ofNat 2) 1
+  , untypedEntry qemuVirtUpperUntypedId qemuVirtUpperUntyped ]
 
 /-- The deployment's configuration on a board account — the caller's half.
     `bindPlatformConfig` supplies the binding's machine configuration and boot
@@ -281,6 +316,9 @@ def qemuVirtBoundPlatformConfig : PlatformConfig :=
     bootVSpaceRoot := PlatformBinding.bootVSpaceRoot (platform := QemuVirtPlatform)
     initialThreads := PlatformBinding.initialThreads (platform := QemuVirtPlatform)
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := QemuVirtPlatform)
+    objIdRanges := PlatformBinding.objIdRanges (platform := QemuVirtPlatform)
+    memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := QemuVirtPlatform)
+      qemuVirtMachineConfig
     rootServer := qemuVirtRootServerAt qemuVirtRootServerFrameSlot }
 
 /-- Binding any account yields the one bound configuration. -/
@@ -484,7 +522,7 @@ private theorem qemuVirtInitialObjects_notificationInert :
     ∀ e ∈ qemuVirtInitialObjects, notificationInertObject e.obj = true := by
   intro e he
   simp only [qemuVirtInitialObjects, List.mem_cons, List.not_mem_nil, or_false] at he
-  rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 /-- The state the `virt` boot installs is notification-label coherent under
     every labeling, so the boot's coherence refusal is unreachable for it. -/

@@ -9,6 +9,7 @@
 
 import SeLe4n.Machine
 import SeLe4n.Model.Erased
+import SeLe4n.Model.ObjIdPool
 import SeLe4n.Model.TableToList
 import SeLe4n.Model.Object
 import SeLe4n.Model.Object.Unshare
@@ -1381,6 +1382,12 @@ structure SystemState where
   asidTable : RHTable SeLe4n.ASID SeLe4n.ObjId := {}
   /-- WS-Q1-B: Registry of concrete interface specifications keyed by InterfaceId. -/
   interfaceRegistry : RHTable SeLe4n.InterfaceId InterfaceSpec := {}
+  /-- WS-SX SX53.1 (D87): **the labels' object-id ranges and their free ids**,
+      one pool per range, set at boot.  A retype draws its new objects' ids
+      from the pool whose range holds its untyped's id (`drawnObjId?`), never
+      from the caller.  Empty by default: a state with no range has no id to
+      give, and its retypes are refused with `objectStoreCapacityExceeded`. -/
+  idPools : Array ObjIdPool := #[]
   /-- WS-E4/C-03: the Capability Derivation Tree.  Its nodes are slots: since
       WS-ZA ZA5.3 part 2 a slot is its own derivation node, as seL4's `cte_t`
       is its own mapping-database node. -/
@@ -1772,11 +1779,11 @@ it; the kernel asks the object table. -/
 /-! The ghost readers reduce on a built record and fold back on a state's own
 ghost, so `simp` reads a store's ghost write as the value written. -/
 
-@[simp] theorem SystemState.objectIndex_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
-    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndex = f_objectIndexGhost.out := rfl
+@[simp] theorem SystemState.objectIndex_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_idPools f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
+    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_idPools f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndex = f_objectIndexGhost.out := rfl
 
-@[simp] theorem SystemState.objectIndexSet_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
-    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndexSet = f_objectIndexSetGhost.out := rfl
+@[simp] theorem SystemState.objectIndexSet_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_idPools f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
+    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_idPools f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndexSet = f_objectIndexSetGhost.out := rfl
 
 @[simp] theorem SystemState.objectIndexGhost_out (st : SystemState) :
     st.objectIndexGhost.out = st.objectIndex := rfl

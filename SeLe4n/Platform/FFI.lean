@@ -1089,6 +1089,53 @@ def getKernelState : BaseIO SystemState :=
 def updateKernelState (f : SystemState → SystemState) : BaseIO Unit :=
   kernelStateRef.modify f
 
+/-- The word `retypedObjectIdWord` answers when there is no carved object to
+name. -/
+def retypedObjectIdRefused : UInt64 := 0xFFFF_FFFF_FFFF_FFFF
+
+/-- **The object a window's carve put into the slot `offset` of its
+destination**, as a word: on core `core`, the destination its current thread
+names (`resolveRetypeSlotsK` at the untyped capability `untyped`, the root
+`root`, depth `0` and one object, as the retype resolves it), and the id of the
+object the capability there names; `retypedObjectIdRefused` where any step
+finds nothing.  Every step answers through a continuation or an inlined match,
+and the answer is a plain word, so the read builds no option, pair, slot
+reference or error, and allocates nothing.  Read, never written. -/
+def retypedObjectIdWord (st : SystemState) (core : SeLe4n.Kernel.Concurrency.CoreId)
+    (untyped root : SeLe4n.CPtr) (offset : Nat) : UInt64 :=
+  match st.scheduler.currentOnCore core with
+  | none => retypedObjectIdRefused
+  | some tid =>
+    resolveRetypeSlotsK tid untyped root (SeLe4n.CPtr.ofNat 0) 0 offset 1 st
+      (fun _ => retypedObjectIdRefused)
+      (fun _ _ cnode slot =>
+        match SystemState.lookupSlotCap st { cnode := cnode, slot := slot } with
+        | some cap =>
+          match cap.target with
+          | .object id => id.toNat.toUInt64
+          | _ => retypedObjectIdRefused
+        | none => retypedObjectIdRefused)
+
+/-- **WS-SX SX53.1 (D87): the id the kernel gave a carved object**, read on the
+booted machine (`retypedObjectIdWord` at the core the raw id names), or
+`retypedObjectIdRefused`.  The ids are the kernel's own draws from the
+untyped's id range, so the caller of a retype cannot name them; the heap
+exerciser reads them through this seam to log the id each carve took, which
+the carve-retirement gate compares across its runs
+(`scripts/qemu_exerciser_lib.sh`).  It touches no kernel state and allocates
+nothing; the HAL calls it behind the readiness gate and inside the
+kernel-entry bracket (`smp_exercisers::lean_retyped_object_id_word`, a
+`LEAN_READY_GATED_SEAMS` entry in `build.rs`). -/
+@[export lean_retyped_object_id]
+def retypedObjectIdExport (coreId untyped root offset : UInt64) : BaseIO UInt64 := do
+  if h : coreId.toNat < SeLe4n.Kernel.Concurrency.numCores then
+    let st ← getKernelState
+    -- The addresses stay words (`CPtr.ofWord`): one at or above `2^63` through
+    -- a `Nat` would be a heap number.
+    pure (retypedObjectIdWord st ⟨coreId.toNat, h⟩ (SeLe4n.CPtr.ofWord untyped)
+      (SeLe4n.CPtr.ofWord root) offset.toNat)
+  else pure retypedObjectIdRefused
+
 /-- WS-SM SM5.I: read-modify-write of the kernel state, returning a
     by-product computed alongside the new state.  `f st = (a, st')` installs `st'`
     and returns `a` in one call, so no *further* read of the ref is needed to
@@ -1473,7 +1520,10 @@ def bindPlatformConfig (platform : Type) [PlatformBinding platform]
     bootVSpaceRoot := PlatformBinding.bootVSpaceRoot (platform := platform)
     initialThreads := PlatformBinding.initialThreads (platform := platform)
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := platform)
-    rootServer := PlatformBinding.rootServerFor (platform := platform) config.machineConfig }
+    rootServer := PlatformBinding.rootServerFor (platform := platform) config.machineConfig
+    objIdRanges := PlatformBinding.objIdRanges (platform := platform)
+    memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := platform)
+      config.machineConfig }
 
 theorem bindPlatformConfig_machineConfig (platform : Type) [PlatformBinding platform]
     (config : PlatformConfig) :

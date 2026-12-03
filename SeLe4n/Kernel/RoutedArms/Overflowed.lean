@@ -55,9 +55,9 @@ not read runs the short-arguments arm (`overflowedRoutedArm_eq`). -/
   | _ => entryReportGeneral (.error (.illegalState, st))
 
 /-- **The overflowed arm**: the configure's, the service register's, the CNode
-copy's, the CNode mint's or the untyped retype's, its fifth word slot 0's, a
-mint's sixth slot 1's and a retype's sixth and seventh slots 1 and 2's; a retype
-of six words is refused short of its seventh. -/
+copy's, the CNode mint's or the untyped retype's, its fifth word slot 0's and a
+mint's or a retype's sixth slot 1's; a retype of five words is refused short of
+its sixth. -/
 @[noinline] def overflowedRoutedArm (ctx : LabelingContext)
     (executingCore : Concurrency.CoreId) (tid : SeLe4n.ThreadId) (sid : SyscallId)
     (capWord : UInt64) (xc : Nat) (length : Nat) (st : SystemState) : SystemState :=
@@ -77,7 +77,7 @@ of six words is refused short of its seventh. -/
         shortArgsOperandArmR .untypedRetype
       else
         retypeOperandArmR tid executingCore (SeLe4n.CPtr.ofWord capWord) xc rf w
-          (overflowWordAt st tid 1) (overflowWordAt st tid 2)) st
+          (overflowWordAt st tid 1)) st
   | _ =>
     overflowedLongArmWith executingCore tid sid length capWord xc (fun w rf =>
       serviceRegisterOperandArmR ctx tid xc rf w) st
@@ -89,7 +89,7 @@ theorem overflowedRoutedArm_eq (ctx : LabelingContext) (executingCore : Concurre
     (st : SystemState) (hOv : Architecture.RegisterDecode.routedOverflowOne sid = true) :
     overflowedRoutedArm ctx executingCore tid sid capWord xc length st =
       overflowedLongArmWith executingCore tid sid length capWord xc (fun w rf =>
-        overflowedArmOf ctx sid rf w (overflowWordAt st tid 1) (overflowWordAt st tid 2) length
+        overflowedArmOf ctx sid rf w (overflowWordAt st tid 1) length
           tid executingCore (SeLe4n.CPtr.ofWord capWord) xc) st := by
   rcases routedOverflowOne_cases hOv with rfl | rfl | rfl | rfl | rfl <;> rfl
 

@@ -293,13 +293,16 @@ fn xval_009_untyped_retype_kernel_object() {
         node_depth: 64,
         node_offset: 7,
         num_objects: 1,
-        child_id: ObjId::from(42u64),
     };
     let e = args.encode();
-    assert_eq!(&e[4..], &[7, 1, 42], "MR4..MR6 = offset, count, child id");
+    assert_eq!(
+        &e[4..],
+        &[7, 1],
+        "MR4..MR5 = offset, count (seL4's six words)"
+    );
     let req = SyscallRequest {
         cap_addr: CPtr::from(900u64),
-        msg_info: MessageInfo::new(7, 1, 0).unwrap(),
+        msg_info: MessageInfo::new(6, 1, 0).unwrap(),
         msg_regs: [e[0], e[1], e[2], e[3]],
         syscall_id: SyscallId::UntypedRetype,
         reply_cap: CPtr::NULL,
@@ -1149,17 +1152,17 @@ fn thread_on_different_core_decode() {
 fn untyped_retype_invalid_type_tag() {
     // Type tag 10 (first invalid, after PageTable = 9 — WS-BP BP7.1)
     assert_eq!(
-        lifecycle::UntypedRetypeArgs::decode(&[10, 0, 0, 0, 0, 1, 42]),
+        lifecycle::UntypedRetypeArgs::decode(&[10, 0, 0, 0, 0, 1]),
         Err(KernelError::InvalidTypeTag)
     );
     // A full byte
     assert_eq!(
-        lifecycle::UntypedRetypeArgs::decode(&[0xFF, 0, 0, 0, 0, 1, 42]),
+        lifecycle::UntypedRetypeArgs::decode(&[0xFF, 0, 0, 0, 0, 1]),
         Err(KernelError::InvalidTypeTag)
     );
     // Every valid tag decodes
     for i in 0..=9u64 {
-        assert!(lifecycle::UntypedRetypeArgs::decode(&[i, 0, 0, 0, 0, 1, 42]).is_ok());
+        assert!(lifecycle::UntypedRetypeArgs::decode(&[i, 0, 0, 0, 0, 1]).is_ok());
     }
 }
 
@@ -1569,7 +1572,6 @@ fn untyped_retype_sched_context() {
         node_depth: 0,
         node_offset: 1,
         num_objects: 1,
-        child_id: ObjId::from(42u64),
     };
     let encoded = args.encode();
     assert_eq!(encoded[0], 6, "TypeTag::SchedContext must encode as 6");
@@ -2762,56 +2764,47 @@ fn wrappers_name_their_syscalls() {
         node_depth: 0,
         node_offset: 3,
     };
-    let _ = sele4n_sys::lifecycle::untyped_retype_tcb(cap, ObjId::from(1u64), dst, &mut buf);
+    let _ = sele4n_sys::lifecycle::untyped_retype_tcb(cap, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_tcb)",
         SyscallId::UntypedRetype,
     );
-    let _ = sele4n_sys::lifecycle::untyped_retype_endpoint(cap, ObjId::from(1u64), dst, &mut buf);
+    let _ = sele4n_sys::lifecycle::untyped_retype_endpoint(cap, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_endpoint)",
         SyscallId::UntypedRetype,
     );
-    let _ =
-        sele4n_sys::lifecycle::untyped_retype_notification(cap, ObjId::from(1u64), dst, &mut buf);
+    let _ = sele4n_sys::lifecycle::untyped_retype_notification(cap, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_notification)",
         SyscallId::UntypedRetype,
     );
-    let _ = sele4n_sys::lifecycle::untyped_retype_cnode(cap, 4, ObjId::from(1u64), dst, &mut buf);
+    let _ = sele4n_sys::lifecycle::untyped_retype_cnode(cap, 4, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_cnode)",
         SyscallId::UntypedRetype,
     );
-    let _ = sele4n_sys::lifecycle::untyped_retype_reply(cap, ObjId::from(1u64), dst, &mut buf);
+    let _ = sele4n_sys::lifecycle::untyped_retype_reply(cap, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_reply)",
         SyscallId::UntypedRetype,
     );
-    let _ = sele4n_sys::lifecycle::untyped_retype_sched_context(
-        cap,
-        8,
-        ObjId::from(1u64),
-        dst,
-        &mut buf,
-    );
+    let _ = sele4n_sys::lifecycle::untyped_retype_sched_context(cap, 8, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_sched_context)",
         SyscallId::UntypedRetype,
     );
-    let _ = sele4n_sys::lifecycle::untyped_retype_frame(cap, ObjId::from(1u64), dst, &mut buf);
+    let _ = sele4n_sys::lifecycle::untyped_retype_frame(cap, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_frame)",
         SyscallId::UntypedRetype,
     );
-    let _ =
-        sele4n_sys::lifecycle::untyped_retype_untyped(cap, 21, ObjId::from(1u64), dst, &mut buf);
+    let _ = sele4n_sys::lifecycle::untyped_retype_untyped(cap, 21, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_untyped)",
         SyscallId::UntypedRetype,
     );
-    let _ =
-        sele4n_sys::lifecycle::untyped_retype_vspace_root(cap, ObjId::from(1u64), dst, &mut buf);
+    let _ = sele4n_sys::lifecycle::untyped_retype_vspace_root(cap, dst, &mut buf);
     assert_names(
         "untyped_retype (untyped_retype_vspace_root)",
         SyscallId::UntypedRetype,

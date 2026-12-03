@@ -1916,7 +1916,8 @@ theorem untypedRetypeFromCap_runQueueStage {tid : SeLe4n.ThreadId}
     RunQueueStage st st' :=
   (untypedRetypeFromCap_chain h).rel (P := fun _ => True) RunQueueStage.refl
     (fun h1 h2 => h1.trans h2) (fun _ _ => trivial)
-    (fun _ hC => untypedRetypeObject_runQueueStage hC) trivial
+    (fun _ hC => untypedRetypeObject_runQueueStage hC)
+    (fun _ _ => RunQueueStage.of_frame rfl rfl rfl) trivial
 
 /-- The per-core context unbind: the single-core unbind's state
 (`schedContextUnbindOnCore_ok`). -/

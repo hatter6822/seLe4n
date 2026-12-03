@@ -3749,7 +3749,7 @@ run_negative_check "INVARIANT" rg -n '\b(bootSafeObjectCheck_admits_rpi5BootVSpa
 run_check "INVARIANT" rg -n '^def bootVSpaceAsidsDistinct \(config : PlatformConfig\) : Bool :=' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^      if bootVSpaceAsidsDistinct config then$' SeLe4n/Platform/Boot.lean
 # BP3.2 — untyped placement is a conjunct of `wellFormed`, with its own row.
-run_check "INVARIANT" rg -n -U 'objectBudgetRespected config && declaredCoreCountInRange config &&\n    untypedPlacementRespected config && bootRootTablesPlaced config &&\n    untypedCapabilitiesUnique config && bootIssuesNoInterruptHandler config &&\n    bootCapabilitiesNameInstalledObjects config && bootCapabilitiesNameObjectsOfTheirKind config &&\n    bootNotificationBindingsReciprocal config && bootInterfacesWellFormed config &&\n    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U 'objectBudgetRespected config && declaredCoreCountInRange config &&\n    untypedPlacementRespected config && bootRootTablesPlaced config &&\n    untypedCapabilitiesUnique config && bootIssuesNoInterruptHandler config &&\n    bootCapabilitiesNameInstalledObjects config && bootCapabilitiesNameObjectsOfTheirKind config &&\n    bootNotificationBindingsReciprocal config && bootInterfacesWellFormed config &&\n    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config && objIdRangesPlaced config && bootUntypedsLabelled config$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -F '(untypedPlacementRespected config, untypedPlacementBootError)' SeLe4n/Platform/Boot.lean
 # WS-SX SX2 — every boot CNode capability's guard and its CNode's radix fit
 # the 64-bit address, a conjunct of `wellFormed` with its own row.
@@ -3762,7 +3762,12 @@ run_check "INVARIANT" rg -n '^def untypedClearOfKernel\b' SeLe4n/Platform/Boot.l
 # nodes; every boot entry performs and drains the owed writes (D15).
 run_check "INVARIANT" rg -n '^def rootServerPlaced \(config : PlatformConfig\) : Bool :=' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^  rootServerFor : SeLe4n\.MachineConfig → Option RootServerReservation := fun _ => none$' SeLe4n/Platform/Contract.lean
-run_check "INVARIANT" rg -n '^    rootServer := PlatformBinding\.rootServerFor \(platform := platform\) config\.machineConfig \}$' SeLe4n/Platform/FFI.lean
+run_check "INVARIANT" rg -n '^    rootServer := PlatformBinding\.rootServerFor \(platform := platform\) config\.machineConfig$' SeLe4n/Platform/FFI.lean
+# WS-SX SX53.1 (D87): the binding's object-id ranges reach the boot
+# configuration, and the last boot stage builds the pools a retype draws from.
+run_check "INVARIANT" rg -n '^    objIdRanges := PlatformBinding\.objIdRanges \(platform := platform\)$' SeLe4n/Platform/FFI.lean
+run_check "INVARIANT" rg -n -U '^    memoryPartitions := PlatformBinding\.memoryPartitionsFor \(platform := platform\)\n      config\.machineConfig \}$' SeLe4n/Platform/FFI.lean
+run_check "INVARIANT" rg -n -U '^  state :=\n    let pools := bootIdPools config\.objIdRanges ist\.state\n    \{ linkBootSlots ist\.state \(bootLinkOrder config ist\.state\) with idPools := pools \}$' SeLe4n/Platform/Boot/CapabilityLinks.lean
 run_check "INVARIANT" rg -n '^  rootServerFor := fun _ => qemuVirtRootServerAt qemuVirtRootServerFrameSlot$' SeLe4n/Platform/QemuVirt/Contract.lean
 run_check "INVARIANT" rg -n '^    rootServerFor := fun _ => Exerciser\.rootServer qemuVirtBootRamExtensions$' SeLe4n/Platform/QemuVirt/Exerciser.lean
 run_check "INVARIANT" rg -n '^    rootServerFor := fun board => Exerciser\.rootServer \(rpi5BootRamExtensions \(rpi5VariantFor board\)\)$' SeLe4n/Platform/RPi5/Exerciser.lean
@@ -3922,7 +3927,7 @@ run_check "INVARIANT" rg -n -U '^def CarveRequest\.heapAdmitted \(st : SystemSta
 # carves in place (`untypedRetypeWindowCode`), so the general path (a second
 # decode) never runs for a carve; and a refusal crosses the boundary as scalar
 # words, building no frame or outcome.
-run_check "INVARIANT" rg -n -U '^            \(fun srcCnode srcSlot dstCnode dstSlot =>\n              match retypeChildIdsRefusal vChild\.val 1 \(args\.numObjects - 1\) with\n              \| some e => \.error \(e, st\)\n              \| none =>\n([ \t]*(--[^\n]*)?\n)*              match untypedRetypeWindowRefusalCode st ⟨srcCnode, srcSlot⟩ ⟨dstCnode, dstSlot⟩\n                  vChild\.val k n args\.numObjects with\n              \| some e => \.error \(e, st\)\n              \| none =>\n                \.ok \(\(\), untypedRetypeWindowCode srcCnode srcSlot dstCnode dstSlot vChild\.val k n\n                  dom core asid 0 args\.numObjects st\)\)\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '^            \(fun srcCnode srcSlot dstCnode dstSlot =>\n([ \t]*(--[^\n]*)?\n)*              match untypedRetypeWindowRefusalCode st ⟨srcCnode, srcSlot⟩ ⟨dstCnode, dstSlot⟩\n                  k n args\.numObjects with\n              \| some e => \.error \(e, st\)\n              \| none =>\n                \.ok \(\(\), untypedRetypeWindowResultCode srcCnode srcSlot dstCnode dstSlot k n\n                  dom core asid args\.numObjects st\)\)\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_negative_check "INVARIANT" rg -n 'fun ke s => \(\(Architecture\.SyscallOutcome\.returns \(Architecture\.errorFrame ke\)\)\.words' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n -U 'def untypedNextVSpaceRoot[^\n]*\n  \{ asid := asid, mappings := \{\}, tableBase := some \(untypedNextFrame ut idx\)\.base \}' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_ok_vspaceRoot($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
@@ -3963,15 +3968,22 @@ run_check "INVARIANT" rg -n '^theorem carveBaseAligned_alignedCarveIndex($|[ ({:
 run_check "INVARIANT" rg -n -U 'def CarveRequest\.carveIndex[^\n]*(\n([ \t][^\n]*)?)*  alignedCarveIndex req\.objectType req\.size ut idx' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_ok_tcb($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_stepCovers($|[ ({:\[\]])' SeLe4n/Kernel/ReschedulePendingArms/Dispatch.lean
-run_check "INVARIANT" rg -n -U 'def untypedRetypeFromCap[^\n]*(\n([ \t][^\n]*)?)*          \| \.ok \(src, dst\) =>\n            match retypeChildIdsRefusal vChild\.val 1 \(args\.numObjects - 1\) with\n            \| some e => \.error e\n            \| none => untypedRetypeWindow src vChild\.val dst req args\.numObjects st' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U 'def untypedRetypeFromCap[^\n]*(\n([ \t][^\n]*)?)*        \| \.ok \(src, dst\) => untypedRetypeWindow src dst req args\.numObjects st$' SeLe4n/Kernel/API.lean
 # A window's refusals all precede its writes, in seL4's order (every slot
 # empty, then the region for every object), and every write is a successful
 # single carve (`untypedRetypeWindowWrites_chain`); an admitted window admits
 # every carve (`untypedRetypeWindow_admitsEveryCarve`).
-run_check "INVARIANT" rg -n -U 'def untypedRetypeWindow \(src[^\n]*(\n([ \t][^\n]*)?)*  fun st =>\n    match untypedRetypeWindowRefusal st src dst childId req count with\n    \| some e => \.error e\n    \| none => \.ok \(\(\), untypedRetypeWindowWrites src dst childId req 0 count st\)$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
+run_check "INVARIANT" rg -n -U 'def untypedRetypeWindow \(src[^\n]*(\n([ \t][^\n]*)?)*  fun st =>\n    match untypedRetypeWindowRefusal st src dst req count with\n    \| some e => \.error e\n    \| none => \.ok \(\(\), untypedRetypeWindowResult src dst req count st\)$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
+# WS-SX SX53.1 (D87): the window's ids are drawn from the id range its
+# untyped's id lies in, read from the state the carves start from, and popped
+# from that range's free list once the carves are made; a range with fewer
+# free ids than the window is the object-table refusal, scoped to the range.
+run_check "INVARIANT" rg -n -U '^def untypedRetypeWindowResult[^\n]*\n[^\n]*\n  \{ untypedRetypeWindowWrites src dst \(windowObjId st\.idPools \(windowUntypedId st src\)\) req 0\n      count st with\n    idPools := drawObjIds st\.idPools \(windowUntypedId st src\) count \}$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
+run_check "INVARIANT" rg -n -U '          else if drawableObjIds st\.idPools untypedId < count then\n            some \.objectStoreCapacityExceeded$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
 run_check "INVARIANT" rg -n -U 'def untypedRetypeWindowRefusalWith[^\n]*(\n([ \t][^\n]*)?)*        match retypeWindowSlotsRefusal st dst\.cnode dst\.slot 0 count with(\n([ \t][^\n]*)?)*          if !retypeResetAdmitted st src ut then some \.revocationRequired\n          else if !ut\.canAllocate \(alignedCarveIndex ty size ut \(retypeFreeIndex st src utCap\)\)\n              \(count \* size\) then' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeWindowWrites_chain($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
-run_check "INVARIANT" rg -n '^theorem untypedRetypeWindowCode_eq($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
+run_check "INVARIANT" rg -n '^theorem untypedRetypeWindowCode_eq_ofWords($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
+run_check "INVARIANT" rg -n '^theorem untypedRetypeWindowResultCode_eq($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeWindow_admitsEveryCarve($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindowAdmission.lean
 # WS-SX SX6.3/SX6.6: a retype's object id, an interrupt line, a page table's
 # address and an IPC buffer's address are read on the word (`wordLtNat`), so a
@@ -3979,11 +3991,10 @@ run_check "INVARIANT" rg -n '^theorem untypedRetypeWindow_admitsEveryCarve($|[ (
 # as seL4 refuses the word.
 run_check "INVARIANT" rg -n -U '@\[noinline\] def windowWordOf \(w : UInt64\) : Nat :=\n  if wordLtNat w windowWordBound then w\.toNat else windowWordBound$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
 run_check "INVARIANT" rg -n -U '@\[noinline\] def ipcBufferAddrOfWord \(w : UInt64\) : Nat :=\n  if wordLtNat w windowWordBound then w\.toNat else windowWordBound \+ \(w % 4096\)\.toNat$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
-run_check "INVARIANT" rg -n '^           childId    := ObjId\.ofNat \(windowWordOf r6\.word\) \}$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
 run_check "INVARIANT" rg -n '^  pure \{ line := windowWordOf r0\.word, dstIndex := CPtr\.ofWord r1\.word, dstDepth := cnodeDepthOfWord r2\.word \}$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
 run_check "INVARIANT" rg -n '^  pure \{ vaddr := SeLe4n\.VAddr\.ofNat \(windowWordOf r0\.word\), attr := r1\.word \}$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
 run_check "INVARIANT" rg -n '^  pure \{ bufferAddr := SeLe4n\.VAddr\.ofNat \(ipcBufferAddrOfWord r0\.word\) \}$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
-run_negative_check "INVARIANT" rg -n 'childId *:= ObjId\.ofNat (r6|a6)\.val|line := r0\.val|vaddr := SeLe4n\.VAddr\.ofNat r0\.val|bufferAddr := SeLe4n\.VAddr\.ofNat r0\.val' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
+run_negative_check "INVARIANT" rg -n 'line := r0\.val|vaddr := SeLe4n\.VAddr\.ofNat r0\.val|bufferAddr := SeLe4n\.VAddr\.ofNat r0\.val' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
 # seL4's `Arch_checkIRQ`: a line past the board's last is RangeError(0, maxIRQ),
 # and `decodeARMPageTableInvocation`: an address past the user top is
 # InvalidArgument 0, each before the model's own checks.
@@ -3992,7 +4003,8 @@ run_check "INVARIANT" rg -n -U '      else if root\.tableBase\.isNone then \.err
 # The arm answers that refusal in place, before the general form is reached.
 run_check "INVARIANT" rg -n -U '          \(fun _ rootId =>\n([ \t]*(--[^\n]*)?\n)*            if pageTableMapPastUserTopAt st objId rootId args\.vaddr then\n              \.error \(\.invalidArgument 0, st\)\n            else\n            RefusalCarrying\.ofChecked \(pageTableMapAdmittedAt st objId rootId args\.vaddr\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^theorem pageTableMap_of_pastUserTopAt($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
-run_check "INVARIANT" rg -n -U 'def untypedRetypeFromCap[^\n]*(\n([ \t][^\n]*)?)*        match validateObjIdArg args\.childId with' SeLe4n/Kernel/API.lean
+# WS-SX SX53.1 (D82): the retype names no object id; seL4's six words.
+run_negative_check "INVARIANT" rg -n 'childId|child_id' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean rust/sele4n-abi/src/args/lifecycle.rs rust/sele4n-sys/src/lifecycle.rs
 # WS-SX SX6.3 (D9): the destination is seL4's — the root is extra capability
 # 0, the CNode the root itself at depth 0 or the slot its index and depth name,
 # and the window is held to seL4's three range checks, in seL4's order.
@@ -4040,7 +4052,7 @@ run_check "INVARIANT" rg -n -U '^theorem retypeFromUntyped_preserves_capabilityI
 run_check "INVARIANT" rg -n -U '^theorem untypedRetypeObject_preserves_capabilityInvariantBundle(\n([ \t][^\n]*)?)*  have hInv1 := retypeFromUntyped_preserves_capabilityInvariantBundle [^\n]*(\n([ \t][^\n]*)?)*  have hCdt := cdt_addEdge_after_insert _ st2 src dst _ \.retype [^\n]*(\n([ \t][^\n]*)?)*  have hShape := treeShape_addEdge_after_fresh _ st2 src dst _ \.retype ' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
 run_check "INVARIANT" rg -n '^  \| cnode \(radixBits : Nat\) \(bounded : radixBits ≤ maxCSpaceDepth\)$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem maxCNodeRadixBits_le_maxCSpaceDepth : maxCNodeRadixBits ≤ maxCSpaceDepth := by decide$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n -U '^theorem untypedRetypeFromCap_preserves_capabilityInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*  \(untypedRetypeFromCap_chain h\)\.preserves\n    \(fun hP hC => untypedRetypeObject_preserves_capabilityInvariantBundle _ _ _ _ _ _ hP hC\) hInv$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^theorem untypedRetypeFromCap_preserves_capabilityInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*  \(untypedRetypeFromCap_chain h\)\.preserves\n    \(fun hP hC => untypedRetypeObject_preserves_capabilityInvariantBundle _ _ _ _ _ _ hP hC\)\n    \(fun _ hP => hP\) hInv$' SeLe4n/Kernel/API.lean
 run_negative_check "INVARIANT" rg -n '\bdepthBounded\b' SeLe4n
 run_check "INVARIANT" rg -n '^  \| \.untypedRetype   => none$' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^  \| untypedRetype\s*$' SeLe4n/Model/Object/Types.lean
@@ -4049,8 +4061,8 @@ run_check "INVARIANT" rg -n '^    UntypedRetype = 36,$' rust/sele4n-types/src/sy
 run_check "INVARIANT" rg -n '^  \| \.vspaceMap \| \.irqControlGet \| \.auditRead => 3$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
 run_check "INVARIANT" rg -n -U '^  \| \.mintReplyCap \| \.vspaceUnifyInstruction\n  \| \.pageTableMap \| \.tcbSetSpace => 2$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
 run_check "INVARIANT" rg -n '^pub fn untyped_retype\($' rust/sele4n-sys/src/lifecycle.rs
-run_check "INVARIANT" rg -n -U 'def lockSet_untypedRetype[^\n]*(\n([ \t][^\n]*)?)*     carvedChildLocks childKind childObjId count\)$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
-run_check "INVARIANT" rg -n -U 'def carvedChildLocks[^\n]*\n[^\n]*\n  \(List\.range \(min count retypeFanOutLimit\)\)\.map fun i =>\n    \(carvedObjectLock childKind \(ObjId\.ofNat \(childObjId\.toNat \+ i\)\), \.write\)$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
+run_check "INVARIANT" rg -n -U 'def lockSet_untypedRetype[^\n]*(\n([ \t][^\n]*)?)*     carvedChildLocks childKind childIds count\)$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
+run_check "INVARIANT" rg -n -U 'def carvedChildLocks[^\n]*\n[^\n]*\n  \(List\.range \(min count retypeFanOutLimit\)\)\.map fun i =>\n    \(carvedObjectLock childKind \(childIds i\), \.write\)$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 run_check "INVARIANT" rg -n -U '^def retypeFanOutLimit : Nat := maxLockSetSize - retypeBaseLocks$' SeLe4n/Kernel/Concurrency/Locks/LockSet.lean
 run_check "INVARIANT" rg -n -U 'def carvedObjectLock[^\n]*\n  match childKind with\n  \| \.untyped => untypedLock oid\n  \| \.vspaceRoot => vspaceRootLock oid\n  \| \.tcb => tcbLock \(ThreadId\.ofObjId oid\)\n  \| \.endpoint => endpointLock oid\n  \| \.notification => notificationLock oid\n  \| \.cnode => cnodeLock oid\n  \| \.reply => replyLock \(ReplyId\.ofObjId oid\)\n  \| \.schedContext => schedContextLock \(SchedContextId\.ofObjId oid\)\n  \| \.frame \| \.pageTable => pageLock oid$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 run_negative_check "INVARIANT" rg -n '\bchildIsUntyped\b' SeLe4n
@@ -7291,7 +7303,16 @@ run_check "INVARIANT" rg -U -n '^variant 0x200000000 lowRamTop 0x3fc00000\n(regi
 # from the same extensions BP4.6 maps, and the coverage and installation
 # theorems exist.  The retired variant-independent object list must not return.
 run_check "INVARIANT" rg -U -n '^        \.ok \(SeLe4n\.Platform\.Boot\.PlatformConfig\.fromDeviceTree dt\n          \(initialObjectsFor \(SeLe4n\.Platform\.RPi5\.rpi5VariantFor dt\.machineConfig\)\)$' SeLe4n/Platform/FFI.lean
-run_check "INVARIANT" rg -U -n '^def rpi5RootTaskUntypeds \(v : BCM2712Config\) : List \(SeLe4n\.ObjId × UntypedObject\) :=\n  \(untypedExtentsOf \(rpi5BootRamExtensions v\)\)\.mapIdx fun i u =>$' SeLe4n/Platform/RPi5/Deployment.lean
+run_check "INVARIANT" rg -U -n '^def rpi5RootTaskUntypeds \(v : BCM2712Config\) : List \(SeLe4n\.ObjId × UntypedObject\) :=\n  \(labelledExtentsOf \(untypedExtentsOf \(rpi5BootRamExtensions v\)\)\)\.mapIdx fun i u =>$' SeLe4n/Platform/RPi5/Deployment.lean
+# WS-SX SX53.1 (D87): every deployment's boot untypeds are labelled — the two
+# boot conjuncts, RPi5's structural proof of the second, and the root task's
+# upper-domain untyped on every deployment.
+run_check "INVARIANT" rg -n '^def objIdRangesPlaced \(config : PlatformConfig\) : Bool :=$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n '^def bootUntypedsLabelled \(config : PlatformConfig\) : Bool :=$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n '^theorem rpi5BoundPlatformConfigAt_untypedsLabelled($|[ ({:\[\]])' SeLe4n/Platform/RPi5/Deployment.lean
+run_check "INVARIANT" rg -n '^def rpi5UpperUntypedId : SeLe4n\.ObjId := ⟨rpi5UpperDomainBase \+ 3⟩$' SeLe4n/Platform/RPi5/Deployment.lean
+run_check "INVARIANT" rg -n '^def qemuVirtUpperUntypedId : SeLe4n\.ObjId := ⟨qemuVirtUpperDomainBase \+ 3⟩$' SeLe4n/Platform/QemuVirt/Deployment.lean
+run_check "INVARIANT" rg -n '^def upperUntypedId : SeLe4n\.ObjId := ⟨upperDomainBase \+ 3⟩$' SeLe4n/Platform/Exerciser/Deployment.lean
 run_check "INVARIANT" rg -U -n '^def rpi5InitialObjectsFor \(v : BCM2712Config\) : List ObjectEntry :=[^\n]*(\n([ \t][^\n]*)?)*?  \(rpi5RootTaskUntypeds v\)\.map fun u => untypedEntry u\.1 u\.2$' SeLe4n/Platform/RPi5/Deployment.lean
 run_check "INVARIANT" rg -U -n '^def rpi5PlatformConfigFor \(board : SeLe4n\.MachineConfig\) : PlatformConfig :=\n  \{ initialObjects := rpi5InitialObjectsFor \(rpi5VariantFor board\)$' SeLe4n/Platform/RPi5/Deployment.lean
 run_check "INVARIANT" rg -n '^theorem rpi5RootTaskUntypeds_regions($|[ ({:\[\]])' SeLe4n/Platform/RPi5/Deployment.lean
@@ -20539,7 +20560,7 @@ run_check "INVARIANT" rg -n '^   \(bootNotificationBindingsReciprocal config, bo
 # WS-ZA ZA5.5: the boot installs the configured service interfaces (the only
 # writer of the interface registry), the binding supplies them, and the twelfth
 # conjunct refuses a duplicate or sentinel id with its own diagnostic row.
-run_check "INVARIANT" rg -n -U '^   \(bootInterfacesWellFormed config, bootInterfaceBootError\),\n   \(irqNodeIdsReserved config, irqNodeIdReservationBootError\),\n   \(bootCapabilitiesHaveCNodeGeometry config, bootCapabilityGeometryBootError\),\n   \(rootServerPlaced config, rootServerPlacementBootError\)\]$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U '^   \(bootInterfacesWellFormed config, bootInterfaceBootError\),\n   \(irqNodeIdsReserved config, irqNodeIdReservationBootError\),\n   \(bootCapabilitiesHaveCNodeGeometry config, bootCapabilityGeometryBootError\),\n   \(rootServerPlaced config, rootServerPlacementBootError\),\n   \(objIdRangesPlaced config, objIdRangePlacementBootError\),\n   \(bootUntypedsLabelled config, bootUntypedLabelBootError\)\]$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -U '^   \(bootIssuesNoInterruptHandler config, bootInterruptHandlerBootError\),\n   \(bootCapabilitiesNameInstalledObjects config, bootCapabilityDanglingBootError\),$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^def bootInterfacesWellFormed \(config : PlatformConfig\) : Bool :=' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^  let withInterfaces := foldInterfaces config\.initialInterfaces withObjects$' SeLe4n/Platform/Boot.lean
@@ -20557,8 +20578,7 @@ run_check "INVARIANT" rg -n -U '^def routedOverflowOne : SyscallId → Bool\n  \
 # message names none (seL4's `decodeCNodeInvocation`), and their lengths are
 # seL4's: a copy five words, a mint six.
 run_check "INVARIANT" rg -n -U '^  \| \.ok dst =>\n    match srcRoot with\n    \| none => \.error \.truncatedMessage$' SeLe4n/Kernel/Capability/Operations.lean
-run_check "INVARIANT" rg -n -U '^  \| \.schedContextConfigure \| \.serviceRegister \| \.cspaceCopy => 5\n  \| \.cspaceMint => 6$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
-run_check "INVARIANT" rg -n '^  \| \.untypedRetype => 7$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
+run_check "INVARIANT" rg -n -U '^  \| \.schedContextConfigure \| \.serviceRegister \| \.cspaceCopy => 5\n  \| \.cspaceMint \| \.untypedRetype => 6$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
 run_negative_check "INVARIANT" rg -n 'CNodeOpWord' SeLe4n rust
 run_check "INVARIANT" rg -U -n '^    if routedOverflowOne sid then\n      if len = size \+ 1 then \.overflowOne sid capAddr else \.overflowed sid capAddr len$' SeLe4n/Kernel/Architecture/RegisterDecode.lean
 run_check "INVARIANT" rg -n '^        \| \.overflowOne sid capAddr =>$' SeLe4n/Kernel/RefusalCarryingEntry.lean
@@ -20692,7 +20712,7 @@ run_negative_check "INVARIANT" rg -n '\b(irqHandlers|irqBound|irqTable|registerI
 run_check "INVARIANT" rg -n -U '^  \(bootFromPlatformCheckedWithIdleThreadsFor cores config\)\.bind fun base =>\n    \(startInitialThreads config\.initialThreads base\)\.map fun started =>\n      linkBootCapabilities config\n        \(installRootServer config \(installIrqNodes \(irqNodeLineCount config\) started\)\)$' SeLe4n/Platform/Boot/InitialThreads.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_irqNodesFresh($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
 # The node ids are the kernel's: a wellFormed conjunct, and the budget counts them.
-run_check "INVARIANT" rg -n -U '^    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U '^    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config && objIdRangesPlaced config && bootUntypedsLabelled config$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -U '^def objectBudgetRespected \(config : PlatformConfig\) : Bool :=\n  config\.initialObjects\.length \+ 1 \+ SeLe4n\.Kernel\.Concurrency\.numCores \+\n    InterruptLineSet\.capacity \+ rootServerPages ≤ maxObjects$' SeLe4n/Platform/Boot.lean
 # No resolved capability reaches a node.
 run_check "INVARIANT" rg -n '^theorem syscallResolveCap_ok_not_irqNode($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
@@ -20846,7 +20866,7 @@ run_check "INVARIANT" rg -n '^    interruptLineCount := qemuVirtGicSpiCount \+ 3
 run_check "INVARIANT" rg -n '^      interruptLineCount := config\.interruptLineCount \} \}$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem bootAndInitialisePlatform_checked_interruptLineCount($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n '^def bootIssuesNoInterruptHandler \(' SeLe4n/Platform/Boot.lean
-run_check "INVARIANT" rg -n -U '^    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U '^    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config && objIdRangesPlaced config && bootUntypedsLabelled config$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -F -- '++ [s!"gicIntIds {bootMapHex rpi5MachineConfig.interruptLineCount}"]' tests/
 run_check "INVARIANT" rg -n -F -- '++ [s!"gicIntIds {bootMapHex qemuVirtMachineConfig.interruptLineCount}"]' tests/
 run_check "INVARIANT" rg -n '^  SeLe4n\.Testing\.runOffBoardInterruptLineChecks$' tests/NegativeStateSuite.lean

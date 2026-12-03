@@ -1460,16 +1460,17 @@ private def runSyscallDispatchTrace (counter : IO.Ref Nat) (st1 : SystemState) :
         IO.println s!"[KSD-003] cspaceDelete via decoded regs slot cleared: {slotEmpty}"
 
   -- KSD-004: an untyped carve via decoded registers — success path.  The
-  -- words are seL4's (type, size, node index, node depth, node offset, object
-  -- count) and the model's object id: a notification (tag 2, size 0); the
-  -- child is object 602, carved from the demo untyped (slot 6 of CNode 10)
-  -- into the root CNode's empty slot 3 (the window's offset).
+  -- words are seL4's six (type, size, node index, node depth, node offset,
+  -- object count): a notification (tag 2, size 0), carved from the demo
+  -- untyped (slot 6 of CNode 10) into the root CNode's empty slot 3 (the
+  -- window's offset).  The decode names no object id; the carve below is the
+  -- single-object operation, given object 602 directly.
   let ksdCarveChild : SeLe4n.ObjId := ⟨602⟩
   let carveDecoded : SyscallDecodeResult := {
     capAddr := SeLe4n.CPtr.ofNat 6
-    msgInfo := { length := 7, extraCaps := 1, label := 0 }
+    msgInfo := { length := 6, extraCaps := 1, label := 0 }
     syscallId := .untypedRetype
-    msgRegs := #[⟨2⟩, ⟨0⟩, ⟨0⟩, ⟨0⟩, ⟨3⟩, ⟨1⟩, ⟨602⟩]
+    msgRegs := #[⟨2⟩, ⟨0⟩, ⟨0⟩, ⟨0⟩, ⟨3⟩, ⟨1⟩]
   }
   match SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeUntypedRetypeArgs carveDecoded with
   | .error e => IO.println s!"[KSD-004] untypedRetype decode error: {reprStr e}"
@@ -1478,7 +1479,7 @@ private def runSyscallDispatchTrace (counter : IO.Ref Nat) (st1 : SystemState) :
       | .error e => IO.println s!"[KSD-004] untypedRetype request error: {reprStr e}"
       | .ok req =>
           let dst : SeLe4n.Kernel.CSpaceAddr := { cnode := ⟨10⟩, slot := SeLe4n.Slot.ofNat carveArgs.nodeOffset }
-          match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot carveArgs.childId dst req st1 with
+          match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot ksdCarveChild dst req st1 with
           | .error e => IO.println s!"[KSD-004] untypedRetype carve error: {reprStr e}"
           | .ok (_, stCarved) =>
             let objKind := stCarved.getObjectType? ksdCarveChild

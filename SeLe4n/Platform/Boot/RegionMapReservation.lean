@@ -339,4 +339,160 @@ theorem rootServer_tiles (e : Nat × Nat) (h : rootServerFits e = true) :
 theorem rootServerReserveBytes_pages : rootServerReserveBytes % SeLe4n.pageBytes = 0 := by
   unfold rootServerReserveBytes; exact Nat.mul_mod_left _ _
 
+-- ============================================================================
+-- WS-SX SX53.1 (D87): the untyped memory split between a confined
+-- deployment's two labels
+-- ============================================================================
+
+/-- The granule a confined deployment splits its untyped memory at: 2 MiB, so
+    both halves keep the extension's block alignment. -/
+def labelSplitGranule : Nat := 0x20_0000
+
+/-- **The lower label's part of an untyped extent**: its first half, rounded
+    down to the split granule. -/
+def lowerLabelPartOf (u : Nat × Nat) : Nat × Nat :=
+  (u.1, u.2 / 2 / labelSplitGranule * labelSplitGranule)
+
+/-- **The upper label's part of an untyped extent**: the rest, from where the
+    lower part ends to the extent's end. -/
+def upperLabelPartOf (u : Nat × Nat) : Nat × Nat :=
+  (u.1 + (lowerLabelPartOf u).2, u.2 - (lowerLabelPartOf u).2)
+
+/-- **The lower label's untyped extents**: the first extent's lower part, and
+    every further extent whole. -/
+def lowerLabelExtentsOf : List (Nat × Nat) → List (Nat × Nat)
+  | [] => []
+  | u :: rest => lowerLabelPartOf u :: rest
+
+/-- **The upper label's untyped extents**: the first extent's upper part. -/
+def upperLabelExtentsOf : List (Nat × Nat) → List (Nat × Nat)
+  | [] => []
+  | u :: _ => [upperLabelPartOf u]
+
+/-- **Both labels' untyped extents**, the lower label's then the upper's: the
+    extents a confined deployment's boot untypeds cover, one untyped each. -/
+def labelledExtentsOf (untypedExtents : List (Nat × Nat)) : List (Nat × Nat) :=
+  lowerLabelExtentsOf untypedExtents ++ upperLabelExtentsOf untypedExtents
+
+/-- **WS-SX SX53.1 (D87): a confined deployment's memory partitions**, by
+    label, over its untyped extents (`untypedExtentsOf`): the lower label's
+    and the upper label's (`PlatformConfig.memoryPartitions`). -/
+def confinedMemoryPartitions (untypedExtents : List (Nat × Nat)) : List (List (Nat × Nat)) :=
+  [lowerLabelExtentsOf untypedExtents, upperLabelExtentsOf untypedExtents]
+
+/-- The two parts tile the extent: the lower part starts it, the upper part
+    starts where the lower part ends, and the upper part ends where it does. -/
+theorem labelParts_tile (u : Nat × Nat) :
+    (lowerLabelPartOf u).1 = u.1 ∧ (lowerLabelPartOf u).2 ≤ u.2 ∧
+      (upperLabelPartOf u).1 = u.1 + (lowerLabelPartOf u).2 ∧
+      (upperLabelPartOf u).1 + (upperLabelPartOf u).2 = u.1 + u.2 := by
+  have h : u.2 / 2 / labelSplitGranule * labelSplitGranule ≤ u.2 :=
+    Nat.le_trans (Nat.div_mul_le_self _ _) (Nat.div_le_self _ _)
+  unfold upperLabelPartOf lowerLabelPartOf
+  exact ⟨rfl, h, rfl, by simp only; omega⟩
+
+/-- Every extent of either label lies inside one of the untyped extents. -/
+theorem labelExtents_within (l : List (Nat × Nat)) (x : Nat × Nat)
+    (hx : x ∈ lowerLabelExtentsOf l ∨ x ∈ upperLabelExtentsOf l) :
+    ∃ u ∈ l, u.1 ≤ x.1 ∧ x.1 + x.2 ≤ u.1 + u.2 := by
+  cases l with
+  | nil => simp [lowerLabelExtentsOf, upperLabelExtentsOf] at hx
+  | cons u rest =>
+    obtain ⟨h1, h2, h3, h4⟩ := labelParts_tile u
+    simp only [lowerLabelExtentsOf, upperLabelExtentsOf, List.mem_cons, List.not_mem_nil,
+      or_false] at hx
+    rcases hx with (rfl | hx) | rfl
+    · exact ⟨u, List.mem_cons_self, by omega, by omega⟩
+    · exact ⟨x, List.mem_cons_of_mem _ hx, Nat.le_refl _, Nat.le_refl _⟩
+    · exact ⟨u, List.mem_cons_self, by omega, by omega⟩
+
+/-- The `i`-th of both labels' extents lies inside the `k`-th untyped extent,
+    for some `k`. -/
+theorem labelledExtentsOf_getElem_within (l : List (Nat × Nat)) (i : Nat)
+    (hi : i < (labelledExtentsOf l).length) :
+    ∃ (k : Nat) (hk : k < l.length), l[k].1 ≤ (labelledExtentsOf l)[i].1 ∧
+      (labelledExtentsOf l)[i].1 + (labelledExtentsOf l)[i].2 ≤ l[k].1 + l[k].2 := by
+  have hm : (labelledExtentsOf l)[i] ∈ lowerLabelExtentsOf l ++ upperLabelExtentsOf l :=
+    List.getElem_mem hi
+  obtain ⟨u, hu, h1, h2⟩ := labelExtents_within _ _ (List.mem_append.mp hm)
+  obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp hu
+  exact ⟨k, hk, h1, h2⟩
+
+/-- The labels' extents, the lower's then the upper's, are pairwise disjoint
+    when the untyped extents are. -/
+theorem labelledExtentsOf_pairwise_disjoint (l : List (Nat × Nat))
+    (h : l.Pairwise (fun a b => a.1 + a.2 ≤ b.1 ∨ b.1 + b.2 ≤ a.1)) :
+    (labelledExtentsOf l).Pairwise (fun a b => a.1 + a.2 ≤ b.1 ∨ b.1 + b.2 ≤ a.1) := by
+  unfold labelledExtentsOf
+  cases l with
+  | nil => simp [lowerLabelExtentsOf, upperLabelExtentsOf]
+  | cons u rest =>
+    obtain ⟨h1, h2, h3, h4⟩ := labelParts_tile u
+    have hu := List.pairwise_cons.mp h
+    simp only [lowerLabelExtentsOf, upperLabelExtentsOf, List.cons_append, List.pairwise_cons,
+      List.mem_append, List.mem_singleton]
+    refine ⟨?_, List.pairwise_append.mpr ⟨hu.2, by simp, ?_⟩⟩
+    · rintro b (hb | rfl)
+      · rcases hu.1 b hb with hb' | hb'
+        · left; omega
+        · right; omega
+      · left; omega
+    · intro a ha b hb
+      rw [List.mem_singleton] at hb
+      subst hb
+      rcases hu.1 a ha with ha' | ha'
+      · right; omega
+      · left; omega
+
+/-- The lower label's extents are one per untyped extent. -/
+@[simp] theorem lowerLabelExtentsOf_length (l : List (Nat × Nat)) :
+    (lowerLabelExtentsOf l).length = l.length := by
+  cases l <;> rfl
+
+/-- The upper label has one extent when there is any untyped extent. -/
+@[simp] theorem upperLabelExtentsOf_length (l : List (Nat × Nat)) :
+    (upperLabelExtentsOf l).length = min l.length 1 := by
+  cases l <;> simp [upperLabelExtentsOf]
+
+/-- Every address of an untyped extent lies in an extent of one of the labels:
+    the labels' extents cover the untyped extents. -/
+theorem labelledExtentsOf_cover (l : List (Nat × Nat)) (u : Nat × Nat) (hu : u ∈ l) (a : Nat)
+    (h1 : u.1 ≤ a) (h2 : a < u.1 + u.2) :
+    ∃ x ∈ labelledExtentsOf l, x.1 ≤ a ∧ a < x.1 + x.2 := by
+  unfold labelledExtentsOf
+  cases l with
+  | nil => cases hu
+  | cons w rest =>
+    obtain ⟨t1, t2, t3, t4⟩ := labelParts_tile w
+    simp only [lowerLabelExtentsOf, upperLabelExtentsOf, List.cons_append, List.mem_cons,
+      List.mem_append]
+    rcases List.mem_cons.mp hu with rfl | hu
+    · by_cases ha : a < (lowerLabelPartOf u).1 + (lowerLabelPartOf u).2
+      · exact ⟨_, Or.inl rfl, by omega, ha⟩
+      · exact ⟨_, Or.inr (Or.inr (Or.inl rfl)), by omega, by omega⟩
+    · exact ⟨u, Or.inr (Or.inl hu), h1, h2⟩
+
+/-- The first `l.length` of both labels' extents are the lower label's. -/
+theorem labelledExtentsOf_getElem_lower (l : List (Nat × Nat)) (i : Nat)
+    (hi : i < (labelledExtentsOf l).length) (h : i < l.length) :
+    (labelledExtentsOf l)[i] ∈ lowerLabelExtentsOf l := by
+  have hl : i < (lowerLabelExtentsOf l).length := by simpa using h
+  have hEq : (labelledExtentsOf l)[i] = (lowerLabelExtentsOf l)[i] :=
+    List.getElem_append_left hl
+  rw [hEq]
+  exact List.getElem_mem hl
+
+/-- The rest are the upper label's. -/
+theorem labelledExtentsOf_getElem_upper (l : List (Nat × Nat)) (i : Nat)
+    (hi : i < (labelledExtentsOf l).length) (h : ¬ i < l.length) :
+    (labelledExtentsOf l)[i] ∈ upperLabelExtentsOf l := by
+  have hl : (lowerLabelExtentsOf l).length ≤ i := by simp; omega
+  have hEq : (labelledExtentsOf l)[i] =
+      (upperLabelExtentsOf l)[i - (lowerLabelExtentsOf l).length]'(by
+        have := hi; unfold labelledExtentsOf at this; simp only [List.length_append] at this
+        omega) :=
+    List.getElem_append_right hl
+  rw [hEq]
+  exact List.getElem_mem _
+
 end SeLe4n.Platform

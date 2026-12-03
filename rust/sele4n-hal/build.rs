@@ -2382,6 +2382,14 @@ const LEAN_READY_GATED_SEAMS: &[(&str, &str, &str)] = &[
         "lean_stats_component",
         "lean_per_core_stats_component",
     ),
+    // WS-SX SX53.1 (D87): the heap exerciser reads the id the kernel gave a
+    // carved object through the Lean seam, from the boot core; a not-ready
+    // core is answered the refusal instead.
+    (
+        "src/smp_exercisers.rs",
+        "lean_retyped_object_id_word",
+        "lean_retyped_object_id",
+    ),
     // WS-RR RR5.6: the SVC dispatch seam — the highest-traffic route into the
     // Lean runtime, and one of the two `kernel_entry.rs`'s entry table claimed
     // consulted the gate while neither did.  (The other, the raw cross-core

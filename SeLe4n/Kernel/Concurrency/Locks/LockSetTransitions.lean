@@ -403,23 +403,25 @@ page table keep the `page` lock their own operations take. -/
   | .frame | .pageTable => pageLock oid
 
 /-- The write locks a carve of `count` objects takes on its children: child `i`
-is `childObjId + i`, under the kind it will hold (`carvedObjectLock`), for each
-`i` below the count clamped to seL4's fan-out limit (`retypeFanOutLimit`). -/
-def carvedChildLocks (childKind : KernelObjectType) (childObjId : ObjId) (count : Nat) :
+is `childIds i` — the `i`-th id the kernel draws from the untyped's id range
+(`windowObjId`, WS-SX SX53.1) — under the kind it will hold
+(`carvedObjectLock`), for each `i` below the count clamped to seL4's fan-out
+limit (`retypeFanOutLimit`). -/
+def carvedChildLocks (childKind : KernelObjectType) (childIds : Nat → ObjId) (count : Nat) :
     List (LockKey × AccessMode) :=
   (List.range (min count retypeFanOutLimit)).map fun i =>
-    (carvedObjectLock childKind (ObjId.ofNat (childObjId.toNat + i)), .write)
+    (carvedObjectLock childKind (childIds i), .write)
 
-theorem carvedChildLocks_length (childKind : KernelObjectType) (childObjId : ObjId)
+theorem carvedChildLocks_length (childKind : KernelObjectType) (childIds : Nat → ObjId)
     (count : Nat) :
-    (carvedChildLocks childKind childObjId count).length = min count retypeFanOutLimit := by
+    (carvedChildLocks childKind childIds count).length = min count retypeFanOutLimit := by
   simp [carvedChildLocks]
 
-theorem mem_carvedChildLocks {childKind : KernelObjectType} {childObjId : ObjId}
+theorem mem_carvedChildLocks {childKind : KernelObjectType} {childIds : Nat → ObjId}
     {count : Nat} {p : LockKey × AccessMode}
-    (h : p ∈ carvedChildLocks childKind childObjId count) :
+    (h : p ∈ carvedChildLocks childKind childIds count) :
     ∃ i, i < min count retypeFanOutLimit ∧
-      p = (carvedObjectLock childKind (ObjId.ofNat (childObjId.toNat + i)), .write) := by
+      p = (carvedObjectLock childKind (childIds i), .write) := by
   simp only [carvedChildLocks, List.mem_map, List.mem_range] at h
   obtain ⟨i, hi, rfl⟩ := h
   exact ⟨i, hi, rfl⟩
@@ -1443,24 +1445,24 @@ index advances in that capability, seL4's `freeIndex` in the untyped
 capability; it is the CNode the resolution ends in, which on a multi-level
 CSpace is not the root, and on a single-level one `insertOrMerge` lubs it with
 the root's read member); the untyped (write — its child list grows); the **new
-object's key** (write — the object store gains it, and naming the key is what
-serialises two carves racing for one child id), under the kind it will hold
+object's key** (write — the object store gains it), under the kind it will hold
 (`carvedObjectLock`: a frame's `page` lock, since slice 4 a child untyped's
 `untyped` lock, and since slice 4b a VSpace root's `vspaceRoot` lock); the destination CNode (write — the new capability goes in); and
-`stateLevelLock` (write) for the CDT edge and the object index the carve
-extends, unconditional because a successful carve always writes both.  Every
-member is named by the operands, so unlike the in-place retype there is no
-state-resolved optional member.
+`stateLevelLock` (write) for the CDT edge, the object index the carve extends
+and the id pools the window draws its ids from (WS-SX SX53.1, D87),
+unconditional because a successful carve always writes them; the write mode
+serialises two windows drawing from one pool.  The children's ids are the
+kernel's draws, so the footprint is handed them (`childIds`, read from the
+pools at the state the call is handed).
 
 **A carve of `count` objects** (seL4's fan-out, up to `retypeFanOutLimit`)
-names each child's key: child `i` is `childObjId + i`, as the carve numbers
-them (`carvedChildLocks`).  The count is clamped to the limit, so the footprint
+names each child's key: child `i` is `childIds i` (`carvedChildLocks`).  The count is clamped to the limit, so the footprint
 is at most `retypeBaseLocks + retypeFanOutLimit = maxLockSetSize` members
 whatever the operand; the window check refuses a larger count before anything
 is locked. -/
 def lockSet_untypedRetype (callerTid : ThreadId)
-    (cnodeRootObjId authCnodeObjId untypedObjId childObjId dstCnodeObjId : ObjId)
-    (childKind : KernelObjectType) (count : Nat) : LockSet :=
+    (cnodeRootObjId authCnodeObjId untypedObjId : ObjId) (childIds : Nat → ObjId)
+    (dstCnodeObjId : ObjId) (childKind : KernelObjectType) (count : Nat) : LockSet :=
   lockSetOfList
     ([(tcbLock callerTid, .read),
       (cnodeLock cnodeRootObjId, .read),
@@ -1468,7 +1470,7 @@ def lockSet_untypedRetype (callerTid : ThreadId)
       (untypedLock untypedObjId, .write),
       (cnodeLock dstCnodeObjId, .write),
       (stateLevelLock, .write)] ++
-     carvedChildLocks childKind childObjId count)
+     carvedChildLocks childKind childIds count)
 
 /-! ## VSpace syscalls (2 transitions) -/
 
@@ -6419,9 +6421,9 @@ theorem lockSet_consistent_cspaceDelete (callerTid : ThreadId)
 
 /-- **WS-BP BP7.1** — WS-SM SM3.B.4 for `.untypedRetype`. -/
 theorem lockSet_consistent_untypedRetype (callerTid : ThreadId)
-    (cnRoot authCn untypedId childId dstCn : ObjId) (childKind : KernelObjectType)
-    (count : Nat) :
-    ∀ p ∈ (lockSet_untypedRetype callerTid cnRoot authCn untypedId childId dstCn
+    (cnRoot authCn untypedId : ObjId) (childIds : Nat → ObjId) (dstCn : ObjId)
+    (childKind : KernelObjectType) (count : Nat) :
+    ∀ p ∈ (lockSet_untypedRetype callerTid cnRoot authCn untypedId childIds dstCn
       childKind count).pairs,
       p.fst.kind ∈ permittedKinds .untypedRetype :=
   lockSet_consistent_of_extended_base _ _

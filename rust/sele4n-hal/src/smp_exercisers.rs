@@ -1363,6 +1363,54 @@ fn lean_stats_component(core: usize, selector: u64) -> u64 {
     }
 }
 
+/// The word [`lean_retyped_object_id_word`] answers when it reads nothing:
+/// the Lean seam's `retypedObjectIdRefused`, or a core whose runtime is not
+/// ready.
+#[cfg(feature = "hw_target")]
+const RETYPED_OBJECT_ID_REFUSED: u64 = u64::MAX;
+
+/// WS-SX SX53.1 (D87): the id the kernel gave the object a retype carved
+/// into slot `offset` of the destination its caller on this core names
+/// (`untyped` the invoked capability's address, `root` the destination root's),
+/// read through the Lean seam — `retypedObjectIdExport` on the booted machine —
+/// or [`RETYPED_OBJECT_ID_REFUSED`].  The kernel draws the id itself, so the
+/// caller cannot name it; the heap exerciser logs it so the host-side gate
+/// relates each carve to the id its retire returns.  The Lean side answers a
+/// plain word and allocates nothing.  Behind the readiness gate
+/// and the kernel-entry bracket as [`lean_stats_component`] is, for the same
+/// reasons.
+#[cfg(feature = "hw_target")]
+fn lean_retyped_object_id_word(untyped: u64, root: u64, offset: u64) -> u64 {
+    let core_id = crate::per_cpu::current_core_id_from_tpidr();
+    if crate::lean_ready::lean_ready(core_id as usize) {
+        extern "C" {
+            /// # Safety
+            ///
+            /// Sound only on a core whose Lean runtime is initialised —
+            /// `lean_ready(current_core_id_from_tpidr())` must have returned
+            /// `true` on *this* PE, which the enclosing branch has just
+            /// checked.  It reads the kernel state through the Lean state
+            /// holder and commits nothing.
+            fn lean_retyped_object_id(core_id: u64, untyped: u64, root: u64, offset: u64) -> u64;
+        }
+        let saved_daif = crate::interrupts::disable_interrupts();
+        let word = crate::kernel_entry::with_kernel_entry(core_id as usize, || {
+            // SAFETY: `lean_retyped_object_id` is the C-callable wrapper the
+            // Lean compiler emits for `FFI.retypedObjectIdExport`: four `u64`
+            // in, a `u64` out (a `BaseIO UInt64` crosses as `uint64_t`),
+            // reading the kernel state and writing none of it; this core's
+            // Lean runtime is initialised — the `lean_ready` gate just checked
+            // — and no other core runs Lean while this one holds the
+            // kernel-entry lock.
+            unsafe { lean_retyped_object_id(core_id, untyped, root, offset) }
+        });
+        crate::interrupts::restore_interrupts(saved_daif);
+        word
+    } else {
+        RETYPED_OBJECT_ID_REFUSED
+    }
+}
+
 /// WS-BP BP8.5: read every core's counters through the Lean seam on the booted
 /// machine and hold them to what the counters were declared for.  `Some(pass)`
 /// on an image that links the kernel.
@@ -1565,8 +1613,8 @@ struct RoundTrip {
     /// later call reading them still finds the zeros the kernel scrubbed: a
     /// copy's rights, a mint's rights and badge (seL4's `seL4_CNode_Copy` and
     /// `seL4_CNode_Mint`, whose fifth and sixth arguments are read from the
-    /// buffer), a retype's window offset, object count and object id
-    /// ([`retype`]).
+    /// buffer), a retype's window offset and object count ([`retype`]).
+    /// The third word is zero for a retype: seL4's six words end there.
     overflow: Option<(u64, [u64; 3])>,
 }
 
@@ -2255,6 +2303,12 @@ const REPLY_CAP_SLOT: u64 = 9;
 const VSPACE_SLOT: u64 = 3;
 #[cfg(feature = "hw_target")]
 const UNTYPED_SLOT: u64 = 5;
+/// The root task's untrusted-domain untyped (`Exerciser.upperUntypedSlot`):
+/// the root CNode's top slot, past the retype windows' (37 to 62).  Its id and
+/// its memory are the upper domain's, so a retype from it draws an upper-domain
+/// id (WS-SX SX53.1, D87).
+#[cfg(feature = "hw_target")]
+const UPPER_UNTYPED_SLOT: u64 = 63;
 /// Free slots the invocation scenarios fill and empty again.
 #[cfg(feature = "hw_target")]
 const COPY_SLOT: u64 = 10;
@@ -2317,9 +2371,6 @@ const CHAIN_TCB_SLOT: u64 = 22;
 const CHAIN_REPLY_OBJECT_SLOT: u64 = 23;
 #[cfg(feature = "hw_target")]
 const CHAIN_REPLY_CAP_SLOT: u64 = 26;
-/// The boot-domain ids that scenario carves its thread and reply at.
-#[cfg(feature = "hw_target")]
-const CHAIN_CHILD_IDS: [u64; 2] = [33, 34];
 /// The free slots the reply-stack scenarios (WS-ZA ZA6.34) carve a fourth
 /// thread, the top of a three-frame stack, and its reply object and that
 /// reply's capability into, and the boot-domain ids they carve them at.
@@ -2329,8 +2380,6 @@ const STACK_TOP_TCB_SLOT: u64 = 28;
 const STACK_TOP_REPLY_OBJECT_SLOT: u64 = 29;
 #[cfg(feature = "hw_target")]
 const STACK_TOP_REPLY_CAP_SLOT: u64 = 30;
-#[cfg(feature = "hw_target")]
-const STACK_TOP_CHILD_IDS: [u64; 2] = [36, 37];
 #[cfg(feature = "hw_target")]
 const STACK_TOP_TCB_CAP: u64 = cap_address(STACK_TOP_TCB_SLOT);
 #[cfg(feature = "hw_target")]
@@ -2381,6 +2430,8 @@ const ENDPOINT_RIGHTS: u64 = 0xf;
 const VSPACE_CAP: u64 = cap_address(VSPACE_SLOT);
 #[cfg(feature = "hw_target")]
 const UNTYPED_CAP: u64 = cap_address(UNTYPED_SLOT);
+#[cfg(feature = "hw_target")]
+const UPPER_UNTYPED_CAP: u64 = cap_address(UPPER_UNTYPED_SLOT);
 #[cfg(feature = "hw_target")]
 const FRAME_CAP: u64 = cap_address(FRAME_SLOT);
 /// The mint slot's capability, where the thread-finalising scenarios carve a
@@ -2733,8 +2784,9 @@ const RECEIVE_PATH_WORD: u64 = 125;
 ///   left `Inactive` (seL4-MCS `sendIPC` / `receiveIPC`), then both threads
 ///   resumed.
 ///
-/// Each carve's object is its own id ([`FINALISED_CHILD_IDS`]) in the frame
-/// slot, which the invocation scenarios fill only later; the delete empties it.
+/// Each carve's object takes the next free id of its untyped's id range, in
+/// the frame slot, which the invocation scenarios fill only later; the delete
+/// empties it.
 #[cfg(feature = "hw_target")]
 const PARTNER_SCENARIOS: [&[RoundTrip]; 14] = [
     &[
@@ -2847,7 +2899,7 @@ const PARTNER_SCENARIOS: [&[RoundTrip]; 14] = [
         retype(
             "untyped-retype-busy-endpoint",
             UNTYPED_CAP,
-            [ENDPOINT_TYPE, FINALISED_CHILD_IDS[0], CNODE_CAP, FRAME_SLOT],
+            [ENDPOINT_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         partner_step("receive-on-carved", RECEIVE, FRAME_CAP, 0, [0, 0], true),
@@ -2862,12 +2914,7 @@ const PARTNER_SCENARIOS: [&[RoundTrip]; 14] = [
         retype(
             "untyped-retype-busy-notification",
             UNTYPED_CAP,
-            [
-                NOTIFICATION_TYPE,
-                FINALISED_CHILD_IDS[1],
-                CNODE_CAP,
-                FRAME_SLOT,
-            ],
+            [NOTIFICATION_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         partner_step("wait-on-carved", WAIT, FRAME_CAP, 0, [0, 0], true),
@@ -2885,7 +2932,7 @@ const PARTNER_SCENARIOS: [&[RoundTrip]; 14] = [
         retype(
             "untyped-retype-send-endpoint",
             UNTYPED_CAP,
-            [ENDPOINT_TYPE, FINALISED_CHILD_IDS[0], CNODE_CAP, FRAME_SLOT],
+            [ENDPOINT_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         partner_step("send-on-carved", SEND, FRAME_CAP, 1, [0x88, 0], true),
@@ -2900,7 +2947,7 @@ const PARTNER_SCENARIOS: [&[RoundTrip]; 14] = [
         retype(
             "untyped-retype-call-endpoint",
             UNTYPED_CAP,
-            [ENDPOINT_TYPE, FINALISED_CHILD_IDS[0], CNODE_CAP, FRAME_SLOT],
+            [ENDPOINT_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         partner_step("call-on-carved", CALL, FRAME_CAP, 1, [0x66, 0], true),
@@ -2915,12 +2962,7 @@ const PARTNER_SCENARIOS: [&[RoundTrip]; 14] = [
         retype(
             "untyped-retype-bound-notification",
             UNTYPED_CAP,
-            [
-                NOTIFICATION_TYPE,
-                FINALISED_CHILD_IDS[2],
-                CNODE_CAP,
-                FRAME_SLOT,
-            ],
+            [NOTIFICATION_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         cap_argument(
@@ -3029,33 +3071,34 @@ const fn invocation(name: &'static str, syscall: u64, cptr: u64, msg: [u64; 4]) 
 /// **The untyped retype** (seL4's `seL4_Untyped_Retype`, WS-SX SX6.3) of one
 /// object: [`retype_window`] with an object count of one.
 #[cfg(feature = "hw_target")]
-const fn retype(name: &'static str, untyped: u64, carve: [u64; 4], buffer: u64) -> RoundTrip {
+const fn retype(name: &'static str, untyped: u64, carve: [u64; 3], buffer: u64) -> RoundTrip {
     retype_window(name, untyped, carve, 1, buffer)
 }
 
 /// **A retype window** (seL4's `seL4_Untyped_Retype`, WS-SX SX6.3): the
-/// invoked untyped `untyped` and the exerciser's carve `[type, child, root,
-/// slot]` — `type` the object's `KernelObjectType` tag with its size bits
-/// above bit 8, `child` the first object's id, `root` the destination CNode's
-/// capability address and `slot` the window's first slot in it — for `count`
-/// objects, object `i` at id `child + i` into slot `slot + i`.  Seven words:
-/// the type and the size inline, the node index and depth 0 (the destination
-/// is the root capability itself), then the window's offset (`slot`), its
-/// object count and the model's object id word, read from the caller's IPC
-/// buffer at `buffer` ([`RoundTrip::overflow`]); the root is extra capability
-/// 0, written to the same buffer ([`RoundTrip::caps_or_badges`]).
+/// invoked untyped `untyped` and the exerciser's carve `[type, root, slot]` —
+/// `type` the object's `KernelObjectType` tag with its size bits above bit 8,
+/// `root` the destination CNode's capability address and `slot` the window's
+/// first slot in it — for `count` objects, object `i` into slot `slot + i`.
+/// The kernel draws each object's id from the id range the untyped's own id
+/// lies in; the caller names none.  Six words, seL4's: the type and the size
+/// inline, the node index and depth 0 (the destination is the root
+/// capability itself), then the window's offset (`slot`) and its object
+/// count, read from the caller's IPC buffer at `buffer`
+/// ([`RoundTrip::overflow`]); the root is extra capability 0, written to the
+/// same buffer ([`RoundTrip::caps_or_badges`]).
 #[cfg(feature = "hw_target")]
 const fn retype_window(
     name: &'static str,
     untyped: u64,
-    carve: [u64; 4],
+    carve: [u64; 3],
     count: u64,
     buffer: u64,
 ) -> RoundTrip {
     RoundTrip {
-        msg_len: ONE_EXTRA_CAP | 7,
-        caps_or_badges: Some((buffer, [carve[2], 0, 0], None)),
-        overflow: Some((buffer, [carve[3], count, carve[1]])),
+        msg_len: ONE_EXTRA_CAP | 6,
+        caps_or_badges: Some((buffer, [carve[1], 0, 0], None)),
+        overflow: Some((buffer, [carve[2], count, 0])),
         ..invocation(
             name,
             UNTYPED_RETYPE,
@@ -3360,35 +3403,6 @@ const fn service_register(
 #[cfg(feature = "hw_target")]
 const SERVICE_INTERFACE: [u64; 4] = [1, 1, 4, 4];
 
-/// The object ids the untyped scenarios carve a frame and three page tables
-/// at: boot-domain ids no boot object holds.
-#[cfg(feature = "hw_target")]
-const FRAME_CHILD_ID: u64 = 16;
-#[cfg(feature = "hw_target")]
-const PAGE_TABLE_CHILD_IDS: [u64; 3] = [17, 18, 19];
-/// The ids the passive kinds are carved at, one per kind: an endpoint, a
-/// notification, a reply and a CNode, each retired by its capability's delete
-/// before the next is carved.
-#[cfg(feature = "hw_target")]
-const PASSIVE_CHILD_IDS: [u64; 4] = [20, 21, 22, 23];
-/// The ids the finalising-delete scenarios carve at: an endpoint a receive
-/// blocks on, a notification a wait blocks on, and a notification bound to the
-/// partner, each finalised and retired by its only capability's delete.
-#[cfg(feature = "hw_target")]
-const FINALISED_CHILD_IDS: [u64; 3] = [24, 25, 26];
-/// The ids the thread-finalising scenarios carve at: an inactive thread, a
-/// thread bound to the boot notification, a scheduling context and the thread
-/// it is bound to, and two threads resumed onto one run queue, each finalised
-/// and retired by its only capability's delete.
-#[cfg(feature = "hw_target")]
-const THREAD_CHILD_IDS: [u64; 6] = [27, 28, 29, 30, 31, 32];
-/// The ids a VSpace root and a child untyped are carved at, each retired by
-/// its only capability's delete, which leaves the untyped childless for its
-/// next carve to reset.
-#[cfg(feature = "hw_target")]
-const VSPACE_ROOT_CHILD_ID: u64 = 38;
-#[cfg(feature = "hw_target")]
-const UNTYPED_CHILD_ID: u64 = 39;
 /// `KernelObjectType` tags of a thread and a scheduling context, the context's
 /// size bits (7: the least the carve takes) in the tag word's upper bits.
 #[cfg(feature = "hw_target")]
@@ -3509,19 +3523,15 @@ const SCHED_CONTEXT_PERIOD: u64 = 10_000;
 #[cfg(feature = "hw_target")]
 const PARTNER_PRIORITY: u64 = 255;
 
-/// The retype windows' root slots and object ids: the windows start at the
-/// first root slot no boot object holds past the service registry's
-/// (`SERVICE_REGISTRY_SLOT`), and their ids above every other carve's.  A
+/// The retype windows' root slots: the windows start at the first root slot
+/// no boot object holds past the service registry's
+/// (`SERVICE_REGISTRY_SLOT`); the kernel draws their objects' ids.  A
 /// full window ([`RETYPE_FAN_OUT_LIMIT`] objects) fills root slots 37 to 62,
 /// past the empty slots the refusal and walk scenarios name (48 to 52) and the
 /// read-only audit slot (60, deleted before these scenarios run); each window
 /// deletes every capability it wrote, so it leaves those slots empty again.
 #[cfg(feature = "hw_target")]
 const WINDOW_FIRST_SLOT: u64 = 37;
-#[cfg(feature = "hw_target")]
-const WINDOW_THREE_CHILD_ID: u64 = 40;
-#[cfg(feature = "hw_target")]
-const WINDOW_FULL_CHILD_ID: u64 = 44;
 
 /// seL4's `CONFIG_RETYPE_FAN_OUT_LIMIT`: the most objects one retype carves
 /// (the model's `retypeFanOutLimit`).  The HAL has no runtime dependency, so
@@ -3549,12 +3559,7 @@ const WINDOW_THREE_SCENARIO: [RoundTrip; 5] = [
         ..retype_window(
             "untyped-retype-window-over-limit",
             UNTYPED_CAP,
-            [
-                ENDPOINT_TYPE,
-                WINDOW_THREE_CHILD_ID,
-                CNODE_CAP,
-                WINDOW_FIRST_SLOT,
-            ],
+            [ENDPOINT_TYPE, CNODE_CAP, WINDOW_FIRST_SLOT],
             RETYPE_FAN_OUT_LIMIT + 1,
             ROOT_IPC_BUFFER,
         )
@@ -3562,12 +3567,7 @@ const WINDOW_THREE_SCENARIO: [RoundTrip; 5] = [
     retype_window(
         "untyped-retype-window-three",
         UNTYPED_CAP,
-        [
-            ENDPOINT_TYPE,
-            WINDOW_THREE_CHILD_ID,
-            CNODE_CAP,
-            WINDOW_FIRST_SLOT,
-        ],
+        [ENDPOINT_TYPE, CNODE_CAP, WINDOW_FIRST_SLOT],
         3,
         ROOT_IPC_BUFFER,
     ),
@@ -3638,12 +3638,7 @@ const fn window_full_scenario() -> [RoundTrip; RETYPE_FAN_OUT_LIMIT as usize + 1
         retype_window(
             "untyped-retype-window-full",
             UNTYPED_CAP,
-            [
-                ENDPOINT_TYPE,
-                WINDOW_FULL_CHILD_ID,
-                CNODE_CAP,
-                WINDOW_FIRST_SLOT,
-            ],
+            [ENDPOINT_TYPE, CNODE_CAP, WINDOW_FIRST_SLOT],
             RETYPE_FAN_OUT_LIMIT,
             ROOT_IPC_BUFFER,
         )
@@ -3661,16 +3656,9 @@ const fn window_full_scenario() -> [RoundTrip; RETYPE_FAN_OUT_LIMIT as usize + 1
     steps
 }
 
-/// The page table [`WIDE_WORD_SCENARIO`] carves into the first window slot
-/// and offers a wide address to, above every other carve's id.
-#[cfg(feature = "hw_target")]
-const WIDE_TABLE_CHILD_ID: u64 = 70;
-
 /// **Argument words at or above `2 ^ 63`, each read on the word** (WS-SX
 /// SX6.3, SX6.6): no word is made a heap number, and each call is refused as
 /// seL4 refuses it, changing nothing.
-/// - A retype whose object id word is wide: an id past the machine's physical
-///   address space (`objectIdInAddressSpace`), `AddressOutOfBounds`.
 /// - An interrupt line past the board's last: seL4's `Arch_checkIRQ`,
 ///   `RangeError(0, maxIRQ)`, `maxIRQ` the board's last line
 ///   ([`crate::gic::MAX_INTID`] less one).
@@ -3685,16 +3673,7 @@ const WIDE_TABLE_CHILD_ID: u64 = 70;
 /// - A service registered under a wide interface id: `InvalidArgument 0`
 ///   (WS-SX SX8.1).
 #[cfg(feature = "hw_target")]
-const WIDE_WORD_SCENARIO: [RoundTrip; 8] = [
-    RoundTrip {
-        returns: refused(ADDRESS_OUT_OF_BOUNDS),
-        ..retype(
-            "untyped-retype-wide-child-id",
-            UNTYPED_CAP,
-            [ENDPOINT_TYPE, WIDE_WORD, CNODE_CAP, WINDOW_FIRST_SLOT],
-            ROOT_IPC_BUFFER,
-        )
-    },
+const WIDE_WORD_SCENARIO: [RoundTrip; 7] = [
     RoundTrip {
         returns: refused_with(
             RANGE_ERROR,
@@ -3706,12 +3685,7 @@ const WIDE_WORD_SCENARIO: [RoundTrip; 8] = [
     retype(
         "untyped-retype-wide-table",
         UNTYPED_CAP,
-        [
-            PAGE_TABLE_TYPE,
-            WIDE_TABLE_CHILD_ID,
-            CNODE_CAP,
-            WINDOW_FIRST_SLOT,
-        ],
+        [PAGE_TABLE_TYPE, CNODE_CAP, WINDOW_FIRST_SLOT],
         ROOT_IPC_BUFFER,
     ),
     RoundTrip {
@@ -4054,7 +4028,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-tcb",
             UNTYPED_CAP,
-            [TCB_TYPE, THREAD_CHILD_IDS[0], CNODE_CAP, FRAME_SLOT],
+            [TCB_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         invocation(
@@ -4066,7 +4040,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-bound-tcb",
             UNTYPED_CAP,
-            [TCB_TYPE, THREAD_CHILD_IDS[1], CNODE_CAP, FRAME_SLOT],
+            [TCB_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         cap_argument(
@@ -4085,18 +4059,13 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-sched-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             ROOT_IPC_BUFFER,
         ),
         retype(
             "untyped-retype-sc-thread",
             UNTYPED_CAP,
-            [TCB_TYPE, THREAD_CHILD_IDS[3], CNODE_CAP, FRAME_SLOT],
+            [TCB_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         cap_argument(
@@ -4127,12 +4096,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-linked-sched-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             ROOT_IPC_BUFFER,
         ),
         cap_argument(
@@ -4151,7 +4115,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-linked-notification",
             UNTYPED_CAP,
-            [NOTIFICATION_TYPE, THREAD_CHILD_IDS[2], CNODE_CAP, MINT_SLOT],
+            [NOTIFICATION_TYPE, CNODE_CAP, MINT_SLOT],
             ROOT_IPC_BUFFER,
         ),
         cap_argument(
@@ -4170,20 +4134,20 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         // Two carved threads resumed, so queued one behind the other where
         // their placement puts them; the first suspended, which takes it off
         // that queue and leaves it no run link, then its last capability
-        // deleted, which retires it (the steady-state run carves its id
+        // deleted, which retires it (the steady-state run carves it
         // again); then the second's, which the finalisation suspends, taking
         // it off the queue in place, and retires.
         retype(
             "untyped-retype-queued-tcb",
             UNTYPED_CAP,
-            [TCB_TYPE, THREAD_CHILD_IDS[4], CNODE_CAP, FRAME_SLOT],
+            [TCB_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         invocation("resume-carved-tcb", TCB_RESUME, FRAME_CAP, [0; 4]),
         retype(
             "untyped-retype-shared-tcb",
             UNTYPED_CAP,
-            [TCB_TYPE, THREAD_CHILD_IDS[5], CNODE_CAP, MINT_SLOT],
+            [TCB_TYPE, CNODE_CAP, MINT_SLOT],
             ROOT_IPC_BUFFER,
         ),
         invocation("resume-shared-tcb", TCB_RESUME, MINT_CAP, [0; 4]),
@@ -4343,12 +4307,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-page-table-1",
             UNTYPED_CAP,
-            [
-                PAGE_TABLE_TYPE,
-                PAGE_TABLE_CHILD_IDS[0],
-                CNODE_CAP,
-                PAGE_TABLE_SLOTS[0],
-            ],
+            [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[0]],
             ROOT_IPC_BUFFER,
         ),
         page_table_map(
@@ -4360,12 +4319,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-page-table-2",
             UNTYPED_CAP,
-            [
-                PAGE_TABLE_TYPE,
-                PAGE_TABLE_CHILD_IDS[1],
-                CNODE_CAP,
-                PAGE_TABLE_SLOTS[1],
-            ],
+            [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[1]],
             ROOT_IPC_BUFFER,
         ),
         page_table_map(
@@ -4377,12 +4331,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-page-table-3",
             UNTYPED_CAP,
-            [
-                PAGE_TABLE_TYPE,
-                PAGE_TABLE_CHILD_IDS[2],
-                CNODE_CAP,
-                PAGE_TABLE_SLOTS[2],
-            ],
+            [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[2]],
             ROOT_IPC_BUFFER,
         ),
         page_table_map(
@@ -4394,7 +4343,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-frame",
             UNTYPED_CAP,
-            [FRAME_TYPE, FRAME_CHILD_ID, CNODE_CAP, FRAME_SLOT],
+            [FRAME_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         page_map(
@@ -4641,7 +4590,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-registered-endpoint",
             UNTYPED_CAP,
-            [ENDPOINT_TYPE, PASSIVE_CHILD_IDS[0], CNODE_CAP, MINT_SLOT],
+            [ENDPOINT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         service_register(
@@ -5283,7 +5232,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             ..retype(
                 "overflowed-untyped-retype",
                 UNTYPED_CAP,
-                [0, PASSIVE_CHILD_IDS[0], CNODE_CAP, FRAME_SLOT],
+                [0, CNODE_CAP, FRAME_SLOT],
                 FRAME_VADDR,
             )
         },
@@ -7792,12 +7741,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-pop-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -7908,12 +7852,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-reply-recv-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -8038,12 +7977,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-reply-recv-long-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -8168,12 +8102,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-reply-recv-installs-cap-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -8338,12 +8267,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-long-reply-recv-installs-cap-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -8519,12 +8443,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-take-reply-recv-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -8544,7 +8463,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-take-reply-recv-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -8715,12 +8634,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-take-reply-recv-long-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -8740,7 +8654,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-take-reply-recv-long-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -8911,12 +8825,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-take-reply-recv-installs-cap-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -8936,7 +8845,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-take-reply-recv-installs-cap-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -9147,12 +9056,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-take-long-reply-recv-installs-cap-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -9172,7 +9076,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-held-take-long-reply-recv-installs-cap-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -9494,7 +9398,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-chain-tcb",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -9514,12 +9418,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-chain-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -9810,7 +9709,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-third-tcb",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -9830,12 +9729,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-third-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -9897,12 +9791,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-waited-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -9984,7 +9873,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -10004,12 +9893,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -10149,7 +10033,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-orphan-recv-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -10169,12 +10053,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-orphan-recv-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -10294,7 +10173,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-orphan-take-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -10314,12 +10193,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-orphan-take-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -10385,7 +10259,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-orphan-take-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -10486,7 +10360,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-orphan-long-take-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -10506,12 +10380,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-orphan-long-take-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -10577,7 +10446,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-orphan-long-take-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -10670,7 +10539,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-recv-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -10690,12 +10559,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-recv-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -10849,7 +10713,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-take-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -10869,12 +10733,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-take-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -10940,7 +10799,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-take-caps-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -11064,7 +10923,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-long-take-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -11084,12 +10943,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-long-take-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -11155,7 +11009,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-long-take-caps-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -11283,7 +11137,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-long-recv-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -11303,12 +11157,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-long-recv-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -11419,7 +11268,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-long-recv-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -11439,12 +11288,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unheld-long-recv-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -11614,7 +11458,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-donated-unbind-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -11634,12 +11478,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-donated-unbind-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -11759,7 +11598,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -11779,12 +11618,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -11896,7 +11730,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -11916,12 +11750,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -12079,7 +11908,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-recv-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -12099,12 +11928,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-recv-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -12253,7 +12077,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-take-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -12273,12 +12097,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-take-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -12371,7 +12190,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-take-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -12465,7 +12284,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-take-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -12485,12 +12304,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-take-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -12583,7 +12397,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-take-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -12682,7 +12496,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -12702,12 +12516,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -12793,7 +12602,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-caller",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -12932,7 +12741,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-long-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -12952,12 +12761,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-long-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -13043,7 +12847,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-long-caller",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -13176,7 +12980,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -13196,12 +13000,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -13287,7 +13086,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-caps-caller",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -13459,7 +13258,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-long-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -13479,12 +13278,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-long-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -13570,7 +13364,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-call-take-long-caps-caller",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -13739,7 +13533,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-recv-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -13759,12 +13553,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-recv-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -13951,7 +13740,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-take-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -13971,12 +13760,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-take-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -14069,7 +13853,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-take-caps-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -14199,7 +13983,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-recv-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -14219,12 +14003,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-recv-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -14368,7 +14147,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-recv-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -14388,12 +14167,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-recv-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -14581,7 +14355,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-take-caps-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -14601,12 +14375,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-take-caps-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -14699,7 +14468,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-unlinked-long-take-caps-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -14839,7 +14608,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-queued-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -15243,7 +15012,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-busy-reply-sender",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -15365,7 +15134,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-queued-caller",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -15626,12 +15395,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-own-context-call-take-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -15651,7 +15415,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-own-context-call-take-caller",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -15806,7 +15570,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-queued-caller-long",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -16068,7 +15832,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-queued-caller-caps",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -16370,7 +16134,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-queued-caller-long-caps",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -16676,7 +16440,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-stack-server",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -16696,12 +16460,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-stack-top",
             UNTYPED_CAP,
-            [
-                TCB_TYPE,
-                STACK_TOP_CHILD_IDS[0],
-                CNODE_CAP,
-                STACK_TOP_TCB_SLOT,
-            ],
+            [TCB_TYPE, CNODE_CAP, STACK_TOP_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -16721,12 +16480,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-stack-server-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -16738,12 +16492,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-stack-top-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                STACK_TOP_CHILD_IDS[1],
-                CNODE_CAP,
-                STACK_TOP_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, STACK_TOP_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -16856,7 +16605,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-stack-context",
             UNTYPED_CAP,
-            [SCHED_CONTEXT_TYPE, MOVE_SC_ID, CNODE_CAP, MOVE_SC_SLOT],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MOVE_SC_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -16985,7 +16734,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-queue-endpoint",
             UNTYPED_CAP,
-            [ENDPOINT_TYPE, MOVE_SC_ID, CNODE_CAP, MOVE_SC_SLOT],
+            [ENDPOINT_TYPE, CNODE_CAP, MOVE_SC_SLOT],
             FRAME_VADDR,
         ),
         invocation("queue-resume-top", TCB_RESUME, STACK_TOP_TCB_CAP, [0; 4]),
@@ -17051,12 +16800,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-orphan-server-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                CHAIN_CHILD_IDS[1],
-                CNODE_CAP,
-                CHAIN_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -17068,12 +16812,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-orphan-top-reply",
             UNTYPED_CAP,
-            [
-                REPLY_TYPE,
-                STACK_TOP_CHILD_IDS[1],
-                CNODE_CAP,
-                STACK_TOP_REPLY_OBJECT_SLOT,
-            ],
+            [REPLY_TYPE, CNODE_CAP, STACK_TOP_REPLY_OBJECT_SLOT],
             FRAME_VADDR,
         ),
         invocation(
@@ -17201,12 +16940,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-orphan-top",
             UNTYPED_CAP,
-            [
-                TCB_TYPE,
-                STACK_TOP_CHILD_IDS[0],
-                CNODE_CAP,
-                STACK_TOP_TCB_SLOT,
-            ],
+            [TCB_TYPE, CNODE_CAP, STACK_TOP_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -17638,7 +17372,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-endpoint",
             UNTYPED_CAP,
-            [ENDPOINT_TYPE, PASSIVE_CHILD_IDS[0], CNODE_CAP, FRAME_SLOT],
+            [ENDPOINT_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         invocation(
@@ -17650,12 +17384,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-notification",
             UNTYPED_CAP,
-            [
-                NOTIFICATION_TYPE,
-                PASSIVE_CHILD_IDS[1],
-                CNODE_CAP,
-                FRAME_SLOT,
-            ],
+            [NOTIFICATION_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         invocation(
@@ -17667,7 +17396,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-reply",
             UNTYPED_CAP,
-            [REPLY_TYPE, PASSIVE_CHILD_IDS[2], CNODE_CAP, FRAME_SLOT],
+            [REPLY_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         invocation(
@@ -17679,7 +17408,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-cnode",
             UNTYPED_CAP,
-            [CNODE_TYPE, PASSIVE_CHILD_IDS[3], CNODE_CAP, FRAME_SLOT],
+            [CNODE_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         invocation(
@@ -17695,13 +17424,13 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-populated-cnode",
             UNTYPED_CAP,
-            [CNODE_TYPE, PASSIVE_CHILD_IDS[3], CNODE_CAP, FRAME_SLOT],
+            [CNODE_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         retype(
             "untyped-retype-into-cnode",
             UNTYPED_CAP,
-            [ENDPOINT_TYPE, PASSIVE_CHILD_IDS[0], FRAME_CAP, 0],
+            [ENDPOINT_TYPE, FRAME_CAP, 0],
             ROOT_IPC_BUFFER,
         ),
         invocation(
@@ -17718,13 +17447,13 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-spaced-tcb",
             UNTYPED_CAP,
-            [TCB_TYPE, THREAD_CHILD_IDS[0], CNODE_CAP, FRAME_SLOT],
+            [TCB_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         retype(
             "untyped-retype-space-cnode",
             UNTYPED_CAP,
-            [CNODE_TYPE, PASSIVE_CHILD_IDS[3], CNODE_CAP, MOVE_SLOT],
+            [CNODE_TYPE, CNODE_CAP, MOVE_SLOT],
             ROOT_IPC_BUFFER,
         ),
         set_space(
@@ -17753,12 +17482,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-vspace-root",
             UNTYPED_CAP,
-            [
-                VSPACE_ROOT_TYPE,
-                VSPACE_ROOT_CHILD_ID,
-                CNODE_CAP,
-                FRAME_SLOT,
-            ],
+            [VSPACE_ROOT_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         invocation(
@@ -17776,12 +17500,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             ..retype(
                 "untyped-retype-region-exhausted",
                 UNTYPED_CAP,
-                [
-                    UNTYPED_REGION_EXHAUSTED_TYPE,
-                    UNTYPED_CHILD_ID,
-                    CNODE_CAP,
-                    FRAME_SLOT,
-                ],
+                [UNTYPED_REGION_EXHAUSTED_TYPE, CNODE_CAP, FRAME_SLOT],
                 ROOT_IPC_BUFFER,
             )
         },
@@ -17793,14 +17512,14 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             ..retype(
                 "untyped-retype-slot-occupied",
                 UNTYPED_CAP,
-                [UNTYPED_TYPE, UNTYPED_CHILD_ID, CNODE_CAP, UNTYPED_SLOT],
+                [UNTYPED_TYPE, CNODE_CAP, UNTYPED_SLOT],
                 ROOT_IPC_BUFFER,
             )
         },
         retype(
             "untyped-retype-untyped",
             UNTYPED_CAP,
-            [UNTYPED_TYPE, UNTYPED_CHILD_ID, CNODE_CAP, FRAME_SLOT],
+            [UNTYPED_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         // WS-SX SX44: seL4's `decodeUntypedInvocation` asks no right of the
@@ -17818,7 +17537,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         retype(
             "untyped-retype-without-retype-right",
             cap_address(RIGHTLESS_COPY_SLOTS[0]),
-            [ENDPOINT_TYPE, PASSIVE_CHILD_IDS[0], CNODE_CAP, MOVE_SLOT],
+            [ENDPOINT_TYPE, CNODE_CAP, MOVE_SLOT],
             ROOT_IPC_BUFFER,
         ),
         invocation(
@@ -17858,7 +17577,7 @@ const CARVED_CNODE_RETIRE: [RoundTrip; 7] = [
     retype(
         "untyped-retype-owned-cnode",
         UNTYPED_CAP,
-        [CNODE_TYPE, PASSIVE_CHILD_IDS[3], CNODE_CAP, FRAME_SLOT],
+        [CNODE_TYPE, CNODE_CAP, FRAME_SLOT],
         ROOT_IPC_BUFFER,
     ),
     cnode_copy(
@@ -17931,7 +17650,9 @@ const CARVED_CNODE_WINDOW: usize = 5;
 /// one by one, and across the carve, the fill, the copy out, the slot's
 /// delete and the carved capability's delete this core's allocations and
 /// frees, read under one mask so no tick's cells are
-/// charged to it.  Printed as `owned-cnode-retire: … allocated A freed F`;
+/// charged to it.  The carve's id read ([`lean_retyped_object_id_word`]) runs
+/// inside the window and is held to allocating nothing by the same reading.
+/// Printed as `owned-cnode-retire: … allocated A freed F`;
 /// the host-side gate holds `A` and `F` each to the CNode's carve pin.
 #[cfg(feature = "hw_target")]
 fn carved_cnode_retire(which: &str) -> Option<bool> {
@@ -17996,13 +17717,13 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-parent-untyped",
         UNTYPED_CAP,
-        [UNTYPED_TYPE, UNTYPED_CHILD_ID, CNODE_CAP, FRAME_SLOT],
+        [UNTYPED_TYPE, CNODE_CAP, FRAME_SLOT],
         ROOT_IPC_BUFFER,
     ),
     retype(
         "child-retype-endpoint",
         FRAME_CAP,
-        [ENDPOINT_TYPE, PASSIVE_CHILD_IDS[0], CNODE_CAP, MOVE_SLOT],
+        [ENDPOINT_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
     invocation(
@@ -18014,12 +17735,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "child-retype-notification",
         FRAME_CAP,
-        [
-            NOTIFICATION_TYPE,
-            PASSIVE_CHILD_IDS[1],
-            CNODE_CAP,
-            MOVE_SLOT,
-        ],
+        [NOTIFICATION_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
     invocation(
@@ -18046,12 +17762,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-moved-parent",
         UNTYPED_CAP,
-        [
-            NOTIFICATION_TYPE,
-            PASSIVE_CHILD_IDS[1],
-            CNODE_CAP,
-            FRAME_SLOT,
-        ],
+        [NOTIFICATION_TYPE, CNODE_CAP, FRAME_SLOT],
         ROOT_IPC_BUFFER,
     ),
     root_copy("moved-parent-copy", FRAME_SLOT, COPY_SLOT, ROOT_IPC_BUFFER),
@@ -18074,18 +17785,13 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-bound-context",
         UNTYPED_CAP,
-        [
-            SCHED_CONTEXT_TYPE,
-            THREAD_CHILD_IDS[2],
-            CNODE_CAP,
-            MINT_SLOT,
-        ],
+        [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
         ROOT_IPC_BUFFER,
     ),
     retype(
         "untyped-retype-context-thread",
         UNTYPED_CAP,
-        [TCB_TYPE, THREAD_CHILD_IDS[3], CNODE_CAP, FRAME_SLOT],
+        [TCB_TYPE, CNODE_CAP, FRAME_SLOT],
         ROOT_IPC_BUFFER,
     ),
     cap_argument(
@@ -18118,13 +17824,13 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-space-tcb",
         UNTYPED_CAP,
-        [TCB_TYPE, THREAD_CHILD_IDS[0], CNODE_CAP, FRAME_SLOT],
+        [TCB_TYPE, CNODE_CAP, FRAME_SLOT],
         ROOT_IPC_BUFFER,
     ),
     retype(
         "untyped-retype-space-root",
         UNTYPED_CAP,
-        [VSPACE_ROOT_TYPE, VSPACE_ROOT_CHILD_ID, CNODE_CAP, MOVE_SLOT],
+        [VSPACE_ROOT_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
     set_space(
@@ -18150,7 +17856,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-replaced-cnode",
         UNTYPED_CAP,
-        [CNODE_TYPE, PASSIVE_CHILD_IDS[3], CNODE_CAP, MOVE_SLOT],
+        [CNODE_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
     set_space(
@@ -18176,13 +17882,13 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-zombie-cnode",
         UNTYPED_CAP,
-        [CNODE_TYPE, PASSIVE_CHILD_IDS[3], CNODE_CAP, MOVE_SLOT],
+        [CNODE_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
     retype(
         "untyped-retype-zombie-endpoint",
         UNTYPED_CAP,
-        [ENDPOINT_TYPE, PASSIVE_CHILD_IDS[0], MOVE_CAP, 0],
+        [ENDPOINT_TYPE, MOVE_CAP, 0],
         ROOT_IPC_BUFFER,
     ),
     set_space(
@@ -18208,13 +17914,13 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-nested-cnode",
         UNTYPED_CAP,
-        [CNODE_TYPE, PASSIVE_CHILD_IDS[3], CNODE_CAP, MOVE_SLOT],
+        [CNODE_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
     retype(
         "untyped-retype-nested-endpoint",
         UNTYPED_CAP,
-        [ENDPOINT_TYPE, PASSIVE_CHILD_IDS[0], MOVE_CAP, 0],
+        [ENDPOINT_TYPE, MOVE_CAP, 0],
         ROOT_IPC_BUFFER,
     ),
     set_space(
@@ -18239,13 +17945,13 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-rooted-tcb",
         UNTYPED_CAP,
-        [TCB_TYPE, THREAD_CHILD_IDS[0], CNODE_CAP, FRAME_SLOT],
+        [TCB_TYPE, CNODE_CAP, FRAME_SLOT],
         ROOT_IPC_BUFFER,
     ),
     retype(
         "untyped-retype-thread-root",
         UNTYPED_CAP,
-        [VSPACE_ROOT_TYPE, VSPACE_ROOT_CHILD_ID, CNODE_CAP, MOVE_SLOT],
+        [VSPACE_ROOT_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
     set_space(
@@ -18282,12 +17988,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-installed-table-1",
         UNTYPED_CAP,
-        [
-            PAGE_TABLE_TYPE,
-            PAGE_TABLE_CHILD_IDS[0],
-            CNODE_CAP,
-            PAGE_TABLE_SLOTS[0],
-        ],
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[0]],
         ROOT_IPC_BUFFER,
     ),
     page_table_map(
@@ -18299,12 +18000,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-installed-table-2",
         UNTYPED_CAP,
-        [
-            PAGE_TABLE_TYPE,
-            PAGE_TABLE_CHILD_IDS[1],
-            CNODE_CAP,
-            PAGE_TABLE_SLOTS[1],
-        ],
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[1]],
         ROOT_IPC_BUFFER,
     ),
     page_table_map(
@@ -18316,12 +18012,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-installed-table-3",
         UNTYPED_CAP,
-        [
-            PAGE_TABLE_TYPE,
-            PAGE_TABLE_CHILD_IDS[2],
-            CNODE_CAP,
-            PAGE_TABLE_SLOTS[2],
-        ],
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[2]],
         ROOT_IPC_BUFFER,
     ),
     page_table_map(
@@ -18333,7 +18024,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-mapped-frame",
         UNTYPED_CAP,
-        [FRAME_TYPE, FRAME_CHILD_ID, CNODE_CAP, MOVE_SLOT],
+        [FRAME_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
     page_map(
@@ -18402,7 +18093,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-code-frame",
         UNTYPED_CAP,
-        [FRAME_TYPE, FRAME_CHILD_ID, CNODE_CAP, MOVE_SLOT],
+        [FRAME_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
     page_map(
@@ -18475,12 +18166,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-uninstalled-table",
         UNTYPED_CAP,
-        [
-            PAGE_TABLE_TYPE,
-            PAGE_TABLE_CHILD_IDS[0],
-            CNODE_CAP,
-            PAGE_TABLE_SLOTS[0],
-        ],
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[0]],
         ROOT_IPC_BUFFER,
     ),
     invocation(
@@ -18502,23 +18188,13 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-tabled-root",
         UNTYPED_CAP,
-        [
-            VSPACE_ROOT_TYPE,
-            VSPACE_ROOT_CHILD_ID,
-            CNODE_CAP,
-            FRAME_SLOT,
-        ],
+        [VSPACE_ROOT_TYPE, CNODE_CAP, FRAME_SLOT],
         ROOT_IPC_BUFFER,
     ),
     retype(
         "untyped-retype-tabled-root-table-1",
         UNTYPED_CAP,
-        [
-            PAGE_TABLE_TYPE,
-            PAGE_TABLE_CHILD_IDS[0],
-            CNODE_CAP,
-            PAGE_TABLE_SLOTS[0],
-        ],
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[0]],
         ROOT_IPC_BUFFER,
     ),
     page_table_map(
@@ -18530,12 +18206,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-tabled-root-table-2",
         UNTYPED_CAP,
-        [
-            PAGE_TABLE_TYPE,
-            PAGE_TABLE_CHILD_IDS[1],
-            CNODE_CAP,
-            PAGE_TABLE_SLOTS[1],
-        ],
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[1]],
         ROOT_IPC_BUFFER,
     ),
     page_table_map(
@@ -18547,12 +18218,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-tabled-root-table-3",
         UNTYPED_CAP,
-        [
-            PAGE_TABLE_TYPE,
-            PAGE_TABLE_CHILD_IDS[2],
-            CNODE_CAP,
-            PAGE_TABLE_SLOTS[2],
-        ],
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[2]],
         ROOT_IPC_BUFFER,
     ),
     page_table_map(
@@ -18564,7 +18230,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
     retype(
         "untyped-retype-tabled-root-frame",
         UNTYPED_CAP,
-        [FRAME_TYPE, FRAME_CHILD_ID, CNODE_CAP, MOVE_SLOT],
+        [FRAME_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
     // The frame mapped into the carved root (its capability in the frame
@@ -18745,7 +18411,7 @@ const BUSY_REPLY_SCENARIO: [RoundTrip; 6] = [
     retype(
         "untyped-retype-busy-reply",
         UNTYPED_CAP,
-        [REPLY_TYPE, PASSIVE_CHILD_IDS[2], CNODE_CAP, FRAME_SLOT],
+        [REPLY_TYPE, CNODE_CAP, FRAME_SLOT],
         ROOT_IPC_BUFFER,
     ),
     partner_step(
@@ -18802,7 +18468,7 @@ const STASHED_REPLY_SCENARIO: [RoundTrip; 6] = [
     retype(
         "untyped-retype-stashed-reply",
         UNTYPED_CAP,
-        [REPLY_TYPE, PASSIVE_CHILD_IDS[2], CNODE_CAP, FRAME_SLOT],
+        [REPLY_TYPE, CNODE_CAP, FRAME_SLOT],
         ROOT_IPC_BUFFER,
     ),
     partner_step(
@@ -18853,9 +18519,10 @@ const STASHED_REPLY_SCENARIO: [RoundTrip; 6] = [
 /// **WS-ZA ZA5.13: the declassification scenario**, run on the exerciser
 /// image's labeling (`SeLe4n.Platform.Exerciser.deploymentLabeling`): its boot domain is
 /// the top of the lattice and its downgrade is from there to the upper
-/// domain.  A notification is carved at an upper id
-/// ([`UPPER_NOTIFICATION_ID`], unmeasured, into the frame slot), then, as
-/// whichever thread is current:
+/// domain.  A notification is carved (unmeasured, into the frame slot) from the
+/// root task's untrusted-domain untyped ([`UPPER_UNTYPED_CAP`]), its id drawn
+/// from that untyped's range, so the notification is in the upper domain.
+/// Then, as whichever thread is current:
 /// - the notification declassified (one audit record, and the caller tagged
 ///   with its timestamp);
 /// - a declassified signal on it (one more record: no thread waits, so the
@@ -19544,36 +19211,14 @@ const AUDIT_SCENARIO: [RoundTrip; 33] = [
         [FRAME_SLOT, 0, 0, 0],
     ),
 ];
-/// The id the declassification scenario carves its notification at: past the
-/// exerciser labeling's boundary (`Exerciser.upperDomainBase`, `0x10_0000`), so
-/// the notification is in the upper domain.
-#[cfg(feature = "hw_target")]
-const UPPER_NOTIFICATION_ID: u64 = 0x10_0010;
 /// The declassification scenario's carve, unmeasured.
 #[cfg(feature = "hw_target")]
 const UPPER_NOTIFICATION_CARVE: RoundTrip = retype(
     "untyped-retype-upper-notification",
-    UNTYPED_CAP,
-    [
-        NOTIFICATION_TYPE,
-        UPPER_NOTIFICATION_ID,
-        CNODE_CAP,
-        FRAME_SLOT,
-    ],
+    UPPER_UNTYPED_CAP,
+    [NOTIFICATION_TYPE, CNODE_CAP, FRAME_SLOT],
     ROOT_IPC_BUFFER,
 );
-/// The bound scenario's second thread: its id in the exerciser labeling's boot
-/// domain, so it carries the root task's label: an endpoint carries traffic
-/// only between threads of its own label.
-#[cfg(feature = "hw_target")]
-const BOUND_THREAD_ID: u64 = 0x8_0100;
-/// The bound scenario's endpoint, the one the second thread receives on, in the
-/// boot domain beside it.
-#[cfg(feature = "hw_target")]
-const BOUND_ENDPOINT_ID: u64 = 0x8_0101;
-/// The boot-domain notification bound to the root task, then to the second thread.
-#[cfg(feature = "hw_target")]
-const BOOT_DOMAIN_NOTIFICATION_ID: u64 = PASSIVE_CHILD_IDS[1];
 #[cfg(feature = "hw_target")]
 const BOUND_THREAD_CAP: u64 = CHAIN_TCB_CAP;
 #[cfg(feature = "hw_target")]
@@ -19584,7 +19229,7 @@ const BOUND_SIGNAL_SETUP: [RoundTrip; 11] = [
     retype(
         "untyped-retype-bound-thread",
         UNTYPED_CAP,
-        [TCB_TYPE, BOUND_THREAD_ID, CNODE_CAP, CHAIN_TCB_SLOT],
+        [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
         ROOT_IPC_BUFFER,
     ),
     set_space(
@@ -19604,23 +19249,13 @@ const BOUND_SIGNAL_SETUP: [RoundTrip; 11] = [
     retype(
         "untyped-retype-bound-endpoint",
         UNTYPED_CAP,
-        [
-            ENDPOINT_TYPE,
-            BOUND_ENDPOINT_ID,
-            CNODE_CAP,
-            STACK_TOP_TCB_SLOT,
-        ],
+        [ENDPOINT_TYPE, CNODE_CAP, STACK_TOP_TCB_SLOT],
         ROOT_IPC_BUFFER,
     ),
     retype(
         "untyped-retype-boot-domain-notification",
         UNTYPED_CAP,
-        [
-            NOTIFICATION_TYPE,
-            BOOT_DOMAIN_NOTIFICATION_ID,
-            CNODE_CAP,
-            MOVE_SLOT,
-        ],
+        [NOTIFICATION_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
     UPPER_NOTIFICATION_CARVE,
@@ -19741,10 +19376,6 @@ const SCHED_CONTEXT_BIND_UPPER_NOTIFICATION_REFUSED: RoundTrip = RoundTrip {
         ROOT_IPC_BUFFER,
     )
 };
-/// The id the bound scenario carves its upper-domain thread at, past the
-/// exerciser labeling's boundary beside [`UPPER_NOTIFICATION_ID`].
-#[cfg(feature = "hw_target")]
-const UPPER_THREAD_ID: u64 = 0x10_0011;
 /// A root slot no other scenario names: the upper-domain thread's.
 #[cfg(feature = "hw_target")]
 const UPPER_THREAD_SLOT: u64 = 61;
@@ -19754,8 +19385,8 @@ const UPPER_THREAD_CAP: u64 = cap_address(UPPER_THREAD_SLOT);
 #[cfg(feature = "hw_target")]
 const UPPER_THREAD_CARVE: RoundTrip = retype(
     "untyped-retype-upper-thread",
-    UNTYPED_CAP,
-    [TCB_TYPE, UPPER_THREAD_ID, CNODE_CAP, UPPER_THREAD_SLOT],
+    UPPER_UNTYPED_CAP,
+    [TCB_TYPE, CNODE_CAP, UPPER_THREAD_SLOT],
     ROOT_IPC_BUFFER,
 );
 /// The image's scheduling context bound to the upper-domain thread, measured:
@@ -19828,9 +19459,9 @@ const BOUND_SIGNAL_TEARDOWN: [RoundTrip; 6] = [
 ];
 
 /// **WS-ZA ZA6.35: a declassified signal's bound delivery, and a bind across
-/// labels refused**: a thread carved at [`BOUND_THREAD_ID`], given the root
-/// task's spaces and priority, and an endpoint carved at [`BOUND_ENDPOINT_ID`],
-/// both in the boot domain (an endpoint and a notification carry traffic only
+/// labels refused**: a thread carved from the root task's untyped, given the
+/// root task's spaces and priority, and an endpoint carved from it, both in the
+/// boot domain (an endpoint and a notification carry traffic only
 /// between threads of their own label), beside a notification in the boot
 /// domain (in the move slot) bound to the root task and the upper-domain one
 /// (in the frame slot).  With the partner suspended and the timer masked, the
@@ -19849,7 +19480,8 @@ const BOUND_SIGNAL_TEARDOWN: [RoundTrip; 6] = [
 ///   declassified signal's delivery can never reach a thread of another
 ///   label.
 /// - the image's scheduling context bound to the upper notification, and to a
-///   thread carved at an upper id, each refused `flowDenied` before any write
+///   thread carved from the untrusted-domain untyped, at an upper id, each
+///   refused `flowDenied` before any write
 ///   (WS-SX SX9.3): a context binds only to a holder of its own label.
 ///
 /// The three deliveries and the three refusals are measured; the setup, the
@@ -20983,7 +20615,7 @@ const HEAP_REFUSED_CEILING: u64 = 4096;
 
 /// An endpoint carve into the frame slot, the passive endpoint's id.
 #[cfg(feature = "hw_target")]
-const HEAP_RETYPE_MSG: [u64; 4] = [ENDPOINT_TYPE, PASSIVE_CHILD_IDS[0], CNODE_CAP, FRAME_SLOT];
+const HEAP_RETYPE_MSG: [u64; 3] = [ENDPOINT_TYPE, CNODE_CAP, FRAME_SLOT];
 
 /// That carve, with the heap's capacity capped below it: refused with
 /// `untypedRegionExhausted` before any write, so it allocates nothing.
@@ -21255,12 +20887,7 @@ fn interrupt_notification_finalised(which: &str) -> bool {
         retype(
             "untyped-retype-irq-notification",
             UNTYPED_CAP,
-            [
-                NOTIFICATION_TYPE,
-                FINALISED_CHILD_IDS[1],
-                CNODE_CAP,
-                FRAME_SLOT,
-            ],
+            [NOTIFICATION_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         cap_argument(
@@ -21286,12 +20913,7 @@ fn interrupt_notification_finalised(which: &str) -> bool {
         retype(
             "untyped-retype-irq-cleared-notification",
             UNTYPED_CAP,
-            [
-                NOTIFICATION_TYPE,
-                FINALISED_CHILD_IDS[1],
-                CNODE_CAP,
-                FRAME_SLOT,
-            ],
+            [NOTIFICATION_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
         cap_argument(
@@ -21750,15 +21372,13 @@ const CAP_FAULT_MESSAGE_INFO: u64 = (1 << 12) | 5;
 #[cfg(feature = "hw_target")]
 const CAP_FAULT_UNMAPPED_BUFFER_INFO: u64 = (1 << 12) | 4;
 
-/// The slot and the boot-domain id the fault lane carves its third core-0
-/// thread at: the donation-chain server's, free again by then.  The thread's
+/// The slot the fault lane carves its third core-0 thread into: the
+/// donation-chain server's, free again by then.  The thread's
 /// buffer is the window's page, so it can set the root task's buffer back
 /// while neither the root task nor the partner has one
 /// ([`root_buffer_restored`]).
 #[cfg(feature = "hw_target")]
 const RESTORER_TCB_SLOT: u64 = CHAIN_TCB_SLOT;
-#[cfg(feature = "hw_target")]
-const RESTORER_CHILD_ID: u64 = CHAIN_CHILD_IDS[0];
 #[cfg(feature = "hw_target")]
 const RESTORER_TCB_CAP: u64 = cap_address(RESTORER_TCB_SLOT);
 
@@ -22735,12 +22355,7 @@ fn reply_recv_call_takes(family: u64, which: &str) -> bool {
         retype(
             "untyped-retype-call-take-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -22936,7 +22551,7 @@ fn reply_recv_donated_takes(which: &str) -> bool {
         retype(
             "untyped-retype-donated-take-third",
             UNTYPED_CAP,
-            [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -22983,12 +22598,7 @@ fn reply_recv_donated_takes(which: &str) -> bool {
         retype(
             "untyped-retype-donated-take-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                THREAD_CHILD_IDS[2],
-                CNODE_CAP,
-                MINT_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, MINT_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -23555,11 +23165,6 @@ fn receive_side_faults(
     true
 }
 
-/// The id the after-reply flow scenario carves its endpoint at, past the
-/// exerciser labeling's boundary beside [`UPPER_NOTIFICATION_ID`].
-#[cfg(feature = "hw_target")]
-const UPPER_ENDPOINT_ID: u64 = 0x10_0012;
-
 /// A reply-receive's receive capability refused after its reply: the trap's
 /// name, the receive capability's address in `x0`, the address the fault
 /// names, its `LookupFailureType` and the message info the handler receives.
@@ -23692,19 +23297,15 @@ fn reply_recv_receive_cap_after_reply() -> bool {
             return false;
         }
     }
-    // The flow gate: an endpoint carved in the upper domain, so the receive's
-    // flow from it to the boot-domain partner is refused.  The reply answers
-    // the root task first; the refused receive delivers no fault, and the
-    // root task, answered, deletes the endpoint.
+    // The flow gate: an endpoint carved from the untrusted-domain untyped, so
+    // in the upper domain, and the receive's flow from it to the boot-domain
+    // partner is refused.  The reply answers the root task first; the refused
+    // receive delivers no fault, and the root task, answered, deletes the
+    // endpoint.
     let carve_upper = retype(
         "untyped-retype-reply-recv-after-reply-upper-endpoint",
-        UNTYPED_CAP,
-        [
-            ENDPOINT_TYPE,
-            UPPER_ENDPOINT_ID,
-            CNODE_CAP,
-            RECEIVE_NO_RIGHT_SLOT,
-        ],
+        UPPER_UNTYPED_CAP,
+        [ENDPOINT_TYPE, CNODE_CAP, RECEIVE_NO_RIGHT_SLOT],
         FRAME_VADDR,
     );
     let delete_upper = invocation(
@@ -23926,12 +23527,7 @@ fn cancelled_ipc_restarts(
     let carve = retype(
         "restart-endpoint-carve",
         UNTYPED_CAP,
-        [
-            ENDPOINT_TYPE,
-            FINALISED_CHILD_IDS[0],
-            CNODE_CAP,
-            EMPTY_DEST_SLOT,
-        ],
+        [ENDPOINT_TYPE, CNODE_CAP, EMPTY_DEST_SLOT],
         FRAME_VADDR,
     );
     let delete = invocation(
@@ -24458,12 +24054,12 @@ fn fault_entries() -> Option<bool> {
     // capability then answers the fault of a caller recording no server whose
     // reply object is linked to nothing (`performFaultReplyUnlinkedAnswer`):
     // the partner restarts with no context to run on, and is suspended.
-    let unlinked_fault_setup_at = |buffer: u64, server_slot: u64, server_child: u64| {
+    let unlinked_fault_setup_at = |buffer: u64, server_slot: u64| {
         [
             retype(
                 "untyped-retype-unlinked-fault-server",
                 UNTYPED_CAP,
-                [TCB_TYPE, server_child, CNODE_CAP, server_slot],
+                [TCB_TYPE, CNODE_CAP, server_slot],
                 buffer,
             ),
             set_space(
@@ -24483,12 +24079,7 @@ fn fault_entries() -> Option<bool> {
             retype(
                 "untyped-retype-unlinked-fault-reply",
                 UNTYPED_CAP,
-                [
-                    REPLY_TYPE,
-                    CHAIN_CHILD_IDS[1],
-                    CNODE_CAP,
-                    CHAIN_REPLY_OBJECT_SLOT,
-                ],
+                [REPLY_TYPE, CNODE_CAP, CHAIN_REPLY_OBJECT_SLOT],
                 buffer,
             ),
             invocation(
@@ -24544,8 +24135,7 @@ fn fault_entries() -> Option<bool> {
             ),
         ]
     };
-    let unlinked_fault_setup =
-        unlinked_fault_setup_at(ROOT_IPC_BUFFER, CHAIN_TCB_SLOT, CHAIN_CHILD_IDS[0]);
+    let unlinked_fault_setup = unlinked_fault_setup_at(ROOT_IPC_BUFFER, CHAIN_TCB_SLOT);
     let unlinked_fault_unlink_of = |server_slot: u64| {
         [
             signal("unlinked-fault-server-wakes-root"),
@@ -24654,7 +24244,7 @@ fn fault_entries() -> Option<bool> {
         retype(
             "fault-long-restorer-carve",
             UNTYPED_CAP,
-            [TCB_TYPE, RESTORER_CHILD_ID, CNODE_CAP, RESTORER_TCB_SLOT],
+            [TCB_TYPE, CNODE_CAP, RESTORER_TCB_SLOT],
             FRAME_VADDR,
         ),
         set_space(
@@ -24863,8 +24453,7 @@ fn fault_entries() -> Option<bool> {
     // the fault reply says and its send waking the root task.
     // The third thread holds the chain scenario's slot and id for the
     // window (`RESTORER_TCB_SLOT`), so the server takes the stack top's.
-    let unlinked_long_setup =
-        unlinked_fault_setup_at(FRAME_VADDR, STACK_TOP_TCB_SLOT, STACK_TOP_CHILD_IDS[0]);
+    let unlinked_long_setup = unlinked_fault_setup_at(FRAME_VADDR, STACK_TOP_TCB_SLOT);
     let unlinked_long_unlink = unlinked_fault_unlink_of(STACK_TOP_TCB_SLOT);
     let unlinked_fault_long_reply = partner_step(
         "unlinked-fault-root-replies-long",
@@ -24987,12 +24576,7 @@ fn fault_entries() -> Option<bool> {
         retype(
             "untyped-retype-held-fault-context",
             UNTYPED_CAP,
-            [
-                SCHED_CONTEXT_TYPE,
-                STACK_TOP_CHILD_IDS[0],
-                CNODE_CAP,
-                STACK_TOP_TCB_SLOT,
-            ],
+            [SCHED_CONTEXT_TYPE, CNODE_CAP, STACK_TOP_TCB_SLOT],
             FRAME_VADDR,
         ),
         configure(
@@ -25244,12 +24828,7 @@ fn fault_entries() -> Option<bool> {
             retype(
                 "untyped-retype-fault-call-take-context",
                 UNTYPED_CAP,
-                [
-                    SCHED_CONTEXT_TYPE,
-                    STACK_TOP_CHILD_IDS[0],
-                    CNODE_CAP,
-                    STACK_TOP_TCB_SLOT,
-                ],
+                [SCHED_CONTEXT_TYPE, CNODE_CAP, STACK_TOP_TCB_SLOT],
                 FRAME_VADDR,
             ),
             configure(
@@ -26103,10 +25682,8 @@ fn yield_to_branches(which: &str) -> Option<bool> {
 /// back while it runs, which vacates core 1 (its current slot cleared, a
 /// reschedule raised) and stalls core 1 until it has left the thread and saved
 /// it.  Each call is measured; the thread is homed on core 1 again between
-/// them, unmeasured.  The carved objects reuse the frame scenarios' ids and
-/// slots and the chain's thread id and slot, all free again by here.
-#[cfg(feature = "hw_target")]
-const MOVE_SC_ID: u64 = 35;
+/// them, unmeasured.  The carved objects reuse the frame scenarios' slots and
+/// the chain's thread slot, all free again by here.
 #[cfg(feature = "hw_target")]
 const MOVE_SC_SLOT: u64 = 27;
 #[cfg(feature = "hw_target")]
@@ -26135,7 +25712,7 @@ const MOVE_SETUP_THREAD: [RoundTrip; 6] = [
     retype(
         "move-retype-sched-context",
         UNTYPED_CAP,
-        [SCHED_CONTEXT_TYPE, MOVE_SC_ID, CNODE_CAP, MOVE_SC_SLOT],
+        [SCHED_CONTEXT_TYPE, CNODE_CAP, MOVE_SC_SLOT],
         ROOT_IPC_BUFFER,
     ),
     configure(
@@ -26148,7 +25725,7 @@ const MOVE_SETUP_THREAD: [RoundTrip; 6] = [
     retype(
         "move-retype-tcb",
         UNTYPED_CAP,
-        [TCB_TYPE, CHAIN_CHILD_IDS[0], CNODE_CAP, CHAIN_TCB_SLOT],
+        [TCB_TYPE, CNODE_CAP, CHAIN_TCB_SLOT],
         ROOT_IPC_BUFFER,
     ),
     set_space(
@@ -26180,12 +25757,7 @@ const MOVE_SETUP_PAGE: [RoundTrip; 7] = [
     retype(
         "move-retype-page-table-1",
         UNTYPED_CAP,
-        [
-            PAGE_TABLE_TYPE,
-            PAGE_TABLE_CHILD_IDS[0],
-            CNODE_CAP,
-            PAGE_TABLE_SLOTS[0],
-        ],
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[0]],
         ROOT_IPC_BUFFER,
     ),
     page_table_map(
@@ -26197,12 +25769,7 @@ const MOVE_SETUP_PAGE: [RoundTrip; 7] = [
     retype(
         "move-retype-page-table-2",
         UNTYPED_CAP,
-        [
-            PAGE_TABLE_TYPE,
-            PAGE_TABLE_CHILD_IDS[1],
-            CNODE_CAP,
-            PAGE_TABLE_SLOTS[1],
-        ],
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[1]],
         ROOT_IPC_BUFFER,
     ),
     page_table_map(
@@ -26214,12 +25781,7 @@ const MOVE_SETUP_PAGE: [RoundTrip; 7] = [
     retype(
         "move-retype-page-table-3",
         UNTYPED_CAP,
-        [
-            PAGE_TABLE_TYPE,
-            PAGE_TABLE_CHILD_IDS[2],
-            CNODE_CAP,
-            PAGE_TABLE_SLOTS[2],
-        ],
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[2]],
         ROOT_IPC_BUFFER,
     ),
     page_table_map(
@@ -26231,7 +25793,7 @@ const MOVE_SETUP_PAGE: [RoundTrip; 7] = [
     retype(
         "move-retype-frame",
         UNTYPED_CAP,
-        [FRAME_TYPE, FRAME_CHILD_ID, CNODE_CAP, FRAME_SLOT],
+        [FRAME_TYPE, CNODE_CAP, FRAME_SLOT],
         ROOT_IPC_BUFFER,
     ),
 ];
@@ -27149,15 +26711,25 @@ fn heap_allocations_round_trip_at(
             // and size bits as the type and size words gave them, and their
             // count (the second overflow word): the host-side gate holds the
             // reading to that many of the object's own cells.  It names the
-            // first object's id (the third overflow word) and the slot its
-            // capability went to (the root, extra capability 0, and the
+            // first object's id — the one the kernel drew, read back through
+            // the capability now in the window's first slot
+            // ([`lean_retyped_object_id_word`], WS-SX SX53.1) — and the slot
+            // its capability went to (the root, extra capability 0, and the
             // window's offset, the first overflow word), and a delete that
             // succeeded names the slot it emptied, so the gate can relate each
-            // carved kind to the delete of its capability (WS-UC UC1).
-            if let (UNTYPED_RETYPE, Some((_, [offset, count, child])), Some((_, [root, _, _], _))) =
+            // carved kind to the delete of its capability and the id its
+            // retire returned (WS-UC UC1).
+            if let (UNTYPED_RETYPE, Some((_, [offset, count, _])), Some((_, [root, _, _], _))) =
                 (trip.syscall, trip.overflow, trip.caps_or_badges)
             {
                 if regs[1] >> 12 < crate::svc_dispatch::ERROR_LABEL_BASE {
+                    let child = lean_retyped_object_id_word(trip.cptr, root, offset);
+                    if child == RETYPED_OBJECT_ID_REFUSED {
+                        crate::kprintln!(
+                            "[smp-test] FAIL: heap-allocations-per-syscall: {name}: the carved object's id could not be read"
+                        );
+                        return Some(false);
+                    }
                     crate::kprintln!(
                         "[smp-test] heap-allocations-per-syscall: {name}: core {core}{which}: carved {}/{} x{} at {} into {:#x}/{}",
                         carved_kind(trip.msg[0]),

@@ -743,7 +743,7 @@ theorem bootFromPlatformCheckedStartedFor_objectIndex_length_le
   have hL : (linkBootCapabilities config
       (installRootServer config (installIrqNodes (irqNodeLineCount config) started))).state.objectIndex =
       (installRootServer config (installIrqNodes (irqNodeLineCount config) started)).state.objectIndex := by
-    rw [linkBootCapabilities_state, (linkBootSlots_reach _ _).fields]
+    rw [linkBootCapabilities_fields]
   have hR := installRootServer_objectIndex_length_le config
     (installIrqNodes (irqNodeLineCount config) started)
   rw [hL]
