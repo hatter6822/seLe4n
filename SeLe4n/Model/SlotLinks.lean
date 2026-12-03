@@ -1546,10 +1546,21 @@ theorem linkReach.bookkeepingAgreesUnbounded {st₀ st : SystemState} (h : linkR
     (by rw [h.fields]; exact Nat.le_refl _)
 
 /-- Link writes keep the agreement and its count bound: they keep the index. -/
-theorem linkReach.bookkeepingAgrees {st₀ st : SystemState} (h : linkReach st₀ st)
-    (hInv : st₀.objects.invExt) (hA : st₀.bookkeepingAgrees) : st.bookkeepingAgrees :=
+theorem linkReach.bookkeepingAgreesCounted {st₀ st : SystemState} (h : linkReach st₀ st)
+    (hInv : st₀.objects.invExt) (hA : st₀.bookkeepingAgreesCounted) :
+    st.bookkeepingAgreesCounted :=
   { toUnbounded := h.bookkeepingAgreesUnbounded hInv hA.toUnbounded
     countBounded := by rw [h.fields]; exact hA.countBounded }
+
+/-- Link writes keep the agreement, its count bound and the pools: they keep
+the index, the pools and every object's kind. -/
+theorem linkReach.bookkeepingAgrees {st₀ st : SystemState} (h : linkReach st₀ st)
+    (hInv : st₀.objects.invExt) (hA : st₀.bookkeepingAgrees) : st.bookkeepingAgrees :=
+  hA.of_frame (by rw [h.fields]) (by rw [h.fields]) (fun x => by
+      have e := congrArg Option.isSome ((h.agree hInv).objectType x)
+      simpa only [Option.isSome_map] using e)
+    (h.objectTypeMetadataConsistent hInv hA.types) (by rw [h.fields]) h.capacity_le
+    (by rw [h.fields]; exact Nat.le_refl _) (by rw [h.fields])
 
 theorem linkAddChild_reach {st₀ st : SystemState} (h : linkReach st₀ st) (p c : SlotRef) :
     linkReach st₀ (st.linkAddChild p c) := by
@@ -1778,6 +1789,8 @@ theorem cdtAddChild_fields (st : SystemState) (p c : SlotRef) (op : DerivationOp
 
 @[simp] theorem cdtAddChild_objectIndexSet (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
     (st.cdtAddChild p c op).objectIndexSet = st.objectIndexSet := by rw [cdtAddChild_fields]
+@[simp] theorem cdtAddChild_idPools (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).idPools = st.idPools := by rw [cdtAddChild_fields]
 
 @[simp] theorem cdtAddChild_scheduler (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
     (st.cdtAddChild p c op).scheduler = st.scheduler := by rw [cdtAddChild_fields]
@@ -1841,6 +1854,8 @@ theorem cdtSplice_fields (st : SystemState) (n : SlotRef) :
 
 @[simp] theorem cdtSplice_objectIndexSet (st : SystemState) (n : SlotRef) :
     (st.cdtSplice n).objectIndexSet = st.objectIndexSet := by rw [cdtSplice_fields]
+@[simp] theorem cdtSplice_idPools (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).idPools = st.idPools := by rw [cdtSplice_fields]
 
 @[simp] theorem cdtSplice_scheduler (st : SystemState) (n : SlotRef) :
     (st.cdtSplice n).scheduler = st.scheduler := by rw [cdtSplice_fields]
@@ -1904,6 +1919,8 @@ theorem cdtMove_fields (st : SystemState) (old new : SlotRef) :
 
 @[simp] theorem cdtMove_objectIndexSet (st : SystemState) (old new : SlotRef) :
     (st.cdtMove old new).objectIndexSet = st.objectIndexSet := by rw [cdtMove_fields]
+@[simp] theorem cdtMove_idPools (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).idPools = st.idPools := by rw [cdtMove_fields]
 
 @[simp] theorem cdtMove_scheduler (st : SystemState) (old new : SlotRef) :
     (st.cdtMove old new).scheduler = st.scheduler := by rw [cdtMove_fields]

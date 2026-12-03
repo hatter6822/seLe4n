@@ -44,7 +44,8 @@ theorem MappingStage.of_postAgrees {st r1 st' : SystemState}
     ⟨fun oid => ((hK h) oid).trans (hA.objects.kindPreservingAt oid),
       ⟨hA.objectIndex.trans (hK h).ghosts.index, hA.objectIndexSet.trans (hK h).ghosts.indexSet,
         by rw [hA.lifecycle]; exact (hK h).ghosts.types, hC h,
-        by rw [hA.asidTable]; exact (hK h).ghosts.asidCapacity⟩⟩
+        by rw [hA.asidTable]; exact (hK h).ghosts.asidCapacity,
+        hA.idPools.trans (hK h).ghosts.pools⟩⟩
 
 /-! ### The per-core legs shrink no object table
 

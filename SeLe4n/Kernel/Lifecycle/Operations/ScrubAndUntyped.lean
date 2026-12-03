@@ -1468,7 +1468,7 @@ theorem retypeFromUntyped_ok_sizeAligned
 theorem CarveRequest.scrub_ghostsKept (st : SystemState) (ut : UntypedObject) (idx : Nat)
     (req : CarveRequest) : SystemState.ghostsKept (req.scrub st ut idx) st := by
   cases req <;> simp only [CarveRequest.scrub, carveZeroFrame] <;> (try split) <;>
-    exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩
+    exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
 
 /-- ...and no scheduler state. -/
 @[simp] theorem CarveRequest.scrub_scheduler (st : SystemState) (ut : UntypedObject) (idx : Nat)

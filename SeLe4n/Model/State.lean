@@ -2951,6 +2951,11 @@ theorem storeObject_inserted_object_lookup (st : SystemState)
   exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects id obj
     hObjInv
 
+/-- WS-SX SX53.1 (D87): **a store leaves the id pools as they were.** -/
+theorem storeObject_idPools {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
+    (hStore : storeObject id obj st = .ok ((), st')) : st'.idPools = st.idPools := by
+  unfold storeObject at hStore; cases hStore; rfl
+
 /-- WS-UC UC2: **the index ghost after a store**: a stored ID leaves it, a new ID
 is consed onto it. -/
 theorem storeObject_objectIndex {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
@@ -3473,16 +3478,19 @@ structure SystemState.ghostsKept (st' st : SystemState) : Prop where
   types : st'.lifecycle.objectTypes = st.lifecycle.objectTypes
   objectsCapacity : st.objects.capacity ≤ st'.objects.capacity
   asidCapacity : st.asidTable.capacity ≤ st'.asidTable.capacity
+  /-- WS-SX SX53.1 (D87): and the id pools read as they did — only a retype
+  window's draw and an erase's return write them. -/
+  pools : st'.idPools = st.idPools := by first | rfl | assumption
 
 theorem SystemState.ghostsKept.refl (st : SystemState) : SystemState.ghostsKept st st :=
-  ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩
+  ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
 
 theorem SystemState.ghostsKept.trans {st st' st'' : SystemState}
     (h2 : SystemState.ghostsKept st'' st') (h1 : SystemState.ghostsKept st' st) :
     SystemState.ghostsKept st'' st :=
   ⟨h2.index.trans h1.index, h2.indexSet.trans h1.indexSet, h2.types.trans h1.types,
     Nat.le_trans h1.objectsCapacity h2.objectsCapacity,
-    Nat.le_trans h1.asidCapacity h2.asidCapacity⟩
+    Nat.le_trans h1.asidCapacity h2.asidCapacity, h2.pools.trans h1.pools⟩
 
 /-- Two states equal off the objects and the scheduler — or off any fields but
 the three ghosts — keep them. -/
@@ -3493,7 +3501,7 @@ theorem SystemState.ghostsKept.of_eq {st st' : SystemState} (h : st' = st) :
 theorem SystemState.ghostsKept.of_objectsOnly {st st' : SystemState}
     (h : st' = { st with objects := st'.objects })
     (hC : st.objects.capacity ≤ st'.objects.capacity) : SystemState.ghostsKept st' st :=
-  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h]; exact Nat.le_refl _⟩
+  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h]; exact Nat.le_refl _, by rw [h]⟩
 
 /-- WS-UC UC3: closes a goal that a step does not shrink a table: the table is
 kept, or written by the `RHTable` writes, each of which never shrinks it
@@ -3509,8 +3517,8 @@ macro "ghosts_kept" : tactic => `(tactic| first
   | exact SeLe4n.Model.SystemState.ghostsKept.refl _
   | assumption
   | exact SeLe4n.Model.SystemState.ghostsKept.of_eq (by assumption)
-  | (refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept)
-  | (subst_vars; refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept))
+  | (refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept)
+  | (subst_vars; refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept))
 
 /-- **A store over an object of the same kind moves no ghost**: the key is
 already indexed, and its type does not change. -/
@@ -3526,7 +3534,8 @@ theorem SystemState.ghostsKept.storeObject_sameKind {st st' : SystemState} {id :
   rw [hOld] at hIdx hSet
   rw [hKeep] at hTy
   exact ⟨by simpa using hIdx, by simpa using hSet, by simpa using hTy,
-    (storeObject_capacity_le hStore).1, (storeObject_capacity_le hStore).2⟩
+    (storeObject_capacity_le hStore).1, (storeObject_capacity_le hStore).2,
+    storeObject_idPools hStore⟩
 
 /-- **`kindPreservingWrite` without its binding-code clause**: at every key the
 store is unchanged or holds an object of the same non-`cnode` kind with the same
@@ -4111,6 +4120,8 @@ def clearReschedulePendingOnCore (st : SystemState) (c : CoreId) : SystemState :
     (st.markReschedulePendingOnCore c).objects = st.objects := rfl
 @[simp] theorem markReschedulePendingOnCore_objectIndex (st : SystemState) (c : CoreId) :
     (st.markReschedulePendingOnCore c).objectIndex = st.objectIndex := rfl
+@[simp] theorem markReschedulePendingOnCore_idPools (st : SystemState) (c : CoreId) :
+    (st.markReschedulePendingOnCore c).idPools = st.idPools := rfl
 @[simp] theorem markReschedulePendingOnCore_machine (st : SystemState) (c : CoreId) :
     (st.markReschedulePendingOnCore c).machine = st.machine := rfl
 @[simp] theorem markReschedulePendingOnCore_scheduler (st : SystemState) (c : CoreId) :
@@ -4124,6 +4135,8 @@ def clearReschedulePendingOnCore (st : SystemState) (c : CoreId) : SystemState :
     (st.clearReschedulePendingOnCore c).objects = st.objects := rfl
 @[simp] theorem clearReschedulePendingOnCore_objectIndex (st : SystemState) (c : CoreId) :
     (st.clearReschedulePendingOnCore c).objectIndex = st.objectIndex := rfl
+@[simp] theorem clearReschedulePendingOnCore_idPools (st : SystemState) (c : CoreId) :
+    (st.clearReschedulePendingOnCore c).idPools = st.idPools := rfl
 @[simp] theorem clearReschedulePendingOnCore_machine (st : SystemState) (c : CoreId) :
     (st.clearReschedulePendingOnCore c).machine = st.machine := rfl
 @[simp] theorem clearReschedulePendingOnCore_scheduler (st : SystemState) (c : CoreId) :
@@ -6891,9 +6904,77 @@ index, a carve stores past the capacity check (`retypeFromUntyped`'s
 count the table holds (`SystemState.bookkeepingAgrees.objects_size_le`), so
 with the boot sizing no insert into the object table is ever due a resize
 (`proofLayerInvariantBundle.objects_noResizeDue`). -/
-structure SystemState.bookkeepingAgrees (st : SystemState) : Prop
+structure SystemState.bookkeepingAgreesCounted (st : SystemState) : Prop
     extends toUnbounded : SystemState.bookkeepingAgreesUnbounded st where
   countBounded : st.objectIndex.length ≤ maxObjects
+
+/-- The count-bounded agreement reads no id pool. -/
+theorem SystemState.bookkeepingAgreesCounted.withIdPools {st : SystemState}
+    (h : st.bookkeepingAgreesCounted) (pools : Array ObjIdPool) :
+    ({ st with idPools := pools } : SystemState).bookkeepingAgreesCounted :=
+  ⟨⟨h.index, h.nodup, h.indexSet, h.types, h.indexSetInv, h.typesInv,
+    ⟨h.presized.objectsBootSized, h.presized.asidBootSized⟩⟩, h.countBounded⟩
+
+/-- **WS-SX SX53.1 (D87): the id pools' ranges are placed** — no two meet, and
+none holds the sentinel or an interrupt node's reserved id.  It reads the
+ranges alone, which a draw and a return keep (`drawObjIds_extent`,
+`returnObjId_extent`); the boot checks it of the configured ranges
+(`objIdRangesPlaced`). -/
+structure idPoolsPlaced (pools : Array ObjIdPool) : Prop where
+  disjoint : ∀ (k l : Nat) (p q : ObjIdPool), pools[k]? = some p → pools[l]? = some q → k ≠ l →
+    p.base + p.size ≤ q.base ∨ q.base + q.size ≤ p.base
+  clear : ∀ (k : Nat) (p : ObjIdPool), pools[k]? = some p → 0 < p.base ∧
+    ∀ x : SeLe4n.ObjId, p.base ≤ x.toNat → x.toNat < p.base + p.size →
+      isIrqNodeObjId InterruptLineSet.capacity x = false
+
+/-- Pools with the ranges of placed pools are placed. -/
+theorem idPoolsPlaced.of_extent {pools pools' : Array ObjIdPool} (h : idPoolsPlaced pools)
+    (hE : ∀ k : Nat, (pools'[k]?).map ObjIdPool.extent = (pools[k]?).map ObjIdPool.extent) :
+    idPoolsPlaced pools' := by
+  have get : ∀ (k : Nat) (p' : ObjIdPool), pools'[k]? = some p' →
+      ∃ p, pools[k]? = some p ∧ p'.base = p.base ∧ p'.size = p.size := by
+    intro k p' hp
+    have e := hE k
+    rw [hp] at e
+    cases hq : pools[k]? with
+    | none => rw [hq] at e; cases e
+    | some p =>
+      rw [hq] at e
+      simp only [Option.map_some, Option.some.injEq, ObjIdPool.extent, Prod.mk.injEq] at e
+      exact ⟨p, rfl, e.1, e.2⟩
+  refine ⟨fun k l p' q' hp hq hkl => ?_, fun k p' hp => ?_⟩
+  · obtain ⟨p, hpOld, hb, hs⟩ := get k p' hp
+    obtain ⟨q, hqOld, hb', hs'⟩ := get l q' hq
+    rw [hb, hs, hb', hs']; exact h.disjoint k l p q hpOld hqOld hkl
+  · obtain ⟨p, hpOld, hb, hs⟩ := get k p' hp
+    rw [hb, hs]; exact h.clear k p hpOld
+
+/-- **WS-SX SX53.1 (D87): every free id is held by no object** — what lets a
+retype window take the ids it draws without checking them. -/
+def SystemState.idPoolsFresh (st : SystemState) : Prop :=
+  ∀ (k : Nat) (p : ObjIdPool), st.idPools[k]? = some p → ∀ x ∈ p.free.toList,
+    st.objects[x]? = none
+
+/-- **The pools are fresh after a step that keeps them and stores at no key
+that was empty.** -/
+theorem SystemState.idPoolsFresh.of_absent {st st' : SystemState} (h : st.idPoolsFresh)
+    (hP : st'.idPools = st.idPools)
+    (hA : ∀ x : SeLe4n.ObjId, st.objects[x]? = none → st'.objects[x]? = none) :
+    st'.idPoolsFresh := fun k p hp x hx => hA x (h k p (hP ▸ hp) x hx)
+
+/-- **WS-SX SX53.1 (D87): the bookkeeping agrees, the table is bounded, and the
+id pools are sound** — the 22nd conjunct of `proofLayerInvariantBundle`.  Every
+free id is held by no object (`poolsFresh`) and the ranges are placed
+(`poolsPlaced`), so the ids a retype window draws are fresh, distinct, clear
+of the reserved ids and outside every other range.  A step that adds no
+object and keeps the pools keeps both; a window's carves store at the ids it
+draws, which the draw then takes out of the pool
+(`untypedRetypeWindow_preserves_bookkeepingAgrees`), and an erase returns the
+id it erases (`withObjectErased_preserves_bookkeepingAgrees`). -/
+structure SystemState.bookkeepingAgrees (st : SystemState) : Prop
+    extends toCounted : SystemState.bookkeepingAgreesCounted st where
+  poolsFresh : st.idPoolsFresh
+  poolsPlaced : idPoolsPlaced st.idPools
 
 /-- WS-UC UC2: the boot's empty state's bookkeeping agrees: every table is empty
 (WS-UC UC3: and the object and ASID tables are boot-sized). -/
@@ -6927,6 +7008,12 @@ theorem SystemState.bootEmpty_bookkeepingAgrees :
   countBounded := by
     have hI : (SystemState.bootEmpty ()).objectIndex = [] := default_objectIndex
     rw [hI]; exact Nat.zero_le _
+  poolsFresh _ _ hp := by
+    have : (SystemState.bootEmpty ()).idPools = #[] := rfl
+    rw [this] at hp; simp at hp
+  poolsPlaced := by
+    have : (SystemState.bootEmpty ()).idPools = #[] := rfl
+    refine ⟨fun _ _ _ _ hp _ _ => ?_, fun _ _ hp => ?_⟩ <;> rw [this] at hp <;> simp at hp
 
 /-- The boot's empty state's agreement, without the count bound: where the
 builder starts. -/
@@ -6981,11 +7068,15 @@ theorem SystemState.bookkeepingAgrees.of_frame {st st' : SystemState}
     (hT : SystemState.objectTypeMetadataConsistent st')
     (hTI : st'.lifecycle.objectTypes = st.lifecycle.objectTypes := by first | rfl | assumption)
     (hOC : st.objects.capacity ≤ st'.objects.capacity := by capacity_kept)
-    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept) :
+    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept)
+    (hPl : st'.idPools = st.idPools := by first | rfl | assumption) :
     SystemState.bookkeepingAgrees st' :=
   { toUnbounded :=
       h.toUnbounded.of_frame hI hS hP hT hTI hOC hAC
-    countBounded := hI ▸ h.countBounded }
+    countBounded := hI ▸ h.countBounded
+    poolsFresh := h.poolsFresh.of_absent hPl fun x hx => by
+      have e := hP x; rw [hx] at e; simpa using e
+    poolsPlaced := hPl ▸ h.poolsPlaced }
 
 /-- WS-UC UC2: **the stored object IDs, read from the object table** — the
 executable reading of the ghost index, in the table's slot order.  On a state
@@ -7042,25 +7133,28 @@ structure SystemState.BookkeepingKept (st' st : SystemState) : Prop where
   /-- WS-UC UC3: neither table shrinks. -/
   objectsCapacity : st.objects.capacity ≤ st'.objects.capacity
   asidCapacity : st.asidTable.capacity ≤ st'.asidTable.capacity
+  /-- WS-SX SX53.1 (D87): the id pools read as they did. -/
+  pools : st'.idPools = st.idPools := by first | rfl | assumption
 
 theorem SystemState.BookkeepingKept.refl (st : SystemState) : SystemState.BookkeepingKept st st :=
-  ⟨rfl, rfl, rfl, fun _ => rfl, Nat.le_refl _, Nat.le_refl _⟩
+  ⟨rfl, rfl, rfl, fun _ => rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
 
 theorem SystemState.BookkeepingKept.trans {st st' st'' : SystemState}
     (h2 : SystemState.BookkeepingKept st'' st') (h1 : SystemState.BookkeepingKept st' st) :
     SystemState.BookkeepingKept st'' st :=
   ⟨h2.index.trans h1.index, h2.indexSet.trans h1.indexSet, h2.types.trans h1.types,
     fun x => (h2.kinds x).trans (h1.kinds x), Nat.le_trans h1.objectsCapacity h2.objectsCapacity,
-    Nat.le_trans h1.asidCapacity h2.asidCapacity⟩
+    Nat.le_trans h1.asidCapacity h2.asidCapacity, h2.pools.trans h1.pools⟩
 
 /-- A step that writes no object and none of the ghosts moves no bookkeeping. -/
 theorem SystemState.BookkeepingKept.of_objects_eq {st st' : SystemState}
     (hO : st'.objects = st.objects) (hI : st'.objectIndex = st.objectIndex)
     (hS : st'.objectIndexSet = st.objectIndexSet)
     (hT : st'.lifecycle.objectTypes = st.lifecycle.objectTypes)
-    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept) :
+    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept)
+    (hPl : st'.idPools = st.idPools := by first | rfl | assumption) :
     SystemState.BookkeepingKept st' st :=
-  ⟨hI, hS, hT, fun x => by rw [hO], by rw [hO]; exact Nat.le_refl _, hAC⟩
+  ⟨hI, hS, hT, fun x => by rw [hO], by rw [hO]; exact Nat.le_refl _, hAC, hPl⟩
 
 /-- A step whose objects agree, through a kind-keeping reading `f`, with the old
 ones at every key — and which writes none of the ghosts — moves no bookkeeping. -/
@@ -7070,24 +7164,36 @@ theorem SystemState.BookkeepingKept.of_map {st st' : SystemState} (f : KernelObj
     (hI : st'.objectIndex = st.objectIndex) (hS : st'.objectIndexSet = st.objectIndexSet)
     (hT : st'.lifecycle.objectTypes = st.lifecycle.objectTypes)
     (hOC : st.objects.capacity ≤ st'.objects.capacity := by capacity_kept)
-    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept) :
+    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept)
+    (hPl : st'.idPools = st.idPools := by first | rfl | assumption) :
     SystemState.BookkeepingKept st' st :=
   ⟨hI, hS, hT, fun x => by
     have e := congrArg (Option.map KernelObject.objectType) (hA x)
-    simpa only [Option.map_map, Function.comp_def, hf] using e, hOC, hAC⟩
+    simpa only [Option.map_map, Function.comp_def, hf] using e, hOC, hAC, hPl⟩
 
 theorem SystemState.BookkeepingKept.of_kindPreserving {st st' : SystemState}
     (h : kindPreservingWrite st st') : SystemState.BookkeepingKept st' st :=
   ⟨h.ghosts.index, h.ghosts.indexSet, h.ghosts.types, fun x => by
     rcases h x with e | ⟨pre, post, hp, hq, ht, -⟩
     · rw [e]
-    · rw [hp, hq]; simp [ht], h.ghosts.objectsCapacity, h.ghosts.asidCapacity⟩
+    · rw [hp, hq]; simp [ht], h.ghosts.objectsCapacity, h.ghosts.asidCapacity,
+    h.ghosts.pools⟩
+
+/-- A step that moves no bookkeeping keeps every empty key empty. -/
+theorem SystemState.BookkeepingKept.absent {st st' : SystemState}
+    (k : SystemState.BookkeepingKept st' st) (x : SeLe4n.ObjId) (hx : st.objects[x]? = none) :
+    st'.objects[x]? = none := by
+  have e := k.kinds x
+  rw [hx] at e
+  cases h : st'.objects[x]? with
+  | none => rfl
+  | some _ => rw [h] at e; cases e
 
 /-- WS-UC UC2: **the bookkeeping still agrees after a step that moves none of
-it.** -/
-theorem SystemState.bookkeepingAgrees.of_kept {st st' : SystemState}
-    (h : SystemState.bookkeepingAgrees st) (k : SystemState.BookkeepingKept st' st) :
-    SystemState.bookkeepingAgrees st' :=
+it**, the count bound with it. -/
+theorem SystemState.bookkeepingAgreesCounted.of_kept {st st' : SystemState}
+    (h : SystemState.bookkeepingAgreesCounted st) (k : SystemState.BookkeepingKept st' st) :
+    SystemState.bookkeepingAgreesCounted st' :=
   have hP : ∀ x : SeLe4n.ObjId, (st'.objects[x]?).isSome = (st.objects[x]?).isSome := fun x => by
     rw [← Option.isSome_map (f := KernelObject.objectType), k.kinds x, Option.isSome_map]
   { index := fun id => by
@@ -7104,11 +7210,21 @@ theorem SystemState.bookkeepingAgrees.of_kept {st st' : SystemState}
       Nat.le_trans h.presized.asidBootSized k.asidCapacity⟩
     countBounded := k.index ▸ h.countBounded }
 
+/-- WS-UC UC2: **the bookkeeping still agrees after a step that moves none of
+it**; WS-SX SX53.1 (D87): the pools with it, since it keeps them and every
+empty key empty. -/
+theorem SystemState.bookkeepingAgrees.of_kept {st st' : SystemState}
+    (h : SystemState.bookkeepingAgrees st) (k : SystemState.BookkeepingKept st' st) :
+    SystemState.bookkeepingAgrees st' :=
+  { toCounted := h.toCounted.of_kept k
+    poolsFresh := h.poolsFresh.of_absent k.pools k.absent
+    poolsPlaced := k.pools ▸ h.poolsPlaced }
+
 /-- A step that writes no object and none of the ghosts keeps the agreement. -/
 theorem SystemState.bookkeepingAgrees.of_objects_ghosts {st st' : SystemState}
     (h : SystemState.bookkeepingAgrees st) (hO : st'.objects = st.objects)
     (hG : SystemState.ghostsKept st' st) : SystemState.bookkeepingAgrees st' :=
-  h.of_kept (.of_objects_eq hO hG.index hG.indexSet hG.types hG.asidCapacity)
+  h.of_kept (.of_objects_eq hO hG.index hG.indexSet hG.types hG.asidCapacity hG.pools)
 
 /-- WS-UC UC2: `storeObject` keeps the bookkeeping in agreement. -/
 theorem storeObject_preserves_bookkeepingAgreesUnbounded
@@ -7177,16 +7293,24 @@ theorem storeObject_preserves_bookkeepingAgreesUnbounded
     · exact h.typesInv
     · exact RHTable.insert_preserves_invExtK _ _ _ h.typesInv
 
+/-- **A store over a stored key keeps every empty key empty.** -/
+theorem storeObject_absent_of_some {st st' : SystemState} {id x : SeLe4n.ObjId}
+    {obj : KernelObject} (hStore : storeObject id obj st = .ok ((), st'))
+    (hObjInv : st.objects.invExt) (hSome : (st.objects[id]?).isSome)
+    (hx : st.objects[x]? = none) : st'.objects[x]? = none := by
+  have hne : x ≠ id := fun e => by rw [e] at hx; rw [hx] at hSome; cases hSome
+  rw [storeObject_objects_ne _ _ _ _ _ hne hObjInv hStore]; exact hx
+
 /-- `storeObject` keeps the bookkeeping in agreement and within its bound, for a
 store over a stored key or one with room left: a store over a stored key keeps
 the index, and a new key is one more entry. -/
-theorem storeObject_preserves_bookkeepingAgrees
+theorem storeObject_preserves_bookkeepingAgreesCounted
     (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
-    (h : SystemState.bookkeepingAgrees st)
+    (h : SystemState.bookkeepingAgreesCounted st)
     (hObjInv : st.objects.invExt)
     (hStore : storeObject id obj st = .ok ((), st'))
     (hFit : (st.objects[id]?).isSome ∨ st.objectIndex.length < maxObjects) :
-    SystemState.bookkeepingAgrees st' :=
+    SystemState.bookkeepingAgreesCounted st' :=
   { toUnbounded := storeObject_preserves_bookkeepingAgreesUnbounded st st' id obj
       h.toUnbounded hObjInv hStore
     countBounded := by
@@ -7198,14 +7322,30 @@ theorem storeObject_preserves_bookkeepingAgrees
         · exact absurd hP hS
         · rw [List.length_cons]; exact hL }
 
+/-- **A store over a stored key keeps the bookkeeping in agreement, bounded,
+and the pools sound**: it keeps the index, the pools and every empty key empty.
+A store at a new key is a retype window's carve, whose id the window then
+draws (`untypedRetypeWindow_preserves_bookkeepingAgrees`). -/
+theorem storeObject_preserves_bookkeepingAgrees
+    (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
+    (h : SystemState.bookkeepingAgrees st)
+    (hObjInv : st.objects.invExt)
+    (hStore : storeObject id obj st = .ok ((), st'))
+    (hSome : (st.objects[id]?).isSome) :
+    SystemState.bookkeepingAgrees st' :=
+  { toCounted := storeObject_preserves_bookkeepingAgreesCounted st st' id obj h.toCounted
+      hObjInv hStore (.inl hSome)
+    poolsFresh := h.poolsFresh.of_absent (storeObject_idPools hStore) fun _ hx =>
+      storeObject_absent_of_some hStore hObjInv hSome hx
+    poolsPlaced := storeObject_idPools hStore ▸ h.poolsPlaced }
+
 /-- A store over a stored key keeps the bookkeeping in agreement and bounded. -/
 theorem storeObject_preserves_bookkeepingAgrees_of_some
     {st st' : SystemState} {id : SeLe4n.ObjId} {obj old : KernelObject}
     (h : SystemState.bookkeepingAgrees st) (hObjInv : st.objects.invExt)
     (hStore : storeObject id obj st = .ok ((), st')) (hOld : st.objects[id]? = some old) :
     SystemState.bookkeepingAgrees st' :=
-  storeObject_preserves_bookkeepingAgrees st st' id obj h hObjInv hStore
-    (.inl (by rw [hOld]; rfl))
+  storeObject_preserves_bookkeepingAgrees st st' id obj h hObjInv hStore (by rw [hOld]; rfl)
 
 /-- WS-UC UC2: **a store over an object of the same kind moves no
 bookkeeping**: the key is already indexed, and its type does not change. -/
@@ -7214,7 +7354,8 @@ theorem SystemState.BookkeepingKept.storeObject_sameKind {st st' : SystemState} 
     (hOld : st.objects[id]? = some old) (hK : old.objectType = obj.objectType)
     (hObjInv : st.objects.invExt) : SystemState.BookkeepingKept st' st := by
   have hG := SystemState.ghostsKept.storeObject_sameKind hStore hOld hK
-  refine ⟨hG.index, hG.indexSet, hG.types, fun x => ?_, hG.objectsCapacity, hG.asidCapacity⟩
+  refine ⟨hG.index, hG.indexSet, hG.types, fun x => ?_, hG.objectsCapacity, hG.asidCapacity,
+    hG.pools⟩
   unfold storeObject at hStore; cases hStore
   simp only [RHTable_getElem?_eq_get?]
   by_cases hx : (id == x) = true
@@ -7383,6 +7524,9 @@ theorem rewriteObject_objectIndex (st : SystemState) (id : SeLe4n.ObjId) (new : 
 theorem rewriteObject_objectIndexSet (st : SystemState) (id : SeLe4n.ObjId)
     (new : KernelObject) (h : st.rewriteAdmissible id new) :
     (st.rewriteObject id new h).objectIndexSet = st.objectIndexSet := rfl
+theorem rewriteObject_idPools (st : SystemState) (id : SeLe4n.ObjId)
+    (new : KernelObject) (h : st.rewriteAdmissible id new) :
+    (st.rewriteObject id new h).idPools = st.idPools := rfl
 
 theorem rewriteObject_asidTable (st : SystemState) (id : SeLe4n.ObjId) (new : KernelObject)
     (h : st.rewriteAdmissible id new) :
@@ -7537,7 +7681,7 @@ theorem rewriteObject_bookkeepingKept (st : SystemState)
       rw [rewriteObject_objects_self st id new ⟨old, hOld, hTy, hN⟩ hInv, hOld]
       simp [hTy]
     · rw [rewriteObject_objects_ne st id k new h hEq hInv],
-    RHTable.capacity_le_insert _ _ _, Nat.le_refl _⟩
+    RHTable.capacity_le_insert _ _ _, Nat.le_refl _, rfl⟩
 
 /-- WS-UC UC2: a rewrite keeps the bookkeeping in agreement: it writes one stored
 key with an object of the same kind, so the stored IDs and their types are
@@ -8150,6 +8294,9 @@ theorem updateTcb_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId) (f : TC
 theorem updateTcb_objectIndexSet (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
     (st.updateTcb tid f).objectIndexSet = st.objectIndexSet := by
   unfold updateTcb; split <;> rfl
+theorem updateTcb_idPools (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
+    (st.updateTcb tid f).idPools = st.idPools := by
+  unfold updateTcb; split <;> rfl
 
 theorem updateTcb_asidTable (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
     (st.updateTcb tid f).asidTable = st.asidTable := by
@@ -8365,6 +8512,10 @@ theorem updateSchedContext_objectIndex (st : SystemState) (scId : SeLe4n.SchedCo
 theorem updateSchedContext_objectIndexSet (st : SystemState) (scId : SeLe4n.SchedContextId)
     (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) :
     (st.updateSchedContext scId f).objectIndexSet = st.objectIndexSet := by
+  unfold updateSchedContext; split <;> rfl
+theorem updateSchedContext_idPools (st : SystemState) (scId : SeLe4n.SchedContextId)
+    (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) :
+    (st.updateSchedContext scId f).idPools = st.idPools := by
   unfold updateSchedContext; split <;> rfl
 
 theorem updateSchedContext_asidTable (st : SystemState) (scId : SeLe4n.SchedContextId)

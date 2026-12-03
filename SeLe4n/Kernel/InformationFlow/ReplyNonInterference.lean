@@ -165,6 +165,59 @@ theorem endpointReplyOnCore_objectIndex {replier target : SeLe4n.ThreadId}
               _ stC target rid (wakeThread_preserves_objects_invExt st' target c hInv') hTW hCW hR
             exact hUnlink _ _ hCC hTC
     · exact ⟨hIdx, hSet⟩
+theorem endpointReplyOnCore_idPools {replier target : SeLe4n.ThreadId}
+    {msg : IpcMessage} {c : CoreId} {st : SystemState}
+    (hObjInv : st.objects.invExt) (hIdx : objectIndexSetComplete st)
+    (hSet : st.objectIndexSet.table.invExt) :
+    objectIndexSetComplete (endpointReplyOnCore replier target msg c st).1 ∧
+      (endpointReplyOnCore replier target msg c st).1.objectIndexSet.table.invExt := by
+  have hUnlink : ∀ (s : SystemState) (s? : Option SeLe4n.ThreadId), objectIndexSetComplete s →
+      s.objectIndexSet.table.invExt →
+      objectIndexSetComplete (s.unlinkReplyWaiterOpt target s?) ∧
+        (s.unlinkReplyWaiterOpt target s?).objectIndexSet.table.invExt := by
+    intro s s? hC hT
+    refine ⟨fun oid hoid => ?_, by rw [SystemState.unlinkReplyWaiterOpt_objectIndexSet]; exact hT⟩
+    rw [SystemState.unlinkReplyWaiterOpt_objectIndexSet]
+    exact hC oid fun h => hoid
+      ((SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks s target s?).get_none_iff.mpr h)
+  unfold endpointReplyOnCore
+  split
+  · exact ⟨hIdx, hSet⟩
+  cases hLk : lookupTcb st target with
+  | none => exact ⟨hIdx, hSet⟩
+  | some tcb =>
+    dsimp only
+    split
+    · cases hS : storeTcbIpcStateAndMessage_fromTcb st target tcb .ready (some msg) with
+      | error e => exact ⟨hIdx, hSet⟩
+      | ok st' =>
+        dsimp only
+        have hStore' : storeTcbIpcStateAndMessage st target .ready (some msg) = .ok st' := by
+          rw [← storeTcbIpcStateAndMessage_fromTcb_eq hLk]; exact hS
+        have hInv' : st'.objects.invExt := storeTcbIpcStateAndMessage_preserves_objects_invExt
+          st st' target .ready (some msg) hObjInv hStore'
+        obtain ⟨tr, hGet, hReady⟩ := storeTcbIpcStateAndMessage_getTcb?_ipcState st st'
+          target .ready (some msg) hObjInv hStore'
+        have hC' : objectIndexSetComplete st' :=
+          storeTcbIpcStateAndMessage_preserves_objectIndexSetComplete st st' target .ready
+            (some msg) hObjInv hSet hIdx hStore'
+        have hCW := wakeThread_preserves_objectIndexSetComplete_of_ready st' target c tr hGet
+          hReady hInv' hC'
+        have hTW := wakeThread_preserves_objectIndexSet_invExt st' target c
+          (storeTcbIpcStateAndMessage_preserves_objectIndexSet_invExt st st' target _ _ hSet hStore')
+        cases hRO : tcb.replyObject with
+        | none => exact hUnlink _ _ hCW hTW
+        | some rid =>
+          dsimp only
+          cases hR : removeCallerReplyFrame target rid (wakeThread st' target c).1 with
+          | error e => exact ⟨hIdx, hSet⟩
+          | ok p =>
+            obtain ⟨⟨⟩, stC⟩ := p
+            dsimp only
+            obtain ⟨hCC, hTC⟩ := removeCallerReplyFrame_preserves_objectIndexSetComplete_and_invExt
+              _ stC target rid (wakeThread_preserves_objects_invExt st' target c hInv') hTW hCW hR
+            exact hUnlink _ _ hCC hTC
+    · exact ⟨hIdx, hSet⟩
 
 /-- **The thread holding a context a reply frame heads** carries the context's
 label under equal binding labels, so it is hidden with the context. -/

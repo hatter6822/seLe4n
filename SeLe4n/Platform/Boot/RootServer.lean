@@ -1538,6 +1538,8 @@ theorem createObject_objects_ne_none (ist : IntermediateState) (id : SeLe4n.ObjI
 
 @[simp] theorem recordBootPhysicalWrites_objectIndex (ist : IntermediateState) (ws : List PhysicalWrite) :
     (recordBootPhysicalWrites ist ws).state.objectIndex = ist.state.objectIndex := rfl
+@[simp] theorem recordBootPhysicalWrites_idPools (ist : IntermediateState) (ws : List PhysicalWrite) :
+    (recordBootPhysicalWrites ist ws).state.idPools = ist.state.idPools := rfl
 
 /-- **The installs add one index entry per id absent before them.** -/
 theorem createEntries_objectIndex_length_le (objs : List ObjectEntry) (ist : IntermediateState) :
@@ -1627,7 +1629,7 @@ theorem proofLayerInvariantBundle_drainBootPhysicalWrites (ist : IntermediateSta
          crossSubsystemInvariant_clearPhysicalWrites bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := ist.state) rfl bNtfn),
          bPending, bPerCoreTlb, bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield,
-         bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩, bNtfnLinks⟩
+         bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
 
 /-- An object the stage neither adds nor rewrites — no thread, CNode or
     address space — is where it was. -/

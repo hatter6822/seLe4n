@@ -993,6 +993,9 @@ theorem recordSendCap_objectsAgreeOffRunLinks (st : SystemState) (tid : SeLe4n.T
 @[simp] theorem recordSendCap_objectIndexSet (st : SystemState) (tid : SeLe4n.ThreadId)
     (badge : Option SeLe4n.Badge) (grant grantReply : Bool) :
     (recordSendCap st tid badge grant grantReply).objectIndexSet = st.objectIndexSet := rfl
+@[simp] theorem recordSendCap_idPools (st : SystemState) (tid : SeLe4n.ThreadId)
+    (badge : Option SeLe4n.Badge) (grant grantReply : Bool) :
+    (recordSendCap st tid badge grant grantReply).idPools = st.idPools := rfl
 @[simp] theorem recordSendCap_asidTable (st : SystemState) (tid : SeLe4n.ThreadId)
     (badge : Option SeLe4n.Badge) (grant grantReply : Bool) :
     (recordSendCap st tid badge grant grantReply).asidTable = st.asidTable := rfl
@@ -9746,7 +9749,7 @@ theorem returnDonatedSchedContext_kindPreservingWrite
     storeObject_kindPreservingWrite hInv3 hS4 hPre4 rfl (by simp [KernelObject.objectType])
   -- The reschedule-flag write that closes the chain touches no object.
   have hLast : kindPreservingWrite s4 st' :=
-    kindPreservingWrite.of_objects_eq (by rw [hEq]) (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩)
+    kindPreservingWrite.of_objects_eq (by rw [hEq]) (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)
   exact ((((hW1.trans hW2).trans hW3).trans hW4).trans hLast)
 
 /-- **The held pop moves only objects of the kinds the donation return writes**
@@ -10670,6 +10673,9 @@ theorem removeRunnable_onlyObjectsSchedulerDiffer (st : SystemState) (tid : SeLe
 @[simp] theorem removeRunnable_objectIndexSet (st : SystemState) (tid : SeLe4n.ThreadId) :
     (removeRunnable st tid).objectIndexSet = st.objectIndexSet :=
   (congrArg SystemState.objectIndexSet (removeRunnable_onlyObjectsSchedulerDiffer st tid) :)
+@[simp] theorem removeRunnable_idPools (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (removeRunnable st tid).idPools = st.idPools :=
+  (congrArg SystemState.idPools (removeRunnable_onlyObjectsSchedulerDiffer st tid) :)
 @[simp] theorem removeRunnable_asidTable (st : SystemState) (tid : SeLe4n.ThreadId) :
     (removeRunnable st tid).asidTable = st.asidTable :=
   (congrArg SystemState.asidTable (removeRunnable_onlyObjectsSchedulerDiffer st tid) :)
@@ -10727,6 +10733,9 @@ theorem ensureRunnable_onlyObjectsSchedulerDiffer (st : SystemState) (tid : SeLe
 @[simp] theorem ensureRunnable_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId) :
     (ensureRunnable st tid).objectIndex = st.objectIndex :=
   (congrArg SystemState.objectIndex (ensureRunnable_onlyObjectsSchedulerDiffer st tid) :)
+@[simp] theorem ensureRunnable_idPools (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (ensureRunnable st tid).idPools = st.idPools :=
+  (congrArg SystemState.idPools (ensureRunnable_onlyObjectsSchedulerDiffer st tid) :)
 @[simp] theorem ensureRunnable_asidTable (st : SystemState) (tid : SeLe4n.ThreadId) :
     (ensureRunnable st tid).asidTable = st.asidTable :=
   (congrArg SystemState.asidTable (ensureRunnable_onlyObjectsSchedulerDiffer st tid) :)

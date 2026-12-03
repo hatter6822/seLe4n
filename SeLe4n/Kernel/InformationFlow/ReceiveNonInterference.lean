@@ -857,6 +857,29 @@ theorem schedContextReturnPerform_objectIndexSet (st : SystemState) (vS : SeLe4n
       · show (SystemState.updateTcb _ _ _).objectIndexSet = _
         rw [SystemState.updateTcb_objectIndexSet]; rfl
       · rw [SystemState.updateTcb_objectIndexSet]; rfl
+theorem schedContextReturnPerform_idPools (st : SystemState) (vS : SeLe4n.ValidObjId) (t : SeLe4n.ThreadId) :
+    (schedContextReturnPerform st vS t).idPools = st.idPools := by
+  have hR : ∀ s : SystemState, (SchedContextOps.purgeReplenishment s
+      (SeLe4n.SchedContextId.ofObjId vS.val)).idPools = s.idPools := by
+    intro s
+    unfold SchedContextOps.purgeReplenishment SystemState.releaseRemoveAnywhere
+    split
+    · rename_i d _
+      have hF := (SystemState.releaseRemoveOn_releaseOnlyWrite s d (SeLe4n.SchedContextId.ofObjId vS.val)).fields
+      rw [hF]
+    · rfl
+  unfold schedContextReturnPerform
+  rw [hR]
+  unfold schedContextReturnLinks
+  split
+  · rfl
+  · split
+    · rfl
+    · rw [markKeyChangeFor_idPools, markCandidacyGainFor_idPools]
+      split
+      · show (SystemState.updateTcb _ _ _).idPools = _
+        rw [SystemState.updateTcb_idPools]; rfl
+      · rw [SystemState.updateTcb_idPools]; rfl
 
 /-- The receive's return keeps the object index. -/
 theorem receiveReturnSchedContext_objectIndexSet (blocks : Bool) (st : SystemState)
@@ -864,6 +887,11 @@ theorem receiveReturnSchedContext_objectIndexSet (blocks : Bool) (st : SystemSta
     (receiveReturnSchedContext blocks st tid).objectIndexSet = st.objectIndexSet :=
   receiveReturnSchedContext_induct (fun a b => b.objectIndexSet = a.objectIndexSet) blocks st tid
     rfl (fun vS _ _ _ => schedContextReturnPerform_objectIndexSet st vS tid)
+theorem receiveReturnSchedContext_idPools (blocks : Bool) (st : SystemState)
+    (tid : SeLe4n.ThreadId) :
+    (receiveReturnSchedContext blocks st tid).idPools = st.idPools :=
+  receiveReturnSchedContext_induct (fun a b => b.idPools = a.idPools) blocks st tid
+    rfl (fun vS _ _ _ => schedContextReturnPerform_idPools st vS tid)
 
 /-- The receive's return keeps the object index complete: every slot it writes
 held an object before. -/

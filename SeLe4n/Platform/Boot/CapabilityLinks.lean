@@ -504,6 +504,36 @@ the sentinel (`bootIdTaken`), the lowest on top. -/
 def bootIdPools (ranges : List (Nat × Nat)) (st : SystemState) : Array ObjIdPool :=
   bootIdPoolsInto st ranges #[]
 
+theorem bootIdPoolsInto_eq (st : SystemState) :
+    ∀ (rs : List (Nat × Nat)) (acc : Array ObjIdPool),
+      bootIdPoolsInto st rs acc = acc ++ (rs.map (bootIdPool st)).toArray
+  | [], acc => by simp [bootIdPoolsInto]
+  | r :: rs, acc => by
+    rw [bootIdPoolsInto, bootIdPoolsInto_eq st rs]
+    apply Array.toList_inj.mp
+    simp
+
+/-- **The boot's pool at position `k` is the pool of the `k`-th range.** -/
+theorem bootIdPools_getElem? (ranges : List (Nat × Nat)) (st : SystemState) (k : Nat) :
+    (bootIdPools ranges st)[k]? = (ranges[k]?).map (bootIdPool st) := by
+  rw [bootIdPools, bootIdPoolsInto_eq]; simp
+
+/-- **A boot pool's free id is held by no object of the state it was built
+from** (`bootIdTaken`). -/
+theorem mem_bootIdPool_free {st : SystemState} {r : Nat × Nat} {x : SeLe4n.ObjId}
+    (h : x ∈ (bootIdPool st r).free.toList) : st.objects[x]? = none := by
+  have h' : x ∈ (bootFreeIdsInto st r.1 r.2 (Array.mkEmpty r.2)).toList := h
+  have hm : x ∈ ObjIdPool.rangeFreeIds r.1 r.2 (bootIdTaken st) := by
+    rw [bootFreeIdsInto_eq, Array.mkEmpty_eq] at h'; simpa using h'
+  have hT : bootIdTaken st x = false := by
+    simp only [ObjIdPool.rangeFreeIds, List.mem_filter] at hm; simpa using hm.2
+  simp only [bootIdTaken, Bool.or_eq_false_iff] at hT
+  obtain ⟨⟨⟨hO, -⟩, -⟩, -⟩ := hT
+  unfold SystemState.getObject? at hO
+  cases hx : st.objects[x]? with
+  | none => rfl
+  | some _ => rw [hx] at hO; cases hO
+
 /-- **WS-ZA ZA5.4**: the boot stage that links the configuration's
 capabilities (`bootCapabilitySlots`) into the derivation tree, its four
 structural witnesses carried through the link writes; and (WS-SX SX53.1, D87)
@@ -532,6 +562,54 @@ theorem linkBootCapabilities_state (config : PlatformConfig) (ist : Intermediate
     (linkBootCapabilities config ist).state =
       { linkBootSlots ist.state (bootLinkOrder config ist.state) with
         idPools := bootIdPools config.objIdRanges ist.state } := rfl
+
+/-- **WS-SX SX53.1 (D87): the boot's pools are sound** on placed ranges
+(`objIdRangesPlaced`): every free id is one no boot object holds
+(`bootIdTaken`), which the links keep, and the ranges meet neither each other,
+the sentinel nor an interrupt node's id. -/
+theorem linkBootCapabilities_idPoolsSound (config : PlatformConfig) (ist : IntermediateState)
+    (hPl : objIdRangesPlaced config = true) :
+    (linkBootCapabilities config ist).state.idPoolsFresh ∧
+      idPoolsPlaced (linkBootCapabilities config ist).state.idPools := by
+  rw [linkBootCapabilities_state]
+  have hReach := linkBootSlots_reach ist.state (bootLinkOrder config ist.state)
+  unfold objIdRangesPlaced at hPl
+  simp only [Bool.and_eq_true, List.all_eq_true] at hPl
+  obtain ⟨⟨⟨hDisj, -⟩, hAll⟩, -⟩ := hPl
+  have get : ∀ (k : Nat) (p : ObjIdPool),
+      (bootIdPools config.objIdRanges ist.state)[k]? = some p →
+        ∃ r, config.objIdRanges[k]? = some r ∧ p = bootIdPool ist.state r := by
+    intro k p hp
+    rw [bootIdPools_getElem?] at hp
+    cases hr : config.objIdRanges[k]? with
+    | none => rw [hr] at hp; cases hp
+    | some r =>
+      rw [hr] at hp
+      simp only [Option.map_some, Option.some.injEq] at hp
+      exact ⟨r, rfl, hp.symm⟩
+  refine ⟨fun k p hp x hx => ?_, ⟨fun k l p q hp hq hkl => ?_, fun k p hp => ?_⟩⟩
+  · obtain ⟨r, -, rfl⟩ := get k p hp
+    have hA := mem_bootIdPool_free hx
+    have e := (hReach.agree ist.hAllTables.objects.1).objectType x
+    rw [hA] at e
+    show (linkBootSlots ist.state (bootLinkOrder config ist.state)).objects[x]? = none
+    cases hc : (linkBootSlots ist.state (bootLinkOrder config ist.state)).objects[x]? with
+    | none => rfl
+    | some _ => rw [hc] at e; cases e
+  · obtain ⟨r, hr, rfl⟩ := get k p hp
+    obtain ⟨r', hr', rfl⟩ := get l q hq
+    exact extentsPairwiseDisjoint_getElem? hDisj hr hr' hkl
+  · obtain ⟨r, hr, rfl⟩ := get k p hp
+    have h := hAll r (List.mem_of_getElem? hr)
+    simp only [decide_eq_true_eq] at h
+    obtain ⟨⟨⟨⟨h0, -⟩, hIrq⟩, -⟩, -⟩ := h
+    have hIrq' := (extentsDisjoint_iff _ _).mp hIrq
+    refine ⟨h0, fun x h1 h2 => ?_⟩
+    simp only [isIrqNodeObjId, Bool.and_eq_false_iff, decide_eq_false_iff_not, Nat.not_le,
+      Nat.not_lt]
+    show _ ∨ _
+    simp only [bootIdPool, ObjIdPool.ofRangeWith] at h1 h2
+    omega
 
 
 

@@ -591,6 +591,9 @@ variable (st : SystemState) (w s : ThreadId)
 @[simp] theorem linkReplyWaiter_objectIndexSet :
     (st.linkReplyWaiter w s).objectIndexSet = st.objectIndexSet :=
   (congrArg SystemState.objectIndexSet (linkReplyWaiter_eq_objects st w s) :)
+@[simp] theorem linkReplyWaiter_idPools :
+    (st.linkReplyWaiter w s).idPools = st.idPools :=
+  (congrArg SystemState.idPools (linkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem unlinkReplyWaiter_scheduler : (st.unlinkReplyWaiter w s).scheduler = st.scheduler :=
   (congrArg SystemState.scheduler (unlinkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem unlinkReplyWaiter_machine : (st.unlinkReplyWaiter w s).machine = st.machine :=
@@ -606,6 +609,9 @@ variable (st : SystemState) (w s : ThreadId)
 @[simp] theorem unlinkReplyWaiter_objectIndexSet :
     (st.unlinkReplyWaiter w s).objectIndexSet = st.objectIndexSet :=
   (congrArg SystemState.objectIndexSet (unlinkReplyWaiter_eq_objects st w s) :)
+@[simp] theorem unlinkReplyWaiter_idPools :
+    (st.unlinkReplyWaiter w s).idPools = st.idPools :=
+  (congrArg SystemState.idPools (unlinkReplyWaiter_eq_objects st w s) :)
 
 @[simp] theorem unlinkReplyWaiter_asidTable :
     (st.unlinkReplyWaiter w s).asidTable = st.asidTable :=
@@ -686,6 +692,9 @@ theorem unlinkReplyWaiterOpt_eq_objects :
 
 @[simp] theorem unlinkReplyWaiterOpt_objectIndexSet :
     (st.unlinkReplyWaiterOpt w s?).objectIndexSet = st.objectIndexSet := by
+  rw [unlinkReplyWaiterOpt_eq_objects]
+@[simp] theorem unlinkReplyWaiterOpt_idPools :
+    (st.unlinkReplyWaiterOpt w s?).idPools = st.idPools := by
   rw [unlinkReplyWaiterOpt_eq_objects]
 @[simp] theorem unlinkReplyWaiterOpt_asidTable :
     (st.unlinkReplyWaiterOpt w s?).asidTable = st.asidTable := by

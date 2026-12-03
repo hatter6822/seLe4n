@@ -92,6 +92,9 @@ theorem settleReturnedContext_releaseOnlyWrite (st : SystemState)
 @[simp] theorem settleReturnedContext_objectIndexSet (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) :
     (settleReturnedContext st c s).objectIndexSet = st.objectIndexSet :=
   (settleReturnedContext_releaseOnlyWrite st c s).ghostsKept.indexSet
+@[simp] theorem settleReturnedContext_idPools (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) :
+    (settleReturnedContext st c s).idPools = st.idPools :=
+  (settleReturnedContext_releaseOnlyWrite st c s).ghostsKept.pools
 /-- WS-UC UC3: the settle shrinks no object table. -/
 @[simp] theorem le_settleReturnedContext_objects_capacity {n : Nat} (st : SystemState)
     (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) (h : n ≤ st.objects.capacity) :
