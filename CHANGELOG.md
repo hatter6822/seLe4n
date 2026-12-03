@@ -68,7 +68,8 @@ transition and no ABI word changes.
   two authority lemmas (the security census's authority group).
 - **Compiled-reach pins.** The four tactic constants of the new readiness
   lemmas' default arguments are pinned as unreached, like the other `_auto_`
-  constants.
+  constants, and as survivors of the linked image on both boards
+  (`kernel_image_survivors.json`).
 - **Gates.** Tier 3 anchors the premise, the stage's conjunct, the chain's
   field, the bundles' derivation and the entry carries, and checks that the
   retired chain lemma is gone. The store-reader hygiene baseline is
