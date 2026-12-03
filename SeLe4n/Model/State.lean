@@ -1365,8 +1365,8 @@ structure SystemState where
       WS-UC UC2: a ghost.  The compiled kernel stores none of it; it agrees
       with the object table on every reachable state
       (`SystemState.bookkeepingAgrees`: its members are exactly the stored
-      IDs, each once), so the capacity check reads `objects.size` and every
-      walk the kernel makes walks the object table. -/
+      IDs, each once), so its length is `objects.size` and every walk the
+      kernel makes walks the object table. -/
   objectIndexGhost : SeLe4n.Erased (List SeLe4n.ObjId)
   /-- WS-G2/F-P10: the index as a hash set, as ghost state
       (`SystemState.objectIndexSet`, WS-UC UC2).  It agrees with the object
@@ -2609,27 +2609,28 @@ theorem RefusalCarrying.ofCheckedThen_eq (admitted : Bool)
 -- S4-A/S4-B: Object capacity bounds
 -- ============================================================================
 
-/-- S4-A: Advisory maximum object count for RPi5 platform (65536).
-    S4-B: Enforced by `retypeFromUntyped` — new allocations are rejected
-    when the object index reaches this capacity. -/
+/-- S4-A: the object table's capacity (65536 objects).  WS-SX SX53.1 part 3
+    (D87): no global check enforces it; the objects and the free ids of the
+    labels' ranges together fit it (`SystemState.idPoolsCounted`), which the
+    boot establishes from the placed ranges and every window keeps, since a
+    window refuses a range short of free ids and stores an object for each
+    id it draws. -/
 def maxObjects : Nat := 65536
 
-/-- S4-A: the object count is bounded by `maxObjects`.  After S4-B
-    enforcement this holds for any reachable state (it holds at boot, and
-    `storeObject` is the only path that adds an object).  WS-UC UC2: stated
-    over the object table, the count the capacity check reads; the ghost index
+/-- S4-A: the object count is bounded by `maxObjects`.  It holds for any
+    reachable state.  WS-UC UC2: stated over the object table; the ghost index
     has the same length on every reachable state
     (`SystemState.bookkeepingAgreesUnbounded.objectIndex_length`), and the
-    invariant bundle bounds that length (`SystemState.bookkeepingAgrees`'s
-    `countBounded`), so every live state is bounded
-    (`proofLayerInvariantBundle.objectCountBounded`). -/
+    invariant bundle bounds that length by the counting argument
+    (`SystemState.bookkeepingAgrees.countBounded`), so every live state is
+    bounded (`proofLayerInvariantBundle.objectCountBounded`). -/
 def objectCountBounded (st : SystemState) : Prop :=
   st.objects.size ≤ maxObjects
 
 /-- S4-B: Invariant alias — the object count does not exceed `maxObjects`.
     This is definitionally equal to `objectCountBounded` but named per the
-    workstream plan (U-M12) for traceability. Enforced at the allocation
-    boundary (`retypeFromUntyped`) rather than in `storeObject`. -/
+    workstream plan (U-M12) for traceability. It follows from the id pools'
+    count (`SystemState.idPoolsCounted`), not from a check in `storeObject`. -/
 abbrev objectCount_le_maxObjects := objectCountBounded
 
 /-- WS-UC UC3: **the object and ASID tables are at least boot-sized.**  The boot
@@ -2648,9 +2649,10 @@ theorem SystemState.bootEmpty_tablesPresized : (SystemState.bootEmpty ()).tables
 
 /-- WS-UC UC3: **an object-table insert on a boot-sized table holding at most
 `maxObjects` objects does not resize**: it is the in-place probe and write
-`insertNoResize`.  At the carve's boundary — 65535 objects, the most the
-capacity check (`objects.size ≥ maxObjects`) lets a carve insert into — the
-load check reads `4 · 65535 < 3 · 131072`. -/
+`insertNoResize`.  At the carve's boundary — 65535 objects, the most a
+store whose objects and free ids fit the table (`SystemState.idPoolsCounted`)
+holds when a carve inserts into it — the load check reads
+`4 · 65535 < 3 · 131072`. -/
 theorem SystemState.objects_insert_eq_insertNoResize {st : SystemState}
     (hP : st.tablesPresized) (hS : st.objects.size ≤ maxObjects) (k : SeLe4n.ObjId)
     (v : KernelObject) : st.objects.insert k v = st.objects.insertNoResize k v :=
@@ -2709,27 +2711,28 @@ plus an insert over the stored CNode's — and that table is retired (see
 `LifecycleMetadata`): a CNode store is `O(1)` in the CNode's slot count now,
 which is what a capability insert, delete, mutate, or revoke should cost.
 
-S4-B/U2-L: Capacity enforcement is performed at the allocation boundary
-(`retypeFromUntyped` in Lifecycle/Operations.lean), not here. The
+S4-B/U2-L: no capacity check is made here.  The
 `objectCount_le_maxObjects` invariant (alias for `objectCountBounded`,
-defined above) is preserved by allocation-time checking, and `storeObject`
+defined above) follows from the id pools' count
+(`SystemState.idPoolsCounted`, WS-SX SX53.1 part 3): an object is added only
+at an id a retype window draws from its label's range, and `storeObject`
 remains infallible for internal use by IPC, scheduler, and capability
 operations.
 
 V5-K (L-FND-1): **Design rationale for infallibility.** `storeObject` always
 returns `.ok` — it never fails. This is intentional: the object store is an
-in-memory map (`RHTable`) with unbounded capacity at the model level. Capacity
-enforcement is deferred to `retypeFromUntyped`, which checks
-`objectCountBounded` before creating new objects. Internal mutations (IPC,
+in-memory map (`RHTable`) with unbounded capacity at the model level. New
+objects take ids a retype window draws from its label's range, which it
+refuses when the range is short of free ids. Internal mutations (IPC,
 scheduler, capability operations) overwrite existing keys and do not grow the
 index. This split keeps the common-path kernel operations (`endpointSend`,
 `schedule`, etc.) free of error-handling overhead while concentrating capacity
 policy at the allocation boundary.
 
 **U2-L callsite audit** (v0.21.1):
-- **Allocation-guarded** (capacity checked by `retypeFromUntyped`):
-  `untypedRetypeObject` — the carve goes through retype authority + untyped
-  capacity validation before reaching `storeObject`.
+- **Allocation-guarded** (ids drawn from the label's range):
+  `untypedRetypeWindow` — the window checks retype authority, the untyped's
+  region and the range's free ids before any carve reaches `storeObject`.
 - **In-place mutation** (no new ObjId, just updating an existing object):
   `vspaceMapPage`/`vspaceUnmapPage` (VSpaceRoot update), `cspaceInsertSlot`/
   `cspaceDeleteSlot`/`cspaceRevokeSlot` (CNode update), `endpointSend`/
@@ -3028,73 +3031,12 @@ theorem storeObject_objects_size_le
   unfold storeObject at hStore; cases hStore
   exact RHTable.size_insert_le _ _ _ hObjInv.1
 
-/-- AC3-E / F-03: Capacity-checked variant of `storeObject`. Rejects new object
-    insertions that would exceed `maxObjects`. Updates to existing objects are
-    always allowed (they don't grow the store).  WS-UC UC2: it reads the object
-    table, as the retype's capacity check does.
-
-    Use this in new code paths that are not covered by the `retypeFromUntyped`
-    capacity gate. Use `storeObject` only in proof-layer code where
-    `objectCountBounded` is an established precondition. -/
-def storeObjectChecked (id : SeLe4n.ObjId) (obj : KernelObject) : Kernel Unit :=
-  fun st =>
-    if st.objects.size ≥ maxObjects && storeIsFresh st id then
-      .error .objectStoreCapacityExceeded
-    else
-      storeObject id obj st
-
-/-- AC3-E: `storeObjectChecked` preserves `objectCountBounded` on success. -/
-theorem storeObjectChecked_preserves_objectCountBounded
-    (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
-    (hObjInv : st.objects.invExt)
-    (hBound : objectCountBounded st)
-    (hStore : storeObjectChecked id obj st = .ok ((), st')) :
-    objectCountBounded st' := by
-  unfold storeObjectChecked at hStore
-  unfold objectCountBounded at hBound ⊢
-  cases hO : st.objects[id]? with
-  | some w =>
-    rw [if_neg (by simp [storeIsFresh, hO])] at hStore
-    unfold storeObject at hStore; cases hStore
-    have := RHTable.size_insert_le_of_get? st.objects id obj w hObjInv
-      (by rw [← RHTable_getElem?_eq_get?]; exact hO)
-    exact Nat.le_trans this hBound
-  | none =>
-    by_cases hLt : st.objects.size < maxObjects
-    · rw [if_neg (by simp [storeIsFresh, hO]; omega)] at hStore
-      have := storeObject_objects_size_le st st' id obj hObjInv hStore
-      omega
-    · rw [if_pos (by simp [storeIsFresh, hO]; omega)] at hStore; cases hStore
-
-/-- AC3-E: `storeObjectChecked` delegates to `storeObject` when the object
-    already exists in the store (in-place update). This covers the common case
-    for IPC, scheduler, and capability operations that overwrite existing objects. -/
-theorem storeObjectChecked_existing_eq_storeObject
-    (st : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
-    (hExists : (st.objects[id]?).isSome = true) :
-    storeObjectChecked id obj st = storeObject id obj st := by
-  unfold storeObjectChecked
-  have : (st.objects[id]?).isNone = false := by
-    cases h : st.objects[id]? <;> simp_all
-  rw [if_neg (by simp [storeIsFresh, this])]
-
-/-- AC3-E: `storeObjectChecked` delegates to `storeObject` when the store has
-    capacity headroom (strictly less than `maxObjects`). This covers the case
-    for new object insertions within the capacity bound. -/
-theorem storeObjectChecked_headroom_eq_storeObject
-    (st : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
-    (hHeadroom : st.objects.size < maxObjects) :
-    storeObjectChecked id obj st = storeObject id obj st := by
-  unfold storeObjectChecked
-  rw [if_neg (by simp only [Bool.and_eq_true, decide_eq_true_eq]; omega)]
-
 -- ============================================================================
 -- WS-AL AL6 (cascades AK7-F): storeObject kind-guard wrapper.
 --
--- The existing `storeObjectChecked` above is a capacity-only variant;
--- it does not prevent a caller from overwriting a TCB stored at ObjId X
--- with a SchedContext (or any other variant). AL6 adds a parallel
--- `storeObjectKindChecked` wrapper that additionally rejects any write
+-- A bare `storeObject` does not prevent a caller from overwriting a TCB
+-- stored at ObjId X with a SchedContext (or any other variant). AL6 adds
+-- a `storeObjectKindChecked` wrapper that rejects any write
 -- whose `KernelObject` variant disagrees with the variant already
 -- stored at the target id. Fresh allocations (`objects[id]? = none`)
 -- are accepted — the caller is assumed to hold a freshly-allocated
@@ -3193,13 +3135,10 @@ theorem storeObject_existing_preserves_objectIndex_length
     on an existing ObjId preserves `objectCountBounded`. This covers all 25+
     in-place mutation callsites (IPC, scheduler, capability, VSpace ops).
 
-    The allocation boundary is separately gated by `retypeFromUntyped`
-    (Lifecycle/Operations.lean:626) — see `retypeFromUntyped_capacity_gated`
-    in that file for the machine-checked proof. Together these two theorems
-    provide full capacity safety:
-    - In-place: `storeObject_capacity_safe_of_existing` (here)
-    - Allocation: `retypeFromUntyped_capacity_gated` (Lifecycle/Operations.lean)
-    - Boot: `default_objectCount_le_maxObjects` (above) -/
+    An object is added only by a retype window, at an id it draws from its
+    label's range (WS-SX SX53.1 part 3): the objects and the free ids together
+    fit the table (`SystemState.idPoolsCounted`), so the count stays bounded
+    (`SystemState.bookkeepingAgrees.countBounded`) with no global check. -/
 theorem storeObject_capacity_safe_of_existing
     (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject) (w : KernelObject)
     (hObjInv : st.objects.invExt)
@@ -3211,16 +3150,6 @@ theorem storeObject_capacity_safe_of_existing
   unfold storeObject at hStore; cases hStore
   exact Nat.le_trans (RHTable.size_insert_le_of_get? st.objects id obj w hObjInv
     (by rw [← RHTable_getElem?_eq_get?]; exact hExists)) hBound
-
--- AF2-A4: `storeObjectChecked` is UNUSED in operational code by design.
--- Capacity enforcement occurs at the allocation boundary in
--- `retypeFromUntyped` (Lifecycle/Operations.lean:626), not at the storage
--- layer. This function exists for potential future use by external allocation
--- paths that bypass `retypeFromUntyped`. See:
--- - `storeObject_existing_preserves_objectIndex_length` (in-place safety)
--- - `retypeFromUntyped_capacity_gated` (allocation-boundary safety)
--- - `storeObject_capacity_safe_of_existing` (composition)
--- for the machine-checked assurance that capacity is always gated.
 
 def setCurrentThread (tid : Option SeLe4n.ThreadId) : Kernel Unit :=
   fun st =>
@@ -4704,7 +4633,7 @@ theorem getObjectType?_frame {st st' : SystemState} (h : st'.objects = st.object
 --
 -- Each lemma witnesses the property that if the stored object at `id`
 -- is a specific variant, every *other* typed helper returns `none` on
--- the same id. These are the foundation for AL6's `storeObjectChecked`
+-- the same id. These are the foundation for AL6's `storeObjectKindChecked`
 -- kind-guard and its composition into `crossSubsystemInvariant`.
 -- Proofs are single-line `simp` on the helper definition + the stored-
 -- object witness (mechanical by `rfl` after unfolding).
@@ -4766,7 +4695,7 @@ theorem getTcb?_none_of_absent (st : SystemState) (tid : SeLe4n.ThreadId)
 --
 -- Each lemma witnesses the property that if the stored object at `id`
 -- is a specific variant, every *other* typed helper returns `none` on
--- the same id. These are the foundation for AL6's `storeObjectChecked`
+-- the same id. These are the foundation for AL6's `storeObjectKindChecked`
 -- kind-guard and its composition into `crossSubsystemInvariant`.
 -- Proofs are single-line `simp` on the helper definition + the stored-
 -- object witness (mechanical by `rfl` after unfolding).
@@ -6895,25 +6824,12 @@ structure SystemState.bookkeepingAgreesUnbounded (st : SystemState) : Prop where
   typesInv : st.lifecycle.objectTypes.invExtK
   presized : st.tablesPresized
 
-/-- **The bookkeeping agrees with the object table, and the table holds at most
-`maxObjects` objects** — the 22nd conjunct of `proofLayerInvariantBundle`.  The
-bound is read off the ghost index, which every step that adds no object keeps,
-so it rides on the agreement's own proofs: a store over a stored key keeps the
-index, a carve stores past the capacity check (`retypeFromUntyped`'s
-`objectStoreCapacityExceeded`), and a retire shortens it.  It is the object
-count the table holds (`SystemState.bookkeepingAgrees.objects_size_le`), so
-with the boot sizing no insert into the object table is ever due a resize
-(`proofLayerInvariantBundle.objects_noResizeDue`). -/
-structure SystemState.bookkeepingAgreesCounted (st : SystemState) : Prop
-    extends toUnbounded : SystemState.bookkeepingAgreesUnbounded st where
-  countBounded : st.objectIndex.length ≤ maxObjects
-
-/-- The count-bounded agreement reads no id pool. -/
-theorem SystemState.bookkeepingAgreesCounted.withIdPools {st : SystemState}
-    (h : st.bookkeepingAgreesCounted) (pools : Array ObjIdPool) :
-    ({ st with idPools := pools } : SystemState).bookkeepingAgreesCounted :=
-  ⟨⟨h.index, h.nodup, h.indexSet, h.types, h.indexSetInv, h.typesInv,
-    ⟨h.presized.objectsBootSized, h.presized.asidBootSized⟩⟩, h.countBounded⟩
+/-- The agreement reads no id pool. -/
+theorem SystemState.bookkeepingAgreesUnbounded.withIdPools {st : SystemState}
+    (h : st.bookkeepingAgreesUnbounded) (pools : Array ObjIdPool) :
+    ({ st with idPools := pools } : SystemState).bookkeepingAgreesUnbounded :=
+  ⟨h.index, h.nodup, h.indexSet, h.types, h.indexSetInv, h.typesInv,
+    ⟨h.presized.objectsBootSized, h.presized.asidBootSized⟩⟩
 
 /-- **WS-SX SX53.1 (D87): the id pools' ranges are placed** — no two meet, and
 none holds the sentinel or an interrupt node's reserved id.  It reads the
@@ -6962,19 +6878,32 @@ theorem SystemState.idPoolsFresh.of_absent {st st' : SystemState} (h : st.idPool
     (hA : ∀ x : SeLe4n.ObjId, st.objects[x]? = none → st'.objects[x]? = none) :
     st'.idPoolsFresh := fun k p hp x hx => hA x (h k p (hP ▸ hp) x hx)
 
-/-- **WS-SX SX53.1 (D87): the bookkeeping agrees, the table is bounded, and the
-id pools are sound** — the 22nd conjunct of `proofLayerInvariantBundle`.  Every
-free id is held by no object (`poolsFresh`) and the ranges are placed
+/-- **WS-SX SX53.1 part 3 (D87): the objects and the free ids fit the table** —
+every object stored and every id a retype can still draw, together, at most
+`maxObjects`.  It is the count a label's range is the quota of: a window adds
+an object for each id it draws, so the store never outgrows the table without
+a check of the global count. -/
+def SystemState.idPoolsCounted (st : SystemState) : Prop :=
+  st.objectIndex.length + idPoolsFreeCount st.idPools ≤ maxObjects
+
+/-- **WS-SX SX53.1 (D87): the bookkeeping agrees, and the id pools are sound
+and count the table** — the 22nd conjunct of `proofLayerInvariantBundle`.
+Every free id is held by no object (`poolsFresh`) and the ranges are placed
 (`poolsPlaced`), so the ids a retype window draws are fresh, distinct, clear
-of the reserved ids and outside every other range.  A step that adds no
-object and keeps the pools keeps both; a window's carves store at the ids it
-draws, which the draw then takes out of the pool
-(`untypedRetypeWindow_preserves_bookkeepingAgrees`), and an erase returns the
-id it erases (`withObjectErased_preserves_bookkeepingAgrees`). -/
+of the reserved ids and outside every other range.  The objects and the free
+ids together fit the table (`poolsCounted`), so the table holds at most
+`maxObjects` objects (`SystemState.bookkeepingAgrees.countBounded`) with no
+global count check: a window refuses a range short of free ids, and stores an
+object for each id it draws.  A step that adds no object and keeps the pools
+keeps all three; a window's carves store at the ids it draws, which the draw
+then takes out of the pool
+(`untypedRetypeWindowResult_preserves_bookkeepingAgrees`), and an erase returns
+the id it erases (`withObjectErased_preserves_bookkeepingAgrees`). -/
 structure SystemState.bookkeepingAgrees (st : SystemState) : Prop
-    extends toCounted : SystemState.bookkeepingAgreesCounted st where
+    extends toUnbounded : SystemState.bookkeepingAgreesUnbounded st where
   poolsFresh : st.idPoolsFresh
   poolsPlaced : idPoolsPlaced st.idPools
+  poolsCounted : st.idPoolsCounted
 
 /-- WS-UC UC2: the boot's empty state's bookkeeping agrees: every table is empty
 (WS-UC UC3: and the object and ASID tables are boot-sized). -/
@@ -7005,15 +6934,17 @@ theorem SystemState.bootEmpty_bookkeepingAgrees :
   indexSetInv := default_allTablesInvExtK.2.2.2.2
   typesInv := default_allTablesInvExtK.2.2.1
   presized := SystemState.bootEmpty_tablesPresized
-  countBounded := by
-    have hI : (SystemState.bootEmpty ()).objectIndex = [] := default_objectIndex
-    rw [hI]; exact Nat.zero_le _
   poolsFresh _ _ hp := by
     have : (SystemState.bootEmpty ()).idPools = #[] := rfl
     rw [this] at hp; simp at hp
   poolsPlaced := by
     have : (SystemState.bootEmpty ()).idPools = #[] := rfl
     refine ⟨fun _ _ _ _ hp _ _ => ?_, fun _ _ hp => ?_⟩ <;> rw [this] at hp <;> simp at hp
+  poolsCounted := by
+    have hI : (SystemState.bootEmpty ()).objectIndex = [] := default_objectIndex
+    have : (SystemState.bootEmpty ()).idPools = #[] := rfl
+    unfold SystemState.idPoolsCounted idPoolsFreeCount
+    rw [hI, this]; decide
 
 /-- The boot's empty state's agreement, without the count bound: where the
 builder starts. -/
@@ -7022,8 +6953,8 @@ theorem SystemState.bootEmpty_bookkeepingAgreesUnbounded :
   SystemState.bootEmpty_bookkeepingAgrees.toUnbounded
 
 /-- WS-UC UC2: **the index is as long as the object table is large** on a state
-whose bookkeeping agrees: what lets the capacity check and every fuel the
-specification took from the index's length read `objects.size`. -/
+whose bookkeeping agrees: what lets every fuel the specification took from
+the index's length read `objects.size`. -/
 theorem SystemState.bookkeepingAgreesUnbounded.objectIndex_length {st : SystemState}
     (h : SystemState.bookkeepingAgreesUnbounded st)
     (hK : st.objects.invExtK) : st.objectIndex.length = st.objects.size := by
@@ -7073,10 +7004,10 @@ theorem SystemState.bookkeepingAgrees.of_frame {st st' : SystemState}
     SystemState.bookkeepingAgrees st' :=
   { toUnbounded :=
       h.toUnbounded.of_frame hI hS hP hT hTI hOC hAC
-    countBounded := hI ▸ h.countBounded
     poolsFresh := h.poolsFresh.of_absent hPl fun x hx => by
       have e := hP x; rw [hx] at e; simpa using e
-    poolsPlaced := hPl ▸ h.poolsPlaced }
+    poolsPlaced := hPl ▸ h.poolsPlaced
+    poolsCounted := by unfold SystemState.idPoolsCounted; rw [hI, hPl]; exact h.poolsCounted }
 
 /-- WS-UC UC2: **the stored object IDs, read from the object table** — the
 executable reading of the ghost index, in the table's slot order.  On a state
@@ -7112,8 +7043,15 @@ theorem SystemState.bookkeepingAgreesUnbounded.objects_size_eq {st : SystemState
   rw [← SeLe4n.Model.toList_length st.objects hInv, ← (h.objectIds_perm hInv).length_eq,
     SystemState.objectIds, List.length_map]
 
+/-- **The index holds at most `maxObjects` objects**, by the counting
+argument: the objects and the free ids together fit the table
+(`SystemState.idPoolsCounted`). -/
+theorem SystemState.bookkeepingAgrees.countBounded {st : SystemState}
+    (h : SystemState.bookkeepingAgrees st) : st.objectIndex.length ≤ maxObjects :=
+  Nat.le_trans (Nat.le_add_right _ _) h.poolsCounted
+
 /-- **The object table holds at most `maxObjects` objects** on a state whose
-bookkeeping agrees and is bounded (`objectCountBounded`). -/
+bookkeeping agrees (`objectCountBounded`). -/
 theorem SystemState.bookkeepingAgrees.objects_size_le {st : SystemState}
     (h : SystemState.bookkeepingAgrees st) (hInv : st.objects.invExt) :
     st.objects.size ≤ maxObjects :=
@@ -7190,10 +7128,10 @@ theorem SystemState.BookkeepingKept.absent {st st' : SystemState}
   | some _ => rw [h] at e; cases e
 
 /-- WS-UC UC2: **the bookkeeping still agrees after a step that moves none of
-it**, the count bound with it. -/
-theorem SystemState.bookkeepingAgreesCounted.of_kept {st st' : SystemState}
-    (h : SystemState.bookkeepingAgreesCounted st) (k : SystemState.BookkeepingKept st' st) :
-    SystemState.bookkeepingAgreesCounted st' :=
+it.** -/
+theorem SystemState.bookkeepingAgreesUnbounded.of_kept {st st' : SystemState}
+    (h : SystemState.bookkeepingAgreesUnbounded st) (k : SystemState.BookkeepingKept st' st) :
+    SystemState.bookkeepingAgreesUnbounded st' :=
   have hP : ∀ x : SeLe4n.ObjId, (st'.objects[x]?).isSome = (st.objects[x]?).isSome := fun x => by
     rw [← Option.isSome_map (f := KernelObject.objectType), k.kinds x, Option.isSome_map]
   { index := fun id => by
@@ -7207,8 +7145,7 @@ theorem SystemState.bookkeepingAgreesCounted.of_kept {st st' : SystemState}
     indexSetInv := k.indexSet ▸ h.indexSetInv
     typesInv := k.types ▸ h.typesInv
     presized := ⟨Nat.le_trans h.presized.objectsBootSized k.objectsCapacity,
-      Nat.le_trans h.presized.asidBootSized k.asidCapacity⟩
-    countBounded := k.index ▸ h.countBounded }
+      Nat.le_trans h.presized.asidBootSized k.asidCapacity⟩ }
 
 /-- WS-UC UC2: **the bookkeeping still agrees after a step that moves none of
 it**; WS-SX SX53.1 (D87): the pools with it, since it keeps them and every
@@ -7216,9 +7153,10 @@ empty key empty. -/
 theorem SystemState.bookkeepingAgrees.of_kept {st st' : SystemState}
     (h : SystemState.bookkeepingAgrees st) (k : SystemState.BookkeepingKept st' st) :
     SystemState.bookkeepingAgrees st' :=
-  { toCounted := h.toCounted.of_kept k
+  { toUnbounded := h.toUnbounded.of_kept k
     poolsFresh := h.poolsFresh.of_absent k.pools k.absent
-    poolsPlaced := k.pools ▸ h.poolsPlaced }
+    poolsPlaced := k.pools ▸ h.poolsPlaced
+    poolsCounted := by unfold SystemState.idPoolsCounted; rw [k.index, k.pools]; exact h.poolsCounted }
 
 /-- A step that writes no object and none of the ghosts keeps the agreement. -/
 theorem SystemState.bookkeepingAgrees.of_objects_ghosts {st st' : SystemState}
@@ -7301,27 +7239,6 @@ theorem storeObject_absent_of_some {st st' : SystemState} {id x : SeLe4n.ObjId}
   have hne : x ≠ id := fun e => by rw [e] at hx; rw [hx] at hSome; cases hSome
   rw [storeObject_objects_ne _ _ _ _ _ hne hObjInv hStore]; exact hx
 
-/-- `storeObject` keeps the bookkeeping in agreement and within its bound, for a
-store over a stored key or one with room left: a store over a stored key keeps
-the index, and a new key is one more entry. -/
-theorem storeObject_preserves_bookkeepingAgreesCounted
-    (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
-    (h : SystemState.bookkeepingAgreesCounted st)
-    (hObjInv : st.objects.invExt)
-    (hStore : storeObject id obj st = .ok ((), st'))
-    (hFit : (st.objects[id]?).isSome ∨ st.objectIndex.length < maxObjects) :
-    SystemState.bookkeepingAgreesCounted st' :=
-  { toUnbounded := storeObject_preserves_bookkeepingAgreesUnbounded st st' id obj
-      h.toUnbounded hObjInv hStore
-    countBounded := by
-      rw [storeObject_objectIndex hStore]
-      split
-      · exact h.countBounded
-      · next hS =>
-        rcases hFit with hP | hL
-        · exact absurd hP hS
-        · rw [List.length_cons]; exact hL }
-
 /-- **A store over a stored key keeps the bookkeeping in agreement, bounded,
 and the pools sound**: it keeps the index, the pools and every empty key empty.
 A store at a new key is a retype window's carve, whose id the window then
@@ -7333,11 +7250,16 @@ theorem storeObject_preserves_bookkeepingAgrees
     (hStore : storeObject id obj st = .ok ((), st'))
     (hSome : (st.objects[id]?).isSome) :
     SystemState.bookkeepingAgrees st' :=
-  { toCounted := storeObject_preserves_bookkeepingAgreesCounted st st' id obj h.toCounted
-      hObjInv hStore (.inl hSome)
+  { toUnbounded := storeObject_preserves_bookkeepingAgreesUnbounded st st' id obj h.toUnbounded
+      hObjInv hStore
     poolsFresh := h.poolsFresh.of_absent (storeObject_idPools hStore) fun _ hx =>
       storeObject_absent_of_some hStore hObjInv hSome hx
-    poolsPlaced := storeObject_idPools hStore ▸ h.poolsPlaced }
+    poolsPlaced := storeObject_idPools hStore ▸ h.poolsPlaced
+    poolsCounted := by
+      unfold SystemState.idPoolsCounted
+      rw [storeObject_existing_preserves_objectIndex_length st st' id obj hSome hStore,
+        storeObject_idPools hStore]
+      exact h.poolsCounted }
 
 /-- A store over a stored key keeps the bookkeeping in agreement and bounded. -/
 theorem storeObject_preserves_bookkeepingAgrees_of_some

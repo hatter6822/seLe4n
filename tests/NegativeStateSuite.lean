@@ -2283,11 +2283,13 @@ def runRetypeHeapCapacityChecks : IO Unit := do
     (SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 4 (by decide)) <
       SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 8 (by decide)))
 
-/-- WS-UC UC2: the object store's capacity (`maxObjects`) is read off the
-table itself (`objects.size`), not off a bookkeeping list.  With the store one
-short of capacity the carve succeeds and fills it; the next carve is refused
-with `objectStoreCapacityExceeded` before any write, answered in the state it
-was handed. -/
+/-- WS-UC UC2 / WS-SX SX53.1 part 3: the object store fills to its capacity
+(`maxObjects`) without a resize, and no global count refuses a carve: the
+range the carve's untyped lies in does.  With the store one short of capacity
+and its range holding one free id, a window of one carve succeeds and fills
+the store; the next window finds the range empty and is refused with
+`objectStoreCapacityExceeded` before any write, answered in the state it was
+handed. -/
 def runObjectStoreCapacityBoundaryChecks : IO Unit := do
   IO.println "=== object store capacity boundary checks ==="
   let utId : SeLe4n.ObjId := ⟨153⟩
@@ -2329,7 +2331,8 @@ def runObjectStoreCapacityBoundaryChecks : IO Unit := do
       boundary.capacity == SeLe4n.Model.bootTableCapacity &&
       boundary.capacity == noResize.capacity && boundary.size == noResize.size &&
       boundary.slots.size == SeLe4n.Model.bootTableCapacity)
-  match SeLe4n.Kernel.untypedRetypeObject (slotAt 0) ⟨155⟩ (slotAt 1) .notification padded with
+  match SeLe4n.Kernel.untypedRetypeWindow (slotAt 0) (slotAt 1) .notification 1
+      (withNextObjId padded 155) with
   | .error e => throw <| IO.userError s!"capacity: the carve at maxObjects - 1 failed: {repr e}"
   | .ok (_, full) =>
     expectCond "capacity" "the carve at maxObjects - 1 fills the store"
@@ -2338,14 +2341,14 @@ def runObjectStoreCapacityBoundaryChecks : IO Unit := do
     -- WS-UC UC3: the carve's own insert, at the boundary, kept the table.
     expectCond "capacity" "the carve at maxObjects - 1 does not resize the store"
       (full.objects.capacity == SeLe4n.Model.bootTableCapacity)
-    let next := SeLe4n.Kernel.untypedRetypeObject (slotAt 0) ⟨156⟩ (slotAt 2) .notification
-    expectErr "the next carve is refused at capacity" (next full) .objectStoreCapacityExceeded
+    let next := SeLe4n.Kernel.untypedRetypeWindow (slotAt 0) (slotAt 2) .notification 1
+    expectErr "the next carve finds its range empty" (next full) .objectStoreCapacityExceeded
     expectCond "capacity" "the refusal is answered in the state it was handed"
       (match RefusalCarrying.ofKernel next full with
        | .error (e, s) => e == .objectStoreCapacityExceeded &&
            s.objects.size == full.objects.size &&
            s.machine.kernelHeapFreeBytes == full.machine.kernelHeapFreeBytes &&
-           (s.objects[(⟨156⟩ : SeLe4n.ObjId)]?).isNone &&
+           s.idPools.size == full.idPools.size &&
            (s.getCNode? cnId).map (fun cn => (cn.lookup (SeLe4n.Slot.ofNat 2)).isNone)
              == some true
        | .ok _ => false)

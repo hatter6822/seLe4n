@@ -4949,7 +4949,7 @@ end UntypedObject
     `UntypedObjectValid` (instead of a bare `UntypedObject`) is tracked
     as an AN2-continuation cascade — each caller needs to produce the
     `.wellFormed` witness locally, which typically reduces to the
-    `crossSubsystemInvariant` / `retypeFromUntyped_capacity_gated`
+    `crossSubsystemInvariant`
     chain already present at kernel-entry boundaries. -/
 def UntypedObjectValid : Type := { ut : UntypedObject // ut.wellFormed }
 

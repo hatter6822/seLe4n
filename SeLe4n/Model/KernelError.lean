@@ -216,7 +216,7 @@ inductive KernelError where
   -- Discriminant 35 is retired (WS-SX SX1.3): it was `invalidCapPtr`, a
   -- capability-pointer register value past `2^64`, which no register can hold
   -- once a register is a 64-bit word.  It is reserved and never reassigned.
-  | objectStoreCapacityExceeded  -- S4-B: object count exceeds maxObjects capacity
+  | objectStoreCapacityExceeded  -- WS-SX SX53.1: the label's id range has too few free ids
   -- Discriminant 37 is retired (WS-ZA ZA5.4 part 14): it was
   -- `allocationMisaligned`, returned by no carve once the free index is rounded
   -- up to the object's boundary.  It is reserved and never reassigned

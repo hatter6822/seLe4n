@@ -194,13 +194,7 @@ caller of *that* is not.  Each is reconciled against the derivation by
 stops reaching a primitive is a stale pin rather than a silent narrowing. -/
 def objectStoreHelpers : List Name :=
   [ `SeLe4n.Model.storeObject
-    -- The capacity guard and the kind guard, each a wrapper over `storeObject`.
-    -- `storeObjectChecked` was absent from this list and
-    -- `SeLe4n.Model.SystemState.storeObject` — which names no declaration at
-    -- all — was in it: a dead entry contributing nothing beside a live helper
-    -- nobody had noticed, both found the moment the pin below was written,
-    -- which is the argument for the pin.
-  , `SeLe4n.Model.storeObjectChecked
+    -- The kind guard, a wrapper over `storeObject`.
   , `SeLe4n.Model.storeObjectKindChecked
     -- The in-place rewrite and the three spellings over it (`v0.35.64`): the
     -- proof-carrying `rewriteObject` is the bare table insert, `updateTcb` and

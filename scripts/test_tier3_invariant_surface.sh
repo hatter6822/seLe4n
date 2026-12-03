@@ -10322,20 +10322,29 @@ run_negative_check "INVARIANT" rg -n 'notificationLinksAgree st ∧' SeLe4n/Kern
 # its mapping-record stages, and transported by the taint-word frame.
 run_check "INVARIANT" rg -n '^theorem proofLayerInvariantBundle\.bookkeepingAgrees($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/Invariant.lean
 run_check "INVARIANT" rg -n '^  hLifecycleConsistent := SystemState\.bootEmpty_bookkeepingAgreesUnbounded$' SeLe4n/Model/IntermediateState.lean
-# The 22nd conjunct bounds the object count: the agreement extends the builder's
-# unbounded one with the index bound, a store of a new key needs room, the carve
-# passed its capacity check, and the boot bundle takes the started boot's bound.
-run_check "INVARIANT" rg -n -U '^structure SystemState\.bookkeepingAgreesCounted \(st : SystemState\) : Prop\n    extends toUnbounded : SystemState\.bookkeepingAgreesUnbounded st where\n  countBounded : st\.objectIndex\.length ≤ maxObjects$' SeLe4n/Model/State.lean
-run_check "INVARIANT" rg -n -U '^theorem storeObject_preserves_bookkeepingAgreesCounted\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n    \(hFit : \(st\.objects\[id\]\?\)\.isSome ∨ st\.objectIndex\.length < maxObjects\)' SeLe4n/Model/State.lean
-# WS-SX SX53.1 part 2 (D87): the agreement carries the id pools' soundness —
+# WS-SX SX53.1 (D87): the 22nd conjunct carries the id pools' soundness —
 # every free id held by no object, the ranges disjoint and clear of the
-# sentinel and the interrupt nodes — and a store that keeps it adds no object.
-run_check "INVARIANT" rg -n -U '^structure SystemState\.bookkeepingAgrees \(st : SystemState\) : Prop\n    extends toCounted : SystemState\.bookkeepingAgreesCounted st where\n  poolsFresh : st\.idPoolsFresh\n  poolsPlaced : idPoolsPlaced st\.idPools$' SeLe4n/Model/State.lean
+# sentinel and the interrupt nodes — and (part 3) their count: the objects and
+# the free ids together fit the table, which bounds the object count with no
+# global check.  A store that keeps it adds no object; a window keeps the
+# count given the free ids its refusal asked of the range; the boot bundle
+# takes the started boot's count, proved from the placed ranges, whose check
+# leaves the boot VSpace root its id.
+run_check "INVARIANT" rg -n -U '^structure SystemState\.bookkeepingAgrees \(st : SystemState\) : Prop\n    extends toUnbounded : SystemState\.bookkeepingAgreesUnbounded st where\n  poolsFresh : st\.idPoolsFresh\n  poolsPlaced : idPoolsPlaced st\.idPools\n  poolsCounted : st\.idPoolsCounted$' SeLe4n/Model/State.lean
+run_check "INVARIANT" rg -n -U '^def SystemState\.idPoolsCounted \(st : SystemState\) : Prop :=\n  st\.objectIndex\.length \+ idPoolsFreeCount st\.idPools ≤ maxObjects$' SeLe4n/Model/State.lean
+run_check "INVARIANT" rg -n -U '^theorem SystemState\.bookkeepingAgrees\.countBounded \{st : SystemState\}\n    \(h : SystemState\.bookkeepingAgrees st\) : st\.objectIndex\.length ≤ maxObjects :=$' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n -U '^def SystemState\.idPoolsFresh \(st : SystemState\) : Prop :=\n  ∀ \(k : Nat\) \(p : ObjIdPool\), st\.idPools\[k\]\? = some p → ∀ x ∈ p\.free\.toList,\n    st\.objects\[x\]\? = none$' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n -U '^theorem storeObject_preserves_bookkeepingAgrees\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n    \(hSome : \(st\.objects\[id\]\?\)\.isSome\)' SeLe4n/Model/State.lean
-run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_capacity_gated($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_objectIndex_length_le($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
-run_check "INVARIANT" rg -n 'hRefill, hYield, ⟨⟨ist\.hLifecycleConsistent, hCount⟩, hFresh, hPlaced⟩, hNtfnLinks⟩' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U '^theorem untypedRetypeWindowResult_preserves_bookkeepingAgrees \{src dst : CSpaceAddr\}\n[^\n]*\n[^\n]*\n    \(hD : count ≤ drawableObjIds st\.idPools \(windowUntypedId st src\)\) :$' SeLe4n/Kernel/MappingRecordStage/Retype.lean
+run_check "INVARIANT" rg -n -U '    fun hI hB => untypedRetypeWindowResult_preserves_bookkeepingAgrees hI hB\n      \(untypedRetypeWindowRefusal_none_drawable hR\)$' SeLe4n/Kernel/MappingRecordStage/Retype.lean
+run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_idPoolsCounted($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
+run_check "INVARIANT" rg -n -U '^    \(bootFromPlatformCheckedStartedFor_idPoolsSound cores config ist h\)\.2\n    \(bootFromPlatformCheckedStartedFor_idPoolsCounted cores hNodup config ist h\)$' SeLe4n/Platform/Boot/InitialThreads.lean
+run_check "INVARIANT" rg -n 'hRefill, hYield, ⟨ist\.hLifecycleConsistent, hFresh, hPlaced, hCounted⟩, hNtfnLinks⟩' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U '^def objIdRangesPlaced \(config : PlatformConfig\) : Bool :=\n  extentsPairwiseDisjoint config\.objIdRanges &&\n    decide \(extentsTotalSize config\.objIdRanges \+ SeLe4n\.Kernel\.Concurrency\.numCores \+\n      InterruptLineSet\.capacity \+ 1 ≤ maxObjects\) &&$' SeLe4n/Platform/Boot.lean
+# No global count refuses a carve: neither the window's refusal nor a carve's
+# admission nor the caller-id carve reads `maxObjects`.
+run_negative_check "INVARIANT" rg -n 'maxObjects' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean SeLe4n/Kernel/Lifecycle/Operations/RetypePerform.lean SeLe4n/Kernel/Lifecycle/Operations/RetypeWindowAdmission.lean
+run_negative_check "INVARIANT" rg -n 'objects\.size ≥ maxObjects' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_negative_check "INVARIANT" rg -n -U 'theorem proofLayerInvariantBundle\.objects_noResizeDue[^\n]*\n[^\n]*hS' SeLe4n/Kernel/Architecture/Invariant.lean
 # WS-UC UC3: the boot's object and ASID tables are boot-sized, built where the
 # boot calls for them and never as a module constant: the boot builder's empty

@@ -1915,8 +1915,10 @@ def labelledBootObjIds (config : PlatformConfig) : List Nat :=
     | some r => (List.range rootServerPages).map fun i => (r.objId i).toNat
 
 /-- **WS-SX SX53.1 (D87): the seventeenth `wellFormed` conjunct — the id ranges
-    are placed.**  No two ranges meet; the ranges, the idle threads and the
-    interrupt nodes fit the object table (`maxObjects`); no range holds the
+    are placed.**  No two ranges meet; the ranges, the idle threads, the
+    interrupt nodes and the boot VSpace root fit the object table
+    (`maxObjects`), so the boot's objects and free ids do
+    (`bootFromPlatformCheckedStartedFor_idPoolsCounted`); no range holds the
     sentinel, an idle thread's id, an interrupt node's or the boot VSpace
     root's; (WS-SX SX53.1 part 2) every range ends inside the physical address
     space, so every id a retype draws names memory the machine has
@@ -1926,7 +1928,7 @@ def labelledBootObjIds (config : PlatformConfig) : List Nat :=
 def objIdRangesPlaced (config : PlatformConfig) : Bool :=
   extentsPairwiseDisjoint config.objIdRanges &&
     decide (extentsTotalSize config.objIdRanges + SeLe4n.Kernel.Concurrency.numCores +
-      InterruptLineSet.capacity ≤ maxObjects) &&
+      InterruptLineSet.capacity + 1 ≤ maxObjects) &&
     config.objIdRanges.all (fun r =>
       decide (0 < r.1) &&
         extentsDisjoint r (idleThreadIdBase, SeLe4n.Kernel.Concurrency.numCores) &&
@@ -6275,8 +6277,8 @@ theorem proofLayerInvariantBundle_of_bootShape (ist : IntermediateState)
     (hBindings : notificationBindingReciprocal ist.state)
     (hRel : ist.state.releaseQueueRefined)
     (hRefill : ist.state.refillsSound)
-    (hCount : ist.state.objectIndex.length ≤ maxObjects)
     (hFresh : ist.state.idPoolsFresh) (hPlaced : idPoolsPlaced ist.state.idPools)
+    (hCounted : ist.state.idPoolsCounted)
     (hMappings : ist.state.liveMappingsRecorded) :
     Architecture.proofLayerInvariantBundle ist.state := by
   obtain ⟨hTlb, hShoot, hPerCoreTlb, hPerCoreICache, hAudit⟩ := hFields
@@ -6730,8 +6732,8 @@ theorem proofLayerInvariantBundle_of_bootShape (ist : IntermediateState)
         rw [((hShape _ _ hO).2.2.2.2.2.1 sc rfl).2.2.2.2.2.1]
       | _ => rfl
   -- 22. bookkeepingAgrees (WS-UC UC2): every intermediate state carries the
-  -- agreement, and the caller bounds the object count and (WS-SX SX53.1)
-  -- supplies the pools' freshness and placement.
+  -- agreement, and (WS-SX SX53.1) the caller supplies the pools' freshness,
+  -- placement and count, which bounds the object count.
   -- 23. notificationLinksAgree (WS-SX SX8.3): no boot notification is bound
   -- to a context and no boot context to a notification, so every code is 0.
   have hNtfnLinks : notificationLinksAgree ist.state := notificationLinksAgree_of_clear fun k => by
@@ -6750,7 +6752,7 @@ theorem proofLayerInvariantBundle_of_bootShape (ist : IntermediateState)
   exact ⟨h1, hCapBundle, ⟨h1.1, hCapBundle, hIpcFull⟩, hCouplingBundle,
          hLifeBundle, hServiceBundle, hVspaceBundle, hCrossBundle, hTlbBundle, hExtBundle,
          hNtfnWaiter, hPBBundle, hPerCoreTlbBundle, hPerCoreICacheBundle, hAckBounded,
-         hAuditBounded, hRun, hMappings, hRel, hRefill, hYield, ⟨⟨ist.hLifecycleConsistent, hCount⟩, hFresh, hPlaced⟩, hNtfnLinks⟩
+         hAuditBounded, hRun, hMappings, hRel, hRefill, hYield, ⟨ist.hLifecycleConsistent, hFresh, hPlaced, hCounted⟩, hNtfnLinks⟩
 
 /-- WS-ZA ZA6.8: **a boot-shaped state keeps no linked thread current or
 resident** — no boot thread yields to a context, so every yield-to code is 0
@@ -8961,8 +8963,8 @@ def bootLinkedShape (ist : IntermediateState) : Prop :=
     hypotheses is discharged from the boot core's queue facts and the default
     scheduler; the rest is passed through. -/
 theorem proofLayerInvariantBundle_of_bootLinkedShape (ist : IntermediateState)
-    (h : bootLinkedShape ist) (hCount : ist.state.objectIndex.length ≤ maxObjects)
-    (hFresh : ist.state.idPoolsFresh) (hPlaced : idPoolsPlaced ist.state.idPools) :
+    (h : bootLinkedShape ist) (hFresh : ist.state.idPoolsFresh)
+    (hPlaced : idPoolsPlaced ist.state.idPools) (hCounted : ist.state.idPoolsCounted) :
     Architecture.proofLayerInvariantBundle ist.state := by
   obtain ⟨hShape, hFields, hAsid, hUntyped, ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQueue⟩,
     hTree, hBindings, hMaps⟩ := h
@@ -9031,7 +9033,7 @@ theorem proofLayerInvariantBundle_of_bootLinkedShape (ist : IntermediateState)
     (fun oid sc hO => ⟨((hShape _ _ hO).2.2.2.2.2.1 sc rfl).1,
       ((hShape _ _ hO).2.2.2.2.2.1 sc rfl).2.1⟩)
   refine proofLayerInvariantBundle_of_bootShape ist hShape hFields hTree hAsid hUntyped hSched hCur
-    ?_ ?_ hRun hBindings hRel hRefill hCount hFresh hPlaced hMaps
+    ?_ ?_ hRun hBindings hRel hRefill hFresh hPlaced hCounted hMaps
   · have hE : ist.state.scheduler.replenishQueueOnCore bootCoreId = ReplenishQueue.empty := by
       rw [hSch]; exact (default_state_perCoreInitialized bootCoreId).2.2.1
     simp only [replenishQueueValid, hE]
@@ -9122,9 +9124,15 @@ theorem emptyBoot_proofLayerInvariantBundle :
       (bootFromPlatform { initialObjects := [] }).state :=
   have hP : (bootFromPlatform { initialObjects := [] }).state.idPools = #[] := rfl
   proofLayerInvariantBundle_of_bootLinkedShape _ emptyBoot_bootLinkedShape
-    (Nat.le_trans (bootFromPlatform_objectIndex_length_le _) (Nat.zero_le _))
     (fun _ _ hp => by rw [hP] at hp; simp at hp)
     ⟨fun _ _ _ _ hp => by rw [hP] at hp; simp at hp, fun _ _ hp => by rw [hP] at hp; simp at hp⟩
+    (by
+      unfold SystemState.idPoolsCounted idPoolsFreeCount
+      rw [hP]
+      have := bootFromPlatform_objectIndex_length_le ({ initialObjects := [] } : PlatformConfig)
+      simp only [List.length_nil] at this
+      simp only [List.map_nil, List.sum_nil]
+      unfold maxObjects; omega)
 
 /-- U6-G Step 3: Freeze preserves the API invariant bundle.
     If the builder-phase state satisfies `apiInvariantBundle`, then the

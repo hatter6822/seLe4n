@@ -502,12 +502,8 @@ theorem retypeFromUntyped_ok_childId_ne
           simp [hObj] at hStep
       | untyped _ =>
           simp only [hObj] at hStep
-          -- S4-B: discharge capacity check
-          by_cases hCap : st.objects.size ≥ maxObjects
-          · simp [hCap] at hStep
-          · simp only [hCap, ↓reduceIte] at hStep
-            -- Self-overwrite guard fires: childId = untypedId → .error
-            simp [h] at hStep
+          -- Self-overwrite guard fires: childId = untypedId → .error
+          simp [h] at hStep
 
 /-- WS-H2/B-5: If `retypeFromUntyped` succeeds, the childId is fresh among
 the source untyped's existing children. The A-27 collision guard returns
@@ -528,12 +524,6 @@ theorem retypeFromUntyped_ok_childId_fresh
   have hStep' := hStep
   unfold retypeFromUntyped SystemState.getObject? at hStep'
   simp only [hObj] at hStep'
-  -- S4-B: discharge capacity check
-  have hCapF : ¬(st.objects.size ≥ maxObjects) := by
-    by_cases hCap : st.objects.size ≥ maxObjects
-    · simp [hCap] at hStep'
-    · exact hCap
-  simp only [hCapF, ↓reduceIte] at hStep'
   have hCollF : st.objects[childId]?.isSome = false := by
     cases h : st.objects[childId]?.isSome
     · rfl

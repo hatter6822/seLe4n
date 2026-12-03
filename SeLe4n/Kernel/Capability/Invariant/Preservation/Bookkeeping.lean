@@ -59,34 +59,34 @@ theorem cdtAddChild_preserves_bookkeepingAgrees {st : SystemState} {p c : SlotRe
 /-! ### The writes of a carve, before its window draws its id
 
 A window's carve stores its object at an id still free in its pool, which the
-window draws once its carves are made
-(`untypedRetypeWindowResult_preserves_bookkeepingAgrees`); between the two, the
-agreement and its count bound hold (`SystemState.bookkeepingAgreesCounted`). -/
+window draws once its carves are made; between the two, the agreement holds
+(`SystemState.bookkeepingAgreesUnbounded`), and the window's draw restores the
+count (`untypedRetypeWindowResult_preserves_bookkeepingAgrees`). -/
 
-theorem cspaceInsertSlot_preserves_bookkeepingAgreesCounted {addr : CSpaceAddr}
+theorem cspaceInsertSlot_preserves_bookkeepingAgreesUnbounded {addr : CSpaceAddr}
     {cap : Capability} {st st' : SystemState} (hInv : st.objects.invExt)
-    (hB : st.bookkeepingAgreesCounted) (h : cspaceInsertSlot addr cap st = .ok ((), st')) :
-    st'.bookkeepingAgreesCounted := by
-  obtain ⟨cn, hCn, _, _, hS⟩ := cspaceInsertSlot_ok_decompose st st' addr cap h
-  exact storeObject_preserves_bookkeepingAgreesCounted _ _ _ _ hB hInv hS
-    (.inl (by rw [(SystemState.getCNode?_eq_some_iff st _ cn).mp hCn]; rfl))
+    (hB : st.bookkeepingAgreesUnbounded) (h : cspaceInsertSlot addr cap st = .ok ((), st')) :
+    st'.bookkeepingAgreesUnbounded := by
+  obtain ⟨_, _, _, _, hS⟩ := cspaceInsertSlot_ok_decompose st st' addr cap h
+  exact storeObject_preserves_bookkeepingAgreesUnbounded _ _ _ _ hB hInv hS
 
-theorem setCapFreeIndex_preserves_bookkeepingAgreesCounted {st : SystemState} {addr : CSpaceAddr}
-    {idx : Nat} (hInv : st.objects.invExt) (hB : st.bookkeepingAgreesCounted) :
-    (setCapFreeIndex st addr idx).bookkeepingAgreesCounted := by
+theorem setCapFreeIndex_preserves_bookkeepingAgreesUnbounded {st : SystemState}
+    {addr : CSpaceAddr} {idx : Nat} (hInv : st.objects.invExt)
+    (hB : st.bookkeepingAgreesUnbounded) :
+    (setCapFreeIndex st addr idx).bookkeepingAgreesUnbounded := by
   cases hO : st.objects[addr.cnode]? with
   | none => unfold setCapFreeIndex SystemState.storeCNodeWith; rw [hO]; exact hB
   | some o =>
     cases o with
     | cnode cn =>
-      exact storeObject_preserves_bookkeepingAgreesCounted _ _ _ _ hB hInv
-        (setCapFreeIndex_eq_storeObject (idx := idx) hO) (.inl (by rw [hO]; rfl))
+      exact storeObject_preserves_bookkeepingAgreesUnbounded _ _ _ _ hB hInv
+        (setCapFreeIndex_eq_storeObject (idx := idx) hO)
     | _ => unfold setCapFreeIndex SystemState.storeCNodeWith; rw [hO]; exact hB
 
-theorem cdtAddChild_preserves_bookkeepingAgreesCounted {st : SystemState} {p c : SlotRef}
-    {op : DerivationOp} (hInv : st.objects.invExt) (hB : st.bookkeepingAgreesCounted) :
-    (st.cdtAddChild p c op).bookkeepingAgreesCounted :=
-  (SystemState.cdtAddChild_reach st p c op).bookkeepingAgreesCounted hInv
+theorem cdtAddChild_preserves_bookkeepingAgreesUnbounded {st : SystemState} {p c : SlotRef}
+    {op : DerivationOp} (hInv : st.objects.invExt) (hB : st.bookkeepingAgreesUnbounded) :
+    (st.cdtAddChild p c op).bookkeepingAgreesUnbounded :=
+  (SystemState.cdtAddChild_reach st p c op).bookkeepingAgreesUnbounded hInv
     (hB.of_kept (.of_objects_eq rfl rfl rfl rfl))
 
 theorem cdtMove_preserves_bookkeepingAgrees {st : SystemState} {old new : SlotRef}
@@ -340,7 +340,12 @@ theorem retireCarvedObject_preserves_bookkeepingAgrees (st : SystemState) (id : 
     (hB : st.bookkeepingAgrees) : (retireCarvedObject st id).bookkeepingAgrees := by
   unfold retireCarvedObject
   split
-  · exact (withObjectErased_preserves_bookkeepingAgrees st id hB hInv hSz).of_objects_ghosts rfl
+  · next hG =>
+    have hPres : st.objects[id]? ≠ none := by
+      intro hN
+      simp [SystemState.getFrame?, SystemState.getUntyped?, SystemState.getVSpaceRoot?,
+        SystemState.getPageTable?, hN] at hG
+    exact (withObjectErased_preserves_bookkeepingAgrees st id hB hInv hSz hPres).of_objects_ghosts rfl
       ⟨rfl, rfl, rfl, Nat.le_refl _, by
         show st.asidTable.capacity ≤ (match st.getVSpaceRoot? id with
           | some root => st.asidTable.erase root.asid | none => st.asidTable).capacity
@@ -375,7 +380,10 @@ theorem retireFinalObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreId)
       refine retireRecordedObject_preserves_bookkeepingAgrees ec recorder _ _ i0 room0 ?_
       unfold eraseRetiredObject
       split
-      · exact withObjectErased_preserves_bookkeepingAgrees st _ hB hInv hSz
+      · next hE =>
+        refine withObjectErased_preserves_bookkeepingAgrees st _ hB hInv hSz fun hN => ?_
+        simp [erasableKindAt, passiveKindAt, schedulingKindAt,
+          SystemState.getObjectType?_eq_none_of_getElem hN] at hE
       · exact hB
     · exact hB
   · exact hB
