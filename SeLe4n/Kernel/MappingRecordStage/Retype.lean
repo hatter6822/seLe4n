@@ -89,10 +89,11 @@ theorem CarveStage.of_mappingStage {st st' : SystemState} (h : MappingStage st s
 /-- **The carve keeps the mappings recorded and the bookkeeping's agreement.** -/
 theorem untypedRetypeObject_carveStage {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     {req : CarveRequest} {st st' : SystemState}
+    (hIdFresh : carveIdFresh st src childId)
     (h : untypedRetypeObject src childId dst req st = .ok ((), st')) : CarveStage st st' := by
   refine CarveStage.of_invExt fun hInv => ?_
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hInv h
+    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hIdFresh h
   have hFresh := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt
   obtain ⟨ut₀, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, _, _, _, hLk, _, _, hStUt, hStCh, hOCh,
     hStIdx⟩ := untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
@@ -148,10 +149,11 @@ its untyped, its child and two CNodes the store holds, its scrub moves no
 object, and its derivation edge rewrites link words in place. -/
 theorem untypedRetypeObject_absent {src dst : CSpaceAddr} {childId x : SeLe4n.ObjId}
     {req : CarveRequest} {st st' : SystemState} (hInv : st.objects.invExt)
+    (hIdFresh : carveIdFresh st src childId)
     (h : untypedRetypeObject src childId dst req st = .ok ((), st'))
     (hx : x ≠ childId) (hA : st.objects[x]? = none) : st'.objects[x]? = none := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hInv h
+    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hIdFresh h
   obtain ⟨_, _, _, stUt, _, stCh, _, hUt, _, _, _, _, _, _, _, _, _, hStUt, hStCh, hOCh,
     hStIdx⟩ := untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
   have hInvUt := storeObject_preserves_objects_invExt _ _ _ _ hInv hStUt
@@ -174,24 +176,29 @@ theorem untypedRetypeObject_absent {src dst : CSpaceAddr} {childId x : SeLe4n.Ob
   | none => rfl
   | some _ => rw [hc] at e; cases e
 
-/-- **A window's writes keep every empty key it does not carve at empty.** -/
-theorem untypedRetypeWindowWrites_absent (src dst : CSpaceAddr) (ids : Nat → SeLe4n.ObjId)
-    (req : CarveRequest) : ∀ (i k : Nat) (s : SystemState) (x : SeLe4n.ObjId),
-    s.objects.invExt → s.objects[x]? = none → (∀ m, m < k → x ≠ ids (i + m)) →
-      (untypedRetypeWindowWrites src dst ids req i k s).objects[x]? = none
-  | _, 0, _, _, _, hx, _ => hx
-  | i, k + 1, s, x, hInv, hx, hne => by
-    unfold untypedRetypeWindowWrites
-    split
-    · next hA =>
-      have hC := untypedRetypeObject_of_admitted hA
-      exact untypedRetypeWindowWrites_absent src dst ids req (i + 1) k _ x
-        (untypedRetypeObject_preserves_objects_invExt hInv hC)
-        (untypedRetypeObject_absent hInv hC (by simpa using hne 0 (by omega)) hx)
-        fun m hm => by
-          have := hne (m + 1) (by omega)
-          rwa [show i + (m + 1) = i + 1 + m by omega] at this
-    · exact hx
+/-- **An admitted window's carves keep every empty key they do not carve at
+empty**: each carve, at a fresh id (`RetypeWindowFrame.carveIdFresh`), keeps
+every other empty key empty (`untypedRetypeObject_absent`). -/
+theorem untypedRetypeWindowCarves_absent {st : SystemState} {src dst : CSpaceAddr}
+    {ids : Nat → SeLe4n.ObjId} {U : SeLe4n.ObjId} {req : CarveRequest} {count : Nat}
+    {ut0 : UntypedObject} {a0 : Nat}
+    (C : RetypeWindowChecks st ids U req count ut0 a0) :
+    ∀ (k j : Nat) (s : SystemState) (cap : Capability) (ut : UntypedObject) (x : SeLe4n.ObjId),
+      j + k = count → RetypeWindowFrame st src dst ids U req count ut0 a0 j s cap ut →
+      s.objects.invExt → s.objects[x]? = none → (∀ m, m < k → x ≠ ids (j + m)) →
+      (untypedRetypeWindowCarves src dst ids req j k s).objects[x]? = none
+  | 0, _, _, _, _, _, _, _, _, hx, _ => hx
+  | k + 1, j, s, cap, ut, x, hjk, F, hInv, hx, hne => by
+    obtain ⟨hA, F'⟩ := F.step C (by omega)
+    have hC := untypedRetypeObject_of_admitted hA
+    have hF := F.carveIdFresh C (by omega)
+    unfold untypedRetypeWindowCarves
+    exact untypedRetypeWindowCarves_absent C k (j + 1) _ _ _ x (by omega) F'
+      (untypedRetypeObject_preserves_objects_invExt hInv hF hC)
+      (untypedRetypeObject_absent hInv hF hC (by simpa using hne 0 (by omega)) hx)
+      fun m hm => by
+        have := hne (m + 1) (by omega)
+        rwa [show j + (m + 1) = j + 1 + m by omega] at this
 
 /-- **An id free in placed, fresh pools is not one a window of `count` draws,
 once the draw has left it free**: a window's id is its pool's entry below the
@@ -238,20 +245,37 @@ theorem windowObjId_ne_of_free {st : SystemState} {U x : SeLe4n.ObjId} {count j 
 pools sound and counted.**  Its carves keep the agreement
 (`untypedRetypeObject_carveStage`); every id free after the draw was free
 before it and is none the window carves at (`windowObjId_ne_of_free`), so it is
-still held by no object (`untypedRetypeWindowWrites_absent`); the draw keeps
+still held by no object (`untypedRetypeWindowCarves_absent`), the carves read
+at fresh ids from the store's retype readiness (`retypeReady`); the draw keeps
 every range; and, its range holding the `count` ids it carves at, every object
 it adds is at one of them, so the table grows by at most the `count` ids the
 draw takes out of the pools (`drawObjIds_freeCount`). -/
 theorem untypedRetypeWindowResult_preserves_bookkeepingAgrees {src dst : CSpaceAddr}
-    {req : CarveRequest} {count : Nat} {st : SystemState} (hInv : st.objects.invExt)
-    (hB : st.bookkeepingAgrees)
-    (hD : count ≤ drawableObjIds st.idPools (windowUntypedId st src)) :
+    {req : CarveRequest} {count : Nat} {st : SystemState} (hReady : st.retypeReady)
+    (hR : untypedRetypeWindowRefusal st src dst req count = none) :
     (untypedRetypeWindowResult src dst req count st).bookkeepingAgrees := by
+  have hInv := hReady.objectsInv
+  have hB := hReady.bookkeeping
+  have hD := untypedRetypeWindowRefusal_none_drawable hR
+  obtain ⟨U, ut0, cap, a0, hUeq, C, F⟩ := untypedRetypeWindowRefusal_none_frame
+    hReady.objectsInv hReady.asidInv hReady.bookkeeping hReady.shape hR
+  have hW := untypedRetypeWindowWrites_eq_carves_of_frame C count 0 st cap ut0 (by omega) F
+  have hAbs : ∀ x, st.objects[x]? = none →
+      (∀ m, m < count → x ≠ windowObjId st.idPools (windowUntypedId st src) m) →
+      (untypedRetypeWindowWrites src dst
+        (windowObjId st.idPools (windowUntypedId st src)) req 0 count st).objects[x]? = none := by
+    intro x hx hne
+    rw [hUeq] at hne ⊢
+    rw [hW]
+    exact untypedRetypeWindowCarves_absent C count 0 st cap ut0 x (by omega) F hInv hx
+      fun m hm => by rw [Nat.zero_add]; exact hne m hm
   have hC : CarveStage st (untypedRetypeWindowWrites src dst
-      (windowObjId st.idPools (windowUntypedId st src)) req 0 count st) :=
-    (untypedRetypeWindowWrites_chain src dst _ req 0 count st).rel (P := fun _ => True)
-      (fun s hI => ⟨hI, id, id⟩) (fun h1 h2 => h1.trans h2) (fun _ _ => trivial)
-      (fun _ hC => untypedRetypeObject_carveStage hC) trivial
+      (windowObjId st.idPools (windowUntypedId st src)) req 0 count st) := by
+    rw [hUeq, hW]
+    exact (untypedRetypeWindowCarves_chain_of_frame C count 0 st cap ut0 (by omega) F).rel
+      (P := fun _ => True)
+      (fun s hI => ⟨hI, id, id⟩) (fun h1 h2 => h1.trans h2) (fun _ _ _ => trivial)
+      (fun _ hF hC => untypedRetypeObject_carveStage hF hC) trivial
   have hU := ((hC hInv).2.2 hB.toUnbounded).withIdPools
     (drawObjIds st.idPools (windowUntypedId st src) count)
   have hLen : (untypedRetypeWindowResult src dst req count st).objectIndex.length ≤
@@ -264,9 +288,7 @@ theorem untypedRetypeWindowResult_preserves_bookkeepingAgrees {src dst : CSpaceA
       rw [List.mem_append]
       by_cases hS : st.objects[x]? = none
       · refine .inr (Classical.byContradiction fun hn => hx' ?_)
-        exact untypedRetypeWindowWrites_absent src dst _ req 0 count st x hInv hS
-          fun m hm he => hn (List.mem_map.mpr ⟨m, List.mem_range.mpr hm, by
-            rw [Nat.zero_add] at he; exact he.symm⟩)
+        exact hAbs x hS fun m hm he => hn (List.mem_map.mpr ⟨m, List.mem_range.mpr hm, he.symm⟩)
       · exact .inl ((hB.index x).mpr hS)
     have := SeLe4n.Kernel.RobinHood.List.length_le_of_nodup_subset hU.nodup hSub
     simpa using this
@@ -291,9 +313,8 @@ theorem untypedRetypeWindowResult_preserves_bookkeepingAgrees {src dst : CSpaceA
         split at hx
         · exact ObjIdPool.mem_popN_free hx
         · exact hx
-      exact untypedRetypeWindowWrites_absent src dst _ req 0 count st x hInv
-        (hB.poolsFresh j p hp x hxp) fun m hm => by
-          rw [Nat.zero_add]; exact windowObjId_ne_of_free hB.poolsPlaced hp hx hm
+      exact hAbs x (hB.poolsFresh j p hp x hxp) fun m hm =>
+        windowObjId_ne_of_free hB.poolsPlaced hp hx hm
   · exact hB.poolsPlaced.of_extent (drawObjIds_extent _ _ _)
 
 /-- The live `.untypedRetype` arm: the window's carves keep the mappings
@@ -302,18 +323,18 @@ recorded, and the window keeps the bookkeeping
 theorem untypedRetypeFromCap_mappingStage {tid : SeLe4n.ThreadId}
     {ec : Concurrency.CoreId} {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError SeLe4n.Kernel.Architecture.SyscallArgDecode.UntypedRetypeArgs}
-    {st st' : SystemState} (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
+    {st st' : SystemState} (hReady : st.retypeReady)
+    (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     MappingStage st st' := by
   obtain ⟨args, _, req, src, dst, _, _, _, _, hW⟩ :=
     untypedRetypeFromCap_ok tid ec srcAddr root? args? st st' h
   obtain ⟨hR, rfl⟩ := untypedRetypeWindow_ok hW
   have hC : CarveStage st (untypedRetypeWindowResult src dst req args.numObjects st) :=
-    (untypedRetypeWindowResult_steps src dst req args.numObjects st).rel (P := fun _ => True)
-      (fun s hI => ⟨hI, id, id⟩) (fun h1 h2 => h1.trans h2) (fun _ _ => trivial)
-      (fun _ hC => untypedRetypeObject_carveStage hC)
+    (untypedRetypeWindowResult_steps hReady hR).rel (P := fun _ => True)
+      (fun s hI => ⟨hI, id, id⟩) (fun h1 h2 => h1.trans h2) (fun _ _ _ => trivial)
+      (fun _ hF hC => untypedRetypeObject_carveStage hF hC)
       (fun _ _ hI => ⟨hI, id, fun h => h.withIdPools _⟩) trivial
   exact MappingStage.of_preserves (fun hI => (hC hI).1) (fun hI => (hC hI).2.1)
-    fun hI hB => untypedRetypeWindowResult_preserves_bookkeepingAgrees hI hB
-      (untypedRetypeWindowRefusal_none_drawable hR)
+    fun _ _ => untypedRetypeWindowResult_preserves_bookkeepingAgrees hReady hR
 
 end SeLe4n.Kernel

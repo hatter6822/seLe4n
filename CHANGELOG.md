@@ -1,3 +1,87 @@
+## v0.37.101 — A carve's freshness is a premise its proofs read (WS-SX SX53.1, part 5)
+
+The fifth part of SX53.1 (D82, D87). Each carve's proofs used to read the
+freshness of its id off the carve's own collision checks. They now read it as a
+premise, proved for every carve of an admitted window from the window's refusal
+and four invariants of the store. The checks stay; part 6 removes them. No
+transition and no ABI word changes.
+
+- **The premise.** `carveIdFresh st src childId` says the id holds no object, is
+  no interrupt node's, and no untyped the source capability names records it as
+  a child. It is a conjunct of the carve's `UntypedStage`, and each link of the
+  window's chain carries it (`RetypeCarveChain.carve` takes `hF`). The carve
+  lemmas (`untypedRetypeObject_ok_*` and every subsystem's per-carve
+  preservation lemma) take it as `hIdFresh`.
+- **Where it comes from.** An admitted window proves it of every carve
+  (`RetypeWindowFrame.carveIdFresh`, `untypedRetypeWindowCarves_chain_of_frame`)
+  from its refusal and the store's retype readiness,
+  `SystemState.retypeReady`: the object and ASID tables well formed, the
+  bookkeeping agreeing with the store, and the derivation tree's shape
+  (`untypedRetypeWindowResult_steps`, now taking the readiness). It is kept by a
+  kind-preserving write (`SystemState.retypeReady.of_kindPreservingWrite`,
+  `.updateTcb`, `.of_tables_eq`).
+- **Threaded to the bundles.** The readiness is one named predicate, carried up
+  to where a premise bundle supplies it.
+  - The mapping arms' premises gain the bookkeeping
+    (`MappingArmPremises.bookkeeping`), so `MappingArmPremises.retypeReady`
+    derives the readiness and `of_kernelRecordsSound` builds it from
+    `proofLayerInvariantBundle` and `kernelRecordsSound`; the mapping and
+    bookkeeping entry theorems keep their statements.
+  - The records' arm premises and a syscall arm's premises gain it as a field
+    (`RecordsArmPremises.ready`, `SyscallArmPremises.ready`;
+    `EntryPremises.arm` takes it).
+  - An entry carries it across the trap-frame save, the IPC-buffer words and
+    the argument spill (`retypeReady_saveCapturedSyscallFrame`,
+    `retypeReady_syncUserWords`, `retypeReady_writeFfiRegistersToTcb`,
+    `retypeReady_syscallEntrySynced`, in `SyscallDispatchEntry.lean`).
+- **Theorems that gain a hypothesis.** Where no bundle the theorem assumes
+  supplies it, a top-level theorem gains `hReady : st.retypeReady` on the state
+  it starts from:
+  `untypedRetypeFromCap_preserves_capabilityInvariantBundle`,
+  `untypedRetypeFromCap_crossCoreNonInterference`,
+  `dispatchSyscallChecked_preserves_ipcInvariantFull`,
+  `dispatchWithCapChecked_lendersStage`,
+  `syscallDispatchCrossCoreStep_sgis_cover_diff`, and the syscall entry's
+  `syscallDispatchEntryState_preserves_*` for `refillsSound`,
+  `yieldLinksAgree`, `notificationLinksAgree`, `blockedNotResident`,
+  `residentsHaveTcbs`, `currentNotResidentElsewhere`,
+  `yieldLinkedNotResident` and `contextMatchesCurrent{OnCore,OffCore,EveryCore}`.
+  Three take a records' premise pack that now carries the readiness:
+  `syscallDispatchEntryState_preserves_kernelRecordsSound`,
+  `syscallDispatchEntryState_queueLabelsStage` and
+  `syscallDispatchEntryState_lendersStage`. The per-carve
+  `untypedRetypeObject_ok_*` lemmas gain `hIdFresh`.
+- **Removed.** `untypedRetypeWindowWrites_chain` and
+  `untypedRetypeWindowWrites_absent`, which read freshness off the checks; the
+  window's chain is `untypedRetypeWindowCarves_chain_of_frame` and the absence
+  lemma `untypedRetypeWindowCarves_absent`.
+- **Restored refusal guarantees (D76).** Part 4 deleted
+  `retypeFromUntyped_error_typeMismatch`, `_allocSizeTooSmall` and
+  `_regionExhausted` with the transition, but the carve still makes those three
+  refusals. They are restated over the carve as
+  `untypedRetypeObject_refused_typeMismatch`, `_allocSizeTooSmall` and
+  `_regionExhausted`, and rooted in the lifecycle guarantee census where the
+  old lemmas were. Twelve stage restatements that were never census roots,
+  under either name, are rooted now: the stage's freshness, interrupt-node,
+  alignment and reset guarantees (lifecycle), its capability, IPC and
+  region-disjointness preservation (capability, ipc, architecture), and its
+  two authority lemmas (the security census's authority group).
+- **Compiled-reach pins.** The four tactic constants of the new readiness
+  lemmas' default arguments are pinned as unreached, like the other `_auto_`
+  constants, and as survivors of the linked image on both boards
+  (`kernel_image_survivors.json`).
+- **Gates.** Tier 3 anchors the premise, the stage's conjunct, the chain's
+  field, the bundles' derivation and the entry carries, and checks that the
+  retired chain lemma is gone. The store-reader hygiene baseline is
+  regenerated with its own tool, which drops the rows of the deleted theorems.
+- **Docs.** The plan renumbers the later parts: part 6 removes the per-carve
+  collision checks and their error words (24 and 25 become retired holes, no
+  other word moves), part 7 is the projection theorem without the child-id
+  premise, part 8 the fixtures and the image re-pin. The claim index notes the
+  readiness on every claim whose theorem now reads it.
+
+Refs: `docs/planning/SEL4_ABI_FIDELITY_PLAN.md` (SX53.1).
+
 ## v0.37.100 — The retype's untyped stage is no longer a transition of its own (WS-SX SX53.1, part 4)
 
 The fourth part of SX53.1 (D82). `retypeFromUntyped`, a transition that took a

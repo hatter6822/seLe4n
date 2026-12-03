@@ -65,7 +65,7 @@ docstring). -/
 theorem syscallDispatchFromAbi_stagedContextMatches {ctx : LabelingContext} {e : CoreId}
     {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
     {st st' : SystemState} {outcome : Architecture.SyscallOutcome}
-    (E : EntryPremises st) (hRT : st.residentsHaveTcbs)
+    (E : EntryPremises st) (hReady : st.retypeReady) (hRT : st.residentsHaveTcbs)
     (hB : finalisingDeleteBundle st) (hBNR : st.blockedNotResident) (hYA : st.yieldLinksAgree)
     (hYN : st.yieldLinkedNotResident) (hPlaced : placedThreadsHaveTcbs st)
     (hAwayCur : ∀ t, st.scheduler.currentOnCore e = some t → ∀ c, st.queuedOn c t = false)
@@ -77,8 +77,8 @@ theorem syscallDispatchFromAbi_stagedContextMatches {ctx : LabelingContext} {e :
     contextMatchesCurrentOnCore
       (Architecture.stageCallerReturnFor (st.scheduler.currentOnCore e) st' e outcome) e := by
   have hInv := E.objInv
-  obtain ⟨hC, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInv hB hPlaced hAwayCur h
-  have A := syscallDispatchFromAbi_runQueueEntryStage E h
+  obtain ⟨hC, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInv hB hPlaced hReady hAwayCur h
+  have A := syscallDispatchFromAbi_runQueueEntryStage E hReady h
   have hDU := A.2 E.objInv E.refined (A.1.links E.objInv E.refined).2 E.dequeued
   unfold Platform.FFI.syscallDispatchFromAbi at h
   split at h
@@ -236,7 +236,8 @@ theorem syscallDispatchFromAbi_stagedContextMatches {ctx : LabelingContext} {e :
     have hC0 : (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6
         ).scheduler.currentOnCore e = some tid := by
       rw [Platform.FFI.writeFfiRegistersToTcb_scheduler]; exact hCur
-    have hA := syscallEntryChecked_bankAgree E1 (fun t ht => by
+    have hA := syscallEntryChecked_bankAgree E1
+        (retypeReady_writeFfiRegistersToTcb tid syscallId x0 x1 x2 x3 x4 x5 x6 hReady) (fun t ht => by
         rw [hC0] at ht; cases ht; exact hNI)
       (by rw [hEq]; exact residentsHaveTcbs_updateTcb hInv hRT) hB'
       (by rw [hEq]; exact blockedNotResident_updateTcb hInv (fun _ => rfl) hBNR)
@@ -306,7 +307,7 @@ ledger clears keep it. -/
 theorem syscallDispatchCrossCoreStep_contextMatchesCurrentOnCore {ctx : LabelingContext}
     {e : CoreId} {syscallId : UInt32}
     {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64} {S : SystemState}
-    (E : EntryPremises S) (hRT : S.residentsHaveTcbs)
+    (E : EntryPremises S) (hReady : S.retypeReady) (hRT : S.residentsHaveTcbs)
     (hB : finalisingDeleteBundle S) (hBNR : S.blockedNotResident) (hYA : S.yieldLinksAgree)
     (hYN : S.yieldLinkedNotResident) (hPlaced : placedThreadsHaveTcbs S)
     (hAwayCur : ∀ t, S.scheduler.currentOnCore e = some t → ∀ c, S.queuedOn c t = false)
@@ -317,8 +318,8 @@ theorem syscallDispatchCrossCoreStep_contextMatchesCurrentOnCore {ctx : Labeling
       x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 S).2 e := by
   obtain ⟨outcome, st', hD⟩ := Platform.FFI.syscallDispatchFromAbi_total ctx e syscallId
     x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 S
-  have hDInv := (syscallDispatchFromAbi_stepCovers E.objInv hB hPlaced hAwayCur hD).2
-  have hStage := syscallDispatchFromAbi_stagedContextMatches E hRT hB hBNR hYA hYN hPlaced
+  have hDInv := (syscallDispatchFromAbi_stepCovers E.objInv hB hPlaced hReady hAwayCur hD).2
+  have hStage := syscallDispatchFromAbi_stagedContextMatches E hReady hRT hB hBNR hYA hYN hPlaced
     hAwayCur hM hSpill hD
   have iStage := (stageCallerReturnFor_stepCovers e (S.scheduler.currentOnCore e) st' outcome
     hDInv).2
@@ -352,7 +353,7 @@ theorem syscallDispatchEntryState_preserves_contextMatchesCurrentOnCore (ctx : L
     (e : CoreId) (trapped : Architecture.InFlightContext)
     (frame : Option Architecture.InFlightContext)
     (hAdm : syscallEntryContextOrFaulted frame = .ok trapped) (bytes : ByteArray) (n : Nat)
-    (st : SystemState) (E : EntryPremises st)
+    (st : SystemState) (E : EntryPremises st) (hReady : st.retypeReady)
     (hB : finalisingDeleteBundle (Architecture.IpcBufferRead.syncUserWords
       (Architecture.saveCapturedSyscallFrame st e frame) bytes n))
     (hPlaced : placedThreadsHaveTcbs (Architecture.IpcBufferRead.syncUserWords
@@ -396,6 +397,7 @@ theorem syscallDispatchEntryState_preserves_contextMatchesCurrentOnCore (ctx : L
   have hM := syscallEntrySaved_contextMatchesCurrentOnCore hAdm st e bytes n E.objInv
   refine syncUserWords_contextMatchesCurrentOnCore _ ByteArray.empty 0 e ?_
   exact syscallDispatchCrossCoreStep_contextMatchesCurrentOnCore (E.of_ipcFrame hS hF)
+    (retypeReady_syscallEntrySynced e frame bytes n hReady)
     (ResidentsHaveTcbs.of_kept hRT hM0 ((tcbsKept_saveCapturedSyscallFrame st e frame
       E.objInv).trans (tcbsKept.of_objects_eq
         (Architecture.IpcBufferRead.syncUserWords_objects _ bytes n))))
@@ -417,7 +419,7 @@ theorem syscallDispatchEntryState_preserves_contextMatchesCurrentEveryCore
     (ctx : LabelingContext) (e : CoreId) (trapped : Architecture.InFlightContext)
     (frame : Option Architecture.InFlightContext)
     (hAdm : syscallEntryContextOrFaulted frame = .ok trapped) (bytes : ByteArray) (n : Nat)
-    (st : SystemState) (E : EntryPremises st)
+    (st : SystemState) (E : EntryPremises st) (hReady : st.retypeReady)
     (hB : finalisingDeleteBundle (Architecture.IpcBufferRead.syncUserWords
       (Architecture.saveCapturedSyscallFrame st e frame) bytes n))
     (hPlaced : placedThreadsHaveTcbs (Architecture.IpcBufferRead.syncUserWords
@@ -436,9 +438,9 @@ theorem syscallDispatchEntryState_preserves_contextMatchesCurrentEveryCore
   by_cases hd : d = e
   · subst hd
     exact syscallDispatchEntryState_preserves_contextMatchesCurrentOnCore ctx d trapped frame
-      hAdm bytes n st E hB hPlaced hAwayCur hRT hBNR hYA hYN
+      hAdm bytes n st E hReady hB hPlaced hAwayCur hRT hBNR hYA hYN
   · exact syscallDispatchEntryState_preserves_contextMatchesCurrentOffCore ctx e trapped frame
-      bytes n st E hB hPlaced hAwayCur hC hRT hBNR hYA hYN d hd (h d hd)
+      bytes n st E hReady hB hPlaced hAwayCur hC hRT hBNR hYA hYN d hd (h d hd)
 
 end
 

@@ -30,10 +30,9 @@ ids (the range holding enough free ids, then each of them), of the object
 store's capacity, of the VSpace roots' ASIDs and of the
 kernel heap; `untypedRetypeWindowWrites` is the carves, one
 `untypedRetypePerformAt` per object.  Each carve still reads its own admission
-(`untypedRetypeAdmittedAt`) before it writes, so every write the window makes is
-a successful `untypedRetypeObject` (`untypedRetypeWindowWrites_chain`); under
-the store's table invariants an admitted window admits every carve
-(`untypedRetypeWindow_admitsEveryCarve`), so the window either refuses before
+(`untypedRetypeAdmittedAt`) before it writes; under the store's table
+invariants an admitted window admits every carve, each at a fresh id
+(`untypedRetypeWindow_admitsEveryCarve`, `untypedRetypeWindowResult_steps`), so the window either refuses before
 any write and returns the state it was handed, or makes all `count` objects.
 
 Only the first carve may reset the untyped: it leaves a derivation child in the
@@ -414,13 +413,16 @@ theorem untypedRetypePerformAt_idPools (src dst : CSpaceAddr) (childId : SeLe4n.
     · rfl
   · rfl
 
-/-- **A chain of successful carves** from one state to another: what a window
-writes (`untypedRetypeWindowWrites_chain`).  An invariant every single carve
-keeps is kept by the chain (`RetypeCarveChain.preserves`). -/
+/-- **A chain of successful carves, each at a fresh child id**, from one state
+to another: what an admitted window writes on a store whose bookkeeping agrees
+(`untypedRetypeWindowResult_steps`, WS-SX SX53.1 part 5).  An invariant every
+single carve at a fresh id keeps is kept by the chain
+(`RetypeCarveChain.preserves`). -/
 inductive RetypeCarveChain : SystemState → SystemState → Prop
   | done (st : SystemState) : RetypeCarveChain st st
   | carve {st st1 st' : SystemState} (src dst : CSpaceAddr) (childId : SeLe4n.ObjId)
-      (req : CarveRequest) (h : untypedRetypeObject src childId dst req st = .ok ((), st1))
+      (req : CarveRequest) (hF : carveIdFresh st src childId)
+      (h : untypedRetypeObject src childId dst req st = .ok ((), st1))
       (rest : RetypeCarveChain st1 st') : RetypeCarveChain st st'
 
 /-- **A carve keeps the object table well formed**: its stores, the scrub
@@ -429,10 +431,11 @@ do. -/
 theorem untypedRetypeObject_preserves_objects_invExt {src dst : CSpaceAddr}
     {childId : SeLe4n.ObjId} {req : CarveRequest} {st st' : SystemState}
     (hInv : st.objects.invExt)
+    (hIdFresh : carveIdFresh st src childId)
     (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     st'.objects.invExt := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hStep
+    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hIdFresh hStep
   obtain ⟨_, _, _, stUt, _, stCh, _, _, _, _, _, _, _, _, _, _, _, hStUt, hStCh, _, hStIdx⟩ :=
     untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
   have hInvUt := storeObject_preserves_objects_invExt _ _ _ _ hInv hStUt
@@ -448,37 +451,23 @@ reflexive and transitive and holds across each successful carve from a state
 satisfying `P`, where every carve keeps `P`, holds across the chain. -/
 theorem RetypeCarveChain.rel {P : SystemState → Prop} {R : SystemState → SystemState → Prop}
     (hRefl : ∀ s, R s s) (hTrans : ∀ {a b c}, R a b → R b c → R a c)
-    (hKeep : ∀ {src dst childId req s s1}, P s →
+    (hKeep : ∀ {src dst childId req s s1}, P s → carveIdFresh s src childId →
       untypedRetypeObject src childId dst req s = .ok ((), s1) → P s1)
-    (hStep : ∀ {src dst childId req s s1}, P s →
+    (hStep : ∀ {src dst childId req s s1}, P s → carveIdFresh s src childId →
       untypedRetypeObject src childId dst req s = .ok ((), s1) → R s s1)
     {st st' : SystemState} (h : RetypeCarveChain st st') (hP : P st) : R st st' := by
   induction h with
   | done s => exact hRefl s
-  | carve src dst childId req hC _ ih => exact hTrans (hStep hP hC) (ih (hKeep hP hC))
+  | carve src dst childId req hF hC _ ih => exact hTrans (hStep hP hF hC) (ih (hKeep hP hF hC))
 
 /-- **An invariant every single carve keeps, the chain keeps.** -/
 theorem RetypeCarveChain.preserves {P : SystemState → Prop}
-    (hKeep : ∀ {src dst childId req s s1}, P s →
+    (hKeep : ∀ {src dst childId req s s1}, P s → carveIdFresh s src childId →
       untypedRetypeObject src childId dst req s = .ok ((), s1) → P s1)
     {st st' : SystemState} (h : RetypeCarveChain st st') (hP : P st) : P st' := by
   induction h with
   | done _ => exact hP
-  | carve _ _ _ _ hC _ ih => exact ih (hKeep hP hC)
-
-/-- **Every write a window makes is a successful carve.** -/
-theorem untypedRetypeWindowWrites_chain (src dst : CSpaceAddr) (ids : Nat → SeLe4n.ObjId)
-    (req : CarveRequest) : ∀ (i k : Nat) (st : SystemState),
-    RetypeCarveChain st (untypedRetypeWindowWrites src dst ids req i k st)
-  | _, 0, st => .done st
-  | i, k + 1, st => by
-    unfold untypedRetypeWindowWrites
-    split
-    · next hA =>
-      exact .carve src (retypeChildSlot dst i) (ids i) (req.atState st)
-        (untypedRetypeObject_of_admitted hA)
-        (untypedRetypeWindowWrites_chain src dst ids req (i + 1) k _)
-    · exact .done st
+  | carve _ _ _ _ hF hC _ ih => exact ih (hKeep hP hF hC)
 
 /-- **What a successful window writes**: a chain of successful carves, then a
 draw of ids from the pools (WS-SX SX53.1, D87).  What the carves keep and the
@@ -491,9 +480,9 @@ inductive RetypeWindowSteps : SystemState → SystemState → Prop
 /-- **What every single carve and the draw do, the window does.** -/
 theorem RetypeWindowSteps.rel {P : SystemState → Prop} {R : SystemState → SystemState → Prop}
     (hRefl : ∀ s, R s s) (hTrans : ∀ {a b c}, R a b → R b c → R a c)
-    (hKeep : ∀ {src dst childId req s s1}, P s →
+    (hKeep : ∀ {src dst childId req s s1}, P s → carveIdFresh s src childId →
       untypedRetypeObject src childId dst req s = .ok ((), s1) → P s1)
-    (hStep : ∀ {src dst childId req s s1}, P s →
+    (hStep : ∀ {src dst childId req s s1}, P s → carveIdFresh s src childId →
       untypedRetypeObject src childId dst req s = .ok ((), s1) → R s s1)
     (hDraw : ∀ {s : SystemState} (pools : Array ObjIdPool), P s → R s { s with idPools := pools })
     {st st' : SystemState} (h : RetypeWindowSteps st st') (hP : P st) : R st st' := by
@@ -503,7 +492,7 @@ theorem RetypeWindowSteps.rel {P : SystemState → Prop} {R : SystemState → Sy
 
 /-- **An invariant every single carve and the draw keep, the window keeps.** -/
 theorem RetypeWindowSteps.preserves {P : SystemState → Prop}
-    (hKeep : ∀ {src dst childId req s s1}, P s →
+    (hKeep : ∀ {src dst childId req s s1}, P s → carveIdFresh s src childId →
       untypedRetypeObject src childId dst req s = .ok ((), s1) → P s1)
     (hDraw : ∀ {s : SystemState} (pools : Array ObjIdPool), P s → P { s with idPools := pools })
     {st st' : SystemState} (h : RetypeWindowSteps st st') (hP : P st) : P st' := by
@@ -523,10 +512,6 @@ theorem untypedRetypeWindow_ok {src dst : CSpaceAddr} {req : CarveRequest} {coun
     simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
     exact ⟨rfl, h.symm⟩
 
-/-- **A window's result is a chain of successful carves and a draw.** -/
-theorem untypedRetypeWindowResult_steps (src dst : CSpaceAddr) (req : CarveRequest) (count : Nat)
-    (st : SystemState) : RetypeWindowSteps st (untypedRetypeWindowResult src dst req count st) :=
-  .mk (untypedRetypeWindowWrites_chain src dst _ req 0 count st) _
 
 -- ============================================================================
 -- The window as compiled

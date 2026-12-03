@@ -430,7 +430,7 @@ state with the entry's IPC-buffer words handed to it — as the seam's does
 theorem syscallDispatchEntryState_preserves_residentsHaveTcbs (ctx : LabelingContext)
     (e : CoreId) (trapped : Architecture.InFlightContext)
     (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
-    (st : SystemState) (E : EntryPremises st)
+    (st : SystemState) (E : EntryPremises st) (hReady : st.retypeReady)
     (hInv0 : st.objects.invExt) (hR0 : st.runQueueRefined) (hD0 : st.currentDequeuedUnique)
     (hB : finalisingDeleteBundle (Architecture.IpcBufferRead.syncUserWords
       (Architecture.saveCapturedSyscallFrame st e frame) bytes n))
@@ -480,7 +480,7 @@ theorem syscallDispatchEntryState_preserves_residentsHaveTcbs (ctx : LabelingCon
     trapped.pstate trapped.sp trapped.x30
     (Architecture.IpcBufferRead.syncUserWords (Architecture.saveCapturedSyscallFrame st e frame) bytes n)
   rw [syscallDispatchCrossCoreStep_of_ok hD]
-  have A := syscallDispatchFromAbi_runQueueEntryStage ES hD
+  have A := syscallDispatchFromAbi_runQueueEntryStage ES (retypeReady_syscallEntrySynced e frame bytes n hReady) hD
   have B := (stageCallerReturnFor_runQueueStage ((Architecture.IpcBufferRead.syncUserWords
     (Architecture.saveCapturedSyscallFrame st e frame) bytes n).scheduler.currentOnCore e)
     st' e outcome)
@@ -500,7 +500,7 @@ theorem syscallDispatchEntryState_preserves_residentsHaveTcbs (ctx : LabelingCon
   have Full := (hS.entry.toOn _).trans (ABC.trans
     ((settleThenActivateOnCore_runQueueEntryStage _ e).toOn _))
   have hInvM := (ABC.1.links hInvS hRS).1
-  obtain ⟨hDc, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInvS hB hPlaced hAwayCur hD
+  obtain ⟨hDc, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInvS hB hPlaced (retypeReady_syscallEntrySynced e frame bytes n hReady) hAwayCur hD
   obtain ⟨hStage, hStageInv⟩ := stageCallerReturnFor_stepCovers e
     ((Architecture.IpcBufferRead.syncUserWords (Architecture.saveCapturedSyscallFrame st e frame)
       bytes n).scheduler.currentOnCore e) st' outcome hDInv

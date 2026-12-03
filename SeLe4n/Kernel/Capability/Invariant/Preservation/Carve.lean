@@ -592,10 +592,11 @@ the tree did not name it and the edge closes no cycle. -/
 theorem untypedRetypeObject_preserves_capabilityInvariantBundle
     (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
     (st st' : SystemState) (hInv : capabilityInvariantBundle st)
+    (hIdFresh : carveIdFresh st src childId)
     (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     capabilityInvariantBundle st' := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hInv.2.2.2.2.1 hStep
+    untypedRetypeObject_ok_decompose src dst childId req st st' hInv.2.2.2.2.1 hIdFresh hStep
   have hKids := CarveRequest.object_untyped_children untypedId childId ut
     (req.carveIndex ut (retypeFreeIndex st src utCap)) req
   have hInv1 := untypedStage_preserves_capabilityInvariantBundle st st1 src untypedId

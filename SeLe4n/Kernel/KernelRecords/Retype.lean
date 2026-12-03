@@ -210,13 +210,14 @@ namespace RecordsStage
 index, the scrub, the capability insert and the derivation edge. -/
 theorem untypedRetypeObject {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     {req : CarveRequest} {st st' : SystemState}
+    (hIdFresh : carveIdFresh st src childId)
     (h : _root_.SeLe4n.Kernel.untypedRetypeObject src childId dst req st = .ok ((), st')) :
     RecordsStage st st' := by
   intro hK
   have hInv := KernelRecords.objects_invExt hK
   have hAdm := untypedRetypeObject_ok_admissible src dst childId req st st' h
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hInv h
+    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hIdFresh h
   have hFresh := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt
   obtain ⟨ut₀, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, _, _, _, hLk, _, _, hStUt, hStCh, hOCh,
     hStIdx⟩ := untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
@@ -257,11 +258,12 @@ theorem untypedRetypeFromCap {tid : SeLe4n.ThreadId} {ec : Concurrency.CoreId}
     {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError SeLe4n.Kernel.Architecture.SyscallArgDecode.UntypedRetypeArgs}
     {st st' : SystemState}
+    (hReady : st.retypeReady)
     (h : _root_.SeLe4n.Kernel.untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     RecordsStage st st' :=
-  (untypedRetypeFromCap_chain h).rel (P := fun _ => True) RecordsStage.refl
-    (fun h1 h2 => h1.trans h2) (fun _ _ => trivial)
-    (fun _ hC => untypedRetypeObject hC)
+  (untypedRetypeFromCap_chain hReady h).rel (P := fun _ => True) RecordsStage.refl
+    (fun h1 h2 => h1.trans h2) (fun _ _ _ => trivial)
+    (fun _ hF hC => untypedRetypeObject hF hC)
     (fun {s} _ _ => RecordsStage.refl s) trivial
 
 end RecordsStage

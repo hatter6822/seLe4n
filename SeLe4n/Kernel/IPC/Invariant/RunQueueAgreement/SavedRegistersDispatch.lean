@@ -656,7 +656,7 @@ theorem dispatchSyscallChecked_savedRegsKeptOffCore {ctx : LabelingContext}
       (checkedArmTaint_objectsAgreeOffTaint _)) t id).trans
       (hP d hd t (by rwa [checkedArmTaint_scheduler, checkedArmTaint_machine] at ht))
   obtain ⟨-, cap, -, -, -, hD⟩ := dispatchSyscallArmChecked_ok hD
-  have hC := (dispatchWithCapChecked_stepCovers e hInv hB hPlaced hD).1
+  have hC := (dispatchWithCapChecked_stepCovers e hInv hB hPlaced P.ready hD).1
   exact dispatchWithCapChecked_savedRegsKeptOffCore P hRT hN hB hBNR hYA hYN hD
     hC.currentKept hC.residentKept
 
@@ -669,7 +669,7 @@ IPC-buffer fill writes one core's TLB, and the dispatch writes no other core's
 thread (`dispatchSyscallChecked_savedRegsKeptOffCore`). -/
 theorem syscallEntryChecked_savedRegsKeptOffCore {ctx : LabelingContext}
     {layout : SeLe4n.SyscallRegisterLayout} {e : CoreId} {regCount : Nat}
-    {st st' : SystemState} (E : EntryPremises st)
+    {st st' : SystemState} (E : EntryPremises st) (hReady : st.retypeReady)
     (hNI : ∀ tid, st.scheduler.currentOnCore e = some tid → isIdleThreadId tid = false)
     (hRT : st.residentsHaveTcbs) (hN : st.currentNotResidentElsewhere)
     (hB : finalisingDeleteBundle st) (hBNR : st.blockedNotResident) (hYA : st.yieldLinksAgree)
@@ -692,7 +692,7 @@ theorem syscallEntryChecked_savedRegsKeptOffCore {ctx : LabelingContext}
   have hF := SystemState.RunQueueStage.of_frame (st := st)
     (st' := st) rfl rfl rfl
   exact dispatchSyscallChecked_savedRegsKeptOffCore (st := st)
-    ((E.of_ipcFrame hF (IpcFrame.of_frame rfl fun _ => rfl)).arm hCur (hNI tid hCur))
+    ((E.of_ipcFrame hF (IpcFrame.of_frame rfl fun _ => rfl)).arm hCur (hNI tid hCur) hReady)
     hRT (CurrentNotResidentElsewhere.of_frame hN rfl rfl)
     (finalisingDeleteBundle.of_objects_scheduler_eq (s := st) rfl rfl hB) hBNR hYA hYN
     hPlaced (fun t ht c => hAwayCur t ht c) h
@@ -837,7 +837,7 @@ would break the remote stall's rule; none does. -/
 theorem syscallDispatchFromAbi_savedRegsKeptOffCore {ctx : LabelingContext} {e : CoreId}
     {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
     {st st' : SystemState} {outcome : Architecture.SyscallOutcome}
-    (E : EntryPremises st) (hRT : st.residentsHaveTcbs) (hN : st.currentNotResidentElsewhere)
+    (E : EntryPremises st) (hReady : st.retypeReady) (hRT : st.residentsHaveTcbs) (hN : st.currentNotResidentElsewhere)
     (hB : finalisingDeleteBundle st) (hBNR : st.blockedNotResident) (hYA : st.yieldLinksAgree)
     (hYN : st.yieldLinkedNotResident) (hPlaced : placedThreadsHaveTcbs st)
     (hAwayCur : ∀ t, st.scheduler.currentOnCore e = some t → ∀ c, st.queuedOn c t = false)
@@ -846,7 +846,7 @@ theorem syscallDispatchFromAbi_savedRegsKeptOffCore {ctx : LabelingContext} {e :
     savedRegsKeptOffCore e st st' := by
   have hInv := E.objInv
   have hU := currentsUnique_of_dequeuedUnique E.dequeued
-  have hC := (syscallDispatchFromAbi_stepCovers hInv hB hPlaced hAwayCur h).1
+  have hC := (syscallDispatchFromAbi_stepCovers hInv hB hPlaced hReady hAwayCur h).1
   unfold Platform.FFI.syscallDispatchFromAbi at h
   split at h
   · cases h; exact savedRegsKeptOffCore_refl e st
@@ -1047,10 +1047,11 @@ theorem syscallDispatchFromAbi_savedRegsKeptOffCore {ctx : LabelingContext} {e :
         (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6) := by
       rw [hEq]; exact SystemState.RunQueueStage.updateTcb _ _ (fun _ _ => rfl)
     have E1 := E.of_ipcFrame hS (by rw [hEq]; exact IpcFrame.updateTcb _ _ fun _ => rfl)
-    have hC2 := (syscallEntryChecked_stepCovers iW hB' hPl hAwayW hE).1
+    have hC2 := (syscallEntryChecked_stepCovers iW hB' hPl (retypeReady_writeFfiRegistersToTcb tid syscallId x0 x1 x2 x3 x4 x5 x6 hReady) hAwayW hE).1
     refine savedRegsKeptOffCore_trans_stepCovers
       (writeFfiRegistersToTcb_savedRegsKeptOffCore syscallId x0 x1 x2 x3 x4 x5 x6 hInv hCur hU hN)
-      (syscallEntryChecked_savedRegsKeptOffCore E1 (fun t ht => ?_) ?_ ?_ hB' ?_ ?_ ?_ hPl hAwayW
+      (syscallEntryChecked_savedRegsKeptOffCore E1
+        (retypeReady_writeFfiRegistersToTcb tid syscallId x0 x1 x2 x3 x4 x5 x6 hReady) (fun t ht => ?_) ?_ ?_ hB' ?_ ?_ ?_ hPl hAwayW
         hE) hC2
     · rw [Platform.FFI.writeFfiRegistersToTcb_scheduler, hCur] at ht
       cases ht; exact hNI

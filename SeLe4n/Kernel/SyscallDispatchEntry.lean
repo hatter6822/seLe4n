@@ -1336,4 +1336,66 @@ theorem rescheduleSgisFromFlags_recordSyscallRefusal_eq
       = rescheduleSgisFromFlags pending post.scheduler.reschedulePending := by
   rw [Platform.FFI.recordSyscallRefusal_scheduler_eq]
 
+/-! ### The retype readiness across the entry's register writes
+
+The retype arm reads its carves' freshness off the store's retype readiness
+(`SystemState.retypeReady`) on the state the dispatch runs from; an entry reads
+it off the state it starts from and carries it across the trap-frame save, the
+IPC-buffer words handed to the state, and the ABI argument spill, each of which
+writes thread registers alone. -/
+
+/-- The syscall trap-frame save writes thread registers and the core's
+registers alone: the retype readiness holds after it. -/
+theorem retypeReady_saveCapturedSyscallFrame {st : SystemState} (c : CoreId)
+    (frame : Option Architecture.InFlightContext) (R : st.retypeReady) :
+    (Architecture.saveCapturedSyscallFrame st c frame).retypeReady := by
+  have hT : ∀ (s : SystemState) (rf : SeLe4n.RegisterFile), s.retypeReady →
+      (Architecture.saveTrapFrameOnCore s c rf).retypeReady := fun s rf Q => by
+    unfold Architecture.saveTrapFrameOnCore
+    split
+    · split
+      next tid _ =>
+        split
+        · exact (Q.updateTcb tid _).of_tables_eq rfl rfl rfl
+        · exact Q
+      · exact Q
+    · exact Q
+  have hV : ∀ (s : SystemState) (rf saved : SeLe4n.RegisterFile), s.retypeReady →
+      (Architecture.saveVacatedFrameOnCore s c rf saved).retypeReady := fun s rf saved Q => by
+    unfold Architecture.saveVacatedFrameOnCore
+    split
+    · split
+      · split
+        · exact Q.updateTcb _ _
+        · exact Q
+      · exact Q
+    · exact Q
+  cases frame with
+  | none => exact R
+  | some ic => exact hV _ _ _ (hT _ _ R)
+
+/-- The entry's IPC-buffer words handed to the state write no object. -/
+theorem retypeReady_syncUserWords {st : SystemState} (bytes : ByteArray) (n : Nat)
+    (R : st.retypeReady) : (Architecture.IpcBufferRead.syncUserWords st bytes n).retypeReady :=
+  R.of_tables_eq (Architecture.IpcBufferRead.syncUserWords_objects _ _ _)
+    (by unfold Architecture.IpcBufferRead.syncUserWords; split <;> rfl)
+    (by unfold Architecture.IpcBufferRead.syncUserWords; split <;> rfl)
+    (by unfold Architecture.IpcBufferRead.syncUserWords; split <;> ghosts_kept)
+
+/-- The ABI argument spill writes one thread's registers alone. -/
+theorem retypeReady_writeFfiRegistersToTcb {st : SystemState} (tid : SeLe4n.ThreadId)
+    (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UInt64) (R : st.retypeReady) :
+    (Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6).retypeReady := by
+  unfold Platform.FFI.writeFfiRegistersToTcb
+  exact R.updateTcb _ _
+
+/-- The state the syscall entry's dispatch runs from: the trap-frame save, then
+the IPC-buffer words. -/
+theorem retypeReady_syscallEntrySynced {st : SystemState} (c : CoreId)
+    (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
+    (R : st.retypeReady) :
+    (Architecture.IpcBufferRead.syncUserWords
+      (Architecture.saveCapturedSyscallFrame st c frame) bytes n).retypeReady :=
+  retypeReady_syncUserWords bytes n (retypeReady_saveCapturedSyscallFrame c frame R)
+
 end SeLe4n.Kernel

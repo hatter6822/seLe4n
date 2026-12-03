@@ -57,7 +57,7 @@ theorem syscallEntryChecked_lendersStage {ctx : LabelingContext}
     {st st' : SystemState} (hInv : st.objects.invExt)
     (P : SyscallEntryLendPremises ctx layout e regCount st) (hR : CurrentReady st)
     (hW : endpointWaitersLabelsEqual ctx st)
-    (hA : notificationLabelsAgree ctx st)
+    (hA : notificationLabelsAgree ctx st) (hReady : st.retypeReady)
     (h : syscallEntryChecked ctx layout e regCount st = .ok ((), st')) :
     LendersStage ctx st st' := by
   unfold syscallEntryChecked at h
@@ -73,7 +73,7 @@ theorem syscallEntryChecked_lendersStage {ctx : LabelingContext}
   · cases h
   rename_i decoded hDec
   exact dispatchSyscallChecked_lendersStage ctx decoded tid e st st' hInv
-    (P tid (regs, s0) decoded hCur hP hDec) (hR e tid hCur) hW hA h
+    (P tid (regs, s0) decoded hCur hP hDec) (hR e tid hCur) hW hA hReady h
 
 
 
@@ -327,7 +327,7 @@ theorem syscallDispatchFromAbi_lendersStage {ctx : LabelingContext} {e : CoreId}
     {st st' : SystemState} {outcome : Architecture.SyscallOutcome} (hInv : st.objects.invExt)
     (P : SyscallAbiLendPremises ctx e syscallId x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st)
     (hR : CurrentReady st) (hW : endpointWaitersLabelsEqual ctx st)
-    (hA : notificationLabelsAgree ctx st)
+    (hA : notificationLabelsAgree ctx st) (hReady : st.retypeReady)
     (h : Platform.FFI.syscallDispatchFromAbi ctx e syscallId x0 x1 x2 x3 x4 x5
       x6 elr spsr spEl0 x30 st = .ok (outcome, st')) :
     LendersStage ctx st st' := by
@@ -380,7 +380,8 @@ theorem syscallDispatchFromAbi_lendersStage {ctx : LabelingContext} {e : CoreId}
   · rename_i hE
     cases h
     exact F1.stage.trans (syscallEntryChecked_lendersStage F1.invExt (P.entry tid hCur) hR1
-      (W1.waiters hW) (W1.ntfn ctx hA) hE)
+      (W1.waiters hW) (W1.ntfn ctx hA)
+      (retypeReady_writeFfiRegistersToTcb tid syscallId x0 x1 x2 x3 x4 x5 x6 hReady) hE)
 
 /-- **The syscall step keeps the lenders' flow**: the ABI dispatch, the
 caller's return staging, the local scheduling point, the residency settlement,
@@ -405,7 +406,7 @@ theorem syscallDispatchCrossCoreStep_lendersStage {ctx : LabelingContext} {e : C
     (st.scheduler.currentOnCore e) _ e F0.invExt)
   have F2 := F1.trans (RecordsFrame.scheduleLocalSuccessorFrom (st.scheduler.currentOnCore e) _ e F1.invExt)
   have F3 := F2.trans (RecordsFrame.settleResidencyOnCore _ e F2.invExt)
-  exact (syscallDispatchFromAbi_lendersStage (KernelRecords.objects_invExt hK) P hR hW hA hD).trans
+  exact (syscallDispatchFromAbi_lendersStage (KernelRecords.objects_invExt hK) P hR hW hA PR.ready hD).trans
     (((((LendersStage.of_kept (chainObjectsKept.stageCallerReturnFor _ _ e outcome hI)).trans
       (LendersStage.of_kept (chainObjectsKept.dropReturnedContextCaller _ _ _ e))).trans
       (LendersStage.of_kept (chainObjectsKept.scheduleLocalSuccessorFrom _ _ e F1.invExt))).trans

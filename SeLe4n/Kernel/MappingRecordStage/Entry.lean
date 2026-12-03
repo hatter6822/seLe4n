@@ -501,6 +501,7 @@ theorem syscallDispatchEntryState_mappingStage (ctx : LabelingContext) (e : Core
       (Architecture.IpcBufferRead.syncUserWords_objects _ _ _)
       (by unfold Architecture.IpcBufferRead.syncUserWords; split <;> rfl)
       (by unfold Architecture.IpcBufferRead.syncUserWords; split <;> rfl)
+      (by unfold Architecture.IpcBufferRead.syncUserWords; split <;> ghosts_kept)
   exact (hS.trans (syscallDispatchCrossCoreStep_mappingStage P1)).trans
     (MappingStage.of_objects_eq (Architecture.IpcBufferRead.syncUserWords_objects _ _ _)
       (by unfold Architecture.IpcBufferRead.clearUserWords Architecture.IpcBufferRead.syncUserWords

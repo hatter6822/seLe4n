@@ -33,11 +33,14 @@ namespace SeLe4n.Kernel
 open SeLe4n.Model
 open SeLe4n.Model.SystemState (MappingStage)
 
-/-- **What the delete-chain, set-space and VSpace arms read besides**: the
-capability invariants and the teardown's well-formedness. -/
+/-- **What the delete-chain, set-space, VSpace and retype arms read besides**:
+the capability invariants, the teardown's well-formedness, and the bookkeeping's
+agreement with the objects (the retype arm's carves read their ids' freshness
+off it, `SystemState.retypeReady`). -/
 structure MappingArmPremises (st : SystemState) : Prop where
   caps : capabilityInvariantBundle st
   teardown : teardownWellFormed st
+  bookkeeping : st.bookkeepingAgrees
 
 namespace MappingArmPremises
 
@@ -46,11 +49,20 @@ variable {st st' : SystemState}
 theorem objInv (P : MappingArmPremises st) : st.objects.invExt :=
   objects_invExt_of_capabilityInvariantBundle st P.caps
 
-/-- A state with the same objects, derivation tree and ASID table. -/
+/-- **The retype arm's premise**: the store's table invariant, the ASID table's,
+the bookkeeping's agreement and the derivation tree's shape, all read off the
+arms' premises. -/
+theorem retypeReady (P : MappingArmPremises st) : st.retypeReady :=
+  ⟨P.objInv, P.teardown.2.1.1, P.bookkeeping, P.caps.2.2.2.2.2.2.2⟩
+
+/-- A state with the same objects, derivation tree, ASID table and bookkeeping
+ghosts. -/
 theorem of_tables_eq (P : MappingArmPremises st) (hO : st'.objects = st.objects)
-    (hC : st'.cdt = st.cdt) (hA : st'.asidTable = st.asidTable) : MappingArmPremises st' :=
+    (hC : st'.cdt = st.cdt) (hA : st'.asidTable = st.asidTable)
+    (hG : SystemState.ghostsKept st' st := by ghosts_kept) : MappingArmPremises st' :=
   ⟨capabilityInvariantBundle_of_objects_and_cdt_eq P.caps hO hC,
-    teardownWellFormed_of_tables_eq hO hA P.teardown⟩
+    teardownWellFormed_of_tables_eq hO hA P.teardown,
+    ((SystemState.MappingStage.of_objects_eq hO hG) P.objInv).2.2 P.bookkeeping⟩
 
 /-- One thread's record rewritten, its space slots kept: a register write. -/
 theorem updateTcb (P : MappingArmPremises st) (tid : SeLe4n.ThreadId) (f : TCB → TCB)
@@ -62,7 +74,9 @@ theorem updateTcb (P : MappingArmPremises st) (tid : SeLe4n.ThreadId) (f : TCB �
   have hI := P.objInv
   have hI' := SystemState.updateTcb_preserves_objects_invExt st tid f hI
   refine ⟨capabilityInvariantBundle_of_kindPreserving P.caps (SystemState.updateTcb_cdt _ _ _) hI'
-    (SystemState.updateTcb_kindPreservingWrite st tid f hI hf hW), ?_⟩
+    (SystemState.updateTcb_kindPreservingWrite st tid f hI hf hW), ?_,
+    P.bookkeeping.of_kept (.of_kindPreserving
+      (SystemState.updateTcb_kindPreservingWrite st tid f hI hf hW))⟩
   refine teardownWellFormed_of_roots_eq hI' (SystemState.updateTcb_asidTable _ _ _)
     (fun oid r => ?_) P.teardown
   by_cases hk : tid.toObjId = oid
@@ -79,10 +93,11 @@ theorem updateTcb (P : MappingArmPremises st) (tid : SeLe4n.ThreadId) (f : TCB �
 /-- **The premises from the kernel's invariants**: the capability invariants are
 a `proofLayerInvariantBundle` conjunct, and the teardown's well-formedness is the
 first of the records every kernel entry carries (`kernelRecordsSound`, which the
-started boot installs and every entry keeps). -/
+started boot installs and every entry keeps), and the bookkeeping's agreement is
+the bundle's `bookkeepingAgrees` conjunct. -/
 theorem of_kernelRecordsSound (hB : Architecture.proofLayerInvariantBundle st)
     (hR : st.kernelRecordsSound) : MappingArmPremises st :=
-  ⟨hB.2.1, hR.1⟩
+  ⟨hB.2.1, hR.1, hB.bookkeepingAgrees⟩
 
 end MappingArmPremises
 

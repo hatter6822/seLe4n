@@ -1912,11 +1912,12 @@ theorem timerTickOnCore_runQueueEntryStage (st : SystemState) (c : Concurrency.C
 theorem untypedRetypeFromCap_runQueueStage {tid : SeLe4n.ThreadId}
     {ec : Concurrency.CoreId} {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError SeLe4n.Kernel.Architecture.SyscallArgDecode.UntypedRetypeArgs}
-    {st st' : SystemState} (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
+    {st st' : SystemState} (hReady : st.retypeReady)
+    (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     RunQueueStage st st' :=
-  (untypedRetypeFromCap_chain h).rel (P := fun _ => True) RunQueueStage.refl
-    (fun h1 h2 => h1.trans h2) (fun _ _ => trivial)
-    (fun _ hC => untypedRetypeObject_runQueueStage hC)
+  (untypedRetypeFromCap_chain hReady h).rel (P := fun _ => True) RunQueueStage.refl
+    (fun h1 h2 => h1.trans h2) (fun _ _ _ => trivial)
+    (fun _ hF hC => untypedRetypeObject_runQueueStage hF hC)
     (fun _ _ => RunQueueStage.of_frame rfl rfl rfl) trivial
 
 /-- The per-core context unbind: the single-core unbind's state

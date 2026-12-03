@@ -1100,7 +1100,7 @@ theorem dispatchCapabilityOnly_readyKeptStage {S : SeLe4n.ThreadId → Prop}
     (decoded : SyscallDecodeResult) (cap : Capability) (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId) (k : Kernel Unit) (st st' : SystemState)
     (hArm : dispatchCapabilityOnly decoded cap tid executingCore = some k)
-    (hD : st.currentDequeuedUnique) (hStep : k st = .ok ((), st')) :
+    (hD : st.currentDequeuedUnique) (hReady : st.retypeReady) (hStep : k st = .ok ((), st')) :
     readyKeptStage S st st' := by
   unfold dispatchCapabilityOnly at hArm
   cases hSy : decoded.syscallId <;> simp only [hSy] at hArm <;> try cases hArm
@@ -1170,7 +1170,7 @@ theorem dispatchCapabilityOnly_readyKeptStage {S : SeLe4n.ThreadId → Prop}
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object _ =>
       refine readyKeptStage.of_stage ?_
-      exact untypedRetypeFromCap_runQueueStage hStep
+      exact untypedRetypeFromCap_runQueueStage hReady hStep
     all_goals try cases hStep
   case vspaceMap =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
@@ -1900,7 +1900,7 @@ theorem dispatchWithCapChecked_readyKeptStage (ctx : LabelingContext)
   | some k =>
     rw [hC] at h
     exact dispatchCapabilityOnly_readyKeptStage decoded cap tid executingCore k st st' hC
-      P.dequeued (dispatchCapabilityOnlyChecked_ok hC h)
+      P.dequeued P.ready (dispatchCapabilityOnlyChecked_ok hC h)
   | none =>
   rw [hC] at h
   dsimp only at h
@@ -2120,7 +2120,7 @@ writing one core's TLB, and the dispatch, which blocks at most its caller. -/
 theorem syscallEntryChecked_readyKeptStage {ctx : LabelingContext}
     {layout : SeLe4n.SyscallRegisterLayout} {e : CoreId} {regCount : Nat}
     {st st' : SystemState}
-    (E : EntryPremises st)
+    (E : EntryPremises st) (hReady : st.retypeReady)
     (hNI : ∀ tid, st.scheduler.currentOnCore e = some tid → isIdleThreadId tid = false)
     (h : syscallEntryChecked ctx layout e regCount st = .ok ((), st')) :
     readyKeptStage (fun t => st.scheduler.currentOnCore e = some t) st st' := by
@@ -2141,7 +2141,7 @@ theorem syscallEntryChecked_readyKeptStage {ctx : LabelingContext}
   refine readyKeptStage.mono (S := (· = tid)) (fun x hx => hx ▸ hCur) ?_
   exact readyKeptStage.trans hF.entry.1 (.of_stage hF)
     (dispatchSyscallChecked_readyKeptStage ctx decoded tid e _ st'
-      ((E.of_ipcFrame hF (IpcFrame.of_frame rfl fun _ => rfl)).arm hCur (hNI tid hCur)) h)
+      ((E.of_ipcFrame hF (IpcFrame.of_frame rfl fun _ => rfl)).arm hCur (hNI tid hCur) hReady) h)
 
 /-- **The ABI dispatch keeps every ready thread other than the core's current
 thread ready**: the argument spill writes the caller's registers, then the
@@ -2150,7 +2150,7 @@ refusal record. -/
 theorem syscallDispatchFromAbi_readyKeptStage {ctx : LabelingContext} {e : CoreId}
     {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
     {st st' : SystemState} {outcome : Architecture.SyscallOutcome}
-    (E : EntryPremises st)
+    (E : EntryPremises st) (hReady : st.retypeReady)
     (h : Platform.FFI.syscallDispatchFromAbi ctx e syscallId x0 x1 x2 x3 x4 x5
       x6 elr spsr spEl0 x30 st = .ok (outcome, st')) :
     readyKeptStage (fun t => st.scheduler.currentOnCore e = some t) st st' := by
@@ -2348,6 +2348,7 @@ theorem syscallDispatchFromAbi_readyKeptStage {ctx : LabelingContext} {e : CoreI
     cases h
     refine readyKeptStage.trans hW.entry.1 (.of_stage hW)
       (readyKeptStage.mono (fun x hx => ?_) (syscallEntryChecked_readyKeptStage E1
+        (retypeReady_writeFfiRegistersToTcb tid syscallId x0 x1 x2 x3 x4 x5 x6 hReady)
         (fun t ht => by rw [hCur1] at ht; cases ht; exact hNI) hE))
     rw [hCur1] at hx; cases hx; rfl
 
@@ -2362,7 +2363,7 @@ the state the dispatch runs from, as the sister carry's does
 theorem syscallDispatchEntryState_preserves_blockedNotResident (ctx : LabelingContext)
     (e : CoreId) (trapped : Architecture.InFlightContext)
     (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
-    (st : SystemState) (E : EntryPremises st)
+    (st : SystemState) (E : EntryPremises st) (hReady : st.retypeReady)
     (hInv0 : st.objects.invExt) (hR0 : st.runQueueRefined) (hD0 : st.currentDequeuedUnique)
     (hB : finalisingDeleteBundle (Architecture.IpcBufferRead.syncUserWords
       (Architecture.saveCapturedSyscallFrame st e frame) bytes n))
@@ -2424,7 +2425,7 @@ theorem syscallDispatchEntryState_preserves_blockedNotResident (ctx : LabelingCo
     trapped.pstate trapped.sp trapped.x30
     (Architecture.IpcBufferRead.syncUserWords (Architecture.saveCapturedSyscallFrame st e frame) bytes n)
   rw [syscallDispatchCrossCoreStep_of_ok hD]
-  have A := syscallDispatchFromAbi_runQueueEntryStage ES hD
+  have A := syscallDispatchFromAbi_runQueueEntryStage ES (retypeReady_syscallEntrySynced e frame bytes n hReady) hD
   have B := (stageCallerReturnFor_runQueueStage ((Architecture.IpcBufferRead.syncUserWords
     (Architecture.saveCapturedSyscallFrame st e frame) bytes n).scheduler.currentOnCore e)
     st' e outcome)
@@ -2444,7 +2445,7 @@ theorem syscallDispatchEntryState_preserves_blockedNotResident (ctx : LabelingCo
   have Full := (hS.entry.toOn _).trans (ABC.trans
     ((settleThenActivateOnCore_runQueueEntryStage _ e).toOn _))
   obtain ⟨hInvM, hRM⟩ := ABC.1.links hInvS hRS
-  obtain ⟨hDc, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInvS hB hPlaced hAwayCur hD
+  obtain ⟨hDc, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInvS hB hPlaced (retypeReady_syscallEntrySynced e frame bytes n hReady) hAwayCur hD
   obtain ⟨hStage, hStageInv⟩ := stageCallerReturnFor_stepCovers e
     ((Architecture.IpcBufferRead.syncUserWords (Architecture.saveCapturedSyscallFrame st e frame)
       bytes n).scheduler.currentOnCore e) st' outcome hDInv
@@ -2462,7 +2463,7 @@ theorem syscallDispatchEntryState_preserves_blockedNotResident (ctx : LabelingCo
   have r : readyKeptStage (fun t => (Architecture.IpcBufferRead.syncUserWords
       (Architecture.saveCapturedSyscallFrame st e frame) bytes n).scheduler.currentOnCore e = some t)
       _ _ :=
-    (syscallDispatchFromAbi_readyKeptStage ES hD).trans_links A.1.links
+    (syscallDispatchFromAbi_readyKeptStage ES (retypeReady_syscallEntrySynced e frame bytes n hReady) hD).trans_links A.1.links
       ((readyKeptStage.of_stage B).trans B.entry.1 ((readyKeptStage.of_stage B2).trans B2.entry.1
         fun hI hR => .of_stateMono (scheduleLocalSuccessorFrom_stateMono
           ((Architecture.IpcBufferRead.syncUserWords

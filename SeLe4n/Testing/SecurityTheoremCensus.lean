@@ -536,7 +536,9 @@ def authorityTheorems : List Name := [
   ``SeLe4n.Kernel.untypedStage_authority_untyped,
   ``SeLe4n.Kernel.untypedStage_lookupSlotCap_authority,
   ``SeLe4n.Kernel.syscallLookupCap_illegalAuthority_of_resolved,
-  ``SeLe4n.Kernel.endpointReplyCrossCoreDispatch_preserves_capabilityInvariantBundle]
+  ``SeLe4n.Kernel.endpointReplyCrossCoreDispatch_preserves_capabilityInvariantBundle,
+  ``SeLe4n.Kernel.untypedStage_authority_leaf,
+  ``SeLe4n.Kernel.untypedStage_authority_noUntypedBelow]
 
 /-- Address-space isolation: ASID reuse flushes, distinct ASIDs never share a translation, flushes restore TLB consistency, and a mapping is W^X. -/
 def addressSpaceTheorems : List Name := [

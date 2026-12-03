@@ -212,7 +212,7 @@ theorem dispatchCapabilityOnly_mappingStage
   case untypedRetype =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object _ =>
-      exact untypedRetypeFromCap_mappingStage hStep
+      exact untypedRetypeFromCap_mappingStage P.retypeReady hStep
     all_goals try cases hStep
   case vspaceMap =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep

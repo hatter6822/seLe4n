@@ -248,6 +248,7 @@ admitted by a two-way gate. -/
 theorem dispatchWithCapChecked_queueLabelsStage (ctx : LabelingContext)
     (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : CoreId)
     (gate : SyscallGate) (cap : Capability) (st st' : SystemState) (hInv : st.objects.invExt)
+    (hReady : st.retypeReady)
     (h : dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .ok ((), st')) :
     QueueLabelsStage ctx st st' := by
   unfold dispatchWithCapChecked at h
@@ -260,7 +261,7 @@ theorem dispatchWithCapChecked_queueLabelsStage (ctx : LabelingContext)
       simp only [hSy, hT] at h
       exact (QueueLabelsGatedFrame.tcbBindNotificationArmChecked hInv h).stage
     · exact (dispatchCapabilityOnly_queueLabelsFrame decoded cap tid executingCore k st st' hC
-        (fun o hSy hT => hB ⟨hSy, o, hT⟩) hInv (dispatchCapabilityOnlyChecked_ok hC h)).stage
+        (fun o hSy hT => hB ⟨hSy, o, hT⟩) hInv hReady (dispatchCapabilityOnlyChecked_ok hC h)).stage
   | none =>
   rw [hC] at h
   dsimp only at h
@@ -413,7 +414,7 @@ yield, the capability resolution (a read), the routed arm, and the taint pass,
 which writes the taint words alone. -/
 theorem dispatchSyscallChecked_queueLabelsStage (ctx : LabelingContext)
     (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : CoreId)
-    (st st' : SystemState) (hInv : st.objects.invExt)
+    (st st' : SystemState) (hInv : st.objects.invExt) (hReady : st.retypeReady)
     (h : dispatchSyscallChecked ctx decoded tid executingCore st = .ok ((), st')) :
     QueueLabelsStage ctx st st' := by
   unfold dispatchSyscallChecked at h
@@ -434,7 +435,7 @@ theorem dispatchSyscallChecked_queueLabelsStage (ctx : LabelingContext)
   cases h
   obtain ⟨-, cap, -, -, -, hD⟩ := dispatchSyscallArmChecked_ok hD
   refine (dispatchWithCapChecked_queueLabelsStage ctx decoded tid executingCore _ cap _ stPost
-    hInv hD).trans (QueueLabelsStage.of_parts (EndpointWaitersShrink.of_views ?_).waiters
+    hInv hReady hD).trans (QueueLabelsStage.of_parts (EndpointWaitersShrink.of_views ?_).waiters
       (NtfnLabelsKept.of_views ?_ ctx) (EndpointQueueLabelsKept.of_views ?_ ctx)) <;>
     exact RecordsFrame.views_of_erasure RecordsFrame.erasure_taint
       (checkedArmTaint_objectsAgreeOffTaint _)

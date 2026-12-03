@@ -4297,10 +4297,11 @@ theorem untypedRetypeObject_preserves_ipcInvariantFull
     (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
     (st st' : SystemState)
     (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
+    (hIdFresh : carveIdFresh st src childId)
     (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     ipcInvariantFull st' := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hObjInv hStep
+    untypedRetypeObject_ok_decompose src dst childId req st st' hObjInv hIdFresh hStep
   obtain ⟨hInv1, hObjInv1⟩ := untypedStage_carve_preserves_ipcInvariantFull st st1 src
     untypedId childId ut _ req _ hObjInv hInv hRt
   have hInvZ : ipcInvariantFull (req.scrub st1 ut (req.carveIndex ut (retypeFreeIndex st src utCap))) :=

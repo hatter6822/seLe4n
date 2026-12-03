@@ -993,12 +993,15 @@ capability-only tier delegates to RR3.23's payoff; each IPC arm discharges its
 flow gate and composes the admitted transition's bundle with the staging
 writes; the four SM9 arms close from their transitions' frames and the
 declassified signal's fallthrough bundle.  Staged because the `.call` arm
-reads the staged call-chain bundle; every hypothesis is a pre-state fact. -/
+reads the staged call-chain bundle; every hypothesis is a pre-state fact.  The
+retype arm reads its carves' freshness off the store's retype readiness
+(`SystemState.retypeReady`). -/
 theorem dispatchWithCapChecked_preserves_ipcInvariantFull
     (ctx : LabelingContext) (decoded : SyscallDecodeResult)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (gate : SyscallGate) (cap : Capability)
     (st st' : SystemState)
     (hQ : checkedSyscallDispatchQuiescence decoded tid executingCore gate cap st)
+    (hReady : st.retypeReady)
     (hStep : dispatchWithCapChecked ctx decoded tid executingCore gate cap st = .ok ((), st')) :
     ipcInvariantFull st' := by
   have hPack := hQ.base
@@ -1010,7 +1013,7 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
   | some k =>
       rw [hCapOnly] at hStep
       exact dispatchCapabilityOnly_preserves_ipcInvariantFull decoded cap tid executingCore k st st'
-        hCapOnly hObjInv hInv hQ.base.capOnly hQ.base.reachable.runQueueRefined
+        hCapOnly hObjInv hInv hQ.base.capOnly hQ.base.reachable.runQueueRefined hReady
         (dispatchCapabilityOnlyChecked_ok hCapOnly hStep)
   | none =>
       rw [hCapOnly] at hStep
@@ -1566,7 +1569,8 @@ dispatcher runs the arm on the capability its lookup resolved
 whose reply answers a caller, on the state the reply step left (WS-SX SX36.1),
 so the checked pack is conditioned on `syscallResolveCap` on the state the
 lookup ran on, which every successful rights-gated lookup implies
-(`syscallResolveCap_of_lookup`). -/
+(`syscallResolveCap_of_lookup`).  The retype arm reads the store's retype
+readiness (`SystemState.retypeReady`) on the entry state. -/
 theorem dispatchSyscallChecked_preserves_ipcInvariantFull
     (ctx : LabelingContext) (decoded : SyscallDecodeResult)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (st st' : SystemState)
@@ -1574,6 +1578,7 @@ theorem dispatchSyscallChecked_preserves_ipcInvariantFull
       syscallResolveCap gate s = .ok (cap, s) →
       checkedSyscallDispatchQuiescence decoded tid executingCore gate cap st)
     (hYieldReach : decoded.syscallId = .yield → ipcReachable st)
+    (hReady : st.retypeReady)
     (hStep : dispatchSyscallChecked ctx decoded tid executingCore st = .ok ((), st')) :
     ipcInvariantFull st' := by
   -- The caller/core guard passed (a success implies it), so discharge it.
@@ -1606,7 +1611,7 @@ theorem dispatchSyscallChecked_preserves_ipcInvariantFull
               obtain ⟨s, cap, -, hLk, -, hInvk⟩ := dispatchSyscallArmChecked_ok hInvk
               have hRz := syscallResolveCap_of_lookup _ s cap s hLk
               have hInvPost := dispatchWithCapChecked_preserves_ipcInvariantFull
-                ctx decoded tid executingCore _ cap st stPost (hPack s _ cap hRz) hInvk
+                ctx decoded tid executingCore _ cap st stPost (hPack s _ cap hRz) hReady hInvk
               rw [← hStep]
               exact ipcInvariantFull_of_objectsAgreeOffTaint
                 (checkedArmTaint_objectsAgreeOffTaint _) hInvPost

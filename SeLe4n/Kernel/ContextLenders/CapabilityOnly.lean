@@ -1048,10 +1048,11 @@ object or context is born with no link and no caller, seL4's zeroed object),
 the free index, the scrub, the capability insert and the derivation edge. -/
 theorem untypedRetypeObject_linksShrink {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     {req : CarveRequest} {st st' : SystemState} (hInv : st.objects.invExt)
+    (hIdFresh : carveIdFresh st src childId)
     (h : _root_.SeLe4n.Kernel.untypedRetypeObject src childId dst req st = .ok ((), st')) :
     contextStackLinksShrink st st' := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hInv h
+    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hIdFresh h
   obtain ⟨ut₀, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, _, _, _, hLk, _, _, hStUt, hStCh, hOCh,
     hStIdx⟩ := untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
   have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hInv hStUt
@@ -1085,14 +1086,15 @@ theorem untypedRetypeFromCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError SeLe4n.Kernel.Architecture.SyscallArgDecode.UntypedRetypeArgs}
     {st st' : SystemState} (hInv : st.objects.invExt)
+    (hReady : st.retypeReady)
     (h : _root_.SeLe4n.Kernel.untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     LendersFrame st st' :=
-  (untypedRetypeFromCap_chain h).rel (P := fun s => s.objects.invExt)
+  (untypedRetypeFromCap_chain hReady h).rel (P := fun s => s.objects.invExt)
     (R := fun a b => a.objects.invExt → LendersFrame a b) (fun _ => refl)
     (fun h1 h2 hI => (h1 hI).andThen h2)
-    (fun hP hC => untypedRetypeObject_preserves_objects_invExt hP hC)
-    (fun hP hC _ => ⟨untypedRetypeObject_linksShrink hP hC,
-      untypedRetypeObject_preserves_objects_invExt hP hC⟩)
+    (fun hP hF hC => untypedRetypeObject_preserves_objects_invExt hP hF hC)
+    (fun hP hF hC _ => ⟨untypedRetypeObject_linksShrink hP hF hC,
+      untypedRetypeObject_preserves_objects_invExt hP hF hC⟩)
     (fun _ _ hI => .of_views (contextStackViewsAgree_of_objects (fun _ => rfl) (fun _ => rfl)
       (fun _ => rfl)) hI) hInv hInv
 

@@ -431,7 +431,7 @@ stage. -/
 theorem syscallEntryChecked_runQueueEntryStage {ctx : LabelingContext}
     {layout : SeLe4n.SyscallRegisterLayout} {e : CoreId} {regCount : Nat}
     {st st' : SystemState}
-    (E : EntryPremises st)
+    (E : EntryPremises st) (hReady : st.retypeReady)
     (hNI : ∀ tid, st.scheduler.currentOnCore e = some tid → isIdleThreadId tid = false)
     (h : syscallEntryChecked ctx layout e regCount st = .ok ((), st')) :
     SystemState.RunQueueEntryStageOn (SystemState.currentObjOn st e) st st' := by
@@ -450,7 +450,7 @@ theorem syscallEntryChecked_runQueueEntryStage {ctx : LabelingContext}
   have hF := RunQueueStage.of_frame (st := st) (st' := st) rfl rfl rfl
   exact (hF.entry.toOn (SystemState.currentObjOn st e)).trans
     (dispatchSyscallChecked_runQueueEntryStage ctx decoded tid e _ st'
-      ((E.of_ipcFrame hF (IpcFrame.of_frame rfl fun _ => rfl)).arm hCur (hNI tid hCur)) h)
+      ((E.of_ipcFrame hF (IpcFrame.of_frame rfl fun _ => rfl)).arm hCur (hNI tid hCur) hReady) h)
 
 /-- **The run queues agree across a refused reply-receive** (WS-SX SX34): the
 legs the transition ran before it stopped are the success path's prefix -- the
@@ -908,7 +908,7 @@ checked entry, a capability-fault delivery, or a refusal record. -/
 theorem syscallDispatchFromAbi_runQueueEntryStage {ctx : LabelingContext} {e : CoreId}
     {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
     {st st' : SystemState} {outcome : Architecture.SyscallOutcome}
-    (E : EntryPremises st)
+    (E : EntryPremises st) (hReady : st.retypeReady)
     (h : Platform.FFI.syscallDispatchFromAbi ctx e syscallId x0 x1 x2 x3 x4 x5
       x6 elr spsr spEl0 x30 st = .ok (outcome, st')) :
     SystemState.RunQueueEntryStageOn (SystemState.currentObjOn st e) st st' := by
@@ -1080,6 +1080,7 @@ theorem syscallDispatchFromAbi_runQueueEntryStage {ctx : LabelingContext} {e : C
     rw [← SystemState.currentObjOn_congr (st' := Platform.FFI.writeFfiRegistersToTcb st tid syscallId
       x0 x1 x2 x3 x4 x5 x6) (by rw [Platform.FFI.writeFfiRegistersToTcb_scheduler])]
     exact (hW.entry.toOn _).trans (syscallEntryChecked_runQueueEntryStage E1
+      (retypeReady_writeFfiRegistersToTcb tid syscallId x0 x1 x2 x3 x4 x5 x6 hReady)
       (fun t ht => by rw [hCur1] at ht; cases ht; exact hNI) hE)
 
 /-- The caller's return staging writes its TCB's return frame and, when it is
@@ -1109,14 +1110,14 @@ ledger drains. -/
 theorem syscallDispatchCrossCoreStep_runQueueEntryStage {ctx : LabelingContext} {e : CoreId}
     {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
     {st : SystemState}
-    (E : EntryPremises st) :
+    (E : EntryPremises st) (hReady : st.retypeReady) :
     SystemState.RunQueueEntryStageOn (SystemState.currentObjOn st e) st
       (syscallDispatchCrossCoreStep ctx e syscallId x0 x1 x2 x3 x4 x5
         x6 elr spsr spEl0 x30 st).2 := by
   obtain ⟨outcome, st', hD⟩ := Platform.FFI.syscallDispatchFromAbi_total ctx e syscallId
     x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st
   rw [syscallDispatchCrossCoreStep_of_ok hD]
-  exact (syscallDispatchFromAbi_runQueueEntryStage E hD).trans
+  exact (syscallDispatchFromAbi_runQueueEntryStage E hReady hD).trans
     ((((((stageCallerReturnFor_runQueueStage _ _ e outcome).entry.trans
     (dropReturnedContextCaller_runQueueStage
       (contextReturnableAtEntry (syscallNumberIsReplyRecv syscallId) st (st.scheduler.currentOnCore e))
@@ -1132,7 +1133,7 @@ theorem syscallDispatchEntryState_runQueueEntryStage (ctx : LabelingContext) (e 
     (trapped : Architecture.InFlightContext)
     (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
     (st : SystemState)
-    (E : EntryPremises st) :
+    (E : EntryPremises st) (hReady : st.retypeReady) :
     SystemState.RunQueueEntryStageOn (SystemState.currentObjOn st e) st
       (Architecture.IpcBufferRead.clearUserWords
         (syscallDispatchCrossCoreBracketedStepWords ctx e trapped
@@ -1160,7 +1161,7 @@ theorem syscallDispatchEntryState_runQueueEntryStage (ctx : LabelingContext) (e 
     SystemState.currentObjOn_congr (by
       rw [Architecture.IpcBufferRead.syncUserWords_scheduler, saveCapturedSyscallFrame_scheduler])
   ((hS.entry.toOn _).trans (hL ▸ syscallDispatchCrossCoreStep_runQueueEntryStage
-    (E.of_ipcFrame hS hF))).trans (hC.entry.toOn _)
+    (E.of_ipcFrame hS hF) (retypeReady_syscallEntrySynced e frame bytes n hReady))).trans (hC.entry.toOn _)
 
 /-! ### The timer, reschedule, fault and FP/SIMD entries -/
 
@@ -1345,13 +1346,13 @@ and the bound yield among its arms. -/
 theorem syscallDispatchEntryState_preserves_refillsSound (ctx : LabelingContext)
     (e : CoreId) (trapped : Architecture.InFlightContext)
     (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
-    (st : SystemState) (E : EntryPremises st) (hRel : st.releaseQueueRefined)
+    (st : SystemState) (E : EntryPremises st) (hReady : st.retypeReady) (hRel : st.releaseQueueRefined)
     (hS : st.refillsSound) :
     (Architecture.IpcBufferRead.clearUserWords
       (syscallDispatchCrossCoreBracketedStepWords ctx e trapped
         (Architecture.IpcBufferRead.syncUserWords
           (Architecture.saveCapturedSyscallFrame st e frame) bytes n)).2).refillsSound :=
-  (syscallDispatchEntryState_runQueueEntryStage ctx e trapped frame bytes n st E).refillsSound
+  (syscallDispatchEntryState_runQueueEntryStage ctx e trapped frame bytes n st E hReady).refillsSound
     E.objInv E.refined hRel hS
 
 /-- **The timer entry keeps the refill state sound** — the drain's refills and
@@ -1441,12 +1442,12 @@ theorem _root_.SeLe4n.Model.SystemState.RunQueueEntryStageOn.yieldLinksAgree
 theorem syscallDispatchEntryState_preserves_yieldLinksAgree (ctx : LabelingContext)
     (e : CoreId) (trapped : Architecture.InFlightContext)
     (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
-    (st : SystemState) (E : EntryPremises st) (hY : st.yieldLinksAgree) :
+    (st : SystemState) (E : EntryPremises st) (hReady : st.retypeReady) (hY : st.yieldLinksAgree) :
     (Architecture.IpcBufferRead.clearUserWords
       (syscallDispatchCrossCoreBracketedStepWords ctx e trapped
         (Architecture.IpcBufferRead.syncUserWords
           (Architecture.saveCapturedSyscallFrame st e frame) bytes n)).2).yieldLinksAgree :=
-  (syscallDispatchEntryState_runQueueEntryStage ctx e trapped frame bytes n st E
+  (syscallDispatchEntryState_runQueueEntryStage ctx e trapped frame bytes n st E hReady
     ).yieldLinksAgree E.objInv E.refined hY
 
 /-- **The timer entry keeps the yield link in agreement.** -/
@@ -1532,12 +1533,12 @@ theorem _root_.SeLe4n.Model.SystemState.RunQueueEntryStageOn.notificationLinksAg
 theorem syscallDispatchEntryState_preserves_notificationLinksAgree (ctx : LabelingContext)
     (e : CoreId) (trapped : Architecture.InFlightContext)
     (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
-    (st : SystemState) (E : EntryPremises st) (hY : notificationLinksAgree st) :
+    (st : SystemState) (E : EntryPremises st) (hReady : st.retypeReady) (hY : notificationLinksAgree st) :
     notificationLinksAgree (Architecture.IpcBufferRead.clearUserWords
       (syscallDispatchCrossCoreBracketedStepWords ctx e trapped
         (Architecture.IpcBufferRead.syncUserWords
           (Architecture.saveCapturedSyscallFrame st e frame) bytes n)).2) :=
-  (syscallDispatchEntryState_runQueueEntryStage ctx e trapped frame bytes n st E
+  (syscallDispatchEntryState_runQueueEntryStage ctx e trapped frame bytes n st E hReady
     ).notificationLinksAgree E.objInv E.refined hY
 
 /-- **The timer entry keeps the notification link in agreement.** -/
