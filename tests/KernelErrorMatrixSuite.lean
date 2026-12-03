@@ -806,7 +806,8 @@ refactor unifies the Except wrapper with `KernelError`, add a row here
 -- straightforward production trigger paths but were not previously
 -- exercised by the matrix:  `invalidObjectType`, `translationFault`,
 -- `endpointQueueEmpty`, `untypedTypeMismatch`, `untypedDeviceRestriction`,
--- `childIdSelfOverwrite`.
+-- `childIdSelfOverwrite` (whose row became `untypedAllocSizeTooSmall`'s when
+-- discriminant 24 was retired).
 -- ============================================================================
 
 /-- Row: `storeObjectKindChecked` rejects a cross-variant overwrite with
@@ -899,15 +900,17 @@ private def row_untypedTypeMismatch : KernelErrorRejection :=
       runUnit (SeLe4n.Kernel.untypedRetypeObject ⟨cnodeId, SeLe4n.Slot.ofNat 0⟩ childId
         ⟨cnodeId, SeLe4n.Slot.ofNat 1⟩ .endpoint st) }
 
-/-- Row: the untyped carve (`untypedRetypeObject`) with childId == untypedId returns
-`.childIdSelfOverwrite`. -/
-private def row_childIdSelfOverwrite : KernelErrorRejection :=
+/-- Row: the untyped carve (`untypedRetypeObject`) of a child untyped smaller
+than an untyped's allocation size returns `.untypedAllocSizeTooSmall`.  It
+replaced the `childIdSelfOverwrite` row when every carve's id came to be drawn
+fresh from its untyped's range (WS-SX SX53.1 part 6), so no carve can name its
+own untyped. -/
+private def row_untypedAllocSizeTooSmall : KernelErrorRejection :=
   { syscall       := "untypedRetypeObject"
-    expectedError := .childIdSelfOverwrite
-    scenarioTag   := "AN11A.6.childIdSelfOverwrite.same_id"
-    scenarioDesc  := "WS-H2/H-06: the carve rejects when the" ++
-                     " childId equals the untypedId — would overwrite the" ++
-                     " parent untyped with the new child object"
+    expectedError := .untypedAllocSizeTooSmall
+    scenarioTag   := "SX53.untypedAllocSizeTooSmall.child_untyped_below_page"
+    scenarioDesc  := "the carve rejects a child untyped of 2^4 bytes," ++
+                     " below an untyped's allocation size of one page"
     runScenario   := fun _ =>
       let untypedId : ObjId := ObjId.ofNat 1100
       let cnodeId : ObjId := ObjId.ofNat 1102
@@ -924,9 +927,9 @@ private def row_childIdSelfOverwrite : KernelErrorRejection :=
       let st : SystemState := { (default : SystemState) with
         objects := ((default : SystemState).objects.insert untypedId
           (.untyped ut)).insert cnodeId (.cnode cn) }
-      -- childId == untypedId — must be rejected.
-      runUnit (SeLe4n.Kernel.untypedRetypeObject ⟨cnodeId, SeLe4n.Slot.ofNat 0⟩ untypedId
-        ⟨cnodeId, SeLe4n.Slot.ofNat 1⟩ .endpoint st) }
+      -- A 16-byte child untyped — below the page an untyped takes.
+      runUnit (SeLe4n.Kernel.untypedRetypeObject ⟨cnodeId, SeLe4n.Slot.ofNat 0⟩
+        (ObjId.ofNat 1101) ⟨cnodeId, SeLe4n.Slot.ofNat 1⟩ (.untyped 4) st) }
 
 /-- Row: the untyped carve (`untypedRetypeObject`) with a child whose extent
 lies past the machine's physical address width returns `.addressOutOfBounds`. -/
@@ -1046,7 +1049,7 @@ def errorMatrix : List KernelErrorRejection :=
     row_illegalState_ipcBuffer_device_frame,
     row_endpointQueueEmpty_pop_empty,
     row_untypedTypeMismatch,
-    row_childIdSelfOverwrite,
+    row_untypedAllocSizeTooSmall,
     row_addressOutOfBounds_childExtent,
     row_untypedDeviceRestriction ]
 

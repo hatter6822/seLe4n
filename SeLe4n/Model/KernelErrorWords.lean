@@ -25,7 +25,7 @@ namespace SeLe4n.Model.KernelError
 /-- The canonical numeric discriminant of each `KernelError` — the table
 that previously lived only in `Platform.FFI.KernelError.toUInt32` (which
 becomes this function's `UInt32` instance, so the table exists exactly once).
-Discriminants `11`, `35`, `37`, `56` and `57` are retired (`retiredDiscriminants`) and no variant has one.  Mirrors `rust/sele4n-types/src/error.rs` exactly;
+Discriminants `11`, `24`, `25`, `35`, `37`, `56` and `57` are retired (`retiredDiscriminants`) and no variant has one.  Mirrors `rust/sele4n-types/src/error.rs` exactly;
 `tests/SyscallDispatchSuite.lean` round-trips the pairing. -/
 @[inline] def toDiscriminant : KernelError → Nat
   | .invalidCapability _           => 0
@@ -52,8 +52,8 @@ Discriminants `11`, `35`, `37`, `56` and `57` are retired (`retiredDiscriminants
   | .untypedTypeMismatch           => 21
   | .untypedDeviceRestriction      => 22
   | .untypedAllocSizeTooSmall      => 23
-  | .childIdSelfOverwrite          => 24
-  | .childIdCollision              => 25
+  -- 24: retired (`retiredDiscriminants`).
+  -- 25: retired (`retiredDiscriminants`).
   | .addressOutOfBounds            => 26
   | .ipcMessageTooLarge            => 27
   | .ipcMessageTooManyCaps         => 28
@@ -121,8 +121,8 @@ def ofDiscriminant? : Nat → Option KernelError
   | 21 => some .untypedTypeMismatch
   | 22 => some .untypedDeviceRestriction
   | 23 => some .untypedAllocSizeTooSmall
-  | 24 => some .childIdSelfOverwrite
-  | 25 => some .childIdCollision
+  -- 24: retired (`retiredDiscriminants`), decodes to `none`.
+  -- 25: retired (`retiredDiscriminants`), decodes to `none`.
   | 26 => some .addressOutOfBounds
   | 27 => some .ipcMessageTooLarge
   | 28 => some .ipcMessageTooManyCaps
@@ -202,7 +202,10 @@ def kernelErrorEncodingBound : Nat := 61
 
 /-- **Retired discriminants**, reserved and never reassigned: `11`, the
 `mappingConflict` a map onto an entry already in use answered before it answered
-seL4's `seL4_DeleteFirst` (`targetSlotOccupied`), and `35`, the
+seL4's `seL4_DeleteFirst` (`targetSlotOccupied`), `24` and `25`, the
+`childIdSelfOverwrite` and `childIdCollision` a carve answered for a child id
+that named its own untyped or a live object, before every carve's id was drawn
+fresh from its untyped's range (WS-SX SX53.1), and `35`, the
 `invalidCapPtr` a capability-pointer register past `2^64` was refused with
 before a register became a 64-bit word (WS-SX SX1.3), and `37`, the
 `allocationMisaligned` the carve returned before it rounded the free index up
@@ -212,7 +215,7 @@ refused its onward hop, before the two-way notification gates and the boot's
 label check made that hop the identity flow, and `57`, the `ipcCancelled` a
 cancelled IPC answered before a cancelled IPC restarted its system call
 (WS-SX SX4).  No variant has one, and `ofDiscriminant?` decodes one to `none`. -/
-def retiredDiscriminants : List Nat := [11, 35, 37, 56, 57]
+def retiredDiscriminants : List Nat := [11, 24, 25, 35, 37, 56, 57]
 
 /-- Every discriminant is inside the table. -/
 theorem toDiscriminant_lt (e : KernelError) : toDiscriminant e < kernelErrorEncodingBound := by
@@ -272,6 +275,12 @@ theorem ofDiscriminant?_retired_declassificationDeniedAtReceiver :
 
 /-- The retired `mappingConflict` discriminant names no error. -/
 theorem ofDiscriminant?_retired_mappingConflict : ofDiscriminant? 11 = none := rfl
+
+/-- The retired `childIdSelfOverwrite` discriminant names no error. -/
+theorem ofDiscriminant?_retired_childIdSelfOverwrite : ofDiscriminant? 24 = none := rfl
+
+/-- The retired `childIdCollision` discriminant names no error. -/
+theorem ofDiscriminant?_retired_childIdCollision : ofDiscriminant? 25 = none := rfl
 
 /-! ### The error payload, in seL4's message-register order
 

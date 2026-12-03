@@ -319,9 +319,6 @@ def untypedStageAdmitted (st : SystemState) (authCnode : SeLe4n.ObjId)
     (authSlot : SeLe4n.Slot) (authCap : Capability)
     (untypedId childId : SeLe4n.ObjId) (ty : KernelObjectType) (size : Nat)
     (ut : UntypedObject) : Bool :=
-  !decide (childId = untypedId) &&
-  !((st.getObject? childId).isSome || isIrqNodeObjId InterruptLineSet.capacity childId) &&
-  childrenNameNone childId ut.children &&
   !(ut.isDevice && !ty.deviceBackable) &&
   objectIdInAddressSpace st.machine childId &&
   !decide (size < objectTypeAllocSize ty) &&
@@ -380,10 +377,7 @@ theorem untypedStageAdmitted_parts {st : SystemState} {authority : CSpaceAddr}
     {size : Nat} {ut : UntypedObject}
     (hA : untypedStageAdmitted st authority.cnode authority.slot authCap untypedId childId
       ty size ut = true) :
-    childId ≠ untypedId ∧ (st.getObject? childId).isSome = false ∧
-      isIrqNodeObjId InterruptLineSet.capacity childId = false ∧
-      ut.children.any (fun c => c.objId == childId) = false ∧
-      (ut.isDevice = false ∨ ty.deviceBackable = true) ∧
+    (ut.isDevice = false ∨ ty.deviceBackable = true) ∧
       objectIdInAddressSpace st.machine childId = true ∧
       ¬(size < objectTypeAllocSize ty) ∧
       lifecycleRetypeAuthority authCap untypedId = true ∧
@@ -391,11 +385,10 @@ theorem untypedStageAdmitted_parts {st : SystemState} {authority : CSpaceAddr}
       ut.canAllocate (alignedCarveIndex ty size ut (retypeFreeIndex st authority authCap))
         size = true := by
   unfold untypedStageAdmitted at hA
-  rw [childrenNameNone_eq] at hA
-  simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, Bool.or_eq_false_iff,
+  simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
     Bool.and_eq_false_iff, Bool.not_eq_false'] at hA
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hSelf, hFresh, hNode⟩, hKids⟩, hDev⟩, hAddr⟩, hSize⟩, hAuth⟩, hReset⟩, hCan⟩ := hA
-  refine ⟨hSelf, hFresh, hNode, hKids, ?_, hAddr, hSize, hAuth, hReset, hCan⟩
+  obtain ⟨⟨⟨⟨⟨hDev, hAddr⟩, hSize⟩, hAuth⟩, hReset⟩, hCan⟩ := hA
+  refine ⟨?_, hAddr, hSize, hAuth, hReset, hCan⟩
   cases hD : ut.isDevice
   · exact Or.inl rfl
   · rcases hDev with h | h
@@ -455,7 +448,7 @@ theorem untypedStage_ok_decompose
         (alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap) +
           allocSize) := by
   obtain ⟨cap, ut, hLk, hUt, hA, -, rfl⟩ := hStep
-  obtain ⟨_, _, _, _, hDev, _, hSize, hAuth, _, hCan⟩ := untypedStageAdmitted_parts hA
+  obtain ⟨hDev, _, hSize, hAuth, _, hCan⟩ := untypedStageAdmitted_parts hA
   have hLkS : cspaceLookupSlot authority st = .ok (cap, st) := by
     unfold cspaceLookupSlot; rw [hLk]
   exact ⟨ut, _, cap, st, _, _, _, hUt, hDev, hSize, hLkS, hAuth,
@@ -512,7 +505,7 @@ theorem untypedStage_ok_resetAdmitted
     ∃ ut, st.objects[untypedId]? = some (.untyped ut) ∧
       retypeResetAdmitted st authority ut = true := by
   obtain ⟨_, ut, _, hUt, hA, _, _⟩ := hStep
-  exact ⟨ut, hUt, (untypedStageAdmitted_parts hA).2.2.2.2.2.2.2.2.1⟩
+  exact ⟨ut, hUt, (untypedStageAdmitted_parts hA).2.2.2.2.1⟩
 
 /- Local lifecycle transition helper lemmas (M4-A step 4).
 These theorems keep preservation scripts focused on invariant obligations rather than
@@ -1215,11 +1208,7 @@ one). -/
         match untypedRetypeDstRefusal dst st with
         | .error e => e
         | .ok () =>
-          if childId = untypedId then .childIdSelfOverwrite
-          else if (st.getObject? childId).isSome ||
-              isIrqNodeObjId InterruptLineSet.capacity childId then .childIdCollision
-          else if !childrenNameNone childId ut.children then .childIdCollision
-          else if ut.isDevice && !ty.deviceBackable then .untypedDeviceRestriction
+          if ut.isDevice && !ty.deviceBackable then .untypedDeviceRestriction
           else if !objectIdInAddressSpace st.machine childId then .addressOutOfBounds
           else if size < objectTypeAllocSize ty then .untypedAllocSizeTooSmall
           else if !retypeResetAdmitted st src ut then .revocationRequired
@@ -1244,7 +1233,7 @@ First, the kernel heap must hold what the carve makes
    derivation child, and 0 otherwise, as seL4's `decodeUntypedInvocation`
    resets a capability with no child) rounded up — so the
    authority check (`lifecycleRetypeAuthority`: the capability names this untyped;
-   seL4's `decodeUntypedInvocation` asks no right of it), the capacity, fresh-id and self-overwrite guards, the
+   seL4's `decodeUntypedInvocation` asks no right of it), the capacity check, the
    device rule (a device untyped backs memory-backed kinds only), page alignment,
    the minimum size, the reset's refusal of an untyped that still records a
    carved object, and the advance of the capability's free index in its slot
@@ -1325,18 +1314,13 @@ theorem untypedRetypeObject_refused_allocSizeTooSmall {src dst : CSpaceAddr}
     (hTgt : cap.target = .object untypedId)
     (hUt : st.getUntyped? untypedId = some ut)
     (hDst : untypedRetypeDstRefusal dst st = .ok ())
-    (hNeSelf : childId ≠ untypedId)
-    (hNoObj : st.objects[childId]? = none)
-    (hNotNode : isIrqNodeObjId InterruptLineSet.capacity childId = false)
-    (hKids : childrenNameNone childId ut.children = true)
     (hDev : (ut.isDevice && !req.objectType.deviceBackable) = false)
     (hExt : objectIdInAddressSpace st.machine childId = true)
     (hSmall : req.size < objectTypeAllocSize req.objectType) :
     untypedRetypeObject src childId dst req st = .error .untypedAllocSizeTooSmall := by
   rw [untypedRetypeObject_refused (by
     simp [untypedRetypeAdmittedAt, untypedStageAdmitted, hHeap, hAdm, hLk, hTgt, hUt, hSmall])]
-  simp [untypedRetypeRefusalWith, hHeap, hAdm, hLk, hTgt, hUt, hDst, hNeSelf, hNoObj, hNotNode,
-    hKids, hDev, hExt, hSmall]
+  simp [untypedRetypeRefusalWith, hHeap, hAdm, hLk, hTgt, hUt, hDst, hDev, hExt, hSmall]
 
 /-- **A carve the untyped's free region cannot hold is refused with
 `untypedRegionExhausted`**, carrying the bytes left past the authority's free
@@ -1351,10 +1335,6 @@ theorem untypedRetypeObject_refused_regionExhausted {src dst : CSpaceAddr}
     (hTgt : cap.target = .object untypedId)
     (hUt : st.getUntyped? untypedId = some ut)
     (hDst : untypedRetypeDstRefusal dst st = .ok ())
-    (hNeSelf : childId ≠ untypedId)
-    (hNoObj : st.objects[childId]? = none)
-    (hNotNode : isIrqNodeObjId InterruptLineSet.capacity childId = false)
-    (hKids : childrenNameNone childId ut.children = true)
     (hDev : (ut.isDevice && !req.objectType.deviceBackable) = false)
     (hExt : objectIdInAddressSpace st.machine childId = true)
     (hSize : ¬ req.size < objectTypeAllocSize req.objectType)
@@ -1365,8 +1345,8 @@ theorem untypedRetypeObject_refused_regionExhausted {src dst : CSpaceAddr}
       .error (.untypedRegionExhausted (ut.regionSize - retypeFreeIndex st src cap).toUInt64) := by
   rw [untypedRetypeObject_refused (by
     simp [untypedRetypeAdmittedAt, untypedStageAdmitted, hHeap, hAdm, hLk, hTgt, hUt, hFull])]
-  simp [untypedRetypeRefusalWith, hHeap, hAdm, hLk, hTgt, hUt, hDst, hNeSelf, hNoObj, hNotNode,
-    hKids, hDev, hExt, hSize, hReset, hFull]
+  simp [untypedRetypeRefusalWith, hHeap, hAdm, hLk, hTgt, hUt, hDst, hDev, hExt, hSize, hReset,
+    hFull]
 
 theorem objectTypeAllocSize_pos (ty : KernelObjectType) : 0 < objectTypeAllocSize ty := by
   cases ty <;> simp [objectTypeAllocSize, SeLe4n.pageBytes]
@@ -1869,7 +1849,7 @@ theorem untypedRetypeObject_ok_carved
     rw [CarveRequest.scrub_objects]; exact hInv1
   obtain ⟨cn, hCnPre, hCnPost⟩ := cspaceInsertSlot_objects_eq _ _ _ _ hInvZ hIns
   -- The destination CNode existed before the carve, and the child id held
-  -- nothing (the carve's collision guard): they are two keys.
+  -- nothing (the child id is fresh, `carveIdFresh`): they are two keys.
   have hNe : childId ≠ dst.cnode := by
     intro h
     have hFr := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt

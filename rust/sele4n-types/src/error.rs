@@ -2,8 +2,8 @@
 //! Kernel error enumeration — mirrors `SeLe4n.Model.KernelError`.
 //!
 //! Lean source: `SeLe4n/Model/KernelError.lean`.
-//! Discriminants 0–60 other than the retired 11, 35, 37, 56 and 57 are a 1:1 mapping from
-//! the Lean inductive (56 variants after `RangeError` at 59 and `FailedLookup` at
+//! Discriminants 0–60 other than the retired 11, 24, 25, 35, 37, 56 and 57 are a 1:1 mapping from
+//! the Lean inductive (54 variants after `RangeError` at 59 and `FailedLookup` at
 //! 60 — seL4's `seL4_RangeError` and `seL4_FailedLookup` for a CNode
 //! operation's address — and `TruncatedMessage` at 58 — seL4's
 //! `seL4_TruncatedMessage`, an invocation's message shorter than its decode
@@ -12,7 +12,10 @@
 //! `ThreadOnDifferentCore` at 53, extending R5.E's
 //! `MissingSchedContext` at 52 and AN7-E's `PartialResolution` at 51).
 //! Discriminant 11 is retired (WS-SX SX7, the former `MappingConflict`: a map
-//! onto an entry already in use answers seL4's `seL4_DeleteFirst`), 35 is retired (WS-SX SX1.3, the former `InvalidCapPtr`, which
+//! onto an entry already in use answers seL4's `seL4_DeleteFirst`), 24 and 25
+//! are retired (WS-SX SX53.1, the former `ChildIdSelfOverwrite` and
+//! `ChildIdCollision`: every carve's id is drawn fresh from its untyped's range),
+//! 35 is retired (WS-SX SX1.3, the former `InvalidCapPtr`, which
 //! no register can provoke once a register is a 64-bit word) and 37 is retired
 //! (WS-ZA ZA5.4 part 14, the former `AllocationMisaligned`), 56 is retired (the
 //! former `DeclassificationDeniedAtReceiver`: the declassifying signal's onward
@@ -65,8 +68,8 @@ pub enum KernelError {
     UntypedTypeMismatch = 21,
     UntypedDeviceRestriction = 22,
     UntypedAllocSizeTooSmall = 23,
-    ChildIdSelfOverwrite = 24,
-    ChildIdCollision = 25,
+    // 24, 25: retired (the former `ChildIdSelfOverwrite` and `ChildIdCollision`:
+    // every carve's id is drawn fresh from its untyped's range); reserved.
     AddressOutOfBounds = 26,
     IpcMessageTooLarge = 27,
     IpcMessageTooManyCaps = 28,
@@ -175,7 +178,10 @@ pub enum KernelError {
 impl KernelError {
     /// Retired discriminants, reserved and never reassigned.  `11` was
     /// `MappingConflict`, which no map answers once a map onto an entry already
-    /// in use answers seL4's `seL4_DeleteFirst` (`TargetSlotOccupied`); `35` was
+    /// in use answers seL4's `seL4_DeleteFirst` (`TargetSlotOccupied`); `24` and
+    /// `25` were `ChildIdSelfOverwrite` and `ChildIdCollision`, which no carve
+    /// answers once every carve's id is drawn fresh from its untyped's range;
+    /// `35` was
     /// `InvalidCapPtr`, a capability-pointer register past `2^64`, which no
     /// register can hold once a register is a 64-bit word; `37` was
     /// `AllocationMisaligned`, which no carve returns once the free index is
@@ -185,7 +191,7 @@ impl KernelError {
     /// hop the identity flow; `57` was `IpcCancelled`, which no
     /// thread reads once a cancelled IPC restarts its system call.  `from_u32`
     /// maps each to `None`.  Mirrors Lean's `KernelError.retiredDiscriminants`.
-    pub const RETIRED: [u32; 5] = [11, 35, 37, 56, 57];
+    pub const RETIRED: [u32; 7] = [11, 24, 25, 35, 37, 56, 57];
 
     /// Convert from a raw `u32` discriminant. Returns `None` for out-of-range
     /// and retired values.
@@ -214,8 +220,6 @@ impl KernelError {
             21 => Some(Self::UntypedTypeMismatch),
             22 => Some(Self::UntypedDeviceRestriction),
             23 => Some(Self::UntypedAllocSizeTooSmall),
-            24 => Some(Self::ChildIdSelfOverwrite),
-            25 => Some(Self::ChildIdCollision),
             26 => Some(Self::AddressOutOfBounds),
             27 => Some(Self::IpcMessageTooLarge),
             28 => Some(Self::IpcMessageTooManyCaps),
@@ -280,8 +284,6 @@ impl std::fmt::Display for KernelError {
             Self::UntypedTypeMismatch => write!(f, "untyped type mismatch"),
             Self::UntypedDeviceRestriction => write!(f, "untyped device restriction"),
             Self::UntypedAllocSizeTooSmall => write!(f, "untyped alloc size too small"),
-            Self::ChildIdSelfOverwrite => write!(f, "child ID self overwrite"),
-            Self::ChildIdCollision => write!(f, "child ID collision"),
             Self::AddressOutOfBounds => write!(f, "address out of bounds"),
             Self::IpcMessageTooLarge => write!(f, "IPC message too large"),
             Self::IpcMessageTooManyCaps => write!(f, "IPC message too many caps"),
@@ -535,9 +537,12 @@ mod tests {
         assert!(KernelError::from_u32(35).is_none());
         assert_eq!(KernelError::ObjectStoreCapacityExceeded as u32, 36);
         // 37 is retired: no variant carries it.
-        assert_eq!(KernelError::RETIRED, [11, 35, 37, 56, 57]);
+        assert_eq!(KernelError::RETIRED, [11, 24, 25, 35, 37, 56, 57]);
         // 11 is retired: no variant carries it.
         assert!(KernelError::from_u32(11).is_none());
+        // 24 and 25 are retired: no variant carries either.
+        assert!(KernelError::from_u32(24).is_none());
+        assert!(KernelError::from_u32(25).is_none());
         // 56 is retired: no variant carries it.
         assert!(KernelError::from_u32(56).is_none());
         // 57 is retired: no variant carries it.
@@ -569,12 +574,12 @@ mod tests {
 
     /// T1-H: Cross-validation — verify Lean-Rust enum correspondence
     /// The Lean KernelError inductive has these 2 variants at positions 34 and
-    /// 36, and 11, 35, 37, 56 and 57 are retired:
+    /// 36, and 11, 24, 25, 35, 37, 56 and 57 are retired:
     ///   | resourceExhausted       (34)
     ///   | objectStoreCapacityExceeded (36)
     #[test]
     fn lean_rust_correspondence() {
-        // 61 discriminants (0-60, 11, 35, 37, 56 and 57 retired) — verify the range matches
+        // 61 discriminants (0-60, 11, 24, 25, 35, 37, 56 and 57 retired) — verify the range matches
         // Lean's `kernelErrorEncodingBound` (FailedLookup at 60).
         let max_valid = 60u32;
         assert!(KernelError::from_u32(max_valid).is_some());

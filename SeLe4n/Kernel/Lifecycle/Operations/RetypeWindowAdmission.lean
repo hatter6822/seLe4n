@@ -100,23 +100,19 @@ theorem windowObjId_mem_free {pools : Array ObjIdPool} {U : SeLe4n.ObjId} {m : N
 
 /-- **What the store's bookkeeping says of a window's ids** — the checks the
 window no longer makes: below `drawableObjIds`, the id is held by no object
-(`idPoolsFresh`), so it is not the untyped's own id (which holds the untyped)
-and no child the untyped records (each child is in the store,
+(`idPoolsFresh`), so it is no child the untyped records (each child is in the store,
 `TreeShapeOver.childLive`), and it is no interrupt node's id (its range is
 clear of them, `idPoolsPlaced`). -/
 theorem windowObjId_admissible {st : SystemState} {U : SeLe4n.ObjId} {ut : UntypedObject}
     {m : Nat} (hB : st.bookkeepingAgrees) (hShape : st.CapTreeShape)
     (hU : st.getUntyped? U = some ut) (h : m < drawableObjIds st.idPools U) :
-    windowObjId st.idPools U m ≠ U ∧
-      st.objects[windowObjId st.idPools U m]? = none ∧
+    st.objects[windowObjId st.idPools U m]? = none ∧
       isIrqNodeObjId InterruptLineSet.capacity (windowObjId st.idPools U m) = false ∧
       childrenNameNone (windowObjId st.idPools U m) ut.children = true := by
   obtain ⟨k, p, hp, hx⟩ := windowObjId_mem_free h
   have hR := p.inRange _ hx
   have hFr := hB.poolsFresh k p hp _ hx
-  have hUo := (SystemState.getUntyped?_eq_some_iff st U ut).mp hU
-  refine ⟨fun e => ?_, hFr, (hB.poolsPlaced.clear k p hp).2 _ hR.1 hR.2, ?_⟩
-  · rw [e, hUo] at hFr; cases hFr
+  refine ⟨hFr, (hB.poolsPlaced.clear k p hp).2 _ hR.1 hR.2, ?_⟩
   rw [childrenNameNone_eq, Bool.not_eq_true']
   rw [Bool.eq_false_iff]
   intro hAny
@@ -754,7 +750,7 @@ holding all `count` objects from the first one's index `a0` on its boundary,
 and the kernel heap. -/
 structure RetypeWindowChecks (st : SystemState) (childIds : Nat → SeLe4n.ObjId) (U : SeLe4n.ObjId)
     (req : CarveRequest) (count : Nat) (ut0 : UntypedObject) (a0 : Nat) : Prop where
-  ids : ∀ m, m < count → childIds m ≠ U ∧
+  ids : ∀ m, m < count →
     isIrqNodeObjId InterruptLineSet.capacity (childIds m) = false ∧
     objectIdInAddressSpace st.machine (childIds m) = true
   distinct : ∀ m n, m < count → n < count → childIds m = childIds n → m = n
@@ -808,7 +804,7 @@ theorem RetypeWindowFrame.step {st s : SystemState} {src dst : CSpaceAddr}
     unfold CarveRequest.carveIndex
     rw [CarveRequest.atState_objectType, CarveRequest.atState_size]; exact F.index
   have hSz := CarveRequest.atState_size s req
-  obtain ⟨hIdU, hIrq, hAddr⟩ := C.ids j hj
+  obtain ⟨-, hAddr⟩ := C.ids j hj
   -- The ASID a VSpace root takes here.
   have hRoot : ∀ a, req = .vspaceRoot a → ∃ a', freshAsid? s = some a' ∧
       req.atState s = .vspaceRoot a' := by
@@ -848,18 +844,15 @@ theorem RetypeWindowFrame.step {st s : SystemState} {src dst : CSpaceAddr}
       have hS := F.grow.objSize
       have hW : objectIdInAddressSpace s.machine (ids j) = true := by
         unfold objectIdInAddressSpace at hAddr ⊢; rw [F.grow.width]; exact hAddr
-      have hFr : (s.getObject? (ids j)).isSome = false := by
-        unfold SystemState.getObject?; rw [F.fresh j (Nat.le_refl j) hj]; rfl
       have hCan : ut.canAllocate (a0 + j * req.size) req.size = true := by
         unfold UntypedObject.canAllocate
         have hm : (j + 1) * req.size ≤ count * req.size := Nat.mul_le_mul_right _ hj
         rw [Nat.succ_mul] at hm
         simp only [Bool.and_eq_true, decide_eq_true_eq, F.regionSize]
         exact ⟨C.sizePos, by have := C.fits; omega⟩
-      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, hFr, hIrq,
-        Bool.or_false, F.kids j (Nat.le_refl j) hj, F.isDevice, C.device, hW, lifecycleRetypeAuthority_of_target F.target, hRA,
-        hCan, and_true]
-      exact ⟨hIdU, C.allocSize⟩
+      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, F.isDevice,
+        C.device, hW, lifecycleRetypeAuthority_of_target F.target, hRA, hCan, and_true]
+      exact ⟨trivial, C.allocSize⟩
   · -- What the carve leaves.
     obtain ⟨g, hL', hC', hU', hSlots', hFresh', hAsid'⟩ :=
       untypedRetypePerformAt_frame (req := req.atState s) F.grow.objInv F.lookup F.target
@@ -961,7 +954,7 @@ theorem RetypeWindowFrame.carveIdFresh {st s : SystemState} {src dst : CSpaceAdd
     (C : RetypeWindowChecks st ids U req count ut0 a0)
     (F : RetypeWindowFrame st src dst ids U req count ut0 a0 j s cap ut) (hj : j < count) :
     SeLe4n.Kernel.carveIdFresh s src (ids j) := by
-  refine ⟨F.fresh j (Nat.le_refl j) hj, (C.ids j hj).2.1, ?_⟩
+  refine ⟨F.fresh j (Nat.le_refl j) hj, (C.ids j hj).1, ?_⟩
   intro cap' U' ut' hL hT hU
   rw [F.lookup] at hL
   cases hL
@@ -1108,10 +1101,10 @@ theorem untypedRetypeWindowRefusal_none_frame {st : SystemState} {src dst : CSpa
             · refine ⟨fun m hm => ?_,
                 fun m n hm hn hE => windowObjId_injective (by omega) (by omega) hE, hDev', hAl, hSize, hFits,
                 alignedCarveIndex_aligned _ hSize _ _, ?_⟩
-              · obtain ⟨h1, -, h3, -⟩ := windowObjId_admissible (m := m) hB hShape hU (by omega)
+              · obtain ⟨-, h3, -⟩ := windowObjId_admissible (m := m) hB hShape hU (by omega)
                 have h5 := retypeWindowAddressRefusal_none hId m hm
                 rw [Nat.zero_add] at h5
-                exact ⟨h1, h3, h5⟩
+                exact ⟨h3, h5⟩
               · exact hHeap'
             · refine
                 { asidInv := hAsid, lookup := hL, target := hT, untyped := hU,
@@ -1120,10 +1113,10 @@ theorem untypedRetypeWindowRefusal_none_frame {st : SystemState} {src dst : CSpa
                   fresh := fun m _ hm => ?_,
                   grow := RetypeTablesGrow.of_objects_eq hInv rfl rfl rfl 0,
                   asidSize := Nat.le_refl _, asids := by simpa using hAs' }
-              · exact (windowObjId_admissible (m := m) hB hShape hU (by omega)).2.2.2
+              · exact (windowObjId_admissible (m := m) hB hShape hU (by omega)).2.2
               · have := retypeWindowSlotsRefusal_none hSl m hm
                 rwa [Nat.zero_add] at this
-              · exact (windowObjId_admissible (m := m) hB hShape hU (by omega)).2.1
+              · exact (windowObjId_admissible (m := m) hB hShape hU (by omega)).1
     | _ => rw [hT] at h; simp at h
 
 /-- **WS-SX SX6.3 (D9): an admitted window admits every carve.**  On a store

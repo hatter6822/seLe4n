@@ -237,7 +237,7 @@ theorem untypedStage_authority_noUntypedBelow
 carves holds no capability and no link, records no child if it is an untyped
 (a fresh object no capability names): the untyped's record gains the
 child (`TreeShapeOver.carveRecord`), the object lands at an id that held nothing
-(the collision guard), and the authority's free index is rewritten in its
+(the child id is fresh, `carveIdFresh`), and the authority's free index is rewritten in its
 occupied slot, its target kept.  The authority was not full (the carve fit), so
 it had no strict descendant to its untyped, and a lower index owes (b) nothing
 more (WS-ZA ZA5.4 part 19). -/

@@ -124,8 +124,17 @@ private def sd001_kernelErrorDiscriminants : IO Unit := do
   pin "sd001_21_untypedTypeMismatch"          .untypedTypeMismatch          21
   pin "sd001_22_untypedDeviceRestriction"     .untypedDeviceRestriction     22
   pin "sd001_23_untypedAllocSizeTooSmall"     .untypedAllocSizeTooSmall     23
-  pin "sd001_24_childIdSelfOverwrite"         .childIdSelfOverwrite         24
-  pin "sd001_25_childIdCollision"             .childIdCollision             25
+  -- 24 and 25 are retired (the former `childIdSelfOverwrite` and
+  -- `childIdCollision`): every carve's id is drawn fresh from its untyped's
+  -- range, so no carve names its own untyped or a live object.
+  expect "sd001_24_retired_unassigned"
+    (SeLe4n.Model.KernelError.ofDiscriminant? 24 == none &&
+      (Kernel.Architecture.ofErrorLabel? (Kernel.Architecture.errorLabelBase + 24)).isNone)
+    "discriminant 24 is retired: it must decode to no error"
+  expect "sd001_25_retired_unassigned"
+    (SeLe4n.Model.KernelError.ofDiscriminant? 25 == none &&
+      (Kernel.Architecture.ofErrorLabel? (Kernel.Architecture.errorLabelBase + 25)).isNone)
+    "discriminant 25 is retired: it must decode to no error"
   pin "sd001_26_addressOutOfBounds"           .addressOutOfBounds           26
   pin "sd001_27_ipcMessageTooLarge"           .ipcMessageTooLarge           27
   pin "sd001_28_ipcMessageTooManyCaps"        .ipcMessageTooManyCaps        28
@@ -146,7 +155,7 @@ private def sd001_kernelErrorDiscriminants : IO Unit := do
   -- decodes to none, as the retired syscall number 8 does.
   expect "sd001_37_retired_unassigned"
     (SeLe4n.Model.KernelError.ofDiscriminant? 37 == none &&
-      SeLe4n.Model.KernelError.retiredDiscriminants == [11, 35, 37, 56, 57] &&
+      SeLe4n.Model.KernelError.retiredDiscriminants == [11, 24, 25, 35, 37, 56, 57] &&
       (Kernel.Architecture.ofErrorLabel? (Kernel.Architecture.errorLabelBase + 37)).isNone)
     "discriminant 37 is retired: it must decode to no error"
   pin "sd001_38_revocationRequired"           .revocationRequired           38

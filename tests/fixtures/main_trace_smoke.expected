@@ -89,8 +89,6 @@
 [UMT-013] retype-from-untyped not-found branch: SeLe4n.Model.KernelError.objectNotFound
 [UMT-015] retype-from-untyped device-restriction branch: SeLe4n.Model.KernelError.untypedDeviceRestriction
 [UMT-019] retype-from-untyped alloc-size-too-small branch: SeLe4n.Model.KernelError.untypedAllocSizeTooSmall
-[UMT-021] retype-from-untyped childId self-overwrite guard: SeLe4n.Model.KernelError.childIdSelfOverwrite
-[UMT-023] retype-from-untyped childId collision guard: SeLe4n.Model.KernelError.childIdCollision
 [SGT-001] H15e syscall gate send (correct): ok
 [SGT-004] H15e syscall gate send (bad root): SeLe4n.Model.KernelError.failedLookup false (SeLe4n.Model.LookupFault.invalidRoot)
 [SGT-006] H15e syscall gate send (insufficient rights): SeLe4n.Model.KernelError.invalidCapability 0

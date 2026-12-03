@@ -458,16 +458,6 @@ scenarios:
     function: runUntypedMemoryTrace
     subsystem: Lifecycle
     description: "retype-from-untyped alloc-size-too-small branch: SeLe4n.Model.KernelError.untype"
-  UMT-021:
-    source: SeLe4n/Testing/MainTraceHarness.lean
-    function: runUntypedMemoryTrace
-    subsystem: Lifecycle
-    description: "retype-from-untyped childId self-overwrite guard: SeLe4n.Model.KernelError.child"
-  UMT-023:
-    source: SeLe4n/Testing/MainTraceHarness.lean
-    function: runUntypedMemoryTrace
-    subsystem: Lifecycle
-    description: "retype-from-untyped childId collision guard: SeLe4n.Model.KernelError.childIdCol"
   SGT-001:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSyscallGateTrace

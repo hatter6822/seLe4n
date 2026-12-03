@@ -159,7 +159,7 @@ def contentFlowClass : SyscallId → ContentFlowClass
   | .declassifySignal => .movesContent
   -- **WS-BP BP7.1 (`v0.36.5`)**: the untyped carve is inert.  It re-purposes
   -- nothing: the child id must hold no object
-  -- (the carve's collision guards), so there is no predecessor whose
+  -- (the carve's id is fresh, `carveIdFresh`), so there is no predecessor whose
   -- provenance a replacement could inherit and nothing to clear.  Its writes are
   -- the untyped's child list, the authority capability's free index, the fresh
   -- frame, one capability in the destination CNode and the CDT — none a

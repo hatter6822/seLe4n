@@ -3388,6 +3388,8 @@ def modelGuarantees : List Name := [
   ``SeLe4n.Model.IpcMessage.checkBounds_iff_bounded,
   ``SeLe4n.Model.KernelError.messageLength_of_le_four,
   ``SeLe4n.Model.KernelError.ofDiscriminant?_retired,
+  ``SeLe4n.Model.KernelError.ofDiscriminant?_retired_childIdCollision,
+  ``SeLe4n.Model.KernelError.ofDiscriminant?_retired_childIdSelfOverwrite,
   ``SeLe4n.Model.KernelError.toDiscriminant_eq_iff,
   ``SeLe4n.Model.KernelError.toDiscriminant_erasePayload,
   ``SeLe4n.Model.KernelObject.bindingCodes_withoutLinks,

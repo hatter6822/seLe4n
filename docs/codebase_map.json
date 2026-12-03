@@ -4,10 +4,10 @@
     "name": "hatter6822/seLe4n",
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
-      "branch": "authority-collision-retire",
-      "commit_sha": "4efa6fd3817cee8a419e751592517895e75e608c",
-      "tree_sha": "1b261d25dd14a7ffb1e4736a2e14afa6009b3120",
-      "committed_at_utc": "2026-12-03T12:08:49+00:00"
+      "branch": "carve-collision-checks-retire",
+      "commit_sha": "cea792791092f06bce5e2baa107fce236af788f1",
+      "tree_sha": "8b0f6e422cae6cbcfbd07a6e03bf65d9a8418fa1",
+      "committed_at_utc": "2026-12-03T14:38:00+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "b127b7e564f28e46f96ef7ca3179623c198463877d740232d0fb45dbd49d75be"
+    "source_digest": "c45fbb3584fac1d5ebf4ab49994156b60c25b499cf977acddd700699096861ce"
   },
   "summary": {
     "module_count": 820,
-    "declaration_count": 41089
+    "declaration_count": 41090
   },
   "readme_sync": {
-    "version": "0.37.101",
+    "version": "0.37.102",
     "lean_toolchain": "v4.28.0",
     "production_files": 745,
-    "production_loc": 728546,
+    "production_loc": 728520,
     "test_files": 75,
-    "test_loc": 96496,
-    "proved_theorem_lemma_decls": 27281,
+    "test_loc": 96456,
+    "proved_theorem_lemma_decls": 27283,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -358928,7 +358928,7 @@
           "kind": "theorem",
           "name": "windowObjId_admissible",
           "full_name": "SeLe4n.Kernel.windowObjId_admissible",
-          "line": 107,
+          "line": 106,
           "called": [
             "SeLe4n.InterruptLineSet.capacity",
             "SeLe4n.Kernel.childrenNameNone",
@@ -358938,7 +358938,6 @@
             "SeLe4n.Model.SystemState.CapTreeShape",
             "SeLe4n.Model.SystemState.bookkeepingAgrees",
             "SeLe4n.Model.SystemState.getUntyped?",
-            "SeLe4n.Model.SystemState.getUntyped?_eq_some_iff",
             "SeLe4n.Model.UntypedObject",
             "SeLe4n.Model.drawableObjIds",
             "SeLe4n.Model.isIrqNodeObjId",
@@ -358950,7 +358949,7 @@
           "kind": "structure",
           "name": "RetypeTablesGrow",
           "full_name": "SeLe4n.Kernel.RetypeTablesGrow",
-          "line": 135,
+          "line": 131,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -358962,7 +358961,7 @@
           "kind": "theorem",
           "name": "RetypeTablesGrow.trans",
           "full_name": "SeLe4n.Kernel.RetypeTablesGrow.trans",
-          "line": 144,
+          "line": 140,
           "called": [
             "SeLe4n.Kernel.RetypeTablesGrow",
             "SeLe4n.Model.SystemState"
@@ -358972,7 +358971,7 @@
           "kind": "theorem",
           "name": "RetypeTablesGrow.mono",
           "full_name": "SeLe4n.Kernel.RetypeTablesGrow.mono",
-          "line": 151,
+          "line": 147,
           "called": [
             "SeLe4n.Kernel.RetypeTablesGrow",
             "SeLe4n.Model.SystemState"
@@ -358982,7 +358981,7 @@
           "kind": "theorem",
           "name": "RetypeTablesGrow.of_objects_eq",
           "full_name": "SeLe4n.Kernel.RetypeTablesGrow.of_objects_eq",
-          "line": 155,
+          "line": 151,
           "called": [
             "SeLe4n.Kernel.RetypeTablesGrow",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -358993,7 +358992,7 @@
           "kind": "theorem",
           "name": "storedState_tablesGrow_present",
           "full_name": "SeLe4n.Kernel.storedState_tablesGrow_present",
-          "line": 162,
+          "line": 158,
           "called": [
             "SeLe4n.Kernel.RetypeTablesGrow",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -359012,7 +359011,7 @@
           "kind": "theorem",
           "name": "storedState_tablesGrow",
           "full_name": "SeLe4n.Kernel.storedState_tablesGrow",
-          "line": 173,
+          "line": 169,
           "called": [
             "SeLe4n.Kernel.RetypeTablesGrow",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -359031,7 +359030,7 @@
           "kind": "theorem",
           "name": "storeCNodeWith_tablesGrow",
           "full_name": "SeLe4n.Kernel.storeCNodeWith_tablesGrow",
-          "line": 183,
+          "line": 179,
           "called": [
             "SeLe4n.Kernel.RetypeTablesGrow",
             "SeLe4n.Kernel.RetypeTablesGrow.of_objects_eq",
@@ -359050,7 +359049,7 @@
           "kind": "theorem",
           "name": "setSlotLinkWords_tablesGrow",
           "full_name": "SeLe4n.Kernel.setSlotLinkWords_tablesGrow",
-          "line": 194,
+          "line": 190,
           "called": [
             "SeLe4n.Kernel.RetypeTablesGrow",
             "SeLe4n.Kernel.RetypeTablesGrow.of_objects_eq",
@@ -359072,7 +359071,7 @@
           "kind": "theorem",
           "name": "RetypeTablesGrow.link",
           "full_name": "SeLe4n.Kernel.RetypeTablesGrow.link",
-          "line": 211,
+          "line": 207,
           "called": [
             "SeLe4n.Kernel.RetypeTablesGrow",
             "SeLe4n.Kernel.RetypeTablesGrow.mono",
@@ -359089,7 +359088,7 @@
           "kind": "theorem",
           "name": "cdtAddChild_tablesGrow",
           "full_name": "SeLe4n.Kernel.cdtAddChild_tablesGrow",
-          "line": 217,
+          "line": 213,
           "called": [
             "SeLe4n.Kernel.RetypeTablesGrow",
             "SeLe4n.Kernel.RetypeTablesGrow.link",
@@ -359107,7 +359106,7 @@
           "kind": "theorem",
           "name": "CarveRequest.scrub_physicalAddressWidth",
           "full_name": "SeLe4n.Kernel.CarveRequest.scrub_physicalAddressWidth",
-          "line": 228,
+          "line": 224,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.scrub",
@@ -359121,7 +359120,7 @@
           "kind": "theorem",
           "name": "CarveRequest.scrub_asidTable",
           "full_name": "SeLe4n.Kernel.CarveRequest.scrub_asidTable",
-          "line": 234,
+          "line": 230,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.scrub",
@@ -359134,7 +359133,7 @@
           "kind": "theorem",
           "name": "CarveRequest.scrub_tablesGrow",
           "full_name": "SeLe4n.Kernel.CarveRequest.scrub_tablesGrow",
-          "line": 239,
+          "line": 235,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.scrub",
@@ -359152,7 +359151,7 @@
           "kind": "theorem",
           "name": "storedState_objects",
           "full_name": "SeLe4n.Kernel.storedState_objects",
-          "line": 252,
+          "line": 248,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.storeObject_eq_storedState",
@@ -359168,7 +359167,7 @@
           "kind": "theorem",
           "name": "storeCNodeWith_objects_at",
           "full_name": "SeLe4n.Kernel.storeCNodeWith_objects_at",
-          "line": 260,
+          "line": 256,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.CNode",
@@ -359184,7 +359183,7 @@
           "kind": "theorem",
           "name": "storeCNodeWith_asidTable",
           "full_name": "SeLe4n.Kernel.storeCNodeWith_asidTable",
-          "line": 269,
+          "line": 265,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -359199,7 +359198,7 @@
           "kind": "theorem",
           "name": "storedState_asidTable_of_nonRoot",
           "full_name": "SeLe4n.Kernel.storedState_asidTable_of_nonRoot",
-          "line": 280,
+          "line": 276,
           "called": [
             "SeLe4n.Kernel.storeObject_eq_storedState",
             "SeLe4n.Kernel.storedState",
@@ -359214,7 +359213,7 @@
           "kind": "theorem",
           "name": "storedState_asidTable_fresh",
           "full_name": "SeLe4n.Kernel.storedState_asidTable_fresh",
-          "line": 297,
+          "line": 293,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.storeObject_eq_storedState",
@@ -359230,7 +359229,7 @@
           "kind": "theorem",
           "name": "agreeAt_eq_of_noSlots",
           "full_name": "SeLe4n.Kernel.agreeAt_eq_of_noSlots",
-          "line": 315,
+          "line": 311,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -359242,7 +359241,7 @@
           "kind": "theorem",
           "name": "agreeAt_none",
           "full_name": "SeLe4n.Kernel.agreeAt_none",
-          "line": 324,
+          "line": 320,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectAgreesOffDerivationLinksAt",
@@ -359253,7 +359252,7 @@
           "kind": "theorem",
           "name": "agreeAt_cnode",
           "full_name": "SeLe4n.Kernel.agreeAt_cnode",
-          "line": 334,
+          "line": 330,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.lookup",
@@ -359267,7 +359266,7 @@
           "kind": "theorem",
           "name": "hasCdtChildren_cdtAddChild",
           "full_name": "SeLe4n.Kernel.hasCdtChildren_cdtAddChild",
-          "line": 346,
+          "line": 342,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.hasCdtChildren",
@@ -359296,7 +359295,7 @@
           "kind": "theorem",
           "name": "untypedRetypePerformAt_eq",
           "full_name": "SeLe4n.Kernel.untypedRetypePerformAt_eq",
-          "line": 384,
+          "line": 380,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -359323,7 +359322,7 @@
           "kind": "theorem",
           "name": "untypedRetypePerformAt_frame",
           "full_name": "SeLe4n.Kernel.untypedRetypePerformAt_frame",
-          "line": 408,
+          "line": 404,
           "called": [
             "SeLe4n.Kernel.CNode.lookup_setFreeIndex_ne",
             "SeLe4n.Kernel.CNode.lookup_setFreeIndex_self",
@@ -359396,7 +359395,7 @@
           "kind": "theorem",
           "name": "freshAsidsFrom_zero",
           "full_name": "SeLe4n.Kernel.freshAsidsFrom_zero",
-          "line": 557,
+          "line": 553,
           "called": [
             "SeLe4n.Kernel.freshAsidsFrom",
             "SeLe4n.Model.SystemState"
@@ -359406,7 +359405,7 @@
           "kind": "theorem",
           "name": "freshAsidsFrom_some",
           "full_name": "SeLe4n.Kernel.freshAsidsFrom_some",
-          "line": 560,
+          "line": 556,
           "called": [
             "SeLe4n.Kernel.freshAsidFrom",
             "SeLe4n.Kernel.freshAsidsFrom",
@@ -359417,7 +359416,7 @@
           "kind": "theorem",
           "name": "freshAsidsFrom_pred",
           "full_name": "SeLe4n.Kernel.freshAsidsFrom_pred",
-          "line": 574,
+          "line": 570,
           "called": [
             "SeLe4n.Kernel.freshAsidsFrom",
             "SeLe4n.Kernel.freshAsidsFrom_zero",
@@ -359428,7 +359427,7 @@
           "kind": "theorem",
           "name": "freshAsidsFrom_transfer",
           "full_name": "SeLe4n.Kernel.freshAsidsFrom_transfer",
-          "line": 589,
+          "line": 585,
           "called": [
             "SeLe4n.ASID.ofNat",
             "SeLe4n.Kernel.freshAsidsFrom",
@@ -359442,7 +359441,7 @@
           "kind": "theorem",
           "name": "freshAsidsFrom_step",
           "full_name": "SeLe4n.Kernel.freshAsidsFrom_step",
-          "line": 617,
+          "line": 613,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.ofNat",
@@ -359461,7 +359460,7 @@
           "kind": "theorem",
           "name": "alignUpNat_of_mod_eq_zero",
           "full_name": "SeLe4n.Kernel.alignUpNat_of_mod_eq_zero",
-          "line": 659,
+          "line": 655,
           "called": [
             "SeLe4n.Kernel.alignUpNat"
           ]
@@ -359470,7 +359469,7 @@
           "kind": "theorem",
           "name": "CarveRequest.size_mod_carveAlignment",
           "full_name": "SeLe4n.Kernel.CarveRequest.size_mod_carveAlignment",
-          "line": 674,
+          "line": 670,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.objectType",
@@ -359485,7 +359484,7 @@
           "kind": "theorem",
           "name": "carveAlignment_pos",
           "full_name": "SeLe4n.Kernel.carveAlignment_pos",
-          "line": 680,
+          "line": 676,
           "called": [
             "SeLe4n.Kernel.carveAlignment",
             "SeLe4n.Model.KernelObjectType"
@@ -359495,7 +359494,7 @@
           "kind": "theorem",
           "name": "alignedCarveIndex_aligned",
           "full_name": "SeLe4n.Kernel.alignedCarveIndex_aligned",
-          "line": 687,
+          "line": 683,
           "called": [
             "SeLe4n.Kernel.alignUpNat",
             "SeLe4n.Kernel.alignUpNat_mod",
@@ -359512,7 +359511,7 @@
           "kind": "theorem",
           "name": "alignedCarveIndex_window",
           "full_name": "SeLe4n.Kernel.alignedCarveIndex_window",
-          "line": 699,
+          "line": 695,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.objectType",
@@ -359529,7 +359528,7 @@
           "kind": "theorem",
           "name": "rhInsertResizeHeapBytes_le_window",
           "full_name": "SeLe4n.Kernel.rhInsertResizeHeapBytes_le_window",
-          "line": 715,
+          "line": 711,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.rhInsertResizeHeapBytes",
@@ -359541,7 +359540,7 @@
           "kind": "theorem",
           "name": "CarveRequest.atState_objectType",
           "full_name": "SeLe4n.Kernel.CarveRequest.atState_objectType",
-          "line": 724,
+          "line": 720,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.atState",
@@ -359553,7 +359552,7 @@
           "kind": "theorem",
           "name": "CarveRequest.atState_size",
           "full_name": "SeLe4n.Kernel.CarveRequest.atState_size",
-          "line": 727,
+          "line": 723,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.atState",
@@ -359565,7 +359564,7 @@
           "kind": "theorem",
           "name": "CarveRequest.heapBytes_atState_le_window",
           "full_name": "SeLe4n.Kernel.CarveRequest.heapBytes_atState_le_window",
-          "line": 732,
+          "line": 728,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.atState",
@@ -359582,7 +359581,7 @@
           "kind": "structure",
           "name": "RetypeWindowChecks",
           "full_name": "SeLe4n.Kernel.RetypeWindowChecks",
-          "line": 755,
+          "line": 751,
           "called": [
             "SeLe4n.InterruptLineSet.capacity",
             "SeLe4n.Kernel.CarveRequest",
@@ -359604,7 +359603,7 @@
           "kind": "structure",
           "name": "RetypeWindowFrame",
           "full_name": "SeLe4n.Kernel.RetypeWindowFrame",
-          "line": 774,
+          "line": 770,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -359633,7 +359632,7 @@
           "kind": "theorem",
           "name": "RetypeWindowFrame.step",
           "full_name": "SeLe4n.Kernel.RetypeWindowFrame.step",
-          "line": 795,
+          "line": 791,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -359676,7 +359675,6 @@
             "SeLe4n.Model.Capability.withFreeIndex",
             "SeLe4n.Model.Capability.withFreeIndex_freeIndex",
             "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.SystemState.getObject?",
             "SeLe4n.Model.UntypedObject",
             "SeLe4n.Model.UntypedObject.allocated",
             "SeLe4n.Model.UntypedObject.canAllocate",
@@ -359689,7 +359687,7 @@
           "kind": "theorem",
           "name": "untypedRetypeWindowWrites_eq_carves_of_frame",
           "full_name": "SeLe4n.Kernel.untypedRetypeWindowWrites_eq_carves_of_frame",
-          "line": 941,
+          "line": 934,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -359707,7 +359705,7 @@
           "kind": "theorem",
           "name": "RetypeWindowFrame.carveIdFresh",
           "full_name": "SeLe4n.Kernel.RetypeWindowFrame.carveIdFresh",
-          "line": 958,
+          "line": 951,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -359724,7 +359722,7 @@
           "kind": "theorem",
           "name": "untypedRetypeWindowCarves_chain_of_frame",
           "full_name": "SeLe4n.Kernel.untypedRetypeWindowCarves_chain_of_frame",
-          "line": 976,
+          "line": 969,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -359745,7 +359743,7 @@
           "kind": "theorem",
           "name": "untypedRetypeWindowRefusal_none_drawable",
           "full_name": "SeLe4n.Kernel.untypedRetypeWindowRefusal_none_drawable",
-          "line": 993,
+          "line": 986,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -359764,7 +359762,7 @@
           "kind": "theorem",
           "name": "untypedRetypeWindowRefusal_none_frame",
           "full_name": "SeLe4n.Kernel.untypedRetypeWindowRefusal_none_frame",
-          "line": 1037,
+          "line": 1030,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -359808,7 +359806,7 @@
           "kind": "theorem",
           "name": "untypedRetypeWindow_admitsEveryCarve",
           "full_name": "SeLe4n.Kernel.untypedRetypeWindow_admitsEveryCarve",
-          "line": 1139,
+          "line": 1132,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -359829,7 +359827,7 @@
           "kind": "structure",
           "name": "SeLe4n.Model.SystemState.retypeReady",
           "full_name": "SeLe4n.Model.SystemState.retypeReady",
-          "line": 1157,
+          "line": 1150,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -359841,7 +359839,7 @@
           "kind": "theorem",
           "name": "SeLe4n.Model.SystemState.retypeReady.of_kindPreservingWrite",
           "full_name": "SeLe4n.Model.SystemState.retypeReady.of_kindPreservingWrite",
-          "line": 1167,
+          "line": 1160,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -359860,7 +359858,7 @@
           "kind": "theorem",
           "name": "SeLe4n.Model.SystemState.retypeReady.updateTcb",
           "full_name": "SeLe4n.Model.SystemState.retypeReady.updateTcb",
-          "line": 1192,
+          "line": 1185,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.retypeReady",
@@ -359878,7 +359876,7 @@
           "kind": "theorem",
           "name": "SeLe4n.Model.SystemState.retypeReady.of_tables_eq",
           "full_name": "SeLe4n.Model.SystemState.retypeReady.of_tables_eq",
-          "line": 1206,
+          "line": 1199,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.ghostsKept",
@@ -359890,7 +359888,7 @@
           "kind": "theorem",
           "name": "untypedRetypeWindowResult_steps",
           "full_name": "SeLe4n.Kernel.untypedRetypeWindowResult_steps",
-          "line": 1217,
+          "line": 1210,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -360387,9 +360385,7 @@
           "full_name": "SeLe4n.Kernel.untypedStageAdmitted",
           "line": 318,
           "called": [
-            "SeLe4n.InterruptLineSet.capacity",
             "SeLe4n.Kernel.alignedCarveIndex",
-            "SeLe4n.Kernel.childrenNameNone",
             "SeLe4n.Kernel.lifecycleRetypeAuthority",
             "SeLe4n.Kernel.objectIdInAddressSpace",
             "SeLe4n.Kernel.objectTypeAllocSize",
@@ -360399,10 +360395,8 @@
             "SeLe4n.Model.KernelObjectType",
             "SeLe4n.Model.KernelObjectType.deviceBackable",
             "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.SystemState.getObject?",
             "SeLe4n.Model.UntypedObject",
             "SeLe4n.Model.UntypedObject.canAllocate",
-            "SeLe4n.Model.isIrqNodeObjId",
             "SeLe4n.ObjId",
             "SeLe4n.Slot"
           ]
@@ -360411,7 +360405,7 @@
           "kind": "def",
           "name": "untypedStageWrites",
           "full_name": "SeLe4n.Kernel.untypedStageWrites",
-          "line": 336,
+          "line": 333,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.setCapFreeIndex",
@@ -360427,7 +360421,7 @@
           "kind": "def",
           "name": "carveIdFresh",
           "full_name": "SeLe4n.Kernel.carveIdFresh",
-          "line": 349,
+          "line": 346,
           "called": [
             "SeLe4n.InterruptLineSet.capacity",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -360445,7 +360439,7 @@
           "kind": "def",
           "name": "UntypedStage",
           "full_name": "SeLe4n.Kernel.UntypedStage",
-          "line": 365,
+          "line": 362,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.alignedCarveIndex",
@@ -360467,12 +360461,10 @@
           "kind": "theorem",
           "name": "untypedStageAdmitted_parts",
           "full_name": "SeLe4n.Kernel.untypedStageAdmitted_parts",
-          "line": 378,
+          "line": 375,
           "called": [
-            "SeLe4n.InterruptLineSet.capacity",
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.alignedCarveIndex",
-            "SeLe4n.Kernel.childrenNameNone_eq",
             "SeLe4n.Kernel.lifecycleRetypeAuthority",
             "SeLe4n.Kernel.objectIdInAddressSpace",
             "SeLe4n.Kernel.objectTypeAllocSize",
@@ -360483,10 +360475,8 @@
             "SeLe4n.Model.KernelObjectType",
             "SeLe4n.Model.KernelObjectType.deviceBackable",
             "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.SystemState.getObject?",
             "SeLe4n.Model.UntypedObject",
             "SeLe4n.Model.UntypedObject.canAllocate",
-            "SeLe4n.Model.isIrqNodeObjId",
             "SeLe4n.ObjId"
           ]
         },
@@ -360494,7 +360484,7 @@
           "kind": "theorem",
           "name": "untypedStage_childId_fresh",
           "full_name": "SeLe4n.Kernel.untypedStage_childId_fresh",
-          "line": 408,
+          "line": 401,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.UntypedStage",
@@ -360507,7 +360497,7 @@
           "kind": "theorem",
           "name": "untypedStage_childId_notIrqNode",
           "full_name": "SeLe4n.Kernel.untypedStage_childId_notIrqNode",
-          "line": 421,
+          "line": 414,
           "called": [
             "SeLe4n.InterruptLineSet.capacity",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -360522,7 +360512,7 @@
           "kind": "theorem",
           "name": "untypedStage_ok_decompose",
           "full_name": "SeLe4n.Kernel.untypedStage_ok_decompose",
-          "line": 437,
+          "line": 430,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.UntypedStage",
@@ -360548,7 +360538,7 @@
           "kind": "theorem",
           "name": "untypedStage_atomicity_under_sequential_semantics",
           "full_name": "SeLe4n.Kernel.untypedStage_atomicity_under_sequential_semantics",
-          "line": 482,
+          "line": 475,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.UntypedStage",
@@ -360564,7 +360554,7 @@
           "kind": "theorem",
           "name": "untypedStage_ok_resetAdmitted",
           "full_name": "SeLe4n.Kernel.untypedStage_ok_resetAdmitted",
-          "line": 508,
+          "line": 501,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.UntypedStage",
@@ -360579,7 +360569,7 @@
           "kind": "theorem",
           "name": "cspaceLookupSlot_ok_state_eq",
           "full_name": "SeLe4n.Kernel.cspaceLookupSlot_ok_state_eq",
-          "line": 521,
+          "line": 514,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceLookupSlot",
@@ -360593,7 +360583,7 @@
           "kind": "theorem",
           "name": "untypedStage_ok_stores",
           "full_name": "SeLe4n.Kernel.untypedStage_ok_stores",
-          "line": 548,
+          "line": 541,
           "called": [
             "SeLe4n.Kernel.CNode.setFreeIndex_of_lookup",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -360623,7 +360613,7 @@
           "kind": "def",
           "name": "untypedNextFrame",
           "full_name": "SeLe4n.Kernel.untypedNextFrame",
-          "line": 623,
+          "line": 616,
           "called": [
             "SeLe4n.Model.FrameObject",
             "SeLe4n.Model.UntypedObject",
@@ -360635,7 +360625,7 @@
           "kind": "def",
           "name": "frameCapability",
           "full_name": "SeLe4n.Kernel.frameCapability",
-          "line": 633,
+          "line": 626,
           "called": [
             "SeLe4n.Model.AccessRightSet.ofList",
             "SeLe4n.Model.Capability",
@@ -360646,7 +360636,7 @@
           "kind": "def",
           "name": "carveZeroFrame",
           "full_name": "SeLe4n.Kernel.carveZeroFrame",
-          "line": 642,
+          "line": 635,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWrite",
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger.pushAfter",
@@ -360660,21 +360650,21 @@
           "kind": "def",
           "name": "minUntypedSizeBits",
           "full_name": "SeLe4n.Kernel.minUntypedSizeBits",
-          "line": 660,
+          "line": 653,
           "called": []
         },
         {
           "kind": "def",
           "name": "maxUntypedSizeBits",
           "full_name": "SeLe4n.Kernel.maxUntypedSizeBits",
-          "line": 661,
+          "line": 654,
           "called": []
         },
         {
           "kind": "def",
           "name": "untypedNextChild",
           "full_name": "SeLe4n.Kernel.untypedNextChild",
-          "line": 675,
+          "line": 668,
           "called": [
             "SeLe4n.Model.UntypedObject",
             "SeLe4n.ObjId",
@@ -360686,7 +360676,7 @@
           "kind": "def",
           "name": "untypedCapability",
           "full_name": "SeLe4n.Kernel.untypedCapability",
-          "line": 688,
+          "line": 681,
           "called": [
             "SeLe4n.Model.AccessRightSet.ofList",
             "SeLe4n.Model.Capability",
@@ -360697,7 +360687,7 @@
           "kind": "def",
           "name": "kernelObjectRights",
           "full_name": "SeLe4n.Kernel.kernelObjectRights",
-          "line": 697,
+          "line": 690,
           "called": [
             "SeLe4n.Model.AccessRightSet",
             "SeLe4n.Model.AccessRightSet.ofList"
@@ -360707,7 +360697,7 @@
           "kind": "def",
           "name": "kernelObjectCapability",
           "full_name": "SeLe4n.Kernel.kernelObjectCapability",
-          "line": 701,
+          "line": 694,
           "called": [
             "SeLe4n.Kernel.kernelObjectRights",
             "SeLe4n.Model.Capability",
@@ -360718,21 +360708,21 @@
           "kind": "def",
           "name": "cnodeSlotBits",
           "full_name": "SeLe4n.Kernel.cnodeSlotBits",
-          "line": 706,
+          "line": 699,
           "called": []
         },
         {
           "kind": "def",
           "name": "minCNodeRadixBits",
           "full_name": "SeLe4n.Kernel.minCNodeRadixBits",
-          "line": 711,
+          "line": 704,
           "called": []
         },
         {
           "kind": "def",
           "name": "maxCNodeRadixBits",
           "full_name": "SeLe4n.Kernel.maxCNodeRadixBits",
-          "line": 712,
+          "line": 705,
           "called": [
             "SeLe4n.Kernel.cnodeSlotBits",
             "SeLe4n.Kernel.maxUntypedSizeBits"
@@ -360742,7 +360732,7 @@
           "kind": "theorem",
           "name": "maxCNodeRadixBits_le_maxCSpaceDepth",
           "full_name": "SeLe4n.Kernel.maxCNodeRadixBits_le_maxCSpaceDepth",
-          "line": 716,
+          "line": 709,
           "called": [
             "SeLe4n.Kernel.maxCNodeRadixBits",
             "SeLe4n.Model.maxCSpaceDepth"
@@ -360752,14 +360742,14 @@
           "kind": "def",
           "name": "minSchedContextSizeBits",
           "full_name": "SeLe4n.Kernel.minSchedContextSizeBits",
-          "line": 720,
+          "line": 713,
           "called": []
         },
         {
           "kind": "def",
           "name": "carvedTcb",
           "full_name": "SeLe4n.Kernel.carvedTcb",
-          "line": 729,
+          "line": 722,
           "called": [
             "SeLe4n.DomainId",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -360775,7 +360765,7 @@
           "kind": "def",
           "name": "carvedCNode",
           "full_name": "SeLe4n.Kernel.carvedCNode",
-          "line": 743,
+          "line": 736,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.ofSlots",
@@ -360786,7 +360776,7 @@
           "kind": "inductive",
           "name": "CarveRequest",
           "full_name": "SeLe4n.Kernel.CarveRequest",
-          "line": 761,
+          "line": 754,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.DomainId",
@@ -360798,7 +360788,7 @@
           "kind": "def",
           "name": "untypedNextPageTable",
           "full_name": "SeLe4n.Kernel.untypedNextPageTable",
-          "line": 797,
+          "line": 790,
           "called": [
             "SeLe4n.Kernel.untypedNextFrame",
             "SeLe4n.Model.PageTableObject",
@@ -360811,7 +360801,7 @@
           "kind": "def",
           "name": "pageTableCapability",
           "full_name": "SeLe4n.Kernel.pageTableCapability",
-          "line": 804,
+          "line": 797,
           "called": [
             "SeLe4n.Model.AccessRightSet.ofList",
             "SeLe4n.Model.Capability",
@@ -360822,7 +360812,7 @@
           "kind": "def",
           "name": "untypedNextVSpaceRoot",
           "full_name": "SeLe4n.Kernel.untypedNextVSpaceRoot",
-          "line": 812,
+          "line": 805,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.untypedNextFrame",
@@ -360834,7 +360824,7 @@
           "kind": "def",
           "name": "vspaceRootCapability",
           "full_name": "SeLe4n.Kernel.vspaceRootCapability",
-          "line": 819,
+          "line": 812,
           "called": [
             "SeLe4n.Model.AccessRightSet.ofList",
             "SeLe4n.Model.Capability",
@@ -360845,7 +360835,7 @@
           "kind": "def",
           "name": "freshAsidFrom",
           "full_name": "SeLe4n.Kernel.freshAsidFrom",
-          "line": 837,
+          "line": 830,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.ofNat",
@@ -360857,7 +360847,7 @@
           "kind": "def",
           "name": "freshAsid?",
           "full_name": "SeLe4n.Kernel.freshAsid?",
-          "line": 846,
+          "line": 839,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.freshAsidFrom",
@@ -360869,7 +360859,7 @@
           "kind": "theorem",
           "name": "freshAsidFrom_spec",
           "full_name": "SeLe4n.Kernel.freshAsidFrom_spec",
-          "line": 851,
+          "line": 844,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.ofNat",
@@ -360883,7 +360873,7 @@
           "kind": "def",
           "name": "CarveRequest.admissible",
           "full_name": "SeLe4n.Kernel.CarveRequest.admissible",
-          "line": 875,
+          "line": 868,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.MachineState",
@@ -360894,7 +360884,7 @@
           "kind": "def",
           "name": "CarveRequest.objectType",
           "full_name": "SeLe4n.Kernel.CarveRequest.objectType",
-          "line": 891,
+          "line": 884,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Model.KernelObjectType"
@@ -360904,7 +360894,7 @@
           "kind": "def",
           "name": "CarveRequest.object",
           "full_name": "SeLe4n.Kernel.CarveRequest.object",
-          "line": 906,
+          "line": 899,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.Reply.empty",
@@ -360928,7 +360918,7 @@
           "kind": "def",
           "name": "CarveRequest.objectImpl",
           "full_name": "SeLe4n.Kernel.CarveRequest.objectImpl",
-          "line": 933,
+          "line": 926,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.Reply.empty",
@@ -360953,7 +360943,7 @@
           "kind": "theorem",
           "name": "CarveRequest.object_eq_impl",
           "full_name": "SeLe4n.Kernel.CarveRequest.object_eq_impl",
-          "line": 948,
+          "line": 941,
           "called": [
             "SeLe4n.Kernel.CarveRequest.object",
             "SeLe4n.Kernel.CarveRequest.objectImpl"
@@ -360963,7 +360953,7 @@
           "kind": "theorem",
           "name": "CarveRequest.object_objectType",
           "full_name": "SeLe4n.Kernel.CarveRequest.object_objectType",
-          "line": 953,
+          "line": 946,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.object",
@@ -360976,7 +360966,7 @@
           "kind": "theorem",
           "name": "CarveRequest.object_embeddedIdentityMatches",
           "full_name": "SeLe4n.Kernel.CarveRequest.object_embeddedIdentityMatches",
-          "line": 960,
+          "line": 953,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.object",
@@ -360992,7 +360982,7 @@
           "kind": "def",
           "name": "CarveRequest.size",
           "full_name": "SeLe4n.Kernel.CarveRequest.size",
-          "line": 969,
+          "line": 962,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.cnodeSlotBits",
@@ -361004,7 +360994,7 @@
           "kind": "def",
           "name": "CarveRequest.rights",
           "full_name": "SeLe4n.Kernel.CarveRequest.rights",
-          "line": 983,
+          "line": 976,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.kernelObjectRights",
@@ -361016,7 +361006,7 @@
           "kind": "def",
           "name": "CarveRequest.capability",
           "full_name": "SeLe4n.Kernel.CarveRequest.capability",
-          "line": 998,
+          "line": 991,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.frameCapability",
@@ -361032,7 +361022,7 @@
           "kind": "theorem",
           "name": "CarveRequest.capability_eq",
           "full_name": "SeLe4n.Kernel.CarveRequest.capability_eq",
-          "line": 1010,
+          "line": 1003,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.capability",
@@ -361045,7 +361035,7 @@
           "kind": "def",
           "name": "CarveRequest.scrub",
           "full_name": "SeLe4n.Kernel.CarveRequest.scrub",
-          "line": 1024,
+          "line": 1017,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWrite",
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger.pushAfter",
@@ -361062,7 +361052,7 @@
           "kind": "def",
           "name": "CarveRequest.carveIndex",
           "full_name": "SeLe4n.Kernel.CarveRequest.carveIndex",
-          "line": 1052,
+          "line": 1045,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.objectType",
@@ -361075,28 +361065,28 @@
           "kind": "def",
           "name": "retypeHeapReserveBytes",
           "full_name": "SeLe4n.Kernel.retypeHeapReserveBytes",
-          "line": 1061,
+          "line": 1054,
           "called": []
         },
         {
           "kind": "def",
           "name": "carvedObjectHeapBytes",
           "full_name": "SeLe4n.Kernel.carvedObjectHeapBytes",
-          "line": 1069,
+          "line": 1062,
           "called": []
         },
         {
           "kind": "def",
           "name": "carvedTcbHeapBytes",
           "full_name": "SeLe4n.Kernel.carvedTcbHeapBytes",
-          "line": 1073,
+          "line": 1066,
           "called": []
         },
         {
           "kind": "def",
           "name": "carvedVSpaceRootHeapBytes",
           "full_name": "SeLe4n.Kernel.carvedVSpaceRootHeapBytes",
-          "line": 1079,
+          "line": 1072,
           "called": [
             "SeLe4n.Kernel.carvedObjectHeapBytes"
           ]
@@ -361105,21 +361095,21 @@
           "kind": "def",
           "name": "cnodeSlotHeapBytes",
           "full_name": "SeLe4n.Kernel.cnodeSlotHeapBytes",
-          "line": 1084,
+          "line": 1077,
           "called": []
         },
         {
           "kind": "def",
           "name": "rhSlotHeapBytes",
           "full_name": "SeLe4n.Kernel.rhSlotHeapBytes",
-          "line": 1088,
+          "line": 1081,
           "called": []
         },
         {
           "kind": "def",
           "name": "rhInsertResizeHeapBytes",
           "full_name": "SeLe4n.Kernel.rhInsertResizeHeapBytes",
-          "line": 1093,
+          "line": 1086,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.rhSlotHeapBytes"
@@ -361129,7 +361119,7 @@
           "kind": "theorem",
           "name": "rhInsertResizeHeapBytes_objects_eq_zero",
           "full_name": "SeLe4n.Kernel.rhInsertResizeHeapBytes_objects_eq_zero",
-          "line": 1099,
+          "line": 1092,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.rhInsertResizeHeapBytes",
@@ -361143,7 +361133,7 @@
           "kind": "def",
           "name": "CarveRequest.objectHeapBytes",
           "full_name": "SeLe4n.Kernel.CarveRequest.objectHeapBytes",
-          "line": 1108,
+          "line": 1101,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.carvedObjectHeapBytes",
@@ -361156,7 +361146,7 @@
           "kind": "def",
           "name": "CarveRequest.heapBytes",
           "full_name": "SeLe4n.Kernel.CarveRequest.heapBytes",
-          "line": 1119,
+          "line": 1112,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.objectHeapBytes",
@@ -361169,7 +361159,7 @@
           "kind": "def",
           "name": "CarveRequest.heapAdmitted",
           "full_name": "SeLe4n.Kernel.CarveRequest.heapAdmitted",
-          "line": 1133,
+          "line": 1126,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.heapBytes",
@@ -361181,7 +361171,7 @@
           "kind": "def",
           "name": "untypedRetypeAdmittedAt",
           "full_name": "SeLe4n.Kernel.untypedRetypeAdmittedAt",
-          "line": 1141,
+          "line": 1134,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361202,7 +361192,7 @@
           "kind": "def",
           "name": "untypedRetypePerformAt",
           "full_name": "SeLe4n.Kernel.untypedRetypePerformAt",
-          "line": 1159,
+          "line": 1152,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361225,7 +361215,7 @@
           "kind": "def",
           "name": "untypedRetypeDstRefusal",
           "full_name": "SeLe4n.Kernel.untypedRetypeDstRefusal",
-          "line": 1178,
+          "line": 1171,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Model.KernelError",
@@ -361237,7 +361227,7 @@
           "kind": "theorem",
           "name": "untypedRetypeDstRefusal_eq",
           "full_name": "SeLe4n.Kernel.untypedRetypeDstRefusal_eq",
-          "line": 1189,
+          "line": 1182,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceDstRefusal",
@@ -361249,12 +361239,10 @@
           "kind": "def",
           "name": "untypedRetypeRefusalWith",
           "full_name": "SeLe4n.Kernel.untypedRetypeRefusalWith",
-          "line": 1199,
+          "line": 1192,
           "called": [
-            "SeLe4n.InterruptLineSet.capacity",
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.alignedCarveIndex",
-            "SeLe4n.Kernel.childrenNameNone",
             "SeLe4n.Kernel.objectIdInAddressSpace",
             "SeLe4n.Kernel.objectTypeAllocSize",
             "SeLe4n.Kernel.retypeFreeIndex",
@@ -361266,10 +361254,8 @@
             "SeLe4n.Model.KernelObjectType.deviceBackable",
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getCNode?",
-            "SeLe4n.Model.SystemState.getObject?",
             "SeLe4n.Model.SystemState.getUntyped?",
             "SeLe4n.Model.SystemState.lookupSlotCap",
-            "SeLe4n.Model.isIrqNodeObjId",
             "SeLe4n.ObjId"
           ]
         },
@@ -361277,7 +361263,7 @@
           "kind": "def",
           "name": "untypedRetypeObject",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject",
-          "line": 1273,
+          "line": 1262,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361296,7 +361282,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_of_admitted",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_of_admitted",
-          "line": 1283,
+          "line": 1272,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361311,7 +361297,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_refused",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_refused",
-          "line": 1293,
+          "line": 1282,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361330,7 +361316,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_refused_typeMismatch",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_refused_typeMismatch",
-          "line": 1305,
+          "line": 1294,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361352,9 +361338,8 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_refused_allocSizeTooSmall",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_refused_allocSizeTooSmall",
-          "line": 1320,
+          "line": 1309,
           "called": [
-            "SeLe4n.InterruptLineSet.capacity",
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.admissible",
@@ -361362,7 +361347,6 @@
             "SeLe4n.Kernel.CarveRequest.object",
             "SeLe4n.Kernel.CarveRequest.objectType",
             "SeLe4n.Kernel.CarveRequest.size",
-            "SeLe4n.Kernel.childrenNameNone",
             "SeLe4n.Kernel.objectIdInAddressSpace",
             "SeLe4n.Kernel.objectTypeAllocSize",
             "SeLe4n.Kernel.untypedRetypeAdmittedAt",
@@ -361376,7 +361360,6 @@
             "SeLe4n.Model.SystemState.getUntyped?",
             "SeLe4n.Model.SystemState.lookupSlotCap",
             "SeLe4n.Model.UntypedObject",
-            "SeLe4n.Model.isIrqNodeObjId",
             "SeLe4n.ObjId"
           ]
         },
@@ -361384,9 +361367,8 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_refused_regionExhausted",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_refused_regionExhausted",
-          "line": 1346,
+          "line": 1330,
           "called": [
-            "SeLe4n.InterruptLineSet.capacity",
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.admissible",
@@ -361395,7 +361377,6 @@
             "SeLe4n.Kernel.CarveRequest.objectType",
             "SeLe4n.Kernel.CarveRequest.size",
             "SeLe4n.Kernel.alignedCarveIndex",
-            "SeLe4n.Kernel.childrenNameNone",
             "SeLe4n.Kernel.objectIdInAddressSpace",
             "SeLe4n.Kernel.objectTypeAllocSize",
             "SeLe4n.Kernel.retypeFreeIndex",
@@ -361412,7 +361393,6 @@
             "SeLe4n.Model.SystemState.lookupSlotCap",
             "SeLe4n.Model.UntypedObject",
             "SeLe4n.Model.UntypedObject.canAllocate",
-            "SeLe4n.Model.isIrqNodeObjId",
             "SeLe4n.ObjId"
           ]
         },
@@ -361420,7 +361400,7 @@
           "kind": "theorem",
           "name": "objectTypeAllocSize_pos",
           "full_name": "SeLe4n.Kernel.objectTypeAllocSize_pos",
-          "line": 1371,
+          "line": 1351,
           "called": [
             "SeLe4n.Kernel.objectTypeAllocSize",
             "SeLe4n.Model.KernelObjectType",
@@ -361431,7 +361411,7 @@
           "kind": "theorem",
           "name": "untypedStage_ok_aligned",
           "full_name": "SeLe4n.Kernel.untypedStage_ok_aligned",
-          "line": 1379,
+          "line": 1359,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.UntypedStage",
@@ -361453,7 +361433,7 @@
           "kind": "theorem",
           "name": "untypedStage_ok_pageAligned",
           "full_name": "SeLe4n.Kernel.untypedStage_ok_pageAligned",
-          "line": 1391,
+          "line": 1371,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.UntypedStage",
@@ -361475,7 +361455,7 @@
           "kind": "theorem",
           "name": "untypedStage_ok_sizeAligned",
           "full_name": "SeLe4n.Kernel.untypedStage_ok_sizeAligned",
-          "line": 1406,
+          "line": 1386,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.UntypedStage",
@@ -361499,7 +361479,7 @@
           "kind": "theorem",
           "name": "CarveRequest.scrub_objects",
           "full_name": "SeLe4n.Kernel.CarveRequest.scrub_objects",
-          "line": 1423,
+          "line": 1403,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.scrub",
@@ -361512,7 +361492,7 @@
           "kind": "theorem",
           "name": "CarveRequest.scrub_ghostsKept",
           "full_name": "SeLe4n.Kernel.CarveRequest.scrub_ghostsKept",
-          "line": 1428,
+          "line": 1408,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.scrub",
@@ -361526,7 +361506,7 @@
           "kind": "theorem",
           "name": "CarveRequest.scrub_scheduler",
           "full_name": "SeLe4n.Kernel.CarveRequest.scrub_scheduler",
-          "line": 1434,
+          "line": 1414,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.scrub",
@@ -361539,7 +361519,7 @@
           "kind": "theorem",
           "name": "CarveRequest.scrub_residentCode",
           "full_name": "SeLe4n.Kernel.CarveRequest.scrub_residentCode",
-          "line": 1439,
+          "line": 1419,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.scrub",
@@ -361553,7 +361533,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_writes",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_writes",
-          "line": 1449,
+          "line": 1429,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361588,7 +361568,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_decompose",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_decompose",
-          "line": 1508,
+          "line": 1488,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361629,7 +361609,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_admissible",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_admissible",
-          "line": 1559,
+          "line": 1539,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361644,7 +361624,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_heapAdmitted",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_heapAdmitted",
-          "line": 1574,
+          "line": 1554,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361659,7 +361639,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_heapRefused",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_heapRefused",
-          "line": 1591,
+          "line": 1571,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361676,7 +361656,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_heapRefused_stateUnchanged",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_heapRefused_stateUnchanged",
-          "line": 1605,
+          "line": 1585,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361693,7 +361673,7 @@
           "kind": "theorem",
           "name": "freshAsid?_admissible",
           "full_name": "SeLe4n.Kernel.freshAsid?_admissible",
-          "line": 1615,
+          "line": 1595,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.CarveRequest",
@@ -361707,7 +361687,7 @@
           "kind": "theorem",
           "name": "untypedNextFrame_of_retype_ok",
           "full_name": "SeLe4n.Kernel.untypedNextFrame_of_retype_ok",
-          "line": 1628,
+          "line": 1608,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.UntypedStage",
@@ -361734,7 +361714,7 @@
           "kind": "theorem",
           "name": "untypedNextVSpaceRoot_of_retype_ok",
           "full_name": "SeLe4n.Kernel.untypedNextVSpaceRoot_of_retype_ok",
-          "line": 1668,
+          "line": 1648,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -361763,7 +361743,7 @@
           "kind": "theorem",
           "name": "carveZeroFrame_objects",
           "full_name": "SeLe4n.Kernel.carveZeroFrame_objects",
-          "line": 1709,
+          "line": 1689,
           "called": [
             "SeLe4n.Kernel.carveZeroFrame",
             "SeLe4n.Model.FrameObject",
@@ -361774,7 +361754,7 @@
           "kind": "theorem",
           "name": "carveZeroFrame_scheduler",
           "full_name": "SeLe4n.Kernel.carveZeroFrame_scheduler",
-          "line": 1714,
+          "line": 1694,
           "called": [
             "SeLe4n.Kernel.carveZeroFrame",
             "SeLe4n.Model.FrameObject",
@@ -361785,7 +361765,7 @@
           "kind": "theorem",
           "name": "carveZeroFrame_eq",
           "full_name": "SeLe4n.Kernel.carveZeroFrame_eq",
-          "line": 1721,
+          "line": 1701,
           "called": [
             "SeLe4n.Kernel.carveZeroFrame",
             "SeLe4n.Model.FrameObject",
@@ -361796,7 +361776,7 @@
           "kind": "theorem",
           "name": "carveZeroFrame_zeroed",
           "full_name": "SeLe4n.Kernel.carveZeroFrame_zeroed",
-          "line": 1729,
+          "line": 1709,
           "called": [
             "SeLe4n.Kernel.carveZeroFrame",
             "SeLe4n.Model.FrameObject",
@@ -361810,7 +361790,7 @@
           "kind": "theorem",
           "name": "carveZeroFrame_pendingPhysicalWrites",
           "full_name": "SeLe4n.Kernel.carveZeroFrame_pendingPhysicalWrites",
-          "line": 1740,
+          "line": 1720,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWrite",
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger.toList_pushAfter",
@@ -361824,7 +361804,7 @@
           "kind": "theorem",
           "name": "carveZeroFrame_device",
           "full_name": "SeLe4n.Kernel.carveZeroFrame_device",
-          "line": 1752,
+          "line": 1732,
           "called": [
             "SeLe4n.Kernel.carveZeroFrame",
             "SeLe4n.Model.FrameObject",
@@ -361835,7 +361815,7 @@
           "kind": "theorem",
           "name": "untypedNextChild_of_retype_ok",
           "full_name": "SeLe4n.Kernel.untypedNextChild_of_retype_ok",
-          "line": 1761,
+          "line": 1741,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.UntypedStage",
@@ -361862,7 +361842,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_carved",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_carved",
-          "line": 1817,
+          "line": 1797,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361911,7 +361891,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_frame",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_frame",
-          "line": 1896,
+          "line": 1876,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361941,7 +361921,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_untyped",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_untyped",
-          "line": 1928,
+          "line": 1908,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -361969,7 +361949,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_vspaceRoot",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_vspaceRoot",
-          "line": 1960,
+          "line": 1940,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -362002,7 +361982,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_kernelCapability",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_kernelCapability",
-          "line": 1998,
+          "line": 1978,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -362023,7 +362003,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_tcb",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_tcb",
-          "line": 2016,
+          "line": 1996,
           "called": [
             "SeLe4n.DomainId",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -362050,7 +362030,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_tcb_notQueued",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_tcb_notQueued",
-          "line": 2055,
+          "line": 2035,
           "called": [
             "SeLe4n.DomainId",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -362071,7 +362051,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_endpoint",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_endpoint",
-          "line": 2070,
+          "line": 2050,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -362091,7 +362071,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_notification",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_notification",
-          "line": 2084,
+          "line": 2064,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -362108,7 +362088,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_cnode",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_cnode",
-          "line": 2097,
+          "line": 2077,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest.object",
@@ -362130,7 +362110,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_reply",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_reply",
-          "line": 2118,
+          "line": 2098,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -362151,7 +362131,7 @@
           "kind": "theorem",
           "name": "untypedRetypeObject_ok_schedContext",
           "full_name": "SeLe4n.Kernel.untypedRetypeObject_ok_schedContext",
-          "line": 2136,
+          "line": 2116,
           "called": [
             "SeLe4n.Kernel.Budget.zero",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -519988,7 +519968,7 @@
           "kind": "def",
           "name": "KernelError.erasePayload",
           "full_name": "SeLe4n.Model.KernelError.erasePayload",
-          "line": 342,
+          "line": 340,
           "called": [
             "SeLe4n.Model.KernelError"
           ]
@@ -519997,7 +519977,7 @@
           "kind": "def",
           "name": "KernelError.forArgumentCap",
           "full_name": "SeLe4n.Model.KernelError.forArgumentCap",
-          "line": 358,
+          "line": 356,
           "called": [
             "SeLe4n.Model.KernelError"
           ]
@@ -520006,7 +519986,7 @@
           "kind": "def",
           "name": "KernelError.capFaultLookup",
           "full_name": "SeLe4n.Model.KernelError.capFaultLookup",
-          "line": 367,
+          "line": 365,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.LookupFault"
@@ -520016,7 +519996,7 @@
           "kind": "def",
           "name": "KernelError.argumentCapRefusal",
           "full_name": "SeLe4n.Model.KernelError.argumentCapRefusal",
-          "line": 378,
+          "line": 376,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.forArgumentCap"
@@ -520026,7 +520006,7 @@
           "kind": "def",
           "name": "KernelError.forArgumentWord",
           "full_name": "SeLe4n.Model.KernelError.forArgumentWord",
-          "line": 386,
+          "line": 384,
           "called": [
             "SeLe4n.Model.KernelError"
           ]
@@ -520035,7 +520015,7 @@
           "kind": "def",
           "name": "KernelError.eqWords",
           "full_name": "SeLe4n.Model.KernelError.eqWords",
-          "line": 397,
+          "line": 395,
           "called": [
             "SeLe4n.Model.KernelError"
           ]
@@ -520044,7 +520024,7 @@
           "kind": "theorem",
           "name": "KernelError.eqWords_iff",
           "full_name": "SeLe4n.Model.KernelError.eqWords_iff",
-          "line": 405,
+          "line": 403,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.eqWords"
@@ -520054,7 +520034,7 @@
           "kind": "instance",
           "name": "instDecidableEqKernelError",
           "full_name": "SeLe4n.Model.instDecidableEqKernelError",
-          "line": 411,
+          "line": 409,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.eqWords_iff"
@@ -520065,7 +520045,7 @@
     {
       "module": "SeLe4n.Model.KernelErrorWords",
       "path": "SeLe4n/Model/KernelErrorWords.lean",
-      "declaration_count": 34,
+      "declaration_count": 36,
       "declarations": [
         {
           "kind": "def",
@@ -520132,14 +520112,14 @@
           "kind": "def",
           "name": "retiredDiscriminants",
           "full_name": "SeLe4n.Model.KernelError.retiredDiscriminants",
-          "line": 215,
+          "line": 218,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "toDiscriminant_lt",
           "full_name": "SeLe4n.Model.KernelError.toDiscriminant_lt",
-          "line": 218,
+          "line": 221,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.kernelErrorEncodingBound",
@@ -520150,7 +520130,7 @@
           "kind": "theorem",
           "name": "kernelErrorEncodingBound_tight",
           "full_name": "SeLe4n.Model.KernelError.kernelErrorEncodingBound_tight",
-          "line": 225,
+          "line": 228,
           "called": [
             "SeLe4n.Model.KernelError.kernelErrorEncodingBound",
             "SeLe4n.Model.KernelError.ofDiscriminant?"
@@ -520160,7 +520140,7 @@
           "kind": "theorem",
           "name": "toDiscriminant_ofDiscriminant?",
           "full_name": "SeLe4n.Model.KernelError.toDiscriminant_ofDiscriminant?",
-          "line": 236,
+          "line": 239,
           "called": [
             "SeLe4n.Model.KernelError.kernelErrorEncodingBound",
             "SeLe4n.Model.KernelError.ofDiscriminant?",
@@ -520172,7 +520152,7 @@
           "kind": "theorem",
           "name": "ofDiscriminant?_isSome_iff",
           "full_name": "SeLe4n.Model.KernelError.ofDiscriminant?_isSome_iff",
-          "line": 246,
+          "line": 249,
           "called": [
             "SeLe4n.Model.KernelError.kernelErrorEncodingBound",
             "SeLe4n.Model.KernelError.ofDiscriminant?",
@@ -520183,7 +520163,7 @@
           "kind": "theorem",
           "name": "ofDiscriminant?_retired",
           "full_name": "SeLe4n.Model.KernelError.ofDiscriminant?_retired",
-          "line": 260,
+          "line": 263,
           "called": [
             "SeLe4n.Model.KernelError.ofDiscriminant?"
           ]
@@ -520192,7 +520172,7 @@
           "kind": "theorem",
           "name": "ofDiscriminant?_retired_capPtr",
           "full_name": "SeLe4n.Model.KernelError.ofDiscriminant?_retired_capPtr",
-          "line": 263,
+          "line": 266,
           "called": [
             "SeLe4n.Model.KernelError.ofDiscriminant?"
           ]
@@ -520201,7 +520181,7 @@
           "kind": "theorem",
           "name": "ofDiscriminant?_retired_ipcCancelled",
           "full_name": "SeLe4n.Model.KernelError.ofDiscriminant?_retired_ipcCancelled",
-          "line": 266,
+          "line": 269,
           "called": [
             "SeLe4n.Model.KernelError.ofDiscriminant?"
           ]
@@ -520210,7 +520190,7 @@
           "kind": "theorem",
           "name": "ofDiscriminant?_retired_declassificationDeniedAtReceiver",
           "full_name": "SeLe4n.Model.KernelError.ofDiscriminant?_retired_declassificationDeniedAtReceiver",
-          "line": 270,
+          "line": 273,
           "called": [
             "SeLe4n.Model.KernelError.ofDiscriminant?"
           ]
@@ -520219,7 +520199,25 @@
           "kind": "theorem",
           "name": "ofDiscriminant?_retired_mappingConflict",
           "full_name": "SeLe4n.Model.KernelError.ofDiscriminant?_retired_mappingConflict",
-          "line": 274,
+          "line": 277,
+          "called": [
+            "SeLe4n.Model.KernelError.ofDiscriminant?"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ofDiscriminant?_retired_childIdSelfOverwrite",
+          "full_name": "SeLe4n.Model.KernelError.ofDiscriminant?_retired_childIdSelfOverwrite",
+          "line": 280,
+          "called": [
+            "SeLe4n.Model.KernelError.ofDiscriminant?"
+          ]
+        },
+        {
+          "kind": "theorem",
+          "name": "ofDiscriminant?_retired_childIdCollision",
+          "full_name": "SeLe4n.Model.KernelError.ofDiscriminant?_retired_childIdCollision",
+          "line": 283,
           "called": [
             "SeLe4n.Model.KernelError.ofDiscriminant?"
           ]
@@ -520228,7 +520226,7 @@
           "kind": "def",
           "name": "payloadLength",
           "full_name": "SeLe4n.Model.KernelError.payloadLength",
-          "line": 286,
+          "line": 295,
           "called": [
             "SeLe4n.Model.KernelError"
           ]
@@ -520237,7 +520235,7 @@
           "kind": "def",
           "name": "payloadWord",
           "full_name": "SeLe4n.Model.KernelError.payloadWord",
-          "line": 295,
+          "line": 304,
           "called": [
             "SeLe4n.Model.KernelError"
           ]
@@ -520246,7 +520244,7 @@
           "kind": "theorem",
           "name": "payloadLength_le",
           "full_name": "SeLe4n.Model.KernelError.payloadLength_le",
-          "line": 308,
+          "line": 317,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.payloadLength",
@@ -520257,7 +520255,7 @@
           "kind": "def",
           "name": "messageLength",
           "full_name": "SeLe4n.Model.KernelError.messageLength",
-          "line": 317,
+          "line": 326,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.payloadLength"
@@ -520267,7 +520265,7 @@
           "kind": "theorem",
           "name": "messageLength_le",
           "full_name": "SeLe4n.Model.KernelError.messageLength_le",
-          "line": 320,
+          "line": 329,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.messageLength",
@@ -520278,7 +520276,7 @@
           "kind": "theorem",
           "name": "messageLength_of_le_four",
           "full_name": "SeLe4n.Model.KernelError.messageLength_of_le_four",
-          "line": 327,
+          "line": 336,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.messageLength",
@@ -520289,7 +520287,7 @@
           "kind": "def",
           "name": "withPayloadWords",
           "full_name": "SeLe4n.Model.KernelError.withPayloadWords",
-          "line": 337,
+          "line": 346,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.LookupFault.ofWords"
@@ -520299,7 +520297,7 @@
           "kind": "def",
           "name": "withPayloadWordsFast",
           "full_name": "SeLe4n.Model.KernelError.withPayloadWordsFast",
-          "line": 348,
+          "line": 357,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.LookupFault.ofWords"
@@ -520309,7 +520307,7 @@
           "kind": "theorem",
           "name": "withPayloadWords_eq_fast",
           "full_name": "SeLe4n.Model.KernelError.withPayloadWords_eq_fast",
-          "line": 360,
+          "line": 369,
           "called": [
             "SeLe4n.Model.KernelError.withPayloadWords",
             "SeLe4n.Model.KernelError.withPayloadWordsFast"
@@ -520319,7 +520317,7 @@
           "kind": "def",
           "name": "ofPayloadWords",
           "full_name": "SeLe4n.Model.KernelError.ofPayloadWords",
-          "line": 366,
+          "line": 375,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.ofDiscriminant?",
@@ -520330,7 +520328,7 @@
           "kind": "theorem",
           "name": "toDiscriminant_withPayloadWords",
           "full_name": "SeLe4n.Model.KernelError.toDiscriminant_withPayloadWords",
-          "line": 372,
+          "line": 381,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.toDiscriminant",
@@ -520341,7 +520339,7 @@
           "kind": "def",
           "name": "discriminantOfCode",
           "full_name": "SeLe4n.Model.KernelError.discriminantOfCode",
-          "line": 379,
+          "line": 388,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.kernelErrorEncodingBound",
@@ -520353,7 +520351,7 @@
           "kind": "theorem",
           "name": "toDiscriminant_ofPayloadWords",
           "full_name": "SeLe4n.Model.KernelError.toDiscriminant_ofPayloadWords",
-          "line": 383,
+          "line": 392,
           "called": [
             "SeLe4n.Model.KernelError.discriminantOfCode",
             "SeLe4n.Model.KernelError.ofDiscriminant?",
@@ -520368,7 +520366,7 @@
           "kind": "theorem",
           "name": "ofPayloadWords_payloadWord",
           "full_name": "SeLe4n.Model.KernelError.ofPayloadWords_payloadWord",
-          "line": 398,
+          "line": 407,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.erasePayload",
@@ -520386,7 +520384,7 @@
           "kind": "def",
           "name": "matchesWords",
           "full_name": "SeLe4n.Model.KernelError.matchesWords",
-          "line": 412,
+          "line": 421,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.payloadWord",
@@ -520397,7 +520395,7 @@
           "kind": "theorem",
           "name": "matchesWords_iff",
           "full_name": "SeLe4n.Model.KernelError.matchesWords_iff",
-          "line": 416,
+          "line": 425,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.matchesWords",
@@ -520410,14 +520408,14 @@
           "kind": "def",
           "name": "payloadLengthOfWords",
           "full_name": "SeLe4n.Model.KernelError.payloadLengthOfWords",
-          "line": 429,
+          "line": 438,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "payloadLengthOfWords_eq",
           "full_name": "SeLe4n.Model.KernelError.payloadLengthOfWords_eq",
-          "line": 436,
+          "line": 445,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.KernelError.payloadLength",
@@ -595339,6 +595337,8 @@
             "SeLe4n.Model.IpcMessage.checkBounds_iff_bounded",
             "SeLe4n.Model.KernelError.messageLength_of_le_four",
             "SeLe4n.Model.KernelError.ofDiscriminant?_retired",
+            "SeLe4n.Model.KernelError.ofDiscriminant?_retired_childIdCollision",
+            "SeLe4n.Model.KernelError.ofDiscriminant?_retired_childIdSelfOverwrite",
             "SeLe4n.Model.KernelError.toDiscriminant_eq_iff",
             "SeLe4n.Model.KernelError.toDiscriminant_erasePayload",
             "SeLe4n.Model.KernelObject.bindingCodes_withoutLinks",
@@ -595768,7 +595768,7 @@
           "kind": "def",
           "name": "otherGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.otherGuarantees",
-          "line": 3816,
+          "line": 3818,
           "called": [
             "SeLe4n.Kernel.footprintCoversWrites_of_table",
             "SeLe4n.Kernel.interruptBracket_run",
@@ -595780,7 +595780,7 @@
           "kind": "def",
           "name": "guaranteeTheorems",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.guaranteeTheorems",
-          "line": 3823,
+          "line": 3825,
           "called": [
             "SeLe4n.Testing.KernelGuaranteeCensus.architectureGuarantees",
             "SeLe4n.Testing.KernelGuaranteeCensus.capabilityGuarantees",
@@ -595800,7 +595800,7 @@
           "kind": "def",
           "name": "permittedAxioms",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.permittedAxioms",
-          "line": 3838,
+          "line": 3840,
           "called": [
             "SeLe4n.Testing.KernelGuaranteeCensus.guaranteeTheorems",
             "SeLe4n.Testing.TheoremLiveness.isTheoremInfo"
@@ -596973,7 +596973,7 @@
           "kind": "def",
           "name": "runDequeueOnDispatchTrace",
           "full_name": "SeLe4n.Testing.runDequeueOnDispatchTrace",
-          "line": 929,
+          "line": 921,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Model.KernelObject",
@@ -596998,7 +596998,7 @@
           "kind": "def",
           "name": "runInlineContextSwitchTrace",
           "full_name": "SeLe4n.Testing.runInlineContextSwitchTrace",
-          "line": 981,
+          "line": 973,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.MachineState.regs",
@@ -597027,7 +597027,7 @@
           "kind": "def",
           "name": "runPerCoreIdleDispatchTrace",
           "full_name": "SeLe4n.Testing.runPerCoreIdleDispatchTrace",
-          "line": 1027,
+          "line": 1019,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.createIdleThread",
@@ -597050,7 +597050,7 @@
           "kind": "def",
           "name": "runBoundedMessageExtendedTrace",
           "full_name": "SeLe4n.Testing.runBoundedMessageExtendedTrace",
-          "line": 1056,
+          "line": 1048,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.CPtr",
@@ -597073,7 +597073,7 @@
           "kind": "def",
           "name": "runSyscallGateTrace",
           "full_name": "SeLe4n.Testing.runSyscallGateTrace",
-          "line": 1106,
+          "line": 1098,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -597104,7 +597104,7 @@
           "kind": "def",
           "name": "runRuntimeContractFixtureTrace",
           "full_name": "SeLe4n.Testing.runRuntimeContractFixtureTrace",
-          "line": 1185,
+          "line": 1177,
           "called": [
             "SeLe4n.Kernel.Architecture.adapterAdvanceTimer",
             "SeLe4n.Kernel.Architecture.adapterReadMemory",
@@ -597122,7 +597122,7 @@
           "kind": "def",
           "name": "runRegisterDecodeTrace",
           "full_name": "SeLe4n.Testing.runRegisterDecodeTrace",
-          "line": 1228,
+          "line": 1220,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgs",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -597160,7 +597160,7 @@
           "kind": "def",
           "name": "runSyscallDispatchTrace",
           "full_name": "SeLe4n.Testing.runSyscallDispatchTrace",
-          "line": 1358,
+          "line": 1350,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Badge",
@@ -597230,7 +597230,7 @@
           "kind": "def",
           "name": "runCheckedPipelineTrace",
           "full_name": "SeLe4n.Testing.runCheckedPipelineTrace",
-          "line": 1570,
+          "line": 1562,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgs",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -597266,7 +597266,7 @@
           "kind": "def",
           "name": "runCspaceMoveTrace",
           "full_name": "SeLe4n.Testing.runCspaceMoveTrace",
-          "line": 1658,
+          "line": 1650,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceMoveArgs",
@@ -597295,7 +597295,7 @@
           "kind": "def",
           "name": "runReplyRecvRoundtripTrace",
           "full_name": "SeLe4n.Testing.runReplyRecvRoundtripTrace",
-          "line": 1714,
+          "line": 1706,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.Kernel.endpointCall",
@@ -597324,7 +597324,7 @@
           "kind": "def",
           "name": "runEndpointLifecycleTrace",
           "full_name": "SeLe4n.Testing.runEndpointLifecycleTrace",
-          "line": 1807,
+          "line": 1799,
           "called": [
             "SeLe4n.Kernel.endpointSendDual",
             "SeLe4n.Kernel.lookupTcb",
@@ -597356,7 +597356,7 @@
           "kind": "def",
           "name": "runMultiEndpointInterleavingTrace",
           "full_name": "SeLe4n.Testing.runMultiEndpointInterleavingTrace",
-          "line": 1866,
+          "line": 1858,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.Kernel.endpointReceiveDual",
@@ -597384,7 +597384,7 @@
           "kind": "def",
           "name": "runSchedContextOpsTrace",
           "full_name": "SeLe4n.Testing.runSchedContextOpsTrace",
-          "line": 1955,
+          "line": 1947,
           "called": [
             "SeLe4n.Kernel.Budget",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -597428,7 +597428,7 @@
           "kind": "def",
           "name": "runTimeoutEndpointTrace",
           "full_name": "SeLe4n.Testing.runTimeoutEndpointTrace",
-          "line": 2176,
+          "line": 2168,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.Lifecycle.Suspend.cancelIpcBlocking",
@@ -597484,7 +597484,7 @@
           "kind": "def",
           "name": "runDonationTrace",
           "full_name": "SeLe4n.Testing.runDonationTrace",
-          "line": 2607,
+          "line": 2599,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.Reply",
@@ -597528,7 +597528,7 @@
           "kind": "def",
           "name": "runBudgetLifecycleTrace",
           "full_name": "SeLe4n.Testing.runBudgetLifecycleTrace",
-          "line": 2866,
+          "line": 2858,
           "called": [
             "SeLe4n.Kernel.Budget",
             "SeLe4n.Kernel.Period",
@@ -597560,7 +597560,7 @@
           "kind": "def",
           "name": "runMainTraceFrom",
           "full_name": "SeLe4n.Testing.runMainTraceFrom",
-          "line": 2924,
+          "line": 2916,
           "called": [
             "SeLe4n.Kernel.cspaceLookupSlot",
             "SeLe4n.Model.SystemState",
@@ -597600,7 +597600,7 @@
           "kind": "def",
           "name": "buildParameterizedTopology",
           "full_name": "SeLe4n.Testing.buildParameterizedTopology",
-          "line": 2974,
+          "line": 2966,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Model.AccessRightSet.ofList",
@@ -597626,7 +597626,7 @@
           "kind": "def",
           "name": "runParameterizedTopologyCheck",
           "full_name": "SeLe4n.Testing.runParameterizedTopologyCheck",
-          "line": 3015,
+          "line": 3007,
           "called": [
             "SeLe4n.Kernel.syncThreadStates",
             "SeLe4n.Testing.buildParameterizedTopology",
@@ -597638,7 +597638,7 @@
           "kind": "def",
           "name": "runParameterizedTopologies",
           "full_name": "SeLe4n.Testing.runParameterizedTopologies",
-          "line": 3029,
+          "line": 3021,
           "called": [
             "SeLe4n.Testing.runParameterizedTopologyCheck"
           ],
@@ -597648,7 +597648,7 @@
           "kind": "def",
           "name": "runRustXvalVectors",
           "full_name": "SeLe4n.Testing.runRustXvalVectors",
-          "line": 3040,
+          "line": 3032,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.CPtr.ofNat",
@@ -597674,7 +597674,7 @@
           "kind": "def",
           "name": "runMainTrace",
           "full_name": "SeLe4n.Testing.runMainTrace",
-          "line": 3109,
+          "line": 3101,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.syncThreadStates",
@@ -618084,7 +618084,7 @@
           "kind": "def",
           "name": "row_invalidObjectType_cross_variant",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.row_invalidObjectType_cross_variant",
-          "line": 814,
+          "line": 815,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.SchedContext",
@@ -618102,7 +618102,7 @@
           "kind": "def",
           "name": "row_translationFault_lookup_unmapped",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.row_translationFault_lookup_unmapped",
-          "line": 836,
+          "line": 837,
           "called": [
             "SeLe4n.ASID.ofNat",
             "SeLe4n.Kernel.Architecture.vspaceLookupFull",
@@ -618119,7 +618119,7 @@
           "kind": "def",
           "name": "row_illegalState_ipcBuffer_device_frame",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.row_illegalState_ipcBuffer_device_frame",
-          "line": 852,
+          "line": 853,
           "called": [
             "SeLe4n.Testing.KernelErrorMatrix.KernelErrorRejection",
             "SeLe4n.Testing.KernelErrorMatrix.ipcBufferFrameState",
@@ -618131,7 +618131,7 @@
           "kind": "def",
           "name": "row_endpointQueueEmpty_pop_empty",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.row_endpointQueueEmpty_pop_empty",
-          "line": 862,
+          "line": 863,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.endpointQueuePopHead",
@@ -618146,7 +618146,7 @@
           "kind": "def",
           "name": "row_untypedTypeMismatch",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.row_untypedTypeMismatch",
-          "line": 879,
+          "line": 880,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.untypedRetypeObject",
@@ -618163,9 +618163,9 @@
         },
         {
           "kind": "def",
-          "name": "row_childIdSelfOverwrite",
-          "full_name": "SeLe4n.Testing.KernelErrorMatrix.row_childIdSelfOverwrite",
-          "line": 904,
+          "name": "row_untypedAllocSizeTooSmall",
+          "full_name": "SeLe4n.Testing.KernelErrorMatrix.row_untypedAllocSizeTooSmall",
+          "line": 908,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.untypedRetypeObject",
@@ -618185,7 +618185,7 @@
           "kind": "def",
           "name": "row_addressOutOfBounds_childExtent",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.row_addressOutOfBounds_childExtent",
-          "line": 933,
+          "line": 936,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.untypedRetypeObject",
@@ -618205,7 +618205,7 @@
           "kind": "def",
           "name": "row_untypedDeviceRestriction",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.row_untypedDeviceRestriction",
-          "line": 966,
+          "line": 969,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.untypedRetypeObject",
@@ -618225,7 +618225,7 @@
           "kind": "def",
           "name": "errorMatrix",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.errorMatrix",
-          "line": 999,
+          "line": 1002,
           "called": [
             "SeLe4n.Testing.KernelErrorMatrix.KernelErrorRejection",
             "SeLe4n.Testing.KernelErrorMatrix.row_addressOutOfBounds_childExtent",
@@ -618235,7 +618235,6 @@
             "SeLe4n.Testing.KernelErrorMatrix.row_alignmentError_security",
             "SeLe4n.Testing.KernelErrorMatrix.row_alreadyWaiting_enqueue_blocked",
             "SeLe4n.Testing.KernelErrorMatrix.row_asidNotBound_vspaceUnmap",
-            "SeLe4n.Testing.KernelErrorMatrix.row_childIdSelfOverwrite",
             "SeLe4n.Testing.KernelErrorMatrix.row_endpointQueueEmpty_pop_empty",
             "SeLe4n.Testing.KernelErrorMatrix.row_hardwareFault_serror",
             "SeLe4n.Testing.KernelErrorMatrix.row_illegalAuthority_over_mcp",
@@ -618271,6 +618270,7 @@
             "SeLe4n.Testing.KernelErrorMatrix.row_translationFault_lookup_unmapped",
             "SeLe4n.Testing.KernelErrorMatrix.row_truncatedMessage_configure_four_words",
             "SeLe4n.Testing.KernelErrorMatrix.row_truncatedMessage_mint_five_words",
+            "SeLe4n.Testing.KernelErrorMatrix.row_untypedAllocSizeTooSmall",
             "SeLe4n.Testing.KernelErrorMatrix.row_untypedDeviceRestriction",
             "SeLe4n.Testing.KernelErrorMatrix.row_untypedTypeMismatch",
             "SeLe4n.Testing.KernelErrorMatrix.row_userException_pc_alignment",
@@ -618281,7 +618281,7 @@
           "kind": "theorem",
           "name": "errorMatrix_covers_at_least_35",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.errorMatrix_covers_at_least_35",
-          "line": 1060,
+          "line": 1063,
           "called": [
             "SeLe4n.Testing.KernelErrorMatrix.errorMatrix"
           ]
@@ -618290,14 +618290,14 @@
           "kind": "def",
           "name": "errorMatrixFloor",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.errorMatrixFloor",
-          "line": 1067,
+          "line": 1070,
           "called": []
         },
         {
           "kind": "def",
           "name": "securityPriorityVariants",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.securityPriorityVariants",
-          "line": 1075,
+          "line": 1078,
           "called": [
             "SeLe4n.Model.KernelError"
           ]
@@ -618306,7 +618306,7 @@
           "kind": "def",
           "name": "coveredVariants",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.coveredVariants",
-          "line": 1088,
+          "line": 1091,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Testing.KernelErrorMatrix.errorMatrix"
@@ -618316,7 +618316,7 @@
           "kind": "def",
           "name": "runRow",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.runRow",
-          "line": 1098,
+          "line": 1101,
           "called": [
             "SeLe4n.Testing.KernelErrorMatrix.KernelErrorRejection"
           ]
@@ -618325,7 +618325,7 @@
           "kind": "def",
           "name": "runAll",
           "full_name": "SeLe4n.Testing.KernelErrorMatrix.runAll",
-          "line": 1116,
+          "line": 1119,
           "called": [
             "SeLe4n.Testing.KernelErrorMatrix.coveredVariants",
             "SeLe4n.Testing.KernelErrorMatrix.errorMatrix",
@@ -618338,7 +618338,7 @@
           "kind": "def",
           "name": "main",
           "full_name": "main",
-          "line": 1136,
+          "line": 1139,
           "called": [
             "SeLe4n.Testing.KernelErrorMatrix.runAll"
           ]
@@ -622340,7 +622340,7 @@
     {
       "module": "tests.NegativeStateSuite",
       "path": "tests/NegativeStateSuite.lean",
-      "declaration_count": 109,
+      "declaration_count": 108,
       "declarations": [
         {
           "kind": "instance",
@@ -623180,35 +623180,9 @@
         },
         {
           "kind": "def",
-          "name": "runH2NegativeChecks",
-          "full_name": "SeLe4n.Testing.runH2NegativeChecks",
-          "line": 1671,
-          "called": [
-            "SeLe4n.Kernel.untypedRetypeObject",
-            "SeLe4n.Model.AccessRightSet.ofList",
-            "SeLe4n.Model.CNode.ofSlots",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.PAddr.ofNat",
-            "SeLe4n.Slot.ofNat",
-            "SeLe4n.Testing.BootstrapBuilder.buildChecked",
-            "SeLe4n.Testing.BootstrapBuilder.empty",
-            "SeLe4n.Testing.BootstrapBuilder.withLifecycleObjectType",
-            "SeLe4n.Testing.BootstrapBuilder.withObject",
-            "SeLe4n.Testing.expectErr",
-            "SeLe4n.Testing.f2CarveDst",
-            "SeLe4n.Testing.f2UntypedAuthCnode",
-            "SeLe4n.Testing.f2UntypedAuthSlot",
-            "SeLe4n.Testing.f2UntypedObjId",
-            "SeLe4n.Testing.f2UntypedState",
-            "SeLe4n.UniqueSlotMap.ofListWF"
-          ],
-          "private": true
-        },
-        {
-          "kind": "def",
           "name": "runAuditCoverageChecks",
           "full_name": "SeLe4n.Testing.runAuditCoverageChecks",
-          "line": 1712,
+          "line": 1671,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -623249,7 +623223,7 @@
           "kind": "def",
           "name": "runWSH7Checks",
           "full_name": "SeLe4n.Testing.runWSH7Checks",
-          "line": 1839,
+          "line": 1798,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.AccessRightSet.ofList",
@@ -623277,7 +623251,7 @@
           "kind": "def",
           "name": "runWSH11Checks",
           "full_name": "SeLe4n.Testing.runWSH11Checks",
-          "line": 1896,
+          "line": 1855,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceLookup",
@@ -623308,7 +623282,7 @@
           "kind": "def",
           "name": "runWSH15Checks",
           "full_name": "SeLe4n.Testing.runWSH15Checks",
-          "line": 2098,
+          "line": 2057,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.SyscallGate",
@@ -623340,7 +623314,7 @@
           "kind": "def",
           "name": "runWSH15PlatformChecks",
           "full_name": "SeLe4n.Testing.runWSH15PlatformChecks",
-          "line": 2181,
+          "line": 2140,
           "called": [
             "SeLe4n.Irq",
             "SeLe4n.Kernel.RobinHood.RHTable",
@@ -623356,7 +623330,7 @@
           "kind": "def",
           "name": "runRetypeHeapCapacityChecks",
           "full_name": "SeLe4n.Testing.runRetypeHeapCapacityChecks",
-          "line": 2237,
+          "line": 2196,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -623386,7 +623360,7 @@
           "kind": "def",
           "name": "runObjectStoreCapacityBoundaryChecks",
           "full_name": "SeLe4n.Testing.runObjectStoreCapacityBoundaryChecks",
-          "line": 2294,
+          "line": 2253,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable",
@@ -623418,7 +623392,7 @@
           "kind": "def",
           "name": "runWSH16LifecycleChecks",
           "full_name": "SeLe4n.Testing.runWSH16LifecycleChecks",
-          "line": 2359,
+          "line": 2318,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.CarveRequest",
@@ -623451,7 +623425,7 @@
           "kind": "def",
           "name": "runWSJ1DecodeChecks",
           "full_name": "SeLe4n.Testing.runWSJ1DecodeChecks",
-          "line": 2607,
+          "line": 2563,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeCapPtr",
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeMsgInfo",
@@ -623480,7 +623454,7 @@
           "kind": "def",
           "name": "runWSKGCSpaceChecks",
           "full_name": "SeLe4n.Testing.runWSKGCSpaceChecks",
-          "line": 2776,
+          "line": 2732,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceCopyArgs",
@@ -623509,7 +623483,7 @@
           "kind": "def",
           "name": "runWSKGLifecycleVSpaceChecks",
           "full_name": "SeLe4n.Testing.runWSKGLifecycleVSpaceChecks",
-          "line": 2855,
+          "line": 2811,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.CPtr.ofNat",
@@ -623541,7 +623515,7 @@
           "kind": "def",
           "name": "runWSKGServiceIpcChecks",
           "full_name": "SeLe4n.Testing.runWSKGServiceIpcChecks",
-          "line": 2935,
+          "line": 2891,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.extractMessageRegisters",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -623557,7 +623531,7 @@
           "kind": "def",
           "name": "runWSKGDeterminismChecks",
           "full_name": "SeLe4n.Testing.runWSKGDeterminismChecks",
-          "line": 2970,
+          "line": 2926,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgs",
@@ -623582,7 +623556,7 @@
           "kind": "def",
           "name": "runWSKGChecks",
           "full_name": "SeLe4n.Testing.runWSKGChecks",
-          "line": 3047,
+          "line": 3003,
           "called": [
             "SeLe4n.Testing.runWSKGCSpaceChecks",
             "SeLe4n.Testing.runWSKGDeterminismChecks",
@@ -623594,7 +623568,7 @@
           "kind": "def",
           "name": "runWSL4BlockedThreadChecks",
           "full_name": "SeLe4n.Testing.runWSL4BlockedThreadChecks",
-          "line": 3062,
+          "line": 3018,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Kernel.endpointReceiveDual",
@@ -623619,7 +623593,7 @@
           "kind": "def",
           "name": "runWSM3CapTransferNegativeChecks",
           "full_name": "SeLe4n.Testing.runWSM3CapTransferNegativeChecks",
-          "line": 3136,
+          "line": 3092,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.Badge.zero",
@@ -623648,7 +623622,7 @@
           "kind": "def",
           "name": "runL13CapTransferShortCircuitChecks",
           "full_name": "SeLe4n.Testing.runL13CapTransferShortCircuitChecks",
-          "line": 3226,
+          "line": 3182,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -623674,7 +623648,7 @@
           "kind": "def",
           "name": "expectResolve",
           "full_name": "SeLe4n.Testing.expectResolve",
-          "line": 3299,
+          "line": 3255,
           "called": [
             "SeLe4n.Model.LookupFault",
             "SeLe4n.Model.SlotRef"
@@ -623685,7 +623659,7 @@
           "kind": "def",
           "name": "runWSM4GuardOnlyChecks",
           "full_name": "SeLe4n.Testing.runWSM4GuardOnlyChecks",
-          "line": 3314,
+          "line": 3270,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.resolveAddressBits",
@@ -623706,7 +623680,7 @@
           "kind": "def",
           "name": "runWSM4SmallBitsChecks",
           "full_name": "SeLe4n.Testing.runWSM4SmallBitsChecks",
-          "line": 3335,
+          "line": 3291,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.resolveAddressBits",
@@ -623728,7 +623702,7 @@
           "kind": "def",
           "name": "runWSM4GuardMismatchChecks",
           "full_name": "SeLe4n.Testing.runWSM4GuardMismatchChecks",
-          "line": 3365,
+          "line": 3321,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.resolveAddressBits",
@@ -623749,7 +623723,7 @@
           "kind": "def",
           "name": "runWSM4MaxDepthLoopChecks",
           "full_name": "SeLe4n.Testing.runWSM4MaxDepthLoopChecks",
-          "line": 3398,
+          "line": 3354,
           "called": [
             "SeLe4n.CPtr",
             "SeLe4n.CPtr.ofNat",
@@ -623772,7 +623746,7 @@
           "kind": "def",
           "name": "runWSM4SlotEdgeChecks",
           "full_name": "SeLe4n.Testing.runWSM4SlotEdgeChecks",
-          "line": 3426,
+          "line": 3382,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.resolveAddressBits",
@@ -623796,7 +623770,7 @@
           "kind": "def",
           "name": "runWSM4WrapperIntegrationChecks",
           "full_name": "SeLe4n.Testing.runWSM4WrapperIntegrationChecks",
-          "line": 3460,
+          "line": 3416,
           "called": [
             "SeLe4n.Model.AccessRightSet.ofList",
             "SeLe4n.Model.CNode.ofSlots",
@@ -623816,7 +623790,7 @@
           "kind": "def",
           "name": "runWSM4ResolveEdgeCaseChecks",
           "full_name": "SeLe4n.Testing.runWSM4ResolveEdgeCaseChecks",
-          "line": 3490,
+          "line": 3446,
           "called": [
             "SeLe4n.Testing.runWSM4GuardMismatchChecks",
             "SeLe4n.Testing.runWSM4GuardOnlyChecks",
@@ -623830,7 +623804,7 @@
           "kind": "def",
           "name": "runRevocationRefusalChecks",
           "full_name": "SeLe4n.Testing.runRevocationRefusalChecks",
-          "line": 3511,
+          "line": 3467,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -623849,7 +623823,7 @@
           "kind": "def",
           "name": "runThreadSlotInvocationRefusalChecks",
           "full_name": "SeLe4n.Testing.runThreadSlotInvocationRefusalChecks",
-          "line": 3534,
+          "line": 3490,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -623884,7 +623858,7 @@
           "kind": "def",
           "name": "runWSR4CoherenceChecks",
           "full_name": "SeLe4n.Testing.runWSR4CoherenceChecks",
-          "line": 3590,
+          "line": 3546,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Kernel.lookupServiceByRecordedRegistration",
@@ -623913,7 +623887,7 @@
           "kind": "def",
           "name": "runS2GCapabilityErrorTests",
           "full_name": "SeLe4n.Testing.runS2GCapabilityErrorTests",
-          "line": 3712,
+          "line": 3668,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -623949,7 +623923,7 @@
           "kind": "def",
           "name": "runS2HLifecycleErrorTests",
           "full_name": "SeLe4n.Testing.runS2HLifecycleErrorTests",
-          "line": 3813,
+          "line": 3769,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.untypedRetypeObject",
@@ -623977,7 +623951,7 @@
           "kind": "def",
           "name": "runX2RuntimeInvariantTests",
           "full_name": "SeLe4n.Testing.runX2RuntimeInvariantTests",
-          "line": 3882,
+          "line": 3831,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState",
@@ -624026,7 +624000,7 @@
           "kind": "def",
           "name": "runZ8SchedContextNegativeChecks",
           "full_name": "SeLe4n.Testing.runZ8SchedContextNegativeChecks",
-          "line": 4088,
+          "line": 4037,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.SchedContext.empty",
@@ -624052,7 +624026,7 @@
           "kind": "def",
           "name": "runAC1BudgetFailClosedChecks",
           "full_name": "SeLe4n.Testing.runAC1BudgetFailClosedChecks",
-          "line": 4156,
+          "line": 4105,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.SchedContext.empty",
@@ -624072,7 +624046,7 @@
           "kind": "def",
           "name": "runAC1CdtTrackingChecks",
           "full_name": "SeLe4n.Testing.runAC1CdtTrackingChecks",
-          "line": 4212,
+          "line": 4161,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceMint",
@@ -624094,7 +624068,7 @@
           "kind": "def",
           "name": "r1EpId",
           "full_name": "SeLe4n.Testing.r1EpId",
-          "line": 4265,
+          "line": 4214,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -624104,7 +624078,7 @@
           "kind": "def",
           "name": "r1CallerTid",
           "full_name": "SeLe4n.Testing.r1CallerTid",
-          "line": 4266,
+          "line": 4215,
           "called": [
             "SeLe4n.ThreadId"
           ],
@@ -624114,7 +624088,7 @@
           "kind": "def",
           "name": "r1ReceiverTid",
           "full_name": "SeLe4n.Testing.r1ReceiverTid",
-          "line": 4267,
+          "line": 4216,
           "called": [
             "SeLe4n.ThreadId"
           ],
@@ -624124,7 +624098,7 @@
           "kind": "def",
           "name": "r1CallerCNode",
           "full_name": "SeLe4n.Testing.r1CallerCNode",
-          "line": 4268,
+          "line": 4217,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -624134,7 +624108,7 @@
           "kind": "def",
           "name": "r1ReceiverCNode",
           "full_name": "SeLe4n.Testing.r1ReceiverCNode",
-          "line": 4269,
+          "line": 4218,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -624144,7 +624118,7 @@
           "kind": "def",
           "name": "r1TargetObj",
           "full_name": "SeLe4n.Testing.r1TargetObj",
-          "line": 4270,
+          "line": 4219,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -624154,7 +624128,7 @@
           "kind": "def",
           "name": "r1ReplyId",
           "full_name": "SeLe4n.Testing.r1ReplyId",
-          "line": 4273,
+          "line": 4222,
           "called": [
             "SeLe4n.ReplyId"
           ],
@@ -624164,7 +624138,7 @@
           "kind": "def",
           "name": "r1Cap",
           "full_name": "SeLe4n.Testing.r1Cap",
-          "line": 4275,
+          "line": 4224,
           "called": [
             "SeLe4n.Model.AccessRightSet.ofList",
             "SeLe4n.Model.Capability",
@@ -624176,7 +624150,7 @@
           "kind": "def",
           "name": "r1Framed",
           "full_name": "SeLe4n.Testing.r1Framed",
-          "line": 4281,
+          "line": 4230,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Model.IpcMessage.empty",
@@ -624190,7 +624164,7 @@
           "kind": "def",
           "name": "r1EndpointRights",
           "full_name": "SeLe4n.Testing.r1EndpointRights",
-          "line": 4284,
+          "line": 4233,
           "called": [
             "SeLe4n.Model.AccessRightSet",
             "SeLe4n.Model.AccessRightSet.ofList"
@@ -624201,7 +624175,7 @@
           "kind": "def",
           "name": "r1BaseState",
           "full_name": "SeLe4n.Testing.r1BaseState",
-          "line": 4287,
+          "line": 4236,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Model.CNode.ofSlots",
@@ -624231,7 +624205,7 @@
           "kind": "def",
           "name": "r1QueuedState",
           "full_name": "SeLe4n.Testing.r1QueuedState",
-          "line": 4307,
+          "line": 4256,
           "called": [
             "SeLe4n.Kernel.endpointReceiveDual",
             "SeLe4n.Model.KernelError",
@@ -624247,7 +624221,7 @@
           "kind": "def",
           "name": "r1FaultyState",
           "full_name": "SeLe4n.Testing.r1FaultyState",
-          "line": 4312,
+          "line": 4261,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.erase",
             "SeLe4n.Model.SystemState",
@@ -624260,7 +624234,7 @@
           "kind": "def",
           "name": "r1CheckHealthyState",
           "full_name": "SeLe4n.Testing.r1CheckHealthyState",
-          "line": 4315,
+          "line": 4264,
           "called": [
             "SeLe4n.Kernel.endpointCallWithCaps",
             "SeLe4n.Model.AccessRightSet.mem",
@@ -624276,7 +624250,7 @@
           "kind": "def",
           "name": "r1CheckFaultyState",
           "full_name": "SeLe4n.Testing.r1CheckFaultyState",
-          "line": 4325,
+          "line": 4274,
           "called": [
             "SeLe4n.Kernel.endpointCallWithCaps",
             "SeLe4n.Model.AccessRightSet.mem",
@@ -624292,7 +624266,7 @@
           "kind": "def",
           "name": "runR1IpcCallPathSymmetryChecks",
           "full_name": "SeLe4n.Testing.runR1IpcCallPathSymmetryChecks",
-          "line": 4351,
+          "line": 4300,
           "called": [
             "SeLe4n.Testing.r1CheckFaultyState",
             "SeLe4n.Testing.r1CheckHealthyState",
@@ -624304,7 +624278,7 @@
           "kind": "def",
           "name": "r5eOrphanedScId",
           "full_name": "SeLe4n.Testing.r5eOrphanedScId",
-          "line": 4375,
+          "line": 4324,
           "called": [
             "SeLe4n.SchedContextId"
           ],
@@ -624314,7 +624288,7 @@
           "kind": "def",
           "name": "r5eOrphanedTid",
           "full_name": "SeLe4n.Testing.r5eOrphanedTid",
-          "line": 4377,
+          "line": 4326,
           "called": [
             "SeLe4n.ThreadId"
           ],
@@ -624324,7 +624298,7 @@
           "kind": "def",
           "name": "r5eOrphanedBoundState",
           "full_name": "SeLe4n.Testing.r5eOrphanedBoundState",
-          "line": 4379,
+          "line": 4328,
           "called": [
             "SeLe4n.Kernel.SchedContextBinding",
             "SeLe4n.Kernel.SchedContextBinding.scCode",
@@ -624345,7 +624319,7 @@
           "kind": "theorem",
           "name": "timerTickBudget_refuses_orphaned_binding",
           "full_name": "SeLe4n.Testing.timerTickBudget_refuses_orphaned_binding",
-          "line": 4398,
+          "line": 4347,
           "called": [
             "SeLe4n.Kernel.timerTickBudget",
             "SeLe4n.Model.SystemState",
@@ -624363,7 +624337,7 @@
           "kind": "def",
           "name": "runR5EOrphanedSchedContextChecks",
           "full_name": "SeLe4n.Testing.runR5EOrphanedSchedContextChecks",
-          "line": 4409,
+          "line": 4358,
           "called": [
             "SeLe4n.Model.SystemState.getSchedContext?",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -624377,7 +624351,7 @@
           "kind": "def",
           "name": "unguardedInsertSlot",
           "full_name": "SeLe4n.Testing.unguardedInsertSlot",
-          "line": 4438,
+          "line": 4387,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Model.Capability",
@@ -624391,7 +624365,7 @@
           "kind": "def",
           "name": "runWSRR8CSpaceSlotRangeChecks",
           "full_name": "SeLe4n.Testing.runWSRR8CSpaceSlotRangeChecks",
-          "line": 4456,
+          "line": 4405,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
@@ -624426,7 +624400,7 @@
           "kind": "def",
           "name": "runZombieDeleteCompletesChecks",
           "full_name": "SeLe4n.Testing.runZombieDeleteCompletesChecks",
-          "line": 4547,
+          "line": 4496,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -624463,7 +624437,7 @@
           "kind": "def",
           "name": "runOffBoardInterruptLineChecks",
           "full_name": "SeLe4n.Testing.runOffBoardInterruptLineChecks",
-          "line": 4644,
+          "line": 4593,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger",
             "SeLe4n.Kernel.Architecture.deviceInterruptLine",
@@ -624481,7 +624455,7 @@
           "kind": "def",
           "name": "runUntypedRetireSpliceChecks",
           "full_name": "SeLe4n.Testing.runUntypedRetireSpliceChecks",
-          "line": 4672,
+          "line": 4621,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -624507,12 +624481,11 @@
           "kind": "def",
           "name": "main",
           "full_name": "main",
-          "line": 4719,
+          "line": 4668,
           "called": [
             "SeLe4n.Testing.runAC1BudgetFailClosedChecks",
             "SeLe4n.Testing.runAC1CdtTrackingChecks",
             "SeLe4n.Testing.runAuditCoverageChecks",
-            "SeLe4n.Testing.runH2NegativeChecks",
             "SeLe4n.Testing.runL13CapTransferShortCircuitChecks",
             "SeLe4n.Testing.runNegativeChecks",
             "SeLe4n.Testing.runObjectStoreCapacityBoundaryChecks",
@@ -662915,7 +662888,7 @@
           "kind": "def",
           "name": "sd002_errorLabelCarriage",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd002_errorLabelCarriage",
-          "line": 190,
+          "line": 199,
           "called": [
             "SeLe4n.Kernel.Architecture.errorFrame",
             "SeLe4n.Kernel.Architecture.errorLabel",
@@ -662936,7 +662909,7 @@
           "kind": "def",
           "name": "sd003_errorLabelRoundtrip",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd003_errorLabelRoundtrip",
-          "line": 238,
+          "line": 247,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallReturnFrame.toRegs",
             "SeLe4n.Kernel.Architecture.SyscallReturnFrame.zero",
@@ -662953,7 +662926,7 @@
           "kind": "def",
           "name": "sd010_initialiseAndGet",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd010_initialiseAndGet",
-          "line": 265,
+          "line": 274,
           "called": [
             "SeLe4n.Platform.FFI.getKernelState",
             "SeLe4n.Platform.FFI.initialiseKernelState",
@@ -662970,7 +662943,7 @@
           "kind": "def",
           "name": "sd011_updateKernelState",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd011_updateKernelState",
-          "line": 283,
+          "line": 292,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Platform.FFI.getKernelState",
@@ -662987,7 +662960,7 @@
           "kind": "def",
           "name": "sd012_labelingContextRoundtrip",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd012_labelingContextRoundtrip",
-          "line": 314,
+          "line": 323,
           "called": [
             "SeLe4n.Kernel.defaultLabelingContext",
             "SeLe4n.Kernel.harnessLabelingContext",
@@ -663003,7 +662976,7 @@
           "kind": "def",
           "name": "sd020_suspendThreadInner_ready",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd020_suspendThreadInner_ready",
-          "line": 345,
+          "line": 354,
           "called": [
             "SeLe4n.Platform.FFI.getKernelState",
             "SeLe4n.Platform.FFI.initialiseKernelState",
@@ -663021,7 +662994,7 @@
           "kind": "def",
           "name": "sd021_suspendThreadInner_inactive",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd021_suspendThreadInner_inactive",
-          "line": 362,
+          "line": 371,
           "called": [
             "SeLe4n.Platform.FFI.getKernelState",
             "SeLe4n.Platform.FFI.initialiseKernelState",
@@ -663039,7 +663012,7 @@
           "kind": "def",
           "name": "sd022_suspendThreadInner_missing",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd022_suspendThreadInner_missing",
-          "line": 379,
+          "line": 388,
           "called": [
             "SeLe4n.Platform.FFI.KernelError.toUInt32",
             "SeLe4n.Platform.FFI.initialiseKernelState",
@@ -663054,7 +663027,7 @@
           "kind": "def",
           "name": "sd023_suspendThreadInner_sentinel",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd023_suspendThreadInner_sentinel",
-          "line": 395,
+          "line": 404,
           "called": [
             "SeLe4n.ObjId",
             "SeLe4n.Platform.FFI.KernelError.toUInt32",
@@ -663074,7 +663047,7 @@
           "kind": "def",
           "name": "dispatchViaRef",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.dispatchViaRef",
-          "line": 430,
+          "line": 439,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -663089,7 +663062,7 @@
           "kind": "def",
           "name": "isErrorFrameFor",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.isErrorFrameFor",
-          "line": 445,
+          "line": 454,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.errorFrame",
@@ -663101,7 +663074,7 @@
           "kind": "def",
           "name": "sd030_dispatch_noCurrent",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd030_dispatch_noCurrent",
-          "line": 451,
+          "line": 460,
           "called": [
             "SeLe4n.Kernel.harnessLabelingContext",
             "SeLe4n.Platform.FFI.initialiseKernelLabelingContext",
@@ -663117,7 +663090,7 @@
           "kind": "def",
           "name": "sd031_dispatch_spillsRegs",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd031_dispatch_spillsRegs",
-          "line": 465,
+          "line": 474,
           "called": [
             "SeLe4n.Kernel.harnessLabelingContext",
             "SeLe4n.Platform.FFI.getKernelState",
@@ -663137,7 +663110,7 @@
           "kind": "def",
           "name": "sd032_dispatch_invalidSyscall",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd032_dispatch_invalidSyscall",
-          "line": 489,
+          "line": 498,
           "called": [
             "SeLe4n.Kernel.harnessLabelingContext",
             "SeLe4n.Platform.FFI.initialiseKernelLabelingContext",
@@ -663154,7 +663127,7 @@
           "kind": "def",
           "name": "sd033_dispatchFromAbi_total",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd033_dispatchFromAbi_total",
-          "line": 503,
+          "line": 512,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.testLabelingContext",
@@ -663171,7 +663144,7 @@
           "kind": "def",
           "name": "sd038_idleCallerRefused",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd038_idleCallerRefused",
-          "line": 520,
+          "line": 529,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.idleThreadId",
@@ -663189,7 +663162,7 @@
           "kind": "def",
           "name": "sd036_entryWithoutContext_faults",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd036_entryWithoutContext_faults",
-          "line": 544,
+          "line": 553,
           "called": [
             "SeLe4n.Kernel.Architecture.InFlightContext",
             "SeLe4n.Kernel.Architecture.InFlightContext.ofRegisterFile",
@@ -663216,7 +663189,7 @@
           "kind": "def",
           "name": "sd037_entryWordPairs",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd037_entryWordPairs",
-          "line": 590,
+          "line": 599,
           "called": [
             "SeLe4n.Kernel.Architecture.IpcBufferRead.encodeWordPairs",
             "SeLe4n.Kernel.Architecture.IpcBufferRead.maxOverflowSlots",
@@ -663235,7 +663208,7 @@
           "kind": "def",
           "name": "sd035_sequentialDispatches",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd035_sequentialDispatches",
-          "line": 629,
+          "line": 638,
           "called": [
             "SeLe4n.Kernel.harnessLabelingContext",
             "SeLe4n.Platform.FFI.getKernelState",
@@ -663255,7 +663228,7 @@
           "kind": "def",
           "name": "witnessTcb",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.witnessTcb",
-          "line": 664,
+          "line": 673,
           "called": [
             "SeLe4n.Model.TCB",
             "SeLe4n.Model.TCB.spaceCellsOf",
@@ -663267,7 +663240,7 @@
           "kind": "def",
           "name": "witnessEntry",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.witnessEntry",
-          "line": 669,
+          "line": 678,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Platform.Boot.ObjectEntry",
@@ -663279,7 +663252,7 @@
           "kind": "def",
           "name": "harnessUpperWitness",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.harnessUpperWitness",
-          "line": 674,
+          "line": 683,
           "called": [
             "SeLe4n.Kernel.harnessSeparationBoundary",
             "SeLe4n.Kernel.upperWitnessIndex"
@@ -663290,7 +663263,7 @@
           "kind": "def",
           "name": "witnessedCfgFor",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.witnessedCfgFor",
-          "line": 683,
+          "line": 692,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Testing.SyscallDispatchSuite.witnessEntry"
@@ -663301,7 +663274,7 @@
           "kind": "def",
           "name": "witnessedCfg",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.witnessedCfg",
-          "line": 686,
+          "line": 695,
           "called": [
             "SeLe4n.Kernel.harnessLowerWitnessIndex",
             "SeLe4n.Platform.Boot.PlatformConfig",
@@ -663314,7 +663287,7 @@
           "kind": "def",
           "name": "sd040_bootInitialise_emptyConfig_succeeds",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd040_bootInitialise_emptyConfig_succeeds",
-          "line": 691,
+          "line": 700,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.harnessLabelingContext",
@@ -663335,7 +663308,7 @@
           "kind": "def",
           "name": "sd041_bootInitialise_withLabelingContext",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd041_bootInitialise_withLabelingContext",
-          "line": 721,
+          "line": 730,
           "called": [
             "SeLe4n.Kernel.confinedLabelingContext",
             "SeLe4n.Kernel.upperWitnessIndex",
@@ -663352,7 +663325,7 @@
           "kind": "def",
           "name": "sd042_bootInitialise_malformed_config_rejects",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd042_bootInitialise_malformed_config_rejects",
-          "line": 748,
+          "line": 757,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.harnessLabelingContext",
@@ -663375,7 +663348,7 @@
           "kind": "def",
           "name": "sd043_bootInitialise_insecureContext_rejects",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd043_bootInitialise_insecureContext_rejects",
-          "line": 791,
+          "line": 800,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.defaultLabelingContext",
@@ -663402,7 +663375,7 @@
           "kind": "def",
           "name": "sd045_bootInitialise_installs_percore_idle",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd045_bootInitialise_installs_percore_idle",
-          "line": 841,
+          "line": 850,
           "called": [
             "SeLe4n.Kernel.Concurrency.allCores",
             "SeLe4n.Kernel.harnessLabelingContext",
@@ -663421,7 +663394,7 @@
           "kind": "def",
           "name": "sd046_bootInitialisePlatform_installs_binding_labeling",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd046_bootInitialisePlatform_installs_binding_labeling",
-          "line": 882,
+          "line": 891,
           "called": [
             "SeLe4n.Kernel.SecurityLabel.highUntrusted",
             "SeLe4n.Kernel.SecurityLabel.lowTrusted",
@@ -663447,7 +663420,7 @@
           "kind": "def",
           "name": "sd050_bindNotification_requires_ntfn_cap",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd050_bindNotification_requires_ntfn_cap",
-          "line": 923,
+          "line": 932,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.CPtr.ofNat",
@@ -663479,7 +663452,7 @@
           "kind": "def",
           "name": "dispatcherRefusesCallerNotCurrentOnCore",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.dispatcherRefusesCallerNotCurrentOnCore",
-          "line": 1001,
+          "line": 1010,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.CPtr.ofNat",
@@ -663512,7 +663485,7 @@
           "kind": "def",
           "name": "sd054_idleTargetCapabilityUnresolvable",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd054_idleTargetCapabilityUnresolvable",
-          "line": 1055,
+          "line": 1064,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Concurrency.allCores",
@@ -663548,7 +663521,7 @@
           "kind": "def",
           "name": "sd055_witnesses_installed_and_binding_cores",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd055_witnesses_installed_and_binding_cores",
-          "line": 1163,
+          "line": 1172,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.allCores",
@@ -663577,7 +663550,7 @@
           "kind": "def",
           "name": "boundNotificationEntry",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.boundNotificationEntry",
-          "line": 1226,
+          "line": 1235,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Model.KernelObject",
@@ -663589,7 +663562,7 @@
           "kind": "def",
           "name": "boundWitnessEntry",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.boundWitnessEntry",
-          "line": 1235,
+          "line": 1244,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Platform.Boot.ObjectEntry",
@@ -663601,7 +663574,7 @@
           "kind": "def",
           "name": "bootRefusesCrossLabelNotificationBinding",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.bootRefusesCrossLabelNotificationBinding",
-          "line": 1246,
+          "line": 1255,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.harnessLabelingContext",
@@ -663629,7 +663602,7 @@
           "kind": "def",
           "name": "tcbEntryAt",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.tcbEntryAt",
-          "line": 1292,
+          "line": 1301,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.TCB",
@@ -663641,7 +663614,7 @@
           "kind": "def",
           "name": "schedContextEntryAt",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.schedContextEntryAt",
-          "line": 1296,
+          "line": 1305,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.KernelObject",
@@ -663653,7 +663626,7 @@
           "kind": "def",
           "name": "notificationEntryAt",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.notificationEntryAt",
-          "line": 1300,
+          "line": 1309,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.Notification",
@@ -663665,7 +663638,7 @@
           "kind": "def",
           "name": "bootRefusesUnequalBindingPairs",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.bootRefusesUnequalBindingPairs",
-          "line": 1314,
+          "line": 1323,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Kernel.SchedContext",
@@ -663695,7 +663668,7 @@
           "kind": "def",
           "name": "sd056_witnesses_off_boot_root_and_structural_cores",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd056_witnesses_off_boot_root_and_structural_cores",
-          "line": 1380,
+          "line": 1389,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -663742,7 +663715,7 @@
           "kind": "def",
           "name": "sd058_mintReplyCapThroughTheSyscallGate",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd058_mintReplyCapThroughTheSyscallGate",
-          "line": 1588,
+          "line": 1597,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.CPtr.ofNat",
@@ -663782,7 +663755,7 @@
           "kind": "def",
           "name": "sd059_cspaceRevokeThroughTheSyscallGate",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd059_cspaceRevokeThroughTheSyscallGate",
-          "line": 1736,
+          "line": 1745,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.CPtr.ofNat",
@@ -663816,7 +663789,7 @@
           "kind": "def",
           "name": "schedContextBind_notification_capability",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.schedContextBind_notification_capability",
-          "line": 1875,
+          "line": 1884,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.CPtr.ofNat",
@@ -663852,7 +663825,7 @@
           "kind": "def",
           "name": "schedContextUnbind_seL4_semantics",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.schedContextUnbind_seL4_semantics",
-          "line": 1937,
+          "line": 1946,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.CPtr.ofNat",
@@ -663885,7 +663858,7 @@
           "kind": "def",
           "name": "finalise_clears_notification_link",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.finalise_clears_notification_link",
-          "line": 1989,
+          "line": 1998,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Kernel.SchedContext",
@@ -663908,7 +663881,7 @@
           "kind": "def",
           "name": "notificationDonation_seL4_semantics",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.notificationDonation_seL4_semantics",
-          "line": 2033,
+          "line": 2042,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -663941,7 +663914,7 @@
           "kind": "def",
           "name": "notificationDonation_lendsContext",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.notificationDonation_lendsContext",
-          "line": 2120,
+          "line": 2129,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Kernel.SchedContext.boundThread",
@@ -663970,7 +663943,7 @@
           "kind": "def",
           "name": "sd060_schedContextBind_requires_tcb_capability",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd060_schedContextBind_requires_tcb_capability",
-          "line": 2174,
+          "line": 2183,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -664003,7 +663976,7 @@
           "kind": "def",
           "name": "sd063_schedContextConfigure_requires_sched_control",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd063_schedContextConfigure_requires_sched_control",
-          "line": 2282,
+          "line": 2291,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Budget",
@@ -664049,7 +664022,7 @@
           "kind": "def",
           "name": "sd061_every_kind_is_carved",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd061_every_kind_is_carved",
-          "line": 2466,
+          "line": 2475,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -664089,7 +664062,7 @@
           "kind": "def",
           "name": "carveAnswerIgnoresUntypedRights",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.carveAnswerIgnoresUntypedRights",
-          "line": 2546,
+          "line": 2555,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -664123,7 +664096,7 @@
           "kind": "def",
           "name": "sd051_receiveLinkCaller",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd051_receiveLinkCaller",
-          "line": 2604,
+          "line": 2613,
           "called": [
             "SeLe4n.Kernel.endpointCall",
             "SeLe4n.Kernel.endpointReceiveDual",
@@ -664149,7 +664122,7 @@
           "kind": "def",
           "name": "sd052_endpointReplyRecvOnCore",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd052_endpointReplyRecvOnCore",
-          "line": 2683,
+          "line": 2692,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -664181,7 +664154,7 @@
           "kind": "def",
           "name": "sd052b_replyRecv_donation_switch",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd052b_replyRecv_donation_switch",
-          "line": 2723,
+          "line": 2732,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -664220,7 +664193,7 @@
           "kind": "def",
           "name": "sd052c_replyRecv_delegated_returns_recorded_server_donation",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd052c_replyRecv_delegated_returns_recorded_server_donation",
-          "line": 2797,
+          "line": 2806,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -664257,7 +664230,7 @@
           "kind": "def",
           "name": "sd053_serverFirstLink",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd053_serverFirstLink",
-          "line": 2858,
+          "line": 2867,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.busyReplyHolder?",
@@ -664291,7 +664264,7 @@
           "kind": "def",
           "name": "sd053g_bound_notification_wake_clears_stash",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.sd053g_bound_notification_wake_clears_stash",
-          "line": 3009,
+          "line": 3018,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -664322,7 +664295,7 @@
           "kind": "def",
           "name": "argumentCapRefusalsCarryTheirNumbers",
           "full_name": "SeLe4n.Testing.SyscallDispatchSuite.argumentCapRefusalsCarryTheirNumbers",
-          "line": 3054,
+          "line": 3063,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -664370,7 +664343,7 @@
           "kind": "def",
           "name": "main",
           "full_name": "main",
-          "line": 3258,
+          "line": 3267,
           "called": [
             "SeLe4n.Testing.SyscallDispatchSuite.argumentCapRefusalsCarryTheirNumbers",
             "SeLe4n.Testing.SyscallDispatchSuite.bootRefusesCrossLabelNotificationBinding",

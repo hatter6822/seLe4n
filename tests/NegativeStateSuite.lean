@@ -1666,47 +1666,6 @@ private def runNegativeChecks : IO Unit := do
 
   runUntypedF2NegativeChecks                            -- [was 1093-1163]
 
-/-- WS-H2: Lifecycle safety guards negative tests.
-    Split into a separate function to avoid maxRecDepth limits in the main do block. -/
-private def runH2NegativeChecks : IO Unit := do
-  -- H2-NEG-01: childId self-overwrite — childId = untypedId
-  expectErr "H2 childId self-overwrite guard"
-    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedObjId f2CarveDst
-      .endpoint f2UntypedState)
-    .childIdSelfOverwrite
-
-  -- H2-NEG-02: childId collision with existing object
-  expectErr "H2 childId collision with existing object"
-    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedAuthCnode f2CarveDst
-      .endpoint f2UntypedState)
-    .childIdCollision
-
-  -- H2-NEG-03: childId collision with existing untyped child
-  let h2UntypedWithChild : SystemState :=
-    (BootstrapBuilder.empty
-      |>.withObject f2UntypedObjId (.untyped {
-        regionBase := (SeLe4n.PAddr.ofNat 0x10000)
-        regionSize := 256
-        children := [{ objId := ⟨60⟩, offset := 0, size := 64 }]
-        isDevice := false
-      })
-      |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
-          (SeLe4n.Slot.ofNat 0, {
-            target := .object f2UntypedObjId
-            rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
-            freeIndex := 64
-          })
-        ])))
-      |>.withLifecycleObjectType f2UntypedObjId .untyped
-      |>.withLifecycleObjectType f2UntypedAuthCnode .cnode
-      |>.buildChecked)
-  expectErr "H2 childId collision with untyped child"
-    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot ⟨60⟩ f2CarveDst
-      .endpoint h2UntypedWithChild)
-    .childIdCollision
-
-  IO.println "lifecycle safety guards negative checks passed"
-
 /-- Audit coverage: endpointReplyRecv and cspaceMutate tests.
     Split into a separate function to avoid maxRecDepth limits in the main do block. -/
 private def runAuditCoverageChecks : IO Unit := do
@@ -2392,7 +2351,9 @@ def runWSH16LifecycleChecks : IO Unit := do
       |>.withLifecycleObjectType h16TcbId .tcb
       |>.buildChecked)
 
-  -- H16-NEG-01..06 (WS-ZA ZA5.4 part 14): the carve's refusals.  The in-place
+  -- H16-NEG-02..06 (WS-ZA ZA5.4 part 14): the carve's refusals (NEG-01, the
+  -- occupied child id, went with the collision checks: every carve's id is
+  -- drawn fresh from its untyped's range).  The in-place
   -- retype these checks exercised is retired; every object is carved, so the
   -- negatives are the carve's.  Fixture: an untyped at `0x40000` with a
   -- `.retype` capability (slot 0), the same untyped without `.retype` (slot 1,
@@ -2415,11 +2376,6 @@ def runWSH16LifecycleChecks : IO Unit := do
       |>.withLifecycleObjectType carveRefusalUtId .untyped
       |>.withLifecycleObjectType carveRefusalCnId .cnode
       |>.buildChecked)
-
-  -- H16-NEG-01: a carve at an occupied child id → childIdCollision
-  expectErr "H16 carve at an occupied child id"
-    (SeLe4n.Kernel.untypedRetypeObject (carveRefusalSlot 0) h16TargetId (carveRefusalSlot 3) .notification carveRefusalState)
-    .childIdCollision
 
   -- H16-NEG-02: a carve through a capability to a non-untyped → untypedTypeMismatch
   expectErr "H16 carve through a capability to an endpoint"
@@ -3862,13 +3818,6 @@ private def runS2HLifecycleErrorTests : IO Unit := do
       { cnode := exhaustedAuthCnode, slot := SeLe4n.Slot.ofNat 2 } .endpoint exhaustedState)
     (.untypedRegionExhausted 0)
 
-  -- S2-H-05: a carve at a childId that collides with an existing object
-  -- Use f2UntypedAuthCnode as the childId — it already exists in f2UntypedState
-  expectErr "carve childId collision"
-    (SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedAuthCnode f2CarveDst
-      .endpoint f2UntypedState)
-    .childIdCollision
-
   IO.println "all S2-H lifecycle error-path tests passed"
 
 -- ============================================================================
@@ -4718,7 +4667,6 @@ end SeLe4n.Testing
 
 def main : IO Unit := do
   SeLe4n.Testing.runNegativeChecks
-  SeLe4n.Testing.runH2NegativeChecks
   SeLe4n.Testing.runAuditCoverageChecks
   SeLe4n.Testing.runWSH7Checks
   SeLe4n.Testing.runWSH11Checks
