@@ -564,7 +564,7 @@ run_check "TRACE" rg -n 'retype-from-untyped region-exhausted' tests/fixtures/ma
 run_check "TRACE" rg -n 'retype-from-untyped device-restriction' tests/fixtures/main_trace_smoke.expected
 run_check "TRACE" rg -n 'retype-from-untyped alloc-size-too-small' tests/fixtures/main_trace_smoke.expected
 run_check "INVARIANT" rg -n 'untypedFreeIndexChecks' SeLe4n/Testing/InvariantChecks.lean
-run_check "INVARIANT" rg -n 'F2.*retype' tests/NegativeStateSuite.lean
+run_check "INVARIANT" rg -n 'F2 carve' tests/NegativeStateSuite.lean
 
 # WS-F3 information-flow completeness anchors must remain present.
 # Projection extensions (CRIT-02):
@@ -4042,7 +4042,8 @@ run_check "INVARIANT" rg -n -U '    \.error \.revocationRequired\n  \| \.untyped
 run_negative_check "INVARIANT" rg -n '\buntypedRetypeFrame\b|\bretireFrames?\b|\bframeRetireWrite\b|\buntypedChildrenUnreferenced\b|\bcapNamesCarvedChild\b|\buntypedChildrenRetirable\b|\buntypedReset_ok_children_absent\b' SeLe4n tests
 run_check "INVARIANT" rg -n -U 'def untypedNextFrame \(ut : UntypedObject\) \(idx : Nat\) : FrameObject :=\n  \{ base := SeLe4n\.PAddr\.ofNat \(ut\.regionBase\.toNat \+ idx\)\n    isDevice := ut\.isDevice \}' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n -U 'def carveZeroFrame[^\n]*(\n([ \t][^\n]*)?)*  if frame\.isDevice then st\n  else \{ st with\n          machine := SeLe4n\.zeroMemoryRange st\.machine frame\.base SeLe4n\.pageBytes\n([ \t]*\n)*          physicalWrites := st\.physicalWrites\.pushAfter st\.physicalWritesDrained\n            \(SeLe4n\.Kernel\.Architecture\.PhysicalWrite\.zeroPage frame\.base\)\n          physicalWritesDrained := false \}' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n '^        else if ut\.isDevice && !newObj\.objectType\.deviceBackable then$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^  !\(ut\.isDevice && !ty\.deviceBackable\) &&$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^          else if ut\.isDevice && !ty\.deviceBackable then \.untypedDeviceRestriction$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 # A device untyped backs only untypeds and frames — a table must be RAM, and so
 # must every kernel object the carve makes.
 run_check "INVARIANT" rg -n -U 'def deviceBackable : KernelObjectType → Bool[^\n]*(\n([ \t][^\n]*)?)*  \| \.vspaceRoot => false(\n([ \t][^\n]*)?)*  \| \.untyped => true(\n([ \t][^\n]*)?)*  \| \.frame => true' SeLe4n/Model/Object/Structures.lean
@@ -7887,7 +7888,7 @@ run_check "INVARIANT" rg -n '^theorem nonInterference_perCore_handleInterrupt($|
 run_check "INVARIANT" rg -n '^def kernelOperationPerCoreNiTheorem($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem niStepCoverage_perCore_injective($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem niStepCoverage_perCore_count($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/PerCoreSchedulerNonInterference.lean
-run_check "INVARIANT" rg -n '^    \(PerCoreOperation\.all\.map perCoreOperationNiTheorem\)\.eraseDups\.length = 51 := by$' SeLe4n/Kernel/InformationFlow/PerCoreSchedulerNonInterference.lean
+run_check "INVARIANT" rg -n '^    \(PerCoreOperation\.all\.map perCoreOperationNiTheorem\)\.eraseDups\.length = 50 := by$' SeLe4n/Kernel/InformationFlow/PerCoreSchedulerNonInterference.lean
 # WS-ZA ZA6.30: the per-core scheduler steps inside the NI step relation — the
 # tick, the drain, the charges, yieldOnCore, the activation (one-sided for a
 # hidden yielder, two-sided for an observable one), YieldTo, the reschedule SGI,
@@ -20497,7 +20498,8 @@ run_check "INVARIANT" rg -n '^@\[csimp\] theorem zeroMemoryRange_eq_impl : @zero
 run_check "INVARIANT" rg -n '^  if rangeReadsZero ms\.memory base\.toNat size then ms else zeroMemoryRange ms base size$' SeLe4n/Machine.lean
 run_check "INVARIANT" rg -n '^theorem zeroMemoryRange_of_rangeReadsZero ' SeLe4n/Machine.lean
 # A retype refuses a child identifier whose largest extent ends past the physical address width.
-run_check "INVARIANT" rg -n -U '        else if !objectIdInAddressSpace st\.machine childId then\n          \.error \.addressOutOfBounds' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^  objectIdInAddressSpace st\.machine childId &&$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^          else if !objectIdInAddressSpace st\.machine childId then \.addressOutOfBounds$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 
 
 # v0.36.101: a delete splices its slot's node out of the derivation tree (its
