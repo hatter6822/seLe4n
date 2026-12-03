@@ -78,7 +78,7 @@ pub enum KernelError {
     /// T1-F/H-4: Resource exhaustion (e.g., fuel exhaustion in streaming BFS revocation)
     ResourceExhausted = 34,
     // 35: retired (WS-SX SX1.3, `InvalidCapPtr`); reserved.
-    /// T1-F/H-4: Object count exceeds maxObjects capacity
+    /// WS-SX SX53.1: the id range of the untyped's label has too few free ids for the retype
     ObjectStoreCapacityExceeded = 36,
     // 37: retired (WS-ZA ZA5.4 part 14, `AllocationMisaligned`); reserved.
     /// U-H03: Destroying an object or mapping still in use (unmap, cancel or revoke first)

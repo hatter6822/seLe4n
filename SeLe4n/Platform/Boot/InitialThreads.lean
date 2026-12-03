@@ -772,6 +772,277 @@ theorem bootFromPlatformCheckedStartedFor_idPoolsSound
   exact linkBootCapabilities_idPoolsSound config _ (config.wellFormed_objIdRangesPlaced
     (bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase))
 
+/-! ### The started boot's objects and free ids fit the table -/
+
+/-- An or-filter keeps no more than its two filters together. -/
+theorem filter_or_length_le {α : Type} (f g : α → Bool) :
+    ∀ l : List α,
+      (l.filter fun x => f x || g x).length ≤ (l.filter f).length + (l.filter g).length
+  | [] => by simp
+  | a :: l => by
+    have ih := filter_or_length_le f g l
+    simp only [List.filter_cons]
+    cases f a <;> cases g a <;> simp <;> omega
+
+/-- **A pool's free ids and the listed ids its range holds fit its range**,
+when no free id is listed. -/
+theorem ObjIdPool.free_add_held_le (p : ObjIdPool) {L : List SeLe4n.ObjId} (hL : L.Nodup)
+    (hF : ∀ x ∈ p.free.toList, x ∉ L) :
+    p.free.size + (L.filter p.holds).length ≤ p.size := by
+  have hN : (p.free.toList ++ L.filter p.holds).Nodup := by
+    rw [List.nodup_append]
+    exact ⟨p.nodup, hL.filter _, fun a ha b hb e => hF a ha (e ▸ (List.mem_filter.mp hb).1)⟩
+  have hS : ∀ a ∈ p.free.toList ++ L.filter p.holds,
+      a ∈ (List.range' p.base p.size).map SeLe4n.ObjId.ofNat := by
+    intro a ha
+    have hR : p.base ≤ a.toNat ∧ a.toNat < p.base + p.size := by
+      rcases List.mem_append.mp ha with h | h
+      · exact p.inRange a h
+      · have := (List.mem_filter.mp h).2
+        simpa only [ObjIdPool.holds, Bool.and_eq_true, decide_eq_true_eq] using this
+    exact List.mem_map.mpr ⟨a.toNat, List.mem_range'_1.mpr hR, SeLe4n.ObjId.ofNat_toNat a⟩
+  have := SeLe4n.Kernel.RobinHood.List.length_le_of_nodup_subset hN hS
+  simpa using this
+
+/-- **Pools' free ids and the listed ids their ranges hold fit the ranges**,
+when no free id is listed: each pool's do (`ObjIdPool.free_add_held_le`). -/
+theorem idPools_free_add_held_le : ∀ (ps : List ObjIdPool) {L : List SeLe4n.ObjId}, L.Nodup →
+    (∀ p ∈ ps, ∀ x ∈ p.free.toList, x ∉ L) →
+    (ps.map fun p => p.free.size).sum + (L.filter fun x => ps.any (·.holds x)).length ≤
+      (ps.map (·.size)).sum
+  | [], _, _, _ => by simp
+  | p :: ps, L, hL, hF => by
+    have h1 := ObjIdPool.free_add_held_le p hL (hF p (List.mem_cons_self ..))
+    have h2 := idPools_free_add_held_le ps hL fun q hq => hF q (List.mem_cons_of_mem _ hq)
+    have h3 := filter_or_length_le p.holds (fun x => ps.any (·.holds x)) L
+    simp only [List.map_cons, List.sum_cons, List.any_cons]
+    omega
+
+/-- The extents' sizes added up are their sizes' sum. -/
+theorem extentsTotalSize_eq_sum : ∀ rs : List (Nat × Nat),
+    extentsTotalSize rs = (rs.map (·.2)).sum
+  | [] => rfl
+  | r :: rs => by simp [extentsTotalSize, extentsTotalSize_eq_sum rs]
+
+/-- A filter and its complement split a list. -/
+theorem length_filter_add_not {α : Type} (f : α → Bool) :
+    ∀ l : List α, (l.filter f).length + (l.filter fun x => !f x).length = l.length
+  | [] => rfl
+  | a :: l => by
+    have ih := length_filter_add_not f l
+    simp only [List.filter_cons]
+    cases f a <;> simp <;> omega
+
+/-- A boot pool holds the ids of its range. -/
+theorem bootIdPool_holds (st : SystemState) (r : Nat × Nat) (x : SeLe4n.ObjId) :
+    (bootIdPool st r).holds x = objIdInRange r x.toNat := rfl
+
+/-- The boot's pools are the pools of its ranges, in order. -/
+theorem bootIdPools_toList (ranges : List (Nat × Nat)) (st : SystemState) :
+    (bootIdPools ranges st).toList = ranges.map (bootIdPool st) := by
+  rw [bootIdPools, bootIdPoolsInto_eq]; simp
+
+/-- **Every object the checked boot holds is a configured object or the boot
+VSpace root.** -/
+theorem bootFromPlatformChecked_ok_objId_cases (config : PlatformConfig)
+    (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist) (x : SeLe4n.ObjId)
+    (hx : ist.state.objects[x]? ≠ none) :
+    (∃ e ∈ config.initialObjects, e.id = x) ∨ ∃ v, config.bootVSpaceRoot = some v ∧ v.id = x := by
+  obtain ⟨_, _, hShape⟩ := bootFromPlatformChecked_ok_shape config ist h
+  have hBase : (bootFromPlatform config).state.objects[x]? ≠ none →
+      ∃ e ∈ config.initialObjects, e.id = x := fun hb => by
+    cases hc : (bootFromPlatform config).state.objects[x]? with
+    | none => exact absurd hc hb
+    | some o =>
+      obtain ⟨e, he, hid, -⟩ := bootFromPlatform_objects_of_config config x o hc
+      exact ⟨e, he, hid⟩
+  rcases hShape with ⟨_, rfl⟩ | ⟨entry, hE, rfl⟩
+  · rw [bootEnableInterruptsOp_objects_eq] at hx; exact .inl (hBase hx)
+  · rw [bootEnableInterruptsOp_objects_eq] at hx
+    by_cases hEq : entry.id = x
+    · exact .inr ⟨entry, hE, hEq⟩
+    · rw [installBootVSpaceRoot_objects_ne _ _ _ _ _ hEq] at hx
+      exact .inl (hBase hx)
+
+/-- A successful idle boot is the checked boot with the idle threads stored. -/
+theorem bootFromPlatformCheckedWithIdleThreadsFor_ok_fold
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
+    (ist : IntermediateState) (h : bootFromPlatformCheckedWithIdleThreadsFor cores config = .ok ist) :
+    ∃ base, bootFromPlatformChecked config = .ok base ∧ ist = cores.foldl storeIdleThread base := by
+  have hNd := bootFromPlatformCheckedWithIdleThreadsFor_ok_nodup cores config ist h
+  unfold bootFromPlatformCheckedWithIdleThreadsFor at h
+  cases hBase : bootFromPlatformChecked config with
+  | error e => rw [hBase] at h; simp [Except.bind] at h
+  | ok base =>
+      rw [hBase] at h
+      simp only [Except.bind] at h
+      by_cases hAff : bootAffinitiesDeclared cores config
+      · simp only [hAff, if_true, if_pos hNd] at h
+        exact ⟨base, rfl, by simpa using h.symm⟩
+      · simp [hAff] at h
+
+/-- **Every object the started boot holds, before its links, is one the boot
+gives a label, an idle thread, an interrupt node or the boot VSpace root**:
+the checked boot stores the configured objects and the boot root, the idle
+fold the idle threads, the starts no object, the node install the nodes, and
+the root-server stage its pages at its own ids. -/
+theorem bootFromPlatformCheckedStartedFor_objId_cases
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
+    (base started : IntermediateState)
+    (hBase : bootFromPlatformCheckedWithIdleThreadsFor cores config = .ok base)
+    (hStart : startInitialThreads config.initialThreads base = .ok started) (x : SeLe4n.ObjId)
+    (hx : (installRootServer config
+      (installIrqNodes (irqNodeLineCount config) started)).state.objects[x]? ≠ none) :
+    x.toNat ∈ labelledBootObjIds config ∨ (∃ c, (idleThreadId c).toObjId = x) ∨
+      isIrqNodeObjId InterruptLineSet.capacity x = true ∨
+      ∃ v, config.bootVSpaceRoot = some v ∧ v.id = x := by
+  have hRoot : (installIrqNodes (irqNodeLineCount config) started).state.objects[x]? ≠ none ∨
+      x.toNat ∈ labelledBootObjIds config := by
+    cases hr : config.rootServer with
+    | none => simp only [installRootServer, hr] at hx; exact .inl hx
+    | some r =>
+      simp only [installRootServer, hr] at hx
+      rcases installRootServerAt_cases r (installIrqNodes (irqNodeLineCount config) started) with
+        e | ⟨t, cn, vs, hvs, hT, hC, hV, -, e⟩
+      · rw [e] at hx; exact .inl hx
+      · by_cases hk : ∃ i, i < rootServerPages ∧ r.objId i = x
+        · obtain ⟨i, hi, rfl⟩ := hk
+          refine .inr ?_
+          unfold labelledBootObjIds
+          rw [hr]
+          exact List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
+        · refine .inl fun hp => hx ?_
+          rw [e, recordBootPhysicalWrites_objects, createEntries_objects_ne _ _ _ ?_]
+          · exact hp
+          intro en hen hEq
+          simp only [rootServerEntries, List.mem_cons, List.not_mem_nil, or_false] at hen
+          rcases hen with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+          · exact hk ⟨0, by decide, hEq⟩
+          · exact hk ⟨1, by decide, hEq⟩
+          · exact hk ⟨2, by decide, hEq⟩
+          · exact hk ⟨3, by decide, hEq⟩
+          · simp only at hEq; subst hEq; rw [hV] at hp; cases hp
+          · simp only at hEq; subst hEq; rw [hC] at hp; cases hp
+          · simp only at hEq; subst hEq; rw [hT] at hp; cases hp
+  rcases hRoot with hI | hl
+  · rw [installIrqNodes_objects] at hI
+    split at hI
+    · next hq =>
+      refine .inr (.inr (.inl ?_))
+      have hn : irqNodeLineCount config ≤ InterruptLineSet.capacity := by
+        unfold irqNodeLineCount; exact Nat.min_le_right _ _
+      simp only [isIrqNodeObjId, Bool.and_eq_true, decide_eq_true_eq] at hq ⊢
+      omega
+    · have hS : started.state.objectIndex = base.state.objectIndex :=
+        startInitialThreads_induct (fun i => i.state.objectIndex = base.state.objectIndex)
+          (fun i tid _ hP => by
+            show (startInitialThreadOnCore i.state tid).objectIndex = _
+            rw [startInitialThreadOnCore_frame i.state tid]
+            exact hP)
+          _ _ _ hStart rfl
+      have hB : base.state.objects[x]? ≠ none :=
+        (base.hLifecycleConsistent.index x).mp
+          (hS ▸ (started.hLifecycleConsistent.index x).mpr hI)
+      obtain ⟨B, hChecked, rfl⟩ := bootFromPlatformCheckedWithIdleThreadsFor_ok_fold cores config
+        base hBase
+      by_cases hIdle : ∃ c ∈ cores, (idleThreadId c).toObjId = x
+      · obtain ⟨c, -, hc⟩ := hIdle
+        exact .inr (.inl ⟨c, hc⟩)
+      · rw [foldl_storeIdleThread_objects_frame_of_not_idle cores B x
+          (fun c hc e => hIdle ⟨c, hc, e⟩)] at hB
+        rcases bootFromPlatformChecked_ok_objId_cases config B hChecked x hB with
+          ⟨e, he, rfl⟩ | hv
+        · refine .inl ?_
+          unfold labelledBootObjIds
+          exact List.mem_append_left _ (List.mem_map.mpr ⟨e, he, rfl⟩)
+        · exact .inr (.inr (.inr hv))
+  · exact .inl hl
+
+/-- **WS-SX SX53.1 part 3 (D87): the started boot's objects and free ids fit
+the table** (`SystemState.idPoolsCounted`), from the configuration's placed
+ranges (`objIdRangesPlaced`).  Each range's free ids and the objects inside it
+fit the range; every object outside every range is an idle thread, an
+interrupt node or the boot VSpace root, since every object the boot gives a
+label lies in a range; and the ranges, the idle threads, the nodes and the
+root together fit `maxObjects`.  With no range there is no free id, and the
+object count is the budget's (`bootFromPlatformCheckedStartedFor_objectIndex_length_le`). -/
+theorem bootFromPlatformCheckedStartedFor_idPoolsCounted
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (hNodup : cores.Nodup)
+    (config : PlatformConfig) (ist : IntermediateState)
+    (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) :
+    ist.state.idPoolsCounted := by
+  have hLen := bootFromPlatformCheckedStartedFor_objectIndex_length_le cores hNodup config ist h
+  obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
+  have hPl := config.wellFormed_objIdRangesPlaced
+    (bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase)
+  have hPools : (linkBootCapabilities config (installRootServer config
+      (installIrqNodes (irqNodeLineCount config) started))).state.idPools =
+      bootIdPools config.objIdRanges (installRootServer config
+        (installIrqNodes (irqNodeLineCount config) started)).state := by
+    rw [linkBootCapabilities_state]
+  have hIdx : (linkBootCapabilities config (installRootServer config
+      (installIrqNodes (irqNodeLineCount config) started))).state.objectIndex =
+      (installRootServer config (installIrqNodes (irqNodeLineCount config) started)).state.objectIndex := by
+    rw [linkBootCapabilities_fields]
+  unfold SystemState.idPoolsCounted idPoolsFreeCount
+  rw [hPools, bootIdPools_toList]
+  by_cases hE : config.objIdRanges = []
+  · rw [hE]; simpa using hLen
+  rw [hIdx]
+  generalize hSt : installRootServer config (installIrqNodes (irqNodeLineCount config) started) = S
+    at hIdx ⊢
+  have hL : S.state.objectIndex.Nodup := S.hLifecycleConsistent.nodup
+  have hF : ∀ p ∈ config.objIdRanges.map (bootIdPool S.state), ∀ x ∈ p.free.toList,
+      x ∉ S.state.objectIndex := by
+    intro p hp x hx hxL
+    obtain ⟨r, -, rfl⟩ := List.mem_map.mp hp
+    exact (S.hLifecycleConsistent.index x).mp hxL (mem_bootIdPool_free hx)
+  have hMain := idPools_free_add_held_le _ hL hF
+  have hSizes : ((config.objIdRanges.map (bootIdPool S.state)).map (·.size)).sum =
+      extentsTotalSize config.objIdRanges := by
+    rw [extentsTotalSize_eq_sum, List.map_map]; rfl
+  unfold objIdRangesPlaced at hPl
+  simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, Bool.or_eq_true,
+    List.isEmpty_iff] at hPl
+  obtain ⟨⟨⟨-, hTot⟩, -⟩, hLab⟩ := hPl
+  have hLab' : ∀ x ∈ labelledBootObjIds config,
+      config.objIdRanges.any (fun r => objIdInRange r x) = true := by
+    rcases hLab with h0 | h0
+    · exact absurd h0 hE
+    · exact h0
+  have hOut : ∀ x ∈ S.state.objectIndex.filter
+      (fun x => !(config.objIdRanges.map (bootIdPool S.state)).any (·.holds x)),
+      x ∈ SeLe4n.Kernel.Concurrency.allCores.map (fun c => (idleThreadId c).toObjId) ++
+        (List.range InterruptLineSet.capacity).map irqNodeId ++
+        (config.bootVSpaceRoot.map (·.id)).toList := by
+    intro x hx
+    obtain ⟨hxL, hn⟩ := List.mem_filter.mp hx
+    have hP := (S.hLifecycleConsistent.index x).mp hxL
+    rw [← hSt] at hP
+    rcases bootFromPlatformCheckedStartedFor_objId_cases cores config base started hBase hStart x hP
+      with hl | ⟨c, rfl⟩ | hq | ⟨v, hv, rfl⟩
+    · exfalso
+      have hA := hLab' _ hl
+      simp only [List.any_map, Function.comp_def, bootIdPool_holds, hA, Bool.not_true,
+        Bool.false_eq_true] at hn
+    · exact List.mem_append_left _ (List.mem_append_left _
+        (List.mem_map.mpr ⟨c, SeLe4n.Kernel.Concurrency.mem_allCores c, rfl⟩))
+    · obtain ⟨hl, hk⟩ := irqNodeId_of_isIrqNodeObjId hq
+      exact List.mem_append_left _ (List.mem_append_right _
+        (List.mem_map.mpr ⟨_, List.mem_range.mpr hl, hk⟩))
+    · exact List.mem_append_right _ (by simp [hv])
+  have hOutLen := SeLe4n.Kernel.RobinHood.List.length_le_of_nodup_subset (hL.filter _) hOut
+  have hO : (SeLe4n.Kernel.Concurrency.allCores.map (fun c => (idleThreadId c).toObjId) ++
+      (List.range InterruptLineSet.capacity).map irqNodeId ++
+      (config.bootVSpaceRoot.map (·.id)).toList).length ≤
+      SeLe4n.Kernel.Concurrency.numCores + InterruptLineSet.capacity + 1 := by
+    simp only [List.length_append, List.length_map, List.length_range,
+      SeLe4n.Kernel.Concurrency.allCores_length]
+    cases config.bootVSpaceRoot <;> simp
+  have hSplit := length_filter_add_not
+    (fun x => (config.objIdRanges.map (bootIdPool S.state)).any (·.holds x)) S.state.objectIndex
+  omega
+
 /-- **WS-SX SX53.1 (D87): every boot untyped draws from a pool** — where ranges
 are configured, each boot untyped's id lies in the range of one of the started
 boot's pools, its label's (`PlatformConfig.wellFormed_bootUntypedsLabelled`),
@@ -812,9 +1083,9 @@ theorem bootFromPlatformCheckedStartedFor_proofLayerInvariantBundle
     Architecture.proofLayerInvariantBundle ist.state :=
   proofLayerInvariantBundle_of_bootLinkedShape ist
     (bootFromPlatformCheckedStartedFor_bootLinkedShape cores config ist h)
-    (bootFromPlatformCheckedStartedFor_objectIndex_length_le cores hNodup config ist h)
     (bootFromPlatformCheckedStartedFor_idPoolsSound cores config ist h).1
     (bootFromPlatformCheckedStartedFor_idPoolsSound cores config ist h).2
+    (bootFromPlatformCheckedStartedFor_idPoolsCounted cores hNodup config ist h)
 
 /-- **An object of boot shape holds no binding word**: a boot thread is unbound,
 a boot context bound to no thread and a boot notification to no context. -/

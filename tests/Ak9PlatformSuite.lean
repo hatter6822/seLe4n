@@ -2915,7 +2915,10 @@ untyped now lies in the other domain's), the lower domain's memory widened
 over the upper's (the domains' memory meets), a range added on the upper
 range's first id (two ranges meet), and
 the lower range shifted off the root task's TCB (a boot object outside every
-range) — each refused by its conjunct. -/
+range) — each refused by its conjunct; and the upper range grown one id past
+the room the ranges leave the idle threads, the interrupt nodes and the boot
+VSpace root in the table, refused, beside the range grown to that room,
+placed. -/
 def boot_untypeds_are_labelled : IO Unit := do
   let deployments : List (String × List SeLe4n.Kernel.Concurrency.CoreId × PlatformConfig) :=
     [ ("virt", PlatformBinding.declaredCores (platform := SeLe4n.Platform.QemuVirt.QemuVirtPlatform),
@@ -2958,6 +2961,21 @@ def boot_untypeds_are_labelled : IO Unit := do
         | rs => rs }
     expect s!"SX53.1 NEGATIVE {name}: a boot object outside every range is refused by objIdRangesPlaced"
       (refusedBy cores shifted objIdRangePlacementBootError)
+    -- SX53.1 part 3: the ranges, the idle threads, the interrupt nodes and
+    -- the boot VSpace root fit the table, so the boot's objects and free ids
+    -- do (`bootFromPlatformCheckedStartedFor_idPoolsCounted`): the upper range
+    -- grown to the last id that leaves the root room is placed, one id more
+    -- is refused
+    let room := SeLe4n.Model.maxObjects - SeLe4n.Kernel.Concurrency.numCores -
+      SeLe4n.InterruptLineSet.capacity - 1 - extentsTotalSize config.objIdRanges
+    let grown (k : Nat) := { config with
+      objIdRanges := match config.objIdRanges with
+        | [lo, up] => [lo, (up.1, up.2 + k)]
+        | rs => rs }
+    expect s!"SX53.1 {name}: ranges filling the table up to the boot root's id are placed"
+      (objIdRangesPlaced (grown room))
+    expect s!"SX53.1 NEGATIVE {name}: one id more, leaving the boot root no room, is refused by objIdRangesPlaced"
+      (!objIdRangesPlaced (grown (room + 1)))
   IO.println "every deployment's boot untypeds are labelled: PASS"
 
 end SeLe4n.Testing.Ak9PlatformSuite

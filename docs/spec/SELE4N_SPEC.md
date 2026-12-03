@@ -49,11 +49,11 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.98` (`lakefile.toml`) |
+| **Package version** | `0.37.99` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 728,366 across 745 Lean files |
-| **Test LoC** | 96,486 across 75 Lean test suites |
-| **Proved declarations** | 27,263 theorem/lemma declarations (zero sorry/axiom) |
+| **Production LoC** | 728,649 across 745 Lean files |
+| **Test LoC** | 96,507 across 75 Lean test suites |
+| **Proved declarations** | 27,274 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
 | **Active workstream** | **WS-BP (the bare-metal boot path)** — SM10.1's content, unblocked at v0.35.203; **BP0 (cross-implementation agreement) landed at v0.36.2** (§6.2.2), and **BP1 (aarch64 Lean object code) at v0.36.2** (§6.2.3), **BP2.1 (the Lean heap)** at v0.36.2 (§6.2.4), **BP2.2 (the kernel's Lean runtime, in Rust)** at v0.36.2 (§6.2.5), **BP2.3/BP2.4 (the library initializer, failing closed)** at v0.36.2 (§6.2.6), **BP2.6 (the boot map built from constants)** at v0.36.2 (§6.2.7), and **BP3 (the RPi5 deployment, which boots, and the proof-layer bundle of the state it installs)** at v0.36.2 (§6.2.8, §8.14.2), and **BP4.1/BP4.2 (the `lean_kernel_main` entry, and the install ordered before the secondaries by a type)** at v0.36.2 (§6.2.9), and **BP4.3/BP4.4 (the firmware's device tree reaching Lean, and the entry booting the deployment on the variant it describes)** at v0.36.2 (§6.2.10), and **BP4.5 (the image's loaded bytes cleaned to the Point of Unification before any thread can fetch)** at v0.36.2 (§6.2.11), and **BP4.6 (the verified board's RAM outside the kernel's extent mapped, and the boot map sealed before any secondary is released)** and **BP4.7 (that RAM handed to the root task as untypeds)** at v0.36.2 (§6.2.12), and **BP5.1 (the kernel image, a bare-metal binary entered at `_start` under `link.ld`)** and **BP5.2 (the Lean kernel linked into it, under `--gc-sections` from the archive lane's roots)** and **BP5.3 (the firmware's boot files, `kernel8.img` and `config.txt`, cut from that image and checked against it)** and **BP5.4 (its size and section map published with every CI run)** at v0.36.2 (§6.2.13), and **BP5.5 (the firmware's EL2 entry dropped to EL1, with the PSCI conduit following the entry level)** at v0.36.2 (§6.2.15), and **BP6 (every PE marks itself ready after its own per-PE runtime handshake and before it unmasks IRQs, and the boot halts unless every declared PE serves the kernel)** at v0.36.2 (§6.2.16), and **BP7.10 (the first gigabyte's RAM read off the firmware's account, and the constant boot map shrunk to the kernel's reserved extent)** at v0.36.3 (§6.2.17), and **BP7.1 slices 1–3 (frame capabilities, the untyped carve that mints them, and the untyped reset that returns their memory)** at v0.36.4, v0.36.5 and v0.36.6, slice 4a (child untypeds and subtree resets) at v0.36.8, the in-place VSpace-root refusal at v0.36.9, and slice 4b's VSpace-root carve at v0.36.10, `.tcbSetSpace` (a thread runs in a carved address space) at v0.36.11, intermediate page tables at v0.36.12, and every configured address space owning a table page at v0.36.13, which completes BP7.1 (§8.10.2a); BP7.2's user window and 16-bit hardware ASIDs at v0.36.14 and its physical-write ledger and translation install at v0.36.15; BP7.3–BP7.9 at v0.36.16–v0.36.22 (the whole trap frame saved, per-core restore staging, unblock-frame delivery, the live context restore, the delivered declassified badge, overflow message registers, lazily switched FP/SIMD state); and BP7.11 (the boot starts both initial threads, one per domain) at v0.36.23, which completes BP7; BP8.1's first slice (the image built for QEMU's `virt` — its device map from `src/board.rs`, its link script derived from `link.ld`, an arm64 Image header on `_start` — booted there at EL1 and at EL2 by `scripts/test_qemu.sh`) at v0.36.24, and its second (the Lean `virt` binding `SeLe4n/Platform/QemuVirt/` — its board check the RPi5 bridge's own coverage predicates, the RPi5 deployment's layout on it with every boot gate decided, and its own boot entry `lean_kernel_main_qemu_virt`, held by the boot-entry contract's table to its own approved call) at v0.36.25, and its third (the Lean-linked image booted by `scripts/test_qemu.sh --lean-kernel` on four PEs at EL1 and EL2 to every core's first idle dispatch, on every PR — §6.2.18) at v0.36.26, completing BP8.1, and BP8.2 (the four-PE bring-up gate, executed on every PR — §6.2.18) at v0.36.27. **WS-RR (SMP release readiness)** is complete (v0.34.26 → v0.35.203, RR0–RR8). SM10 (release closure → v1.0.0) follows WS-BP. See [`REGISTERED_DEBT.md`](../REGISTERED_DEBT.md) |
@@ -5118,18 +5118,18 @@ hardware target, the expected maximum object count is `maxObjects = 65536`.
   `st.objects.size ≤ maxObjects` (defined in `Model/State.lean`); the ghost
   index has the same length wherever the bookkeeping agrees
   (`SystemState.bookkeepingAgrees.objectIndex_length`).
-- **Capacity enforcement**: the carve (`retypeFromUntyped`) and
-  `storeObjectChecked` (AC3-E) return `objectStoreCapacityExceeded` when a new
-  object would be inserted with `objects.size ≥ maxObjects`, before any write;
-  the carve with `objects.size = maxObjects − 1` succeeds
-  (`runObjectStoreCapacityBoundaryChecks`). In-place updates of existing
-  objects are always permitted. `storeObject` (infallible) is used by internal
-  operations where `objectCountBounded` is an established invariant
-  precondition.
+- **Capacity enforcement** (since `v0.37.99`, WS-SX SX53.1 part 3): no
+  global count is checked.  A retype window draws its objects' ids from its
+  untyped's label's range and returns `objectStoreCapacityExceeded`, before
+  any write, when the range has too few free ids; the objects and the free ids
+  together fit `maxObjects` on every reachable state
+  (`SystemState.idPoolsCounted`), so the object count is bounded
+  (`SystemState.bookkeepingAgrees.countBounded`).  The window that fills the
+  store to `maxObjects` succeeds without a resize and the next finds its range
+  empty (`runObjectStoreCapacityBoundaryChecks`). In-place updates of existing
+  objects are always permitted; `storeObject` is infallible.
   **Machine-checked (AF2-A)**: `storeObject_existing_preserves_objectIndex_length`
-  proves in-place mutations preserve `objectIndex` length exactly;
-  `retypeFromUntyped_capacity_gated` proves the allocation boundary gates
-  on `maxObjects`.
+  proves in-place mutations preserve `objectIndex` length exactly.
 - **Boot-sized tables** (since `v0.37.16`, WS-UC UC3): the boot builds the
   object table and the ASID table at `bootTableCapacity` = 2^17 slots, which
   holds `maxObjects` objects and `maxAsidValue` (65536) ASIDs below the 75% load
@@ -5142,8 +5142,7 @@ hardware target, the expected maximum object count is `maxObjects = 65536`.
   kernel entry keeps it: no step shrinks either table (`ghostsKept`'s
   `objectsCapacity` / `asidCapacity`).  Corollaries
   `proofLayerInvariantBundle.objects_insert_eq_insertNoResize`,
-  `.asidTable_insert_eq_insertNoResize`,
-  `retypeFromUntyped_insert_eq_insertNoResize`; the carve's heap model reads no
+  `.asidTable_insert_eq_insertNoResize`; the carve's heap model reads no
   resize there (`rhInsertResizeHeapBytes_objects_eq_zero`).  Only the boot's
   own state holds boot-sized tables: the boot starts from
   `SystemState.bootEmpty ()` (through `mkEmptyIntermediateState ()`), which
@@ -6335,10 +6334,24 @@ admission (`untypedRetypeWindowRefusal_none_frame`,
 `untypedRetypeWindow_admitsEveryCarve`) takes the bookkeeping and the
 derivation tree's shape (`CapTreeShape`: every child an untyped records is in
 the store) in their place (`windowObjId_admissible`).  It keeps its
-address-space check (`retypeWindowAddressRefusal`) and the global `maxObjects`
-refusal, and each carve keeps its own collision checks, until part 3 replaces
-the global refusal by per-label exhaustion and removes the per-carve checks
+address-space check (`retypeWindowAddressRefusal`); each carve keeps its own
+collision checks until part 4 removes them
 (`docs/planning/SEL4_ABI_FIDELITY_PLAN.md`).
+
+Since `v0.37.99` (SX53.1 part 3) no global count refuses a carve: a range
+short of the window's ids is the store's one capacity refusal
+(`objectStoreCapacityExceeded`).  The bookkeeping carries the pools' count
+(`SystemState.idPoolsCounted`: the objects and the free ids together fit
+`maxObjects`), from which the object count bound is derived
+(`SystemState.bookkeepingAgrees.countBounded`).  A window keeps it, its
+refusal having asked the range for its ids
+(`untypedRetypeWindowRefusal_none_drawable`) and every object it adds being at
+one of them (`untypedRetypeWindowResult_preserves_bookkeepingAgrees`); an
+erase returns an id for the object it removes.  The boot proves it from the
+placed ranges (`bootFromPlatformCheckedStartedFor_idPoolsCounted`): each
+range's free ids and the objects inside it fit the range, and every object
+outside every range is an idle thread, an interrupt node or the boot VSpace
+root, for which the placement check's sum leaves room.
 
 Every word the retype reads is read as a word (`windowWordOf`, a `wordLtNat`
 test before any `Nat`): the offset and the count, so a word at or above `2^63`

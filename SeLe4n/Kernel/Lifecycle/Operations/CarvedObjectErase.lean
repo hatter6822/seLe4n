@@ -95,7 +95,7 @@ open SeLe4n.Kernel.RobinHood in
 the object table, the index, the index set and the type table together. -/
 theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : SeLe4n.ObjId)
     (h : st.bookkeepingAgrees) (hInv : st.objects.invExt)
-    (hSz : st.objects.size < st.objects.capacity) :
+    (hSz : st.objects.size < st.objects.capacity) (hPres : st.objects[id]? ≠ none) :
     (withObjectErased st id).bookkeepingAgrees := by
   have hObj : ∀ k, (withObjectErased st id).objects[k]? =
       if id = k then none else st.objects[k]? := by
@@ -111,7 +111,7 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
     simp [withObjectErased]
   have hT : (withObjectErased st id).lifecycle.objectTypes = st.lifecycle.objectTypes.erase id := by
     simp [withObjectErased]
-  refine ⟨⟨⟨fun k => ?_, ?_, fun k => ?_, fun k => ?_, ?_, ?_, ?_⟩, ?_⟩, ?_, ?_⟩
+  refine ⟨⟨fun k => ?_, ?_, fun k => ?_, fun k => ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
   · rw [hI, hObj k, List.mem_filter, h.index k]
     by_cases e : id = k
     · subst e; simp
@@ -136,7 +136,6 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
   · rw [hS]; exact RHSet.erase_preserves_invExtK _ _ h.indexSetInv
   · rw [hT]; exact RobinHood.RHTable.erase_preserves_invExtK _ _ h.typesInv
   · exact ⟨by simpa [withObjectErased] using h.presized.objectsBootSized, h.presized.asidBootSized⟩
-  · rw [hI]; exact Nat.le_trans (List.length_filter_le _ _) h.countBounded
   · intro j q hq x hx
     have hP : (withObjectErased st id).idPools = returnObjId st.idPools id := rfl
     rw [hP, returnObjId_getElem?] at hq
@@ -156,6 +155,22 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
         · exact h.poolsFresh j p hp x hOld
       · simp
   · exact h.poolsPlaced.of_extent (returnObjId_extent st.idPools id)
+  · -- The index loses the erased id, which the return frees at most once more.
+    have hMem : id ∈ st.objectIndex := (h.index id).mpr hPres
+    have hLen : (st.objectIndex.filter (· != id)).length + 1 ≤ st.objectIndex.length := by
+      have := List.length_le_of_nodup_subset (l := id :: st.objectIndex.filter (· != id))
+        (m := st.objectIndex)
+        (List.nodup_cons.mpr ⟨by simp, h.nodup.filter _⟩)
+        (fun a ha => by
+          rcases List.mem_cons.mp ha with rfl | ha
+          · exact hMem
+          · exact (List.mem_filter.mp ha).1)
+      simpa using this
+    have hC := h.poolsCounted
+    have hR := returnObjId_freeCount_le st.idPools id
+    unfold SystemState.idPoolsCounted at hC ⊢
+    rw [hI, show (withObjectErased st id).idPools = returnObjId st.idPools id from rfl]
+    omega
 
 /-- WS-UC UC1: `asid` erased from the ASID table, out of line, so the state is
 handed over and the table written in place. -/

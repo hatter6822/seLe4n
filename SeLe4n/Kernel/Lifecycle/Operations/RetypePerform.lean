@@ -95,7 +95,6 @@ def retypeFromUntypedAdmitted (st : SystemState) (authCnode : SeLe4n.ObjId)
     (authSlot : SeLe4n.Slot) (authCap : Capability)
     (untypedId childId : SeLe4n.ObjId) (ty : KernelObjectType) (size : Nat)
     (ut : UntypedObject) : Bool :=
-  !decide (st.objects.size ≥ maxObjects) &&
   !decide (childId = untypedId) &&
   !((st.getObject? childId).isSome || isIrqNodeObjId InterruptLineSet.capacity childId) &&
   childrenNameNone childId ut.children &&
@@ -133,11 +132,11 @@ theorem retypeFromUntyped_of_admitted {st : SystemState} {authority : CSpaceAddr
   unfold retypeFromUntypedAdmitted at hA
   rw [childrenNameNone_eq] at hA
   simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hA
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hCap, hSelf⟩, hFresh⟩, hKids⟩, hDev⟩, hAddr⟩, hSize⟩, hAuth⟩, hReset⟩, hCan⟩ := hA
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hSelf, hFresh⟩, hKids⟩, hDev⟩, hAddr⟩, hSize⟩, hAuth⟩, hReset⟩, hCan⟩ := hA
   have hLkS : cspaceLookupSlot authority st = .ok (authCap, st) := by
     unfold cspaceLookupSlot; rw [hLk]
   unfold retypeFromUntyped
-  simp only [hUt, hCap, hSelf, hFresh, hKids, hDev, hAddr, hSize, hLkS, hAuth, hReset,
+  simp only [hUt, hSelf, hFresh, hKids, hDev, hAddr, hSize, hLkS, hAuth, hReset,
     UntypedObject.allocate_eq_allocated ut _ childId size hCan, ↓reduceIte,
     Bool.false_eq_true, storeObject_eq_storedState]
   rfl
@@ -264,8 +263,7 @@ one). -/
         match untypedRetypeDstRefusal dst st with
         | .error e => e
         | .ok () =>
-          if st.objects.size ≥ maxObjects then .objectStoreCapacityExceeded
-          else if childId = untypedId then .childIdSelfOverwrite
+          if childId = untypedId then .childIdSelfOverwrite
           else if (st.getObject? childId).isSome ||
               isIrqNodeObjId InterruptLineSet.capacity childId then .childIdCollision
           else if !childrenNameNone childId ut.children then .childIdCollision
@@ -330,33 +328,31 @@ theorem untypedRetypeObject_refused {src dst : CSpaceAddr} {childId : SeLe4n.Obj
           unfold retypeFromUntypedAdmitted at hA
           rw [childrenNameNone_eq] at hA
           have hLkS' : cspaceLookupSlot src st = .ok (utCap, st) := hLkS
-          by_cases h1 : st.objects.size ≥ maxObjects
-          · simp only [h1, ↓reduceIte]
           by_cases h2 : childId = untypedId
-          · simp only [h1, h2, ↓reduceIte]
+          · simp only [h2, ↓reduceIte]
           by_cases h3 : ((st.getObject? childId).isSome ||
               isIrqNodeObjId InterruptLineSet.capacity childId) = true
-          · simp only [h1, h2, h3, ↓reduceIte]
+          · simp only [h2, h3, ↓reduceIte]
           rw [Bool.not_eq_true] at h3
           by_cases h4 : (ut.children.any (fun c => c.objId == childId)) = true
-          · simp only [h1, h2, h3, h4, ↓reduceIte, Bool.false_eq_true]
+          · simp only [h2, h3, h4, ↓reduceIte, Bool.false_eq_true]
           rw [Bool.not_eq_true] at h4
           by_cases h5 : (ut.isDevice && !req.objectType.deviceBackable) = true
-          · simp only [h1, h2, h3, h4, h5, ↓reduceIte, Bool.false_eq_true]
+          · simp only [h2, h3, h4, h5, ↓reduceIte, Bool.false_eq_true]
           rw [Bool.not_eq_true] at h5
           cases h6 : objectIdInAddressSpace st.machine childId
-          · simp only [h1, h2, h3, h4, h5, ↓reduceIte, Bool.false_eq_true, Bool.not_false]
+          · simp only [h2, h3, h4, h5, ↓reduceIte, Bool.false_eq_true, Bool.not_false]
           by_cases h7 : req.size < objectTypeAllocSize req.objectType
-          · simp only [h1, h2, h3, h4, h5, h7, ↓reduceIte, Bool.false_eq_true, Bool.not_true]
+          · simp only [h2, h3, h4, h5, h7, ↓reduceIte, Bool.false_eq_true, Bool.not_true]
           cases h8 : retypeResetAdmitted st src ut
-          · simp only [h1, h2, h3, h4, h5, h7, hLkS', hAu, ↓reduceIte, Bool.false_eq_true,
+          · simp only [h2, h3, h4, h5, h7, hLkS', hAu, ↓reduceIte, Bool.false_eq_true,
               Bool.not_true, Bool.not_false]
           cases h9 : ut.canAllocate (alignedCarveIndex req.objectType req.size ut
               (retypeFreeIndex st src utCap)) req.size
-          · simp only [h1, h2, h3, h4, h5, h7, h9, hLkS', hAu, UntypedObject.allocate,
+          · simp only [h2, h3, h4, h5, h7, h9, hLkS', hAu, UntypedObject.allocate,
               ↓reduceIte, Bool.false_eq_true, Bool.not_true, Bool.not_false]
           · exfalso
-            simp only [h1, h2, h3, h4, h5, h6, h7, h8, h9, hAu, decide_false, Bool.not_false,
+            simp only [h2, h3, h4, h5, h6, h7, h8, h9, hAu, decide_false, Bool.not_false,
               Bool.and_true, Bool.true_eq_false] at hA
     | _ => rfl
 

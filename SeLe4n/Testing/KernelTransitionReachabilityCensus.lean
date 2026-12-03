@@ -1467,7 +1467,6 @@ def nonExecutedTransitionsPlain : List Name :=
   , `SeLe4n.Model.RefusalCarrying.ofKernelReporting
   , `SeLe4n.Model.setCurrentThread
   , `SeLe4n.Model.setDomainScheduleChecked
-  , `SeLe4n.Model.storeObjectChecked
   , `SeLe4n.Model.storeObjectKindChecked
   , `SeLe4n.Platform.Boot.applyMachineConfigChecked
   , `SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreads

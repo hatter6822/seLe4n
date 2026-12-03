@@ -1545,13 +1545,6 @@ theorem linkReach.bookkeepingAgreesUnbounded {st₀ st : SystemState} (h : linkR
     (h.objectTypeMetadataConsistent hInv hA.types) (by rw [h.fields]) h.capacity_le
     (by rw [h.fields]; exact Nat.le_refl _)
 
-/-- Link writes keep the agreement and its count bound: they keep the index. -/
-theorem linkReach.bookkeepingAgreesCounted {st₀ st : SystemState} (h : linkReach st₀ st)
-    (hInv : st₀.objects.invExt) (hA : st₀.bookkeepingAgreesCounted) :
-    st.bookkeepingAgreesCounted :=
-  { toUnbounded := h.bookkeepingAgreesUnbounded hInv hA.toUnbounded
-    countBounded := by rw [h.fields]; exact hA.countBounded }
-
 /-- Link writes keep the agreement, its count bound and the pools: they keep
 the index, the pools and every object's kind. -/
 theorem linkReach.bookkeepingAgrees {st₀ st : SystemState} (h : linkReach st₀ st)

@@ -295,11 +295,8 @@ def retypeFromUntyped
     match st.getObject? untypedId with
     | none => .error .objectNotFound
     | some (.untyped ut) =>
-        -- S4-B: Capacity check — reject allocation when object store is at capacity
-        if st.objects.size ≥ maxObjects then
-          .error .objectStoreCapacityExceeded
         -- WS-H2/H-06: childId must not equal untypedId (self-overwrite guard)
-        else if childId = untypedId then
+        if childId = untypedId then
           .error .childIdSelfOverwrite
         -- WS-H2/A-26: childId must not collide with an existing object, nor
         -- (WS-ZA ZA6.32) with an interrupt node's reserved id, which only the
@@ -369,48 +366,6 @@ def retypeFromUntyped
                 .error .illegalAuthority
     | some _ => .error .untypedTypeMismatch
 
-/-- AF2-A2: The `storeObject` call that creates a new object in
-    `retypeFromUntyped` (line 668) is gated by the capacity check at line 626.
-    If `retypeFromUntyped` succeeds, then `st.objects.size < maxObjects`
-    held at entry. This is the allocation-boundary half of the capacity safety
-    proof; the in-place-mutation half is `storeObject_capacity_safe_of_existing`
-    (Model/State.lean). -/
-theorem retypeFromUntyped_capacity_gated
-    (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId)
-    (newObj : KernelObject)
-    (allocSize : Nat)
-    (st st' : SystemState)
-    (hOk : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
-    st.objects.size < maxObjects := by
-  unfold retypeFromUntyped SystemState.getObject? at hOk
-  cases h1 : st.objects[untypedId]? with
-  | none => simp [h1] at hOk
-  | some obj =>
-    simp [h1] at hOk
-    cases obj with
-    | untyped ut =>
-      simp at hOk
-      split at hOk
-      · simp at hOk
-      · rename_i hLt; exact Nat.lt_of_not_le hLt
-    | tcb _ | endpoint _ | notification _ | cnode _ | vspaceRoot _ | schedContext _ | reply _ | frame _ | pageTable _ =>
-      simp at hOk
-
-/-- WS-UC UC3: **a carve's insert does not resize a boot-sized store.**  A
-successful retype started below `maxObjects` objects
-(`retypeFromUntyped_capacity_gated`), so on a store at least the boot capacity
-an insert into it is the no-resize insert. -/
-theorem retypeFromUntyped_insert_eq_insertNoResize
-    (authority : CSpaceAddr) (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject)
-    (allocSize : Nat) (st st' : SystemState) (hP : st.tablesPresized)
-    (hOk : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st'))
-    (k : SeLe4n.ObjId) (v : KernelObject) :
-    st.objects.insert k v = st.objects.insertNoResize k v :=
-  st.objects_insert_eq_insertNoResize hP
-    (Nat.le_of_lt (retypeFromUntyped_capacity_gated authority untypedId childId newObj
-      allocSize st st' hOk)) k v
-
 /-- AJ2-D (M-09): Allocation freshness — if `retypeFromUntyped` succeeds, the
     `childId` was NOT in the object store before allocation. This is the formal
     foundation for typed ID namespace disjointness: since every new object
@@ -439,12 +394,10 @@ theorem retypeFromUntyped_childId_fresh
       simp at hOk
       split at hOk
       · simp at hOk
-      · split at hOk
-        · simp at hOk
-        · -- childId collision guard
-          cases hColl : st.objects[childId]?.isSome
-          · rfl
-          · simp [hColl] at hOk
+      · -- childId collision guard
+        cases hColl : st.objects[childId]?.isSome
+        · rfl
+        · simp [hColl] at hOk
     | tcb _ | endpoint _ | notification _ | cnode _ | vspaceRoot _ | schedContext _ | reply _ | frame _ | pageTable _ =>
       simp at hOk
 
@@ -468,11 +421,9 @@ theorem retypeFromUntyped_childId_notIrqNode
       simp at hOk
       split at hOk
       · simp at hOk
-      · split at hOk
-        · simp at hOk
-        · cases hN : isIrqNodeObjId InterruptLineSet.capacity childId
-          · rfl
-          · simp [hN] at hOk
+      · cases hN : isIrqNodeObjId InterruptLineSet.capacity childId
+        · rfl
+        · simp [hN] at hOk
     | tcb _ | endpoint _ | notification _ | cnode _ | vspaceRoot _ | schedContext _ | reply _ | frame _ | pageTable _ =>
       simp at hOk
 
@@ -509,8 +460,6 @@ theorem retypeFromUntyped_ok_decompose
     cases obj
     all_goals simp only [hObj] at hStep
     case untyped ut =>
-      split at hStep
-      · cases hStep
       split at hStep
       · cases hStep
       split at hStep
@@ -626,8 +575,6 @@ theorem retypeFromUntyped_ok_resetAdmitted
       · cases hStep
       split at hStep
       · cases hStep
-      split at hStep
-      · cases hStep
       cases hLookup : cspaceLookupSlot authority st with
       | error e => simp only [hLookup] at hStep; cases hStep
       | ok pair =>
@@ -665,7 +612,6 @@ theorem retypeFromUntyped_error_allocSizeTooSmall
     (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject)
     (allocSize : Nat) (ut : UntypedObject)
     (hObj : st.objects[untypedId]? = some (.untyped ut))
-    (hCapOk : st.objects.size < maxObjects)
     (hNeSelf : childId ≠ untypedId)
     (hNoCollision : st.objects[childId]?.isSome = false)
     (hNotNode : isIrqNodeObjId InterruptLineSet.capacity childId = false)
@@ -676,8 +622,7 @@ theorem retypeFromUntyped_error_allocSizeTooSmall
     retypeFromUntyped authority untypedId childId newObj allocSize st =
       .error .untypedAllocSizeTooSmall := by
   unfold retypeFromUntyped SystemState.getObject?
-  have hCapF : ¬(st.objects.size ≥ maxObjects) := by omega
-  simp [hObj, hCapF, hNeSelf, hNoCollision, hNotNode, hFreshChildren]
+  simp [hObj, hNeSelf, hNoCollision, hNotNode, hFreshChildren]
   cases hNotDev with
   | inl hFalse => simp [hFalse, hExt, hSmall]
   | inr hMB =>
@@ -692,7 +637,6 @@ theorem retypeFromUntyped_error_regionExhausted
     (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject)
     (allocSize : Nat) (ut : UntypedObject) (cap : Capability)
     (hObj : st.objects[untypedId]? = some (.untyped ut))
-    (hCapOk : st.objects.size < maxObjects)
     (hNeSelf : childId ≠ untypedId)
     (hNoCollision : st.objects[childId]?.isSome = false)
     (hNotNode : isIrqNodeObjId InterruptLineSet.capacity childId = false)
@@ -708,8 +652,7 @@ theorem retypeFromUntyped_error_regionExhausted
     retypeFromUntyped authority untypedId childId newObj allocSize st =
       .error (.untypedRegionExhausted (ut.regionSize - retypeFreeIndex st authority cap).toUInt64) := by
   unfold retypeFromUntyped SystemState.getObject?
-  have hCapF : ¬(st.objects.size ≥ maxObjects) := by omega
-  simp only [hObj, hCapF, ↓reduceIte, hNeSelf, hNoCollision, hNotNode, Bool.or_false,
+  simp only [hObj, ↓reduceIte, hNeSelf, hNoCollision, hNotNode, Bool.or_false,
     hFreshChildren]
   cases hNotDev with
   | inl hFalse =>

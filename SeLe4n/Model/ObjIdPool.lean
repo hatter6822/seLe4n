@@ -642,4 +642,89 @@ theorem returnObjId_extent (pools : Array ObjIdPool) (x : SeLe4n.ObjId) (k : Nat
   rw [returnObjId_getElem?, Option.map_map]
   congr 1; funext p; simp only [Function.comp_apply, ObjIdPool.extent]; split <;> simp
 
+-- ============================================================================
+-- How many ids the pools hold free
+-- ============================================================================
+
+/-- **WS-SX SX53.1 part 3 (D87): how many ids the pools hold free**, all ranges
+together: the objects a retype can still add. -/
+def idPoolsFreeCount (pools : Array ObjIdPool) : Nat :=
+  (pools.toList.map fun p => p.free.size).sum
+
+/-- A sum over a list with one entry rewritten moves by that entry's change. -/
+theorem sum_map_modify {α : Type} (g : α → Nat) (f : α → α) :
+    ∀ (l : List α) (k : Nat) (p : α), l[k]? = some p →
+      ((l.modify k f).map g).sum + g p = (l.map g).sum + g (f p)
+  | [], _, _, h => by simp at h
+  | a :: l, 0, p, h => by
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+    subst h
+    simp only [List.modify_zero_cons, List.map_cons, List.sum_cons]
+    omega
+  | a :: l, k + 1, p, h => by
+    simp only [List.getElem?_cons_succ] at h
+    have := sum_map_modify g f l k p h
+    simp only [List.modify_succ_cons, List.map_cons, List.sum_cons]
+    omega
+
+/-- Popping `n` ids leaves `n` fewer free, or none. -/
+theorem ObjIdPool.popN_free_size (p : ObjIdPool) (n : Nat) :
+    (p.popN n).free.size = p.free.size - n := by
+  rw [← Array.length_toList, ObjIdPool.popN_free_toList, List.length_take,
+    Array.length_toList]
+  omega
+
+/-- A return frees at most the one id it returns. -/
+theorem ObjIdPool.push_free_size_le (p : ObjIdPool) (x : SeLe4n.ObjId) :
+    (p.push x).free.size ≤ p.free.size + 1 := by
+  unfold ObjIdPool.push
+  split
+  · simp
+  · omega
+
+/-- **A window's draw takes exactly its ids out of the pools**: below
+`drawableObjIds`, the pools hold `n` fewer free ids. -/
+theorem drawObjIds_freeCount {pools : Array ObjIdPool} {untypedId : SeLe4n.ObjId} {n : Nat}
+    (h : n ≤ drawableObjIds pools untypedId) :
+    idPoolsFreeCount (drawObjIds pools untypedId n) + n = idPoolsFreeCount pools := by
+  unfold drawableObjIds at h
+  unfold drawObjIds idPoolsFreeCount
+  split
+  · next hk => rw [hk] at h; simp only [Nat.le_zero] at h; subst h; rfl
+  · next k hk =>
+    rw [hk] at h
+    simp only at h
+    rw [Array.toList_modify]
+    cases hp : pools[k]? with
+    | none =>
+      rw [hp] at h; simp only [Nat.le_zero] at h; subst h
+      rw [List.modify_eq_self (by
+        have := Array.getElem?_eq_none_iff.mp hp; simpa using this)]
+      rfl
+    | some p =>
+      rw [hp] at h
+      simp only [ObjIdPool.available] at h
+      have hl : pools.toList[k]? = some p := by simpa using hp
+      have := sum_map_modify (fun q : ObjIdPool => q.free.size) (·.popN n) pools.toList k p hl
+      simp only [ObjIdPool.popN_free_size] at this
+      omega
+
+/-- **A return frees at most the id it returns.** -/
+theorem returnObjId_freeCount_le (pools : Array ObjIdPool) (x : SeLe4n.ObjId) :
+    idPoolsFreeCount (returnObjId pools x) ≤ idPoolsFreeCount pools + 1 := by
+  unfold returnObjId idPoolsFreeCount
+  split
+  · omega
+  · next k _ =>
+    rw [Array.toList_modify]
+    cases hp : pools.toList[k]? with
+    | none =>
+      rw [List.modify_eq_self (by simpa using List.getElem?_eq_none_iff.mp hp)]
+      omega
+    | some p =>
+      have := sum_map_modify (fun q : ObjIdPool => q.free.size) (·.push x) pools.toList k p hp
+      have := ObjIdPool.push_free_size_le p x
+      simp only at *
+      omega
+
 end SeLe4n.Model

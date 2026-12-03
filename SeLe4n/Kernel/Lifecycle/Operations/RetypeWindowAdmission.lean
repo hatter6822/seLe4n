@@ -751,7 +751,7 @@ theorem CarveRequest.heapBytes_atState_le_window {s st : SystemState} {req : Car
 state `st` it was handed: the ids (none the untyped's own, none an interrupt
 node's, each inside the address space, no two alike), the device rule, the size, the region
 holding all `count` objects from the first one's index `a0` on its boundary,
-the object store's capacity and the kernel heap. -/
+and the kernel heap. -/
 structure RetypeWindowChecks (st : SystemState) (childIds : Nat → SeLe4n.ObjId) (U : SeLe4n.ObjId)
     (req : CarveRequest) (count : Nat) (ut0 : UntypedObject) (a0 : Nat) : Prop where
   ids : ∀ m, m < count → childIds m ≠ U ∧
@@ -763,7 +763,6 @@ structure RetypeWindowChecks (st : SystemState) (childIds : Nat → SeLe4n.ObjId
   sizePos : 0 < req.size
   fits : a0 + count * req.size ≤ ut0.regionSize
   aligned : (ut0.regionBase.toNat + a0) % carveAlignment req.objectType req.size = 0
-  capacity : st.objects.size + count ≤ maxObjects
   heap : req.windowHeapBytes st count ≤ st.machine.kernelHeapFreeBytes
 
 /-- **What carve `j` of a window reads, at the state `s` the `j` carves before
@@ -860,7 +859,7 @@ theorem RetypeWindowFrame.step {st s : SystemState} {src dst : CSpaceAddr}
       simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, hFr, hIrq,
         Bool.or_false, F.kids j (Nat.le_refl j) hj, F.isDevice, C.device, hW, lifecycleRetypeAuthority_of_target F.target, hRA,
         hCan, and_true]
-      refine ⟨⟨by have := C.capacity; omega, hIdU⟩, C.allocSize⟩
+      exact ⟨hIdU, C.allocSize⟩
   · -- What the carve leaves.
     obtain ⟨g, hL', hC', hU', hSlots', hFresh', hAsid'⟩ :=
       untypedRetypePerformAt_frame (req := req.atState s) F.grow.objInv F.lookup F.target
@@ -953,6 +952,49 @@ theorem untypedRetypeWindowWrites_eq_carves_of_frame {st : SystemState} {src dst
     rw [if_pos hA]
     exact untypedRetypeWindowWrites_eq_carves_of_frame C k (j + 1) _ _ _ (by omega) F'
 
+/-- **An admitted window's range holds its `count` ids**: the window refuses a
+range with fewer free ids than it carves (`drawableObjIds`, its label's quota). -/
+theorem untypedRetypeWindowRefusal_none_drawable {st : SystemState} {src dst : CSpaceAddr}
+    {req : CarveRequest} {count : Nat}
+    (h : untypedRetypeWindowRefusal st src dst req count = none) :
+    count ≤ drawableObjIds st.idPools (windowUntypedId st src) := by
+  unfold untypedRetypeWindowRefusal untypedRetypeWindowRefusalWith at h
+  cases hL : SystemState.lookupSlotCap st src with
+  | none =>
+    rw [hL] at h
+    cases hC : st.getCNode? src.cnode <;> rw [hC] at h <;> cases h
+  | some cap =>
+    rw [hL] at h
+    dsimp only at h
+    cases hT : cap.target with
+    | object U =>
+      rw [hT] at h
+      dsimp only at h
+      have hW : windowUntypedId st src = U := by simp [windowUntypedId, hL, hT]
+      rw [hW]
+      cases hU : st.getUntyped? U with
+      | none => rw [hU] at h; simp at h
+      | some ut =>
+        rw [hU] at h
+        dsimp only at h
+        cases hSl : retypeWindowSlotsRefusal st dst.cnode dst.slot 0 count with
+        | some e => rw [hSl] at h; simp at h
+        | none =>
+          rw [hSl] at h
+          dsimp only at h
+          split at h
+          · cases h
+          split at h
+          · cases h
+          split at h
+          · cases h
+          split at h
+          · cases h
+          split at h
+          · cases h
+          next hPool => exact Nat.le_of_not_lt hPool
+    | _ => rw [hT] at h; simp at h
+
 /-- **What an admitted window's checks say, at the state it was handed**: the
 untyped the invoked capability names, the checks every carve shares at the ids
 drawn from its range, and the first carve's frame. -/
@@ -1010,9 +1052,6 @@ theorem untypedRetypeWindowRefusal_none_frame {st : SystemState} {src dst : CSpa
             dsimp only at h
             split at h
             · cases h
-            next hCap =>
-            split at h
-            · cases h
             next hAs =>
             split at h
             · cases h
@@ -1032,7 +1071,7 @@ theorem untypedRetypeWindowRefusal_none_frame {st : SystemState} {src dst : CSpa
               (retypeFreeIndex st src cap), by simp [windowUntypedId, hL, hT], ?_, ?_⟩
             · refine ⟨fun m hm => ?_,
                 fun m n hm hn hE => windowObjId_injective (by omega) (by omega) hE, hDev', hAl, hSize, hFits,
-                alignedCarveIndex_aligned _ hSize _ _, by omega, ?_⟩
+                alignedCarveIndex_aligned _ hSize _ _, ?_⟩
               · obtain ⟨h1, -, h3, -⟩ := windowObjId_admissible (m := m) hB hShape hU (by omega)
                 have h5 := retypeWindowAddressRefusal_none hId m hm
                 rw [Nat.zero_add] at h5

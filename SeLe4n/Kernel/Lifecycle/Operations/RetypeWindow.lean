@@ -251,9 +251,10 @@ order — every slot of the window empty, then the untyped (the reset's own
 refusal, the region holding all `count` objects from the rounded free index,
 `seL4_NotEnoughMemory`, and the device rule) — then the model's: the id range
 the untyped lies in holding `count` free ids (`drawableObjIds`, its label's
-quota), every object id the window draws inside the physical address space,
-the object store's capacity for `count` more objects, the VSpace roots'
-ASIDs (`asidsOk`) and the kernel heap for all of them (`heapOk`).
+quota, which also bounds the object store: no store holds more objects than
+its free ids leave room for, `SystemState.idPoolsCounted`), every object id
+the window draws inside the physical address space, the VSpace roots' ASIDs
+(`asidsOk`) and the kernel heap for all of them (`heapOk`).
 `none` is an admitted window. -/
 @[inline] def untypedRetypeWindowRefusalWith (st : SystemState) (src dst : CSpaceAddr)
     (ty : KernelObjectType) (size : Nat) (asidsOk heapOk : Bool)
@@ -284,8 +285,7 @@ ASIDs (`asidsOk`) and the kernel heap for all of them (`heapOk`).
             match retypeWindowAddressRefusal st untypedId 0 count with
             | some e => some e
             | none =>
-              if maxObjects < st.objects.size + count then some .objectStoreCapacityExceeded
-              else if !asidsOk then some .resourceExhausted
+              if !asidsOk then some .resourceExhausted
               else if !heapOk then
                 some (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64)
               else none
