@@ -1518,7 +1518,9 @@ def bindPlatformConfig (platform : Type) [PlatformBinding platform]
     initialThreads := PlatformBinding.initialThreads (platform := platform)
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := platform)
     rootServer := PlatformBinding.rootServerFor (platform := platform) config.machineConfig
-    objIdRanges := PlatformBinding.objIdRanges (platform := platform) }
+    objIdRanges := PlatformBinding.objIdRanges (platform := platform)
+    memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := platform)
+      config.machineConfig }
 
 theorem bindPlatformConfig_machineConfig (platform : Type) [PlatformBinding platform]
     (config : PlatformConfig) :

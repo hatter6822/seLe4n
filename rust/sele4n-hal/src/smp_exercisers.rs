@@ -2302,6 +2302,12 @@ const REPLY_CAP_SLOT: u64 = 9;
 const VSPACE_SLOT: u64 = 3;
 #[cfg(feature = "hw_target")]
 const UNTYPED_SLOT: u64 = 5;
+/// The root task's untrusted-domain untyped (`Exerciser.upperUntypedSlot`):
+/// the root CNode's top slot, past the retype windows' (37 to 62).  Its id and
+/// its memory are the upper domain's, so a retype from it draws an upper-domain
+/// id (WS-SX SX53.1, D87).
+#[cfg(feature = "hw_target")]
+const UPPER_UNTYPED_SLOT: u64 = 63;
 /// Free slots the invocation scenarios fill and empty again.
 #[cfg(feature = "hw_target")]
 const COPY_SLOT: u64 = 10;
@@ -2423,6 +2429,8 @@ const ENDPOINT_RIGHTS: u64 = 0xf;
 const VSPACE_CAP: u64 = cap_address(VSPACE_SLOT);
 #[cfg(feature = "hw_target")]
 const UNTYPED_CAP: u64 = cap_address(UNTYPED_SLOT);
+#[cfg(feature = "hw_target")]
+const UPPER_UNTYPED_CAP: u64 = cap_address(UPPER_UNTYPED_SLOT);
 #[cfg(feature = "hw_target")]
 const FRAME_CAP: u64 = cap_address(FRAME_SLOT);
 /// The mint slot's capability, where the thread-finalising scenarios carve a
@@ -18509,12 +18517,9 @@ const STASHED_REPLY_SCENARIO: [RoundTrip; 6] = [
 /// image's labeling (`SeLe4n.Platform.Exerciser.deploymentLabeling`): its boot domain is
 /// the top of the lattice and its downgrade is from there to the upper
 /// domain.  A notification is carved (unmeasured, into the frame slot) from the
-/// root task's untyped, its id drawn from that untyped's range; that it lands
-/// in the upper domain needs an untyped in the upper range, which the
-/// exerciser deployment does not yet give the root task (see
-/// `docs/REGISTERED_DEBT.md`, "An upper-domain untyped for the exerciser").
-/// Then, as
-/// whichever thread is current:
+/// root task's untrusted-domain untyped ([`UPPER_UNTYPED_CAP`]), its id drawn
+/// from that untyped's range, so the notification is in the upper domain.
+/// Then, as whichever thread is current:
 /// - the notification declassified (one audit record, and the caller tagged
 ///   with its timestamp);
 /// - a declassified signal on it (one more record: no thread waits, so the
@@ -19207,7 +19212,7 @@ const AUDIT_SCENARIO: [RoundTrip; 33] = [
 #[cfg(feature = "hw_target")]
 const UPPER_NOTIFICATION_CARVE: RoundTrip = retype(
     "untyped-retype-upper-notification",
-    UNTYPED_CAP,
+    UPPER_UNTYPED_CAP,
     [NOTIFICATION_TYPE, CNODE_CAP, FRAME_SLOT],
     ROOT_IPC_BUFFER,
 );
@@ -19377,7 +19382,7 @@ const UPPER_THREAD_CAP: u64 = cap_address(UPPER_THREAD_SLOT);
 #[cfg(feature = "hw_target")]
 const UPPER_THREAD_CARVE: RoundTrip = retype(
     "untyped-retype-upper-thread",
-    UNTYPED_CAP,
+    UPPER_UNTYPED_CAP,
     [TCB_TYPE, CNODE_CAP, UPPER_THREAD_SLOT],
     ROOT_IPC_BUFFER,
 );
@@ -19472,8 +19477,8 @@ const BOUND_SIGNAL_TEARDOWN: [RoundTrip; 6] = [
 ///   declassified signal's delivery can never reach a thread of another
 ///   label.
 /// - the image's scheduling context bound to the upper notification, and to a
-///   thread carved for the upper domain (see the upper-domain untyped row in
-///   `docs/REGISTERED_DEBT.md`), each refused `flowDenied` before any write
+///   thread carved from the untrusted-domain untyped, at an upper id, each
+///   refused `flowDenied` before any write
 ///   (WS-SX SX9.3): a context binds only to a holder of its own label.
 ///
 /// The three deliveries and the three refusals are measured; the setup, the
@@ -23289,13 +23294,14 @@ fn reply_recv_receive_cap_after_reply() -> bool {
             return false;
         }
     }
-    // The flow gate: an endpoint carved in the upper domain, so the receive's
-    // flow from it to the boot-domain partner is refused.  The reply answers
-    // the root task first; the refused receive delivers no fault, and the
-    // root task, answered, deletes the endpoint.
+    // The flow gate: an endpoint carved from the untrusted-domain untyped, so
+    // in the upper domain, and the receive's flow from it to the boot-domain
+    // partner is refused.  The reply answers the root task first; the refused
+    // receive delivers no fault, and the root task, answered, deletes the
+    // endpoint.
     let carve_upper = retype(
         "untyped-retype-reply-recv-after-reply-upper-endpoint",
-        UNTYPED_CAP,
+        UPPER_UNTYPED_CAP,
         [ENDPOINT_TYPE, CNODE_CAP, RECEIVE_NO_RIGHT_SLOT],
         FRAME_VADDR,
     );

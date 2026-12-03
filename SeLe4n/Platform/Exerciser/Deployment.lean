@@ -67,21 +67,27 @@ its scenarios need, and in nothing else.
 | root task CNode (64 slots, 58-bit guard) | `3` |
 | root task VSpace (ASID 1, pool page 0) | `4` |
 | interrupt notification | `5` |
-| root task untyped: the first extension's untyped part (`untypedExtentsOf`) | `6` |
+| root task untyped: the boot domain's part of the first extension's untyped part (`lowerLabelPartOf`, `untypedExtentsOf`) | `6` |
 | partner TCB (`.Inactive` until resumed) | `7` |
 | endpoint | `8` |
 | reply object | `9` |
 | scheduling context (unconfigured, unbound) | `10` |
 | the root task's IPC buffer frame and the three tables that reach it, which the boot builds (`rootServer`) | `11` to `14` |
-| one untyped per further extension (boards past their first gigabyte) | `0x4_0000`, … |
-
-The root server's four pages lie directly below the last extension's region
-map (`Platform.rootServerReservationOf`), and that extension's untyped stops
-below them (`Platform.untypedExtentsOf`), so on a board whose boot maps one
-extension the root task's untyped ends where the reservation begins.
+| one untyped per further extension (boards past their first gigabyte) | `0x7000`, … |
 | untrusted initial TCB (the upper witness, pinned to core 1) | `0x10_0000` |
 | its CNode | `0x10_0001` |
 | its VSpace (ASID 2, pool page 1) | `0x10_0002` |
+| the root task's untrusted-domain untyped: the rest of the first extension's untyped part (`upperLabelPartOf`) | `0x10_0003` |
+
+Every untyped's id lies in its domain's id range and its region in its
+domain's memory (`Boot.bootUntypedsLabelled`, WS-SX SX53.1): a retype from the
+root task's untyped draws boot-domain ids and carves boot-domain memory, and
+one from the untrusted-domain untyped draws untrusted-domain ids and carves
+that domain's memory.  The root server's four pages lie directly below the
+last extension's region map (`Platform.rootServerReservationOf`), and that
+extension's untyped part stops below them (`Platform.untypedExtentsOf`), so on
+a board whose boot maps one extension the untrusted-domain untyped ends where
+the reservation begins.
 
 **Not in the shipped images.**  These modules are their own library
 (`SeLe4nExerciser` in `lakefile.toml`, rooted at `SeLe4n.Platform.Exerciser`),
@@ -200,15 +206,19 @@ def schedContextId : SeLe4n.ObjId := ⟨10⟩
 /-- **WS-SX SX5.1**: the first of the root server's four object ids — its IPC
     buffer frame's, then the three tables' — the first above the boot objects. -/
 def rootServerFirstObjId : SeLe4n.ObjId := ⟨11⟩
-/-- The first id of the untypeds over a board's further extensions: in the boot
-    domain, below every id the exerciser carves there. -/
-def extraUntypedIdBase : Nat := 0x4_0000
+/-- The first id of the untypeds over a board's further extensions: the top of
+    the boot domain's id range (`confinedObjIdRanges`), so each is a
+    boot-domain untyped (WS-SX SX53.1). -/
+def extraUntypedIdBase : Nat := 0x7000
 /-- The untrusted domain's initial TCB — the upper separation witness. -/
 def untrustedTcbId : SeLe4n.ObjId := ⟨upperDomainBase⟩
 /-- Its CNode. -/
 def untrustedCNodeId : SeLe4n.ObjId := ⟨upperDomainBase + 1⟩
 /-- Its VSpace. -/
 def untrustedVSpaceId : SeLe4n.ObjId := ⟨upperDomainBase + 2⟩
+/-- **WS-SX SX53.1 (D87)**: the root task's untyped over the untrusted
+    domain's memory, at an id of that domain's range. -/
+def upperUntypedId : SeLe4n.ObjId := ⟨upperDomainBase + 3⟩
 
 /-- The core the untrusted thread is pinned to — core 1, so the two domains'
     threads start on two cores. -/
@@ -254,8 +264,14 @@ def auditSlot : SeLe4n.Slot := SeLe4n.Slot.ofNat 10
 def rootServerFrameSlot : Nat := 32
 
 /-- The first root CNode slot of the further extensions' untypeds: the top
-    three, above every slot a scenario names. -/
+    three but one, above every slot a scenario names. -/
 def extraUntypedSlotBase : Nat := 61
+
+/-- **WS-SX SX53.1 (D87)**: the root CNode slot of the root task's
+    untrusted-domain untyped: the top one, past the retype windows' slots
+    (37 to 62).  `rust/sele4n-hal/src/smp_exercisers.rs` names it
+    `UPPER_UNTYPED_SLOT`. -/
+def upperUntypedSlot : Nat := 63
 
 /-- **The root task's IPC buffer address**: the first page of the 512 GiB
     window under level-0 index 2 of its address space, a window no exerciser
@@ -272,7 +288,8 @@ def rootIpcBufferVAddr : Nat := 2 <<< 39
     interrupt control, the service registry (`serviceRegistrySlot`), each
     core's scheduling control, the audit trail's
     capability with read and write (`Capability.auditTrailManage`), and one
-    per further extension's untyped (`extraUntypeds`, `count` of them).  The
+    per further extension's untyped (`extraUntypeds`, `count` of them), and
+    (WS-SX SX53.1) the untrusted domain's untyped (`upperUntypedSlot`).  The
     boot adds the root server's four (`rootServerFrameSlot`). -/
 def rootTaskCNodeSlots (count : Nat) : List (SeLe4n.Slot × Capability) :=
   [ (SeLe4n.Slot.ofNat 1, rpi5InitialCap rootTaskTcbId [.read, .write, .grant, .grantReply])
@@ -286,7 +303,9 @@ def rootTaskCNodeSlots (count : Nat) : List (SeLe4n.Slot × Capability) :=
   , (SeLe4n.Slot.ofNat 8, rpi5InitialCap replyId [.read, .write, .grant])
   , (SeLe4n.Slot.ofNat 0, rpi5InitialCap schedContextId [.read, .write])
   , (SeLe4n.Slot.ofNat irqControlSlot, Capability.irqControl)
-  , (SeLe4n.Slot.ofNat serviceRegistrySlot, Capability.serviceRegistry) ] ++
+  , (SeLe4n.Slot.ofNat serviceRegistrySlot, Capability.serviceRegistry)
+  , (SeLe4n.Slot.ofNat upperUntypedSlot,
+      rpi5InitialCap upperUntypedId [.read, .write, .retype]) ] ++
   schedControlBootSlots schedControlSlotBase ++
   [ (auditSlot, Capability.auditTrailManage) ] ++
   (List.range count).map fun i =>
@@ -318,12 +337,19 @@ def initialVSpace (tablePage : Nat → SeLe4n.PAddr) (asid : SeLe4n.ASID) (page 
   { asid := asid, mappings := SeLe4n.Kernel.RobinHood.RHTable.empty 16
     tableBase := some (tablePage page) }
 
-/-- The root task's untyped: the first extension's untyped part
-    (`untypedExtentsOf`: below the region map's reservation, and below the root
-    server's when the first extension is the last). -/
+/-- The root task's untyped: the boot domain's part (`lowerLabelPartOf`) of the
+    first extension's untyped part (`untypedExtentsOf`: below the region map's
+    reservation, and below the root server's when the first extension is the
+    last). -/
 def rootTaskUntyped (extensions : List (Nat × Nat)) : UntypedObject :=
-  rpi5InitialUntyped ((untypedExtentsOf extensions).headD (0, 0)).1
-    ((untypedExtentsOf extensions).headD (0, 0)).2
+  rpi5InitialUntyped (lowerLabelPartOf ((untypedExtentsOf extensions).headD (0, 0))).1
+    (lowerLabelPartOf ((untypedExtentsOf extensions).headD (0, 0))).2
+
+/-- **WS-SX SX53.1 (D87)**: the root task's untrusted-domain untyped: the rest
+    of the first extension's untyped part (`upperLabelPartOf`). -/
+def upperUntyped (extensions : List (Nat × Nat)) : UntypedObject :=
+  rpi5InitialUntyped (upperLabelPartOf ((untypedExtentsOf extensions).headD (0, 0))).1
+    (upperLabelPartOf ((untypedExtentsOf extensions).headD (0, 0))).2
 
 /-- One untyped per further extension, each over its untyped part
     (`untypedExtentsOf`), the `i`-th at id `extraUntypedIdBase + i`. -/
@@ -413,27 +439,56 @@ def initialObjects (tablePage : Nat → SeLe4n.PAddr) (extensions : List (Nat ×
   , schedContextEntry schedContextId
   , tcbEntry untrustedTcbId untrustedThread
   , cnodeEntry untrustedCNodeId untrustedCNode
-  , vspaceEntry tablePage untrustedVSpaceId (SeLe4n.ASID.ofNat 2) 1 ] ++
+  , vspaceEntry tablePage untrustedVSpaceId (SeLe4n.ASID.ofNat 2) 1
+  , untypedEntry upperUntypedId (upperUntyped extensions) ] ++
   (extraUntypeds extensions).map fun u => untypedEntry u.1 u.2
 
-/-- On a board whose boot maps one extension, the root task's untyped runs from
-    the extension's base to the root server's reservation, which ends at the
-    region map's base: the exerciser hands the root task the memory the
+/-- On a board whose boot maps one extension, the root task's two untypeds run
+    from the extension's base to the root server's reservation, which ends at
+    the region map's base — the boot domain's first, the untrusted domain's
+    from where it ends: the exerciser hands the root task the memory the
     shipped deployment does, and none of the reservation's or the map's
     pages. -/
 theorem rootTaskUntyped_below_rootServer (e : Nat × Nat)
     (h : rootServerReserveBytes ≤ untypedSizeOf e.2) :
     (rootTaskUntyped [e]).regionBase.toNat = e.1 ∧
     (rootTaskUntyped [e]).regionBase.toNat + (rootTaskUntyped [e]).regionSize =
+      (upperUntyped [e]).regionBase.toNat ∧
+    (upperUntyped [e]).regionBase.toNat + (upperUntyped [e]).regionSize =
       rootServerBaseOf e ∧
     rootServerBaseOf e + rootServerReserveBytes = regionMapBaseOf e := by
+  obtain ⟨b, s⟩ := e
   have hBase (b s : Nat) : (rpi5InitialUntyped b s).regionBase.toNat = b := rfl
   have hSize (b s : Nat) : (rpi5InitialUntyped b s).regionSize = s := rfl
-  unfold rootTaskUntyped
-  simp only [untypedExtentsOf, List.isEmpty_nil, if_true, List.headD_cons,
-    untypedExtentBelowRootServerOf, hBase, hSize]
-  unfold rootServerBaseOf regionMapBaseOf untypedSizeOf at *
-  refine ⟨trivial, ?_, ?_⟩ <;> omega
+  have hU : (untypedExtentsOf [(b, s)]).headD (0, 0) = untypedExtentBelowRootServerOf (b, s) := by
+    simp only [untypedExtentsOf, List.isEmpty_nil, if_true, List.headD_cons]
+  obtain ⟨t1, -, t3, t4⟩ := labelParts_tile (untypedExtentBelowRootServerOf (b, s))
+  unfold rootTaskUntyped upperUntyped
+  rw [hU]
+  simp only [hBase, hSize]
+  -- Each fact is stated over the extension's two fields: the kernel compares
+  -- `(b, s).1` with `e.1` through `e`'s eta expansion, which would evaluate
+  -- the reservation's subtraction.
+  have hB1 : (untypedExtentBelowRootServerOf (b, s)).1 = b := rfl
+  have hS : (untypedExtentBelowRootServerOf (b, s)).2 = untypedSizeOf s - rootServerReserveBytes :=
+    rfl
+  have hR : rootServerBaseOf (b, s) = b + untypedSizeOf s - rootServerReserveBytes := rfl
+  have hM : regionMapBaseOf (b, s) = b + untypedSizeOf s := rfl
+  have hB2 : b + (untypedExtentBelowRootServerOf (b, s)).2 = rootServerBaseOf (b, s) := by
+    rw [hS, hR]
+    generalize untypedSizeOf s = u at *
+    generalize rootServerReserveBytes = r at *
+    omega
+  have hRM : rootServerBaseOf (b, s) + rootServerReserveBytes = regionMapBaseOf (b, s) := by
+    rw [hR, hM]
+    generalize untypedSizeOf s = u at *
+    generalize rootServerReserveBytes = r at *
+    omega
+  clear hS hR hM
+  generalize lowerLabelPartOf (untypedExtentBelowRootServerOf (b, s)) = lo at *
+  generalize upperLabelPartOf (untypedExtentBelowRootServerOf (b, s)) = up at *
+  generalize untypedExtentBelowRootServerOf (b, s) = u at *
+  refine ⟨by omega, by omega, by omega, hRM⟩
 
 /-- The root task's IPC buffer is page aligned, canonical, and under a level-0
     entry of its own: not the scenarios' window (level-0 index 1). -/

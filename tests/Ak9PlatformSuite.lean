@@ -1861,19 +1861,25 @@ def realFirmwareAccountBindsTheReportedRam : IO Unit := do
         (decide (classifyAddress (PAddr.ofNat 0x7ffff) (boundMapOf config) ≠ .ram) &&
           decide (classifyAddress (PAddr.ofNat 0x80000) (boundMapOf config) = .ram))
       let untypeds : List (Nat × Nat) :=
-        (List.range 3).filterMap fun i =>
-          match ist.state.objects[rpi5RootTaskUntypedId i]? with
+        ((List.range 3).map rpi5RootTaskUntypedId ++ [rpi5UpperUntypedId]).filterMap fun (id : SeLe4n.ObjId) =>
+          match (ist.state.objects[id]? : Option KernelObject) with
           | some (.untyped ut) => some (ut.regionBase.toNat, ut.regionSize)
           | _ => none
       -- Each region's top pages hold its region map (`regionMapBaseOf`), so
-      -- each untyped stops where its map begins — and the last region's
-      -- untyped stops four pages lower still, below the root server's
-      -- reservation (`untypedExtentsOf`, `rootServerBaseOf`).
+      -- each untyped part stops where its map begins — and the last region's
+      -- stops four pages lower still, below the root server's reservation
+      -- (`untypedExtentsOf`, `rootServerBaseOf`).  WS-SX SX53.1: the first
+      -- part is split between the two domains at a 2 MiB boundary, the boot
+      -- domain's untyped below the untrusted domain's (`labelledExtentsOf`).
       let reported : List (Nat × Nat) :=
         [(0x10000000, 0x3fc00000 - 0x10000000), (0x40000000, 0x200000000 - 0x40000000)]
       expect "BP7.10 the root task owns exactly the reported RAM outside the kernel's extent, the root server and the region maps"
-        (decide (untypeds = SeLe4n.Platform.untypedExtentsOf reported) &&
-          decide (untypeds = [(0x10000000, 0x2fa82000), (0x40000000, 0x1bf202000)]) &&
+        (decide (untypeds = SeLe4n.Platform.labelledExtentsOf
+            (SeLe4n.Platform.untypedExtentsOf reported)) &&
+          decide (SeLe4n.Platform.untypedExtentsOf reported =
+            [(0x10000000, 0x2fa82000), (0x40000000, 0x1bf202000)]) &&
+          decide (untypeds =
+            [(0x10000000, 0x17c00000), (0x40000000, 0x1bf202000), (0x27c00000, 0x17e82000)]) &&
           decide (reported.map SeLe4n.Platform.regionMapBaseOf = [0x3fa82000, 0x1ff206000]) &&
           decide ((reported.getLast?.map SeLe4n.Platform.rootServerBaseOf) = some 0x1ff202000))
 
@@ -1907,12 +1913,14 @@ def kernelEntry_boots_the_deployment_on_every_variant : IO Unit := do
         expect s!"BP4.4 the {name} board installs both separation witnesses"
           (declaredWitnessesInstalled ist.state (PlatformBinding.labeling (platform := RPi5Platform)))
         -- WS-BP BP4.7, BP7.10: the RAM the boot maps outside the kernel's
-        -- extent is the RAM the root task owns — one installed untyped per
-        -- extension of the bound variant, over exactly that extension below
-        -- its region map (`untypedExtentsOf`: ending at `regionMapBaseOf`,
-        -- or, on the last extension, at the root server's reservation
-        -- `rootServerBaseOf` directly below it), named by the root CNode at
-        -- slot `5 + i`, and no untyped id past the last.
+        -- extent is the RAM the root task owns — one installed boot-domain
+        -- untyped per extension of the bound variant, from that extension's
+        -- base and inside its part below its region map (`untypedExtentsOf`:
+        -- ending at `regionMapBaseOf`, or, on the last extension, at the root
+        -- server's reservation `rootServerBaseOf` directly below it), named by
+        -- the root CNode at slot `5 + i`, and no untyped id past the last;
+        -- WS-SX SX53.1: the first extension's part split with the untrusted
+        -- domain's untyped, which covers the rest of it.
         let exts := rpi5BootRamExtensions (rpi5VariantFor config.machineConfig)
         expect s!"BP4.7 the {name} board has {ramUntypedCount gib} RAM untyped(s) outside the kernel's extent"
           (decide (exts.length = ramUntypedCount gib))
@@ -1920,14 +1928,17 @@ def kernelEntry_boots_the_deployment_on_every_variant : IO Unit := do
           match ist.state.objects[rpi5RootTaskCNodeId]? with
           | some (.cnode cn) => cn.occupiedSlots
           | _ => []
-        for ((e, u), i) in (exts.zip (SeLe4n.Platform.untypedExtentsOf exts)).zipIdx do
+        let us := SeLe4n.Platform.untypedExtentsOf exts
+        for ((e, l), i) in (exts.zip (SeLe4n.Platform.lowerLabelExtentsOf us)).zipIdx do
           let top := if i + 1 = exts.length then SeLe4n.Platform.rootServerBaseOf e
             else SeLe4n.Platform.regionMapBaseOf e
           let installed := match ist.state.objects[rpi5RootTaskUntypedId i]? with
             | some (.untyped ut) =>
                 decide (ut.regionBase.toNat = e.1) &&
-                  decide (ut.regionSize = u.2) &&
-                  decide (ut.regionBase.toNat + ut.regionSize = top) &&
+                  decide (ut.regionSize = l.2) &&
+                  decide (0 < ut.regionSize) &&
+                  decide (ut.regionBase.toNat + ut.regionSize ≤ top) &&
+                  decide (0 < i → ut.regionBase.toNat + ut.regionSize = top) &&
                   SeLe4n.Platform.regionMapFits e && !ut.isDevice
             | _ => false
           expect s!"BP4.7 the {name} board installs untyped {i} over its extension {i} below its region map" installed
@@ -1938,6 +1949,24 @@ def kernelEntry_boots_the_deployment_on_every_variant : IO Unit := do
                 cap.rights.mem .retype)
         expect s!"BP4.7 the {name} board installs no RAM untyped past the last extension"
           (ist.state.objects[rpi5RootTaskUntypedId exts.length]?).isNone
+        let firstTop := match exts with
+          | [e] => SeLe4n.Platform.rootServerBaseOf e
+          | e :: _ => SeLe4n.Platform.regionMapBaseOf e
+          | [] => 0
+        let upperInstalled :=
+          match ist.state.objects[rpi5UpperUntypedId]?, (SeLe4n.Platform.lowerLabelExtentsOf us).head? with
+          | some (.untyped ut), some l =>
+              decide (ut.regionBase.toNat = l.1 + l.2) &&
+                decide (ut.regionBase.toNat + ut.regionSize = firstTop) &&
+                decide (0 < ut.regionSize) && !ut.isDevice
+          | _, _ => false
+        expect s!"SX53.1 the {name} board installs the untrusted domain's untyped over the rest of the first extension"
+          upperInstalled
+        expect s!"SX53.1 the {name} root CNode names the untrusted domain's untyped at slot {rpi5UpperUntypedSlot} with retype"
+          (rootSlots.any fun (sl, cap) =>
+            decide (sl = SeLe4n.Slot.ofNat rpi5UpperUntypedSlot) &&
+              decide (cap.target = .object rpi5UpperUntypedId) &&
+              cap.rights.mem .retype)
   expect "BP4.4 NEGATIVE: a board short of the first-gigabyte floor boots nothing"
     (kernelEntryBoot? (boardDtb 0x10000000)).isNone
   expect "BP4.4 NEGATIVE: an empty blob — what the HAL hands over for an unreadable pointer — boots nothing"
@@ -2770,17 +2799,23 @@ def qemuVirt_deployment_boots : IO Unit := do
       | .error (.guardMismatch 64 _ _) => pure ()
       | other => throw <| IO.userError s!"the root CNode resolves 4 past its guard: {reprStr other}"
       IO.println "  PASS: the root task's capability addresses carry the root CNode's guard bit"
-  unless [(qemuVirtRootTaskUntyped.regionBase.toNat, qemuVirtRootTaskUntyped.regionSize)]
-      == SeLe4n.Platform.untypedExtentsOf qemuVirtBootRamExtensions do
-    throw <| IO.userError "the root task's untyped is not the RAM the boot maps below the root server"
-  IO.println "  PASS: the root task's untyped is the RAM the boot maps below the root server"
+  -- WS-SX SX53.1: the two domains' untypeds, the boot domain's then the
+  -- untrusted domain's, tile the RAM the boot maps below the root server.
+  unless [(qemuVirtRootTaskUntyped.regionBase.toNat, qemuVirtRootTaskUntyped.regionSize),
+      (qemuVirtUpperUntyped.regionBase.toNat, qemuVirtUpperUntyped.regionSize)]
+      == SeLe4n.Platform.labelledExtentsOf
+        (SeLe4n.Platform.untypedExtentsOf qemuVirtBootRamExtensions) &&
+      qemuVirtRootTaskUntyped.regionBase.toNat + qemuVirtRootTaskUntyped.regionSize
+        == qemuVirtUpperUntyped.regionBase.toNat do
+    throw <| IO.userError "the root task's untypeds are not the RAM the boot maps below the root server"
+  IO.println "  PASS: the root task's two untypeds are the RAM the boot maps below the root server"
   -- WS-UC UC5, WS-SX SX5.1: the root server's four pages and then the region
-  -- map's reservation are the rest of the extension, and the untyped meets
+  -- map's reservation are the rest of the extension, and the untypeds meet
   -- neither.
   for e in qemuVirtBootRamExtensions do
     let mapBase := SeLe4n.Platform.regionMapBaseOf e
     let rsBase := SeLe4n.Platform.rootServerBaseOf e
-    let untypedEnd := qemuVirtRootTaskUntyped.regionBase.toNat + qemuVirtRootTaskUntyped.regionSize
+    let untypedEnd := qemuVirtUpperUntyped.regionBase.toNat + qemuVirtUpperUntyped.regionSize
     unless SeLe4n.Platform.regionMapFits e && SeLe4n.Platform.rootServerFits e &&
         untypedEnd == rsBase && rsBase + SeLe4n.Platform.rootServerReserveBytes == mapBase &&
         mapBase + SeLe4n.Platform.regionMapReserveBytes e.2 == e.1 + e.2 do
@@ -2871,6 +2906,60 @@ def root_server_builds_the_ipc_buffer_at_boot : IO Unit := do
     (after.objects.size == before.objects.size && (after.getTcb? ⟨2⟩).isNone == (before.getTcb? ⟨2⟩).isNone)
   IO.println "the boot builds the root task's IPC buffer on every deployment: PASS"
 
+/-- **WS-SX SX53.1 (D87): every deployment's boot untypeds are labelled.**  On
+`virt`, the `virt` exerciser and every RPi5 variant the id ranges are placed
+(`objIdRangesPlaced`) and every boot untyped's id lies in its domain's range
+and its region in its domain's memory (`bootUntypedsLabelled`).  NEGATIVE, each
+relation broken with every token kept: the two domains' memory swapped (each
+untyped now lies in the other domain's), the lower domain's memory widened
+over the upper's (the domains' memory meets), a range added on the upper
+range's first id (two ranges meet), and
+the lower range shifted off the root task's TCB (a boot object outside every
+range) — each refused by its conjunct. -/
+def boot_untypeds_are_labelled : IO Unit := do
+  let deployments : List (String × List SeLe4n.Kernel.Concurrency.CoreId × PlatformConfig) :=
+    [ ("virt", PlatformBinding.declaredCores (platform := SeLe4n.Platform.QemuVirt.QemuVirtPlatform),
+        SeLe4n.Platform.QemuVirt.qemuVirtBoundPlatformConfig)
+    , ("the exerciser",
+        PlatformBinding.declaredCores (platform := SeLe4n.Platform.QemuVirt.QemuVirtExerciserPlatform),
+        SeLe4n.Platform.QemuVirt.qemuVirtExerciserBoundPlatformConfig) ]
+    ++ rpi5Variants.map fun v =>
+      (s!"RPi5 {v.ramSize}", PlatformBinding.declaredCores (platform := RPi5Platform),
+        rpi5BoundPlatformConfigAt v)
+  let refusedBy (cores : List SeLe4n.Kernel.Concurrency.CoreId) (c : PlatformConfig)
+      (err : String) : Bool :=
+    match bootFromPlatformCheckedStartedFor cores c with
+    | .error e => e == err
+    | .ok _ => false
+  for (name, cores, config) in deployments do
+    expect s!"SX53.1 {name}: the id ranges are placed" (objIdRangesPlaced config)
+    expect s!"SX53.1 {name}: two domains' memory, and every boot untyped labelled"
+      (decide (config.memoryPartitions.length = 2) && bootUntypedsLabelled config)
+    let swapped := { config with memoryPartitions := config.memoryPartitions.reverse }
+    expect s!"SX53.1 NEGATIVE {name}: the domains' memory swapped is refused by bootUntypedsLabelled"
+      (refusedBy cores swapped bootUntypedLabelBootError)
+    let meeting := { config with
+      memoryPartitions := match config.memoryPartitions with
+        | [lo, up] => [lo ++ up, up]
+        | ps => ps }
+    expect s!"SX53.1 NEGATIVE {name}: the domains' memory meeting is refused by bootUntypedsLabelled"
+      (refusedBy cores meeting bootUntypedLabelBootError)
+    -- a third range on the upper range's first id: every boot object is
+    -- still in a range and no range holds a reserved id, so only the meeting
+    -- is wrong
+    let rangesMeet := { config with
+      objIdRanges := config.objIdRanges ++
+        (config.objIdRanges.getLast?.map fun r => (r.1, 1)).toList }
+    expect s!"SX53.1 NEGATIVE {name}: two id ranges meeting are refused by objIdRangesPlaced"
+      (refusedBy cores rangesMeet objIdRangePlacementBootError)
+    let shifted := { config with
+      objIdRanges := match config.objIdRanges with
+        | lo :: rest => (lo.1 + 1, lo.2) :: rest
+        | rs => rs }
+    expect s!"SX53.1 NEGATIVE {name}: a boot object outside every range is refused by objIdRangesPlaced"
+      (refusedBy cores shifted objIdRangePlacementBootError)
+  IO.println "every deployment's boot untypeds are labelled: PASS"
+
 end SeLe4n.Testing.Ak9PlatformSuite
 
 open SeLe4n.Testing.Ak9PlatformSuite in
@@ -2878,6 +2967,7 @@ def main : IO Unit := do
   IO.println "=== AK9 Platform Regression Suite ==="
   ak9a_01_mmioRead32_rejects_unaligned
   root_server_builds_the_ipc_buffer_at_boot
+  boot_untypeds_are_labelled
   ak9a_02_mmioRead64_rejects_unaligned
   ak9a_03_mmioRead32_rejects_ram
   ak9a_04_mmioRead32_accepts_gic

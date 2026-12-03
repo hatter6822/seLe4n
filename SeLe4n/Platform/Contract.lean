@@ -148,6 +148,12 @@ class PlatformBinding (platform : Type) where
       label's quota of objects.  Empty by default: a binding without ranges
       admits no retype. -/
   objIdRanges : List (Nat × Nat) := []
+  /-- **WS-SX SX53.1 (D87)**: the memory of each label on a board account, by
+      the index of its id range (`PlatformConfig.memoryPartitions`, which
+      `bindPlatformConfig` sets from this): the extents its boot untypeds may
+      cover.  A function of the account because the RAM is the board's.  Empty
+      by default. -/
+  memoryPartitionsFor : SeLe4n.MachineConfig → List (List (Nat × Nat)) := fun _ => []
   /-- **WS-SM SM0.G**: number of cores the platform exposes.
 
       Multi-core (SMP) coordination in WS-SM SM1..SM10

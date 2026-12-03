@@ -200,7 +200,7 @@ SeLe4n.Platform.QemuVirt.qemuVirtExerciser_validatedAuditMonitorClearance	a clos
 SeLe4n.Platform.QemuVirt.qemuVirtMmioRegions_in_deviceWindow	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.QemuVirt.qemuVirtMmioRegions_pairwiseDisjoint	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.QemuVirt.qemuVirtRequiredMmioWindows_regions_eq	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Platform.QemuVirt.qemuVirtRootTaskUntyped_region	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Platform.QemuVirt.qemuVirtUntypeds_regions	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.QemuVirt.qemuVirtUpperDomainBase_clears_boot	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.bcm2712DefaultConfig_mem_rpi5Variants	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.RPi5.mmioRegionsPairwiseDisjoint_holds	a closed statement over concrete definitions: elaborating it is a build-time check
