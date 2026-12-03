@@ -422,7 +422,7 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runUntypedMemoryTrace
     subsystem: Lifecycle
-    description: "untyped watermark after retype: 64"
+    description: "untyped free index after retype: 16"
   UMT-004:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runUntypedMemoryTrace
@@ -432,7 +432,7 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runUntypedMemoryTrace
     subsystem: Lifecycle
-    description: "untyped watermark after second retype: 1088"
+    description: "untyped free index after second retype: 32"
   UMT-009:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runUntypedMemoryTrace
@@ -557,7 +557,7 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSyscallDispatchTrace
     subsystem: Lifecycle
-    description: "lifecycle retype via decoded regs new type: notification"
+    description: "untyped carve via decoded regs new type: some (SeLe4n.Model.KernelObjectType.not"
   KSD-005:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSyscallDispatchTrace

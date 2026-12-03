@@ -4055,6 +4055,12 @@ run_check "INVARIANT" rg -n -U '          \(fun _ rootId =>\n([ \t]*(--[^\n]*)?\
 run_check "INVARIANT" rg -n '^theorem pageTableMap_of_pastUserTopAt($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
 # WS-SX SX53.1 (D82): the retype names no object id; seL4's six words.
 run_negative_check "INVARIANT" rg -n 'childId|child_id' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean rust/sele4n-abi/src/args/lifecycle.rs rust/sele4n-sys/src/lifecycle.rs
+# WS-SX SX53.1 part 8: the main trace names no object id for a carve either;
+# every carve runs the retype's own transition, the id drawn from the trace's
+# id range, and none the single-object primitive that takes a caller's id.
+run_check "INVARIANT" rg -n -U '^private def carveOne[^\n]*\n[^\n]*\n  match SeLe4n\.Kernel\.untypedRetypeWindow src dst req 1 st with$' SeLe4n/Testing/MainTraceHarness.lean
+run_check "INVARIANT" rg -n '^  \{ st with idPools := SeLe4n\.Platform\.Boot\.bootIdPools \[\(0, 64\)\] st \}$' SeLe4n/Testing/MainTraceHarness.lean
+run_negative_check "INVARIANT" rg -n 'untypedRetypeObject' SeLe4n/Testing/MainTraceHarness.lean
 # WS-SX SX6.3 (D9): the destination is seL4's — the root is extra capability
 # 0, the CNode the root itself at depth 0 or the slot its index and depth name,
 # and the window is held to seL4's three range checks, in seL4's order.
