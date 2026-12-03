@@ -1792,8 +1792,10 @@ for driver in drivers:
         # names its object id and its capability's slot; the first delete of
         # that slot after it, with no other carve into the slot between, is
         # its delete; and the steady-state run of the same carve succeeded at
-        # the same id afterwards, which a store still holding the object would
-        # have refused, so the delete retired it.
+        # the same id afterwards.  The kernel draws a carve's id from its
+        # range's free ids and only a retire returns one (WS-SX SX53.1), and
+        # the id each carve logs is read back from the capability it made, so
+        # the same id drawn again is the id the delete's retire returned.
         kinds = []
         derived = os.environ.get("RETYPE_OBJECT_KINDS", "")
         if os.environ.get("RETYPE_OBJECT_KINDS_STATUS", "1") != "0":

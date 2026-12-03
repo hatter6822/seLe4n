@@ -1363,6 +1363,53 @@ fn lean_stats_component(core: usize, selector: u64) -> u64 {
     }
 }
 
+/// The word [`lean_retyped_object_id_word`] answers when it reads nothing:
+/// the Lean seam's `retypedObjectIdRefused`, or a core whose runtime is not
+/// ready.
+#[cfg(feature = "hw_target")]
+const RETYPED_OBJECT_ID_REFUSED: u64 = u64::MAX;
+
+/// WS-SX SX53.1 (D87): the id the kernel gave the object a retype carved
+/// into slot `offset` of the destination its caller on this core names
+/// (`untyped` the invoked capability's address, `root` the destination root's),
+/// read through the Lean seam — `retypedObjectIdExport` on the booted machine —
+/// or [`RETYPED_OBJECT_ID_REFUSED`].  The kernel draws the id itself, so the
+/// caller cannot name it; the heap exerciser logs it so the host-side gate
+/// relates each carve to the id its retire returns.  Behind the readiness gate
+/// and the kernel-entry bracket as [`lean_stats_component`] is, for the same
+/// reasons.
+#[cfg(feature = "hw_target")]
+fn lean_retyped_object_id_word(untyped: u64, root: u64, offset: u64) -> u64 {
+    let core_id = crate::per_cpu::current_core_id_from_tpidr();
+    if crate::lean_ready::lean_ready(core_id as usize) {
+        extern "C" {
+            /// # Safety
+            ///
+            /// Sound only on a core whose Lean runtime is initialised —
+            /// `lean_ready(current_core_id_from_tpidr())` must have returned
+            /// `true` on *this* PE, which the enclosing branch has just
+            /// checked.  It reads the kernel state through the Lean state
+            /// holder and commits nothing.
+            fn lean_retyped_object_id(core_id: u64, untyped: u64, root: u64, offset: u64) -> u64;
+        }
+        let saved_daif = crate::interrupts::disable_interrupts();
+        let word = crate::kernel_entry::with_kernel_entry(core_id as usize, || {
+            // SAFETY: `lean_retyped_object_id` is the C-callable wrapper the
+            // Lean compiler emits for `FFI.retypedObjectIdExport`: four `u64`
+            // in, a `u64` out (a `BaseIO UInt64` crosses as `uint64_t`),
+            // reading the kernel state and writing none of it; this core's
+            // Lean runtime is initialised — the `lean_ready` gate just checked
+            // — and no other core runs Lean while this one holds the
+            // kernel-entry lock.
+            unsafe { lean_retyped_object_id(core_id, untyped, root, offset) }
+        });
+        crate::interrupts::restore_interrupts(saved_daif);
+        word
+    } else {
+        RETYPED_OBJECT_ID_REFUSED
+    }
+}
+
 /// WS-BP BP8.5: read every core's counters through the Lean seam on the booted
 /// machine and hold them to what the counters were declared for.  `Some(pass)`
 /// on an image that links the kernel.
@@ -26655,15 +26702,25 @@ fn heap_allocations_round_trip_at(
             // and size bits as the type and size words gave them, and their
             // count (the second overflow word): the host-side gate holds the
             // reading to that many of the object's own cells.  It names the
-            // first object's id (the third overflow word) and the slot its
-            // capability went to (the root, extra capability 0, and the
+            // first object's id — the one the kernel drew, read back through
+            // the capability now in the window's first slot
+            // ([`lean_retyped_object_id_word`], WS-SX SX53.1) — and the slot
+            // its capability went to (the root, extra capability 0, and the
             // window's offset, the first overflow word), and a delete that
             // succeeded names the slot it emptied, so the gate can relate each
-            // carved kind to the delete of its capability (WS-UC UC1).
-            if let (UNTYPED_RETYPE, Some((_, [offset, count, child])), Some((_, [root, _, _], _))) =
+            // carved kind to the delete of its capability and the id its
+            // retire returned (WS-UC UC1).
+            if let (UNTYPED_RETYPE, Some((_, [offset, count, _])), Some((_, [root, _, _], _))) =
                 (trip.syscall, trip.overflow, trip.caps_or_badges)
             {
                 if regs[1] >> 12 < crate::svc_dispatch::ERROR_LABEL_BASE {
+                    let child = lean_retyped_object_id_word(trip.cptr, root, offset);
+                    if child == RETYPED_OBJECT_ID_REFUSED {
+                        crate::kprintln!(
+                            "[smp-test] FAIL: heap-allocations-per-syscall: {name}: the carved object's id could not be read"
+                        );
+                        return Some(false);
+                    }
                     crate::kprintln!(
                         "[smp-test] heap-allocations-per-syscall: {name}: core {core}{which}: carved {}/{} x{} at {} into {:#x}/{}",
                         carved_kind(trip.msg[0]),
