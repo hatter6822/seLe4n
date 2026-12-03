@@ -3364,7 +3364,7 @@ theorem tlbInvalidateAsidBroadcast_eq_with (st : SystemState) (asid : SeLe4n.ASI
 /-- The broadcast moves none of the bookkeeping ghosts. -/
 theorem tlbInvalidateAsidBroadcast_ghostsKept (st : SystemState) (asid : SeLe4n.ASID) :
     SystemState.ghostsKept (tlbInvalidateAsidBroadcast st asid) st := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> rw [tlbInvalidateAsidBroadcast_eq_with] <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [tlbInvalidateAsidBroadcast_eq_with] <;>
     first | rfl | exact Nat.le_refl _
 
 /-- An entry left on any core's view after the broadcast was there before, of

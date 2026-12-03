@@ -3985,6 +3985,15 @@ run_check "INVARIANT" rg -n '^theorem untypedRetypeWindowWrites_chain($|[ ({:\[\
 run_check "INVARIANT" rg -n '^theorem untypedRetypeWindowCode_eq_ofWords($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeWindowResultCode_eq($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeWindow_admitsEveryCarve($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindowAdmission.lean
+# WS-SX SX53.1 part 2 (D87): the window checks its ids only for the address
+# space; its admission takes the pools' soundness and the tree's shape in place
+# of the self, collision, interrupt-node, idle and sentinel checks.
+run_check "INVARIANT" rg -n -U 'def untypedRetypeWindowRefusalWith[^\n]*(\n([ \t][^\n]*)?)*          else if drawableObjIds st\.idPools untypedId < count then\n            some \.objectStoreCapacityExceeded\n          else\n            match retypeWindowAddressRefusal st untypedId 0 count with$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
+run_negative_check "INVARIANT" rg -n 'retypeWindowIdsRefusal' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean SeLe4n/Kernel/Lifecycle/Operations/RetypeWindowAdmission.lean
+run_check "INVARIANT" rg -n -U '^theorem untypedRetypeWindow_admitsEveryCarve[^\n]*\n[^\n]*\n[^\n]*\n    \(hB : st\.bookkeepingAgrees\) \(hShape : st\.CapTreeShape\)$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindowAdmission.lean
+run_check "INVARIANT" rg -n '^theorem windowObjId_admissible($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindowAdmission.lean
+# Every binding's labeling is constant on each of its id ranges.
+run_check "INVARIANT" rg -n '^  labelingConstant : labelingConstantOnRanges deploymentLabeling objIdRanges := by$' SeLe4n/Platform/Contract.lean
 # WS-SX SX6.3/SX6.6: a retype's object id, an interrupt line, a page table's
 # address and an IPC buffer's address are read on the word (`wordLtNat`), so a
 # word at or above 2^63 builds no heap number; each consumer refuses the read
@@ -10316,11 +10325,17 @@ run_check "INVARIANT" rg -n '^  hLifecycleConsistent := SystemState\.bootEmpty_b
 # The 22nd conjunct bounds the object count: the agreement extends the builder's
 # unbounded one with the index bound, a store of a new key needs room, the carve
 # passed its capacity check, and the boot bundle takes the started boot's bound.
-run_check "INVARIANT" rg -n -U '^structure SystemState\.bookkeepingAgrees \(st : SystemState\) : Prop\n    extends toUnbounded : SystemState\.bookkeepingAgreesUnbounded st where\n  countBounded : st\.objectIndex\.length ≤ maxObjects$' SeLe4n/Model/State.lean
-run_check "INVARIANT" rg -n -U '^theorem storeObject_preserves_bookkeepingAgrees\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n    \(hFit : \(st\.objects\[id\]\?\)\.isSome ∨ st\.objectIndex\.length < maxObjects\)' SeLe4n/Model/State.lean
+run_check "INVARIANT" rg -n -U '^structure SystemState\.bookkeepingAgreesCounted \(st : SystemState\) : Prop\n    extends toUnbounded : SystemState\.bookkeepingAgreesUnbounded st where\n  countBounded : st\.objectIndex\.length ≤ maxObjects$' SeLe4n/Model/State.lean
+run_check "INVARIANT" rg -n -U '^theorem storeObject_preserves_bookkeepingAgreesCounted\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n    \(hFit : \(st\.objects\[id\]\?\)\.isSome ∨ st\.objectIndex\.length < maxObjects\)' SeLe4n/Model/State.lean
+# WS-SX SX53.1 part 2 (D87): the agreement carries the id pools' soundness —
+# every free id held by no object, the ranges disjoint and clear of the
+# sentinel and the interrupt nodes — and a store that keeps it adds no object.
+run_check "INVARIANT" rg -n -U '^structure SystemState\.bookkeepingAgrees \(st : SystemState\) : Prop\n    extends toCounted : SystemState\.bookkeepingAgreesCounted st where\n  poolsFresh : st\.idPoolsFresh\n  poolsPlaced : idPoolsPlaced st\.idPools$' SeLe4n/Model/State.lean
+run_check "INVARIANT" rg -n -U '^def SystemState\.idPoolsFresh \(st : SystemState\) : Prop :=\n  ∀ \(k : Nat\) \(p : ObjIdPool\), st\.idPools\[k\]\? = some p → ∀ x ∈ p\.free\.toList,\n    st\.objects\[x\]\? = none$' SeLe4n/Model/State.lean
+run_check "INVARIANT" rg -n -U '^theorem storeObject_preserves_bookkeepingAgrees\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n    \(hSome : \(st\.objects\[id\]\?\)\.isSome\)' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_capacity_gated($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_objectIndex_length_le($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
-run_check "INVARIANT" rg -n 'hRefill, hYield, ⟨ist\.hLifecycleConsistent, hCount⟩, hNtfnLinks⟩' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n 'hRefill, hYield, ⟨⟨ist\.hLifecycleConsistent, hCount⟩, hFresh, hPlaced⟩, hNtfnLinks⟩' SeLe4n/Platform/Boot.lean
 run_negative_check "INVARIANT" rg -n -U 'theorem proofLayerInvariantBundle\.objects_noResizeDue[^\n]*\n[^\n]*hS' SeLe4n/Kernel/Architecture/Invariant.lean
 # WS-UC UC3: the boot's object and ASID tables are boot-sized, built where the
 # boot calls for them and never as a module constant: the boot builder's empty

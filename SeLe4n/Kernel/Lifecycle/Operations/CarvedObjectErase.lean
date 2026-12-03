@@ -111,7 +111,7 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
     simp [withObjectErased]
   have hT : (withObjectErased st id).lifecycle.objectTypes = st.lifecycle.objectTypes.erase id := by
     simp [withObjectErased]
-  refine ⟨⟨fun k => ?_, ?_, fun k => ?_, fun k => ?_, ?_, ?_, ?_⟩, ?_⟩
+  refine ⟨⟨⟨fun k => ?_, ?_, fun k => ?_, fun k => ?_, ?_, ?_, ?_⟩, ?_⟩, ?_, ?_⟩
   · rw [hI, hObj k, List.mem_filter, h.index k]
     by_cases e : id = k
     · subst e; simp
@@ -137,6 +137,25 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
   · rw [hT]; exact RobinHood.RHTable.erase_preserves_invExtK _ _ h.typesInv
   · exact ⟨by simpa [withObjectErased] using h.presized.objectsBootSized, h.presized.asidBootSized⟩
   · rw [hI]; exact Nat.le_trans (List.length_filter_le _ _) h.countBounded
+  · intro j q hq x hx
+    have hP : (withObjectErased st id).idPools = returnObjId st.idPools id := rfl
+    rw [hP, returnObjId_getElem?] at hq
+    cases hp : st.idPools[j]? with
+    | none => rw [hp] at hq; cases hq
+    | some p =>
+      rw [hp] at hq
+      simp only [Option.map_some, Option.some.injEq] at hq
+      have hOld : x ∈ p.free.toList ∨ x = id := by
+        split at hq
+        · subst hq; exact ObjIdPool.mem_push_free hx
+        · subst hq; exact Or.inl hx
+      rw [hObj x]
+      rcases hOld with hOld | rfl
+      · split
+        · rfl
+        · exact h.poolsFresh j p hp x hOld
+      · simp
+  · exact h.poolsPlaced.of_extent (returnObjId_extent st.idPools id)
 
 /-- WS-UC UC1: `asid` erased from the ASID table, out of line, so the state is
 handed over and the table written in place. -/

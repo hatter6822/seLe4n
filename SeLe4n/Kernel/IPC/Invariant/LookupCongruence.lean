@@ -197,12 +197,14 @@ structure OffSchedulerAgrees (s1 s2 : SystemState) : Prop where
       substitution hide an overwrite. -/
   declassificationRefusals :
     s2.declassificationRefusals = s1.declassificationRefusals
+  /-- WS-SX SX53.1 (D87): the id pools agree. -/
+  idPools : s2.idPools = s1.idPools := by first | rfl | assumption
 
 namespace OffSchedulerAgrees
 
 /-- Reflexivity. -/
 theorem refl (st : SystemState) : OffSchedulerAgrees st st :=
-  ⟨.refl _, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  ⟨.refl _, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- Symmetry. -/
 theorem symm {s1 s2 : SystemState} (h : OffSchedulerAgrees s1 s2) :
@@ -212,7 +214,7 @@ theorem symm {s1 s2 : SystemState} (h : OffSchedulerAgrees s1 s2) :
    h.asidTable.symm, h.interfaceRegistry.symm, h.cdt.symm,
    h.tlb.symm, h.perCoreTlb.symm, h.perCoreICache.symm,
    h.pendingIcacheMaintenance.symm, h.pendingPhysicalWrites.symm, h.declassificationAuditLog.symm,
-   h.declassificationAuditEpoch.symm, h.declassificationRefusals.symm⟩
+   h.declassificationAuditEpoch.symm, h.declassificationRefusals.symm, h.idPools.symm⟩
 
 /-- Transitivity. -/
 theorem trans {s1 s2 s3 : SystemState}
@@ -230,13 +232,14 @@ theorem trans {s1 s2 s3 : SystemState}
    hSecond.pendingPhysicalWrites.trans hFirst.pendingPhysicalWrites,
    hSecond.declassificationAuditLog.trans hFirst.declassificationAuditLog,
    hSecond.declassificationAuditEpoch.trans hFirst.declassificationAuditEpoch,
-   hSecond.declassificationRefusals.trans hFirst.declassificationRefusals⟩
+   hSecond.declassificationRefusals.trans hFirst.declassificationRefusals,
+   hSecond.idPools.trans hFirst.idPools⟩
 
 /-- The two states carry the same bookkeeping ghosts: the object index, its
 membership set and the recorded object kinds all agree. -/
 theorem ghostsKept {s1 s2 : SystemState} (h : OffSchedulerAgrees s1 s2)
     (hC : s1.objects.capacity ≤ s2.objects.capacity) : SystemState.ghostsKept s2 s1 :=
-  ⟨h.objectIndex, h.objectIndexSet, by rw [h.lifecycle], hC, by rw [h.asidTable]; exact Nat.le_refl _⟩
+  ⟨h.objectIndex, h.objectIndexSet, by rw [h.lifecycle], hC, by rw [h.asidTable]; exact Nat.le_refl _, h.idPools⟩
 
 /-- WS-SM SM9.D.5: **the declassification taint agrees** — the provenance
 analogue of the trail and ledger clauses, and load-bearing for the same reason:
@@ -262,7 +265,7 @@ theorem OffSchedulerAgrees.of_runLinkStep {st st' : SystemState}
     OffSchedulerAgrees st st' := by
   have hD' := hD
   unfold SystemState.onlyObjectsSchedulerDiffer at hD'
-  refine ⟨.of_runLinks hA, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+  refine ⟨.of_runLinks hA, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     (rw [hD']; try rfl)
 
 /-- WS-ZA ZA6.3: a step that writes only the release queues — the object store
@@ -272,7 +275,7 @@ theorem OffSchedulerAgrees.of_releaseStep {st st' : SystemState}
     (hW : st'.releaseOnlyWrite st) (hA : st'.objectsAgreeOffReleaseLinks st) :
     OffSchedulerAgrees st st' := by
   have hD' := hW.1
-  refine ⟨.of_releaseLinks hA, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+  refine ⟨.of_releaseLinks hA, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     (rw [hD']; try rfl)
 
 /-- SM6.D: `ensureRunnable` (the single-core boot enqueue) agrees with its
@@ -400,7 +403,7 @@ theorem storeObject_offSchedulerAgrees_of_agree {s1 s2 r1 r2 : SystemState}
       hRel.interfaceRegistry, hRel.cdt, hRel.tlb,
       hRel.perCoreTlb, hRel.perCoreICache, hRel.pendingIcacheMaintenance, hRel.pendingPhysicalWrites,
       hRel.declassificationAuditLog, hRel.declassificationAuditEpoch,
-      hRel.declassificationRefusals⟩
+      hRel.declassificationRefusals, hRel.idPools⟩
     · have hS := objects_isSome_of_getObjectType? (hRel.objects.getObjectType? id)
       simp only [SystemState.objectIndex, hS]
       split

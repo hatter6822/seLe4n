@@ -243,6 +243,9 @@ instance rpi5PlatformBinding : SeLe4n.Platform.PlatformBinding RPi5Platform wher
   deploymentLabeling :=
     SeLe4n.Kernel.confinedDeploymentLabeling rpi5UpperDomainBase rpi5LowerWitnessIndex
       rpi5LowerWitnessIndex_admissible rpi5LowerWitnessIndex_below_boundary
+  -- WS-SX SX53.1 (D87): each id range lies on one side of the boundary.
+  labelingConstant := SeLe4n.Platform.confinedObjIdRanges_labelingConstant
+    (b := rpi5UpperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
   -- PR #889 review round 5: neither witness is the canonical boot root's id
   -- (`rpi5BootVSpaceRootObjId`, `ObjId.ofNat 1`) — decided by evaluation.
   witnessesOffBootVSpaceRoot := by decide

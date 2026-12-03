@@ -1662,7 +1662,7 @@ structure FinaliseFrameAny (st st' : SystemState) : Prop where
 theorem FinaliseFrame.any {st st' : SystemState} (h : FinaliseFrame st st') :
     FinaliseFrameAny st st' :=
   ⟨h.cdt, h.asidTable, h.invExt, .of_write h.write, ⟨by rw [h.rest], by rw [h.rest], by rw [h.rest],
-    h.capacity, by rw [h.asidTable]; exact Nat.le_refl _⟩⟩
+    h.capacity, by rw [h.asidTable]; exact Nat.le_refl _, by rw [h.rest]⟩⟩
 
 /-- WS-ZA ZA6.3: a write of the contexts' release-queue fields alone is a
 finalisation write — a context stays a context with its reply-stack head. -/
@@ -1734,7 +1734,7 @@ theorem bookkeepingAgrees {st st' : SystemState} (h : FinaliseFrameAny st st')
   hB.of_kept ⟨h.ghosts.index, h.ghosts.indexSet, h.ghosts.types, fun x => by
     rcases h.write x with e | ⟨pre, post, hp, hq, ht, -⟩
     · rw [e]
-    · rw [hp, hq]; simp [ht], h.ghosts.objectsCapacity, h.ghosts.asidCapacity⟩
+    · rw [hp, hq]; simp [ht], h.ghosts.objectsCapacity, h.ghosts.asidCapacity, h.ghosts.pools⟩
 
 /-- **A store of a writable object's like at its own key** (no VSpace root). -/
 theorem storeObject {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObject}
@@ -2743,7 +2743,7 @@ theorem returnDonatedSchedContext {st st' : SystemState} {serverTid : SeLe4n.Thr
   have eA : st'.asidTable = s4.asidTable := by rw [hEq]
   exact ⟨eC.trans f4.cdt, eA.trans f4.asidTable, eO ▸ f4.invExt,
     fun k => by rw [eO]; exact f4.write k,
-    SystemState.ghostsKept.trans (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩) f4.ghosts⟩
+    SystemState.ghostsKept.trans (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩) f4.ghosts⟩
 
 /-- **The pop of a context no thread holds**: the context's store, the pop's
 two reply stores, then the recipient's binding rewrite. -/
@@ -2876,7 +2876,7 @@ theorem unstack {s s1 : SystemState} {x : SeLe4n.ObjId}
         (by dsimp only; rw [RHTable_getElem?_eq_get?]
             exact RobinHood.RHTable.get_after_insert_eq s1.objects _ _ hI)
         (fun oid hne => RobinHood.RHTable.get_after_insert_ne s1.objects _ oid _
-          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, Nat.le_refl _⟩⟩
+          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, Nat.le_refl _, rfl⟩⟩
 
 /-- **A thread's owner code cleared names no loan**: its binding is its own
 context, or none. -/
@@ -2910,7 +2910,7 @@ theorem cutUnstack {s s1 : SystemState} {scId : SeLe4n.SchedContextId}
         (by dsimp only; rw [RHTable_getElem?_eq_get?]
             exact RobinHood.RHTable.get_after_insert_eq s1.objects _ _ hI)
         (fun oid hne => RobinHood.RHTable.get_after_insert_ne s1.objects _ oid _
-          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, Nat.le_refl _⟩⟩
+          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, Nat.le_refl _, rfl⟩⟩
 
 /-- The thread-side cut (seL4-MCS `reply_remove_tcb`): the unstack, then a
 holder's owner code cleared (a write that lends nothing), then the key hook. -/
@@ -3394,7 +3394,7 @@ theorem revokeService_finaliseFrameAny {sid : ServiceId} {st st' : SystemState}
     FinaliseFrameAny st st' := by
   have hRw := revokeService_serviceRecordRewrite h
   obtain ⟨_, _, _, rfl⟩ := revokeService_ok h
-  refine ⟨rfl, rfl, hRw.invExt hInv, fun oid => ?_, ⟨rfl, rfl, rfl, by capacity_kept, Nat.le_refl _⟩⟩
+  refine ⟨rfl, rfl, hRw.invExt hInv, fun oid => ?_, ⟨rfl, rfl, rfl, by capacity_kept, Nat.le_refl _, rfl⟩⟩
   rcases hRw.lookup hInv oid with e | ⟨ep, c, hE, hE'⟩
   · exact Or.inl e
   · exact Or.inr ⟨_, _, hE, hE', rfl, rfl, Or.inl (Or.inr (Or.inl rfl))⟩

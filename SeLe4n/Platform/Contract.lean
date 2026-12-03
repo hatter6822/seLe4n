@@ -69,6 +69,54 @@ boundary (`upperBase`), `confinedObjIdRangeSize` ids each. -/
 def confinedObjIdRanges (lowerBase upperBase : Nat) : List (Nat × Nat) :=
   [(lowerBase, confinedObjIdRangeSize), (upperBase, confinedObjIdRangeSize)]
 
+/-- **WS-SX SX53.1 (D87): the labeling is constant on each id range** — every
+id of a range `(base, size)` carries the label of the range's first id, as an
+object (`entityLabelOf`) and as an endpoint (`endpointLabelOf`), so an id the
+kernel draws from a range carries that range's label. -/
+def labelingConstantOnRanges (d : SeLe4n.Kernel.DeploymentLabeling)
+    (ranges : List (Nat × Nat)) : Prop :=
+  ∀ r ∈ ranges, ∀ x : Nat, r.1 ≤ x → x < r.1 + r.2 →
+    d.entityLabelOf x = d.entityLabelOf r.1 ∧
+      d.endpointLabelOf ⟨x⟩ = d.endpointLabelOf ⟨r.1⟩
+
+/-- No range, nothing to agree with. -/
+theorem labelingConstantOnRanges_nil (d : SeLe4n.Kernel.DeploymentLabeling) :
+    labelingConstantOnRanges d [] := fun _ h => nomatch h
+
+/-- **An index-partitioned label is constant on a range wholly on one side of
+its boundary.** -/
+theorem indexPartitionedLabel_constantOn {b : Nat} {lo hi : SeLe4n.Kernel.SecurityLabel}
+    {base size : Nat}
+    (h : base + size ≤ SeLe4n.Kernel.separationBoundary b ∨
+      SeLe4n.Kernel.separationBoundary b ≤ base) {x : Nat} (h1 : base ≤ x)
+    (h2 : x < base + size) :
+    SeLe4n.Kernel.indexPartitionedLabel b lo hi x =
+      SeLe4n.Kernel.indexPartitionedLabel b lo hi base := by
+  unfold SeLe4n.Kernel.indexPartitionedLabel
+  rcases h with h | h
+  · rw [if_pos (by omega), if_pos (by omega)]
+  · rw [if_neg (by omega), if_neg (by omega)]
+
+/-- **A confined deployment's labeling is constant on each of its two ranges**
+when its labeling partitions the ids at a boundary the lower range ends at or
+below and the upper range starts at or above. -/
+theorem confinedObjIdRanges_labelingConstant {d : SeLe4n.Kernel.DeploymentLabeling}
+    {b lowerBase upperBase : Nat} {lo hi : SeLe4n.Kernel.SecurityLabel}
+    (hE : ∀ i, d.entityLabelOf i = SeLe4n.Kernel.indexPartitionedLabel b lo hi i)
+    (hP : ∀ oid, d.endpointLabelOf oid = SeLe4n.Kernel.indexPartitionedLabel b lo hi oid.toNat)
+    (hLow : lowerBase + confinedObjIdRangeSize ≤ SeLe4n.Kernel.separationBoundary b)
+    (hUp : SeLe4n.Kernel.separationBoundary b ≤ upperBase) :
+    labelingConstantOnRanges d (confinedObjIdRanges lowerBase upperBase) := by
+  intro r hr x h1 h2
+  have hs : r.1 + r.2 ≤ SeLe4n.Kernel.separationBoundary b ∨
+      SeLe4n.Kernel.separationBoundary b ≤ r.1 := by
+    simp only [confinedObjIdRanges, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl
+    · exact .inl hLow
+    · exact .inr hUp
+  have hc := indexPartitionedLabel_constantOn (lo := lo) (hi := hi) hs h1 h2
+  exact ⟨by rw [hE, hE]; exact hc, by rw [hP, hP]; exact hc⟩
+
 open SeLe4n.Kernel.Architecture
 open SeLe4n.Model
 
@@ -265,6 +313,13 @@ class PlatformBinding (platform : Type) where
       harness labeling (`Kernel.harnessDeploymentLabeling`), under which every
       fixture id sits in one domain. -/
   deploymentLabeling : SeLe4n.Kernel.DeploymentLabeling
+  /-- **WS-SX SX53.1 (D87): the labeling is constant on each of the binding's
+      id ranges** (`labelingConstantOnRanges`), so every id the kernel draws
+      from a range carries the range's label.  The ranges and the labeling are
+      two choices of one binding, so their agreement is that binding's
+      obligation; it is vacuous for a binding without ranges. -/
+  labelingConstant : labelingConstantOnRanges deploymentLabeling objIdRanges := by
+    exact labelingConstantOnRanges_nil _
   /-- PR #889 review round 5: the labeling's declared separation witnesses are
       **not the boot VSpace root's object id**.
 

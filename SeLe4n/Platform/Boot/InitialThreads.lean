@@ -751,6 +751,56 @@ theorem bootFromPlatformCheckedStartedFor_objectIndex_length_le
   rw [hS] at hI
   omega
 
+/-- The checked idle boot's configuration is well formed. -/
+theorem bootFromPlatformCheckedWithIdleThreadsFor_wellFormed
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
+    (ist : IntermediateState) (h : bootFromPlatformCheckedWithIdleThreadsFor cores config = .ok ist) :
+    config.wellFormed = true := by
+  unfold bootFromPlatformCheckedWithIdleThreadsFor at h
+  cases hBase : bootFromPlatformChecked config with
+  | error e => rw [hBase] at h; simp [Except.bind] at h
+  | ok base => exact (bootFromPlatformChecked_ok_shape config base hBase).1
+
+/-- **WS-SX SX53.1 (D87): the started boot's id pools are sound** — every free
+id is held by no object and the ranges are placed, from the configuration's
+placed ranges (`PlatformConfig.wellFormed_objIdRangesPlaced`). -/
+theorem bootFromPlatformCheckedStartedFor_idPoolsSound
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
+    (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) :
+    ist.state.idPoolsFresh ∧ idPoolsPlaced ist.state.idPools := by
+  obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
+  exact linkBootCapabilities_idPoolsSound config _ (config.wellFormed_objIdRangesPlaced
+    (bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase))
+
+/-- **WS-SX SX53.1 (D87): every boot untyped draws from a pool** — where ranges
+are configured, each boot untyped's id lies in the range of one of the started
+boot's pools, its label's (`PlatformConfig.wellFormed_bootUntypedsLabelled`),
+so a retype from it draws its ids there and never finds no range. -/
+theorem bootFromPlatformCheckedStartedFor_untypedsPooled
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
+    (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist)
+    (hRanges : config.objIdRanges ≠ []) :
+    ∀ e ∈ config.initialObjects, ∀ ut, e.obj = .untyped ut →
+      ∃ (k : Nat) (p : ObjIdPool), ist.state.idPools[k]? = some p ∧ p.holds e.id = true := by
+  obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
+  have hL := config.wellFormed_bootUntypedsLabelled
+    (bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase)
+  intro e he ut hu
+  unfold bootUntypedsLabelled at hL
+  simp only [Bool.and_eq_true, Bool.or_eq_true, List.isEmpty_iff, List.all_eq_true] at hL
+  rcases hL.2 with hE | hAll
+  · exact absurd hE hRanges
+  have hE := hAll e he
+  simp only [hu, untypedLabelled, List.any_eq_true, Bool.and_eq_true] at hE
+  obtain ⟨rp, hrp, hIn, -⟩ := hE
+  obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp (List.of_mem_zip hrp).1
+  refine ⟨k, bootIdPool (installRootServer config
+    (installIrqNodes (irqNodeLineCount config) started)).state rp.1, ?_, ?_⟩
+  · rw [linkBootCapabilities_state]
+    show (bootIdPools config.objIdRanges _)[k]? = _
+    rw [bootIdPools_getElem?, hk]; rfl
+  · simpa [ObjIdPool.holds, bootIdPool, ObjIdPool.ofRangeWith, objIdInRange] using hIn
+
 /-- **WS-BP BP7.11**: **the state the started boot installs satisfies the
 proof-layer invariant bundle** — the idle boot's argument, applied to the state
 after the starts and the linking, because the starts keep what it reads and the
@@ -763,6 +813,8 @@ theorem bootFromPlatformCheckedStartedFor_proofLayerInvariantBundle
   proofLayerInvariantBundle_of_bootLinkedShape ist
     (bootFromPlatformCheckedStartedFor_bootLinkedShape cores config ist h)
     (bootFromPlatformCheckedStartedFor_objectIndex_length_le cores hNodup config ist h)
+    (bootFromPlatformCheckedStartedFor_idPoolsSound cores config ist h).1
+    (bootFromPlatformCheckedStartedFor_idPoolsSound cores config ist h).2
 
 /-- **An object of boot shape holds no binding word**: a boot thread is unbound,
 a boot context bound to no thread and a boot notification to no context. -/

@@ -159,9 +159,9 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_ghosts
       subst hStep
       unfold Architecture.tlbFillOnCore Architecture.drainInitiatorPerCoreView
       split
-      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩
+      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
       · unfold Architecture.tlbInsertOnCore
-        split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩
+        split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
     unfold Architecture.vspaceMapPageCheckedWithShootdownFromState at hS
     dsimp only at hS
     cases hF : Architecture.vspaceMapPageCheckedWithFlushFromState asid vaddr paddr perms st with
@@ -175,7 +175,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_ghosts
         · rw [Architecture.withShootdownRound_total] at hS
           simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
           subst hS
-          exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩
+          exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
         · simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
           subst hS; exact .refl _
       unfold Architecture.vspaceMapPageCheckedWithFlushFromState at hF
@@ -193,7 +193,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_ghosts
               rw [hB] at hF
               simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hF
               subst hF
-              exact ⟨stB, rfl, hTail.trans (hRound.trans ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩)⟩
+              exact ⟨stB, rfl, hTail.trans (hRound.trans ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)⟩
 
 /-- The page-table write the map makes is a store. -/
 theorem vspaceMapPage_preserves_bookkeepingAgrees {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
@@ -218,7 +218,7 @@ theorem vspaceMapPage_preserves_bookkeepingAgrees {asid : SeLe4n.ASID} {vaddr : 
           rw [hMp] at h
           simp only at h
           exact storeObject_preserves_bookkeepingAgrees_of_some
-            (st := Architecture.recordPhysicalWrites st _) (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩) hObjInv h
+            (st := Architecture.recordPhysicalWrites st _) (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩) hObjInv h
             (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes).2.1
 
 /-- **The map keeps the agreement**: the root's store, the frame's and the
@@ -245,7 +245,7 @@ theorem vspaceMapFromFrameCap_preserves_bookkeepingAgrees {tid : SeLe4n.ThreadId
     (by rw [(SystemState.getFrame?_eq_some_iff st1 _ f).mp hF]; rfl)
   have hB2 := storeObject_preserves_bookkeepingAgrees _ _ _ _
     (storeObject_preserves_bookkeepingAgrees_of_some hB1 hI1 h1
-      (Architecture.resolveAsidRoot_some_implies_obj st1 _ rootId root hR).2.1) hI3 h2 (.inl hFP)
+      (Architecture.resolveAsidRoot_some_implies_obj st1 _ rootId root hR).2.1) hI3 h2 hFP
   obtain ⟨cn, _, hCn, -, hS⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   exact storeObject_preserves_bookkeepingAgrees_of_some hB2
     (storeObject_preserves_objects_invExt _ _ _ _ hI3 h2) hS

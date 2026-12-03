@@ -54,13 +54,46 @@ theorem cdtAddChild_preserves_bookkeepingAgrees {st : SystemState} {p c : SlotRe
     {op : DerivationOp} (hInv : st.objects.invExt) (hB : st.bookkeepingAgrees) :
     (st.cdtAddChild p c op).bookkeepingAgrees :=
   (SystemState.cdtAddChild_reach st p c op).bookkeepingAgrees hInv
-    (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩)
+    (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)
+
+/-! ### The writes of a carve, before its window draws its id
+
+A window's carve stores its object at an id still free in its pool, which the
+window draws once its carves are made
+(`untypedRetypeWindowResult_preserves_bookkeepingAgrees`); between the two, the
+agreement and its count bound hold (`SystemState.bookkeepingAgreesCounted`). -/
+
+theorem cspaceInsertSlot_preserves_bookkeepingAgreesCounted {addr : CSpaceAddr}
+    {cap : Capability} {st st' : SystemState} (hInv : st.objects.invExt)
+    (hB : st.bookkeepingAgreesCounted) (h : cspaceInsertSlot addr cap st = .ok ((), st')) :
+    st'.bookkeepingAgreesCounted := by
+  obtain ⟨cn, hCn, _, _, hS⟩ := cspaceInsertSlot_ok_decompose st st' addr cap h
+  exact storeObject_preserves_bookkeepingAgreesCounted _ _ _ _ hB hInv hS
+    (.inl (by rw [(SystemState.getCNode?_eq_some_iff st _ cn).mp hCn]; rfl))
+
+theorem setCapFreeIndex_preserves_bookkeepingAgreesCounted {st : SystemState} {addr : CSpaceAddr}
+    {idx : Nat} (hInv : st.objects.invExt) (hB : st.bookkeepingAgreesCounted) :
+    (setCapFreeIndex st addr idx).bookkeepingAgreesCounted := by
+  cases hO : st.objects[addr.cnode]? with
+  | none => unfold setCapFreeIndex SystemState.storeCNodeWith; rw [hO]; exact hB
+  | some o =>
+    cases o with
+    | cnode cn =>
+      exact storeObject_preserves_bookkeepingAgreesCounted _ _ _ _ hB hInv
+        (setCapFreeIndex_eq_storeObject (idx := idx) hO) (.inl (by rw [hO]; rfl))
+    | _ => unfold setCapFreeIndex SystemState.storeCNodeWith; rw [hO]; exact hB
+
+theorem cdtAddChild_preserves_bookkeepingAgreesCounted {st : SystemState} {p c : SlotRef}
+    {op : DerivationOp} (hInv : st.objects.invExt) (hB : st.bookkeepingAgreesCounted) :
+    (st.cdtAddChild p c op).bookkeepingAgreesCounted :=
+  (SystemState.cdtAddChild_reach st p c op).bookkeepingAgreesCounted hInv
+    (hB.of_kept (.of_objects_eq rfl rfl rfl rfl))
 
 theorem cdtMove_preserves_bookkeepingAgrees {st : SystemState} {old new : SlotRef}
     (hInv : st.objects.invExt) (hB : st.bookkeepingAgrees) :
     (st.cdtMove old new).bookkeepingAgrees :=
   (SystemState.cdtMove_reach st old new).bookkeepingAgrees hInv
-    (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩)
+    (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)
 
 theorem cspaceDeleteSlotCore_preserves_bookkeepingAgrees {addr : CSpaceAddr}
     {st st' : SystemState} (hInv : st.objects.invExt) (hB : st.bookkeepingAgrees)
@@ -79,7 +112,7 @@ theorem cspaceDeleteSlot_preserves_bookkeepingAgrees {addr : CSpaceAddr}
   exact ⟨(spliceDeletedCdtNode_reach stC addr).invExt hIC,
     (spliceDeletedCdtNode_reach stC addr).bookkeepingAgrees hIC
       ((cspaceDeleteSlotCore_preserves_bookkeepingAgrees hInv hB hC).of_objects_ghosts rfl
-        ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩)⟩
+        ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)⟩
 
 theorem cspaceCopy_preserves_bookkeepingAgrees {src dst : CSpaceAddr} {mask : AccessRightSet} {st st' : SystemState}
     (hInv : st.objects.invExt) (hB : st.bookkeepingAgrees)
@@ -194,7 +227,7 @@ theorem _root_.SeLe4n.Model.SystemState.bookkeepingAgrees.of_vspaceRootOnlyWrite
   h.of_kept ⟨hG.index, hG.indexSet, hG.types, fun x => by
     rcases hW x with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
     · rw [e]
-    · rw [hr, hr']; rfl, hG.objectsCapacity, hG.asidCapacity⟩
+    · rw [hr, hr']; rfl, hG.objectsCapacity, hG.asidCapacity, hG.pools⟩
 
 /-- A store over an object of the same kind moves no ghost. -/
 theorem storeObjectState_ghostsKept {id : SeLe4n.ObjId} {obj old : KernelObject}
@@ -219,9 +252,9 @@ theorem unmapPageState_ghostsKept (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
           st :=
         (storeObjectState_ghostsKept (old := .vspaceRoot root) (obj := .vspaceRoot root')
           (st := Architecture.recordPhysicalWrites st (Architecture.mappingStore? st root' vaddr).toList)
-          (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩
+          (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
       dsimp only
-      split <;> exact ⟨hG.index, hG.indexSet, hG.types, hG.objectsCapacity, hG.asidCapacity⟩
+      split <;> exact ⟨hG.index, hG.indexSet, hG.types, hG.objectsCapacity, hG.asidCapacity, hG.pools⟩
 
 theorem unmapLivePagesState_ghostsKept (ec : Concurrency.CoreId) :
     ∀ (ps : List MappedPage) (st : SystemState),
@@ -247,7 +280,7 @@ theorem detachPageTablesState_ghostsKept :
         ((storeObjectState_ghostsKept (old := .vspaceRoot root)
           (obj := .vspaceRoot (root.withoutTablesBeneath o.2 o.1))
           (st := Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1))
-          (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩)
+          (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)
 
 /-- **The teardown keeps the agreement**: it writes roots as roots and no ghost. -/
 theorem finaliseDestroyedCapabilities_preserves_bookkeepingAgrees (ec : Concurrency.CoreId)
@@ -311,7 +344,7 @@ theorem retireCarvedObject_preserves_bookkeepingAgrees (st : SystemState) (id : 
       ⟨rfl, rfl, rfl, Nat.le_refl _, by
         show st.asidTable.capacity ≤ (match st.getVSpaceRoot? id with
           | some root => st.asidTable.erase root.asid | none => st.asidTable).capacity
-        split <;> simp⟩
+        split <;> simp, rfl⟩
   · exact hB
 
 theorem retireRecordedObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreId)
@@ -325,7 +358,7 @@ theorem retireRecordedObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreI
   dsimp only
   split
   · exact hB2.of_objects_ghosts (asidReleaseRound_objects _ _ _) ⟨rfl, rfl, rfl, by rw [asidReleaseRound_objects]; exact Nat.le_refl _,
-      by capacity_kept⟩
+      by capacity_kept, rfl⟩
   · exact hB2
 
 theorem retireFinalObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreId)
@@ -360,13 +393,14 @@ theorem cspaceDeleteSlotFinalising_preserves_bookkeepingAgrees (ec : Concurrency
       (slotRetireRecorder st addr.cnode addr.slot) st2 with ⟨-, hR⟩ | ⟨-, hR⟩
   · rw [hR]
     refine ⟨by rw [retireIrqNode_objects]; exact hI2,
-      hB2.of_objects_ghosts (retireIrqNode_objects _ _) ⟨?_, ?_, ?_, ?_, ?_⟩⟩
+      hB2.of_objects_ghosts (retireIrqNode_objects _ _) ⟨?_, ?_, ?_, ?_, ?_, ?_⟩⟩
     · exact Architecture.setIrqLineSignal_objectIndex _ _ _
     · exact Architecture.setIrqLineSignal_objectIndexSet _ _ _
     · exact congrArg (·.objectTypes) (Architecture.setIrqLineSignal_lifecycle _ _ _)
     · rw [retireIrqNode_objects]; exact Nat.le_refl _
     · exact Nat.le_of_eq (congrArg RobinHood.RHTable.capacity
         (Architecture.setIrqLineSignal_asidTable _ _ _)).symm
+    · exact Architecture.setIrqLineSignal_idPools _ _ _
   · rw [hR]
     have hFr := finaliseReleased_frame (slotRetireTarget st addr.cnode addr.slot) st2 hI2
     exact ⟨(retireFinalObject_frame ec _ _ _ hFr.invExt).1,
@@ -412,7 +446,7 @@ theorem threadSlotCopied_preserves_bookkeepingAgrees {st : SystemState} {tid : S
     ((SystemState.getTcb?_eq_some_iff st tid t).mp hT)
   have hR := spliceDeletedCdtNode_reach (threadSlotCleared tid.toObjId slot st)
     { cnode := tid.toObjId, slot := slot }
-  have hBD := hR.bookkeepingAgrees hInvC (hBC.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _⟩)
+  have hBD := hR.bookkeepingAgrees hInvC (hBC.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)
   have hID := hR.invExt hInvC
   rcases threadSlotCopied_cases st tid slot srcCNode srcSlot rights data with ⟨-, e⟩ | ⟨cap, -, e⟩
   · rw [e]; exact hBD

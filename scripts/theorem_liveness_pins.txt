@@ -244,7 +244,6 @@ SeLe4n.Kernel.RobinHood.RHTable.empty_vacant	named by the kept SeLe4n.Platform.R
 SeLe4n.Model.SystemState.RunQueueLinkStage.of_framesWith	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Model.SystemState.TableReferenceFrame.mapTcbInPlace	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Model.SystemState.TableReferenceFrame.updateTcbAtCode	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
-SeLe4n.Model.SystemState.bookkeepingAgrees.of_frame	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Model.SystemState.linksOnlyWrite.obj_back	its autoParam auxiliary is compiled into the kernel image (scripts/kernel_image_survivors.json); deleting it changes the image, so it waits for a row that rebuilds and re-pins the image
 SeLe4n.Platform.Boot.PlatformConfig.untypedRegionsDisjoint_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Boot.PlatformConfig.wellFormed_empty	a closed statement over concrete definitions: elaborating it is a build-time check

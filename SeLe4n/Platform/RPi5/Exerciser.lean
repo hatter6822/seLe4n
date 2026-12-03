@@ -57,6 +57,8 @@ instance rpi5ExerciserPlatformBinding : PlatformBinding RPi5ExerciserPlatform :=
     serviceInterfaces := [SeLe4n.Platform.QemuVirt.qemuVirtExerciserInterface]
     deploymentLabeling := Exerciser.deploymentLabeling
     rootServerFor := fun board => Exerciser.rootServer (rpi5BootRamExtensions (rpi5VariantFor board))
+    labelingConstant := confinedObjIdRanges_labelingConstant
+      (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
     witnessesOffBootVSpaceRoot := by decide }
 
 /-- The exerciser's labeling partitions at the shipped boundary with the

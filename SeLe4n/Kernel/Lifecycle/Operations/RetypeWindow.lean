@@ -227,25 +227,22 @@ theorem retypeWindowSlotsRefusal_eq (st : SystemState) (dst : CSpaceAddr) (i k :
       | .ok () => retypeWindowSlotsRefusal st dst.cnode dst.slot (i + 1) k := by
   rw [retypeWindowSlotsRefusal, untypedRetypeDstRefusal_eq]; rfl
 
-/-- **The first refusal of the window's object ids** — the draws
-`windowObjId st.idPools untypedId i`, `… (i + 1)`, … (`k` of them) — `retypeFromUntyped`'s checks of each: not the untyped's own id,
-held by no object, no interrupt node's reserved id, no child the untyped
-records and no reserved id (an idle thread's, or the sentinel), and inside the
-machine's physical address space.  The ids are the kernel's own draws
-(`windowObjId`); these checks stand until the pools' freshness is proved. -/
-def retypeWindowIdsRefusal (st : SystemState) (untypedId : SeLe4n.ObjId)
-    (ut : UntypedObject) : Nat → Nat → Option KernelError
+/-- **The first of the window's object ids outside the machine's physical
+address space** — the draws `windowObjId st.idPools untypedId i`, `… (i + 1)`,
+… (`k` of them).  The window asks nothing else of its ids: they are the
+kernel's own draws from the untyped's range, free and so held by no object,
+distinct, and clear of the untyped's own id, the interrupt nodes' ids, every
+child the untyped records and the sentinel, which the store's bookkeeping
+carries (`SystemState.bookkeepingAgrees`: `idPoolsFresh`, `idPoolsPlaced`) and
+the window's admission takes in their place
+(`untypedRetypeWindowRefusal_none_frame`). -/
+def retypeWindowAddressRefusal (st : SystemState) (untypedId : SeLe4n.ObjId) :
+    Nat → Nat → Option KernelError
   | _, 0 => none
   | i, k + 1 =>
-    if windowObjId st.idPools untypedId i = untypedId then some .childIdSelfOverwrite
-    else if (st.getObject? (windowObjId st.idPools untypedId i)).isSome ||
-        isIrqNodeObjId InterruptLineSet.capacity (windowObjId st.idPools untypedId i) ||
-        !childrenNameNone (windowObjId st.idPools untypedId i) ut.children ||
-        isIdleObjId (windowObjId st.idPools untypedId i) ||
-        (windowObjId st.idPools untypedId i).toNat == 0 then some .childIdCollision
-    else if !objectIdInAddressSpace st.machine (windowObjId st.idPools untypedId i) then
+    if !objectIdInAddressSpace st.machine (windowObjId st.idPools untypedId i) then
       some .addressOutOfBounds
-    else retypeWindowIdsRefusal st untypedId ut (i + 1) k
+    else retypeWindowAddressRefusal st untypedId (i + 1) k
 
 /-- **Every refusal of a window of `count` objects of kind `ty` and `size`
 bytes**, read from the state it is handed, before any write: the invoked
@@ -254,7 +251,8 @@ order — every slot of the window empty, then the untyped (the reset's own
 refusal, the region holding all `count` objects from the rounded free index,
 `seL4_NotEnoughMemory`, and the device rule) — then the model's: the id range
 the untyped lies in holding `count` free ids (`drawableObjIds`, its label's
-quota), every object id the window draws, the object store's capacity for `count` more objects, the VSpace roots'
+quota), every object id the window draws inside the physical address space,
+the object store's capacity for `count` more objects, the VSpace roots'
 ASIDs (`asidsOk`) and the kernel heap for all of them (`heapOk`).
 `none` is an admitted window. -/
 @[inline] def untypedRetypeWindowRefusalWith (st : SystemState) (src dst : CSpaceAddr)
@@ -283,8 +281,7 @@ ASIDs (`asidsOk`) and the kernel heap for all of them (`heapOk`).
           else if drawableObjIds st.idPools untypedId < count then
             some .objectStoreCapacityExceeded
           else
-            match retypeWindowIdsRefusal st untypedId ut 0
-                count with
+            match retypeWindowAddressRefusal st untypedId 0 count with
             | some e => some e
             | none =>
               if maxObjects < st.objects.size + count then some .objectStoreCapacityExceeded

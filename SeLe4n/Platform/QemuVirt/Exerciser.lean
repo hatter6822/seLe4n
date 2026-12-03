@@ -44,6 +44,8 @@ instance qemuVirtExerciserPlatformBinding : PlatformBinding QemuVirtExerciserPla
     name := "QEMU virt allocation exerciser (GICv2 / Cortex-A76 / ARM64)"
     deploymentLabeling := Exerciser.deploymentLabeling
     rootServerFor := fun _ => Exerciser.rootServer qemuVirtBootRamExtensions
+    labelingConstant := confinedObjIdRanges_labelingConstant
+      (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
     witnessesOffBootVSpaceRoot := by decide }
 
 /-- The exerciser's labeling partitions at the shipped boundary with the

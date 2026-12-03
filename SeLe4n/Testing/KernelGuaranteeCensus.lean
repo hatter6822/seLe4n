@@ -2921,7 +2921,8 @@ def recordsGuarantees : List Name := [
   ``SeLe4n.Kernel.vspaceUnifyInstructionPage_preserves_liveMappingsRecorded,
   ``SeLe4n.MachineState.setRegsOnCore_physicalAddressWidth,
   ``SeLe4n.Model.SystemState.MappingStage.invExt,
-  ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_kernelRecordsSound]
+  ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_kernelRecordsSound,
+  ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_untypedsPooled]
 
 /-- Platform: boot, device tree and MMIO. -/
 def platformGuarantees : List Name := [

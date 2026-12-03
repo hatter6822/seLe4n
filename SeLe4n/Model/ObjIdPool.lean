@@ -300,6 +300,15 @@ private theorem peek_injective_aux {p : ObjIdPool} {i j : Nat} {x : SeLe4n.ObjId
   · exact absurd hEq (hN (p.free.size - 1 - i) (p.free.size - 1 - j)
       (by simp; omega) (by simp; omega) (by omega))
 
+/-- **A drawn id is free.** -/
+theorem peek_mem {p : ObjIdPool} {i : Nat} {x : SeLe4n.ObjId} (h : p.peek i = some x) :
+    x ∈ p.free.toList := by
+  unfold peek at h
+  split at h
+  · rw [Array.getElem?_eq_getElem (by omega)] at h
+    rw [← Option.some.inj h]; exact Array.getElem_mem_toList _
+  · cases h
+
 /-- **A window's draws are distinct**: two positions drawing one id are one
 position, because the free ids are distinct (`nodup`). -/
 theorem peek_injective {p : ObjIdPool} {i j : Nat} {x : SeLe4n.ObjId}
@@ -312,6 +321,62 @@ theorem peek_injective {p : ObjIdPool} {i j : Nat} {x : SeLe4n.ObjId}
       exact peek_injective_aux hI hJ hi hj
     · rw [if_neg hJ] at hj; cases hj
   · rw [if_neg hI] at hi; cases hi
+
+@[simp] theorem popN_base (p : ObjIdPool) : ∀ n, (p.popN n).base = p.base
+  | 0 => rfl
+  | n + 1 => popN_base p.pop n
+
+@[simp] theorem popN_size (p : ObjIdPool) : ∀ n, (p.popN n).size = p.size
+  | 0 => rfl
+  | n + 1 => popN_size p.pop n
+
+/-- **`n` draws keep the stack's bottom**: the free ids below its top `n`. -/
+theorem popN_free_toList (p : ObjIdPool) :
+    ∀ n, (p.popN n).free.toList = p.free.toList.take (p.free.size - n)
+  | 0 => by show p.free.toList = _; rw [← Array.length_toList, Nat.sub_zero, List.take_length]
+  | n + 1 => by
+    show (p.pop.popN n).free.toList = _
+    rw [popN_free_toList p.pop n, pop_free, Array.toList_pop, List.dropLast_eq_take,
+      List.take_take, Array.size_pop, Array.length_toList]
+    congr 1; omega
+
+/-- An id still free after `n` draws was free before them. -/
+theorem mem_popN_free {p : ObjIdPool} {n : Nat} {x : SeLe4n.ObjId}
+    (h : x ∈ (p.popN n).free.toList) : x ∈ p.free.toList := by
+  rw [popN_free_toList] at h; exact List.mem_of_mem_take h
+
+/-- **A drawn id is no longer free**: the `i`-th id below the top, `i < n`, is
+not among the free ids `n` draws leave, because the free ids are distinct. -/
+theorem peek_not_mem_popN {p : ObjIdPool} {n i : Nat} {x : SeLe4n.ObjId} (hi : i < n)
+    (hx : p.peek i = some x) : x ∉ (p.popN n).free.toList := by
+  rw [popN_free_toList]
+  intro hm
+  unfold peek at hx
+  split at hx
+  · next hI =>
+    rw [Array.getElem?_eq_getElem (by omega)] at hx
+    obtain ⟨j, hj, e⟩ := List.mem_take_iff_getElem.mp hm
+    have hj' : j < p.free.size - n := by simp at hj; omega
+    have hE : p.free.toList[j]'(by simp; omega) =
+        p.free.toList[p.free.size - 1 - i]'(by simp; omega) := by
+      rw [e, Array.getElem_toList]; exact (Option.some.inj hx).symm
+    have hN := List.pairwise_iff_getElem.mp (List.nodup_iff_pairwise_ne.mp p.nodup)
+    exact hN j (p.free.size - 1 - i) (by simp; omega) (by simp; omega) (by omega) hE
+  · cases hx
+
+@[simp] theorem push_base (p : ObjIdPool) (x : SeLe4n.ObjId) : (p.push x).base = p.base := by
+  unfold push; split <;> rfl
+
+@[simp] theorem push_size (p : ObjIdPool) (x : SeLe4n.ObjId) : (p.push x).size = p.size := by
+  unfold push; split <;> rfl
+
+/-- An id free after a return was free before it, or is the returned id. -/
+theorem mem_push_free {p : ObjIdPool} {x y : SeLe4n.ObjId} (h : y ∈ (p.push x).free.toList) :
+    y ∈ p.free.toList ∨ y = x := by
+  unfold push at h
+  split at h
+  · simpa only [Array.toList_push, List.mem_append, List.mem_singleton] using h
+  · exact Or.inl h
 
 end ObjIdPool
 
@@ -529,5 +594,52 @@ the top read in place, the sentinel past either end (`windowObjId_eq_code`). -/
   by_cases hk : poolIndexWord pools x pools.size 0 < pools.size
   · simp only [if_pos hk]
   · simp only [if_neg hk]
+
+-- ============================================================================
+-- What a draw and a return change of the pools
+-- ============================================================================
+
+/-- **The pools after a draw, pool by pool**: the untyped's pool drawn `n`
+times, every other as it was. -/
+theorem drawObjIds_getElem? (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) (n k : Nat) :
+    (drawObjIds pools untypedId n)[k]? =
+      (pools[k]?).map fun p => if poolIndexOf? pools untypedId = some k then p.popN n else p := by
+  unfold drawObjIds
+  split
+  · next h => simp [h]
+  · next k' h =>
+    rw [Array.getElem?_modify, h]
+    by_cases e : k' = k
+    · subst e; simp
+    · simp [e]
+
+/-- **The pools after a return, pool by pool**: the pool whose range holds
+`x` with `x` pushed, every other as it was. -/
+theorem returnObjId_getElem? (pools : Array ObjIdPool) (x : SeLe4n.ObjId) (k : Nat) :
+    (returnObjId pools x)[k]? =
+      (pools[k]?).map fun p => if poolIndexOf? pools x = some k then p.push x else p := by
+  unfold returnObjId
+  split
+  · next h => simp [h]
+  · next k' h =>
+    rw [Array.getElem?_modify, h]
+    by_cases e : k' = k
+    · subst e; simp
+    · simp [e]
+
+/-- **A pool's range**, `(base, size)`. -/
+@[inline] def ObjIdPool.extent (p : ObjIdPool) : Nat × Nat := (p.base, p.size)
+
+/-- **A draw keeps every pool's range.** -/
+theorem drawObjIds_extent (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) (n k : Nat) :
+    ((drawObjIds pools untypedId n)[k]?).map ObjIdPool.extent = (pools[k]?).map ObjIdPool.extent := by
+  rw [drawObjIds_getElem?, Option.map_map]
+  congr 1; funext p; simp only [Function.comp_apply, ObjIdPool.extent]; split <;> simp
+
+/-- **A return keeps every pool's range.** -/
+theorem returnObjId_extent (pools : Array ObjIdPool) (x : SeLe4n.ObjId) (k : Nat) :
+    ((returnObjId pools x)[k]?).map ObjIdPool.extent = (pools[k]?).map ObjIdPool.extent := by
+  rw [returnObjId_getElem?, Option.map_map]
+  congr 1; funext p; simp only [Function.comp_apply, ObjIdPool.extent]; split <;> simp
 
 end SeLe4n.Model

@@ -216,11 +216,12 @@ frame its checks establish (`untypedRetypeWindowRefusal_none_frame`). -/
 theorem untypedRetypeWindow_preserves_projection {src dst : CSpaceAddr}
     {req : CarveRequest} {count : Nat} {st st' : SystemState}
     (hInv : st.objects.invExt) (hAsid : st.asidTable.invExt)
+    (hB : st.bookkeepingAgrees) (hShape : st.CapTreeShape)
     (hHidden : untypedRetypeWindowHidden ctx observer st src dst count)
     (h : untypedRetypeWindow src dst req count st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
   obtain ⟨hR, rfl⟩ := untypedRetypeWindow_ok h
-  obtain ⟨U, ut0, cap, a0, hU, C, F⟩ := untypedRetypeWindowRefusal_none_frame hInv hAsid hR
+  obtain ⟨U, ut0, cap, a0, hU, C, F⟩ := untypedRetypeWindowRefusal_none_frame hInv hAsid hB hShape hR
   obtain ⟨hS, hD, hK, hUt⟩ := hHidden
   rw [hU] at hK
   obtain ⟨hUH, hM⟩ := hUt cap U ut0 F.lookup F.target F.untyped
@@ -239,6 +240,7 @@ theorem untypedRetypeFromCap_preserves_projection {tid : SeLe4n.ThreadId} {ec : 
     {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError Architecture.SyscallArgDecode.UntypedRetypeArgs} {st st' : SystemState}
     (hInv : st.objects.invExt) (hAsid : st.asidTable.invExt)
+    (hB : st.bookkeepingAgrees) (hShape : st.CapTreeShape)
     (hHidden : ∀ rootAddr args src dst, root? = some rootAddr → args? = .ok args →
       resolveRetypeSlots tid srcAddr rootAddr args.nodeIndex args.nodeDepth args.nodeOffset
         args.numObjects st = .ok (src, dst) →
@@ -267,7 +269,7 @@ theorem untypedRetypeFromCap_preserves_projection {tid : SeLe4n.ThreadId} {ec : 
           obtain ⟨src, dst⟩ := pr
           rw [hS] at h
           simp only at h
-          exact untypedRetypeWindow_preserves_projection hInv hAsid
+          exact untypedRetypeWindow_preserves_projection hInv hAsid hB hShape
             (hHidden rootAddr args src dst hRoot hArgs hS) h
 
 end RetypeProjection
