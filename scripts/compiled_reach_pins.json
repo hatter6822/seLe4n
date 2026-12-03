@@ -1167,6 +1167,7 @@
   "SeLe4n.Kernel.chainObjectsKept.updateTcb._auto_1",
   "SeLe4n.Kernel.checkedArmTaint",
   "SeLe4n.Kernel.checkedDispatchEnforcementCoverage",
+  "SeLe4n.Kernel.childrenNameNone",
   "SeLe4n.Kernel.chooseBestInBucket",
   "SeLe4n.Kernel.chooseBestInBucketEffective",
   "SeLe4n.Kernel.chooseBestRunnableEffectiveCode",

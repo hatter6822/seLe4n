@@ -36,7 +36,9 @@ changes.
 - **Gates.** Tier 3 anchors the stage's admission, the refusal's first branch
   after the destination, the window checks' `ids`, the two retired-word
   theorems and both retired sets, and checks that neither constructor exists in
-  Lean or Rust. The compiled-reach pins drop the two constructors' `.elim`.
+  Lean or Rust. The compiled-reach pins drop the two constructors' `.elim`
+  and pin `childrenNameNone` as unreached: only the proofs read it now
+  (`carveIdFresh`, the window frame).
   The store-reader baseline is regenerated with its own tool.
 - **Docs.** The spec (the carve's admission and the retired set), the plan, the
   debt register and the workstream context record the removal. Docstrings that
