@@ -1,3 +1,51 @@
+## v0.37.102 — A carve checks nothing of its child id; words 24 and 25 retired (WS-SX SX53.1, part 6)
+
+The sixth part of SX53.1 (D82, D87). Every carve's id is drawn fresh from its
+untyped's range, and since part 5 its proofs read that freshness as a premise.
+The carve's own collision checks, which could no longer refuse, are removed,
+with the two refusals they answered. No transition's successful behaviour
+changes.
+
+- **The stage's admission.** `untypedStageAdmitted` no longer asks whether the
+  child id is its own untyped's id, a live object's, an interrupt node's, or a
+  child the untyped records. It is the device, address, size, authority, reset
+  and capacity checks. The id's freshness is the stage's `carveIdFresh`
+  conjunct, which the window proves of every carve. The refusal
+  (`untypedRetypeRefusalWith`) loses its two branches, and
+  `untypedStageAdmitted_parts` its four components.
+- **The admission premise the check needed.** `RetypeWindowChecks.ids` and
+  `windowObjId_admissible` no longer carry an id's distinctness from its
+  untyped, which only the self-overwrite check read.
+- **Retired words.** `childIdSelfOverwrite` and `childIdCollision` are removed
+  with every consumer. Their words 24 and 25 are retired holes in
+  `retiredDiscriminants` (`ofDiscriminant?_retired_childIdSelfOverwrite`,
+  `ofDiscriminant?_retired_childIdCollision`, rooted in the model census). Rust
+  removes `ChildIdSelfOverwrite` and `ChildIdCollision`, and
+  `KernelError::RETIRED` is `[11, 24, 25, 35, 37, 56, 57]`. No other word moves,
+  and the encode bound stays 61.
+- **The carve's refusal lemmas** (`untypedRetypeObject_refused_*`) drop their
+  collision premises.
+- **Tests.** The guard checks of the two refusals are removed: the main trace's
+  UMT-021 and UMT-023 (and their registry and catalog entries), the negative
+  suite's H2 checks, H16-NEG-01 and S2-H-05. The error matrix's self-overwrite
+  row becomes a row for `untypedAllocSizeTooSmall`, which no row exercised, so
+  the matrix keeps its 47 rows. `SyscallDispatchSuite` pins 24 and 25 as
+  retired. `main_trace_smoke.expected` loses its two lines, and
+  `syscall_return_abi.expected` line 6 names the new retired set (both
+  checksums refreshed).
+- **Gates.** Tier 3 anchors the stage's admission, the refusal's first branch
+  after the destination, the window checks' `ids`, the two retired-word
+  theorems and both retired sets, and checks that neither constructor exists in
+  Lean or Rust. The compiled-reach pins drop the two constructors' `.elim`
+  and pin `childrenNameNone` as unreached: only the proofs read it now
+  (`carveIdFresh`, the window frame).
+  The store-reader baseline is regenerated with its own tool.
+- **Docs.** The spec (the carve's admission and the retired set), the plan, the
+  debt register and the workstream context record the removal. Docstrings that
+  credited a carve's freshness to its collision guard now cite `carveIdFresh`.
+
+Refs: `docs/planning/SEL4_ABI_FIDELITY_PLAN.md` (SX53.1).
+
 ## v0.37.101 — A carve's freshness is a premise its proofs read (WS-SX SX53.1, part 5)
 
 The fifth part of SX53.1 (D82, D87). Each carve's proofs used to read the

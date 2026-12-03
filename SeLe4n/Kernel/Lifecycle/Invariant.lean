@@ -516,7 +516,7 @@ theorem untypedStage_ok_childId_fresh
     cases h; rfl
   subst hU
   have hTgt : cap.target = .object untypedId := by
-    have hAuth := (untypedStageAdmitted_parts hA).2.2.2.2.2.2.2.1
+    have hAuth := (untypedStageAdmitted_parts hA).2.2.2.1
     simpa [lifecycleRetypeAuthority] using hAuth
   have hFrF := hKids cap untypedId ut₀ hLk hTgt
     ((SystemState.getUntyped?_eq_some_iff st untypedId ut₀).mpr hUt)

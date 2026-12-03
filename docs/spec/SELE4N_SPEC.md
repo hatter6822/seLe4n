@@ -49,11 +49,11 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.101` (`lakefile.toml`) |
+| **Package version** | `0.37.102` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 728,546 across 745 Lean files |
-| **Test LoC** | 96,496 across 75 Lean test suites |
-| **Proved declarations** | 27,281 theorem/lemma declarations (zero sorry/axiom) |
+| **Production LoC** | 728,520 across 745 Lean files |
+| **Test LoC** | 96,456 across 75 Lean test suites |
+| **Proved declarations** | 27,283 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
 | **Active workstream** | **WS-BP (the bare-metal boot path)** — SM10.1's content, unblocked at v0.35.203; **BP0 (cross-implementation agreement) landed at v0.36.2** (§6.2.2), and **BP1 (aarch64 Lean object code) at v0.36.2** (§6.2.3), **BP2.1 (the Lean heap)** at v0.36.2 (§6.2.4), **BP2.2 (the kernel's Lean runtime, in Rust)** at v0.36.2 (§6.2.5), **BP2.3/BP2.4 (the library initializer, failing closed)** at v0.36.2 (§6.2.6), **BP2.6 (the boot map built from constants)** at v0.36.2 (§6.2.7), and **BP3 (the RPi5 deployment, which boots, and the proof-layer bundle of the state it installs)** at v0.36.2 (§6.2.8, §8.14.2), and **BP4.1/BP4.2 (the `lean_kernel_main` entry, and the install ordered before the secondaries by a type)** at v0.36.2 (§6.2.9), and **BP4.3/BP4.4 (the firmware's device tree reaching Lean, and the entry booting the deployment on the variant it describes)** at v0.36.2 (§6.2.10), and **BP4.5 (the image's loaded bytes cleaned to the Point of Unification before any thread can fetch)** at v0.36.2 (§6.2.11), and **BP4.6 (the verified board's RAM outside the kernel's extent mapped, and the boot map sealed before any secondary is released)** and **BP4.7 (that RAM handed to the root task as untypeds)** at v0.36.2 (§6.2.12), and **BP5.1 (the kernel image, a bare-metal binary entered at `_start` under `link.ld`)** and **BP5.2 (the Lean kernel linked into it, under `--gc-sections` from the archive lane's roots)** and **BP5.3 (the firmware's boot files, `kernel8.img` and `config.txt`, cut from that image and checked against it)** and **BP5.4 (its size and section map published with every CI run)** at v0.36.2 (§6.2.13), and **BP5.5 (the firmware's EL2 entry dropped to EL1, with the PSCI conduit following the entry level)** at v0.36.2 (§6.2.15), and **BP6 (every PE marks itself ready after its own per-PE runtime handshake and before it unmasks IRQs, and the boot halts unless every declared PE serves the kernel)** at v0.36.2 (§6.2.16), and **BP7.10 (the first gigabyte's RAM read off the firmware's account, and the constant boot map shrunk to the kernel's reserved extent)** at v0.36.3 (§6.2.17), and **BP7.1 slices 1–3 (frame capabilities, the untyped carve that mints them, and the untyped reset that returns their memory)** at v0.36.4, v0.36.5 and v0.36.6, slice 4a (child untypeds and subtree resets) at v0.36.8, the in-place VSpace-root refusal at v0.36.9, and slice 4b's VSpace-root carve at v0.36.10, `.tcbSetSpace` (a thread runs in a carved address space) at v0.36.11, intermediate page tables at v0.36.12, and every configured address space owning a table page at v0.36.13, which completes BP7.1 (§8.10.2a); BP7.2's user window and 16-bit hardware ASIDs at v0.36.14 and its physical-write ledger and translation install at v0.36.15; BP7.3–BP7.9 at v0.36.16–v0.36.22 (the whole trap frame saved, per-core restore staging, unblock-frame delivery, the live context restore, the delivered declassified badge, overflow message registers, lazily switched FP/SIMD state); and BP7.11 (the boot starts both initial threads, one per domain) at v0.36.23, which completes BP7; BP8.1's first slice (the image built for QEMU's `virt` — its device map from `src/board.rs`, its link script derived from `link.ld`, an arm64 Image header on `_start` — booted there at EL1 and at EL2 by `scripts/test_qemu.sh`) at v0.36.24, and its second (the Lean `virt` binding `SeLe4n/Platform/QemuVirt/` — its board check the RPi5 bridge's own coverage predicates, the RPi5 deployment's layout on it with every boot gate decided, and its own boot entry `lean_kernel_main_qemu_virt`, held by the boot-entry contract's table to its own approved call) at v0.36.25, and its third (the Lean-linked image booted by `scripts/test_qemu.sh --lean-kernel` on four PEs at EL1 and EL2 to every core's first idle dispatch, on every PR — §6.2.18) at v0.36.26, completing BP8.1, and BP8.2 (the four-PE bring-up gate, executed on every PR — §6.2.18) at v0.36.27. **WS-RR (SMP release readiness)** is complete (v0.34.26 → v0.35.203, RR0–RR8). SM10 (release closure → v1.0.0) follows WS-BP. See [`REGISTERED_DEBT.md`](../REGISTERED_DEBT.md) |
@@ -3462,8 +3462,12 @@ bounded from both sides so it is the least strict upper bound.  Discriminant `37
 Lean and in Rust (`KernelError::RETIRED`), and is never reassigned (`v0.36.125`).
 Discriminant `56` (the former `declassificationDeniedAtReceiver`, the declassified
 signal's second-hop refusal) is retired the same way at `v0.37.37`
-(`ofDiscriminant?_retired_declassificationDeniedAtReceiver`); the retired set is
-`[11, 35, 37, 56, 57]`, and no other word moved.
+(`ofDiscriminant?_retired_declassificationDeniedAtReceiver`), and discriminants
+`24` and `25` (the former `childIdSelfOverwrite` and `childIdCollision`) at
+`v0.37.102`, when every carve's id came to be drawn fresh
+(`ofDiscriminant?_retired_childIdSelfOverwrite`,
+`ofDiscriminant?_retired_childIdCollision`); the retired set is
+`[11, 24, 25, 35, 37, 56, 57]`, and no other word moved.
 
 **WS-SX SX1 (v0.37.20) — an error carries seL4's payload.**  Four
 `KernelError` constructors take seL4's fields as machine words (`UInt64`, seL4's
@@ -6266,9 +6270,9 @@ child id at all (§8.6.2); the single carve's id is the window's draw.  Witness:
 `tests/SyscallDispatchSuite.lean` SD-062
 (`sd062_carve_checks_authority_before_child`, on both dispatchers).  The
 in-place retype's `v0.36.123` refusal order, and its CSpaceAddr family that
-still read the target first, are retired with it.  A `.retype` holder still
-learns whether a child id is occupied (`.childIdCollision`), the
-error-versus-success channel `docs/REGISTERED_DEBT.md` registers.
+still read the target first, are retired with it.  Since `v0.37.102` no carve
+refuses on its child id (§8.6.2), so a `.retype` holder learns nothing of
+whether an id is occupied.
 
 ### 8.6.2 The Retype Window (`v0.37.32`)
 
@@ -6334,9 +6338,8 @@ admission (`untypedRetypeWindowRefusal_none_frame`,
 `untypedRetypeWindow_admitsEveryCarve`) takes the bookkeeping and the
 derivation tree's shape (`CapTreeShape`: every child an untyped records is in
 the store) in their place (`windowObjId_admissible`).  It keeps its
-address-space check (`retypeWindowAddressRefusal`); each carve keeps its own
-collision checks until part 6 removes them
-(`docs/planning/SEL4_ABI_FIDELITY_PLAN.md`).
+address-space check (`retypeWindowAddressRefusal`); each carve's own collision
+checks went at part 6 (`v0.37.102`, below).
 
 Since `v0.37.99` (SX53.1 part 3) no global count refuses a carve: a range
 short of the window's ids is the store's one capacity refusal
@@ -6364,7 +6367,7 @@ non-interference composition has no step of its own for the stage: the
 carve's projection is the window's (`untypedRetypeWindow_preserves_projection`).
 
 Since `v0.37.101` (SX53.1 part 5) a carve's proofs read its id's freshness as
-a premise, not off the carve's own checks (which stay until part 6):
+a premise, not off the carve's own checks (which part 6 removes):
 `carveIdFresh` (the id holds no object, is no interrupt node's, and no untyped
 the source capability names records it as a child) is a conjunct of
 `UntypedStage`, and the window's chain (`RetypeCarveChain`) carries it for each
@@ -6378,6 +6381,16 @@ the readiness off the arms' premise bundles (`MappingArmPremises`, whose
 a hypothesis on the state they start from, carried across the trap-frame save,
 the IPC-buffer words and the argument spill
 (`retypeReady_syscallEntrySynced`, `retypeReady_writeFfiRegistersToTcb`).
+
+Since `v0.37.102` (SX53.1 part 6) a carve makes no check on its child id.  The
+untyped stage's admission (`untypedStageAdmitted`) is the device, address,
+size, authority, reset and capacity checks; the id's freshness is the stage's
+`carveIdFresh` conjunct, which the window proves of every carve it makes.  The
+refusals `childIdSelfOverwrite` and `childIdCollision` are removed, and their
+words 24 and 25 are retired holes (`retiredDiscriminants`,
+`ofDiscriminant?_retired_childIdSelfOverwrite`,
+`ofDiscriminant?_retired_childIdCollision`; Rust's `KernelError::RETIRED`); no
+other word moves.
 
 Every word the retype reads is read as a word (`windowWordOf`, a `wordLtNat`
 test before any `Nat`): the offset and the count, so a word at or above `2^63`

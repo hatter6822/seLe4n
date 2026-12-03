@@ -199,8 +199,6 @@ inductive KernelError where
   | untypedTypeMismatch      -- WS-F2: source object is not an UntypedObject
   | untypedDeviceRestriction -- WS-F2: device untyped cannot back kernel objects
   | untypedAllocSizeTooSmall -- WS-F2: allocSize smaller than minimum for object type
-  | childIdSelfOverwrite    -- WS-H2/H-06: childId = untypedId in the carve
-  | childIdCollision        -- WS-H2/A-26: childId collides with existing object or untyped child
   | addressOutOfBounds      -- WS-H11/A-05: physical address exceeds machine address width
   | ipcMessageTooLarge      -- WS-H12d/A-09: IPC message registers exceed maxMessageRegisters (120)
   | ipcMessageTooManyCaps   -- WS-H12d/A-09: reserved syscall-ABI code.  Raised

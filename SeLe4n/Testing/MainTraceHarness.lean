@@ -910,14 +910,6 @@ private def runUntypedMemoryTrace (counter : IO.Ref Nat) (st1 : SystemState) : I
   match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot ⟨55⟩ (carveDst 3) (.untyped 10) st1 with
   | .error err => IO.println s!"[UMT-019] retype-from-untyped alloc-size-too-small branch: {reprStr err}"
   | .ok _ => IO.println "[UMT-020] unexpected retype-from-untyped success with undersized allocation"
-  -- F2-09: WS-H2/H-06 childId self-overwrite guard — childId = untypedId
-  match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot demoUntyped (carveDst 3) .endpoint st1 with
-  | .error err => IO.println s!"[UMT-021] retype-from-untyped childId self-overwrite guard: {reprStr err}"
-  | .ok _ => IO.println "[UMT-022] unexpected retype-from-untyped success with childId = untypedId"
-  -- F2-10: WS-H2/A-26 childId collision — childId collides with existing object
-  match SeLe4n.Kernel.untypedRetypeObject untypedAuthSlot ⟨1⟩ (carveDst 3) .endpoint st1 with
-  | .error err => IO.println s!"[UMT-023] retype-from-untyped childId collision guard: {reprStr err}"
-  | .ok _ => IO.println "[UMT-024] unexpected retype-from-untyped success with childId collision"
   checkInvariants counter "post-untyped-retype-guards" st1
 
 -- ============================================================================

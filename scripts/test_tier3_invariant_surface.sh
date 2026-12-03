@@ -4002,6 +4002,14 @@ run_check "INVARIANT" rg -n -U '^      exact RecordsStage\.untypedRetypeFromCap 
 run_check "INVARIANT" rg -n -U '^  notIdle : isIdleThreadId tid = false\n  ready : st\.retypeReady$' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/Dispatch.lean
 run_check "INVARIANT" rg -n -U '^theorem retypeReady_saveCapturedSyscallFrame($|[ ({:\[\]])' SeLe4n/Kernel/SyscallDispatchEntry.lean
 run_check "INVARIANT" rg -n -U '^theorem retypeReady_syncUserWords($|[ ({:\[\]])' SeLe4n/Kernel/SyscallDispatchEntry.lean
+# WS-SX SX53.1 part 6: the carve's stage admits on the device, address, size,
+# authority, reset and capacity checks alone; the child id's freshness is the
+# stage's `carveIdFresh` conjunct, never a check, and the window's checks name
+# no premise the removed self-overwrite check needed.
+run_check "INVARIANT" rg -n -U '^def untypedStageAdmitted [^\n]*(\n([ \t][^\n]*)?)*    \(ut : UntypedObject\) : Bool :=\n  !\(ut\.isDevice && !ty\.deviceBackable\) &&\n  objectIdInAddressSpace st\.machine childId &&$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '        \| \.ok \(\) =>\n          if ut\.isDevice && !ty\.deviceBackable then \.untypedDeviceRestriction$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '^  ids : ∀ m, m < count →\n    isIrqNodeObjId InterruptLineSet\.capacity \(childIds m\) = false ∧$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindowAdmission.lean
+run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_refused_allocSizeTooSmall($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeWindowCode_eq_ofWords($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeWindowResultCode_eq($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeWindow_admitsEveryCarve($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindowAdmission.lean
@@ -4060,7 +4068,7 @@ run_negative_check "INVARIANT" rg -n '\buntypedRetypeFrame\b|\bretireFrames?\b|\
 run_check "INVARIANT" rg -n -U 'def untypedNextFrame \(ut : UntypedObject\) \(idx : Nat\) : FrameObject :=\n  \{ base := SeLe4n\.PAddr\.ofNat \(ut\.regionBase\.toNat \+ idx\)\n    isDevice := ut\.isDevice \}' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n -U 'def carveZeroFrame[^\n]*(\n([ \t][^\n]*)?)*  if frame\.isDevice then st\n  else \{ st with\n          machine := SeLe4n\.zeroMemoryRange st\.machine frame\.base SeLe4n\.pageBytes\n([ \t]*\n)*          physicalWrites := st\.physicalWrites\.pushAfter st\.physicalWritesDrained\n            \(SeLe4n\.Kernel\.Architecture\.PhysicalWrite\.zeroPage frame\.base\)\n          physicalWritesDrained := false \}' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^  !\(ut\.isDevice && !ty\.deviceBackable\) &&$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n '^          else if ut\.isDevice && !ty\.deviceBackable then \.untypedDeviceRestriction$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^          if ut\.isDevice && !ty\.deviceBackable then \.untypedDeviceRestriction$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 # A device untyped backs only untypeds and frames — a table must be RAM, and so
 # must every kernel object the carve makes.
 run_check "INVARIANT" rg -n -U 'def deviceBackable : KernelObjectType → Bool[^\n]*(\n([ \t][^\n]*)?)*  \| \.vspaceRoot => false(\n([ \t][^\n]*)?)*  \| \.untyped => true(\n([ \t][^\n]*)?)*  \| \.frame => true' SeLe4n/Model/Object/Structures.lean
@@ -10692,7 +10700,7 @@ run_check "INVARIANT" rg -n '^theorem declassifiedSignalReceiver_flow_ordinary_o
 # both sides of the ABI, and no other word moved.
 run_negative_check "INVARIANT" rg -n '^  \| declassificationDeniedAtReceiver' SeLe4n/Model/KernelError.lean
 run_check "INVARIANT" rg -n -U '^theorem ofDiscriminant\?_retired_declassificationDeniedAtReceiver :\n    ofDiscriminant\? 56 = none' SeLe4n/Model/KernelErrorWords.lean
-run_check "INVARIANT" rg -n 'pub const RETIRED: \[u32; 5\] = \[11, 35, 37, 56, 57\];' rust/sele4n-types/src/error.rs
+run_check "INVARIANT" rg -n 'pub const RETIRED: \[u32; 7\] = \[11, 24, 25, 35, 37, 56, 57\];' rust/sele4n-types/src/error.rs
 run_negative_check "INVARIANT" rg -n 'DeclassificationDeniedAtReceiver = 56' rust/sele4n-types/src/error.rs
 
 # SM9.C.1: the headline properties.  The badge really crosses; every
@@ -11677,7 +11685,13 @@ run_check "INVARIANT" rg -n 'toDiscriminant e < kernelErrorEncodingBound' SeLe4n
 # Discriminants 35 (the former invalidCapPtr), 37 (the former
 # allocationMisaligned), 56 (the former declassificationDeniedAtReceiver) and 57
 # (the former ipcCancelled) are retired and decode to none.
-run_check "INVARIANT" rg -n '^def retiredDiscriminants : List Nat := \[11, 35, 37, 56, 57\]$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n '^def retiredDiscriminants : List Nat := \[11, 24, 25, 35, 37, 56, 57\]$' SeLe4n/Model/KernelErrorWords.lean
+# 24 and 25 (the former childIdSelfOverwrite and childIdCollision) are retired
+# with the carve's collision checks: every carve's id is drawn fresh.
+run_check "INVARIANT" rg -n '^theorem ofDiscriminant\?_retired_childIdSelfOverwrite : ofDiscriminant\? 24 = none' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n '^theorem ofDiscriminant\?_retired_childIdCollision : ofDiscriminant\? 25 = none' SeLe4n/Model/KernelErrorWords.lean
+run_negative_check "INVARIANT" rg -n '\bchildIdSelfOverwrite\b|\bchildIdCollision\b' SeLe4n/Model/KernelError.lean SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_negative_check "INVARIANT" rg -n '\bChildIdSelfOverwrite\b|\bChildIdCollision\b' rust/sele4n-types/src/error.rs
 run_check "INVARIANT" rg -n '^theorem ofDiscriminant\?_retired_ipcCancelled : ofDiscriminant\? 57 = none' SeLe4n/Model/KernelErrorWords.lean
 run_check "INVARIANT" rg -n '^theorem ofDiscriminant\?_retired : ofDiscriminant\? 37 = none' SeLe4n/Model/KernelErrorWords.lean
 run_check "INVARIANT" rg -n '^theorem ofDiscriminant\?_retired_capPtr : ofDiscriminant\? 35 = none' SeLe4n/Model/KernelErrorWords.lean
