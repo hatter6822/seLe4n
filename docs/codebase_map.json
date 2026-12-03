@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "authority-policy",
-      "commit_sha": "3c1879787ce041fd3b82bcebd81c5c0632eec402",
-      "tree_sha": "3284a352c174d2f55de88cdef7355d3e01831b35",
-      "committed_at_utc": "2026-12-03T01:58:58+00:00"
+      "commit_sha": "6284fd8982f1b03462f0b38e1a3354bad26a7e47",
+      "tree_sha": "c083be4dd7806465249f775c82de0c57d2377d16",
+      "committed_at_utc": "2026-12-03T04:03:40+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "d4b3ed973931ef5c7d8108b820fa21b70b9bfee6e210399e7025773faaf1ce07"
+    "source_digest": "1d2e4ba3fd00860de153e57b1dac49d870dcabad023cb343b26f2a60951f7cc4"
   },
   "summary": {
     "module_count": 820,
@@ -27,7 +27,7 @@
     "version": "0.37.97",
     "lean_toolchain": "v4.28.0",
     "production_files": 745,
-    "production_loc": 727534,
+    "production_loc": 727537,
     "test_files": 75,
     "test_loc": 96484,
     "proved_theorem_lemma_decls": 27196,
@@ -571950,46 +571950,47 @@
         },
         {
           "kind": "def",
-          "name": "retypedObjectId",
-          "full_name": "SeLe4n.Platform.FFI.retypedObjectId",
-          "line": 1098,
-          "called": [
-            "SeLe4n.CPtr",
-            "SeLe4n.CPtr.ofNat",
-            "SeLe4n.Kernel.Concurrency.CoreId",
-            "SeLe4n.Kernel.resolveRetypeSlots",
-            "SeLe4n.Model.SchedulerState.currentOnCore",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.SystemState.lookupSlotCap",
-            "SeLe4n.ObjId"
-          ]
+          "name": "retypedObjectIdRefused",
+          "full_name": "SeLe4n.Platform.FFI.retypedObjectIdRefused",
+          "line": 1094,
+          "called": []
         },
         {
           "kind": "def",
-          "name": "retypedObjectIdRefused",
-          "full_name": "SeLe4n.Platform.FFI.retypedObjectIdRefused",
-          "line": 1115,
-          "called": []
+          "name": "retypedObjectIdWord",
+          "full_name": "SeLe4n.Platform.FFI.retypedObjectIdWord",
+          "line": 1104,
+          "called": [
+            "SeLe4n.CPtr",
+            "SeLe4n.CPtr.ofNat",
+            "SeLe4n.CPtr.toNat",
+            "SeLe4n.Kernel.Concurrency.CoreId",
+            "SeLe4n.Kernel.resolveRetypeSlotsK",
+            "SeLe4n.Model.SchedulerState.currentOnCore",
+            "SeLe4n.Model.SystemState",
+            "SeLe4n.Model.SystemState.lookupSlotCap",
+            "SeLe4n.Platform.FFI.retypedObjectIdRefused"
+          ]
         },
         {
           "kind": "def",
           "name": "retypedObjectIdExport",
           "full_name": "SeLe4n.Platform.FFI.retypedObjectIdExport",
-          "line": 1127,
+          "line": 1130,
           "called": [
-            "SeLe4n.CPtr.ofNat",
+            "SeLe4n.CPtr.ofWord",
             "SeLe4n.CPtr.toNat",
             "SeLe4n.Kernel.Concurrency.numCores",
             "SeLe4n.Platform.FFI.getKernelState",
-            "SeLe4n.Platform.FFI.retypedObjectId",
-            "SeLe4n.Platform.FFI.retypedObjectIdRefused"
+            "SeLe4n.Platform.FFI.retypedObjectIdRefused",
+            "SeLe4n.Platform.FFI.retypedObjectIdWord"
           ]
         },
         {
           "kind": "def",
           "name": "modifyGetKernelState",
           "full_name": "SeLe4n.Platform.FFI.modifyGetKernelState",
-          "line": 1192,
+          "line": 1195,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Platform.FFI.kernelStateRef"
@@ -571999,7 +572000,7 @@
           "kind": "def",
           "name": "initialiseKernelLabelingContext",
           "full_name": "SeLe4n.Platform.FFI.initialiseKernelLabelingContext",
-          "line": 1199,
+          "line": 1202,
           "called": [
             "SeLe4n.Kernel.LabelingContext",
             "SeLe4n.Platform.FFI.kernelLabelingContextRef"
@@ -572009,7 +572010,7 @@
           "kind": "def",
           "name": "getKernelLabelingContext",
           "full_name": "SeLe4n.Platform.FFI.getKernelLabelingContext",
-          "line": 1203,
+          "line": 1206,
           "called": [
             "SeLe4n.Kernel.LabelingContext",
             "SeLe4n.Platform.FFI.kernelLabelingContextRef"
@@ -572019,42 +572020,42 @@
           "kind": "def",
           "name": "insecureLabelingContextBootError",
           "full_name": "SeLe4n.Platform.FFI.insecureLabelingContextBootError",
-          "line": 1212,
+          "line": 1215,
           "called": []
         },
         {
           "kind": "def",
           "name": "uninstalledSeparationWitnessBootError",
           "full_name": "SeLe4n.Platform.FFI.uninstalledSeparationWitnessBootError",
-          "line": 1219,
+          "line": 1222,
           "called": []
         },
         {
           "kind": "def",
           "name": "incoherentNotificationLabelsBootError",
           "full_name": "SeLe4n.Platform.FFI.incoherentNotificationLabelsBootError",
-          "line": 1226,
+          "line": 1229,
           "called": []
         },
         {
           "kind": "def",
           "name": "unperformedBootPhysicalWritesBootError",
           "full_name": "SeLe4n.Platform.FFI.unperformedBootPhysicalWritesBootError",
-          "line": 1232,
+          "line": 1235,
           "called": []
         },
         {
           "kind": "opaque",
           "name": "ffiApplyPhysicalWrite",
           "full_name": "SeLe4n.Platform.FFI.ffiApplyPhysicalWrite",
-          "line": 1246,
+          "line": 1249,
           "called": []
         },
         {
           "kind": "def",
           "name": "applyLedgerFrom",
           "full_name": "SeLe4n.Platform.FFI.applyLedgerFrom",
-          "line": 1249,
+          "line": 1252,
           "called": [
             "SeLe4n.Kernel.Architecture.ledgerEntryAt",
             "SeLe4n.Platform.FFI.ffiApplyPhysicalWrite"
@@ -572064,7 +572065,7 @@
           "kind": "def",
           "name": "completePhysicalWrites",
           "full_name": "SeLe4n.Platform.FFI.completePhysicalWrites",
-          "line": 1259,
+          "line": 1262,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger",
             "SeLe4n.Platform.FFI.applyLedgerFrom"
@@ -572074,7 +572075,7 @@
           "kind": "def",
           "name": "bootAndInitialiseFromPlatformOn",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseFromPlatformOn",
-          "line": 1297,
+          "line": 1300,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -572098,7 +572099,7 @@
           "kind": "theorem",
           "name": "drainBootPhysicalWrites_notificationLabelsCoherent",
           "full_name": "SeLe4n.Platform.FFI.drainBootPhysicalWrites_notificationLabelsCoherent",
-          "line": 1336,
+          "line": 1339,
           "called": [
             "SeLe4n.Kernel.LabelingContext",
             "SeLe4n.Kernel.notificationLabelsCoherent",
@@ -572110,7 +572111,7 @@
           "kind": "theorem",
           "name": "drainBootPhysicalWrites_notificationLabelsAgree",
           "full_name": "SeLe4n.Platform.FFI.drainBootPhysicalWrites_notificationLabelsAgree",
-          "line": 1344,
+          "line": 1347,
           "called": [
             "SeLe4n.Kernel.LabelingContext",
             "SeLe4n.Kernel.notificationLabelsAgree",
@@ -572125,7 +572126,7 @@
           "kind": "theorem",
           "name": "bootAndInitialiseFromPlatformOn_incoherent",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseFromPlatformOn_incoherent",
-          "line": 1354,
+          "line": 1357,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -572144,7 +572145,7 @@
           "kind": "def",
           "name": "declaredCoresOfConfig",
           "full_name": "SeLe4n.Platform.FFI.declaredCoresOfConfig",
-          "line": 1383,
+          "line": 1386,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Concurrency.allCores",
@@ -572156,7 +572157,7 @@
           "kind": "theorem",
           "name": "declaredCoresOfConfig_allCores",
           "full_name": "SeLe4n.Platform.FFI.declaredCoresOfConfig_allCores",
-          "line": 1389,
+          "line": 1392,
           "called": [
             "SeLe4n.Kernel.Concurrency.allCores",
             "SeLe4n.Kernel.Concurrency.allCores_length",
@@ -572170,7 +572171,7 @@
           "kind": "theorem",
           "name": "declaredCoresOfConfig_length_le",
           "full_name": "SeLe4n.Platform.FFI.declaredCoresOfConfig_length_le",
-          "line": 1396,
+          "line": 1399,
           "called": [
             "SeLe4n.Kernel.Concurrency.allCores_length",
             "SeLe4n.Kernel.Concurrency.numCores",
@@ -572182,7 +572183,7 @@
           "kind": "def",
           "name": "bootAndInitialiseFromPlatform",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseFromPlatform",
-          "line": 1468,
+          "line": 1471,
           "called": [
             "SeLe4n.Kernel.LabelingContext",
             "SeLe4n.Model.SystemState",
@@ -572195,7 +572196,7 @@
           "kind": "def",
           "name": "bindPlatformConfig",
           "full_name": "SeLe4n.Platform.FFI.bindPlatformConfig",
-          "line": 1513,
+          "line": 1516,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.PlatformBinding",
@@ -572206,7 +572207,7 @@
           "kind": "theorem",
           "name": "bindPlatformConfig_machineConfig",
           "full_name": "SeLe4n.Platform.FFI.bindPlatformConfig_machineConfig",
-          "line": 1525,
+          "line": 1528,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.FFI.bindPlatformConfig",
@@ -572217,7 +572218,7 @@
           "kind": "theorem",
           "name": "bindPlatformConfig_declaredCoreCount",
           "full_name": "SeLe4n.Platform.FFI.bindPlatformConfig_declaredCoreCount",
-          "line": 1533,
+          "line": 1536,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.FFI.bindPlatformConfig",
@@ -572228,7 +572229,7 @@
           "kind": "theorem",
           "name": "bootAndInitialisePlatform_checked_declaredCoreCount",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialisePlatform_checked_declaredCoreCount",
-          "line": 1546,
+          "line": 1549,
           "called": [
             "SeLe4n.MachineState",
             "SeLe4n.Model.IntermediateState",
@@ -572251,7 +572252,7 @@
           "kind": "theorem",
           "name": "bootAndInitialisePlatform_checked_interruptLineCount",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialisePlatform_checked_interruptLineCount",
-          "line": 1561,
+          "line": 1564,
           "called": [
             "SeLe4n.MachineState",
             "SeLe4n.Model.IntermediateState",
@@ -572273,7 +572274,7 @@
           "kind": "theorem",
           "name": "bindPlatformConfig_initialInterfaces",
           "full_name": "SeLe4n.Platform.FFI.bindPlatformConfig_initialInterfaces",
-          "line": 1574,
+          "line": 1577,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.FFI.bindPlatformConfig",
@@ -572284,7 +572285,7 @@
           "kind": "theorem",
           "name": "bindPlatformConfig_initialThreads",
           "full_name": "SeLe4n.Platform.FFI.bindPlatformConfig_initialThreads",
-          "line": 1581,
+          "line": 1584,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.FFI.bindPlatformConfig",
@@ -572296,7 +572297,7 @@
           "kind": "theorem",
           "name": "bindPlatformConfig_bootVSpaceRoot",
           "full_name": "SeLe4n.Platform.FFI.bindPlatformConfig_bootVSpaceRoot",
-          "line": 1586,
+          "line": 1589,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.FFI.bindPlatformConfig",
@@ -572307,7 +572308,7 @@
           "kind": "theorem",
           "name": "bindPlatformConfig_initialObjects",
           "full_name": "SeLe4n.Platform.FFI.bindPlatformConfig_initialObjects",
-          "line": 1591,
+          "line": 1594,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.FFI.bindPlatformConfig",
@@ -572318,7 +572319,7 @@
           "kind": "def",
           "name": "bootAndInitialisePlatform",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialisePlatform",
-          "line": 1634,
+          "line": 1637,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger",
             "SeLe4n.Model.SystemState",
@@ -572334,7 +572335,7 @@
           "kind": "def",
           "name": "bootAndInitialiseRPi5",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5",
-          "line": 1652,
+          "line": 1655,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Platform.Boot.PlatformConfig",
@@ -572347,7 +572348,7 @@
           "kind": "theorem",
           "name": "bootAndInitialiseRPi5_eq",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5_eq",
-          "line": 1658,
+          "line": 1661,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.FFI.bootAndInitialisePlatform",
@@ -572360,7 +572361,7 @@
           "kind": "def",
           "name": "bootAndInitialiseRPi5OrHalt",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5OrHalt",
-          "line": 1680,
+          "line": 1683,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.FFI.bootAndInitialiseRPi5",
@@ -572371,7 +572372,7 @@
           "kind": "theorem",
           "name": "bootAndInitialiseRPi5OrHalt_of_ok",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5OrHalt_of_ok",
-          "line": 1688,
+          "line": 1691,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Platform.Boot.PlatformConfig",
@@ -572383,7 +572384,7 @@
           "kind": "inductive",
           "name": "DeviceTreeBootRefusal",
           "full_name": "SeLe4n.Platform.FFI.DeviceTreeBootRefusal",
-          "line": 1716,
+          "line": 1719,
           "called": [
             "SeLe4n.Platform.DeviceTreeParseError"
           ]
@@ -572392,7 +572393,7 @@
           "kind": "def",
           "name": "rpi5PlatformConfigFromDtb",
           "full_name": "SeLe4n.Platform.FFI.rpi5PlatformConfigFromDtb",
-          "line": 1759,
+          "line": 1762,
           "called": [
             "SeLe4n.MachineConfig",
             "SeLe4n.Platform.Boot.BootVSpaceRootEntry",
@@ -572414,7 +572415,7 @@
           "kind": "def",
           "name": "extendBootRamMap",
           "full_name": "SeLe4n.Platform.FFI.extendBootRamMap",
-          "line": 1794,
+          "line": 1797,
           "called": [
             "SeLe4n.Platform.FFI.ffiExtendBootRamMap",
             "SeLe4n.Platform.FFI.ffiReserveRegionMap",
@@ -572426,7 +572427,7 @@
           "kind": "def",
           "name": "bootAndInitialiseRPi5FromDtbOrHalt",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5FromDtbOrHalt",
-          "line": 1826,
+          "line": 1829,
           "called": [
             "SeLe4n.Platform.Boot.BootVSpaceRootEntry",
             "SeLe4n.Platform.Boot.ObjectEntry",
@@ -572442,7 +572443,7 @@
           "kind": "theorem",
           "name": "bootAndInitialiseRPi5FromDtbOrHalt_unparseable",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5FromDtbOrHalt_unparseable",
-          "line": 1838,
+          "line": 1841,
           "called": [
             "SeLe4n.Platform.Boot.BootVSpaceRootEntry",
             "SeLe4n.Platform.Boot.ObjectEntry",
@@ -572457,7 +572458,7 @@
           "kind": "theorem",
           "name": "bootAndInitialiseRPi5FromDtbOrHalt_accepted",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5FromDtbOrHalt_accepted",
-          "line": 1853,
+          "line": 1856,
           "called": [
             "SeLe4n.Platform.Boot.BootVSpaceRootEntry",
             "SeLe4n.Platform.Boot.ObjectEntry",
@@ -572474,7 +572475,7 @@
           "kind": "theorem",
           "name": "rpi5PlatformConfigFromDtb_refuses_foreign_board",
           "full_name": "SeLe4n.Platform.FFI.rpi5PlatformConfigFromDtb_refuses_foreign_board",
-          "line": 1868,
+          "line": 1871,
           "called": [
             "SeLe4n.MachineConfig",
             "SeLe4n.Platform.Boot.BootVSpaceRootEntry",
@@ -572492,7 +572493,7 @@
           "kind": "theorem",
           "name": "rpi5PlatformConfigFromDtb_refuses_uncovered_family",
           "full_name": "SeLe4n.Platform.FFI.rpi5PlatformConfigFromDtb_refuses_uncovered_family",
-          "line": 1889,
+          "line": 1892,
           "called": [
             "SeLe4n.MachineConfig",
             "SeLe4n.Platform.Boot.BootVSpaceRootEntry",
@@ -572516,7 +572517,7 @@
           "kind": "theorem",
           "name": "rpi5PlatformConfigFromDtb_refuses_missing_mmio",
           "full_name": "SeLe4n.Platform.FFI.rpi5PlatformConfigFromDtb_refuses_missing_mmio",
-          "line": 1916,
+          "line": 1919,
           "called": [
             "SeLe4n.MachineConfig",
             "SeLe4n.Platform.Boot.BootVSpaceRootEntry",
@@ -572534,7 +572535,7 @@
           "kind": "theorem",
           "name": "rpi5PlatformConfigFromDtb_ok_eq_fromDeviceTree",
           "full_name": "SeLe4n.Platform.FFI.rpi5PlatformConfigFromDtb_ok_eq_fromDeviceTree",
-          "line": 1938,
+          "line": 1941,
           "called": [
             "SeLe4n.MachineConfig",
             "SeLe4n.Platform.Boot.BootVSpaceRootEntry",
@@ -572552,7 +572553,7 @@
           "kind": "theorem",
           "name": "rpi5PlatformConfigFromDtb_ok_machineConfig",
           "full_name": "SeLe4n.Platform.FFI.rpi5PlatformConfigFromDtb_ok_machineConfig",
-          "line": 1967,
+          "line": 1970,
           "called": [
             "SeLe4n.MachineConfig",
             "SeLe4n.Platform.Boot.BootVSpaceRootEntry",
@@ -572574,7 +572575,7 @@
           "kind": "theorem",
           "name": "rpi5PlatformConfigFromDtb_ok_binds_detected_variant",
           "full_name": "SeLe4n.Platform.FFI.rpi5PlatformConfigFromDtb_ok_binds_detected_variant",
-          "line": 1994,
+          "line": 1997,
           "called": [
             "SeLe4n.MachineConfig",
             "SeLe4n.Platform.Boot.BootVSpaceRootEntry",
@@ -572599,7 +572600,7 @@
           "kind": "theorem",
           "name": "bootAndInitialisePlatform_eq_checked_boot",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialisePlatform_eq_checked_boot",
-          "line": 2033,
+          "line": 2036,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger",
             "SeLe4n.Kernel.notificationLabelsCoherent",
@@ -572624,7 +572625,7 @@
           "kind": "theorem",
           "name": "bootAndInitialisePlatform_rpi5_all_cores",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialisePlatform_rpi5_all_cores",
-          "line": 2060,
+          "line": 2063,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreads",
@@ -572639,7 +572640,7 @@
           "kind": "theorem",
           "name": "bootAndInitialiseRPi5_bound_config",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config",
-          "line": 2074,
+          "line": 2077,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.FFI.bindPlatformConfig",
@@ -572652,7 +572653,7 @@
           "kind": "theorem",
           "name": "bootAndInitialiseRPi5_bound_config_mem_family",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_mem_family",
-          "line": 2087,
+          "line": 2090,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.FFI.bindPlatformConfig",
@@ -572665,7 +572666,7 @@
           "kind": "theorem",
           "name": "bootAndInitialiseRPi5_bound_config_canonical",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_canonical",
-          "line": 2096,
+          "line": 2099,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig",
             "SeLe4n.Platform.FFI.bindPlatformConfig",
@@ -572680,7 +572681,7 @@
           "kind": "theorem",
           "name": "bootAndInitialiseRPi5_bound_config_declaredCoreCount",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_declaredCoreCount",
-          "line": 2107,
+          "line": 2110,
           "called": [
             "SeLe4n.MachineConfig",
             "SeLe4n.Platform.Boot.PlatformConfig",
@@ -572692,7 +572693,7 @@
           "kind": "theorem",
           "name": "bootAndInitialiseRPi5_bound_config_interruptLineCount",
           "full_name": "SeLe4n.Platform.FFI.bootAndInitialiseRPi5_bound_config_interruptLineCount",
-          "line": 2113,
+          "line": 2116,
           "called": [
             "SeLe4n.MachineConfig",
             "SeLe4n.Platform.Boot.PlatformConfig",
@@ -572705,7 +572706,7 @@
           "kind": "def",
           "name": "writeFfiRegistersToTcb",
           "full_name": "SeLe4n.Platform.FFI.writeFfiRegistersToTcb",
-          "line": 2142,
+          "line": 2145,
           "called": [
             "SeLe4n.Model.Syscall.wordOfNumber",
             "SeLe4n.Model.SystemState",
@@ -572719,7 +572720,7 @@
           "kind": "def",
           "name": "ffiRegisterSpill",
           "full_name": "SeLe4n.Platform.FFI.ffiRegisterSpill",
-          "line": 2165,
+          "line": 2168,
           "called": [
             "SeLe4n.Model.Syscall.wordOfNumber",
             "SeLe4n.Model.TCB",
@@ -572731,7 +572732,7 @@
           "kind": "theorem",
           "name": "writeFfiRegistersToTcb_eq_updateTcb",
           "full_name": "SeLe4n.Platform.FFI.writeFfiRegistersToTcb_eq_updateTcb",
-          "line": 2178,
+          "line": 2181,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -572744,7 +572745,7 @@
           "kind": "def",
           "name": "ffiRegistersHeld",
           "full_name": "SeLe4n.Platform.FFI.ffiRegistersHeld",
-          "line": 2186,
+          "line": 2189,
           "called": [
             "SeLe4n.Model.Syscall.wordOfNumber",
             "SeLe4n.RegisterFile"
@@ -572754,7 +572755,7 @@
           "kind": "theorem",
           "name": "ffiRegisterSpill_of_held",
           "full_name": "SeLe4n.Platform.FFI.ffiRegisterSpill_of_held",
-          "line": 2192,
+          "line": 2195,
           "called": [
             "SeLe4n.Model.TCB",
             "SeLe4n.Platform.FFI.ffiRegisterSpill",
@@ -572772,7 +572773,7 @@
           "kind": "def",
           "name": "writeFfiRegistersToTcbImpl",
           "full_name": "SeLe4n.Platform.FFI.writeFfiRegistersToTcbImpl",
-          "line": 2213,
+          "line": 2216,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.SystemState",
@@ -572787,7 +572788,7 @@
           "kind": "theorem",
           "name": "writeFfiRegistersToTcb_eq_impl",
           "full_name": "SeLe4n.Platform.FFI.writeFfiRegistersToTcb_eq_impl",
-          "line": 2222,
+          "line": 2225,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get?",
             "SeLe4n.Kernel.RobinHood.RHTable.insert_eq_self_of_get?",
@@ -572804,7 +572805,7 @@
           "kind": "theorem",
           "name": "writeFfiRegistersToTcb_getTcb?_of_held",
           "full_name": "SeLe4n.Platform.FFI.writeFfiRegistersToTcb_getTcb?_of_held",
-          "line": 2245,
+          "line": 2248,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -572823,7 +572824,7 @@
           "kind": "theorem",
           "name": "writeFfiRegistersToTcb_machine",
           "full_name": "SeLe4n.Platform.FFI.writeFfiRegistersToTcb_machine",
-          "line": 2263,
+          "line": 2266,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb_machine",
@@ -572835,7 +572836,7 @@
           "kind": "def",
           "name": "readReturnValue",
           "full_name": "SeLe4n.Platform.FFI.readReturnValue",
-          "line": 2291,
+          "line": 2294,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -572846,7 +572847,7 @@
           "kind": "theorem",
           "name": "readReturnValue_eq_readReturnFrame_x0",
           "full_name": "SeLe4n.Platform.FFI.readReturnValue_eq_readReturnFrame_x0",
-          "line": 2313,
+          "line": 2316,
           "called": [
             "SeLe4n.Kernel.Architecture.readReturnFrame",
             "SeLe4n.Model.SystemState",
@@ -572860,7 +572861,7 @@
           "kind": "def",
           "name": "syscallReturnOutcome",
           "full_name": "SeLe4n.Platform.FFI.syscallReturnOutcome",
-          "line": 2339,
+          "line": 2342,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.frameForShape",
@@ -572876,7 +572877,7 @@
           "kind": "def",
           "name": "syscallReturnOutcomeFrame",
           "full_name": "SeLe4n.Platform.FFI.syscallReturnOutcomeFrame",
-          "line": 2378,
+          "line": 2381,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallReturnFrame",
             "SeLe4n.Kernel.Architecture.frameForShape",
@@ -572891,7 +572892,7 @@
           "kind": "theorem",
           "name": "syscallReturnOutcome_of_getTcb?",
           "full_name": "SeLe4n.Platform.FFI.syscallReturnOutcome_of_getTcb?",
-          "line": 2386,
+          "line": 2389,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -572906,7 +572907,7 @@
           "kind": "theorem",
           "name": "syscallReturnOutcome_of_getTcb?_none",
           "full_name": "SeLe4n.Platform.FFI.syscallReturnOutcome_of_getTcb?_none",
-          "line": 2401,
+          "line": 2404,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -572918,7 +572919,7 @@
           "kind": "theorem",
           "name": "syscallReturnOutcome_blocks_of_not_runnable",
           "full_name": "SeLe4n.Platform.FFI.syscallReturnOutcome_blocks_of_not_runnable",
-          "line": 2412,
+          "line": 2415,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -572933,7 +572934,7 @@
           "kind": "theorem",
           "name": "syscallReturnOutcome_returns_of_runnable",
           "full_name": "SeLe4n.Platform.FFI.syscallReturnOutcome_returns_of_runnable",
-          "line": 2422,
+          "line": 2425,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -572949,7 +572950,7 @@
           "kind": "theorem",
           "name": "syscallReturnOutcome_blocks_iff",
           "full_name": "SeLe4n.Platform.FFI.syscallReturnOutcome_blocks_iff",
-          "line": 2434,
+          "line": 2437,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -572966,7 +572967,7 @@
           "kind": "theorem",
           "name": "syscallReturnOutcome_returns_runnable",
           "full_name": "SeLe4n.Platform.FFI.syscallReturnOutcome_returns_runnable",
-          "line": 2455,
+          "line": 2458,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallReturnFrame",
             "SeLe4n.Kernel.Architecture.isRunnable_eq_true_iff",
@@ -572985,7 +572986,7 @@
           "kind": "theorem",
           "name": "blockingArm_returns_no_frame",
           "full_name": "SeLe4n.Platform.FFI.blockingArm_returns_no_frame",
-          "line": 2474,
+          "line": 2477,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallReturnFrame",
             "SeLe4n.Model.SystemState",
@@ -573001,7 +573002,7 @@
           "kind": "theorem",
           "name": "syscallReturnOutcome_blocked_independent_of_id",
           "full_name": "SeLe4n.Platform.FFI.syscallReturnOutcome_blocked_independent_of_id",
-          "line": 2485,
+          "line": 2488,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -573016,7 +573017,7 @@
           "kind": "theorem",
           "name": "syscallReturnOutcome_blocked_ignores_staged_registers",
           "full_name": "SeLe4n.Platform.FFI.syscallReturnOutcome_blocked_ignores_staged_registers",
-          "line": 2497,
+          "line": 2500,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallReturnFrame",
             "SeLe4n.Kernel.Architecture.writeReturnFrameToTcb",
@@ -573036,7 +573037,7 @@
           "kind": "theorem",
           "name": "syscallReturnOutcome_ne_faulted",
           "full_name": "SeLe4n.Platform.FFI.syscallReturnOutcome_ne_faulted",
-          "line": 2516,
+          "line": 2519,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -573050,7 +573051,7 @@
           "kind": "def",
           "name": "syscallSuccessOutcome",
           "full_name": "SeLe4n.Platform.FFI.syscallSuccessOutcome",
-          "line": 2538,
+          "line": 2541,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.readReturnFrame",
@@ -573064,7 +573065,7 @@
           "kind": "theorem",
           "name": "syscallSuccessOutcome_of_replies",
           "full_name": "SeLe4n.Platform.FFI.syscallSuccessOutcome_of_replies",
-          "line": 2547,
+          "line": 2550,
           "called": [
             "SeLe4n.Model.Syscall.numberReturnsNothing",
             "SeLe4n.Model.SystemState",
@@ -573077,7 +573078,7 @@
           "kind": "theorem",
           "name": "syscallSuccessOutcome_of_returnsNothing",
           "full_name": "SeLe4n.Platform.FFI.syscallSuccessOutcome_of_returnsNothing",
-          "line": 2554,
+          "line": 2557,
           "called": [
             "SeLe4n.Kernel.Architecture.readReturnFrame",
             "SeLe4n.Model.Syscall.numberReturnsNothing",
@@ -573090,7 +573091,7 @@
           "kind": "theorem",
           "name": "syscallSuccessOutcome_returns_of_runnable",
           "full_name": "SeLe4n.Platform.FFI.syscallSuccessOutcome_returns_of_runnable",
-          "line": 2567,
+          "line": 2570,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -573105,7 +573106,7 @@
           "kind": "theorem",
           "name": "syscallSuccessOutcome_blocks_of_not_runnable",
           "full_name": "SeLe4n.Platform.FFI.syscallSuccessOutcome_blocks_of_not_runnable",
-          "line": 2580,
+          "line": 2583,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -573120,7 +573121,7 @@
           "kind": "theorem",
           "name": "syscallSuccessOutcome_blocks_of_getTcb?_none",
           "full_name": "SeLe4n.Platform.FFI.syscallSuccessOutcome_blocks_of_getTcb?_none",
-          "line": 2589,
+          "line": 2592,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -573133,7 +573134,7 @@
           "kind": "theorem",
           "name": "syscallSuccessOutcome_returns_runnable",
           "full_name": "SeLe4n.Platform.FFI.syscallSuccessOutcome_returns_runnable",
-          "line": 2602,
+          "line": 2605,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallReturnFrame",
             "SeLe4n.Kernel.Architecture.isRunnable_eq_true_iff",
@@ -573152,7 +573153,7 @@
           "kind": "theorem",
           "name": "syscallSuccessOutcome_blocks_iff",
           "full_name": "SeLe4n.Platform.FFI.syscallSuccessOutcome_blocks_iff",
-          "line": 2621,
+          "line": 2624,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Platform.FFI.syscallReturnOutcome",
@@ -573164,7 +573165,7 @@
           "kind": "theorem",
           "name": "syscallSuccessOutcome_ne_faulted",
           "full_name": "SeLe4n.Platform.FFI.syscallSuccessOutcome_ne_faulted",
-          "line": 2632,
+          "line": 2635,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Platform.FFI.syscallReturnOutcome_ne_faulted",
@@ -573176,7 +573177,7 @@
           "kind": "def",
           "name": "recordSyscallRefusal",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal",
-          "line": 2686,
+          "line": 2689,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -573194,7 +573195,7 @@
           "kind": "def",
           "name": "recordSyscallRefusalImpl",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusalImpl",
-          "line": 2712,
+          "line": 2715,
           "called": [
             "SeLe4n.CPtr.ofWord",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -573214,7 +573215,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusal_eq_impl",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal_eq_impl",
-          "line": 2733,
+          "line": 2736,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.CPtr.ofNat_toNat",
@@ -573229,7 +573230,7 @@
           "kind": "def",
           "name": "recordSyscallRefusalW",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusalW",
-          "line": 2751,
+          "line": 2754,
           "called": [
             "SeLe4n.CPtr.ofWord",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -573246,7 +573247,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusalW_eq",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusalW_eq",
-          "line": 2771,
+          "line": 2774,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573265,7 +573266,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusal_exempt",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal_exempt",
-          "line": 2788,
+          "line": 2791,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573282,7 +573283,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusal_undecodable",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal_undecodable",
-          "line": 2800,
+          "line": 2803,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573297,7 +573298,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusal_records",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal_records",
-          "line": 2811,
+          "line": 2814,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -573317,7 +573318,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusal_frame",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal_frame",
-          "line": 2835,
+          "line": 2838,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573332,7 +573333,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusal_preserves_proofLayerInvariantBundle",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal_preserves_proofLayerInvariantBundle",
-          "line": 2863,
+          "line": 2866,
           "called": [
             "SeLe4n.Kernel.Architecture.proofLayerInvariantBundle",
             "SeLe4n.Kernel.Architecture.proofLayerInvariantBundle_setDeclassificationRefusals",
@@ -573349,7 +573350,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusal_objects_eq",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal_objects_eq",
-          "line": 2877,
+          "line": 2880,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573363,7 +573364,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusal_scheduler_eq",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal_scheduler_eq",
-          "line": 2888,
+          "line": 2891,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573377,7 +573378,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusal_machine_eq",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal_machine_eq",
-          "line": 2899,
+          "line": 2902,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573391,7 +573392,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusal_readReturnFrame_eq",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal_readReturnFrame_eq",
-          "line": 2915,
+          "line": 2918,
           "called": [
             "SeLe4n.Kernel.Architecture.readReturnFrame",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -573408,7 +573409,7 @@
           "kind": "theorem",
           "name": "refusalRecord_domain_is_seam_resolved_at_seam",
           "full_name": "SeLe4n.Platform.FFI.refusalRecord_domain_is_seam_resolved_at_seam",
-          "line": 2934,
+          "line": 2937,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.DeclassificationRefusal",
@@ -573432,7 +573433,7 @@
           "kind": "theorem",
           "name": "recordSyscallRefusal_ledger_congr",
           "full_name": "SeLe4n.Platform.FFI.recordSyscallRefusal_ledger_congr",
-          "line": 2967,
+          "line": 2970,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573449,7 +573450,7 @@
           "kind": "theorem",
           "name": "refusalWrite_declassificationAuditLog_eq",
           "full_name": "SeLe4n.Platform.FFI.refusalWrite_declassificationAuditLog_eq",
-          "line": 2997,
+          "line": 3000,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573465,7 +573466,7 @@
           "kind": "theorem",
           "name": "refusalWrite_cannot_exhaust_trail",
           "full_name": "SeLe4n.Platform.FFI.refusalWrite_cannot_exhaust_trail",
-          "line": 3018,
+          "line": 3021,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.DeclassificationEvent",
@@ -573481,7 +573482,7 @@
           "kind": "def",
           "name": "syscallWindow",
           "full_name": "SeLe4n.Platform.FFI.syscallWindow",
-          "line": 3038,
+          "line": 3041,
           "called": [
             "SeLe4n.Model.Syscall.wordOfNumber"
           ]
@@ -573490,14 +573491,14 @@
           "kind": "def",
           "name": "svcFaultIP",
           "full_name": "SeLe4n.Platform.FFI.svcFaultIP",
-          "line": 3047,
+          "line": 3050,
           "called": []
         },
         {
           "kind": "def",
           "name": "capFaultReceivePhase?",
           "full_name": "SeLe4n.Platform.FFI.capFaultReceivePhase?",
-          "line": 3076,
+          "line": 3079,
           "called": [
             "SeLe4n.Model.SyscallId"
           ]
@@ -573506,7 +573507,7 @@
           "kind": "theorem",
           "name": "capFaultReceivePhase?_none_iff_records_or_capabilityFree",
           "full_name": "SeLe4n.Platform.FFI.capFaultReceivePhase?_none_iff_records_or_capabilityFree",
-          "line": 3131,
+          "line": 3134,
           "called": [
             "SeLe4n.Kernel.refusalSeamClass",
             "SeLe4n.Model.SyscallId",
@@ -573517,7 +573518,7 @@
           "kind": "def",
           "name": "syscallCapFaultAt",
           "full_name": "SeLe4n.Platform.FFI.syscallCapFaultAt",
-          "line": 3146,
+          "line": 3149,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState",
             "SeLe4n.Kernel.LabelingContext",
@@ -573544,7 +573545,7 @@
           "kind": "def",
           "name": "syscallCapFaultOf",
           "full_name": "SeLe4n.Platform.FFI.syscallCapFaultOf",
-          "line": 3223,
+          "line": 3226,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState",
             "SeLe4n.Kernel.SyscallGate",
@@ -573569,7 +573570,7 @@
           "kind": "def",
           "name": "syscallCapFaultOfW",
           "full_name": "SeLe4n.Platform.FFI.syscallCapFaultOfW",
-          "line": 3252,
+          "line": 3255,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState",
             "SeLe4n.Kernel.SyscallGate",
@@ -573591,7 +573592,7 @@
           "kind": "theorem",
           "name": "syscallCapFaultOfW_eq",
           "full_name": "SeLe4n.Platform.FFI.syscallCapFaultOfW_eq",
-          "line": 3279,
+          "line": 3282,
           "called": [
             "SeLe4n.Kernel.callerCspaceRoot",
             "SeLe4n.Kernel.receiveReplyFaultsW_eq",
@@ -573612,7 +573613,7 @@
           "kind": "theorem",
           "name": "syscallCapFaultAt_self",
           "full_name": "SeLe4n.Platform.FFI.syscallCapFaultAt_self",
-          "line": 3297,
+          "line": 3300,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState",
             "SeLe4n.Kernel.LabelingContext",
@@ -573633,7 +573634,7 @@
           "kind": "def",
           "name": "deliverSyscallCapFault",
           "full_name": "SeLe4n.Platform.FFI.deliverSyscallCapFault",
-          "line": 3337,
+          "line": 3340,
           "called": [
             "SeLe4n.Kernel.Architecture.faultContextOfThread",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -573651,7 +573652,7 @@
           "kind": "def",
           "name": "deliverSyscallCapFaultImpl",
           "full_name": "SeLe4n.Platform.FFI.deliverSyscallCapFaultImpl",
-          "line": 3348,
+          "line": 3351,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573669,7 +573670,7 @@
           "kind": "theorem",
           "name": "deliverSyscallCapFault_eq_impl",
           "full_name": "SeLe4n.Platform.FFI.deliverSyscallCapFault_eq_impl",
-          "line": 3357,
+          "line": 3360,
           "called": [
             "SeLe4n.Kernel.faultDeliveredWords_eq",
             "SeLe4n.Platform.FFI.deliverSyscallCapFault",
@@ -573680,7 +573681,7 @@
           "kind": "theorem",
           "name": "syscallCapFaultAt_none_of_no_fault_phase",
           "full_name": "SeLe4n.Platform.FFI.syscallCapFaultAt_none_of_no_fault_phase",
-          "line": 3366,
+          "line": 3369,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState",
             "SeLe4n.Kernel.LabelingContext",
@@ -573700,7 +573701,7 @@
           "kind": "theorem",
           "name": "syscallCapFaultAt_none_of_lookup_ok",
           "full_name": "SeLe4n.Platform.FFI.syscallCapFaultAt_none_of_lookup_ok",
-          "line": 3381,
+          "line": 3384,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState",
             "SeLe4n.Kernel.LabelingContext",
@@ -573727,7 +573728,7 @@
           "kind": "theorem",
           "name": "syscallReceivesOnCap_iff_receivePhase",
           "full_name": "SeLe4n.Platform.FFI.syscallReceivesOnCap_iff_receivePhase",
-          "line": 3402,
+          "line": 3405,
           "called": [
             "SeLe4n.Kernel.syscallReceivesOnCap",
             "SeLe4n.Model.SyscallId",
@@ -573738,7 +573739,7 @@
           "kind": "def",
           "name": "seamOperationCode",
           "full_name": "SeLe4n.Platform.FFI.seamOperationCode",
-          "line": 3413,
+          "line": 3416,
           "called": [
             "SeLe4n.Model.SyscallId.encodingBound",
             "SeLe4n.Model.SystemState",
@@ -573752,7 +573753,7 @@
           "kind": "def",
           "name": "syscallDropsCapFault",
           "full_name": "SeLe4n.Platform.FFI.syscallDropsCapFault",
-          "line": 3425,
+          "line": 3428,
           "called": [
             "SeLe4n.Model.Syscall.numberDropsInvocationFault"
           ]
@@ -573761,7 +573762,7 @@
           "kind": "def",
           "name": "syscallDropsFault",
           "full_name": "SeLe4n.Platform.FFI.syscallDropsFault",
-          "line": 3430,
+          "line": 3433,
           "called": [
             "SeLe4n.Model.Fault",
             "SeLe4n.Platform.FFI.syscallDropsCapFault"
@@ -573771,7 +573772,7 @@
           "kind": "def",
           "name": "recordDroppedFault",
           "full_name": "SeLe4n.Platform.FFI.recordDroppedFault",
-          "line": 3444,
+          "line": 3447,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573787,7 +573788,7 @@
           "kind": "theorem",
           "name": "recordDroppedFault_capFault",
           "full_name": "SeLe4n.Platform.FFI.recordDroppedFault_capFault",
-          "line": 3455,
+          "line": 3458,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573803,7 +573804,7 @@
           "kind": "theorem",
           "name": "recordDroppedFault_objects_eq",
           "full_name": "SeLe4n.Platform.FFI.recordDroppedFault_objects_eq",
-          "line": 3464,
+          "line": 3467,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573819,7 +573820,7 @@
           "kind": "theorem",
           "name": "recordDroppedFault_scheduler_eq",
           "full_name": "SeLe4n.Platform.FFI.recordDroppedFault_scheduler_eq",
-          "line": 3474,
+          "line": 3477,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573835,7 +573836,7 @@
           "kind": "def",
           "name": "recordDroppedLookupW",
           "full_name": "SeLe4n.Platform.FFI.recordDroppedLookupW",
-          "line": 3487,
+          "line": 3490,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573852,7 +573853,7 @@
           "kind": "theorem",
           "name": "recordDroppedLookupW_eq",
           "full_name": "SeLe4n.Platform.FFI.recordDroppedLookupW_eq",
-          "line": 3499,
+          "line": 3502,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -573871,7 +573872,7 @@
           "kind": "theorem",
           "name": "syscallDropsCapFault_recv",
           "full_name": "SeLe4n.Platform.FFI.syscallDropsCapFault_recv",
-          "line": 3512,
+          "line": 3515,
           "called": [
             "SeLe4n.Platform.FFI.syscallDropsCapFault"
           ]
@@ -573880,7 +573881,7 @@
           "kind": "theorem",
           "name": "syscallDropsCapFault_blocking",
           "full_name": "SeLe4n.Platform.FFI.syscallDropsCapFault_blocking",
-          "line": 3517,
+          "line": 3520,
           "called": [
             "SeLe4n.Model.Syscall",
             "SeLe4n.Model.Syscall.dropsInvocationFault",
@@ -573894,7 +573895,7 @@
           "kind": "theorem",
           "name": "syscallDropsCapFault_nonBlocking",
           "full_name": "SeLe4n.Platform.FFI.syscallDropsCapFault_nonBlocking",
-          "line": 3526,
+          "line": 3529,
           "called": [
             "SeLe4n.Model.Syscall",
             "SeLe4n.Model.Syscall.dropsInvocationFault",
@@ -573907,7 +573908,7 @@
           "kind": "def",
           "name": "syscallDispatchFromAbi",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi",
-          "line": 3591,
+          "line": 3594,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.errorFrame",
@@ -573937,7 +573938,7 @@
           "kind": "theorem",
           "name": "writeFfiRegistersToTcb_scheduler",
           "full_name": "SeLe4n.Platform.FFI.writeFfiRegistersToTcb_scheduler",
-          "line": 3680,
+          "line": 3683,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb_scheduler",
@@ -573949,7 +573950,7 @@
           "kind": "def",
           "name": "syscallRefusalOutcome",
           "full_name": "SeLe4n.Platform.FFI.syscallRefusalOutcome",
-          "line": 3690,
+          "line": 3693,
           "called": [
             "SeLe4n.Model.Fault",
             "SeLe4n.Model.KernelError",
@@ -573963,7 +573964,7 @@
           "kind": "def",
           "name": "syscallRefusalOutcomeAt",
           "full_name": "SeLe4n.Platform.FFI.syscallRefusalOutcomeAt",
-          "line": 3704,
+          "line": 3707,
           "called": [
             "SeLe4n.Kernel.LabelingContext",
             "SeLe4n.Model.Fault",
@@ -573978,7 +573979,7 @@
           "kind": "def",
           "name": "syscallArmOutcome",
           "full_name": "SeLe4n.Platform.FFI.syscallArmOutcome",
-          "line": 3718,
+          "line": 3721,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.SystemState"
@@ -573988,7 +573989,7 @@
           "kind": "def",
           "name": "syscallLookupOutcome",
           "full_name": "SeLe4n.Platform.FFI.syscallLookupOutcome",
-          "line": 3728,
+          "line": 3731,
           "called": [
             "SeLe4n.CPtr",
             "SeLe4n.Model.KernelError",
@@ -574001,7 +574002,7 @@
           "kind": "theorem",
           "name": "capFaultReceivePhase?_of_receiveReplyFaults",
           "full_name": "SeLe4n.Platform.FFI.capFaultReceivePhase?_of_receiveReplyFaults",
-          "line": 3738,
+          "line": 3741,
           "called": [
             "SeLe4n.CPtr",
             "SeLe4n.Kernel.SyscallGate",
@@ -574019,7 +574020,7 @@
           "kind": "theorem",
           "name": "syscallEntryCheckedK_outcome_eq_afterReply",
           "full_name": "SeLe4n.Platform.FFI.syscallEntryCheckedK_outcome_eq_afterReply",
-          "line": 3754,
+          "line": 3757,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -574053,7 +574054,7 @@
           "kind": "theorem",
           "name": "syscallEntryCheckedK_outcome_eq",
           "full_name": "SeLe4n.Platform.FFI.syscallEntryCheckedK_outcome_eq",
-          "line": 3822,
+          "line": 3825,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -574086,7 +574087,7 @@
           "kind": "def",
           "name": "deliverSyscallLookupFault",
           "full_name": "SeLe4n.Platform.FFI.deliverSyscallLookupFault",
-          "line": 3910,
+          "line": 3913,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -574109,7 +574110,7 @@
           "kind": "theorem",
           "name": "deliverSyscallLookupFault_eq",
           "full_name": "SeLe4n.Platform.FFI.deliverSyscallLookupFault_eq",
-          "line": 3926,
+          "line": 3929,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -574139,7 +574140,7 @@
           "kind": "def",
           "name": "returnOutcomeWords",
           "full_name": "SeLe4n.Platform.FFI.returnOutcomeWords",
-          "line": 3960,
+          "line": 3963,
           "called": [
             "SeLe4n.Kernel.Architecture.syscallReturnShape",
             "SeLe4n.Kernel.Architecture.tcbWithholdsReply",
@@ -574154,7 +574155,7 @@
           "kind": "theorem",
           "name": "returnOutcomeWords_eq",
           "full_name": "SeLe4n.Platform.FFI.returnOutcomeWords_eq",
-          "line": 3979,
+          "line": 3982,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome.mailboxFrame",
             "SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord",
@@ -574183,7 +574184,7 @@
           "kind": "def",
           "name": "errorOutcomeWords",
           "full_name": "SeLe4n.Platform.FFI.errorOutcomeWords",
-          "line": 4016,
+          "line": 4019,
           "called": [
             "SeLe4n.Kernel.Architecture.errorInfoWord",
             "SeLe4n.Model.KernelError",
@@ -574195,7 +574196,7 @@
           "kind": "theorem",
           "name": "errorOutcomeWords_eq",
           "full_name": "SeLe4n.Platform.FFI.errorOutcomeWords_eq",
-          "line": 4021,
+          "line": 4024,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.SyscallOutcome.words",
@@ -574208,7 +574209,7 @@
           "kind": "def",
           "name": "errorRefusalWords",
           "full_name": "SeLe4n.Platform.FFI.errorRefusalWords",
-          "line": 4032,
+          "line": 4035,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.SyscallOutcome.words",
@@ -574229,7 +574230,7 @@
           "kind": "def",
           "name": "errorRefusalWordsW",
           "full_name": "SeLe4n.Platform.FFI.errorRefusalWordsW",
-          "line": 4047,
+          "line": 4050,
           "called": [
             "SeLe4n.Kernel.Architecture.errorLabelBase",
             "SeLe4n.Kernel.Architecture.errorOverflowWritten",
@@ -574248,7 +574249,7 @@
           "kind": "theorem",
           "name": "errorRefusalWordsW_eq",
           "full_name": "SeLe4n.Platform.FFI.errorRefusalWordsW_eq",
-          "line": 4063,
+          "line": 4066,
           "called": [
             "SeLe4n.Kernel.Architecture.errorInfoWord",
             "SeLe4n.Kernel.Architecture.errorLabel",
@@ -574279,7 +574280,7 @@
           "kind": "def",
           "name": "abiEntryFinishW",
           "full_name": "SeLe4n.Platform.FFI.abiEntryFinishW",
-          "line": 4092,
+          "line": 4095,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.SyscallOutcome.words",
@@ -574310,7 +574311,7 @@
           "kind": "theorem",
           "name": "abiEntryRoutedWith_eq",
           "full_name": "SeLe4n.Platform.FFI.abiEntryRoutedWith_eq",
-          "line": 4140,
+          "line": 4143,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.SyscallOutcome.words",
@@ -574349,7 +574350,7 @@
           "kind": "def",
           "name": "noCallerReturnWords",
           "full_name": "SeLe4n.Platform.FFI.noCallerReturnWords",
-          "line": 4213,
+          "line": 4216,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.SyscallOutcome.words",
@@ -574360,7 +574361,7 @@
           "kind": "def",
           "name": "syscallDispatchFromAbiWords",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbiWords",
-          "line": 4219,
+          "line": 4222,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -574378,7 +574379,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbiWords_eq",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbiWords_eq",
-          "line": 4239,
+          "line": 4242,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.SyscallOutcome.words",
@@ -574411,7 +574412,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_total",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_total",
-          "line": 4299,
+          "line": 4302,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.errorFrame",
@@ -574435,7 +574436,7 @@
           "kind": "def",
           "name": "syscallDispatchFromAbiImpl",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbiImpl",
-          "line": 4347,
+          "line": 4350,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome",
             "SeLe4n.Kernel.Architecture.SyscallOutcome.ofWords",
@@ -574449,7 +574450,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_eq_impl",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_eq_impl",
-          "line": 4358,
+          "line": 4361,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallOutcome.ofWords_words",
             "SeLe4n.Platform.FFI.syscallDispatchFromAbi",
@@ -574462,7 +574463,7 @@
           "kind": "def",
           "name": "suspendThreadInner",
           "full_name": "SeLe4n.Platform.FFI.suspendThreadInner",
-          "line": 4405,
+          "line": 4408,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.Lifecycle.Suspend.suspendThreadOnCore",
@@ -574478,21 +574479,21 @@
           "kind": "opaque",
           "name": "ffiIcIalluIs",
           "full_name": "SeLe4n.Platform.FFI.ffiIcIalluIs",
-          "line": 4440,
+          "line": 4443,
           "called": []
         },
         {
           "kind": "opaque",
           "name": "ffiIcMaintenance",
           "full_name": "SeLe4n.Platform.FFI.ffiIcMaintenance",
-          "line": 4477,
+          "line": 4480,
           "called": []
         },
         {
           "kind": "def",
           "name": "icMaintenanceBroadcast",
           "full_name": "SeLe4n.Platform.FFI.icMaintenanceBroadcast",
-          "line": 4529,
+          "line": 4532,
           "called": [
             "SeLe4n.Kernel.Architecture.ICacheInvalidation",
             "SeLe4n.Kernel.Architecture.ICacheInvalidation.toOpTag",
@@ -574505,28 +574506,28 @@
           "kind": "opaque",
           "name": "ffiEntryWordBuffer",
           "full_name": "SeLe4n.Platform.FFI.ffiEntryWordBuffer",
-          "line": 4544,
+          "line": 4547,
           "called": []
         },
         {
           "kind": "opaque",
           "name": "ffiKernelHeapFreeBytes",
           "full_name": "SeLe4n.Platform.FFI.ffiKernelHeapFreeBytes",
-          "line": 4556,
+          "line": 4559,
           "called": []
         },
         {
           "kind": "opaque",
           "name": "ffiCaptureUserWords",
           "full_name": "SeLe4n.Platform.FFI.ffiCaptureUserWords",
-          "line": 4575,
+          "line": 4578,
           "called": []
         },
         {
           "kind": "def",
           "name": "physicalWriteApply",
           "full_name": "SeLe4n.Platform.FFI.physicalWriteApply",
-          "line": 4578,
+          "line": 4581,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWrite",
             "SeLe4n.Kernel.Architecture.PhysicalWrite.addr",
@@ -574539,7 +574540,7 @@
           "kind": "def",
           "name": "performPhysicalWrites",
           "full_name": "SeLe4n.Platform.FFI.performPhysicalWrites",
-          "line": 4603,
+          "line": 4606,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWrite",
             "SeLe4n.Platform.FFI.physicalWriteApply"
@@ -574549,7 +574550,7 @@
           "kind": "theorem",
           "name": "performPhysicalWrites_nil",
           "full_name": "SeLe4n.Platform.FFI.performPhysicalWrites_nil",
-          "line": 4607,
+          "line": 4610,
           "called": [
             "SeLe4n.Platform.FFI.performPhysicalWrites"
           ]
@@ -574558,7 +574559,7 @@
           "kind": "theorem",
           "name": "performPhysicalWrites_cons",
           "full_name": "SeLe4n.Platform.FFI.performPhysicalWrites_cons",
-          "line": 4612,
+          "line": 4615,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWrite",
             "SeLe4n.Platform.FFI.performPhysicalWrites",
@@ -574569,7 +574570,7 @@
           "kind": "theorem",
           "name": "applyLedgerFrom_eq",
           "full_name": "SeLe4n.Platform.FFI.applyLedgerFrom_eq",
-          "line": 4617,
+          "line": 4620,
           "called": [
             "SeLe4n.Kernel.Architecture.decodeLedgerFrom",
             "SeLe4n.Platform.FFI.applyLedgerFrom",
@@ -574580,7 +574581,7 @@
           "kind": "theorem",
           "name": "completePhysicalWrites_eq",
           "full_name": "SeLe4n.Platform.FFI.completePhysicalWrites_eq",
-          "line": 4625,
+          "line": 4628,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWrite.words",
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger",
@@ -574597,7 +574598,7 @@
           "kind": "def",
           "name": "completeIcacheMaintenance",
           "full_name": "SeLe4n.Platform.FFI.completeIcacheMaintenance",
-          "line": 4679,
+          "line": 4682,
           "called": [
             "SeLe4n.Kernel.Architecture.ICacheInvalidation",
             "SeLe4n.Platform.FFI.icMaintenanceBroadcast"
@@ -574607,7 +574608,7 @@
           "kind": "theorem",
           "name": "completeIcacheMaintenance_nil",
           "full_name": "SeLe4n.Platform.FFI.completeIcacheMaintenance_nil",
-          "line": 4687,
+          "line": 4690,
           "called": [
             "SeLe4n.Platform.FFI.completeIcacheMaintenance"
           ]
@@ -574616,7 +574617,7 @@
           "kind": "theorem",
           "name": "completeIcacheMaintenance_singleton",
           "full_name": "SeLe4n.Platform.FFI.completeIcacheMaintenance_singleton",
-          "line": 4693,
+          "line": 4696,
           "called": [
             "SeLe4n.Kernel.Architecture.ICacheInvalidation",
             "SeLe4n.Platform.FFI.completeIcacheMaintenance",
@@ -574627,7 +574628,7 @@
           "kind": "theorem",
           "name": "completeIcacheMaintenance_cons",
           "full_name": "SeLe4n.Platform.FFI.completeIcacheMaintenance_cons",
-          "line": 4701,
+          "line": 4704,
           "called": [
             "SeLe4n.Kernel.Architecture.ICacheInvalidation",
             "SeLe4n.Platform.FFI.completeIcacheMaintenance",
@@ -574638,14 +574639,14 @@
           "kind": "opaque",
           "name": "ffiInstallTranslation",
           "full_name": "SeLe4n.Platform.FFI.ffiInstallTranslation",
-          "line": 4713,
+          "line": 4716,
           "called": []
         },
         {
           "kind": "def",
           "name": "installThreadTranslation",
           "full_name": "SeLe4n.Platform.FFI.installThreadTranslation",
-          "line": 4718,
+          "line": 4721,
           "called": [
             "SeLe4n.Kernel.Architecture.threadTranslationOperands",
             "SeLe4n.Model.SystemState",
@@ -574657,7 +574658,7 @@
           "kind": "opaque",
           "name": "ffiRestoreStageContext",
           "full_name": "SeLe4n.Platform.FFI.ffiRestoreStageContext",
-          "line": 4728,
+          "line": 4731,
           "called": [
             "SeLe4n.RegisterFile"
           ]
@@ -574666,14 +574667,14 @@
           "kind": "opaque",
           "name": "ffiRestoreCommit",
           "full_name": "SeLe4n.Platform.FFI.ffiRestoreCommit",
-          "line": 4747,
+          "line": 4750,
           "called": []
         },
         {
           "kind": "def",
           "name": "restoreTrapFrame",
           "full_name": "SeLe4n.Platform.FFI.restoreTrapFrame",
-          "line": 4754,
+          "line": 4757,
           "called": [
             "SeLe4n.Kernel.Architecture.RestoreTarget",
             "SeLe4n.Platform.FFI.ffiRestoreCommit",
@@ -574684,7 +574685,7 @@
           "kind": "def",
           "name": "restoreTrapFrameParts",
           "full_name": "SeLe4n.Platform.FFI.restoreTrapFrameParts",
-          "line": 4767,
+          "line": 4770,
           "called": [
             "SeLe4n.Platform.FFI.ffiRestoreCommit",
             "SeLe4n.Platform.FFI.ffiRestoreStageContext",
@@ -574695,7 +574696,7 @@
           "kind": "theorem",
           "name": "restoreTrapFrameParts_eq",
           "full_name": "SeLe4n.Platform.FFI.restoreTrapFrameParts_eq",
-          "line": 4775,
+          "line": 4778,
           "called": [
             "SeLe4n.Kernel.Architecture.RestoreTarget",
             "SeLe4n.Kernel.Architecture.RestoreTarget.asid",
@@ -574710,7 +574711,7 @@
           "kind": "theorem",
           "name": "restoreTrapFrameParts_onCore",
           "full_name": "SeLe4n.Platform.FFI.restoreTrapFrameParts_onCore",
-          "line": 4784,
+          "line": 4787,
           "called": [
             "SeLe4n.Kernel.Architecture.restoreAsidOnCore",
             "SeLe4n.Kernel.Architecture.restoreAsidOnCore_eq",
@@ -574732,7 +574733,7 @@
           "kind": "opaque",
           "name": "ffiFpCapture",
           "full_name": "SeLe4n.Platform.FFI.ffiFpCapture",
-          "line": 4808,
+          "line": 4811,
           "called": [
             "SeLe4n.FpContext"
           ]
@@ -574741,7 +574742,7 @@
           "kind": "opaque",
           "name": "ffiFpCaptureInto",
           "full_name": "SeLe4n.Platform.FFI.ffiFpCaptureInto",
-          "line": 4818,
+          "line": 4821,
           "called": [
             "SeLe4n.FpContext"
           ]
@@ -574750,7 +574751,7 @@
           "kind": "opaque",
           "name": "ffiFpStageContext",
           "full_name": "SeLe4n.Platform.FFI.ffiFpStageContext",
-          "line": 4826,
+          "line": 4829,
           "called": [
             "SeLe4n.FpContext"
           ]
@@ -574759,14 +574760,14 @@
           "kind": "opaque",
           "name": "ffiFpLoadCommit",
           "full_name": "SeLe4n.Platform.FFI.ffiFpLoadCommit",
-          "line": 4835,
+          "line": 4838,
           "called": []
         },
         {
           "kind": "def",
           "name": "captureLiveFp",
           "full_name": "SeLe4n.Platform.FFI.captureLiveFp",
-          "line": 4839,
+          "line": 4842,
           "called": [
             "SeLe4n.FpContext",
             "SeLe4n.Platform.FFI.ffiFpCapture"
@@ -574776,7 +574777,7 @@
           "kind": "def",
           "name": "loadFpContext",
           "full_name": "SeLe4n.Platform.FFI.loadFpContext",
-          "line": 4844,
+          "line": 4847,
           "called": [
             "SeLe4n.FpContext",
             "SeLe4n.Platform.FFI.ffiFpLoadCommit",
@@ -574787,7 +574788,7 @@
           "kind": "theorem",
           "name": "icMaintenanceBroadcast_iallu_encoding",
           "full_name": "SeLe4n.Platform.FFI.icMaintenanceBroadcast_iallu_encoding",
-          "line": 4849,
+          "line": 4852,
           "called": [
             "SeLe4n.Kernel.Architecture.ICacheInvalidation",
             "SeLe4n.Kernel.Architecture.ICacheInvalidation.toOpTag",
@@ -574798,7 +574799,7 @@
           "kind": "theorem",
           "name": "icMaintenanceBroadcast_ivauPage_encoding",
           "full_name": "SeLe4n.Platform.FFI.icMaintenanceBroadcast_ivauPage_encoding",
-          "line": 4856,
+          "line": 4859,
           "called": [
             "SeLe4n.Kernel.Architecture.ICacheInvalidation",
             "SeLe4n.Kernel.Architecture.ICacheInvalidation.toOpTag",
@@ -574811,7 +574812,7 @@
           "kind": "theorem",
           "name": "icMaintenanceBroadcast_cleanRangeIallu_encoding",
           "full_name": "SeLe4n.Platform.FFI.icMaintenanceBroadcast_cleanRangeIallu_encoding",
-          "line": 4865,
+          "line": 4868,
           "called": [
             "SeLe4n.Kernel.Architecture.ICacheInvalidation",
             "SeLe4n.Kernel.Architecture.ICacheInvalidation.toOpTag",
@@ -574825,21 +574826,21 @@
           "kind": "opaque",
           "name": "ffiCacheCleanPagetableRange",
           "full_name": "SeLe4n.Platform.FFI.ffiCacheCleanPagetableRange",
-          "line": 4900,
+          "line": 4903,
           "called": []
         },
         {
           "kind": "opaque",
           "name": "ffiIcIallu",
           "full_name": "SeLe4n.Platform.FFI.ffiIcIallu",
-          "line": 4913,
+          "line": 4916,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_ne_error",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_ne_error",
-          "line": 4922,
+          "line": 4925,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -574853,7 +574854,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_ok_of_syscallEntryChecked_ok",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_ok_of_syscallEntryChecked_ok",
-          "line": 4945,
+          "line": 4948,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -574873,7 +574874,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_blocks_of_not_runnable",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_blocks_of_not_runnable",
-          "line": 4976,
+          "line": 4979,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -574896,7 +574897,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_blocked_returns_no_frame",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_blocked_returns_no_frame",
-          "line": 4998,
+          "line": 5001,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallReturnFrame",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -574919,7 +574920,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_implies_capability_held",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_implies_capability_held",
-          "line": 5046,
+          "line": 5049,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -574950,7 +574951,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_error_of_syscallEntryChecked_error",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_error_of_syscallEntryChecked_error",
-          "line": 5115,
+          "line": 5118,
           "called": [
             "SeLe4n.Kernel.Architecture.errorFrameFor",
             "SeLe4n.Kernel.Architecture.recordErrorOverflow",
@@ -574977,7 +574978,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_capFault_faulted",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_capFault_faulted",
-          "line": 5152,
+          "line": 5155,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -575002,7 +575003,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_error_resumes_of_not_call",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_error_resumes_of_not_call",
-          "line": 5186,
+          "line": 5189,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -575027,7 +575028,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_invokeFault_dropped",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_invokeFault_dropped",
-          "line": 5222,
+          "line": 5225,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -575052,7 +575053,7 @@
           "kind": "theorem",
           "name": "recordDroppedFault_frame",
           "full_name": "SeLe4n.Platform.FFI.recordDroppedFault_frame",
-          "line": 5252,
+          "line": 5255,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -575069,7 +575070,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_invokeFault_dropped_frame",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_invokeFault_dropped_frame",
-          "line": 5268,
+          "line": 5271,
           "called": [
             "SeLe4n.Kernel.Architecture.readReturnFrame",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -575096,7 +575097,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_invokeFault_dropped_records",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_invokeFault_dropped_records",
-          "line": 5305,
+          "line": 5308,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -575129,7 +575130,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_resumes_frame",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_resumes_frame",
-          "line": 5352,
+          "line": 5355,
           "called": [
             "SeLe4n.Kernel.Architecture.readReturnFrame",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -575150,7 +575151,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_error_stages_no_frame",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_error_stages_no_frame",
-          "line": 5379,
+          "line": 5382,
           "called": [
             "SeLe4n.Kernel.Architecture.readReturnFrame",
             "SeLe4n.Kernel.Architecture.readReturnFrame_recordErrorOverflow",
@@ -575180,7 +575181,7 @@
           "kind": "theorem",
           "name": "refusalLedger_write_is_caller_invisible",
           "full_name": "SeLe4n.Platform.FFI.refusalLedger_write_is_caller_invisible",
-          "line": 5431,
+          "line": 5434,
           "called": [
             "SeLe4n.Kernel.Architecture.errorFrameFor",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -575205,7 +575206,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_records_refusal",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_records_refusal",
-          "line": 5464,
+          "line": 5467,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Kernel.Architecture.recordErrorOverflow",
@@ -575242,7 +575243,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_exempt_refusal_frames_ledger",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_exempt_refusal_frames_ledger",
-          "line": 5517,
+          "line": 5520,
           "called": [
             "SeLe4n.Kernel.Architecture.recordErrorOverflow",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -575272,7 +575273,7 @@
           "kind": "theorem",
           "name": "syscallDispatchFromAbi_illegalState_when_no_current",
           "full_name": "SeLe4n.Platform.FFI.syscallDispatchFromAbi_illegalState_when_no_current",
-          "line": 5552,
+          "line": 5555,
           "called": [
             "SeLe4n.Kernel.Architecture.errorFrame",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -575286,7 +575287,7 @@
           "kind": "theorem",
           "name": "writeFfiRegistersToTcb_id_when_not_tcb",
           "full_name": "SeLe4n.Platform.FFI.writeFfiRegistersToTcb_id_when_not_tcb",
-          "line": 5571,
+          "line": 5574,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -575301,7 +575302,7 @@
           "kind": "theorem",
           "name": "readReturnValue_zero_when_not_tcb",
           "full_name": "SeLe4n.Platform.FFI.readReturnValue_zero_when_not_tcb",
-          "line": 5599,
+          "line": 5602,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",

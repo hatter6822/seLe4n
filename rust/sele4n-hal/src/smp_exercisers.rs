@@ -1375,15 +1375,10 @@ const RETYPED_OBJECT_ID_REFUSED: u64 = u64::MAX;
 /// read through the Lean seam — `retypedObjectIdExport` on the booted machine —
 /// or [`RETYPED_OBJECT_ID_REFUSED`].  The kernel draws the id itself, so the
 /// caller cannot name it; the heap exerciser logs it so the host-side gate
-/// relates each carve to the id its retire returns.  Behind the readiness gate
+/// relates each carve to the id its retire returns.  The Lean side answers a
+/// plain word and allocates nothing.  Behind the readiness gate
 /// and the kernel-entry bracket as [`lean_stats_component`] is, for the same
 /// reasons.
-///
-/// The read is the exerciser's instrumentation, not a kernel operation, so the
-/// cells it allocates and frees are added to this core's
-/// [`SEAM_READ_CELLS`] entry, read under the same mask as the call; a window
-/// that brackets several kernel operations ([`carved_cnode_retire`]) takes
-/// them out of its reading.
 #[cfg(feature = "hw_target")]
 fn lean_retyped_object_id_word(untyped: u64, root: u64, offset: u64) -> u64 {
     let core_id = crate::per_cpu::current_core_id_from_tpidr();
@@ -1399,7 +1394,6 @@ fn lean_retyped_object_id_word(untyped: u64, root: u64, offset: u64) -> u64 {
             fn lean_retyped_object_id(core_id: u64, untyped: u64, root: u64, offset: u64) -> u64;
         }
         let saved_daif = crate::interrupts::disable_interrupts();
-        let before = seam_heap_reading(core_id as usize);
         let word = crate::kernel_entry::with_kernel_entry(core_id as usize, || {
             // SAFETY: `lean_retyped_object_id` is the C-callable wrapper the
             // Lean compiler emits for `FFI.retypedObjectIdExport`: four `u64`
@@ -1410,50 +1404,11 @@ fn lean_retyped_object_id_word(untyped: u64, root: u64, offset: u64) -> u64 {
             // kernel-entry lock.
             unsafe { lean_retyped_object_id(core_id, untyped, root, offset) }
         });
-        let after = seam_heap_reading(core_id as usize);
         crate::interrupts::restore_interrupts(saved_daif);
-        // A reading the heap cannot give, or one that went back, leaves the
-        // read's cells uncounted, which the window's own reading then shows.
-        if let (Some((a0, f0)), Some((a1, f1)), Some(cells)) =
-            (before, after, SEAM_READ_CELLS.get(core_id as usize))
-        {
-            if a1 >= a0 && f1 >= f0 {
-                cells[0].fetch_add(a1 - a0, Ordering::Relaxed);
-                cells[1].fetch_add(f1 - f0, Ordering::Relaxed);
-            }
-        }
         word
     } else {
         RETYPED_OBJECT_ID_REFUSED
     }
-}
-
-/// Per core, the cells [`lean_retyped_object_id_word`]'s reads have allocated
-/// and freed: the exerciser's instrumentation, which a window bracketing
-/// kernel operations takes out of its own reading.
-#[cfg(feature = "hw_target")]
-static SEAM_READ_CELLS: [[AtomicU64; 2]; crate::lean_heap::HEAP_COUNTED_CORES] =
-    [const { [AtomicU64::new(0), AtomicU64::new(0)] }; crate::lean_heap::HEAP_COUNTED_CORES];
-
-/// This core's kernel-heap allocations and frees, or `None` when the heap
-/// cannot answer.
-#[cfg(feature = "hw_target")]
-fn seam_heap_reading(core: usize) -> Option<(u64, u64)> {
-    let allocated = crate::lean_heap::kernel_allocation_totals_on(core).ok()?.0;
-    let freed = crate::lean_heap::kernel_frees_on(core).ok()?;
-    Some((allocated, freed))
-}
-
-/// This core's [`SEAM_READ_CELLS`] entry: the seam reads' allocations and
-/// frees so far.
-#[cfg(feature = "hw_target")]
-fn seam_read_cells(core: usize) -> (u64, u64) {
-    SEAM_READ_CELLS.get(core).map_or((0, 0), |cells| {
-        (
-            cells[0].load(Ordering::Relaxed),
-            cells[1].load(Ordering::Relaxed),
-        )
-    })
 }
 
 /// WS-BP BP8.5: read every core's counters through the Lean seam on the booted
@@ -17695,23 +17650,25 @@ const CARVED_CNODE_WINDOW: usize = 5;
 /// one by one, and across the carve, the fill, the copy out, the slot's
 /// delete and the carved capability's delete this core's allocations and
 /// frees, read under one mask so no tick's cells are
-/// charged to it.  The carve's id read ([`lean_retyped_object_id_word`]) is
-/// the exerciser's own, so its cells, which it allocates and frees in one
-/// read, are taken out; a read whose allocations and frees differ fails the
-/// window.  Printed as `owned-cnode-retire: … allocated A freed F`; the
-/// host-side gate holds `A` and `F` each to the CNode's carve pin.
+/// charged to it.  The carve's id read ([`lean_retyped_object_id_word`]) runs
+/// inside the window and is held to allocating nothing by the same reading.
+/// Printed as `owned-cnode-retire: … allocated A freed F`;
+/// the host-side gate holds `A` and `F` each to the CNode's carve pin.
 #[cfg(feature = "hw_target")]
 fn carved_cnode_retire(which: &str) -> Option<bool> {
     let core = crate::per_cpu::current_core_id_from_tpidr() as usize;
+    let read = || {
+        let allocated = crate::lean_heap::kernel_allocation_totals_on(core).ok()?.0;
+        let freed = crate::lean_heap::kernel_frees_on(core).ok()?;
+        Some((allocated, freed))
+    };
     let saved = crate::interrupts::disable_interrupts();
-    let seam_before = seam_read_cells(core);
-    let before = seam_heap_reading(core);
+    let before = read();
     let (window, rest) = CARVED_CNODE_RETIRE.split_at(CARVED_CNODE_WINDOW);
     let mut ok = window
         .iter()
         .all(|step| heap_allocations_round_trip(step, which) == Some(true));
-    let after = seam_heap_reading(core);
-    let seam_after = seam_read_cells(core);
+    let after = read();
     if ok {
         ok = rest
             .iter()
@@ -17727,17 +17684,7 @@ fn carved_cnode_retire(which: &str) -> Option<bool> {
         );
         return Some(false);
     };
-    let (seam_allocated, seam_freed) = (
-        seam_after.0.wrapping_sub(seam_before.0),
-        seam_after.1.wrapping_sub(seam_before.1),
-    );
-    if seam_allocated != seam_freed {
-        crate::kprintln!(
-            "[smp-test] FAIL: heap-allocations-per-syscall: owned-cnode-retire: the carve's id read allocated {seam_allocated} and freed {seam_freed}"
-        );
-        return Some(false);
-    }
-    if a1 < a0 || f1 < f0 || a1 - a0 < seam_allocated || f1 - f0 < seam_freed {
+    if a1 < a0 || f1 < f0 {
         crate::kprintln!(
             "[smp-test] FAIL: heap-allocations-per-syscall: owned-cnode-retire: a counter went back"
         );
@@ -17745,8 +17692,8 @@ fn carved_cnode_retire(which: &str) -> Option<bool> {
     }
     crate::kprintln!(
         "[smp-test] heap-allocations-per-syscall: owned-cnode-retire: core {core}{which}: allocated {} freed {}",
-        a1 - a0 - seam_allocated,
-        f1 - f0 - seam_freed
+        a1 - a0,
+        f1 - f0
     );
     Some(true)
 }
