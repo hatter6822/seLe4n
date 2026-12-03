@@ -657,7 +657,10 @@ theorem resumeThreadOnCore_preserves_projection {st st' : SystemState}
               fun t ht => hSched.current t (hKB.current t (by
                 rwa [enqueueRunnableOnCore_currentOnCore] at ht)),
               hSched.idle⟩
-          exact (handleRescheduleOnCoreState_lowEquivalent _ executingCore hSP bootCoreId).trans hPC
+          have hR' := handleRescheduleOnCoreState_lowEquivalent _ executingCore hSP bootCoreId
+          unfold lowEquivalentOnCore at hR'
+          rw [projectStateOnCore_bootCore, projectStateOnCore_bootCore] at hR'
+          exact hR'.trans hPC
         · cases hStep
       · rw [Except.ok.injEq, Prod.mk.injEq] at hStep; rw [← hStep.1]; exact hPC
     · rw [Except.ok.injEq, Prod.mk.injEq] at hStep; rw [← hStep.1]; exact hPB

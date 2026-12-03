@@ -17,10 +17,13 @@ The `.untypedRetype` arm's projection over the window it carves (WS-SX SX52):
 each carve's stores (the untyped's record, the new object, the capability's
 free index, the destination's capability), its scrub of the carved page and its
 derivation edge, carve by carve through the window's frame
-(`RetypeWindowFrame`), at a hidden untyped whose region is hidden memory, hidden
-source and destination CNodes, and hidden child ids — the ids the kernel draws
-from the untyped's id range (`windowObjId`, WS-SX SX53.1); the draw itself
-writes only the pools, which the projection does not read yet.
+(`RetypeWindowFrame`), at a hidden untyped whose region is hidden memory and
+hidden source and destination CNodes.  The child ids are no premise: the kernel
+draws them from the untyped's id range (`windowObjId`, WS-SX SX53.1), and a
+range carries one label (`idPoolsLabelled`), so they are hidden with the
+untyped (`windowObjId_hidden`).  The draw pops that range's free list, which
+the projection shows only where the range is observable (`projectFreeIds`), so
+it is invisible too (`projectFreeIds_drawObjIds`).
 -/
 
 namespace SeLe4n.Kernel
@@ -29,16 +32,15 @@ open SeLe4n.Model
 open SeLe4n.Kernel.Concurrency
 
 /-- **What a retype window writes, hidden**: the CNode holding the untyped
-capability (its free index), the destination CNode (the new capabilities), every
-id the window draws for its objects (`windowObjId`), and the untyped the capability names with every byte of
-its region (the record of its children, and the pages a frame, a VSpace root or
-a table zeroes). -/
+capability (its free index), the destination CNode (the new capabilities), and
+the untyped the capability names with every byte of its region (the record of
+its children, and the pages a frame, a VSpace root or a table zeroes).  The ids
+the window draws for its objects need no clause: they come from the untyped's
+own id range, which carries its label (`windowObjId_hidden`). -/
 def untypedRetypeWindowHidden (ctx : LabelingContext) (observer : IfObserver)
-    (st : SystemState) (src dst : CSpaceAddr) (count : Nat) : Prop :=
+    (st : SystemState) (src dst : CSpaceAddr) : Prop :=
   objectObservable ctx observer src.cnode = false ∧
   objectObservable ctx observer dst.cnode = false ∧
-  (∀ m, m < count → objectObservable ctx observer
-    (windowObjId st.idPools (windowUntypedId st src) m) = false) ∧
   ∀ cap U ut, SystemState.lookupSlotCap st src = some cap → cap.target = .object U →
     st.getUntyped? U = some ut →
     objectObservable ctx observer U = false ∧
@@ -49,6 +51,32 @@ def untypedRetypeWindowHidden (ctx : LabelingContext) (observer : IfObserver)
 section RetypeProjection
 
 variable {ctx : LabelingContext} {observer : IfObserver}
+
+/-- **The ids a window draws out of a hidden untyped are hidden**: each is a
+free id of the range holding the untyped (`drawnObjId?_eq_windowObjId`), and a
+labelled range gives every id it holds the label of its first, so the
+untyped's. -/
+theorem windowObjId_hidden {st : SystemState} {U : SeLe4n.ObjId} {m : Nat}
+    (hL : idPoolsLabelled ctx st) (hU : objectObservable ctx observer U = false)
+    (hm : m < drawableObjIds st.idPools U) :
+    objectObservable ctx observer (windowObjId st.idPools U m) = false := by
+  have h := drawnObjId?_eq_windowObjId hm
+  generalize windowObjId st.idPools U m = x at h ⊢
+  unfold drawnObjId? at h
+  split at h
+  · cases h
+  · next k hk =>
+    split at h
+    · cases h
+    · next p hp =>
+      obtain ⟨q, hq, hUq⟩ := poolIndexOf?_holds hk
+      rw [hp] at hq
+      obtain rfl := Option.some.inj hq
+      have hx := p.inRange x (ObjIdPool.peek_mem h)
+      have hxq : p.holds x = true := by
+        unfold ObjIdPool.holds; simp [hx.1, hx.2]
+      unfold objectObservable at hU ⊢
+      rw [hL k p hp x hxq, ← hL k p hp U hUq]; exact hU
 
 /-- **Zeroing a hidden memory range is invisible**: only the bytes in the range
 change, and no view reads them. -/
@@ -217,19 +245,32 @@ theorem untypedRetypeWindow_preserves_projection {src dst : CSpaceAddr}
     {req : CarveRequest} {count : Nat} {st st' : SystemState}
     (hInv : st.objects.invExt) (hAsid : st.asidTable.invExt)
     (hB : st.bookkeepingAgrees) (hShape : st.CapTreeShape)
-    (hHidden : untypedRetypeWindowHidden ctx observer st src dst count)
+    (hLabelled : idPoolsLabelled ctx st)
+    (hHidden : untypedRetypeWindowHidden ctx observer st src dst)
     (h : untypedRetypeWindow src dst req count st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
   obtain ⟨hR, rfl⟩ := untypedRetypeWindow_ok h
+  have hDraw := untypedRetypeWindowRefusal_none_drawable hR
   obtain ⟨U, ut0, cap, a0, hU, C, F⟩ := untypedRetypeWindowRefusal_none_frame hInv hAsid hB hShape hR
-  obtain ⟨hS, hD, hK, hUt⟩ := hHidden
-  rw [hU] at hK
+  obtain ⟨hS, hD, hUt⟩ := hHidden
   obtain ⟨hUH, hM⟩ := hUt cap U ut0 F.lookup F.target F.untyped
-  show projectState ctx observer (untypedRetypeWindowWrites src dst
-      (windowObjId st.idPools (windowUntypedId st src)) req 0 count st) = _
-  rw [hU, untypedRetypeWindowWrites_eq_carves_of_frame C count 0 st cap ut0 (by omega) F]
-  exact untypedRetypeWindowCarves_preserves_projection C hUH hS hD hK hM count 0 st cap ut0
-    (by omega) F hInv
+  rw [hU] at hDraw
+  have hK : ∀ m, m < count → objectObservable ctx observer (windowObjId st.idPools U m) = false :=
+    fun m hm => windowObjId_hidden hLabelled hUH (by omega)
+  have hW : projectState ctx observer
+      (untypedRetypeWindowWrites src dst (windowObjId st.idPools U) req 0 count st) =
+        projectState ctx observer st := by
+    rw [untypedRetypeWindowWrites_eq_carves_of_frame C count 0 st cap ut0 (by omega) F]
+    exact untypedRetypeWindowCarves_preserves_projection C hUH hS hD hK hM count 0 st cap ut0
+      (by omega) F hInv
+  have hWP := untypedRetypeWindowWrites_idPools src dst (windowObjId st.idPools U) req 0 count st
+  unfold untypedRetypeWindowResult
+  rw [hU]
+  generalize untypedRetypeWindowWrites src dst (windowObjId st.idPools U) req 0 count st = W
+    at hW hWP ⊢
+  refine (projectState_setIdPools ctx observer W _ ?_).trans hW
+  exact projectFreeIds_drawObjIds (idPoolsLabelled_of_idPools_eq hLabelled hWP) hUH
+    (by rw [hWP])
 
 /-- **The `.untypedRetype` arm's operation (`untypedRetypeFromCap`) is
 invisible** when the window it resolves writes only hidden state
@@ -241,10 +282,11 @@ theorem untypedRetypeFromCap_preserves_projection {tid : SeLe4n.ThreadId} {ec : 
     {args? : Except KernelError Architecture.SyscallArgDecode.UntypedRetypeArgs} {st st' : SystemState}
     (hInv : st.objects.invExt) (hAsid : st.asidTable.invExt)
     (hB : st.bookkeepingAgrees) (hShape : st.CapTreeShape)
+    (hLabelled : idPoolsLabelled ctx st)
     (hHidden : ∀ rootAddr args src dst, root? = some rootAddr → args? = .ok args →
       resolveRetypeSlots tid srcAddr rootAddr args.nodeIndex args.nodeDepth args.nodeOffset
         args.numObjects st = .ok (src, dst) →
-      untypedRetypeWindowHidden ctx observer st src dst args.numObjects)
+      untypedRetypeWindowHidden ctx observer st src dst)
     (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
   unfold untypedRetypeFromCap at h
@@ -269,7 +311,7 @@ theorem untypedRetypeFromCap_preserves_projection {tid : SeLe4n.ThreadId} {ec : 
           obtain ⟨src, dst⟩ := pr
           rw [hS] at h
           simp only at h
-          exact untypedRetypeWindow_preserves_projection hInv hAsid hB hShape
+          exact untypedRetypeWindow_preserves_projection hInv hAsid hB hShape hLabelled
             (hHidden rootAddr args src dst hRoot hArgs hS) h
 
 end RetypeProjection

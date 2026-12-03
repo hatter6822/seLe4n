@@ -413,6 +413,20 @@ theorem untypedRetypePerformAt_idPools (src dst : CSpaceAddr) (childId : SeLe4n.
     · rfl
   · rfl
 
+/-- **A window's carves leave the id pools as they were**: each carve does
+(`untypedRetypePerformAt_idPools`); the draw comes after them
+(`untypedRetypeWindowResult`). -/
+theorem untypedRetypeWindowWrites_idPools (src dst : CSpaceAddr) (ids : Nat → SeLe4n.ObjId)
+    (req : CarveRequest) : ∀ (i k : Nat) (st : SystemState),
+    (untypedRetypeWindowWrites src dst ids req i k st).idPools = st.idPools
+  | _, 0, _ => rfl
+  | i, k + 1, st => by
+    unfold untypedRetypeWindowWrites
+    split
+    · exact (untypedRetypeWindowWrites_idPools src dst ids req (i + 1) k _).trans
+        (untypedRetypePerformAt_idPools _ _ _ _ _)
+    · rfl
+
 /-- **A chain of successful carves, each at a fresh child id**, from one state
 to another: what an admitted window writes on a store whose bookkeeping agrees
 (`untypedRetypeWindowResult_steps`, WS-SX SX53.1 part 5).  An invariant every

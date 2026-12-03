@@ -87,6 +87,12 @@ structure ObservableState where
       When `ctx.memoryOwnership = none`, this projection is empty (`none` at
       all addresses) for backward compatibility. -/
   memory : SeLe4n.PAddr → Option UInt8
+  /-- WS-SX SX53.1 part 7: each id range's extent and free ids, pool by pool,
+      where the observer can see the range (its first id): a carve takes its
+      id from its untyped's range and a delete returns one there, so which
+      ids of a range are free is the range's label's state
+      (`projectFreeIds`). -/
+  freeIds : Nat → Option (Nat × Nat × List SeLe4n.ObjId)
   -- The service registry has no field of its own (WS-ZA ZA5.9): it is read off
   -- the endpoints, which `objects` shows with their service records, so an
   -- observer sees exactly the registrations of the endpoints it can see
@@ -895,6 +901,136 @@ def memoryAddressObservable (ctx : LabelingContext) (observer : IfObserver)
       | none => false
       | some dom => securityFlowsTo (ownership.domainLabelOf dom) observer.clearance
 
+/-- WS-SX SX53.1 part 7: **the free ids of each id range the observer can
+see**, pool by pool: the range's extent and its free list where the range's
+first id is observable, nothing where it is not.  A range carries one label
+(`idPoolsLabelled`), so its first id's is every id's. -/
+def projectFreeIds (ctx : LabelingContext) (observer : IfObserver) (st : SystemState) :
+    Nat → Option (Nat × Nat × List SeLe4n.ObjId) :=
+  fun k => (st.idPools[k]?).bind fun p =>
+    if objectObservable ctx observer (SeLe4n.ObjId.ofNat p.base) then
+      some (p.base, p.size, p.free.toList)
+    else none
+
+/-- **A step that keeps the pools keeps the free ids the observer sees.** -/
+theorem projectFreeIds_eq_of_idPools_eq (ctx : LabelingContext) (observer : IfObserver)
+    {st st' : SystemState} (h : st'.idPools = st.idPools) :
+    projectFreeIds ctx observer st' = projectFreeIds ctx observer st := by
+  unfold projectFreeIds; rw [h]
+
+/-- WS-SX SX53.1 part 7: **each id range carries one label**: every id a
+pool's range holds is labelled as the range's first id.  A pool is one label's
+range of object ids (`ObjIdPool`), so a labelling that splits a range is not
+the configuration the pools describe.  Ranges never move (`drawObjIds_extent`,
+`returnObjId_extent`), so a draw or a return keeps the property
+(`idPoolsLabelled_of_extent`). -/
+def idPoolsLabelled (ctx : LabelingContext) (st : SystemState) : Prop :=
+  ∀ (k : Nat) (p : ObjIdPool), st.idPools[k]? = some p → ∀ x : SeLe4n.ObjId, p.holds x = true →
+    ctx.objectLabelOf x = ctx.objectLabelOf (SeLe4n.ObjId.ofNat p.base)
+
+/-- **The pool `poolIndexOf?` names holds the id.** -/
+theorem poolIndexOf?_holds {pools : Array ObjIdPool} {id : SeLe4n.ObjId} {k : Nat}
+    (h : poolIndexOf? pools id = some k) : ∃ p, pools[k]? = some p ∧ p.holds id = true := by
+  unfold poolIndexOf? at h; rw [Array.findIdx?_eq_some_iff_getElem] at h
+  obtain ⟨hk, hp, -⟩ := h; exact ⟨_, Array.getElem?_eq_getElem hk, hp⟩
+
+/-- **A labelled range holding a hidden id is hidden.** -/
+theorem idPoolsLabelled.hidden {ctx : LabelingContext} {observer : IfObserver}
+    {st : SystemState} {k : Nat} {p : ObjIdPool} {x : SeLe4n.ObjId}
+    (hL : idPoolsLabelled ctx st) (hp : st.idPools[k]? = some p) (hx : p.holds x = true)
+    (hHid : objectObservable ctx observer x = false) :
+    objectObservable ctx observer (SeLe4n.ObjId.ofNat p.base) = false := by
+  unfold objectObservable at hHid ⊢; rw [← hL k p hp x hx]; exact hHid
+
+/-- **A step that keeps the pools keeps them labelled.** -/
+theorem idPoolsLabelled_of_idPools_eq {ctx : LabelingContext} {st st' : SystemState}
+    (hL : idPoolsLabelled ctx st) (h : st'.idPools = st.idPools) : idPoolsLabelled ctx st' := by
+  unfold idPoolsLabelled; rw [h]; exact hL
+
+/-- **Pools with the same ranges are labelled alike.** -/
+theorem idPoolsLabelled_of_extent {ctx : LabelingContext} {st st' : SystemState}
+    (hL : idPoolsLabelled ctx st)
+    (hE : ∀ k : Nat, (st'.idPools[k]?).map ObjIdPool.extent = (st.idPools[k]?).map ObjIdPool.extent) :
+    idPoolsLabelled ctx st' := by
+  intro k p' hp' x hx
+  have h := hE k
+  rw [hp'] at h
+  cases hp : st.idPools[k]? with
+  | none => rw [hp] at h; cases h
+  | some p =>
+    rw [hp] at h
+    simp only [Option.map_some, Option.some.injEq, ObjIdPool.extent, Prod.mk.injEq] at h
+    have hx' : p.holds x = true := by
+      unfold ObjIdPool.holds at hx ⊢; rw [← h.1, ← h.2]; exact hx
+    rw [h.1]; exact hL k p hp x hx'
+
+/-- **A deployment labelling constant on its ranges labels pools of those
+ranges**: the premise is a binding's `labelingConstantOnRanges` (its entity
+half), and the pools are the binding's ranges, which a draw and a return keep. -/
+theorem idPoolsLabelled_deployment {d : DeploymentLabeling} {ranges : List (Nat × Nat)}
+    {st : SystemState}
+    (hC : ∀ r ∈ ranges, ∀ x : Nat, r.1 ≤ x → x < r.1 + r.2 → d.entityLabelOf x = d.entityLabelOf r.1)
+    (hE : ∀ (k : Nat) (p : ObjIdPool), st.idPools[k]? = some p → (p.base, p.size) ∈ ranges) :
+    idPoolsLabelled (deploymentLabelingContext d) st := by
+  intro k p hp x hx
+  unfold ObjIdPool.holds at hx
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hx
+  have h := hC _ (hE k p hp) x.toNat hx.1 hx.2
+  simp only [deploymentLabelingContext]
+  rw [h]; simp [SeLe4n.ObjId.toNat_ofNat]
+
+/-- **Returning a hidden id keeps the free ids the observer sees**: the pool it
+goes back to holds it, so is hidden when the ranges are labelled. -/
+theorem projectFreeIds_returnObjId {ctx : LabelingContext} {observer : IfObserver}
+    {st st' : SystemState} {x : SeLe4n.ObjId} (hL : idPoolsLabelled ctx st)
+    (hx : objectObservable ctx observer x = false)
+    (h : st'.idPools = returnObjId st.idPools x) :
+    projectFreeIds ctx observer st' = projectFreeIds ctx observer st := by
+  funext k; unfold projectFreeIds; rw [h, returnObjId_getElem?]
+  cases hp : st.idPools[k]? with
+  | none => rfl
+  | some p =>
+    by_cases hk : poolIndexOf? st.idPools x = some k
+    · obtain ⟨q, hq, hhold⟩ := poolIndexOf?_holds hk
+      rw [hp] at hq; cases hq
+      have hB := hL.hidden hp hhold hx
+      simp [hk, hB]
+    · simp [hk]
+
+/-- **Pools `P` in place of `st`'s that are labelled and show the observer
+`st`'s free ids.** -/
+def freeIdsKept (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
+    (P : Array ObjIdPool) : Prop :=
+  idPoolsLabelled ctx { st with idPools := P } ∧
+    projectFreeIds ctx observer { st with idPools := P } = projectFreeIds ctx observer st
+
+/-- **Returning a hidden id keeps `freeIdsKept`.** -/
+theorem freeIdsKept_returnObjId {ctx : LabelingContext} {observer : IfObserver}
+    {st : SystemState} {x : SeLe4n.ObjId} (hx : objectObservable ctx observer x = false)
+    {P : Array ObjIdPool} (h : freeIdsKept ctx observer st P) :
+    freeIdsKept ctx observer st (returnObjId P x) :=
+  ⟨idPoolsLabelled_of_extent h.1 (fun k => returnObjId_extent P x k),
+    (projectFreeIds_returnObjId (st := { st with idPools := P }) h.1 hx rfl).trans h.2⟩
+
+/-- **A draw from a hidden untyped's pool keeps the free ids the observer
+sees**: the pool it pops holds the untyped, so is hidden when the ranges are
+labelled. -/
+theorem projectFreeIds_drawObjIds {ctx : LabelingContext} {observer : IfObserver}
+    {st st' : SystemState} {u : SeLe4n.ObjId} {n : Nat} (hL : idPoolsLabelled ctx st)
+    (hu : objectObservable ctx observer u = false)
+    (h : st'.idPools = drawObjIds st.idPools u n) :
+    projectFreeIds ctx observer st' = projectFreeIds ctx observer st := by
+  funext k; unfold projectFreeIds; rw [h, drawObjIds_getElem?]
+  cases hp : st.idPools[k]? with
+  | none => rfl
+  | some p =>
+    by_cases hk : poolIndexOf? st.idPools u = some k
+    · obtain ⟨q, hq, hhold⟩ := poolIndexOf?_holds hk
+      rw [hp] at hq; cases hq
+      have hB := hL.hidden hp hhold hu
+      simp [hk, hB]
+    · simp [hk]
+
 /-- R5-C.1/M-03: Project machine memory using actual content lookup.
 
 When a memory address is observable (domain ownership model assigns it to a
@@ -1106,6 +1242,7 @@ noncomputable def projectState (ctx : LabelingContext) (observer : IfObserver) (
     domainScheduleIndex := projectDomainScheduleIndex ctx observer st
     machineRegs := projectMachineRegs ctx observer st
     memory := projectMemory ctx observer st
+    freeIds := projectFreeIds ctx observer st
   }
 
 /-- WS-ZA ZA5.11: **a step that writes only taint words is invisible to every
@@ -1254,5 +1391,40 @@ theorem endpointAdmissionRefusesMixedLabels
   refine ⟨?_, ?_⟩ <;>
     simp only [endpointFlowGate, endpointOverrideAllows, hNoOverride, hEndpoint, hLower,
       hUpper] <;> decide
+
+/-- **New pools that show the observer the same free ids leave the whole view
+as it was**: the free ids are the one component that reads the pools. -/
+theorem projectState_setIdPools (ctx : LabelingContext) (observer : IfObserver)
+    (st : SystemState) (P : Array ObjIdPool)
+    (h : projectFreeIds ctx observer { st with idPools := P } = projectFreeIds ctx observer st) :
+    projectState ctx observer { st with idPools := P } = projectState ctx observer st := by
+  unfold projectState; rw [h]; rfl
+
+/-- WS-SX SX53.1 part 7: **two low-equivalent runs whose steps keep the pools
+see equal free ids after them.** -/
+theorem projectFreeIds_low {ctx : LabelingContext} {observer : IfObserver}
+    {s₁ s₂ s₁' s₂' : SystemState} (hLow : lowEquivalent ctx observer s₁ s₂)
+    (h₁ : s₁'.idPools = s₁.idPools) (h₂ : s₂'.idPools = s₂.idPools) :
+    projectFreeIds ctx observer s₁' = projectFreeIds ctx observer s₂' := by
+  rw [projectFreeIds_eq_of_idPools_eq ctx observer h₁,
+    projectFreeIds_eq_of_idPools_eq ctx observer h₂]
+  exact congrArg ObservableState.freeIds hLow
+
+/-- **A step's pools are its pre-state's**: definitionally, by a hypothesis, by
+a simp lemma, or through a step's own frame lemma.  Each module that proves a
+step keeps the pools registers that lemma as one more rule
+(`macro_rules | `(tactic| free_ids_pools) => …`); the rules are tried newest
+first. -/
+syntax "free_ids_pools" : tactic
+macro_rules | `(tactic| free_ids_pools) => `(tactic| (simp; done))
+macro_rules | `(tactic| free_ids_pools) => `(tactic| exact storeObject_idPools (by assumption))
+macro_rules | `(tactic| free_ids_pools) => `(tactic| assumption)
+macro_rules | `(tactic| free_ids_pools) => `(tactic| rfl)
+
+/-- WS-SX SX53.1 part 7: **close the free-id goal of a projection proof whose
+step keeps the pools**: over one run, or over two low-equivalent runs. -/
+macro "free_ids_close" : tactic => `(tactic| first
+  | (apply projectFreeIds_low; assumption; all_goals free_ids_pools)
+  | exact projectFreeIds_eq_of_idPools_eq _ _ (by free_ids_pools))
 
 end SeLe4n.Kernel

@@ -1,3 +1,52 @@
+## v0.37.103 — The retype's projection without a child-id premise; free ids in the view (WS-SX SX53.1, part 7)
+
+The seventh part of SX53.1 (D82, D87). The projection now shows each observable
+range's free ids, and the retype's projection theorem no longer assumes its
+child ids are hidden: it derives that from the range they are drawn from. No
+transition and no ABI word changes.
+
+- **The free ids in the view.** `ObservableState` gains `freeIds`
+  (`projectFreeIds`): for each id pool, its extent and its free list where the
+  range's first id is observable, nothing where it is not. It is a shared
+  component of the per-core view (`SharedObservableFragment.freeIds`,
+  `onCore_freeIds`), `sharedViewUnchanged` carries its clause,
+  `ObservableState.visibilityLe` orders it, and `onCore_label_monotone` proves
+  it monotone in clearance. `onCore_perCore_independence` takes the pools'
+  equality as a seventh shared hypothesis.
+- **One label per range.** `idPoolsLabelled ctx st`: every id a pool holds is
+  labelled as the pool's first id, the state form of a binding's
+  `labelingConstantOnRanges` (`idPoolsLabelled_deployment`). A draw and a
+  return keep the ranges, so they keep it (`idPoolsLabelled_of_extent`).
+- **The retype.** `untypedRetypeWindowHidden` loses its child-id conjunct.
+  `untypedRetypeWindow_preserves_projection` and
+  `untypedRetypeFromCap_preserves_projection` take `idPoolsLabelled` instead:
+  the drawn ids lie in the hidden untyped's range, so are hidden
+  (`windowObjId_hidden`), and the draw pops a hidden pool
+  (`projectFreeIds_drawObjIds`).
+- **The delete.** A final delete returns its object's id to its range, which
+  the view now reads. The return is invisible when the object is hidden
+  (`projectFreeIds_returnObjId`, `retireFinalObject_idPools_of_return`), so
+  `retireFinalObject_preserves_projection`, `threadSlotSet_preserves_projection`,
+  `setIPCBufferOp_preserves_projection`, `copyThreadSpaces_preserves_projection`,
+  `retireFinalisedObject_preserves_projection`,
+  `cspaceDeleteSlotFinalising_preserves_projection` and
+  `cspaceDeleteSlotZombie_leaf_preserves_projection` take `idPoolsLabelled`.
+- **Every other transition** keeps the pools. Each projection proof closes the
+  new component with `free_ids_close`, which reads the pools' equality off the
+  step (`*_idPools` lemmas: `cspaceInsertSlot_idPools`,
+  `updatePipBoost_preserves_idPools`, `threadSlotCopied_idPools`,
+  `storeTcbWith_idPools`, `cspaceDeleteSlot_idPools`,
+  `finaliseDestroyedCapabilities_idPools`, `untypedRetypeWindowWrites_idPools`).
+- **Gates.** Tier 3 anchors the `freeIds` field and its projection, the
+  shared-view clause, the retype premise without its child-id conjunct, the
+  window theorem's `idPoolsLabelled` premise and the four new lemmas, which the
+  security census roots (`windowObjId_hidden`, `projectFreeIds_drawObjIds`,
+  `projectFreeIds_returnObjId`, `idPoolsLabelled_deployment`).
+- **Docs.** The spec (the retype's projection and the per-core partition), the
+  plan, the debt register and the workstream context record the part.
+
+Refs: `docs/planning/SEL4_ABI_FIDELITY_PLAN.md` (SX53.1).
+
 ## v0.37.102 — A carve checks nothing of its child id; words 24 and 25 retired (WS-SX SX53.1, part 6)
 
 The sixth part of SX53.1 (D82, D87). Every carve's id is drawn fresh from its

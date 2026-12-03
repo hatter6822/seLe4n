@@ -50,9 +50,9 @@ the missing structure around it:
   sound refuters, and proves both **strict** so no caller can mistake either
   for full equality.
 * **Per-core independence** (§5).  The read set of the per-core observable
-  state is characterised exactly: the five shared state components
+  state is characterised exactly: the six shared state components
   (`objects`, `irqSignalLines`, `objectIndex`,
-  `scheduler.domainSchedule`, `machine.memory`) plus core `c`'s five
+  `scheduler.domainSchedule`, `machine.memory`, `idPools`) plus core `c`'s five
   scheduler slots and core `c`'s register bank — and *nothing else*, in
   particular no other core's slots.  Note this does not follow from
   `projectStateOnCore_congr`, whose `hBase` hypothesis is equality of the
@@ -152,8 +152,8 @@ def PerCoreObserver.onBootCore (L : SecurityLabel) : PerCoreObserver :=
 The per-core components (`runnable`, `current`, `activeDomain`,
 `domainTimeRemaining`, `domainScheduleIndex`, `machineRegs`) are read off
 core `c`'s scheduler slots and register bank; the shared components
-(`objects`, `irqSignalLines`, `objectIndex`, `domainSchedule`, `memory`) are
-label-filtered only.
+(`objects`, `irqSignalLines`, `objectIndex`, `domainSchedule`, `memory`,
+`freeIds`) are label-filtered only.
 
 Defined as the SM4.D `projectStateOnCore` at the observer `⟨L⟩` rather than
 as a second structure literal: one projection function, so the per-core
@@ -231,8 +231,8 @@ theorem lowEquivalent_smp_iff_forall_observer (ctx : LabelingContext) (L : Secur
 -- `ObservableState` has twelve components.  Under the per-core observer
 -- they split into two groups:
 --
---   * SHARED (5)   — objects, irqSignalLines, objectIndex, domainSchedule,
---                    memory.  Filtered by
+--   * SHARED (6)   — objects, irqSignalLines, objectIndex, domainSchedule,
+--                    memory, freeIds.  Filtered by
 --                    the observer's label; read no per-core scheduler slot
 --                    and no per-core register bank, hence identical from
 --                    every core.  (`domainSchedule` is a system-wide
@@ -255,6 +255,7 @@ structure SharedObservableFragment where
   objectIndex : List SeLe4n.ObjId
   domainSchedule : List DomainScheduleEntry
   memory : SeLe4n.PAddr → Option UInt8
+  freeIds : Nat → Option (Nat × Nat × List SeLe4n.ObjId)
 
 /-- SM8.A.2: the components of an observable state that are restricted to the
 observer's core. -/
@@ -272,7 +273,8 @@ def ObservableState.sharedFragment (v : ObservableState) : SharedObservableFragm
     irqSignalLines := v.irqSignalLines
     objectIndex := v.objectIndex
     domainSchedule := v.domainSchedule
-    memory := v.memory }
+    memory := v.memory
+    freeIds := v.freeIds }
 
 /-- The core-restricted half of an observable state. -/
 def ObservableState.perCoreFragment (v : ObservableState) : PerCoreObservableFragment :=
@@ -293,11 +295,11 @@ observer can never silently drop a security-relevant field. -/
 theorem ObservableState.ext_fragments {v₁ v₂ : ObservableState}
     (hShared : v₁.sharedFragment = v₂.sharedFragment)
     (hPerCore : v₁.perCoreFragment = v₂.perCoreFragment) : v₁ = v₂ := by
-  obtain ⟨o₁, r₁, cu₁, ad₁, ih₁, oi₁, dtr₁, ds₁, dsi₁, mr₁, m₁⟩ := v₁
-  obtain ⟨o₂, r₂, cu₂, ad₂, ih₂, oi₂, dtr₂, ds₂, dsi₂, mr₂, m₂⟩ := v₂
+  obtain ⟨o₁, r₁, cu₁, ad₁, ih₁, oi₁, dtr₁, ds₁, dsi₁, mr₁, m₁, f₁⟩ := v₁
+  obtain ⟨o₂, r₂, cu₂, ad₂, ih₂, oi₂, dtr₂, ds₂, dsi₂, mr₂, m₂, f₂⟩ := v₂
   simp only [ObservableState.sharedFragment, ObservableState.perCoreFragment,
     SharedObservableFragment.mk.injEq, PerCoreObservableFragment.mk.injEq] at hShared hPerCore
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hShared
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hShared
   obtain ⟨g1, g2, g3, g4, g5, g6⟩ := hPerCore
   subst_vars
   rfl
@@ -322,7 +324,8 @@ def ObservableState.ofFragments (sh : SharedObservableFragment)
     domainSchedule := sh.domainSchedule
     domainScheduleIndex := pc.domainScheduleIndex
     machineRegs := pc.machineRegs
-    memory := sh.memory }
+    memory := sh.memory
+    freeIds := sh.freeIds }
 
 @[simp] theorem ObservableState.ofFragments_sharedFragment (sh : SharedObservableFragment)
     (pc : PerCoreObservableFragment) : (ObservableState.ofFragments sh pc).sharedFragment = sh := by
@@ -361,7 +364,8 @@ core-independent below. -/
         irqSignalLines := projectIrqSignalLines ctx (IfObserver.ofLabel L) s
         objectIndex := projectObjectIndex ctx (IfObserver.ofLabel L) s
         domainSchedule := projectDomainSchedule ctx (IfObserver.ofLabel L) s
-        memory := projectMemory ctx (IfObserver.ofLabel L) s } := rfl
+        memory := projectMemory ctx (IfObserver.ofLabel L) s
+        freeIds := projectFreeIds ctx (IfObserver.ofLabel L) s } := rfl
 
 /-- SM8.A.2 (definition-pinning): the per-core fragment of the per-core
 observable state, spelled out.  Every component is an `…OnCore c` projection —
@@ -406,6 +410,10 @@ projection breaks the corresponding `rfl`. -/
 @[simp] theorem onCore_memory (ctx : LabelingContext) (c : CoreId) (L : SecurityLabel)
     (s : SystemState) :
     (ObservableState.onCore ctx c L s).memory = projectMemory ctx (IfObserver.ofLabel L) s := rfl
+
+@[simp] theorem onCore_freeIds (ctx : LabelingContext) (c : CoreId) (L : SecurityLabel)
+    (s : SystemState) :
+    (ObservableState.onCore ctx c L s).freeIds = projectFreeIds ctx (IfObserver.ofLabel L) s := rfl
 
 @[simp] theorem onCore_runnable (ctx : LabelingContext) (c : CoreId) (L : SecurityLabel)
     (s : SystemState) :
@@ -624,13 +632,13 @@ theorem perCoreSlice_erases_register_content :
             objectIndex := [], domainTimeRemaining := 0, domainSchedule := [],
             domainScheduleIndex := 0,
             machineRegs := some { pc := 0, sp := 0 },
-            memory := fun _ => none },
+            memory := fun _ => none, freeIds := fun _ => none },
           { objects := fun _ => none, runnable := [], current := none,
             activeDomain := ⟨0⟩, irqSignalLines := fun _ => false,
             objectIndex := [], domainTimeRemaining := 0, domainSchedule := [],
             domainScheduleIndex := 0,
             machineRegs := some { pc := 1, sp := 0 },
-            memory := fun _ => none },
+            memory := fun _ => none, freeIds := fun _ => none },
           rfl, ?_⟩
   intro h
   have hval : (0 : Nat) = 1 :=
@@ -649,12 +657,12 @@ theorem perCoreSlice_erases_shared_content :
             activeDomain := ⟨0⟩, irqSignalLines := fun _ => false,
             objectIndex := [], domainTimeRemaining := 0, domainSchedule := [],
             domainScheduleIndex := 0, machineRegs := none,
-            memory := fun _ => none },
+            memory := fun _ => none, freeIds := fun _ => none },
           { objects := fun _ => none, runnable := [], current := none,
             activeDomain := ⟨0⟩, irqSignalLines := fun _ => false,
             objectIndex := [SeLe4n.ObjId.ofNat 0], domainTimeRemaining := 0,
             domainSchedule := [], domainScheduleIndex := 0, machineRegs := none,
-            memory := fun _ => none },
+            memory := fun _ => none, freeIds := fun _ => none },
           rfl, ?_⟩
   intro h
   have hidx : ([] : List SeLe4n.ObjId) = [SeLe4n.ObjId.ofNat 0] :=
@@ -788,7 +796,7 @@ theorem lowEquivalentSliceOnCoreCheckWithRegsByLinks_eq (ctx : LabelingContext)
 -- observable state at `(c, L)`:
 --
 --   shared   : objects, irqSignalLines, objectIndex,
---              scheduler.domainSchedule, machine.memory
+--              scheduler.domainSchedule, machine.memory, idPools
 --   core `c` : scheduler.{runQueue, current, activeDomain,
 --              domainTimeRemaining, domainScheduleIndex}OnCore c,
 --              machine.regsOnCore c
@@ -805,7 +813,7 @@ theorem lowEquivalentSliceOnCoreCheckWithRegsByLinks_eq (ctx : LabelingContext)
 -- proven here.
 
 /-- SM8.A.4 (headline): **the per-core observable state at `(c, L)` reads the
-five shared state components and core `c`'s six slots — and nothing else.**
+six shared state components and core `c`'s six slots — and nothing else.**
 
 Every hypothesis below names either a shared component or core `c`; no other
 core appears.  The `…_ne` corollaries that follow instantiate it against the
@@ -817,6 +825,7 @@ theorem onCore_perCore_independence
     (hIndex : s₁.objectIndex = s₂.objectIndex)
     (hDomSched : s₁.scheduler.domainSchedule = s₂.scheduler.domainSchedule)
     (hMem : s₁.machine.memory = s₂.machine.memory)
+    (hPools : s₁.idPools = s₂.idPools)
     (hRQ : s₁.scheduler.runQueueOnCore c = s₂.scheduler.runQueueOnCore c)
     (hCur : s₁.scheduler.currentOnCore c = s₂.scheduler.currentOnCore c)
     (hAD : s₁.scheduler.activeDomainOnCore c = s₂.scheduler.activeDomainOnCore c)
@@ -826,12 +835,13 @@ theorem onCore_perCore_independence
     ObservableState.onCore ctx c L s₁ = ObservableState.onCore ctx c L s₂ := by
   refine ObservableState.ext_fragments ?_ ?_
   · simp only [onCore_sharedFragment, SharedObservableFragment.mk.injEq]
-    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
     · funext oid; simp only [projectObjects, SystemState.getObject?]; rw [hObjects]
     · funext irq; simp only [projectIrqSignalLines]; rw [hIrq]
     · simp only [projectObjectIndex]; rw [hIndex]
     · simp only [projectDomainSchedule]; rw [hDomSched]
     · exact projectMemory_eq_of_memory_eq _ _ _ _ hMem
+    · exact projectFreeIds_eq_of_idPools_eq _ _ hPools
   · simp only [onCore_perCoreFragment, PerCoreObservableFragment.mk.injEq]
     exact ⟨projectRunnableOnCore_frame _ _ hRQ, projectCurrentOnCore_frame _ _ hCur,
       projectActiveDomainOnCore_frame _ _ hAD, projectDomainTimeRemainingOnCore_frame _ _ hDTR,
@@ -847,7 +857,7 @@ theorem onCore_setCurrentOnCore_ne (ctx : LabelingContext) (L : SecurityLabel)
     ObservableState.onCore ctx c L
         { s with scheduler := s.scheduler.setCurrentOnCore c' v }
       = ObservableState.onCore ctx c L s := by
-  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;>
+  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;>
     simp [Ne.symm hne]
 
 /-- SM8.A.4: writing a *different* core's run queue is invisible to the
@@ -857,7 +867,7 @@ theorem onCore_setRunQueueOnCore_ne (ctx : LabelingContext) (L : SecurityLabel)
     ObservableState.onCore ctx c L
         { s with scheduler := s.scheduler.setRunQueueOnCore c' v }
       = ObservableState.onCore ctx c L s := by
-  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;>
+  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;>
     simp [Ne.symm hne]
 
 /-- SM8.A.4: writing a *different* core's active domain is invisible to the
@@ -869,7 +879,7 @@ theorem onCore_setActiveDomainOnCore_ne (ctx : LabelingContext) (L : SecurityLab
     ObservableState.onCore ctx c L
         { s with scheduler := s.scheduler.setActiveDomainOnCore c' v }
       = ObservableState.onCore ctx c L s := by
-  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;>
+  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;>
     simp [Ne.symm hne]
 
 /-- SM8.A.4: writing a *different* core's remaining domain ticks is invisible
@@ -879,7 +889,7 @@ theorem onCore_setDomainTimeRemainingOnCore_ne (ctx : LabelingContext) (L : Secu
     ObservableState.onCore ctx c L
         { s with scheduler := s.scheduler.setDomainTimeRemainingOnCore c' v }
       = ObservableState.onCore ctx c L s := by
-  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;>
+  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;>
     simp [Ne.symm hne]
 
 /-- SM8.A.4: writing a *different* core's domain-schedule index is invisible
@@ -889,7 +899,7 @@ theorem onCore_setDomainScheduleIndexOnCore_ne (ctx : LabelingContext) (L : Secu
     ObservableState.onCore ctx c L
         { s with scheduler := s.scheduler.setDomainScheduleIndexOnCore c' v }
       = ObservableState.onCore ctx c L s := by
-  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;>
+  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;>
     simp [Ne.symm hne]
 
 /-- SM8.A.4: writing a *different* core's register bank is invisible to the
@@ -900,7 +910,7 @@ theorem onCore_setRegsOnCore_ne (ctx : LabelingContext) (L : SecurityLabel)
     (s : SystemState) {c c' : CoreId} (hne : c ≠ c') (v : RegisterFile) :
     ObservableState.onCore ctx c L { s with machine := s.machine.setRegsOnCore c' v }
       = ObservableState.onCore ctx c L s := by
-  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl ?_
+  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl ?_
   exact MachineState.regsOnCore_setRegsOnCore_ne _ _ _ _ (Ne.symm hne)
 
 /-! ### Fields outside the read set: invisible on *every* core
@@ -918,7 +928,7 @@ theorem onCore_setReplenishQueueOnCore (ctx : LabelingContext) (L : SecurityLabe
     ObservableState.onCore ctx c L
         { s with scheduler := s.scheduler.setReplenishQueueOnCore c' v }
       = ObservableState.onCore ctx c L s := by
-  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;> simp
+  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;> simp
 
 /-- SM8.A.4: the diagnostic timeout-error log is invisible on any core. -/
 theorem onCore_setLastTimeoutErrorsOnCore (ctx : LabelingContext) (L : SecurityLabel)
@@ -926,7 +936,7 @@ theorem onCore_setLastTimeoutErrorsOnCore (ctx : LabelingContext) (L : SecurityL
     ObservableState.onCore ctx c L
         { s with scheduler := s.scheduler.setLastTimeoutErrorsOnCore c' v }
       = ObservableState.onCore ctx c L s := by
-  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;> simp
+  refine onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl ?_ ?_ ?_ ?_ ?_ rfl <;> simp
 
 /-- SM8.A.4: the machine timer is invisible to every per-core observer.
 
@@ -938,7 +948,7 @@ theorem onCore_machineTimer (ctx : LabelingContext) (L : SecurityLabel)
     (s : SystemState) (c : CoreId) (t : Nat) :
     ObservableState.onCore ctx c L { s with machine := { s.machine with timer := t } }
       = ObservableState.onCore ctx c L s :=
-  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-- SM8.A.4: the SM7.C per-core TLB view is invisible to every per-core
 observer — a cached translation is a timing channel, kept out of the
@@ -949,7 +959,7 @@ theorem onCore_perCoreTlb (ctx : LabelingContext) (L : SecurityLabel)
     (v : Vector TlbState SeLe4n.Kernel.Concurrency.numCores) :
     ObservableState.onCore ctx c L { s with perCoreTlb := v }
       = ObservableState.onCore ctx c L s :=
-  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 -- ============================================================================
 -- §6  SM8.A.5 — label monotonicity
@@ -1019,7 +1029,7 @@ theorem onCore_perCoreICache (ctx : LabelingContext) (L : SecurityLabel)
     (v : Vector ICacheState SeLe4n.Kernel.Concurrency.numCores) :
     ObservableState.onCore ctx c L { s with perCoreICache := v }
       = ObservableState.onCore ctx c L s :=
-  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-- SM8.A.4: the SM7.D cache-maintenance emission ledger is invisible on every
 core.  It is drained in the same atomic step that commits the transition, so it
@@ -1030,7 +1040,7 @@ theorem onCore_pendingIcacheMaintenance (ctx : LabelingContext) (L : SecurityLab
     (v : List SeLe4n.Kernel.Architecture.ICacheInvalidation) :
     ObservableState.onCore ctx c L { s with pendingIcacheMaintenance := v }
       = ObservableState.onCore ctx c L s :=
-  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-- WS-BP BP7.2: the physical-write ledger is invisible on every core. -/
 theorem onCore_pendingPhysicalWrites (ctx : LabelingContext) (L : SecurityLabel)
@@ -1038,7 +1048,7 @@ theorem onCore_pendingPhysicalWrites (ctx : LabelingContext) (L : SecurityLabel)
     (v : SeLe4n.Kernel.Architecture.PhysicalWriteLedger) (drained : Bool) :
     ObservableState.onCore ctx c L { s with physicalWrites := v, physicalWritesDrained := drained }
       = ObservableState.onCore ctx c L s :=
-  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-- SM8.A.4: the SM7.A/B TLB-shootdown state (per-core pending queues +
 acknowledgment vector + round generation) is invisible on every core. -/
@@ -1047,7 +1057,7 @@ theorem onCore_tlbShootdown (ctx : LabelingContext) (L : SecurityLabel)
     (v : SeLe4n.Kernel.Architecture.TlbShootdownState) :
     ObservableState.onCore ctx c L { s with tlbShootdown := v }
       = ObservableState.onCore ctx c L s :=
-  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-- SM8.C.8 / SM9.A / WS-ZA ZA5.10: the mounted declassification audit trail —
 its ring, and with it the trail and the epoch — is invisible on every core.
@@ -1067,7 +1077,7 @@ theorem onCore_declassificationAudit (ctx : LabelingContext) (L : SecurityLabel)
     (s : SystemState) (c : CoreId) (v : SeLe4n.Kernel.AuditRing) :
     ObservableState.onCore ctx c L { s with declassificationAudit := v }
       = ObservableState.onCore ctx c L s :=
-  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-- SM9.B.8: the mounted declassification **refusal ledger** is invisible on
 every core.
@@ -1083,7 +1093,7 @@ theorem onCore_declassificationRefusals (ctx : LabelingContext) (L : SecurityLab
     (s : SystemState) (c : CoreId) (v : SeLe4n.Kernel.RefusalLedger) :
     ObservableState.onCore ctx c L { s with declassificationRefusals := v }
       = ObservableState.onCore ctx c L s :=
-  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-- SM9.D.6: an object's declassification **taint words** are invisible on
 every core.
@@ -1118,7 +1128,7 @@ theorem onCore_tlb (ctx : LabelingContext) (L : SecurityLabel)
     (s : SystemState) (c : CoreId) (v : TlbState) :
     ObservableState.onCore ctx c L { s with tlb := v }
       = ObservableState.onCore ctx c L s :=
-  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  onCore_perCore_independence ctx L rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-- SM8.A.5: memory-address observability is monotone.  Vacuous when no
 ownership model is configured (`memoryAddressObservable` is then constantly
@@ -1417,6 +1427,7 @@ structure ObservableState.visibilityLe (v₁ v₂ : ObservableState) : Prop wher
   domainScheduleIndex : v₁.domainScheduleIndex = v₂.domainScheduleIndex
   machineRegs : ∀ rf, v₁.machineRegs = some rf → v₂.machineRegs = some rf
   memory : ∀ pa b, v₁.memory pa = some b → v₂.memory pa = some b
+  freeIds : ∀ k f, v₁.freeIds k = some f → v₂.freeIds k = some f
 
 theorem ObservableState.visibilityLe_refl (v : ObservableState) : v.visibilityLe v where
   objects := fun _ obj₁ h => ⟨obj₁, h, objectVisibilityLe_refl obj₁⟩
@@ -1430,6 +1441,7 @@ theorem ObservableState.visibilityLe_refl (v : ObservableState) : v.visibilityLe
   domainScheduleIndex := rfl
   machineRegs := fun _ h => h
   memory := fun _ _ h => h
+  freeIds := fun _ _ h => h
 
 theorem ObservableState.visibilityLe_trans {v₁ v₂ v₃ : ObservableState}
     (h₁ : v₁.visibilityLe v₂) (h₂ : v₂.visibilityLe v₃) : v₁.visibilityLe v₃ where
@@ -1448,6 +1460,7 @@ theorem ObservableState.visibilityLe_trans {v₁ v₂ v₃ : ObservableState}
   domainScheduleIndex := h₁.domainScheduleIndex.trans h₂.domainScheduleIndex
   machineRegs := fun rf h => h₂.machineRegs rf (h₁.machineRegs rf h)
   memory := fun pa b h => h₂.memory pa b (h₁.memory pa b h)
+  freeIds := fun k f h => h₂.freeIds k f (h₁.freeIds k f h)
 
 /-- SM8.A.5: the membership consequence of the `runnable` sublist clause — the
 form most consumers want, derived so the stronger clause costs nothing. -/
@@ -1524,14 +1537,16 @@ theorem ObservableState.eq_of_visibilityLe_antisymm {v₁ v₂ : ObservableState
   have hRegs : v₁.machineRegs = v₂.machineRegs := eq_of_option_imp h₁.machineRegs h₂.machineRegs
   have hMemory : v₁.memory = v₂.memory :=
     funext fun pa => eq_of_option_imp (h₁.memory pa) (h₂.memory pa)
+  have hFreeIds : v₁.freeIds = v₂.freeIds :=
+    funext fun k => eq_of_option_imp (h₁.freeIds k) (h₂.freeIds k)
   have hDomain := h₁.activeDomain
   have hRemaining := h₁.domainTimeRemaining
   have hSchedule := h₁.domainSchedule
   have hIndex := h₁.domainScheduleIndex
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _⟩ := v₁
-  obtain ⟨_, _, _, _, _, _, _, _, _, _, _⟩ := v₂
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _⟩ := v₁
+  obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _⟩ := v₂
   simp only [ObservableState.mk.injEq]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> assumption
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> assumption
 
 /-- SM8.A.5 (headline): **the per-core observable state is monotone in the
 observer's clearance.**  On any fixed core, an observer whose clearance
@@ -1543,7 +1558,7 @@ scheduler slots, the label selects entities). -/
 theorem onCore_label_monotone (ctx : LabelingContext) (c : CoreId) {L₁ L₂ : SecurityLabel}
     (hFlow : securityFlowsTo L₁ L₂ = true) (s : SystemState) :
     (ObservableState.onCore ctx c L₁ s).visibilityLe (ObservableState.onCore ctx c L₂ s) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- objects: visibility widens, and the projected *content* widens only by
     -- CNode slot un-redaction (`projectKernelObject_visibilityLe_monotone`)
     intro oid obj₁ hGet
@@ -1611,6 +1626,16 @@ theorem onCore_label_monotone (ctx : LabelingContext) (c : CoreId) {L₁ L₂ : 
     by_cases hObs : memoryAddressObservable ctx (IfObserver.ofLabel L₁) pa = true
     · simpa [memoryAddressObservable_monotone ctx hFlow pa hObs, hObs] using hm
     · simp [hObs] at hm
+  · -- freeIds: a range the narrower clearance sees, the wider one sees too
+    intro k f hf
+    simp only [onCore_freeIds, projectFreeIds] at hf ⊢
+    cases hp : s.idPools[k]? with
+    | none => rw [hp] at hf; simp at hf
+    | some p =>
+      rw [hp] at hf
+      by_cases hObs : objectObservable ctx (IfObserver.ofLabel L₁) (SeLe4n.ObjId.ofNat p.base) = true
+      · simpa [objectObservable_monotone ctx hFlow _ hObs, hObs] using hf
+      · simp [hObs] at hf
 
 /-- SM8.A.5 (the `objects` component, exactly): off the CNode arm, an object
 visible at the narrower clearance projects to the **same value** at the wider
