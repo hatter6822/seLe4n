@@ -839,7 +839,7 @@ theorem RetypeWindowFrame.step {st s : SystemState} {src dst : CSpaceAddr}
           decide_eq_true_eq]
         exact ⟨⟨by omega, h2⟩, h3⟩
       all_goals rfl
-    · unfold retypeFromUntypedAdmitted
+    · unfold untypedStageAdmitted
       rw [CarveRequest.atState_objectType, hSz]
       have hRA : retypeResetAdmitted s { cnode := src.cnode, slot := src.slot } ut = true := F.reset
       have hFI : retypeFreeIndex s { cnode := src.cnode, slot := src.slot } cap =

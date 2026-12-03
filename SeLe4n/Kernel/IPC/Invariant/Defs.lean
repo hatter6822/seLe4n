@@ -8710,7 +8710,7 @@ theorem returnDonatedSchedContext_ok_under_invariants
     `hInv` (the full IPC invariant from which `donationOwnerValid` is
     extracted via `.2.2.2.2.2.2.2.2.2.2.2.1`), and non-reservation of the
     participant thread IDs, which is enforced kernel-wide by the retype
-    pipeline (`Lifecycle/Operations.lean:retypeFromUntyped` rejects
+    pipeline (the carve, `untypedRetypeObject`, rejects
     sentinel/reserved IDs). All production call paths satisfy these
     preconditions. -/
 theorem cleanupPreReceiveDonationChecked_never_errors_under_ipcInvariantFull

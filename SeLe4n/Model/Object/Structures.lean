@@ -4071,7 +4071,7 @@ def maxCdtDepth : Nat := 65536
 
 /-- AG8-E: `addEdge` increases `edges.length` by exactly 1. This is the
 key building block for maintaining the CDT depth bound `edges.length ≤ maxCdtDepth`
-through operations: each `addEdge` call (invoked by `retypeFromUntyped`) adds
+through operations: each `addEdge` call (invoked by `untypedRetypeObject`) adds
 exactly one edge, so the bound is maintained as long as the pre-operation
 count is strictly less than `maxCdtDepth`.
 

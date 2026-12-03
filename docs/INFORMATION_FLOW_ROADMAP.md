@@ -20,7 +20,7 @@ lattice alternatives with refl/trans proofs, `DeclassificationPolicy` with
 IF-M4 and WS-F3 are all completed. WS-J1-D added `syscallDecodeError` and
 `syscallDispatchHigh` constructors. WS-K-G completed the last deferred NI proof
 (`lifecycleRevokeDeleteRetype_preserves_lowEquivalent`). WS-K-F proved
-`retypeFromUntyped_preserves_lowEquivalent`. The remaining milestone is IF-M5
+`untypedStage_preserves_lowEquivalent`. The remaining milestone is IF-M5
 (platform-facing integration readiness).
 
 ## 2. Scope and assumptions

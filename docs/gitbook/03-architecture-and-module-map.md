@@ -421,7 +421,7 @@ equivalence theorems (M-01), error asymmetry documentation (L-18).
 - `SeLe4n/Kernel/Lifecycle/Operations.lean` — thin re-export hub after AN4-G.5 split (~54 LOC).
   - `Operations/Cleanup.lean` — cleanup primitives (`lifecycleRetypeAuthority`, `removeThreadFromQueue`, `spliceOutMidQueueNode`, `removeFromAll{Endpoint,Notification}Queues`, `cleanupDonatedSchedContext`, `cleanupTcbReferences`, and since `v0.35.164` the per-core donation-cancellation arms `cancelBoundDonationOnCore` / `cancelDonatedDonationOnCore` with their dispatcher `cancelDonationArmOnCore`, run by the destroy path and pinned to the suspend's G3).
   - `Operations/CleanupPreservation.lean` — cleanup preservation theorems, `detachCNodeSlots`, `lifecyclePreRetypeCleanup` (the destroy cleanup, kept with no live caller since `v0.36.125`), AN4-G.2 `lifecycleCleanupPipeline` wrapper.
-  - `Operations/ScrubAndUntyped.lean` — `CarveRequest` (every object kind, at seL4's size and alignment), `retypeFromUntyped`, `untypedRetypeObject` + capacity / freshness / alignment / per-kind / authority-first theorems.
+  - `Operations/ScrubAndUntyped.lean` — `CarveRequest` (every object kind, at seL4's size and alignment), `UntypedStage`, `untypedRetypeObject` + capacity / freshness / alignment / per-kind / authority-first theorems.
   - `Operations/RetypeWrappers.lean` — the ASID shootdown round fold and the carve-scrub cache-maintenance discharge (the in-place retype's production wrappers were deleted at `v0.36.125`).
 - `SeLe4n/Kernel/Lifecycle/Suspend.lean` — D1: `suspendThread`/`resumeThread` with run-queue cleanup and state transitions.
 - `SeLe4n/Kernel/Lifecycle/Invariant.lean`

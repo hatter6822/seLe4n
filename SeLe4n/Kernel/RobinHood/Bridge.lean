@@ -78,7 +78,7 @@ Phase AK8-K:
   The `typedIdDisjointness` predicate in `CrossSubsystem.lean` is
   structurally trivial at the Lean level (distinct constructors of
   `KernelObjectType`); the deeper runtime-layer guarantee is established
-  via `retypeFromUntyped_childId_fresh` (AJ2-D) and
+  via `untypedStage_childId_fresh` (AJ2-D) and
   `lifecycleObjectTypeLockstep` (AM4-A).
 - **DS-L11 (`RHTable.BEq` dual-fold):** documented. The `BEq` instance
   above uses two folds for symmetry of the equivalence relation. A

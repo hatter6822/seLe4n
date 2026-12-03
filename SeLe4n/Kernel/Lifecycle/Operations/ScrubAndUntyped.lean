@@ -14,7 +14,7 @@ import SeLe4n.Model.Object.Unshare
 AN4-G.5 (LIF-M05) child module extracted from
 `SeLe4n.Kernel.Lifecycle.Operations`. Contains the untyped-memory model
 (`objectTypeAllocSize`, `requiresPageAlignment`, `allocationBasePageAligned`),
-the object-identifier address-space guard, the `retypeFromUntyped`
+the object-identifier address-space guard, the carve (`untypedRetypeObject`)
 definition, and the complete preservation / soundness theorem cluster
 that witnesses its capacity-gated, fresh-id-allocating, and
 sequentially-atomic behaviour.
@@ -25,11 +25,11 @@ namespace SeLe4n.Kernel
 open SeLe4n.Model
 
 -- ============================================================================
--- WS-F2: Untyped Memory Model — retypeFromUntyped
+-- WS-F2: Untyped Memory Model — the carve's untyped stage
 -- ============================================================================
 
 /-- WS-F2: The smallest allocation a kernel object type can be carved in — the
-floor `retypeFromUntyped` holds every carve to (`untypedAllocSizeTooSmall`).
+floor the carve (`untypedRetypeObject`) holds every carve to (`untypedAllocSizeTooSmall`).
 
 WS-ZA ZA5.4 part 14: the kernel kinds are seL4's AArch64 MCS object sizes
 (`getObjectSize`, `libsel4/sel4_arch_include/aarch64/sel4/sel4_arch/constants.h`):
@@ -248,198 +248,185 @@ theorem retypeFreeIndex_cases {st : SystemState} {authority : CSpaceAddr} {cap :
     exact Or.inr ⟨rfl, List.isEmpty_iff.mp h, rfl⟩
   · exact Or.inl ⟨rfl, rfl⟩
 
-/-- WS-F2: Retype a new typed object from an untyped memory region.
+/-- WS-ZA ZA5.4: **the untyped once `size` bytes are carved from it for
+`childId` at free index `idx`** — `UntypedObject.allocate`'s record, total. -/
+@[inline] def _root_.SeLe4n.Model.UntypedObject.allocated (ut : UntypedObject) (idx : Nat)
+    (childId : SeLe4n.ObjId) (size : Nat) : UntypedObject :=
+  { ut with
+      children := { objId := childId, offset := idx, size := size } :: ut.children }
 
-Deterministic branch contract:
-1. The source object must exist and be an `UntypedObject` (`untypedTypeMismatch` otherwise).
-2. A device untyped backs only the kinds `KernelObjectType.deviceBackable`
-   admits — other untypeds and frames; never a translation table, since a table
-   walk reading a device reads a register (`untypedDeviceRestriction` if
-   violated).
-3. The child's identifier must keep every extent it can name (at the largest
-   kind) inside the machine's physical address space
-   (`objectIdInAddressSpace`; `addressOutOfBounds` otherwise).
-4. The allocation size must be at least `objectTypeAllocSize` for the target type
-   (`untypedAllocSizeTooSmall` otherwise).
-5. The authority slot must hold a capability (`cspaceLookupSlot`).  The carve
-   starts at its free index (`Capability.freeIndex`, seL4's `capFreeIndex`)
-   while the slot has a derivation child, and otherwise at 0: as seL4's
-   `decodeUntypedInvocation`, a capability with no child is reset by the carve
-   (`retypeFreeIndex`; WS-ZA ZA5.4 part 41).
-6. The carve is made at that index rounded up to the carve's boundary
-   (`alignedCarveIndex`): a page for the kinds `requiresPageAlignment` names —
-   VSpace roots, frames and page tables — and the allocation's own size for the
-   kernel kinds and a child untyped (`requiresSizeAlignment`), as seL4's
-   `decodeUntypedInvocation` rounds with `alignUp(freeRef, objectSize)`.  A
-   misaligned index is skipped over, never refused (WS-ZA ZA5.4 part 14; it
-   was refused before, with an error code since retired).
-7. Authority capability must target the untyped object
-   (`lifecycleRetypeAuthority`; `illegalAuthority` otherwise).  It asks no right
-   of the capability, as seL4's `decodeUntypedInvocation` asks none.
-8. A carve that resets — through a slot with no derivation child — refuses
-   while the untyped's child list records a carved object, as the reset does
-   (`retypeResetAdmitted`; `revocationRequired` otherwise).
-9. The requested allocation size must fit between the rounded free index and
-   the end of the region (`untypedRegionExhausted` otherwise).
-10. On success: the new child is recorded in the untyped, the new typed object is
-   stored at `childId` via `storeObject`, and the authority capability's free
-   index is advanced past the child in its slot (`setCapFreeIndex`), as seL4's
-   `invokeUntyped_Retype` writes `capFreeIndex`. -/
-def retypeFromUntyped
-    (authority : CSpaceAddr)
-    (untypedId : SeLe4n.ObjId)
-    (childId : SeLe4n.ObjId)
-    (newObj : KernelObject)
-    (allocSize : Nat) : Kernel Unit :=
-  fun st =>
-    match st.getObject? untypedId with
-    | none => .error .objectNotFound
-    | some (.untyped ut) =>
-        -- WS-H2/H-06: childId must not equal untypedId (self-overwrite guard)
-        if childId = untypedId then
-          .error .childIdSelfOverwrite
-        -- WS-H2/A-26: childId must not collide with an existing object, nor
-        -- (WS-ZA ZA6.32) with an interrupt node's reserved id, which only the
-        -- boot installs (`isIrqNodeObjId`): a carved object there would be
-        -- named as the node of a line no Get activated.
-        else if (st.getObject? childId).isSome ||
-            isIrqNodeObjId InterruptLineSet.capacity childId then
-          .error .childIdCollision
-        -- WS-H2/A-27: childId must not collide with an existing untyped child
-        else if ut.children.any (fun c => c.objId == childId) then
-          .error .childIdCollision
-        -- Device untypeds cannot back typed kernel objects (except other untypeds)
-        -- WS-BP BP7.1 (`v0.36.5`): a device untyped backs exactly a child
-        -- untyped and a **frame**, which is how a driver is handed MMIO — and
-        -- nothing the kernel itself reads.  This is seL4's rule
-        -- (`Untyped_Retype` on a device untyped yields frames and untypeds
-        -- only); it read `!= .untyped` while no frame existed, and
-        -- `!memoryBacked` until `v0.36.9` made a VSpace root memory-backed — a
-        -- table is memory, and must be RAM (`deviceBackable`).
-        else if ut.isDevice && !newObj.objectType.deviceBackable then
-          .error .untypedDeviceRestriction
-        -- Every extent the child can hold must be physical memory (`objectIdInAddressSpace`)
-        else if !objectIdInAddressSpace st.machine childId then
-          .error .addressOutOfBounds
-        -- Allocation size must be at least the minimum for the target object type
-        else if allocSize < objectTypeAllocSize newObj.objectType then
-          .error .untypedAllocSizeTooSmall
-        else
-          match cspaceLookupSlot authority st with
-          | .error e => .error e
-          | .ok (authCap, st') =>
-            -- WS-ZA ZA5.4 part 13: the carve is at the invoked capability's free
-            -- index (seL4's `capFreeIndex`), not at a word of the object.
-            -- WS-ZA ZA5.4 part 14: rounded up to the carve's boundary, as
-            -- seL4's `alignUp(freeRef, objectSize)` — a page for the page
-            -- kinds, the object's own size for a kernel object.
-            -- WS-ZA ZA5.4 part 41: from 0 through a capability with no
-            -- derivation child, as seL4's `decodeUntypedInvocation` resets it.
-            let idx := alignedCarveIndex newObj.objectType allocSize ut
-              (retypeFreeIndex st authority authCap)
-            if lifecycleRetypeAuthority authCap untypedId then
-              if !retypeResetAdmitted st authority ut then .error .revocationRequired else
-                -- WS-H2/A-28: Both objects are computed before any state mutation.
-                -- `ut'` and `newObj` are fully determined at this point.
-                match ut.allocate idx childId allocSize with
-                | none => .error (.untypedRegionExhausted
-                    (ut.regionSize - retypeFreeIndex st authority authCap).toUInt64)
-                | some (ut', _offset) =>
-                    -- Atomic store: the child recorded in the untyped, the child
-                    -- created, and the invoked capability's free index advanced.
-                    -- AN6-C.2 (H-09): Per-caller contract — callers allocating a
-                    -- `.untyped` child via this primitive SHOULD pre-stamp the
-                    -- child's `parent` field with the parent untyped's ObjId
-                    -- before invocation so the transitive
-                    -- `untypedAncestorRegionsDisjoint` invariant (AN6-C.4) can
-                    -- walk the ancestor chain.  The one live caller carving an
-                    -- `.untyped` child, the untyped carve (`untypedRetypeObject`),
-                    -- honours it: its child is `untypedNextChild`, which sets
-                    -- `parent := some untypedId` and the carved region.
-                    match storeObject untypedId (.untyped ut') st' with
-                    | .error e => .error e
-                    | .ok ((), stUt) =>
-                        match storeObject childId newObj stUt with
-                        | .error e => .error e
-                        | .ok ((), stCh) => .ok ((), setCapFreeIndex stCh authority (idx + allocSize))
-            else
-                .error .illegalAuthority
-    | some _ => .error .untypedTypeMismatch
+theorem _root_.SeLe4n.Model.UntypedObject.allocate_eq_allocated (ut : UntypedObject) (idx : Nat)
+    (childId : SeLe4n.ObjId) (size : Nat) (h : ut.canAllocate idx size = true) :
+    ut.allocate idx childId size = some (ut.allocated idx childId size, idx) := by
+  unfold UntypedObject.allocate UntypedObject.allocated
+  rw [if_pos h]
 
-/-- AJ2-D (M-09): Allocation freshness — if `retypeFromUntyped` succeeds, the
-    `childId` was NOT in the object store before allocation. This is the formal
-    foundation for typed ID namespace disjointness: since every new object
-    (`.tcb`, `.schedContext`, etc.) is created at a previously-empty ObjId,
-    two different typed IDs (e.g., `ThreadId(5)` and `SchedContextId(5)`) cannot
-    simultaneously reference valid objects — the object store maps each ObjId
-    to exactly one `KernelObject` variant by construction.
+/-- WS-ZA ZA5.4: the state a store leaves — `storeObject` never refuses. -/
+@[inline] def storedState (id : SeLe4n.ObjId) (obj : KernelObject) (st : SystemState) :
+    SystemState :=
+  match storeObject id obj st with
+  | .ok ((), st') => st'
+  | .error _ => st
 
-    The guard at line 664 (`st.objects[childId]?.isSome`) rejects allocation
-    when the ObjId is already occupied, ensuring all new allocations are fresh. -/
-theorem retypeFromUntyped_childId_fresh
+theorem storeObject_eq_storedState (id : SeLe4n.ObjId) (obj : KernelObject) (st : SystemState) :
+    storeObject id obj st = .ok ((), storedState id obj st) := rfl
+
+/-- WS-ZA ZA5.4: `storedState` as compiled: `storeObjectImpl`'s branches read as
+states, so the store's result is never built. -/
+@[inline] def storedStateImpl (id : SeLe4n.ObjId) (obj : KernelObject) (st : SystemState) :
+    SystemState :=
+  if storeLeavesIndexAndTypes st id obj.objectType then withObjectInserted st id obj
+  else if storeIsFresh st id then storeFresh st id obj
+  else match storeObjectImpl id obj st with
+    | .ok ((), st') => st'
+    | .error _ => st
+
+@[csimp] theorem storedState_eq_impl : @storedState = @storedStateImpl := by
+  funext id obj st
+  unfold storedState storedStateImpl
+  rw [storeObject_eq_impl]
+  unfold storeObjectImpl
+  by_cases h1 : storeLeavesIndexAndTypes st id obj.objectType = true
+  · simp only [h1, ↓reduceIte, withObjectInserted]
+  · by_cases h2 : storeIsFresh st id = true
+    · simp only [h1, h2, Bool.false_eq_true, ↓reduceIte]
+    · simp only [h1, h2, Bool.false_eq_true, ↓reduceIte]
+
+/-- WS-ZA ZA5.4: whether no child of the list is recorded at `childId`, read
+entry by entry, so no predicate closure is built. -/
+def childrenNameNone (childId : SeLe4n.ObjId) : List UntypedChild → Bool
+  | [] => true
+  | c :: cs => if c.objId == childId then false else childrenNameNone childId cs
+
+theorem childrenNameNone_eq (childId : SeLe4n.ObjId) (cs : List UntypedChild) :
+    childrenNameNone childId cs = !cs.any (fun c => c.objId == childId) := by
+  induction cs with
+  | nil => rfl
+  | cons c cs ih =>
+    unfold childrenNameNone
+    by_cases h : (c.objId == childId) = true
+    · simp [h]
+    · simp [h, ih]
+
+/-- WS-ZA ZA5.4: **the carve's refusals** for an untyped `ut` at
+`untypedId`, the authority capability `authCap` already read from the slot
+`authCnode`/`authSlot`, read before any write; the carve is at the index it
+starts from (`retypeFreeIndex`: `authCap`'s free index, or 0 through a slot with
+no derivation child) rounded up to the carve's boundary (`alignedCarveIndex`).
+The new object enters as its type `ty` alone, so the check builds no object, and
+the slot as its two words, so no slot reference is built. -/
+def untypedStageAdmitted (st : SystemState) (authCnode : SeLe4n.ObjId)
+    (authSlot : SeLe4n.Slot) (authCap : Capability)
+    (untypedId childId : SeLe4n.ObjId) (ty : KernelObjectType) (size : Nat)
+    (ut : UntypedObject) : Bool :=
+  !decide (childId = untypedId) &&
+  !((st.getObject? childId).isSome || isIrqNodeObjId InterruptLineSet.capacity childId) &&
+  childrenNameNone childId ut.children &&
+  !(ut.isDevice && !ty.deviceBackable) &&
+  objectIdInAddressSpace st.machine childId &&
+  !decide (size < objectTypeAllocSize ty) &&
+  lifecycleRetypeAuthority authCap untypedId &&
+  retypeResetAdmitted st { cnode := authCnode, slot := authSlot } ut &&
+  ut.canAllocate (alignedCarveIndex ty size ut
+    (retypeFreeIndex st { cnode := authCnode, slot := authSlot } authCap)) size
+
+/-- WS-ZA ZA5.4: **the carve's writes**: the child recorded in the
+untyped at free index `idx`, the new object stored at its id, and the authority
+capability's free index advanced past it in its slot. -/
+@[inline] def untypedStageWrites (authority : CSpaceAddr) (idx : Nat)
+    (untypedId childId : SeLe4n.ObjId)
+    (newObj : KernelObject) (size : Nat) (ut : UntypedObject) (st : SystemState) :
+    SystemState :=
+  setCapFreeIndex
+    (storedState childId newObj (storedState untypedId (.untyped (ut.allocated idx childId size)) st))
+    authority (idx + size)
+
+/-- WS-SX SX53.1: **the untyped stage of a carve** — what a carve does to the
+untyped and the invoked capability before it scrubs and installs: the authority
+slot `authority` holds `authCap`, the untyped `ut` is at `untypedId`, the stage's
+checks admit it (`untypedStageAdmitted`), and `st'` is the stage's writes
+(`untypedStageWrites`) at the index the carve starts from rounded up to the
+carve's boundary.  A relation the proofs read, not a transition: the carve
+(`untypedRetypeObject`) is the only path that makes these writes, at the id the
+window draws from its untyped's range. -/
+def UntypedStage (authority : CSpaceAddr) (untypedId childId : SeLe4n.ObjId)
+    (newObj : KernelObject) (allocSize : Nat) (st st' : SystemState) : Prop :=
+  ∃ (authCap : Capability) (ut : UntypedObject),
+    SystemState.lookupSlotCap st authority = some authCap ∧
+    st.getObject? untypedId = some (.untyped ut) ∧
+    untypedStageAdmitted st authority.cnode authority.slot authCap untypedId childId
+      newObj.objectType allocSize ut = true ∧
+    st' = untypedStageWrites authority
+      (alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority authCap))
+      untypedId childId newObj allocSize ut st
+
+/-- The stage's checks, one by one. -/
+theorem untypedStageAdmitted_parts {st : SystemState} {authority : CSpaceAddr}
+    {authCap : Capability} {untypedId childId : SeLe4n.ObjId} {ty : KernelObjectType}
+    {size : Nat} {ut : UntypedObject}
+    (hA : untypedStageAdmitted st authority.cnode authority.slot authCap untypedId childId
+      ty size ut = true) :
+    childId ≠ untypedId ∧ (st.getObject? childId).isSome = false ∧
+      isIrqNodeObjId InterruptLineSet.capacity childId = false ∧
+      ut.children.any (fun c => c.objId == childId) = false ∧
+      (ut.isDevice = false ∨ ty.deviceBackable = true) ∧
+      objectIdInAddressSpace st.machine childId = true ∧
+      ¬(size < objectTypeAllocSize ty) ∧
+      lifecycleRetypeAuthority authCap untypedId = true ∧
+      retypeResetAdmitted st authority ut = true ∧
+      ut.canAllocate (alignedCarveIndex ty size ut (retypeFreeIndex st authority authCap))
+        size = true := by
+  unfold untypedStageAdmitted at hA
+  rw [childrenNameNone_eq] at hA
+  simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not, Bool.or_eq_false_iff,
+    Bool.and_eq_false_iff, Bool.not_eq_false'] at hA
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨hSelf, hFresh, hNode⟩, hKids⟩, hDev⟩, hAddr⟩, hSize⟩, hAuth⟩, hReset⟩, hCan⟩ := hA
+  refine ⟨hSelf, hFresh, hNode, hKids, ?_, hAddr, hSize, hAuth, hReset, hCan⟩
+  cases hD : ut.isDevice
+  · exact Or.inl rfl
+  · rcases hDev with h | h
+    · rw [hD] at h; cases h
+    · exact Or.inr h
+
+/-- AJ2-D (M-09): **allocation freshness** — the stage's child id names no
+object before the stage: every new object is created at a previously empty id,
+so two typed ids of one number cannot both name live objects. -/
+theorem untypedStage_childId_fresh
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject)
     (allocSize : Nat)
     (st st' : SystemState)
-    (hOk : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hOk : UntypedStage authority untypedId childId newObj allocSize st st') :
     st.objects[childId]?.isSome = false := by
-  unfold retypeFromUntyped SystemState.getObject? at hOk
-  cases h1 : st.objects[untypedId]? with
-  | none => simp [h1] at hOk
-  | some obj =>
-    simp [h1] at hOk
-    cases obj with
-    | untyped ut =>
-      simp at hOk
-      split at hOk
-      · simp at hOk
-      · -- childId collision guard
-        cases hColl : st.objects[childId]?.isSome
-        · rfl
-        · simp [hColl] at hOk
-    | tcb _ | endpoint _ | notification _ | cnode _ | vspaceRoot _ | schedContext _ | reply _ | frame _ | pageTable _ =>
-      simp at hOk
+  obtain ⟨_, _, _, _, hA, _⟩ := hOk
+  exact (untypedStageAdmitted_parts hA).2.1
 
-/-- WS-ZA ZA6.32: **a successful retype's child is no interrupt node**: the
-collision guard refuses the nodes' reserved ids. -/
-theorem retypeFromUntyped_childId_notIrqNode
+/-- WS-ZA ZA6.32: **the stage's child is no interrupt node**: the collision
+check refuses the nodes' reserved ids. -/
+theorem untypedStage_childId_notIrqNode
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject)
     (allocSize : Nat)
     (st st' : SystemState)
-    (hOk : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hOk : UntypedStage authority untypedId childId newObj allocSize st st') :
     isIrqNodeObjId InterruptLineSet.capacity childId = false := by
-  unfold retypeFromUntyped SystemState.getObject? at hOk
-  cases h1 : st.objects[untypedId]? with
-  | none => simp [h1] at hOk
-  | some obj =>
-    simp [h1] at hOk
-    cases obj with
-    | untyped ut =>
-      simp at hOk
-      split at hOk
-      · simp at hOk
-      · cases hN : isIrqNodeObjId InterruptLineSet.capacity childId
-        · rfl
-        · simp [hN] at hOk
-    | tcb _ | endpoint _ | notification _ | cnode _ | vspaceRoot _ | schedContext _ | reply _ | frame _ | pageTable _ =>
-      simp at hOk
+  obtain ⟨_, _, _, _, hA, _⟩ := hOk
+  exact (untypedStageAdmitted_parts hA).2.2.1
 
-/-- WS-F2: Decomposition of a successful `retypeFromUntyped` into constituent steps.
-WS-ZA ZA5.4 part 13: the carve is at the authority capability's free index, and
-its last step advances that index in the authority's slot; part 14: that index
-rounded up to the carve's boundary (`alignedCarveIndex`); part 41: the index
-the carve starts from is `retypeFreeIndex` (0 through a capability with no
-derivation child). -/
-theorem retypeFromUntyped_ok_decompose
+/-- WS-F2: **the stage as its constituent steps.**  WS-ZA ZA5.4 part 13: the
+carve is at the authority capability's free index, and its last step advances
+that index in the authority's slot; part 14: that index rounded up to the
+carve's boundary (`alignedCarveIndex`); part 41: the index the carve starts
+from is `retypeFreeIndex` (0 through a capability with no derivation child). -/
+theorem untypedStage_ok_decompose
     (st st' : SystemState)
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject)
     (allocSize : Nat)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     ∃ ut ut' cap stLookup stUt offset stCh,
       st.objects[untypedId]? = some (.untyped ut) ∧
       (ut.isDevice = false ∨ newObj.objectType.deviceBackable = true) ∧
@@ -453,61 +440,16 @@ theorem retypeFromUntyped_ok_decompose
       st' = setCapFreeIndex stCh authority
         (alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap) +
           allocSize) := by
-  unfold retypeFromUntyped SystemState.getObject? at hStep
-  cases hObj : st.objects[untypedId]? with
-  | none => simp [hObj] at hStep
-  | some obj =>
-    cases obj
-    all_goals simp only [hObj] at hStep
-    case untyped ut =>
-      split at hStep
-      · cases hStep
-      split at hStep
-      · cases hStep
-      split at hStep
-      · cases hStep
-      split at hStep
-      · cases hStep
-      next hDev =>
-      split at hStep
-      · cases hStep
-      split at hStep
-      · cases hStep
-      next hSz =>
-      cases hLookup : cspaceLookupSlot authority st with
-      | error e => simp only [hLookup] at hStep; cases hStep
-      | ok pair =>
-        obtain ⟨cap, stLookup⟩ := pair
-        simp only [hLookup] at hStep
-        split at hStep
-        · next hAuth =>
-          split at hStep
-          · cases hStep
-          cases hAlloc : ut.allocate (alignedCarveIndex newObj.objectType allocSize ut
-              (retypeFreeIndex st authority cap)) childId allocSize with
-          | none => simp only [hAlloc] at hStep; cases hStep
-          | some r =>
-            obtain ⟨ut', offset⟩ := r
-            simp only [hAlloc] at hStep
-            cases hU : storeObject untypedId (.untyped ut') stLookup with
-            | error e => simp only [hU] at hStep; cases hStep
-            | ok p2 =>
-              obtain ⟨⟨⟩, stUt⟩ := p2
-              simp only [hU] at hStep
-              cases hC : storeObject childId newObj stUt with
-              | error e => simp only [hC] at hStep; cases hStep
-              | ok p3 =>
-                obtain ⟨⟨⟩, stCh⟩ := p3
-                simp only [hC, Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
-                refine ⟨ut, ut', cap, stLookup, stUt, offset, stCh, rfl, ?_, hSz, rfl, hAuth,
-                  hAlloc, hU, hC, hStep.symm⟩
-                revert hDev
-                cases ut.isDevice <;> cases newObj.objectType.deviceBackable <;> simp
-        · cases hStep
-    all_goals cases hStep
+  obtain ⟨cap, ut, hLk, hUt, hA, rfl⟩ := hStep
+  obtain ⟨_, _, _, _, hDev, _, hSize, hAuth, _, hCan⟩ := untypedStageAdmitted_parts hA
+  have hLkS : cspaceLookupSlot authority st = .ok (cap, st) := by
+    unfold cspaceLookupSlot; rw [hLk]
+  exact ⟨ut, _, cap, st, _, _, _, hUt, hDev, hSize, hLkS, hAuth,
+    UntypedObject.allocate_eq_allocated ut _ childId allocSize hCan,
+    storeObject_eq_storedState _ _ _, storeObject_eq_storedState _ _ _, rfl⟩
 
 /-- AN4-G.4 (LIF-M04): **retype atomicity under sequential semantics.**
-The `retypeFromUntyped` primitive performs three mutations back-to-back: the
+The carve's untyped stage performs three mutations back-to-back: the
 child's record in the parent (`storeObject untypedId (.untyped ut')`), the
 fresh-object store (`storeObject childId newObj`) that materialises the child,
 and the advance of the authority capability's free index
@@ -519,17 +461,17 @@ atomic at the model layer.
 This witness discharges the "retype atomicity" obligation at the
 sequential semantic level. On real hardware (SMP / preemption-capable
 AArch64) the same atomicity must be re-established by a critical section
-around `retypeFromUntyped`; the obligation is tracked for AN9-D (HAL
+around the carve; the obligation is tracked for AN9-D (HAL
 bracket) and AN12-B (SMP inventory confirmation — recorded as a post-1.0
 hardening candidate; registered in `docs/REGISTERED_DEBT.md`
 (Registered debt index, C.1)). -/
-theorem retypeFromUntyped_atomicity_under_sequential_semantics
+theorem untypedStage_atomicity_under_sequential_semantics
     (st st' : SystemState)
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject)
     (allocSize : Nat)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     -- Atomicity witness: between the pre-state `st` and the post-state
     -- `st'`, there is exactly one observable transition — even though the
     -- implementation performs the record, the child store and the index
@@ -542,128 +484,21 @@ theorem retypeFromUntyped_atomicity_under_sequential_semantics
     ∃ stUt stCh idx, storeObject childId newObj stUt = .ok ((), stCh) ∧
       st' = setCapFreeIndex stCh authority idx := by
   obtain ⟨_, _, _, _, stUt, _, stCh, _, _, _, _, _, _, _, hStoreChild, hIdx⟩ :=
-    retypeFromUntyped_ok_decompose st st' authority untypedId childId newObj allocSize hStep
+    untypedStage_ok_decompose st st' authority untypedId childId newObj allocSize hStep
   exact ⟨stUt, stCh, _, hStoreChild, hIdx⟩
 
 /-- WS-ZA ZA5.4 part 41: **a successful carve passed the reset's refusal** — the
 authority slot has a derivation child, or the untyped records no carved object.
 So a carve from 0 (`retypeFreeIndex` through a childless slot) is made over an
 untyped that records nothing. -/
-theorem retypeFromUntyped_ok_resetAdmitted
+theorem untypedStage_ok_resetAdmitted
     (st st' : SystemState) (authority : CSpaceAddr) (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject) (allocSize : Nat)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     ∃ ut, st.objects[untypedId]? = some (.untyped ut) ∧
       retypeResetAdmitted st authority ut = true := by
-  unfold retypeFromUntyped SystemState.getObject? at hStep
-  cases hObj : st.objects[untypedId]? with
-  | none => simp [hObj] at hStep
-  | some obj =>
-    cases obj
-    all_goals simp only [hObj] at hStep
-    case untyped ut =>
-      refine ⟨ut, rfl, ?_⟩
-      split at hStep
-      · cases hStep
-      split at hStep
-      · cases hStep
-      split at hStep
-      · cases hStep
-      split at hStep
-      · cases hStep
-      split at hStep
-      · cases hStep
-      split at hStep
-      · cases hStep
-      cases hLookup : cspaceLookupSlot authority st with
-      | error e => simp only [hLookup] at hStep; cases hStep
-      | ok pair =>
-        obtain ⟨cap, stLookup⟩ := pair
-        simp only [hLookup] at hStep
-        split at hStep
-        · split at hStep
-          · cases hStep
-          · next hR => simpa using hR
-        · cases hStep
-    all_goals cases hStep
-
-/-- WS-F2: `retypeFromUntyped` returns `untypedTypeMismatch` when the source is not an untyped. -/
-theorem retypeFromUntyped_error_typeMismatch
-    (st : SystemState) (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject)
-    (allocSize : Nat) (obj : KernelObject)
-    (hObj : st.objects[untypedId]? = some obj)
-    (hNotUntyped : ∀ u, obj ≠ .untyped u) :
-    retypeFromUntyped authority untypedId childId newObj allocSize st = .error .untypedTypeMismatch := by
-  unfold retypeFromUntyped SystemState.getObject?
-  cases obj with
-  | untyped u => exact absurd rfl (hNotUntyped u)
-  | tcb _ => simp [hObj]
-  | endpoint _ => simp [hObj]
-  | notification _ => simp [hObj]
-  | cnode _ => simp [hObj]
-  | vspaceRoot _ => simp [hObj]
-  | schedContext _ => simp [hObj]
-  | reply _ | frame _ | pageTable _ => simp [hObj]
-
-/-- WS-F2: `retypeFromUntyped` returns `untypedAllocSizeTooSmall` when allocSize is insufficient. -/
-theorem retypeFromUntyped_error_allocSizeTooSmall
-    (st : SystemState) (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject)
-    (allocSize : Nat) (ut : UntypedObject)
-    (hObj : st.objects[untypedId]? = some (.untyped ut))
-    (hNeSelf : childId ≠ untypedId)
-    (hNoCollision : st.objects[childId]?.isSome = false)
-    (hNotNode : isIrqNodeObjId InterruptLineSet.capacity childId = false)
-    (hFreshChildren : ut.children.any (fun c => c.objId == childId) = false)
-    (hNotDev : ut.isDevice = false ∨ newObj.objectType.deviceBackable = true)
-    (hExt : objectIdInAddressSpace st.machine childId = true)
-    (hSmall : allocSize < objectTypeAllocSize newObj.objectType) :
-    retypeFromUntyped authority untypedId childId newObj allocSize st =
-      .error .untypedAllocSizeTooSmall := by
-  unfold retypeFromUntyped SystemState.getObject?
-  simp [hObj, hNeSelf, hNoCollision, hNotNode, hFreshChildren]
-  cases hNotDev with
-  | inl hFalse => simp [hFalse, hExt, hSmall]
-  | inr hMB =>
-      by_cases hDevBool : ut.isDevice
-      · simp [hDevBool, hMB, hExt, hSmall]
-      · simp [hDevBool, hExt, hSmall]
-
-/-- WS-F2: `retypeFromUntyped` returns `untypedRegionExhausted` when allocation cannot fit
-at the free index rounded up to the carve's boundary (WS-ZA ZA5.4 part 14). -/
-theorem retypeFromUntyped_error_regionExhausted
-    (st : SystemState) (authority : CSpaceAddr)
-    (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject)
-    (allocSize : Nat) (ut : UntypedObject) (cap : Capability)
-    (hObj : st.objects[untypedId]? = some (.untyped ut))
-    (hNeSelf : childId ≠ untypedId)
-    (hNoCollision : st.objects[childId]?.isSome = false)
-    (hNotNode : isIrqNodeObjId InterruptLineSet.capacity childId = false)
-    (hFreshChildren : ut.children.any (fun c => c.objId == childId) = false)
-    (hNotDev : ut.isDevice = false ∨ newObj.objectType.deviceBackable = true)
-    (hExt : objectIdInAddressSpace st.machine childId = true)
-    (hAllocSzOk : ¬(allocSize < objectTypeAllocSize newObj.objectType))
-    (hLookup : cspaceLookupSlot authority st = .ok (cap, st))
-    (hAuth : lifecycleRetypeAuthority cap untypedId = true)
-    (hReset : retypeResetAdmitted st authority ut = true)
-    (hNoFit : ut.allocate (alignedCarveIndex newObj.objectType allocSize ut
-      (retypeFreeIndex st authority cap)) childId allocSize = none) :
-    retypeFromUntyped authority untypedId childId newObj allocSize st =
-      .error (.untypedRegionExhausted (ut.regionSize - retypeFreeIndex st authority cap).toUInt64) := by
-  unfold retypeFromUntyped SystemState.getObject?
-  simp only [hObj, ↓reduceIte, hNeSelf, hNoCollision, hNotNode, Bool.or_false,
-    hFreshChildren]
-  cases hNotDev with
-  | inl hFalse =>
-      simp only [hFalse, Bool.false_and, Bool.false_eq_true, ↓reduceIte, hExt, Bool.not_true,
-        hAllocSzOk, ↓reduceIte, hLookup, hAuth, hReset, Bool.not_true, hNoFit]
-  | inr hMB =>
-      by_cases hDevBool : ut.isDevice
-      · simp only [hDevBool, hMB, Bool.not_true, Bool.true_and, Bool.false_eq_true, ↓reduceIte,
-          hExt, hAllocSzOk, ↓reduceIte, hLookup, hAuth, hReset, Bool.not_true, hNoFit]
-      · simp only [hDevBool, Bool.false_and, Bool.false_eq_true, ↓reduceIte,
-          hExt, Bool.not_true, hAllocSzOk, ↓reduceIte, hLookup, hAuth, hReset, Bool.not_true, hNoFit]
+  obtain ⟨_, ut, _, hUt, hA, _⟩ := hStep
+  exact ⟨ut, hUt, (untypedStageAdmitted_parts hA).2.2.2.2.2.2.2.2.1⟩
 
 /- Local lifecycle transition helper lemmas (M4-A step 4).
 These theorems keep preservation scripts focused on invariant obligations rather than
@@ -690,20 +525,20 @@ theorem cspaceLookupSlot_ok_state_eq
 
 
 
-/-- WS-ZA ZA5.4 part 13: **a successful `retypeFromUntyped` as three stores**
+/-- WS-ZA ZA5.4 part 13: **the carve's untyped stage as three stores**
 from the state it was handed — the untyped's record, the child, and the
 authority's CNode with the capability holding its advanced free index — for the
 proofs that carry an invariant store by store.  The authority's CNode is the one
 the lookup read, untouched by the first two stores (an untyped and a fresh id
 are not it). -/
-theorem retypeFromUntyped_ok_stores
+theorem untypedStage_ok_stores
     (st st' : SystemState)
     (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId)
     (newObj : KernelObject)
     (allocSize : Nat)
     (hObjInv : st.objects.invExt)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     ∃ ut ut' cap stUt offset stCh cn,
       st.objects[untypedId]? = some (.untyped ut) ∧
       (ut.isDevice = false ∨ newObj.objectType.deviceBackable = true) ∧
@@ -723,10 +558,10 @@ theorem retypeFromUntyped_ok_stores
           (alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap) +
             allocSize)))) stCh
         = .ok ((), st') := by
-  have hFresh := retypeFromUntyped_childId_fresh authority untypedId childId newObj allocSize
+  have hFresh := untypedStage_childId_fresh authority untypedId childId newObj allocSize
     st st' hStep
   obtain ⟨ut, ut', cap, stL, stUt, offset, stCh, hObj, hDev, hSz, hLk, hAuth, hAlloc, hU, hC,
-    rfl⟩ := retypeFromUntyped_ok_decompose st st' authority untypedId childId newObj allocSize hStep
+    rfl⟩ := untypedStage_ok_decompose st st' authority untypedId childId newObj allocSize hStep
   have hStL : stL = st := cspaceLookupSlot_ok_state_eq st authority cap stL hLk
   subst hStL
   have hL : SystemState.lookupSlotCap stL authority = some cap := by
@@ -817,7 +652,7 @@ bytes would be.**
 The region at free index `idx` — `[regionBase + idx,
 regionBase + idx + 2 ^ sizeBits)` — of the parent's memory kind, with its
 **parent stamped** (`parent := some parentId`) and nothing carved from it yet.
-The stamp is what `retypeFromUntyped`'s AN6-C.2 contract asks every caller
+The stamp is what the carve's AN6-C.2 contract asks every caller
 carving an `.untyped` child to perform, and what the transitive
 `untypedAncestorRegionsDisjoint` walk reads.  The carve is the only way a
 live state acquires a child untyped, so this is the only child untyped a live
@@ -1199,7 +1034,7 @@ def CarveRequest.scrub (st : SystemState) (ut : UntypedObject) (idx : Nat) :
 /-- WS-ZA ZA5.4 part 14: **the free index a request is carved at**: the index
 `idx` the carve starts from (`retypeFreeIndex`, part 41) rounded up to the request's boundary
 (`alignedCarveIndex` at the request's kind and size).  The object is built at
-it, the scrub zeroes from it, and `retypeFromUntyped` records the child at it. -/
+it, the scrub zeroes from it, and the untyped stage records the child at it. -/
 def CarveRequest.carveIndex (req : CarveRequest) (ut : UntypedObject) (idx : Nat) : Nat :=
   alignedCarveIndex req.objectType req.size ut idx
 
@@ -1284,6 +1119,101 @@ halt the system instead of answering its caller. -/
 def CarveRequest.heapAdmitted (st : SystemState) (req : CarveRequest) : Bool :=
   decide (req.heapBytes st ≤ st.machine.kernelHeapFreeBytes)
 
+/-- WS-ZA ZA5.4: **every refusal of `untypedRetypeObject`**, read from the state
+it is handed: the kernel heap's capacity for what the carve makes
+(`CarveRequest.heapAdmitted`, first, as the carve asks it first), the request's
+own precondition, the untyped capability in `src` naming an untyped, the
+destination slot, and the carve's checks. -/
+@[inline] def untypedRetypeAdmittedAt (st : SystemState) (src dst : CSpaceAddr)
+    (childId : SeLe4n.ObjId) (req : CarveRequest) : Bool :=
+  req.heapAdmitted st && req.admissible st &&
+  match SystemState.lookupSlotCap st src with
+  | some utCap =>
+    match utCap.target with
+    | .object untypedId =>
+      match st.getUntyped? untypedId with
+      | some ut =>
+        cspaceDstAdmitted dst st &&
+        untypedStageAdmitted st src.cnode src.slot utCap untypedId childId req.objectType
+          req.size ut
+      | none => false
+    | _ => false
+  | none => false
+
+/-- WS-ZA ZA5.4: **`untypedRetypeObject`'s writes**: the carve, the scrub, the
+capability written into the destination slot, and its derivation edge. -/
+def untypedRetypePerformAt (src dst : CSpaceAddr) (childId : SeLe4n.ObjId)
+    (req : CarveRequest) (st : SystemState) : SystemState :=
+  match SystemState.lookupSlotCap st src with
+  | some utCap =>
+    match utCap.target with
+    | .object untypedId =>
+      match st.getUntyped? untypedId with
+      | some ut =>
+        let idx := req.carveIndex ut (retypeFreeIndex st src utCap)
+        let st1 := untypedStageWrites src idx untypedId childId
+          (req.object untypedId childId ut idx) req.size ut st
+        ((req.scrub st1 ut idx).storeCNodeWith dst.cnode
+          (·.insert dst.slot (req.capability childId))).cdtAddChild src dst .retype
+      | none => st
+    | _ => st
+  | none => st
+
+/-- `cspaceDstRefusal`, inlined, so its caller reads the destination's two
+words and builds no slot reference. -/
+@[inline] def untypedRetypeDstRefusal (dst : CSpaceAddr) (st : SystemState) :
+    Except KernelError Unit :=
+  match st.getCNode? dst.cnode with
+  | some cn =>
+      if !cn.slotAddressable dst.slot then .error (.invalidArgument 0)
+      else
+        match cn.lookup dst.slot with
+        | some _ => .error .targetSlotOccupied
+        | none => .ok ()
+  | none => .error .objectNotFound
+
+theorem untypedRetypeDstRefusal_eq (dst : CSpaceAddr) (st : SystemState) :
+    untypedRetypeDstRefusal dst st = cspaceDstRefusal dst st := rfl
+
+/-- **The refusal `untypedRetypeObject` answers**, read from the checks'
+results in the specification's order, without building the request or
+running the carve: the heap's (`heapOk`), the request's (`admissibleOk`), the
+issuing slot's, the destination's, then the untyped stage's.  Every result
+is a word or a shared constant.  An admitted carve has no refusal, and reads
+`illegalState` here (`untypedRetypeObject_refused` holds only for a refused
+one). -/
+@[inline] def untypedRetypeRefusalWith (st : SystemState) (src dst : CSpaceAddr)
+    (childId : SeLe4n.ObjId) (heapOk admissibleOk : Bool) (ty : KernelObjectType)
+    (size : Nat) : KernelError :=
+  if !heapOk then .untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64 else
+  if !admissibleOk then .illegalState else
+  match SystemState.lookupSlotCap st src with
+  | none =>
+    match st.getCNode? src.cnode with
+    | some _ => .invalidCapability 0
+    | none => .objectNotFound
+  | some utCap =>
+    match utCap.target with
+    | .object untypedId =>
+      match st.getUntyped? untypedId with
+      | none => .untypedTypeMismatch
+      | some ut =>
+        match untypedRetypeDstRefusal dst st with
+        | .error e => e
+        | .ok () =>
+          if childId = untypedId then .childIdSelfOverwrite
+          else if (st.getObject? childId).isSome ||
+              isIrqNodeObjId InterruptLineSet.capacity childId then .childIdCollision
+          else if !childrenNameNone childId ut.children then .childIdCollision
+          else if ut.isDevice && !ty.deviceBackable then .untypedDeviceRestriction
+          else if !objectIdInAddressSpace st.machine childId then .addressOutOfBounds
+          else if size < objectTypeAllocSize ty then .untypedAllocSizeTooSmall
+          else if !retypeResetAdmitted st src ut then .revocationRequired
+          else if !ut.canAllocate (alignedCarveIndex ty size ut (retypeFreeIndex st src utCap)) size then
+            .untypedRegionExhausted (ut.regionSize - retypeFreeIndex st src utCap).toUInt64
+          else .illegalState
+    | _ => .invalidCapability 0
+
 /-- **WS-BP BP7.1 (`v0.36.5`, generalized at slice 4, `v0.36.8`): carve one object
 out of an untyped the caller holds — seL4's `Untyped_Retype`.**
 
@@ -1294,7 +1224,7 @@ First, the kernel heap must hold what the carve makes
 (`CarveRequest.heapAdmitted`; `untypedRegionExhausted` otherwise, seL4's
 `seL4_NotEnoughMemory`).  Then four steps, and every refusal commits nothing:
 
-1. **The carve** is `retypeFromUntyped` at `req.object untypedId childId ut idx` and
+1. **The carve** is the untyped stage (`untypedStageAdmitted`, `untypedStageWrites`) at `req.object untypedId childId ut idx` and
    `req.size` bytes, where `idx` is the index the carve starts from
    (`retypeFreeIndex`: the invoked capability's free index while its slot has a
    derivation child, and 0 otherwise, as seL4's `decodeUntypedInvocation`
@@ -1329,27 +1259,30 @@ holder of a capability to it.
 def untypedRetypeObject (src : CSpaceAddr) (childId : SeLe4n.ObjId)
     (dst : CSpaceAddr) (req : CarveRequest) : Kernel Unit :=
   fun st =>
-    if !req.heapAdmitted st then .error (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64) else
-    if !req.admissible st then .error .illegalState else
-    match cspaceLookupSlot src st with
-    | .error e => .error e
-    | .ok (utCap, _) =>
-      match utCap.target with
-      | .object untypedId =>
-        match st.getUntyped? untypedId with
-        | none => .error .untypedTypeMismatch
-        | some ut =>
-          match cspaceDstRefusal dst st with
-          | .error e => .error e
-          | .ok () =>
-            match retypeFromUntyped src untypedId childId
-                (req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex st src utCap))) req.size st with
-            | .error e => .error e
-            | .ok ((), st1) =>
-              .ok ((), ((req.scrub st1 ut (req.carveIndex ut (retypeFreeIndex st src utCap))).storeCNodeWith dst.cnode
-                (·.insert dst.slot (req.capability childId))).cdtAddChild src dst .retype)
-      | _ => .error (.invalidCapability 0)
+    if untypedRetypeAdmittedAt st src dst childId req then
+      .ok ((), untypedRetypePerformAt src dst childId req st)
+    else
+      .error (untypedRetypeRefusalWith st src dst childId (req.heapAdmitted st)
+        (req.admissible st) req.objectType req.size)
 
+/-- WS-ZA ZA5.4: **an admitted carve is its writes.** -/
+theorem untypedRetypeObject_of_admitted {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
+    {req : CarveRequest} {st : SystemState}
+    (hA : untypedRetypeAdmittedAt st src dst childId req = true) :
+    untypedRetypeObject src childId dst req st =
+      .ok ((), untypedRetypePerformAt src dst childId req st) := by
+  unfold untypedRetypeObject; rw [if_pos hA]
+
+/-- **A refused carve answers `untypedRetypeRefusalWith`**, and writes
+nothing: the compiled dispatch answers it without decoding the invocation
+again. -/
+theorem untypedRetypeObject_refused {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
+    {req : CarveRequest} {st : SystemState}
+    (hA : untypedRetypeAdmittedAt st src dst childId req = false) :
+    untypedRetypeObject src childId dst req st =
+      .error (untypedRetypeRefusalWith st src dst childId (req.heapAdmitted st)
+        (req.admissible st) req.objectType req.size) := by
+  unfold untypedRetypeObject; rw [if_neg (by rw [hA]; decide)]
 
 theorem objectTypeAllocSize_pos (ty : KernelObjectType) : 0 < objectTypeAllocSize ty := by
   cases ty <;> simp [objectTypeAllocSize, SeLe4n.pageBytes]
@@ -1359,43 +1292,43 @@ boundary — a page for the page kinds, a multiple of its own size for a kernel
 object — at the authority capability's free index rounded up
 (`alignedCarveIndex`), as seL4's `alignUp(freeRef, objectSize)`.  It is what
 makes the base of a carved frame a page a descriptor can name. -/
-theorem retypeFromUntyped_ok_aligned
+theorem untypedStage_ok_aligned
     (st st' : SystemState) (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject) (allocSize : Nat)
     (ut : UntypedObject) (cap : Capability)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     carveBaseAligned newObj.objectType allocSize ut
       (alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap)) = true := by
   obtain ⟨_, _, _, _, _, _, _, _, _, hSz, _⟩ :=
-    retypeFromUntyped_ok_decompose st st' authority untypedId childId newObj allocSize hStep
+    untypedStage_ok_decompose st st' authority untypedId childId newObj allocSize hStep
   have hPos := objectTypeAllocSize_pos newObj.objectType
   exact carveBaseAligned_alignedCarveIndex _ _ _ _ (fun _ => by omega)
 
-theorem retypeFromUntyped_ok_pageAligned
+theorem untypedStage_ok_pageAligned
     (st st' : SystemState) (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject) (allocSize : Nat)
     (ut : UntypedObject) (cap : Capability)
     (hReq : requiresPageAlignment newObj.objectType = true)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     allocationBasePageAligned ut
       (alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap)) = true := by
   rw [← carveBaseAligned_of_page hReq allocSize]
-  exact retypeFromUntyped_ok_aligned st st' authority untypedId childId newObj allocSize ut cap
+  exact untypedStage_ok_aligned st st' authority untypedId childId newObj allocSize ut cap
     hStep
 
 /-- **WS-ZA ZA5.4 part 14**: a successful carve of a kernel kind is based on a
 multiple of the carve's size — seL4's placement of every object — at the
 capability's index rounded up, never below it. -/
-theorem retypeFromUntyped_ok_sizeAligned
+theorem untypedStage_ok_sizeAligned
     (st st' : SystemState) (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId) (newObj : KernelObject) (allocSize : Nat)
     (ut : UntypedObject) (cap : Capability)
     (hReq : requiresSizeAlignment newObj.objectType = true)
-    (hStep : retypeFromUntyped authority untypedId childId newObj allocSize st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     (ut.regionBase.toNat + alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap))
         % allocSize = 0 ∧
       (retypeFreeIndex st authority cap) ≤ alignedCarveIndex newObj.objectType allocSize ut (retypeFreeIndex st authority cap) := by
-  have h := retypeFromUntyped_ok_aligned st st' authority untypedId childId newObj allocSize ut cap
+  have h := untypedStage_ok_aligned st st' authority untypedId childId newObj allocSize ut cap
     hStep
   have hNp : requiresPageAlignment newObj.objectType = false := by
     revert hReq; cases newObj.objectType <;> simp [requiresSizeAlignment, requiresPageAlignment]
@@ -1439,52 +1372,46 @@ theorem untypedRetypeObject_ok_writes
       utCap.target = .object untypedId ∧
       st.getUntyped? untypedId = some ut ∧
       cspaceDstAdmitted dst st = true ∧
-      retypeFromUntyped src untypedId childId (req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex st src utCap))) req.size st
-        = .ok ((), st1) ∧
+      UntypedStage src untypedId childId (req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex st src utCap))) req.size st st1 ∧
       st' = ((req.scrub st1 ut (req.carveIndex ut (retypeFreeIndex st src utCap))).storeCNodeWith dst.cnode
         (·.insert dst.slot (req.capability childId))).cdtAddChild src dst .retype := by
   unfold untypedRetypeObject at hStep
-  cases hHeap : req.heapAdmitted st
-  · simp only [hHeap, Bool.not_false, ↓reduceIte] at hStep; cases hStep
-  simp only [hHeap, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hStep
-  cases hAdm : req.admissible st
-  · simp only [hAdm, Bool.not_false, ↓reduceIte] at hStep; cases hStep
-  simp only [hAdm, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hStep
-  cases hLk : cspaceLookupSlot src st with
-  | error e => rw [hLk] at hStep; cases hStep
-  | ok pair =>
-    obtain ⟨utCap, stL⟩ := pair
-    have hStL : stL = st := cspaceLookupSlot_ok_state_eq st src utCap stL hLk
-    subst hStL
-    rw [hLk] at hStep
-    simp only at hStep
-    cases hTgt : utCap.target with
-    | object untypedId =>
-      rw [hTgt] at hStep
-      simp only at hStep
-      cases hUt : stL.getUntyped? untypedId with
-      | none => rw [hUt] at hStep; cases hStep
-      | some ut =>
-        rw [hUt] at hStep
-        simp only at hStep
-        cases hD : cspaceDstRefusal dst stL with
-        | error e => rw [hD] at hStep; cases hStep
-        | ok u =>
-          cases u
-          rw [hD] at hStep
-          simp only at hStep
-          cases hRt : retypeFromUntyped src untypedId childId
-              (req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex stL src utCap))) req.size stL with
-          | error e => rw [hRt] at hStep; cases hStep
-          | ok p1 =>
-            obtain ⟨_, st1⟩ := p1
-            rw [hRt] at hStep
-            simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
-            exact ⟨utCap, untypedId, ut, st1, by first | exact hLk | rfl,
-              by first | exact hTgt | rfl, by first | exact hUt | rfl,
-              (cspaceDstRefusal_eq_ok_iff dst stL).mp hD,
-              by first | exact hRt | rfl, hStep.symm⟩
-    | _ => rw [hTgt] at hStep; cases hStep
+  split at hStep
+  · next hA =>
+    simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
+    subst hStep
+    unfold untypedRetypeAdmittedAt at hA
+    simp only [Bool.and_eq_true] at hA
+    obtain ⟨_, hRest⟩ := hA
+    cases hL : SystemState.lookupSlotCap st src with
+    | none => rw [hL] at hRest; cases hRest
+    | some utCap =>
+      rw [hL] at hRest
+      dsimp only at hRest
+      cases hT : utCap.target with
+      | object untypedId =>
+        rw [hT] at hRest
+        dsimp only at hRest
+        cases hU : st.getUntyped? untypedId with
+        | none => rw [hU] at hRest; cases hRest
+        | some ut =>
+          rw [hU] at hRest
+          simp only [Bool.and_eq_true] at hRest
+          obtain ⟨hD, hR⟩ := hRest
+          have hUt : st.getObject? untypedId = some (.untyped ut) :=
+            (SystemState.getUntyped?_eq_some_iff st untypedId ut).mp hU
+          have hLkS : cspaceLookupSlot src st = .ok (utCap, st) := by
+            unfold cspaceLookupSlot; rw [hL]
+          refine ⟨utCap, untypedId, ut, untypedStageWrites src
+            (req.carveIndex ut (retypeFreeIndex st src utCap)) untypedId childId
+            (req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex st src utCap)))
+            req.size ut st, hLkS, hT, hU, hD,
+            ⟨utCap, ut, hL, hUt, by rw [CarveRequest.object_objectType]; exact hR, ?_⟩, ?_⟩
+          · rw [CarveRequest.object_objectType]; rfl
+          · unfold untypedRetypePerformAt
+            simp only [hL, hT, hU]
+      | _ => rw [hT] at hRest; cases hRest
+  · cases hStep
 
 /-- **WS-BP BP7.1: what a successful carve consists of** — the four steps of
 `untypedRetypeObject`, read back.  The capability lookup returns the state it
@@ -1502,16 +1429,15 @@ theorem untypedRetypeObject_ok_decompose
       cspaceLookupSlot src st = .ok (utCap, st) ∧
       utCap.target = .object untypedId ∧
       st.getUntyped? untypedId = some ut ∧
-      retypeFromUntyped src untypedId childId (req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex st src utCap))) req.size st
-        = .ok ((), st1) ∧
+      UntypedStage src untypedId childId (req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex st src utCap))) req.size st st1 ∧
       cspaceInsertSlot dst (req.capability childId) (req.scrub st1 ut (req.carveIndex ut (retypeFreeIndex st src utCap)))
         = .ok ((), st2) ∧
       st' = st2.cdtAddChild src dst .retype := by
   obtain ⟨utCap, untypedId, ut, st1, hLk, hTgt, hUt, hD, hRt, rfl⟩ :=
     untypedRetypeObject_ok_writes src dst childId req st st' hStep
-  have hFresh := retypeFromUntyped_childId_fresh src untypedId childId _ _ st st1 hRt
+  have hFresh := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt
   obtain ⟨_, _, _, stL, stUt, _, stCh, _, _, _, hLkR, _, _, hStUt, hStCh, hIdx⟩ :=
-    retypeFromUntyped_ok_decompose st st1 src untypedId childId _ _ hRt
+    untypedStage_ok_decompose st st1 src untypedId childId _ _ hRt
   rw [cspaceLookupSlot_ok_state_eq st src _ stL hLkR] at hStUt
   have hObjU : st.objects[untypedId]? = some (.untyped ut) :=
     (SystemState.getUntyped?_eq_some_iff st untypedId ut).mp hUt
@@ -1550,12 +1476,12 @@ theorem untypedRetypeObject_ok_admissible
     (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     req.admissible st = true := by
   unfold untypedRetypeObject at hStep
-  cases hHeap : req.heapAdmitted st
-  · simp only [hHeap, Bool.not_false, ↓reduceIte] at hStep; cases hStep
-  simp only [hHeap, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hStep
-  cases hAdm : req.admissible st
-  · simp only [hAdm, Bool.not_false, ↓reduceIte] at hStep; cases hStep
-  · rfl
+  split at hStep
+  · next hA =>
+    unfold untypedRetypeAdmittedAt at hA
+    simp only [Bool.and_eq_true] at hA
+    exact hA.1.2
+  · cases hStep
 
 /-- **A successful carve fit the kernel heap**: the request's bytes were within
 the heap's free bytes the entry read (`CarveRequest.heapAdmitted`). -/
@@ -1565,9 +1491,12 @@ theorem untypedRetypeObject_ok_heapAdmitted
     (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     req.heapAdmitted st = true := by
   unfold untypedRetypeObject at hStep
-  cases hHeap : req.heapAdmitted st
-  · simp only [hHeap, Bool.not_false, ↓reduceIte] at hStep; cases hStep
-  · rfl
+  split at hStep
+  · next hA =>
+    unfold untypedRetypeAdmittedAt at hA
+    simp only [Bool.and_eq_true] at hA
+    exact hA.1.1
+  · cases hStep
 
 /-- **A carve the kernel heap cannot hold is refused first**, with
 `untypedRegionExhausted` (seL4's `seL4_NotEnoughMemory`), whatever the
@@ -1578,8 +1507,11 @@ theorem untypedRetypeObject_heapRefused
     (st : SystemState) (hHeap : req.heapAdmitted st = false) :
     untypedRetypeObject src childId dst req st =
       .error (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64) := by
+  have hA : untypedRetypeAdmittedAt st src dst childId req = false := by
+    unfold untypedRetypeAdmittedAt; simp only [hHeap, Bool.false_and]
   unfold untypedRetypeObject
-  simp only [hHeap, Bool.not_false, ↓reduceIte]
+  rw [if_neg (by rw [hA]; decide)]
+  simp only [untypedRetypeRefusalWith, hHeap, Bool.not_false, ↓reduceIte]
 
 /-- **The heap refusal leaves the state as it was**: answered in the state the
 carve was handed (`RefusalCarrying.ofKernel`, the form the dispatcher answers
@@ -1612,22 +1544,22 @@ theorem untypedNextFrame_of_retype_ok
     (untypedId childId : SeLe4n.ObjId) (ut : UntypedObject) (cap : Capability)
     (hObj : st.objects[untypedId]? = some (.untyped ut))
     (hLk : cspaceLookupSlot authority st = .ok (cap, st))
-    (hStep : retypeFromUntyped authority untypedId childId
-      (.frame (untypedNextFrame ut (alignedCarveIndex .frame SeLe4n.pageBytes ut (retypeFreeIndex st authority cap)))) SeLe4n.pageBytes st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId
+      (.frame (untypedNextFrame ut (alignedCarveIndex .frame SeLe4n.pageBytes ut (retypeFreeIndex st authority cap)))) SeLe4n.pageBytes st st') :
     ut.regionBase.toNat ≤ (untypedNextFrame ut (alignedCarveIndex .frame SeLe4n.pageBytes ut (retypeFreeIndex st authority cap))).base.toNat ∧
     (untypedNextFrame ut (alignedCarveIndex .frame SeLe4n.pageBytes ut (retypeFreeIndex st authority cap))).base.toNat + SeLe4n.pageBytes ≤
       ut.regionBase.toNat + ut.regionSize ∧
     (untypedNextFrame ut (alignedCarveIndex .frame SeLe4n.pageBytes ut (retypeFreeIndex st authority cap))).wellFormed ∧
     (untypedNextFrame ut (alignedCarveIndex .frame SeLe4n.pageBytes ut (retypeFreeIndex st authority cap))).isDevice = ut.isDevice := by
   obtain ⟨ut₀, ut', cap₀, _, _, offset, _, hObj₀, _, _, hLk₀, _, hAlloc, _, _, _⟩ :=
-    retypeFromUntyped_ok_decompose st st' authority untypedId childId _ _ hStep
+    untypedStage_ok_decompose st st' authority untypedId childId _ _ hStep
   rw [hObj] at hObj₀
   have hEq : ut₀ = ut := by cases hObj₀; rfl
   subst hEq
   rw [hLk] at hLk₀
   have hEqC : cap₀ = cap := by cases hLk₀; rfl
   subst hEqC
-  have hAligned := retypeFromUntyped_ok_pageAligned st st' authority untypedId childId
+  have hAligned := untypedStage_ok_pageAligned st st' authority untypedId childId
     _ _ ut₀ cap₀ rfl hStep
   have hCan := ((UntypedObject.allocate_some_iff ut₀ _ childId _ _).mp hAlloc).1
   simp only [KernelObject.objectType] at hCan hAligned
@@ -1653,9 +1585,8 @@ theorem untypedNextVSpaceRoot_of_retype_ok
     (asid : SeLe4n.ASID)
     (hObj : st.objects[untypedId]? = some (.untyped ut))
     (hLk : cspaceLookupSlot authority st = .ok (cap, st))
-    (hStep : retypeFromUntyped authority untypedId childId
-      (.vspaceRoot (untypedNextVSpaceRoot ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap)) asid)) SeLe4n.pageBytes st
-        = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId
+      (.vspaceRoot (untypedNextVSpaceRoot ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap)) asid)) SeLe4n.pageBytes st st') :
     (untypedNextVSpaceRoot ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap)) asid).tableBase =
       some (untypedNextFrame ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap))).base ∧
     ut.regionBase.toNat ≤ (untypedNextFrame ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap))).base.toNat ∧
@@ -1664,14 +1595,14 @@ theorem untypedNextVSpaceRoot_of_retype_ok
     (untypedNextFrame ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap))).base.toNat % SeLe4n.pageBytes = 0 ∧
     ut.isDevice = false := by
   obtain ⟨ut₀, ut', cap₀, _, _, offset, _, hObj₀, hDev, _, hLk₀, _, hAlloc, _, _, _⟩ :=
-    retypeFromUntyped_ok_decompose st st' authority untypedId childId _ _ hStep
+    untypedStage_ok_decompose st st' authority untypedId childId _ _ hStep
   rw [hObj] at hObj₀
   have hEq : ut₀ = ut := by cases hObj₀; rfl
   subst hEq
   rw [hLk] at hLk₀
   have hEqC : cap₀ = cap := by cases hLk₀; rfl
   subst hEqC
-  have hAligned := retypeFromUntyped_ok_pageAligned st st' authority untypedId childId
+  have hAligned := untypedStage_ok_pageAligned st st' authority untypedId childId
     _ _ ut₀ cap₀ rfl hStep
   have hCan := ((UntypedObject.allocate_some_iff ut₀ _ childId _ _).mp hAlloc).1
   simp only [KernelObject.objectType] at hCan hAligned
@@ -1746,8 +1677,8 @@ theorem untypedNextChild_of_retype_ok
     (untypedId childId : SeLe4n.ObjId) (ut : UntypedObject) (cap : Capability) (b : Nat)
     (hObj : st.objects[untypedId]? = some (.untyped ut))
     (hLk : cspaceLookupSlot authority st = .ok (cap, st))
-    (hStep : retypeFromUntyped authority untypedId childId
-      (.untyped (untypedNextChild ut (alignedCarveIndex .untyped (2 ^ b) ut (retypeFreeIndex st authority cap)) untypedId b)) (2 ^ b) st = .ok ((), st')) :
+    (hStep : UntypedStage authority untypedId childId
+      (.untyped (untypedNextChild ut (alignedCarveIndex .untyped (2 ^ b) ut (retypeFreeIndex st authority cap)) untypedId b)) (2 ^ b) st st') :
     ut.regionBase.toNat ≤ (untypedNextChild ut (alignedCarveIndex .untyped (2 ^ b) ut (retypeFreeIndex st authority cap)) untypedId b).regionBase.toNat ∧
     (untypedNextChild ut (alignedCarveIndex .untyped (2 ^ b) ut (retypeFreeIndex st authority cap)) untypedId b).regionBase.toNat +
         (untypedNextChild ut (alignedCarveIndex .untyped (2 ^ b) ut (retypeFreeIndex st authority cap)) untypedId b).regionSize ≤
@@ -1758,14 +1689,14 @@ theorem untypedNextChild_of_retype_ok
     (untypedNextChild ut (alignedCarveIndex .untyped (2 ^ b) ut (retypeFreeIndex st authority cap)) untypedId b).parent = some untypedId ∧
     (untypedNextChild ut (alignedCarveIndex .untyped (2 ^ b) ut (retypeFreeIndex st authority cap)) untypedId b).children = [] := by
   obtain ⟨ut₀, ut', cap₀, _, _, offset, _, hObj₀, _, hSz, hLk₀, _, hAlloc, _, _, _⟩ :=
-    retypeFromUntyped_ok_decompose st st' authority untypedId childId _ _ hStep
+    untypedStage_ok_decompose st st' authority untypedId childId _ _ hStep
   rw [hObj] at hObj₀
   have hEq : ut₀ = ut := by cases hObj₀; rfl
   subst hEq
   rw [hLk] at hLk₀
   have hEqC : cap₀ = cap := by cases hLk₀; rfl
   subst hEqC
-  have hAligned := (retypeFromUntyped_ok_sizeAligned st st' authority untypedId childId
+  have hAligned := (untypedStage_ok_sizeAligned st st' authority untypedId childId
     _ _ ut₀ cap₀ rfl hStep).1
   have hCan := ((UntypedObject.allocate_some_iff ut₀ _ childId _ _).mp hAlloc).1
   simp only [KernelObject.objectType] at hCan hAligned hSz
@@ -1805,8 +1736,7 @@ theorem untypedRetypeObject_ok_carved
     ∃ (untypedId : SeLe4n.ObjId) (ut : UntypedObject) (utCap : Capability) (st1 : SystemState),
       st.objects[untypedId]? = some (.untyped ut) ∧
       cspaceLookupSlot src st = .ok (utCap, st) ∧
-      retypeFromUntyped src untypedId childId (req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex st src utCap))) req.size st
-        = .ok ((), st1) ∧
+      UntypedStage src untypedId childId (req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex st src utCap))) req.size st st1 ∧
       ((∀ cn, req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex st src utCap)) ≠ .cnode cn) →
         (∀ t, req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex st src utCap)) ≠ .tcb t) →
         st'.objects[childId]? = some (req.object untypedId childId ut (req.carveIndex ut (retypeFreeIndex st src utCap)))) ∧
@@ -1821,7 +1751,7 @@ theorem untypedRetypeObject_ok_carved
   have hObj : st.objects[untypedId]? = some (.untyped ut) :=
     (SystemState.getUntyped?_eq_some_iff st untypedId ut).mp hUt
   obtain ⟨_, ut', _, stL, stUt, _, stCh, _, _, _, hLkR, _, _, hStUt, hStCh, hIdx⟩ :=
-    retypeFromUntyped_ok_decompose st st1 src untypedId childId _ _ hRt
+    untypedStage_ok_decompose st st1 src untypedId childId _ _ hRt
   have hStL : stL = st := cspaceLookupSlot_ok_state_eq st src _ stL hLkR
   rw [hStL] at hStUt
   have hInvUt := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hStUt
@@ -1832,7 +1762,7 @@ theorem untypedRetypeObject_ok_carved
     storeObject_objects_eq _ _ _ _ hInvUt hStCh
   have hNeSrc : childId ≠ src.cnode := by
     intro h
-    have hFr := retypeFromUntyped_childId_fresh src untypedId childId _ _ st st1 hRt
+    have hFr := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt
     have hL : (SystemState.lookupSlotCap st src).isSome = true := by
       unfold cspaceLookupSlot at hLk
       cases hq : SystemState.lookupSlotCap st src with
@@ -1852,10 +1782,10 @@ theorem untypedRetypeObject_ok_carved
     rw [CarveRequest.scrub_objects]; exact hInv1
   obtain ⟨cn, hCnPre, hCnPost⟩ := cspaceInsertSlot_objects_eq _ _ _ _ hInvZ hIns
   -- The destination CNode existed before the carve, and the child id held
-  -- nothing (`retypeFromUntyped`'s collision guard): they are two keys.
+  -- nothing (the carve's collision guard): they are two keys.
   have hNe : childId ≠ dst.cnode := by
     intro h
-    have hFr := retypeFromUntyped_childId_fresh src untypedId childId _ _ st st1 hRt
+    have hFr := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt
     unfold cspaceDstAdmitted SystemState.getCNode? at hD
     rw [← h] at hD
     cases hq : st.objects[childId]? with

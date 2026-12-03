@@ -352,7 +352,7 @@ def schedContextRunQueueConsistent (st : SystemState) : Prop :=
     can hold at most one object, and the caller pattern-matches on the variant
     (`.tcb`, `.schedContext`) after lookup.
 
-    Allocation freshness (`retypeFromUntyped_childId_fresh` in
+    Allocation freshness (`untypedStage_childId_fresh` in
     `Lifecycle/Operations.lean`) ensures new objects are created at previously
     unoccupied ObjIds, preventing variant replacement without explicit
     destroy-then-reallocate. -/
@@ -381,8 +381,8 @@ defense-in-depth against silent cross-variant overwrites:
 
 - At *production write paths*: in-place updates always use the same
   variant (TCB→TCB, endpoint→endpoint, etc.); a fresh allocation from
-  `retypeFromUntyped` is at a never-before-used ObjId by
-  `retypeFromUntyped_childId_fresh`. Every `storeObject` call therefore
+  the carve (`untypedRetypeObject`) is at a never-before-used ObjId by
+  `untypedStage_childId_fresh`. Every `storeObject` call therefore
   satisfies either "same-kind" or "fresh" preconditions.
 - At *the object store*: if a bug or malicious modification attempted
   a cross-variant overwrite, `lifecycleObjectTypeLockstep` would not
@@ -483,7 +483,7 @@ theorem storeObjectKindChecked_preserves_lifecycleObjectTypeLockstep
 /-- AK8-A (C-M01 / MEDIUM): Physical-region disjointness invariant for untyped
 memory objects.
 
-**Problem addressed:** `retypeFromUntyped` (Lifecycle/Operations.lean) rejects
+**Problem addressed:** the carve, `untypedRetypeObject` (Lifecycle/Operations.lean), rejects
 child-ID collisions only *within* the same untyped object (via the
 `ut.children.any` guard at line 667). Two separate untypeds whose
 `[regionBase, regionBase + regionSize)` ranges overlap could both successfully
@@ -517,7 +517,7 @@ ancestor/descendant tracking via a CDT-style closure) would be a
 standalone model-refinement effort; it is NOT part of the Phase AK8
 scope; it is registered in the *Registered debt index* (table C.1) in
 `docs/REGISTERED_DEBT.md`, row 27.
-See `retypeFromUntyped_preserves_untypedRegionsDisjoint_nonUntypedChild`
+See `untypedStage_preserves_untypedRegionsDisjoint_nonUntypedChild`
 for the machine-checked non-`.untyped` retype preservation proof that
 covers every retype path currently exercised by the API.
 
@@ -605,7 +605,7 @@ theorem storeObject_non_untyped_preserves_untypedRegionsDisjoint
 and `regionSize` as the pre-existing entry at that key — and whose
 `children` list is a superset of the pre-existing entry's — preserves
 `untypedRegionsDisjoint`. This is the preservation shape for the FIRST
-`storeObject` in `retypeFromUntyped` (the parent-update step): `allocate`
+`storeObject` in the carve's parent-update step: `allocate`
 prepends the new child to `children`, and leaves
 `regionBase` / `regionSize` unchanged (see
 `UntypedObject.allocate_preserves_region`).
@@ -2560,7 +2560,7 @@ read.
 | vspaceUnmapPage |
 | setIPCBufferOp |
 | handleInterrupt |
-| retypeFromUntyped |
+| untypedRetypeObject |
 
 ### Bridge Pattern
 

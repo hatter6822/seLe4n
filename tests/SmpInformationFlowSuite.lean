@@ -321,7 +321,6 @@ set_option maxRecDepth 8192
 #check @cspaceMint_confinedToCore
 #check @cspaceRevoke_confinedToCore
 #check @cspaceMutate_confinedToCore
-#check @retypeFromUntyped_confinedToCore
 #check @vspaceMapPage_confinedToCore
 #check @vspaceUnmapPage_confinedToCore
 #check @vspaceLookup_confinedToCore
@@ -334,7 +333,6 @@ set_option maxRecDepth 8192
 #check @nonInterference_perCore_endpointSendDual
 #check @nonInterference_perCore_cspaceMint
 #check @nonInterference_perCore_cspaceRevoke
-#check @nonInterference_perCore_retypeFromUntyped
 #check @nonInterference_perCore_notificationSignal
 #check @nonInterference_perCore_notificationWait
 #check @nonInterference_perCore_cspaceInsertSlot
@@ -5351,24 +5349,24 @@ private def runLeakageBoundChecks : IO Unit := do
 
 /-- §4.6  Per-core coverage of the operation taxonomy (SM8.B.3 / SM8.B.5). -/
 private def runPerCoreCoverageChecks : IO Unit := do
-  IO.println "--- §4.6 per-core coverage of the 36 kernel operations ---"
-  assertBool "36 distinct per-core theorem names, one per KernelOperation"
+  IO.println "--- §4.6 per-core coverage of the 35 kernel operations ---"
+  assertBool "35 distinct per-core theorem names, one per KernelOperation"
     (decide (([ kernelOperationPerCoreNiTheorem .chooseThread
               , kernelOperationPerCoreNiTheorem .endpointSendDual
               , kernelOperationPerCoreNiTheorem .handleInterrupt ]).length = 3) &&
      decide (kernelOperationPerCoreNiTheorem .chooseThread
         ≠ kernelOperationPerCoreNiTheorem .endpointSendDual))
-  assertBool "32 of the 36 operations DERIVE their confinement; exactly 4 do not"
+  assertBool "31 of the 35 operations DERIVE their confinement; exactly 4 do not"
     (decide (perCoreConfinementDerived .endpointSendDual = true) &&
      decide (perCoreConfinementDerived .timerTick = true) &&
      decide (perCoreConfinementDerived .syscallDispatchHigh = false) &&
      decide (perCoreConfinementDerived .handleInterrupt = false) &&
      decide (perCoreConfinementDerived .endpointCallWithDonationHigh = false) &&
      decide (perCoreConfinementDerived .endpointReplyWithReversionHigh = false))
-  assertBool "the taxonomy count is 36 (single-core authority)"
+  assertBool "the taxonomy count is 35 (single-core authority)"
     (have _h : (List.length
         [KernelOperation.chooseThread, .endpointSendDual, .cspaceMint,
-         .cspaceRevoke, .retypeFromUntyped,
+         .cspaceRevoke,
          .notificationSignal, .notificationWait, .cspaceInsertSlot,
          .schedule, .vspaceMapPage, .vspaceUnmapPage, .vspaceLookup,
          .cspaceCopy, .cspaceMove, .cspaceDeleteSlot,
@@ -5380,7 +5378,7 @@ private def runPerCoreCoverageChecks : IO Unit := do
          .syscallDecodeError, .syscallDispatchHigh,
          .registerServiceChecked, .revokeServiceChecked, .serviceQueryChecked,
          .endpointCallWithDonationHigh, .endpointReplyWithReversionHigh,
-         .handleInterrupt]) = 36 := kernelOperation_count
+         .handleInterrupt]) = 35 := kernelOperation_count
      true)
 
 /-- §4.7  The per-core enforcement boundary (SM8.B.6 / SM8.B.7). -/
@@ -8434,7 +8432,7 @@ private def runPhaseSurfaceChecks : IO Unit := do
     (decide ((KernelOperation.all.filter perCoreConfinementDerived).length
       + (KernelOperation.all.filter (fun op => !perCoreConfinementDerived op)).length
       = KernelOperation.all.length) &&
-     decide (KernelOperation.all.length = 36))
+     decide (KernelOperation.all.length = 35))
   -- LOAD-BEARING NEGATIVE for the enumeration itself: `all` is checked against
   -- the *type*, so a constructor omitted from it cannot pass unnoticed — which
   -- is what the thirty-five-element literals it replaced could not say.
@@ -8447,10 +8445,10 @@ private def runPhaseSurfaceChecks : IO Unit := do
      have _s := niStepCoverage_perCore_count
      decide (KernelOperation.all.eraseDups.length = KernelOperation.all.length))
   -- WS-ZA ZA6.30: the per-core step relation's coverage — the kernel operations
-  -- plus the scheduler steps and the interrupt entry, fifty-one distinct
+  -- plus the scheduler steps and the interrupt entry, fifty distinct
   -- theorems, executed rather than only elaborated.
-  assertBool "per-core NI coverage names fifty-one distinct theorems"
-    (decide ((PerCoreOperation.all.map perCoreOperationNiTheorem).eraseDups.length = 51))
+  assertBool "per-core NI coverage names fifty distinct theorems"
+    (decide ((PerCoreOperation.all.map perCoreOperationNiTheorem).eraseDups.length = 50))
 
 
 

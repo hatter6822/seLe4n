@@ -465,7 +465,7 @@ run_check "INVARIANT" rg -n '^theorem endpointReplyRecv_preserves_ipcInvariantFu
 run_check "INVARIANT" rg -n '^theorem endpointReplyRecv_preserves_ipcSchedulerContractPredicates($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/CallReplyRecv/
 
 # WS-F2 untyped memory invariant preservation anchors.
-run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_preserves_untypedMemoryInvariant($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Invariant.lean
+run_check "INVARIANT" rg -n '^theorem untypedStage_preserves_untypedMemoryInvariant($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Invariant.lean
 run_check "INVARIANT" rg -n '^theorem allocate_preserves_childrenBelow($|[ ({:\[\]])' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^theorem allocate_preserves_childrenNonOverlap($|[ ({:\[\]])' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^theorem allocate_preserves_childrenUniqueIds($|[ ({:\[\]])' SeLe4n/Model/Object/Types.lean
@@ -542,8 +542,11 @@ run_check "HYGIENE" rg -n 'L-08.*theorem-body spot-check' scripts/test_tier0_hyg
 # WS-F2 untyped memory model anchors must remain present.
 run_check "INVARIANT" rg -n '^structure UntypedChild($|[ ({:\[\]])' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^structure UntypedObject($|[ ({:\[\]])' SeLe4n/Model/Object/Types.lean
-run_check "INVARIANT" rg -n '^def retypeFromUntyped($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_ok_decompose($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^def UntypedStage($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+# WS-SX SX53.1 part 4: no transition takes a caller's untyped id and child id;
+# the carve's untyped stage is a relation its proofs read.
+run_negative_check "INVARIANT" rg -n '^(@\[[^]]*\] )?def retypeFromUntyped($|[ ({:\[\]])' SeLe4n
+run_check "INVARIANT" rg -n '^theorem untypedStage_ok_decompose($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^def untypedMemoryInvariant($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Invariant.lean
 run_check "INVARIANT" rg -n '^theorem default_systemState_untypedMemoryInvariant($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Invariant.lean
 run_check "INVARIANT" rg -n '^\s*\| untypedRegionExhausted' SeLe4n/Model/KernelError.lean
@@ -561,7 +564,7 @@ run_check "TRACE" rg -n 'retype-from-untyped region-exhausted' tests/fixtures/ma
 run_check "TRACE" rg -n 'retype-from-untyped device-restriction' tests/fixtures/main_trace_smoke.expected
 run_check "TRACE" rg -n 'retype-from-untyped alloc-size-too-small' tests/fixtures/main_trace_smoke.expected
 run_check "INVARIANT" rg -n 'untypedFreeIndexChecks' SeLe4n/Testing/InvariantChecks.lean
-run_check "INVARIANT" rg -n 'F2.*retype' tests/NegativeStateSuite.lean
+run_check "INVARIANT" rg -n 'F2 carve' tests/NegativeStateSuite.lean
 
 # WS-F3 information-flow completeness anchors must remain present.
 # Projection extensions (CRIT-02):
@@ -3900,7 +3903,7 @@ run_check "INVARIANT" rg -n -U 'def lifecyclePreRetypeCleanup[^\n]*(\n([ \t][^\n
 run_check "INVARIANT" rg -n 'TPH-015q checked boot refuses a configured CNode holding a reply capability' tests/TwoPhaseArchSuite.lean
 # WS-BP BP7.1 slice 2: memory reaches a thread only by a carve.  The live
 # `.untypedRetype` arm runs `untypedRetypeFromCap`; the carve is
-# `retypeFromUntyped` at the untyped's own next page (never a register value),
+# `untypedRetypeObject` at the untyped's own next page (never a register value),
 # a RAM page is zeroed before the capability exists, the new capability is a
 # CDT child of the untyped's, and a device untyped backs exactly the
 # memory-backed kinds.
@@ -3916,11 +3919,11 @@ run_check "INVARIANT" rg -n -U '^def freshAsid\? \(st : SystemState\) : Option S
 run_check "INVARIANT" rg -n -U '^def freshAsidFrom[^\n]*(\n([ \t][^\n]*)?)*        if \(st\.asidTable\[SeLe4n\.ASID\.ofNat n\]\?\)\.isNone then some \(SeLe4n\.ASID\.ofNat n\)\n        else freshAsidFrom st fuel \(n \+ 1\)$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_negative_check "INVARIANT" rg -n 'List\.range st\.machine\.maxASID' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n -U 'def CarveRequest\.admissible[^\n]*(\n([ \t][^\n]*)?)*  \| \.vspaceRoot asid =>\n      asid\.toNat != 0 && decide \(asid\.toNat < st\.machine\.maxASID\) &&\n        \(st\.asidTable\[asid\]\?\)\.isNone' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n -U 'def untypedRetypeObject \(src[^\n]*(\n([ \t][^\n]*)?)*  fun st =>\n    if !req\.heapAdmitted st then \.error \(\.untypedRegionExhausted st\.machine\.kernelHeapFreeBytes\.toUInt64\) else\n    if !req\.admissible st then \.error \.illegalState else' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def untypedRetypeRefusalWith[^\n]*(\n([ \t][^\n]*)?)*\n  if !heapOk then \.untypedRegionExhausted st\.machine\.kernelHeapFreeBytes\.toUInt64 else\n  if !admissibleOk then \.illegalState else' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 # The kernel heap's capacity is the carve's first check, and the split carve's
 # admission asks it first too, so the compiled dispatch never performs a carve
 # the heap cannot hold.
-run_check "INVARIANT" rg -n -U '^@\[inline\] def untypedRetypeAdmittedAt [^\n]*\n[^\n]*\n  req\.heapAdmitted st && req\.admissible st &&$' SeLe4n/Kernel/Lifecycle/Operations/RetypePerform.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def untypedRetypeAdmittedAt [^\n]*\n[^\n]*\n  req\.heapAdmitted st && req\.admissible st &&$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n -U '^def CarveRequest\.heapAdmitted \(st : SystemState\) \(req : CarveRequest\) : Bool :=\n  decide \(req\.heapBytes st ≤ st\.machine\.kernelHeapFreeBytes\)$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 # The routed retype arm answers every refusal of the window from the checks'
 # words (`untypedRetypeWindowRefusalCode`) before any write, then makes the
@@ -3950,18 +3953,18 @@ run_check "INVARIANT" rg -n -U 'def CarveRequest\.object[^\n]*(\n([ \t][^\n]*)?)
 # The carve rounds the free index up to its boundary (seL4's
 # `alignUp(freeRef, objectSize)`), never refusing a misaligned one: the index
 # is bound to the rounded one and the next check is the authority.
-run_check "INVARIANT" rg -n -U 'def retypeFromUntyped[^\n]*(\n([ \t][^\n]*)?)*            let idx := alignedCarveIndex newObj\.objectType allocSize ut\n              \(retypeFreeIndex st authority authCap\)\n            if lifecycleRetypeAuthority authCap untypedId then' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '^def UntypedStage[^\n]*(\n([ \t][^\n]*)?)*    st\x27 = untypedStageWrites authority\n      \(alignedCarveIndex newObj\.objectType allocSize ut \(retypeFreeIndex st authority authCap\)\)' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 # WS-ZA ZA5.4 part 41: the carve resets a capability with no derivation child,
 # as seL4's `decodeUntypedInvocation` (`ensureNoChildren` → free index 0), and a
 # carve that resets refuses an untyped still recording a carved object, as the
 # reset does — after the authority check, before the allocation.
 run_check "INVARIANT" rg -n -U '^@\[inline\] def retypeFreeIndex \(st : SystemState\) \(authority : CSpaceAddr\) \(cap : Capability\) :\n    Nat :=\n  if hasCdtChildren st authority then cap\.freeIndex else 0$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n -U '^@\[inline\] def retypeResetAdmitted[^\n]*\n[^\n]*\n  hasCdtChildren st authority \|\| ut\.children\.isEmpty$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n -U 'def retypeFromUntyped[^\n]*(\n([ \t][^\n]*)?)*            if lifecycleRetypeAuthority authCap untypedId then\n              if !retypeResetAdmitted st authority ut then \.error \.revocationRequired else(\n([ \t][^\n]*)?)*                match ut\.allocate idx childId allocSize with' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n -U 'def retypeFromUntypedAdmitted[^\n]*(\n([ \t][^\n]*)?)*  retypeResetAdmitted st \{ cnode := authCnode, slot := authSlot \} ut &&\n  ut\.canAllocate \(alignedCarveIndex ty size ut\n    \(retypeFreeIndex st \{ cnode := authCnode, slot := authSlot \} authCap\)\) size' SeLe4n/Kernel/Lifecycle/Operations/RetypePerform.lean
-run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_ok_resetAdmitted($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U 'def untypedStageAdmitted[^\n]*(\n([ \t][^\n]*)?)*  lifecycleRetypeAuthority authCap untypedId &&\n  retypeResetAdmitted st \{ cnode := authCnode, slot := authSlot \} ut &&\n  ut\.canAllocate' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U 'def untypedStageAdmitted[^\n]*(\n([ \t][^\n]*)?)*  retypeResetAdmitted st \{ cnode := authCnode, slot := authSlot \} ut &&\n  ut\.canAllocate \(alignedCarveIndex ty size ut\n    \(retypeFreeIndex st \{ cnode := authCnode, slot := authSlot \} authCap\)\) size' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^theorem untypedStage_ok_resetAdmitted($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem untypedOthersFull_of_childless($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Invariant.lean
-run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_authority_noUntypedBelow($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
+run_check "INVARIANT" rg -n '^theorem untypedStage_authority_noUntypedBelow($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
 run_check "INVARIANT" rg -n '^  runRetypeResetChecks$' tests/VSpaceCapabilityBindingSuite.lean
 run_check "INVARIANT" rg -n '^def alignedCarveIndex($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem carveBaseAligned_alignedCarveIndex($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
@@ -4024,9 +4027,9 @@ run_check "INVARIANT" rg -n -U 'def retypeDestinationCNode[^\n]*(\n([ \t][^\n]*)
 run_check "INVARIANT" rg -n -U 'def retypeWindowRefusal[^\n]*\n  if size - 1 < offset then some \(\.rangeError 0 \(size - 1\)\.toUInt64\)\n  else if count < 1 ∨ Concurrency\.retypeFanOutLimit < count then\n    some \(\.rangeError 1 Concurrency\.retypeFanOutLimit\.toUInt64\)\n  else if size - offset < count then some \(\.rangeError 1 \(size - offset\)\.toUInt64\)$' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^theorem resolveRetypeSlotsK_eq($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_negative_check "INVARIANT" rg -n 'resolveIssuingSlots[^A]|issuingDestinationCapNumber' SeLe4n tests
-run_check "INVARIANT" rg -n -U 'def untypedRetypeObject[^\n]*(\n([ \t][^\n]*)?)*            match retypeFromUntyped src untypedId childId\n                \(req\.object untypedId childId ut \(req\.carveIndex ut \(retypeFreeIndex st src utCap\)\)\) req\.size st with' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n -U 'def untypedRetypeObject[^\n]*(\n([ \t][^\n]*)?)*          match cspaceDstRefusal dst st with(\n([ \t][^\n]*)?)*            match retypeFromUntyped src untypedId childId' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n -U 'def untypedRetypeObject[^\n]*(\n([ \t][^\n]*)?)*              \.ok \(\(\), \(\(req\.scrub st1 ut \(req\.carveIndex ut \(retypeFreeIndex st src utCap\)\)\)\.storeCNodeWith dst\.cnode\n                \(·\.insert dst\.slot \(req\.capability childId\)\)\)\.cdtAddChild src dst \.retype\)' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '^def untypedRetypeObject[^\n]*\n[^\n]*\n  fun st =>\n    if untypedRetypeAdmittedAt st src dst childId req then\n      \.ok \(\(\), untypedRetypePerformAt src dst childId req st\)\n    else\n      \.error \(untypedRetypeRefusalWith st src dst childId' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def untypedRetypeAdmittedAt[^\n]*(\n([ \t][^\n]*)?)*        cspaceDstAdmitted dst st &&\n        untypedStageAdmitted st src\.cnode src\.slot utCap untypedId childId req\.objectType' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '^def untypedRetypePerformAt[^\n]*(\n([ \t][^\n]*)?)*        let st1 := untypedStageWrites src idx untypedId childId\n          \(req\.object untypedId childId ut idx\) req\.size ut st\n        \(\(req\.scrub st1 ut idx\)\.storeCNodeWith dst\.cnode\n          \(·\.insert dst\.slot \(req\.capability childId\)\)\)\.cdtAddChild src dst \.retype' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n -U 'def CarveRequest\.scrub[^\n]*\n    CarveRequest → SystemState\n  \| \.frame => carveZeroFrame st \(untypedNextFrame ut idx\)\n  \| \.untyped _ => st' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n -U 'def untypedNextChild[^\n]*(\n([ \t][^\n]*)?)*    parent := some parentId \}' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 # A child untyped is aligned to its own size (seL4's alignUp(freeRef, 2^b)),
@@ -4039,14 +4042,15 @@ run_check "INVARIANT" rg -n -U '    \.error \.revocationRequired\n  \| \.untyped
 run_negative_check "INVARIANT" rg -n '\buntypedRetypeFrame\b|\bretireFrames?\b|\bframeRetireWrite\b|\buntypedChildrenUnreferenced\b|\bcapNamesCarvedChild\b|\buntypedChildrenRetirable\b|\buntypedReset_ok_children_absent\b' SeLe4n tests
 run_check "INVARIANT" rg -n -U 'def untypedNextFrame \(ut : UntypedObject\) \(idx : Nat\) : FrameObject :=\n  \{ base := SeLe4n\.PAddr\.ofNat \(ut\.regionBase\.toNat \+ idx\)\n    isDevice := ut\.isDevice \}' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n -U 'def carveZeroFrame[^\n]*(\n([ \t][^\n]*)?)*  if frame\.isDevice then st\n  else \{ st with\n          machine := SeLe4n\.zeroMemoryRange st\.machine frame\.base SeLe4n\.pageBytes\n([ \t]*\n)*          physicalWrites := st\.physicalWrites\.pushAfter st\.physicalWritesDrained\n            \(SeLe4n\.Kernel\.Architecture\.PhysicalWrite\.zeroPage frame\.base\)\n          physicalWritesDrained := false \}' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n '^        else if ut\.isDevice && !newObj\.objectType\.deviceBackable then$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^  !\(ut\.isDevice && !ty\.deviceBackable\) &&$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^          else if ut\.isDevice && !ty\.deviceBackable then \.untypedDeviceRestriction$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 # A device untyped backs only untypeds and frames — a table must be RAM, and so
 # must every kernel object the carve makes.
 run_check "INVARIANT" rg -n -U 'def deviceBackable : KernelObjectType → Bool[^\n]*(\n([ \t][^\n]*)?)*  \| \.vspaceRoot => false(\n([ \t][^\n]*)?)*  \| \.untyped => true(\n([ \t][^\n]*)?)*  \| \.frame => true' SeLe4n/Model/Object/Structures.lean
 run_negative_check "INVARIANT" rg -n 'ut\.isDevice && newObj\.objectType != \.untyped' SeLe4n
 run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_ok_frame($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem untypedNextFrame_of_retype_ok($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_ok_pageAligned($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^theorem untypedStage_ok_pageAligned($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_preserves_ipcInvariantFull($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/DispatchArmPreservation.lean
 run_check "INVARIANT" rg -n '^theorem of_fresh_inert_write($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/ReadViewAgreement.lean
 run_check "INVARIANT" rg -n -U 'case untypedRetype =>(\n([ \t][^\n]*)?)*      exact \(\(untypedRetypeFromCap_chain hStep\)\.preserves(\n([ \t][^\n]*)?)*          untypedRetypeObject_preserves_ipcInvariantFull _ _ _ _ _ _ hP\.1 hP\.2 hC' SeLe4n/Kernel/API.lean
@@ -4057,8 +4061,8 @@ run_check "INVARIANT" rg -n -U 'case untypedRetype =>(\n([ \t][^\n]*)?)*      ex
 # takes the bound as a hypothesis.
 run_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Capability\.Invariant\.Preservation\.Carve$' SeLe4n/Kernel/Capability/Invariant/Preservation.lean
 run_check "INVARIANT" rg -n '^theorem storeObject_absent_preserves_capabilityBundleOffLinks($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
-run_check "INVARIANT" rg -n -U '^theorem retypeFromUntyped_preserves_capabilityInvariantBundle(\n([ \t][^\n]*)?)*  obtain ⟨hBCh, hLCh⟩ := storeObject_absent_preserves_capabilityBundleOffLinks hBUt hLUt hChildUt\n    hStCh hLinks hUnnamed hCaps\n  have hShapeCh := retypeFromUntyped_stores_shape hInv\.treeShape [^\n]*(\n([ \t][^\n]*)?)*  refine storeObject_capRewrite_restores_capabilityInvariantBundle stCh st. authority cn cap _\n    hBCh hLCh hShapeCh ' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
-run_check "INVARIANT" rg -n -U '^theorem untypedRetypeObject_preserves_capabilityInvariantBundle(\n([ \t][^\n]*)?)*  have hInv1 := retypeFromUntyped_preserves_capabilityInvariantBundle [^\n]*(\n([ \t][^\n]*)?)*  have hCdt := cdt_addEdge_after_insert _ st2 src dst _ \.retype [^\n]*(\n([ \t][^\n]*)?)*  have hShape := treeShape_addEdge_after_fresh _ st2 src dst _ \.retype ' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
+run_check "INVARIANT" rg -n -U '^theorem untypedStage_preserves_capabilityInvariantBundle(\n([ \t][^\n]*)?)*  obtain ⟨hBCh, hLCh⟩ := storeObject_absent_preserves_capabilityBundleOffLinks hBUt hLUt hChildUt\n    hStCh hLinks hUnnamed hCaps\n  have hShapeCh := untypedStage_stores_shape hInv\.treeShape [^\n]*(\n([ \t][^\n]*)?)*  refine storeObject_capRewrite_restores_capabilityInvariantBundle stCh st. authority cn cap _\n    hBCh hLCh hShapeCh ' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
+run_check "INVARIANT" rg -n -U '^theorem untypedRetypeObject_preserves_capabilityInvariantBundle(\n([ \t][^\n]*)?)*  have hInv1 := untypedStage_preserves_capabilityInvariantBundle [^\n]*(\n([ \t][^\n]*)?)*  have hCdt := cdt_addEdge_after_insert _ st2 src dst _ \.retype [^\n]*(\n([ \t][^\n]*)?)*  have hShape := treeShape_addEdge_after_fresh _ st2 src dst _ \.retype ' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
 run_check "INVARIANT" rg -n '^  \| cnode \(radixBits : Nat\) \(bounded : radixBits ≤ maxCSpaceDepth\)$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem maxCNodeRadixBits_le_maxCSpaceDepth : maxCNodeRadixBits ≤ maxCSpaceDepth := by decide$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n -U '^theorem untypedRetypeFromCap_preserves_capabilityInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*  \(untypedRetypeFromCap_chain h\)\.preserves\n    \(fun hP hC => untypedRetypeObject_preserves_capabilityInvariantBundle _ _ _ _ _ _ hP hC\)\n    \(fun _ hP => hP\) hInv$' SeLe4n/Kernel/API.lean
@@ -7884,7 +7888,7 @@ run_check "INVARIANT" rg -n '^theorem nonInterference_perCore_handleInterrupt($|
 run_check "INVARIANT" rg -n '^def kernelOperationPerCoreNiTheorem($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem niStepCoverage_perCore_injective($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem niStepCoverage_perCore_count($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/PerCoreSchedulerNonInterference.lean
-run_check "INVARIANT" rg -n '^    \(PerCoreOperation\.all\.map perCoreOperationNiTheorem\)\.eraseDups\.length = 51 := by$' SeLe4n/Kernel/InformationFlow/PerCoreSchedulerNonInterference.lean
+run_check "INVARIANT" rg -n '^    \(PerCoreOperation\.all\.map perCoreOperationNiTheorem\)\.eraseDups\.length = 50 := by$' SeLe4n/Kernel/InformationFlow/PerCoreSchedulerNonInterference.lean
 # WS-ZA ZA6.30: the per-core scheduler steps inside the NI step relation — the
 # tick, the drain, the charges, yieldOnCore, the activation (one-sided for a
 # hidden yielder, two-sided for an observable one), YieldTo, the reschedule SGI,
@@ -9240,7 +9244,7 @@ run_negative_check "INVARIANT" rg -n "a write to core 1's current slot is invisi
 run_check "INVARIANT" rg -n '^def KernelOperation.all($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean
 run_check "INVARIANT" rg -n '^theorem KernelOperation.mem_all($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean
 run_check "INVARIANT" rg -n '^theorem KernelOperation.all_nodup($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean
-run_check "INVARIANT" rg -n 'KernelOperation.all.length = 36' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean
+run_check "INVARIANT" rg -n 'KernelOperation.all.length = 35' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean
 run_check "INVARIANT" rg -n 'KernelOperation.all.filter perCoreConfinementDerived' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^theorem perCoreConfinementNotDerived_count($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n 'PerCoreOperation.all.map perCoreOperationNiTheorem' SeLe4n/Kernel/InformationFlow/PerCoreSchedulerNonInterference.lean
@@ -10787,7 +10791,7 @@ run_negative_check "INVARIANT" rg -n 'def declassifiedSignalEffectFootprint.*Dec
 # `NonInterferenceStep` constructor concludes the projection is *unchanged*, so
 # an operation whose purpose is an authorized visible flow cannot correspond to
 # one; both declassifying operations live in `CrossCoreTransition` instead.
-run_check "INVARIANT" rg -n '^theorem kernelOperation_count : KernelOperation.all.length = 36' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean
+run_check "INVARIANT" rg -n '^theorem kernelOperation_count : KernelOperation.all.length = 35' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean
 run_negative_check "INVARIANT" rg -n 'declassifiedSignal' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean
 
 # SM9.C.8: the syscall, both Rust mirrors and the seam classification the total
@@ -12639,7 +12643,7 @@ run_check "INVARIANT" rg -n 'def encodePageMapArgs($|[ ({:\[\]])' SeLe4n/Kernel/
 # WS-K-F4: Dispatch decode purity.
 
 # WS-K-F5: Lifecycle NI proofs.
-run_check "INVARIANT" rg -n 'retypeFromUntyped_preserves_lowEquivalent' SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean
+run_check "INVARIANT" rg -n 'untypedStage_preserves_lowEquivalent' SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean
 
 # WS-K-F6: NI coverage verification.
 run_check "INVARIANT" rg -n 'syscallNI_coverage_witness' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean
@@ -19613,7 +19617,7 @@ run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_ok_notification($|[ ({
 run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_ok_reply($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem untypedRetypeObject_ok_schedContext($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 # A carved object is aligned to its own size, inside its untyped.
-run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_ok_sizeAligned($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^theorem untypedStage_ok_sizeAligned($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem objectIdInAddressSpace_extent ' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 # The witness: the carve answers every child id the same through an untyped
 # capability with `.retype` and without it, on both dispatchers, and the ids
@@ -20494,7 +20498,8 @@ run_check "INVARIANT" rg -n '^@\[csimp\] theorem zeroMemoryRange_eq_impl : @zero
 run_check "INVARIANT" rg -n '^  if rangeReadsZero ms\.memory base\.toNat size then ms else zeroMemoryRange ms base size$' SeLe4n/Machine.lean
 run_check "INVARIANT" rg -n '^theorem zeroMemoryRange_of_rangeReadsZero ' SeLe4n/Machine.lean
 # A retype refuses a child identifier whose largest extent ends past the physical address width.
-run_check "INVARIANT" rg -n -U '        else if !objectIdInAddressSpace st\.machine childId then\n          \.error \.addressOutOfBounds' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^  objectIdInAddressSpace st\.machine childId &&$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^          else if !objectIdInAddressSpace st\.machine childId then \.addressOutOfBounds$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 
 
 # v0.36.101: a delete splices its slot's node out of the derivation tree (its
@@ -20709,8 +20714,8 @@ run_check "INVARIANT" rg -n -U '^theorem untypedSourceSetFull_preserves_capabili
 run_check "INVARIANT" rg -n -U '^theorem cspaceCopy_preserves_capabilityInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*  have hMid : capabilityBundleOffSource \(st2\.cdtAddChild src dst \.copy\) src := by\n    refine capabilityBundleOffSource_of_linkReach [^\n]*(\n([ \t][^\n]*)?)*  exact untypedSourceSetFull_preserves_capabilityInvariantBundle _ src cnS cap hMid ' SeLe4n/Kernel/Capability/Invariant/Preservation/CopyMoveMutate.lean
 run_check "INVARIANT" rg -n -U '^theorem cspaceMintWithCdt_preserves_capabilityInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*  have hMid : capabilityBundleOffSource \(st1\.cdtAddChild src dst \.mint\) src := by\n    refine capabilityBundleOffSource_of_linkReach [^\n]*(\n([ \t][^\n]*)?)*  exact untypedSourceSetFull_preserves_capabilityInvariantBundle _ src cnS _ hMid ' SeLe4n/Kernel/Capability/Invariant/Preservation/CopyMoveMutate.lean
 run_check "INVARIANT" rg -n -U '^theorem ipcTransferSingleCap_preserves_capabilityInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*  have hMid := capabilityBundleOffSource_of_linkReach [^\n]*(\n([ \t][^\n]*)?)*    exact untypedSourceSetFull_preserves_capabilityInvariantBundle _ srcNode cnS cap hMid ' SeLe4n/Kernel/Capability/Invariant/Preservation/BadgeIpcCapsAndCdtMaps.lean
-run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_authority_leaf($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
-run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_fresh_child($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
+run_check "INVARIANT" rg -n '^theorem untypedStage_authority_leaf($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
+run_check "INVARIANT" rg -n '^theorem untypedStage_fresh_child($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
 run_check "INVARIANT" rg -n '^theorem CarveRequest\.object_untyped_children($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Carve.lean
 run_check "INVARIANT" rg -n -U '^theorem threadSlotFilled_preserves_capabilityInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*    \(hNotUt : ∀ u, cap\.target = \.object u → st\.getUntyped\? u = none\) :' SeLe4n/Kernel/Capability/Invariant/Preservation/ThreadSpaceCopy.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedWithIdleThreadsFor_ok_untypedCapUnique($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean

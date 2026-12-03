@@ -850,7 +850,7 @@ def runInformationFlowChecks : IO Unit := do
   -- finalising loop `cspaceRevokeCdtFinalising`, already on the list.
   -- WS-ZA ZA5.4 part 14: `lifecycleRetypeObject` and
   -- `lifecycleRevokeDeleteRetype` left with the in-place retype; every object
-  -- is carved, through `retypeFromUntyped`, already on the list.
+  -- is carved, through `untypedRetypeObject`, already on the list.
   -- WS-ZA ZA6.9: `schedContextConsumedOnCore` joined, capability-only, and
   -- WS-ZA ZA6.29 `schedContextYieldToOnCore`, capability-only; WS-ZA ZA6.32
   -- the interrupt acknowledge, issue, bind and unbind, capability-only.
@@ -1473,7 +1473,7 @@ def runInformationFlowChecks : IO Unit := do
   IO.println "declassification audit trail verified"
 
   -- V6-I: NI constructor mapping
-  expect "kernelOperationNiConstructor is total (36 ops)"
+  expect "kernelOperationNiConstructor is total (35 ops)"
     ([ SeLe4n.Kernel.kernelOperationNiConstructor .chooseThread
      , SeLe4n.Kernel.kernelOperationNiConstructor .endpointSendDual
      , SeLe4n.Kernel.kernelOperationNiConstructor .cspaceMint
@@ -1481,7 +1481,7 @@ def runInformationFlowChecks : IO Unit := do
      , SeLe4n.Kernel.kernelOperationNiConstructor .revokeServiceChecked
      , SeLe4n.Kernel.kernelOperationNiConstructor .serviceQueryChecked
      ].length = 6 &&
-     SeLe4n.Kernel.KernelOperation.all.length = 36)
+     SeLe4n.Kernel.KernelOperation.all.length = 35)
 
   IO.println "NI constructor mapping verified"
 

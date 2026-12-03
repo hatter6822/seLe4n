@@ -1,3 +1,56 @@
+## v0.37.100 — The retype's untyped stage is no longer a transition of its own (WS-SX SX53.1, part 4)
+
+The fourth part of SX53.1 (D82). `retypeFromUntyped`, a transition that took a
+caller's object id, is retired. Nothing in the kernel called it except the
+carve, so its checks and its writes stay, as the carve's untyped stage. No ABI
+word changes.
+
+- **The carve.** `untypedRetypeObject` is one admission check
+  (`untypedRetypeAdmittedAt`) followed by the writes
+  (`untypedRetypePerformAt`), or the refusal (`untypedRetypeRefusalWith`). The
+  untyped stage's checks are `untypedStageAdmitted` and its three writes are
+  `untypedStageWrites` (both renamed from `retypeFromUntyped…`). They live in
+  `Lifecycle/Operations/ScrubAndUntyped.lean` with the carve, so
+  `RetypePerform.lean` keeps only the word-level forms.
+- **The stage as a relation.** `UntypedStage authority untypedId childId newObj
+  allocSize st st'` says the stage admits the carve at `st` and that `st'` is
+  its writes. Every theorem that took a `retypeFromUntyped` success now takes
+  this relation, under their `untypedStage_*` names (alignment, freshness,
+  decomposition, atomicity, the reset, and the lifecycle, capability, IPC,
+  untyped-memory, region-disjointness and low-equivalence preservation). The
+  proofs are unchanged in substance. `untypedStageAdmitted_parts` splits the
+  admission into its checks.
+- **Removed.** The `NonInterferenceStep.retypeFromUntyped` constructor and the
+  `KernelOperation.retypeFromUntyped` variant. This leaves 35 constructors and
+  35 operations, with 35 per-core lifts, 31 of them with derived confinement,
+  and 50 per-core theorem names. The carve's projection is
+  `untypedRetypeWindow_preserves_projection`. Also removed:
+  `retypeFromUntyped_confinedToCore`, `nonInterference_perCore_retypeFromUntyped`
+  and the stage's three error-path lemmas, which named no operation any arm
+  runs.
+- **Tests.** The suites that called the transition now go through the carve:
+  the main trace's F2 scenarios, the error matrix rows, and the negative
+  suite's F2, H2, H16, S2-H and S5-G checks, whose CNodes grow to radix 2 to
+  hold a destination slot. The main trace's wrong-authority scenario (UMT-017)
+  is removed, because only the standalone transition could reach it.
+  `main_trace_smoke.expected` and `smp_information_flow.expected` are updated,
+  with their checksums.
+- **Gates.** Tier 3 anchors the stage, its admission and its writes, and
+  checks that no `def retypeFromUntyped` exists. The compiled-reach pins drop
+  the retired variant: `cspaceDstRefusal`, reached only through the retired
+  operation's census arm, is pinned as unreached. The kernel-image survivors
+  drop `retypeFromUntyped` and, on both boards, now list the inline
+  `untypedRetypeRefusalCode`, which the linked image keeps as its own
+  symbol.
+- **Plan.** The later parts are renumbered.
+  - Part 5 removes the per-carve collision checks and the two error words. 24
+    and 25 become retired holes in `retiredDiscriminants`, and no other word
+    moves.
+  - Part 6 is the projection theorem without the child-id premise.
+  - Part 7 is the fixtures and the image re-pin.
+
+Refs: `docs/planning/SEL4_ABI_FIDELITY_PLAN.md` (SX53.1).
+
 ## v0.37.99 — No global count refuses a carve (WS-SX SX53.1, part 3)
 
 The third part of SX53.1 (D87). A retype window's range is now the store's one

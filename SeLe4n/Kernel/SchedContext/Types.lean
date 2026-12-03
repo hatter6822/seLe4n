@@ -934,7 +934,7 @@ def wellFormed (sc : SchedContext) : Prop :=
 -- ============================================================================
 
 /-- Default SchedContext with zero budget, default period, no bound thread.
-Used by `retypeFromUntyped` when creating a new SchedContext object. -/
+Used by the carve (`untypedRetypeObject`) when creating a new SchedContext object. -/
 def empty (scId : SeLe4n.SchedContextId) : SchedContext :=
   { scId := scId
     budget := Budget.zero

@@ -1225,7 +1225,7 @@ def getSchedContext_roundtrip : IO Unit := do
 -- Closes the silent cross-variant overwrite hole: a TCB stored at ObjId X
 -- cannot be silently replaced by a SchedContext via the checked wrapper.
 -- Fresh allocations (no pre-state object at the id) are accepted, matching
--- `retypeFromUntyped_childId_fresh` semantics.
+-- `untypedStage_childId_fresh` semantics.
 -- ============================================================================
 
 /-- storeObjectKindChecked kind-guard-B-01: Fresh allocation path — `storeObjectKindChecked` on an absent
@@ -2191,9 +2191,9 @@ witness): a child untyped is made only by a carve, and the carve places it at
 its parent's region base plus the invoking capability's free index — never at
 address 0, which the in-place retype's `.untyped` arm hard-coded.  The disjointness
 the carve preserves for every other kind is
-`retypeFromUntyped_carve_preserves_untypedRegionsDisjoint`. -/
+`untypedStage_carve_preserves_untypedRegionsDisjoint`. -/
 def carved_child_untyped_region_at_parent_free_index : IO Unit := do
-  let _ := @SeLe4n.Kernel.Architecture.retypeFromUntyped_carve_preserves_untypedRegionsDisjoint
+  let _ := @SeLe4n.Kernel.Architecture.untypedStage_carve_preserves_untypedRegionsDisjoint
   let parent : UntypedObject := { regionBase := SeLe4n.PAddr.ofNat 0x100000, regionSize := 0x10000 }
   for idx in [0, 0x1000, 0x8000] do
     match (SeLe4n.Kernel.CarveRequest.untyped 12).object ⟨500⟩ ⟨501⟩ parent idx with

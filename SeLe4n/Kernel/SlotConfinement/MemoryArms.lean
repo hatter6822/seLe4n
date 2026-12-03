@@ -654,7 +654,7 @@ theorem untypedRetypeObject_confinedToCores (src dst : CSpaceAddr)
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
     untypedRetypeObject_ok_decompose src dst childId req st st' hObjInv hStep
   obtain ⟨_, _, _, stUt, _, stCh, _, _, _, _, _, _, _, _, _, _, _, hStUt, hStCh, _, hStIdx⟩ :=
-    retypeFromUntyped_ok_stores st st1 src untypedId childId _ _ hObjInv hRt
+    untypedStage_ok_stores st st1 src untypedId childId _ _ hObjInv hRt
   have hS1 : st1.scheduler = st.scheduler :=
     (storeObject_scheduler_eq _ _ _ _ hStIdx).trans
       ((storeObject_scheduler_eq _ _ _ _ hStCh).trans (storeObject_scheduler_eq _ _ _ _ hStUt))

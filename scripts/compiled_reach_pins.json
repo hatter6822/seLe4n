@@ -854,7 +854,6 @@
   "SeLe4n.Kernel.KernelOperation.ofNat",
   "SeLe4n.Kernel.KernelOperation.registerServiceChecked.elim",
   "SeLe4n.Kernel.KernelOperation.removeRunnableHigh.elim",
-  "SeLe4n.Kernel.KernelOperation.retypeFromUntyped.elim",
   "SeLe4n.Kernel.KernelOperation.revokeServiceChecked.elim",
   "SeLe4n.Kernel.KernelOperation.schedule.elim",
   "SeLe4n.Kernel.KernelOperation.serviceQueryChecked.elim",
@@ -1186,6 +1185,7 @@
   "SeLe4n.Kernel.contextStackLinksShrink_updateTcb._auto_1",
   "SeLe4n.Kernel.contextThreadView",
   "SeLe4n.Kernel.copyThreadSpacesZombieCores",
+  "SeLe4n.Kernel.cspaceDstRefusal",
   "SeLe4n.Kernel.declassificationSubjectDomainOnCore",
   "SeLe4n.Kernel.dequeueRun_runQueueDispatchStage._auto_1",
   "SeLe4n.Kernel.dequeueRun_runQueueDispatchStage._auto_3",
@@ -5144,10 +5144,6 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
-   "constant": "SeLe4n.Kernel.cspaceDstRefusal",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
    "constant": "SeLe4n.Kernel.cspaceMutate",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -6365,10 +6361,6 @@
   },
   {
    "constant": "SeLe4n.Kernel.retypeDestinationCNode",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.retypeFromUntyped",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {

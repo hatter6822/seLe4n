@@ -520,7 +520,7 @@ object-type metadata is exact for every object id — preserved across retype,
 suspend, resume and cleanup.  (The stale-reference and capability-reference
 layers it once conjoined were retired at v0.35.78: every predicate in them was
 stated over a reader that read the object store, so each was a tautology.)
-Retype is the sharp edge: `retypeFromUntyped` must not overlap an existing
+Retype is the sharp edge: the carve (`untypedRetypeObject`) must not overlap an existing
 region (`untypedRegionsDisjoint`, §3.5), and `lifecycleRevokeDeleteRetype`
 revokes every capability naming the object before it is retyped, so no slot
 carries authority over the consumed object into its successor (the

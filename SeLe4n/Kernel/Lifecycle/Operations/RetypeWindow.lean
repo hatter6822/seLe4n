@@ -409,7 +409,7 @@ theorem untypedRetypePerformAt_idPools (src dst : CSpaceAddr) (childId : SeLe4n.
   · split
     · split
       · simp only [cdtAddChild_idPools, storeCNodeWith_idPools, CarveRequest.scrub_idPools,
-          retypeFromUntypedWrites, setCapFreeIndex, storedState_idPools]
+          untypedStageWrites, setCapFreeIndex, storedState_idPools]
       · rfl
     · rfl
   · rfl
@@ -434,7 +434,7 @@ theorem untypedRetypeObject_preserves_objects_invExt {src dst : CSpaceAddr}
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
     untypedRetypeObject_ok_decompose src dst childId req st st' hInv hStep
   obtain ⟨_, _, _, stUt, _, stCh, _, _, _, _, _, _, _, _, _, _, _, hStUt, hStCh, _, hStIdx⟩ :=
-    retypeFromUntyped_ok_stores st st1 src untypedId childId _ _ hInv hRt
+    untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
   have hInvUt := storeObject_preserves_objects_invExt _ _ _ _ hInv hStUt
   have hInvCh := storeObject_preserves_objects_invExt _ _ _ _ hInvUt hStCh
   have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hInvCh hStIdx
@@ -541,6 +541,12 @@ theorem untypedRetypeAdmittedCode_eq_ofWords (st : SystemState) (src dst : CSpac
   unfold untypedRetypeAdmittedCode untypedRetypeAdmittedAt
   rw [CarveRequest.heapAdmittedW_eq k n dom core asid, CarveRequest.admissibleW_eq k n dom core asid,
     CarveRequest.objectTypeW_eq k n dom core asid, CarveRequest.sizeW_eq k n dom core asid]
+  cases SystemState.lookupSlotCap st src with
+  | none => rfl
+  | some utCap =>
+    cases utCap.target with
+    | object untypedId => cases st.getUntyped? untypedId <;> rfl
+    | _ => rfl
 
 /-- **The window as compiled**: `untypedRetypeWindowWrites` read off the
 request's words — the kind `k`, the size `n`, a thread's domain and core and a
