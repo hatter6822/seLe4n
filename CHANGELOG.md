@@ -1,3 +1,65 @@
+## v0.37.98 — The id pools are sound, and the window trusts them (WS-SX SX53.1, part 2)
+
+The second part of SX53.1 (D87). The store's bookkeeping now proves what the
+retype window used to check on every id it drew. The window's id checks are
+removed, and its admission takes the invariant in their place.
+
+- **Freshness and placement.** `SystemState.bookkeepingAgrees` gains two
+  conjuncts over the existing count-bounded agreement (now
+  `bookkeepingAgreesCounted`):
+  - `poolsFresh` (`SystemState.idPoolsFresh`): every free id of every pool is
+    held by no object.
+  - `poolsPlaced` (`idPoolsPlaced`): the pools' ranges are pairwise disjoint,
+    and clear of the sentinel and of every interrupt node's id.
+
+  Three steps change the pools, and each has its proof:
+  - the boot builds them from `objIdRangesPlaced`
+    (`linkBootCapabilities_idPoolsSound`,
+    `bootFromPlatformCheckedStartedFor_idPoolsSound`);
+  - a window keeps them through its draw: its carves store only the drawn ids,
+    which the draw pops (`untypedRetypeWindowResult_preserves_bookkeepingAgrees`);
+  - a delete keeps them through its return
+    (`withObjectErased_preserves_bookkeepingAgrees`).
+
+  Every other writer keeps the pools unchanged (`ghostsKept.pools`,
+  `BookkeepingKept.pools`, `OffSchedulerAgrees.idPools`), and a store that keeps
+  the agreement now overwrites an existing object
+  (`storeObject_preserves_bookkeepingAgrees` takes `hSome`; a new object goes
+  through the counted layer). The two `wellFormed` extraction theorems come back
+  with the boot as their first consumer: `PlatformConfig.wellFormed_objIdRangesPlaced`
+  and `PlatformConfig.wellFormed_bootUntypedsLabelled`.
+- **The address-space bound.** `objIdRangesPlaced` adds one check: each range's
+  end is at most `2 ^ physicalAddressWidth / maxObjectAllocSize`. Every
+  deployment's configuration still decides `wellFormed`.
+- **Every range of one label.** `PlatformBinding.labelingConstant` is a new
+  binding obligation: the labeling is constant on each configured id range
+  (`labelingConstantOnRanges`), both as an object label and as an endpoint
+  label. QEMU, RPi5 and both exercisers prove it with
+  `confinedObjIdRanges_labelingConstant`: each range lies on one side of the
+  labeling's boundary. It holds vacuously for a binding without ranges.
+- **The window's id refusals removed.** `retypeWindowIdsRefusal` is gone, with
+  its checks for the untyped's own id, an occupied id, an interrupt node's id,
+  an idle thread's id and the sentinel. The window keeps its address-space
+  check (`retypeWindowAddressRefusal`). Its admission now takes the bookkeeping
+  and the derivation tree's shape (`CapTreeShape`):
+  `untypedRetypeWindowRefusal_none_frame`, `untypedRetypeWindow_admitsEveryCarve`
+  and the window's projection theorems take `hB` and `hShape`. A drawn id is
+  free, so no object holds it. It is therefore not the untyped's id and no child
+  the untyped records (`TreeShapeOver.childLive`), and it lies in a range clear
+  of the interrupt nodes (`windowObjId_admissible`).
+- **Until part 3.** The kernel keeps the global `maxObjects` refusal, and each
+  carve keeps its own collision checks (`retypeFromUntyped`,
+  `untypedRetypeAdmittedAt`) with their errors. So in the window between this
+  part and the next, nothing the invariant now covers loses its runtime check
+  except the window's own repeat of the per-carve checks. Part 3 replaces the
+  global refusal with per-label exhaustion and removes the per-carve checks.
+  The plan's later parts are renumbered to match: the projection theorem
+  without a child-id premise is part 4, and the fixtures and pins are part 5.
+- **Tests.** `withNextObjId` no longer frees an id that an object holds, so a
+  seeded fixture stays fresh. The binding suite's three collision assertions
+  now check what the invariant gives: a carve takes its id out of the range, and
+  an occupied id is never drawn (`objectStoreCapacityExceeded`).
+
 ## v0.37.97 — Retype ids drawn from the untyped's id range (WS-SX SX53.1, part 1)
 
 The first part of SX53.1 (D82, D87). `seL4_Untyped_Retype` takes seL4's six
