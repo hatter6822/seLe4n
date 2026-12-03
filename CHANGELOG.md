@@ -20,6 +20,15 @@ yet, and no ABI word changes.
   - the syscall gate's type check: accepted by no syscall until parts 3
     and 5;
   - the invariant checks: a pool capability is backed by a taken slot.
+- **Target equality by hand.** At ten constructors the derived
+  `DecidableEq CapTarget` compiles through a same-constructor matcher that
+  captures each argument in a closure, which the state-hold gate caught as a
+  new capture on the kernel's path. The instance is now written by hand: two
+  targets are equal exactly when their tag and word are
+  (`ofTagWord_tag_word`), decided on the two numbers, so it allocates
+  nothing. `tag`, `word` and `ofTagWord` move up beside the type to serve it.
+- **State fields.** `StateField` gains `asidPools`, so
+  `SystemState.eq_of_fieldEq_all` still covers every field.
 - **The boot's pools.** A binding configures the pools its boot takes
   (`bootAsidPools`, `[0]` on RPi5 and `virt`). The new nineteenth
   `PlatformConfig.wellFormed` conjunct, `bootAsidsPooled`, checks it.
@@ -45,7 +54,13 @@ yet, and no ABI word changes.
   `bootAsidsPooled`'s own diagnostic; a boot with no pool configured is
   accepted with an empty table. Tier 3 anchors the split, the field, the
   targets, the boot conjunct and its theorems, the deployments' capabilities
-  and the gate's two refusing arms.
+  and the gate's two refusing arms. The kernel-guarantee census lists
+  `bootFromPlatformCheckedStartedFor_asidsPooled`, and the compiled-reach pins
+  list the new constructors' eliminators, which no root reaches.
+- **Image pins.** `kernel_image_survivors.json` gains, for both images, the
+  new constants that survive in the linked image (the ASID split, `ASID.invalid`,
+  the boot conjunct's diagnostic and the four slot constants), with the
+  `CapType` and `KernelObjectType` equality instances.
 - **Housekeeping.** 85 drifted descriptions in the scenario registry are
   brought up to the trace's own lines, as a separate commit.
 

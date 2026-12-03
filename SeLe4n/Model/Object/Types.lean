@@ -415,13 +415,78 @@ inductive CapTarget where
       bindings are the ASID table's entries in its range, as seL4's pool array
       holds them, and its label is its slot's (seL4's `pasASIDAbs`). -/
   | asidPool (slot : Nat)
-  deriving Repr, DecidableEq
+  deriving Repr
 
 /-- WS-RC R4.A: `Inhabited CapTarget` for the `Capability` Inhabited
     derivation needed by the `UniqueSlotMap` `GetElem?` `[s]` total-access
     fallback. The chosen default is `.object SeLe4n.ObjId.sentinel`, matching
     the H-06/WS-E3 sentinel convention. -/
 instance : Inhabited CapTarget := ⟨.object SeLe4n.ObjId.sentinel⟩
+
+/-- WS-UC UC4: **a target's constructor, as a number** (`0` object, `1` CNode
+slot, `2` reply, `3` audit trail, `4` scheduling control, `5` IRQ control, `6`
+IRQ handler, `7` service registry, `8` ASID control, `9` ASID pool). -/
+def CapTarget.tag : CapTarget → Nat
+  | .object _ => 0
+  | .cnodeSlotWord _ => 1
+  | .replyCap _ => 2
+  | .auditTrail _ => 3
+  | .schedControl _ => 4
+  | .irqControl _ => 5
+  | .irqHandler _ => 6
+  | .serviceRegistry _ => 7
+  | .asidControl _ => 8
+  | .asidPool _ => 9
+
+/-- WS-UC UC4: `CapTarget.tag`, out of line: `CapTarget.over` branches on it
+without the compiler seeing which constructor each branch holds. -/
+@[noinline] def CapTarget.tagOf (t : CapTarget) : Nat := t.tag
+
+/-- WS-UC UC4: **a target's one word**: every constructor carries one number
+(an object id, a reply id, a paired CNode slot, a code, a core or a line), so
+compiled this is the cell's one field. -/
+def CapTarget.word : CapTarget → Nat
+  | .object id => id.val
+  | .cnodeSlotWord w => w
+  | .replyCap rid => rid.val
+  | .auditTrail code => code
+  | .schedControl core => core
+  | .irqControl code => code
+  | .irqHandler line => line
+  | .serviceRegistry code => code
+  | .asidControl code => code
+  | .asidPool slot => slot
+
+/-- WS-UC UC4: **the target of constructor `k` carrying word `w`**, the inverse
+of `tag` and `word` (`ofTagWord_tag_word`); a `k` past the last constructor
+names an IRQ handler. -/
+@[inline] def CapTarget.ofTagWord (k w : Nat) : CapTarget :=
+  match k with
+  | 0 => .object ⟨w⟩
+  | 1 => .cnodeSlotWord w
+  | 2 => .replyCap ⟨w⟩
+  | 3 => .auditTrail w
+  | 4 => .schedControl w
+  | 5 => .irqControl w
+  | 7 => .serviceRegistry w
+  | 8 => .asidControl w
+  | 9 => .asidPool w
+  | _ => .irqHandler w
+
+@[simp] theorem CapTarget.ofTagWord_tag_word (t : CapTarget) :
+    CapTarget.ofTagWord t.tag t.word = t := by
+  cases t <;> rfl
+
+/-- WS-SX SX53.2: **two targets are equal exactly when their tag and word
+are** (`ofTagWord_tag_word`), so equality is decided on the two numbers.
+Written by hand: the derived instance at ten constructors compiles through a
+same-constructor matcher that captures each argument in a closure, an
+allocation on every comparison the kernel makes. -/
+instance : DecidableEq CapTarget := fun a b =>
+  if h : a.tag = b.tag ∧ a.word = b.word then
+    isTrue (by rw [← CapTarget.ofTagWord_tag_word a, ← CapTarget.ofTagWord_tag_word b, h.1, h.2])
+  else
+    isFalse fun e => h ⟨congrArg CapTarget.tag e, congrArg CapTarget.word e⟩
 
 /-- WS-UC UC4: **the target naming slot `slot` of CNode `cnode`**, the word of
 the pair.  Injective (`cnodeSlot_inj`), and every `.cnodeSlotWord` is one
@@ -1524,60 +1589,6 @@ of line. -/
 
 /-- WS-UC UC4: the target naming slot `word`'s pair, built fresh, out of line. -/
 @[noinline] def CapTarget.ofCnodeSlotWord (word : Nat) : CapTarget := .cnodeSlotWord word
-
-/-- WS-UC UC4: **a target's constructor, as a number** (`0` object, `1` CNode
-slot, `2` reply, `3` audit trail, `4` scheduling control, `5` IRQ control, `6`
-IRQ handler, `7` service registry, `8` ASID control, `9` ASID pool). -/
-def CapTarget.tag : CapTarget → Nat
-  | .object _ => 0
-  | .cnodeSlotWord _ => 1
-  | .replyCap _ => 2
-  | .auditTrail _ => 3
-  | .schedControl _ => 4
-  | .irqControl _ => 5
-  | .irqHandler _ => 6
-  | .serviceRegistry _ => 7
-  | .asidControl _ => 8
-  | .asidPool _ => 9
-
-/-- WS-UC UC4: `CapTarget.tag`, out of line: `CapTarget.over` branches on it
-without the compiler seeing which constructor each branch holds. -/
-@[noinline] def CapTarget.tagOf (t : CapTarget) : Nat := t.tag
-
-/-- WS-UC UC4: **a target's one word**: every constructor carries one number
-(an object id, a reply id, a paired CNode slot, a code, a core or a line), so
-compiled this is the cell's one field. -/
-def CapTarget.word : CapTarget → Nat
-  | .object id => id.val
-  | .cnodeSlotWord w => w
-  | .replyCap rid => rid.val
-  | .auditTrail code => code
-  | .schedControl core => core
-  | .irqControl code => code
-  | .irqHandler line => line
-  | .serviceRegistry code => code
-  | .asidControl code => code
-  | .asidPool slot => slot
-
-/-- WS-UC UC4: **the target of constructor `k` carrying word `w`**, the inverse
-of `tag` and `word` (`ofTagWord_tag_word`); a `k` past the last constructor
-names an IRQ handler. -/
-@[inline] def CapTarget.ofTagWord (k w : Nat) : CapTarget :=
-  match k with
-  | 0 => .object ⟨w⟩
-  | 1 => .cnodeSlotWord w
-  | 2 => .replyCap ⟨w⟩
-  | 3 => .auditTrail w
-  | 4 => .schedControl w
-  | 5 => .irqControl w
-  | 7 => .serviceRegistry w
-  | 8 => .asidControl w
-  | 9 => .asidPool w
-  | _ => .irqHandler w
-
-@[simp] theorem CapTarget.ofTagWord_tag_word (t : CapTarget) :
-    CapTarget.ofTagWord t.tag t.word = t := by
-  cases t <;> rfl
 
 @[simp] theorem CapTarget.tagOf_eq (t : CapTarget) : t.tagOf = t.tag := rfl
 
