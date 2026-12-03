@@ -313,6 +313,8 @@ theorem mintReplyCap_preserves_capabilityBundleOffCoverage
       | auditTrail _ => simp [hSrc, hTgt] at hStep
       | schedControl _ => simp [hSrc, hTgt] at hStep
       | irqControl _ => simp [hSrc, hTgt] at hStep
+      | asidControl _ => simp [hSrc, hTgt] at hStep
+      | asidPool _ => simp [hSrc, hTgt] at hStep
       | serviceRegistry _ => simp [hSrc, hTgt] at hStep
       | irqHandler _ => simp [hSrc, hTgt] at hStep
 

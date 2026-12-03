@@ -52,6 +52,8 @@ line's interrupt node. -/
   | .auditTrail _ => false
   | .schedControl _ => false
   | .irqControl _ => false
+  | .asidControl _ => false
+  | .asidPool _ => false
   | .serviceRegistry _ => false
   | .irqHandler l => (irqNodeId l).val == o
 
@@ -70,6 +72,8 @@ theorem Capability.namesObjectWord_iff (c : Capability) (o : SeLe4n.ObjId) :
   | auditTrail _ => simp
   | schedControl _ => simp
   | irqControl _ => simp
+  | asidControl _ => simp
+  | asidPool _ => simp
   | serviceRegistry _ => simp
   | irqHandler l => cases o; simp [irqNodeId, SeLe4n.ObjId.ofNat]
 
@@ -108,6 +112,8 @@ def capIsFinal (st : SystemState) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) : 
     | .auditTrail _ => true
     | .schedControl _ => true
     | .irqControl _ => true
+    | .asidControl _ => true
+    | .asidPool _ => true
     | .serviceRegistry _ => true
     | .irqHandler l => st.linksMissObject ⟨cnode, slot⟩ (irqNodeId l).val
 
@@ -166,6 +172,8 @@ theorem capIsFinal_eq_true_iff_links (st : SystemState) (r : SlotRef) :
     | auditTrail _ => simp
     | schedControl _ => simp
     | irqControl _ => simp
+    | asidControl _ => simp
+    | asidPool _ => simp
     | serviceRegistry _ => simp
     | irqHandler l => simpa using linksMissObject_iff st r (irqNodeId l)
 

@@ -1218,7 +1218,35 @@ namespace ASID
 instance : ToString ASID where
   toString asid := toString asid.toNat
 
+/-- **WS-SX SX53.2 (D84): seL4's invalid ASID**, `asidInvalid`: no address
+space is bound under it, and an ASID pool's first entry is never handed out
+when the pool's base is `0` (seL4's `ASIDPool_Assign` starts at `1` there). -/
+def invalid : ASID := ⟨0⟩
+
 end ASID
+
+/-- **WS-SX SX53.2 (D84): the ASID's low bits**, seL4's AArch64 `asidLowBits`:
+one ASID pool holds `2 ^ asidLowBits` ASIDs. -/
+def asidLowBits : Nat := 9
+
+/-- **WS-SX SX53.2 (D84): the ASID's high bits**, seL4's AArch64
+`asidHighBits`: the kernel's table of ASID pools has `2 ^ asidHighBits`
+slots. -/
+def asidHighBits : Nat := 7
+
+/-- The ASIDs one pool holds, `2 ^ asidLowBits`. -/
+def asidPoolSize : Nat := 2 ^ asidLowBits
+
+/-- The slots of the kernel's ASID pool table, `2 ^ asidHighBits`. -/
+def asidPoolCount : Nat := 2 ^ asidHighBits
+
+/-- The pool table's slots times a pool's ASIDs are the 16-bit ASID space
+(`maxASID` on every configuration). -/
+theorem asidPoolCount_mul_asidPoolSize : asidPoolCount * asidPoolSize = 65536 := by decide
+
+/-- **The pool-table slot an ASID's pool takes**, its high bits
+(seL4's `asid >> asidLowBits`). -/
+def ASID.poolSlot (asid : ASID) : Nat := asid.val / asidPoolSize
 
 /-- Virtual-memory address in the abstract model.
 

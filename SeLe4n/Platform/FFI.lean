@@ -1523,7 +1523,8 @@ def bindPlatformConfig (platform : Type) [PlatformBinding platform]
     rootServer := PlatformBinding.rootServerFor (platform := platform) config.machineConfig
     objIdRanges := PlatformBinding.objIdRanges (platform := platform)
     memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := platform)
-      config.machineConfig }
+      config.machineConfig
+    bootAsidPools := PlatformBinding.bootAsidPools (platform := platform) }
 
 theorem bindPlatformConfig_machineConfig (platform : Type) [PlatformBinding platform]
     (config : PlatformConfig) :

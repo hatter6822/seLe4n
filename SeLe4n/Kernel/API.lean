@@ -1511,6 +1511,10 @@ borrowed: every arm calls the one copy, and the arm keeps its state unshared. -/
       sid == .auditRead || sid == .auditDrain || sid == .declassify || sid == .declassifySignal
   | .schedControl _ => sid == .schedContextConfigure
   | .irqControl _ => sid == .irqControlGet
+  -- WS-SX SX53.2: no invocation selects the ASID capabilities until the
+  -- assign and the make-pool land (parts 3 and 5).
+  | .asidControl _ => false
+  | .asidPool _ => false
   | .serviceRegistry _ =>
       sid == .serviceRegister || sid == .serviceRevoke || sid == .serviceQuery
   | .irqHandler _ =>

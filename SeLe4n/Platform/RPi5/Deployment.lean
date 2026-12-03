@@ -255,6 +255,14 @@ def rpi5IrqControlSlot : Nat := 11
     interrupt control and the scheduling controls. -/
 def rpi5ServiceRegistrySlot : Nat := 0
 
+/-- **WS-SX SX53.2 (D84)**: the root task's ASID-control slot, above the
+    untrusted domain's untyped — seL4's boot info `seL4_CapASIDControl`. -/
+def rpi5AsidControlSlot : Nat := 17
+
+/-- **WS-SX SX53.2 (D84)**: the root task's slot of its own ASID's pool, pool
+    `0` — seL4's boot info `seL4_CapInitThreadASIDPool`. -/
+def rpi5AsidPoolSlot : Nat := 18
+
 /-- An empty user address space on `asid` — what `bootSafeUserVSpaceRootCheck`
     admits — whose top-level table is the `page`-th page of the binding's
     table-page pool (WS-BP BP7.1, `Platform.Boot.bootRootTablesPlaced`). -/
@@ -330,8 +338,9 @@ theorem rpi5BootRamExtensions_length (v : BCM2712Config) (hv : v.Admissible) :
     `5 + i` (`rpi5RootTaskUntypedSlot`), (WS-SX SX53.1) the untrusted domain's
     untyped at `rpi5UpperUntypedSlot`, (WS-SX SX6.7) the service registry at
     `rpi5ServiceRegistrySlot`, (WS-ZA ZA6.32) the interrupt control
-    at `rpi5IrqControlSlot`, and (WS-ZA ZA6.4) each core's scheduling control
-    from `rpi5SchedControlSlotBase`.  A function of the count, because a
+    at `rpi5IrqControlSlot`, (WS-ZA ZA6.4) each core's scheduling control
+    from `rpi5SchedControlSlotBase`, and (WS-SX SX53.2) the ASID control and
+    pool `0` at `rpi5AsidControlSlot` and `rpi5AsidPoolSlot`.  A function of the count, because a
     capability names an object and not its extent. -/
 def rpi5RootTaskCNodeSlotsOfCount (n : Nat) : List (SeLe4n.Slot × Capability) :=
   [ (SeLe4n.Slot.ofNat 1, rpi5InitialCap rpi5RootTaskTcbId [.read, .write, .grant, .grantReply])
@@ -344,7 +353,9 @@ def rpi5RootTaskCNodeSlotsOfCount (n : Nat) : List (SeLe4n.Slot × Capability) :
   [(SeLe4n.Slot.ofNat rpi5UpperUntypedSlot,
       rpi5InitialCap rpi5UpperUntypedId [.read, .write, .retype]),
    (SeLe4n.Slot.ofNat rpi5ServiceRegistrySlot, Capability.serviceRegistry),
-   (SeLe4n.Slot.ofNat rpi5IrqControlSlot, Capability.irqControl)] ++
+   (SeLe4n.Slot.ofNat rpi5IrqControlSlot, Capability.irqControl),
+   (SeLe4n.Slot.ofNat rpi5AsidControlSlot, Capability.asidControl),
+   (SeLe4n.Slot.ofNat rpi5AsidPoolSlot, Capability.asidPoolOf 0)] ++
   schedControlBootSlots rpi5SchedControlSlotBase
 
 /-- The root task's CNode slots on a board bound to `v` — one untyped
@@ -464,6 +475,7 @@ def rpi5BoundPlatformConfigAt (v : BCM2712Config) : PlatformConfig :=
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := RPi5Platform)
     objIdRanges := PlatformBinding.objIdRanges (platform := RPi5Platform)
     memoryPartitions := confinedMemoryPartitions (untypedExtentsOf (rpi5BootRamExtensions v))
+    bootAsidPools := PlatformBinding.bootAsidPools (platform := RPi5Platform)
     rootServer := rpi5RootServerAt v }
 
 /-- **WS-BP BP4.4**: binding a board account is choosing a variant — the bound

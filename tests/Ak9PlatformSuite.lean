@@ -2978,6 +2978,58 @@ def boot_untypeds_are_labelled : IO Unit := do
       (!objIdRangesPlaced (grown (room + 1)))
   IO.println "every deployment's boot untypeds are labelled: PASS"
 
+/-- **WS-SX SX53.2: every deployment's boot takes ASID pool 0.**  On `virt`, the
+`virt` exerciser and every RPi5 variant the started boot's high ASID table has
+exactly slot `0` taken (`bootAsidPools`), every boot address space's ASID is
+nonzero and in pool 0, and on `virt` and RPi5 the root CNode holds the
+ASID-control capability and pool 0's capability at their slots.  NEGATIVE,
+each relation broken with every token kept: the boot's pool moved to slot 1
+(the roots' ASIDs, 1 and 2, now lie in no pool the boot takes) and to slot
+128 (past the table), each refused by `bootAsidsPooled`; and no pool
+configured, accepted with an empty table. -/
+def boot_takes_asid_pool_zero : IO Unit := do
+  let deployments : List (String × List SeLe4n.Kernel.Concurrency.CoreId × PlatformConfig ×
+      Option (SeLe4n.ObjId × Nat × Nat)) :=
+    [ ("virt", PlatformBinding.declaredCores (platform := SeLe4n.Platform.QemuVirt.QemuVirtPlatform),
+        SeLe4n.Platform.QemuVirt.qemuVirtBoundPlatformConfig,
+        some (SeLe4n.Platform.QemuVirt.qemuVirtRootTaskCNodeId,
+          SeLe4n.Platform.QemuVirt.qemuVirtAsidControlSlot,
+          SeLe4n.Platform.QemuVirt.qemuVirtAsidPoolSlot))
+    , ("the exerciser",
+        PlatformBinding.declaredCores (platform := SeLe4n.Platform.QemuVirt.QemuVirtExerciserPlatform),
+        SeLe4n.Platform.QemuVirt.qemuVirtExerciserBoundPlatformConfig, none) ]
+    ++ rpi5Variants.map fun v =>
+      (s!"RPi5 {v.ramSize}", PlatformBinding.declaredCores (platform := RPi5Platform),
+        rpi5BoundPlatformConfigAt v, some (rpi5RootTaskCNodeId, rpi5AsidControlSlot, rpi5AsidPoolSlot))
+  let taken (st : SystemState) : List Nat :=
+    (List.range SeLe4n.asidPoolCount).filter fun k => st.asidPools[k]?.getD false
+  for (name, cores, config, caps?) in deployments do
+    match bootFromPlatformCheckedStartedFor cores config with
+    | .error e => throw <| IO.userError s!"{name}: the boot refused: {e}"
+    | .ok ist =>
+      expect s!"SX53.2 {name}: the boot takes ASID pool 0 and no other" (taken ist.state == [0])
+      expect s!"SX53.2 {name}: every boot address space's ASID is nonzero and in pool 0"
+        (bootAsidsPooled config && config.initialObjects.all fun e =>
+          match e.obj with
+          | .vspaceRoot r => r.asid != SeLe4n.ASID.invalid && r.asid.poolSlot == 0
+          | _ => true)
+      if let some (cnode, ctl, pool) := caps? then
+        expect s!"SX53.2 {name}: the root CNode holds the ASID-control capability"
+          (ist.state.slotCapAt ⟨cnode, SeLe4n.Slot.ofNat ctl⟩ == some Capability.asidControl)
+        expect s!"SX53.2 {name}: the root CNode holds pool 0's capability"
+          (ist.state.slotCapAt ⟨cnode, SeLe4n.Slot.ofNat pool⟩ == some (Capability.asidPoolOf 0))
+    let refused (pools : List Nat) : Bool :=
+      match bootFromPlatformCheckedStartedFor cores { config with bootAsidPools := pools } with
+      | .error e => e == bootAsidPoolBootError
+      | .ok _ => false
+    expect s!"SX53.2 NEGATIVE {name}: the roots' ASIDs in no pool the boot takes are refused"
+      (refused [1])
+    expect s!"SX53.2 NEGATIVE {name}: a pool past the table is refused" (refused [SeLe4n.asidPoolCount])
+    match bootFromPlatformCheckedStartedFor cores { config with bootAsidPools := [] } with
+    | .ok ist => expect s!"SX53.2 {name}: no pool configured boots with an empty table" (taken ist.state == [])
+    | .error e => throw <| IO.userError s!"{name}: no pool configured was refused: {e}"
+  IO.println "every deployment's boot takes ASID pool 0: PASS"
+
 end SeLe4n.Testing.Ak9PlatformSuite
 
 open SeLe4n.Testing.Ak9PlatformSuite in
@@ -2986,6 +3038,7 @@ def main : IO Unit := do
   ak9a_01_mmioRead32_rejects_unaligned
   root_server_builds_the_ipc_buffer_at_boot
   boot_untypeds_are_labelled
+  boot_takes_asid_pool_zero
   ak9a_02_mmioRead64_rejects_unaligned
   ak9a_03_mmioRead32_rejects_ram
   ak9a_04_mmioRead32_accepts_gic

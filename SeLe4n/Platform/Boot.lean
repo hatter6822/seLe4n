@@ -155,6 +155,14 @@ structure PlatformConfig where
       (`bootUntypedsLabelled`), so the RAM a confined deployment hands out is
       split between its labels.  Empty by default. -/
   memoryPartitions : List (List (Nat × Nat)) := []
+  /-- **WS-SX SX53.2 (D84): the ASID pool table's slots the boot takes**, a
+      pool each, as seL4's boot makes the initial thread's pool (pool `0`,
+      `seL4_CapInitThreadASIDPool`).  The boot's last stage marks them taken
+      (`Boot.bootAsidPoolTable`, in `linkBootCapabilities`), and refuses a
+      configuration whose user address spaces' ASIDs are not in them
+      (`bootAsidsPooled`).  Empty by default: a configuration with no pool
+      takes no slot and asks nothing of its ASIDs. -/
+  bootAsidPools : List Nat := []
 
 -- V7-I: O(n) duplicate detection via HashSet accumulation.
 -- Replaces the O(n²) per-element `List.any` scan with a single-pass fold.
@@ -1976,6 +1984,30 @@ def bootUntypedLabelBootError : String :=
   "boot: two labels' memory meets, or a boot untyped's id or region lies outside its " ++
     "label's range or memory (WS-SX SX53.1)"
 
+/-- Whether a boot object, if it is an address space, has a valid ASID in the
+    pool of one of the slots `pools`; every other object answers `true`. -/
+def bootRootAsidPooled (pools : List Nat) (o : KernelObject) : Bool :=
+  match o with
+  | .vspaceRoot r => decide (r.asid ≠ SeLe4n.ASID.invalid) && pools.contains r.asid.poolSlot
+  | _ => true
+
+/-- **WS-SX SX53.2 (D84): the boot's user address spaces take their ASIDs from
+    its pools.**  Every slot the boot takes is a slot of the pool table
+    (`asidPoolCount`), and, where pools are configured, every address space the
+    boot installs for a thread has a valid ASID (not seL4's `asidInvalid`, `0`)
+    in the pool of a slot the boot takes, as seL4's initial thread's address
+    space takes its ASID from pool `0`.  The kernel's own boot address space
+    (`bootVSpaceRoot`, ASID `0`) is no thread's and takes no pool. -/
+def bootAsidsPooled (config : PlatformConfig) : Bool :=
+  config.bootAsidPools.all (fun k => decide (k < asidPoolCount)) &&
+    (config.bootAsidPools.isEmpty ||
+      config.initialObjects.all fun e => bootRootAsidPooled config.bootAsidPools e.obj)
+
+/-- The nineteenth conjunct's diagnostic. -/
+def bootAsidPoolBootError : String :=
+  "boot: an ASID pool slot lies outside the pool table, or a boot address space's ASID " ++
+    "is invalid or in no pool the boot takes (WS-SX SX53.2)"
+
 /-- U6-E/F: A well-formed PlatformConfig has unique IRQs, unique object IDs,
     (WS-RR RR5.13, PR #889 review) keeps the per-core idle slots free,
     (PR #889 review rounds 7 and 8) stores every TCB, SchedContext and Reply
@@ -1989,7 +2021,10 @@ def bootUntypedLabelBootError : String :=
     (WS-ZA ZA5.5) installs service interfaces under distinct, non-sentinel
     ids, and (WS-ZA ZA6.32) names only interrupt lines the board has and
     places no object at an interrupt node's reserved id, and (WS-SX SX5.1)
-    places its root server's reservation (`rootServerPlaced`). -/
+    places its root server's reservation (`rootServerPlaced`), and (WS-SX
+    SX53.1) places its id ranges and labels its boot untypeds, and (WS-SX
+    SX53.2) takes its address spaces' ASIDs from its pools
+    (`bootAsidsPooled`). -/
 def PlatformConfig.wellFormed (config : PlatformConfig) : Bool :=
   objectIdsUnique config.initialObjects &&
     idleSlotsReserved config && embeddedIdentitiesMatchSlots config &&
@@ -1999,7 +2034,8 @@ def PlatformConfig.wellFormed (config : PlatformConfig) : Bool :=
     bootCapabilitiesNameInstalledObjects config && bootCapabilitiesNameObjectsOfTheirKind config &&
     bootNotificationBindingsReciprocal config && bootInterfacesWellFormed config &&
     irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&
-    rootServerPlaced config && objIdRangesPlaced config && bootUntypedsLabelled config
+    rootServerPlaced config && objIdRangesPlaced config && bootUntypedsLabelled config &&
+    bootAsidsPooled config
 
 /-- **WS-ZA ZA5.5**: a well-formed config installs service interfaces with
     distinct, non-sentinel ids. -/
@@ -2099,6 +2135,30 @@ theorem PlatformConfig.wellFormed_bootUntypedsLabelled (config : PlatformConfig)
     (h : config.wellFormed = true) : bootUntypedsLabelled config = true := by
   simp_all only [PlatformConfig.wellFormed, Bool.and_eq_true]
 
+/-- **WS-SX SX53.2 (D84)**: a well-formed config takes its user address spaces'
+    ASIDs from its pools (`bootAsidsPooled_sound`). -/
+theorem PlatformConfig.wellFormed_bootAsidsPooled (config : PlatformConfig)
+    (h : config.wellFormed = true) : bootAsidsPooled config = true := by
+  simp_all only [PlatformConfig.wellFormed, Bool.and_eq_true]
+
+/-- **WS-SX SX53.2 (D84): what the check gives**: on a configuration with
+    pools, every address space it installs for a thread has a valid ASID in
+    the pool of a slot the boot takes, and every such slot is the table's. -/
+theorem bootAsidsPooled_sound {config : PlatformConfig} (h : bootAsidsPooled config = true) :
+    (∀ k ∈ config.bootAsidPools, k < asidPoolCount) ∧
+    (config.bootAsidPools ≠ [] → ∀ e ∈ config.initialObjects, ∀ r : VSpaceRoot,
+      e.obj = .vspaceRoot r → r.asid ≠ SeLe4n.ASID.invalid ∧ r.asid.poolSlot ∈ config.bootAsidPools) := by
+  simp only [bootAsidsPooled, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq,
+    Bool.or_eq_true, List.isEmpty_iff] at h
+  refine ⟨h.1, fun hNe e he r hr => ?_⟩
+  rcases h.2 with hE | hAll
+  · exact absurd hE hNe
+  · have := hAll e he
+    rw [hr] at this
+    simp only [bootRootAsidPooled, Bool.and_eq_true, decide_eq_true_eq,
+      List.contains_iff_mem] at this
+    exact this
+
 /-- PR #889 review round 18: a well-formed config leaves room for the boot
     root and the idle threads. -/
 theorem PlatformConfig.wellFormed_objectBudgetRespected (config : PlatformConfig)
@@ -2134,7 +2194,8 @@ def wellFormedConjuncts (config : PlatformConfig) : List (Bool × String) :=
    (bootCapabilitiesHaveCNodeGeometry config, bootCapabilityGeometryBootError),
    (rootServerPlaced config, rootServerPlacementBootError),
    (objIdRangesPlaced config, objIdRangePlacementBootError),
-   (bootUntypedsLabelled config, bootUntypedLabelBootError)]
+   (bootUntypedsLabelled config, bootUntypedLabelBootError),
+   (bootAsidsPooled config, bootAsidPoolBootError)]
 
 /-- The first conjunct `config` fails, reported in its own words. -/
 def wellFormedDiagnostic (config : PlatformConfig) : String :=
@@ -4781,6 +4842,17 @@ theorem objIdRangesPlaced_withoutExtents (c : PlatformConfig) :
       Option.map_some, Option.map_none, RootServerReservation.withoutMemory,
       RootServerReservation.objId]
 
+/-- WS-SX SX53.2: the boot's ASID pools read no extent: a VSpace root's ASID
+is all `bootAsidsPooled` reads of an object, and dropping the extents changes
+no root. -/
+theorem bootAsidsPooled_withoutExtents (c : PlatformConfig) :
+    bootAsidsPooled c.withoutExtents = bootAsidsPooled c := by
+  have hRoot : ∀ o : KernelObject,
+      bootRootAsidPooled c.bootAsidPools (objectWithoutUntypedExtent o) =
+        bootRootAsidPooled c.bootAsidPools o := fun o => by cases o <;> rfl
+  unfold bootAsidsPooled PlatformConfig.withoutExtents
+  simp only [List.all_map, Function.comp_def, ObjectEntry.withoutUntypedExtent_obj, hRoot]
+
 theorem PlatformConfig.wellFormed_of_withoutExtents (c c' : PlatformConfig)
     (hEq : c.withoutExtents = c'.withoutExtents) (hWf : c'.wellFormed = true)
     (hPlace : untypedPlacementRespected c = true)
@@ -4791,7 +4863,7 @@ theorem PlatformConfig.wellFormed_of_withoutExtents (c c' : PlatformConfig)
     rootServerPlaced_of_withoutExtents c c' hEq (by
       unfold PlatformConfig.wellFormed at hWf
       simp only [Bool.and_eq_true] at hWf
-      exact hWf.1.1.2) hRootMem
+      exact hWf.1.1.1.2) hRootMem
   have hRanges := objIdRangesPlaced_withoutExtents c
   rw [hEq, objIdRangesPlaced_withoutExtents] at hRanges
   have h7 := bootRootTablesPlaced_withoutExtents c
@@ -4825,11 +4897,13 @@ theorem PlatformConfig.wellFormed_of_withoutExtents (c c' : PlatformConfig)
   rw [hEq, irqNodeIdsReserved_withoutExtents] at hNodes
   have hGeo := bootCapabilitiesHaveCNodeGeometry_withoutExtents c
   rw [hEq, bootCapabilitiesHaveCNodeGeometry_withoutExtents] at hGeo
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨w2, w3⟩, w4⟩, w5⟩, w6⟩, _⟩, w7⟩, w8⟩, wLines⟩, w9⟩, wKinds⟩, wRecip⟩,
-    wIf⟩, wNodes⟩, wGeo⟩, _⟩, wRanges⟩, _⟩ := hWf
-  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h2 ▸ w2, h3 ▸ w3⟩, h4 ▸ w4⟩, h5 ▸ w5⟩, h6 ▸ w6⟩, hPlace⟩, h7 ▸ w7⟩,
+  have hAsids := bootAsidsPooled_withoutExtents c
+  rw [hEq, bootAsidsPooled_withoutExtents] at hAsids
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨w2, w3⟩, w4⟩, w5⟩, w6⟩, _⟩, w7⟩, w8⟩, wLines⟩, w9⟩, wKinds⟩, wRecip⟩,
+    wIf⟩, wNodes⟩, wGeo⟩, _⟩, wRanges⟩, _⟩, wAsids⟩ := hWf
+  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h2 ▸ w2, h3 ▸ w3⟩, h4 ▸ w4⟩, h5 ▸ w5⟩, h6 ▸ w6⟩, hPlace⟩, h7 ▸ w7⟩,
     h8 ▸ w8⟩, hLines ▸ wLines⟩, h9 ▸ w9⟩, hKinds ▸ wKinds⟩, hRecip ▸ wRecip⟩, hIfaces ▸ wIf⟩,
-    hNodes ▸ wNodes⟩, hGeo ▸ wGeo⟩, hRoot⟩, hRanges ▸ wRanges⟩, hLabels⟩
+    hNodes ▸ wNodes⟩, hGeo ▸ wGeo⟩, hRoot⟩, hRanges ▸ wRanges⟩, hLabels⟩, hAsids ▸ wAsids⟩
 
 /-- PR #889 review round 3: the idle store over a **declared** core list — the
     cores a platform binding says exist (`PlatformBinding.declaredCores`), rather than

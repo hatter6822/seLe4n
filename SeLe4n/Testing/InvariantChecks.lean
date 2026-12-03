@@ -325,6 +325,10 @@ private def slotTargetBacked (st : SystemState) (cap : Capability) : Bool :=
   | .schedControl _ => true
   -- WS-ZA ZA6.32: the interrupt authorities name no object.
   | .irqControl _ => true
+  -- WS-SX SX53.2: the ASID-control capability names no object; a pool
+  -- capability is backed by its high slot of the ASID table.
+  | .asidControl _ => true
+  | .asidPool k => st.asidPools[k]?.getD false
   | .serviceRegistry _ => true
   | .irqHandler _ => true
 

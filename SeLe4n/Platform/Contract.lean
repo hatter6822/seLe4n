@@ -202,6 +202,11 @@ class PlatformBinding (platform : Type) where
       cover.  A function of the account because the RAM is the board's.  Empty
       by default. -/
   memoryPartitionsFor : SeLe4n.MachineConfig → List (List (Nat × Nat)) := fun _ => []
+  /-- **WS-SX SX53.2 (D84)**: the ASID pool table's slots the boot takes
+      (`PlatformConfig.bootAsidPools`, which `bindPlatformConfig` sets from
+      this), a pool each.  Empty by default: a binding without pools takes no
+      slot. -/
+  bootAsidPools : List Nat := []
   /-- **WS-SM SM0.G**: number of cores the platform exposes.
 
       Multi-core (SMP) coordination in WS-SM SM1..SM10

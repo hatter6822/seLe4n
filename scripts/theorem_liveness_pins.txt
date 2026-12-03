@@ -1,4 +1,5 @@
 SeLe4n.default_registerFile_pc_zero	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.asidPoolCount_mul_asidPoolSize	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.default_registerFile_sp_zero	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.default_timer_zero	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.registerFileGPRCount_eq_registerCount_default	a closed statement over concrete definitions: elaborating it is a build-time check

@@ -1018,6 +1018,9 @@ theorem capTargetObservable_monotone (ctx : LabelingContext) {L₁ L₂ : Securi
   -- WS-ZA ZA6.32: an interrupt-control capability names no object, constant
   -- `true`; a handler capability names its line's interrupt node.
   | irqControl _ => exact h
+  -- WS-SX SX53.2: constant `true` until the pool slot's label lands (D88).
+  | asidControl _ => exact h
+  | asidPool _ => exact h
   | serviceRegistry _ => exact h
   | irqHandler l => exact objectObservable_monotone ctx hFlow (irqNodeId l) h
 
