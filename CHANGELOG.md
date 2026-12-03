@@ -1,3 +1,64 @@
+## v0.37.99 — No global count refuses a carve (WS-SX SX53.1, part 3)
+
+The third part of SX53.1 (D87). A retype window's range is now the store's one
+capacity limit. The global `maxObjects` refusal is removed, and the object
+count's bound is derived from a count over the id ranges.
+
+- **The count.** `SystemState.bookkeepingAgrees` gains `poolsCounted`
+  (`SystemState.idPoolsCounted`): the objects and the free ids of every pool
+  together fit `maxObjects` (`idPoolsFreeCount`, the free ids of all pools).
+  The separate count bound is derived from it
+  (`SystemState.bookkeepingAgrees.countBounded`), so the count-bounded layer
+  between the builder's agreement and the kernel's (`bookkeepingAgreesCounted`,
+  its store lemma and its link lemma) is retired. `bookkeepingAgrees` extends
+  `bookkeepingAgreesUnbounded` directly.
+
+  Three steps change the count, and each has its proof:
+  - a window keeps it: its refusal asked the range for its `count` ids
+    (`untypedRetypeWindowRefusal_none_drawable`), every object it adds is at
+    one of them, and the draw takes them out of the pool
+    (`drawObjIds_freeCount`,
+    `untypedRetypeWindowResult_preserves_bookkeepingAgrees`, which now takes
+    the range's ids as a premise);
+  - an erase removes one object and returns at most one id
+    (`returnObjId_freeCount_le`; `withObjectErased_preserves_bookkeepingAgrees`
+    takes the erased object's presence);
+  - the boot proves it from the placed ranges
+    (`bootFromPlatformCheckedStartedFor_idPoolsCounted`): each range's free ids
+    and the objects inside it fit the range (`idPools_free_add_held_le`), and
+    every object outside every range is an idle thread, an interrupt node or
+    the boot VSpace root (`bootFromPlatformCheckedStartedFor_objId_cases`).
+    The boot bundle takes the count in place of the object-count bound.
+- **A carve's stage keeps the agreement only.** `CarveStage` carries
+  `bookkeepingAgreesUnbounded`: between a window's carves and its draw the
+  count does not hold, and the window restores it. The carve's three
+  bookkeeping lemmas are the unbounded ones
+  (`cspaceInsertSlot_`, `setCapFreeIndex_`,
+  `cdtAddChild_preserves_bookkeepingAgreesUnbounded`).
+- **The global refusal removed.** The window's
+  `maxObjects < objects.size + count` check, the per-carve admission's
+  (`retypeFromUntypedAdmitted`, `untypedRetypeRefusalWith`) and
+  `retypeFromUntyped`'s are gone, with `retypeFromUntyped_capacity_gated`,
+  `retypeFromUntyped_insert_eq_insertNoResize`, the error lemmas'
+  `hCapOk` premises and `RetypeWindowChecks.capacity`. The unused
+  capacity-checked store `storeObjectChecked` and its three lemmas are retired
+  with it. A range with too few free ids is still
+  `objectStoreCapacityExceeded`.
+- **The placement check leaves the boot root room.** `objIdRangesPlaced`'s
+  sum is `extentsTotalSize + numCores + InterruptLineSet.capacity + 1 ≤
+  maxObjects`: the boot VSpace root lies outside every range, so the count
+  needs its id. Every deployment's configuration still decides `wellFormed`.
+- **Tests.** `runObjectStoreCapacityBoundaryChecks` fills the store to
+  `maxObjects` with a one-carve window from a range holding one free id, and
+  the next window finds the range empty (`objectStoreCapacityExceeded`, in the
+  state it was handed). `boot_untypeds_are_labelled` grows each deployment's
+  upper range to the last id that leaves the boot root room (placed) and one
+  past it (refused).
+- **Plan.** The SX53.1 row is renumbered: part 4 retires `retypeFromUntyped`
+  as a caller-id transition and removes the per-carve collision checks with
+  `childIdCollision` and `childIdSelfOverwrite`, moving every later error word
+  down by two; part 5 is the projection theorem; part 6 the fixtures and pins.
+
 ## v0.37.98 — The id pools are sound, and the window trusts them (WS-SX SX53.1, part 2)
 
 The second part of SX53.1 (D87). The store's bookkeeping now proves what the
