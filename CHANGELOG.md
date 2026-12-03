@@ -26,21 +26,59 @@ thread, and could learn whether an id was occupied.
   `untypedRetypeFromCap_chain` discharges the draw. The lock footprint is
   stated over the drawn ids (`carvedChildLocks`, `lockSet_untypedRetype` over
   `Nat → ObjId`).
+- **The return.** A delete that retires an object pushes its id back onto the
+  pool whose range holds it (`returnObjId`), in constant time: each pool keeps
+  a byte per id of its range (`ObjIdPool.member`, 1 exactly when the id is
+  free), so a push skips an id outside the range or already free. The boot
+  builds each pool's stack and bytes at the size of its range.
+- **The boot checks.** Two new `wellFormed` conjuncts, each with its own
+  diagnostic. `objIdRangesPlaced` (the seventeenth): the ranges are pairwise
+  disjoint, fit the object table with the idle threads and the interrupt
+  nodes, hold no reserved id (the sentinel, an idle thread's, an interrupt
+  node's, the boot VSpace root's), and hold every boot object's id.
+  `bootUntypedsLabelled` (the eighteenth): the labels' memory partitions
+  (`PlatformBinding.memoryPartitionsFor`, `PlatformConfig.memoryPartitions`)
+  share no point, and every boot untyped's id lies in a range and its region
+  in that range's label's memory, so a retype from it draws that label's ids
+  and carves that label's memory.
+- **Per-label boot untypeds.** QEMU, RPi5 and both exercisers split each
+  board's untyped memory between the two domains (`confinedMemoryPartitions`:
+  the first extension's untyped part halved at a 2 MiB boundary,
+  `lowerLabelPartOf` / `upperLabelPartOf`), and the root task holds an untyped
+  in each: the boot domain's at its usual ids, the upper domain's at the upper
+  range's base + 3 (RPi5's root CNode grows to 32 slots for it, slot 16; QEMU
+  slot 22; the exerciser slot 63). RPi5 proves both conjuncts over the
+  structure at every admissible first-gigabyte top
+  (`rpi5BoundPlatformConfigAt_untypedsLabelled`). The exerciser's further
+  extensions' untypeds move into the boot domain's range (`0x7000` up).
 - **The compiled arm.** `dispatchRetypeByR` reads six words and calls
   `untypedRetypeWindowResultCode`, equal to the specification by
-  `untypedRetypeWindowResultCode_eq`.
+  `untypedRetypeWindowResultCode_eq`. The pools' pop, push and walks have
+  closure-free `@[csimp]` code forms (`popCode`, `push` over `pushable`,
+  `poolIndexWord`), and the draw and the return are `@[noinline]`, so each
+  writes its pool in place.
 - **The conformance table.** Label 1 (`UntypedRetype`) is implemented as seL4
   states it; the SX80.1 deviation row is closed.
 - **Tests.** The decode suites use six words. The dispatch suites seed a range
   (`bootIdPools`) or the next id (`withNextObjId`, `SeLe4n/Testing/StateBuilder.lean`).
   SD-062 now compares a fresh range with an exhausted one. The hardware
   exercisers' carves are `[type, root, slot]`, and the wide child-id refusal
-  case is removed with the word.
-- **Not yet.** A delete does not return its id yet, so deleted ids are not
-  reused until part 2. The boot checks of the ranges, the global `maxObjects`
-  refusal and the collision refusals are part 2. The projection theorem keeps
-  its child-ids-hidden premise, over the drawn ids, until part 3. The exerciser
-  images have no upper-domain untyped, registered in `docs/REGISTERED_DEBT.md`.
+  case is removed with the word. A read-only Lean seam
+  (`lean_retyped_object_id`) answers the id the kernel gave a carved object;
+  the heap exerciser logs it, so the carve-retirement gate compares real ids
+  across its first and steady-state runs. The read is the exerciser's own, so
+  the owned-CNode window takes its cells out of its reading (each read
+  allocates and frees the same cells, or the window fails), and the gate's
+  scenario set drops the removed wide child-id case. The exerciser's upper-domain carves
+  (the declassification notification, the bound scenario's thread, the
+  after-reply flow's endpoint) retype from the upper-domain untyped again.
+  `boot_untypeds_are_labelled` (`tests/Ak9PlatformSuite.lean`) checks both
+  conjuncts on every deployment and breaks each relation: the domains' memory
+  swapped or meeting, two ranges meeting, a boot object outside every range.
+- **Not yet.** The free list's invariants, every range of one label, the
+  global `maxObjects` refusal and the collision refusals' removal are part 2.
+  The projection theorem keeps its child-ids-hidden premise, over the drawn
+  ids, until part 3.
 
 ## v0.37.96 — The reply-receive arm's projection over its operation (WS-SX SX52, part 13)
 

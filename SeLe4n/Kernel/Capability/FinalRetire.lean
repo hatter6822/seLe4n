@@ -766,7 +766,8 @@ theorem eraseRetiredObject_eq (st : SystemState) (x : SeLe4n.ObjId) :
             objects := st.objects.erase x
             objectIndexGhost := st.objectIndexGhost.map (·.filter (· != x))
             objectIndexSetGhost := st.objectIndexSetGhost.map (·.erase x)
-            lifecycle := { objectTypesGhost := st.lifecycle.objectTypesGhost.map (·.erase x) } }
+            lifecycle := { objectTypesGhost := st.lifecycle.objectTypesGhost.map (·.erase x) }
+            idPools := returnObjId st.idPools x }
       else st := rfl
 
 /-- **The children the untyped at `x` records**, read before it is retired;
@@ -1710,7 +1711,8 @@ theorem eraseRetiredObject_frame (st : SystemState) (x : SeLe4n.ObjId)
           objects := st.objects.erase x
           objectIndexGhost := st.objectIndexGhost.map (·.filter (· != x))
           objectIndexSetGhost := st.objectIndexSetGhost.map (·.erase x)
-          lifecycle := { objectTypesGhost := st.lifecycle.objectTypesGhost.map (·.erase x) } } := by
+          lifecycle := { objectTypesGhost := st.lifecycle.objectTypesGhost.map (·.erase x) }
+          idPools := returnObjId st.idPools x } := by
       rw [eraseRetiredObject_eq, if_pos ((erasableKindAt_iff st x).mpr hP)]
     rw [hE]
     refine ⟨SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_invExt st.objects x hInv hSz,

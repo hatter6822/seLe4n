@@ -78,6 +78,7 @@ def rpi5ExerciserBoundPlatformConfigAt (v : BCM2712Config) : PlatformConfig :=
     initialThreads := PlatformBinding.initialThreads (platform := RPi5ExerciserPlatform)
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := RPi5ExerciserPlatform)
     objIdRanges := PlatformBinding.objIdRanges (platform := RPi5ExerciserPlatform)
+    memoryPartitions := confinedMemoryPartitions (untypedExtentsOf (rpi5BootRamExtensions v))
     rootServer := Exerciser.rootServer (rpi5BootRamExtensions v) }
 
 /-- **The configuration the exerciser measures on**: rpi5_machine's `raspi5b`
@@ -160,8 +161,9 @@ theorem rpi5Exerciser_bound_interruptLineCount (board : SeLe4n.MachineConfig) :
 
 /-- On the measured board the boot maps one extension, the first gigabyte's
     part from the kernel's extent's end to the top the firmware reports, so the
-    root task's untyped runs from the kernel's extent's end to the root
-    server's four pages, which end at the region map's base
+    root task's two untypeds — the boot domain's, then the untrusted domain's
+    (WS-SX SX53.1) — run from the kernel's extent's end to the root server's
+    four pages, which end at the region map's base
     (`Exerciser.rootTaskUntyped_below_rootServer`), and no further untyped is
     made. -/
 theorem rpi5ExerciserMeasured_extensions :
@@ -175,6 +177,9 @@ theorem rpi5ExerciserMeasured_rootTaskUntyped_below_rootServer :
       rpi5KernelReservedEnd ∧
     (Exerciser.rootTaskUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat +
         (Exerciser.rootTaskUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionSize =
+      (Exerciser.upperUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat ∧
+    (Exerciser.upperUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat +
+        (Exerciser.upperUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionSize =
       rootServerBaseOf e ∧
     rootServerBaseOf e + rootServerReserveBytes = regionMapBaseOf e := by
   rw [rpi5ExerciserMeasured_extensions]

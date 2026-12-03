@@ -3749,7 +3749,7 @@ run_negative_check "INVARIANT" rg -n '\b(bootSafeObjectCheck_admits_rpi5BootVSpa
 run_check "INVARIANT" rg -n '^def bootVSpaceAsidsDistinct \(config : PlatformConfig\) : Bool :=' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^      if bootVSpaceAsidsDistinct config then$' SeLe4n/Platform/Boot.lean
 # BP3.2 — untyped placement is a conjunct of `wellFormed`, with its own row.
-run_check "INVARIANT" rg -n -U 'objectBudgetRespected config && declaredCoreCountInRange config &&\n    untypedPlacementRespected config && bootRootTablesPlaced config &&\n    untypedCapabilitiesUnique config && bootIssuesNoInterruptHandler config &&\n    bootCapabilitiesNameInstalledObjects config && bootCapabilitiesNameObjectsOfTheirKind config &&\n    bootNotificationBindingsReciprocal config && bootInterfacesWellFormed config &&\n    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U 'objectBudgetRespected config && declaredCoreCountInRange config &&\n    untypedPlacementRespected config && bootRootTablesPlaced config &&\n    untypedCapabilitiesUnique config && bootIssuesNoInterruptHandler config &&\n    bootCapabilitiesNameInstalledObjects config && bootCapabilitiesNameObjectsOfTheirKind config &&\n    bootNotificationBindingsReciprocal config && bootInterfacesWellFormed config &&\n    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config && objIdRangesPlaced config && bootUntypedsLabelled config$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -F '(untypedPlacementRespected config, untypedPlacementBootError)' SeLe4n/Platform/Boot.lean
 # WS-SX SX2 — every boot CNode capability's guard and its CNode's radix fit
 # the 64-bit address, a conjunct of `wellFormed` with its own row.
@@ -3765,7 +3765,8 @@ run_check "INVARIANT" rg -n '^  rootServerFor : SeLe4n\.MachineConfig → Option
 run_check "INVARIANT" rg -n '^    rootServer := PlatformBinding\.rootServerFor \(platform := platform\) config\.machineConfig$' SeLe4n/Platform/FFI.lean
 # WS-SX SX53.1 (D87): the binding's object-id ranges reach the boot
 # configuration, and the last boot stage builds the pools a retype draws from.
-run_check "INVARIANT" rg -n '^    objIdRanges := PlatformBinding\.objIdRanges \(platform := platform\) \}$' SeLe4n/Platform/FFI.lean
+run_check "INVARIANT" rg -n '^    objIdRanges := PlatformBinding\.objIdRanges \(platform := platform\)$' SeLe4n/Platform/FFI.lean
+run_check "INVARIANT" rg -n -U '^    memoryPartitions := PlatformBinding\.memoryPartitionsFor \(platform := platform\)\n      config\.machineConfig \}$' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n -U '^  state :=\n    let pools := bootIdPools config\.objIdRanges ist\.state\n    \{ linkBootSlots ist\.state \(bootLinkOrder config ist\.state\) with idPools := pools \}$' SeLe4n/Platform/Boot/CapabilityLinks.lean
 run_check "INVARIANT" rg -n '^  rootServerFor := fun _ => qemuVirtRootServerAt qemuVirtRootServerFrameSlot$' SeLe4n/Platform/QemuVirt/Contract.lean
 run_check "INVARIANT" rg -n '^    rootServerFor := fun _ => Exerciser\.rootServer qemuVirtBootRamExtensions$' SeLe4n/Platform/QemuVirt/Exerciser.lean
@@ -7302,7 +7303,16 @@ run_check "INVARIANT" rg -U -n '^variant 0x200000000 lowRamTop 0x3fc00000\n(regi
 # from the same extensions BP4.6 maps, and the coverage and installation
 # theorems exist.  The retired variant-independent object list must not return.
 run_check "INVARIANT" rg -U -n '^        \.ok \(SeLe4n\.Platform\.Boot\.PlatformConfig\.fromDeviceTree dt\n          \(initialObjectsFor \(SeLe4n\.Platform\.RPi5\.rpi5VariantFor dt\.machineConfig\)\)$' SeLe4n/Platform/FFI.lean
-run_check "INVARIANT" rg -U -n '^def rpi5RootTaskUntypeds \(v : BCM2712Config\) : List \(SeLe4n\.ObjId × UntypedObject\) :=\n  \(untypedExtentsOf \(rpi5BootRamExtensions v\)\)\.mapIdx fun i u =>$' SeLe4n/Platform/RPi5/Deployment.lean
+run_check "INVARIANT" rg -U -n '^def rpi5RootTaskUntypeds \(v : BCM2712Config\) : List \(SeLe4n\.ObjId × UntypedObject\) :=\n  \(labelledExtentsOf \(untypedExtentsOf \(rpi5BootRamExtensions v\)\)\)\.mapIdx fun i u =>$' SeLe4n/Platform/RPi5/Deployment.lean
+# WS-SX SX53.1 (D87): every deployment's boot untypeds are labelled — the two
+# boot conjuncts, RPi5's structural proof of the second, and the root task's
+# upper-domain untyped on every deployment.
+run_check "INVARIANT" rg -n '^def objIdRangesPlaced \(config : PlatformConfig\) : Bool :=$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n '^def bootUntypedsLabelled \(config : PlatformConfig\) : Bool :=$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n '^theorem rpi5BoundPlatformConfigAt_untypedsLabelled($|[ ({:\[\]])' SeLe4n/Platform/RPi5/Deployment.lean
+run_check "INVARIANT" rg -n '^def rpi5UpperUntypedId : SeLe4n\.ObjId := ⟨rpi5UpperDomainBase \+ 3⟩$' SeLe4n/Platform/RPi5/Deployment.lean
+run_check "INVARIANT" rg -n '^def qemuVirtUpperUntypedId : SeLe4n\.ObjId := ⟨qemuVirtUpperDomainBase \+ 3⟩$' SeLe4n/Platform/QemuVirt/Deployment.lean
+run_check "INVARIANT" rg -n '^def upperUntypedId : SeLe4n\.ObjId := ⟨upperDomainBase \+ 3⟩$' SeLe4n/Platform/Exerciser/Deployment.lean
 run_check "INVARIANT" rg -U -n '^def rpi5InitialObjectsFor \(v : BCM2712Config\) : List ObjectEntry :=[^\n]*(\n([ \t][^\n]*)?)*?  \(rpi5RootTaskUntypeds v\)\.map fun u => untypedEntry u\.1 u\.2$' SeLe4n/Platform/RPi5/Deployment.lean
 run_check "INVARIANT" rg -U -n '^def rpi5PlatformConfigFor \(board : SeLe4n\.MachineConfig\) : PlatformConfig :=\n  \{ initialObjects := rpi5InitialObjectsFor \(rpi5VariantFor board\)$' SeLe4n/Platform/RPi5/Deployment.lean
 run_check "INVARIANT" rg -n '^theorem rpi5RootTaskUntypeds_regions($|[ ({:\[\]])' SeLe4n/Platform/RPi5/Deployment.lean
@@ -20550,7 +20560,7 @@ run_check "INVARIANT" rg -n '^   \(bootNotificationBindingsReciprocal config, bo
 # WS-ZA ZA5.5: the boot installs the configured service interfaces (the only
 # writer of the interface registry), the binding supplies them, and the twelfth
 # conjunct refuses a duplicate or sentinel id with its own diagnostic row.
-run_check "INVARIANT" rg -n -U '^   \(bootInterfacesWellFormed config, bootInterfaceBootError\),\n   \(irqNodeIdsReserved config, irqNodeIdReservationBootError\),\n   \(bootCapabilitiesHaveCNodeGeometry config, bootCapabilityGeometryBootError\),\n   \(rootServerPlaced config, rootServerPlacementBootError\)\]$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U '^   \(bootInterfacesWellFormed config, bootInterfaceBootError\),\n   \(irqNodeIdsReserved config, irqNodeIdReservationBootError\),\n   \(bootCapabilitiesHaveCNodeGeometry config, bootCapabilityGeometryBootError\),\n   \(rootServerPlaced config, rootServerPlacementBootError\),\n   \(objIdRangesPlaced config, objIdRangePlacementBootError\),\n   \(bootUntypedsLabelled config, bootUntypedLabelBootError\)\]$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -U '^   \(bootIssuesNoInterruptHandler config, bootInterruptHandlerBootError\),\n   \(bootCapabilitiesNameInstalledObjects config, bootCapabilityDanglingBootError\),$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^def bootInterfacesWellFormed \(config : PlatformConfig\) : Bool :=' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^  let withInterfaces := foldInterfaces config\.initialInterfaces withObjects$' SeLe4n/Platform/Boot.lean
@@ -20702,7 +20712,7 @@ run_negative_check "INVARIANT" rg -n '\b(irqHandlers|irqBound|irqTable|registerI
 run_check "INVARIANT" rg -n -U '^  \(bootFromPlatformCheckedWithIdleThreadsFor cores config\)\.bind fun base =>\n    \(startInitialThreads config\.initialThreads base\)\.map fun started =>\n      linkBootCapabilities config\n        \(installRootServer config \(installIrqNodes \(irqNodeLineCount config\) started\)\)$' SeLe4n/Platform/Boot/InitialThreads.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_irqNodesFresh($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
 # The node ids are the kernel's: a wellFormed conjunct, and the budget counts them.
-run_check "INVARIANT" rg -n -U '^    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U '^    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config && objIdRangesPlaced config && bootUntypedsLabelled config$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -U '^def objectBudgetRespected \(config : PlatformConfig\) : Bool :=\n  config\.initialObjects\.length \+ 1 \+ SeLe4n\.Kernel\.Concurrency\.numCores \+\n    InterruptLineSet\.capacity \+ rootServerPages ≤ maxObjects$' SeLe4n/Platform/Boot.lean
 # No resolved capability reaches a node.
 run_check "INVARIANT" rg -n '^theorem syscallResolveCap_ok_not_irqNode($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
@@ -20856,7 +20866,7 @@ run_check "INVARIANT" rg -n '^    interruptLineCount := qemuVirtGicSpiCount \+ 3
 run_check "INVARIANT" rg -n '^      interruptLineCount := config\.interruptLineCount \} \}$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem bootAndInitialisePlatform_checked_interruptLineCount($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n '^def bootIssuesNoInterruptHandler \(' SeLe4n/Platform/Boot.lean
-run_check "INVARIANT" rg -n -U '^    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U '^    irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&\n    rootServerPlaced config && objIdRangesPlaced config && bootUntypedsLabelled config$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -F -- '++ [s!"gicIntIds {bootMapHex rpi5MachineConfig.interruptLineCount}"]' tests/
 run_check "INVARIANT" rg -n -F -- '++ [s!"gicIntIds {bootMapHex qemuVirtMachineConfig.interruptLineCount}"]' tests/
 run_check "INVARIANT" rg -n '^  SeLe4n\.Testing\.runOffBoardInterruptLineChecks$' tests/NegativeStateSuite.lean

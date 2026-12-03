@@ -1363,6 +1363,99 @@ fn lean_stats_component(core: usize, selector: u64) -> u64 {
     }
 }
 
+/// The word [`lean_retyped_object_id_word`] answers when it reads nothing:
+/// the Lean seam's `retypedObjectIdRefused`, or a core whose runtime is not
+/// ready.
+#[cfg(feature = "hw_target")]
+const RETYPED_OBJECT_ID_REFUSED: u64 = u64::MAX;
+
+/// WS-SX SX53.1 (D87): the id the kernel gave the object a retype carved
+/// into slot `offset` of the destination its caller on this core names
+/// (`untyped` the invoked capability's address, `root` the destination root's),
+/// read through the Lean seam — `retypedObjectIdExport` on the booted machine —
+/// or [`RETYPED_OBJECT_ID_REFUSED`].  The kernel draws the id itself, so the
+/// caller cannot name it; the heap exerciser logs it so the host-side gate
+/// relates each carve to the id its retire returns.  Behind the readiness gate
+/// and the kernel-entry bracket as [`lean_stats_component`] is, for the same
+/// reasons.
+///
+/// The read is the exerciser's instrumentation, not a kernel operation, so the
+/// cells it allocates and frees are added to this core's
+/// [`SEAM_READ_CELLS`] entry, read under the same mask as the call; a window
+/// that brackets several kernel operations ([`carved_cnode_retire`]) takes
+/// them out of its reading.
+#[cfg(feature = "hw_target")]
+fn lean_retyped_object_id_word(untyped: u64, root: u64, offset: u64) -> u64 {
+    let core_id = crate::per_cpu::current_core_id_from_tpidr();
+    if crate::lean_ready::lean_ready(core_id as usize) {
+        extern "C" {
+            /// # Safety
+            ///
+            /// Sound only on a core whose Lean runtime is initialised —
+            /// `lean_ready(current_core_id_from_tpidr())` must have returned
+            /// `true` on *this* PE, which the enclosing branch has just
+            /// checked.  It reads the kernel state through the Lean state
+            /// holder and commits nothing.
+            fn lean_retyped_object_id(core_id: u64, untyped: u64, root: u64, offset: u64) -> u64;
+        }
+        let saved_daif = crate::interrupts::disable_interrupts();
+        let before = seam_heap_reading(core_id as usize);
+        let word = crate::kernel_entry::with_kernel_entry(core_id as usize, || {
+            // SAFETY: `lean_retyped_object_id` is the C-callable wrapper the
+            // Lean compiler emits for `FFI.retypedObjectIdExport`: four `u64`
+            // in, a `u64` out (a `BaseIO UInt64` crosses as `uint64_t`),
+            // reading the kernel state and writing none of it; this core's
+            // Lean runtime is initialised — the `lean_ready` gate just checked
+            // — and no other core runs Lean while this one holds the
+            // kernel-entry lock.
+            unsafe { lean_retyped_object_id(core_id, untyped, root, offset) }
+        });
+        let after = seam_heap_reading(core_id as usize);
+        crate::interrupts::restore_interrupts(saved_daif);
+        // A reading the heap cannot give, or one that went back, leaves the
+        // read's cells uncounted, which the window's own reading then shows.
+        if let (Some((a0, f0)), Some((a1, f1)), Some(cells)) =
+            (before, after, SEAM_READ_CELLS.get(core_id as usize))
+        {
+            if a1 >= a0 && f1 >= f0 {
+                cells[0].fetch_add(a1 - a0, Ordering::Relaxed);
+                cells[1].fetch_add(f1 - f0, Ordering::Relaxed);
+            }
+        }
+        word
+    } else {
+        RETYPED_OBJECT_ID_REFUSED
+    }
+}
+
+/// Per core, the cells [`lean_retyped_object_id_word`]'s reads have allocated
+/// and freed: the exerciser's instrumentation, which a window bracketing
+/// kernel operations takes out of its own reading.
+#[cfg(feature = "hw_target")]
+static SEAM_READ_CELLS: [[AtomicU64; 2]; crate::lean_heap::HEAP_COUNTED_CORES] =
+    [const { [AtomicU64::new(0), AtomicU64::new(0)] }; crate::lean_heap::HEAP_COUNTED_CORES];
+
+/// This core's kernel-heap allocations and frees, or `None` when the heap
+/// cannot answer.
+#[cfg(feature = "hw_target")]
+fn seam_heap_reading(core: usize) -> Option<(u64, u64)> {
+    let allocated = crate::lean_heap::kernel_allocation_totals_on(core).ok()?.0;
+    let freed = crate::lean_heap::kernel_frees_on(core).ok()?;
+    Some((allocated, freed))
+}
+
+/// This core's [`SEAM_READ_CELLS`] entry: the seam reads' allocations and
+/// frees so far.
+#[cfg(feature = "hw_target")]
+fn seam_read_cells(core: usize) -> (u64, u64) {
+    SEAM_READ_CELLS.get(core).map_or((0, 0), |cells| {
+        (
+            cells[0].load(Ordering::Relaxed),
+            cells[1].load(Ordering::Relaxed),
+        )
+    })
+}
+
 /// WS-BP BP8.5: read every core's counters through the Lean seam on the booted
 /// machine and hold them to what the counters were declared for.  `Some(pass)`
 /// on an image that links the kernel.
@@ -2255,6 +2348,12 @@ const REPLY_CAP_SLOT: u64 = 9;
 const VSPACE_SLOT: u64 = 3;
 #[cfg(feature = "hw_target")]
 const UNTYPED_SLOT: u64 = 5;
+/// The root task's untrusted-domain untyped (`Exerciser.upperUntypedSlot`):
+/// the root CNode's top slot, past the retype windows' (37 to 62).  Its id and
+/// its memory are the upper domain's, so a retype from it draws an upper-domain
+/// id (WS-SX SX53.1, D87).
+#[cfg(feature = "hw_target")]
+const UPPER_UNTYPED_SLOT: u64 = 63;
 /// Free slots the invocation scenarios fill and empty again.
 #[cfg(feature = "hw_target")]
 const COPY_SLOT: u64 = 10;
@@ -2376,6 +2475,8 @@ const ENDPOINT_RIGHTS: u64 = 0xf;
 const VSPACE_CAP: u64 = cap_address(VSPACE_SLOT);
 #[cfg(feature = "hw_target")]
 const UNTYPED_CAP: u64 = cap_address(UNTYPED_SLOT);
+#[cfg(feature = "hw_target")]
+const UPPER_UNTYPED_CAP: u64 = cap_address(UPPER_UNTYPED_SLOT);
 #[cfg(feature = "hw_target")]
 const FRAME_CAP: u64 = cap_address(FRAME_SLOT);
 /// The mint slot's capability, where the thread-finalising scenarios carve a
@@ -17594,23 +17695,23 @@ const CARVED_CNODE_WINDOW: usize = 5;
 /// one by one, and across the carve, the fill, the copy out, the slot's
 /// delete and the carved capability's delete this core's allocations and
 /// frees, read under one mask so no tick's cells are
-/// charged to it.  Printed as `owned-cnode-retire: … allocated A freed F`;
-/// the host-side gate holds `A` and `F` each to the CNode's carve pin.
+/// charged to it.  The carve's id read ([`lean_retyped_object_id_word`]) is
+/// the exerciser's own, so its cells, which it allocates and frees in one
+/// read, are taken out; a read whose allocations and frees differ fails the
+/// window.  Printed as `owned-cnode-retire: … allocated A freed F`; the
+/// host-side gate holds `A` and `F` each to the CNode's carve pin.
 #[cfg(feature = "hw_target")]
 fn carved_cnode_retire(which: &str) -> Option<bool> {
     let core = crate::per_cpu::current_core_id_from_tpidr() as usize;
-    let read = || {
-        let allocated = crate::lean_heap::kernel_allocation_totals_on(core).ok()?.0;
-        let freed = crate::lean_heap::kernel_frees_on(core).ok()?;
-        Some((allocated, freed))
-    };
     let saved = crate::interrupts::disable_interrupts();
-    let before = read();
+    let seam_before = seam_read_cells(core);
+    let before = seam_heap_reading(core);
     let (window, rest) = CARVED_CNODE_RETIRE.split_at(CARVED_CNODE_WINDOW);
     let mut ok = window
         .iter()
         .all(|step| heap_allocations_round_trip(step, which) == Some(true));
-    let after = read();
+    let after = seam_heap_reading(core);
+    let seam_after = seam_read_cells(core);
     if ok {
         ok = rest
             .iter()
@@ -17626,7 +17727,17 @@ fn carved_cnode_retire(which: &str) -> Option<bool> {
         );
         return Some(false);
     };
-    if a1 < a0 || f1 < f0 {
+    let (seam_allocated, seam_freed) = (
+        seam_after.0.wrapping_sub(seam_before.0),
+        seam_after.1.wrapping_sub(seam_before.1),
+    );
+    if seam_allocated != seam_freed {
+        crate::kprintln!(
+            "[smp-test] FAIL: heap-allocations-per-syscall: owned-cnode-retire: the carve's id read allocated {seam_allocated} and freed {seam_freed}"
+        );
+        return Some(false);
+    }
+    if a1 < a0 || f1 < f0 || a1 - a0 < seam_allocated || f1 - f0 < seam_freed {
         crate::kprintln!(
             "[smp-test] FAIL: heap-allocations-per-syscall: owned-cnode-retire: a counter went back"
         );
@@ -17634,8 +17745,8 @@ fn carved_cnode_retire(which: &str) -> Option<bool> {
     }
     crate::kprintln!(
         "[smp-test] heap-allocations-per-syscall: owned-cnode-retire: core {core}{which}: allocated {} freed {}",
-        a1 - a0,
-        f1 - f0
+        a1 - a0 - seam_allocated,
+        f1 - f0 - seam_freed
     );
     Some(true)
 }
@@ -18462,12 +18573,9 @@ const STASHED_REPLY_SCENARIO: [RoundTrip; 6] = [
 /// image's labeling (`SeLe4n.Platform.Exerciser.deploymentLabeling`): its boot domain is
 /// the top of the lattice and its downgrade is from there to the upper
 /// domain.  A notification is carved (unmeasured, into the frame slot) from the
-/// root task's untyped, its id drawn from that untyped's range; that it lands
-/// in the upper domain needs an untyped in the upper range, which the
-/// exerciser deployment does not yet give the root task (see
-/// `docs/REGISTERED_DEBT.md`, "An upper-domain untyped for the exerciser").
-/// Then, as
-/// whichever thread is current:
+/// root task's untrusted-domain untyped ([`UPPER_UNTYPED_CAP`]), its id drawn
+/// from that untyped's range, so the notification is in the upper domain.
+/// Then, as whichever thread is current:
 /// - the notification declassified (one audit record, and the caller tagged
 ///   with its timestamp);
 /// - a declassified signal on it (one more record: no thread waits, so the
@@ -19160,7 +19268,7 @@ const AUDIT_SCENARIO: [RoundTrip; 33] = [
 #[cfg(feature = "hw_target")]
 const UPPER_NOTIFICATION_CARVE: RoundTrip = retype(
     "untyped-retype-upper-notification",
-    UNTYPED_CAP,
+    UPPER_UNTYPED_CAP,
     [NOTIFICATION_TYPE, CNODE_CAP, FRAME_SLOT],
     ROOT_IPC_BUFFER,
 );
@@ -19330,7 +19438,7 @@ const UPPER_THREAD_CAP: u64 = cap_address(UPPER_THREAD_SLOT);
 #[cfg(feature = "hw_target")]
 const UPPER_THREAD_CARVE: RoundTrip = retype(
     "untyped-retype-upper-thread",
-    UNTYPED_CAP,
+    UPPER_UNTYPED_CAP,
     [TCB_TYPE, CNODE_CAP, UPPER_THREAD_SLOT],
     ROOT_IPC_BUFFER,
 );
@@ -19425,8 +19533,8 @@ const BOUND_SIGNAL_TEARDOWN: [RoundTrip; 6] = [
 ///   declassified signal's delivery can never reach a thread of another
 ///   label.
 /// - the image's scheduling context bound to the upper notification, and to a
-///   thread carved for the upper domain (see the upper-domain untyped row in
-///   `docs/REGISTERED_DEBT.md`), each refused `flowDenied` before any write
+///   thread carved from the untrusted-domain untyped, at an upper id, each
+///   refused `flowDenied` before any write
 ///   (WS-SX SX9.3): a context binds only to a holder of its own label.
 ///
 /// The three deliveries and the three refusals are measured; the setup, the
@@ -23242,13 +23350,14 @@ fn reply_recv_receive_cap_after_reply() -> bool {
             return false;
         }
     }
-    // The flow gate: an endpoint carved in the upper domain, so the receive's
-    // flow from it to the boot-domain partner is refused.  The reply answers
-    // the root task first; the refused receive delivers no fault, and the
-    // root task, answered, deletes the endpoint.
+    // The flow gate: an endpoint carved from the untrusted-domain untyped, so
+    // in the upper domain, and the receive's flow from it to the boot-domain
+    // partner is refused.  The reply answers the root task first; the refused
+    // receive delivers no fault, and the root task, answered, deletes the
+    // endpoint.
     let carve_upper = retype(
         "untyped-retype-reply-recv-after-reply-upper-endpoint",
-        UNTYPED_CAP,
+        UPPER_UNTYPED_CAP,
         [ENDPOINT_TYPE, CNODE_CAP, RECEIVE_NO_RIGHT_SLOT],
         FRAME_VADDR,
     );
@@ -26655,15 +26764,25 @@ fn heap_allocations_round_trip_at(
             // and size bits as the type and size words gave them, and their
             // count (the second overflow word): the host-side gate holds the
             // reading to that many of the object's own cells.  It names the
-            // first object's id (the third overflow word) and the slot its
-            // capability went to (the root, extra capability 0, and the
+            // first object's id — the one the kernel drew, read back through
+            // the capability now in the window's first slot
+            // ([`lean_retyped_object_id_word`], WS-SX SX53.1) — and the slot
+            // its capability went to (the root, extra capability 0, and the
             // window's offset, the first overflow word), and a delete that
             // succeeded names the slot it emptied, so the gate can relate each
-            // carved kind to the delete of its capability (WS-UC UC1).
-            if let (UNTYPED_RETYPE, Some((_, [offset, count, child])), Some((_, [root, _, _], _))) =
+            // carved kind to the delete of its capability and the id its
+            // retire returned (WS-UC UC1).
+            if let (UNTYPED_RETYPE, Some((_, [offset, count, _])), Some((_, [root, _, _], _))) =
                 (trip.syscall, trip.overflow, trip.caps_or_badges)
             {
                 if regs[1] >> 12 < crate::svc_dispatch::ERROR_LABEL_BASE {
+                    let child = lean_retyped_object_id_word(trip.cptr, root, offset);
+                    if child == RETYPED_OBJECT_ID_REFUSED {
+                        crate::kprintln!(
+                            "[smp-test] FAIL: heap-allocations-per-syscall: {name}: the carved object's id could not be read"
+                        );
+                        return Some(false);
+                    }
                     crate::kprintln!(
                         "[smp-test] heap-allocations-per-syscall: {name}: core {core}{which}: carved {}/{} x{} at {} into {:#x}/{}",
                         carved_kind(trip.msg[0]),

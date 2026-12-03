@@ -228,6 +228,11 @@ instance rpi5PlatformBinding : SeLe4n.Platform.PlatformBinding RPi5Platform wher
   -- the variant the account selects.
   rootServerFor := fun board => rpi5RootServerAt (rpi5VariantFor board)
   objIdRanges := confinedObjIdRanges rpi5LowerWitnessIndex rpi5UpperDomainBase
+  -- WS-SX SX53.1 (D87): each label's memory, cut from the RAM the boot maps
+  -- for the variant the account selects (`confinedMemoryPartitions`).
+  memoryPartitionsFor := fun board =>
+    SeLe4n.Platform.confinedMemoryPartitions
+      (SeLe4n.Platform.untypedExtentsOf (rpi5BootRamExtensions (rpi5VariantFor board)))
   bootCoreId := ⟨0, by decide⟩
   sharingDomain := .inner
   -- WS-RR RR5.1: the production labeling — two mutually isolated domains

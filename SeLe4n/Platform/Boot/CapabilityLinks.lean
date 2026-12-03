@@ -450,16 +450,47 @@ theorem bootFreeIdsInto_eq (st : SystemState) (base : Nat) :
     by_cases h : bootIdTaken st (SeLe4n.ObjId.ofNat (base + i)) <;>
       simp [h, ObjIdPool.rangeFreeIds, List.range_succ]
 
+/-- The bytes of `[base + i, base + i + n)` pushed onto `acc`, in order: `1`
+for an id the boot leaves free, `0` for one it takes (`bootIdTaken`) —
+`ObjIdPool.rangeMember` over `bootIdTaken` (`bootMemberInto_eq`), built by a
+loop that captures `st` in no closure. -/
+def bootMemberInto (st : SystemState) (base : Nat) : Nat → Nat → ByteArray → ByteArray
+  | 0, _, acc => acc
+  | n + 1, i, acc =>
+    bootMemberInto st base n (i + 1)
+      (acc.push (if bootIdTaken st (SeLe4n.ObjId.ofNat (base + i)) then 0 else 1))
+
+theorem bootMemberInto_eq (st : SystemState) (base : Nat) :
+    ∀ (n i : Nat) (acc : ByteArray),
+      (bootMemberInto st base n i acc).data = acc.data ++
+        ((List.range' i n).map fun j =>
+          if bootIdTaken st (SeLe4n.ObjId.ofNat (base + j)) then (0 : UInt8) else 1).toArray
+  | 0, _, acc => by simp [bootMemberInto]
+  | n + 1, i, acc => by
+    rw [bootMemberInto, bootMemberInto_eq st base n (i + 1), ByteArray.data_push,
+      List.range'_succ]
+    simp
+
 /-- **The boot's pool of the range `r`**: its free ids those no boot object or
-reserved id takes (`bootIdTaken`), the lowest on top. -/
-def bootIdPool (st : SystemState) (r : Nat × Nat) : ObjIdPool where
-  base := r.1
-  size := r.2
-  free := bootFreeIdsInto st r.1 r.2 #[]
-  inRange x hx := ObjIdPool.rangeFreeIds_inRange (present := bootIdTaken st)
-    (by simpa [bootFreeIdsInto_eq] using hx)
-  nodup := by
-    simpa [bootFreeIdsInto_eq] using ObjIdPool.rangeFreeIds_nodup r.1 r.2 (bootIdTaken st)
+reserved id takes (`bootIdTaken`), the lowest on top, and a byte per id of the
+range, each built by a loop into storage the size of the range, so every id
+the range holds can later be returned to the stack in place
+(`ObjIdPool.push`). -/
+def bootIdPool (st : SystemState) (r : Nat × Nat) : ObjIdPool :=
+  ObjIdPool.ofRangeWith r.1 r.2 (bootIdTaken st)
+    (bootFreeIdsInto st r.1 r.2 (Array.mkEmpty r.2))
+    (bootMemberInto st r.1 r.2 0 (ByteArray.emptyWithCapacity r.2))
+    (by rw [bootFreeIdsInto_eq, Array.mkEmpty_eq]; simp)
+    (by
+      cases hM : bootMemberInto st r.1 r.2 0 (ByteArray.emptyWithCapacity r.2) with
+      | mk d =>
+        have h := bootMemberInto_eq st r.1 r.2 0 (ByteArray.emptyWithCapacity r.2)
+        rw [hM] at h
+        simp only [ObjIdPool.rangeMember, List.range_eq_range']
+        congr 1
+        rw [show d = (ByteArray.mk d).data from rfl, h]
+        show #[] ++ _ = _
+        exact Array.empty_append)
 
 /-- The pools of `ranges` pushed onto `acc`, in order. -/
 def bootIdPoolsInto (st : SystemState) : List (Nat × Nat) → Array ObjIdPool → Array ObjIdPool
