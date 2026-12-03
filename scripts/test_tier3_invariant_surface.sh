@@ -10335,7 +10335,7 @@ run_check "INVARIANT" rg -n -U '^def SystemState\.idPoolsFresh \(st : SystemStat
 run_check "INVARIANT" rg -n -U '^theorem storeObject_preserves_bookkeepingAgrees\n[^\n]*\n[^\n]*\n[^\n]*\n[^\n]*\n    \(hSome : \(st\.objects\[id\]\?\)\.isSome\)' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^theorem retypeFromUntyped_capacity_gated($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_objectIndex_length_le($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
-run_check "INVARIANT" rg -n 'hRefill, hYield, ⟨ist\.hLifecycleConsistent, hCount⟩, hNtfnLinks⟩' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n 'hRefill, hYield, ⟨⟨ist\.hLifecycleConsistent, hCount⟩, hFresh, hPlaced⟩, hNtfnLinks⟩' SeLe4n/Platform/Boot.lean
 run_negative_check "INVARIANT" rg -n -U 'theorem proofLayerInvariantBundle\.objects_noResizeDue[^\n]*\n[^\n]*hS' SeLe4n/Kernel/Architecture/Invariant.lean
 # WS-UC UC3: the boot's object and ASID tables are boot-sized, built where the
 # boot calls for them and never as a module constant: the boot builder's empty
