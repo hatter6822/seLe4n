@@ -797,10 +797,11 @@ theorem stepCovers_of_freshSlot (e : CoreId) {pre post : SystemState} {X : SeLe4
 /-- The carve writes objects, the CDT and frame memory, no residency record. -/
 theorem untypedRetypeObject_residentCode {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     {req : CarveRequest} {st st' : SystemState} (hInv : st.objects.invExt)
+    (hIdFresh : carveIdFresh st src childId)
     (h : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     st'.machine.residentCode = st.machine.residentCode := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hInv h
+    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hIdFresh h
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hStUt, hStCh, _, hStIdx⟩ :=
     untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
   rw [SystemState.cdtAddChild_machine, cspaceInsertSlot_preserves_machine _ _ _ _ hIns,
@@ -816,10 +817,11 @@ theorem CarveRequest.scrub_coreRegs (st : SystemState) (ut : UntypedObject) (idx
 /-- ...and the carve writes no core's bank. -/
 theorem untypedRetypeObject_coreRegs {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     {req : CarveRequest} {st st' : SystemState} (hInv : st.objects.invExt)
+    (hIdFresh : carveIdFresh st src childId)
     (h : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     st'.machine.coreRegs = st.machine.coreRegs := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hInv h
+    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hIdFresh h
   obtain ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, hStUt, hStCh, _, hStIdx⟩ :=
     untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
   rw [SystemState.cdtAddChild_machine, cspaceInsertSlot_preserves_machine _ _ _ _ hIns,
@@ -840,22 +842,24 @@ theorem untypedRetypeObject_stepCovers (e : CoreId) {src dst : CSpaceAddr}
     {childId : SeLe4n.ObjId} {req : CarveRequest} {st st' : SystemState}
     (hInv : st.objects.invExt) (hBi : boundSchedContextsPresent st)
     (hPlaced : placedThreadsHaveTcbs st)
+    (hIdFresh : carveIdFresh st src childId)
     (h : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     stepCovers e st st' ∧ st'.objects.invExt := by
   obtain ⟨hFrame, hAbs, hUnq, hSched, hInv'⟩ :=
-    untypedRetypeObject_keyFrameOffChild src dst childId req st st' hInv h
+    untypedRetypeObject_keyFrameOffChild src dst childId req st st' hInv hIdFresh h
   exact ⟨stepCovers_of_freshSlot e hFrame hAbs hUnq hSched hBi hPlaced
-    (untypedRetypeObject_residentCode hInv h) (untypedRetypeObject_coreRegs hInv h), hInv'⟩
+    (untypedRetypeObject_residentCode hInv hIdFresh h) (untypedRetypeObject_coreRegs hInv hIdFresh h), hInv'⟩
 
 /-- A carve keeps every placed thread's TCB: it moves no scheduler state, and
 every slot but the fresh child's keeps its key inputs. -/
 theorem untypedRetypeObject_preserves_placedThreadsHaveTcbs {src dst : CSpaceAddr}
     {childId : SeLe4n.ObjId} {req : CarveRequest} {st st' : SystemState}
     (hInv : st.objects.invExt) (hP : placedThreadsHaveTcbs st)
+    (hIdFresh : carveIdFresh st src childId)
     (h : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     placedThreadsHaveTcbs st' := by
   obtain ⟨hFrame, hAbs, -, hSched, -⟩ :=
-    untypedRetypeObject_keyFrameOffChild src dst childId req st st' hInv h
+    untypedRetypeObject_keyFrameOffChild src dst childId req st st' hInv hIdFresh h
   intro c t ht
   rw [hSched] at ht
   have hT := hP c t ht
@@ -874,20 +878,21 @@ thread's binding, and whether a slot holds a scheduling context. -/
 theorem untypedRetypeObject_preserves_boundSchedContextsPresent {src dst : CSpaceAddr}
     {childId : SeLe4n.ObjId} {req : CarveRequest} {st st' : SystemState}
     (hInv : st.objects.invExt) (hP : boundSchedContextsPresent st)
+    (hIdFresh : carveIdFresh st src childId)
     (h : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     boundSchedContextsPresent st' := by
   obtain ⟨hFrame, hAbs, -, -, -⟩ :=
-    untypedRetypeObject_keyFrameOffChild src dst childId req st st' hInv h
+    untypedRetypeObject_keyFrameOffChild src dst childId req st st' hInv hIdFresh h
   intro t tcb scId hT hB
   by_cases hC : t.toObjId = childId
   · exfalso
     obtain ⟨_, _, _, _, _, _, _, _, hWL, _⟩ :=
-      untypedRetypeObject_ok_carved src dst childId req st st' hInv h
+      untypedRetypeObject_ok_carved src dst childId req st st' hInv hIdFresh h
     rw [← hC, hT] at hWL
     cases req with
     | tcb dom core =>
       obtain ⟨tcb', hT', -, -, -, -, -, -, -, -, hUnb, -⟩ :=
-        untypedRetypeObject_ok_tcb src dst childId dom core st st' hInv h
+        untypedRetypeObject_ok_tcb src dst childId dom core st st' hInv hIdFresh h
       rw [← hC, hT] at hT'
       cases hT'
       rw [hUnb] at hB; cases hB
@@ -925,21 +930,23 @@ theorem untypedRetypeFromCap_stepCovers (e : CoreId) {tid : SeLe4n.ThreadId}
     {st st' : SystemState}
     (hInv : st.objects.invExt) (hBi : schedContextBindingBidirectional st)
     (hPlaced : placedThreadsHaveTcbs st)
+    (hReady : st.retypeReady)
     (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     stepCovers e st st' ∧ st'.objects.invExt := by
-  have hChain := untypedRetypeFromCap_chain h
+  have hChain := untypedRetypeFromCap_chain hReady h
   have hKeep : ∀ {src dst : CSpaceAddr} {childId : SeLe4n.ObjId} {req : CarveRequest}
       {s s1 : SystemState},
       (s.objects.invExt ∧ boundSchedContextsPresent s ∧ placedThreadsHaveTcbs s) →
+      carveIdFresh s src childId →
       untypedRetypeObject src childId dst req s = .ok ((), s1) →
       (s1.objects.invExt ∧ boundSchedContextsPresent s1 ∧ placedThreadsHaveTcbs s1) :=
-    fun hP hC => ⟨untypedRetypeObject_preserves_objects_invExt hP.1 hC,
-      untypedRetypeObject_preserves_boundSchedContextsPresent hP.1 hP.2.1 hC,
-      untypedRetypeObject_preserves_placedThreadsHaveTcbs hP.1 hP.2.2 hC⟩
+    fun hP hF hC => ⟨untypedRetypeObject_preserves_objects_invExt hP.1 hF hC,
+      untypedRetypeObject_preserves_boundSchedContextsPresent hP.1 hP.2.1 hF hC,
+      untypedRetypeObject_preserves_placedThreadsHaveTcbs hP.1 hP.2.2 hF hC⟩
   have hP0 : st.objects.invExt ∧ boundSchedContextsPresent st ∧ placedThreadsHaveTcbs st :=
     ⟨hInv, hBi.boundSchedContextsPresent, hPlaced⟩
   exact ⟨hChain.rel (stepCovers_refl e) stepCovers_trans hKeep
-      (fun hP hC => (untypedRetypeObject_stepCovers e hP.1 hP.2.1 hP.2.2 hC).1)
+      (fun hP hF hC => (untypedRetypeObject_stepCovers e hP.1 hP.2.1 hP.2.2 hF hC).1)
       (fun {s} _ _ => { stepCovers_refl e s with }) hP0,
     (hChain.preserves hKeep (fun _ hP => hP) hP0).1⟩
 
@@ -1530,7 +1537,7 @@ the dispatch's invariant payoff consumes. -/
 theorem dispatchCapabilityOnly_stepCovers {decoded : SyscallDecodeResult} {cap : Capability}
     {tid : SeLe4n.ThreadId} {ec : CoreId} {k : Kernel Unit} {st st' : SystemState}
     (hInv : st.objects.invExt) (hB : finalisingDeleteBundle st)
-    (hPlaced : placedThreadsHaveTcbs st)
+    (hPlaced : placedThreadsHaveTcbs st) (hReady : st.retypeReady)
     (hK : dispatchCapabilityOnly decoded cap tid ec = some k)
     (h : k st = .ok ((), st')) : stepCovers ec st st' ∧ st'.objects.invExt := by
   have hBi := hB.bidirectional
@@ -1592,7 +1599,7 @@ theorem dispatchCapabilityOnly_stepCovers {decoded : SyscallDecodeResult} {cap :
         | exact setIPCBufferOp_stepCovers _ _ hB.1.2.1 hB.1.1 hB.2 hU
         | exact copyThreadSpacesZombie_stepCovers _ _ _ _ _ _ _ _ _ hB hU)
   all_goals
-    exact untypedRetypeFromCap_stepCovers ec hInv hBi hPlaced h
+    exact untypedRetypeFromCap_stepCovers ec hInv hBi hPlaced hReady h
 
 /-! ### The checked dispatcher -/
 
@@ -2027,14 +2034,14 @@ theorem dispatchWithCapChecked_stepCovers (e : CoreId) {ctx : LabelingContext}
     {decoded : SyscallDecodeResult} {tid : SeLe4n.ThreadId}
     {gate : SyscallGate} {cap : Capability} {st st' : SystemState} (hInv : st.objects.invExt)
     (hB : finalisingDeleteBundle st)
-    (hPlaced : placedThreadsHaveTcbs st)
+    (hPlaced : placedThreadsHaveTcbs st) (hReady : st.retypeReady)
     (h : dispatchWithCapChecked ctx decoded tid e gate cap st = .ok ((), st')) :
     stepCovers e st st' ∧ st'.objects.invExt := by
   unfold dispatchWithCapChecked at h
   cases hC : dispatchCapabilityOnly decoded cap tid e with
   | some k =>
     rw [hC] at h
-    exact dispatchCapabilityOnly_stepCovers hInv hB hPlaced hC (dispatchCapabilityOnlyChecked_ok hC h)
+    exact dispatchCapabilityOnly_stepCovers hInv hB hPlaced hReady hC (dispatchCapabilityOnlyChecked_ok hC h)
   | none =>
   rw [hC] at h
   dsimp only at h
@@ -2223,7 +2230,7 @@ theorem dispatchSyscallChecked_stepCovers {ctx : LabelingContext}
     {decoded : SyscallDecodeResult} {tid : SeLe4n.ThreadId} {e : CoreId}
     {st st' : SystemState} (hInv : st.objects.invExt)
     (hB : finalisingDeleteBundle st)
-    (hPlaced : placedThreadsHaveTcbs st)
+    (hPlaced : placedThreadsHaveTcbs st) (hReady : st.retypeReady)
     (hAwayCur : ∀ t, st.scheduler.currentOnCore e = some t → ∀ c, st.queuedOn c t = false)
     (h : dispatchSyscallChecked ctx decoded tid e st = .ok ((), st')) :
     stepCovers e st st' ∧ st'.objects.invExt := by
@@ -2250,7 +2257,7 @@ theorem dispatchSyscallChecked_stepCovers {ctx : LabelingContext}
         (checkedArmTaint_scheduler _)),
       checkedArmTaint_invExt hP.2⟩
   obtain ⟨-, cap, -, -, -, hD⟩ := dispatchSyscallArmChecked_ok hD
-  exact dispatchWithCapChecked_stepCovers e hInv hB hPlaced hD
+  exact dispatchWithCapChecked_stepCovers e hInv hB hPlaced hReady hD
 
 /-- **The checked syscall entry covers** on the executing core: the register
 read and the decode read, and the IPC-buffer fill writes one core's TLB. -/
@@ -2258,6 +2265,7 @@ theorem syscallEntryChecked_stepCovers {ctx : LabelingContext}
     {layout : SeLe4n.SyscallRegisterLayout} {e : CoreId} {regCount : Nat}
     {st st' : SystemState} (hInv : st.objects.invExt)
     (hB : finalisingDeleteBundle st) (hPlaced : placedThreadsHaveTcbs st)
+    (hReady : st.retypeReady)
     (hAwayCur : ∀ t, st.scheduler.currentOnCore e = some t → ∀ c, st.queuedOn c t = false)
     (h : syscallEntryChecked ctx layout e regCount st = .ok ((), st')) :
     stepCovers e st st' ∧ st'.objects.invExt := by
@@ -2274,7 +2282,7 @@ theorem syscallEntryChecked_stepCovers {ctx : LabelingContext}
   · cases h
   rename_i decoded hDec
   have hD := dispatchSyscallChecked_stepCovers (st := st) hInv
-    (finalisingDeleteBundle.of_objects_scheduler_eq (s := st) rfl rfl hB) hPlaced
+    (finalisingDeleteBundle.of_objects_scheduler_eq (s := st) rfl rfl hB) hPlaced hReady
     (fun t ht c => hAwayCur t ht c)
     h
   exact ⟨⟨hD.1.1, hD.1.2, hD.1.3, hD.1.4, hD.1.5, hD.1.6⟩, hD.2⟩

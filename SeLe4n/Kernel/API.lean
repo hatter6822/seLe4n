@@ -4108,19 +4108,22 @@ theorem untypedRetypeFromCap_ok (tid : SeLe4n.ThreadId) (ec : Concurrency.CoreId
         simp only at h
         exact ⟨args, rootAddr, req, src, dst, rfl, rfl, hQ, hR, h⟩
 
-/-- **A successful `.untypedRetype` is a chain of successful carves and a draw
-of their ids** (`untypedRetypeWindow_ok`): every invariant a single carve and
+/-- **A successful `.untypedRetype` is a chain of successful carves, each at a
+fresh id, and a draw of their ids** (`untypedRetypeWindow_ok`), on a store
+`retypeReady` holds of (WS-SX SX53.1 part 5): every invariant a single carve and
 the draw keep, the arm keeps (`RetypeWindowSteps.preserves`,
 `RetypeWindowSteps.rel`). -/
 theorem untypedRetypeFromCap_chain {tid : SeLe4n.ThreadId} {ec : Concurrency.CoreId}
     {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError UntypedRetypeArgs} {st st' : SystemState}
+    (hReady : st.retypeReady)
     (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     RetypeWindowSteps st st' := by
   obtain ⟨_, _, _, _, _, _, _, _, _, hW⟩ :=
     untypedRetypeFromCap_ok tid ec srcAddr root? args? st st' h
-  rw [(untypedRetypeWindow_ok hW).2]
-  exact untypedRetypeWindowResult_steps _ _ _ _ _
+  obtain ⟨hRef, hEq⟩ := untypedRetypeWindow_ok hW
+  rw [hEq]
+  exact untypedRetypeWindowResult_steps hReady hRef
 
 /-- **WS-ZA ZA5.4 part 17: the `.untypedRetype` arm preserves the capability
 bundle** — every carve of the window keeps every conjunct
@@ -4129,10 +4132,11 @@ theorem untypedRetypeFromCap_preserves_capabilityInvariantBundle (tid : SeLe4n.T
     (ec : Concurrency.CoreId) (srcAddr : SeLe4n.CPtr) (root? : Option SeLe4n.CPtr)
     (args? : Except KernelError UntypedRetypeArgs) (st st' : SystemState)
     (hInv : capabilityInvariantBundle st)
+    (hReady : st.retypeReady)
     (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     capabilityInvariantBundle st' :=
-  (untypedRetypeFromCap_chain h).preserves
-    (fun hP hC => untypedRetypeObject_preserves_capabilityInvariantBundle _ _ _ _ _ _ hP hC)
+  (untypedRetypeFromCap_chain hReady h).preserves
+    (fun hP hF hC => untypedRetypeObject_preserves_capabilityInvariantBundle _ _ _ _ _ _ hP hF hC)
     (fun _ hP => hP) hInv
 
 /-- **WS-BP BP7.1 (the authority fact)**: a frame the resolver answers is one the
@@ -5470,8 +5474,9 @@ structure capabilityDispatchQuiescence (decoded : SyscallDecodeResult)
 /-- WS-RR RR3.23 (**the capability-only dispatch payoff**): every syscall
 `dispatchCapabilityOnly` routes preserves `ipcInvariantFull`, over the
 RR3.15–RR3.21 per-arm bundles.  The hypotheses are the object-store invariant,
-the bundle itself, and the pre-state quiescence pack — nothing is bound on the
-post-state. -/
+the bundle itself, the pre-state quiescence pack, and the state a retype reads
+its carves' freshness from (`retypeReady`, WS-SX SX53.1 part 5) — nothing is
+bound on the post-state. -/
 theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
     (decoded : SyscallDecodeResult) (cap : Capability) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
     (k : Kernel Unit) (st st' : SystemState)
@@ -5480,6 +5485,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
     (hInv : ipcInvariantFull st)
     (hPack : capabilityDispatchQuiescence decoded cap st)
     (hR : st.runQueueRefined)
+    (hReady : st.retypeReady)
     (hStep : k st = .ok ((), st')) :
     ipcInvariantFull st' := by
   unfold dispatchCapabilityOnly at hArm
@@ -5525,10 +5531,10 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
   case untypedRetype =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object _ =>
-      exact ((untypedRetypeFromCap_chain hStep).preserves
+      exact ((untypedRetypeFromCap_chain hReady hStep).preserves
         (P := fun s => s.objects.invExt ∧ ipcInvariantFull s)
-        (fun hP hC => ⟨untypedRetypeObject_preserves_objects_invExt hP.1 hC,
-          untypedRetypeObject_preserves_ipcInvariantFull _ _ _ _ _ _ hP.1 hP.2 hC⟩)
+        (fun hP hF hC => ⟨untypedRetypeObject_preserves_objects_invExt hP.1 hF hC,
+          untypedRetypeObject_preserves_ipcInvariantFull _ _ _ _ _ _ hP.1 hP.2 hF hC⟩)
         (fun {s} _ hP => ⟨hP.1, ipcInvariantFull_of_objects_eq (st := s) rfl hP.2⟩)
         ⟨hObjInv, hInv⟩).2
     all_goals try cases hStep

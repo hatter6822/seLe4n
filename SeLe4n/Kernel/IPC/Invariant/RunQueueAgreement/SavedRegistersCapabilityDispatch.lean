@@ -1702,7 +1702,7 @@ theorem dispatchCapabilityOnly_savedRegsKeptOffCore {decoded : SyscallDecodeResu
     | exact cspaceDeleteSlotZombie_savedRegsKeptOffCore B hB h
     | exact cspaceRevokeCdtFinalising_savedRegsKeptOffCore B hB h
     | exact hF (mintReplyCapWithCdt_savedRegsKept hInv h)
-    | exact hF (untypedRetypeFromCap_savedRegsKept hInv h)
+    | exact hF (untypedRetypeFromCap_savedRegsKept hInv P.ready h)
     | exact hF (vspaceMapOrRemapFromFrameCap_savedRegsKept hInv h)
     | exact hF (vspaceUnmapFrameCap_savedRegsKept hInv h)
     | exact hF (vspaceUnifyInstructionPage_savedRegsKept h)

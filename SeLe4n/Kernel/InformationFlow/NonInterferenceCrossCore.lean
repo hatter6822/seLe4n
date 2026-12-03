@@ -455,16 +455,17 @@ theorem untypedRetypeFromCap_crossCoreNonInterference
     (executingCore : CoreId) (srcAddr : SeLe4n.CPtr) (root? : Option SeLe4n.CPtr)
     (args? : Except KernelError Architecture.SyscallArgDecode.UntypedRetypeArgs)
     (st st' : SystemState) (c : CoreId) (hInv : st.objects.invExt)
+    (hReady : st.retypeReady)
     (hStep : untypedRetypeFromCap tid executingCore srcAddr root? args? st = .ok ((), st'))
     (hShared : sharedViewUnchanged ctx observer st st') :
     projectStateOnCore ctx observer st' c = projectStateOnCore ctx observer st c := by
   have hConf : observableSlotsConfinedToCores st st' [] :=
-    (untypedRetypeFromCap_chain hStep).rel (P := fun s => s.objects.invExt)
+    (untypedRetypeFromCap_chain hReady hStep).rel (P := fun s => s.objects.invExt)
       (R := fun a b => observableSlotsConfinedToCores a b [])
       (fun s => observableSlotsConfinedToCores_refl s [])
       (fun h1 h2 => observableSlotsConfinedToCores.append h1 h2)
-      (fun hP hC => untypedRetypeObject_preserves_objects_invExt hP hC)
-      (fun hP hC => untypedRetypeObject_confinedToCores _ _ _ _ _ _ hP hC)
+      (fun hP hF hC => untypedRetypeObject_preserves_objects_invExt hP hF hC)
+      (fun hP hF hC => untypedRetypeObject_confinedToCores _ _ _ _ _ _ hP hF hC)
       (fun {s} _ _ => { observableSlotsConfinedToCores_refl s [] with }) hInv
   exact crossCoreNonInterference_ofCores ctx observer (by simp) hConf hShared
 

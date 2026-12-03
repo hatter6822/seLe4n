@@ -220,10 +220,11 @@ alone), the capability insert and the derivation edge.  The child may be a TCB;
 it is a new one, so no saved context of the pre-state is touched. -/
 theorem untypedRetypeObject_savedRegsKept {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     {req : CarveRequest} {st st' : SystemState} (hInv : st.objects.invExt)
+    (hIdFresh : carveIdFresh st src childId)
     (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     savedRegsKept st st' := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hStep
+    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hIdFresh hStep
   have hFresh := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt
   obtain ⟨_, _, _, stUt, _, stCh, cn, hUt, _, _, _, _, _, _, _, _, _, hStUt, hStCh, hOCh,
     hStIdx⟩ := untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
@@ -254,12 +255,13 @@ theorem untypedRetypeFromCap_savedRegsKept {tid : SeLe4n.ThreadId} {ec : CoreId}
     {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError Architecture.SyscallArgDecode.UntypedRetypeArgs}
     {st st' : SystemState} (hInv : st.objects.invExt)
+    (hReady : st.retypeReady)
     (hStep : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     savedRegsKept st st' := by
-  exact (untypedRetypeFromCap_chain hStep).rel (P := fun s => s.objects.invExt)
+  exact (untypedRetypeFromCap_chain hReady hStep).rel (P := fun s => s.objects.invExt)
     savedRegsKept.refl (fun h1 h2 => h1.trans h2)
-    (fun hP hC => untypedRetypeObject_preserves_objects_invExt hP hC)
-    (fun hP hC => untypedRetypeObject_savedRegsKept hP hC)
+    (fun hP hF hC => untypedRetypeObject_preserves_objects_invExt hP hF hC)
+    (fun hP hF hC => untypedRetypeObject_savedRegsKept hP hF hC)
     (fun {s} _ _ => savedRegsKept.refl s) hInv
 
 /-! ### The VSpace arms -/

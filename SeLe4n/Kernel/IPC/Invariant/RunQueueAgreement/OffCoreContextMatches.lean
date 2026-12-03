@@ -448,7 +448,7 @@ registers of no thread current on another core: the dispatch's census
 theorem syscallDispatchCrossCoreStep_contextMatchesCurrentOffCore {ctx : LabelingContext}
     {e : CoreId} {syscallId : UInt32}
     {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64} {S : SystemState}
-    (E : EntryPremises S) (hRT : S.residentsHaveTcbs) (hN : S.currentNotResidentElsewhere)
+    (E : EntryPremises S) (hReady : S.retypeReady) (hRT : S.residentsHaveTcbs) (hN : S.currentNotResidentElsewhere)
     (hB : finalisingDeleteBundle S) (hBNR : S.blockedNotResident) (hYA : S.yieldLinksAgree)
     (hYN : S.yieldLinkedNotResident) (hPlaced : placedThreadsHaveTcbs S)
     (hAwayCur : ∀ t, S.scheduler.currentOnCore e = some t → ∀ c, S.queuedOn c t = false)
@@ -458,12 +458,12 @@ theorem syscallDispatchCrossCoreStep_contextMatchesCurrentOffCore {ctx : Labelin
   have hU := currentsUnique_of_dequeuedUnique E.dequeued
   obtain ⟨outcome, st', hD⟩ := Platform.FFI.syscallDispatchFromAbi_total ctx e syscallId
     x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 S
-  obtain ⟨hDc, hDInv⟩ := syscallDispatchFromAbi_stepCovers E.objInv hB hPlaced hAwayCur hD
-  have A := syscallDispatchFromAbi_runQueueEntryStage E hD
+  obtain ⟨hDc, hDInv⟩ := syscallDispatchFromAbi_stepCovers E.objInv hB hPlaced hReady hAwayCur hD
+  have A := syscallDispatchFromAbi_runQueueEntryStage E hReady hD
   have hL := A.1.links E.objInv E.refined
   rw [syscallDispatchCrossCoreStep_of_ok hD]
   exact syscallCommitTail_contextMatchesCurrentOffCore _ _ outcome hDc
-    (syscallDispatchFromAbi_savedRegsKeptOffCore E hRT hN hB hBNR hYA hYN hPlaced hAwayCur hD)
+    (syscallDispatchFromAbi_savedRegsKeptOffCore E hReady hRT hN hB hBNR hYA hYN hPlaced hAwayCur hD)
     hDInv hL.2 (A.2 E.objInv E.refined hL.2 E.dequeued)
     (fun _ hCur => offCoreFree_of_current hCur hU hN) d hd h
 
@@ -491,7 +491,7 @@ from, as the sister carries do
 theorem syscallDispatchEntryState_preserves_contextMatchesCurrentOffCore (ctx : LabelingContext)
     (e : CoreId) (trapped : Architecture.InFlightContext)
     (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
-    (st : SystemState) (E : EntryPremises st)
+    (st : SystemState) (E : EntryPremises st) (hReady : st.retypeReady)
     (hB : finalisingDeleteBundle (Architecture.IpcBufferRead.syncUserWords
       (Architecture.saveCapturedSyscallFrame st e frame) bytes n))
     (hPlaced : placedThreadsHaveTcbs (Architecture.IpcBufferRead.syncUserWords
@@ -537,6 +537,7 @@ theorem syscallDispatchEntryState_preserves_contextMatchesCurrentOffCore (ctx : 
       exact ⟨t, hT0, hI⟩)
   refine syncUserWords_contextMatchesCurrentOnCore _ ByteArray.empty 0 d ?_
   exact syscallDispatchCrossCoreStep_contextMatchesCurrentOffCore (E.of_ipcFrame hS hF)
+    (retypeReady_syscallEntrySynced e frame bytes n hReady)
     (ResidentsHaveTcbs.of_kept hRT hM0 ((tcbsKept_saveCapturedSyscallFrame st e frame
       E.objInv).trans (tcbsKept.of_objects_eq
         (Architecture.IpcBufferRead.syncUserWords_objects _ bytes n))))

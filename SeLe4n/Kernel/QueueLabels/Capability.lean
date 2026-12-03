@@ -433,10 +433,11 @@ IPC, seL4's zeroed TCB), the free index, the scrub, the capability insert and
 the derivation edge. -/
 theorem untypedRetypeObject {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     {req : CarveRequest} {st st' : SystemState} (hInv : st.objects.invExt)
+    (hIdFresh : carveIdFresh st src childId)
     (h : _root_.SeLe4n.Kernel.untypedRetypeObject src childId dst req st = .ok ((), st')) :
     QueueLabelsFrame st st' := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hInv h
+    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hIdFresh h
   obtain ⟨ut₀, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, _, _, _, hLk, _, _, hStUt, hStCh, hOCh,
     hStIdx⟩ := untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
   have F1 := storeObject_other hInv hStUt (fun _ e => by cases e)
@@ -466,13 +467,14 @@ theorem untypedRetypeFromCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError SeLe4n.Kernel.Architecture.SyscallArgDecode.UntypedRetypeArgs}
     {st st' : SystemState} (hInv : st.objects.invExt)
+    (hReady : st.retypeReady)
     (h : _root_.SeLe4n.Kernel.untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
     QueueLabelsFrame st st' :=
-  (untypedRetypeFromCap_chain h).rel (P := fun s => s.objects.invExt)
+  (untypedRetypeFromCap_chain hReady h).rel (P := fun s => s.objects.invExt)
     (R := fun a b => a.objects.invExt → QueueLabelsFrame a b) (fun _ => refl)
     (fun h1 h2 hI => (h1 hI).andThen h2)
-    (fun hP hC => untypedRetypeObject_preserves_objects_invExt hP hC)
-    (fun hP hC _ => untypedRetypeObject hP hC)
+    (fun hP hF hC => untypedRetypeObject_preserves_objects_invExt hP hF hC)
+    (fun hP hF hC _ => untypedRetypeObject hP hF hC)
     (fun {s} _ _ hI => { (refl hI : QueueLabelsFrame s s) with }) hInv hInv
 
 /-- **The retire of what a final delete destroyed**: a node's line, or the
@@ -598,7 +600,7 @@ theorem dispatchCapabilityOnly_queueLabelsFrame
     (executingCore : CoreId) (k : Kernel Unit) (st st' : SystemState)
     (hArm : dispatchCapabilityOnly decoded cap tid executingCore = some k)
     (hNB : ∀ o, decoded.syscallId = .tcbBindNotification → cap.target ≠ .object o)
-    (hInv : st.objects.invExt) (hStep : k st = .ok ((), st')) :
+    (hInv : st.objects.invExt) (hReady : st.retypeReady) (hStep : k st = .ok ((), st')) :
     QueueLabelsFrame st st' := by
   unfold dispatchCapabilityOnly at hArm
   cases hSy : decoded.syscallId <;> simp only [hSy] at hArm <;> try cases hArm
@@ -641,7 +643,7 @@ theorem dispatchCapabilityOnly_queueLabelsFrame
   case untypedRetype =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object _ =>
-      exact QueueLabelsFrame.untypedRetypeFromCap hInv hStep
+      exact QueueLabelsFrame.untypedRetypeFromCap hInv hReady hStep
     all_goals try cases hStep
   case vspaceMap =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep

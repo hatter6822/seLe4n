@@ -481,9 +481,8 @@ theorem untypedStage_preserves_untypedMemoryInvariant
         (hUI untypedId ut hObj) (hFresh ut hObj) hAlloc
     · exact hUI oid u hPre
 
-/-- WS-H2/B-5: Across the carve's untyped stage, `childId ≠ untypedId`.
-The self-overwrite guard (H-06) returns `childIdSelfOverwrite` when
-`childId = untypedId`, so success implies they are distinct. -/
+/-- WS-H2/B-5: Across the carve's untyped stage, `childId ≠ untypedId`: the
+child id is fresh (`carveIdFresh`) and the untyped's id holds the untyped. -/
 theorem untypedStage_ok_childId_ne
     (st st' : SystemState)
     (authority : CSpaceAddr)
@@ -492,13 +491,15 @@ theorem untypedStage_ok_childId_ne
     (allocSize : Nat)
     (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     childId ≠ untypedId := by
-  obtain ⟨_, _, _, _, hA, _⟩ := hStep
-  exact (untypedStageAdmitted_parts hA).1
+  obtain ⟨_, _, _, hUt, _, ⟨hF, _⟩, _⟩ := hStep
+  intro h
+  rw [h] at hF
+  rw [SystemState.getObject?_eq_getElem] at hUt
+  rw [hF] at hUt; cases hUt
 
 /-- WS-H2/B-5: Across the carve's untyped stage, the childId is fresh among
-the source untyped's existing children. The A-27 collision guard returns
-`childIdCollision` when any existing child shares the childId, so success
-implies freshness. This eliminates the manual `hFresh` proof obligation. -/
+the source untyped's existing children (`carveIdFresh`). This eliminates the
+manual `hFresh` proof obligation. -/
 theorem untypedStage_ok_childId_fresh
     (st st' : SystemState)
     (authority : CSpaceAddr)
@@ -509,12 +510,17 @@ theorem untypedStage_ok_childId_fresh
     ∀ ut, st.objects[untypedId]? = some (.untyped ut) →
       ∀ c ∈ ut.children, c.objId ≠ childId := by
   intro ut hObj c hMem hEq
-  obtain ⟨_, ut₀, _, hUt, hA, _⟩ := hStep
+  obtain ⟨cap, ut₀, hLk, hUt, hA, ⟨_, _, hKids⟩, _⟩ := hStep
   have hU : ut₀ = ut := by
     have h := hUt.symm.trans hObj
     cases h; rfl
   subst hU
-  have hFrF := (untypedStageAdmitted_parts hA).2.2.2.1
+  have hTgt : cap.target = .object untypedId := by
+    have hAuth := (untypedStageAdmitted_parts hA).2.2.2.2.2.2.2.1
+    simpa [lifecycleRetypeAuthority] using hAuth
+  have hFrF := hKids cap untypedId ut₀ hLk hTgt
+    ((SystemState.getUntyped?_eq_some_iff st untypedId ut₀).mpr hUt)
+  rw [childrenNameNone_eq] at hFrF
   have hAny : (ut₀.children.any fun c' => c'.objId == childId) = true :=
     List.any_eq_true.mpr ⟨c, hMem, by simp [hEq]⟩
   rw [hAny] at hFrF
@@ -523,8 +529,7 @@ theorem untypedStage_ok_childId_fresh
 /-- WS-H2/B-5: Auto-derivation variant of
 `untypedStage_preserves_untypedMemoryInvariant` that eliminates the
 manual `hNe` and `hFresh` proof obligations. Both conditions are derived
-from the carve's untyped stage via the H-06 self-overwrite guard
-and A-27 child-collision guard respectively. Callers need only supply the
+from the carve's untyped stage, whose child id is fresh (`carveIdFresh`). Callers need only supply the
 invariant precondition, the new-object well-formedness hypothesis, and the
 success hypothesis (and the two facts about the new object's capabilities). -/
 theorem untypedStage_preserves_untypedMemoryInvariant_auto

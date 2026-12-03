@@ -291,8 +291,8 @@ theorem dispatchCapabilityOnly_bankAgree {decoded : SyscallDecodeResult}
         ((schedContextBindNotification_keyFrame hInv h).stepCoversInv (e := e')
           (hRes := by rw [schedContextBindNotification_machine h])
           (hBank := banksKeptOffCore_of_eq (by rw [schedContextBindNotification_machine h])))
-    | exact hF (untypedRetypeFromCap_savedRegsKept hInv h)
-         (untypedRetypeFromCap_stepCovers e' hInv hBi hPlaced h)
+    | exact hF (untypedRetypeFromCap_savedRegsKept hInv P.ready h)
+         (untypedRetypeFromCap_stepCovers e' hInv hBi hPlaced P.ready h)
     | exact hX (schedContextUnbindNotificationObject_savedRegsKeptExcept hInv h)
         (schedContextUnbindNotificationObject_stepCovers (e := e') hInv h)
     | (cases h; rename_i hS
@@ -736,7 +736,7 @@ writes one core's TLB, and the dispatch keeps it
 (`dispatchSyscallChecked_bankAgree`). -/
 theorem syscallEntryChecked_bankAgree {ctx : LabelingContext}
     {layout : SeLe4n.SyscallRegisterLayout} {e : CoreId} {regCount : Nat}
-    {st st' : SystemState} {c0 : SeLe4n.ThreadId} (E : EntryPremises st)
+    {st st' : SystemState} {c0 : SeLe4n.ThreadId} (E : EntryPremises st) (hReady : st.retypeReady)
     (hNI : ∀ tid, st.scheduler.currentOnCore e = some tid → isIdleThreadId tid = false)
     (hRT : st.residentsHaveTcbs) (hB : finalisingDeleteBundle st) (hBNR : st.blockedNotResident)
     (hYA : st.yieldLinksAgree) (hYN : st.yieldLinkedNotResident)
@@ -759,7 +759,7 @@ theorem syscallEntryChecked_bankAgree {ctx : LabelingContext}
   have hF := SystemState.RunQueueStage.of_frame (st := st)
     (st' := st) rfl rfl rfl
   exact dispatchSyscallChecked_bankAgree (st := st)
-    ((E.of_ipcFrame hF (IpcFrame.of_frame rfl fun _ => rfl)).arm hC0 (hNI c0 hC0))
+    ((E.of_ipcFrame hF (IpcFrame.of_frame rfl fun _ => rfl)).arm hC0 (hNI c0 hC0) hReady)
     hRT (finalisingDeleteBundle.of_objects_scheduler_eq (s := st) rfl rfl hB) hBNR hYA hYN
     hPlaced h hA
 

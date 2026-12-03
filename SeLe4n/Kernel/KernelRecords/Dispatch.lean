@@ -97,12 +97,15 @@ theorem RecordsStage.of_fst_eq {α : Type} {st st' : SystemState} {p : SystemSta
   subst h; exact s
 
 /-- What the capability arms read off the dispatcher's state beyond the records:
-the reachable bundle the deletes carry, and every `.Inactive` thread's IPC
-quiescence, which the resume reads of its target. -/
+the reachable bundle the deletes carry, every `.Inactive` thread's IPC
+quiescence, which the resume reads of its target, and the store's retype
+readiness, which the retype arm's carves read their ids' freshness off
+(`SystemState.retypeReady`). -/
 structure RecordsArmPremises (st : SystemState) : Prop where
   deletes : reachableDeleteBundle st
   inactiveQuiescent : ∀ t tcb, st.getTcb? t = some tcb → tcb.threadState = .Inactive →
     threadIpcFieldsQuiescent st t
+  ready : st.retypeReady
 
 /-- **A reply holder's cancel keeps the records** (WS-SX SX4): the suspend's IPC
 cancel and its revert, as the suspend runs them, then the `Inactive` write,
@@ -300,7 +303,7 @@ theorem dispatchCapabilityOnly_recordsStage
   case untypedRetype =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object _ =>
-      exact RecordsStage.untypedRetypeFromCap hStep
+      exact RecordsStage.untypedRetypeFromCap P.ready hStep
     all_goals try cases hStep
   case vspaceMap =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep

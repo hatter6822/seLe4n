@@ -202,11 +202,14 @@ structure EntryPremises (st : SystemState) : Prop where
   queueNextTargets : queueNextTargetBlocked st
 
 /-- What a syscall arm reads besides: the caller is core `c`'s current thread and
-no idle thread (an idle thread runs the kernel's own loop and never traps). -/
+no idle thread (an idle thread runs the kernel's own loop and never traps), and
+the store is ready for a retype (`SystemState.retypeReady`: the retype arm's
+carves read their ids' freshness off it). -/
 structure SyscallArmPremises (st : SystemState) (c : Concurrency.CoreId)
     (tid : SeLe4n.ThreadId) : Prop extends EntryPremises st where
   current : st.scheduler.currentOnCore c = some tid
   notIdle : isIdleThreadId tid = false
+  ready : st.retypeReady
 
 namespace EntryPremises
 
@@ -275,11 +278,12 @@ theorem of_ipcFrame (E : EntryPremises st) (hS : RunQueueStage st st') (hF : Ipc
     queueAcyclic := (E.queueHeadCancelFacts.of_ipcFrame hF E.objInv).acyclic
     queueNextTargets := (E.queueHeadCancelFacts.of_ipcFrame hF E.objInv).targets }
 
-/-- The caller's premises: core `c`'s current thread, no idle thread. -/
+/-- The caller's premises: core `c`'s current thread, no idle thread, and the
+store ready for a retype. -/
 theorem arm (E : EntryPremises st) {c : Concurrency.CoreId} {tid : SeLe4n.ThreadId}
-    (hCur : st.scheduler.currentOnCore c = some tid) (hNI : isIdleThreadId tid = false) :
-    SyscallArmPremises st c tid :=
-  { toEntryPremises := E, current := hCur, notIdle := hNI }
+    (hCur : st.scheduler.currentOnCore c = some tid) (hNI : isIdleThreadId tid = false)
+    (hReady : st.retypeReady) : SyscallArmPremises st c tid :=
+  { toEntryPremises := E, current := hCur, notIdle := hNI, ready := hReady }
 
 end EntryPremises
 
@@ -339,7 +343,7 @@ threads' links on every arm but the yieldTo, which links its caller
 theorem dispatchCapabilityOnly_runQueueEntryStage
     (decoded : SyscallDecodeResult) (cap : Capability) (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId) (k : Kernel Unit) (st st' : SystemState)
-    (hInv : st.objects.invExt) (hH : holdersNameTheirContexts st)
+    (hInv : st.objects.invExt) (hH : holdersNameTheirContexts st) (hReady : st.retypeReady)
     (hNY : decoded.syscallId ≠ .schedContextYieldTo)
     (hArm : dispatchCapabilityOnly decoded cap tid executingCore = some k)
     (hStep : k st = .ok ((), st')) :
@@ -409,7 +413,7 @@ theorem dispatchCapabilityOnly_runQueueEntryStage
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object _ =>
       refine RunQueueStage.entry ?_
-      exact untypedRetypeFromCap_runQueueStage hStep
+      exact untypedRetypeFromCap_runQueueStage hReady hStep
     all_goals try cases hStep
   case vspaceMap =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
@@ -849,7 +853,7 @@ thread. -/
 theorem dispatchCapabilityOnly_runQueueEntryStageOn
     (decoded : SyscallDecodeResult) (cap : Capability) (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId) (k : Kernel Unit) (st st' : SystemState)
-    (hInv : st.objects.invExt) (hH : holdersNameTheirContexts st)
+    (hInv : st.objects.invExt) (hH : holdersNameTheirContexts st) (hReady : st.retypeReady)
     (hArm : dispatchCapabilityOnly decoded cap tid executingCore = some k)
     (hStep : k st = .ok ((), st')) :
     SystemState.RunQueueEntryStageOn (SystemState.currentObjOn st executingCore) st st' := by
@@ -874,7 +878,7 @@ theorem dispatchCapabilityOnly_runQueueEntryStageOn
               exact schedContextYieldToOnCore_runQueueEntryStage hC
     | _ => simp only [hTgt] at hStep; cases hStep
   · exact (dispatchCapabilityOnly_runQueueEntryStage decoded cap tid executingCore k st st' hInv hH
-      hNY hArm hStep).toOn _
+      hReady hNY hArm hStep).toOn _
 
 /-- The yieldTo is a capability-only arm: the capability dispatch never falls
 through to the routed arms for it. -/
@@ -1413,7 +1417,7 @@ theorem dispatchWithCapChecked_runQueueEntryStage (ctx : LabelingContext)
   | some k =>
     rw [hC] at h
     exact dispatchCapabilityOnly_runQueueEntryStage decoded cap tid executingCore k st st'
-      P.objInv P.holders hNY hC (dispatchCapabilityOnlyChecked_ok hC h)
+      P.objInv P.holders P.ready hNY hC (dispatchCapabilityOnlyChecked_ok hC h)
   | none =>
   rw [hC] at h
   dsimp only at h
@@ -1593,7 +1597,7 @@ theorem dispatchWithCapChecked_runQueueEntryStageOn (ctx : LabelingContext)
     | some k =>
       rw [hC] at h
       exact dispatchCapabilityOnly_runQueueEntryStageOn decoded cap tid executingCore k st st'
-        P.objInv P.holders hC (dispatchCapabilityOnlyChecked_ok hC h)
+        P.objInv P.holders P.ready hC (dispatchCapabilityOnlyChecked_ok hC h)
     | none => exact absurd hC (dispatchCapabilityOnly_yieldTo_isSome hNY)
   · exact (dispatchWithCapChecked_runQueueEntryStage ctx decoded tid executingCore gate cap st st'
       P hNY h).toOn _

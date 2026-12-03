@@ -36,7 +36,7 @@ theorem dispatchCapabilityOnly_lendersStep (ctx : LabelingContext)
     (decoded : SyscallDecodeResult) (cap : Capability) (tid : SeLe4n.ThreadId)
     (executingCore : CoreId) (k : Kernel Unit) (st st' : SystemState)
     (hArm : dispatchCapabilityOnly decoded cap tid executingCore = some k)
-    (hInv : st.objects.invExt) (hStep : k st = .ok ((), st'))
+    (hInv : st.objects.invExt) (hReady : st.retypeReady) (hStep : k st = .ok ((), st'))
     (hBT : decoded.syscallId = .schedContextBind → ∀ scId vScId vTid,
       cap.target = .object scId → validateObjIdArg scId = .ok vScId →
       resolveSchedContextBindNotificationCode tid
@@ -91,7 +91,7 @@ theorem dispatchCapabilityOnly_lendersStep (ctx : LabelingContext)
   case untypedRetype =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object _ =>
-      exact LendersStep.of_frame <| LendersFrame.untypedRetypeFromCap hInv hStep
+      exact LendersStep.of_frame <| LendersFrame.untypedRetypeFromCap hInv hReady hStep
     all_goals try cases hStep
   case vspaceMap =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
@@ -569,11 +569,11 @@ theorem dispatchCapabilityOnlyChecked_lendersStep (ctx : LabelingContext)
     (decoded : SyscallDecodeResult) (cap : Capability) (tid : SeLe4n.ThreadId)
     (executingCore : CoreId) (k : Kernel Unit) (st st' : SystemState)
     (hArm : dispatchCapabilityOnly decoded cap tid executingCore = some k)
-    (hInv : st.objects.invExt)
+    (hInv : st.objects.invExt) (hReady : st.retypeReady)
     (h : dispatchCapabilityOnlyChecked ctx decoded.syscallId decoded.msgInfo.extraCaps tid cap k st
       = .ok ((), st')) :
     LendersStep ctx st st' :=
-  dispatchCapabilityOnly_lendersStep ctx decoded cap tid executingCore k st st' hArm hInv
+  dispatchCapabilityOnly_lendersStep ctx decoded cap tid executingCore k st st' hArm hInv hReady
     (dispatchCapabilityOnlyChecked_ok hArm h) (dispatchCapabilityOnlyChecked_bindLabels h).1
     (dispatchCapabilityOnlyChecked_bindLabels h).2
 
@@ -584,12 +584,12 @@ theorem dispatchWithCapChecked_lendersStage (ctx : LabelingContext)
     (cap : Capability) (st st' : SystemState)
     (P : LendersDispatchPremises ctx decoded tid ec gate cap st) (hCaller : CallerReady st tid)
     (hW : endpointWaitersLabelsEqual ctx st)
-    (hA : notificationLabelsAgree ctx st)
+    (hA : notificationLabelsAgree ctx st) (hReady : st.retypeReady)
     (h : dispatchWithCapChecked ctx decoded tid ec gate cap st = .ok ((), st')) :
     LendersStage ctx st st' :=
   dispatchWithCapChecked_lendersStage_of_capabilityOnly ctx decoded tid ec gate cap st st' P hCaller
     hW hA (fun k hC hK => (dispatchCapabilityOnlyChecked_lendersStep ctx decoded cap tid ec k st st' hC
-      P.reach.objects_invExt hK).stage) h
+      P.reach.objects_invExt hReady hK).stage) h
 
 /-- **The checked syscall dispatch keeps the lenders' flow**, given the waiters
 at the dispatcher's state. -/
@@ -600,10 +600,10 @@ theorem dispatchSyscallChecked_lendersStage (ctx : LabelingContext) (decoded : S
         { callerId := tid, cspaceRootCap := tcb.spaceCells[0], capAddr := decoded.capAddr,
           requiredRight := syscallRequiredRight decoded.syscallId } cap st)
     (hCaller : CallerReady st tid) (hW : endpointWaitersLabelsEqual ctx st)
-    (hA : notificationLabelsAgree ctx st)
+    (hA : notificationLabelsAgree ctx st) (hReady : st.retypeReady)
     (h : dispatchSyscallChecked ctx decoded tid ec st = .ok ((), st')) : LendersStage ctx st st' :=
   dispatchSyscallChecked_lendersStage_of_capabilityOnly ctx decoded tid ec st st' hInv P hCaller hW hA
     (fun _ cap k st'' _ hC hK => (dispatchCapabilityOnlyChecked_lendersStep ctx decoded cap tid ec k
-      st st'' hC hInv hK).stage) h
+      st st'' hC hInv hReady hK).stage) h
 
 end SeLe4n.Kernel

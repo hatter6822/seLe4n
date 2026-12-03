@@ -483,7 +483,7 @@ the seam's does (`syscallDispatchCrossCoreStep_stepCovers`). -/
 theorem syscallDispatchEntryState_preserves_currentNotResidentElsewhere (ctx : LabelingContext)
     (e : CoreId) (trapped : Architecture.InFlightContext)
     (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
-    (st : SystemState) (E : EntryPremises st)
+    (st : SystemState) (E : EntryPremises st) (hReady : st.retypeReady)
     (hInv0 : st.objects.invExt) (hR0 : st.runQueueRefined) (hD0 : st.currentDequeuedUnique)
     (hB : finalisingDeleteBundle (Architecture.IpcBufferRead.syncUserWords
       (Architecture.saveCapturedSyscallFrame st e frame) bytes n))
@@ -499,7 +499,7 @@ theorem syscallDispatchEntryState_preserves_currentNotResidentElsewhere (ctx : L
         (Architecture.IpcBufferRead.syncUserWords
           (Architecture.saveCapturedSyscallFrame st e frame) bytes n)).2
       ).currentNotResidentElsewhere := by
-  have St := syscallDispatchEntryState_runQueueEntryStage ctx e trapped frame bytes n st E
+  have St := syscallDispatchEntryState_runQueueEntryStage ctx e trapped frame bytes n st E hReady
   have hU := currentsUnique_of_dequeuedUnique (St.2 hInv0 hR0 (St.1.links hInv0 hR0).2 hD0)
   have hU' := hU.of_scheduler (Architecture.IpcBufferRead.syncUserWords_scheduler _ _ _).symm
   refine CurrentNotResidentElsewhere.of_frame ?_
@@ -530,7 +530,7 @@ theorem syscallDispatchEntryState_preserves_currentNotResidentElsewhere (ctx : L
     (Architecture.IpcBufferRead.syncUserWords (Architecture.saveCapturedSyscallFrame st e frame)
       bytes n)).2.currentNotResidentElsewhere
   rw [syscallDispatchCrossCoreStep_of_ok hD]
-  obtain ⟨hDc, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInv hB hPlaced hAwayCur hD
+  obtain ⟨hDc, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInv hB hPlaced (retypeReady_syscallEntrySynced e frame bytes n hReady) hAwayCur hD
   obtain ⟨hStage, hStageInv⟩ := stageCallerReturnFor_stepCovers e
     ((Architecture.IpcBufferRead.syncUserWords (Architecture.saveCapturedSyscallFrame st e frame)
       bytes n).scheduler.currentOnCore e) st' outcome hDInv
@@ -593,7 +593,7 @@ the caller unlinked wherever it runs or is resident
 theorem syscallDispatchEntryState_preserves_yieldLinkedNotResident (ctx : LabelingContext)
     (e : CoreId) (trapped : Architecture.InFlightContext)
     (frame : Option Architecture.InFlightContext) (bytes : ByteArray) (n : Nat)
-    (st : SystemState) (E : EntryPremises st)
+    (st : SystemState) (E : EntryPremises st) (hReady : st.retypeReady)
     (hInv0 : st.objects.invExt) (hR0 : st.runQueueRefined)
     (hB : finalisingDeleteBundle (Architecture.IpcBufferRead.syncUserWords
       (Architecture.saveCapturedSyscallFrame st e frame) bytes n))
@@ -625,8 +625,8 @@ theorem syscallDispatchEntryState_preserves_yieldLinkedNotResident (ctx : Labeli
     trapped.x0 trapped.x1 trapped.x2 trapped.x3 trapped.x4 trapped.x5 trapped.x6 trapped.pc
     trapped.pstate trapped.sp trapped.x30
     (Architecture.IpcBufferRead.syncUserWords (Architecture.saveCapturedSyscallFrame st e frame) bytes n)
-  obtain ⟨-, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInv hB hPlaced hAwayCur hD
-  have hCov := syscallDispatchCrossCoreStep_stepCovers hInv hB hPlaced hAwayCur hD
+  obtain ⟨-, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInv hB hPlaced (retypeReady_syscallEntrySynced e frame bytes n hReady) hAwayCur hD
+  have hCov := syscallDispatchCrossCoreStep_stepCovers hInv hB hPlaced (retypeReady_syscallEntrySynced e frame bytes n hReady) hAwayCur hD
   have hSInv := settleResidencyOnCore_preserves_objects_invExt e _
     (scheduleLocalSuccessorFrom_preserves_objects_invExt e ((Architecture.IpcBufferRead.syncUserWords
         (Architecture.saveCapturedSyscallFrame st e frame) bytes n).scheduler.currentOnCore e) _
@@ -660,7 +660,7 @@ theorem syscallDispatchEntryState_preserves_yieldLinkedNotResident (ctx : Labeli
         (residentKeptOffCore_trans hRK0 hCov.residentKept)
         (currentsUnique_of_dequeuedUnique E.dequeued) hCNR).clearLedgers'⟩
   refine yieldLinkedNotResident_of_liveOn hY
-    ((syscallDispatchEntryState_runQueueEntryStage ctx e trapped frame bytes n st E).1.live
+    ((syscallDispatchEntryState_runQueueEntryStage ctx e trapped frame bytes n st E hReady).1.live
       hInv0 hR0) (currentsRecordUnlinked.clearUserWords ?_) (linkedOnUnlinked.clearUserWords ?_)
   · show currentsRecordUnlinked (syscallDispatchCrossCoreStep ctx e trapped.syscallId
       trapped.x0 trapped.x1 trapped.x2 trapped.x3 trapped.x4 trapped.x5 trapped.x6 trapped.pc

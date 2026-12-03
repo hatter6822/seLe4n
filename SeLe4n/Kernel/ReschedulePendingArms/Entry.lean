@@ -272,7 +272,7 @@ theorem syscallDispatchFromAbi_stepCovers {ctx : LabelingContext} {e : CoreId}
     {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
     {st st' : SystemState} {outcome : Architecture.SyscallOutcome}
     (hInv : st.objects.invExt) (hB : finalisingDeleteBundle st)
-    (hPlaced : placedThreadsHaveTcbs st)
+    (hPlaced : placedThreadsHaveTcbs st) (hReady : st.retypeReady)
     (hAwayCur : ∀ t, st.scheduler.currentOnCore e = some t → ∀ c, st.queuedOn c t = false)
     (h : Platform.FFI.syscallDispatchFromAbi ctx e syscallId x0 x1 x2 x3 x4 x5
       x6 elr spsr spEl0 x30 st = .ok (outcome, st')) :
@@ -345,7 +345,8 @@ theorem syscallDispatchFromAbi_stepCovers {ctx : LabelingContext} {e : CoreId}
           hInv fun _ => rfl).queuedOn c t]
       exact hAwayCur t ht c
     exact stepCoversInv_trans hW.stepCovers
-      (syscallEntryChecked_stepCovers hW.2.2 hB' hPl hAwayW hE)
+      (syscallEntryChecked_stepCovers hW.2.2 hB' hPl
+        (retypeReady_writeFfiRegistersToTcb tid syscallId x0 x1 x2 x3 x4 x5 x6 hReady) hAwayW hE)
 
 /-! ### The committing seams
 
@@ -387,7 +388,7 @@ theorem syscallDispatchCrossCoreStep_stepCovers {ctx : LabelingContext} {e : Cor
     {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
     {st st' : SystemState} {outcome : Architecture.SyscallOutcome}
     (hInv : st.objects.invExt) (hB : finalisingDeleteBundle st)
-    (hPlaced : placedThreadsHaveTcbs st)
+    (hPlaced : placedThreadsHaveTcbs st) (hReady : st.retypeReady)
     (hAwayCur : ∀ t, st.scheduler.currentOnCore e = some t → ∀ c, st.queuedOn c t = false)
     (h : Platform.FFI.syscallDispatchFromAbi ctx e syscallId x0 x1 x2 x3 x4 x5
       x6 elr spsr spEl0 x30 st = .ok (outcome, st')) :
@@ -398,7 +399,7 @@ theorem syscallDispatchCrossCoreStep_stepCovers {ctx : LabelingContext} {e : Cor
             (st.scheduler.currentOnCore e)) (st.scheduler.currentOnCore e)
           (Architecture.stageCallerReturnFor (st.scheduler.currentOnCore e) st' e outcome) e)
         e) e) e) := by
-  obtain ⟨hD, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInv hB hPlaced hAwayCur h
+  obtain ⟨hD, hDInv⟩ := syscallDispatchFromAbi_stepCovers hInv hB hPlaced hReady hAwayCur h
   have hSInv := settleResidencyOnCore_preserves_objects_invExt e _
     (scheduleLocalSuccessorFrom_preserves_objects_invExt e (st.scheduler.currentOnCore e) _
       (dropReturnedContextCaller_stepCovers e
@@ -490,7 +491,7 @@ theorem syscallDispatchCrossCoreStep_sgis_cover_diff {ctx : LabelingContext} {e 
     {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
     {st st' : SystemState} {outcome : Architecture.SyscallOutcome}
     (hInv : st.objects.invExt) (hB : finalisingDeleteBundle st)
-    (hPlaced : placedThreadsHaveTcbs st)
+    (hPlaced : placedThreadsHaveTcbs st) (hReady : st.retypeReady)
     (hAwayCur : ∀ t, st.scheduler.currentOnCore e = some t → ∀ c, st.queuedOn c t = false)
     (h : Platform.FFI.syscallDispatchFromAbi ctx e syscallId x0 x1 x2 x3 x4 x5
       x6 elr spsr spEl0 x30 st = .ok (outcome, st'))
@@ -518,6 +519,6 @@ theorem syscallDispatchCrossCoreStep_sgis_cover_diff {ctx : LabelingContext} {e 
   dsimp only
   rw [← rescheduleSgisFromFlags_eq_sgisOfRaised]
   exact computeCrossCoreSgis_mem_flags_of_covers hId
-    (syscallDispatchCrossCoreStep_stepCovers hInv hB hPlaced hAwayCur h).1 hMem
+    (syscallDispatchCrossCoreStep_stepCovers hInv hB hPlaced hReady hAwayCur h).1 hMem
 
 end SeLe4n.Kernel

@@ -649,10 +649,11 @@ and the scrub writes memory alone, so every core's register bank is kept. -/
 theorem untypedRetypeObject_confinedToCores (src dst : CSpaceAddr)
     (childId : SeLe4n.ObjId) (req : CarveRequest) (st st' : SystemState)
     (hObjInv : st.objects.invExt)
+    (hIdFresh : carveIdFresh st src childId)
     (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     observableSlotsConfinedToCores st st' [] := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hObjInv hStep
+    untypedRetypeObject_ok_decompose src dst childId req st st' hObjInv hIdFresh hStep
   obtain ⟨_, _, _, stUt, _, stCh, _, _, _, _, _, _, _, _, _, _, _, hStUt, hStCh, _, hStIdx⟩ :=
     untypedStage_ok_stores st st1 src untypedId childId _ _ hObjInv hRt
   have hS1 : st1.scheduler = st.scheduler :=

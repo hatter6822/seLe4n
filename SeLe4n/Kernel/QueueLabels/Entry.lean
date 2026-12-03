@@ -401,7 +401,7 @@ theorem QueueLabelsStage.cancelReceiveBusyReply (ctx : LabelingContext) (e : Cor
 dispatch of the request the running caller's registers decode to. -/
 theorem syscallEntryChecked_queueLabelsStage {ctx : LabelingContext}
     {layout : SeLe4n.SyscallRegisterLayout} {e : CoreId} {regCount : Nat}
-    {st st' : SystemState} (hInv : st.objects.invExt)
+    {st st' : SystemState} (hInv : st.objects.invExt) (hReady : st.retypeReady)
     (h : syscallEntryChecked ctx layout e regCount st = .ok ((), st')) :
     QueueLabelsStage ctx st st' := by
   unfold syscallEntryChecked at h
@@ -415,7 +415,7 @@ theorem syscallEntryChecked_queueLabelsStage {ctx : LabelingContext}
   split at h
   · cases h
   rename_i decoded hDec
-  exact dispatchSyscallChecked_queueLabelsStage ctx decoded tid e st st' hInv h
+  exact dispatchSyscallChecked_queueLabelsStage ctx decoded tid e st st' hInv hReady h
 
 /-- **The ABI dispatch keeps the endpoint waiters' labels**: the argument spill,
 then the checked entry, or the busy-reply cancel and a dropped fault's record, a
@@ -423,6 +423,7 @@ capability fault's delivery (past its own gate) or the refusal's record. -/
 theorem syscallDispatchFromAbi_queueLabelsStage {ctx : LabelingContext} {e : CoreId}
     {syscallId : UInt32} {x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 : UInt64}
     {st st' : SystemState} {outcome : Architecture.SyscallOutcome} (hInv : st.objects.invExt)
+    (hReady : st.retypeReady)
     (h : Platform.FFI.syscallDispatchFromAbi ctx e syscallId x0 x1 x2 x3 x4 x5
       x6 elr spsr spEl0 x30 st = .ok (outcome, st')) :
     QueueLabelsStage ctx st st' := by
@@ -463,7 +464,8 @@ theorem syscallDispatchFromAbi_queueLabelsStage {ctx : LabelingContext} {e : Cor
           (Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _))
   · rename_i hE
     cases h
-    exact F1.stage.trans (syscallEntryChecked_queueLabelsStage F1.invExt hE)
+    exact F1.stage.trans (syscallEntryChecked_queueLabelsStage F1.invExt
+      (retypeReady_writeFfiRegistersToTcb tid syscallId x0 x1 x2 x3 x4 x5 x6 hReady) hE)
 
 /-- **The syscall step keeps the endpoint waiters' labels**: the ABI dispatch,
 then the caller's return staging, the local scheduling point, the residency
@@ -487,7 +489,7 @@ theorem syscallDispatchCrossCoreStep_queueLabelsStage {ctx : LabelingContext} {e
   have F2 := F1.trans (RecordsFrame.scheduleLocalSuccessorFrom (st.scheduler.currentOnCore e) _ e F1.invExt)
   have F3 := F2.trans (RecordsFrame.settleResidencyOnCore _ e F2.invExt)
   have F4 := F3.trans (RecordsFrame.activateThreadOnCore _ e F3.invExt)
-  exact (syscallDispatchFromAbi_queueLabelsStage (KernelRecords.objects_invExt hK) hD).trans
+  exact (syscallDispatchFromAbi_queueLabelsStage (KernelRecords.objects_invExt hK) PR.ready hD).trans
     (QueueLabelsFrame.of_frame (F4.trans (RecordsFrame.clearLedgers _ F4.invExt))).stage
 
 /-- **The syscall entry's committed state keeps the endpoint waiters' labels**:

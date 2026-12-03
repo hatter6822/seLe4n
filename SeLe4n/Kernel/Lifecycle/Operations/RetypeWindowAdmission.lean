@@ -952,6 +952,42 @@ theorem untypedRetypeWindowWrites_eq_carves_of_frame {st : SystemState} {src dst
     rw [if_pos hA]
     exact untypedRetypeWindowWrites_eq_carves_of_frame C k (j + 1) _ _ _ (by omega) F'
 
+/-- WS-SX SX53.1 part 5: **carve `j` of an admitted window is at a fresh id**:
+the frame holds the id empty and named by no child of the untyped, and the
+window's checks hold it clear of the interrupt nodes. -/
+theorem RetypeWindowFrame.carveIdFresh {st s : SystemState} {src dst : CSpaceAddr}
+    {ids : Nat → SeLe4n.ObjId} {U : SeLe4n.ObjId} {req : CarveRequest} {count : Nat}
+    {ut0 : UntypedObject} {a0 j : Nat} {cap : Capability} {ut : UntypedObject}
+    (C : RetypeWindowChecks st ids U req count ut0 a0)
+    (F : RetypeWindowFrame st src dst ids U req count ut0 a0 j s cap ut) (hj : j < count) :
+    SeLe4n.Kernel.carveIdFresh s src (ids j) := by
+  refine ⟨F.fresh j (Nat.le_refl j) hj, (C.ids j hj).2.1, ?_⟩
+  intro cap' U' ut' hL hT hU
+  rw [F.lookup] at hL
+  cases hL
+  rw [F.target] at hT
+  cases hT
+  rw [F.untyped] at hU
+  cases hU
+  exact F.kids j (Nat.le_refl j) hj
+
+/-- WS-SX SX53.1 part 5: **the carves from a frame are a chain of carves at
+fresh ids.** -/
+theorem untypedRetypeWindowCarves_chain_of_frame {st : SystemState} {src dst : CSpaceAddr}
+    {ids : Nat → SeLe4n.ObjId} {U : SeLe4n.ObjId} {req : CarveRequest} {count : Nat}
+    {ut0 : UntypedObject} {a0 : Nat}
+    (C : RetypeWindowChecks st ids U req count ut0 a0) :
+    ∀ (k j : Nat) (s : SystemState) (cap : Capability) (ut : UntypedObject), j + k = count →
+      RetypeWindowFrame st src dst ids U req count ut0 a0 j s cap ut →
+      RetypeCarveChain s (untypedRetypeWindowCarves src dst ids req j k s)
+  | 0, _, s, _, _, _, _ => .done s
+  | k + 1, j, s, cap, ut, hjk, F => by
+    obtain ⟨hA, F'⟩ := F.step C (by omega)
+    unfold untypedRetypeWindowCarves
+    exact .carve src (retypeChildSlot dst j) (ids j) (req.atState s)
+      (F.carveIdFresh C (by omega)) (untypedRetypeObject_of_admitted hA)
+      (untypedRetypeWindowCarves_chain_of_frame C k (j + 1) _ _ _ (by omega) F')
+
 /-- **An admitted window's range holds its `count` ids**: the window refuses a
 range with fewer free ids than it carves (`drawableObjIds`, its label's quota). -/
 theorem untypedRetypeWindowRefusal_none_drawable {st : SystemState} {src dst : CSpaceAddr}
@@ -1112,5 +1148,82 @@ theorem untypedRetypeWindow_admitsEveryCarve {st : SystemState} {src dst : CSpac
   obtain ⟨_, _, _, _, hU, C, F⟩ := untypedRetypeWindowRefusal_none_frame hInv hAsid hB hShape h
   rw [hU]
   exact untypedRetypeWindowWrites_eq_carves_of_frame C count 0 st _ _ (by omega) F
+
+/-- WS-SX SX53.1 part 5: **the state a retype reads its carves' freshness
+from** — the object and ASID tables well formed, the bookkeeping agreeing with
+the store (its id pools fresh and placed), and the derivation tree's shape
+(every child an untyped records is in the store).  Under it every carve an
+admitted window makes is at a fresh id (`untypedRetypeWindowResult_steps`). -/
+structure _root_.SeLe4n.Model.SystemState.retypeReady (st : SystemState) : Prop where
+  objectsInv : st.objects.invExt
+  asidInv : st.asidTable.invExt
+  bookkeeping : st.bookkeepingAgrees
+  shape : st.CapTreeShape
+
+/-- **A kind-preserving write keeps the retype readiness**: a register save, a
+thread-record rewrite, a step that writes no object.  The write keeps every
+CNode, every thread's slots, every untyped record and every ghost, and the
+step keeps the derivation tree and the ASID table. -/
+theorem _root_.SeLe4n.Model.SystemState.retypeReady.of_kindPreservingWrite
+    {st st' : SystemState} (R : st.retypeReady) (hI : st'.objects.invExt)
+    (hK : kindPreservingWrite st st') (hC : st'.cdt = st.cdt)
+    (hA : st'.asidTable = st.asidTable) : st'.retypeReady := by
+  have hU := hK.upToBindings
+  refine ⟨hI, hA ▸ R.asidInv, R.bookkeeping.of_kept (.of_kindPreserving hK),
+    SystemState.CapTreeShape.of_frame R.shape (SystemState.SlotTreeFrame.of_slots hC ?_
+      hK.tcbSlots (SystemState.kindPreservingWrite.present hK
+        (SystemState.irqSignalLines_of_cdt hC))
+      (funext fun o => by
+        rw [SystemState.getUntyped?_eq_bind, SystemState.getUntyped?_eq_bind]
+        exact hK.untyped o))⟩
+  intro oid cn
+  constructor
+  · intro hCn
+    rcases hU oid with hEq | ⟨pre, _, hPre, hPost, hType, hNe, _⟩
+    · rw [← hEq]; exact hCn
+    · rw [hPost] at hCn; cases hCn; exact absurd rfl hNe
+  · intro hCn
+    rcases hU oid with hEq | ⟨pre, _, hPre, _, hType, hNe, _⟩
+    · rw [hEq]; exact hCn
+    · rw [hCn] at hPre; cases hPre; exact absurd hType hNe
+
+/-- One thread's record rewritten, its space slots kept: a register write keeps
+the retype readiness. -/
+theorem _root_.SeLe4n.Model.SystemState.retypeReady.updateTcb {st : SystemState}
+    (R : st.retypeReady) (tid : SeLe4n.ThreadId) (f : TCB → TCB)
+    (hf : ∀ t, (f t).spaceCells = t.spaceCells ∧ (f t).spaceLinks = t.spaceLinks ∧
+      (f t).boundNotificationCode = t.boundNotificationCode := by
+      intro _; exact ⟨rfl, rfl, rfl⟩)
+    (hW : ∀ t, (f t).taintWords = t.taintWords := by taint_words_kept) :
+    (st.updateTcb tid f).retypeReady :=
+  R.of_kindPreservingWrite
+    (SystemState.updateTcb_preserves_objects_invExt st tid f R.objectsInv)
+    (SystemState.updateTcb_kindPreservingWrite st tid f R.objectsInv hf hW)
+    (SystemState.updateTcb_cdt _ _ _) (SystemState.updateTcb_asidTable _ _ _)
+
+/-- A step that writes no object, keeps the derivation tree, the ASID table and
+every bookkeeping ghost keeps the retype readiness. -/
+theorem _root_.SeLe4n.Model.SystemState.retypeReady.of_tables_eq {st st' : SystemState}
+    (R : st.retypeReady) (hO : st'.objects = st.objects) (hC : st'.cdt = st.cdt)
+    (hA : st'.asidTable = st.asidTable)
+    (hG : SystemState.ghostsKept st' st := by ghosts_kept) : st'.retypeReady :=
+  R.of_kindPreservingWrite (hO ▸ R.objectsInv) (.of_objects_eq hO hG) hC hA
+
+/-- WS-SX SX53.1 part 5: **an admitted window's result is a chain of carves at
+fresh ids and a draw**, on a store `retypeReady` holds of: each carve's id is
+fresh at the state the carves before it left (`RetypeWindowFrame.carveIdFresh`),
+read from the window's refusal and the store's bookkeeping, not from the
+carve's own checks. -/
+theorem untypedRetypeWindowResult_steps {src dst : CSpaceAddr} {req : CarveRequest}
+    {count : Nat} {st : SystemState} (hR : st.retypeReady)
+    (h : untypedRetypeWindowRefusal st src dst req count = none) :
+    RetypeWindowSteps st (untypedRetypeWindowResult src dst req count st) := by
+  obtain ⟨U, ut0, cap, a0, hU, C, F⟩ :=
+    untypedRetypeWindowRefusal_none_frame hR.objectsInv hR.asidInv hR.bookkeeping hR.shape h
+  have hW := untypedRetypeWindowWrites_eq_carves_of_frame C count 0 st cap ut0 (by omega) F
+  have hChain := untypedRetypeWindowCarves_chain_of_frame C count 0 st cap ut0 (by omega) F
+  unfold untypedRetypeWindowResult
+  rw [hU, hW]
+  exact .mk hChain _
 
 end SeLe4n.Kernel

@@ -1163,7 +1163,8 @@ def ipcGuarantees : List Name := [
   ``SeLe4n.Model.TCB.withDeliveredFrame_eq_answerSlots,
   ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_blockedNotResident,
   ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_currentNotResidentElsewhere,
-  ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_residentsHaveTcbs]
+  ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_residentsHaveTcbs,
+  ``SeLe4n.Kernel.untypedStage_carve_preserves_ipcInvariantFull]
 
 /-- Scheduling: selection, timer, budget, domains and scheduling contexts. -/
 def schedulerGuarantees : List Name := [
@@ -2487,7 +2488,9 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.RegisterFile.stageRestartFrame_gpr_untouched,
   ``SeLe4n.RegisterFile.stageRestartFrame_reads_back,
   ``SeLe4n.RegisterFile.stageReturnFrame_gpr_high,
-  ``SeLe4n.RegisterFile.stageReturnFrame_word]
+  ``SeLe4n.RegisterFile.stageReturnFrame_word,
+  ``SeLe4n.Kernel.Architecture.untypedStage_carve_preserves_untypedRegionsDisjoint,
+  ``SeLe4n.Kernel.Architecture.untypedStage_preserves_untypedRegionsDisjoint_nonUntypedChild]
 
 /-- Capabilities: lookup, CSpace operations and slot confinement. -/
 def capabilityGuarantees : List Name := [
@@ -2616,7 +2619,8 @@ def capabilityGuarantees : List Name := [
   ``SeLe4n.Kernel.threadRetirable_currentNowhere,
   ``SeLe4n.Kernel.untypedSourceSetFull_cases,
   ``SeLe4n.Kernel.zombieDescend_depth_never_binds,
-  ``SeLe4n.Kernel.zombiePasses_end]
+  ``SeLe4n.Kernel.zombiePasses_end,
+  ``SeLe4n.Kernel.untypedStage_preserves_capabilityInvariantBundle]
 
 /-- Lifecycle: retype, cleanup and suspension. -/
 def lifecycleGuarantees : List Name := [
@@ -2715,10 +2719,19 @@ def lifecycleGuarantees : List Name := [
   ``SeLe4n.Kernel.untypedRetypeObject_ok_heapAdmitted,
   ``SeLe4n.Kernel.untypedRetypeObject_ok_vspaceRoot,
   ``SeLe4n.Kernel.untypedRetypeObject_refused,
+  ``SeLe4n.Kernel.untypedRetypeObject_refused_allocSizeTooSmall,
+  ``SeLe4n.Kernel.untypedRetypeObject_refused_regionExhausted,
+  ``SeLe4n.Kernel.untypedRetypeObject_refused_typeMismatch,
   ``SeLe4n.Kernel.untypedRetypeOfChecked_heapRefused,
   ``SeLe4n.Kernel.untypedRetypePerformCode_eq,
   ``SeLe4n.Kernel.untypedRetypeRefusalCode_eq,
-  ``SeLe4n.Kernel.untypedRetypeWindow_admitsEveryCarve]
+  ``SeLe4n.Kernel.untypedRetypeWindow_admitsEveryCarve,
+  ``SeLe4n.Kernel.untypedStage_childId_fresh,
+  ``SeLe4n.Kernel.untypedStage_childId_notIrqNode,
+  ``SeLe4n.Kernel.untypedStage_ok_aligned,
+  ``SeLe4n.Kernel.untypedStage_ok_pageAligned,
+  ``SeLe4n.Kernel.untypedStage_ok_resetAdmitted,
+  ``SeLe4n.Kernel.untypedStage_ok_sizeAligned]
 
 /-- Services: registration and lookup. -/
 def serviceGuarantees : List Name := [

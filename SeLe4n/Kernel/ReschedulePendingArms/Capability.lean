@@ -362,13 +362,14 @@ core; and it leaves the scheduler and the store invariant alone.  The dispatch
 turns this into the coverage (`untypedRetypeObject_stepCovers`). -/
 theorem untypedRetypeObject_keyFrameOffChild (src dst : CSpaceAddr) (childId : SeLe4n.ObjId)
     (req : CarveRequest) (st st' : SystemState) (hObjInv : st.objects.invExt)
+    (hIdFresh : carveIdFresh st src childId)
     (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
     (∀ oid, oid ≠ childId → keyInputsOf st'.objects[oid]? = keyInputsOf st.objects[oid]?) ∧
     st.objects[childId]? = none ∧
     (∀ c (t : SeLe4n.ThreadId), t.toObjId = childId → st'.queuedOn c t = false) ∧
     st'.scheduler = st.scheduler ∧ st'.objects.invExt := by
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
-    untypedRetypeObject_ok_decompose src dst childId req st st' hObjInv hStep
+    untypedRetypeObject_ok_decompose src dst childId req st st' hObjInv hIdFresh hStep
   have hFresh := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt
   obtain ⟨ut₀, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, _, _, _, _, _, _, hStUt, hStCh, hOCh,
     hStIdx⟩ := untypedStage_ok_stores st st1 src untypedId childId _ _ hObjInv hRt
