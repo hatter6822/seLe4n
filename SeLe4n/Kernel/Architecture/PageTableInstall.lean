@@ -519,13 +519,13 @@ theorem storeObject_pageTable_tlbFrame {st st1 : SystemState} {tableId : SeLe4n.
     (hS : storeObject tableId (.pageTable t) st = .ok ((), st1)) :
     (∀ a, resolveAsidRoot st1 a = resolveAsidRoot st a) ∧ st1.perCoreTlb = st.perCoreTlb ∧
       st1.tlbShootdown = st.tlbShootdown ∧ st1.tlb = st.tlb := by
-  have hA : st1.asidTable = st.asidTable := by
-    rw [storeObject_asidTable_non_vspaceRoot _ _ _ _ (fun r h => by cases h) hS, hTo]
+  have hA : st1.asidPools = st.asidPools := by
+    exact storeObject_asidPools hS
   refine ⟨fun a => ?_, storeObject_perCoreTlb_eq _ _ _ _ hS,
     storeObject_tlbShootdown_eq _ _ _ _ hS, by unfold storeObject at hS; cases hS; rfl⟩
   unfold resolveAsidRoot SystemState.getVSpaceRoot?
-  rw [hA]
-  cases st.asidTable[a]? with
+  rw [SystemState.asidLookup_congr hA]
+  cases st.asidLookup a with
   | none => rfl
   | some oid =>
     dsimp only
@@ -537,7 +537,7 @@ theorem storeObject_pageTable_tlbFrame {st st1 : SystemState} {tableId : SeLe4n.
 The root the table was installed in keeps its ASID and its slot in the ASID
 table, the table stays a table, and nothing else is written. -/
 theorem pageTableUnmap_ok_resolveAsidRoot_ne {tableId : SeLe4n.ObjId} {st st' : SystemState}
-    (hObjInv : st.objects.invExt) (hAsidK : st.asidTable.invExtK) {table : PageTableObject}
+    (hObjInv : st.objects.invExt) {table : PageTableObject}
     {inst : PageTableInstall} {root : VSpaceRoot} (hT : st.getPageTable? tableId = some table)
     (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
     (hLive : root.tables.contains (inst.slotFor tableId) = true)
@@ -547,15 +547,15 @@ theorem pageTableUnmap_ok_resolveAsidRoot_ne {tableId : SeLe4n.ObjId} {st st' : 
   have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
   have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
   have hNe : tableId ≠ inst.root := by intro hEq; rw [hEq, hRo] at hTo; cases hTo
-  have hA : st'.asidTable[a]? = st.asidTable[a]? := by
+  have hA : st'.asidLookup a = st.asidLookup a := by
     simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
     cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
     | error e => rw [hS1] at h; cases h
     | ok p =>
       obtain ⟨⟨⟩, st1⟩ := p
       rw [hS1] at h
-      have hA1 : st1.asidTable = st.asidTable := by
-        rw [storeObject_asidTable_non_vspaceRoot _ _ _ _ (fun r h => by cases h) hS1, hTo]
+      have hA1 : st1.asidPools = st.asidPools := by
+        exact storeObject_asidPools hS1
       have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
         rw [storeObject_objects_ne _ _ _ _ _ (Ne.symm hNe) hObjInv hS1]; exact hRo
       have hO2 : (tlbInvalidateAsidBroadcast (recordPhysicalWrites st1
@@ -563,22 +563,14 @@ theorem pageTableUnmap_ok_resolveAsidRoot_ne {tableId : SeLe4n.ObjId} {st st' : 
           some (.vspaceRoot root) := by
         rw [tlbInvalidateAsidBroadcast_objects, recordPhysicalWrites_objects]; exact hR1
       have hA2 : (tlbInvalidateAsidBroadcast (recordPhysicalWrites st1
-          (detachWrites st1 root inst tableId)) root.asid).asidTable = st.asidTable := by
-        rw [tlbInvalidateAsidBroadcast_asidTable, recordPhysicalWrites_asidTable, hA1]
-      have hAsidInv := asidTableUnbind_invExt_of
-        (st.asidTable.erase_preserves_invExt root.asid hAsidK.1 hAsidK.2.1)
-        (SeLe4n.Kernel.RobinHood.RHTable.invExtK_invExt hAsidK)
-      have hMid := storeObject_asidTable_vspaceRoot_ne _ st' inst.root _ a
-        (by rw [withoutSubtree_asid]; exact ha) (hA2 ▸ hAsidK)
-        (by rw [hO2, hA2]; exact hAsidInv) h
-      rw [hMid, hO2]
-      dsimp only
+          (detachWrites st1 root inst tableId)) root.asid).asidPools = st.asidPools := by
+        rw [tlbInvalidateAsidBroadcast_asidPools, recordPhysicalWrites_asidPools, hA1]
+      rw [storeObject_asidLookup h]
+      unfold SystemState.asidLookup
       rw [hA2]
-      exact asidTableUnbind_getElem_ne
-        (by intro hb; exact ha (eq_of_beq hb).symm) hAsidK
   unfold resolveAsidRoot SystemState.getVSpaceRoot?
   rw [hA]
-  cases st.asidTable[a]? with
+  cases st.asidLookup a with
   | none => rfl
   | some oid =>
     dsimp only
@@ -598,7 +590,7 @@ the address space's entries on every core (`tlbInvalidateAsidBroadcast`), so
 an entry still cached is of another ASID, which resolves as it did
 (`pageTableUnmap_ok_resolveAsidRoot_ne`); the shootdown state is untouched. -/
 theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore {tableId : SeLe4n.ObjId}
-    {st st' : SystemState} (hObjInv : st.objects.invExt) (hAsidK : st.asidTable.invExtK)
+    {st st' : SystemState} (hObjInv : st.objects.invExt)
     (hC : tlbInvalidationConsistent_perCore st)
     (h : pageTableUnmap tableId st = .ok ((), st')) :
     tlbInvalidationConsistent_perCore st' := by
@@ -625,7 +617,7 @@ theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore {tableId : Se
   | some root =>
   by_cases hLive : root.tables.contains (inst.slotFor tableId) = true
   · have hRes := fun {a : SeLe4n.ASID} (ha : a ≠ root.asid) =>
-      pageTableUnmap_ok_resolveAsidRoot_ne hObjInv hAsidK hT hI hR hLive h ha
+      pageTableUnmap_ok_resolveAsidRoot_ne hObjInv hT hI hR hLive h ha
     simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
     cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
     | error e => rw [hS1] at h; cases h
@@ -655,7 +647,7 @@ theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore {tableId : Se
 (`tlbConsistent`): the ASID invalidation flushes the address space's entries
 from it, and every other ASID resolves as it did. -/
 theorem pageTableUnmap_preserves_tlbConsistent {tableId : SeLe4n.ObjId} {st st' : SystemState}
-    (hObjInv : st.objects.invExt) (hAsidK : st.asidTable.invExtK)
+    (hObjInv : st.objects.invExt)
     (hC : tlbConsistent st st.tlb) (h : pageTableUnmap tableId st = .ok ((), st')) :
     tlbConsistent st' st'.tlb := by
   have hTableOnly : ∀ {table : PageTableObject}, st.getPageTable? tableId = some table →
@@ -678,7 +670,7 @@ theorem pageTableUnmap_preserves_tlbConsistent {tableId : SeLe4n.ObjId} {st st' 
   | some root =>
   by_cases hLive : root.tables.contains (inst.slotFor tableId) = true
   · have hRes := fun {a : SeLe4n.ASID} (ha : a ≠ root.asid) =>
-      pageTableUnmap_ok_resolveAsidRoot_ne hObjInv hAsidK hT hI hR hLive h ha
+      pageTableUnmap_ok_resolveAsidRoot_ne hObjInv hT hI hR hLive h ha
     simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
     cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
     | error e => rw [hS1] at h; cases h

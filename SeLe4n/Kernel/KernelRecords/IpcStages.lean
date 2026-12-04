@@ -232,7 +232,7 @@ theorem notificationSignalDeclassifiedOnCore {ctx : GenericLabelingContext}
       | (rename_i hRec
          have hEq := recordDeclassifiedHops_frame _ _ _ _ _ hRec
          exact hB.of_views (RecordsFrame.of_objects_eq S.invExt (by rw [hEq]) (by rw [hEq])
-           (by rw [hEq]) (by rw [hEq])).replyViews)
+           (by rw [hEq])).replyViews)
 
 end RecordsStage
 

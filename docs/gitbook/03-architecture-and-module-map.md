@@ -468,7 +468,7 @@ and its non-interference status are in
   - `VSpaceBackend` typeclass abstracting page map/unmap/lookup with round-trip obligations,
   - `hashMapVSpaceBackend` instance: the current `HashMap`-backed `VSpaceRoot` satisfying the interface.
 - `SeLe4n/Kernel/Architecture/VSpaceInvariant.lean`
-  - VSpace invariant bundle (5-conjunct: `vspaceAsidRootsUnique`, `vspaceRootNonOverlap`, `asidTableConsistent`, `wxExclusiveInvariant`, `boundedAddressTranslation`),
+  - VSpace invariant bundle (5-conjunct: `vspaceAsidRootsUnique`, `vspaceRootNonOverlap`, `asidBindingsConsistent`, `wxExclusiveInvariant`, `boundedAddressTranslation`),
     success-path and error-path preservation theorems,
     round-trip correctness theorems (`vspaceLookup_after_map`, etc.).
 - `SeLe4n/Kernel/Architecture/TlbModel.lean`

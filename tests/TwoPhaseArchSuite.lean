@@ -559,7 +559,7 @@ private def tph015d_bootRootIsGlobalVSpace : IO Unit := do
       expect "TPH-015d the boot VSpace root holds ASID 0"
         (asid == SeLe4n.ASID.invalid)
       expect "TPH-015d the ASID table binds nothing at ASID 0"
-        (ist.state.asidTable[asid]?.isNone)
+        (ist.state.asidLookup asid).isNone
   | .error e =>
       throw <| IO.userError s!"tph015d: bootFromPlatformChecked failed: {e}"
 
@@ -763,7 +763,7 @@ private def tph015n_paddrBound : IO Unit := do
 
 /-- TPH-015s (WS-SX SX53.2 part 3): the binding-root check refuses a kernel
     root that installs an intermediate table.  The kernel's root is named by no
-    ASID (`globalVSpaceRoot`), so `asidTableConsistent` holds it to no mapping
+    ASID (`globalVSpaceRoot`), so `asidBindingsConsistent` holds it to no mapping
     epoch and no table; the check's `VSpaceRootNoTables` conjunct is what keeps
     the boot from installing one.  The relation broken is that one alone: the
     same root with no table is admitted, by the check and by the boot. -/
@@ -832,10 +832,10 @@ private def tph015n_userVSpaceAdmittedAndRegistered : IO Unit := do
   | .error e => throw <| IO.userError s!"tph015n: user VSpace root refused: {e}"
   | .ok ist =>
       expect "TPH-015n configured user VSpace root admitted with its ASID registered"
-        (ist.state.asidTable[SeLe4n.ASID.ofNat 1]? == some (SeLe4n.ObjId.ofNat 9))
+        (ist.state.asidLookup (SeLe4n.ASID.ofNat 1) == some (SeLe4n.ObjId.ofNat 9))
       expect "TPH-015n binding root stays the global address space beside it"
         (ist.state.globalVSpaceRoot == some SeLe4n.Platform.RPi5.rpi5BootVSpaceRootObjId &&
-          ist.state.asidTable[SeLe4n.ASID.ofNat 0]?.isNone)
+          (ist.state.asidLookup (SeLe4n.ASID.ofNat 0)).isNone)
 
 /-- TPH-015o (WS-BP BP3.2): two VSpace roots on one ASID are refused —
     between two configured roots, and between a configured root and the

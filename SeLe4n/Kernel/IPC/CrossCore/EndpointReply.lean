@@ -4291,7 +4291,7 @@ theorem endpointReceiveDualOnCore_objects_capacity_le
                   obtain ⟨⟨⟩, stStashed⟩ := pStash
                   have hC3 := (SystemState.recordReplyStasher_kindPreservingWrite st2
                     (SeLe4n.ReplyId.optCode replyId) receiver hObjInv2).ghosts.objectsCapacity
-                  simpa using Nat.le_trans (Nat.le_trans hC hC3) (storeObject_capacity_le hStash).1
+                  simpa using Nat.le_trans (Nat.le_trans hC hC3) (storeObject_capacity_le hStash)
               · exact Nat.le_refl _
 
 /-- **WS-RR RR8.12 (frame)**: a cross-core receive that **rendezvouses** moves no

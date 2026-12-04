@@ -95,8 +95,8 @@ theorem setTlbOnCore_tlbOnCore_ne (st : SystemState) {c c' : CoreId}
 `SystemState` field frames (all `rfl`, the record-update shape). -/
 @[simp] theorem setTlbOnCore_objects (st : SystemState) (c : CoreId) (t : TlbState) :
     (setTlbOnCore st c t).objects = st.objects := rfl
-@[simp] theorem setTlbOnCore_asidTable (st : SystemState) (c : CoreId) (t : TlbState) :
-    (setTlbOnCore st c t).asidTable = st.asidTable := rfl
+@[simp] theorem setTlbOnCore_asidPools (st : SystemState) (c : CoreId) (t : TlbState) :
+    (setTlbOnCore st c t).asidPools = st.asidPools := rfl
 @[simp] theorem setTlbOnCore_scheduler (st : SystemState) (c : CoreId) (t : TlbState) :
     (setTlbOnCore st c t).scheduler = st.scheduler := rfl
 @[simp] theorem setTlbOnCore_machine (st : SystemState) (c : CoreId) (t : TlbState) :
@@ -260,7 +260,7 @@ theorem tlbInsertOnCore_tlbOnCore_ne (st : SystemState) {c c' : CoreId}
 scheduler, machine, ASID table, and shootdown state all frame. -/
 theorem tlbInsertOnCore_frame (st : SystemState) (c : CoreId) (entry : TlbEntry) :
     (tlbInsertOnCore st c entry).objects = st.objects ∧
-    (tlbInsertOnCore st c entry).asidTable = st.asidTable ∧
+    (tlbInsertOnCore st c entry).asidPools = st.asidPools ∧
     (tlbInsertOnCore st c entry).scheduler = st.scheduler ∧
     (tlbInsertOnCore st c entry).machine = st.machine ∧
     (tlbInsertOnCore st c entry).tlbShootdown = st.tlbShootdown := by
@@ -279,8 +279,8 @@ theorem tlbInsertOnCore_eq_with (st : SystemState) (c : CoreId) (entry : TlbEntr
 @[simp] theorem tlbInsertOnCore_objects (st : SystemState) (c : CoreId) (entry : TlbEntry) :
     (tlbInsertOnCore st c entry).objects = st.objects := (tlbInsertOnCore_frame st c entry).1
 
-@[simp] theorem tlbInsertOnCore_asidTable (st : SystemState) (c : CoreId) (entry : TlbEntry) :
-    (tlbInsertOnCore st c entry).asidTable = st.asidTable := (tlbInsertOnCore_frame st c entry).2.1
+@[simp] theorem tlbInsertOnCore_asidPools (st : SystemState) (c : CoreId) (entry : TlbEntry) :
+    (tlbInsertOnCore st c entry).asidPools = st.asidPools := (tlbInsertOnCore_frame st c entry).2.1
 
 @[simp] theorem tlbInsertOnCore_scheduler (st : SystemState) (c : CoreId) (entry : TlbEntry) :
     (tlbInsertOnCore st c entry).scheduler = st.scheduler := (tlbInsertOnCore_frame st c entry).2.2.1
@@ -331,7 +331,7 @@ objects, scheduler, machine, ASID table, and shootdown state all frame. -/
 theorem tlbInvalidateOnCore_frame (st : SystemState) (c : CoreId)
     (op : TlbInvalidation) :
     (tlbInvalidateOnCore st c op).objects = st.objects ∧
-    (tlbInvalidateOnCore st c op).asidTable = st.asidTable ∧
+    (tlbInvalidateOnCore st c op).asidPools = st.asidPools ∧
     (tlbInvalidateOnCore st c op).scheduler = st.scheduler ∧
     (tlbInvalidateOnCore st c op).machine = st.machine ∧
     (tlbInvalidateOnCore st c op).tlbShootdown = st.tlbShootdown :=
@@ -362,11 +362,11 @@ theorem tlbShootdownBroadcast_perCoreTlb {st st' : SystemState}
 /-- **WS-SM SM7.C.4** (broadcast frame): the broadcast frames the ASID
 table — page-table resolution (`resolveAsidRoot`) is unchanged, so TLB
 consistency transports across a broadcast. -/
-theorem tlbShootdownBroadcast_asidTable {st st' : SystemState}
+theorem tlbShootdownBroadcast_asidPools {st st' : SystemState}
     {initiator : CoreId} {targets : List CoreId} {op : TlbInvalidation}
     {sgis : List (CoreId × SgiKind)}
     (h : tlbShootdownBroadcast st initiator targets op = some (st', sgis)) :
-    st'.asidTable = st.asidTable := by
+    st'.asidPools = st.asidPools := by
   unfold tlbShootdownBroadcast at h
   cases hfold : targets.foldlM
       (fun s c => enqueueShootdown s c (roundDescriptor st.tlbShootdown initiator op))
@@ -467,15 +467,15 @@ theorem tlbInvalidateOnAllCores_objects {st st' : SystemState}
   show posted.objects = st.objects
   exact (tlbShootdownBroadcast_frame hb).1
 
-theorem tlbInvalidateOnAllCores_asidTable {st st' : SystemState}
+theorem tlbInvalidateOnAllCores_asidPools {st st' : SystemState}
     {initiator : CoreId} {targets : List CoreId} {op : TlbInvalidation}
     {sgis : List (CoreId × SgiKind)}
     (h : tlbInvalidateOnAllCores st initiator targets op = some (st', sgis)) :
-    st'.asidTable = st.asidTable := by
+    st'.asidPools = st.asidPools := by
   obtain ⟨posted, hb, hst⟩ := tlbInvalidateOnAllCores_spec h
   rw [hst]
-  show posted.asidTable = st.asidTable
-  exact tlbShootdownBroadcast_asidTable hb
+  show posted.asidPools = st.asidPools
+  exact tlbShootdownBroadcast_asidPools hb
 
 /-- **WS-SM SM7.C.4**: from a quiescent shootdown state the cross-core
 invalidation always succeeds — the plan §4.1 capacity-sufficiency argument
@@ -545,14 +545,14 @@ def tlbInvalidationConsistent_perCore (st : SystemState) : Prop :=
   ∀ c : CoreId, ∀ e ∈ (tlbOnCore st c).entries, tlbEntryOk st c e
 
 /-- **WS-SM SM7.C.5** (the transport lever): `tlbEntryOk` carries across a
-frame that preserves the page tables (`objects` + `asidTable` ⇒ the same
+frame that preserves the page tables (`objects` + `asidPools` ⇒ the same
 `resolveAsidRoot`) and does not *drop* any pending descriptor for `c`
 (pending-superset).  Every preservation proof rides this: an invalidation
 removes entries (survivors keep their witness) and never shrinks the page
 tables or the pending set below what covers a stale survivor. -/
 theorem tlbEntryOk_of_frame {st st' : SystemState} {c : CoreId} {e : TlbEntry}
     (hObjects : st'.objects = st.objects)
-    (hAsidTable : st'.asidTable = st.asidTable)
+    (hAsidTable : st'.asidPools = st.asidPools)
     (hPend : ∀ d ∈ st.tlbShootdown.pendingOnCore c,
       d ∈ st'.tlbShootdown.pendingOnCore c)
     (h : tlbEntryOk st c e) : tlbEntryOk st' c e := by
@@ -560,27 +560,27 @@ theorem tlbEntryOk_of_frame {st st' : SystemState} {c : CoreId} {e : TlbEntry}
   · obtain ⟨rootId, root, hResolve, hLookup⟩ := hCon
     refine Or.inl ⟨rootId, root, ?_, hLookup⟩
     unfold resolveAsidRoot SystemState.getVSpaceRoot? at hResolve ⊢
-    rw [hObjects, hAsidTable]; exact hResolve
+    rw [hObjects, SystemState.asidLookup_congr hAsidTable]; exact hResolve
   · exact Or.inr ⟨desc, hPend desc hmem, hmatch⟩
 
 /-- **WS-SM SM7.C.5**: the common case of `tlbEntryOk_of_frame` — an op that
 frames the page tables **and** the shootdown state entirely (equality) carries
 `tlbEntryOk` unchanged. -/
 theorem tlbEntryOk_of_frame_eq {st st' : SystemState} {c : CoreId} {e : TlbEntry}
-    (hObjects : st'.objects = st.objects) (hAsidTable : st'.asidTable = st.asidTable)
+    (hObjects : st'.objects = st.objects) (hAsidTable : st'.asidPools = st.asidPools)
     (hShoot : st'.tlbShootdown = st.tlbShootdown)
     (h : tlbEntryOk st c e) : tlbEntryOk st' c e :=
   tlbEntryOk_of_frame hObjects hAsidTable (fun d hd => by rw [hShoot]; exact hd) h
 
 /-- **WS-SM SM7.C.5**: per-entry consistency carries across a page-table frame
-(`objects` + `asidTable` ⇒ the same `resolveAsidRoot`). -/
+(`objects` + `asidPools` ⇒ the same `resolveAsidRoot`). -/
 theorem tlbEntryConsistent_of_frame {st st' : SystemState} {e : TlbEntry}
-    (hObjects : st'.objects = st.objects) (hAsidTable : st'.asidTable = st.asidTable)
+    (hObjects : st'.objects = st.objects) (hAsidTable : st'.asidPools = st.asidPools)
     (h : tlbEntryConsistent st e) : tlbEntryConsistent st' e := by
   obtain ⟨rootId, root, hResolve, hLookup⟩ := h
   refine ⟨rootId, root, ?_, hLookup⟩
   unfold resolveAsidRoot SystemState.getVSpaceRoot? at hResolve ⊢
-  rw [hObjects, hAsidTable]; exact hResolve
+  rw [hObjects, SystemState.asidLookup_congr hAsidTable]; exact hResolve
 
 /-- **WS-SM SM7.F.2**: on a **quiescent** shootdown state (no pending
 descriptors), the pending disjunct of `tlbEntryOk` is unavailable, so every
@@ -637,21 +637,21 @@ theorem tlbInvalidationConsistent_perCore_bootCore {st : SystemState}
 
 /-- **WS-SM SM7.C.5** (consistency monotonicity + page-table frame): a TLB
 view that is a subset of a consistent view, read against a state with the
-*same* page tables (`objects` + `asidTable`, hence the same
+*same* page tables (`objects` + `asidPools`, hence the same
 `resolveAsidRoot`), is itself consistent.  This is the lever every
 invalidation-preserves-consistency proof uses: invalidation only removes
 entries and never touches the page tables. -/
 theorem tlbConsistent_of_subset_of_state_frame {st st' : SystemState}
     {t t' : TlbState}
     (hObjects : st'.objects = st.objects)
-    (hAsidTable : st'.asidTable = st.asidTable)
+    (hAsidTable : st'.asidPools = st.asidPools)
     (hSub : ∀ e ∈ t'.entries, e ∈ t.entries)
     (hConsist : tlbConsistent st t) :
     tlbConsistent st' t' := by
   intro entry hMem rootId root hResolve
   have hResolve' : resolveAsidRoot st entry.asid = some (rootId, root) := by
     unfold resolveAsidRoot SystemState.getVSpaceRoot? at hResolve ⊢
-    rw [hAsidTable, hObjects] at hResolve
+    rw [SystemState.asidLookup_congr hAsidTable, hObjects] at hResolve
     exact hResolve
   exact hConsist entry (hSub entry hMem) rootId root hResolve'
 
@@ -689,7 +689,7 @@ theorem tlbInsertOnCore_preserves_tlbInvalidationConsistent_perCore
     tlbInvalidationConsistent_perCore (tlbInsertOnCore st c entry) := by
   have hObj : (tlbInsertOnCore st c entry).objects = st.objects :=
     (tlbInsertOnCore_frame st c entry).1
-  have hAsid : (tlbInsertOnCore st c entry).asidTable = st.asidTable :=
+  have hAsid : (tlbInsertOnCore st c entry).asidPools = st.asidPools :=
     (tlbInsertOnCore_frame st c entry).2.1
   have hShoot : (tlbInsertOnCore st c entry).tlbShootdown = st.tlbShootdown :=
     (tlbInsertOnCore_frame st c entry).2.2.2.2
@@ -741,7 +741,7 @@ cross-core invalidation, applied to a per-core-consistent state:
 1. **removes every covered (stale) entry on every core** — the SMP-C4
    safety guarantee (no core caches a translation the operand retired);
 2. **preserves per-core consistency** — the broadcast frames the page
-   tables (`objects` + `asidTable` ⇒ `resolveAsidRoot` unchanged) and
+   tables (`objects` + `asidPools` ⇒ `resolveAsidRoot` unchanged) and
    only removes entries, so every core's surviving view still matches the
    page tables.
 
@@ -771,7 +771,7 @@ theorem tlbConsistency_cross_subsystem
     · exact mem_of_mem_applyTlbInvalidation he
     · exact he
   refine Or.inl (tlbEntryConsistent_of_frame
-    (tlbInvalidateOnAllCores_objects h) (tlbInvalidateOnAllCores_asidTable h) ?_)
+    (tlbInvalidateOnAllCores_objects h) (tlbInvalidateOnAllCores_asidPools h) ?_)
   exact tlbEntryConsistent_of_ok_of_quiescent hq (hConsist c e hpre)
 
 -- ============================================================================
@@ -944,8 +944,8 @@ theorem tlbInvalidateOnAllCoresCoalescing_frame (st : SystemState)
     (initiator : CoreId) (targets : List CoreId) (op : TlbInvalidation) :
     (tlbInvalidateOnAllCoresCoalescing st initiator targets op).1.objects =
       st.objects ∧
-    (tlbInvalidateOnAllCoresCoalescing st initiator targets op).1.asidTable =
-      st.asidTable := ⟨rfl, rfl⟩
+    (tlbInvalidateOnAllCoresCoalescing st initiator targets op).1.asidPools =
+      st.asidPools := ⟨rfl, rfl⟩
 
 /-- **WS-SM SM7.C.4**: wherever the strict `tlbInvalidateOnAllCores`
 succeeds (always from a quiescent state), the coalescing form commits the
@@ -1193,7 +1193,7 @@ shootdown state — objects, the ASID table, scheduler, and machine frame, so
 theorem handleTlbShootdownReqOnCorePerCore_frame (st : SystemState)
     (c : CoreId) :
     (handleTlbShootdownReqOnCorePerCore st c).objects = st.objects ∧
-    (handleTlbShootdownReqOnCorePerCore st c).asidTable = st.asidTable :=
+    (handleTlbShootdownReqOnCorePerCore st c).asidPools = st.asidPools :=
   ⟨rfl, rfl⟩
 
 /-- **WS-SM SM7.C**: the per-core handler preserves the per-core invariant
@@ -1328,12 +1328,12 @@ theorem foldl_handleTlbShootdownReqOnCorePerCore_agrees :
         handleTlbShootdownReqOnCore_tlbShootdown_eq, h2]
 
 /-- **WS-SM SM7.C** (the per-core fold frames the page tables): folding the
-per-core handler over any target list leaves `objects` and `asidTable`
+per-core handler over any target list leaves `objects` and `asidPools`
 unchanged. -/
 theorem foldl_handleTlbShootdownReqOnCorePerCore_frame :
     ∀ (targets : List CoreId) (st : SystemState),
       (targets.foldl handleTlbShootdownReqOnCorePerCore st).objects = st.objects ∧
-      (targets.foldl handleTlbShootdownReqOnCorePerCore st).asidTable = st.asidTable := by
+      (targets.foldl handleTlbShootdownReqOnCorePerCore st).asidPools = st.asidPools := by
   intro targets
   induction targets with
   | nil => intro st; exact ⟨rfl, rfl⟩
@@ -1520,14 +1520,14 @@ theorem shootdownRoundPerCore_invalidates_perCore {st final : SystemState}
 theorem shootdownRoundPerCore_frame {st final : SystemState}
     {initiator : CoreId} {targets : List CoreId} {op : TlbInvalidation}
     (h : shootdownRoundPerCore st initiator targets op = some final) :
-    final.objects = st.objects ∧ final.asidTable = st.asidTable := by
+    final.objects = st.objects ∧ final.asidPools = st.asidPools := by
   obtain ⟨posted, sgis, hb, hfinal⟩ := shootdownRoundPerCore_spec h
   subst hfinal
   obtain ⟨ho, ha⟩ := foldl_handleTlbShootdownReqOnCorePerCore_frame targets
     (tlbShootdownLocalPerCore posted initiator op)
   refine ⟨ho.trans ?_, ha.trans ?_⟩
   · show posted.objects = st.objects; exact (tlbShootdownBroadcast_frame hb).1
-  · show posted.asidTable = st.asidTable; exact tlbShootdownBroadcast_asidTable hb
+  · show posted.asidPools = st.asidPools; exact tlbShootdownBroadcast_asidPools hb
 
 /-- **WS-SM SM7.C**: the per-core round preserves the per-core invariant —
 invalidation only removes entries and the round frames the page tables. -/
@@ -1586,7 +1586,7 @@ noncomputable def drainInitiatorPerCoreView (st : SystemState) (c : CoreId)
 theorem drainInitiatorPerCoreView_frame (st : SystemState) (c : CoreId)
     (ops : List TlbInvalidation) :
     (drainInitiatorPerCoreView st c ops).objects = st.objects ∧
-    (drainInitiatorPerCoreView st c ops).asidTable = st.asidTable := ⟨rfl, rfl⟩
+    (drainInitiatorPerCoreView st c ops).asidPools = st.asidPools := ⟨rfl, rfl⟩
 
 /-- **WS-SM SM7.C**: after the initiator drain, the initiator's own view has
 retired the operands. -/
@@ -2218,8 +2218,8 @@ theorem handleTlbShootdownReqOnCorePerCoreInWindow_tlbOnCore_ne
 theorem handleTlbShootdownReqOnCorePerCoreInWindow_frame (st : SystemState)
     (c : CoreId) (lo hi : Nat) :
     (handleTlbShootdownReqOnCorePerCoreInWindow st c lo hi).objects = st.objects ∧
-    (handleTlbShootdownReqOnCorePerCoreInWindow st c lo hi).asidTable =
-      st.asidTable := ⟨rfl, rfl⟩
+    (handleTlbShootdownReqOnCorePerCoreInWindow st c lo hi).asidPools =
+      st.asidPools := ⟨rfl, rfl⟩
 
 /-- **WS-SM SM7.F.3 (the bridge)**: on a core whose queue holds only this
 commit's own descriptors, the window per-core handler **is** the SM7.C
@@ -2812,16 +2812,17 @@ theorem tlbPushWalked_eq (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
 /-- WS-ZA ZA5.4: **`tlbFillOnCore` as compiled** — the walk's ASID table, root
 and mapping read in place, the view searched field by field
 (`tlbEntriesHoldWalked`), and a new entry written over one of the core's spare
-cells (`tlbPushWalked`), so a fill on a core with a spare allocates nothing.
+cells (`tlbPushWalked`), so a fill on a core with a spare allocates nothing; the
+ASID's root is read as its entry's word (`AsidPoolTable.entryWord`), so no
+`Option` is built.
 `ASID.invalid` fills nothing, as `resolveAsidRoot` resolves no root under it
 (WS-SX SX53.2 part 3). -/
 @[inline] def tlbFillOnCoreWords (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) : SystemState :=
   if asid = SeLe4n.ASID.invalid then st else
-  match st.asidTable[asid]? with
-  | none => st
-  | some oid =>
-    match st.getVSpaceRoot? oid with
+  let w := st.asidPools.entryWord asid
+  if w = 0 then st else
+    match st.getVSpaceRoot? (SeLe4n.ObjId.ofNat (w - 1)) with
     | none => st
     | some root =>
       if root.asid = asid then
@@ -2838,10 +2839,13 @@ cells (`tlbPushWalked`), so a fill on a core with a spare allocates nothing.
   by_cases hI : asid = SeLe4n.ASID.invalid
   · simp only [hI, if_true]
   simp only [hI, if_false]
-  cases hA : st.asidTable[asid]? with
-  | none => rfl
-  | some oid =>
-  dsimp only
+  rw [show st.asidLookup asid = SeLe4n.Model.asidEntryRoot? (st.asidPools.entryWord asid) from
+    AsidPoolTable.lookup_eq_entryWord _ _]
+  unfold SeLe4n.Model.asidEntryRoot?
+  by_cases hW : st.asidPools.entryWord asid = 0
+  · simp only [hW, if_true]
+  simp only [hW, if_false]
+  generalize SeLe4n.ObjId.ofNat (st.asidPools.entryWord asid - 1) = oid
   cases hV : st.getVSpaceRoot? oid with
   | none => rfl
   | some root =>
@@ -2861,7 +2865,7 @@ state — it only touches `perCoreTlb`. -/
 theorem tlbFillOnCore_frame (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) :
     (tlbFillOnCore st c asid vaddr).objects = st.objects ∧
-    (tlbFillOnCore st c asid vaddr).asidTable = st.asidTable ∧
+    (tlbFillOnCore st c asid vaddr).asidPools = st.asidPools ∧
     (tlbFillOnCore st c asid vaddr).tlbShootdown = st.tlbShootdown := by
   unfold tlbFillOnCore
   cases tlbWalkEntry st asid vaddr with
@@ -2913,7 +2917,7 @@ of the scalar `vspaceUnmapPageWithFlush_preserves_tlbConsistent` (via the raw
 `vspaceUnmapPage_entry_consistent_frame`). -/
 theorem vspaceUnmapPageWithFlush_tlbEntryConsistent_frame
     {st stF : SystemState} (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (hObjK : st.objects.invExtK) (hAsidK : st.asidTable.invExtK)
+    (hObjK : st.objects.invExtK)
     (hMappingsWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
       st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
     (hMappingsSize : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
@@ -2931,7 +2935,7 @@ theorem vspaceUnmapPageWithFlush_tlbEntryConsistent_frame
       simp only [Except.ok.injEq, Prod.mk.injEq]
       intro hStep
       have hObj : stF.objects = pair.2.objects := by rw [← hStep.2]
-      have hAsid : stF.asidTable = pair.2.asidTable := by rw [← hStep.2]
+      have hAsid : stF.asidPools = pair.2.asidPools := by rw [← hStep.2]
       -- the pre-state conjunction gives the resolution witness AND the implication
       -- form the (implication-shaped) VSpace frame lemma consumes
       obtain ⟨rid, r, hres_st, hlk_st⟩ := hCon
@@ -2943,10 +2947,10 @@ theorem vspaceUnmapPageWithFlush_tlbEntryConsistent_frame
       have hImplMid : ∀ rootId root, resolveAsidRoot pair.2 e.asid = some (rootId, root) →
           VSpaceRoot.lookup root e.vaddr = some (e.paddr, e.perms) :=
         vspaceUnmapPage_entry_consistent_frame st pair.2 asid vaddr hBase
-          hObjK hAsidK hMappingsWF hMappingsSize e hNotMatch hImplPre
+          hObjK hMappingsWF hMappingsSize e hNotMatch hImplPre
       -- the unmap never unbinds an ASID: `e.asid` still resolves post-unmap
       have hIsSomeMid : (resolveAsidRoot pair.2 e.asid).isSome :=
-        vspaceUnmapPage_resolveAsidRoot_isSome asid vaddr hBase hObjK hAsidK
+        vspaceUnmapPage_resolveAsidRoot_isSome asid vaddr hBase hObjK 
           (Option.isSome_iff_exists.mpr ⟨(rid, r), hres_st⟩)
       obtain ⟨⟨rid', r'⟩, hres_mid⟩ := Option.isSome_iff_exists.mp hIsSomeMid
       exact tlbEntryConsistent_of_frame hObj hAsid
@@ -2984,7 +2988,7 @@ theorem vspaceUnmapPageWithShootdownPerCore_preserves_of_flush
     {st stF : SystemState}
     (hq : shootdownQuiescent st.tlbShootdown)
     (hConsist : tlbInvalidationConsistent_perCore st)
-    (hObjK : st.objects.invExtK) (hAsidK : st.asidTable.invExtK)
+    (hObjK : st.objects.invExtK)
     (hMappingsWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
       st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
     (hMappingsSize : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
@@ -3015,7 +3019,7 @@ theorem vspaceUnmapPageWithShootdownPerCore_preserves_of_flush
   have hAsidPost : (drainInitiatorPerCoreView
       (tlbShootdownBroadcastCoalescing stF executingCore
         (shootdownTargets executingCore) (encodePageInvalidation asid vaddr))
-      executingCore [encodePageInvalidation asid vaddr]).asidTable = stF.asidTable := rfl
+      executingCore [encodePageInvalidation asid vaddr]).asidPools = stF.asidPools := rfl
   intro c e he
   by_cases hc : c = executingCore
   · -- initiator core: the wrapper retired the operand on this view
@@ -3032,7 +3036,7 @@ theorem vspaceUnmapPageWithShootdownPerCore_preserves_of_flush
       rw [encodePageInvalidation_matches asid vaddr hA hV] at hnm
       cases hnm
     have hConF : tlbEntryConsistent stF e :=
-      vspaceUnmapPageWithFlush_tlbEntryConsistent_frame asid vaddr hObjK hAsidK
+      vspaceUnmapPageWithFlush_tlbEntryConsistent_frame asid vaddr hObjK 
         hMappingsWF hMappingsSize hUF' hNotMatch (hAllCon executingCore e hmemB)
     exact Or.inl (tlbEntryConsistent_of_frame hObjPost hAsidPost hConF)
   · -- remote core: view unchanged, but the round posted a covering descriptor
@@ -3065,7 +3069,7 @@ theorem vspaceUnmapPageWithShootdownPerCore_preserves_of_flush
         rintro ⟨hA, hV⟩
         exact hb (encodePageInvalidation_matches asid vaddr hA hV)
       have hConF : tlbEntryConsistent stF e :=
-        vspaceUnmapPageWithFlush_tlbEntryConsistent_frame asid vaddr hObjK hAsidK
+        vspaceUnmapPageWithFlush_tlbEntryConsistent_frame asid vaddr hObjK 
           hMappingsWF hMappingsSize hUF' hNotMatch (hAllCon c e he)
       exact Or.inl (tlbEntryConsistent_of_frame hObjPost hAsidPost hConF)
 
@@ -3095,7 +3099,7 @@ theorem vspaceUnmapPageWithShootdownPerCore_preserves_tlbInvalidationConsistent_
     {st st' : SystemState}
     (hq : shootdownQuiescent st.tlbShootdown)
     (hConsist : tlbInvalidationConsistent_perCore st)
-    (hObjK : st.objects.invExtK) (hAsidK : st.asidTable.invExtK)
+    (hObjK : st.objects.invExtK)
     (hMappingsWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
       st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
     (hMappingsSize : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
@@ -3116,7 +3120,7 @@ theorem vspaceUnmapPageWithShootdownPerCore_preserves_tlbInvalidationConsistent_
       simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
       subst hStep
       exact vspaceUnmapPageWithShootdownPerCore_preserves_of_flush hq hConsist hObjK
-        hAsidK hMappingsWF hMappingsSize hUF'
+        hMappingsWF hMappingsSize hUF'
 
 -- ============================================================================
 -- SM7.F.4(a)+(b)(ii) (initiator-atomic map seam + live fill) — the shootdown-
@@ -3135,7 +3139,7 @@ flush touches no page table.  The per-core lift of the raw
 theorem vspaceMapPageCheckedWithFlushFromState_tlbEntryConsistent_frame
     {st stF : SystemState} (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (paddr : SeLe4n.PAddr) (perms : PagePermissions)
-    (hObjK : st.objects.invExtK) (hAsidK : st.asidTable.invExtK)
+    (hObjK : st.objects.invExtK)
     (hMappingsWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
       st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
     (hStep : vspaceMapPageCheckedWithFlushFromState asid vaddr paddr perms st
@@ -3159,7 +3163,7 @@ theorem vspaceMapPageCheckedWithFlushFromState_tlbEntryConsistent_frame
             simp only [Except.ok.injEq, Prod.mk.injEq]
             intro hStep
             have hObj : stF.objects = pair.2.objects := by rw [← hStep.2]
-            have hAsid : stF.asidTable = pair.2.asidTable := by rw [← hStep.2]
+            have hAsid : stF.asidPools = pair.2.asidPools := by rw [← hStep.2]
             obtain ⟨rid, r, hres_st, hlk_st⟩ := hCon
             have hImplPre : ∀ rootId root, resolveAsidRoot st e.asid = some (rootId, root) →
                 VSpaceRoot.lookup root e.vaddr = some (e.paddr, e.perms) := by
@@ -3169,9 +3173,9 @@ theorem vspaceMapPageCheckedWithFlushFromState_tlbEntryConsistent_frame
             have hImplMid : ∀ rootId root, resolveAsidRoot pair.2 e.asid = some (rootId, root) →
                 VSpaceRoot.lookup root e.vaddr = some (e.paddr, e.perms) :=
               vspaceMapPage_entry_consistent_frame st pair.2 asid vaddr paddr perms hBase
-                hObjK hAsidK hMappingsWF e hNotMatch hImplPre
+                hObjK hMappingsWF e hNotMatch hImplPre
             have hIsSomeMid : (resolveAsidRoot pair.2 e.asid).isSome :=
-              vspaceMapPage_resolveAsidRoot_isSome asid vaddr paddr perms hBase hObjK hAsidK
+              vspaceMapPage_resolveAsidRoot_isSome asid vaddr paddr perms hBase hObjK 
                 (Option.isSome_iff_exists.mpr ⟨(rid, r), hres_st⟩)
             obtain ⟨⟨rid', r'⟩, hres_mid⟩ := Option.isSome_iff_exists.mp hIsSomeMid
             exact tlbEntryConsistent_of_frame hObj hAsid
@@ -3233,7 +3237,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_preserves_tlbInvalidat
     {paddr : SeLe4n.PAddr} {perms : PagePermissions} {st st' : SystemState}
     (hq : shootdownQuiescent st.tlbShootdown)
     (hConsist : tlbInvalidationConsistent_perCore st)
-    (hObjK : st.objects.invExtK) (hAsidK : st.asidTable.invExtK)
+    (hObjK : st.objects.invExtK)
     (hMappingsWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
       st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
     (hStep : vspaceMapPageCheckedWithShootdownFromStatePerCore executingCore asid
@@ -3278,7 +3282,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_preserves_tlbInvalidat
           rw [hA] at hres; rw [hV] at hlk
           simp [vspaceHasTranslation, hres, hlk] at hFresh
         exact Or.inl (vspaceMapPageCheckedWithFlushFromState_tlbEntryConsistent_frame
-          asid vaddr paddr perms hObjK hAsidK hMappingsWF hFlush hNotMatch hConSt)
+          asid vaddr paddr perms hObjK hMappingsWF hFlush hNotMatch hConSt)
       -- (2) the drain preserves it, and (3) the fill adds a consistent-by-
       -- construction entry, so the committed post-state is per-core consistent
       exact tlbFillOnCore_preserves_tlbInvalidationConsistent_perCore _ _ _ _
@@ -3349,8 +3353,8 @@ theorem tlbInvalidateAsidBroadcast_eq_with (st : SystemState) (asid : SeLe4n.ASI
 @[simp] theorem tlbInvalidateAsidBroadcast_objects (st : SystemState) (asid : SeLe4n.ASID) :
     (tlbInvalidateAsidBroadcast st asid).objects = st.objects := by
   rw [tlbInvalidateAsidBroadcast_eq_with]
-@[simp] theorem tlbInvalidateAsidBroadcast_asidTable (st : SystemState) (asid : SeLe4n.ASID) :
-    (tlbInvalidateAsidBroadcast st asid).asidTable = st.asidTable := by
+@[simp] theorem tlbInvalidateAsidBroadcast_asidPools (st : SystemState) (asid : SeLe4n.ASID) :
+    (tlbInvalidateAsidBroadcast st asid).asidPools = st.asidPools := by
   rw [tlbInvalidateAsidBroadcast_eq_with]
 @[simp] theorem tlbInvalidateAsidBroadcast_scheduler (st : SystemState) (asid : SeLe4n.ASID) :
     (tlbInvalidateAsidBroadcast st asid).scheduler = st.scheduler := by
@@ -3370,7 +3374,7 @@ theorem tlbInvalidateAsidBroadcast_eq_with (st : SystemState) (asid : SeLe4n.ASI
 /-- The broadcast moves none of the bookkeeping ghosts. -/
 theorem tlbInvalidateAsidBroadcast_ghostsKept (st : SystemState) (asid : SeLe4n.ASID) :
     SystemState.ghostsKept (tlbInvalidateAsidBroadcast st asid) st := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [tlbInvalidateAsidBroadcast_eq_with] <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> rw [tlbInvalidateAsidBroadcast_eq_with] <;>
     first | rfl | exact Nat.le_refl _
 
 /-- An entry left on any core's view after the broadcast was there before, of

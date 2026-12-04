@@ -484,7 +484,7 @@ def otherStatementsUnstated : List (Name × String) := [
   (``SeLe4n.Platform.Boot.installRootServer_interfaceRegistry, "(d)"),
   (``SeLe4n.Platform.Boot.installRootServer_threadStateConsistent, "(d)"),
   (``SeLe4n.Platform.Boot.wellFormedDiagnostic_reports_a_fault, "(d)"),
-  (``SeLe4n.Platform.Boot.installBootVSpaceRoot_asidTable_lookup, "(d)"),
+  (``SeLe4n.Platform.Boot.installBootVSpaceRoot_asidLookup, "(d)"),
   (``SeLe4n.Platform.Boot.bootToRuntime_invariantBridge_empty, "(d)"),
   (``SeLe4n.Platform.extractPeripheralsWalk_zero_fuel, "(d)"),
   (``SeLe4n.Platform.extractPeripherals_fuel_sufficient_for_BCM2712, "(d)"),

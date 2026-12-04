@@ -34,7 +34,7 @@ theorem storeEndpointOver {st s : SystemState} {oid : SeLe4n.ObjId} {ep ep' : En
     RecordsEndpointFrame st pair.2 := by
   obtain ⟨⟨⟩, s'⟩ := pair
   exact F.trans (storeObject F.invExt h (by rw [F.core.views, hObj]; rfl)
-    (by rw [F.ntfnViews, hObj]; rfl) (fun _ h => by cases h))
+    (by rw [F.ntfnViews, hObj]; rfl))
 
 /-- **The endpoint-queue removal keeps every core view and the notification
 queues**: endpoint stores and queue-link writes. -/
@@ -171,7 +171,7 @@ namespace RecordsCoreFrame
 theorem of_ntfnLinksRewritten {st s : SystemState} (h : ntfnLinksRewritten st s) :
     RecordsCoreFrame st s := by
   obtain ⟨hEq, hInv, hK⟩ := h
-  refine ⟨fun k => ?_, by rw [hEq], hInv, by rw [hEq], by rw [hEq]⟩
+  refine ⟨fun k => ?_, by rw [hEq], hInv, by rw [hEq]⟩
   rcases hK k with e | ⟨t, t', ht, ht', np, nn, rfl⟩
   · rw [e]
   · rw [ht, ht']; rfl
@@ -302,7 +302,7 @@ theorem notificationSignalDeclassifiedOnCore {ctx : GenericLabelingContext}
     | (rename_i hRec
        have hEq := recordDeclassifiedHops_frame _ _ _ _ _ hRec
        exact S.trans (of_frame (RecordsFrame.of_objects_eq S.invExt (by rw [hEq]) (by rw [hEq])
-         (by rw [hEq]) (by rw [hEq]))))
+         (by rw [hEq]))))
 
 /-- The wait, from a waiter parked on nothing. -/
 theorem notificationWaitOnCore {nid : SeLe4n.ObjId} {waiter : SeLe4n.ThreadId} {c : CoreId}

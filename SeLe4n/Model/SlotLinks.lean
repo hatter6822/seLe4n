@@ -1499,8 +1499,7 @@ theorem linkReach.allTablesInvExtK {st₀ st : SystemState} (h : linkReach st₀
     (hAll : st₀.allTablesInvExtK) : st.allTablesInvExtK := by
   have hK := h.invExtK hAll.objects.1 hAll.objects
   rw [h.fields]
-  exact ⟨hK, hAll.asidTable, hAll.objectTypes, hAll.interfaceRegistry,
-    hAll.objectIndexSet⟩
+  exact ⟨hK, hAll.objectTypes, hAll.interfaceRegistry, hAll.objectIndexSet⟩
 
 /-- Link writes keep every object's kind at every key. -/
 theorem objectsAgreeOffDerivationLinks.objectType {st st' : SystemState}
@@ -1543,7 +1542,6 @@ theorem linkReach.bookkeepingAgreesUnbounded {st₀ st : SystemState} (h : linkR
       have e := congrArg Option.isSome ((h.agree hInv).objectType x)
       simpa only [Option.isSome_map] using e)
     (h.objectTypeMetadataConsistent hInv hA.types) (by rw [h.fields]) h.capacity_le
-    (by rw [h.fields]; exact Nat.le_refl _)
 
 /-- Link writes keep the agreement, its count bound and the pools: they keep
 the index, the pools and every object's kind. -/
@@ -1553,7 +1551,7 @@ theorem linkReach.bookkeepingAgrees {st₀ st : SystemState} (h : linkReach st�
       have e := congrArg Option.isSome ((h.agree hInv).objectType x)
       simpa only [Option.isSome_map] using e)
     (h.objectTypeMetadataConsistent hInv hA.types) (by rw [h.fields]) h.capacity_le
-    (by rw [h.fields]; exact Nat.le_refl _) (by rw [h.fields])
+    (by rw [h.fields])
 
 theorem linkAddChild_reach {st₀ st : SystemState} (h : linkReach st₀ st) (p c : SlotRef) :
     linkReach st₀ (st.linkAddChild p c) := by
@@ -1793,8 +1791,8 @@ theorem cdtAddChild_fields (st : SystemState) (p c : SlotRef) (op : DerivationOp
 @[simp] theorem cdtAddChild_lifecycle (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
     (st.cdtAddChild p c op).lifecycle = st.lifecycle := by rw [cdtAddChild_fields]
 
-@[simp] theorem cdtAddChild_asidTable (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
-    (st.cdtAddChild p c op).asidTable = st.asidTable := by rw [cdtAddChild_fields]
+@[simp] theorem cdtAddChild_asidPools (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    (st.cdtAddChild p c op).asidPools = st.asidPools := by rw [cdtAddChild_fields]
 
 @[simp] theorem cdtAddChild_interfaceRegistry (st : SystemState) (p c : SlotRef) (op : DerivationOp) :
     (st.cdtAddChild p c op).interfaceRegistry = st.interfaceRegistry := by rw [cdtAddChild_fields]
@@ -1856,8 +1854,8 @@ theorem cdtSplice_fields (st : SystemState) (n : SlotRef) :
 @[simp] theorem cdtSplice_lifecycle (st : SystemState) (n : SlotRef) :
     (st.cdtSplice n).lifecycle = st.lifecycle := by rw [cdtSplice_fields]
 
-@[simp] theorem cdtSplice_asidTable (st : SystemState) (n : SlotRef) :
-    (st.cdtSplice n).asidTable = st.asidTable := by rw [cdtSplice_fields]
+@[simp] theorem cdtSplice_asidPools (st : SystemState) (n : SlotRef) :
+    (st.cdtSplice n).asidPools = st.asidPools := by rw [cdtSplice_fields]
 
 @[simp] theorem cdtSplice_interfaceRegistry (st : SystemState) (n : SlotRef) :
     (st.cdtSplice n).interfaceRegistry = st.interfaceRegistry := by rw [cdtSplice_fields]
@@ -1919,8 +1917,8 @@ theorem cdtMove_fields (st : SystemState) (old new : SlotRef) :
 @[simp] theorem cdtMove_lifecycle (st : SystemState) (old new : SlotRef) :
     (st.cdtMove old new).lifecycle = st.lifecycle := by rw [cdtMove_fields]
 
-@[simp] theorem cdtMove_asidTable (st : SystemState) (old new : SlotRef) :
-    (st.cdtMove old new).asidTable = st.asidTable := by rw [cdtMove_fields]
+@[simp] theorem cdtMove_asidPools (st : SystemState) (old new : SlotRef) :
+    (st.cdtMove old new).asidPools = st.asidPools := by rw [cdtMove_fields]
 
 @[simp] theorem cdtMove_interfaceRegistry (st : SystemState) (old new : SlotRef) :
     (st.cdtMove old new).interfaceRegistry = st.interfaceRegistry := by rw [cdtMove_fields]

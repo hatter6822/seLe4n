@@ -705,7 +705,7 @@ UC3), closed by `capacity_kept` from the writes' capacity lemmas. -/
 theorem ghostsKept {a b : SystemState} (h : onlyObjectsSchedulerDiffer b a)
     (hC : a.objects.capacity ≤ b.objects.capacity := by capacity_kept) :
     SystemState.ghostsKept b a :=
-  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h]; exact Nat.le_refl _, by rw [h]⟩
+  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h]⟩
 
 /-- Every table but the object store is `st`'s, so the kernel-level table
 invariant needs only the object store's. -/
@@ -738,8 +738,8 @@ theorem runEnqueueOnCore_onlyObjectsSchedulerDiffer (st : SystemState) (c : Core
   · exact .refl _
 
 /-- WS-UC UC3: the enqueue writes no ASID table. -/
-@[simp] theorem runEnqueueOnCore_asidTable (st : SystemState) (c : CoreId)
-    (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) : (st.runEnqueueOnCore c t p).asidTable = st.asidTable := by
+@[simp] theorem runEnqueueOnCore_asidPools (st : SystemState) (c : CoreId)
+    (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) : (st.runEnqueueOnCore c t p).asidPools = st.asidPools := by
   rw [runEnqueueOnCore_onlyObjectsSchedulerDiffer st c t p]
 
 theorem runUnlinkLinks_onlyObjectsSchedulerDiffer (st : SystemState) (t : SeLe4n.ThreadId)

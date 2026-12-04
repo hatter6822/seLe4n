@@ -479,9 +479,9 @@ theorem startInitialThreadOnCore_frame (st : SystemState) (tid : SeLe4n.ThreadId
   startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid
 
 /-- WS-UC UC3: the start leaves the ASID table alone. -/
-@[simp] theorem startInitialThreadOnCore_asidTable (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (startInitialThreadOnCore st tid).asidTable = st.asidTable :=
-  (congrArg SystemState.asidTable (startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid) :)
+@[simp] theorem startInitialThreadOnCore_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (startInitialThreadOnCore st tid).asidPools = st.asidPools :=
+  (congrArg SystemState.asidPools (startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid) :)
 
 /-- **WS-BP BP7.11**: the start preserves the object store's `invExt`. -/
 theorem startInitialThreadOnCore_preserves_objects_invExt (st : SystemState)

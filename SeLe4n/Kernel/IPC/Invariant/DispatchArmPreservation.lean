@@ -5656,11 +5656,8 @@ theorem asidPoolAssign_preserves_ipcInvariantFull {slot : Nat} {rootId : SeLe4n.
     {st st' : SystemState} (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
     (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
     ipcInvariantFull st' := by
-  obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
-  obtain ⟨hR, -, -, -⟩ := Architecture.asidPoolAssignChecks_ok hC
-  exact storeObject_inertNonCNode_preserves_ipcInvariantFull st st' rootId _
-    hObjInv hInv (Or.inr (by rw [hR]; trivial)) (by trivial)
-    (fun _ h => KernelObject.noConfusion h) hS
+  exact ipcInvariantFull_of_vspaceRootOnlyWrite
+    (Architecture.asidPoolAssign_vspaceRootOnlyWrite hObjInv h).1 hInv
 
 /-- **What a successful `seL4_IRQHandler_Clear` is**: the node slot's delete. -/
 theorem irqHandlerClear_ok {ec : Concurrency.CoreId} {line : Nat} {st st' : SystemState}

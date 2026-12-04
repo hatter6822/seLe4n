@@ -159,7 +159,7 @@ theorem slotWitnessesNoMapping_of_notLive {st : SystemState} {s : SlotRef} {cap 
   intro c fid f rid root v perms e hc ht hf hr hm he hmap
   rw [hC] at hc; cases hc
   have hG : st.getFrame? fid = some f := (SystemState.getFrame?_eq_some_iff st fid f).2 hf
-  have hRes := resolveAsidRoot_of_root hW hr (hW.2.2.2.2.1.assigned_of_epoch hr he)
+  have hRes := resolveAsidRoot_of_root hW hr (hW.2.2.2.1.assigned_of_epoch hr he)
   unfold capabilityMappingLive capabilityMappedPage mappedPageLive at hLive
   simp only [hmap, ht, hG, Option.map_some, hRes, VSpaceRoot.lookup, hm, he] at hLive
   simp at hLive
@@ -266,7 +266,7 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
     by_cases h3 : k = rootId
     · subst h3; rw [if_pos rfl]; exact storeObject_objects_eq _ _ _ _ hI1 hS1
     rw [if_neg h3, storeObject_objects_ne _ _ _ _ _ h3 hI1 hS1, hNe1 _ h3]
-  have hWF := hW.2.2.2.2.2.2.2.2.2 rootId root hRoot
+  have hWF := hW.2.2.2.2.2.2.2.2 rootId root hRoot
   have hMI : root.mappings.invExt := hWF.1.1
   have hEI : root.mappingEpochs.invExt := hWF.2.1
   refine SystemState.liveMappingsRecorded.of_step frameSlot args.asid args.vaddr frame.base
@@ -400,7 +400,7 @@ theorem vspaceUnmapPage_preserves_liveMappingsRecorded {asid : SeLe4n.ASID}
       rw [hUn] at h
       simp only at h
       obtain ⟨-, hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes
-      have hKK := hW.2.2.2.2.2.2.2.2.2 rootId root hObj
+      have hKK := hW.2.2.2.2.2.2.2.2 rootId root hObj
       exact liveMappingsRecorded_of_rootShrinkStore hObj
         (storeObject_objects_eq (Architecture.recordPhysicalWrites st _) _ _ _ hW.1 h)
         (fun k hk => storeObject_objects_ne (Architecture.recordPhysicalWrites st _) _ _ k _ hk
@@ -513,7 +513,7 @@ theorem pageTableMap_preserves_liveMappingsRecorded {tableId rootId : SeLe4n.Obj
 recorded when it holds no mapping epoch**: every other key keeps its object, the
 key held a root (so no capability's slot and no frame), and the new root adds
 no live mapping.  What the ASID assign is: it names an unnamed root, which
-holds no epoch (`asidTableConsistent`). -/
+holds no epoch (`asidBindingsConsistent`). -/
 theorem liveMappingsRecorded_of_epochlessRootStore {st st' : SystemState} {k : SeLe4n.ObjId}
     {root root' : VSpaceRoot} (hPre : st.objects[k]? = some (.vspaceRoot root))
     (hK : st'.objects[k]? = some (.vspaceRoot root'))

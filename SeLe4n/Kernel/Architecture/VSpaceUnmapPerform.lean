@@ -35,15 +35,15 @@ from the root as stored after the mapping. -/
   | none => []
 
 open SeLe4n.Kernel.RobinHood in
-/-- The ASID table naming `rootId` for `asid`, and the root there carrying
+/-- The ASID bindings naming `rootId` for `asid`, and the root there carrying
 `asid`, resolve `asid` to that root. -/
 theorem resolveAsidRoot_of_holds {st : SystemState} {asid : SeLe4n.ASID}
     {rootId : SeLe4n.ObjId} {root : VSpaceRoot} (hV : asid ≠ SeLe4n.ASID.invalid)
-    (hH : st.asidTable.holds asid rootId = true)
+    (hH : st.asidHolds asid rootId = true)
     (hR : st.objects[rootId]? = some (.vspaceRoot root)) (hA : root.asid = asid) :
     Architecture.resolveAsidRoot st asid = some (rootId, root) := by
   unfold Architecture.resolveAsidRoot
-  rw [if_neg hV, RHTable_getElem?_eq_get?, RHTable.get?_of_holds _ _ _ hH]
+  rw [if_neg hV, SystemState.asidLookup_of_asidHolds hH]
   simp only [SystemState.getVSpaceRoot?, hR, hA, ↓reduceIte]
 
 /-- The descriptor store reads only the page tables, so two states with the
@@ -59,10 +59,10 @@ open SeLe4n.Kernel.RobinHood in
 theorem storeVSpaceRootWith_getPageTable? {st : SystemState} {rootId : SeLe4n.ObjId}
     {root : VSpaceRoot} (hR : st.objects[rootId]? = some (.vspaceRoot root))
     (hIn : st.objects.findsInPlace rootId = true) (f : VSpaceRoot → VSpaceRoot)
-    (hf : (f root).asid = root.asid) (id : SeLe4n.ObjId) :
+    (id : SeLe4n.ObjId) :
     (st.storeVSpaceRootWith rootId f).getPageTable? id = st.getPageTable? id := by
   unfold SystemState.getPageTable?
-  rw [SystemState.storeVSpaceRootWith_objects hR f hf]
+  rw [SystemState.storeVSpaceRootWith_objects hR f]
   by_cases hEq : rootId = id
   · subst hEq
     rw [RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hIn, hR]
@@ -76,16 +76,10 @@ theorem storeVSpaceRootWith_recordPhysicalWrites (st : SystemState) (ws : List A
     (Architecture.recordPhysicalWrites st ws).storeVSpaceRootWith id f =
       Architecture.recordPhysicalWrites (st.storeVSpaceRootWith id f) ws := by
   have hO : (Architecture.recordPhysicalWrites st ws).objects = st.objects := rfl
-  have hL : ∀ r, (Architecture.recordPhysicalWrites st ws).storeLeavesRootTables id r =
-      st.storeLeavesRootTables id r := fun _ => rfl
   unfold SystemState.storeVSpaceRootWith
   rw [hO]
   split
-  · next r _ =>
-    rw [hL r]
-    by_cases hc : st.storeLeavesRootTables id r = true
-    · simp only [hc, ↓reduceIte]; rfl
-    · simp only [hc, Bool.false_eq_true, ↓reduceIte]; rfl
+  · rfl
   · rfl
 
 -- ============================================================================
@@ -211,7 +205,7 @@ def vspaceUnmapAdmittedAt (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4
    | some root =>
      root.asid == asid && decide (asid ≠ SeLe4n.ASID.invalid) && (root.mappings[vaddr]?).isSome
    | none => false) &&
-  st.asidTable.holds asid rootId &&
+  st.asidHolds asid rootId &&
   st.objects.findsInPlace rootId
 
 open SeLe4n.Kernel.RobinHood in
@@ -235,7 +229,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_of_admitted (ec : Concurr
   let st1 := st.storeVSpaceRootWith rootId f
   have hObj1 : st1.objects[rootId]? = some (.vspaceRoot (f root)) := by
     show (st.storeVSpaceRootWith rootId f).objects[rootId]? = _
-    rw [SystemState.storeVSpaceRootWith_objects hR f hf, RHTable_getElem?_eq_get?,
+    rw [SystemState.storeVSpaceRootWith_objects hR f, RHTable_getElem?_eq_get?,
       RHTable.get?_insert_self_of_findsInPlace _ hIn]
   have hLedger : mappedRootLedger st1 rootId vaddr =
       (Architecture.mappingStore? st (f root) vaddr).toList := by
@@ -243,13 +237,13 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_of_admitted (ec : Concurr
     rw [show st1.getVSpaceRoot? rootId = some (f root) by
       simp only [SystemState.getVSpaceRoot?, hObj1]]
     dsimp only
-    rw [mappingStore?_congr (storeVSpaceRootWith_getPageTable? hR hIn f hf)]
+    rw [mappingStore?_congr (storeVSpaceRootWith_getPageTable? hR hIn f)]
   have hStore : storeObject rootId (.vspaceRoot (f root))
       (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st (f root) vaddr).toList)
       = .ok ((), Architecture.recordPhysicalWrites st1 (mappedRootLedger st1 rootId vaddr)) := by
     rw [hLedger, ← storeVSpaceRootWith_recordPhysicalWrites]
     exact SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith
-      (st := Architecture.recordPhysicalWrites st _) hR f hf
+      (st := Architecture.recordPhysicalWrites st _) hR f
   have hUn : root.unmapPage vaddr = some (f root) := by
     unfold VSpaceRoot.unmapPage
     rw [hE]

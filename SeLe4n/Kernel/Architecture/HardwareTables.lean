@@ -226,8 +226,8 @@ def clearPhysicalWrites (st : SystemState) : SystemState :=
 /-- Recording touches only the ledger: every other field frames. -/
 @[simp] theorem recordPhysicalWrites_objects (st : SystemState) (ws : List PhysicalWrite) :
     (recordPhysicalWrites st ws).objects = st.objects := rfl
-@[simp] theorem recordPhysicalWrites_asidTable (st : SystemState) (ws : List PhysicalWrite) :
-    (recordPhysicalWrites st ws).asidTable = st.asidTable := rfl
+@[simp] theorem recordPhysicalWrites_asidPools (st : SystemState) (ws : List PhysicalWrite) :
+    (recordPhysicalWrites st ws).asidPools = st.asidPools := rfl
 @[simp] theorem recordPhysicalWrites_irqSignalLines (st : SystemState) (ws : List PhysicalWrite) :
     (recordPhysicalWrites st ws).irqSignalLines = st.irqSignalLines := rfl
 @[simp] theorem recordPhysicalWrites_scheduler (st : SystemState) (ws : List PhysicalWrite) :

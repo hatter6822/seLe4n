@@ -89,50 +89,28 @@ theorem replyWaitersConsistent_of_bootLinkedShape (ist : IntermediateState)
 /-- WS-SX SX53.2 part 4: **the started boot binds only configured address
 spaces**: every ASID its table binds is the ASID of a configured address space
 whose id the binding names
-(`bootFromPlatformCheckedWithIdleThreadsFor_asidTable_configured`); the stages
+(`bootFromPlatformCheckedWithIdleThreadsFor_asidLookup_configured`); the stages
 after the idle stores leave the table as it is. -/
-theorem bootFromPlatformCheckedStartedFor_asidTable_configured
+theorem bootFromPlatformCheckedStartedFor_asidLookup_configured
     (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
     (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist)
-    (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) (hL : ist.state.asidTable[a]? = some oid) :
+    (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) (hL : ist.state.asidLookup a = some oid) :
     ∃ e ∈ config.initialObjects, e.id = oid ∧
       ∃ r : VSpaceRoot, e.obj = .vspaceRoot r ∧ r.asid = a := by
   obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
-  have hS : started.state.asidTable = base.state.asidTable :=
-    startInitialThreads_induct (fun i => i.state.asidTable = base.state.asidTable)
+  have hS : started.state.asidPools = base.state.asidPools :=
+    startInitialThreads_induct (fun i => i.state.asidPools = base.state.asidPools)
       (fun i tid _ hP => by
-        show (startInitialThreadOnCore i.state tid).asidTable = _
-        rw [startInitialThreadOnCore_asidTable]; exact hP) _ _ _ hStart rfl
+        show (startInitialThreadOnCore i.state tid).asidPools = _
+        rw [startInitialThreadOnCore_asidPools]; exact hP) _ _ _ hStart rfl
   have hT : (linkBootCapabilities config (installRootServer config
-      (installIrqNodes (irqNodeLineCount config) started))).state.asidTable =
-        base.state.asidTable := by
+      (installIrqNodes (irqNodeLineCount config) started))).state.asidPools =
+        base.state.asidPools := by
     rw [linkBootCapabilities_fields]
-    simp only [installRootServer_asidTable, installIrqNodes_asidTable, hS]
-  rw [hT] at hL
-  exact bootFromPlatformCheckedWithIdleThreadsFor_asidTable_configured cores config base hBase
+    simp only [installRootServer_asidPools, installIrqNodes_asidPools, hS]
+  rw [SystemState.asidLookup_congr hT] at hL
+  exact bootFromPlatformCheckedWithIdleThreadsFor_asidLookup_configured cores config base hBase
     a oid hL
-
-/-- WS-SX SX53.2 part 4: **the started boot's ASID pools are well formed**
-(`Architecture.asidPoolsWellFormed`).  Every ASID it binds is a configured
-address space's (`bootFromPlatformCheckedStartedFor_asidTable_configured`),
-which the boot's pool check puts in the pool of a slot the boot takes and never
-at ASID `0` (`bootFromPlatformCheckedStartedFor_asidsPooled`). -/
-theorem bootFromPlatformCheckedStartedFor_asidPoolsWellFormed
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
-    (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) :
-    Architecture.asidPoolsWellFormed ist.state := by
-  obtain ⟨-, -, hRoots⟩ := bootFromPlatformCheckedStartedFor_asidsPooled cores config ist h
-  have hCfg := bootFromPlatformCheckedStartedFor_asidTable_configured cores config ist h
-  refine ⟨fun a oid hL => ?_, ?_⟩
-  · obtain ⟨e, he, -, r, hr, rfl⟩ := hCfg a oid hL
-    obtain ⟨-, hk, hGet⟩ := hRoots e he r hr
-    unfold Architecture.asidPoolTaken
-    rw [dif_pos hk]; exact hGet
-  · cases hZ : ist.state.asidTable[SeLe4n.ASID.invalid]? with
-    | none => rfl
-    | some oid =>
-      obtain ⟨e, he, -, r, hr, hA⟩ := hCfg _ oid hZ
-      exact absurd hA (hRoots e he r hr).1
 
 /-- **A configured object lies in an id range paired with a slot range**: with
 slot ranges configured there are as many as id ranges (`bootAsidSlotsLabelled`),
@@ -170,7 +148,7 @@ theorem bootObjectRange_of_slotRanges {config : PlatformConfig}
 labels** (`asidBindingsLabelled`) under a deployment labelling constant on the
 configuration's id ranges whose slot ranges carry their id ranges' labels.
 Every binding is a configured address space's
-(`bootFromPlatformCheckedStartedFor_asidTable_configured`), whose id lies in
+(`bootFromPlatformCheckedStartedFor_asidLookup_configured`), whose id lies in
 one of the id ranges (the seventeenth well-formedness conjunct,
 `objIdRangesPlaced`), and that range's slot range holds its ASID's pool slot
 (`bootRootAsidLabel_eq`). -/
@@ -184,7 +162,7 @@ theorem bootFromPlatformCheckedStartedFor_asidBindingsLabelled
     asidBindingsLabelled (deploymentLabelingContext d) ist.state := by
   intro a oid hB
   obtain ⟨e, he, hId, r, hr, hRA⟩ :=
-    bootFromPlatformCheckedStartedFor_asidTable_configured cores config ist h a oid hB
+    bootFromPlatformCheckedStartedFor_asidLookup_configured cores config ist h a oid hB
   subst hId hRA
   obtain ⟨base, _, hBase, _, _⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
   have hWf := bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase
@@ -196,9 +174,8 @@ theorem bootFromPlatformCheckedStartedFor_asidBindingsLabelled
 (`kernelRecordsSound`): the object and ASID tables well formed and the VSpace
 bundle (the intermediate state's table facts and the proof-layer bundle), the
 reply-waiter queues consistent and no fault record outside a parked thread (the
-boot shape), the machine's physical-address width within the bound (the
-checked boot's width gate), and the ASID pools well formed (the boot's pool
-check).  Every kernel entry keeps it, so it holds of every
+boot shape), and the machine's physical-address width within the bound (the
+checked boot's width gate).  Every kernel entry keeps it, so it holds of every
 state the kernel reaches. -/
 theorem bootFromPlatformCheckedStartedFor_kernelRecordsSound
     (cores : List SeLe4n.Kernel.Concurrency.CoreId) (hNodup : cores.Nodup)
@@ -207,10 +184,9 @@ theorem bootFromPlatformCheckedStartedFor_kernelRecordsSound
     ist.state.kernelRecordsSound := by
   have hShape := bootFromPlatformCheckedStartedFor_bootLinkedShape cores config ist h
   have hB := bootFromPlatformCheckedStartedFor_proofLayerInvariantBundle cores hNodup config ist h
-  exact ⟨⟨ist.hAllTables.objects.1, ist.hAllTables.asidTable, hB.2.2.2.2.2.2.1⟩,
+  exact ⟨⟨ist.hAllTables.objects.1, hB.2.2.2.2.2.2.1⟩,
     replyWaitersConsistent_of_bootLinkedShape ist hShape,
     bootFromPlatformCheckedStartedFor_faultRecordParked cores config ist h,
-    bootFromPlatformCheckedStartedFor_physicalAddressWidthWithinBound cores config ist h,
-    bootFromPlatformCheckedStartedFor_asidPoolsWellFormed cores config ist h⟩
+    bootFromPlatformCheckedStartedFor_physicalAddressWidthWithinBound cores config ist h⟩
 
 end SeLe4n.Platform.Boot

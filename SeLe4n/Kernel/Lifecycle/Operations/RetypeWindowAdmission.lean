@@ -157,7 +157,7 @@ theorem storedState_tablesGrow_present {s : SystemState} {id : SeLe4n.ObjId} {ob
   have hS := storeObject_eq_storedState id obj s
   have hC := storeObject_capacity_le hS
   exact ⟨storeObject_preserves_objects_invExt _ _ _ _ hInv hS,
-    Nat.le_trans (storeObject_size_le_of_some hS hInv hOld) (by omega), hC.1,
+    Nat.le_trans (storeObject_size_le_of_some hS hInv hOld) (by omega), hC,
     by rw [storeObject_machine_eq _ _ _ _ hS], by rw [storeObject_machine_eq _ _ _ _ hS]⟩
 
 /-- A store at any key. -/
@@ -166,7 +166,7 @@ theorem storedState_tablesGrow {s : SystemState} {id : SeLe4n.ObjId} {obj : Kern
   have hS := storeObject_eq_storedState id obj s
   have hC := storeObject_capacity_le hS
   exact ⟨storeObject_preserves_objects_invExt _ _ _ _ hInv hS,
-    storeObject_objects_size_le _ _ _ _ hInv hS, hC.1,
+    storeObject_objects_size_le _ _ _ _ hInv hS, hC,
     by rw [storeObject_machine_eq _ _ _ _ hS], by rw [storeObject_machine_eq _ _ _ _ hS]⟩
 
 /-- A CNode written in its slot. -/
@@ -221,8 +221,8 @@ theorem CarveRequest.scrub_physicalAddressWidth (st : SystemState) (ut : Untyped
   cases req <;> simp only [CarveRequest.scrub, carveZeroFrame] <;> (try split) <;> rfl
 
 /-- The scrub writes no ASID. -/
-theorem CarveRequest.scrub_asidTable (st : SystemState) (ut : UntypedObject) (idx : Nat)
-    (req : CarveRequest) : (req.scrub st ut idx).asidTable = st.asidTable := by
+theorem CarveRequest.scrub_asidPools (st : SystemState) (ut : UntypedObject) (idx : Nat)
+    (req : CarveRequest) : (req.scrub st ut idx).asidPools = st.asidPools := by
   cases req <;> simp only [CarveRequest.scrub, carveZeroFrame] <;> (try split) <;> rfl
 
 /-- The scrub moves no object and changes no machine bound. -/
@@ -255,49 +255,16 @@ theorem storeCNodeWith_objects_at {s : SystemState} (hInv : s.objects.invExt) {i
   · next hx => exact storeObject_objects_ne _ _ _ _ _ hx hInv hS
 
 /-- A CNode written in its slot writes no ASID. -/
-theorem storeCNodeWith_asidTable (s : SystemState) (id : SeLe4n.ObjId) (f : CNode → CNode) :
-    (s.storeCNodeWith id f).asidTable = s.asidTable := by
+theorem storeCNodeWith_asidPools (s : SystemState) (id : SeLe4n.ObjId) (f : CNode → CNode) :
+    (s.storeCNodeWith id f).asidPools = s.asidPools := by
   rcases SystemState.storeCNodeWith_cases s id f with ⟨cn, hO, hS⟩ | e
-  · unfold storeObject at hS
-    simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
-    rw [← hS]
-    simp [storeKeepsAsid, hO]
+  · exact storeObject_asidPools hS
   · rw [e]
 
-/-- A store over an object that is no VSpace root, of one that is none, writes
-no ASID. -/
-theorem storedState_asidTable_of_nonRoot {s : SystemState} {id : SeLe4n.ObjId}
-    {obj old : KernelObject} (hOld : s.objects[id]? = some old)
-    (hO : ∀ r, old ≠ .vspaceRoot r) (hN : ∀ r, obj ≠ .vspaceRoot r) :
-    (storedState id obj s).asidTable = s.asidTable := by
-  have hS := storeObject_eq_storedState id obj s
-  unfold storeObject at hS
-  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
-  rw [← hS]
-  dsimp only
-  have hK : storeKeepsAsid s id obj = false := by
-    unfold storeKeepsAsid; cases obj <;> try rfl
-    next r => exact absurd rfl (hN r)
-  rw [if_neg (by rw [hK]; decide), hOld]
-  cases old <;> (try (next r => exact absurd rfl (hO r))) <;>
-    (cases obj <;> (try (next r => exact absurd rfl (hN r))) <;> rfl)
-
-/-- A store at an id no object holds: a VSpace root inserts its ASID. -/
-theorem storedState_asidTable_fresh {s : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
-    (hNone : s.objects[id]? = none) :
-    (storedState id obj s).asidTable =
-      match obj with
-      | .vspaceRoot r => asidTableBind s.asidTable r.asid id
-      | _ => s.asidTable := by
-  have hS := storeObject_eq_storedState id obj s
-  unfold storeObject at hS
-  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
-  rw [← hS]
-  dsimp only
-  have hK : storeKeepsAsid s id obj = false := by
-    unfold storeKeepsAsid; cases obj <;> simp [hNone]
-  rw [if_neg (by rw [hK]; decide), hNone]
-  cases obj <;> rfl
+/-- A store binds no ASID. -/
+theorem storedState_asidPools (s : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject) :
+    (storedState id obj s).asidPools = s.asidPools :=
+  storeObject_asidPools (storeObject_eq_storedState id obj s)
 
 /-- Objects that agree off their links: one that holds no slot is the same
 object. -/
@@ -411,7 +378,7 @@ theorem untypedRetypePerformAt_frame {src dst : CSpaceAddr} {childId U : SeLe4n.
         cspaceDstAdmitted r (untypedRetypePerformAt src dst childId req s) = true) ∧
     (∀ x, x ≠ childId → s.objects[x]? = none →
       (untypedRetypePerformAt src dst childId req s).objects[x]? = none) ∧
-    (untypedRetypePerformAt src dst childId req s).asidTable = s.asidTable := by
+    (untypedRetypePerformAt src dst childId req s).asidPools = s.asidPools := by
   rw [untypedRetypePerformAt_eq hL hT hU]
   -- The keys the carve writes, and what each held.
   have hObjU : s.objects[U]? = some (.untyped ut) := (SystemState.getUntyped?_eq_some_iff s U ut).mp hU
@@ -530,11 +497,9 @@ theorem untypedRetypePerformAt_frame {src dst : CSpaceAddr} {childId U : SeLe4n.
     have hxD : x ≠ dst.cnode := by intro h; rw [h, hObjD] at hxN; cases hxN
     apply agreeAt_none (hAg x)
     rw [oE, if_neg hxD, oD, oC, if_neg hxS, oB, if_neg hx, oA, if_neg hxU]; exact hxN
-  · rw [SystemState.cdtAddChild_asidTable, ← hE, storeCNodeWith_asidTable, ← hDd,
-      CarveRequest.scrub_asidTable, ← hC, storeCNodeWith_asidTable, ← hB,
-      storedState_asidTable_fresh (by rw [oA, if_neg hCU]; exact hFresh), ← hA,
-      storedState_asidTable_of_nonRoot hObjU (fun _ h => by cases h) (fun _ h => by cases h), ← hObj]
-    cases req <;> simp [CarveRequest.object, untypedNextVSpaceRoot]
+  · rw [SystemState.cdtAddChild_asidPools, ← hE, storeCNodeWith_asidPools, ← hDd,
+      CarveRequest.scrub_asidPools, ← hC, storeCNodeWith_asidPools, ← hB,
+      storedState_asidPools, ← hA, storedState_asidPools]
 
 -- ============================================================================
 -- The window's objects lie one after another

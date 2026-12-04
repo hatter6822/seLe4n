@@ -374,10 +374,9 @@ theorem processOneReplenishmentOnCore (st : SystemState) (c : CoreId)
   refine LendersFrame.andThen (b := refillWakeOnCore st c scId now) ?_ fun h =>
     of_kept (chainObjectsKept.of_objects_eq (markRefillKeyChange_objects _ _ _))
       (RecordsFrame.of_objects_eq h (markRefillKeyChange_objects _ _ _)
-        (markRefillKeyChange_extract_frame SystemState.asidTable _ _ _ fun _ _ => rfl)
+        (markRefillKeyChange_extract_frame SystemState.asidPools _ _ _ fun _ _ => rfl)
         (markRefillKeyChange_extract_frame (fun x : SystemState => x.machine.physicalAddressWidth)
-          _ _ _ fun _ _ => rfl)
-        (markRefillKeyChange_extract_frame SystemState.asidPools _ _ _ fun _ _ => rfl))
+          _ _ _ fun _ _ => rfl))
   unfold refillWakeOnCore
   dsimp only
   split
@@ -622,8 +621,7 @@ theorem perCoreTimerTickStep (st : SystemState) (coreId : UInt64) (hInv : st.obj
     have hClk : LendersFrame st (tickClockedState st ⟨coreId.toNat, hc⟩) :=
       of_kept (chainObjectsKept.of_objects_eq (tickClockedState_objects _ _))
         (RecordsFrame.of_objects_eq hInv (tickClockedState_objects _ _)
-          (by unfold tickClockedState; split <;> rfl) (by unfold tickClockedState; split <;> rfl)
-          (by unfold tickClockedState; split <;> rfl))
+          (by unfold tickClockedState; split <;> rfl) (by unfold tickClockedState; split <;> rfl))
     exact (hClk.andThen fun h => timerTickOnCore _ _ h).andThen fun h =>
       scheduleDomainOnCore h (scheduleDomainOnCore_eq_state _ _)
   · rw [perCoreTimerTickStep_invalid_core st coreId hc]

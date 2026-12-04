@@ -100,11 +100,11 @@ theorem frozenStoreObject_preserves_irqSignalLines
   rw [hSt]
 
 /-- Q7-D: `frozenStoreObject` preserves the ASID table. -/
-theorem frozenStoreObject_preserves_asidTable
+theorem frozenStoreObject_preserves_asidPools
     (id : SeLe4n.ObjId) (obj : FrozenKernelObject)
     (st : FrozenSystemState) (st' : FrozenSystemState)
     (hOk : frozenStoreObject id obj st = .ok ((), st')) :
-    st'.asidTable = st.asidTable := by
+    st'.asidPools = st.asidPools := by
   -- The frame is the write's, stated once at `frozenWithObjectStored`.
   obtain ⟨_, _, hSt⟩ := frozenStoreObject_ok hOk
   rw [hSt]
@@ -190,11 +190,11 @@ theorem frozenQueuePushTail_preserves_machine
   subst hSt; rfl
 
 /-- T1-E: `frozenQueuePushTail` preserves the ASID table. -/
-theorem frozenQueuePushTail_preserves_asidTable
+theorem frozenQueuePushTail_preserves_asidPools
     (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
     (tid : SeLe4n.ThreadId) (st st' : FrozenSystemState)
     (hOk : frozenQueuePushTail endpointId isReceiveQ tid st = .ok st') :
-    st'.asidTable = st.asidTable := by
+    st'.asidPools = st.asidPools := by
   obtain ⟨_, hSt⟩ := frozenQueuePushTail_only_modifies_objects endpointId isReceiveQ tid st st' hOk
   subst hSt; rfl
 
