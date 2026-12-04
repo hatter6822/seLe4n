@@ -118,8 +118,16 @@ lemmas, `.atState*`, `.asidAtW`, `.asidWord`, `.ofWords_asidAtW`,
 (replaced by `asidPoolAssign_asidLookup`)), `asidPoolsWellFormed` and its
 lemmas (structural now), `vspaceAsidRootsUnique_of_asidTableConsistent`
 (replaced by `asidBindingsConsistent.rootsUnique`), and the unused
-`vspaceCrossAsidIsolation_of_rootsUnique` and `ASID.toNat_ofNat`. Every
-other `*_asidTable` lemma is renamed `*_asidPools`.
+`vspaceCrossAsidIsolation_of_rootsUnique` and `ASID.toNat_ofNat`,
+`RHTable.holds` with its three lemmas (their one consumer was
+`storeKeepsAsid`), and the 27 lemmas the theorem-liveness gate found unrooted
+once the `pools` frame fields and the table's proofs were gone (the
+per-operation `*_asidPools` frame lemmas, `vspaceMapPage_roots`,
+`storeRoot_roots`, `asidPoolTaken_of_lookup`, `asidPoolTaken_of_pools_eq`,
+`asidPoolAssign_slotState`, `AsidPoolTable.empty_taken`,
+`AsidPoolTable.taken_unbind`, `SystemState.asidHolds_of_asidLookup`,
+`objectsAgreeOffSchedulerLinks.get_none_iff`). Every other `*_asidTable`
+lemma is renamed `*_asidPools`.
 
 ## v0.37.107 — ASID pools, part 3: `seL4_ARM_ASIDPool_Assign` (WS-SX SX53.2)
 
