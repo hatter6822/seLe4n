@@ -2460,6 +2460,24 @@ private def runFinalDeleteRetireChecks : IO Unit := do
         ((rootAt st1 980).isNone && st1.asidTable[one]? == none && !recordsChildAt st1 carveUt 980)
       assertBool "and its ASID gets an acknowledged .aside1 round"
         ((Architecture.shootdownPostedOps st st1).contains (Architecture.encodeAsidInvalidation one))
+  -- An unassigned root (carved, never given an ASID): its last capability's
+  -- delete retires it and releases nothing, so the ledger owes no ASID
+  -- invalidation (seL4's `deleteASID` runs only for a mapped root; the HAL
+  -- refuses an invalidation of the kernel's ASID 0).
+  match runAll carveScenario [decodeCarve slotUtRetype vspaceRootTag 980 12] with
+  | .error e => assertBool s!"the unassigned root's carve succeeds (got {repr e})" false
+  | .ok st => do
+    assertBool "setup: the carved root holds no ASID"
+      ((rootAt st 980).map (·.asid) == some SeLe4n.ASID.invalid)
+    match dispatchSyscallAsCurrent (decodeDelete 12) carveOwner Concurrency.bootCoreId st with
+    | .error e => assertBool s!"deleting the unassigned root's capability succeeds (got {repr e})" false
+    | .ok ((), st1) => do
+      assertBool "the unassigned root is retired and unrecorded"
+        ((rootAt st1 980).isNone && !recordsChildAt st1 carveUt 980)
+      let owed := (Architecture.decodeLedger st1.physicalWrites.bytes
+        st1.physicalWrites.count).drop st.physicalWrites.count
+      assertBool "and its delete owes no ASID invalidation"
+        (owed.all fun w => w.1 != 2)
   -- A child untyped that still records a frame goes with its capability,
   -- spliced out of the derivation tree (WS-ZA ZA5.4 part 26): its parent
   -- records the frame in its place, and the frame goes with its own.

@@ -20,6 +20,13 @@ to give it an ASID.
   `vspaceRootSourceAdmitted_assigned`). A thread whose root is unassigned runs
   on the global VSpace, the operands `(0, 0)` (seL4's `setVMRoot` fallback,
   `threadTranslationOperands_unassigned`).
+- **The delete of an unassigned root releases nothing.** The retire records an
+  ASID invalidation only for a root that holds an ASID (`retireCarvedObject`,
+  `withAsidReleased`), as seL4's `deleteASID` runs only for a mapped root.
+  Without the gate, the delete would record an invalidation of ASID 0, which
+  the HAL refuses (`decode_physical_write`) by halting every core. The exerciser's
+  `vspace-root-delete` now deletes an unassigned root, and the VSpace suite
+  checks that the delete owes no invalidation.
 - **Uniqueness of assigned roots.** Many roots may now hold ASID 0, so
   `vspaceAsidRootsUnique` and `vspaceCrossAsidIsolation` are stated of
   assigned roots. Uniqueness follows from the table's consistency

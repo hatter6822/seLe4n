@@ -17505,8 +17505,9 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         // WS-UC UC1: the two kinds no other scenario carves, each carved and
         // its only capability deleted, which retires it: a VSpace root (one
         // page, its top-level table, unassigned: ASID 0, which the ASID table
-        // never binds, WS-SX SX53.2 part 4) and a child
-        // untyped of one page (seL4's `Untyped_Retype` to an untyped).
+        // never binds, so its delete owes no ASID invalidation, WS-SX SX53.2
+        // part 4) and a child untyped of one page (seL4's `Untyped_Retype` to
+        // an untyped).
         retype(
             "untyped-retype-vspace-root",
             UNTYPED_CAP,

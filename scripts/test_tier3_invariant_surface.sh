@@ -7447,6 +7447,12 @@ run_check "INVARIANT" rg -n '^      if root\.asid = SeLe4n\.ASID\.invalid then \
 run_check "INVARIANT" rg -n -U '^      match st\.getVSpaceRoot\? id with\n      \| some root => root\.asid != SeLe4n\.ASID\.invalid\n      \| none => false$' SeLe4n/Kernel/Lifecycle/Operations/SetSpace.lean
 run_check "INVARIANT" rg -n '^        if root\.asid\.toNat = 0 then globalVSpaceOperands$' SeLe4n/Kernel/Architecture/HardwareTables.lean
 run_check "INVARIANT" rg -n '^  runUnassignedRootChecks$' tests/VSpaceCapabilityBindingSuite.lean
+# The delete of an unassigned root owes no ASID invalidation: the retire's
+# specification and its compiled form both record one only for a root that
+# holds an ASID, and the suite checks the ledger after such a delete.
+run_check "INVARIANT" rg -n -U '^          \| some root =>\n            if root\.asid = SeLe4n\.ASID\.invalid then st\.physicalWrites$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n '^  if asid = SeLe4n\.ASID\.invalid then withAsidErased st asid$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n '^      assertBool "and its delete owes no ASID invalidation"$' tests/VSpaceCapabilityBindingSuite.lean
 # WS-SX SX53.2 part 2 (D88): the ASID pool table's slots carry labels.  The
 # labeling context labels each slot, the index-partitioned family splits the
 # table at its midpoint, the projection shows a slot only to an observer its

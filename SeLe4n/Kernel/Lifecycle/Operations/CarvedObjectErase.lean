@@ -66,15 +66,22 @@ noncomputable def retireCarvedObject (st : SystemState) (id : SeLe4n.ObjId) : Sy
           | some root => st.asidTable.erase root.asid
           | none => st.asidTable
         -- WS-BP BP7.2: a released ASID's translations are invalidated before
-        -- the next carve can hand it to a new address space.
+        -- the next carve can hand it to a new address space.  A root that
+        -- holds no ASID (carved and never assigned, WS-SX SX53.2 part 4) has
+        -- none to release, so none is invalidated: seL4's `deleteASID` runs
+        -- only for a mapped root, and the HAL refuses an invalidation of the
+        -- kernel's ASID 0.
         physicalWrites :=
           match st.getVSpaceRoot? id with
-          | some root => st.physicalWrites.pushAfter st.physicalWritesDrained
+          | some root =>
+            if root.asid = SeLe4n.ASID.invalid then st.physicalWrites
+            else st.physicalWrites.pushAfter st.physicalWritesDrained
               (SeLe4n.Kernel.Architecture.PhysicalWrite.invalidateAsid root.asid)
           | none => st.physicalWrites
         physicalWritesDrained :=
           match st.getVSpaceRoot? id with
-          | some _ => false
+          | some root =>
+            if root.asid = SeLe4n.ASID.invalid then st.physicalWritesDrained else false
           | none => st.physicalWritesDrained }
   else st
 
@@ -180,9 +187,12 @@ handed over and the table written in place. -/
 /-- WS-UC UC1: a VSpace root's ASID released — erased from the ASID table and its
 invalidation recorded after the writes still owed (`recordPhysicalWrite`, whose
 compiled form writes the ledger in place), so the ASID is free for the next
-carve only once its translations are invalidated. -/
+carve only once its translations are invalidated.  `ASID.invalid` (an
+unassigned root's) is erased from a table that never binds it and owes no
+invalidation. -/
 @[inline] def withAsidReleased (st : SystemState) (asid : SeLe4n.ASID) : SystemState :=
-  (withAsidErased st asid).recordPhysicalWrite
+  if asid = SeLe4n.ASID.invalid then withAsidErased st asid
+  else (withAsidErased st asid).recordPhysicalWrite
     (SeLe4n.Kernel.Architecture.PhysicalWrite.invalidateAsid asid)
 
 /-- **`retireCarvedObject` as compiled**: a frame, an untyped, a page table or a
@@ -219,8 +229,11 @@ private theorem retireCarvedObject_of_root {st : SystemState} {id : SeLe4n.ObjId
   unfold retireCarvedObject
   simp only [hR, Option.isSome_some, Bool.or_true, Bool.true_or, if_true]
   cases st
-  simp only [withAsidReleased, withAsidErased, SystemState.recordPhysicalWrite,
-    withObjectErased]
+  by_cases hA : r.asid = SeLe4n.ASID.invalid
+  · simp only [withAsidReleased, withAsidErased, SystemState.recordPhysicalWrite,
+      withObjectErased, hA, if_true]
+  · simp only [withAsidReleased, withAsidErased, SystemState.recordPhysicalWrite,
+      withObjectErased, hA, if_false]
 
 @[csimp] theorem retireCarvedObject_eq_impl : @retireCarvedObject = @retireCarvedObjectImpl := by
   funext st id
