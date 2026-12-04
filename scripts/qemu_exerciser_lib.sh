@@ -287,7 +287,7 @@ for driver in drivers:
         carve_cells = {
             "endpoint/0": (6, 248), "notification/0": (6, 248), "reply/0": (10, 256),
             "tcb/0": (24, 2336), "sched-context/7": (8, 432), "cnode/2": (23, 1136),
-            "frame/0": (6, 152), "page-table/0": (8, 232), "vspace-root/0": (101, 3568),
+            "frame/0": (6, 152), "page-table/0": (8, 232), "vspace-root/0": (99, 3520),
             "untyped/12": (7, 184),
         }
         # The scenario set is pinned: a round trip renamed or dropped from
