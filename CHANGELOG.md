@@ -1,3 +1,7 @@
+## v0.37.110 — ASID pools, part 6: seL4_ARM_ASIDControl_MakePool (WS-SX SX53.2)
+
+The sixth of SX53.2's eight parts: seL4's `ARM_ASIDControl_MakePool`.
+
 ## v0.37.109 — ASID pools, part 5: the bindings' labels at every entry, the bindings in the projection (WS-SX SX53.2)
 
 The fifth of SX53.2's eight parts. It adds an invariant conjunct and a view
