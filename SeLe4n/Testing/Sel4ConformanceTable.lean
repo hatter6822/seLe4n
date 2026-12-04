@@ -419,7 +419,8 @@ def sel4LabelRowsArch : List LabelRow := [
     [truncatedMessage, invalidCapability, failedLookup, deleteFirst, illegalOperation]
     (.absent "SX78.1"),
   unitRow 54 "ARMASIDPoolAssign" (src "decodeARMMMUInvocation" "arch/arm/64/kernel/vspace.c" 1823)
-    none 0 1 [truncatedMessage, invalidCapability, deleteFirst] (.absent "SX78.1"),
+    (some .asidPool) 0 1 [truncatedMessage, invalidCapability, failedLookup, deleteFirst]
+    (.implemented .asidPoolAssign),
   unitRow 55 "ARMIRQIssueIRQHandlerTrigger"
     (src "Arch_decodeIRQControlInvocation" "arch/arm/object/interrupt.c" 36) (some .irqControl)
     4 1 [truncatedMessage, rangeError, failedLookup, deleteFirst, revokeFirst] (.absent "SX79.1"),
@@ -693,6 +694,8 @@ def sel4RightRows : List RightRow := [
   { op := .irqHandlerClear, source := src "decodeIRQHandlerInvocation" "object/interrupt.c" 122, sel4 := none,
     status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
   { op := .schedContextUnbindObject, source := src "decodeSchedContext_UnbindObject" "object/schedcontext.c" 29, sel4 := none,
+    status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" },
+  { op := .asidPoolAssign, source := src "decodeARMMMUInvocation" "arch/arm/64/kernel/vspace.c" 1823, sel4 := none,
     status := .hardening .write "hardening: seLe4n asks a right of a capability seL4 gives no rights" } ]
 
 /-- **The rights table agrees with the kernel**: every syscall has one row, in

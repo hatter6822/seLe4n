@@ -1649,6 +1649,16 @@ theorem irqHandlerSetNotification_savedRegsKeptOffCore {e ec : CoreId} {line : N
 
 /-! ### Over the dispatch -/
 
+/-- WS-SX SX53.2 part 3: **`seL4_ARM_ASIDPool_Assign` keeps every saved
+context**: it rewrites one VSpace root, never a thread. -/
+theorem asidPoolAssignFromCap_savedRegsKept {tid : SeLe4n.ThreadId} {slot : Nat}
+    {root? : Option SeLe4n.CPtr} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : asidPoolAssignFromCap tid slot root? st = .ok ((), st')) : savedRegsKept st st' := by
+  obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok h
+  obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok hA
+  exact savedRegsKept.storeObject hInv hS fun x hx => by
+    rw [(Architecture.asidPoolAssignChecks_ok hC).1] at hx; cases hx
+
 /-- WS-ZA ZA6.25: **the capability-only dispatch writes the saved registers of
 no thread another core holds**, every arm.  The final delete and revoke write
 only threads free at the entry's start or released from every core
@@ -1707,6 +1717,7 @@ theorem dispatchCapabilityOnly_savedRegsKeptOffCore {decoded : SyscallDecodeResu
     | exact hF (vspaceUnmapFrameCap_savedRegsKept hInv h)
     | exact hF (vspaceUnifyInstructionPage_savedRegsKept h)
     | exact hF (pageTableMap_savedRegsKept hInv h)
+    | exact hF (asidPoolAssignFromCap_savedRegsKept hInv h)
     | exact hF (pageTableUnmap_savedRegsKept hInv h)
     | exact hF (irqHandlerAck_savedRegsKept h)
     | exact cspaceDeleteSlotZombie_savedRegsKeptOffCore B hB (irqHandlerClear_ok h).2

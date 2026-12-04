@@ -2890,6 +2890,57 @@ def root_server_builds_the_ipc_buffer_at_boot : IO Unit := do
         (match bootFromPlatformCheckedStartedFor cores outside with
           | .error e => e == rootServerPlacementBootError
           | .ok _ => false)
+      -- WS-SX SX53.2 part 3: the stage's address space is a configured
+      -- object (`configuredObject?` reads `initialObjects`, never the kernel's
+      -- root), and every configured root passes the user-root check, whose
+      -- ASID is at least 1 (`bootSafeUserVSpaceRootCheck`); so the stage never
+      -- writes a table or an epoch into a root no ASID names.  NEGATIVE: the
+      -- root task's address space moved to ASID 0 is refused by that check,
+      -- and the boot refuses it.
+      match config.configuredObject? rs.thread.toObjId with
+      | some (.tcb t) =>
+        let atZero : ObjectEntry → ObjectEntry := fun e =>
+          if e.id == t.vspaceRoot then
+            match hObj : e.obj with
+            | .vspaceRoot vs =>
+              { id := e.id, obj := .vspaceRoot { vs with asid := SeLe4n.ASID.invalid }
+                hSlots := fun _ h => nomatch h
+                hMappings := fun _ h => by cases h; exact e.hMappings vs hObj }
+            | _ => e
+          else e
+        let zeroed := { config with initialObjects := config.initialObjects.map atZero }
+        expect s!"SX53.2 NEGATIVE {name}: the user-root check refuses the root task's address space at ASID 0"
+          (match zeroed.configuredObject? t.vspaceRoot with
+            | some (.vspaceRoot vs) =>
+              decide (vs.asid = SeLe4n.ASID.invalid) && !bootSafeObjectCheck (.vspaceRoot vs)
+            | _ => false)
+        expect s!"SX53.2 NEGATIVE {name}: the boot refuses the root task's address space at ASID 0"
+          (match bootFromPlatformCheckedStartedFor cores zeroed with
+            | .error _ => true
+            | .ok _ => false)
+        -- WS-SX SX53.2 part 3: the stage itself reads the ASID on the state it
+        -- writes (`rootServerInstallable`).  The configuration's check fires
+        -- first in a full boot, so the stage runs here over the plain
+        -- (unchecked) boot of each configuration.  CONTROL: over the
+        -- configuration's own objects the stage builds the buffer; NEGATIVE:
+        -- over the same objects with only the address space's ASID moved to
+        -- 0, it installs nothing.
+        let staged := fun (c : PlatformConfig) =>
+          (installRootServer c (bootFromPlatform c)).state.getTcb? rs.thread
+        expect s!"SX53.2 CONTROL {name}: the stage builds the buffer over a named address space"
+          ((staged config).any fun t' => decide (t'.ipcBuffer = rs.bufferVAddr))
+        expect s!"SX53.2 NEGATIVE {name}: the stage builds nothing over an address space at ASID 0"
+          ((staged zeroed).any fun t' => decide (t'.ipcBuffer.toNat = 0) && t'.spaceCells[2].isNone)
+        expect s!"SX53.2 NEGATIVE {name}: the stage's check refuses the address space at ASID 0, and only that"
+          (match (bootFromPlatform zeroed).state.getTcb? rs.thread,
+              (bootFromPlatform zeroed).state.getCNode? t.cspaceRoot,
+              (bootFromPlatform zeroed).state.getVSpaceRoot? t.vspaceRoot with
+            | some t0, some cn, some vs =>
+              !rootServerInstallable (bootFromPlatform zeroed).state rs t0 cn vs &&
+                rootServerInstallable (bootFromPlatform zeroed).state rs t0 cn
+                  { vs with asid := SeLe4n.ASID.ofNat 1 }
+            | _, _, _ => false)
+      | _ => expect s!"SX53.2 {name}: the root task's thread is configured" false
   -- WS-SX SX5.3 (D15): a boot that owes writes on a machine that performs none
   -- — the host entry, which no HAL backs — is refused and installs nothing,
   -- never installed with its writes dropped.

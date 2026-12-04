@@ -476,6 +476,14 @@ def dispatchInvocationBy (ctx : LabelingContext) (sid : SyscallId) (capAddr : Se
     match cap.target with
     | .object objId => Architecture.pageTableUnmap objId st
     | _ => .error (.invalidCapability 0)
+  | .asidPoolAssign =>
+    match cap.target with
+    | .asidPool slot =>
+      -- WS-SX SX53.2 part 3 (D89): the checked dispatch's label rule, ahead of
+      -- the arm.
+      asidPoolAssignLabelGate ctx xc tid slot
+        (fun st => asidPoolAssignFromCap tid slot (callerExtraCapAddr? st tid xc 0) st) st
+    | _ => .error (.invalidCapability 0)
   | _ => .error .illegalState
 
 /-- What routing an invocation rests on: it is inert, records no

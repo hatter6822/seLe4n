@@ -294,7 +294,7 @@ theorem storedState_asidTable_fresh {s : SystemState} {id : SeLe4n.ObjId} {obj :
     (hNone : s.objects[id]? = none) :
     (storedState id obj s).asidTable =
       match obj with
-      | .vspaceRoot r => s.asidTable.insert r.asid id
+      | .vspaceRoot r => asidTableBind s.asidTable r.asid id
       | _ => s.asidTable := by
   have hS := storeObject_eq_storedState id obj s
   unfold storeObject at hS
@@ -420,7 +420,7 @@ theorem untypedRetypePerformAt_frame {src dst : CSpaceAddr} {childId U : SeLe4n.
       (untypedRetypePerformAt src dst childId req s).objects[x]? = none) ∧
     (untypedRetypePerformAt src dst childId req s).asidTable =
       (match req with
-       | .vspaceRoot a => s.asidTable.insert a childId
+       | .vspaceRoot a => asidTableBind s.asidTable a childId
        | _ => s.asidTable) := by
   rw [untypedRetypePerformAt_eq hL hT hU]
   -- The keys the carve writes, and what each held.
@@ -868,8 +868,8 @@ theorem RetypeWindowFrame.step {st s : SystemState} {src dst : CSpaceAddr}
       rw [hAsid']
       cases hr : req.atState s
       case vspaceRoot a =>
-        exact RobinHood.RHTable.get_after_insert_ne _ _ _ _
-          (fun h => hx a hr (eq_of_beq h).symm) F.asidInv
+        rw [RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?]
+        exact asidTableBind_ne _ (fun h => hx a hr (eq_of_beq h).symm) F.asidInv
       all_goals rfl
     refine
       { asidInv := ?_, lookup := hL', target := F.target,
@@ -878,7 +878,7 @@ theorem RetypeWindowFrame.step {st s : SystemState} {src dst : CSpaceAddr}
         grow := F.grow.trans g, asidSize := ?_, asids := ?_ }
     · rw [hAsid']
       cases req.atState s
-      case vspaceRoot a => exact RobinHood.RHTable.insert_preserves_invExt _ _ _ F.asidInv
+      case vspaceRoot a => exact asidTableBind_invExt _ _ F.asidInv
       all_goals exact F.asidInv
     · unfold retypeResetAdmitted; rw [hC']; rfl
     · unfold retypeFreeIndex; rw [hC']
@@ -906,8 +906,13 @@ theorem RetypeWindowFrame.step {st s : SystemState} {src dst : CSpaceAddr}
     · rw [hAsid']
       cases req.atState s
       case vspaceRoot a =>
-        exact Nat.le_trans (RobinHood.RHTable.size_insert_le _ _ _ F.asidInv.1)
-          (by have := F.asidSize; omega)
+        have hS := F.asidSize
+        dsimp only
+        by_cases hz : a = SeLe4n.ASID.invalid
+        · rw [hz, asidTableBind_invalid]; omega
+        · rw [asidTableBind_of_ne _ hz]
+          have := RobinHood.RHTable.size_insert_le s.asidTable a (ids j) F.asidInv.1
+          omega
       all_goals exact Nat.le_trans F.asidSize (by omega)
     · by_cases hv : ∃ a, req = .vspaceRoot a
       · obtain ⟨a, hr⟩ := hv

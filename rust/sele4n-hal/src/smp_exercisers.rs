@@ -1718,7 +1718,7 @@ const fn frame_words(trip: &RoundTrip) -> (u64, u64) {
 /// `invalidSyscallNumber`).  Held to `sele4n_types::SyscallId::ENCODING_BOUND`
 /// by `no_operation_is_the_encoding_bound`.
 #[cfg(any(feature = "hw_target", test))]
-const NO_OPERATION: u64 = 49;
+const NO_OPERATION: u64 = 50;
 
 /// `trip`, trapping as `syscall` ([`RoundTrip::issued`]).
 #[cfg(feature = "hw_target")]

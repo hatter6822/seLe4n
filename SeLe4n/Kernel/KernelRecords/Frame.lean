@@ -68,11 +68,11 @@ def _root_.SeLe4n.Model.TCB.recordView (t : TCB) : TcbRecordView :=
     t.queuePrevCode, t.queueNextCode⟩
 
 /-- What the address-space records read of one VSpace root: its ASID, its
-translations and its mapping epochs (the root's half of
-`KernelObject.mappingView`). -/
+translations, its mapping epochs and its installed table slots (the root's half
+of `KernelObject.mappingView`). -/
 abbrev RootView :=
   SeLe4n.ASID × RobinHood.RHTable SeLe4n.VAddr (SeLe4n.PAddr × PagePermissions) ×
-    RobinHood.RHTable SeLe4n.VAddr Nat
+    RobinHood.RHTable SeLe4n.VAddr Nat × List PageTableSlot
 
 /-- A slot's address-space view: a root's `RootView`, nothing of any other object. -/
 def rootViewOf (o : Option KernelObject) : Option RootView :=
@@ -100,11 +100,11 @@ def _root_.SeLe4n.Model.Endpoint.recordView (e : Endpoint) : EndpointRecordView 
 abbrev RecordView := TcbRecordView ⊕ RootView ⊕ NtfnRecordView ⊕ EndpointRecordView
 
 /-- What the carried records read of one object slot: a TCB's record view, a
-VSpace root's ASID, translations and epochs, a notification's record view or an
+VSpace root's ASID, translations, epochs and table slots, a notification's record view or an
 endpoint's; nothing of any other object. -/
 def recordViewOf : Option KernelObject → Option RecordView
   | some (.tcb t) => some (.inl t.recordView)
-  | some (.vspaceRoot r) => some (.inr (.inl (r.asid, r.mappings, r.mappingEpochs)))
+  | some (.vspaceRoot r) => some (.inr (.inl (r.asid, r.mappings, r.mappingEpochs, r.tables)))
   | some (.notification n) => some (.inr (.inr (.inl n.recordView)))
   | some (.endpoint e) => some (.inr (.inr (.inr e.recordView)))
   | _ => none
@@ -113,7 +113,7 @@ def recordViewOf : Option KernelObject → Option RecordView
     recordViewOf (some (.tcb t)) = some (.inl t.recordView) := rfl
 
 @[simp] theorem recordViewOf_vspaceRoot (r : VSpaceRoot) :
-    recordViewOf (some (.vspaceRoot r)) = some (.inr (.inl (r.asid, r.mappings, r.mappingEpochs))) :=
+    recordViewOf (some (.vspaceRoot r)) = some (.inr (.inl (r.asid, r.mappings, r.mappingEpochs, r.tables))) :=
   rfl
 
 @[simp] theorem recordViewOf_notification (n : Notification) :
@@ -136,7 +136,7 @@ theorem rootViewOf_eq_bind (o : Option KernelObject) :
 
 /-- A slot whose address-space view is `v` holds a root with that view. -/
 theorem root_of_rootViewOf {o : Option KernelObject} {v : RootView} (h : rootViewOf o = some v) :
-    ∃ r, o = some (.vspaceRoot r) ∧ (r.asid, r.mappings, r.mappingEpochs) = v := by
+    ∃ r, o = some (.vspaceRoot r) ∧ (r.asid, r.mappings, r.mappingEpochs, r.tables) = v := by
   cases o with
   | none => cases h
   | some x =>
@@ -155,7 +155,18 @@ theorem root_of_rootViews {a b : SystemState}
   rw [h] at hk
   obtain ⟨q, hq, he⟩ := root_of_rootViewOf hk
   simp only [Prod.mk.injEq] at he
-  exact ⟨q, hq, he.1, he.2.1, he.2.2⟩
+  exact ⟨q, hq, he.1, he.2.1, he.2.2.1⟩
+
+/-- WS-SX SX53.2 part 3: **...and the same table slots.** -/
+theorem root_tables_of_rootViews {a b : SystemState}
+    (hV : ∀ k : SeLe4n.ObjId, rootViewOf b.objects[k]? = rootViewOf a.objects[k]?)
+    {k : SeLe4n.ObjId} {r : VSpaceRoot} (h : a.objects[k]? = some (.vspaceRoot r)) :
+    ∃ q, b.objects[k]? = some (.vspaceRoot q) ∧ q.asid = r.asid ∧ q.tables = r.tables := by
+  have hk := hV k
+  rw [h] at hk
+  obtain ⟨q, hq, he⟩ := root_of_rootViewOf hk
+  simp only [Prod.mk.injEq] at he
+  exact ⟨q, hq, he.1, he.2.2.2⟩
 
 /-- **A step that keeps the ASID table and every root's address-space view keeps
 the state well formed**: the VSpace bundle reads a root's ASID, translations and
@@ -171,12 +182,12 @@ theorem teardownWellFormed_of_rootViews {st st' : SystemState} (hInv : st'.objec
     Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
     Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
     Architecture.vspaceMappingsWellFormed at h3 ⊢
-  obtain ⟨c1, c2, ⟨c3a, c3b⟩, c4, c5, c6, c7, c8⟩ := h3
+  obtain ⟨c1, c2, ⟨c3a, c3b, c3c, c3d⟩, c4, c5, c6, c7, c8⟩ := h3
   have B : ∀ {k : SeLe4n.ObjId} {r : VSpaceRoot}, st'.objects[k]? = some (KernelObject.vspaceRoot r) → ∃ q : VSpaceRoot,
       st.objects[k]? = some (KernelObject.vspaceRoot q) ∧ q.asid = r.asid ∧ q.mappings = r.mappings ∧
         q.mappingEpochs = r.mappingEpochs :=
     fun h => root_of_rootViews (fun k => (hV k).symm) h
-  refine ⟨?_, ?_, ⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ⟨?_, ?_, by rw [hA]; exact c3c, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
   · intro o1 o2 r1 r2 h1 h2 he
     obtain ⟨q1, hq1, ha1, -, -⟩ := B h1
     obtain ⟨q2, hq2, ha2, -, -⟩ := B h2
@@ -191,9 +202,15 @@ theorem teardownWellFormed_of_rootViews {st st' : SystemState} (hInv : st'.objec
     obtain ⟨r, hr, ha⟩ := c3a a o hT
     obtain ⟨q, hq, hqa, -, -⟩ := root_of_rootViews hV hr
     exact ⟨q, hq, hqa.trans ha⟩
-  · intro o r h
+  · intro o r h hv
     obtain ⟨q, hq, ha, -, -⟩ := B h
-    rw [hA, ← ha]; exact c3b o q hq
+    rw [hA, ← ha]; exact c3b o q hq (ha ▸ hv)
+  · intro o r h hv
+    obtain ⟨q, hq, ha, -, he⟩ := B h
+    obtain ⟨q', hq', -, ht⟩ := root_tables_of_rootViews (fun k => (hV k).symm) h
+    rw [hq] at hq'; cases hq'
+    obtain ⟨hE, hT⟩ := c3d o q hq (ha ▸ hv)
+    exact ⟨fun v => he ▸ hE v, ht ▸ hT⟩
   · intro o r v p q h hm
     obtain ⟨x, hx, -, hmx, -⟩ := B h
     exact c4 o x v p q hx (hmx ▸ hm)

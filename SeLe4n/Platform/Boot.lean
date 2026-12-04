@@ -260,13 +260,15 @@ theorem objectIdsUnique_eq_transparent (objs : List ObjectEntry) :
 def bootEntryAsidTable (tbl : RHTable SeLe4n.ASID SeLe4n.ObjId) (entry : ObjectEntry) :
     RHTable SeLe4n.ASID SeLe4n.ObjId :=
   match entry.obj with
-  | .vspaceRoot vsr => tbl.insert vsr.asid entry.id
+  | .vspaceRoot vsr => asidTableBind tbl vsr.asid entry.id
   | _ => tbl
 
 /-- WS-UC UC3: the boot's ASID registration shrinks no ASID table. -/
 @[simp] theorem le_bootEntryAsidTable_capacity {n : Nat} (tbl : RHTable SeLe4n.ASID SeLe4n.ObjId)
     (entry : ObjectEntry) (h : n ≤ tbl.capacity) : n ≤ (bootEntryAsidTable tbl entry).capacity := by
-  unfold bootEntryAsidTable; split <;> simp [h]
+  unfold bootEntryAsidTable asidTableBind; split
+  · split <;> simp [h]
+  · exact h
 
 /-- **WS-BP BP3.5**: the ASID an entry registers — its root's, if it is a
     VSpace root.  One definition for the two places that ask: the boot's ASID
@@ -284,7 +286,7 @@ theorem bootEntryAsidTable_invExtK (tbl : RHTable SeLe4n.ASID SeLe4n.ObjId)
     (entry : ObjectEntry) (h : tbl.invExtK) : (bootEntryAsidTable tbl entry).invExtK := by
   unfold bootEntryAsidTable
   split
-  · exact RHTable.insert_preserves_invExtK _ _ _ h
+  · exact asidTableBind_invExtK _ _ h
   · exact h
 
 /-- **WS-BP BP3.2**: install one configured object — `Builder.createObject`,
@@ -753,10 +755,18 @@ def installBootVSpaceRoot (ist : IntermediateState)
     (id : SeLe4n.ObjId) (vsr : VSpaceRoot)
     (hMappings : vsr.mappings.invExt)
     : IntermediateState :=
-  createBootObject ist
+  let created := createBootObject ist
     { id := id, obj := KernelObject.vspaceRoot vsr
       hSlots := fun _ hEq => by cases hEq
       hMappings := fun vs hEq => by cases hEq; exact hMappings }
+  -- WS-SX SX53.2 part 3: the kernel's own address space is a global of its
+  -- own (seL4's `armKSGlobalUserVSpace`), not an ASID-table binding.
+  { state := { created.state with globalVSpaceRoot := some id }
+    hAllTables := created.hAllTables
+    hPerObjectSlots := created.hPerObjectSlots
+    hPerObjectMappings := created.hPerObjectMappings
+    hLifecycleConsistent := created.hLifecycleConsistent.of_frame rfl rfl (fun _ => rfl)
+      created.hLifecycleConsistent.types }
 
 /-- **WS-RC R3**: `installBootVSpaceRoot` registers `vsr` in the object
     store at `id`.  Witnesses the post-state object-store entry for
@@ -788,19 +798,28 @@ theorem installBootVSpaceRoot_objects_ne
   have hNe : ¬((id == oid) = true) := fun heq => h (eq_of_beq heq)
   exact RHTable.get_after_insert_ne ist.state.objects id oid _ hNe hObjK.1
 
-/-- **WS-RC R3**: `installBootVSpaceRoot` registers the VSpaceRoot's
+/-- **WS-RC R3**: `installBootVSpaceRoot` registers a VSpaceRoot of a user
     ASID in `asidTable` at the boot root's ObjId.  Witnesses the
-    post-state ASID resolution path. -/
+    post-state ASID resolution path.  WS-SX SX53.2 part 3: a root of
+    `ASID.invalid` — the kernel's own — is bound in no table entry
+    (`asidTableBind`); it is the kernel's global address space
+    (`installBootVSpaceRoot_globalVSpaceRoot`). -/
 theorem installBootVSpaceRoot_asidTable_lookup
     (ist : IntermediateState) (id : SeLe4n.ObjId) (vsr : VSpaceRoot)
-    (hMappings : vsr.mappings.invExt) :
+    (hMappings : vsr.mappings.invExt) (hValid : vsr.asid ≠ SeLe4n.ASID.invalid) :
     (installBootVSpaceRoot ist id vsr hMappings).state.asidTable[vsr.asid]? =
       some id := by
-  -- The asidTable was previously unchanged by `createObject`, so the
-  -- post-state asidTable is `ist.state.asidTable.insert vsr.asid id`.
-  show (ist.state.asidTable.insert vsr.asid id)[vsr.asid]? = some id
+  show (asidTableBind ist.state.asidTable vsr.asid id)[vsr.asid]? = some id
   have hAsidK : ist.state.asidTable.invExtK := ist.hAllTables.asidTable
-  exact RHTable.get_after_insert_eq _ vsr.asid id hAsidK.1
+  rw [RHTable_getElem?_eq_get?]
+  exact asidTableBind_self id hValid hAsidK.1
+
+/-- **WS-SX SX53.2 part 3**: `installBootVSpaceRoot` records the boot root as
+    the kernel's global address space, seL4's `armKSGlobalUserVSpace`. -/
+theorem installBootVSpaceRoot_globalVSpaceRoot
+    (ist : IntermediateState) (id : SeLe4n.ObjId) (vsr : VSpaceRoot)
+    (hMappings : vsr.mappings.invExt) :
+    (installBootVSpaceRoot ist id vsr hMappings).state.globalVSpaceRoot = some id := rfl
 
 /-- Q3-C: Construct an `IntermediateState` from platform configuration.
 
@@ -3142,6 +3161,13 @@ def bootVSpaceRootObjIdDistinct (config : PlatformConfig) : Bool :=
   | some entry =>
       ! config.initialObjects.any (fun e => e.id == entry.id)
 
+/-- The boot-safety gate's diagnostic: each conjunct of
+    `bootSafeVSpaceRootCheck`, named.  WS-SX SX53.2 part 3: an installed
+    table is refused too (`VSpaceRootNoTables`). -/
+def bootVSpaceRootUnsafeBootError : String :=
+  "boot: bootVSpaceRoot fails boot-safety check (W^X / asid / paddr / non-empty mappings / " ++
+    "table room and vacant epochs / an installed table) (WS-RC R3 / DEEP-BOOT-01, WS-SX SX53.2)"
+
 /-- **WS-RC R3 (DEEP-BOOT-01)**: Boot-VSpaceRoot boot-safety gate.
     Returns `true` iff the boot VSpaceRoot entry (if any) passes the
     runtime-decidable `bootSafeVSpaceRootCheck`.  Returns `true`
@@ -3311,7 +3337,7 @@ def bootFromPlatformChecked (config : PlatformConfig) :
                         installBootVSpaceRoot basePost entry.id entry.root entry.hMappings
                   .ok (bootEnableInterruptsOp withBootVSpace)
                 else
-                  .error "boot: bootVSpaceRoot fails boot-safety check (W^X / asid / paddr / non-empty mappings) (WS-RC R3 / DEEP-BOOT-01)"
+                  .error bootVSpaceRootUnsafeBootError
               else
                 .error "boot: bootVSpaceRoot uses reserved ObjId.sentinel (WS-RC R3 / DEEP-BOOT-01 audit fix; H-06/WS-E3 sentinel is reserved as 'unallocated')"
             else
@@ -6427,8 +6453,8 @@ theorem cdtLinksAgree_of_bootEmpty {st : SystemState}
     — the capability, IPC, lifecycle, service, cross-subsystem and
     SchedContext halves, and the VSpace bundle's per-mapping half — is derived
     here from that shape alone.  The **ASID table** is consistent with the
-    roots, which is the VSpace bundle's other half (uniqueness and cross-ASID
-    isolation both follow from it).  The **scheduler** facts that read the
+    roots and the roots are unique by ASID, which is the VSpace bundle's other
+    half (cross-ASID isolation follows from the two).  The **scheduler** facts that read the
     run queue are the scheduler's, supplied by the boot that built it, since
     only it knows what it enqueued; every object-side question about a queued
     thread — its IPC readiness, its budget, its binding — is again the shape's.
@@ -6444,6 +6470,7 @@ theorem proofLayerInvariantBundle_of_bootShape (ist : IntermediateState)
     (hFields : bootQuiescentFieldsOffCdt ist.state)
     (hTree : bootDerivationTreeSound ist.state)
     (hAsidTable : Architecture.asidTableConsistent ist.state)
+    (hAsidUnique : Architecture.vspaceAsidRootsUnique ist.state)
     (hUntyped : Kernel.untypedRegionsDisjoint ist.state)
     (hSched : schedulerInvariantBundleFull ist.state)
     (hCur : ist.state.scheduler.currentOnCore bootCoreId = none)
@@ -6687,15 +6714,10 @@ theorem proofLayerInvariantBundle_of_bootShape (ist : IntermediateState)
       intro sid reg hLookup; rw [hSvcNone sid] at hLookup; cases hLookup
     }
   -- 7. vspaceInvariantBundle (WS-BP BP3.5): the ASID half is the table's
-  -- consistency — two roots on one ASID would be registered at one key, so the
-  -- table's completeness names them the same object — and the three
-  -- per-mapping conjuncts are each root's shape.
-  have hAsidUnique : Architecture.vspaceAsidRootsUnique ist.state := by
-    intro oid₁ oid₂ root₁ root₂ h₁ h₂ hEq
-    have t₁ := hAsidTable.2 oid₁ root₁ h₁
-    have t₂ := hAsidTable.2 oid₂ root₂ h₂
-    rw [hEq, t₂] at t₁
-    exact (Option.some.inj t₁).symm
+  -- consistency and the roots' uniqueness by ASID — the boot's, since the
+  -- table separates the named roots and the boot holds one unnamed root at
+  -- most (WS-SX SX53.2 part 3) — and the three per-mapping conjuncts are each
+  -- root's shape.
   have hVspaceBundle : Architecture.vspaceInvariantBundle
       ist.state := by
     refine ⟨hAsidUnique, ?_, hAsidTable, ?_, ?_, ?_, ?_, ?_⟩
@@ -7849,6 +7871,14 @@ theorem createBootObject_bootQuiescentFields (ist : IntermediateState) (e : Obje
     (h : bootQuiescentFields ist.state) : bootQuiescentFields (createBootObject ist e).state :=
   h
 
+/-- **WS-SX SX53.2 part 3**: the boot root's install is a boot install plus
+    the global-root field, which is none of the quiescent fields. -/
+theorem installBootVSpaceRoot_bootQuiescentFields (ist : IntermediateState)
+    (id : SeLe4n.ObjId) (vsr : VSpaceRoot) (hM : vsr.mappings.invExt)
+    (h : bootQuiescentFields ist.state) :
+    bootQuiescentFields (installBootVSpaceRoot ist id vsr hM).state :=
+  h
+
 /-- **WS-BP BP3.5**: enabling interrupts writes the machine state only. -/
 theorem bootEnableInterruptsOp_bootQuiescentFields (ist : IntermediateState)
     (h : bootQuiescentFields ist.state) :
@@ -7899,7 +7929,8 @@ theorem bootFromPlatformChecked_ok_bootQuiescentFields (config : PlatformConfig)
   · exact bootEnableInterruptsOp_bootQuiescentFields _
       (bootFromPlatform_bootQuiescentFields config)
   · exact bootEnableInterruptsOp_bootQuiescentFields _
-      (createBootObject_bootQuiescentFields _ _ (bootFromPlatform_bootQuiescentFields config))
+      (installBootVSpaceRoot_bootQuiescentFields _ _ _ _
+        (bootFromPlatform_bootQuiescentFields config))
 
 /-- **WS-BP BP3.5**: a successful checked boot passed its ASID gate and its
     boot-root safety gate — the two gate facts the bundle reads, read off the
@@ -7992,7 +8023,7 @@ theorem bootFromPlatformChecked_ok_epochsVacant (config : PlatformConfig)
       cases hObj
       unfold bootVSpaceRootSafe at hRootSafe
       rw [hSome] at hRootSafe
-      obtain ⟨_, _, _, _, _, hRoom⟩ :=
+      obtain ⟨_, _, _, _, _, hRoom, _⟩ :=
         (SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck_iff _).mp hRootSafe
       exact hRoom.2.2
     · rw [installBootVSpaceRoot_objects_ne _ _ _ _ _ hEq] at hObj
@@ -8005,11 +8036,13 @@ theorem bootFromPlatformChecked_ok_epochsVacant (config : PlatformConfig)
 private theorem createBootObject_preserves_asidTableConsistent (ist : IntermediateState)
     (e : ObjectEntry) (hCons : Architecture.asidTableConsistent ist.state)
     (hFresh : ist.state.objects[e.id]? = none)
-    (hAsidFresh : ∀ a, bootEntryAsid? e = some a → ist.state.asidTable[a]? = none) :
+    (hAsidFresh : ∀ a, bootEntryAsid? e = some a → ist.state.asidTable[a]? = none)
+    (hUnnamed : ∀ r, e.obj = .vspaceRoot r → r.asid = SeLe4n.ASID.invalid →
+      (∀ v : SeLe4n.VAddr, r.mappingEpochs[v]? = none) ∧ r.tables = []) :
     Architecture.asidTableConsistent (createBootObject ist e).state := by
   have hObjK : ist.state.objects.invExt := ist.hAllTables.objects.1
   have hAsidK : ist.state.asidTable.invExt := ist.hAllTables.asidTable.1
-  obtain ⟨hSound, hComplete⟩ := hCons
+  obtain ⟨hSound, hComplete, hNone, hUnnamed0⟩ := hCons
   have hObjNe : ∀ oid, e.id ≠ oid →
       (createBootObject ist e).state.objects[oid]? = ist.state.objects[oid]? := by
     intro oid hNe
@@ -8027,6 +8060,13 @@ private theorem createBootObject_preserves_asidTableConsistent (ist : Intermedia
     have hNe : e.id ≠ oid := by
       intro hEq; subst hEq; rw [hFresh] at hR; cases hR
     exact ⟨root, (hObjNe oid hNe).trans hR, hRA⟩
+  have hUn' : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot), (createBootObject ist e).state.objects[oid]? =
+      some (KernelObject.vspaceRoot root) → root.asid = SeLe4n.ASID.invalid →
+        (∀ v : SeLe4n.VAddr, root.mappingEpochs[v]? = none) ∧ root.tables = [] := by
+    intro oid root hObj hV
+    by_cases hId : e.id = oid
+    · subst hId; rw [hObjSelf] at hObj; exact hUnnamed root (Option.some.inj hObj) hV
+    · rw [hObjNe oid hId] at hObj; exact hUnnamed0 oid root hObj hV
   cases hE : bootEntryAsid? e with
   | none =>
     have hTbl : (createBootObject ist e).state.asidTable = ist.state.asidTable := by
@@ -8038,8 +8078,8 @@ private theorem createBootObject_preserves_asidTableConsistent (ist : Intermedia
         rw [hObj] at hE
         cases hE
       · rfl
-    refine ⟨fun asid oid hL => hPreSound asid oid (hTbl ▸ hL), ?_⟩
-    intro oid root hObj
+    refine ⟨fun asid oid hL => hPreSound asid oid (hTbl ▸ hL), ?_, by rw [hTbl]; exact hNone, hUn'⟩
+    intro oid root hObj hValid
     rw [hTbl]
     by_cases hId : e.id = oid
     · subst hId
@@ -8049,7 +8089,7 @@ private theorem createBootObject_preserves_asidTableConsistent (ist : Intermedia
       rw [hEq] at hE
       cases hE
     · rw [hObjNe oid hId] at hObj
-      exact hComplete oid root hObj
+      exact hComplete oid root hObj hValid
   | some a =>
     obtain ⟨r, hr, rfl⟩ : ∃ r, e.obj = .vspaceRoot r ∧ r.asid = a := by
       unfold bootEntryAsid? at hE
@@ -8058,13 +8098,31 @@ private theorem createBootObject_preserves_asidTableConsistent (ist : Intermedia
         cases hE
         exact ⟨vsr, hObj, rfl⟩
       · cases hE
+    -- WS-SX SX53.2 part 3: a root of `ASID.invalid` (the kernel's own) binds
+    -- no entry.
+    by_cases hV : r.asid = SeLe4n.ASID.invalid
+    · have hTbl : (createBootObject ist e).state.asidTable = ist.state.asidTable := by
+        rw [createBootObject_asidTable]
+        unfold bootEntryAsidTable
+        simp only [hr, hV, asidTableBind_invalid]
+      refine ⟨fun asid oid hL => hPreSound asid oid (hTbl ▸ hL), ?_, by rw [hTbl]; exact hNone, hUn'⟩
+      intro oid root hObj hValid
+      rw [hTbl]
+      by_cases hId : e.id = oid
+      · subst hId
+        rw [hObjSelf, hr] at hObj
+        cases hObj
+        exact absurd hV hValid
+      · rw [hObjNe oid hId] at hObj
+        exact hComplete oid root hObj hValid
     have hTbl : (createBootObject ist e).state.asidTable =
         ist.state.asidTable.insert r.asid e.id := by
       rw [createBootObject_asidTable]
       unfold bootEntryAsidTable
-      rw [hr]
+      simp only [hr]
+      exact asidTableBind_of_ne _ hV
     have hNew := hAsidFresh r.asid hE
-    constructor
+    refine ⟨?_, ?_, ?_, hUn'⟩
     · intro asid oid hL
       rw [hTbl] at hL
       by_cases hA : r.asid = asid
@@ -8075,7 +8133,7 @@ private theorem createBootObject_preserves_asidTableConsistent (ist : Intermedia
       · rw [RHTable_getElem?_eq_get?,
           RHTable.get_after_insert_ne _ _ _ _ (fun hb => hA (eq_of_beq hb)) hAsidK] at hL
         exact hPreSound asid oid hL
-    · intro oid root hObj
+    · intro oid root hObj hValid
       rw [hTbl]
       by_cases hId : e.id = oid
       · subst hId
@@ -8083,12 +8141,16 @@ private theorem createBootObject_preserves_asidTableConsistent (ist : Intermedia
         cases hObj
         exact RHTable.get_after_insert_eq _ _ _ hAsidK
       · rw [hObjNe oid hId] at hObj
-        have hPre := hComplete oid root hObj
+        have hPre := hComplete oid root hObj hValid
         have hA : r.asid ≠ root.asid := by
           intro hEq; rw [← hEq, hNew] at hPre; cases hPre
         rw [RHTable_getElem?_eq_get?,
           RHTable.get_after_insert_ne _ _ _ _ (fun hb => hA (eq_of_beq hb)) hAsidK]
         exact hPre
+    · rw [hTbl, RHTable_getElem?_eq_get?,
+        RHTable.get_after_insert_ne _ _ _ _ (fun hb => hV (eq_of_beq hb)) hAsidK,
+        ← RHTable_getElem?_eq_get?]
+      exact hNone
 
 /-- **WS-BP BP3.5**: folding boot installs over entries with distinct ids and
     distinct root ASIDs, none of them present yet, keeps the ASID table
@@ -8100,14 +8162,17 @@ private theorem foldObjects_preserves_asidTableConsistent (objs : List ObjectEnt
     objs.Pairwise (fun a b => a.id ≠ b.id) →
     (objs.filterMap bootEntryAsid?).Nodup →
     (∀ e ∈ objs, ∀ a, bootEntryAsid? e = some a → ist.state.asidTable[a]? = none) →
+    (∀ e ∈ objs, ∀ r, e.obj = .vspaceRoot r → r.asid = SeLe4n.ASID.invalid →
+      (∀ v : SeLe4n.VAddr, r.mappingEpochs[v]? = none) ∧ r.tables = []) →
     Architecture.asidTableConsistent (foldObjects objs ist).state := by
   induction objs with
-  | nil => intro ist h _ _ _ _; exact h
+  | nil => intro ist h _ _ _ _ _; exact h
   | cons e rest ih =>
-    intro ist hCons hFresh hIds hNodup hAsidFresh
+    intro ist hCons hFresh hIds hNodup hAsidFresh hUnnamed
     rw [List.pairwise_cons] at hIds
     have hStep := createBootObject_preserves_asidTableConsistent ist e hCons
       (hFresh e (List.mem_cons_self ..)) (hAsidFresh e (List.mem_cons_self ..))
+      (hUnnamed e (List.mem_cons_self ..))
     have hObjK : ist.state.objects.invExt := ist.hAllTables.objects.1
     have hAsidK : ist.state.asidTable.invExt := ist.hAllTables.asidTable.1
     have hRestNodup : (rest.filterMap bootEntryAsid?).Nodup := by
@@ -8116,7 +8181,12 @@ private theorem foldObjects_preserves_asidTableConsistent (objs : List ObjectEnt
       · exact hNodup
       · exact (List.nodup_cons.mp hNodup).2
     show Architecture.asidTableConsistent (foldObjects rest (createBootObject ist e)).state
-    apply ih _ hStep _ hIds.2 hRestNodup
+    refine ih _ hStep ?_ hIds.2 hRestNodup ?_
+      (fun e' hMem => hUnnamed e' (List.mem_cons_of_mem _ hMem))
+    · intro e' hMem
+      rw [createBootObject_objects, RHTable_getElem?_eq_get?,
+        RHTable.get_after_insert_ne _ _ _ _ (fun hb => hIds.1 e' hMem (eq_of_beq hb)) hObjK]
+      exact hFresh e' (List.mem_cons_of_mem _ hMem)
     · intro e' hMem a ha
       have hPre := hAsidFresh e' (List.mem_cons_of_mem _ hMem) a ha
       rw [createBootObject_asidTable]
@@ -8131,20 +8201,19 @@ private theorem foldObjects_preserves_asidTableConsistent (objs : List ObjectEnt
           apply (List.nodup_cons.mp hNodup).1
           rw [hEq]
           exact List.mem_filterMap.mpr ⟨e', hMem, ha⟩
-        rw [RHTable_getElem?_eq_get?,
+        by_cases hZ : vsr.asid = SeLe4n.ASID.invalid
+        · rw [hZ, asidTableBind_invalid]; exact hPre
+        rw [asidTableBind_of_ne _ hZ, RHTable_getElem?_eq_get?,
           RHTable.get_after_insert_ne _ _ _ _ (fun hb => hNe (eq_of_beq hb)) hAsidK]
         exact hPre
       · exact hPre
-    · intro e' hMem
-      rw [createBootObject_objects, RHTable_getElem?_eq_get?,
-        RHTable.get_after_insert_ne _ _ _ _ (fun hb => hIds.1 e' hMem (eq_of_beq hb)) hObjK]
-      exact hFresh e' (List.mem_cons_of_mem _ hMem)
 
 /-- **WS-BP BP3.5**: the plain boot's ASID table is consistent with its roots
     when the configured ids and root ASIDs are distinct. -/
 private theorem bootFromPlatform_asidTableConsistent (config : PlatformConfig)
     (hIds : config.initialObjects.Pairwise (fun a b => a.id ≠ b.id))
-    (hAsids : (config.initialObjects.filterMap bootEntryAsid?).Nodup) :
+    (hAsids : (config.initialObjects.filterMap bootEntryAsid?).Nodup)
+    (hSafe : config.initialObjects.all (fun entry => bootSafeObjectCheck entry.obj) = true) :
     Architecture.asidTableConsistent (bootFromPlatform config).state := by
   have hEmptyObj : ∀ oid : SeLe4n.ObjId,
       (mkEmptyIntermediateState ()).state.objects[oid]? = none := by
@@ -8158,12 +8227,24 @@ private theorem bootFromPlatform_asidTableConsistent (config : PlatformConfig)
     exact RHTable.getElem?_empty _ _ _
   have hBaseCons : Architecture.asidTableConsistent
       (mkEmptyIntermediateState ()).state := by
-    constructor
+    refine ⟨?_, ?_, hEmptyAsid _, ?_⟩
     · intro a oid hL; rw [hEmptyAsid] at hL; cases hL
     · intro oid root hObj; rw [hEmptyObj] at hObj; cases hObj
+    · intro oid root hObj; rw [hEmptyObj] at hObj; cases hObj
+  -- WS-SX SX53.2 part 3: no configured root is unnamed — the object sweep
+  -- admits a configured root only at a user ASID (`bootSafeUserVSpaceRoot`).
+  have hUnnamedCfg : ∀ e ∈ config.initialObjects, ∀ r, e.obj = .vspaceRoot r →
+      r.asid = SeLe4n.ASID.invalid →
+        (∀ v : SeLe4n.VAddr, r.mappingEpochs[v]? = none) ∧ r.tables = [] := by
+    intro e hMem r hObj hV
+    have hChk := List.all_eq_true.mp hSafe e hMem
+    rw [hObj] at hChk
+    have hPos := ((SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeUserVSpaceRootCheck_iff r).mp hChk).1
+    rw [hV] at hPos
+    exact absurd hPos (by decide)
   have hFold := foldObjects_preserves_asidTableConsistent config.initialObjects
     (mkEmptyIntermediateState ()) hBaseCons
-    (fun e _ => hEmptyObj e.id) hIds hAsids (fun _ _ a _ => hEmptyAsid a)
+    (fun e _ => hEmptyObj e.id) hIds hAsids (fun _ _ a _ => hEmptyAsid a) hUnnamedCfg
   unfold bootFromPlatform
   unfold Architecture.asidTableConsistent at hFold ⊢
   rw [applyMachineConfig_objects_eq, applyMachineConfig_asidTable_eq, foldInterfaces_objects,
@@ -8204,14 +8285,14 @@ private theorem bootFromPlatform_asidTable_configured (config : PlatformConfig)
 theorem bootFromPlatformChecked_ok_asidTableConsistent (config : PlatformConfig)
     (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist) :
     Architecture.asidTableConsistent ist.state := by
-  obtain ⟨hWf, _, hShape⟩ := bootFromPlatformChecked_ok_shape config ist h
-  obtain ⟨hAsidsGate, _⟩ := bootFromPlatformChecked_ok_vspaceGates config ist h
+  obtain ⟨hWf, hSafeChk, hShape⟩ := bootFromPlatformChecked_ok_shape config ist h
+  obtain ⟨hAsidsGate, hRootSafe⟩ := bootFromPlatformChecked_ok_vspaceGates config ist h
   have hDist := bootFromPlatformChecked_ok_bootVSpaceRootObjIdDistinct config ist h
   have hIds := config.wellFormed_objectIds_pairwise hWf
   have hNodupAll : (bootVSpaceAsids config).Nodup := of_decide_eq_true hAsidsGate
   have hNodup : (config.initialObjects.filterMap bootEntryAsid?).Nodup :=
     (List.nodup_append.mp hNodupAll).1
-  have hBase := bootFromPlatform_asidTableConsistent config hIds hNodup
+  have hBase := bootFromPlatform_asidTableConsistent config hIds hNodup hSafeChk
   rcases hShape with ⟨_, rfl⟩ | ⟨entry, hSome, rfl⟩
   · unfold Architecture.asidTableConsistent at hBase ⊢
     rw [bootEnableInterruptsOp_objects_eq, bootEnableInterruptsOp_asidTable_eq]
@@ -8219,7 +8300,10 @@ theorem bootFromPlatformChecked_ok_asidTableConsistent (config : PlatformConfig)
   · have hInstall : Architecture.asidTableConsistent
         (installBootVSpaceRoot (bootFromPlatform config) entry.id entry.root
           entry.hMappings).state := by
-      unfold installBootVSpaceRoot
+      -- WS-SX SX53.2 part 3: the global-root field is no part of the relation.
+      show Architecture.asidTableConsistent
+        { (createBootObject (bootFromPlatform config) _).state with globalVSpaceRoot := some entry.id }
+      apply (Architecture.asidTableConsistent_with_globalVSpaceRoot _ _).mpr
       apply createBootObject_preserves_asidTableConsistent _ _ hBase
       · -- The binding's root id names no configured entry.
         show (bootFromPlatform config).state.objects[entry.id]? = none
@@ -8258,6 +8342,17 @@ theorem bootFromPlatformChecked_ok_asidTableConsistent (config : PlatformConfig)
           rw [hSome] at hNodupAll
           exact (List.nodup_append.mp hNodupAll).2.2 _ hMemCfg _
             (List.mem_singleton_self _) rfl
+      · -- The binding's root, when unnamed, carries no epoch and no table:
+        -- the gate admits it only with a vacant epoch table and no tables.
+        intro r hr _
+        cases hr
+        unfold bootVSpaceRootSafe at hRootSafe
+        rw [hSome] at hRootSafe
+        obtain ⟨_, _, _, _, _, hRoom, _⟩ :=
+          (SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck_iff _).mp hRootSafe
+        refine ⟨fun v => ?_, SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck_noTables hRootSafe⟩
+        rw [RHTable_getElem?_eq_get?]
+        exact RHTable.get?_none_of_vacant _ hRoom.2.2 v
     unfold Architecture.asidTableConsistent at hInstall ⊢
     rw [bootEnableInterruptsOp_objects_eq, bootEnableInterruptsOp_asidTable_eq]
     exact hInstall
@@ -8280,22 +8375,29 @@ private theorem storeIdleThread_preserves_asidTableConsistent (ist : Intermediat
     · rename_i r hr
       exact (hSlot r hr).elim
     · rfl
-  obtain ⟨hSound, hComplete⟩ := hCons
-  constructor
+  obtain ⟨hSound, hComplete, hNone, hUnnamed⟩ := hCons
+  refine ⟨?_, ?_, by rw [hTbl]; exact hNone, ?_⟩
   · intro asid oid hL
     rw [hTbl] at hL
     obtain ⟨root, hR, hRA⟩ := hSound asid oid hL
     have hNe : (idleThreadId c).toObjId ≠ oid := by
       intro hEq; subst hEq; exact hSlot root hR
     exact ⟨root, (storeIdleThread_objects_ne ist c oid hNe).trans hR, hRA⟩
-  · intro oid root hObj
+  · intro oid root hObj hValid
     rw [hTbl]
     by_cases hEq : (idleThreadId c).toObjId = oid
     · subst hEq
       rw [storeIdleThread_objects_self ist c] at hObj
       cases hObj
     · rw [storeIdleThread_objects_ne ist c oid hEq] at hObj
-      exact hComplete oid root hObj
+      exact hComplete oid root hObj hValid
+  · intro oid root hObj hV
+    by_cases hEq : (idleThreadId c).toObjId = oid
+    · subst hEq
+      rw [storeIdleThread_objects_self ist c] at hObj
+      cases hObj
+    · rw [storeIdleThread_objects_ne ist c oid hEq] at hObj
+      exact hUnnamed oid root hObj hV
 
 /-- **WS-BP BP3.5**: ...over the fold, given no idle slot starts out holding a
     root: a slot the fold has written holds an idle TCB, and one it has not is
@@ -8316,6 +8418,72 @@ private theorem foldl_storeIdleThread_preserves_asidTableConsistent
       cases hr
     · rw [storeIdleThread_objects_ne ist x _ hEq] at hr
       exact hSlot c (List.mem_cons_of_mem _ hc) r hr
+
+/-- **WS-SX SX53.2 part 3**: the table separates two roots of one user ASID,
+    so roots are unique by ASID once the unnamed roots — the ones no table
+    entry binds — are. -/
+theorem vspaceAsidRootsUnique_of_asidTableConsistent {st : SystemState}
+    (hC : Architecture.asidTableConsistent st)
+    (hU : ∀ (oid₁ oid₂ : SeLe4n.ObjId) (root₁ root₂ : VSpaceRoot),
+      st.objects[oid₁]? = some (KernelObject.vspaceRoot root₁) →
+      st.objects[oid₂]? = some (KernelObject.vspaceRoot root₂) →
+      root₁.asid = SeLe4n.ASID.invalid → root₂.asid = SeLe4n.ASID.invalid → oid₁ = oid₂) :
+    Architecture.vspaceAsidRootsUnique st := by
+  intro oid₁ oid₂ root₁ root₂ h₁ h₂ hEq
+  by_cases hV : root₁.asid = SeLe4n.ASID.invalid
+  · exact hU oid₁ oid₂ root₁ root₂ h₁ h₂ hV (hEq ▸ hV)
+  · have t₁ := hC.2.1 oid₁ root₁ h₁ hV
+    have t₂ := hC.2.1 oid₂ root₂ h₂ (hEq ▸ hV)
+    rw [hEq, t₂] at t₁
+    exact (Option.some.inj t₁).symm
+
+/-- **WS-SX SX53.2 part 3**: root uniqueness reads the roots alone, so a state
+    whose roots are all another's inherits it. -/
+theorem vspaceAsidRootsUnique_of_root_subset {st st' : SystemState}
+    (h : Architecture.vspaceAsidRootsUnique st)
+    (hSub : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
+      st'.objects[oid]? = some (KernelObject.vspaceRoot root) →
+      st.objects[oid]? = some (KernelObject.vspaceRoot root)) :
+    Architecture.vspaceAsidRootsUnique st' :=
+  fun o₁ o₂ r₁ r₂ h₁ h₂ hEq => h o₁ o₂ r₁ r₂ (hSub _ _ h₁) (hSub _ _ h₂) hEq
+
+/-- **WS-SX SX53.2 part 3**: root uniqueness reads the roots' ASIDs alone, so a
+    state whose every root stands where a root of the same ASID stood
+    inherits it. -/
+theorem vspaceAsidRootsUnique_of_asid_back {st st' : SystemState}
+    (h : Architecture.vspaceAsidRootsUnique st)
+    (hBack : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
+      st'.objects[oid]? = some (KernelObject.vspaceRoot root) →
+      ∃ root₀ : VSpaceRoot, st.objects[oid]? = some (KernelObject.vspaceRoot root₀) ∧
+        root₀.asid = root.asid) :
+    Architecture.vspaceAsidRootsUnique st' := by
+  intro o₁ o₂ r₁ r₂ h₁ h₂ hEq
+  obtain ⟨q₁, hq₁, ha₁⟩ := hBack o₁ r₁ h₁
+  obtain ⟨q₂, hq₂, ha₂⟩ := hBack o₂ r₂ h₂
+  exact h o₁ o₂ q₁ q₂ hq₁ hq₂ (by rw [ha₁, ha₂, hEq])
+
+/-- **WS-SX SX53.2 part 3**: the boot shape's ASID half — the table's
+    consistency with the roots and the roots' uniqueness — carries to a state
+    with the same table, every root of the pre-state in place and no root the
+    pre-state did not hold. -/
+theorem asidShape_of_rootsKept {st st' : SystemState}
+    (hT : st'.asidTable = st.asidTable)
+    (hFwd : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
+      st.objects[oid]? = some (KernelObject.vspaceRoot root) →
+      st'.objects[oid]? = some (KernelObject.vspaceRoot root))
+    (hBack : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
+      st'.objects[oid]? = some (KernelObject.vspaceRoot root) →
+      st.objects[oid]? = some (KernelObject.vspaceRoot root))
+    (h : Architecture.asidTableConsistent st ∧ Architecture.vspaceAsidRootsUnique st) :
+    Architecture.asidTableConsistent st' ∧ Architecture.vspaceAsidRootsUnique st' := by
+  obtain ⟨⟨h1, h2, h3, h4⟩, hU⟩ := h
+  refine ⟨⟨fun asid oid hA => ?_, fun oid root hR hV => ?_, by rw [hT]; exact h3,
+    fun oid root hR => h4 oid root (hBack oid root hR)⟩,
+    vspaceAsidRootsUnique_of_root_subset hU hBack⟩
+  · rw [hT] at hA
+    obtain ⟨root, hr, ha⟩ := h1 asid oid hA
+    exact ⟨root, hFwd oid root hr, ha⟩
+  · rw [hT]; exact h2 oid root (hBack oid root hR) hV
 
 /-- **WS-BP BP3.5**: untyped disjointness reads the untypeds alone, so a state
     whose untypeds are all another's inherits it. -/
@@ -8375,6 +8543,43 @@ theorem bootFromPlatform_objects_of_config (config : PlatformConfig) (oid : SeLe
       rw [mkEmpty_state_eq_bootEmpty]; simp only [RHTable_getElem?_eq_get?]
       exact RHTable.getElem?_empty _ _ _
     rw [hEmpty] at hE; cases hE
+
+/-- **WS-SX SX53.2 part 3**: **a successful checked boot's roots are unique by
+    ASID.**  The configured roots are named — the object sweep admits a root
+    only at a user ASID (`bootSafeUserVSpaceRootCheck`) — so the binding's root
+    is the one unnamed root the boot holds, and the table separates the rest. -/
+theorem bootFromPlatformChecked_ok_vspaceAsidRootsUnique (config : PlatformConfig)
+    (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist) :
+    Architecture.vspaceAsidRootsUnique ist.state := by
+  refine vspaceAsidRootsUnique_of_asidTableConsistent
+    (bootFromPlatformChecked_ok_asidTableConsistent config ist h) ?_
+  obtain ⟨_, hSafe, hShape⟩ := bootFromPlatformChecked_ok_shape config ist h
+  have hNamed : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
+      (bootFromPlatform config).state.objects[oid]? = some (KernelObject.vspaceRoot root) →
+      root.asid ≠ SeLe4n.ASID.invalid := by
+    intro oid root hB hV
+    obtain ⟨e, hMem, _, hE⟩ := bootFromPlatform_objects_of_config config oid _ hB
+    have hChk := List.all_eq_true.mp hSafe e hMem
+    rw [hE] at hChk
+    have hPos :=
+      ((SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeUserVSpaceRootCheck_iff root).mp hChk).1
+    rw [hV] at hPos
+    exact absurd hPos (by decide)
+  intro o₁ o₂ r₁ r₂ h₁ h₂ hV₁ hV₂
+  rcases hShape with ⟨_, rfl⟩ | ⟨entry, _, rfl⟩
+  · rw [bootEnableInterruptsOp_objects_eq] at h₁
+    exact absurd hV₁ (hNamed o₁ r₁ h₁)
+  · rw [bootEnableInterruptsOp_objects_eq] at h₁ h₂
+    have hAt : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
+        (installBootVSpaceRoot (bootFromPlatform config) entry.id entry.root
+          entry.hMappings).state.objects[oid]? = some (KernelObject.vspaceRoot root) →
+        root.asid = SeLe4n.ASID.invalid → oid = entry.id := by
+      intro oid root hR hV
+      by_cases hId : entry.id = oid
+      · exact hId.symm
+      · rw [installBootVSpaceRoot_objects_ne _ _ _ _ _ hId] at hR
+        exact absurd hV (hNamed oid root hR)
+    exact (hAt o₁ r₁ h₁ hV₁).trans (hAt o₂ r₂ h₂ hV₂).symm
 
 /-- **WS-ZA ZA5.4**: **every object the checked boot holds that holds a
     capability is a configured object at its id** — the binding's VSpace root
@@ -9103,7 +9308,8 @@ def bootStartShape (ist : IntermediateState) : Prop :=
   (∀ (oid : SeLe4n.ObjId) (obj : KernelObject),
     ist.state.objects[oid]? = some obj → bootObjectShape obj) ∧
   bootQuiescentFields ist.state ∧
-  Architecture.asidTableConsistent ist.state ∧
+  (Architecture.asidTableConsistent ist.state ∧
+    Architecture.vspaceAsidRootsUnique ist.state) ∧
   Kernel.untypedRegionsDisjoint ist.state ∧
   (∃ rq re rp, ist.state.scheduler =
     { (default : SystemState).scheduler with
@@ -9123,7 +9329,8 @@ def bootLinkedShape (ist : IntermediateState) : Prop :=
   (∀ (oid : SeLe4n.ObjId) (obj : KernelObject),
     ist.state.objects[oid]? = some obj → bootObjectShapeOffLinks obj) ∧
   bootQuiescentFieldsOffCdt ist.state ∧
-  Architecture.asidTableConsistent ist.state ∧
+  (Architecture.asidTableConsistent ist.state ∧
+    Architecture.vspaceAsidRootsUnique ist.state) ∧
   Kernel.untypedRegionsDisjoint ist.state ∧
   (∃ rq re rp, ist.state.scheduler =
     { (default : SystemState).scheduler with
@@ -9142,7 +9349,7 @@ theorem proofLayerInvariantBundle_of_bootLinkedShape (ist : IntermediateState)
     (h : bootLinkedShape ist) (hFresh : ist.state.idPoolsFresh)
     (hPlaced : idPoolsPlaced ist.state.idPools) (hCounted : ist.state.idPoolsCounted) :
     Architecture.proofLayerInvariantBundle ist.state := by
-  obtain ⟨hShape, hFields, hAsid, hUntyped, ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQueue⟩,
+  obtain ⟨hShape, hFields, ⟨hAsid, hAsidUnique⟩, hUntyped, ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQueue⟩,
     hTree, hBindings, hMaps⟩ := h
   have hCur : ist.state.scheduler.currentOnCore bootCoreId = none := by
     rw [hSch]; exact (default_state_perCoreInitialized bootCoreId).1
@@ -9208,7 +9415,8 @@ theorem proofLayerInvariantBundle_of_bootLinkedShape (ist : IntermediateState)
       rw [(default_state_perCoreInitialized c).2.2.1]; rfl)
     (fun oid sc hO => ⟨((hShape _ _ hO).2.2.2.2.2.1 sc rfl).1,
       ((hShape _ _ hO).2.2.2.2.2.1 sc rfl).2.1⟩)
-  refine proofLayerInvariantBundle_of_bootShape ist hShape hFields hTree hAsid hUntyped hSched hCur
+  refine proofLayerInvariantBundle_of_bootShape ist hShape hFields hTree hAsid hAsidUnique
+    hUntyped hSched hCur
     ?_ ?_ hRun hBindings hRel hRefill hFresh hPlaced hCounted hMaps
   · have hE : ist.state.scheduler.replenishQueueOnCore bootCoreId = ReplenishQueue.empty := by
       rw [hSch]; exact (default_state_perCoreInitialized bootCoreId).2.2.1
@@ -9256,8 +9464,10 @@ theorem emptyBoot_bootLinkedShape :
       bootCoreId = SeLe4n.Kernel.RunQueue.empty :=
     (default_state_perCoreInitialized bootCoreId).2.1
   refine ⟨fun oid _ h => (by rw [hO] at h; cases h), ⟨rfl, rfl, rfl, rfl, rfl⟩,
-    ⟨fun a _ h => (by rw [emptyBoot_asidTable_none] at h; cases h),
-     fun oid _ h => (by rw [hO] at h; cases h)⟩,
+    ⟨⟨fun a _ h => (by rw [emptyBoot_asidTable_none] at h; cases h),
+      fun oid _ h => (by rw [hO] at h; cases h), emptyBoot_asidTable_none _,
+      fun oid _ h => (by rw [hO] at h; cases h)⟩,
+     fun o₁ _ _ _ h => (by rw [hO] at h; cases h)⟩,
     fun o₁ _ _ _ h => (by rw [hO] at h; cases h),
     ⟨_, _, _, rfl⟩, ?_, ⟨?_, fun tid hMem => ?_⟩, ?_, fun k => ?_,
     fun _ _ _ _ _ _ h => (by rw [hO] at h; cases h), fun _ _ _ _ h => (by rw [hO] at h; cases h)⟩
@@ -9394,9 +9604,16 @@ theorem bootFromPlatformCheckedWithIdleThreadsFor_bootStartShape
       rw [hSch]; exact (default_state_perCoreInitialized bootCoreId).2.1
     refine ⟨?_, foldl_storeIdleThread_bootQuiescentFields cores base
         (bootFromPlatformChecked_ok_bootQuiescentFields config base hChecked),
-      foldl_storeIdleThread_preserves_asidTableConsistent cores base
+      ⟨foldl_storeIdleThread_preserves_asidTableConsistent cores base
         (bootFromPlatformChecked_ok_asidTableConsistent config base hChecked)
         (fun c _ r hr => by rw [hFresh c] at hr; cases hr),
+       vspaceAsidRootsUnique_of_root_subset
+        (bootFromPlatformChecked_ok_vspaceAsidRootsUnique config base hChecked)
+        (fun oid root hR => by
+          rcases foldl_storeIdleThread_objects_cases cores base oid _ hR with
+            hB | ⟨c, _, hEq⟩
+          · exact hB
+          · cases hEq)⟩,
       ?_, ⟨_, _, _, hSch⟩,
       foldl_storeIdleThread_runQueueRefined cores base
         (bootFromPlatformChecked_ok_runQueueRefined config base hChecked) (fun c _ c' => ?_),

@@ -355,6 +355,12 @@ theorem dispatchCapabilityOnly_runQueueEntryStage
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case irqHandler line => exact RunQueueStage.entry (irqHandlerAck_runQueueStage hStep)
     all_goals try cases hStep
+  case asidPoolAssign =>
+    cases hTgt : cap.target <;> simp only [hTgt] at hStep
+    case asidPool slot =>
+      obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
+      exact RunQueueStage.entry (asidPoolAssign_runQueueStage hA)
+    all_goals try cases hStep
   case irqControlGet =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case irqControl =>

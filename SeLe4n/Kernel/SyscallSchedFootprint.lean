@@ -243,6 +243,9 @@ def schedLockSetForSyscall (sid : SyscallId) (ops : SyscallLockOperands)
   -- the issue of a handler capability a slot, the line's state and its mask; no
   -- scheduler slot.
   | .irqHandlerAck | .irqControlGet
+  -- WS-SX SX53.2 part 3: the assign writes one address space's ASID and its
+  -- table binding; no scheduler slot.
+  | .asidPoolAssign
   | .auditRead | .auditDrain => none
 
 /-- **Cut C4**: the arms `schedLockSetForSyscall` declares a footprint for.
@@ -290,7 +293,7 @@ def declaredSchedFootprintSyscall : SyscallId → Bool
   | .tcbSetIPCBuffer | .pageTableMap | .pageTableUnmap
   | .tcbBindNotification | .tcbUnbindNotification
   | .declassify | .declassifySignal
-  | .schedContextConsumed | .irqHandlerAck | .irqControlGet
+  | .schedContextConsumed | .irqHandlerAck | .irqControlGet | .asidPoolAssign
   | .auditRead | .auditDrain => false
 
 /-- **Cut C4**: every arm this module has not declared is undeclared, whatever

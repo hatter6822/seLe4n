@@ -799,6 +799,13 @@ end LendersFrame
 
 namespace LendersFrame
 
+/-- The assign stores one VSpace root over a root. -/
+theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemState}
+    (hInv : st.objects.invExt)
+    (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : LendersFrame st st' := by
+  obtain ⟨root, a, -, hS⟩ := Architecture.asidPoolAssign_ok h
+  exact storeObject_other hInv hS (fun _ e => by cases e) (fun _ e => by cases e)
+
 theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : LendersFrame st st' := by
   unfold Architecture.pageTableUnmap at h

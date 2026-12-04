@@ -72,9 +72,10 @@ theorem teardownWellFormed_of_roots_eq {st st' : SystemState} (hInv : st'.object
     Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
     Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
     Architecture.vspaceMappingsWellFormed at h3 ⊢
-  obtain ⟨c1, c2, ⟨c3a, c3b⟩, c4, c5, c6, c7, c8⟩ := h3
+  obtain ⟨c1, c2, ⟨c3a, c3b, c3c, c3d⟩, c4, c5, c6, c7, c8⟩ := h3
   refine ⟨fun o1 o2 r1 r2 h1 h2 => c1 o1 o2 r1 r2 ((hR _ _).1 h1) ((hR _ _).1 h2),
-    fun o r h => c2 o r ((hR _ _).1 h), ⟨fun a o hT => ?_, fun o r h => ?_⟩,
+    fun o r h => c2 o r ((hR _ _).1 h), ⟨fun a o hT => ?_, fun o r h hv => ?_, by rw [hA]; exact c3c,
+      fun o r h hv => c3d o r ((hR _ _).1 h) hv⟩,
     fun o r v p q h => c4 o r v p q ((hR _ _).1 h),
     fun o r v p q h => c5 o r v p q ((hR _ _).1 h),
     fun o1 o2 r1 r2 h1 h2 => c6 o1 o2 r1 r2 ((hR _ _).1 h1) ((hR _ _).1 h2),
@@ -83,7 +84,7 @@ theorem teardownWellFormed_of_roots_eq {st st' : SystemState} (hInv : st'.object
   · rw [hA] at hT
     obtain ⟨r, hr, ha⟩ := c3a a o hT
     exact ⟨r, (hR _ _).2 hr, ha⟩
-  · rw [hA]; exact c3b o r ((hR _ _).1 h)
+  · rw [hA]; exact c3b o r ((hR _ _).1 h) hv
 
 /-- **Every root after a step was a root before it, with no more**: the same
 ASID, no address mapped to a new entry or given a new epoch, and no new table
@@ -141,12 +142,14 @@ theorem vspaceRootsShrink_of_store {st st' : SystemState} {rootId : SeLe4n.ObjId
 -- §2  Liveness only falls
 -- ============================================================================
 
-/-- **A root the ASID table names is the root its ASID resolves to.** -/
+/-- **A root the ASID table names is the root its ASID resolves to** — every
+assigned root (WS-SX SX53.2 part 3: one of `ASID.invalid` is named by none). -/
 theorem resolveAsidRoot_of_root {st : SystemState} (hW : teardownWellFormed st)
-    {oid : SeLe4n.ObjId} {r : VSpaceRoot} (h : st.objects[oid]? = some (.vspaceRoot r)) :
+    {oid : SeLe4n.ObjId} {r : VSpaceRoot} (h : st.objects[oid]? = some (.vspaceRoot r))
+    (hV : r.asid ≠ SeLe4n.ASID.invalid) :
     Architecture.resolveAsidRoot st r.asid = some (oid, r) :=
-  Architecture.resolveAsidRoot_of_asidTable_entry st r.asid oid r
-    (hW.2.2.2.2.1.2 oid r h) h rfl
+  Architecture.resolveAsidRoot_of_asidTable_entry st r.asid oid r hV
+    (hW.2.2.2.2.1.2.1 oid r h hV) h rfl
 
 /-- **A page live after a shrinking step was live before it.** -/
 theorem mappedPageLive_of_shrink {st st' : SystemState} (hW : teardownWellFormed st)
@@ -162,6 +165,7 @@ theorem mappedPageLive_of_shrink {st st' : SystemState} (hW : teardownWellFormed
       Architecture.resolveAsidRoot_some_implies_obj st' p.asid rid r' hR
     obtain ⟨r, hObj, hAsid, hSub, hEp, -⟩ := hS rid r' hObj'
     have hR0 := resolveAsidRoot_of_root hW hObj
+      (by rw [← hAsid, hAsid']; exact Architecture.resolveAsidRoot_some_ne_invalid hR)
     rw [← hAsid, hAsid'] at hR0
     rw [hR0]
     simp only [Bool.and_eq_true, beq_iff_eq] at h ⊢
@@ -237,7 +241,7 @@ theorem unmapPageState_wellFormed {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     | some _ => rw [hm] at hU; cases hU; rfl
   obtain ⟨hB, hA⟩ := Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle
     sR sS rid r r' hWR.2.2 hWR.1 hWR.2.1 hObjR hAsid hSub
-    (Architecture.VSpaceRoot.unmapPage_tables_invExtK r r' vaddr hKK hU) hStore
+    (Architecture.VSpaceRoot.unmapPage_tables_invExtK r r' vaddr hKK hU) (fun _ => ⟨hEpSub, fun s hs => hRest ▸ hs⟩) hStore
   have hWStored : teardownWellFormed sS :=
     ⟨storeObject_preserves_objects_invExt sR sS _ _ hWR.1 hStore, hA, hB⟩
   obtain ⟨hO, hT⟩ := unmapPageState_tables (ec := ec) hR hU
@@ -251,6 +255,7 @@ theorem unmapPageState_wellFormed {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     rw [hO]; exact storeObject_objects_eq sR sS rid _ hWR.1 hStore
   refine ⟨hW', hShrink.trans (vspaceRootsShrink_of_tables_eq hO), ?_⟩
   have := resolveAsidRoot_of_root hW' hObj'
+    (by rw [hAsid, hAsidR]; exact Architecture.resolveAsidRoot_some_ne_invalid hR)
   rwa [hAsid, hAsidR] at this
 
 /-- **The unmap the `.vspaceUnmap` arm runs succeeds only as `unmapPageState`**:

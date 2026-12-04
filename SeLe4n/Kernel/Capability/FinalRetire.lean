@@ -2750,9 +2750,10 @@ theorem retireCarvedObject_preserves_teardownWellFormed (st : SystemState) (x : 
       Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
       Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
       Architecture.vspaceMappingsWellFormed at hB ⊢
-    obtain ⟨c1, c2, ⟨c3a, c3b⟩, c4, c5, c6, c7, c8⟩ := hB
+    obtain ⟨c1, c2, ⟨c3a, c3b, c3c, c3d⟩, c4, c5, c6, c7, c8⟩ := hB
     refine ⟨fun o1 o2 r1 r2 h1 h2 => c1 o1 o2 r1 r2 (hBack _ _ h1) (hBack _ _ h2),
-      fun o r h => c2 o r (hBack _ _ h), ⟨fun a o hT => ?_, fun o r h => ?_⟩,
+      fun o r h => c2 o r (hBack _ _ h), ⟨fun a o hT => ?_, fun o r h hv => ?_, ?_,
+        fun o r h hv => c3d o r (hBack _ _ h) hv⟩,
       fun o r v p q h => c4 o r v p q (hBack _ _ h),
       fun o r v p q h => c5 o r v p q (hBack _ _ h),
       fun o1 o2 r1 r2 h1 h2 => c6 o1 o2 r1 r2 (hBack _ _ h1) (hBack _ _ h2),
@@ -2780,7 +2781,18 @@ theorem retireCarvedObject_preserves_teardownWellFormed (st : SystemState) (x : 
         intro h; exact hAs (eq_of_beq h).symm
       rw [hA, show (st.asidTable.erase r0.asid)[r.asid]? = (st.asidTable.erase r0.asid).get? r.asid
         from rfl, RobinHood.RHTable.get_after_erase_ne st.asidTable r0.asid r.asid hNeK hK.1 hK.2.1]
-      exact c3b o r hr
+      exact c3b o r hr hv
+    · rw [hA]
+      by_cases hz : r0.asid = SeLe4n.ASID.invalid
+      · rw [← hz, show (st.asidTable.erase r0.asid)[r0.asid]? =
+          (st.asidTable.erase r0.asid).get? r0.asid from rfl]
+        exact RobinHood.RHTable.get_after_erase_eq st.asidTable r0.asid hK.1
+      · have hNeK : ¬(r0.asid == SeLe4n.ASID.invalid) = true := by
+          intro h; exact hz (eq_of_beq h)
+        rw [show (st.asidTable.erase r0.asid)[SeLe4n.ASID.invalid]? =
+            (st.asidTable.erase r0.asid).get? SeLe4n.ASID.invalid from rfl,
+          RobinHood.RHTable.get_after_erase_ne st.asidTable r0.asid _ hNeK hK.1 hK.2.1]
+        exact c3c
 
 /-- **The recorded retire keeps the teardown's state well formed and only
 shrinks roots**: the unrecord writes an untyped where an untyped stands, the

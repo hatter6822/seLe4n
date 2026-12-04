@@ -394,7 +394,7 @@ private theorem root_of_kind_view {pre : KernelObject} {r' : VSpaceRoot}
     ∃ r, pre = .vspaceRoot r ∧ r'.asid = r.asid ∧ r'.mappings = r.mappings ∧
       r'.mappingEpochs = r.mappingEpochs := by
   cases pre <;> simp [KernelObject.objectType, KernelObject.mappingView] at hT hV ⊢
-  exact hV
+  exact ⟨hV.1, hV.2.1, hV.2.2.1⟩
 
 /-- **A write that keeps every object's mapping facts**: at every key the store
 is unchanged, or holds an object of the same kind, not a CNode, with the same

@@ -422,6 +422,12 @@ theorem dispatchCapabilityOnly_mappingStage
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case irqControl => exact irqControlGetFromCap_mappingStage hStep
     all_goals try cases hStep
+  case asidPoolAssign =>
+    cases hTgt : cap.target <;> simp only [hTgt] at hStep
+    case asidPool slot =>
+      obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
+      exact asidPoolAssign_mappingStage P.teardown hA
+    all_goals try cases hStep
   case irqHandlerSetNotification =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case irqHandler line =>

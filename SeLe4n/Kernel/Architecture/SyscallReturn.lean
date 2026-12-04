@@ -115,6 +115,7 @@ def syscallReturnShape : SyscallId → ReturnShape
   | .schedContextBind      => .unit
   | .schedContextUnbind    => .unit
   | .schedContextUnbindObject => .unit
+  | .asidPoolAssign        => .unit
   | .tcbSuspend            => .unit
   | .tcbResume             => .unit
   | .tcbSetPriority        => .unit

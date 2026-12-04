@@ -108,8 +108,9 @@ theorem simBootVSpaceRoot_bootSafe :
     SeLe4n.Platform.RPi5.VSpaceBoot.VSpaceRootPaddrBounded
     SeLe4n.Platform.RPi5.VSpaceBoot.VSpaceRootVaddrCanonical
     SeLe4n.Platform.RPi5.VSpaceBoot.VSpaceRootTableRoom
+    SeLe4n.Platform.RPi5.VSpaceBoot.VSpaceRootNoTables
     simBootVSpaceRoot simBootPerms
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- asid = 0 ≤ maxAsidValue
     show (0 : Nat) ≤ maxAsidValue
     unfold maxAsidValue; omega
@@ -123,6 +124,8 @@ theorem simBootVSpaceRoot_bootSafe :
     decide
   · -- one entry in sixteen slots
     decide
+  · -- no intermediate table
+    rfl
 
 /-- **WS-RC R3**: The simulation boot root passes the runtime-decidable
     boot-safety check (Bool form). -/

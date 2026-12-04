@@ -4236,6 +4236,18 @@ def lockSet_irqControlGet (callerTid : ThreadId) (cnodeRootObjId dstCnodeObjId :
      (cnodeLock dstCnodeObjId, .write),
      (stateLevelLock, .write)]
 
+/-- WS-SX SX53.2 part 3: `lockSet` for `asidPoolAssign`.  The assign reads the
+caller and its CSpace root (extra capability 0's lookup), writes the VSpace
+root it gives an ASID, and writes the ASID table, a state-level table as the
+interrupt line's state is. -/
+def lockSet_asidPoolAssign (callerTid : ThreadId) (cnodeRootObjId rootObjId : ObjId) :
+    LockSet :=
+  lockSetOfList
+    [(tcbLock callerTid, .read),
+     (cnodeLock cnodeRootObjId, .read),
+     (vspaceRootLock rootObjId, .write),
+     (stateLevelLock, .write)]
+
 /-- WS-ZA ZA6.32: `lockSet` for `irqHandlerSetNotification`.  The line's node
 slot is emptied by the finalising delete (`cspaceDelete`'s footprint, the
 unmapped root among it) and the notification capability copied there from
@@ -4947,6 +4959,10 @@ def permittedKinds (sid : SyscallId) : List LockKind :=
   -- line's state and mask are no object.
   | .irqControlGet =>
       [.tcb, .cnode, .objStore]
+  -- WS-SX SX53.2 part 3: the assign reads the caller and its CSpace root and
+  -- writes the VSpace root and the ASID table (a state-level table).
+  | .asidPoolAssign =>
+      [.tcb, .cnode, .vspaceRoot, .objStore]
   -- WS-ZA ZA6.32: the set and the clear delete the line's node slot by the
   -- finalising delete, so they write the kinds the delete writes.
   | .irqHandlerSetNotification | .irqHandlerClear =>
@@ -5039,7 +5055,7 @@ def declaresStaticLockFootprint : SyscallId → Bool
   | .schedContextYieldTo | .irqHandlerAck | .irqControlGet | .irqHandlerSetNotification | .irqHandlerClear
   | .tcbSuspend | .tcbResume | .tcbSetPriority | .tcbSetMCPriority
   | .tcbSetIPCBuffer | .tcbSetAffinity | .tcbSetSpace | .pageTableMap | .pageTableUnmap
-  | .tcbBindNotification | .tcbUnbindNotification
+  | .tcbBindNotification | .tcbUnbindNotification | .asidPoolAssign
   | .declassify | .declassifySignal | .auditRead | .auditDrain => true
 
 /-- **The exemption is exactly two arms**, each an unbounded state-discovered
@@ -6780,6 +6796,22 @@ theorem lockSet_consistent_irqHandlerAck (callerTid : ThreadId) (cnRoot : ObjId)
 theorem lockSet_consistent_irqControlGet (callerTid : ThreadId) (cnRoot dstCn : ObjId) :
     ∀ p ∈ (lockSet_irqControlGet callerTid cnRoot dstCn).pairs,
       p.fst.kind ∈ permittedKinds .irqControlGet :=
+  lockSet_consistent_of_extended_base _ _
+    (by intro p hMem
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp; decide
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp; decide
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp; decide
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp [stateLevelLock]; decide
+        exact absurd hMem (by intro h; cases h))
+
+/-- WS-SX SX53.2 part 3: SM3.B.4 for `.asidPoolAssign`. -/
+theorem lockSet_consistent_asidPoolAssign (callerTid : ThreadId) (cnRoot rootObj : ObjId) :
+    ∀ p ∈ (lockSet_asidPoolAssign callerTid cnRoot rootObj).pairs,
+      p.fst.kind ∈ permittedKinds .asidPoolAssign :=
   lockSet_consistent_of_extended_base _ _
     (by intro p hMem
         rcases List.mem_cons.mp hMem with h | hMem

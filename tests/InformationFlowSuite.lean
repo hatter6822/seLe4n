@@ -856,8 +856,8 @@ def runInformationFlowChecks : IO Unit := do
   -- the interrupt acknowledge, issue, bind and unbind, capability-only.
   -- v0.36.198: the read-only `lookupObject` entry left with the deleted
   -- definition it named.
-  expect "enforcement boundary: total 54 classified operations"
-    (SeLe4n.Kernel.enforcementBoundary.length == 54)
+  expect "enforcement boundary: total 55 classified operations"
+    (SeLe4n.Kernel.enforcementBoundary.length == 55)
 
   -- Verify enforcement boundary: denied flows produce errors
   let deniedSendResult := SeLe4n.Kernel.endpointSendDualChecked secretSenderCtx ⟨10⟩ ⟨1⟩ (.frame testMsg.badge false true) publicEndpointState
@@ -1415,12 +1415,13 @@ def runInformationFlowChecks : IO Unit := do
   -- SX8.3: 36 → 37, `schedContextUnbindThreadObjectOnCore`.
   -- 37 → 36: `bindNotification` became the policy-gated `bindNotificationChecked`
   -- (the bind now runs the two-way label gate before any write).
-  expect "enforcement boundary has 36 capability-only"
-    (coCount = 36)
+  -- WS-SX SX53.2 part 3: 36 → 37, `asidPoolAssignFromCap`.
+  expect "enforcement boundary has 37 capability-only"
+    (coCount = 37)
   expect "enforcement boundary has 2 read-only"
     (roCount = 2)
-  expect "enforcement boundary total is 54"
-    (boundary.length = 54)
+  expect "enforcement boundary total is 55"
+    (boundary.length = 55)
 
   IO.println "enforcement boundary completeness verified"
 
@@ -1523,8 +1524,8 @@ def runInformationFlowChecks : IO Unit := do
   IO.println "default labeling context insecurity verified"
 
   -- V6-L: Extended boundary matches canonical
-  expect "enforcementBoundaryExtended has 54 entries"
-    (SeLe4n.Kernel.enforcementBoundaryExtended.length = 54)
+  expect "enforcementBoundaryExtended has 55 entries"
+    (SeLe4n.Kernel.enforcementBoundaryExtended.length = 55)
   expect "extended boundary matches canonical length"
     (SeLe4n.Kernel.enforcementBoundaryExtended.length = SeLe4n.Kernel.enforcementBoundary.length)
 

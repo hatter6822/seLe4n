@@ -28,6 +28,7 @@ import SeLe4n.Kernel.Capability.FrameFinalise
 import SeLe4n.Kernel.Capability.IrqControl
 import SeLe4n.Kernel.Lifecycle.Operations.SetSpace
 import SeLe4n.Kernel.Architecture.PageTableInstall
+import SeLe4n.Kernel.Architecture.AsidPoolAssign
 
 /-!
 # `ipcInvariantFull` bundles for the non-IPC dispatch arms
@@ -5648,6 +5649,18 @@ theorem irqControlGet_preserves_ipcInvariantFull {control dst : CSpaceAddr} {lin
     (cspaceInsertSlot_preserves_objects_invExt _ stI dst _ hObjInv1 hI)
     (cspaceInsertSlot_preserves_ipcInvariantFull _ stI dst _ hObjInv1 hInv1
       (by intro b hb; simp [Capability.irqHandlerOf] at hb) hI)
+
+/-- **WS-SX SX53.2 part 3: the ASID pool's assign preserves `ipcInvariantFull`**:
+it rewrites a VSpace root in place, as a root, and a root holds no IPC state. -/
+theorem asidPoolAssign_preserves_ipcInvariantFull {slot : Nat} {rootId : SeLe4n.ObjId}
+    {st st' : SystemState} (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
+    (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
+    ipcInvariantFull st' := by
+  obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
+  obtain ⟨hR, -, -, -⟩ := Architecture.asidPoolAssignChecks_ok hC
+  exact storeObject_inertNonCNode_preserves_ipcInvariantFull st st' rootId _
+    hObjInv hInv (Or.inr (by rw [hR]; trivial)) (by trivial)
+    (fun _ h => KernelObject.noConfusion h) hS
 
 /-- **What a successful `seL4_IRQHandler_Clear` is**: the node slot's delete. -/
 theorem irqHandlerClear_ok {ec : Concurrency.CoreId} {line : Nat} {st st' : SystemState}

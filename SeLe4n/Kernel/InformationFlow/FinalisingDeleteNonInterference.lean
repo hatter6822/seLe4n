@@ -56,6 +56,7 @@ theorem resolveAsidRoot_back_of_shrink {st s : SystemState} (hW : teardownWellFo
   obtain ⟨-, hObj', hAsid'⟩ := Architecture.resolveAsidRoot_some_implies_obj s asid rid r' h
   obtain ⟨r, hObj, hAsid, -⟩ := hS rid r' hObj'
   have hR0 := resolveAsidRoot_of_root hW hObj
+    (by rw [← hAsid, hAsid']; exact Architecture.resolveAsidRoot_some_ne_invalid h)
   rw [← hAsid, hAsid'] at hR0
   exact ⟨r, hR0⟩
 
@@ -358,6 +359,7 @@ theorem cspaceDeleteSlotTeardown_preserves_projection {ec : CoreId} {addr : CSpa
       have hA := asid_of_mem_pageTableMappingsBeneath hpo
       have hR1 := resolveAsidRoot_of_root hW1
         ((SystemState.getVSpaceRoot?_eq_some_iff _ _ _).mp hRoot)
+        (fun h => Architecture.resolveAsidRoot_some_ne_invalid hR (hA.trans h))
       obtain ⟨r1, hR1'⟩ := resolveAsidRoot_back_of_shrink hW hS1 hR1
       rw [← hA, hR0] at hR1'
       cases hR1'

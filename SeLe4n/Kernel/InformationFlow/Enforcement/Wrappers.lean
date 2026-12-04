@@ -308,6 +308,8 @@ def enforcementBoundary : List EnforcementClass :=
   -- can write, the bind copies a notification capability the caller holds into
   -- the line's own node, and the unbind empties that node's slot.
   , .capabilityOnly "irqControlGetFromCap"
+  -- WS-SX SX53.2 part 3: the ASID pool's assign, a pool capability's.
+  , .capabilityOnly "asidPoolAssignFromCap"
   , .capabilityOnly "irqHandlerSetNotificationFromCap"
   , .capabilityOnly "irqHandlerClear"
   -- WS-SM SM6.B: the notification unbind (seL4 UnbindNotification) — removes the
@@ -444,6 +446,7 @@ def syscallIdToEnforcementName : SyscallId → String
   | .schedContextYieldTo => "schedContextYieldToOnCore"
   | .irqHandlerAck => "irqHandlerAck"
   | .irqControlGet => "irqControlGetFromCap"
+  | .asidPoolAssign => "asidPoolAssignFromCap"
   | .irqHandlerSetNotification => "irqHandlerSetNotificationFromCap"
   | .irqHandlerClear => "irqHandlerClear"
   | .tcbBindNotification => "bindNotificationChecked"

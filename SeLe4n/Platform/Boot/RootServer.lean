@@ -124,8 +124,8 @@ def rootServerThread (r : RootServerReservation) (t : TCB) : TCB :=
     the four root CNode slots are in range and empty, the address space owns
     its top-level table page, holds no table slot and does not map the buffer
     address, none of the four object ids holds an object or is an interrupt
-    node's, the four pages are page aligned below the LPA bound and the buffer
-    address is canonical. -/
+    node's, the four pages are page aligned below the LPA bound, the buffer
+    address is canonical and the address space is named by an ASID. -/
 def rootServerInstallable (st : SystemState) (r : RootServerReservation) (t : TCB) (cn : CNode)
     (vs : VSpaceRoot) : Bool :=
   t.spaceCells[2].isNone &&
@@ -137,7 +137,11 @@ def rootServerInstallable (st : SystemState) (r : RootServerReservation) (t : TC
     decide (t.cspaceRoot ≠ t.vspaceRoot) &&
     (List.range rootServerPages).all (fun i => decide ((r.pageAddr i).toNat % SeLe4n.pageBytes = 0) &&
       !isIrqNodeObjId InterruptLineSet.capacity (r.objId i)) &&
-    decide ((r.pageAddr 0).toNat < 2 ^ 52) && r.bufferVAddr.isCanonical
+    decide ((r.pageAddr 0).toNat < 2 ^ 52) && r.bufferVAddr.isCanonical &&
+    -- WS-SX SX53.2 part 3: the address space is named — an ASID other than
+    -- `ASID.invalid` — since a root no ASID names holds no mapping epoch and
+    -- no table (`asidTableConsistent`), and the stage writes both into it.
+    decide (vs.asid ≠ SeLe4n.ASID.invalid)
 
 /-- The entries the stage installs, in order: the frame, the three tables, the
     address space, the root CNode and the thread. -/
@@ -283,13 +287,15 @@ theorem rootServerInstallable_spec {st : SystemState} {r : RootServerReservation
     t.cspaceRoot ≠ t.vspaceRoot ∧
     (∀ i, i < rootServerPages → (r.pageAddr i).toNat % SeLe4n.pageBytes = 0 ∧
       isIrqNodeObjId InterruptLineSet.capacity (r.objId i) = false) ∧
-    (r.pageAddr 0).toNat < 2 ^ 52 ∧ r.bufferVAddr.isCanonical = true := by
+    (r.pageAddr 0).toNat < 2 ^ 52 ∧ r.bufferVAddr.isCanonical = true ∧
+    vs.asid ≠ SeLe4n.ASID.invalid := by
   unfold rootServerInstallable at h
   simp only [Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, hBound⟩, hCanon⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, hBound⟩, hCanon⟩, hNamed⟩ := h
   refine ⟨Option.isNone_iff_eq_none.mp h1, fun i hi => ?_, h3, List.isEmpty_iff.mp h4,
     Option.isNone_iff_eq_none.mp h5, of_decide_eq_true h6, of_decide_eq_true h7,
-    of_decide_eq_true h8, fun i hi => ?_, of_decide_eq_true hBound, hCanon⟩
+    of_decide_eq_true h8, fun i hi => ?_, of_decide_eq_true hBound, hCanon,
+    of_decide_eq_true hNamed⟩
   · have := List.all_eq_true.mp h2 i (List.mem_range.mpr hi)
     simp only [Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none] at this
     exact ⟨this.1.1, this.1.2, this.2⟩
@@ -1012,7 +1018,7 @@ theorem installRootServer_objectShape {config : PlatformConfig} {ist : Intermedi
       ist.state.objects[oid]? = some obj → bootObjectShape obj) :
     ∀ (oid : SeLe4n.ObjId) (obj : KernelObject),
       (installRootServer config ist).state.objects[oid]? = some obj → bootObjectShape obj := by
-  obtain ⟨-, hS, -, -, -, -, -, -, hAl, hP, hCan⟩ := rootServerInstallable_spec hI
+  obtain ⟨-, hS, -, -, -, -, -, -, hAl, hP, hCan, -⟩ := rootServerInstallable_spec hI
   have hFresh : ∀ i, i < rootServerPages → ist.state.objects[r.objId i]? = none :=
     fun i hi => (hS i hi).2.2
   have hIn : ∀ i, i < rootServerPages → (r.cnodeSlot i).toNat < cn.cells.size :=
@@ -1072,7 +1078,7 @@ theorem installRootServer_liveMappingsRecorded {config : PlatformConfig} {ist : 
       ist.state.objects[oid]? = some obj → bootObjectShape obj)
     (hMaps : ist.state.liveMappingsRecorded) :
     (installRootServer config ist).state.liveMappingsRecorded := by
-  obtain ⟨-, hS, -, -, -, -, -, -, hAl, hP, hCan⟩ := rootServerInstallable_spec hI
+  obtain ⟨-, hS, -, -, -, -, -, -, hAl, hP, hCan, -⟩ := rootServerInstallable_spec hI
   have hFresh : ∀ i, i < rootServerPages → ist.state.objects[r.objId i]? = none :=
     fun i hi => (hS i hi).2.2
   have hIn : ∀ i, i < rootServerPages → (r.cnodeSlot i).toNat < cn.cells.size :=
@@ -1165,9 +1171,9 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
     (h : bootStartShape ist) : bootStartShape (installRootServer config ist) := by
   rcases installRootServer_installed config ist with e | ⟨r, t, cn, vs, hr, hT, hC, hV, hI, hO⟩
   · rw [e]; exact h
-  obtain ⟨hShape, hFields, ⟨hAsid, hRoot⟩, hUnt, ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQ⟩, hBind,
-    hMaps⟩ := h
-  obtain ⟨-, hS, -, -, -, -, -, -, hAl, hP, hCan⟩ := rootServerInstallable_spec hI
+  obtain ⟨hShape, hFields, ⟨⟨hAsid, hRoot, hAsidNone, hUnnamed⟩, hUnique⟩, hUnt,
+    ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQ⟩, hBind, hMaps⟩ := h
+  obtain ⟨-, hS, -, -, -, -, -, -, hAl, hP, hCan, hNamed⟩ := rootServerInstallable_spec hI
   obtain ⟨-, hCT, hVT, hVC⟩ := rootServer_ids_ne hT hC hV hI
   have hFresh : ∀ i, i < rootServerPages → ist.state.objects[r.objId i]? = none :=
     fun i hi => (hS i hi).2.2
@@ -1176,7 +1182,9 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
   have hsch := installRootServer_scheduler config ist
   have hvs := ist.hPerObjectMappings _ vs hV
   refine ⟨fun oid obj hObj => ?_, installRootServer_bootQuiescentFields config ist hFields,
-    ⟨fun asid oid hA => ?_, fun oid root hR => ?_⟩,
+    ⟨⟨fun asid oid hA => ?_, fun oid root hR => ?_,
+      by rw [installRootServer_asidTable]; exact hAsidNone, fun oid root hR => ?_⟩,
+     vspaceAsidRootsUnique_of_asid_back hUnique fun oid root hR => ?_⟩,
     untypedRegionsDisjoint_of_untyped_subset hUnt fun oid ut hU => ?_,
     ⟨rq, re, rp, hsch.trans hSch⟩,
     SystemState.runQueueRefined_of_frame (fun c tid => ?_)
@@ -1212,6 +1220,42 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
     split at hR
     · rename_i h6; cases hR
     · exact hRoot oid root hR
+  · -- WS-SX SX53.2 part 3: every unnamed root was one — the stage's address
+    -- space is named (`rootServerInstallable`), so it is none of them
+    intro hZ
+    rw [hO] at hR; unfold rootServerObjects at hR
+    split at hR
+    · rename_i h0; cases hR
+    split at hR
+    · rename_i h1; cases hR
+    split at hR
+    · rename_i h2; cases hR
+    split at hR
+    · rename_i h3; cases hR
+    split at hR
+    · rename_i h4; cases hR; exact absurd hZ hNamed
+    split at hR
+    · rename_i h5; cases hR
+    split at hR
+    · rename_i h6; cases hR
+    · exact hUnnamed oid root hR hZ
+  · -- every root stands where a root of its ASID stood
+    rw [hO] at hR; unfold rootServerObjects at hR
+    split at hR
+    · rename_i h0; cases hR
+    split at hR
+    · rename_i h1; cases hR
+    split at hR
+    · rename_i h2; cases hR
+    split at hR
+    · rename_i h3; cases hR
+    split at hR
+    · rename_i h4; cases hR; subst h4; exact ⟨vs, hV, rfl⟩
+    split at hR
+    · rename_i h5; cases hR
+    split at hR
+    · rename_i h6; cases hR
+    · exact ⟨root, hR, rfl⟩
   · -- every untyped was one
     rw [hO] at hU; unfold rootServerObjects at hU
     repeat' split at hU

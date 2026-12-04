@@ -656,8 +656,11 @@ theorem eraseTaint_eq_notification {o : KernelObject} {n' : Notification}
     reduceCtorEq] at h
   exact ⟨_, rfl, h⟩
 
-/-- **The mapping facts an object holds**: a VSpace root's ASID, translations
-and mapping epochs, and a frame's base; every other kind holds none.  The part
+/-- **The mapping facts an object holds**: a VSpace root's ASID, translations,
+mapping epochs and installed table slots, and a frame's base; every other kind
+holds none.  WS-SX SX53.2 part 3: the table slots, which the ASID table's
+consistency reads of a root no ASID names (`asidTableConsistent`); only the
+address-space operations write them.  The part
 of the store the mapping records read besides the slots: a root maps an address
 to a physical page under an epoch, and a frame owns the page at its base
 (`SystemState.liveMappingsRecorded`).  WS-SX SX43 (D72): and a frame's
@@ -666,9 +669,10 @@ frame's own epoch counter is not read: the map advances it and no record names
 it. -/
 @[inline] def mappingView (o : KernelObject) :
     Option (SeLe4n.ASID × SeLe4n.Kernel.RobinHood.RHTable SeLe4n.VAddr (SeLe4n.PAddr × PagePermissions) ×
-      SeLe4n.Kernel.RobinHood.RHTable SeLe4n.VAddr Nat) × Option (SeLe4n.PAddr × Bool × Bool) :=
+      SeLe4n.Kernel.RobinHood.RHTable SeLe4n.VAddr Nat × List PageTableSlot) ×
+      Option (SeLe4n.PAddr × Bool × Bool) :=
   match o with
-  | .vspaceRoot r => (some (r.asid, r.mappings, r.mappingEpochs), none)
+  | .vspaceRoot r => (some (r.asid, r.mappings, r.mappingEpochs, r.tables), none)
   | .frame f => (none, some (f.base, f.writeMode, f.executeMode))
   | _ => (none, none)
 

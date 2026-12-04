@@ -2812,9 +2812,12 @@ theorem tlbPushWalked_eq (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
 /-- WS-ZA ZA5.4: **`tlbFillOnCore` as compiled** — the walk's ASID table, root
 and mapping read in place, the view searched field by field
 (`tlbEntriesHoldWalked`), and a new entry written over one of the core's spare
-cells (`tlbPushWalked`), so a fill on a core with a spare allocates nothing. -/
+cells (`tlbPushWalked`), so a fill on a core with a spare allocates nothing.
+`ASID.invalid` fills nothing, as `resolveAsidRoot` resolves no root under it
+(WS-SX SX53.2 part 3). -/
 @[inline] def tlbFillOnCoreWords (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) : SystemState :=
+  if asid = SeLe4n.ASID.invalid then st else
   match st.asidTable[asid]? with
   | none => st
   | some oid =>
@@ -2832,6 +2835,9 @@ cells (`tlbPushWalked`), so a fill on a core with a spare allocates nothing. -/
 @[csimp] theorem tlbFillOnCore_eq_words : @tlbFillOnCore = @tlbFillOnCoreWords := by
   funext st c asid vaddr
   unfold tlbFillOnCore tlbFillOnCoreWords tlbWalkEntry resolveAsidRoot
+  by_cases hI : asid = SeLe4n.ASID.invalid
+  · simp only [hI, if_true]
+  simp only [hI, if_false]
   cases hA : st.asidTable[asid]? with
   | none => rfl
   | some oid =>

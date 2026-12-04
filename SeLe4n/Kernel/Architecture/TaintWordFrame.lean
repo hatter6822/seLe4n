@@ -608,7 +608,8 @@ theorem vspaceInvariantBundle_of_objectsAgreeOffTaint
     fun oid _ => objectsAgreeOffTaint.inert_iff hA oid rfl
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
   refine ⟨fun o1 o2 r1 r2 a b => h1 o1 o2 r1 r2 ((hV _ _).mp a) ((hV _ _).mp b),
-    fun o r a => h2 o r ((hV _ _).mp a), ⟨fun asid oid hT => ?_, fun oid r a => h3.2 oid r ((hV _ _).mp a)⟩,
+    fun o r a => h2 o r ((hV _ _).mp a), ⟨fun asid oid hT => ?_, fun oid r a => h3.2.1 oid r ((hV _ _).mp a),
+      h3.2.2.1, fun oid r a => h3.2.2.2 oid r ((hV _ _).mp a)⟩,
     fun o r v p q a => h4 o r v p q ((hV _ _).mp a),
     fun o r v p q a => h5 o r v p q ((hV _ _).mp a),
     fun o1 o2 r1 r2 a b => h6 o1 o2 r1 r2 ((hV _ _).mp a) ((hV _ _).mp b),

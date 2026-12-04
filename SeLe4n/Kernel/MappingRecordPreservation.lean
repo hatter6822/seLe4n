@@ -159,7 +159,7 @@ theorem slotWitnessesNoMapping_of_notLive {st : SystemState} {s : SlotRef} {cap 
   intro c fid f rid root v perms e hc ht hf hr hm he hmap
   rw [hC] at hc; cases hc
   have hG : st.getFrame? fid = some f := (SystemState.getFrame?_eq_some_iff st fid f).2 hf
-  have hRes := resolveAsidRoot_of_root hW hr
+  have hRes := resolveAsidRoot_of_root hW hr (hW.2.2.2.2.1.assigned_of_epoch hr he)
   unfold capabilityMappingLive capabilityMappedPage mappedPageLive at hLive
   simp only [hmap, ht, hG, Option.map_some, hRes, VSpaceRoot.lookup, hm, he] at hLive
   simp at hLive
@@ -222,6 +222,7 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
     exfalso
     rw [hNe1 _ hne] at hRoot2
     have h2 := resolveAsidRoot_of_root hW hRoot2
+      (by rw [hAsid2]; exact Architecture.resolveAsidRoot_some_ne_invalid hRes1)
     rw [hAsid2, hRes] at h2
     cases h2; exact hne rfl
   subst hId2
@@ -473,13 +474,16 @@ theorem vspaceUnifyInstructionPage_preserves_liveMappingsRecorded {asid : SeLe4n
     st'.liveMappingsRecorded :=
   SystemState.liveMappingsRecorded.of_objects_eq (Architecture.vspaceUnifyInstructionPage_frame h).1 hL
 
-/-- **The page-table install keeps every object's kind and mapping facts**: it
-stores the table with its install record and the root with one more table
-slot, its ASID, translations and epochs unchanged. -/
-theorem pageTableMap_kindPreservingWrite {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
-    {st st' : SystemState} (hObjInv : st.objects.invExt)
+/-- **The `.pageTableMap` arm keeps the mappings recorded.**  The table's store
+keeps every object's kind and mapping facts (it writes the table's install
+record, which no record reads); the root's keeps its ASID, translations and
+epochs and gains one table slot (`VSpaceRoot.withTableSlot`), which no record
+reads either. -/
+theorem pageTableMap_preserves_liveMappingsRecorded {tableId rootId : SeLe4n.ObjId}
+    {vaddr : SeLe4n.VAddr} {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (hL : st.liveMappingsRecorded)
     (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
-    kindPreservingWrite st st' := by
+    st'.liveMappingsRecorded := by
   obtain ⟨table, root, level, st1, hT, hR, -, -, -, -, hS1, hS2⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' h
   have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
@@ -488,19 +492,51 @@ theorem pageTableMap_kindPreservingWrite {tableId rootId : SeLe4n.ObjId} {vaddr 
   have hNe : rootId ≠ tableId := fun e => by subst e; rw [hTo] at hRo; cases hRo
   have hR1 : st1.objects[rootId]? = some (.vspaceRoot root) := by
     rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hRo
-  exact ((storeObject_kindPreservingWrite hObjInv hS1 hTo rfl
-      (by simp [KernelObject.objectType])).trans
-      (kindPreservingWrite.of_objects_eq (st' := Architecture.recordPhysicalWrites st1 _) rfl)).trans
-    (storeObject_kindPreservingWrite (st := Architecture.recordPhysicalWrites st1 _) hI1 hS2 hR1
-      rfl (by simp [KernelObject.objectType]))
+  have hL1 : st1.liveMappingsRecorded :=
+    hL.of_kindPreservingWrite (storeObject_kindPreservingWrite hObjInv hS1 hTo rfl
+      (by simp [KernelObject.objectType]))
+  have key : ∀ st2 : SystemState, st2.objects = st1.objects →
+      storeObject rootId (.vspaceRoot (root.withTableSlot level
+        (PageTableSlot.indexOf level vaddr) tableId)) st2 = .ok ((), st') →
+      st'.liveMappingsRecorded := by
+    intro st2 hO hS
+    have hI2 : st2.objects.invExt := by rw [hO]; exact hI1
+    exact liveMappingsRecorded_of_rootShrinkStore (root := root)
+      (root' := root.withTableSlot level (PageTableSlot.indexOf level vaddr) tableId)
+      (by rw [hO]; exact hR1)
+      (storeObject_objects_eq _ _ _ _ hI2 hS)
+      (fun k hk => storeObject_objects_ne _ _ _ k _ hk hI2 hS) rfl
+      (fun _ _ hv => hv) (fun _ _ hv => hv) (hL1.of_objects_eq hO)
+  exact key _ (Architecture.recordPhysicalWrites_objects _ _) hS2
 
-/-- **The `.pageTableMap` arm keeps the mappings recorded.** -/
-theorem pageTableMap_preserves_liveMappingsRecorded {tableId rootId : SeLe4n.ObjId}
-    {vaddr : SeLe4n.VAddr} {st st' : SystemState} (hObjInv : st.objects.invExt)
-    (hL : st.liveMappingsRecorded)
-    (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
-    st'.liveMappingsRecorded :=
-  hL.of_kindPreservingWrite (pageTableMap_kindPreservingWrite hObjInv h)
+/-- **WS-SX SX53.2 part 3: a root stored over a root keeps the mappings
+recorded when it holds no mapping epoch**: every other key keeps its object, the
+key held a root (so no capability's slot and no frame), and the new root adds
+no live mapping.  What the ASID assign is: it names an unnamed root, which
+holds no epoch (`asidTableConsistent`). -/
+theorem liveMappingsRecorded_of_epochlessRootStore {st st' : SystemState} {k : SeLe4n.ObjId}
+    {root root' : VSpaceRoot} (hPre : st.objects[k]? = some (.vspaceRoot root))
+    (hK : st'.objects[k]? = some (.vspaceRoot root'))
+    (hNe : ∀ j, j ≠ k → st'.objects[j]? = st.objects[j]?)
+    (hNoEpoch : ∀ (v : SeLe4n.VAddr) (e : Nat), root'.mappingEpochs[v]? = some e → False)
+    (h : st.liveMappingsRecorded) : st'.liveMappingsRecorded := by
+  refine ⟨fun rid root0 v p perms e hR hM hE => ?_, fun tid t s cap hT hc => ?_⟩
+  rotate_left
+  · by_cases hr : tid = k
+    · subst hr; rw [hK] at hT; cases hT
+    · rw [hNe tid hr] at hT; exact h.2 tid t s cap hT hc
+  by_cases hr : rid = k
+  · subst hr; rw [hK] at hR; cases hR; exact (hNoEpoch v e hE).elim
+  · rw [hNe rid hr] at hR
+    obtain ⟨r, cap, fid, f, hc, ht, hf, hb, hq, hm⟩ := h.1 rid root0 v p perms e hR hM hE
+    have hcK : r.cnode ≠ k := by
+      intro hx
+      rw [SystemState.slotCapAt_eq_bind, hx, hPre] at hc
+      simp [KernelObject.slotCap] at hc
+    have hfK : fid ≠ k := by intro hx; rw [hx, hPre] at hf; cases hf
+    refine ⟨r, cap, fid, f, ?_, ht, (hNe fid hfK).trans hf, hb, hq, hm⟩
+    rw [SystemState.slotCapAt_eq_bind, hNe r.cnode hcK, ← SystemState.slotCapAt_eq_bind]
+    exact hc
 
 /-! ## The reset
 

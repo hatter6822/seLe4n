@@ -3101,6 +3101,7 @@ def capFaultReceivePhase? : SyscallId → Option Bool
   | .schedContextBind       => some false
   | .schedContextUnbind     => some false
   | .schedContextUnbindObject => some false
+  | .asidPoolAssign         => some false
   | .tcbSuspend             => some false
   | .tcbResume              => some false
   | .tcbSetPriority         => some false

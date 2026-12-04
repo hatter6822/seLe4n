@@ -259,6 +259,16 @@ def VSpaceRootTableRoom (root : VSpaceRoot) : Prop :=
   root.mappings.size < root.mappings.capacity ∧ 4 ≤ root.mappings.capacity ∧
     root.mappingEpochs.vacant = true
 
+/-- **WS-SX SX53.2 part 3: the kernel's root installs no intermediate table.**
+The boot root is the kernel's global address space (`globalVSpaceRoot`, seL4's
+`armKSGlobalUserVSpace`), which no ASID names, so no table map can reach it; a
+configured table slot would name a page-table object the boot does not create.
+With the vacant epoch table (`VSpaceRootTableRoom`), it is what makes the boot
+root meet `asidTableConsistent`'s condition on a root no ASID names: no mapping
+epoch and no installed table. -/
+def VSpaceRootNoTables (root : VSpaceRoot) : Prop :=
+  root.tables = []
+
 /-- **AN7-D.2.2 / WS-RC R3**: structural well-formedness predicate for a
     VSpaceRoot used at kernel boot.  Five conjuncts:
 
@@ -279,7 +289,8 @@ def VSpaceRootWellFormed (root : VSpaceRoot) : Prop :=
   root.mappings.size > 0 ∧
   VSpaceRootPaddrBounded root ∧
   VSpaceRootVaddrCanonical root ∧
-  VSpaceRootTableRoom root
+  VSpaceRootTableRoom root ∧
+  VSpaceRootNoTables root
 
 /-- **AN7-D.2.3**: The canonical RPi5 boot root satisfies per-root W^X.
 
@@ -325,7 +336,7 @@ theorem rpi5BootVSpaceRoot_wellFormed :
     VSpaceRootWellFormed rpi5BootVSpaceRoot := by
   refine ⟨?_, rpi5BootVSpaceRoot_wxCompliant, ?_,
           rpi5BootVSpaceRoot_paddrBounded,
-          rpi5BootVSpaceRoot_vaddrCanonical, ?_⟩
+          rpi5BootVSpaceRoot_vaddrCanonical, ?_, ?_⟩
   · -- asid = 0 ≤ maxAsidValue
     rw [rpi5BootVSpaceRoot_asid]
     show (0 : Nat) ≤ maxAsidValue
@@ -336,6 +347,8 @@ theorem rpi5BootVSpaceRoot_wellFormed :
   · -- six entries in sixteen slots, and no epoch recorded
     unfold VSpaceRootTableRoom
     exact ⟨by decide, by decide, RHTable.empty_vacant _ (by decide)⟩
+  · -- `insertIdentity` writes the mappings alone
+    rfl
 
 -- ============================================================================
 -- AN7-D.2.4 — `bootSafeVSpaceRoot` + `rpi5BootVSpaceRoot_bootSafe`
@@ -400,6 +413,10 @@ theorem rpi5BootVSpaceRoot_admits_bootSafe :
        addresses fall in the ARMv8-A reserved gap `[2^48, 2^64 - 2^48)`
        and translation-fault on hardware before the kernel can
        intercept them.
+    6. The mapping table has room and the epoch table is vacant
+       (`VSpaceRootTableRoom`).
+    7. **WS-SX SX53.2 part 3** — no intermediate table is installed
+       (`VSpaceRootNoTables`): the kernel's root is named by no ASID.
 
     Companion equivalence theorem `bootSafeVSpaceRootCheck_iff` proves
     this Bool form coincides with the Prop-level `bootSafeVSpaceRoot`
@@ -411,7 +428,8 @@ def bootSafeVSpaceRootCheck (root : VSpaceRoot) : Bool :=
   (root.mappings.fold true (fun acc _ entry => acc && decide (entry.1.toNat < bootRootPaddrBound))) &&
   (root.mappings.fold true (fun acc vaddr _ => acc && VAddr.isCanonical vaddr)) &&
   decide (root.mappings.size < root.mappings.capacity) && decide (4 ≤ root.mappings.capacity) &&
-  root.mappingEpochs.vacant
+  root.mappingEpochs.vacant &&
+  root.tables.isEmpty
 
 /-- **WS-RC R3**: The Bool-valued check coincides with the Prop-level
     boot-safety predicate.  Both forms unfold to the same five
@@ -420,7 +438,15 @@ theorem bootSafeVSpaceRootCheck_iff (root : VSpaceRoot) :
     bootSafeVSpaceRootCheck root = true ↔ bootSafeVSpaceRoot root := by
   unfold bootSafeVSpaceRootCheck bootSafeVSpaceRoot VSpaceRootWellFormed
     VSpaceRootWxCompliant VSpaceRootPaddrBounded VSpaceRootVaddrCanonical VSpaceRootTableRoom
-  simp only [Bool.and_eq_true, decide_eq_true_eq, and_assoc]
+    VSpaceRootNoTables
+  simp only [Bool.and_eq_true, decide_eq_true_eq, and_assoc, List.isEmpty_iff]
+
+/-- **WS-SX SX53.2 part 3**: a root the check admits installs no table —
+    the soundness of its seventh conjunct, read back through
+    `bootSafeVSpaceRootCheck_iff`. -/
+theorem bootSafeVSpaceRootCheck_noTables {root : VSpaceRoot}
+    (h : bootSafeVSpaceRootCheck root = true) : root.tables = [] :=
+  ((bootSafeVSpaceRootCheck_iff root).mp h).2.2.2.2.2.2
 
 /-- **WS-RC R3**: The canonical RPi5 boot root passes the Bool-valued
     boot-safety check.  Direct consequence of `rpi5BootVSpaceRoot_bootSafe`
@@ -549,7 +575,7 @@ theorem VSpaceRootTableRoom.tablesWellFormed {root : VSpaceRoot} (h : VSpaceRoot
     lies below the LPA bound. -/
 theorem bootSafeVSpaceRoot_mappingsSafe {root : VSpaceRoot}
     (h : bootSafeVSpaceRoot root) : bootVSpaceRootMappingsSafe root := by
-  obtain ⟨_, hWx, _, hPa, hVa, hRoom⟩ := h
+  obtain ⟨_, hWx, _, hPa, hVa, hRoom, -⟩ := h
   refine ⟨?_, hRoom.tablesWellFormed⟩
   intro v p perms hMap
   rw [RHTable_getElem?_eq_get?] at hMap

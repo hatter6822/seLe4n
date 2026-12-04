@@ -385,6 +385,13 @@ theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st 
   exact (F1.andThen fun _ => F2 _).andThen fun hI =>
     storeObject_other hI hS2 (fun _ e => by cases e)
 
+/-- The assign stores one VSpace root over a root. -/
+theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemState}
+    (hInv : st.objects.invExt)
+    (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : QueueLabelsFrame st st' := by
+  obtain ⟨root, a, -, hS⟩ := Architecture.asidPoolAssign_ok h
+  exact storeObject_other hInv hS (fun _ e => by cases e)
+
 theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : QueueLabelsFrame st st' := by
   unfold Architecture.pageTableUnmap at h
@@ -1069,6 +1076,12 @@ theorem dispatchCapabilityOnly_queueLabelsFrame
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case object objId =>
       exact QueueLabelsFrame.pageTableUnmap hInv hStep
+    all_goals try cases hStep
+  case asidPoolAssign =>
+    cases hTgt : cap.target <;> simp only [hTgt] at hStep
+    case asidPool slot =>
+      obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
+      exact QueueLabelsFrame.asidPoolAssign hInv hA
     all_goals try cases hStep
 
 end SeLe4n.Kernel

@@ -410,19 +410,15 @@ theorem startInitialThread_preserves_bootStartShape (ist : IntermediateState)
           (TCB.proj_eq_of_withoutRunLinks_eq TCB.pendingFault he).trans t15.2.2.2⟩
   · show bootQuiescentFields (startInitialThreadOnCore ist.state tid)
     rw [hFrame]; exact hFields
-  · show Architecture.asidTableConsistent (startInitialThreadOnCore ist.state tid)
-    obtain ⟨hA1, hA2⟩ := hAsid
-    refine ⟨?_, ?_⟩
-    · intro asid oid hEntry
-      rw [hFrame] at hEntry
-      obtain ⟨root, hRoot, hAsidEq⟩ := hA1 asid oid hEntry
-      exact ⟨root, startInitialThreadOnCore_objects_of_nonTcb _ _ hInv _ _
-        (fun t hc => by cases hc) hRoot, hAsidEq⟩
-    · intro oid root hRoot
-      rcases startInitialThreadOnCore_objects_cases ist.state tid hInv oid _ hRoot with
-        hB | ⟨_, _, _, hc, _⟩
-      · rw [hFrame]; exact hA2 oid root hB
-      · cases hc
+  · show Architecture.asidTableConsistent (startInitialThreadOnCore ist.state tid) ∧
+      Architecture.vspaceAsidRootsUnique (startInitialThreadOnCore ist.state tid)
+    refine asidShape_of_rootsKept (by rw [hFrame])
+      (fun oid root hRoot => startInitialThreadOnCore_objects_of_nonTcb _ _ hInv _ _
+        (fun t hc => by cases hc) hRoot) (fun oid root hRoot => ?_) hAsid
+    rcases startInitialThreadOnCore_objects_cases ist.state tid hInv oid _ hRoot with
+      hB | ⟨_, _, _, hc, _⟩
+    · exact hB
+    · cases hc
   · show Kernel.untypedRegionsDisjoint (startInitialThreadOnCore ist.state tid)
     refine untypedRegionsDisjoint_of_untyped_subset hUntyped ?_
     intro oid ut hObj

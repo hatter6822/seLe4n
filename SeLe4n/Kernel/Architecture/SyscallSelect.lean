@@ -114,11 +114,13 @@ def labelledOperationTakes (sid : SyscallId) : CapType → Bool
   | .irqHandler => sid == .irqHandlerAck || sid == .irqHandlerSetNotification ||
       sid == .irqHandlerClear
   | .cnodeSlot => false
-  -- WS-SX SX53.2 (D84): until `seL4_ARM_ASIDControl_MakePool` and
-  -- `seL4_ARM_ASIDPool_Assign` are implemented (SX53.2 parts 3 and 5), no label
-  -- selects an operation on either, and the entry refuses it as seL4's
-  -- `decodeInvocation` refuses a label its capability type does not take.
-  | .asidControl | .asidPool => false
+  -- WS-SX SX53.2 part 3: a pool capability takes `seL4_ARM_ASIDPool_Assign`.
+  | .asidPool => sid == .asidPoolAssign
+  -- WS-SX SX53.2 (D84): until `seL4_ARM_ASIDControl_MakePool` is implemented
+  -- (SX53.2 part 5), no label selects an operation on the control capability,
+  -- and the entry refuses it as seL4's `decodeInvocation` refuses a label its
+  -- capability type does not take.
+  | .asidControl => false
 
 /-- **seL4's `decodeInvocation` switch** for an invoking syscall whose IPC
 operation is `base` (`.send` or `.call`): an endpoint is sent to and a
