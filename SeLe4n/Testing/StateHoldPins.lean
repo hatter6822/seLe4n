@@ -32,7 +32,7 @@ built over it).
 namespace SeLe4n.Testing.StateHoldPins
 open SeLe4n.Testing.StateHoldAnalysis
 
-/-- 4036 holds in 1110 entries. -/
+/-- 4038 holds in 1111 entries. -/
 def pinnedHolds : Array PinnedHold := #[
   { kind := "alias", caller := "Array.append._redArg",
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Array.append.spec_0._redArg", count := 2 }
@@ -478,6 +478,8 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.SchedContextOps.schedContextUnbindQueueStage", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.SchedContextOps.unbindVacateRunningCore", count := 2 }
+  , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.asidPoolAssignLabelAdmits", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.cspaceRevokePerformAt", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
@@ -1441,7 +1443,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "field", caller := "SeLe4n.Kernel.holdLongSendMessage",
       callee := "SeLe4n.Kernel.overflowRegsFrom", count := 1 }
   , { kind := "field", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 14 }
+      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 15 }
   , { kind := "field", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "«a closure»", count := 1 }
   , { kind := "field", caller := "SeLe4n.Kernel.notificationFlowGate",
