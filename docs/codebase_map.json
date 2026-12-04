@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "asid-assign",
-      "commit_sha": "38693e91310b5d7dcdc9a3006e1f4ed82ef35220",
-      "tree_sha": "fe934706d9b585192a9e3733ffcbb7d3a66b2254",
-      "committed_at_utc": "2026-12-04T07:13:46+00:00"
+      "commit_sha": "490f1bc0ca2f52c2e582192093e961be8d82fe24",
+      "tree_sha": "ab6acf6bbc62eaa7f385a483eaff8a0e0e68a20f",
+      "committed_at_utc": "2026-12-04T08:22:55+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "ac7fd39732d879c59f2f8b579b785a14b00f36bd225cd18fdf47620c8ab327f6"
+    "source_digest": "84b55c72c5155b77649f5f47273dc9f952e3d0778391352c0742eb1007577487"
   },
   "summary": {
     "module_count": 821,
@@ -27,7 +27,7 @@
     "version": "0.37.107",
     "lean_toolchain": "v4.28.0",
     "production_files": 746,
-    "production_loc": 731308,
+    "production_loc": 731310,
     "test_files": 75,
     "test_loc": 96752,
     "proved_theorem_lemma_decls": 27384,
