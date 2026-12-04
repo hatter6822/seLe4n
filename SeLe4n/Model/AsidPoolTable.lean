@@ -71,13 +71,29 @@ theorem _root_.SeLe4n.ASID.eq_of_slot_entry {a b : SeLe4n.ASID} (hS : a.poolSlot
 
 namespace AsidPoolTable
 
+/-- **A pool's binding array, built where it is called, never a module
+constant**: every entry empty.  A closed `Vector.replicate asidPoolSize 0` is
+lifted by the compiler into one constant the module's initializer builds and
+keeps for the program's life, shared by every pool built from it, and the first
+assign into a pool still holding that shared array copies it inside the
+syscall.  The size is a parameter, so the body is not closed, and
+`never_extract` keeps each call where it is written and two calls apart, so
+every pool owns its array (`RHTable.emptyFresh`'s shape).  Every pool is built
+through it: the boot's here, and MakePool's carve when it lands (WS-SX SX53.2
+part 6, whose plan row requires it). -/
+@[noinline, never_extract]
+def freshPool (size : Nat) : Vector Nat size := Vector.replicate size 0
+
+@[simp] theorem freshPool_eq (size : Nat) : freshPool size = Vector.replicate size 0 := rfl
+
 /-- **The table with a pool in each slot `slots` lists**, every entry of every
 pool empty.  The boot builds its table this way before it installs an address
 space (seL4's boot creates ASID pool `0` before it assigns the initial thread's
-address space its ASID); each pool is built once, here. -/
+address space its ASID); each pool is built once, here, its own array
+(`freshPool`). -/
 def withPools (slots : List Nat) : AsidPoolTable :=
   Vector.ofFn fun k =>
-    if slots.contains k.val then some (Vector.replicate asidPoolSize 0) else none
+    if slots.contains k.val then some (freshPool asidPoolSize) else none
 
 /-- The empty table: no slot holds a pool. -/
 def empty : AsidPoolTable := withPools []

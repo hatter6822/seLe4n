@@ -7412,6 +7412,20 @@ run_check "INVARIANT" rg -n -U '^    &LIFECYCLE_SCENARIO,\n    &WINDOW_THREE_SCE
 run_check "INVARIANT" rg -n -U '^        \[VSPACE_ROOT_TYPE, CNODE_CAP, MOVE_SLOT\],\n        ROOT_IPC_BUFFER,\n    \),\n    asid_pool_assign\("space-root-asid-pool-assign", MOVE_CAP\),$' rust/sele4n-hal/src/smp_exercisers.rs
 run_check "INVARIANT" rg -n -U '^        \[VSPACE_ROOT_TYPE, CNODE_CAP, MOVE_SLOT\],\n        ROOT_IPC_BUFFER,\n    \),\n    asid_pool_assign\("thread-root-asid-pool-assign", MOVE_CAP\),$' rust/sele4n-hal/src/smp_exercisers.rs
 run_check "INVARIANT" rg -n -U '^        \[VSPACE_ROOT_TYPE, CNODE_CAP, FRAME_SLOT\],\n        ROOT_IPC_BUFFER,\n    \),\n    asid_pool_assign\("tabled-root-asid-pool-assign", FRAME_CAP\),$' rust/sele4n-hal/src/smp_exercisers.rs
+# The exerciser's boot takes pool 1 and binds nothing in it; a carved root is
+# assigned into it (that pool's first write, measured), and its capability is
+# deleted beside pool 0's before the windows.  Each boot pool's array is built
+# on its own (`freshPool`, out of line), so no pool shares a hoisted constant.
+run_check "INVARIANT" rg -n '^def emptyBootAsidPool : Nat := 1$' SeLe4n/Platform/Exerciser/Deployment.lean
+run_check "INVARIANT" rg -n -U '^def bootAsidPools : List Nat :=\n  \[0, emptyBootAsidPool, SeLe4n\.Platform\.confinedUpperAsidPool\]$' SeLe4n/Platform/Exerciser/Deployment.lean
+run_check "INVARIANT" rg -n '^  , \(SeLe4n\.Slot\.ofNat emptyAsidPoolSlot, Capability\.asidPoolOf emptyBootAsidPool\)$' SeLe4n/Platform/Exerciser/Deployment.lean
+run_check "INVARIANT" rg -n '^    bootAsidPools := Exerciser\.bootAsidPools$' SeLe4n/Platform/QemuVirt/Exerciser.lean
+run_check "INVARIANT" rg -n '^    bootAsidPools := Exerciser\.bootAsidPools$' SeLe4n/Platform/RPi5/Exerciser.lean
+run_check "INVARIANT" rg -n '^const EMPTY_ASID_POOL_SLOT: u64 = 56;$' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n -U '^            "untyped-retype-empty-pool-root",\n            UNTYPED_CAP,\n            \[VSPACE_ROOT_TYPE, CNODE_CAP, FRAME_SLOT\],\n            ROOT_IPC_BUFFER,\n        \),\n        empty_asid_pool_assign\("empty-pool-root-asid-pool-assign", FRAME_CAP\),\n        invocation\(\n            "empty-pool-root-delete",$' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n -U '^                if heap_allocations_round_trip\(&DELETE_ASID_POOL, which\) != Some\(true\) \{\n                    return Some\(false\);\n                \}\n            \}\n            for first in \[true, false\] \{\n[^\n]*\n                if heap_allocations_round_trip\(&DELETE_EMPTY_ASID_POOL, which\) != Some\(true\) \{$' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n -U '^@\[noinline, never_extract\]\ndef freshPool \(size : Nat\) : Vector Nat size := Vector\.replicate size 0$' SeLe4n/Model/AsidPoolTable.lean
+run_check "INVARIANT" rg -n -U '^def withPools \(slots : List Nat\) : AsidPoolTable :=\n  Vector\.ofFn fun k =>\n    if slots\.contains k\.val then some \(freshPool asidPoolSize\) else none$' SeLe4n/Model/AsidPoolTable.lean
 run_check "INVARIANT" rg -n -U '^const fn asid_pool_assign\(name: &.static str, root: u64\) -> RoundTrip \{\n    RoundTrip \{\n        returns: Some\(\(0, \[None; 4\]\)\),\n        \.\.cap_argument\(name, ASID_POOL_ASSIGN, ASID_POOL_CAP, root, ROOT_IPC_BUFFER\)$' rust/sele4n-hal/src/smp_exercisers.rs
 # The compiled arm resolves the root in continuation form, so a refused assign
 # builds no `Option` or capability pair (the heap gate reads zero).

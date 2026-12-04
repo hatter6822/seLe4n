@@ -11,6 +11,7 @@ import SeLe4n.Kernel.API
 import SeLe4n.Kernel.Architecture.VSpace
 import SeLe4n.Model.State
 import SeLe4n.Testing.StateBuilder
+import SeLe4n.Testing.InvariantChecks
 import SeLe4n.Platform.Boot
 
 /-!
@@ -1395,6 +1396,19 @@ private def runCarvedRootChecks : IO Unit := do
       ((rootAt st0 980).map (·.asid) == some SeLe4n.ASID.invalid &&
        (rootAt st0 981).map (·.asid) == some SeLe4n.ASID.invalid &&
        st0.asidLookup one == none)
+    -- Two unassigned roots share `ASID.invalid` beside the boot root's
+    -- assigned ASID; the runtime uniqueness check, like `vspaceAsidRootsUnique`,
+    -- ranges over assigned ASIDs only, so it passes on every root.
+    let rootIds := [SeLe4n.ObjId.ofNat 980, SeLe4n.ObjId.ofNat 981, carveVsp]
+    let uniq0 := vspaceAsidUniquenessChecks rootIds st0
+    assertBool "two unassigned roots beside an assigned one pass the ASID uniqueness check"
+      (uniq0.all (·.2) && uniq0.length == 1)
+    -- The check still refuses two roots that share an assigned ASID.
+    let clash := st0.withObjectStored (SeLe4n.ObjId.ofNat 981)
+      (.vspaceRoot (fixtureMappableRoot carveAsid (SeLe4n.PAddr.ofNat 0x7E000)))
+    let uniqClash := vspaceAsidUniquenessChecks rootIds clash
+    assertBool "two roots sharing an assigned ASID fail the ASID uniqueness check"
+      (uniqClash.length == 2 && uniqClash.all (!·.2))
     let .ok st1 := runAll st0 [.assign 980, .assign 981]
       | assertBool "assigning both carved roots succeeds" false
     assertBool "the first root assigned takes pool 0's least free ASID (1), not 0"

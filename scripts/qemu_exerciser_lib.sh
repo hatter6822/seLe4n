@@ -339,6 +339,11 @@ for driver in drivers:
             "delete-asid-pool-capability",
             "space-root-asid-pool-assign", "thread-root-asid-pool-assign",
             "tabled-root-asid-pool-assign",
+            # A root carved, assigned into the pool the boot took empty (that
+            # pool's first write) and deleted; that pool capability's delete
+            # beside pool 0's.
+            "untyped-retype-empty-pool-root", "empty-pool-root-asid-pool-assign",
+            "empty-pool-root-delete", "delete-empty-asid-pool-capability",
             "declassified-signal", "declassified-signal-bound", "declassified-signal-pending",
             "declassified-wait-refused", "bind-upper-notification-refused",
             "sched-context-bind-upper-notification-refused", "sched-context-bind-upper-thread-refused",
