@@ -67,6 +67,8 @@ to give it an ASID.
   (`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`). A step that binds
   nothing new keeps it (`of_bindings_sub`, `of_eq`), and the assign keeps it
   through its label gate (`asidPoolAssign_preserves_asidBindingsLabelled`).
+  Its lift into every kernel entry's stage lands with part 5, beside its one
+  consumer, the bindings' projection proofs.
 - **The boot.** `bootAsidsPooled` drops the empty-pools escape: a
   configuration with boot roots and no pool is refused with
   `bootAsidPoolBootError`. It also requires the kernel's boot root at ASID 0.
