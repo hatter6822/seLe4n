@@ -382,8 +382,9 @@ theorem retireRecordedObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreI
   unfold retireRecordedObject
   dsimp only
   split
-  · exact hB2.of_objects_ghosts (asidReleaseRound_objects _ _ _) ⟨rfl, rfl, rfl, by rw [asidReleaseRound_objects]; exact Nat.le_refl _,
-      by capacity_kept, rfl⟩
+  · obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec _ (retireCarvedObject _ x)
+    rw [hR]
+    exact hB2.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, by capacity_kept, rfl⟩
   · exact hB2
 
 theorem retireFinalObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreId)

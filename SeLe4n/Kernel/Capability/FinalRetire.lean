@@ -1351,7 +1351,9 @@ theorem retireFinalObject_idPools_of_return (ec : Concurrency.CoreId) (target re
       · subst hy; exact hStep ht _ hs
     unfold retireRecordedObject; dsimp only
     split
-    · exact hQ1
+    · obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec _
+        (retireCarvedObject (retireUnrecord recorder y s) y)
+      rw [hR]; exact hQ1
     · exact hQ1
   unfold retireFinalObject
   split
@@ -1413,7 +1415,8 @@ theorem retireFinalObject_asidPools (ec : Concurrency.CoreId) (target recorder :
     split
     · unfold retireRecordedObject; dsimp only
       split
-      · exact ((hC _ _).trans (hU _ _)).trans (hE _ _)
+      · obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec _ (retireCarvedObject _ _)
+        rw [hR]; exact ((hC _ _).trans (hU _ _)).trans (hE _ _)
       · exact ((hC _ _).trans (hU _ _)).trans (hE _ _)
     · rfl
   · rfl
@@ -1553,7 +1556,8 @@ theorem retireCarvedObject_scheduler_machine_cdt (st : SystemState) (id : SeLe4n
   unfold retireCarvedObject; split <;> exact ⟨rfl, rfl, rfl⟩
 
 theorem asidReleaseRound_cdt (ec : Concurrency.CoreId) (a : SeLe4n.ASID) (s : SystemState) :
-    (asidReleaseRound ec a s).cdt = s.cdt := rfl
+    (asidReleaseRound ec a s).cdt = s.cdt := by
+  obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec a s; rw [hR]
 
 /-- WS-SX SX43 (review): **the round keeps every core's cached translations
 admissible** (`tlbInvalidationConsistent_perCore`) when every cached entry of
@@ -1564,8 +1568,16 @@ the round writes no page table, so an entry of another ASID stays consistent. -/
 theorem asidReleaseRound_preserves_tlbInvalidationConsistent_perCore
     (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (a : SeLe4n.ASID) {s : SystemState}
     (hOther : ∀ c, ∀ e ∈ (Architecture.tlbOnCore s c).entries, e.asid ≠ a →
-      Architecture.tlbEntryConsistent s e) :
+      Architecture.tlbEntryConsistent s e)
+    (hNoInvalid : ∀ c, ∀ e ∈ (Architecture.tlbOnCore s c).entries,
+      e.asid ≠ SeLe4n.ASID.invalid) :
     Architecture.tlbInvalidationConsistent_perCore (asidReleaseRound executingCore a s) := by
+  by_cases hI : a = SeLe4n.ASID.invalid
+  · -- No ASID to release: no round, and no cached entry names `ASID.invalid`.
+    subst hI
+    rw [asidReleaseRound_invalid]
+    intro c e he
+    exact Or.inl (hOther c e he (hNoInvalid c e he))
   intro c e he
   have hMatch : ∀ {e : TlbEntry}, e.asid = a →
       Architecture.tlbEntryMatches (Architecture.encodeAsidInvalidation a) e = true := by
@@ -1576,7 +1588,8 @@ theorem asidReleaseRound_preserves_tlbInvalidationConsistent_perCore
       (asidReleaseRound_asidTable _ _ _)
   have he1 : e ∈ (Architecture.tlbOnCore (Architecture.tlbInvalidateOnCore
       { s with tlb := adapterFlushTlbByAsid s.tlb a } executingCore
-      (Architecture.encodeAsidInvalidation a)) c).entries := he
+      (Architecture.encodeAsidInvalidation a)) c).entries := by
+    unfold asidReleaseRound at he; rw [if_neg hI] at he; exact he
   by_cases hc : c = executingCore
   · subst hc
     simp only [Architecture.tlbInvalidateOnCore, Architecture.setTlbOnCore_tlbOnCore_self] at he1
@@ -1587,6 +1600,7 @@ theorem asidReleaseRound_preserves_tlbInvalidationConsistent_perCore
     have hmem : e ∈ (Architecture.tlbOnCore s c).entries := he1
     by_cases hA : e.asid = a
     · right
+      rw [asidReleaseRound_tlbShootdown executingCore s hI]
       rcases Architecture.postShootdownRoundCoalescing_covered s.tlbShootdown executingCore
           (Architecture.shootdownTargets_nodup executingCore)
           (Architecture.encodeAsidInvalidation a) c
@@ -1755,10 +1769,14 @@ theorem retireRecordedObject_preserves_tlbInvalidationConsistent_perCore
   cases hX : st1.getVSpaceRoot? x with
   | some root =>
     dsimp only
-    refine asidReleaseRound_preserves_tlbInvalidationConsistent_perCore ec root.asid ?_
-    intro c e he hne
-    exact hKeep e (hCon c e (hMem c e he)) (fun r hr => by
-      rw [hX] at hr; cases hr; exact hne)
+    refine asidReleaseRound_preserves_tlbInvalidationConsistent_perCore ec root.asid ?_ ?_
+    · intro c e he hne
+      exact hKeep e (hCon c e (hMem c e he)) (fun r hr => by
+        rw [hX] at hr; cases hr; exact hne)
+    · -- A consistent entry resolves its ASID, which is then not `ASID.invalid`.
+      intro c e he
+      obtain ⟨rid, r, hr, -⟩ := hCon c e (hMem c e he)
+      exact Architecture.resolveAsidRoot_some_ne_invalid hr
   | none =>
     dsimp only
     intro c e he
@@ -3104,7 +3122,9 @@ theorem retireFinalObject_tables (ec : Concurrency.CoreId) (target recorder : Na
           exact (filter_bne_filter (hx h0)).trans h2.2
         · exact h2
       split
-      · exact h3
+      · obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec _
+          (retireCarvedObject s1 (SeLe4n.ObjId.ofNat (target - 1)))
+        rw [hR]; exact h3
       · exact h3
     · exact ⟨rfl, rfl⟩
   · exact ⟨rfl, rfl⟩
