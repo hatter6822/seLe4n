@@ -367,13 +367,18 @@ and the root data word `data` is not refused for it (`cspaceRootDataRefused`). -
     | _ => false
   | none => false
 
-/-- The VSpace-root source check: the slot holds a capability naming a VSpace
-root. -/
+/-- The VSpace-root source check — seL4's `isValidVTableRoot`: the slot holds
+a capability naming a VSpace root that an ASID names (`capVSIsMapped`).  A
+carved root holds no ASID until an `ASIDPool_Assign` names it, and seL4 refuses
+it as a thread's root `seL4_IllegalOperation` (`.illegalState`). -/
 @[inline] def vspaceRootSourceAdmitted (st : SystemState) (src : CSpaceAddr) : Bool :=
   match SystemState.lookupSlotCap st src with
   | some cap =>
     match cap.target with
-    | .object id => (st.getVSpaceRoot? id).isSome
+    | .object id =>
+      match st.getVSpaceRoot? id with
+      | some root => root.asid != SeLe4n.ASID.invalid
+      | none => false
     | _ => false
   | none => false
 
@@ -713,7 +718,30 @@ theorem vspaceRootSourceAdmitted_spec {st : SystemState} {src : CSpaceAddr}
   split at h
   · next cap hL =>
     split at h
-    · next id hTg => exact ⟨cap, id, hL, hTg, h⟩
+    · next id hTg =>
+      refine ⟨cap, id, hL, hTg, ?_⟩
+      cases hR : st.getVSpaceRoot? id with
+      | none => rw [hR] at h; cases h
+      | some _ => rfl
+    · cases h
+  · cases h
+
+/-- **An admitted VSpace-root source names an assigned root** — seL4's
+`isValidVTableRoot` refuses a root no ASID names. -/
+theorem vspaceRootSourceAdmitted_assigned {st : SystemState} {src : CSpaceAddr}
+    (h : vspaceRootSourceAdmitted st src = true) :
+    ∃ cap id root, SystemState.lookupSlotCap st src = some cap ∧ cap.target = .object id ∧
+      st.getVSpaceRoot? id = some root ∧ root.asid ≠ SeLe4n.ASID.invalid := by
+  unfold vspaceRootSourceAdmitted at h
+  split at h
+  · next cap hL =>
+    split at h
+    · next id hTg =>
+      cases hR : st.getVSpaceRoot? id with
+      | none => rw [hR] at h; cases h
+      | some root =>
+        rw [hR] at h
+        exact ⟨cap, id, root, hL, hTg, hR, by simpa using h⟩
     · cases h
   · cases h
 

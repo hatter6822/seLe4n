@@ -113,7 +113,7 @@ theorem CarveRequest.scrub_preserves_projection {s : SystemState} {ut : UntypedO
     split
     · rfl
     · exact zeroMemoryRange_preserves_projection hMem
-  | vspaceRoot a => exact zeroMemoryRange_preserves_projection hMem
+  | vspaceRoot => exact zeroMemoryRange_preserves_projection hMem
   | pageTable => exact zeroMemoryRange_preserves_projection hMem
   | _ => rfl
 
@@ -216,18 +216,16 @@ theorem untypedRetypeWindowCarves_preserves_projection {st : SystemState}
   | 0, _, _, _, _, _, _, _ => rfl
   | k + 1, j, s, cap, ut, hjk, F, hInv => by
     obtain ⟨-, F'⟩ := F.step C (by omega)
-    have hIdx : (req.atState s).carveIndex ut (retypeFreeIndex s src cap) = a0 + j * req.size := by
-      unfold CarveRequest.carveIndex
-      rw [CarveRequest.atState_objectType, CarveRequest.atState_size]; exact F.index
+    have hIdx : req.carveIndex ut (retypeFreeIndex s src cap) = a0 + j * req.size := by
+      unfold CarveRequest.carveIndex; exact F.index
     have hle : j * req.size + req.size ≤ count * req.size := by
       rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ (by omega)
     have hFits := C.fits
     have hP := untypedRetypePerformAt_preserves_projection (ctx := ctx) (observer := observer)
-      (req := req.atState s) (dst := retypeChildSlot dst j) (childId := ids j)
+      (req := req) (dst := retypeChildSlot dst j) (childId := ids j)
       F.lookup F.target F.untyped hInv hUHigh (hKids j (by omega)) hSrcHigh hDstHigh (by
         intro a h1 h2
         rw [hIdx] at h1 h2
-        rw [CarveRequest.atState_size] at h2
         have hb := F.base
         have hr := F.regionSize
         apply hMem a
@@ -243,7 +241,7 @@ one is its carves (`untypedRetypeWindowWrites_eq_carves_of_frame`), from the
 frame its checks establish (`untypedRetypeWindowRefusal_none_frame`). -/
 theorem untypedRetypeWindow_preserves_projection {src dst : CSpaceAddr}
     {req : CarveRequest} {count : Nat} {st st' : SystemState}
-    (hInv : st.objects.invExt) (hAsid : st.asidTable.invExt)
+    (hInv : st.objects.invExt)
     (hB : st.bookkeepingAgrees) (hShape : st.CapTreeShape)
     (hLabelled : idPoolsLabelled ctx st)
     (hHidden : untypedRetypeWindowHidden ctx observer st src dst)
@@ -251,7 +249,7 @@ theorem untypedRetypeWindow_preserves_projection {src dst : CSpaceAddr}
     projectState ctx observer st' = projectState ctx observer st := by
   obtain ⟨hR, rfl⟩ := untypedRetypeWindow_ok h
   have hDraw := untypedRetypeWindowRefusal_none_drawable hR
-  obtain ⟨U, ut0, cap, a0, hU, C, F⟩ := untypedRetypeWindowRefusal_none_frame hInv hAsid hB hShape hR
+  obtain ⟨U, ut0, cap, a0, hU, C, F⟩ := untypedRetypeWindowRefusal_none_frame hInv hB hShape hR
   obtain ⟨hS, hD, hUt⟩ := hHidden
   obtain ⟨hUH, hM⟩ := hUt cap U ut0 F.lookup F.target F.untyped
   rw [hU] at hDraw
@@ -280,7 +278,7 @@ it was handed, and an admitted window is
 theorem untypedRetypeFromCap_preserves_projection {tid : SeLe4n.ThreadId} {ec : CoreId}
     {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError Architecture.SyscallArgDecode.UntypedRetypeArgs} {st st' : SystemState}
-    (hInv : st.objects.invExt) (hAsid : st.asidTable.invExt)
+    (hInv : st.objects.invExt)
     (hB : st.bookkeepingAgrees) (hShape : st.CapTreeShape)
     (hLabelled : idPoolsLabelled ctx st)
     (hHidden : ∀ rootAddr args src dst, root? = some rootAddr → args? = .ok args →
@@ -311,7 +309,7 @@ theorem untypedRetypeFromCap_preserves_projection {tid : SeLe4n.ThreadId} {ec : 
           obtain ⟨src, dst⟩ := pr
           rw [hS] at h
           simp only at h
-          exact untypedRetypeWindow_preserves_projection hInv hAsid hB hShape hLabelled
+          exact untypedRetypeWindow_preserves_projection hInv hB hShape hLabelled
             (hHidden rootAddr args src dst hRoot hArgs hS) h
 
 end RetypeProjection

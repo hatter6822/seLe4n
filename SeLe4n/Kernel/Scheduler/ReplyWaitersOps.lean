@@ -610,13 +610,9 @@ variable (st : SystemState) (w s : ThreadId)
     (st.unlinkReplyWaiter w s).objectIndexSet = st.objectIndexSet :=
   (congrArg SystemState.objectIndexSet (unlinkReplyWaiter_eq_objects st w s) :)
 
-@[simp] theorem unlinkReplyWaiter_asidTable :
-    (st.unlinkReplyWaiter w s).asidTable = st.asidTable :=
-  (congrArg SystemState.asidTable (unlinkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem linkReplyWaiter_asidTable :
-    (st.linkReplyWaiter w s).asidTable = st.asidTable :=
-  (congrArg SystemState.asidTable (linkReplyWaiter_eq_objects st w s) :)
-
+@[simp] theorem unlinkReplyWaiter_asidPools :
+    (st.unlinkReplyWaiter w s).asidPools = st.asidPools :=
+  (congrArg SystemState.asidPools (unlinkReplyWaiter_eq_objects st w s) :)
 end Fields
 
 theorem linkReplyWaiter_kindPreservingWrite (st : SystemState) (w s : ThreadId) :
@@ -693,10 +689,6 @@ theorem unlinkReplyWaiterOpt_eq_objects :
 @[simp] theorem unlinkReplyWaiterOpt_idPools :
     (st.unlinkReplyWaiterOpt w s?).idPools = st.idPools := by
   rw [unlinkReplyWaiterOpt_eq_objects]
-@[simp] theorem unlinkReplyWaiterOpt_asidTable :
-    (st.unlinkReplyWaiterOpt w s?).asidTable = st.asidTable := by
-  rw [unlinkReplyWaiterOpt_eq_objects]
-
 theorem unlinkReplyWaiterOpt_objects_invExt (h : st.objects.invExt) :
     (st.unlinkReplyWaiterOpt w s?).objects.invExt := by
   cases s? with

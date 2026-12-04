@@ -34,7 +34,7 @@ theorem storeEndpointOver {st s : SystemState} {oid : SeLe4n.ObjId} {ep ep' : En
     RecordsEndpointFrame st pair.2 := by
   obtain ⟨⟨⟩, s'⟩ := pair
   exact F.trans (storeObject F.invExt h (by rw [F.core.views, hObj]; rfl)
-    (by rw [F.ntfnViews, hObj]; rfl) (fun _ h => by cases h))
+    (by rw [F.ntfnViews, hObj]; rfl))
 
 /-- **The endpoint-queue removal keeps every core view and the notification
 queues**: endpoint stores and queue-link writes. -/

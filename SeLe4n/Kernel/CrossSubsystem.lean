@@ -908,7 +908,7 @@ theorem crossSubsystemInvariant_composition_gap_documented
 inductive StateField where
   | machine | objects | objectIndex | objectIndexSet
   | scheduler | lifecycle
-  | asidTable | interfaceRegistry | idPools | asidPools | globalVSpaceRoot
+  | interfaceRegistry | idPools | asidPools | globalVSpaceRoot
   | cdt
   | tlb | tlbShootdown
   | perCoreTlb | perCoreICache | pendingIcacheMaintenance | physicalWrites
@@ -1112,22 +1112,12 @@ theorem crossSubsystem_pairwise_coverage_complete :
 /-- W2-A1: Fields modified by `storeObject`. Updates the object table,
     associated indices, and lifecycle metadata (`objectTypes`).
 
-    **WS-RR RR7.19: and `asidTable`**, which this list omitted.  `storeObject`'s
-    record update erases the *outgoing* object's ASID entry when it was a
-    `.vspaceRoot` and inserts the incoming one when it is — see the
-    `asidTable :=` clause in `Model/State.lean`.  Found the moment RR7.19 gave
-    these lists a proof obligation (`storeObject_preservesFieldsOutside` below
-    is false at the old list), which is the argument for the mechanism rather
-    than for another careful read: RR7.9 found the same class in
-    `capabilityOp_modifiedFields` by reading, and this one survived that read.
-
-    Not exploitable before RR7.19, because the list had no consumer.  That is
-    exactly what makes it worth fixing *in the cut that wires it*: with
-    `predicateFramedByDisjointWrites` in the tree an omitted field licenses a
-    preservation conclusion the operation does not earn, and `asidTable` is the
-    ASID → VSpaceRoot map. -/
+    WS-SX SX53.2 part 4: the store binds no ASID, so the ASID pool table is not
+    in the set: as in seL4, only an ASID assign and the retire of a root write
+    the bindings (`storeObject_preservesFieldsOutside` below holds the list to
+    the store's record update). -/
 def storeObject_modifiedFields : List StateField :=
-  [.objects, .objectIndex, .objectIndexSet, .lifecycle, .asidTable]
+  [.objects, .objectIndex, .objectIndexSet, .lifecycle]
 
 /-- W2-A1: Fields modified by IPC endpoint operations (`endpointSendDual`,
     `endpointReceiveDual`, etc.).
@@ -1164,8 +1154,8 @@ def ipcEndpointOp_modifiedFields : List StateField :=
     that is the very sentence RR7.19 retracted for the IPC list two definitions
     above, and the same omission RR7.19 found in `storeObject` itself: all four
     operations store through `cspaceInsertSlot` / `cspaceDeleteSlotCore`, which
-    call `storeObject`, whose record update writes `objectIndex`,
-    `objectIndexSet` **and** `asidTable` unconditionally.  So the list is now
+    call `storeObject`, whose record update writes `objectIndex` and
+    `objectIndexSet` unconditionally.  So the list is now
     *defined as* `storeObject`'s set plus the CDT fields, the way the retype and
     IPC lists are, and it is proved at every operation:
     `cspaceMintWithCdt_preservesFieldsOutside`, `cspaceCopy_…`, `cspaceMove_…`,
@@ -1234,7 +1224,6 @@ def SystemState.fieldEq : StateField → SystemState → SystemState → Prop
   | .objectIndexSet,             st, st' => st'.objectIndexSet = st.objectIndexSet
   | .scheduler,                  st, st' => st'.scheduler = st.scheduler
   | .lifecycle,                  st, st' => st'.lifecycle = st.lifecycle
-  | .asidTable,                  st, st' => st'.asidTable = st.asidTable
   | .interfaceRegistry,          st, st' => st'.interfaceRegistry = st.interfaceRegistry
   | .idPools,                    st, st' => st'.idPools = st.idPools
   | .asidPools,                  st, st' => st'.asidPools = st.asidPools
@@ -1268,7 +1257,7 @@ theorem SystemState.eq_of_fieldEq_all (st st' : SystemState)
   exact ⟨h .machine, h .objects, SeLe4n.Erased.ext (h .objectIndex),
     SeLe4n.Erased.ext (h .objectIndexSet),
     h .scheduler, h .lifecycle,
-    h .asidTable, h .interfaceRegistry, h .idPools, h .asidPools, h .globalVSpaceRoot,
+    h .interfaceRegistry, h .idPools, h .asidPools, h .globalVSpaceRoot,
     h .cdt,
     h .tlb, h .tlbShootdown, Subsingleton.elim _ _, Subsingleton.elim _ _,
     Subsingleton.elim _ _, Subsingleton.elim _ _,
@@ -1354,16 +1343,13 @@ theorem predicateFramedByDisjointWrites
 -- outside its own declared list, so removing a field from a list makes the
 -- theorem beside it fail to elaborate.
 --
--- That is how the `asidTable` omission surfaced.  `storeObject`'s list read
--- `[.objects, .objectIndex, .objectIndexSet, .lifecycle]` while its record
--- update also writes `asidTable`; the list had no consumer, so the omission was
--- inert — and would have stopped being inert the moment
--- `predicateFramedByDisjointWrites` above gave it one.
+-- That is how an omitted field surfaces: a store whose record update wrote a
+-- table its list did not name fails the theorem beside it.
 
 /-- **WS-RR RR7.19**: `storeObject` writes nothing outside its declared set.
 
-The proof is `cases f <;> rfl` on the eleven untouched fields and a
-`contradiction` on the five declared ones — which is exactly the shape that
+The proof is `cases f <;> rfl` on the untouched fields and a
+`contradiction` on the declared ones — which is exactly the shape that
 makes the statement load-bearing: drop a field from
 `storeObject_modifiedFields` and the `contradiction` arm becomes an unprovable
 `rfl` against a record update that really moved it. -/

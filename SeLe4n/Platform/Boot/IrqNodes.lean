@@ -180,9 +180,9 @@ theorem installIrqNodes_frame {α : Type} (proj : SystemState → α)
   installIrqNodes_frame (·.interfaceRegistry) (fun _ _ => rfl) n ist
 
 /-- A node registers no ASID, so the install keeps the ASID table. -/
-@[simp] theorem installIrqNodes_asidTable (n : Nat) (ist : IntermediateState) :
-    (installIrqNodes n ist).state.asidTable = ist.state.asidTable :=
-  installIrqNodes_induct (fun i => i.state.asidTable = ist.state.asidTable) n
+@[simp] theorem installIrqNodes_asidPools (n : Nat) (ist : IntermediateState) :
+    (installIrqNodes n ist).state.asidPools = ist.state.asidPools :=
+  installIrqNodes_induct (fun i => i.state.asidPools = ist.state.asidPools) n
     (fun i e he h => by
       obtain ⟨l, -, rfl⟩ := mem_irqNodeEntries.mp he
       exact h) ist rfl
@@ -326,7 +326,7 @@ theorem installIrqNodes_bootStartShape {n : Nat} {ist : IntermediateState}
   refine ⟨fun oid obj hObj => ?_,
     installIrqNodes_induct (fun i => bootQuiescentFields i.state) n
       (fun i e _ hq => createBootObject_bootQuiescentFields i e hq) ist hFields,
-    asidShape_of_rootsKept (installIrqNodes_asidTable n ist) (fun oid root hr => ?_)
+    asidShape_of_rootsKept (installIrqNodes_asidPools n ist) (fun oid root hr => ?_)
       (fun oid root hR => ?_) hAsidShape,
     untypedRegionsDisjoint_of_untyped_subset hUnt fun oid ut hO => ?_,
     ⟨rq, re, rp, (installIrqNodes_scheduler n ist).trans hSch⟩,

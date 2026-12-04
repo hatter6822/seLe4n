@@ -49,14 +49,14 @@ theorem runRequeueOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
 theorem markKeyChangeFor (st : SystemState) (t : SeLe4n.ThreadId)
     (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) (hInv : st.objects.invExt) :
     RecordsFrame st (_root_.SeLe4n.Kernel.markKeyChangeFor st t k) :=
-  of_objects_eq hInv (markKeyChangeFor_objects st t k) (markKeyChangeFor_extract_frame SystemState.asidTable st t k fun _ _ => rfl)
+  of_objects_eq hInv (markKeyChangeFor_objects st t k) (markKeyChangeFor_extract_frame SystemState.asidPools st t k fun _ _ => rfl)
     (markKeyChangeFor_extract_frame (fun x : SystemState => x.machine.physicalAddressWidth) st t k
       fun _ _ => rfl)
 
 theorem markCandidacyGainFor (st : SystemState) (t : SeLe4n.ThreadId) (b : Bool)
     (hInv : st.objects.invExt) :
     RecordsFrame st (_root_.SeLe4n.Kernel.markCandidacyGainFor st t b) :=
-  of_objects_eq hInv (markCandidacyGainFor_objects st t b) (markCandidacyGainFor_extract_frame SystemState.asidTable st t b fun _ _ => rfl)
+  of_objects_eq hInv (markCandidacyGainFor_objects st t b) (markCandidacyGainFor_extract_frame SystemState.asidPools st t b fun _ _ => rfl)
     (markCandidacyGainFor_extract_frame (fun x : SystemState => x.machine.physicalAddressWidth) st t b
       fun _ _ => rfl)
 
@@ -158,7 +158,7 @@ theorem chain {a b c : SystemState} (F : a.objects.invExt → RecordsFrame a b)
 theorem releasePlace (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId)
     (hInv : st.objects.invExt) : RecordsFrame st (st.releasePlace c s) :=
   of_agreeOffReleaseLinks (SystemState.releasePlace_agree st c s)
-    (by have h := congrArg SystemState.asidTable (SystemState.releasePlace_releaseOnlyWrite st c s).1; exact h)
+    (by have h := congrArg SystemState.asidPools (SystemState.releasePlace_releaseOnlyWrite st c s).1; exact h)
     (SystemState.releasePlace_objects_invExt st c s hInv)
     (by
       have h := congrArg (fun x : SystemState => x.machine.physicalAddressWidth)
@@ -168,7 +168,7 @@ theorem releasePlace (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId)
 theorem purgeReplenishment (st : SystemState) (s : SeLe4n.SchedContextId)
     (hInv : st.objects.invExt) : RecordsFrame st (SchedContextOps.purgeReplenishment st s) :=
   of_agreeOffReleaseLinks (SchedContextOps.purgeReplenishment_agree st s)
-    (by have h := congrArg SystemState.asidTable (SchedContextOps.purgeReplenishment_releaseOnlyWrite st s).1; exact h)
+    (by have h := congrArg SystemState.asidPools (SchedContextOps.purgeReplenishment_releaseOnlyWrite st s).1; exact h)
     (SchedContextOps.purgeReplenishment_objects_invExt st s hInv)
     (by
       have h := congrArg (fun x : SystemState => x.machine.physicalAddressWidth)
@@ -365,7 +365,7 @@ theorem schedContextConfigure {vScId : SeLe4n.ValidObjId}
         · rename_i stStored hStore
           have Fp := purgeReplenishment st ⟨vScId.val.toNat⟩ hInv
           have F1 : RecordsFrame st stStored := Fp.trans (storeObject Fp.invExt hStore
-            (by rw [Fp.views]; exact (congrArg recordViewOf hScRaw).symm) (fun _ h => by cases h))
+            (by rw [Fp.views]; exact (congrArg recordViewOf hScRaw).symm))
           split at h
           · rw [Except.ok.injEq, Prod.mk.injEq] at h
             rw [← h.2]; exact F1

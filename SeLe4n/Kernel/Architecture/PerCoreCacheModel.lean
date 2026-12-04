@@ -284,8 +284,8 @@ theorem setIcacheOnCore_icacheOnCore_ne (st : SystemState) {c c' : CoreId}
 `SystemState` field frames (all `rfl`, the record-update shape). -/
 @[simp] theorem setIcacheOnCore_objects (st : SystemState) (c : CoreId)
     (ic : ICacheState) : (setIcacheOnCore st c ic).objects = st.objects := rfl
-@[simp] theorem setIcacheOnCore_asidTable (st : SystemState) (c : CoreId)
-    (ic : ICacheState) : (setIcacheOnCore st c ic).asidTable = st.asidTable := rfl
+@[simp] theorem setIcacheOnCore_asidPools (st : SystemState) (c : CoreId)
+    (ic : ICacheState) : (setIcacheOnCore st c ic).asidPools = st.asidPools := rfl
 @[simp] theorem setIcacheOnCore_scheduler (st : SystemState) (c : CoreId)
     (ic : ICacheState) : (setIcacheOnCore st c ic).scheduler = st.scheduler := rfl
 @[simp] theorem setIcacheOnCore_machine (st : SystemState) (c : CoreId)
@@ -336,7 +336,7 @@ theorem icFetchOnCore_icacheOnCore_ne (st : SystemState) {c c' : CoreId}
 /-- **WS-SM SM7.D.1**: a fetch touches only the instruction-cache model. -/
 theorem icFetchOnCore_frame (st : SystemState) (c : CoreId) (l : ICacheLine) :
     (icFetchOnCore st c l).objects = st.objects ∧
-    (icFetchOnCore st c l).asidTable = st.asidTable ∧
+    (icFetchOnCore st c l).asidPools = st.asidPools ∧
     (icFetchOnCore st c l).scheduler = st.scheduler ∧
     (icFetchOnCore st c l).machine = st.machine ∧
     (icFetchOnCore st c l).tlbShootdown = st.tlbShootdown ∧
@@ -382,7 +382,7 @@ instruction-cache model. -/
 theorem icInvalidateOnCore_frame (st : SystemState) (c : CoreId)
     (op : ICacheInvalidation) :
     (icInvalidateOnCore st c op).objects = st.objects ∧
-    (icInvalidateOnCore st c op).asidTable = st.asidTable ∧
+    (icInvalidateOnCore st c op).asidPools = st.asidPools ∧
     (icInvalidateOnCore st c op).scheduler = st.scheduler ∧
     (icInvalidateOnCore st c op).machine = st.machine ∧
     (icInvalidateOnCore st c op).tlbShootdown = st.tlbShootdown ∧
@@ -484,7 +484,7 @@ wiring trace-safe. -/
 theorem icInvalidateBroadcast_frame (st : SystemState) (reach : List CoreId)
     (op : ICacheInvalidation) :
     (icInvalidateBroadcast st reach op).objects = st.objects ∧
-    (icInvalidateBroadcast st reach op).asidTable = st.asidTable ∧
+    (icInvalidateBroadcast st reach op).asidPools = st.asidPools ∧
     (icInvalidateBroadcast st reach op).scheduler = st.scheduler ∧
     (icInvalidateBroadcast st reach op).machine = st.machine ∧
     (icInvalidateBroadcast st reach op).tlbShootdown = st.tlbShootdown ∧
@@ -1036,12 +1036,12 @@ def icacheCoherent_perCore (st : SystemState) : Prop :=
   ∀ c : CoreId, ∀ l ∈ (icacheOnCore st c).lines, icacheLineConsistent st l
 
 /-- **WS-SM SM7.D.4** (the transport lever): line coherency carries across any
-frame that preserves the page tables (`objects` + `asidTable`, hence the same
+frame that preserves the page tables (`objects` + `asidPools`, hence the same
 `resolveAsidRoot`).  Every preservation proof rides this — the cache
 operations never touch a page table, and the page-table operations pair with a
 broadcast. -/
 theorem icacheLineConsistent_of_frame {st st' : SystemState} {l : ICacheLine}
-    (hObjects : st'.objects = st.objects) (hAsidTable : st'.asidTable = st.asidTable)
+    (hObjects : st'.objects = st.objects) (hAsidTable : st'.asidPools = st.asidPools)
     (h : icacheLineConsistent st l) : icacheLineConsistent st' l :=
   ⟨tlbEntryConsistent_of_frame hObjects hAsidTable h.1, h.2⟩
 
@@ -1107,7 +1107,7 @@ theorem icFetchOnCore_preserves_icacheCoherent_perCore
     icacheCoherent_perCore (icFetchOnCore st c l) := by
   have hObj : (icFetchOnCore st c l).objects = st.objects :=
     (icFetchOnCore_frame st c l).1
-  have hAsid : (icFetchOnCore st c l).asidTable = st.asidTable :=
+  have hAsid : (icFetchOnCore st c l).asidPools = st.asidPools :=
     (icFetchOnCore_frame st c l).2.1
   intro c' l' hl'
   by_cases hcc : c = c'
@@ -1192,7 +1192,7 @@ instruction-cache broadcast, applied to a per-core-coherent state:
 1. **removes every covered line on every core** — the instruction-side SMP
    safety guarantee (no core retains a line the operand retired), and
 2. **preserves per-core coherency** — the broadcast frames the page tables
-   (`objects` + `asidTable` ⇒ `resolveAsidRoot` unchanged) and only removes
+   (`objects` + `asidPools` ⇒ `resolveAsidRoot` unchanged) and only removes
    lines, so every core's surviving view still has live executable mappings.
 
 Together with `dcMaintenanceByVA_reaches_all_cores` (the data side, where
@@ -1275,9 +1275,9 @@ onto any transition without disturbing a single other subsystem's invariant. -/
 @[simp] theorem recordIcacheMaintenance_objects (st : SystemState)
     (op : ICacheInvalidation) :
     (recordIcacheMaintenance st op).objects = st.objects := rfl
-@[simp] theorem recordIcacheMaintenance_asidTable (st : SystemState)
+@[simp] theorem recordIcacheMaintenance_asidPools (st : SystemState)
     (op : ICacheInvalidation) :
-    (recordIcacheMaintenance st op).asidTable = st.asidTable := rfl
+    (recordIcacheMaintenance st op).asidPools = st.asidPools := rfl
 @[simp] theorem recordIcacheMaintenance_scheduler (st : SystemState)
     (op : ICacheInvalidation) :
     (recordIcacheMaintenance st op).scheduler = st.scheduler := rfl
@@ -1341,7 +1341,7 @@ leaves `perCoreICache` (and hence the SM7.D.4 invariant) and every trace-visible
 field untouched, which is what makes the runtime clear trace-safe. -/
 theorem clearIcacheMaintenance_frame (st : SystemState) :
     (clearIcacheMaintenance st).objects = st.objects ∧
-    (clearIcacheMaintenance st).asidTable = st.asidTable ∧
+    (clearIcacheMaintenance st).asidPools = st.asidPools ∧
     (clearIcacheMaintenance st).scheduler = st.scheduler ∧
     (clearIcacheMaintenance st).machine = st.machine ∧
     (clearIcacheMaintenance st).tlb = st.tlb ∧
@@ -1587,7 +1587,7 @@ theorem withIcacheBroadcast_frame
     {st stB st' : SystemState}
     (hk : k st = .ok ((), stB))
     (hStep : withIcacheBroadcast mkOp k st = .ok ((), st')) :
-    st'.objects = stB.objects ∧ st'.asidTable = stB.asidTable ∧
+    st'.objects = stB.objects ∧ st'.asidPools = stB.asidPools ∧
     st'.scheduler = stB.scheduler ∧ st'.machine = stB.machine ∧
     st'.tlb = stB.tlb ∧ st'.tlbShootdown = stB.tlbShootdown ∧
     st'.perCoreTlb = stB.perCoreTlb ∧
@@ -1811,7 +1811,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_icacheCoherent_
     {executingCore : CoreId} {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState}
     (hCoherent : icacheCoherent_perCore st)
-    (hObjK : st.objects.invExtK) (hAsidK : st.asidTable.invExtK)
+    (hObjK : st.objects.invExtK)
     (hMappingsWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
       st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
     (hMappingsSize : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
@@ -1856,7 +1856,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_icacheCoherent_
             simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hBase'
             exact hBase'.symm
           have hObjP : stP.objects = pairF.2.objects := by rw [hstP]; rfl
-          have hAsidP : stP.asidTable = pairF.2.asidTable := by rw [hstP]; rfl
+          have hAsidP : stP.asidPools = pairF.2.asidPools := by rw [hstP]; rfl
           -- The shared per-survivor argument, parameterised by the maintenance's
           -- guarantee about a survivor's physical address.
           have hsurv : ∀ (c : CoreId) (l : ICacheLine),
@@ -1870,7 +1870,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_icacheCoherent_
             refine ⟨?_, hCon.2⟩
             refine tlbEntryConsistent_of_frame hObjP hAsidP ?_
             exact vspaceUnmapPageWithFlush_tlbEntryConsistent_frame asid vaddr hObjK
-              hAsidK hMappingsWF hMappingsSize hUF'
+              hMappingsWF hMappingsSize hUF'
               (unmapSurvivor_not_target hCon hNe) hCon.1
           -- Case on whether the unmap owes instruction-cache maintenance.
           cases hOp : unmapIcacheOperand st asid vaddr with
@@ -1923,7 +1923,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_tlbInvalidation
     {st st' : SystemState}
     (hq : shootdownQuiescent st.tlbShootdown)
     (hConsist : tlbInvalidationConsistent_perCore st)
-    (hObjK : st.objects.invExtK) (hAsidK : st.asidTable.invExtK)
+    (hObjK : st.objects.invExtK)
     (hMappingsWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
       st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
     (hMappingsSize : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
@@ -1946,7 +1946,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_tlbInvalidation
           .ok ((), stP) := hBase
       have hP : tlbInvalidationConsistent_perCore stP :=
         vspaceUnmapPageWithShootdownPerCore_preserves_tlbInvalidationConsistent_perCore
-          hq hConsist hObjK hAsidK hMappingsWF hMappingsSize hBase'
+          hq hConsist hObjK hMappingsWF hMappingsSize hBase'
       cases hOp : unmapIcacheOperand st asid vaddr with
       | none =>
           rw [withIcacheBroadcast_none_inert _ st hOp, hBase'] at hStep
@@ -1970,7 +1970,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_perCore_memory_
     (hq : shootdownQuiescent st.tlbShootdown)
     (hConsist : tlbInvalidationConsistent_perCore st)
     (hCoherent : icacheCoherent_perCore st)
-    (hObjK : st.objects.invExtK) (hAsidK : st.asidTable.invExtK)
+    (hObjK : st.objects.invExtK)
     (hMappingsWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
       st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
     (hMappingsSize : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
@@ -1980,9 +1980,9 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_perCore_memory_
       vaddr st = .ok ((), st')) :
     tlbInvalidationConsistent_perCore st' ∧ icacheCoherent_perCore st' :=
   ⟨vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_tlbInvalidationConsistent_perCore
-      hq hConsist hObjK hAsidK hMappingsWF hMappingsSize hStep,
+      hq hConsist hObjK hMappingsWF hMappingsSize hStep,
    vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_icacheCoherent_perCore
-      hCoherent hObjK hAsidK hMappingsWF hMappingsSize hStep⟩
+      hCoherent hObjK hMappingsWF hMappingsSize hStep⟩
 
 -- ============================================================================
 -- SM7.D — The user-facing code-publication path (`.vspaceUnifyInstruction`)
@@ -2085,7 +2085,7 @@ invariant transports unchanged. -/
 theorem vspaceUnifyInstructionPage_frame {st st' : SystemState}
     {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
     (h : vspaceUnifyInstructionPage asid vaddr st = .ok ((), st')) :
-    st'.objects = st.objects ∧ st'.asidTable = st.asidTable ∧
+    st'.objects = st.objects ∧ st'.asidPools = st.asidPools ∧
     st'.scheduler = st.scheduler ∧ st'.machine = st.machine ∧
     st'.tlb = st.tlb ∧ st'.tlbShootdown = st.tlbShootdown ∧
     st'.perCoreTlb = st.perCoreTlb ∧

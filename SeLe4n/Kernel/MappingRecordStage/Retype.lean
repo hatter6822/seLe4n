@@ -36,7 +36,7 @@ theorem CarveRequest.object_noMappingEpoch (untypedId childId : SeLe4n.ObjId)
       ∀ (v : SeLe4n.VAddr) (e : Nat), root.mappingEpochs[v]? = some e → False := by
   intro root hR v e hE
   cases req <;> simp only [CarveRequest.object] at hR <;> try cases hR
-  rw [show (untypedNextVSpaceRoot ut idx _).mappingEpochs[v]? = none from
+  rw [show (untypedNextVSpaceRoot ut idx).mappingEpochs[v]? = none from
     SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ v] at hE
   cases hE
 
@@ -125,7 +125,6 @@ theorem untypedRetypeObject_carveStage {src dst : CSpaceAddr} {childId : SeLe4n.
           (CarveRequest.scrub_ghostsKept _ _ _ _).index
           (CarveRequest.scrub_ghostsKept _ _ _ _).indexSet
           (CarveRequest.scrub_ghostsKept _ _ _ _).types
-          (CarveRequest.scrub_ghostsKept _ _ _ _).asidCapacity
           (CarveRequest.scrub_ghostsKept _ _ _ _).pools))).trans
     (.of_mappingStage
       (MappingStage.of_preserves (fun hI => cspaceInsertSlot_objects_invExt hI hIns)
@@ -258,7 +257,7 @@ theorem untypedRetypeWindowResult_preserves_bookkeepingAgrees {src dst : CSpaceA
   have hB := hReady.bookkeeping
   have hD := untypedRetypeWindowRefusal_none_drawable hR
   obtain ⟨U, ut0, cap, a0, hUeq, C, F⟩ := untypedRetypeWindowRefusal_none_frame
-    hReady.objectsInv hReady.asidInv hReady.bookkeeping hReady.shape hR
+    hReady.objectsInv hReady.bookkeeping hReady.shape hR
   have hW := untypedRetypeWindowWrites_eq_carves_of_frame C count 0 st cap ut0 (by omega) F
   have hAbs : ∀ x, st.objects[x]? = none →
       (∀ m, m < count → x ≠ windowObjId st.idPools (windowUntypedId st src) m) →

@@ -287,7 +287,7 @@ for driver in drivers:
         carve_cells = {
             "endpoint/0": (6, 248), "notification/0": (6, 248), "reply/0": (10, 256),
             "tcb/0": (24, 2336), "sched-context/7": (8, 432), "cnode/2": (23, 1136),
-            "frame/0": (6, 152), "page-table/0": (8, 232), "vspace-root/0": (101, 3568),
+            "frame/0": (6, 152), "page-table/0": (8, 232), "vspace-root/0": (99, 3520),
             "untyped/12": (7, 184),
         }
         # The scenario set is pinned: a round trip renamed or dropped from
@@ -333,9 +333,17 @@ for driver in drivers:
             "cross-core-home-root-back", "cross-core-partner-calls", "cspace-copy",
             "cspace-delete", "cspace-mint", "cspace-move", "cspace-revoke",
             # WS-SX SX53.2 part 3: the pool assign's two refusals, and the
-            # pool capability's delete before the retype windows.
+            # pool capability's delete before the retype windows; part 4:
+            # the assign of each carved root the lifecycle scenario uses.
             "asid-pool-assign-truncated", "asid-pool-assign-named-root",
             "delete-asid-pool-capability",
+            "space-root-asid-pool-assign", "thread-root-asid-pool-assign",
+            "tabled-root-asid-pool-assign",
+            # A root carved, assigned into the pool the boot took empty (that
+            # pool's first write) and deleted; that pool capability's delete
+            # beside pool 0's.
+            "untyped-retype-empty-pool-root", "empty-pool-root-asid-pool-assign",
+            "empty-pool-root-delete", "delete-empty-asid-pool-capability",
             "declassified-signal", "declassified-signal-bound", "declassified-signal-pending",
             "declassified-wait-refused", "bind-upper-notification-refused",
             "sched-context-bind-upper-notification-refused", "sched-context-bind-upper-thread-refused",

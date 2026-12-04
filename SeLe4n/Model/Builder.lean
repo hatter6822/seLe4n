@@ -32,7 +32,7 @@ open SeLe4n.Model
 -- ============================================================================
 
 -- The named projections of `allTablesInvExtK` live beside it
--- (`SystemState.allTablesInvExtK.objects`, `.asidTable`,
+-- (`SystemState.allTablesInvExtK.objects`,
 -- `.objectTypes`, `.interfaceRegistry`, `.objectIndexSet`), so no proof here
 -- counts conjuncts: a table added to or removed from the bundle shifts no
 -- reader (WS-ZA ZA5.9 removed the service registry's, the registry being the
@@ -50,7 +50,7 @@ def registerInterface (ist : IntermediateState) (spec : InterfaceSpec) : Interme
     interfaceRegistry := ist.state.interfaceRegistry.insert spec.ifaceId spec }
   hAllTables := by
     have h := ist.hAllTables
-    exact ⟨h.objects, h.asidTable, h.objectTypes,
+    exact ⟨h.objects, h.objectTypes,
            RHTable.insert_preserves_invExtK _ _ _ h.interfaceRegistry, h.objectIndexSet⟩
   hPerObjectSlots := by
     intro id cn hObj; exact ist.hPerObjectSlots id cn hObj
@@ -69,8 +69,8 @@ during boot.
 This is a simplified builder-phase operation that inserts the object into the
 store, updates lifecycle `objectTypes` metadata, and maintains `objectIndex`
 and `objectIndexSet` for consistency with runtime `storeObject` semantics.
-Unlike the full runtime `storeObject`, this does NOT update `asidTable`
-(VSpace ASID registration is separate).
+Like the runtime `storeObject`, it binds no ASID (VSpace ASID registration is
+separate).
 
 Precondition: the inserted CNode (if any) must have `slotsUnique`, and the
 inserted VSpaceRoot (if any) must have `mappings.invExt`. -/
@@ -96,7 +96,7 @@ def createObject (ist : IntermediateState)
   }
   hAllTables := by
     have h := ist.hAllTables
-    refine ⟨RHTable.insert_preserves_invExtK _ _ _ h.objects, h.asidTable, ?_,
+    refine ⟨RHTable.insert_preserves_invExtK _ _ _ h.objects, ?_,
            h.interfaceRegistry, ?_⟩
     · show (if storeKeepsKind ist.state id obj.objectType then ist.state.lifecycle
         else _).objectTypes.invExtK
@@ -127,7 +127,7 @@ def createObject (ist : IntermediateState)
       ist.hAllTables.objects.1 hS
     unfold storeObject at hS; cases hS
     exact ⟨h.index, h.nodup, h.indexSet, h.types, h.indexSetInv, h.typesInv,
-      ⟨h.presized.objectsBootSized, ist.hLifecycleConsistent.presized.asidBootSized⟩⟩
+      ⟨h.presized.objectsBootSized⟩⟩
 
 -- ============================================================================
 -- Q3-B.6: insertCap — insert a capability into a CNode's slots

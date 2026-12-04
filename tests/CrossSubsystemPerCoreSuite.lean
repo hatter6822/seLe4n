@@ -494,7 +494,7 @@ The six `*_modifiedFields` lists were declared, maintained by hand, and read by
 nothing.  RR7.9 corrected one of them (`capabilityOp_modifiedFields`, which
 omitted the four CDT fields) by reading the code; this row gave them all a proof
 obligation, and a second omission fell out immediately —
-`storeObject_modifiedFields` did not list `.asidTable`, which `storeObject`'s
+`storeObject_modifiedFields` did not list `.asidPools`, which `storeObject`'s
 own record update writes when the stored or displaced object is a
 `.vspaceRoot`.
 
@@ -516,8 +516,11 @@ half of each correction. -/
 private def runModifiedFieldsChecks : IO Unit := do
   IO.println "--- §8 WS-RR RR7.19 — operation write-sets, and their consumers ---"
   -- The correction itself, as a fact and not as prose.
-  assertBool "storeObject's write-set declares .asidTable (the RR7.19 correction)"
-    (decide (StateField.asidTable ∈ storeObject_modifiedFields))
+  -- RR7.19 added the ASID table the store kept; the store binds no ASID now
+  -- (WS-SX SX53.2 part 4), so its set names no ASID field, and the assign and
+  -- the retire carry the pool table in their own sets.
+  assertBool "storeObject's write-set declares no ASID field (the store binds no ASID)"
+    (decide (StateField.asidPools ∉ storeObject_modifiedFields))
   assertBool "…and the four fields it always declared"
     (decide (StateField.objects ∈ storeObject_modifiedFields ∧
              StateField.objectIndex ∈ storeObject_modifiedFields ∧
@@ -540,10 +543,10 @@ private def runModifiedFieldsChecks : IO Unit := do
   -- The fields the v0.34.70 lists omitted, as facts rather than as prose.
   assertBool "IPC write-set declares .scheduler (the audit-round correction)"
     (decide (StateField.scheduler ∈ ipcEndpointOp_modifiedFields))
-  assertBool "capability write-set declares storeObject's index and ASID fields"
+  assertBool "capability write-set declares storeObject's index fields, and no ASID field"
     (decide (StateField.objectIndex ∈ capabilityOp_modifiedFields ∧
              StateField.objectIndexSet ∈ capabilityOp_modifiedFields ∧
-             StateField.asidTable ∈ capabilityOp_modifiedFields))
+             StateField.asidPools ∉ capabilityOp_modifiedFields))
   -- The fields `StateField` could not name before the audit round (the
   -- per-context thread index among them, retired in WS-ZA ZA5.2): each is
   -- outside `storeObject`'s set, and each can now be SAID to be.

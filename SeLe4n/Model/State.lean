@@ -10,6 +10,7 @@
 import SeLe4n.Machine
 import SeLe4n.Model.Erased
 import SeLe4n.Model.ObjIdPool
+import SeLe4n.Model.AsidPoolTable
 import SeLe4n.Model.TableToList
 import SeLe4n.Model.Object
 import SeLe4n.Model.Object.Unshare
@@ -1375,11 +1376,6 @@ structure SystemState where
   objectIndexSetGhost : SeLe4n.Erased (RHSet SeLe4n.ObjId) := SeLe4n.Erased.mk default
   scheduler : SchedulerState
   lifecycle : LifecycleMetadata
-  /-- WS-G3/F-P06: ASID→ObjId resolution table for O(1) VSpace lookups.
-      Maintained by `storeObject` — insertions on `.vspaceRoot` stores, erasures
-      when a VSpaceRoot is overwritten. Replaces the O(n) `objectIndex.findSome?`
-      scan in `resolveAsidRoot`. -/
-  asidTable : RHTable SeLe4n.ASID SeLe4n.ObjId := {}
   /-- WS-Q1-B: Registry of concrete interface specifications keyed by InterfaceId. -/
   interfaceRegistry : RHTable SeLe4n.InterfaceId InterfaceSpec := {}
   /-- WS-SX SX53.1 (D87): **the labels' object-id ranges and their free ids**,
@@ -1389,17 +1385,18 @@ structure SystemState where
       give, and its retypes are refused with `objectStoreCapacityExceeded`. -/
   idPools : Array ObjIdPool := #[]
   /-- WS-SX SX53.2 (D84): **the kernel's ASID pool table**, seL4's
-      `armKSASIDTable`: slot `k` is taken when a pool holds the ASIDs
-      `k * asidPoolSize` to `(k + 1) * asidPoolSize - 1`.  Its size is the
-      table's, `asidPoolCount`, by its type.  A pool's bindings are the ASID
-      table's entries in its range (`asidTable`), as seL4's pool array holds
-      them, so the table records only which slots are taken.  Set at boot;
-      none is taken by default. -/
-  asidPools : Vector Bool asidPoolCount := Vector.replicate asidPoolCount false
+      `armKSASIDTable`: slot `k` holds the pool of the ASIDs
+      `k * asidPoolSize` to `(k + 1) * asidPoolSize - 1`, as its binding
+      array, once a pool is made there (`AsidPoolTable`).  An ASID resolves
+      through it in two levels, its high bits to the slot and its low bits to
+      the pool's entry (`SystemState.asidLookup`, seL4's `findMapForASID`).
+      Its size is `asidPoolCount`, by its type.  Set at boot; no slot holds a
+      pool by default. -/
+  asidPools : AsidPoolTable := AsidPoolTable.empty
   /-- WS-SX SX53.2 part 3: **the kernel's own address space**, seL4's
       `armKSGlobalUserVSpace`: the root the boot installs for the kernel, at
-      ASID `0` (`ASID.invalid`), which is never a key of `asidTable`
-      (`asidTableBind`).  Set at boot; none by default. -/
+      ASID `0` (`ASID.invalid`), which no pool entry names
+      (`AsidPoolTable.lookup_invalid`).  Set at boot; none by default. -/
   globalVSpaceRoot : Option SeLe4n.ObjId := none
   /-- WS-E4/C-03: the Capability Derivation Tree.  Its nodes are slots: since
       WS-ZA ZA5.3 part 2 a slot is its own derivation node, as seL4's `cte_t`
@@ -1792,11 +1789,11 @@ it; the kernel asks the object table. -/
 /-! The ghost readers reduce on a built record and fold back on a state's own
 ghost, so `simp` reads a store's ghost write as the value written. -/
 
-@[simp] theorem SystemState.objectIndex_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
-    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndex = f_objectIndexGhost.out := rfl
+@[simp] theorem SystemState.objectIndex_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
+    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndex = f_objectIndexGhost.out := rfl
 
-@[simp] theorem SystemState.objectIndexSet_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
-    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_asidTable f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndexSet = f_objectIndexSetGhost.out := rfl
+@[simp] theorem SystemState.objectIndexSet_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
+    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndexSet = f_objectIndexSetGhost.out := rfl
 
 @[simp] theorem SystemState.objectIndexGhost_out (st : SystemState) :
     st.objectIndexGhost.out = st.objectIndex := rfl
@@ -2171,7 +2168,6 @@ instance : Inhabited SystemState where
     lifecycle := {
       objectTypesGhost := SeLe4n.Erased.mk {}
     }
-    asidTable := {}
     interfaceRegistry := {}
     cdt := .empty
     tlb := TlbState.empty
@@ -2246,7 +2242,7 @@ satisfies the Robin Hood invariant extension (WF ∧ distCorrect ∧ noDupKeys �
 probeChainDominant). This is the global well-formedness condition for the
 builder-phase state representation.
 
-AI6-D (L-02): This predicate uses a 5-conjunct chain (∧-chain) over the
+AI6-D (L-02): This predicate uses a 4-conjunct chain (∧-chain) over the
 RHTable/RHSet instances in the state.  The run queue's two tables are not in
 it: `RunQueue` carries their invariants as its own fields (WS-ZA ZA4.5). Tuple projection (e.g., `h.2.2.1`) is
 structurally fragile — adding a new table field shifts all subsequent
@@ -2259,7 +2255,6 @@ SystemState or its sub-structures. -/
 def SystemState.allTablesInvExtK (st : SystemState) : Prop :=
   -- SystemState direct fields
   st.objects.invExtK ∧
-  st.asidTable.invExtK ∧
   -- LifecycleMetadata
   st.lifecycle.objectTypes.invExtK ∧
   -- Interface registry (the service registry is the endpoints' records,
@@ -2271,7 +2266,6 @@ def SystemState.allTablesInvExtK (st : SystemState) : Prop :=
 /-- The default SystemState satisfies `allTablesInvExtK` because all tables are
 empty, and empty RHTables with capacity 16 trivially satisfy `invExtK`. -/
 theorem default_allTablesInvExtK : (default : SystemState).allTablesInvExtK := by
-  constructor; exact SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK 16 (by omega)
   constructor; exact SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK 16 (by omega)
   constructor
   · show (SeLe4n.Erased.mk ({} : RHTable SeLe4n.ObjId KernelObjectType)).out.invExtK
@@ -2292,32 +2286,26 @@ built once per closed state and kept for the kernel's life. -/
 @[noinline, never_extract]
 def SystemState.bootEmpty (_ : Unit) : SystemState :=
   { (default : SystemState) with
-    objects := RHTable.emptyFresh bootTableCapacity four_le_bootTableCapacity
-    asidTable := RHTable.emptyFresh bootTableCapacity four_le_bootTableCapacity }
+    objects := RHTable.emptyFresh bootTableCapacity four_le_bootTableCapacity }
 
 /-- WS-UC UC3: the boot's empty state has the default state's every field but the
 two tables. -/
 theorem SystemState.bootEmpty_eq :
     SystemState.bootEmpty () =
       { (default : SystemState) with
-        objects := RHTable.empty bootTableCapacity four_le_bootTableCapacity
-        asidTable := RHTable.empty bootTableCapacity four_le_bootTableCapacity } := rfl
+        objects := RHTable.empty bootTableCapacity four_le_bootTableCapacity } := rfl
 
 @[simp] theorem SystemState.bootEmpty_objects :
     (SystemState.bootEmpty ()).objects = RHTable.empty bootTableCapacity four_le_bootTableCapacity :=
   rfl
 
-@[simp] theorem SystemState.bootEmpty_asidTable :
-    (SystemState.bootEmpty ()).asidTable = RHTable.empty bootTableCapacity four_le_bootTableCapacity :=
-  rfl
 
 /-- WS-UC UC3: the boot's empty state satisfies `allTablesInvExtK`: its tables
 are empty, the two boot-sized ones as much as the default's. -/
 theorem SystemState.bootEmpty_allTablesInvExtK :
     (SystemState.bootEmpty ()).allTablesInvExtK := by
   have h := default_allTablesInvExtK
-  exact ⟨SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK _ four_le_bootTableCapacity,
-    SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK _ four_le_bootTableCapacity, h.2.2⟩
+  exact ⟨SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK _ four_le_bootTableCapacity, h.2⟩
 
 /-- The default state's object store has an empty `toList`. -/
 theorem default_objects_toList_empty :
@@ -2491,12 +2479,11 @@ theorem default_auditLogBounded :
   SeLe4n.Kernel.auditLogBounded_nil
 
 /-- U2-M: Compile-time completeness witness for `allTablesInvExtK`.
-    This theorem destructures `allTablesInvExtK` into exactly 5 named conjuncts.
+    This theorem destructures `allTablesInvExtK` into exactly 4 named conjuncts.
     If a new RHTable field is added to `SystemState` and included in
     `allTablesInvExtK` without updating this witness, the proof fails. -/
 theorem allTablesInvExtK_witness (st : SystemState) (h : st.allTablesInvExtK) :
     st.objects.invExtK ∧
-    st.asidTable.invExtK ∧
     st.lifecycle.objectTypes.invExtK ∧
     st.interfaceRegistry.invExtK ∧
     st.objectIndexSet.table.invExtK := h
@@ -2507,13 +2494,12 @@ namespace SystemState.allTablesInvExtK
 a table added or removed shifts no reader. -/
 
 theorem objects {st : SystemState} (h : st.allTablesInvExtK) : st.objects.invExtK := h.1
-theorem asidTable {st : SystemState} (h : st.allTablesInvExtK) : st.asidTable.invExtK := h.2.1
 theorem objectTypes {st : SystemState} (h : st.allTablesInvExtK) :
-    st.lifecycle.objectTypes.invExtK := h.2.2.1
+    st.lifecycle.objectTypes.invExtK := h.2.1
 theorem interfaceRegistry {st : SystemState} (h : st.allTablesInvExtK) :
-    st.interfaceRegistry.invExtK := h.2.2.2.1
+    st.interfaceRegistry.invExtK := h.2.2.1
 theorem objectIndexSet {st : SystemState} (h : st.allTablesInvExtK) :
-    st.objectIndexSet.table.invExtK := h.2.2.2.2
+    st.objectIndexSet.table.invExtK := h.2.2.2
 
 end SystemState.allTablesInvExtK
 
@@ -2646,19 +2632,18 @@ def objectCountBounded (st : SystemState) : Prop :=
     count (`SystemState.idPoolsCounted`), not from a check in `storeObject`. -/
 abbrev objectCount_le_maxObjects := objectCountBounded
 
-/-- WS-UC UC3: **the object and ASID tables are at least boot-sized.**  The boot
-builds both at `bootTableCapacity` (its empty state, `SystemState.bootEmpty_tablesPresized`), and no write
+/-- WS-UC UC3: **the object table is at least boot-sized.**  The boot
+builds it at `bootTableCapacity` (its empty state, `SystemState.bootEmpty_tablesPresized`), and no write
 shrinks a table, so it holds on every reachable state: `bookkeepingAgrees`
 carries it (`SystemState.bookkeepingAgreesUnbounded.presized`), so the boot's
 `IntermediateState` and the 22nd conjunct of `proofLayerInvariantBundle` do, and
 every kernel entry keeps it with the agreement. -/
 structure SystemState.tablesPresized (st : SystemState) : Prop where
   objectsBootSized : bootTableCapacity ≤ st.objects.capacity
-  asidBootSized : bootTableCapacity ≤ st.asidTable.capacity
 
 /-- WS-UC UC3: the boot's empty state is boot-sized. -/
 theorem SystemState.bootEmpty_tablesPresized : (SystemState.bootEmpty ()).tablesPresized :=
-  ⟨Nat.le_refl _, Nat.le_refl _⟩
+  ⟨Nat.le_refl _⟩
 
 /-- WS-UC UC3: **an object-table insert on a boot-sized table holding at most
 `maxObjects` objects does not resize**: it is the in-place probe and write
@@ -2679,123 +2664,32 @@ theorem default_objectCount_le_maxObjects :
   show (RHTable.empty 16 (by omega) : RHTable SeLe4n.ObjId KernelObject).size ≤ 65536
   simp [RHTable.empty]
 
-/-- WS-SX SX53.2 part 3: **bind an ASID in the table, never `ASID.invalid`.**
-seL4's `asidInvalid` is never a key of its ASID table (an address space without
-an ASID is unassigned, and the kernel's own address space is a global of its
-own, `armKSGlobalUserVSpace`), so a store of a root whose ASID is `0` binds
-nothing. -/
-@[inline] def asidTableBind (tbl : RHTable SeLe4n.ASID SeLe4n.ObjId) (asid : SeLe4n.ASID)
-    (id : SeLe4n.ObjId) : RHTable SeLe4n.ASID SeLe4n.ObjId :=
-  if asid = SeLe4n.ASID.invalid then tbl else tbl.insert asid id
+/-- WS-SX SX53.2 part 4: **the root ASID `a` is bound to**, read through the
+pool table in two levels (seL4's `findMapForASID`): `a`'s high bits select the
+slot, its low bits the pool's entry.  `ASID.invalid` is bound to nothing. -/
+@[inline] def SystemState.asidLookup (st : SystemState) (a : SeLe4n.ASID) : Option SeLe4n.ObjId :=
+  st.asidPools.lookup a
 
-/-- WS-SX SX53.2 part 3: **unbind an ASID from the table, never
-`ASID.invalid`**, which no store binds (`asidTableBind`). -/
-@[inline] def asidTableUnbind (tbl : RHTable SeLe4n.ASID SeLe4n.ObjId) (asid : SeLe4n.ASID) :
-    RHTable SeLe4n.ASID SeLe4n.ObjId :=
-  if asid = SeLe4n.ASID.invalid then tbl else tbl.erase asid
+@[simp] theorem SystemState.asidLookup_invalid (st : SystemState) :
+    st.asidLookup SeLe4n.ASID.invalid = none := AsidPoolTable.lookup_invalid _
 
-@[simp] theorem asidTableBind_invalid (tbl : RHTable SeLe4n.ASID SeLe4n.ObjId)
-    (id : SeLe4n.ObjId) : asidTableBind tbl SeLe4n.ASID.invalid id = tbl := by
-  simp [asidTableBind]
+/-- WS-SX SX53.2 part 4: **ASID `a` is bound to the root at `oid`**, as a
+check a compiled path reads: the entry's word compared with `oid`'s, so the
+check builds no `Option` (`asidLookup_of_asidHolds`). -/
+@[inline] def SystemState.asidHolds (st : SystemState) (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) :
+    Bool :=
+  st.asidPools.entryWord a == asidEntryWord oid
 
-@[simp] theorem asidTableUnbind_invalid (tbl : RHTable SeLe4n.ASID SeLe4n.ObjId) :
-    asidTableUnbind tbl SeLe4n.ASID.invalid = tbl := by
-  simp [asidTableUnbind]
+theorem SystemState.asidLookup_of_asidHolds {st : SystemState} {a : SeLe4n.ASID}
+    {oid : SeLe4n.ObjId} (h : st.asidHolds a oid = true) : st.asidLookup a = some oid := by
+  unfold SystemState.asidHolds at h
+  unfold SystemState.asidLookup
+  rw [AsidPoolTable.lookup_eq_entryWord, eq_of_beq h, asidEntryRoot?_word]
 
-theorem asidTableBind_of_ne {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} {asid : SeLe4n.ASID}
-    (id : SeLe4n.ObjId) (h : asid ≠ SeLe4n.ASID.invalid) :
-    asidTableBind tbl asid id = tbl.insert asid id := by
-  simp [asidTableBind, h]
-
-theorem asidTableUnbind_of_ne {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} {asid : SeLe4n.ASID}
-    (h : asid ≠ SeLe4n.ASID.invalid) : asidTableUnbind tbl asid = tbl.erase asid := by
-  simp [asidTableUnbind, h]
-
-theorem asidTableBind_invExtK {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} (asid : SeLe4n.ASID)
-    (id : SeLe4n.ObjId) (h : tbl.invExtK) : (asidTableBind tbl asid id).invExtK := by
-  unfold asidTableBind; split
-  · exact h
-  · exact RHTable.insert_preserves_invExtK _ _ _ h
-
-theorem asidTableBind_invExt {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} (asid : SeLe4n.ASID)
-    (id : SeLe4n.ObjId) (h : tbl.invExt) : (asidTableBind tbl asid id).invExt := by
-  unfold asidTableBind; split
-  · exact h
-  · exact RHTable.insert_preserves_invExt _ _ _ h
-
-theorem asidTableUnbind_invExtK {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} (asid : SeLe4n.ASID)
-    (h : tbl.invExtK) : (asidTableUnbind tbl asid).invExtK := by
-  unfold asidTableUnbind; split
-  · exact h
-  · exact RHTable.erase_preserves_invExtK _ _ h
-
-/-- An unbind is well formed wherever the erase it may perform is. -/
-theorem asidTableUnbind_invExt_of {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} {asid : SeLe4n.ASID}
-    (hE : (tbl.erase asid).invExt) (h : tbl.invExt) : (asidTableUnbind tbl asid).invExt := by
-  unfold asidTableUnbind; split
-  · exact h
-  · exact hE
-
-/-- A bound user ASID reads back its root. -/
-theorem asidTableBind_self {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} {asid : SeLe4n.ASID}
-    (id : SeLe4n.ObjId) (hV : asid ≠ SeLe4n.ASID.invalid) (h : tbl.invExt) :
-    (asidTableBind tbl asid id).get? asid = some id := by
-  rw [asidTableBind_of_ne id hV]; exact RHTable.get_after_insert_eq _ _ _ h
-
-/-- A bind leaves every other ASID as it reads. -/
-theorem asidTableBind_ne {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} {asid a : SeLe4n.ASID}
-    (id : SeLe4n.ObjId) (hNe : ¬(asid == a) = true) (h : tbl.invExt) :
-    (asidTableBind tbl asid id).get? a = tbl.get? a := by
-  unfold asidTableBind; split
-  · rfl
-  · exact RHTable.get_after_insert_ne _ _ _ _ hNe h
-
-/-- An unbind leaves every other ASID as it reads. -/
-theorem asidTableUnbind_ne {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} {asid a : SeLe4n.ASID}
-    (hNe : ¬(asid == a) = true) (h : tbl.invExtK) :
-    (asidTableUnbind tbl asid).get? a = tbl.get? a := by
-  unfold asidTableUnbind; split
-  · rfl
-  · exact RHTable.getElem?_erase_ne_K _ _ _ hNe h
-
-/-- A bind never makes `ASID.invalid` a key. -/
-theorem asidTableBind_get_invalid {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} (asid : SeLe4n.ASID)
-    (id : SeLe4n.ObjId) (hNone : tbl[SeLe4n.ASID.invalid]? = none) (h : tbl.invExt) :
-    (asidTableBind tbl asid id)[SeLe4n.ASID.invalid]? = none := by
-  by_cases hV : asid = SeLe4n.ASID.invalid
-  · rw [hV, asidTableBind_invalid]; exact hNone
-  · rw [RHTable_getElem?_eq_get?,
-      asidTableBind_ne id (fun hb => hV (eq_of_beq hb)) h, ← RHTable_getElem?_eq_get?]
-    exact hNone
-
-/-- An unbind never makes `ASID.invalid` a key. -/
-theorem asidTableUnbind_get_invalid {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} (asid : SeLe4n.ASID)
-    (hNone : tbl[SeLe4n.ASID.invalid]? = none) (h : tbl.invExtK) :
-    (asidTableUnbind tbl asid)[SeLe4n.ASID.invalid]? = none := by
-  by_cases hV : asid = SeLe4n.ASID.invalid
-  · rw [hV, asidTableUnbind_invalid]; exact hNone
-  · rw [RHTable_getElem?_eq_get?,
-      asidTableUnbind_ne (fun hb => hV (eq_of_beq hb)) h, ← RHTable_getElem?_eq_get?]
-    exact hNone
-
-/-- `asidTableUnbind_ne`, read through `getElem?`. -/
-theorem asidTableUnbind_getElem_ne {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} {asid a : SeLe4n.ASID}
-    (hNe : ¬(asid == a) = true) (h : tbl.invExtK) :
-    (asidTableUnbind tbl asid)[a]? = tbl[a]? := by
-  rw [RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?]; exact asidTableUnbind_ne hNe h
-
-/-- WS-ZA ZA5.4: **a store that leaves the ASID table as it is.**  A VSpace root
-replaces a VSpace root of the same ASID, at the id the table already names for
-that ASID, so erasing the old ASID and inserting the new one would put back the
-entry that is there.  Every store an address-space operation makes to the root it
-resolved is one of these, which is what lets the root be rewritten in its slot. -/
-@[inline] def storeKeepsAsid (st : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject) : Bool :=
-  match obj with
-  | .vspaceRoot newRoot =>
-    (match st.objects[id]? with
-     | some (.vspaceRoot oldRoot) => oldRoot.asid == newRoot.asid
-     | _ => false) && st.asidTable.holds newRoot.asid id
-  | _ => false
+/-- **Two states with one pool table bind alike.** -/
+theorem SystemState.asidLookup_congr {st st' : SystemState} (h : st'.asidPools = st.asidPools) :
+    st'.asidLookup = st.asidLookup := by
+  funext a; unfold SystemState.asidLookup; rw [h]
 
 /-- WS-UC UC2: **the store keeps the kind at `id`**: the object table already
 holds an object of type `ty` there.  It reads the object table alone, so the
@@ -2816,11 +2710,11 @@ erased from the compiled kernel; the store keeps them in agreement with the
 object table (`SystemState.bookkeepingAgrees`), deciding each write by the
 object table alone, so a store at a stored ID leaves the index ghosts and a
 store over an object of the same kind leaves the type ghost (`storeKeepsKind`).
-WS-G3/F-P06: Maintains `asidTable` — erases old ASID when overwriting a
-VSpaceRoot, inserts new ASID when storing a VSpaceRoot.
-WS-ZA ZA5.4: a root stored over a root of the same ASID, at the id the table
-already names for it (`storeKeepsAsid`), leaves the table as it is: the erase
-and insert would put back the entry already there.
+WS-SX SX53.2 part 4: the store binds no ASID.  As in seL4, an address space's
+ASID entry is written by its own operations — the pool's assign and the root's
+delete (`AsidPoolTable.bind`, `AsidPoolTable.unbind`) — never by the store of
+the root object, so a store leaves the pool table as it is
+(`storeObject_asidPools`).
 
 `v0.35.78`: the store maintains **one** lifecycle table, `objectTypes`.  Up to
 `v0.35.77` it also maintained the capability-reference table — a whole-table
@@ -2874,29 +2768,15 @@ noncomputable def storeObject (id : SeLe4n.ObjId) (obj : KernelObject) : Kernel 
           if storeKeepsKind st id obj.objectType then st.lifecycle
           else { objectTypesGhost :=
             SeLe4n.Erased.mk (st.lifecycle.objectTypes.insert id obj.objectType) }
-        asidTable :=
-          if storeKeepsAsid st id obj then st.asidTable else
-          let cleared := match st.objects[id]? with
-            | some (.vspaceRoot oldRoot) => asidTableUnbind st.asidTable oldRoot.asid
-            | _ => st.asidTable
-          match obj with
-          | .vspaceRoot newRoot => asidTableBind cleared newRoot.asid id
-          | _ => cleared
     })
 
-/-- WS-UC UC3: **a store shrinks neither the object table nor the ASID table**:
-each is kept, or written by an insert or an erase. -/
+/-- WS-UC UC3: **a store does not shrink the object table**: it is written by
+an insert. -/
 theorem storeObject_capacity_le {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
     (h : storeObject id obj st = .ok ((), st')) :
-    st.objects.capacity ≤ st'.objects.capacity ∧ st.asidTable.capacity ≤ st'.asidTable.capacity := by
+    st.objects.capacity ≤ st'.objects.capacity := by
   unfold storeObject at h; cases h
-  refine ⟨by simp, ?_⟩
-  dsimp only
-  split
-  · exact Nat.le_refl _
-  · simp only [asidTableBind, asidTableUnbind]
-    repeat' split
-    all_goals simp
+  simp
 
 /-- WS-ZA ZA1.4: **the store changes only `objects`.**  The key already holds an
 object of the new object's type, and neither the old nor the new object is a
@@ -2941,28 +2821,19 @@ writes is erased, so it computes nothing. -/
       objectIndexSetGhost := SeLe4n.Erased.mk (st.objectIndexSet.insert id)
       lifecycle := { objectTypesGhost := SeLe4n.Erased.mk (st.lifecycle.objectTypes.insert id ty) } }
 
-/-- WS-ZA ZA5.4: `asid` registered to `id`, out of line. -/
-@[noinline] def withAsidRegistered (st : SystemState) (asid : SeLe4n.ASID) (id : SeLe4n.ObjId) :
-    SystemState :=
-  { st with asidTable := asidTableBind st.asidTable asid id }
-
 /-- WS-ZA ZA5.4: **the store of a new object** (`storeIsFresh`) as one write per
 table, each out of line over the state it is handed, so every table is written in
 place and the state record is reused (`storeObject_eq_impl`).  WS-UC UC2: it
-writes the object table and, for a VSpace root, the ASID table; the index, index
-set and type table are ghosts (`withFreshBookkeeping`), so a carve builds no cell
-for them. -/
+writes the object table; the index, index set and type table are ghosts
+(`withFreshBookkeeping`), so a carve builds no cell for them. -/
 @[inline] def storeFresh (st : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject) :
     SystemState :=
-  let st2 := withFreshBookkeeping (withObjectInserted st id obj) id obj.objectType
-  match obj with
-  | .vspaceRoot r => withAsidRegistered st2 r.asid id
-  | _ => st2
+  withFreshBookkeeping (withObjectInserted st id obj) id obj.objectType
 
 /-- WS-ZA ZA1.4: the compiled `storeObject`.  When the store changes only
 `objects` (`storeLeavesIndexAndTypes`), only `objects` is written: one record
-update over an exclusively owned state, so the object table is written in place
-and the ASID table is neither probed again nor rebuilt.  A store of a new object
+update over an exclusively owned state, so the object table is written in place.
+A store of a new object
 writes one table at a time (`storeFresh`).  Otherwise it runs the
 specification's body, spelled out because this definition replaces
 `storeObject` in compiled code. -/
@@ -2985,40 +2856,7 @@ def storeObjectImpl (id : SeLe4n.ObjId) (obj : KernelObject) : Kernel Unit :=
           if storeKeepsKind st id obj.objectType then st.lifecycle
           else { objectTypesGhost :=
             SeLe4n.Erased.mk (st.lifecycle.objectTypes.insert id obj.objectType) }
-        asidTable :=
-          if storeKeepsAsid st id obj then st.asidTable else
-          let cleared := match st.objects[id]? with
-            | some (.vspaceRoot oldRoot) => asidTableUnbind st.asidTable oldRoot.asid
-            | _ => st.asidTable
-          match obj with
-          | .vspaceRoot newRoot => asidTableBind cleared newRoot.asid id
-          | _ => cleared
     })
-
-/-- WS-ZA ZA5.4: two states with one ASID table and the same root at `id` keep or
-rebuild the ASID table alike on a store at `id`. -/
-theorem storeKeepsAsid_congr {s1 s2 : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
-    (hA : s1.asidTable = s2.asidTable)
-    (hO : ∀ r, s1.objects[id]? = some (.vspaceRoot r) ↔ s2.objects[id]? = some (.vspaceRoot r)) :
-    storeKeepsAsid s1 id obj = storeKeepsAsid s2 id obj := by
-  unfold storeKeepsAsid
-  cases obj with
-  | vspaceRoot newRoot =>
-    simp only [hA]
-    by_cases h : ∃ r, s1.objects[id]? = some (.vspaceRoot r)
-    · obtain ⟨r, hr⟩ := h; rw [hr, (hO r).1 hr]
-    · have h2 : ¬ ∃ r, s2.objects[id]? = some (.vspaceRoot r) :=
-        fun ⟨r, hr⟩ => h ⟨r, (hO r).2 hr⟩
-      have e : ∀ s : SystemState, (¬ ∃ r, s.objects[id]? = some (.vspaceRoot r)) →
-          (match s.objects[id]? with
-           | some (.vspaceRoot oldRoot) => oldRoot.asid == newRoot.asid
-           | _ => false) = false := by
-        intro s hs
-        split
-        · next r hr => exact absurd ⟨r, hr⟩ hs
-        · rfl
-      rw [e s1 h, e s2 h2]
-  | _ => rfl
 
 @[csimp] theorem storeObject_eq_impl : @storeObject = @storeObjectImpl := by
   funext id obj st
@@ -3033,25 +2871,15 @@ theorem storeKeepsAsid_congr {s1 s2 : SystemState} {id : SeLe4n.ObjId} {obj : Ke
     | none => rw [hO] at hKind'; cases hKind'
     | some old =>
       rw [hO] at hKind'
-      have hTy : old.objectType = obj.objectType := by simpa using hKind'
-      have hK : storeKeepsAsid st id obj = false := by
-        unfold storeKeepsAsid
-        cases obj <;> simp_all [KernelObject.objectType]
-      have hOldNR : ∀ r, old ≠ .vspaceRoot r := by
-        intro r hr; subst hr; cases obj <;> simp_all [KernelObject.objectType]
-      simp only [hKind, hK, Option.isSome_some, ↓reduceIte, Bool.false_eq_true]
-      congr 1; congr 1
-      cases old <;> first | (exfalso; exact hOldNR _ rfl) | (cases obj <;> simp_all [KernelObject.objectType])
+      simp only [hKind, Option.isSome_some, ↓reduceIte]
   · rw [if_neg h]
     by_cases hF : storeIsFresh st id = true
     · rw [if_pos hF]
       simp only [storeIsFresh, Option.isNone_iff_eq_none] at hF
-      have hK : storeKeepsAsid st id obj = false := by
-        unfold storeKeepsAsid; cases obj <;> simp [hF]
       have hKK : storeKeepsKind st id obj.objectType = false := by
         unfold storeKeepsKind; rw [hF]
-      simp only [hF, hK, hKK, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
-      cases obj <;> rfl
+      simp only [hF, hKK, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+      rfl
     · rw [if_neg hF]
 
 /-- WS-ZA ZA1.4: a store that changes only `objects` is that one write. -/
@@ -3084,6 +2912,21 @@ the object store and its index. -/
 theorem storeObject_asidPools {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
     (hStore : storeObject id obj st = .ok ((), st')) : st'.asidPools = st.asidPools := by
   unfold storeObject at hStore; cases hStore; rfl
+
+/-- WS-SX SX53.2 part 4: **a store binds no ASID**: every ASID resolves after it
+as before. -/
+theorem storeObject_asidLookup {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
+    (hStore : storeObject id obj st = .ok ((), st')) : st'.asidLookup = st.asidLookup :=
+  SystemState.asidLookup_congr (storeObject_asidPools hStore)
+
+/-- **A step's ASID pool table is its pre-state's**: definitionally, by a
+hypothesis, by a simp lemma, or through a step's own frame lemma, registered where
+the lemma lands (as for `free_ids_pools`).  No step writes the table until the make-pool lands. -/
+syntax "asid_pools_kept" : tactic
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| (simp; done))
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| exact SeLe4n.Model.storeObject_asidPools (by assumption))
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| assumption)
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| rfl)
 
 /-- WS-UC UC2: **the index ghost after a store**: a stored ID leaves it, a new ID
 is consed onto it. -/
@@ -3525,27 +3368,24 @@ theorem storeObject_cdt_eq
 
 /-- WS-UC UC2: **a step that moves none of the bookkeeping ghosts** — the
 object index, its set and the type table read as they did.  WS-UC UC3: and it
-shrinks neither the object table nor the ASID table, so a boot-sized table stays
-boot-sized (`SystemState.bookkeepingAgrees.of_kept`). -/
+does not shrink the object table, so a boot-sized table stays boot-sized (`SystemState.bookkeepingAgrees.of_kept`). -/
 structure SystemState.ghostsKept (st' st : SystemState) : Prop where
   index : st'.objectIndex = st.objectIndex
   indexSet : st'.objectIndexSet = st.objectIndexSet
   types : st'.lifecycle.objectTypes = st.lifecycle.objectTypes
   objectsCapacity : st.objects.capacity ≤ st'.objects.capacity
-  asidCapacity : st.asidTable.capacity ≤ st'.asidTable.capacity
   /-- WS-SX SX53.1 (D87): and the id pools read as they did — only a retype
   window's draw and an erase's return write them. -/
   pools : st'.idPools = st.idPools := by first | rfl | assumption
 
 theorem SystemState.ghostsKept.refl (st : SystemState) : SystemState.ghostsKept st st :=
-  ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
+  ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩
 
 theorem SystemState.ghostsKept.trans {st st' st'' : SystemState}
     (h2 : SystemState.ghostsKept st'' st') (h1 : SystemState.ghostsKept st' st) :
     SystemState.ghostsKept st'' st :=
   ⟨h2.index.trans h1.index, h2.indexSet.trans h1.indexSet, h2.types.trans h1.types,
-    Nat.le_trans h1.objectsCapacity h2.objectsCapacity,
-    Nat.le_trans h1.asidCapacity h2.asidCapacity, h2.pools.trans h1.pools⟩
+    Nat.le_trans h1.objectsCapacity h2.objectsCapacity, h2.pools.trans h1.pools⟩
 
 /-- Two states equal off the objects and the scheduler — or off any fields but
 the three ghosts — keep them. -/
@@ -3556,7 +3396,7 @@ theorem SystemState.ghostsKept.of_eq {st st' : SystemState} (h : st' = st) :
 theorem SystemState.ghostsKept.of_objectsOnly {st st' : SystemState}
     (h : st' = { st with objects := st'.objects })
     (hC : st.objects.capacity ≤ st'.objects.capacity) : SystemState.ghostsKept st' st :=
-  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h]; exact Nat.le_refl _, by rw [h]⟩
+  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h]⟩
 
 /-- WS-UC UC3: closes a goal that a step does not shrink a table: the table is
 kept, or written by the `RHTable` writes, each of which never shrinks it
@@ -3572,8 +3412,8 @@ macro "ghosts_kept" : tactic => `(tactic| first
   | exact SeLe4n.Model.SystemState.ghostsKept.refl _
   | assumption
   | exact SeLe4n.Model.SystemState.ghostsKept.of_eq (by assumption)
-  | (refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept)
-  | (subst_vars; refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept))
+  | (refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept)
+  | (subst_vars; refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept))
 
 /-- **A store over an object of the same kind moves no ghost**: the key is
 already indexed, and its type does not change. -/
@@ -3589,8 +3429,7 @@ theorem SystemState.ghostsKept.storeObject_sameKind {st st' : SystemState} {id :
   rw [hOld] at hIdx hSet
   rw [hKeep] at hTy
   exact ⟨by simpa using hIdx, by simpa using hSet, by simpa using hTy,
-    (storeObject_capacity_le hStore).1, (storeObject_capacity_le hStore).2,
-    storeObject_idPools hStore⟩
+    storeObject_capacity_le hStore, storeObject_idPools hStore⟩
 
 /-- **`kindPreservingWrite` without its binding-code clause**: at every key the
 store is unchanged or holds an object of the same non-`cnode` kind with the same
@@ -3908,151 +3747,6 @@ theorem storeObject_kindPreservingWriteUpToBindings
     exact Or.inr ⟨pre, obj, hPre,
       storeObject_objects_eq st st' k obj hObjInv hStore, hKind, hNotCnode, hSlots, hUntyped⟩
   · exact Or.inl (storeObject_objects_ne st st' oid k obj hEq hObjInv hStore)
-
--- ============================================================================
--- WS-G3/F-P06: storeObject ASID table maintenance lemmas
--- ============================================================================
-
-/-- WS-G3: After storing a VSpaceRoot, the ASID table maps the new root's ASID to `id`. -/
-theorem storeObject_asidTable_vspaceRoot
-    (st st' : SystemState) (id : SeLe4n.ObjId) (newRoot : VSpaceRoot)
-    (hValid : newRoot.asid ≠ SeLe4n.ASID.invalid)
-    (hAsidInv : (match st.objects[id]? with
-      | some (.vspaceRoot oldRoot) => asidTableUnbind st.asidTable oldRoot.asid
-      | _ => st.asidTable).invExt)
-    (hStore : storeObject id (.vspaceRoot newRoot) st = .ok ((), st')) :
-    st'.asidTable[newRoot.asid]? = some id := by
-  unfold storeObject at hStore; cases hStore
-  simp only
-  by_cases hK : storeKeepsAsid st id (.vspaceRoot newRoot) = true
-  · rw [if_pos hK, RHTable_getElem?_eq_get?]
-    simp only [storeKeepsAsid, Bool.and_eq_true] at hK
-    exact RHTable.get?_of_holds _ _ _ hK.2
-  · rw [if_neg hK, RHTable_getElem?_eq_get?]
-    exact asidTableBind_self _ hValid hAsidInv
-
-/-- WS-G3: After storing a VSpaceRoot, a different ASID's table entry is unchanged
-    unless it was the old root's ASID that got erased. -/
-theorem storeObject_asidTable_vspaceRoot_ne
-    (st st' : SystemState) (id : SeLe4n.ObjId) (newRoot : VSpaceRoot)
-    (asid : SeLe4n.ASID)
-    (hNe : asid ≠ newRoot.asid)
-    (hAsidK : st.asidTable.invExtK)
-    (hAsidInv : (match st.objects[id]? with
-      | some (.vspaceRoot oldRoot) => asidTableUnbind st.asidTable oldRoot.asid
-      | _ => st.asidTable).invExt)
-    (hStore : storeObject id (.vspaceRoot newRoot) st = .ok ((), st')) :
-    st'.asidTable[asid]? =
-      (match st.objects[id]? with
-       | some (.vspaceRoot oldRoot) => (asidTableUnbind st.asidTable oldRoot.asid)[asid]?
-       | _ => st.asidTable[asid]?) := by
-  unfold storeObject at hStore; cases hStore
-  simp only
-  have hNeBeq : ¬((newRoot.asid == asid) = true) := by intro heq; exact hNe (eq_of_beq heq).symm
-  by_cases hK : storeKeepsAsid st id (.vspaceRoot newRoot) = true
-  · rw [if_pos hK]
-    simp only [storeKeepsAsid, Bool.and_eq_true] at hK
-    obtain ⟨hSame, _⟩ := hK
-    cases hOld : st.objects[id]? with
-    | none => simp [hOld] at hSame
-    | some obj =>
-      cases obj with
-      | vspaceRoot oldRoot =>
-        simp only [hOld, beq_iff_eq] at hSame
-        have hNeOld : ¬((oldRoot.asid == asid) = true) := by rw [hSame]; exact hNeBeq
-        simp only [RHTable_getElem?_eq_get?]
-        exact (asidTableUnbind_ne hNeOld hAsidK).symm
-      | tcb _ | cnode _ | endpoint _ | notification _ | untyped _
-      | schedContext _ | reply _ | frame _ | pageTable _ => simp [hOld] at hSame
-  rw [if_neg hK]
-  cases hOld : st.objects[id]? with
-  | none =>
-    simp only [hOld, RHTable_getElem?_eq_get?] at hAsidInv ⊢
-    rw [asidTableBind_ne _ hNeBeq hAsidInv]
-  | some obj =>
-    cases obj with
-    | vspaceRoot oldRoot =>
-      simp only [hOld, RHTable_getElem?_eq_get?] at hAsidInv ⊢
-      rw [asidTableBind_ne _ hNeBeq hAsidInv]
-    | tcb _ | cnode _ | endpoint _ | notification _ | untyped _
-    | schedContext _ | reply _ | frame _ | pageTable _ =>
-      simp only [hOld, RHTable_getElem?_eq_get?] at hAsidInv ⊢
-      rw [asidTableBind_ne _ hNeBeq hAsidInv]
-
-/-- WS-SX SX53.2 part 3: **a VSpace root rewritten in place, over an ASID the
-table already binds to its id, stays bound there** — `ASID.invalid` included,
-which no store writes or erases (so its entry, if any, is the one that was there).
-The rewrite every address-space operation makes to the root it resolved. -/
-theorem storeObject_asidTable_vspaceRoot_of_bound
-    (st st' : SystemState) (id : SeLe4n.ObjId) (oldRoot newRoot : VSpaceRoot)
-    (hOld : st.objects[id]? = some (.vspaceRoot oldRoot))
-    (hSame : oldRoot.asid = newRoot.asid)
-    (hBound : st.asidTable[newRoot.asid]? = some id)
-    (hAsidInv : (asidTableUnbind st.asidTable oldRoot.asid).invExt)
-    (hStore : storeObject id (.vspaceRoot newRoot) st = .ok ((), st')) :
-    st'.asidTable[newRoot.asid]? = some id := by
-  by_cases hV : newRoot.asid = SeLe4n.ASID.invalid
-  · unfold storeObject at hStore; cases hStore
-    dsimp only
-    split
-    · exact hBound
-    · simp only [hOld]
-      rw [hV] at hBound
-      rw [hSame, hV, asidTableBind_invalid, asidTableUnbind_invalid]; exact hBound
-  · exact storeObject_asidTable_vspaceRoot st st' id newRoot hV (by simp only [hOld]; exact hAsidInv) hStore
-
-/-- WS-G3: After storing a non-VSpaceRoot, the ASID table only changes if the old
-    object was a VSpaceRoot (in which case the old ASID is erased). -/
-theorem storeObject_asidTable_non_vspaceRoot
-    (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
-    (hNotVSpace : ∀ r, obj ≠ .vspaceRoot r)
-    (hStore : storeObject id obj st = .ok ((), st')) :
-    st'.asidTable =
-      match st.objects[id]? with
-      | some (.vspaceRoot oldRoot) => asidTableUnbind st.asidTable oldRoot.asid
-      | _ => st.asidTable := by
-  unfold storeObject at hStore; cases hStore
-  cases obj with
-  | vspaceRoot r => exact absurd rfl (hNotVSpace r)
-  | tcb _ => rfl
-  | cnode _ => rfl
-  | endpoint _ => rfl
-  | notification _ => rfl
-  | untyped _ => rfl
-  | schedContext _ => rfl
-  | reply _ => rfl
-  | frame _ => rfl
-  | pageTable _ => rfl
-
-/-- WS-SX SX53.2 part 3: **no store binds `ASID.invalid`.**  A root whose ASID is
-`0` is unassigned (seL4's `asidInvalid`), and the kernel's own address space is
-`globalVSpaceRoot`, never a table entry, so a store keeps the key unbound. -/
-theorem storeObject_asidTable_invalid
-    (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
-    (hAsidK : st.asidTable.invExtK)
-    (hNone : st.asidTable[SeLe4n.ASID.invalid]? = none)
-    (hStore : storeObject id obj st = .ok ((), st')) :
-    st'.asidTable[SeLe4n.ASID.invalid]? = none := by
-  unfold storeObject at hStore; cases hStore
-  have hcK : (match st.objects[id]? with
-      | some (.vspaceRoot oldRoot) => asidTableUnbind st.asidTable oldRoot.asid
-      | _ => st.asidTable).invExtK := by
-    split
-    · exact asidTableUnbind_invExtK _ hAsidK
-    · exact hAsidK
-  have hc : (match st.objects[id]? with
-      | some (.vspaceRoot oldRoot) => asidTableUnbind st.asidTable oldRoot.asid
-      | _ => st.asidTable)[SeLe4n.ASID.invalid]? = none := by
-    split
-    · exact asidTableUnbind_get_invalid _ hNone hAsidK
-    · exact hNone
-  dsimp only
-  split
-  · exact hNone
-  · cases obj with
-    | vspaceRoot r => exact asidTableBind_get_invalid _ _ hc (RHTable.invExtK_invExt hcK)
-    | tcb _ | cnode _ | endpoint _ | notification _ | untyped _
-    | schedContext _ | reply _ | frame _ | pageTable _ => exact hc
 
 /-- WS-G2: objectIndex and objectIndexSet contain the same ids. -/
 def objectIndexSetSync (st : SystemState) : Prop :=
@@ -6793,8 +6487,8 @@ theorem storeObject_preserves_objectTypeMetadataConsistent
 
 /-- T2-G (M-NEW-2): Bundled preservation theorem for `storeObject`.
 
-    Composes the 16 component preservation proofs (objects, objectIndex,
-    objectIndexSet, lifecycle.objectTypes, asidTable, etc.) into
+    Composes the component preservation proofs (objects, objectIndex,
+    objectIndexSet, lifecycle.objectTypes, etc.) into
     a single theorem. Callers can invoke this instead
     of manually composing each component.
 
@@ -6814,7 +6508,6 @@ theorem storeObject_preserves_allTablesInvExtK
   unfold storeObject at hStore; cases hStore
   -- Extract components from pre-state invariant
   have hObj := hAll.objects
-  have hAsid := hAll.asidTable
   have hObjTypes := hAll.objectTypes
   have hIfaceReg := hAll.interfaceRegistry
   have hObjIdxSet := hAll.objectIndexSet
@@ -6826,26 +6519,6 @@ theorem storeObject_preserves_allTablesInvExtK
     split
     · exact hObjIdxSet
     · exact RHSet.insert_preserves_invExtK st.objectIndexSet id hObjIdxSet
-  -- Prove asidTable preserves invExtK (erase + insert depending on obj type)
-  have hAsid' : (if storeKeepsAsid st id obj then st.asidTable else
-      let cleared := match st.objects[id]? with
-        | some (.vspaceRoot oldRoot) => asidTableUnbind st.asidTable oldRoot.asid
-        | _ => st.asidTable
-      match (generalizing := false) obj with
-      | .vspaceRoot newRoot => asidTableBind cleared newRoot.asid id
-      | _ => cleared).invExtK := by
-    split
-    · exact hAsid
-    -- The cleared table preserves invExtK via erase or identity
-    have hCleared : (match st.objects[id]? with
-        | some (.vspaceRoot oldRoot) => asidTableUnbind st.asidTable oldRoot.asid
-        | _ => st.asidTable).invExtK := by
-      split
-      · rename_i r _; exact asidTableUnbind_invExtK r.asid hAsid
-      · exact hAsid
-    cases obj with
-    | vspaceRoot vs => exact asidTableBind_invExtK _ _ hCleared
-    | _ => exact hCleared
   -- Prove objects insert preserves invExtK
   have hObj' := RHTable.insert_preserves_invExtK st.objects id obj hObj
   -- Prove the type ghost keeps invExtK
@@ -6854,8 +6527,8 @@ theorem storeObject_preserves_allTablesInvExtK
     split
     · exact hObjTypes
     · exact RHTable.insert_preserves_invExtK st.lifecycle.objectTypes id obj.objectType hObjTypes
-  -- Compose all 6 components
-  refine ⟨hObj', hAsid', ?_, hIfaceReg, ?_⟩
+  -- Compose the components
+  refine ⟨hObj', ?_, hIfaceReg, ?_⟩
   · rw [hTyEq]; exact hObjTypes'
   · rw [hSetEq]; exact hObjIdxSet'
 
@@ -7008,7 +6681,7 @@ theorem SystemState.bookkeepingAgreesUnbounded.withIdPools {st : SystemState}
     (h : st.bookkeepingAgreesUnbounded) (pools : Array ObjIdPool) :
     ({ st with idPools := pools } : SystemState).bookkeepingAgreesUnbounded :=
   ⟨h.index, h.nodup, h.indexSet, h.types, h.indexSetInv, h.typesInv,
-    ⟨h.presized.objectsBootSized, h.presized.asidBootSized⟩⟩
+    ⟨h.presized.objectsBootSized⟩⟩
 
 /-- **WS-SX SX53.1 (D87): the id pools' ranges are placed** — no two meet, and
 none holds the sentinel or an interrupt node's reserved id.  It reads the
@@ -7110,8 +6783,8 @@ theorem SystemState.bootEmpty_bookkeepingAgrees :
     have h₂ : (SystemState.bootEmpty ()).objects[oid]? = none := by
       rw [SystemState.bootEmpty_objects]; exact RHTable.getElem?_empty _ _ _
     rw [h₁, h₂]; rfl
-  indexSetInv := default_allTablesInvExtK.2.2.2.2
-  typesInv := default_allTablesInvExtK.2.2.1
+  indexSetInv := default_allTablesInvExtK.2.2.2
+  typesInv := default_allTablesInvExtK.2.1
   presized := SystemState.bootEmpty_tablesPresized
   poolsFresh _ _ hp := by
     have : (SystemState.bootEmpty ()).idPools = #[] := rfl
@@ -7156,8 +6829,7 @@ theorem SystemState.bookkeepingAgreesUnbounded.of_frame {st st' : SystemState}
     (hP : ∀ x : SeLe4n.ObjId, (st'.objects[x]?).isSome = (st.objects[x]?).isSome)
     (hT : SystemState.objectTypeMetadataConsistent st')
     (hTI : st'.lifecycle.objectTypes = st.lifecycle.objectTypes := by first | rfl | assumption)
-    (hOC : st.objects.capacity ≤ st'.objects.capacity := by capacity_kept)
-    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept) :
+    (hOC : st.objects.capacity ≤ st'.objects.capacity := by capacity_kept) :
     SystemState.bookkeepingAgreesUnbounded st' where
   index id := by
     rw [hI, h.index id, ← Option.isSome_iff_ne_none, ← Option.isSome_iff_ne_none, hP]
@@ -7167,7 +6839,7 @@ theorem SystemState.bookkeepingAgreesUnbounded.of_frame {st st' : SystemState}
   types := hT
   indexSetInv := hS ▸ h.indexSetInv
   typesInv := hTI ▸ h.typesInv
-  presized := ⟨Nat.le_trans h.presized.objectsBootSized hOC, Nat.le_trans h.presized.asidBootSized hAC⟩
+  presized := ⟨Nat.le_trans h.presized.objectsBootSized hOC⟩
 
 /-- The agreement and its count bound after a step that keeps the ghosts and
 the stored IDs: the index is the pre-state's, so the bound is too. -/
@@ -7178,11 +6850,10 @@ theorem SystemState.bookkeepingAgrees.of_frame {st st' : SystemState}
     (hT : SystemState.objectTypeMetadataConsistent st')
     (hTI : st'.lifecycle.objectTypes = st.lifecycle.objectTypes := by first | rfl | assumption)
     (hOC : st.objects.capacity ≤ st'.objects.capacity := by capacity_kept)
-    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept)
     (hPl : st'.idPools = st.idPools := by first | rfl | assumption) :
     SystemState.bookkeepingAgrees st' :=
   { toUnbounded :=
-      h.toUnbounded.of_frame hI hS hP hT hTI hOC hAC
+      h.toUnbounded.of_frame hI hS hP hT hTI hOC
     poolsFresh := h.poolsFresh.of_absent hPl fun x hx => by
       have e := hP x; rw [hx] at e; simpa using e
     poolsPlaced := hPl ▸ h.poolsPlaced
@@ -7247,31 +6918,29 @@ structure SystemState.BookkeepingKept (st' st : SystemState) : Prop where
   types : st'.lifecycle.objectTypes = st.lifecycle.objectTypes
   kinds : ∀ x : SeLe4n.ObjId, (st'.objects[x]?).map KernelObject.objectType =
     (st.objects[x]?).map KernelObject.objectType
-  /-- WS-UC UC3: neither table shrinks. -/
+  /-- WS-UC UC3: the object table does not shrink. -/
   objectsCapacity : st.objects.capacity ≤ st'.objects.capacity
-  asidCapacity : st.asidTable.capacity ≤ st'.asidTable.capacity
   /-- WS-SX SX53.1 (D87): the id pools read as they did. -/
   pools : st'.idPools = st.idPools := by first | rfl | assumption
 
 theorem SystemState.BookkeepingKept.refl (st : SystemState) : SystemState.BookkeepingKept st st :=
-  ⟨rfl, rfl, rfl, fun _ => rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
+  ⟨rfl, rfl, rfl, fun _ => rfl, Nat.le_refl _, rfl⟩
 
 theorem SystemState.BookkeepingKept.trans {st st' st'' : SystemState}
     (h2 : SystemState.BookkeepingKept st'' st') (h1 : SystemState.BookkeepingKept st' st) :
     SystemState.BookkeepingKept st'' st :=
   ⟨h2.index.trans h1.index, h2.indexSet.trans h1.indexSet, h2.types.trans h1.types,
     fun x => (h2.kinds x).trans (h1.kinds x), Nat.le_trans h1.objectsCapacity h2.objectsCapacity,
-    Nat.le_trans h1.asidCapacity h2.asidCapacity, h2.pools.trans h1.pools⟩
+    h2.pools.trans h1.pools⟩
 
 /-- A step that writes no object and none of the ghosts moves no bookkeeping. -/
 theorem SystemState.BookkeepingKept.of_objects_eq {st st' : SystemState}
     (hO : st'.objects = st.objects) (hI : st'.objectIndex = st.objectIndex)
     (hS : st'.objectIndexSet = st.objectIndexSet)
     (hT : st'.lifecycle.objectTypes = st.lifecycle.objectTypes)
-    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept)
     (hPl : st'.idPools = st.idPools := by first | rfl | assumption) :
     SystemState.BookkeepingKept st' st :=
-  ⟨hI, hS, hT, fun x => by rw [hO], by rw [hO]; exact Nat.le_refl _, hAC, hPl⟩
+  ⟨hI, hS, hT, fun x => by rw [hO], by rw [hO]; exact Nat.le_refl _, hPl⟩
 
 /-- A step whose objects agree, through a kind-keeping reading `f`, with the old
 ones at every key — and which writes none of the ghosts — moves no bookkeeping. -/
@@ -7281,20 +6950,18 @@ theorem SystemState.BookkeepingKept.of_map {st st' : SystemState} (f : KernelObj
     (hI : st'.objectIndex = st.objectIndex) (hS : st'.objectIndexSet = st.objectIndexSet)
     (hT : st'.lifecycle.objectTypes = st.lifecycle.objectTypes)
     (hOC : st.objects.capacity ≤ st'.objects.capacity := by capacity_kept)
-    (hAC : st.asidTable.capacity ≤ st'.asidTable.capacity := by capacity_kept)
     (hPl : st'.idPools = st.idPools := by first | rfl | assumption) :
     SystemState.BookkeepingKept st' st :=
   ⟨hI, hS, hT, fun x => by
     have e := congrArg (Option.map KernelObject.objectType) (hA x)
-    simpa only [Option.map_map, Function.comp_def, hf] using e, hOC, hAC, hPl⟩
+    simpa only [Option.map_map, Function.comp_def, hf] using e, hOC, hPl⟩
 
 theorem SystemState.BookkeepingKept.of_kindPreserving {st st' : SystemState}
     (h : kindPreservingWrite st st') : SystemState.BookkeepingKept st' st :=
   ⟨h.ghosts.index, h.ghosts.indexSet, h.ghosts.types, fun x => by
     rcases h x with e | ⟨pre, post, hp, hq, ht, -⟩
     · rw [e]
-    · rw [hp, hq]; simp [ht], h.ghosts.objectsCapacity, h.ghosts.asidCapacity,
-    h.ghosts.pools⟩
+    · rw [hp, hq]; simp [ht], h.ghosts.objectsCapacity, h.ghosts.pools⟩
 
 /-- A step that moves no bookkeeping keeps every empty key empty. -/
 theorem SystemState.BookkeepingKept.absent {st st' : SystemState}
@@ -7323,8 +6990,7 @@ theorem SystemState.bookkeepingAgreesUnbounded.of_kept {st st' : SystemState}
       rw [k.types, k.kinds oid]; exact h.types oid
     indexSetInv := k.indexSet ▸ h.indexSetInv
     typesInv := k.types ▸ h.typesInv
-    presized := ⟨Nat.le_trans h.presized.objectsBootSized k.objectsCapacity,
-      Nat.le_trans h.presized.asidBootSized k.asidCapacity⟩ }
+    presized := ⟨Nat.le_trans h.presized.objectsBootSized k.objectsCapacity⟩ }
 
 /-- WS-UC UC2: **the bookkeeping still agrees after a step that moves none of
 it**; WS-SX SX53.1 (D87): the pools with it, since it keeps them and every
@@ -7341,7 +7007,7 @@ theorem SystemState.bookkeepingAgrees.of_kept {st st' : SystemState}
 theorem SystemState.bookkeepingAgrees.of_objects_ghosts {st st' : SystemState}
     (h : SystemState.bookkeepingAgrees st) (hO : st'.objects = st.objects)
     (hG : SystemState.ghostsKept st' st) : SystemState.bookkeepingAgrees st' :=
-  h.of_kept (.of_objects_eq hO hG.index hG.indexSet hG.types hG.asidCapacity hG.pools)
+  h.of_kept (.of_objects_eq hO hG.index hG.indexSet hG.types hG.pools)
 
 /-- WS-UC UC2: `storeObject` keeps the bookkeeping in agreement. -/
 theorem storeObject_preserves_bookkeepingAgreesUnbounded
@@ -7368,8 +7034,7 @@ theorem storeObject_preserves_bookkeepingAgreesUnbounded
       have : k ≠ id := fun e => hk (by rw [e]; exact beq_self_eq_true _)
       simp [this]
   refine ⟨fun k => ?_, ?_, fun k => ?_, hTypes, ?_, ?_,
-    ⟨Nat.le_trans h.presized.objectsBootSized (storeObject_capacity_le hStore).1,
-      Nat.le_trans h.presized.asidBootSized (storeObject_capacity_le hStore).2⟩⟩
+    ⟨Nat.le_trans h.presized.objectsBootSized (storeObject_capacity_le hStore)⟩⟩
   · rw [hIdx, hAt k]
     split
     · next hS =>
@@ -7455,8 +7120,7 @@ theorem SystemState.BookkeepingKept.storeObject_sameKind {st st' : SystemState} 
     (hOld : st.objects[id]? = some old) (hK : old.objectType = obj.objectType)
     (hObjInv : st.objects.invExt) : SystemState.BookkeepingKept st' st := by
   have hG := SystemState.ghostsKept.storeObject_sameKind hStore hOld hK
-  refine ⟨hG.index, hG.indexSet, hG.types, fun x => ?_, hG.objectsCapacity, hG.asidCapacity,
-    hG.pools⟩
+  refine ⟨hG.index, hG.indexSet, hG.types, fun x => ?_, hG.objectsCapacity, hG.pools⟩
   unfold storeObject at hStore; cases hStore
   simp only [RHTable_getElem?_eq_get?]
   by_cases hx : (id == x) = true
@@ -7472,13 +7136,11 @@ theorem SystemState.BookkeepingKept.storeObject_sameKind {st st' : SystemState} 
 
 /-- The object kinds whose only *derived* bookkeeping is the kind itself.
 
-`storeObject` maintains three things beside the object table: the object index
-(`objectIndex` / `objectIndexSet`), the kind table (`lifecycle.objectTypes`)
-and the ASID table (`asidTable`, derived from a VSpace root's **ASID**).
-Rewriting an existing object of an unchanged kind leaves the first two exactly
-as they are, and the ASID table depends on the object's *contents* for VSpace
-roots and on nothing for the rest.  So VSpace roots are written through
-`storeObject` only, and every neutral kind may be rewritten in place
+`storeObject` maintains two things beside the object table: the object index
+(`objectIndex` / `objectIndexSet`) and the kind table (`lifecycle.objectTypes`).
+Rewriting an existing object of an unchanged kind leaves both exactly as they
+are.  VSpace roots have their own in-place write (`storeVSpaceRootWith`), and
+every neutral kind may be rewritten in place
 (`SystemState.rewriteObject`) with the lookup the site already performed
 standing as the proof that no bookkeeping moves.  CNodes are not neutral
 either, and since `v0.35.78` not for a bookkeeping reason — the
@@ -7626,9 +7288,9 @@ theorem rewriteObject_objectIndexSet (st : SystemState) (id : SeLe4n.ObjId)
     (new : KernelObject) (h : st.rewriteAdmissible id new) :
     (st.rewriteObject id new h).objectIndexSet = st.objectIndexSet := rfl
 
-theorem rewriteObject_asidTable (st : SystemState) (id : SeLe4n.ObjId) (new : KernelObject)
+theorem rewriteObject_asidPools (st : SystemState) (id : SeLe4n.ObjId) (new : KernelObject)
     (h : st.rewriteAdmissible id new) :
-    (st.rewriteObject id new h).asidTable = st.asidTable := rfl
+    (st.rewriteObject id new h).asidPools = st.asidPools := rfl
 
 -- The table after the rewrite.
 
@@ -7779,7 +7441,7 @@ theorem rewriteObject_bookkeepingKept (st : SystemState)
       rw [rewriteObject_objects_self st id new ⟨old, hOld, hTy, hN⟩ hInv, hOld]
       simp [hTy]
     · rw [rewriteObject_objects_ne st id k new h hEq hInv],
-    RHTable.capacity_le_insert _ _ _, Nat.le_refl _, rfl⟩
+    RHTable.capacity_le_insert _ _ _, rfl⟩
 
 /-- WS-UC UC2: a rewrite keeps the bookkeeping in agreement: it writes one stored
 key with an object of the same kind, so the stored IDs and their types are
@@ -8154,79 +7816,40 @@ by `storeReplyWith`, so a stash builds no Reply record. -/
   | .vspaceRoot r => .vspaceRoot (f r)
   | o => o
 
-/-- WS-ZA ZA5.4: **a root store that changes only `objects`.**  The ASID table
-already names `id` for the root's ASID — the case of every store an
-address-space operation makes to the root it resolved (the root stored at `id`,
-`storeVSpaceRootWith`), by an update that keeps the ASID (`storeKeepsAsid`).
-WS-UC UC2: the index and type tables are ghosts, which a store over a stored
-root leaves as they are, so only the ASID table is read. -/
-@[inline] def storeLeavesRootTables (st : SystemState) (id : SeLe4n.ObjId) (r : VSpaceRoot) :
-    Bool :=
-  st.asidTable.holds r.asid id
-
 /-- WS-ZA ZA5.4: **the store of `f` of the VSpace root at `id`, written in its
 slot.**  `storeObject id (.vspaceRoot (f r))` over the root `r` stored at `id`
-(`storeObject_vspaceRoot_eq_storeVSpaceRootWith`), for an `f` that keeps the
-root's ASID: when the store leaves the index, type and ASID tables as they are
-(`storeLeavesRootTables`) the root is rewritten in its table slot
-(`modifyObject`), so on an exclusively owned state neither the table, the root
-nor its mapping tables are copied; otherwise it is the store.  The identity when
-`id` holds no root. -/
+(`storeObject_vspaceRoot_eq_storeVSpaceRootWith`): a store over a stored root
+leaves the index and type ghosts as they are, and (WS-SX SX53.2 part 4) binds no
+ASID, so the root is rewritten in its table slot (`modifyObject`), and on an
+exclusively owned state neither the table, the root nor its mapping tables are
+copied.  The identity when `id` holds no root. -/
 @[specialize] def storeVSpaceRootWith (st : SystemState) (id : SeLe4n.ObjId)
     (f : VSpaceRoot → VSpaceRoot) : SystemState :=
   match st.objects[id]? with
-  | some (.vspaceRoot r) =>
-      if storeLeavesRootTables st id r then st.modifyObject id (mapVSpaceRootObject f)
-      else
-        match storeObject id (.vspaceRoot (f r)) st with
-        | .ok ((), st') => st'
-        | .error _ => st
+  | some (.vspaceRoot _) => st.modifyObject id (mapVSpaceRootObject f)
   | _ => st
 
 theorem storeObject_vspaceRoot_eq_storeVSpaceRootWith {st : SystemState} {id : SeLe4n.ObjId}
-    {r : VSpaceRoot} (h : st.objects[id]? = some (.vspaceRoot r)) (f : VSpaceRoot → VSpaceRoot)
-    (hf : (f r).asid = r.asid) :
+    {r : VSpaceRoot} (h : st.objects[id]? = some (.vspaceRoot r)) (f : VSpaceRoot → VSpaceRoot) :
     storeObject id (.vspaceRoot (f r)) st = .ok ((), st.storeVSpaceRootWith id f) := by
   unfold storeVSpaceRootWith
   rw [h]
   dsimp only
-  split
-  · next hA =>
-    unfold storeLeavesRootTables at hA
-    have hK : storeKeepsAsid st id (.vspaceRoot (f r)) = true := by
-      simp only [storeKeepsAsid, h, hf, beq_self_eq_true, Bool.true_and]; exact hA
-    have hKK : storeKeepsKind st id (KernelObject.vspaceRoot (f r)).objectType = true := by
-      simp [storeKeepsKind, h, KernelObject.objectType]
-    unfold storeObject modifyObject
-    rw [RHTable.modify_of_get? h]
-    simp only [h, Option.isSome_some, ↓reduceIte, hK, hKK]
-    rfl
-  · obtain ⟨st', hS⟩ := storeObject_isOk st id (.vspaceRoot (f r))
-    rw [hS]
+  have hKK : storeKeepsKind st id (KernelObject.vspaceRoot (f r)).objectType = true := by
+    simp [storeKeepsKind, h, KernelObject.objectType]
+  unfold storeObject modifyObject
+  rw [RHTable.modify_of_get? h]
+  simp only [h, Option.isSome_some, ↓reduceIte, hKK]
+  rfl
 
 /-- WS-ZA ZA5.4: what `storeVSpaceRootWith` writes into the object table. -/
 theorem storeVSpaceRootWith_objects {st : SystemState} {id : SeLe4n.ObjId} {r : VSpaceRoot}
-    (h : st.objects[id]? = some (.vspaceRoot r)) (f : VSpaceRoot → VSpaceRoot)
-    (hf : (f r).asid = r.asid) :
+    (h : st.objects[id]? = some (.vspaceRoot r)) (f : VSpaceRoot → VSpaceRoot) :
     (st.storeVSpaceRootWith id f).objects = st.objects.insert id (.vspaceRoot (f r)) := by
-  have hS := storeObject_vspaceRoot_eq_storeVSpaceRootWith h f hf
+  have hS := storeObject_vspaceRoot_eq_storeVSpaceRootWith h f
   unfold storeObject at hS
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
   rw [← hS]
-
-/-- WS-ZA ZA5.4: a root write that keeps the root's ASID, at the id the ASID
-table names for it, leaves the ASID table as it is. -/
-theorem storeVSpaceRootWith_asidTable {st : SystemState} {id : SeLe4n.ObjId} {r : VSpaceRoot}
-    (h : st.objects[id]? = some (.vspaceRoot r)) (f : VSpaceRoot → VSpaceRoot)
-    (hf : (f r).asid = r.asid) (hA : st.asidTable.holds r.asid id = true) :
-    (st.storeVSpaceRootWith id f).asidTable = st.asidTable := by
-  have hS := storeObject_vspaceRoot_eq_storeVSpaceRootWith h f hf
-  have hK : storeKeepsAsid st id (.vspaceRoot (f r)) = true := by
-    simp only [storeKeepsAsid, h, hf, beq_self_eq_true, Bool.true_and]; exact hA
-  unfold storeObject at hS
-  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
-  rw [← hS]
-  exact if_pos hK
 
 /-- WS-ZA ZA5.4: the object update a frame update performs. -/
 @[inline] def mapFrameObject (f : FrameObject → FrameObject) : KernelObject → KernelObject
@@ -8393,8 +8016,8 @@ theorem updateTcb_objectIndexSet (st : SystemState) (tid : SeLe4n.ThreadId) (f :
     (st.updateTcb tid f).objectIndexSet = st.objectIndexSet := by
   unfold updateTcb; split <;> rfl
 
-theorem updateTcb_asidTable (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
-    (st.updateTcb tid f).asidTable = st.asidTable := by
+theorem updateTcb_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
+    (st.updateTcb tid f).asidPools = st.asidPools := by
   unfold updateTcb; split <;> rfl
 
 /-- **WS-RR RR8.16** (`v0.35.200`): the typed read-modify-write never touches
@@ -8609,9 +8232,9 @@ theorem updateSchedContext_objectIndexSet (st : SystemState) (scId : SeLe4n.Sche
     (st.updateSchedContext scId f).objectIndexSet = st.objectIndexSet := by
   unfold updateSchedContext; split <;> rfl
 
-theorem updateSchedContext_asidTable (st : SystemState) (scId : SeLe4n.SchedContextId)
+theorem updateSchedContext_asidPools (st : SystemState) (scId : SeLe4n.SchedContextId)
     (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) :
-    (st.updateSchedContext scId f).asidTable = st.asidTable := by
+    (st.updateSchedContext scId f).asidPools = st.asidPools := by
   unfold updateSchedContext; split <;> rfl
 
 theorem updateSchedContext_preserves_objects_invExt (st : SystemState)
@@ -9059,16 +8682,17 @@ write, so `capacity_kept` closes the capacity fields of `ghostsKept` and of
     n ≤ (st.modifyObject id f).objects.capacity :=
   RHTable.le_capacity_modify _ _ _ h
 
-@[simp] theorem modifyObject_asidTable (st : SystemState) (id : SeLe4n.ObjId)
-    (f : KernelObject → KernelObject) : (st.modifyObject id f).asidTable = st.asidTable := rfl
+@[simp] theorem modifyObject_asidPools (st : SystemState) (id : SeLe4n.ObjId)
+    (f : KernelObject → KernelObject) : (st.modifyObject id f).asidPools = st.asidPools := rfl
 
 @[simp] theorem modifyObjectInPlace_objects_capacity (st : SystemState) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) :
     (st.modifyObjectInPlace id f).objects.capacity = st.objects.capacity :=
   RHTable.modifyInPlace_capacity _ _ _
 
-@[simp] theorem modifyObjectInPlace_asidTable (st : SystemState) (id : SeLe4n.ObjId)
-    (f : KernelObject → KernelObject) : (st.modifyObjectInPlace id f).asidTable = st.asidTable := rfl
+@[simp] theorem modifyObjectInPlace_asidPools (st : SystemState) (id : SeLe4n.ObjId)
+    (f : KernelObject → KernelObject) :
+    (st.modifyObjectInPlace id f).asidPools = st.asidPools := rfl
 
 @[simp] theorem le_updateTcb_objects_capacity {n : Nat} (st : SystemState) (tid : SeLe4n.ThreadId)
     (f : TCB → TCB) (h : n ≤ st.objects.capacity) : n ≤ (st.updateTcb tid f).objects.capacity := by
@@ -9076,7 +8700,7 @@ write, so `capacity_kept` closes the capacity fields of `ghostsKept` and of
   · exact RHTable.le_capacity_insert _ _ _ h
   · exact h
 
-attribute [simp] updateTcb_asidTable
+attribute [simp] updateTcb_asidPools
 
 @[simp] theorem le_updateSchedContext_objects_capacity {n : Nat} (st : SystemState)
     (scId : SeLe4n.SchedContextId) (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext)
@@ -9085,7 +8709,7 @@ attribute [simp] updateTcb_asidTable
   · exact RHTable.le_capacity_insert _ _ _ h
   · exact h
 
-attribute [simp] updateSchedContext_asidTable
+attribute [simp] updateSchedContext_asidPools
 
 @[simp] theorem le_storeCNodeWith_objects_capacity {n : Nat} (st : SystemState) (id : SeLe4n.ObjId)
     (f : CNode → CNode) (h : n ≤ st.objects.capacity) :
@@ -9094,18 +8718,7 @@ attribute [simp] updateSchedContext_asidTable
   · split
     · exact RHTable.le_capacity_modify _ _ _ h
     · split
-      · next hS => exact Nat.le_trans h (storeObject_capacity_le hS).1
-      · exact h
-  · exact h
-
-@[simp] theorem le_storeCNodeWith_asidTable_capacity {n : Nat} (st : SystemState) (id : SeLe4n.ObjId)
-    (f : CNode → CNode) (h : n ≤ st.asidTable.capacity) :
-    n ≤ (st.storeCNodeWith id f).asidTable.capacity := by
-  unfold storeCNodeWith; split
-  · split
-    · exact h
-    · split
-      · next hS => exact Nat.le_trans h (storeObject_capacity_le hS).2
+      · next hS => exact Nat.le_trans h (storeObject_capacity_le hS)
       · exact h
   · exact h
 
@@ -9113,23 +8726,14 @@ attribute [simp] updateSchedContext_asidTable
     (id : SeLe4n.ObjId) (f : VSpaceRoot → VSpaceRoot) (h : n ≤ st.objects.capacity) :
     n ≤ (st.storeVSpaceRootWith id f).objects.capacity := by
   unfold storeVSpaceRootWith; split
-  · split
-    · exact RHTable.le_capacity_modify _ _ _ h
-    · split
-      · next hS => exact Nat.le_trans h (storeObject_capacity_le hS).1
-      · exact h
+  · exact RHTable.le_capacity_modify _ _ _ h
   · exact h
 
-@[simp] theorem le_storeVSpaceRootWith_asidTable_capacity {n : Nat} (st : SystemState)
-    (id : SeLe4n.ObjId) (f : VSpaceRoot → VSpaceRoot) (h : n ≤ st.asidTable.capacity) :
-    n ≤ (st.storeVSpaceRootWith id f).asidTable.capacity := by
-  unfold storeVSpaceRootWith; split
-  · split
-    · exact h
-    · split
-      · next hS => exact Nat.le_trans h (storeObject_capacity_le hS).2
-      · exact h
-  · exact h
+/-- WS-SX SX53.2 part 4: **a root write keeps the ASID pool table** — the store
+binds no ASID. -/
+@[simp] theorem storeVSpaceRootWith_asidPools (st : SystemState) (id : SeLe4n.ObjId)
+    (f : VSpaceRoot → VSpaceRoot) : (st.storeVSpaceRootWith id f).asidPools = st.asidPools := by
+  unfold storeVSpaceRootWith; split <;> rfl
 
 end SystemState
 

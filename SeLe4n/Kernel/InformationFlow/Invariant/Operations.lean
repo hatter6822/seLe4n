@@ -5362,7 +5362,7 @@ theorem retireFinalObject_preserves_projection (ctx : LabelingContext) (observer
         ⟨hLabelled, rfl⟩ (fun ht _ h => freeIdsKept_returnObjId (hx ht) h)).2
   have hA : projectAsidPools ctx observer (retireFinalObject ec target recorder st) =
       projectAsidPools ctx observer st :=
-    projectAsidPools_eq_of_asidPools_eq ctx observer (retireFinalObject_asidPools ec target recorder st)
+    projectAsidPools_eq_of_slotState_eq ctx observer (retireFinalObject_slotState ec target recorder st)
   generalize retireFinalObject ec target recorder st = s at hS hM hIrq hIdx hO hF hA
   have hPO : projectObjects ctx observer s = projectObjects ctx observer st := by
     funext o

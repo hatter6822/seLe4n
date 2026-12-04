@@ -230,7 +230,6 @@ theorem vspaceMapPageWithFlush_preserves_tlbConsistent
     (asid : ASID) (vaddr : VAddr) (paddr : PAddr) (perms : PagePermissions)
     (hConsist : tlbConsistent st st.tlb)
     (hObjK : st.objects.invExtK)
-    (hAsidK : st.asidTable.invExtK)
     (hMappingsWF : ∀ (oid : ObjId) (root : VSpaceRoot),
       st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
     (hStep : vspaceMapPageWithFlush asid vaddr paddr perms st = Except.ok ((), st')) :
@@ -253,7 +252,7 @@ theorem vspaceMapPageWithFlush_preserves_tlbConsistent
         exact hMem.1
       -- Use the frame lemma: entry not matching (asid, vaddr) remains consistent
       exact vspaceMapPage_entry_consistent_frame st stMid asid vaddr paddr perms
-        hMap hObjK hAsidK hMappingsWF entry hNotMatch
+        hMap hObjK hMappingsWF entry hNotMatch
         (fun rid r hR => hConsist entry hMemOrig rid r hR) rootId root hResolve
 
 /-- R7-A.4/AJ4-B (M-06): The combined `vspaceUnmapPageWithFlush` preserves TLB consistency.
@@ -267,7 +266,6 @@ theorem vspaceUnmapPageWithFlush_preserves_tlbConsistent
     (asid : ASID) (vaddr : VAddr)
     (hConsist : tlbConsistent st st.tlb)
     (hObjK : st.objects.invExtK)
-    (hAsidK : st.asidTable.invExtK)
     (hMappingsWF : ∀ (oid : ObjId) (root : VSpaceRoot),
       st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
     (hMappingsSize : ∀ (oid : ObjId) (root : VSpaceRoot),
@@ -292,7 +290,7 @@ theorem vspaceUnmapPageWithFlush_preserves_tlbConsistent
         exact hMem.1
       -- Use the unmap frame lemma: entry not matching (asid, vaddr) remains consistent
       exact vspaceUnmapPage_entry_consistent_frame st stMid asid vaddr
-        hUnmap hObjK hAsidK hMappingsWF hMappingsSize entry hNotMatch
+        hUnmap hObjK hMappingsWF hMappingsSize entry hNotMatch
         (fun rid r hR => hConsist entry hMemOrig rid r hR) rootId root hResolve
 
 -- ============================================================================
@@ -309,14 +307,14 @@ theorem tlbConsistent_of_objects_eq
     (st st' : SystemState)
     (hTlb : st'.tlb = st.tlb)
     (hObjects : st'.objects = st.objects)
-    (hAsidTable : st'.asidTable = st.asidTable)
+    (hAsidTable : st'.asidPools = st.asidPools)
     (hConsist : tlbConsistent st st.tlb) :
     tlbConsistent st' st'.tlb := by
   rw [hTlb]
   intro entry hMem rootId root hResolve
   have hResolve' : resolveAsidRoot st entry.asid = some (rootId, root) := by
     unfold resolveAsidRoot SystemState.getVSpaceRoot? at hResolve ⊢
-    rw [hAsidTable, hObjects] at hResolve
+    rw [SystemState.asidLookup_congr hAsidTable, hObjects] at hResolve
     exact hResolve
   exact hConsist entry hMem rootId root hResolve'
 

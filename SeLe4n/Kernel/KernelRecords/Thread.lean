@@ -29,7 +29,7 @@ theorem storeObject_tcbView {st st' : SystemState} {k : SeLe4n.ObjId} {x y : TCB
     (hInv : st.objects.invExt) (hOld : st.objects[k]? = some (.tcb x))
     (h : SeLe4n.Model.storeObject k (.tcb y) st = .ok ((), st')) (hv : y.recordView = x.recordView) :
     RecordsFrame st st' :=
-  storeObject hInv h (by rw [hOld]; simp [hv]) (fun _ h => by cases h)
+  storeObject hInv h (by rw [hOld]; simp [hv])
 
 end RecordsFrame
 
@@ -40,7 +40,7 @@ theorem storeObject_tcbView {st st' : SystemState} {k : SeLe4n.ObjId} {x y : TCB
     (hInv : st.objects.invExt) (hOld : st.objects[k]? = some (.tcb x))
     (h : SeLe4n.Model.storeObject k (.tcb y) st = .ok ((), st'))
     (hv : y.recordView.core = x.recordView.core) : RecordsCoreFrame st st' :=
-  storeObject hInv h (by rw [hOld]; simp [hv]) (fun _ h => by cases h)
+  storeObject hInv h (by rw [hOld]; simp [hv])
 
 /-- The bind writes the notification's bound thread and the thread's binding:
 it keeps every core view. -/

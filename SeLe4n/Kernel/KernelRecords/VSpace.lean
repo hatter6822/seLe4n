@@ -15,9 +15,8 @@ import SeLe4n.Kernel.ReschedulePendingArms.Dispatch
 # The VSpace and page-table arms keep the records
 
 WS-ZA ZA6.37.  The VSpace map, the unmap, the page-table install and removal
-write VSpace roots, page tables, frames and one CNode: no thread.  A root store
-may rebuild the ASID table, so these arms are `RecordsStage`s rather than
-frames: the thread records are carried by the write touching roots alone
+write VSpace roots, page tables, frames and one CNode: no thread.  These arms
+are `RecordsStage`s rather than frames: the thread records are carried by the write touching roots alone
 (`RecordsStage.of_vspaceRootOnlyWrite`), the teardown's well-formedness by the
 root store keeping the root's ASID and adding no translation
 (`teardownWellFormed_storeRoot`), and the map's new translation by its own
@@ -28,20 +27,6 @@ bundle theorem, whose 52-bit address bound the map's guard gives through
 namespace SeLe4n.Kernel
 
 open SeLe4n.Model
-
-/-- A root stored over a root leaves the ASID table's own invariant. -/
-theorem storeObject_vspaceRoot_asidTable_invExtK {st st' : SystemState} {rid : SeLe4n.ObjId}
-    {r r' : VSpaceRoot} (hK : st.asidTable.invExtK) (hObj : st.objects[rid]? = some (.vspaceRoot r))
-    (hS : storeObject rid (.vspaceRoot r') st = .ok ((), st')) : st'.asidTable.invExtK := by
-  have hA : st'.asidTable = st.asidTable ∨
-      st'.asidTable = asidTableBind (asidTableUnbind st.asidTable r.asid) r'.asid rid := by
-    unfold storeObject at hS; cases hS
-    by_cases hk : storeKeepsAsid st rid (.vspaceRoot r') = true
-    · exact Or.inl (if_pos hk)
-    · simp only [hObj]; exact Or.inr (if_neg hk)
-  rcases hA with e | e <;> rw [e]
-  · exact hK
-  · exact asidTableBind_invExtK _ _ (asidTableUnbind_invExtK _ hK)
 
 /-- **A root stored over a root, its ASID kept and no translation added, keeps
 the state well formed.** -/
@@ -56,32 +41,28 @@ theorem teardownWellFormed_storeRoot {st st' : SystemState} {rid : SeLe4n.ObjId}
         r'.mappingEpochs[v]? = some n → r.mappingEpochs[v]? = some n) ∧
       (∀ s ∈ r'.tables, s ∈ r.tables))
     (hS : storeObject rid (.vspaceRoot r') st = .ok ((), st')) : teardownWellFormed st' := by
-  obtain ⟨hB, hA⟩ := Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle st st' rid
-    r r' hT.2.2 hT.1 hT.2.1 hObj hAsid hSub hWF hGains hS
-  exact ⟨storeObject_preserves_objects_invExt st st' _ _ hT.1 hS, hA, hB⟩
+  have hB := Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle st st' rid
+    r r' hT.2 hT.1 hObj hAsid hSub hWF hGains hS
+  exact ⟨storeObject_preserves_objects_invExt st st' _ _ hT.1 hS, hB⟩
 
 /-- **An unnamed address space given an ASID the table does not hold keeps the
 state well formed**: the root keeps its translations and epochs, and the table
 gains the one entry naming it. -/
-theorem teardownWellFormed_assignRoot {st st' : SystemState} {k : SeLe4n.ObjId}
+theorem teardownWellFormed_assignRoot {st st₁ st' : SystemState} {k : SeLe4n.ObjId}
     {r : VSpaceRoot} {a : SeLe4n.ASID} (hT : teardownWellFormed st)
     (hObj : st.objects[k]? = some (.vspaceRoot r)) (hUnnamed : r.asid = SeLe4n.ASID.invalid)
-    (hValid : a ≠ SeLe4n.ASID.invalid) (hFresh : st.asidTable[a]? = none)
-    (hS : storeObject k (.vspaceRoot { r with asid := a }) st = .ok ((), st')) :
+    (hValid : a ≠ SeLe4n.ASID.invalid) (hFresh : st.asidLookup a = none)
+    (hO1 : st₁.objects = st.objects)
+    (hS : storeObject k (.vspaceRoot { r with asid := a }) st₁ = .ok ((), st'))
+    (hLkSelf : st'.asidLookup a = some k)
+    (hLkNe : ∀ b : SeLe4n.ASID, b ≠ a → st'.asidLookup b = st.asidLookup b) :
     teardownWellFormed st' := by
-  obtain ⟨hI, hAK, hB⟩ := hT
+  obtain ⟨hI, hB⟩ := hT
+  have hI1 : st₁.objects.invExt := hO1 ▸ hI
   have hEq : st'.objects[k]? = some (.vspaceRoot { r with asid := a }) :=
-    storeObject_objects_eq st st' _ _ hI hS
+    storeObject_objects_eq st₁ st' _ _ hI1 hS
   have hNe : ∀ oid, oid ≠ k → st'.objects[oid]? = st.objects[oid]? :=
-    fun oid h => storeObject_objects_ne st st' k oid _ h hI hS
-  have hA : st'.asidTable = st.asidTable.insert a k :=
-    Architecture.asidPoolAssign_store_asidTable hObj hUnnamed hValid hS
-  have hLkSelf : st'.asidTable[a]? = some k := by
-    rw [hA]; simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.get_after_insert_eq _ _ _ hAK.1
-  have hLkNe : ∀ b : SeLe4n.ASID, b ≠ a → st'.asidTable[b]? = st.asidTable[b]? := fun b h => by
-    rw [hA]; simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => h (eq_of_beq hb).symm) hAK.1
+    fun oid h => (storeObject_objects_ne st₁ st' k oid _ h hI1 hS).trans (by rw [hO1])
   have hOld : ∀ (oid : SeLe4n.ObjId) (q : VSpaceRoot),
       st.objects[oid]? = some (.vspaceRoot q) → q.asid ≠ a := fun oid q hq he => by
     have := hB.2.2.1.2.1 oid q hq (by rw [he]; exact hValid)
@@ -98,22 +79,21 @@ theorem teardownWellFormed_assignRoot {st st' : SystemState} {k : SeLe4n.ObjId}
     rcases hBack oid q h with ⟨rfl, rfl⟩ | ⟨-, h0⟩
     · exact ⟨r, hObj, rfl, rfl⟩
     · exact ⟨q, h0, rfl, rfl⟩
-  refine ⟨storeObject_preserves_objects_invExt st st' _ _ hI hS,
-    by rw [hA]; exact RobinHood.RHTable.insert_preserves_invExtK _ _ _ hAK, ?_⟩
+  refine ⟨storeObject_preserves_objects_invExt st₁ st' _ _ hI1 hS, ?_⟩
   unfold Architecture.vspaceInvariantBundle Architecture.vspaceAsidRootsUnique
-    Architecture.vspaceRootNonOverlap Architecture.asidTableConsistent
+    Architecture.vspaceRootNonOverlap Architecture.asidBindingsConsistent
     Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
     Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
     Architecture.vspaceMappingsWellFormed at hB ⊢
   obtain ⟨c1, -, ⟨c3a, c3b, c3c, c3d⟩, c4, c5, c6, c7, c8⟩ := hB
   refine ⟨?_, fun o q _ => VSpaceRoot.noVirtualOverlap_trivial q, ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-  · intro o1 o2 r1 r2 h1 h2 he
+  · intro o1 o2 r1 r2 h1 h2 hv he
     rcases hBack o1 r1 h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩ <;>
       rcases hBack o2 r2 h2 with ⟨rfl, rfl⟩ | ⟨-, h2'⟩
     · rfl
     · exact absurd he.symm (hOld _ _ h2')
     · exact absurd he (hOld _ _ h1')
-    · exact c1 o1 o2 r1 r2 h1' h2' he
+    · exact c1 o1 o2 r1 r2 h1' h2' hv he
   · intro b o hL
     by_cases hb : b = a
     · subst hb; rw [hLkSelf] at hL; cases hL; exact ⟨_, hEq, rfl⟩
@@ -127,7 +107,7 @@ theorem teardownWellFormed_assignRoot {st st' : SystemState} {k : SeLe4n.ObjId}
     rcases hBack o q h with ⟨rfl, rfl⟩ | ⟨-, h0⟩
     · exact hLkSelf
     · rw [hLkNe _ (hOld _ _ h0)]; exact c3b o q h0 hv
-  · exact storeObject_asidTable_invalid st st' k _ hAK c3c hS
+  · exact SystemState.asidLookup_invalid _
   · intro o q h hv
     rcases hBack o q h with ⟨rfl, rfl⟩ | ⟨-, h0⟩
     · exact absurd hv hValid
@@ -138,13 +118,13 @@ theorem teardownWellFormed_assignRoot {st st' : SystemState} {k : SeLe4n.ObjId}
   · intro o q v p pm h hm
     obtain ⟨q0, h0, hm0, -⟩ := hMapBack o q h
     exact c5 o q0 v p pm h0 (hm0 ▸ hm)
-  · intro o1 o2 r1 r2 h1 h2 hne
+  · intro o1 o2 r1 r2 h1 h2 hv hne
     rcases hBack o1 r1 h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩ <;>
       rcases hBack o2 r2 h2 with ⟨rfl, rfl⟩ | ⟨-, h2'⟩
     · exact absurd rfl hne
     · exact fun he => hOld _ _ h2' he.symm
     · exact hOld _ _ h1'
-    · exact c6 o1 o2 r1 r2 h1' h2' hne
+    · exact c6 o1 o2 r1 r2 h1' h2' hv hne
   · intro o q v p pm h hm
     obtain ⟨q0, h0, hm0, -⟩ := hMapBack o q h
     exact c7 o q0 v p pm h0 (hm0 ▸ hm)
@@ -191,7 +171,7 @@ theorem storeRoot {st st' : SystemState} {rid : SeLe4n.ObjId} {r r' : VSpaceRoot
       · subst hK; exact Or.inr ⟨⟨r, hObj⟩, ⟨r', storeObject_objects_eq st st' _ _ hI hS⟩⟩
       · exact Or.inl (storeObject_objects_ne st st' rid oid _ hK hI hS))
     (fun h => teardownWellFormed_storeRoot h.1 hObj hAsid hSub
-      (hWF (h.1.2.2.2.2.2.2.2.2.2 rid r hObj)) hGains hS)
+      (hWF (h.1.2.2.2.2.2.2.2.2 rid r hObj)) hGains hS)
     (by rw [storeObject_machine_eq st st' _ _ hS]) h
 
 /-- The physical-write ledger is no record. -/
@@ -206,8 +186,8 @@ theorem performDetachWrites (st : SystemState) (root : VSpaceRoot)
   (RecordsFrame.of_objects_eq (KernelRecords.objects_invExt h)
     (by rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_objects,
       Architecture.recordPhysicalWrites_objects])
-    (by rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_asidTable,
-      Architecture.recordPhysicalWrites_asidTable])
+    (by rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_asidPools,
+      Architecture.recordPhysicalWrites_asidPools])
     (by rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_machine,
       Architecture.recordPhysicalWrites_machine])).preserves h
 
@@ -228,7 +208,7 @@ theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st 
   have hNe : rootId ≠ tableId := fun e => by subst e; rw [hTo] at hRo; cases hRo
   intro hK
   have hI := KernelRecords.objects_invExt hK
-  have F1 := RecordsFrame.storeObject hI hS1 (by rw [hTo]; rfl) (fun _ => by simp)
+  have F1 := RecordsFrame.storeObject hI hS1 (by rw [hTo]; rfl)
   have hR1 : st1.objects[rootId]? = some (.vspaceRoot root) := by
     rw [storeObject_objects_ne _ _ _ _ _ hNe hI hS1]; exact hRo
   exact storeRoot (hS := hS2) (r := root) (by exact hR1) (by rfl) (fun _ _ h => by exact h)
@@ -243,15 +223,20 @@ theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemStat
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
   obtain ⟨hObj, hUn, -, hFree⟩ := Architecture.asidPoolAssignChecks_ok hC
   obtain ⟨hValid, hFresh, -⟩ := Architecture.asidPoolFreeAsid?_spec hFree
+  have hL := Architecture.asidPoolAssign_asidLookup hC hS
   intro hK
   have hI := KernelRecords.objects_invExt hK
   exact of_vspaceRootOnlyWrite
     (fun oid => by
       by_cases hk : oid = rootId
-      · subst hk; exact Or.inr ⟨⟨root, hObj⟩, ⟨_, storeObject_objects_eq st st' _ _ hI hS⟩⟩
-      · exact Or.inl (storeObject_objects_ne st st' rootId oid _ hk hI hS))
-    (fun h => teardownWellFormed_assignRoot h.1 hObj hUn hValid hFresh hS)
-    (by rw [storeObject_machine_eq st st' _ _ hS]) hK
+      · subst hk
+        exact Or.inr ⟨⟨root, hObj⟩,
+          ⟨_, storeObject_objects_eq (Architecture.withAsidBound st a oid) st' _ _ hI hS⟩⟩
+      · exact Or.inl
+          (storeObject_objects_ne (Architecture.withAsidBound st a rootId) st' rootId oid _ hk hI hS))
+    (fun h => teardownWellFormed_assignRoot (st₁ := Architecture.withAsidBound st a rootId)
+      h.1 hObj hUn hValid hFresh rfl hS hL.1 hL.2)
+    (by rw [storeObject_machine_eq _ st' _ _ hS]; rfl) hK
 
 /-- **The page-table removal**: the table's record cleared and, when its root
 still holds it, the root losing the table slot. -/
@@ -266,7 +251,7 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState}
     have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
     have Ft : ∀ {s : SystemState}, storeObject tableId (.pageTable table.uninstalled) st =
         .ok ((), s) → RecordsFrame st s :=
-      fun hS => RecordsFrame.storeObject hI hS (by rw [hTo]; rfl) (fun _ => by simp)
+      fun hS => RecordsFrame.storeObject hI hS (by rw [hTo]; rfl)
     rw [hT] at h
     simp only at h
     split at h
@@ -286,7 +271,7 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState}
             simp only at h
             have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
               rw [storeObject_objects_ne _ _ _ _ _ hNe hI hS1]; exact hRo
-            have hWF := hK.1.2.2.2.2.2.2.2.2.2 inst.root root hRo
+            have hWF := hK.1.2.2.2.2.2.2.2.2 inst.root root hRo
             have hR2 : (Architecture.performDetachWrites st1 root inst tableId).objects[inst.root]? =
                 some (.vspaceRoot root) := by
               rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_objects,
@@ -340,7 +325,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_tables
       paddr perms st = .ok ((), st')) :
     vaddr.isCanonical = true ∧ paddr.toNat < 2 ^ st.machine.physicalAddressWidth ∧
       ∃ stB, Architecture.vspaceMapPage asid vaddr paddr perms st = .ok ((), stB) ∧
-        st'.objects = stB.objects ∧ st'.asidTable = stB.asidTable := by
+        st'.objects = stB.objects ∧ st'.asidPools = stB.asidPools := by
   unfold Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore at hStep
   cases hS : Architecture.vspaceMapPageCheckedWithShootdownFromState ec asid vaddr paddr
       perms st with
@@ -349,7 +334,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_tables
     obtain ⟨u, stM⟩ := pr; cases u
     rw [hS] at hStep
     simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
-    have hTail : st'.objects = stM.objects ∧ st'.asidTable = stM.asidTable := by
+    have hTail : st'.objects = stM.objects ∧ st'.asidPools = stM.asidPools := by
       subst hStep
       unfold Architecture.tlbFillOnCore Architecture.drainInitiatorPerCoreView
       split
@@ -364,7 +349,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_tables
       obtain ⟨u2, stF⟩ := pr2; cases u2
       rw [hF] at hS
       simp only at hS
-      have hRound : stM.objects = stF.objects ∧ stM.asidTable = stF.asidTable := by
+      have hRound : stM.objects = stF.objects ∧ stM.asidPools = stF.asidPools := by
         split at hS
         · rw [Architecture.withShootdownRound_total] at hS
           simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
@@ -402,29 +387,9 @@ theorem teardownWellFormed_vspaceMapPage {asid : SeLe4n.ASID} {vaddr : SeLe4n.VA
     (h : Architecture.vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
     teardownWellFormed st' := by
   have hB := Architecture.vspaceMapPage_success_preserves_vspaceInvariantBundle st st' asid vaddr
-    paddr perms hT.2.2 hBound hCan hT.1
-    (fun _ root _ => (RobinHood.RHTable.erase_preserves_invExtK _ root.asid hT.2.1).1) hT.2.1
-    (fun oid root hO => (hT.2.2.2.2.2.2.2.2.2 oid root hO).1.1) h
-  refine ⟨(vspaceMapPage_ok_frame asid vaddr paddr perms st st' hT.1 h).1, ?_, hB⟩
-  unfold Architecture.vspaceMapPage at h
-  cases hRes : Architecture.resolveAsidRoot st asid with
-  | none => rw [hRes] at h; cases h
-  | some pr =>
-    obtain ⟨rootId, root⟩ := pr
-    rw [hRes] at h
-    simp only at h
-    split at h
-    · cases h
-    · split at h
-      · cases h
-      · cases hMp : root.mapPage vaddr paddr perms with
-        | none => rw [hMp] at h; cases h
-        | some root' =>
-          rw [hMp] at h
-          simp only at h
-          obtain ⟨_, hObj, _⟩ := Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes
-          exact storeObject_vspaceRoot_asidTable_invExtK (st := Architecture.recordPhysicalWrites st _)
-            hT.2.1 hObj h
+    paddr perms hT.2 hBound hCan hT.1
+    (fun oid root hO => (hT.2.2.2.2.2.2.2.2 oid root hO).1.1) h
+  exact ⟨(vspaceMapPage_ok_frame asid vaddr paddr perms st st' hT.1 h).1, hB⟩
 
 namespace RecordsStage
 
@@ -466,8 +431,7 @@ theorem tagFrameMapping {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr} {frameId : S
     hK
   have hF1 : st1.objects[frameId]? = some (.frame f) := by
     rw [storeObject_objects_ne _ _ _ _ _ hNe hI h1]; exact hFramePre
-  exact (RecordsFrame.storeObject (KernelRecords.objects_invExt hK1) h2 (by rw [hF1]; rfl)
-    (fun _ => by simp)).preserves hK1
+  exact (RecordsFrame.storeObject (KernelRecords.objects_invExt hK1) h2 (by rw [hF1]; rfl)).preserves hK1
 
 /-- **The VSpace map**: the checked map, the tag, and the mapping recorded on
 the capability that made it. -/
@@ -481,7 +445,7 @@ theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : Concurrency.CoreId}
   refine (vspaceMapPageCheckedWithShootdownFromStatePerCore hMap).trans
     ((tagFrameMapping hT).trans fun hK => ?_)
   exact (RecordsFrame.storeObject (KernelRecords.objects_invExt hK) hS
-    (by rw [(SystemState.getCNode?_eq_some_iff _ _ _).1 hC]; rfl) (fun _ => by simp)).preserves hK
+    (by rw [(SystemState.getCNode?_eq_some_iff _ _ _).1 hC]; rfl)).preserves hK
 
 /-- **`Page_Unmap`**: the teardown of the page the frame capability records,
 roots alone, then the record clear, one CNode. -/
@@ -500,7 +464,7 @@ theorem vspaceUnmapFrameCap {ec : Concurrency.CoreId} {addr : CSpaceAddr} {st st
       (fun hK => by rw [hEq]; exact (unmapLivePagesState_clears ec _ st hK.1).1)
       (by rw [(unmapLivePages_framed ec _ st st1 hU).2]) hK
   · exact (RecordsFrame.storeObject (KernelRecords.objects_invExt hK) hS
-      (by rw [(SystemState.getCNode?_eq_some_iff _ _ _).1 hCn]; rfl) (fun _ => by simp)).preserves hK
+      (by rw [(SystemState.getCNode?_eq_some_iff _ _ _).1 hCn]; rfl)).preserves hK
 
 /-- **The VSpace map or remap**: a fresh map, or the unmap of the address the
 frame capability records followed by a fresh map from the state it leaves. -/

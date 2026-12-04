@@ -326,9 +326,9 @@ private def slotTargetBacked (st : SystemState) (cap : Capability) : Bool :=
   -- WS-ZA ZA6.32: the interrupt authorities name no object.
   | .irqControl _ => true
   -- WS-SX SX53.2: the ASID-control capability names no object; a pool
-  -- capability is backed by its high slot of the ASID table.
+  -- capability is backed by the pool in its slot of the ASID pool table.
   | .asidControl _ => true
-  | .asidPool k => st.asidPools[k]?.getD false
+  | .asidPool k => st.asidPools.taken k
   | .serviceRegistry _ => true
   | .irqHandler _ => true
 
@@ -397,36 +397,45 @@ private def lifecycleMetadataChecks (objectIds : List SeLe4n.ObjId) (st : System
           st.getObjectType? oid == some obj.objectType) :: acc
     | none => acc) []
 
-/-- M-11 VSpace ASID uniqueness: no two VSpace root objects share the same ASID. -/
-private def vspaceAsidUniquenessChecks (objectIds : List SeLe4n.ObjId) (st : SystemState) : List (String × Bool) :=
+/-- M-11 VSpace ASID uniqueness: no two VSpace root objects share the same
+assigned ASID.  This is the runtime form of `vspaceAsidRootsUnique`, which
+quantifies only over roots whose ASID is not `ASID.invalid`: every unassigned
+root (and the global root) carries `ASID.invalid`, so any number of them may
+coexist, and the check skips them exactly as the invariant does. -/
+def vspaceAsidUniquenessChecks (objectIds : List SeLe4n.ObjId) (st : SystemState) : List (String × Bool) :=
   let roots : List (SeLe4n.ObjId × SeLe4n.ASID) := objectIds.filterMap fun oid =>
     match st.getVSpaceRoot? oid with
-    | some root => some (oid, root.asid)
+    | some root => if root.asid == SeLe4n.ASID.invalid then none else some (oid, root.asid)
     | none => none
   roots.map fun (oid, asid) =>
     let duplicates := roots.filter fun (oid', asid') => asid' == asid && oid' != oid
     (s!"vspace ASID unique: oid={oid} asid={asid.toNat}", duplicates.isEmpty)
 
-/-- WS-G3/F-P06: ASID table consistency: for every VSpaceRoot, the asidTable maps its ASID
-to the correct ObjId, and every asidTable entry points to a valid VSpaceRoot. -/
-private def asidTableConsistencyChecks (objectIds : List SeLe4n.ObjId) (st : SystemState) : List (String × Bool) :=
-  -- Completeness: every VSpaceRoot has its ASID in the table
+/-- WS-G3/F-P06: ASID binding consistency: every VSpaceRoot of an assigned ASID
+has that ASID bound to it (`SystemState.asidLookup`, the pool table read in two
+levels), and the binding names no other root.  An unassigned root
+(`ASID.invalid`) is bound nowhere. -/
+private def asidBindingConsistencyChecks (objectIds : List SeLe4n.ObjId) (st : SystemState) :
+    List (String × Bool) :=
+  -- Completeness: every assigned VSpaceRoot has its ASID bound to it
   let completenessChecks := objectIds.filterMap fun oid =>
     match st.getVSpaceRoot? oid with
     | some root =>
-        let ok := st.asidTable[root.asid]? == some oid
-        some (s!"asidTable completeness: oid={oid} asid={root.asid.toNat}", ok)
+        if root.asid == SeLe4n.ASID.invalid then none else
+        let ok := st.asidLookup root.asid == some oid
+        some (s!"asid binding completeness: oid={oid} asid={root.asid.toNat}", ok)
     | none => none
-  -- Soundness: every asidTable entry points to a valid VSpaceRoot with matching ASID
+  -- Soundness: an assigned root's binding names that root
   let soundnessChecks := objectIds.filterMap fun oid =>
     match st.getVSpaceRoot? oid with
     | some root =>
-        match st.asidTable[root.asid]? with
+        if root.asid == SeLe4n.ASID.invalid then none else
+        match st.asidLookup root.asid with
         | some tableOid =>
             let ok := tableOid == oid
-            some (s!"asidTable soundness: asid={root.asid.toNat} → oid={oid}", ok)
+            some (s!"asid binding soundness: asid={root.asid.toNat} → oid={oid}", ok)
         | none =>
-            some (s!"asidTable soundness: asid={root.asid.toNat} missing", false)
+            some (s!"asid binding soundness: asid={root.asid.toNat} missing", false)
     | none => none
   completenessChecks ++ soundnessChecks
 
@@ -804,7 +813,7 @@ def stateInvariantChecksFor (objectIds : List SeLe4n.ObjId) (st : SystemState) :
     ++ capabilityRightsStructuralChecks objectIds st
     ++ lifecycleMetadataChecks objectIds st
     ++ vspaceAsidUniquenessChecks objectIds st
-    ++ asidTableConsistencyChecks objectIds st
+    ++ asidBindingConsistencyChecks objectIds st
     ++ untypedFreeIndexChecks objectIds st
     ++ notificationWaiterConsistentChecks objectIds st
     ++ replyWaitersConsistentChecks objectIds st

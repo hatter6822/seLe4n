@@ -31,7 +31,7 @@ namespace RecordsFrame
 
 /-- The record update of one state's objects and scheduler over another. -/
 theorem asid_of_onlyObjectsScheduler {st st' : SystemState}
-    (h : SystemState.onlyObjectsSchedulerDiffer st' st) : st'.asidTable = st.asidTable := by
+    (h : SystemState.onlyObjectsSchedulerDiffer st' st) : st'.asidPools = st.asidPools := by
   rw [h]
 
 theorem width_of_onlyObjectsScheduler {st st' : SystemState}

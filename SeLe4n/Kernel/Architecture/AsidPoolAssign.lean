@@ -24,11 +24,11 @@ the table's (`seL4_InvalidCapability 0`); a pool is named by its slot here, so
 the table's pool for the slot is the capability's and that check has nothing
 to refuse.
 
-The assign is the store of the root under the ASID: `storeObject` binds the
-ASID to the root in the ASID table, as seL4's `performASIDPoolInvocation`
-writes the pool's entry, and a root of `ASID.invalid` held no entry to unbind.
+The assign writes the pool's entry with the root (`withAsidBound`), as seL4's
+`performASIDPoolInvocation` writes `poolPtr->array[asid & mask]`, and stores the
+root under the ASID; a root of `ASID.invalid` held no entry to clear.
 The root keeps its translations: a root no ASID names records no mapping epoch
-and installs no table (`asidTableConsistent`), so its mappings are none a
+and installs no table (`asidBindingsConsistent`), so its mappings are none a
 capability made, and none of its tables leaves the address space unrecorded.
 -/
 
@@ -44,16 +44,17 @@ def asidPoolAssignRootCapNumber : UInt64 := 1
 /-- **Whether slot `slot` of the pool table is taken**: a slot past the table's
 end is no pool's. -/
 def asidPoolTaken (st : SystemState) (slot : Nat) : Bool :=
-  if h : slot < asidPoolCount then st.asidPools.get ⟨slot, h⟩ else false
+  st.asidPools.taken slot
 
 /-- **The `i`th entry of pool `slot`**: the ASID `slot * asidPoolSize + i`. -/
 def asidPoolEntry (slot i : Nat) : SeLe4n.ASID :=
   SeLe4n.ASID.ofNat (slot * asidPoolSize + i)
 
 /-- **Whether an ASID is free to assign**: not `ASID.invalid` (seL4 skips the
-first entry of the pool at `0`) and bound to no root. -/
+first entry of the pool at `0`) and bound to no root: its entry's word is the
+empty word, read in place, so the scan builds no `Option`. -/
 def asidFreeToAssign (st : SystemState) (a : SeLe4n.ASID) : Bool :=
-  decide (a ≠ SeLe4n.ASID.invalid) && (st.asidTable[a]?).isNone
+  decide (a ≠ SeLe4n.ASID.invalid) && st.asidPools.entryWord a == 0
 
 /-- **The first free entry of pool `slot`**, in index order as seL4's scan
 takes it; `none` when every entry is bound or is `ASID.invalid`. -/
@@ -61,19 +62,54 @@ def asidPoolFreeAsid? (st : SystemState) (slot : Nat) : Option SeLe4n.ASID :=
   (List.range asidPoolSize).findSome? fun i =>
     if asidFreeToAssign st (asidPoolEntry slot i) then some (asidPoolEntry slot i) else none
 
+/-- **The scan as compiled**: entries `i`, `i + 1`, … of pool `slot`, `n` of
+them, as a loop on two counters — no list of indices and no closure is built,
+so a trip allocates nothing.  `asidPoolFreeAsid?` is compiled as this
+(`asidPoolFreeAsid?_eq_loop`). -/
+def asidPoolFreeAsidLoop (st : SystemState) (slot : Nat) : Nat → Nat → Option SeLe4n.ASID
+  | _, 0 => none
+  | i, n + 1 =>
+    if asidFreeToAssign st (asidPoolEntry slot i) then some (asidPoolEntry slot i)
+    else asidPoolFreeAsidLoop st slot (i + 1) n
+
+/-- The loop from entry `i` is the spec's search over the `n` indices from `i`. -/
+theorem asidPoolFreeAsidLoop_eq (st : SystemState) (slot : Nat) :
+    ∀ (n i : Nat), asidPoolFreeAsidLoop st slot i n =
+      (List.range' i n).findSome? fun j =>
+        if asidFreeToAssign st (asidPoolEntry slot j) then some (asidPoolEntry slot j) else none
+  | 0, _ => rfl
+  | n + 1, i => by
+    rw [List.range'_succ, List.findSome?_cons, ← asidPoolFreeAsidLoop_eq st slot n (i + 1)]
+    simp only [asidPoolFreeAsidLoop]
+    split <;> rfl
+
+/-- The loop over the whole pool, from entry `0`. -/
+def asidPoolFreeAsidImpl (st : SystemState) (slot : Nat) : Option SeLe4n.ASID :=
+  asidPoolFreeAsidLoop st slot 0 asidPoolSize
+
+/-- **The free-entry scan is the loop**, for every state and slot, so the
+compiler runs the loop in its place. -/
+@[csimp] theorem asidPoolFreeAsid?_eq_loop : @asidPoolFreeAsid? = @asidPoolFreeAsidImpl := by
+  funext st slot
+  unfold asidPoolFreeAsidImpl
+  unfold asidPoolFreeAsid?
+  rw [asidPoolFreeAsidLoop_eq, List.range_eq_range']
+
 /-- **What the first free entry is**: an ASID of the pool's own slot, not
 `ASID.invalid`, bound to no root. -/
 theorem asidPoolFreeAsid?_spec {st : SystemState} {slot : Nat} {a : SeLe4n.ASID}
     (h : asidPoolFreeAsid? st slot = some a) :
-    a ≠ SeLe4n.ASID.invalid ∧ st.asidTable[a]? = none ∧ a.poolSlot = slot := by
+    a ≠ SeLe4n.ASID.invalid ∧ st.asidLookup a = none ∧ a.poolSlot = slot := by
   obtain ⟨i, hi, hf⟩ := List.exists_of_findSome?_eq_some h
   have hLt : i < asidPoolSize := List.mem_range.mp hi
   by_cases hF : asidFreeToAssign st (asidPoolEntry slot i) = true
   · rw [if_pos hF] at hf
     cases hf
     unfold asidFreeToAssign at hF
-    simp only [Bool.and_eq_true, decide_eq_true_eq, Option.isNone_iff_eq_none] at hF
-    refine ⟨hF.1, hF.2, ?_⟩
+    simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hF
+    refine ⟨hF.1, ?_, ?_⟩
+    · unfold SystemState.asidLookup
+      rw [AsidPoolTable.lookup_eq_entryWord, hF.2]; rfl
     unfold SeLe4n.ASID.poolSlot asidPoolEntry SeLe4n.ASID.ofNat
     have hPos : 0 < asidPoolSize := by decide
     simp only
@@ -121,20 +157,158 @@ theorem asidPoolAssignChecks_ok {slot : Nat} {rootId : SeLe4n.ObjId} {st : Syste
           exact ⟨(SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR, Classical.not_not.mp hV, rfl, rfl⟩
   · cases h
 
+/-- **The assign's binding**: ASID `a`'s entry in its pool written with the
+root at `rootId`, out of line, so the state is handed over and the pool's array
+written in place (`AsidPoolTable.bind`, seL4's `performASIDPoolInvocation`
+write of the pool's entry). -/
+@[noinline] def withAsidBound (st : SystemState) (a : SeLe4n.ASID) (rootId : SeLe4n.ObjId) :
+    SystemState :=
+  { st with asidPools := st.asidPools.bind a rootId }
+
+/-- **The ASIDs bound after the binding**: `a` to the root, when its pool is
+there and it is not `ASID.invalid`, and every other ASID as before. -/
+theorem withAsidBound_asidLookup_self {st : SystemState} {a : SeLe4n.ASID}
+    {rootId : SeLe4n.ObjId} (hV : a ≠ SeLe4n.ASID.invalid)
+    (hT : asidPoolTaken st a.poolSlot = true) :
+    (withAsidBound st a rootId).asidLookup a = some rootId :=
+  AsidPoolTable.lookup_bind_self _ _ hV hT
+
+theorem withAsidBound_asidLookup_ne {st : SystemState} {a b : SeLe4n.ASID}
+    {rootId : SeLe4n.ObjId} (hNe : b ≠ a) :
+    (withAsidBound st a rootId).asidLookup b = st.asidLookup b :=
+  AsidPoolTable.lookup_bind_ne _ _ hNe
+
 /-- **`ARM_ASIDPool_Assign`**: seL4's checks (`asidPoolAssignChecks`), then the
-root stored under the pool's first free ASID, which binds it there. -/
+pool's first free entry bound to the root and the root stored under that ASID.
+WS-SX SX53.2 part 4: the binding is the pool entry's write (`withAsidBound`), as
+seL4's `performASIDPoolInvocation` writes `poolPtr->array[asid & mask]`, and the
+store binds nothing; the compiled form writes both in place
+(`asidPoolAssign_eq_impl`). -/
 def asidPoolAssign (slot : Nat) (rootId : SeLe4n.ObjId) : Kernel Unit := fun st =>
   match asidPoolAssignChecks slot rootId st with
   | .error e => .error e
-  | .ok (root, a) => storeObject rootId (.vspaceRoot { root with asid := a }) st
+  | .ok (root, a) =>
+    storeObject rootId (.vspaceRoot { root with asid := a }) (withAsidBound st a rootId)
+
+/-- **The assign as compiled**: the entry bound out of line over the state it is
+handed (`withAsidBound`), then the root's ASID written in its slot
+(`storeVSpaceRootWith`, a `modifyObject`), so neither the pool table, the pool's
+array, the object table nor the root is copied. -/
+def asidPoolAssignImpl (slot : Nat) (rootId : SeLe4n.ObjId) : Kernel Unit := fun st =>
+  match asidPoolAssignChecks slot rootId st with
+  | .error e => .error e
+  | .ok (_, a) =>
+    .ok ((), (withAsidBound st a rootId).storeVSpaceRootWith rootId (fun r => { r with asid := a }))
+
+/-- **What the checks' success says of the root**, restated for the bound state:
+the binding writes no object. -/
+theorem withAsidBound_objects (st : SystemState) (a : SeLe4n.ASID) (rootId : SeLe4n.ObjId) :
+    (withAsidBound st a rootId).objects = st.objects := rfl
+
+@[csimp] theorem asidPoolAssign_eq_impl : @asidPoolAssign = @asidPoolAssignImpl := by
+  funext slot rootId st
+  unfold asidPoolAssign asidPoolAssignImpl
+  cases hC : asidPoolAssignChecks slot rootId st with
+  | error e => rfl
+  | ok p =>
+    obtain ⟨root, a⟩ := p
+    obtain ⟨hObj, -⟩ := asidPoolAssignChecks_ok hC
+    exact SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith
+      (st := withAsidBound st a rootId) (by rw [withAsidBound_objects]; exact hObj)
+      (fun r => { r with asid := a })
+
+/-- **The first free entry's index, as a word**: entries `i`, `i + 1`, … of
+pool `slot`, `n` of them; `asidPoolSize` when none is free.  A word, not an
+`Option`, so the assign's admission and its write read the ASID without
+building a cell (`asidPoolFreeAsid?_eq_index`). -/
+def asidPoolFreeIndexLoop (st : SystemState) (slot : Nat) : Nat → Nat → Nat
+  | _, 0 => asidPoolSize
+  | i, n + 1 =>
+    if asidFreeToAssign st (asidPoolEntry slot i) then i
+    else asidPoolFreeIndexLoop st slot (i + 1) n
+
+/-- The scan's answer is the entry at the index loop's word, when it is in the
+pool. -/
+theorem asidPoolFreeAsidLoop_eq_index (st : SystemState) (slot : Nat) :
+    ∀ (n i : Nat), i + n ≤ asidPoolSize →
+      asidPoolFreeAsidLoop st slot i n =
+        if asidPoolFreeIndexLoop st slot i n < asidPoolSize then
+          some (asidPoolEntry slot (asidPoolFreeIndexLoop st slot i n))
+        else none
+  | 0, _, _ => by simp [asidPoolFreeAsidLoop, asidPoolFreeIndexLoop]
+  | n + 1, i, h => by
+    simp only [asidPoolFreeAsidLoop, asidPoolFreeIndexLoop]
+    by_cases hF : asidFreeToAssign st (asidPoolEntry slot i) = true
+    · simp only [hF, ↓reduceIte]
+      rw [if_pos (by omega)]
+    · simp only [hF, Bool.false_eq_true, ↓reduceIte]
+      exact asidPoolFreeAsidLoop_eq_index st slot n (i + 1) (by omega)
+
+/-- **The first free entry's index of pool `slot`** over the whole pool. -/
+def asidPoolFreeIndex (st : SystemState) (slot : Nat) : Nat :=
+  asidPoolFreeIndexLoop st slot 0 asidPoolSize
+
+/-- **The first free entry is the entry at the index**, when the index is in
+the pool, and there is none otherwise. -/
+theorem asidPoolFreeAsid?_eq_index (st : SystemState) (slot : Nat) :
+    asidPoolFreeAsid? st slot =
+      if asidPoolFreeIndex st slot < asidPoolSize then
+        some (asidPoolEntry slot (asidPoolFreeIndex st slot))
+      else none := by
+  rw [asidPoolFreeAsid?_eq_loop]
+  exact asidPoolFreeAsidLoop_eq_index st slot _ 0 (by omega)
+
+/-- **The assign's checks, as a word**: they pass (`asidPoolAssignChecks_of_admitted`),
+read in place before any write, so a refusal hands back the state it was given
+and a success writes a state the arm no longer holds. -/
+@[inline] def asidPoolAssignAdmitted (slot : Nat) (rootId : SeLe4n.ObjId) (st : SystemState) :
+    Bool :=
+  (match st.getVSpaceRoot? rootId with
+   | some root => decide (root.asid = SeLe4n.ASID.invalid)
+   | none => false) &&
+  asidPoolTaken st slot && decide (asidPoolFreeIndex st slot < asidPoolSize)
+
+/-- **The admitted assign's writes**: the pool's first free entry bound to the
+root and the root's ASID written, each in place (`asidPoolAssign_of_admitted`). -/
+def asidPoolAssignPerform (slot : Nat) (rootId : SeLe4n.ObjId) (st : SystemState) :
+    SystemState :=
+  let a := asidPoolEntry slot (asidPoolFreeIndex st slot)
+  (withAsidBound st a rootId).storeVSpaceRootWith rootId (fun r => { r with asid := a })
+
+/-- **Admitted checks pass**, answering the pool's first free entry. -/
+theorem asidPoolAssignChecks_of_admitted {slot : Nat} {rootId : SeLe4n.ObjId}
+    {st : SystemState} (h : asidPoolAssignAdmitted slot rootId st = true) :
+    ∃ root, asidPoolAssignChecks slot rootId st =
+      .ok (root, asidPoolEntry slot (asidPoolFreeIndex st slot)) := by
+  unfold asidPoolAssignAdmitted at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨hR, hT⟩, hI⟩ := h
+  unfold asidPoolAssignChecks
+  split at hR
+  · next root hRoot =>
+    have hRa : root.asid = SeLe4n.ASID.invalid := of_decide_eq_true hR
+    refine ⟨root, ?_⟩
+    simp only [hRa, ne_eq, not_true_eq_false, ↓reduceIte, hT, Bool.not_true, Bool.false_eq_true,
+      asidPoolFreeAsid?_eq_index, hI]
+  · cases hR
+
+/-- **An admitted assign is its writes.** -/
+theorem asidPoolAssign_of_admitted {slot : Nat} {rootId : SeLe4n.ObjId} {st : SystemState}
+    (h : asidPoolAssignAdmitted slot rootId st = true) :
+    asidPoolAssign slot rootId st = .ok ((), asidPoolAssignPerform slot rootId st) := by
+  obtain ⟨root, hC⟩ := asidPoolAssignChecks_of_admitted h
+  rw [asidPoolAssign_eq_impl]
+  unfold asidPoolAssignImpl asidPoolAssignPerform
+  rw [hC]
 
 /-- **What a successful assign consists of**: the checks' root and ASID, and
-the root's store under the ASID. -/
+the root's store under the ASID over the state with the ASID bound. -/
 theorem asidPoolAssign_ok {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemState}
     (h : asidPoolAssign slot rootId st = .ok ((), st')) :
     ∃ (root : VSpaceRoot) (a : SeLe4n.ASID),
       asidPoolAssignChecks slot rootId st = .ok (root, a) ∧
-      storeObject rootId (.vspaceRoot { root with asid := a }) st = .ok ((), st') := by
+      storeObject rootId (.vspaceRoot { root with asid := a }) (withAsidBound st a rootId) =
+        .ok ((), st') := by
   unfold asidPoolAssign at h
   cases hC : asidPoolAssignChecks slot rootId st with
   | error e => rw [hC] at h; cases h
@@ -143,18 +317,31 @@ theorem asidPoolAssign_ok {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemS
     rw [hC] at h
     exact ⟨root, a, rfl, h⟩
 
-/-- **The assign's ASID table**: the table with the ASID bound to the root. -/
-theorem asidPoolAssign_store_asidTable {st st' : SystemState} {rootId : SeLe4n.ObjId}
+/-- **The assign's bindings**: the ASID bound to the root, every other ASID as
+before. -/
+theorem asidPoolAssign_asidLookup {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemState}
     {root : VSpaceRoot} {a : SeLe4n.ASID}
-    (hObj : st.objects[rootId]? = some (.vspaceRoot root))
-    (hInv : root.asid = SeLe4n.ASID.invalid) (hValid : a ≠ SeLe4n.ASID.invalid)
-    (hS : storeObject rootId (.vspaceRoot { root with asid := a }) st = .ok ((), st')) :
-    st'.asidTable = st.asidTable.insert a rootId := by
-  unfold storeObject at hS; cases hS
-  have hk : storeKeepsAsid st rootId (.vspaceRoot { root with asid := a }) = false := by
-    simp only [storeKeepsAsid, hObj, hInv, Bool.and_eq_false_iff]
-    left
-    simp only [beq_eq_false_iff_ne]
-    exact fun h => hValid h.symm
-  simp only [hk, hObj, hInv, Bool.false_eq_true, ↓reduceIte, asidTableUnbind_invalid]
-  exact asidTableBind_of_ne rootId hValid
+    (hC : asidPoolAssignChecks slot rootId st = .ok (root, a))
+    (hS : storeObject rootId (.vspaceRoot { root with asid := a }) (withAsidBound st a rootId) =
+      .ok ((), st')) :
+    st'.asidLookup a = some rootId ∧ ∀ b, b ≠ a → st'.asidLookup b = st.asidLookup b := by
+  obtain ⟨-, -, hTaken, hFree⟩ := asidPoolAssignChecks_ok hC
+  obtain ⟨hValid, -, hSlot⟩ := asidPoolFreeAsid?_spec hFree
+  rw [storeObject_asidLookup hS]
+  exact ⟨withAsidBound_asidLookup_self hValid (hSlot ▸ hTaken),
+    fun b hb => withAsidBound_asidLookup_ne hb⟩
+
+/-- **The assign rewrites one address space over an address space** and writes
+the pool table; every other object is as it was. -/
+theorem asidPoolAssign_vspaceRootOnlyWrite {slot : Nat} {rootId : SeLe4n.ObjId}
+    {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : asidPoolAssign slot rootId st = .ok ((), st')) :
+    vspaceRootOnlyWrite st st' ∧ st'.objects.invExt := by
+  obtain ⟨root, a, hC, hS⟩ := asidPoolAssign_ok h
+  obtain ⟨hObj, -, -, -⟩ := asidPoolAssignChecks_ok hC
+  have hI : (withAsidBound st a rootId).objects.invExt := hInv
+  refine ⟨fun oid => ?_, storeObject_preserves_objects_invExt _ _ _ _ hI hS⟩
+  by_cases hk : oid = rootId
+  · subst hk
+    exact Or.inr ⟨⟨root, hObj⟩, ⟨_, storeObject_objects_eq (withAsidBound st a oid) st' _ _ hI hS⟩⟩
+  · exact Or.inl (storeObject_objects_ne (withAsidBound st a rootId) st' rootId oid _ hk hI hS)

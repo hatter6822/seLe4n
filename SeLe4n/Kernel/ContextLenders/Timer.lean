@@ -374,7 +374,7 @@ theorem processOneReplenishmentOnCore (st : SystemState) (c : CoreId)
   refine LendersFrame.andThen (b := refillWakeOnCore st c scId now) ?_ fun h =>
     of_kept (chainObjectsKept.of_objects_eq (markRefillKeyChange_objects _ _ _))
       (RecordsFrame.of_objects_eq h (markRefillKeyChange_objects _ _ _)
-        (markRefillKeyChange_extract_frame SystemState.asidTable _ _ _ fun _ _ => rfl)
+        (markRefillKeyChange_extract_frame SystemState.asidPools _ _ _ fun _ _ => rfl)
         (markRefillKeyChange_extract_frame (fun x : SystemState => x.machine.physicalAddressWidth)
           _ _ _ fun _ _ => rfl))
   unfold refillWakeOnCore

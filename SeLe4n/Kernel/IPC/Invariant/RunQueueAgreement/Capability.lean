@@ -1240,8 +1240,9 @@ theorem asidPoolAssign_runQueueStage {slot : Nat} {rootId : SeLe4n.ObjId}
     {st st' : SystemState} (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
     RunQueueStage st st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
-  exact storeObject_inert_runQueueStage hS (Architecture.asidPoolAssignChecks_ok hC).1
-    (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)
+  exact (RunQueueStage.of_frame (st := st) (st' := Architecture.withAsidBound st a rootId) rfl rfl rfl).trans
+    (storeObject_inert_runQueueStage hS (Architecture.asidPoolAssignChecks_ok hC).1
+      (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
 
 theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemState}
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : RunQueueStage st st' := by

@@ -174,7 +174,9 @@ theorem activateThreadOnCore (st : SystemState) (c : CoreId) (hInv : st.objects.
             | rfl
             | (simp only [SystemState.updateTcb_machine, SystemState.updateSchedContext_machine,
                 MachineState.modifyRegsOnCore_physicalAddressWidth]; done)
-            | simp only [SystemState.updateTcb_asidTable, SystemState.updateSchedContext_asidTable]
+            | (simp only [SystemState.updateTcb_asidPools,
+                SystemState.updateSchedContext_asidPools]; done)
+            | simp only [SystemState.updateTcb_asidPools, SystemState.updateSchedContext_asidPools]
       · rfl
     · rfl
 

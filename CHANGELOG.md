@@ -1,3 +1,154 @@
+## v0.37.108 — ASID pools, part 4: the carved root is unassigned (WS-SX SX53.2)
+
+The fourth of SX53.2's eight parts. The plan row now lists eight parts: the
+bindings' projection split out as part 5 (v0.37.109), MakePool part 6, the
+deletes part 7, the fixtures and pins part 8. A carved VSpace root is now
+unassigned, as seL4 carves one, and `seL4_ARM_ASIDPool_Assign` is the only way
+to give it an ASID.
+
+- **The retype draws no ASID.** `carveRequestOf?` answers `.vspaceRoot` for a
+  root with no ASID. `untypedNextVSpaceRoot` holds `ASID.invalid`, and the
+  carve binds nothing. The global scan is deleted: `freshAsid?` and
+  `freshAsidFrom`, the window's ASID admission (`freshAsidsFrom`,
+  `CarveRequest.asidAtW`, `CarveRequest.admissible`) and the retype's
+  `.resourceExhausted` refusal. The retype's word-level forms
+  (`RetypePerform`, `RetypeWindow`) carry no ASID argument.
+- **seL4's readings of an unassigned root.** The page map and table map refuse
+  it as their root with `invalidCapability 1` (seL4's `isValidNativeRoot`,
+  `resolvePageMapOperands_unassigned`). `TCB_SetSpace` refuses it as the VSpace
+  source with `illegalState` (seL4's `IllegalOperation`,
+  `vspaceRootSourceAdmitted_assigned`). A thread whose root is unassigned runs
+  on the global VSpace, the operands `(0, 0)` (seL4's `setVMRoot` fallback,
+  `threadTranslationOperands_unassigned`).
+- **The delete of an unassigned root releases nothing.** The retire records an
+  ASID invalidation only for a root that holds an ASID (`retireCarvedObject`,
+  `withAsidReleased`) and posts the TLB shootdown round only then
+  (`asidReleaseRound` is the identity at `ASID.invalid`, in both its forms,
+  with the TLB-consistency proofs carried through), as seL4's `deleteASID`
+  runs only for a mapped root.
+  Without the gate, the delete would record an invalidation of ASID 0, which
+  the HAL refuses (`decode_physical_write`) by halting every core. The exerciser's
+  `vspace-root-delete` now deletes an unassigned root, and the VSpace suite
+  checks that the delete owes no invalidation.
+- **Uniqueness of assigned roots.** Many roots may now hold ASID 0, so
+  `vspaceAsidRootsUnique` and `vspaceCrossAsidIsolation` are stated of
+  assigned roots. Uniqueness follows from the bindings' consistency
+  (`asidBindingsConsistent.rootsUnique`).
+- **Two-level ASID storage, as in seL4.** `SystemState.asidPools` is now an
+  `AsidPoolTable` (`Vector (Option AsidPoolEntries) asidPoolCount`): each slot
+  holds `none` or its pool's fixed binding array, one word per low-ASID entry
+  (`0` empty, `oid + 1` a root), built when the pool is made. The ASID's high
+  bits select the pool and its low bits the entry (`AsidPoolTable.lookup`,
+  read through the one reader `SystemState.asidLookup`; seL4's
+  `findMapForASID`). The assign writes its entry in place and the retire
+  clears it in place (`AsidPoolTable.bind`, `.unbind`, over `writeEntry`,
+  which takes the pool out of its slot with `Array.modify` and writes its
+  array the same way), so neither allocates. The frozen state copies the same
+  table and reads it through the same lookup (`FrozenSystemState.asidLookup`).
+- **The `asidTable` Robin Hood table is retired**, with every name that named
+  it: `asidTableConsistent` is `asidBindingsConsistent`, every
+  `*_asidTable` frame lemma is `*_asidPools`, `asidTableConsistencyChecks` is
+  `asidBindingConsistencyChecks`, and `asidTableBind` / `asidTableUnbind`,
+  `withAsidRegistered` / `withAsidErased` and the table's capacity and
+  presizing lemmas are deleted. `storeObject` binds nothing; the assign binds
+  (`withAsidBound`) and the retire unbinds (`withAsidUnbound`). The
+  boot builds its pools before its first install (`bootInitial`,
+  `AsidPoolTable.withPools`), so each configured root binds in its pool.
+- **The pool shape is structural.** Every bound ASID lies in a taken pool and
+  ASID 0 is bound to nothing, of every state, by the storage's shape
+  (`AsidPoolTable.taken_of_lookup`, `AsidPoolTable.lookup_invalid`), so the
+  invariant that stated it (`asidPoolsWellFormed`) is deleted with its
+  preservation proofs and the `pools` field of the records frames.
+  `asidBindingsConsistent`'s third conjunct (no binding at ASID 0) is now
+  proved by `SystemState.asidLookup_invalid`.
+- **Labels agree.** `asidBindingsLabelled` says a binding's pool label is its
+  root's label (l4v's `pasASIDAbs` against `pasObjectAbs`). The boot
+  establishes it under its slot ranges
+  (`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`). A step that binds
+  nothing new keeps it (`of_bindings_sub`, `of_eq`), and the assign keeps it
+  through its label gate (`asidPoolAssign_preserves_asidBindingsLabelled`).
+  Its lift into every kernel entry's stage lands with part 5, beside its one
+  consumer, the bindings' projection proofs.
+- **The boot.** `bootAsidsPooled` drops the empty-pools escape: a
+  configuration with boot roots and no pool is refused with
+  `bootAsidPoolBootError`. It also requires the kernel's boot root at ASID 0.
+  The boot's lookup lemmas name the binding's object
+  (`bootFromPlatform_asidLookup_configured`,
+  `bootFromPlatformChecked_ok_asidPoolTaken`).
+- **The free-entry scan.** `asidPoolFreeAsid?` compiles as a loop with no
+  closure (`asidPoolFreeAsidLoop`), equal to the spec for every state and slot
+  by an unconditional `@[csimp]` (`asidPoolFreeAsid?_eq_loop`).
+- **Reads and writes that allocate nothing.** A compiled check reads an ASID's
+  entry as its word (`AsidPoolTable.entryWord`, joined to the lookup by
+  `lookup_eq_entryWord`), not as an `Option`. `asidHolds`, `asidFreeToAssign`
+  and the TLB fill (`tlbFillOnCoreWords`) read it that way, so the map, unmap,
+  remap and unify build no cell. `writeEntry` sets the entry at an index
+  proved in bounds (`Vector.set`), so the pool's `some` cell is reused. The
+  routed assign arm decides admission first, as a word
+  (`asidPoolAssignAdmitted`, with the first free entry's index as a word,
+  `asidPoolFreeIndex`), and then hands the state to its in-place writes
+  (`asidPoolAssignPerform`, `asidPoolAssign_of_admitted`), so an assign
+  copies nothing. `RHTable.holds` and its three lemmas lost their last
+  consumer with the ASID table and are deleted.
+- **The exerciser.** The lifecycle scenario assigns each carved root it maps or
+  sets as a thread's space, right after the carve
+  (`space-root-asid-pool-assign`, `thread-root-asid-pool-assign`,
+  `tabled-root-asid-pool-assign`). Each is a measured success that allocates
+  nothing. The pool capability is deleted after the lifecycle scenario, before
+  the windows.
+- **Each boot pool's array is its own.** `AsidPoolTable.withPools` built every
+  pool from one `Vector.replicate asidPoolSize 0`, which the compiler hoisted
+  into a single closed constant shared by every pool, so the first assign
+  into a pool the boot left empty copied the 512-entry array. Each pool is now
+  built by `AsidPoolTable.freshPool` (`@[noinline, never_extract]`), one array
+  per pool; the IR holds no closed pool array. MakePool (part 6) builds its
+  pool through `freshPool` too. The exerciser's boot now also takes pool 1 and
+  binds nothing in it (`Exerciser.emptyBootAsidPool`, its capability in slot
+  56): a carved root is assigned into it and deleted
+  (`untyped-retype-empty-pool-root`, `empty-pool-root-asid-pool-assign`,
+  `empty-pool-root-delete`), and its capability is deleted beside pool 0's
+  (`delete-empty-asid-pool-capability`), each read at 0 on both boards.
+- **The runtime ASID uniqueness check ranges over assigned roots.**
+  `vspaceAsidUniquenessChecks` compared every root's ASID, so two unassigned
+  roots, both at `ASID.invalid`, read as a clash. It now skips unassigned
+  roots, as `vspaceAsidRootsUnique` does. The VSpace suite checks two
+  unassigned roots beside an assigned one pass, and that two roots sharing an
+  assigned ASID still fail.
+- **Tests and gates.** The platform suite's no-pool boot is now a NEGATIVE
+  check. The VSpace suite adds §5r, the unassigned root's three readings with
+  controls. Tier 3 refuses `freshAsid`, `CarveRequest.admissible`,
+  `asidPoolsWellFormed`, `asidTable` and `asidTableBind`, and anchors the
+  pool table's lookup, the labels-agree invariant, the loop and the three
+  readings.
+
+Deleted (D76): the global scan (`freshAsid?`, `freshAsidFrom`, `freshAsidCodeFrom`,
+their `_spec` / `_eq_code` / `_admissible` lemmas and the `freshAsidsFrom_*`
+family), the window's ASID admission (`CarveRequest.admissible`,
+`.admissibleW`, `.windowAdmissible`, `.windowAdmissibleW`, their `_eq`
+lemmas, `.atState*`, `.asidAtW`, `.asidWord`, `.ofWords_asidAtW`,
+`untypedRetypeObject_ok_admissible`; `heapBytes_atState_le_window` replaced by
+`heapBytes_le_window`), the ASID Robin Hood table (`asidTableBind*`,
+`asidTableUnbind*`, `withAsidRegistered`, `withAsidErased`,
+`storeObject_asidTable_*`, `storeObject_vspaceRoot_asidTable_invExtK`,
+`storeKeepsAsid*`, `storeLeavesRootTables`, the `*_asidTable_capacity` and
+`asidTable_insert_eq_insertNoResize` lemmas, `bootEntryAsidTable*`,
+`bootAsidPoolTable*`, `SystemState.bootEmpty_asidTable`,
+`mkEmpty_state_eq_bootEmpty` (replaced by `bootInitial_state_eq`),
+`resolveAsidRoot_of_asidTable_entry`, `asidPoolAssign_store_asidTable`
+(replaced by `asidPoolAssign_asidLookup`)), `asidPoolsWellFormed` and its
+lemmas (structural now), `vspaceAsidRootsUnique_of_asidTableConsistent`
+(replaced by `asidBindingsConsistent.rootsUnique`), and the unused
+`vspaceCrossAsidIsolation_of_rootsUnique` and `ASID.toNat_ofNat`,
+`RHTable.holds` with its three lemmas (their one consumer was
+`storeKeepsAsid`), and the 27 lemmas the theorem-liveness gate found unrooted
+once the `pools` frame fields and the table's proofs were gone (the
+per-operation `*_asidPools` frame lemmas, `vspaceMapPage_roots`,
+`storeRoot_roots`, `asidPoolTaken_of_lookup`, `asidPoolTaken_of_pools_eq`,
+`asidPoolAssign_slotState`, `AsidPoolTable.empty_taken`,
+`AsidPoolTable.taken_unbind`, `SystemState.asidHolds_of_asidLookup`,
+`objectsAgreeOffSchedulerLinks.get_none_iff`). Every other `*_asidTable`
+lemma is renamed `*_asidPools`.
+
 ## v0.37.107 — ASID pools, part 3: `seL4_ARM_ASIDPool_Assign` (WS-SX SX53.2)
 
 The third of SX53.2's seven parts: seL4's assign, its decode and Rust ABI, the

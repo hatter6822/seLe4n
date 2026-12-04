@@ -107,7 +107,7 @@ theorem RecordsFrame.schedContextUnbindReply (st : SystemState) (x : SeLe4n.ObjI
     (RecordsFrame.refl hInv) ?_
   intro _ rid r s1 _ _ hR _ hS
   have hRraw := (SystemState.getReply?_eq_some_iff st rid r).mp hR
-  have F := RecordsFrame.storeObject hInv hS (by rw [hRraw]; rfl) (fun _ e => by cases e)
+  have F := RecordsFrame.storeObject hInv hS (by rw [hRraw]; rfl)
   exact F.trans (RecordsFrame.updateSchedContext s1 _ _ F.invExt)
 
 namespace RecordsStep
@@ -202,7 +202,7 @@ theorem storeEndpointBlockedCancelled (s : SystemState) (e : SeLe4n.ObjId) (q : 
     (t : SeLe4n.ThreadId) (ep : Endpoint) (tcb : TCB) (hInv : s.objects.invExt) :
     RecordsStep s (SeLe4n.Kernel.storeEndpointBlockedCancelled s e q t ep tcb) := by
   have F := FinaliseFrame.storeEndpointBlockedCancelled s e q t ep tcb hInv
-  refine ⟨rootViews_of_roots_iff F.any.write.roots_iff, F.asidTable, F.invExt, ?_, by rw [F.rest]⟩
+  refine ⟨rootViews_of_roots_iff F.any.write.roots_iff, F.asidPools, F.invExt, ?_, by rw [F.rest]⟩
   obtain ⟨X, i, k, hEq⟩ := tcbProjKept.storeEndpointBlockedCancelled_split (g := faultFields)
     s e q t ep tcb hInv (fun _ _ => rfl) (fun _ _ => rfl)
   rw [hEq] at F ⊢

@@ -3947,7 +3947,7 @@ at construction time:
   which are tracked separately by `ipcInvariant`).
 - **Notification**: always well-formed (waiter validity tracked by `crossSubsystemInvariant`).
 - **VSpaceRoot**: always well-formed (ASID validity is a platform-level concern,
-  tracked by `asidTableInvariant`).
+  tracked by `asidBindingsConsistent`).
 - **Untyped**: always well-formed (size constraints are enforced by the allocator).
 - **SchedContext**: must start with **no bound thread** (`v0.35.184`, see below).
 - **Reply**: must start inert (WS-SM SM6.D, see below).

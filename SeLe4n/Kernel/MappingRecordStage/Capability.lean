@@ -49,16 +49,16 @@ variable {st st' : SystemState}
 theorem objInv (P : MappingArmPremises st) : st.objects.invExt :=
   objects_invExt_of_capabilityInvariantBundle st P.caps
 
-/-- **The retype arm's premise**: the store's table invariant, the ASID table's,
-the bookkeeping's agreement and the derivation tree's shape, all read off the
+/-- **The retype arm's premise**: the store's table invariant, the
+bookkeeping's agreement and the derivation tree's shape, all read off the
 arms' premises. -/
 theorem retypeReady (P : MappingArmPremises st) : st.retypeReady :=
-  ⟨P.objInv, P.teardown.2.1.1, P.bookkeeping, P.caps.2.2.2.2.2.2.2⟩
+  ⟨P.objInv, P.bookkeeping, P.caps.2.2.2.2.2.2.2⟩
 
 /-- A state with the same objects, derivation tree, ASID table and bookkeeping
 ghosts. -/
 theorem of_tables_eq (P : MappingArmPremises st) (hO : st'.objects = st.objects)
-    (hC : st'.cdt = st.cdt) (hA : st'.asidTable = st.asidTable)
+    (hC : st'.cdt = st.cdt) (hA : st'.asidPools = st.asidPools)
     (hG : SystemState.ghostsKept st' st := by ghosts_kept) : MappingArmPremises st' :=
   ⟨capabilityInvariantBundle_of_objects_and_cdt_eq P.caps hO hC,
     teardownWellFormed_of_tables_eq hO hA P.teardown,
@@ -77,7 +77,7 @@ theorem updateTcb (P : MappingArmPremises st) (tid : SeLe4n.ThreadId) (f : TCB �
     (SystemState.updateTcb_kindPreservingWrite st tid f hI hf hW), ?_,
     P.bookkeeping.of_kept (.of_kindPreserving
       (SystemState.updateTcb_kindPreservingWrite st tid f hI hf hW))⟩
-  refine teardownWellFormed_of_roots_eq hI' (SystemState.updateTcb_asidTable _ _ _)
+  refine teardownWellFormed_of_roots_eq hI' (SystemState.updateTcb_asidPools _ _ _)
     (fun oid r => ?_) P.teardown
   by_cases hk : tid.toObjId = oid
   · subst hk
@@ -174,9 +174,9 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_ghosts
       subst hStep
       unfold Architecture.tlbFillOnCore Architecture.drainInitiatorPerCoreView
       split
-      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
+      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩
       · unfold Architecture.tlbInsertOnCore
-        split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
+        split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩
     unfold Architecture.vspaceMapPageCheckedWithShootdownFromState at hS
     dsimp only at hS
     cases hF : Architecture.vspaceMapPageCheckedWithFlushFromState asid vaddr paddr perms st with
@@ -190,7 +190,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_ghosts
         · rw [Architecture.withShootdownRound_total] at hS
           simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
           subst hS
-          exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
+          exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩
         · simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
           subst hS; exact .refl _
       unfold Architecture.vspaceMapPageCheckedWithFlushFromState at hF
@@ -208,7 +208,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_ghosts
               rw [hB] at hF
               simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hF
               subst hF
-              exact ⟨stB, rfl, hTail.trans (hRound.trans ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)⟩
+              exact ⟨stB, rfl, hTail.trans (hRound.trans ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩)⟩
 
 /-- The page-table write the map makes is a store. -/
 theorem vspaceMapPage_preserves_bookkeepingAgrees {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
@@ -233,7 +233,7 @@ theorem vspaceMapPage_preserves_bookkeepingAgrees {asid : SeLe4n.ASID} {vaddr : 
           rw [hMp] at h
           simp only at h
           exact storeObject_preserves_bookkeepingAgrees_of_some
-            (st := Architecture.recordPhysicalWrites st _) (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩) hObjInv h
+            (st := Architecture.recordPhysicalWrites st _) (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩) hObjInv h
             (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes).2.1
 
 /-- **The map keeps the agreement**: the root's store, the frame's and the
@@ -402,19 +402,20 @@ theorem pageTableMap_mappingStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4
 
 /-- **WS-SX SX53.2 part 3: the ASID assign keeps the mappings recorded**: it
 stores, over an address space no ASID names, the same address space with an
-ASID; an unnamed root holds no mapping epoch (`asidTableConsistent`, read off
+ASID; an unnamed root holds no mapping epoch (`asidBindingsConsistent`, read off
 the teardown premises), so the store adds no live mapping. -/
 theorem asidPoolAssign_mappingStage {slot : Nat} {rootId : SeLe4n.ObjId}
     {st st' : SystemState} (hW : teardownWellFormed st)
     (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : MappingStage st st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
   obtain ⟨hR, hV, -, -⟩ := Architecture.asidPoolAssignChecks_ok hC
-  have hEp := (hW.2.2.2.2.1.2.2.2 rootId root hR hV).1
+  have hEp := (hW.2.2.2.1.2.2.2 rootId root hR hV).1
+  refine MappingStage.of_objects_eq_left (st0 := Architecture.withAsidBound st a rootId) rfl ?_
   intro hI
   exact ⟨storeObject_preserves_objects_invExt _ _ _ _ hI hS,
     fun hL => liveMappingsRecorded_of_epochlessRootStore hR
-      (storeObject_objects_eq _ _ _ _ hI hS)
-      (fun k hk => storeObject_objects_ne _ _ _ k _ hk hI hS)
+      (storeObject_objects_eq (Architecture.withAsidBound st a rootId) st' _ _ hI hS)
+      (fun k hk => storeObject_objects_ne (Architecture.withAsidBound st a rootId) st' _ k _ hk hI hS)
       (fun v e hE => by have hC := hE.symm.trans (hEp v); cases hC) hL,
     fun hB => storeObject_preserves_bookkeepingAgrees_of_some hB hI hS hR⟩
 
@@ -457,7 +458,7 @@ theorem pageTableUnmap_mappingStage {tableId : SeLe4n.ObjId} {st st' : SystemSta
             have hNe : inst.root ≠ tableId := fun e => by rw [e, hTo] at hRo; cases hRo
             have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
               rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hRo
-            have hKK := hW.2.2.2.2.2.2.2.2.2 inst.root root hRo
+            have hKK := hW.2.2.2.2.2.2.2.2 inst.root root hRo
             refine (hTab hS1).trans ((MappingStage.of_objects_eq (st := st1)
               (st' := Architecture.tlbInvalidateAsidBroadcast (Architecture.recordPhysicalWrites st1
                 (Architecture.detachWrites st1 root inst tableId)) root.asid)

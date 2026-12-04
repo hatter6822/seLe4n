@@ -1882,9 +1882,9 @@ no derivation edge.** -/
       st.cdt.withIrqLineIssued (x.toNat - irqNodeIdBase) false :=
   Architecture.setIrqLineSignal_cdt st _ false
 
-@[simp] theorem retireIrqNode_asidTable (st : SystemState) (x : SeLe4n.ObjId) :
-    (retireIrqNode st x).asidTable = st.asidTable :=
-  Architecture.setIrqLineSignal_asidTable st _ false
+@[simp] theorem retireIrqNode_asidPools (st : SystemState) (x : SeLe4n.ObjId) :
+    (retireIrqNode st x).asidPools = st.asidPools :=
+  Architecture.setIrqLineSignal_asidPools st _ false
 
 @[simp] theorem retireIrqNode_objectIndex (st : SystemState) (x : SeLe4n.ObjId) :
     (retireIrqNode st x).objectIndex = st.objectIndex :=

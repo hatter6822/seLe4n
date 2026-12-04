@@ -111,7 +111,8 @@ theorem cspaceDeleteSlotFinalising_deleteRecordsCarried {ec : CoreId} {addr : CS
   refine ⟨⟨hT, hB.1.2.2.2.2.2.2, ?_, ?_⟩, hB⟩
   · exact ((FaultsStayParked.of_frame F1).trans
       ((FaultsStayParked.of_vspaceRootOnlyWrite hW2).trans R.1)).preserves hC.1.2.2.1
-  · exact hC.1.2.2.2.of_eq (R.2.trans ((congrArg MachineState.physicalAddressWidth hM2).trans F1.width))
+  · exact hC.1.2.2.2.of_eq
+      (R.2.trans ((congrArg MachineState.physicalAddressWidth hM2).trans F1.width))
 
 /-- The finalisation alone keeps the records. -/
 theorem finaliseFinalObject_deleteRecordsCarried (target : Nat) {s : SystemState}

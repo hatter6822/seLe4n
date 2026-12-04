@@ -59,9 +59,8 @@ theorem cspaceCopy {src dst : CSpaceAddr} {mask : AccessRightSet} {st st' : Syst
 theorem cspaceDeleteSlotCore {addr : CSpaceAddr} {st st' : SystemState} (hInv : st.objects.invExt)
     (hStep : _root_.SeLe4n.Kernel.cspaceDeleteSlotCore addr st = .ok ((), st')) :
     RecordsFrame st st' := by
-  obtain ⟨o, hO, hH, hS⟩ := cspaceDeleteSlotCore_ok hStep
-  refine storeObject hInv hS (by rw [hO]; cases o <;> rfl) (fun r h => ?_)
-  cases o <;> simp_all [KernelObject.removeSlotCap, KernelObject.holdsSlots]
+  obtain ⟨o, hO, -, hS⟩ := cspaceDeleteSlotCore_ok hStep
+  exact storeObject hInv hS (by rw [hO]; cases o <;> rfl)
 
 theorem cspaceMove {src dst : CSpaceAddr} {st st' : SystemState} (hInv : st.objects.invExt)
     (hStep : _root_.SeLe4n.Kernel.cspaceMove src dst st = .ok ((), st')) : RecordsFrame st st' := by

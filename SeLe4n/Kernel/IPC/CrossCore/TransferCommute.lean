@@ -256,7 +256,6 @@ theorem storeObject_cnode_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId) (cn
   unfold SystemState.mapTcbInPlace
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and]
   rw [RHTable.insert_mapValueAt_comm _ _ _ _ _ _ hNo hg rfl]
-  rfl
 
 theorem storeObject_cnode_noResizeDue (Z : SystemState) (k : SeLe4n.ObjId) (cn0 cn : CNode)
     (hk : Z.objects[k]? = some (.cnode cn0)) (hNo : Z.objects.noResizeDue) (Z' : SystemState)

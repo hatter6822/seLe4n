@@ -336,8 +336,8 @@ theorem notificationSignalDeclassifiedCrossCoreDispatch_preserves_projection
 
 /-- **WS-SX SX53.2 part 3: `.asidPoolAssign` is invisible** when the address
 space it assigns is hidden: the assign stores the root with its new ASID, and
-no view shows the ASID table's bindings (they join the projection with SX53.2
-part 4). -/
+the binding writes a pool entry, and no view shows a pool's entries (they
+join the projection with SX53.2 part 5), only which slots hold a pool. -/
 theorem asidPoolAssign_preserves_projection {st st' : SystemState} {slot : Nat}
     {rootId : SeLe4n.ObjId}
     (hRootHigh : objectObservable ctx observer rootId = false)
@@ -345,7 +345,15 @@ theorem asidPoolAssign_preserves_projection {st st' : SystemState} {slot : Nat}
     (hStep : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
   obtain ⟨root, a, -, hS⟩ := Architecture.asidPoolAssign_ok hStep
-  exact storeObject_preserves_projection ctx observer st st' rootId _ hRootHigh hObjInv hS
+  refine (storeObject_preserves_projection ctx observer (Architecture.withAsidBound st a rootId) st'
+    rootId _ hRootHigh hObjInv hS).trans ?_
+  have hA : projectAsidPools ctx observer (Architecture.withAsidBound st a rootId) =
+      projectAsidPools ctx observer st :=
+    projectAsidPools_eq_of_slotState_eq ctx observer fun k => by
+      simp [Architecture.withAsidBound]
+  unfold projectState
+  rw [hA]
+  rfl
 
 /-- **WS-SX SX53.2 part 3 (D89): the gate hides the root with the pool.**  An
 assign the label gate let past seL4's checks names a root whose label is the

@@ -1434,7 +1434,7 @@ Uses FrozenVSpaceRoot's FrozenMap for O(1) mapping lookup. -/
 def frozenVspaceLookup (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     : FrozenKernel (SeLe4n.PAddr × PagePermissions) :=
   fun st =>
-    match st.asidTable.get? asid with
+    match st.asidLookup asid with
     | some rootId =>
         match st.getVSpaceRoot? rootId with
         | some vsr =>

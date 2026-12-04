@@ -1041,8 +1041,8 @@ theorem dsb_guarantees_mmio_completion (st st' : SystemState)
   Boot VSpaceRoots are threaded through the dedicated
   `PlatformConfig.bootVSpaceRoot` field via `installBootVSpaceRoot`
   in `Platform/Boot.lean`, which composes `Builder.createObject` with
-  an `asidTable` insertion so the post-state has consistent
-  objects/asidTable bookkeeping.  See
+  the ASID pool entry its ASID names (`bootEntryAsidPools`) so the post-state
+  has consistent objects/ASID-pool bookkeeping.  See
   `bootFromPlatformChecked_admits_bootVSpace` for the integration
   theorem and the WS-RC R3 entry in `docs/REGISTERED_DEBT.md`.
 

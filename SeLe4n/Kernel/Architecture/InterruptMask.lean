@@ -163,8 +163,8 @@ def setIrqLineSignal (st : SystemState) (line : Nat) (signal : Bool) : SystemSta
     (setIrqLineSignal st line signal).scheduler = st.scheduler := rfl
 
 /-- …and no ASID table, object index or lifecycle metadata. -/
-@[simp] theorem setIrqLineSignal_asidTable (st : SystemState) (line : Nat) (signal : Bool) :
-    (setIrqLineSignal st line signal).asidTable = st.asidTable := rfl
+@[simp] theorem setIrqLineSignal_asidPools (st : SystemState) (line : Nat) (signal : Bool) :
+    (setIrqLineSignal st line signal).asidPools = st.asidPools := rfl
 
 @[simp] theorem setIrqLineSignal_objectIndex (st : SystemState) (line : Nat) (signal : Bool) :
     (setIrqLineSignal st line signal).objectIndex = st.objectIndex := rfl

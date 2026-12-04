@@ -1340,7 +1340,7 @@ def runInformationFlowChecks : IO Unit := do
   expect "StateField enum has 18 variants, one per SystemState field"
     ([ SeLe4n.Kernel.StateField.machine, .objects, .objectIndex, .objectIndexSet,
        .scheduler, .lifecycle,
-       .asidTable, .interfaceRegistry,
+       .asidPools, .interfaceRegistry,
        .cdt,
        .tlb,
        .tlbShootdown,

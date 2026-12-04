@@ -27,7 +27,7 @@ namespace RecordsFrame
 theorem storeCNode {st st' : SystemState} {k : SeLe4n.ObjId} {cn cn' : CNode}
     (hInv : st.objects.invExt) (hObj : st.objects[k]? = some (.cnode cn))
     (h : SeLe4n.Model.storeObject k (.cnode cn') st = .ok ((), st')) : RecordsFrame st st' :=
-  storeObject hInv h (by rw [hObj]; rfl) (fun _ h => by cases h)
+  storeObject hInv h (by rw [hObj]; rfl)
 
 theorem storeCNodeWith (st : SystemState) (k : SeLe4n.ObjId) (f : CNode → CNode)
     (hInv : st.objects.invExt) : RecordsFrame st (st.storeCNodeWith k f) := by

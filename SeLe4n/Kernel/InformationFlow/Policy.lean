@@ -1042,6 +1042,35 @@ theorem deploymentLabelingContext_thread_object_label_eq
     (deploymentLabelingContext d).objectLabelOf tid.toObjId =
       (deploymentLabelingContext d).threadLabelOf tid := rfl
 
+/-- WS-SX SX53.2 part 4 (D88): **every ASID binding carries its root's label**
+— l4v's `pasASIDAbs` agreeing with `pasObjectAbs` over the ASID table: the
+label of the pool slot an ASID lies in is the label of the root the table
+binds it to.  The boot establishes it under its slot ranges
+(`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`); a step that binds
+nothing new keeps it (`asidBindingsLabelled.of_bindings_sub`, a frame's
+`of_eq`), and the one step that binds, `ARM_ASIDPool_Assign`, keeps it through
+its label gate (`asidPoolAssign_preserves_asidBindingsLabelled`). -/
+def asidBindingsLabelled (ctx : LabelingContext) (st : SystemState) : Prop :=
+  ∀ (a : SeLe4n.ASID) (oid : SeLe4n.ObjId), st.asidLookup a = some oid →
+    ctx.asidPoolLabelOf a.poolSlot = ctx.objectLabelOf oid
+
+namespace asidBindingsLabelled
+
+/-- **A step whose table binds only what the table bound keeps the bindings
+labelled** — a frame, or an unbind. -/
+theorem of_bindings_sub {ctx : LabelingContext} {st st' : SystemState}
+    (h : asidBindingsLabelled ctx st)
+    (hSub : ∀ (a : SeLe4n.ASID) (oid : SeLe4n.ObjId), st'.asidLookup a = some oid →
+      st.asidLookup a = some oid) : asidBindingsLabelled ctx st' :=
+  fun a oid hB => h a oid (hSub a oid hB)
+
+/-- **A step that keeps the ASID table keeps the bindings labelled.** -/
+theorem of_eq {ctx : LabelingContext} {st st' : SystemState} (h : asidBindingsLabelled ctx st)
+    (hT : st'.asidPools = st.asidPools) : asidBindingsLabelled ctx st' :=
+  h.of_bindings_sub fun a o hB => by rw [← SystemState.asidLookup_congr hT]; exact hB
+
+end asidBindingsLabelled
+
 /-- WS-RR RR5.5 (the opening half): **every** constructed deployment context is
     admitted by the guard, with no side conditions — the structure's own three
     obligations are exactly what the guard checks. -/

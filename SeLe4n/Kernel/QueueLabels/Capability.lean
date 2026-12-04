@@ -389,8 +389,8 @@ theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st 
 theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemState}
     (hInv : st.objects.invExt)
     (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : QueueLabelsFrame st st' := by
-  obtain ⟨root, a, -, hS⟩ := Architecture.asidPoolAssign_ok h
-  exact storeObject_other hInv hS (fun _ e => by cases e)
+  obtain ⟨hW, hI⟩ := Architecture.asidPoolAssign_vspaceRootOnlyWrite hInv h
+  exact of_vspaceRootOnlyWrite hW hI
 
 theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : QueueLabelsFrame st st' := by

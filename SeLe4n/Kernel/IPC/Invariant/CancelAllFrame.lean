@@ -1471,9 +1471,9 @@ theorem cdt {st st' : SystemState} (h : onlyObjectsSchedulerCoreHoldsDiffer st' 
     st'.cdt = st.cdt := by
   have e := congrArg SystemState.cdt h; exact e
 
-theorem asidTable {st st' : SystemState} (h : onlyObjectsSchedulerCoreHoldsDiffer st' st) :
-    st'.asidTable = st.asidTable := by
-  have e := congrArg SystemState.asidTable h; exact e
+theorem asidPools {st st' : SystemState} (h : onlyObjectsSchedulerCoreHoldsDiffer st' st) :
+    st'.asidPools = st.asidPools := by
+  have e := congrArg SystemState.asidPools h; exact e
 
 /-- The release writes the two records alone. -/
 theorem releaseCores (st : SystemState) (t : SeLe4n.ThreadId) :
@@ -1510,8 +1510,8 @@ theorem kind {st st' : SystemState} (h : FinaliseFrame st st') :
     kindPreservingWriteUpToBindings st st' :=
   h.write.kind
 
-theorem asidTable {st st' : SystemState} (h : FinaliseFrame st st') :
-    st'.asidTable = st.asidTable := h.rest.asidTable
+theorem asidPools {st st' : SystemState} (h : FinaliseFrame st st') :
+    st'.asidPools = st.asidPools := h.rest.asidPools
 
 theorem cdt {st st' : SystemState} (h : FinaliseFrame st st') : st'.cdt = st.cdt := h.rest.cdt
 
@@ -1652,7 +1652,7 @@ derivation tree and the ASID table kept, the object table well formed, and a
 write of `finaliseWriteAny`. -/
 structure FinaliseFrameAny (st st' : SystemState) : Prop where
   cdt : st'.cdt = st.cdt
-  asidTable : st'.asidTable = st.asidTable
+  asidPools : st'.asidPools = st.asidPools
   invExt : st'.objects.invExt
   write : finaliseWriteAny st st'
   /-- WS-UC UC2: the step moves no bookkeeping ghost. -/
@@ -1661,8 +1661,8 @@ structure FinaliseFrameAny (st st' : SystemState) : Prop where
 /-- A finalisation step's frame is one that lets go of no reply link. -/
 theorem FinaliseFrame.any {st st' : SystemState} (h : FinaliseFrame st st') :
     FinaliseFrameAny st st' :=
-  ⟨h.cdt, h.asidTable, h.invExt, .of_write h.write, ⟨by rw [h.rest], by rw [h.rest], by rw [h.rest],
-    h.capacity, by rw [h.asidTable]; exact Nat.le_refl _, by rw [h.rest]⟩⟩
+  ⟨h.cdt, h.asidPools, h.invExt, .of_write h.write, ⟨by rw [h.rest], by rw [h.rest], by rw [h.rest],
+    h.capacity, by rw [h.rest]⟩⟩
 
 /-- WS-ZA ZA6.3: a write of the contexts' release-queue fields alone is a
 finalisation write — a context stays a context with its reply-stack head. -/
@@ -1700,7 +1700,7 @@ theorem refl {st : SystemState} (hInv : st.objects.invExt) : FinaliseFrameAny st
 
 theorem trans {a b c : SystemState} (h₁ : FinaliseFrameAny a b) (h₂ : FinaliseFrameAny b c) :
     FinaliseFrameAny a c :=
-  ⟨h₂.cdt.trans h₁.cdt, h₂.asidTable.trans h₁.asidTable, h₂.invExt, h₁.write.trans h₂.write,
+  ⟨h₂.cdt.trans h₁.cdt, h₂.asidPools.trans h₁.asidPools, h₂.invExt, h₁.write.trans h₂.write,
     h₂.ghosts.trans h₁.ghosts⟩
 
 theorem kind {st st' : SystemState} (h : FinaliseFrameAny st st') : kindPreservingWriteUpToBindings st st' :=
@@ -1709,7 +1709,7 @@ theorem kind {st st' : SystemState} (h : FinaliseFrameAny st st') : kindPreservi
 theorem preserves_teardownWellFormed {st st' : SystemState} (h : FinaliseFrameAny st st')
     (hW : teardownWellFormed st) :
     teardownWellFormed st' ∧ vspaceRootsShrink st st' := by
-  refine ⟨teardownWellFormed_of_roots_eq h.invExt h.asidTable
+  refine ⟨teardownWellFormed_of_roots_eq h.invExt h.asidPools
     (h.write.roots_iff) hW, fun oid r' hR => ⟨r', (h.write.roots_iff oid r').1 hR, rfl,
       fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs⟩⟩
 
@@ -1734,26 +1734,18 @@ theorem bookkeepingAgrees {st st' : SystemState} (h : FinaliseFrameAny st st')
   hB.of_kept ⟨h.ghosts.index, h.ghosts.indexSet, h.ghosts.types, fun x => by
     rcases h.write x with e | ⟨pre, post, hp, hq, ht, -⟩
     · rw [e]
-    · rw [hp, hq]; simp [ht], h.ghosts.objectsCapacity, h.ghosts.asidCapacity, h.ghosts.pools⟩
+    · rw [hp, hq]; simp [ht], h.ghosts.objectsCapacity, h.ghosts.pools⟩
 
 /-- **A store of a writable object's like at its own key** (no VSpace root). -/
 theorem storeObject {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObject}
     (hInv : st.objects.invExt) (hPre : st.objects[k]? = some o) (hW : finaliseWritableAny o)
     (h : SeLe4n.Model.storeObject k o' st = .ok ((), st'))
     (hT : o'.objectType = o.objectType) (hS : o'.tcbSlots = o.tcbSlots) : FinaliseFrameAny st st' := by
-  have hNR : ∀ r, o' ≠ .vspaceRoot r := by
-    intro r e; subst e
-    exact hW.not_vspaceRoot (by rw [← hT]; rfl)
-  have hOldNR : ∀ r, o ≠ .vspaceRoot r := by
-    intro r e; subst e; exact hW.not_vspaceRoot rfl
-  refine ⟨storeObject_cdt_eq st st' k o' h, ?_, storeObject_preserves_objects_invExt st st' k o' hInv h,
+  exact ⟨storeObject_cdt_eq st st' k o' h, storeObject_asidPools h,
+    storeObject_preserves_objects_invExt st st' k o' hInv h,
     finaliseWriteAny.of_insert hPre hW hT hS (storeObject_objects_eq st st' k o' hInv h)
       (fun oid hne => storeObject_objects_ne st st' k oid o' hne hInv h),
     .storeObject_sameKind h hPre hT.symm⟩
-  rw [storeObject_asidTable_non_vspaceRoot st st' k o' hNR h, hPre]
-  cases o with
-  | vspaceRoot r => exact absurd rfl (hOldNR r)
-  | _ => rfl
 
 end FinaliseFrameAny
 
@@ -2740,10 +2732,10 @@ theorem returnDonatedSchedContext {st st' : SystemState} {serverTid : SeLe4n.Thr
     (Or.inl (finaliseWritable_tcb _)) hS4 rfl rfl)
   have eO : st'.objects = s4.objects := by rw [hEq]
   have eC : st'.cdt = s4.cdt := by rw [hEq]
-  have eA : st'.asidTable = s4.asidTable := by rw [hEq]
-  exact ⟨eC.trans f4.cdt, eA.trans f4.asidTable, eO ▸ f4.invExt,
+  have eA : st'.asidPools = s4.asidPools := by rw [hEq]
+  exact ⟨eC.trans f4.cdt, eA.trans f4.asidPools, eO ▸ f4.invExt,
     fun k => by rw [eO]; exact f4.write k,
-    SystemState.ghostsKept.trans (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩) f4.ghosts⟩
+    SystemState.ghostsKept.trans (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩) f4.ghosts⟩
 
 /-- **The pop of a context no thread holds**: the context's store, the pop's
 two reply stores, then the recipient's binding rewrite. -/
@@ -2759,8 +2751,8 @@ theorem returnUnheldSchedContext {st st' : SystemState} {scId : SeLe4n.SchedCont
     (Or.inl (finaliseWritable_tcb _)) hS3 rfl rfl)
   have eO : st'.objects = s3.objects := by rw [hEq, markKeyChangeFrom_objects]
   have eC : st'.cdt = s3.cdt := by rw [hEq, markKeyChangeFrom_cdt]
-  have eA : st'.asidTable = s3.asidTable := by rw [hEq, markKeyChangeFrom_asidTable]
-  exact ⟨eC.trans f3.cdt, eA.trans f3.asidTable, eO ▸ f3.invExt,
+  have eA : st'.asidPools = s3.asidPools := by rw [hEq, markKeyChangeFrom_asidPools]
+  exact ⟨eC.trans f3.cdt, eA.trans f3.asidPools, eO ▸ f3.invExt,
     fun k => by rw [eO]; exact f3.write k,
     SystemState.ghostsKept.trans (by rw [hEq]; exact markKeyChangeFrom_ghostsKept _ _ _) f3.ghosts⟩
 
@@ -2876,7 +2868,7 @@ theorem unstack {s s1 : SystemState} {x : SeLe4n.ObjId}
         (by dsimp only; rw [RHTable_getElem?_eq_get?]
             exact RobinHood.RHTable.get_after_insert_eq s1.objects _ _ hI)
         (fun oid hne => RobinHood.RHTable.get_after_insert_ne s1.objects _ oid _
-          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, Nat.le_refl _, rfl⟩⟩
+          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, rfl⟩⟩
 
 /-- **A thread's owner code cleared names no loan**: its binding is its own
 context, or none. -/
@@ -2910,7 +2902,7 @@ theorem cutUnstack {s s1 : SystemState} {scId : SeLe4n.SchedContextId}
         (by dsimp only; rw [RHTable_getElem?_eq_get?]
             exact RobinHood.RHTable.get_after_insert_eq s1.objects _ _ hI)
         (fun oid hne => RobinHood.RHTable.get_after_insert_ne s1.objects _ oid _
-          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, Nat.le_refl _, rfl⟩⟩
+          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, rfl⟩⟩
 
 /-- The thread-side cut (seL4-MCS `reply_remove_tcb`): the unstack, then a
 holder's owner code cleared (a write that lends nothing), then the key hook. -/
@@ -3394,7 +3386,7 @@ theorem revokeService_finaliseFrameAny {sid : ServiceId} {st st' : SystemState}
     FinaliseFrameAny st st' := by
   have hRw := revokeService_serviceRecordRewrite h
   obtain ⟨_, _, _, rfl⟩ := revokeService_ok h
-  refine ⟨rfl, rfl, hRw.invExt hInv, fun oid => ?_, ⟨rfl, rfl, rfl, by capacity_kept, Nat.le_refl _, rfl⟩⟩
+  refine ⟨rfl, rfl, hRw.invExt hInv, fun oid => ?_, ⟨rfl, rfl, rfl, by capacity_kept, rfl⟩⟩
   rcases hRw.lookup hInv oid with e | ⟨ep, c, hE, hE'⟩
   · exact Or.inl e
   · exact Or.inr ⟨_, _, hE, hE', rfl, rfl, Or.inl (Or.inr (Or.inl rfl))⟩
@@ -3466,7 +3458,7 @@ theorem retireFinalisedObject_preserves_teardownWellFormed (ec : Concurrency.Cor
   rcases retireFinalisedObject_cases ec target recorder st with ⟨_, hR⟩ | ⟨_, hR⟩
   · rw [hR]
     exact ⟨teardownWellFormed_of_tables_eq (retireIrqNode_objects _ _)
-      (retireIrqNode_asidTable _ _) hW, vspaceRootsShrink_of_tables_eq (retireIrqNode_objects _ _)⟩
+      (retireIrqNode_asidPools _ _) hW, vspaceRootsShrink_of_tables_eq (retireIrqNode_objects _ _)⟩
   rw [hR]
   obtain ⟨h0, s0⟩ := (releaseFinalRegistration_frame target st hW.1).preserves_teardownWellFormed hW
   obtain ⟨h1, s1⟩ := finaliseFinalObject_preserves_teardownWellFormed target _ h0

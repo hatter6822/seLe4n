@@ -975,7 +975,7 @@ private def runUntypedF2NegativeChecks : IO Unit := do
   -- is `[0x11000, 0x12000)`, so the capability's index lands at `0x2000 - 1`.
   expectCond "S5-G" "a misaligned base for a VSpace root is rounded up to the next page"
     (match SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedChildId f2CarveDst
-      (.vspaceRoot (SeLe4n.ASID.ofNat 1)) f2MisalignedState with
+      .vspaceRoot f2MisalignedState with
      | .ok ((), st') =>
        (SystemState.lookupSlotCap st' f2UntypedAuthSlot).map (·.freeIndex) == some (0x1FFF)
      | .error _ => false)
@@ -3884,17 +3884,17 @@ private def runX2RuntimeInvariantTests : IO Unit := do
   -- beyond the RPi5 width (2^40 since the v0.36.2 audit; the boundary is read off
   -- the binding).  This verifies that the state-aware production entry point
   -- enforces platform-specific bounds, closing the [2^width, 2^52) gap.
-  let asidAC4 : SeLe4n.ASID := ⟨1⟩
+  let boundaryAsid : SeLe4n.ASID := ⟨1⟩
   let vaddrAC4 : SeLe4n.VAddr := (SeLe4n.VAddr.ofNat 0x1000)
   let rootOid : SeLe4n.ObjId := ⟨500⟩
   let paddrAtBoundary : SeLe4n.PAddr := (SeLe4n.PAddr.ofNat (2^rpi5Width))  -- first address beyond the declared range
   let stRpi5 : SystemState :=
     { withPA.state with
       objects := withPA.state.objects.insert rootOid
-        (.vspaceRoot { asid := asidAC4, mappings := {} })
-      asidTable := withPA.state.asidTable.insert asidAC4 rootOid }
+        (.vspaceRoot { asid := boundaryAsid, mappings := {} })
+      asidPools := (AsidPoolTable.withPools [boundaryAsid.poolSlot]).bind boundaryAsid rootOid }
   let resultReject := SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState
-    asidAC4 vaddrAC4 paddrAtBoundary default stRpi5
+    boundaryAsid vaddrAC4 paddrAtBoundary default stRpi5
   match resultReject with
   | .error .addressOutOfBounds =>
     IO.println "positive check passed [AC4-A-01]: state-aware map rejects PA at 2^width on RPi5 (40-bit)"
@@ -3909,7 +3909,7 @@ private def runX2RuntimeInvariantTests : IO Unit := do
   -- so this uses the largest page-aligned PA below the declared bound.
   let paddrJustBelow : SeLe4n.PAddr := (SeLe4n.PAddr.ofNat (2^rpi5Width - 4096))
   let resultAccept := SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState
-    asidAC4 vaddrAC4 paddrJustBelow default stRpi5
+    boundaryAsid vaddrAC4 paddrJustBelow default stRpi5
   match resultAccept with
   | .ok _ =>
     IO.println "positive check passed [AC4-A-02]: state-aware map accepts the largest page-aligned PA below 2^width on RPi5"

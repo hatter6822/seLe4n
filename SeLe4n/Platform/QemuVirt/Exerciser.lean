@@ -48,6 +48,7 @@ instance qemuVirtExerciserPlatformBinding : PlatformBinding QemuVirtExerciserPla
       (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
     asidLabelsAgree := confinedAsidSlotRanges_labelsAgree
       (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
+    bootAsidPools := Exerciser.bootAsidPools
     witnessesOffBootVSpaceRoot := by decide }
 
 /-- The exerciser's labeling partitions at the shipped boundary with the

@@ -2108,6 +2108,41 @@ const fn cap_argument(
     }
 }
 
+/// **WS-SX SX53.2 part 4: `ASIDPool_Assign` of a carved VSpace root** to pool
+/// 0 through the root task's pool capability ([`ASID_POOL_CAP`]), the root
+/// named as extra capability 0 (`root`): a carved root holds no ASID, and
+/// seL4 refuses its map, table map and `TCB_SetSpace` until an assign gives it
+/// the pool's least free entry.  Measured, and a success with an empty reply:
+/// the free-entry scan is a loop with no closure, so the trip allocates
+/// nothing.
+#[cfg(feature = "hw_target")]
+const fn asid_pool_assign(name: &'static str, root: u64) -> RoundTrip {
+    RoundTrip {
+        returns: Some((0, [None; 4])),
+        ..cap_argument(name, ASID_POOL_ASSIGN, ASID_POOL_CAP, root, ROOT_IPC_BUFFER)
+    }
+}
+
+/// [`asid_pool_assign`] through [`EMPTY_ASID_POOL_CAP`], into the pool the
+/// boot took and bound nothing in: the first call writes the first entry the
+/// pool's array has ever held.  Each boot pool's array is built on its own
+/// (`AsidPoolTable.freshPool`), so that write is in place like every other
+/// assign's; an array shared between pools (a hoisted constant) would be
+/// copied here, and the reading would not be 0.
+#[cfg(feature = "hw_target")]
+const fn empty_asid_pool_assign(name: &'static str, root: u64) -> RoundTrip {
+    RoundTrip {
+        returns: Some((0, [None; 4])),
+        ..cap_argument(
+            name,
+            ASID_POOL_ASSIGN,
+            EMPTY_ASID_POOL_CAP,
+            root,
+            ROOT_IPC_BUFFER,
+        )
+    }
+}
+
 /// **The thread-space set** (seL4-MCS's `seL4_TCB_SetSpace`) on the thread
 /// capability `tcb`: `cspace_root_data` in MR0 and `vspace_root_data` (0) in
 /// MR1, and the fault endpoint, the CSpace root and the VSpace root named as
@@ -2354,10 +2389,17 @@ const IRQ_CONTROL_SLOT: u64 = 20;
 const SERVICE_REGISTRY_SLOT: u64 = 36;
 /// The root task's capability to ASID pool 0 (`Exerciser.asidPoolSlot`, WS-SX
 /// SX53.2 part 3): a retype window's slot past the empty slots the refusal and
-/// walk scenarios name, deleted ([`ASID_POOL_ASSIGN_SCENARIO`]) before the
-/// windows run.
+/// walk scenarios name, deleted ([`DELETE_ASID_POOL`]) after the lifecycle
+/// scenario assigns its carved roots and before the windows run.
 #[cfg(feature = "hw_target")]
 const ASID_POOL_SLOT: u64 = 53;
+/// The root task's capability to the pool its boot takes and binds nothing in
+/// (`Exerciser.emptyAsidPoolSlot`, to `Exerciser.emptyBootAsidPool`): a retype
+/// window's slot no earlier scenario names, deleted
+/// ([`DELETE_EMPTY_ASID_POOL`]) with [`ASID_POOL_SLOT`]'s before the windows
+/// run.
+#[cfg(feature = "hw_target")]
+const EMPTY_ASID_POOL_SLOT: u64 = 56;
 /// The rights the boot gives the interrupt-control capability (`write` alone,
 /// `Capability.irqControl`), as a mint's rights word.
 #[cfg(feature = "hw_target")]
@@ -2440,6 +2482,9 @@ const ENDPOINT_RIGHTS: u64 = 0xf;
 const VSPACE_CAP: u64 = cap_address(VSPACE_SLOT);
 #[cfg(feature = "hw_target")]
 const ASID_POOL_CAP: u64 = cap_address(ASID_POOL_SLOT);
+/// [`EMPTY_ASID_POOL_SLOT`]'s capability address.
+#[cfg(feature = "hw_target")]
+const EMPTY_ASID_POOL_CAP: u64 = cap_address(EMPTY_ASID_POOL_SLOT);
 #[cfg(feature = "hw_target")]
 const UNTYPED_CAP: u64 = cap_address(UNTYPED_SLOT);
 #[cfg(feature = "hw_target")]
@@ -17489,8 +17534,10 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         ),
         // WS-UC UC1: the two kinds no other scenario carves, each carved and
         // its only capability deleted, which retires it: a VSpace root (one
-        // page, its top-level table, under the least free ASID) and a child
-        // untyped of one page (seL4's `Untyped_Retype` to an untyped).
+        // page, its top-level table, unassigned: ASID 0, which the ASID table
+        // never binds, so its delete owes no ASID invalidation, WS-SX SX53.2
+        // part 4) and a child untyped of one page (seL4's `Untyped_Retype` to
+        // an untyped).
         retype(
             "untyped-retype-vspace-root",
             UNTYPED_CAP,
@@ -17499,6 +17546,23 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
         ),
         invocation(
             "vspace-root-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [FRAME_SLOT, 0, 0, 0],
+        ),
+        // WS-SX SX53.2 part 4: a second root carved and assigned into the
+        // pool the boot took and bound nothing in, then deleted, which
+        // releases its ASID again: each run's assign writes an entry of a
+        // pool array no assign had written before the first run.
+        retype(
+            "untyped-retype-empty-pool-root",
+            UNTYPED_CAP,
+            [VSPACE_ROOT_TYPE, CNODE_CAP, FRAME_SLOT],
+            ROOT_IPC_BUFFER,
+        ),
+        empty_asid_pool_assign("empty-pool-root-asid-pool-assign", FRAME_CAP),
+        invocation(
+            "empty-pool-root-delete",
             CSPACE_DELETE,
             CNODE_CAP,
             [FRAME_SLOT, 0, 0, 0],
@@ -17718,7 +17782,7 @@ fn carved_cnode_retire(which: &str) -> Option<bool> {
 /// measured; the last rewinds the boot untyped, so the steady-state run
 /// starts where the first did.
 #[cfg(feature = "hw_target")]
-static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
+static LIFECYCLE_SCENARIO: [RoundTrip; 92] = [
     // A child untyped carved, and an endpoint carved from it (its recorder a
     // carved untyped, not the boot one); its revoke, which deletes
     // that capability, the endpoint's last, so finalises and retires it; a
@@ -17845,6 +17909,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
         [VSPACE_ROOT_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
+    asid_pool_assign("space-root-asid-pool-assign", MOVE_CAP),
     set_space(
         "space-root-set-space",
         FRAME_CAP,
@@ -17966,6 +18031,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
         [VSPACE_ROOT_TYPE, CNODE_CAP, MOVE_SLOT],
         ROOT_IPC_BUFFER,
     ),
+    asid_pool_assign("thread-root-asid-pool-assign", MOVE_CAP),
     set_space(
         "thread-root-set-space",
         FRAME_CAP,
@@ -18203,6 +18269,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 89] = [
         [VSPACE_ROOT_TYPE, CNODE_CAP, FRAME_SLOT],
         ROOT_IPC_BUFFER,
     ),
+    asid_pool_assign("tabled-root-asid-pool-assign", FRAME_CAP),
     retype(
         "untyped-retype-tabled-root-table-1",
         UNTYPED_CAP,
@@ -18675,8 +18742,8 @@ const READ_ONLY_AUDIT_SLOT: u64 = 60;
 /// 0, refused in the state it was handed: with no extra capability
 /// (`TruncatedMessage`), and naming the root task's own address space, which
 /// already has an ASID (`InvalidCapability` of extra capability 1, seL4's
-/// `decodeARMMMUInvocation`).  The exerciser holds no unassigned root, so the
-/// successful assign is not measured here.
+/// `decodeARMMMUInvocation`).  The successful assign is measured on the
+/// lifecycle scenario's carved roots ([`asid_pool_assign`]).
 #[cfg(feature = "hw_target")]
 const ASID_POOL_ASSIGN_SCENARIO: [RoundTrip; 2] = [
     truncated(
@@ -18696,6 +18763,36 @@ const ASID_POOL_ASSIGN_SCENARIO: [RoundTrip; 2] = [
         )
     },
 ];
+/// **The pool capability's delete**, measured, after the lifecycle scenario
+/// (whose carved roots it assigns) and before the windows: it must succeed (an
+/// empty frame), so the slot the windows carve into is empty again; a pool
+/// capability retires nothing (`capabilityRetiresNothing`).  Like every
+/// measured round trip it runs twice: the first call deletes the capability,
+/// the second deletes the slot it left empty, which seL4 also answers with
+/// success.
+#[cfg(feature = "hw_target")]
+const DELETE_ASID_POOL: RoundTrip = RoundTrip {
+    returns: Some((0, [None; 4])),
+    ..invocation(
+        "delete-asid-pool-capability",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [ASID_POOL_SLOT, 0, 0, 0],
+    )
+};
+/// **The empty pool's capability delete**, measured, beside
+/// [`DELETE_ASID_POOL`] and for the same reason: the windows carve into its
+/// slot.
+#[cfg(feature = "hw_target")]
+const DELETE_EMPTY_ASID_POOL: RoundTrip = RoundTrip {
+    returns: Some((0, [None; 4])),
+    ..invocation(
+        "delete-empty-asid-pool-capability",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [EMPTY_ASID_POOL_SLOT, 0, 0, 0],
+    )
+};
 /// The boot audit capability minted read-only into [`READ_ONLY_AUDIT_SLOT`],
 /// unmeasured, while the root task's IPC buffer holds the mint's fifth word
 /// (after [`PARTNER_SETUP`]); deleted with the boot audit capability.
@@ -20374,34 +20471,15 @@ fn heap_allocations_per_syscall() -> Option<bool> {
     ) {
         return Some(false);
     }
-    // WS-SX SX53.2 part 3: the pool assign refused twice per run; then the
-    // pool capability deleted, so its slot is a retype window's again.
+    // WS-SX SX53.2 part 3: the pool assign refused twice per run.  The pool
+    // capability stays until the lifecycle scenario has assigned its carved
+    // roots (part 4), and is deleted before the windows run.
     for first in [true, false] {
         let which = if first { " (first call)" } else { "" };
         for step in ASID_POOL_ASSIGN_SCENARIO.iter() {
             if heap_allocations_round_trip(step, which) != Some(true) {
                 return Some(false);
             }
-        }
-    }
-    // The delete is measured and must succeed (an empty frame), so the slot
-    // the windows carve into is empty again; a pool capability retires
-    // nothing (`capabilityRetiresNothing`).  Like every measured round trip
-    // it runs twice: the first call deletes the capability, the second
-    // deletes the slot it left empty, which seL4 also answers with success.
-    let delete_asid_pool = RoundTrip {
-        returns: Some((0, [None; 4])),
-        ..invocation(
-            "delete-asid-pool-capability",
-            CSPACE_DELETE,
-            CNODE_CAP,
-            [ASID_POOL_SLOT, 0, 0, 0],
-        )
-    };
-    for first in [true, false] {
-        let which = if first { " (first call)" } else { "" };
-        if heap_allocations_round_trip(&delete_asid_pool, which) != Some(true) {
-            return Some(false);
         }
     }
     // The busy reply's final delete, run twice as the root task: the partner
@@ -20505,6 +20583,23 @@ fn heap_allocations_per_syscall() -> Option<bool> {
                     if let Some(saved) = masked.take() {
                         crate::interrupts::restore_interrupts(saved);
                     }
+                    return Some(false);
+                }
+            }
+        }
+        // WS-SX SX53.2 part 4: the lifecycle scenario's carved roots are
+        // assigned through the pool capability; once it has run, the
+        // capability is deleted so its slot is a retype window's again.
+        if scenario.as_ptr() == LIFECYCLE_SCENARIO.as_ptr() {
+            for first in [true, false] {
+                let which = if first { " (first call)" } else { "" };
+                if heap_allocations_round_trip(&DELETE_ASID_POOL, which) != Some(true) {
+                    return Some(false);
+                }
+            }
+            for first in [true, false] {
+                let which = if first { " (first call)" } else { "" };
+                if heap_allocations_round_trip(&DELETE_EMPTY_ASID_POOL, which) != Some(true) {
                     return Some(false);
                 }
             }

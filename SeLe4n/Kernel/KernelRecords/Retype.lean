@@ -18,8 +18,8 @@ id no object held, sets the authority capability's free index, scrubs the
 child's memory, inserts the child's capability and records the derivation
 edge.  Only the child's store adds an object: a carved thread is unlinked from
 every reply-waiter queue and carries no fault (`ReplyViews.consistent_of_added`),
-and a carved address space has an ASID the table does not hold and no
-translation (`teardownWellFormed_storeFreshRoot`).
+and a carved address space holds no ASID until an `ASIDPool_Assign` names it,
+and no translation (`teardownWellFormed_storeFreshRoot`).
 -/
 
 namespace SeLe4n.Kernel
@@ -70,34 +70,24 @@ theorem ReplyViews.consistent_of_added {V V' : ReplyViews}
     · exact hc.2.2.2 w vw (e ▸ hw)
     · rw [hi] at hw; cases hw; intro hs; cases hs
 
-/-- **A new address space stored at an id no object held, under an ASID the
-table does not hold and with no translation, keeps the state well formed.** -/
+/-- **A new unassigned address space stored at an id no object held, with no
+translation, keeps the state well formed.**  A carved root holds no ASID
+(`ASID.invalid`) until an `ASIDPool_Assign` names it, so the store leaves the
+ASID pools as they are (`storeObject_asidPools`); no assigned root shares its
+ASID, and the unassigned root holds no mapping epochs and no tables. -/
 theorem teardownWellFormed_storeFreshRoot {st st' : SystemState} {k : SeLe4n.ObjId}
     {r : VSpaceRoot} (hT : teardownWellFormed st) (hNone : st.objects[k]? = none)
-    (hValid : r.asid ≠ SeLe4n.ASID.invalid)
-    (hFresh : st.asidTable[r.asid]? = none)
+    (hUnassigned : r.asid = SeLe4n.ASID.invalid)
     (hEmpty : ∀ v : SeLe4n.VAddr, r.mappings[v]? = none)
+    (hEpochs : ∀ v : SeLe4n.VAddr, r.mappingEpochs[v]? = none)
+    (hTables : r.tables = [])
     (hWF : r.mappings.invExtK ∧ r.mappingEpochs.invExtK)
     (hS : storeObject k (.vspaceRoot r) st = .ok ((), st')) : teardownWellFormed st' := by
-  obtain ⟨hI, hAK, hB⟩ := hT
+  obtain ⟨hI, hB⟩ := hT
   have hEq : st'.objects[k]? = some (.vspaceRoot r) := storeObject_objects_eq st st' _ _ hI hS
   have hNe : ∀ oid, oid ≠ k → st'.objects[oid]? = st.objects[oid]? :=
     fun oid h => storeObject_objects_ne st st' k oid _ h hI hS
-  have hA : st'.asidTable = st.asidTable.insert r.asid k := by
-    unfold storeObject at hS; cases hS
-    have hk : storeKeepsAsid st k (.vspaceRoot r) = false := by simp [storeKeepsAsid, hNone]
-    simp only [hk, hNone, Bool.false_eq_true, ↓reduceIte]
-    exact asidTableBind_of_ne k hValid
-  have hLkSelf : st'.asidTable[r.asid]? = some k := by
-    rw [hA]; simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.get_after_insert_eq _ _ _ hAK.1
-  have hLkNe : ∀ a : SeLe4n.ASID, a ≠ r.asid → st'.asidTable[a]? = st.asidTable[a]? := fun a h => by
-    rw [hA]; simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => h (eq_of_beq hb).symm) hAK.1
-  have hOld : ∀ (oid : SeLe4n.ObjId) (q : VSpaceRoot), st.objects[oid]? = some (.vspaceRoot q) → q.asid ≠ r.asid :=
-    fun oid q hq he => by
-      have := hB.2.2.1.2.1 oid q hq (by rw [he]; exact hValid)
-      rw [he, hFresh] at this; cases this
+  have hA : st'.asidPools = st.asidPools := storeObject_asidPools hS
   have hBack : ∀ (oid : SeLe4n.ObjId) (q : VSpaceRoot), st'.objects[oid]? = some (.vspaceRoot q) →
       (oid = k ∧ q = r) ∨ (oid ≠ k ∧ st.objects[oid]? = some (.vspaceRoot q)) := fun oid q h => by
     by_cases hk : oid = k
@@ -109,47 +99,42 @@ theorem teardownWellFormed_storeFreshRoot {st st' : SystemState} {k : SeLe4n.Obj
     rcases hBack oid q h with ⟨-, rfl⟩ | ⟨-, h0⟩
     · rw [hEmpty v] at hm; cases hm
     · exact h0
-  refine ⟨storeObject_preserves_objects_invExt st st' _ _ hI hS,
-    by rw [hA]; exact RobinHood.RHTable.insert_preserves_invExtK _ _ _ hAK, ?_⟩
+  refine ⟨storeObject_preserves_objects_invExt st st' _ _ hI hS, ?_⟩
   unfold Architecture.vspaceInvariantBundle Architecture.vspaceAsidRootsUnique
-    Architecture.vspaceRootNonOverlap Architecture.asidTableConsistent
+    Architecture.vspaceRootNonOverlap Architecture.asidBindingsConsistent
     Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
     Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
     Architecture.vspaceMappingsWellFormed at hB ⊢
   obtain ⟨c1, -, ⟨c3a, c3b, c3c, c3d⟩, c4, c5, c6, c7, c8⟩ := hB
   refine ⟨?_, fun o q _ => VSpaceRoot.noVirtualOverlap_trivial q, ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-  · intro o1 o2 r1 r2 h1 h2 he
-    rcases hBack o1 r1 h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩ <;>
-      rcases hBack o2 r2 h2 with ⟨rfl, rfl⟩ | ⟨-, h2'⟩
-    · rfl
-    · exact absurd he.symm (hOld _ _ h2')
-    · exact absurd he (hOld _ _ h1')
-    · exact c1 o1 o2 r1 r2 h1' h2' he
+  · intro o1 o2 r1 r2 h1 h2 hv he
+    rcases hBack o1 r1 h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩
+    · exact absurd hUnassigned hv
+    rcases hBack o2 r2 h2 with ⟨rfl, rfl⟩ | ⟨-, h2'⟩
+    · exact absurd (he.trans hUnassigned) hv
+    · exact c1 o1 o2 r1 r2 h1' h2' hv he
   · intro a o hL
-    by_cases ha : a = r.asid
-    · subst ha; rw [hLkSelf] at hL; cases hL; exact ⟨r, hEq, rfl⟩
-    · rw [hLkNe a ha] at hL
-      obtain ⟨q, hq, hqa⟩ := c3a a o hL
-      have hok : o ≠ k := fun e => by rw [e, hNone] at hq; cases hq
-      exact ⟨q, (hNe o hok).trans hq, hqa⟩
+    rw [SystemState.asidLookup_congr hA] at hL
+    obtain ⟨q, hq, hqa⟩ := c3a a o hL
+    have hok : o ≠ k := fun e => by rw [e, hNone] at hq; cases hq
+    exact ⟨q, (hNe o hok).trans hq, hqa⟩
   · intro o q h hv
     rcases hBack o q h with ⟨rfl, rfl⟩ | ⟨-, h0⟩
-    · exact hLkSelf
-    · rw [hLkNe _ (hOld _ _ h0)]; exact c3b o q h0 hv
-  · exact storeObject_asidTable_invalid st st' k _ hAK c3c hS
+    · exact absurd hUnassigned hv
+    · rw [SystemState.asidLookup_congr hA]; exact c3b o q h0 hv
+  · exact SystemState.asidLookup_invalid _
   · intro o q h hv
     rcases hBack o q h with ⟨rfl, rfl⟩ | ⟨-, h0⟩
-    · exact absurd hv hValid
+    · exact ⟨hEpochs, hTables⟩
     · exact c3d o q h0 hv
   · intro o q v p pm h hm; exact c4 o q v p pm (hMapBack o q v _ h hm) hm
   · intro o q v p pm h hm; exact c5 o q v p pm (hMapBack o q v _ h hm) hm
-  · intro o1 o2 r1 r2 h1 h2 hne
-    rcases hBack o1 r1 h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩ <;>
-      rcases hBack o2 r2 h2 with ⟨rfl, rfl⟩ | ⟨-, h2'⟩
-    · exact absurd rfl hne
-    · exact fun he => hOld _ _ h2' he.symm
-    · exact hOld _ _ h1'
-    · exact c6 o1 o2 r1 r2 h1' h2' hne
+  · intro o1 o2 r1 r2 h1 h2 hv hne
+    rcases hBack o1 r1 h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩
+    · exact absurd hUnassigned hv
+    rcases hBack o2 r2 h2 with ⟨rfl, rfl⟩ | ⟨-, h2'⟩
+    · exact fun he => hv (he.trans hUnassigned)
+    · exact c6 o1 o2 r1 r2 h1' h2' hv hne
   · intro o q v p pm h hm; exact c7 o q v p pm (hMapBack o q v _ h hm) hm
   · intro o q h
     rcases hBack o q h with ⟨-, rfl⟩ | ⟨-, h0⟩
@@ -159,13 +144,14 @@ theorem teardownWellFormed_storeFreshRoot {st st' : SystemState} {k : SeLe4n.Obj
 namespace RecordsStage
 
 /-- **An object stored at an id no object held**: a thread unlinked and
-carrying no fault, an address space under a free ASID with no translation, or
+carrying no fault, an unassigned address space with no translation, or
 an object no record reads. -/
 theorem storeFresh {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     (hNone : st.objects[k]? = none)
     (hTcb : ∀ t, o = .tcb t → t.replyView = ReplyView.idle ∧ t.pendingFault = none)
-    (hRoot : ∀ r, o = .vspaceRoot r → r.asid ≠ SeLe4n.ASID.invalid ∧ st.asidTable[r.asid]? = none ∧
-      (∀ v : SeLe4n.VAddr, r.mappings[v]? = none) ∧ r.mappings.invExtK ∧ r.mappingEpochs.invExtK)
+    (hRoot : ∀ r, o = .vspaceRoot r → r.asid = SeLe4n.ASID.invalid ∧
+      (∀ v : SeLe4n.VAddr, r.mappings[v]? = none) ∧ (∀ v : SeLe4n.VAddr, r.mappingEpochs[v]? = none) ∧
+      r.tables = [] ∧ r.mappings.invExtK ∧ r.mappingEpochs.invExtK)
     (hS : storeObject k o st = .ok ((), st')) : RecordsStage st st' := by
   intro hK
   have hI := KernelRecords.objects_invExt hK
@@ -175,12 +161,12 @@ theorem storeFresh {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
   have hT' : teardownWellFormed st' := by
     by_cases hR : ∃ r, o = .vspaceRoot r
     · obtain ⟨r, rfl⟩ := hR
-      obtain ⟨hV, hA, hM, hW1, hW2⟩ := hRoot r rfl
-      exact teardownWellFormed_storeFreshRoot hK.1 hNone hV hA hM ⟨hW1, hW2⟩ hS
+      obtain ⟨hV, hM, hE, hTb, hW1, hW2⟩ := hRoot r rfl
+      exact teardownWellFormed_storeFreshRoot hK.1 hNone hV hM hE hTb ⟨hW1, hW2⟩ hS
     · have hNR : ∀ r, o ≠ .vspaceRoot r := fun r e => hR ⟨r, e⟩
       refine teardownWellFormed_of_roots_eq (storeObject_preserves_objects_invExt _ _ _ _ hI hS)
         ?_ (fun oid r => ?_) hK.1
-      · rw [storeObject_asidTable_non_vspaceRoot st st' k o hNR hS, hNone]
+      · exact storeObject_asidPools hS
       · by_cases hk : oid = k
         · subst hk
           rw [hEq, hNone]
@@ -222,7 +208,6 @@ theorem untypedRetypeObject {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     RecordsStage st st' := by
   intro hK
   have hInv := KernelRecords.objects_invExt hK
-  have hAdm := untypedRetypeObject_ok_admissible src dst childId req st st' h
   obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
     untypedRetypeObject_ok_decompose src dst childId req st st' hInv hIdFresh h
   have hFresh := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt
@@ -235,9 +220,7 @@ theorem untypedRetypeObject {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     cases h : st.objects[childId]? with
     | none => rfl
     | some _ => rw [h] at hFresh; simp at hFresh
-  have hAUt : stUt.asidTable = st.asidTable := by
-    rw [storeObject_asidTable_non_vspaceRoot st stUt untypedId _ (fun _ => by simp) hStUt, hUt]
-  have k1 := (RecordsFrame.storeObject hInv hStUt (by rw [hUt]; rfl) (fun _ => by simp)).preserves hK
+  have k1 := (RecordsFrame.storeObject hInv hStUt (by rw [hUt]; rfl)).preserves hK
   have k2 := storeFresh (hS := hStCh) hChildNone
     (fun t ht => by
       cases req <;> simp only [CarveRequest.object, KernelObject.tcb.injEq, reduceCtorEq] at ht
@@ -246,18 +229,13 @@ theorem untypedRetypeObject {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
       cases req <;> simp only [CarveRequest.object, KernelObject.vspaceRoot.injEq,
         reduceCtorEq] at hr
       subst hr
-      simp only [CarveRequest.admissible, Bool.and_eq_true, Option.isNone_iff_eq_none] at hAdm
-      refine ⟨fun h => by
-          simp only [untypedNextVSpaceRoot] at h
-          rw [h] at hAdm; exact absurd hAdm.1.1 (by decide),
-        by rw [hAUt]; exact hAdm.2, fun v => ?_, RobinHood.RHTable.empty_invExtK 16 (by omega),
-        RobinHood.RHTable.empty_invExtK 16 (by omega)⟩
-      simp only [RHTable_getElem?_eq_get?]
+      refine ⟨rfl, fun v => ?_, fun v => ?_, rfl, RobinHood.RHTable.empty_invExtK 16 (by omega),
+        RobinHood.RHTable.empty_invExtK 16 (by omega)⟩ <;>
+      simp only [untypedNextVSpaceRoot, RHTable_getElem?_eq_get?] <;>
       exact RobinHood.RHTable.getElem?_empty _ _ v) k1
-  have k3 := (RecordsFrame.storeObject (KernelRecords.objects_invExt k2) hStIdx (by rw [hOCh]; rfl)
-    (fun _ => by simp)).preserves k2
+  have k3 := (RecordsFrame.storeObject (KernelRecords.objects_invExt k2) hStIdx (by rw [hOCh]; rfl)).preserves k2
   have k4 := (RecordsFrame.of_objects_eq (KernelRecords.objects_invExt k3)
-    (CarveRequest.scrub_objects st1 ut _ req) (CarveRequest.scrub_asidTable st1 ut _ req)
+    (CarveRequest.scrub_objects st1 ut _ req) (CarveRequest.scrub_asidPools st1 ut _ req)
     (CarveRequest.scrub_physicalAddressWidth st1 ut (req.carveIndex ut (retypeFreeIndex st src utCap))
       req)).preserves k3
   have k5 := (RecordsFrame.cspaceInsertSlot (KernelRecords.objects_invExt k4) hIns).preserves k4

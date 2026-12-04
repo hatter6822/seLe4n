@@ -71,7 +71,7 @@ namespace RecordsStep
 theorem of_kept {st st' : SystemState}
     (hR : ∀ (k : SeLe4n.ObjId) (r : VSpaceRoot), st'.objects[k]? = some (.vspaceRoot r) ↔
       st.objects[k]? = some (.vspaceRoot r))
-    (hA : st'.asidTable = st.asidTable) (hI : st'.objects.invExt)
+    (hA : st'.asidPools = st.asidPools) (hI : st'.objects.invExt)
     (hK : tcbProjKept faultFields st' st)
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
       first | rfl | assumption) : RecordsStep st st' :=
@@ -82,7 +82,7 @@ theorem of_finaliseKept {st st' : SystemState} (F : FinaliseFrameAny st st')
     (hK : tcbProjKept faultFields st' st)
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
       first | rfl | assumption) : RecordsStep st st' :=
-  of_kept F.write.roots_iff F.asidTable F.invExt hK hW
+  of_kept F.write.roots_iff F.asidPools F.invExt hK hW
 
 /-- **The restore** retires the restored thread's fault record. -/
 theorem restoreToReadyStaging (st : SystemState) (t : SeLe4n.ThreadId)
@@ -125,15 +125,15 @@ theorem cutThreadReplyFrameOut (st : SystemState) (t : TCB) (hInv : st.objects.i
 
 end tcbProjKept
 
-theorem spliceOutMidQueueNode_asidTable (st : SystemState) (t : SeLe4n.ThreadId) :
-    (spliceOutMidQueueNode st t).asidTable = st.asidTable := by
+theorem spliceOutMidQueueNode_asidPools (st : SystemState) (t : SeLe4n.ThreadId) :
+    (spliceOutMidQueueNode st t).asidPools = st.asidPools := by
   unfold spliceOutMidQueueNode; split <;> rfl
 
-theorem removeFromBlockingEndpoint_asidTable (st : SystemState) (t : SeLe4n.ThreadId)
-    (e : SeLe4n.ObjId) : (removeFromBlockingEndpoint st t e).asidTable = st.asidTable := by
+theorem removeFromBlockingEndpoint_asidPools (st : SystemState) (t : SeLe4n.ThreadId)
+    (e : SeLe4n.ObjId) : (removeFromBlockingEndpoint st t e).asidPools = st.asidPools := by
   rcases removeFromBlockingEndpoint_cases st t e with hc | ⟨ep, hA, hE, hc⟩ <;> rw [hc]
-  · exact spliceOutMidQueueNode_asidTable st t
-  · exact (SystemState.rewriteObject_asidTable _ _ _ _).trans (spliceOutMidQueueNode_asidTable st t)
+  · exact spliceOutMidQueueNode_asidPools st t
+  · exact (SystemState.rewriteObject_asidPools _ _ _ _).trans (spliceOutMidQueueNode_asidPools st t)
 
 theorem removeFromBlockingEndpoint_width (st : SystemState) (t : SeLe4n.ThreadId)
     (e : SeLe4n.ObjId) :
@@ -182,7 +182,7 @@ theorem removeFromBlockingEndpoint (st : SystemState) (t : SeLe4n.ThreadId) (e :
       (removeFromBlockingEndpoint_nonEndpoint st t e
         (spliceOutMidQueueNode_preserves_objects_invExt st t hInv) k _ (fun _ h => by cases h)).trans
       (spliceOutMidQueueNode_nonTcb st t hInv k _ (fun _ h => by cases h)))
-    (removeFromBlockingEndpoint_asidTable st t e)
+    (removeFromBlockingEndpoint_asidPools st t e)
     (removeFromBlockingEndpoint_preserves_objects_invExt st t e hInv)
     (tcbProjKept.removeFromBlockingEndpoint st t e hInv)
     (removeFromBlockingEndpoint_width st t e)
@@ -219,7 +219,7 @@ theorem cancelIpcBlocking (st : SystemState) (t : SeLe4n.ThreadId) (tcb : TCB)
         Lifecycle.Suspend.restoreToReadyCancelled (SeLe4n.Kernel.removeFromNotificationWaitQueue st t) t := by
       unfold Lifecycle.Suspend.cancelIpcBlocking; rw [hB]
     have hI1 := removeFromNotificationWaitQueue_preserves_objects_invExt st t hInv
-    refine ⟨(rootViews_of_roots_iff F.any.write.roots_iff), F.asidTable, F.invExt, ?_,
+    refine ⟨(rootViews_of_roots_iff F.any.write.roots_iff), F.asidPools, F.invExt, ?_,
       by rw [F.rest]⟩
     rw [hEq]
     exact (FaultsStayParked.of_kept (tcbProjKept.removeFromNotificationWaitQueue st t hInv)).trans

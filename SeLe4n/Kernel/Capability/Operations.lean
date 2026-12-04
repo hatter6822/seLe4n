@@ -2138,9 +2138,9 @@ def cspaceRevoke (addr : CSpaceAddr) : Kernel Unit :=
   · exact hAcc
   · rw [spliceDeletedCdtNode, SystemState.cdtSplice_irqSignalLines]; exact hAcc
 
-@[simp] theorem detachRevokedSlots_asidTable (st : SystemState) (cnodeId : SeLe4n.ObjId)
+@[simp] theorem detachRevokedSlots_asidPools (st : SystemState) (cnodeId : SeLe4n.ObjId)
     (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget) :
-    (detachRevokedSlots st cnodeId cn sourceSlot target).asidTable = st.asidTable := by
+    (detachRevokedSlots st cnodeId cn sourceSlot target).asidPools = st.asidPools := by
   obtain ⟨_, h⟩ := detachRevokedSlots_shape st cnodeId cn sourceSlot target; rw [h.fields]
 
 /-- **The local revoke's success shape**: the source resolved, its CNode was
