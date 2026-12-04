@@ -646,4 +646,145 @@ theorem unmapLivePages_ok_frame (ec : Concurrency.CoreId) :
           exact ⟨hInv2, hW1.trans hW2, hS2.trans hS1⟩
       · exact unmapLivePages_ok_frame ec rest st st' hInv hStep
 
+/-- One page's unmap writes no ASID pool slot. -/
+theorem unmapPageState_asidPools (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (st : SystemState) : (unmapPageState ec asid vaddr st).asidPools = st.asidPools := by
+  unfold unmapPageState
+  split
+  · rfl
+  · split
+    · rfl
+    · dsimp only
+      split <;> rfl
+
+/-- The unmap pass writes no ASID pool slot. -/
+theorem unmapLivePagesState_asidPools (ec : Concurrency.CoreId) :
+    ∀ (ps : List MappedPage) (st : SystemState),
+      (unmapLivePagesState ec ps st).asidPools = st.asidPools
+  | [], _ => rfl
+  | p :: rest, st => by
+    unfold unmapLivePagesState
+    split
+    · exact (unmapLivePagesState_asidPools ec rest _).trans (unmapPageState_asidPools ..)
+    · exact unmapLivePagesState_asidPools ec rest st
+
+
+/-- The map writes no ASID pool slot. -/
+theorem vspaceMapPage_asidPools (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
+    (perms : PagePermissions) {st st' : SystemState}
+    (h : Architecture.vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
+    st'.asidPools = st.asidPools := by
+  unfold Architecture.vspaceMapPage at h
+  repeat' split at h
+  all_goals first
+    | exact absurd h (by simp)
+    | exact (storeObject_asidPools h).trans rfl
+
+/-- **The checked per-core map writes no ASID pool slot**: the map, the flush,
+the round, the drain and the fill. -/
+theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools
+    (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (paddr : SeLe4n.PAddr) (perms : PagePermissions) {st st' : SystemState}
+    (h : Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore ec
+      asid vaddr paddr perms st = .ok ((), st')) : st'.asidPools = st.asidPools := by
+  unfold Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore at h
+  split at h
+  · exact absurd h (by simp)
+  · next stRound hRound =>
+    rw [Except.ok.injEq, Prod.mk.injEq] at h
+    obtain ⟨-, hs⟩ := h
+    subst hs
+    have hR : stRound.asidPools = st.asidPools := by
+      unfold Architecture.vspaceMapPageCheckedWithShootdownFromState at hRound
+      simp only [] at hRound
+      split at hRound
+      · exact absurd hRound (by simp)
+      · next stFlush hFlush =>
+        have hF : stFlush.asidPools = st.asidPools := by
+          unfold Architecture.vspaceMapPageCheckedWithFlushFromState
+            Architecture.vspaceMapPageWithFlush at hFlush
+          split at hFlush
+          · exact absurd hFlush (by simp)
+          · split at hFlush
+            · exact absurd hFlush (by simp)
+            · split at hFlush
+              · exact absurd hFlush (by simp)
+              · split at hFlush
+                · exact absurd hFlush (by simp)
+                · next stMap hMap =>
+                  rw [Except.ok.injEq, Prod.mk.injEq] at hFlush
+                  obtain ⟨-, hs⟩ := hFlush
+                  rw [← hs]
+                  exact vspaceMapPage_asidPools asid vaddr paddr perms (st' := stMap) hMap
+        split at hRound
+        · unfold Architecture.withShootdownRound at hRound
+          rw [Except.ok.injEq, Prod.mk.injEq] at hRound
+          obtain ⟨-, hs⟩ := hRound
+          subst hs
+          exact hF
+        · rw [Except.ok.injEq, Prod.mk.injEq] at hRound
+          obtain ⟨-, hs⟩ := hRound
+          subst hs
+          exact hF
+    unfold Architecture.tlbFillOnCore
+    split
+    · exact hR
+    · rw [(Architecture.tlbInsertOnCore_eq_with _ _ _).choose_spec]; exact hR
+
+/-- The teardown writes no ASID pool slot, as it compiles. -/
+theorem unmapLivePages_ok_asidPools (ec : Concurrency.CoreId) (ps : List MappedPage) {st st' : SystemState}
+    (h : unmapLivePages ec ps st = .ok ((), st')) : st'.asidPools = st.asidPools := by
+  rw [unmapLivePages_eq_ok_state] at h
+  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
+  subst h
+  exact unmapLivePagesState_asidPools ec ps st
+
+/-- One page's unmap writes no ASID pool slot: the root's store, the flush, the
+round, the drain and the instruction-cache broadcast. -/
+theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools (ec : Concurrency.CoreId)
+    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) {st st' : SystemState}
+    (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
+      = .ok ((), st')) : st'.asidPools = st.asidPools := by
+  unfold Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast at h
+  cases hK : Architecture.vspaceUnmapPageWithShootdownPerCore ec asid vaddr st with
+  | error e =>
+    rw [(Architecture.withIcacheBroadcast_error_iff _ _ st e).mpr hK] at h
+    cases h
+  | ok pr =>
+    obtain ⟨u, stK⟩ := pr; cases u
+    obtain ⟨-, hA, -⟩ := Architecture.withIcacheBroadcast_frame hK h
+    rw [hA]
+    unfold Architecture.vspaceUnmapPageWithShootdownPerCore at hK
+    cases hS : Architecture.vspaceUnmapPageWithShootdown ec asid vaddr st with
+    | error e => rw [hS] at hK; cases hK
+    | ok pr2 =>
+      obtain ⟨u2, stS⟩ := pr2; cases u2
+      rw [hS] at hK
+      simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hK
+      subst hK
+      unfold Architecture.vspaceUnmapPageWithShootdown at hS
+      cases hF : Architecture.vspaceUnmapPageWithFlush asid vaddr st with
+      | error e => rw [hF] at hS; cases hS
+      | ok pr3 =>
+        obtain ⟨u3, stF⟩ := pr3; cases u3
+        rw [hF] at hS
+        simp only [Architecture.withShootdownRound_total, Except.ok.injEq, Prod.mk.injEq,
+          true_and] at hS
+        subst hS
+        unfold Architecture.vspaceUnmapPageWithFlush at hF
+        cases hU : Architecture.vspaceUnmapPage asid vaddr st with
+        | error e => rw [hU] at hF; cases hF
+        | ok pr4 =>
+          obtain ⟨u4, stU⟩ := pr4; cases u4
+          rw [hU] at hF
+          simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hF
+          subst hF
+          have hUA : stU.asidPools = st.asidPools := by
+            unfold Architecture.vspaceUnmapPage at hU
+            repeat' split at hU
+            all_goals first
+              | exact absurd hU (by simp)
+              | exact (storeObject_asidPools hU).trans rfl
+          exact hUA
+
 end SeLe4n.Kernel

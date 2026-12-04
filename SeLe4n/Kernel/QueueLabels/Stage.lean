@@ -197,14 +197,47 @@ theorem trans {a b c : SystemState} (h₁ : EndpointQueueLabelsGrowAt w e a b)
 
 end EndpointQueueLabelsGrowAt
 
+/-- **A step that binds no ASID its pre-state did not bind** (seL4's ASID
+table written only by `ASIDPool_Assign` and cleared by `deleteASID`): every
+binding after it was a binding before it.  Every step but the assign is one;
+the label-free half of `asidBindingsLabelled`'s preservation. -/
+def AsidBindingsSub (st st' : SystemState) : Prop :=
+  ∀ (a : SeLe4n.ASID) (oid : SeLe4n.ObjId), st'.asidLookup a = some oid → st.asidLookup a = some oid
+
+namespace AsidBindingsSub
+
+theorem refl (st : SystemState) : AsidBindingsSub st st := fun _ _ h => h
+
+theorem trans {a b c : SystemState} (h₁ : AsidBindingsSub a b) (h₂ : AsidBindingsSub b c) :
+    AsidBindingsSub a c := fun x o h => h₁ x o (h₂ x o h)
+
+/-- A step that keeps the pool table binds nothing new. -/
+theorem of_eq {st st' : SystemState} (h : st'.asidPools = st.asidPools) : AsidBindingsSub st st' :=
+  fun a o hB => by rw [← SystemState.asidLookup_congr h]; exact hB
+
+/-- A step that binds nothing new keeps the bindings labelled. -/
+theorem labelled {st st' : SystemState} (h : AsidBindingsSub st st') (ctx : LabelingContext) :
+    asidBindingsLabelled ctx st → asidBindingsLabelled ctx st' :=
+  fun hL => hL.of_bindings_sub h
+
+end AsidBindingsSub
+
+/-- A step's `AsidBindingsSub` from its keeping the pool table
+(`asid_pools_kept`: a simp lemma, a store's `storeObject_asidPools`, a
+hypothesis, or `rfl`). -/
+syntax "asid_bindings_kept" : tactic
+macro_rules | `(tactic| asid_bindings_kept) => `(tactic| exact AsidBindingsSub.of_eq (by asid_pools_kept))
+
 /-- **A step that carries the queue labels**: the endpoint waiters' labels, the
-notifications' (`notificationLabelsAgree`) and the endpoint queues' links'
-(`endpointQueueLabelsAgree`).  The unit a kernel entry chains. -/
+notifications' (`notificationLabelsAgree`), the endpoint queues' links'
+(`endpointQueueLabelsAgree`) and the ASID bindings' (`asidBindingsLabelled`,
+WS-SX SX53.2 part 5: a binding's pool label is its root's).  The unit a kernel
+entry chains. -/
 def QueueLabelsStage (ctx : LabelingContext) (st st' : SystemState) : Prop :=
   endpointWaitersLabelsEqual ctx st ∧ notificationLabelsAgree ctx st ∧
-      endpointQueueLabelsAgree ctx st →
+      endpointQueueLabelsAgree ctx st ∧ asidBindingsLabelled ctx st →
     endpointWaitersLabelsEqual ctx st' ∧ notificationLabelsAgree ctx st' ∧
-      endpointQueueLabelsAgree ctx st'
+      endpointQueueLabelsAgree ctx st' ∧ asidBindingsLabelled ctx st'
 
 /-- A pre-state waiter read through `getTcb?` is one through `lookupTcb`, the
 reserved identifiers aside. -/
@@ -420,22 +453,23 @@ theorem refl (st : SystemState) : QueueLabelsStage ctx st st := id
 theorem trans {a b c : SystemState} (h₁ : QueueLabelsStage ctx a b) (h₂ : QueueLabelsStage ctx b c) :
     QueueLabelsStage ctx a c := h₂ ∘ h₁
 
-/-- The three parts, each carried. -/
+/-- The four parts, each carried. -/
 theorem of_parts {st st' : SystemState}
     (hE : endpointWaitersLabelsEqual ctx st → endpointWaitersLabelsEqual ctx st')
     (hN : notificationLabelsAgree ctx st → notificationLabelsAgree ctx st')
-    (hQ : endpointQueueLabelsAgree ctx st → endpointQueueLabelsAgree ctx st') :
+    (hQ : endpointQueueLabelsAgree ctx st → endpointQueueLabelsAgree ctx st')
+    (hA : asidBindingsLabelled ctx st → asidBindingsLabelled ctx st') :
     QueueLabelsStage ctx st st' :=
-  fun h => ⟨hE h.1, hN h.2.1, hQ h.2.2⟩
+  fun h => ⟨hE h.1, hN h.2.1, hQ h.2.2.1, hA h.2.2.2⟩
 
-theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects) :
-    QueueLabelsStage ctx st st' :=
+theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects)
+    (hA : st'.asidPools = st.asidPools := by asid_pools_kept) : QueueLabelsStage ctx st st' :=
   of_parts (EndpointWaitersShrink.of_objects_eq h).waiters (NtfnLabelsKept.of_objects_eq h ctx)
-    (EndpointQueueLabelsKept.of_objects_eq h ctx)
+    (EndpointQueueLabelsKept.of_objects_eq h ctx) ((AsidBindingsSub.of_eq hA).labelled ctx)
 
 theorem of_frame {st st' : SystemState} (F : RecordsFrame st st') : QueueLabelsStage ctx st st' :=
   of_parts (EndpointWaitersShrink.of_frame F).waiters (NtfnLabelsKept.of_frame F ctx)
-    (EndpointQueueLabelsKept.of_frame F ctx)
+    (EndpointQueueLabelsKept.of_frame F ctx) ((AsidBindingsSub.of_eq F.asid).labelled ctx)
 
 end QueueLabelsStage
 
@@ -451,6 +485,7 @@ structure QueueLabelsFrame (st st' : SystemState) : Prop where
   ntfn : NtfnLabelsKept st st'
   endpointQueue : EndpointQueueLabelsKept st st'
   invExt : st'.objects.invExt
+  asid : AsidBindingsSub st st'
 
 /-- **A step that blocks at most `w` on the endpoint `e`**, keeping coherence,
 with the store's invariant. -/
@@ -459,6 +494,7 @@ structure QueueLabelsGrowFrame (w : SeLe4n.ThreadId) (e : SeLe4n.ObjId) (st st' 
   ntfn : NtfnLabelsKept st st'
   endpointQueue : EndpointQueueLabelsGrowAt w e st st'
   invExt : st'.objects.invExt
+  asid : AsidBindingsSub st st'
 
 /-- **A step that adds at most `w` to the notification `n`** (a wait, a bind)
 and introduces no endpoint waiter, with the store's invariant. -/
@@ -468,27 +504,28 @@ structure QueueLabelsNtfnGrowFrame (w : SeLe4n.ThreadId) (n : SeLe4n.ObjId) (st 
   ntfn : NtfnLabelsGrowAt w n st st'
   endpointQueue : EndpointQueueLabelsKept st st'
   invExt : st'.objects.invExt
+  asid : AsidBindingsSub st st'
 
 namespace QueueLabelsFrame
 
 theorem refl {st : SystemState} (h : st.objects.invExt) : QueueLabelsFrame st st :=
-  ⟨.refl _, .refl _, .refl _, h⟩
+  ⟨.refl _, .refl _, .refl _, h, .refl _⟩
 
 theorem trans {a b c : SystemState} (F : QueueLabelsFrame a b) (G : QueueLabelsFrame b c) :
     QueueLabelsFrame a c :=
   ⟨F.shrink.trans G.shrink, NtfnLabelsKept.trans F.ntfn G.ntfn, F.endpointQueue.trans G.endpointQueue,
-    G.invExt⟩
+    G.invExt, F.asid.trans G.asid⟩
 
 theorem andThen {a b c : SystemState} (F : QueueLabelsFrame a b)
     (G : b.objects.invExt → QueueLabelsFrame b c) : QueueLabelsFrame a c := F.trans (G F.invExt)
 
 theorem of_frame {st st' : SystemState} (F : RecordsFrame st st') : QueueLabelsFrame st st' :=
-  ⟨.of_frame F, .of_frame F, .of_frame F, F.invExt⟩
+  ⟨.of_frame F, .of_frame F, .of_frame F, F.invExt, .of_eq F.asid⟩
 
 /-- A core frame, with its queue labels proved. -/
 theorem of_coreFrame {st st' : SystemState} (F : RecordsCoreFrame st st')
     (hN : NtfnLabelsKept st st') (hQ : EndpointQueueLabelsKept st st') : QueueLabelsFrame st st' :=
-  ⟨.of_coreFrame F, hN, hQ, F.invExt⟩
+  ⟨.of_coreFrame F, hN, hQ, F.invExt, .of_eq F.asid⟩
 
 /-- An endpoint-queue write, with its link labels proved. -/
 theorem of_endpointFrame {st st' : SystemState} (F : RecordsEndpointFrame st st')
@@ -500,20 +537,22 @@ theorem of_eq {st st' : SystemState} (hInv : st.objects.invExt) (h : st' = st) :
 
 theorem growAt {st st' : SystemState} (F : QueueLabelsFrame st st') (w : SeLe4n.ThreadId)
     (e : SeLe4n.ObjId) : QueueLabelsGrowFrame w e st st' :=
-  ⟨F.shrink.growAt w e, F.ntfn, F.endpointQueue.growAt w e, F.invExt⟩
+  ⟨F.shrink.growAt w e, F.ntfn, F.endpointQueue.growAt w e, F.invExt, F.asid⟩
 
 theorem ntfnGrowAt {st st' : SystemState} (F : QueueLabelsFrame st st') (w : SeLe4n.ThreadId)
     (n : SeLe4n.ObjId) : QueueLabelsNtfnGrowFrame w n st st' :=
-  ⟨F.shrink, NtfnLabelsKept.growAt F.ntfn w n, F.endpointQueue, F.invExt⟩
+  ⟨F.shrink, NtfnLabelsKept.growAt F.ntfn w n, F.endpointQueue, F.invExt, F.asid⟩
 
 /-- A frame followed by a growth is a growth. -/
 theorem thenGrow {a b c : SystemState} {w : SeLe4n.ThreadId} {e : SeLe4n.ObjId}
     (F : QueueLabelsFrame a b) (G : QueueLabelsGrowFrame w e b c) : QueueLabelsGrowFrame w e a c :=
   ⟨EndpointWaitersGrowAt.shrink_trans F.shrink G.grow, NtfnLabelsKept.trans F.ntfn G.ntfn,
-    EndpointQueueLabelsGrowAt.kept_trans F.endpointQueue G.endpointQueue, G.invExt⟩
+    EndpointQueueLabelsGrowAt.kept_trans F.endpointQueue G.endpointQueue, G.invExt,
+    F.asid.trans G.asid⟩
 
 theorem stage {ctx : LabelingContext} {st st' : SystemState} (F : QueueLabelsFrame st st') :
-    QueueLabelsStage ctx st st' := .of_parts F.shrink.waiters (F.ntfn ctx) (F.endpointQueue ctx)
+    QueueLabelsStage ctx st st' :=
+  .of_parts F.shrink.waiters (F.ntfn ctx) (F.endpointQueue ctx) (F.asid.labelled ctx)
 
 /-- The endpoint waiters' half alone, for a consumer that reads no notification. -/
 theorem waiters {ctx : LabelingContext} {st st' : SystemState} (F : QueueLabelsFrame st st') :
@@ -531,7 +570,7 @@ variable {w : SeLe4n.ThreadId} {e : SeLe4n.ObjId}
 theorem thenFrame {a b c : SystemState} (G : QueueLabelsGrowFrame w e a b) (F : QueueLabelsFrame b c) :
     QueueLabelsGrowFrame w e a c :=
   ⟨G.grow.trans_shrink F.shrink, NtfnLabelsKept.trans G.ntfn F.ntfn,
-    G.endpointQueue.trans_kept F.endpointQueue, F.invExt⟩
+    G.endpointQueue.trans_kept F.endpointQueue, F.invExt, G.asid.trans F.asid⟩
 
 theorem andThen {a b c : SystemState} (G : QueueLabelsGrowFrame w e a b)
     (F : b.objects.invExt → QueueLabelsFrame b c) : QueueLabelsGrowFrame w e a c := G.thenFrame (F G.invExt)
@@ -540,14 +579,14 @@ theorem andThen {a b c : SystemState} (G : QueueLabelsGrowFrame w e a b)
 theorem trans {a b c : SystemState} (G : QueueLabelsGrowFrame w e a b) (G' : QueueLabelsGrowFrame w e b c) :
     QueueLabelsGrowFrame w e a c :=
   ⟨G.grow.trans G'.grow, NtfnLabelsKept.trans G.ntfn G'.ntfn, G.endpointQueue.trans G'.endpointQueue,
-    G'.invExt⟩
+    G'.invExt, G.asid.trans G'.asid⟩
 
 theorem refl {st : SystemState} (h : st.objects.invExt) : QueueLabelsGrowFrame w e st st :=
   (QueueLabelsFrame.refl h).growAt w e
 
 theorem stage {ctx : LabelingContext} {st st' : SystemState} (G : QueueLabelsGrowFrame w e st st')
     (hL : ctx.threadLabelOf w = ctx.endpointLabelOf e) : QueueLabelsStage ctx st st' :=
-  .of_parts (G.grow.waiters hL) (G.ntfn ctx) (G.endpointQueue ctx hL)
+  .of_parts (G.grow.waiters hL) (G.ntfn ctx) (G.endpointQueue ctx hL) (G.asid.labelled ctx)
 
 /-- The endpoint waiters' half alone. -/
 theorem waiters {ctx : LabelingContext} {st st' : SystemState} (G : QueueLabelsGrowFrame w e st st')
@@ -563,7 +602,7 @@ variable {w : SeLe4n.ThreadId} {n : SeLe4n.ObjId}
 theorem thenFrame {a b c : SystemState} (G : QueueLabelsNtfnGrowFrame w n a b) (F : QueueLabelsFrame b c) :
     QueueLabelsNtfnGrowFrame w n a c :=
   ⟨G.shrink.trans F.shrink, NtfnLabelsGrowAt.trans_kept G.ntfn F.ntfn,
-    G.endpointQueue.trans F.endpointQueue, F.invExt⟩
+    G.endpointQueue.trans F.endpointQueue, F.invExt, G.asid.trans F.asid⟩
 
 theorem andThen {a b c : SystemState} (G : QueueLabelsNtfnGrowFrame w n a b)
     (F : b.objects.invExt → QueueLabelsFrame b c) : QueueLabelsNtfnGrowFrame w n a c :=
@@ -575,7 +614,7 @@ theorem refl {st : SystemState} (h : st.objects.invExt) : QueueLabelsNtfnGrowFra
 /-- **A growth whose member the gate admitted carries the queue labels.** -/
 theorem stage {ctx : LabelingContext} {st st' : SystemState} (G : QueueLabelsNtfnGrowFrame w n st st')
     (hG : notificationFlowGate ctx n w = true) : QueueLabelsStage ctx st st' :=
-  .of_parts G.shrink.waiters (G.ntfn ctx hG) (G.endpointQueue ctx)
+  .of_parts G.shrink.waiters (G.ntfn ctx hG) (G.endpointQueue ctx) (G.asid.labelled ctx)
 
 end QueueLabelsNtfnGrowFrame
 
@@ -588,27 +627,29 @@ structure QueueLabelsGatedFrame (ctx : LabelingContext) (st st' : SystemState) :
   ntfn : notificationLabelsAgree ctx st → notificationLabelsAgree ctx st'
   endpointQueue : EndpointQueueLabelsKept st st'
   invExt : st'.objects.invExt
+  asid : asidBindingsLabelled ctx st → asidBindingsLabelled ctx st'
 
 namespace QueueLabelsGatedFrame
 
 variable {ctx : LabelingContext}
 
 theorem of_frame {st st' : SystemState} (F : QueueLabelsFrame st st') : QueueLabelsGatedFrame ctx st st' :=
-  ⟨F.shrink, F.ntfn ctx, F.endpointQueue, F.invExt⟩
+  ⟨F.shrink, F.ntfn ctx, F.endpointQueue, F.invExt, F.asid.labelled ctx⟩
 
 theorem refl {st : SystemState} (h : st.objects.invExt) : QueueLabelsGatedFrame ctx st st :=
   of_frame (.refl h)
 
 theorem trans {a b c : SystemState} (F : QueueLabelsGatedFrame ctx a b) (G : QueueLabelsGatedFrame ctx b c) :
     QueueLabelsGatedFrame ctx a c :=
-  ⟨F.shrink.trans G.shrink, G.ntfn ∘ F.ntfn, F.endpointQueue.trans G.endpointQueue, G.invExt⟩
+  ⟨F.shrink.trans G.shrink, G.ntfn ∘ F.ntfn, F.endpointQueue.trans G.endpointQueue, G.invExt,
+    G.asid ∘ F.asid⟩
 
 theorem andThen {a b c : SystemState} (F : QueueLabelsGatedFrame ctx a b)
     (G : b.objects.invExt → QueueLabelsFrame b c) : QueueLabelsGatedFrame ctx a c :=
   F.trans (of_frame (G F.invExt))
 
 theorem stage {st st' : SystemState} (F : QueueLabelsGatedFrame ctx st st') : QueueLabelsStage ctx st st' :=
-  .of_parts F.shrink.waiters F.ntfn (F.endpointQueue ctx)
+  .of_parts F.shrink.waiters F.ntfn (F.endpointQueue ctx) F.asid
 
 end QueueLabelsGatedFrame
 
@@ -616,7 +657,7 @@ end QueueLabelsGatedFrame
 theorem QueueLabelsNtfnGrowFrame.gated {ctx : LabelingContext} {w : SeLe4n.ThreadId} {n : SeLe4n.ObjId}
     {st st' : SystemState} (G : QueueLabelsNtfnGrowFrame w n st st')
     (hG : notificationFlowGate ctx n w = true) : QueueLabelsGatedFrame ctx st st' :=
-  ⟨G.shrink, G.ntfn ctx hG, G.endpointQueue, G.invExt⟩
+  ⟨G.shrink, G.ntfn ctx hG, G.endpointQueue, G.invExt, G.asid.labelled ctx⟩
 
 /-! ### One thread's write -/
 
@@ -890,7 +931,7 @@ theorem storeObject_tcb {st st' : SystemState} {t : SeLe4n.ThreadId} {x y : TCB}
     QueueLabelsFrame st st' :=
   ⟨.storeObject_tcb hInv hOld h hS, NtfnLabelsKept.storeObject_tcb hInv hOld h hN,
     EndpointQueueLabelsKept.storeObject_tcb hInv hOld h hQ,
-    storeObject_preserves_objects_invExt st st' _ _ hInv h⟩
+    storeObject_preserves_objects_invExt st st' _ _ hInv h, by asid_bindings_kept⟩
 
 /-- **The checked TCB write**, keeping the thread's waits. -/
 theorem modifyTcb {st st' : SystemState} {t : SeLe4n.ThreadId} {f : TCB → TCB}
@@ -926,7 +967,7 @@ theorem updateTcb (st : SystemState) (t : SeLe4n.ThreadId) {f : TCB → TCB}
     QueueLabelsFrame st (st.updateTcb t f) :=
   ⟨updateTcb_shrink st t hInv hS, NtfnLabelsKept.updateTcb st t hInv hN,
     EndpointQueueLabelsKept.updateTcb st t hInv hQ,
-    SystemState.updateTcb_preserves_objects_invExt st t f hInv⟩
+    SystemState.updateTcb_preserves_objects_invExt st t f hInv, by asid_bindings_kept⟩
 
 /-- An IPC-state and message store of a state waiting on no endpoint. -/
 theorem storeTcbIpcStateAndMessage {st st' : SystemState} {t : SeLe4n.ThreadId}
@@ -964,7 +1005,7 @@ theorem mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) {g : TCB → TCB}
     QueueLabelsFrame st (st.mapTcbInPlace t g) := by
   refine ⟨fun u tcb' e hU hW => ?_, NtfnLabelsKept.mapTcbInPlace st t hN,
     EndpointQueueLabelsKept.mapTcbInPlace st t hQ,
-    SystemState.mapTcbInPlace_objects_invExt _ _ _ hInv⟩
+    SystemState.mapTcbInPlace_objects_invExt _ _ _ hInv, by asid_bindings_kept⟩
   by_cases hk : t.toObjId = u.toObjId
   · have hu : u = t := (SeLe4n.ThreadId.toObjId_injective _ _ hk).symm
     subst hu
@@ -1034,7 +1075,7 @@ theorem QueueLabelsGrowFrame.storeTcbIpcStateAndMessage {st st' : SystemState} {
   have hO := lookupTcb_some_objects st t tcb hL
   refine ⟨?_, NtfnLabelsKept.storeObject_tcb hInv hO hSt (hN tcb hO),
     (EndpointQueueLabelsKept.storeObject_tcb hInv hO hSt (by tcb_endpoint_links_kept)).growAt _ _,
-    storeObject_preserves_objects_invExt st st' _ _ hInv hSt⟩
+    storeObject_preserves_objects_invExt st st' _ _ hInv hSt, by asid_bindings_kept⟩
   refine EndpointWaitersGrowAt.of_slot (fun k hk => storeObject_objects_ne st st' _ k _ hk hInv hSt) fun y hy e hW => ?_
   rw [storeObject_objects_eq st st' _ _ hInv hSt] at hy
   cases hy

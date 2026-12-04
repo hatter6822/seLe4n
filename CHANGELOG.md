@@ -1,3 +1,26 @@
+## v0.37.109 — ASID pools, part 5: the bindings' labels at every entry, the bindings in the projection (WS-SX SX53.2)
+
+The fifth of SX53.2's eight parts. It adds an invariant conjunct and a view
+component and turns on no transition.
+
+- **The labels-agree invariant at every kernel entry.** `asidBindingsLabelled`
+  (a binding's pool label is its root's) is `QueueLabelsStage`'s fourth
+  conjunct, beside the endpoint waiters', the notifications' and the endpoint
+  queues' labels. Each of the four step frames (`QueueLabelsFrame`,
+  `QueueLabelsGrowFrame`, `QueueLabelsNtfnGrowFrame`) carries
+  `AsidBindingsSub` (every binding after the step was one before it), which
+  keeps the invariant with no labelling context; the gated frame
+  (`QueueLabelsGatedFrame`) carries the invariant's preservation under its
+  labelling. The checked assign is the one step that binds: its stage runs
+  through its label gate (`QueueLabelsGatedFrame.asidPoolAssignChecked`,
+  `asidPoolAssignLabelGate_preserves_asidBindingsLabelled`), and the unchecked
+  capability table's frame theorem no longer covers it. The final retire
+  clears at most the erased root's entry (`retireFinalObject_asidLookup_sub`).
+  The steps that write no pool slot say so: the map and unmap paths, the
+  teardown, the taint pass, the clock, the refusal record
+  (`*_asidPools`, `vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools`,
+  `unmapLivePages_ok_asidPools`, `checkedArmTaint_asidPools`).
+
 ## v0.37.108 — ASID pools, part 4: the carved root is unassigned (WS-SX SX53.2)
 
 The fourth of SX53.2's eight parts. The plan row now lists eight parts: the

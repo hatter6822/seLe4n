@@ -100,6 +100,11 @@ def tickClockedState (st : SystemState) (c : CoreId) : SystemState :=
     (tickClockedState st c).objects = st.objects := by
   unfold tickClockedState; split <;> rfl
 
+/-- The clock advance writes no ASID pool slot. -/
+@[simp] theorem tickClockedState_asidPools (st : SystemState) (c : CoreId) :
+    (tickClockedState st c).asidPools = st.asidPools := by
+  unfold tickClockedState; split <;> rfl
+
 /-- **WS-SM SM5.I**: the clock advance never touches the scheduler state. -/
 @[simp] theorem tickClockedState_scheduler (st : SystemState) (c : CoreId) :
     (tickClockedState st c).scheduler = st.scheduler := by

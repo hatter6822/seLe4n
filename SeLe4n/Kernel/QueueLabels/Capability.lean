@@ -237,7 +237,7 @@ theorem QueueLabelsNtfnGrowFrame.bindNotification {st st' : SystemState} {nid : 
   ⟨.of_coreFrame (RecordsCoreFrame.bindNotification hInv h),
     fun _ hG H => notificationLabelsAgree.bindNotification hInv hG h H,
     EndpointQueueLabelsKept.bindNotification hInv h,
-    (RecordsCoreFrame.bindNotification hInv h).invExt⟩
+    (RecordsCoreFrame.bindNotification hInv h).invExt, .of_eq (RecordsCoreFrame.bindNotification hInv h).asid⟩
 
 /-- A bind arm that succeeds runs its bind on the state it was handed. -/
 theorem tcbBindNotificationArm_ok_bind {bind : SeLe4n.ObjId → SeLe4n.ThreadId → Kernel Unit}
@@ -271,21 +271,41 @@ theorem QueueLabelsGatedFrame.tcbBindNotificationArmChecked {ctx : LabelingConte
     exact (QueueLabelsNtfnGrowFrame.bindNotification hInv hb).gated hG
   · cases hb
 
+/-- WS-SX SX53.2 part 5: **the checked assign keeps the labels under the
+labelling its gate checks**: it stores one VSpace root over a root, and binds
+that root's new ASID in the pool its gate read labelled as the root
+(`asidPoolAssignLabelGate_preserves_asidBindingsLabelled`). -/
+theorem QueueLabelsGatedFrame.asidPoolAssignChecked {ctx : LabelingContext} {xc : Nat}
+    {tid : SeLe4n.ThreadId} {slot : Nat} {k : Kernel Unit} {st st' : SystemState}
+    (hInv : st.objects.invExt)
+    (hK : k st = asidPoolAssignFromCap tid slot (callerExtraCapAddr? st tid xc 0) st)
+    (h : asidPoolAssignLabelGate ctx xc tid slot k st = .ok ((), st')) :
+    QueueLabelsGatedFrame ctx st st' := by
+  have hk := asidPoolAssignLabelGate_ok h
+  rw [hK] at hk
+  obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hk
+  obtain ⟨hW, hI⟩ := Architecture.asidPoolAssign_vspaceRootOnlyWrite hInv hA
+  exact ⟨.of_vspaceRootOnlyWrite hW, NtfnLabelsKept.of_vspaceRootOnlyWrite hW ctx,
+    .of_vspaceRootOnlyWrite hW, hI, fun hL => asidPoolAssignLabelGate_preserves_asidBindingsLabelled hK hL h⟩
+
 namespace QueueLabelsFrame
 
 theorem of_tcb_back {st st' : SystemState}
     (h : ∀ (k : SeLe4n.ObjId) (t : TCB), st'.objects[k]? = some (.tcb t) →
       st.objects[k]? = some (.tcb t)) (hN : NtfnLabelsKept st st')
-    (hQ : EndpointQueueLabelsKept st st') (hI : st'.objects.invExt) : QueueLabelsFrame st st' :=
-  ⟨.of_tcb_back h, hN, hQ, hI⟩
+    (hQ : EndpointQueueLabelsKept st st') (hI : st'.objects.invExt)
+    (hA : AsidBindingsSub st st' := by asid_bindings_kept) : QueueLabelsFrame st st' :=
+  ⟨.of_tcb_back h, hN, hQ, hI, hA⟩
 
 theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
-    (hI : st'.objects.invExt) : QueueLabelsFrame st st' :=
-  ⟨.of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, hI⟩
+    (hI : st'.objects.invExt) (hA : st'.asidPools = st.asidPools := by asid_pools_kept) :
+    QueueLabelsFrame st st' :=
+  ⟨.of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, hI, .of_eq hA⟩
 
 theorem of_objects_eq {st st' : SystemState} (hInv : st.objects.invExt)
-    (h : st'.objects = st.objects) : QueueLabelsFrame st st' :=
-  ⟨.of_objects_eq h, .of_objects_eq h, .of_objects_eq h, h ▸ hInv⟩
+    (h : st'.objects = st.objects) (hA : st'.asidPools = st.asidPools := by asid_pools_kept) :
+    QueueLabelsFrame st st' :=
+  ⟨.of_objects_eq h, .of_objects_eq h, .of_objects_eq h, h ▸ hInv, .of_eq hA⟩
 
 /-- **A store of an object that waits on no endpoint**: no thread, or a thread
 blocked on none. -/
@@ -297,7 +317,7 @@ theorem storeObject_noWait {st st' : SystemState} {k : SeLe4n.ObjId} {o : Kernel
     QueueLabelsFrame st st' := by
   refine ⟨fun u t' e hT hW => ?_, NtfnLabelsKept.storeObject hInv h hNo,
     EndpointQueueLabelsKept.storeObject hInv h fun ctx _ => hQo ctx,
-    storeObject_preserves_objects_invExt _ _ _ _ hInv h⟩
+    storeObject_preserves_objects_invExt _ _ _ _ hInv h, by asid_bindings_kept⟩
   have hO' := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
   by_cases hk : u.toObjId = k
   · rw [hk, storeObject_objects_eq st st' _ _ hInv h] at hO'
@@ -324,6 +344,7 @@ theorem retireFinalObject (ec : CoreId) (target recorder : Nat) (st : SystemStat
     (EndpointQueueLabelsKept.of_back fun _ _ hO hK => retireFinalObject_back ec target recorder st hInv
       hO (by rcases hK with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> intro U e <;> cases e))
     (retireFinalObject_frame ec target recorder st hInv).1
+    (retireFinalObject_asidLookup_sub ec target recorder st)
 
 end QueueLabelsFrame
 
@@ -337,6 +358,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast {ec : CoreId}
       = .ok ((), st')) : QueueLabelsFrame st st' :=
   have hF := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec asid vaddr st st' hInv h
   of_vspaceRootOnlyWrite hF.2.1 hF.1
+    (vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools ec asid vaddr h)
 
 theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     {args : Architecture.SyscallArgDecode.VSpaceMapArgs} {st st' : SystemState}
@@ -348,6 +370,7 @@ theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
   obtain ⟨cn, _, -, -, hS⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   have hF := vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame ec _ _ _ _ st st1 hInv hMap
   have F1 := of_vspaceRootOnlyWrite hF.2.1 hF.1
+    (vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools ec _ _ _ _ hMap)
   obtain ⟨f, rootId, root, stR, -, -, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
   have F2 := F1.andThen fun hI => storeObject_other hI h1 (fun _ e => by cases e)
   have F3 := F2.andThen fun hI => storeObject_other hI h2 (fun _ e => by cases e)
@@ -370,7 +393,7 @@ theorem vspaceUnmapFrameCap {ec : CoreId} {addr : CSpaceAddr} {st st' : SystemSt
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases h
   obtain ⟨cn, _, -, -, hS⟩ := cspaceClearFrameMapping_ok_decompose _ st1 st' hC
   obtain ⟨hI1, hV, -⟩ := unmapLivePages_ok_frame ec _ st st1 hInv hU
-  exact (of_vspaceRootOnlyWrite hV hI1).andThen fun hI =>
+  exact (of_vspaceRootOnlyWrite hV hI1 (unmapLivePages_ok_asidPools ec _ hU)).andThen fun hI =>
     storeObject_other hI hS (fun _ e => by cases e)
 
 theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st st' : SystemState}
@@ -381,16 +404,9 @@ theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st 
     Architecture.pageTableMap_ok tableId rootId vaddr st st' h
   have F1 := storeObject_other hInv hS1 (fun _ e => by cases e)
   have F2 : ∀ ws, QueueLabelsFrame st1 (Architecture.recordPhysicalWrites st1 ws) := fun _ =>
-    of_objects_eq F1.invExt rfl
+    of_objects_eq F1.invExt rfl (Architecture.recordPhysicalWrites_asidPools _ _)
   exact (F1.andThen fun _ => F2 _).andThen fun hI =>
     storeObject_other hI hS2 (fun _ e => by cases e)
-
-/-- The assign stores one VSpace root over a root. -/
-theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemState}
-    (hInv : st.objects.invExt)
-    (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : QueueLabelsFrame st st' := by
-  obtain ⟨hW, hI⟩ := Architecture.asidPoolAssign_vspaceRootOnlyWrite hInv h
-  exact of_vspaceRootOnlyWrite hW hI
 
 theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : QueueLabelsFrame st st' := by
@@ -420,7 +436,10 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : s
               fun _ _ => of_objects_eq F1.invExt (by
                 rw [Architecture.performDetachWrites,
                   Architecture.tlbInvalidateAsidBroadcast_objects,
-                  Architecture.recordPhysicalWrites_objects])
+                  Architecture.recordPhysicalWrites_objects]) (by
+                rw [Architecture.performDetachWrites,
+                  Architecture.tlbInvalidateAsidBroadcast_asidPools,
+                  Architecture.recordPhysicalWrites_asidPools])
             exact (F1.andThen fun _ => F2 _ _).andThen fun hI =>
               storeObject_other hI h (fun _ e => by cases e)
         · exact Ft h
@@ -465,7 +484,7 @@ theorem untypedRetypeObject {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
         ⟨fun _ h => (by simp [Endpoint.ofQueues] at h), fun _ h => (by simp [Endpoint.ofQueues] at h)⟩⟩)
   have F3 := F2.andThen fun hI => storeObject_other hI hStIdx (fun _ e => by cases e)
   have F4 := F3.trans (of_objects_eq F3.invExt (CarveRequest.scrub_objects st1 ut
-    (req.carveIndex ut (retypeFreeIndex st src utCap)) req))
+    (req.carveIndex ut (retypeFreeIndex st src utCap)) req) (CarveRequest.scrub_asidPools _ _ _ _))
   have F5 := F4.trans (of_frame (RecordsFrame.cspaceInsertSlot F4.invExt hIns))
   exact F5.trans (of_frame (RecordsFrame.cdtAddChild st2 _ _ _ F5.invExt))
 
@@ -490,7 +509,7 @@ theorem retireFinalisedObject (ec : CoreId) (target recorder : Nat) (st : System
     (hInv : st.objects.invExt) :
     QueueLabelsFrame st (_root_.SeLe4n.Kernel.retireFinalisedObject ec target recorder st) := by
   rcases retireFinalisedObject_cases ec target recorder st with ⟨-, hE⟩ | ⟨-, hE⟩ <;> rw [hE]
-  · exact of_objects_eq hInv (retireIrqNode_objects _ _)
+  · exact of_objects_eq hInv (retireIrqNode_objects _ _) (retireIrqNode_asidPools _ _)
   · have F1 : QueueLabelsFrame st (releaseFinalRegistration target st) :=
       releaseFinalRegistration_closed (QueueLabelsFrame st)
         (fun _ _ _ F hR => F.andThen fun hI => of_frame (RecordsFrame.revokeService hI hR))
@@ -507,7 +526,8 @@ theorem cspaceDeleteSlotFinalising {ec : CoreId} {addr : CSpaceAddr} {st st' : S
   obtain ⟨st1, st2, hD, hF, rfl⟩ := cspaceDeleteSlotFinalising_ok ec addr st _ h
   have F1 := of_frame (RecordsFrame.cspaceDeleteSlot hInv hD)
   obtain ⟨hI2, hW2, -⟩ := finaliseDestroyedCapabilities_ok_frame ec _ _ st1 st2 F1.invExt hF
-  exact (F1.andThen fun _ => of_vspaceRootOnlyWrite hW2 hI2).andThen fun hI =>
+  exact (F1.andThen fun _ => of_vspaceRootOnlyWrite hW2 hI2
+    (finaliseDestroyedCapabilities_asidPools ec _ _ hF)).andThen fun hI =>
     retireFinalisedObject ec _ _ st2 hI
 
 theorem cspaceDeleteSlotZombie {ec : CoreId} {addr : CSpaceAddr} {st st' : SystemState}
@@ -607,6 +627,7 @@ theorem dispatchCapabilityOnly_queueLabelsFrame
     (executingCore : CoreId) (k : Kernel Unit) (st st' : SystemState)
     (hArm : dispatchCapabilityOnly decoded cap tid executingCore = some k)
     (hNB : ∀ o, decoded.syscallId = .tcbBindNotification → cap.target ≠ .object o)
+    (hNA : ∀ slot, decoded.syscallId = .asidPoolAssign → cap.target ≠ .asidPool slot)
     (hInv : st.objects.invExt) (hReady : st.retypeReady) (hStep : k st = .ok ((), st')) :
     QueueLabelsFrame st st' := by
   unfold dispatchCapabilityOnly at hArm
@@ -1079,9 +1100,7 @@ theorem dispatchCapabilityOnly_queueLabelsFrame
     all_goals try cases hStep
   case asidPoolAssign =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
-    case asidPool slot =>
-      obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
-      exact QueueLabelsFrame.asidPoolAssign hInv hA
+    case asidPool slot => exact absurd hTgt (hNA slot hSy)
     all_goals try cases hStep
 
 end SeLe4n.Kernel

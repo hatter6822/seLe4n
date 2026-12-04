@@ -622,6 +622,29 @@ theorem finaliseDestroyedCapabilities_ok_frame (ec : Concurrency.CoreId) (named 
   obtain ⟨hI2, hW2, hS2⟩ := unmapLivePages_ok_frame ec _ st1 st' hI1 hF
   exact ⟨hI2, hW1.trans hW2, hS2.trans hS1⟩
 
+/-- The table detach writes no ASID pool slot. -/
+theorem detachPageTablesState_asidPools :
+    ∀ (os : List (SeLe4n.ObjId × PageTableInstall)) (st : SystemState),
+      (detachPageTablesState os st).asidPools = st.asidPools
+  | [], _ => rfl
+  | o :: rest, st => by
+    unfold detachPageTablesState
+    split
+    · exact detachPageTablesState_asidPools rest st
+    · exact (detachPageTablesState_asidPools rest _).trans rfl
+
+/-- **The page teardown writes no ASID pool slot.** -/
+theorem finaliseDestroyedCapabilities_asidPools (ec : Concurrency.CoreId) (named : List SeLe4n.ObjId)
+    (pages : List MappedPage) {st st' : SystemState}
+    (h : finaliseDestroyedCapabilities ec named pages st = .ok ((), st')) :
+    st'.asidPools = st.asidPools := by
+  rw [finaliseDestroyedCapabilities_eq_ok_state] at h
+  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
+  subst h
+  unfold finaliseDestroyedCapabilitiesState
+  exact (unmapLivePagesState_asidPools ec _ _).trans (detachPageTablesState_asidPools _ _)
+
+
 /-- **The payoff for frames**: on a well-formed state, no page a destroyed frame
 capability recorded survives the finalisation. -/
 theorem finaliseDestroyedCapabilities_ok_unmapped (ec : Concurrency.CoreId) (named : List SeLe4n.ObjId)

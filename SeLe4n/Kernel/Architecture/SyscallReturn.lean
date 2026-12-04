@@ -1527,6 +1527,11 @@ theorem recordErrorOverflow_objects (st : SystemState) (tid : SeLe4n.ThreadId) (
     (recordErrorOverflow st tid e).objects = st.objects := by
   unfold recordErrorOverflow; split <;> rfl
 
+/-- The overflow record writes no ASID pool slot. -/
+@[simp] theorem recordErrorOverflow_asidPools (st : SystemState) (tid : SeLe4n.ThreadId)
+    (e : KernelError) : (recordErrorOverflow st tid e).asidPools = st.asidPools := by
+  unfold recordErrorOverflow; split <;> rfl
+
 theorem recordErrorOverflow_scheduler (st : SystemState) (tid : SeLe4n.ThreadId) (e : KernelError) :
     (recordErrorOverflow st tid e).scheduler = st.scheduler := by
   unfold recordErrorOverflow; split <;> rfl

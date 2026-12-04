@@ -189,6 +189,14 @@ theorem removeFromNotificationWaitQueue_machine_eq
   obtain ⟨_, h⟩ := removeFromNotificationWaitQueue_eq_objects st tid
   rw [h]
 
+/-- WS-SX SX53.2 part 5: removeFromNotificationWaitQueue only modifies
+`objects` — the ASID pool table is framed. -/
+@[simp] theorem removeFromNotificationWaitQueue_asidPools
+    (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (removeFromNotificationWaitQueue st tid).asidPools = st.asidPools := by
+  obtain ⟨_, h⟩ := removeFromNotificationWaitQueue_eq_objects st tid
+  rw [h]
+
 /-- R4-A.2: removeFromNotificationWaitQueue preserves the scheduler. -/
 theorem removeFromNotificationWaitQueue_scheduler_eq
     (st : SystemState) (tid : SeLe4n.ThreadId) :
