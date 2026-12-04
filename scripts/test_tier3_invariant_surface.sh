@@ -7476,7 +7476,7 @@ run_check "INVARIANT" rg -n '^  asidPoolLabelOf : Nat → SecurityLabel := fun _
 run_check "INVARIANT" rg -n '^  asidPoolLabelOf : Nat → SecurityLabel$' SeLe4n/Kernel/InformationFlow/Policy.lean
 run_check "INVARIANT" rg -n '^def asidUpperSlotBase : Nat := asidPoolCount / 2$' SeLe4n/Kernel/InformationFlow/Policy.lean
 run_check "INVARIANT" rg -n '^    asidPoolLabelOf := indexPartitionedLabel asidUpperSlotBase lowerLabel upperLabel \}$' SeLe4n/Kernel/InformationFlow/Policy.lean
-run_check "INVARIANT" rg -n -U '^  fun k => if securityFlowsTo \(ctx\.asidPoolLabelOf k\) observer\.clearance then\n    st\.asidPools\.slotState k else none$' SeLe4n/Kernel/InformationFlow/Projection.lean
+run_check "INVARIANT" rg -n -U '^  fun k => if securityFlowsTo \(ctx\.asidPoolLabelOf k\) observer\.clearance then\n    st\.asidPools\[k\]\? else none$' SeLe4n/Kernel/InformationFlow/Projection.lean
 run_check "INVARIANT" rg -n '^theorem projectAsidPools_low($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Projection.lean
 run_check "INVARIANT" rg -n '^theorem storeObject_asidPools($|[ ({:\[\]])' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^def asidSlotLabelsAgree($|[ ({:\[\]])' SeLe4n/Platform/Contract.lean

@@ -3775,21 +3775,35 @@ private def runCNodeRedactionChecks : IO Unit := do
     (decide (capTargetObservable probeLabeling lowObserver (.asidPool 0) = true ∧
       capTargetObservable probeLabeling lowObserver (.asidPool 64) = false ∧
       capTargetObservable probeLabeling highObserver (.asidPool 64) = true))
-  -- WS-SX SX53.2 (D88): the ASID pool table's slots, taken at 0 and 64.
+  -- WS-SX SX53.2 (D88): the ASID pool table's slots, taken at 0 and 64.  Each
+  -- view is read as its slots' entry lists (part 5: a visible pool's bindings).
   let poolState : SystemState :=
     { probeState with asidPools := SeLe4n.Model.AsidPoolTable.withPools [0, 64] }
+  let view : IfObserver → SystemState → Nat → Option (Option (List Nat)) :=
+    fun o s k => (projectAsidPools probeLabeling o s k).map (·.map (·.toList))
   assertBool "projectAsidPools shows the low observer its own taken slot"
-    (projectAsidPools probeLabeling lowObserver poolState 0 == some true &&
-      projectAsidPools probeLabeling lowObserver poolState 1 == some false)
+    ((view lowObserver poolState 0).map Option.isSome == some true &&
+      view lowObserver poolState 1 == some none)
   assertBool "projectAsidPools hides the high slot from the low observer"
-    (projectAsidPools probeLabeling lowObserver poolState 64 == none)
+    (view lowObserver poolState 64 == none)
   assertBool "…and shows it to the high observer (the hiding is not vacuous)"
-    (projectAsidPools probeLabeling highObserver poolState 64 == some true)
+    ((view highObserver poolState 64).map Option.isSome == some true)
   assertBool "the low view does not change when the high slot 64 is freed"
     (List.range asidPoolCount |>.all fun k =>
-      projectAsidPools probeLabeling lowObserver poolState k ==
-        projectAsidPools probeLabeling lowObserver
-          { probeState with asidPools := SeLe4n.Model.AsidPoolTable.withPools [0] } k)
+      view lowObserver poolState k ==
+        view lowObserver { probeState with asidPools := SeLe4n.Model.AsidPoolTable.withPools [0] } k)
+  -- Part 5: a binding in a pool is visible exactly where its pool is.
+  let highBound : SystemState :=
+    { poolState with asidPools :=
+        poolState.asidPools.bind (SeLe4n.ASID.ofNat (64 * asidPoolSize + 1)) lowEndpoint }
+  let lowBound : SystemState :=
+    { poolState with asidPools := poolState.asidPools.bind (SeLe4n.ASID.ofNat 1) lowEndpoint }
+  assertBool "a binding in the high pool leaves the low view unchanged"
+    (List.range asidPoolCount |>.all fun k => view lowObserver highBound k == view lowObserver poolState k)
+  assertBool "…and changes the high view (the hiding is not vacuous)"
+    (view highObserver highBound 64 != view highObserver poolState 64)
+  assertBool "a binding in the low pool changes the low view"
+    (view lowObserver lowBound 0 != view lowObserver poolState 0)
   assertBool "capTargetObservable_monotone applies on all three arms"
     (have _a : capTargetObservable probeLabeling highObserver (.object lowEndpoint) = true :=
       capTargetObservable_monotone probeLabeling lowLabel_flowsTo_highLabel _ (by decide)

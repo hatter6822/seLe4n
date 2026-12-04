@@ -518,14 +518,19 @@ id range's label (`asidLabelsAgree`).  The twentieth `wellFormed` conjunct,
 disjoint, inside the table, one per id range, every boot pool in one, and every
 boot root's ASID in its own id range's slots, so a boot root's ASID has its
 object's label (`bootRootAsidLabel_eq`).  The untrusted boot roots therefore
-take ASID 32768, the first of pool 64.  The projection shows slot `k`'s taken
-flag to an observer only when `k`'s label flows to its clearance
-(`ObservableState.asidPools`, `projectAsidPools`), and a pool capability is
-observable where its slot is (`capTargetObservable`); every transition keeps the
-table, and its projection proof closes the component.  The pools' bindings join
-the projection in the next part of SX53.2; since v0.37.108 a binding is made
+take ASID 32768, the first of pool 64.  Since v0.37.108 a binding is made
 only by the assign, under its label gate, so a binding lies in its root's
-label's pool (`asidBindingsLabelled`).
+label's pool (`asidBindingsLabelled`); since v0.37.109 every kernel entry
+carries that invariant as the queue-labels stage's fourth conjunct.  The
+projection shows slot `k` as the table holds it, no pool or its pool's binding
+array, to an observer only when `k`'s label flows to its clearance
+(`ObservableState.asidPools`, `projectAsidPools`, since v0.37.109), and a pool
+capability is observable where its slot is (`capTargetObservable`).  Every
+transition's projection proof closes the component: the assign's under its
+slot hidden, and the final retire's, which unbinds the erased root's ASID
+(`retireFinalObject_asidPools_cases`), under that root's pool hidden
+(`retiredRootPoolHidden`, derived from the root's being hidden and the
+bindings' labels by `retiredRootPoolHidden_of_bindings`).
 
 **The assign (`seL4_ARM_ASIDPool_Assign`, since v0.37.107).**  `SyscallId`
 49, label 54, invoked on a pool capability with the write right and the VSpace

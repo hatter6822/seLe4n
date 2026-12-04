@@ -93,13 +93,13 @@ structure ObservableState where
       ids of a range are free is the range's label's state
       (`projectFreeIds`). -/
   freeIds : Nat → Option (Nat × Nat × List SeLe4n.ObjId)
-  /-- WS-SX SX53.2 part 2 (D88): **each slot of the ASID pool table the observer
-      can see**, whether a pool takes it, where the slot's label
-      (`LabelingContext.asidPoolLabelOf`) flows to the observer's clearance:
-      a label's pools are made in its own slots, so which of them are taken is
-      that label's state (`projectAsidPools`).  The pools' bindings join with
-      the retype's unassigned root, when no carve binds an ASID any more. -/
-  asidPools : Nat → Option Bool
+  /-- WS-SX SX53.2 part 2 (D88), part 5: **each slot of the ASID pool table the
+      observer can see**, its pool and the pool's bindings, where the slot's
+      label (`LabelingContext.asidPoolLabelOf`) flows to the observer's
+      clearance: a label's pools are made in its own slots and bind only its
+      own roots, so which of them are taken and what they bind is that label's
+      state (`projectAsidPools`). -/
+  asidPools : Nat → Option (Option AsidPoolEntries)
   -- The service registry has no field of its own (WS-ZA ZA5.9): it is read off
   -- the endpoints, which `objects` shows with their service records, so an
   -- observer sees exactly the registrations of the endpoints it can see
@@ -925,13 +925,16 @@ def projectFreeIds (ctx : LabelingContext) (observer : IfObserver) (st : SystemS
       some (p.base, p.size, p.free.toList)
     else none
 
-/-- WS-SX SX53.2 part 2 (D88): **the slots of the ASID pool table the observer
-can see**: whether a pool takes slot `k`, where the slot's label flows to the
-observer's clearance, nothing where it does not, and nothing past the table. -/
+/-- WS-SX SX53.2 part 2 (D88), part 5: **the slots of the ASID pool table the
+observer can see**: the slot as the table holds it (no pool, or its pool's
+binding array), where the slot's label flows to the observer's clearance,
+nothing where it does not, and nothing past the table.  A pool's bindings are
+its label's state: every binding names a root labelled as its pool
+(`asidBindingsLabelled`), so the roots a visible pool names are visible. -/
 def projectAsidPools (ctx : LabelingContext) (observer : IfObserver) (st : SystemState) :
-    Nat → Option Bool :=
+    Nat → Option (Option AsidPoolEntries) :=
   fun k => if securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance then
-    st.asidPools.slotState k else none
+    st.asidPools[k]? else none
 
 /-- **A step that keeps the pool table keeps the slots the observer sees.** -/
 theorem projectAsidPools_eq_of_asidPools_eq (ctx : LabelingContext) (observer : IfObserver)
@@ -939,12 +942,19 @@ theorem projectAsidPools_eq_of_asidPools_eq (ctx : LabelingContext) (observer : 
     projectAsidPools ctx observer st' = projectAsidPools ctx observer st := by
   unfold projectAsidPools; rw [h]
 
-/-- **A step that keeps which slots hold a pool keeps the slots the observer
-sees**: the projection reads a slot's state, not its pool's bindings. -/
-theorem projectAsidPools_eq_of_slotState_eq (ctx : LabelingContext) (observer : IfObserver)
-    {st st' : SystemState} (h : ∀ k, st'.asidPools.slotState k = st.asidPools.slotState k) :
+/-- WS-SX SX53.2 part 5: **a write to a hidden pool's entry is invisible**: the
+write touches only its ASID's pool (`AsidPoolTable.writeEntry_getElem?_ne`), and
+an observer the pool's label does not flow to sees nothing of it. -/
+theorem projectAsidPools_writeEntry_hidden (ctx : LabelingContext) (observer : IfObserver)
+    {st st' : SystemState} {a : SeLe4n.ASID} {w : Nat}
+    (hHid : securityFlowsTo (ctx.asidPoolLabelOf a.poolSlot) observer.clearance = false)
+    (h : st'.asidPools = st.asidPools.writeEntry a w) :
     projectAsidPools ctx observer st' = projectAsidPools ctx observer st := by
-  funext k; unfold projectAsidPools; rw [h]
+  funext k
+  unfold projectAsidPools
+  by_cases hk : a.poolSlot = k
+  · subst hk; simp [hHid]
+  · rw [h, AsidPoolTable.writeEntry_getElem?_ne _ _ hk]
 
 /-- **A step that keeps the pools keeps the free ids the observer sees.** -/
 theorem projectFreeIds_eq_of_idPools_eq (ctx : LabelingContext) (observer : IfObserver)

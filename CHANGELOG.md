@@ -6,7 +6,7 @@ component and turns on no transition.
 - **The labels-agree invariant at every kernel entry.** `asidBindingsLabelled`
   (a binding's pool label is its root's) is `QueueLabelsStage`'s fourth
   conjunct, beside the endpoint waiters', the notifications' and the endpoint
-  queues' labels. Each of the four step frames (`QueueLabelsFrame`,
+  queues' labels. Each of the three step frames (`QueueLabelsFrame`,
   `QueueLabelsGrowFrame`, `QueueLabelsNtfnGrowFrame`) carries
   `AsidBindingsSub` (every binding after the step was one before it), which
   keeps the invariant with no labelling context; the gated frame
@@ -20,6 +20,26 @@ component and turns on no transition.
   teardown, the taint pass, the clock, the refusal record
   (`*_asidPools`, `vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools`,
   `unmapLivePages_ok_asidPools`, `checkedArmTaint_asidPools`).
+- **Each visible pool's bindings in the projection.** `projectAsidPools` shows
+  an observer each pool-table slot its label flows to as the table holds it,
+  the pool and its binding array, where it showed only whether a pool took
+  the slot (`AsidPoolTable.slotState`, removed with its lemmas and
+  `retireFinalObject_slotState`). Every projection proof closes over the new
+  view. A write to a hidden pool's entry is invisible
+  (`projectAsidPools_writeEntry_hidden`), so the assign's proof
+  (`asidPoolAssign_preserves_projection`) takes the pool slot hidden, and the
+  final retire's proofs (`retireFinalObject_preserves_projection`,
+  `retireFinalisedObject_preserves_projection`,
+  `threadSlotSet_preserves_projection`) take the erased root's pool hidden
+  (`retiredRootPoolHidden`). The retire's one pool write is the erased root's
+  unbind (`retireFinalObject_asidPools_cases`). The caller derives that
+  premise from the root's being hidden, its binding
+  (`asidBindingsConsistent`) and the bindings' labels
+  (`retiredRootPoolHidden_of_bindings`). The finalising delete, the
+  IPC-buffer set and the space copy take `asidBindingsLabelled` for it, and
+  carry the root across the copy, the teardown and the retire
+  (`threadSlotCopied_vspaceRoot_back`, `finalRetireWrite.vspaceRoot_back`,
+  `threadSlotSet_keepsRootPoolHidden`).
 
 ## v0.37.108 — ASID pools, part 4: the carved root is unassigned (WS-SX SX53.2)
 

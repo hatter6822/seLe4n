@@ -306,6 +306,14 @@ theorem cspaceDeleteSlot_idPools {addr : CSpaceAddr} {st st' : SystemState}
   unfold spliceDeletedCdtNode; rw [SystemState.cdtSplice_fields]
   exact (storeObject_idPools hS : stC.idPools = st.idPools)
 
+/-- WS-SX SX53.2 part 5: **the slot delete writes no ASID pool**. -/
+theorem cspaceDeleteSlot_asidPools {addr : CSpaceAddr} {st st' : SystemState}
+    (h : cspaceDeleteSlot addr st = .ok ((), st')) : st'.asidPools = st.asidPools := by
+  obtain ⟨stC, hC, rfl⟩ := cspaceDeleteSlot_ok_decompose addr st st' h
+  obtain ⟨_, _, _, hS⟩ := cspaceDeleteSlotCore_ok hC
+  unfold spliceDeletedCdtNode; rw [SystemState.cdtSplice_fields]
+  exact (SeLe4n.Model.storeObject_asidPools hS : stC.asidPools = st.asidPools)
+
 /-- **The page teardown writes no id pool.** -/
 theorem finaliseDestroyedCapabilities_idPools (ec : Concurrency.CoreId)
     (named : List SeLe4n.ObjId) (pages : List MappedPage) {st st' : SystemState}

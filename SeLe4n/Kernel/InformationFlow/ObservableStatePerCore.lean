@@ -256,7 +256,7 @@ structure SharedObservableFragment where
   domainSchedule : List DomainScheduleEntry
   memory : SeLe4n.PAddr → Option UInt8
   freeIds : Nat → Option (Nat × Nat × List SeLe4n.ObjId)
-  asidPools : Nat → Option Bool
+  asidPools : Nat → Option (Option AsidPoolEntries)
 
 /-- SM8.A.2: the components of an observable state that are restricted to the
 observer's core. -/

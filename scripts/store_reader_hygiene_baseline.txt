@@ -240,7 +240,6 @@ STORE_READ_SPEC_SITE=SeLe4n/Kernel/Capability/FinalRetire.lean|retireFinalObject
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/Capability/FinalRetire.lean|retireFinalObject_schedContext|2
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/Capability/FinalRetire.lean|retireFinalObject_schedContext_cases|3
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/Capability/FinalRetire.lean|retireFinalObject_slotCapAt|3
-STORE_READ_SPEC_SITE=SeLe4n/Kernel/Capability/FinalRetire.lean|retireFinalObject_slotState|1
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/Capability/FinalRetire.lean|retireFinalObject_target_gone|1
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/Capability/FinalRetire.lean|retireFinalObject_target_taint_empty|4
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/Capability/FinalRetire.lean|retireFinalObject_tcb_back|2
