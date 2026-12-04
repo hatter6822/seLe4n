@@ -242,6 +242,12 @@ theorem withoutSubtree_mappingEpochs_sub {root : VSpaceRoot} {inst : PageTableIn
     root.mappingEpochs[v]? = some n :=
   eraseBeneath_get?_sub _ _ _ _ hK h
 
+/-- The unmap only removes table slots. -/
+theorem withoutSubtree_tables_sub {root : VSpaceRoot} {inst : PageTableInstall}
+    {table : SeLe4n.ObjId} {s : PageTableSlot}
+    (h : s ∈ (root.withoutSubtree inst table).tables) : s ∈ root.tables :=
+  (List.mem_filter.mp h).1
+
 /-- **No translation beneath the unmapped table survives.** -/
 theorem withoutSubtree_mappings_beneath {root : VSpaceRoot} {inst : PageTableInstall}
     {table : SeLe4n.ObjId} (hK : root.mappings.invExtK) {v : SeLe4n.VAddr}
@@ -301,6 +307,10 @@ def pageTableMap (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr) : Kernel
     | _, none => .error (.invalidCapability pageTableMapRootCapNumber)
     | some table, some root =>
       if pageTableInstallLive st tableId then .error (.invalidCapability 0)
+      -- WS-SX SX53.2 part 3: seL4's `isValidNativeRoot` — an address space no
+      -- ASID names (`capVSIsMapped` clear) is `InvalidCapability 1`.
+      else if root.asid = SeLe4n.ASID.invalid then
+        .error (.invalidCapability pageTableMapRootCapNumber)
       else if root.tableBase.isNone then .error (.invalidArgument 0)
       -- seL4's `decodeARMPageTableInvocation`: an address past the user top
       -- (`vaddr > USER_TOP`) is `seL4_InvalidArgument` naming argument 0.
@@ -394,6 +404,9 @@ theorem pageTableMap_ok (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
       | true => rw [hI] at h; simp at h
       | false =>
         rw [hI] at h
+        by_cases hV : root.asid = SeLe4n.ASID.invalid
+        · simp [hV] at h
+        simp only [hV, ↓reduceIte] at h
         cases hB : root.tableBase with
         | none => rw [hB] at h; simp at h
         | some _ =>
@@ -419,6 +432,23 @@ theorem pageTableMap_ok (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
                 obtain ⟨⟨⟩, st1⟩ := p
                 rw [hS] at h
                 exact ⟨table, root, level, st1, rfl, rfl, rfl, by simp [hB], rfl, hL, hS, h⟩
+
+/-- WS-SX SX53.2 part 3: **a table is installed only in an address space an
+ASID names.** -/
+theorem pageTableMap_root_named {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
+    {st st' : SystemState} {root : VSpaceRoot}
+    (h : pageTableMap tableId rootId vaddr st = .ok ((), st'))
+    (hR : st.getVSpaceRoot? rootId = some root) : root.asid ≠ SeLe4n.ASID.invalid := by
+  intro hV
+  unfold pageTableMap at h
+  cases hT : st.getPageTable? tableId with
+  | none => rw [hT] at h; cases h
+  | some table =>
+    rw [hT, hR] at h
+    simp only at h
+    cases hI : pageTableInstallLive st tableId with
+    | true => rw [hI] at h; simp at h
+    | false => rw [hI] at h; simp [hV] at h
 
 /-- **The install lands where the walk was missing**: after a successful
 `pageTableMap` the root holds the table at the level the walk to `vaddr` lacked,
@@ -535,14 +565,16 @@ theorem pageTableUnmap_ok_resolveAsidRoot_ne {tableId : SeLe4n.ObjId} {st st' : 
       have hA2 : (tlbInvalidateAsidBroadcast (recordPhysicalWrites st1
           (detachWrites st1 root inst tableId)) root.asid).asidTable = st.asidTable := by
         rw [tlbInvalidateAsidBroadcast_asidTable, recordPhysicalWrites_asidTable, hA1]
-      have hAsidInv := st.asidTable.erase_preserves_invExt root.asid hAsidK.1 hAsidK.2.1
+      have hAsidInv := asidTableUnbind_invExt_of
+        (st.asidTable.erase_preserves_invExt root.asid hAsidK.1 hAsidK.2.1)
+        (SeLe4n.Kernel.RobinHood.RHTable.invExtK_invExt hAsidK)
       have hMid := storeObject_asidTable_vspaceRoot_ne _ st' inst.root _ a
         (by rw [withoutSubtree_asid]; exact ha) (hA2 ▸ hAsidK)
         (by rw [hO2, hA2]; exact hAsidInv) h
       rw [hMid, hO2]
       dsimp only
       rw [hA2]
-      exact st.asidTable.getElem?_erase_ne_K root.asid a
+      exact asidTableUnbind_getElem_ne
         (by intro hb; exact ha (eq_of_beq hb).symm) hAsidK
   unfold resolveAsidRoot SystemState.getVSpaceRoot?
   rw [hA]

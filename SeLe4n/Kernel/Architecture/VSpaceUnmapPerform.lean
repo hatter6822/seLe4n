@@ -38,11 +38,12 @@ open SeLe4n.Kernel.RobinHood in
 /-- The ASID table naming `rootId` for `asid`, and the root there carrying
 `asid`, resolve `asid` to that root. -/
 theorem resolveAsidRoot_of_holds {st : SystemState} {asid : SeLe4n.ASID}
-    {rootId : SeLe4n.ObjId} {root : VSpaceRoot} (hH : st.asidTable.holds asid rootId = true)
+    {rootId : SeLe4n.ObjId} {root : VSpaceRoot} (hV : asid ≠ SeLe4n.ASID.invalid)
+    (hH : st.asidTable.holds asid rootId = true)
     (hR : st.objects[rootId]? = some (.vspaceRoot root)) (hA : root.asid = asid) :
     Architecture.resolveAsidRoot st asid = some (rootId, root) := by
   unfold Architecture.resolveAsidRoot
-  rw [RHTable_getElem?_eq_get?, RHTable.get?_of_holds _ _ _ hH]
+  rw [if_neg hV, RHTable_getElem?_eq_get?, RHTable.get?_of_holds _ _ _ hH]
   simp only [SystemState.getVSpaceRoot?, hR, hA, ↓reduceIte]
 
 /-- The descriptor store reads only the page tables, so two states with the
@@ -207,7 +208,8 @@ otherwise), and the in-place conditions of the map (`vspaceMapAdmittedAt`). -/
 def vspaceUnmapAdmittedAt (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (rootId : SeLe4n.ObjId) : Bool :=
   (match st.getVSpaceRoot? rootId with
-   | some root => root.asid == asid && (root.mappings[vaddr]?).isSome
+   | some root =>
+     root.asid == asid && decide (asid ≠ SeLe4n.ASID.invalid) && (root.mappings[vaddr]?).isSome
    | none => false) &&
   st.asidTable.holds asid rootId &&
   st.objects.findsInPlace rootId
@@ -225,9 +227,9 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_of_admitted (ec : Concurr
   | some root =>
   have hR : st.objects[rootId]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
-  simp only [hGR, Bool.and_eq_true, beq_iff_eq, Option.isSome_iff_exists] at hA
-  obtain ⟨⟨⟨hAs, e, hE⟩, hH⟩, hIn⟩ := hA
-  have hRes := resolveAsidRoot_of_holds hH hR hAs
+  simp only [hGR, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Option.isSome_iff_exists] at hA
+  obtain ⟨⟨⟨⟨hAs, hVa⟩, e, hE⟩, hH⟩, hIn⟩ := hA
+  have hRes := resolveAsidRoot_of_holds hVa hH hR hAs
   let f := rootWithoutMapping vaddr
   have hf : (f root).asid = root.asid := rfl
   let st1 := st.storeVSpaceRootWith rootId f

@@ -222,7 +222,7 @@ theorem cspaceDeleteSlotFinalising_preserves_liveMappingsRecorded (ec : Concurre
       have hG : st.getFrame? fid = some f := (SystemState.getFrame?_eq_some_iff st fid f).2 hf
       simp [capabilityMappedPage, hmap, ht, hG, hb]
     have hNot := hUnmapped cap hc _ hP
-    have hRes := resolveAsidRoot_of_root hW' hR
+    have hRes := resolveAsidRoot_of_root hW' hR (hW'.2.2.2.2.1.assigned_of_epoch hR hE)
     rw [ha] at hRes
     unfold mappedPageLive at hNot
     simp only [hRes, VSpaceRoot.lookup, hM, hE] at hNot
@@ -353,7 +353,7 @@ theorem vspaceUnmapFrameCap_preserves_liveMappingsRecorded (ec : Concurrency.Cor
   have hP : capabilityMappedPage st cap = some ⟨root.asid, v, f.base, some e⟩ := by
     simp [capabilityMappedPage, hmap, ht, hG]
   have hNot := hClr ⟨root.asid, v, f.base, some e⟩ (by simp [slotMappedPages, hc0, hP])
-  have hRes := resolveAsidRoot_of_root hW1 hr
+  have hRes := resolveAsidRoot_of_root hW1 hr (hW1.2.2.2.2.1.assigned_of_epoch hr he)
   unfold mappedPageLive at hNot
   simp only [hRes, VSpaceRoot.lookup, hm, he] at hNot
   simp at hNot

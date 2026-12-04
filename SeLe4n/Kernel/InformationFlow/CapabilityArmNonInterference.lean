@@ -11,10 +11,11 @@ import SeLe4n.Kernel.API
 import SeLe4n.Kernel.InformationFlow.PerCoreSchedulerNonInterference
 
 /-!
-# Seven dispatch arms under the projection
+# Eight dispatch arms under the projection
 
 The operations of the seven dispatch arms that had no projection theorem
-(WS-SX SX52, D78/D80), each stated over the operation's step:
+(WS-SX SX52, D78/D80), and of the ASID-pool assign (SX53.2 part 3), each
+stated over the operation's step:
 
 * `.irqHandlerAck` (`Architecture.irqHandlerAck`) and `.vspaceUnifyInstruction`
   (`Architecture.vspaceUnifyInstructionPage`) write only the controller's mask
@@ -27,6 +28,9 @@ The operations of the seven dispatch arms that had no projection theorem
 * `.irqControlGet` (`irqControlGetFromCap`) writes the line's state, which the
   projection shows through the line's interrupt node, the destination CNode
   and the derivation tree;
+* `.asidPoolAssign` (`Architecture.asidPoolAssign`, WS-SX SX53.2 part 3) writes
+  the address space it assigns, whose label its flow gate holds to the pool's
+  (D89);
 * `.declassifySignal` (`notificationSignalDeclassifiedCrossCoreDispatch`) is
   the ordinary bound-aware signal, the audit record and the donation; it is
   stated on every core's view, as `sendSignalOnCore_lowEquivalent` is.
@@ -329,6 +333,37 @@ theorem notificationSignalDeclassifiedCrossCoreDispatch_preserves_projection
       projectState ctx observer st :=
   notificationSignalDeclassifiedCrossCoreDispatch_lowEquivalent gctx declPolicy n badge c st
     hInv h bootCoreId
+
+/-- **WS-SX SX53.2 part 3: `.asidPoolAssign` is invisible** when the address
+space it assigns is hidden: the assign stores the root with its new ASID, and
+no view shows the ASID table's bindings (they join the projection with SX53.2
+part 4). -/
+theorem asidPoolAssign_preserves_projection {st st' : SystemState} {slot : Nat}
+    {rootId : SeLe4n.ObjId}
+    (hRootHigh : objectObservable ctx observer rootId = false)
+    (hObjInv : st.objects.invExt)
+    (hStep : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  obtain ⟨root, a, -, hS⟩ := Architecture.asidPoolAssign_ok hStep
+  exact storeObject_preserves_projection ctx observer st st' rootId _ hRootHigh hObjInv hS
+
+/-- **WS-SX SX53.2 part 3 (D89): the gate hides the root with the pool.**  An
+assign the label gate let past seL4's checks names a root whose label is the
+pool's (`asidPoolAssignLabelGate_admits`), so an observer the pool's label
+does not flow to sees neither. -/
+theorem asidPoolAssign_rootHidden_of_poolHidden {xc : Nat} {tid : SeLe4n.ThreadId}
+    {slot : Nat} {k : Kernel Unit} {st : SystemState} {r : Unit × SystemState}
+    {rootCPtr : SeLe4n.CPtr} {cap : Capability} {rootId : SeLe4n.ObjId}
+    {p : VSpaceRoot × SeLe4n.ASID}
+    (hPoolHigh : securityFlowsTo (ctx.asidPoolLabelOf slot) observer.clearance = false)
+    (h : asidPoolAssignLabelGate ctx xc tid slot k st = .ok r)
+    (hX : callerExtraCapAddr? st tid xc 0 = some rootCPtr)
+    (hR : resolveCallerCapObject tid rootCPtr (some .write) st = .ok (cap, rootId))
+    (hC : Architecture.asidPoolAssignChecks slot rootId st = .ok p) :
+    objectObservable ctx observer rootId = false := by
+  unfold objectObservable
+  rw [asidPoolAssignLabelAdmits_eq (asidPoolAssignLabelGate_admits h hX hR hC)]
+  exact hPoolHigh
 
 end CapabilityArmProjection
 

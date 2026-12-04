@@ -1,5 +1,5 @@
 # syscall return shapes: <id> <shape> (Lean/Rust cross-check)
-count 46
+count 47
 0 unit
 1 message
 2 message
@@ -46,3 +46,4 @@ count 46
 46 unit
 47 unit
 48 unit
+49 unit

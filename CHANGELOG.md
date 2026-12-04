@@ -1,3 +1,89 @@
+## v0.37.107 — ASID pools, part 3: `seL4_ARM_ASIDPool_Assign` (WS-SX SX53.2)
+
+The third of SX53.2's seven parts: seL4's assign, its decode and Rust ABI, the
+transition with seLe4n's flow gate (D89), and its proofs. An unassigned
+VSpace root now holds ASID 0, and the ASID table never binds it.
+
+- **Unassigned is ASID 0.** `asidTableBind` and `asidTableUnbind` never touch
+  `ASID.invalid`, and `storeObject` binds through them. `asidTableConsistent`
+  gains two conjuncts: the table has no entry at ASID 0, and an unnamed root
+  carries no mapping epoch and installs no table. The kernel's boot root
+  becomes the kernel's global address space (`SystemState.globalVSpaceRoot`,
+  seL4's `armKSGlobalUserVSpace`), not a table binding.
+- **The boot root meets the new conjuncts with no exception.** Its kernel
+  mappings carry no epoch (`VSpaceRootTableRoom`), and the boot root gate now
+  refuses a root that holds a table (`bootSafeVSpaceRootCheck`'s
+  `tables.isEmpty`, `bootSafeVSpaceRootCheck_noTables`). Configured roots
+  already have a user ASID (`bootSafeUserVSpaceRootCheck`). The root-server
+  stage writes its buffer epoch and tables only into a named address space:
+  `rootServerInstallable` gains `vs.asid ≠ ASID.invalid`, the live-state
+  precondition of the stage beside the configuration's placement check. A
+  started boot holds at most one unnamed root, so its roots are unique by ASID
+  (`bootFromPlatformChecked_ok_vspaceAsidRootsUnique`, carried through
+  `bootStartShape` and `bootLinkedShape`).
+- **No mapping reaches an unnamed root.** The table map refuses one with
+  `invalidCapability 1` (seL4's `isValidNativeRoot`, `pageTableMap_root_named`).
+  The page map's, unmap's and remap's admissions require a named ASID. The
+  per-core TLB fill ignores ASID 0.
+- **The assign.** `SyscallId.asidPoolAssign` = 49, label 54, invoked on a pool
+  capability with the write right and the root's capability (write right) as
+  extra capability 0 (`asidPoolAssignFromCap`, `Architecture.asidPoolAssign`).
+  seL4's checks run in seL4's order: no extra capability is
+  `truncatedMessage`; anything but a root with no ASID is
+  `invalidCapability 1`; a pool not in the high table is `failedLookup`; a full
+  pool is `targetSlotOccupied`. The root is then stored with the pool's least
+  free ASID (`asidPoolFreeAsid?`, `asidPoolAssign_store_asidTable`). seL4's
+  pool-mismatch check is vacuous, since a pool is named by its slot.
+- **The flow gate (D89).** After seL4's checks, the checked dispatch refuses
+  `flowDenied` unless the root's label is the pool's
+  (`asidPoolAssignLabelGate`, `asidPoolAssignLabelAdmits`).
+  `asidPoolAssign_rootHidden_of_poolHidden` derives the root's hiddenness from
+  the pool's, and `asidPoolAssign_preserves_projection` states the step.
+- **Proofs.** The arm keeps `ipcInvariantFull`, the mapping and records stages
+  (`asidPoolAssign_mappingStage`, through
+  `liveMappingsRecorded_of_epochlessRootStore`; `RecordsStage.asidPoolAssign`,
+  through `teardownWellFormed_assignRoot`), and the scheduling keys
+  (`asidPoolAssignFromCap_stepCovers`). It writes no scheduler domain. Its static
+  lock set is `lockSet_asidPoolAssign`, and every exhaustive syscall table
+  gains its row. The table map's root store changes the root's table list,
+  which the mapping view now carries, so it is proved through
+  `liveMappingsRecorded_of_rootShrinkStore`;
+  `pageTableMap_kindPreservingWrite` is retired.
+- **Rust.** `SyscallId::AsidPoolAssign` = 49 (`COUNT` 47, `ENCODING_BOUND` 50,
+  label 54, right `Write`), `sele4n_sys::vspace::asid_pool_assign`, and ABI
+  conformance tests.
+- **QEMU exerciser.** The exerciser's root CNode holds pool 0's capability in
+  window slot 53 (`asidPoolSlot`). Two measured refusal round trips run on
+  every exerciser platform: a truncated call and a call naming a root that
+  already holds an ASID (`invalidCapability`, argument 1). Both must count zero
+  heap allocations. The routed dispatch (`dispatchInvocationByR`) has its own
+  `.asidPoolAssign` arm, proved equal to the checked one. That arm reads and
+  resolves the root in continuation form, and `asidPoolAssignChecks` is
+  inlined, so a refusal builds no `Option` and no capability pair. Through
+  the generic fallback the named-root refusal had allocated 9 cells. A
+  measured `CNode_Delete` (run twice, like every measured round trip; the
+  second run deletes the empty slot) then removes the pool capability before
+  the windows run, so they see the CNode they expect. The
+  success round trip lands with the next part, once carved roots start
+  unassigned. The route coverage gate's `capTypes` now lists `asidControl`
+  and `asidPool`. Before, their omission went unnoticed, because
+  `.object none` answers every labelled operation. The new
+  `capTypes_complete` theorem fails the script when any capability type is
+  missing.
+- **Tests.** `syscall_return_shape.expected` gains row 49. Conformance row 54
+  is implemented, with its rights row. A stage-level test checks that
+  `installRootServer` builds nothing over an ASID-0 address space while
+  building the buffer over the configuration's own, and that the stage's check
+  refuses that address space and only it. The boot negative cases cover a
+  kernel root holding a table and a root task's address space at ASID 0.
+  `VSpaceCapabilityBindingSuite` §5q runs the assign through the checked
+  dispatch: it names an unnamed root with the pool's first free ASID and binds
+  it in the table, then refuses the same root again, a named root, an untaken
+  pool, a message with no root capability, a root capability without the
+  write right, and a full pool, each with seL4's error; under labels that
+  split the root from the pool it refuses `flowDenied`, while seL4's own
+  refusals still answer first.
+
 ## v0.37.106 — ASID pools, part 2: the pool slots carry labels (WS-SX SX53.2)
 
 The second of SX53.2's seven parts, under the ruling D88: each label owns a

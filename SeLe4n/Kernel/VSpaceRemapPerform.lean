@@ -192,9 +192,9 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
   | some root =>
   have hR : st.objects[rootId]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
-  simp only [hGR, Bool.and_eq_true, beq_iff_eq] at hU hK
-  obtain ⟨⟨⟨hRA, -⟩, hH⟩, hInR⟩ := hU
-  have hRes := resolveAsidRoot_of_holds hH hR hRA
+  simp only [hGR, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hU hK
+  obtain ⟨⟨⟨⟨hRA, hNI⟩, -⟩, hH⟩, hInR⟩ := hU
+  have hRes := resolveAsidRoot_of_holds hNI hH hR hRA
   rw [hRes] at hRes0
   have hEq := Option.some.inj hRes0
   simp only [Prod.mk.injEq] at hEq
@@ -213,7 +213,7 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
     (SystemState.getVSpaceRoot?_eq_some_iff _ rootId _).2 hR0
   have hH0 : (vspaceUnmapPerformAt ec args.asid args.vaddr rootId st).asidTable.holds
       args.asid rootId = true := by rw [hA]; exact hH
-  have hRes0 := resolveAsidRoot_of_holds hH0 hR0 hRA
+  have hRes0 := resolveAsidRoot_of_holds hNI hH0 hR0 hRA
   have hErase : (rootWithoutMapping args.vaddr root).mappings[args.vaddr]? = none := by
     rw [RHTable_getElem?_eq_get?]
     exact RHTable.get?_erase_self_of_keyOnlyAt _ _ hK
@@ -229,7 +229,7 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
   rw [hAd, hNotLive, hM, hV, hGR0, hA, hO, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR,
     RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]
   simp [Architecture.asidTranslationReady, hRes0, hErase, hTr0, hWin, hCan, hPa, hWx,
-    Architecture.pageMappingAligned, hAl.1, hAl.2, hA0, hH, hInR, hFF]
+    Architecture.pageMappingAligned, hAl.1, hAl.2, hA0, hNI, hH, hInR, hFF]
 
 open SeLe4n.Kernel.RobinHood in
 /-- **An admitted remap is its writes**: the unmap in place, then the map in
@@ -258,8 +258,8 @@ theorem vspaceMapOrRemapFromFrameCap_of_remapAdmitted (tid : SeLe4n.ThreadId)
   | some root =>
   have hR : st.objects[rootId]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
-  simp only [hGR, Bool.and_eq_true, beq_iff_eq] at hU'
-  obtain ⟨⟨⟨hRA, -⟩, hH⟩, hInR⟩ := hU'
+  simp only [hGR, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hU'
+  obtain ⟨⟨⟨⟨hRA, hVa⟩, -⟩, hH⟩, hInR⟩ := hU'
   have hH' : st.asidTable.holds root.asid rootId = true := by rw [hRA]; exact hH
   obtain ⟨hO, -, -⟩ := vspaceUnmapPerformAt_fields (ec := ec) (vaddr := args.vaddr)
     (asid := args.asid) hR hH'

@@ -183,15 +183,20 @@ pub enum SyscallId {
     /// capability (`Write` right) with the thread or notification capability
     /// as extra capability 0 and no message registers.  Returns no value.
     SchedContextUnbindObject = 48,
+    /// WS-SX SX53.2 part 3: assign an unassigned VSpace root a free ASID of a
+    /// pool — seL4's `seL4_ARM_ASIDPool_Assign`.  Invoked on the ASID-pool
+    /// capability (`Write` right) with the root's capability as extra
+    /// capability 0 and no message registers.  Returns no value.
+    AsidPoolAssign = 49,
 }
 
 impl SyscallId {
     /// Total number of modeled syscalls (variants).
-    pub const COUNT: usize = 46;
+    pub const COUNT: usize = 47;
 
     /// One past the largest syscall number: every number below it is a
     /// variant's or a retired one.
-    pub const ENCODING_BOUND: u64 = 49;
+    pub const ENCODING_BOUND: u64 = 50;
 
     /// Retired syscall numbers, reserved and never reassigned.  `8` was the
     /// in-place `lifecycleRetype`; since WS-ZA ZA5.4 part 14 every object is
@@ -252,6 +257,7 @@ impl SyscallId {
             46 => Some(Self::IrqHandlerSetNotification),
             47 => Some(Self::IrqHandlerClear),
             48 => Some(Self::SchedContextUnbindObject),
+            49 => Some(Self::AsidPoolAssign),
             _ => None,
         }
     }
@@ -298,6 +304,7 @@ impl SyscallId {
             Self::PageTableUnmap => Some(45),
             Self::VSpaceMap => Some(46),
             Self::VSpaceUnmap => Some(47),
+            Self::AsidPoolAssign => Some(54),
             Self::ServiceRegister => Some(57),
             Self::ServiceRevoke => Some(58),
             Self::ServiceQuery => Some(59),
@@ -411,6 +418,9 @@ impl SyscallId {
             Self::IrqControlGet | Self::IrqHandlerSetNotification | Self::IrqHandlerClear => {
                 AccessRight::Write
             }
+            // WS-SX SX53.2 part 3: the assign writes the pool's bindings, the
+            // write right every pool capability carries.
+            Self::AsidPoolAssign => AccessRight::Write,
         }
     }
 }
@@ -750,9 +760,16 @@ mod tests {
             AccessRight::Write
         );
         assert_eq!(SyscallId::SchedContextUnbindObject.label(), Some(36));
-        assert_eq!(SyscallId::from_u64(49), None);
-        assert_eq!(SyscallId::COUNT, 46);
-        assert_eq!(SyscallId::ENCODING_BOUND, 49);
+        // WS-SX SX53.2 part 3: the pool assign, appended the same way.
+        assert_eq!(SyscallId::from_u64(49), Some(SyscallId::AsidPoolAssign));
+        assert_eq!(
+            SyscallId::AsidPoolAssign.required_right(),
+            AccessRight::Write
+        );
+        assert_eq!(SyscallId::AsidPoolAssign.label(), Some(54));
+        assert_eq!(SyscallId::from_u64(50), None);
+        assert_eq!(SyscallId::COUNT, 47);
+        assert_eq!(SyscallId::ENCODING_BOUND, 50);
     }
 
     #[test]

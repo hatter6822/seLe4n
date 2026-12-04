@@ -1454,6 +1454,10 @@ def syscallRequiredRight : SyscallId → Option AccessRight
   | .irqControlGet         => some .write
   | .irqHandlerSetNotification => some .write
   | .irqHandlerClear       => some .write
+  -- WS-SX SX53.2 part 3: seL4's ASID pool capability carries no rights of its
+  -- own; the assign writes the ASID table and the root, so it carries the write
+  -- right the other writing invocations carry (`Capability.asidPoolOf`).
+  | .asidPoolAssign        => some .write
 
 /-- Whether the object `id` names is of kind `kind`, read in place.
 
@@ -1488,7 +1492,7 @@ def syscallObjectKind? : SyscallId → Option KernelObjectType
   | .pageTableMap | .pageTableUnmap => some .pageTable
   | .declassify | .declassifySignal | .reply | .auditRead | .auditDrain | .schedContextConfigure
   | .serviceRegister | .serviceRevoke | .serviceQuery | .irqControlGet | .irqHandlerAck | .irqHandlerSetNotification | .irqHandlerClear
-  | .yield => none
+  | .asidPoolAssign | .yield => none
 
 /-- **The target type each syscall invokes**, seL4's `decodeInvocation`
 dispatch on the capability's type.  The type is the capability's `CapTarget`
@@ -1511,10 +1515,10 @@ borrowed: every arm calls the one copy, and the arm keeps its state unshared. -/
       sid == .auditRead || sid == .auditDrain || sid == .declassify || sid == .declassifySignal
   | .schedControl _ => sid == .schedContextConfigure
   | .irqControl _ => sid == .irqControlGet
-  -- WS-SX SX53.2: no invocation selects the ASID capabilities until the
-  -- assign and the make-pool land (parts 3 and 5).
+  -- WS-SX SX53.2: no invocation selects the ASID-control capability until the
+  -- make-pool lands (part 5); a pool capability selects the assign (part 3).
   | .asidControl _ => false
-  | .asidPool _ => false
+  | .asidPool _ => sid == .asidPoolAssign
   | .serviceRegistry _ =>
       sid == .serviceRegister || sid == .serviceRevoke || sid == .serviceQuery
   | .irqHandler _ =>
@@ -1542,7 +1546,7 @@ def syscallMissingRightError : SyscallId → KernelError
   | .tcbSetAffinity | .tcbSetSpace | .pageTableMap
   | .pageTableUnmap | .yield | .schedContextConsumed | .schedContextYieldTo
   | .irqHandlerAck | .irqControlGet | .irqHandlerSetNotification | .irqHandlerClear
-  | .tcbBindNotification | .tcbUnbindNotification | .mintReplyCap => .illegalAuthority
+  | .tcbBindNotification | .tcbUnbindNotification | .mintReplyCap | .asidPoolAssign => .illegalAuthority
 
 /-- **The refusal of a resolution that found no capability to invoke, when an
 extra capability's lookup fails with `f`**, in seL4's order: an address that
@@ -1601,7 +1605,7 @@ reply-receive.  No wildcard: a new syscall states its answer.  Pinned against
   | .tcbSetSpace | .pageTableMap | .pageTableUnmap | .yield
   | .schedContextConsumed | .schedContextYieldTo | .irqHandlerAck | .irqControlGet
   | .irqHandlerSetNotification | .irqHandlerClear | .tcbBindNotification
-  | .tcbUnbindNotification | .mintReplyCap => false
+  | .tcbUnbindNotification | .mintReplyCap | .asidPoolAssign => false
 
 /-- **How many extra capabilities a syscall looks up before its arm** (seL4's
 `handleInvocation` runs `lookupExtraCaps` on the message info's count): the
@@ -1829,7 +1833,7 @@ def syscallNamesReply : SyscallId → Bool
   | .tcbSetAffinity | .tcbSetSpace | .pageTableMap | .pageTableUnmap
   | .yield | .schedContextConsumed | .schedContextYieldTo | .irqHandlerAck | .irqControlGet
   | .irqHandlerSetNotification | .irqHandlerClear | .tcbBindNotification
-  | .tcbUnbindNotification | .mintReplyCap => false
+  | .tcbUnbindNotification | .mintReplyCap | .asidPoolAssign => false
 
 /-- A syscall that names no reply capability raises no reply capability's
 fault. -/
@@ -4015,6 +4019,46 @@ def irqHandlerSetNotificationFromCap (tid : SeLe4n.ThreadId)
       | .error e => .error (e.forArgumentCap irqHandlerNotificationCapNumber)
       | .ok (src, _, _) => irqHandlerSetNotification executingCore line src st
 
+/-- **WS-SX SX53.2 part 3: the live `.asidPoolAssign` arm's transition** —
+seL4's `seL4_ARM_ASIDPool_Assign`.  The VSpace root capability is the caller's
+extra capability 0 (`root?`; none is `seL4_TruncatedMessage`, as seL4 refuses a
+null `excaprefs[0]`), resolved through the caller's own CSpace with the write
+right as the page-table map resolves its root (a resolution failure renumbered
+to argument capability `0`, `asidPoolAssignRootCapNumber`), then the assign
+(`Architecture.asidPoolAssign`: seL4's checks and the root's store under the
+pool's first free ASID). -/
+def asidPoolAssignFromCap (tid : SeLe4n.ThreadId) (slot : Nat)
+    (root? : Option SeLe4n.CPtr) : Kernel Unit :=
+  fun st =>
+    match root? with
+    | none => .error .truncatedMessage
+    | some rootCPtr =>
+      match resolveCallerCapObject tid rootCPtr (some .write) st with
+      | .error e => .error (e.forArgumentCap Architecture.asidPoolAssignRootCapNumber)
+      | .ok (_, rootId) => Architecture.asidPoolAssign slot rootId st
+
+/-- **WS-SX SX53.2 part 3**: what a successful `.asidPoolAssign` consists of —
+the root capability named, resolved to a root, and the assign. -/
+theorem asidPoolAssignFromCap_ok {tid : SeLe4n.ThreadId} {slot : Nat}
+    {root? : Option SeLe4n.CPtr} {st st' : SystemState}
+    (h : asidPoolAssignFromCap tid slot root? st = .ok ((), st')) :
+    ∃ (rootCPtr : SeLe4n.CPtr) (cap : Capability) (rootId : SeLe4n.ObjId),
+      root? = some rootCPtr ∧
+      resolveCallerCapObject tid rootCPtr (some .write) st = .ok (cap, rootId) ∧
+      Architecture.asidPoolAssign slot rootId st = .ok ((), st') := by
+  unfold asidPoolAssignFromCap at h
+  cases hR : root? with
+  | none => rw [hR] at h; cases h
+  | some rootCPtr =>
+    rw [hR] at h
+    simp only at h
+    cases hC : resolveCallerCapObject tid rootCPtr (some .write) st with
+    | error e => rw [hC] at h; cases h
+    | ok p =>
+      obtain ⟨cap, rootId⟩ := p
+      rw [hC] at h
+      exact ⟨rootCPtr, cap, rootId, rfl, hC, h⟩
+
 /-- **WS-ZA ZA6.32**: what a successful `.irqControlGet` consists of — the
 decode, the line checks, the resolved slots, and the issue. -/
 theorem irqControlGetFromCap_ok (tid : SeLe4n.ThreadId) (srcAddr : SeLe4n.CPtr)
@@ -5170,6 +5214,14 @@ def dispatchCapabilityOnly (decoded : SyscallDecodeResult)
           (callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0)
           (decodeIrqControlGetArgs decoded) st
     | _ => fun _ => .error (.invalidCapability 0)
+  -- WS-SX SX53.2 part 3: seL4's `seL4_ARM_ASIDPool_Assign` — the VSpace root
+  -- named as extra capability 0 given the invoked pool's first free ASID
+  -- (`asidPoolAssignFromCap`).
+  | .asidPoolAssign =>
+    some <| match cap.target with
+    | .asidPool slot => fun st =>
+        asidPoolAssignFromCap tid slot (callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0) st
+    | _ => fun _ => .error (.invalidCapability 0)
   -- WS-ZA ZA6.32: seL4's `seL4_IRQHandler_SetNotification` — the notification
   -- capability named as extra capability 0 (WS-SX SX6.4) bound to the
   -- handler's line (`irqHandlerSetNotificationFromCap`).
@@ -5774,6 +5826,12 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
       obtain ⟨_, _, _, _, _, _, hG⟩ := irqControlGetFromCap_ok tid _ _ _ st st' hStep
       exact irqControlGet_preserves_ipcInvariantFull hObjInv hInv hG
     all_goals try cases hStep
+  case asidPoolAssign =>
+    cases hTgt : cap.target <;> simp only [hTgt] at hStep
+    case asidPool slot =>
+      obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
+      exact asidPoolAssign_preserves_ipcInvariantFull hObjInv hInv hA
+    all_goals try cases hStep
   case irqHandlerSetNotification =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case irqHandler line =>
@@ -6139,6 +6197,67 @@ theorem schedContextBindLabelGate_admits {ctx : LabelingContext} {xc : Nat}
   | true => rfl
   | false => simp [hA] at h
 
+/-- **WS-SX SX53.2 part 3 (D89): the assign's label rule.**  A VSpace root is
+given an ASID of a pool only where the root's label equals the pool's
+(`LabelingContext.asidPoolLabelOf`, the label every ASID of the pool carries,
+D88), so an ASID never names an address space of another label.  It reads two
+static labels and nothing else. -/
+def asidPoolAssignLabelAdmits (ctx : LabelingContext) (slot : Nat) (rootId : SeLe4n.ObjId) :
+    Bool :=
+  twoWayLabelGate (ctx.objectLabelOf rootId) (ctx.asidPoolLabelOf slot)
+
+/-- **What an admitted assign carries**: the root's label is the pool's. -/
+theorem asidPoolAssignLabelAdmits_eq {ctx : LabelingContext} {slot : Nat}
+    {rootId : SeLe4n.ObjId} (h : asidPoolAssignLabelAdmits ctx slot rootId = true) :
+    ctx.objectLabelOf rootId = ctx.asidPoolLabelOf slot :=
+  (twoWayLabelGate_iff_eq _ _).1 h
+
+/-- **The assign under its label rule** (D89), checked after seL4's own checks:
+the root capability's resolution and `Architecture.asidPoolAssignChecks` are
+read first, and every refusal they answer runs the capability-only arm `k` as
+it is, so it answers that refusal; where they pass, the assign runs only when
+the root's label is the pool's (`asidPoolAssignLabelAdmits`) and is refused
+`flowDenied` otherwise.  It writes nothing. -/
+@[inline] def asidPoolAssignLabelGate (ctx : LabelingContext) (xc : Nat)
+    (tid : SeLe4n.ThreadId) (slot : Nat) (k : Kernel Unit) : Kernel Unit :=
+  fun st =>
+    match callerExtraCapAddr? st tid xc 0 with
+    | none => k st
+    | some rootCPtr =>
+      match resolveCallerCapObject tid rootCPtr (some .write) st with
+      | .error _ => k st
+      | .ok (_, rootId) =>
+        match Architecture.asidPoolAssignChecks slot rootId st with
+        | .error _ => k st
+        | .ok _ =>
+          if asidPoolAssignLabelAdmits ctx slot rootId then k st else .error .flowDenied
+
+/-- A success through the assign's label gate is a success of the arm. -/
+theorem asidPoolAssignLabelGate_ok {ctx : LabelingContext} {xc : Nat} {tid : SeLe4n.ThreadId}
+    {slot : Nat} {k : Kernel Unit} {st : SystemState} {r : Unit × SystemState}
+    (h : asidPoolAssignLabelGate ctx xc tid slot k st = .ok r) : k st = .ok r := by
+  unfold asidPoolAssignLabelGate at h
+  repeat' split at h
+  all_goals first | exact h | cases h
+
+/-- **The gate decides the root's label**: a gate that runs the arm past seL4's
+checks has read `asidPoolAssignLabelAdmits` true of the root the resolution
+answers. -/
+theorem asidPoolAssignLabelGate_admits {ctx : LabelingContext} {xc : Nat}
+    {tid : SeLe4n.ThreadId} {slot : Nat} {k : Kernel Unit} {st : SystemState}
+    {r : Unit × SystemState} {rootCPtr : SeLe4n.CPtr} {cap : Capability}
+    {rootId : SeLe4n.ObjId} {p : VSpaceRoot × SeLe4n.ASID}
+    (h : asidPoolAssignLabelGate ctx xc tid slot k st = .ok r)
+    (hX : callerExtraCapAddr? st tid xc 0 = some rootCPtr)
+    (hR : resolveCallerCapObject tid rootCPtr (some .write) st = .ok (cap, rootId))
+    (hC : Architecture.asidPoolAssignChecks slot rootId st = .ok p) :
+    asidPoolAssignLabelAdmits ctx slot rootId = true := by
+  unfold asidPoolAssignLabelGate at h
+  simp only [hX, hR, hC] at h
+  cases hA : asidPoolAssignLabelAdmits ctx slot rootId with
+  | true => rfl
+  | false => simp [hA] at h
+
 /-- **The flow gates of the two capability-only service arms.**  The service
 query reads the registration its endpoint records, and the revoke removes it,
 so each is a read or a write of the endpoint its extra capability 0 names
@@ -6159,7 +6278,8 @@ capability naming no object (which each arm refuses itself), runs the
 capability-only arm `k` as it is; `dispatchCapabilityOnlyChecked_ok` is the bridge
 back to `k` for a success.  The bind's thread path is gated the same way by its
 label rule (`schedContextBindLabelGate`), which reads only the context's head
-and two static labels. -/
+and two static labels.  The ASID pool's assign is gated by its label rule
+after seL4's own checks (`asidPoolAssignLabelGate`, D89). -/
 def dispatchCapabilityOnlyChecked (ctx : LabelingContext) (sid : SyscallId) (xc : Nat)
     (tid : SeLe4n.ThreadId) (cap : Capability) (k : Kernel Unit) : Kernel Unit :=
   match sid with
@@ -6180,6 +6300,10 @@ def dispatchCapabilityOnlyChecked (ctx : LabelingContext) (sid : SyscallId) (xc 
   | .schedContextBind =>
     match cap.target with
     | .object scId => schedContextBindLabelGate ctx xc tid scId k
+    | _ => k
+  | .asidPoolAssign =>
+    match cap.target with
+    | .asidPool slot => asidPoolAssignLabelGate ctx xc tid slot k
     | _ => k
   | _ => k
 
@@ -6229,7 +6353,8 @@ theorem dispatchCapabilityOnlyChecked_ok {ctx : LabelingContext} {decoded : Sysc
     unfold dispatchCapabilityOnly at hC
     rw [hS] at hC
     cases hT : cap.target <;> rw [hT] at h hC <;> simp only [Option.some.injEq] at hC <;>
-      subst hC <;> first | exact h | exact schedContextBindLabelGate_ok h | skip
+      subst hC <;> first | exact h | exact schedContextBindLabelGate_ok h |
+        exact asidPoolAssignLabelGate_ok h | skip
   · simp only [serviceEndpointArm] at h ⊢
     cases hR : resolveServiceEndpoint .serviceRevoke tid decoded.msgInfo.extraCaps st with
     | error e => simp only [hR] at h; cases h
@@ -6250,11 +6375,12 @@ theorem dispatchCapabilityOnlyChecked_ok {ctx : LabelingContext} {decoded : Sysc
       · simp [serviceQueryStaged, lookupServiceChecked, hA] at h
   · exact tcbBindNotificationArm_ok_of_bind_ok (fun _ _ _ _ hB => bindNotificationChecked_ok hB) h
 
-/-- Every arm but the two service arms and the two binds is ungated. -/
+/-- Every arm but the two service arms, the two binds and the assign is
+ungated. -/
 @[simp] theorem dispatchCapabilityOnlyChecked_of_not_service (ctx : LabelingContext) {sid : SyscallId}
     (xc : Nat) (tid : SeLe4n.ThreadId) (cap : Capability) (k : Kernel Unit)
     (hQ : sid ≠ .serviceQuery) (hR : sid ≠ .serviceRevoke) (hB : sid ≠ .schedContextBind)
-    (hN : sid ≠ .tcbBindNotification) :
+    (hN : sid ≠ .tcbBindNotification) (hA : sid ≠ .asidPoolAssign) :
     dispatchCapabilityOnlyChecked ctx sid xc tid cap k = k := by
   unfold dispatchCapabilityOnlyChecked
   split
@@ -6262,6 +6388,7 @@ theorem dispatchCapabilityOnlyChecked_ok {ctx : LabelingContext} {decoded : Sysc
   · exact absurd rfl hR
   · exact absurd rfl hN
   · exact absurd rfl hB
+  · exact absurd rfl hA
   · rfl
 
 /-! ### The non-blocking syscalls (WS-SX SX7.2)
@@ -9727,7 +9854,7 @@ theorem dispatchWithCapChecked_wildcard_unreachable (sid : SyscallId) :
             .pageTableMap, .pageTableUnmap, .yield, .schedContextConsumed,
             .schedContextYieldTo, .irqHandlerAck, .irqControlGet,
             .irqHandlerSetNotification, .irqHandlerClear,
-            .schedContextUnbindObject] : List SyscallId) := by
+            .schedContextUnbindObject, .asidPoolAssign] : List SyscallId) := by
   cases sid <;> simp [List.mem_cons]
 
 -- ============================================================================

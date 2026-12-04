@@ -379,8 +379,44 @@ theorem pageTableUnmap_objects_invExt {tableId : SeLe4n.ObjId} {st st' : SystemS
 theorem pageTableMap_mappingStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     MappingStage st st' :=
-  MappingStage.of_kindPreservingWrite (fun hI => pageTableMap_objects_invExt hI h)
-    fun hI => pageTableMap_kindPreservingWrite hI h
+  fun hI => by
+    refine ⟨pageTableMap_objects_invExt hI h,
+      fun hL => pageTableMap_preserves_liveMappingsRecorded hI hL h, fun hB => ?_⟩
+    obtain ⟨table, root, level, st1, hT, hR, -, -, -, -, hS1, hS2⟩ :=
+      Architecture.pageTableMap_ok tableId rootId vaddr st st' h
+    have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
+    have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
+    have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hI hS1
+    have hNe : rootId ≠ tableId := fun e => by subst e; rw [hTo] at hRo; cases hRo
+    have hR1 : st1.objects[rootId]? = some (.vspaceRoot root) := by
+      rw [storeObject_objects_ne _ _ _ _ _ hNe hI hS1]; exact hRo
+    have hB1 := storeObject_preserves_bookkeepingAgrees_of_some hB hI hS1 hTo
+    have hB2 := (MappingStage.of_objects_eq (st := st1)
+      (st' := Architecture.recordPhysicalWrites st1 (Architecture.slotStore? st1
+        (root.withTableSlot level (PageTableSlot.indexOf level vaddr) tableId) level
+        (PageTableSlot.indexOf level vaddr)).toList)
+      (Architecture.recordPhysicalWrites_objects _ _)).bookkeeping hI1 hB1
+    exact storeObject_preserves_bookkeepingAgrees_of_some hB2
+      (by rw [Architecture.recordPhysicalWrites_objects]; exact hI1) hS2
+      (by rw [Architecture.recordPhysicalWrites_objects]; exact hR1)
+
+/-- **WS-SX SX53.2 part 3: the ASID assign keeps the mappings recorded**: it
+stores, over an address space no ASID names, the same address space with an
+ASID; an unnamed root holds no mapping epoch (`asidTableConsistent`, read off
+the teardown premises), so the store adds no live mapping. -/
+theorem asidPoolAssign_mappingStage {slot : Nat} {rootId : SeLe4n.ObjId}
+    {st st' : SystemState} (hW : teardownWellFormed st)
+    (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : MappingStage st st' := by
+  obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
+  obtain ⟨hR, hV, -, -⟩ := Architecture.asidPoolAssignChecks_ok hC
+  have hEp := (hW.2.2.2.2.1.2.2.2 rootId root hR hV).1
+  intro hI
+  exact ⟨storeObject_preserves_objects_invExt _ _ _ _ hI hS,
+    fun hL => liveMappingsRecorded_of_epochlessRootStore hR
+      (storeObject_objects_eq _ _ _ _ hI hS)
+      (fun k hk => storeObject_objects_ne _ _ _ k _ hk hI hS)
+      (fun v e hE => by have hC := hE.symm.trans (hEp v); cases hC) hL,
+    fun hB => storeObject_preserves_bookkeepingAgrees_of_some hB hI hS hR⟩
 
 /-- **WS-SX SX42.1: the page-table unmap keeps the mappings recorded**: it
 clears the table's install record, which no record reads, and stores the root

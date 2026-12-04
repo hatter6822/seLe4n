@@ -556,6 +556,16 @@ theorem pageTableMap_keyFrame (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VA
     (storeObject_inert_keyFrame (recordPhysicalWrites_keyFrame k1.2.2 _).2.2 hS2
     (by simp only [Architecture.recordPhysicalWrites_objects, hR1]; rfl) rfl)
 
+/-- WS-SX SX53.2 part 3: **the ASID assign keeps the capability key frame**: it
+stores an address space over the address space it was. -/
+theorem asidPoolAssign_keyFrame (slot : Nat) (rootId : SeLe4n.ObjId) (st st' : SystemState)
+    (hObjInv : st.objects.invExt)
+    (hStep : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
+    capabilityKeyFrame st st' := by
+  obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok hStep
+  exact storeObject_inert_keyFrame hObjInv hS
+    (by rw [(Architecture.asidPoolAssignChecks_ok hC).1]; rfl) rfl
+
 theorem pageTableUnmap_keyFrame (tableId : SeLe4n.ObjId) (st st' : SystemState)
     (hObjInv : st.objects.invExt)
     (hStep : Architecture.pageTableUnmap tableId st = .ok ((), st')) :

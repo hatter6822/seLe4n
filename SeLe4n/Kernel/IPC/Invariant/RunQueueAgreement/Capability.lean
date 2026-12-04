@@ -1234,6 +1234,15 @@ theorem pageTableMap_runQueueStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe
     (recordPhysicalWrites_runQueueStage _ _)).trans
     (storeObject_inert_runQueueStage hS2 (hR1 _) (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
 
+/-- WS-SX SX53.2 part 3: **the ASID assign keeps the run queues in agreement**:
+it stores an address space over an address space. -/
+theorem asidPoolAssign_runQueueStage {slot : Nat} {rootId : SeLe4n.ObjId}
+    {st st' : SystemState} (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
+    RunQueueStage st st' := by
+  obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
+  exact storeObject_inert_runQueueStage hS (Architecture.asidPoolAssignChecks_ok hC).1
+    (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)
+
 theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemState}
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : RunQueueStage st st' := by
   refine RunQueueStage.of_invExt fun hInv => ?_

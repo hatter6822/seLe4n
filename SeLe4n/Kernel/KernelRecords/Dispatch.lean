@@ -783,6 +783,12 @@ theorem dispatchCapabilityOnly_recordsStage
     case object objId =>
       exact RecordsStage.pageTableUnmap hStep
     all_goals try cases hStep
+  case asidPoolAssign =>
+    cases hTgt : cap.target <;> simp only [hTgt] at hStep
+    case asidPool slot =>
+      obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
+      exact RecordsStage.asidPoolAssign hA
+    all_goals try cases hStep
 
 /-! ### The wrapping steps of the capability dispatch -/
 

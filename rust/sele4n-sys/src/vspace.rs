@@ -113,6 +113,38 @@ pub fn page_table_unmap(table_cap: CPtr) -> KernelResult<SyscallResponse> {
     })
 }
 
+/// Assign an address space an ASID of a pool — seL4's
+/// `seL4_ARM_ASIDPool_Assign`.
+///
+/// `pool_cap` names the pool (held with `Write`); `vspace_root` is the
+/// address, **in the caller's CSpace**, of a capability to an address space
+/// that has no ASID yet (held with `Write`), sent as the message's extra
+/// capability 0 (`caps_or_badges[0]` of `buf`, the caller's IPC buffer); the
+/// message carries no word.  A message naming no extra capability is
+/// `TruncatedMessage`; an address space that already has an ASID, or a
+/// capability to anything else, is `InvalidCapability`; a pool no longer in
+/// the ASID table is `FailedLookup`; a full pool is `TargetSlotOccupied`
+/// (seL4's `seL4_DeleteFirst`).  seLe4n also refuses, with `FlowDenied`, an
+/// address space whose security label is not the pool's.
+///
+/// Lean: `asidPoolAssign` (Architecture/AsidPoolAssign.lean), dispatched as
+/// `SyscallId.asidPoolAssign` in `API.lean` (WS-SX SX53.2 part 3).
+#[inline]
+pub fn asid_pool_assign(
+    pool_cap: CPtr,
+    vspace_root: CPtr,
+    buf: &mut IpcBuffer,
+) -> KernelResult<SyscallResponse> {
+    buf.caps_or_badges[0] = vspace_root.raw();
+    invoke_syscall(SyscallRequest {
+        cap_addr: pool_cap,
+        msg_info: MessageInfo::new_const(0, 1, 0),
+        msg_regs: [0, 0, 0, 0],
+        syscall_id: SyscallId::AsidPoolAssign,
+        reply_cap: CPtr::NULL,
+    })
+}
+
 /// Unmap the page a frame capability mapped — seL4's `seL4_ARM_Page_Unmap`.
 ///
 /// Invoked on the frame capability with no message word: the kernel removes

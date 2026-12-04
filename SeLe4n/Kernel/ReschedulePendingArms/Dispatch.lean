@@ -468,6 +468,20 @@ theorem schedContextUnbindNotificationObject_stepCovers {e : CoreId} {st st' : S
     (hRes := by rw [unbindSchedContextNotification_machine])
     (hBank := banksKeptOffCore_of_eq (by rw [unbindSchedContextNotification_machine]))
 
+/-- **WS-SX SX53.2 part 3: the ASID assign** stores an address space over itself
+with an ASID, which keeps every scheduling key. -/
+theorem asidPoolAssignFromCap_stepCovers {e : CoreId} {st st' : SystemState}
+    {tid : SeLe4n.ThreadId} {slot : Nat} {root? : Option SeLe4n.CPtr}
+    (hObjInv : st.objects.invExt)
+    (h : asidPoolAssignFromCap tid slot root? st = .ok ((), st')) :
+    stepCovers e st st' ∧ st'.objects.invExt := by
+  obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok h
+  have hM : st'.machine = st.machine := by
+    obtain ⟨_, _, -, hS⟩ := Architecture.asidPoolAssign_ok hA
+    exact storeObject_machine_eq _ _ _ _ hS
+  exact (asidPoolAssign_keyFrame _ _ _ _ hObjInv hA).stepCoversInv
+    (hRes := by rw [hM]) (hBank := banksKeptOffCore_of_eq (by rw [hM]))
+
 /-- The `Call`-gated reply write keeps the capability key frame: it is a
 return-frame write or the identity (`Architecture.writeCallReturnWord_of_frame`). -/
 theorem writeCallReturnWord_keyFrame (st : SystemState) (tid : SeLe4n.ThreadId) (w : UInt64)
@@ -1566,6 +1580,7 @@ theorem dispatchCapabilityOnly_stepCovers {decoded : SyscallDecodeResult} {cap :
         (hRes := by rw [mintReplyCapWithCdt_machine_eq h]) (hBank := banksKeptOffCore_of_eq (by rw [mintReplyCapWithCdt_machine_eq h]))
     | exact (vspaceMapOrRemapFromFrameCap_keyFrame _ _ _ _ _ hInv h).stepCoversInv
     | exact (vspaceUnmapFrameCap_keyFrame _ _ _ _ hInv h).stepCoversInv
+    | exact asidPoolAssignFromCap_stepCovers hInv h
     | exact (capabilityKeyFrame_of_objects_scheduler_eq hInv
         (Architecture.vspaceUnifyInstructionPage_frame h).1
         (Architecture.vspaceUnifyInstructionPage_frame h).2.2.1).stepCoversInv

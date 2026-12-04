@@ -2389,6 +2389,7 @@ def frozenOpCoverage : SyscallId → Bool
   | .irqHandlerSetNotification => false -- WS-ZA ZA6.32: a finalising delete and a copy into the line's node; no frozen-phase variant defined
   | .irqHandlerClear => false        -- WS-ZA ZA6.32: a finalising delete of the line's node slot; no frozen-phase variant defined
   | .schedContextUnbindObject => false -- WS-SX SX8.3: per-core scheduler op (the thread path's requeue and reschedule); no frozen-phase variant defined
+  | .asidPoolAssign => false -- WS-SX SX53.2 part 3: rebinds a VSpace root's ASID (a root store with its ASID table write); the frozen phase models no ASID assignment
   | .tcbBindNotification => false    -- WS-SM SM6.B: production object-store op; no frozen-phase variant defined
   | .tcbUnbindNotification => false  -- WS-SM SM6.B: ditto
   | .mintReplyCap => false           -- PR #822 Phase H: structural cap insertion (like cspaceCopy); builder-only, no frozen-phase variant

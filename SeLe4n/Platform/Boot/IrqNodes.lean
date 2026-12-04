@@ -320,13 +320,14 @@ and writes no thread, queue, notification, untyped, ASID or tree. -/
 theorem installIrqNodes_bootStartShape {n : Nat} {ist : IntermediateState}
     (hFresh : irqNodesFresh n ist.state = true) (h : bootStartShape ist) :
     bootStartShape (installIrqNodes n ist) := by
-  obtain ⟨hShape, hFields, ⟨hAsid, hRoot⟩, hUnt, ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQ⟩, hBind,
+  obtain ⟨hShape, hFields, hAsidShape, hUnt, ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQ⟩, hBind,
     hMaps⟩ := h
   have hTcb := installIrqNodes_getTcb? hFresh
   refine ⟨fun oid obj hObj => ?_,
     installIrqNodes_induct (fun i => bootQuiescentFields i.state) n
       (fun i e _ hq => createBootObject_bootQuiescentFields i e hq) ist hFields,
-    ⟨fun asid oid hA => ?_, fun oid root hR => ?_⟩,
+    asidShape_of_rootsKept (installIrqNodes_asidTable n ist) (fun oid root hr => ?_)
+      (fun oid root hR => ?_) hAsidShape,
     untypedRegionsDisjoint_of_untyped_subset hUnt fun oid ut hO => ?_,
     ⟨rq, re, rp, (installIrqNodes_scheduler n ist).trans hSch⟩,
     SystemState.runQueueRefined_of_frame
@@ -350,14 +351,11 @@ theorem installIrqNodes_bootStartShape {n : Nat} {ist : IntermediateState}
   · rcases installIrqNodes_objects_cases hFresh oid with e | ⟨-, e⟩
     · rw [e] at hObj; exact hShape oid obj hObj
     · rw [e] at hObj; cases hObj; exact irqNodeCNode_bootObjectShape
-  · rw [installIrqNodes_asidTable] at hA
-    obtain ⟨root, hr, ha⟩ := hAsid asid oid hA
-    rcases installIrqNodes_objects_cases hFresh oid with e | ⟨e0, -⟩
-    · exact ⟨root, by rw [e]; exact hr, ha⟩
+  · rcases installIrqNodes_objects_cases hFresh oid with e | ⟨e0, -⟩
+    · rw [e]; exact hr
     · rw [e0] at hr; cases hr
-  · rw [installIrqNodes_asidTable]
-    rcases installIrqNodes_objects_cases hFresh oid with e | ⟨-, e⟩
-    · rw [e] at hR; exact hRoot oid root hR
+  · rcases installIrqNodes_objects_cases hFresh oid with e | ⟨-, e⟩
+    · rw [e] at hR; exact hR
     · rw [e] at hR; cases hR
   · rcases installIrqNodes_objects_cases hFresh oid with e | ⟨-, e⟩
     · rw [e] at hO; exact hO

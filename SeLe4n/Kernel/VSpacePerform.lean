@@ -312,7 +312,9 @@ for `args.asid`. -/
   args.perms.wxCompliant &&
   Architecture.pageMappingAligned args.vaddr frame.base &&
   (match st.getVSpaceRoot? rootId with
-   | some root => root.asid == args.asid && (root.mappings[args.vaddr]?).isNone
+   | some root =>
+     root.asid == args.asid && decide (args.asid ≠ SeLe4n.ASID.invalid) &&
+       (root.mappings[args.vaddr]?).isNone
    | none => false) &&
   st.asidTable.holds args.asid rootId &&
   st.objects.findsInPlace rootId &&
@@ -341,6 +343,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_eq_stepAt
     (paddr : SeLe4n.PAddr) (perms : PagePermissions) (rootId : SeLe4n.ObjId)
     (root : VSpaceRoot) (st : SystemState)
     (hR : st.objects[rootId]? = some (.vspaceRoot root)) (hAs : root.asid = asid)
+    (hVa : asid ≠ SeLe4n.ASID.invalid)
     (hH : st.asidTable.holds asid rootId = true) (hF : root.mappings[vaddr]? = none)
     (hWx : perms.wxCompliant = true) (hAl : Architecture.pageMappingAligned vaddr paddr = true)
     (hCanon : vaddr.isCanonical = true)
@@ -348,7 +351,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_eq_stepAt
     (hPg : paddr.toNat % Architecture.pageBytes = 0) (hIn : st.objects.findsInPlace rootId = true) :
     Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore ec asid vaddr paddr perms st
       = .ok ((), vspaceMapStepAt ec asid vaddr paddr perms rootId st) := by
-  have hRes := resolveAsidRoot_of_holds hH hR hAs
+  have hRes := resolveAsidRoot_of_holds hVa hH hR hAs
   have hFresh : Architecture.vspaceHasTranslation st asid vaddr = false := by
     unfold Architecture.vspaceHasTranslation
     rw [hRes]
@@ -392,12 +395,13 @@ beside the translation in the root, the counter advanced in the frame. -/
 theorem tagFrameMapping_eq_inSlot (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (rootId frameId : SeLe4n.ObjId) {perms : PagePermissions} (st : SystemState) (root : VSpaceRoot) (fr : FrameObject)
     (hR : st.objects[rootId]? = some (.vspaceRoot root)) (hAs : root.asid = asid)
+    (hVa : asid ≠ SeLe4n.ASID.invalid)
     (hH : st.asidTable.holds asid rootId = true) (hFr : st.objects[frameId]? = some (.frame fr))
     (hIn : st.objects.findsInPlace rootId = true) (hNe : rootId ≠ frameId) :
     tagFrameMapping asid vaddr frameId perms st =
       .ok (fr.mapEpoch, (st.storeVSpaceRootWith rootId (rootWithEpoch vaddr fr.mapEpoch)).storeFrameWith
         frameId (frameWithNextEpoch perms)) := by
-  have hRes := resolveAsidRoot_of_holds hH hR hAs
+  have hRes := resolveAsidRoot_of_holds hVa hH hR hAs
   have hG : st.getFrame? frameId = some fr := by simp only [SystemState.getFrame?, hFr]
   have hS1 := SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hR
     (rootWithEpoch vaddr fr.mapEpoch) rfl
@@ -484,12 +488,12 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
   simp only [hFA, hV, hGR, Bool.true_and, Bool.and_eq_true, Bool.not_eq_true',
     beq_iff_eq, decide_eq_true_eq, Option.isNone_iff_eq_none, hFid] at hA
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hWin, hLive⟩, hReady⟩, -⟩, hCanon⟩, hBound⟩, hPg⟩, hWx⟩, hAl⟩,
-    ⟨hAs, hFresh⟩⟩, hH⟩, hInR⟩, hInF⟩ := hA
+    ⟨⟨hAs, hVa⟩, hFresh⟩⟩, hH⟩, hInR⟩, hInF⟩ := hA
   have hNe : rootId ≠ frameObjId := by
     intro h; rw [h, hFr] at hR; cases hR
   -- the address-space step
   have hStep := vspaceMapPageCheckedWithShootdownFromStatePerCore_eq_stepAt ec args.asid args.vaddr
-    frame.base args.perms rootId root st hR hAs hH hFresh hWx hAl hCanon hBound hPg hInR
+    frame.base args.perms rootId root st hR hAs hVa hH hFresh hWx hAl hCanon hBound hPg hInR
   let f := rootWithMapping args.vaddr frame.base args.perms
   let st3 := vspaceMapStepAt ec args.asid args.vaddr frame.base args.perms rootId st
   obtain ⟨hO3, hA3⟩ := vspaceMapStepAt_objects ec args.asid args.vaddr frame.base args.perms rootId st
@@ -506,7 +510,7 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
     rw [hO3', RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]; exact hInR
   have hH3 : st3.asidTable.holds args.asid rootId = true := by rw [hA3']; exact hH
   have hTag := tagFrameMapping_eq_inSlot args.asid args.vaddr rootId frameObjId (perms := args.perms) st3 (f root) frame
-    hR3 hAs hH3 hFr3 hInAfterStep hNe
+    hR3 hAs hVa hH3 hFr3 hInAfterStep hNe
   have hEpoch : frameMapEpochOf st3 frameObjId = frame.mapEpoch := by
     unfold frameMapEpochOf; simp only [SystemState.getFrame?, hFr3]
   -- the record
@@ -787,7 +791,8 @@ def pageTableMapAdmittedAt (st : SystemState) (tableId rootId : SeLe4n.ObjId)
    | some _ => true
    | none => false) &&
   (match st.getVSpaceRoot? rootId with
-   | some root => root.tableBase.isSome && (root.missingLevel? vaddr).isSome
+   | some root => decide (root.asid ≠ SeLe4n.ASID.invalid) && root.tableBase.isSome &&
+       (root.missingLevel? vaddr).isSome
    | none => false) &&
   !Architecture.pageTableInstallLive st tableId &&
   Architecture.pageTableAddressable vaddr &&
@@ -834,7 +839,7 @@ def pageTableMapPastUserTopAt (st : SystemState) (tableId rootId : SeLe4n.ObjId)
    | some _ => true
    | none => false) &&
   (match st.getVSpaceRoot? rootId with
-   | some _ => true
+   | some root => decide (root.asid ≠ SeLe4n.ASID.invalid)
    | none => false) &&
   !Architecture.pageTableInstallLive st tableId
 
@@ -851,10 +856,11 @@ theorem pageTableMap_of_pastUserTopAt {tableId rootId : SeLe4n.ObjId}
   cases hR : st.getVSpaceRoot? rootId with
   | none => simp [hT, hR] at h
   | some root =>
-  simp only [hT, hR, Bool.and_true, Bool.and_eq_true, Bool.not_eq_true'] at h
-  obtain ⟨hC, hLive⟩ := h
+  simp only [hT, hR, Bool.and_true, Bool.and_eq_true, Bool.not_eq_true',
+    decide_eq_true_eq] at h
+  obtain ⟨⟨hC, hV⟩, hLive⟩ := h
   dsimp only
-  cases hB : root.tableBase <;> simp [hLive, hC]
+  cases hB : root.tableBase <;> simp [hLive, hC, hV]
 
 open SeLe4n.Kernel.RobinHood in
 /-- **WS-ZA ZA5.4: an admitted table install is its writes.** -/
@@ -874,8 +880,8 @@ theorem pageTableMap_of_admitted (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n
   have hR : st.objects[rootId]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
   simp only [hGT, hGR, Bool.true_and, Bool.and_eq_true, Bool.not_eq_true',
-    Option.isSome_iff_exists] at hA
-  obtain ⟨⟨⟨⟨⟨hTB, level, hM⟩, hLive⟩, hAddr⟩, hInT⟩, hInR⟩ := hA
+    Option.isSome_iff_exists, decide_eq_true_eq] at hA
+  obtain ⟨⟨⟨⟨⟨⟨hV, hTB⟩, level, hM⟩, hLive⟩, hAddr⟩, hInT⟩, hInR⟩ := hA
   have hNe : tableId ≠ rootId := by intro h; rw [h, hR] at hT; cases hT
   have hLv : pageTableMapLevelAt st rootId vaddr = level := by
     unfold pageTableMapLevelAt; rw [hGR]; dsimp only; rw [hM]
@@ -900,7 +906,7 @@ theorem pageTableMap_of_admitted (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n
   unfold Architecture.pageTableMap
   rw [hGT, hGR]
   dsimp only
-  simp only [hLive, hTB', Architecture.pageTableAddressable_isCanonical hAddr, hAddr,
+  simp only [hLive, hV, hTB', Architecture.pageTableAddressable_isCanonical hAddr, hAddr,
     Bool.not_true, Bool.false_eq_true, ↓reduceIte, hM]
   rw [hS1]
   dsimp only

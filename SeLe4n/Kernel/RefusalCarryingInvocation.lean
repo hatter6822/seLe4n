@@ -476,6 +476,14 @@ def dispatchInvocationBy (ctx : LabelingContext) (sid : SyscallId) (capAddr : Se
     match cap.target with
     | .object objId => Architecture.pageTableUnmap objId st
     | _ => .error (.invalidCapability 0)
+  | .asidPoolAssign =>
+    match cap.target with
+    | .asidPool slot =>
+      -- WS-SX SX53.2 part 3 (D89): the checked dispatch's label rule, ahead of
+      -- the arm.
+      asidPoolAssignLabelGate ctx xc tid slot
+        (fun st => asidPoolAssignFromCap tid slot (callerExtraCapAddr? st tid xc 0) st) st
+    | _ => .error (.invalidCapability 0)
   | _ => .error .illegalState
 
 /-- What routing an invocation rests on: it is inert, records no
@@ -1174,6 +1182,27 @@ refusal is read where it is, never rebuilt. -/
         (fun st => serviceQueryPerform st tid epId)
         (lookupServiceChecked ctx tid epId)
         (fun r => .ok ((), Architecture.writeCallReturnWord r.2 tid r.1.sid.val.toUInt64)) st
+    | _ => .error (.invalidCapability 0, st)
+  -- WS-SX SX53.2 part 3: `ARM_ASIDPool_Assign`, the root read as extra
+  -- capability 0 and resolved in continuation form, so neither an `Option`
+  -- nor a capability pair is built; then seL4's checks, the label rule (D89)
+  -- and the root's store, in the label gate's order.
+  | .asidPoolAssign =>
+    match cap.target with
+    | .asidPool slot =>
+      callerExtraCapAddrK st tid xc 0 (fun _ => .error (.truncatedMessage, st)) fun rootCPtr =>
+      resolveCallerCapObjectK tid rootCPtr (some .write) st
+        (KernelError.argumentCapRefusal Architecture.asidPoolAssignRootCapNumber
+          (fun e => .error (e, st)))
+        (fun _ rootId =>
+          match Architecture.asidPoolAssignChecks slot rootId st with
+          | .error e => .error (e, st)
+          | .ok (root, a) =>
+            if asidPoolAssignLabelAdmits ctx slot rootId then
+              match storeObject rootId (.vspaceRoot { root with asid := a }) st with
+              | .error e => .error (e, st)
+              | .ok r => .ok r
+            else .error (.flowDenied, st))
     | _ => .error (.invalidCapability 0, st)
   | _ =>
     match dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap st with
@@ -2018,6 +2047,41 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
         intro hA
         simp only [dispatchInvocationBy, serviceEndpointArm, hR,
           serviceQueryStaged_of_admitted ctx tid epId st hA]
+    all_goals rfl
+  case asidPoolAssign =>
+    cases target
+    case asidPool slot =>
+      dsimp only
+      rw [callerExtraCapAddrK_eq]
+      cases hX : callerExtraCapAddr? st tid xc 0 with
+      | none =>
+        simp [RefusalCarrying.ofKernel, dispatchInvocationBy, asidPoolAssignLabelGate,
+          asidPoolAssignFromCap, hX]
+      | some rootCPtr =>
+      dsimp only
+      rw [resolveCallerCapObjectK_eq]
+      cases hRs : resolveCallerCapObject tid rootCPtr (some .write) st with
+      | error e =>
+        simp [RefusalCarrying.ofKernel, dispatchInvocationBy, asidPoolAssignLabelGate,
+          asidPoolAssignFromCap, hX, hRs, KernelError.argumentCapRefusal]
+      | ok pr =>
+        obtain ⟨_, rootId⟩ := pr
+        dsimp only
+        cases hC : Architecture.asidPoolAssignChecks slot rootId st with
+        | error e =>
+          simp [RefusalCarrying.ofKernel, dispatchInvocationBy, asidPoolAssignLabelGate,
+            asidPoolAssignFromCap, Architecture.asidPoolAssign, hX, hRs, hC]
+        | ok p =>
+          obtain ⟨root, a⟩ := p
+          dsimp only
+          cases hL : asidPoolAssignLabelAdmits ctx slot rootId with
+          | false =>
+            simp [RefusalCarrying.ofKernel, dispatchInvocationBy, asidPoolAssignLabelGate, hX,
+              hRs, hC, hL]
+          | true =>
+            simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, asidPoolAssignLabelGate,
+              asidPoolAssignFromCap, Architecture.asidPoolAssign, hX, hRs, hC, hL, ↓reduceIte]
+            rfl
     all_goals rfl
   all_goals
     dsimp only [RefusalCarrying.ofKernel]

@@ -532,6 +532,12 @@ theorem dispatchCapabilityOnly_lendersStep (ctx : LabelingContext)
     case object objId =>
       exact LendersStep.of_frame <| LendersFrame.pageTableUnmap hInv hStep
     all_goals try cases hStep
+  case asidPoolAssign =>
+    cases hTgt : cap.target <;> simp only [hTgt] at hStep
+    case asidPool slot =>
+      obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
+      exact LendersStep.of_frame <| LendersFrame.asidPoolAssign hInv hA
+    all_goals try cases hStep
 /-- **`SchedContext_Bind`'s label equations are its gate's** (WS-SX SX17, D35):
 a checked capability-only arm that succeeds on the bind passed
 `schedContextBindLabelGate`, which admits the thread, or the notification, the

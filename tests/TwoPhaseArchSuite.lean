@@ -545,21 +545,21 @@ private def tph015c_postBootWxInvariantHolds : IO Unit := do
   | .error e =>
       throw <| IO.userError s!"tph015c: bootFromPlatformChecked failed: {e}"
 
-/-- TPH-015d: After a successful checked boot, the asidTable maps the
-    boot VSpaceRoot's ASID to the reserved ObjId.  This validates that
-    `installBootVSpaceRoot` correctly registers the ASID for downstream
-    `resolveAsidRoot`-based VSpace operations. -/
-private def tph015d_asidTableHasBootRoot : IO Unit := do
+/-- TPH-015d: After a successful checked boot, the boot VSpaceRoot is the
+    kernel's global address space at the reserved ObjId, and the ASID table
+    binds nothing at its ASID 0 (WS-SX SX53.2 part 3: an unassigned root holds
+    `ASID.invalid`, which the table never binds). -/
+private def tph015d_bootRootIsGlobalVSpace : IO Unit := do
   match bootFromPlatformChecked tph015BootConfig with
   | .ok ist =>
       let asid := SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot.asid
       let oid := SeLe4n.Platform.RPi5.rpi5BootVSpaceRootObjId
-      match ist.state.asidTable[asid]? with
-      | some recordedOid =>
-          expect "TPH-015d post-boot asidTable maps boot VSpace ASID to reserved ObjId"
-            (recordedOid == oid)
-      | none =>
-          throw <| IO.userError "tph015d: asidTable does not register boot VSpace ASID"
+      expect "TPH-015d post-boot global VSpace root is the reserved ObjId"
+        (ist.state.globalVSpaceRoot == some oid)
+      expect "TPH-015d the boot VSpace root holds ASID 0"
+        (asid == SeLe4n.ASID.invalid)
+      expect "TPH-015d the ASID table binds nothing at ASID 0"
+        (ist.state.asidTable[asid]?.isNone)
   | .error e =>
       throw <| IO.userError s!"tph015d: bootFromPlatformChecked failed: {e}"
 
@@ -761,6 +761,39 @@ private def tph015n_paddrBound : IO Unit := do
   expect "TPH-015r CONTROL: the page below 2^40 is admitted"
     (SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck (rootMappingAt (2 ^ 40 - 4096)))
 
+/-- TPH-015s (WS-SX SX53.2 part 3): the binding-root check refuses a kernel
+    root that installs an intermediate table.  The kernel's root is named by no
+    ASID (`globalVSpaceRoot`), so `asidTableConsistent` holds it to no mapping
+    epoch and no table; the check's `VSpaceRootNoTables` conjunct is what keeps
+    the boot from installing one.  The relation broken is that one alone: the
+    same root with no table is admitted, by the check and by the boot. -/
+private def tph015s_kernelRootTableRefused : IO Unit := do
+  let base := rootMappingAt 0x1000
+  let tabled : VSpaceRoot :=
+    { base with tables := [⟨1, 0, SeLe4n.ObjId.ofNat 7⟩] }
+  expect "TPH-015s a binding root with an installed table is refused"
+    (!SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck tabled)
+  expect "TPH-015s CONTROL: the same root with no table is admitted"
+    (SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck base)
+  -- `rootMappingAt`'s table is one insert into an empty one, and the table
+  -- slot leaves the mappings as they are.
+  let hM : base.mappings.invExt :=
+    SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt _ _ _
+      (SeLe4n.Kernel.RobinHood.RHTable.empty_invExt 16 (by omega))
+  let cfgOf : (root : VSpaceRoot) → root.mappings = base.mappings → PlatformConfig :=
+    fun root hEq =>
+      { initialObjects := [],
+        machineConfig := SeLe4n.defaultMachineConfig
+        bootVSpaceRoot := some { id := SeLe4n.ObjId.ofNat 1, root := root, hMappings := hEq ▸ hM } }
+  expect "TPH-015s the boot refuses a kernel root with an installed table, by the boot-safety gate"
+    (match bootFromPlatformChecked (cfgOf tabled rfl) with
+      | .error e => e == bootVSpaceRootUnsafeBootError
+      | .ok _ => false)
+  expect "TPH-015s CONTROL: the boot installs the same root with no table"
+    (match bootFromPlatformChecked (cfgOf base rfl) with
+      | .error _ => false
+      | .ok _ => true)
+
 /-- WS-BP BP7.1: the table page a configured root at `id` owns — one page of
     the fixture's pool (`withRpi5Root`), distinct per id, since two roots over
     one table would be one address space (`bootRootTablesPlaced`). -/
@@ -789,16 +822,17 @@ private def withRpi5Root (objs : List ObjectEntry) : PlatformConfig :=
 /-- TPH-015n (WS-BP BP3.2): a configured thread's VSpace root is admitted
     **and its ASID is registered** — the write whose absence was the whole
     reason the retired gate refused every configured root.  The binding's root
-    keeps its own ASID alongside it. -/
+    stays the kernel's global address space beside it, at ASID 0, which the
+    table never binds (WS-SX SX53.2 part 3). -/
 private def tph015n_userVSpaceAdmittedAndRegistered : IO Unit := do
   match bootFromPlatformChecked (withRpi5Root [userRootEntry 9 1]) with
   | .error e => throw <| IO.userError s!"tph015n: user VSpace root refused: {e}"
   | .ok ist =>
       expect "TPH-015n configured user VSpace root admitted with its ASID registered"
         (ist.state.asidTable[SeLe4n.ASID.ofNat 1]? == some (SeLe4n.ObjId.ofNat 9))
-      expect "TPH-015n binding root keeps ASID 0 beside it"
-        (ist.state.asidTable[SeLe4n.ASID.ofNat 0]? ==
-          some SeLe4n.Platform.RPi5.rpi5BootVSpaceRootObjId)
+      expect "TPH-015n binding root stays the global address space beside it"
+        (ist.state.globalVSpaceRoot == some SeLe4n.Platform.RPi5.rpi5BootVSpaceRootObjId &&
+          ist.state.asidTable[SeLe4n.ASID.ofNat 0]?.isNone)
 
 /-- TPH-015o (WS-BP BP3.2): two VSpace roots on one ASID are refused —
     between two configured roots, and between a configured root and the
@@ -917,7 +951,7 @@ def main : IO Unit := do
   tph015a_bootSucceeds
   tph015b_postBootHasVSpaceRoot
   tph015c_postBootWxInvariantHolds
-  tph015d_asidTableHasBootRoot
+  tph015d_bootRootIsGlobalVSpace
   tph015e_noBootVSpaceCompat
   tph015f_objIdCollisionRejected
   tph015g_admissionWitness
@@ -931,7 +965,8 @@ def main : IO Unit := do
   tph015j_sentinelBootVSpaceObjIdRejected
   tph015k_unsafeBootVSpaceRejected
   tph015l_nonCanonicalVAddrRejected
+  tph015s_kernelRootTableRefused
 
   IO.println "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
-  IO.println "  All 28 two-phase architecture tests passed!"
+  IO.println "  All 29 two-phase architecture tests passed!"
   IO.println "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"

@@ -273,6 +273,8 @@ theorem dispatchCapabilityOnly_bankAgree {decoded : SyscallDecodeResult}
     | exact hF (pageTableUnmap_savedRegsKept hInv h)
         ((pageTableUnmap_keyFrame _ _ _ hInv h).stepCoversInv (e := e'))
     | exact hF (irqHandlerAck_savedRegsKept h) (irqHandlerAck_stepCovers (e := e') hInv h)
+    | exact hF (asidPoolAssignFromCap_savedRegsKept hInv h)
+        (asidPoolAssignFromCap_stepCovers (e := e') hInv h)
     | exact hO (cspaceDeleteSlotZombie_stepCovers _ _ _ _ _ hB (irqHandlerClear_ok h).2).1
         (cspaceDeleteSlotZombie_savedRegsKeptOffCore B hB (irqHandlerClear_ok h).2)
     | exact hF (irqControlGet_savedRegsKept hInv

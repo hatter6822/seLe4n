@@ -1162,6 +1162,16 @@ theorem RHTable.vacant_invExtK [BEq α] [Hashable α] [LawfulBEq α] (t : RHTabl
   · intro i j hi hj ei ej hI; rw [hNone] at hI; cases hI
   · intro p hp e hE; rw [hNone] at hE; cases hE
 
+/-- WS-SX SX53.2 part 3: **a vacant table answers no key.** -/
+theorem RHTable.get?_none_of_vacant [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β)
+    (h : t.vacant = true) (k : α) : t.get? k = none := by
+  have hK := RHTable.vacant_invExtK t h
+  have hSize : t.size = 0 := by
+    unfold RHTable.vacant at h
+    simp only [Bool.and_eq_true, beq_iff_eq] at h
+    exact h.1.2
+  exact RHTable.get?_none_of_size_zero _ hK.1 hSize k
+
 -- ============================================================================
 -- V3-B Phase 1: erase_preserves_invExtK
 -- ============================================================================

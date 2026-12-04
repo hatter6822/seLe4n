@@ -2364,6 +2364,7 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.Architecture.overflowDeliveryWrites_storeUserWord,
   ``SeLe4n.Kernel.Architecture.pageOffset_lt,
   ``SeLe4n.Kernel.Architecture.pageTableMap_ok_installed,
+  ``SeLe4n.Kernel.Architecture.resolveAsidRoot_invalid,
   ``SeLe4n.Kernel.Architecture.pageTableUnmap_preserves_tlbInvalidationConsistent_perCore,
   ``SeLe4n.Kernel.Architecture.pageTableUpdate_icache_coherent_under_sequence,
   ``SeLe4n.Kernel.Architecture.pageTableWalkDepth_some_of_pageTableWalk_some,

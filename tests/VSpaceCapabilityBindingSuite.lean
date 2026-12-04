@@ -101,6 +101,9 @@ because the defect lived in dispatch and only dispatch can witness it.
   untyped cannot back one.  One revocation retires both roots and the frame and
   releases both ASIDs, and the next carve, which resets the childless
   capability, reuses the released ASID and page.
+* §5q — **WS-SX SX53.2 part 3: `seL4_ARM_ASIDPool_Assign`.**  A pool
+  capability names an unnamed root with the pool's first free ASID, in seL4's
+  order of refusals, and (D89) only when the root's label is the pool's.
 * §6 — the authorized positive paths still work (the gate is not a blanket
   denial).
 -/
@@ -2136,6 +2139,105 @@ private def zero (page : Nat) : Architecture.PhysicalWrite :=
 encoder: the page's address and `0b11` (ARM ARM D8.3.1). -/
 private def tableDesc (page : Nat) : UInt64 := page.toUInt64 ||| (0b11 : UInt64)
 
+-- ============================================================================
+-- §5q  WS-SX SX53.2 part 3 — `seL4_ARM_ASIDPool_Assign`
+-- ============================================================================
+
+private def assignCn     : SeLe4n.ObjId    := ⟨1500⟩
+private def assignRoot   : SeLe4n.ObjId    := ⟨1501⟩
+private def assignNamed  : SeLe4n.ObjId    := ⟨1502⟩
+private def assignCaller : SeLe4n.ThreadId := ⟨1503⟩
+
+/-- The pool slot the fixture's table holds taken; slot 2 is not. -/
+private def assignPoolSlot : Nat := 1
+
+/-- The caller's CSpace: slot 0 the taken pool's capability, slot 1 an unnamed
+root's, slot 2 a named root's, slot 3 the untaken pool's, slot 4 a read-only
+capability to the unnamed root. -/
+private def assignScenario : SystemState :=
+  let capTo (t : CapTarget) (rs : List AccessRight) : Capability :=
+    { target := t, rights := AccessRightSet.ofList rs }
+  let unnamed : VSpaceRoot :=
+    { asid := SeLe4n.ASID.invalid, mappings := SeLe4n.Kernel.RobinHood.RHTable.empty 16 }
+  let base :=
+    (BootstrapBuilder.empty
+      |>.withObject assignRoot (.vspaceRoot unnamed)
+      |>.withObject assignNamed (.vspaceRoot (fixtureMappableRoot (SeLe4n.ASID.ofNat 7)))
+      |>.withObject assignCn (.cnode
+          (CNode.ofList 4
+            [(SeLe4n.Slot.ofNat 0, capTo (.asidPool assignPoolSlot) [.read, .write]),
+             (SeLe4n.Slot.ofNat 1, capTo (.object assignRoot) [.read, .write]),
+             (SeLe4n.Slot.ofNat 2, capTo (.object assignNamed) [.read, .write]),
+             (SeLe4n.Slot.ofNat 3, capTo (.asidPool 2) [.read, .write]),
+             (SeLe4n.Slot.ofNat 4, capTo (.object assignRoot) [.read])]))
+      |>.withObject assignCaller.toObjId (.tcb
+          { tid := assignCaller, priority := ⟨40⟩, domain := ⟨0⟩,
+            spaceCells := SeLe4n.Model.TCB.spaceCellsOf assignCn assignNamed,
+            ipcBuffer := SeLe4n.VAddr.ofNat 4096 })
+      |>.withRunnable [assignCaller]
+      |>.build)
+  { base with asidPools := Vector.ofFn fun k => k.val == assignPoolSlot }
+
+/-- `.asidPoolAssign` on the pool capability at `poolSlot`, the root named as
+extra capability 0 (`extraCaps` of them staged). -/
+private def decodeAssign (poolSlot : Nat) (extraCaps : Nat := 1) : SyscallDecodeResult :=
+  { capAddr   := SeLe4n.CPtr.ofNat poolSlot
+  , msgInfo   := { length := 0, extraCaps := extraCaps, label := 0 }
+  , syscallId := .asidPoolAssign
+  , msgRegs   := #[] }
+
+/-- The assign under `ctx`, the root the capability at `rootSlot`. -/
+private def assignUnder (ctx : SeLe4n.Kernel.LabelingContext) (d : SyscallDecodeResult)
+    (rootSlot : Nat) (st : SystemState) : Except KernelError (Unit × SystemState) :=
+  dispatchSyscallCheckedAsCurrent ctx d assignCaller Concurrency.bootCoreId
+    (SeLe4n.Testing.withSenderCapAddrs st assignCaller #[SeLe4n.CPtr.ofNat rootSlot])
+
+private def assignAs (d : SyscallDecodeResult) (rootSlot : Nat) (st : SystemState) :
+    Except KernelError (Unit × SystemState) :=
+  assignUnder SeLe4n.Kernel.harnessLabelingContext d rootSlot st
+
+private def runAsidPoolAssignChecks : IO Unit := do
+  IO.println "-- §5q `seL4_ARM_ASIDPool_Assign` names an unnamed root from the pool (WS-SX SX53.2 part 3)"
+  let st := assignScenario
+  let isErr (e : KernelError) (r : Except KernelError (Unit × SystemState)) : Bool :=
+    match r with | .error e' => e' == e | .ok _ => false
+  let first := SeLe4n.ASID.ofNat (assignPoolSlot * asidPoolSize)
+  match assignAs (decodeAssign 0) 1 st with
+  | .error e => throw (IO.userError s!"  FAIL: the assign of an unnamed root was refused: {repr e}")
+  | .ok ((), st') =>
+    assertBool "the assign names the root with the pool's first free ASID"
+      ((rootAt st' assignRoot.toNat).map (·.asid) == some first)
+    assertBool "the ASID table binds that ASID to the root"
+      ((resolveAsidRoot st' first).map (·.1) == some assignRoot)
+    assertBool "NEGATIVE: the same root assigned again is refused (invalidCapability 1) — it has an ASID"
+      (isErr (.invalidCapability 1) (assignAs (decodeAssign 0) 1 st'))
+  assertBool "NEGATIVE: a root that already has an ASID is refused (invalidCapability 1)"
+    (isErr (.invalidCapability 1) (assignAs (decodeAssign 0) 2 st))
+  assertBool "NEGATIVE: a pool slot the table does not hold taken is refused (failedLookup)"
+    (isErr (.failedLookup false .invalidRoot) (assignAs (decodeAssign 3) 1 st))
+  assertBool "NEGATIVE: a message naming no root capability is refused (truncatedMessage)"
+    (isErr .truncatedMessage (assignAs (decodeAssign 0 0) 1 st))
+  assertBool "NEGATIVE: a root capability without the write right is refused"
+    (match assignAs (decodeAssign 0) 4 st with | .error _ => true | .ok _ => false)
+  -- Every entry of the pool bound: seL4's `DeleteFirst`.
+  let bindEntry (t : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ASID SeLe4n.ObjId) (i : Nat) :=
+    t.insert (SeLe4n.ASID.ofNat (assignPoolSlot * asidPoolSize + i)) assignNamed
+  let fullTable := (List.range asidPoolSize).foldl bindEntry st.asidTable
+  let full : SystemState := { st with asidTable := fullTable }
+  assertBool "NEGATIVE: a pool whose every entry is bound is refused (targetSlotOccupied)"
+    (isErr .targetSlotOccupied (assignAs (decodeAssign 0) 1 full))
+  -- D89: the root's label must be the pool's.
+  let harness := SeLe4n.Kernel.harnessLabelingContext
+  let poolLabel (k : Nat) : SecurityLabel :=
+    if k = assignPoolSlot then SecurityLabel.kernelTrusted else harness.asidPoolLabelOf k
+  let split : SeLe4n.Kernel.LabelingContext := { harness with asidPoolLabelOf := poolLabel }
+  assertBool "CONTROL: under the harness labels the root's label is the pool's"
+    (asidPoolAssignLabelAdmits SeLe4n.Kernel.harnessLabelingContext assignPoolSlot assignRoot)
+  assertBool "NEGATIVE: a root labelled other than the pool is refused (flowDenied)"
+    (isErr .flowDenied (assignUnder split (decodeAssign 0) 1 st))
+  assertBool "NEGATIVE: seL4's own refusals answer first under the split labels"
+    (isErr (.invalidCapability 1) (assignUnder split (decodeAssign 0) 2 st))
+
 private def runPhysicalWriteChecks : IO Unit := do
   IO.println "-- §5l the physical writes a transition records (WS-BP BP7.2)"
   let st := tableScenario
@@ -3449,6 +3551,7 @@ def runVSpaceCapabilityBindingChecks : IO Unit := do
   runCarvedRootChecks
   runSetSpaceChecks
   runPageTableChecks
+  runAsidPoolAssignChecks
   runPhysicalWriteChecks
   runFrameFinaliseChecks
   runFinalDeleteRetireChecks

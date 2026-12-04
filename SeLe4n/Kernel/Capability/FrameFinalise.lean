@@ -212,6 +212,55 @@ def pageTablesOrphaned (named : List SeLe4n.ObjId) (st : SystemState) :
         | none => acc
       | none => acc
 
+/-- **An orphan is a live install**: its root holds its slot (WS-SX SX53.2
+part 3 reads the root's ASID off it — a root that installs a table is named,
+`asidTableConsistent.assigned_of_table`). -/
+theorem mem_pageTablesOrphaned_live {named : List SeLe4n.ObjId} {st : SystemState}
+    {o : SeLe4n.ObjId × PageTableInstall} (h : o ∈ pageTablesOrphaned named st) :
+    ∃ R, st.getVSpaceRoot? o.2.root = some R ∧ R.tables.contains (o.2.slotFor o.1) = true := by
+  unfold pageTablesOrphaned at h
+  suffices H : ∀ (l : List SeLe4n.ObjId) (acc : List (SeLe4n.ObjId × PageTableInstall)),
+      (∀ o ∈ acc, ∃ R, st.getVSpaceRoot? o.2.root = some R ∧
+        R.tables.contains (o.2.slotFor o.1) = true) →
+      ∀ o ∈ l.foldl (init := acc) (fun acc id =>
+        if acc.any (·.1 == id) then acc
+        else
+          match st.getPageTable? id with
+          | some p =>
+            match p.installedIn with
+            | some inst =>
+              if Architecture.pageTableInstallLive st id then (id, inst) :: acc else acc
+            | none => acc
+          | none => acc),
+        ∃ R, st.getVSpaceRoot? o.2.root = some R ∧
+          R.tables.contains (o.2.slotFor o.1) = true from
+    H named [] (fun _ h => absurd h List.not_mem_nil) o h
+  intro l
+  induction l with
+  | nil => intro acc hAcc o ho; exact hAcc o ho
+  | cons id rest ih =>
+    intro acc hAcc
+    apply ih
+    intro o ho
+    dsimp only at ho
+    split at ho
+    · exact hAcc o ho
+    · split at ho
+      · rename_i p hp
+        split at ho
+        · rename_i inst hinst
+          split at ho
+          · rename_i hLive
+            rcases List.mem_cons.mp ho with rfl | ho
+            · unfold Architecture.pageTableInstallLive at hLive
+              rw [hp] at hLive
+              simp only [hinst, Option.any_eq_true] at hLive
+              exact hLive
+            · exact hAcc o ho
+          · exact hAcc o ho
+        · exact hAcc o ho
+      · exact hAcc o ho
+
 /-- **The pages that stop translating when the orphaned tables leave their
 walks** — every mapping whose walk passes through one, read off its root. -/
 def orphanedTableMappings (st : SystemState) (orphans : List (SeLe4n.ObjId × PageTableInstall)) :
@@ -323,7 +372,8 @@ theorem detachPageTablesState_wellFormed :
           Bool.not_eq_true', beq_eq_false_iff_ne] at hs
         exact ⟨hs.1, hs.2.1, hs.2.2⟩
       obtain ⟨hB, hA⟩ := Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle
-        sR sS o.2.root root root' hWR.2.2 hWR.1 hWR.2.1 hObjR rfl (fun _ _ hm => hm) hK hStore
+        sR sS o.2.root root root' hWR.2.2 hWR.1 hWR.2.1 hObjR rfl (fun _ _ hm => hm) hK
+        (fun _ => ⟨fun _ _ he => he, fun s hs => (hTab s hs).1⟩) hStore
       have hWStored : teardownWellFormed sS :=
         ⟨storeObject_preserves_objects_invExt sR sS _ _ hWR.1 hStore, hA, hB⟩
       have hS1 : vspaceRootsShrink st sS :=
@@ -391,7 +441,9 @@ orphan, no orphan's slot is in its root and nothing translates through it — th
 result the finalisation decided afterwards, and refused on, before `v0.36.110`. -/
 theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemState)
     (hW : teardownWellFormed st) (orphans : List (SeLe4n.ObjId × PageTableInstall))
-    (pages : List MappedPage) :
+    (pages : List MappedPage)
+    (hLiveO : ∀ o ∈ orphans, ∃ R, st.getVSpaceRoot? o.2.root = some R ∧
+      R.tables.contains (o.2.slotFor o.1) = true) :
     pageTablesDetached
       (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
         (detachPageTablesState orphans st)) orphans = true := by
@@ -438,8 +490,13 @@ theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemSta
           have hLive : mappedPageLive (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
               (detachPageTablesState orphans st))
               { asid := R0.asid, vaddr := v, paddr := e.1 } = true := by
+            have hV0 : R0.asid ≠ SeLe4n.ASID.invalid := by
+              obtain ⟨R, hR, hc⟩ := hLiveO o ho
+              rw [(SystemState.getVSpaceRoot?_eq_some_iff st _ R0).mpr h0] at hR
+              cases hR
+              exact hW.2.2.2.2.1.assigned_of_table h0 (List.contains_iff_mem.mp hc)
             unfold mappedPageLive
-            rw [← hA0, resolveAsidRoot_of_root hWF hObjF]
+            rw [← hA0, resolveAsidRoot_of_root hWF hObjF (by rw [hA0]; exact hV0)]
             have hL : Rf.lookup v = some e := hGet
             simp [hL]
           rw [hDead] at hLive; cases hLive
@@ -591,6 +648,7 @@ theorem finaliseDestroyedCapabilities_ok_tables (ec : Concurrency.CoreId) (named
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
   subst h
   have hC := pageTablesDetached_of_teardown ec st hW (pageTablesOrphaned named st) pages
+    (fun _ ho => mem_pageTablesOrphaned_live ho)
   intro o ho root hR
   have := List.all_eq_true.mp hC o ho
   unfold finaliseDestroyedCapabilitiesState at hR
