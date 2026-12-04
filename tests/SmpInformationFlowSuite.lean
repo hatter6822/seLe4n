@@ -2249,6 +2249,7 @@ example (ctx : LabelingContext) (L : SecurityLabel) (s₁ s₂ : SystemState) (c
     (hDomSched : s₁.scheduler.domainSchedule = s₂.scheduler.domainSchedule)
     (hMem : s₁.machine.memory = s₂.machine.memory)
     (hPools : s₁.idPools = s₂.idPools)
+    (hAsidPools : s₁.asidPools = s₂.asidPools)
     (hRQ : s₁.scheduler.runQueueOnCore c = s₂.scheduler.runQueueOnCore c)
     (hCur : s₁.scheduler.currentOnCore c = s₂.scheduler.currentOnCore c)
     (hAD : s₁.scheduler.activeDomainOnCore c = s₂.scheduler.activeDomainOnCore c)
@@ -2257,7 +2258,7 @@ example (ctx : LabelingContext) (L : SecurityLabel) (s₁ s₂ : SystemState) (c
     (hRegs : s₁.machine.regsOnCore c = s₂.machine.regsOnCore c) :
     ObservableState.onCore ctx c L s₁ = ObservableState.onCore ctx c L s₂ :=
   onCore_perCore_independence ctx L hObjects hIrq hIndex hDomSched hMem hPools
-    hRQ hCur hAD hDTR hDSI hRegs
+    hAsidPools hRQ hCur hAD hDTR hDSI hRegs
 
 -- SM8.A.4: a write to a different core's current slot is invisible.
 example (ctx : LabelingContext) (L : SecurityLabel) (s : SystemState) (c c' : CoreId)
@@ -3091,7 +3092,9 @@ private def probeLabeling : LabelingContext :=
       if tid = highCurrent then highLabel
       else if tid = highQueued then highLabel
       else lowLabel
-    endpointLabelOf := fun oid => if oid = highEndpoint then highLabel else lowLabel }
+    endpointLabelOf := fun oid => if oid = highEndpoint then highLabel else lowLabel
+    -- WS-SX SX53.2 (D88): ASID pool slot 64 carries the high label.
+    asidPoolLabelOf := fun k => if k = 64 then highLabel else lowLabel }
 
 /-- `probeLabeling` **with a memory-ownership model configured**.
 
@@ -3768,6 +3771,25 @@ private def runCNodeRedactionChecks : IO Unit := do
     (decide (capTargetObservable probeLabeling lowObserver
         (.replyCap ⟨lowEndpoint.toNat⟩) = true ∧
       capTargetObservable probeLabeling lowObserver (.replyCap ⟨highEndpoint.toNat⟩) = false))
+  assertBool "capTargetObservable gates .asidPool by the pool slot's label"
+    (decide (capTargetObservable probeLabeling lowObserver (.asidPool 0) = true ∧
+      capTargetObservable probeLabeling lowObserver (.asidPool 64) = false ∧
+      capTargetObservable probeLabeling highObserver (.asidPool 64) = true))
+  -- WS-SX SX53.2 (D88): the ASID pool table's slots, taken at 0 and 64.
+  let poolState : SystemState :=
+    { probeState with asidPools := Vector.ofFn fun k => k.val == 0 || k.val == 64 }
+  assertBool "projectAsidPools shows the low observer its own taken slot"
+    (projectAsidPools probeLabeling lowObserver poolState 0 == some true &&
+      projectAsidPools probeLabeling lowObserver poolState 1 == some false)
+  assertBool "projectAsidPools hides the high slot from the low observer"
+    (projectAsidPools probeLabeling lowObserver poolState 64 == none)
+  assertBool "…and shows it to the high observer (the hiding is not vacuous)"
+    (projectAsidPools probeLabeling highObserver poolState 64 == some true)
+  assertBool "the low view does not change when the high slot 64 is freed"
+    (List.range asidPoolCount |>.all fun k =>
+      projectAsidPools probeLabeling lowObserver poolState k ==
+        projectAsidPools probeLabeling lowObserver
+          { probeState with asidPools := Vector.ofFn fun j => j.val == 0 } k)
   assertBool "capTargetObservable_monotone applies on all three arms"
     (have _a : capTargetObservable probeLabeling highObserver (.object lowEndpoint) = true :=
       capTargetObservable_monotone probeLabeling lowLabel_flowsTo_highLabel _ (by decide)

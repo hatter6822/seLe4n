@@ -43,7 +43,7 @@ initial thread, its CSpace and its own address space (BP3.2):
 | root server (WS-SX SX5.1): the root task's IPC-buffer frame and its three page tables, built by the boot in the four pages below the last region map; the mapped frame capability at root CNode slot `7`, a derived copy in the TCB's buffer slot | `8`–`11` | boot |
 | untrusted initial TCB (the upper separation witness) | `0x10_0000` | untrusted (`highUntrusted`) |
 | its CNode | `0x10_0001` | untrusted |
-| its VSpace (ASID 2, empty) | `0x10_0002` | untrusted |
+| its VSpace (ASID 32768, pool 64, empty) | `0x10_0002` | untrusted |
 
 Four decisions, each a consequence of a rule elsewhere rather than a choice made
 here:
@@ -164,8 +164,9 @@ def rpi5UpperUntypedSlot : Nat := 16
 
 /-- The root task's ASID — the first user ASID; the kernel's is 0. -/
 def rpi5RootTaskAsid : SeLe4n.ASID := SeLe4n.ASID.ofNat 1
-/-- The untrusted initial thread's ASID. -/
-def rpi5UntrustedAsid : SeLe4n.ASID := SeLe4n.ASID.ofNat 2
+/-- The untrusted initial thread's ASID: the first of the untrusted label's
+first pool (WS-SX SX53.2, D88), so it carries the thread's label. -/
+def rpi5UntrustedAsid : SeLe4n.ASID := SeLe4n.Platform.confinedUpperBootAsid
 
 /-- An initial thread's priority — seL4's `seL4_MaxPrio`, which is what its
     initial thread runs at. -/
@@ -476,6 +477,7 @@ def rpi5BoundPlatformConfigAt (v : BCM2712Config) : PlatformConfig :=
     objIdRanges := PlatformBinding.objIdRanges (platform := RPi5Platform)
     memoryPartitions := confinedMemoryPartitions (untypedExtentsOf (rpi5BootRamExtensions v))
     bootAsidPools := PlatformBinding.bootAsidPools (platform := RPi5Platform)
+    asidSlotRanges := PlatformBinding.asidSlotRanges (platform := RPi5Platform)
     rootServer := rpi5RootServerAt v }
 
 /-- **WS-BP BP4.4**: binding a board account is choosing a variant — the bound

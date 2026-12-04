@@ -1524,7 +1524,8 @@ def bindPlatformConfig (platform : Type) [PlatformBinding platform]
     objIdRanges := PlatformBinding.objIdRanges (platform := platform)
     memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := platform)
       config.machineConfig
-    bootAsidPools := PlatformBinding.bootAsidPools (platform := platform) }
+    bootAsidPools := PlatformBinding.bootAsidPools (platform := platform)
+    asidSlotRanges := PlatformBinding.asidSlotRanges (platform := platform) }
 
 theorem bindPlatformConfig_machineConfig (platform : Type) [PlatformBinding platform]
     (config : PlatformConfig) :

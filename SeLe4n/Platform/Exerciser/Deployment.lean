@@ -76,7 +76,7 @@ its scenarios need, and in nothing else.
 | one untyped per further extension (boards past their first gigabyte) | `0x7000`, … |
 | untrusted initial TCB (the upper witness, pinned to core 1) | `0x10_0000` |
 | its CNode | `0x10_0001` |
-| its VSpace (ASID 2, pool page 1) | `0x10_0002` |
+| its VSpace (ASID 32768, pool 64, page 1) | `0x10_0002` |
 | the root task's untrusted-domain untyped: the rest of the first extension's untyped part (`upperLabelPartOf`) | `0x10_0003` |
 
 Every untyped's id lies in its domain's id range and its region in its
@@ -439,7 +439,7 @@ def initialObjects (tablePage : Nat → SeLe4n.PAddr) (extensions : List (Nat ×
   , schedContextEntry schedContextId
   , tcbEntry untrustedTcbId untrustedThread
   , cnodeEntry untrustedCNodeId untrustedCNode
-  , vspaceEntry tablePage untrustedVSpaceId (SeLe4n.ASID.ofNat 2) 1
+  , vspaceEntry tablePage untrustedVSpaceId SeLe4n.Platform.confinedUpperBootAsid 1
   , untypedEntry upperUntypedId (upperUntyped extensions) ] ++
   (extraUntypeds extensions).map fun u => untypedEntry u.1 u.2
 

@@ -90,6 +90,13 @@ TCB's boost and the run queue, never an id pool. -/
   updatePipBoost_frame (fun s => s.idPools) st tid
     (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
 
+/-- WS-SX SX53.2 part 2: `updatePipBoost` leaves the ASID pool table alone: it
+rewrites one TCB's boost and the run queue. -/
+@[simp] theorem updatePipBoost_preserves_asidPools (st : SystemState) (tid : ThreadId) :
+    (updatePipBoost st tid).asidPools = st.asidPools :=
+  updatePipBoost_frame (fun s => s.asidPools) st tid
+    (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
+
 /-- D4-P: `updatePipBoost` preserves the `lifecycle` field. -/
 theorem updatePipBoost_preserves_lifecycle (st : SystemState) (tid : ThreadId) :
     (updatePipBoost st tid).lifecycle = st.lifecycle :=

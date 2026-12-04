@@ -33,7 +33,7 @@ but the root server's four pages and the region map at its top.
 | root server (WS-SX SX5.1): the root task's IPC-buffer frame at `0x7FE7_C000` and its three page tables, built by the boot; the mapped frame capability at root CNode slot `10`, a derived copy in the TCB's buffer slot | `11`–`14` | boot |
 | untrusted initial TCB (the upper witness, pinned to core 1) | `0x10_0000` | untrusted |
 | its CNode | `0x10_0001` | untrusted |
-| its VSpace (ASID 2, pool page 1) | `0x10_0002` | untrusted |
+| its VSpace (ASID 32768, pool 64, page 1) | `0x10_0002` | untrusted |
 
 The object *builders* are the RPi5 deployment's (`rpi5InitialThread`,
 `rpi5InitialCap`, `rpi5InitialCNode`, `rpi5InitialUntyped`), which read no
@@ -310,7 +310,7 @@ def qemuVirtInitialObjects : List ObjectEntry :=
   , schedContextEntry qemuVirtExerciserSchedContextId
   , tcbEntry qemuVirtUntrustedTcbId qemuVirtUntrustedThread
   , cnodeEntry qemuVirtUntrustedCNodeId qemuVirtUntrustedCNode
-  , vspaceEntry qemuVirtUntrustedVSpaceId (SeLe4n.ASID.ofNat 2) 1
+  , vspaceEntry qemuVirtUntrustedVSpaceId SeLe4n.Platform.confinedUpperBootAsid 1
   , untypedEntry qemuVirtUpperUntypedId qemuVirtUpperUntyped ]
 
 /-- The deployment's configuration on a board account — the caller's half.
@@ -331,6 +331,7 @@ def qemuVirtBoundPlatformConfig : PlatformConfig :=
     memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := QemuVirtPlatform)
       qemuVirtMachineConfig
     bootAsidPools := PlatformBinding.bootAsidPools (platform := QemuVirtPlatform)
+    asidSlotRanges := PlatformBinding.asidSlotRanges (platform := QemuVirtPlatform)
     rootServer := qemuVirtRootServerAt qemuVirtRootServerFrameSlot }
 
 /-- Binding any account yields the one bound configuration. -/

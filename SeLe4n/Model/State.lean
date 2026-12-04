@@ -2967,6 +2967,12 @@ theorem storeObject_idPools {st st' : SystemState} {id : SeLe4n.ObjId} {obj : Ke
     (hStore : storeObject id obj st = .ok ((), st')) : st'.idPools = st.idPools := by
   unfold storeObject at hStore; cases hStore; rfl
 
+/-- WS-SX SX53.2 part 2: **a store keeps the ASID pool table** — it writes only
+the object store and its index. -/
+theorem storeObject_asidPools {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
+    (hStore : storeObject id obj st = .ok ((), st')) : st'.asidPools = st.asidPools := by
+  unfold storeObject at hStore; cases hStore; rfl
+
 /-- WS-UC UC2: **the index ghost after a store**: a stored ID leaves it, a new ID
 is consed onto it. -/
 theorem storeObject_objectIndex {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}

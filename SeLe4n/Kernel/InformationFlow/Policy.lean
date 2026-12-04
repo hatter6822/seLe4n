@@ -597,6 +597,15 @@ structure LabelingContext where
       `LabelingContextValid` conjuncts and discharged structurally by
       `deploymentLabelingContext`. -/
   separatedThreads : Option (SeLe4n.ThreadId × SeLe4n.ThreadId) := none
+  /-- WS-SX SX53.2 (D88): **the label of each slot of the ASID pool table**,
+      l4v's `pasASIDAbs` read at the pool: every ASID of the pool in slot `k`
+      carries `asidPoolLabelOf k`, and an observer sees slot `k` of the table
+      where that label flows to its clearance.  A deployment labels the slots
+      through its `DeploymentLabeling`, split by label at boot
+      (`PlatformBinding.asidSlotRanges`).  Defaulted to `kernelTrusted`, so a
+      context that labels no slot shows the table to no observer below the
+      kernel's clearance. -/
+  asidPoolLabelOf : Nat → SecurityLabel := fun _ => SecurityLabel.kernelTrusted
 
 /-- Minimal default labeling: everything is publicly observable and untrusted.
 
@@ -974,6 +983,10 @@ structure DeploymentLabeling where
       index. -/
   hEndpointObjectCoherence : ∀ oid : SeLe4n.ObjId,
     securityFlowsTo (endpointLabelOf oid) (entityLabelOf oid.toNat) = true
+  /-- WS-SX SX53.2 (D88): the label of each slot of the ASID pool table
+      (`LabelingContext.asidPoolLabelOf`).  A binding relates it to its object
+      labels through its slot ranges (`asidSlotLabelsAgree`). -/
+  asidPoolLabelOf : Nat → SecurityLabel
 
 /-- WS-RR RR5.1: build the deployment's `LabelingContext` from its
     `DeploymentLabeling`.
@@ -1008,7 +1021,8 @@ def deploymentLabelingContext (d : DeploymentLabeling) : LabelingContext :=
     endpointPolicy         := d.endpointPolicy
     declassificationPolicy := d.declassificationPolicy
     auditMonitorClearance  := d.auditMonitorClearance
-    separatedThreads       := some (d.separatedLower, d.separatedUpper) }
+    separatedThreads       := some (d.separatedLower, d.separatedUpper)
+    asidPoolLabelOf        := d.asidPoolLabelOf }
 
 /-- PR #889 review round 2: the constructor carries each policy field of its
     source through unchanged — the fact a binding relies on when it configures
@@ -1087,6 +1101,11 @@ def indexPartitionedLabel (upperDomainBase : Nat) (lowerLabel upperLabel : Secur
     (index : Nat) : SecurityLabel :=
   if index < separationBoundary upperDomainBase then lowerLabel else upperLabel
 
+/-- WS-SX SX53.2 (D88): **the first slot of the ASID pool table the upper
+label owns** in the index-partitioned family: the table's upper half, slots
+`64` to `127`, so the lower label's pools are slots `0` to `63`. -/
+def asidUpperSlotBase : Nat := asidPoolCount / 2
+
 /-- WS-RR RR5.1: the canonical `DeploymentLabeling` family — a two-domain
     partition of the entity index space at `upperDomainBase`, with the two
     domains carrying `lowerLabel` and `upperLabel`, and **`lowerWitness`** the
@@ -1136,7 +1155,10 @@ def indexPartitionedDeploymentLabeling
       exact hLabels
     -- WS-RR RR8.8: the family's endpoint label and entity label are the *same*
     -- partition read at the same index, so the coherence flow is reflexive.
-    hEndpointObjectCoherence := fun _ => securityFlowsTo_refl _ }
+    hEndpointObjectCoherence := fun _ => securityFlowsTo_refl _
+    -- WS-SX SX53.2 (D88): the pool table split at its middle, the lower half
+    -- the lower label's, as the ids are split at the boundary.
+    asidPoolLabelOf := indexPartitionedLabel asidUpperSlotBase lowerLabel upperLabel }
 
 /-- PR #889 review round 5: the family's witnesses are the ones it was given —
     the lower one verbatim, the upper one at `upperWitnessIndex`.  Definitional;
