@@ -53,6 +53,10 @@ inductive CapType where
   | irqHandler
   | serviceRegistry
   | cnodeSlot
+  /-- WS-SX SX53.2 (D84): seL4's `ASIDControl` capability. -/
+  | asidControl
+  /-- WS-SX SX53.2 (D84): seL4's `ASIDPool` capability. -/
+  | asidPool
   deriving Repr, DecidableEq
 
 /-- The type of a capability, its object's kind read in place. -/
@@ -66,6 +70,8 @@ inductive CapType where
   | .irqHandler _ => .irqHandler
   | .serviceRegistry _ => .serviceRegistry
   | .cnodeSlotWord _ => .cnodeSlot
+  | .asidControl _ => .asidControl
+  | .asidPool _ => .asidPool
 
 /-- The operations a label selects on an object of kind `k` (seL4's per-object
 `decode*Invocation`). -/
@@ -108,6 +114,11 @@ def labelledOperationTakes (sid : SyscallId) : CapType → Bool
   | .irqHandler => sid == .irqHandlerAck || sid == .irqHandlerSetNotification ||
       sid == .irqHandlerClear
   | .cnodeSlot => false
+  -- WS-SX SX53.2 (D84): until `seL4_ARM_ASIDControl_MakePool` and
+  -- `seL4_ARM_ASIDPool_Assign` are implemented (SX53.2 parts 3 and 5), no label
+  -- selects an operation on either, and the entry refuses it as seL4's
+  -- `decodeInvocation` refuses a label its capability type does not take.
+  | .asidControl | .asidPool => false
 
 /-- **seL4's `decodeInvocation` switch** for an invoking syscall whose IPC
 operation is `base` (`.send` or `.call`): an endpoint is sent to and a
@@ -357,7 +368,9 @@ def operationCodeOfWords (st : SystemState) (tcb : TCB) (sysWord capWord infoWor
           | .irqControl _ => selectionCodeImpl sys (some .irqControl) label
           | .irqHandler _ => selectionCodeImpl sys (some .irqHandler) label
           | .serviceRegistry _ => selectionCodeImpl sys (some .serviceRegistry) label
-          | .cnodeSlotWord _ => selectionCodeImpl sys (some .cnodeSlot) label)
+          | .cnodeSlotWord _ => selectionCodeImpl sys (some .cnodeSlot) label
+          | .asidControl _ => selectionCodeImpl sys (some .asidControl) label
+          | .asidPool _ => selectionCodeImpl sys (some .asidPool) label)
 
 /-- **`selectedOperationCode` as compiled** (`selectedOperationCode_eq_k`):
 `operationCodeOfWords` on the register file's three words. -/

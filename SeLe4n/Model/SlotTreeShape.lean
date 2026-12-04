@@ -80,7 +80,8 @@ slot capability its CNode, an interrupt-handler capability its line's interrupt
 node (seL4's `sameObjectAs` on two `IRQHandlerCap`s compares their lines, and
 the node is the line's object: `interrupt_irq_node`), and the audit-trail,
 scheduling-control and interrupt-control capabilities nothing, so each is the
-same object as no other capability. -/
+same object as no other capability; (WS-SX SX53.2) the ASID-control and
+ASID-pool capabilities nothing too, until a pool's delete reads its slot. -/
 def Capability.namedObject (c : Capability) : Option SeLe4n.ObjId :=
   match c.target with
   | .object o => some o
@@ -91,6 +92,8 @@ def Capability.namedObject (c : Capability) : Option SeLe4n.ObjId :=
   | .irqControl _ => none
   | .serviceRegistry _ => none
   | .irqHandler l => some (irqNodeId l)
+  | .asidControl _ => none
+  | .asidPool _ => none
 
 /-- A capability's object is read from its target alone. -/
 theorem Capability.namedObject_of_target {c c' : Capability} (h : c'.target = c.target) :

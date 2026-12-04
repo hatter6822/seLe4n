@@ -908,7 +908,7 @@ theorem crossSubsystemInvariant_composition_gap_documented
 inductive StateField where
   | machine | objects | objectIndex | objectIndexSet
   | scheduler | lifecycle
-  | asidTable | interfaceRegistry | idPools
+  | asidTable | interfaceRegistry | idPools | asidPools
   | cdt
   | tlb | tlbShootdown
   | perCoreTlb | perCoreICache | pendingIcacheMaintenance | physicalWrites
@@ -1237,6 +1237,7 @@ def SystemState.fieldEq : StateField → SystemState → SystemState → Prop
   | .asidTable,                  st, st' => st'.asidTable = st.asidTable
   | .interfaceRegistry,          st, st' => st'.interfaceRegistry = st.interfaceRegistry
   | .idPools,                    st, st' => st'.idPools = st.idPools
+  | .asidPools,                  st, st' => st'.asidPools = st.asidPools
   | .cdt,                        st, st' => st'.cdt = st.cdt
   | .tlb,                        st, st' => st'.tlb = st.tlb
   | .tlbShootdown,               st, st' => st'.tlbShootdown = st.tlbShootdown
@@ -1266,7 +1267,7 @@ theorem SystemState.eq_of_fieldEq_all (st st' : SystemState)
   exact ⟨h .machine, h .objects, SeLe4n.Erased.ext (h .objectIndex),
     SeLe4n.Erased.ext (h .objectIndexSet),
     h .scheduler, h .lifecycle,
-    h .asidTable, h .interfaceRegistry, h .idPools,
+    h .asidTable, h .interfaceRegistry, h .idPools, h .asidPools,
     h .cdt,
     h .tlb, h .tlbShootdown, Subsingleton.elim _ _, Subsingleton.elim _ _,
     Subsingleton.elim _ _, Subsingleton.elim _ _,

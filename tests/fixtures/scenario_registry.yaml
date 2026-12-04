@@ -22,7 +22,7 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runMainTrace/runMainTraceFrom
     subsystem: Entry
-    description: "source path alias lookup rights: { bits := 7 }"
+    description: "source path alias branch error: SeLe4n.Model.KernelError.failedLookup false (SeL"
   CAT-002:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runCapabilityAndArchitectureTrace
@@ -97,47 +97,47 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
     subsystem: ServiceRegistry
-    description: "register service with valid endpoint + interface"
+    description: "register service success: true"
   SRG-002:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
     subsystem: ServiceRegistry
-    description: "duplicate service registration rejected"
+    description: "duplicate register: SeLe4n.Model.KernelError.illegalState"
   SRG-003:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
     subsystem: ServiceRegistry
-    description: "register with unknown interface rejected"
+    description: "unknown interface: SeLe4n.Model.KernelError.objectNotFound"
   SRG-004:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
     subsystem: ServiceRegistry
-    description: "register with invalid endpoint rejected"
+    description: "invalid endpoint: SeLe4n.Model.KernelError.invalidCapability 0"
   SRG-005:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
     subsystem: ServiceRegistry
-    description: "revoke registered service"
+    description: "revoke service success: true"
   SRG-006:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
     subsystem: ServiceRegistry
-    description: "revoke non-existent service rejected"
+    description: "revoke non-existent: SeLe4n.Model.KernelError.objectNotFound"
   SRG-007:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
     subsystem: ServiceRegistry
-    description: "lookup by matching capability"
+    description: "lookup by cap found sid: 30"
   SRG-008:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
     subsystem: ServiceRegistry
-    description: "lookup by non-matching capability rejected"
+    description: "lookup non-matching: SeLe4n.Model.KernelError.objectNotFound"
   SRG-009:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
     subsystem: ServiceRegistry
-    description: "register interface + service chain"
+    description: "chain success: iface=true svc=true"
   SST-021:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
@@ -152,12 +152,12 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
     subsystem: Service
-    description: "deep cnode path bad-depth branch: SeLe4n.Model.KernelError.illegalState"
+    description: "deep cnode path bad-depth branch: SeLe4n.Model.KernelError.failedLookup false (S"
   SST-026:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
     subsystem: Service
-    description: "deep cnode path guard-mismatch branch: SeLe4n.Model.KernelError.invalidCapabilit"
+    description: "deep cnode path guard-mismatch branch: SeLe4n.Model.KernelError.failedLookup fal"
   SST-028:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runServiceAndStressTrace
@@ -217,7 +217,7 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runLifecycleAndEndpointTrace
     subsystem: IPC
-    description: "notification wait #2 result: some { val := 123 }"
+    description: "notification wait #2 result: some { word := 123 }"
   LEP-036:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runLifecycleAndEndpointTrace
@@ -247,7 +247,7 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runIpcMessageTransferTrace
     subsystem: IPC
-    description: "message sender has pending: true"
+    description: "blocked sender parks no message: true"
   IMT-004:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runIpcMessageTransferTrace
@@ -257,7 +257,7 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runIpcMessageTransferTrace
     subsystem: IPC
-    description: "message transfer badge: some { val := 123 }"
+    description: "message transfer badge: some { word := 123 }"
   IMT-006:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runIpcMessageTransferTrace
@@ -467,12 +467,12 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSyscallGateTrace
     subsystem: Capability
-    description: "H15e syscall gate send (bad root): SeLe4n.Model.KernelError.objectNotFound"
+    description: "H15e syscall gate send (bad root): SeLe4n.Model.KernelError.failedLookup false ("
   SGT-006:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSyscallGateTrace
     subsystem: Capability
-    description: "H15e syscall gate send (insufficient rights): SeLe4n.Model.KernelError.illegalAu"
+    description: "H15e syscall gate send (insufficient rights): SeLe4n.Model.KernelError.invalidCa"
   SGT-008:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSyscallGateTrace
@@ -517,7 +517,7 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runRegisterDecodeTrace
     subsystem: Architecture
-    description: "register decode success: syscall=SeLe4n.Model.SyscallId.send, capAddr=0"
+    description: "register decode success: syscall=SeLe4n.Model.SyscallId.send, capAddr=0, msgRegs"
   RDT-003:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runRegisterDecodeTrace
@@ -527,7 +527,7 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runRegisterDecodeTrace
     subsystem: Architecture
-    description: "syscallEntryChecked invalid syscall decode error: SeLe4n.Model.KernelError.inv"
+    description: "syscallEntryChecked invalid syscall decode error: SeLe4n.Model.KernelError.inval"
   RDT-008:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runRegisterDecodeTrace
@@ -537,7 +537,7 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runRegisterDecodeTrace
     subsystem: Architecture
-    description: "syscallEntryChecked out-of-bounds layout error: SeLe4n.Model.KernelError.inval"
+    description: "syscallEntryChecked out-of-bounds layout error: SeLe4n.Model.KernelError.invalid"
   KSD-001:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSyscallDispatchTrace
@@ -567,7 +567,7 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSyscallDispatchTrace
     subsystem: IPC
-    description: "IPC message body from registers: 4 registers"
+    description: "IPC message body from registers: #[111, 222, 333, 444]"
   KSD-008:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSyscallDispatchTrace
@@ -577,47 +577,47 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runCheckedPipelineTrace
     subsystem: Architecture
-    description: "V8-A2 register decode correct (send, cap=0, msgRegs=4)"
+    description: "A2 register decode correct (send, cap=0, msgRegs=4): true"
   PIP-002:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runCheckedPipelineTrace
     subsystem: Architecture
-    description: "V8-A3 send msgInfo.length=2"
+    description: "A3 send msgInfo.length=2: true"
   PIP-003:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runCheckedPipelineTrace
     subsystem: Architecture
-    description: "V8-A3 send first msgReg=42"
+    description: "A3 send first msgReg=42: true"
   PIP-004:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runCheckedPipelineTrace
     subsystem: InformationFlow
-    description: "V8-A4 syscallEntryChecked send success"
+    description: "A4 syscallEntryChecked send success, endpoint has sender: true"
   PIP-005:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runCheckedPipelineTrace
     subsystem: InformationFlow
-    description: "V8-A5 post-dispatch invariants preserved"
+    description: "A5 post-dispatch invariants preserved (46 checks)"
   MOV-001:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runCspaceMoveTrace
     subsystem: Capability
-    description: "V8-B cspaceMove decode ok"
+    description: "cspaceMove decode ok: src=slot0 dst=slot2"
   MOV-002:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runCspaceMoveTrace
     subsystem: Capability
-    description: "V8-B cspaceMove source empty after move"
+    description: "cspaceMove source empty: true"
   MOV-003:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runCspaceMoveTrace
     subsystem: Capability
-    description: "V8-B cspaceMove dest populated after move"
+    description: "cspaceMove dest populated: true"
   MOV-004:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runCspaceMoveTrace
     subsystem: Capability
-    description: "V8-B cspaceMove dest targets endpoint"
+    description: "cspaceMove dest targets endpoint: true"
   RRC-001:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runReplyRecvRoundtripTrace
@@ -687,12 +687,12 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runMainTraceFrom
     subsystem: Testing
-    description: "inter-transition invariant checks: 22 passed"
+    description: "inter-transition invariant checks: 33 passed"
   PTY-001:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runParameterizedTopologyCheck
     subsystem: Testing
-    description: "parameterized topology ok: 3 configurations (minimal, medium, large)"
+    description: "parameterized topology ok: minimal (threads=1 prio=50 radix=4 asids=1)"
   SCN-IPC-CAP-TRANSFER-BASIC:
     source: tests/OperationChainSuite.lean
     function: chain12IpcCapTransfer
@@ -803,27 +803,27 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runRustXvalVectors
     subsystem: ABI
-    description: "MessageInfo encode/decode roundtrip"
+    description: "MessageInfo roundtrip ok: encoded=19087658 length=42 extraCaps=2 label=4660"
   XVAL-002:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runRustXvalVectors
     subsystem: ABI
-    description: "SyscallId roundtrip all 14 variants"
+    description: "SyscallId roundtrip ok: all 46 variants"
   XVAL-003:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runRustXvalVectors
     subsystem: ABI
-    description: "CSpaceMintArgs encode/decode roundtrip"
+    description: "CSpaceMintArgs roundtrip ok: regs=#[{ word := 10 }, { word := 64 }, { word := 20"
   XVAL-004:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runRustXvalVectors
     subsystem: ABI
-    description: "MessageInfo bit layout verification"
+    description: "MessageInfo bit layout ok: len=42 caps=384 unwrapped=3584 label=20480"
   XVAL-005:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runRustXvalVectors
     subsystem: ABI
-    description: "SetIPCBufferArgs encode/decode roundtrip (D3)"
+    description: "SetIPCBufferArgs roundtrip ok: regs=#[{ word := 1024 }]"
   # Q9-A: Two-Phase Architecture Integration Tests
   TPH-001:
     source: tests/TwoPhaseArchSuite.lean
@@ -875,239 +875,239 @@ scenarios:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-F1: validateSchedContextParams valid parameters accepted"
+    description: "validateSchedContextParams valid: Except.ok ()"
   SCO-002:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-F1: validateSchedContextParams zero period rejected"
+    description: "validateSchedContextParams zero-period: Except.error (SeLe4n.Model.KernelError.r"
   SCO-003:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-F1: validateSchedContextParams budget>period rejected"
+    description: "validateSchedContextParams budget>period: Except.error (SeLe4n.Model.KernelError"
   SCO-004:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-F1: validateSchedContextParams priority>max rejected"
+    description: "schedContextConfigure badge+sporadic: badge=18446744073709551615 sporadic=true"
   SCO-005:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-F1: validateSchedContextParams domain>=numDomains rejected"
+    description: "schedContextConfigure flags-bit0-only: badge=7 sporadic=false"
   SCO-006:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-F3: schedContextConfigure success path"
+    description: "schedContextConfigure success budget=100 period=1000"
   SCO-007:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-G1/G2: schedContextBind bidirectional binding"
+    description: "schedContextBind success: sc.boundThread=true tcb.bound=true"
   SCO-008:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-G1: schedContextBind already-bound rejected"
+    description: "schedContextBind already-bound: SeLe4n.Model.KernelError.illegalState"
   SCO-009:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-H2: schedContextUnbind clears both sides"
+    description: "schedContextUnbind success: sc.cleared=true tcb.unbound=true"
   SCO-010:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-H2: schedContextUnbind not-bound rejected"
+    description: "schedContextUnbind not-bound: SeLe4n.Model.KernelError.illegalState"
   SCO-012:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-AUD-7: admission control exclude prevents double-counting"
+    description: "admission without-exclude=true with-exclude=true"
   SCO-013:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-G3: schedContextBind RunQueue re-insertion at SchedContext priority"
+    description: "schedContextBind runqueue-keeps-key: inQueue=true prio=0"
   SCO-014:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-H1: schedContextUnbind preemption guard — current thread cleared"
+    description: "schedContextUnbind current-thread: current_cleared=true"
   SCO-015:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-H2: schedContextUnbind RunQueue removal of unbound thread"
+    description: "schedContextUnbind runqueue-rebucket: queued=true legacyPrio=true"
   SCO-017:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-AUD-9: admission control failure when bandwidth exceeds 100%"
+    description: "admission-failure: admitted=false"
   SCO-018:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runSchedContextOpsTrace
     subsystem: SchedContext
-    description: "Z5-AUD-10: schedContextBind TCB already bound to different SC rejected"
+    description: "schedContextBind tcb-already-bound: SeLe4n.Model.KernelError.illegalState"
   SCO-020:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: endpointQueueRemove head removal — queue relinks correctly"
+    description: "endpointQueueRemove head: newHead=tid2:true newTail=tid2:true"
   SCO-021:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: endpointQueueRemove thread not found — objectNotFound error"
+    description: "endpointQueueRemove not-found: SeLe4n.Model.KernelError.objectNotFound"
   SCO-022:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: endpointQueueRemove endpoint not found — objectNotFound error"
+    description: "endpointQueueRemove no-endpoint: SeLe4n.Model.KernelError.objectNotFound"
   SCO-023:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: timeoutThread successfully unblocks thread with state reset + error code"
+    description: "timeoutThread blocked: ready=true threadStateKept=true budgetCleared=true errCod"
   SCO-024:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: timeoutThread thread not found — objectNotFound error"
+    description: "timeoutThread not-found: SeLe4n.Model.KernelError.objectNotFound"
   SCO-025:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: timeoutThread re-enqueues timed-out thread in RunQueue"
+    description: "timeoutThread re-enqueue: in_runQueue=true"
   SCO-026:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: endpointQueueRemove non-endpoint object — invalidCapability error"
+    description: "endpointQueueRemove non-endpoint: SeLe4n.Model.KernelError.invalidCapability 0"
   SCO-027:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: timeoutBlockedThreads scans and times out matching SC threads"
+    description: "timeoutBlockedThreads: tid1_timed_out=true"
   SCO-028:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: timeoutBlockedThreads skips threads with non-matching SC"
+    description: "timeoutBlockedThreads non-matching: still_blocked=true"
   SCO-029:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: timeoutAwareReceive detects timeout via error code in x0"
+    description: "timeoutAwareReceive timeout-detect: timedOut=true"
   SCO-030:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: timeoutAwareReceive normal path — returns completed"
+    description: "timeoutAwareReceive normal: error SeLe4n.Model.KernelError.endpointQueueEmpty"
   SCO-031:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD: endpointQueueRemove tail removal — queue relinks correctly"
+    description: "endpointQueueRemove tail: head=tid1:true tail=tid1:true"
   SCO-032:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD-2: endpointQueueRemove mid-queue removal — predecessor/successor relinked"
+    description: "endpointQueueRemove mid: head=tid1:true tail=tid3:true tid1.next=tid3:true tid3."
   SCO-033:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD-2: endpointQueueRemove receiveQ removal — sendQ unchanged"
+    description: "endpointQueueRemove receiveQ: head=tid2:true sendQ_unchanged:true"
   SCO-034:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD-2: timeoutThread on blockedOnCall thread — state reset + error code"
+    description: "timeoutThread blockedOnCall: ready=true errCode=true"
   SCO-035:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runTimeoutEndpointTrace
     subsystem: IPC
-    description: "Z6-AUD-2: timeoutBlockedThreads times out the context's one bound thread; a thread bound elsewhere stays blocked"
+    description: "timeoutBlockedThreads one context: tid1_ready=true tid2_still_blocked=true"
   Z7D-001:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runDonationTrace
     subsystem: SchedContext
-    description: "Z7: donateSchedContext — successful donation to passive server"
+    description: "donateSchedContext: server_bound=true sc_points_server=true"
   Z7D-002:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runDonationTrace
     subsystem: SchedContext
-    description: "Z7: returnDonatedSchedContext — successful return after reply"
+    description: "returnDonatedSchedContext: server_unbound=true caller_rebound=true sc_points_cal"
   Z7D-003:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runDonationTrace
     subsystem: SchedContext
-    description: "Z7: applyCallDonation — passive server gets SchedContext"
+    description: "applyCallDonation passive: server_got_sc=true"
   Z7D-004:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runDonationTrace
     subsystem: SchedContext
-    description: "Z7: applyCallDonation — active server skips donation"
+    description: "applyCallDonation active-server: scheduler_unchanged=true"
   Z7D-005:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runDonationTrace
     subsystem: SchedContext
-    description: "Z7: applyReplyDonation — donated server returns SchedContext"
+    description: "applyReplyDonation: caller_got_back=true server_passive=true"
   Z7D-006:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runDonationTrace
     subsystem: SchedContext
-    description: "Z7: applyReplyDonation — non-donated server noop"
+    description: "applyReplyDonation non-donated: unchanged=true"
   Z7D-007:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runDonationTrace
     subsystem: SchedContext
-    description: "Z7: cancelDonationArmOnCore — destroy unbinds a donated holder, context unheld"
+    description: "cancelDonationArmOnCore donated: ok=true context_unheld=true caller_recovered=fa"
   Z7D-008:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runDonationTrace
     subsystem: SchedContext
-    description: "Z7: cleanupPreReceiveDonation — stale donation cleaned up"
+    description: "cleanupPreReceiveDonation: caller_back=true"
   SCN-DONATION-PUSH-DEPTH-TWO:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runDonationTrace
     subsystem: SchedContext
-    description: "donateSchedContext at call depth 2 — a caller already holding a donation passes the context on, and the context's reply stack gains a frame linked to the previous head"
+    description: "depth-2 donateSchedContext: server_holds=true head_pushed=true frame_linked=true"
   SCN-DONATION-RETURN-RESOLVED-OUTER:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runDonationTrace
     subsystem: SchedContext
-    description: "returnDonatedSchedContextResolved at call depth 2 — the context comes back as a donation owned by the outer caller the reply stack names, and the popped frame is cleared"
+    description: "depth-2 resolved return: mid_rebound_donated=true head_popped=true frame_cleared"
   IDLE-001:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runPerCoreIdleDispatchTrace
     subsystem: Scheduler
-    description: "WS-SM SM5.E: boot-core idle thread installed (id 65536)"
+    description: "boot-core idle thread installed (id): 65536"
   IDLE-002:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runPerCoreIdleDispatchTrace
     subsystem: Scheduler
-    description: "WS-SM SM5.E: pre-dispatch current = none"
+    description: "pre-dispatch current: none"
   IDLE-003:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runPerCoreIdleDispatchTrace
     subsystem: Scheduler
-    description: "WS-SM SM5.E: idle dispatchable on boot core = true"
+    description: "idle dispatchable on boot core: true"
   IDLE-004:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runPerCoreIdleDispatchTrace
     subsystem: Scheduler
-    description: "WS-SM SM5.E: live boot-core schedule current = some 65536 (scheduleEffectiveOnCore folds the idle dispatch)"
+    description: "live schedule current (folded idle dispatch): some 65536"
   IDLE-005:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runPerCoreIdleDispatchTrace
     subsystem: Scheduler
-    description: "WS-SM SM5.E: idle-aware scheduleOrIdleOnCore current = some 65536 (idle runs)"
+    description: "idle-aware dispatch current (idle runs): some 65536"
   IDLE-006:
     source: SeLe4n/Testing/MainTraceHarness.lean
     function: runPerCoreIdleDispatchTrace
     subsystem: Scheduler
-    description: "WS-SM SM5.E: dispatched idle absent from run queue (dequeue-on-dispatch)"
+    description: "dispatched idle absent from run queue (dequeue-on-dispatch): true"

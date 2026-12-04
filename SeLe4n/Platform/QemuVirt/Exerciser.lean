@@ -69,6 +69,7 @@ def qemuVirtExerciserBoundPlatformConfig : PlatformConfig :=
     objIdRanges := PlatformBinding.objIdRanges (platform := QemuVirtExerciserPlatform)
     memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := QemuVirtExerciserPlatform)
       qemuVirtMachineConfig
+    bootAsidPools := PlatformBinding.bootAsidPools (platform := QemuVirtExerciserPlatform)
     rootServer := Exerciser.rootServer qemuVirtBootRamExtensions }
 
 -- ============================================================================

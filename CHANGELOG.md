@@ -1,3 +1,69 @@
+## v0.37.105 — ASID pools, part 1: the model, with no ABI change (WS-SX SX53.2)
+
+The first of SX53.2's seven parts (D84, with the rulings D88 and D89). It adds
+seL4's AArch64 ASID pool model. No invocation selects the new capabilities
+yet, and no ABI word changes.
+
+- **The ASID split.** `asidLowBits` = 9 and `asidHighBits` = 7, as seL4's
+  AArch64. `asidPoolSize` (512) and `asidPoolCount` (128) multiply to the
+  16-bit ASID space. `ASID.poolSlot` is an ASID's high bits, and
+  `ASID.invalid` is ASID 0 (seL4's `asidInvalid`).
+- **The high table.** `SystemState.asidPools` is a `Vector Bool
+  asidPoolCount`, so its size is carried in its type. A taken slot is a pool.
+- **Two capability targets.** `.asidControl` (seL4's ASIDControl) and
+  `.asidPool slot` (a pool, named by its high slot) name no object of the
+  store, so no object kind is added. Under D88, a pool's label is its slot's.
+  Each has a compiled cell (tags 8 and 9, `CapTarget.ofAsidControl`,
+  `CapTarget.ofAsidPool`). Every match over the targets gains both arms:
+  - finality and retire: final, retire nothing;
+  - projection: observable until part 2 labels the slots;
+  - the syscall gate's type check: accepted by no syscall until parts 3
+    and 5;
+  - the invariant checks: a pool capability is backed by a taken slot.
+- **Target equality by hand.** At ten constructors the derived
+  `DecidableEq CapTarget` compiles through a same-constructor matcher that
+  captures each argument in a closure, which the state-hold gate caught as a
+  new capture on the kernel's path. The instance is now written by hand: two
+  targets are equal exactly when their tag and word are
+  (`ofTagWord_tag_word`), decided on the two numbers, so it allocates
+  nothing. `tag`, `word` and `ofTagWord` move up beside the type to serve it.
+- **State fields.** `StateField` gains `asidPools`, so
+  `SystemState.eq_of_fieldEq_all` still covers every field.
+- **The boot's pools.** A binding configures the pools its boot takes
+  (`bootAsidPools`, `[0]` on RPi5 and `virt`). The new nineteenth
+  `PlatformConfig.wellFormed` conjunct, `bootAsidsPooled`, checks it.
+  `bootAsidsPooled_sound` gives each pool in range and, when any is
+  configured, every boot root's ASID nonzero and in one of them. The started
+  boot writes the table (`linkBootCapabilities`,
+  `bootFromPlatformCheckedStartedFor_asidsPooled`). The root CNode holds
+  the ASID-control capability and pool 0's: RPi5 slots 17 and 18, `virt`
+  slots 23 and 24.
+- **Deferred within SX53.2, per the plan row.**
+  - The invariant's pool-membership and ASID-0 conjuncts land with part 4.
+    Until the retype stops taking ASIDs from the global scan, a carved root
+    is bound outside every pool.
+  - The exerciser's capabilities land with part 3, its first invocation.
+- **Plan.** The SX53.2 row records part 1 as built. D88 (the high slots split
+  by label at boot) and D89 (the assign's `.flowDenied` label gate, which
+  `pasRefined` is expected to prove never fires) are recorded as
+  session-lead rulings the owner may overrule.
+- **Tests and gates.** `boot_takes_asid_pool_zero` (the platform suite) runs
+  on `virt`, the exerciser and every RPi5 variant. It checks the table, the
+  roots' ASIDs and the two capabilities. Its NEGATIVE cases are a pool moved
+  off the roots' ASIDs and a pool past the table, each refused by
+  `bootAsidsPooled`'s own diagnostic; a boot with no pool configured is
+  accepted with an empty table. Tier 3 anchors the split, the field, the
+  targets, the boot conjunct and its theorems, the deployments' capabilities
+  and the gate's two refusing arms. The kernel-guarantee census lists
+  `bootFromPlatformCheckedStartedFor_asidsPooled`, and the compiled-reach pins
+  list the new constructors' eliminators, which no root reaches.
+- **Image pins.** `kernel_image_survivors.json` gains, for both images, the
+  new constants that survive in the linked image (the ASID split, `ASID.invalid`,
+  the boot conjunct's diagnostic and the four slot constants), with the
+  `CapType` and `KernelObjectType` equality instances.
+- **Housekeeping.** 85 drifted descriptions in the scenario registry are
+  brought up to the trace's own lines, as a separate commit.
+
 ## v0.37.104 — The main trace carves through the retype's transition, naming no child id (WS-SX SX53.1, part 8)
 
 The eighth and last part of SX53.1 (D82, D87): the fixtures, the pins and the

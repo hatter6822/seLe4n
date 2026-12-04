@@ -70,6 +70,8 @@ ZA6.35).  Every other target is passed through. -/
   | .irqHandler line => .irqHandler (opaqueId line)
   | .auditTrail code => .auditTrail (opaqueId code)
   | .irqControl code => .irqControl (opaqueId code)
+  | .asidControl code => .asidControl (opaqueId code)
+  | .asidPool slot => .asidPool (opaqueId slot)
   | .serviceRegistry code => .serviceRegistry (opaqueId code)
   | t => t
 

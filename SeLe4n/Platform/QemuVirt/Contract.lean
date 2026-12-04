@@ -174,6 +174,9 @@ instance qemuVirtPlatformBinding : SeLe4n.Platform.PlatformBinding QemuVirtPlatf
   serviceInterfaces := [qemuVirtExerciserInterface]
   rootServerFor := fun _ => qemuVirtRootServerAt qemuVirtRootServerFrameSlot
   objIdRanges := confinedObjIdRanges qemuVirtLowerWitnessIndex qemuVirtUpperDomainBase
+  -- WS-SX SX53.2 (D84): the boot takes pool 0, which holds both boot address
+  -- spaces' ASIDs (1 and 2), as seL4's boot makes the initial thread's pool.
+  bootAsidPools := [0]
   memoryPartitionsFor := fun _ =>
     SeLe4n.Platform.confinedMemoryPartitions
       (SeLe4n.Platform.untypedExtentsOf qemuVirtBootRamExtensions)

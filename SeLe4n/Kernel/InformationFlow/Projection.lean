@@ -136,6 +136,12 @@ def capTargetObservable (ctx : LabelingContext) (observer : IfObserver) (target 
   -- capability is observable where its line's interrupt node is, seL4's IRQ
   -- label (`pasIRQAbs`), as the line's state is (`projectIrqSignalLines`).
   | .irqControl _ => true
+  -- WS-SX SX53.2: the ASID-control capability names no object, as the
+  -- interrupt-control one.  A pool capability names a high slot of the ASID
+  -- table; the slot's label (D88) lands with the labelling part, and until then
+  -- every observer sees the slot number, which every booted image fixes.
+  | .asidControl _ => true
+  | .asidPool _ => true
   | .serviceRegistry _ => true
   | .irqHandler l => objectObservable ctx observer (irqNodeId l)
 
