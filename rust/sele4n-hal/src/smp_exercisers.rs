@@ -2123,6 +2123,26 @@ const fn asid_pool_assign(name: &'static str, root: u64) -> RoundTrip {
     }
 }
 
+/// [`asid_pool_assign`] through [`EMPTY_ASID_POOL_CAP`], into the pool the
+/// boot took and bound nothing in: the first call writes the first entry the
+/// pool's array has ever held.  Each boot pool's array is built on its own
+/// (`AsidPoolTable.freshPool`), so that write is in place like every other
+/// assign's; an array shared between pools (a hoisted constant) would be
+/// copied here, and the reading would not be 0.
+#[cfg(feature = "hw_target")]
+const fn empty_asid_pool_assign(name: &'static str, root: u64) -> RoundTrip {
+    RoundTrip {
+        returns: Some((0, [None; 4])),
+        ..cap_argument(
+            name,
+            ASID_POOL_ASSIGN,
+            EMPTY_ASID_POOL_CAP,
+            root,
+            ROOT_IPC_BUFFER,
+        )
+    }
+}
+
 /// **The thread-space set** (seL4-MCS's `seL4_TCB_SetSpace`) on the thread
 /// capability `tcb`: `cspace_root_data` in MR0 and `vspace_root_data` (0) in
 /// MR1, and the fault endpoint, the CSpace root and the VSpace root named as
@@ -2373,6 +2393,13 @@ const SERVICE_REGISTRY_SLOT: u64 = 36;
 /// scenario assigns its carved roots and before the windows run.
 #[cfg(feature = "hw_target")]
 const ASID_POOL_SLOT: u64 = 53;
+/// The root task's capability to the pool its boot takes and binds nothing in
+/// (`Exerciser.emptyAsidPoolSlot`, to `Exerciser.emptyBootAsidPool`): a retype
+/// window's slot no earlier scenario names, deleted
+/// ([`DELETE_EMPTY_ASID_POOL`]) with [`ASID_POOL_SLOT`]'s before the windows
+/// run.
+#[cfg(feature = "hw_target")]
+const EMPTY_ASID_POOL_SLOT: u64 = 56;
 /// The rights the boot gives the interrupt-control capability (`write` alone,
 /// `Capability.irqControl`), as a mint's rights word.
 #[cfg(feature = "hw_target")]
@@ -2455,6 +2482,9 @@ const ENDPOINT_RIGHTS: u64 = 0xf;
 const VSPACE_CAP: u64 = cap_address(VSPACE_SLOT);
 #[cfg(feature = "hw_target")]
 const ASID_POOL_CAP: u64 = cap_address(ASID_POOL_SLOT);
+/// [`EMPTY_ASID_POOL_SLOT`]'s capability address.
+#[cfg(feature = "hw_target")]
+const EMPTY_ASID_POOL_CAP: u64 = cap_address(EMPTY_ASID_POOL_SLOT);
 #[cfg(feature = "hw_target")]
 const UNTYPED_CAP: u64 = cap_address(UNTYPED_SLOT);
 #[cfg(feature = "hw_target")]
@@ -17520,6 +17550,23 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             CNODE_CAP,
             [FRAME_SLOT, 0, 0, 0],
         ),
+        // WS-SX SX53.2 part 4: a second root carved and assigned into the
+        // pool the boot took and bound nothing in, then deleted, which
+        // releases its ASID again: each run's assign writes an entry of a
+        // pool array no assign had written before the first run.
+        retype(
+            "untyped-retype-empty-pool-root",
+            UNTYPED_CAP,
+            [VSPACE_ROOT_TYPE, CNODE_CAP, FRAME_SLOT],
+            ROOT_IPC_BUFFER,
+        ),
+        empty_asid_pool_assign("empty-pool-root-asid-pool-assign", FRAME_CAP),
+        invocation(
+            "empty-pool-root-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [FRAME_SLOT, 0, 0, 0],
+        ),
         // seL4's `seL4_NotEnoughMemory` from the region: a child untyped of
         // 2^46 bytes, more than the root task's untyped holds past its free
         // index, refused before any write with the bytes left in MR0 (which
@@ -18731,6 +18778,19 @@ const DELETE_ASID_POOL: RoundTrip = RoundTrip {
         CSPACE_DELETE,
         CNODE_CAP,
         [ASID_POOL_SLOT, 0, 0, 0],
+    )
+};
+/// **The empty pool's capability delete**, measured, beside
+/// [`DELETE_ASID_POOL`] and for the same reason: the windows carve into its
+/// slot.
+#[cfg(feature = "hw_target")]
+const DELETE_EMPTY_ASID_POOL: RoundTrip = RoundTrip {
+    returns: Some((0, [None; 4])),
+    ..invocation(
+        "delete-empty-asid-pool-capability",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [EMPTY_ASID_POOL_SLOT, 0, 0, 0],
     )
 };
 /// The boot audit capability minted read-only into [`READ_ONLY_AUDIT_SLOT`],
@@ -20534,6 +20594,12 @@ fn heap_allocations_per_syscall() -> Option<bool> {
             for first in [true, false] {
                 let which = if first { " (first call)" } else { "" };
                 if heap_allocations_round_trip(&DELETE_ASID_POOL, which) != Some(true) {
+                    return Some(false);
+                }
+            }
+            for first in [true, false] {
+                let which = if first { " (first call)" } else { "" };
+                if heap_allocations_round_trip(&DELETE_EMPTY_ASID_POOL, which) != Some(true) {
                     return Some(false);
                 }
             }

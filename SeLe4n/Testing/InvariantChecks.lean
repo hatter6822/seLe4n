@@ -397,11 +397,15 @@ private def lifecycleMetadataChecks (objectIds : List SeLe4n.ObjId) (st : System
           st.getObjectType? oid == some obj.objectType) :: acc
     | none => acc) []
 
-/-- M-11 VSpace ASID uniqueness: no two VSpace root objects share the same ASID. -/
-private def vspaceAsidUniquenessChecks (objectIds : List SeLe4n.ObjId) (st : SystemState) : List (String × Bool) :=
+/-- M-11 VSpace ASID uniqueness: no two VSpace root objects share the same
+assigned ASID.  This is the runtime form of `vspaceAsidRootsUnique`, which
+quantifies only over roots whose ASID is not `ASID.invalid`: every unassigned
+root (and the global root) carries `ASID.invalid`, so any number of them may
+coexist, and the check skips them exactly as the invariant does. -/
+def vspaceAsidUniquenessChecks (objectIds : List SeLe4n.ObjId) (st : SystemState) : List (String × Bool) :=
   let roots : List (SeLe4n.ObjId × SeLe4n.ASID) := objectIds.filterMap fun oid =>
     match st.getVSpaceRoot? oid with
-    | some root => some (oid, root.asid)
+    | some root => if root.asid == SeLe4n.ASID.invalid then none else some (oid, root.asid)
     | none => none
   roots.map fun (oid, asid) =>
     let duplicates := roots.filter fun (oid', asid') => asid' == asid && oid' != oid

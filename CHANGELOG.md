@@ -96,6 +96,24 @@ to give it an ASID.
   `tabled-root-asid-pool-assign`). Each is a measured success that allocates
   nothing. The pool capability is deleted after the lifecycle scenario, before
   the windows.
+- **Each boot pool's array is its own.** `AsidPoolTable.withPools` built every
+  pool from one `Vector.replicate asidPoolSize 0`, which the compiler hoisted
+  into a single closed constant shared by every pool, so the first assign
+  into a pool the boot left empty copied the 512-entry array. Each pool is now
+  built by `AsidPoolTable.freshPool` (`@[noinline, never_extract]`), one array
+  per pool; the IR holds no closed pool array. MakePool (part 6) builds its
+  pool through `freshPool` too. The exerciser's boot now also takes pool 1 and
+  binds nothing in it (`Exerciser.emptyBootAsidPool`, its capability in slot
+  56): a carved root is assigned into it and deleted
+  (`untyped-retype-empty-pool-root`, `empty-pool-root-asid-pool-assign`,
+  `empty-pool-root-delete`), and its capability is deleted beside pool 0's
+  (`delete-empty-asid-pool-capability`), each read at 0 on both boards.
+- **The runtime ASID uniqueness check ranges over assigned roots.**
+  `vspaceAsidUniquenessChecks` compared every root's ASID, so two unassigned
+  roots, both at `ASID.invalid`, read as a clash. It now skips unassigned
+  roots, as `vspaceAsidRootsUnique` does. The VSpace suite checks two
+  unassigned roots beside an assigned one pass, and that two roots sharing an
+  assigned ASID still fail.
 - **Tests and gates.** The platform suite's no-pool boot is now a NEGATIVE
   check. The VSpace suite adds §5r, the unassigned root's three readings with
   controls. Tier 3 refuses `freshAsid`, `CarveRequest.admissible`,
