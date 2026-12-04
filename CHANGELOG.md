@@ -41,7 +41,8 @@ VSpace root now holds ASID 0, and the ASID table never binds it.
   the pool's, and `asidPoolAssign_preserves_projection` states the step.
 - **Proofs.** The arm keeps `ipcInvariantFull`, the mapping and records stages
   (`asidPoolAssign_mappingStage`, through
-  `liveMappingsRecorded_of_epochlessRootStore`), and the scheduling keys
+  `liveMappingsRecorded_of_epochlessRootStore`; `RecordsStage.asidPoolAssign`,
+  through `teardownWellFormed_assignRoot`), and the scheduling keys
   (`asidPoolAssignFromCap_stepCovers`). It writes no scheduler domain. Its static
   lock set is `lockSet_asidPoolAssign`, and every exhaustive syscall table
   gains its row. The table map's root store changes the root's table list,
@@ -58,6 +59,13 @@ VSpace root now holds ASID 0, and the ASID table never binds it.
   building the buffer over the configuration's own, and that the stage's check
   refuses that address space and only it. The boot negative cases cover a
   kernel root holding a table and a root task's address space at ASID 0.
+  `VSpaceCapabilityBindingSuite` §5q runs the assign through the checked
+  dispatch: it names an unnamed root with the pool's first free ASID and binds
+  it in the table, then refuses the same root again, a named root, an untaken
+  pool, a message with no root capability, a root capability without the
+  write right, and a full pool, each with seL4's error; under labels that
+  split the root from the pool it refuses `flowDenied`, while seL4's own
+  refusals still answer first.
 
 ## v0.37.106 — ASID pools, part 2: the pool slots carry labels (WS-SX SX53.2)
 
