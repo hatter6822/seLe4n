@@ -545,21 +545,21 @@ private def tph015c_postBootWxInvariantHolds : IO Unit := do
   | .error e =>
       throw <| IO.userError s!"tph015c: bootFromPlatformChecked failed: {e}"
 
-/-- TPH-015d: After a successful checked boot, the asidTable maps the
-    boot VSpaceRoot's ASID to the reserved ObjId.  This validates that
-    `installBootVSpaceRoot` correctly registers the ASID for downstream
-    `resolveAsidRoot`-based VSpace operations. -/
-private def tph015d_asidTableHasBootRoot : IO Unit := do
+/-- TPH-015d: After a successful checked boot, the boot VSpaceRoot is the
+    kernel's global address space at the reserved ObjId, and the ASID table
+    binds nothing at its ASID 0 (WS-SX SX53.2 part 3: an unassigned root holds
+    `ASID.invalid`, which the table never binds). -/
+private def tph015d_bootRootIsGlobalVSpace : IO Unit := do
   match bootFromPlatformChecked tph015BootConfig with
   | .ok ist =>
       let asid := SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot.asid
       let oid := SeLe4n.Platform.RPi5.rpi5BootVSpaceRootObjId
-      match ist.state.asidTable[asid]? with
-      | some recordedOid =>
-          expect "TPH-015d post-boot asidTable maps boot VSpace ASID to reserved ObjId"
-            (recordedOid == oid)
-      | none =>
-          throw <| IO.userError "tph015d: asidTable does not register boot VSpace ASID"
+      expect "TPH-015d post-boot global VSpace root is the reserved ObjId"
+        (ist.state.globalVSpaceRoot == some oid)
+      expect "TPH-015d the boot VSpace root holds ASID 0"
+        (asid == SeLe4n.ASID.invalid)
+      expect "TPH-015d the ASID table binds nothing at ASID 0"
+        (ist.state.asidTable[asid]?.isNone)
   | .error e =>
       throw <| IO.userError s!"tph015d: bootFromPlatformChecked failed: {e}"
 
@@ -822,16 +822,17 @@ private def withRpi5Root (objs : List ObjectEntry) : PlatformConfig :=
 /-- TPH-015n (WS-BP BP3.2): a configured thread's VSpace root is admitted
     **and its ASID is registered** — the write whose absence was the whole
     reason the retired gate refused every configured root.  The binding's root
-    keeps its own ASID alongside it. -/
+    stays the kernel's global address space beside it, at ASID 0, which the
+    table never binds (WS-SX SX53.2 part 3). -/
 private def tph015n_userVSpaceAdmittedAndRegistered : IO Unit := do
   match bootFromPlatformChecked (withRpi5Root [userRootEntry 9 1]) with
   | .error e => throw <| IO.userError s!"tph015n: user VSpace root refused: {e}"
   | .ok ist =>
       expect "TPH-015n configured user VSpace root admitted with its ASID registered"
         (ist.state.asidTable[SeLe4n.ASID.ofNat 1]? == some (SeLe4n.ObjId.ofNat 9))
-      expect "TPH-015n binding root keeps ASID 0 beside it"
-        (ist.state.asidTable[SeLe4n.ASID.ofNat 0]? ==
-          some SeLe4n.Platform.RPi5.rpi5BootVSpaceRootObjId)
+      expect "TPH-015n binding root stays the global address space beside it"
+        (ist.state.globalVSpaceRoot == some SeLe4n.Platform.RPi5.rpi5BootVSpaceRootObjId &&
+          ist.state.asidTable[SeLe4n.ASID.ofNat 0]?.isNone)
 
 /-- TPH-015o (WS-BP BP3.2): two VSpace roots on one ASID are refused —
     between two configured roots, and between a configured root and the
@@ -950,7 +951,7 @@ def main : IO Unit := do
   tph015a_bootSucceeds
   tph015b_postBootHasVSpaceRoot
   tph015c_postBootWxInvariantHolds
-  tph015d_asidTableHasBootRoot
+  tph015d_bootRootIsGlobalVSpace
   tph015e_noBootVSpaceCompat
   tph015f_objIdCollisionRejected
   tph015g_admissionWitness

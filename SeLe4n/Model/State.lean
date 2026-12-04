@@ -2784,15 +2784,6 @@ theorem asidTableUnbind_getElem_ne {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} {asi
     (asidTableUnbind tbl asid)[a]? = tbl[a]? := by
   rw [RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?]; exact asidTableUnbind_ne hNe h
 
-/-- An unbind leaves the `ASID.invalid` key as it reads. -/
-theorem asidTableUnbind_get_invalid_eq {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId}
-    (asid : SeLe4n.ASID) (h : tbl.invExtK) :
-    (asidTableUnbind tbl asid)[SeLe4n.ASID.invalid]? = tbl[SeLe4n.ASID.invalid]? := by
-  by_cases hV : asid = SeLe4n.ASID.invalid
-  · rw [hV, asidTableUnbind_invalid]
-  · rw [RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?]
-    exact asidTableUnbind_ne (fun hb => hV (eq_of_beq hb)) h
-
 /-- WS-ZA ZA5.4: **a store that leaves the ASID table as it is.**  A VSpace root
 replaces a VSpace root of the same ASID, at the id the table already names for
 that ASID, so erasing the old ASID and inserting the new one would put back the

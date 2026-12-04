@@ -762,7 +762,10 @@ mod tests {
         assert_eq!(SyscallId::SchedContextUnbindObject.label(), Some(36));
         // WS-SX SX53.2 part 3: the pool assign, appended the same way.
         assert_eq!(SyscallId::from_u64(49), Some(SyscallId::AsidPoolAssign));
-        assert_eq!(SyscallId::AsidPoolAssign.required_right(), AccessRight::Write);
+        assert_eq!(
+            SyscallId::AsidPoolAssign.required_right(),
+            AccessRight::Write
+        );
         assert_eq!(SyscallId::AsidPoolAssign.label(), Some(54));
         assert_eq!(SyscallId::from_u64(50), None);
         assert_eq!(SyscallId::COUNT, 47);

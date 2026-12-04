@@ -802,8 +802,8 @@ theorem installBootVSpaceRoot_objects_ne
     ASID in `asidTable` at the boot root's ObjId.  Witnesses the
     post-state ASID resolution path.  WS-SX SX53.2 part 3: a root of
     `ASID.invalid` — the kernel's own — is bound in no table entry
-    (`asidTableBind`); it is the kernel's global address space
-    (`installBootVSpaceRoot_globalVSpaceRoot`). -/
+    (`asidTableBind`); `installBootVSpaceRoot` records it as the kernel's
+    global address space (`SystemState.globalVSpaceRoot`). -/
 theorem installBootVSpaceRoot_asidTable_lookup
     (ist : IntermediateState) (id : SeLe4n.ObjId) (vsr : VSpaceRoot)
     (hMappings : vsr.mappings.invExt) (hValid : vsr.asid ≠ SeLe4n.ASID.invalid) :
@@ -813,13 +813,6 @@ theorem installBootVSpaceRoot_asidTable_lookup
   have hAsidK : ist.state.asidTable.invExtK := ist.hAllTables.asidTable
   rw [RHTable_getElem?_eq_get?]
   exact asidTableBind_self id hValid hAsidK.1
-
-/-- **WS-SX SX53.2 part 3**: `installBootVSpaceRoot` records the boot root as
-    the kernel's global address space, seL4's `armKSGlobalUserVSpace`. -/
-theorem installBootVSpaceRoot_globalVSpaceRoot
-    (ist : IntermediateState) (id : SeLe4n.ObjId) (vsr : VSpaceRoot)
-    (hMappings : vsr.mappings.invExt) :
-    (installBootVSpaceRoot ist id vsr hMappings).state.globalVSpaceRoot = some id := rfl
 
 /-- Q3-C: Construct an `IntermediateState` from platform configuration.
 

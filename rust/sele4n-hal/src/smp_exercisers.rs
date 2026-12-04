@@ -1675,6 +1675,7 @@ const fn op_encoding(op: u64) -> Option<(crate::svc_dispatch::Syscall, u64)> {
         46 => 28,
         47 => 29,
         48 => 36,
+        49 => 54,
         _ => return None,
     };
     Some((Syscall::Call, label))
