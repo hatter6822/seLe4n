@@ -1837,6 +1837,9 @@ const IRQ_HANDLER_CLEAR: u64 = 47;
 /// `SchedContextUnbindObject` (`SyscallId` 48, WS-SX SX8.3).
 #[cfg(feature = "hw_target")]
 const SCHED_CONTEXT_UNBIND_OBJECT: u64 = 48;
+/// `AsidPoolAssign` (`SyscallId` 49, WS-SX SX53.2 part 3).
+#[cfg(feature = "hw_target")]
+const ASID_POOL_ASSIGN: u64 = 49;
 /// **WS-ZA ZA6.2**: the steps of a scenario that are not syscalls, by a
 /// `syscall` no `SyscallId` takes.  A timer tick is entered as
 /// `handle_irq_per_core`'s timer branch enters it and measured as the kernel
@@ -2349,6 +2352,12 @@ const IRQ_CONTROL_SLOT: u64 = 20;
 /// register, revoke and query invoke, the endpoint their extra capability 0.
 #[cfg(feature = "hw_target")]
 const SERVICE_REGISTRY_SLOT: u64 = 36;
+/// The root task's capability to ASID pool 0 (`Exerciser.asidPoolSlot`, WS-SX
+/// SX53.2 part 3): a retype window's slot past the empty slots the refusal and
+/// walk scenarios name, deleted ([`ASID_POOL_ASSIGN_SCENARIO`]) before the
+/// windows run.
+#[cfg(feature = "hw_target")]
+const ASID_POOL_SLOT: u64 = 53;
 /// The rights the boot gives the interrupt-control capability (`write` alone,
 /// `Capability.irqControl`), as a mint's rights word.
 #[cfg(feature = "hw_target")]
@@ -2429,6 +2438,8 @@ const ENDPOINT_BADGE: u64 = 0x8000_0000_0000_0007;
 const ENDPOINT_RIGHTS: u64 = 0xf;
 #[cfg(feature = "hw_target")]
 const VSPACE_CAP: u64 = cap_address(VSPACE_SLOT);
+#[cfg(feature = "hw_target")]
+const ASID_POOL_CAP: u64 = cap_address(ASID_POOL_SLOT);
 #[cfg(feature = "hw_target")]
 const UNTYPED_CAP: u64 = cap_address(UNTYPED_SLOT);
 #[cfg(feature = "hw_target")]
@@ -18660,6 +18671,31 @@ const DECLASSIFIED_SIGNAL_LOOKUP_REFUSAL: RoundTrip = RoundTrip {
 /// A root slot no other scenario names: the read-only audit capability's.
 #[cfg(feature = "hw_target")]
 const READ_ONLY_AUDIT_SLOT: u64 = 60;
+/// **WS-SX SX53.2 part 3: `ASIDPool_Assign`** on the boot capability to pool
+/// 0, refused in the state it was handed: with no extra capability
+/// (`TruncatedMessage`), and naming the root task's own address space, which
+/// already has an ASID (`InvalidCapability` of extra capability 1, seL4's
+/// `decodeARMMMUInvocation`).  The exerciser holds no unassigned root, so the
+/// successful assign is not measured here.
+#[cfg(feature = "hw_target")]
+const ASID_POOL_ASSIGN_SCENARIO: [RoundTrip; 2] = [
+    truncated(
+        "asid-pool-assign-truncated",
+        ASID_POOL_ASSIGN,
+        ASID_POOL_CAP,
+        0,
+    ),
+    RoundTrip {
+        returns: refused_with(INVALID_CAPABILITY, 1, [Some(1), None, None, None]),
+        ..cap_argument(
+            "asid-pool-assign-named-root",
+            ASID_POOL_ASSIGN,
+            ASID_POOL_CAP,
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        )
+    },
+];
 /// The boot audit capability minted read-only into [`READ_ONLY_AUDIT_SLOT`],
 /// unmeasured, while the root task's IPC buffer holds the mint's fifth word
 /// (after [`PARTNER_SETUP`]); deleted with the boot audit capability.
@@ -20336,6 +20372,31 @@ fn heap_allocations_per_syscall() -> Option<bool> {
         &delete_badged,
         "the badged endpoint capability was not deleted",
     ) {
+        return Some(false);
+    }
+    // WS-SX SX53.2 part 3: the pool assign refused twice per run; then the
+    // pool capability deleted, so its slot is a retype window's again.
+    for first in [true, false] {
+        let which = if first { " (first call)" } else { "" };
+        for step in ASID_POOL_ASSIGN_SCENARIO.iter() {
+            if heap_allocations_round_trip(step, which) != Some(true) {
+                return Some(false);
+            }
+        }
+    }
+    // The delete is measured and must succeed (an empty frame), so the slot
+    // the windows carve into is empty again; a pool capability retires
+    // nothing (`capabilityRetiresNothing`).
+    let delete_asid_pool = RoundTrip {
+        returns: Some((0, [None; 4])),
+        ..invocation(
+            "delete-asid-pool-capability",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [ASID_POOL_SLOT, 0, 0, 0],
+        )
+    };
+    if heap_allocations_round_trip(&delete_asid_pool, "") != Some(true) {
         return Some(false);
     }
     // The busy reply's final delete, run twice as the root task: the partner

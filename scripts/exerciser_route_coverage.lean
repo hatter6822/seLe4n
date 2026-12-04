@@ -96,7 +96,20 @@ def capTypes : List (Option CapType) :=
   none :: (([CapType.object none] ++
     ((List.range 64).filterMap KernelObjectType.ofNat?).map (CapType.object ∘ some) ++
     [CapType.replyCap, CapType.auditTrail, CapType.schedControl, CapType.irqControl,
-     CapType.irqHandler, CapType.serviceRegistry, CapType.cnodeSlot]).map some)
+     CapType.irqHandler, CapType.serviceRegistry, CapType.cnodeSlot, CapType.asidControl,
+     CapType.asidPool]).map some)
+
+/-- **The list is every capability type**: a capability type the selection
+gains and this list misses fails this script's build, so the gate fails
+closed rather than matching words over fewer types than the kernel selects
+on. -/
+theorem capTypes_complete (t : CapType) : some t ∈ capTypes := by
+  cases t with
+  | object k =>
+    cases k with
+    | none => decide
+    | some k => cases k <;> decide
+  | _ => decide
 
 /-- Do `x7` and `x1` select operation `op`: does the syscall `x7` names, at
 `x1`'s label, select `op` on some capability type (`Syscall.selectOperation`)?

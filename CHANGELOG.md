@@ -51,8 +51,19 @@ VSpace root now holds ASID 0, and the ASID table never binds it.
   `pageTableMap_kindPreservingWrite` is retired.
 - **Rust.** `SyscallId::AsidPoolAssign` = 49 (`COUNT` 47, `ENCODING_BOUND` 50,
   label 54, right `Write`), `sele4n_sys::vspace::asid_pool_assign`, and ABI
-  conformance tests. No QEMU step yet: the root task holds no pool capability
-  until a later part.
+  conformance tests.
+- **QEMU exerciser.** The exerciser's root CNode holds pool 0's capability in
+  window slot 53 (`asidPoolSlot`). Two measured refusal round trips run on
+  every exerciser platform: a truncated call and a call naming a root that
+  already holds an ASID (`invalidCapability`, argument 1). Both must count zero
+  heap allocations. A measured `CNode_Delete` then removes the pool
+  capability before the windows run, so they see the CNode they expect. The
+  success round trip lands with the next part, once carved roots start
+  unassigned. The route coverage gate's `capTypes` now lists `asidControl`
+  and `asidPool`. Before, their omission went unnoticed, because
+  `.object none` answers every labelled operation. The new
+  `capTypes_complete` theorem fails the script when any capability type is
+  missing.
 - **Tests.** `syscall_return_shape.expected` gains row 49. Conformance row 54
   is implemented, with its rights row. A stage-level test checks that
   `installRootServer` builds nothing over an ASID-0 address space while

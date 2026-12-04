@@ -7402,6 +7402,13 @@ run_check "INVARIANT" rg -n '^      exact RecordsStage\.asidPoolAssign hA$' SeLe
 run_check "INVARIANT" rg -n '^theorem asidPoolAssign_rootHidden_of_poolHidden($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/CapabilityArmNonInterference.lean
 run_check "INVARIANT" rg -n '^      asidPoolAssignLabelGate ctx xc tid slot$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^    decide \(vs\.asid ≠ SeLe4n\.ASID\.invalid\)$' SeLe4n/Platform/Boot/RootServer.lean
+# The exerciser's root CNode holds pool 0's capability in slot 53; the QEMU
+# driver refuses two assigns through it, then deletes it before the windows.
+run_check "INVARIANT" rg -n '^def asidPoolSlot : Nat := 53$' SeLe4n/Platform/Exerciser/Deployment.lean
+run_check "INVARIANT" rg -n '^  , \(SeLe4n\.Slot\.ofNat asidPoolSlot, Capability\.asidPoolOf 0\)$' SeLe4n/Platform/Exerciser/Deployment.lean
+run_check "INVARIANT" rg -n '^const ASID_POOL_SLOT: u64 = 53;$' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n -U 'for step in ASID_POOL_ASSIGN_SCENARIO\.iter\(\) \{[^\n]*(\n([ \t][^\n]*)?)*"delete-asid-pool-capability",[^\n]*\n[ \t]*CSPACE_DELETE,[^\n]*\n[ \t]*CNODE_CAP,[^\n]*\n[ \t]*\[ASID_POOL_SLOT, 0, 0, 0\],(\n([ \t][^\n]*)?)*heap_allocations_round_trip\(&delete_asid_pool, ""\) != Some\(true\)[^\n]*(\n([ \t][^\n]*)?)*for step in BUSY_REPLY_SCENARIO\.iter\(\)' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n '^theorem capTypes_complete \(t : CapType\) : some t ∈ capTypes := by$' scripts/exerciser_route_coverage.lean
 # WS-SX SX53.2 part 2 (D88): the ASID pool table's slots carry labels.  The
 # labeling context labels each slot, the index-partitioned family splits the
 # table at its midpoint, the projection shows a slot only to an observer its

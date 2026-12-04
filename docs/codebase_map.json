@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "asid-assign",
-      "commit_sha": "77b9bfd8a06c603160161a48206cd82394f05a1b",
-      "tree_sha": "92194cae6baa428fe895af619f3380a14625d6b9",
-      "committed_at_utc": "2026-12-04T05:12:20+00:00"
+      "commit_sha": "df32579cd3a8de03cfe45ed2666760c1a9b714e8",
+      "tree_sha": "92473fee2799fcfa7464a8a4023747636cdb15ac",
+      "committed_at_utc": "2026-12-04T06:42:44+00:00"
     }
   },
   "source_sync": {
@@ -17,17 +17,17 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "fa40e7d7c1d0e009d1d44fc317b68077f7663126055ffbe91a90488a6a22cca0"
+    "source_digest": "b715e78ec8e6d0c5a14d21c21a96cad16c4f68e4dc1196874312b8a1ef4b3034"
   },
   "summary": {
     "module_count": 821,
-    "declaration_count": 41251
+    "declaration_count": 41252
   },
   "readme_sync": {
     "version": "0.37.107",
     "lean_toolchain": "v4.28.0",
     "production_files": 746,
-    "production_loc": 731242,
+    "production_loc": 731252,
     "test_files": 75,
     "test_loc": 96752,
     "proved_theorem_lemma_decls": 27384,
@@ -574550,7 +574550,7 @@
     {
       "module": "SeLe4n.Platform.Exerciser.Deployment",
       "path": "SeLe4n/Platform/Exerciser/Deployment.lean",
-      "declaration_count": 57,
+      "declaration_count": 58,
       "declarations": [
         {
           "kind": "def",
@@ -574792,45 +574792,53 @@
         },
         {
           "kind": "def",
+          "name": "asidPoolSlot",
+          "full_name": "SeLe4n.Platform.Exerciser.asidPoolSlot",
+          "line": 259,
+          "called": []
+        },
+        {
+          "kind": "def",
           "name": "auditSlot",
           "full_name": "SeLe4n.Platform.Exerciser.auditSlot",
-          "line": 256,
+          "line": 264,
           "called": []
         },
         {
           "kind": "def",
           "name": "rootServerFrameSlot",
           "full_name": "SeLe4n.Platform.Exerciser.rootServerFrameSlot",
-          "line": 264,
+          "line": 272,
           "called": []
         },
         {
           "kind": "def",
           "name": "extraUntypedSlotBase",
           "full_name": "SeLe4n.Platform.Exerciser.extraUntypedSlotBase",
-          "line": 268,
+          "line": 276,
           "called": []
         },
         {
           "kind": "def",
           "name": "upperUntypedSlot",
           "full_name": "SeLe4n.Platform.Exerciser.upperUntypedSlot",
-          "line": 274,
+          "line": 282,
           "called": []
         },
         {
           "kind": "def",
           "name": "rootIpcBufferVAddr",
           "full_name": "SeLe4n.Platform.Exerciser.rootIpcBufferVAddr",
-          "line": 281,
+          "line": 289,
           "called": []
         },
         {
           "kind": "def",
           "name": "rootTaskCNodeSlots",
           "full_name": "SeLe4n.Platform.Exerciser.rootTaskCNodeSlots",
-          "line": 294,
+          "line": 303,
           "called": [
+            "SeLe4n.Platform.Exerciser.asidPoolSlot",
             "SeLe4n.Platform.Exerciser.auditSlot",
             "SeLe4n.Platform.Exerciser.endpointId",
             "SeLe4n.Platform.Exerciser.extraUntypedIdBase",
@@ -574856,7 +574864,7 @@
           "kind": "def",
           "name": "rootTaskCNode",
           "full_name": "SeLe4n.Platform.Exerciser.rootTaskCNode",
-          "line": 317,
+          "line": 327,
           "called": [
             "SeLe4n.Platform.Exerciser.rootTaskCNodeSlots"
           ]
@@ -574865,7 +574873,7 @@
           "kind": "def",
           "name": "untrustedCNode",
           "full_name": "SeLe4n.Platform.Exerciser.untrustedCNode",
-          "line": 322,
+          "line": 332,
           "called": [
             "SeLe4n.Platform.Exerciser.untrustedCNodeId",
             "SeLe4n.Platform.Exerciser.untrustedTcbId",
@@ -574876,28 +574884,28 @@
           "kind": "def",
           "name": "initialVSpace",
           "full_name": "SeLe4n.Platform.Exerciser.initialVSpace",
-          "line": 335,
+          "line": 345,
           "called": []
         },
         {
           "kind": "def",
           "name": "rootTaskUntyped",
           "full_name": "SeLe4n.Platform.Exerciser.rootTaskUntyped",
-          "line": 344,
+          "line": 354,
           "called": []
         },
         {
           "kind": "def",
           "name": "upperUntyped",
           "full_name": "SeLe4n.Platform.Exerciser.upperUntyped",
-          "line": 350,
+          "line": 360,
           "called": []
         },
         {
           "kind": "def",
           "name": "extraUntypeds",
           "full_name": "SeLe4n.Platform.Exerciser.extraUntypeds",
-          "line": 356,
+          "line": 366,
           "called": [
             "SeLe4n.Platform.Exerciser.extraUntypedIdBase"
           ]
@@ -574906,7 +574914,7 @@
           "kind": "def",
           "name": "rootServer",
           "full_name": "SeLe4n.Platform.Exerciser.rootServer",
-          "line": 366,
+          "line": 376,
           "called": [
             "SeLe4n.Platform.Exerciser.lowerWitnessIndex",
             "SeLe4n.Platform.Exerciser.rootIpcBufferVAddr",
@@ -574918,7 +574926,7 @@
           "kind": "def",
           "name": "tcbEntry",
           "full_name": "SeLe4n.Platform.Exerciser.tcbEntry",
-          "line": 370,
+          "line": 380,
           "called": [],
           "private": true
         },
@@ -574926,7 +574934,7 @@
           "kind": "def",
           "name": "cnodeEntry",
           "full_name": "SeLe4n.Platform.Exerciser.cnodeEntry",
-          "line": 375,
+          "line": 385,
           "called": [],
           "private": true
         },
@@ -574934,7 +574942,7 @@
           "kind": "def",
           "name": "vspaceEntry",
           "full_name": "SeLe4n.Platform.Exerciser.vspaceEntry",
-          "line": 380,
+          "line": 390,
           "called": [
             "SeLe4n.Platform.Exerciser.initialVSpace"
           ],
@@ -574944,7 +574952,7 @@
           "kind": "def",
           "name": "untypedEntry",
           "full_name": "SeLe4n.Platform.Exerciser.untypedEntry",
-          "line": 387,
+          "line": 397,
           "called": [],
           "private": true
         },
@@ -574952,7 +574960,7 @@
           "kind": "def",
           "name": "notificationEntry",
           "full_name": "SeLe4n.Platform.Exerciser.notificationEntry",
-          "line": 392,
+          "line": 402,
           "called": [],
           "private": true
         },
@@ -574960,7 +574968,7 @@
           "kind": "def",
           "name": "endpointEntry",
           "full_name": "SeLe4n.Platform.Exerciser.endpointEntry",
-          "line": 399,
+          "line": 409,
           "called": [],
           "private": true
         },
@@ -574968,7 +574976,7 @@
           "kind": "def",
           "name": "replyEntry",
           "full_name": "SeLe4n.Platform.Exerciser.replyEntry",
-          "line": 404,
+          "line": 414,
           "called": [],
           "private": true
         },
@@ -574976,7 +574984,7 @@
           "kind": "def",
           "name": "schedContextEntry",
           "full_name": "SeLe4n.Platform.Exerciser.schedContextEntry",
-          "line": 409,
+          "line": 419,
           "called": [],
           "private": true
         },
@@ -574984,7 +574992,7 @@
           "kind": "def",
           "name": "rootThread",
           "full_name": "SeLe4n.Platform.Exerciser.rootThread",
-          "line": 418,
+          "line": 428,
           "called": [
             "SeLe4n.Platform.Exerciser.rootTaskCNodeGuard",
             "SeLe4n.Platform.Exerciser.rootTaskCNodeGuardSize",
@@ -574996,7 +575004,7 @@
           "kind": "def",
           "name": "untrustedThread",
           "full_name": "SeLe4n.Platform.Exerciser.untrustedThread",
-          "line": 422,
+          "line": 432,
           "called": [
             "SeLe4n.Platform.Exerciser.untrustedCNodeId",
             "SeLe4n.Platform.Exerciser.untrustedCore",
@@ -575008,7 +575016,7 @@
           "kind": "def",
           "name": "initialObjects",
           "full_name": "SeLe4n.Platform.Exerciser.initialObjects",
-          "line": 429,
+          "line": 439,
           "called": [
             "SeLe4n.Platform.Exerciser.cnodeEntry",
             "SeLe4n.Platform.Exerciser.endpointEntry",
@@ -575044,7 +575052,7 @@
           "kind": "theorem",
           "name": "rootTaskUntyped_below_rootServer",
           "full_name": "SeLe4n.Platform.Exerciser.rootTaskUntyped_below_rootServer",
-          "line": 452,
+          "line": 462,
           "called": [
             "SeLe4n.Platform.Exerciser.rootTaskUntyped",
             "SeLe4n.Platform.Exerciser.upperUntyped"
@@ -575054,7 +575062,7 @@
           "kind": "theorem",
           "name": "rootIpcBufferVAddr_placed",
           "full_name": "SeLe4n.Platform.Exerciser.rootIpcBufferVAddr_placed",
-          "line": 495,
+          "line": 505,
           "called": [
             "SeLe4n.Platform.Exerciser.rootIpcBufferVAddr"
           ]
@@ -575063,7 +575071,7 @@
           "kind": "def",
           "name": "bootAndInitialiseOrHalt",
           "full_name": "SeLe4n.Platform.Exerciser.bootAndInitialiseOrHalt",
-          "line": 506,
+          "line": 516,
           "called": []
         }
       ]
