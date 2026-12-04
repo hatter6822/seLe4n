@@ -186,7 +186,7 @@ theorem notificationSignalDeclassifiedOnCore {ctx : GenericLabelingContext}
     | (rename_i hRec
        have hEq := recordDeclassifiedHops_frame _ _ _ _ _ hRec
        exact S.trans (of_frame (RecordsFrame.of_objects_eq S.invExt (by rw [hEq]) (by rw [hEq])
-         (by rw [hEq]) (by rw [hEq]))))
+         (by rw [hEq]))))
 
 end QueueLabelsFrame
 

@@ -109,12 +109,6 @@ theorem updatePipBoost_preserves_irqSignalLines (st : SystemState) (tid : Thread
   updatePipBoost_frame (fun s => s.irqSignalLines) st tid
     (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
 
-/-- D4-P: `updatePipBoost` preserves `asidTable`. -/
-theorem updatePipBoost_preserves_asidTable (st : SystemState) (tid : ThreadId) :
-    (updatePipBoost st tid).asidTable = st.asidTable :=
-  updatePipBoost_frame (fun s => s.asidTable) st tid
-    (by intro _; rfl) (by intro _ _ _ _; rfl) (by intro _ _; rfl)
-
 /-- D4-P: `updatePipBoost` preserves `objectIndex`. -/
 theorem updatePipBoost_preserves_objectIndex (st : SystemState) (tid : ThreadId) :
     (updatePipBoost st tid).objectIndex = st.objectIndex :=
@@ -275,17 +269,17 @@ theorem propagate_preserves_irqSignalLines (st : SystemState) (tid : ThreadId)
     · rw [ih]; exact updatePipBoost_preserves_irqSignalLines st tid
     · exact updatePipBoost_preserves_irqSignalLines st tid
 
-/-- D4-P: `propagatePriorityInheritance` preserves `asidTable`. -/
-theorem propagate_preserves_asidTable (st : SystemState) (tid : ThreadId)
+/-- D4-P: `propagatePriorityInheritance` preserves `asidPools`. -/
+theorem propagate_preserves_asidPools (st : SystemState) (tid : ThreadId)
     (fuel : Nat) :
-    (propagatePriorityInheritance st tid fuel).asidTable = st.asidTable := by
+    (propagatePriorityInheritance st tid fuel).asidPools = st.asidPools := by
   induction fuel generalizing st tid with
   | zero => simp [propagatePriorityInheritance]
   | succ n ih =>
     simp only [propagatePriorityInheritance]
     split
-    · rw [ih]; exact updatePipBoost_preserves_asidTable st tid
-    · exact updatePipBoost_preserves_asidTable st tid
+    · rw [ih]; exact updatePipBoost_preserves_asidPools st tid
+    · exact updatePipBoost_preserves_asidPools st tid
 
 /-- D4-P: `propagatePriorityInheritance` preserves `objectIndex`. -/
 theorem propagate_preserves_objectIndex (st : SystemState) (tid : ThreadId)
@@ -427,10 +421,10 @@ theorem revert_preserves_irqSignalLines (st : SystemState) (tid : ThreadId) (fue
     (revertPriorityInheritance st tid fuel).irqSignalLines = st.irqSignalLines := by
   rw [revert_eq_propagate]; exact propagate_preserves_irqSignalLines st tid fuel
 
-/-- D4-P: `revertPriorityInheritance` preserves `asidTable`. -/
-theorem revert_preserves_asidTable (st : SystemState) (tid : ThreadId) (fuel : Nat) :
-    (revertPriorityInheritance st tid fuel).asidTable = st.asidTable := by
-  rw [revert_eq_propagate]; exact propagate_preserves_asidTable st tid fuel
+/-- D4-P: `revertPriorityInheritance` preserves `asidPools`. -/
+theorem revert_preserves_asidPools (st : SystemState) (tid : ThreadId) (fuel : Nat) :
+    (revertPriorityInheritance st tid fuel).asidPools = st.asidPools := by
+  rw [revert_eq_propagate]; exact propagate_preserves_asidPools st tid fuel
 
 /-- D4-P: `revertPriorityInheritance` preserves `objectIndex`. -/
 theorem revert_preserves_objectIndex (st : SystemState) (tid : ThreadId) (fuel : Nat) :

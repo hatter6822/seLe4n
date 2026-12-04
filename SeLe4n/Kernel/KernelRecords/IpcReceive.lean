@@ -70,12 +70,11 @@ theorem RecordsStep.storeReadyThenInactive {st st2 : SystemState} {t : SeLe4n.Th
   have B := RecordsStep.updateTcb st2 t (f := (TCB.inactiveAfterCall true)) hInv2
     (fun _ _ => TcbStaysParked.of_parked (.inl rfl))
   refine ⟨fun k => (B.rootViews k).trans ?_, B.asid.trans ?_, B.invExt, ?_,
-    B.width.trans (by rw [storeObject_machine_eq st st2 _ _ hS]),
-    B.pools.trans (SeLe4n.Model.storeObject_asidPools hS)⟩
+    B.width.trans (by rw [storeObject_machine_eq st st2 _ _ hS])⟩
   · by_cases hk : k = t.toObjId
     · subst hk; rw [storeObject_objects_eq st st2 _ _ hInv hS, hOld]; rfl
     · rw [storeObject_objects_ne st st2 _ k _ hk hInv hS]
-  · rw [storeObject_asidTable_non_vspaceRoot st st2 _ _ (fun _ => by simp) hS, hOld]
+  · exact storeObject_asidPools hS
   · intro u tcb' hT hF H
     by_cases hu : u = t
     · subst hu
@@ -222,8 +221,7 @@ theorem endpointReceiveDualOnCore {endpointId : SeLe4n.ObjId} {receiver : SeLe4n
                   have hTR : (st2.recordReplyStasher (SeLe4n.ReplyId.optCode replyId) receiver).objects[receiver.toObjId]?
                       = some (.tcb rTcb) := (SystemState.getTcb?_eq_some_iff _ _ _).mp
                     (by rw [SystemState.recordReplyStasher_getTcb? _ _ _ S2.invExt]; exact hT)
-                  have F3 := FR.trans (RecordsFrame.storeObject FR.invExt hS (by rw [hTR]; rfl)
-                    (fun _ h => by cases h))
+                  have F3 := FR.trans (RecordsFrame.storeObject FR.invExt hS (by rw [hTR]; rfl))
                   exact P.trans ((of_frame F3).trans
                     (of_frame (RecordsFrame.removeRunnableOnCore _ _ _ F3.invExt)))
               · exact refl hInv

@@ -87,10 +87,10 @@ private def fp006_irqSignalLines : IO Unit := do
   expect "line 5 inactive" (fss.irqSignalLines.mem 5 == false)
 
 /-- FP-007: ASID table field — freeze preserves lookup -/
-private def fp007_asidTable : IO Unit := do
+private def fp007_asidPools : IO Unit := do
   let ist := (mkEmptyIntermediateState ())
   let fss := freeze ist
-  expect "empty asid lookup" (fss.asidTable.get? ⟨0⟩ == none)
+  expect "empty asid lookup" (fss.asidLookup ⟨1⟩ == none)
 
 /-- FP-009: CDT — freeze copies the (empty) edge list -/
 private def fp009_cdtEmpty : IO Unit := do
@@ -241,7 +241,7 @@ private def fp020_fieldParity : IO Unit := do
   -- Verify all fields exist and are accessible
   expect "objects accessible" (fss.objects.data.size == 0)
   expect "irqSignalLines accessible" (fss.irqSignalLines.mem 0 == false)
-  expect "asidTable accessible" (fss.asidTable.data.size == 0)
+  expect "asidPools accessible" (fss.asidLookup ⟨1⟩ == none)
   expect "cdt accessible" (fss.cdt.edgeBound == 0)
   expect "scheduler accessible" ((fss.scheduler.current) == none)
 
@@ -278,7 +278,7 @@ def main : IO Unit := do
 
   -- Q6-T2: Per-Field Lookup Equivalence
   fp006_irqSignalLines
-  fp007_asidTable
+  fp007_asidPools
   fp009_cdtEmpty
   fp009c_objectsField
 

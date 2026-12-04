@@ -480,9 +480,8 @@ private def fo009_vspaceLookup : IO Unit := do
   let mappingsRt := (RHTable.empty 16 : RHTable VAddr (PAddr × PagePermissions)).insert
     (SeLe4n.VAddr.ofNat 0x1000) ((SeLe4n.PAddr.ofNat 0x2000), default)
   let vsr : FrozenVSpaceRoot := { asid := ⟨1⟩, mappings := freezeMap mappingsRt }
-  let asidRt := (RHTable.empty 16 : RHTable ASID ObjId).insert ⟨1⟩ ⟨20⟩
   let fst := { mkFrozenState [(⟨20⟩, .vspaceRoot vsr)] with
-    asidTable := freezeMap asidRt }
+    asidPools := (AsidPoolTable.withPools [0]).bind ⟨1⟩ ⟨20⟩ }
   match frozenVspaceLookup ⟨1⟩ (SeLe4n.VAddr.ofNat 0x1000) fst with
   | .ok ((paddr, _perms), _) =>
       expect "resolved paddr" (paddr == (SeLe4n.PAddr.ofNat 0x2000))

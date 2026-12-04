@@ -26,23 +26,20 @@ namespace SeLe4n.Kernel
 open SeLe4n.Model
 
 open SeLe4n.Kernel.RobinHood in
-/-- The unmap's writes, read at the object table, the ASID table and the
+/-- The unmap's writes, read at the object table, the ASID pool table and the
 machine: the root rewritten in its slot without the mapping, the rest as it
 was. -/
 theorem vspaceUnmapPerformAt_fields {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     {vaddr : SeLe4n.VAddr} {rootId : SeLe4n.ObjId} {st : SystemState} {root : VSpaceRoot}
-    (hR : st.objects[rootId]? = some (.vspaceRoot root))
-    (hH : st.asidTable.holds root.asid rootId = true) :
+    (hR : st.objects[rootId]? = some (.vspaceRoot root)) :
     (vspaceUnmapPerformAt ec asid vaddr rootId st).objects =
         st.objects.insert rootId (.vspaceRoot (rootWithoutMapping vaddr root)) ∧
-      (vspaceUnmapPerformAt ec asid vaddr rootId st).asidTable = st.asidTable ∧
+      (vspaceUnmapPerformAt ec asid vaddr rootId st).asidPools = st.asidPools ∧
       (vspaceUnmapPerformAt ec asid vaddr rootId st).machine = st.machine := by
-  have hf : (rootWithoutMapping vaddr root).asid = root.asid := rfl
-  have hO := SystemState.storeVSpaceRootWith_objects hR (rootWithoutMapping vaddr) hf
-  have hA := SystemState.storeVSpaceRootWith_asidTable hR (rootWithoutMapping vaddr) hf hH
+  have hO := SystemState.storeVSpaceRootWith_objects hR (rootWithoutMapping vaddr)
   have hM : (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).machine = st.machine := by
     have hS := SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hR
-      (rootWithoutMapping vaddr) hf
+      (rootWithoutMapping vaddr)
     unfold storeObject at hS
     simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
     rw [← hS]
@@ -51,9 +48,9 @@ theorem vspaceUnmapPerformAt_fields {ec : Concurrency.CoreId} {asid : SeLe4n.ASI
   cases Architecture.unmapIcacheOperand st asid vaddr <;>
     simp [Architecture.drainInitiatorPageOnCore, Architecture.drainInitiatorPerCoreView,
       Architecture.setTlbOnCore, Architecture.recordPhysicalWrites_objects,
-      Architecture.recordPhysicalWrites_asidTable, Architecture.recordPhysicalWrites_machine,
+      Architecture.recordPhysicalWrites_asidPools, Architecture.recordPhysicalWrites_machine,
       Architecture.tlbShootdownBroadcastPage_eq, Architecture.tlbShootdownBroadcastCoalescing,
-      Architecture.recordIcacheMaintenance, Architecture.icInvalidateBroadcast, hO, hA, hM]
+      Architecture.recordIcacheMaintenance, Architecture.icInvalidateBroadcast, hO, hM]
 
 /-- A frame resolution reads threads, CNodes and frames alone. -/
 theorem resolveVSpaceMapFrame_congr {s t : SystemState} (tid : SeLe4n.ThreadId)
@@ -201,9 +198,8 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
   obtain ⟨hE1, hE2⟩ := hEq
   subst hE2
   subst hE1
-  have hH' : st.asidTable.holds root.asid rootId = true := by rw [hRA]; exact hH
   obtain ⟨hO, hA, hM⟩ := vspaceUnmapPerformAt_fields (ec := ec) (vaddr := args.vaddr)
-    (asid := args.asid) hR hH'
+    (asid := args.asid) hR
   have hR0 : (vspaceUnmapPerformAt ec args.asid args.vaddr rootId st).objects[rootId]? =
       some (.vspaceRoot (rootWithoutMapping args.vaddr root)) := by
     rw [hO, RHTable_getElem?_eq_get?]
@@ -211,8 +207,9 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
   have hGR0 : (vspaceUnmapPerformAt ec args.asid args.vaddr rootId st).getVSpaceRoot? rootId =
       some (rootWithoutMapping args.vaddr root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff _ rootId _).2 hR0
-  have hH0 : (vspaceUnmapPerformAt ec args.asid args.vaddr rootId st).asidTable.holds
-      args.asid rootId = true := by rw [hA]; exact hH
+  have hH0 : (vspaceUnmapPerformAt ec args.asid args.vaddr rootId st).asidHolds
+      args.asid rootId = true := by
+    unfold SystemState.asidHolds; rw [hA]; exact hH
   have hRes0 := resolveAsidRoot_of_holds hNI hH0 hR0 hRA
   have hErase : (rootWithoutMapping args.vaddr root).mappings[args.vaddr]? = none := by
     rw [RHTable_getElem?_eq_get?]
@@ -226,10 +223,10 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
   unfold Architecture.pageMappingAligned at hAl
   simp only [Bool.and_eq_true] at hAl
   unfold vspaceMapAdmittedAt
-  rw [hAd, hNotLive, hM, hV, hGR0, hA, hO, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR,
+  rw [hAd, hNotLive, hM, hV, hGR0, hO, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR,
     RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]
   simp [Architecture.asidTranslationReady, hRes0, hErase, hTr0, hWin, hCan, hPa, hWx,
-    Architecture.pageMappingAligned, hAl.1, hAl.2, hA0, hNI, hH, hInR, hFF]
+    Architecture.pageMappingAligned, hAl.1, hAl.2, hA0, hNI, hH0, hInR, hFF]
 
 open SeLe4n.Kernel.RobinHood in
 /-- **An admitted remap is its writes**: the unmap in place, then the map in
@@ -260,9 +257,8 @@ theorem vspaceMapOrRemapFromFrameCap_of_remapAdmitted (tid : SeLe4n.ThreadId)
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
   simp only [hGR, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hU'
   obtain ⟨⟨⟨⟨hRA, hVa⟩, -⟩, hH⟩, hInR⟩ := hU'
-  have hH' : st.asidTable.holds root.asid rootId = true := by rw [hRA]; exact hH
   obtain ⟨hO, -, -⟩ := vspaceUnmapPerformAt_fields (ec := ec) (vaddr := args.vaddr)
-    (asid := args.asid) hR hH'
+    (asid := args.asid) hR
   let st0 := vspaceUnmapPerformAt ec args.asid args.vaddr rootId st
   have hGet : ∀ id, st0.objects[id]? = st.objects[id]? ∨
       (id = rootId ∧ st0.objects[id]? = some (.vspaceRoot (rootWithoutMapping args.vaddr root))) := by

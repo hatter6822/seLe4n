@@ -46,8 +46,7 @@ theorem linkServerStashedReply {caller server : SeLe4n.ThreadId} {st st' : Syste
       | some sTcb =>
         simp only [hT] at h
         exact F1.trans (storeObject F1.invExt h
-          (by rw [(SystemState.getTcb?_eq_some_iff st1 server sTcb).mp hT]; rfl)
-          (fun _ h => by cases h))
+          (by rw [(SystemState.getTcb?_eq_some_iff st1 server sTcb).mp hT]; rfl))
 
 end RecordsFrame
 

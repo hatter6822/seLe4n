@@ -3058,7 +3058,7 @@ def boot_takes_one_asid_pool_per_label : IO Unit := do
       (s!"RPi5 {v.ramSize}", PlatformBinding.declaredCores (platform := RPi5Platform),
         rpi5BoundPlatformConfigAt v, some (rpi5RootTaskCNodeId, rpi5AsidControlSlot, rpi5AsidPoolSlot))
   let taken (st : SystemState) : List Nat :=
-    (List.range SeLe4n.asidPoolCount).filter fun k => st.asidPools[k]?.getD false
+    (List.range SeLe4n.asidPoolCount).filter fun k => st.asidPools.taken k
   let upper := SeLe4n.Platform.confinedUpperAsidPool
   let rootSlots (config : PlatformConfig) : List Nat :=
     config.initialObjects.filterMap fun e =>

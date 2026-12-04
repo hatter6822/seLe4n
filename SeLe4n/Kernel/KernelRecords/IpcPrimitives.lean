@@ -74,11 +74,11 @@ theorem storeObject_tcb {st st' : SystemState} {t : SeLe4n.ThreadId} {x y : TCB}
     (h : storeObject t.toObjId (.tcb y) st = .ok ((), st')) (hS : TcbStaysParked x y) :
     RecordsStep st st' := by
   refine ⟨fun k => ?_, ?_, storeObject_preserves_objects_invExt st st' _ _ hInv h, ?_,
-    by rw [storeObject_machine_eq st st' _ _ h], SeLe4n.Model.storeObject_asidPools h⟩
+    by rw [storeObject_machine_eq st st' _ _ h]⟩
   · by_cases hk : k = t.toObjId
     · subst hk; rw [storeObject_objects_eq st st' _ _ hInv h, hOld]; rfl
     · rw [storeObject_objects_ne st st' _ k _ hk hInv h]
-  · rw [storeObject_asidTable_non_vspaceRoot st st' _ _ (fun _ => by simp) h, hOld]
+  · exact storeObject_asidPools h
   · intro u tcb' hT hF H
     have hO := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
     by_cases hk : u.toObjId = t.toObjId
@@ -119,7 +119,7 @@ theorem updateTcb (st : SystemState) (t : SeLe4n.ThreadId) {f : TCB → TCB}
     have hInv' := SystemState.updateTcb_preserves_objects_invExt st t f hInv
     rw [SystemState.updateTcb_eq_of_some hT] at hF hInv' ⊢
     have hO := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
-    refine ⟨fun k => ?_, rfl, hInv', hF, rfl, rfl⟩
+    refine ⟨fun k => ?_, rfl, hInv', hF, rfl⟩
     show rootViewOf (st.objects.insert t.toObjId _)[k]? = _
     simp only [RHTable_getElem?_eq_get?] at hO ⊢
     by_cases hx : t.toObjId = k
@@ -140,19 +140,19 @@ theorem storeNotification {st st' : SystemState} {nid : SeLe4n.ObjId} {n n' : No
     (hInv : st.objects.invExt) (hObj : st.objects[nid]? = some (.notification n))
     (h : SeLe4n.Model.storeObject nid (.notification n') st = .ok ((), st'))
     (hV : n'.recordView = n.recordView) : RecordsFrame st st' :=
-  storeObject hInv h (by rw [hObj]; simp [hV]) (fun _ h => by cases h)
+  storeObject hInv h (by rw [hObj]; simp [hV])
 
 /-- A reply stored over a reply. -/
 theorem storeReply {st st' : SystemState} {rid : SeLe4n.ObjId} {r r' : Reply}
     (hInv : st.objects.invExt) (hObj : st.objects[rid]? = some (.reply r))
     (h : SeLe4n.Model.storeObject rid (.reply r') st = .ok ((), st')) : RecordsFrame st st' :=
-  storeObject hInv h (by rw [hObj]; rfl) (fun _ h => by cases h)
+  storeObject hInv h (by rw [hObj]; rfl)
 
 /-- A scheduling context stored over a scheduling context. -/
 theorem storeSchedContext {st st' : SystemState} {k : SeLe4n.ObjId} {s s' : SchedContext}
     (hInv : st.objects.invExt) (hObj : st.objects[k]? = some (.schedContext s))
     (h : SeLe4n.Model.storeObject k (.schedContext s') st = .ok ((), st')) : RecordsFrame st st' :=
-  storeObject hInv h (by rw [hObj]; rfl) (fun _ h => by cases h)
+  storeObject hInv h (by rw [hObj]; rfl)
 
 end RecordsFrame
 
@@ -291,7 +291,7 @@ namespace RecordsStep
 theorem mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) {g : TCB → TCB}
     (hInv : st.objects.invExt) (hS : ∀ x, st.getTcb? t = some x → TcbStaysParked x (g x)) :
     RecordsStep st (st.mapTcbInPlace t g) := by
-  refine ⟨fun k => ?_, rfl, SystemState.mapTcbInPlace_objects_invExt _ _ _ hInv, ?_, rfl, rfl⟩
+  refine ⟨fun k => ?_, rfl, SystemState.mapTcbInPlace_objects_invExt _ _ _ hInv, ?_, rfl⟩
   · rw [SystemState.objects_mapTcbInPlace]
     split
     · cases st.objects[k]? with
@@ -317,7 +317,7 @@ namespace RecordsFrame
 theorem mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) {g : TCB → TCB}
     (hInv : st.objects.invExt) (hf : ∀ x, (g x).recordView = x.recordView) :
     RecordsFrame st (st.mapTcbInPlace t g) := by
-  refine ⟨fun k => ?_, rfl, SystemState.mapTcbInPlace_objects_invExt _ _ _ hInv, rfl, rfl⟩
+  refine ⟨fun k => ?_, rfl, SystemState.mapTcbInPlace_objects_invExt _ _ _ hInv, rfl⟩
   rw [SystemState.objects_mapTcbInPlace]
   split
   · cases st.objects[k]? with
@@ -535,8 +535,7 @@ theorem linkCallerReply {caller : SeLe4n.ThreadId} {rid : SeLe4n.ReplyId} {st st
       simp only [hT] at h
       split at h
       · exact F1.trans (storeObject F1.invExt h
-          (by rw [(SystemState.getTcb?_eq_some_iff st1 caller tcb).mp hT]; rfl)
-          (fun _ h => by cases h))
+          (by rw [(SystemState.getTcb?_eq_some_iff st1 caller tcb).mp hT]; rfl))
       · simp at h
 
 theorem recordReplyStasher (st : SystemState) (code : Nat) (recv : SeLe4n.ThreadId)

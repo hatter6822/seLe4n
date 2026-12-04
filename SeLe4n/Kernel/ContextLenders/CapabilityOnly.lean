@@ -803,8 +803,8 @@ namespace LendersFrame
 theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemState}
     (hInv : st.objects.invExt)
     (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : LendersFrame st st' := by
-  obtain ⟨root, a, -, hS⟩ := Architecture.asidPoolAssign_ok h
-  exact storeObject_other hInv hS (fun _ e => by cases e) (fun _ e => by cases e)
+  obtain ⟨hW, hI⟩ := Architecture.asidPoolAssign_vspaceRootOnlyWrite hInv h
+  exact of_vspaceRootOnlyWrite hW hI
 
 theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : LendersFrame st st' := by
@@ -863,7 +863,7 @@ theorem irqControlGet {control dst : CSpaceAddr} {line : Nat} {st st' : SystemSt
       injection h with hu h
       subst h
       have F0 := RecordsFrame.of_objects_eq hInv (Architecture.setIrqLineSignal_objects st line true)
-        (Architecture.setIrqLineSignal_asidTable st line true)
+        (Architecture.setIrqLineSignal_asidPools st line true)
       have K0 : chainObjectsKept st (Architecture.setIrqLineSignal st line true) :=
         chainObjectsKept.of_objects_eq (Architecture.setIrqLineSignal_objects st line true)
       have F1 := RecordsFrame.cspaceInsertSlot F0.invExt hI
@@ -1384,7 +1384,6 @@ theorem threadSlotCopied {st : SystemState} {tid : SeLe4n.ThreadId} {t : TCB}
       (_root_.SeLe4n.Kernel.threadSlotCopied st tid slot srcCNode srcSlot rights data) := by
   have hPre := (SystemState.getTcb?_eq_some_iff st tid t).mp hT
   have F1 := RecordsFrame.storeObject hInv (threadSlotCleared_store hT slot) (by rw [hPre]; rfl)
-    (fun _ => by simp)
   have K1 := storeObject_other hInv (threadSlotCleared_store hT slot) (fun _ h => by cases h)
     (fun _ h => by cases h)
   have F2 := F1.trans (RecordsFrame.withCdt _ ((threadSlotCleared tid.toObjId slot st).cdt.spliceNode

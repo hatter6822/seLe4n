@@ -100,11 +100,6 @@ theorem settleReturnedContext_releaseOnlyWrite (st : SystemState)
     (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) (h : n ≤ st.objects.capacity) :
     n ≤ (settleReturnedContext st c s).objects.capacity :=
   Nat.le_trans h (settleReturnedContext_releaseOnlyWrite st c s).objectsCapacity
-@[simp] theorem settleReturnedContext_asidTable (st : SystemState)
-    (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) :
-    (settleReturnedContext st c s).asidTable = st.asidTable := by
-  rw [(settleReturnedContext_releaseOnlyWrite st c s).1]
-
 @[simp] theorem settleReturnedContext_machine (st : SystemState)
     (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) :
     (settleReturnedContext st c s).machine = st.machine :=

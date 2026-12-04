@@ -930,14 +930,21 @@ can see**: whether a pool takes slot `k`, where the slot's label flows to the
 observer's clearance, nothing where it does not, and nothing past the table. -/
 def projectAsidPools (ctx : LabelingContext) (observer : IfObserver) (st : SystemState) :
     Nat → Option Bool :=
-  fun k => if securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance then st.asidPools[k]?
-    else none
+  fun k => if securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance then
+    st.asidPools.slotState k else none
 
 /-- **A step that keeps the pool table keeps the slots the observer sees.** -/
 theorem projectAsidPools_eq_of_asidPools_eq (ctx : LabelingContext) (observer : IfObserver)
     {st st' : SystemState} (h : st'.asidPools = st.asidPools) :
     projectAsidPools ctx observer st' = projectAsidPools ctx observer st := by
   unfold projectAsidPools; rw [h]
+
+/-- **A step that keeps which slots hold a pool keeps the slots the observer
+sees**: the projection reads a slot's state, not its pool's bindings. -/
+theorem projectAsidPools_eq_of_slotState_eq (ctx : LabelingContext) (observer : IfObserver)
+    {st st' : SystemState} (h : ∀ k, st'.asidPools.slotState k = st.asidPools.slotState k) :
+    projectAsidPools ctx observer st' = projectAsidPools ctx observer st := by
+  funext k; unfold projectAsidPools; rw [h]
 
 /-- **A step that keeps the pools keeps the free ids the observer sees.** -/
 theorem projectFreeIds_eq_of_idPools_eq (ctx : LabelingContext) (observer : IfObserver)

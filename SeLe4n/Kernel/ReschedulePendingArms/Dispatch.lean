@@ -478,7 +478,7 @@ theorem asidPoolAssignFromCap_stepCovers {e : CoreId} {st st' : SystemState}
   obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok h
   have hM : st'.machine = st.machine := by
     obtain ⟨_, _, -, hS⟩ := Architecture.asidPoolAssign_ok hA
-    exact storeObject_machine_eq _ _ _ _ hS
+    exact (storeObject_machine_eq _ _ _ _ hS :)
   exact (asidPoolAssign_keyFrame _ _ _ _ hObjInv hA).stepCoversInv
     (hRes := by rw [hM]) (hBank := banksKeptOffCore_of_eq (by rw [hM]))
 

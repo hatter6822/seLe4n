@@ -49,8 +49,9 @@ of object can be erased through it.  The final-delete retire runs it once the
 object's last capability is gone and its finalisation has unmapped and detached
 what it held (`retireRecordedObject`): a frame or an untyped is then named only
 by its recorder's child list, which the retire updates; a VSpace root is named
-besides by its ASID-table entry, which is erased here with its invalidation
-recorded, so the root's ASID is free for the next carve; a page table by the
+besides by its ASID's entry in its pool, which is cleared here with its
+invalidation recorded (seL4's `deleteASID`), so the root's ASID is free for the
+next assign; a page table by the
 root it was installed in, from which the finalisation detached it. -/
 noncomputable def retireCarvedObject (st : SystemState) (id : SeLe4n.ObjId) : SystemState :=
   if (st.getFrame? id).isSome || (st.getUntyped? id).isSome ||
@@ -61,10 +62,10 @@ noncomputable def retireCarvedObject (st : SystemState) (id : SeLe4n.ObjId) : Sy
         objectIndexSetGhost := st.objectIndexSetGhost.map (·.erase id)
         lifecycle := { objectTypesGhost := st.lifecycle.objectTypesGhost.map (·.erase id) }
         idPools := returnObjId st.idPools id
-        asidTable :=
+        asidPools :=
           match st.getVSpaceRoot? id with
-          | some root => st.asidTable.erase root.asid
-          | none => st.asidTable
+          | some root => st.asidPools.unbind root.asid
+          | none => st.asidPools
         -- WS-BP BP7.2: a released ASID's translations are invalidated before
         -- the next carve can hand it to a new address space.  A root that
         -- holds no ASID (carved and never assigned, WS-SX SX53.2 part 4) has
@@ -142,7 +143,7 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
       simpa only [RHTable_getElem?_eq_get?] using this
   · rw [hS]; exact RHSet.erase_preserves_invExtK _ _ h.indexSetInv
   · rw [hT]; exact RobinHood.RHTable.erase_preserves_invExtK _ _ h.typesInv
-  · exact ⟨by simpa [withObjectErased] using h.presized.objectsBootSized, h.presized.asidBootSized⟩
+  · exact ⟨by simpa [withObjectErased] using h.presized.objectsBootSized⟩
   · intro j q hq x hx
     have hP : (withObjectErased st id).idPools = returnObjId st.idPools id := rfl
     rw [hP, returnObjId_getElem?] at hq
@@ -179,27 +180,27 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
     rw [hI, show (withObjectErased st id).idPools = returnObjId st.idPools id from rfl]
     omega
 
-/-- WS-UC UC1: `asid` erased from the ASID table, out of line, so the state is
-handed over and the table written in place. -/
-@[noinline] def withAsidErased (st : SystemState) (asid : SeLe4n.ASID) : SystemState :=
-  { st with asidTable := st.asidTable.erase asid }
+/-- WS-SX SX53.2 part 4: `asid`'s entry cleared in its pool, out of line, so the
+state is handed over and the pool's array written in place
+(`AsidPoolTable.unbind`). -/
+@[noinline] def withAsidUnbound (st : SystemState) (asid : SeLe4n.ASID) : SystemState :=
+  { st with asidPools := st.asidPools.unbind asid }
 
-/-- WS-UC UC1: a VSpace root's ASID released — erased from the ASID table and its
+/-- WS-UC UC1: a VSpace root's ASID released — its pool entry cleared and its
 invalidation recorded after the writes still owed (`recordPhysicalWrite`, whose
 compiled form writes the ledger in place), so the ASID is free for the next
-carve only once its translations are invalidated.  `ASID.invalid` (an
-unassigned root's) is erased from a table that never binds it and owes no
-invalidation. -/
+assign only once its translations are invalidated.  `ASID.invalid` (an
+unassigned root's) names no entry and owes no invalidation. -/
 @[inline] def withAsidReleased (st : SystemState) (asid : SeLe4n.ASID) : SystemState :=
-  if asid = SeLe4n.ASID.invalid then withAsidErased st asid
-  else (withAsidErased st asid).recordPhysicalWrite
+  if asid = SeLe4n.ASID.invalid then withAsidUnbound st asid
+  else (withAsidUnbound st asid).recordPhysicalWrite
     (SeLe4n.Kernel.Architecture.PhysicalWrite.invalidateAsid asid)
 
 /-- **`retireCarvedObject` as compiled**: a frame, an untyped, a page table or a
 VSpace root is erased from the object table out of line over the state it is
 handed (`withObjectErased`, whose bookkeeping writes are ghost), so the table is
 written in place and the state record reused; a
-VSpace root's ASID then leaves the ASID table with its invalidation recorded
+VSpace root's ASID then leaves its pool with its invalidation recorded
 (`withAsidReleased`).  WS-UC UC1: the root took the specification's body before,
 whose every field read the one state, so each table it erased was shared and was
 copied whole (1810 heap cells per root deleted, at the exerciser's object count).
@@ -230,9 +231,9 @@ private theorem retireCarvedObject_of_root {st : SystemState} {id : SeLe4n.ObjId
   simp only [hR, Option.isSome_some, Bool.or_true, Bool.true_or, if_true]
   cases st
   by_cases hA : r.asid = SeLe4n.ASID.invalid
-  · simp only [withAsidReleased, withAsidErased, SystemState.recordPhysicalWrite,
+  · simp only [withAsidReleased, withAsidUnbound, SystemState.recordPhysicalWrite,
       withObjectErased, hA, if_true]
-  · simp only [withAsidReleased, withAsidErased, SystemState.recordPhysicalWrite,
+  · simp only [withAsidReleased, withAsidUnbound, SystemState.recordPhysicalWrite,
       withObjectErased, hA, if_false]
 
 @[csimp] theorem retireCarvedObject_eq_impl : @retireCarvedObject = @retireCarvedObjectImpl := by

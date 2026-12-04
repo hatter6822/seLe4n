@@ -140,7 +140,7 @@ def rootServerInstallable (st : SystemState) (r : RootServerReservation) (t : TC
     decide ((r.pageAddr 0).toNat < 2 ^ 52) && r.bufferVAddr.isCanonical &&
     -- WS-SX SX53.2 part 3: the address space is named — an ASID other than
     -- `ASID.invalid` — since a root no ASID names holds no mapping epoch and
-    -- no table (`asidTableConsistent`), and the stage writes both into it.
+    -- no table (`asidBindingsConsistent`), and the stage writes both into it.
     decide (vs.asid ≠ SeLe4n.ASID.invalid)
 
 /-- The entries the stage installs, in order: the frame, the three tables, the
@@ -525,9 +525,9 @@ theorem installRootServer_frame {α : Type} (proj : SystemState → α)
     (installRootServer config ist).state.cdt = ist.state.cdt :=
   installRootServer_frame (·.cdt) (fun _ _ _ _ _ => rfl) (fun _ _ => rfl) config ist
 
-@[simp] theorem installRootServer_asidTable (config : PlatformConfig) (ist : IntermediateState) :
-    (installRootServer config ist).state.asidTable = ist.state.asidTable :=
-  installRootServer_frame (·.asidTable) (fun _ _ _ _ _ => rfl) (fun _ _ => rfl) config ist
+@[simp] theorem installRootServer_asidPools (config : PlatformConfig) (ist : IntermediateState) :
+    (installRootServer config ist).state.asidPools = ist.state.asidPools :=
+  installRootServer_frame (·.asidPools) (fun _ _ _ _ _ => rfl) (fun _ _ => rfl) config ist
 
 @[simp] theorem installRootServer_interfaceRegistry (config : PlatformConfig)
     (ist : IntermediateState) :
@@ -1171,7 +1171,7 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
     (h : bootStartShape ist) : bootStartShape (installRootServer config ist) := by
   rcases installRootServer_installed config ist with e | ⟨r, t, cn, vs, hr, hT, hC, hV, hI, hO⟩
   · rw [e]; exact h
-  obtain ⟨hShape, hFields, ⟨⟨hAsid, hRoot, hAsidNone, hUnnamed⟩, hUnique⟩, hUnt,
+  obtain ⟨hShape, hFields, ⟨⟨hAsid, hRoot, -, hUnnamed⟩, hUnique⟩, hUnt,
     ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQ⟩, hBind, hMaps⟩ := h
   obtain ⟨-, hS, -, -, -, -, -, -, hAl, hP, hCan, hNamed⟩ := rootServerInstallable_spec hI
   obtain ⟨-, hCT, hVT, hVC⟩ := rootServer_ids_ne hT hC hV hI
@@ -1183,7 +1183,7 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
   have hvs := ist.hPerObjectMappings _ vs hV
   refine ⟨fun oid obj hObj => ?_, installRootServer_bootQuiescentFields config ist hFields,
     ⟨⟨fun asid oid hA => ?_, fun oid root hR => ?_,
-      by rw [installRootServer_asidTable]; exact hAsidNone, fun oid root hR => ?_⟩,
+      SystemState.asidLookup_invalid _, fun oid root hR => ?_⟩,
      vspaceAsidRootsUnique_of_asid_back hUnique fun oid root hR => ?_⟩,
     untypedRegionsDisjoint_of_untyped_subset hUnt fun oid ut hU => ?_,
     ⟨rq, re, rp, hsch.trans hSch⟩,
@@ -1192,7 +1192,7 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
     ⟨by rw [hsch]; exact hNodup, fun tid hm => ?_⟩, fun k => ?_, ⟨?_, ?_⟩⟩
   · exact installRootServer_objectShape hT hC hV hI hO hShape oid obj hObj
   · -- every registered ASID names a root with that ASID
-    rw [installRootServer_asidTable] at hA
+    rw [SystemState.asidLookup_congr (installRootServer_asidPools config ist)] at hA
     obtain ⟨root, hr', ha⟩ := hAsid asid oid hA
     rcases rootServerObjects_cases r t cn vs (fun k => ist.state.objects[k]?) oid with
       e | ⟨i, hi, e⟩ | e | e | e
@@ -1203,7 +1203,7 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
     · rw [e, hC] at hr'; cases hr'
     · rw [e, hT] at hr'; cases hr'
   · -- every root is registered under its ASID
-    rw [installRootServer_asidTable]
+    rw [SystemState.asidLookup_congr (installRootServer_asidPools config ist)]
     rw [hO] at hR; unfold rootServerObjects at hR
     split at hR
     · rename_i h0; cases hR
@@ -1673,7 +1673,7 @@ theorem proofLayerInvariantBundle_drainBootPhysicalWrites (ist : IntermediateSta
          crossSubsystemInvariant_clearPhysicalWrites bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := ist.state) rfl bNtfn),
          bPending, bPerCoreTlb, bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield,
-         bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
+         bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
 
 /-- An object the stage neither adds nor rewrites — no thread, CNode or
     address space — is where it was. -/

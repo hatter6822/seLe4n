@@ -125,7 +125,6 @@ theorem untypedRetypeObject_carveStage {src dst : CSpaceAddr} {childId : SeLe4n.
           (CarveRequest.scrub_ghostsKept _ _ _ _).index
           (CarveRequest.scrub_ghostsKept _ _ _ _).indexSet
           (CarveRequest.scrub_ghostsKept _ _ _ _).types
-          (CarveRequest.scrub_ghostsKept _ _ _ _).asidCapacity
           (CarveRequest.scrub_ghostsKept _ _ _ _).pools))).trans
     (.of_mappingStage
       (MappingStage.of_preserves (fun hI => cspaceInsertSlot_objects_invExt hI hIns)

@@ -1655,9 +1655,8 @@ theorem asidPoolAssignFromCap_savedRegsKept {tid : SeLe4n.ThreadId} {slot : Nat}
     {root? : Option SeLe4n.CPtr} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : asidPoolAssignFromCap tid slot root? st = .ok ((), st')) : savedRegsKept st st' := by
   obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok h
-  obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok hA
-  exact savedRegsKept.storeObject hInv hS fun x hx => by
-    rw [(Architecture.asidPoolAssignChecks_ok hC).1] at hx; cases hx
+  exact savedRegsKept.of_vspaceRootOnlyWrite
+    (Architecture.asidPoolAssign_vspaceRootOnlyWrite hInv hA).1
 
 /-- WS-ZA ZA6.25: **the capability-only dispatch writes the saved registers of
 no thread another core holds**, every arm.  The final delete and revoke write

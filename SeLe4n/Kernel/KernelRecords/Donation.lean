@@ -29,15 +29,15 @@ open SeLe4n.Kernel.Concurrency (CoreId)
 namespace RecordsFrame
 
 /-- The release-link edits write contexts and the scheduler only. -/
-theorem _root_.SeLe4n.Model.SystemState.releaseRemoveOn_asidTable (st : SystemState) (c : CoreId)
-    (s : SeLe4n.SchedContextId) : (st.releaseRemoveOn c s).asidTable = st.asidTable := by
+theorem _root_.SeLe4n.Model.SystemState.releaseRemoveOn_asidPools (st : SystemState) (c : CoreId)
+    (s : SeLe4n.SchedContextId) : (st.releaseRemoveOn c s).asidPools = st.asidPools := by
   unfold SystemState.releaseRemoveOn SystemState.releaseUnlinkOn
   split
   · dsimp only; split <;> rfl
   · rfl
 
-theorem _root_.SeLe4n.Model.SystemState.releaseInsertOn_asidTable (st : SystemState) (c : CoreId)
-    (s : SeLe4n.SchedContextId) (t : Nat) : (st.releaseInsertOn c s t).asidTable = st.asidTable := by
+theorem _root_.SeLe4n.Model.SystemState.releaseInsertOn_asidPools (st : SystemState) (c : CoreId)
+    (s : SeLe4n.SchedContextId) (t : Nat) : (st.releaseInsertOn c s t).asidPools = st.asidPools := by
   unfold SystemState.releaseInsertOn SystemState.releaseInsertFresh SystemState.releaseLinkIn
   split
   · rfl
@@ -57,27 +57,11 @@ theorem _root_.SeLe4n.Model.SystemState.releaseInsertOn_machine (st : SystemStat
   · rfl
   · dsimp only; split <;> rfl
 
-theorem _root_.SeLe4n.Model.SystemState.releaseRemoveOn_asidPools (st : SystemState) (c : CoreId)
-    (s : SeLe4n.SchedContextId) : (st.releaseRemoveOn c s).asidPools = st.asidPools := by
-  unfold SystemState.releaseRemoveOn SystemState.releaseUnlinkOn
-  split
-  · dsimp only; split <;> rfl
-  · rfl
-
-theorem _root_.SeLe4n.Model.SystemState.releaseInsertOn_asidPools (st : SystemState) (c : CoreId)
-    (s : SeLe4n.SchedContextId) (t : Nat) : (st.releaseInsertOn c s t).asidPools = st.asidPools := by
-  unfold SystemState.releaseInsertOn SystemState.releaseInsertFresh SystemState.releaseLinkIn
-  split
-  · rfl
-  · dsimp only; split <;> rfl
-
 /-- A key-change mark raises reschedule flags only. -/
 theorem markKeyChangeFrom (pre st : SystemState) (t : SeLe4n.ThreadId)
     (hInv : st.objects.invExt) : RecordsFrame st (_root_.SeLe4n.Kernel.markKeyChangeFrom pre st t) :=
-  of_objects_eq hInv (markKeyChangeFrom_objects pre st t) (markKeyChangeFrom_asidTable pre st t)
+  of_objects_eq hInv (markKeyChangeFrom_objects pre st t) (markKeyChangeFrom_asidPools pre st t)
     (markKeyChangeFrom_extract_frame (fun s => s.machine.physicalAddressWidth) pre st t
-      (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore]))
-    (markKeyChangeFrom_extract_frame (fun s => s.asidPools) pre st t
       (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore]))
 
 /-- A reply re-linked by its id. -/
@@ -135,7 +119,7 @@ theorem storeTcbBinding {st st' : SystemState} {t : SeLe4n.ThreadId} {x : TCB} {
     (h : SeLe4n.Model.storeObject t.toObjId
       (.tcb { x with scBindingScCode := c, scBindingOwnerCode := o }) st = .ok ((), st')) :
     RecordsFrame st st' :=
-  storeObject hInv h (by rw [lookupTcb_some_objects st t x hL]; rfl) (fun _ h => by cases h)
+  storeObject hInv h (by rw [lookupTcb_some_objects st t x hL]; rfl)
 
 /-- **The donation return keeps every record view.** -/
 theorem returnDonatedSchedContext {st st' : SystemState} {serverTid : SeLe4n.ThreadId}
@@ -150,7 +134,7 @@ theorem returnDonatedSchedContext {st st' : SystemState} {serverTid : SeLe4n.Thr
   have F2 := F1.trans (storeDonationHeadPop F1.invExt hClear)
   have F3 := F2.trans (storeTcbBinding F2.invExt hL1 hS3)
   have F4 := F3.trans (storeTcbBinding F3.invExt hL2 hS4)
-  exact F4.congr (by rw [hEq]) (by rw [hEq]) (by rw [hEq]) (by rw [hEq])
+  exact F4.congr (by rw [hEq]) (by rw [hEq]) (by rw [hEq])
 
 theorem returnDonatedSchedContextResolved {st st' : SystemState} {serverTid : SeLe4n.ThreadId}
     {scId : SeLe4n.SchedContextId} {originalOwner : SeLe4n.ThreadId} (hInv : st.objects.invExt)
@@ -198,8 +182,8 @@ theorem migrateSchedContextReplenishment (st : SystemState) (scId : SeLe4n.Sched
       split
       · rfl
       · dsimp only; split
-        · show (((st.releaseRemoveOn fromCore scId).releaseInsertOn toCore scId _)).asidTable = _
-          rw [SystemState.releaseInsertOn_asidTable, SystemState.releaseRemoveOn_asidTable]
+        · show (((st.releaseRemoveOn fromCore scId).releaseInsertOn toCore scId _)).asidPools = _
+          rw [SystemState.releaseInsertOn_asidPools, SystemState.releaseRemoveOn_asidPools]
         · rfl)
     (migrateSchedContextReplenishment_preserves_objects_invExt st scId fromCore toCore hInv)
     (by
@@ -209,14 +193,6 @@ theorem migrateSchedContextReplenishment (st : SystemState) (scId : SeLe4n.Sched
       · dsimp only; split
         · show (((st.releaseRemoveOn fromCore scId).releaseInsertOn toCore scId _)).machine.physicalAddressWidth = _
           rw [SystemState.releaseInsertOn_machine, SystemState.releaseRemoveOn_machine]
-        · rfl)
-    (by
-      unfold _root_.SeLe4n.Kernel.migrateSchedContextReplenishment
-      split
-      · rfl
-      · dsimp only; split
-        · show (((st.releaseRemoveOn fromCore scId).releaseInsertOn toCore scId _)).asidPools = _
-          rw [SystemState.releaseInsertOn_asidPools, SystemState.releaseRemoveOn_asidPools]
         · rfl)
 
 theorem cleanupPreReceiveDonationMigrated {st st' : SystemState} {receiver : SeLe4n.ThreadId}
@@ -238,8 +214,7 @@ theorem propagatePipChainCrossCore (st : SystemState) (t : SeLe4n.ThreadId) (ec 
   refine ⟨fun k => ?_, asid_of_onlyObjectsScheduler
     (propagatePipChainCrossCore_onlyObjectsSchedulerDiffer fuel st t ec),
     PriorityInheritance.propagatePipChainCrossCore_preserves_objects_invExt st t ec fuel hInv,
-    width_of_onlyObjectsScheduler (propagatePipChainCrossCore_onlyObjectsSchedulerDiffer fuel st t ec),
-    pools_of_onlyObjectsScheduler (propagatePipChainCrossCore_onlyObjectsSchedulerDiffer fuel st t ec)⟩
+    width_of_onlyObjectsScheduler (propagatePipChainCrossCore_onlyObjectsSchedulerDiffer fuel st t ec)⟩
   rcases PriorityInheritance.propagatePipChainCrossCore_objects_pointwise fuel st t ec hInv k with
     e | ⟨pre, post, hPre, hPost, -⟩
   · rw [e]
@@ -267,7 +242,7 @@ theorem storeObject_noView {st st' : SystemState} {k : SeLe4n.ObjId} {o : Kernel
     (hInv : st.objects.invExt) (h : SeLe4n.Model.storeObject k o st = .ok ((), st'))
     (ho : recordViewOf (some o) = none) (hk : recordViewOf st.objects[k]? = none) :
     RecordsFrame st st' :=
-  storeObject hInv h (ho.trans hk.symm) (fun r hr => by subst hr; simp [recordViewOf] at ho)
+  storeObject hInv h (ho.trans hk.symm)
 
 /-- The frame push writes two replies. -/
 theorem storeDonationFramePush {st st' : SystemState} {scId : SeLe4n.SchedContextId}
@@ -295,10 +270,10 @@ theorem donateSchedContext {st st' : SystemState} {clientTid serverTid : SeLe4n.
   have F2 := F1.trans (storeDonationFramePush F1.invExt
     (by rw [F1.views, hRep]; rfl) hS2)
   have F3 := F2.trans (storeObject F2.invExt hS3
-    (by rw [lookupTcb_some_objects _ _ _ hL1]; rfl) (fun _ h => by cases h))
+    (by rw [lookupTcb_some_objects _ _ _ hL1]; rfl))
   have F4 := F3.trans (storeObject F3.invExt hS4
-    (by rw [lookupTcb_some_objects _ _ _ hL2]; rfl) (fun _ h => by cases h))
-  exact F4.congr (by rw [hEq]) (by rw [hEq]) (by rw [hEq]) (by rw [hEq])
+    (by rw [lookupTcb_some_objects _ _ _ hL2]; rfl))
+  exact F4.congr (by rw [hEq]) (by rw [hEq]) (by rw [hEq])
 
 theorem applyCallDonation {st st' : SystemState} {callerVtid receiverVtid : SeLe4n.ValidThreadId}
     (hInv : st.objects.invExt)

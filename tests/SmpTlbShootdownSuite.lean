@@ -475,7 +475,7 @@ open SeLe4n.Kernel.Concurrency
 #check @tlbInvalidateOnAllCores_perCoreTlb
 #check @tlbInvalidateOnAllCores_sgis
 #check @tlbInvalidateOnAllCores_objects
-#check @tlbInvalidateOnAllCores_asidTable
+#check @tlbInvalidateOnAllCores_asidPools
 #check @tlbInvalidateOnAllCores_isSome_of_quiescent
 -- SM7.C.5 tlbInvalidationConsistent_perCore (the per-core TLB invariant,
 -- the 13th proofLayerInvariantBundle conjunct):

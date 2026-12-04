@@ -3134,8 +3134,8 @@ theorem ipcInvariantFullExceptMembership_of_storeAgrees
 
 /-- WS-OD OD1.3: `storeObject` and the raw table insert agree pointwise.
 
-`storeObject` also maintains `objectIndex`, `objectIndexSet`, `lifecycle` and
-`asidTable`; on the store itself it is exactly one `RHTable.insert`, so the two
+`storeObject` also maintains `objectIndex`, `objectIndexSet` and `lifecycle`;
+on the store itself it is exactly one `RHTable.insert`, so the two
 agree at every key definitionally.  Every conjunct of `ipcInvariantFull` reads
 the store and nothing else, so this is all the agreement they can observe. -/
 theorem storeObject_agrees_insert {st st' : SystemState} {k : SeLe4n.ObjId}
@@ -3675,7 +3675,7 @@ the single one succeeds too and the two post-states hold the same object at
 every key.
 
 They are not *equal* states — the dual also maintains `objectIndex`,
-`objectIndexSet`, `lifecycle` and `asidTable`, and in the two head branches it
+`objectIndexSet` and `lifecycle`, and in the two head branches it
 writes the endpoint twice, which a Robin Hood table records in its probe
 displacement.  Pointwise agreement is what every conjunct of `ipcInvariantFull`
 can observe, and it is what §17's bundle frames consume.

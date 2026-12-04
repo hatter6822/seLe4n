@@ -3777,7 +3777,7 @@ private def runCNodeRedactionChecks : IO Unit := do
       capTargetObservable probeLabeling highObserver (.asidPool 64) = true))
   -- WS-SX SX53.2 (D88): the ASID pool table's slots, taken at 0 and 64.
   let poolState : SystemState :=
-    { probeState with asidPools := Vector.ofFn fun k => k.val == 0 || k.val == 64 }
+    { probeState with asidPools := SeLe4n.Model.AsidPoolTable.withPools [0, 64] }
   assertBool "projectAsidPools shows the low observer its own taken slot"
     (projectAsidPools probeLabeling lowObserver poolState 0 == some true &&
       projectAsidPools probeLabeling lowObserver poolState 1 == some false)
@@ -3789,7 +3789,7 @@ private def runCNodeRedactionChecks : IO Unit := do
     (List.range asidPoolCount |>.all fun k =>
       projectAsidPools probeLabeling lowObserver poolState k ==
         projectAsidPools probeLabeling lowObserver
-          { probeState with asidPools := Vector.ofFn fun j => j.val == 0 } k)
+          { probeState with asidPools := SeLe4n.Model.AsidPoolTable.withPools [0] } k)
   assertBool "capTargetObservable_monotone applies on all three arms"
     (have _a : capTargetObservable probeLabeling highObserver (.object lowEndpoint) = true :=
       capTargetObservable_monotone probeLabeling lowLabel_flowsTo_highLabel _ (by decide)

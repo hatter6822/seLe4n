@@ -167,7 +167,7 @@ structure OffSchedulerAgrees (s1 s2 : SystemState) : Prop where
   objectIndexSet : s2.objectIndexSet = s1.objectIndexSet
   irqSignalLines : s2.irqSignalLines = s1.irqSignalLines
   lifecycle : s2.lifecycle = s1.lifecycle
-  asidTable : s2.asidTable = s1.asidTable
+  asidPools : s2.asidPools = s1.asidPools
   interfaceRegistry : s2.interfaceRegistry = s1.interfaceRegistry
   cdt : s2.cdt = s1.cdt
   tlb : s2.tlb = s1.tlb
@@ -211,7 +211,7 @@ theorem symm {s1 s2 : SystemState} (h : OffSchedulerAgrees s1 s2) :
     OffSchedulerAgrees s2 s1 :=
   ⟨h.objects.symm, h.machine.symm, h.objectIndex.symm,
    h.objectIndexSet.symm, h.irqSignalLines.symm, h.lifecycle.symm,
-   h.asidTable.symm, h.interfaceRegistry.symm, h.cdt.symm,
+   h.asidPools.symm, h.interfaceRegistry.symm, h.cdt.symm,
    h.tlb.symm, h.perCoreTlb.symm, h.perCoreICache.symm,
    h.pendingIcacheMaintenance.symm, h.pendingPhysicalWrites.symm, h.declassificationAuditLog.symm,
    h.declassificationAuditEpoch.symm, h.declassificationRefusals.symm, h.idPools.symm⟩
@@ -223,7 +223,7 @@ theorem trans {s1 s2 s3 : SystemState}
   ⟨hSecond.objects.trans hFirst.objects, hSecond.machine.trans hFirst.machine,
    hSecond.objectIndex.trans hFirst.objectIndex, hSecond.objectIndexSet.trans hFirst.objectIndexSet,
    hSecond.irqSignalLines.trans hFirst.irqSignalLines,
-   hSecond.lifecycle.trans hFirst.lifecycle, hSecond.asidTable.trans hFirst.asidTable,
+   hSecond.lifecycle.trans hFirst.lifecycle, hSecond.asidPools.trans hFirst.asidPools,
    hSecond.interfaceRegistry.trans hFirst.interfaceRegistry,
    hSecond.cdt.trans hFirst.cdt,
    hSecond.tlb.trans hFirst.tlb,
@@ -239,7 +239,7 @@ theorem trans {s1 s2 s3 : SystemState}
 membership set and the recorded object kinds all agree. -/
 theorem ghostsKept {s1 s2 : SystemState} (h : OffSchedulerAgrees s1 s2)
     (hC : s1.objects.capacity ≤ s2.objects.capacity) : SystemState.ghostsKept s2 s1 :=
-  ⟨h.objectIndex, h.objectIndexSet, by rw [h.lifecycle], hC, by rw [h.asidTable]; exact Nat.le_refl _, h.idPools⟩
+  ⟨h.objectIndex, h.objectIndexSet, by rw [h.lifecycle], hC, h.idPools⟩
 
 /-- WS-SM SM9.D.5: **the declassification taint agrees** — the provenance
 analogue of the trail and ledger clauses, and load-bearing for the same reason:
@@ -416,28 +416,7 @@ theorem storeObject_offSchedulerAgrees_of_agree {s1 s2 r1 r2 : SystemState}
       · simp only [SeLe4n.Erased.out_mk]; exact congrArg (·.insert id) hRel.objectIndexSet
     · rw [storeKeepsKind_of_getObjectType? (hRel.objects.getObjectType? id)]
       simp only [hRel.lifecycle, KernelObject.objectType]
-    · dsimp only
-      -- the store keeps the ASID table alike on both sides: the same root at
-      -- `id` and one ASID table, or a TCB, which never keeps it
-      first
-        | (rw [storeKeepsAsid_congr hRel.asidTable (fun _ =>
-              ⟨hRel.objects.get_of_plain' (fun _ e => KernelObject.noConfusion e)
-                 (fun _ e => KernelObject.noConfusion e),
-               hRel.objects.get_of_plain (fun _ e => KernelObject.noConfusion e)
-                 (fun _ e => KernelObject.noConfusion e)⟩),
-            hRel.asidTable]
-           split
-           · rfl)
-        | (simp only [storeKeepsAsid, Bool.false_eq_true, ↓reduceIte]
-           rw [hRel.asidTable])
-      cases e : s1.objects[id]? with
-      | none => rw [hRel.objects.get_none_iff.mpr e]
-      | some o => cases o with
-        | tcb t => obtain ⟨t', h', _⟩ := hRel.objects.get_tcb e; rw [h']
-        | schedContext sc => obtain ⟨sc', h', _⟩ := hRel.objects.get_sc e; rw [h']
-        | _ => rw [hRel.objects.get_of_plain (fun _ e => KernelObject.noConfusion e)
-            (fun _ e => KernelObject.noConfusion e) e]
-
+    · exact hRel.asidPools
 
 /-- Recording a Reply's stasher keeps two states that agree off the scheduler in
 agreement: a Reply is the same object in both, so both record it or neither

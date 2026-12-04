@@ -149,7 +149,7 @@ private def fs011_freezeEmpty : IO Unit := do
   let fss := freeze ist
   expect "frozen objects data size 0" (fss.objects.data.size == 0)
   expect "frozen IRQ lines inactive" (fss.irqSignalLines.mem 0 == false)
-  expect "frozen ASID table empty" (fss.asidTable.data.size == 0)
+  expect "frozen ASID pools bind nothing" (fss.asidLookup ⟨1⟩ == none)
   expect "CDT edge bound zero" (fss.cdt.edgeBound == 0)
   expect "scheduler current is none" ((fss.scheduler.current) == none)
   expect "scheduler byPriority empty" (fss.scheduler.byPriority.data.size == 0)

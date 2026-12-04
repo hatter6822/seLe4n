@@ -224,15 +224,15 @@ def main : IO Unit := do
           failLine "wsrc_r3_postboot_wxExclusiveInvariant_holds"
             "no VSpaceRoot to validate"
       -- R3-4 (WS-SX SX53.2 part 3): the boot VSpace is the kernel's global
-      -- address space at the reserved ObjId; it holds ASID 0, which the ASID
-      -- table never binds.
+      -- address space at the reserved ObjId; it holds ASID 0, which no pool
+      -- entry binds.
       let asid := SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot.asid
       expect "wsrc_r3_boot_vspace_is_global_vspace"
         (ist.state.globalVSpaceRoot == some oid)
         "the global VSpace root must be the reserved ObjId"
-      expect "wsrc_r3_asidTable_binds_nothing_at_boot_asid"
-        (asid == SeLe4n.ASID.invalid && ist.state.asidTable[asid]?.isNone)
-        "the boot VSpace root holds ASID 0 and the table binds nothing there"
+      expect "wsrc_r3_asid_pools_bind_nothing_at_boot_asid"
+        (asid == SeLe4n.ASID.invalid && (ist.state.asidLookup asid).isNone)
+        "the boot VSpace root holds ASID 0 and no pool binds it"
   | .error e =>
       failLine "wsrc_r3_bootFromPlatformChecked_succeeds_with_rpi5_bootVSpace"
         s!"boot failed: {e}"

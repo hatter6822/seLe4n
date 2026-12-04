@@ -207,17 +207,6 @@ theorem get_sc' {x : SeLe4n.ObjId} {sc' : SchedContext}
   obtain ⟨sc, hs, e⟩ := h.symm.get_sc hx
   exact ⟨sc, hs, e.symm⟩
 
-/-- A key is empty in one store exactly when it is in the other. -/
-theorem get_none_iff {x : SeLe4n.ObjId} : st'.objects[x]? = none ↔ st.objects[x]? = none := by
-  have hx := h x
-  constructor
-  · intro e; rw [e] at hx; cases f : st.objects[x]? with
-    | none => rfl
-    | some _ => rw [f] at hx; cases hx
-  · intro e; rw [e] at hx; cases f : st'.objects[x]? with
-    | none => rfl
-    | some _ => rw [f] at hx; cases hx
-
 theorem get_endpoint_iff {x : SeLe4n.ObjId} {e : Endpoint} :
     st'.objects[x]? = some (.endpoint e) ↔ st.objects[x]? = some (.endpoint e) :=
   ⟨h.get_of_plain' (fun _ e => KernelObject.noConfusion e) (fun _ e => KernelObject.noConfusion e),

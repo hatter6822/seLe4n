@@ -124,9 +124,9 @@ theorem asidReleaseRound_machine
     rfl
 
 /-- **WS-SM SM7.F.4(b)(iii)**: the round frames the ASID table. -/
-theorem asidReleaseRound_asidTable
+theorem asidReleaseRound_asidPools
     (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (a : SeLe4n.ASID) (s : SystemState) :
-    (asidReleaseRound executingCore a s).asidTable = s.asidTable := by
+    (asidReleaseRound executingCore a s).asidPools = s.asidPools := by
   unfold asidReleaseRound; split <;> rfl
 
 /-- **WS-SM SM7.F.4(b)(iii)**: the round's shootdown effect is the coalescing

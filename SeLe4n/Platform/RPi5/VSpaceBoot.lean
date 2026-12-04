@@ -264,7 +264,7 @@ The boot root is the kernel's global address space (`globalVSpaceRoot`, seL4's
 `armKSGlobalUserVSpace`), which no ASID names, so no table map can reach it; a
 configured table slot would name a page-table object the boot does not create.
 With the vacant epoch table (`VSpaceRootTableRoom`), it is what makes the boot
-root meet `asidTableConsistent`'s condition on a root no ASID names: no mapping
+root meet `asidBindingsConsistent`'s condition on a root no ASID names: no mapping
 epoch and no installed table. -/
 def VSpaceRootNoTables (root : VSpaceRoot) : Prop :=
   root.tables = []

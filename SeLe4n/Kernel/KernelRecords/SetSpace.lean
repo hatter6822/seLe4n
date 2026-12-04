@@ -37,7 +37,7 @@ theorem threadSlotCopied {st : SystemState} {tid : SeLe4n.ThreadId} {t : TCB}
     (srcCNode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot) (rights : AccessRightSet) (data : UInt64) :
     RecordsFrame st (_root_.SeLe4n.Kernel.threadSlotCopied st tid slot srcCNode srcSlot rights data) := by
   have hPre := (SystemState.getTcb?_eq_some_iff st tid t).mp hT
-  have F1 := storeObject hInv (threadSlotCleared_store hT slot) (by rw [hPre]; rfl) (fun _ => by simp)
+  have F1 := storeObject hInv (threadSlotCleared_store hT slot) (by rw [hPre]; rfl)
   have F2 := F1.trans (withCdt _ ((threadSlotCleared tid.toObjId slot st).cdt.spliceNode
     { cnode := tid.toObjId, slot := slot }) F1.invExt)
   have F3 := F2.trans (of_linkReach (spliceDeletedCdtNode_reach _ _) F2.invExt)
@@ -61,8 +61,7 @@ theorem retireFinalObject_kernelRecordsSound (ec : Concurrency.CoreId) (target r
   ⟨hT.1, hRW,
     (FaultsStayParked.of_tcb_back fun _ _ hT => retireFinalObject_tcb_back ec target recorder s
       (KernelRecords.objects_invExt h) hT).preserves h.2.2.1,
-    h.2.2.2.1.of_eq (by rw [(retireFinalObject_fields ec target recorder s).2.2]),
-    h.2.2.2.2.of_shrink h.1 hT.1 hT.2 (retireFinalObject_asidPools ec target recorder s)⟩
+    h.2.2.2.of_eq (by rw [(retireFinalObject_fields ec target recorder s).2.2])⟩
 
 /-- **A thread space slot's set carries the records**, the reachable state
 carrying the reply-waiter queues. -/
