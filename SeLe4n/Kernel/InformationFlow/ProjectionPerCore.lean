@@ -145,7 +145,8 @@ def projectStateOnCoreByLinks (ctx : LabelingContext) (observer : IfObserver)
     domainScheduleIndex := projectDomainScheduleIndexOnCore ctx observer st c
     machineRegs := projectMachineRegsOnCore ctx observer st c
     memory := projectMemory ctx observer st
-    freeIds := projectFreeIds ctx observer st }
+    freeIds := projectFreeIds ctx observer st
+    asidPools := projectAsidPools ctx observer st }
 
 theorem projectStateOnCoreByLinks_eq (ctx : LabelingContext) (observer : IfObserver)
     {st : SystemState} {c : CoreId} (h : st.runQueueRefinedOnCore c)

@@ -103,10 +103,11 @@ structure sharedViewUnchanged (ctx : LabelingContext) (observer : IfObserver)
   domainSchedule : projectDomainSchedule ctx observer st' = projectDomainSchedule ctx observer st
   memory : projectMemory ctx observer st' = projectMemory ctx observer st
   freeIds : projectFreeIds ctx observer st' = projectFreeIds ctx observer st
+  asidPools : projectAsidPools ctx observer st' = projectAsidPools ctx observer st
 
 theorem sharedViewUnchanged_refl (ctx : LabelingContext) (observer : IfObserver)
     (st : SystemState) : sharedViewUnchanged ctx observer st st :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 theorem sharedViewUnchanged_trans {ctx : LabelingContext} {observer : IfObserver}
     {st stMid st' : SystemState}
@@ -116,7 +117,7 @@ theorem sharedViewUnchanged_trans {ctx : LabelingContext} {observer : IfObserver
   ⟨h₂.objects.trans h₁.objects,
    h₂.irqSignalLines.trans h₁.irqSignalLines, h₂.objectIndex.trans h₁.objectIndex,
    h₂.domainSchedule.trans h₁.domainSchedule, h₂.memory.trans h₁.memory,
-   h₂.freeIds.trans h₁.freeIds⟩
+   h₂.freeIds.trans h₁.freeIds, h₂.asidPools.trans h₁.asidPools⟩
 
 /-- SM8.B.2 (the constructor the single-core NI surface supplies): preserving
 the whole global projection preserves its shared half.
@@ -131,7 +132,7 @@ theorem sharedViewUnchanged_of_globalProjection (ctx : LabelingContext)
   ⟨congrArg ObservableState.objects h,
    congrArg ObservableState.irqSignalLines h, congrArg ObservableState.objectIndex h,
    congrArg ObservableState.domainSchedule h, congrArg ObservableState.memory h,
-   congrArg ObservableState.freeIds h⟩
+   congrArg ObservableState.freeIds h, congrArg ObservableState.asidPools h⟩
 
 /-- SM8.B.2 (the constructor a *state-level* frame supplies): a transition that
 leaves every **observable** object alone, and leaves the object index, the
@@ -149,9 +150,11 @@ theorem sharedViewUnchanged_of_state_frames (ctx : LabelingContext) (observer : 
     (hIrq : st'.irqSignalLines = st.irqSignalLines)
     (hMemory : st'.machine.memory = st.machine.memory)
     (hDomSched : st'.scheduler.domainSchedule = st.scheduler.domainSchedule)
-    (hPools : st'.idPools = st.idPools := by first | rfl | assumption) :
+    (hPools : st'.idPools = st.idPools := by first | rfl | assumption)
+    (hAsidPools : st'.asidPools = st.asidPools := by first | rfl | assumption) :
     sharedViewUnchanged ctx observer st st' := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, projectFreeIds_eq_of_idPools_eq ctx observer hPools⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, projectFreeIds_eq_of_idPools_eq ctx observer hPools,
+    projectAsidPools_eq_of_asidPools_eq ctx observer hAsidPools⟩
   · funext oid
     simp only [projectObjects, SystemState.getObject?]
     by_cases hObs : objectObservable ctx observer oid = true
@@ -178,7 +181,8 @@ Stated for a general `IfObserver` (SM8.A's `onCore_sharedFragment` is the
         objectIndex := projectObjectIndex ctx observer st
         domainSchedule := projectDomainSchedule ctx observer st
         memory := projectMemory ctx observer st
-        freeIds := projectFreeIds ctx observer st } := rfl
+        freeIds := projectFreeIds ctx observer st
+        asidPools := projectAsidPools ctx observer st } := rfl
 
 /-- Definition-pinning: the per-core fragment of the SM4.D per-core projection —
 every component an `…OnCore c` read, core `c` and no other. -/
@@ -226,7 +230,7 @@ theorem crossCoreNonInterference_of_agreeOn (ctx : LabelingContext) (observer : 
   refine ObservableState.ext_fragments ?_ ?_
   · simp only [projectStateOnCore_sharedFragment, SharedObservableFragment.mk.injEq]
     exact ⟨hShared.objects, hShared.irqSignalLines, hShared.objectIndex,
-      hShared.domainSchedule, hShared.memory, hShared.freeIds⟩
+      hShared.domainSchedule, hShared.memory, hShared.freeIds, hShared.asidPools⟩
   · simp only [projectStateOnCore_perCoreFragment, PerCoreObservableFragment.mk.injEq]
     exact ⟨projectRunnableOnCore_frame _ _ hAgree.runQueue,
       projectCurrentOnCore_frame _ _ hAgree.current,
@@ -301,11 +305,12 @@ theorem crossCoreNonInterference_of_state_frames (ctx : LabelingContext)
     (hIrq : st'.irqSignalLines = st.irqSignalLines)
     (hMemory : st'.machine.memory = st.machine.memory)
     (hDomSched : st'.scheduler.domainSchedule = st.scheduler.domainSchedule)
-    (hPools : st'.idPools = st.idPools := by first | rfl | assumption) :
+    (hPools : st'.idPools = st.idPools := by first | rfl | assumption)
+    (hAsidPools : st'.asidPools = st.asidPools := by first | rfl | assumption) :
     projectStateOnCore ctx observer st' c = projectStateOnCore ctx observer st c :=
   crossCoreNonInterference ctx observer hne hRuns
     (sharedViewUnchanged_of_state_frames ctx observer hObjects hIndex hIrq
-      hMemory hDomSched hPools)
+      hMemory hDomSched hPools hAsidPools)
 
 -- ============================================================================
 -- §3  SM8.B.1 — `nonInterference_perCore` (the single-core surface, generalised)
@@ -325,7 +330,8 @@ theorem sharedViewUnchanged_of_projectionOnCore (ctx : LabelingContext)
   have hFrag : (projectStateOnCore ctx observer st' c).sharedFragment
       = (projectStateOnCore ctx observer st c).sharedFragment := congrArg _ h
   simp only [projectStateOnCore_sharedFragment, SharedObservableFragment.mk.injEq] at hFrag
-  exact ⟨hFrag.1, hFrag.2.1, hFrag.2.2.1, hFrag.2.2.2.1, hFrag.2.2.2.2.1, hFrag.2.2.2.2.2⟩
+  exact ⟨hFrag.1, hFrag.2.1, hFrag.2.2.1, hFrag.2.2.2.1, hFrag.2.2.2.2.1, hFrag.2.2.2.2.2.1,
+    hFrag.2.2.2.2.2.2⟩
 
 /-- SM8.B.1 (**the same bridge at an arbitrary core**): per-core preservation on
 the one core a transition writes, plus confinement to that core, gives
@@ -2408,13 +2414,15 @@ theorem projectState_eq_of_objects_projection_eq (ctx : LabelingContext) (observ
     (hIrq : st'.irqSignalLines = st.irqSignalLines)
     (hIndex : st'.objectIndex = st.objectIndex)
     (hMachine : st'.machine = st.machine)
-    (hPools : st'.idPools = st.idPools := by first | rfl | assumption) :
+    (hPools : st'.idPools = st.idPools := by first | rfl | assumption)
+    (hAsidPools : st'.asidPools = st.asidPools := by first | rfl | assumption) :
     projectState ctx observer st' = projectState ctx observer st := by
   simp only [projectState]
   congr 1 <;>
     first
       | exact hObjects
       | exact projectFreeIds_eq_of_idPools_eq ctx observer hPools
+      | exact projectAsidPools_eq_of_asidPools_eq ctx observer hAsidPools
       | simp only [projectObjectIndex, hIndex]
       | simp [projectRunnable, projectCurrent, projectActiveDomain, projectDomainTimeRemaining,
               projectDomainSchedule, projectDomainScheduleIndex, projectMachineRegs, hSched,
@@ -2489,10 +2497,11 @@ theorem crossCoreNonInterference_of_disjoint_lockSet (ctx : LabelingContext)
     (hIrq : st'.irqSignalLines = st.irqSignalLines)
     (hMemory : st'.machine.memory = st.machine.memory)
     (hDomSched : st'.scheduler.domainSchedule = st.scheduler.domainSchedule)
-    (hPools : st'.idPools = st.idPools := by first | rfl | assumption) :
+    (hPools : st'.idPools = st.idPools := by first | rfl | assumption)
+    (hAsidPools : st'.asidPools = st.asidPools := by first | rfl | assumption) :
     projectStateOnCore ctx observer st' c = projectStateOnCore ctx observer st c := by
   refine crossCoreNonInterference_of_state_frames ctx observer hne hRuns ?_ hIndex
-    hIrq hMemory hDomSched hPools
+    hIrq hMemory hDomSched hPools hAsidPools
   intro oid hObs
   by_cases hMem : oid ∈ writeSet
   · exact absurd hObs (by rw [hDisjoint oid hMem]; simp)

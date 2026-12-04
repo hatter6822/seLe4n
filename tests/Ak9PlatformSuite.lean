@@ -2978,16 +2978,20 @@ def boot_untypeds_are_labelled : IO Unit := do
       (!objIdRangesPlaced (grown (room + 1)))
   IO.println "every deployment's boot untypeds are labelled: PASS"
 
-/-- **WS-SX SX53.2: every deployment's boot takes ASID pool 0.**  On `virt`, the
-`virt` exerciser and every RPi5 variant the started boot's high ASID table has
-exactly slot `0` taken (`bootAsidPools`), every boot address space's ASID is
-nonzero and in pool 0, and on `virt` and RPi5 the root CNode holds the
+/-- **WS-SX SX53.2: every deployment's boot takes one ASID pool per label.**  On
+`virt`, the `virt` exerciser and every RPi5 variant the started boot's high
+ASID table has exactly slots `0` and `64` taken (`bootAsidPools`), the trusted
+label's address space has a nonzero ASID in pool 0 and the untrusted label's
+one in pool 64, the configuration splits the table's slots by label
+(`bootAsidSlotsLabelled`), and on `virt` and RPi5 the root CNode holds the
 ASID-control capability and pool 0's capability at their slots.  NEGATIVE,
-each relation broken with every token kept: the boot's pool moved to slot 1
-(the roots' ASIDs, 1 and 2, now lie in no pool the boot takes) and to slot
-128 (past the table), each refused by `bootAsidsPooled`; and no pool
-configured, accepted with an empty table. -/
-def boot_takes_asid_pool_zero : IO Unit := do
+each relation broken with every token kept: the boot's pools moved to slot 1
+(the roots' ASIDs now lie in no pool the boot takes) and to slot 128 (past the
+table), each refused by `bootAsidsPooled`; the two labels' slot ranges swapped
+(each root's ASID now in the other label's slots), one range moved past the
+table, and the two ranges overlapped, each refused by `bootAsidSlotsLabelled`;
+and no pool configured, accepted with an empty table. -/
+def boot_takes_one_asid_pool_per_label : IO Unit := do
   let deployments : List (String × List SeLe4n.Kernel.Concurrency.CoreId × PlatformConfig ×
       Option (SeLe4n.ObjId × Nat × Nat)) :=
     [ ("virt", PlatformBinding.declaredCores (platform := SeLe4n.Platform.QemuVirt.QemuVirtPlatform),
@@ -3003,16 +3007,28 @@ def boot_takes_asid_pool_zero : IO Unit := do
         rpi5BoundPlatformConfigAt v, some (rpi5RootTaskCNodeId, rpi5AsidControlSlot, rpi5AsidPoolSlot))
   let taken (st : SystemState) : List Nat :=
     (List.range SeLe4n.asidPoolCount).filter fun k => st.asidPools[k]?.getD false
+  let upper := SeLe4n.Platform.confinedUpperAsidPool
+  let rootSlots (config : PlatformConfig) : List Nat :=
+    config.initialObjects.filterMap fun e =>
+      match e.obj with
+      | .vspaceRoot r => if r.asid != SeLe4n.ASID.invalid then some r.asid.poolSlot else none
+      | _ => none
   for (name, cores, config, caps?) in deployments do
     match bootFromPlatformCheckedStartedFor cores config with
     | .error e => throw <| IO.userError s!"{name}: the boot refused: {e}"
     | .ok ist =>
-      expect s!"SX53.2 {name}: the boot takes ASID pool 0 and no other" (taken ist.state == [0])
-      expect s!"SX53.2 {name}: every boot address space's ASID is nonzero and in pool 0"
+      expect s!"SX53.2 {name}: the boot takes ASID pools 0 and 64 and no other"
+        (upper == 64 && taken ist.state == [0, upper])
+      expect s!"SX53.2 {name}: every boot address space's ASID is nonzero and pooled"
         (bootAsidsPooled config && config.initialObjects.all fun e =>
           match e.obj with
-          | .vspaceRoot r => r.asid != SeLe4n.ASID.invalid && r.asid.poolSlot == 0
+          | .vspaceRoot r => r.asid != SeLe4n.ASID.invalid
           | _ => true)
+      expect s!"SX53.2 {name}: the two labels' address spaces sit in pools 0 and 64"
+        ((rootSlots config).contains 0 && (rootSlots config).contains upper &&
+          (rootSlots config).all fun k => k == 0 || k == upper)
+      expect s!"SX53.2 {name}: the configuration splits the pool slots by label"
+        (bootAsidSlotsLabelled config && config.asidSlotRanges == SeLe4n.Platform.confinedAsidSlotRanges)
       if let some (cnode, ctl, pool) := caps? then
         expect s!"SX53.2 {name}: the root CNode holds the ASID-control capability"
           (ist.state.slotCapAt ⟨cnode, SeLe4n.Slot.ofNat ctl⟩ == some Capability.asidControl)
@@ -3025,10 +3041,20 @@ def boot_takes_asid_pool_zero : IO Unit := do
     expect s!"SX53.2 NEGATIVE {name}: the roots' ASIDs in no pool the boot takes are refused"
       (refused [1])
     expect s!"SX53.2 NEGATIVE {name}: a pool past the table is refused" (refused [SeLe4n.asidPoolCount])
+    let slotsRefused (ranges : List (Nat × Nat)) : Bool :=
+      match bootFromPlatformCheckedStartedFor cores { config with asidSlotRanges := ranges } with
+      | .error e => e == bootAsidSlotLabelBootError
+      | .ok _ => false
+    expect s!"SX53.2 NEGATIVE {name}: the labels' slot ranges swapped are refused"
+      (slotsRefused config.asidSlotRanges.reverse)
+    expect s!"SX53.2 NEGATIVE {name}: a slot range past the table is refused"
+      (slotsRefused [(0, upper), (upper, SeLe4n.asidPoolCount - upper + 1)])
+    expect s!"SX53.2 NEGATIVE {name}: overlapping slot ranges are refused"
+      (slotsRefused [(0, upper + 1), (upper, SeLe4n.asidPoolCount - upper)])
     match bootFromPlatformCheckedStartedFor cores { config with bootAsidPools := [] } with
     | .ok ist => expect s!"SX53.2 {name}: no pool configured boots with an empty table" (taken ist.state == [])
     | .error e => throw <| IO.userError s!"{name}: no pool configured was refused: {e}"
-  IO.println "every deployment's boot takes ASID pool 0: PASS"
+  IO.println "every deployment's boot takes one ASID pool per label: PASS"
 
 end SeLe4n.Testing.Ak9PlatformSuite
 
@@ -3038,7 +3064,7 @@ def main : IO Unit := do
   ak9a_01_mmioRead32_rejects_unaligned
   root_server_builds_the_ipc_buffer_at_boot
   boot_untypeds_are_labelled
-  boot_takes_asid_pool_zero
+  boot_takes_one_asid_pool_per_label
   ak9a_02_mmioRead64_rejects_unaligned
   ak9a_03_mmioRead32_rejects_ram
   ak9a_04_mmioRead32_accepts_gic

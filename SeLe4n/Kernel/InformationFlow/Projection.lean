@@ -93,6 +93,13 @@ structure ObservableState where
       ids of a range are free is the range's label's state
       (`projectFreeIds`). -/
   freeIds : Nat → Option (Nat × Nat × List SeLe4n.ObjId)
+  /-- WS-SX SX53.2 part 2 (D88): **each slot of the ASID pool table the observer
+      can see**, whether a pool takes it, where the slot's label
+      (`LabelingContext.asidPoolLabelOf`) flows to the observer's clearance:
+      a label's pools are made in its own slots, so which of them are taken is
+      that label's state (`projectAsidPools`).  The pools' bindings join with
+      the retype's unassigned root, when no carve binds an ASID any more. -/
+  asidPools : Nat → Option Bool
   -- The service registry has no field of its own (WS-ZA ZA5.9): it is read off
   -- the endpoints, which `objects` shows with their service records, so an
   -- observer sees exactly the registrations of the endpoints it can see
@@ -138,10 +145,10 @@ def capTargetObservable (ctx : LabelingContext) (observer : IfObserver) (target 
   | .irqControl _ => true
   -- WS-SX SX53.2: the ASID-control capability names no object, as the
   -- interrupt-control one.  A pool capability names a high slot of the ASID
-  -- table; the slot's label (D88) lands with the labelling part, and until then
-  -- every observer sees the slot number, which every booted image fixes.
+  -- table, and is observable where the slot is (D88): the slot's label is the
+  -- pool's, as for the table's own slot (`projectAsidPools`).
   | .asidControl _ => true
-  | .asidPool _ => true
+  | .asidPool k => securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance
   | .serviceRegistry _ => true
   | .irqHandler l => objectObservable ctx observer (irqNodeId l)
 
@@ -918,6 +925,20 @@ def projectFreeIds (ctx : LabelingContext) (observer : IfObserver) (st : SystemS
       some (p.base, p.size, p.free.toList)
     else none
 
+/-- WS-SX SX53.2 part 2 (D88): **the slots of the ASID pool table the observer
+can see**: whether a pool takes slot `k`, where the slot's label flows to the
+observer's clearance, nothing where it does not, and nothing past the table. -/
+def projectAsidPools (ctx : LabelingContext) (observer : IfObserver) (st : SystemState) :
+    Nat → Option Bool :=
+  fun k => if securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance then st.asidPools[k]?
+    else none
+
+/-- **A step that keeps the pool table keeps the slots the observer sees.** -/
+theorem projectAsidPools_eq_of_asidPools_eq (ctx : LabelingContext) (observer : IfObserver)
+    {st st' : SystemState} (h : st'.asidPools = st.asidPools) :
+    projectAsidPools ctx observer st' = projectAsidPools ctx observer st := by
+  unfold projectAsidPools; rw [h]
+
 /-- **A step that keeps the pools keeps the free ids the observer sees.** -/
 theorem projectFreeIds_eq_of_idPools_eq (ctx : LabelingContext) (observer : IfObserver)
     {st st' : SystemState} (h : st'.idPools = st.idPools) :
@@ -1249,6 +1270,7 @@ noncomputable def projectState (ctx : LabelingContext) (observer : IfObserver) (
     machineRegs := projectMachineRegs ctx observer st
     memory := projectMemory ctx observer st
     freeIds := projectFreeIds ctx observer st
+    asidPools := projectAsidPools ctx observer st
   }
 
 /-- WS-ZA ZA5.11: **a step that writes only taint words is invisible to every
@@ -1416,6 +1438,16 @@ theorem projectFreeIds_low {ctx : LabelingContext} {observer : IfObserver}
     projectFreeIds_eq_of_idPools_eq ctx observer h₂]
   exact congrArg ObservableState.freeIds hLow
 
+/-- WS-SX SX53.2 part 2: **two low-equivalent runs whose steps keep the ASID
+pool table see equal slots after them.** -/
+theorem projectAsidPools_low {ctx : LabelingContext} {observer : IfObserver}
+    {s₁ s₂ s₁' s₂' : SystemState} (hLow : lowEquivalent ctx observer s₁ s₂)
+    (h₁ : s₁'.asidPools = s₁.asidPools) (h₂ : s₂'.asidPools = s₂.asidPools) :
+    projectAsidPools ctx observer s₁' = projectAsidPools ctx observer s₂' := by
+  rw [projectAsidPools_eq_of_asidPools_eq ctx observer h₁,
+    projectAsidPools_eq_of_asidPools_eq ctx observer h₂]
+  exact congrArg ObservableState.asidPools hLow
+
 /-- **A step's pools are its pre-state's**: definitionally, by a hypothesis, by
 a simp lemma, or through a step's own frame lemma.  Each module that proves a
 step keeps the pools registers that lemma as one more rule
@@ -1432,5 +1464,26 @@ step keeps the pools**: over one run, or over two low-equivalent runs. -/
 macro "free_ids_close" : tactic => `(tactic| first
   | (apply projectFreeIds_low; assumption; all_goals free_ids_pools)
   | exact projectFreeIds_eq_of_idPools_eq _ _ (by free_ids_pools))
+
+/-- **A step's ASID pool table is its pre-state's**: definitionally, by a
+hypothesis, by a simp lemma, or through a step's own frame lemma, registered as
+for `free_ids_pools`.  No step writes the table until the make-pool lands. -/
+syntax "asid_pools_kept" : tactic
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| (simp; done))
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| exact storeObject_asidPools (by assumption))
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| assumption)
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| rfl)
+
+/-- WS-SX SX53.2 part 2: **close the ASID-pool goal of a projection proof whose
+step keeps the table**: over one run, or over two low-equivalent runs. -/
+macro "asid_pools_close" : tactic => `(tactic| first
+  | (apply projectAsidPools_low; assumption; all_goals asid_pools_kept)
+  | exact projectAsidPools_eq_of_asidPools_eq _ _ (by asid_pools_kept))
+
+/-- WS-SX SX53.2 part 2: **close the pool components of a projection proof**,
+the free ids and the ASID pool table, as separate goals or as one conjunction. -/
+macro "pools_close" : tactic => `(tactic|
+  (((try (refine ⟨?_, ?_⟩)) <;> first | free_ids_close | asid_pools_close);
+    try asid_pools_close))
 
 end SeLe4n.Kernel

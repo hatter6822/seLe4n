@@ -847,7 +847,7 @@ theorem switchDomain_preserves_lowEquivalent
         | simp [projectCurrent, projectActiveDomain, projectDomainTimeRemaining,
             projectDomainScheduleIndex, projectMachineRegs]
         | rfl
-      free_ids_close
+      pools_close
 
 -- ============================================================================
 -- WS-H9: VSpace NI proofs (Part D)
@@ -1133,7 +1133,7 @@ private theorem cspaceInsertSlot_preserves_projection
   · -- R5-C.1: memory
     exact projectMemory_eq_of_memory_eq ctx observer st' st
       (by rw [cspaceInsertSlot_preserves_machine st st' dst cap hStep])
-  free_ids_close
+  pools_close
 
 /-- WS-H9: cspaceCopy at non-observable CNodes preserves projection.
 cspaceCopy = cspaceLookupSlot (read-only) + cspaceInsertSlot (at non-obs dst)
@@ -3474,7 +3474,7 @@ theorem updatePipBoost_preserves_projection
   · -- projectMemory
     funext paddr; simp only [projectMemory,
       PriorityInheritance.updatePipBoost_preserves_machine]
-  free_ids_close
+  pools_close
 
 theorem propagatePIP_preserves_projection
     (ctx : LabelingContext) (observer : IfObserver)
@@ -3625,7 +3625,7 @@ theorem objects_insert_preserves_projection_high
   -- Use the full projectState expansion with ObservableState.mk constructor.
   show (ObservableState.mk (projectObjects ctx observer
                               { st with objects := st.objects.insert oid obj })
-          _ _ _ _ _ _ _ _ _ _ _) = _
+          _ _ _ _ _ _ _ _ _ _ _ _) = _
   rw [hProjObj]
   rfl
 
@@ -4706,7 +4706,7 @@ theorem objects_insert_preserves_projection_of_proj_eq
     | false => rfl
   show (ObservableState.mk (projectObjects ctx observer
                               { st with objects := st.objects.insert oid obj })
-          _ _ _ _ _ _ _ _ _ _ _) = _
+          _ _ _ _ _ _ _ _ _ _ _ _) = _
   rw [hProjObj]
   rfl
 
@@ -5360,7 +5360,10 @@ theorem retireFinalObject_preserves_projection (ctx : LabelingContext) (observer
     (projectFreeIds_eq_of_idPools_eq ctx observer rfl).trans
       (retireFinalObject_idPools_of_return ec target recorder st (freeIdsKept ctx observer st)
         ⟨hLabelled, rfl⟩ (fun ht _ h => freeIdsKept_returnObjId (hx ht) h)).2
-  generalize retireFinalObject ec target recorder st = s at hS hM hIrq hIdx hO hF
+  have hA : projectAsidPools ctx observer (retireFinalObject ec target recorder st) =
+      projectAsidPools ctx observer st :=
+    projectAsidPools_eq_of_asidPools_eq ctx observer (retireFinalObject_asidPools ec target recorder st)
+  generalize retireFinalObject ec target recorder st = s at hS hM hIrq hIdx hO hF hA
   have hPO : projectObjects ctx observer s = projectObjects ctx observer st := by
     funext o
     unfold projectObjects
@@ -5375,7 +5378,7 @@ theorem retireFinalObject_preserves_projection (ctx : LabelingContext) (observer
   rw [hPO, hPI, hPM]
   simp only [projectRunnable, projectCurrent, projectActiveDomain, projectObjectIndex,
     projectDomainTimeRemaining, projectDomainSchedule, projectDomainScheduleIndex,
-    projectMachineRegs, hS, hM, hIdx, hF]
+    projectMachineRegs, hS, hM, hIdx, hF, hA]
 
 /-- **The final-delete retire keeps the id ranges labelled**: it only returns
 ids, which keeps every range (`returnObjId_extent`). -/

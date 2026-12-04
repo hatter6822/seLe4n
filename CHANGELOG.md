@@ -1,3 +1,49 @@
+## v0.37.106 — ASID pools, part 2: the pool slots carry labels (WS-SX SX53.2)
+
+The second of SX53.2's seven parts, under the ruling D88: each label owns a
+fixed set of the ASID table's 128 high slots, so every ASID carries its pool's
+label, as l4v's `pasASIDAbs` labels it. No ABI word changes.
+
+- **The slot labels.** `LabelingContext.asidPoolLabelOf` labels each high
+  slot (`kernelTrusted` by default), and `DeploymentLabeling` carries it with
+  no default. The index-partitioned family splits the table at
+  `asidUpperSlotBase` = 64.
+- **The binding's slot ranges.** `PlatformBinding.asidSlotRanges`, one range
+  per id range, and its proof obligation `asidLabelsAgree`: every slot of the
+  `i`th range carries the label of the `i`th id range
+  (`asidSlotLabelsAgree`). Both boards and both exercisers bind
+  `confinedAsidSlotRanges` (slots 0–63 and 64–127), discharged by
+  `confinedAsidSlotRanges_labelsAgree`.
+- **The boot check.** `PlatformConfig.wellFormed` gains a twentieth conjunct,
+  `bootAsidSlotsLabelled` (diagnostic `bootAsidSlotLabelBootError`): the
+  ranges are disjoint and inside the table, there is one per id range, every
+  boot pool lies in one, and every boot root's ASID lies in its own id range's
+  slots. `bootAsidSlotsLabelled_sound` states it, and `bootRootAsidLabel_eq`
+  derives that a boot root's ASID carries its object's label.
+- **The untrusted roots move to pool 64.** Pool 0 used to hold both labels'
+  boot roots. The untrusted root of `virt`, RPi5 and the exerciser now takes
+  ASID 32768 (`confinedUpperBootAsid`), the first of pool 64, and the boot
+  takes pools 0 and 64.
+- **The projection.** `ObservableState.asidPools` shows slot `k`'s taken flag
+  only to an observer that `k`'s label flows to (`projectAsidPools`), and the
+  per-core shared fragment carries it. A pool capability is observable where
+  its slot is (`capTargetObservable`'s `.asidPool` arm). Every existing
+  transition keeps the table, and its projection proof closes the new
+  component through `pools_close`, using the step frames
+  `storeObject_asidPools`, `cspaceInsertSlot_asidPools`,
+  `updatePipBoost_preserves_asidPools` and `retireFinalObject_asidPools`.
+- **Sequencing (ruled 2026-12-03).** The pools' bindings join the projection
+  in part 4. Until the retype stops drawing ASIDs from the global scan, a
+  high-label retype can bind an ASID in a low pool, so a projection of the
+  bindings would have no noninterference proof. The plan's SX53.2 row records
+  the move.
+- **Tests.** `boot_takes_one_asid_pool_per_label` checks that every deployment
+  takes slots 0 and 64, that the two labels' roots sit in those pools, and
+  that the slots are split by label. It has NEGATIVE cases for swapped,
+  out-of-table and overlapping slot ranges. The SMP information-flow suite
+  checks the pool capability's gate and the table's projection under a
+  labelling that gives slot 64 the high label.
+
 ## v0.37.105 — ASID pools, part 1: the model, with no ABI change (WS-SX SX53.2)
 
 The first of SX53.2's seven parts (D84, with the rulings D88 and D89). It adds

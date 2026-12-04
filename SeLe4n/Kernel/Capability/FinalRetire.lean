@@ -1367,6 +1367,57 @@ theorem retireFinalObject_idPools_of_return (ec : Concurrency.CoreId) (target re
     · exact h0
   · exact h0
 
+/-- WS-SX SX53.2 part 2: **the final-delete retire writes no ASID pool slot.**
+It erases its target, reparents the target's children and releases a root's
+ASID from the table (`asidReleaseRound`), none of which writes the pool table
+until the pool delete lands. -/
+theorem retireFinalObject_asidPools (ec : Concurrency.CoreId) (target recorder : Nat)
+    (st : SystemState) : (retireFinalObject ec target recorder st).asidPools = st.asidPools := by
+  have hW : ∀ (s : SystemState) (w : SeLe4n.ObjId) (f : UntypedObject → UntypedObject),
+      (s.storeUntypedWith w f).asidPools = s.asidPools := by
+    intro s w f
+    cases hW : s.objects[w]? with
+    | none => unfold SystemState.storeUntypedWith; rw [hW]
+    | some o =>
+      cases o with
+      | untyped U =>
+        exact storeObject_asidPools (SystemState.storeObject_untyped_eq_storeUntypedWith hW f)
+      | _ => all_goals (unfold SystemState.storeUntypedWith; rw [hW])
+  have hR : ∀ kids s, (reparentChildren recorder kids s).asidPools = s.asidPools := by
+    intro kids
+    induction kids with
+    | nil => intro s; rfl
+    | cons c rest ih =>
+      intro s
+      simp only [reparentChildren]
+      exact (ih _).trans (hW _ _ _)
+  have hU : ∀ (y : SeLe4n.ObjId) (s : SystemState),
+      (retireUnrecord recorder y s).asidPools = s.asidPools := by
+    intro y s
+    unfold retireUnrecord adoptChildren
+    dsimp only
+    split
+    · exact hR _ _
+    · exact (hW _ _ _).trans (hR _ _)
+  have hC : ∀ (s : SystemState) (y : SeLe4n.ObjId),
+      (retireCarvedObject s y).asidPools = s.asidPools := by
+    intro s y; unfold retireCarvedObject; split <;> rfl
+  have hE : ∀ (s : SystemState) (y : SeLe4n.ObjId),
+      (eraseRetiredObject s y).asidPools = s.asidPools := by
+    intro s y; rw [eraseRetiredObject_eq]; split <;> rfl
+  unfold retireFinalObject
+  split
+  · rfl
+  split
+  · dsimp only
+    split
+    · unfold retireRecordedObject; dsimp only
+      split
+      · exact ((hC _ _).trans (hU _ _)).trans (hE _ _)
+      · exact ((hC _ _).trans (hU _ _)).trans (hE _ _)
+    · rfl
+  · rfl
+
 theorem storeUntypedWith_tables (st : SystemState) (w : SeLe4n.ObjId)
     (f : UntypedObject → UntypedObject) (p : SeLe4n.ObjId → Bool) :
     (st.storeUntypedWith w f).irqSignalLines = st.irqSignalLines ∧

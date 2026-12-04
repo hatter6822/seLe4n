@@ -280,11 +280,14 @@ MACHINERY_PINS = {
     # WS-SX SX53.1 part 7: the `free_ids_pools` / `free_ids_close` tactics,
     # which close a projection proof's free-ids component from the step's
     # pools equality; the `free_ids_pools` rule registered beside
-    # `cspaceInsertSlot_idPools`. Tactic macros mint no declaration.
-    ("SeLe4n/Kernel/InformationFlow/Projection.lean", "syntax"): 1,
-    ("SeLe4n/Kernel/InformationFlow/Projection.lean", "macro_rules"): 4,
-    ("SeLe4n/Kernel/InformationFlow/Projection.lean", "macro"): 1,
-    ("SeLe4n/Kernel/InformationFlow/Invariant/Helpers.lean", "macro_rules"): 1,
+    # `cspaceInsertSlot_idPools`. WS-SX SX53.2 part 2: the `asid_pools_kept` /
+    # `asid_pools_close` tactics for the ASID pool table's component, with
+    # their `cspaceInsertSlot_asidPools` rule, and `pools_close` over both.
+    # Tactic macros mint no declaration.
+    ("SeLe4n/Kernel/InformationFlow/Projection.lean", "syntax"): 2,
+    ("SeLe4n/Kernel/InformationFlow/Projection.lean", "macro_rules"): 8,
+    ("SeLe4n/Kernel/InformationFlow/Projection.lean", "macro"): 3,
+    ("SeLe4n/Kernel/InformationFlow/Invariant/Helpers.lean", "macro_rules"): 2,
     # WS-ZA ZA5.11: the `taint_words_kept` tactic, which discharges "this
     # thread write keeps the taint words"; a tactic macro mints no declaration.
     # WS-ZA ZA6.6: the `yield_code_kept` tactic, which discharges "this thread
