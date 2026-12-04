@@ -7407,7 +7407,11 @@ run_check "INVARIANT" rg -n '^    decide \(vs\.asid ≠ SeLe4n\.ASID\.invalid\)$
 run_check "INVARIANT" rg -n '^def asidPoolSlot : Nat := 53$' SeLe4n/Platform/Exerciser/Deployment.lean
 run_check "INVARIANT" rg -n '^  , \(SeLe4n\.Slot\.ofNat asidPoolSlot, Capability\.asidPoolOf 0\)$' SeLe4n/Platform/Exerciser/Deployment.lean
 run_check "INVARIANT" rg -n '^const ASID_POOL_SLOT: u64 = 53;$' rust/sele4n-hal/src/smp_exercisers.rs
-run_check "INVARIANT" rg -n -U 'for step in ASID_POOL_ASSIGN_SCENARIO\.iter\(\) \{[^\n]*(\n([ \t][^\n]*)?)*"delete-asid-pool-capability",[^\n]*\n[ \t]*CSPACE_DELETE,[^\n]*\n[ \t]*CNODE_CAP,[^\n]*\n[ \t]*\[ASID_POOL_SLOT, 0, 0, 0\],(\n([ \t][^\n]*)?)*heap_allocations_round_trip\(&delete_asid_pool, ""\) != Some\(true\)[^\n]*(\n([ \t][^\n]*)?)*for step in BUSY_REPLY_SCENARIO\.iter\(\)' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n -U 'for step in ASID_POOL_ASSIGN_SCENARIO\.iter\(\) \{[^\n]*(\n([ \t][^\n]*)?)*"delete-asid-pool-capability",[^\n]*\n[ \t]*CSPACE_DELETE,[^\n]*\n[ \t]*CNODE_CAP,[^\n]*\n[ \t]*\[ASID_POOL_SLOT, 0, 0, 0\],(\n([ \t][^\n]*)?)*heap_allocations_round_trip\(&delete_asid_pool, which\) != Some\(true\)[^\n]*(\n([ \t][^\n]*)?)*for step in BUSY_REPLY_SCENARIO\.iter\(\)' rust/sele4n-hal/src/smp_exercisers.rs
+# The compiled arm resolves the root in continuation form, so a refused assign
+# builds no `Option` or capability pair (the heap gate reads zero).
+run_check "INVARIANT" rg -n -U '^  \| \.asidPoolAssign =>\n    match cap\.target with\n    \| \.asidPool slot =>\n      callerExtraCapAddrK st tid xc 0 \(fun _ => \.error \(\.truncatedMessage, st\)\) fun rootCPtr =>\n      resolveCallerCapObjectK tid rootCPtr \(some \.write\) st$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n '^@\[inline\] def asidPoolAssignChecks \(slot' SeLe4n/Kernel/Architecture/AsidPoolAssign.lean
 run_check "INVARIANT" rg -n '^theorem capTypes_complete \(t : CapType\) : some t ∈ capTypes := by$' scripts/exerciser_route_coverage.lean
 # WS-SX SX53.2 part 2 (D88): the ASID pool table's slots carry labels.  The
 # labeling context labels each slot, the index-partitioned family splits the

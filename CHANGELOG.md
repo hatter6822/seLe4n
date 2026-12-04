@@ -56,8 +56,14 @@ VSpace root now holds ASID 0, and the ASID table never binds it.
   window slot 53 (`asidPoolSlot`). Two measured refusal round trips run on
   every exerciser platform: a truncated call and a call naming a root that
   already holds an ASID (`invalidCapability`, argument 1). Both must count zero
-  heap allocations. A measured `CNode_Delete` then removes the pool
-  capability before the windows run, so they see the CNode they expect. The
+  heap allocations. The routed dispatch (`dispatchInvocationByR`) has its own
+  `.asidPoolAssign` arm, proved equal to the checked one. That arm reads and
+  resolves the root in continuation form, and `asidPoolAssignChecks` is
+  inlined, so a refusal builds no `Option` and no capability pair. Through
+  the generic fallback the named-root refusal had allocated 9 cells. A
+  measured `CNode_Delete` (run twice, like every measured round trip; the
+  second run deletes the empty slot) then removes the pool capability before
+  the windows run, so they see the CNode they expect. The
   success round trip lands with the next part, once carved roots start
   unassigned. The route coverage gate's `capTypes` now lists `asidControl`
   and `asidPool`. Before, their omission went unnoticed, because

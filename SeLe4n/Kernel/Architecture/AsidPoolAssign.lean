@@ -86,7 +86,7 @@ ASID it is given: the root capability names a VSpace root with no ASID
 (`invalidCapability 1` otherwise), the pool's slot is taken (`failedLookup`,
 `invalidRoot`, otherwise), and the pool has a free entry (`targetSlotOccupied`,
 seL4's `DeleteFirst`, otherwise).  It reads the state and writes nothing. -/
-def asidPoolAssignChecks (slot : Nat) (rootId : SeLe4n.ObjId) (st : SystemState) :
+@[inline] def asidPoolAssignChecks (slot : Nat) (rootId : SeLe4n.ObjId) (st : SystemState) :
     Except KernelError (VSpaceRoot × SeLe4n.ASID) :=
   match st.getVSpaceRoot? rootId with
   | some root =>

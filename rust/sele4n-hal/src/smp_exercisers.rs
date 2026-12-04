@@ -20386,7 +20386,9 @@ fn heap_allocations_per_syscall() -> Option<bool> {
     }
     // The delete is measured and must succeed (an empty frame), so the slot
     // the windows carve into is empty again; a pool capability retires
-    // nothing (`capabilityRetiresNothing`).
+    // nothing (`capabilityRetiresNothing`).  Like every measured round trip
+    // it runs twice: the first call deletes the capability, the second
+    // deletes the slot it left empty, which seL4 also answers with success.
     let delete_asid_pool = RoundTrip {
         returns: Some((0, [None; 4])),
         ..invocation(
@@ -20396,8 +20398,11 @@ fn heap_allocations_per_syscall() -> Option<bool> {
             [ASID_POOL_SLOT, 0, 0, 0],
         )
     };
-    if heap_allocations_round_trip(&delete_asid_pool, "") != Some(true) {
-        return Some(false);
+    for first in [true, false] {
+        let which = if first { " (first call)" } else { "" };
+        if heap_allocations_round_trip(&delete_asid_pool, which) != Some(true) {
+            return Some(false);
+        }
     }
     // The busy reply's final delete, run twice as the root task: the partner
     // resumed (unmeasured) each time, and inactive again after the delete;
