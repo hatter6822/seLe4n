@@ -976,7 +976,8 @@ private def runBootTablePoolChecks : IO Unit := do
   let withRoots (mc : SeLe4n.MachineConfig) (a b : Option SeLe4n.PAddr) :
       SeLe4n.Platform.Boot.PlatformConfig :=
     { machineConfig := mc,
-      initialObjects := [poolRootEntry 100 1 a, poolRootEntry 101 2 b] }
+      initialObjects := [poolRootEntry 100 1 a, poolRootEntry 101 2 b],
+      bootAsidPools := [0] }
   let refusedHere (c : SeLe4n.Platform.Boot.PlatformConfig) : Bool :=
     c.wellFormed == false &&
       SeLe4n.Platform.Boot.wellFormedDiagnostic c == SeLe4n.Platform.Boot.bootRootTablesBootError

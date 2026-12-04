@@ -817,7 +817,10 @@ private def withRpi5Root (objs : List ObjectEntry) : PlatformConfig :=
     machineConfig := { SeLe4n.defaultMachineConfig with
       kernelReserved := [{ base := SeLe4n.PAddr.ofNat 0, size := 0x1000_0000, kind := .reserved }]
       bootTablePool := (List.range 16).map fun i => SeLe4n.PAddr.ofNat (0x0FFF_0000 + i * 4096) }
-    bootVSpaceRoot := some SeLe4n.Platform.RPi5.rpi5BootVSpaceRootEntry }
+    bootVSpaceRoot := some SeLe4n.Platform.RPi5.rpi5BootVSpaceRootEntry,
+    -- WS-SX SX53.2 part 4: a configured root's ASID lies in a pool the boot
+    -- takes; pool 0 holds the fixtures' ASIDs.
+    bootAsidPools := [0] }
 
 /-- TPH-015n (WS-BP BP3.2): a configured thread's VSpace root is admitted
     **and its ASID is registered** — the write whose absence was the whole

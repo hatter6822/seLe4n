@@ -1356,7 +1356,7 @@ theorem retypeReady_saveCapturedSyscallFrame {st : SystemState} (c : CoreId)
     · split
       next tid _ =>
         split
-        · exact (Q.updateTcb tid _).of_tables_eq rfl rfl rfl
+        · exact (Q.updateTcb tid _).of_tables_eq rfl rfl
         · exact Q
       · exact Q
     · exact Q
@@ -1378,7 +1378,6 @@ theorem retypeReady_saveCapturedSyscallFrame {st : SystemState} (c : CoreId)
 theorem retypeReady_syncUserWords {st : SystemState} (bytes : ByteArray) (n : Nat)
     (R : st.retypeReady) : (Architecture.IpcBufferRead.syncUserWords st bytes n).retypeReady :=
   R.of_tables_eq (Architecture.IpcBufferRead.syncUserWords_objects _ _ _)
-    (by unfold Architecture.IpcBufferRead.syncUserWords; split <;> rfl)
     (by unfold Architecture.IpcBufferRead.syncUserWords; split <;> rfl)
     (by unfold Architecture.IpcBufferRead.syncUserWords; split <;> ghosts_kept)
 

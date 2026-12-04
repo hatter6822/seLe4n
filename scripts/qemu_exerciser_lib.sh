@@ -333,9 +333,12 @@ for driver in drivers:
             "cross-core-home-root-back", "cross-core-partner-calls", "cspace-copy",
             "cspace-delete", "cspace-mint", "cspace-move", "cspace-revoke",
             # WS-SX SX53.2 part 3: the pool assign's two refusals, and the
-            # pool capability's delete before the retype windows.
+            # pool capability's delete before the retype windows; part 4:
+            # the assign of each carved root the lifecycle scenario uses.
             "asid-pool-assign-truncated", "asid-pool-assign-named-root",
             "delete-asid-pool-capability",
+            "space-root-asid-pool-assign", "thread-root-asid-pool-assign",
+            "tabled-root-asid-pool-assign",
             "declassified-signal", "declassified-signal-bound", "declassified-signal-pending",
             "declassified-wait-refused", "bind-upper-notification-refused",
             "sched-context-bind-upper-notification-refused", "sched-context-bind-upper-thread-refused",

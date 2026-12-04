@@ -275,14 +275,21 @@ theorem recordPhysicalWrites_append (st : SystemState) (a b : List PhysicalWrite
 @[simp] theorem clearPhysicalWrites_pending (st : SystemState) :
     (clearPhysicalWrites st).pendingPhysicalWrites = [] := rfl
 
+/-- WS-SX SX53.2 part 4: **the global address space's `TTBR0_EL1` operands**,
+seL4's `armKSGlobalUserVSpace`: the kernel's own boot tables
+(`SystemState.globalVSpaceRoot`, which no ASID names), under ASID 0.  The HAL
+reads `(0, 0)` as exactly that install (`Translation::Kernel`). -/
+abbrev globalVSpaceOperands : UInt64 × UInt64 := (0, 0)
+
 /-- **WS-BP BP7.2: what `TTBR0_EL1` takes for a thread** — its address space's
 top-level table page and ASID, or `(0, 0)` for the kernel's own translation.
 
 A thread runs in its own address space exactly when its `vspaceRoot` resolves
 to an address space that owns a table page and carries a non-kernel ASID; every
 other thread — an idle thread, one whose root is the kernel's boot root, one
-whose root has no page yet — runs under the kernel's translation, which maps
-nothing at EL0.  `(0, 0)` is unambiguous because the HAL refuses a table page
+whose root has no page yet or no ASID (a carved root not yet assigned) — runs
+in the global address space (`globalVSpaceOperands`, seL4's `setVMRoot`
+fallback), which maps nothing at EL0.  `(0, 0)` is unambiguous because the HAL refuses a table page
 at address `0` (it is the kernel image's). -/
 def threadTranslationOperands (st : SystemState) (tid : SeLe4n.ThreadId) : UInt64 × UInt64 :=
   match st.getTcb? tid with
@@ -291,11 +298,27 @@ def threadTranslationOperands (st : SystemState) (tid : SeLe4n.ThreadId) : UInt6
     | some root =>
       match root.tableBase with
       | some base =>
-        if root.asid.toNat = 0 then (0, 0)
+        if root.asid.toNat = 0 then globalVSpaceOperands
         else (base.toNat.toUInt64, root.asid.toNat.toUInt64)
-      | none => (0, 0)
-    | none => (0, 0)
-  | none => (0, 0)
+      | none => globalVSpaceOperands
+    | none => globalVSpaceOperands
+  | none => globalVSpaceOperands
+
+/-- WS-SX SX53.2 part 4: **a thread whose root no ASID names runs in the global
+address space** — seL4's `setVMRoot`, which installs `armKSGlobalUserVSpace`
+when the thread's root is not a valid native root (`capVSIsMapped` clear: a
+carved root not yet assigned). -/
+theorem threadTranslationOperands_unassigned {st : SystemState} {tid : SeLe4n.ThreadId}
+    {tcb : TCB} {root : VSpaceRoot} (hT : st.getTcb? tid = some tcb)
+    (hR : st.getVSpaceRoot? tcb.vspaceRoot = some root) (hU : root.asid = SeLe4n.ASID.invalid) :
+    threadTranslationOperands st tid = globalVSpaceOperands := by
+  unfold threadTranslationOperands
+  rw [hT]; dsimp only; rw [hR]; dsimp only
+  cases root.tableBase with
+  | none => rfl
+  | some _ =>
+    have h0 : root.asid.toNat = 0 := by rw [hU]; rfl
+    simp only [h0, ↓reduceIte]
 
 /-- **WS-BP BP7.2**: a thread installs its own address space only through a
 root that owns a table page and a non-kernel ASID — the operands are that

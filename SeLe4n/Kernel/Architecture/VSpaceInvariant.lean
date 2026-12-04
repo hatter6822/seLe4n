@@ -103,6 +103,15 @@ theorem asidTableConsistent.assigned_of_table {st : SystemState} (h : asidTableC
     root.asid ≠ SeLe4n.ASID.invalid := by
   intro hV; rw [(h.2.2.2 oid root hObj hV).2] at hT; cases hT
 
+/-- **Assigned ASIDs name one root each**: a consistent table binds an
+assigned ASID to exactly one object, so two roots holding it are one. -/
+theorem asidTableConsistent.rootsUnique {st : SystemState} (h : asidTableConsistent st) :
+    vspaceAsidRootsUnique st := by
+  intro o1 o2 r1 r2 h1 h2 hv he
+  have a := h.2.1 o1 r1 h1 hv
+  have b := h.2.1 o2 r2 h2 (he ▸ hv)
+  rw [he, b] at a; exact (Option.some.inj a).symm
+
 /-- The kernel's global address space is no part of the relation. -/
 theorem asidTableConsistent_with_globalVSpaceRoot (st : SystemState) (g : Option SeLe4n.ObjId) :
     asidTableConsistent { st with globalVSpaceRoot := g } ↔ asidTableConsistent st := Iff.rfl
@@ -192,7 +201,8 @@ def canonicalAddressInvariant (st : SystemState) : Prop :=
 
 /-- WS-F6/D6/MED-07: Cross-ASID isolation — operations on one VSpaceRoot do not
 affect another VSpaceRoot's mappings because distinct VSpaceRoot objects have
-distinct ASIDs. This is the VSpace analog of non-interference: address spaces
+distinct ASIDs (an unassigned root, holding `ASID.invalid`, names no address
+space the hardware can reach and is exempt). This is the VSpace analog of non-interference: address spaces
 for different processes are provably independent.
 
 Combined with `vspaceAsidRootsUnique` (which ensures ASID → ObjId uniqueness)
@@ -203,6 +213,7 @@ def vspaceCrossAsidIsolation (st : SystemState) : Prop :=
   ∀ (oidA oidB : SeLe4n.ObjId) (rootA rootB : VSpaceRoot),
     st.objects[oidA]? = some (.vspaceRoot rootA) →
     st.objects[oidB]? = some (.vspaceRoot rootB) →
+    rootA.asid ≠ SeLe4n.ASID.invalid →
     oidA ≠ oidB →
     rootA.asid ≠ rootB.asid
 
@@ -298,7 +309,7 @@ private theorem asidTableConsistent_of_storeObject_vspaceRoot
       have hPre := hComplete oid' r' hObjR hV'
       have hAsidNe : r'.asid ≠ root.asid := by
         intro h
-        have := hUniq oid' rootId r' root hObjR hObjRoot h
+        have := hUniq oid' rootId r' root hObjR hObjRoot hV' h
         exact hOidEq this
       by_cases hAEq : r'.asid = root'.asid
       · exact absurd (hAEq.trans hAsidPreserved) hAsidNe
@@ -475,7 +486,7 @@ theorem vspaceMapPage_success_preserves_vspaceInvariantBundle
               hMapWF⟩
             refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
             -- 1. vspaceAsidRootsUnique st'
-            · intro oid₁ oid₂ r₁ r₂ hObj₁ hObj₂ hAsidEq
+            · intro oid₁ oid₂ r₁ r₂ hObj₁ hObj₂ hV₁ hAsidEq
               by_cases h₁ : oid₁ = rootId <;> by_cases h₂ : oid₂ = rootId
               · exact h₁.trans h₂.symm
               · rw [h₁] at hObj₁
@@ -483,7 +494,7 @@ theorem vspaceMapPage_success_preserves_vspaceInvariantBundle
                 rw [hObjNe oid₂ h₂] at hObj₂
                 exfalso
                 have : rootId = oid₂ :=
-                  hUniq rootId oid₂ root r₂ hObjRoot hObj₂
+                  hUniq rootId oid₂ root r₂ hObjRoot hObj₂ (fun h => hV₁ (hAsidPreserved.trans h))
                     (hAsidPreserved.symm ▸ hAsidEq)
                 exact h₂ this.symm
               · rw [h₂] at hObj₂
@@ -491,12 +502,12 @@ theorem vspaceMapPage_success_preserves_vspaceInvariantBundle
                 rw [hObjNe oid₁ h₁] at hObj₁
                 exfalso
                 have : oid₁ = rootId :=
-                  hUniq oid₁ rootId r₁ root hObj₁ hObjRoot
+                  hUniq oid₁ rootId r₁ root hObj₁ hObjRoot hV₁
                     (hAsidEq.trans hAsidPreserved)
                 exact h₁ this
               · rw [hObjNe oid₁ h₁] at hObj₁
                 rw [hObjNe oid₂ h₂] at hObj₂
-                exact hUniq oid₁ oid₂ r₁ r₂ hObj₁ hObj₂ hAsidEq
+                exact hUniq oid₁ oid₂ r₁ r₂ hObj₁ hObj₂ hV₁ hAsidEq
             -- 2. vspaceRootNonOverlap st'
             · intro oid r hObj
               by_cases hEq : oid = rootId
@@ -549,25 +560,25 @@ theorem vspaceMapPage_success_preserves_vspaceInvariantBundle
               · rw [hObjNe oid hEq] at hObjR
                 exact hBoundInv oid r v p pm hObjR hMap
             -- 6. vspaceCrossAsidIsolation st'
-            · intro oidA oidB rA rB hObjA hObjB hNeqAB
+            · intro oidA oidB rA rB hObjA hObjB hVA hNeqAB
               by_cases hA : oidA = rootId <;> by_cases hB : oidB = rootId
               · exact absurd (hA.trans hB.symm) hNeqAB
               · rw [hA] at hObjA hNeqAB
                 rw [hObjEq] at hObjA; cases hObjA
                 rw [hObjNe oidB hB] at hObjB
                 intro hEq
-                apply hCrossAsid rootId oidB root rB hObjRoot hObjB hNeqAB
+                apply hCrossAsid rootId oidB root rB hObjRoot hObjB (fun h => hVA (hAsidPreserved.trans h)) hNeqAB
                 rw [← hAsidPreserved]; exact hEq
               · rw [hB] at hObjB hNeqAB
                 rw [hObjEq] at hObjB; cases hObjB
                 rw [hObjNe oidA hA] at hObjA
                 intro hEq
                 have hNeqAB' : oidA ≠ rootId := fun h => hNeqAB (h.trans rfl)
-                apply hCrossAsid oidA rootId rA root hObjA hObjRoot hNeqAB'
+                apply hCrossAsid oidA rootId rA root hObjA hObjRoot hVA hNeqAB'
                 rw [← hAsidPreserved]; exact hEq
               · rw [hObjNe oidA hA] at hObjA
                 rw [hObjNe oidB hB] at hObjB
-                exact hCrossAsid oidA oidB rA rB hObjA hObjB hNeqAB
+                exact hCrossAsid oidA oidB rA rB hObjA hObjB hVA hNeqAB
             -- 7. canonicalAddressInvariant st'
             · intro oid r v p pm hObjR hMap
               have hInsert := VSpaceRoot.mapPage_mappings_insert root root' vaddr paddr perms hMapRoot
@@ -641,7 +652,7 @@ theorem vspaceUnmapPage_success_preserves_vspaceInvariantBundle
             hMapWF⟩
           refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
           -- 1. vspaceAsidRootsUnique st'
-          · intro oid₁ oid₂ r₁ r₂ hObj₁ hObj₂ hAsidEq
+          · intro oid₁ oid₂ r₁ r₂ hObj₁ hObj₂ hV₁ hAsidEq
             by_cases h₁ : oid₁ = rootId <;> by_cases h₂ : oid₂ = rootId
             · exact h₁.trans h₂.symm
             · rw [h₁] at hObj₁
@@ -649,7 +660,7 @@ theorem vspaceUnmapPage_success_preserves_vspaceInvariantBundle
               rw [hObjNe oid₂ h₂] at hObj₂
               exfalso
               have : rootId = oid₂ :=
-                hUniq rootId oid₂ root r₂ hObjRoot hObj₂
+                hUniq rootId oid₂ root r₂ hObjRoot hObj₂ (fun h => hV₁ (hAsidPreserved.trans h))
                   (hAsidPreserved.symm ▸ hAsidEq)
               exact h₂ this.symm
             · rw [h₂] at hObj₂
@@ -657,12 +668,12 @@ theorem vspaceUnmapPage_success_preserves_vspaceInvariantBundle
               rw [hObjNe oid₁ h₁] at hObj₁
               exfalso
               have : oid₁ = rootId :=
-                hUniq oid₁ rootId r₁ root hObj₁ hObjRoot
+                hUniq oid₁ rootId r₁ root hObj₁ hObjRoot hV₁
                   (hAsidEq.trans hAsidPreserved)
               exact h₁ this
             · rw [hObjNe oid₁ h₁] at hObj₁
               rw [hObjNe oid₂ h₂] at hObj₂
-              exact hUniq oid₁ oid₂ r₁ r₂ hObj₁ hObj₂ hAsidEq
+              exact hUniq oid₁ oid₂ r₁ r₂ hObj₁ hObj₂ hV₁ hAsidEq
           -- 2. vspaceRootNonOverlap st'
           · intro oid r hObj
             by_cases hEq : oid = rootId
@@ -699,25 +710,25 @@ theorem vspaceUnmapPage_success_preserves_vspaceInvariantBundle
             · rw [hObjNe oid hEq] at hObjR
               exact hBoundInv oid r v p pm hObjR hMap
           -- 6. vspaceCrossAsidIsolation st'
-          · intro oidA oidB rA rB hObjA hObjB hNeqAB
+          · intro oidA oidB rA rB hObjA hObjB hVA hNeqAB
             by_cases hA : oidA = rootId <;> by_cases hB : oidB = rootId
             · exact absurd (hA.trans hB.symm) hNeqAB
             · rw [hA] at hObjA hNeqAB
               rw [hObjEq] at hObjA; cases hObjA
               rw [hObjNe oidB hB] at hObjB
               intro hEq
-              apply hCrossAsid rootId oidB root rB hObjRoot hObjB hNeqAB
+              apply hCrossAsid rootId oidB root rB hObjRoot hObjB (fun h => hVA (hAsidPreserved.trans h)) hNeqAB
               rw [← hAsidPreserved]; exact hEq
             · rw [hB] at hObjB hNeqAB
               rw [hObjEq] at hObjB; cases hObjB
               rw [hObjNe oidA hA] at hObjA
               intro hEq
               have hNeqAB' : oidA ≠ rootId := fun h => hNeqAB (h.trans rfl)
-              apply hCrossAsid oidA rootId rA root hObjA hObjRoot hNeqAB'
+              apply hCrossAsid oidA rootId rA root hObjA hObjRoot hVA hNeqAB'
               rw [← hAsidPreserved]; exact hEq
             · rw [hObjNe oidA hA] at hObjA
               rw [hObjNe oidB hB] at hObjB
-              exact hCrossAsid oidA oidB rA rB hObjA hObjB hNeqAB
+              exact hCrossAsid oidA oidB rA rB hObjA hObjB hVA hNeqAB
           -- 7. canonicalAddressInvariant st' (unmap only removes entries)
           · intro oid r v p pm hObjR hMap
             have hErase := VSpaceRoot.unmapPage_mappings_erase root root' vaddr hUnmapRoot
@@ -853,13 +864,13 @@ theorem storeObject_shrunkRoot_preserves_vspaceInvariantBundle
     · exact ⟨r, h0, hm⟩
   refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   · -- 1. one root per ASID
-    intro o₁ o₂ r₁ r₂ h₁ h₂ hEqA
+    intro o₁ o₂ r₁ r₂ h₁ h₂ hV hEqA
     rcases hBack o₁ r₁ h₁ with ⟨rfl, rfl⟩ | ⟨hN₁, h₁'⟩ <;>
       rcases hBack o₂ r₂ h₂ with ⟨rfl, rfl⟩ | ⟨hN₂, h₂'⟩
     · rfl
-    · exact hUniq _ _ root r₂ hObjRoot h₂' (hAsid ▸ hEqA)
-    · exact hUniq _ _ r₁ root h₁' hObjRoot (hEqA.trans hAsid)
-    · exact hUniq _ _ r₁ r₂ h₁' h₂' hEqA
+    · exact hUniq _ _ root r₂ hObjRoot h₂' (hAsid ▸ hV) (hAsid ▸ hEqA)
+    · exact hUniq _ _ r₁ root h₁' hObjRoot hV (hEqA.trans hAsid)
+    · exact hUniq _ _ r₁ r₂ h₁' h₂' hV hEqA
   · -- 2. no virtual overlap
     intro oid r _; exact VSpaceRoot.noVirtualOverlap_trivial r
   · -- 3. the ASID table agrees with the roots
@@ -873,13 +884,13 @@ theorem storeObject_shrunkRoot_preserves_vspaceInvariantBundle
   · intro oid r v p pm h hm
     obtain ⟨r0, h0, hm0⟩ := hMapBack oid r v (p, pm) h hm
     exact hBoundInv oid r0 v p pm h0 hm0
-  · intro oA oB rA rB hA hB hNe
+  · intro oA oB rA rB hA hB hV hNe
     rcases hBack oA rA hA with ⟨rfl, rfl⟩ | ⟨hNA, hA'⟩ <;>
       rcases hBack oB rB hB with ⟨rfl, rfl⟩ | ⟨hNB, hB'⟩
     · exact absurd rfl hNe
-    · rw [hAsid]; exact hCrossAsid _ _ root rB hObjRoot hB' hNe
-    · rw [hAsid]; exact hCrossAsid _ _ rA root hA' hObjRoot hNe
-    · exact hCrossAsid _ _ rA rB hA' hB' hNe
+    · rw [hAsid]; exact hCrossAsid _ _ root rB hObjRoot hB' (hAsid ▸ hV) hNe
+    · rw [hAsid]; exact hCrossAsid _ _ rA root hA' hObjRoot hV hNe
+    · exact hCrossAsid _ _ rA rB hA' hB' hV hNe
   · intro oid r v p pm h hm
     obtain ⟨r0, h0, hm0⟩ := hMapBack oid r v (p, pm) h hm
     exact hCanonicalInv oid r0 v p pm h0 hm0

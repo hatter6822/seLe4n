@@ -689,11 +689,14 @@ theorem vspaceMapPageCheckedWithFlushFromState_perCoreTlb_eq
 -- resolveAsidRoot extraction and characterization lemmas (F-08 / TPI-001)
 -- ============================================================================
 
-/-- ASID roots in the bounded discovery window are unique. -/
+/-- No two address spaces hold the same assigned ASID.  A root that holds no
+ASID (`ASID.invalid`, as every carved root does until an `ASIDPool_Assign`
+names it) is exempt: any number of unassigned roots coexist, as in seL4. -/
 def vspaceAsidRootsUnique (st : SystemState) : Prop :=
   ∀ (oid₁ oid₂ : SeLe4n.ObjId) (root₁ root₂ : VSpaceRoot),
     st.objects[oid₁]? = some (KernelObject.vspaceRoot root₁) →
     st.objects[oid₂]? = some (KernelObject.vspaceRoot root₂) →
+    root₁.asid ≠ SeLe4n.ASID.invalid →
     root₁.asid = root₂.asid →
     oid₁ = oid₂
 

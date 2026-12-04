@@ -755,10 +755,10 @@ inductive CarveRequest where
   | frame
   | untyped (sizeBits : Nat)
   /-- **WS-BP BP7.1 slice 4b (`v0.36.10`)**: a VSpace root — one page, its
-      top-level translation table — registered under `asid`, which the arm
-      chooses (`freshAsid?`) and the carve checks is free
-      (`CarveRequest.admissible`). -/
-  | vspaceRoot (asid : SeLe4n.ASID)
+      top-level translation table.  WS-SX SX53.2 part 4: carved unassigned
+      (`ASID.invalid`), as seL4's `Untyped_Retype` makes a VSpace object with no
+      ASID; it is given one by `ARM_ASIDPool_Assign`. -/
+  | vspaceRoot
   /-- **WS-BP BP7.1 (`v0.36.12`)**: an intermediate translation table — one page,
       installed into an address space by `.pageTableMap`. -/
   | pageTable
@@ -799,11 +799,13 @@ def pageTableCapability (tableId : SeLe4n.ObjId) : Capability :=
     rights := AccessRightSet.ofList [.read, .write] }
 
 /-- **WS-BP BP7.1 slice 4b (`v0.36.10`): the VSpace root a carve makes** — no
-mappings, registered under `asid`, and its **table base the page at the
+mappings, and its **table base the page at the
 untyped's free index**, the same page `untypedNextFrame` names, so the root owns
-exactly one page its untyped owned.  seL4's VSpace object is that page. -/
-def untypedNextVSpaceRoot (ut : UntypedObject) (idx : Nat) (asid : SeLe4n.ASID) : VSpaceRoot :=
-  { asid := asid, mappings := {}, tableBase := some (untypedNextFrame ut idx).base }
+exactly one page its untyped owned.  seL4's VSpace object is that page.
+WS-SX SX53.2 part 4: the root is unassigned (`ASID.invalid`), as seL4 carves a
+VSpace object; `ARM_ASIDPool_Assign` gives it an ASID. -/
+def untypedNextVSpaceRoot (ut : UntypedObject) (idx : Nat) : VSpaceRoot :=
+  { asid := SeLe4n.ASID.invalid, mappings := {}, tableBase := some (untypedNextFrame ut idx).base }
 
 /-- **WS-BP BP7.1 slice 4b: the capability a carve hands back for a VSpace
 root.**  Read and write — the rights `.vspaceMap` and `.vspaceUnmap` ask of an
@@ -813,78 +815,12 @@ def vspaceRootCapability (rootId : SeLe4n.ObjId) : Capability :=
   { target := .object rootId
     rights := AccessRightSet.ofList [.read, .write] }
 
-/-- **WS-BP BP7.1 slice 4b (`v0.36.10`): an ASID nothing holds.**  The least
-`n` in `[1, maxASID)` the ASID table does not map.  ASID `0` is never chosen —
-it is the boot VSpace root's, and ARM64 reserves it — and the bound is the
-machine's, the one `.vspaceMap`'s decode reads.  `none` when every ASID is
-taken.  A linear scan bounded by the ASID width, as seL4's `ASIDPool_Assign`
-scans its pool.
-
-The scan is `freshAsidFrom`, a tail call per candidate, so it allocates
-nothing and stops at the first free ASID (PR #904 review): the retired
-spelling `(List.range st.machine.maxASID).find? …` built the whole range —
-65,536 list cells on the production configurations — before the search could
-stop, on every VSpace-root carve, inside the kernel-entry lock.  Its
-worst case, every ASID but the last taken, is still `maxASID` table lookups
-and no allocation. -/
-def freshAsidFrom (st : SystemState) : Nat → Nat → Option SeLe4n.ASID
-  | 0, _ => none
-  | fuel + 1, n =>
-      if n < st.machine.maxASID then
-        if (st.asidTable[SeLe4n.ASID.ofNat n]?).isNone then some (SeLe4n.ASID.ofNat n)
-        else freshAsidFrom st fuel (n + 1)
-      else none
-
-/-- See `freshAsidFrom`: the scan starts at `1` with one step of fuel per ASID. -/
-def freshAsid? (st : SystemState) : Option SeLe4n.ASID :=
-  freshAsidFrom st st.machine.maxASID 1
-
-/-- Every ASID the scan answers is at least its start, below the machine's
-bound, and free in the ASID table. -/
-theorem freshAsidFrom_spec (st : SystemState) :
-    ∀ (fuel n : Nat) (asid : SeLe4n.ASID), freshAsidFrom st fuel n = some asid →
-      n ≤ asid.toNat ∧ asid.toNat < st.machine.maxASID ∧
-        (st.asidTable[asid]?).isNone = true
-  | 0, _, _, h => by simp [freshAsidFrom] at h
-  | fuel + 1, n, asid, h => by
-    unfold freshAsidFrom at h
-    by_cases hLt : n < st.machine.maxASID
-    · rw [if_pos hLt] at h
-      by_cases hFree : (st.asidTable[SeLe4n.ASID.ofNat n]?).isNone = true
-      · rw [if_pos hFree] at h
-        cases h
-        exact ⟨Nat.le_refl _, hLt, hFree⟩
-      · rw [if_neg hFree] at h
-        have ⟨h1, h2, h3⟩ := freshAsidFrom_spec st fuel (n + 1) asid h
-        exact ⟨by omega, h2, h3⟩
-    · rw [if_neg hLt] at h; cases h
-
-/-- **WS-BP BP7.1 slice 4b: is a request's own precondition met?**  A frame or a
-child untyped has none beyond the primitive's.  A VSpace root's ASID must be
-non-zero, below the machine's bound, and free in the ASID table — decided here,
-by the carve, rather than trusted of whoever chose it: `storeObject` inserts a
-root's ASID unconditionally, and an ASID already held would move its entry to
-the new root. -/
-def CarveRequest.admissible (st : SystemState) : CarveRequest → Bool
-  | .frame => true
-  | .untyped _ => true
-  | .vspaceRoot asid =>
-      asid.toNat != 0 && decide (asid.toNat < st.machine.maxASID) &&
-        (st.asidTable[asid]?).isNone
-  | .pageTable => true
-  | .tcb _ _ => true
-  | .endpoint => true
-  | .notification => true
-  | .cnode _ _ => true
-  | .reply => true
-  | .schedContext _ => true
-
 /-- The type of the object a request carves, read without building it
 (`CarveRequest.object_objectType`).  WS-ZA ZA5.4. -/
 def CarveRequest.objectType : CarveRequest → KernelObjectType
   | .frame => .frame
   | .untyped _ => .untyped
-  | .vspaceRoot _ => .vspaceRoot
+  | .vspaceRoot => .vspaceRoot
   | .pageTable => .pageTable
   | .tcb _ _ => .tcb
   | .endpoint => .endpoint
@@ -900,7 +836,7 @@ def CarveRequest.object (untypedId childId : SeLe4n.ObjId) (ut : UntypedObject) 
     CarveRequest → KernelObject
   | .frame => .frame (untypedNextFrame ut idx)
   | .untyped b => .untyped (untypedNextChild ut idx untypedId b)
-  | .vspaceRoot asid => .vspaceRoot (untypedNextVSpaceRoot ut idx asid)
+  | .vspaceRoot => .vspaceRoot (untypedNextVSpaceRoot ut idx)
   | .pageTable => .pageTable (untypedNextPageTable ut idx)
   | .tcb dom core => .tcb (carvedTcb childId dom core)
   | .endpoint => .endpoint (Endpoint.ofQueues {} {})
@@ -927,7 +863,7 @@ def CarveRequest.objectImpl (untypedId childId : SeLe4n.ObjId) (ut : UntypedObje
     CarveRequest → KernelObject
   | .frame => .frame (untypedNextFrame ut idx)
   | .untyped b => .untyped (untypedNextChild ut idx untypedId b)
-  | .vspaceRoot asid => (KernelObject.vspaceRoot (untypedNextVSpaceRoot ut idx asid)).unshareFresh
+  | .vspaceRoot => (KernelObject.vspaceRoot (untypedNextVSpaceRoot ut idx)).unshareFresh
   | .pageTable => .pageTable (untypedNextPageTable ut idx)
   | .tcb dom core => (KernelObject.tcb (carvedTcb childId dom core)).unshareFresh
   | .endpoint => (KernelObject.endpoint (Endpoint.ofQueues {} {})).unshareFresh
@@ -962,7 +898,7 @@ object (`objectTypeAllocSize` for the fixed-size ones). -/
 def CarveRequest.size : CarveRequest → Nat
   | .frame => SeLe4n.pageBytes
   | .untyped b => 2 ^ b
-  | .vspaceRoot _ => SeLe4n.pageBytes
+  | .vspaceRoot => SeLe4n.pageBytes
   | .pageTable => SeLe4n.pageBytes
   | .tcb _ _ => objectTypeAllocSize .tcb
   | .endpoint => objectTypeAllocSize .endpoint
@@ -976,7 +912,7 @@ so the capability is written into its slot as fields.  WS-ZA ZA5.4. -/
 def CarveRequest.rights : CarveRequest → AccessRightSet
   | .frame => AccessRightSet.ofList [.read, .write, .grant]
   | .untyped _ => AccessRightSet.ofList [.read, .write, .retype]
-  | .vspaceRoot _ => AccessRightSet.ofList [.read, .write]
+  | .vspaceRoot => AccessRightSet.ofList [.read, .write]
   | .pageTable => AccessRightSet.ofList [.read, .write]
   | .tcb _ _ => kernelObjectRights
   | .endpoint => kernelObjectRights
@@ -991,7 +927,7 @@ kinds' own (`frameCapability`, `untypedCapability`, `vspaceRootCapability`,
 def CarveRequest.capability (childId : SeLe4n.ObjId) : CarveRequest → Capability
   | .frame => frameCapability childId
   | .untyped _ => untypedCapability childId
-  | .vspaceRoot _ => vspaceRootCapability childId
+  | .vspaceRoot => vspaceRootCapability childId
   | .pageTable => pageTableCapability childId
   | .tcb _ _ => kernelObjectCapability childId
   | .endpoint => kernelObjectCapability childId
@@ -1023,7 +959,7 @@ def CarveRequest.scrub (st : SystemState) (ut : UntypedObject) (idx : Nat) :
   -- is written.  Its memory returns through the reset, and a frame carved
   -- from it later zeroes its own page.
   | .tcb _ _ | .endpoint | .notification | .cnode _ _ | .reply | .schedContext _ => st
-  | .vspaceRoot _ =>
+  | .vspaceRoot =>
       { st with
           machine := SeLe4n.zeroMemoryRange st.machine (untypedNextFrame ut idx).base SeLe4n.pageBytes
           physicalWrites := st.physicalWrites.pushAfter st.physicalWritesDrained
@@ -1101,20 +1037,17 @@ scale with its slot count, every other kind's are fixed. -/
 def CarveRequest.objectHeapBytes : CarveRequest → Nat
   | .tcb _ _ => carvedTcbHeapBytes
   | .cnode r _ => carvedObjectHeapBytes + cnodeSlotHeapBytes * 2 ^ r
-  | .vspaceRoot _ => carvedVSpaceRootHeapBytes
+  | .vspaceRoot => carvedVSpaceRootHeapBytes
   | _ => carvedObjectHeapBytes
 
 /-- **What a carve needs of the kernel heap**, over-approximated: the reserve,
-the carved object, and the doubled table of each Robin Hood table the store's
-inserts would resize — the object table for every carve, and the ASID table for
-a VSpace root.  WS-UC UC2: the index set and the type table are ghost state, so
+the carved object, and the doubled object table, when the store's insert would
+resize it.  WS-SX SX53.2 part 4: a carved VSpace root is unassigned, so its
+store inserts nothing into the ASID table.  WS-UC UC2: the index set and the type table are ghost state, so
 no insert into them allocates. -/
 def CarveRequest.heapBytes (st : SystemState) (req : CarveRequest) : Nat :=
   retypeHeapReserveBytes + req.objectHeapBytes
     + rhInsertResizeHeapBytes st.objects
-    + (match req with
-       | .vspaceRoot _ => rhInsertResizeHeapBytes st.asidTable
-       | _ => 0)
 
 /-- **Can the kernel heap hold what the carve makes?**  The request's bytes
 (`CarveRequest.heapBytes`) against the heap's free bytes the syscall entry
@@ -1128,12 +1061,12 @@ def CarveRequest.heapAdmitted (st : SystemState) (req : CarveRequest) : Bool :=
 
 /-- WS-ZA ZA5.4: **every refusal of `untypedRetypeObject`**, read from the state
 it is handed: the kernel heap's capacity for what the carve makes
-(`CarveRequest.heapAdmitted`, first, as the carve asks it first), the request's
-own precondition, the untyped capability in `src` naming an untyped, the
+(`CarveRequest.heapAdmitted`, first, as the carve asks it first), the untyped
+capability in `src` naming an untyped, the
 destination slot, and the carve's checks. -/
 @[inline] def untypedRetypeAdmittedAt (st : SystemState) (src dst : CSpaceAddr)
     (childId : SeLe4n.ObjId) (req : CarveRequest) : Bool :=
-  req.heapAdmitted st && req.admissible st &&
+  req.heapAdmitted st &&
   match SystemState.lookupSlotCap st src with
   | some utCap =>
     match utCap.target with
@@ -1184,16 +1117,14 @@ theorem untypedRetypeDstRefusal_eq (dst : CSpaceAddr) (st : SystemState) :
 
 /-- **The refusal `untypedRetypeObject` answers**, read from the checks'
 results in the specification's order, without building the request or
-running the carve: the heap's (`heapOk`), the request's (`admissibleOk`), the
-issuing slot's, the destination's, then the untyped stage's.  Every result
+running the carve: the heap's (`heapOk`), the issuing slot's, the destination's, then the untyped stage's.  Every result
 is a word or a shared constant.  An admitted carve has no refusal, and reads
 `illegalState` here (`untypedRetypeObject_refused` holds only for a refused
 one). -/
 @[inline] def untypedRetypeRefusalWith (st : SystemState) (src dst : CSpaceAddr)
-    (childId : SeLe4n.ObjId) (heapOk admissibleOk : Bool) (ty : KernelObjectType)
+    (childId : SeLe4n.ObjId) (heapOk : Bool) (ty : KernelObjectType)
     (size : Nat) : KernelError :=
   if !heapOk then .untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64 else
-  if !admissibleOk then .illegalState else
   match SystemState.lookupSlotCap st src with
   | none =>
     match st.getCNode? src.cnode with
@@ -1266,7 +1197,7 @@ def untypedRetypeObject (src : CSpaceAddr) (childId : SeLe4n.ObjId)
       .ok ((), untypedRetypePerformAt src dst childId req st)
     else
       .error (untypedRetypeRefusalWith st src dst childId (req.heapAdmitted st)
-        (req.admissible st) req.objectType req.size)
+        req.objectType req.size)
 
 /-- WS-ZA ZA5.4: **an admitted carve is its writes.** -/
 theorem untypedRetypeObject_of_admitted {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
@@ -1284,7 +1215,7 @@ theorem untypedRetypeObject_refused {src dst : CSpaceAddr} {childId : SeLe4n.Obj
     (hA : untypedRetypeAdmittedAt st src dst childId req = false) :
     untypedRetypeObject src childId dst req st =
       .error (untypedRetypeRefusalWith st src dst childId (req.heapAdmitted st)
-        (req.admissible st) req.objectType req.size) := by
+        req.objectType req.size) := by
   unfold untypedRetypeObject; rw [if_neg (by rw [hA]; decide)]
 
 /-- **A carve through a capability that names no untyped is refused with
@@ -1294,13 +1225,13 @@ transition, restated over the carve. -/
 theorem untypedRetypeObject_refused_typeMismatch {src dst : CSpaceAddr}
     {childId untypedId : SeLe4n.ObjId} {req : CarveRequest} {st : SystemState}
     {cap : Capability}
-    (hHeap : req.heapAdmitted st = true) (hAdm : req.admissible st = true)
+    (hHeap : req.heapAdmitted st = true)
     (hLk : SystemState.lookupSlotCap st src = some cap)
     (hTgt : cap.target = .object untypedId)
     (hNotUt : st.getUntyped? untypedId = none) :
     untypedRetypeObject src childId dst req st = .error .untypedTypeMismatch := by
-  rw [untypedRetypeObject_refused (by simp [untypedRetypeAdmittedAt, hHeap, hAdm, hLk, hTgt, hNotUt])]
-  simp [untypedRetypeRefusalWith, hHeap, hAdm, hLk, hTgt, hNotUt]
+  rw [untypedRetypeObject_refused (by simp [untypedRetypeAdmittedAt, hHeap, hLk, hTgt, hNotUt])]
+  simp [untypedRetypeRefusalWith, hHeap, hLk, hTgt, hNotUt]
 
 /-- **A carve whose size is below its kind's allocation size is refused with
 `untypedAllocSizeTooSmall`**, once every earlier check passes — the guarantee
@@ -1309,7 +1240,7 @@ restated over the carve. -/
 theorem untypedRetypeObject_refused_allocSizeTooSmall {src dst : CSpaceAddr}
     {childId untypedId : SeLe4n.ObjId} {req : CarveRequest} {st : SystemState}
     {cap : Capability} {ut : UntypedObject}
-    (hHeap : req.heapAdmitted st = true) (hAdm : req.admissible st = true)
+    (hHeap : req.heapAdmitted st = true)
     (hLk : SystemState.lookupSlotCap st src = some cap)
     (hTgt : cap.target = .object untypedId)
     (hUt : st.getUntyped? untypedId = some ut)
@@ -1319,8 +1250,8 @@ theorem untypedRetypeObject_refused_allocSizeTooSmall {src dst : CSpaceAddr}
     (hSmall : req.size < objectTypeAllocSize req.objectType) :
     untypedRetypeObject src childId dst req st = .error .untypedAllocSizeTooSmall := by
   rw [untypedRetypeObject_refused (by
-    simp [untypedRetypeAdmittedAt, untypedStageAdmitted, hHeap, hAdm, hLk, hTgt, hUt, hSmall])]
-  simp [untypedRetypeRefusalWith, hHeap, hAdm, hLk, hTgt, hUt, hDst, hDev, hExt, hSmall]
+    simp [untypedRetypeAdmittedAt, untypedStageAdmitted, hHeap, hLk, hTgt, hUt, hSmall])]
+  simp [untypedRetypeRefusalWith, hHeap, hLk, hTgt, hUt, hDst, hDev, hExt, hSmall]
 
 /-- **A carve the untyped's free region cannot hold is refused with
 `untypedRegionExhausted`**, carrying the bytes left past the authority's free
@@ -1330,7 +1261,7 @@ restated over the carve. -/
 theorem untypedRetypeObject_refused_regionExhausted {src dst : CSpaceAddr}
     {childId untypedId : SeLe4n.ObjId} {req : CarveRequest} {st : SystemState}
     {cap : Capability} {ut : UntypedObject}
-    (hHeap : req.heapAdmitted st = true) (hAdm : req.admissible st = true)
+    (hHeap : req.heapAdmitted st = true)
     (hLk : SystemState.lookupSlotCap st src = some cap)
     (hTgt : cap.target = .object untypedId)
     (hUt : st.getUntyped? untypedId = some ut)
@@ -1344,8 +1275,8 @@ theorem untypedRetypeObject_refused_regionExhausted {src dst : CSpaceAddr}
     untypedRetypeObject src childId dst req st =
       .error (.untypedRegionExhausted (ut.regionSize - retypeFreeIndex st src cap).toUInt64) := by
   rw [untypedRetypeObject_refused (by
-    simp [untypedRetypeAdmittedAt, untypedStageAdmitted, hHeap, hAdm, hLk, hTgt, hUt, hFull])]
-  simp [untypedRetypeRefusalWith, hHeap, hAdm, hLk, hTgt, hUt, hDst, hDev, hExt, hSize, hReset,
+    simp [untypedRetypeAdmittedAt, untypedStageAdmitted, hHeap, hLk, hTgt, hUt, hFull])]
+  simp [untypedRetypeRefusalWith, hHeap, hLk, hTgt, hUt, hDst, hDev, hExt, hSize, hReset,
     hFull]
 
 theorem objectTypeAllocSize_pos (ty : KernelObjectType) : 0 < objectTypeAllocSize ty := by
@@ -1534,21 +1465,6 @@ theorem untypedRetypeObject_ok_decompose
   exact ⟨utCap, untypedId, ut, st1, _, hLk, hTgt, hUt, hRt,
     cspaceInsertSlot_of_admitted hD' _, rfl⟩
 
-/-- **WS-BP BP7.1 slice 4b: a successful carve met its request's own
-precondition** — for a VSpace root, its ASID was non-zero, in range and free. -/
-theorem untypedRetypeObject_ok_admissible
-    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
-    (st st' : SystemState)
-    (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
-    req.admissible st = true := by
-  unfold untypedRetypeObject at hStep
-  split at hStep
-  · next hA =>
-    unfold untypedRetypeAdmittedAt at hA
-    simp only [Bool.and_eq_true] at hA
-    exact hA.1.2
-  · cases hStep
-
 /-- **A successful carve fit the kernel heap**: the request's bytes were within
 the heap's free bytes the entry read (`CarveRequest.heapAdmitted`). -/
 theorem untypedRetypeObject_ok_heapAdmitted
@@ -1561,7 +1477,7 @@ theorem untypedRetypeObject_ok_heapAdmitted
   · next hA =>
     unfold untypedRetypeAdmittedAt at hA
     simp only [Bool.and_eq_true] at hA
-    exact hA.1.1
+    exact hA.1
   · cases hStep
 
 /-- **A carve the kernel heap cannot hold is refused first**, with
@@ -1589,16 +1505,6 @@ theorem untypedRetypeObject_heapRefused_stateUnchanged
       .error (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64, st) := by
   unfold RefusalCarrying.ofKernel
   rw [untypedRetypeObject_heapRefused src dst childId req st hHeap]
-
-/-- **WS-BP BP7.1 slice 4b: `freshAsid?` answers an ASID a VSpace-root carve
-admits** — non-zero, below the machine's bound, and free in the ASID table. -/
-theorem freshAsid?_admissible (st : SystemState) (asid : SeLe4n.ASID)
-    (h : freshAsid? st = some asid) :
-    (CarveRequest.vspaceRoot asid).admissible st = true := by
-  have ⟨h1, h2, h3⟩ := freshAsidFrom_spec st _ 1 asid h
-  simp only [CarveRequest.admissible, Bool.and_eq_true, bne_iff_ne, ne_eq,
-    decide_eq_true_eq]
-  exact ⟨⟨by omega, h2⟩, h3⟩
 
 /-- **WS-BP BP7.1: the carved frame's page is inside its untyped, on a page
 boundary, and of its untyped's memory kind.**  The whole of what "memory is
@@ -1648,12 +1554,11 @@ device untyped cannot back a root (`KernelObjectType.deviceBackable`). -/
 theorem untypedNextVSpaceRoot_of_retype_ok
     (st st' : SystemState) (authority : CSpaceAddr)
     (untypedId childId : SeLe4n.ObjId) (ut : UntypedObject) (cap : Capability)
-    (asid : SeLe4n.ASID)
     (hObj : st.objects[untypedId]? = some (.untyped ut))
     (hLk : cspaceLookupSlot authority st = .ok (cap, st))
     (hStep : UntypedStage authority untypedId childId
-      (.vspaceRoot (untypedNextVSpaceRoot ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap)) asid)) SeLe4n.pageBytes st st') :
-    (untypedNextVSpaceRoot ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap)) asid).tableBase =
+      (.vspaceRoot (untypedNextVSpaceRoot ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap)))) SeLe4n.pageBytes st st') :
+    (untypedNextVSpaceRoot ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap))).tableBase =
       some (untypedNextFrame ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap))).base ∧
     ut.regionBase.toNat ≤ (untypedNextFrame ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap))).base.toNat ∧
     (untypedNextFrame ut (alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st authority cap))).base.toNat + SeLe4n.pageBytes ≤
@@ -1938,16 +1843,16 @@ the destination holds a read/write capability to it.  This is what the in-place
 retype could not say (`v0.36.9`): the root it built at ASID `0` took an entry
 another root held. -/
 theorem untypedRetypeObject_ok_vspaceRoot
-    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (asid : SeLe4n.ASID)
+    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId)
     (st st' : SystemState)
     (hObjInv : st.objects.invExt)
     (hIdFresh : carveIdFresh st src childId)
-    (hStep : untypedRetypeObject src childId dst (.vspaceRoot asid) st = .ok ((), st')) :
+    (hStep : untypedRetypeObject src childId dst .vspaceRoot st = .ok ((), st')) :
     ∃ (untypedId : SeLe4n.ObjId) (ut : UntypedObject) (idx : Nat),
       st.objects[untypedId]? = some (.untyped ut) ∧
-      st'.objects[childId]? = some (.vspaceRoot (untypedNextVSpaceRoot ut idx asid)) ∧
-      asid.toNat ≠ 0 ∧ asid.toNat < st.machine.maxASID ∧ st.asidTable[asid]? = none ∧
-      (untypedNextVSpaceRoot ut idx asid).tableBase = some (untypedNextFrame ut idx).base ∧
+      st'.objects[childId]? = some (.vspaceRoot (untypedNextVSpaceRoot ut idx)) ∧
+      (untypedNextVSpaceRoot ut idx).asid = SeLe4n.ASID.invalid ∧
+      (untypedNextVSpaceRoot ut idx).tableBase = some (untypedNextFrame ut idx).base ∧
       ut.regionBase.toNat ≤ (untypedNextFrame ut idx).base.toNat ∧
       (untypedNextFrame ut idx).base.toNat + SeLe4n.pageBytes ≤
         ut.regionBase.toNat + ut.regionSize ∧
@@ -1955,17 +1860,13 @@ theorem untypedRetypeObject_ok_vspaceRoot
       ut.isDevice = false ∧
       ∃ cn cn' : CNode, st'.objects[dst.cnode]? = some (.cnode cn') ∧
         cn'.withoutLinks = (cn.insert dst.slot (vspaceRootCapability childId)).withoutLinks := by
-  have hAdm := untypedRetypeObject_ok_admissible src dst childId _ st st' hStep
-  simp only [CarveRequest.admissible, Bool.and_eq_true, bne_iff_ne, ne_eq,
-    decide_eq_true_eq, Option.isNone_iff_eq_none] at hAdm
-  obtain ⟨⟨hNz, hLt⟩, hFree⟩ := hAdm
   obtain ⟨untypedId, ut, utCap, st1, hObj, hLk, hRt, hAt, -, hCn⟩ :=
-    untypedRetypeObject_ok_carved src dst childId (.vspaceRoot asid) st st' hObjInv hIdFresh hStep
+    untypedRetypeObject_ok_carved src dst childId .vspaceRoot st st' hObjInv hIdFresh hStep
   obtain ⟨hTb, hLo, hHi, hAl, hDev⟩ :=
-    untypedNextVSpaceRoot_of_retype_ok st st1 src untypedId childId ut utCap asid hObj hLk hRt
+    untypedNextVSpaceRoot_of_retype_ok st st1 src untypedId childId ut utCap hObj hLk hRt
   exact ⟨untypedId, ut, alignedCarveIndex .vspaceRoot SeLe4n.pageBytes ut (retypeFreeIndex st src utCap), hObj, hAt (by intro _ h; simp [CarveRequest.object] at h)
       (by intro _ h; simp [CarveRequest.object] at h),
-    hNz, hLt, hFree, hTb, hLo, hHi, hAl, hDev, hCn⟩
+    rfl, hTb, hLo, hHi, hAl, hDev, hCn⟩
 
 /-! ### WS-ZA ZA5.4 part 14: the kernel objects a carve makes
 

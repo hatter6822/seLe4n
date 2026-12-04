@@ -122,6 +122,7 @@ theorem perCoreTimerTickStep (st : SystemState) (coreId : UInt64) :
     have hClk : RecordsStage st (tickClockedState st ⟨coreId.toNat, hc⟩) :=
       of_frameK fun h => RecordsFrame.of_objects_eq h (tickClockedState_objects _ _)
         (by unfold tickClockedState; split <;> rfl) (by unfold tickClockedState; split <;> rfl)
+        (by unfold tickClockedState; split <;> rfl)
     exact (hClk.trans (timerTickOnCore _ _)).trans
       (of_frameK fun h => RecordsFrame.scheduleDomainOnCore h (scheduleDomainOnCore_eq_state _ _))
   · rw [perCoreTimerTickStep_invalid_core st coreId hc]

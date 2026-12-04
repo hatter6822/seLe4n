@@ -57,10 +57,12 @@ theorem retireFinalObject_kernelRecordsSound (ec : Concurrency.CoreId) (target r
     {s : SystemState} (h : s.kernelRecordsSound)
     (hRW : (retireFinalObject ec target recorder s).replyWaitersConsistent) :
     (retireFinalObject ec target recorder s).kernelRecordsSound :=
-  ⟨(retireFinalObject_preserves_teardownWellFormed ec target recorder s h.1).1, hRW,
+  have hT := retireFinalObject_preserves_teardownWellFormed ec target recorder s h.1
+  ⟨hT.1, hRW,
     (FaultsStayParked.of_tcb_back fun _ _ hT => retireFinalObject_tcb_back ec target recorder s
       (KernelRecords.objects_invExt h) hT).preserves h.2.2.1,
-    h.2.2.2.of_eq (by rw [(retireFinalObject_fields ec target recorder s).2.2])⟩
+    h.2.2.2.1.of_eq (by rw [(retireFinalObject_fields ec target recorder s).2.2]),
+    h.2.2.2.2.of_shrink h.1 hT.1 hT.2 (retireFinalObject_asidPools ec target recorder s)⟩
 
 /-- **A thread space slot's set carries the records**, the reachable state
 carrying the reply-waiter queues. -/

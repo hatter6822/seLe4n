@@ -3038,10 +3038,11 @@ one in pool 64, the configuration splits the table's slots by label
 ASID-control capability and pool 0's capability at their slots.  NEGATIVE,
 each relation broken with every token kept: the boot's pools moved to slot 1
 (the roots' ASIDs now lie in no pool the boot takes) and to slot 128 (past the
-table), each refused by `bootAsidsPooled`; the two labels' slot ranges swapped
-(each root's ASID now in the other label's slots), one range moved past the
-table, and the two ranges overlapped, each refused by `bootAsidSlotsLabelled`;
-and no pool configured, accepted with an empty table. -/
+table), and no pool configured (the roots' ASIDs in no pool at all, part 4:
+every bound ASID lies in a taken pool), each refused by `bootAsidsPooled`; the
+two labels' slot ranges swapped (each root's ASID now in the other label's
+slots), one range moved past the table, and the two ranges overlapped, each
+refused by `bootAsidSlotsLabelled`. -/
 def boot_takes_one_asid_pool_per_label : IO Unit := do
   let deployments : List (String × List SeLe4n.Kernel.Concurrency.CoreId × PlatformConfig ×
       Option (SeLe4n.ObjId × Nat × Nat)) :=
@@ -3102,9 +3103,8 @@ def boot_takes_one_asid_pool_per_label : IO Unit := do
       (slotsRefused [(0, upper), (upper, SeLe4n.asidPoolCount - upper + 1)])
     expect s!"SX53.2 NEGATIVE {name}: overlapping slot ranges are refused"
       (slotsRefused [(0, upper + 1), (upper, SeLe4n.asidPoolCount - upper)])
-    match bootFromPlatformCheckedStartedFor cores { config with bootAsidPools := [] } with
-    | .ok ist => expect s!"SX53.2 {name}: no pool configured boots with an empty table" (taken ist.state == [])
-    | .error e => throw <| IO.userError s!"{name}: no pool configured was refused: {e}"
+    expect s!"SX53.2 NEGATIVE {name}: address spaces with no pool configured are refused"
+      (refused [])
   IO.println "every deployment's boot takes one ASID pool per label: PASS"
 
 end SeLe4n.Testing.Ak9PlatformSuite

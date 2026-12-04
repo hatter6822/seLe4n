@@ -2027,9 +2027,6 @@ theorem Badge.ofNatMasked_toNat (b : Badge) (_h : b.valid) :
 theorem Badge.val_injective {a b : Badge} (h : a.val = b.val) : a = b := by
   cases a; cases b; simp only [Badge.val] at h; rw [UInt64.toNat_inj.mp h]
 
-/-- WS-H14d: ASID roundtrip — construct then project. -/
-theorem ASID.toNat_ofNat (n : Nat) : (ASID.ofNat n).toNat = n := rfl
-
 /-- WS-H14d: ASID roundtrip — project then reconstruct. -/
 theorem ASID.ofNat_toNat (asid : ASID) : ASID.ofNat asid.toNat = asid := rfl
 

@@ -52,6 +52,7 @@ theorem markKeyChangeFor (st : SystemState) (t : SeLe4n.ThreadId)
   of_objects_eq hInv (markKeyChangeFor_objects st t k) (markKeyChangeFor_extract_frame SystemState.asidTable st t k fun _ _ => rfl)
     (markKeyChangeFor_extract_frame (fun x : SystemState => x.machine.physicalAddressWidth) st t k
       fun _ _ => rfl)
+    (markKeyChangeFor_extract_frame SystemState.asidPools st t k fun _ _ => rfl)
 
 theorem markCandidacyGainFor (st : SystemState) (t : SeLe4n.ThreadId) (b : Bool)
     (hInv : st.objects.invExt) :
@@ -59,6 +60,7 @@ theorem markCandidacyGainFor (st : SystemState) (t : SeLe4n.ThreadId) (b : Bool)
   of_objects_eq hInv (markCandidacyGainFor_objects st t b) (markCandidacyGainFor_extract_frame SystemState.asidTable st t b fun _ _ => rfl)
     (markCandidacyGainFor_extract_frame (fun x : SystemState => x.machine.physicalAddressWidth) st t b
       fun _ _ => rfl)
+    (markCandidacyGainFor_extract_frame SystemState.asidPools st t b fun _ _ => rfl)
 
 /-! ### Priorities -/
 
@@ -164,6 +166,10 @@ theorem releasePlace (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId)
       have h := congrArg (fun x : SystemState => x.machine.physicalAddressWidth)
         (SystemState.releasePlace_releaseOnlyWrite st c s).1
       exact h)
+    (by
+      have h := congrArg SystemState.asidPools
+        (SystemState.releasePlace_releaseOnlyWrite st c s).1
+      exact h)
 
 theorem purgeReplenishment (st : SystemState) (s : SeLe4n.SchedContextId)
     (hInv : st.objects.invExt) : RecordsFrame st (SchedContextOps.purgeReplenishment st s) :=
@@ -172,6 +178,10 @@ theorem purgeReplenishment (st : SystemState) (s : SeLe4n.SchedContextId)
     (SchedContextOps.purgeReplenishment_objects_invExt st s hInv)
     (by
       have h := congrArg (fun x : SystemState => x.machine.physicalAddressWidth)
+        (SchedContextOps.purgeReplenishment_releaseOnlyWrite st s).1
+      exact h)
+    (by
+      have h := congrArg SystemState.asidPools
         (SchedContextOps.purgeReplenishment_releaseOnlyWrite st s).1
       exact h)
 
@@ -520,7 +530,9 @@ theorem updatePipBoostOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadI
       (PriorityInheritance.updatePipBoostOnCore_onlyObjectsSchedulerDiffer st c t)).trans P.asid.symm)
     (PriorityInheritance.updatePipBoostOnCore_preserves_objects_invExt st c t hInv)
     ((width_of_onlyObjectsScheduler
-      (PriorityInheritance.updatePipBoostOnCore_onlyObjectsSchedulerDiffer st c t)).trans P.width.symm))
+      (PriorityInheritance.updatePipBoostOnCore_onlyObjectsSchedulerDiffer st c t)).trans P.width.symm)
+    ((pools_of_onlyObjectsScheduler
+      (PriorityInheritance.updatePipBoostOnCore_onlyObjectsSchedulerDiffer st c t)).trans P.pools.symm))
 
 /-- The chain revert: one boost per link. -/
 theorem revertPriorityInheritance (st : SystemState) (t : SeLe4n.ThreadId) (fuel : Nat)

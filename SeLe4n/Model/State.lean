@@ -2717,12 +2717,6 @@ theorem asidTableBind_invExtK {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} (asid : S
   · exact h
   · exact RHTable.insert_preserves_invExtK _ _ _ h
 
-theorem asidTableBind_invExt {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} (asid : SeLe4n.ASID)
-    (id : SeLe4n.ObjId) (h : tbl.invExt) : (asidTableBind tbl asid id).invExt := by
-  unfold asidTableBind; split
-  · exact h
-  · exact RHTable.insert_preserves_invExt _ _ _ h
-
 theorem asidTableUnbind_invExtK {tbl : RHTable SeLe4n.ASID SeLe4n.ObjId} (asid : SeLe4n.ASID)
     (h : tbl.invExtK) : (asidTableUnbind tbl asid).invExtK := by
   unfold asidTableUnbind; split
@@ -3084,6 +3078,15 @@ the object store and its index. -/
 theorem storeObject_asidPools {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
     (hStore : storeObject id obj st = .ok ((), st')) : st'.asidPools = st.asidPools := by
   unfold storeObject at hStore; cases hStore; rfl
+
+/-- **A step's ASID pool table is its pre-state's**: definitionally, by a
+hypothesis, by a simp lemma, or through a step's own frame lemma, registered where
+the lemma lands (as for `free_ids_pools`).  No step writes the table until the make-pool lands. -/
+syntax "asid_pools_kept" : tactic
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| (simp; done))
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| exact SeLe4n.Model.storeObject_asidPools (by assumption))
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| assumption)
+macro_rules | `(tactic| asid_pools_kept) => `(tactic| rfl)
 
 /-- WS-UC UC2: **the index ghost after a store**: a stored ID leaves it, a new ID
 is consed onto it. -/
@@ -8397,6 +8400,10 @@ theorem updateTcb_asidTable (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB 
     (st.updateTcb tid f).asidTable = st.asidTable := by
   unfold updateTcb; split <;> rfl
 
+theorem updateTcb_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
+    (st.updateTcb tid f).asidPools = st.asidPools := by
+  unfold updateTcb; split <;> rfl
+
 /-- **WS-RR RR8.16** (`v0.35.200`): the typed read-modify-write never touches
 either derivation table — it is `rewriteObject` at one key, and a rewrite writes
 the object store and nothing else. -/
@@ -8612,6 +8619,11 @@ theorem updateSchedContext_objectIndexSet (st : SystemState) (scId : SeLe4n.Sche
 theorem updateSchedContext_asidTable (st : SystemState) (scId : SeLe4n.SchedContextId)
     (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) :
     (st.updateSchedContext scId f).asidTable = st.asidTable := by
+  unfold updateSchedContext; split <;> rfl
+
+theorem updateSchedContext_asidPools (st : SystemState) (scId : SeLe4n.SchedContextId)
+    (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) :
+    (st.updateSchedContext scId f).asidPools = st.asidPools := by
   unfold updateSchedContext; split <;> rfl
 
 theorem updateSchedContext_preserves_objects_invExt (st : SystemState)

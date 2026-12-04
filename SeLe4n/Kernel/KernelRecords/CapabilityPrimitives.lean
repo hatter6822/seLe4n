@@ -53,7 +53,7 @@ theorem erasure_links (o o' : KernelObject) (h : o.withoutLinks = o'.withoutLink
 /-- **Slot-link writes keep every record view.** -/
 theorem of_linkReach {st₀ st : SystemState} (hR : SystemState.linkReach st₀ st)
     (hInv : st₀.objects.invExt) : RecordsFrame st₀ st := by
-  refine ⟨fun k => ?_, by rw [hR.fields], hR.invExt hInv, by rw [hR.fields]⟩
+  refine ⟨fun k => ?_, by rw [hR.fields], hR.invExt hInv, by rw [hR.fields], by rw [hR.fields]⟩
   rcases hR.agree hInv k with e | ⟨_, _, ha, hb, _⟩ | ⟨t, t', ha, hb, hw⟩
   · rw [e]
   · rw [ha, hb]; rfl
@@ -100,7 +100,7 @@ theorem recordUnwrappedBadge (st : SystemState) (tcb : TCB) (i : Nat) (b : SeLe4
     RecordsFrame st (_root_.SeLe4n.Kernel.recordUnwrappedBadge st tcb i b) := by
   unfold _root_.SeLe4n.Kernel.recordUnwrappedBadge
   split
-  · exact ⟨fun _ => rfl, rfl, hInv, rfl⟩
+  · exact ⟨fun _ => rfl, rfl, hInv, rfl, rfl⟩
   · exact refl hInv
 
 theorem ipcUnwrapCaps {caps : Array TransferCap} {endpointId : Option SeLe4n.ObjId} {rtcb : TCB}

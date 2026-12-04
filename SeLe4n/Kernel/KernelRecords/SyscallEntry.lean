@@ -32,18 +32,18 @@ open SeLe4n.Kernel.Concurrency (CoreId)
 
 /-! ### The dispatch premises across register writes -/
 
-/-- A step that writes no object, keeps the scheduler, the derivation tree, the
-ASID table and the bookkeeping ghosts keeps the dispatch premises. -/
+/-- A step that writes no object, keeps the scheduler, the derivation tree and
+the bookkeeping ghosts keeps the dispatch premises. -/
 theorem RecordsArmPremises.of_objects_scheduler_eq {s s' : SystemState}
     (hO : s'.objects = s.objects) (hS : s'.scheduler = s.scheduler) (P : RecordsArmPremises s)
-    (hC : s'.cdt = s.cdt) (hA : s'.asidTable = s.asidTable)
+    (hC : s'.cdt = s.cdt)
     (hK : SystemState.ghostsKept s' s := by ghosts_kept) :
     RecordsArmPremises s' := by
   have hG : ∀ t, s'.getTcb? t = s.getTcb? t := fun t => by unfold SystemState.getTcb?; rw [hO]
   have F := finalisingDeleteBundle.of_objects_scheduler_eq hO hS P.deletes.2
   refine ⟨⟨ipcReachable_of_bundle F ((ReachLinkFrame.of_objects_eq hO hS).preserves
     P.deletes.1.reachQueueInvariant), F⟩, fun t tcb ht hI => ?_,
-    P.ready.of_tables_eq hO hC hA hK⟩
+    P.ready.of_tables_eq hO hC hK⟩
   rw [hG] at ht
   have Q := P.inactiveQuiescent t tcb ht hI
   exact ⟨fun x hx => Q.ready x (by rw [← hG]; exact hx),
@@ -144,7 +144,7 @@ theorem syscallEntryChecked_recordsStage {ctx : LabelingContext}
   exact (RecordsStage.of_frameK fun hI =>
     RecordsFrame.of_objects_eq (st' := st) hI rfl rfl).trans
     (dispatchSyscallChecked_recordsStage ctx decoded tid e _ st'
-      (RecordsArmPremises.of_objects_scheduler_eq (s := st) rfl rfl P rfl rfl) (hR e tid hCur) h)
+      (RecordsArmPremises.of_objects_scheduler_eq (s := st) rfl rfl P rfl) (hR e tid hCur) h)
 
 /-- The nothing-received outcome keeps the records: a placement deschedule where
 the pop handed a context back, then the priority-inheritance walk. -/
@@ -560,14 +560,20 @@ theorem syscallDispatchFromAbi_recordsStage {ctx : LabelingContext} {e : CoreId}
           (by
             unfold Platform.FFI.recordSyscallRefusal Architecture.recordErrorOverflow
             split <;> (try split) <;> (try split) <;> rfl)
-          (by rw [Platform.FFI.recordSyscallRefusal_machine_eq, Architecture.recordErrorOverflow_machine]))
+          (by rw [Platform.FFI.recordSyscallRefusal_machine_eq, Architecture.recordErrorOverflow_machine])
+          (by
+            unfold Platform.FFI.recordSyscallRefusal Architecture.recordErrorOverflow
+            split <;> (try split) <;> (try split) <;> rfl))
       · cases h
         exact (hW.trans hS).trans (RecordsStage.of_frameK fun hI => RecordsFrame.of_objects_eq hI
           (Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _)
           (by
             unfold Platform.FFI.recordSyscallRefusal
             split <;> (try split) <;> rfl)
-          (by rw [Platform.FFI.recordSyscallRefusal_machine_eq]))
+          (by rw [Platform.FFI.recordSyscallRefusal_machine_eq])
+          (by
+            unfold Platform.FFI.recordSyscallRefusal
+            split <;> (try split) <;> rfl))
   · rename_i hE
     cases h
     exact hW.trans (syscallEntryChecked_recordsStage P1 hR1 hE)

@@ -2776,7 +2776,7 @@ theorem retireCarvedObject_preserves_teardownWellFormed (st : SystemState) (x : 
         exact ⟨r, by rw [hNe o hox]; exact hr, hra⟩
     · have hox : o ≠ x := by intro e; subst e; rw [hXn] at h; cases h
       have hr := hBack o r h
-      have hAs : r.asid ≠ r0.asid := c6 o x r r0 hr hX hox
+      have hAs : r.asid ≠ r0.asid := c6 o x r r0 hr hX hv hox
       have hNeK : ¬(r0.asid == r.asid) = true := by
         intro h; exact hAs (eq_of_beq h).symm
       rw [hA, show (st.asidTable.erase r0.asid)[r.asid]? = (st.asidTable.erase r0.asid).get? r.asid

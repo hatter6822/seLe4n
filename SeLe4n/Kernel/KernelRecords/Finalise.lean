@@ -30,7 +30,7 @@ namespace RecordsStep
 /-- **A finalisation write keeping every thread's fault fields.** -/
 theorem of_finaliseFrame {st st' : SystemState} (F : FinaliseFrame st st')
     (hK : tcbProjKept faultFields st' st) : RecordsStep st st' :=
-  of_finaliseKept F.any hK (by rw [F.rest])
+  of_finaliseKept F.any hK (by rw [F.rest]) (by rw [F.rest])
 
 end RecordsStep
 
@@ -46,7 +46,7 @@ theorem modifyObject (st : SystemState) (k : SeLe4n.ObjId) {f : KernelObject →
     (hInv : st.objects.invExt) (hV : ∀ o, recordCoreViewOf (some (f o)) = recordCoreViewOf (some o))
     (hN : ∀ o, recordNtfnViewOf (some (f o)) = recordNtfnViewOf (some o)) :
     RecordsEndpointFrame st (st.modifyObject k f) := by
-  refine ⟨⟨fun x => ?_, rfl, modifyObject_preserves_objects_invExt hInv, rfl⟩, fun x => ?_⟩ <;>
+  refine ⟨⟨fun x => ?_, rfl, modifyObject_preserves_objects_invExt hInv, rfl, rfl⟩, fun x => ?_⟩ <;>
   rw [modifyObject_objects_getElem hInv] <;> split
   · rename_i h; subst h
     cases st.objects[k]? with
@@ -202,7 +202,8 @@ theorem storeEndpointBlockedCancelled (s : SystemState) (e : SeLe4n.ObjId) (q : 
     (t : SeLe4n.ThreadId) (ep : Endpoint) (tcb : TCB) (hInv : s.objects.invExt) :
     RecordsStep s (SeLe4n.Kernel.storeEndpointBlockedCancelled s e q t ep tcb) := by
   have F := FinaliseFrame.storeEndpointBlockedCancelled s e q t ep tcb hInv
-  refine ⟨rootViews_of_roots_iff F.any.write.roots_iff, F.asidTable, F.invExt, ?_, by rw [F.rest]⟩
+  refine ⟨rootViews_of_roots_iff F.any.write.roots_iff, F.asidTable, F.invExt, ?_, by rw [F.rest],
+    by rw [F.rest]⟩
   obtain ⟨X, i, k, hEq⟩ := tcbProjKept.storeEndpointBlockedCancelled_split (g := faultFields)
     s e q t ep tcb hInv (fun _ _ => rfl) (fun _ _ => rfl)
   rw [hEq] at F ⊢

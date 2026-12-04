@@ -64,6 +64,10 @@ theorem releaseRemoveThread (st : SystemState) (t : SeLe4n.ThreadId) (hInv : st.
       have h := congrArg (fun x : SystemState => x.machine.physicalAddressWidth)
         (Lifecycle.Suspend.releaseRemoveThread_releaseOnlyWrite st t).1
       exact h)
+    (by
+      have h := congrArg SystemState.asidPools
+        (Lifecycle.Suspend.releaseRemoveThread_releaseOnlyWrite st t).1
+      exact h)
 
 theorem resumeContext (st : SystemState) (t : SeLe4n.ThreadId) (home : CoreId)
     (hInv : st.objects.invExt) : RecordsFrame st (Lifecycle.Suspend.resumeContext st t home) := by

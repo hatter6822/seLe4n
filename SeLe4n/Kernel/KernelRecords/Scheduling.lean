@@ -39,13 +39,17 @@ theorem width_of_onlyObjectsScheduler {st st' : SystemState}
     st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
   rw [h]
 
+theorem pools_of_onlyObjectsScheduler {st st' : SystemState}
+    (h : SystemState.onlyObjectsSchedulerDiffer st' st) : st'.asidPools = st.asidPools := by
+  rw [h]
+
 /-- A step that writes run-queue links (and the scheduler) and keeps the reply
 views. -/
 theorem of_runLinkStep {st st' : SystemState} (h : st'.objectsAgreeOffRunLinks st)
     (hR : st'.replyViews = st.replyViews) (hD : SystemState.onlyObjectsSchedulerDiffer st' st)
     (hInv : st'.objects.invExt) : RecordsFrame st st' :=
   of_agreeOffRunLinks h hR (asid_of_onlyObjectsScheduler hD) hInv
-    (width_of_onlyObjectsScheduler hD)
+    (width_of_onlyObjectsScheduler hD) (pools_of_onlyObjectsScheduler hD)
 
 theorem runEnqueueOnCore (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) (hInv : st.objects.invExt) :

@@ -719,7 +719,10 @@ private def carveScenario : SystemState :=
   -- capability 0, the source root of every copy (`decodeCopyAt`).
   let st := SeLe4n.Testing.withSenderCapAddrs st carveOwner #[SeLe4n.CPtr.ofNat slotOwnCnGrant]
   let m1 := SeLe4n.writeMem st.machine (SeLe4n.PAddr.ofNat carveUtBase) 0xAB
-  { st with machine := SeLe4n.writeMem m1 (SeLe4n.PAddr.ofNat carveDevBase) 0xCD }
+  -- WS-SX SX53.2 part 4: pool slot 0 (the boot root's ASID 6) is taken, so a
+  -- carved root, which holds no ASID, is given one by `.assign`.
+  { st with machine := SeLe4n.writeMem m1 (SeLe4n.PAddr.ofNat carveDevBase) 0xCD,
+            asidPools := Vector.ofFn fun k => k.val == 0 }
 
 /-- An invocation, and for a carve the id its untyped's range is seeded to
 draw next (`withNextObjId`): the fixture names each child's id. -/
@@ -1007,6 +1010,9 @@ private inductive OwnerStep where
   by the address space's own unmap transition, leaving every capability's
   record as it was — a record made stale without its capability. -/
   | staleEntry (vaddr : Nat)
+  /-- WS-SX SX53.2 part 4: the carved root `root` given pool 0's first free
+  ASID (`Architecture.asidPoolAssign`; the dispatched assign is §5q's). -/
+  | assign (root : Nat)
 
 instance : Coe SeededCall OwnerStep := ⟨OwnerStep.call⟩
 instance : Coe SyscallDecodeResult OwnerStep := ⟨fun d => OwnerStep.call d⟩
@@ -1021,6 +1027,10 @@ private def runAll (st : SystemState) :
   | [] => .ok st
   | .setSpace t cn vr :: ds =>
     match setSpaceAs t cn vr 0 st with
+    | .error e => .error e
+    | .ok ((), st') => runAll st' ds
+  | .assign root :: ds =>
+    match Architecture.asidPoolAssign 0 (SeLe4n.ObjId.ofNat root) st with
     | .error e => .error e
     | .ok ((), st') => runAll st' ds
   | .staleEntry va :: ds =>
@@ -1380,8 +1390,14 @@ private def runCarvedRootChecks : IO Unit := do
        decodeCarve slotUtRetype vspaceRootTag 981 13,
        decodeCarve slotUtRetype frameTag 982 14] with
   | .error e => assertBool s!"carving two roots and a frame succeeds (got {repr e})" false
-  | .ok st1 => do
-    assertBool "the first root is registered under the least free ASID (1), not 0"
+  | .ok st0 => do
+    assertBool "a carved root holds no ASID and the table binds nothing for it"
+      ((rootAt st0 980).map (·.asid) == some SeLe4n.ASID.invalid &&
+       (rootAt st0 981).map (·.asid) == some SeLe4n.ASID.invalid &&
+       st0.asidTable[one]? == none)
+    let .ok st1 := runAll st0 [.assign 980, .assign 981]
+      | assertBool "assigning both carved roots succeeds" false
+    assertBool "the first root assigned takes pool 0's least free ASID (1), not 0"
       ((rootAt st1 980).map (·.asid) == some one && st1.asidTable[one]? == some (SeLe4n.ObjId.ofNat 980))
     assertBool "the second root takes the next free ASID (2)"
       ((rootAt st1 981).map (·.asid) == some (SeLe4n.ASID.ofNat 2))
@@ -1411,10 +1427,9 @@ private def runCarvedRootChecks : IO Unit := do
          (Architecture.shootdownPostedOps st1 stLive).contains (Architecture.encodeAsidInvalidation one))
       -- Nothing carved survives, so the next carve through the childless
       -- capability resets it (seL4 resets inside Retype).
-      match dispatchSyscallAsCurrent (decodeCarve slotUtRetype vspaceRootTag 980 12)
-          carveOwner Concurrency.bootCoreId stLive with
-      | .error e => assertBool s!"a root carve after the revocation succeeds (got {repr e})" false
-      | .ok ((), stAgain) =>
+      match runAll stLive [decodeCarve slotUtRetype vspaceRootTag 980 12, .assign 980] with
+      | .error e => assertBool s!"a root carve and assign after the revocation succeeds (got {repr e})" false
+      | .ok stAgain =>
         assertBool "the next root reuses the released ASID and the region's first page"
           ((rootAt stAgain 980).map (fun r => (r.asid, r.tableBase))
             == some (one, some (SeLe4n.PAddr.ofNat carveUtBase)) &&
@@ -1699,9 +1714,9 @@ private def runSetSpaceChecks : IO Unit := do
   let isErr (e : KernelError) (r : Except KernelError (Unit × SystemState)) : Bool :=
     match r with | .error e' => e' == e | .ok _ => false
   let root := SeLe4n.ObjId.ofNat 980
-  match dispatchSyscallAsCurrent (decodeCarve slotUtRetype vspaceRootTag 980 12) carveOwner Concurrency.bootCoreId st with
-  | .error e => assertBool s!"carving a root succeeds (got {repr e})" false
-  | .ok ((), st1) => do
+  match runAll st [decodeCarve slotUtRetype vspaceRootTag 980 12, .assign 980] with
+  | .error e => assertBool s!"carving and assigning a root succeeds (got {repr e})" false
+  | .ok st1 => do
     -- The refusals, each on the state the success runs on.
     -- seL4's `decodeSetSpace` asks no right of either root (its CNode and
     -- VSpace capabilities carry none): a read-only CSpace root and a VSpace
@@ -1903,7 +1918,7 @@ private def runPageTableChecks : IO Unit := do
     (isErr .untypedDeviceRestriction (dispatchSyscallAsCurrent
       (decodeCarve slotDevUt pageTableTag 983 15) carveOwner Concurrency.bootCoreId st))
   match runAll st
-      [decodeCarve slotUtRetype vspaceRootTag 980 12,
+      [decodeCarve slotUtRetype vspaceRootTag 980 12, .assign 980,
        decodeCarve slotUtRetype frameTag 982 14,
        decodeCarve slotUtRetype pageTableTag 983 15,
        decodeCarve slotUtRetype pageTableTag 984 16,
@@ -2089,7 +2104,7 @@ private def runPageTableChecks : IO Unit := do
                 -- revocation: the root goes with its last capability, the table
                 -- outlives it, and the child resets.
                 match (runAll st5r
-                    [decodeCarve 19 vspaceRootTag 993 21,
+                    [decodeCarve 19 vspaceRootTag 993 21, .assign 993,
                      decodeCarve slotUtRetype pageTableTag 994 22]).bind
                     (tableMapSt 22 21 va) with
                 | .error e => assertBool s!"carving a root from the child and installing a parent table in it succeeds (got {repr e})" false
@@ -2238,6 +2253,41 @@ private def runAsidPoolAssignChecks : IO Unit := do
   assertBool "NEGATIVE: seL4's own refusals answer first under the split labels"
     (isErr (.invalidCapability 1) (assignUnder split (decodeAssign 0) 2 st))
 
+/-- **WS-SX SX53.2 part 4: an unassigned root is read as seL4 reads it.**  The
+page map's root operand refused `invalidCapability 1` (`isValidNativeRoot`),
+`TCB_SetSpace`'s VSpace source refused (seL4's `IllegalOperation`), and a
+thread on it translating through the global VSpace (seL4's `setVMRoot`
+fallback); each CONTROL is the same root once assigned. -/
+private def runUnassignedRootChecks : IO Unit := do
+  IO.println "-- §5r an unassigned VSpace root is refused as a map or space root (WS-SX SX53.2 part 4)"
+  let st := assignScenario
+  let words : SeLe4n.Kernel.Architecture.SyscallArgDecode.PageMapArgs := { vaddr := 0x1000, rights := 3, attr := 0 }
+  let frameCap : Capability := { target := .object assignNamed, rights := AccessRightSet.ofList [.read, .write] }
+  let mapRefused (s : SystemState) : Bool :=
+    match resolvePageMapOperands assignCaller (SeLe4n.CPtr.ofNat 2) (SeLe4n.CPtr.ofNat 1)
+        frameCap words s with
+    | .error e => e == .invalidCapability 1
+    | .ok _ => false
+  let src : CSpaceAddr := ⟨assignCn, SeLe4n.Slot.ofNat 1⟩
+  let onRoot (s : SystemState) : SystemState :=
+    match s.getTcb? assignCaller with
+    | some t => s.updateTcb assignCaller fun _ =>
+        { t with spaceCells := SeLe4n.Model.TCB.spaceCellsOf assignCn assignRoot }
+    | none => s
+  assertBool "NEGATIVE: a page map naming an unassigned root is refused (invalidCapability 1)"
+    (mapRefused st)
+  assertBool "NEGATIVE: TCB_SetSpace refuses an unassigned root as the VSpace source"
+    (!vspaceRootSourceAdmitted st src)
+  assertBool "a thread on an unassigned root translates through the global VSpace"
+    (threadTranslationOperands (onRoot st) assignCaller == globalVSpaceOperands)
+  match assignAs (decodeAssign 0) 1 st with
+  | .error e => throw (IO.userError s!"  FAIL: the assign of an unnamed root was refused: {repr e}")
+  | .ok ((), st') =>
+    assertBool "CONTROL: the assigned root is no longer refused invalidCapability 1 as a map root"
+      (!mapRefused st')
+    assertBool "CONTROL: TCB_SetSpace admits the assigned root as the VSpace source"
+      (vspaceRootSourceAdmitted st' src)
+
 private def runPhysicalWriteChecks : IO Unit := do
   IO.println "-- §5l the physical writes a transition records (WS-BP BP7.2)"
   let st := tableScenario
@@ -2253,7 +2303,7 @@ private def runPhysicalWriteChecks : IO Unit := do
   assertBool "the scenario starts with nothing owed"
     (SeLe4n.Testing.pendingWrites st == [])
   match runAll st
-      [decodeCarve slotUtRetype vspaceRootTag 980 12,
+      [decodeCarve slotUtRetype vspaceRootTag 980 12, .assign 980,
        decodeCarve slotUtRetype frameTag 982 14,
        decodeCarve slotUtRetype pageTableTag 983 15,
        decodeCarve slotUtRetype pageTableTag 984 16,
@@ -2341,7 +2391,7 @@ private def runPhysicalWriteChecks : IO Unit := do
   -- copies the owner's capabilities into its slots.
   match runAll spaceScenario
       [decodeSetSpace slotWorkerTcb slotOwnCnGrant slotOwnVsp,
-       decodeCarve slotUtRetype vspaceRootTag 980 12] with
+       decodeCarve slotUtRetype vspaceRootTag 980 12, .assign 980] with
   | .error e => assertBool s!"placing the worker and carving a root in the §5j scenario succeeds (got {repr e})" false
   | .ok sp1 => do
     assertBool "a thread in the fixture's mappable root installs that root's page and ASID"
@@ -2397,8 +2447,8 @@ private def runFinalDeleteRetireChecks : IO Unit := do
             | .error _ => false)
   -- A carved address space: its last capability's delete retires it and
   -- releases its ASID.
-  match runAll carveScenario [decodeCarve slotUtRetype vspaceRootTag 980 12] with
-  | .error e => assertBool s!"the root carve succeeds (got {repr e})" false
+  match runAll carveScenario [decodeCarve slotUtRetype vspaceRootTag 980 12, .assign 980] with
+  | .error e => assertBool s!"the root carve and assign succeed (got {repr e})" false
   | .ok st => do
     let one := SeLe4n.ASID.ofNat 1
     assertBool "setup: the root holds ASID 1"
@@ -2562,7 +2612,7 @@ private def runPassiveRetireChecks : IO Unit := do
   -- The space-slot replace destroys what the slot held: a VSpace root whose
   -- last capability is the worker's slot is retired with it.
   match runAll spaceScenario
-      [decodeCarve slotUtRetype vspaceRootTag 980 12,
+      [decodeCarve slotUtRetype vspaceRootTag 980 12, .assign 980,
        decodeSetSpace slotWorkerTcb slotOwnCnGrant 12,
        decodeDelete 12] with
   | .error e => assertBool s!"carving a root, moving the worker into it and deleting the source succeeds (got {repr e})" false
@@ -2579,7 +2629,7 @@ private def runPassiveRetireChecks : IO Unit := do
         (rootsOf st1 spaceWorker == some (carveCn, carveVsp))
   -- A replace that is not the last capability's destroy retires nothing.
   match runAll spaceScenario
-      [decodeCarve slotUtRetype vspaceRootTag 980 12,
+      [decodeCarve slotUtRetype vspaceRootTag 980 12, .assign 980,
        decodeSetSpace slotWorkerTcb slotOwnCnGrant 12,
        decodeSetSpace slotWorkerTcb slotOwnCnGrant slotOwnVsp] with
   | .error e => assertBool s!"setting and replacing the worker's root succeeds (got {repr e})" false
@@ -3552,6 +3602,7 @@ def runVSpaceCapabilityBindingChecks : IO Unit := do
   runSetSpaceChecks
   runPageTableChecks
   runAsidPoolAssignChecks
+  runUnassignedRootChecks
   runPhysicalWriteChecks
   runFrameFinaliseChecks
   runFinalDeleteRetireChecks

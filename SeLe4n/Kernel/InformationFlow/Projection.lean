@@ -1465,15 +1465,6 @@ macro "free_ids_close" : tactic => `(tactic| first
   | (apply projectFreeIds_low; assumption; all_goals free_ids_pools)
   | exact projectFreeIds_eq_of_idPools_eq _ _ (by free_ids_pools))
 
-/-- **A step's ASID pool table is its pre-state's**: definitionally, by a
-hypothesis, by a simp lemma, or through a step's own frame lemma, registered as
-for `free_ids_pools`.  No step writes the table until the make-pool lands. -/
-syntax "asid_pools_kept" : tactic
-macro_rules | `(tactic| asid_pools_kept) => `(tactic| (simp; done))
-macro_rules | `(tactic| asid_pools_kept) => `(tactic| exact storeObject_asidPools (by assumption))
-macro_rules | `(tactic| asid_pools_kept) => `(tactic| assumption)
-macro_rules | `(tactic| asid_pools_kept) => `(tactic| rfl)
-
 /-- WS-SX SX53.2 part 2: **close the ASID-pool goal of a projection proof whose
 step keeps the table**: over one run, or over two low-equivalent runs. -/
 macro "asid_pools_close" : tactic => `(tactic| first

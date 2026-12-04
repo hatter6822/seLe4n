@@ -253,7 +253,8 @@ def serviceRegistrySlot : Nat := 36
 /-- **WS-SX SX53.2 part 3**: the root CNode slot of the root task's capability
     to ASID pool 0 (seL4's `seL4_CapInitThreadASIDPool`), a retype window's
     slot past the empty slots the refusal and walk scenarios name (48 to 52).
-    The exerciser invokes it and deletes it before the windows run, so the
+    The exerciser invokes it, assigns the lifecycle scenario's carved VSpace
+    roots through it (part 4), and deletes it before the windows run, so the
     windows find the slot empty.  `rust/sele4n-hal/src/smp_exercisers.rs`
     names it `ASID_POOL_SLOT`. -/
 def asidPoolSlot : Nat := 53

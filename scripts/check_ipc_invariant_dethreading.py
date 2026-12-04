@@ -283,9 +283,12 @@ MACHINERY_PINS = {
     # `cspaceInsertSlot_idPools`. WS-SX SX53.2 part 2: the `asid_pools_kept` /
     # `asid_pools_close` tactics for the ASID pool table's component, with
     # their `cspaceInsertSlot_asidPools` rule, and `pools_close` over both.
-    # Tactic macros mint no declaration.
-    ("SeLe4n/Kernel/InformationFlow/Projection.lean", "syntax"): 2,
-    ("SeLe4n/Kernel/InformationFlow/Projection.lean", "macro_rules"): 8,
+    # Tactic macros mint no declaration.  WS-SX SX53.2 part 4: the
+    # `asid_pools_kept` syntax and its four rules moved to `Model/State.lean`
+    # (pinned below), beside `storeObject_asidPools`, so the records frames'
+    # `pools` fields can default to it.
+    ("SeLe4n/Kernel/InformationFlow/Projection.lean", "syntax"): 1,
+    ("SeLe4n/Kernel/InformationFlow/Projection.lean", "macro_rules"): 4,
     ("SeLe4n/Kernel/InformationFlow/Projection.lean", "macro"): 3,
     ("SeLe4n/Kernel/InformationFlow/Invariant/Helpers.lean", "macro_rules"): 2,
     # WS-ZA ZA5.11: the `taint_words_kept` tactic, which discharges "this
@@ -303,6 +306,11 @@ MACHINERY_PINS = {
     # `capacity_kept` tactic it calls, which discharges "this step shrinks no
     # table"; a tactic macro mints no declaration.
     ("SeLe4n/Model/State.lean", "macro"): 2,
+    # WS-SX SX53.2 part 4: the `asid_pools_kept` tactic (one `syntax`, four
+    # `macro_rules` alternatives), which discharges "this step keeps the ASID
+    # pool table"; a tactic macro mints no declaration.
+    ("SeLe4n/Model/State.lean", "syntax"): 1,
+    ("SeLe4n/Model/State.lean", "macro_rules"): 4,
     # WS-ZA ZA4.5: the `run_queue_stage` tactic and its step rules -- each
     # `macro_rules` adds one tactic-category alternative (a step's stage) and
     # `macro` declares the driver tactics; none mints a declaration.

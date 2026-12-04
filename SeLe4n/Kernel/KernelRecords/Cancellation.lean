@@ -74,15 +74,17 @@ theorem of_kept {st st' : SystemState}
     (hA : st'.asidTable = st.asidTable) (hI : st'.objects.invExt)
     (hK : tcbProjKept faultFields st' st)
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
-      first | rfl | assumption) : RecordsStep st st' :=
-  ⟨rootViews_of_roots_iff hR, hA, hI, FaultsStayParked.of_kept hK, hW⟩
+      first | rfl | assumption)
+    (hP : st'.asidPools = st.asidPools := by asid_pools_kept) : RecordsStep st st' :=
+  ⟨rootViews_of_roots_iff hR, hA, hI, FaultsStayParked.of_kept hK, hW, hP⟩
 
 /-- **A finalisation-shaped write keeping every thread's fault fields.** -/
 theorem of_finaliseKept {st st' : SystemState} (F : FinaliseFrameAny st st')
     (hK : tcbProjKept faultFields st' st)
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
-      first | rfl | assumption) : RecordsStep st st' :=
-  of_kept F.write.roots_iff F.asidTable F.invExt hK hW
+      first | rfl | assumption)
+    (hP : st'.asidPools = st.asidPools := by asid_pools_kept) : RecordsStep st st' :=
+  of_kept F.write.roots_iff F.asidTable F.invExt hK hW hP
 
 /-- **The restore** retires the restored thread's fault record. -/
 theorem restoreToReadyStaging (st : SystemState) (t : SeLe4n.ThreadId)
@@ -172,6 +174,39 @@ theorem returnDonationToCancelledCaller_width (st : SystemState) (c : SeLe4n.Thr
     (fun _ _ _ _ _ hPop => (RecordsFrame.returnDonatedSchedContext hInv hPop).width)
     (fun _ _ _ _ _ hK => (RecordsFrame.keepDonatedSchedContext hInv hK).width)
 
+theorem removeFromBlockingEndpoint_asidPools (st : SystemState) (t : SeLe4n.ThreadId)
+    (e : SeLe4n.ObjId) : (removeFromBlockingEndpoint st t e).asidPools = st.asidPools := by
+  have hS : (spliceOutMidQueueNode st t).asidPools = st.asidPools := by
+    unfold spliceOutMidQueueNode; split <;> rfl
+  rcases removeFromBlockingEndpoint_cases st t e with hc | ⟨ep, hA, hE, hc⟩ <;> rw [hc]
+  · exact hS
+  · exact hS
+
+/-- The finalisation writes a cancellation reuses keep the ASID pool table. -/
+theorem cutThreadReplyFrameOut_asidPools (st : SystemState) (t : TCB) (hInv : st.objects.invExt) :
+    (SeLe4n.Kernel.cutThreadReplyFrameOut st t).asidPools = st.asidPools := by
+  unfold SeLe4n.Kernel.cutThreadReplyFrameOut
+  cases t.replyObject with
+  | none => rfl
+  | some rid => exact (RecordsFrame.cutReplyFrameOutOrSelf st rid hInv).pools
+
+theorem consumeReplyLink_asidPools (st : SystemState) (c : SeLe4n.ThreadId) (t : TCB)
+    (hInv : st.objects.invExt) :
+    (Lifecycle.Suspend.consumeReplyLink st c t).asidPools = st.asidPools := by
+  unfold Lifecycle.Suspend.consumeReplyLink
+  split
+  · rfl
+  · rename_i rid _
+    exact (RecordsFrame.consumeCallerReply hInv (SystemState.consumeCallerReply_eq_link st c rid)).pools
+
+theorem returnDonationToCancelledCaller_asidPools (st : SystemState) (c : SeLe4n.ThreadId) (t : TCB)
+    (hInv : st.objects.invExt) :
+    (Lifecycle.Suspend.returnDonationToCancelledCaller st c t).asidPools = st.asidPools :=
+  Lifecycle.Suspend.returnDonationToCancelledCaller_elimPops
+    (P := fun s => s.asidPools = st.asidPools) rfl
+    (fun _ _ _ _ _ hPop => (RecordsFrame.returnDonatedSchedContext hInv hPop).pools)
+    (fun _ _ _ _ _ hK => (RecordsFrame.keepDonatedSchedContext hInv hK).pools)
+
 namespace RecordsStep
 
 /-- The targeted dequeue writes queue links and an endpoint. -/
@@ -186,6 +221,7 @@ theorem removeFromBlockingEndpoint (st : SystemState) (t : SeLe4n.ThreadId) (e :
     (removeFromBlockingEndpoint_preserves_objects_invExt st t e hInv)
     (tcbProjKept.removeFromBlockingEndpoint st t e hInv)
     (removeFromBlockingEndpoint_width st t e)
+    (removeFromBlockingEndpoint_asidPools st t e)
 
 /-- **The IPC teardown keeps the records**: every arm restores the cancelled
 thread with its fault record retired, and its other writes keep every thread's
@@ -204,14 +240,15 @@ theorem cancelIpcBlocking (st : SystemState) (t : SeLe4n.ThreadId) (tcb : TCB)
     have S0 := of_finaliseKept F0
       (tcbProjKept.returnDonationToCancelledCaller st t tcb hInv fun _ _ _ => rfl)
       (returnDonationToCancelledCaller_width st t tcb hInv)
+      (returnDonationToCancelledCaller_asidPools st t tcb hInv)
     have F1 := FinaliseFrameAny.cutThreadReplyFrameOut _ tcb S0.invExt
     have S1 := S0.trans (of_finaliseKept F1 (tcbProjKept.cutThreadReplyFrameOut _ tcb S0.invExt)
-      (cutThreadReplyFrameOut_width _ tcb S0.invExt))
+      (cutThreadReplyFrameOut_width _ tcb S0.invExt) (cutThreadReplyFrameOut_asidPools _ tcb S0.invExt))
     have S2 := S1.trans (restoreToReadyCancelled _ t S1.invExt)
     have F3 := FinaliseFrameAny.consumeReplyLink _ t tcb S2.invExt
     have S3 := S2.trans (of_finaliseKept F3
       (tcbProjKept.consumeReplyLink _ t tcb S2.invExt fun _ => rfl)
-      (consumeReplyLink_width _ t tcb S2.invExt))
+      (consumeReplyLink_width _ t tcb S2.invExt) (consumeReplyLink_asidPools _ t tcb S2.invExt))
     exact S3.trans (unlinkReplyWaiterOpt _ t _ S3.invExt)
   | blockedOnNotification n =>
     have F := FinaliseFrame.notificationCancel st t tcb n hInv hB
@@ -220,7 +257,7 @@ theorem cancelIpcBlocking (st : SystemState) (t : SeLe4n.ThreadId) (tcb : TCB)
       unfold Lifecycle.Suspend.cancelIpcBlocking; rw [hB]
     have hI1 := removeFromNotificationWaitQueue_preserves_objects_invExt st t hInv
     refine ⟨(rootViews_of_roots_iff F.any.write.roots_iff), F.asidTable, F.invExt, ?_,
-      by rw [F.rest]⟩
+      by rw [F.rest], by rw [F.rest]⟩
     rw [hEq]
     exact (FaultsStayParked.of_kept (tcbProjKept.removeFromNotificationWaitQueue st t hInv)).trans
       (restoreToReadyCancelled _ t hI1).faults

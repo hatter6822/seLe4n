@@ -3787,11 +3787,11 @@ a child untyped takes `sizeBits` in `[minUntypedSizeBits, maxUntypedSizeBits]`,
 a CNode its radix in `[minCNodeRadixBits, maxCNodeRadixBits]` and a scheduling
 context its size in `[minSchedContextSizeBits, maxUntypedSizeBits]`, the bounds
 seL4's `decodeUntypedInvocation` puts on `userObjSize`.  The arm supplies what
-the creating core decides: a VSpace root's ASID, the least free one
-(`freshAsid?`; `.resourceExhausted` when every ASID is taken), and a thread's
-domain and affinity, the core's current domain and the core itself, as seL4's
-`createObject` takes `ksCurDomain` and `getCurrentCPUIndex`.  Anything else is
-`.invalidArgument`. -/
+the creating core decides: a thread's domain and affinity, the core's current
+domain and the core itself, as seL4's `createObject` takes `ksCurDomain` and
+`getCurrentCPUIndex`.  A VSpace root is carved unassigned (WS-SX SX53.2 part
+4), as seL4 carves one; `ARM_ASIDPool_Assign` gives it an ASID.  Anything else
+is `.invalidArgument`. -/
 def carveRequestOf? (st : SystemState) (executingCore : Concurrency.CoreId)
     (newType : KernelObjectType) (sizeBits : Nat) : Except KernelError CarveRequest :=
   match newType with
@@ -3802,12 +3802,7 @@ def carveRequestOf? (st : SystemState) (executingCore : Concurrency.CoreId)
       if minUntypedSizeBits ≤ sizeBits ∧ sizeBits ≤ maxUntypedSizeBits then
         .ok (.untyped sizeBits)
       else .error (.invalidArgument 0)
-  | .vspaceRoot =>
-      if sizeBits = 0 then
-        match freshAsid? st with
-        | some asid => .ok (.vspaceRoot asid)
-        | none => .error .resourceExhausted
-      else .error (.invalidArgument 0)
+  | .vspaceRoot => if sizeBits = 0 then .ok .vspaceRoot else .error (.invalidArgument 0)
   | .tcb =>
       if sizeBits = 0 then
         .ok (.tcb (st.scheduler.activeDomainOnCore executingCore) executingCore)
@@ -3825,8 +3820,7 @@ def carveRequestOf? (st : SystemState) (executingCore : Concurrency.CoreId)
       else .error (.invalidArgument 0)
 
 /-- **WS-BP BP7.1**: the requests the decode accepts — each kind at the size
-bounds the decode states, a VSpace root under an ASID `freshAsid?` answered and
-(WS-ZA ZA5.4 part 14) a thread in the creating core's domain with that core as
+bounds the decode states, a VSpace root unassigned and (WS-ZA ZA5.4 part 14) a thread in the creating core's domain with that core as
 its affinity.  These are the only requests the arm ever hands the carve. -/
 theorem carveRequestOf?_ok (st : SystemState) (executingCore : Concurrency.CoreId)
     (newType : KernelObjectType) (sizeBits : Nat)
@@ -3834,8 +3828,7 @@ theorem carveRequestOf?_ok (st : SystemState) (executingCore : Concurrency.CoreI
     (newType = .frame ∧ sizeBits = 0 ∧ req = .frame) ∨
     (newType = .untyped ∧ minUntypedSizeBits ≤ sizeBits ∧ sizeBits ≤ maxUntypedSizeBits ∧
       req = .untyped sizeBits) ∨
-    (newType = .vspaceRoot ∧ sizeBits = 0 ∧
-      ∃ asid, freshAsid? st = some asid ∧ req = .vspaceRoot asid) ∨
+    (newType = .vspaceRoot ∧ sizeBits = 0 ∧ req = .vspaceRoot) ∨
     (newType = .pageTable ∧ sizeBits = 0 ∧ req = .pageTable) ∨
     (newType = .tcb ∧ sizeBits = 0 ∧
       req = .tcb (st.scheduler.activeDomainOnCore executingCore) executingCore) ∨
@@ -3847,19 +3840,11 @@ theorem carveRequestOf?_ok (st : SystemState) (executingCore : Concurrency.CoreI
     (newType = .schedContext ∧ minSchedContextSizeBits ≤ sizeBits ∧
       sizeBits ≤ maxUntypedSizeBits ∧ req = .schedContext sizeBits) := by
   cases newType <;> simp only [carveRequestOf?] at h
-  case vspaceRoot =>
-    by_cases hB : sizeBits = 0
-    · simp only [hB, ↓reduceIte] at h
-      cases hF : freshAsid? st with
-      | none => rw [hF] at h; cases h
-      | some asid =>
-        rw [hF] at h; cases h
-        exact Or.inr (Or.inr (Or.inl ⟨rfl, hB, asid, rfl, rfl⟩))
-    · simp [hB] at h
   all_goals (split at h <;> (try cases h))
   all_goals first
     | (left; exact ⟨rfl, by assumption, rfl⟩)
     | (right; left; exact ⟨rfl, (by assumption : _ ∧ _).1, (by assumption : _ ∧ _).2, rfl⟩)
+    | (right; right; left; exact ⟨rfl, by assumption, rfl⟩)
     | (right; right; right; left; exact ⟨rfl, by assumption, rfl⟩)
     | (right; right; right; right; left; exact ⟨rfl, by assumption, rfl⟩)
     | (right; right; right; right; right; left; exact ⟨rfl, by assumption, rfl⟩)
@@ -3871,64 +3856,52 @@ theorem carveRequestOf?_ok (st : SystemState) (executingCore : Concurrency.CoreI
         exact ⟨rfl, (by assumption : _ ∧ _).1, (by assumption : _ ∧ _).2, rfl⟩)
 
 /-- WS-ZA ZA6.35: **`carveRequestOf?` as words, handed to a continuation** —
-the kind's code, the size, the thread's domain and core and the root's ASID
+the kind's code, the size, and the thread's domain and core
 (`CarveRequest.ofWords`), so the decode builds neither a request nor an
 `Except` (`carveRequestWordsK_eq`).  A kind other than a thread carries the
-domain `0` and the executing core, and one other than a VSpace root the ASID
-`0`, which nothing reads. -/
+domain `0` and the executing core, which nothing reads. -/
 @[inline] def carveRequestWordsK {α : Type} (st : SystemState) (executingCore : Concurrency.CoreId)
     (newType : KernelObjectType) (sizeBits : Nat) (kErr : KernelError → α)
-    (kOk : Nat → Nat → SeLe4n.DomainId → Concurrency.CoreId → SeLe4n.ASID → α) : α :=
+    (kOk : Nat → Nat → SeLe4n.DomainId → Concurrency.CoreId → α) : α :=
   match newType with
   | .frame =>
-      if sizeBits = 0 then kOk 0 0 (.ofNat 0) executingCore (.ofNat 0) else kErr (.invalidArgument 0)
+      if sizeBits = 0 then kOk 0 0 (.ofNat 0) executingCore else kErr (.invalidArgument 0)
   | .pageTable =>
-      if sizeBits = 0 then kOk 3 0 (.ofNat 0) executingCore (.ofNat 0) else kErr (.invalidArgument 0)
+      if sizeBits = 0 then kOk 3 0 (.ofNat 0) executingCore else kErr (.invalidArgument 0)
   | .untyped =>
       if minUntypedSizeBits ≤ sizeBits ∧ sizeBits ≤ maxUntypedSizeBits then
-        kOk 1 sizeBits (.ofNat 0) executingCore (.ofNat 0)
+        kOk 1 sizeBits (.ofNat 0) executingCore
       else kErr (.invalidArgument 0)
   | .vspaceRoot =>
-      if sizeBits = 0 then
-        match freshAsidCodeFrom st st.machine.maxASID 1 with
-        | 0 => kErr .resourceExhausted
-        | a + 1 => kOk 2 0 (.ofNat 0) executingCore (SeLe4n.ASID.ofNat a)
-      else kErr (.invalidArgument 0)
+      if sizeBits = 0 then kOk 2 0 (.ofNat 0) executingCore else kErr (.invalidArgument 0)
   | .tcb =>
       if sizeBits = 0 then
-        kOk 4 0 (st.scheduler.activeDomainOnCore executingCore) executingCore (.ofNat 0)
+        kOk 4 0 (st.scheduler.activeDomainOnCore executingCore) executingCore
       else kErr (.invalidArgument 0)
   | .endpoint =>
-      if sizeBits = 0 then kOk 5 0 (.ofNat 0) executingCore (.ofNat 0) else kErr (.invalidArgument 0)
+      if sizeBits = 0 then kOk 5 0 (.ofNat 0) executingCore else kErr (.invalidArgument 0)
   | .notification =>
-      if sizeBits = 0 then kOk 6 0 (.ofNat 0) executingCore (.ofNat 0) else kErr (.invalidArgument 0)
+      if sizeBits = 0 then kOk 6 0 (.ofNat 0) executingCore else kErr (.invalidArgument 0)
   | .reply =>
-      if sizeBits = 0 then kOk 8 0 (.ofNat 0) executingCore (.ofNat 0) else kErr (.invalidArgument 0)
+      if sizeBits = 0 then kOk 8 0 (.ofNat 0) executingCore else kErr (.invalidArgument 0)
   | .cnode =>
       if minCNodeRadixBits ≤ sizeBits ∧ sizeBits ≤ maxCNodeRadixBits then
-        kOk 7 sizeBits (.ofNat 0) executingCore (.ofNat 0)
+        kOk 7 sizeBits (.ofNat 0) executingCore
       else kErr (.invalidArgument 0)
   | .schedContext =>
       if minSchedContextSizeBits ≤ sizeBits ∧ sizeBits ≤ maxUntypedSizeBits then
-        kOk 9 sizeBits (.ofNat 0) executingCore (.ofNat 0)
+        kOk 9 sizeBits (.ofNat 0) executingCore
       else kErr (.invalidArgument 0)
 
 theorem carveRequestWordsK_eq {α : Type} (st : SystemState) (executingCore : Concurrency.CoreId)
     (newType : KernelObjectType) (sizeBits : Nat) (kErr : KernelError → α)
-    (kOk : Nat → Nat → SeLe4n.DomainId → Concurrency.CoreId → SeLe4n.ASID → α) :
+    (kOk : Nat → Nat → SeLe4n.DomainId → Concurrency.CoreId → α) :
     carveRequestWordsK st executingCore newType sizeBits kErr kOk =
       match carveRequestOf? st executingCore newType sizeBits with
       | .error e => kErr e
       | .ok req => kOk req.kindWord req.sizeWord (req.domainWord (.ofNat 0))
-          (req.coreWord executingCore) (req.asidWord (.ofNat 0)) := by
+          (req.coreWord executingCore) := by
   cases newType
-  case vspaceRoot =>
-    simp only [carveRequestWordsK, carveRequestOf?, freshAsid?,
-      freshAsidFrom_eq_code st st.machine.maxASID 1]
-    by_cases hB : sizeBits = 0
-    · simp only [hB, ↓reduceIte]
-      cases freshAsidCodeFrom st st.machine.maxASID 1 <;> rfl
-    · simp only [hB, ↓reduceIte]
   all_goals
     simp only [carveRequestWordsK, carveRequestOf?]
     split <;> rfl
@@ -3941,7 +3914,7 @@ The destination root first, the caller's extra capability 0 (`root?`; none is
 `seL4_TruncatedMessage`, checked with the length and before the type as seL4's
 `decodeUntypedInvocation` checks it — WS-SX SX6.3, D9), then the arm's decode of
 the message registers (`args?`), then the carve request (`carveRequestOf?`: each kind at its size
-bounds, a VSpace root under a fresh ASID and a thread in the creating core's
+bounds, a VSpace root unassigned and a thread in the creating core's
 domain — anything else `.invalidArgument`).  Then the two slots
 (`resolveRetypeSlots`: the invoked capability's own slot, and the window's first
 slot in the CNode the root, index and depth name, in range and with a count of 1
@@ -4624,8 +4597,9 @@ The address space is extra capability 0 (`vspaceRootCap =
 current_extra_caps.excaprefs[0]->cap`), resolved through the caller's own
 CSpace with `.write` as `PageTable_Map`'s is (a lookup refusal numbered as
 argument capability 0, `pageMapVSpaceCapNumber`).  In
-`decodeARMFrameInvocation`'s order: a capability naming no address space is
-`isValidNativeRoot`'s refusal, `invalidCapability 1`; the root's own ASID
+`decodeARMFrameInvocation`'s order: a capability naming no address space, or
+one no ASID names (a carved root not yet assigned), is `isValidNativeRoot`'s
+refusal, `invalidCapability 1`; the root's own ASID
 (`capVSMappedASID`) must resolve (`findVSpaceForASID`, `.asidNotBound`) and to
 this root (`find_ret.vspace_root != vspaceRoot`, `invalidCapability 1`); then
 the address is tested (`vspaceMapArgsOfWords`).  The answer is the root and
@@ -4640,6 +4614,10 @@ def resolvePageMapOperands (tid : SeLe4n.ThreadId) (frameCPtr rootCPtr : SeLe4n.
     match st.getVSpaceRoot? rootId with
     | none => .error (.invalidCapability pageMapVSpaceCapNumber)
     | some root =>
+      -- WS-SX SX53.2 part 4: `isValidNativeRoot` — a root no ASID names
+      -- (`capVSIsMapped` clear: carved, not yet assigned) is `InvalidCapability 1`.
+      if root.asid = SeLe4n.ASID.invalid then .error (.invalidCapability pageMapVSpaceCapNumber)
+      else
       match Architecture.resolveAsidRoot st root.asid with
       | none => .error .asidNotBound
       | some (boundId, _) =>
@@ -4661,6 +4639,8 @@ built (`resolvePageMapOperandsK_eq`). -/
       match st.getVSpaceRoot? rootId with
       | none => onErr (.invalidCapability pageMapVSpaceCapNumber)
       | some root =>
+        if root.asid = SeLe4n.ASID.invalid then onErr (.invalidCapability pageMapVSpaceCapNumber)
+        else
         match Architecture.resolveAsidRoot st root.asid with
         | none => onErr .asidNotBound
         | some (boundId, _) =>
@@ -4688,6 +4668,9 @@ theorem resolvePageMapOperandsK_eq {α : Type} (tid : SeLe4n.ThreadId)
     | none => rfl
     | some root =>
       simp only
+      by_cases hU : root.asid = SeLe4n.ASID.invalid
+      · simp only [hU, ↓reduceIte]
+      simp only [hU, ↓reduceIte]
       cases Architecture.resolveAsidRoot st root.asid with
       | none => rfl
       | some pr =>
@@ -4721,6 +4704,9 @@ theorem resolvePageMapOperands_ok {tid : SeLe4n.ThreadId} {frameCPtr rootCPtr : 
     | some root =>
       rw [hV] at h
       simp only at h
+      by_cases hU : root.asid = SeLe4n.ASID.invalid
+      · simp only [hU, ↓reduceIte] at h; cases h
+      simp only [hU, ↓reduceIte] at h
       cases hA : Architecture.resolveAsidRoot st root.asid with
       | none => rw [hA] at h; cases h
       | some pr =>
@@ -4743,6 +4729,19 @@ theorem resolvePageMapOperands_ok {tid : SeLe4n.ThreadId} {frameCPtr rootCPtr : 
               · cases hW
               · cases hW
                 exact ⟨rootCap, root, rfl, hV, rfl, rfl, r, by rw [hA, hEq]⟩
+
+/-- **`seL4_ARM_Page_Map` refuses an unassigned address space** — seL4's
+`isValidNativeRoot`: a root the caller's capability names that holds no ASID
+(carved, not yet assigned) is `invalidCapability 1`, before any ASID is read. -/
+theorem resolvePageMapOperands_unassigned {tid : SeLe4n.ThreadId}
+    {frameCPtr rootCPtr : SeLe4n.CPtr} {frameCap : Capability} {words : PageMapArgs}
+    {st : SystemState} {rootCap : Capability} {rootId : SeLe4n.ObjId} {root : VSpaceRoot}
+    (hR : resolveCallerCapObject tid rootCPtr (some .write) st = .ok (rootCap, rootId))
+    (hV : st.getVSpaceRoot? rootId = some root) (hU : root.asid = SeLe4n.ASID.invalid) :
+    resolvePageMapOperands tid frameCPtr rootCPtr frameCap words st =
+      .error (.invalidCapability pageMapVSpaceCapNumber) := by
+  unfold resolvePageMapOperands
+  simp only [hR, hV, hU, ↓reduceIte]
 
 /-- **`seL4_ARM_Page_Map` on a frame capability: a fresh mapping, or a remap.**
 seL4's `decodeARMFrameInvocation` takes a capability whose recorded mapping is
@@ -6257,6 +6256,31 @@ theorem asidPoolAssignLabelGate_admits {ctx : LabelingContext} {xc : Nat}
   cases hA : asidPoolAssignLabelAdmits ctx slot rootId with
   | true => rfl
   | false => simp [hA] at h
+
+/-- WS-SX SX53.2 part 4 (D89): **an assign of a root labelled as its pool keeps
+the bindings labelled** (`asidBindingsLabelled`): the one ASID it binds is an
+entry of the pool it names, and the root's label is the pool's, which the
+label gate decides (`asidPoolAssignLabelGate_admits`,
+`asidPoolAssignLabelAdmits_eq`); every other entry of the table is as it was. -/
+theorem asidPoolAssign_preserves_asidBindingsLabelled {ctx : LabelingContext} {slot : Nat}
+    {rootId : SeLe4n.ObjId} {st st' : SystemState} (hL : asidBindingsLabelled ctx st)
+    (hAK : st.asidTable.invExtK)
+    (hEq : ctx.objectLabelOf rootId = ctx.asidPoolLabelOf slot)
+    (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
+    asidBindingsLabelled ctx st' := by
+  obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
+  obtain ⟨hObj, hUn, -, hFree⟩ := Architecture.asidPoolAssignChecks_ok hC
+  obtain ⟨hValid, -, hSlot⟩ := Architecture.asidPoolFreeAsid?_spec hFree
+  have hA := Architecture.asidPoolAssign_store_asidTable hObj hUn hValid hS
+  intro b o hB
+  rw [hA, RHTable_getElem?_eq_get?] at hB
+  by_cases hb : b = a
+  · subst hb
+    rw [RobinHood.RHTable.get_after_insert_eq _ _ _ hAK.1] at hB
+    cases hB; rw [hSlot, hEq]
+  · rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun e => hb (eq_of_beq e).symm) hAK.1,
+      ← RHTable_getElem?_eq_get?] at hB
+    exact hL b o hB
 
 /-- **The flow gates of the two capability-only service arms.**  The service
 query reads the registration its endpoint records, and the revoke removes it,

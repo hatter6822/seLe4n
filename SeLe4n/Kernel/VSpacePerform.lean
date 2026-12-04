@@ -1229,7 +1229,9 @@ theorem pageTableUnmap_ok_recordsDead {tableId : SeLe4n.ObjId} {st st' : SystemS
         · exfalso
           have hrt : rid ≠ tableId := by intro e; rw [e, hTab'] at hObj; cases hObj
           rw [hOther rid hrid hrt] at hObj
-          exact hW.2.2.2.2.2.2.2.1 rid inst.root r root hObj hRo hrid (by rw [hAs, hA])
+          exact hW.2.2.2.2.2.2.2.1 rid inst.root r root hObj hRo
+            (by rw [hAs]; exact Architecture.resolveAsidRoot_some_ne_invalid hRes) hrid
+            (by rw [hAs, hA])
   | _ => rfl
 
 end SeLe4n.Kernel

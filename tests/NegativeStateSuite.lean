@@ -975,7 +975,7 @@ private def runUntypedF2NegativeChecks : IO Unit := do
   -- is `[0x11000, 0x12000)`, so the capability's index lands at `0x2000 - 1`.
   expectCond "S5-G" "a misaligned base for a VSpace root is rounded up to the next page"
     (match SeLe4n.Kernel.untypedRetypeObject f2UntypedAuthSlot f2UntypedChildId f2CarveDst
-      (.vspaceRoot (SeLe4n.ASID.ofNat 1)) f2MisalignedState with
+      .vspaceRoot f2MisalignedState with
      | .ok ((), st') =>
        (SystemState.lookupSlotCap st' f2UntypedAuthSlot).map (·.freeIndex) == some (0x1FFF)
      | .error _ => false)

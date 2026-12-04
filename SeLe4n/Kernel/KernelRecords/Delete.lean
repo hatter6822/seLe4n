@@ -91,6 +91,68 @@ theorem retireFinalisedObject_faults (ec : CoreId) (target recorder : Nat) (st :
     rw [(retireFinalObject_fields ec target recorder _).2.2]
     exact S2.width
 
+/-- One page's unmap writes no ASID pool slot. -/
+theorem unmapPageState_asidPools (ec : CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (st : SystemState) : (unmapPageState ec asid vaddr st).asidPools = st.asidPools := by
+  unfold unmapPageState
+  split
+  · rfl
+  · split
+    · rfl
+    · dsimp only
+      split <;> rfl
+
+/-- The unmap pass writes no ASID pool slot. -/
+theorem unmapLivePagesState_asidPools (ec : CoreId) :
+    ∀ (ps : List MappedPage) (st : SystemState),
+      (unmapLivePagesState ec ps st).asidPools = st.asidPools
+  | [], _ => rfl
+  | p :: rest, st => by
+    unfold unmapLivePagesState
+    split
+    · exact (unmapLivePagesState_asidPools ec rest _).trans (unmapPageState_asidPools ..)
+    · exact unmapLivePagesState_asidPools ec rest st
+
+/-- The table detach writes no ASID pool slot. -/
+theorem detachPageTablesState_asidPools :
+    ∀ (os : List (SeLe4n.ObjId × PageTableInstall)) (st : SystemState),
+      (detachPageTablesState os st).asidPools = st.asidPools
+  | [], _ => rfl
+  | o :: rest, st => by
+    unfold detachPageTablesState
+    split
+    · exact detachPageTablesState_asidPools rest st
+    · exact (detachPageTablesState_asidPools rest _).trans rfl
+
+/-- **The page teardown writes no ASID pool slot.** -/
+theorem finaliseDestroyedCapabilities_asidPools (ec : CoreId) (named : List SeLe4n.ObjId)
+    (pages : List MappedPage) {st st' : SystemState}
+    (h : finaliseDestroyedCapabilities ec named pages st = .ok ((), st')) :
+    st'.asidPools = st.asidPools := by
+  rw [finaliseDestroyedCapabilities_eq_ok_state] at h
+  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
+  subst h
+  unfold finaliseDestroyedCapabilitiesState
+  exact (unmapLivePagesState_asidPools ec _ _).trans (detachPageTablesState_asidPools _ _)
+
+/-- A line's signal written writes no ASID pool slot. -/
+theorem setIrqLineSignal_asidPools (st : SystemState) (line : Nat) (signal : Bool) :
+    (Architecture.setIrqLineSignal st line signal).asidPools = st.asidPools := rfl
+
+/-- **The retire writes no ASID pool slot**: the interrupt node's, or the
+release, the finalisation and the retire of the final object. -/
+theorem retireFinalisedObject_asidPools (ec : CoreId) (target recorder : Nat) (st : SystemState)
+    (hInv : st.objects.invExt) :
+    (retireFinalisedObject ec target recorder st).asidPools = st.asidPools := by
+  rcases retireFinalisedObject_cases ec target recorder st with ⟨-, hE⟩ | ⟨-, hE⟩ <;> rw [hE]
+  · exact setIrqLineSignal_asidPools st _ false
+  · have F1 : RecordsFrame st (releaseFinalRegistration target st) :=
+      releaseFinalRegistration_closed (RecordsFrame st)
+        (fun _ _ _ F hR => F.trans (RecordsFrame.revokeService F.invExt hR)) target st
+        (RecordsFrame.refl hInv)
+    have S2 := (RecordsStep.of_frame F1).trans (RecordsStep.finaliseFinalObject target _ F1.invExt)
+    exact (retireFinalObject_asidPools ec target recorder _).trans S2.pools
+
 /-- What a delete carries: the records, and the reachable bundle that carries
 the reply-waiter queues. -/
 def deleteRecordsCarried (s : SystemState) : Prop :=
@@ -108,10 +170,15 @@ theorem cspaceDeleteSlotFinalising_deleteRecordsCarried {ec : CoreId} {addr : CS
   have hM2 := (finaliseDestroyedCapabilities_framed ec _ _ st1 st2 hF).2
   have R := retireFinalisedObject_faults ec (slotRetireTarget st addr.cnode addr.slot)
     (slotRetireRecorder st addr.cnode addr.slot) st2 hI2
-  refine ⟨⟨hT, hB.1.2.2.2.2.2.2, ?_, ?_⟩, hB⟩
+  refine ⟨⟨hT, hB.1.2.2.2.2.2.2, ?_, ?_, ?_⟩, hB⟩
   · exact ((FaultsStayParked.of_frame F1).trans
       ((FaultsStayParked.of_vspaceRootOnlyWrite hW2).trans R.1)).preserves hC.1.2.2.1
-  · exact hC.1.2.2.2.of_eq (R.2.trans ((congrArg MachineState.physicalAddressWidth hM2).trans F1.width))
+  · exact hC.1.2.2.2.1.of_eq
+      (R.2.trans ((congrArg MachineState.physicalAddressWidth hM2).trans F1.width))
+  · exact hC.1.2.2.2.2.of_shrink hC.1.1 hT
+      (cspaceDeleteSlotFinalising_shrinks ec hC.1.1 h)
+      ((retireFinalisedObject_asidPools ec _ _ st2 hI2).trans
+        ((finaliseDestroyedCapabilities_asidPools ec _ _ hF).trans F1.pools))
 
 /-- The finalisation alone keeps the records. -/
 theorem finaliseFinalObject_deleteRecordsCarried (target : Nat) {s : SystemState}

@@ -9,6 +9,7 @@
 
 import SeLe4n.Kernel.IPC.CrossCore.Fault
 import SeLe4n.Kernel.Architecture.PageTeardownClears
+import SeLe4n.Kernel.Architecture.AsidPoolAssign
 
 /-!
 # The records every kernel entry carries, and the frame that keeps them
@@ -188,10 +189,10 @@ theorem teardownWellFormed_of_rootViews {st st' : SystemState} (hInv : st'.objec
         q.mappingEpochs = r.mappingEpochs :=
     fun h => root_of_rootViews (fun k => (hV k).symm) h
   refine ⟨?_, ?_, ⟨?_, ?_, by rw [hA]; exact c3c, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-  · intro o1 o2 r1 r2 h1 h2 he
+  · intro o1 o2 r1 r2 h1 h2 hv he
     obtain ⟨q1, hq1, ha1, -, -⟩ := B h1
     obtain ⟨q2, hq2, ha2, -, -⟩ := B h2
-    exact c1 o1 o2 q1 q2 hq1 hq2 (by rw [ha1, ha2]; exact he)
+    exact c1 o1 o2 q1 q2 hq1 hq2 (by rw [ha1]; exact hv) (by rw [ha1, ha2]; exact he)
   · intro o r h
     obtain ⟨q, hq, -, hm, -⟩ := B h
     have := c2 o q hq
@@ -217,10 +218,10 @@ theorem teardownWellFormed_of_rootViews {st st' : SystemState} (hInv : st'.objec
   · intro o r v p q h hm
     obtain ⟨x, hx, -, hmx, -⟩ := B h
     exact c5 o x v p q hx (hmx ▸ hm)
-  · intro o1 o2 r1 r2 h1 h2 hne he
+  · intro o1 o2 r1 r2 h1 h2 hv hne he
     obtain ⟨q1, hq1, ha1, -, -⟩ := B h1
     obtain ⟨q2, hq2, ha2, -, -⟩ := B h2
-    exact c6 o1 o2 q1 q2 hq1 hq2 hne (by rw [ha1, ha2]; exact he)
+    exact c6 o1 o2 q1 q2 hq1 hq2 (by rw [ha1]; exact hv) hne (by rw [ha1, ha2]; exact he)
   · intro o r v p q h hm
     obtain ⟨x, hx, -, hmx, -⟩ := B h
     exact c7 o x v p q hx (hmx ▸ hm)
@@ -234,10 +235,11 @@ establishes it (the checked boot refuses a wider configuration). -/
 def _root_.SeLe4n.Model.SystemState.physicalAddressWidthWithinBound (st : SystemState) : Prop :=
   st.machine.physicalAddressWidth ≤ 52
 
-/-- **The records every kernel entry carries.** -/
+/-- **The records every kernel entry carries.**  WS-SX SX53.2 part 4: with the
+ASID pools well formed (`Architecture.asidPoolsWellFormed`). -/
 def _root_.SeLe4n.Model.SystemState.kernelRecordsSound (st : SystemState) : Prop :=
   teardownWellFormed st ∧ st.replyWaitersConsistent ∧ st.faultRecordParked ∧
-    st.physicalAddressWidthWithinBound
+    st.physicalAddressWidthWithinBound ∧ Architecture.asidPoolsWellFormed st
 
 /-- An address below the machine's width is below the bundle's bound. -/
 theorem _root_.SeLe4n.Model.SystemState.physicalAddressWidthWithinBound.lt_bound
@@ -319,39 +321,44 @@ theorem _root_.SeLe4n.MachineState.setRegsOnCore_physicalAddressWidth (ms : Mach
 -- ============================================================================
 
 /-- **A step that keeps the records' reads**: every slot's record view, the
-ASID table and the machine's physical-address width, with the store's
-invariant. -/
+ASID table, the machine's physical-address width and the ASID pool table, with
+the store's invariant. -/
 structure RecordsFrame (st st' : SystemState) : Prop where
   views : ∀ k : SeLe4n.ObjId, recordViewOf st'.objects[k]? = recordViewOf st.objects[k]?
   asid : st'.asidTable = st.asidTable
   invExt : st'.objects.invExt
   width : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth
+  pools : st'.asidPools = st.asidPools := by asid_pools_kept
 
 namespace RecordsFrame
 
 theorem refl {st : SystemState} (hInv : st.objects.invExt) : RecordsFrame st st :=
-  ⟨fun _ => rfl, rfl, hInv, rfl⟩
+  ⟨fun _ => rfl, rfl, hInv, rfl, rfl⟩
 
 theorem trans {a b c : SystemState} (h₁ : RecordsFrame a b) (h₂ : RecordsFrame b c) :
     RecordsFrame a c :=
   ⟨fun k => (h₂.views k).trans (h₁.views k), h₂.asid.trans h₁.asid, h₂.invExt,
-    h₂.width.trans h₁.width⟩
+    h₂.width.trans h₁.width, h₂.pools.trans h₁.pools⟩
 
 theorem of_objects_eq {st st' : SystemState} (hInv : st.objects.invExt)
     (hO : st'.objects = st.objects) (hA : st'.asidTable = st.asidTable)
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
-      first | rfl | assumption) : RecordsFrame st st' :=
-  ⟨fun k => by rw [hO], hA, hO ▸ hInv, hW⟩
+      first | rfl | assumption)
+    (hP : st'.asidPools = st.asidPools := by asid_pools_kept) : RecordsFrame st st' :=
+  ⟨fun k => by rw [hO], hA, hO ▸ hInv, hW, hP⟩
 
 theorem of_eq {st st' : SystemState} (hInv : st.objects.invExt) (h : st' = st) :
     RecordsFrame st st' := by subst h; exact refl hInv
 
-/-- A state with another's objects and ASID table is in the same frame. -/
+/-- A state with another's objects, ASID table and pool table is in the same
+frame. -/
 theorem congr {st s s' : SystemState} (h : RecordsFrame st s) (hO : s'.objects = s.objects)
     (hA : s'.asidTable = s.asidTable)
     (hW : s'.machine.physicalAddressWidth = s.machine.physicalAddressWidth := by
-      first | rfl | assumption) : RecordsFrame st s' :=
-  ⟨fun k => by rw [hO]; exact h.views k, hA.trans h.asid, hO ▸ h.invExt, hW.trans h.width⟩
+      first | rfl | assumption)
+    (hP : s'.asidPools = s.asidPools := by asid_pools_kept) : RecordsFrame st s' :=
+  ⟨fun k => by rw [hO]; exact h.views k, hA.trans h.asid, hO ▸ h.invExt, hW.trans h.width,
+    hP.trans h.pools⟩
 
 /-- The record views of every thread are the frame's. -/
 theorem getTcb?_view {st st' : SystemState} (F : RecordsFrame st st') {t : SeLe4n.ThreadId}
@@ -388,7 +395,7 @@ theorem preserves {st st' : SystemState} (F : RecordsFrame st st')
     (h : st.kernelRecordsSound) : st'.kernelRecordsSound :=
   ⟨teardownWellFormed_of_rootViews F.invExt F.asid F.rootViews h.1,
    SystemState.replyWaitersConsistent.of_views F.replyViews h.2.1,
-   F.faultRecordParked h.2.2.1, h.2.2.2.of_eq F.width⟩
+   F.faultRecordParked h.2.2.1, h.2.2.2.1.of_eq F.width, h.2.2.2.2.of_eq F.asid F.pools⟩
 
 end RecordsFrame
 
@@ -452,29 +459,30 @@ theorem objReplyView_eq_of_coreView {a b : Option KernelObject}
           TcbRecordView.core]
 
 /-- **A step that keeps the kernel records' reads**: every slot's core view,
-the ASID table and the machine's physical-address width, with the store's
-invariant.  The frame of a write to a notification queue, an endpoint queue or
+the ASID table, the machine's physical-address width and the ASID pool table,
+with the store's invariant.  The frame of a write to a notification queue, an endpoint queue or
 a thread's queue links (`RecordsFrame` keeps those too). -/
 structure RecordsCoreFrame (st st' : SystemState) : Prop where
   views : ∀ k : SeLe4n.ObjId, recordCoreViewOf st'.objects[k]? = recordCoreViewOf st.objects[k]?
   asid : st'.asidTable = st.asidTable
   invExt : st'.objects.invExt
   width : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth
+  pools : st'.asidPools = st.asidPools := by asid_pools_kept
 
 /-- A frame keeps the core views. -/
 theorem RecordsFrame.core {st st' : SystemState} (F : RecordsFrame st st') :
     RecordsCoreFrame st st' :=
-  ⟨fun k => recordCoreViewOf_congr (F.views k), F.asid, F.invExt, F.width⟩
+  ⟨fun k => recordCoreViewOf_congr (F.views k), F.asid, F.invExt, F.width, F.pools⟩
 
 namespace RecordsCoreFrame
 
 theorem refl {st : SystemState} (hInv : st.objects.invExt) : RecordsCoreFrame st st :=
-  ⟨fun _ => rfl, rfl, hInv, rfl⟩
+  ⟨fun _ => rfl, rfl, hInv, rfl, rfl⟩
 
 theorem trans {a b c : SystemState} (h₁ : RecordsCoreFrame a b) (h₂ : RecordsCoreFrame b c) :
     RecordsCoreFrame a c :=
   ⟨fun k => (h₂.views k).trans (h₁.views k), h₂.asid.trans h₁.asid, h₂.invExt,
-    h₂.width.trans h₁.width⟩
+    h₂.width.trans h₁.width, h₂.pools.trans h₁.pools⟩
 
 /-- The core record views of every thread are the frame's. -/
 theorem getTcb?_view {st st' : SystemState} (F : RecordsCoreFrame st st') {t : SeLe4n.ThreadId}
@@ -522,7 +530,7 @@ theorem preserves {st st' : SystemState} (F : RecordsCoreFrame st st')
     (h : st.kernelRecordsSound) : st'.kernelRecordsSound :=
   ⟨teardownWellFormed_of_rootViews F.invExt F.asid F.rootViews h.1,
    SystemState.replyWaitersConsistent.of_views F.replyViews h.2.1,
-   F.faultRecordParked h.2.2.1, h.2.2.2.of_eq F.width⟩
+   F.faultRecordParked h.2.2.1, h.2.2.2.1.of_eq F.width, h.2.2.2.2.of_eq F.asid F.pools⟩
 
 end RecordsCoreFrame
 
@@ -558,7 +566,7 @@ root (the ASID table is untouched). -/
 theorem insert {st : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     (hInv : st.objects.invExt) (hV : recordViewOf (some o) = recordViewOf st.objects[k]?) :
     RecordsFrame st { st with objects := st.objects.insert k o } := by
-  refine ⟨fun x => ?_, rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv, rfl⟩
+  refine ⟨fun x => ?_, rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv, rfl, rfl⟩
   show recordViewOf (st.objects.insert k o)[x]? = _
   simp only [RHTable_getElem?_eq_get?] at hV ⊢
   by_cases hx : k = x
@@ -571,7 +579,7 @@ theorem storeObject {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     (hV : recordViewOf (some o) = recordViewOf st.objects[k]?)
     (hNR : ∀ r, o ≠ .vspaceRoot r) : RecordsFrame st st' := by
   refine ⟨fun x => ?_, ?_, storeObject_preserves_objects_invExt st st' k o hInv h,
-    by rw [storeObject_machine_eq st st' k o h]⟩
+    by rw [storeObject_machine_eq st st' k o h], storeObject_asidPools h⟩
   · by_cases hx : x = k
     · subst hx; rw [storeObject_objects_eq st st' x o hInv h]; exact hV
     · rw [storeObject_objects_ne st st' k x o hx hInv h]
@@ -625,7 +633,7 @@ theorem storeObject {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     (hV : recordCoreViewOf (some o) = recordCoreViewOf st.objects[k]?)
     (hNR : ∀ r, o ≠ .vspaceRoot r) : RecordsCoreFrame st st' := by
   refine ⟨fun x => ?_, ?_, storeObject_preserves_objects_invExt st st' k o hInv h,
-    by rw [storeObject_machine_eq st st' k o h]⟩
+    by rw [storeObject_machine_eq st st' k o h], storeObject_asidPools h⟩
   · by_cases hx : x = k
     · subst hx; rw [storeObject_objects_eq st st' x o hInv h]; exact hV
     · rw [storeObject_objects_ne st st' k x o hx hInv h]
@@ -714,8 +722,9 @@ theorem andThen {a b c : SystemState} (F : RecordsEndpointFrame a b)
 theorem of_objects_eq {st st' : SystemState} (hInv : st.objects.invExt)
     (hO : st'.objects = st.objects) (hA : st'.asidTable = st.asidTable)
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
-      first | rfl | assumption) : RecordsEndpointFrame st st' :=
-  ⟨⟨fun k => by rw [hO], hA, hO ▸ hInv, hW⟩, fun k => by rw [hO]⟩
+      first | rfl | assumption)
+    (hP : st'.asidPools = st.asidPools := by asid_pools_kept) : RecordsEndpointFrame st st' :=
+  ⟨⟨fun k => by rw [hO], hA, hO ▸ hInv, hW, hP⟩, fun k => by rw [hO]⟩
 
 /-- A raw insert whose object keeps its slot's core view and notification-queue
 reads, over a slot that held no root (the ASID table is untouched). -/
@@ -729,7 +738,8 @@ theorem insert {st : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     by_cases hx : k = x
     · subst hx; rw [RobinHood.RHTable.get_after_insert_eq _ _ _ hInv]; simp
     · rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb)) hInv]; simp [hx]
-  refine ⟨⟨fun x => ?_, rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv, rfl⟩, fun x => ?_⟩
+  refine ⟨⟨fun x => ?_, rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv, rfl, rfl⟩,
+    fun x => ?_⟩
   · show recordCoreViewOf (st.objects.insert k o)[x]? = _
     rw [get]; split
     · rename_i hx; subst hx; exact hV
@@ -851,21 +861,24 @@ theorem erasure_release (o o' : KernelObject) (h : o.withoutRelease = o'.without
 theorem of_agreeOffTaint {st st' : SystemState} (h : st.objectsAgreeOffTaint st')
     (hA : st'.asidTable = st.asidTable) (hInv : st'.objects.invExt)
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
-      first | rfl | assumption) : RecordsFrame st st' :=
-  ⟨views_of_erasure erasure_taint h, hA, hInv, hW⟩
+      first | rfl | assumption)
+    (hP : st'.asidPools = st.asidPools := by asid_pools_kept) : RecordsFrame st st' :=
+  ⟨views_of_erasure erasure_taint h, hA, hInv, hW, hP⟩
 
 theorem of_agreeOffYield {st st' : SystemState} (h : SystemState.objectsAgreeOffYield st' st)
     (hA : st'.asidTable = st.asidTable) (hInv : st'.objects.invExt)
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
-      first | rfl | assumption) : RecordsFrame st st' :=
-  ⟨views_of_erasure erasure_yield h, hA, hInv, hW⟩
+      first | rfl | assumption)
+    (hP : st'.asidPools = st.asidPools := by asid_pools_kept) : RecordsFrame st st' :=
+  ⟨views_of_erasure erasure_yield h, hA, hInv, hW, hP⟩
 
 theorem of_agreeOffReleaseLinks {st st' : SystemState}
     (h : SystemState.objectsAgreeOffReleaseLinks st' st)
     (hA : st'.asidTable = st.asidTable) (hInv : st'.objects.invExt)
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
-      first | rfl | assumption) : RecordsFrame st st' :=
-  ⟨views_of_erasure erasure_release h, hA, hInv, hW⟩
+      first | rfl | assumption)
+    (hP : st'.asidPools = st.asidPools := by asid_pools_kept) : RecordsFrame st st' :=
+  ⟨views_of_erasure erasure_release h, hA, hInv, hW, hP⟩
 
 /-- Two slots agreeing off the run links, with the same reply view, have the same
 record view: the run links clear the reply links, so the reply view is read on
@@ -898,8 +911,9 @@ theorem of_agreeOffRunLinks {st st' : SystemState} (h : st'.objectsAgreeOffRunLi
     (hR : st'.replyViews = st.replyViews)
     (hA : st'.asidTable = st.asidTable) (hInv : st'.objects.invExt)
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
-      first | rfl | assumption) : RecordsFrame st st' := by
-  refine ⟨fun k => view_of_runLinks (h k) ?_, hA, hInv, hW⟩
+      first | rfl | assumption)
+    (hP : st'.asidPools = st.asidPools := by asid_pools_kept) : RecordsFrame st st' := by
+  refine ⟨fun k => view_of_runLinks (h k) ?_, hA, hInv, hW, hP⟩
   have := congrFun hR k
   unfold SystemState.replyViews SystemState.getObject? at this
   simpa only [RHTable_getElem?_eq_get?] using this
@@ -999,19 +1013,20 @@ structure RecordsStep (st st' : SystemState) : Prop where
   invExt : st'.objects.invExt
   faults : FaultsStayParked st st'
   width : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth
+  pools : st'.asidPools = st.asidPools := by asid_pools_kept
 
 namespace RecordsStep
 
 theorem refl {st : SystemState} (hInv : st.objects.invExt) : RecordsStep st st :=
-  ⟨fun _ => rfl, rfl, hInv, FaultsStayParked.refl st, rfl⟩
+  ⟨fun _ => rfl, rfl, hInv, FaultsStayParked.refl st, rfl, rfl⟩
 
 theorem trans {a b c : SystemState} (h₁ : RecordsStep a b) (h₂ : RecordsStep b c) :
     RecordsStep a c :=
   ⟨fun k => (h₂.rootViews k).trans (h₁.rootViews k), h₂.asid.trans h₁.asid, h₂.invExt,
-    h₁.faults.trans h₂.faults, h₂.width.trans h₁.width⟩
+    h₁.faults.trans h₂.faults, h₂.width.trans h₁.width, h₂.pools.trans h₁.pools⟩
 
 theorem of_coreFrame {st st' : SystemState} (F : RecordsCoreFrame st st') : RecordsStep st st' :=
-  ⟨F.rootViews, F.asid, F.invExt, FaultsStayParked.of_coreFrame F, F.width⟩
+  ⟨F.rootViews, F.asid, F.invExt, FaultsStayParked.of_coreFrame F, F.width, F.pools⟩
 
 theorem of_frame {st st' : SystemState} (F : RecordsFrame st st') : RecordsStep st st' :=
   of_coreFrame F.core
@@ -1035,7 +1050,7 @@ theorem preserves {st st' : SystemState} (S : RecordsStep st st')
     (hRW : st.replyWaitersConsistent → st'.replyWaitersConsistent)
     (h : st.kernelRecordsSound) : st'.kernelRecordsSound :=
   ⟨teardownWellFormed_of_rootViews S.invExt S.asid S.rootViews h.1, hRW h.2.1,
-   S.faults.preserves h.2.2.1, h.2.2.2.of_eq S.width⟩
+   S.faults.preserves h.2.2.1, h.2.2.2.1.of_eq S.width, h.2.2.2.2.of_eq S.asid S.pools⟩
 
 end RecordsStep
 

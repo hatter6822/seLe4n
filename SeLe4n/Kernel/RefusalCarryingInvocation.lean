@@ -3133,7 +3133,7 @@ continuation form (`resolveRetypeSlotsK`); a refusal is in the state handed in
     | .error e => .error (e, st)
     | .ok args =>
       carveRequestWordsK st executingCore args.newType args.sizeBits (fun e => .error (e, st))
-        (fun k n dom core asid =>
+        (fun k n dom core =>
           resolveRetypeSlotsK tid capAddr rootAddr args.nodeIndex args.nodeDepth args.nodeOffset
             args.numObjects st (fun e => .error (e, st))
             (fun srcCnode srcSlot dstCnode dstSlot =>
@@ -3147,7 +3147,7 @@ continuation form (`resolveRetypeSlotsK`); a refusal is in the state handed in
               | some e => .error (e, st)
               | none =>
                 .ok ((), untypedRetypeWindowResultCode srcCnode srcSlot dstCnode dstSlot k n
-                  dom core asid args.numObjects st)))
+                  dom core args.numObjects st)))
   | _ => .error (.invalidCapability 0, st)
 
 theorem dispatchRetypeByR_eq (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
@@ -3186,9 +3186,9 @@ theorem dispatchRetypeByR_eq (tid : SeLe4n.ThreadId) (executingCore : Concurrenc
           obtain ⟨src, dst⟩ := pr
           dsimp only
           rw [untypedRetypeWindowRefusalCode_eq_req st ⟨src.cnode, src.slot⟩
-            ⟨dst.cnode, dst.slot⟩ (.ofNat 0) executingCore (.ofNat 0) req args.numObjects,
+            ⟨dst.cnode, dst.slot⟩ (.ofNat 0) executingCore req args.numObjects,
             untypedRetypeWindowResultCode_eq ⟨src.cnode, src.slot⟩ ⟨dst.cnode, dst.slot⟩
-            (.ofNat 0) executingCore (.ofNat 0) req args.numObjects st]
+            (.ofNat 0) executingCore req args.numObjects st]
           cases hW : untypedRetypeWindowRefusal st src dst req args.numObjects with
           | some e =>
             simp [RefusalCarrying.ofKernel, dispatchRetypeBy, untypedRetypeFromCap, hT, hD,
