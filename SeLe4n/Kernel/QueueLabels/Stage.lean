@@ -225,8 +225,8 @@ end AsidBindingsSub
 /-- A step's `AsidBindingsSub` from its keeping the pool table
 (`asid_pools_kept`: a simp lemma, a store's `storeObject_asidPools`, a
 hypothesis, or `rfl`). -/
-syntax "asid_bindings_kept" : tactic
-macro_rules | `(tactic| asid_bindings_kept) => `(tactic| exact AsidBindingsSub.of_eq (by asid_pools_kept))
+macro "asid_bindings_kept" : tactic =>
+  `(tactic| exact AsidBindingsSub.of_eq (by asid_pools_kept))
 
 /-- **A step that carries the queue labels**: the endpoint waiters' labels, the
 notifications' (`notificationLabelsAgree`), the endpoint queues' links'

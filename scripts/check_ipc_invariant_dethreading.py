@@ -300,7 +300,10 @@ MACHINERY_PINS = {
     # write keeps its notification labels' share" (`TcbNtfnKept`); a tactic
     # macro mints no declaration.  WS-SX SX24: and the `tcb_endpoint_links_kept`
     # tactic, its endpoint-queue links' counterpart (`TcbEndpointLinksKept`).
-    ("SeLe4n/Kernel/QueueLabels/Stage.lean", "macro"): 2,
+    # WS-SX SX53.2 part 5: and the `asid_bindings_kept` tactic, which
+    # discharges "this step binds no new ASID" (`AsidBindingsSub`) from the
+    # step's keeping the pool table.
+    ("SeLe4n/Kernel/QueueLabels/Stage.lean", "macro"): 3,
     # WS-UC UC2: the `ghosts_kept` tactic, which discharges "this step moves no
     # bookkeeping ghost" (`SystemState.ghostsKept`), and (WS-UC UC3) the
     # `capacity_kept` tactic it calls, which discharges "this step shrinks no

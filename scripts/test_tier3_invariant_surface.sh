@@ -7476,7 +7476,7 @@ run_check "INVARIANT" rg -n '^  asidPoolLabelOf : Nat → SecurityLabel := fun _
 run_check "INVARIANT" rg -n '^  asidPoolLabelOf : Nat → SecurityLabel$' SeLe4n/Kernel/InformationFlow/Policy.lean
 run_check "INVARIANT" rg -n '^def asidUpperSlotBase : Nat := asidPoolCount / 2$' SeLe4n/Kernel/InformationFlow/Policy.lean
 run_check "INVARIANT" rg -n '^    asidPoolLabelOf := indexPartitionedLabel asidUpperSlotBase lowerLabel upperLabel \}$' SeLe4n/Kernel/InformationFlow/Policy.lean
-run_check "INVARIANT" rg -n -U '^  fun k => if securityFlowsTo \(ctx\.asidPoolLabelOf k\) observer\.clearance then\n    st\.asidPools\.slotState k else none$' SeLe4n/Kernel/InformationFlow/Projection.lean
+run_check "INVARIANT" rg -n -U '^  fun k => if securityFlowsTo \(ctx\.asidPoolLabelOf k\) observer\.clearance then\n    st\.asidPools\[k\]\? else none$' SeLe4n/Kernel/InformationFlow/Projection.lean
 run_check "INVARIANT" rg -n '^theorem projectAsidPools_low($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Projection.lean
 run_check "INVARIANT" rg -n '^theorem storeObject_asidPools($|[ ({:\[\]])' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^def asidSlotLabelsAgree($|[ ({:\[\]])' SeLe4n/Platform/Contract.lean
@@ -20158,8 +20158,8 @@ run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_endpoint
 # the new waiter's label equation; the checked send and call discharge it from
 # their own two-way gate, and the receive takes the gate it was admitted by.
 run_check "INVARIANT" rg -n '^def QueueLabelsStage($|[ ({:\[\]])' SeLe4n/Kernel/QueueLabels/Stage.lean
-# WS-SX SX21 (D46): the stage carries the notification labels' agreement beside the endpoint waiters', the boot's check implies it, and each creator adds its member only past its two-way gate.
-run_check "INVARIANT" bash -lc 'rg -U -n "^def QueueLabelsStage \(ctx : LabelingContext\) \(st st'"'"' : SystemState\) : Prop :=\n  endpointWaitersLabelsEqual ctx st ∧ notificationLabelsAgree ctx st ∧\n      endpointQueueLabelsAgree ctx st →\n    endpointWaitersLabelsEqual ctx st'"'"' ∧ notificationLabelsAgree ctx st'"'"' ∧\n      endpointQueueLabelsAgree ctx st'"'"'$" SeLe4n/Kernel/QueueLabels/Stage.lean'
+# WS-SX SX21 (D46): the stage carries the notification labels' agreement beside the endpoint waiters', the boot's check implies it, and each creator adds its member only past its two-way gate.  WS-SX SX53.2 part 5: and the ASID bindings' labels (`asidBindingsLabelled`) as its fourth conjunct.
+run_check "INVARIANT" bash -lc 'rg -U -n "^def QueueLabelsStage \(ctx : LabelingContext\) \(st st'"'"' : SystemState\) : Prop :=\n  endpointWaitersLabelsEqual ctx st ∧ notificationLabelsAgree ctx st ∧\n      endpointQueueLabelsAgree ctx st ∧ asidBindingsLabelled ctx st →\n    endpointWaitersLabelsEqual ctx st'"'"' ∧ notificationLabelsAgree ctx st'"'"' ∧\n      endpointQueueLabelsAgree ctx st'"'"' ∧ asidBindingsLabelled ctx st'"'"'$" SeLe4n/Kernel/QueueLabels/Stage.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^theorem notificationLabelsCoherent_agree \{st : SystemState\} \{ctx : LabelingContext\}\n    \(h : notificationLabelsCoherent st ctx = true\) : notificationLabelsAgree ctx st :=" SeLe4n/Kernel/IPC/CrossCore/NotificationBindDispatch.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^theorem drainBootPhysicalWrites_notificationLabelsAgree[^\n]*\n[^\n]*\(h : notificationLabelsCoherent ist\.state ctx = true\) :\n    notificationLabelsAgree ctx \(drainBootPhysicalWrites ist\)\.state :=" SeLe4n/Platform/FFI.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^theorem notificationWaitCrossCoreDispatchChecked[^\n]*\n[^\n]*\(hInv : st\.objects\.invExt\) :\n    QueueLabelsGatedFrame ctx st \(_root_\.SeLe4n\.Kernel\.notificationWaitCrossCoreDispatchChecked ctx nid" SeLe4n/Kernel/QueueLabels/IpcNotification.lean'

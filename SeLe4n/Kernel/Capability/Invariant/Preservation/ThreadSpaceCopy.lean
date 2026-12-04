@@ -72,6 +72,28 @@ theorem threadSlotCopied_getUntyped? {st : SystemState} {tid : SeLe4n.ThreadId} 
       (SystemState.getTcb?_eq_some_iff st tid t).mp hT]; rfl
   · exact untyped?_of_agreeAt (hFar k h)
 
+/-- WS-SX SX53.2 part 5: **a thread slot's copy keeps every VSpace root**: off
+the thread it keeps each object up to links, which a root does not hold, and
+the thread is a thread before and after. -/
+theorem threadSlotCopied_vspaceRoot_back {st : SystemState} {tid : SeLe4n.ThreadId} {t : TCB}
+    (hObjInv : st.objects.invExt) (hT : st.getTcb? tid = some t) (slot : SeLe4n.Slot)
+    (srcCNode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot) (rights : AccessRightSet) (data : UInt64)
+    {k : SeLe4n.ObjId} {r : VSpaceRoot}
+    (h : (threadSlotCopied st tid slot srcCNode srcSlot rights data).objects[k]? =
+      some (.vspaceRoot r)) :
+    st.objects[k]? = some (.vspaceRoot r) := by
+  obtain ⟨hFar, t', hT', -⟩ := threadSlotCopied_frame hObjInv hT slot srcCNode srcSlot rights data
+  by_cases hk : k = tid.toObjId
+  · subst hk; rw [(SystemState.getTcb?_eq_some_iff _ tid t').mp hT'] at h; cases h
+  · have hM := (hFar k hk).map_withoutLinks
+    rw [h] at hM
+    cases hS : st.objects[k]? with
+    | none => rw [hS] at hM; cases hM
+    | some o =>
+      rw [hS] at hM
+      cases o <;> simp [KernelObject.withoutLinks] at hM
+      rw [hM]
+
 /-- **Filling an empty thread space slot and recording its derivation keeps the
 capability bundle.**  The slot was empty, so the tree did not name it
 (`cdtCompleteness`); the source is a CNode slot holding a capability, so it is a

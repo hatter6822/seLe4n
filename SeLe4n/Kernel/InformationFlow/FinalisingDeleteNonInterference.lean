@@ -524,7 +524,7 @@ theorem cspaceDeleteSlotFinalising_preserves_projection {ec : CoreId} {addr : CS
       PriorityInheritance.blockingServer s t = some server →
       threadObservable ctx observer server = false)
     (hStep : cspaceDeleteSlotFinalising ec addr st = .ok ((), st'))
-    (hLabelled : idPoolsLabelled ctx st) :
+    (hLabelled : idPoolsLabelled ctx st) (hBL : asidBindingsLabelled ctx st) :
     projectState ctx observer st' = projectState ctx observer st := by
   obtain ⟨st1, st2, hD, hF, rfl⟩ := cspaceDeleteSlotFinalising_ok ec addr st st' hStep
   have hI1 := cspaceDeleteSlot_preserves_objects_invExt st st1 addr hW.1 hD
@@ -533,13 +533,20 @@ theorem cspaceDeleteSlotFinalising_preserves_projection {ec : CoreId} {addr : CS
   have hB2 := cspaceDeleteSlotTeardown_preserves_reachableDeleteBundle hB hD hF
   have hR2 := hFr.retireHidden hRet
   obtain ⟨hIdx2, hSet2⟩ := hFr.objectIndexFacts hIdx hSet
+  have hW2 := finaliseDestroyedCapabilities_ok_wellFormed ec _ _ _ st2
+    (cspaceDeleteSlot_preserves_teardownWellFormed hW hD) hF
+  have hP2 : st2.asidPools = st.asidPools :=
+    (finaliseDestroyedCapabilities_asidPools _ _ _ hF).trans (cspaceDeleteSlot_asidPools hD)
+  have hBL2 : asidBindingsLabelled ctx st2 := fun a o h =>
+    hBL a o (by rw [← SystemState.asidLookup_congr hP2]; exact h)
   rw [retireFinalisedObject_preserves_projection ctx observer ec _ _ hB2.1 hB2.2.1.2.2
       (fun h0 => (hR2 h0).1) (fun h0 => (hR2 h0).2.1) (fun h0 => (hR2 h0).2.2.1)
       (fun h0 => (hR2 h0).2.2.2.1) (fun h0 => (hR2 h0).2.2.2.2.1)
       (fun h0 => (hR2 h0).2.2.2.2.2.1) (hFr.donationOwnerFlowsToHolder hFlow) hValid hIdx2 hSet2
       hBlockingChainHigh (fun h0 => (hR2 h0).2.2.2.2.2.2.1) (fun h0 => (hR2 h0).2.2.2.2.2.2.2)
       (idPoolsLabelled_of_idPools_eq hLabelled
-        ((finaliseDestroyedCapabilities_idPools _ _ _ hF).trans (cspaceDeleteSlot_idPools hD))),
+        ((finaliseDestroyedCapabilities_idPools _ _ _ hF).trans (cspaceDeleteSlot_idPools hD)))
+      (fun h0 => retiredRootPoolHidden_of_bindings hBL2 hW2.2.2.2.1 (hR2 h0).1),
     cspaceDeleteSlotTeardown_preserves_projection hW hTables hPages hD hF]
   exact cspaceDeleteSlot_preserves_projection ctx observer addr st st1 hCNodeHigh hW.1 hD
 
@@ -566,11 +573,11 @@ theorem cspaceDeleteSlotZombie_leaf_preserves_projection {ec : CoreId} {addr : C
       PriorityInheritance.blockingServer s t = some server →
       threadObservable ctx observer server = false)
     (hStep : cspaceDeleteSlotZombie ec addr st = .ok ((), st'))
-    (hLabelled : idPoolsLabelled ctx st) :
+    (hLabelled : idPoolsLabelled ctx st) (hBL : asidBindingsLabelled ctx st) :
     projectState ctx observer st' = projectState ctx observer st := by
   rw [cspaceDeleteSlotZombie_of_class_zero hLeaf] at hStep
   exact cspaceDeleteSlotFinalising_preserves_projection hCNodeHigh hTables hPages hRet hW hB hFlow
-    hValid hIdx hSet hBlockingChainHigh hStep hLabelled
+    hValid hIdx hSet hBlockingChainHigh hStep hLabelled hBL
 
 end FinalisingDeleteProjection
 

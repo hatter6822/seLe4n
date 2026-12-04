@@ -207,6 +207,13 @@ theorem writeEntry_getElem? (t : AsidPoolTable) {a : SeLe4n.ASID} (w : Nat)
   unfold writeEntry
   rw [if_neg hV, Vector.getElem?_mk, Array.getElem?_modify, Vector.getElem?_toArray]
 
+/-- **A write touches only its ASID's pool**: every other slot reads as it did. -/
+theorem writeEntry_getElem?_ne (t : AsidPoolTable) {a : SeLe4n.ASID} (w : Nat) {k : Nat}
+    (hk : a.poolSlot ≠ k) : (t.writeEntry a w)[k]? = t[k]? := by
+  by_cases hV : a = SeLe4n.ASID.invalid
+  · unfold writeEntry; rw [if_pos hV]
+  rw [writeEntry_getElem? t w hV k, if_neg hk]
+
 /-- **A write keeps which slots hold a pool.** -/
 @[simp] theorem taken_writeEntry (t : AsidPoolTable) (a : SeLe4n.ASID) (w : Nat) (k : Nat) :
     (t.writeEntry a w).taken k = t.taken k := by
@@ -302,31 +309,6 @@ theorem lookup_unbind_self (t : AsidPoolTable) (a : SeLe4n.ASID) :
 theorem lookup_unbind_ne (t : AsidPoolTable) {a b : SeLe4n.ASID} (hNe : b ≠ a) :
     (t.unbind a).lookup b = t.lookup b :=
   lookup_writeEntry_ne t _ hNe
-
-/-- **What slot `k` shows of the table**: whether a pool takes it, and nothing
-past the table — the slot's state without its pool's bindings. -/
-def slotState (t : AsidPoolTable) (k : Nat) : Option Bool := (t[k]?).map Option.isSome
-
-/-- **A write keeps every slot's state**: it writes a pool's entry, never
-whether the pool is there. -/
-@[simp] theorem slotState_writeEntry (t : AsidPoolTable) (a : SeLe4n.ASID) (w : Nat) (k : Nat) :
-    (t.writeEntry a w).slotState k = t.slotState k := by
-  by_cases hV : a = SeLe4n.ASID.invalid
-  · unfold writeEntry; rw [if_pos hV]
-  unfold slotState
-  rw [writeEntry_getElem? t w hV k]
-  by_cases hk : a.poolSlot = k
-  · rw [if_pos hk]
-    cases t[k]? with
-    | none => rfl
-    | some o => cases o <;> rfl
-  · rw [if_neg hk]
-
-@[simp] theorem slotState_bind (t : AsidPoolTable) (a : SeLe4n.ASID) (oid : SeLe4n.ObjId)
-    (k : Nat) : (t.bind a oid).slotState k = t.slotState k := slotState_writeEntry _ _ _ _
-
-@[simp] theorem slotState_unbind (t : AsidPoolTable) (a : SeLe4n.ASID) (k : Nat) :
-    (t.unbind a).slotState k = t.slotState k := slotState_writeEntry _ _ _ _
 
 @[simp] theorem taken_bind (t : AsidPoolTable) (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) (k : Nat) :
     (t.bind a oid).taken k = t.taken k := taken_writeEntry _ _ _ _
