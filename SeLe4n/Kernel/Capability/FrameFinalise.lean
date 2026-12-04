@@ -214,7 +214,7 @@ def pageTablesOrphaned (named : List SeLe4n.ObjId) (st : SystemState) :
 
 /-- **An orphan is a live install**: its root holds its slot (WS-SX SX53.2
 part 3 reads the root's ASID off it — a root that installs a table is named,
-`asidTableConsistent.assigned_of_table`). -/
+`asidBindingsConsistent.assigned_of_table`). -/
 theorem mem_pageTablesOrphaned_live {named : List SeLe4n.ObjId} {st : SystemState}
     {o : SeLe4n.ObjId × PageTableInstall} (h : o ∈ pageTablesOrphaned named st) :
     ∃ R, st.getVSpaceRoot? o.2.root = some R ∧ R.tables.contains (o.2.slotFor o.1) = true := by
@@ -364,18 +364,18 @@ theorem detachPageTablesState_wellFormed :
       have hObjR : sR.objects[o.2.root]? = some (.vspaceRoot root) := hObj
       have hStore : storeObject o.2.root (.vspaceRoot root') sR = .ok ((), sS) :=
         storeObject_eq_storeObjectState _ _ _
-      have hK := hW.2.2.2.2.2.2.2.2.2 _ root hObj
+      have hK := hW.2.2.2.2.2.2.2.2 _ root hObj
       have hTab : ∀ s ∈ root'.tables, s ∈ root.tables ∧
           s ≠ o.2.slotFor o.1 ∧ o.2.coversSlot s = false := by
         intro s hs
         simp only [root', VSpaceRoot.withoutTablesBeneath, List.mem_filter, Bool.and_eq_true,
           Bool.not_eq_true', beq_eq_false_iff_ne] at hs
         exact ⟨hs.1, hs.2.1, hs.2.2⟩
-      obtain ⟨hB, hA⟩ := Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle
-        sR sS o.2.root root root' hWR.2.2 hWR.1 hWR.2.1 hObjR rfl (fun _ _ hm => hm) hK
+      have hB := Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle
+        sR sS o.2.root root root' hWR.2 hWR.1 hObjR rfl (fun _ _ hm => hm) hK
         (fun _ => ⟨fun _ _ he => he, fun s hs => (hTab s hs).1⟩) hStore
       have hWStored : teardownWellFormed sS :=
-        ⟨storeObject_preserves_objects_invExt sR sS _ _ hWR.1 hStore, hA, hB⟩
+        ⟨storeObject_preserves_objects_invExt sR sS _ _ hWR.1 hStore, hB⟩
       have hS1 : vspaceRootsShrink st sS :=
         (vspaceRootsShrink_of_tables_eq (st := st) (st' := sR) rfl).trans
           (vspaceRootsShrink_of_store hWR.1 hObjR hStore rfl (fun _ _ hm => hm)
@@ -461,7 +461,7 @@ theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemSta
     have hObjF := (SystemState.getVSpaceRoot?_eq_some_iff _ _ Rf).mp hG
     obtain ⟨R1, h1, -, -, -, hT1⟩ := hSF _ Rf hObjF
     have hKeep := hD1 o ho R1 h1
-    have hExtF : Rf.mappings.invExt := (hWF.2.2.2.2.2.2.2.2.2 _ Rf hObjF).1.1
+    have hExtF : Rf.mappings.invExt := (hWF.2.2.2.2.2.2.2.2 _ Rf hObjF).1.1
     simp only [Bool.and_eq_true, Bool.not_eq_true']
     refine ⟨?_, ?_⟩
     · cases hc : Rf.tables.contains (o.2.slotFor o.1)
@@ -478,7 +478,7 @@ theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemSta
           obtain ⟨v, e, hGet, hIdx⟩ := pageTableInUse_mapping Rf o.2 hExtF hf
           obtain ⟨R0, h0, hA0, hM0, -, -⟩ := (hS1.trans hSF) _ Rf hObjF
           have hGet0 : R0.mappings.get? v = some e := hM0 v e hGet
-          have hK0 : R0.mappings.invExt := (hW.2.2.2.2.2.2.2.2.2 _ R0 h0).1.1
+          have hK0 : R0.mappings.invExt := (hW.2.2.2.2.2.2.2.2 _ R0 h0).1.1
           have hMem : ({ asid := R0.asid, vaddr := v, paddr := e.1 } : MappedPage) ∈
               pages ++ orphanedTableMappings st orphans := by
             refine List.mem_append_right _ ?_
@@ -494,7 +494,7 @@ theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemSta
               obtain ⟨R, hR, hc⟩ := hLiveO o ho
               rw [(SystemState.getVSpaceRoot?_eq_some_iff st _ R0).mpr h0] at hR
               cases hR
-              exact hW.2.2.2.2.1.assigned_of_table h0 (List.contains_iff_mem.mp hc)
+              exact hW.2.2.2.1.assigned_of_table h0 (List.contains_iff_mem.mp hc)
             unfold mappedPageLive
             rw [← hA0, resolveAsidRoot_of_root hWF hObjF (by rw [hA0]; exact hV0)]
             have hL : Rf.lookup v = some e := hGet
@@ -756,8 +756,7 @@ theorem cspaceDeleteSlotCore_preserves_teardownWellFormed {addr : CSpaceAddr}
     intro r h; subst h; simp [KernelObject.holdsSlots] at hH
   refine teardownWellFormed_of_roots_eq
     (storeObject_preserves_objects_invExt st _ _ _ hW.1 hS) ?_ (fun oid r => ?_) hW
-  · rw [storeObject_asidTable_non_vspaceRoot st _ _ _ hNR hS, hO]
-    cases o <;> simp_all [KernelObject.holdsSlots]
+  · exact storeObject_asidPools hS
   · by_cases hK : oid = addr.cnode
     · subst hK
       rw [storeObject_objects_eq st _ _ _ hW.1 hS, hO]
@@ -990,7 +989,7 @@ theorem cspaceClearFrameMapping_preserves_teardownWellFormed {addr : CSpaceAddr}
   have hO := (SystemState.getCNode?_eq_some_iff st addr.cnode cn).1 hC
   refine teardownWellFormed_of_roots_eq
     (storeObject_preserves_objects_invExt st _ _ _ hW.1 hS) ?_ (fun oid r => ?_) hW
-  · rw [storeObject_asidTable_non_vspaceRoot st _ _ _ (fun r h => by cases h) hS, hO]
+  · exact storeObject_asidPools hS
   · by_cases hK : oid = addr.cnode
     · subst hK
       rw [storeObject_objects_eq st _ _ _ hW.1 hS, hO]
@@ -1619,7 +1618,7 @@ theorem detachTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : 
     rw [Architecture.recordPhysicalWrites_objects]; exact hO
   unfold storeObjectState
   rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hO2
-    (fun r => r.withoutTablesBeneath inst table) rfl]
+    (fun r => r.withoutTablesBeneath inst table)]
   dsimp only
   unfold detachTableAt handRootSpareCells
   rw [hR]

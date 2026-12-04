@@ -51,9 +51,9 @@ enforcement, and scheduling.
 |-----------|-------|
 | **Package version** | `0.37.108` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 731,624 across 746 Lean files |
-| **Test LoC** | 96,825 across 75 Lean test suites |
-| **Proved declarations** | 27,411 theorem/lemma declarations (zero sorry/axiom) |
+| **Production LoC** | 730,836 across 747 Lean files |
+| **Test LoC** | 96,830 across 75 Lean test suites |
+| **Proved declarations** | 27,381 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
 | **Active workstream** | **WS-BP (the bare-metal boot path)** — SM10.1's content, unblocked at v0.35.203; **BP0 (cross-implementation agreement) landed at v0.36.2** (§6.2.2), and **BP1 (aarch64 Lean object code) at v0.36.2** (§6.2.3), **BP2.1 (the Lean heap)** at v0.36.2 (§6.2.4), **BP2.2 (the kernel's Lean runtime, in Rust)** at v0.36.2 (§6.2.5), **BP2.3/BP2.4 (the library initializer, failing closed)** at v0.36.2 (§6.2.6), **BP2.6 (the boot map built from constants)** at v0.36.2 (§6.2.7), and **BP3 (the RPi5 deployment, which boots, and the proof-layer bundle of the state it installs)** at v0.36.2 (§6.2.8, §8.14.2), and **BP4.1/BP4.2 (the `lean_kernel_main` entry, and the install ordered before the secondaries by a type)** at v0.36.2 (§6.2.9), and **BP4.3/BP4.4 (the firmware's device tree reaching Lean, and the entry booting the deployment on the variant it describes)** at v0.36.2 (§6.2.10), and **BP4.5 (the image's loaded bytes cleaned to the Point of Unification before any thread can fetch)** at v0.36.2 (§6.2.11), and **BP4.6 (the verified board's RAM outside the kernel's extent mapped, and the boot map sealed before any secondary is released)** and **BP4.7 (that RAM handed to the root task as untypeds)** at v0.36.2 (§6.2.12), and **BP5.1 (the kernel image, a bare-metal binary entered at `_start` under `link.ld`)** and **BP5.2 (the Lean kernel linked into it, under `--gc-sections` from the archive lane's roots)** and **BP5.3 (the firmware's boot files, `kernel8.img` and `config.txt`, cut from that image and checked against it)** and **BP5.4 (its size and section map published with every CI run)** at v0.36.2 (§6.2.13), and **BP5.5 (the firmware's EL2 entry dropped to EL1, with the PSCI conduit following the entry level)** at v0.36.2 (§6.2.15), and **BP6 (every PE marks itself ready after its own per-PE runtime handshake and before it unmasks IRQs, and the boot halts unless every declared PE serves the kernel)** at v0.36.2 (§6.2.16), and **BP7.10 (the first gigabyte's RAM read off the firmware's account, and the constant boot map shrunk to the kernel's reserved extent)** at v0.36.3 (§6.2.17), and **BP7.1 slices 1–3 (frame capabilities, the untyped carve that mints them, and the untyped reset that returns their memory)** at v0.36.4, v0.36.5 and v0.36.6, slice 4a (child untypeds and subtree resets) at v0.36.8, the in-place VSpace-root refusal at v0.36.9, and slice 4b's VSpace-root carve at v0.36.10, `.tcbSetSpace` (a thread runs in a carved address space) at v0.36.11, intermediate page tables at v0.36.12, and every configured address space owning a table page at v0.36.13, which completes BP7.1 (§8.10.2a); BP7.2's user window and 16-bit hardware ASIDs at v0.36.14 and its physical-write ledger and translation install at v0.36.15; BP7.3–BP7.9 at v0.36.16–v0.36.22 (the whole trap frame saved, per-core restore staging, unblock-frame delivery, the live context restore, the delivered declassified badge, overflow message registers, lazily switched FP/SIMD state); and BP7.11 (the boot starts both initial threads, one per domain) at v0.36.23, which completes BP7; BP8.1's first slice (the image built for QEMU's `virt` — its device map from `src/board.rs`, its link script derived from `link.ld`, an arm64 Image header on `_start` — booted there at EL1 and at EL2 by `scripts/test_qemu.sh`) at v0.36.24, and its second (the Lean `virt` binding `SeLe4n/Platform/QemuVirt/` — its board check the RPi5 bridge's own coverage predicates, the RPi5 deployment's layout on it with every boot gate decided, and its own boot entry `lean_kernel_main_qemu_virt`, held by the boot-entry contract's table to its own approved call) at v0.36.25, and its third (the Lean-linked image booted by `scripts/test_qemu.sh --lean-kernel` on four PEs at EL1 and EL2 to every core's first idle dispatch, on every PR — §6.2.18) at v0.36.26, completing BP8.1, and BP8.2 (the four-PE bring-up gate, executed on every PR — §6.2.18) at v0.36.27. **WS-RR (SMP release readiness)** is complete (v0.34.26 → v0.35.203, RR0–RR8). SM10 (release closure → v1.0.0) follows WS-BP. See [`REGISTERED_DEBT.md`](../REGISTERED_DEBT.md) |
@@ -472,8 +472,18 @@ kernel's and are not delegated.  Both threads are `.Inactive`.
 pair of a high slot (`asidHighBits` = 7) and an index in that slot's pool
 (`asidLowBits` = 9); ASID 0 is `ASID.invalid`, seL4's `asidInvalid`, which
 only the kernel's own boot root holds.  The high table is the state field
-`SystemState.asidPools`, a `Vector Bool asidPoolCount` (128 slots, its size
-carried in its type), and a pool is named by its slot: the capability targets
+`SystemState.asidPools`, an `AsidPoolTable` (`Vector (Option AsidPoolEntries)
+asidPoolCount`, 128 slots, its size carried in its type): slot `k` holds
+`none` until a pool is made there, and then the pool's binding array, one word
+per low-ASID entry (`0` for empty, `oid + 1` for a root), built once when the
+pool is made.  Resolution is two-level as in seL4's `findMapForASID`: the
+ASID's high bits select the pool, its low bits the entry
+(`AsidPoolTable.lookup`, read through `SystemState.asidLookup`, the one
+reader).  An assign writes its entry in place and a delete clears it in place
+(`AsidPoolTable.bind`, `.unbind`, over `writeEntry`, which takes the pool out
+of its slot with `Array.modify` and writes its array the same way), so neither
+allocates.  Since v0.37.108 this is the only ASID storage: the global
+`asidTable` Robin Hood table is retired.  A pool is named by its slot: the capability targets
 `.asidControl` (seL4's ASIDControl) and `.asidPool k` name no object.  A
 binding configures the pools its boot takes (`bootAsidPools`, `[0, 64]` on
 both boards); `PlatformConfig.wellFormed` requires each in range and, when any
@@ -486,14 +496,10 @@ the ASID-control capability at slot `17` and pool 0's at slot `18` (`virt`:
 v0.37.107, below); the control capability selects nothing yet, and the plan's
 SX53.2 row orders the bindings' projection, the make-pool and the deletes.
 
-**The pool invariant (since v0.37.108).**  Every ASID the table binds lies in
-the pool of a taken high slot, and ASID 0 is bound to nothing
-(`Architecture.asidPoolsWellFormed`).  It is the fifth conjunct of
-`kernelRecordsSound`, so every kernel entry carries it: the started boot
-establishes it (`bootFromPlatformCheckedStartedFor_asidPoolsWellFormed`), every
-records frame keeps the ASID table and the pool table, and the assign, the one
-transition that binds, keeps it
-(`asidPoolAssign_preserves_asidPoolsWellFormed`).  Beside it, every binding
+**The pool shape (since v0.37.108).**  Every bound ASID lies in the pool of a
+taken high slot, and ASID 0 is bound to nothing.  Both hold by the storage's
+shape, of every state (`AsidPoolTable.taken_of_lookup`,
+`AsidPoolTable.lookup_invalid`), so no invariant states them.  Every binding
 carries its root's label (`asidBindingsLabelled`, l4v's `pasASIDAbs` agreeing
 with `pasObjectAbs`): the boot establishes it under its slot ranges
 (`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`), a step that binds
@@ -531,8 +537,8 @@ table is `failedLookup`; a full pool is `targetSlotOccupied` (seL4's
 `DeleteFirst`); else the root is stored with the least free ASID of the pool
 (`asidPoolFreeAsid?`; the compiled scan is a loop with no closure,
 `asidPoolFreeAsidLoop`, equal to it for every state and slot by an
-unconditional `@[csimp]`, `asidPoolFreeAsid?_eq_loop`), which binds it in the ASID table
-(`asidPoolAssign_store_asidTable`).  seL4's pool-mismatch check is vacuous here,
+unconditional `@[csimp]`, `asidPoolFreeAsid?_eq_loop`), which writes its pool
+entry in place (`asidPoolAssign_asidLookup`).  seL4's pool-mismatch check is vacuous here,
 since a pool is named by its slot.  seLe4n's flow gate (D89) runs after seL4's
 checks: the root's label must be the pool's (`asidPoolAssignLabelGate`,
 `asidPoolAssignLabelAdmits`), or the assign is `flowDenied`; so an observer the
@@ -540,9 +546,9 @@ pool's label does not flow to sees neither
 (`asidPoolAssign_rootHidden_of_poolHidden`,
 `asidPoolAssign_preserves_projection`).
 
-An unassigned root holds `ASID.invalid`.  The ASID table never binds it
-(`asidTableBind`, `asidTableUnbind`): the fourth conjunct of
-`asidTableConsistent` says the table has no entry at ASID 0 and an unnamed
+An unassigned root holds `ASID.invalid`.  No pool entry ever names it
+(`AsidPoolTable.lookup_invalid`): the fourth conjunct of
+`asidBindingsConsistent` says an unnamed
 root carries no mapping epoch and installs no table, so no mapping or table
 install reaches it (the map and table-map admissions require a named ASID).
 The kernel's own boot root is the kernel's global address space
@@ -555,7 +561,7 @@ only when that space is named (`rootServerInstallable`).  A started boot holds
 no unnamed root.  Since v0.37.108 many roots may hold ASID 0 (each carve makes
 one), so root uniqueness (`vspaceAsidRootsUnique`) and cross-ASID isolation
 (`vspaceCrossAsidIsolation`) are stated of assigned roots, and uniqueness
-follows from the table's consistency (`asidTableConsistent.rootsUnique`).
+follows from the bindings' consistency (`asidBindingsConsistent.rootsUnique`).
 
 **The unassigned root (since v0.37.108).**  `.untypedRetype` carves a VSpace
 root unassigned, as seL4 carves one: no ASID is drawn, so the retype has no ASID
@@ -5238,23 +5244,22 @@ hardware target, the expected maximum object count is `maxObjects = 65536`.
   **Machine-checked (AF2-A)**: `storeObject_existing_preserves_objectIndex_length`
   proves in-place mutations preserve `objectIndex` length exactly.
 - **Boot-sized tables** (since `v0.37.16`, WS-UC UC3): the boot builds the
-  object table and the ASID table at `bootTableCapacity` = 2^17 slots, which
-  holds `maxObjects` objects and `maxAsidValue` (65536) ASIDs below the 75% load
-  at which `RHTable.insert` resizes (`4 · 65535 < 3 · 131072`).  On such a
+  object table at `bootTableCapacity` = 2^17 slots, which holds `maxObjects`
+  objects below the 75% load at which `RHTable.insert` resizes.  On such a
   table in bound `insert` equals `insertNoResize`
-  (`SystemState.objects_insert_eq_insertNoResize`,
-  `SystemState.asidTable_insert_eq_insertNoResize`), so a live insert never
+  (`SystemState.objects_insert_eq_insertNoResize`), so a live insert never
   rebuilds a slot array.  The capacity fact (`SystemState.tablesPresized`) is
   `bookkeepingAgrees.presized`, part of the bundle's 22nd conjunct, and every
-  kernel entry keeps it: no step shrinks either table (`ghostsKept`'s
-  `objectsCapacity` / `asidCapacity`).  Corollaries
-  `proofLayerInvariantBundle.objects_insert_eq_insertNoResize`,
-  `.asidTable_insert_eq_insertNoResize`; the carve's heap model reads no
-  resize there (`rhInsertResizeHeapBytes_objects_eq_zero`).  Only the boot's
-  own state holds boot-sized tables: the boot starts from
+  kernel entry keeps it: no step shrinks the table (`ghostsKept`'s
+  `objectsCapacity`).  Corollary
+  `proofLayerInvariantBundle.objects_insert_eq_insertNoResize`; the carve's heap
+  model reads no resize there (`rhInsertResizeHeapBytes_objects_eq_zero`).
+  The ASID pool table is a fixed-size vector, so it never resizes (since
+  v0.37.108, when it replaced the ASID Robin Hood table).  Only the boot's
+  own state holds a boot-sized table: the boot starts from
   `SystemState.bootEmpty ()` (through `mkEmptyIntermediateState ()`), which
-  builds both tables where the boot calls it (`RHTable.emptyFresh`,
-  `never_extract`), so the boot owns and fills them in place; the default
+  builds it where the boot calls it (`RHTable.emptyFresh`,
+  `never_extract`), so the boot owns and fills it in place; the default
   state keeps 16-slot tables, so no closed state a module initializer builds
   holds a boot-sized table.  The bundle's base case is the empty boot
   (`emptyBoot_proofLayerInvariantBundle`, from `emptyBoot_bootLinkedShape`).
@@ -5333,7 +5338,7 @@ hardware target, the expected maximum object count is `maxObjects = 65536`.
   unchanged once, of the primitive
   (`rewriteObject_preserves_objectIndexSetComplete`,
   `rewriteObject_preserves_objectTypeMetadataConsistent`,
-  `rewriteObject_preserves_asidTableConsistent`,
+  `rewriteObject_preserves_asidBindingsConsistent`,
   `rewriteObject_preservesFieldsOutside`).  CNodes and VSpace roots are
   refused by `KernelObjectType.rewriteNeutral`, because their contents are
   bookkeeping; a key that may hold nothing is stored, through `storeObject`

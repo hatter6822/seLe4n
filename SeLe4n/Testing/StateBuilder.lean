@@ -99,6 +99,25 @@ def withLifecycleObjectType
     (objTy : KernelObjectType) : BootstrapBuilder :=
   { builder with lifecycleObjectTypes := (oid, objTy) :: builder.lifecycleObjectTypes }
 
+/-- The pool table a test state starts from: a pool in the slot of every
+VSpaceRoot's ASID, and each root's ASID bound in it (WS-SX SX53.2 part 4). -/
+def builderAsidPools (objects : List (SeLe4n.ObjId × KernelObject)) : AsidPoolTable :=
+  let roots := objects.filterMap fun (oid, obj) =>
+    match obj with
+    | .vspaceRoot root => if root.asid = SeLe4n.ASID.invalid then none else some (root.asid, oid)
+    | _ => none
+  roots.foldl (fun t (a, oid) => t.bind a oid)
+    (AsidPoolTable.withPools (roots.map (·.1.poolSlot)))
+
+/-- **A fixture's pool table with a pool in each slot `slots` lists**: a slot
+that already holds a pool keeps it, with its bindings; an empty slot gets a
+pool with every entry empty. -/
+def withAsidPoolSlots (t : AsidPoolTable) (slots : List Nat) : AsidPoolTable :=
+  Vector.ofFn fun k =>
+    match t[k] with
+    | some e => some e
+    | none => if slots.contains k.val then some (Vector.replicate asidPoolSize 0) else none
+
 /-- **Put thread `tid`'s IPC buffer in a frame of its own**: frame `frameId`
 at `base` (page-aligned) joins the objects, and a read-write capability to it
 is written into the thread's buffer slot (`TCB.ipcBufferSlot`), where seL4's
@@ -150,11 +169,9 @@ private def buildUnqueued (builder : BootstrapBuilder) : SystemState :=
       objectTypesGhost :=
         SeLe4n.Erased.mk (SeLe4n.Kernel.RobinHood.RHTable.ofList builder.lifecycleObjectTypes)
     }
-    -- WS-G3/F-P06: Populate ASID table from VSpaceRoot objects
-    asidTable := SeLe4n.Kernel.RobinHood.RHTable.ofList (builder.objects.filterMap fun (oid, obj) =>
-      match obj with
-      | .vspaceRoot root => some (root.asid, oid)
-      | _ => none)
+    -- WS-G3/F-P06: bind every VSpaceRoot's ASID, each in a pool made for its
+    -- slot (WS-SX SX53.2 part 4)
+    asidPools := builderAsidPools builder.objects
   }
 
 /-- Link every supplied reply-blocked thread onto its server's reply-waiter
@@ -322,7 +339,7 @@ then has to be added in six places, and a suite that lags behind stops
 compiling — the duplication has no upside and one clear downside. -/
 def emptyFrozenSystemState : FrozenSystemState :=
   { objects := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
-    asidTable := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
+    asidPools := AsidPoolTable.empty
     interfaceRegistry := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
     cdt := .empty
     scheduler :=

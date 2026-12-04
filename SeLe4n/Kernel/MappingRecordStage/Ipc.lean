@@ -44,7 +44,6 @@ theorem MappingStage.of_postAgrees {st r1 st' : SystemState}
     ⟨fun oid => ((hK h) oid).trans (hA.objects.kindPreservingAt oid),
       ⟨hA.objectIndex.trans (hK h).ghosts.index, hA.objectIndexSet.trans (hK h).ghosts.indexSet,
         by rw [hA.lifecycle]; exact (hK h).ghosts.types, hC h,
-        by rw [hA.asidTable]; exact (hK h).ghosts.asidCapacity,
         hA.idPools.trans (hK h).ghosts.pools⟩⟩
 
 /-! ### The per-core legs shrink no object table
@@ -69,14 +68,14 @@ theorem notificationSignalOnCore_objects_capacity_le
       simp only
       cases hStore : storeObject notificationId _ st with
       | error e => simp only; exact Nat.le_refl _
-      | ok pair => simp only; exact (storeObject_capacity_le hStore).1
+      | ok pair => simp only; exact (storeObject_capacity_le hStore)
     | some waiter =>
       simp only
       cases hStore : storeObject notificationId _ st with
       | error e => simp only; exact Nat.le_refl _
       | ok pair =>
         simp only
-        have hC1 := (storeObject_capacity_le hStore).1
+        have hC1 := (storeObject_capacity_le hStore)
         have hObj1 := storeObject_preserves_objects_invExt' st notificationId _ pair hObjInv hStore
         cases hTcb : storeTcbSignalWoken pair.2 waiter badge with
         | error e => simp only; exact Nat.le_refl _
@@ -112,7 +111,7 @@ theorem notificationWaitOnCore_objects_capacity_le
         | error e => simp only; exact Nat.le_refl _
         | ok st'' =>
           simp only
-          exact Nat.le_trans (storeObject_capacity_le hStore).1
+          exact Nat.le_trans (storeObject_capacity_le hStore)
             (storeTcbIpcState_kindPreservingWrite hObj1 hTcb).ghosts.objectsCapacity
     | none =>
       simp only
@@ -126,7 +125,7 @@ theorem notificationWaitOnCore_objects_capacity_le
           | error e => simp only; exact Nat.le_refl _
           | ok pair =>
             simp only
-            have hC1 := (storeObject_capacity_le hStore).1
+            have hC1 := (storeObject_capacity_le hStore)
             have hObj1 := storeObject_preserves_objects_invExt' st notificationId _ pair hObjInv hStore
             cases hTcb : storeTcbIpcStateAndMessage_fromTcb pair.2 waiter tcb
                 (.blockedOnNotification notificationId) none with
@@ -143,7 +142,7 @@ theorem notificationWaitOnCore_objects_capacity_le
                   simp only [hSO] at hTcb
                   have hE := Except.ok.inj hTcb; subst hE
                   exact ⟨storeObject_preserves_objects_invExt' pair.2 waiter.toObjId _ p hObj1 hSO,
-                    (storeObject_capacity_le hSO).1⟩
+                    (storeObject_capacity_le hSO)⟩
               cases hLink : linkNtfnWaiter st2 waiter ntfn.waitTail with
               | error e => simp only; exact Nat.le_refl _
               | ok st'' =>

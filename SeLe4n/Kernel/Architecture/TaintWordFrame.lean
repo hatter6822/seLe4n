@@ -673,7 +673,7 @@ theorem resolveAsidRoot_of_objectsAgreeOffTaint
     (hA : st.objectsAgreeOffTaint { st with objects := O }) (asid : SeLe4n.ASID) :
     resolveAsidRoot { st with objects := O } asid = resolveAsidRoot st asid := by
   unfold resolveAsidRoot
-  simp only [objectsAgreeOffTaint.getVSpaceRoot?_eq hA]
+  simp only [objectsAgreeOffTaint.getVSpaceRoot?_eq hA, SystemState.asidLookup]
 
 theorem tlbConsistent_of_objectsAgreeOffTaint
     (hA : st.objectsAgreeOffTaint { st with objects := O }) (h : tlbConsistent st st.tlb) :

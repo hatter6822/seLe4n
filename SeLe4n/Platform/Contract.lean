@@ -188,7 +188,7 @@ open SeLe4n.Model
     threading the root through the builder.
 
     Distinct from `Platform.Boot.ObjectEntry` because the boot VSpaceRoot
-    has special `asidTable` registration semantics — handled by
+    has special ASID-pool registration semantics — handled by
     `installBootVSpaceRoot` rather than the standard `createObject`
     builder.  Lifted to `Platform.Contract` so platform bindings can
     expose the optional boot root via the typeclass without pulling in
@@ -225,8 +225,9 @@ class PlatformBinding (platform : Type) where
 
       When set, `Platform.Boot.bootFromPlatformChecked` threads the
       entry through `installBootVSpaceRoot` after the standard
-      `initialObjects` fold, registering the VSpace's ASID in
-      `asidTable` so subsequent VSpace operations can resolve it.
+      `initialObjects` fold, installing it as the kernel's global
+      address space (`globalVSpaceRoot`); it holds no ASID, so it binds
+      no ASID pool entry (`bootAsidsPooled`).
 
       The default `none` is kept on the typeclass field for
       compatibility with future bare-metal platforms that boot in

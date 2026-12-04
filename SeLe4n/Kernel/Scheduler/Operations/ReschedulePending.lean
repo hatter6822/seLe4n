@@ -370,10 +370,9 @@ theorem markKeyChangeFrom_ghostsKept (pre post : SystemState) (tid : SeLe4n.Thre
     SystemState.ghostsKept (markKeyChangeFrom pre post tid) post :=
   have e := markKeyChangeFrom_extract_frame
     (fun s => (s.objectIndex, s.objectIndexSet, s.lifecycle.objectTypes, s.objects.capacity,
-      s.asidTable.capacity, s.idPools)) pre post tid (fun _ _ => rfl)
+      s.idPools)) pre post tid (fun _ _ => rfl)
   ⟨congrArg (·.1) e, congrArg (·.2.1) e, congrArg (·.2.2.1) e,
-    Nat.le_of_eq (congrArg (·.2.2.2.1) e).symm, Nat.le_of_eq (congrArg (·.2.2.2.2.1) e).symm,
-    congrArg (·.2.2.2.2.2) e⟩
+    Nat.le_of_eq (congrArg (·.2.2.2.1) e).symm, congrArg (·.2.2.2.2) e⟩
 
 /-- The `.reschedule` SGIs a step owes, from the flag vector captured before
 dispatch and the committed state's: one per core whose flag went
@@ -542,12 +541,6 @@ theorem markKeyChangeFor_onlyObjectsSchedulerDiffer (st : SystemState) (tid : Se
     (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) :
     (markKeyChangeFor st tid k).lifecycle = st.lifecycle :=
   markKeyChangeFor_extract_frame (fun s => s.lifecycle) st tid k
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markKeyChangeFor_asidTable (st : SystemState) (tid : SeLe4n.ThreadId)
-    (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) :
-    (markKeyChangeFor st tid k).asidTable = st.asidTable :=
-  markKeyChangeFor_extract_frame (fun s => s.asidTable) st tid k
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
 @[simp] theorem markKeyChangeFor_interfaceRegistry (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -758,9 +751,9 @@ theorem markKeyChangeFor_reschedulePendingOnCore_mono (st : SystemState)
   markKeyChangeFrom_extract_frame (fun s => s.lifecycle) pre st tid
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
-@[simp] theorem markKeyChangeFrom_asidTable (pre st : SystemState) (tid : SeLe4n.ThreadId) :
-    (markKeyChangeFrom pre st tid).asidTable = st.asidTable :=
-  markKeyChangeFrom_extract_frame (fun s => s.asidTable) pre st tid
+@[simp] theorem markKeyChangeFrom_asidPools (pre st : SystemState) (tid : SeLe4n.ThreadId) :
+    (markKeyChangeFrom pre st tid).asidPools = st.asidPools :=
+  markKeyChangeFrom_extract_frame (fun s => s.asidPools) pre st tid
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
 @[simp] theorem markKeyChangeFrom_interfaceRegistry (pre st : SystemState) (tid : SeLe4n.ThreadId) :
@@ -939,11 +932,6 @@ theorem markKeyChangeFor_reschedulePendingOnCore_mono (st : SystemState)
 @[simp] theorem markCandidacyGainFor_lifecycle (st : SystemState) (tid : SeLe4n.ThreadId) (b : Bool) :
     (markCandidacyGainFor st tid b).lifecycle = st.lifecycle :=
   markCandidacyGainFor_extract_frame (fun s => s.lifecycle) st tid b
-    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
-
-@[simp] theorem markCandidacyGainFor_asidTable (st : SystemState) (tid : SeLe4n.ThreadId) (b : Bool) :
-    (markCandidacyGainFor st tid b).asidTable = st.asidTable :=
-  markCandidacyGainFor_extract_frame (fun s => s.asidTable) st tid b
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
 @[simp] theorem markCandidacyGainFor_interfaceRegistry (st : SystemState) (tid : SeLe4n.ThreadId) (b : Bool) :

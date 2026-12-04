@@ -139,9 +139,9 @@ run_check "INVARIANT" bash -lc 'source ~/.elan/env && lake build tests.Invariant
 # WS-B1 closure anchors: VSpace transitions, invariants, and ADR publication.
 run_check "INVARIANT" rg -n '^structure VSpaceRoot($|[ ({:\[\]])' SeLe4n/Model/Object/Structures.lean
 run_check "INVARIANT" rg -n '^def resolveAsidRoot($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpace.lean
-# WS-G3/F-P06: resolveAsidRoot now uses asidTable O(1) lookup, NOT objectIndex.findSome? O(n) scan.
+# WS-G3/F-P06: resolveAsidRoot reads the ASID binding (the two-level pool lookup), NOT an objectIndex.findSome? O(n) scan.
 run_check "INVARIANT" bash -lc "! rg -n '^\s*st.objectIndex.findSome\?' SeLe4n/Kernel/Architecture/VSpace.lean"
-run_check "INVARIANT" rg -n 'st.asidTable' SeLe4n/Kernel/Architecture/VSpace.lean
+run_check "INVARIANT" rg -n 'st.asidLookup' SeLe4n/Kernel/Architecture/VSpace.lean
 run_check "INVARIANT" rg -n '^def vspaceMapPage($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpace.lean
 run_check "INVARIANT" rg -n '^def vspaceUnmapPage($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpace.lean
 run_check "INVARIANT" rg -n '^def vspaceLookup($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpace.lean
@@ -420,12 +420,12 @@ run_check "INVARIANT" rg -n '^theorem mintDerivedCap_target_preserved_with_badge
 run_check "INVARIANT" rg -n '^theorem vspaceMapPage_success_preserves_vspaceInvariantBundle($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpaceInvariant.lean
 
 # WS-D3/WS-G3 F-08 VSpace resolveAsidRoot extraction/characterization lemmas.
-# WS-G3: resolveAsidRoot_some_implies replaced by resolveAsidRoot_some_implies_obj (asidTable-based).
-# WS-G3: resolveAsidRoot_of_unique_root replaced by resolveAsidRoot_of_asidTable_entry (no uniqueness needed).
+# WS-G3: resolveAsidRoot_some_implies replaced by resolveAsidRoot_some_implies_obj (binding-based).
+# WS-G3: resolveAsidRoot_of_unique_root replaced by resolveAsidRoot_of_asidLookup (no uniqueness needed).
 run_check "INVARIANT" rg -n '^theorem resolveAsidRoot_some_implies_obj($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpace.lean
-run_check "INVARIANT" rg -n '^theorem resolveAsidRoot_of_asidTable_entry($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpace.lean
+run_check "INVARIANT" rg -n '^theorem resolveAsidRoot_of_asidLookup($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpace.lean
 run_check "INVARIANT" rg -n '^def vspaceAsidRootsUnique($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpace.lean
-run_check "INVARIANT" rg -n '^def asidTableConsistent($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpaceInvariant.lean
+run_check "INVARIANT" rg -n '^def asidBindingsConsistent($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpaceInvariant.lean
 
 # WS-D4 F-07: the service dependency graph and its cycle detection were removed
 # in WS-ZA ZA5.4 part 32; the error variant keeps its ABI code (16).
@@ -519,7 +519,7 @@ run_check "INVARIANT" rg -n 'capabilityRightsStructuralChecks' SeLe4n/Testing/In
 run_check "INVARIANT" rg -n 'lifecycleMetadataChecks' SeLe4n/Testing/InvariantChecks.lean
 run_check "INVARIANT" rg -n 'vspaceAsidUniquenessChecks' SeLe4n/Testing/InvariantChecks.lean
 # WS-G3/F-P06: ASID table consistency runtime checks must remain present.
-run_check "INVARIANT" rg -n 'asidTableConsistencyChecks' SeLe4n/Testing/InvariantChecks.lean
+run_check "INVARIANT" rg -n 'asidBindingConsistencyChecks' SeLe4n/Testing/InvariantChecks.lean
 
 # WS-G7/F-P11: notification waiter consistency runtime checks must remain present.
 run_check "INVARIANT" rg -n 'notificationWaiterConsistentChecks' SeLe4n/Testing/InvariantChecks.lean
@@ -2908,7 +2908,7 @@ run_check "INVARIANT" rg -n '^theorem storeObject_eq_withObjectStored\b' SeLe4n/
 # The bookkeeping is unchanged by theorem, unconditionally.
 run_check "INVARIANT" rg -n '^theorem rewriteObject_preserves_objectIndexSetComplete\b' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^theorem rewriteObject_preserves_objectTypeMetadataConsistent\b' SeLe4n/Model/State.lean
-run_check "INVARIANT" rg -n '^theorem rewriteObject_preserves_asidTableConsistent\b' SeLe4n/Kernel/Architecture/VSpaceInvariant.lean
+run_check "INVARIANT" rg -n '^theorem rewriteObject_preserves_asidBindingsConsistent\b' SeLe4n/Kernel/Architecture/VSpaceInvariant.lean
 run_check "INVARIANT" rg -n '^theorem rewriteObject_preservesFieldsOutside\b' SeLe4n/Kernel/CrossSubsystem.lean
 run_check "INVARIANT" rg -n '^theorem updateTcb_preservesFieldsOutside\b' SeLe4n/Kernel/CrossSubsystem.lean
 # NEGATIVE: the first migrated file carries no raw store write at all -- every
@@ -3738,7 +3738,7 @@ run_check "INVARIANT" rg -n -F 'ASSERT(__rodata_start == __text_end, "the read-o
 # goes through `createBootObject`, which registers a VSpace root's ASID.
 run_check "INVARIANT" rg -n '^def createBootObject \(ist : IntermediateState\) \(entry : ObjectEntry\) : IntermediateState :=' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^  objs\.foldl createBootObject ist$' SeLe4n/Platform/Boot.lean
-run_check "INVARIANT" rg -n '^def bootEntryAsidTable\b' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n '^def bootEntryAsidPools\b' SeLe4n/Platform/Boot.lean
 # BP3.1 — a configured VSpace root is admitted under the USER check (an ASID
 # and no mappings); the kernel root's check no longer judges config objects.
 run_check "INVARIANT" rg -n -U '^  \| \.vspaceRoot vsr =>\n    SeLe4n\.Platform\.RPi5\.VSpaceBoot\.bootSafeUserVSpaceRootCheck vsr$' SeLe4n/Platform/Boot.lean
@@ -3770,7 +3770,7 @@ run_check "INVARIANT" rg -n '^    rootServer := PlatformBinding\.rootServerFor \
 # configuration, and the last boot stage builds the pools a retype draws from.
 run_check "INVARIANT" rg -n '^    objIdRanges := PlatformBinding\.objIdRanges \(platform := platform\)$' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n -U '^    memoryPartitions := PlatformBinding\.memoryPartitionsFor \(platform := platform\)\n      config\.machineConfig\n    bootAsidPools := PlatformBinding\.bootAsidPools \(platform := platform\)\n    asidSlotRanges := PlatformBinding\.asidSlotRanges \(platform := platform\) \}$' SeLe4n/Platform/FFI.lean
-run_check "INVARIANT" rg -n -U '^  state :=\n    let pools := bootIdPools config\.objIdRanges ist\.state\n    \{ linkBootSlots ist\.state \(bootLinkOrder config ist\.state\) with\n        idPools := pools, asidPools := bootAsidPoolTable config\.bootAsidPools \}$' SeLe4n/Platform/Boot/CapabilityLinks.lean
+run_check "INVARIANT" rg -n -U '^  state :=\n    let pools := bootIdPools config\.objIdRanges ist\.state\n    \{ linkBootSlots ist\.state \(bootLinkOrder config ist\.state\) with\n        idPools := pools \}$' SeLe4n/Platform/Boot/CapabilityLinks.lean
 run_check "INVARIANT" rg -n '^  rootServerFor := fun _ => qemuVirtRootServerAt qemuVirtRootServerFrameSlot$' SeLe4n/Platform/QemuVirt/Contract.lean
 run_check "INVARIANT" rg -n '^    rootServerFor := fun _ => Exerciser\.rootServer qemuVirtBootRamExtensions$' SeLe4n/Platform/QemuVirt/Exerciser.lean
 run_check "INVARIANT" rg -n '^    rootServerFor := fun board => Exerciser\.rootServer \(rpi5BootRamExtensions \(rpi5VariantFor board\)\)$' SeLe4n/Platform/RPi5/Exerciser.lean
@@ -3835,7 +3835,7 @@ run_check "INVARIANT" rg -n '^theorem proofLayerInvariantBundle_of_bootShape($|[
 run_check "INVARIANT" rg -n '^def bootObjectShape($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^def bootQuiescentFields($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^  refine proofLayerInvariantBundle_of_bootShape ist hShape hFields hTree hAsid hAsidUnique$' SeLe4n/Platform/Boot.lean
-run_check "INVARIANT" rg -n '^theorem bootFromPlatformChecked_ok_asidTableConsistent($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n '^theorem bootFromPlatformChecked_ok_asidBindingsConsistent($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem rpi5DeploymentBootStateAt_invariantBridge($|[ ({:\[\]])' SeLe4n/Platform/RPi5/Deployment.lean
 run_check "INVARIANT" rg -n '^  bootToRuntime_invariantBridge_installed _ PlatformBinding\.declaredCores_nodup _ _$' SeLe4n/Platform/RPi5/Deployment.lean
 run_check "INVARIANT" rg -n '^theorem PlatformBinding\.declaredCores_nodup($|[ ({:\[\]])' SeLe4n/Platform/Contract.lean
@@ -4131,7 +4131,7 @@ run_negative_check "INVARIANT" rg -n '\buntypedReset(FromCap|Slot|AdmittedAt|Per
 run_negative_check "INVARIANT" rg -n '\buntypedResetWithShootdown|\buntypedResetShootdownAsids\b|\bretireCarvedObjects\b|\bcarvedSubtree[A-Z][A-Za-z]*\b|\buntypedCarvedSubtree\b|\bobjectNamesListed\b|\bretypeAsidRoundFold\b|\buntypedReset_ok_[a-z]' SeLe4n tests
 run_check "INVARIANT" rg -n -U 'def unmapLivePages[^\n]*(\n([ \t][^\n]*)?)*      if mappedPageLive st p then\n        match Architecture\.vspaceUnmapPageWithShootdownAndIcacheBroadcast' SeLe4n/Kernel/Architecture/PageTeardown.lean
 run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*\n  if \(st\.getFrame\? id\)\.isSome \|\| \(st\.getUntyped\? id\)\.isSome \|\|\n      \(st\.getVSpaceRoot\? id\)\.isSome \|\| \(st\.getPageTable\? id\)\.isSome then' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
-run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*(\n([ \t][^\n]*)?)*          \| some root => st\.asidTable\.erase root\.asid' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*(\n([ \t][^\n]*)?)*          \| some root => st\.asidPools\.unbind root\.asid' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
 run_check "INVARIANT" rg -n '^theorem of_inertOrAbsentWrites($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/ReadViewAgreement.lean
 # Every live mapping is recorded on a capability to its frame: the invariant,
 # its place in the bundle, boot's establishment and the arms proven to keep it.
@@ -5537,8 +5537,8 @@ run_check "INVARIANT" rg -n -U 'def retireRecordedObject[^\n]*(\n([ \t][^\n]*)?)
 # WS-SX SX43 (review): a released ASID's round retires the ASID on the
 # executing core's own view, in the specification and as compiled, and the
 # final-delete retire keeps every core's cached translations admissible.
-run_check "INVARIANT" rg -n -U 'noncomputable def asidReleaseRound \(executingCore[^\n]*\n[^\n]*\n  Architecture\.tlbShootdownBroadcastCoalescing\n    \(Architecture\.tlbInvalidateOnCore \{ s with tlb := adapterFlushTlbByAsid s\.tlb a \}\n      executingCore \(Architecture\.encodeAsidInvalidation a\)\)\n    executingCore \(Architecture\.shootdownTargets executingCore\)\n    \(Architecture\.encodeAsidInvalidation a\)$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
-run_check "INVARIANT" rg -n -U 'def asidReleaseRoundImpl \(executingCore[^\n]*\n[^\n]*\n  Architecture\.tlbShootdownBroadcastAsid\n    \(Architecture\.tlbDrainAsidOnCore \{ s with tlb := adapterFlushTlbByAsid s\.tlb a \}\n      executingCore \(UInt16\.ofNat a\.toNat\)\)\n    executingCore \(Architecture\.shootdownTargets executingCore\) a$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
+run_check "INVARIANT" rg -n -U 'noncomputable def asidReleaseRound \(executingCore[^\n]*\n[^\n]*\n  if a = SeLe4n\.ASID\.invalid then s else\n  Architecture\.tlbShootdownBroadcastCoalescing\n    \(Architecture\.tlbInvalidateOnCore \{ s with tlb := adapterFlushTlbByAsid s\.tlb a \}\n      executingCore \(Architecture\.encodeAsidInvalidation a\)\)\n    executingCore \(Architecture\.shootdownTargets executingCore\)\n    \(Architecture\.encodeAsidInvalidation a\)$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
+run_check "INVARIANT" rg -n -U 'def asidReleaseRoundImpl \(executingCore[^\n]*\n[^\n]*\n  if a = SeLe4n\.ASID\.invalid then s else\n  Architecture\.tlbShootdownBroadcastAsid\n    \(Architecture\.tlbDrainAsidOnCore \{ s with tlb := adapterFlushTlbByAsid s\.tlb a \}\n      executingCore \(UInt16\.ofNat a\.toNat\)\)\n    executingCore \(Architecture\.shootdownTargets executingCore\) a$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem asidReleaseRound_eq_impl($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/RetypeWrappers.lean
 run_check "INVARIANT" rg -n '^theorem asidReleaseRound_preserves_tlbInvalidationConsistent_perCore($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FinalRetire.lean
 run_check "INVARIANT" rg -n '^theorem retireRecordedObject_preserves_tlbInvalidationConsistent_perCore($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FinalRetire.lean
@@ -7377,13 +7377,12 @@ run_check "INVARIANT" rg -n '^def asidHighBits : Nat := 7$' SeLe4n/Prelude.lean
 run_check "INVARIANT" rg -n '^def asidPoolCount : Nat := 2 \^ asidHighBits$' SeLe4n/Prelude.lean
 run_check "INVARIANT" rg -n '^def ASID\.poolSlot \(asid : ASID\) : Nat := asid\.val / asidPoolSize$' SeLe4n/Prelude.lean
 run_check "INVARIANT" rg -n '^def invalid : ASID := ⟨0⟩$' SeLe4n/Prelude.lean
-run_check "INVARIANT" rg -n '^  asidPools : Vector Bool asidPoolCount := Vector\.replicate asidPoolCount false$' SeLe4n/Model/State.lean
+run_check "INVARIANT" rg -n '^  asidPools : AsidPoolTable := AsidPoolTable\.empty$' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^  \| asidControl \(code : Nat\)$' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^  \| asidPool \(slot : Nat\)$' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^  \| \.vspaceRoot r => decide \(r\.asid ≠ SeLe4n\.ASID\.invalid\) && pools\.contains r\.asid\.poolSlot$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -U '^    config\.initialObjects\.all \(fun e => bootRootAsidPooled config\.bootAsidPools e\.obj\) &&\n    config\.bootVSpaceRoot\.all fun e => decide \(e\.root\.asid = SeLe4n\.ASID\.invalid\)$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem bootAsidsPooled_sound($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
-run_check "INVARIANT" rg -n '^        idPools := pools, asidPools := bootAsidPoolTable config\.bootAsidPools \}$' SeLe4n/Platform/Boot/CapabilityLinks.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_asidsPooled($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
 run_check "INVARIANT" rg -n -U '^   \(SeLe4n\.Slot\.ofNat rpi5AsidControlSlot, Capability\.asidControl\),\n   \(SeLe4n\.Slot\.ofNat rpi5AsidPoolSlot, Capability\.asidPoolOf 0\)\] \+\+$' SeLe4n/Platform/RPi5/Deployment.lean
 run_check "INVARIANT" rg -n -U '^  , \(SeLe4n\.Slot\.ofNat qemuVirtAsidControlSlot, Capability\.asidControl\)\n  , \(SeLe4n\.Slot\.ofNat qemuVirtAsidPoolSlot, Capability\.asidPoolOf 0\) \] \+\+$' SeLe4n/Platform/QemuVirt/Deployment.lean
@@ -7419,21 +7418,20 @@ run_check "INVARIANT" rg -n -U '^const fn asid_pool_assign\(name: &.static str, 
 run_check "INVARIANT" rg -n -U '^  \| \.asidPoolAssign =>\n    match cap\.target with\n    \| \.asidPool slot =>\n      callerExtraCapAddrK st tid xc 0 \(fun _ => \.error \(\.truncatedMessage, st\)\) fun rootCPtr =>\n      resolveCallerCapObjectK tid rootCPtr \(some \.write\) st$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^@\[inline\] def asidPoolAssignChecks \(slot' SeLe4n/Kernel/Architecture/AsidPoolAssign.lean
 run_check "INVARIANT" rg -n '^theorem capTypes_complete \(t : CapType\) : some t ∈ capTypes := by$' scripts/exerciser_route_coverage.lean
-# WS-SX SX53.2 part 4: the pool invariant.  Every ASID the table binds lies in
-# a taken pool and ASID 0 is bound to nothing; it is a conjunct of the records
-# every kernel entry carries, the boot establishes it, and the one transition
-# that binds keeps it.  Beside it, every binding carries its root's label.
-run_check "INVARIANT" rg -n -U '^def asidPoolsWellFormed \(st : SystemState\) : Prop :=\n  \(∀ \(a : SeLe4n\.ASID\) \(oid : SeLe4n\.ObjId\), st\.asidTable\[a\]\? = some oid →\n    asidPoolTaken st a\.poolSlot = true\) ∧\n  st\.asidTable\[SeLe4n\.ASID\.invalid\]\? = none$' SeLe4n/Kernel/Architecture/AsidPoolAssign.lean
-run_check "INVARIANT" rg -n '^    st\.physicalAddressWidthWithinBound ∧ Architecture\.asidPoolsWellFormed st$' SeLe4n/Kernel/KernelRecords/Frame.lean
-run_check "INVARIANT" rg -n '^  pools : st.\.asidPools = st\.asidPools := by asid_pools_kept$' SeLe4n/Kernel/KernelRecords/Frame.lean
-run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_asidPoolsWellFormed($|[ ({:\[\]])' SeLe4n/Kernel/KernelRecords/Boot.lean
-run_check "INVARIANT" rg -n '^theorem asidPoolAssign_preserves_asidPoolsWellFormed($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/AsidPoolAssign.lean
-run_check "INVARIANT" rg -n '^    \(fun hK _ => Architecture\.asidPoolAssign_preserves_asidPoolsWellFormed hK\.2\.2\.2\.2 hK\.1\.2\.1 h\)$' SeLe4n/Kernel/KernelRecords/VSpace.lean
-run_check "INVARIANT" rg -n '^    \(hP : st\.kernelRecordsSound → teardownWellFormed st'"'"' → Architecture\.asidPoolsWellFormed st'"'"'\)$' SeLe4n/Kernel/KernelRecords/VSpace.lean
-run_check "INVARIANT" rg -n '^  · exact hC\.1\.2\.2\.2\.2\.of_shrink hC\.1\.1 hT$' SeLe4n/Kernel/KernelRecords/Delete.lean
-run_check "INVARIANT" rg -n '^    h\.2\.2\.2\.2\.of_shrink h\.1 hT\.1 hT\.2 \(retireFinalObject_asidPools ec target recorder s\)⟩$' SeLe4n/Kernel/KernelRecords/SetSpace.lean
-run_check "INVARIANT" rg -n '^    hK\.2\.2\.2\.2\.of_eq \(storeFresh_asidTable hNone \(fun r e => \(hRoot r e\)\.1\) hS\)$' SeLe4n/Kernel/KernelRecords/Retype.lean
-run_check "INVARIANT" rg -n -U '^def asidBindingsLabelled \(ctx : LabelingContext\) \(st : SystemState\) : Prop :=\n  ∀ \(a : SeLe4n\.ASID\) \(oid : SeLe4n\.ObjId\), st\.asidTable\[a\]\? = some oid →\n    ctx\.asidPoolLabelOf a\.poolSlot = ctx\.objectLabelOf oid$' SeLe4n/Kernel/InformationFlow/Policy.lean
+# WS-SX SX53.2 part 4: the pool table.  Each pool carries its own binding
+# array and a binding is read in two levels (the ASID's high bits pick the
+# pool, its low bits the entry), so every bound ASID lies in a taken pool and
+# ASID 0 is bound to nothing by construction: the retired pool invariant has
+# no conjunct left to carry.  Beside the records, every binding carries its
+# root's label.
+run_check "INVARIANT" rg -n '^abbrev AsidPoolTable := Vector \(Option AsidPoolEntries\) asidPoolCount$' SeLe4n/Model/AsidPoolTable.lean
+run_check "INVARIANT" rg -n -U '^def lookup \(t : AsidPoolTable\) \(a : SeLe4n\.ASID\) : Option SeLe4n\.ObjId :=\n  if a = SeLe4n\.ASID\.invalid then none else\n  match t\[a\.poolSlot\]\? with$' SeLe4n/Model/AsidPoolTable.lean
+run_check "INVARIANT" rg -n '^theorem taken_of_lookup($|[ ({:\[\]])' SeLe4n/Model/AsidPoolTable.lean
+run_negative_check "INVARIANT" rg -n '\basidPoolsWellFormed\b|\basidTable\b|\basidTableBind\b' SeLe4n tests
+run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_asidsPooled($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
+run_check "INVARIANT" rg -n '^theorem asidPoolAssign_asidLookup($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/AsidPoolAssign.lean
+run_check "INVARIANT" rg -n -U '^    \(fun h => teardownWellFormed_assignRoot \(st₁ := Architecture\.withAsidBound st a rootId\)\n      h\.1 hObj hUn hValid hFresh rfl hS hL\.1 hL\.2\)$' SeLe4n/Kernel/KernelRecords/VSpace.lean
+run_check "INVARIANT" rg -n -U '^def asidBindingsLabelled \(ctx : LabelingContext\) \(st : SystemState\) : Prop :=\n  ∀ \(a : SeLe4n\.ASID\) \(oid : SeLe4n\.ObjId\), st\.asidLookup a = some oid →\n    ctx\.asidPoolLabelOf a\.poolSlot = ctx\.objectLabelOf oid$' SeLe4n/Kernel/InformationFlow/Policy.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_asidBindingsLabelled($|[ ({:\[\]])' SeLe4n/Kernel/KernelRecords/Boot.lean
 run_check "INVARIANT" rg -n '^theorem asidPoolAssign_preserves_asidBindingsLabelled($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 # The free-entry scan the compiled assign runs is a loop with no closure, equal
@@ -7451,7 +7449,7 @@ run_check "INVARIANT" rg -n '^  runUnassignedRootChecks$' tests/VSpaceCapability
 # specification and its compiled form both record one only for a root that
 # holds an ASID, and the suite checks the ledger after such a delete.
 run_check "INVARIANT" rg -n -U '^          \| some root =>\n            if root\.asid = SeLe4n\.ASID\.invalid then st\.physicalWrites$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
-run_check "INVARIANT" rg -n '^  if asid = SeLe4n\.ASID\.invalid then withAsidErased st asid$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n '^  if asid = SeLe4n\.ASID\.invalid then withAsidUnbound st asid$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
 run_check "INVARIANT" rg -n '^      assertBool "and its delete owes no ASID invalidation"$' tests/VSpaceCapabilityBindingSuite.lean
 # WS-SX SX53.2 part 2 (D88): the ASID pool table's slots carry labels.  The
 # labeling context labels each slot, the index-partitioned family splits the
@@ -7464,7 +7462,7 @@ run_check "INVARIANT" rg -n '^  asidPoolLabelOf : Nat → SecurityLabel := fun _
 run_check "INVARIANT" rg -n '^  asidPoolLabelOf : Nat → SecurityLabel$' SeLe4n/Kernel/InformationFlow/Policy.lean
 run_check "INVARIANT" rg -n '^def asidUpperSlotBase : Nat := asidPoolCount / 2$' SeLe4n/Kernel/InformationFlow/Policy.lean
 run_check "INVARIANT" rg -n '^    asidPoolLabelOf := indexPartitionedLabel asidUpperSlotBase lowerLabel upperLabel \}$' SeLe4n/Kernel/InformationFlow/Policy.lean
-run_check "INVARIANT" rg -n '^  fun k => if securityFlowsTo \(ctx\.asidPoolLabelOf k\) observer\.clearance then st\.asidPools\[k\]\?$' SeLe4n/Kernel/InformationFlow/Projection.lean
+run_check "INVARIANT" rg -n -U '^  fun k => if securityFlowsTo \(ctx\.asidPoolLabelOf k\) observer\.clearance then\n    st\.asidPools\.slotState k else none$' SeLe4n/Kernel/InformationFlow/Projection.lean
 run_check "INVARIANT" rg -n '^theorem projectAsidPools_low($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Projection.lean
 run_check "INVARIANT" rg -n '^theorem storeObject_asidPools($|[ ({:\[\]])' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^def asidSlotLabelsAgree($|[ ({:\[\]])' SeLe4n/Platform/Contract.lean
@@ -11902,14 +11900,15 @@ run_check "INVARIANT" rg -n 'runNewlyBoundedFootprintChecks' tests/DeadlockFreed
 # `*_modifiedFields` lists were declared, hand-maintained and read by NOTHING,
 # so an operation could write a field its own list omits and no proof would
 # notice — which RR7.9 found by reading, and which this row found again the
-# moment the lists carried an obligation (`storeObject` writes `asidTable`).
+# moment the lists carried an obligation (`storeObject` then wrote the ASID table).
 run_check "INVARIANT" rg -n '^def SystemState.fieldEq($|[ ({:\[\]])' SeLe4n/Kernel/CrossSubsystem.lean
 run_check "INVARIANT" rg -n '^def preservesFieldsOutside($|[ ({:\[\]])' SeLe4n/Kernel/CrossSubsystem.lean
 run_check "INVARIANT" rg -n '^theorem storeObject_preservesFieldsOutside($|[ ({:\[\]])' SeLe4n/Kernel/CrossSubsystem.lean
 run_check "INVARIANT" rg -n '^theorem revokeService_preservesFieldsOutside($|[ ({:\[\]])' SeLe4n/Kernel/CrossSubsystem.lean
-# The correction itself: `.asidTable` is in the list, and the honesty theorem
-# above is FALSE without it — so this is a pin on a fact, not on a spelling.
-run_check "INVARIANT" rg -n '\.objectIndexSet, \.lifecycle, \.asidTable\]' SeLe4n/Kernel/CrossSubsystem.lean
+# Since WS-SX SX53.2 part 4 a store binds no ASID, so the list ends at the
+# bookkeeping, and the honesty theorem above carries the pool table among the
+# fields the store keeps.
+run_check "INVARIANT" rg -n '^  \[\.objects, \.objectIndex, \.objectIndexSet, \.lifecycle\]$' SeLe4n/Kernel/CrossSubsystem.lean
 # The three composed lists are DEFINED over storeObject's, so a future correction
 # cannot reach one and miss another — the enumeration-versus-derivation shape.
 # Stated as two-line RELATIONS (the def line and its body): the `-A1` form these

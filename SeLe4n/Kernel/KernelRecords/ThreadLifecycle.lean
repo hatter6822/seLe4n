@@ -56,16 +56,12 @@ theorem releaseRemoveThread (st : SystemState) (t : SeLe4n.ThreadId) (hInv : st.
     RecordsFrame st (Lifecycle.Suspend.releaseRemoveThread st t) :=
   of_agreeOffReleaseLinks (Lifecycle.Suspend.releaseRemoveThread_agree st t)
     (by
-      have h := congrArg SystemState.asidTable
+      have h := congrArg SystemState.asidPools
         (Lifecycle.Suspend.releaseRemoveThread_releaseOnlyWrite st t).1
       exact h)
     (Lifecycle.Suspend.releaseRemoveThread_objects_invExt st t hInv)
     (by
       have h := congrArg (fun x : SystemState => x.machine.physicalAddressWidth)
-        (Lifecycle.Suspend.releaseRemoveThread_releaseOnlyWrite st t).1
-      exact h)
-    (by
-      have h := congrArg SystemState.asidPools
         (Lifecycle.Suspend.releaseRemoveThread_releaseOnlyWrite st t).1
       exact h)
 

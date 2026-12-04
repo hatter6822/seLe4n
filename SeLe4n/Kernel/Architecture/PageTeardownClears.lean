@@ -33,58 +33,59 @@ open SeLe4n.Model
 -- §1  What the results rest on
 -- ============================================================================
 
-/-- **The states the teardown's results hold over**: the object table and the
-ASID table well formed, and the VSpace bundle — every root resolved by its own
+/-- **The states the teardown's results hold over**: the object table well
+formed, and the VSpace bundle — every root resolved by its own
 ASID, every mapping table well formed (`vspaceMappingsWellFormed`).  Boot
 establishes it and the VSpace operations and teardowns keep it; carrying it
 across every kernel transition is a row of `docs/REGISTERED_DEBT.md` table C
 ("The finalising delete's and revoke's payoffs take the teardown's
 well-formedness as a premise"). -/
 def teardownWellFormed (st : SystemState) : Prop :=
-  st.objects.invExt ∧ st.asidTable.invExtK ∧ Architecture.vspaceInvariantBundle st
+  st.objects.invExt ∧ Architecture.vspaceInvariantBundle st
 
-/-- A state whose object and ASID tables are another's is well formed with it. -/
+/-- A state whose object and ASID pool tables are another's is well formed with
+it. -/
 theorem teardownWellFormed_of_tables_eq {st st' : SystemState}
-    (hO : st'.objects = st.objects) (hA : st'.asidTable = st.asidTable)
+    (hO : st'.objects = st.objects) (hA : st'.asidPools = st.asidPools)
     (h : teardownWellFormed st) : teardownWellFormed st' := by
-  obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨hO ▸ h1, hA ▸ h2, ?_⟩
+  obtain ⟨h1, h3⟩ := h
+  refine ⟨hO ▸ h1, ?_⟩
   unfold Architecture.vspaceInvariantBundle Architecture.vspaceAsidRootsUnique
-    Architecture.vspaceRootNonOverlap Architecture.asidTableConsistent
+    Architecture.vspaceRootNonOverlap Architecture.asidBindingsConsistent
     Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
     Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
     Architecture.vspaceMappingsWellFormed at h3 ⊢
-  rw [hO, hA]
+  rw [hO, SystemState.asidLookup_congr hA]
   exact h3
 
 /-- **A step that keeps the ASID table and every address-space root keeps the
 state well formed**: the VSpace bundle reads nothing else. -/
 theorem teardownWellFormed_of_roots_eq {st st' : SystemState} (hInv : st'.objects.invExt)
-    (hA : st'.asidTable = st.asidTable)
+    (hA : st'.asidPools = st.asidPools)
     (hR : ∀ (oid : SeLe4n.ObjId) (r : VSpaceRoot),
       st'.objects[oid]? = some (KernelObject.vspaceRoot r) ↔
         st.objects[oid]? = some (KernelObject.vspaceRoot r))
     (h : teardownWellFormed st) : teardownWellFormed st' := by
-  obtain ⟨-, h2, h3⟩ := h
-  refine ⟨hInv, hA ▸ h2, ?_⟩
+  obtain ⟨-, h3⟩ := h
+  refine ⟨hInv, ?_⟩
   unfold Architecture.vspaceInvariantBundle Architecture.vspaceAsidRootsUnique
-    Architecture.vspaceRootNonOverlap Architecture.asidTableConsistent
+    Architecture.vspaceRootNonOverlap Architecture.asidBindingsConsistent
     Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
     Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
     Architecture.vspaceMappingsWellFormed at h3 ⊢
   obtain ⟨c1, c2, ⟨c3a, c3b, c3c, c3d⟩, c4, c5, c6, c7, c8⟩ := h3
   refine ⟨fun o1 o2 r1 r2 h1 h2 => c1 o1 o2 r1 r2 ((hR _ _).1 h1) ((hR _ _).1 h2),
-    fun o r h => c2 o r ((hR _ _).1 h), ⟨fun a o hT => ?_, fun o r h hv => ?_, by rw [hA]; exact c3c,
+    fun o r h => c2 o r ((hR _ _).1 h), ⟨fun a o hT => ?_, fun o r h hv => ?_, by rw [SystemState.asidLookup_congr hA]; exact c3c,
       fun o r h hv => c3d o r ((hR _ _).1 h) hv⟩,
     fun o r v p q h => c4 o r v p q ((hR _ _).1 h),
     fun o r v p q h => c5 o r v p q ((hR _ _).1 h),
     fun o1 o2 r1 r2 h1 h2 => c6 o1 o2 r1 r2 ((hR _ _).1 h1) ((hR _ _).1 h2),
     fun o r v p q h => c7 o r v p q ((hR _ _).1 h),
     fun o r h => c8 o r ((hR _ _).1 h)⟩
-  · rw [hA] at hT
+  · rw [SystemState.asidLookup_congr hA] at hT
     obtain ⟨r, hr, ha⟩ := c3a a o hT
     exact ⟨r, (hR _ _).2 hr, ha⟩
-  · rw [hA]; exact c3b o r ((hR _ _).1 h) hv
+  · rw [SystemState.asidLookup_congr hA]; exact c3b o r ((hR _ _).1 h) hv
 
 /-- **Every root after a step was a root before it, with no more**: the same
 ASID, no address mapped to a new entry or given a new epoch, and no new table
@@ -148,8 +149,8 @@ theorem resolveAsidRoot_of_root {st : SystemState} (hW : teardownWellFormed st)
     {oid : SeLe4n.ObjId} {r : VSpaceRoot} (h : st.objects[oid]? = some (.vspaceRoot r))
     (hV : r.asid ≠ SeLe4n.ASID.invalid) :
     Architecture.resolveAsidRoot st r.asid = some (oid, r) :=
-  Architecture.resolveAsidRoot_of_asidTable_entry st r.asid oid r hV
-    (hW.2.2.2.2.1.2.1 oid r h hV) h rfl
+  Architecture.resolveAsidRoot_of_asidLookup st r.asid oid r hV
+    (hW.2.2.2.1.2.1 oid r h hV) h rfl
 
 /-- **A page live after a shrinking step was live before it.** -/
 theorem mappedPageLive_of_shrink {st st' : SystemState} (hW : teardownWellFormed st)
@@ -206,7 +207,7 @@ theorem unmapPageState_tables {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     let sS := storeObjectState rid (.vspaceRoot r')
       (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st r' vaddr).toList)
     (unmapPageState ec asid vaddr st).objects = sS.objects ∧
-      (unmapPageState ec asid vaddr st).asidTable = sS.asidTable := by
+      (unmapPageState ec asid vaddr st).asidPools = sS.asidPools := by
   unfold unmapPageState
   rw [hR]
   simp only [hU]
@@ -229,7 +230,7 @@ theorem unmapPageState_wellFormed {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
   have hObjR : sR.objects[rid]? = some (.vspaceRoot r) := hObj
   have hStore : storeObject rid (.vspaceRoot r') sR = .ok ((), sS) :=
     storeObject_eq_storeObjectState _ _ _
-  have hKK := hW.2.2.2.2.2.2.2.2.2 rid r hObj
+  have hKK := hW.2.2.2.2.2.2.2.2 rid r hObj
   have hK : r.mappings.invExtK := hKK.1
   have hAsid : r'.asid = r.asid := VSpaceRoot.unmapPage_asid_eq r r' vaddr hU
   have hSub := Architecture.VSpaceRoot.unmapPage_mappings_sub r r' vaddr hK hU
@@ -239,11 +240,11 @@ theorem unmapPageState_wellFormed {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     cases hm : r.mappings[vaddr]? with
     | none => rw [hm] at hU; cases hU
     | some _ => rw [hm] at hU; cases hU; rfl
-  obtain ⟨hB, hA⟩ := Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle
-    sR sS rid r r' hWR.2.2 hWR.1 hWR.2.1 hObjR hAsid hSub
+  have hB := Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle
+    sR sS rid r r' hWR.2 hWR.1 hObjR hAsid hSub
     (Architecture.VSpaceRoot.unmapPage_tables_invExtK r r' vaddr hKK hU) (fun _ => ⟨hEpSub, fun s hs => hRest ▸ hs⟩) hStore
   have hWStored : teardownWellFormed sS :=
-    ⟨storeObject_preserves_objects_invExt sR sS _ _ hWR.1 hStore, hA, hB⟩
+    ⟨storeObject_preserves_objects_invExt sR sS _ _ hWR.1 hStore, hB⟩
   obtain ⟨hO, hT⟩ := unmapPageState_tables (ec := ec) hR hU
   have hW' : teardownWellFormed (unmapPageState ec asid vaddr st) :=
     teardownWellFormed_of_tables_eq hO hT hWStored
@@ -306,7 +307,7 @@ theorem unmapPageState_clears {ec : Concurrency.CoreId} {st : SystemState} {p : 
     (hU : r.unmapPage p.vaddr = some r') :
     mappedPageLive (unmapPageState ec p.asid p.vaddr st) p = false := by
   obtain ⟨-, hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st p.asid rid r hR
-  have hK : r.mappings.invExtK := (hW.2.2.2.2.2.2.2.2.2 rid r hObj).1
+  have hK : r.mappings.invExtK := (hW.2.2.2.2.2.2.2.2 rid r hObj).1
   obtain ⟨-, -, hR'⟩ := unmapPageState_wellFormed (ec := ec) hW hR hU
   unfold mappedPageLive
   rw [hR']

@@ -659,7 +659,7 @@ theorem eraseTaint_eq_notification {o : KernelObject} {n' : Notification}
 /-- **The mapping facts an object holds**: a VSpace root's ASID, translations,
 mapping epochs and installed table slots, and a frame's base; every other kind
 holds none.  WS-SX SX53.2 part 3: the table slots, which the ASID table's
-consistency reads of a root no ASID names (`asidTableConsistent`); only the
+consistency reads of a root no ASID names (`asidBindingsConsistent`); only the
 address-space operations write them.  The part
 of the store the mapping records read besides the slots: a root maps an address
 to a physical page under an epoch, and a frame owns the page at its base

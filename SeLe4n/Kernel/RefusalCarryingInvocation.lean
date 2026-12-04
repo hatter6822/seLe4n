@@ -1186,7 +1186,10 @@ refusal is read where it is, never rebuilt. -/
   -- WS-SX SX53.2 part 3: `ARM_ASIDPool_Assign`, the root read as extra
   -- capability 0 and resolved in continuation form, so neither an `Option`
   -- nor a capability pair is built; then seL4's checks, the label rule (D89)
-  -- and the root's store, in the label gate's order.
+  -- and the root's store, in the label gate's order.  An admitted assign
+  -- (the label rule and `asidPoolAssignAdmitted`, read before any write) is
+  -- its in-place writes (`asidPoolAssignPerform`), so the state is handed to
+  -- them and nothing is copied; a refusal runs the checks for their error.
   | .asidPoolAssign =>
     match cap.target with
     | .asidPool slot =>
@@ -1195,14 +1198,16 @@ refusal is read where it is, never rebuilt. -/
         (KernelError.argumentCapRefusal Architecture.asidPoolAssignRootCapNumber
           (fun e => .error (e, st)))
         (fun _ rootId =>
-          match Architecture.asidPoolAssignChecks slot rootId st with
-          | .error e => .error (e, st)
-          | .ok (root, a) =>
-            if asidPoolAssignLabelAdmits ctx slot rootId then
-              match storeObject rootId (.vspaceRoot { root with asid := a }) st with
-              | .error e => .error (e, st)
-              | .ok r => .ok r
-            else .error (.flowDenied, st))
+          RefusalCarrying.ofCheckedThen
+            (asidPoolAssignLabelAdmits ctx slot rootId &&
+              Architecture.asidPoolAssignAdmitted slot rootId st)
+            (fun st => Architecture.asidPoolAssignPerform slot rootId st)
+            (fun st => Architecture.asidPoolAssignChecks slot rootId st)
+            (fun p =>
+              if asidPoolAssignLabelAdmits ctx slot rootId then
+                storeObject rootId (.vspaceRoot { p.1 with asid := p.2 })
+                  (Architecture.withAsidBound st p.2 rootId)
+              else .error .flowDenied) st)
     | _ => .error (.invalidCapability 0, st)
   | _ =>
     match dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap st with
@@ -2067,6 +2072,16 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
       | ok pr =>
         obtain ⟨_, rootId⟩ := pr
         dsimp only
+        unfold RefusalCarrying.ofCheckedThen
+        by_cases hAd : (asidPoolAssignLabelAdmits ctx slot rootId &&
+            Architecture.asidPoolAssignAdmitted slot rootId st) = true
+        · rw [if_pos hAd]
+          simp only [Bool.and_eq_true] at hAd
+          obtain ⟨root, hC⟩ := Architecture.asidPoolAssignChecks_of_admitted hAd.2
+          simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, asidPoolAssignLabelGate,
+            asidPoolAssignFromCap, hX, hRs, hC, hAd.1, ↓reduceIte,
+            Architecture.asidPoolAssign_of_admitted hAd.2]
+        rw [if_neg hAd]
         cases hC : Architecture.asidPoolAssignChecks slot rootId st with
         | error e =>
           simp [RefusalCarrying.ofKernel, dispatchInvocationBy, asidPoolAssignLabelGate,
@@ -2081,7 +2096,8 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
           | true =>
             simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, asidPoolAssignLabelGate,
               asidPoolAssignFromCap, Architecture.asidPoolAssign, hX, hRs, hC, hL, ↓reduceIte]
-            rfl
+            cases storeObject rootId (.vspaceRoot { root with asid := a })
+              (Architecture.withAsidBound st a rootId) <;> rfl
     all_goals rfl
   all_goals
     dsimp only [RefusalCarrying.ofKernel]

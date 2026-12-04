@@ -2255,7 +2255,7 @@ capability system exists to prevent.
 The predicate is stated against **`resolveAsidRoot`** — the root the transition
 itself will act on — rather than against the `asid` field of the capability's
 own object.  The two differ when distinct roots carry the same ASID
-(`storeObject` rebinds `asidTable` on a colliding install; that is the hazard
+(an install that rebound a colliding ASID's entry; that is the hazard
 SM7.F.4 closed on the TLB side), and only the former is sound: checking the
 capability's own field would let a holder of the *shadowed* root authorize an
 operation that lands on the *bound* one.
@@ -6264,23 +6264,17 @@ label gate decides (`asidPoolAssignLabelGate_admits`,
 `asidPoolAssignLabelAdmits_eq`); every other entry of the table is as it was. -/
 theorem asidPoolAssign_preserves_asidBindingsLabelled {ctx : LabelingContext} {slot : Nat}
     {rootId : SeLe4n.ObjId} {st st' : SystemState} (hL : asidBindingsLabelled ctx st)
-    (hAK : st.asidTable.invExtK)
     (hEq : ctx.objectLabelOf rootId = ctx.asidPoolLabelOf slot)
     (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
     asidBindingsLabelled ctx st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
-  obtain ⟨hObj, hUn, -, hFree⟩ := Architecture.asidPoolAssignChecks_ok hC
-  obtain ⟨hValid, -, hSlot⟩ := Architecture.asidPoolFreeAsid?_spec hFree
-  have hA := Architecture.asidPoolAssign_store_asidTable hObj hUn hValid hS
+  obtain ⟨-, -, -, hFree⟩ := Architecture.asidPoolAssignChecks_ok hC
+  obtain ⟨-, -, hSlot⟩ := Architecture.asidPoolFreeAsid?_spec hFree
+  obtain ⟨hSelf, hNe⟩ := Architecture.asidPoolAssign_asidLookup hC hS
   intro b o hB
-  rw [hA, RHTable_getElem?_eq_get?] at hB
   by_cases hb : b = a
-  · subst hb
-    rw [RobinHood.RHTable.get_after_insert_eq _ _ _ hAK.1] at hB
-    cases hB; rw [hSlot, hEq]
-  · rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun e => hb (eq_of_beq e).symm) hAK.1,
-      ← RHTable_getElem?_eq_get?] at hB
-    exact hL b o hB
+  · subst hb; rw [hSelf] at hB; cases hB; rw [hSlot, hEq]
+  · rw [hNe b hb] at hB; exact hL b o hB
 
 /-- **The flow gates of the two capability-only service arms.**  The service
 query reads the registration its endpoint records, and the revoke removes it,

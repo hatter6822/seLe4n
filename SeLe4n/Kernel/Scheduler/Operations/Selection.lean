@@ -2445,9 +2445,9 @@ theorem removeRunnableOnCore_onlyObjectsSchedulerDiffer (st : SystemState)
 @[simp] theorem removeRunnableOnCore_idPools (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
     (removeRunnableOnCore st tid c).idPools = st.idPools :=
   (congrArg SystemState.idPools (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c) :)
-@[simp] theorem removeRunnableOnCore_asidTable (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
-    (removeRunnableOnCore st tid c).asidTable = st.asidTable :=
-  (congrArg SystemState.asidTable (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c) :)
+@[simp] theorem removeRunnableOnCore_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
+    (removeRunnableOnCore st tid c).asidPools = st.asidPools :=
+  (congrArg SystemState.asidPools (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c) :)
 
 /-- WS-ZA ZA4.5: the dequeue changes no object off the run-queue links (was
 `removeRunnableOnCore_preserves_objects` while the links lived in the
@@ -2601,10 +2601,6 @@ theorem descheduleAtPlacement_onlyObjectsSchedulerDiffer (st : SystemState)
 @[simp] theorem descheduleAtPlacement_idPools (st : SystemState) (tid : SeLe4n.ThreadId) :
     (descheduleAtPlacement st tid).idPools = st.idPools :=
   (congrArg SystemState.idPools (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid) :)
-@[simp] theorem descheduleAtPlacement_asidTable (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (descheduleAtPlacement st tid).asidTable = st.asidTable :=
-  (congrArg SystemState.asidTable (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid) :)
-
 /-- **WS-RR RR8.12 Cut C6e**: and so it keeps object-store integrity — the form
 every consumer that hands a descheduled state to a step reading `invExt` wants.
 Stated here rather than re-derived: it was spelled inline at three sites in

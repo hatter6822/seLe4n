@@ -64,7 +64,6 @@ theorem clearWokenReceiverStash (receiver? : Option SeLe4n.ThreadId) {st st' : S
     · rename_i rTcb hT
       split at h
       · exact storeObject hInv h (by rw [(SystemState.getTcb?_eq_some_iff _ _ _).mp hT]; rfl)
-          (fun _ h => by cases h)
       · cases h; exact refl hInv
     · cases h; exact refl hInv
 
@@ -89,7 +88,7 @@ theorem irqControlGet {control dst : CSpaceAddr} {line : Nat} {st st' : SystemSt
       injection h with hu h
       subst h
       have F0 := of_objects_eq hInv (Architecture.setIrqLineSignal_objects st line true)
-        (Architecture.setIrqLineSignal_asidTable st line true)
+        (Architecture.setIrqLineSignal_asidPools st line true)
       have F1 := F0.trans (cspaceInsertSlot F0.invExt hI)
       exact F1.trans (cdtAddChild st1 control dst .mint F1.invExt)
 

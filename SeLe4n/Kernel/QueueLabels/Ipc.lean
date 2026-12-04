@@ -282,8 +282,7 @@ theorem endpointReceiveDualOnCore {endpointId : SeLe4n.ObjId} {receiver : SeLe4n
                   have hTR : (st2.recordReplyStasher (SeLe4n.ReplyId.optCode replyId) receiver).objects[receiver.toObjId]?
                       = some (.tcb rTcb) := (SystemState.getTcb?_eq_some_iff _ _ _).mp
                     (by rw [SystemState.recordReplyStasher_getTcb? _ _ _ G2.invExt]; exact hT)
-                  have F3 := FR.trans (RecordsFrame.storeObject FR.invExt hS (by rw [hTR]; rfl)
-                    (fun _ h => by cases h))
+                  have F3 := FR.trans (RecordsFrame.storeObject FR.invExt hS (by rw [hTR]; rfl))
                   exact G2.thenFrame ((QueueLabelsFrame.of_frame F3).trans
                     (.of_frame (RecordsFrame.removeRunnableOnCore _ _ _ F3.invExt)))
               · exact refl hInv

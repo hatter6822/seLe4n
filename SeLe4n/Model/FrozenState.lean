@@ -415,7 +415,10 @@ runtime kernel transitions (Q7). -/
 structure FrozenSystemState where
   -- Core maps (FrozenMap)
   objects           : FrozenMap SeLe4n.ObjId FrozenKernelObject
-  asidTable         : FrozenMap SeLe4n.ASID SeLe4n.ObjId
+  /-- WS-SX SX53.2 part 4: the ASID pool table, copied as it is: its slots and
+  their pools' binding arrays are fixed-size vectors already, read through the
+  one two-level lookup (`FrozenSystemState.asidLookup`). -/
+  asidPools         : AsidPoolTable
   interfaceRegistry : FrozenMap SeLe4n.InterfaceId InterfaceSpec
 
   -- CDT: the tree, its edges a ghost (the slots' derivation links read it)
@@ -694,7 +697,7 @@ def freeze (ist : IntermediateState) : FrozenSystemState :=
       (acc.insert k i, i + 1)) (RHTable.empty 16, 0)).1
     { data := data, indexMap := indexMap }
   { objects := frozenObjects
-    asidTable := freezeMap st.asidTable
+    asidPools := st.asidPools
     interfaceRegistry := freezeMap st.interfaceRegistry
     cdt := st.cdt
     scheduler := freezeScheduler st
@@ -966,6 +969,12 @@ Their bodies are the raw read, which is what makes them the accessors;
 `scripts/lean_store_read_census.py` registers each one by name for that reason,
 and reconciles the registry in both directions, so an entry that stops reading
 raw is reported as a stale exemption. -/
+
+/-- WS-SX SX53.2 part 4: **the root ASID `a` is bound to** in the frozen state,
+read through the same lookup as the live state's (`SystemState.asidLookup`). -/
+@[inline] def FrozenSystemState.asidLookup (st : FrozenSystemState) (a : SeLe4n.ASID) :
+    Option SeLe4n.ObjId :=
+  st.asidPools.lookup a
 
 /-- The frozen store read, kind-agnostic — the counterpart of
 `SystemState.getObject?`. -/

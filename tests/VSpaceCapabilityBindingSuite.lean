@@ -27,7 +27,7 @@ tied that capability's *target* to the operand the syscall acts on.  The
 `.vspaceMap` / `.vspaceUnmap` / `.vspaceUnifyInstruction` arms matched
 `| .object _ =>`, discarding the object id, and then operated on an **ASID the
 caller supplied in a message register**, resolved through the global
-`asidTable`.
+ASID table.
 
 Authority therefore flowed from a name the caller chose rather than from the
 capability it held.  A thread holding a writable capability to *any* object —
@@ -722,7 +722,7 @@ private def carveScenario : SystemState :=
   -- WS-SX SX53.2 part 4: pool slot 0 (the boot root's ASID 6) is taken, so a
   -- carved root, which holds no ASID, is given one by `.assign`.
   { st with machine := SeLe4n.writeMem m1 (SeLe4n.PAddr.ofNat carveDevBase) 0xCD,
-            asidPools := Vector.ofFn fun k => k.val == 0 }
+            asidPools := SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots st.asidPools [0] }
 
 /-- An invocation, and for a carve the id its untyped's range is seeded to
 draw next (`withNextObjId`): the fixture names each child's id. -/
@@ -1394,15 +1394,15 @@ private def runCarvedRootChecks : IO Unit := do
     assertBool "a carved root holds no ASID and the table binds nothing for it"
       ((rootAt st0 980).map (·.asid) == some SeLe4n.ASID.invalid &&
        (rootAt st0 981).map (·.asid) == some SeLe4n.ASID.invalid &&
-       st0.asidTable[one]? == none)
+       st0.asidLookup one == none)
     let .ok st1 := runAll st0 [.assign 980, .assign 981]
       | assertBool "assigning both carved roots succeeds" false
     assertBool "the first root assigned takes pool 0's least free ASID (1), not 0"
-      ((rootAt st1 980).map (·.asid) == some one && st1.asidTable[one]? == some (SeLe4n.ObjId.ofNat 980))
+      ((rootAt st1 980).map (·.asid) == some one && st1.asidLookup one == some (SeLe4n.ObjId.ofNat 980))
     assertBool "the second root takes the next free ASID (2)"
       ((rootAt st1 981).map (·.asid) == some (SeLe4n.ASID.ofNat 2))
     assertBool "the boot-configured root keeps its own ASID"
-      (st1.asidTable[carveAsid]? == some carveVsp)
+      (st1.asidLookup carveAsid == some carveVsp)
     assertBool "the first root's table base is the untyped's first page"
       ((rootAt st1 980).bind (·.tableBase) == some (SeLe4n.PAddr.ofNat carveUtBase))
     assertBool "and the carve zeroed that page (it held 0xAB)"
@@ -1423,7 +1423,7 @@ private def runCarvedRootChecks : IO Unit := do
         ((stLive.objects[SeLe4n.ObjId.ofNat 980]?).isNone &&
          (stLive.objects[SeLe4n.ObjId.ofNat 981]?).isNone &&
          (stLive.objects[SeLe4n.ObjId.ofNat 982]?).isNone &&
-         stLive.asidTable[one]? == none && stLive.asidTable[SeLe4n.ASID.ofNat 2]? == none &&
+         stLive.asidLookup one == none && stLive.asidLookup (SeLe4n.ASID.ofNat 2) == none &&
          (Architecture.shootdownPostedOps st1 stLive).contains (Architecture.encodeAsidInvalidation one))
       -- Nothing carved survives, so the next carve through the childless
       -- capability resets it (seL4 resets inside Retype).
@@ -1433,7 +1433,7 @@ private def runCarvedRootChecks : IO Unit := do
         assertBool "the next root reuses the released ASID and the region's first page"
           ((rootAt stAgain 980).map (fun r => (r.asid, r.tableBase))
             == some (one, some (SeLe4n.PAddr.ofNat carveUtBase)) &&
-           stAgain.asidTable[carveAsid]? == some carveVsp)
+           stAgain.asidLookup carveAsid == some carveVsp)
 
 private def runFrameFinaliseChecks : IO Unit := do
   IO.println "-- §5f a frame capability owns the mapping it made (WS-BP BP7.1)"
@@ -1941,8 +1941,11 @@ private def runPageTableChecks : IO Unit := do
       (match storeObject carveVsp (.vspaceRoot { asid := SeLe4n.ASID.ofNat 3, mappings := {} }) st1 with
        | .ok ((), s) => isErr (.invalidArgument 0) (tableMap 15 slotOwnVsp va s)
        | .error _ => false)
+    -- The root's ASID bound to it in its pool, as an assign binds it (the
+    -- store binds none), so the map reaches the walk.
     assertBool "...and a frame is refused there too (translationFault): no table, no walk"
-      (match storeObject carveVsp (.vspaceRoot { asid := SeLe4n.ASID.ofNat 3, mappings := {} }) st1 with
+      (match storeObject carveVsp (.vspaceRoot { asid := SeLe4n.ASID.ofNat 3, mappings := {} })
+          (Architecture.withAsidBound st1 (SeLe4n.ASID.ofNat 3) carveVsp) with
        | .ok ((), s) => isErr .translationFault (mapVia slotOwnVsp va 14 permsRWUC s)
        | .error _ => false)
     -- seL4's `decodeARMPageTableInvocation`: past the user top is
@@ -2191,7 +2194,7 @@ private def assignScenario : SystemState :=
             ipcBuffer := SeLe4n.VAddr.ofNat 4096 })
       |>.withRunnable [assignCaller]
       |>.build)
-  { base with asidPools := Vector.ofFn fun k => k.val == assignPoolSlot }
+  { base with asidPools := SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots base.asidPools [assignPoolSlot] }
 
 /-- `.asidPoolAssign` on the pool capability at `poolSlot`, the root named as
 extra capability 0 (`extraCaps` of them staged). -/
@@ -2235,10 +2238,10 @@ private def runAsidPoolAssignChecks : IO Unit := do
   assertBool "NEGATIVE: a root capability without the write right is refused"
     (match assignAs (decodeAssign 0) 4 st with | .error _ => true | .ok _ => false)
   -- Every entry of the pool bound: seL4's `DeleteFirst`.
-  let bindEntry (t : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ASID SeLe4n.ObjId) (i : Nat) :=
-    t.insert (SeLe4n.ASID.ofNat (assignPoolSlot * asidPoolSize + i)) assignNamed
-  let fullTable := (List.range asidPoolSize).foldl bindEntry st.asidTable
-  let full : SystemState := { st with asidTable := fullTable }
+  let bindEntry (t : AsidPoolTable) (i : Nat) :=
+    t.bind (SeLe4n.ASID.ofNat (assignPoolSlot * asidPoolSize + i)) assignNamed
+  let fullTable := (List.range asidPoolSize).foldl bindEntry st.asidPools
+  let full : SystemState := { st with asidPools := fullTable }
   assertBool "NEGATIVE: a pool whose every entry is bound is refused (targetSlotOccupied)"
     (isErr .targetSlotOccupied (assignAs (decodeAssign 0) 1 full))
   -- D89: the root's label must be the pool's.
@@ -2452,12 +2455,12 @@ private def runFinalDeleteRetireChecks : IO Unit := do
   | .ok st => do
     let one := SeLe4n.ASID.ofNat 1
     assertBool "setup: the root holds ASID 1"
-      (st.asidTable[one]? == some (SeLe4n.ObjId.ofNat 980))
+      (st.asidLookup one == some (SeLe4n.ObjId.ofNat 980))
     match dispatchSyscallAsCurrent (decodeDelete 12) carveOwner Concurrency.bootCoreId st with
     | .error e => assertBool s!"deleting the root's capability succeeds (got {repr e})" false
     | .ok ((), st1) => do
       assertBool "the root is retired, its ASID released and unrecorded"
-        ((rootAt st1 980).isNone && st1.asidTable[one]? == none && !recordsChildAt st1 carveUt 980)
+        ((rootAt st1 980).isNone && st1.asidLookup one == none && !recordsChildAt st1 carveUt 980)
       assertBool "and its ASID gets an acknowledged .aside1 round"
         ((Architecture.shootdownPostedOps st st1).contains (Architecture.encodeAsidInvalidation one))
   -- An unassigned root (carved, never given an ASID): its last capability's
@@ -2641,7 +2644,7 @@ private def runPassiveRetireChecks : IO Unit := do
     | .error e => assertBool s!"moving the worker back to the boot root succeeds (got {repr e})" false
     | .ok st1 => do
       assertBool "the replace retires the root, releases its ASID and unrecords it"
-        ((rootAt st1 980).isNone && st1.asidTable[SeLe4n.ASID.ofNat 1]? == none &&
+        ((rootAt st1 980).isNone && st1.asidLookup (SeLe4n.ASID.ofNat 1) == none &&
           !recordsChildAt st1 carveUt 980)
       assertBool "and the worker names the boot root"
         (rootsOf st1 spaceWorker == some (carveCn, carveVsp))

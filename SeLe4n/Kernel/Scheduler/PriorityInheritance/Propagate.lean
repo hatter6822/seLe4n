@@ -290,16 +290,6 @@ theorem pipBoostWrite_capacity_le_updatePipBoostOnCore (st : SystemState) (c : C
     all_goals simp
   · exact Nat.le_refl _
 
-/-- ...and it writes no ASID table. -/
-@[simp] theorem pipBoostWrite_asidTable (st : SystemState) (tid : ThreadId) :
-    (pipBoostWrite st tid).asidTable = st.asidTable := by
-  unfold pipBoostWrite
-  split
-  · dsimp only; split
-    · rfl
-    · exact SystemState.rewriteObject_asidTable _ _ _ _
-  · rfl
-
 theorem updatePipBoostOnCore_preserves_objects_invExt (st : SystemState) (c : CoreId)
     (tid : ThreadId) (hInv : st.objects.invExt) :
     (updatePipBoostOnCore st c tid).objects.invExt := by

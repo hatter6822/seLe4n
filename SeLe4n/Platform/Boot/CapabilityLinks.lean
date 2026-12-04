@@ -492,16 +492,6 @@ def bootIdPool (st : SystemState) (r : Nat × Nat) : ObjIdPool :=
         show #[] ++ _ = _
         exact Array.empty_append)
 
-/-- **WS-SX SX53.2 (D84): the boot's ASID pool table**: slot `k` taken exactly
-when the configuration lists it (`PlatformConfig.bootAsidPools`). -/
-def bootAsidPoolTable (slots : List Nat) : Vector Bool asidPoolCount :=
-  Vector.ofFn fun k => slots.contains k.val
-
-/-- A slot of the boot's table is taken exactly when it is listed. -/
-theorem bootAsidPoolTable_get (slots : List Nat) (k : Fin asidPoolCount) :
-    (bootAsidPoolTable slots).get k = slots.contains k.val :=
-  Vector.getElem_ofFn k.isLt
-
 /-- The pools of `ranges` pushed onto `acc`, in order. -/
 def bootIdPoolsInto (st : SystemState) : List (Nat × Nat) → Array ObjIdPool → Array ObjIdPool
   | [], acc => acc
@@ -554,7 +544,7 @@ def linkBootCapabilities (config : PlatformConfig) (ist : IntermediateState) :
   state :=
     let pools := bootIdPools config.objIdRanges ist.state
     { linkBootSlots ist.state (bootLinkOrder config ist.state) with
-        idPools := pools, asidPools := bootAsidPoolTable config.bootAsidPools }
+        idPools := pools }
   hAllTables :=
     (linkBootSlots_reach ist.state (bootLinkOrder config ist.state)).allTablesInvExtK ist.hAllTables
   hPerObjectSlots := perObjectSlotsInvariant_holds _
@@ -572,8 +562,7 @@ def linkBootCapabilities (config : PlatformConfig) (ist : IntermediateState) :
 theorem linkBootCapabilities_state (config : PlatformConfig) (ist : IntermediateState) :
     (linkBootCapabilities config ist).state =
       { linkBootSlots ist.state (bootLinkOrder config ist.state) with
-        idPools := bootIdPools config.objIdRanges ist.state,
-        asidPools := bootAsidPoolTable config.bootAsidPools } := rfl
+        idPools := bootIdPools config.objIdRanges ist.state } := rfl
 
 /-- **WS-SX SX53.1 (D87): the boot's pools are sound** on placed ranges
 (`objIdRangesPlaced`): every free id is one no boot object holds
@@ -649,8 +638,7 @@ theorem linkBootCapabilities_fields (config : PlatformConfig) (ist : Intermediat
     (linkBootCapabilities config ist).state =
       { ist.state with objects := (linkBootCapabilities config ist).state.objects,
                        cdt := (linkBootCapabilities config ist).state.cdt,
-                       idPools := (linkBootCapabilities config ist).state.idPools,
-                       asidPools := (linkBootCapabilities config ist).state.asidPools } := by
+                       idPools := (linkBootCapabilities config ist).state.idPools } := by
   have h := (linkBootSlots_reach ist.state (bootLinkOrder config ist.state)).fields
   rw [linkBootCapabilities_state]
   conv => lhs; rw [h]

@@ -160,7 +160,7 @@ theorem clearLedgers (st : SystemState) (hInv : st.objects.invExt) :
 theorem activateThreadOnCore (st : SystemState) (c : CoreId) (hInv : st.objects.invExt) :
     RecordsFrame st (activateThreadOnCore st c) := by
   refine of_agreeOffYield (activateThreadOnCore_objectsAgreeOffYield st c hInv) ?_
-    (activateThreadOnCore_preserves_objects_invExt st c hInv) ?_ ?_
+    (activateThreadOnCore_preserves_objects_invExt st c hInv) ?_
   all_goals
     unfold _root_.SeLe4n.Kernel.activateThreadOnCore
     split
@@ -174,8 +174,8 @@ theorem activateThreadOnCore (st : SystemState) (c : CoreId) (hInv : st.objects.
             | rfl
             | (simp only [SystemState.updateTcb_machine, SystemState.updateSchedContext_machine,
                 MachineState.modifyRegsOnCore_physicalAddressWidth]; done)
-            | (simp only [SystemState.updateTcb_asidTable,
-                SystemState.updateSchedContext_asidTable]; done)
+            | (simp only [SystemState.updateTcb_asidPools,
+                SystemState.updateSchedContext_asidPools]; done)
             | simp only [SystemState.updateTcb_asidPools, SystemState.updateSchedContext_asidPools]
       · rfl
     · rfl

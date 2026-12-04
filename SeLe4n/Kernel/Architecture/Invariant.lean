@@ -129,7 +129,7 @@ it weakens — and is implied by — the v0.32.80 unconditional
 (empty views) and false for a populated pending-round state.  It generalises
 the 9th conjunct `tlbConsistent st st.tlb` (the single-core boot-core view).
 `tlbInvalidationConsistent_perCore` reads exactly four fields — `perCoreTlb`
-(via `tlbOnCore`), `objects` + `asidTable` (via `resolveAsidRoot` in the
+(via `tlbOnCore`), `objects` + `asidPools` (via `resolveAsidRoot` in the
 consistent disjunct), and `tlbShootdown` (the pending disjunct) — and none of
 `machine` / `scheduler`.  The three adapter transitions touch only `machine`
 (and, for `contextSwitchState`, `scheduler.current`), so they frame all four
@@ -145,7 +145,7 @@ disjunct: instruction-cache maintenance is a synchronous broadcast instruction
 committed state has a line that is stale-but-scheduled-for-retirement — the
 live `.vspaceUnmap` seam broadcasts atomically with the
 transition that would falsify a line's witness.  It reads exactly three fields
-— `perCoreICache` (via `icacheOnCore`) plus `objects` + `asidTable` (via
+— `perCoreICache` (via `icacheOnCore`) plus `objects` + `asidPools` (via
 `resolveAsidRoot`) — and none of `machine` / `scheduler` / `tlbShootdown`, so
 it transports through the adapter transitions *definitionally*, for the same
 reason the 9th and 13th do.
@@ -611,15 +611,6 @@ theorem proofLayerInvariantBundle.objects_insert_eq_insertNoResize {st : SystemS
     st.objects.insert k v = st.objects.insertNoResize k v :=
   st.objects_insert_eq_insertNoResize h.tablesPresized hS k v
 
-/-- WS-UC UC3: **a live ASID insert never resizes.**  In a state the bundle
-holds of, with at most `maxAsidValue` bindings, an insert into the ASID table is
-the no-resize insert. -/
-theorem proofLayerInvariantBundle.asidTable_insert_eq_insertNoResize {st : SystemState}
-    (h : proofLayerInvariantBundle st) (hS : st.asidTable.size ≤ maxAsidValue)
-    (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) :
-    st.asidTable.insert a oid = st.asidTable.insertNoResize a oid :=
-  st.asidTable_insert_eq_insertNoResize h.tablesPresized hS a oid
-
 /-- **A live state holds at most `maxObjects` objects** (`objectCountBounded`):
 the bookkeeping agreement bounds the index, and the object table holds as many
 objects as the index lists. -/
@@ -802,7 +793,7 @@ private example : ∀ (_contract : RuntimeBoundaryContract)
 The adapter state transformations (`advanceTimerState`, `writeRegisterState`)
 only modify `SystemState.machine` fields. The `proofLayerInvariantBundle`
 components primarily examine `objects`, `scheduler`, `lifecycle`, the registries,
-and `asidTable` — fields unchanged by machine-only modifications.
+and `asidPools` — fields unchanged by machine-only modifications.
 
 **Timer advancement** (`advanceTimerState`): modifies only `machine.timer`.
 All 7 invariant-bundle components are trivially preserved because `machine.regs`,
@@ -1025,7 +1016,7 @@ theorem proofLayerInvariantBundle_setDeclassificationAuditLog (st : SystemState)
          bLifecycle, bService, bVSpace,
          crossSubsystemInvariant_setDeclassificationAuditLog bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := st) rfl bNtfn), bPending, bPerCoreTlb,
-         bIcache, bAck, SeLe4n.Kernel.AuditRing.bounded trail, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
+         bIcache, bAck, SeLe4n.Kernel.AuditRing.bounded trail, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
 
 /-! ### WS-SM SM9.B.3 — `proofLayerInvariantBundle` carriage across a refusal-ledger write
 
@@ -1090,7 +1081,7 @@ theorem proofLayerInvariantBundle_setDeclassificationRefusals (st : SystemState)
          bLifecycle, bService, bVSpace,
          crossSubsystemInvariant_setDeclassificationRefusals bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := st) rfl bNtfn), bPending, bPerCoreTlb,
-         bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
+         bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
 
 /-- **WS-SM SM7.F.5**: `proofLayerInvariantBundle` carriage across a write to
 `perCoreTlb`.
@@ -1112,7 +1103,7 @@ theorem proofLayerInvariantBundle_setPerCoreTlb (st : SystemState)
          ipcSchedulerCouplingInvariantBundle_setPerCoreTlb bCoupling,
          bLifecycle, bService, bVSpace, crossSubsystemInvariant_setPerCoreTlb bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := st) rfl bNtfn), bPending, hPerCoreTlbConsistent,
-         bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
+         bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
 
 theorem advanceTimerState_preserves_proofLayerInvariantBundle
     (ticks : Nat) (st : SystemState)
@@ -1124,7 +1115,7 @@ theorem advanceTimerState_preserves_proofLayerInvariantBundle
          ?_, ?_, by exact hLife, ?_, ?_, ?_, by exact hTlb, by exact hExt, notificationWaiterConsistent_of_objects_eq (st := st) rfl hNWC,
          by exact hPB, by exact hPCT,
          by exact hIc, by exact hAck, by exact hAud, by exact hRun, by exact hMap, by exact hRel,
-         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩, by exact hNtfnLinks⟩
+         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, by exact hNtfnLinks⟩
   -- coreIpcInvariantBundle
   · obtain ⟨hS, hC, hI⟩ := hIpc
     exact ⟨by exact hS,
@@ -1250,7 +1241,7 @@ theorem writeRegisterState_preserves_proofLayerInvariantBundle
          writeRegisterState_preserves_vspaceInvariantBundle reg value st hVsp,
          ?_, by exact hTlb, ?_, notificationWaiterConsistent_of_objects_eq (st := st) rfl hNWC, by exact hPB, by exact hPCT,
          by exact hIc, by exact hAck, by exact hAud, by exact hRun, by exact hMap, by exact hRel,
-         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩, by exact hNtfnLinks⟩
+         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, by exact hNtfnLinks⟩
   -- schedulerInvariantBundleFull: swap contextMatchesCurrent
   · obtain ⟨hBase, hTs, hCts, hEdf, _, hRunn, hPri, hDom, hDomE⟩ := hSched
     exact ⟨hBase, hTs, hCts, hEdf, hCtx, hRunn, hPri, hDom, hDomE⟩
@@ -1458,7 +1449,7 @@ theorem contextSwitchState_preserves_proofLayerInvariantBundle
          contextSwitchState_preserves_vspaceInvariantBundle newTid newRegs st hVsp,
          ?_, by exact hTlb, ?_, ?_, by exact hPB, by exact hPCT,
          by exact hIc, by exact hAck, by exact hAud, by exact hRun, by exact hMap, by exact hRel,
-         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩, by exact hNtfnLinks⟩
+         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, by exact hNtfnLinks⟩
   -- 1. schedulerInvariantBundleFull
   · obtain ⟨⟨_, hUniq, _⟩, hTs, _, _, _, hRunn, hPri, hDom, hDomE⟩ := hSched
     have hQCC : queueCurrentConsistent

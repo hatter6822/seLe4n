@@ -1051,7 +1051,7 @@ nothing new keeps it (`asidBindingsLabelled.of_bindings_sub`, a frame's
 `of_eq`), and the one step that binds, `ARM_ASIDPool_Assign`, keeps it through
 its label gate (`asidPoolAssign_preserves_asidBindingsLabelled`). -/
 def asidBindingsLabelled (ctx : LabelingContext) (st : SystemState) : Prop :=
-  ∀ (a : SeLe4n.ASID) (oid : SeLe4n.ObjId), st.asidTable[a]? = some oid →
+  ∀ (a : SeLe4n.ASID) (oid : SeLe4n.ObjId), st.asidLookup a = some oid →
     ctx.asidPoolLabelOf a.poolSlot = ctx.objectLabelOf oid
 
 namespace asidBindingsLabelled
@@ -1060,14 +1060,14 @@ namespace asidBindingsLabelled
 labelled** — a frame, or an unbind. -/
 theorem of_bindings_sub {ctx : LabelingContext} {st st' : SystemState}
     (h : asidBindingsLabelled ctx st)
-    (hSub : ∀ (a : SeLe4n.ASID) (oid : SeLe4n.ObjId), st'.asidTable[a]? = some oid →
-      st.asidTable[a]? = some oid) : asidBindingsLabelled ctx st' :=
+    (hSub : ∀ (a : SeLe4n.ASID) (oid : SeLe4n.ObjId), st'.asidLookup a = some oid →
+      st.asidLookup a = some oid) : asidBindingsLabelled ctx st' :=
   fun a oid hB => h a oid (hSub a oid hB)
 
 /-- **A step that keeps the ASID table keeps the bindings labelled.** -/
 theorem of_eq {ctx : LabelingContext} {st st' : SystemState} (h : asidBindingsLabelled ctx st)
-    (hT : st'.asidTable = st.asidTable) : asidBindingsLabelled ctx st' :=
-  h.of_bindings_sub fun a o hB => by rw [← hT]; exact hB
+    (hT : st'.asidPools = st.asidPools) : asidBindingsLabelled ctx st' :=
+  h.of_bindings_sub fun a o hB => by rw [← SystemState.asidLookup_congr hT]; exact hB
 
 end asidBindingsLabelled
 

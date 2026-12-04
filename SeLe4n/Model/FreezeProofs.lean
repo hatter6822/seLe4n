@@ -369,10 +369,10 @@ witness provides the `invExt` precondition for each field's RHTable. -/
 theorem freeze_irqSignalLines (ist : IntermediateState) :
     (freeze ist).irqSignalLines = ist.state.irqSignalLines := rfl
 
-/-- Q6-A: asidTable lookup preserved by freeze. -/
-theorem lookup_freeze_asidTable (ist : IntermediateState) (k : SeLe4n.ASID) :
-    ist.state.asidTable.get? k = (freeze ist).asidTable.get? k := by
-  exact freezeMap_get?_eq ist.state.asidTable k ist.hAllTables.asidTable.1
+/-- Q6-A: ASID lookup preserved by freeze (WS-SX SX53.2 part 4: the pool table
+is copied, so the two lookups are one). -/
+theorem lookup_freeze_asidPools (ist : IntermediateState) (k : SeLe4n.ASID) :
+    ist.state.asidLookup k = (freeze ist).asidLookup k := rfl
 
 /-- Q6-A: interfaceRegistry lookup preserved by freeze. -/
 theorem lookup_freeze_interfaceRegistry (ist : IntermediateState) (k : SeLe4n.InterfaceId) :
@@ -990,10 +990,11 @@ non-`objects` mutations vacuously preserved `apiInvariantBundle_frozenDirect`.
 The conjuncts cover every field of `FrozenSystemState`:
 
 - **Map fields (lookup-equivalent via `freezeMap`):** `objects` (with
-  `freezeObject`), `asidTable`,
-  `interfaceRegistry`, `objectTypes`,
+  `freezeObject`), `interfaceRegistry`, `objectTypes`,
   `objectIndexSet`, plus scheduler sub-maps
   (`byPriority`, `threadPriority`, `membership`).
+- **The ASID pool table:** copied, so its lookup (`asidLookup`) is the live
+  state's.
 - **Bitwise non-map fields:** `irqSignalLines`, `machine`, `objectIndex`, `tlb`,
   `cdt`, `scheduler.{current, activeDomain,
   domainTimeRemaining, domainSchedule, domainScheduleIndex,
@@ -1013,7 +1014,7 @@ def apiInvariantBundle_frozenDirectFull (fst : FrozenSystemState) : Prop :=
     -- Interrupt line states (copied) and the ASID table
     sst.irqSignalLines = fst.irqSignalLines ∧
     (∀ (asid : SeLe4n.ASID),
-        sst.asidTable.get? asid = fst.asidTable.get? asid) ∧
+        sst.asidLookup asid = fst.asidLookup asid) ∧
     (∀ (iid : SeLe4n.InterfaceId),
         sst.interfaceRegistry.get? iid = fst.interfaceRegistry.get? iid) ∧
     -- Lifecycle metadata
@@ -1101,7 +1102,7 @@ theorem freeze_preserves_direct_invariants_full (ist : IntermediateState)
   -- Map fields (9)
   · exact fun oid => lookup_freeze_objects ist oid
   · exact (freeze_irqSignalLines ist).symm
-  · exact fun asid => lookup_freeze_asidTable ist asid
+  · exact fun asid => lookup_freeze_asidPools ist asid
   · exact fun iid => lookup_freeze_interfaceRegistry ist iid
   · exact fun oid => lookup_freeze_objectTypes ist oid
   · exact fun oid => lookup_freeze_objectIndexSet ist oid

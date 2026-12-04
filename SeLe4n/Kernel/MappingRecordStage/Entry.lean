@@ -86,7 +86,7 @@ theorem perCoreTimerTickStep_mappingStage (st : SystemState) (coreId : UInt64) :
   · rw [perCoreTimerTickStep_valid_core st coreId hc]
     have hClk : MappingStage st (tickClockedState st ⟨coreId.toNat, hc⟩) :=
       MappingStage.of_objects_eq (tickClockedState_objects _ _)
-        (by unfold tickClockedState; split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)
+        (by unfold tickClockedState; split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩)
     exact (hClk.trans (timerTickOnCore_mappingStage _ _)).trans
       (scheduleDomainOnCore_mappingStage (scheduleDomainOnCore_eq_state _ _))
   · rw [perCoreTimerTickStep_invalid_core st coreId hc]
@@ -158,7 +158,7 @@ theorem settleResidencyOnCore_mappingStage (st : SystemState) (c : CoreId) :
     ((MappingStage.of_objects_eq rfl).trans
       (MappingStage.of_objects_eq (PriorityInheritance.pokeReleasedResident_objects _ _ _ _)
         (by rcases PriorityInheritance.pokeReleasedResident_cases _ _ _ _ with h | ⟨_, -, h⟩ <;>
-              rw [h] <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)))
+              rw [h] <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩)))
 
 theorem settleResidencyAt_mappingStage (st : SystemState) (coreId : UInt64) :
     MappingStage st (PriorityInheritance.settleResidencyAt st coreId) := by
@@ -317,7 +317,7 @@ theorem syscallEntryChecked_mappingStage {ctx : LabelingContext}
   · cases h
   rename_i decoded hDec
   exact (MappingStage.of_objects_eq (st := st) (st' := st) rfl
-    ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩).trans
+    ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩).trans
     (dispatchSyscallChecked_mappingStage ctx decoded tid e _ st' (P.of_tables_eq rfl rfl rfl) h)
 
 /-- **A refused reply-receive keeps the mappings recorded** (WS-SX SX34): every
@@ -402,8 +402,8 @@ theorem syscallDispatchFromAbi_mappingStage {ctx : LabelingContext} {e : CoreId}
     MappingStage.of_objects_eq
       (Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _)
       (by unfold Platform.FFI.recordSyscallRefusal; split
-          · exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩
-          · split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)
+          · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩
+          · split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩)
   have hDrop : ∀ (s : SystemState) (op : UInt32) (f : Fault),
       MappingStage s (Platform.FFI.recordDroppedFault ctx e op tid x0 f s) := fun s op f => by
     cases f with
@@ -427,7 +427,7 @@ theorem syscallDispatchFromAbi_mappingStage {ctx : LabelingContext} {e : CoreId}
             MappingStage s (Architecture.recordErrorOverflow s t k) := fun s t k =>
           MappingStage.of_objects_eq (Architecture.recordErrorOverflow_objects s t k)
             (by unfold Architecture.recordErrorOverflow; split <;>
-                  exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩)
+                  exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩)
         exact (hC.trans (hOv _ _ _)).trans (hRec _ _ _)
       · cases h
         exact hC.trans (hRec _ _ _)
@@ -494,7 +494,7 @@ theorem syscallDispatchEntryState_mappingStage (ctx : LabelingContext) (e : Core
           (Architecture.saveCapturedSyscallFrame st e frame) bytes n)).2) := by
   have hS := (saveCapturedSyscallFrame_mappingStage st e frame).trans
     (MappingStage.of_objects_eq (Architecture.IpcBufferRead.syncUserWords_objects _ bytes n)
-      (by unfold Architecture.IpcBufferRead.syncUserWords; split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩))
+      (by unfold Architecture.IpcBufferRead.syncUserWords; split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩))
   have P1 : MappingArmPremises (Architecture.IpcBufferRead.syncUserWords
       (Architecture.saveCapturedSyscallFrame st e frame) bytes n) :=
     (saveCapturedSyscallFrame_mappingArmPremises e frame P).of_tables_eq
@@ -505,7 +505,7 @@ theorem syscallDispatchEntryState_mappingStage (ctx : LabelingContext) (e : Core
   exact (hS.trans (syscallDispatchCrossCoreStep_mappingStage P1)).trans
     (MappingStage.of_objects_eq (Architecture.IpcBufferRead.syncUserWords_objects _ _ _)
       (by unfold Architecture.IpcBufferRead.clearUserWords Architecture.IpcBufferRead.syncUserWords
-          exact ⟨rfl, rfl, rfl, Nat.le_refl _, Nat.le_refl _, rfl⟩))
+          exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩))
 
 /-- **The syscall entry keeps every live mapping recorded**, from the kernel's
 invariant bundle and the records every kernel entry carries on the state it
