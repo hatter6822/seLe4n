@@ -41,6 +41,20 @@ component and turns on no transition.
   (`threadSlotCopied_vspaceRoot_back`, `finalRetireWrite.vspaceRoot_back`,
   `threadSlotSet_keepsRootPoolHidden`).
 
+Deleted (D76): `QueueLabelsFrame.asidPoolAssign` (replaced by
+`QueueLabelsGatedFrame.asidPoolAssignChecked`: the assign binds, so its stage
+runs through the label gate); `AsidPoolTable.slotState` (the projection reads
+the slot itself) with `slotState_writeEntry`, `slotState_bind` and
+`slotState_unbind` (subsumed by `AsidPoolTable.writeEntry_getElem?_ne` and
+`AsidPoolTable.taken_writeEntry`); `retireFinalObject_slotState` (subsumed by
+`retireFinalObject_asidPools_cases`: the retire keeps the table or unbinds the
+erased root's ASID alone); `projectAsidPools_eq_of_slotState_eq` (subsumed by
+`projectAsidPools_eq_of_asidPools_eq` and
+`projectAsidPools_writeEntry_hidden`). Restated with a hidden-pool premise or
+the bindings' invariants that derive it: the seven retire and delete projection
+theorems, `asidPoolAssign_preserves_projection` and
+`dispatchCapabilityOnly_queueLabelsFrame` (the assign excluded).
+
 ## v0.37.108 — ASID pools, part 4: the carved root is unassigned (WS-SX SX53.2)
 
 The fourth of SX53.2's eight parts. The plan row now lists eight parts: the
