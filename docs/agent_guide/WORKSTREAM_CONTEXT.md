@@ -1934,7 +1934,11 @@ binding array lives in the object, so every read of a binding goes through
 `SystemState.asidLookup` (`asidPoolView`, its one reader) and every write of an
 entry through `SystemState.withAsidEntry`, in place; a write that rewrites a
 pool object is not an objects-only frame, and a proof over it carries the pool
-objects (`poolsKeptFrom`, `ghostsKept.asidPoolObjects`).  What is still owed before BP7.2: a table
+objects (`poolsKeptFrom`, `ghostsKept.asidPoolObjects`).  Until part 10 wires
+`deleteASIDPool`, the last pool capability's delete leaves the pool under its
+untyped and that untyped cannot be reset; a test that makes a pool carves it
+from an untyped it never needs to reset (the exerciser's `poolUntyped`, which
+part 10 removes).  What is still owed before BP7.2: a table
 page for each configured root, and intermediate page-table objects —
 registered.  The witness is `tests/VSpaceCapabilityBindingSuite.lean` §5i.
 

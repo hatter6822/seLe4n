@@ -91,10 +91,12 @@ def armOf (op : Nat) (x7 x1 : UInt64) : String × Option SyscallId :=
 
 /-- Every capability type the selection distinguishes, and no capability
 (`none`, an address that resolves nothing): the object kinds are the ones
-`KernelObjectType.ofNat?` names, the rest `CapType`'s other constructors. -/
+`KernelObjectType.ofNat?` names and the ASID pool, which no type tag names
+because only MakePool makes it, the rest `CapType`'s other constructors. -/
 def capTypes : List (Option CapType) :=
   none :: (([CapType.object none] ++
-    ((List.range 64).filterMap KernelObjectType.ofNat?).map (CapType.object ∘ some) ++
+    (((List.range 64).filterMap KernelObjectType.ofNat?) ++ [KernelObjectType.asidPool]).map
+      (CapType.object ∘ some) ++
     [CapType.replyCap, CapType.auditTrail, CapType.schedControl, CapType.irqControl,
      CapType.irqHandler, CapType.serviceRegistry, CapType.cnodeSlot, CapType.asidControl,
      CapType.asidPool]).map some)

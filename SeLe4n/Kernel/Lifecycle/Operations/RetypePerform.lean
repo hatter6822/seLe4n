@@ -322,12 +322,6 @@ theorem CarveRequest.sizeW_eq :
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
   | _ + 11 => rfl
 
-theorem CarveRequest.rightsW_eq :
-    CarveRequest.rightsW k = (CarveRequest.ofWords k n dom core).rights := by
-  match k with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
-  | _ + 11 => rfl
-
 theorem CarveRequest.objectW_eq (untypedId childId : SeLe4n.ObjId) (ut : UntypedObject)
     (idx : Nat) :
     CarveRequest.objectW untypedId childId ut idx k n dom core =
@@ -358,6 +352,31 @@ theorem CarveRequest.insertCapW_eq (cn : CNode) (slot : SeLe4n.Slot) (childId : 
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
   | _ + 11 => rfl
 
+/-- **The capability write of the words, one CNode store per kind of
+capability**: the kind is read before the store, so each store's write is a
+single cell write over the CNode it is handed, and the CNode's object record is
+reused in place (`storeCapW_eq`).  Matching on the kind inside the store would
+leave one branch without the record it reuses, and every carve of an object
+kind would then build a new object record for the CNode. -/
+@[inline] def CarveRequest.storeCapW (st : SystemState) (cnode : SeLe4n.ObjId)
+    (slot : SeLe4n.Slot) (childId : SeLe4n.ObjId) (k n : Nat) : SystemState :=
+  if k = 10 then st.storeCNodeWith cnode (·.insertAsidPoolCap slot n (CarveRequest.rightsW 10))
+  else st.storeCNodeWith cnode (·.insertObjectCap slot childId (CarveRequest.rightsW k))
+
+theorem CarveRequest.storeCapW_eq (st : SystemState) (cnode : SeLe4n.ObjId)
+    (slot : SeLe4n.Slot) (childId : SeLe4n.ObjId) :
+    CarveRequest.storeCapW st cnode slot childId k n =
+      st.storeCNodeWith cnode (CarveRequest.insertCapW · slot childId k n) := by
+  unfold CarveRequest.storeCapW CarveRequest.insertCapW
+  by_cases hk : k = 10
+  · subst hk; rfl
+  · rw [if_neg hk]
+    congr 1
+    funext cn
+    split
+    · exact absurd rfl hk
+    · rfl
+
 theorem CarveRequest.heapAdmittedW_eq (st : SystemState) :
     CarveRequest.heapAdmittedW st k n = (CarveRequest.ofWords k n dom core).heapAdmitted st := by
   match k with
@@ -387,8 +406,8 @@ def untypedRetypePerformCode (srcCnode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
         let st1 := st.storeUntypedWith untypedId (·.allocated idx childId size)
         let st2 := storedState childId newObj st1
         let st3 := st2.storeCNodeWith srcCnode (·.setFreeIndexCells srcSlot (idx + size))
-        ((CarveRequest.scrubAtW st3 base isDevice k).storeCNodeWith dstCnode
-          (CarveRequest.insertCapW · dstSlot childId k n)).cdtAddChild
+        (CarveRequest.storeCapW (CarveRequest.scrubAtW st3 base isDevice k) dstCnode dstSlot
+          childId k n).cdtAddChild
             ⟨srcCnode, srcSlot⟩ ⟨dstCnode, dstSlot⟩ .retype
       | none => st
     | _ => st
@@ -402,7 +421,7 @@ theorem untypedRetypePerformCode_eq_words (srcCnode : SeLe4n.ObjId) (srcSlot : S
       untypedRetypePerformWords srcCnode srcSlot dstCnode dstSlot childId
         (CarveRequest.ofWords k n dom core) st := by
   unfold untypedRetypePerformCode untypedRetypePerformWords
-  simp only [CarveRequest.carveIndex, ← CarveRequest.objectTypeW_eq k n dom core,
+  simp only [CarveRequest.storeCapW_eq, CarveRequest.carveIndex, ← CarveRequest.objectTypeW_eq k n dom core,
     ← CarveRequest.sizeW_eq k n dom core, ← CarveRequest.objectW_eq k n dom core,
     ← CarveRequest.scrubAtW_eq k n dom core, ← CarveRequest.insertCapW_eq k n dom core]
 

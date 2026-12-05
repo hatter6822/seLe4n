@@ -3875,7 +3875,10 @@ def toNat : KernelObjectType → Nat
   | .asidPool => 10
 
 /-- R7-E/L-10: Decode a numeric type tag to `KernelObjectType`.
-    Returns `none` for unrecognized tags, ensuring only valid types are accepted. -/
+    Returns `none` for unrecognized tags, ensuring only valid types are accepted.
+    No tag names an ASID pool (WS-SX SX53.2 part 8): seL4's `seL4_ObjectType`
+    has no ASID pool, which only MakePool makes, so tag 10 stays the first
+    invalid tag, as the Rust ABI's `TypeTag` has it. -/
 def ofNat? : Nat → Option KernelObjectType
   | 0 => some .tcb
   | 1 => some .endpoint
@@ -3887,12 +3890,12 @@ def ofNat? : Nat → Option KernelObjectType
   | 7 => some .reply
   | 8 => some .frame
   | 9 => some .pageTable
-  | 10 => some .asidPool
-  | _ + 11 => none
+  | _ + 10 => none
 
-/-- R7-E/L-10: `ofNat?` is a left inverse of `toNat`. -/
-theorem ofNat_toNat (t : KernelObjectType) : ofNat? t.toNat = some t := by
-  cases t <;> rfl
+/-- R7-E/L-10: `ofNat?` is a left inverse of `toNat` on every kind a tag
+    names, which is every kind but an ASID pool. -/
+theorem ofNat_toNat (t : KernelObjectType) (h : t ≠ .asidPool) : ofNat? t.toNat = some t := by
+  cases t <;> first | rfl | exact absurd rfl h
 
 /-- R7-E/L-10: `toNat` is injective. -/
 theorem toNat_injective {a b : KernelObjectType} (h : a.toNat = b.toNat) : a = b := by

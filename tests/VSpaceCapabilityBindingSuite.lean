@@ -2255,8 +2255,9 @@ private def runAsidPoolAssignChecks : IO Unit := do
   let full : SystemState :=
     match st.asidPools.poolAt? assignPoolSlot with
     | some oid =>
-      match storeObject oid (.asidPool { slot := assignPoolSlot,
-          entries := Vector.replicate asidPoolSize (asidEntryWord assignNamed) }) st with
+      match storeObject oid (.asidPool
+          { slot := assignPoolSlot,
+            entries := Vector.replicate asidPoolSize (asidEntryWord assignNamed) }) st with
       | .ok ((), s) => s
       | .error _ => st
     | none => st
@@ -2268,7 +2269,7 @@ private def runAsidPoolAssignChecks : IO Unit := do
   let poolObj := st.asidPools.poolAt? assignPoolSlot
   let split : SeLe4n.Kernel.LabelingContext :=
     { harness with objectLabelOf := fun o =>
-        if some o = poolObj then SecurityLabel.kernelTrusted else harness.objectLabelOf o }
+        if poolObj = some o then SecurityLabel.kernelTrusted else harness.objectLabelOf o }
   assertBool "CONTROL: under the harness labels the root's label is the pool's"
     (asidPoolAssignLabelAdmits SeLe4n.Kernel.harnessLabelingContext st assignPoolSlot assignRoot)
   assertBool "NEGATIVE: a root labelled other than the pool is refused (flowDenied)"
@@ -2347,7 +2348,7 @@ private def makeScenario : SystemState :=
             ipcBuffer := SeLe4n.VAddr.ofNat 4096 })
       |>.withRunnable [makeCaller]
       |>.build)
-  let st := SeLe4n.Testing.withNextObjId base 0x1_0000
+  let st := SeLe4n.Testing.withNextObjId base 0x8000
   SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots st [0, 1]
 
 /-- `.asidControlMakePool` on the control capability, the destination slot

@@ -26,8 +26,13 @@ The plan row is updated to match.
   untyped, at the id its label's id pool gives
   (`asidControlPoolObjId`, `withAsidPoolMade`). The table write then names it.
   The carve is the one allocation, and it allocates only the pool object's own
-  cells. `carveRequestOf?` refuses `.asidPool` as a retype type
-  (`invalidTypeTag`), because MakePool is the only way to make a pool.
+  cells. No retype type tag names a pool: as in seL4, whose `seL4_ObjectType`
+  has no ASID pool, tag 10 stays the first invalid tag
+  (`KernelObjectType.ofNat?`, as the Rust ABI's `TypeTag` has it), and
+  `carveRequestOf?` refuses `.asidPool` (`invalidTypeTag`), because MakePool
+  is the only way to make a pool. The Tier-4 route coverage
+  (`scripts/exerciser_route_coverage.lean`) adds the pool to the kinds a tag
+  names, so its capability-type list stays complete.
 - **Entry writes happen in place.** The assign, and the retire's release of a
   bound root's ASID, write one entry of the pool object's array
   (`SystemState.withAsidEntry`, `storeAsidPoolWith`, `RHTable.mapValueAt`).
@@ -57,16 +62,38 @@ The plan row is updated to match.
 - **Not yet wired.** `deleteASIDPool` is wired into no delete path. The pool
   capability still names its slot and is non-retiring: no delete clears the
   table's slot. Parts 9 and 10 change this.
+- **Interim limitation: a stranded pool.** Until part 10, deleting the last
+  capability to a pool leaves the pool object recorded under its untyped, and
+  that untyped can no longer be reset (`revocationRequired`). Only the
+  ASIDControl holder can make a pool, and that holder is confined to the
+  trusted initialiser, so the impact is low. Part 10 closes this.
+- **The exerciser's pool untyped.** So that its other trips can still reset
+  their untyped, the exerciser deployment carves its MakePool trip from a
+  dedicated 16 KiB boot untyped (`poolUntypedId`, `poolUntyped`, root slot
+  `poolUntypedSlot` = 58) cut from the top of the root task's untyped. The
+  trip retypes a 4 KiB child untyped from it, makes the pool there, deletes
+  the pool capability and the child untyped's capability, and later deletes an
+  anchor endpoint and the pool untyped's capability. This untyped exists only
+  for parts 8 and 9; part 10 removes it and moves the trip back to a
+  resettable untyped. The exerciser's boot pools move to confined ids 2 and 3,
+  which no longer coincide with the extension untypeds' ids
+  (`extraUntypedIdBase`).
+- **A retype carve allocates only its object's cells.** The capability store
+  of `untypedRetypePerformCode` matched the retype type inside the CNode
+  rewrite, and the compiled form lost the CNode's reuse there, so every carve
+  allocated one extra 16-byte cell. `CarveRequest.storeCapW` branches outside
+  the store, and `CarveRequest.storeCapW_eq` joins it to the specification.
 
-**D76: theorems restated or removed by this part.** For every row, seL4's
-reason is the same: an ASID pool is an object (`ASIDPool` in
+**D76: theorems restated or removed by this part.** For every row but the
+last two, seL4's reason is the same: an ASID pool is an object (`ASIDPool` in
 `ArchObject_H`), the table names it, and `findMapForASID` reads the binding
-from the pool object.
+from the pool object. The last two rows restate the exerciser deployment's
+memory layout for its interim pool untyped.
 
 | Theorem | Old statement | New statement |
 |---|---|---|
 | `SystemState.onlyObjectsSchedulerDiffer` | An equation of states | A structure: the equation (`eq`) and the pool objects kept (`asidPoolObjects`) |
-| `enqueueRunnableOnCore_onlyObjectsSchedulerDiffer`, `onlyObjectsSchedulerDiffer.of_runLinks` | No premise | Premise `objects.invExt` |
+| `enqueueRunnableOnCore_onlyObjectsSchedulerDiffer` | No premise | Premise `objects.invExt` |
 | `storeObject_asidLookup` | No premise | Premises `objects.invExt`, no pool at the key, and no pool stored |
 | `teardownWellFormed_of_roots_eq`, `rootAsidLive_congr`, `asidShape_of_rootsKept` | Premise: the table kept | Premise: the lookup kept |
 | `asidLookup_congr` | Premise: the table kept | Premise: the pool view kept |
@@ -86,7 +113,6 @@ from the pool object.
 | `liveMappingsRecorded_of_epochlessRootStore` | Every other key kept | Every other key kept, or a pool rewritten as a pool |
 | `teardownWellFormed_of_rootViews` | Premises: roots and lookup | Plus every pool object kept |
 | `RecordView`, `recordViewOf`, `recordCoreViewOf` | No pool summand | A pool's record view is the pool |
-| `releasedAsid_congr` | Premise: the table kept | Premise: the lookup kept |
 | `retireCarvedObject` (specification) | Unbinds the released ASID in the table | Clears the released entry in its pool object before the erase; `withAsidUnbound` removed, `withAsidReleased` records the invalidation only |
 | `retireCarvedObject_frame`, `retireCarvedObject_objects_ne`, `finalRetireWrite` | Per key: kept, erased, or an untyped step | Plus `releasedPoolWrite`: the released root's pool, rewritten to one that binds within it |
 | `finalRetireWrite.objects_of_excluded`, `retireFinalObject_objects_of_excluded` | No pool premise | Premise: the predicate excludes the released pool |
@@ -108,11 +134,16 @@ from the pool object.
 | `bootFromPlatformCheckedStartedFor_asidsPooled`, `bootFromPlatformCheckedStartedFor_asidBindingsLabelled` | Over the configuration's pool list | Over the configuration's pool objects |
 | `storeIdleThread_preserves_asidBindingsConsistent` | One store | `foldl_storeIdleThread_preserves_asidBindingsConsistent`, premise: the idle ids fresh |
 | `createBootObject_preserves_asidBindingsConsistent`, `createBootObject_taken`, `foldObjects_*`, `bootFromPlatform_asidLookup_configured`, `kernelRecordsSound_withAsidPoolMade`, `asidControlMakePool_keyFrame`, `replyViews_of_vspaceRootOnlyWrite`, `SystemState.asidLookup_of_pools_unbind` | — | Removed: their subject (the table's bindings, or a write that changed only the table) no longer exists |
+| `releasedAsid_congr`, `onlyObjectsSchedulerDiffer.of_runLinks`, `asidBindingsConsistent_with_globalVSpaceRoot`, `CarveRequest.rightsW_eq`, `AsidPoolTable.poolAt?_empty`, `withAsidPoolMade_eq`, `asidControlMakePool_poolMade`, the `lifecycle` / `objectIndex` / `objectIndexSet` / `idPools` / `asidPools` / capacity frame lemmas of `removeRunnable`, `removeRunnableOnCore`, `ensureRunnable`, `settleReturnedContext`, `migrateSchedContextReplenishment`, `linkReplyWaiter`, `unlinkReplyWaiter`, `unlinkReplyWaiterOpt` and `removeFromNotificationWaitQueue` that no proof reads any more | — | Removed: the frames that read them (`onlyObjectsSchedulerDiffer`, `releaseOnlyWrite`, `ghostsKept`) carry the pool objects, and no root reaches them |
 | `PlatformConfig.bootAsidPools`, `bootAsidPoolLabels`, `bootAsidPoolLabelsAgree`, `bootEntryAsidPools`, `asidUpperSlotBase` | — | Removed: the boot pools are configured objects |
 | `bootSafeObjectCheck` | Refuses a pool | Admits a pool (`bootPoolsBound` checks it) |
 | `carveRequestOf?` | — | Refuses `.asidPool` (`invalidTypeTag`) |
+| `KernelObjectType.ofNat_toNat` | Every kind | Premise `t ≠ .asidPool`: no tag names a pool |
+| `decodeUntypedRetypeArgs_roundtrip`, `decode_layer2_roundtrip_all` | Every retype type | Premise: the type is not `.asidPool` |
 | `lifecyclePreRetypeCleanup` | — | Refuses a pool target (`revocationRequired`) |
 | `KernelObjectType.variants_count_exactly_ten` | Ten kinds | `variants_count_exactly_eleven` |
+| `Exerciser.rootTaskUntyped_below_rootServer` | The root task's untyped ends at the upper untyped's base | Premise `poolUntypedBytes ≤` the extent; the root task's untyped ends at the pool untyped's base, which ends at the upper untyped's base |
+| `rpi5ExerciserMeasured_rootTaskUntyped_below_rootServer`, `qemuVirtExerciserRootServer_layout` | The root task's untyped below the root server | Plus the pool untyped between the root task's untyped and the upper untyped |
 
 ## v0.37.111 — ASID pools, part 7: stale roots (WS-SX SX53.2)
 

@@ -3652,22 +3652,11 @@ theorem SystemState.poolsKeptFrom.storeObject_of_kind {st st' : SystemState} {id
     SystemState.poolsKeptFrom st' st :=
   SystemState.poolsKeptFrom.storeObject hStore (SystemState.asidPoolAt?_of_kind hOld (hK ▸ hNP)) hNP
 
-/-- The table after a step that keeps the pools is well formed. -/
-theorem SystemState.poolsKeptFrom.invExt {st st' : SystemState}
-    (h : SystemState.poolsKeptFrom st' st) (hI : st.objects.invExt) : st'.objects.invExt :=
-  (h hI).1
-
 /-- **A step that keeps the table and the pools keeps the pool view.** -/
 theorem SystemState.poolsKeptFrom.asidPoolView {st st' : SystemState}
     (h : SystemState.poolsKeptFrom st' st) (hT : st'.asidPools = st.asidPools)
     (hI : st.objects.invExt) : st'.asidPoolView = st.asidPoolView :=
   SystemState.asidPoolView_congr hT (h hI).2
-
-/-- **A step that keeps the table and the pools binds alike.** -/
-theorem SystemState.poolsKeptFrom.asidLookup {st st' : SystemState}
-    (h : SystemState.poolsKeptFrom st' st) (hT : st'.asidPools = st.asidPools)
-    (hI : st.objects.invExt) : st'.asidLookup = st.asidLookup :=
-  SystemState.asidLookup_congr (h.asidPoolView hT hI)
 
 -- ============================================================================
 -- WS-RR RR8.16 (`v0.35.199`) — the shape every IPC store chain has

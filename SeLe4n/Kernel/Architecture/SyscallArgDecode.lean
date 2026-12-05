@@ -978,15 +978,17 @@ theorem decodeCSpaceDeleteArgs_roundtrip (args : CSpaceDeleteArgs)
     RegValue.val_ofNat_of_lt hSlot, Slot.ofNat_toNat]
 
 /-- **WS-BP BP7.1; WS-SX SX6.3**: round-trip for UntypedRetypeArgs — the type
-tag's `ofNat?` and `toNat` are inverses per variant, and every other word reads
+tag's `ofNat?` and `toNat` are inverses per variant a tag names (every kind
+but an ASID pool, which only MakePool makes), and every other word reads
 back whole below the bound its decode holds it at (a size and a depth up to 64,
 an offset and a count below `windowWordBound`). -/
 theorem decodeUntypedRetypeArgs_roundtrip (args : UntypedRetypeArgs)
+    (hType : args.newType ≠ .asidPool)
     (hSize : args.sizeBits ≤ 64) (hDepth : args.nodeDepth ≤ 64)
     (hOff : args.nodeOffset < windowWordBound) (hNum : args.numObjects < windowWordBound) :
     decodeUntypedRetypeArgs (stubDecoded (encodeUntypedRetypeArgs args)) = .ok args := by
   rcases args with ⟨t, b, ni, nd, no, nn⟩
-  simp only at hSize hDepth hOff hNum
+  simp only at hType hSize hDepth hOff hNum
   have hB : windowWordBound < 2 ^ 64 := by decide
   have hLt : t.toNat ≤ 64 := by cases t <;> decide
   have hWord : ∀ n, n < 2 ^ 64 → (RegValue.ofNat n).word.toNat = n := fun n hn => by
@@ -994,7 +996,7 @@ theorem decodeUntypedRetypeArgs_roundtrip (args : UntypedRetypeArgs)
     simpa [RegValue.val] using this
   have hTag : KernelObjectType.ofNat? (bitCountOfWord (RegValue.ofNat t.toNat).word) = some t := by
     rw [bitCountOfWord_of_le (by rw [hWord _ (by omega)]; exact hLt), hWord _ (by omega)]
-    exact KernelObjectType.ofNat_toNat t
+    exact KernelObjectType.ofNat_toNat t hType
   have hStep : ∀ a0 a1 a2 a3 a4 a5 : RegValue,
       decodeUntypedRetypeArgs (stubDecoded #[a0, a1, a2, a3, a4, a5]) =
         match KernelObjectType.ofNat? (bitCountOfWord a0.word) with
@@ -1496,7 +1498,8 @@ theorem decode_layer2_roundtrip_all (maxASID : Nat) :
       decodeCSpaceMoveArgs (stubDecoded (encodeCSpaceMoveArgs args)) = .ok args) ∧
     (∀ args : CSpaceDeleteArgs, args.targetSlot.toNat < 2 ^ 64 →
       decodeCSpaceDeleteArgs (stubDecoded (encodeCSpaceDeleteArgs args)) = .ok args) ∧
-    (∀ args : UntypedRetypeArgs, args.sizeBits ≤ 64 → args.nodeDepth ≤ 64 →
+    (∀ args : UntypedRetypeArgs, args.newType ≠ .asidPool →
+      args.sizeBits ≤ 64 → args.nodeDepth ≤ 64 →
       args.nodeOffset < windowWordBound → args.numObjects < windowWordBound →
       decodeUntypedRetypeArgs (stubDecoded (encodeUntypedRetypeArgs args)) = .ok args) ∧
     (∀ args, decodePageMapArgs (stubDecoded (encodePageMapArgs args)) = .ok args) ∧

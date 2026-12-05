@@ -167,7 +167,7 @@ SeLe4n.Model.Capability.requireNotNull_null	a closed statement over concrete def
 SeLe4n.Model.Capability.serviceRegistry_not_null	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.Capability.toNonNull?_null	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.KernelError.ofDiscriminant?_retired_mappingConflict	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Model.KernelObjectType.variants_count_exactly_ten	a closed statement over concrete definitions: elaborating it is a build-time check
+SeLe4n.Model.KernelObjectType.variants_count_exactly_eleven	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.SchedulerState.default_replenishQueueOnCore	named by the kept SeLe4n.Kernel.default_replenishmentPipelineOrder
 SeLe4n.Model.SyscallId.all_length	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Model.SyscallId.ofNat?_retired	a closed statement over concrete definitions: elaborating it is a build-time check

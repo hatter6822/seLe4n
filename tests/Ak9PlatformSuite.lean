@@ -3123,11 +3123,16 @@ def boot_takes_one_asid_pool_per_label : IO Unit := do
         (if p.1 == 0 then SeLe4n.asidPoolCount else p.1, p.2))) bootAsidPoolBootError)
     expect s!"SX53.2 NEGATIVE {name}: address spaces with no pool object configured are refused"
       (refusedAs (withPools config []) bootAsidPoolBootError)
+    -- An id of the lower label's range below its pool 0's that no configured
+    -- object holds, so the boot refuses it for its label and not as a clash.
     let lowerId := (pairs.lookup 0).getD (SeLe4n.ObjId.ofNat 0)
+    let held := config.initialObjects.map (·.id.val)
+    let freeLower := ((List.range 16).map (lowerId.val - 2 - ·)).find? (!held.contains ·)
     let relabelled := pairs.map fun p =>
-      if p.1 == upper then (p.1, SeLe4n.ObjId.ofNat (lowerId.val - 2)) else p
+      if p.1 == upper then (p.1, SeLe4n.ObjId.ofNat (freeLower.getD 0)) else p
     expect s!"SX53.2 NEGATIVE {name}: the untrusted address space's pool object in the other label's range is refused"
-      (relabelled != pairs && refusedAs (withPools config relabelled) bootRootAsidLabelBootError)
+      (freeLower.isSome && relabelled != pairs &&
+        refusedAs (withPools config relabelled) bootRootAsidLabelBootError)
   IO.println "every deployment's boot takes one ASID pool per label: PASS"
 
 end SeLe4n.Testing.Ak9PlatformSuite
